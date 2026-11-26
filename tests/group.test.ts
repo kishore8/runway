@@ -117,3 +117,27 @@ test('old saves without units still work and group info is empty', () => {
   assert.equal(info.units.length, 0);
   assert.equal(info.rev, 0);
 });
+
+test('hostile takeover: needs a valuation, either wins a company or costs fees, and a target can only be tried once', () => {
+  const g = game(); E.bindView(g.s);
+  assert.equal(g.act({ type: 'hostile', k: 0 }).error, 'no stock');
+  g.s.val = 5e7; g.s.hype = 100;
+  const t = E.groupInfo(g.s).targets;
+  assert.equal(t.length, 2);
+  const cash0 = g.s.cash;
+  g.act({ type: 'hostile', k: 0 });
+  assert.ok(g.s.cash < cash0, 'a bid always costs money');
+  assert.equal(E.groupInfo(g.s).targets.length, 1);
+  assert.equal(g.act({ type: 'hostile', k: 0 }).error, 'taken');
+  for (let i = 0; i < 8; i++) assert.ok(!Number.isNaN(g.s.cash));
+});
+
+test('merger of equals dilutes the founder and adds a level-2 company', () => {
+  const g = game(); E.bindView(g.s);
+  g.s.val = 5e7; g.s.own = 60;
+  g.act({ type: 'mergeEq', name: 'Rivalo', sector: 'saas' });
+  assert.equal(g.s.divs.length, 1);
+  assert.equal(g.s.divs[0].lvl, 2);
+  assert.equal(g.s.divs[0].from, 'merger');
+  assert.ok(g.s.own < 60, 'founder diluted');
+});
