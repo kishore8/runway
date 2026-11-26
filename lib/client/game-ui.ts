@@ -372,14 +372,14 @@ function finHTML(){const f=S.fin,ms=f.months.slice(-12).reverse(),r=S.phase==='h
 /* ---------- page ---------- */
 function setHTML(el,h){if(!el||el._h===h)return;const keep={};el.querySelectorAll('input[id],select[id]').forEach(i=>keep[i.id]=i.value);el.innerHTML=h;el._h=h;for(const id in keep){const i=el.querySelector('#'+id);if(i&&keep[id]&&i.value!==keep[id])i.value=keep[id]}}
 const chip=(k,v,cls='')=>`<span class="chip ${cls}"><small>${k}</small><span class="v">${v}</span></span>`;
-const res=(ic,k,v,cls='')=>`<span class="chip res ${cls}"><i class="ic" aria-hidden="true">${ic}</i><span class="lbl"><small>${k}</small><span class="v">${v}</span></span></span>`;
-const meterRes=(ic,k,v)=>`<span class="chip res"><i class="ic" aria-hidden="true">${ic}</i><span class="lbl"><small>${k}</small><span class="meter ${v<30?'low':''}"><i style="width:${Math.round(v)}%"></i></span></span></span>`;
+const res=(ic,k,v,cls='')=>`<span class="chip res ${cls}" title="${k}"><i class="ic" aria-hidden="true">${ic}</i><span class="lbl"><small>${k}</small><span class="v">${v}</span></span></span>`;
+const meterRes=(ic,k,v)=>`<span class="chip res" title="${k} ${Math.round(v)}%"><i class="ic" aria-hidden="true">${ic}</i><span class="lbl"><small>${k}</small><span class="meter ${v<30?'low':''}"><i style="width:${Math.round(v)}%"></i></span></span></span>`;
 function renderBar(){let h='<span class="logo">Pink Slip <em>to</em> IPO</span>';const ph=S.phase;
  if(ph==='garage'||ph==='hq'){const mo=mom(),yo=yoy(),lr=lastRec();
   h+=`<span class="resrow">${res('💰','Cash',money(S.cash),S.cash<0?'down':'')}${res('📈','ARR',money(arr()))}${res('🚀','MoM',pctS(mo),mo==null?'':mo>=0?'up':'down')}${res(goods()?'🛒':'👥',goods()?'Customers':'Users',fmt(S.users)+(ph==='hq'?'<small> / '+fmt(cap())+'</small>':''))}${meterRes('❤️','Morale',S.morale)}${meterRes('🔥','Hype',S.hype)}${lr?res('🧾','Net profit',money(lr.net),lr.net>=0?'up':'down'):''}${res('📅','Date',today())}${ME&&ME.founder?res('⭐','Founder','Lv '+ME.founder.level):''}${aiAvailable&&S.aiOn&&ME?res('🃏','Wildcards',wcLeft()):''}</span>`;
-  const d=dueList().length;h+=`<span class="bbtns"><button class="btn ${d?'':'alt'} sm" data-act="playbook">📘 Playbook${d?' · '+d+' due':''}</button><button class="btn alt sm" data-act="fin">📊 Finances</button><button class="btn alt sm" data-act="badges">🏅 ${(S.ach||[]).length}/${ACH.length}</button>`}
+  const d=dueList().length;h+=`<span class="bbtns"><button class="btn ${d?'':'alt'} sm" data-act="playbook" title="Playbook">📘<span class="bl"> Playbook</span>${d?' · '+d+' due':''}</button><button class="btn alt sm" data-act="fin" title="Finances">📊<span class="bl"> Finances</span></button><button class="btn alt sm" data-act="badges" title="Badges">🏅 ${(S.ach||[]).length}/${ACH.length}</button>`}
  else h+='<span class="bbtns">';
- if(ME&&S.phase!=='intro'){const cl=(ME.missions||[]).filter(m=>m.done&&!m.claimed).length;h+=`<button class="btn ${cl?'':'alt'} sm" data-act="missions">🎯 Missions${cl?' · '+cl:''}</button><button class="btn alt sm" data-act="shop">💎 ${ME.wallet.gems}</button>`}
+ if(ME&&S.phase!=='intro'){const cl=(ME.missions||[]).filter(m=>m.done&&!m.claimed).length;h+=`<button class="btn ${cl?'':'alt'} sm" data-act="missions" title="Daily missions">🎯<span class="bl"> Missions</span>${cl?' · '+cl:''}</button><button class="btn alt sm" data-act="shop" title="Shop: gems">💎 ${ME.wallet.gems}</button>`}
  if(aiAvailable&&S.phase!=='intro')h+=`<button class="btn alt sm" data-act="aitoggle" aria-pressed="${!!S.aiOn}">🤖 AI ${S.aiOn?'on':'off'}</button>`;
  h+=`<button class="btn alt sm icon" data-act="mute" aria-pressed="${SND.on}" aria-label="${SND.on?'Sound on':'Sound off'}" title="Sound">${SND.on?'🔊':'🔇'}</button>`;
  if(ph!=='intro')h+='<button class="btn alt sm icon" data-act="askReset" aria-label="New game" title="New game">↺</button>';h+='</span>';
@@ -526,8 +526,14 @@ function introHTML(){const sc=SECTORS.find(x=>x.id===sel),yrs=[];for(let y=CUR_Y
   <div id="aiopt"></div>
   <div class="row" style="margin-top:14px"><button class="btn" data-act="start">Start from day one</button><button class="btn alt" data-act="demo">Skip to the 3D campus</button></div></div>
   <div class="panel" id="hof" style="margin-top:16px"></div>`}
+// Full-screen stage: measure the floating pieces and publish their sizes as CSS variables,
+// so the HUD, coach button and panels stack without covering each other at any screen size.
+function layoutStage(){const de=document.documentElement.style,h=(q)=>{const e=$(q);if(!e||getComputedStyle(e).display==='none')return 0;return Math.round(e.getBoundingClientRect().height)};
+ de.setProperty('--barh',h('#bar')+'px');const t=$('#ticker');de.setProperty('--tickh',(t&&t.innerHTML.trim()?h('#ticker'):0)+'px');
+ de.setProperty('--shh',h('#sh')+'px');de.setProperty('--belowh',h('#below')+'px');de.setProperty('--hudh',h('#hud')+'px')}
+if(typeof window!=='undefined'){addEventListener('resize',()=>requestAnimationFrame(layoutStage));if(typeof ResizeObserver!=='undefined')setTimeout(()=>{const ro=new ResizeObserver(()=>layoutStage());['#bar','#sh','#below','#ticker','#hud'].forEach(q=>{const e=document.querySelector(q);if(e)ro.observe(e)})},1500)}
 let SIDEOFF=(()=>{try{const v=localStorage.getItem('pinkslip-side');return v?v==='off':innerWidth<900}catch(e){return false}})();
-function render(){if(!S)return;E.bindView(S);renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph+(SIDEOFF?' side-off':'');{const b=$('#bar');if(b)document.documentElement.style.setProperty('--barh',b.offsetHeight+'px')}document.body.classList.toggle('stage',ph==='hq'||ph==='garage');{const t=$('#sidetog');if(t)t.textContent=SIDEOFF?'📋 Company':'✕';}setHTML($('#ticker'),tickerHTML());
+function render(){if(!S)return;E.bindView(S);renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph+(SIDEOFF?' side-off':'');requestAnimationFrame(layoutStage);document.body.classList.toggle('stage',ph==='hq'||ph==='garage');{const t=$('#sidetog');if(t)t.textContent=SIDEOFF?'📋 Company':'✕';}setHTML($('#ticker'),tickerHTML());
  if(W.on){try{sync3D()}catch(e){console.warn(e)}}else setHTML($('#hud2'),'<p class="no3d-msg">3D needs WebGL, which this browser does not offer. You can still play with the buttons and lists.</p>');
  setHTML($('#hud'),hudHTML());const st=nextStep(),cb=$('#coach');if(st){cb.hidden=false;if(cb.textContent!==st[0])cb.textContent=st[0];cb.dataset.v=st[1]}else cb.hidden=true;
  if(ph==='intro'){setHTML($('#sh'),'');setHTML($('#below'),introHTML());setHTML($('#side'),'');

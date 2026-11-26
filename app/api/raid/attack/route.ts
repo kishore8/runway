@@ -34,7 +34,7 @@ export async function POST(req: Request) {
 
   const now = Date.now();
   const r = attackPlayer(row.state, { name: '', co: t.company, defense: t.defense, cash: Number(t.state?.cash) || 0 }, now);
-  if (r.error) return NextResponse.json({ error: r.error }, { status: 400 });
+  if ('error' in r && r.error) return NextResponse.json({ error: r.error }, { status: 400 });
   if (!(await saveGame(row, r.state))) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
   const res = r.state.lastPvp || { won: false, loot: 0 };
   await db.from('raids').insert({

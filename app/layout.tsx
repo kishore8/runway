@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   openGraph: { title: 'Pink Slip to IPO', description: 'From layoff to IPO: a 3D Indian startup story game.' },
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#8a5a2b' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#8a5a2b' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

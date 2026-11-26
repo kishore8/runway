@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   if (!row) return NextResponse.json({ error: 'no active company' }, { status: 404 });
   const now = Date.now();
   const b = grantBoost(row.state, CONFIG.boostSeconds, now);
-  if (b.error) return NextResponse.json({ error: b.error }, { status: 400 });
+  if ('error' in b && b.error) return NextResponse.json({ error: b.error }, { status: 400 });
   if (!(await saveGame(row, b.state))) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
   await logAction(row, 'adBoost', { ticket: body.data.ticket });
   return NextResponse.json({ ok: true, kind: r.kind, state: forClient(b.state), events: b.events });

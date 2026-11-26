@@ -256,40 +256,122 @@ input,select{background:rgba(0,0,0,.3);color:#fff;border:1px solid rgba(255,255,
 .terms td,.terms th{vertical-align:top;font-size:14px}.terms .neg{color:#ff9d95;font-weight:800}
 .gloss{margin-top:14px}.gloss summary{cursor:pointer;font-weight:800}
 
-/* ---------- FULL-SCREEN STAGE (v3): the 3D world fills the window; panels float over it ---------- */
-body.stage{overflow:hidden}
-body.stage .bar{position:fixed;left:0;right:0;top:0}
-body.stage .wrap{max-width:none;padding:0}
-body.stage .ticker{position:fixed;z-index:4;top:calc(var(--barh,56px) + 8px);left:50%;transform:translateX(-50%);max-width:min(720px,60vw);margin:0;backdrop-filter:blur(8px)}
-body.stage .shell{position:fixed;inset:var(--barh,56px) 0 0 0;display:block;gap:0}
-body.stage .main{position:absolute;inset:0}
-body.stage .world{position:absolute;inset:0;height:auto;margin:0;border-radius:0;box-shadow:none}
-body.stage .sh{position:absolute;z-index:3;left:14px;top:12px;margin:0;max-width:min(520px,50vw);padding:8px 14px;border-radius:14px;background:rgba(10,20,14,.62);backdrop-filter:blur(10px);color:#fff;border:1px solid rgba(255,255,255,.1)}
-body.stage .sh h2{font-size:22px}body.stage .sh .muted{color:#cfe0c8;font-size:13px}
-body.stage .hud{top:78px;left:14px}
-body.stage .hud2{right:calc(var(--sidew) + 26px);top:12px;transition:right .25s}
-body.stage .coach{left:14px;bottom:calc(var(--belowh,0px) + 22px)}
-body.stage #below{position:absolute;z-index:3;left:14px;right:calc(var(--sidew) + 26px);bottom:12px;max-height:46vh;overflow:auto;border-radius:16px;transition:right .25s}
-body.stage #below:empty{display:none}
-body.stage .shell.ph-hq #below{background:rgba(10,20,14,.6);backdrop-filter:blur(10px);padding:8px 12px;border:1px solid rgba(255,255,255,.1)}
-body.stage .shell.ph-garage #below{max-width:760px;max-height:52vh}
-body.stage .side{position:absolute;z-index:3;right:12px;top:12px;bottom:12px;width:var(--sidew);overflow:auto;margin:0;background:rgba(14,26,18,.78);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.1);box-shadow:0 16px 40px rgba(0,0,0,.45);transition:transform .25s,opacity .25s}
-body.stage{--sidew:min(380px,32vw)}
-body.stage .side-off{--sidew:0px}
-body.stage .side-off .side{transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
-.sidetog{display:none}
-body.stage .sidetog{display:block;position:absolute;z-index:4;right:calc(var(--sidew) + 22px);bottom:12px;transform:translateX(50%);border:0;border-radius:12px;padding:8px 12px;font:700 14px Nunito,sans-serif;background:rgba(10,20,14,.8);color:#fff;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.4);transition:right .25s}
-body.stage .side-off .sidetog{right:12px;transform:none}
-@media(max-width:900px){
- body.stage{--sidew:min(92vw,420px)}
- body.stage .side{top:auto;height:62vh;bottom:12px}
- body.stage #below{right:14px}
- body.stage .hud2{right:14px;top:auto;bottom:calc(46vh + 20px)}
- body.stage .sh{max-width:calc(100vw - 28px)}
- body.stage .ticker{max-width:92vw;top:calc(var(--barh,56px) + 70px)}
-}
-/* stage: keep the resource bar to one compact row so the world gets the height */
-body.stage .bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-top:6px;padding-bottom:6px;gap:6px 10px}
+/* ---------- FULL-SCREEN STAGE (v4): the 3D world fills the window; panels float over it ----------
+   Zones: bar + ticker strip on top; title card and HUD chips top-left; speed buttons top-right of the
+   free area; company panel on the right (or a bottom sheet on phones); action tray bottom-left; coach above it.
+   JS (layoutStage) publishes --barh, --tickh, --shh, --hudh and --belowh. */
+body.stage{overflow:hidden;--sidew:min(380px,32vw);--gap:12px;--free-r:calc(var(--sidew) + 2*var(--gap))}
+body.stage .bar{position:fixed;left:0;right:0;top:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-top:6px;padding-bottom:6px;gap:6px 10px}
 body.stage .bar::-webkit-scrollbar{display:none}
 body.stage .bar>*{flex:none}
+body.stage .wrap{max-width:none;padding:0}
+body.stage .ticker{position:fixed;z-index:4;top:var(--barh,51px);left:0;right:0;margin:0;border-radius:0;transform:none;max-width:none;border:0}
+body.stage .shell{position:fixed;inset:calc(var(--barh,51px) + var(--tickh,0px)) 0 0 0;display:block;gap:0}
+body.stage .shell.side-off{--sidew:0px}
+body.stage .main{position:absolute;inset:0}
+body.stage .world{position:absolute;inset:0;height:auto;margin:0;border-radius:0;box-shadow:none}
+body.stage .sh{position:absolute;z-index:3;left:var(--gap);top:var(--gap);margin:0;max-width:min(560px,calc(100% - var(--free-r) - 150px));padding:8px 14px;border-radius:14px;background:rgba(10,20,14,.66);backdrop-filter:blur(10px);color:#fff;border:1px solid rgba(255,255,255,.1)}
+body.stage .sh h2{font-size:22px}body.stage .sh .muted{color:#cfe0c8;font-size:13px}
+body.stage .hud{left:var(--gap);top:calc(var(--shh,0px) + 2*var(--gap));right:var(--free-r)}
+body.stage .hud2{right:var(--free-r);top:var(--gap)}
+body.stage #below{position:absolute;z-index:3;left:var(--gap);right:var(--free-r);bottom:var(--gap);max-height:42vh;overflow:auto;border-radius:16px}
+body.stage #below:empty{display:none}
+body.stage .shell.ph-hq #below{background:rgba(10,20,14,.66);backdrop-filter:blur(10px);padding:8px 12px;border:1px solid rgba(255,255,255,.1)}
+body.stage .shell.ph-garage #below{max-width:760px;max-height:min(52vh,calc(100% - var(--shh,0px) - var(--hudh,0px) - 110px))}
+body.stage .coach{left:var(--gap);bottom:calc(var(--belowh,0px) + 2*var(--gap));max-width:calc(100% - var(--free-r) - var(--gap))}
+body.stage .side{position:absolute;z-index:3;right:var(--gap);top:var(--gap);bottom:var(--gap);width:var(--sidew);overflow:auto;overscroll-behavior:contain;margin:0;background:rgba(14,26,18,.82);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.1);box-shadow:0 16px 40px rgba(0,0,0,.45)}
+body.stage .side-off .side{display:none}
+.sidetog{display:none}
+body.stage .sidetog{display:block;position:absolute;z-index:4;top:50%;right:calc(var(--sidew) + var(--gap));transform:translateY(-50%);border:0;border-radius:12px 0 0 12px;padding:14px 8px;font:700 14px Nunito,sans-serif;background:rgba(10,20,14,.85);color:#fff;cursor:pointer;box-shadow:-4px 6px 16px rgba(0,0,0,.35);writing-mode:vertical-rl}
+body.stage .side-off .sidetog{right:0}
+body.stage .sidetog:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media(max-width:900px){body.stage .bar .logo{display:none}}
+@media(max-width:760px){
+ body.stage{--gap:8px}
+ body.stage .shell{--free-r:var(--gap)}
+ body.stage .sh{max-width:calc(100% - 2*var(--gap));padding:6px 10px}
+ body.stage .sh h2{font-size:18px}
+ body.stage .hud{right:120px}
+ body.stage .hud2{top:calc(var(--shh,0px) + 2*var(--gap));right:var(--gap)}
+ body.stage .side{left:var(--gap);right:var(--gap);width:auto;top:auto;height:min(70%,560px);z-index:5}
+ body.stage .sidetog{top:auto;bottom:calc(var(--belowh,0px) + 2*var(--gap));right:var(--gap);transform:none;writing-mode:horizontal-tb;border-radius:12px}
+ body.stage .shell:not(.side-off) .sidetog{bottom:calc(min(70%,560px) + 2*var(--gap))}
+ body.stage .coach{max-width:calc(100% - 150px)}
+}
+@media(max-height:500px){body.stage #below{max-height:34vh}body.stage .sh .muted{display:none}}
+/* stage top bar: drop words before anything gets pushed off screen */
+@media(max-width:1760px){body.stage .bbtns .bl{display:none}}
+@media(max-width:1380px){body.stage .bar .res small{display:none}body.stage .bar .res .meter{width:44px}}
+@media(max-width:1180px){body.stage .bar .logo{display:none}}
+/* buttons are never pushed off screen: only the resource row scrolls (with a fade hint) */
+body.stage .bar{overflow:hidden}
+body.stage .bar>.resrow{flex:1 1 0;min-width:0;display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}
+body.stage .bar>.resrow::-webkit-scrollbar{display:none}
+body.stage .bar>.resrow>*{flex:none}
+body.stage .bar>.bbtns{flex:none;display:flex;flex-wrap:nowrap;gap:6px}
+/* phones: two thin bar rows (resources, then buttons), compact title, one-line HUD */
+@media(max-width:760px){
+ body.stage .bar{flex-wrap:wrap;padding:4px 8px;gap:4px}
+ body.stage .bar>.resrow{flex:1 1 100%;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+ body.stage .bar>.bbtns{flex:1 1 100%;overflow-x:auto;scrollbar-width:none}
+ body.stage .bar>.bbtns::-webkit-scrollbar{display:none}
+ body.stage .bar .btn.sm{padding:4px 10px;font-size:13px}
+ body.stage .sh .muted{display:none}
+ body.stage .sh{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+ body.stage .sh h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto}
+ body.stage .sh .btn{flex:none;padding:4px 10px;font-size:12px}
+ body.stage .hud{right:var(--gap);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;pointer-events:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+ body.stage .hud::-webkit-scrollbar{display:none}
+ body.stage .hud>*{flex:none}
+ body.stage .hud2{top:calc(var(--shh,0px) + var(--hudh,0px) + 3*var(--gap))}
+ body.stage .hud2 .btn{padding:4px 9px}
+}
+/* wide tables in modals scroll sideways instead of being cut off on phones */
+.sheet table{display:block;max-width:100%;overflow-x:auto}
+body.stage .bar .btn{white-space:nowrap}
+body.stage .sidetog{min-width:40px;min-height:44px}
+/* camera buttons sit above the action tray, inside the free area (never under the company panel) */
+body.stage .wctl{right:var(--free-r);bottom:calc(var(--belowh,0px) + 2*var(--gap))}
+body.stage .coach{max-width:calc(100% - var(--free-r) - 270px)}
+/* HUD chips: one line that scrolls, so they never spill onto the coach or tray */
+body.stage .hud{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;pointer-events:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+body.stage .hud::-webkit-scrollbar{display:none}
+body.stage .hud>*{flex:none}
+@media(max-width:760px){
+ body.stage .wctl{flex-direction:column;right:var(--gap);bottom:auto;top:calc(var(--shh,0px) + var(--hudh,0px) + 60px)}
+ body.stage .wctl .btn,body.stage .wctl button{padding:6px 9px}
+ body.stage .coach{max-width:calc(100% - 150px)}
+}
+@media(max-height:500px) and (min-width:761px){body.stage .wctl{flex-direction:column;bottom:var(--gap);right:calc(var(--free-r) + 4px)} body.stage #below{right:calc(var(--free-r) + 56px)} body.stage .coach{max-width:calc(100% - var(--free-r) - 80px)}}
+/* --free-r must be computed on .shell, where .side-off zeroes --sidew */
+@media(min-width:761px){body.stage .shell{--free-r:calc(var(--sidew) + 2*var(--gap))}}
+@media(max-height:500px) and (min-width:761px){
+ body.stage .sidetog{top:var(--gap);transform:none;writing-mode:horizontal-tb;border-radius:12px;right:calc(var(--sidew) + var(--gap))}
+ body.stage .side-off .sidetog{right:var(--gap)}
+ body.stage .hud2{right:calc(var(--free-r) + 120px)}
+ body.stage .side-off .hud2{right:calc(var(--gap) + 130px)}
+}
+/* short landscape screens (phones on their side): the company panel becomes an overlay drawer */
+@media(max-height:500px) and (min-width:761px){
+ body.stage .shell,body.stage .shell.side-off{--free-r:var(--gap)}
+ body.stage .shell{--sidew:min(420px,60vw)}
+ body.stage .side{z-index:5}
+ body.stage .wctl{flex-direction:row;right:var(--gap);bottom:var(--gap)}
+ body.stage #below{right:calc(var(--gap) + 250px)}
+ body.stage .coach{max-width:calc(100% - 290px);bottom:calc(var(--belowh,0px) + 2*var(--gap))}
+ body.stage .sidetog{top:var(--gap);right:var(--gap);z-index:6}
+ body.stage .shell:not(.side-off) .sidetog{right:calc(var(--sidew) + 2*var(--gap))}
+ body.stage .hud2,body.stage .side-off .hud2{right:calc(var(--gap) + 140px)}
+ body.stage .sh{max-width:calc(100% - 330px)}
+}
+@media(max-height:500px) and (min-width:761px){body.stage .shell:not(.side-off) .sidetog{right:calc(var(--gap) + 6px);top:calc(var(--gap) + 6px)}}
+@media(max-width:760px){body.stage .shell:not(.side-off) .wctl{display:none}}
+@media(max-width:760px){
+ body.stage .wctl [data-act=rot]{display:none}
+ body.stage .wctl{top:auto;bottom:calc(var(--belowh,0px) + 2*var(--gap) + 56px)}
+ body.stage .coach{max-width:calc(100% - 140px)}
+}
+/* phones: no pull-to-refresh or rubber-banding while playing; respect notches */
+body.stage{overscroll-behavior:none}
+body.stage .bar{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+body.stage .shell{left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px)}
