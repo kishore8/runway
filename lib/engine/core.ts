@@ -34,19 +34,19 @@ const SECTORS=[
   story:'Every evening after standup you ordered groceries that took 40 minutes to arrive. You are sure 10 minutes is possible, with a small dark store in every neighbourhood.'},
  {id:'upi',grp:'tech',name:'UPI payments',like:'PhonePe, Paytm',pitch:'A UPI app with rewards for small shops',vpu:170,g:1.65,extra:0,co:'PaySetu',tag:'Spreads fast, thin margins',
   story:'Your uncle\'s medical shop still loses money to cash mistakes and card fees. The big payment apps never built anything for small shops like his.'},
- {id:'saas',grp:'tech',name:'B2B SaaS',like:'Zoho, Freshworks',pitch:'Billing and GST software for small businesses',vpu:420,g:.75,extra:0,co:'KhataCloud',tag:'High value, slow growth',
+ {id:'saas',grp:'tech',name:'B2B SaaS',like:'Zoho, Freshworks',pitch:'Billing and GST software for small businesses',vpu:420,g:.9,extra:0,co:'KhataCloud',tag:'High value, slow growth',
   story:'For six years you built dashboards for a fintech. Meanwhile every small business you know still files GST from a messy Excel sheet.'},
  {id:'edtech',grp:'tech',name:'Edtech',like:'PhysicsWallah, Unacademy',pitch:'Affordable exam prep in Hindi and English',vpu:300,g:1.1,extra:0,co:'PadhoPro',tag:'Balanced',
   story:'Your cousin\'s family spent ₹1.5 lakh on exam coaching in another city. You think great teaching should cost a tenth of that, in the student\'s own language.'},
  {id:'food',grp:'tech',name:'Food delivery',like:'Swiggy, Zomato',pitch:'Home-chef meals delivered across the city',vpu:220,g:1.35,extra:30000,co:'GharKaKhana',tag:'Fast growth, delivery costs',
   story:'A neighbourhood aunty\'s tiffin service got you through your first job. Her food beats any restaurant\'s, and nobody outside your lane knows about it.'},
- {id:'razor',grp:'goods',name:'Razors and grooming',like:'Bombay Shaving Company',pitch:'Sharp, affordable razors and shaving kits',vpu:180,g:1.15,extra:40000,co:'Dhaar',tag:'Repeat buyers, inventory-heavy',
+ {id:'razor',grp:'goods',name:'Razors and grooming',like:'Bombay Shaving Company',pitch:'Sharp, affordable razors and shaving kits',vpu:190,g:1.2,extra:25000,co:'Dhaar',tag:'Repeat buyers, inventory-heavy',
   story:'Your father has used the same imported razor for 30 years and complains about the price every month. You think India can make a better blade for less.'},
  {id:'chips',grp:'goods',name:'Snacks and chips',like:'Balaji Wafers, Too Yumm',pitch:'Masala chips from a family recipe',vpu:120,g:1.55,extra:50000,co:'Chatpata Co',tag:'Huge volume, tiny margins',
   story:'Your grandmother\'s masala chips were the hit of every office potluck. Colleagues kept asking where they could buy a packet.'},
  {id:'skincare',grp:'goods',name:'Skincare',like:'Mamaearth, Minimalist',pitch:'Ayurvedic skincare made for Indian weather',vpu:260,g:1.15,extra:20000,co:'Neem & Co',tag:'Brand-led, ad-hungry',
   story:'Your sister spent years looking for skincare that works in Indian humidity without harsh chemicals. She is your first customer and your toughest critic.'},
- {id:'coffee',grp:'goods',name:'Specialty coffee',like:'Blue Tokai, Sleepy Owl',pitch:'Estate coffee roasted and shipped fresh',vpu:230,g:1.05,extra:30000,co:'Kaapi Kaadu',tag:'Premium, loyal customers',
+ {id:'coffee',grp:'goods',name:'Specialty coffee',like:'Blue Tokai, Sleepy Owl',pitch:'Estate coffee roasted and shipped fresh',vpu:240,g:1.12,extra:20000,co:'Kaapi Kaadu',tag:'Premium, loyal customers',
   story:'Your family\'s small estate in the Western Ghats sells beans at commodity prices. The same beans sell for ten times more as specialty coffee in city cafes.'},
  {id:'shoes',grp:'goods',name:'Footwear',like:'Neeman\'s, Bata',pitch:'Comfortable sneakers from recycled materials',vpu:280,g:.9,extra:40000,co:'Chappal Lab',tag:'High value, slow repeat',
   story:'You walked 15,000 steps a day in cheap office shoes and wrecked your knees. You want stylish, comfortable footwear made in India.'}];
@@ -470,7 +470,9 @@ function finishMonth(card,pickL,r){apply(r.fx||{});const rep=resolveMonth();S.ou
  log(`${dstr(S.mi-1)}: ${card.title}. ${r.t}`,r.luck==='It did not pay off.'||r.verdict==='bad'?'bad':'');snd(rep.pen.length?'bad':'click');save();render()}
 function scriptedCard(){const fits=c=>(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp)&&(!c.need||done(c.need));let pool=G.filter(c=>fits(c)&&!S.used.includes(c.id));
  if(!pool.length){S.used=[];pool=G.filter(c=>fits(c)&&c.id!==S.card)}return pool[rnd(pool.length)].id}
-function nextMonth(){S.out=null;
+function nextMonth(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<b*2&&!S.lowWarn){S.lowWarn=1;toast(`Careful: only about ${Math.max(1,Math.floor(S.cash/b))} month(s) of cash left. Pick cheaper options or grow revenue.`)}}
+ if(S.cash<0&&!S.rescued&&S.month<=24){S.rescued=1;M={k:'scene',title:'The bank balance is red',lines:[['you','The account is overdrawn. Salaries are due Monday.'],['amma','I have an FD I was saving for your wedding. Take it. Weddings can wait, dreams cannot.'],['priya','Or we both freelance nights for a few months. It will hurt, but we keep going.']],
+  choices:[{l:'Take Amma\'s FD (₹6 lakh)',fx:{cash:600000-S.cash,morale:-4},flag:{fd:1},t:'Amma transfers the money without a word. You promise yourself you will pay her back with interest.'},{l:'Freelance nights (₹4 lakh, exhausting)',fx:{cash:400000-S.cash,morale:-18},t:'Three months of 2 am code reviews for other people. The company survives.'},{l:'Shut it down',fx:{},shut:1,t:'You close the company.'}]};return save(),render()}
  if(S.cash<0)return end('broke');if(S.morale<=0)return end('burnout');
  if(mrr()>=GOALS[0].at){const n=unlockNeeds();if(!n.length)return unlockHQ();if(!S.gateMsg){S.gateMsg=1;log(`₹1 crore ARR! But investors\' due diligence found gaps: ${n.map(id=>RG(id).name).join(', ')}. Complete them in the Playbook to unlock your campus.`,'bad');toast('Complete your setup checklist to unlock the campus')}}
  const era=eraDue();if(era){S.card=era.id;return save(),render()}
@@ -732,6 +734,7 @@ function storyCheck(){if(S.phase==='intro'||S.ch==null)return;let n=0;
   S.ch++;const nx=CHAPTERS[S.ch];if(!nx)return;if(S.ch===8)S.winterAt=S.mi;log(`Chapter ${S.ch+1}: ${nx.title}.`,'good');emit({t:'chapter',n:S.ch+1,title:nx.title});queueScene(nx.scene(),`Chapter ${S.ch+1}: ${nx.title}`)}}
 function nextScene(){if(!M&&S.sceneQ&&S.sceneQ.length)M=S.sceneQ.shift()}
 function sceneChoose(i){if(!M||M.k!=='scene'||!M.choices)return 'no scene';const c=M.choices[i];if(!c)return 'bad choice';
+ if(c.shut){M=null;return end('broke')}
  apply(c.fx||{});Object.assign(S.flags,c.flag||{});remember(M.title||'Story',c.l,c.t);log(`${M.title||'Story'}: ${c.t}`,'good');M={k:'evout',r:{t:c.t,fx:c.fx||{}}}}
 function epilogue(){const f=S.flags||{},L=[];
  if(S.end==='ipo'){L.push(S.listed?`${S.name} retires after ${S.qn||0} quarter${S.qn===1?'':'s'} as a listed CEO. Amma keeps the bell-ringing photo by her bed.`:`${S.name} rings the bell. Amma is in the front row in her best silk saree.`)}
@@ -746,6 +749,7 @@ function epilogue(){const f=S.flags||{},L=[];
  if(f.winter==='cold')L.push('An anonymous post about your 9:02 am invite still trends every winter.');
  if(f.meera==='investor')L.push('Meera\'s 10% cheque turned out to be the best investment of her life.');
  else if(f.meera==='mentor')L.push('Meera calls with one line: "Told you."');
+ if(f.fd)L.push(S.end==='ipo'||S.end==='acq'?'You repaid Amma\'s FD ten times over. She still says the wedding can wait.':'Amma never once mentions the FD.');
  if(f.vikram==='hired')L.push('Vikram, once your boss, now runs your enterprise sales. He still apologises for that call.');
  return L}
 

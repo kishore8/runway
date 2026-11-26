@@ -1,0 +1,111 @@
+// Bot playthroughs: plays many full games through the real engine and reports where runs end,
+// how long milestones take, and any run that stops making progress (a soft-lock).
+// Run: node --experimental-strip-types tests/sim.ts [games]
+import * as E from '../lib/engine/core.ts';
+
+type Style = 'diligent' | 'lazy' | 'risky';
+const N = Number(process.argv[2] || 60);
+const SECT = E.SECTORS.map((s: any) => s.id);
+const CITIES6 = E.CITIES.slice(0, 6);
+
+function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+function play(seed: number, style: Style, sector: string, city: string, year: number) {
+  const R = rnd(seed * 7 + 1);
+  let now = 1_800_000_000_000;
+  let { state } = E.newGame({ name: 'Bot', co: 'BotCo', city, sector, year, seed, now });
+  const log: string[] = [];
+  let errors = 0, steps = 0, lastSig = '', same = 0, stuckAt = '';
+  const ms: Record<string, number> = {};
+  const act = (a: any) => {
+    now += 1500;
+    const r = E.act(state, a, now);
+    if (r.error && !['cash', 'not now', 'locked'].includes(r.error)) { errors++; if (log.length < 8) log.push(`${a.type}: ${r.error}`); }
+    state = r.state; steps++;
+    return r;
+  };
+  const fileDue = (all: boolean) => {
+    E.bindView(state);
+    const list = all ? E.REGS.filter((r: any) => E.rel(r) && !E.done(r.id) && !E.pend(r.id) && (r.req || []).every((x: string) => E.done(x))) : E.dueList().filter((r: any) => !E.pend(r.id) && (r.req || []).every((x: string) => E.done(x)));
+    for (const r of list.slice(0, 2)) { if (state.cash > E.regCost(r) + 50000) { act({ type: 'file', id: r.id, ...(r.id === 'incorp' ? { v: 'pvt' } : {}) }); if (state.pending?.k === 'quiz') act({ type: 'ans', i: Math.floor(R() * 3) }); if (state.pending) act({ type: 'dismiss' }); } }
+  };
+  for (let guard = 0; guard < 6000 && state.phase !== 'over'; guard++) {
+    E.bindView(state);
+    const p = state.pending;
+    if (state.phase === 'garage' && !ms.garage) ms.garage = state.month;
+    if (state.phase === 'hq' && !ms.campus) ms.campus = state.month;
+    if (state.listed && !ms.ipo) ms.ipo = state.mi;
+    const sig = `${state.phase}|${state.month}|${state.mi}|${p?.k}|${state.card}|${Math.round(state.clock || 0)}|${state.goal}`;
+    if (sig === lastSig) { if (++same > 25) { stuckAt = sig + ' pending=' + JSON.stringify(p || null).slice(0, 160); break; } } else { same = 0; lastSig = sig; }
+    if (p) {
+      if (p.k === 'scene') { if (p.choices) { const ok = p.choices.map((c: any, i: number) => (c.shut ? -1 : i)).filter((i: number) => i >= 0); act({ type: 'scene', i: ok[Math.floor(R() * ok.length)] }); } else act({ type: 'dismiss' }); continue; }
+      if (p.k === 'quiz') { act({ type: 'ans', i: Math.floor(R() * 3) }); continue; }
+      if (p.k === 'event') { const c = p.e.c; const sell = c.findIndex((x: any) => x.sell); const i = sell >= 0 ? (style === 'risky' && R() < 0.3 ? sell : c.length - 1) : Math.floor(R() * c.length); act({ type: 'ev', i }); continue; }
+      if (p.k === 'pitch') { act({ type: 'pa', i: style === 'risky' ? Math.floor(R() * p.qs[p.step].a.length) : 0 }); continue; }
+      if (p.k === 'term') { act({ type: 'term', p: p.g.ipo ? 10 : style === 'risky' ? 30 : 20 }); continue; }
+      if (p.k === 'qtr') { act({ type: 'guide', i: style === 'risky' ? 2 : style === 'lazy' ? 0 : 1 }); continue; }
+      act({ type: 'dismiss' });
+      if (state.pending && state.pending.k === p.k) { stuckAt = 'cannot dismiss ' + p.k; break; }
+      continue;
+    }
+    if (state.phase === 'garage') {
+      if (state.out) { act({ type: 'next' }); continue; }
+      if (state.card === 'ai_wait') { state = E.applyAiCard(state, null, 'card', now).state; continue; }
+      fileDue(style === 'diligent');
+      const card = E.cardById(state.card);
+      if (!card) { stuckAt = 'no card ' + state.card; break; }
+      const open = card.c.map((c: any, i: number) => ({ c, i })).filter(({ c }: any) => !c.need || E.done(c.need));
+      if (!open.length) { stuckAt = 'all choices locked on ' + card.id; break; }
+      const pick = style === 'risky' ? open.find(({ c }: any) => c.odds) || open[0] : open[Math.floor(R() * open.length)];
+      act({ type: 'choose', i: pick.i });
+      continue;
+    }
+    if (state.phase === 'hq') {
+      fileDue(true);
+      act({ type: 'collectAll' });
+      // build on open plots in the home city
+      for (const t of ['shield', 'sales', 'mkt', 'farm', 'lab', 'cafe']) {
+        if (E.count(t, state.city) < E.maxN(t, state.city) && state.cash > E.cost(t, 1) * 2 && E.busy() < state.builders) {
+          const i = Array.from({ length: 100 }, (_, k) => k).find((k) => E.plotOpen(k) && !state.b.some((b: any) => b.i === k));
+          if (i != null) { act({ type: 'build', t, i }); E.bindView(state); }
+        }
+      }
+      const hq = state.b.find((b: any) => b.t === 'hq' && b.i < 100);
+      if (hq && !hq.up && state.cash > E.cost('hq', hq.lvl + 1) * 1.5 && hq.lvl < 6) act({ type: 'upgrade', i: hq.i });
+      E.bindView(state);
+      const up = state.b.filter((b: any) => !b.up && b.lvl && b.t !== 'hq').sort((a: any, b: any) => a.lvl - b.lvl)[0];
+      if (up && state.cash > E.cost(up.t, up.lvl + 1) * 3 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
+      E.bindView(state);
+      if (E.heads() + state.pend.length < E.seats() && state.cash > E.payroll() * 6 + 500000) act({ type: 'hire', r: ['eng', 'rep', 'mkt', 'sup', 'law', 'cfo'][Math.floor(R() * 6)] });
+      E.bindView(state);
+      const g = E.GOALS[state.goal];
+      if (g && E.mrr() >= g.at && (!g.hq || E.hqL() >= g.hq) && state.clock >= (state.pcd || 0)) { act({ type: 'pitch' }); continue; }
+      if (state.clock >= state.cd && state.cash > 5e7 && R() < 0.3) { act({ type: 'cityMenu' }); if (state.pending?.k === 'city' && state.pending.rv.length) act({ type: 'expand', k: 0 }); continue; }
+      if (state.listed && style === 'lazy' && (state.qn || 0) >= 6) { act({ type: 'retire' }); continue; }
+      if (state.listed && (state.qn || 0) >= 12) { act({ type: 'retire' }); continue; }
+      now += 10000; state = E.advance(state, now).state; steps++;
+      continue;
+    }
+  }
+  const end = state.phase === 'over' ? state.end : stuckAt ? 'STUCK' : 'timeout';
+  return { seed, style, sector, city, year, end, months: state.month, gameMonths: state.mi, goal: state.goal, ch: state.ch, listed: !!state.listed, qn: state.qn || 0, ms, errors, log, stuckAt, steps };
+}
+
+const styles: Style[] = ['diligent', 'lazy', 'risky'];
+const out: any[] = [];
+for (let n = 0; n < N; n++) {
+  const r = play(1000 + n, styles[n % 3], SECT[n % SECT.length], CITIES6[n % 6], n % 4 === 0 ? 2019 : 2026);
+  out.push(r);
+}
+const by = (k: string) => out.reduce((a: any, r: any) => ((a[r[k]] = (a[r[k]] || 0) + 1), a), {});
+console.log('games', out.length);
+console.log('endings', by('end'));
+for (const s of styles) console.log(s, out.filter((r) => r.style === s).reduce((a: any, r: any) => ((a[r.end] = (a[r.end] || 0) + 1), a), {}));
+console.log('reached campus', out.filter((r) => r.ms.campus).length, 'avg month', Math.round(out.filter((r) => r.ms.campus).reduce((a, r) => a + r.ms.campus, 0) / Math.max(1, out.filter((r) => r.ms.campus).length)));
+console.log('listed', out.filter((r) => r.listed).length, 'avg quarters as public co', (out.filter((r) => r.listed).reduce((a, r) => a + r.qn, 0) / Math.max(1, out.filter((r) => r.listed).length)).toFixed(1));
+console.log('chapters reached', by('ch'));
+console.log('by sector', SECT.map((s: string) => `${s}:${out.filter((r) => r.sector === s && (r.listed || r.end === 'acq')).length}/${out.filter((r) => r.sector === s).length}`).join(' '));
+const bad = out.filter((r) => r.end === 'STUCK' || r.end === 'timeout' || r.errors);
+console.log('problems', bad.length);
+bad.slice(0, 12).forEach((r) => console.log(' ', r.seed, r.style, r.sector, r.city, r.end, r.stuckAt, r.log.join(' | ')));
+console.log('broke runs (month, chapter, style):', out.filter((r) => r.end === 'broke').map((r) => `${r.months}/${r.ch}/${r.style}/${r.sector}`).join(' '));

@@ -9,7 +9,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "sim": "node --experimental-strip-types --no-warnings tests/sim.ts 90"
   },
   "engines": {
     "node": ">=22.6"
