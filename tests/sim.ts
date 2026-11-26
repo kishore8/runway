@@ -71,7 +71,7 @@ function play(seed: number, style: Style, sector: string, city: string, year: nu
           if (i != null) { act({ type: 'build', t, i }); E.bindView(state); }
         }
       }
-      const hq = state.b.find((b: any) => b.t === 'hq' && b.i < 100);
+      const hq = state.b.find((b: any) => b.t === 'hq' && b.i < E.PLOT);
       if (hq && !hq.up && state.cash > E.cost('hq', hq.lvl + 1) * 1.5 && hq.lvl < 6) act({ type: 'upgrade', i: hq.i });
       E.bindView(state);
       const up = state.b.filter((b: any) => !b.up && b.lvl && b.t !== 'hq').sort((a: any, b: any) => a.lvl - b.lvl)[0];

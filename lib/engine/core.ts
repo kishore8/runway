@@ -20,8 +20,8 @@ const news=(k,m)=>emit({t:'news',k,m,city:S.city,sector:S.sector});
 const render=()=>{},save=()=>{},renderModal=()=>{};
 const aiReady=()=>!!S.aiOn;
 /* Each launched city has its own 10x10 map. Plot ids are cityIndex*100 + row*10 + col. */
-const GW=10,PLOT=100;
-const tilePos=i=>{const l=((i%PLOT)+PLOT)%PLOT;return[(l%GW-4.5)*2.6,(Math.floor(l/GW)-4.5)*2.6]};
+const GW=14,PLOT=GW*GW,CEN=(GW-1)/2,HQI=6*GW+6;
+const tilePos=i=>{const l=((i%PLOT)+PLOT)%PLOT;return[(l%GW-CEN)*2.6,(Math.floor(l/GW)-CEN)*2.6]};
 function rng(){S.seed=(S.seed+0x6D2B79F5)|0;let t=S.seed;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -393,7 +393,7 @@ const missingFor=list=>list.filter(id=>{const r=RG(id);return rel(r)&&!done(id)}
 const unlockNeeds=()=>missingFor(['incorp','bank','gst','fssai','lm']);
 
 let S:any,M:any=null;
-const fresh=()=>({seed:1,flags:{},ch:null,sceneQ:[],phase:'intro',name:'',co:'',city:'Bengaluru',sector:'qcom',cash:1000000,users:40,hype:30,morale:70,team:0,month:1,card:'cofounder',q:[],out:null,used:[],hist:[0],log:[],b:[],clock:0,builders:1,trophies:0,goal:0,peak:0,own:100,staff:{},pend:[],cities:[],reg:{},quiz:[0,0],sy:CUR_Y,sm:CUR_M,mi:0,eraSeen:[],dec:[],ach:[],speed:1,custom:0,blocked:0,aiT:[],trophies:0,gv:2,land:{},style:{risk:0,safe:0},stats:{},mkt:null,pl:null,fin:{cur:{rev:0,sal:0,ops:0,raised:0,start:1000000},months:[],fys:{},loss:0},ts:Date.now()});
+const fresh=()=>({seed:1,flags:{},ch:null,sceneQ:[],phase:'intro',name:'',co:'',city:'Bengaluru',sector:'qcom',cash:1000000,users:40,hype:30,morale:70,team:0,month:1,card:'cofounder',q:[],out:null,used:[],hist:[0],log:[],b:[],clock:0,builders:1,trophies:0,goal:0,peak:0,own:100,staff:{},pend:[],cities:[],reg:{},quiz:[0,0],sy:CUR_Y,sm:CUR_M,mi:0,eraSeen:[],dec:[],ach:[],speed:1,custom:0,blocked:0,aiT:[],trophies:0,gv:3,land:{},style:{risk:0,safe:0},stats:{},mkt:null,pl:null,fin:{cur:{rev:0,sal:0,ops:0,raised:0,start:1000000},months:[],fys:{},loss:0},ts:Date.now()});
 const sec=()=>SECTORS.find(i=>i.id===S.sector);
 const goods=()=>sec().grp==='goods';
 const cityP=()=>CITYP[S.city]||CITYP['Bengaluru'];
@@ -405,13 +405,32 @@ const bglyph=t=>(goods()&&{lab:'R&D',farm:'WH'}[t])||B[t].g;
 const rn=r=>goods()&&r==='eng'?'Product developer':ROLES[r].n;
 const cityOf=i=>S.cities[Math.floor(i/PLOT)];
 const plotRC=i=>{const l=i%PLOT;return[Math.floor(l/GW),l%GW]};
-const ringOf=i=>{const[r,c]=plotRC(i);return Math.max(Math.abs(r-4.5),Math.abs(c-4.5))-.5};
-const sideOf=i=>{const[r,c]=plotRC(i),dr=r-4.5,dc=c-4.5;return Math.abs(dr)>=Math.abs(dc)?(dr<0?'N':'S'):(dc<0?'W':'E')};
+const ringOf=i=>{const[r,c]=plotRC(i);return Math.max(Math.abs(r-CEN),Math.abs(c-CEN))-.5};
+const sideOf=i=>{const[r,c]=plotRC(i),dr=r-CEN,dc=c-CEN;return Math.abs(dr)>=Math.abs(dc)?(dr<0?'N':'S'):(dc<0?'W':'E')};
 const baseR=c=>c===S.city?2:1;
 const parcelOf=i=>{const g=ringOf(i);return g<=baseR(cityOf(i))?null:g+sideOf(i)};
 const landOwned=c=>(S.land&&S.land[c])||[];
-const plotOpen=i=>{const c=cityOf(i);if(!c)return false;const p=parcelOf(i);return !p||landOwned(c).includes(p)};
-const parcels=c=>{const out=[];for(let g=baseR(c)+1;g<=4;g++)for(const d of['N','E','S','W'])out.push(g+d);return out};
+/* Shaped land: coast, lakes, rivers and hills take some outer plots out of play. */
+const wv=(a,k,ph)=>Math.sin(a*k+ph);
+const NOGO={
+ 'Mumbai':(r,c)=>r<1.6+1.4*wv(c,.7,1)||c<.8+1.3*wv(r,.8,2)?'w':0,
+ 'Chennai':(r,c)=>(GW-1-c)<1.7+1.3*wv(r,.6,.5)?'w':0,
+ 'Kochi':(r,c)=>r<1.5+1.2*wv(c,.8,0)||Math.abs(c-2-.6*wv(r,.5,1))<.6&&r>3?'w':0,
+ 'Hyderabad':(r,c)=>Math.hypot(r-2.2,c-2.2)<2.8?'w':0,
+ 'Bengaluru':(r,c)=>Math.hypot(r-2,c-11.5)<2.6?'w':0,
+ 'Delhi NCR':(r,c)=>(GW-1-c)<1.2+1.1*wv(r,.55,0)?'w':0,
+ 'Kolkata':(r,c)=>(GW-1-c)<1.6+1.2*wv(r,.5,1)?'w':0,
+ 'Lucknow':(r,c)=>(GW-1-c)<1.1+1*wv(r,.6,2)?'w':0,
+ 'Ahmedabad':(r,c)=>c<1.4+1.1*wv(r,.5,1)||Math.hypot(r-2,c-11.5)<2.3?'w':0,
+ 'Pune':(r,c)=>c<1.2+1.1*wv(r,.6,0)?'w':Math.hypot(r-2,c-2)<2.4?'r':0,
+ 'Jaipur':(r,c)=>r<1.3+1.5*Math.abs(wv(c,.5,1))?'r':Math.hypot(r-11,c-11.5)<2.2?'w':0,
+ 'Chandigarh':(r,c)=>r<1.2+1.2*Math.abs(wv(c,.6,0))?'r':Math.hypot(r-11,c-2.5)<2.4?'w':0,
+ 'Coimbatore':(r,c)=>c<1.3+1.5*Math.abs(wv(r,.5,2))?'r':Math.abs(r-11.5+.5*wv(c,.6,0))<.6&&c>5?'w':0,
+ 'Bhubaneswar':(r,c)=>Math.hypot(r-2.4,c-2.4)<2.6?'w':0,
+ 'Nagpur':(r,c)=>Math.hypot(r-11.2,c-11.4)<2.8?'w':0};
+const blockKind=i=>{const c=cityOf(i);if(!c||!NOGO[c])return 0;const[r,cc]=plotRC(i);if(ringOf(i)<=3)return 0;return NOGO[c](r,cc)||0};
+const plotOpen=i=>{const c=cityOf(i);if(!c)return false;if(blockKind(i))return false;const p=parcelOf(i);return !p||landOwned(c).includes(p)};
+const parcels=c=>{const out=[],ci=S.cities.indexOf(c);for(let g=baseR(c)+1;g<=GW/2-1;g++)for(const d of['N','E','S','W']){const p=g+d;let any=false;for(let l=0;l<PLOT&&!any;l++){const i=ci*PLOT+l;if(parcelOf(i)===p&&!blockKind(i))any=true}if(any)out.push(p)}return out};
 const landCost=(c,p)=>Math.round(500000*(+p[0])**1.7*1.4**landOwned(c).length*(c===S.city?1:.7));
 const inCity=(b,c)=>c==null||cityOf(b.i)===c;
 const sum=(t,c)=>S.b.filter(b=>b.t===t&&inCity(b,c)).reduce((a,b)=>a+b.lvl,0);
@@ -498,7 +517,7 @@ function nextMonth(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<b
  if(aiReady()&&S.month>=3&&rng()<.6){S.card='ai_wait';emit({t:'need_ai',kind:'card'});return}
  S.card=scriptedCard();save();render()}
 function unlockHQ(){for(const id in S.reg)S.reg[id].ok=1;S.phase='hq';S.clock=0;S.nextRaid=100;S.nextEvent=50;S.cd=0;
- S.b=[{t:'hq',lvl:1,i:44,s:0,up:0},{t:'sales',lvl:1,i:43,s:0,up:0},{t:'farm',lvl:1,i:54,s:0,up:0}];S.land=S.land||{};
+ S.b=[{t:'hq',lvl:1,i:HQI,s:0,up:0},{t:'sales',lvl:1,i:HQI-1,s:0,up:0},{t:'farm',lvl:1,i:HQI+GW,s:0,up:0}];S.land=S.land||{};
  S.miU=S.mi;if(perk(7))S.builders=Math.max(S.builders,2);S.users=Math.min(S.users,cap());log(`${S.co} crossed ₹1 crore ARR. Welcome to your campus in ${S.city}.`,'good');M={k:'unlock'};snd('win');save();render();confetti(-1.3,0,160)}
 
 /* ---------- campus, in real time ---------- */
@@ -557,7 +576,7 @@ function attack(k){const r=M.rv[k];if(S.cash<r.cost)return toast('Not enough cas
  save();render()}
 function cityOpts(){const n=S.cities.length;return CITIES.filter(c=>!S.cities.includes(c)).slice(0,4).map((c,j)=>{const p=CITYP[c]||{tier:2,size:.6},t1=p.tier===1,vern=S.vern&&!/^Hindi$/.test(p.lang||'');return{n:c,st:p.st,lang:p.lang,tier:p.tier,cost:Math.round(1500000*1.6**(n-1)*(t1?1:.6)),gain:Math.round(900*1.35**(n-1)*(p.size||.6)*(vern?1.2:1)),diff:Math.round((10+n*9)*(t1?1.15:.75)),vern}})}
 function expand(k){const r=M.rv[k];if(S.cash<r.cost)return toast('Not enough cash');S.cash-=r.cost;S.cd=S.clock+25;const a=attackP(),p=Math.min(.9,Math.max(.3,a/(a+r.diff)));
- if(rng()<p){S.cities.push(r.n);S.land[r.n]=[];S.b.push({t:'hq',lvl:1,i:(S.cities.length-1)*PLOT+44,s:0,up:0});stat('city');news('city',`${S.co} launched in ${r.n}`);const gain=Math.max(0,Math.min(r.gain+Math.round(S.users*.05),cap()-S.users));S.users+=gain;S.hype=clamp(S.hype+6);
+ if(rng()<p){S.cities.push(r.n);S.land[r.n]=[];S.b.push({t:'hq',lvl:1,i:(S.cities.length-1)*PLOT+HQI,s:0,up:0});stat('city');news('city',`${S.co} launched in ${r.n}`);const gain=Math.max(0,Math.min(r.gain+Math.round(S.users*.05),cap()-S.users));S.users+=gain;S.hype=clamp(S.hype+6);
   cameo('city');snd('win');confetti(0,0,80);log(`${S.co} is now live in ${r.n}. +${fmt(gain)} ${U()}. A branch office opened there.`,'good');M={k:'evout',r:{t:`Launched in ${r.n}! +${fmt(gain)} ${U()}. Your branch office there is ready: travel to it from the city map to build it out.`,fx:{},city:r.n}}}
  else{S.morale=clamp(S.morale-6);log(`The ${r.n} launch flopped. Local rivals were stronger.`,'bad');M={k:'evout',r:{t:`The ${r.n} launch flopped. More marketers and Marketing Towers would help.`,fx:{}}}}
  save();render()}
@@ -941,7 +960,7 @@ const POOL={
 const REGION={Bengaluru:'s',Chennai:'s',Hyderabad:'s',Kochi:'s',Coimbatore:'s','Delhi NCR':'n',Delhi:'n',Gurugram:'n',Chandigarh:'n',Lucknow:'n',Noida:'n',Jaipur:'n',Mumbai:'w',Pune:'w',Ahmedabad:'w',Indore:'w',Nagpur:'w',Kolkata:'e',Bhubaneswar:'e'};
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
 function makeCast(){const h0=hash(`${S.name}|${S.co}|${S.city}`),reg=REGION[S.city]||'s',keys=['s','n','w','e'];let k=0;const used={};
- const pick=(g,id)=>{const h=hash(id+h0),r=(h%10<7)?reg:keys[(h>>>4)%4],P=POOL[r],P2=POOL[keys[(h>>>8)%4]];let f=P[g][(h>>>12)%8],n=0;while(used[f]&&n++<20)f=P[g][((h>>>12)+n)%8];used[f]=1;return `${f} ${P2.l[(h>>>16)%8]}`};
+ const pick=(g,id)=>{const h=hash(id+h0),r=(h%10<7)?reg:keys[(h>>>4)%4],P=POOL[r],P2=POOL[keys[(h>>>8)%4]];let f=P[g][(h>>>12)%8],n=0;while(used[f]&&n++<20)f=P[g][((h>>>12)+n)%8];used[f]=1;let ln=P2.l[(h>>>16)%8],m=0;while(used['L'+ln]&&m++<8)ln=P2.l[((h>>>16)+m)%8];used['L'+ln]=1;return `${f} ${ln}`};
  return{priya:pick('f','priya'),meera:pick('f','meera'),kabir:pick('m','kabir'),rohan:pick('m','rohan'),lakshmi:pick('f','lakshmi').split(' ')[0],amma:({s:'Amma',n:'Mummy',w:'Aai',e:'Maa'})[reg]||'Amma'}}
 function ensureCast(){if(S.cast||!S.name)return;S.cast=makeCast()}
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -972,7 +991,32 @@ function cameo(k,force){if(S.phase==='intro'||QUIET)return;let L=CAMEO[k];if(!L)
  S.cmAt=S.mi;S.cmClk=S.clock;emit({t:'cameo',who,name:nameOf(who),line:nameMap(p[1]),k})}
 const MS=[[1,'first','Your first customer!'],[100,'hundred','100 customers!'],[1000,'thousand','1,000 customers!'],[10000,'tenk','10,000 customers!'],[100000,'lakh','1 lakh customers!'],[1000000,'lakh','10 lakh customers!']];
 function celebrate(k,title,sub,cm){emit({t:'celebrate',k,title,sub:sub||''});if(cm)cameo(cm,true);snd('win')}
-function cinema(){if(S.phase==='intro'||QUIET)return;S.msd=S.msd||{};
+
+/* ---------- goal of the month and map surprises (no seeded rng used) ---------- */
+const GOALS_M=[
+ {id:'grow',t:b=>`Grow to ${fmt(Math.ceil(b.users*1.15+50))} ${U()} this month`,ok:b=>S.users>=b.users*1.15+50,p:b=>Math.min(1,(S.users-b.users)/(b.users*.15+50))},
+ {id:'hire',t:b=>`Hire ${2} people this month`,ok:b=>(S.team||0)+(S.pend||[]).length>=b.team+2,p:b=>Math.min(1,((S.team||0)+(S.pend||[]).length-b.team)/2)},
+ {id:'build',t:b=>'Build 2 new buildings this month',ok:b=>S.b.length>=b.nb+2,p:b=>Math.min(1,(S.b.length-b.nb)/2)},
+ {id:'morale',t:b=>'Get team morale to 80 or more',ok:b=>S.morale>=80,p:b=>Math.min(1,S.morale/80)},
+ {id:'cash',t:b=>`Grow your cash by 10% to ${money(Math.round(b.cash*1.1))}`,ok:b=>S.cash>=b.cash*1.1,p:b=>Math.min(1,Math.max(0,(S.cash-b.cash)/(b.cash*.1)))},
+ {id:'hype',t:b=>'Push hype to 70 or more',ok:b=>S.hype>=70,p:b=>Math.min(1,S.hype/70)}];
+const hh=(a,b=0)=>hash(`${S.name}|${S.co}|${a}|${b}`);
+function monthGoal(){if(S.phase!=='hq')return;const w=S.wg;
+ if(w&&w.mi===S.mi)return;
+ if(w&&!w.done&&!w.miss){w.miss=1;S.wgHist=S.wgHist||{w:0,m:0};S.wgHist.m++}
+ const g=GOALS_M[hh('goal',S.mi)%GOALS_M.length];
+ S.wg={mi:S.mi,id:g.id,b:{users:S.users,team:S.team||0,nb:S.b.length,cash:S.cash},rw:Math.max(60000,Math.round(mrr()*.25)),done:0,miss:0}}
+function goalInfo(state){const sv=S;S=state;try{const w=S.wg;if(!w)return null;const g=GOALS_M.find(x=>x.id===w.id);if(!g)return null;return{text:g.t(w.b),p:w.done?1:g.p(w.b),done:!!w.done,rw:w.rw}}finally{S=sv}}
+function goalCheck(){const w=S.wg;if(!w||w.done||w.miss)return;const g=GOALS_M.find(x=>x.id===w.id);if(g&&g.ok(w.b)){w.done=1;S.cash+=w.rw;S.hype=clamp(S.hype+5);S.wgHist=S.wgHist||{w:0,m:0};S.wgHist.w++;log(`Goal done: ${g.t(w.b)}. +${money(w.rw)} and +5 hype.`,'good');emit({t:'goal',m:`Goal done! +${money(w.rw)}`});snd('win');if(S.wgHist.w%3===0)celebrate('goal','Goal streak!',`${S.wgHist.w} goals reached`,null)}}
+const SUR=[['cash','A suitcase of cash'],['hype','A viral post'],['users','A surprise bulk order']];
+function surpriseTick(){if(S.phase!=='hq'||QUIET)return;const sr=S.sur;
+ if(sr&&S.clock>sr.exp){S.sur=null;S.surAt=S.clock+60}
+ if(!S.sur&&S.clock>=(S.surAt==null?90:S.surAt)){const ci=hh('sc',Math.floor(S.clock))%S.cities.length;let i=-1;for(let n=0;n<60;n++){const k=ci*PLOT+hh('sp',Math.floor(S.clock)+n)%PLOT;if(plotOpen(k)&&!S.b.some(b=>b.i===k)){i=k;break}}
+  if(i<0){S.surAt=S.clock+30;return}const kind=SUR[hh('sk',Math.floor(S.clock))%3][0];S.sur={i,kind,exp:S.clock+75};S.surAt=S.clock+150}}
+function takeSurprise(){const sr=S.sur;if(!sr)return 'none';S.sur=null;S.surAt=S.clock+120;const m=Math.max(80000,Math.round(mrr()*.3));let t;
+ if(sr.kind==='cash'){S.cash+=m;t=`A suitcase of cash: +${money(m)}`}else if(sr.kind==='hype'){S.hype=clamp(S.hype+12);t='A post about you went viral: +12 hype'}else{const g=Math.max(30,Math.round(S.users*.04));S.users=Math.min(cap(),S.users+g);t=`A surprise bulk order: +${fmt(g)} ${U()}`}
+ S.stats.surprise=(S.stats.surprise||0)+1;log(t+'.','good');toast(t);snd('coin');confetti(...tilePos(sr.i).map(v=>v),50,cityOf(sr.i));if(S.stats.surprise%5===0)celebrate('sur','Lucky streak!',`${S.stats.surprise} surprises found`,null)}
+function cinema(){if(S.phase==='intro'||QUIET)return;S.msd=S.msd||{};monthGoal();goalCheck();surpriseTick();
  for(const[n,cm,t]of MS){const id='u'+n;if(S.users>=n&&!S.msd[id]){S.msd[id]=1;if(S.phase==='hq'||n>=100)celebrate('users',t,`${S.co} is growing`,cm)}}
  const rv=arr();if(rv>=1e7&&!S.msd.a1c){S.msd.a1c=1;celebrate('arr','₹1 crore ARR!','You are a real business now','raise')}
  if(rv>=1e8&&!S.msd.a10c){S.msd.a10c=1;celebrate('arr','₹10 crore ARR!','Investors are calling')}
@@ -990,8 +1034,9 @@ function collectAll(){let c=0,u=0;S.b.forEach(b=>{if(!b.lvl||b.up||!b.s)return;c
 const ACTIONS={
  choose:a=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder')S.flags.priya=i===0?'cofounder':'declined';return choose(i)},
  next:()=>{if(S.phase!=='garage'||!S.out)return 'not now';return nextMonth()},
- build:a=>{if(S.phase!=='hq')return 'not now';const i=int(a.i,0,PLOT*S.cities.length-1);if(i==null||S.b.some(b=>b.i===i)||!B[a.t]||a.t==='hq')return 'bad plot';if(!plotOpen(i)){toast('Buy this land first');return 'locked'}M={k:'build',i};const nb=S.b.length,r=build(a.t);if(S.b.length>nb)cameo('build');if(M&&M.k==='build')M=null;return r},
+ build:a=>{if(S.phase!=='hq')return 'not now';const i=int(a.i,0,PLOT*S.cities.length-1);if(i==null||S.b.some(b=>b.i===i)||!B[a.t]||a.t==='hq')return 'bad plot';if(blockKind(i)){toast(blockKind(i)==='w'?'That is water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return 'blocked'}if(!plotOpen(i)){toast('Buy this land first');return 'locked'}M={k:'build',i};const nb=S.b.length,r=build(a.t);if(S.b.length>nb)cameo('build');if(M&&M.k==='build')M=null;return r},
  upgrade:a=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null||!S.b.some(b=>b.i===i))return 'bad building';return upgrade(i)},
+ surprise:a=>{if(S.phase!=='hq')return 'not now';return takeSurprise()},
  collect:a=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null)return 'bad building';return collect(i)},
  collectAll:()=>{if(S.phase!=='hq')return 'not now';collectAll()},
  ev:a=>{if(!M||M.k!=='event')return 'no event';const i=int(a.i,0,4);if(i==null||!M.e.c[i])return 'bad choice';return evChoose(i)},
@@ -1025,8 +1070,11 @@ function advanceNow(now,mode){if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.
  const offline=el>30&&mode!=='predict';let dt=offline?Math.min(el,600):Math.min(el,30)*(S.speed||1);const m=mode==='predict'?'predict':offline?'offline':'live';
  const c0=S.cash;while(dt>0){const d=Math.min(1,dt);tick(d,m);dt-=d;if(S.phase!=='hq')break}S.ts=now;
  if(offline&&el>=60){const dc=Math.round(S.cash-c0);log(`While you were away (${Math.round(el/60)} min): ${dc>=0?'+':''}${money(dc)}.`,'good');emit({t:'away',mins:Math.round(el/60),cash:dc})}}
-function migrate(){if(S.gv===2)return;(S.b||[]).forEach(b=>{const r=Math.floor(b.i/6),c=b.i%6;b.i=(r+2)*GW+c+2});S.land=S.land||{};S.style=S.style||{risk:0,safe:0};S.stats=S.stats||{};
- if(S.phase==='hq'||S.phase==='over')(S.cities||[]).slice(1).forEach((c,j)=>{S.land[c]=S.land[c]||[];if(!S.b.some(b=>b.t==='hq'&&Math.floor(b.i/PLOT)===j+1))S.b.push({t:'hq',lvl:1,i:(j+1)*PLOT+44,s:0,up:0})});S.gv=2}
+function migrate(){if(S.gv===3)return;
+ if(!(S.gv>=2)){(S.b||[]).forEach(b=>{const r=Math.floor(b.i/6),c=b.i%6;b.i=(r+2)*10+c+2});S.land=S.land||{};S.style=S.style||{risk:0,safe:0};S.stats=S.stats||{};
+  if(S.phase==='hq'||S.phase==='over')(S.cities||[]).slice(1).forEach((c,j)=>{S.land[c]=S.land[c]||[];if(!S.b.some(b=>b.t==='hq'&&Math.floor(b.i/100)===j+1))S.b.push({t:'hq',lvl:1,i:(j+1)*100+44,s:0,up:0})});S.gv=2}
+ /* v3: the campus grew from 10x10 to 14x14; the old grid sits in the middle. */
+ (S.b||[]).forEach(b=>{const ci=Math.floor(b.i/100),l=b.i%100,r=Math.floor(l/10),c=l%10;b.i=ci*PLOT+(r+2)*GW+c+2});S.land=S.land||{};S.gv=3}
 function bind(state){S=state;M=S.pending||null;EV=[];QUIET=false;migrate();ensureCast()}
 function finish(now){if(!M)nextScene();ensureCast();if(S.cast){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -1127,7 +1175,7 @@ export function introState(){return fresh()}
 export function bindView(state:GameState){S=state;M=state.pending||null;ensureCast()}
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'?c[id]+' Aunty':c[id]}
-export {INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,payout,capInit,LEVELS,PERKS,levelOf,repFor,mcapNow,PUB,PLOT,GW,cityOf,plotRC,ringOf,parcelOf,plotOpen,parcels,landOwned,landCost,baseR,hqOf,cityL,branchL,crowd,playStyle,SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,
+export {goalInfo,blockKind,HQI,CEN,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,payout,capInit,LEVELS,PERKS,levelOf,repFor,mcapNow,PUB,PLOT,GW,cityOf,plotRC,ringOf,parcelOf,plotOpen,parcels,landOwned,landCost,baseR,hqOf,cityL,branchL,crowd,playStyle,SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,
  cleanCard,cleanFx,str,CUR_Y,CUR_M,eraIdx,CAST as cast};
