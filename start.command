@@ -1,7 +1,7 @@
 #!/bin/bash
-# Pink Slip to IPO: install and run on this Mac. Double-click to start.
+# Runway: install and run on this Mac. Double-click to start.
 cd "$(dirname "$0")"
-echo "== Pink Slip to IPO =="
+echo "== Runway =="
 if ! command -v node >/dev/null 2>&1; then
   echo "Node.js is not installed. Install the LTS version from https://nodejs.org and run this again."
   read -n 1 -s -r -p "Press any key to close"; exit 1

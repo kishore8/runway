@@ -1,4 +1,6 @@
-# Pink Slip to IPO
+# Runway
+
+*Got laid off on Monday. How long is your Runway?* A 3D Indian startup story game.
 
 A 3D web game about building an Indian startup, from a layoff to a listing on the NSE and BSE.
 

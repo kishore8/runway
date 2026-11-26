@@ -87,7 +87,7 @@ const LiveEvent = z.object({ headline: z.string().min(5).max(200), source_url: z
  */
 export async function generateLiveEvent(today: string) {
   if (!client) throw new Error('AI disabled');
-  const prompt = `You run weekly live events for "Pink Slip to IPO", a game about building a startup in India.
+  const prompt = `You run weekly live events for "Runway", a game about building a startup in India.
 Search the web for ONE real news story from the last 7 days that matters to Indian startup founders: funding, regulation, tax, RBI or SEBI rules, a big IPO, layoffs, a market shift. Today is ${today}.
 Turn it into a game event that any founder in any sector could face this week. Do not name private individuals. Do not invent facts beyond the story.
 Return only JSON: {"headline":"the real headline in your own words, max 20 words","source_url":"https://...","title":"max 7 words","text":"max 45 words","choices":[{"label":"max 8 words","odds":null,"win":{"text":"max 30 words","fx":{}},"lose":{"text":"max 30 words","fx":{}}}]}

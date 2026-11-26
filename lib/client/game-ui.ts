@@ -1,6 +1,6 @@
 // @ts-nocheck
 /*
- * Pink Slip to IPO: browser client.
+ * Runway: browser client.
  * Renders the 3D world and the UI from the state the server sends, and sends player actions back.
  * The browser never decides outcomes: between server syncs it only predicts the passage of time
  * (money ticking up, buildings finishing) using the engine's no-randomness "predict" mode.
@@ -374,7 +374,7 @@ function setHTML(el,h){if(!el||el._h===h)return;const keep={};el.querySelectorAl
 const chip=(k,v,cls='')=>`<span class="chip ${cls}"><small>${k}</small><span class="v">${v}</span></span>`;
 const res=(ic,k,v,cls='')=>`<span class="chip res ${cls}" title="${k}"><i class="ic" aria-hidden="true">${ic}</i><span class="lbl"><small>${k}</small><span class="v">${v}</span></span></span>`;
 const meterRes=(ic,k,v)=>`<span class="chip res" title="${k} ${Math.round(v)}%"><i class="ic" aria-hidden="true">${ic}</i><span class="lbl"><small>${k}</small><span class="meter ${v<30?'low':''}"><i style="width:${Math.round(v)}%"></i></span></span></span>`;
-function renderBar(){let h='<span class="logo">Pink Slip <em>to</em> IPO</span>';const ph=S.phase;
+function renderBar(){let h='<span class="logo">Runway</span>';const ph=S.phase;
  if(ph==='garage'||ph==='hq'){const mo=mom(),yo=yoy(),lr=lastRec();
   h+=`<span class="resrow">${res('💰','Cash',money(S.cash),S.cash<0?'down':'')}${res('📈','ARR',money(arr()))}${res('🚀','MoM',pctS(mo),mo==null?'':mo>=0?'up':'down')}${res(goods()?'🛒':'👥',goods()?'Customers':'Users',fmt(S.users)+(ph==='hq'?'<small> / '+fmt(cap())+'</small>':''))}${meterRes('❤️','Morale',S.morale)}${meterRes('🔥','Hype',S.hype)}${lr?res('🧾','Net profit',money(lr.net),lr.net>=0?'up':'down'):''}${res('📅','Date',today())}${ME&&ME.founder?res('⭐','Founder','Lv '+ME.founder.level):''}${aiAvailable&&S.aiOn&&ME?res('🃏','Wildcards',wcLeft()):''}</span>`;
   const d=dueList().length;h+=`<span class="bbtns"><button class="btn ${d?'':'alt'} sm" data-act="playbook" title="Playbook">📘<span class="bl"> Playbook</span>${d?' · '+d+' due':''}</button><button class="btn alt sm" data-act="fin" title="Finances">📊<span class="bl"> Finances</span></button><button class="btn alt sm" data-act="badges" title="Badges">🏅 ${(S.ach||[]).length}/${ACH.length}</button>`}
@@ -399,7 +399,7 @@ function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;con
  if(S.clock>=S.cd&&cityOpts().length)return['Tap the Railway Station to launch in a new city','cityMenu'];
  return['Upgrade your HQ to unlock more buildings and desks','hqup']}
 function hudHTML(){const ph=S.phase;
- if(ph==='intro')return `<div class="hero"><h1>Pink Slip to IPO</h1><p>Laid off on Monday. Founder by Friday.</p></div>`;
+ if(ph==='intro')return `<div class="hero"><h1>Runway</h1><p>Laid off on Monday. Founder by Friday.</p></div>`;
  if(ph==='over')return '';
  const chp=chapter(),vc=ph==='hq'?vcity():S.city,vp=CITYP[vc]||{};return `${chp?`<span class="pill gold">Ch ${(S.ch||0)+1}: ${esc(chp.goal)}</span>`:''}<span class="pill">${esc(vc)}${vp.st?', '+esc(vp.st):''}${ph==='hq'?(vc===S.city?' · HQ':' · branch'):''}</span><span class="pill">${esc(today())}</span><span class="pill">Founded ${esc(dstr(0))}</span>${ph==='hq'?`<span class="pill">Trophies ${S.trophies}</span>`:''}`}
 function cardPanel(){const o=S.out;

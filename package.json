@@ -1,9 +1,9 @@
 {
-  "name": "pink-slip-to-ipo",
+  "name": "runway-game",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A 3D Indian startup story game: from layoff to IPO.",
+  "description": "Runway: a 3D Indian startup story game. Laid off on Monday, founder by Friday, empire after that.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

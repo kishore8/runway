@@ -1,6 +1,6 @@
 // @ts-nocheck
 /*
- * Pink Slip to IPO: game engine.
+ * Runway: game engine.
  * Pure game rules, shared by the server (authoritative) and the browser (read-only display and prediction).
  * The module keeps the "current" state in S while one synchronous call runs; every exported
  * function binds its own state first, so calls never leak into each other.
@@ -803,7 +803,7 @@ function cleanCard(j){if(!j||!Array.isArray(j.choices))return null;
  const c=j.choices.slice(0,3).map(ch=>{if(!ch)return null;const odds=typeof ch.odds==='number'&&ch.odds>=.2&&ch.odds<=.95?Math.round(ch.odds*100)/100:null,w=ch.win||{},lo=ch.lose,o={l:str(ch.label,60)};
   if(odds&&lo){o.odds=odds;o.win={fx:cleanFx(w.fx),t:str(w.text,220)};o.lose={fx:cleanFx(lo.fx),t:str(lo.text,220)}}else{o.fx=cleanFx(w.fx);o.t=str(w.text,220)}return o}).filter(c=>c&&c.l&&(c.t||c.win));
  return c.length<2?null:{id:'ai',ai:1,title:str(j.title,70)||'Something comes up',text:str(j.text,320),c}}
-const GM='You are the game master of "Pink Slip to IPO", a realistic simulation of building a startup in India. Ground everything in how Indian startups actually work in the given month and year: customers, regulation, investors, hiring, competition and culture. Make consequences follow from the founder\'s recent decisions, and refer back to them when it fits. Never name real private individuals. Tailor the drama to the player: tempt cautious founders with bold bets, and make risk-takers face the bill for past gambles. If the local market is crowded, make competition from other local startups part of the story. Plain English, no markdown.';
+const GM='You are the game master of "Runway", a realistic simulation of building a startup in India. Ground everything in how Indian startups actually work in the given month and year: customers, regulation, investors, hiring, competition and culture. Make consequences follow from the founder\'s recent decisions, and refer back to them when it fits. Never name real private individuals. Tailor the drama to the player: tempt cautious founders with bold bets, and make risk-takers face the bill for past gambles. If the local market is crowded, make competition from other local startups part of the story. Plain English, no markdown.';
 const FXRULE=L=>`fx may use only these keys: cash (rupees, from -${L.cash} to ${L.cash}), users (customers, from -${L.users} to ${L.users}), usersPct (-20 to 20), hype (-20 to 20), morale (-25 to 25), own (founder equity change, -15 to 0, only for equity deals)${S.listed?', pxPct (share price change in %, -15 to 15)':''}.`;
 const VERD={great:'Brilliant move.',good:'Good call.',mixed:'Mixed results.',bad:'That backfired.'};
 

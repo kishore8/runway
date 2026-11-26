@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 const FEATURES = [
-  ['A real story', '11 chapters from the pink slip to the IPO bell, with Priya, Amma, a mentor angel, a rival founder and a VC who remember your choices.'],
+  ['A real story', 'Chapters from the pink slip to the IPO bell and beyond, with Priya, Amma, a mentor angel, a rival founder and a VC who remember your choices.'],
   ['Learn how India works', 'DSC, SPICe+, GST, FSSAI, trademarks, EPF and ESI: the actual portals, documents, costs and penalties.'],
   ['10 businesses, 16 cities', 'Quick commerce to masala chips, Bengaluru to Bhubaneswar. Every city has its own costs, customers, language and state support.'],
   ['An AI game master', 'Events react to your city and your decisions. Play Wildcards: type your own move and see how it plays out.'],
@@ -15,10 +15,11 @@ export default function Home() {
     <main className="site">
       <section className="hero2">
         <span className="tag pend">Free to play in your browser</span>
-        <h1>Pink Slip to IPO</h1>
+        <h1>Runway</h1>
+        <p className="lead"><b>How long is yours?</b></p>
         <p>
-          9:02 am: a 15-minute invite called &ldquo;Quick sync&rdquo;. By 9:17 your badge stops working. You have ₹10 lakh, a laptop and one idea. Build an Indian startup
-          all the way to the stock exchange.
+          9:02 am: a 15-minute invite called &ldquo;Quick sync&rdquo;. By 9:17 your badge stops working. You have ₹10 lakh, a laptop and one idea. Stretch every rupee, raise
+          your rounds, outlast your rivals and build an Indian business empire.
         </p>
         <div className="row">
           <Link className="btn" href="/play">

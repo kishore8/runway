@@ -6,7 +6,7 @@ export default function Terms() {
       <p className="muted">Draft for review. Last updated: [date].</p>
       <h3>It is a game</h3>
       <p>
-        Pink Slip to IPO is a simulation for entertainment and learning. Figures, rules and outcomes are simplified. Nothing in the game is legal, tax, accounting or investment
+        Runway is a simulation for entertainment and learning. Figures, rules and outcomes are simplified. Nothing in the game is legal, tax, accounting or investment
         advice. Check official government portals or a qualified professional before acting on anything you learn here.
       </p>
       <h3>Fair play</h3>

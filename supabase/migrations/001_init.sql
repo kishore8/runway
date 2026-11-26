@@ -1,4 +1,4 @@
--- Pink Slip to IPO: initial schema.
+-- Runway: initial schema.
 -- The game server writes with the service role key. Players can only READ their own data.
 -- Run this in the Supabase SQL editor, or with `supabase db push`.
 

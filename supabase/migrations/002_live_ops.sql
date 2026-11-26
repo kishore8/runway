@@ -1,4 +1,4 @@
--- Pink Slip to IPO: live operations.
+-- Runway: live operations.
 -- Wallet (gems, wildcards), daily missions, rewarded ads, skins, purchases, a live news feed,
 -- and city market stats used by the game and the AI game master.
 -- As in 001, players can only READ their own rows; every write goes through the game server.

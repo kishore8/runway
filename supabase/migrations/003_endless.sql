@@ -1,4 +1,4 @@
--- Pink Slip to IPO: endless play.
+-- Runway: endless play.
 -- Serial-founder reputation, weekly city seasons, live events from real news, and raids between players.
 
 -- ---------- serial founder ----------
