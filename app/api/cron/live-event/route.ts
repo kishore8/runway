@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { timingSafeEqual } from 'node:crypto';
 import { adminClient } from '@/lib/supabase/server';
 import { generateLiveEvent, aiEnabled } from '@/lib/ai/gm';
 import { seasonId } from '@/lib/game/endless';
@@ -12,7 +13,8 @@ export const maxDuration = 60;
  */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  const got = Buffer.from(req.headers.get('authorization') || ''), want = Buffer.from(`Bearer ${secret || ''}`);
+  if (!secret || secret.length < 24 || got.length !== want.length || !timingSafeEqual(got, want)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   if (!aiEnabled()) return NextResponse.json({ error: 'set ANTHROPIC_API_KEY first' }, { status: 400 });
   const week = seasonId();
   const db = adminClient();

@@ -11,7 +11,7 @@ const Body = z.object({ id: z.string().regex(/^[a-z0-9]{2,20}$/) });
 export async function POST(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
-  if (limited('claim:' + user.id, 10, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
+  if (await limited('claim:' + user.id, 10, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: 'bad mission' }, { status: 400 });
   const row = await loadActive(user.id);

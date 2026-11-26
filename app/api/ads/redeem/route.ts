@@ -4,6 +4,7 @@ import { requireUser } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, forClient } from '@/lib/game/store';
 import { redeemTicket, CONFIG } from '@/lib/game/liveops';
 import { grantBoost } from '@/lib/engine/core';
+import { limited, ipOf } from '@/lib/http/rate';
 
 export const dynamic = 'force-dynamic';
 const Body = z.object({ ticket: z.string().uuid() });
@@ -12,6 +13,7 @@ const Body = z.object({ ticket: z.string().uuid() });
 export async function POST(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  if (await limited('adr:' + user.id, 8, 60000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: 'bad ticket' }, { status: 400 });
   const r = await redeemTicket(user.id, body.data.ticket);

@@ -6,6 +6,7 @@ import { loadActive, createGame, refresh, forClient, touchDaily, saveGame } from
 import { newGame, grantDaily, SECTORS, CITIES, CUR_Y } from '@/lib/engine/core';
 import { aiEnabled } from '@/lib/ai/gm';
 import { founder } from '@/lib/game/endless';
+import { limited, ipOf } from '@/lib/http/rate';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  if (await limited('game:' + user.id, 30, 60000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const row = await loadActive(user.id);
   if (!row) return NextResponse.json({ state: null, aiAvailable: aiEnabled() });
   const { state, events } = await refresh(user.id, row, Date.now());
@@ -33,6 +35,7 @@ const NewGame = z.object({
 export async function POST(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  if (await limited('newgame:' + user.id, 5, 600000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const body = NewGame.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: 'invalid new game' }, { status: 400 });
   const now = Date.now();

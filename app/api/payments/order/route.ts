@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/supabase/server';
 import { CONFIG } from '@/lib/game/liveops';
+import { limited, ipOf } from '@/lib/http/rate';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,7 @@ const PACKS = [
 export async function POST() {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  if (await limited('pay:' + user.id, 5, 60000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   if (!CONFIG.paymentsEnabled) return NextResponse.json({ error: "gem packs are coming soon", packs: PACKS }, { status: 503 });
   return NextResponse.json({ error: 'payments are not wired up yet' }, { status: 501 });
 }

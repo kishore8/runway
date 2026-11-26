@@ -381,7 +381,7 @@ function renderBar(){let h='<span class="logo">Runway</span>';const ph=S.phase;
  else h+='<span class="bbtns">';
  if(ME&&S.phase!=='intro'){const cl=(ME.missions||[]).filter(m=>m.done&&!m.claimed).length;h+=`<button class="btn ${cl?'':'alt'} sm" data-act="missions" title="Daily missions">🎯<span class="bl"> Missions</span>${cl?' · '+cl:''}</button><button class="btn alt sm" data-act="shop" title="Shop: gems">💎 ${ME.wallet.gems}</button>`}
  if(aiAvailable&&S.phase!=='intro')h+=`<button class="btn alt sm" data-act="aitoggle" aria-pressed="${!!S.aiOn}">🤖 AI ${S.aiOn?'on':'off'}</button>`;
- h+=`<button class="btn alt sm icon" data-act="mute" aria-pressed="${SND.on}" aria-label="${SND.on?'Sound on':'Sound off'}" title="Sound">${SND.on?'🔊':'🔇'}</button>`;
+ h+='<a class="btn alt sm icon" href="/account" title="Account" aria-label="Account">👤</a>';h+=`<button class="btn alt sm icon" data-act="mute" aria-pressed="${SND.on}" aria-label="${SND.on?'Sound on':'Sound off'}" title="Sound">${SND.on?'🔊':'🔇'}</button>`;
  if(ph!=='intro')h+='<button class="btn alt sm icon" data-act="askReset" aria-label="New game" title="New game">↺</button>';h+='</span>';
  setHTML($('#bar'),h)}
 const feed=()=>`<ul class="feed">${S.log.map(l=>`<li class="${l.k}">${esc(l.m)}</li>`).join('')||'<li>Your story starts here.</li>'}</ul>`;

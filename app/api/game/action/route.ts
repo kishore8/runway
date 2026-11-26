@@ -32,7 +32,7 @@ const Action = z
 export async function POST(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
-  if (limited('act:' + user.id, 40, 10_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
+  if (await limited('act:' + user.id, 40, 10_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const raw = await req.text();
   if (raw.length > 2000) return NextResponse.json({ error: 'too large' }, { status: 413 });
   let json: unknown;

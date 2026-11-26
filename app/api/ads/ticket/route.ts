@@ -11,7 +11,7 @@ const Body = z.object({ kind: z.enum(['wildcard', 'boost', 'gems']) });
 export async function POST(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
-  if (limited('ad:' + user.id, 8, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
+  if (await limited('ad:' + user.id, 8, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: 'bad reward' }, { status: 400 });
   const r = await adTicket(user.id, body.data.kind);

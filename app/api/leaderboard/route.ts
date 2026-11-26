@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { userClient } from '@/lib/supabase/server';
+import { limited, ipOf } from '@/lib/http/rate';
 
 export const revalidate = 30;
 
 /** Public hall of fame. Read through RLS (anyone may read scores). */
-export async function GET() {
+export async function GET(req: Request) {
+  if (await limited('lb:' + ipOf(req), 60, 60000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const sb = await userClient();
   const { data, error } = await sb
     .from('scores')

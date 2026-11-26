@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/supabase/server';
 import { loadActive } from '@/lib/game/store';
 import { raidTargets } from '@/lib/game/endless';
+import { limited, ipOf } from '@/lib/http/rate';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +10,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  if (await limited('rtargets:' + user.id, 20, 60000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const row = await loadActive(user.id);
   if (!row || row.state.phase !== 'hq') return NextResponse.json({ targets: [], revenge: [] });
   const r = await raidTargets(user.id, row.state.trophies || 0);

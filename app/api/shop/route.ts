@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireUser, adminClient } from '@/lib/supabase/server';
-import { SKINS, addGems, buyWildcard } from '@/lib/game/liveops';
+import { SKINS, buyWildcard } from '@/lib/game/liveops';
 import { limited } from '@/lib/http/rate';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +15,7 @@ const Body = z.discriminatedUnion('op', [
 export async function POST(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
-  if (limited('shop:' + user.id, 10, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
+  if (await limited('shop:' + user.id, 10, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: 'bad request' }, { status: 400 });
   const db = adminClient();
@@ -34,12 +34,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
   if (owned.includes(skin.id)) return NextResponse.json({ error: 'already yours' }, { status: 400 });
-  const left = await addGems(user.id, -skin.gems);
-  if (left < 0) return NextResponse.json({ error: 'not enough gems' }, { status: 400 });
-  const { error } = await db.from('profiles').update({ skins: [...owned, skin.id], skin: skin.id }).eq('id', user.id);
-  if (error) {
-    await addGems(user.id, skin.gems);
-    return NextResponse.json({ error: 'try again' }, { status: 500 });
-  }
+  // one database step: checks gems and ownership, takes the gems and adds the skin together
+  const { data: left, error } = await db.rpc('buy_skin', { p_user: user.id, p_skin: skin.id, p_cost: skin.gems });
+  if (error) return NextResponse.json({ error: 'try again' }, { status: 500 });
+  if (left === -1) return NextResponse.json({ error: 'not enough gems' }, { status: 400 });
+  if (left === -2) return NextResponse.json({ error: 'already yours' }, { status: 400 });
+  if (left < 0) return NextResponse.json({ error: 'try again' }, { status: 400 });
   return NextResponse.json({ ok: true, gems: left });
 }

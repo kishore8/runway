@@ -16,7 +16,7 @@ const Body = z.object({ text: z.string().trim().min(3).max(200) });
 export async function POST(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
-  if (limited('move:' + user.id, 5, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
+  if (await limited('move:' + user.id, 5, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: 'write 3 to 200 characters' }, { status: 400 });
   const row = await loadActive(user.id);
