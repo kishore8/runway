@@ -78,3 +78,26 @@ Judge it as a fair, realistic game master. Specific, clever, well-timed moves ca
 }
 
 export const aiEnabled = () => !!client;
+
+const LiveEvent = z.object({ headline: z.string().min(5).max(200), source_url: z.string().url().max(500).optional() }).merge(Card);
+
+/**
+ * Once a week: find one real, recent Indian startup or policy headline with web search and turn it
+ * into an event every player gets that week. The card goes through the same schema and clamps as any AI event.
+ */
+export async function generateLiveEvent(today: string) {
+  if (!client) throw new Error('AI disabled');
+  const prompt = `You run weekly live events for "Pink Slip to IPO", a game about building a startup in India.
+Search the web for ONE real news story from the last 7 days that matters to Indian startup founders: funding, regulation, tax, RBI or SEBI rules, a big IPO, layoffs, a market shift. Today is ${today}.
+Turn it into a game event that any founder in any sector could face this week. Do not name private individuals. Do not invent facts beyond the story.
+Return only JSON: {"headline":"the real headline in your own words, max 20 words","source_url":"https://...","title":"max 7 words","text":"max 45 words","choices":[{"label":"max 8 words","odds":null,"win":{"text":"max 30 words","fx":{}},"lose":{"text":"max 30 words","fx":{}}}]}
+Give 2 or 3 choices. Set odds (0.3 to 0.9) and "lose" only for risky choices. fx keys allowed: cash (rupees, -3000000 to 3000000), users (-2000 to 2000), usersPct (-20 to 20), hype (-20 to 20), morale (-25 to 25).`;
+  const res = await client.messages.create({
+    model: MODEL,
+    max_tokens: 1500,
+    messages: [{ role: 'user', content: prompt }],
+    tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 3, allowed_callers: ['direct'], user_location: { type: 'approximate', country: 'IN' } }] as any,
+  } as any);
+  const text = (res.content as any[]).map((b) => (b.type === 'text' ? b.text : '')).join('');
+  return LiveEvent.parse(extractJson(text));
+}

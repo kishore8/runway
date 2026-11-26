@@ -4,6 +4,7 @@ import { requireUser } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, resolveAi, forClient } from '@/lib/game/store';
 import { act } from '@/lib/engine/core';
 import { publishNews } from '@/lib/game/liveops';
+import { recordPoints } from '@/lib/game/endless';
 import { limited } from '@/lib/http/rate';
 
 export const dynamic = 'force-dynamic';
@@ -47,5 +48,6 @@ export async function POST(req: Request) {
   if (!ok) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
   await logAction(row, parsed.data.type, parsed.data);
   await publishNews(r.events);
-  return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai' && e.t !== 'news'), error: r.error });
+  await recordPoints(user.id, state, r.events);
+  return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai' && e.t !== 'news' && e.t !== 'pts'), error: r.error });
 }

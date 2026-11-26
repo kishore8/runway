@@ -5,6 +5,7 @@ import { requireUser } from '@/lib/supabase/server';
 import { loadActive, createGame, refresh, forClient, touchDaily, saveGame } from '@/lib/game/store';
 import { newGame, grantDaily, SECTORS, CITIES, CUR_Y } from '@/lib/engine/core';
 import { aiEnabled } from '@/lib/ai/gm';
+import { founder } from '@/lib/game/endless';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,7 @@ export async function GET() {
 const NewGame = z.object({
   name: z.string().trim().min(1).max(20),
   co: z.string().trim().max(24).default(''),
-  city: z.enum(CITIES.slice(0, 6) as [string, ...string[]]),
+  city: z.enum(CITIES as [string, ...string[]]),
   sector: z.enum(SECTORS.map((s: any) => s.id) as [string, ...string[]]),
   year: z.number().int().min(2017).max(CUR_Y),
   demo: z.boolean().default(false),
@@ -35,7 +36,9 @@ export async function POST(req: Request) {
   const body = NewGame.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: 'invalid new game' }, { status: 400 });
   const now = Date.now();
-  let { state, events } = newGame({ ...body.data, seed: randomInt(1, 2 ** 31 - 1), now });
+  const f = await founder(user.id);
+  if (CITIES.indexOf(body.data.city) >= 6 && f.level < 3) return NextResponse.json({ error: 'reach founder level 3 to start in this city' }, { status: 400 });
+  let { state, events } = newGame({ ...body.data, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs });
   const row = await createGame(user.id, state);
   const streak = await touchDaily(user.id);
   if (streak) {

@@ -38,6 +38,14 @@ live ticker ◀── Supabase Realtime ◀────── news rows written 
 - **City markets are shared by all players.** `city_market()` counts the other live companies in your city and sector. Crowded markets grow slower and their rivals hit harder, and the AI game master is told how crowded your market is.
 - **The AI adapts to the player.** It sees how often you take risky options, how many Wildcards you have played, how many runs you've finished and your best result, then tempts cautious founders and makes risk-takers pay for old gambles.
 
+## Endless play
+
+- **Life after IPO.** Listing no longer ends the run. You get a share price that moves with the market and your hype, quarterly results every 3 game months against the growth you promised (3%, 6% or 10%), public-company events (activist investors, short-sellers, SEBI, index inclusion), buybacks, and two more story chapters. Two bad quarters with the price far below the IPO price and a stake under 26% gets you voted out. Retire whenever you like to lock in the result.
+- **Serial founder.** Every finished company earns reputation (`profiles.rep`). Founder levels 2–8 unlock perks: more starting cash, all 16 home cities, more hype, cheaper hiring, a second builder, better pitches.
+- **Weekly seasons.** Points from months, raids, rounds, city launches and quarterly beats go on a per-city board each IST week. The top 10 per city get gems automatically the next time they open the game.
+- **Live events from real news.** Every Monday at 7:00 IST a Vercel Cron job (`/api/cron/live-event`, protected by `CRON_SECRET`) asks the AI game master to find one real Indian startup or policy story from the past week and turn it into an event that every player gets once.
+- **Raids on real players.** From the Rival HQ, raid founders near your trophy count. Losses are applied when the defender next opens the game (capped at 10% of their cash), they see who did it, and they have 24 hours for revenge. Nobody can be raided twice within 10 minutes.
+
 ## Retention
 
 - **Daily stand-up streak** (cash bonus that grows for 7 days, tracked in India time).
@@ -105,7 +113,7 @@ tests/engine.test.ts       plays whole games through the engine API
 1. **Node 22.6+** is required (`node --version`).
 2. `npm install`
 3. **Create a Supabase project** at supabase.com (the free tier is fine).
-   - SQL editor → paste and run `supabase/migrations/001_init.sql`, then `002_live_ops.sql`.
+   - SQL editor → paste and run `supabase/migrations/001_init.sql`, then `002_live_ops.sql`, then `003_endless.sql`.
    - Database → Publications: check that `supabase_realtime` includes the `news` table (the migration tries to add it).
    - Authentication → Providers: email is on by default. To enable Google, add an OAuth client from Google Cloud Console.
    - Authentication → URL configuration: add `http://localhost:3000/auth/callback` (and your production URL later) as redirect URLs.

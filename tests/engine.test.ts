@@ -229,3 +229,73 @@ test('boosts, market crowding and player style', () => {
   assert.equal(ctx.local_market.other_founders_in_same_city_and_sector, 0);
   assert.ok(ctx.player_style.tendency);
 });
+
+const campus = (opts: any = {}) => {
+  let { state } = E.newGame({ name: 'P', co: 'PubCo', city: 'Mumbai', sector: 'upi', year: 2026, seed: 21, now: T0, demo: true, ...opts });
+  let now = T0;
+  const step = (a: any) => { now += 1000; const r = E.act(state, a, now); state = r.state; return r; };
+  for (let k = 0; k < 6 && state.pending; k++) step(state.pending.k === 'scene' && state.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' });
+  return { get s() { return state; }, set s(v) { state = v; }, step, adv: (sec: number) => { now += sec * 1000; state = E.advance(state, now).state; }, get now() { return now; } };
+};
+
+test('listing on the exchange starts public-company mode instead of ending the run', () => {
+  const g = campus();
+  // jump to IPO-ready numbers
+  Object.assign(g.s, { goal: 4, cash: 5e9, users: 5e6, hype: 90, nextEvent: 1e9, nextRaid: 1e9 });
+  g.s.b.find((b: any) => b.t === 'hq').lvl = 6;
+  ['post', 'gst', 'esi', 'epf', 'annual', 'tm'].forEach((id) => (g.s.reg[id] = { ok: 1, at: 1 }));
+  g.s.users = 1e7; g.s.b.push({ t: 'farm', lvl: 7, i: 45, s: 0, up: 0 });
+  E.bindView(g.s);
+  g.step({ type: 'pitch' });
+  for (let q = 0; q < 3 && g.s.pending?.k === 'pitch'; q++) g.step({ type: 'pa', i: 0 });
+  if (g.s.pending?.k === 'pitchfail') { g.step({ type: 'dismiss' }); g.s.pcd = 0; g.step({ type: 'pitch' }); for (let q = 0; q < 3 && g.s.pending?.k === 'pitch'; q++) g.step({ type: 'pa', i: 0 }); }
+  assert.equal(g.s.pending?.k, 'term', 'got the IPO term sheet');
+  g.step({ type: 'term', p: 10 });
+  assert.equal(g.s.phase, 'hq', 'still playing after listing');
+  assert.ok(g.s.listed && g.s.px > 0 && g.s.mcap > 0);
+  assert.equal(g.s.pending?.k, 'listed');
+  g.step({ type: 'dismiss' });
+  // a quarter later results arrive
+  for (let i = 0; i < 40 && g.s.pending?.k !== 'qtr'; i++) { g.adv(10); if (g.s.pending && g.s.pending.k !== 'qtr') g.step(g.s.pending.k === 'event' ? { type: 'ev', i: 0 } : g.s.pending.k === 'scene' && g.s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }); }
+  assert.equal(g.s.pending?.k, 'qtr', 'quarterly results');
+  assert.ok(g.s.qn >= 1);
+  g.step({ type: 'guide', i: 2 });
+  assert.equal(g.s.guide, 0.1);
+  const own0 = g.s.own;
+  g.step({ type: 'buyback' });
+  assert.ok(g.s.own >= own0, 'a buyback never dilutes the founder');
+  g.step({ type: 'retire' });
+  assert.equal(g.s.phase, 'over');
+  assert.equal(g.s.end, 'ipo');
+});
+
+test('serial founders start stronger and unlock cities', () => {
+  const lo = E.newGame({ name: 'A', co: 'A', city: 'Jaipur', sector: 'chips', year: 2026, seed: 3, now: T0 }).state;
+  assert.equal(lo.city, 'Bengaluru', 'level 1 cannot start in Jaipur');
+  const hi = E.newGame({ name: 'A', co: 'A', city: 'Jaipur', sector: 'chips', year: 2026, seed: 3, now: T0, lvl: 6, runs: 4 }).state;
+  assert.equal(hi.city, 'Jaipur');
+  assert.ok(hi.cash >= lo.cash + 2000000);
+  assert.ok(hi.hype > lo.hype);
+  assert.equal(E.levelOf(0), 1);
+  assert.equal(E.levelOf(160), 3);
+  assert.ok(E.repFor('ipo', 5e9, 11, 4) > E.repFor('broke', 1e6, 2, 0));
+});
+
+test('live events, raids on other players and raids against you', () => {
+  const g = campus();
+  g.s.nextEvent = 1e9; g.s.nextRaid = 1e9;
+  const card = { title: 'Repo rate cut', text: 'The RBI cut rates.', choices: [{ label: 'Borrow', odds: null, win: { text: 'Cheap money.', fx: { cash: 500000 } } }, { label: 'Wait', odds: null, win: { text: 'You wait.', fx: {} } }] };
+  let r = E.injectLive(g.s, { id: 'w48', headline: 'RBI cuts repo rate', card }, g.now);
+  assert.equal(r.state.pending?.e?.live, 1);
+  assert.equal(E.injectLive(r.state, { id: 'w48', card }, g.now).state.liveSeen.length, 1, 'shown once');
+  g.s = r.state; g.step({ type: 'ev', i: 0 }); g.step({ type: 'dismiss' });
+  g.s.cash = 1e8; g.s.cd = 0;
+  const a = E.attackPlayer(g.s, { name: 'X', co: 'RivalCo', defense: 40, cash: 5e7 }, g.now + 1000);
+  assert.equal(a.error, undefined);
+  assert.ok(typeof a.state.lastPvp.won === 'boolean');
+  assert.equal(E.attackPlayer(a.state, { name: 'X', co: 'R', defense: 40, cash: 1 }, g.now + 1500).error !== undefined, true, 'cooldown or open result');
+  const c0 = g.s.cash;
+  const d = E.applyRaids(g.s, [{ id: 'r1', name: 'Bad', co: 'BadCo', won: true, loot: 1e9 }, { id: 'r2', name: 'Meh', co: 'MehCo', won: false, loot: 0 }], g.now + 2000);
+  assert.ok(c0 - d.state.cash <= c0 * 0.1 + 1, 'losses are capped at 10% of cash');
+  assert.ok(d.state.pending?.k === 'raided' || (d.state.sceneQ || []).some((m: any) => m.k === 'raided'));
+});

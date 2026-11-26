@@ -3,6 +3,8 @@ import { adminClient } from '@/lib/supabase/server';
 import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue, type GameState, type GameEvent } from '@/lib/engine/core';
 import { generateEvent, spendAi } from '@/lib/ai/gm';
 import { withContext, publishNews } from '@/lib/game/liveops';
+import { recordPoints, raidColumns, addRep, currentLiveEvent, unseenRaids, markRaidsSeen } from '@/lib/game/endless';
+import { applyRaids, injectLive } from '@/lib/engine/core';
 
 export type GameRow = { id: string; user_id: string; state: GameState; version: number; status: string };
 
@@ -31,6 +33,7 @@ export async function saveGame(row: GameRow, state: GameState): Promise<boolean>
   const patch: Record<string, unknown> = { state, version: row.version + 1, updated_at: new Date().toISOString() };
   bindView(state);
   patch.peak_arr = Math.round((state.peak || 0) * 12);
+  Object.assign(patch, raidColumns(state));
   if (state.phase === 'over') {
     patch.status = 'ended';
     patch.ending = state.end;
@@ -41,7 +44,10 @@ export async function saveGame(row: GameRow, state: GameState): Promise<boolean>
   if (error || !data || data.length === 0) return false;
   row.version += 1;
   row.state = state;
-  if (state.phase === 'over') await recordEnding(row.user_id, state);
+  if (state.phase === 'over') {
+    await recordEnding(row.user_id, state);
+    await addRep(row.user_id, state);
+  }
   return true;
 }
 
@@ -120,10 +126,15 @@ export async function refresh(userId: string, row: GameRow, now: number) {
   const adv = advance(state, now);
   const events = adv.events;
   state = await resolveAi(userId, adv.state, events, now);
+  const raids = state.phase === 'hq' ? await unseenRaids(userId) : [];
+  if (raids.length) state = applyRaids(state, raids, now).state;
+  const live = await currentLiveEvent();
+  if (live) state = injectLive(state, { id: live.id, headline: live.headline, card: live.card }, now).state;
   await publishNews(events);
+  await recordPoints(userId, state, events);
   const streak = await touchDaily(userId);
   if (streak) state = grantDaily(state, streak, now).state;
-  await saveGame(row, state);
+  if ((await saveGame(row, state)) && raids.length) await markRaidsSeen(raids.map((r) => r.id));
   return { state, events };
 }
 
