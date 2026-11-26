@@ -32,6 +32,6 @@ test('milestones fire celebrations, cameos and fill the album', () => {
 });
 
 test('the mother is called by the regional word for your city', () => {
-  const w: any = { Chennai: 'Amma', Delhi: 'Mummy', Mumbai: 'Aai', Kolkata: 'Maa' };
+  const w: any = { Chennai: 'Amma', 'Delhi NCR': 'Mummy', Mumbai: 'Aai', Kolkata: 'Maa' };
   for (const c of Object.keys(w)) assert.equal(mk('A', 'B', c).cast.amma, w[c]);
 });

@@ -938,7 +938,7 @@ const POOL={
  n:{f:['Simran','Harleen','Ishita','Tanya','Aarushi','Muskan','Nisha','Riya'],m:['Aman','Gurpreet','Vikrant','Mohit','Karan','Tarun','Yash','Shubham'],l:['Sharma','Gill','Kapoor','Khanna','Singh','Verma','Chopra','Tandon']},
  w:{f:['Pooja','Shruti','Mansi','Aditi','Neha','Dhara','Kruti','Sakshi'],m:['Rahul','Jay','Siddharth','Chirag','Nikhil','Hardik','Omkar','Rushabh'],l:['Patel','Joshi','Desai','Kulkarni','Shah','Mehta','Deshmukh','Naik']},
  e:{f:['Tanushree','Rituparna','Sreya','Mitali','Debjani','Anwesha','Sohini','Ipsita'],m:['Soumya','Arnab','Debashish','Subhajit','Anirban','Rajib','Sayan','Tuhin'],l:['Das','Bose','Sen','Banerjee','Mukherjee','Ghosh','Dutta','Mishra']}};
-const REGION={Bengaluru:'s',Chennai:'s',Hyderabad:'s',Kochi:'s',Coimbatore:'s',Delhi:'n',Gurugram:'n',Chandigarh:'n',Lucknow:'n',Noida:'n',Jaipur:'n',Mumbai:'w',Pune:'w',Ahmedabad:'w',Indore:'w',Kolkata:'e',Bhubaneswar:'e'};
+const REGION={Bengaluru:'s',Chennai:'s',Hyderabad:'s',Kochi:'s',Coimbatore:'s','Delhi NCR':'n',Delhi:'n',Gurugram:'n',Chandigarh:'n',Lucknow:'n',Noida:'n',Jaipur:'n',Mumbai:'w',Pune:'w',Ahmedabad:'w',Indore:'w',Nagpur:'w',Kolkata:'e',Bhubaneswar:'e'};
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
 function makeCast(){const h0=hash(`${S.name}|${S.co}|${S.city}`),reg=REGION[S.city]||'s',keys=['s','n','w','e'];let k=0;const used={};
  const pick=(g,id)=>{const h=hash(id+h0),r=(h%10<7)?reg:keys[(h>>>4)%4],P=POOL[r],P2=POOL[keys[(h>>>8)%4]];let f=P[g][(h>>>12)%8],n=0;while(used[f]&&n++<20)f=P[g][((h>>>12)+n)%8];used[f]=1;return `${f} ${P2.l[(h>>>16)%8]}`};
