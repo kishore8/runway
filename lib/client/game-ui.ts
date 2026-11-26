@@ -469,6 +469,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
  else if(M.k==='missions')h=missionsHTML();
  else if(M.k==='shop')h=shopHTML();
  else if(M.k==='reset')h=`<h2>Start over?</h2><p>This wipes your current company.</p><div class="row"><button class="btn red" data-act="reset">Yes, new game</button><button class="btn alt" data-act="close">Keep playing</button></div>`;
+ if(M===LM||['evout','goal','unlock','pitchfail','dd','daily','listed','raided','attack','city'].includes(M.k))h=`<button class="xclose" data-act="close" aria-label="Close">×</button>`+h;
  setHTML(sh,h)}
 
 
