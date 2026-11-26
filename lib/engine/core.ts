@@ -890,8 +890,10 @@ const CHAPTERS=[
 const chapter=()=>CHAPTERS[S.ch||0];
 function queueScene(sc,title){const m={k:'scene',title,...sc};if(!M)M=m;else (S.sceneQ=S.sceneQ||[]).push(m)}
 function storyCheck(){if(S.phase==='intro'||S.ch==null)return;let n=0;
- while(n++<3&&S.phase!=='over'){const ch=CHAPTERS[S.ch];if(!ch)return;let ok=false;try{ok=ch.done()}catch(e){}if(!ok)return;
-  S.ch++;const nx=CHAPTERS[S.ch];if(!nx)return;if(S.ch===8)S.winterAt=S.mi;log(`Chapter ${S.ch+1}: ${nx.title}.`,'good');emit({t:'chapter',n:S.ch+1,title:nx.title});queueScene(nx.scene(),`Chapter ${S.ch+1}: ${nx.title}`)}}
+ while(n++<1&&S.phase!=='over'){const ch=CHAPTERS[S.ch];if(!ch)return;let ok=false;try{ok=ch.done()}catch(e){}if(!ok)return;
+  /* one chapter at a time, at least 2 game months apart, so goals that were already met never stack into a pile of popups */
+  if(S.chAt!=null&&S.mi-S.chAt<2)return;if(M||(S.sceneQ&&S.sceneQ.length))return;
+  S.chAt=S.mi;S.ch++;const nx=CHAPTERS[S.ch];if(!nx)return;if(S.ch===8)S.winterAt=S.mi;log(`Chapter ${S.ch+1}: ${nx.title}.`,'good');emit({t:'chapter',n:S.ch+1,title:nx.title});queueScene(nx.scene(),`Chapter ${S.ch+1}: ${nx.title}`)}}
 function nextScene(){if(!M&&S.sceneQ&&S.sceneQ.length)M=S.sceneQ.shift()}
 function sceneChoose(i){if(!M||M.k!=='scene'||!M.choices)return 'no scene';const c=M.choices[i];if(!c)return 'bad choice';
  if(c.shut){M=null;return end('broke')}
