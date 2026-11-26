@@ -458,3 +458,10 @@ input[type=range]{accent-color:#ffc21a;width:100%}
 .citem:not(.due):not(.ok):not(.pend){border-color:rgba(255,255,255,.1)}
 .citem:not(.due):not(.ok):not(.pend) span{color:var(--mut,#9aa);font-weight:700}
 @media(max-width:520px){.citem{flex-wrap:wrap}.citem span{margin-left:auto}}
+/* Story dialogue: the player's lines now use exactly the same box as everyone else's */
+.dlg .line.me{padding:12px 14px;border-radius:16px;grid-template-columns:44px minmax(0,1fr);gap:12px}
+.dlg .line{min-height:76px;align-items:center}
+.dlg .line .av{width:44px;height:44px;flex:none;font-size:20px}
+.dlg .line>div{min-width:0}
+.dlg .line>div>b{display:inline-block;margin-right:6px}
+.dlg .line p{margin:.25em 0 0;line-height:1.4}
