@@ -2,6 +2,7 @@ import 'server-only';
 import { adminClient } from '@/lib/supabase/server';
 import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue, type GameState, type GameEvent } from '@/lib/engine/core';
 import { generateEvent, spendAi } from '@/lib/ai/gm';
+import { withContext, publishNews } from '@/lib/game/liveops';
 
 export type GameRow = { id: string; user_id: string; state: GameState; version: number; status: string };
 
@@ -73,7 +74,10 @@ async function recordEnding(userId: string, s: GameState) {
     });
   }
   const badges = Array.from(new Set([...(prof?.badges || []), ...(s.ach || [])]));
-  await db().from('profiles').update({ badges }).eq('id', userId);
+  const rank = (e?: string | null) => ['ipo', 'acq'].indexOf(e || '') + 1; // ipo=1, acq=2, else 0
+  const { data: p2 } = await db().from('profiles').select('runs,best_ending').eq('id', userId).maybeSingle();
+  const better = !p2?.best_ending || (rank(s.end) && (!rank(p2.best_ending) || rank(s.end) < rank(p2.best_ending)));
+  await db().from('profiles').update({ badges, runs: (p2?.runs || 0) + 1, ...(better ? { best_ending: s.end } : {}) }).eq('id', userId);
 }
 
 /** Resolves any requests the engine made for Claude-written content during this turn. */
@@ -112,8 +116,11 @@ export async function touchDaily(userId: string): Promise<number | null> {
 
 /** Brings a stored game up to the present (campus time, AI requests, daily bonus) and saves it. */
 export async function refresh(userId: string, row: GameRow, now: number) {
-  let { state, events } = advance(row.state, now);
-  state = await resolveAi(userId, state, events, now);
+  let state = await withContext(userId, row.state, now);
+  const adv = advance(state, now);
+  const events = adv.events;
+  state = await resolveAi(userId, adv.state, events, now);
+  await publishNews(events);
   const streak = await touchDaily(userId);
   if (streak) state = grantDaily(state, streak, now).state;
   await saveGame(row, state);

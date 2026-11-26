@@ -160,3 +160,18 @@ table.pl{width:100%;border-collapse:collapse;font-size:15px;margin-top:10px}tabl
 .auth{max-width:420px;margin:8vh auto;display:grid;gap:12px}
 .auth input{max-width:none}
 .foot{color:var(--mut);font-size:14px;padding:30px 0;border-top:2px solid var(--line);margin-top:40px}
+
+/* ---------- live ops: ticker, city tabs, world map, ads ---------- */
+.ticker{display:flex;gap:18px;align-items:center;overflow:hidden;white-space:nowrap;font-size:13px;padding:4px 10px;margin:0 0 8px;border-radius:12px;background:#1f2a1c;color:#fff;min-height:0}
+.ticker:empty{display:none}
+.ticker b{background:#e8504a;border-radius:8px;padding:1px 8px;flex:none}
+.ticker span{flex:none;opacity:.92}
+.ticker span+span::before{content:'•';margin-right:18px;opacity:.5}
+.maps{margin-top:0}
+.ctab{font:inherit;font-weight:800;font-size:14px;border:2px solid var(--line);background:var(--panel);border-radius:20px;padding:6px 12px;min-height:40px;cursor:pointer}
+.ctab.on{background:#ffc928;border-color:#3b2600}
+.world-map{width:100%;max-width:420px;display:block;margin:8px auto}
+.boost{display:block;margin-top:6px}
+.adov{position:fixed;inset:0;z-index:100;background:rgba(10,14,10,.82);display:grid;place-items:center}
+.adbox{background:var(--panel);border-radius:18px;padding:24px;max-width:340px;text-align:center}
+.adbox .lil{font-size:28px;margin:8px 0}

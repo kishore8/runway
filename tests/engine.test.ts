@@ -87,7 +87,8 @@ test('the campus runs in real time, closes months and handles actions', () => {
   let now = T0;
   const step = (a: any) => { now += 1000; const r = E.act(state, a, now); state = r.state; return r; };
   for (let k = 0; k < 5 && state.pending; k++) step(state.pending.k === 'scene' && state.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' });
-  assert.equal(step({ type: 'build', t: 'shield', i: 0 }).error, undefined);
+  assert.equal(step({ type: 'build', t: 'shield', i: 0 }).error, 'locked', 'outer land starts locked');
+  assert.equal(step({ type: 'build', t: 'shield', i: 33 }).error, undefined);
   step({ type: 'hire', r: 'eng' });
   step({ type: 'speed', v: 3 });
   // play 10 minutes of campus time, answering whatever comes up
@@ -138,4 +139,93 @@ test('income tax is charged when the financial year closes in March', () => {
   const { state } = play('saas', 'Chennai', 77, 16);
   const closed = Object.values(state.fin.fys).filter((y: any) => y.closed);
   assert.ok(closed.length >= 1, 'at least one financial year closed');
+});
+
+const hqDemo = () => {
+  let { state } = E.newGame({ name: 'L', co: 'LandCo', city: 'Hyderabad', sector: 'saas', year: 2026, seed: 9, now: T0, demo: true });
+  let now = T0;
+  const step = (a: any) => { now += 1000; const r = E.act(state, a, now); state = r.state; return r; };
+  for (let k = 0; k < 6 && state.pending; k++) step(state.pending.k === 'scene' && state.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' });
+  return { get state() { return state; }, set state(v) { state = v; }, step, get now() { return now; } };
+};
+
+test('land: the home city starts with a 6x6 plot, more land can be bought', () => {
+  const g = hqDemo();
+  E.bindView(g.state);
+  let open = 0;
+  for (let i = 0; i < 100; i++) if (E.plotOpen(i)) open++;
+  assert.equal(open, 36);
+  assert.deepEqual(E.parcels('Hyderabad').length, 8);
+  g.state.cash = 5e8;
+  assert.equal(g.step({ type: 'land', k: 0, id: '3N' }).error, undefined);
+  assert.equal(g.step({ type: 'land', k: 0, id: '3N' }).error, 'bad land', 'cannot buy twice');
+  assert.equal(g.step({ type: 'land', k: 0, id: '2N' }).error, 'bad land', 'inner ring is already yours');
+  assert.equal(g.step({ type: 'land', k: 3, id: '3E' }).error, 'bad land', 'no such city');
+  E.bindView(g.state);
+  let open2 = 0;
+  for (let i = 0; i < 100; i++) if (E.plotOpen(i)) open2++;
+  assert.ok(open2 > 36);
+  assert.equal(g.state.stats.land, 1);
+});
+
+test('launching a city opens a branch map with its own office and land', () => {
+  const g = hqDemo();
+  g.state.cash = 5e9;
+  g.state.staff = { ...(g.state.staff || {}), mkt: 30 };
+  let launched = false;
+  for (let tries = 0; tries < 12 && !launched; tries++) {
+    g.state.cd = 0;
+    g.step({ type: 'cityMenu' });
+    if (g.state.pending?.k !== 'city') { g.step({ type: 'dismiss' }); continue; }
+    g.step({ type: 'expand', k: 0 });
+    launched = g.state.cities.length > 1;
+    g.step({ type: 'dismiss' });
+  }
+  assert.ok(launched, 'a city launch succeeded');
+  const c = g.state.cities[1];
+  E.bindView(g.state);
+  const office = g.state.b.find((b: any) => b.t === 'hq' && b.i >= 100);
+  assert.ok(office, 'branch office exists');
+  assert.equal(E.cityOf(office.i), c);
+  let open = 0;
+  for (let i = 100; i < 200; i++) if (E.plotOpen(i)) open++;
+  assert.equal(open, 16, 'branches start with a 4x4 plot');
+  assert.equal(g.step({ type: 'build', t: 'sales', i: 145 }).error, undefined);
+  assert.ok(g.state.b.some((b: any) => b.i === 145));
+  assert.equal(g.step({ type: 'build', t: 'sales', i: 100 }).error, 'locked');
+  // a branch office can't outgrow the main HQ
+  E.bindView(g.state);
+  assert.equal(E.maxL('hq', c), E.hqL());
+});
+
+test('old saves on the 6-column grid are moved onto the new map', () => {
+  const g = hqDemo();
+  const old = JSON.parse(JSON.stringify(g.state));
+  delete old.gv;
+  old.b = [{ t: 'hq', lvl: 2, i: 14, s: 0, up: 0 }, { t: 'sales', lvl: 1, i: 0, s: 0, up: 0 }, { t: 'shield', lvl: 1, i: 29, s: 0, up: 0 }];
+  const r = E.advance(old, g.now + 1000);
+  const ids = r.state.b.map((b: any) => b.i).sort((a: number, b: number) => a - b);
+  assert.deepEqual(ids, [22, 44, 67]);
+  assert.equal(r.state.gv, 2);
+  E.bindView(r.state);
+  ids.forEach((i: number) => assert.ok(E.plotOpen(i)));
+});
+
+test('boosts, market crowding and player style', () => {
+  const g = hqDemo();
+  const c0 = g.state.cash;
+  const b = E.grantBoost(g.state, 120, g.now + 500);
+  assert.ok(b.state.cash > c0, 'a boost adds progress');
+  assert.ok(b.state.clock >= g.state.clock + 120);
+  const empty = E.setContext(g.state, { mkt: { same: 0, city: 3 }, pl: { runs: 2, best: 'ipo', streak: 4 } }, g.now + 500).state;
+  const busy = E.setContext(g.state, { mkt: { same: 75, city: 300 } }, g.now + 500).state;
+  assert.equal(empty.mkt.crowd, 0);
+  assert.equal(busy.mkt.crowd, 0.75);
+  E.bindView(empty); const pEmpty = E.rivalP();
+  E.bindView(busy); const pBusy = E.rivalP();
+  assert.ok(pBusy > pEmpty, 'crowded markets have stronger rivals');
+  const ctx = E.aiContext(empty).ctx as any;
+  assert.equal(ctx.player_history.runs, 2);
+  assert.equal(ctx.local_market.other_founders_in_same_city_and_sector, 0);
+  assert.ok(ctx.player_style.tendency);
 });

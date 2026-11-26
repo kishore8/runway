@@ -4,16 +4,19 @@ import { requireUser } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, forClient } from '@/lib/game/store';
 import { advance, moveTarget, applyAiMove } from '@/lib/engine/core';
 import { judgeMove, spendAi } from '@/lib/ai/gm';
+import { spendWildcard, refundWildcard } from '@/lib/game/liveops';
+import { limited } from '@/lib/http/rate';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
 const Body = z.object({ text: z.string().trim().min(3).max(200) });
 
-/** "Make your own move": Claude judges a move the player typed. */
+/** Wildcard: the AI game master judges a move the player typed in their own words. */
 export async function POST(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  if (limited('move:' + user.id, 5, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: 'write 3 to 200 characters' }, { status: 400 });
   const row = await loadActive(user.id);
@@ -21,16 +24,21 @@ export async function POST(req: Request) {
 
   const now = Date.now();
   let state = advance(row.state, now).state;
-  if (!state.aiOn) return NextResponse.json({ error: 'Claude game master is off' }, { status: 400 });
+  if (!state.aiOn) return NextResponse.json({ error: 'the AI game master is off' }, { status: 400 });
   const target = moveTarget(state);
   if (!target) return NextResponse.json({ error: 'nothing to respond to right now' }, { status: 400 });
-  if (!(await spendAi(user.id))) return NextResponse.json({ error: 'daily limit for own moves reached, pick an option' }, { status: 429 });
+  if (!(await spendWildcard(user.id))) return NextResponse.json({ error: 'no wildcards left today', code: 'no_wildcards' }, { status: 429 });
+  if (!(await spendAi(user.id))) {
+    await refundWildcard(user.id);
+    return NextResponse.json({ error: 'the game master is resting, pick an option' }, { status: 429 });
+  }
 
   let result;
   try {
     result = await judgeMove(state, target.title, target.text, body.data.text);
   } catch {
-    return NextResponse.json({ error: 'Claude could not judge that move, pick an option' }, { status: 502 });
+    await refundWildcard(user.id);
+    return NextResponse.json({ error: 'the game master could not judge that move, your wildcard was refunded' }, { status: 502 });
   }
   const r = applyAiMove(state, body.data.text, result, now);
   const ok = await saveGame(row, r.state);

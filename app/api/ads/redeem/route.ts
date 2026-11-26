@@ -1,0 +1,29 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { requireUser } from '@/lib/supabase/server';
+import { loadActive, saveGame, logAction, forClient } from '@/lib/game/store';
+import { redeemTicket, CONFIG } from '@/lib/game/liveops';
+import { grantBoost } from '@/lib/engine/core';
+
+export const dynamic = 'force-dynamic';
+const Body = z.object({ ticket: z.string().uuid() });
+
+/** Called when the ad network reports the rewarded ad was watched. */
+export async function POST(req: Request) {
+  const user = await requireUser();
+  if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  const body = Body.safeParse(await req.json().catch(() => null));
+  if (!body.success) return NextResponse.json({ error: 'bad ticket' }, { status: 400 });
+  const r = await redeemTicket(user.id, body.data.ticket);
+  if (r.error || !r.kind) return NextResponse.json({ error: r.error }, { status: 400 });
+  if (r.kind !== 'boost') return NextResponse.json({ ok: true, kind: r.kind });
+
+  const row = await loadActive(user.id);
+  if (!row) return NextResponse.json({ error: 'no active company' }, { status: 404 });
+  const now = Date.now();
+  const b = grantBoost(row.state, CONFIG.boostSeconds, now);
+  if (b.error) return NextResponse.json({ error: b.error }, { status: 400 });
+  if (!(await saveGame(row, b.state))) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
+  await logAction(row, 'adBoost', { ticket: body.data.ticket });
+  return NextResponse.json({ ok: true, kind: r.kind, state: forClient(b.state), events: b.events });
+}

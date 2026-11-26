@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, resolveAi, forClient } from '@/lib/game/store';
 import { act } from '@/lib/engine/core';
+import { publishNews } from '@/lib/game/liveops';
+import { limited } from '@/lib/http/rate';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +12,7 @@ export const dynamic = 'force-dynamic';
 const Action = z
   .object({
     type: z.string().min(1).max(20).regex(/^[a-zA-Z]+$/),
-    i: z.number().int().min(0).max(40).optional(),
+    i: z.number().int().min(0).max(999).optional(),
     k: z.number().int().min(0).max(5).optional(),
     p: z.number().int().min(0).max(100).optional(),
     v: z.union([z.number().int().min(0).max(5), z.enum(['pvt', 'llp'])]).optional(),
@@ -24,6 +26,7 @@ const Action = z
 export async function POST(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  if (limited('act:' + user.id, 40, 10_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const raw = await req.text();
   if (raw.length > 2000) return NextResponse.json({ error: 'too large' }, { status: 413 });
   let json: unknown;
@@ -43,5 +46,6 @@ export async function POST(req: Request) {
   const ok = await saveGame(row, state);
   if (!ok) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
   await logAction(row, parsed.data.type, parsed.data);
-  return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai'), error: r.error });
+  await publishNews(r.events);
+  return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai' && e.t !== 'news'), error: r.error });
 }

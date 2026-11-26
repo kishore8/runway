@@ -4,9 +4,10 @@ const FEATURES = [
   ['A real story', '11 chapters from the pink slip to the IPO bell, with Priya, Amma, a mentor angel, a rival founder and a VC who remember your choices.'],
   ['Learn how India works', 'DSC, SPICe+, GST, FSSAI, trademarks, EPF and ESI: the actual portals, documents, costs and penalties.'],
   ['10 businesses, 16 cities', 'Quick commerce to masala chips, Bengaluru to Bhubaneswar. Every city has its own costs, customers, language and state support.'],
-  ['Claude as game master', 'Events react to your decisions, and you can type your own moves. Claude decides how they play out.'],
+  ['An AI game master', 'Events react to your city and your decisions. Play Wildcards: type your own move and see how it plays out.'],
   ['Money that adds up', 'Monthly P&L, MoM and YoY growth, GST, income tax at year end, dilution with every round.'],
-  ['A living 3D campus', 'Build, hire, fend off cashback raids, expand city by city, and ring the bell.'],
+  ['A living 3D world', 'Build your campus, buy land, open branch offices on each city map, fend off cashback raids, and ring the bell.'],
+  ['Live with other founders', 'A live news ticker, city leagues, daily missions and crowded markets: the more founders in your city and sector, the tougher it gets.'],
 ];
 
 export default function Home() {

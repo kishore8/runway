@@ -7,26 +7,36 @@
  */
 import * as THREE from 'three';
 import * as E from '@/lib/engine/core';
+import { initAds, adsOn, rewarded, interstitial } from '@/lib/client/ads';
 
 const {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,TAXR,DISC,VERD,cast,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy:busyB,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,
- str,CUR_Y,CUR_M}=E;
+ str,CUR_Y,CUR_M,cityOf,parcelOf,plotOpen,parcels,landOwned,landCost,ringOf,PLOT}=E;
 const busy=busyB;
 const ENDN={ipo:'Listed',acq:'Acquired',broke:'Ran out of cash',burnout:'Burned out',abandoned:'Restarted'};
 const $=s=>document.querySelector(s);
 const rnd=n=>Math.floor(Math.random()*n);
 
 let S=null,LM=null,MV=null,sel='qcom',toastT=0,inflight=false,aiAvailable=false,HOF=[],skew=0;
+let VC=null,ME=null,NEWS=[],CFG={},LEAGUE=null,months=0;
+const vcity=()=>S&&S.cities&&S.cities.includes(VC)?VC:S.city;
+const vci=()=>Math.max(0,(S.cities||[]).indexOf(vcity()));
+const isBranch=()=>S.phase==='hq'&&vcity()!==S.city;
+const bn=b=>b.t==='hq'&&b.i>=PLOT?'Branch office':bname(b.t);
+const wcLeft=()=>ME&&ME.wallet?ME.wallet.wildcards.left:0;
+const GEO={'Bengaluru':[12.97,77.59],'Mumbai':[19.08,72.88],'Delhi NCR':[28.61,77.21],'Hyderabad':[17.39,78.49],'Pune':[18.52,73.86],'Chennai':[13.08,80.27],'Kolkata':[22.57,88.36],'Ahmedabad':[23.02,72.57],'Jaipur':[26.91,75.79],'Lucknow':[26.85,80.95],'Kochi':[9.93,76.27],'Indore':[22.72,75.86],'Chandigarh':[30.73,76.78],'Coimbatore':[11.02,76.96],'Bhubaneswar':[20.3,85.82],'Nagpur':[21.15,79.09]};
+const LEFTL=['Ahmedabad','Mumbai','Bengaluru','Kochi'];
+const SKIN={classic:{sky:0xbfe3ff,ground:0x5cae47,plat:0xcfc6b0,t1:0x6cc24a,t2:0x62b847},monsoon:{sky:0x9fb1bf,ground:0x3f7d3a,plat:0x8f979c,t1:0x4f9a45,t2:0x47903e,rain:1},heritage:{sky:0xf3dcb8,ground:0x9fae5a,plat:0xe2c08f,t1:0xd8b884,t2:0xcfae7a},diwali:{sky:0x2a2350,ground:0x3f7d3a,plat:0xcfc6b0,t1:0x5fae45,t2:0x56a33f,night:1,lights:1},neon:{sky:0x141a30,ground:0x1c2433,plat:0x2c3550,t1:0x2b3a5c,t2:0x314266,night:1,lights:2}};
 const toast=m=>{const t=$('#toast');if(!t)return;t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2800)};
 const now=()=>Date.now()+skew;
 
 /* ---------- 3D world (three.js) ---------- */
-const SP=2.6,tilePos=i=>[(i%6-2.5)*SP,(Math.floor(i/6)-2)*SP];
+const SP=2.6,tilePos=i=>{const l=((i%100)+100)%100;return[(l%10-4.5)*SP,(Math.floor(l/10)-4.5)*SP]};
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const XG=[-7.8,-5.2,-2.6,0,2.6,5.2,7.8],ZG=[-6.5,-3.9,-1.3,1.3,3.9,6.5];
-const LMPOS={x:-17,z:-25};
-const LANDS={gov:{x:-14.5,z:2,n:'Government Office'},vc:{x:14.5,z:-2,n:'VC Tower'},rival:{x:5,z:-14.5,n:'Rival HQ'},rail:{x:-4,z:14.5,n:'Railway Station'}};
+const XG=Array.from({length:11},(_,k)=>(k-5)*SP),ZG=XG;
+const LMPOS={x:-24,z:-31};
+const LANDS={gov:{x:-20.5,z:2,n:'Government Office'},vc:{x:20.5,z:-2,n:'VC Tower'},rival:{x:5,z:-20.5,n:'Rival HQ'},rail:{x:-4,z:20.5,n:'Railway Station'}};
 const ROLECOL={founder:0xffc928,eng:0x4f8ff7,rep:0xff9f1a,mkt:0xff7ac0,sup:0x3fbf8f,law:0x34495e,cfo:0x1abc9c};
 let W={on:false};
 const C3=c=>new THREE.Color(c);
@@ -62,7 +72,7 @@ function mkHome(){const T=THREE,g=new T.Group();g.add(box(1.9,1.2,1.6,0xf2e3c6,0
  g.add(box(.4,.62,.06,0x7b4620,-.45,.31,.82,false));g.add(box(.5,.36,.05,W.wm,.4,.75,.82,false));g.add(box(.05,.36,.5,W.wm,.97,.75,0,false));
  const sc=new T.Group();sc.add(box(.6,.22,.22,0xe8504a,0,.25,0));sc.add(box(.18,.3,.18,0x333333,.25,.45,0));sc.position.set(1.4,0,.75);g.add(sc);
  g.add(box(.25,.25,.25,0xb5743f,-1.2,.12,.7));g.add(meshAt(new T.SphereGeometry(.22,8,6),mat(0x3fa34a),-1.2,.42,.7));
- const[x,z]=tilePos(14);g.position.set(x,.22,z);g.userData.land='home';return g}
+ const[x,z]=tilePos(44);g.position.set(x,.22,z);g.userData.land='home';return g}
 function mkLand(k){const T=THREE,L=LANDS[k],g=new T.Group();let top=3;
  if(k==='gov'){g.add(box(3.4,.3,2.6,0xd9cdb8,0,.15,0));g.add(box(3,1.8,2,0xf4f1ea,0,1.2,-.1));for(let i=0;i<4;i++)g.add(meshAt(new T.CylinderGeometry(.13,.13,1.6,10),mat(0xffffff),-1.05+i*.7,1.1,1.05));
   g.add(box(3.3,.25,2.3,0xe0d6c2,0,2.2,0));g.add(meshAt(new T.SphereGeometry(.7,16,10,0,Math.PI*2,0,Math.PI/2),mat(0xf0a64a),0,2.3,0));g.add(box(.05,1.3,.05,0x5a3a1a,1.2,3,0));
@@ -82,8 +92,8 @@ function mkLandmark(type){const T=THREE,g=new T.Group(),stone=0xe9dcc0,red=0xb54
  if(type==='clock'){g.add(box(6.5,2.6,2.6,red,0,1.3,0));g.add(box(1.6,6.5,1.6,red,0,3.25,0));g.add(box(1.9,.5,1.9,0xffffff,0,6.6,0));const c=meshAt(new T.CylinderGeometry(.55,.55,.1,20),mat(0xffffff),0,5.4,.82,false);c.rotation.x=Math.PI/2;g.add(c)}
  if(type==='fort'){g.add(box(9,2.6,.9,0x8a5a2b,0,1.3,0));[-4.5,4.5].forEach(x=>g.add(meshAt(new T.CylinderGeometry(1,1.1,3.2,12),mat(0x7b4620),x,1.6,0)));g.add(box(1.6,2,1,0x3b2a1a,0,1,.1,false))}
  return g}
-function setLandmark(c){if(!W.on)return;const p=CITYP[c];if(W.lmCity===c)return;W.lmCity=c;if(W.lm)W.sc.remove(W.lm);W.lm=null;if(!p||!p.lm)return;
- const g=mkLandmark(p.lm);g.scale.set(1.5,1.5,1.5);const lb=label(c+' · '+p.st,'#8a5a2b','#fff8e6',.5);lb.position.set(0,7,0);g.add(lb);g.position.set(LMPOS.x,0,LMPOS.z);g.rotation.y=Math.atan2(-LMPOS.x,-LMPOS.z);W.sc.add(g);W.lm=g}
+function setLandmark(c){if(!W.on)return;const p=CITYP[c]||{};if(W.lmCity===c)return;W.lmCity=c;if(W.lm)W.sc.remove(W.lm);W.lm=null;if(!c)return;
+ const g=mkLandmark(p.lm||'arch');g.scale.set(1.5,1.5,1.5);const lb=label(c+(p.st?' · '+p.st:''),'#8a5a2b','#fff8e6',.5);lb.position.set(0,7,0);g.add(lb);g.position.set(LMPOS.x,0,LMPOS.z);g.rotation.y=Math.atan2(-LMPOS.x,-LMPOS.z);W.sc.add(g);W.lm=g}
 function mkWalker(c){const T=THREE,g=new T.Group();g.add(meshAt(new T.CylinderGeometry(.11,.14,.42,8),mat(c),0,.21,0));g.add(meshAt(new T.SphereGeometry(.12,10,8),mat(0xc68642),0,.52,0));
  const xi=rnd(XG.length),zi=rnd(ZG.length);g.userData={xi,zi,nx:xi,nz:zi,t:1,spd:.7+Math.random()*.6};g.position.set(XG[xi],.22,ZG[zi]);return g}
 function stepWalker(w,dt){const u=w.userData;u.t+=dt*u.spd/2.6;if(u.t>=1){u.xi=u.nx;u.zi=u.nz;u.t=0;
@@ -91,23 +101,24 @@ function stepWalker(w,dt){const u=w.userData;u.t+=dt*u.spd/2.6;if(u.t>=1){u.xi=u
  const x0=XG[u.xi],z0=ZG[u.zi],x1=XG[u.nx],z1=ZG[u.nz];w.position.x=x0+(x1-x0)*u.t;w.position.z=z0+(z1-z0)*u.t;if(x1!==x0||z1!==z0)w.rotation.y=Math.atan2(x1-x0,z1-z0);w.position.y=.22+Math.abs(Math.sin(u.t*Math.PI*4))*.05}
 function mkCar(k){const g=new THREE.Group();if(k%3===2){g.add(box(.7,.25,.22,0xe8504a,0,.3,0));g.add(box(.2,.3,.2,0x333333,.1,.55,0))}else{g.add(box(.8,.42,.5,k%2?0xffc928:0x3fbf8f,0,.32,0));g.add(box(.6,.12,.52,0x222222,-.05,.6,0))}
  g.userData.p=Math.random();g.userData.v=.012+Math.random()*.01;return g}
-function roadPt(p){const X=10.2,Z=8.6,P=2*(2*X+2*Z);let d=((p%1)+1)%1*P;
+function roadPt(p){const X=14.2,Z=14.2,P=2*(2*X+2*Z);let d=((p%1)+1)%1*P;
  if(d<2*X)return[-X+d,Z+.35,0];d-=2*X;if(d<2*Z)return[X+.35,Z-d,Math.PI/2];d-=2*Z;if(d<2*X)return[X-d,-Z-.35,Math.PI];d-=2*X;return[-X-.35,-Z+d,-Math.PI/2]}
 function init3D(el){
- try{const T=THREE;W={on:true,el,tex:{},blds:{},bub:{},lands:{},walkers:[],wkey:'',cars:[],fx:[],yaw:.75,pitch:.8,dist:32,shake:0,tgt:{x:0,z:0},goal:{x:0,z:0},last:0,celeb:0};
+ try{const T=THREE;W={on:true,el,tex:{},blds:{},bub:{},lands:{},walkers:[],wkey:'',cars:[],fx:[],yaw:.75,pitch:.8,dist:40,shake:0,tgt:{x:0,z:0},goal:{x:0,z:0},last:0,celeb:0};
   const r=new T.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(2,devicePixelRatio||1));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;el.appendChild(r.domElement);W.r=r;
-  const sc=new T.Scene();W.skyD=C3(0xbfe3ff);W.skyN=C3(0x0d1a33);sc.background=C3(0xbfe3ff);sc.fog=new T.Fog(0xbfe3ff,55,115);W.sc=sc;
+  const sc=new T.Scene();W.skyD=C3(0xbfe3ff);W.skyN=C3(0x0d1a33);sc.background=C3(0xbfe3ff);sc.fog=new T.Fog(0xbfe3ff,75,160);W.sc=sc;
   W.winD=C3(0x3a3320);W.winN=C3(0xffcf6a);W.wm=new T.MeshLambertMaterial({color:0xfff6d8,emissive:0x3a3320});
   W.cam=new T.PerspectiveCamera(40,1,.1,300);
   W.hemi=new T.HemisphereLight(0xffffff,0x5a8a4a,.75);sc.add(W.hemi);
-  const sun=new T.DirectionalLight(0xfff3dd,.85);sun.position.set(14,26,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:90});sc.add(sun);W.sun=sun;
-  const gr=new T.Mesh(new T.PlaneGeometry(240,240),mat(0x5cae47));gr.rotation.x=-Math.PI/2;gr.receiveShadow=true;sc.add(gr);
-  sc.add(box(17.4,.18,14.8,0xcfc6b0,0,.09,0,false));
-  [[0,8.6,22,1.6],[0,-8.6,22,1.6],[10.2,0,1.6,15.6],[-10.2,0,1.6,15.6]].forEach(([x,z,w,d])=>sc.add(box(w,.06,d,0x4a4f55,x,.03,z,false)));
-  W.tiles=[];for(let i=0;i<30;i++){const[x,z]=tilePos(i),m=box(2.2,.1,2.2,(i+Math.floor(i/6))%2?0x6cc24a:0x62b847,x,.2,z,false);m.userData.i=i;W.tiles.push(m);sc.add(m)}
-  for(let k=0;k<46;k++){const ang=k/46*Math.PI*2+.05,rad=20+(k%3)*1.8,x=Math.cos(ang)*rad*1.1,z=Math.sin(ang)*rad;
+  const sun=new T.DirectionalLight(0xfff3dd,.85);sun.position.set(14,26,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-34,right:34,top:34,bottom:-34,near:1,far:100});sc.add(sun);W.sun=sun;
+  const gr=new T.Mesh(new T.PlaneGeometry(300,300),mat(0x5cae47));gr.rotation.x=-Math.PI/2;gr.receiveShadow=true;sc.add(gr);W.ground=gr;
+  W.plat=box(27,.18,27,0xcfc6b0,0,.09,0,false);sc.add(W.plat);
+  [[0,14.2,30,1.6],[0,-14.2,30,1.6],[14.2,0,1.6,28.4],[-14.2,0,1.6,28.4]].forEach(([x,z,w,d])=>sc.add(box(w,.06,d,0x4a4f55,x,.03,z,false)));
+  W.tiles=[];for(let i=0;i<100;i++){const[x,z]=tilePos(i),m=box(2.2,.1,2.2,(i+Math.floor(i/10))%2?0x6cc24a:0x62b847,x,.2,z,false);m.userData.i=i;m.userData.k=i;W.tiles.push(m);sc.add(m)}
+  W.signs=[];W.deco=new T.Group();sc.add(W.deco);
+  for(let k=0;k<46;k++){const ang=k/46*Math.PI*2+.05,rad=27+(k%3)*1.8,x=Math.cos(ang)*rad*1.1,z=Math.sin(ang)*rad;
    const t=new T.Group();t.add(box(.2,.7,.2,0x7b4620,0,.35,0));t.add(meshAt(new T.ConeGeometry(.6+(k%2)*.2,1.6,8),mat(k%4?0x2f8a3a:0x3fa34a),0,1.35,0));t.position.set(x,0,z);sc.add(t)}
-  for(let k=0;k<28;k++){const ang=k/28*Math.PI*2+.1,rad=50+(k%4)*4,h=5+((k*7)%9)*1.8;sc.add(box(3+(k%3),h,3,[0x9fb3c8,0xb7c4d4,0x8ea3ba][k%3],Math.cos(ang)*rad,h/2,Math.sin(ang)*rad,false))}
+  for(let k=0;k<28;k++){const ang=k/28*Math.PI*2+.1,rad=66+(k%4)*4,h=5+((k*7)%9)*1.8;sc.add(box(3+(k%3),h,3,[0x9fb3c8,0xb7c4d4,0x8ea3ba][k%3],Math.cos(ang)*rad,h/2,Math.sin(ang)*rad,false))}
   W.clouds=[];for(let k=0;k<7;k++){const c=new T.Group();for(let j=0;j<3;j++)c.add(meshAt(new T.SphereGeometry(1.2+j*.3,12,8),new T.MeshLambertMaterial({color:0xffffff}),j*1.4-1.4,0,0,false));c.scale.set(1,.55,.8);c.position.set(-40+k*13,14+(k%3)*2,-20+(k*17)%40);sc.add(c);W.clouds.push(c)}
   Object.keys(LANDS).forEach(k=>{const g=mkLand(k);sc.add(g);W.lands[k]=g});
   W.home=mkHome();sc.add(W.home);
@@ -115,12 +126,12 @@ function init3D(el){
   const cv=r.domElement,pts=new Map();let down=null,pinch=0;
   cv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);down={x:e.clientX,y:e.clientY,m:0};W.drag=1;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
   cv.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);
-   if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)W.dist=Math.min(52,Math.max(12,W.dist*(pinch/d)));pinch=d;if(down)down.m=99;return}
+   if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)W.dist=Math.min(70,Math.max(12,W.dist*(pinch/d)));pinch=d;if(down)down.m=99;return}
    if(down){const dx=e.clientX-down.x,dy=e.clientY-down.y;down.m+=Math.abs(dx)+Math.abs(dy);W.yaw-=dx*.008;W.pitch=Math.min(1.3,Math.max(.32,W.pitch+dy*.006));down.x=e.clientX;down.y=e.clientY}
    else{const d=pick3D(e);hover3D(d&&d.i!==undefined?d.i:-1);cv.style.cursor=d?'pointer':'grab'}});
   const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=0;const m=down?down.m:99;down=null;W.drag=0;if(e.type==='pointerup'&&m<8)onPick(pick3D(e))};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-  cv.addEventListener('wheel',e=>{e.preventDefault();W.dist=Math.min(52,Math.max(12,W.dist+e.deltaY*.02))},{passive:false});
+  cv.addEventListener('wheel',e=>{e.preventDefault();W.dist=Math.min(70,Math.max(12,W.dist+e.deltaY*.02))},{passive:false});
   const ctl=document.createElement('div');ctl.className='wctl';ctl.innerHTML='<button class="btn alt" data-act="rot" data-v="-1" aria-label="Rotate left">⟲</button><button class="btn alt" data-act="rot" data-v="1" aria-label="Rotate right">⟳</button><button class="btn alt" data-act="zoom" data-v="-1" aria-label="Zoom in">+</button><button class="btn alt" data-act="zoom" data-v="1" aria-label="Zoom out">−</button><button class="btn alt" data-act="view" aria-label="Reset view">⌂</button>';el.appendChild(ctl);
   W.ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;r.setSize(w,h);W.cam.aspect=w/h;W.cam.updateProjectionMatrix()});W.ro.observe(el);
   requestAnimationFrame(loop3D);return true}
@@ -128,12 +139,12 @@ function init3D(el){
 function pick3D(e){const rc=W.r.domElement.getBoundingClientRect();W.mouse.set((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);W.ray.setFromCamera(W.mouse,W.cam);
  const objs=[...Object.values(W.bub).map(b=>b.m),...Object.values(W.blds).map(b=>b.g),...Object.values(W.lands),...W.tiles];if(W.home.visible)objs.push(W.home);
  const hits=W.ray.intersectObjects(objs,true);for(const h of hits){let o=h.object;while(o&&o.userData.i===undefined&&o.userData.collect===undefined&&o.userData.land===undefined)o=o.parent;if(o&&(o.visible!==false))return o.userData}return null}
-function hover3D(i){if(W.hov===i)return;W.hov=i;W.tiles.forEach((t,k)=>t.material.emissive.setHex(k===i?0x334411:0))}
+function hover3D(i){if(W.hov===i)return;W.hov=i;W.tiles.forEach(t=>t.material.emissive.setHex(t.userData.i===i?0x334411:0))}
 function focus(x,z){if(W.on){W.goal.x=x;W.goal.z=z}}
 function onPick(d){if(!d)return;snd('click');
  if(d.collect!==undefined)return collect(d.collect);
  if(d.land){const L=LANDS[d.land];if(L)focus(L.x*.4,L.z*.4);return landAct(d.land)}
- if(d.i!==undefined){const[x,z]=tilePos(d.i);focus(x*.5,z*.5);if(S.phase==='hq')return A.tile(String(d.i));
+ if(d.i!==undefined){const[x,z]=tilePos(d.i);focus(x*.5,z*.5);if(S.phase==='hq'){if(!plotOpen(d.i)&&!S.b.some(b=>b.i===d.i)){LM={k:'land',c:cityOf(d.i),p:parcelOf(d.i)};return renderModal()}return A.tile(String(d.i))}
   toast(S.phase==='intro'?'Pick what you will build below, then start your company.':S.phase==='over'?'Start a new game to build again.':'Campus plots unlock at ₹1 crore ARR. For now you work from home.')}}
 function landAct(k){const ph=S.phase;if(ph==='intro')return toast('Start your company first. It all begins in the little house.');if(ph==='over')return toast('Start a new game to play again.');
  if(k==='home'){const b=$('#below');if(b)b.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});return}
@@ -144,10 +155,20 @@ function landAct(k){const ph=S.phase;if(ph==='intro')return toast('Start your co
  if(k==='rival')return A.attackMenu();
  if(k==='rail')return A.cityMenu()}
 function roster(){const r=['founder'];if(S.phase==='hq'||S.phase==='over'&&S.b.length){Object.keys(ROLES).forEach(k=>{for(let i=0;i<st(k);i++)r.push(k)})}else for(let i=0;i<S.team;i++)r.push('eng');return r.slice(0,28)}
+function applySkin(id){const k=SKIN[id]?id:'classic';if(W.skin===k)return;W.skin=k;const P=SKIN[k];W.skinP=P;W.skyD=C3(P.sky);W.ground.material.color.setHex(P.ground);W.plat.material.color.setHex(P.plat);W.tkey='';
+ while(W.deco.children.length)W.deco.remove(W.deco.children[0]);
+ if(P.lights){const cols=P.lights===2?[0x00e5ff,0xff3df2,0x7c4dff]:[0xffc928,0xff9933,0xff5e5e,0xfff3a0];for(let k=0;k<96;k++){const a=k/96*Math.PI*2,r=13.9,x=Math.max(-13.6,Math.min(13.6,Math.cos(a)*r*1.4)),z=Math.max(-13.6,Math.min(13.6,Math.sin(a)*r*1.4));W.deco.add(meshAt(new THREE.SphereGeometry(.11,8,6),new THREE.MeshBasicMaterial({color:cols[k%cols.length]}),x,.45,z,false))}}
+ if(P.rain){const g=new THREE.BufferGeometry(),n=1400,pos=new Float32Array(n*3);for(let i=0;i<n;i++){pos[i*3]=(Math.random()-.5)*70;pos[i*3+1]=Math.random()*30;pos[i*3+2]=(Math.random()-.5)*70}g.setAttribute('position',new THREE.BufferAttribute(pos,3));const pts=new THREE.Points(g,new THREE.PointsMaterial({color:0xcfe3ff,size:.12,transparent:true,opacity:.7}));pts.userData.rain=1;W.deco.add(pts)}}
+function syncLand(campus){const c=vcity(),key=vci()+'|'+campus+'|'+JSON.stringify(S.land||{})+'|'+W.skin;if(W.tkey===key)return;W.tkey=key;const P=W.skinP||SKIN.classic,has=(S.cities||[]).length>0;
+ W.tiles.forEach(t=>{const k=t.userData.k,i=vci()*PLOT+k,open=has?plotOpen(i):ringOf(k)<=2;t.userData.i=i;t.userData.locked=!open;t.material.color.setHex(open?((k+Math.floor(k/10))%2?P.t1:P.t2):((k+Math.floor(k/10))%2?0x9a8762:0x8e7b57));t.position.y=open?.2:.16});
+ W.signs.forEach(s=>W.sc.remove(s));W.signs=[];if(!campus)return;
+ parcels(c).filter(p=>!landOwned(c).includes(p)).forEach(p=>{let x=0,z=0,n=0;for(let k=0;k<100;k++){const i=vci()*PLOT+k;if(parcelOf(i)===p){const[a,b]=tilePos(k);x+=a;z+=b;n++}}if(!n)return;
+  const g=new THREE.Group();g.add(box(.08,1.1,.08,0x5a3a1a,0,.55,0));const lb=label('For sale','#8a5a2b','#fff8e6',.42);lb.position.set(0,1.35,0);g.add(lb);g.position.set(x/n,.2,z/n);W.sc.add(g);W.signs.push(g)})}
 function sync3D(){if(!W.on)return;const T=THREE,ph=S.phase,campus=ph==='hq'||(ph==='over'&&S.b.length>0);
- W.home.visible=!campus;setLandmark(ph==='intro'?(($('#ct')||{}).value||'Bengaluru'):S.city);
+ applySkin(ME&&ME.wallet?ME.wallet.skin:'classic');syncLand(campus);
+ W.home.visible=!campus;setLandmark(ph==='intro'?(($('#ct')||{}).value||'Bengaluru'):campus?vcity():S.city);
  const want=done('incorp')&&!campus&&ph!=='intro'?S.co:'';if(W.homeTxt!==want){if(W.homeSign){W.home.remove(W.homeSign);W.homeSign=null}if(want){W.homeSign=label(want,'#8a5a2b','#fff8e6',.45);W.homeSign.position.set(0,2.6,0);W.home.add(W.homeSign)}W.homeTxt=want}
- const seen={};(campus?S.b:[]).forEach(b=>{seen[b.i]=1;const key=b.t+'|'+b.lvl+'|'+(b.up?1:0)+'|'+goods(),cur=W.blds[b.i];
+ const seen={};(campus?S.b.filter(b=>Math.floor(b.i/PLOT)===vci()):[]).forEach(b=>{seen[b.i]=1;const key=b.t+'|'+b.lvl+'|'+(b.up?1:0)+'|'+goods(),cur=W.blds[b.i];
   if(!cur||cur.key!==key){if(cur)W.sc.remove(cur.g);const g=mkBld(b);if(W.synced&&!RM){g.userData.pop=0;g.scale.set(.6,.6,.6)}W.sc.add(g);W.blds[b.i]={g,key}}
   const p=ph==='hq'&&b.lvl&&!b.up?prod(b):null,full=p&&b.s>=p.c*.2,bb=W.bub[b.i];
   if(full&&!bb){const m=p.u==='₹'?meshAt(new T.CylinderGeometry(.34,.34,.09,24),mat(0xffc928,{emissive:0x664400}),0,0,0):meshAt(new T.SphereGeometry(.3,16,12),mat(0xff7ac0,{emissive:0x551133}),0,0,0);
@@ -171,7 +192,7 @@ function raidFx(ok,name){if(!W.on)return;const T=THREE,g=new T.Group(),b=meshAt(
   if(t>6.5){W.sc.remove(g);if(dome)W.sc.remove(dome);return false}return true})}
 function loop3D(t){if(!W.on)return;if(!W.el.isConnected){W.on=false;try{W.ro.disconnect();W.r.dispose()}catch(e){}return}requestAnimationFrame(loop3D);
  const dt=Math.min(.1,W.last?(t-W.last)/1000:.016);W.last=t;
- const ph=(t/1000%120)/120,a=ph*Math.PI*2;let d=Math.max(0,Math.min(1,Math.sin(a)*1.6+.45));if(W.night)d=.08;
+ const ph=(t/1000%120)/120,a=ph*Math.PI*2;let d=Math.max(0,Math.min(1,Math.sin(a)*1.6+.45));if(W.skinP&&W.skinP.night)d=Math.min(d,.22);if(W.night)d=.08;
  W.sun.intensity=.15+.75*d;W.hemi.intensity=.3+.5*d;W.sun.position.set(Math.cos(a)*24,6+Math.max(0,Math.sin(a))*22,10);
  W.sc.background.copy(W.skyN).lerp(W.skyD,d);W.sc.fog.color.copy(W.sc.background);W.wm.emissive.copy(W.winD).lerp(W.winN,1-d);
  if(W.auto&&!W.drag&&!RM)W.yaw+=dt*.07;
@@ -183,6 +204,7 @@ function loop3D(t){if(!W.on)return;if(!W.el.isConnected){W.on=false;try{W.ro.dis
  if(!RM){W.walkers.forEach(w=>stepWalker(w,dt));W.cars.forEach(c=>{c.userData.p+=c.userData.v*dt;const[x,z,an]=roadPt(c.userData.p);c.position.set(x,0,z);c.rotation.y=-an});W.clouds.forEach(c=>{c.position.x+=dt*.6;if(c.position.x>60)c.position.x=-60})}
  if(W.celeb){W.celeb+=dt;if(W.celeb>3.5){W.celeb=1;confetti((Math.random()-.5)*8,(Math.random()-.5)*6,60)}}
  W.fx=W.fx.filter(f=>f(dt));
+ if(W.skinP&&W.skinP.rain&&!RM)W.deco.children.forEach(o=>{if(o.userData.rain){const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*22;if(y<0)y=30;a.setY(i,y)}a.needsUpdate=true}});
  const sh=W.shake>0?(W.shake=Math.max(0,W.shake-dt*1.4),(Math.random()-.5)*W.shake):0;
  W.cam.position.set(W.tgt.x+W.dist*Math.cos(W.pitch)*Math.sin(W.yaw)+sh,W.dist*Math.sin(W.pitch),W.tgt.z+W.dist*Math.cos(W.pitch)*Math.cos(W.yaw)+sh);W.cam.lookAt(W.tgt.x,0,W.tgt.z);
  W.r.render(W.sc,W.cam)}
@@ -251,12 +273,13 @@ function renderBar(){let h='<span class="logo">Pink Slip to IPO</span>';const ph
   +`<span class="chip"><small>Morale</small><span class="meter"><i style="width:${Math.round(S.morale)}%"></i></span></span><span class="chip"><small>Hype</small><span class="meter"><i style="width:${Math.round(S.hype)}%"></i></span></span>`+(lastRec()?chip('Net profit',money(lastRec().net),lastRec().net>=0?'up':'down'):'')+chip('Date',today());
   const d=dueList().length;h+=`<span class="bbtns"><button class="btn ${d?'':'alt'} sm" data-act="playbook">Playbook${d?' · '+d+' due':''}</button><button class="btn alt sm" data-act="fin">Finances</button><button class="btn alt sm" data-act="badges">Badges ${(S.ach||[]).length}/${ACH.length}</button>`}
  else h+='<span class="bbtns">';
- if(aiAvailable&&S.phase!=='intro')h+=`<button class="btn alt sm" data-act="aitoggle" aria-pressed="${!!S.aiOn}">Claude GM: ${S.aiOn?'on':'off'}</button>`;
+ if(ME&&S.phase!=='intro'){const cl=(ME.missions||[]).filter(m=>m.done&&!m.claimed).length;h+=`<button class="btn ${cl?'':'alt'} sm" data-act="missions">Missions${cl?' · '+cl+' ready':''}</button><button class="btn alt sm" data-act="shop">${ME.wallet.gems} gems</button>`;if(aiAvailable&&S.aiOn)h+=`<span class="chip"><small>Wildcards</small><span class="v">${wcLeft()}</span></span>`}
+ if(aiAvailable&&S.phase!=='intro')h+=`<button class="btn alt sm" data-act="aitoggle" aria-pressed="${!!S.aiOn}">AI game master: ${S.aiOn?'on':'off'}</button>`;
  h+=`<button class="btn alt sm" data-act="mute" aria-pressed="${SND.on}" aria-label="Sound">${SND.on?'Sound on':'Sound off'}</button>`;
  if(ph!=='intro')h+='<button class="btn alt sm" data-act="askReset">New game</button>';h+='</span>';
  setHTML($('#bar'),h)}
 const feed=()=>`<ul class="feed">${S.log.map(l=>`<li class="${l.k}">${esc(l.m)}</li>`).join('')||'<li>Your story starts here.</li>'}</ul>`;
-function shell(){if($('#shell'))return;$('#app').innerHTML=`<div id="shell" class="shell"><div class="main"><div id="sh" class="sh"></div><div class="world" id="world"><div class="hud" id="hud"></div><div class="hud2" id="hud2"></div><button class="coach" id="coach" data-act="coach" hidden></button></div><div id="below"></div></div><aside class="panel side" id="side"></aside></div>`;
+function shell(){if($('#shell'))return;$('#app').innerHTML=`<div class="ticker" id="ticker" aria-live="polite"></div><div id="shell" class="shell"><div class="main"><div id="sh" class="sh"></div><div class="world" id="world"><div class="hud" id="hud"></div><div class="hud2" id="hud2"></div><button class="coach" id="coach" data-act="coach" hidden></button></div><div id="below"></div></div><aside class="panel side" id="side"></aside></div>`;
  if(!init3D($('#world')))$('#world').classList.add('no3d')}
 function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;const due=dueList();
  if(ph==='garage'){if(S.card==='ai_wait'||S.mv)return null;if(S.out)return['Tap "Next month" below to keep going','scroll'];if(due.length)return['Tap the Government Office: '+due[0].name+' is due','reg:'+due[0].id];return["Make this month's decision below",'scroll']}
@@ -272,9 +295,9 @@ function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;con
 function hudHTML(){const ph=S.phase;
  if(ph==='intro')return `<div class="hero"><h1>Pink Slip to IPO</h1><p>Laid off on Monday. Founder by Friday.</p></div>`;
  if(ph==='over')return '';
- const chp=chapter();return `${chp?`<span class="pill gold">Ch ${(S.ch||0)+1}: ${esc(chp.goal)}</span>`:''}<span class="pill">${esc(S.city)}, ${esc(cityP().st)}</span><span class="pill">${esc(today())}</span><span class="pill">Founded ${esc(dstr(0))}</span>${ph==='hq'?`<span class="pill">Trophies ${S.trophies}</span>`:''}`}
+ const chp=chapter(),vc=ph==='hq'?vcity():S.city,vp=CITYP[vc]||{};return `${chp?`<span class="pill gold">Ch ${(S.ch||0)+1}: ${esc(chp.goal)}</span>`:''}<span class="pill">${esc(vc)}${vp.st?', '+esc(vp.st):''}${ph==='hq'?(vc===S.city?' · HQ':' · branch'):''}</span><span class="pill">${esc(today())}</span><span class="pill">Founded ${esc(dstr(0))}</span>${ph==='hq'?`<span class="pill">Trophies ${S.trophies}</span>`:''}`}
 function cardPanel(){const o=S.out;
- if(S.card==='ai_wait')return `<div class="panel"><span class="tag pend">Claude is writing</span><h2 style="margin-top:6px">Something is brewing…</h2><p class="muted">Claude is writing this month's event from your company's situation and your past decisions.</p><div class="dots"><i></i><i></i><i></i></div></div>`;
+ if(S.card==='ai_wait')return `<div class="panel"><span class="tag pend">The game master is writing</span><h2 style="margin-top:6px">Something is brewing…</h2><p class="muted">This month's event is being written from your company's situation, your city and your past decisions.</p><div class="dots"><i></i><i></i><i></i></div></div>`;
  if(S.mv)return `<div class="panel"><span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(S.mv)}"</p><div class="dots"><i></i><i></i><i></i></div></div>`;
  if(o)return `<div class="panel"><h2>${esc(dstr(S.mi-1))} report</h2><p class="muted">You chose: ${esc(o.pick)}. ${esc(o.luck||'')}</p><p style="font-size:17px">${esc(o.t)}</p>${fxChips(o.fx)}
    <div class="stat2"><div><span class="muted">New ${U()}</span><b>+${fmt(o.rep.nu)}${o.rep.churn?` <small class="muted">−${fmt(o.rep.churn)} churn</small>`:''}</b></div><div><span class="muted">Revenue</span><b>${money(o.rep.rev)}</b></div><div><span class="muted">Net profit</span><b class="${(lastRec()||{}).net<0?'neg':''}">${money((lastRec()||{}).net||0)}</b></div><div><span class="muted">MoM growth</span><b>${pctS(mom())}</b></div><div><span class="muted">YoY growth</span><b>${pctS(yoy())}</b></div></div>
@@ -282,9 +305,33 @@ function cardPanel(){const o=S.out;
    ${S.cash<0?'<p class="red">You are out of money.</p>':S.morale<=0?'<p class="red">You have nothing left in the tank.</p>':''}
    <button class="btn" data-act="next">${S.cash<0||S.morale<=0?'See what happened':mrr()>=GOALS[0].at&&!unlockNeeds().length?'Unlock your campus':'Next month'}</button></div>`;
  const card=cardById(S.card);if(!card)return '';
- return `<div class="panel"><span class="muted">${esc(today())} · ${esc(S.co)}, ${esc(S.city)}</span>${card.ai?' <span class="tag pend">Written by Claude for your company</span>':card.y?' <span class="tag">Real event</span>':''}<h2>${esc(card.title)}</h2><p style="font-size:17px">${esc(card.text)}</p>
+ return `<div class="panel"><span class="muted">${esc(today())} · ${esc(S.co)}, ${esc(S.city)}</span>${card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}<h2>${esc(card.title)}</h2><p style="font-size:17px">${esc(card.text)}</p>
   <div class="choices">${card.c.map((c,i)=>{const lock=c.need&&!done(c.need);return `<button class="btn ${i?'alt':''}" data-act="choose" data-v="${i}" ${lock?'disabled':''}>${esc(c.l)}${lock?`<small>Needs ${esc(RG(c.need).name)}. Open the Playbook.</small>`:c.odds?`<small>Risky: about ${Math.round(c.odds*100)}% chance it works</small>`:''}</button>`}).join('')}</div>
-  ${(aiAvailable&&S.aiOn)?`<div class="mymove"><label for="mv">Or make your own move</label><div class="row"><input id="mv" type="text" maxlength="200" placeholder="e.g. Partner with a college fest for free sampling"><button class="btn alt" data-act="move">Make my move</button></div><p class="muted">Claude plays game master and decides how it turns out.</p></div>`:''}</div>`}
+  ${(aiAvailable&&S.aiOn)?wildcardBox('mv','move','e.g. Partner with a college fest for free sampling'):''}</div>`}
+function wildcardBox(id,act,ph){const n=wcLeft();
+ if(ME&&n<=0)return `<div class="mymove"><b>Wildcards</b><p class="muted">You've played all your Wildcards today. They refill tomorrow.</p><div class="row">${adsOn()&&ME.wallet.ads.wildcard>0?`<button class="btn alt" data-act="ad" data-v="wildcard">Watch an ad for a Wildcard</button>`:''}${ME.wallet.gems>=ME.prices.wildcard?`<button class="btn alt" data-act="buyWc">Buy one · ${ME.prices.wildcard} gems</button>`:''}</div></div>`;
+ return `<div class="mymove"><label for="${id}">Play a Wildcard: write your own move${ME?` <span class="tag pend">${n} left today</span>`:''}</label><div class="row"><input id="${id}" type="text" maxlength="200" placeholder="${esc(ph)}"><button class="btn alt" data-act="${act}">Play Wildcard</button></div><p class="muted">The AI game master judges it against your company, your city and how you have played so far.</p></div>`}
+function tickerHTML(){if(!NEWS.length)return '';return `<b>Live</b>${NEWS.slice(0,6).map(n=>`<span>${esc(n.text)}</span>`).join('')}`}
+function cityTabs(){const cs=S.cities||[];return `<div class="cities maps" role="tablist" aria-label="Your city maps">${cs.map(c=>`<button class="ctab ${c===vcity()?'on':''}" role="tab" aria-selected="${c===vcity()}" data-act="goCity" data-v="${esc(c)}">${esc(c)}${c===S.city?' · HQ':''}</button>`).join('')}<button class="btn alt sm" data-act="world">India map</button><button class="btn alt sm" data-act="league">${esc(vcity())} league</button></div>`}
+function worldHTML(){const W2=360,H2=400,pt=c=>{const g=GEO[c]||[20,78];return[30+(g[1]-68)/(90-68)*(W2-60),20+(32-g[0])/(32-8)*(H2-40)]},hq=pt(S.city),live=S.cities||[];
+ return `<h2>Your cities</h2><p class="muted">Tap a city you're live in to travel to its map. Launch new cities from the Railway Station.</p>
+ <svg viewBox="0 0 ${W2} ${H2}" class="world-map" role="img" aria-label="Your cities, by rough location"><rect x="0" y="0" width="${W2}" height="${H2}" rx="18" fill="#e8f3e2"/>
+ ${live.filter(c=>c!==S.city).map(c=>{const[x,y]=pt(c);return `<path d="M${hq[0]} ${hq[1]} Q ${(hq[0]+x)/2} ${Math.min(hq[1],y)-30} ${x} ${y}" stroke="#e8504a" stroke-width="2" stroke-dasharray="5 4" fill="none"/>`}).join('')}
+ ${CITIES.map(c=>{const[x,y]=pt(c),on=live.includes(c),me=c===S.city;return `<g ${on?`data-act="goCity" data-v="${esc(c)}" style="cursor:pointer"`:''}><circle cx="${x}" cy="${y}" r="${me?10:on?8:5}" fill="${me?'#ffc928':on?'#e8504a':'#b9c6b1'}" stroke="#2f2a26" stroke-width="${on?2:1}"/><text x="${LEFTL.includes(c)?x-12:x+12}" y="${y+4}" text-anchor="${LEFTL.includes(c)?'end':'start'}" font-size="${on?13:11}" font-weight="${on?800:500}" fill="${on?'#2f2a26':'#6b7a66'}">${esc(c)}${me?' (HQ)':''}</text></g>`}).join('')}</svg>
+ <p class="muted">Positions are approximate. Each city you launch gets its own map, office and land to build on.</p><button class="btn alt" data-act="close">Close</button>`}
+function leagueHTML(){const c=vcity(),l=LEAGUE&&LEAGUE.city===c?LEAGUE.rows:null;
+ return `<h2>${esc(c)} league</h2><p class="muted">The biggest live companies in ${esc(c)} right now, across all players.</p>${l==null?'<p>Loading…</p>':l.length?`<table class="hof"><thead><tr><th>#</th><th>Founder</th><th class="num">Peak ARR</th></tr></thead><tbody>${l.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(str(r.display_name,24))}</b><br><span class="muted">${esc(str(r.company,24))} · ${esc(((SECTORS.find(x=>x.id===r.sector)||{}).name)||'')}</span></td><td class="num">${money(+r.peak_arr||0)}</td></tr>`).join('')}</tbody></table>`:'<p>No one else is here yet. Claim the city.</p>'}
+ ${S.mkt?`<p class="muted">${S.mkt.same} other ${esc(sec().name.toLowerCase())} ${S.mkt.same===1?'company is':'companies are'} live in ${esc(S.city)}. ${S.mkt.crowd>=.3?'The market is crowded: rivals raid harder and growth is slower.':'The market is still open.'}</p>`:''}<button class="btn alt" data-act="close">Close</button>`}
+function missionsHTML(){if(!ME)return '<h2>Daily missions</h2><p>Loading…</p>';const ms=ME.missions||[];
+ return `<h2>Daily missions</h2><p class="muted">New missions every day at midnight (India time). Gems buy campus skins and extra Wildcards.</p><div class="blist">${ms.map(m=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(m.label)}</b><div class="prog"><i style="width:${Math.round(m.progress/m.goal*100)}%"></i></div><span class="muted">${m.progress} / ${m.goal} · ${m.gems} gems</span></div>${m.claimed?'<span class="tag ok">Claimed</span>':`<button class="btn" data-act="claim" data-v="${esc(m.id)}" ${m.done?'':'disabled'}>Claim</button>`}</div>`).join('')||'<p>Start a company to get missions.</p>'}</div>
+ <p class="muted">Streak: ${ME.wallet.streak} day${ME.wallet.streak===1?'':'s'}. Come back tomorrow to keep it going.</p><button class="btn alt" data-act="close">Close</button>`}
+function shopHTML(){if(!ME)return '<h2>Shop</h2><p>Loading…</p>';const w=ME.wallet;
+ return `<h2>Shop</h2><p>You have <b>${w.gems} gems</b>.</p><h3>Campus skins</h3><div class="blist">${ME.skins.map(k=>{const own=w.skins.includes(k.id),on=w.skin===k.id;return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:17px">${esc(k.name)}</b><div class="muted">${esc(k.note)}</div></div>${on?'<span class="tag ok">Equipped</span>':own?`<button class="btn alt" data-act="equip" data-v="${k.id}">Use</button>`:`<button class="btn" data-act="buySkin" data-v="${k.id}" ${w.gems<k.gems?'disabled':''}>${k.gems} gems</button>`}</div>`}).join('')}</div>
+ <h3 style="margin-top:12px">Wildcards</h3><div class="row"><button class="btn alt" data-act="buyWc" ${w.gems<ME.prices.wildcard?'disabled':''}>+1 Wildcard · ${ME.prices.wildcard} gems</button>${adsOn()&&w.ads.wildcard>0?`<button class="btn alt" data-act="ad" data-v="wildcard">Free Wildcard · watch an ad</button>`:''}</div>
+ <h3 style="margin-top:12px">Free gems</h3><div class="row">${adsOn()?`<button class="btn alt" data-act="ad" data-v="gems" ${w.ads.gems>0?'':'disabled'}>Watch an ad · +3 gems (${Math.max(0,w.ads.gems)} left today)</button>`:''}<button class="btn alt" data-act="missions">Daily missions</button></div>
+ <h3 style="margin-top:12px">Gem packs</h3><p class="muted">${w.payments?'Coming soon.':'Gem packs are coming soon.'}</p><button class="btn alt" data-act="close">Close</button>`}
+function landHTML(){const c=LM.c,p=LM.p,cost=landCost(c,p),n=Array.from({length:100},(_,k)=>k).filter(k=>parcelOf(vci()*PLOT+k)===p).length;
+ return `<h2>Land for sale in ${esc(c)}</h2><p>A ${n}-plot parcel on the ${{N:'north',S:'south',E:'east',W:'west'}[p[1]]} side of your ${c===S.city?'campus':'branch'}.</p><p class="muted">Each parcel you buy makes the next one pricier. Land near the edge costs more.</p><div class="row"><button class="btn" data-act="landBuy" ${S.cash<cost?'disabled':''}>Buy for ${money(cost)}</button><button class="btn alt" data-act="close">Not now</button></div>`}
 function introHTML(){const sc=SECTORS.find(x=>x.id===sel),yrs=[];for(let y=CUR_Y;y>=2017;y--)yrs.push(y);
  return `<div class="panel"><p style="font-size:17px;margin-top:0">9:02 am: a 15-minute invite called "Quick sync". By 9:17 your badge stops working. Six years at a fintech, gone in one video call. You have ₹10 lakh from severance and savings, a laptop, and one idea you can't stop thinking about.</p>
   <p class="muted">Grow month by month to <b>₹1 crore ARR</b>, then build your campus, hire a team, raise Seed to Series C, expand city by city and list on the NSE and BSE. The <b>Founder's Playbook</b> teaches the real registrations (DSC, SPICe+, GST, FSSAI, trademarks, EPF and ESI) along the way.</p>
@@ -300,23 +347,23 @@ function introHTML(){const sc=SECTORS.find(x=>x.id===sel),yrs=[];for(let y=CUR_Y
   <div id="aiopt"></div>
   <div class="row" style="margin-top:14px"><button class="btn" data-act="start">Start from day one</button><button class="btn alt" data-act="demo">Skip to the 3D campus</button></div></div>
   <div class="panel" id="hof" style="margin-top:16px"></div>`}
-function render(){if(!S)return;E.bindView(S);renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph;
+function render(){if(!S)return;E.bindView(S);renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph;setHTML($('#ticker'),tickerHTML());
  if(W.on){try{sync3D()}catch(e){console.warn(e)}}else setHTML($('#hud2'),'<p class="no3d-msg">3D needs WebGL, which this browser does not offer. You can still play with the buttons and lists.</p>');
  setHTML($('#hud'),hudHTML());const st=nextStep(),cb=$('#coach');if(st){cb.hidden=false;if(cb.textContent!==st[0])cb.textContent=st[0];cb.dataset.v=st[1]}else cb.hidden=true;
  if(ph==='intro'){setHTML($('#sh'),'');setHTML($('#below'),introHTML());setHTML($('#side'),'');
-  {const ct=$('#ct');setHTML($('#cityinfo'),cityInfoHTML(ct?ct.value:'Bengaluru'))}setHTML($('#aiopt'),aiAvailable?`<label class="toggle"><input type="checkbox" id="aion" checked> Let Claude run the game: events react to your decisions, and you can write your own moves</label>`:'');setHTML($('#hof'),hofHTML())}
+  {const ct=$('#ct');setHTML($('#cityinfo'),cityInfoHTML(ct?ct.value:'Bengaluru'))}setHTML($('#aiopt'),aiAvailable?`<label class="toggle"><input type="checkbox" id="aion" checked> Turn on the AI game master: events react to your city and decisions, and you can play Wildcards (your own moves)</label>`:'');setHTML($('#hof'),hofHTML())}
  else if(ph==='garage'){setHTML($('#sh'),`<h2>${esc(S.co)}</h2><span class="muted">${esc(sec().name)} · ${esc(S.city)}, ${esc(cityP().st)} · founded ${esc(dstr(0))}</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`);
   setHTML($('#below'),cardPanel());
   setHTML($('#side'),`${checklist()}${finMini()}<h3 style="margin-top:16px">Road to ₹1 crore ARR</h3><div class="prog"><i style="width:${Math.round(clamp(mrr()/GOALS[0].at*100))}%"></i></div><p class="muted">${money(arr())} of ₹1Cr ARR · costs ${money(burn())} a month · team of ${S.team+1} · you own ${S.own}%</p>${spark()}
    <div class="story" style="margin-top:12px"><b>Why you started</b><p>${esc(sec().story)}</p></div><h3 style="margin-top:14px">Founder's journal</h3>${feed()}`)}
  else if(ph==='hq'){const g=GOALS[Math.min(S.goal,GOALS.length-1)],m=mrr(),pend=S.pend.length,ready=S.b.filter(b=>b.lvl&&!b.up&&prod(b)&&b.s>=1).length,cd=S.clock<S.cd;
-  setHTML($('#sh'),`<h2>${esc(S.co)} HQ, ${esc(S.city)}</h2><span class="muted">${esc(sec().name)} · ${esc(cityP().st)} · founded ${esc(dstr(0))} · drag to look around, tap anything</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`);
-  setHTML($('#hud2'),`<div class="speed" role="group" aria-label="Game speed">${[1,2,3].map(x=>`<button class="btn ${S.speed===x?'':'alt'} sm" data-act="speed" data-v="${x}" aria-pressed="${S.speed===x}">${x}×</button>`).join('')}</div>`);
-  setHTML($('#below'),`<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length===1?'city':'cities'}:</span>${S.cities.map(c=>`<span>${esc(c)}</span>`).join('')}<span class="grow"></span>${ready?`<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>`:''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div>`);
+  setHTML($('#sh'),`<h2>${esc(S.co)} ${isBranch()?'branch':'HQ'}, ${esc(vcity())}</h2><span class="muted">${esc(sec().name)} · founded ${esc(dstr(0))} · drag to look around, tap anything, tap a For sale sign to buy land</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`);
+  setHTML($('#hud2'),`<div class="speed" role="group" aria-label="Game speed">${[1,2,3].map(x=>`<button class="btn ${S.speed===x?'':'alt'} sm" data-act="speed" data-v="${x}" aria-pressed="${S.speed===x}">${x}×</button>`).join('')}</div>${adsOn()&&ME&&ME.wallet.ads.boost>0?`<button class="btn sm boost" data-act="ad" data-v="boost">5-min boost · ad</button>`:''}`);
+  setHTML($('#below'),`${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length===1?'city':'cities'}</span><span class="grow"></span>${ready?`<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>`:''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div>`);
   setHTML($('#side'),`<h3>Next: ${g.n} at ${money(g.at*12)} ARR${g.hq?' + HQ level '+g.hq:''}</h3><div class="prog"><i style="width:${Math.round(clamp(m/g.at*100))}%"></i></div>
    <p class="muted">You own ${S.own}%${S.val?' · last valued at '+money(S.val):''}${S.uni?' · unicorn':''} · payroll ${money(payroll())}/month · ${heads()} of ${seats()} desks filled${pend?` · ${pend} serving notice`:''}</p>
    <div class="row" style="margin-bottom:8px"><button class="btn" data-act="pitch" ${m<g.at||(g.hq&&hqL()<g.hq)?'disabled':''}>${g.ipo?'File for IPO':'Pitch investors'}</button><button class="btn alt" data-act="cityMenu" ${cd?'disabled':''}>New city</button><button class="btn alt" data-act="attackMenu" ${cd?'disabled':''}>Take on a rival</button>${S.builders<3?`<button class="btn alt" data-act="builder">Builder · ${money(S.builders===1?1600000:7200000)}</button>`:''}</div>
-   <div class="stat2"><div><span class="muted">Defence</span><b>${defense()}</b></div><div><span class="muted">Attack power</span><b>${attackP()}</b></div><div><span class="muted">Next rival raid</span><b id="rt"></b></div><div><span class="muted">${cd?'Next big move':'Builders free'}</span><b id="cdt"></b></div></div>
+   <div class="stat2"><div><span class="muted">Defence${S.cities.length>1?' in '+esc(vcity()):''}</span><b>${defense(vcity())}</b></div><div><span class="muted">Attack power</span><b>${attackP()}</b></div><div><span class="muted">Next rival raid</span><b id="rt"></b></div><div><span class="muted">${cd?'Next big move':'Builders free'}</span><b id="cdt"></b></div></div>
    ${spark()}${finMini()}${checklist()}<h3 style="margin-top:12px">Company feed</h3>${feed()}`);
   $('#rt').textContent=Math.max(0,Math.ceil(S.nextRaid-S.clock))+'s';$('#cdt').textContent=cd?Math.ceil(S.cd-S.clock)+'s':`${S.builders-busy()} / ${S.builders}`}
  else{const k=S.end,mc=S.mcap||0,uni=mc>=UNICORN,T={broke:['Out of runway',`The bank balance hit zero in ${today()}. Most first startups end here, and most second ones are better for it.`],
@@ -345,23 +392,24 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
   :`<h2>Term sheet: ${money(v)} valuation</h2><p>Confidence ${M.conf}. How much of the company will you sell?</p><div class="choices">${[12,20,30].map(p=>`<button class="btn ${p===12?'':'alt'}" data-act="term" data-v="${p}">Sell ${p}%<small>Raise ${money(v*p/(100-p))} · you keep ${Math.round(S.own*(1-p/100)*10)/10}%</small></button>`).join('')}</div><button class="btn alt" style="margin-top:10px" data-act="walk">Walk away</button>`}
  else if(M.k==='team'){const full=heads()+S.pend.length>=seats();h=`<h2>Hire your team</h2><p class="muted">${heads()} of ${seats()} desks filled${S.pend.length?`, ${S.pend.length} serving notice`:''} · payroll ${money(payroll())}/month. The hiring fee covers the recruiter and a laptop. New hires join after a 30-second notice period (about 90 days in real life).</p><div class="blist">${Object.keys(ROLES).map(r=>{const R2=ROLES[r],c=hireCost(r),np=S.pend.filter(p=>p.r===r).length,dis=S.cash<c||full||(R2.max&&st(r)+np>=R2.max);
   return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto auto"><div><b class="lil" style="font-size:17px">${rn(r)}</b> <span class="muted">×${st(r)}${np?` (+${np} joining)`:''} · ${money(R2.sal)}/mo</span><div class="muted">${R2.d}</div></div>${st(r)?`<button class="btn alt" data-act="fire" data-v="${r}" aria-label="Let one ${rn(r)} go" style="padding:6px 12px">−</button>`:'<span></span>'}<button class="btn" data-act="hire1" data-v="${r}" ${dis?'disabled':''}>${money(c)}</button></div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Done</button>`}
- else if(M.k==='event')h=MV?`<span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(MV)}"</p><div class="dots"><i></i><i></i><i></i></div>`:`<span class="muted">${esc(today())}</span>${M.e.ai?' <span class="tag pend">Written by Claude for your company</span>':M.e.y?' <span class="tag">Real event</span>':''}<h2>${esc(M.e.title)}</h2><p style="font-size:17px">${esc(M.e.text)}</p><div class="choices">${M.e.c.map((c,i)=>`<button class="btn ${i?'alt':''}" data-act="ev" data-v="${i}">${esc(c.l)}${c.odds?`<small>Risky: about ${Math.round(c.odds*100)}% chance it works</small>`:''}</button>`).join('')}</div>${(aiAvailable&&S.aiOn)&&!M.e.c.some(c=>c.sell)?`<div class="mymove"><label for="emv">Or make your own move</label><div class="row"><input id="emv" type="text" maxlength="200" placeholder="What will you do?"><button class="btn alt" data-act="emove">Make my move</button></div></div>`:''}`;
- else if(M.k==='evout')h=`<p style="font-size:17px">${esc(M.r.luck?M.r.luck+' ':'')}${esc(M.r.t)}</p>${fxChips(M.r.fx||{})}<button class="btn" data-act="close">OK</button>`;
- else if(M.k==='build')h=`<h2>Build on this plot</h2><p class="muted">Builders free: ${S.builders-busy()} of ${S.builders}</p><div class="blist">${Object.keys(B).filter(t=>t!=='hq').map(t=>{const c=cost(t,1),ok=count(t)<maxN(t);
-  return `<div class="bitem">${sprite(t,1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b> <span class="muted">${count(t)}/${maxN(t)}</span><div class="muted">${B[t].d}</div></div><button class="btn" data-act="build" data-v="${t}" ${!ok||S.cash<c?'disabled':''}>${ok?money(c):'Max'}</button></div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Cancel</button>`;
- else if(M.k==='bld'){const b=S.b.find(x=>x.i===M.i);if(!b){LM=null;return renderModal()}const n=b.lvl+1,c=cost(b.t,n),p=b.lvl&&!b.up?prod(b):null,mx=n>maxL(b.t);
-  h=`<div class="bitem" style="border:0;padding:0">${sprite(b.t,b.lvl)}<div><h2>${bname(b.t)}</h2><span class="muted">Level ${b.lvl} of ${maxL(b.t)}</span></div><span></span></div><p>${B[b.t].d}</p>
+ else if(M.k==='event')h=MV?`<span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(MV)}"</p><div class="dots"><i></i><i></i><i></i></div>`:`<span class="muted">${esc(today())}</span>${M.e.ai?' <span class="tag pend">Written for your company</span>':M.e.y?' <span class="tag">Real event</span>':''}<h2>${esc(M.e.title)}</h2><p style="font-size:17px">${esc(M.e.text)}</p><div class="choices">${M.e.c.map((c,i)=>`<button class="btn ${i?'alt':''}" data-act="ev" data-v="${i}">${esc(c.l)}${c.odds?`<small>Risky: about ${Math.round(c.odds*100)}% chance it works</small>`:''}</button>`).join('')}</div>${(aiAvailable&&S.aiOn)&&!M.e.c.some(c=>c.sell)?wildcardBox('emv','emove','What will you do?'):''}`;
+ else if(M.k==='evout')h=`<p style="font-size:17px">${esc(M.r.luck?M.r.luck+' ':'')}${esc(M.r.t)}</p>${fxChips(M.r.fx||{})}<div class="row">${M.r.city?`<button class="btn" data-act="goCity" data-v="${esc(M.r.city)}">Travel to ${esc(M.r.city)}</button>`:''}<button class="btn ${M.r.city?'alt':''}" data-act="close">OK</button></div>`;
+ else if(M.k==='build'){const bc=cityOf(M.i);h=`<h2>Build on this plot</h2><p class="muted">${esc(bc)} · builders free: ${S.builders-busy()} of ${S.builders}</p><div class="blist">${Object.keys(B).filter(t=>t!=='hq').map(t=>{const c=cost(t,1),ok=count(t,bc)<maxN(t,bc);
+  return `<div class="bitem">${sprite(t,1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b> <span class="muted">${count(t,bc)}/${maxN(t,bc)}</span><div class="muted">${B[t].d}</div></div><button class="btn" data-act="build" data-v="${t}" ${!ok||S.cash<c?'disabled':''}>${ok?money(c):'Max'}</button></div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Cancel</button>`}
+ else if(M.k==='bld'){const b=S.b.find(x=>x.i===M.i);if(!b){LM=null;return renderModal()}const bc=cityOf(b.i),br=b.t==='hq'&&bc!==S.city,n=b.lvl+1,c=cost(b.t,n),p=b.lvl&&!b.up?prod(b):null,mx=n>maxL(b.t,bc);
+  h=`<div class="bitem" style="border:0;padding:0">${sprite(b.t,b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t,bc)}</span></div><span></span></div><p>${br?'Your office in '+esc(bc)+'. Upgrade it to build more here and defend this city from raids. It can never be bigger than your main HQ.':B[b.t].d}</p>
   ${p?`<p class="muted">Holding ${p.u==='₹'?money(b.s):fmt(b.s)+' leads'} of ${p.u==='₹'?money(p.c):fmt(p.c)} · ${p.u==='₹'?money(p.r*60)+'/min':fmt(p.r*60)+' leads/min'}</p>`:''}
   ${b.up?`<p><b>${b.lvl?'Upgrading':'Building'}…</b> ${Math.ceil(b.up-S.clock)}s left</p>`:''}
   <div class="row">${p?`<button class="btn" data-act="collect" data-v="${b.i}" ${b.s<1?'disabled':''}>Collect</button>`:''}
-  ${b.up?'':`<button class="btn ${p?'alt':''}" data-act="upgrade" data-v="${b.i}" ${mx||S.cash<c?'disabled':''}>${mx?(b.t==='hq'?'Max level':'Upgrade HQ first'):`Upgrade · ${money(c)} · ${upTime(n)}s`}</button>`}
+  ${b.up?'':`<button class="btn ${p?'alt':''}" data-act="upgrade" data-v="${b.i}" ${mx||S.cash<c?'disabled':''}>${mx?(br?'Upgrade main HQ first':b.t==='hq'?'Max level':bc!==S.city?'Upgrade the office first':'Upgrade HQ first'):`Upgrade · ${money(c)} · ${upTime(n)}s`}</button>`}
   <button class="btn alt" data-act="close">Close</button></div>`}
  else if(M.k==='attack')h=`<h2>Take on a rival</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p><div class="blist">${M.rv.map((r,i)=>{const pc=Math.round(attackP()/(attackP()+r.p)*100);
   return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">Power ${r.p} · about ${pc}% to win</div></div><button class="btn" data-act="attack" data-v="${i}" ${S.cash<r.cost?'disabled':''}>${money(r.cost)}</button></div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
  else if(M.k==='city')h=`<h2>Launch in a new city</h2><p class="muted">Every new city adds users now and speeds up growth everywhere. Strong local rivals can make a launch flop. Your attack power: ${attackP()}.</p><div class="blist">${M.rv.length?M.rv.map((r,i)=>{const a=attackP(),pc=Math.round(Math.min(.9,Math.max(.3,a/(a+r.diff)))*100);
   return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st||'')} · Tier ${r.tier||2} · ${esc(r.lang||'')}</div><div class="muted">About +${fmt(r.gain)} ${U()}${r.vern?' (your local-language support helps)':''} · ${pc}% chance it works</div></div><button class="btn" data-act="expand" data-v="${i}" ${S.cash<r.cost?'disabled':''}>${money(r.cost)}</button></div>`}).join(''):'<p>You are live everywhere on the map.</p>'}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
- else if(M.k==='blist')h=`<h2>Your buildings</h2><div class="blist">${S.b.map(b=>`<div class="bitem">${sprite(b.t,b.lvl)}<div><b class="lil" style="font-size:17px">${bname(b.t)}</b><div class="muted">${b.lvl?'Level '+b.lvl:'Under construction'}${b.up?' · working…':''}</div></div><button class="btn alt" data-act="tile" data-v="${b.i}">Open</button></div>`).join('')}</div>
-  <p class="muted">Free plots: ${30-S.b.length}</p>${S.b.length<30?`<button class="btn" data-act="tile" data-v="${Array.from({length:30},(_,i)=>i).find(i=>!S.b.some(b=>b.i===i))}">Build on a free plot</button>`:''} <button class="btn alt" data-act="close">Close</button>`;
+ else if(M.k==='blist'){const ci=vci(),mine=S.b.filter(b=>Math.floor(b.i/PLOT)===ci),free=Array.from({length:100},(_,k)=>ci*PLOT+k).filter(i=>plotOpen(i)&&!S.b.some(b=>b.i===i));
+  h=`<h2>Your buildings in ${esc(vcity())}</h2><div class="blist">${mine.map(b=>`<div class="bitem">${sprite(b.t,b.lvl)}<div><b class="lil" style="font-size:17px">${bn(b)}</b><div class="muted">${b.lvl?'Level '+b.lvl:'Under construction'}${b.up?' · working…':''}</div></div><button class="btn alt" data-act="tile" data-v="${b.i}">Open</button></div>`).join('')}</div>
+  <p class="muted">Free plots here: ${free.length}. Buy land to get more.</p>${free.length?`<button class="btn" data-act="tile" data-v="${free[0]}">Build on a free plot</button>`:''} <button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='playbook'){const groups=[...new Set(REGS.map(r=>r.stage))];
   h=`<h2>The Founder's Playbook</h2><p>How to set up a ${esc(sec().name.toLowerCase())} business in India, in the order most founders do it. Tap any step to see the portal, the documents and the cost.</p>
   ${groups.map(g=>{const rs=REGS.filter(r=>r.stage===g&&rel(r));return rs.length?`<h3 style="margin-top:14px">${esc(g)}</h3><div class="clist">${rs.map(r=>{const[t,c]=regStatus(r);return `<button class="citem ${c}" data-act="reg" data-v="${r.id}"><b>${esc(r.name)}</b><span>${esc(t)}</span></button>`}).join('')}</div>`:''}).join('')}
@@ -379,11 +427,16 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
  else if(M.k==='qres'){const r=RG(M.id);h=`<h2>${M.ok?'Correct!':'Not quite.'}</h2><p style="font-size:17px">The answer is <b>${esc(r.q[1][r.q[2]])}</b>.</p><p>${esc(r.when)}</p>${pend(r.id)?`<p class="muted">Your application is processing.</p>`:''}<div class="row"><button class="btn" data-act="playbook">Back to Playbook</button><button class="btn alt" data-act="close">Back to work</button></div>`}
  else if(M.k==='dd')h=`<h2>Investors' due diligence</h2><p>${M.g.ipo?'Before SEBI and the bankers will take your IPO forward':'Before investors will send a term sheet'}, they check your paperwork. These items are missing:</p><div class="clist">${M.need.map(id=>`<button class="citem due" data-act="reg" data-v="${id}"><b>${esc(RG(id).name)}</b><span>Missing</span></button>`).join('')}</div><button class="btn alt" style="margin-top:10px" data-act="close">Back to work</button>`;
  else if(M.k==='fin')h=finHTML();
- else if(M.k==='cityp')h=`<h2>${esc(S.city)} profile</h2>${cityInfoHTML(S.city)}<p class="muted">Simplified game multipliers based on each city's general reputation, not measured data.</p><button class="btn alt" data-act="close">Close</button>`;
+ else if(M.k==='cityp'){const pc=S.phase==='hq'?vcity():S.city;h=`<h2>${esc(pc)} profile</h2>${cityInfoHTML(pc)}<p class="muted">Simplified game multipliers based on each city's general reputation, not measured data.${pc!==S.city?' Your costs and customer spend follow your HQ city.':''}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='daily')h=`<h2>Daily stand-up</h2><p style="font-size:17px">Day ${M.n} streak. The team is fired up: <b>+${money(M.bonus)}</b> and +5 hype.</p><p class="muted">Come back tomorrow to grow the streak. The bonus grows for 7 days.</p><button class="btn" data-act="close">Let's go</button>`;
  else if(M.k==='badges')h=`<h2>Badges</h2><p class="muted">${(S.ach||[]).length} of ${ACH.length} earned this run.</p>${badgesHTML(true)}<button class="btn alt" style="margin-top:12px" data-act="close">Close</button>`;
  else if(M.k==='scene'){const ln=M.lines||[];h=`${M.title?`<span class="muted">${esc(M.title)}</span>`:''}<div class="dlg">${ln.map(([w,t])=>{const c=cast[w]||cast.you;return `<div class="line ${w==='you'?'me':''}"><span class="av" style="background:${c.c}">${esc((w==='you'?(S.name||'You'):c.n).slice(0,1))}</span><div><b>${esc(w==='you'?(S.name||'You'):c.n)}</b>${w==='you'?'':` <span class="muted">${esc(c.r)}</span>`}<p>${esc(t)}</p></div></div>`}).join('')}</div>
   ${M.choices?`<div class="choices">${M.choices.map((c,i)=>`<button class="btn ${i?'alt':''}" data-act="scene" data-v="${i}">${esc(c.l)}</button>`).join('')}</div>`:`<button class="btn" data-act="close">Continue</button>`}`}
+ else if(M.k==='land')h=landHTML();
+ else if(M.k==='world')h=worldHTML();
+ else if(M.k==='league')h=leagueHTML();
+ else if(M.k==='missions')h=missionsHTML();
+ else if(M.k==='shop')h=shopHTML();
  else if(M.k==='reset')h=`<h2>Start over?</h2><p>This wipes your current company.</p><div class="row"><button class="btn red" data-act="reset">Yes, new game</button><button class="btn alt" data-act="close">Keep playing</button></div>`;
  setHTML(sh,h)}
 
@@ -391,7 +444,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
 /* ---------- talking to the server ---------- */
 function setState(x){S=x;E.bindView(S)}
 function play(evs){(evs||[]).forEach(e=>{
- if(e.t==='toast')toast(e.m);else if(e.t==='snd')snd(e.k);else if(e.t==='confetti')confetti(e.x,e.z,e.n);else if(e.t==='raid')raidFx(e.ok,e.name);
+ if(e.t==='toast')toast(e.m);else if(e.t==='snd')snd(e.k);else if(e.t==='confetti'){if(!e.c||e.c===vcity())confetti(e.x,e.z,e.n)}else if(e.t==='raid'){if(!e.c||e.c===vcity())raidFx(e.ok,e.name)}
  else if(e.t==='badge'){toast(`Badge unlocked: ${e.n}`);snd('win');confetti(0,0,60)}else if(e.t==='chapter'){toast(`Chapter ${e.n}: ${e.title}`);snd('win')}
  else if(e.t==='away')toast(`While you were away: ${e.cash>=0?'+':''}${money(e.cash)}`);else if(e.t==='ended'){snd(e.kind==='ipo'||e.kind==='acq'?'win':'bad');if(e.kind==='ipo'||e.kind==='acq')confetti(0,0,200)}})}
 async function api(path,body){
@@ -405,17 +458,24 @@ async function send(a){if(inflight)return;inflight=true;
  try{const j=await api('/api/game/action',a);if(j&&j.state){setState(j.state);play(j.events)}}finally{inflight=false;render()}}
 async function sync(){if(inflight)return;inflight=true;
  try{const j=await api('/api/game');if(j){aiAvailable=!!j.aiAvailable;if(j.state){setState(j.state);play(j.events)}else if(!S||S.phase!=='intro')setState(E.introState())}}finally{inflight=false;render()}}
+async function loadMe(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return;ME=await r.json();render()}catch(e){}}
+async function watchAd(kind){if(inflight)return;const t=await api('/api/ads/ticket',{kind});if(!t||!t.ticket)return;const t0=Date.now();
+ const ok=await rewarded(kind);if(!ok){toast('No reward: the ad was skipped or unavailable');return}
+ const wait=10500-(Date.now()-t0);if(wait>0)await new Promise(r=>setTimeout(r,wait));
+ const j=await api('/api/ads/redeem',{ticket:t.ticket});if(!j||!j.ok)return;
+ if(j.state){setState(j.state);play(j.events)}toast(kind==='wildcard'?'+1 Wildcard':kind==='gems'?'+3 gems':'Boost applied');snd('win');await loadMe()}
+async function loadNews(){try{const r=await fetch('/api/news');const j=await r.json();NEWS=j.news||[];setHTML($('#ticker'),tickerHTML())}catch(e){}}
 async function loadHof(){try{const r=await fetch('/api/leaderboard');const j=await r.json();HOF=j.rows||[];const el=$('#hof');if(el)setHTML(el,hofHTML())}catch(e){}}
 async function myMove(inputId){const inp=$('#'+inputId),txt=(inp&&inp.value||'').trim();if(txt.length<3)return toast('Write your move first');if(inflight)return;
  inflight=true;MV=txt;if(inputId==='mv')S.mv=txt;render();
- try{const j=await api('/api/game/move',{text:txt});if(j&&j.state){setState(j.state);play(j.events)}}finally{inflight=false;MV=null;if(S)S.mv=null;render()}}
+ try{const j=await api('/api/game/move',{text:txt});if(j&&j.state){setState(j.state);play(j.events)}}finally{inflight=false;MV=null;if(S)S.mv=null;render();loadMe()}}
 
 /* ---------- actions ---------- */
 const SERVER_INFO=['unlock','goal','evout','pitchfail','dd','daily','qres','attack','city','scene'];
 const A={
  idea:v=>{sel=v;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));const co=$('#co');if(co)co.placeholder=sc.co;const t=$('#storyt');if(t)t.textContent=sc.story},
  start:()=>startGame(false),demo:()=>startGame(true),
- choose:v=>send({type:'choose',i:+v}),next:()=>send({type:'next'}),
+ choose:v=>send({type:'choose',i:+v}),next:()=>{months++;if(months%4===0)interstitial('next-month');send({type:'next'})},
  tile:v=>{const i=+v,b=S.b.find(x=>x.i===i);LM=b?{k:'bld',i}:{k:'build',i};renderModal()},
  build:v=>{const i=LM&&LM.i;LM=null;send({type:'build',t:v,i})},upgrade:v=>send({type:'upgrade',i:+v}),collect:v=>{snd('coin');send({type:'collect',i:+v})},
  collectAll:()=>{snd('coin');send({type:'collectAll'})},
@@ -425,7 +485,7 @@ const A={
  pitch:()=>send({type:'pitch'}),pa:v=>send({type:'pa',i:+v}),term:v=>send({type:'term',p:+v}),walk:()=>send({type:'walk'}),
  team:()=>{LM={k:'team'};renderModal()},hire1:v=>send({type:'hire',r:v}),fire:v=>send({type:'fire',r:v}),builder:()=>send({type:'builder'}),
  bldList:()=>{LM={k:'blist'};renderModal()},
- rot:v=>{if(W.on)W.yaw+=(+v)*Math.PI/4},zoom:v=>{if(W.on)W.dist=Math.min(52,Math.max(12,W.dist+(+v)*4))},view:()=>{if(W.on){W.goal={x:0,z:0};W.dist=32;W.pitch=.8}},
+ rot:v=>{if(W.on)W.yaw+=(+v)*Math.PI/4},zoom:v=>{if(W.on)W.dist=Math.min(70,Math.max(12,W.dist+(+v)*4))},view:()=>{if(W.on){W.goal={x:0,z:0};W.dist=40;W.pitch=.8}},
  playbook:()=>{LM={k:'playbook'};renderModal()},reg:v=>{LM={k:'reg',id:v};renderModal()},
  file:v=>{const[a,b]=String(v).split('|');LM=null;send({type:'file',id:a,...(b?{v:b}:{})})},ans:v=>send({type:'ans',i:+v}),
  scene:v=>send({type:'scene',i:+v}),
@@ -434,16 +494,27 @@ const A={
  mute:()=>{SND.on=!SND.on;try{localStorage.setItem('pinkslip-sound',SND.on?'on':'off')}catch(e){}renderBar();if(SND.on)snd('ok')},
  aitoggle:()=>send({type:'ai',on:!S.aiOn}),
  coach:v=>{v=v||$('#coach').dataset.v;if(!v)return;if(v==='scroll'){const b=$('#below');if(b)b.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});return}
-  if(v.startsWith('reg:'))return A.reg(v.slice(4));if(v==='build'){const i=Array.from({length:30},(_,k)=>k).find(k=>!S.b.some(b=>b.i===k));if(i!=null){LM={k:'build',i};renderModal()}return}
-  if(v==='hqup'){const h=S.b.find(b=>b.t==='hq');if(h){LM={k:'bld',i:h.i};renderModal()}return}if(A[v])A[v]()},
+  if(v.startsWith('reg:'))return A.reg(v.slice(4));if(v==='build'){const i=Array.from({length:100},(_,k)=>vci()*PLOT+k).find(k=>plotOpen(k)&&!S.b.some(b=>b.i===k));if(i!=null){LM={k:'build',i};renderModal()}return}
+  if(v==='hqup'){const h=S.b.find(b=>b.t==='hq'&&b.i<PLOT);if(h){LM={k:'bld',i:h.i};renderModal()}return}if(A[v])A[v]()},
  askReset:()=>{LM={k:'reset'};renderModal()},
- reset:()=>{LM=null;setState(E.introState());render();loadHof();if(W.on){W.goal={x:0,z:0};W.dist=32}},
+ goCity:v=>{if(!S.cities.includes(v))return;const P=S.pending;VC=v;LM=null;if(P&&SERVER_INFO.includes(P.k))send({type:'dismiss'});if(W.on){W.goal={x:0,z:0};W.dist=40;W.tkey=''}toast(v===S.city?`Back at HQ in ${v}`:`Travelled to your ${v} branch`);render()},
+ world:()=>{LM={k:'world'};renderModal()},
+ league:async()=>{LM={k:'league'};renderModal();const c=vcity();try{const r=await fetch('/api/league/city?city='+encodeURIComponent(c));const j=await r.json();LEAGUE={city:c,rows:j.league||[]}}catch(e){LEAGUE={city:c,rows:[]}}if(LM&&LM.k==='league')renderModal()},
+ missions:()=>{LM={k:'missions'};renderModal();loadMe()},
+ shop:()=>{LM={k:'shop'};renderModal();loadMe()},
+ claim:async v=>{const j=await api('/api/missions/claim',{id:v});if(j&&j.ok){toast('Mission complete: gems added');snd('coin')}await loadMe()},
+ buySkin:async v=>{const j=await api('/api/shop',{op:'buySkin',id:v});if(j&&j.ok){toast('New campus skin unlocked');snd('win')}await loadMe()},
+ equip:async v=>{await api('/api/shop',{op:'equip',id:v});await loadMe()},
+ buyWc:async()=>{const j=await api('/api/shop',{op:'wildcard'});if(j&&j.ok){toast('+1 Wildcard');snd('coin')}await loadMe()},
+ ad:v=>watchAd(v),
+ landBuy:()=>{const c=LM&&LM.c,p=LM&&LM.p;LM=null;send({type:'land',k:S.cities.indexOf(c),id:p})},
+ reset:()=>{LM=null;VC=null;setState(E.introState());render();loadHof();if(W.on){W.goal={x:0,z:0};W.dist=40}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
 async function startGame(demo){if(inflight)return;const yr=+(($('#yr')||{}).value)||CUR_Y,body={name:($('#nm').value||'').trim()||'Arjun',co:($('#co').value||'').trim(),city:$('#ct').value,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
  inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){setState(j.state);play(j.events);snd('ok')}}finally{inflight=false;render()}}
 
 /* ---------- mount ---------- */
-export function mountGame(root){
+export function mountGame(root,opts={}){CFG=opts||{};initAds(CFG.adsMode||'off',CFG.adClient);
  root.innerHTML='<header class="bar" id="bar"></header><main class="wrap" id="app"></main><div class="modal" id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div><div class="toast" id="toast" role="status"></div>';
  setState(E.introState());
  const onClick=e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.stopPropagation();const f=A[b.dataset.act];if(f){if(b.dataset.act!=='mute')snd('click');f(b.dataset.v)}};
@@ -451,9 +522,10 @@ export function mountGame(root){
  const onKey=e=>{if(e.key==='Enter'&&(e.target.id==='mv'||e.target.id==='emv')){e.preventDefault();myMove(e.target.id)}
   if(e.key==='Escape'){const P=S&&S.pending;if(!P&&LM){LM=null;renderModal()}}};
  root.addEventListener('click',onClick);document.addEventListener('change',onChange);document.addEventListener('keydown',onKey);
- render();sync();loadHof();
+ render();sync();loadHof();loadMe();loadNews();
+ let unsub=null;if(CFG.subscribeNews)try{unsub=CFG.subscribeNews(n=>{NEWS=[n,...NEWS].slice(0,20);setHTML($('#ticker'),tickerHTML())})}catch(e){}
  let n=0;const iv=setInterval(()=>{if(!S||inflight)return;n++;
   if(S.phase==='hq'){setState(E.advance(S,now(),'predict').state);render()}
-  if(n%15===0&&(S.phase==='hq'||S.phase==='garage'))sync()},1000);
+  if(n%15===0&&(S.phase==='hq'||S.phase==='garage'))sync();if(n%60===0)loadMe();if(n%120===0&&!CFG.subscribeNews)loadNews()},1000);
  const vis=()=>{if(document.visibilityState==='visible')sync()};document.addEventListener('visibilitychange',vis);
- return()=>{clearInterval(iv);root.removeEventListener('click',onClick);document.removeEventListener('change',onChange);document.removeEventListener('keydown',onKey);document.removeEventListener('visibilitychange',vis);W.on=false}}
+ return()=>{clearInterval(iv);root.removeEventListener('click',onClick);document.removeEventListener('change',onChange);document.removeEventListener('keydown',onKey);document.removeEventListener('visibilitychange',vis);if(unsub)try{unsub()}catch(e){}W.on=false}}
