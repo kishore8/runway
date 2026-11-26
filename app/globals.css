@@ -177,3 +177,4 @@ table.pl{width:100%;border-collapse:collapse;font-size:15px;margin-top:10px}tabl
 .adbox .lil{font-size:28px;margin:8px 0}
 .tag.live{background:#e8504a;color:#fff}
 .xclose{position:sticky;top:0;float:right;margin:-6px -6px 0 8px;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--panel);font-size:26px;line-height:1;cursor:pointer;z-index:2}
+.btn.locked{background:transparent;border:2px dashed var(--line);color:inherit;opacity:.75;box-shadow:none}
