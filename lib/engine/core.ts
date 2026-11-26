@@ -942,7 +942,7 @@ const REGION={Bengaluru:'s',Chennai:'s',Hyderabad:'s',Kochi:'s',Coimbatore:'s',D
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
 function makeCast(){const h0=hash(`${S.name}|${S.co}|${S.city}`),reg=REGION[S.city]||'s',keys=['s','n','w','e'];let k=0;const used={};
  const pick=(g,id)=>{const h=hash(id+h0),r=(h%10<7)?reg:keys[(h>>>4)%4],P=POOL[r],P2=POOL[keys[(h>>>8)%4]];let f=P[g][(h>>>12)%8],n=0;while(used[f]&&n++<20)f=P[g][((h>>>12)+n)%8];used[f]=1;return `${f} ${P2.l[(h>>>16)%8]}`};
- return{priya:pick('f','priya'),meera:pick('f','meera'),kabir:pick('m','kabir'),rohan:pick('m','rohan'),lakshmi:pick('f','lakshmi').split(' ')[0],amma:['Amma','Maa','Mummy','Ma'][(h0>>>5)%4]}}
+ return{priya:pick('f','priya'),meera:pick('f','meera'),kabir:pick('m','kabir'),rohan:pick('m','rohan'),lakshmi:pick('f','lakshmi').split(' ')[0],amma:({s:'Amma',n:'Mummy',w:'Aai',e:'Maa'})[reg]||'Amma'}}
 function ensureCast(){if(S.cast||!S.name)return;S.cast=makeCast()}
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function nameMap(str){if(typeof str!=='string'||!S.cast)return str;const c=S.cast;let o=str;

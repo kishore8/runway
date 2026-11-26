@@ -30,3 +30,8 @@ test('milestones fire celebrations, cameos and fill the album', () => {
   assert.ok(ev.some((e: any) => e.t === 'celebrate'), 'celebrate event');
   assert.ok((out.state.album || []).length > 0, 'album');
 });
+
+test('the mother is called by the regional word for your city', () => {
+  const w: any = { Chennai: 'Amma', Delhi: 'Mummy', Mumbai: 'Aai', Kolkata: 'Maa' };
+  for (const c of Object.keys(w)) assert.equal(mk('A', 'B', c).cast.amma, w[c]);
+});
