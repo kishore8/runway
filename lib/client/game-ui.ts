@@ -298,6 +298,15 @@ function buildGeo(c){const T=THREE,G=GC[c]||{},th=CTHF(c),rg=lcg([...c].reduce((
  const hiddenSky=p=>{const[x,z]=p;if(water.includes('b')&&z<-D+1)return 1;if(water.includes('l')&&x<-D+1)return 1;if(water.includes('r')&&x>D-1)return 1;
   for(const q of riverPts)if(Math.hypot(q[0]-x,q[1]-z)<q[2]/2+8)return 1;for(const l of lakes)if(Math.hypot((x-l.x)/(l.rx+8),(z-l.z)/(l.rz+8))<1)return 1;
   if(G.hill){const an=((Math.atan2(z,x)*180/Math.PI)+360)%360,a0=G.hill.a[0]%360,a1=G.hill.a[1]-(G.hill.a[0]-a0);if(G.hill.a[1]-G.hill.a[0]>=360||(an>=a0-6&&an<=a1+6))return 1}return 0};
+
+ /* a real neighbourhood around the campus: ring road, blocks of buildings, mixed heights */
+ {const R=29.5+OFS*0,roadM=new T.MeshStandardMaterial({color:0x4a4f57,roughness:.95}),L=2*(R+8);[[0,R,L,2.2],[0,-R,L,2.2],[R,0,2.2,L],[-R,0,2.2,L]].forEach(([x,z,w,d])=>{if(!(water.includes('b')&&z<-D+1)&&!(water.includes('l')&&x<-D+1)&&!(water.includes('r')&&x>D-1))geo.add(box(w,.05,d,roadM,x,.03,z,false))});
+  const pal=['#e8dcc6','#d9c9b0','#cfd8e3','#e6d2c4','#c9d6c3','#e9e2d4','#d8cbd9'],roofs=[0xb9b3a8,0x9a8f84,0xa7a29a];let n=0;
+  for(let sd=0;sd<4;sd++)for(let row=0;row<2;row++)for(let t=-42;t<=42;t+=6.4){n++;const j=(rg()-.5)*2,off=R+(row?9.5:4.8)+rg()*1.2,a=t+j,x=sd<2?a:(sd===2?off:-off),z=sd<2?(sd===0?off:-off):a;
+   if(hiddenSky([x,z]))continue;if((G.mons||[]).some(m=>Math.hypot(m[1]-x,m[2]-z)<11))continue;if(Object.values(LANDS).some(l=>Math.hypot(l.x-x,l.z-z)<10))continue;if(rg()<.12)continue;
+   const w=3+rg()*2.2,d=3+rg()*2,h=(row?5:3.2)+rg()*(row?9:5),m=facade(Math.max(2,Math.round(w/1.2)),Math.max(2,Math.round(h/1.3)),pal[n%pal.length],roofs[n%3]);
+   const bx=box(w,h,d,m,x,h/2,z,true);geo.add(bx);if(rg()<.4)geo.add(box(w*.5,.9,d*.5,0x8f8a82,x,h+.45,z,false));
+   if(rg()<.3){const tr=mkTree(th.tree||'neem',.8);tr.position.set(x+(sd<2?0:(sd===2?-w/2-1:w/2+1)),0,z+(sd<2?(sd===0?-d/2-1:d/2+1):0));geo.add(tr)}}}
  (W.skyB||[]).forEach(s=>{s.m.visible=!hiddenSky([s.x,s.z])})}
 /* ---- people and traffic ---- */
 const SKINS=[0x8d5524,0xc68642,0xa0663b,0x6b4423,0xd9a066];
@@ -408,7 +417,7 @@ function applySkin(id){const k=SKIN[id]?id:'classic';if(W.skin===k)return;W.skin
 function syncLand(campus){const c=vcity(),key=vci()+'|'+campus+'|'+JSON.stringify(S.land||{})+'|'+W.skin;if(W.tkey===key)return;W.tkey=key;const P=W.skinP||SKIN.classic,has=(S.cities||[]).length>0,T=THREE;
  while(W.wild.children.length)W.wild.remove(W.wild.children[0]);
  const bush=new T.MeshStandardMaterial({color:0x3f7d36,roughness:1,flatShading:true}),rock=new T.MeshStandardMaterial({color:0x9a9488,roughness:1,flatShading:true});
- W.tiles.forEach(t=>{const k=t.userData.k,i=vci()*PLOT+k,bk=campus&&has?blockKind(i):0;if(bk){const[bx,bz]=tilePos(k);t.userData.i=i;t.userData.locked=true;t.userData.blocked=1;t.material.color.setHex(bk==='w'?((k+Math.floor(k/GW))%2?0x3f9fc4:0x3a93b8):0x8d8577);t.position.y=bk==='w'?.215:.3;t.scale.y=bk==='w'?1:2.2;if(bk==='r'){let s3=k*53+7;const q=()=>((s3=(s3*9301+49297)%233280)/233280);for(let j=0;j<3;j++)W.wild.add(meshAt(new T.IcosahedronGeometry(.35+q()*.3,0),rock,bx+(q()-.5)*1.5,.5,bz+(q()-.5)*1.5,true))}return}t.scale.y=1;t.userData.blocked=0;const open=campus?(has?plotOpen(i):ringOf(k)<=2):[HQI,HQI+1,HQI+GW,HQI+GW+1].includes(k);t.userData.i=i;t.userData.locked=!open;
+ W.tiles.forEach(t=>{const k=t.userData.k,i=vci()*PLOT+k,bk=campus&&has?blockKind(i):0;if(bk){const[bx,bz]=tilePos(k);t.userData.i=i;t.userData.locked=true;t.userData.blocked=1;t.material.color.setHex(bk==='w'?((k+Math.floor(k/GW))%2?0x3f9fc4:0x3a93b8):0x8d8577);t.position.y=bk==='w'?.215:.3;t.scale.set(1.14,bk==='w'?1:2.2,1.14);if(bk==='r'){let s3=k*53+7;const q=()=>((s3=(s3*9301+49297)%233280)/233280);for(let j=0;j<3;j++)W.wild.add(meshAt(new T.IcosahedronGeometry(.35+q()*.3,0),rock,bx+(q()-.5)*1.5,.5,bz+(q()-.5)*1.5,true))}return}t.scale.set(1,1,1);t.userData.blocked=0;const open=campus?(has?plotOpen(i):ringOf(k)<=2):[HQI,HQI+1,HQI+GW,HQI+GW+1].includes(k);t.userData.i=i;t.userData.locked=!open;
   t.material.color.setHex(open?((k+Math.floor(k/GW))%2?(W.skin==='classic'||!W.skin?CTHF(c).t[0]:P.t1):(W.skin==='classic'||!W.skin?CTHF(c).t[1]:P.t2)):((k+Math.floor(k/GW))%2?0x7c8f48:0x748842));t.position.y=open?.2:.17;
   if(!open){let s=k*97+13;const r2=()=>((s=(s*9301+49297)%233280)/233280);const[x,z]=tilePos(k);for(let j=0;j<3;j++){const isR=r2()<.3;W.wild.add(meshAt(new T.IcosahedronGeometry(isR?.15+r2()*.12:.22+r2()*.2,0),isR?rock:bush,x+(r2()-.5)*1.7,.3,z+(r2()-.5)*1.7,true))}if(r2()<.25){const tr=mkTree(r2()<.3?'gulmohar':CTHF(c).tree,.55);tr.position.set(x+(r2()-.5),.22,z+(r2()-.5));W.wild.add(tr)}}});
  W.signs.forEach(s=>W.sc.remove(s));W.signs=[];if(!campus)return;
