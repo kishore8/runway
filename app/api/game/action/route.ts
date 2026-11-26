@@ -14,13 +14,18 @@ const Action = z
   .object({
     type: z.string().min(1).max(20).regex(/^[a-zA-Z]+$/),
     i: z.number().int().min(0).max(999).optional(),
-    k: z.number().int().min(0).max(5).optional(),
+    k: z.number().int().min(0).max(9).optional(),
     p: z.number().int().min(0).max(100).optional(),
     v: z.union([z.number().int().min(0).max(5), z.enum(['pvt', 'llp'])]).optional(),
     t: z.string().max(10).optional(),
     r: z.string().max(10).optional(),
     id: z.string().max(10).optional(),
     on: z.boolean().optional(),
+    // CFO levers: price multiplier, launch discount %, monthly marketing budget, channel mix %
+    price: z.number().min(0.5).max(2).optional(),
+    disc: z.number().int().min(0).max(50).optional(),
+    budget: z.number().int().min(0).max(1e9).optional(),
+    mix: z.array(z.number().int().min(0).max(100)).length(3).optional(),
   })
   .strict();
 

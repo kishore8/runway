@@ -299,3 +299,58 @@ test('live events, raids on other players and raids against you', () => {
   assert.ok(c0 - d.state.cash <= c0 * 0.1 + 1, 'losses are capped at 10% of cash');
   assert.ok(d.state.pending?.k === 'raided' || (d.state.sceneQ || []).some((m: any) => m.k === 'raided'));
 });
+
+test('a seed round as a real journey: deck, pipeline, partner meeting, term sheet, due diligence, cap table', () => {
+  let closed = 0, downs = 0, sheetsSeen = 0, failed = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    let { state } = E.newGame({ name: 'F', co: 'FundCo', city: 'Bengaluru', sector: 'saas', year: 2026, seed, now: T0, demo: true });
+    let now = T0;
+    const step = (a: any) => { now += 1000; const r = E.act(state, a, now); state = r.state; return r; };
+    for (let k = 0; k < 6 && state.pending; k++) step(state.pending.k === 'scene' && state.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' });
+    state.nextEvent = 1e9; state.nextRaid = 1e9; state.hype = 70; state.cash = 5e7;
+    step({ type: 'pitch' });
+    assert.equal(state.pending?.k, 'deck');
+    step({ type: 'deck', i: 0 });
+    assert.ok(state.fr && state.fr.inv.length >= 3, 'investor pipeline');
+    state.fr.inv.forEach((_: any, k: number) => step({ type: 'reach', k, on: k < 2 }));
+    for (let t = 0; t < 400 && state.fr; t++) {
+      now += 5000; state = E.advance(state, now).state; state.nextEvent = 1e9; state.nextRaid = 1e9; state.boardAt = 1e9; state.crunchAt = 1e9;
+      const p = state.pending;
+      if (p?.k === 'pitch') { step({ type: 'pa', i: 0 }); continue; }
+      if (p?.k === 'event') { step({ type: 'ev', i: 0 }); continue; }
+      if (p) { step({ type: 'dismiss' }); continue; }
+      if (state.fr && state.fr.sheets.length && !state.fr.dd) {
+        sheetsSeen++;
+        const s0 = state.fr.sheets[0];
+        assert.ok(s0.govt || (s0.pre > 0 && s0.amt > 0 && [1, 2].includes(s0.liq)), 'sheet has real terms');
+        step({ type: 'counter', k: 0, v: 1 });
+        if (state.fr?.sheets.length) step({ type: 'sign', k: 0 });
+      }
+    }
+    if (state.goal >= 1) {
+      closed++;
+      const total = state.cap.reduce((a: number, x: any) => a + x.p, 0);
+      assert.ok(Math.abs(total - 100) < 0.5, `cap table adds up to 100 (got ${total})`);
+      assert.ok(state.own < 60, 'the founder was diluted');
+      assert.equal(state.cap.find((x: any) => x.kind === 'founder').p.toFixed(1), state.own.toFixed(1));
+    } else failed++;
+  }
+  assert.ok(closed >= 3, `some rounds close (${closed} closed, ${failed} failed, ${sheetsSeen} sheet views)`);
+});
+
+test('finance levers change revenue, growth and costs; liquidation preferences shape a sale', () => {
+  let { state } = E.newGame({ name: 'L', co: 'LevCo', city: 'Pune', sector: 'coffee', year: 2026, seed: 8, now: T0, demo: true });
+  E.bindView(state); const m0 = E.mrr();
+  const r = E.act(state, { type: 'levers', price: 1.2, disc: 0, budget: 200000, mix: [20, 50, 30] }, T0 + 1000);
+  E.bindView(r.state);
+  assert.ok(E.mrr() > m0, 'higher price, higher revenue per user');
+  assert.equal(r.state.lev.budget, 200000);
+  const ec = E.econ();
+  assert.ok(ec.cac > 0 && ec.ltv > 0 && ec.mktUsers > 0);
+  // waterfall: a 2x participating investor takes more of a small sale
+  const s: any = r.state; s.cap = [{ n: 'You', p: 60, kind: 'founder' }, { n: 'VC', p: 40, kind: 'inv', amt: 1e8, liq: 2, part: 1 }];
+  E.bindView(s);
+  assert.ok(E.payout(3e8) < 3e8 * 0.6, 'harsh terms cut the founder payout');
+  s.cap[1].liq = 1; s.cap[1].part = 0;
+  assert.equal(E.payout(3e8), 1.8e8, 'with 1x non-participating the VC converts and the founder gets 60%');
+});

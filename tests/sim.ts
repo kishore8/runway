@@ -42,6 +42,7 @@ function play(seed: number, style: Style, sector: string, city: string, year: nu
       if (p.k === 'quiz') { act({ type: 'ans', i: Math.floor(R() * 3) }); continue; }
       if (p.k === 'event') { const c = p.e.c; const sell = c.findIndex((x: any) => x.sell); const i = sell >= 0 ? (style === 'risky' && R() < 0.3 ? sell : c.length - 1) : Math.floor(R() * c.length); act({ type: 'ev', i }); continue; }
       if (p.k === 'pitch') { act({ type: 'pa', i: style === 'risky' ? Math.floor(R() * p.qs[p.step].a.length) : 0 }); continue; }
+      if (p.k === 'deck') { act({ type: 'deck', i: 0 }); continue; }
       if (p.k === 'term') { act({ type: 'term', p: p.g.ipo ? 10 : style === 'risky' ? 30 : 20 }); continue; }
       if (p.k === 'qtr') { act({ type: 'guide', i: style === 'risky' ? 2 : style === 'lazy' ? 0 : 1 }); continue; }
       act({ type: 'dismiss' });
@@ -78,8 +79,9 @@ function play(seed: number, style: Style, sector: string, city: string, year: nu
       E.bindView(state);
       if (E.heads() + state.pend.length < E.seats() && state.cash > E.payroll() * 6 + 500000) act({ type: 'hire', r: ['eng', 'rep', 'mkt', 'sup', 'law', 'cfo'][Math.floor(R() * 6)] });
       E.bindView(state);
+      if (state.fr) { for (let k = 0; k < (state.fr?.inv.length || 0); k++) { if (state.fr?.inv[k].st === 'new') act({ type: 'reach', k, on: state.fr.intros > 0 }); } if (state.fr && state.fr.sheets.length && !state.fr.dd) { const best = state.fr.sheets.map((x: any, k: number) => ({ x, k })).sort((a: any, b: any) => (b.x.pre || 0) - (a.x.pre || 0))[0]; if (style === 'risky' && !best.x.countered) act({ type: 'counter', k: best.k, v: 0 }); if (state.fr?.sheets.length) act({ type: 'sign', k: 0 }); } }
       const g = E.GOALS[state.goal];
-      if (g && E.mrr() >= g.at && (!g.hq || E.hqL() >= g.hq) && state.clock >= (state.pcd || 0)) { act({ type: 'pitch' }); continue; }
+      if (g && !state.fr && E.mrr() >= g.at && (!g.hq || E.hqL() >= g.hq) && state.clock >= (state.pcd || 0)) { act({ type: 'pitch' }); if (state.pending?.k === 'deck') act({ type: 'deck', i: Math.floor(R() * 3) }); continue; }
       if (state.clock >= state.cd && state.cash > 5e7 && R() < 0.3) { act({ type: 'cityMenu' }); if (state.pending?.k === 'city' && state.pending.rv.length) act({ type: 'expand', k: 0 }); continue; }
       if (state.listed && style === 'lazy' && (state.qn || 0) >= 6) { act({ type: 'retire' }); continue; }
       if (state.listed && (state.qn || 0) >= 12) { act({ type: 'retire' }); continue; }
@@ -88,6 +90,7 @@ function play(seed: number, style: Style, sector: string, city: string, year: nu
     }
   }
   const end = state.phase === 'over' ? state.end : stuckAt ? 'STUCK' : 'timeout';
+  if (end === "timeout") console.log("TIMEOUT", seed, state.phase, "goal", state.goal, "fr", JSON.stringify(state.fr ? { inv: state.fr.inv.map((x: any) => x.st), sh: state.fr.sheets.length, dd: !!state.fr.dd } : null), "cash", Math.round(state.cash), "mrr", E.mrr(), "pend", state.pending?.k, "listed", state.listed, "qn", state.qn, "clock", Math.round(state.clock), "pcd", state.pcd);
   return { seed, style, sector, city, year, end, months: state.month, gameMonths: state.mi, goal: state.goal, ch: state.ch, listed: !!state.listed, qn: state.qn || 0, ms, errors, log, stuckAt, steps };
 }
 
