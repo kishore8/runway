@@ -4,7 +4,7 @@ import * as E from '../lib/engine/core.ts';
 
 const T0 = 1_800_000_000_000;
 const mk = (name: string, co: string, city: string) =>
-  (E.newGame({ name, co, city, sector: 'saas', year: 2026, seed: 5, now: T0, demo: true } as any).state as any);
+  (E.newGame({ name, co, city, sector: 'saas', year: 2026, seed: 5, now: T0, demo: true, lvl: 3 } as any).state as any);
 
 test('each game gets its own cast, matched to the right gender, and it is stable', () => {
   const a = mk('Asha', 'Zoom Co', 'Chennai'), b = mk('Dev', 'Mango Labs', 'Kolkata'), c = mk('Ravi', 'Chai Co', 'Delhi');
