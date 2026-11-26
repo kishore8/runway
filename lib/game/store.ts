@@ -13,6 +13,7 @@ export async function loadActive(userId: string): Promise<GameRow | null> {
 }
 
 export async function createGame(userId: string, state: GameState) {
+  await db().from('profiles').upsert({ id: userId, display_name: String(state.name).slice(0, 24) || 'Founder' }, { onConflict: 'id' });
   // Only one active company at a time: retire the previous one first.
   await db().from('games').update({ status: 'ended', ending: 'abandoned', ended_at: new Date().toISOString() }).eq('user_id', userId).eq('status', 'active');
   const { data, error } = await db()
