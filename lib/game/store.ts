@@ -1,0 +1,130 @@
+import 'server-only';
+import { adminClient } from '@/lib/supabase/server';
+import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue, type GameState, type GameEvent } from '@/lib/engine/core';
+import { generateEvent, spendAi } from '@/lib/ai/gm';
+
+export type GameRow = { id: string; user_id: string; state: GameState; version: number; status: string };
+
+const db = () => adminClient();
+
+export async function loadActive(userId: string): Promise<GameRow | null> {
+  const { data } = await db().from('games').select('id,user_id,state,version,status').eq('user_id', userId).eq('status', 'active').maybeSingle();
+  return (data as GameRow) || null;
+}
+
+export async function createGame(userId: string, state: GameState) {
+  // Only one active company at a time: retire the previous one first.
+  await db().from('games').update({ status: 'ended', ending: 'abandoned', ended_at: new Date().toISOString() }).eq('user_id', userId).eq('status', 'active');
+  const { data, error } = await db()
+    .from('games')
+    .insert({ user_id: userId, state, company: state.co, sector: state.sector, city: state.city })
+    .select('id,user_id,state,version,status')
+    .single();
+  if (error) throw error;
+  return data as GameRow;
+}
+
+/** Saves with an optimistic version check so two tabs can't overwrite each other. */
+export async function saveGame(row: GameRow, state: GameState): Promise<boolean> {
+  const patch: Record<string, unknown> = { state, version: row.version + 1, updated_at: new Date().toISOString() };
+  bindView(state);
+  patch.peak_arr = Math.round((state.peak || 0) * 12);
+  if (state.phase === 'over') {
+    patch.status = 'ended';
+    patch.ending = state.end;
+    patch.ended_at = new Date().toISOString();
+    patch.worth = worthOf(state);
+  }
+  const { data, error } = await db().from('games').update(patch).eq('id', row.id).eq('version', row.version).select('id');
+  if (error || !data || data.length === 0) return false;
+  row.version += 1;
+  row.state = state;
+  if (state.phase === 'over') await recordEnding(row.user_id, state);
+  return true;
+}
+
+export async function logAction(row: GameRow, type: string, payload: unknown) {
+  await db().from('game_actions').insert({ game_id: row.id, user_id: row.user_id, type, payload });
+}
+
+function worthOf(s: GameState) {
+  if (s.end === 'ipo') return Math.round(((s.mcap || 0) * s.own) / 100);
+  if (s.end === 'acq') return Math.round(((s.sold || 0) * s.own) / 100);
+  return 0;
+}
+
+async function recordEnding(userId: string, s: GameState) {
+  const worth = worthOf(s);
+  const peak = Math.round((s.peak || 0) * 12);
+  const { data: prof } = await db().from('profiles').select('display_name,badges').eq('id', userId).maybeSingle();
+  const { data: best } = await db().from('scores').select('worth,peak_arr').eq('user_id', userId).maybeSingle();
+  if (!best || worth > best.worth || (worth === best.worth && peak > best.peak_arr)) {
+    await db().from('scores').upsert({
+      user_id: userId,
+      display_name: prof?.display_name || s.name,
+      company: s.co,
+      sector: s.sector,
+      city: s.city,
+      ending: s.end,
+      worth,
+      peak_arr: peak,
+      updated_at: new Date().toISOString(),
+    });
+  }
+  const badges = Array.from(new Set([...(prof?.badges || []), ...(s.ach || [])]));
+  await db().from('profiles').update({ badges }).eq('id', userId);
+}
+
+/** Resolves any requests the engine made for Claude-written content during this turn. */
+export async function resolveAi(userId: string, state: GameState, events: GameEvent[], now: number) {
+  let s = state;
+  for (const e of events.filter((x) => x.t === 'need_ai')) {
+    let card: unknown = null;
+    if (s.aiOn && (await spendAi(userId))) {
+      try {
+        card = await generateEvent(s);
+      } catch {
+        card = null;
+      }
+    }
+    s = applyAiCard(s, card, e.kind, now).state;
+  }
+  return s;
+}
+
+const istDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+
+/** Daily streak, tracked on the profile in Indian time. Returns the streak if today is a new day. */
+export async function touchDaily(userId: string): Promise<number | null> {
+  const today = istDate(new Date());
+  const yesterday = istDate(new Date(Date.now() - 864e5));
+  const { data: p } = await db().from('profiles').select('streak,last_play_date').eq('id', userId).maybeSingle();
+  if (!p) {
+    await db().from('profiles').insert({ id: userId, streak: 1, last_play_date: today });
+    return 1;
+  }
+  if (p.last_play_date === today) return null;
+  const n = p.last_play_date === yesterday ? (p.streak || 0) + 1 : 1;
+  await db().from('profiles').update({ streak: n, last_play_date: today }).eq('id', userId);
+  return n;
+}
+
+/** Brings a stored game up to the present (campus time, AI requests, daily bonus) and saves it. */
+export async function refresh(userId: string, row: GameRow, now: number) {
+  let { state, events } = advance(row.state, now);
+  state = await resolveAi(userId, state, events, now);
+  const streak = await touchDaily(userId);
+  if (streak) state = grantDaily(state, streak, now).state;
+  await saveGame(row, state);
+  return { state, events };
+}
+
+export function forClient(state: GameState) {
+  const pub = publicState(state);
+  if (state.phase === 'over') {
+    bindView(state);
+    (pub as any).epilogue = epilogue();
+    (pub as any).finalArr = arr();
+  }
+  return pub;
+}

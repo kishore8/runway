@@ -1,0 +1,47 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { requireUser } from '@/lib/supabase/server';
+import { loadActive, saveGame, logAction, resolveAi, forClient } from '@/lib/game/store';
+import { act } from '@/lib/engine/core';
+
+export const dynamic = 'force-dynamic';
+
+// Every action is a small, flat object. The engine validates the meaning; this validates the shape.
+const Action = z
+  .object({
+    type: z.string().min(1).max(20).regex(/^[a-zA-Z]+$/),
+    i: z.number().int().min(0).max(40).optional(),
+    k: z.number().int().min(0).max(5).optional(),
+    p: z.number().int().min(0).max(100).optional(),
+    v: z.union([z.number().int().min(0).max(5), z.enum(['pvt', 'llp'])]).optional(),
+    t: z.string().max(10).optional(),
+    r: z.string().max(10).optional(),
+    id: z.string().max(10).optional(),
+    on: z.boolean().optional(),
+  })
+  .strict();
+
+export async function POST(req: Request) {
+  const user = await requireUser();
+  if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  const raw = await req.text();
+  if (raw.length > 2000) return NextResponse.json({ error: 'too large' }, { status: 413 });
+  let json: unknown;
+  try {
+    json = JSON.parse(raw || '{}');
+  } catch {
+    return NextResponse.json({ error: 'invalid JSON' }, { status: 400 });
+  }
+  const parsed = Action.safeParse(json);
+  if (!parsed.success) return NextResponse.json({ error: 'invalid action' }, { status: 400 });
+  const row = await loadActive(user.id);
+  if (!row) return NextResponse.json({ error: 'no active company' }, { status: 404 });
+
+  const now = Date.now();
+  const r = act(row.state, parsed.data, now);
+  const state = await resolveAi(user.id, r.state, r.events, now);
+  const ok = await saveGame(row, state);
+  if (!ok) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
+  await logAction(row, parsed.data.type, parsed.data);
+  return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai'), error: r.error });
+}

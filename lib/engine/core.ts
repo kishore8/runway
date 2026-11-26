@@ -1,0 +1,762 @@
+// @ts-nocheck
+/*
+ * Pink Slip to IPO: game engine.
+ * Pure game rules, shared by the server (authoritative) and the browser (read-only display and prediction).
+ * The module keeps the "current" state in S while one synchronous call runs; every exported
+ * function binds its own state first, so calls never leak into each other.
+ * Randomness comes from a seeded generator stored in the state, and the seed never leaves the server.
+ * Typing is loose here on purpose (ported from the prototype); the exported API is typed below.
+ */
+let EV=[],QUIET=false;
+const emit=e=>{if(!QUIET)EV.push(e)};
+const toast=m=>emit({t:'toast',m});
+const snd=k=>emit({t:'snd',k});
+const confetti=(x=0,z=0,n=110)=>emit({t:'confetti',x,z,n});
+const raidFx=(ok,name)=>emit({t:'raid',ok,name});
+const render=()=>{},save=()=>{},renderModal=()=>{};
+const aiReady=()=>!!S.aiOn;
+const tilePos=i=>[(i%6-2.5)*2.6,(Math.floor(i/6)-2)*2.6];
+function rng(){S.seed=(S.seed+0x6D2B79F5)|0;let t=S.seed;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>{n=Math.round(n);const a=Math.abs(n),s=n<0?'-':'',f=(x,d)=>String(parseFloat(x.toFixed(d)));
+ return a>=1e7?s+f(a/1e7,a>=1e9?0:a>=1e8?1:2)+'Cr':a>=1e5?s+f(a/1e5,a>=1e6?1:2)+'L':a>=1e3?s+f(a/1e3,1)+'k':String(n)};
+const money=n=>(n<0?'−₹':'₹')+fmt(Math.abs(n));
+const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+const rnd=n=>Math.floor(rng()*n);
+const K='pinkslip-india-v1';
+
+const SECTORS=[
+ {id:'qcom',grp:'tech',name:'Quick commerce',like:'Zepto, Blinkit',pitch:'10-minute grocery delivery from dark stores',vpu:240,g:1.3,extra:60000,co:'Jhatpat',tag:'Fast growth, heavy burn',
+  story:'Every evening after standup you ordered groceries that took 40 minutes to arrive. You are sure 10 minutes is possible, with a small dark store in every neighbourhood.'},
+ {id:'upi',grp:'tech',name:'UPI payments',like:'PhonePe, Paytm',pitch:'A UPI app with rewards for small shops',vpu:170,g:1.65,extra:0,co:'PaySetu',tag:'Spreads fast, thin margins',
+  story:'Your uncle\'s medical shop still loses money to cash mistakes and card fees. The big payment apps never built anything for small shops like his.'},
+ {id:'saas',grp:'tech',name:'B2B SaaS',like:'Zoho, Freshworks',pitch:'Billing and GST software for small businesses',vpu:420,g:.75,extra:0,co:'KhataCloud',tag:'High value, slow growth',
+  story:'For six years you built dashboards for a fintech. Meanwhile every small business you know still files GST from a messy Excel sheet.'},
+ {id:'edtech',grp:'tech',name:'Edtech',like:'PhysicsWallah, Unacademy',pitch:'Affordable exam prep in Hindi and English',vpu:300,g:1.1,extra:0,co:'PadhoPro',tag:'Balanced',
+  story:'Your cousin\'s family spent ₹1.5 lakh on exam coaching in another city. You think great teaching should cost a tenth of that, in the student\'s own language.'},
+ {id:'food',grp:'tech',name:'Food delivery',like:'Swiggy, Zomato',pitch:'Home-chef meals delivered across the city',vpu:220,g:1.35,extra:30000,co:'GharKaKhana',tag:'Fast growth, delivery costs',
+  story:'A neighbourhood aunty\'s tiffin service got you through your first job. Her food beats any restaurant\'s, and nobody outside your lane knows about it.'},
+ {id:'razor',grp:'goods',name:'Razors and grooming',like:'Bombay Shaving Company',pitch:'Sharp, affordable razors and shaving kits',vpu:180,g:1.15,extra:40000,co:'Dhaar',tag:'Repeat buyers, inventory-heavy',
+  story:'Your father has used the same imported razor for 30 years and complains about the price every month. You think India can make a better blade for less.'},
+ {id:'chips',grp:'goods',name:'Snacks and chips',like:'Balaji Wafers, Too Yumm',pitch:'Masala chips from a family recipe',vpu:120,g:1.55,extra:50000,co:'Chatpata Co',tag:'Huge volume, tiny margins',
+  story:'Your grandmother\'s masala chips were the hit of every office potluck. Colleagues kept asking where they could buy a packet.'},
+ {id:'skincare',grp:'goods',name:'Skincare',like:'Mamaearth, Minimalist',pitch:'Ayurvedic skincare made for Indian weather',vpu:260,g:1.15,extra:20000,co:'Neem & Co',tag:'Brand-led, ad-hungry',
+  story:'Your sister spent years looking for skincare that works in Indian humidity without harsh chemicals. She is your first customer and your toughest critic.'},
+ {id:'coffee',grp:'goods',name:'Specialty coffee',like:'Blue Tokai, Sleepy Owl',pitch:'Estate coffee roasted and shipped fresh',vpu:230,g:1.05,extra:30000,co:'Kaapi Kaadu',tag:'Premium, loyal customers',
+  story:'Your family\'s small estate in the Western Ghats sells beans at commodity prices. The same beans sell for ten times more as specialty coffee in city cafes.'},
+ {id:'shoes',grp:'goods',name:'Footwear',like:'Neeman\'s, Bata',pitch:'Comfortable sneakers from recycled materials',vpu:280,g:.9,extra:40000,co:'Chappal Lab',tag:'High value, slow repeat',
+  story:'You walked 15,000 steps a day in cheap office shoes and wrecked your knees. You want stylish, comfortable footwear made in India.'}];
+const GROUPS=[['tech','Tech startups'],['goods','Consumer products']];
+const GSTR={qcom:[5,'Most packaged groceries are taxed at 5% after GST 2.0.'],upi:[18,'Payment and platform fees are services, taxed at 18%.'],saas:[18,'Software subscriptions are services, taxed at 18%.'],edtech:[18,'Paid online coaching is taxed at 18%.'],food:[5,'Restaurant food sold through delivery apps is taxed at 5%, without input tax credit.'],
+ razor:[5,'Shaving products moved to 5% under GST 2.0. Confirm the rate for your exact HSN code.'],chips:[5,'Packaged namkeen moved from 12% to 5% under GST 2.0.'],skincare:[18,'Skin care was not cut under GST 2.0 and stays at 18%.'],coffee:[5,'Coffee moved to 5% under GST 2.0.'],shoes:[5,'Footwear up to ₹2,500 a pair is taxed at 5%; pricier pairs at 18%.']};
+const TAXR=.25168;
+const CITYP={
+ 'Bengaluru':{st:'Karnataka',lang:'Kannada',tier:1,sal:1.15,ops:1.2,arpu:1.1,size:1.3,pitch:6,pt:1,lm:'dome',aff:{saas:.15,qcom:.1,edtech:.08,upi:.05},prog:'Karnataka\'s Elevate programme gives grants to early startups without taking equity.',note:'India\'s startup capital: the deepest pool of talent and investors, but the priciest engineers and the worst traffic.'},
+ 'Hyderabad':{st:'Telangana',lang:'Telugu',tier:1,sal:1,ops:.9,arpu:1,size:1.15,pitch:3,pt:1,lm:'charminar',aff:{saas:.1,food:.1,edtech:.06,coffee:.05},prog:'T-Hub, a partnership between the Telangana government, IIIT Hyderabad, ISB and NALSAR, incubates startups.',note:'A fast-growing tech hub: costs below Bengaluru and strong state support through T-Hub.'},
+ 'Mumbai':{st:'Maharashtra',lang:'Marathi and Hindi',tier:1,sal:1.1,ops:1.45,arpu:1.2,size:1.4,pitch:5,pt:1,lm:'gateway',aff:{upi:.1,skincare:.12,food:.08,razor:.06},prog:'The Maharashtra State Innovation Society runs the state\'s startup programmes.',note:'The money capital: big-spending customers and investors, but painful office rents.'},
+ 'Delhi NCR':{st:'Delhi and Haryana',lang:'Hindi',tier:1,sal:1.05,ops:1.15,arpu:1.12,size:1.45,pitch:4,pt:0,lm:'arch',aff:{qcom:.12,food:.1,skincare:.08,shoes:.08},prog:null,note:'A huge consumer market for delivery and D2C brands. Delhi and Haryana levy no professional tax.'},
+ 'Pune':{st:'Maharashtra',lang:'Marathi',tier:1,sal:.95,ops:.85,arpu:1,size:.9,pitch:1,pt:1,lm:'fort',aff:{edtech:.12,saas:.08,chips:.05},prog:'The Maharashtra State Innovation Society runs the state\'s startup programmes.',note:'A student city with strong engineers at lower cost: a great test market for edtech.'},
+ 'Chennai':{st:'Tamil Nadu',lang:'Tamil',tier:1,sal:.92,ops:.9,arpu:.98,size:1,pitch:2,pt:1,lm:'clock',aff:{saas:.2,coffee:.1},prog:'StartupTN, the Tamil Nadu Startup and Innovation Mission, runs seed grants such as TANSEED.',note:'India\'s SaaS hub: deep product talent at reasonable cost, and customers who expect Tamil.'},
+ 'Kolkata':{st:'West Bengal',lang:'Bengali',tier:1,size:1.1},'Ahmedabad':{st:'Gujarat',lang:'Gujarati',tier:1,size:1},'Jaipur':{st:'Rajasthan',lang:'Hindi',tier:2,size:.7},'Lucknow':{st:'Uttar Pradesh',lang:'Hindi',tier:2,size:.75},
+ 'Kochi':{st:'Kerala',lang:'Malayalam',tier:2,size:.6},'Indore':{st:'Madhya Pradesh',lang:'Hindi',tier:2,size:.6},'Chandigarh':{st:'Chandigarh',lang:'Punjabi and Hindi',tier:2,size:.55},'Coimbatore':{st:'Tamil Nadu',lang:'Tamil',tier:2,size:.55},
+ 'Bhubaneswar':{st:'Odisha',lang:'Odia',tier:2,size:.5},'Nagpur':{st:'Maharashtra',lang:'Marathi',tier:2,size:.5}};
+const CITIES=['Bengaluru','Mumbai','Delhi NCR','Hyderabad','Pune','Chennai','Kolkata','Ahmedabad','Jaipur','Lucknow','Kochi','Indore','Chandigarh','Coimbatore','Bhubaneswar','Nagpur'];
+
+const G=[
+ {id:'cofounder',title:'The co-founder question',text:'Priya, your old tech lead, got the same email. She wants in, for 40% of the company.',c:[
+  {l:'Bring her on',fx:{team:1,morale:15,hype:5,own:-40},t:'Two founders, one whiteboard. Costs go up, and so does your speed.'},
+  {l:'Go solo for now',fx:{morale:-5},t:'You keep 100% of the company, and 100% of the 2 am pages.'}]},
+ {id:'shark',title:'Shark Tank India audition',text:'Your episode could reach crores of viewers. The Sharks are known to be tough on valuations.',c:[
+  {l:'Go on the show',odds:.45,win:{fx:{cash:3000000,own:-12,hype:35,users:1500},t:'Two Sharks fought over you. Deal: ₹30 lakh for 12%. Your website crashed from the traffic.'},lose:{fx:{hype:15,users:500,morale:-5},t:'No deal, but the episode aired. Sign-ups still jumped.'}},
+  {l:'Not ready yet',fx:{morale:3},t:'Maybe next season.'}]},
+ {id:'angel',title:'An angel network calls',text:'An angel network offers ₹20 lakh for 15% of the company.',c:[
+  {l:'Take the cheque',fx:{cash:2000000,morale:-5,own:-15},t:'Your money lasts longer now. You also have a board meeting every quarter.'},
+  {l:'Stay bootstrapped',fx:{morale:8},t:'Lean, scrappy and fully in control.'}]},
+ {id:'freelance',title:'A freelance lifeline',text:'An old client wants a website built in three weeks, for ₹4.5 lakh.',c:[
+  {l:'Take the project',fx:{cash:450000,morale:-10,hype:-5},t:'Rent is paid. Your product sat still for a month.'},
+  {l:'Protect your focus',fx:{users:50,hype:5},t:'You ship two features users asked for.'}]},
+ {id:'outage',title:'Payment gateway down on a Sunday',text:'Payments are failing in your busiest hour. Users are posting angry screenshots.',c:[
+  {l:'Switch to a backup gateway now',fx:{morale:-10,cash:-30000},t:'Back up in 40 minutes. You post an honest update.'},
+  {l:'Wait for the gateway to fix it',fx:{usersPct:-10,hype:-10},t:'It took six hours. One in ten users left.'}]},
+ {id:'demo',grp:'tech',title:'The big-client demo',text:'A 200-store retail chain will sign, if you build a custom feature by Friday.',c:[
+  {l:'Promise it',odds:.5,win:{fx:{cash:650000,users:150,hype:5},t:'Shipped Thursday night. They signed a yearly deal.'},lose:{fx:{morale:-12,hype:-5},t:'It half worked. They said "we will revert" and never did.'}},
+  {l:'Politely decline',fx:{morale:5},t:'You stay on your roadmap.'}]},
+ {id:'viral',title:'Your LinkedIn post is going viral',text:'A post about getting laid off and building anyway has 20 lakh views.',c:[
+  {l:'Run a ₹1.5L giveaway',fx:{cash:-150000,users:550,hype:20},t:'Sign-ups spike. India loves an underdog story.'},
+  {l:'Reply to every comment yourself',fx:{users:180,hype:10,morale:5},t:'Slow, personal and oddly effective.'}]},
+ {id:'copycat',title:'A funded copycat from Gurugram',text:'A rival with ₹15 crore of seed money launched your features at half the price.',c:[
+  {l:'Match their discounts',fx:{cash:-250000,users:300,morale:-5},t:'You keep your users. Your margins hurt.'},
+  {l:'Out-build them',fx:{hype:10,morale:5},t:'You ship faster and talk to customers more. Some notice.'}]},
+ {id:'burnout',title:'Running on fumes',text:'You have worked 41 days straight. Someone at home hid your laptop charger.',c:[
+  {l:'Take a week off',fx:{morale:30,usersPct:-3},t:'You come back with three ideas and a working brain.'},
+  {l:'Push through',fx:{morale:-20,users:120},t:'More features. Less of you.'}]},
+ {id:'hire',title:'Your first hire',text:'A sharp engineer from a tier-2 college wants ₹1.2 lakh a month and some ESOPs.',c:[
+  {l:'Hire her, with ESOPs',fx:{team:1,morale:8,own:-2},t:'You ship twice as fast. Payroll stress doubles too.'},
+  {l:'Not yet',fx:{morale:-4},t:'You keep doing everything yourself.'}]},
+ {id:'accel',title:'Accelerator deadline',text:'A top accelerator closes applications tonight. Very few get in.',c:[
+  {l:'Apply',odds:.45,win:{fx:{cash:1600000,hype:25,users:200,own:-7},t:'You got in! A cheque, mentors and a demo day.'},lose:{fx:{morale:-6},t:'Rejected. The feedback was useful, though.'}},
+  {l:'Skip it',fx:{users:40},t:'One more night of shipping.'}]},
+ {id:'family',title:'The family dinner',text:'Your parents forward a job posting. "Beta, just interview. For safety."',c:[
+  {l:'Take a part-time contract',fx:{cash:400000,morale:-8,hype:-5},t:'Safety net built. Two jobs, one brain.'},
+  {l:'Show them your dashboard',fx:{morale:10},t:'Your father asks what ARR means, then asks how he can help.'}]},
+ {id:'influencer',title:'An Instagram creator messages you',text:'A creator with 8 lakh followers will feature you for ₹2.5 lakh.',c:[
+  {l:'Pay for the reel',odds:.7,win:{fx:{cash:-250000,users:650,hype:15},t:'Her audience is exactly your audience.'},lose:{fx:{cash:-250000,users:40},t:'Lots of views, hardly any sign-ups.'}},
+  {l:'Pass',fx:{},t:'You keep the money in the bank.'}]},
+ {id:'vernacular',title:'"Hindi mein hai kya?"',text:'Half your support tickets ask for Hindi, Tamil or Telugu.',c:[
+  {l:'Add three Indian languages (₹80k)',fx:{users:300,morale:-5,cash:-80000},t:'Tier-2 and tier-3 cities start signing up.'},
+  {l:'English only for now',fx:{hype:-3},t:'You stay focused on metro users.'}]},
+ {id:'gst',need:'gst',title:'A GST notice arrives',text:'The tax department flags a mismatch in your input tax credit.',c:[
+  {l:'Hire a CA to respond (₹40k)',fx:{cash:-40000},t:'Sorted in two weeks.'},
+  {l:'Reply yourself',odds:.5,win:{fx:{},t:'It was a portal glitch. Closed.'},lose:{fx:{cash:-180000,morale:-8},t:'Penalty plus interest. Ouch.'}}]},
+ {id:'diwali',title:'Diwali is coming',text:'Everyone is spending, and your competitors are running festive offers.',c:[
+  {l:'Run a festive campaign (₹3L)',fx:{cash:-300000,users:700,hype:12},t:'Your biggest month yet.'},
+  {l:'Sit this one out',fx:{morale:5},t:'You save money. Rivals take the festive traffic.'}]},
+ {id:'cowork',title:'Out of the spare room?',text:'A co-working space offers six desks for ₹60k a month.',c:[
+  {l:'Move in',fx:{cash:-60000,morale:12,hype:4},t:'Real desks, free chai and other founders to learn from.'},
+  {l:'Stay at home',fx:{morale:-3},t:'Cheaper. The Wi-Fi drops every time it rains.'}]},
+ {id:'c_blr1',city:'Bengaluru',title:'The Outer Ring Road commute',text:'Your team loses three hours a day in traffic getting to your rented flat-office.',c:[
+  {l:'Move to a co-working space in HSR (₹50k)',fx:{cash:-50000,morale:12},t:'Ten minutes from home for everyone. Productivity jumps.'},{l:'Go remote-first',fx:{morale:6,hype:-3},t:'No commute, fewer whiteboard sessions.'}]},
+ {id:'c_blr2',city:'Bengaluru',need:'incorp',title:'Karnataka\'s Elevate call is open',text:'The state\'s Elevate programme gives grants to early startups without taking equity. The pitch is next week.',c:[
+  {l:'Apply and pitch',odds:.4,win:{fx:{cash:2500000,hype:12},t:'Selected! Grant money with no dilution.'},lose:{fx:{morale:-4},t:'Not selected this round. The jury feedback was sharp and useful.'}},{l:'Skip it this time',fx:{users:60},t:'You stay heads-down on customers.'}]},
+ {id:'c_hyd1',city:'Hyderabad',title:'T-Hub comes calling',text:'T-Hub, the state-backed innovation hub, invites you into its incubation programme: mentors, desks and corporate connections.',c:[
+  {l:'Join T-Hub',fx:{hype:12,morale:6,users:150},t:'Corporate pilots and a mentor who has scaled before.'},{l:'Stay independent',fx:{morale:2},t:'Full focus, fewer introductions.'}]},
+ {id:'c_hyd2',city:'Hyderabad',title:'A HITEC City pilot',text:'A large IT campus wants to trial your product with its 20,000 employees.',c:[
+  {l:'Run a free pilot (₹1L)',fx:{cash:-100000,users:900,hype:6},t:'Word spreads across every cafeteria in Madhapur.'},{l:'Charge full price',odds:.4,win:{fx:{cash:300000,users:400},t:'They signed at full price.'},lose:{fx:{morale:-5},t:'Procurement said no.'}}]},
+ {id:'c_mum1',city:'Mumbai',title:'The landlord raises the rent',text:'Your Andheri office rent goes up 25% at renewal.',c:[
+  {l:'Pay it (₹1.2L)',fx:{cash:-120000},t:'Same desks, smaller bank balance.'},{l:'Move to Navi Mumbai',fx:{morale:-6,cash:40000},t:'Cheaper and bigger. The commute is not.'}]},
+ {id:'c_mum2',city:'Mumbai',need:'incorp',title:'Coffee in Lower Parel',text:'A well-known angel agrees to a 20-minute coffee. You have one shot.',c:[
+  {l:'Pitch for ₹20 lakh',odds:.55,win:{fx:{cash:2000000,own:-8,hype:8},t:'A cheque and a WhatsApp group of her founder friends.'},lose:{fx:{morale:-4},t:'"Come back when you have more traction."'}},{l:'Just ask for advice',fx:{hype:4,morale:4},t:'Two introductions and a better pricing page.'}]},
+ {id:'c_del1',city:'Delhi NCR',title:'GRAP restrictions hit',text:'Winter air pollution triggers GRAP curbs on construction and some vehicles. Deliveries and site work slow down.',c:[
+  {l:'Switch to EV delivery partners (₹3L)',fx:{cash:-300000,hype:8},t:'Deliveries keep moving, and customers notice the green bikes.'},{l:'Wait it out',fx:{usersPct:-6},t:'A slow fortnight across the city.'}]},
+ {id:'c_del2',city:'Delhi NCR',title:'Wedding season rush',text:'Wedding season fills every calendar in NCR, and spending spikes.',c:[
+  {l:'Stock up and run offers (₹1.5L)',fx:{cash:-150000,users:700,hype:6},t:'Your best month in NCR yet.'},{l:'Business as usual',fx:{morale:3},t:'A steady month.'}]},
+ {id:'c_pun1',city:'Pune',title:'Campus ambassadors',text:'Students from a dozen Pune colleges want to be your campus ambassadors.',c:[
+  {l:'Recruit 50 ambassadors (₹60k)',fx:{cash:-60000,users:500,hype:6},t:'Your app is suddenly in every hostel group chat.'},{l:'Not now',fx:{},t:'Maybe next semester.'}]},
+ {id:'c_che1',city:'Chennai',title:'Northeast monsoon warning',text:'Heavy rain is forecast for a week. Low-lying areas may flood.',c:[
+  {l:'Move servers and stock to safety (₹80k)',fx:{cash:-80000,morale:4},t:'The rain came, and you were ready.'},{l:'Risk it',odds:.5,win:{fx:{},t:'You got lucky this time.'},lose:{fx:{usersPct:-10,cash:-100000},t:'Water got in. A week of apologies to customers.'}}]},
+ {id:'c_che2',city:'Chennai',need:'incorp',title:'StartupTN seed support',text:'StartupTN, the state\'s startup mission, is accepting applications for its TANSEED seed support.',c:[
+  {l:'Apply',odds:.4,win:{fx:{cash:1000000,hype:10},t:'Selected! Seed support and a state-backed stamp of credibility.'},lose:{fx:{morale:-3},t:'Not this round.'}},{l:'Skip it',fx:{users:50},t:'Back to selling.'}]},
+ {id:'s_qcom',sec:'qcom',title:'A dark store opportunity',text:'A 3,000 sq ft basement in a busy neighbourhood is free. Rent: ₹2.5 lakh a month.',c:[
+  {l:'Lease it',fx:{cash:-250000,users:900,hype:10},t:'Delivery times drop to 9 minutes. Orders triple in that area.'},
+  {l:'Partner with kirana stores',fx:{users:400,morale:5},t:'Slower, but cheaper, and the shop owners love you.'}]},
+ {id:'s_upi',sec:'upi',title:'A cap on UPI market share',text:'A proposed rule may cap how much UPI traffic one app can handle. Your investors are nervous.',c:[
+  {l:'Lean into merchants and soundboxes',fx:{cash:-200000,users:600},t:'Kirana shops love the payment speaker. So do their customers.'},
+  {l:'Lobby with the industry body',fx:{hype:8,morale:-4},t:'Your op-ed gets quoted. The rule is delayed.'}]},
+ {id:'s_saas',sec:'saas',title:'A US customer wants to sign',text:'A company in Texas wants your product, paid in dollars. They need security audits and US-hours support.',c:[
+  {l:'Go global (₹5L to get ready)',fx:{cash:-500000,users:200,hype:15},t:'Dollar revenue! Every invoice feels 85 times bigger.'},
+  {l:'Stay India-first',fx:{users:150},t:'GST filing season brings a wave of small-business sign-ups.'}]},
+ {id:'s_edtech',sec:'edtech',title:'Parents complain about sales calls',text:'Your telecallers are pushing too hard. A parent\'s complaint is trending.',c:[
+  {l:'Shut down the call centre',fx:{users:-100,hype:15,morale:5},t:'Fewer sales, far more trust. Teachers start recommending you.'},
+  {l:'Keep the targets',odds:.5,win:{fx:{cash:300000},t:'Revenue holds up this month.'},lose:{fx:{usersPct:-15,hype:-20},t:'A news channel picks it up. Refund requests pour in.'}}]},
+ {id:'s_food',sec:'food',title:'Home chefs push back',text:'Your home-chef partners want a lower commission, or they log off on Saturday.',c:[
+  {l:'Cut commission to 15%',fx:{cash:-150000,morale:6,hype:5},t:'The chefs stay. Margins thin, but the food stays great.'},
+  {l:'Hold firm',odds:.5,win:{fx:{},t:'Most chefs stay online.'},lose:{fx:{usersPct:-12,hype:-10},t:'Saturday dinner was a disaster.'}}]},
+ {id:'s_skincare',sec:'skincare',title:'Marketplace or your own website?',text:'A large marketplace offers you a featured spot in its big sale, at 30% commission.',c:[
+  {l:'List on the marketplace',need:'gst',fx:{users:900,cash:-100000},t:'Huge volume. You don\'t own those customers, though.'},
+  {l:'Push your own website',fx:{users:300,hype:8},t:'Smaller numbers, but every customer is yours.'}]},
+ {id:'s_razor',sec:'razor',title:'Your blade supplier raises prices',text:'The overseas factory that makes your blades wants 30% more, starting next month.',c:[
+  {l:'Find a manufacturer in India (₹3L to set up)',fx:{cash:-300000,hype:10,morale:5},t:'Made in India. Better margins in a few months, and a great story to tell.'},
+  {l:'Absorb the cost',fx:{cash:-150000,morale:-5},t:'Customers notice nothing. Your accountant does.'}]},
+ {id:'s_chips',sec:'chips',title:'A supermarket chain wants you',text:'A big chain will stock you in 400 stores, for a ₹5 lakh listing fee and 60-day payment terms.',c:[
+  {l:'Pay for the shelf space',need:'gst',odds:.6,win:{fx:{cash:-500000,users:2000,hype:12},t:'Your packets fly off the shelves.'},lose:{fx:{cash:-500000,users:400},t:'You got the bottom shelf, near the floor. Slow sales.'}},
+  {l:'Stick to kiranas and delivery apps',fx:{users:500},t:'Smaller, but you get paid faster.'}]},
+ {id:'s_coffee',sec:'coffee',title:'A late monsoon hits the estate',text:'The rains came late and this year\'s harvest is down by a third.',c:[
+  {l:'Buy beans from neighbouring estates',fx:{cash:-250000,morale:-3},t:'Quality holds. Margins dip for a season.'},
+  {l:'Launch a limited "monsoon reserve"',odds:.6,win:{fx:{cash:200000,hype:15},t:'Scarcity sells. It was gone in two days.'},lose:{fx:{usersPct:-10},t:'Customers mostly saw "out of stock".'}}]},
+ {id:'s_shoes',sec:'shoes',title:'A factory in Agra',text:'A family-run shoe factory offers to make your next batch, with a 2,000-pair minimum order.',c:[
+  {l:'Place the big order (₹6L)',fx:{cash:-600000,users:800,hype:8},t:'Better quality, lower cost per pair. Your storeroom is full of boxes.'},
+  {l:'Keep making small batches',fx:{morale:-3,users:150},t:'Safe, but popular sizes keep selling out.'}]},
+ {id:'g_qc',grp:'goods',title:'The delivery apps call',text:'The 10-minute delivery apps want to list your product. They keep 25% and want marketing money too.',c:[
+  {l:'List everywhere',need:'gst',fx:{users:900,cash:-150000},t:'Orders arrive from cities you have never shipped to.'},
+  {l:'Sell only on your own website',fx:{hype:6,users:200},t:'You keep the margin and the customer data.'}]},
+ {id:'g_dist',grp:'goods',title:'A distributor wants credit',text:'A distributor covering 3,000 kirana stores wants 60 days to pay you.',c:[
+  {l:'Accept the terms',need:'gst',fx:{users:1100,cash:-350000},t:'You are in small shops across the state. Your cash is stuck in the market.'},
+  {l:'Cash on delivery only',fx:{users:150},t:'Fewer stores, but no money stuck.'}]},
+ {id:'g_label',grp:'goods',title:'A labelling inspection',text:'An inspector checks your packaging for the required labels, batch numbers and claims.',c:[
+  {l:'Hire a compliance consultant (₹50k)',fx:{cash:-50000},t:'Every label is fixed before the next batch.'},
+  {l:'Your labels are probably fine',odds:.5,win:{fx:{},t:'Passed, with one small note.'},lose:{fx:{cash:-200000,usersPct:-5},t:'A batch was pulled from shelves for relabelling.'}}]}];
+
+const H=[
+ {title:'A unicorn wants your CTO',text:'A big unicorn offered Priya double her salary and fat ESOPs.',c:[
+  {l:'Counter with ESOPs and ₹15L',fx:{cash:-1500000,morale:10,own:-1},t:'She stays. The team noticed you fought for her.'},
+  {l:'Let her decide',odds:.5,win:{fx:{morale:5},t:'She stays, for the mission.'},lose:{fx:{morale:-25,hype:-10},t:'She left. The team is rattled.'}}]},
+ {title:'Funding winter',text:'Global investors have pulled back. Your board wants you to cut burn by 30%.',c:[
+  {l:'Cut marketing, keep the team',fx:{hype:-15,morale:5},t:'Growth slows, but nobody loses their job.'},
+  {l:'Lay off 10% of staff',fx:{layoff:1},t:'You know exactly how that email feels. Your money lasts longer.'}]},
+ {title:'An IPL ad slot',text:'A broadcaster offers a 10-second slot during an IPL playoff for ₹1.5 crore.',c:[
+  {l:'Buy the slot',fx:{cash:-15000000,usersPct:12,hype:30},t:'The whole country saw your logo between overs.'},
+  {l:'Stick to digital ads',fx:{usersPct:2},t:'Cheaper and measurable.'}]},
+ {grp:'tech',title:'An enterprise deal',text:'A large private bank wants a pilot, but needs security audits first.',c:[
+  {l:'Get certified (₹30L)',fx:{cash:-3000000,usersPct:8,hype:10},t:'Pilot signed. Other big companies follow.'},
+  {l:'Stay with small businesses',fx:{morale:5},t:'You keep moving fast.'}]},
+ {title:'Annual filing season',text:'Your company secretary reminds you: audited accounts (AOC-4), the annual return (MGT-7), director KYC and the income tax return are all due.',c:[
+  {l:'Hire a CS firm and file on time (₹1.5L)',fx:{cash:-150000,morale:2},set:'annualOk',t:'Filed on time. Clean records make investor due diligence much faster.'},
+  {l:'Deal with it later',fx:{},set:'annualDue',t:'Late fees on ROC forms add up for every day you are late. Check the Playbook.'}]},
+ {title:'Monsoon floods the office road',text:'Your team is stuck in traffic for three hours every day.',c:[
+  {l:'Work from home for a week',fx:{morale:8},t:'Nobody misses the commute.'},
+  {l:'Book hotel rooms near the office (₹4L)',fx:{cash:-400000,morale:3,usersPct:1},t:'Deadlines met. Expensive.'}]},
+ {grp:'tech',title:'Join ONDC?',text:'The government-backed open commerce network invites you to plug in.',c:[
+  {l:'Integrate (₹8L)',fx:{cash:-800000,usersPct:6,hype:8},t:'New customers arrive through apps you never partnered with.'},
+  {l:'Not a priority',fx:{},t:'Maybe later.'}]},
+ {title:'A business paper wants your story',text:'A reporter wants your founder story for the weekend edition.',c:[
+  {l:'Tell the layoff story',fx:{hype:25,usersPct:6},t:'Thousands of laid-off engineers write to you.'},
+  {l:'Keep it about the product',fx:{hype:10,usersPct:3},t:'Solid coverage.'}]},
+ {title:'ESOP buyback',text:'Your early employees have worked for years on paper wealth.',c:[
+  {l:'Run a ₹50L buyback',fx:{cash:-5000000,morale:30},t:'Someone made a down payment on a flat. The team is fired up.'},
+  {l:'After the next round',fx:{morale:-6},t:'They understand. Mostly.'}]},
+ {title:'Team offsite',text:'Everyone has been heads-down for months.',c:[
+  {l:'Goa offsite (₹12L)',fx:{cash:-1200000,morale:30},t:'Sunburns and a fresh roadmap.'},
+  {l:'Biryani Friday',fx:{cash:-40000,morale:8},t:'Cheap, cheerful, effective.'}]},
+ {city:'Bengaluru',title:'Summer water shortage',text:'Bengaluru\'s summer water crisis hits your office park. Tankers are expensive and staff are stressed.',c:[{l:'Pay for tankers and allow WFH (₹6L)',fx:{cash:-600000,morale:10},t:'The team feels looked after.'},{l:'Ask everyone to manage',fx:{morale:-12},t:'Grumbling in every Slack channel.'}]},
+ {city:'Hyderabad',title:'T-Hub demo day',text:'You are invited to present at a T-Hub demo day in front of investors and corporates.',c:[{l:'Present',fx:{hype:15,usersPct:3},t:'Three investor meetings and a corporate pilot.'},{l:'Send a deck instead',fx:{hype:3},t:'A polite reply or two.'}]},
+ {city:'Mumbai',title:'Monsoon stops the local trains',text:'Heavy rain halts Mumbai\'s local trains for two days.',c:[{l:'Work from home, pay for cabs for the on-call team (₹3L)',fx:{cash:-300000,morale:6},t:'Nothing broke. The team noticed you cared.'},{l:'Expect everyone in',fx:{morale:-14},t:'Some slept at the office. Nobody was happy.'}]},
+ {city:'Delhi NCR',title:'Severe air quality week',text:'AQI crosses severe levels. Schools shut and doctors advise staying indoors.',c:[{l:'Air purifiers and a WFH week (₹4L)',fx:{cash:-400000,morale:10},t:'Healthy team, steady output.'},{l:'Business as usual',fx:{morale:-10,usersPct:-2},t:'Coughs, sick days and slow deliveries.'}]},
+ {city:'Pune',title:'Hinjewadi traffic jam',text:'Metro construction turns the IT park commute into a two-hour crawl.',c:[{l:'Open a satellite office in Baner (₹5L)',fx:{cash:-500000,morale:10},t:'Half the team now walks to work.'},{l:'Flexible hours',fx:{morale:4},t:'Fewer jams, a few scheduling headaches.'}]},
+ {city:'Chennai',title:'Cyclone alert',text:'A cyclone is expected to make landfall near Chennai this week.',c:[{l:'Shut early and back up everything (₹2L)',fx:{cash:-200000,morale:6},t:'Safe team, no data lost.'},{l:'Stay open',odds:.5,win:{fx:{},t:'It weakened before landfall.'},lose:{fx:{cashPct:-8,morale:-10},t:'Power cuts and flooded roads for days.'}}]},
+ {acq:true,title:'Acquisition offer'}];
+
+const B={
+ hq:{n:'Headquarters',base:1200000,col:['#e8504a','#b8322e'],g:'HQ',d:'Raises the level cap, building limit and desk count for everything else.'},
+ lab:{n:'Dev Lab',base:320000,col:['#4f8ff7','#2f63c7'],g:'</>',d:'+10% revenue per user for each level.'},
+ sales:{n:'Sales Office',base:240000,col:['#ffc928','#c99300'],g:'₹',d:'Closes deals over time. Tap to collect cash.'},
+ mkt:{n:'Marketing Tower',base:280000,col:['#ff7ac0','#cf4b92'],g:'AD',d:'Generates leads. Tap to turn them into customers.'},
+ farm:{n:'Server Farm',base:400000,col:['#8996a4','#5b6673'],g:'DB',d:'+8,000 capacity for each level.'},
+ cafe:{n:'Chai Corner',base:200000,col:['#b5743f','#7b4620'],g:'CHAI',d:'Restores team morale over time.'},
+ shield:{n:'Legal Cell',base:360000,col:['#3fbf8f','#23906a'],g:'§',d:'Defends against rival raids.'}};
+const RIVALS=['Fatafat','Jaldi','Tezz','BharatKart','Rupeeo','Kwiky','Saathi','Chaloo','Zingo','Apnaa','Turant','Dhoom'];
+const ACQ=['Kaveri Group','Sahyadri Ventures','Indus Conglomerate','Ganga Holdings'];
+const GOALS=[{n:'Seed round',at:833334,mult:15},{n:'Series A',at:4166667,mult:20},{n:'Series B',at:12500000,mult:25},{n:'Series C',at:33333334,mult:30},{n:'IPO on NSE and BSE',at:83333334,mult:45,ipo:true,hq:5}];
+const UNICORN=83e9;
+const DISC='Simplified for the game. Facts checked November 2026. Rules, fees and limits change and differ by state, so check the official portal or ask a CA or CS before you file for real.';
+const ROLES={
+ eng:{n:'Engineer',sal:120000,d:'+8% revenue per user each, +2 defence'},
+ rep:{n:'Sales rep',sal:70000,d:'+25% Sales Office output each'},
+ mkt:{n:'Marketer',sal:80000,d:'+25% leads and +8 attack power each'},
+ sup:{n:'Support agent',sal:35000,d:'Each one keeps about 4,000 customers from leaving'},
+ law:{n:'Lawyer',sal:160000,d:'+12 defence each'},
+ cfo:{n:'CFO',sal:350000,d:'+20% valuation in every pitch. One per company',max:1}};
+const QS=[
+ {q:'"What does your churn look like?"',a:[['Give the honest number and the plan to fix it',18],['Say you do not really track it',-15],['Claim it is basically zero',0,.5,25,-25]]},
+ {q:'"Who is your competition?"',a:[['Show the market map and why you win',20],['"Honestly, nobody does what we do"',-18]]},
+ {q:'"How will you use the money?"',a:[['Hire engineers and expand to new cities',16],['A cricket-star brand campaign',-8],['Keep it in the bank, play safe',5]]},
+ {q:'"What if a big conglomerate enters with deep pockets?"',a:[['Talk about your data and customer love',15],['"They would never bother"',-12],['Admit it would hurt, then show your speed',10]]},
+ {q:'"Tell me about the team."',a:[['Walk through your org chart',null,'team'],['"It is mostly me, but I work very hard"',-6]]},
+ {q:'"Show me the numbers."',a:[['Open the live dashboard',null,'hype'],['Send the deck later',-5]]},
+ {q:'"Is this for India 1, or for Bharat?"',a:[['Both: metros first, then tier-2 in local languages',16],['Only the top 1% in the metros',-4]]},
+ {q:'"What are your unit economics?"',a:[['Show contribution margin city by city',18],['"We will fix margins at scale"',-12]]},
+ {q:'"Why are you the founder for this?"',a:[['Tell the layoff story, and what it taught you',14],['List your old job titles',2]]}];
+const QS_IPO=[
+ {q:'SEBI asks about the losses in your DRHP.',a:[['Disclose everything, with a clear path to profit',20],['Tuck it into the risk factors',-15]]},
+ {q:'Anchor investors ask about pricing.',a:[['Leave something on the table for retail investors',15],['Price at the very top of the band',0,.5,25,-20]]},
+ {q:'A business channel asks if you are overvalued.',a:[['Talk about profit, not just growth',15],['"We will be bigger than the tech giants"',-10]]},
+ {q:'Retail investors want to know your plans.',a:[['Explain the next three years plainly',12],['Promise dividends soon',-6]]}];
+
+/* ---------- Founder's Playbook: how to set up a business in India ---------- */
+const PT_CITIES=['Bengaluru','Mumbai','Hyderabad','Pune','Chennai'];
+const REGS=[
+ {id:'dsc',stage:'Before you incorporate',name:'Digital Signature Certificate (DSC)',cost:3000,mo:0,
+  what:'A Class 3 digital signature. Every proposed director needs one to sign company forms on the MCA portal.',
+  when:'Before you file anything with the Ministry of Corporate Affairs (MCA).',where:'Any licensed Certifying Authority, online with OTP or video verification.',
+  docs:['PAN','Aadhaar or other address proof','Passport-size photo','Email and mobile number'],real:'Roughly ₹1,000–2,000 per director, usually ready in a day or two.',
+  game:'Unlocks name approval.',due:()=>S.month>=2,q:['What does a DSC let a director do?',['Sign MCA forms online','Open a bank account on its own','Skip KYC'],0]},
+ {id:'name',stage:'Before you incorporate',name:'Name approval (SPICe+ Part A)',cost:1000,mo:0,req:['dsc'],
+  what:'You propose up to two names for your company on the MCA portal. The Registrar checks they are not too similar to existing companies or trademarks.',
+  when:'Before incorporation. An approved name stays reserved for 20 days, so incorporate quickly.',where:'MCA portal (mca.gov.in), SPICe+ Part A.',
+  docs:['Two proposed names','A line on what the business does','Trademark search, to be safe'],real:'Small government fee, a few working days.',
+  game:'Unlocks incorporation.',due:()=>S.month>=2,q:['How long does SPICe+ Part A keep an approved name reserved?',['20 days','1 year','Forever'],0]},
+ {id:'incorp',stage:'Incorporate',name:'Incorporate the company',cost:15000,mo:1,req:['name'],choice:1,
+  what:'Pvt Ltd: SPICe+ Part B on the MCA portal, which also gives you DIN for up to 3 directors, a company PAN and TAN. Its linked form AGILE-PRO-S (INC-35) can apply for GSTIN, EPFO, ESIC, professional tax (some states) and a bank account. LLP: a cheaper, separate route (FiLLiP), but VCs generally invest only in Pvt Ltd companies.',
+  when:'Before you take investment, sign big contracts or hire formally.',where:'MCA portal: SPICe+ Part B with e-MoA (INC-33), e-AoA (INC-34), INC-9 and AGILE-PRO-S (INC-35).',
+  docs:['ID and address proof of every director and shareholder','Registered office proof: rent agreement, recent utility bill and owner\'s NOC','e-MoA and e-AoA (objects and rules of the company)','Declarations by directors and subscribers (INC-9)'],
+  real:'Government fees are low for small companies; stamp duty varies by state. With a CA or CS, typically ₹2,000–10,000 in professional fees and 7–10 working days.',
+  game:'You get a Certificate of Incorporation (CIN), PAN and TAN. Required before you can unlock the campus or raise money.',due:()=>S.month>=3,
+  q:['Which form bundles GSTIN, EPFO, ESIC and a bank account with incorporation?',['AGILE-PRO-S (INC-35)','Form 16','TM-A'],0]},
+ {id:'bank',stage:'First 30 days',name:'Current bank account',cost:0,mo:0,req:['incorp'],
+  what:'A business current account in the company\'s name. Shareholders deposit their share money here, and all business money should flow through it.',
+  when:'Right after incorporation. It can be requested through AGILE-PRO-S.',where:'Any bank. Many open it from your SPICe+ data.',
+  docs:['Certificate of Incorporation','Company PAN','MoA and AoA','Board resolution naming the signatories','KYC of directors'],real:'Free to open; minimum balance rules vary by bank.',
+  game:'Required before you unlock the campus.',due:()=>done('incorp'),q:['Which document does the bank need from a new company?',['Certificate of Incorporation','Your old salary slip','A Shark Tank contract'],0]},
+ {id:'post',stage:'First 180 days',name:'Board meeting, auditor and INC-20A',cost:10000,mo:0,req:['bank'],rel:()=>!S.llp,
+  what:'Hold the first board meeting within 30 days, appoint the first statutory auditor within 30 days, and file INC-20A (declaration of commencement of business) within 180 days after shareholders deposit their share money.',
+  when:'Within 30 days (meeting, auditor) and 180 days (INC-20A) of incorporation.',where:'MCA portal (INC-20A); the board meeting and auditor appointment are minuted internally.',
+  docs:['Board meeting minutes','Auditor\'s consent and appointment letter','Bank statement showing share money received'],real:'A CS usually handles this for a few thousand rupees.',
+  game:'Without INC-20A a company cannot start business or borrow. Skipping it brings a penalty, and investors check it before pitches.',due:()=>done('incorp')&&!S.llp&&S.month>=(S.reg.incorp.at||0)+2,
+  q:['Within how many days of incorporation is INC-20A due?',['180 days','30 days','365 days'],0]},
+ {id:'gst',stage:'Before you scale',name:'GST registration',cost:2000,mo:1,req:['incorp'],
+  what:'Registration under the Goods and Services Tax. You collect GST on sales, claim credit on GST you pay, and file returns.',
+  when:'When annual turnover crosses ₹40 lakh for goods (most states) or ₹20 lakh for services; lower in special category states. Selling through e-commerce marketplaces or across state lines usually needs it from day one.',
+  where:'GST portal (gst.gov.in), or through AGILE-PRO-S at incorporation.',docs:['Company PAN','Certificate of Incorporation','Address proof of the place of business','Bank details','Aadhaar authentication of the signatory'],
+  real:'No government fee. Usually around a week.',game:'Needed for marketplace and distributor deals. Crossing the limit without it brings penalties every month.',
+  due:()=>arr()>=(goods()?4000000:2000000),q:['For a goods business in most states, when is GST registration mandatory?',['Turnover above ₹40 lakh','Turnover above ₹1 crore','Never'],0]},
+ {id:'se',stage:'First 30 days',name:'Shops and Establishments registration',cost:2000,mo:0,req:['incorp'],
+  what:'A state labour law registration for offices and shops. It sets rules for working hours, leave and holidays.',
+  when:'Within 30 days of starting operations in states like Karnataka. Rules and timelines vary by state.',where:'Your state labour department\'s portal (Karnataka uses e-Karmika). Some states issue it through AGILE-PRO-S.',
+  docs:['Office address proof','Owner and employer details','Number of employees'],real:'Small state fee, based on headcount.',
+  game:'Skipping it risks an inspector\'s fine.',due:()=>done('incorp'),q:['In Karnataka, when must a new office register under the Shops and Establishments Act?',['Within 30 days of starting','After 5 years','Only with 100+ staff'],0]},
+ {id:'pt',stage:'When you hire',name:'Professional tax',cost:2500,mo:0,req:['incorp'],rel:()=>!!cityP().pt,
+  what:'A small state tax on salaries. The employer registers, deducts it from salaries every month and pays it to the state.',
+  when:'Once you pay salaries, in states that levy it (for example Karnataka, Maharashtra, Telangana and Tamil Nadu). Not every state does.',where:'Your state\'s commercial tax or professional tax portal.',
+  docs:['Company PAN and incorporation certificate','Office address','Employee and salary details'],real:'Small registration fees; monthly deduction capped at a few hundred rupees per employee.',
+  game:'Due once you have a team.',due:()=>S.team>0||heads()>0,q:['Who deducts professional tax from salaries?',['The employer','The central government','The customer'],0]},
+ {id:'udyam',stage:'Benefits',name:'Udyam (MSME) registration',cost:0,mo:0,req:['incorp'],
+  what:'Registers you as a micro, small or medium enterprise. It is free, paperless and permanent.',
+  when:'Anytime. It is voluntary, but most startups take it for the benefits.',where:'udyamregistration.gov.in only. It is free; ignore sites that charge a fee.',
+  docs:['Aadhaar of the authorised signatory','Company PAN','Bank details and a business activity (NIC) code'],real:'Free, the same day.',
+  game:'Halves your trademark fee and protects you on delayed payments from big buyers.',q:['How much does Udyam registration cost on the official portal?',['Nothing','₹2,500','₹10,000'],0]},
+ {id:'dpiit',stage:'Benefits',name:'DPIIT Startup India recognition',cost:0,mo:1,req:['incorp'],
+  what:'Official "startup" status. It brings self-certification under some labour and environment laws, cheaper patents and trademarks, and the right to apply for the Section 80-IAC tax holiday.',
+  when:'Up to 10 years from incorporation, if turnover has never crossed ₹200 crore (raised from ₹100 crore in February 2026) and you are working on innovation or a scalable model. The 80-IAC tax holiday is a separate application with its own conditions.',
+  where:'startupindia.gov.in',docs:['Certificate of Incorporation','A short write-up of what is innovative','Website or pitch deck','Director details'],real:'Free; usually a few days to a few weeks.',
+  game:'+6 investor confidence in every pitch and a cheaper trademark.',q:['After the February 2026 update, what is the turnover cap for DPIIT recognition?',['₹200 crore','₹25 crore','No cap'],0]},
+ {id:'tm',stage:'Protect your brand',name:'Trademark (Form TM-A)',cost:9000,mo:1,req:['incorp'],
+  what:'Protects your brand name and logo in the classes of goods or services you choose.',
+  when:'As early as possible, ideally before you spend on branding. Search first to avoid conflicts.',where:'IP India e-filing portal (ipindia.gov.in), Form TM-A.',
+  docs:['Brand name and logo','The class or classes you sell in','Date you first used the mark','MSME or Startup India certificate for the lower fee'],
+  real:'₹4,500 per class for individuals, startups and small enterprises filing online; ₹9,000 for others. Registration can take many months.',
+  game:'Rivals steal fewer customers in raids, and copycats think twice.',q:['When can you use the ® symbol?',['Only after the mark is registered','As soon as you file','Any time you like'],0]},
+ {id:'fssai',stage:'Before you sell',name:'FSSAI food licence',cost:3000,mo:1,req:['incorp'],rel:()=>['chips','coffee','food'].includes(S.sector),
+  what:'Every food business needs FSSAI registration or a licence. The 14-digit number must appear on your packaging and listings.',
+  when:'Before you sell any food. From 1 April 2026: basic registration up to ₹1.5 crore turnover, a state licence up to ₹50 crore, and a central licence above that (also needed for imports).',
+  where:'FSSAI\'s FoSCoS portal (foscos.fssai.gov.in).',docs:['ID and address proof','Kitchen or factory address proof','List of food products','Water test report and layout plan, for licences'],
+  real:'Basic registration ₹100 a year; state licences cost more. A few weeks.',game:'Selling without it risks inspections, fines and lost customers.',due:()=>S.month>=2,
+  q:['From April 2026, basic FSSAI registration covers turnover up to…',['₹1.5 crore','₹12 lakh','₹50 crore'],0]},
+ {id:'lm',stage:'Before you sell',name:'Legal Metrology packaging rules',cost:10000,mo:1,req:['incorp'],rel:()=>goods(),
+  what:'Under the Legal Metrology (Packaged Commodities) Rules, 2011, manufacturers, packers and importers of packaged goods must register, and every retail pack needs mandatory declarations.',
+  when:'Before you sell packaged products.',where:'Your state\'s Legal Metrology department (registration under Rule 27).',
+  docs:['Label artwork showing: maker, packer or importer name and address; common name; net quantity; MRP inclusive of taxes; month and year of manufacture; consumer care details','Company documents','Packing premises details'],
+  real:'Modest state fees. Fines apply for wrong or missing label declarations.',game:'Skipping it risks fines and products pulled from shelves.',due:()=>S.month>=3,
+  q:['Which must a retail package label show?',['MRP, net quantity and maker\'s name and address','The founder\'s phone number','The investors\' names'],0]},
+ {id:'iec',stage:'Going global',name:'Import Export Code (IEC)',cost:500,mo:0,req:['incorp'],rel:()=>['razor','coffee','saas'].includes(S.sector),
+  what:'A 10-digit code linked to your PAN, needed to import or export goods. Service exporters mostly need it to claim export benefits.',
+  when:'Before you import blades, export coffee or claim export incentives.',where:'DGFT portal (dgft.gov.in).',docs:['Company PAN','Bank certificate or cancelled cheque','Address proof'],
+  real:'A small government fee, usually the same day.',game:'Opens imports and exports in sector events.',q:['Which portal issues the Import Export Code?',['DGFT','FSSAI','MCA'],0]},
+ {id:'esi',stage:'As you grow',name:'ESI registration',cost:3000,mo:0,req:['incorp'],
+  what:'Employees\' State Insurance gives health and other benefits to lower-paid employees. Employers contribute 3.25% and employees 0.75% of wages.',
+  when:'Within 15 days of having 10 or more employees in most states. It covers employees earning up to ₹21,000 a month.',where:'ESIC portal (esic.gov.in), or AGILE-PRO-S at incorporation.',
+  docs:['Company registration documents','Employee list with wages','Bank details'],real:'No registration fee; monthly contributions.',game:'Due at 10 people on your team. Missing it brings inspections and fines.',due:()=>heads()+S.team>=10,
+  q:['In most states, ESI registration becomes mandatory at…',['10 employees','50 employees','100 employees'],0]},
+ {id:'epf',stage:'As you grow',name:'EPF registration',cost:3000,mo:0,req:['incorp'],
+  what:'The Employees\' Provident Fund: retirement savings where employer and employee each contribute a share of wages.',
+  when:'Within 30 days of reaching 20 employees. Smaller teams can join voluntarily.',where:'EPFO portal (epfindia.gov.in), or AGILE-PRO-S at incorporation.',
+  docs:['Company registration documents','Employee list','Bank details','Signatory\'s digital signature'],real:'No registration fee; monthly contributions.',game:'Due at 20 people. Missing it brings dues with interest and penalties.',due:()=>heads()+S.team>=20,
+  q:['EPF registration becomes mandatory at…',['20 employees','5 employees','500 employees'],0]},
+ {id:'annual',stage:'Every year',name:'Annual ROC filings',cost:150000,mo:0,req:['incorp'],
+  what:'Every company gets its accounts audited and files them with the Registrar: AOC-4 (financial statements) within 30 days of the AGM, MGT-7 (annual return) within 60 days of the AGM, DIR-3 KYC for directors, plus the income tax return.',
+  when:'Every financial year.',where:'MCA portal and the income tax portal.',docs:['Audited financial statements','Board\'s report','Shareholding details','Director KYC'],
+  real:'Late fees accrue per day of delay, so most startups use a CS and CA.',game:'Comes up as an event on your campus. Investors and the IPO need a clean record.',due:()=>!!S.annualDue,
+  q:['Within how many days of the AGM is AOC-4 due?',['30 days','365 days','7 days'],0]}];
+const RG=id=>REGS.find(r=>r.id===id);
+const done=id=>!!(S.reg&&S.reg[id]&&S.reg[id].ok);
+const pend=id=>!!(S.reg&&S.reg[id]&&!S.reg[id].ok);
+const rel=r=>!r.rel||r.rel();
+const isDue=r=>rel(r)&&!done(r.id)&&!!(r.due&&r.due());
+const dueList=()=>REGS.filter(r=>isDue(r)&&!pend(r.id));
+const regCost=r=>r.id==='tm'&&(done('udyam')||done('dpiit'))?4500:r.id==='incorp'&&S.llp?8000:r.cost;
+const missingFor=list=>list.filter(id=>{const r=RG(id);return rel(r)&&!done(id)});
+const unlockNeeds=()=>missingFor(['incorp','bank','gst','fssai','lm']);
+
+let S:any,M:any=null;
+const fresh=()=>({seed:1,flags:{},ch:null,sceneQ:[],phase:'intro',name:'',co:'',city:'Bengaluru',sector:'qcom',cash:1000000,users:40,hype:30,morale:70,team:0,month:1,card:'cofounder',q:[],out:null,used:[],hist:[0],log:[],b:[],clock:0,builders:1,trophies:0,goal:0,peak:0,own:100,staff:{},pend:[],cities:[],reg:{},quiz:[0,0],sy:CUR_Y,sm:CUR_M,mi:0,eraSeen:[],dec:[],ach:[],speed:1,custom:0,blocked:0,aiT:[],trophies:0,fin:{cur:{rev:0,sal:0,ops:0,raised:0,start:1000000},months:[],fys:{},loss:0},ts:Date.now()});
+const sec=()=>SECTORS.find(i=>i.id===S.sector);
+const goods=()=>sec().grp==='goods';
+const cityP=()=>CITYP[S.city]||CITYP['Bengaluru'];
+const aff=()=>(cityP().aff||{})[S.sector]||0;
+const cityMul=k=>cityP()[k]||1;
+const U=()=>goods()?'customers':'users';
+const bname=t=>(goods()&&{lab:'R&D Lab',farm:'Warehouse',sales:'Distribution Hub'}[t])||B[t].n;
+const bglyph=t=>(goods()&&{lab:'R&D',farm:'WH'}[t])||B[t].g;
+const rn=r=>goods()&&r==='eng'?'Product developer':ROLES[r].n;
+const sum=t=>S.b.filter(b=>b.t===t).reduce((a,b)=>a+b.lvl,0);
+const count=t=>S.b.filter(b=>b.t===t).length;
+const hqL=()=>(S.b.find(b=>b.t==='hq')||{lvl:1}).lvl;
+const st=r=>(S.staff&&S.staff[r])||0;
+const heads=()=>Object.keys(ROLES).reduce((a,r)=>a+st(r),0);
+const seats=()=>3+hqL()*3;
+const payroll=()=>Math.round(Object.keys(ROLES).reduce((a,r)=>a+st(r)*ROLES[r].sal,0)*cityMul('sal'));
+const hireCost=r=>Math.round(ROLES[r].sal*cityMul('sal')*2*(1+.15*st(r)));
+const mrr=()=>Math.round(S.users*sec().vpu*cityMul('arpu')*(1+.1*sum('lab')+.08*st('eng')));
+const arr=()=>mrr()*12;
+const cap=()=>5000+sum('farm')*8000;
+const salG=()=>Math.round(S.team*120000*cityMul('sal')),opsG=()=>Math.round((90000+sec().extra)*cityMul('ops'));
+const burn=()=>salG()+opsG();
+const cost=(t,l)=>Math.round(B[t].base*2.3**(l-1));
+const upTime=l=>4+l*l*5;
+const maxL=t=>t==='hq'?6:Math.min(7,hqL()+1);
+const maxN=t=>t==='hq'?1:hqL()+(t==='farm'?1:0);
+const defense=()=>hqL()*10+sum('shield')*14+sum('lab')*3+st('law')*12+st('eng')*2;
+const attackP=()=>Math.round(st('mkt')*8+sum('mkt')*12+sum('lab')*5+hqL()*6+S.hype*.3+S.cities.length*3);
+const rivalP=()=>15+2*(mrr()/80000)**.75;
+const busy=()=>S.b.filter(b=>b.up).length;
+const prod=b=>{const l=b.lvl;if(b.t==='sales'){const r=240*l*l*(1+mrr()/4e6)*(1+.25*st('rep'));return{r,c:r*120,u:'₹'}}if(b.t==='mkt'){const r=.25*l*l*(1+S.users/20000)*(1+.25*st('mkt'));return{r,c:r*120,u:'users'}}return null};
+const log=(m,k='')=>{S.log.unshift({m,k});S.log.length=Math.min(S.log.length,40)};
+const sgn=v=>(v>0?'+':'')+v;
+
+function layoff(){let n=Math.max(heads()?1:0,Math.round(heads()*.1));while(n-->0){const r=Object.keys(ROLES).sort((a,b)=>st(b)-st(a))[0];if(st(r))S.staff[r]--}S.morale=clamp(S.morale-10)}
+function apply(fx){if(fx&&fx.own<0&&fx.cash>0&&S.fin)S.fin.cur.raised+=fx.cash;for(const k in fx){const v=fx[k];
+ if(k==='own')S.own=Math.round(S.own*(1+v/100)*10)/10;else if(k==='usersPct')S.users=Math.round(S.users*(1+v/100));else if(k==='cashPct')S.cash=Math.round(S.cash*(1+v/100));
+ else if(k==='llp')S.llp=1;else if(k==='layoff')layoff();else S[k]+=v}
+ S.hype=clamp(S.hype);S.morale=clamp(S.morale);S.users=Math.max(0,Math.round(S.users));if(S.phase==='hq'){S.cash=Math.max(0,S.cash);if(S.users>cap())S.users=cap()}}
+const gstR=()=>(GSTR[S.sector]||[18])[0]/100;
+const opsCost=()=>Math.round(mrr()*.1*cityMul('ops'));
+function fyOf(i){const t=(S.sm||0)+i,y=(S.sy||CUR_Y)+Math.floor(t/12),mo=((t%12)+12)%12,st=mo>=3?y:y-1;return `FY ${st}-${String((st+1)%100).padStart(2,'0')}`}
+function closeMonth(rev,sal,ops){const f=S.fin,c=f.cur,i=S.mi-1;rev=Math.round(rev);sal=Math.round(sal);ops=Math.round(ops);
+ const other=Math.round(S.cash-c.start-c.raised-(rev-sal-ops)),rec={m:dstr(i),fy:fyOf(i),rev,sal,ops,other,ebitda:rev-sal-ops,pbt:rev-sal-ops+other,tax:0,gst:Math.round(rev*gstR())};
+ const fy=f.fys[rec.fy]||(f.fys[rec.fy]={rev:0,pbt:0,tax:0,gst:0,months:0});fy.rev+=rev;fy.pbt+=rec.pbt;fy.gst+=rec.gst;fy.months++;
+ if((((S.sm||0)+i)%12+12)%12===2){let tx=fy.pbt;if(tx<=0){f.loss+=-tx;tx=0}else{const so=Math.min(f.loss,tx);f.loss-=so;tx-=so}
+  const tax=Math.round(tx*TAXR);fy.tax=tax;fy.closed=1;rec.tax=tax;
+  if(tax>0){S.cash-=tax;if(S.phase==='hq')S.cash=Math.max(0,S.cash);log(`${rec.fy} closed: income tax of ${money(tax)} paid on ${money(tx)} of taxable profit.`,'bad');toast(`${rec.fy} closed: income tax ${money(tax)}`)}
+  else log(`${rec.fy} closed with no income tax due. Losses carried forward: ${money(f.loss)}.`)}
+ rec.net=rec.pbt-rec.tax;f.months.push(rec);if(f.months.length>36)f.months.shift();c.rev=c.sal=c.ops=c.raised=0;c.start=S.cash;if(rec.net>0)S.profitable=1}
+function pick(c){if(c.odds){const w=rng()<c.odds;return{...(w?c.win:c.lose),luck:w?'It paid off.':'It did not pay off.'}}return c}
+
+/* ---------- the early months ---------- */
+function resolveMonth(){const i=sec();
+ const gr=.11*(S.hype/50+.15)*i.g*(1+aff())*(S.morale<30?.4:1);
+ const nu=Math.round(S.users*gr+10+S.team*14);const churn=S.morale<30?Math.round(S.users*.06):0;
+ S.users=Math.max(0,S.users+nu-churn);const rev=mrr(),bn=burn();S.cash+=rev-bn;
+ S.hype=Math.round(S.hype*.88+3);S.morale=clamp(S.morale-3);S.month++;S.mi=S.month-1;S.hist.push(rev);S.peak=Math.max(S.peak,rev);
+ const pen=[];for(const id in S.reg){const g=S.reg[id];if(!g.ok&&!g.hq&&S.month>=g.at){g.ok=1;log(`Approved: ${RG(id).name}.`,'good')}}
+ const fine=(amt,msg)=>{S.cash-=amt;pen.push(msg+` (−${money(amt)})`);log(msg,'bad')};
+ if(isDue(RG('gst')))fine(Math.max(10000,Math.round(rev*.18)),'You crossed the GST limit without registering. Tax, interest and a late-registration penalty are piling up.');
+ if(isDue(RG('fssai'))&&rng()<.35){fine(100000,'A food safety officer found you selling without an FSSAI number.');S.users=Math.round(S.users*.9)}
+ if(isDue(RG('lm'))&&rng()<.25)fine(50000,'A Legal Metrology inspector fined you for missing label declarations.');
+ if(isDue(RG('post'))&&S.month>=(S.reg.incorp.at||0)+6)fine(50000,'You missed the INC-20A deadline. Penalties apply and you can\'t borrow until it is fixed.');
+ if(isDue(RG('se'))&&rng()<.2)fine(25000,'A labour inspector fined you for not registering under the Shops and Establishments Act.');
+ closeMonth(rev,salG(),opsG());
+ return{nu,churn,rev,bn,pen}}
+function choose(i){const card=cardById(S.card);if(!card)return;const ch=card.c[i];if(ch.need&&!done(ch.need))return toast(`First complete: ${RG(ch.need).name}`);let r=pick(ch);
+ if(card.id==='copycat'&&done('tm'))r={...r,fx:{...r.fx,hype:(r.fx.hype||0)+5},t:r.t+' Your trademark filing also let you send them a legal notice over their look-alike name.'};
+ if(card.covid)r=covidFx(r);finishMonth(card,ch.l,r)}
+function finishMonth(card,pickL,r){apply(r.fx||{});const rep=resolveMonth();S.out={t:r.t,luck:r.luck||'',fx:r.fx||{},rep,pick:pickL};
+ if(card.id!=='ai')S.used.push(card.id);if(/Indian languages/.test(pickL))S.vern=1;if(card.y)S.eraSeen.push(card.id);remember(card.title,pickL,r.t);
+ log(`${dstr(S.mi-1)}: ${card.title}. ${r.t}`,r.luck==='It did not pay off.'||r.verdict==='bad'?'bad':'');snd(rep.pen.length?'bad':'click');save();render()}
+function scriptedCard(){const fits=c=>(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp)&&(!c.need||done(c.need));let pool=G.filter(c=>fits(c)&&!S.used.includes(c.id));
+ if(!pool.length){S.used=[];pool=G.filter(c=>fits(c)&&c.id!==S.card)}return pool[rnd(pool.length)].id}
+function nextMonth(){S.out=null;
+ if(S.cash<0)return end('broke');if(S.morale<=0)return end('burnout');
+ if(mrr()>=GOALS[0].at){const n=unlockNeeds();if(!n.length)return unlockHQ();if(!S.gateMsg){S.gateMsg=1;log(`₹1 crore ARR! But investors\' due diligence found gaps: ${n.map(id=>RG(id).name).join(', ')}. Complete them in the Playbook to unlock your campus.`,'bad');toast('Complete your setup checklist to unlock the campus')}}
+ const era=eraDue();if(era){S.card=era.id;return save(),render()}
+ if(S.q.length){S.card=S.q.shift();return save(),render()}
+ if(aiReady()&&S.month>=3&&rng()<.6){S.card='ai_wait';emit({t:'need_ai',kind:'card'});return}
+ S.card=scriptedCard();save();render()}
+function unlockHQ(){for(const id in S.reg)S.reg[id].ok=1;S.phase='hq';S.clock=0;S.nextRaid=100;S.nextEvent=50;S.cd=0;
+ S.b=[{t:'hq',lvl:1,i:14,s:0,up:0},{t:'sales',lvl:1,i:13,s:0,up:0},{t:'farm',lvl:1,i:20,s:0,up:0}];
+ S.miU=S.mi;S.users=Math.min(S.users,cap());log(`${S.co} crossed ₹1 crore ARR. Welcome to your campus in ${S.city}.`,'good');M={k:'unlock'};snd('win');save();render();confetti(-1.3,0,160)}
+
+/* ---------- campus, in real time ---------- */
+function tick(dt,mode){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')return;S.clock+=dt;
+ S.b.forEach(b=>{if(b.up&&S.clock>=b.up){b.up=0;b.lvl++;log(`${bname(b.t)} is now level ${b.lvl}.`,'good');if(!offline){toast(`${bname(b.t)} reached level ${b.lvl}`);snd('build');const[x,z]=tilePos(b.i);confetti(x,z,30)}}});
+ {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops)}}
+ S.pend=S.pend.filter(p=>{if(S.clock<p.at)return true;S.staff[p.r]=st(p.r)+1;log(`Your new ${rn(p.r).toLowerCase()} finished their notice period and joined.`,'good');if(!offline)toast(`New ${rn(p.r).toLowerCase()} has joined`);return false});
+ const m=mrr(),pr=payroll(),op=opsCost();S.cash+=(m-pr-op)/120*dt;S.peak=Math.max(S.peak,m);{const c=S.fin.cur;c.rev+=m/120*dt;c.sal+=pr/120*dt;c.ops+=op/120*dt}
+ if(S.cash<0){S.cash=0;S.morale=clamp(S.morale-.5*dt);if(!offline&&rng()<dt/20)toast('Salaries are late: morale is dropping')}
+ const cf=Math.max(.15,1-st('sup')*4000/Math.max(1,S.users));S.users=Math.max(0,S.users-S.users*.0005*cf*dt);
+ const c=cap(),mf=S.morale<20?.35:1,cg=1+.08*(S.cities.length-1);if(S.users<c)S.users=Math.min(c,S.users+S.users*.0012*(S.hype/50+.2)*mf*cg*(1+aff())*dt);
+ S.b.forEach(b=>{if(!b.lvl||b.up)return;const p=prod(b);if(p)b.s=Math.min(p.c,(b.s||0)+p.r*dt)});
+ S.morale=clamp(S.morale+(sum('cafe')*.035-.03)*dt);if(S.hype>15)S.hype=Math.max(15,S.hype-.02*dt);
+ if(offline){if(mode==='offline'){S.nextRaid=Math.max(S.nextRaid,S.clock+60);S.nextEvent=Math.max(S.nextEvent,S.clock+40)}return}
+ for(const id in S.reg){const g=S.reg[id];if(!g.ok&&g.hq&&S.clock>=g.at){g.ok=1;log(`Approved: ${RG(id).name}.`,'good');toast(`Approved: ${RG(id).name}`)}}
+ if(S.clock>=(S.nextAudit||60)){S.nextAudit=S.clock+60;[['esi',200000,'An ESIC inspection found you owe contributions, with interest'],['epf',300000,'EPFO found unpaid provident fund dues, with interest and damages'],['annual',100000,'Late fees on your overdue ROC filings keep piling up']].forEach(([id,a,m])=>{if(isDue(RG(id))&&!pend(id)){S.cash=Math.max(0,S.cash-a);S.morale=clamp(S.morale-4);log(`${m} (−${money(a)}).`,'bad');toast(m)}})}
+ if(S.clock>=S.nextRaid)raid();
+ if(!M){const e=eraDue();if(e){S.eraSeen.push(e.id);M={k:'event',e};render();return}if(S.pendingEv){M={k:'event',e:S.pendingEv};S.pendingEv=null;render();return}}
+ if(S.clock>=S.nextEvent){if(!M)hqEvent();else S.nextEvent=S.clock+10}}
+function raid(){const p=Math.round(rivalP()*(.7+rng()*.6)),d=defense(),r=RIVALS[rnd(RIVALS.length)];
+ if(d>=p){const tr=8+rnd(8);S.trophies+=tr;S.hype=clamp(S.hype+3);S.blocked=(S.blocked||0)+1;log(`${r} tried to poach your customers with cashback. Defence ${d} beat their ${p}. +${tr} trophies.`,'good');toast(`Raid by ${r} blocked!`);snd('ok');raidFx(true,r)}
+ else{const lc=Math.round(S.cash*.12),lu=Math.round(S.users*(done('tm')?.012:.02));S.cash-=lc;S.users-=lu;S.morale=clamp(S.morale-5);S.trophies=Math.max(0,S.trophies-5);
+  log(`${r} raided you with a cashback war: power ${p} vs your defence ${d}. Lost ${money(lc)} and ${fmt(lu)} ${U()}.`,'bad');toast(`${r} raided you! −${money(lc)}`);snd('raid');raidFx(false,r)}
+ S.nextRaid=S.clock+70+rnd(30)}
+function hqEvent(){if(aiReady()&&!S.aiBusy&&rng()<.5){S.aiBusy=1;S.nextEvent=S.clock+60+rnd(30);emit({t:'need_ai',kind:'event'});return}
+ const pool=H.filter(e=>(!e.acq||S.goal>=2)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city));const e=pool[rnd(pool.length)];S.nextEvent=S.clock+50+rnd(30);
+ if(e.acq){const val=Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
+ else M={k:'event',e};render()}
+function evChoose(i){const c=M.e.c[i];if(c.sell){S.sold=c.sell;M=null;return end('acq')}if(c.set==='annualOk'){S.reg.annual={ok:1,at:S.clock};S.annualDue=0}if(c.set==='annualDue')S.annualDue=1;let r=pick(c);if(M.e.covid)r=covidFx(r);apply(r.fx||{});remember(M.e.title,c.l,r.t);log(`${M.e.title}: ${r.t}`,r.luck==='It did not pay off.'?'bad':'');snd(r.luck==='It did not pay off.'?'bad':'ok');M={k:'evout',r};save();render()}
+function build(t){const i=M.i;if(count(t)>=maxN(t))return toast('Upgrade your HQ to build more');const c=cost(t,1);
+ if(S.cash<c)return toast('Not enough cash');if(busy()>=S.builders)return toast('All builders are busy');
+ S.cash-=c;S.b.push({t,lvl:0,i,s:0,up:S.clock+upTime(1)});M=null;save();render()}
+function upgrade(i){const b=S.b.find(x=>x.i===i),n=b.lvl+1;if(n>maxL(b.t))return toast(b.t==='hq'?'HQ is maxed out':'Upgrade your HQ first');
+ const c=cost(b.t,n);if(S.cash<c)return toast('Not enough cash');if(busy()>=S.builders)return toast('All builders are busy');
+ S.cash-=c;b.up=S.clock+upTime(n);save();render()}
+function collect(i){const b=S.b.find(x=>x.i===i);if(!b||!b.s)return;const p=prod(b);
+ snd('coin');if(p.u==='₹'){S.cash+=b.s;S.fin.cur.rev+=b.s;toast('+'+money(b.s))}else{const add=Math.min(b.s,cap()-S.users);S.users+=add;S.hype=clamp(S.hype+1);toast(add<1?bname('farm')+'s are full: add capacity':'+'+fmt(add)+' '+U())}
+ b.s=0;save();render()}
+function attack(k){const r=M.rv[k];if(S.cash<r.cost)return toast('Not enough cash');S.cash-=r.cost;const a=attackP(),w=rng()<a/(a+r.p);S.cd=S.clock+25;
+ if(w){const gain=Math.max(0,Math.min(Math.round(r.p*12+S.users*.02),cap()-S.users)),tr=10+rnd(10);S.users+=gain;S.trophies+=tr;S.hype=clamp(S.hype+5);snd('win');log(`Your campaign against ${r.n} won ${fmt(gain)} users and ${tr} trophies.`,'good');M={k:'evout',r:{t:`You beat ${r.n}! +${fmt(gain)} users, +${tr} trophies.`,fx:{}}}}
+ else{S.morale=clamp(S.morale-6);log(`Your campaign against ${r.n} flopped.`,'bad');M={k:'evout',r:{t:`${r.n} out-marketed you. The campaign money is gone.`,fx:{}}}}
+ save();render()}
+function cityOpts(){const n=S.cities.length;return CITIES.filter(c=>!S.cities.includes(c)).slice(0,4).map((c,j)=>{const p=CITYP[c]||{tier:2,size:.6},t1=p.tier===1,vern=S.vern&&!/^Hindi$/.test(p.lang||'');return{n:c,st:p.st,lang:p.lang,tier:p.tier,cost:Math.round(1500000*1.6**(n-1)*(t1?1:.6)),gain:Math.round(900*1.35**(n-1)*(p.size||.6)*(vern?1.2:1)),diff:Math.round((10+n*9)*(t1?1.15:.75)),vern}})}
+function expand(k){const r=M.rv[k];if(S.cash<r.cost)return toast('Not enough cash');S.cash-=r.cost;S.cd=S.clock+25;const a=attackP(),p=Math.min(.9,Math.max(.3,a/(a+r.diff)));
+ if(rng()<p){S.cities.push(r.n);const gain=Math.max(0,Math.min(r.gain+Math.round(S.users*.05),cap()-S.users));S.users+=gain;S.hype=clamp(S.hype+6);
+  snd('win');confetti(0,0,80);log(`${S.co} is now live in ${r.n}. +${fmt(gain)} ${U()}.`,'good');M={k:'evout',r:{t:`Launched in ${r.n}! +${fmt(gain)} ${U()}, and growth picks up everywhere.`,fx:{}}}}
+ else{S.morale=clamp(S.morale-6);log(`The ${r.n} launch flopped. Local rivals were stronger.`,'bad');M={k:'evout',r:{t:`The ${r.n} launch flopped. More marketers and Marketing Towers would help.`,fx:{}}}}
+ save();render()}
+function hire(r){const R2=ROLES[r],all=st(r)+S.pend.filter(p=>p.r===r).length;if(R2.max&&all>=R2.max)return toast('You already have one');if(heads()+S.pend.length>=seats())return toast('No desks left: upgrade your HQ');
+ const c=hireCost(r);if(S.cash<c)return toast('Not enough cash');S.cash-=c;S.pend.push({r,at:S.clock+30});log(`Offer accepted by a ${rn(r).toLowerCase()} (${money(R2.sal)}/month). Serving notice period.`,'good');toast('Offer accepted. They join after their notice period');save();render()}
+function fire(r){if(!st(r))return;S.staff[r]--;S.morale=clamp(S.morale-6);log(`Let a ${rn(r).toLowerCase()} go. The team is shaken.`,'bad');save();render()}
+function pitchStart(){const g=GOALS[S.goal];if(!g)return;if(mrr()<g.at)return toast(`Investors want ${money(g.at*12)} ARR first`);if(g.hq&&hqL()<g.hq)return toast(`Bankers want HQ level ${g.hq} first`);
+ if(S.clock<(S.pcd||0))return toast('Investors are not taking your calls yet');
+ {const need=missingFor(g.ipo?['post','gst','esi','epf','annual','tm']:['post']).filter(id=>id!=='annual'||S.annualDue||g.ipo);const n2=need.filter(id=>{const r=RG(id);return id==='tm'||id==='post'||id==='gst'||isDue(r)||(id==='annual'&&g.ipo&&!done('annual'))});if(n2.length){M={k:'dd',need:n2,g};return renderModal()}}
+ if(S.llp){if(S.cash<150000)return toast('Converting your LLP to a Pvt Ltd costs ₹1.5L');S.cash-=150000;S.llp=0;log('Converted the LLP to a Pvt Ltd for ₹1.5L so investors can come in.');toast('LLP converted to Pvt Ltd: −₹1.5L')}
+ const qs=[...(g.ipo?QS_IPO:QS)].sort(()=>rng()-.5).slice(0,3);M={k:'pitch',g,qs,step:0,conf:Math.round(30+S.hype/5+Math.min(15,S.trophies/20)+(done('dpiit')?6:0)+(cityP().pitch||0)),notes:[...(done('dpiit')?['+6 for DPIIT recognition']:[]),...(cityP().pitch?[`+${cityP().pitch} for ${S.city}'s investor network`]:[])]};renderModal()}
+function pitchAns(i){const q=M.qs[M.step],a=q.a[i];let d=a[1];
+ if(a[2]==='team')d=Math.min(25,heads()*3)-4;else if(a[2]==='hype')d=Math.round(S.hype/4)-5;else if(a[2]){d=rng()<a[2]?a[3]:a[4]}
+ M.conf=clamp(M.conf+d);M.notes.push(`${d>=0?'+':''}${d} confidence`);M.step++;
+ if(M.step>=M.qs.length){M.val=Math.round(arr()*M.g.mult*(.6+M.conf/100)*(st('cfo')?1.2:1));M.k=M.conf<35?'pitchfail':'term';if(M.k==='pitchfail'){S.pcd=S.clock+60;log(`${M.g.n} pitch: no term sheet.`,'bad')}}
+ renderModal()}
+function takeTerm(p){const g=M.g,v=M.val;
+ if(g.ipo){S.cash+=Math.round(v*p/100);S.fin.cur.raised+=Math.round(v*p/100);S.own=Math.round(S.own*(1-p/100)*10)/10;S.pop=Math.round(-12+rng()*80);S.mcap=Math.round(v*(1+S.pop/100));S.goal++;return end('ipo')}
+ const raise=Math.round(v*p/(100-p));S.cash+=raise;S.fin.cur.raised+=raise;S.own=Math.round(S.own*(1-p/100)*10)/10;S.goal++;S.hype=clamp(S.hype+10);S.val=v;
+ log(`${g.n} closed: raised ${money(raise)} at a ${money(v)} valuation. You own ${S.own}%.`,'good');if(v>=UNICORN&&!S.uni){S.uni=1;log(`${S.co} is a unicorn!`,'good')}
+ M={k:'goal',g,raise,v};snd('win');save();render();confetti(0,0,160)}
+function file(id,v){const r=RG(id);if(done(id)||pend(id))return;const miss=(r.req||[]).filter(x=>!done(x));if(miss.length)return toast(`First complete: ${RG(miss[0]).name}`);
+ if(id==='incorp'&&v==='llp')S.llp=1;if(id==='incorp'&&v==='pvt')S.llp=0;
+ const c=regCost(r);if(S.cash<c&&c>0)return toast('Not enough cash');S.cash-=c;
+ const hq=S.phase==='hq',wait=r.mo||0;S.reg[id]=wait?{ok:0,hq,at:hq?S.clock+wait*30:S.month+wait}:{ok:1,at:hq?S.clock:S.month};
+ if(id==='annual')S.annualDue=0;
+ remember('Paperwork',r.name+(id==='incorp'?(S.llp?' as an LLP':' as a Pvt Ltd'):''),wait?'Filed':'Done');
+ log(`${wait?'Filed':'Done'}: ${r.name}${id==='incorp'?(S.llp?' (LLP)':' (Pvt Ltd)'):''}${c?' for '+money(c):''}.`,'good');
+ M={k:'quiz',id};save();render()}
+function answer(i){const r=RG(M.id),ok=i===r.q[2];S.quiz=S.quiz||[0,0];S.quiz[1]++;if(ok){S.quiz[0]++;S.hype=clamp(S.hype+3);S.morale=clamp(S.morale+4)}snd(ok?'ok':'bad');M={k:'qres',id:M.id,ok,pick:i};save();render()}
+function end(kind){S.phase='over';S.end=kind;M=null;emit({t:'ended',kind});snd(kind==='ipo'||kind==='acq'?'win':'bad');save();render();if(kind==='ipo'||kind==='acq')confetti(0,0,200)}
+
+/* ---------- calendar & growth ---------- */
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const NOW=new Date(),CUR_Y=NOW.getFullYear(),CUR_M=NOW.getMonth();
+const dstr=i=>{const t=(S.sm||0)+i;return MN[((t%12)+12)%12]+' '+((S.sy||CUR_Y)+Math.floor(t/12))};
+const today=()=>dstr(S.mi||0);
+const gpct=(a,b)=>b>0?a/b-1:null;
+const mom=()=>{const h=S.hist||[],n=h.length;return n>=2?gpct(h[n-1],h[n-2]):null};
+const yoy=()=>{const h=S.hist||[],n=h.length;return n>=13?gpct(h[n-1],h[n-13]):null};
+const pctS=v=>v==null?'—':(v>=0?'+':'−')+(Math.abs(v)>=1?Math.round(Math.abs(v)*100):Math.round(Math.abs(v)*1000)/10)+'%';
+
+/* ---------- history: real events by year ---------- */
+const COVID={qcom:30,upi:25,saas:10,edtech:35,food:-10,razor:5,chips:10,skincare:15,coffee:15,shoes:-25};
+const ERAS=[
+ {y:2017,m:6,id:'e_gst',title:'GST goes live',text:'On 1 July 2017 India replaces VAT, service tax and excise duty with one Goods and Services Tax. Every invoice, price and billing system has to change.',c:[
+  {l:'Hire a CA to migrate everything (₹60k)',fx:{cash:-60000,morale:3},t:'Your invoices are GST-ready on day one while competitors scramble.'},
+  {l:'Figure it out yourself',odds:.5,win:{fx:{morale:5},t:'A few late nights, but you got it right.'},lose:{fx:{cash:-120000,morale:-8},t:'Wrong tax rates on a month of invoices. Costly to fix.'}}]},
+ {y:2020,m:2,id:'e_covid',covid:1,title:'Nationwide lockdown',text:'From 25 March 2020 India goes into a nationwide lockdown. Offices shut, supply chains stall, and everyone is suddenly at home and online.',c:[
+  {l:'Go remote and protect every job (₹1L)',fx:{morale:12,cash:-100000},t:'Your team will remember how you handled this.'},
+  {l:'Cut salaries 30% for six months',fx:{cash:200000,morale:-18},t:'Your money lasts longer. Trust takes a hit.'}]},
+ {y:2021,m:5,id:'e_boom',title:'The 2021 funding boom',text:'Investors are pouring record money into Indian startups and new unicorns appear almost every week. Term sheets arrive in days, not months.',c:[
+  {l:'Take a quick bridge round',fx:{cash:2500000,own:-6,hype:10},t:'Money in the bank in ten days.'},
+  {l:'Stay disciplined',fx:{morale:4},t:'You keep your stake. Some call you cautious.'}]},
+ {y:2022,m:6,id:'e_winter',title:'Funding winter',text:'Interest rates rise worldwide and investors pull back. Startups across India announce layoffs and cut marketing to make their money last.',c:[
+  {l:'Cut burn hard now',fx:{hype:-10,morale:-6,cash:300000},t:'Leaner, slower, safer.'},
+  {l:'Keep spending to grab share',odds:.4,win:{fx:{usersPct:15,hype:10},t:'Rivals retreat and you take their customers.'},lose:{fx:{cashPct:-25,morale:-10},t:'Money ran out faster than growth came in.'}}]},
+ {y:2024,m:6,id:'e_angel',title:'Angel tax abolished',text:'In the July 2024 Union Budget the government abolishes angel tax for all classes of investors, a long-standing pain point for startups raising money.',c:[
+  {l:'Celebrate with the team',fx:{morale:8,hype:6},t:'One less thing to worry about when you raise.'},
+  {l:'Call your angel investors',fx:{hype:10,cash:500000,own:-3},t:'An old angel tops up your round.'}]}];
+const eraIdx=e=>(e.y-S.sy)*12+e.m-S.sm;
+const eraDue=()=>ERAS.find(e=>!S.eraSeen.includes(e.id)&&eraIdx(e)>=0&&eraIdx(e)<=S.mi);
+const cardById=id=>id==='ai'?S.aiCard:G.find(c=>c.id===id)||ERAS.find(e=>e.id===id);
+function covidFx(r){const v=COVID[S.sector]||0;return{...r,fx:{...r.fx,usersPct:v},t:r.t+(v>=0?` Lockdown habits push demand for ${sec().name.toLowerCase()} up.`:` Lockdown hits demand for ${sec().name.toLowerCase()} hard.`)}}
+function remember(event,choice,outcome){(S.dec=S.dec||[]).push({when:today(),event,choice,outcome});if(S.dec.length>12)S.dec.shift()}
+
+/* ---------- AI game master helpers (calls happen in lib/ai) ---------- */
+function ctx(){return{company:S.co,product:sec().name+': '+sec().pitch,city:S.city+', '+cityP().st,city_notes:cityP().note||'',date:today(),founded:dstr(0),stage:S.phase==='hq'?'scaling, has a campus office':'early stage, working from home',
+ cash_inr:Math.round(S.cash),monthly_revenue_inr:mrr(),last_month_net_profit_inr:(S.fin.months.slice(-1)[0]||{}).net||0,monthly_costs_inr:S.phase==='hq'?payroll():burn(),customers:Math.round(S.users),mom_growth:pctS(mom()),yoy_growth:pctS(yoy()),
+ team_size:S.phase==='hq'?heads():S.team+1,morale_0_100:Math.round(S.morale),hype_0_100:Math.round(S.hype),founder_ownership_pct:S.own,last_round:S.goal?GOALS[S.goal-1].n:'none',
+ registrations_done:REGS.filter(r=>done(r.id)).map(r=>r.name),registrations_overdue:dueList().map(r=>r.name),recent_decisions:(S.dec||[]).slice(-8)}}
+const LIM=()=>({cash:Math.max(300000,Math.round(mrr()*3+Math.abs(S.cash)*.25)),users:Math.max(400,Math.round(S.users*.3))});
+function cleanFx(fx){const L=LIM(),o={};if(!fx||typeof fx!=='object')return o;const n=(v,a,b)=>{v=Number(v);return isFinite(v)?Math.round(Math.max(a,Math.min(b,v))):0};
+ if('cash'in fx)o.cash=n(fx.cash,-L.cash,L.cash);if('users'in fx)o.users=n(fx.users,-L.users,L.users);if('usersPct'in fx)o.usersPct=n(fx.usersPct,-20,20);
+ if('hype'in fx)o.hype=n(fx.hype,-20,20);if('morale'in fx)o.morale=n(fx.morale,-25,25);if('own'in fx)o.own=n(fx.own,-15,0);for(const k in o)if(!o[k])delete o[k];return o}
+const str=(v,n)=>String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,n);
+function cleanCard(j){if(!j||!Array.isArray(j.choices))return null;
+ const c=j.choices.slice(0,3).map(ch=>{if(!ch)return null;const odds=typeof ch.odds==='number'&&ch.odds>=.2&&ch.odds<=.95?Math.round(ch.odds*100)/100:null,w=ch.win||{},lo=ch.lose,o={l:str(ch.label,60)};
+  if(odds&&lo){o.odds=odds;o.win={fx:cleanFx(w.fx),t:str(w.text,220)};o.lose={fx:cleanFx(lo.fx),t:str(lo.text,220)}}else{o.fx=cleanFx(w.fx);o.t=str(w.text,220)}return o}).filter(c=>c&&c.l&&(c.t||c.win));
+ return c.length<2?null:{id:'ai',ai:1,title:str(j.title,70)||'Something comes up',text:str(j.text,320),c}}
+const GM='You are the game master of "Pink Slip to IPO", a realistic simulation of building a startup in India. Ground everything in how Indian startups actually work in the given month and year: customers, regulation, investors, hiring, competition and culture. Make consequences follow from the founder\'s recent decisions, and refer back to them when it fits. Never name real private individuals. Plain English, no markdown.';
+const FXRULE=L=>`fx may use only these keys: cash (rupees, from -${L.cash} to ${L.cash}), users (customers, from -${L.users} to ${L.users}), usersPct (-20 to 20), hype (-20 to 20), morale (-25 to 25), own (founder equity change, -15 to 0, only for equity deals).`;
+const VERD={great:'Brilliant move.',good:'Good call.',mixed:'Mixed results.',bad:'That backfired.'};
+
+const ACH=[
+ {id:'pvt',n:'Incorporated',d:'Register your company',chk:()=>done('incorp')},
+ {id:'hire1',n:'First hire',d:'Grow your team beyond yourself',chk:()=>heads()+S.team>0},
+ {id:'quiz5',n:'Quiz whiz',d:'Answer 5 Playbook questions correctly',chk:()=>(S.quiz||[0])[0]>=5},
+ {id:'mine',n:'My own way',d:'Make a move in your own words',chk:()=>(S.custom||0)>0},
+ {id:'rocket',n:'Rocket month',d:'Grow revenue 20% in a month',chk:()=>(mom()||0)>=.2&&S.hist.length>2},
+ {id:'profit',n:'In the black',d:'Make a net profit in a month',chk:()=>!!S.profitable},
+ {id:'crore',n:'Crore club',d:'Cross ₹1 crore ARR',chk:()=>S.peak*12>=1e7},
+ {id:'clean',n:'Paperwork pro',d:'Have nothing overdue after incorporating',chk:()=>done('incorp')&&done('gst')&&dueList().length===0},
+ {id:'seed',n:'Funded',d:'Close a seed round',chk:()=>S.goal>=1},
+ {id:'fort',n:'Fortress',d:'Block 5 rival raids',chk:()=>(S.blocked||0)>=5},
+ {id:'cities3',n:'Pan-India',d:'Go live in 3 cities',chk:()=>S.cities.length>=3},
+ {id:'team10',n:'Squad',d:'Build a team of 10',chk:()=>heads()>=10},
+ {id:'seriesA',n:'Series A',d:'Close a Series A',chk:()=>S.goal>=2},
+ {id:'unicorn',n:'Unicorn',d:'Get valued above ₹8,300 crore',chk:()=>!!S.uni||(S.mcap||0)>=UNICORN},
+ {id:'ipo',n:'Ding ding',d:'List on the NSE and BSE',chk:()=>S.end==='ipo'},
+ {id:'streak3',n:'Regular',d:'Play 3 days in a row',chk:()=>streakN()>=3}];
+
+/* ---------- story campaign ---------- */
+const CAST={
+ you:{n:'You',r:'Founder',c:'#ffc928'},
+ vikram:{n:'Vikram',r:'Your old boss',c:'#5b6673'},
+ priya:{n:'Priya Nair',r:'Your ex tech lead',c:'#4f8ff7'},
+ amma:{n:'Amma',r:'Your mother',c:'#e8504a'},
+ lakshmi:{n:'Lakshmi Aunty',r:'Family CA',c:'#3fbf8f'},
+ meera:{n:'Meera Iyer',r:'Angel investor',c:'#ff9f1a'},
+ kabir:{n:'Kabir Malhotra',r:'Founder, Fatafat',c:'#b8322e'},
+ rohan:{n:'Rohan Bhatia',r:'Partner, Neelgiri Capital',c:'#1abc9c'}};
+const FIRST={qcom:'A hostel in your lane ordered milk and noodles at 1 am. You delivered in 9 minutes.',upi:'Your uncle\'s medical shop took its first payment through your app, and the speaker announced it loudly.',
+ saas:'A tiles dealer filed his GST from your software and called to say thank you.',edtech:'A girl from a small town finished your first mock test at 2 am and emailed a question.',
+ food:'Aunty\'s rajma chawal sold out in forty minutes on day one.',razor:'Your father ordered a pack and admitted, grudgingly, that it was a better shave.',
+ chips:'The first 200 packets of your grandmother\'s masala chips sold out at a college fest.',skincare:'Your sister posted an unfiltered selfie and tagged you.',
+ coffee:'A cafe owner ordered 20 kg after one cup.',shoes:'A delivery rider walked 12,000 steps in your shoes without pain, and told everyone at the hub.'};
+const CHAPTERS=[
+ {title:'The Pink Slip',goal:'Decide on Priya, then file your name approval at the Government Office',done:()=>!!S.flags.priya&&done('name'),
+  scene:()=>({lines:[['vikram','Thanks for joining at short notice. As part of a global restructuring, your role has been impacted.'],['vikram','HR will share the severance details. Your access ends at 9:17. I am sorry.'],['you','Six years. Gone in a fifteen-minute call.'],['amma','Come home for a few days. And there is a bank job opening I saw in the paper…'],['priya','They let me go too. That idea you kept drawing on the sprint board? I am in, if you are.'],['you',`I am going to build ${S.co}.`]]})},
+ {title:'Paper Tiger',goal:'Incorporate the company and open a current bank account',done:()=>done('incorp')&&done('bank'),
+  scene:()=>({lines:[['lakshmi','So you are starting a company! First rule: paperwork before parties.'],['lakshmi','Digital signature, then name approval, then SPICe+ to incorporate. Choose a Pvt Ltd if you ever want investors.'],['lakshmi','Then a current account, your first board meeting, and INC-20A within 180 days. The Government Office has every form, and I have written notes on each one.'],['you','No parties yet. Got it, Aunty.']]})},
+ {title:'The First Hundred',goal:'Reach 500 customers',done:()=>S.users>=500,
+  scene:()=>({lines:[['you',FIRST[S.sector]||'Your first customer paid you real money.'],[S.flags.priya==='cofounder'?'priya':'amma',S.flags.priya==='cofounder'?'Frame that first invoice. We will want it later.':'Your first customer? Send me a screenshot. I want to show your father.'],['you','Now we need five hundred more.']]})},
+ {title:'Hustle Mode',goal:'Reach ₹25 lakh ARR',done:()=>arr()>=2500000,
+  scene:()=>({lines:[['amma','You look tired. Are you eating properly?'],['you','We crossed 500 customers, Amma.'],['amma','Five hundred is good. But your cousin got promoted at his big IT company…'],['you','I know, Amma. Give me one more year.']]})},
+ {title:'The Angel',goal:'Take angel money, or reach ₹60 lakh ARR on your own',done:()=>S.flags.meera==='investor'||arr()>=6000000,
+  scene:()=>({lines:[['meera','I sold my logistics company a few years ago. I like founders who know their numbers.'],['meera',`What is your monthly burn, and why will ${S.co} win?`],['you','I tell her. She listens without interrupting, then smiles.']],
+   choices:[{l:'Take Meera\'s ₹25 lakh for 10%',fx:{cash:2500000,own:-10},flag:{meera:'investor'},t:'Meera wires the money and adds you to her founders\' WhatsApp group.'},
+    {l:'Ask her to mentor you, for 0.5%',fx:{own:-.5,hype:5},flag:{meera:'mentor'},t:'Meera agrees to monthly coffees. Her advice is blunt and worth more than money.'},
+    {l:'Stay bootstrapped',fx:{morale:5},flag:{meera:'none'},t:'"Call me when you change your mind," she says.'}]})},
+ {title:'Crore Club',goal:'Reach ₹1 crore ARR with your paperwork in order to unlock the campus',done:()=>S.phase==='hq',
+  scene:()=>({lines:[['lakshmi','₹1 crore ARR is close. Investors will check every filing before they take you seriously.'],['amma','A real office? Send me a photo when you move in.'],['you','Soon, Amma. Very soon.']]})},
+ {title:'Series A',goal:'Close your Series A',done:()=>S.goal>=2,
+  scene:()=>{const L=[['kabir','Congrats on the new office. Fatafat just raised ₹200 crore. We will be in every city you are in by Diwali.']];let ch;
+   if(S.flags.priya==='declined'){L.push(['kabir','Oh, and meet my new CTO.'],['priya','I am sorry. You said no. They said yes.']);ch=[{l:'Wish her well',fx:{morale:4},flag:{priyaRival:'friendly'},t:'Priya smiles. "May the best team win."'},{l:'Declare war on Fatafat',fx:{hype:10,morale:-4},flag:{priyaRival:'war'},t:'The team is fired up. You are a little scared.'}]}
+   else{L.push(['priya','Kabir offered me ₹2 crore to switch. I told him to get lost.']);ch=[{l:'Give Priya 2% more equity',fx:{own:-2,morale:10},flag:{priyaLoyal:1},t:'Priya laughs. "You did not have to." The team hears about it anyway.'},{l:'Thank her and move on',fx:{morale:-2},t:'She nods, a little quieter than usual.'}]}
+   L.push(['rohan','Rohan Bhatia, Neelgiri Capital. Get to ₹5 crore ARR and my partners will listen.']);return{lines:L,choices:ch}}},
+ {title:'Blitzscale',goal:'Be live in 4 cities with a team of 10',done:()=>S.cities.length>=4&&heads()>=10,
+  scene:()=>({lines:[['rohan','Now we go everywhere. Four cities, a real team. Growth fixes everything.'],[S.flags.meera&&S.flags.meera!=='none'?'meera':'amma',S.flags.meera&&S.flags.meera!=='none'?'Growth fixes everything except culture. Hire slowly, fire kindly.':'Do not forget to sleep. Companies are built by people who sleep.']],
+   choices:[{l:'Go fast: hire and launch aggressively',fx:{hype:15,morale:-6},flag:{pace:'fast'},t:'Rohan is delighted. Your calendar is not.'},{l:'Go steady: profitable growth first',fx:{morale:8,hype:-5},flag:{pace:'steady'},t:'Slower headlines, healthier team.'}]})},
+ {title:'Winter Is Here',goal:'Survive six months of the funding winter',done:()=>S.winterAt!=null&&S.mi>=S.winterAt+6,
+  scene:()=>({lines:[['rohan','Funding winter. Every portfolio company cuts 20% of burn this quarter. No exceptions.'],['you','I know exactly what a 9:02 am calendar invite feels like.'],['vikram','I heard about your board. For what it is worth: do it with dignity. I did not.']],
+   choices:[{l:'Cut founder pay and marketing first, protect jobs',fx:{morale:12,hype:-15,cash:-500000},flag:{winter:'spared'},t:'Nobody loses their job. Growth slows to a crawl.'},
+    {l:'Lay off 10% with generous severance and a personal call each',fx:{layoff:1,cash:-800000,morale:-6},flag:{winter:'kind'},t:'It hurts. People still thank you on LinkedIn months later.'},
+    {l:'Send a 9:02 am calendar invite',fx:{layoff:1,cash:1000000,morale:-25,hype:-10},flag:{winter:'cold'},t:'You became Vikram. The team never forgets.'}]})},
+ {title:'The Big Round',goal:'Close your Series C',done:()=>S.goal>=4,
+  scene:()=>({lines:[['vikram','I got laid off last month. Funny how it goes around. Are you hiring?']],
+   choices:[{l:'Bring Vikram on as an advisor',fx:{morale:4,hype:3},flag:{vikram:'hired'},t:'He is humbler now, and very good at enterprise sales.'},{l:'Politely decline',fx:{},flag:{vikram:'declined'},t:'He understands, wishes you luck, and means it.'}]})},
+ {title:'Ring the Bell',goal:'List on the NSE and BSE',done:()=>S.end==='ipo',
+  scene:()=>({lines:[['rohan','The bankers say your numbers are IPO-ready. File the DRHP when you are.'],['amma','Can I come to the bell ceremony? I will wear my best silk saree.'],['you','You are standing next to me, Amma.']]})}];
+const chapter=()=>CHAPTERS[S.ch||0];
+function queueScene(sc,title){const m={k:'scene',title,...sc};if(!M)M=m;else (S.sceneQ=S.sceneQ||[]).push(m)}
+function storyCheck(){if(S.phase==='intro'||S.ch==null)return;let n=0;
+ while(n++<3&&S.phase!=='over'){const ch=CHAPTERS[S.ch];if(!ch)return;let ok=false;try{ok=ch.done()}catch(e){}if(!ok)return;
+  S.ch++;const nx=CHAPTERS[S.ch];if(!nx)return;if(S.ch===8)S.winterAt=S.mi;log(`Chapter ${S.ch+1}: ${nx.title}.`,'good');emit({t:'chapter',n:S.ch+1,title:nx.title});queueScene(nx.scene(),`Chapter ${S.ch+1}: ${nx.title}`)}}
+function nextScene(){if(!M&&S.sceneQ&&S.sceneQ.length)M=S.sceneQ.shift()}
+function sceneChoose(i){if(!M||M.k!=='scene'||!M.choices)return 'no scene';const c=M.choices[i];if(!c)return 'bad choice';
+ apply(c.fx||{});Object.assign(S.flags,c.flag||{});remember(M.title||'Story',c.l,c.t);log(`${M.title||'Story'}: ${c.t}`,'good');M={k:'evout',r:{t:c.t,fx:c.fx||{}}}}
+function epilogue(){const f=S.flags||{},L=[];
+ if(S.end==='ipo'){L.push(`${S.name} rings the bell. Amma is in the front row in her best silk saree.`)}
+ else if(S.end==='acq')L.push(`${S.name} signs the acquisition papers. Amma frames the newspaper clipping.`);
+ else L.push(`${S.co} shuts down. ${S.name} sleeps for two days, then opens a new notebook.`);
+ if(f.priya==='cofounder')L.push(f.priyaLoyal?'Priya stands beside you, the co-founder who never left.':'Priya, your co-founder, is already sketching the next product.');
+ else if(f.priyaRival==='friendly')L.push('Priya sends a message from Fatafat: "Well played. Coffee soon?"');
+ else if(f.priyaRival==='war')L.push('Fatafat\'s CTO does not call. Some wars leave marks.');
+ if(f.winter==='kind')L.push('The people you laid off during the winter send congratulations. Many want to come back.');
+ if(f.winter==='spared')L.push('Not one person lost their job during the winter. The team talks about it at every offsite.');
+ if(f.winter==='cold')L.push('An anonymous post about your 9:02 am invite still trends every winter.');
+ if(f.meera==='investor')L.push('Meera\'s 10% cheque turned out to be the best investment of her life.');
+ else if(f.meera==='mentor')L.push('Meera calls with one line: "Told you."');
+ if(f.vikram==='hired')L.push('Vikram, once your boss, now runs your enterprise sales. He still apologises for that call.');
+ return L}
+
+/* ---------- engine API ---------- */
+function checkAch(){if(S.phase==='intro')return;S.ach=S.ach||[];ACH.forEach(a=>{let ok=false;try{ok=a.chk()}catch(e){}if(ok&&!S.ach.includes(a.id)){S.ach.push(a.id);S.hype=clamp(S.hype+4);log(`Badge unlocked: ${a.n}.`,'good');emit({t:'badge',id:a.id,n:a.n})}})}
+const streakN=()=>S.streak||0;
+const int=(v,lo,hi)=>{const n=Math.floor(Number(v));return Number.isFinite(n)&&n>=lo&&n<=hi?n:null};
+const INFO=['unlock','goal','evout','pitchfail','dd','daily','qres'];
+function collectAll(){let c=0,u=0;S.b.forEach(b=>{if(!b.lvl||b.up||!b.s)return;const p=prod(b);if(!p)return;if(p.u==='₹'){c+=b.s;S.cash+=b.s;S.fin.cur.rev+=b.s}else{const add=Math.max(0,Math.min(b.s,cap()-S.users));S.users+=add;u+=add}b.s=0});if(c||u){snd('coin');toast(`Collected ${money(c)}${u?' and '+fmt(u)+' '+U():''}`)}}
+const ACTIONS={
+ choose:a=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder')S.flags.priya=i===0?'cofounder':'declined';return choose(i)},
+ next:()=>{if(S.phase!=='garage'||!S.out)return 'not now';return nextMonth()},
+ build:a=>{if(S.phase!=='hq')return 'not now';const i=int(a.i,0,29);if(i==null||S.b.some(b=>b.i===i)||!B[a.t]||a.t==='hq')return 'bad plot';M={k:'build',i};const r=build(a.t);if(M&&M.k==='build')M=null;return r},
+ upgrade:a=>{const i=int(a.i,0,29);if(S.phase!=='hq'||i==null||!S.b.some(b=>b.i===i))return 'bad building';return upgrade(i)},
+ collect:a=>{const i=int(a.i,0,29);if(S.phase!=='hq'||i==null)return 'bad building';return collect(i)},
+ collectAll:()=>{if(S.phase!=='hq')return 'not now';collectAll()},
+ ev:a=>{if(!M||M.k!=='event')return 'no event';const i=int(a.i,0,4);if(i==null||!M.e.c[i])return 'bad choice';return evChoose(i)},
+ attackMenu:()=>{if(S.phase!=='hq'||S.clock<S.cd||M)return 'not now';const base=rivalP();M={k:'attack',rv:[.6,1,1.5].map(f=>{const p=Math.round(base*f*(.85+rng()*.3));return{n:RIVALS[rnd(RIVALS.length)],p,cost:Math.round(p*7200)}})}},
+ attack:a=>{if(!M||M.k!=='attack')return 'not now';const k=int(a.k,0,2);if(k==null)return 'bad choice';return attack(k)},
+ cityMenu:()=>{if(S.phase!=='hq'||S.clock<S.cd||M)return 'not now';M={k:'city',rv:cityOpts()}},
+ expand:a=>{if(!M||M.k!=='city')return 'not now';const k=int(a.k,0,3);if(k==null||!M.rv[k])return 'bad choice';return expand(k)},
+ hire:a=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';return hire(a.r)},
+ fire:a=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';return fire(a.r)},
+ builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=S.builders===1?1600000:7200000;if(S.cash<c){toast('Not enough cash');return 'cash'}S.cash-=c;S.builders++;log('You hired another builder.','good')},
+ pitch:()=>{if(S.phase!=='hq'||M)return 'not now';return pitchStart()},
+ pa:a=>{if(!M||M.k!=='pitch')return 'not now';const i=int(a.i,0,3);if(i==null||!M.qs[M.step].a[i])return 'bad answer';return pitchAns(i)},
+ term:a=>{if(!M||M.k!=='term')return 'not now';const p=int(a.p,1,40);if(!(M.g.ipo?[10,20]:[12,20,30]).includes(p))return 'bad term';return takeTerm(p)},
+ walk:()=>{if(M&&M.k==='term'&&!M.g.ipo)M=null},
+ file:a=>{const r=RG(a.id);if(!r||S.phase==='intro'||S.phase==='over')return 'bad filing';if(a.id==='incorp'&&!['pvt','llp'].includes(a.v))return 'pick a structure';return file(a.id,a.v)},
+ ans:a=>{if(!M||M.k!=='quiz')return 'not now';const i=int(a.i,0,3);if(i==null)return 'bad answer';return answer(i)},
+ scene:a=>{const i=int(a.i,0,3);if(i==null)return 'bad choice';return sceneChoose(i)},
+ dismiss:()=>{if(M&&(INFO.includes(M.k)||(M.k==='scene'&&!M.choices)||M.k==='attack'||M.k==='city'))M=null},
+ speed:a=>{const v=int(a.v,1,3);if(v)S.speed=v},
+ ai:a=>{S.aiOn=!!a.on}};
+function advanceNow(now,mode){if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
+ const offline=el>30&&mode!=='predict';let dt=offline?Math.min(el,600):Math.min(el,30)*(S.speed||1);const m=mode==='predict'?'predict':offline?'offline':'live';
+ const c0=S.cash;while(dt>0){const d=Math.min(1,dt);tick(d,m);dt-=d;if(S.phase!=='hq')break}S.ts=now;
+ if(offline&&el>=60){const dc=Math.round(S.cash-c0);log(`While you were away (${Math.round(el/60)} min): ${dc>=0?'+':''}${money(dc)}.`,'good');emit({t:'away',mins:Math.round(el/60),cash:dc})}}
+function bind(state){S=state;M=S.pending||null;EV=[];QUIET=false}
+function finish(now){if(!M)nextScene();S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+export type GameState=any;
+export type GameEvent={t:string;[k:string]:any};
+export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number};
+
+/** Start a new company. */
+export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
+ const sc=SECTORS.find(x=>x.id===o.sector)||SECTORS[0];const city=CITYP[o.city]&&CITIES.slice(0,6).includes(o.city)?o.city:'Bengaluru';
+ const yr=Math.min(CUR_Y,Math.max(2017,Math.floor(o.year)||CUR_Y));
+ Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||'Arjun',co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:yr===CUR_Y?CUR_M:0,aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now});
+ S.q=['s_'+sc.id,...G.filter(c=>c.city===city&&!c.need).slice(0,1).map(c=>c.id)];S.hist=[mrr()];S.fin.cur.start=S.cash;
+ log(`${today()}: ${S.name} starts ${S.co} (${sc.name.toLowerCase()}) in ${city} with ${money(S.cash)} in the bank.`);
+ if(o.demo){Object.assign(S,{month:14,mi:13,cash:3000000,team:1,own:60,ch:5});S.flags.priya='cofounder';S.flags.meera='investor';S.users=Math.ceil(GOALS[0].at/(sc.vpu*cityMul('arpu')))+50;S.hist=[0,mrr()];
+  ERAS.forEach(e=>{if(eraIdx(e)<=13)S.eraSeen.push(e.id)});['dsc','name','incorp','bank','post','gst','se','fssai','lm'].forEach(id=>{if(rel(RG(id)))S.reg[id]={ok:1,at:1}});S.fin.cur.start=S.cash;unlockHQ();storyCheck()}
+ else queueScene(CHAPTERS[0].scene(),'Chapter 1: The Pink Slip');
+ return finish(o.now)}
+
+/** Apply one player action. Server-authoritative: always call this on the server with the stored state. */
+export function act(state:GameState,action:{type:string;[k:string]:any},now:number){bind(clone(state));advanceNow(now,'live');
+ const f=(ACTIONS as any)[action.type];if(!f)return{error:'unknown action',state,events:[]};
+ const err=f(action);if(typeof err==='string'&&err&&!['cash'].includes(err)){}storyCheck();checkAch();const r=finish(now);return{...r,error:typeof err==='string'?err:undefined}}
+
+/** Advance real time (campus phase). mode 'predict' is for client-side display only: no raids, events or randomness. */
+export function advance(state:GameState,now:number,mode:'live'|'predict'='live',mutate=false){bind(mutate?state:clone(state));if(mode==='predict')QUIET=true;advanceNow(now,mode);if(mode!=='predict'){storyCheck();checkAch()}const r=finish(now);QUIET=false;return r}
+
+/** Daily streak bonus, decided by the server from the player's profile. */
+export function grantDaily(state:GameState,n:number,now:number){bind(clone(state));if(S.phase!=='garage'&&S.phase!=='hq')return finish(now);
+ S.streak=n;const bonus=Math.round(Math.max(50000,mrr()*.3)*Math.min(n,7));S.cash+=bonus;S.hype=clamp(S.hype+5);log(`Daily stand-up, day ${n} streak: +${money(bonus)}.`,'good');if(!M)M={k:'daily',n,bonus};return finish(now)}
+
+/** What the AI game master needs to know. */
+export function aiContext(state:GameState){bind(state);return{ctx:ctx(),limits:LIM(),recent:(S.aiT||[]).slice(-6),today:today(),gmRules:GM,fxRule:FXRULE(LIM())}}
+
+/** Apply a Claude-written event (already validated with cleanCard), or fall back when the call failed. */
+export function applyAiCard(state:GameState,raw:any,kind:'card'|'event',now:number){bind(clone(state));const c=raw?cleanCard(raw):null;
+ if(c){(S.aiT=S.aiT||[]).push(c.title);if(S.aiT.length>12)S.aiT.shift()}
+ if(kind==='card'){if(S.card==='ai_wait'){if(c){S.aiCard=c;S.card='ai'}else S.card=scriptedCard()}}
+ else{S.aiBusy=0;if(c&&S.phase==='hq'){if(!M)M={k:'event',e:c};else S.pendingEv=c}}
+ return finish(now)}
+
+/** The situation a custom move responds to, or null if there is none. */
+export function moveTarget(state:GameState){bind(state);if(S.phase==='garage'&&!S.out&&S.card!=='ai_wait'){const c=cardById(S.card);return c?{where:'card',title:c.title,text:c.text}:null}
+ if(S.phase==='hq'&&M&&M.k==='event'&&!M.e.c.some(x=>x.sell))return{where:'event',title:M.e.title,text:M.e.text};return null}
+
+/** Apply Claude's judgement of a custom move. */
+export function applyAiMove(state:GameState,move:string,res:{t:string;fx:any;verdict:string},now:number){bind(clone(state));const fx=cleanFx(res.fx),verdict=VERD[res.verdict]?res.verdict:'mixed',t=str(res.t,260),mv=str(move,200);
+ if(S.phase==='garage'&&!S.out){const card=cardById(S.card);if(card){if(card.id==='cofounder')S.flags.priya='declined';S.custom=(S.custom||0)+1;finishMonth(card,mv,{t,fx,luck:VERD[verdict],verdict})}}
+ else if(S.phase==='hq'&&M&&M.k==='event'){const e=M.e;let r={t,fx,luck:VERD[verdict]};if(e.covid)r=covidFx(r);S.custom=(S.custom||0)+1;apply(r.fx||{});remember(e.title,mv,r.t);log(`${e.title}: ${r.t}`,verdict==='bad'?'bad':'good');snd(verdict==='bad'?'bad':'ok');M={k:'evout',r}}
+ storyCheck();checkAch();return finish(now)}
+
+/** Remove server secrets (the random seed) before sending state to the browser. */
+export function publicState(state:GameState){const {seed,...rest}=state;return rest}
+
+/** An empty state for the start screen. */
+export function introState(){return fresh()}
+
+/** Read-only helpers for the client UI: call bindView(state) first. */
+export function bindView(state:GameState){S=state;M=state.pending||null}
+export {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,
+ RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
+ mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,
+ cleanCard,cleanFx,str,CUR_Y,CUR_M,eraIdx,CAST as cast};

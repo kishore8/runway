@@ -1,0 +1,46 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { randomInt } from 'node:crypto';
+import { requireUser } from '@/lib/supabase/server';
+import { loadActive, createGame, refresh, forClient, touchDaily, saveGame } from '@/lib/game/store';
+import { newGame, grantDaily, SECTORS, CITIES, CUR_Y } from '@/lib/engine/core';
+import { aiEnabled } from '@/lib/ai/gm';
+
+export const dynamic = 'force-dynamic';
+
+/** Load the player's active company, brought up to the present moment. */
+export async function GET() {
+  const user = await requireUser();
+  if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  const row = await loadActive(user.id);
+  if (!row) return NextResponse.json({ state: null, aiAvailable: aiEnabled() });
+  const { state, events } = await refresh(user.id, row, Date.now());
+  return NextResponse.json({ state: forClient(state), events, aiAvailable: aiEnabled() });
+}
+
+const NewGame = z.object({
+  name: z.string().trim().min(1).max(20),
+  co: z.string().trim().max(24).default(''),
+  city: z.enum(CITIES.slice(0, 6) as [string, ...string[]]),
+  sector: z.enum(SECTORS.map((s: any) => s.id) as [string, ...string[]]),
+  year: z.number().int().min(2017).max(CUR_Y),
+  demo: z.boolean().default(false),
+  aiOn: z.boolean().default(true),
+});
+
+/** Start a new company (replaces any active one). */
+export async function POST(req: Request) {
+  const user = await requireUser();
+  if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  const body = NewGame.safeParse(await req.json().catch(() => null));
+  if (!body.success) return NextResponse.json({ error: 'invalid new game' }, { status: 400 });
+  const now = Date.now();
+  let { state, events } = newGame({ ...body.data, seed: randomInt(1, 2 ** 31 - 1), now });
+  const row = await createGame(user.id, state);
+  const streak = await touchDaily(user.id);
+  if (streak) {
+    state = grantDaily(state, streak, now).state;
+    await saveGame(row, state);
+  }
+  return NextResponse.json({ state: forClient(state), events, aiAvailable: aiEnabled() });
+}
