@@ -16,7 +16,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import * as E from '@/lib/engine/core';
 import { initAds, adsOn, rewarded, interstitial } from '@/lib/client/ads';
 
-const {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,TAXR,DISC,VERD,cast,
+const {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,TAXR,DISC,VERD,cast,nm,castName,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy:busyB,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,
  str,CUR_Y,CUR_M,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,cityOf,parcelOf,plotOpen,parcels,landOwned,landCost,ringOf,PLOT}=E;
@@ -553,7 +553,7 @@ function cityBadge(){const c=vcity(),th=CTHF(c);return `<div class="cbadge" styl
 function hudHTML(){const ph=S.phase;
  if(ph==='intro')return `<div class="hero"><h1>Runway</h1><p>Laid off on Monday. Founder by Friday.</p></div>`;
  if(ph==='over')return '';
- const chp=chapter(),vc=ph==='hq'?vcity():S.city,vp=CITYP[vc]||{};return `${cityBadge()}${chp?`<span class="pill gold">Ch ${(S.ch||0)+1}: ${esc(chp.goal)}</span>`:''}<span class="pill">${esc(vc)}${vp.st?', '+esc(vp.st):''}${ph==='hq'?(vc===S.city?' · HQ':' · branch'):''}</span><span class="pill">${esc(today())}</span><span class="pill">Founded ${esc(dstr(0))}</span>${ph==='hq'?`<span class="pill">Trophies ${S.trophies}</span>`:''}`}
+ const chp=chapter(),vc=ph==='hq'?vcity():S.city,vp=CITYP[vc]||{};return `${cityBadge()}${chp?`<span class="pill gold">Ch ${(S.ch||0)+1}: ${esc(nm(chp.goal))}</span>`:''}<span class="pill">${esc(vc)}${vp.st?', '+esc(vp.st):''}${ph==='hq'?(vc===S.city?' · HQ':' · branch'):''}</span><span class="pill">${esc(today())}</span><span class="pill">Founded ${esc(dstr(0))}</span>${ph==='hq'?`<span class="pill">Trophies ${S.trophies}</span>`:''}`}
 function cardPanel(){const o=S.out;
  if(S.card==='ai_wait')return `<div class="panel"><span class="tag pend">The game master is writing</span><h2 style="margin-top:6px">Something is brewing…</h2><p class="muted">This month's event is being written from your company's situation, your city and your past decisions.</p><div class="dots"><i></i><i></i><i></i></div></div>`;
  if(S.mv)return `<div class="panel"><span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(S.mv)}"</p><div class="dots"><i></i><i></i><i></i></div></div>`;
@@ -827,7 +827,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
   h=`<h2>The Founder's Playbook</h2><p>How to set up a ${esc(/^[A-Z]{2,}/.test(sec().name)?sec().name:sec().name.toLowerCase())} business in India, in the order most founders do it. Tap any step to see the portal, the documents and the cost.</p>
   ${groups.map(g=>{const rs=REGS.filter(r=>r.stage===g&&rel(r));return rs.length?`<h3 class="pbh">${esc(g)}</h3><div class="clist">${rs.map(r=>{const[t,c]=regStatus(r);return `<button class="citem ${c}" data-act="reg" data-v="${r.id}"><b>${esc(r.name)}</b><span>${esc(t)}</span></button>`}).join('')}</div>`:''}).join('')}
   ${REGS.some(r=>!rel(r))?`<p class="muted" style="margin-top:12px">Not needed for your business: ${REGS.filter(r=>!rel(r)).map(r=>esc(r.name)).join(', ')}.</p>`:''}
-  <p class="muted">${DISC}</p><button class="btn alt" data-act="close">Close</button>`}
+  ${(S.album||[]).length?`<h3 class="pbh">Founder's album</h3><div class="album">${S.album.slice().reverse().map(a=>`<div class="alb"><span class="albi">📸</span><b>${esc(nm(a.t))}</b><span class="muted">${esc(dstr(a.mi))}</span></div>`).join('')}</div>`:''}<p class="muted">${DISC}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='reg'){const r=RG(M.id),[t,c]=regStatus(r),miss=(r.req||[]).filter(x=>!done(x)),cost=regCost(r),inc=r.id==='incorp';
   h=`<span class="tag ${c}">${esc(t)}</span><h2 style="margin-top:6px">${esc(r.name)}</h2>
   <dl class="reg"><dt>What it is</dt><dd>${esc(r.what)}</dd><dt>When you need it</dt><dd>${esc(r.when)}</dd><dt>Where to apply</dt><dd>${esc(r.where)}</dd>
@@ -843,7 +843,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
  else if(M.k==='cityp'){const pc=S.phase==='hq'?vcity():S.city;h=`<h2>${esc(pc)} profile</h2>${cityInfoHTML(pc)}<p class="muted">Simplified game multipliers based on each city's general reputation, not measured data.${pc!==S.city?' Your costs and customer spend follow your HQ city.':''}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='daily')h=`<h2>Daily stand-up</h2><p style="font-size:17px">Day ${M.n} streak. The team is fired up: <b>+${money(M.bonus)}</b> and +5 hype.</p><p class="muted">Come back tomorrow to grow the streak. The bonus grows for 7 days.</p><button class="btn" data-act="close">Let's go</button>`;
  else if(M.k==='badges')h=`<h2>Badges</h2><p class="muted">${(S.ach||[]).length} of ${ACH.length} earned this run.</p>${badgesHTML(true)}<button class="btn alt" style="margin-top:12px" data-act="close">Close</button>`;
- else if(M.k==='scene'){const ln=M.lines||[];h=`${M.title?`<span class="muted">${esc(M.title)}</span>`:''}<div class="dlg">${ln.map(([w,t])=>{const c=cast[w]||cast.you;return `<div class="line ${w==='you'?'me':''}"><span class="av" style="background:${c.c}">${esc((w==='you'?(S.name||'You'):c.n).slice(0,1))}</span><div><b>${esc(w==='you'?(S.name||'You'):c.n)}</b>${w==='you'?'':` <span class="muted">${esc(c.r)}</span>`}<p>${esc(t)}</p></div></div>`}).join('')}</div>
+ else if(M.k==='scene'){const ln=M.lines||[];h=`${M.title?`<span class="muted">${esc(M.title)}</span>`:''}<div class="dlg">${ln.map(([w,t])=>{const c=cast[w]||cast.you;return `<div class="line ${w==='you'?'me':''}"><span class="av">${faceSVG(w,44)}</span><div><b>${esc(w==='you'?(S.name||'You'):castName(S,w))}</b>${w==='you'?'':` <span class="muted">${esc(c.r)}</span>`}<p>${esc(t)}</p></div></div>`}).join('')}</div>
   ${M.choices?`<div class="choices">${M.choices.map((c,i)=>`<button class="btn ${i?'alt':''}" data-act="scene" data-v="${i}">${esc(c.l)}</button>`).join('')}</div>`:`<button class="btn" data-act="close">Continue</button>`}`}
  else if(M.k==='land')h=landHTML();
  else if(M.k==='deck')h=deckHTML(M);
@@ -864,9 +864,29 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
 
 /* ---------- talking to the server ---------- */
 function setState(x){S=x;E.bindView(S)}
+
+/* ---------- faces, cameos and celebrations ---------- */
+const hsh=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
+const SKIN=['#f1c9a5','#e0ac82','#c98c5e','#a86b44','#8a5233'],HAIR=['#1a1410','#2b1b12','#3d2a1c','#5b3a22','#8a8a8a'];
+function faceSVG(id,sz=48){const c=cast[id]||cast.you,nmv=id==='you'?(S&&S.name||'You'):castName(S,id),h=hsh(id+nmv),sk=SKIN[h%5],hr=HAIR[(h>>>3)%5],fem=['priya','meera','lakshmi','amma','journalist','hr','intern'].includes(id)||(id==='you'&&false);
+ const hairBack=fem?`<path d="M14 40 Q10 14 32 12 Q54 14 50 40 L50 52 L14 52Z" fill="${hr}"/>`:'';
+ const hairTop=fem?`<path d="M17 30 Q18 14 32 14 Q46 14 47 30 Q40 20 32 20 Q24 20 17 30Z" fill="${hr}"/>`:`<path d="M17 28 Q17 12 32 12 Q47 12 47 28 Q42 19 32 19 Q22 19 17 28Z" fill="${hr}"/>`;
+ const extra=id==='amma'||id==='lakshmi'?`<circle cx="32" cy="22" r="2.2" fill="#d94a3c"/>`:id==='rohan'||id==='meera'||id==='vikram'?`<g fill="none" stroke="#222" stroke-width="1.6"><rect x="21" y="29" width="9" height="7" rx="3"/><rect x="34" y="29" width="9" height="7" rx="3"/><path d="M30 32h4"/></g>`:id==='kabir'?`<path d="M24 45 Q32 50 40 45 Q32 47 24 45Z" fill="${hr}"/>`:id==='rider'||id==='intern'?`<path d="M16 24 Q32 6 48 24 Z" fill="${c.c}"/>`:'';
+ return `<svg class="face" width="${sz}" height="${sz}" viewBox="0 0 64 64"><rect width="64" height="64" fill="${c.c}"/>${hairBack}<path d="M8 64 Q10 48 32 48 Q54 48 56 64Z" fill="rgba(0,0,0,.28)"/><rect x="28" y="42" width="8" height="8" fill="${sk}"/><ellipse cx="32" cy="32" rx="14" ry="16" fill="${sk}"/>${hairTop}<circle cx="26" cy="33" r="1.8" fill="#222"/><circle cx="38" cy="33" r="1.8" fill="#222"/><path d="M26 40 Q32 45 38 40" stroke="#7a2f2f" stroke-width="2" fill="none" stroke-linecap="round"/>${extra}</svg>`}
+let cmQ=[],cmBusy=false;
+function showCameo(e){cmQ.push(e);if(!cmBusy)nextCameo()}
+function nextCameo(){const e=cmQ.shift();if(!e){cmBusy=false;return}cmBusy=true;let el=$('#cameo');if(!el){el=document.createElement('div');el.id='cameo';document.body.appendChild(el)}
+ const c=cast[e.who]||cast.you;el.innerHTML=`<div class="cm"><div class="cmf">${faceSVG(e.who,56)}</div><div><b>${esc(e.name||c.n)}</b> <span class="muted">${esc(c.r)}</span><p>${esc(e.line)}</p></div></div>`;
+ el.classList.add('on');snd('click');clearTimeout(el._t);el._t=setTimeout(()=>{el.classList.remove('on');setTimeout(nextCameo,450)},5200)}
+function celebrate(e){let el=$('#celeb');if(!el){el=document.createElement('div');el.id='celeb';document.body.appendChild(el)}
+ el.innerHTML=`<canvas></canvas><div class="cbn"><div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub||'')}</div></div>`;el.classList.add('on');
+ const cv=el.querySelector('canvas'),w=cv.width=innerWidth,h=cv.height=innerHeight,g=cv.getContext('2d'),cols=['#ffc928','#ff6b6b','#4f8ff7','#3fbf8f','#b06cf0','#ff9f1a'];
+ const P=Array.from({length:150},(_,i)=>({x:Math.random()*w,y:-20-Math.random()*h*.6,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,r:Math.random()*6,s:4+Math.random()*7,c:cols[i%cols.length],a:Math.random()*6}));
+ let t0=performance.now();(function f(t){const el2=$('#celeb');if(!el2||t-t0>3600){if(el2)el2.classList.remove('on');return}g.clearRect(0,0,w,h);P.forEach(p=>{p.x+=p.vx+Math.sin(p.a+=.06);p.y+=p.vy;p.r+=.12;g.save();g.translate(p.x,p.y);g.rotate(p.r);g.fillStyle=p.c;g.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);g.restore()});requestAnimationFrame(f)})(t0);
+ setTimeout(()=>{const x=$('#celeb');if(x)x.classList.remove('on')},3800)}
 function play(evs){(evs||[]).forEach(e=>{
  if(e.t==='toast')toast(e.m);else if(e.t==='snd')snd(e.k);else if(e.t==='confetti'){if(!e.c||e.c===vcity())confetti(e.x,e.z,e.n)}else if(e.t==='raid'){if(!e.c||e.c===vcity())raidFx(e.ok,e.name)}
- else if(e.t==='badge'){toast(`Badge unlocked: ${e.n}`);snd('win');confetti(0,0,60)}else if(e.t==='chapter'){toast(`Chapter ${e.n}: ${e.title}`);snd('win')}
+ else if(e.t==='cameo')showCameo(e);else if(e.t==='celebrate'){celebrate(e);snd('win')}else if(e.t==='badge'){toast(`Badge unlocked: ${e.n}`);snd('win');confetti(0,0,60)}else if(e.t==='chapter'){toast(`Chapter ${e.n}: ${e.title}`);snd('win')}
  else if(e.t==='away')toast(`While you were away: ${e.cash>=0?'+':''}${money(e.cash)}`);else if(e.t==='ended'){snd(e.kind==='ipo'||e.kind==='acq'?'win':'bad');if(e.kind==='ipo'||e.kind==='acq')confetti(0,0,200)}})}
 async function api(path,body){
  try{const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
@@ -946,7 +966,7 @@ async function startGame(demo){if(inflight)return;const yr=+(($('#yr')||{}).valu
  inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){setState(j.state);play(j.events);snd('ok')}}finally{inflight=false;render()}}
 
 /* ---------- mount ---------- */
-export function mountGame(root,opts={}){CFG=opts||{};initAds(CFG.adsMode||'off',CFG.adClient);
+export function mountGame(root,opts={}){CFG=opts||{};if(typeof window!=='undefined'&&location.pathname.startsWith('/dev'))window.__rw={play,faceSVG};initAds(CFG.adsMode||'off',CFG.adClient);
  root.innerHTML='<header class="bar" id="bar"></header><main class="wrap" id="app"></main><div class="modal" id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div><div class="toast" id="toast" role="status"></div>';
  setState(E.introState());
  const onClick=e=>{const gl=e.target.closest&&e.target.closest('[data-gl]');if(gl&&!gl.closest('[data-act]')){e.stopPropagation();snd('click');return A.gloss(gl.dataset.gl)}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.stopPropagation();const f=A[b.dataset.act];if(f){if(b.dataset.act!=='mute')snd('click');f(b.dataset.v)}};

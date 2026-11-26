@@ -455,7 +455,7 @@ const gstR=()=>(GSTR[S.sector]||[18])[0]/100;
 const opsCut=()=>Math.max(.55,1-.03*st('ops')-.02*sum('wh'));
 const opsCost=()=>Math.round(mrr()*.1*cityMul('ops')*opsCut())+lev().budget;
 function fyOf(i){const t=(S.sm||0)+i,y=(S.sy||CUR_Y)+Math.floor(t/12),mo=((t%12)+12)%12,st=mo>=3?y:y-1;return `FY ${st}-${String((st+1)%100).padStart(2,'0')}`}
-function closeMonth(rev,sal,ops){const f=S.fin,c=f.cur,i=S.mi-1;rev=Math.round(rev);sal=Math.round(sal);ops=Math.round(ops);
+function closeMonth(rev,sal,ops){if(rev-sal-ops>0&&S.phase==='hq'){S.msd=S.msd||{};if(!S.msd.prof){S.msd.prof=1;cameo('profit');S.album=S.album||[];S.album.push({id:'prof',t:'First profitable month',mi:S.mi,sy:S.sy,sm:S.sm})}}const f=S.fin,c=f.cur,i=S.mi-1;rev=Math.round(rev);sal=Math.round(sal);ops=Math.round(ops);
  const other=Math.round(S.cash-c.start-c.raised-(rev-sal-ops)),mk=Math.min(ops,Math.round(c.mk||0)),base=ops-mk,inf=Math.round(base*.5),off=Math.round(base*.3),adm=base-inf-off,pr=S.phase==='hq'?Object.keys(ROLES).reduce((o,r)=>{const v=Math.round(st(r)*ROLES[r].sal*cityMul('sal'));if(v)o[r]=v;return o},{}):null,rec={m:dstr(i),fy:fyOf(i),rev,sal,ops,mk,inf,off,adm,pr,heads:S.phase==='hq'?heads():S.team+1,users:S.users,other,ebitda:rev-sal-ops,pbt:rev-sal-ops+other,tax:0,gst:Math.round(rev*gstR())};
  const fy=f.fys[rec.fy]||(f.fys[rec.fy]={rev:0,pbt:0,tax:0,gst:0,months:0});fy.rev+=rev;fy.sal=(fy.sal||0)+sal;fy.mk=(fy.mk||0)+mk;fy.inf=(fy.inf||0)+inf;fy.off=(fy.off||0)+off;fy.adm=(fy.adm||0)+adm;fy.pbt+=rec.pbt;fy.gst+=rec.gst;fy.months++;
  if((((S.sm||0)+i)%12+12)%12===2){let tx=fy.pbt;if(tx<=0){f.loss+=-tx;tx=0}else{const so=Math.min(f.loss,tx);f.loss-=so;tx-=so}
@@ -558,7 +558,7 @@ function attack(k){const r=M.rv[k];if(S.cash<r.cost)return toast('Not enough cas
 function cityOpts(){const n=S.cities.length;return CITIES.filter(c=>!S.cities.includes(c)).slice(0,4).map((c,j)=>{const p=CITYP[c]||{tier:2,size:.6},t1=p.tier===1,vern=S.vern&&!/^Hindi$/.test(p.lang||'');return{n:c,st:p.st,lang:p.lang,tier:p.tier,cost:Math.round(1500000*1.6**(n-1)*(t1?1:.6)),gain:Math.round(900*1.35**(n-1)*(p.size||.6)*(vern?1.2:1)),diff:Math.round((10+n*9)*(t1?1.15:.75)),vern}})}
 function expand(k){const r=M.rv[k];if(S.cash<r.cost)return toast('Not enough cash');S.cash-=r.cost;S.cd=S.clock+25;const a=attackP(),p=Math.min(.9,Math.max(.3,a/(a+r.diff)));
  if(rng()<p){S.cities.push(r.n);S.land[r.n]=[];S.b.push({t:'hq',lvl:1,i:(S.cities.length-1)*PLOT+44,s:0,up:0});stat('city');news('city',`${S.co} launched in ${r.n}`);const gain=Math.max(0,Math.min(r.gain+Math.round(S.users*.05),cap()-S.users));S.users+=gain;S.hype=clamp(S.hype+6);
-  snd('win');confetti(0,0,80);log(`${S.co} is now live in ${r.n}. +${fmt(gain)} ${U()}. A branch office opened there.`,'good');M={k:'evout',r:{t:`Launched in ${r.n}! +${fmt(gain)} ${U()}. Your branch office there is ready: travel to it from the city map to build it out.`,fx:{},city:r.n}}}
+  cameo('city');snd('win');confetti(0,0,80);log(`${S.co} is now live in ${r.n}. +${fmt(gain)} ${U()}. A branch office opened there.`,'good');M={k:'evout',r:{t:`Launched in ${r.n}! +${fmt(gain)} ${U()}. Your branch office there is ready: travel to it from the city map to build it out.`,fx:{},city:r.n}}}
  else{S.morale=clamp(S.morale-6);log(`The ${r.n} launch flopped. Local rivals were stronger.`,'bad');M={k:'evout',r:{t:`The ${r.n} launch flopped. More marketers and Marketing Towers would help.`,fx:{}}}}
  save();render()}
 function buyLand(c,p){const cost=landCost(c,p);if(S.cash<cost){toast('Not enough cash');return 'cash'}S.cash-=cost;(S.land[c]=S.land[c]||[]).push(p);stat('land');log(`Bought a new plot of land in ${c} for ${money(cost)}.`,'good');toast(`New land in ${c}: build on it now`);snd('build');save();render()}
@@ -613,7 +613,7 @@ function takeTerm(p){const g=M.g,v=M.val;
  if(g.ipo){S.cash+=Math.round(v*p/100);S.fin.cur.raised+=Math.round(v*p/100);if(S.cap){dilute(p/100);S.cap.forEach(x=>{if(x.kind==='inv')x.liq=0});S.cap.push({n:'Public shareholders',p,kind:'public'});syncOwn()}else S.own=Math.round(S.own*(1-p/100)*10)/10;S.pop=Math.round(-12+rng()*80);S.mcap=Math.round(v*(1+S.pop/100));S.goal++;return goPublic()}
  const raise=Math.round(v*p/(100-p));S.cash+=raise;S.fin.cur.raised+=raise;S.own=Math.round(S.own*(1-p/100)*10)/10;S.goal++;S.hype=clamp(S.hype+10);S.val=v;
  log(`${g.n} closed: raised ${money(raise)} at a ${money(v)} valuation. You own ${S.own}%.`,'good');if(v>=UNICORN&&!S.uni){S.uni=1;log(`${S.co} is a unicorn!`,'good')}
- stat('round');news('round',`${S.co} (${sec().name}, ${S.city}) raised ${money(raise)} in a ${g.n}`);if(v>=UNICORN&&S.uni===1){S.uni=2;news('unicorn',`${S.co} from ${S.city} is now a unicorn`)}M={k:'goal',g,raise,v};snd('win');save();render();confetti(0,0,160)}
+ stat('round');news('round',`${S.co} (${sec().name}, ${S.city}) raised ${money(raise)} in a ${g.n}`);if(v>=UNICORN&&S.uni===1){S.uni=2;news('unicorn',`${S.co} from ${S.city} is now a unicorn`)}cameo('raise');M={k:'goal',g,raise,v};snd('win');save();render();confetti(0,0,160)}
 /* ---------- fundraising: a real journey ---------- */
 const INV=[
  {id:'kaveri',n:'Kaveri Angels',t:'angel',r:[0],likes:'team',d:'An angel network of ex-founders. Small cheques, quick decisions, no board seat.'},
@@ -854,7 +854,8 @@ const CAST={
  lakshmi:{n:'Lakshmi Aunty',r:'Family CA',c:'#3fbf8f'},
  meera:{n:'Meera Iyer',r:'Angel investor',c:'#ff9f1a'},
  kabir:{n:'Kabir Malhotra',r:'Founder, Fatafat',c:'#b8322e'},
- rohan:{n:'Rohan Bhatia',r:'Partner, Neelgiri Capital',c:'#1abc9c'}};
+ rohan:{n:'Rohan Bhatia',r:'Partner, Neelgiri Capital',c:'#1abc9c'},
+ rider:{n:'Ramesh',r:'Delivery rider',c:'#f0803c'},intern:{n:'Tanvi',r:'Your intern',c:'#8a6cf0'},journalist:{n:'Farah',r:'Business reporter',c:'#d94f7a'},customer:{n:'A customer',r:'Early user',c:'#2fb5c9'},hr:{n:'Sunita',r:'HR manager',c:'#e8a23a'}};
 const FIRST={qcom:'A hostel in your lane ordered milk and noodles at 1 am. You delivered in 9 minutes.',upi:'Your uncle\'s medical shop took its first payment through your app, and the speaker announced it loudly.',
  saas:'A tiles dealer filed his GST from your software and called to say thank you.',edtech:'A girl from a small town finished your first mock test at 2 am and emailed a question.',
  food:'Aunty\'s rajma chawal sold out in forty minutes on day one.',razor:'Your father ordered a pack and admitted, grudgingly, that it was a better shave.',
@@ -931,6 +932,57 @@ function epilogue(){const f=S.flags||{},L=[];
 
 /* ---------- engine API ---------- */
 function checkAch(){if(S.phase==='intro')return;S.ach=S.ach||[];ACH.forEach(a=>{let ok=false;try{ok=a.chk()}catch(e){}if(ok&&!S.ach.includes(a.id)){S.ach.push(a.id);S.hype=clamp(S.hype+4);log(`Badge unlocked: ${a.n}.`,'good');emit({t:'badge',id:a.id,n:a.n})}})}
+/* ---------- per-game cast, cameos and celebrations ---------- */
+const POOL={
+ s:{f:['Ananya','Kavya','Divya','Lavanya','Meenakshi','Swathi','Anjali','Revathi'],m:['Arjun','Karthik','Vignesh','Harish','Sudhir','Naveen','Pranav','Ashwin'],l:['Nair','Iyer','Menon','Reddy','Rao','Pillai','Krishnan','Shetty']},
+ n:{f:['Simran','Harleen','Ishita','Tanya','Aarushi','Muskan','Nisha','Riya'],m:['Aman','Gurpreet','Vikrant','Mohit','Karan','Tarun','Yash','Shubham'],l:['Sharma','Gill','Kapoor','Khanna','Singh','Verma','Chopra','Tandon']},
+ w:{f:['Pooja','Shruti','Mansi','Aditi','Neha','Dhara','Kruti','Sakshi'],m:['Rahul','Jay','Siddharth','Chirag','Nikhil','Hardik','Omkar','Rushabh'],l:['Patel','Joshi','Desai','Kulkarni','Shah','Mehta','Deshmukh','Naik']},
+ e:{f:['Tanushree','Rituparna','Sreya','Mitali','Debjani','Anwesha','Sohini','Ipsita'],m:['Soumya','Arnab','Debashish','Subhajit','Anirban','Rajib','Sayan','Tuhin'],l:['Das','Bose','Sen','Banerjee','Mukherjee','Ghosh','Dutta','Mishra']}};
+const REGION={Bengaluru:'s',Chennai:'s',Hyderabad:'s',Kochi:'s',Coimbatore:'s',Delhi:'n',Gurugram:'n',Chandigarh:'n',Lucknow:'n',Noida:'n',Jaipur:'n',Mumbai:'w',Pune:'w',Ahmedabad:'w',Indore:'w',Kolkata:'e',Bhubaneswar:'e'};
+const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
+function makeCast(){const h0=hash(`${S.name}|${S.co}|${S.city}`),reg=REGION[S.city]||'s',keys=['s','n','w','e'];let k=0;const used={};
+ const pick=(g,id)=>{const h=hash(id+h0),r=(h%10<7)?reg:keys[(h>>>4)%4],P=POOL[r],P2=POOL[keys[(h>>>8)%4]];let f=P[g][(h>>>12)%8],n=0;while(used[f]&&n++<20)f=P[g][((h>>>12)+n)%8];used[f]=1;return `${f} ${P2.l[(h>>>16)%8]}`};
+ return{priya:pick('f','priya'),meera:pick('f','meera'),kabir:pick('m','kabir'),rohan:pick('m','rohan'),lakshmi:pick('f','lakshmi').split(' ')[0],amma:['Amma','Maa','Mummy','Ma'][(h0>>>5)%4]}}
+function ensureCast(){if(S.cast||!S.name)return;S.cast=makeCast()}
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function nameMap(str){if(typeof str!=='string'||!S.cast)return str;const c=S.cast;let o=str;
+ const sw=(a,b)=>{if(a!==b)o=o.replace(new RegExp('\\b'+reEsc(a)+'\\b','g'),b)};
+ sw('Priya Nair',c.priya);sw('Meera Iyer',c.meera);sw('Kabir Malhotra',c.kabir);sw('Rohan Bhatia',c.rohan);
+ sw('Priya',c.priya.split(' ')[0]);sw('Meera',c.meera.split(' ')[0]);sw('Kabir',c.kabir.split(' ')[0]);sw('Rohan',c.rohan.split(' ')[0]);sw('Lakshmi',c.lakshmi);sw('Amma',c.amma);return o}
+function deepNames(v,d=0){if(d>6||v==null)return v;if(typeof v==='string')return nameMap(v);if(Array.isArray(v)){for(let i=0;i<v.length;i++)v[i]=deepNames(v[i],d+1);return v}
+ if(typeof v==='object'){for(const k in v)if(k!=='who'&&k!=='id')v[k]=deepNames(v[k],d+1);return v}return v}
+const nameOf=id=>{const c=S.cast;return c&&c[id]?(id==='lakshmi'?c[id]+' Aunty':c[id]):(CAST[id]?CAST[id].n:id)};
+/* Cameos: a face pops up with one line. Never touches the seeded rng, so outcomes stay identical. */
+const CAMEO={
+ first:[['amma','Beta, I saw the first customer on your dashboard. Eat something first, then celebrate.'],['lakshmi','First revenue! Keep the invoice. Your CA will want it.'],['rider','Sir, the first order has gone out. The whole hub is cheering.']],
+ hundred:[['intern','Boss, 100 customers! I made a banner. It is slightly crooked.'],['amma','I told the whole family. Now everyone wants a discount.'],['customer','Honestly? I came for the offer and stayed for the product.']],
+ thousand:[['journalist','A short piece on you is going out tomorrow. Smile for the photo.'],['rohan','1,000 customers is the number I look for. Send me your numbers.'],['priya','1,000! Remember when we could name every user?']],
+ tenk:[['kabir','Ten thousand customers. Fine. I noticed. Do not let it go to your head.'],['meera','You are no longer a hobby. Time to think about your next round.'],['journalist','Founder, can I get a quote for our Startup Spotlight issue?']],
+ lakh:[['amma','Lakhs of people use your app. Your father showed the neighbour.'],['rohan','A lakh customers. My partners are asking about you.'],['kabir','I never thought I would say this, but well played.']],
+ hire:[['hr','Welcome email sent. The new joiner has already asked about the Wi-Fi password.'],['intern','New teammate! I will show them where the good chai is.']],
+ build:[['rider','New building! The street looks different already.'],['lakshmi','Another asset on the books. Depreciation, beta. Remember depreciation.']],
+ raise:[['meera','Congratulations on the round. Now do not burn it all on desks.'],['rohan','The cheque has cleared. Make me look smart.'],['amma','They gave you money? Just like that? Wear a clean shirt next time.']],
+ crisis:[['priya','Breathe. We have been through worse. What do you need first?'],['lakshmi','Stay calm, keep records, call me before you reply to anyone.'],['amma','Eat, sleep, then fix it. In that order.']],
+ city:[['journalist','A new city! The local paper wants to know your story.'],['rider','Riders here are already asking when we start.']],
+ profit:[['lakshmi','A profitable month! Do you know how rare that is? Frame the statement.'],['meera','Profit is the best answer to every investor question.']],
+ album:[['amma','Beta, I have framed this one. It is on the wall now.']]};
+const FACES=['you','vikram','priya','amma','lakshmi','meera','kabir','rohan','rider','intern','journalist','customer','hr'];
+function cameo(k,force){if(S.phase==='intro'||QUIET)return;let L=CAMEO[k];if(!L)return;if(S.flags.priya==='declined'||!S.flags.priya)L=L.filter(x=>x[0]!=='priya');if(!L.length)return;if(!force&&S.cmAt!=null&&S.mi-S.cmAt<1&&S.clock-(S.cmClk||0)<60)return;
+ S.cmN=(S.cmN||0)+1;const p=L[hash(k+S.cmN+(S.name||''))%L.length],who=p[0];
+ S.cmAt=S.mi;S.cmClk=S.clock;emit({t:'cameo',who,name:nameOf(who),line:nameMap(p[1]),k})}
+const MS=[[1,'first','Your first customer!'],[100,'hundred','100 customers!'],[1000,'thousand','1,000 customers!'],[10000,'tenk','10,000 customers!'],[100000,'lakh','1 lakh customers!'],[1000000,'lakh','10 lakh customers!']];
+function celebrate(k,title,sub,cm){emit({t:'celebrate',k,title,sub:sub||''});if(cm)cameo(cm,true);snd('win')}
+function cinema(){if(S.phase==='intro'||QUIET)return;S.msd=S.msd||{};
+ for(const[n,cm,t]of MS){const id='u'+n;if(S.users>=n&&!S.msd[id]){S.msd[id]=1;if(S.phase==='hq'||n>=100)celebrate('users',t,`${S.co} is growing`,cm)}}
+ const rv=arr();if(rv>=1e7&&!S.msd.a1c){S.msd.a1c=1;celebrate('arr','₹1 crore ARR!','You are a real business now','raise')}
+ if(rv>=1e8&&!S.msd.a10c){S.msd.a10c=1;celebrate('arr','₹10 crore ARR!','Investors are calling')}
+ if((S.team||0)>=10&&!S.msd.t10){S.msd.t10=1;celebrate('team','A team of 10!','Your first real office party')}
+ if(S.val>=UNICORN&&!S.msd.uni){S.msd.uni=1;celebrate('unicorn','UNICORN!','A billion-dollar company')}
+ // founder's album: remember the big moments
+ S.album=S.album||[];const add=(id,t)=>{if(!S.album.some(a=>a.id===id)){S.album.push({id,t,mi:S.mi,sy:S.sy,sm:S.sm});if(S.album.length>40)S.album.shift()}};
+ if(S.msd.u1)add('u1','First paying customer');if(S.msd.u100)add('u100','100 customers');if(S.msd.u1000)add('u1000','1,000 customers');if(S.msd.u10000)add('u10000','10,000 customers');
+ if(S.msd.a1c)add('a1c','₹1 crore ARR');if(S.msd.t10)add('t10','Team of 10');if(S.msd.uni)add('uni','Became a unicorn');
+ if(S.ch!=null&&S.ch>0)for(let i=1;i<=S.ch&&i<CHAPTERS.length;i++)add('ch'+i,'Chapter '+(i)+': '+CHAPTERS[i-1].title)}
 const streakN=()=>S.streak||0;
 const int=(v,lo,hi)=>{const n=Math.floor(Number(v));return Number.isFinite(n)&&n>=lo&&n<=hi?n:null};
 const INFO=['unlock','goal','evout','pitchfail','dd','daily','qres','listed','raided','deck'];
@@ -938,7 +990,7 @@ function collectAll(){let c=0,u=0;S.b.forEach(b=>{if(!b.lvl||b.up||!b.s)return;c
 const ACTIONS={
  choose:a=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder')S.flags.priya=i===0?'cofounder':'declined';return choose(i)},
  next:()=>{if(S.phase!=='garage'||!S.out)return 'not now';return nextMonth()},
- build:a=>{if(S.phase!=='hq')return 'not now';const i=int(a.i,0,PLOT*S.cities.length-1);if(i==null||S.b.some(b=>b.i===i)||!B[a.t]||a.t==='hq')return 'bad plot';if(!plotOpen(i)){toast('Buy this land first');return 'locked'}M={k:'build',i};const r=build(a.t);if(M&&M.k==='build')M=null;return r},
+ build:a=>{if(S.phase!=='hq')return 'not now';const i=int(a.i,0,PLOT*S.cities.length-1);if(i==null||S.b.some(b=>b.i===i)||!B[a.t]||a.t==='hq')return 'bad plot';if(!plotOpen(i)){toast('Buy this land first');return 'locked'}M={k:'build',i};const nb=S.b.length,r=build(a.t);if(S.b.length>nb)cameo('build');if(M&&M.k==='build')M=null;return r},
  upgrade:a=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null||!S.b.some(b=>b.i===i))return 'bad building';return upgrade(i)},
  collect:a=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null)return 'bad building';return collect(i)},
  collectAll:()=>{if(S.phase!=='hq')return 'not now';collectAll()},
@@ -951,7 +1003,7 @@ const ACTIONS={
  buyback:()=>{if(S.phase!=='hq'||!S.listed)return 'not now';return buyback()},
  retire:()=>{if(S.phase!=='hq'||!S.listed)return 'not now';S.mcap=mcapNow();return end('ipo')},
  land:a=>{if(S.phase!=='hq')return 'not now';const c=S.cities[int(a.k,0,S.cities.length-1)??-1],p=String(a.id||'');if(!c||!parcels(c).includes(p)||landOwned(c).includes(p))return 'bad land';return buyLand(c,p)},
- hire:a=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';return hire(a.r)},
+ hire:a=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';const e=hire(a.r);cameo('hire');return e},
  fire:a=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';return fire(a.r)},
  builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=S.builders===1?1600000:7200000;if(S.cash<c){toast('Not enough cash');return 'cash'}S.cash-=c;S.builders++;log('You hired another builder.','good')},
  pitch:()=>{if(S.phase!=='hq'||M)return 'not now';const g=GOALS[S.goal];if(g&&g.ipo)return pitchStart();return raiseStart()},
@@ -975,8 +1027,8 @@ function advanceNow(now,mode){if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.
  if(offline&&el>=60){const dc=Math.round(S.cash-c0);log(`While you were away (${Math.round(el/60)} min): ${dc>=0?'+':''}${money(dc)}.`,'good');emit({t:'away',mins:Math.round(el/60),cash:dc})}}
 function migrate(){if(S.gv===2)return;(S.b||[]).forEach(b=>{const r=Math.floor(b.i/6),c=b.i%6;b.i=(r+2)*GW+c+2});S.land=S.land||{};S.style=S.style||{risk:0,safe:0};S.stats=S.stats||{};
  if(S.phase==='hq'||S.phase==='over')(S.cities||[]).slice(1).forEach((c,j)=>{S.land[c]=S.land[c]||[];if(!S.b.some(b=>b.t==='hq'&&Math.floor(b.i/PLOT)===j+1))S.b.push({t:'hq',lvl:1,i:(j+1)*PLOT+44,s:0,up:0})});S.gv=2}
-function bind(state){S=state;M=S.pending||null;EV=[];QUIET=false;migrate()}
-function finish(now){if(!M)nextScene();S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
+function bind(state){S=state;M=S.pending||null;EV=[];QUIET=false;migrate();ensureCast()}
+function finish(now){if(!M)nextScene();ensureCast();if(S.cast){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 export type GameState=any;
@@ -999,10 +1051,10 @@ export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
 /** Apply one player action. Server-authoritative: always call this on the server with the stored state. */
 export function act(state:GameState,action:{type:string;[k:string]:any},now:number){bind(clone(state));advanceNow(now,'live');
  const f=(ACTIONS as any)[action.type];if(!f)return{error:'unknown action',state,events:[]};
- const err=f(action);if(typeof err==='string'&&err&&!['cash'].includes(err)){}storyCheck();checkAch();const r=finish(now);return{...r,error:typeof err==='string'?err:undefined}}
+ const err=f(action);if(typeof err==='string'&&err&&!['cash'].includes(err)){}storyCheck();checkAch();cinema();const r=finish(now);return{...r,error:typeof err==='string'?err:undefined}}
 
 /** Advance real time (campus phase). mode 'predict' is for client-side display only: no raids, events or randomness. */
-export function advance(state:GameState,now:number,mode:'live'|'predict'='live',mutate=false){bind(mutate?state:clone(state));if(mode==='predict')QUIET=true;advanceNow(now,mode);if(mode!=='predict'){storyCheck();checkAch()}const r=finish(now);QUIET=false;return r}
+export function advance(state:GameState,now:number,mode:'live'|'predict'='live',mutate=false){bind(mutate?state:clone(state));if(mode==='predict')QUIET=true;advanceNow(now,mode);if(mode!=='predict'){storyCheck();checkAch();cinema()}const r=finish(now);QUIET=false;return r}
 
 /** Daily streak bonus, decided by the server from the player's profile. */
 export function grantDaily(state:GameState,n:number,now:number){bind(clone(state));if(S.phase!=='garage'&&S.phase!=='hq')return finish(now);
@@ -1026,7 +1078,7 @@ export function moveTarget(state:GameState){bind(state);if(S.phase==='garage'&&!
 export function applyAiMove(state:GameState,move:string,res:{t:string;fx:any;verdict:string},now:number){bind(clone(state));const fx=cleanFx(res.fx),verdict=VERD[res.verdict]?res.verdict:'mixed',t=str(res.t,260),mv=str(move,200);
  if(S.phase==='garage'&&!S.out){const card=cardById(S.card);if(card){if(card.id==='cofounder')S.flags.priya='declined';S.custom=(S.custom||0)+1;finishMonth(card,mv,{t,fx,luck:VERD[verdict],verdict})}}
  else if(S.phase==='hq'&&M&&M.k==='event'){const e=M.e;let r={t,fx,luck:VERD[verdict]};if(e.covid)r=covidFx(r);S.custom=(S.custom||0)+1;apply(r.fx||{});remember(e.title,mv,r.t);log(`${e.title}: ${r.t}`,verdict==='bad'?'bad':'good');snd(verdict==='bad'?'bad':'ok');M={k:'evout',r}}
- storyCheck();checkAch();return finish(now)}
+ storyCheck();checkAch();cinema();return finish(now)}
 
 /** Server-supplied context: how crowded the player's city and sector is, and their history across runs. */
 export function setContext(state:GameState,ctx:{mkt?:{same:number;city:number};pl?:{runs:number;best:string|null;streak:number}},now:number){bind(clone(state));
@@ -1063,7 +1115,7 @@ export function applyRaids(state:GameState,raids:{id:string;name:string;co:strin
  raids.slice(0,10).forEach(x=>{if(x.won){const l=Math.max(0,Math.min(x.loot||0,cap-lostCash));lostCash+=l;S.trophies=Math.max(0,S.trophies-6);list.push({id:x.id,co:str(x.co,24),name:str(x.name,24),won:true,loot:l})}
   else{S.trophies+=5;S.blocked=(S.blocked||0)+1;list.push({id:x.id,co:str(x.co,24),name:str(x.name,24),won:false,loot:0})}});
  S.cash-=lostCash;const hits=list.filter(x=>x.won).length;log(`While you were away, ${list.length} founder${list.length>1?'s':''} raided your campus. ${hits?`You lost ${money(lostCash)}.`:'Your defences held.'}`,hits?'bad':'good');
- const m={k:'raided',list,lost:lostCash};if(!M)M=m;else (S.sceneQ=S.sceneQ||[]).push(m);const r=finish(now);S.ts=ts;return r}
+ const m={k:'raided',list,lost:lostCash};cameo('crisis');if(!M)M=m;else (S.sceneQ=S.sceneQ||[]).push(m);const r=finish(now);S.ts=ts;return r}
 
 /** Remove server secrets (the random seed) before sending state to the browser. */
 export function publicState(state:GameState){const {seed,...rest}=state;return rest}
@@ -1072,7 +1124,9 @@ export function publicState(state:GameState){const {seed,...rest}=state;return r
 export function introState(){return fresh()}
 
 /** Read-only helpers for the client UI: call bindView(state) first. */
-export function bindView(state:GameState){S=state;M=state.pending||null}
+export function bindView(state:GameState){S=state;M=state.pending||null;ensureCast()}
+export const nm=(t:string)=>nameMap(t);
+export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'?c[id]+' Aunty':c[id]}
 export {INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,payout,capInit,LEVELS,PERKS,levelOf,repFor,mcapNow,PUB,PLOT,GW,cityOf,plotRC,ringOf,parcelOf,plotOpen,parcels,landOwned,landCost,baseR,hqOf,cityL,branchL,crowd,playStyle,SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,
