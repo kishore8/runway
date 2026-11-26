@@ -246,7 +246,13 @@ const B={
  mkt:{n:'Marketing Tower',base:280000,col:['#ff7ac0','#cf4b92'],g:'AD',d:'Generates leads. Tap to turn them into customers.'},
  farm:{n:'Server Farm',base:400000,col:['#8996a4','#5b6673'],g:'DB',d:'+8,000 capacity for each level.'},
  cafe:{n:'Chai Corner',base:200000,col:['#b5743f','#7b4620'],g:'CHAI',d:'Restores team morale over time.'},
- shield:{n:'Legal Cell',base:360000,col:['#3fbf8f','#23906a'],g:'§',d:'Defends against rival raids.'}};
+ shield:{n:'Legal Cell',base:360000,col:['#3fbf8f','#23906a'],g:'§',d:'Defends against rival raids.'},
+ ai:{n:'AI Lab',base:650000,col:['#8a6cf0','#5b3fc4'],g:'AI',need:3,d:'+14% revenue per user for each level. Needs HQ level 3.'},
+ wh:{n:'Warehouse',base:380000,col:['#c28a4a','#8f5f2a'],g:'WH',d:'+5,000 capacity and about 2% lower running costs for each level.'},
+ hub:{n:'Support Hub',base:300000,col:['#2fb5c9','#1d8497'],g:'24x7',d:'Each level keeps about 2,500 more customers from leaving.'},
+ acad:{n:'Training Academy',base:260000,col:['#e8a23a','#b97a16'],g:'EDU',d:'Hiring costs about 4% less for each level.'},
+ gym:{n:'Wellness Hub',base:240000,col:['#5fcf8a','#32a05d'],g:'FIT',d:'Restores team morale faster than a Chai Corner.'},
+ studio:{n:'Brand Studio',base:320000,col:['#f0629a','#c23672'],g:'BRAND',need:2,d:'Hype fades slower and slowly builds. Needs HQ level 2.'}};
 G.push(...G_MORE);H.push(...H_MORE);H.push(...CRISES);
 const RIVALS=['Fatafat','Jaldi','Tezz','BharatKart','Rupeeo','Kwiky','Saathi','Chaloo','Zingo','Apnaa','Turant','Dhoom'];
 const ACQ=['Kaveri Group','Sahyadri Ventures','Indus Conglomerate','Ganga Holdings'];
@@ -259,7 +265,13 @@ const ROLES={
  mkt:{n:'Marketer',sal:80000,d:'+25% leads and +8 attack power each'},
  sup:{n:'Support agent',sal:35000,d:'Each one keeps about 4,000 customers from leaving'},
  law:{n:'Lawyer',sal:160000,d:'+12 defence each'},
- cfo:{n:'CFO',sal:350000,d:'+20% valuation in every pitch. One per company',max:1}};
+ cfo:{n:'CFO',sal:350000,d:'+20% valuation in every pitch. One per company',max:1},
+ pm:{n:'Product manager',sal:150000,d:'+6% revenue per user each. Up to 3',max:3},
+ des:{n:'Designer',sal:95000,d:'+12% marketing output each. Up to 3',max:3},
+ ops:{n:'Operations lead',sal:90000,d:'Cuts running costs by 3% each. Up to 4',max:4},
+ hr:{n:'HR manager',sal:85000,d:'Team morale recovers faster. Up to 2',max:2},
+ fin:{n:'Finance analyst',sal:100000,d:'+2.5% valuation in every pitch each. Up to 2',max:2},
+ sec:{n:'Security engineer',sal:170000,d:'+10 defence each. Up to 3',max:3}};
 const QS=[
  {q:'"What does your churn look like?"',a:[['Give the honest number and the plan to fix it',18],['Say you do not really track it',-15],['Claim it is basically zero',0,.5,25,-25]]},
  {q:'"Who is your competition?"',a:[['Show the market map and why you win',20],['"Honestly, nobody does what we do"',-18]]},
@@ -415,21 +427,22 @@ const st=r=>(S.staff&&S.staff[r])||0;
 const heads=()=>Object.keys(ROLES).reduce((a,r)=>a+st(r),0);
 const seats=()=>3+hqL()*3;
 const payroll=()=>Math.round(Object.keys(ROLES).reduce((a,r)=>a+st(r)*ROLES[r].sal,0)*cityMul('sal'));
-const hireCost=r=>Math.round(ROLES[r].sal*cityMul('sal')*2*(1+.15*st(r))*(perk(5)?.9:1)*(S.cap&&S.cap.some(x=>x.kind==='esop'&&x.p>=10)?.9:1));
-const mrr=()=>Math.round(S.users*sec().vpu*cityMul('arpu')*(1+.1*sum('lab')+.08*st('eng'))*priceMul());
+const finM=()=>(st('cfo')?1.2:1)*(1+.025*st('fin'));
+const hireCost=r=>Math.round(ROLES[r].sal*cityMul('sal')*2*(1+.15*st(r))*(perk(5)?.9:1)*(1-Math.min(.24,.04*sum('acad')))*(S.cap&&S.cap.some(x=>x.kind==='esop'&&x.p>=10)?.9:1));
+const mrr=()=>Math.round(S.users*sec().vpu*cityMul('arpu')*(1+.1*sum('lab')+.14*sum('ai')+.08*st('eng')+.06*st('pm'))*priceMul());
 const arr=()=>mrr()*12;
-const cap=()=>5000+sum('farm')*8000;
+const cap=()=>5000+sum('farm')*8000+sum('wh')*5000;
 const salG=()=>Math.round(S.team*120000*cityMul('sal')),opsG=()=>Math.round((90000+sec().extra)*cityMul('ops'));
 const burn=()=>salG()+opsG()+lev().budget;
 const cost=(t,l)=>Math.round(B[t].base*2.3**(l-1));
 const upTime=l=>4+l*l*5;
 const maxL=(t,c)=>{const br=c!=null&&c!==S.city;return t==='hq'?(br?hqL():6):Math.min(7,cityL(c)+1)};
 const maxN=(t,c)=>t==='hq'?1:cityL(c)+(t==='farm'?1:0);
-const defense=c=>{const br=c!=null&&c!==S.city;return(br?cityL(c)*7:hqL()*10)+sum('shield',c)*14+sum('lab')*3+st('law')*12+st('eng')*2};
+const defense=c=>{const br=c!=null&&c!==S.city;return(br?cityL(c)*7:hqL()*10)+sum('shield',c)*14+sum('lab')*3+st('law')*12+st('eng')*2+st('sec')*10};
 const attackP=()=>Math.round(st('mkt')*8+sum('mkt')*12+sum('lab')*5+hqL()*6+S.hype*.3+S.cities.length*3);
 const rivalP=()=>(15+2*(mrr()/80000)**.75)*(1+.25*crowd());
 const busy=()=>S.b.filter(b=>b.up).length;
-const prod=b=>{const l=b.lvl;if(b.t==='sales'){const r=240*l*l*(1+mrr()/4e6)*(1+.25*st('rep'));return{r,c:r*120,u:'₹'}}if(b.t==='mkt'){const r=.25*l*l*(1+S.users/20000)*(1+.25*st('mkt'));return{r,c:r*120,u:'users'}}return null};
+const prod=b=>{const l=b.lvl;if(b.t==='sales'){const r=240*l*l*(1+mrr()/4e6)*(1+.25*st('rep'));return{r,c:r*120,u:'₹'}}if(b.t==='mkt'){const r=.25*l*l*(1+S.users/20000)*(1+.25*st('mkt')+.12*st('des'));return{r,c:r*120,u:'users'}}return null};
 const log=(m,k='')=>{S.log.unshift({m,k});S.log.length=Math.min(S.log.length,40)};
 const sgn=v=>(v>0?'+':'')+v;
 
@@ -439,7 +452,8 @@ function apply(fx){if(fx&&fx.own<0&&fx.cash>0&&S.fin)S.fin.cur.raised+=fx.cash;f
  else if(k==='pxPct'){if(S.listed)S.px=Math.max(1,S.px*(1+v/100))}else if(k==='llp')S.llp=1;else if(k==='layoff')layoff();else S[k]+=v}
  S.hype=clamp(S.hype);S.morale=clamp(S.morale);S.users=Math.max(0,Math.round(S.users));if(S.phase==='hq'){S.cash=Math.max(0,S.cash);if(S.users>cap())S.users=cap()}}
 const gstR=()=>(GSTR[S.sector]||[18])[0]/100;
-const opsCost=()=>Math.round(mrr()*.1*cityMul('ops'))+lev().budget;
+const opsCut=()=>Math.max(.55,1-.03*st('ops')-.02*sum('wh'));
+const opsCost=()=>Math.round(mrr()*.1*cityMul('ops')*opsCut())+lev().budget;
 function fyOf(i){const t=(S.sm||0)+i,y=(S.sy||CUR_Y)+Math.floor(t/12),mo=((t%12)+12)%12,st=mo>=3?y:y-1;return `FY ${st}-${String((st+1)%100).padStart(2,'0')}`}
 function closeMonth(rev,sal,ops){const f=S.fin,c=f.cur,i=S.mi-1;rev=Math.round(rev);sal=Math.round(sal);ops=Math.round(ops);
  const other=Math.round(S.cash-c.start-c.raised-(rev-sal-ops)),mk=Math.min(ops,Math.round(c.mk||0)),base=ops-mk,inf=Math.round(base*.5),off=Math.round(base*.3),adm=base-inf-off,pr=S.phase==='hq'?Object.keys(ROLES).reduce((o,r)=>{const v=Math.round(st(r)*ROLES[r].sal*cityMul('sal'));if(v)o[r]=v;return o},{}):null,rec={m:dstr(i),fy:fyOf(i),rev,sal,ops,mk,inf,off,adm,pr,heads:S.phase==='hq'?heads():S.team+1,users:S.users,other,ebitda:rev-sal-ops,pbt:rev-sal-ops+other,tax:0,gst:Math.round(rev*gstR())};
@@ -495,10 +509,10 @@ function tick(dt,mode){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')ret
  S.pend=S.pend.filter(p=>{if(S.clock<p.at)return true;S.staff[p.r]=st(p.r)+1;log(`Your new ${rn(p.r).toLowerCase()} finished their notice period and joined.`,'good');if(!offline)toast(`New ${rn(p.r).toLowerCase()} has joined`);return false});
  const m=mrr(),pr=payroll(),op=opsCost();S.cash+=(m-pr-op)/120*dt;S.peak=Math.max(S.peak,m);{const c=S.fin.cur;c.rev+=m/120*dt;c.sal+=pr/120*dt;c.ops+=op/120*dt;c.mk=(c.mk||0)+lev().budget/120*dt}
  if(S.cash<0){S.cash=0;S.morale=clamp(S.morale-.5*dt);if(!offline&&rng()<dt/20)toast('Salaries are late: morale is dropping')}
- const cf=Math.max(.15,1-st('sup')*4000/Math.max(1,S.users));S.users=Math.max(0,S.users-S.users*.0005*cf*dt);
+ const cf=Math.max(.15,1-(st('sup')*4000+sum('hub')*2500)/Math.max(1,S.users));S.users=Math.max(0,S.users-S.users*.0005*cf*dt);
  const c=cap(),mf=S.morale<20?.35:1,cg=(1+.08*(S.cities.length-1)+.03*branchL())*(1-.2*crowd());if(S.users<c)S.users=Math.min(c,S.users+(S.users*.0012*(S.hype/50+.2)*mf*cg*(1+aff())*growthMul()+lev().budget/cacV()/120)*dt);
  S.b.forEach(b=>{if(!b.lvl||b.up)return;const p=prod(b);if(p)b.s=Math.min(p.c,(b.s||0)+p.r*dt)});
- S.morale=clamp(S.morale+(sum('cafe')*.035-.03)*dt);if(S.hype>15)S.hype=Math.max(15,S.hype-.02*dt);
+ S.morale=clamp(S.morale+(sum('cafe')*.035+sum('gym')*.05+st('hr')*.02-.03)*dt);if(S.hype>15)S.hype=Math.max(15,S.hype-Math.max(0,.02-.004*sum('studio'))*dt);if(S.hype<60&&sum('studio'))S.hype=Math.min(60,S.hype+.006*sum('studio')*dt);
  if(offline){if(mode==='offline'){S.nextRaid=Math.max(S.nextRaid,S.clock+60);S.nextEvent=Math.max(S.nextEvent,S.clock+40);if(S.listed){S.qtrAt=Math.max(S.qtrAt||0,S.clock+20);S.nextMkt=Math.max(S.nextMkt||0,S.clock+20)}if(S.fr)tickRaise()}return}
  for(const id in S.reg){const g=S.reg[id];if(!g.ok&&g.hq&&S.clock>=g.at){g.ok=1;log(`Approved: ${RG(id).name}.`,'good');toast(`Approved: ${RG(id).name}`)}}
  if(S.clock>=(S.nextAudit||60)){S.nextAudit=S.clock+60;[['esi',200000,'An ESIC inspection found you owe contributions, with interest'],['epf',300000,'EPFO found unpaid provident fund dues, with interest and damages'],['annual',100000,'Late fees on your overdue ROC filings keep piling up']].forEach(([id,a,m])=>{if(isDue(RG(id))&&!pend(id)){S.cash=Math.max(0,S.cash-a);S.morale=clamp(S.morale-4);log(`${m} (−${money(a)}).`,'bad');toast(m)}})}
@@ -528,7 +542,7 @@ function evChoose(i){const c=M.e.c[i];if(c.sell){S.sold=c.sell;S.payout=payout(c
   const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv);
   if(c.loan){(S.loans=S.loans||[]).push({k:c.loan.k,emi:c.loan.emi,share:c.loan.share,left:c.loan.left});S.cash+=c.loan.amt}
   if(c.bridge){capInit();dilute(.04);S.cap.push({n:'Bridge note (existing investors)',p:4,kind:'common'});syncOwn();S.cash+=c.bridge}}remember(M.e.title,c.l,r.t);log(`${M.e.title}: ${r.t}`,r.luck==='It did not pay off.'?'bad':'');snd(r.luck==='It did not pay off.'?'bad':'ok');M={k:'evout',r};save();render()}
-function build(t){const i=M.i,ci=cityOf(i);if(count(t,ci)>=maxN(t,ci))return toast(ci===S.city?'Upgrade your HQ to build more':`Upgrade your ${ci} office to build more`);const c=cost(t,1);
+function build(t){const i=M.i,ci=cityOf(i);if(count(t,ci)>=maxN(t,ci))return toast(ci===S.city?'Upgrade your HQ to build more':`Upgrade your ${ci} office to build more`);if(B[t].need&&hqL()<B[t].need)return toast(`${B[t].n} needs HQ level ${B[t].need}`);const c=cost(t,1);
  if(S.cash<c)return toast('Not enough cash');if(busy()>=S.builders)return toast('All builders are busy');
  S.cash-=c;S.b.push({t,lvl:0,i,s:0,up:S.clock+upTime(1)});stat('build');M=null;save();render()}
 function upgrade(i){const b=S.b.find(x=>x.i===i),n=b.lvl+1,ci=cityOf(i),br=ci!==S.city;if(n>maxL(b.t,ci))return toast(b.t==='hq'?(br?'Upgrade your main HQ first':'HQ is maxed out'):br?`Upgrade your ${ci} office first`:'Upgrade your HQ first');
@@ -560,7 +574,7 @@ function pitchAns(i){const q=M.qs[M.step],a=q.a[i];let d=a[1];
  if(a[2]==='team')d=Math.min(25,heads()*3)-4;else if(a[2]==='hype')d=Math.round(S.hype/4)-5;else if(a[2]){d=rng()<a[2]?a[3]:a[4]}
  M.conf=clamp(M.conf+d);M.notes.push(`${d>=0?'+':''}${d} confidence`);M.step++;
  if(M.step>=M.qs.length&&M.inv)return partnerDone();
- if(M.step>=M.qs.length){M.val=Math.round(arr()*M.g.mult*(.6+M.conf/100)*(st('cfo')?1.2:1));M.k=M.conf<35?'pitchfail':'term';if(M.k==='pitchfail'){S.pcd=S.clock+60;log(`${M.g.n} pitch: no term sheet.`,'bad')}}
+ if(M.step>=M.qs.length){M.val=Math.round(arr()*M.g.mult*(.6+M.conf/100)*finM());M.k=M.conf<35?'pitchfail':'term';if(M.k==='pitchfail'){S.pcd=S.clock+60;log(`${M.g.n} pitch: no term sheet.`,'bad')}}
  renderModal()}
 /* ---------- serial founder: reputation carried across runs ---------- */
 const LEVELS=[0,50,150,300,600,1000,1600,2500];
@@ -641,7 +655,7 @@ function partnerPitch(x){x.pitched=1;const inv=INVD(x.id),qs=[...QS].sort(()=>rn
  return{k:'pitch',g:GOALS[S.fr.g],qs,step:0,inv:x.id,conf:Math.round(28+S.hype/5+Math.min(12,S.trophies/25)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)+(x.bonus||0)/2+(S.fr.lead===inv.likes?8:0)),notes:[`Partner meeting at ${inv.n}`]}}
 function makeSheet(id,conf){const inv=INVD(id),g=GOALS[S.fr.g],comp=S.fr.sheets.length;
  if(inv.t==='govt'){const amt=Math.min(5000000,Math.max(1000000,Math.round(arr()*.4)));return{id,govt:1,pre:0,amt,inst:'Convertible debenture',liq:0,part:0,ratchet:'none',board:0,esop:0,proRata:0,foreign:0}}
- const h=rng(),pre=Math.round(arr()*g.mult*(.55+conf/100)*(st('cfo')?1.2:1)*(1+(S.boardConf||0)/200)*(1+comp*.08)*(.85+h*.4)),dil=.12+rng()*.12;
+ const h=rng(),pre=Math.round(arr()*g.mult*(.55+conf/100)*finM()*(1+(S.boardConf||0)/200)*(1+comp*.08)*(.85+h*.4)),dil=.12+rng()*.12;
  return{id,pre,amt:Math.round(pre*dil/(1-dil)),inst:inv.t==='angel'&&S.fr.g===0?'iSAFE note (issued as CCPS)':'CCPS',liq:h>.85?2:1,part:h>.6?1:0,ratchet:h>.72?'full':'broad',board:inv.t==='angel'?0:1,esop:[5,10,15][Math.floor(rng()*3)],proRata:inv.t==='angel'?0:1,foreign:inv.foreign?1:0,countered:0}}
 function partnerDone(){const x=S.fr.inv.find(y=>y.id===M.inv),n=invN(M.inv);
  if(M.conf<35){x.st='pass';x.why='Partners passed after the meeting';log(`${n}'s partners passed.`,'bad');M={k:'evout',r:{t:`${n}'s partners passed. "Too early for us." Keep the other conversations going.`,fx:{}}};return}
@@ -697,7 +711,7 @@ const growthMul=()=>Math.pow(1/lev().price,1.6)*(1+lev().disc/100*1.4);
 const CHEFF={tech:[1.15,.9,.7],goods:[.9,1.15,1.05]};
 const chEff=()=>{const m=lev().mix,e=CHEFF[sec().grp]||CHEFF.tech,t=(m[0]+m[1]+m[2])||1;return(m[0]*e[0]+m[1]*e[1]+m[2]*e[2])/t};
 const cacV=()=>Math.round(sec().vpu*2.2*cityMul('ops')*(1+crowd()*.6)*(1+S.users/250000)/chEff());
-const churnM=()=>{if(S.phase!=='hq')return S.morale<30?.06:.025;const cf=Math.max(.15,1-st('sup')*4000/Math.max(1,S.users));return 1-Math.pow(1-.0005*cf,120)};
+const churnM=()=>{if(S.phase!=='hq')return S.morale<30?.06:.025;const cf=Math.max(.15,1-(st('sup')*4000+sum('hub')*2500)/Math.max(1,S.users));return 1-Math.pow(1-.0005*cf,120)};
 function econ(){const u=Math.max(1,S.users),arpu=mrr()/u,vp=.1*cityMul('ops'),margin=arpu*(1-vp),ch=churnM(),cac=cacV();
  return{arpu:Math.round(arpu),margin:Math.round(margin),churn:Math.round(ch*1000)/10,cac,ltv:Math.round(margin/Math.max(.005,ch)),ltvcac:Math.round(margin/Math.max(.005,ch)/cac*10)/10,payback:Math.round(cac/Math.max(1,margin)*10)/10,bm:burnMult(),mktUsers:Math.round(lev().budget/cac)}}
 function setLevers(a){const L=lev(),n=(v,lo,hi,d)=>{v=Number(v);return Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d};

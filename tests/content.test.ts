@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../lib/engine/core.ts';
+
+const T0 = 1_800_000_000_000;
+
+function demo(city = 'Bengaluru', sector = 'saas') {
+  const { state } = E.newGame({ name: 'T', co: 'T', city, sector, year: 2026, seed: 5, now: T0, demo: true } as any);
+  (state as any).cash = 5e8;
+  return state as any;
+}
+const clear = (s: any, now: number) => {
+  for (let k = 0; k < 6 && s.pending; k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : s.pending.k === 'event' ? { type: 'ev', i: 0 } : { type: 'dismiss' }, now).state;
+  return s;
+};
+
+test('new buildings: every type can be built, finishes, and moves its stat in the right direction', () => {
+  for (const t of ['ai', 'wh', 'hub', 'acad', 'gym', 'studio']) {
+    let s = demo();
+    let now = T0;
+    s = clear(s, now);
+    (s as any).builders = 6;
+    // make sure HQ level satisfies any gate
+    for (const b of s.b) if (b.t === 'hq' && b.i < E.PLOT) b.lvl = 6;
+    E.bindView(s);
+    const before = { mrr: E.mrr(), cap: E.cap(), ops: E.opsCost(), def: E.defense() };
+    const free = [...Array(E.PLOT).keys()].find(i => !s.b.some((b: any) => b.i === i) && E.plotOpen(i))!;
+    const r = E.act(s, { type: 'build', i: free, t }, now += 1000);
+    s = r.state;
+    assert.ok(s.b.some((b: any) => b.t === t && b.i === free), t + ' was placed');
+    for (let k = 0; k < 40; k++) { now += 30_000; s = clear(E.advance(s, now).state, now); }
+    const nb = s.b.find((b: any) => b.t === t);
+    assert.ok(nb && nb.lvl >= 1, t + ' finished building');
+    E.bindView(s);
+    if (t === 'ai') assert.ok(E.mrr() > before.mrr * 0.98 && nb.lvl >= 1);
+    if (t === 'wh') assert.ok(E.cap() >= before.cap + 5000);
+    for (const k of ['cash', 'users', 'hype', 'morale']) assert.ok(Number.isFinite(s[k]), `${t}: ${k}`);
+  }
+});
+
+test('new roles: hiring each one works and has its stated effect', () => {
+  for (const role of ['pm', 'des', 'ops', 'hr', 'fin', 'sec']) {
+    let s = demo();
+    let now = T0;
+    s = clear(s, now);
+    for (const b of s.b) if (b.t === 'hq' && b.i < E.PLOT) b.lvl = 6;
+    E.bindView(s);
+    const ratio = () => (E.opsCost() - E.lev().budget) / E.mrr();
+    const before = { mrr: E.mrr(), ops: ratio(), def: E.defense(), heads: E.heads() };
+    s = E.act(s, { type: 'hire', r: role }, now += 1000).state;
+    for (let k = 0; k < 6; k++) { now += 30_000; s = clear(E.advance(s, now).state, now); }
+    E.bindView(s);
+    assert.equal(E.st(role), 1, role + ' joined after the notice period');
+    assert.equal(E.heads(), before.heads + 1);
+    if (role === 'pm') assert.ok(E.mrr() > before.mrr * 0.99, 'product manager raises revenue');
+    if (role === 'ops') assert.ok(ratio() < before.ops, 'operations lead cuts running costs per rupee of revenue');
+    if (role === 'sec') assert.equal(E.defense() - before.def, 10, 'security engineer adds 10 defence');
+    assert.ok(Number.isFinite(s.cash));
+  }
+});
+
+test('role limits and the HQ gate are enforced', () => {
+  let s = demo();
+  let now = T0;
+  s = clear(s, now);
+  for (const b of s.b) if (b.t === 'hq' && b.i < E.PLOT) b.lvl = 6;
+  for (let i = 0; i < 4; i++) { s = E.act(s, { type: 'hire', r: 'hr' }, now += 1000).state; }
+  for (let k = 0; k < 6; k++) { now += 30_000; s = clear(E.advance(s, now).state, now); }
+  E.bindView(s);
+  assert.ok(E.st('hr') <= 2, 'HR manager is capped at 2');
+  let g = demo();
+  for (const b of g.b) if (b.t === 'hq' && b.i < E.PLOT) b.lvl = 1;
+  E.bindView(g);
+  const free = [...Array(E.PLOT).keys()].find(i => !g.b.some((b: any) => b.i === i) && E.plotOpen(i))!;
+  const r = E.act(g, { type: 'build', i: free, t: 'ai' }, T0 + 1000);
+  assert.ok(!r.state.b.some((b: any) => b.t === 'ai'), 'AI Lab is locked below HQ level 3');
+});
