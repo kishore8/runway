@@ -80,7 +80,7 @@ Set `NEXT_PUBLIC_ADS_MODE`:
 ```
 app/
   page.tsx                 landing page
-  login/                   Google + email magic-link sign-in
+  login/                   Email magic-link sign-in
   play/                    the game (mounts lib/client/game-ui.ts)
   leaderboard/             public hall of fame
   privacy/, terms/         TEMPLATES: review before launch

@@ -30,22 +30,15 @@ export default function Login() {
     setWait(60);
     setMsg(error ? (/rate|limit|seconds/i.test(error.message) ? 'Too many emails. Wait a minute and try again.' : 'Could not send the email. Check the address and try again.') : 'Check your inbox for a sign-in link. It works once and expires in an hour.');
   }
-  async function google() {
-    await browserClient().auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
-  }
-
   return (
     <main className="site">
       <div className="panel auth">
         <h1>Sign in to play</h1>
-        <p className="muted">Your company is saved to your account, so you can continue on any device.</p>
-        <button className="btn" onClick={google}>
-          Continue with Google
-        </button>
+        <p className="muted">Enter your email and we will send you a one-tap sign-in link. No password to remember. Your company is saved to your account, so you can continue on any device.</p>
         <form onSubmit={emailLink} className="auth" style={{ margin: 0 }}>
-          <label htmlFor="email">Or get a sign-in link by email</label>
-          <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
-          <button className="btn alt" disabled={busy || wait > 0}>
+          <label htmlFor="email">Your email</label>
+          <input id="email" type="email" required autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+          <button className="btn" disabled={busy || wait > 0}>
             {busy ? 'Sending…' : wait > 0 ? `Send again in ${wait}s` : 'Email me a link'}
           </button>
         </form>

@@ -8,7 +8,7 @@ export const revalidate = 30;
 export async function GET(req: Request) {
   if (await limited('news:' + ipOf(req), 60, 60000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const city = new URL(req.url).searchParams.get('city');
-  let q = adminClient().from('news').select('id,city,sector,kind,text,created_at').order('created_at', { ascending: false }).limit(20);
+  let q = adminClient().from('news').select('id,city,sector,kind,text,created_at').gte('created_at', new Date(Date.now() - 48 * 3600 * 1000).toISOString()).order('created_at', { ascending: false }).limit(20);
   if (city) q = q.eq('city', city.slice(0, 40));
   const { data } = await q;
   return NextResponse.json({ news: data || [] });

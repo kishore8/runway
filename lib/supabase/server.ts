@@ -1,5 +1,5 @@
 import 'server-only';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 
@@ -28,7 +28,11 @@ export function adminClient() {
 }
 
 /** The signed-in user, verified with Supabase Auth (not just read from the cookie). */
-export async function requireUser() {
+export async function requireUser(): Promise<{ id: string; email?: string } | null> {
+  // The middleware has already verified the session and forwards the user id (and strips any forged copy).
+  const h = await headers();
+  const uid = h.get('x-runway-uid');
+  if (uid) return { id: uid, email: h.get('x-runway-email') || undefined };
   const sb = await userClient();
   const { data, error } = await sb.auth.getUser();
   if (error || !data.user) return null;

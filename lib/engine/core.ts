@@ -8,6 +8,8 @@
  * Typing is loose here on purpose (ported from the prototype); the exported API is typed below.
  */
 import { G_MORE, H_MORE } from './scenarios.ts';
+import { CRISES } from './crises.ts';
+import { MOMENTS } from './moments.ts';
 let EV=[],QUIET=false;
 const emit=e=>{if(!QUIET)EV.push(e)};
 const toast=m=>emit({t:'toast',m});
@@ -245,7 +247,7 @@ const B={
  farm:{n:'Server Farm',base:400000,col:['#8996a4','#5b6673'],g:'DB',d:'+8,000 capacity for each level.'},
  cafe:{n:'Chai Corner',base:200000,col:['#b5743f','#7b4620'],g:'CHAI',d:'Restores team morale over time.'},
  shield:{n:'Legal Cell',base:360000,col:['#3fbf8f','#23906a'],g:'§',d:'Defends against rival raids.'}};
-G.push(...G_MORE);H.push(...H_MORE);
+G.push(...G_MORE);H.push(...H_MORE);H.push(...CRISES);
 const RIVALS=['Fatafat','Jaldi','Tezz','BharatKart','Rupeeo','Kwiky','Saathi','Chaloo','Zingo','Apnaa','Turant','Dhoom'];
 const ACQ=['Kaveri Group','Sahyadri Ventures','Indus Conglomerate','Ganga Holdings'];
 const GOALS=[{n:'Seed round',at:833334,mult:15},{n:'Series A',at:4166667,mult:20},{n:'Series B',at:12500000,mult:25},{n:'Series C',at:33333334,mult:30},{n:'IPO on NSE and BSE',at:83333334,mult:45,ipo:true,hq:5}];
@@ -440,13 +442,13 @@ const gstR=()=>(GSTR[S.sector]||[18])[0]/100;
 const opsCost=()=>Math.round(mrr()*.1*cityMul('ops'))+lev().budget;
 function fyOf(i){const t=(S.sm||0)+i,y=(S.sy||CUR_Y)+Math.floor(t/12),mo=((t%12)+12)%12,st=mo>=3?y:y-1;return `FY ${st}-${String((st+1)%100).padStart(2,'0')}`}
 function closeMonth(rev,sal,ops){const f=S.fin,c=f.cur,i=S.mi-1;rev=Math.round(rev);sal=Math.round(sal);ops=Math.round(ops);
- const other=Math.round(S.cash-c.start-c.raised-(rev-sal-ops)),rec={m:dstr(i),fy:fyOf(i),rev,sal,ops,other,ebitda:rev-sal-ops,pbt:rev-sal-ops+other,tax:0,gst:Math.round(rev*gstR())};
- const fy=f.fys[rec.fy]||(f.fys[rec.fy]={rev:0,pbt:0,tax:0,gst:0,months:0});fy.rev+=rev;fy.pbt+=rec.pbt;fy.gst+=rec.gst;fy.months++;
+ const other=Math.round(S.cash-c.start-c.raised-(rev-sal-ops)),mk=Math.min(ops,Math.round(c.mk||0)),base=ops-mk,inf=Math.round(base*.5),off=Math.round(base*.3),adm=base-inf-off,pr=S.phase==='hq'?Object.keys(ROLES).reduce((o,r)=>{const v=Math.round(st(r)*ROLES[r].sal*cityMul('sal'));if(v)o[r]=v;return o},{}):null,rec={m:dstr(i),fy:fyOf(i),rev,sal,ops,mk,inf,off,adm,pr,heads:S.phase==='hq'?heads():S.team+1,users:S.users,other,ebitda:rev-sal-ops,pbt:rev-sal-ops+other,tax:0,gst:Math.round(rev*gstR())};
+ const fy=f.fys[rec.fy]||(f.fys[rec.fy]={rev:0,pbt:0,tax:0,gst:0,months:0});fy.rev+=rev;fy.sal=(fy.sal||0)+sal;fy.mk=(fy.mk||0)+mk;fy.inf=(fy.inf||0)+inf;fy.off=(fy.off||0)+off;fy.adm=(fy.adm||0)+adm;fy.pbt+=rec.pbt;fy.gst+=rec.gst;fy.months++;
  if((((S.sm||0)+i)%12+12)%12===2){let tx=fy.pbt;if(tx<=0){f.loss+=-tx;tx=0}else{const so=Math.min(f.loss,tx);f.loss-=so;tx-=so}
   const tax=Math.round(tx*TAXR);fy.tax=tax;fy.closed=1;rec.tax=tax;
   if(tax>0){S.cash-=tax;if(S.phase==='hq')S.cash=Math.max(0,S.cash);log(`${rec.fy} closed: income tax of ${money(tax)} paid on ${money(tx)} of taxable profit.`,'bad');toast(`${rec.fy} closed: income tax ${money(tax)}`)}
   else log(`${rec.fy} closed with no income tax due. Losses carried forward: ${money(f.loss)}.`)}
- rec.net=rec.pbt-rec.tax;payLoans(rev);f.months.push(rec);if(f.months.length>36)f.months.shift();c.rev=c.sal=c.ops=c.raised=0;c.start=S.cash;if(rec.net>0)S.profitable=1}
+ rec.net=rec.pbt-rec.tax;payLoans(rev);f.months.push(rec);if(f.months.length>36)f.months.shift();{const seen=(S.flags.mo=S.flags.mo||{}),burn=-(rec.rev-rec.sal-rec.ops+(rec.other||0)),run=burn>0?S.cash/burn:null;const m=MOMENTS.find(x=>!seen[x.id]&&(()=>{try{return x.when(S,rec,run)}catch(e){return false}})());if(m){seen[m.id]=1;(S.sceneQ=S.sceneQ||[]).push({k:'scene',title:m.title,lines:m.lines(S)})}}c.rev=c.sal=c.ops=c.raised=c.mk=0;c.start=S.cash;if(rec.net>0)S.profitable=1}
 function pick(c){S.style=S.style||{risk:0,safe:0};S.style[c.odds?'risk':'safe']++;if(c.odds){const w=rng()<c.odds;return{...(w?c.win:c.lose),luck:w?'It paid off.':'It did not pay off.'}}return c}
 
 /* ---------- the early months ---------- */
@@ -487,10 +489,11 @@ function unlockHQ(){for(const id in S.reg)S.reg[id].ok=1;S.phase='hq';S.clock=0;
 
 /* ---------- campus, in real time ---------- */
 function tick(dt,mode){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')return;S.clock+=dt;
+ if(M&&M.k==='event'&&M.dl){if(mode==='offline')M.dl+=dt;else if(mode==='live'&&S.clock>=M.dl)evTimeout()}
  S.b.forEach(b=>{if(b.up&&S.clock>=b.up){b.up=0;b.lvl++;log(`${bname(b.t)} is now level ${b.lvl}.`,'good');if(!offline){toast(`${bname(b.t)} reached level ${b.lvl}`);snd('build');const[x,z]=tilePos(b.i);confetti(x,z,30,cityOf(b.i))}}});
  {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops)}}
  S.pend=S.pend.filter(p=>{if(S.clock<p.at)return true;S.staff[p.r]=st(p.r)+1;log(`Your new ${rn(p.r).toLowerCase()} finished their notice period and joined.`,'good');if(!offline)toast(`New ${rn(p.r).toLowerCase()} has joined`);return false});
- const m=mrr(),pr=payroll(),op=opsCost();S.cash+=(m-pr-op)/120*dt;S.peak=Math.max(S.peak,m);{const c=S.fin.cur;c.rev+=m/120*dt;c.sal+=pr/120*dt;c.ops+=op/120*dt}
+ const m=mrr(),pr=payroll(),op=opsCost();S.cash+=(m-pr-op)/120*dt;S.peak=Math.max(S.peak,m);{const c=S.fin.cur;c.rev+=m/120*dt;c.sal+=pr/120*dt;c.ops+=op/120*dt;c.mk=(c.mk||0)+lev().budget/120*dt}
  if(S.cash<0){S.cash=0;S.morale=clamp(S.morale-.5*dt);if(!offline&&rng()<dt/20)toast('Salaries are late: morale is dropping')}
  const cf=Math.max(.15,1-st('sup')*4000/Math.max(1,S.users));S.users=Math.max(0,S.users-S.users*.0005*cf*dt);
  const c=cap(),mf=S.morale<20?.35:1,cg=(1+.08*(S.cities.length-1)+.03*branchL())*(1-.2*crowd());if(S.users<c)S.users=Math.min(c,S.users+(S.users*.0012*(S.hype/50+.2)*mf*cg*(1+aff())*growthMul()+lev().budget/cacV()/120)*dt);
@@ -514,9 +517,10 @@ function raid(){const p=Math.round(rivalP()*(.7+rng()*.6)),r=RIVALS[rnd(RIVALS.l
  S.nextRaid=S.clock+70+rnd(30)}
 function hqEvent(){if(aiReady()&&!S.aiBusy&&rng()<.5){S.aiBusy=1;S.nextEvent=S.clock+60+rnd(30);emit({t:'need_ai',kind:'event'});return}
  const chal=CHAL.filter(x=>{try{return x.when()}catch(e){return false}});if(chal.length&&rng()<.35){M={k:'event',e:chal[rnd(chal.length)].make()};S.nextEvent=S.clock+50+rnd(30);render();return}
- const pool=[...H.filter(e=>(!e.acq||S.goal>=2)&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(S.listed?PUB:[])];const e=pool[rnd(pool.length)];S.nextEvent=S.clock+50+rnd(30);
+ const pool=[...H.filter(e=>(!e.acq||S.goal>=2)&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(S.listed?PUB:[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<.45?cr[rnd(cr.length)]:fresh[rnd(fresh.length)];S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+50+rnd(30);
  if(e.acq){const val=Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
- else M={k:'event',e};render()}
+ else M={k:'event',e};if(M&&M.e&&M.e.tl)M.dl=S.clock+M.e.tl;render()}
+function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.length-1]);apply(c.fx||{});const r={...c,t:'Time ran out. '+c.t,luck:'Not deciding is also a decision.'};remember(e.title,'No decision in time',r.t);log(`${e.title}: ${r.t}`,'bad');snd('bad');toast('Time ran out!');M={k:'evout',r};save();render()}
 function evChoose(i){const c=M.e.c[i];if(c.sell){S.sold=c.sell;S.payout=payout(c.sell);M=null;return end('acq')}if(c.set==='annualOk'){S.reg.annual={ok:1,at:S.clock};S.annualDue=0}if(c.set==='annualDue')S.annualDue=1;let r=pick(c);if(M.e.covid)r=covidFx(r);apply(r.fx||{});
  {const fl=r.flag||c.flag;if(fl){Object.assign(S.flags,fl);if(fl.conc===1)S.flags.concAt=S.mi+4}
   const fr=r.fr||c.fr;if(fr&&S.fr){const x=S.fr.inv.find(y=>y.id===fr.id);if(x)x.bonus=(x.bonus||0)+fr.d}

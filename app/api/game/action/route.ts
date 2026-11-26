@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, resolveAi, forClient } from '@/lib/game/store';
@@ -32,7 +32,6 @@ const Action = z
 export async function POST(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
-  if (await limited('act:' + user.id, 40, 10_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const raw = await req.text();
   if (raw.length > 2000) return NextResponse.json({ error: 'too large' }, { status: 413 });
   let json: unknown;
@@ -43,7 +42,9 @@ export async function POST(req: Request) {
   }
   const parsed = Action.safeParse(json);
   if (!parsed.success) return NextResponse.json({ error: 'invalid action' }, { status: 400 });
-  const row = await loadActive(user.id);
+  // the rate-limit check and the load run together instead of one after the other
+  const [tooMany, row] = await Promise.all([limited('act:' + user.id, 40, 10_000), loadActive(user.id)]);
+  if (tooMany) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   if (!row) return NextResponse.json({ error: 'no active company' }, { status: 404 });
 
   const now = Date.now();
@@ -51,8 +52,7 @@ export async function POST(req: Request) {
   const state = await resolveAi(user.id, r.state, r.events, now);
   const ok = await saveGame(row, state);
   if (!ok) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
-  await logAction(row, parsed.data.type, parsed.data);
-  await publishNews(r.events);
-  await recordPoints(user.id, state, r.events);
+  // bookkeeping runs after the response is sent, so the player does not wait for it
+  after(() => Promise.allSettled([logAction(row, parsed.data.type, parsed.data), publishNews(r.events), recordPoints(user.id, state, r.events)]));
   return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai' && e.t !== 'news' && e.t !== 'pts'), error: r.error });
 }

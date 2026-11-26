@@ -1,4 +1,5 @@
 import 'server-only';
+import { after } from 'next/server';
 import { adminClient } from '@/lib/supabase/server';
 import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue, type GameState, type GameEvent } from '@/lib/engine/core';
 import { generateEvent, spendAi } from '@/lib/ai/gm';
@@ -122,19 +123,23 @@ export async function touchDaily(userId: string): Promise<number | null> {
 
 /** Brings a stored game up to the present (campus time, AI requests, daily bonus) and saves it. */
 export async function refresh(userId: string, row: GameRow, now: number) {
-  let state = await withContext(userId, row.state, now);
-  const adv = advance(state, now);
+  // independent lookups run together: one wait instead of five
+  const [ctx, rawRaids, live, streak] = await Promise.all([
+    withContext(userId, row.state, now),
+    row.state.phase === 'hq' ? unseenRaids(userId) : Promise.resolve([] as any[]),
+    currentLiveEvent(),
+    touchDaily(userId),
+  ]);
+  const adv = advance(ctx, now);
   const events = adv.events;
-  state = await resolveAi(userId, adv.state, events, now);
-  const raids = state.phase === 'hq' ? await unseenRaids(userId) : [];
+  let state = await resolveAi(userId, adv.state, events, now);
+  const raids = state.phase === 'hq' ? rawRaids : [];
   if (raids.length) state = applyRaids(state, raids, now).state;
-  const live = await currentLiveEvent();
   if (live) state = injectLive(state, { id: live.id, headline: live.headline, card: live.card }, now).state;
-  await publishNews(events);
-  await recordPoints(userId, state, events);
-  const streak = await touchDaily(userId);
   if (streak) state = grantDaily(state, streak, now).state;
-  if ((await saveGame(row, state)) && raids.length) await markRaidsSeen(raids.map((r) => r.id));
+  const saved = await saveGame(row, state);
+  if (saved && raids.length) await markRaidsSeen(raids.map((r) => r.id));
+  after(() => Promise.allSettled([publishNews(events), recordPoints(userId, state, events)]));
   return { state, events };
 }
 

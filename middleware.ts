@@ -26,7 +26,18 @@ export async function middleware(req: NextRequest) {
     url.pathname = '/login';
     return NextResponse.redirect(url);
   }
-  return res;
+  // Hand the verified user to the route handler so it does not call Supabase Auth a second time (saves a slow round trip).
+  // Any client-supplied copy of these headers is discarded first, so they cannot be forged.
+  const h = new Headers(req.headers);
+  h.delete('x-runway-uid');
+  h.delete('x-runway-email');
+  if (data.user) {
+    h.set('x-runway-uid', data.user.id);
+    h.set('x-runway-email', data.user.email || '');
+  }
+  const out = NextResponse.next({ request: { headers: h } });
+  res.cookies.getAll().forEach((c) => out.cookies.set(c));
+  return out;
 }
 
 export const config = {
