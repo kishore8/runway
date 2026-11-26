@@ -1,9 +1,15 @@
 import Link from 'next/link';
 import { userClient } from '@/lib/supabase/server';
+import { PACKS, money as pmoney } from '@/lib/engine/countries';
 
 export const revalidate = 30;
 
 const ENDN: Record<string, string> = { ipo: 'Listed', acq: 'Acquired', broke: 'Ran out of cash', burnout: 'Burned out' };
+const cityPack = (c: string) => Object.values(PACKS).find((p: any) => p.cities.includes(c)) as any;
+const amt = (n: number, city: string) => {
+  const p = cityPack(city);
+  return p ? pmoney(p, n) : inr(n);
+};
 const inr = (n: number) => {
   const a = Math.abs(n);
   if (a >= 1e7) return `₹${(n / 1e7).toFixed(a >= 1e9 ? 0 : 1)}Cr`;
@@ -50,8 +56,8 @@ export default async function Leaderboard() {
                     <span className="muted">{r.city}</span>
                   </td>
                   <td>{ENDN[r.ending] || r.ending}</td>
-                  <td className="num">{inr(r.worth)}</td>
-                  <td className="num">{inr(r.peak_arr)}</td>
+                  <td className="num">{amt(r.worth, r.city)}</td>
+                  <td className="num">{amt(r.peak_arr, r.city)}</td>
                 </tr>
               ))}
             </tbody>

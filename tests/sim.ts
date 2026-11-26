@@ -10,10 +10,10 @@ const CITIES6 = E.CITIES.slice(0, 6);
 
 function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-function play(seed: number, style: Style, sector: string, city: string, year: number) {
+export function play(seed: number, style: Style, sector: string, city: string, year: number, country = 'in', sink?: (v: any) => void) {
   const R = rnd(seed * 7 + 1);
   let now = 1_800_000_000_000;
-  let { state } = E.newGame({ name: 'Bot', co: 'BotCo', city, sector, year, seed, now });
+  let { state } = E.newGame({ name: 'Bot', co: 'BotCo', city, sector, year, seed, now, country } as any);
   const log: string[] = [];
   let errors = 0, steps = 0, lastSig = '', same = 0, stuckAt = '';
   const ms: Record<string, number> = {};
@@ -22,6 +22,7 @@ function play(seed: number, style: Style, sector: string, city: string, year: nu
     const r = E.act(state, a, now);
     if (r.error && !['cash', 'not now', 'locked'].includes(r.error)) { errors++; if (log.length < 8) log.push(`${a.type}: ${r.error}`); }
     state = r.state; steps++;
+    if (sink) { sink(state.pending); sink(r.events); sink(state.log && state.log.slice(-6)); }
     return r;
   };
   const fileDue = (all: boolean) => {
@@ -94,6 +95,7 @@ function play(seed: number, style: Style, sector: string, city: string, year: nu
   return { seed, style, sector, city, year, end, months: state.month, gameMonths: state.mi, goal: state.goal, ch: state.ch, listed: !!state.listed, qn: state.qn || 0, ms, errors, log, stuckAt, steps };
 }
 
+if (process.argv[1] && process.argv[1].endsWith('sim.ts')) {
 const styles: Style[] = ['diligent', 'lazy', 'risky'];
 const out: any[] = [];
 for (let n = 0; n < N; n++) {
@@ -112,3 +114,4 @@ const bad = out.filter((r) => r.end === 'STUCK' || r.end === 'timeout' || r.erro
 console.log('problems', bad.length);
 bad.slice(0, 12).forEach((r) => console.log(' ', r.seed, r.style, r.sector, r.city, r.end, r.stuckAt, r.log.join(' | ')));
 console.log('broke runs (month, chapter, style):', out.filter((r) => r.end === 'broke').map((r) => `${r.months}/${r.ch}/${r.style}/${r.sector}`).join(' '));
+}

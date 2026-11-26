@@ -2,10 +2,10 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Runway: an Indian startup story game',
+  title: 'Runway: a startup story game',
   description:
-    'Laid off on Monday, founder by Friday. Build an Indian startup from a home office to an NSE/BSE listing, and learn the real registrations, taxes and fundraising along the way.',
-  openGraph: { title: 'Runway', description: 'Laid off on Monday. Founder by Friday. How long is your runway? A 3D Indian startup story game.' },
+    'Laid off on Monday, founder by Friday. Build a startup in India, the US, the UK, Singapore, the UAE or Nigeria, from a home office to a stock market listing, and learn the real registrations, taxes and fundraising along the way.',
+  openGraph: { title: 'Runway', description: 'Laid off on Monday. Founder by Friday. How long is your runway? A 3D startup story game.' },
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#8a5a2b' };

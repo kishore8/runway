@@ -9,6 +9,8 @@
  */
 import { G_MORE, H_MORE } from './scenarios.ts';
 import { CRISES } from './crises.ts';
+import { LINEUP } from './countries/sectors.ts';
+import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/index.ts';
 import { MOMENTS } from './moments.ts';
 let EV=[],QUIET=false;
 const emit=e=>{if(!QUIET)EV.push(e)};
@@ -25,9 +27,11 @@ const tilePos=i=>{const l=((i%PLOT)+PLOT)%PLOT;return[(l%GW-CEN)*2.6,(Math.floor
 function rng(){S.seed=(S.seed+0x6D2B79F5)|0;let t=S.seed;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=n=>{n=Math.round(n);const a=Math.abs(n),s=n<0?'-':'',f=(x,d)=>String(parseFloat(x.toFixed(d)));
+let PK=null,CTRY='in';
+const fmtIn=n=>{n=Math.round(n);const a=Math.abs(n),s=n<0?'-':'',f=(x,d)=>String(parseFloat(x.toFixed(d)));
  return a>=1e7?s+f(a/1e7,a>=1e9?0:a>=1e8?1:2)+'Cr':a>=1e5?s+f(a/1e5,a>=1e6?1:2)+'L':a>=1e3?s+f(a/1e3,1)+'k':String(n)};
-const money=n=>(n<0?'−₹':'₹')+fmt(Math.abs(n));
+const fmt=n=>PK?fmtI(n):fmtIn(n);
+const money=n=>PK?moneyP(PK,n):(n<0?'−₹':'₹')+fmtIn(Math.abs(n));
 const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
 const rnd=n=>Math.floor(rng()*n);
 const K='pinkslip-india-v1';
@@ -56,7 +60,7 @@ const SECTORS=[
 const GROUPS=[['tech','Tech startups'],['goods','Consumer products']];
 const GSTR={qcom:[5,'Most packaged groceries are taxed at 5% after GST 2.0.'],upi:[18,'Payment and platform fees are services, taxed at 18%.'],saas:[18,'Software subscriptions are services, taxed at 18%.'],edtech:[18,'Paid online coaching is taxed at 18%.'],food:[5,'Restaurant food sold through delivery apps is taxed at 5%, without input tax credit.'],
  razor:[5,'Shaving products moved to 5% under GST 2.0. Confirm the rate for your exact HSN code.'],chips:[5,'Packaged namkeen moved from 12% to 5% under GST 2.0.'],skincare:[18,'Skin care was not cut under GST 2.0 and stays at 18%.'],coffee:[5,'Coffee moved to 5% under GST 2.0.'],shoes:[5,'Footwear up to ₹2,500 a pair is taxed at 5%; pricier pairs at 18%.']};
-const TAXR=.25168;
+let TAXR=.25168;
 const CITYP={
  'Bengaluru':{st:'Karnataka',lang:'Kannada',tier:1,sal:1.15,ops:1.2,arpu:1.1,size:1.3,pitch:6,pt:1,lm:'dome',aff:{saas:.15,qcom:.1,edtech:.08,upi:.05},prog:'Karnataka\'s Elevate programme gives grants to early startups without taking equity.',note:'India\'s startup capital: the deepest pool of talent and investors, but the priciest engineers and the worst traffic.'},
  'Hyderabad':{st:'Telangana',lang:'Telugu',tier:1,sal:1,ops:.9,arpu:1,size:1.15,pitch:3,pt:1,lm:'charminar',aff:{saas:.1,food:.1,edtech:.06,coffee:.05},prog:'T-Hub, a partnership between the Telangana government, IIIT Hyderabad, ISB and NALSAR, incubates startups.',note:'A fast-growing tech hub: costs below Bengaluru and strong state support through T-Hub.'},
@@ -68,6 +72,7 @@ const CITYP={
  'Kochi':{st:'Kerala',lang:'Malayalam',tier:2,size:.6},'Indore':{st:'Madhya Pradesh',lang:'Hindi',tier:2,size:.6},'Chandigarh':{st:'Chandigarh',lang:'Punjabi and Hindi',tier:2,size:.55},'Coimbatore':{st:'Tamil Nadu',lang:'Tamil',tier:2,size:.55},
  'Bhubaneswar':{st:'Odisha',lang:'Odia',tier:2,size:.5},'Nagpur':{st:'Maharashtra',lang:'Marathi',tier:2,size:.5}};
 const CITIES=['Bengaluru','Mumbai','Delhi NCR','Hyderabad','Pune','Chennai','Kolkata','Ahmedabad','Jaipur','Lucknow','Kochi','Indore','Chandigarh','Coimbatore','Bhubaneswar','Nagpur'];
+const IN_CITIES=[...CITIES];
 
 const G=[
  {id:'cofounder',title:'The co-founder question',text:'Priya, your old tech lead, got the same email. She wants in, for 40% of the company.',c:[
@@ -351,7 +356,7 @@ const REGS=[
   docs:['Brand name and logo','The class or classes you sell in','Date you first used the mark','MSME or Startup India certificate for the lower fee'],
   real:'₹4,500 per class for individuals, startups and small enterprises filing online; ₹9,000 for others. Registration can take many months.',
   game:'Rivals steal fewer customers in raids, and copycats think twice.',q:['When can you use the ® symbol?',['Only after the mark is registered','As soon as you file','Any time you like'],0]},
- {id:'fssai',stage:'Before you sell',name:'FSSAI food licence',cost:3000,mo:1,req:['incorp'],rel:()=>['chips','coffee','food'].includes(S.sector),
+ {id:'fssai',stage:'Before you sell',name:'FSSAI food licence',cost:3000,mo:1,req:['incorp'],rel:()=>['chips','coffee','food'].includes(baseOf(S.sector))||!!sec().food,
   what:'Every food business needs FSSAI registration or a licence. The 14-digit number must appear on your packaging and listings.',
   when:'Before you sell any food. From 1 April 2026: basic registration up to ₹1.5 crore turnover, a state licence up to ₹50 crore, and a central licence above that (also needed for imports).',
   where:'FSSAI\'s FoSCoS portal (foscos.fssai.gov.in).',docs:['ID and address proof','Kitchen or factory address proof','List of food products','Water test report and layout plan, for licences'],
@@ -363,7 +368,7 @@ const REGS=[
   docs:['Label artwork showing: maker, packer or importer name and address; common name; net quantity; MRP inclusive of taxes; month and year of manufacture; consumer care details','Company documents','Packing premises details'],
   real:'Modest state fees. Fines apply for wrong or missing label declarations.',game:'Skipping it risks fines and products pulled from shelves.',due:()=>S.month>=3,
   q:['Which must a retail package label show?',['MRP, net quantity and maker\'s name and address','The founder\'s phone number','The investors\' names'],0]},
- {id:'iec',stage:'Going global',name:'Import Export Code (IEC)',cost:500,mo:0,req:['incorp'],rel:()=>['razor','coffee','saas'].includes(S.sector),
+ {id:'iec',stage:'Going global',name:'Import Export Code (IEC)',cost:500,mo:0,req:['incorp'],rel:()=>['razor','coffee','saas'].includes(baseOf(S.sector)),
   what:'A 10-digit code linked to your PAN, needed to import or export goods. Service exporters mostly need it to claim export benefits.',
   when:'Before you import blades, export coffee or claim export incentives.',where:'DGFT portal (dgft.gov.in).',docs:['Company PAN','Bank certificate or cancelled cheque','Address proof'],
   real:'A small government fee, usually the same day.',game:'Opens imports and exports in sector events.',q:['Which portal issues the Import Export Code?',['DGFT','FSSAI','MCA'],0]},
@@ -396,7 +401,7 @@ let S:any,M:any=null;
 const fresh=()=>({seed:1,flags:{},ch:null,sceneQ:[],phase:'intro',name:'',co:'',city:'Bengaluru',sector:'qcom',cash:1000000,users:40,hype:30,morale:70,team:0,month:1,card:'cofounder',q:[],out:null,used:[],hist:[0],log:[],b:[],clock:0,builders:1,trophies:0,goal:0,peak:0,own:100,staff:{},pend:[],cities:[],reg:{},quiz:[0,0],sy:CUR_Y,sm:CUR_M,mi:0,eraSeen:[],dec:[],ach:[],speed:1,custom:0,blocked:0,aiT:[],trophies:0,gv:3,land:{},style:{risk:0,safe:0},stats:{},mkt:null,pl:null,fin:{cur:{rev:0,sal:0,ops:0,raised:0,start:1000000},months:[],fys:{},loss:0},ts:Date.now()});
 const sec=()=>SECTORS.find(i=>i.id===S.sector);
 const goods=()=>sec().grp==='goods';
-const cityP=()=>CITYP[S.city]||CITYP['Bengaluru'];
+const cityP=()=>CITYP[S.city]||CITYP[CITIES[0]];
 const aff=()=>(cityP().aff||{})[S.sector]||0;
 const cityMul=k=>cityP()[k]||1;
 const U=()=>goods()?'customers':'users';
@@ -479,7 +484,7 @@ function closeMonth(rev,sal,ops){if(rev-sal-ops>0&&S.phase==='hq'){S.msd=S.msd||
  const other=Math.round(S.cash-c.start-c.raised-(rev-sal-ops)),mk=Math.min(ops,Math.round(c.mk||0)),base=ops-mk,inf=Math.round(base*.5),off=Math.round(base*.3),adm=base-inf-off,pr=S.phase==='hq'?Object.keys(ROLES).reduce((o,r)=>{const v=Math.round(st(r)*ROLES[r].sal*cityMul('sal'));if(v)o[r]=v;return o},{}):null,rec={m:dstr(i),fy:fyOf(i),rev,sal,ops,mk,inf,off,adm,pr,heads:S.phase==='hq'?heads():S.team+1,users:S.users,other,ebitda:rev-sal-ops,pbt:rev-sal-ops+other,tax:0,gst:Math.round(rev*gstR())};
  const fy=f.fys[rec.fy]||(f.fys[rec.fy]={rev:0,pbt:0,tax:0,gst:0,months:0});fy.rev+=rev;fy.sal=(fy.sal||0)+sal;fy.mk=(fy.mk||0)+mk;fy.inf=(fy.inf||0)+inf;fy.off=(fy.off||0)+off;fy.adm=(fy.adm||0)+adm;fy.pbt+=rec.pbt;fy.gst+=rec.gst;fy.months++;
  if((((S.sm||0)+i)%12+12)%12===2){let tx=fy.pbt;if(tx<=0){f.loss+=-tx;tx=0}else{const so=Math.min(f.loss,tx);f.loss-=so;tx-=so}
-  const tax=Math.round(tx*TAXR);fy.tax=tax;fy.closed=1;rec.tax=tax;
+  const tax=Math.round(tx*(PK?PK.tax:TAXR));fy.tax=tax;fy.closed=1;rec.tax=tax;
   if(tax>0){S.cash-=tax;if(S.phase==='hq')S.cash=Math.max(0,S.cash);log(`${rec.fy} closed: income tax of ${money(tax)} paid on ${money(tx)} of taxable profit.`,'bad');toast(`${rec.fy} closed: income tax ${money(tax)}`)}
   else log(`${rec.fy} closed with no income tax due. Losses carried forward: ${money(f.loss)}.`)}
  rec.net=rec.pbt-rec.tax;payLoans(rev);f.months.push(rec);if(f.months.length>36)f.months.shift();{const seen=(S.flags.mo=S.flags.mo||{}),burn=-(rec.rev-rec.sal-rec.ops+(rec.other||0)),run=burn>0?S.cash/burn:null;const m=MOMENTS.find(x=>!seen[x.id]&&(()=>{try{return x.when(S,rec,run)}catch(e){return false}})());if(m){seen[m.id]=1;(S.sceneQ=S.sceneQ||[]).push({k:'scene',title:m.title,lines:m.lines(S)})}}c.rev=c.sal=c.ops=c.raised=c.mk=0;c.start=S.cash;if(rec.net>0)S.profitable=1}
@@ -506,8 +511,8 @@ function choose(i){const card=cardById(S.card);if(!card)return;const ch=card.c[i
 function finishMonth(card,pickL,r){apply(r.fx||{});const rep=resolveMonth();S.out={t:r.t,luck:r.luck||'',fx:r.fx||{},rep,pick:pickL};
  if(card.id!=='ai')S.used.push(card.id);if(/Indian languages/.test(pickL))S.vern=1;if(card.y)S.eraSeen.push(card.id);remember(card.title,pickL,r.t);
  log(`${dstr(S.mi-1)}: ${card.title}. ${r.t}`,r.luck==='It did not pay off.'||r.verdict==='bad'?'bad':'');snd(rep.pen.length?'bad':'click');save();render()}
-function scriptedCard(){const fits=c=>(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp)&&(!c.need||done(c.need));let pool=G.filter(c=>fits(c)&&!S.used.includes(c.id));
- if(!pool.length){S.used=[];pool=G.filter(c=>fits(c)&&c.id!==S.card)}return pool[rnd(pool.length)].id}
+function scriptedCard(){const fits=c=>(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp)&&(!c.need||done(c.need));let pool=G.filter(c=>indOK(c)&&fits(c)&&!S.used.includes(c.id));
+ if(!pool.length){S.used=[];pool=G.filter(c=>indOK(c)&&fits(c)&&c.id!==S.card)}return pool[rnd(pool.length)].id}
 function nextMonth(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<b*2&&!S.lowWarn){S.lowWarn=1;toast(`Careful: only about ${Math.max(1,Math.floor(S.cash/b))} month(s) of cash left. Pick cheaper options or grow revenue.`)}}
  if(S.cash<0&&!S.rescued&&S.month<=24){S.rescued=1;M={k:'scene',title:'The bank balance is red',lines:[['you','The account is overdrawn. Salaries are due Monday.'],['amma','I have an FD I was saving for your wedding. Take it. Weddings can wait, dreams cannot.'],['priya','Or we both freelance nights for a few months. It will hurt, but we keep going.']],
   choices:[{l:'Take Amma\'s FD (₹6 lakh)',fx:{cash:600000-S.cash,morale:-4},flag:{fd:1},t:'Amma transfers the money without a word. You promise yourself you will pay her back with interest.'},{l:'Freelance nights (₹4 lakh, exhausting)',fx:{cash:400000-S.cash,morale:-18},t:'Three months of 2 am code reviews for other people. The company survives.'},{l:'Shut it down',fx:{},shut:1,t:'You close the company.'}]};return save(),render()}
@@ -551,7 +556,7 @@ function raid(){const p=Math.round(rivalP()*(.7+rng()*.6)),r=RIVALS[rnd(RIVALS.l
  S.nextRaid=S.clock+70+rnd(30)}
 function hqEvent(){if(aiReady()&&!S.aiBusy&&rng()<.5){S.aiBusy=1;S.nextEvent=S.clock+60+rnd(30);emit({t:'need_ai',kind:'event'});return}
  const chal=CHAL.filter(x=>{try{return x.when()}catch(e){return false}});if(chal.length&&rng()<.35){M={k:'event',e:chal[rnd(chal.length)].make()};S.nextEvent=S.clock+50+rnd(30);render();return}
- const pool=[...H.filter(e=>(!e.acq||S.goal>=2)&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(S.listed?PUB:[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<.45?cr[rnd(cr.length)]:fresh[rnd(fresh.length)];S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+50+rnd(30);
+ const pool=[...H.filter(e=>indOK(e)&&(!e.acq||S.goal>=2)&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...(S.listed?PUB.filter(indOK):[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<.45?cr[rnd(cr.length)]:fresh[rnd(fresh.length)];S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+50+rnd(30);
  if(e.acq){const val=Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
  else M={k:'event',e};if(M&&M.e&&M.e.tl)M.dl=S.clock+M.e.tl;render()}
 function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.length-1]);apply(c.fx||{});const r={...c,t:'Time ran out. '+c.t,luck:'Not deciding is also a decision.'};remember(e.title,'No decision in time',r.t);log(`${e.title}: ${r.t}`,'bad');snd('bad');toast('Time ran out!');M={k:'evout',r};save();render()}
@@ -819,13 +824,13 @@ const ERAS=[
   {l:'Celebrate with the team',fx:{morale:8,hype:6},t:'One less thing to worry about when you raise.'},
   {l:'Call your angel investors',fx:{hype:10,cash:500000,own:-3},t:'An old angel tops up your round.'}]}];
 const eraIdx=e=>(e.y-S.sy)*12+e.m-S.sm;
-const eraDue=()=>ERAS.find(e=>!S.eraSeen.includes(e.id)&&eraIdx(e)>=0&&eraIdx(e)<=S.mi);
+const eraDue=()=>ERAS.find(e=>indOK(e)&&!S.eraSeen.includes(e.id)&&eraIdx(e)>=0&&eraIdx(e)<=S.mi);
 const cardById=id=>id==='ai'?S.aiCard:id==='live'?S.liveCard:G.find(c=>c.id===id)||ERAS.find(e=>e.id===id);
-function covidFx(r){const v=COVID[S.sector]||0;return{...r,fx:{...r.fx,usersPct:v},t:r.t+(v>=0?` Lockdown habits push demand for ${sec().name.toLowerCase()} up.`:` Lockdown hits demand for ${sec().name.toLowerCase()} hard.`)}}
+function covidFx(r){const v=COVID[S.sector]??COVID[baseOf(S.sector)]??0;return{...r,fx:{...r.fx,usersPct:v},t:r.t+(v>=0?` Lockdown habits push demand for ${sec().name.toLowerCase()} up.`:` Lockdown hits demand for ${sec().name.toLowerCase()} hard.`)}}
 function remember(event,choice,outcome){(S.dec=S.dec||[]).push({when:today(),event,choice,outcome});if(S.dec.length>12)S.dec.shift()}
 
 /* ---------- AI game master helpers (calls happen in lib/ai) ---------- */
-function ctx(){return{company:S.co,product:sec().name+': '+sec().pitch,city:S.city+', '+cityP().st,city_notes:cityP().note||'',date:today(),founded:dstr(0),stage:S.phase==='hq'?'scaling, has a campus office':'early stage, working from home',
+function ctx(){return{country:PK?PK.name:'India',currency:PK?PK.sym.trim():'₹',company:S.co,product:sec().name+': '+sec().pitch,city:S.city+', '+cityP().st,city_notes:cityP().note||'',date:today(),founded:dstr(0),stage:S.phase==='hq'?'scaling, has a campus office':'early stage, working from home',
  cash_inr:Math.round(S.cash),monthly_revenue_inr:mrr(),last_month_net_profit_inr:(S.fin.months.slice(-1)[0]||{}).net||0,monthly_costs_inr:S.phase==='hq'?payroll():burn(),customers:Math.round(S.users),mom_growth:pctS(mom()),yoy_growth:pctS(yoy()),
  team_size:S.phase==='hq'?heads():S.team+1,morale_0_100:Math.round(S.morale),hype_0_100:Math.round(S.hype),founder_ownership_pct:S.own,last_round:S.goal?GOALS[S.goal-1].n:'none',
  registrations_done:REGS.filter(r=>done(r.id)).map(r=>r.name),registrations_overdue:dueList().map(r=>r.name),recent_decisions:(S.dec||[]).slice(-8),
@@ -843,7 +848,8 @@ function cleanCard(j){if(!j||!Array.isArray(j.choices))return null;
  const c=j.choices.slice(0,3).map(ch=>{if(!ch)return null;const odds=typeof ch.odds==='number'&&ch.odds>=.2&&ch.odds<=.95?Math.round(ch.odds*100)/100:null,w=ch.win||{},lo=ch.lose,o={l:str(ch.label,60)};
   if(odds&&lo){o.odds=odds;o.win={fx:cleanFx(w.fx),t:str(w.text,220)};o.lose={fx:cleanFx(lo.fx),t:str(lo.text,220)}}else{o.fx=cleanFx(w.fx);o.t=str(w.text,220)}return o}).filter(c=>c&&c.l&&(c.t||c.win));
  return c.length<2?null:{id:'ai',ai:1,title:str(j.title,70)||'Something comes up',text:str(j.text,320),c}}
-const GM='You are the game master of "Runway", a realistic simulation of building a startup in India. Ground everything in how Indian startups actually work in the given month and year: customers, regulation, investors, hiring, competition and culture. Make consequences follow from the founder\'s recent decisions, and refer back to them when it fits. Never name real private individuals. Tailor the drama to the player: tempt cautious founders with bold bets, and make risk-takers face the bill for past gambles. If the local market is crowded, make competition from other local startups part of the story. Plain English, no markdown.';
+const GM_=()=>'You are the game master of "Runway", a realistic simulation of building a startup in '+(PK?PK.name:'India')+'. Ground everything in how '+(PK?PK.adj:'Indian')+' startups actually work in the given month and year: customers, regulation, investors, hiring, competition and culture. Make consequences follow from the founder\'s recent decisions, and refer back to them when it fits. Never name real private individuals. Tailor the drama to the player: tempt cautious founders with bold bets, and make risk-takers face the bill for past gambles. If the local market is crowded, make competition from other local startups part of the story. Plain English, no markdown.';
+const GM=()=>GM_()+(PK?` Write every money amount with the \u20B9 symbol and lakh or crore units (for example \u20B93 lakh): the game converts amounts to the player's local money automatically. Never name rupees, India or Indian places in your text. Use local places, rules, taxes, companies and wording for ${PK.name}.`:'');
 const FXRULE=L=>`fx may use only these keys: cash (rupees, from -${L.cash} to ${L.cash}), users (customers, from -${L.users} to ${L.users}), usersPct (-20 to 20), hype (-20 to 20), morale (-25 to 25), own (founder equity change, -15 to 0, only for equity deals)${S.listed?', pxPct (share price change in %, -15 to 15)':''}.`;
 const VERD={great:'Brilliant move.',good:'Good call.',mixed:'Mixed results.',bad:'That backfired.'};
 
@@ -889,7 +895,7 @@ const CHAPTERS=[
  {title:'Paper Tiger',goal:'Incorporate the company and open a current bank account',done:()=>done('incorp')&&done('bank'),
   scene:()=>({lines:[['lakshmi','So you are starting a company! First rule: paperwork before parties.'],['lakshmi','Digital signature, then name approval, then SPICe+ to incorporate. Choose a Pvt Ltd if you ever want investors.'],['lakshmi','Then a current account, your first board meeting, and INC-20A within 180 days. The Government Office has every form, and I have written notes on each one.'],['you','No parties yet. Got it, Aunty.']]})},
  {title:'The First Hundred',goal:'Reach 500 customers',done:()=>S.users>=500,
-  scene:()=>({lines:[['you',FIRST[S.sector]||'Your first customer paid you real money.'],[S.flags.priya==='cofounder'?'priya':'amma',S.flags.priya==='cofounder'?'Frame that first invoice. We will want it later.':'Your first customer? Send me a screenshot. I want to show your father.'],['you','Now we need five hundred more.']]})},
+  scene:()=>({lines:[['you',sec().first||FIRST[S.sector]||FIRST[baseOf(S.sector)]||'Your first customer paid you real money.'],[S.flags.priya==='cofounder'?'priya':'amma',S.flags.priya==='cofounder'?'Frame that first invoice. We will want it later.':'Your first customer? Send me a screenshot. I want to show your father.'],['you','Now we need five hundred more.']]})},
  {title:'Hustle Mode',goal:'Reach ₹25 lakh ARR',done:()=>arr()>=2500000,
   scene:()=>({lines:[['amma','You look tired. Are you eating properly?'],['you','We crossed 500 customers, Amma.'],['amma','Five hundred is good. But your cousin got promoted at his big IT company…'],['you','I know, Amma. Give me one more year.']]})},
  {title:'The Angel',goal:'Take angel money, or reach ₹60 lakh ARR on your own',done:()=>S.flags.meera==='investor'||arr()>=6000000,
@@ -964,14 +970,14 @@ const REGION={Bengaluru:'s',Chennai:'s',Hyderabad:'s',Kochi:'s',Coimbatore:'s','
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
 function makeCast(){const h0=hash(`${S.name}|${S.co}|${S.city}`),reg=REGION[S.city]||'s',keys=['s','n','w','e'];let k=0;const used={};
  const pick=(g,id)=>{const h=hash(id+h0),r=(h%10<7)?reg:keys[(h>>>4)%4],P=POOL[r],P2=POOL[keys[(h>>>8)%4]];let f=P[g][(h>>>12)%8],n=0;while(used[f]&&n++<20)f=P[g][((h>>>12)+n)%8];used[f]=1;let ln=P2.l[(h>>>16)%8],m=0;while(used['L'+ln]&&m++<8)ln=P2.l[((h>>>16)+m)%8];used['L'+ln]=1;return `${f} ${ln}`};
- return{priya:pick('f','priya'),meera:pick('f','meera'),kabir:pick('m','kabir'),rohan:pick('m','rohan'),lakshmi:pick('f','lakshmi').split(' ')[0],amma:({s:'Amma',n:'Mummy',w:'Aai',e:'Maa'})[reg]||'Amma'}}
-function ensureCast(){if(S.cast||!S.name)return;S.cast=makeCast()}
+ return{priya:pick('f','priya'),meera:pick('f','meera'),kabir:pick('m','kabir'),rohan:pick('m','rohan'),vikram:pick('m','vikram'),lakshmi:pick('f','lakshmi').split(' ')[0],amma:(PK?PK.mother:{s:'Amma',n:'Mummy',w:'Aai',e:'Maa'})[reg]||(PK?'Mom':'Amma')}}
+function ensureCast(){if(!S.name)return;if(!S.cast){S.cast=makeCast();return}if(!S.cast.vikram&&S.country&&S.country!=='in')S.cast.vikram=makeCast().vikram}
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function nameMap(str){if(typeof str!=='string'||!S.cast)return str;const c=S.cast;let o=str;
  const sw=(a,b)=>{if(a!==b)o=o.replace(new RegExp('\\b'+reEsc(a)+'\\b','g'),b)};
  sw('Priya Nair',c.priya);sw('Meera Iyer',c.meera);sw('Kabir Malhotra',c.kabir);sw('Rohan Bhatia',c.rohan);
- sw('Priya',c.priya.split(' ')[0]);sw('Meera',c.meera.split(' ')[0]);sw('Kabir',c.kabir.split(' ')[0]);sw('Rohan',c.rohan.split(' ')[0]);sw('Lakshmi',c.lakshmi);sw('Amma',c.amma);return o}
-function deepNames(v,d=0){if(d>6||v==null)return v;if(typeof v==='string')return nameMap(v);if(Array.isArray(v)){for(let i=0;i<v.length;i++)v[i]=deepNames(v[i],d+1);return v}
+ sw('Priya',c.priya.split(' ')[0]);sw('Meera',c.meera.split(' ')[0]);sw('Kabir',c.kabir.split(' ')[0]);sw('Rohan',c.rohan.split(' ')[0]);if(c.vikram)sw('Vikram',c.vikram.split(' ')[0]);sw('Lakshmi',c.lakshmi);sw('Amma',c.amma);return o}
+function deepNames(v,d=0){if(d>6||v==null)return v;if(typeof v==='string')return nameMap(PK?locP(PK,v):v);if(Array.isArray(v)){for(let i=0;i<v.length;i++)v[i]=deepNames(v[i],d+1);return v}
  if(typeof v==='object'){for(const k in v)if(k!=='who'&&k!=='id')v[k]=deepNames(v[k],d+1);return v}return v}
 const nameOf=id=>{const c=S.cast;return c&&c[id]?(id==='lakshmi'?c[id]+' Aunty':c[id]):(CAST[id]?CAST[id].n:id)};
 /* Cameos: a face pops up with one line. Never touches the seeded rng, so outcomes stay identical. */
@@ -1033,12 +1039,12 @@ function divCost(){return(S&&S.divs&&S.divs.length)?Math.round(S.divs.reduce((a,
 function divTick(dt){if(!S.divs||!S.divs.length)return;for(const d of S.divs){const g=.0007*(1+S.hype/150)*(1+.25*d.lvl);d.users=Math.min(divCap(d),d.users+(d.users*g+.02)*dt)}}
 const divById=id=>(S.divs||[]).find(d=>d.id===id);
 const divValue=d=>Math.round(d.users*divVpu(d)*12*(3.2+.5*d.lvl));
-function offers(){const q=Math.floor((S.mi||0)/3),n=[];for(let i=0;i<3;i++){const h=hh('acq',q*10+i),sc=SECTORS[h%SECTORS.length],users=Math.round((600+(h>>>4)%4000)*(1+Math.min(6,mrr()/2e6))),lvl=0,fake={sector:sc.id,lvl,users},ask=Math.round(users*sc.vpu*12*(2.4+((h>>>9)%20)/10)/1000)*1000;
+function offers(){const q=Math.floor((S.mi||0)/3),n=[];for(let i=0;i<3;i++){const h=hh('acq',q*10+i),sc=LIVE()[h%LIVE().length],users=Math.round((600+(h>>>4)%4000)*(1+Math.min(6,mrr()/2e6))),lvl=0,fake={sector:sc.id,lvl,users},ask=Math.round(users*sc.vpu*12*(2.4+((h>>>9)%20)/10)/1000)*1000;
   n.push({k:i,id:'o'+q+'_'+i,name:BRANDS[(h>>>13)%BRANDS.length],sector:sc.id,users,ask,mi:q})}return n}
 function newDiv(o){const d={id:'d'+((S.divSeq=(S.divSeq||0)+1)),name:o.name,sector:o.sector,users:o.users,lvl:0,own:100,from:o.from,born:S.mi,city:o.city||S.city};(S.divs=S.divs||[]).push(d);return d}
 function gReq(){if(S.phase!=='hq')return 'not now';return null}
 function ventureCost(){return 1500000+600000*(S.divs||[]).length}
-function startVenture(a){const e=gReq();if(e)return e;if((S.divs||[]).length>=MAXDIV)return toast(`A group can hold ${MAXDIV} companies`)||'full';if(!SECTORS.some(x=>x.id===a.sector))return 'bad sector';
+function startVenture(a){const e=gReq();if(e)return e;if((S.divs||[]).length>=MAXDIV)return toast(`A group can hold ${MAXDIV} companies`)||'full';if(!LIVE().some(x=>x.id===a.sector))return 'bad sector';
  const c=ventureCost();if(S.cash<c)return toast(`Starting a new company costs ${money(c)}`)||'cash';S.cash-=c;S.fin.cur.ops+=0;const sc=SECT(a.sector),d=newDiv({name:a.name&&String(a.name).trim().slice(0,22)||sc.co,sector:sc.id,users:60,from:'venture'});
  stat('venture');log(`You started a second company: ${d.name} (${sc.name.toLowerCase()}).`,'good');toast(`${d.name} is born`);celebrate('venture',`${d.name} is born!`,`A new ${sc.name.toLowerCase()} company joins your group`,'build');addAlbum('venture'+d.id,`Started ${d.name}`)}
 function addAlbum(id,t){S.album=S.album||[];if(!S.album.some(a=>a.id===id)){S.album.push({id,t,mi:S.mi,sy:S.sy,sm:S.sm});if(S.album.length>40)S.album.shift()}}
@@ -1061,7 +1067,7 @@ function divest(a){const e=gReq();if(e)return e;const d=divById(a.id);if(!d)retu
  log(`You sold ${d.name} for ${money(gain)}.`,'good');toast(`Sold ${d.name}: +${money(gain)}`);snd('coin')}
 function closeDiv(a){const e=gReq();if(e)return e;const d=divById(a.id);if(!d)return 'no unit';S.divs=S.divs.filter(x=>x!==d);S.morale=clamp(S.morale-2);log(`You shut down ${d.name}.`,'bad');toast(`${d.name} closed`)}
 function investDiv(a){const e=gReq();if(e)return e;const d=divById(a.id);if(!d)return 'no unit';if(d.lvl>=5)return toast('Already at the top level')||'max';const c=400000*(1+d.lvl);if(S.cash<c)return toast(`This costs ${money(c)}`)||'cash';S.cash-=c;d.lvl++;log(`${d.name} upgraded to level ${d.lvl}.`,'good');toast(`${d.name} level ${d.lvl}`);snd('build')}
-function targets(){const q=Math.floor((S.mi||0)/3),n=[];for(let i=0;i<2;i++){const h=hh('hos',q*10+i),sc=SECTORS[h%SECTORS.length],users=Math.round((3000+(h>>>4)%6000)*(1+Math.min(6,mrr()/3e6))),ask=Math.round(users*sc.vpu*12*(4.2+((h>>>9)%15)/10)/1000)*1000;
+function targets(){const q=Math.floor((S.mi||0)/3),n=[];for(let i=0;i<2;i++){const h=hh('hos',q*10+i),sc=LIVE()[h%LIVE().length],users=Math.round((3000+(h>>>4)%6000)*(1+Math.min(6,mrr()/3e6))),ask=Math.round(users*sc.vpu*12*(4.2+((h>>>9)%15)/10)/1000)*1000;
   n.push({k:i,id:'h'+q+'_'+i,name:BRANDS[(h>>>13)%BRANDS.length]+' Corp',sector:sc.id,users,ask,mi:q})}return n}
 function hostile(a){const e=gReq();if(e)return e;if((S.divs||[]).length>=MAXDIV)return toast(`A group can hold ${MAXDIV} companies`)||'full';if(!S.val)return toast('Raise a round first: a bid needs backers')||'no stock';
  const o=targets().find(x=>x.k===(a.k|0));if(!o)return 'no target';if(S.acqDone&&S.acqDone.includes(o.id))return 'taken';if(S.cash<o.ask)return toast(`A hostile bid needs ${money(o.ask)} in cash`)||'cash';
@@ -1135,21 +1141,68 @@ function migrate(){if(S.gv===3)return;
   if(S.phase==='hq'||S.phase==='over')(S.cities||[]).slice(1).forEach((c,j)=>{S.land[c]=S.land[c]||[];if(!S.b.some(b=>b.t==='hq'&&Math.floor(b.i/100)===j+1))S.b.push({t:'hq',lvl:1,i:(j+1)*100+44,s:0,up:0})});S.gv=2}
  /* v3: the campus grew from 10x10 to 14x14; the old grid sits in the middle. */
  (S.b||[]).forEach(b=>{const ci=Math.floor(b.i/100),l=b.i%100,r=Math.floor(l/10),c=l%10;b.i=ci*PLOT+(r+2)*GW+c+2});S.land=S.land||{};S.gv=3}
-function bind(state){S=state;M=S.pending||null;EV=[];QUIET=false;migrate();ensureCast()}
+
+/* ---------- country packs: swap the game's data tables in place ---------- */
+const BASEC={};
+function indOK(e){if(!PK)return true;let m=indC.get(e);if(!m){m={};indC.set(e,m)}if(m[CTRY]===undefined){let t='';try{t=locP(PK,JSON.stringify(e))}catch(x){}m[CTRY]=!indiaRe(PK).test(t)}return m[CTRY]}
+const indC=new WeakMap();
+function locDeep(v){if(typeof v==='string')return locP(PK,v);if(Array.isArray(v))return v.map(locDeep);if(v&&typeof v==='object'){const o={};for(const k in v)o[k]=typeof v[k]==='function'?v[k]:locDeep(v[k]);return o}return v}
+/* Each country has its own startup line-up (countries/sectors.ts). A new sector borrows the mechanics of its base
+   sector. The original ten stay in the list, hidden, so old saves, acquisitions and tests can still find them. */
+function archOf(id,P){const a=BASEC.sectors.find(x=>x.id===id);if(!a)return null;const l=P?locDeep({...a}):{...a};return P&&P.sectors[id]?{...l,...P.sectors[id]}:l}
+function setLineup(id,P){const out=[],seen={};
+ for(const e of (LINEUP[id]||LINEUP.in)){let o;if(typeof e==='string')o=archOf(e,P);else{const b=archOf(e.base,P)||{};o={...b,...e,grp:e.grp||b.grp,base:e.base}}if(o&&!seen[o.id]){seen[o.id]=1;out.push(o)}}
+ for(const a of BASEC.sectors)if(!seen[a.id])out.push({...archOf(a.id,P),hidden:true});
+ SECTORS.splice(0,SECTORS.length,...out);
+ for(const x of out)if(!P&&x.gst)GSTR[x.id]=x.gst;else if(!P&&!GSTR[x.id])GSTR[x.id]=GSTR[x.base]||[18,'Most services are taxed at 18%.'];
+ if(P)for(const x of out)GSTR[x.id]=[x.id==='food'||x.food||x.base==='food'?P.vat.food:P.vat.def,P.vat.note]}
+const LIVE=()=>SECTORS.filter(x=>!x.hidden);
+const baseOf=s=>{const x=SECTORS.find(i=>i.id===s);return (x&&x.base)||s};
+function applyPack(id){if(id===CTRY&&BASEC.ok)return;
+ if(!BASEC.ok){BASEC.ok=1;BASEC.sectors=SECTORS.map(x=>({...x}));BASEC.regs=REGS.map(x=>({...x}));BASEC.inv=INV.map(x=>({...x}));BASEC.eras=ERAS.map(x=>({...x}));BASEC.cities=[...CITIES];BASEC.cityp={...CITYP};BASEC.gstr={...GSTR};BASEC.pool={...POOL};BASEC.region={...REGION};BASEC.invtype={...INVTYPE};BASEC.acq=[...ACQ];BASEC.goals=GOALS.map(x=>({...x}));BASEC.taxr=TAXR}
+ const restore=(arr,base)=>{arr.forEach((o,i)=>{for(const k of Object.keys(o))delete o[k];Object.assign(o,base[i])})};
+ restore(REGS,BASEC.regs);restore(INV,BASEC.inv);restore(ERAS,BASEC.eras);restore(GOALS,BASEC.goals);
+ CITIES.splice(0,CITIES.length,...BASEC.cities);for(const k of Object.keys(CITYP))delete CITYP[k];Object.assign(CITYP,BASEC.cityp);
+ for(const k of Object.keys(GSTR))delete GSTR[k];Object.assign(GSTR,BASEC.gstr);for(const k of Object.keys(POOL))delete POOL[k];Object.assign(POOL,BASEC.pool);
+ for(const k of Object.keys(REGION))delete REGION[k];Object.assign(REGION,BASEC.region);for(const k of Object.keys(INVTYPE))delete INVTYPE[k];Object.assign(INVTYPE,BASEC.invtype);
+ ACQ.splice(0,ACQ.length,...BASEC.acq);TAXR=BASEC.taxr;
+ const P=PACKS[id];if(!P){PK=null;CTRY='in';setLineup('in',null);return}
+ PK=P;CTRY=id;
+ CITIES.splice(0,CITIES.length,...P.cities);for(const k of Object.keys(CITYP))delete CITYP[k];Object.assign(CITYP,P.cityp);
+ for(const k of Object.keys(POOL))delete POOL[k];Object.assign(POOL,P.pools);for(const k of Object.keys(REGION))delete REGION[k];Object.assign(REGION,P.region);
+ for(const k of Object.keys(INVTYPE))delete INVTYPE[k];Object.assign(INVTYPE,P.invtype);ACQ.splice(0,ACQ.length,...P.acq);TAXR=P.tax;
+ for(const k of Object.keys(GSTR))GSTR[k]=[k==='food'?P.vat.food:P.vat.def,P.vat.note];
+ setLineup(id,P);
+ REGS.forEach((x,i)=>{const o=P.regs[x.id];const l=locDeep({...BASEC.regs[i]});Object.assign(x,l,o?locDeep(o):{})});
+ INV.forEach((x,i)=>{const o=P.inv[x.id];Object.assign(x,locDeep({...BASEC.inv[i]}),o||{})});
+ ERAS.forEach((x,i)=>{const o=P.eras[x.id];Object.assign(x,locDeep({...BASEC.eras[i]}),o?locDeep(o):{})});
+ GOALS.forEach((x,i)=>{Object.assign(x,locDeep({...BASEC.goals[i]}))});
+}
+export function contentStats(){return{G:[G.length,G.filter(indOK).length],H:[H.length,H.filter(indOK).length],PUB:[PUB.length,PUB.filter(indOK).length],ERAS:[ERAS.length,ERAS.filter(indOK).length],dropped:[...G,...H].filter(e=>!indOK(e)).map(e=>e.id||e.title)}}
+export function dumpContent(){const o=[];const w=(v,d=0)=>{if(d>8||v==null)return;if(typeof v==='string'){o.push(PK?locP(PK,v):v);return}if(Array.isArray(v)){v.forEach(x=>w(x,d+1));return}if(typeof v==='object')for(const k in v)if(typeof v[k]!=='function')w(v[k],d+1)};[G,H,PUB,ERAS,REGS,SECTORS,INV].forEach(a=>a.filter(indOK).forEach(e=>w(e)));try{CHAPTERS.forEach(c=>{try{w(c.scene())}catch(e){}})}catch(e){};return o}
+export function setCountry(id:string){applyPack(PACKS[id]?id:'in')}
+export const locText=(t:string)=>PK?locP(PK,t):t;
+export const ALL_CITIES:string[]=[...IN_CITIES,...Object.values(PACKS).flatMap((x:any)=>x.cities)];
+export function countryInfo(state?:any){const id=(state&&state.country)||CTRY;const P=PACKS[id];return P?{id,name:P.name,adj:P.adj,flag:P.flag,geo:P.geo,bbox:P.bbox,sym:P.sym,tv:P.tv,exchange:P.exchange,legal:P.legal,festival:P.festival}:{id:'in',name:'India',adj:'Indian',flag:'🇮🇳',geo:null,bbox:[8,32,68,90],sym:'₹',tv:'Shark Tank India',exchange:'NSE and BSE',legal:{pvt:'Pvt Ltd',llp:'LLP'},festival:'Diwali'}}
+export const taxRate=()=>PK?PK.tax:TAXR;
+export const legalNames=()=>PK?PK.legal:{pvt:'Pvt Ltd',llp:'LLP'};
+export const countryOf=(state)=>(state&&state.country)||'in';
+export {COUNTRY_LIST,PACKS};
+function bind(state){applyPack(state.country||'in');S=state;M=S.pending||null;EV=[];QUIET=false;migrate();ensureCast()}
 function finish(now){if(!M)nextScene();ensureCast();if(S.cast){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 export type GameState=any;
 export type GameEvent={t:string;[k:string]:any};
-export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number};
+export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string};
 
 /** Start a new company. */
 export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
- const sc=SECTORS.find(x=>x.id===o.sector)||SECTORS[0],lvl=Math.max(1,Math.min(8,Math.floor(o.lvl||1)));const city=CITIES.slice(0,lvl>=3?16:6).includes(o.city)?o.city:'Bengaluru';
+ const sc=SECTORS.find(x=>x.id===o.sector)||SECTORS[0],lvl=Math.max(1,Math.min(8,Math.floor(o.lvl||1)));applyPack(PACKS[o.country]?o.country:'in');S.country=CTRY;const city=CITIES.slice(0,lvl>=3?CITIES.length:6).includes(o.city)?o.city:CITIES[0];
  const yr=Math.min(CUR_Y,Math.max(2017,Math.floor(o.year)||CUR_Y));
- Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||'Arjun',co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:yr===CUR_Y?CUR_M:0,aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0))});
+ Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:yr===CUR_Y?CUR_M:0,aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0))});
  if(lvl>=2)S.cash+=500000;if(lvl>=6)S.cash+=1500000;if(lvl>=4)S.hype=clamp(S.hype+15);
- S.q=['s_'+sc.id,...G.filter(c=>c.city===city&&!c.need).slice(0,1).map(c=>c.id)];S.hist=[mrr()];S.fin.cur.start=S.cash;
+ S.q=[...(G.some(c=>c.id==='s_'+sc.id)?['s_'+sc.id]:[]),...G.filter(c=>c.city===city&&!c.need).slice(0,1).map(c=>c.id)];S.hist=[mrr()];S.fin.cur.start=S.cash;
  log(`${today()}: ${S.name} starts ${S.co} (${sc.name.toLowerCase()}) in ${city} with ${money(S.cash)} in the bank.${S.runs?` Founder level ${lvl}: this is company number ${S.runs+1}.`:''}`);
  if(o.demo){Object.assign(S,{month:14,mi:13,cash:3000000,team:1,own:60,ch:5});S.flags.priya='cofounder';S.flags.meera='investor';S.users=Math.ceil(GOALS[0].at/(sc.vpu*cityMul('arpu')))+50;S.hist=[0,mrr()];
   ERAS.forEach(e=>{if(eraIdx(e)<=13)S.eraSeen.push(e.id)});['dsc','name','incorp','bank','post','gst','se','fssai','lm'].forEach(id=>{if(rel(RG(id)))S.reg[id]={ok:1,at:1}});S.fin.cur.start=S.cash;unlockHQ();storyCheck()}
@@ -1169,7 +1222,7 @@ export function grantDaily(state:GameState,n:number,now:number){bind(clone(state
  S.streak=n;const bonus=Math.round(Math.max(50000,mrr()*.3)*Math.min(n,7));S.cash+=bonus;S.hype=clamp(S.hype+5);log(`Daily stand-up, day ${n} streak: +${money(bonus)}.`,'good');if(!M)M={k:'daily',n,bonus};return finish(now)}
 
 /** What the AI game master needs to know. */
-export function aiContext(state:GameState){bind(state);return{ctx:ctx(),limits:LIM(),recent:(S.aiT||[]).slice(-6),today:today(),gmRules:GM,fxRule:FXRULE(LIM())}}
+export function aiContext(state:GameState){bind(state);return{ctx:ctx(),limits:LIM(),recent:(S.aiT||[]).slice(-6),today:today(),gmRules:GM(),fxRule:FXRULE(LIM())}}
 
 /** Apply a Claude-written event (already validated with cleanCard), or fall back when the call failed. */
 export function applyAiCard(state:GameState,raw:any,kind:'card'|'event',now:number){bind(clone(state));const c=raw?cleanCard(raw):null;
@@ -1232,10 +1285,11 @@ export function publicState(state:GameState){const {seed,...rest}=state;return r
 export function introState(){return fresh()}
 
 /** Read-only helpers for the client UI: call bindView(state) first. */
-export function bindView(state:GameState){S=state;M=state.pending||null;ensureCast()}
+export function bindView(state:GameState){applyPack(state.country||'in');S=state;M=state.pending||null;ensureCast()}
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'?c[id]+' Aunty':c[id]}
 export {groupInfo,goalInfo,blockKind,HQI,CEN,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,payout,capInit,LEVELS,PERKS,levelOf,repFor,mcapNow,PUB,PLOT,GW,cityOf,plotRC,ringOf,parcelOf,plotOpen,parcels,landOwned,landCost,baseR,hqOf,cityL,branchL,crowd,playStyle,SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,
  cleanCard,cleanFx,str,CUR_Y,CUR_M,eraIdx,CAST as cast};
+applyPack('in');

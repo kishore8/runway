@@ -21,6 +21,10 @@ const {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,C
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy:busyB,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,
  str,CUR_Y,CUR_M,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,cityOf,parcelOf,plotOpen,parcels,landOwned,landCost,ringOf,PLOT,GW,HQI,CEN,blockKind,goalInfo,groupInfo}=E;
 const busy=busyB;
+const {locText:LT,countryInfo,setCountry,COUNTRY_LIST,PACKS}=E;
+let CTY='in';try{CTY=localStorage.getItem('runway_country')||'in';if(CTY!=='in'&&!PACKS[CTY])CTY='in'}catch(e){}
+const introS=()=>({...E.introState(),country:CTY});
+const CT0=()=>CITIES[0];
 const ENDN={ipo:'Listed',acq:'Acquired',broke:'Ran out of cash',burnout:'Burned out',abandoned:'Restarted',ousted:'Ousted by the board'};
 const $=s=>document.querySelector(s);
 const rnd=n=>Math.floor(Math.random()*n);
@@ -35,7 +39,7 @@ const wcLeft=()=>ME&&ME.wallet?ME.wallet.wildcards.left:0;
 const GEO={'Bengaluru':[12.97,77.59],'Mumbai':[19.08,72.88],'Delhi NCR':[28.61,77.21],'Hyderabad':[17.39,78.49],'Pune':[18.52,73.86],'Chennai':[13.08,80.27],'Kolkata':[22.57,88.36],'Ahmedabad':[23.02,72.57],'Jaipur':[26.91,75.79],'Lucknow':[26.85,80.95],'Kochi':[9.93,76.27],'Indore':[22.72,75.86],'Chandigarh':[30.73,76.78],'Coimbatore':[11.02,76.96],'Bhubaneswar':[20.3,85.82],'Nagpur':[21.15,79.09]};
 const LEFTL=['Ahmedabad','Mumbai','Bengaluru','Kochi'];
 const SKIN={classic:{sky:0xbfe3ff,ground:0x5cae47,plat:0xcfc6b0,t1:0x6cc24a,t2:0x62b847},monsoon:{sky:0x9fb1bf,ground:0x3f7d3a,plat:0x8f979c,t1:0x4f9a45,t2:0x47903e,rain:1},heritage:{sky:0xf3dcb8,ground:0x9fae5a,plat:0xe2c08f,t1:0xd8b884,t2:0xcfae7a},diwali:{sky:0x2a2350,ground:0x3f7d3a,plat:0xcfc6b0,t1:0x5fae45,t2:0x56a33f,night:1,lights:1},neon:{sky:0x141a30,ground:0x1c2433,plat:0x2c3550,t1:0x2b3a5c,t2:0x314266,night:1,lights:2}};
-const toast=m=>{const t=$('#toast');if(!t)return;t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2800)};
+const toast=m=>{const t=$('#toast');if(!t)return;t.textContent=typeof m==='string'&&S&&countryInfo(S).id!=='in'?LT(m):m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2800)};
 const now=()=>Date.now()+skew;
 
 /* ---------- 3D world (three.js) ---------- */
@@ -101,7 +105,9 @@ const CTH={
  'Coimbatore':{acc:'#4a9a6a',sky:[0x66aadf,0xe6f2ee],t:[0x62b54c,0x58aa45],wall:0xe3d8b8,roof:'tile',tree:'palm',em:'🏭',motto:'Manchester of the South'},
  'Bhubaneswar':{acc:'#c0602a',sky:[0x6aa9dc,0xf0e6cf],t:[0x74b150,0x6aa649],wall:0xe0b27a,roof:'gopuram',tree:'palm',em:'🛕',motto:'Temple city of Odisha'},
  'Nagpur':{acc:'#e08a2a',sky:[0xcdb48a,0xf4e1c0],t:[0x9ab056,0x8fa54d],wall:0xe8b46a,roof:'dome',tree:'neem',em:'🍊',motto:'The Orange City'}};
-const CTHF=c=>CTH[c]||CTH['Bengaluru'];
+const GENT=[{acc:'#3a86c8',sky:[0x6fb1e8,0xe8f4ff],t:[0x76bb55,0x6bb04e],wall:0xb8c7d6,roof:'glass',tree:'neem',em:'🏙️'},{acc:'#d9663a',sky:[0xd9b78a,0xf3dcb8],t:[0x9fae5a,0x94a350],wall:0xd8b08a,roof:'tile',tree:'palm',em:'🌆'},{acc:'#2ea66a',sky:[0x66aadf,0xe6f2ee],t:[0x62b54c,0x58aa45],wall:0xcfd8c2,roof:'modern',tree:'gulmohar',em:'🌳'},{acc:'#8a5ad9',sky:[0x7a9fd6,0xe9e6f7],t:[0x70b050,0x66a649],wall:0xc9bfd9,roof:'deco',tree:'neem',em:'🌇'},{acc:'#c2562e',sky:[0xcdb48a,0xf4e1c0],t:[0x9ab056,0x8fa54d],wall:0xe0b27a,roof:'dome',tree:'palm',em:'🏜️'}];
+const CTHG=c=>{let h=0;const k=String(c);for(let i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))>>>0;const b=GENT[h%GENT.length];const mo=(CITYP[c]&&CITYP[c].note)||'';return{...b,motto:mo.length>60?mo.slice(0,57)+'…':mo}};
+const CTHF=c=>CTH[c]||CTHG(c);
 function applyCityTheme(c){if(!W.on||W.themeCity===c)return;W.themeCity=c;const th=CTHF(c);
  W.skyD.setHex(th.sky[0]);W.horD.setHex(th.sky[1]);W.tkey='';
  document.documentElement.style.setProperty('--cacc',th.acc);document.body.dataset.city=c;try{buildGeo(c)}catch(e){console.warn('geo',e)}}
@@ -429,7 +435,7 @@ function syncSur(){if(!W.on)return;const T=THREE,sr=S.sur,show=!!sr&&S.phase==='
  W.surM.visible=show;if(show){const[x,z]=tilePos(sr.i);W.surM.userData.bx=x;W.surM.userData.bz=z;W.surM.position.set(x,.25,z)}}
 function sync3D(){if(!W.on)return;syncSur();applyCityTheme(vcity());const T=THREE,ph=S.phase,campus=ph==='hq'||(ph==='over'&&S.b.length>0);
  applySkin(ME&&ME.wallet?ME.wallet.skin:'classic');syncLand(campus);
- W.home.visible=!campus;setLandmark(ph==='intro'?(($('#ct')||{}).value||'Bengaluru'):campus?vcity():S.city);
+ W.home.visible=!campus;setLandmark(ph==='intro'?(($('#ct')||{}).value||CT0()):campus?vcity():S.city);
  const want=done('incorp')&&!campus&&ph!=='intro'?S.co:'';if(W.homeTxt!==want){if(W.homeSign){W.home.remove(W.homeSign);W.homeSign=null}if(want){W.homeSign=label(want,'#8a5a2b','#fff8e6',.45);W.homeSign.position.set(0,2.8,0);W.home.add(W.homeSign)}W.homeTxt=want}
  const seen={};(campus?S.b.filter(b=>Math.floor(b.i/PLOT)===vci()):[]).forEach(b=>{seen[b.i]=1;const key=b.t+'|'+b.lvl+'|'+(b.up?1:0)+'|'+goods()+'|'+(b.i>=PLOT),cur=W.blds[b.i];
   if(!cur||cur.key!==key){if(cur)W.sc.remove(cur.g);const g=mkBld(b);if(W.synced&&!RM){g.userData.pop=0;g.scale.set(1,.05,1);const[x,z]=tilePos(b.i);puff(x,z)}W.sc.add(g);W.blds[b.i]={g,key}}
@@ -510,7 +516,7 @@ function badgesHTML(own){const all=new Set(S.ach||[]);return `<div class="badges
 
 /* ---------- cities ---------- */
 function cityInfoHTML(c){const p=CITYP[c]||{},pc=v=>(v>=1?'+':'−')+Math.round(Math.abs(v-1)*100)+'%',af=Object.entries(p.aff||{}).map(([k,v])=>`${(SECTORS.find(x=>x.id===k)||{}).name} +${Math.round(v*100)}% growth`);
- return `<b class="lil" style="font-size:18px">${esc(c)}, ${esc(p.st||'')}</b><p>${esc(p.note||'')}</p><div class="fx">${p.sal?`<span class="${p.sal>1?'neg':''}">Salaries ${pc(p.sal)}</span><span class="${p.ops>1?'neg':''}">Rent and operations ${pc(p.ops)}</span><span class="${p.arpu<1?'neg':''}">Customer spend ${pc(p.arpu)}</span>${p.pitch?`<span>Investor access +${p.pitch}</span>`:''}`:''}<span>Language: ${esc(p.lang||'')}</span><span>Professional tax: ${p.pt?'yes':'no'}</span>${af.map(a=>`<span>${esc(a)}</span>`).join('')}</div>${p.prog?`<p class="muted">State support: ${esc(p.prog)}</p>`:''}`}
+ return `<b class="lil" style="font-size:18px">${esc(c)}${p.st?', '+esc(p.st):''}</b><p>${esc(p.note||'')}</p><div class="fx">${p.sal?`<span class="${p.sal>1?'neg':''}">Salaries ${pc(p.sal)}</span><span class="${p.ops>1?'neg':''}">Rent and operations ${pc(p.ops)}</span><span class="${p.arpu<1?'neg':''}">Customer spend ${pc(p.arpu)}</span>${p.pitch?`<span>Investor access +${p.pitch}</span>`:''}`:''}${p.lang?`<span>Language: ${esc(p.lang)}</span>`:''}${countryInfo(S).id==='in'?`<span>Professional tax: ${p.pt?'yes':'no'}</span>`:''}${af.map(a=>`<span>${esc(a)}</span>`).join('')}</div>${p.prog?`<p class="muted">State support: ${esc(p.prog)}</p>`:''}`}
 /* ---------- finances ---------- */
 const lastRec=()=>S.fin.months[S.fin.months.length-1];
 const nm=v=>`<span class="${v<0?'neg':''}">${money(v)}</span>`;
@@ -520,7 +526,7 @@ function plTable(r){const rows=[['Revenue',r.rev],['Salaries',-r.sal],['Operatio
 function finMini(){const r=lastRec();if(!r)return '';return `<div class="finmini"><div><span class="muted">${esc(r.m)} revenue</span><b>${money(r.rev)}</b></div><div><span class="muted">Net profit</span><b class="${r.net<0?'neg':''}">${money(r.net)}</b></div><button class="btn alt sm" data-act="fin">Finances</button></div>`}
 function finHTML(){const f=S.fin,ms=f.months.slice(-12).reverse(),r=S.phase==='hq'?liveRec():lastRec(),last=lastRec(),[gr,gn]=GSTR[S.sector]||[18,''],
  burn=last&&last.net<0?-last.net:0,run=burn?S.cash/burn:null,fys=Object.keys(f.fys).sort().reverse(),curFy=fyOf(S.mi),fyc=f.fys[curFy]||{rev:0,pbt:0,gst:0},inputCr=Math.round((fyc.gst||0)*.35);
- return `<h2>Finances</h2><p class="muted">${esc(S.co)} · founded ${esc(dstr(0))} · India's financial year runs April to March.</p>
+ return `<h2>Finances</h2><p class="muted">${esc(S.co)} · founded ${esc(dstr(0))}${countryInfo(S).id==='in'?" · India's financial year runs April to March.":''}</p>
  <div class="stat2"><div><span class="muted">Cash in bank</span><b>${money(S.cash)}</b></div><div><span class="muted">${burn?'Monthly burn':'Last month'}</span><b class="${burn?'neg':''}">${burn?money(burn):last?money(last.net)+' profit':'—'}</b></div>
   <div><span class="muted">Runway</span><b>${run==null?(last?'Profitable':'—'):run>=99?'99+ months':run.toFixed(1)+' months'}</b></div><div><span class="muted">Losses carried forward</span><b>${money(f.loss)}</b></div></div>
  ${r?plTable(r):'<p>Your first month is still running. The P&amp;L appears after month one.</p>'}
@@ -533,7 +539,8 @@ function finHTML(){const f=S.fin,ms=f.months.slice(-12).reverse(),r=S.phase==='h
  <p class="muted">Simplified for the game: rates as of November 2026 apply to every year you play, and GST is shown as pass-through. Check with a CA before relying on any figure.</p>
  <button class="btn alt" data-act="close">Close</button>`}
 /* ---------- page ---------- */
-function setHTML(el,h){if(!el||el._h===h)return;const keep={};el.querySelectorAll('input[id],select[id]').forEach(i=>keep[i.id]=i.value);el.innerHTML=h;el._h=h;if(el.id==='side'||el.id==='below'||el.id==='sheet'||el.id==='sh')linkify(el);for(const id in keep){const i=el.querySelector('#'+id);if(i&&keep[id]&&i.value!==keep[id])i.value=keep[id]}}
+const LTC=new Map();let LTK='';function LH(h){if(!h||!S)return h;const inI=countryInfo(S).id==='in',ck=(S.country||'in')+'|'+(S.cast?S.cast.priya+S.cast.vikram:'');if(ck!==LTK){LTC.clear();LTK=ck}let r=LTC.get(h);if(r!=null)return r;r=h.split(/(<!--nolt-->[\s\S]*?<!--\/nolt-->)/).map(x=>x.startsWith('<!--nolt-->')?x:castText(inI?x:LT(x))).join('');if(LTC.size>200)LTC.clear();LTC.set(h,r);return r}
+function setHTML(el,h){h=LH(h);{const ci=S?countryInfo(S):null,tt=ci?`Runway: ${/^[AEIOU]/.test(ci.adj)?'an':'a'} ${ci.adj} startup story`:'';if(tt&&document.title!==tt)document.title=tt}if(!el||el._h===h)return;const keep={};el.querySelectorAll('input[id],select[id]').forEach(i=>keep[i.id]=i.value);el.innerHTML=h;el._h=h;if(el.id==='side'||el.id==='below'||el.id==='sheet'||el.id==='sh')linkify(el);for(const id in keep){const i=el.querySelector('#'+id);if(i&&keep[id]&&i.value!==keep[id])i.value=keep[id]}}
 const chip=(k,v,cls='')=>`<span class="chip ${cls}"><small>${k}</small><span class="v">${v}</span></span>`;
 const GLK={Cash:'cash',ARR:'arr',MoM:'mom',Users:'users',Customers:'users','Net profit':'netprofit'};
 const res=(ic,k,v,cls='')=>`<span class="chip res ${cls}" title="${k}${GLK[k]?': tap to learn what this means':''}" ${GLK[k]?`data-gl="${GLK[k]}" tabindex="0" role="button"`:''}><i class="ic" aria-hidden="true">${ic}</i><span class="lbl"><small>${k}</small><span class="v">${v}</span></span></span>`;
@@ -583,8 +590,8 @@ function wildcardBox(id,act,ph){const n=wcLeft();
  if(ME&&n<=0)return `<div class="mymove"><b>Wildcards</b><p class="muted">You've played all your Wildcards today. They refill tomorrow.</p><div class="row">${adsOn()&&ME.wallet.ads.wildcard>0?`<button class="btn alt" data-act="ad" data-v="wildcard">Watch an ad for a Wildcard</button>`:''}${ME.wallet.gems>=ME.prices.wildcard?`<button class="btn alt" data-act="buyWc">Buy one · ${ME.prices.wildcard} gems</button>`:''}</div></div>`;
  return `<div class="mymove"><label for="${id}">Play a Wildcard: write your own move${ME?` <span class="tag pend">${n} left today</span>`:''}</label><div class="row"><input id="${id}" type="text" maxlength="200" placeholder="${esc(ph)}"><button class="btn alt" data-act="${act}">Play Wildcard</button></div><p class="muted">The AI game master judges it against your company, your city and how you have played so far.</p></div>`}
 function tickerHTML(){if(!NEWS.length)return '';return `<b>Live</b>${NEWS.slice(0,6).map(n=>`<span>${esc(n.text)}</span>`).join('')}`}
-function cityTabs(){const cs=S.cities||[];return `<div class="cities maps" role="tablist" aria-label="Your city maps">${cs.map(c=>`<button class="ctab ${c===vcity()?'on':''}" role="tab" aria-selected="${c===vcity()}" data-act="goCity" data-v="${esc(c)}">${esc(c)}${c===S.city?' · HQ':''}</button>`).join('')}<button class="btn alt sm" data-act="world">India map</button><button class="btn alt sm" data-act="league">${esc(vcity())} league</button></div>`}
-function worldHTML(){const W2=360,H2=400,pt=c=>{const g=GEO[c]||[20,78];return[30+(g[1]-68)/(90-68)*(W2-60),20+(32-g[0])/(32-8)*(H2-40)]},hq=pt(S.city),live=S.cities||[];
+function cityTabs(){const cs=S.cities||[];return `<div class="cities maps" role="tablist" aria-label="Your city maps">${cs.map(c=>`<button class="ctab ${c===vcity()?'on':''}" role="tab" aria-selected="${c===vcity()}" data-act="goCity" data-v="${esc(c)}">${esc(c)}${c===S.city?' · HQ':''}</button>`).join('')}<button class="btn alt sm" data-act="world">${esc(countryInfo(S).name)} map</button><button class="btn alt sm" data-act="league">${esc(vcity())} league</button></div>`}
+function worldHTML(){const ci=countryInfo(S),bb=ci.bbox,GE=ci.geo||GEO,W2=360,H2=400,pt=c=>{const g=GE[c]||[(bb[0]+bb[1])/2,(bb[2]+bb[3])/2];return[30+(g[1]-bb[2])/(bb[3]-bb[2])*(W2-60),20+(bb[1]-g[0])/(bb[1]-bb[0])*(H2-40)]},hq=pt(S.city),live=S.cities||[];
  return `<h2>Your cities</h2><p class="muted">Tap a city you're live in to travel to its map. Launch new cities from the Railway Station.</p>
  <svg viewBox="0 0 ${W2} ${H2}" class="world-map" role="img" aria-label="Your cities, by rough location"><rect x="0" y="0" width="${W2}" height="${H2}" rx="18" fill="#e8f3e2"/>
  ${live.filter(c=>c!==S.city).map(c=>{const[x,y]=pt(c);return `<path d="M${hq[0]} ${hq[1]} Q ${(hq[0]+x)/2} ${Math.min(hq[1],y)-30} ${x} ${y}" stroke="#e8504a" stroke-width="2" stroke-dasharray="5 4" fill="none"/>`}).join('')}
@@ -600,9 +607,9 @@ function leagueHTML(){const c=vcity(),l=LEAGUE&&LEAGUE.city===c?LEAGUE.rows:null
 
 /* ---------- daily reset timer and share card ---------- */
 function resetIn(){const IST=5.5*3600e3,n=Date.now()+skew,next=Math.floor((n+IST)/864e5+1)*864e5-IST,ms=Math.max(0,next-n),h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);return h?`${h}h ${m}m`:`${m}m`}
-async function shareCard(){try{const w=1080,h=1350,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d'),th=CTHF(S.city||'Bengaluru'),acc=th.acc||'#ffc928';
+async function shareCard(){try{const w=1080,h=1350,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d'),th=CTHF(S.city||CT0()),acc=th.acc||'#ffc928';
  const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#14233a');gr.addColorStop(1,'#0b1424');g.fillStyle=gr;g.fillRect(0,0,w,h);
- g.fillStyle=acc;g.fillRect(0,0,w,18);g.fillStyle='#ffc928';g.font="64px 'Lilita One',Impact,sans-serif";g.fillText('RUNWAY',70,130);g.fillStyle='#9fb3c8';g.font='30px system-ui,sans-serif';g.fillText('An Indian startup story',70,176);
+ g.fillStyle=acc;g.fillRect(0,0,w,18);g.fillStyle='#ffc928';g.font="64px 'Lilita One',Impact,sans-serif";g.fillText('RUNWAY',70,130);g.fillStyle='#9fb3c8';g.font='30px system-ui,sans-serif';g.fillText(`${/^[AEIOU]/.test(countryInfo(S).adj)?'An':'A'} ${countryInfo(S).adj} startup story`,70,176);
  g.fillStyle='#ffffff';g.font="92px 'Lilita One',Impact,sans-serif";const co=S.co||'My startup';g.fillText(co.length>16?co.slice(0,15)+'…':co,70,330);
  g.fillStyle=acc;g.font='bold 38px system-ui,sans-serif';g.fillText(`${sec().name} · ${S.city}`,70,392);
  const rows=[['Customers',fmt(S.users)],['Annual revenue',money(arr())],['Team',String(S.team||0)],['Valuation',S.val?money(S.val):'Not raised yet'],['Cities',String((S.cities||[]).length||1)],['Founded',dstr(0)]];
@@ -620,13 +627,13 @@ function groupHTML(){const G=groupInfo(S),sc=E.SECTORS||SECTORS;
  <p class="muted">Run more than one company. Start one, buy one, merge it into your core, list it, sell it, or put them all under one name, like Zomato became Eternal. Companies in different sectors add a ${Math.round((G.syn-1)*100)}% bonus to the group's revenue.</p>
  <div class="stat2"><div><span class="muted">Group revenue</span><b>${money(G.total)}/mo</b></div><div><span class="muted">Companies</span><b>${G.units.length+1} of ${G.max+1}</b></div></div>
  <h3 class="pbh">Your companies</h3><div class="blist"><div class="bitem" style="grid-template-columns:minmax(0,1fr)"><div><b>${esc(G.main||S.co)}</b> <span class="muted">${esc(sec().name)} · your core business</span><br><span class="muted">${fmt(S.users)} ${U()}</span></div></div>${G.units.map(unit).join('')||'<p class="muted">No other companies yet.</p>'}</div>
- <h3 class="pbh">Start a new company</h3><p class="muted">Costs ${money(G.ventureCost)}. It starts small and grows on its own.</p><div class="row" style="gap:8px;flex-wrap:wrap"><select id="vsec">${SECTORS.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input id="vnm" placeholder="Name (optional)" maxlength="22"><button class="btn sm" data-act="g_venture">Start it</button></div>
+ <h3 class="pbh">Start a new company</h3><p class="muted">Costs ${money(G.ventureCost)}. It starts small and grows on its own.</p><div class="row" style="gap:8px;flex-wrap:wrap"><select id="vsec">${SECTORS.filter(x=>!x.hidden).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input id="vnm" placeholder="Name (optional)" maxlength="22"><button class="btn sm" data-act="g_venture">Start it</button></div>
  <h3 class="pbh">Companies for sale</h3>${G.offers.length?`<div class="blist">${G.offers.map(o=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(o.name)}</b> <span class="muted">${esc(o.sname)}</span><br><span class="muted">${fmt(o.users)} ${U()} · asking ${money(o.ask)}</span></div><div class="row" style="gap:6px"><button class="btn alt sm" data-act="g_buy" data-v="${o.k}|cash">Pay cash</button><button class="btn alt sm" data-act="g_buy" data-v="${o.k}|stock">Pay in shares</button></div></div>`).join('')}</div><p class="muted">New offers every few months.</p>`:'<p class="muted">Nothing for sale right now. New offers every few months.</p>'}
  <h3 class="pbh">Hostile takeover</h3>${G.targets&&G.targets.length?`<p class="muted">Bid for a bigger rival without asking. It can fail, and a failed bid costs you 10% of the price in fees. Needs cash up front and a funded company.</p><div class="blist">${G.targets.map(o=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(o.name)}</b> <span class="muted">${esc(o.sname)}</span><br><span class="muted">${fmt(o.users)} ${U()} · bid ${money(o.ask)} cash</span></div><button class="btn alt sm" data-act="g_hostile" data-v="${o.k}">Launch bid</button></div>`).join('')}</div>`:'<p class="muted">No targets right now.</p>'}
  <h3 class="pbh">Put it all under one name</h3><p class="muted">${G.units.length?`Rename the group. ${esc(G.main||S.co)} becomes one of its brands. Costs ₹5 lakh.`:'Needs a second company first.'}</p><div class="row" style="gap:8px;flex-wrap:wrap"><input id="rbn" placeholder="Group name" maxlength="24" ${G.units.length?'':'disabled'}><button class="btn sm" data-act="g_rebrand" ${G.units.length?'':'disabled'}>Rebrand</button></div>
  <button class="btn alt" data-act="close" style="margin-top:12px">Close</button>`}
 function missionsHTML(){if(!ME)return '<h2>Daily missions</h2><p>Loading…</p>';const ms=ME.missions||[];
- return `<h2>Daily missions</h2><p class="muted">New missions every day at midnight (India time). <b>Next reset in ${resetIn()}.</b> Gems buy campus skins and extra Wildcards.</p><div class="blist">${ms.map(m=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(m.label)}</b><div class="prog"><i style="width:${Math.round(m.progress/m.goal*100)}%"></i></div><span class="muted">${m.progress} / ${m.goal} · ${m.gems} gems</span></div>${m.claimed?'<span class="tag ok">Claimed</span>':`<button class="btn" data-act="claim" data-v="${esc(m.id)}" ${m.done?'':'disabled'}>Claim</button>`}</div>`).join('')||'<p>Start a company to get missions.</p>'}</div>
+ return `<h2>Daily missions</h2><p class="muted">New missions every day at midnight IST. <b>Next reset in ${resetIn()}.</b> Gems buy campus skins and extra Wildcards.</p><div class="blist">${ms.map(m=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(m.label)}</b><div class="prog"><i style="width:${Math.round(m.progress/m.goal*100)}%"></i></div><span class="muted">${m.progress} / ${m.goal} · ${m.gems} gems</span></div>${m.claimed?'<span class="tag ok">Claimed</span>':`<button class="btn" data-act="claim" data-v="${esc(m.id)}" ${m.done?'':'disabled'}>Claim</button>`}</div>`).join('')||'<p>Start a company to get missions.</p>'}</div>
  <p class="muted">Streak: ${ME.wallet.streak} day${ME.wallet.streak===1?'':'s'}. Come back tomorrow to keep it going.</p><button class="btn alt" data-act="close">Close</button>`}
 function shopHTML(){if(!ME)return '<h2>Shop</h2><p>Loading…</p>';const w=ME.wallet;
  return `<h2>Shop</h2><p>You have <b>${w.gems} gems</b>.</p><h3>Campus skins</h3><div class="blist">${ME.skins.map(k=>{const own=w.skins.includes(k.id),on=w.skin===k.id;return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:17px">${esc(k.name)}</b><div class="muted">${esc(k.note)}</div></div>${on?'<span class="tag ok">Equipped</span>':own?`<button class="btn alt" data-act="equip" data-v="${k.id}">Use</button>`:`<button class="btn" data-act="buySkin" data-v="${k.id}" ${w.gems<k.gems?'disabled':''}>${k.gems} gems</button>`}</div>`}).join('')}</div>
@@ -662,9 +669,9 @@ function raiseHTML(){const f=S.fr;if(!f)return `<h2>No fundraise running</h2><bu
   <dt>Anti-dilution</dt><dd>Protects the investor if a later round is priced lower (a down round). Full ratchet re-prices their shares completely, at your expense. Broad-based weighted average is the founder-friendly standard.</dd>
   <dt>ESOP pool</dt><dd>Shares set aside for employees, usually created before the new money comes in, so it dilutes you, not the investor. A bigger pool makes hiring cheaper in the game.</dd>
   <dt>Pro-rata rights</dt><dd>The right to invest again in future rounds to keep their percentage.</dd>
-  <dt>iSAFE and CCPS</dt><dd>Indian angels often use iSAFE notes, which are issued as CCPS (compulsorily convertible preference shares) to fit company law. Priced VC rounds in India also use CCPS, which convert to equity later, for example at an IPO.</dd>
+${countryInfo(S).id==='in'?`  <dt>iSAFE and CCPS</dt><dd>Indian angels often use iSAFE notes, which are issued as CCPS (compulsorily convertible preference shares) to fit company law. Priced VC rounds in India also use CCPS, which convert to equity later, for example at an IPO.</dd>
   <dt>Foreign money</dt><dd>Under FEMA, shares issued to foreign investors must be priced at or above fair value, backed by a valuation report, and reported to the RBI on Form FC-GPR within 30 days of allotment.</dd>
-  <dt>Startup India Seed Fund</dt><dd>A government scheme for DPIIT-recognised startups, given through incubators as grants, convertible debentures or debt.</dd></dl><p class="muted">${DISC}</p></details>
+  <dt>Startup India Seed Fund</dt><dd>A government scheme for DPIIT-recognised startups, given through incubators as grants, convertible debentures or debt.</dd>`:`<dt>SAFE and convertible notes</dt><dd>Early angels often invest through a SAFE or a convertible note: money now, turned into shares at the next priced round, usually at a discount or capped valuation.</dd>`}</dl><p class="muted">${DISC}</p></details>
   <button class="btn alt" style="margin-top:10px" data-act="close">Close</button>`}
 function donut(parts){let a=0;const C=2*Math.PI*40,cols=['#ffc21a','#4f8ff7','#3fbf8f','#ff7ac0','#e8504a','#a78bfa','#f59e0b','#22d3ee','#94a3b8'];
  return `<svg viewBox="0 0 100 100" class="donut" role="img" aria-label="Cap table chart">${parts.map((p,i)=>{const len=C*p.p/100,el=`<circle r="40" cx="50" cy="50" fill="none" stroke="${cols[i%cols.length]}" stroke-width="16" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-a}" transform="rotate(-90 50 50)"/>`;a+=len;return el}).join('')}<text x="50" y="47" text-anchor="middle" font-size="9" fill="currentColor">You own</text><text x="50" y="60" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">${S.own}%</text></svg>
@@ -717,22 +724,22 @@ function landHTML(){const c=LM.c,p=LM.p,cost=landCost(c,p),n=Array.from({length:
 const founderLvl=()=>ME&&ME.founder?ME.founder.level:1;
 function founderHTML(){const f=ME&&ME.founder;if(!f)return '';
  return `<div class="story"><b class="lil" style="font-size:18px">Founder level ${f.level}${f.runs?` · ${f.runs} compan${f.runs===1?'y':'ies'} so far`:''}</b><p>${f.runs?'Every company you finish earns reputation, and your next one starts stronger.':'Finish a company (any ending) to earn reputation. Higher levels start with more money, more hype and more cities.'}${f.next?` ${f.next-f.rep} reputation to level ${f.level+1}.`:''}</p><div class="fx">${f.perks.map(p=>`<span class="${p.on?'':'neg'}" title="${esc(p.d)}">${p.on?'✓':'Lv '+p.lvl}: ${esc(p.n)}</span>`).join('')}</div></div>`}
-function introHTML(){const sc=SECTORS.find(x=>x.id===sel),yrs=[];for(let y=CUR_Y;y>=2017;y--)yrs.push(y);
- return `<div class="panel"><p style="font-size:17px;margin-top:0">9:02 am: a 15-minute invite called "Quick sync". By 9:17 your badge stops working. Six years at a fintech, gone in one video call. You have ₹10 lakh from severance and savings, a laptop, and one idea you can't stop thinking about.</p>
-  <p class="muted">Grow month by month to <b>₹1 crore ARR</b>, then build your campus, hire a team, raise Seed to Series C, expand city by city and list on the NSE and BSE. The <b>Founder's Playbook</b> teaches the real registrations (DSC, SPICe+, GST, FSSAI, trademarks, EPF and ESI) along the way.</p>
+function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].id;const ci=countryInfo(S),sc=SECTORS.find(x=>x.id===sel),yrs=[];for(let y=CUR_Y;y>=2017;y--)yrs.push(y);
+ const h=`<div class="panel"><p style="font-size:17px;margin-top:0">9:02 am: a 15-minute invite called "Quick sync". By 9:17 your badge stops working. Six years at a fintech, gone in one video call. You have ₹10 lakh from severance and savings, a laptop, and one idea you can't stop thinking about.</p>
+  <p class="muted">Grow month by month to <b>₹1 crore ARR</b>, then build your campus, hire a team, raise Seed to Series C, expand city by city and list on the NSE and BSE. The <b>Founder's Playbook</b> teaches the real registrations (${['dsc','incorp','gst','tm','epf'].map(id=>esc(RG(id).name.replace(/ \(.*\)$/,''))).join(', ')} and more) along the way.</p>
   <h2 style="margin-top:14px">What will you start?</h2>
-  ${GROUPS.map(([g,t])=>`<h3 style="margin-top:12px">${t}</h3><div class="ideas">${SECTORS.filter(i=>i.grp===g).map(i=>`<button class="idea" data-act="idea" data-v="${i.id}" aria-pressed="${sel===i.id}"><b>${i.name}</b><span class="like">Like ${i.like}</span>${i.pitch}<div class="muted">${i.tag}</div></button>`).join('')}</div>`).join('')}
+  ${GROUPS.map(([g,t])=>`<h3 style="margin-top:12px">${t}</h3><div class="ideas">${SECTORS.filter(i=>i.grp===g&&!i.hidden).map(i=>`<button class="idea" data-act="idea" data-v="${i.id}" aria-pressed="${sel===i.id}"><b>${i.name}</b><span class="like">Like ${i.like}</span>${i.pitch}<div class="muted">${i.tag}</div></button>`).join('')}</div>`).join('')}
   <div class="story" id="story"><b class="lil" style="font-size:18px">Your backstory</b><p id="storyt">${esc(sc.story)}</p></div>
-  <div class="form3"><div><label for="nm">Your name</label><input id="nm" type="text" maxlength="20" placeholder="Arjun"></div>
+  <div class="form3"><div><label for="cty">Country</label><select id="cty">@@CTYOPTS@@</select></div><div><label for="nm">Your name</label><input id="nm" type="text" maxlength="20" placeholder="${esc(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun')}"></div>
   <div><label for="co">Company name</label><input id="co" type="text" maxlength="24" placeholder="${esc(sc.co)}"></div>
   <div><label for="ct">Home city</label><select id="ct">${CITIES.map((c,i)=>`<option ${i>=6&&founderLvl()<3?'disabled':''}>${c}${i>=6&&founderLvl()<3?' (founder level 3)':''}</option>`).join('')}</select></div>
   <div><label for="yr">Founding year</label><select id="yr">${yrs.map(y=>`<option value="${y}">${y}${y===CUR_Y?' (today)':''}</option>`).join('')}</select></div></div>
   <div class="story" id="cityinfo"></div>
   <div id="founderbox"></div>
-  <p class="muted">Start in an earlier year to live through real events like the GST rollout (2017), the COVID lockdown (2020), the 2021 funding boom and the 2022 funding winter. The Playbook always uses today's rules.</p>
+  <p class="muted">Start in an earlier year to live through real events like ${ERAS.map(e=>`${esc(e.title.toLowerCase())} (${e.y})`).join(', ')}. The Playbook always uses today's rules.</p>
   <div id="aiopt"></div>
   <div class="row" style="margin-top:14px"><button class="btn" data-act="start">Start from day one</button><button class="btn alt" data-act="demo">Skip to the 3D campus</button></div></div>
-  <div class="panel" id="hof" style="margin-top:16px"></div>`}
+  <div class="panel" id="hof" style="margin-top:16px"></div>`;return h.replace('@@CTYOPTS@@','<!--nolt-->'+COUNTRY_LIST.map(c=>`<option value="${c.id}" ${c.id===CTY?'selected':''}>${c.flag} ${c.name}</option>`).join('')+'<!--/nolt-->')}
 // Full-screen stage: measure the floating pieces and publish their sizes as CSS variables,
 // so the HUD, coach button and panels stack without covering each other at any screen size.
 function layoutStage(){const de=document.documentElement.style,h=(q)=>{const e=$(q);if(!e||getComputedStyle(e).display==='none')return 0;return Math.round(e.getBoundingClientRect().height)};
@@ -744,13 +751,13 @@ function render(){if(!S)return;E.bindView(S);renderBar();shell();const ph=S.phas
  if(W.on){try{sync3D()}catch(e){console.warn(e)}}else setHTML($('#hud2'),'<p class="no3d-msg">3D needs WebGL, which this browser does not offer. You can still play with the buttons and lists.</p>');
  setHTML($('#hud'),hudHTML());const st=nextStep(),cb=$('#coach');if(st){cb.hidden=false;if(cb.textContent!==st[0])cb.textContent=st[0];cb.dataset.v=st[1]}else cb.hidden=true;
  if(ph==='intro'){setHTML($('#sh'),'');setHTML($('#below'),introHTML());setHTML($('#side'),'');
-  {const ct=$('#ct');setHTML($('#cityinfo'),cityInfoHTML(ct?ct.value:'Bengaluru'))}setHTML($('#founderbox'),founderHTML());setHTML($('#aiopt'),aiAvailable?`<label class="toggle"><input type="checkbox" id="aion" checked> Turn on the AI game master: events react to your city and decisions, and you can play Wildcards (your own moves)</label>`:'');setHTML($('#hof'),hofHTML())}
+  {const ct=$('#ct');if(ct&&ct.selectedIndex<0)ct.selectedIndex=0;setHTML($('#cityinfo'),cityInfoHTML(ct?ct.value:'Bengaluru'))}setHTML($('#founderbox'),founderHTML());setHTML($('#aiopt'),aiAvailable?`<label class="toggle"><input type="checkbox" id="aion" checked> Turn on the AI game master: events react to your city and decisions, and you can play Wildcards (your own moves)</label>`:'');setHTML($('#hof'),hofHTML())}
  else if(ph==='garage'){setHTML($('#sh'),`<h2>${esc(S.co)}</h2><span class="muted">${esc(sec().name)} · ${esc(S.city)}, ${esc(cityP().st)} · founded ${esc(dstr(0))}</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`);
   setHTML($('#below'),cardPanel());
   setHTML($('#side'),`${progressHTML()}${checklist()}${finMini()}<h3 style="margin-top:16px">Road to ₹1 crore ARR</h3><div class="prog"><i style="width:${Math.round(clamp(mrr()/GOALS[0].at*100))}%"></i></div><p class="muted">${money(arr())} of ₹1Cr ARR · costs ${money(burn())} a month · team of ${S.team+1} · you own ${S.own}%</p>${spark()}
    <div class="story" style="margin-top:12px"><b>Why you started</b><p>${esc(sec().story)}</p></div><h3 style="margin-top:14px">Founder's journal</h3>${feed()}`)}
  else if(ph==='hq'&&S.listed){const cd=S.clock<S.cd,ready=S.b.filter(b=>b.lvl&&!b.up&&prod(b)&&b.s>=1).length,chg=S.ipoPx?(S.px/S.ipoPx-1):0,qin=Math.max(0,Math.ceil((S.qtrAt||0)-S.clock));
-  setHTML($('#sh'),`<h2>${esc(S.co)} ${isBranch()?'branch':'HQ'}, ${esc(vcity())}</h2><span class="muted">Listed on the NSE and BSE · ${esc(sec().name)} · founded ${esc(dstr(0))}</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`);
+  setHTML($('#sh'),`<h2>${esc(S.co)} ${isBranch()?'branch':'HQ'}, ${esc(vcity())}</h2><span class="muted">Listed on the ${esc(countryInfo(S).exchange)} · ${esc(sec().name)} · founded ${esc(dstr(0))}</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`);
   setHTML($('#hud2'),`<div class="speed" role="group" aria-label="Game speed">${[1,2,3].map(x=>`<button class="btn ${S.speed===x?'':'alt'} sm" data-act="speed" data-v="${x}" aria-pressed="${S.speed===x}">${x}×</button>`).join('')}</div>${adsOn()&&ME&&ME.wallet.ads.boost>0?`<button class="btn sm boost" data-act="ad" data-v="boost">5-min boost · ad</button>`:''}`);
   setHTML($('#below'),`${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length===1?'city':'cities'}</span><span class="grow"></span>${ready?`<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>`:''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div>`);
   setHTML($('#side'),`<h3>${esc(S.co)} on the stock exchange</h3><div class="stat2"><div><span class="muted">Share price</span><b>₹${(S.px||0).toFixed(2)}</b></div><div><span class="muted">Since IPO</span><b class="${chg<0?'neg':''}">${chg>=0?'+':''}${Math.round(chg*100)}%</b></div><div><span class="muted">Market cap</span><b>${money(S.mcap||0)}</b></div><div><span class="muted">Your stake</span><b>${money((S.mcap||0)*S.own/100)}</b></div></div>
@@ -833,7 +840,7 @@ const GLIVE={
  equity:()=>`You own ${S.own}% of ${S.co}.`,dilution:()=>`You own ${S.own}% today.`,hype:()=>`Your hype is ${Math.round(S.hype)} out of 100.`,morale:()=>`Your team morale is ${Math.round(S.morale)} out of 100.`,
  users:()=>`You have ${fmt(S.users)}.`,mom:()=>`Yours is ${pctS(mom())||'not available yet'}.`};
 function glossHTML(k){const g=k&&termByKey(k);
- if(g){const live=GLIVE[g.k]&&S?GLIVE[g.k]():'';return `<h2>${esc(g.t)}</h2><p style="font-size:17px">${esc(g.d)}</p>${g.x?`<p class="story"><b>Example</b><br>${esc(g.x)}</p>`:''}${live?`<p><b>In your company:</b> ${esc(live)}</p>`:''}<div class="row"><button class="btn alt" data-act="gloss">All terms</button><button class="btn" data-act="close">Got it</button></div>`}
+ if(g){const live=GLIVE[g.k]&&S?GLIVE[g.k]():'';return `<h2>${esc(LT(g.t))}</h2><p style="font-size:17px">${esc(LT(g.d))}</p>${g.x?`<p class="story"><b>Example</b><br>${esc(LT(g.x))}</p>`:''}${live?`<p><b>In your company:</b> ${esc(live)}</p>`:''}<div class="row"><button class="btn alt" data-act="gloss">All terms</button><button class="btn" data-act="close">Got it</button></div>`}
  return `<h2>📖 Founder's glossary</h2><p class="muted">Plain-English meanings. New to business? Start with Revenue, Burn, Runway and Churn.</p><dl class="glbox">${[...GLOSS].sort((a,b)=>a.t.localeCompare(b.t)).map(x=>`<dt><button class="linkbtn" data-act="gloss" data-v="${x.k}">${esc(x.t)}</button></dt><dd class="muted">${esc(x.d.split('. ')[0])}.</dd>`).join('')}</dl><button class="btn" data-act="close">Close</button>`}
 function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!M){md.classList.remove('on');sh._h='';return}md.classList.add('on');let h='';
  if(M.k==='gloss')h=glossHTML(M.t);
@@ -874,7 +881,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
   <dl class="reg"><dt>What it is</dt><dd>${esc(r.what)}</dd><dt>When you need it</dt><dd>${esc(r.when)}</dd><dt>Where to apply</dt><dd>${esc(r.where)}</dd>
   <dt>What to submit</dt><dd><ul>${r.docs.map(d=>`<li>${esc(d)}</li>`).join('')}</ul></dd><dt>Real-world cost and time</dt><dd>${esc(r.real)}</dd><dt>In the game</dt><dd>${esc(r.game)}</dd></dl>
   <div class="row">${done(r.id)||pend(r.id)?'':miss.length?`<button class="btn" data-act="reg" data-v="${esc(firstMissing(r.id))}">Do this first: ${esc(RG(firstMissing(r.id)).name)} →</button>`:
-   inc?`<button class="btn" data-act="file" data-v="incorp|pvt" ${S.cash<15000?'disabled':''}>Private limited · ₹15k</button><button class="btn alt" data-act="file" data-v="incorp|llp" ${S.cash<8000?'disabled':''}>LLP · ₹8k</button>`
+   inc?`<button class="btn" data-act="file" data-v="incorp|pvt" ${S.cash<15000?'disabled':''}>${E.legalNames().pvt==='Pvt Ltd'?'Private limited':E.legalNames().pvt} · ${money(15000)}</button><button class="btn alt" data-act="file" data-v="incorp|llp" ${S.cash<8000?'disabled':''}>${E.legalNames().llp} · ${money(8000)}</button>`
    :`<button class="btn" data-act="file" data-v="${r.id}" ${S.cash<cost?'disabled':''}>${r.mo?'Apply':'Complete'}${cost?' · '+money(cost):' · free'}</button>`}
   <button class="btn alt" data-act="playbook">Back to Playbook</button><button class="btn alt" data-act="close">Close</button></div><p class="muted">${DISC}</p>`}
  else if(M.k==='quiz'){const r=RG(M.id);h=`<span class="tag ok">${pend(r.id)?'Filed':'Done'}</span><h2 style="margin-top:6px">Quick check</h2><p style="font-size:17px">${esc(r.q[0])}</p><div class="choices">${r.q[1].map((o,i)=>`<button class="btn alt" data-act="ans" data-v="${i}">${esc(o)}</button>`).join('')}</div><p class="muted">Get it right for +3 hype and +4 morale.</p>`}
@@ -939,7 +946,7 @@ async function api(path,body){
 async function send(a){if(inflight)return;inflight=true;document.body.classList.add('busy');
  try{const j=await api('/api/game/action',a);if(j&&j.state){setState(j.state);play(j.events)}}finally{inflight=false;document.body.classList.remove('busy');render()}}
 async function sync(){if(inflight)return;inflight=true;
- try{const j=await api('/api/game');if(j){aiAvailable=!!j.aiAvailable;if(j.state){setState(j.state);play(j.events)}else if(!S||S.phase!=='intro')setState(E.introState())}}finally{inflight=false;render()}}
+ try{const j=await api('/api/game');if(j){aiAvailable=!!j.aiAvailable;if(j.state){setState(j.state);play(j.events)}else if(!S||S.phase!=='intro')setState(introS())}}finally{inflight=false;render()}}
 async function loadMe(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return;ME=await r.json();if(ME.season&&ME.season.reward&&!rewardShown){rewardShown=true;const w=ME.season.reward;toast(`Season ${w.season}: you finished #${w.rank} in ${w.city}. +${w.gems} gems!`);snd('win')}render()}catch(e){}}
 async function watchAd(kind){if(inflight)return;const t=await api('/api/ads/ticket',{kind});if(!t||!t.ticket)return;const t0=Date.now();
  const ok=await rewarded(kind);if(!ok){toast('No reward: the ad was skipped or unavailable');return}
@@ -1001,17 +1008,17 @@ const A={
  buyWc:async()=>{const j=await api('/api/shop',{op:'wildcard'});if(j&&j.ok){toast('+1 Wildcard');snd('coin')}await loadMe()},
  ad:v=>watchAd(v),
  landBuy:()=>{const c=LM&&LM.c,p=LM&&LM.p;LM=null;send({type:'land',k:S.cities.indexOf(c),id:p})},
- reset:()=>{LM=null;VC=null;setState(E.introState());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
+ reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
-async function startGame(demo){if(inflight)return;const yr=+(($('#yr')||{}).value)||CUR_Y,body={name:($('#nm').value||'').trim()||'Arjun',co:($('#co').value||'').trim(),city:$('#ct').value,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
+async function startGame(demo){if(inflight)return;const yr=+(($('#yr')||{}).value)||CUR_Y,body={name:($('#nm').value||'').trim()||(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
  inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){setState(j.state);play(j.events);snd('ok')}}finally{inflight=false;render()}}
 
 /* ---------- mount ---------- */
 export function mountGame(root,opts={}){CFG=opts||{};if(typeof window!=='undefined'&&location.pathname.startsWith('/dev'))window.__rw={play,faceSVG};initAds(CFG.adsMode||'off',CFG.adClient);
  root.innerHTML='<header class="bar" id="bar"></header><main class="wrap" id="app"></main><div class="modal" id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div><div class="toast" id="toast" role="status"></div>';
- setState(E.introState());
+ setState(introS());
  const onClick=e=>{const gl=e.target.closest&&e.target.closest('[data-gl]');if(gl&&!gl.closest('[data-act]')){e.stopPropagation();snd('click');return A.gloss(gl.dataset.gl)}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.stopPropagation();const f=A[b.dataset.act];if(f){if(b.dataset.act!=='mute')snd('click');f(b.dataset.v)}};
- const onChange=e=>{if(e.target.id==='ct'){setHTML($('#cityinfo'),cityInfoHTML(e.target.value));if(W.on)setLandmark(e.target.value)}};
+ const onChange=e=>{if(e.target.id==='cty'){const v=e.target.value,nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0());return}if(e.target.id==='ct'){setHTML($('#cityinfo'),cityInfoHTML(e.target.value));if(W.on)setLandmark(e.target.value)}};
  const onKey=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.gl){e.preventDefault();return A.gloss(e.target.dataset.gl)}if(e.key==='Enter'&&(e.target.id==='mv'||e.target.id==='emv')){e.preventDefault();myMove(e.target.id)}
   if(e.key==='Escape'){const P=S&&S.pending;if(!P&&LM){LM=null;renderModal()}}};
  root.addEventListener('click',onClick);document.addEventListener('change',onChange);document.addEventListener('keydown',onKey);

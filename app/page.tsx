@@ -2,10 +2,10 @@ import Link from 'next/link';
 
 const FEATURES = [
   ['A real story', 'Chapters from the pink slip to the IPO bell and beyond, with Priya, Amma, a mentor angel, a rival founder and a VC who remember your choices.'],
-  ['Learn how India works', 'DSC, SPICe+, GST, FSSAI, trademarks, EPF and ESI: the actual portals, documents, costs and penalties.'],
-  ['10 businesses, 16 cities', 'Quick commerce to masala chips, Bengaluru to Bhubaneswar. Every city has its own costs, customers, language and state support.'],
+  ['Learn how business really works', 'Play in India, the United States, the United Kingdom, Singapore, the UAE or Nigeria, each with its own registrations, taxes, investors and stock exchange.'],
+  ['10 businesses, 16 cities', 'Quick commerce to snack brands, Bengaluru to Brooklyn to Lagos. Every city has its own costs, customers, language and state support.'],
   ['An AI game master', 'Events react to your city and your decisions. Play Wildcards: type your own move and see how it plays out.'],
-  ['Money that adds up', 'Monthly P&L, MoM and YoY growth, GST, income tax at year end, dilution with every round.'],
+  ['Money that adds up', 'Monthly P&L, MoM and YoY growth, sales tax or GST, income tax at year end, dilution with every round.'],
   ['A living 3D world', 'Build your campus, buy land, open branch offices on each city map, fend off cashback raids, and ring the bell.'],
   ['Live with other founders', 'A live news ticker, city leagues, daily missions and crowded markets: the more founders in your city and sector, the tougher it gets.'],
 ];
@@ -18,8 +18,8 @@ export default function Home() {
         <h1>Runway</h1>
         <p className="lead"><b>How long is yours?</b></p>
         <p>
-          9:02 am: a 15-minute invite called &ldquo;Quick sync&rdquo;. By 9:17 your badge stops working. You have ₹10 lakh, a laptop and one idea. Stretch every rupee, raise
-          your rounds, outlast your rivals and build an Indian business empire.
+          9:02 am: a 15-minute invite called &ldquo;Quick sync&rdquo;. By 9:17 your badge stops working. You have your severance, a laptop and one idea. Stretch every
+          dollar, pound or rupee, raise your rounds, outlast your rivals and build a business empire.
         </p>
         <div className="row">
           <Link className="btn" href="/play">
