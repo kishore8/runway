@@ -16,7 +16,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import * as E from '@/lib/engine/core';
 import { initAds, adsOn, rewarded, interstitial } from '@/lib/client/ads';
 
-const {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,TAXR,DISC,VERD,cast,nm,castName,
+const {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,TAXR,DISC,VERD,cast,nm:castText,castName,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy:busyB,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,
  str,CUR_Y,CUR_M,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,cityOf,parcelOf,plotOpen,parcels,landOwned,landCost,ringOf,PLOT}=E;
@@ -553,7 +553,7 @@ function cityBadge(){const c=vcity(),th=CTHF(c);return `<div class="cbadge" styl
 function hudHTML(){const ph=S.phase;
  if(ph==='intro')return `<div class="hero"><h1>Runway</h1><p>Laid off on Monday. Founder by Friday.</p></div>`;
  if(ph==='over')return '';
- const chp=chapter(),vc=ph==='hq'?vcity():S.city,vp=CITYP[vc]||{};return `${cityBadge()}${chp?`<span class="pill gold">Ch ${(S.ch||0)+1}: ${esc(nm(chp.goal))}</span>`:''}<span class="pill">${esc(vc)}${vp.st?', '+esc(vp.st):''}${ph==='hq'?(vc===S.city?' · HQ':' · branch'):''}</span><span class="pill">${esc(today())}</span><span class="pill">Founded ${esc(dstr(0))}</span>${ph==='hq'?`<span class="pill">Trophies ${S.trophies}</span>`:''}`}
+ const chp=chapter(),vc=ph==='hq'?vcity():S.city,vp=CITYP[vc]||{};return `${cityBadge()}${chp?`<span class="pill gold">Ch ${(S.ch||0)+1}: ${esc(castText(chp.goal))}</span>`:''}<span class="pill">${esc(vc)}${vp.st?', '+esc(vp.st):''}${ph==='hq'?(vc===S.city?' · HQ':' · branch'):''}</span><span class="pill">${esc(today())}</span><span class="pill">Founded ${esc(dstr(0))}</span>${ph==='hq'?`<span class="pill">Trophies ${S.trophies}</span>`:''}`}
 function cardPanel(){const o=S.out;
  if(S.card==='ai_wait')return `<div class="panel"><span class="tag pend">The game master is writing</span><h2 style="margin-top:6px">Something is brewing…</h2><p class="muted">This month's event is being written from your company's situation, your city and your past decisions.</p><div class="dots"><i></i><i></i><i></i></div></div>`;
  if(S.mv)return `<div class="panel"><span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(S.mv)}"</p><div class="dots"><i></i><i></i><i></i></div></div>`;
@@ -827,7 +827,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
   h=`<h2>The Founder's Playbook</h2><p>How to set up a ${esc(/^[A-Z]{2,}/.test(sec().name)?sec().name:sec().name.toLowerCase())} business in India, in the order most founders do it. Tap any step to see the portal, the documents and the cost.</p>
   ${groups.map(g=>{const rs=REGS.filter(r=>r.stage===g&&rel(r));return rs.length?`<h3 class="pbh">${esc(g)}</h3><div class="clist">${rs.map(r=>{const[t,c]=regStatus(r);return `<button class="citem ${c}" data-act="reg" data-v="${r.id}"><b>${esc(r.name)}</b><span>${esc(t)}</span></button>`}).join('')}</div>`:''}).join('')}
   ${REGS.some(r=>!rel(r))?`<p class="muted" style="margin-top:12px">Not needed for your business: ${REGS.filter(r=>!rel(r)).map(r=>esc(r.name)).join(', ')}.</p>`:''}
-  ${(S.album||[]).length?`<h3 class="pbh">Founder's album</h3><div class="album">${S.album.slice().reverse().map(a=>`<div class="alb"><span class="albi">📸</span><b>${esc(nm(a.t))}</b><span class="muted">${esc(dstr(a.mi))}</span></div>`).join('')}</div>`:''}<p class="muted">${DISC}</p><button class="btn alt" data-act="close">Close</button>`}
+  ${(S.album||[]).length?`<h3 class="pbh">Founder's album</h3><div class="album">${S.album.slice().reverse().map(a=>`<div class="alb"><span class="albi">📸</span><b>${esc(castText(a.t))}</b><span class="muted">${esc(dstr(a.mi))}</span></div>`).join('')}</div>`:''}<p class="muted">${DISC}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='reg'){const r=RG(M.id),[t,c]=regStatus(r),miss=(r.req||[]).filter(x=>!done(x)),cost=regCost(r),inc=r.id==='incorp';
   h=`<span class="tag ${c}">${esc(t)}</span><h2 style="margin-top:6px">${esc(r.name)}</h2>
   <dl class="reg"><dt>What it is</dt><dd>${esc(r.what)}</dd><dt>When you need it</dt><dd>${esc(r.when)}</dd><dt>Where to apply</dt><dd>${esc(r.where)}</dd>
@@ -867,8 +867,8 @@ function setState(x){S=x;E.bindView(S)}
 
 /* ---------- faces, cameos and celebrations ---------- */
 const hsh=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
-const SKIN=['#f1c9a5','#e0ac82','#c98c5e','#a86b44','#8a5233'],HAIR=['#1a1410','#2b1b12','#3d2a1c','#5b3a22','#8a8a8a'];
-function faceSVG(id,sz=48){const c=cast[id]||cast.you,nmv=id==='you'?(S&&S.name||'You'):castName(S,id),h=hsh(id+nmv),sk=SKIN[h%5],hr=HAIR[(h>>>3)%5],fem=['priya','meera','lakshmi','amma','journalist','hr','intern'].includes(id)||(id==='you'&&false);
+const FSKIN=['#f1c9a5','#e0ac82','#c98c5e','#a86b44','#8a5233'],HAIR=['#1a1410','#2b1b12','#3d2a1c','#5b3a22','#8a8a8a'];
+function faceSVG(id,sz=48){const c=cast[id]||cast.you,nmv=id==='you'?(S&&S.name||'You'):castName(S,id),h=hsh(id+nmv),sk=FSKIN[h%5],hr=HAIR[(h>>>3)%5],fem=['priya','meera','lakshmi','amma','journalist','hr','intern'].includes(id)||(id==='you'&&false);
  const hairBack=fem?`<path d="M14 40 Q10 14 32 12 Q54 14 50 40 L50 52 L14 52Z" fill="${hr}"/>`:'';
  const hairTop=fem?`<path d="M17 30 Q18 14 32 14 Q46 14 47 30 Q40 20 32 20 Q24 20 17 30Z" fill="${hr}"/>`:`<path d="M17 28 Q17 12 32 12 Q47 12 47 28 Q42 19 32 19 Q22 19 17 28Z" fill="${hr}"/>`;
  const extra=id==='amma'||id==='lakshmi'?`<circle cx="32" cy="22" r="2.2" fill="#d94a3c"/>`:id==='rohan'||id==='meera'||id==='vikram'?`<g fill="none" stroke="#222" stroke-width="1.6"><rect x="21" y="29" width="9" height="7" rx="3"/><rect x="34" y="29" width="9" height="7" rx="3"/><path d="M30 32h4"/></g>`:id==='kabir'?`<path d="M24 45 Q32 50 40 45 Q32 47 24 45Z" fill="${hr}"/>`:id==='rider'||id==='intern'?`<path d="M16 24 Q32 6 48 24 Z" fill="${c.c}"/>`:'';
