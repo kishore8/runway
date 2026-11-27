@@ -1251,3 +1251,20 @@ body.stage .side .feed li{border-left:3px solid transparent}body.stage .side .fe
 .cfo-tips .tip .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .cfo-sell{font-size:13px;margin:8px 0 4px}
 .cfo-sell .linkbtn{color:#3d8bff;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+
+/* ---------- books tables: room to breathe ---------- */
+table.pl.books{min-width:640px;font-size:14px}
+table.pl.books th,table.pl.books td{padding:11px 14px;white-space:nowrap}
+table.pl.books th{font:600 12px var(--fb,'IBM Plex Sans',sans-serif);color:var(--mut,#8b95a5);letter-spacing:.01em;border-bottom:1px solid var(--line,#232a33)}
+table.pl.books td:first-child,table.pl.books th:first-child{padding-left:4px}
+table.pl.books tbody tr:hover td{background:rgba(255,255,255,.025)}
+p.small{font-size:12px;margin-top:6px}
+/* ---------- feature guide ---------- */
+.gd-sec{margin-top:18px}.gd-sec h3{margin:0 0 6px;font-size:13px;color:var(--mut,#8b95a5);font-weight:600}
+ul.gd{list-style:none;margin:0;padding:0;border:1px solid var(--line,#232a33);border-radius:10px;overflow:hidden}
+ul.gd li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 14px;border-top:1px solid var(--line,#232a33)}
+ul.gd li:first-child{border-top:0}
+ul.gd li p{margin:3px 0 0;font-size:13px;color:var(--mut,#8b95a5);line-height:1.45}
+ul.gd li.locked b{opacity:.6}
+.gd-lock{font-size:12px;white-space:nowrap}
+.tag.new{background:rgba(61,139,255,.15);color:#6aa8ff;border-color:rgba(61,139,255,.35)}
