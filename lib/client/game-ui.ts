@@ -39,7 +39,8 @@ const wcLeft=()=>ME&&ME.wallet?ME.wallet.wildcards.left:0;
 const GEO={'Bengaluru':[12.97,77.59],'Mumbai':[19.08,72.88],'Delhi NCR':[28.61,77.21],'Hyderabad':[17.39,78.49],'Pune':[18.52,73.86],'Chennai':[13.08,80.27],'Kolkata':[22.57,88.36],'Ahmedabad':[23.02,72.57],'Jaipur':[26.91,75.79],'Lucknow':[26.85,80.95],'Kochi':[9.93,76.27],'Indore':[22.72,75.86],'Chandigarh':[30.73,76.78],'Coimbatore':[11.02,76.96],'Bhubaneswar':[20.3,85.82],'Nagpur':[21.15,79.09]};
 const LEFTL=['Ahmedabad','Mumbai','Bengaluru','Kochi'];
 const SKIN={classic:{sky:0xbfe3ff,ground:0x5cae47,plat:0xcfc6b0,t1:0x6cc24a,t2:0x62b847},monsoon:{sky:0x9fb1bf,ground:0x3f7d3a,plat:0x8f979c,t1:0x4f9a45,t2:0x47903e,rain:1},heritage:{sky:0xf3dcb8,ground:0x9fae5a,plat:0xe2c08f,t1:0xd8b884,t2:0xcfae7a},diwali:{sky:0x2a2350,ground:0x3f7d3a,plat:0xcfc6b0,t1:0x5fae45,t2:0x56a33f,night:1,lights:1},neon:{sky:0x141a30,ground:0x1c2433,plat:0x2c3550,t1:0x2b3a5c,t2:0x314266,night:1,lights:2}};
-const toast=m=>{const t=$('#toast');if(!t)return;t.textContent=typeof m==='string'&&S&&countryInfo(S).id!=='in'?LT(m):m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2800)};
+let lastToast='',lastToastAt=0;
+const toast=m=>{const t=$('#toast');if(!t)return;if(m===lastToast&&Date.now()-lastToastAt<5000)return;lastToast=m;lastToastAt=Date.now();t.textContent=typeof m==='string'&&S&&countryInfo(S).id!=='in'?LT(m):m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2800)};
 const now=()=>Date.now()+skew;
 
 /* ---------- 3D world (three.js) ---------- */
@@ -1223,9 +1224,35 @@ async function api(path,body){
   if(r.status===409){await sync();return null}
   if(!r.ok){toast(j.error||'Something went wrong. Try again.');return null}
   return j}catch(e){toast('You seem to be offline. Retrying shortly.');return null}}
-async function send(a){if(inflight)return;inflight=true;document.body.classList.add('busy');
- try{const j=await api('/api/game/action',a);if(j&&j.state){setState(j.state);play(j.events)}}finally{inflight=false;document.body.classList.remove('busy');render()}}
-async function sync(){if(inflight)return;inflight=true;
+/* ---------- actions: quick ones show instantly and are sent together; the rest go straight away ----------
+   Quick actions (collect, build, upgrade, hire...) are applied on screen at once with a local guess,
+   queued, and sent in one request about a second after the last click. The server replays them with
+   the real engine and its answer replaces the guess, so nothing can be faked from the browser.
+   Anything with chance, money from outside, other players or a story choice is sent immediately. */
+const QOK=new Set(['collect','collectAll','build','upgrade','hire','fire','levers','dismiss','file','land','builder','speed']);
+let Q=[],qT=0,flushing=null;
+const queueTimer=()=>{clearTimeout(qT);qT=setTimeout(()=>flush(),1200)};
+function guess(st,list){for(const q of list){try{const p=E.predictAct(st,q,now());if(!p.error)st=p.state}catch(e){}}return st}
+async function flush(extra){
+ while(flushing)await flushing;
+ if(!Q.length&&!extra)return null;clearTimeout(qT);
+ const batch=Q.splice(0,25);if(extra)batch.push(extra);
+ const body=batch.length===1?batch[0]:{batch};let out=null;
+ flushing=(async()=>{const j=await api('/api/game/action',body);out=j;
+  if(j&&j.state){setState(Q.length?guess(j.state,Q):j.state);play(j.events)}
+  else if(!j&&!extra){Q=[];await sync()}})();
+ try{await flushing}finally{flushing=null;if(Q.length)queueTimer()}
+ return out}
+async function send(a){
+ if(a.type==='dismiss'&&!a.t&&S&&S.pending&&S.pending.k)a={...a,t:String(S.pending.k).slice(0,10)};
+ if(QOK.has(a.type)&&S&&(S.phase==='hq'||S.phase==='garage')&&!inflight){
+  let p=null;try{p=E.predictAct(S,a,now())}catch(e){}
+  if(p&&!p.error){(p.toasts||[]).forEach(m=>toast(m));if(!p.changed){render();return}setState(p.state);Q.push(a);if(Q.length>=25)flush();else queueTimer();render();return}}
+ if(inflight)return;inflight=true;document.body.classList.add('busy');
+ try{await flush(a)}finally{inflight=false;document.body.classList.remove('busy');render()}}
+/* Send anything still queued when the tab is hidden or closed. */
+function flushNow(){if(!Q.length)return;const batch=Q.splice(0,25);clearTimeout(qT);try{fetch('/api/game/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(batch.length===1?batch[0]:{batch}),keepalive:true})}catch(e){}}
+async function sync(){if(inflight)return;if(Q.length||flushing)await flush();if(inflight)return;inflight=true;
  try{const j=await api('/api/game');if(j){aiAvailable=!!j.aiAvailable;if(j.state){setState(j.state);play(j.events)}else if(!S||S.phase!=='intro')setState(introS())}}finally{inflight=false;render()}}
 async function loadMe(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return;ME=await r.json();if(ME.season&&ME.season.reward&&!rewardShown){rewardShown=true;const w=ME.season.reward;toast(`Season ${w.season}: you finished #${w.rank} in ${w.city}. +${w.gems} gems!`);snd('win')}render()}catch(e){}}
 async function watchAd(kind){if(inflight)return;const t=await api('/api/ads/ticket',{kind});if(!t||!t.ticket)return;const t0=Date.now();
@@ -1317,6 +1344,6 @@ export function mountGame(root,opts={}){CFG=opts||{};if(typeof window!=='undefin
    stageToasts();
    if(S.pending&&S.pending.dl&&S.clock>=S.pending.dl&&Date.now()-lastExp>4000){lastExp=Date.now();sync()}
    if(!S.pending&&!LM&&Date.now()-lastAuto>12000&&S.b.some(b=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2)){lastAuto=Date.now();snd('coin');send({type:'collectAll'})}}
-  if(n%15===0&&(S.phase==='hq'||S.phase==='garage'))sync();if(n%60===0)loadMe();if(n%120===0&&!CFG.subscribeNews)loadNews()},1000);
- const vis=()=>{if(document.visibilityState==='visible')sync()};document.addEventListener('visibilitychange',vis);
- return()=>{clearInterval(iv);root.removeEventListener('click',onClick);document.removeEventListener('change',onChange);document.removeEventListener('keydown',onKey);document.removeEventListener('visibilitychange',vis);if(unsub)try{unsub()}catch(e){}W.on=false}}
+  if(n%45===0&&!document.hidden&&!Q.length&&(S.phase==='hq'||S.phase==='garage'))sync();if(n%60===0)loadMe();if(n%120===0&&!CFG.subscribeNews)loadNews()},1000);
+ const vis=()=>{if(document.visibilityState==='visible')sync();else flushNow()};document.addEventListener('visibilitychange',vis);window.addEventListener('pagehide',flushNow);
+ return()=>{clearInterval(iv);root.removeEventListener('click',onClick);document.removeEventListener('change',onChange);document.removeEventListener('keydown',onKey);document.removeEventListener('visibilitychange',vis);window.removeEventListener('pagehide',flushNow);flushNow();if(unsub)try{unsub()}catch(e){}W.on=false}}

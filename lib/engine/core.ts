@@ -1684,7 +1684,7 @@ const ACTIONS={
  file:a=>{const r=RG(a.id);if(!r||S.phase==='intro'||S.phase==='over')return 'bad filing';if(a.id==='incorp'&&!['pvt','llp'].includes(a.v))return 'pick a structure';return file(a.id,a.v)},
  ans:a=>{if(!M||M.k!=='quiz')return 'not now';const i=int(a.i,0,3);if(i==null)return 'bad answer';return answer(i)},
  scene:a=>{const i=int(a.i,0,3);if(i==null)return 'bad choice';return sceneChoose(i)},
- dismiss:()=>{if(M&&((M.k==='succ'&&!M.forced)||INFO.includes(M.k)||(M.k==='scene'&&!M.choices)||M.k==='attack'||M.k==='city'))M=null},
+ dismiss:a=>{if(a&&a.t&&M&&String(M.k).slice(0,10)!==a.t)return;if(M&&((M.k==='succ'&&!M.forced)||INFO.includes(M.k)||(M.k==='scene'&&!M.choices)||M.k==='attack'||M.k==='city'))M=null},
  speed:a=>{const v=int(a.v,1,3);if(v)S.speed=v},
  ai:a=>{S.aiOn=!!a.on}};
 function advanceNow(now,mode){if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
@@ -1768,6 +1768,10 @@ export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
 export function act(state:GameState,action:{type:string;[k:string]:any},now:number){bind(clone(state));advanceNow(now,'live');
  const f=(ACTIONS as any)[action.type];if(!f)return{error:'unknown action',state,events:[]};
  const err=f(action);if(typeof err==='string'&&err&&!['cash'].includes(err)){}storyCheck();checkAch();cinema();const r=finish(now);return{...r,error:typeof err==='string'?err:undefined}}
+
+/** Client-side guess of an action's result, shown instantly while the real action is queued for the server.
+    No random events, raids or story: the server's answer replaces this guess when it arrives. */
+export function predictAct(state:GameState,action:{type:string;[k:string]:any},now:number){bind(clone(state));QUIET=true;try{advanceNow(now,'predict');const f=(ACTIONS as any)[action.type];if(!f)return{state,error:'unknown action',toasts:[]};EV=[];const before=JSON.stringify(S);QUIET=false;const err=f(action);QUIET=true;const changed=JSON.stringify(S)!==before;const toasts=EV.filter(e=>e.t==='toast').map(e=>e.m);const r=finish(now);return{state:r.state,error:typeof err==='string'?err:undefined,toasts,changed}}finally{QUIET=false}}
 
 /** Advance real time (campus phase). mode 'predict' is for client-side display only: no raids, events or randomness. */
 export function advance(state:GameState,now:number,mode:'live'|'predict'='live',mutate=false){bind(mutate?state:clone(state));if(mode==='predict')QUIET=true;advanceNow(now,mode);if(mode!=='predict'){storyCheck();checkAch();cinema()}const r=finish(now);QUIET=false;return r}

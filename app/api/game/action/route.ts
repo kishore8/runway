@@ -29,30 +29,44 @@ const Action = z
   })
   .strict();
 
+// Several quick actions sent together: build, upgrade, collect, hire and so on. Applied in order, saved once.
+const Batch = z.object({ batch: z.array(Action).min(1).max(25) }).strict();
+
 export async function POST(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
   const raw = await req.text();
-  if (raw.length > 2000) return NextResponse.json({ error: 'too large' }, { status: 413 });
+  if (raw.length > 12000) return NextResponse.json({ error: 'too large' }, { status: 413 });
   let json: unknown;
   try {
     json = JSON.parse(raw || '{}');
   } catch {
     return NextResponse.json({ error: 'invalid JSON' }, { status: 400 });
   }
-  const parsed = Action.safeParse(json);
-  if (!parsed.success) return NextResponse.json({ error: 'invalid action' }, { status: 400 });
+  const isBatch = !!json && typeof json === 'object' && 'batch' in (json as any);
+  const pb = isBatch ? Batch.safeParse(json) : null;
+  const parsed = isBatch ? null : Action.safeParse(json);
+  if (isBatch ? !pb!.success : !parsed!.success) return NextResponse.json({ error: 'invalid action' }, { status: 400 });
+  const actions = isBatch ? pb!.data!.batch : [parsed!.data!];
   // the rate-limit check and the load run together instead of one after the other
   const [tooMany, row] = await Promise.all([limited('act:' + user.id, 40, 10_000), loadActive(user.id)]);
   if (tooMany) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   if (!row) return NextResponse.json({ error: 'no active company' }, { status: 404 });
 
   const now = Date.now();
-  const r = act(row.state, parsed.data, now);
+  // apply every action in order; the last error (if any) is reported, the rest still apply
+  let cur = row.state, events: any[] = [], error: string | undefined;
+  for (const a of actions) {
+    const r1 = act(cur, a, now);
+    cur = r1.state;
+    events = events.concat(r1.events);
+    if (r1.error) error = r1.error;
+  }
+  const r = { state: cur, events, error };
   const state = await resolveAi(user.id, r.state, r.events, now);
   const ok = await saveGame(row, state);
   if (!ok) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
   // bookkeeping runs after the response is sent, so the player does not wait for it
-  after(() => Promise.allSettled([logAction(row, parsed.data.type, parsed.data), publishNews(r.events), recordPoints(user.id, state, r.events), recordCompany(user.id, row.id, state)]));
+  after(() => Promise.allSettled([logAction(row, actions.map((a) => a.type).join(',').slice(0, 60), isBatch ? { batch: actions } : actions[0]), publishNews(r.events), recordPoints(user.id, state, r.events), recordCompany(user.id, row.id, state)]));
   return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai' && e.t !== 'news' && e.t !== 'pts'), error: r.error });
 }
