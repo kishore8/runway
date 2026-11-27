@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../lib/engine/core.ts';
+
+const T0 = 1_800_000_000_000;
+function run(country: string | undefined, city: string, pick: number, months: number) {
+  let s: any = E.newGame({ name: 'Asha Rao', co: 'Jhatpat', city, sector: 'saas', year: 2026, seed: 9, now: T0, demo: true, lvl: 3, country } as any).state;
+  let now = T0; s.cash = 5e9; s.goal = 2;
+  const seen: any[] = [];
+  const settle = () => { for (let k = 0; k < 8 && s.pending; k++) { const p = s.pending; if (p.k === 'event' && p.e.arc) seen.push({ id: p.e.title, arc: p.e.arc, lines: p.e.lines, n: p.e.c.length }); s = E.act(s, p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : p.k === 'event' ? { type: 'ev', i: Math.min(pick, p.e.c.length - 1) } : p.k === 'qtr' ? { type: 'guide', i: 1 } : p.k === 'succ' ? { type: 'succeed', k: 1 } : { type: 'dismiss' }, now).state; } };
+  for (let t = 0; t < months * 120 && s.phase === 'hq'; t += 5) { now += 5000; settle(); s = E.advance(s, now).state; }
+  return { s, seen };
+}
+
+test('story arcs appear in the campus, with dialogue, and later parts follow earlier choices', () => {
+  const { s, seen } = run(undefined, 'Mumbai', 0, 60);
+  assert.ok(seen.length >= 6, `saw ${seen.length} arc events`);
+  assert.ok(seen.every((e) => e.arc.step >= 1 && e.arc.step <= e.arc.of && e.n >= 1));
+  assert.ok(seen.some((e) => e.lines && e.lines.length), 'cast lines');
+  assert.ok(seen.some((e) => e.arc.step >= 2), 'a follow-up part arrived: ' + seen.map((e) => e.arc.name + e.arc.step).join(','));
+  for (const k of Object.keys(s.flags).filter((k) => ['whale', 'leak', 'jerk', 'fake', 'viral', 'home', 'acqui', 'outage'].includes(k))) assert.equal(typeof s.flags[k + 'At'], 'number', 'flag time for ' + k);
+  // an arc step never repeats
+  const ids = s.arcSeen as string[];
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('story arcs read as local in other countries', () => {
+  const { seen } = run('us', 'Austin', 1, 50);
+  assert.ok(seen.length >= 4);
+  const txt = JSON.stringify(seen);
+  assert.doesNotMatch(txt, /₹|lakh|crore|India/);
+});

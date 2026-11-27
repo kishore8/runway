@@ -715,3 +715,9 @@ body.stage .side{border-radius:var(--r3);padding:var(--s4)}
 }
 .in-flag{font-style:normal}
 @media(max-width:560px){.in-flag{display:none}.in-cty{font-size:11px;white-space:nowrap}}
+/* story arcs: a label, then the cast speaking, then the choice */
+.tag.arc{display:inline-block;margin:var(--s2) 0 var(--s1);background:rgba(255,176,32,.16);color:#ffd27a;border:1px solid rgba(255,176,32,.4);font-weight:800}
+.dlg-sm{margin:var(--s2) 0;gap:var(--s2)}
+.dlg-sm .line{padding:var(--s2) var(--s3)}
+.dlg-sm .av svg{width:40px;height:40px}
+.dlg-sm p{font-size:15px}

@@ -507,9 +507,9 @@ function resolveMonth(){const i=sec();
  return{nu,churn,rev,bn,pen}}
 function choose(i){const card=cardById(S.card);if(!card)return;const ch=card.c[i];if(ch.need&&!done(ch.need))return toast(`First complete: ${RG(ch.need).name}`);let r=pick(ch);
  if(card.id==='copycat'&&done('tm'))r={...r,fx:{...r.fx,hype:(r.fx.hype||0)+5},t:r.t+' Your trademark filing also let you send them a legal notice over their look-alike name.'};
- if(card.covid)r=covidFx(r);finishMonth(card,ch.l,r)}
+ if(card.covid)r=covidFx(r);{const f2=r.flag||ch.flag;if(f2)setFlags(f2)}finishMonth(card,ch.l,r)}
 function finishMonth(card,pickL,r){apply(r.fx||{});const rep=resolveMonth();S.out={t:r.t,luck:r.luck||'',fx:r.fx||{},rep,pick:pickL};
- if(card.id!=='ai')S.used.push(card.id);if(/Indian languages/.test(pickL))S.vern=1;if(card.y)S.eraSeen.push(card.id);remember(card.title,pickL,r.t);
+ if(card.id!=='ai'&&card.id!=='arc')S.used.push(card.id);if(/Indian languages/.test(pickL))S.vern=1;if(card.y)S.eraSeen.push(card.id);remember(card.title,pickL,r.t);
  log(`${dstr(S.mi-1)}: ${card.title}. ${r.t}`,r.luck==='It did not pay off.'||r.verdict==='bad'?'bad':'');snd(rep.pen.length?'bad':'click');save();render()}
 function scriptedCard(){const fits=c=>(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp)&&(!c.need||done(c.need));let pool=G.filter(c=>indOK(c)&&fits(c)&&!S.used.includes(c.id));
  if(!pool.length){S.used=[];pool=G.filter(c=>indOK(c)&&fits(c)&&c.id!==S.card)}return pool[rnd(pool.length)].id}
@@ -521,6 +521,7 @@ function nextMonth(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<b
  const era=eraDue();if(era){S.card=era.id;return save(),render()}
  if(S.q.length){S.card=S.q.shift();return save(),render()}
  if(aiReady()&&S.month>=3&&rng()<.6){S.card='ai_wait';emit({t:'need_ai',kind:'card'});return}
+ {const ad=arcDue();if(ad.length&&rng()<.35){S.arcCard={...arcEvent(ad[rnd(ad.length)]),id:'arc'};S.card='arc';return save(),render()}}
  S.card=scriptedCard();save();render()}
 function unlockHQ(){for(const id in S.reg)S.reg[id].ok=1;S.phase='hq';S.clock=0;S.nextRaid=100;S.nextEvent=50;S.cd=0;
  S.b=[{t:'hq',lvl:1,i:HQI,s:0,up:0},{t:'sales',lvl:1,i:HQI-1,s:0,up:0},{t:'farm',lvl:1,i:HQI+GW,s:0,up:0}];S.land=S.land||{};
@@ -556,14 +557,15 @@ function raid(){const p=Math.round(rivalP()*(.7+rng()*.6)),r=RIVALS[rnd(RIVALS.l
  else{const lc=Math.round(S.cash*(br?.06:.12)),lu=Math.round(S.users*(br?.01:done('tm')?.012:.02));S.cash-=lc;S.users-=lu;S.morale=clamp(S.morale-5);S.trophies=Math.max(0,S.trophies-5);
   log(`${r} raided${where||' you'} with a cashback war: power ${p} vs defence ${d}. Lost ${money(lc)} and ${fmt(lu)} ${U()}.`,'bad');toast(`${r} raided${br?' '+c:' you'}! −${money(lc)}`);snd('raid');raidFx(false,r,c)}
  S.nextRaid=S.clock+70+rnd(30)}
-function hqEvent(){if(aiReady()&&!S.aiBusy&&rng()<.5){S.aiBusy=1;S.nextEvent=S.clock+60+rnd(30);emit({t:'need_ai',kind:'event'});return}
+function hqEvent(){{const ad=arcDue();if(ad.length&&rng()<.45){M={k:'event',e:arcEvent(ad[rnd(ad.length)])};S.nextEvent=S.clock+50+rnd(30);render();return}}
+ if(aiReady()&&!S.aiBusy&&rng()<.5){S.aiBusy=1;S.nextEvent=S.clock+60+rnd(30);emit({t:'need_ai',kind:'event'});return}
  const chal=CHAL.filter(x=>{try{return x.when()}catch(e){return false}});if(chal.length&&rng()<.35){M={k:'event',e:chal[rnd(chal.length)].make()};S.nextEvent=S.clock+50+rnd(30);render();return}
  const pool=[...H.filter(e=>indOK(e)&&(!e.acq||S.goal>=2)&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...(S.listed?PUB.filter(indOK):[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<.45?cr[rnd(cr.length)]:fresh[rnd(fresh.length)];S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+50+rnd(30);
  if(e.acq){const val=Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
  else M={k:'event',e};if(M&&M.e&&M.e.tl)M.dl=S.clock+M.e.tl;render()}
 function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.length-1]);apply(c.fx||{});const r={...c,t:'Time ran out. '+c.t,luck:'Not deciding is also a decision.'};remember(e.title,'No decision in time',r.t);log(`${e.title}: ${r.t}`,'bad');snd('bad');toast('Time ran out!');M={k:'evout',r};save();render()}
 function evChoose(i){const c=M.e.c[i];if(c.mergeEq){mergeEq({name:c.mergeEq});M=null;render();return}if(c.defend){defend(c.defend);M=null;render();return}if(c.sell){S.sold=c.sell;S.payout=payout(c.sell);M=null;return end('acq')}if(c.set==='annualOk'){S.reg.annual={ok:1,at:S.clock};S.annualDue=0}if(c.set==='annualDue')S.annualDue=1;let r=pick(c);if(M.e.covid)r=covidFx(r);apply(r.fx||{});if(c.x||r.x)endlessChoice({...c,x:r.x||c.x});
- {const fl=r.flag||c.flag;if(fl){Object.assign(S.flags,fl);if(fl.conc===1)S.flags.concAt=S.mi+4}
+ {const fl=r.flag||c.flag;if(fl){setFlags(fl);if(fl.conc===1)S.flags.concAt=S.mi+4}
   const fr=r.fr||c.fr;if(fr&&S.fr){const x=S.fr.inv.find(y=>y.id===fr.id);if(x)x.bonus=(x.bonus||0)+fr.d}
   if(c.board)S.boardConf=clamp((S.boardConf||0)+c.board,-30,30);if(c.levB)lev().budget=Math.round(lev().budget*c.levB/1000)*1000;
   const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv);
@@ -827,7 +829,7 @@ const ERAS=[
   {l:'Call your angel investors',fx:{hype:10,cash:500000,own:-3},t:'An old angel tops up your round.'}]}];
 const eraIdx=e=>(e.y-S.sy)*12+e.m-S.sm;
 const eraDue=()=>ERAS.find(e=>indOK(e)&&!S.eraSeen.includes(e.id)&&eraIdx(e)>=0&&eraIdx(e)<=S.mi);
-const cardById=id=>id==='ai'?S.aiCard:id==='live'?S.liveCard:G.find(c=>c.id===id)||ERAS.find(e=>e.id===id);
+const cardById=id=>id==='arc'?S.arcCard:id==='ai'?S.aiCard:id==='live'?S.liveCard:G.find(c=>c.id===id)||ERAS.find(e=>e.id===id);
 function covidFx(r){const v=COVID[S.sector]??COVID[baseOf(S.sector)]??0;return{...r,fx:{...r.fx,usersPct:v},t:r.t+(v>=0?` Lockdown habits push demand for ${sec().name.toLowerCase()} up.`:` Lockdown hits demand for ${sec().name.toLowerCase()} hard.`)}}
 function remember(event,choice,outcome){(S.dec=S.dec||[]).push({when:today(),event,choice,outcome});if(S.dec.length>12)S.dec.shift()}
 
@@ -1098,6 +1100,160 @@ const streakN=()=>S.streak||0;
 const int=(v,lo,hi)=>{const n=Math.floor(Number(v));return Number.isFinite(n)&&n>=lo&&n<=hi?n:null};
 const INFO=['unlock','goal','evout','pitchfail','dd','daily','qres','listed','raided','deck'];
 function collectAll(){let c=0,u=0;S.b.forEach(b=>{if(!b.lvl||b.up||!b.s)return;const p=prod(b);if(!p)return;if(p.u==='₹'){c+=b.s;S.cash+=b.s;S.fin.cur.rev+=b.s}else{const add=Math.max(0,Math.min(b.s,cap()-S.users));S.users+=add;u+=add}b.s=0});if(c||u){stat('collect');snd('coin');toast(`Collected ${money(c)}${u?' and '+fmt(u)+' '+U():''}`)}}
+/* ---------- story arcs: multi-part scenarios that remember what you chose ----------
+   Each step is an event with an arc label, a few lines of dialogue from the cast, and choices that set a flag.
+   Later steps check those flags (and how many months have passed), so consequences arrive when you have half forgotten them. */
+const fl=k=>S.flags&&S.flags[k];
+const ago=k=>(S.mi||0)-((S.flags&&S.flags[k+'At'])??-999);
+const ARCS=[
+ /* 1. The whale customer: a pilot, procurement, then the contract */
+ {id:'wh1',arc:['The whale',1,3],when:()=>S.goal>=1&&!fl('whale'),
+  title:x=>x.grp==='goods'?'The country\'s biggest store chain calls':'A big bank wants a pilot',
+  lines:[['rohan','Big news. One of the largest companies in the country wants to try you. This could double your revenue.'],['priya','Or eat our whole roadmap. Their last vendor built custom features for a year and then got dropped.']],
+  text:'They want a three-month pilot, custom features, and their own security review. They have not mentioned paying for any of it.',
+  c:[{l:'Say yes to a free pilot',fx:{morale:-4,hype:6},flag:{whale:'free'},t:'Two engineers now work only for them. Everyone else covers the gap.'},
+   {l:'Offer a paid pilot instead',odds:.6,win:{fx:{cashPct:4,hype:4},flag:{whale:'paid'},t:'They grumble, then sign a small paid pilot. Money on the table changes how seriously they take you.'},lose:{fx:{hype:-3},flag:{whale:'lost'},t:'They go with a bigger, cheaper rival. Rohan sighs loudly on the call.'}},
+   {l:'Turn it down and stay focused',fx:{morale:4},flag:{whale:'no'},t:'The team is relieved. Rohan is not.'}]},
+ {id:'wh2',arc:['The whale',2,3],when:()=>['free','paid'].includes(fl('whale'))&&ago('whale')>=3,
+  title:()=>'Procurement wants 25% off',
+  lines:[['you','The pilot went well. Their team loves it.'],['rohan','Their procurement team does not care. They want 25% off, payment in 120 days and unlimited liability if anything breaks.']],
+  text:'Signing on these terms would make them your biggest customer and your biggest risk at the same time.',
+  c:[{l:'Sign it. Biggest logo we will ever get.',fx:{usersPct:12,hype:10,cashPct:-6},flag:{whale2:'signed'},t:'The logo goes on your homepage. The money will not arrive for four months.'},
+   {l:'Push back: 10% off, 45 days, capped liability',odds:()=>fl('whale')==='paid'?.7:.4,win:{fx:{usersPct:10,hype:8},flag:{whale2:'fair'},t:'They agree. You just learned that the person who asks first does not set the price.'},lose:{fx:{hype:-6,morale:-4},flag:{whale2:'gone'},t:'They walk. Two engineers spent three months on features nobody else wants.'}},
+   {l:'Walk away',fx:{morale:-2},flag:{whale2:'gone'},t:'Painful, but you keep your terms and your sanity.'}]},
+ {id:'wh3',arc:['The whale',3,3],when:()=>fl('whale2')==='signed'&&ago('whale2')>=4,
+  title:()=>'The whale is late paying, and wants more',
+  lines:[['priya','They have not paid a single invoice. Now they want a new module by next quarter.'],['meera','I have seen this movie. Big customers squeeze small vendors until they break. Decide what you will not do.']],
+  text:'Their unpaid invoices are now a real hole in your cash. Their new request would take your whole team.',
+  c:[{l:'Pause the new work until they pay',odds:.65,win:{fx:{cashPct:12,morale:6},t:'The money arrives within a week. They respect you more for it.'},lose:{fx:{usersPct:-8,hype:-8},t:'They leave and badmouth you to their industry friends.'}},
+   {l:'Build it anyway to keep them happy',fx:{morale:-12,cashPct:6},t:'They pay, eventually. Your own roadmap slips a full quarter and two people burn out.'}]},
+
+ /* 2. The data leak */
+ {id:'dl1',arc:['The leak',1,3],when:()=>S.goal>=1&&!fl('leak')&&S.mi>=10,
+  title:()=>'A stranger found your customer data',
+  lines:[['priya','A security researcher emailed. One of our databases was open to the internet for six days. Names, phone numbers, order history.'],['you','How many customers?'],['priya','All of them.']],
+  text:'Nobody else seems to have found it yet. The researcher is asking for a bug bounty and says they will publish in 30 days.',
+  c:[{l:'Fix it, pay the bounty, tell every customer',fx:{hype:-8,morale:2,cashPct:-2},flag:{leak:'open'},t:'An awkward email to every customer. Some leave. Most write back to say thank you for telling them.'},
+   {l:'Fix it quietly and pay the researcher to stay quiet',fx:{cashPct:-3},flag:{leak:'quiet'},t:'The hole is closed. Nobody outside knows. For now.'},
+   {l:'Fix it and ignore the researcher',fx:{},flag:{leak:'ignore'},t:'The database is closed. The researcher stops replying.'}]},
+ {id:'dl2',arc:['The leak',2,3],when:()=>fl('leak')==='quiet'&&ago('leak')>=5,
+  title:()=>'A journalist is calling about the leak',
+  lines:[['kabir','Saw the headline about your data leak. Rough week. Our team is happy to welcome your customers.'],['rohan','Why am I reading about this in the news? Why did the board not know?']],
+  text:'The researcher went to the press anyway, with your payment emails. The story is now about the cover-up, not the bug.',
+  c:[{l:'Apologise publicly and explain everything',fx:{hype:-14,usersPct:-6,morale:-4},t:'A brutal week. Honesty late is still better than never.'},
+   {l:'Say "no evidence of misuse" and move on',odds:.35,win:{fx:{hype:-6},t:'The story fades faster than you feared.'},lose:{fx:{hype:-22,usersPct:-12,cashPct:-8},t:'The regulator opens an inquiry. Customers leave in waves.'}}]},
+ {id:'dl3',arc:['The leak',3,3],when:()=>fl('leak')==='ignore'&&ago('leak')>=4,
+  title:()=>'Your customers\' data is for sale',
+  lines:[['priya','Someone copied the database before we closed it. It is being sold online.'],['amma','A man called me asking for an "OTP to verify my order". Is this your company?']],
+  text:'Customers are getting scam calls. The regulator wants a full report in 72 hours.',
+  c:[{l:'Full disclosure, free fraud protection for customers',fx:{hype:-16,cashPct:-10,morale:-6},t:'Expensive and humbling. Trust starts to come back, slowly.'},
+   {l:'Lawyer up and say as little as possible',fx:{hype:-24,usersPct:-15,cashPct:-6},t:'The fine is smaller than it could have been. The damage to your name is not.'}]},
+ {id:'dl4',arc:['The leak',3,3],when:()=>fl('leak')==='open'&&ago('leak')>=4,
+  title:()=>'The leak you were honest about pays off',
+  lines:[['meera','A bank\'s security team picked you because of how you handled that leak. Transparency is a sales pitch now.']],
+  text:'A security blog wrote up your disclosure as a model for other startups.',
+  c:[{l:'Publish your security playbook',fx:{hype:12,usersPct:6},t:'Founders share it everywhere. Your brand gets a new word attached to it: trustworthy.'},
+   {l:'Stay quiet and keep building',fx:{morale:4},t:'The goodwill stays. You just do not cash it in.'}]},
+
+ /* 3. The brilliant jerk */
+ {id:'bj1',arc:['The top seller',1,2],when:()=>S.goal>=1&&!fl('jerk')&&S.mi>=8,
+  title:()=>'Your best salesperson is the problem',
+  lines:[['priya','Our sales head closed 40% of our revenue last quarter. Three people have now complained about how he treats them. One cried in the stairwell.'],['you','He is the reason we hit the target.'],['priya','He is also the reason two good people are interviewing elsewhere.']],
+  text:'HR has written complaints. He says he is "just direct". The quarter ends in three weeks.',
+  c:[{l:'Let him go now',fx:{morale:10,hype:-4,usersPct:-4},flag:{jerk:'fired'},t:'Revenue dips. The office feels lighter the next morning.'},
+   {l:'Final written warning and a coach',odds:.45,win:{fx:{morale:4},flag:{jerk:'fixed'},t:'He actually changes. Mostly.'},lose:{fx:{morale:-6},flag:{jerk:'ignored'},t:'Two weeks of good behaviour, then back to normal.'}},
+   {l:'Protect him until the quarter ends',fx:{morale:-10},flag:{jerk:'ignored'},t:'You hit the number. The two good people hand in their notice.'}]},
+ {id:'bj2',arc:['The top seller',2,2],when:()=>fl('jerk')==='ignored'&&ago('jerk')>=4,
+  title:()=>'A legal notice about your workplace',
+  lines:[['meera','A former employee has filed a harassment complaint, and named you for ignoring it. This is the part where founders learn culture is not a slide.']],
+  text:'The complaint is public. Candidates are asking about it in interviews.',
+  c:[{l:'Settle, fire him, and hire an outside investigator',fx:{cashPct:-8,morale:8,hype:-6},t:'Costly. The team sees you finally act.'},
+   {l:'Fight the complaint',odds:.3,win:{fx:{hype:-4},t:'It is dismissed on a technicality. Nobody feels good about it.'},lose:{fx:{cashPct:-14,hype:-18,morale:-12},t:'You lose, publicly. Hiring becomes very hard for a year.'}}]},
+
+ /* 4. The temptation to inflate numbers */
+ {id:'fk1',arc:['The numbers',1,2],when:()=>S.goal>=1&&S.goal<4&&!fl('fake'),
+  title:()=>'"Everyone counts it that way"',
+  lines:[['rohan','Before the partner meeting: count gross order value as revenue. Everyone does. Your number looks four times bigger.'],['priya','That is not our revenue. That is money that passes through us.']],
+  text:'The deck is due tomorrow. A bigger number could mean a much better valuation.',
+  c:[{l:'Show real revenue, explain the difference',fx:{morale:4},flag:{fake:'honest'},t:'The partners push hard on it. You hold the line.'},
+   {l:'Lead with the bigger number',fx:{hype:8},flag:{fake:'inflated'},t:'The partners lean forward. Your stomach turns a little.'}]},
+ {id:'fk2',arc:['The numbers',2,2],when:()=>fl('fake')&&ago('fake')>=6,
+  title:()=>'Due diligence on your numbers',
+  lines:[['rohan','The new lead investor\'s auditors are going line by line through your revenue.']],
+  text:'Every number in every deck you have sent is being checked against your bank statements.',
+  c:[{l:()=>fl('fake')==='honest'?'Hand over everything':'Hand over everything and hope',odds:()=>fl('fake')==='honest'?1:.25,win:{fx:{hype:8,morale:4},t:'The auditors find nothing odd. They say it is rare. Your round closes faster.'},lose:{fx:{hype:-20,own:-4,morale:-8},t:'They found the gap between the deck and the bank. The round goes ahead at a punishing price, and the story spreads.'}}]},
+
+ /* 5. Going viral */
+ {id:'vr1',arc:['Gone viral',1,2],when:()=>S.mi>=4&&!fl('viral'),
+  title:()=>'A creator just made you famous',
+  lines:[['priya','A creator with eight million followers posted a video about us. Traffic is up 30 times. The site is falling over.'],['kabir','Nice video. We have already bought ads on your brand name, by the way.']],
+  text:'This could be the best week in your company\'s life, or the week everyone found out you could not keep up.',
+  c:[{l:'Spend whatever it takes to stay up',fx:{cashPct:-6,usersPct:18,hype:12},flag:{viral:'scaled'},t:'Servers on fire, team on pizza, and a flood of new customers.'},
+   {l:'Turn on a waitlist',fx:{usersPct:6,hype:16},flag:{viral:'wait'},t:'Scarcity makes it even hotter. Some people give up waiting.'},
+   {l:'Ride it out',odds:.4,win:{fx:{usersPct:10,hype:8},flag:{viral:'lucky'},t:'The site limps through.'},lose:{fx:{hype:-10},flag:{viral:'crash'},t:'"Site down" becomes the meme instead of you.'}}]},
+ {id:'vr2',arc:['Gone viral',2,2],when:()=>fl('viral')&&fl('viral')!=='crash'&&ago('viral')>=3,
+  title:()=>'The viral customers are leaving',
+  lines:[['priya','Half the people who came from the video have already stopped using us. They came for the video, not for us.']],
+  text:'Your growth chart is a spike with a cliff after it. The board wants to know which line is real.',
+  c:[{l:'Win them back with a strong offer',fx:{cashPct:-4,usersPct:6},t:'Some come back. You learn exactly what that loyalty cost.'},
+   {l:'Let them go and focus on the ones who stayed',fx:{morale:4,hype:-4},t:'Smaller, but real. Your retention chart finally makes sense.'}]},
+
+ /* 6. A family emergency during a crunch */
+ {id:'fm1',arc:['Home',1,2],when:()=>S.goal>=1&&S.mi>=14&&!fl('home'),
+  title:()=>'Amma is in hospital',
+  lines:[['lakshmi','Your mother fainted at the market. She is in hospital and asking for you. Do not panic, but come if you can.'],['rohan','The partner meeting is in two days. If you miss it, they will move on.']],
+  text:'Flights home leave tonight. The meeting is the most important one of the year.',
+  c:[{l:'Go home tonight',fx:{morale:6,hype:-6},flag:{home:'went'},t:'You hold her hand while she complains about the hospital food. The meeting gets moved, barely.'},
+   {l:'Stay for the meeting, go right after',odds:.5,win:{fx:{hype:6},flag:{home:'stayed'},t:'The meeting goes well. You get home two days later. She is fine, and pretends not to be hurt.'},lose:{fx:{morale:-8},flag:{home:'stayed'},t:'You are distracted the whole meeting. It goes nowhere, and you missed being there.'}}]},
+ {id:'fm2',arc:['Home',2,2],when:()=>fl('home')&&ago('home')>=6,
+  title:()=>'A letter from home',
+  lines:[['amma',''],['you','']],
+  text:'',
+  build:()=>fl('home')==='went'?{lines:[['amma','I told the whole family that my child flew home for me in the middle of a big deal. You are the most famous person in the family now.']],text:'A small parcel of home food arrives at the office. The team demolishes it in ten minutes.',c:[{l:'Call her tonight',fx:{morale:10},t:'An hour on the phone. Best hour of your month.'}]}
+   :{lines:[['amma','Do not worry about me. I know how busy you are.']],text:'She says it is fine. It is very clearly not fine.',c:[{l:'Book a long weekend at home',fx:{morale:8,hype:-2},t:'You switch your phone off for three days. The company survives.'},{l:'Send flowers and keep working',fx:{morale:-4},t:'She thanks you for the flowers.'}]}},
+
+ /* 7. An acqui-hire offer */
+ {id:'aq1',arc:['The offer',1,1],when:()=>S.goal>=2&&!S.listed&&!fl('acqui'),
+  title:()=>'Big tech wants your team, not your company',
+  lines:[['rohan','A giant tech company wants to hire your whole team. They would shut your product down. Everyone gets a big package. You get a fancy title.'],['priya','I did not leave my job to go back to one.']],
+  text:'Your investors would get their money back. Your customers would get a goodbye email.',
+  c:[{l:'Refuse. We are building something.',fx:{morale:12,hype:6},flag:{acqui:'no'},t:'The team cheers. Rohan writes "noted" in the board chat.'},
+   {l:'Use the offer to raise at a higher price',odds:.5,win:{fx:{hype:12,cashPct:10,own:-3},flag:{acqui:'lever'},t:'A rival investor matches the offer as a valuation. You keep your company and get the cash.'},lose:{fx:{hype:-6},flag:{acqui:'lever'},t:'Both sides feel played and walk away.'}}]},
+
+ /* 8. A product recall (consumer goods) */
+ {id:'rc1',arc:['The bad batch',1,2],grp:'goods',when:()=>S.mi>=6&&!fl('recall'),
+  title:()=>'A bad batch reached customers',
+  lines:[['priya','A supplier changed an ingredient without telling us. We have 14 complaints, and one customer is posting photos.'],['kabir','Our products are made in our own facility, just saying.']],
+  text:'Around 3,000 units from that batch are already in homes and on shelves.',
+  c:[{l:'Recall everything and tell people why',fx:{cashPct:-8,hype:-4,morale:4},flag:{recall:'yes'},t:'An expensive weekend of pulling stock. Stores notice how fast you moved.'},
+   {l:'Replace for anyone who complains',fx:{cashPct:-2},flag:{recall:'quiet'},t:'Cheap and quiet. The photos keep circulating.'}]},
+ {id:'rc2',arc:['The bad batch',2,2],grp:'goods',when:()=>fl('recall')&&ago('recall')>=4,
+  title:()=>'Your supplier wants a new contract',
+  build:()=>fl('recall')==='yes'?{lines:[['priya','Two big chains asked to stock us because of how we handled the recall.']],text:'Your old supplier wants to keep the business at a discount.',c:[{l:'Switch to a pricier, audited supplier',fx:{cashPct:-3,hype:8,usersPct:6},t:'Better quality and a story stores love.'},{l:'Stay with the discount',odds:.6,win:{fx:{cashPct:4},t:'No more problems. For now.'},lose:{fx:{hype:-12,usersPct:-8},t:'It happens again. This time nobody forgives you.'}}]}
+   :{lines:[['kabir','Heard a food inspector visited you. Good luck.']],text:'An inspector traced complaints back to your products and wants your batch records.',c:[{l:'Open your records and recall now',fx:{cashPct:-10,hype:-8},t:'Late, but done. A fine, and a lesson.'},{l:'Say the records are incomplete',fx:{cashPct:-16,hype:-16},t:'A much bigger fine, and a news story.'}]}},
+
+ /* 9. The outage (tech) */
+ {id:'ou1',arc:['The outage',1,2],grp:'tech',when:()=>S.mi>=6&&!fl('outage'),
+  title:()=>'You have been down for six hours',
+  lines:[['priya','A config change took everything down. We are restoring from backup. Six hours so far.'],['you','How many customers noticed?'],['priya','All of them. And Kabir is tweeting about uptime.']],
+  text:'Your biggest customer\'s CEO is asking for a call. Social media is not kind.',
+  c:[{l:'Post live updates, then a full public write-up',fx:{hype:-4,morale:4},flag:{outage:'open'},t:'Engineers around the world read your write-up. Some of them apply for jobs.'},
+   {l:'Give everyone a month free',fx:{cashPct:-5,hype:2},flag:{outage:'credit'},t:'The angry emails turn polite.'},
+   {l:'Stay quiet until it is fixed',fx:{hype:-10},flag:{outage:'quiet'},t:'People fill the silence with the worst guesses.'}]},
+ {id:'ou2',arc:['The outage',2,2],grp:'tech',when:()=>fl('outage')&&ago('outage')>=3,
+  title:()=>'Customers ask: will it happen again?',
+  lines:[['priya','I want two engineers for a quarter to fix how we deploy. No new features.'],['rohan','The board wants new features. Growth slowed after the outage.']],
+  text:'You can fix the foundations or chase the growth chart.',
+  c:[{l:'Give Priya the quarter',fx:{morale:8,hype:-4},t:'Nothing exciting ships. Nothing breaks either, for a very long time.'},
+   {l:'Ship features, patch as you go',odds:.5,win:{fx:{usersPct:6},t:'Growth returns and the patches hold.'},lose:{fx:{usersPct:-10,hype:-12,morale:-6},t:'It happens again, worse. Two customers leave the same day.'}}]},
+];
+function arcDue(){const seen=S.arcSeen||[];return ARCS.filter(e=>{if(seen.includes(e.id))return false;if(e.grp&&e.grp!==sec().grp)return false;try{return e.when()}catch(x){return false}})}
+function arcEvent(e){(S.arcSeen=S.arcSeen||[]).push(e.id);const b=e.build?e.build():{};const val=v=>typeof v==='function'?v():v;
+ const c=(b.c||e.c).map(ch=>({...ch,l:val(ch.l),odds:val(ch.odds)}));
+ return{title:typeof e.title==='function'?e.title(sec()):e.title,text:b.text??e.text,lines:b.lines||e.lines,arc:{name:e.arc[0],step:e.arc[1],of:e.arc[2]},c}}
+function arcInfo(state){const sv=S;S=state;try{return (S.arcSeen||[]).length}finally{S=sv}}
+
+function setFlags(f){S.flags=S.flags||{};Object.assign(S.flags,f);for(const k in f)S.flags[k+'At']=S.mi||0}
 /* ---------- endless play: public markets, going abroad, investing, future eras, succession, legacy and rankings ---------- */
 const no=(msg,c='no')=>{toast(msg);return c};
 function setOwn(v){v=Math.round(v*10)/10;if(S.cap){const me=S.cap.find(x=>x.kind==='founder');const d=me.p-v;me.p=v;if(d>0){let o=S.cap.find(x=>x.n==='Secondary buyers');if(!o)S.cap.push(o={n:'Secondary buyers',p:0,kind:'inv'});o.p=Math.round((o.p+d)*100)/100}}S.own=v}
