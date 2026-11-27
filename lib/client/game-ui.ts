@@ -620,6 +620,7 @@ function cardPanel(){const o=S.out;
  if(o)return `<div class="panel"><h2>${esc(dstr(S.mi-1))} report</h2><p class="muted">You chose: ${esc(o.pick)}. ${esc(o.luck||'')}</p><p style="font-size:17px">${esc(o.t)}</p>${fxChips(o.fx)}${o.learn?`<div class="learn"><b>💡 In real life</b><p>${esc(o.learn)}</p></div>`:''}
    <div class="stat2"><div><span class="muted">New ${U()}</span><b>+${fmt(o.rep.nu)}${o.rep.churn?` <small class="muted">−${fmt(o.rep.churn)} churn</small>`:''}</b></div><div><span class="muted">Revenue</span><b>${money(o.rep.rev)}</b></div><div><span class="muted">Net profit</span><b class="${(lastRec()||{}).net<0?'neg':''}">${money((lastRec()||{}).net||0)}</b></div><div><span class="muted">MoM growth</span><b>${pctS(mom())}</b></div><div><span class="muted">YoY growth</span><b>${pctS(yoy())}</b></div></div>
    ${o.rep.pen&&o.rep.pen.length?`<div class="story warn"><b>Compliance trouble</b>${o.rep.pen.map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''}
+   ${nudgeHTML()}
    ${S.cash<0?'<p class="red">You are out of money.</p>':S.morale<=0?'<p class="red">You have nothing left in the tank.</p>':''}
    ${(()=>{const gl=(S.gateAt||0)-now();if(gl>0&&S.cash>=0&&S.morale>0)return `<div class="gate"><div><span class="muted">Next month opens in</span><b class="gate-t" data-at="${S.gateAt}">${fmtLeft(gl)}</b></div>${adsOn()&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad to skip</button>`:''}</div><p class="muted gate-note">Founders don't get through a month in a minute. Come back soon, or check your Finances and Playbook meanwhile.</p>`;return `<button class="btn" data-act="next">${S.cash<0||S.morale<=0?'See what happened':mrr()>=GOALS[0].at&&!unlockNeeds().length?'Unlock your campus':'Next month'}</button>`})()}</div>`;
  const card=cardById(S.card);if(!card)return '';
@@ -769,6 +770,40 @@ function booksHTML(){const f=S.fin,ms=(f.months||[]).slice(-6),c=f.cur,gd=goods(
  return `<p class="muted">Every rupee, month by month. Green and red arrows compare with the month before.</p>${ms.length?`<div class="tscroll"><table class="ledger">${head}${body}</table></div>`:'<p class="muted">Your first month closes soon. Then you will see the full breakdown here.</p>'}
  <h3>This month so far</h3><p>Revenue ${money(live.rev)} · payroll ${money(live.sal)}${live.mk?` · marketing ${money(live.mk)}`:''}</p>${pay}${fyBody}<p class="muted">Costs are split into categories from your real spend: payroll, the marketing budget you set, and operations (servers or distributors, office and admin). Tap a word like <span class="gl" data-gl="burn">burn</span> or <span class="gl" data-gl="runway">runway</span> if you want it explained.</p>`}
 
+/* a nudge in the month report when cash is getting short or growth has stalled */
+function nudgeHTML(){if(S.cash<0||S.morale<=0||S.listed)return '';const rw=E.runwayM(),mo=mom()||0,m=mrr();
+ if(rw<6)return `<div class="story warn"><b>${rw<3?'Under 3 months of cash left':'About '+Math.round(rw)+' months of cash left'}</b><p>Your CFO has suggestions in Finances: cut spending, change prices, raise money, or see what a buyer would pay.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${m>0?'<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>':''}</div></div>`;
+ if(rw<12&&m>0&&mo<.01&&(S.mi||0)>6)return `<div class="story"><b>Growth has stalled</b><p>Your CFO has ideas in Finances. If it doesn't turn around, selling while you still have cash gets a better price.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button><button class="btn alt sm" data-act="exitOpen">Explore a sale</button></div></div>`;
+ return ''}
+
+/* ---------- selling the company ---------- */
+const EXK={strategic:'Strategic buyer',pe:'Private equity',acqhire:'Acqui-hire'};
+function exitHTML(){const ex=S.exit||{offers:[]},L=E.exitLeverage(),rw=E.runwayM(),lv=L>.55?['Strong','up']:L>.35?['Fair','']:['Weak','down'];
+ const liveN=ex.offers.filter(o=>o.st==='open'||o.st==='raised').length;
+ const why=[rw>=99?'you are not burning cash':`${rw.toFixed(1)} months of runway`,`growth ${pctS(mom())} a month`,`hype ${Math.round(S.hype||0)}`,liveN>1?`${liveN} live offers`:'one live offer'];
+ return `<h2>Offers for ${esc(S.co)}</h2><p class="muted">Bankers took your company to buyers. You can counter each offer once. Pushing harder gets more when you have leverage, and makes buyers walk away when you don't.</p>
+  <div class="exit-lev"><div><span class="muted">Your negotiating leverage</span> <b class="${lv[1]}">${lv[0]}</b></div><div class="meter"><i style="width:${Math.round(L*100)}%"></i></div><small class="muted">${why.map(esc).join(', ')}</small></div>
+  <div class="exit-list">${ex.offers.map((o,k)=>{const up=Math.round(o.val*(1-(o.earn||0))),eo=o.val-up,live=o.st==='open'||o.st==='raised';
+   return `<div class="exit-o ${o.st}"><div class="exit-top"><div><span class="tag">${EXK[o.kind]||esc(o.kind)}</span> <b>${esc(o.buyer)}</b></div><b class="exit-val">${money(o.val)}</b></div>
+    ${o.d?`<p class="muted">${esc(o.d)}</p>`:''}<p class="exit-terms">${eo>0?`${money(up)} upfront, plus up to ${money(eo)} if you hit targets`:'All cash at closing'}. You keep about <b>${money(E.payout(o.val))}</b> after investors are paid.</p>
+    <div class="row">${o.st==='open'?`<button class="btn alt sm" data-act="exitCounter" data-v="${k}|1">Counter +10%</button><button class="btn alt sm" data-act="exitCounter" data-v="${k}|2">Counter +25%</button>`:''}${live?`<button class="btn sm" data-act="exitAccept" data-v="${k}">Accept ${money(o.val)}</button>`:''}${o.st==='raised'?'<span class="tag pend">Final offer</span>':''}${o.st==='walked'?'<span class="tag bad">Walked away</span>':''}${o.st==='expired'?'<span class="tag">Expired</span>':''}</div></div>`}).join('')}</div>
+  <div class="row" style="margin-top:14px"><button class="btn alt" data-act="close">Keep building</button></div><p class="muted" style="font-size:12px">Offers expire after about three months. You can test the market once every six months.</p>`}
+
+/* ---------- CFO advice: what to change, based on runway, burn and unit economics ---------- */
+function cfoTips(){const e=econ(),L=lev(),rw=E.runwayM(),m=mrr(),mo=mom()||0,tips=[],B=(lbl,v)=>`<button class="btn alt sm" data-act="cfoFix" data-v="${v}">${esc(lbl)}</button>`;
+ const canSell=(S.phase==='garage'||S.phase==='hq')&&!S.listed,sell=canSell?B('Explore a sale','exit'):'',net=burn()-m,up10=Math.min(1.5,Math.round((L.price+.1)*100)/100);
+ if(rw<3)tips.push(['danger','Cash runs out in under 3 months',`You lose about ${money(net)} a month. Cut spending now, then raise money or sell. A round takes months, so start both in parallel.`,(L.budget?B(`Cut marketing to ${money(Math.round(L.budget*.4))}`,'budget:'+Math.round(L.budget*.4)):'')+sell]);
+ else if(rw<6)tips.push(['warn','Runway is under 6 months',`Most rounds take 3 to 6 months to close. Start raising now, or trim spending to stretch your cash further.`,(L.budget?B('Trim marketing by 30%','budget:'+Math.round(L.budget*.7)):'')+sell]);
+ if(rw<12&&mo<.02&&m>0&&canSell)tips.push(['warn','Growth has stalled and cash is limited','If the next few months don\'t turn it around, selling now gets a better price than selling when cash is nearly gone.',sell]);
+ if(e.bm!=null&&e.bm>2&&rw<99)tips.push(['warn',`You burn ${e.bm}x for every unit of new revenue`,'Investors look for a burn multiple under 2. Keep spending that grows revenue and cut the rest.',L.budget?B('Cut marketing by 25%','budget:'+Math.round(L.budget*.75)):'']);
+ if(e.cac>0&&e.ltvcac<1)tips.push(['warn','Each customer costs more than they bring in',`A customer is worth ${e.ltvcac}x what it costs to win them. Raise prices, cut discounts or reduce churn before spending more on marketing.`,(L.price<1.5?B('Raise price 10%','price:'+up10):'')+(L.disc>0?B('Remove discounts','disc:0'):'')]);
+ else if(e.cac>0&&e.payback>18)tips.push(['','Customers take a long time to pay back',`It takes about ${e.payback} months to earn back what a customer costs. Under 12 months is healthy.`,L.price<1.5?B('Raise price 10%','price:'+up10):'']);
+ if(L.disc>=15&&mo>.05)tips.push(['','You are discounting while growing well',`A ${L.disc}% discount gives away margin you may not need to give. Try a smaller one.`,B('Cut discount to 5%','disc:5')]);
+ if(e.churn>8)tips.push(['warn',`You lose ${e.churn}% of customers every month`,'That is faster than most businesses can replace them. Support staff and better product quality reduce churn.','']);
+ if(rw>=99&&mo<.02&&m>0)tips.push(['good','You are profitable, but growth has slowed','You can afford to invest. More marketing, a new city or a new product could restart growth.',B('Raise marketing by 50%','budget:'+Math.round(Math.max(L.budget*1.5,m*.1)))]);
+ if(!tips.length)tips.push(['good','Your numbers look healthy',`Runway ${rw>=99?'is not a worry':rw.toFixed(1)+' months'}, burn multiple ${e.bm==null?'not applicable':e.bm}, customer value ${e.ltvcac}x its cost. Watch churn and payback as you grow.`,'']);
+ return `<section class="cfo-sec cfo-tips"><h3>CFO advice <small>based on your latest numbers</small></h3>${tips.slice(0,3).map(([k,t,d,b])=>`<div class="tip ${k}"><b>${esc(t)}</b><p>${esc(d)}</p>${b?`<div class="row">${b}</div>`:''}</div>`).join('')}</section>`}
+
 /* ---------- finance charts (dashboard style) ---------- */
 const nice=v=>{if(v<=0)return 1;const e=Math.pow(10,Math.floor(Math.log10(v))),f=v/e;return (f<=1?1:f<=2?2:f<=5?5:10)*e};
 function finChart(){const ms=S.fin.months.slice(-12);if(ms.length<2)return `<div class="fc-empty">Your monthly chart appears after two months of numbers.</div>`;
@@ -790,7 +825,8 @@ function cfoHTML(){const r=lastRec(),burnV=r&&r.net<0?-r.net:0,run=burnV?S.cash/
   body=`<div class="cfo-hero"><div><span class="muted">Cash in bank</span><b class="cfo-cash">${money(S.cash)}</b></div>
    <div class="cfo-run ${rc}"><span class="muted">Runway</span><b>${run==null?(r?'Profitable':'—'):run>=99?'99+ months':run.toFixed(1)+' months'}</b><div class="meter"><i style="width:${runP}%"></i></div><small>${run==null?'You are not burning cash.':run<3?'Under 3 months. Act now.':run<6?'Under 6 months. Start raising.':'Healthy for now.'}</small></div></div>
   <div class="kpis k4">${kpi('Revenue last month',`${r?money(r.rev):'—'} ${r&&prev?chg(r.rev,prev.rev):''}`)}${kpi(burnV?'Net burn':'Net profit',r?money(Math.abs(r.net)):'—',burnV?'bad':'good')}${kpi('ARR',money(arr()))}${kpi(U()[0].toUpperCase()+U().slice(1),`${fmt(S.users)} ${r&&prev&&prev.users?chg(S.users,prev.users):''}`)}</div>
-  ${run!=null&&run<6?`<div class="story warn"><b>${run<3?'Danger: under 3 months of cash':'Runway is getting short'}</b><p>Cut marketing, raise prices, or start a fundraise now. Raising takes months.</p></div>`:''}
+  ${cfoTips()}
+  ${!S.listed&&mrr()>0?`<p class="muted cfo-sell">Not working out? <button class="linkbtn" data-act="exitOpen">See what buyers would pay</button>. Bankers will ask around, and you can say no.</p>`:''}
   <section class="cfo-sec"><h3>Revenue and costs</h3>${finChart()}</section>
   <div class="cfo-2"><section class="cfo-sec"><h3>Where the money went${r?` <small>${esc(r.m)}</small>`:''}</h3>${r?costMix(r):'<div class="fc-empty">Appears after month one.</div>'}</section>
    <section class="cfo-sec"><h3>Growth <small>MoM ${pctS(mom())} · YoY ${pctS(yoy())}</small></h3>${arrChart()}</section></div>
@@ -919,7 +955,7 @@ function render(){if(!S)return;E.bindView(S);renderBar();shell();const ph=S.phas
 function checklist(){const all=REGS.filter(rel),dn=all.filter(r=>done(r.id)).length,due=dueList(),next=[...due,...all.filter(r=>!done(r.id)&&!pend(r.id)&&!isDue(r))].slice(0,S.phase==='hq'?3:5);
  return `<h3>Setup checklist</h3><div class="prog"><i style="width:${dn/all.length*100}%"></i></div><p class="muted">${dn} of ${all.length} done${due.length?` · <b style="color:var(--red)">${due.length} due now</b>`:''}${all.some(r=>pend(r.id))?' · '+all.filter(r=>pend(r.id)).length+' processing':''}</p>
  <div class="clist">${next.map(r=>`<button class="citem ${isDue(r)?'due':''}" data-act="reg" data-v="${r.id}"><b>${esc(r.name)}</b><span>${isDue(r)?'Due now':esc(r.stage)}</span></button>`).join('')}</div>
- <div class="side-actions"><button class="btn alt" data-act="playbook">Open the Founder's Playbook</button>${S.phase==='hq'?`<button class="btn alt" data-act="share">Share my company</button>`:''}</div>`}
+ <div class="side-actions"><button class="btn alt" data-act="playbook">Open the Founder's Playbook</button>${S.phase==='hq'?`<button class="btn alt" data-act="share">Share my company</button>`:''}${(S.phase==='garage'||S.phase==='hq')&&!S.listed&&mrr()>0?`<button class="btn alt" data-act="exitOpen">Explore selling the company</button>`:''}</div>`}
 function firstMissing(id,seen={}){const r=RG(id);if(!r||seen[id])return id;seen[id]=1;const m=(r.req||[]).find(x=>!done(x));if(!m)return id;if(pend(m))return m;return firstMissing(m,seen)}
 function regStatus(r){return done(r.id)?['Done','ok']:pend(r.id)?[`Processing · ready ${S.reg[r.id].hq?'in '+Math.max(0,Math.ceil(S.reg[r.id].at-S.clock))+'s':'by '+dstr(S.reg[r.id].at-1)}`,'pend']:isDue(r)?['Due now','due']:['Not yet needed','']}
 function cdHTML(P){const left=Math.max(0,P.dl-S.clock),tl=P.e.tl||60;return `<div class="cd ${left<10?'hot':''}" role="timer" aria-label="${Math.ceil(left)} seconds left"><div class="cdb"><i style="width:${Math.min(100,left/tl*100)}%"></i></div><b>⏱ ${Math.ceil(left)}s to decide</b><span>Not deciding is also a decision.</span></div>`}
@@ -1016,6 +1052,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
  else if(M.k==='qres'){const r=RG(M.id);h=`<h2>${M.ok?'Correct!':'Not quite.'}</h2><p style="font-size:17px">The answer is <b>${esc(r.q[1][r.q[2]])}</b>.</p><p>${esc(r.when)}</p>${pend(r.id)?`<p class="muted">Your application is processing.</p>`:''}<div class="row"><button class="btn" data-act="playbook">Back to Playbook</button><button class="btn alt" data-act="close">Back to work</button></div>`}
  else if(M.k==='dd')h=`<h2>Investors' due diligence</h2><p>${M.g.ipo?'Before SEBI and the bankers will take your IPO forward':'Before investors will send a term sheet'}, they check your paperwork. These items are missing:</p><div class="clist">${M.need.map(id=>`<button class="citem due" data-act="reg" data-v="${id}"><b>${esc(RG(id).name)}</b><span>Missing</span></button>`).join('')}</div><button class="btn alt" style="margin-top:10px" data-act="close">Back to work</button>`;
  else if(M.k==='fin')h=cfoHTML();
+ else if(M.k==='exit')h=exitHTML();
  else if(M.k==='cityp'){const pc=S.phase==='hq'?vcity():S.city;h=`<h2>${esc(pc)} profile</h2>${cityInfoHTML(pc)}<p class="muted">Simplified game multipliers based on each city's general reputation, not measured data.${pc!==S.city?' Your costs and customer spend follow your HQ city.':''}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='daily')h=`<h2>Daily stand-up</h2><p style="font-size:17px">Day ${M.n} streak. The team is fired up: <b>+${money(M.bonus)}</b> and +5 hype.</p><p class="muted">Come back tomorrow to grow the streak. The bonus grows for 7 days.</p><button class="btn" data-act="close">Let's go</button>`;
  else if(M.k==='badges')h=`<h2>Badges</h2><p class="muted">${(S.ach||[]).length} of ${ACH.length} earned this run.</p>${badgesHTML(true)}<button class="btn alt" style="margin-top:12px" data-act="close">Close</button>`;
@@ -1116,7 +1153,7 @@ const A={
  build:v=>{const i=LM&&LM.i;LM=null;send({type:'build',t:v,i})},upgrade:v=>send({type:'upgrade',i:+v}),collect:v=>{snd('coin');send({type:'collect',i:+v})},
  collectAll:()=>{snd('coin');send({type:'collectAll'})},
  gloss:v=>{LM={k:'gloss',t:v||''};renderModal()},
- close:()=>{const P=S&&S.pending;if(P&&((P.k==='succ'&&!P.forced)||(SERVER_INFO.includes(P.k)&&!(P.k==='scene'&&P.choices))))send({type:'dismiss'});else{LM=null;renderModal()}},
+ close:()=>{const P=S&&S.pending;if(P&&P.k==='exit'){send({type:'exitClose'});return}if(P&&((P.k==='succ'&&!P.forced)||(SERVER_INFO.includes(P.k)&&!(P.k==='scene'&&P.choices))))send({type:'dismiss'});else{LM=null;renderModal()}},
  ev:v=>send({type:'ev',i:+v}),attack:v=>send({type:'attack',k:+v}),expand:v=>send({type:'expand',k:+v}),
  attackMenu:async()=>{PVP=null;await send({type:'attackMenu'});loadPvp()},cityMenu:()=>send({type:'cityMenu'}),
  pitch:async()=>{await send({type:'pitch'});},raise:()=>{LM={k:'raise'};renderModal()},captable:()=>{LM={k:'captable'};renderModal()},
@@ -1126,6 +1163,8 @@ const A={
  team:()=>{LM={k:'team'};renderModal()},hire1:v=>send({type:'hire',r:v}),fire:v=>send({type:'fire',r:v}),builder:()=>send({type:'builder'}),
  bldList:()=>{LM={k:'blist'};renderModal()},
  rot:v=>{if(W.on)W.yaw+=(+v)*Math.PI/4},zoom:v=>{if(W.on)W.goalDist=Math.min(70,Math.max(12,W.goalDist+(+v)*5))},view:()=>{if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD;W.goalPitch=.78}},
+ exitOpen:()=>{LM=null;send({type:'exitOpen'})},exitCounter:v=>{const [k,l]=String(v).split('|');send({type:'exitCounter',k:+k,v:+l})},exitAccept:v=>send({type:'exitAccept',k:+v}),
+ cfoFix:v=>{if(v==='exit'){LM=null;send({type:'exitOpen'});return}const L=lev(),[k,x]=String(v).split(':'),o={price:L.price,disc:L.disc,budget:L.budget,mix:L.mix};o[k]=+x;send({type:'levers',...o});toast('Plan updated. You will see it in next month\'s numbers.')},
  playbook:()=>{const P=S&&S.pending;LM={k:'playbook'};if(P&&SERVER_INFO.includes(P.k)&&!(P.k==='scene'&&P.choices))send({type:'dismiss'});renderModal()},reg:v=>{LM={k:'reg',id:v};renderModal()},
  file:v=>{const[a,b]=String(v).split('|');LM=null;send({type:'file',id:a,...(b?{v:b}:{})})},ans:v=>send({type:'ans',i:+v}),
  scene:v=>send({type:'scene',i:+v}),

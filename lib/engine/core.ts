@@ -584,6 +584,34 @@ function hqEvent(){{const ad=arcDue();if(ad.length&&rng()<.45){M={k:'event',e:ar
  if(e.acq){const val=Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
  else M={k:'event',e};if(M&&M.e&&M.e.tl)M.dl=S.clock+M.e.tl;render()}
 function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.length-1]);apply(c.fx||{});const r={...c,t:'Time ran out. '+c.t,luck:'Not deciding is also a decision.'};remember(e.title,'No decision in time',r.t);log(`${e.title}: ${r.t}`,'bad');snd('bad');toast('Time ran out!');M={k:'evout',r};save();render()}
+
+/* ---------- selling the company: offers and negotiation ----------
+   Founders can explore a sale at any time (once every six months). The offers depend on how
+   things are going: a growing company draws a strategic buyer, a struggling one gets an
+   acqui-hire or a distressed private equity bid. Each offer can be countered once; leverage
+   comes from runway, growth, hype and having more than one offer on the table. */
+const EXB={in:ACQ,us:['Atlas Holdings','Brightline Group','Crestview Corp','Meridian Industries'],uk:['Albion Holdings','Kingsway Group','Pennine Industries','Thameside plc'],sg:['Straits Holdings','Harbourfront Group','Merlion Industries','Orchard Capital Group'],ae:['Falcon Holdings','Gulf Crescent Group','Al Noor Industries','Desert Rose Group'],ng:['Eko Holdings','Lagoon Group','Zuma Industries','Ikoyi Capital Group']},EXPE={in:['Deccan Equity','Malabar Partners','Konkan Capital','Vindhya Investors'],us:['Northgate Capital','Summit Partners','Keystone Investors','Bluewater Equity'],uk:['Harbour Equity','Greystone Partners','Ashdown Capital','Fenwick Investors'],sg:['Pulau Capital','Sentosa Partners','Raffles Bay Equity','Tanjong Investors'],ae:['Oasis Equity','Dune Partners','Corniche Capital','Saffron Investors'],ng:['Niger Equity','Kainji Partners','Sapele Capital','Obudu Investors']};
+const runwayM=()=>{const b=burn()-mrr();return b>0?Math.max(0,S.cash/b):99};
+function exitLeverage(){const live=(S.exit&&S.exit.offers||[]).filter(o=>o.st==='open'||o.st==='raised').length;
+ return Math.max(.05,Math.min(.85,.2+Math.min(24,runwayM())/24*.3+Math.max(0,mom()||0)*1.5+(live>1?.15:0)+S.hype/400))}
+function exitOpen(){if(S.phase!=='garage'&&S.phase!=='hq')return 'not now';if(S.listed)return no('Listed companies are sold through a takeover offer. Use the Empire screen.');
+ if(S.exit&&S.exit.offers.some(o=>o.st==='open'||o.st==='raised')&&S.mi-S.exit.at<3){M={k:'exit'};return}
+ if(S.exit)S.exit.offers.forEach(x=>{if(x.st==='open'||x.st==='raised')x.st='expired'});
+ if(S.exit&&S.mi-S.exit.at<6)return no(`Bankers need time. Try again in ${6-(S.mi-S.exit.at)} months.`);
+ const a=Math.max(arr(),mrr()*12),grow=(mom()||0)>.03||S.hype>55,weak=runwayM()<6||(mom()||0)<=0,gi=Math.min(S.goal,GOALS.length-1),base=a*Math.min(8,rMult(GOALS[gi])*.45),team=Math.max(1,heads()+(S.team||0)),offers=[],bl=EXB[CTRY]||ACQ,acq=bl[rnd(bl.length)],pl=EXPE[CTRY]||EXPE.us;
+ if(grow&&a>0)offers.push({kind:'strategic',buyer:acq,val:Math.round(base*(.9+rng()*.4)),earn:.2,st:'open',d:'A big company in your space. Pays a premium for your growth, with part of the price paid later if you hit targets.'});
+ if(a>0)offers.push({kind:'pe',buyer:pl[rnd(pl.length)],val:Math.round(base*(weak?.35:.55)*(.85+rng()*.3)),earn:0,st:'open',d:'A private equity fund. Buys for cash at a lower price and cuts costs to make it profitable.'});
+ if(weak||!a)offers.push({kind:'acqhire',buyer:acq,val:Math.round(team*6000000*(.8+rng()*.4)),earn:0,st:'open',d:'Mostly wants your team. Small price, but everyone gets a job and you join as a director.'});
+ if(!offers.length)return no('No buyers yet. Get some revenue first.');
+ S.exit={at:S.mi,offers};S.morale=clamp(S.morale-4);log(`Bankers took ${S.co} to buyers. ${offers.length} offer${offers.length>1?'s':''} came in. The team heard rumours.`);M={k:'exit'}}
+function exitCounter(k,lvl){const o=S.exit&&S.exit.offers[k];if(!o||o.st!=='open')return 'bad offer';if(S.mi-S.exit.at>=3)return no('These offers have expired.');const L=exitLeverage(),ask=lvl===2?.25:.1,pa=lvl===2?L-.1:L+.15,pw=(1-L)*(lvl===2?.5:.3),r=rng();
+ if(r<pa){o.val=Math.round(o.val*(1+ask));o.st='raised';log(`${o.buyer} agreed to ${money(o.val)}.`,'good');toast(`${o.buyer} raised their offer`);snd('ok')}
+ else if(r<pa+pw){o.st='walked';log(`${o.buyer} walked away after your counter.`,'bad');toast(`${o.buyer} walked away`)}
+ else{o.val=Math.round(o.val*1.04);o.st='raised';log(`${o.buyer} came back with a small bump: ${money(o.val)}. Final offer.`);toast(`${o.buyer}: small bump, final offer`)}}
+function exitAccept(k){const o=S.exit&&S.exit.offers[k];if(!o||(o.st!=='open'&&o.st!=='raised'))return 'bad offer';if(S.mi-S.exit.at>=3){S.exit.offers.forEach(x=>{if(x.st==='open'||x.st==='raised')x.st='expired'});M=null;return no('These offers have expired. Buyers moved on.')}const up=Math.round(o.val*(1-o.earn)),eo=o.val-up,hit=eo>0&&rng()<.55+(mom()||0);
+ const sale=up+(hit?eo:0);S.sold=sale;S.payout=payout(sale);S.exitKind=o.kind;
+ log(o.kind==='acqhire'?`${o.buyer} acqui-hired the team for ${money(sale)}. Everyone has a job on Monday.`:eo?`Sold to ${o.buyer} for ${money(up)} upfront${hit?` plus a ${money(eo)} earn-out you hit`:`. The ${money(eo)} earn-out targets were missed`}.`:`Sold to ${o.buyer} for ${money(sale)}.`,'good');
+ M=null;return end('acq')}
 function evChoose(i){const c=M.e.c[i];if(c.mergeEq){mergeEq({name:c.mergeEq});M=null;render();return}if(c.defend){defend(c.defend);M=null;render();return}if(c.sell){S.sold=c.sell;S.payout=payout(c.sell);M=null;return end('acq')}if(c.set==='annualOk'){S.reg.annual={ok:1,at:S.clock};S.annualDue=0}if(c.set==='annualDue')S.annualDue=1;let r=pick(c);if(M.e.covid)r=covidFx(r);apply(r.fx||{});if(c.x||r.x)endlessChoice({...c,x:r.x||c.x});
  {const fl=r.flag||c.flag;if(fl){setFlags(fl);if(fl.conc===1)S.flags.concAt=S.mi+4}
   const fr=r.fr||c.fr;if(fr&&S.fr){const x=S.fr.inv.find(y=>y.id===fr.id);if(x)x.bonus=(x.bonus||0)+fr.d}
@@ -969,6 +997,7 @@ function sceneChoose(i){if(!M||M.k!=='scene'||!M.choices)return 'no scene';const
 function epilogue(){const f=S.flags||{},L=[];
  if(S.end==='ipo'){L.push(S.listed?`${S.name} retires after ${S.qn||0} quarter${S.qn===1?'':'s'} as a listed CEO. Amma keeps the bell-ringing photo by her bed.`:`${S.name} rings the bell. Amma is in the front row in her best silk saree.`)}
  else if(S.end==='ousted')L.push(`The board voted ${S.name} out after two bad quarters. Amma says, "They will regret it." The next idea is already brewing.`);
+ else if(S.end==='acq'&&S.exitKind==='acqhire')L.push(`${S.name} signs the papers. The company is gone, but everyone on the team starts at the new place on Monday.`);
  else if(S.end==='acq')L.push(`${S.name} signs the acquisition papers. Amma frames the newspaper clipping.`);
  else L.push(`${S.co} shuts down. ${S.name} sleeps for two days, then opens a new notebook.`);
  if(f.priya==='cofounder')L.push(f.priyaLoyal?'Priya stands beside you, the co-founder who never left.':'Priya, your co-founder, is already sketching the next product.');
@@ -1622,6 +1651,7 @@ const ACTIONS={
  reach:a=>{if(S.phase!=='hq'||!S.fr||S.fr.dd)return 'not now';const k=int(a.k,0,9);if(k==null)return 'bad investor';return reach(k,!!a.on)},
  counter:a=>{if(S.phase!=='hq'||!S.fr||S.fr.dd)return 'not now';const k=int(a.k,0,9),v=int(a.v,0,1);if(k==null||v==null)return 'bad sheet';return counter(k,v)},
  sign:a=>{if(S.phase!=='hq'||!S.fr||M)return 'not now';const k=int(a.k,0,9);if(k==null)return 'bad sheet';return signSheet(k)},
+ exitOpen:()=>exitOpen(),exitCounter:a=>{if(!M||M.k!=='exit')return 'not now';const k=int(a.k,0,3),l=int(a.v,1,2);if(k==null||l==null)return 'bad';return exitCounter(k,l)},exitAccept:a=>{if(!M||M.k!=='exit')return 'not now';const k=int(a.k,0,3);if(k==null)return 'bad';return exitAccept(k)},exitClose:()=>{if(M&&M.k==='exit')M=null},
  levers:a=>{if(S.phase!=='hq'&&S.phase!=='garage')return 'not now';return setLevers(a)},
  pa:a=>{if(!M||M.k!=='pitch')return 'not now';const i=int(a.i,0,3);if(i==null||!M.qs[M.step].a[i])return 'bad answer';return pitchAns(i)},
  term:a=>{if(!M||M.k!=='term')return 'not now';const p=int(a.p,1,40);if(!(M.g.ipo?[10,20]:[12,20,30]).includes(p))return 'bad term';return takeTerm(p)},
@@ -1793,7 +1823,7 @@ export function introState(){return fresh()}
 export function bindView(state:GameState){applyPack(state.country||'in');S=state;M=state.pending||null;ensureCast()}
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
-export {bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost};
+export {bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM};
 export {groupInfo,empireInfo,founderAge,succOpts,ladder,goalInfo,blockKind,HQI,CEN,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,payout,capInit,LEVELS,PERKS,levelOf,repFor,mcapNow,PUB,PLOT,GW,cityOf,plotRC,ringOf,parcelOf,plotOpen,parcels,landOwned,landCost,baseR,hqOf,cityL,branchL,crowd,playStyle,SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,

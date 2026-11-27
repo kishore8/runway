@@ -1231,3 +1231,23 @@ body.stage .side .feed li{border-left:3px solid transparent}body.stage .side .fe
 @media(max-width:1000px){#bar .logo{display:none!important}#bar.bar{grid-template-columns:minmax(0,1fr) auto}}
 /* phones: stats on the first row, buttons on the second */
 @media(max-width:700px){#bar.bar{grid-template-columns:minmax(0,1fr);gap:6px;padding-top:6px;padding-bottom:6px}#bar .bbtns{justify-content:flex-end;overflow-x:auto!important;scrollbar-width:none}#bar .bbtns::-webkit-scrollbar{display:none}#bar .bbtns .bl{display:none}#bar .menu{position:fixed;right:8px;left:auto;top:auto}}
+
+/* ---------- exit offers + CFO advice ---------- */
+.exit-lev{display:grid;gap:6px;padding:12px 14px;border:1px solid var(--line,#232a33);border-radius:10px;margin:12px 0}
+.exit-lev .meter{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}.exit-lev .meter i{display:block;height:100%;background:#3d8bff}
+.exit-lev b.up{color:#2fd17b}.exit-lev b.down{color:#ff5a5f}
+.exit-list{display:grid;gap:10px}
+.exit-o{padding:14px;border:1px solid var(--line,#232a33);border-radius:10px;background:rgba(255,255,255,.02)}
+.exit-o.walked,.exit-o.expired{opacity:.55}
+.exit-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.exit-val{font-family:'IBM Plex Mono',monospace;font-size:18px;white-space:nowrap}
+.exit-o p{margin:6px 0}.exit-terms{font-size:13px}
+.exit-o .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.cfo-tips .tip{padding:12px 14px;border-left:3px solid #3d8bff;background:rgba(61,139,255,.06);border-radius:0 8px 8px 0;margin-top:10px}
+.cfo-tips .tip.warn{border-color:#f5b83d;background:rgba(245,184,61,.07)}
+.cfo-tips .tip.danger{border-color:#ff5a5f;background:rgba(255,90,95,.08)}
+.cfo-tips .tip.good{border-color:#2fd17b;background:rgba(47,209,123,.06)}
+.cfo-tips .tip p{margin:4px 0 0;font-size:13px;line-height:1.5}
+.cfo-tips .tip .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.cfo-sell{font-size:13px;margin:8px 0 4px}
+.cfo-sell .linkbtn{color:#3d8bff;font-weight:600;text-decoration:underline;text-underline-offset:2px}
