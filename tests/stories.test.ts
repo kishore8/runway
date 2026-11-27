@@ -4,7 +4,7 @@ import { storyArcs, storyEpilogue } from '../lib/engine/stories.ts';
 import { INDIA_RE } from '../lib/engine/countries/base.ts';
 import * as E from '../lib/engine/core.ts';
 
-const FX = new Set(['cash', 'cashPct', 'users', 'usersPct', 'hype', 'morale', 'own', 'layoff']);
+const FX = new Set(['cash', 'cashPct', 'users', 'usersPct', 'hype', 'morale', 'own', 'layoff', 'budgetPct', 'salPct', 'opsPct']);
 const ARCH = new Set(['software', 'fintech', 'marketplace', 'brand', 'food', 'hardware', 'health', 'edu', 'property']);
 const S: any = { mi: 30, goal: 3, morale: 20, hype: 50, phase: 'hq', flags: {}, cash: 1 };
 const arcs = storyArcs({ S: () => S, fl: (k: string) => S.flags[k], ago: () => 99, mom: () => 0, runwayM: () => 3 });

@@ -68,8 +68,8 @@ export const CRISES = [
    to:{fx:{morale:-14,hype:-3},t:'No answer came. All three accepted the other offer.'}},
 
   {title:'Runway is 4 months and the board wants cuts',tl:60,min:1,text:'Your investors say the next round is not guaranteed. They suggest cutting 20% of the team now to extend runway.',
-   c:[{l:'Cut 20% now, clearly and kindly',fx:{layoff:1,cashPct:6,morale:-10},t:'It hurts. Runway extends and the people who stay know where they stand.'},
-    {l:'Cut deeper, 35%, and reset',fx:{layoff:1,cashPct:10,morale:-20,hype:-3},t:'You may have cut too deep. The team is stretched and scared.'},
+   c:[{l:'Cut 20% now, clearly and kindly',fx:{layoff:20,cashPct:-2,morale:-10},t:'It hurts. Runway extends and the people who stay know where they stand.'},
+    {l:'Cut deeper, 35%, and reset',fx:{layoff:35,cashPct:-3,morale:-20,hype:-3},t:'You may have cut too deep. The team is stretched and scared.'},
     {l:'No cuts: take a bridge from existing investors',fx:{cash:2500000,own:-4,morale:2},t:'It buys time. You are now on the clock for a good quarter.'}],
    to:{fx:{morale:-8,cashPct:-2},t:'The board decided for you, with a bigger cut than you wanted.'}},
 
