@@ -411,7 +411,8 @@ const U=()=>SK().unit||(goods()?'customers':'users');
 const bname=t=>t==='cafe'?BRK().n:(SK().b[t]&&SK().b[t].n)||B[t].n;
 const bglyph=t=>t==='cafe'?BRK().g:t==='sales'?(PK?PK.sym.trim():'₹'):(SK().b[t]&&SK().b[t].g)||B[t].g;
 const bdesc=t=>t==='gym'?`Restores team morale faster than a ${bname('cafe')}.`:(SK().b[t]&&SK().b[t].d)||B[t].d;
-const rdesc=r=>(SK().r[r]&&SK().r[r].d)||ROLES[r].d;
+const rdesc=r=>((SK().r[r]&&SK().r[r].d)||ROLES[r].d).replace('Sales Office',bname('sales'));
+const noticeSecs=()=>30*PACE();
 const bizInfo=()=>({arch:ARCH(),label:SK().label,first:SK().first});
 const rn=r=>(SK().r[r]&&SK().r[r].n)||ROLES[r].n;
 const cityOf=i=>S.cities[Math.floor(i/PLOT)];
@@ -1783,7 +1784,7 @@ export function introState(){return fresh()}
 export function bindView(state:GameState){applyPack(state.country||'in');S=state;M=state.pending||null;ensureCast()}
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
-export {bdesc,rdesc,bizInfo};
+export {bdesc,rdesc,bizInfo,noticeSecs};
 export {groupInfo,empireInfo,founderAge,succOpts,ladder,goalInfo,blockKind,HQI,CEN,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,payout,capInit,LEVELS,PERKS,levelOf,repFor,mcapNow,PUB,PLOT,GW,cityOf,plotRC,ringOf,parcelOf,plotOpen,parcels,landOwned,landCost,baseR,hqOf,cityL,branchL,crowd,playStyle,SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,

@@ -1164,3 +1164,11 @@ ol.stepper li.cur{color:var(--ink);font-weight:600}ol.stepper li.cur i{backgroun
 .gate>div{display:grid;gap:2px}
 .gate-t{font:500 22px var(--fm);color:var(--ink)}
 .gate-note{font-size:12px;margin:8px 0 0}
+/* final pass: leftover colours */
+h3.pbh{color:var(--ink)!important;font-size:16px}
+.story.warn{background:rgba(255,90,95,.08)!important;border:1px solid rgba(255,90,95,.35)!important;border-left:3px solid var(--dn)!important}
+.story.warn b{color:var(--dn)}
+small.up,span.up{color:var(--up)!important}small.down,span.down{color:var(--dn)!important}
+.in-notif,.in-notif *{white-space:normal}
+@media(max-width:900px){body.stage .ph-intro .hud{right:var(--gap)!important;left:var(--gap)!important;overflow:visible}.in-notif{width:100%!important;max-width:none!important;box-sizing:border-box}}
+.in-stats dd small{display:block;margin-top:1px}
