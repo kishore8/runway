@@ -1172,3 +1172,31 @@ small.up,span.up{color:var(--up)!important}small.down,span.down{color:var(--dn)!
 .in-notif,.in-notif *{white-space:normal}
 @media(max-width:900px){body.stage .ph-intro .hud{right:var(--gap)!important;left:var(--gap)!important;overflow:visible}.in-notif{width:100%!important;max-width:none!important;box-sizing:border-box}}
 .in-stats dd small{display:block;margin-top:1px}
+/* ===== side panel rhythm: one spacing system for every block ===== */
+body.stage .side{padding:18px 18px 20px}
+body.stage .side>*{margin-top:0;margin-bottom:0}
+body.stage .side>*+*{margin-top:12px}
+body.stage .side>h3{margin-top:26px!important;margin-bottom:-2px;font-size:16px;letter-spacing:-.01em}
+body.stage .side>h3:first-child{margin-top:0!important}
+body.stage .side>.prog{margin-top:10px}
+body.stage .side>.prog+p.muted{margin-top:6px;font-size:13px}
+body.stage .side .clist{display:grid;gap:8px}
+.side-actions{display:grid;gap:8px}
+.side-actions .btn{width:100%;justify-content:center;font-size:14px!important;min-height:40px}
+.spark-box{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:12px 14px 8px}
+.spark-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.spark-h .muted{font-size:12px}.spark-h b{font:500 15px var(--fm)}
+.spark{height:64px;margin-top:6px}
+body.stage .side .stat2{gap:10px;margin:0}
+body.stage .side .stat2>div{padding:12px 14px;display:grid;gap:4px}
+body.stage .side .stat2>div b{font:500 18px var(--fm)}
+body.stage .side .stat2>div .muted{font-size:12px}
+.finmini{display:grid!important;grid-template-columns:1fr 1fr auto;align-items:center;gap:12px;padding:12px 14px}
+.finmini>div{display:grid;gap:4px;min-width:0}
+.finmini .muted{font-size:12px}.finmini b{font:500 17px var(--fm)}
+.finmini .btn{font-size:13px!important;min-height:34px}
+body.stage .side .feed{border:1px solid var(--line);border-radius:6px;background:var(--panel2);max-height:280px}
+body.stage .side .feed li{padding:10px 14px;font-size:13.5px;line-height:1.45;border-bottom:1px solid var(--line)}
+body.stage .side .feed li:last-child{border-bottom:0}
+body.stage .side .story.warn p{font-size:13px;margin:4px 0 0}
+body.stage .side .feed li{border-left:3px solid transparent}body.stage .side .feed li.good{border-left-color:var(--up)}body.stage .side .feed li.bad{border-left-color:var(--dn)}
