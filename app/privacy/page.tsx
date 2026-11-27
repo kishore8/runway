@@ -1,9 +1,12 @@
 // TEMPLATE: review with a lawyer before launch. India's Digital Personal Data Protection Act, 2023 applies.
+import SiteHeader from '@/app/site-header';
 export default function Privacy() {
   return (
-    <main className="site">
+    <>
+      <SiteHeader />
+      <main className="site">
       <h1>Privacy policy</h1>
-      <p className="muted">Draft for review. Last updated: [date].</p>
+      <p className="muted">Draft for review. Last updated: 27 November 2026.</p>
       <h3>What we collect</h3>
       <p>Your email address (to sign you in), the founder name you choose, your game progress and the moves you type into the game.</p>
       <h3>Why</h3>
@@ -15,5 +18,6 @@ export default function Privacy() {
       <h3>Contact</h3>
       <p>[Grievance officer name and email]</p>
     </main>
+      </>
   );
 }

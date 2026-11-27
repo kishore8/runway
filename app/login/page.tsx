@@ -1,4 +1,5 @@
 'use client';
+import SiteHeader from '@/app/site-header';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { browserClient } from '@/lib/supabase/browser';
@@ -30,7 +31,9 @@ export default function Login() {
   }
 
   return (
-    <main className="site">
+    <>
+      <SiteHeader />
+      <main className="site">
       <div className="panel auth">
         <h1>Sign in to play</h1>
         <p className="muted">Your company is saved to your account, so you can continue on any device.</p>
@@ -49,5 +52,6 @@ export default function Login() {
         </p>
       </div>
     </main>
+      </>
   );
 }

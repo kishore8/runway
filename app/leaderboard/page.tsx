@@ -1,3 +1,4 @@
+import SiteHeader from '@/app/site-header';
 import Link from 'next/link';
 import { userClient } from '@/lib/supabase/server';
 import { PACKS, money as pmoney } from '@/lib/engine/countries';
@@ -33,7 +34,9 @@ export default async function Leaderboard() {
   const { data: cos } = await sb.from('company_ranks').select('display_name,company,country,city,sector,value,listed,generation').eq('season', sid).order('value', { ascending: false }).limit(25);
   const live = cos || [];
   return (
-    <main className="site">
+    <>
+      <SiteHeader />
+      <main className="site">
       <h1>Hall of fame</h1>
       <p className="muted">Ranked by the value of the founder&apos;s stake at the end, then by peak ARR.</p>
       {rows.length === 0 ? (
@@ -114,5 +117,6 @@ export default async function Leaderboard() {
         </Link>
       </p>
     </main>
+      </>
   );
 }

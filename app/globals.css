@@ -1023,3 +1023,82 @@ body.stage .shell.ph-intro #below{background:rgba(10,12,15,.96);border:1px solid
 .pill{background:var(--glass)!important;border:1px solid var(--line)!important;border-radius:4px!important;color:var(--ink2)!important;font:500 12px var(--fm)!important;box-shadow:none!important;text-shadow:none!important;backdrop-filter:none}
 .pill.gold{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important;font:600 13px var(--fb)!important}
 .coach{border-radius:4px!important}
+/* site header (pages outside the game) */
+.site-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;padding:12px max(4vw,16px);background:rgba(10,12,15,.88);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.site-logo{font:600 16px var(--fd);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:10px;margin-right:auto}
+.site-logo::before{content:'';width:8px;height:14px;border-radius:1px;background:var(--acc)}
+.site-nav{display:flex;align-items:center;gap:18px}
+.site-nav a:not(.btn){color:var(--ink2);text-decoration:none;font:500 14px var(--fb)}
+.site-nav a:not(.btn):hover{color:#fff}
+.site-nav .btn{text-decoration:none}
+/* page rhythm */
+.site{max-width:1040px;padding:clamp(28px,5vw,64px) max(4vw,16px) 64px}
+.site>h1{font-size:clamp(32px,4vw,44px);letter-spacing:-.03em;margin-bottom:8px}
+.site>h2{font-size:24px;margin-top:48px!important;margin-bottom:6px}
+.site>h3{font-size:17px;margin:28px 0 6px}
+.site>p{max-width:68ch;color:var(--ink2)}
+.site>p.muted{color:var(--mut);margin:0 0 16px}
+.site>.btn,.site>p>.btn{margin-top:20px;text-decoration:none}
+.site .scroll{border:1px solid var(--line);border-radius:6px;background:var(--panel);margin-top:12px}
+table.hof{margin:0;font-size:14px}
+.hof th{font:500 12px var(--fb);color:var(--mut);padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.hof td{padding:12px 14px;border-bottom:1px solid var(--line)}
+.hof tr:last-child td{border-bottom:0}
+.auth{margin:10vh auto;padding:32px;gap:14px}
+.auth h1{font-size:30px;letter-spacing:-.025em}
+/* landing closer */
+.lp-end{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:8px!important;box-shadow:none!important;color:var(--ink)!important}
+.lp-end h2{color:var(--ink)!important}
+.lp-end::after,.lp-end::before{display:none!important}
+.lp-phone{border-radius:40px}
+.lp-screen{border-radius:30px}
+.lp-coins li{padding:18px 12px}
+.lp-coins b{font:600 15px var(--fb);margin-top:10px}
+.lp-coins li>span:last-child{color:var(--mut);font-size:13px}
+.foot{border-top:1px solid var(--line);color:var(--mut);font-size:13px}
+.btn.sm,.site-nav .btn{display:inline-flex;align-items:center;justify-content:center}
+.lp a.btn,.lp .btn{display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:820px){.lp-plane{display:none!important}.lp-strip{padding-bottom:8px}}
+@media(max-width:560px){.lp-coins{grid-template-columns:repeat(2,minmax(0,1fr))!important}.site-nav{gap:12px}}
+body.stage .ph-intro .hud{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none}
+.in-notif{flex:1 1 auto;max-width:420px;min-width:0}
+@media(max-width:900px){.in-notif{max-width:none}}
+.toast{background:var(--panel2)!important;border:1px solid var(--line2)!important;border-radius:6px!important;font:500 14px var(--fb)!important;color:var(--ink)!important;box-shadow:0 16px 40px rgba(0,0,0,.55)!important}
+.bar,.bbtns{color:var(--ink)}
+/* kill leftover gradient-filled text and glows */
+h1,h2,h3,.bar .logo,.lil{background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;-webkit-text-fill-color:currentColor!important}
+.meter i,.prog i{box-shadow:none!important}
+body.stage .sh .muted{color:var(--mut)}
+/* modal chrome */
+.sheet{padding:28px}
+.xclose{width:36px;height:36px;border-radius:4px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink2);font-size:20px;margin:-10px -10px 0 12px}
+.xclose:hover{color:#fff;border-color:#4a5462}
+.sheet h2{font-size:24px;margin-bottom:6px}
+.sheet h3{font-size:16px;margin:20px 0 8px}
+/* tabs */
+.ctab{background:transparent!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;color:var(--mut)!important;font:500 14px var(--fb)!important;padding:8px 4px!important;min-height:36px;margin-right:14px}
+.ctab:hover{color:var(--ink)!important}
+.ctab.on{color:var(--ink)!important;border-bottom-color:var(--acc)!important}
+/* KPI tiles */
+.kpi{background:var(--panel2)!important;border:1px solid var(--line)!important;border-radius:6px!important;padding:12px 14px}
+.kpi b{font:500 20px var(--fm)!important}
+.kpi.good b,.kpi.run.ok b{color:var(--up)}.kpi.bad b,.kpi.run.due b{color:var(--dn)}.kpi.run.pend b{color:var(--warn)}
+/* playbook and badges */
+.alb{background:var(--panel2);border:1px dashed var(--line2);border-radius:6px;color:var(--ink)}
+.alb b{color:var(--ink)}.albi{color:var(--ink2)}
+.badge{border-radius:6px;border:1px dashed var(--line2)}
+.badge.got{background:rgba(61,139,255,.08);border:1px solid var(--acc)}
+/* character cameo bubble */
+#cameo .cm{background:var(--panel2);color:var(--ink);border:1px solid var(--line2);border-radius:6px;box-shadow:0 16px 40px rgba(0,0,0,.55)}
+#cameo .cm b{color:var(--ink)}#cameo p{color:var(--ink2)}#cameo .muted{color:var(--mut)}
+#cameo .cmf{border:2px solid var(--acc);border-radius:6px}
+/* due items */
+.citem.due{background:rgba(255,90,95,.06)!important;border-color:rgba(255,90,95,.45)!important;border-left:3px solid var(--dn)!important}
+.citem.due span{background:rgba(255,90,95,.12);color:var(--dn)}
+.citem span{font:500 12px var(--fb);border-radius:3px}
+/* stat tiles */
+.stat2>div{background:var(--panel2)!important;border:1px solid var(--line);border-radius:6px!important}
+.stat2 b{font:500 18px var(--fm)}
+/* speed toggle and boost */
+.speed .btn{min-width:36px;font-family:var(--fm)}
+.finmini{background:var(--panel2)!important;border:1px solid var(--line);border-radius:6px!important}

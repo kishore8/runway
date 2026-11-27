@@ -610,14 +610,14 @@ function leagueHTML(){const c=vcity(),l=LEAGUE&&LEAGUE.city===c?LEAGUE.rows:null
 
 /* ---------- daily reset timer and share card ---------- */
 function resetIn(){const IST=5.5*3600e3,n=Date.now()+skew,next=Math.floor((n+IST)/864e5+1)*864e5-IST,ms=Math.max(0,next-n),h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);return h?`${h}h ${m}m`:`${m}m`}
-async function shareCard(){try{const w=1080,h=1350,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d'),th=CTHF(S.city||CT0()),acc=th.acc||'#ffc928';
+async function shareCard(){try{const w=1080,h=1350,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d'),th=CTHF(S.city||CT0()),acc=th.acc||'#3d8bff';
  const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#14233a');gr.addColorStop(1,'#0b1424');g.fillStyle=gr;g.fillRect(0,0,w,h);
- g.fillStyle=acc;g.fillRect(0,0,w,18);g.fillStyle='#ffc928';g.font="64px 'IBM Plex Sans',Impact,sans-serif";g.fillText('RUNWAY',70,130);g.fillStyle='#9fb3c8';g.font='30px system-ui,sans-serif';g.fillText(`${/^[AEIOU]/.test(countryInfo(S).adj)?'An':'A'} ${countryInfo(S).adj} startup story`,70,176);
+ g.fillStyle=acc;g.fillRect(0,0,w,18);g.fillStyle='#ffffff';g.font="64px 'IBM Plex Sans',Impact,sans-serif";g.fillText('RUNWAY',70,130);g.fillStyle='#9fb3c8';g.font='30px system-ui,sans-serif';g.fillText(`${/^[AEIOU]/.test(countryInfo(S).adj)?'An':'A'} ${countryInfo(S).adj} startup story`,70,176);
  g.fillStyle='#ffffff';g.font="92px 'IBM Plex Sans',Impact,sans-serif";const co=S.co||'My startup';g.fillText(co.length>16?co.slice(0,15)+'…':co,70,330);
  g.fillStyle=acc;g.font='bold 38px system-ui,sans-serif';g.fillText(`${sec().name} · ${S.city}`,70,392);
  const rows=[['Customers',fmt(S.users)],['Annual revenue',money(arr())],['Team',String(S.team||0)],['Valuation',S.val?money(S.val):'Not raised yet'],['Cities',String((S.cities||[]).length||1)],['Founded',dstr(0)]];
  rows.forEach((r,i)=>{const x=70+(i%2)*470,y=500+Math.floor(i/2)*190;g.fillStyle='rgba(255,255,255,.07)';g.beginPath();g.roundRect(x,y,430,150,22);g.fill();g.fillStyle='#9fb3c8';g.font='28px system-ui,sans-serif';g.fillText(r[0],x+28,y+50);g.fillStyle='#fff';g.font="56px 'IBM Plex Sans',Impact,sans-serif";g.fillText(r[1],x+28,y+116)});
- const chp=chapter();g.fillStyle='#ffc928';g.font='bold 34px system-ui,sans-serif';g.fillText(chp?`Chapter ${(S.ch||0)+1}: ${chp.title}`:'',70,1130);
+ const chp=chapter();g.fillStyle='#3d8bff';g.font='bold 34px system-ui,sans-serif';g.fillText(chp?`Chapter ${(S.ch||0)+1}: ${chp.title}`:'',70,1130);
  g.fillStyle='#9fb3c8';g.font='28px system-ui,sans-serif';g.fillText(`${S.name||'Founder'} built this from a pink slip. Can you?`,70,1200);g.fillText(location.origin.replace(/^https?:\/\//,''),70,1260);
  const blob=await new Promise(r=>cv.toBlob(r,'image/png')),f=new File([blob],'my-runway-company.png',{type:'image/png'});
  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'My company on Runway',text:`${co} has ${fmt(S.users)} customers on Runway. Can you beat it?`});return}
@@ -707,7 +707,7 @@ ${countryInfo(S).id==='in'?`  <dt>iSAFE and CCPS</dt><dd>Indian angels often use
   <dt>Foreign money</dt><dd>Under FEMA, shares issued to foreign investors must be priced at or above fair value, backed by a valuation report, and reported to the RBI on Form FC-GPR within 30 days of allotment.</dd>
   <dt>Startup India Seed Fund</dt><dd>A government scheme for DPIIT-recognised startups, given through incubators as grants, convertible debentures or debt.</dd>`:`<dt>SAFE and convertible notes</dt><dd>Early angels often invest through a SAFE or a convertible note: money now, turned into shares at the next priced round, usually at a discount or capped valuation.</dd>`}</dl><p class="muted">${DISC}</p></details>
   <button class="btn alt" style="margin-top:10px" data-act="close">Close</button>`}
-function donut(parts){let a=0;const C=2*Math.PI*40,cols=['#ffc21a','#4f8ff7','#3fbf8f','#ff7ac0','#e8504a','#a78bfa','#f59e0b','#22d3ee','#94a3b8'];
+function donut(parts){let a=0;const C=2*Math.PI*40,cols=['#3d8bff','#22d3ee','#8b7bff','#2fd17b','#f5b83d','#ff7a9a','#94a3b8','#5eead4','#64748b'];
  return `<svg viewBox="0 0 100 100" class="donut" role="img" aria-label="Cap table chart">${parts.map((p,i)=>{const len=C*p.p/100,el=`<circle r="40" cx="50" cy="50" fill="none" stroke="${cols[i%cols.length]}" stroke-width="16" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-a}" transform="rotate(-90 50 50)"/>`;a+=len;return el}).join('')}<text x="50" y="47" text-anchor="middle" font-size="9" fill="currentColor">You own</text><text x="50" y="60" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">${S.own}%</text></svg>
   <div class="legend">${parts.map((p,i)=>`<span><i style="background:${cols[i%cols.length]}"></i>${esc(p.n)} · ${p.p.toFixed(1)}%</span>`).join('')}</div>`}
 function capHTML(){const cap=S.cap||[{n:'You',p:S.own,kind:'founder'},...(S.own<100?[{n:'Others',p:100-S.own,kind:'common'}]:[])],parts=cap.filter(x=>x.p>0);

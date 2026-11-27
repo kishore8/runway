@@ -1,3 +1,4 @@
+import SiteHeader from '@/app/site-header';
 import Link from 'next/link';
 
 const STOPS = [
@@ -32,7 +33,9 @@ const DO = [
 
 export default function Home() {
   return (
-    <main className="lp">
+    <>
+      <SiteHeader />
+      <main className="lp">
       <section className="lp-hero">
         <div className="lp-copy">
           <h1>
@@ -130,5 +133,6 @@ export default function Home() {
         <Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link>
       </footer>
     </main>
+      </>
   );
 }
