@@ -151,7 +151,7 @@ const SIGNS={
  edu:{sales:'ADMISSIONS',farm:'SERVERS',wh:'CAMPUS',hub:'HELP',shield:'LEGAL',ai:'AI TUTOR',lab:'STUDIO'},
  property:{sales:'ADVISORS',farm:'LISTINGS',wh:'FIELD',hub:'TENANTS',shield:'TITLES',ai:'PRICING',lab:'PRODUCT'}};
 const SGN=(t,d)=>(SIGNS[ARC()]||{})[t]||d;
-const hsh=i=>{let x=(i*2654435761)>>>0;x^=x>>>13;return x};
+const plotHash=i=>{let x=(i*2654435761)>>>0;x^=x>>>13;return x};
 function scooter(g,x,z,col=0xff7a1a,ry=0){const T=THREE,s=new T.Group();s.add(rbox(.34,.14,.12,col,0,.17,0,.04));s.add(box(.05,.2,.05,0x333,.15,.28,0));s.add(box(.16,.12,.14,0xf2f2f2,-.12,.31,0));wheel(s,.15,0,.06);wheel(s,-.15,0,.06);s.position.set(x,.12,z);s.rotation.y=ry;g.add(s)}
 function crossSign(g,x,y,z,col){g.add(box(.36,.1,.04,col,x,y,z,false));g.add(box(.1,.36,.04,col,x,y,z,false))}
 function chimney(g,x,z,h,y=.12){g.add(cyl(.09,.11,h,0x9a8f80,x,y+h/2,z,10));const st=meshAt(new THREE.SphereGeometry(.13,8,6),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.35}),x,y+h+.15,z,false);st.userData.steam=1;g.add(st)}
@@ -168,7 +168,7 @@ function archBld(g,b,a,dk,l){const T=THREE,ar=ARC(),t=b.t;
   g.add(box(.5,.5,.05,0xd5dbe1,.45,.41,.76));const sg=signBoard(SGN(t,'COLD'),'#3d8bff','#fff',.8,.24);sg.position.set(-.45,.16+h-.15,.76);g.add(sg);return true}
  if(t==='wh'&&ar==='health'){const h=.6+l*.12;g.add(box(1.6,h,1.3,0xffffff,0,.16+h/2,0));g.add(box(1.62,.08,1.32,0x2fd17b,0,.16+h,0));g.add(box(1,.5,.05,0x9fd3ff,0,.41,.66));crossSign(g,0,.16+h+.3,.4,0x2fd17b);g.add(box(.04,.3,.04,0x888,0,.16+h+.1,.4));const sg=signBoard(SGN(t,'PHARMACY'),'#2fd17b','#fff',1,.22);sg.position.set(0,.16+h-.12,.66);g.add(sg);return true}
  if(t==='wh'&&(ar==='software'||ar==='property'||ar==='fintech')){const h=.7+l*.18;g.add(rbox(1.6,h,1.3,new T.MeshStandardMaterial({color:mixc(a,0x9fd3ff,.5),roughness:.1,metalness:.5}),0,.16+h/2,0,.08));for(let k=1;k<Math.round(h/.3);k++)g.add(box(1.64,.03,1.34,0xffffff,0,.16+k*.3,0,false));
-  const c1=mkCar(hsh(b.i)%5);c1.scale.setScalar(.8);c1.position.set(-.5,0,1.1);g.add(c1);const sg=signBoard(SGN(t,'OPS'),dk,'#fff',.8,.22);sg.position.set(.3,.4,.66);g.add(sg);return true}
+  const c1=mkCar(plotHash(b.i)%5);c1.scale.setScalar(.8);c1.position.set(-.5,0,1.1);g.add(c1);const sg=signBoard(SGN(t,'OPS'),dk,'#fff',.8,.22);sg.position.set(.3,.4,.66);g.add(sg);return true}
  if(t==='wh'&&ar==='edu'){const h=.55+l*.12;g.add(box(1.7,h,1.2,0xf2dfa8,0,.16+h/2,0));hip(g,1.8,1.3,.16+h,.4,0x3d8bff);for(let k=0;k<4;k++)g.add(box(.25,.3,.04,0x9fd3ff,-.6+k*.4,.16+h*.6,.61,false));flag(g,.75,.16+h+.3,.5);const sg=signBoard(SGN(t,'CAMPUS'),dk,'#fff',.8,.22);sg.position.set(0,.3,.62);g.add(sg);return true}
  if(t==='hub'&&ar==='health'){const h=.8+l*.2;g.add(box(1.6,h,1.3,0xffffff,0,.16+h/2,0));g.add(box(1.62,.1,1.32,0xe8504a,0,.16+h,0));g.add(box(.6,.55,.05,0x9fd3ff,0,.43,.66));crossSign(g,.5,.16+h-.25,.67,0xe8504a);const amb=new T.Group();amb.add(rbox(.6,.32,.3,0xffffff,0,.28,0,.05));amb.add(box(.62,.06,.32,0xe8504a,0,.3,0,false));wheel(amb,.2,.16);wheel(amb,-.2,.16);wheel(amb,.2,-.16);wheel(amb,-.2,-.16);amb.position.set(-.55,0,1.05);g.add(amb);
   const sg=signBoard(SGN(t,'CARE'),'#e8504a','#fff',.7,.22);sg.position.set(-.35,.16+h-.25,.67);g.add(sg);return true}
@@ -182,7 +182,7 @@ function archBld(g,b,a,dk,l){const T=THREE,ar=ARC(),t=b.t;
  if(t==='lab'&&ar==='hardware'){const h=.6+l*.2;g.add(box(1.7,h,1.4,0xcfd5db,0,.12+h/2,0));const dish=meshAt(new T.SphereGeometry(.35,16,8,0,Math.PI*2,0,Math.PI/3),mat(0xffffff),.4,.12+h+.35,-.2);dish.rotation.x=-.9;g.add(dish);g.add(box(.05,.3,.05,0x888,.4,.12+h+.15,-.2));g.add(box(1.2,.4,.05,0x9fd3ff,0,.4,.71));const sg=signBoard(SGN(t,'R&D'),dk,'#fff',.6,.22);sg.position.set(-.5,.12+h-.15,.71);g.add(sg);return true}
  return false}
 /* Small things that make two buildings of the same kind look different: planters, solar panels, a bench, an antenna, a parked car. */
-function decor(g,b){const v=hsh(b.i),T=THREE;if(b.t==='hq'||b.t==='cafe')return;const k=v%6;
+function decor(g,b){const v=plotHash(b.i),T=THREE;if(b.t==='hq'||b.t==='cafe')return;const k=v%6;
  if(k===0){for(const x of[-.85,.85]){g.add(box(.22,.16,.22,0x8a5a2b,x,.2,.95));g.add(meshAt(new T.SphereGeometry(.15,8,6),mat(0x3f9a4b),x,.38,.95))}}
  else if(k===1){const p=box(.8,.03,.5,new T.MeshStandardMaterial({color:0x1b2a4a,roughness:.2,metalness:.6}),.55,.12,-.95);p.rotation.x=-.4;g.add(p)}
  else if(k===2){g.add(box(.5,.05,.16,0x8a5a2b,.7,.3,1));g.add(box(.05,.18,.14,0x333,.5,.2,1));g.add(box(.05,.18,.14,0x333,.9,.2,1))}
