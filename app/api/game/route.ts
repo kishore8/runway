@@ -8,6 +8,10 @@ import { aiEnabled } from '@/lib/ai/gm';
 import { founder } from '@/lib/game/endless';
 import { limited, ipOf } from '@/lib/http/rate';
 
+/* Real-time pacing for new games. Defaults to slow (4) only when rewarded ads can speed timers up;
+   without ads, games stay instant so nobody waits with no way to skip. GAME_PACE overrides. */
+const gamePace = () => Number(process.env.GAME_PACE || (['test', 'live', 'demo'].includes(process.env.NEXT_PUBLIC_ADS_MODE || '') ? 4 : 1));
+
 export const dynamic = 'force-dynamic';
 
 /** Load the player's active company, brought up to the present moment. */
@@ -48,7 +52,7 @@ export async function POST(req: Request) {
   const cityIdx = CITIES.indexOf(body.data.city);
   const f = await founder(user.id);
   if (cityIdx >= 6 && f.level < 3) return NextResponse.json({ error: 'reach founder level 3 to start in this city' }, { status: 400 });
-  let { state, events } = newGame({ ...body.data, country, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs });
+  let { state, events } = newGame({ ...body.data, country, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, pace: gamePace() });
   const row = await createGame(user.id, state);
   const streak = await touchDaily(user.id);
   if (streak) {

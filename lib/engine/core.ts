@@ -466,7 +466,11 @@ const cap=()=>5000+sum('farm')*8000+sum('wh')*5000;
 const salG=()=>Math.round(S.team*120000*cityMul('sal')),opsG=()=>Math.round((90000+sec().extra)*cityMul('ops'));
 const burn=()=>salG()+opsG()+lev().budget;
 const cost=(t,l)=>Math.round(B[t].base*2.3**(l-1));
-const upTime=l=>4+l*l*5;
+/* Pacing. New games get S.pace>1: big actions take real time and players come back later.
+   Old saves and tests keep pace 1. */
+const PACE=()=>S.pace||1;
+const upTime=l=>Math.round((4+l*l*5)*(PACE()>1?1+(PACE()-1)*l/2:1));
+const gateMs=()=>PACE()>1?(S.month<=3?30:S.month<=12?90:180)*1000*PACE()/4:0;
 const maxL=(t,c)=>{const br=c!=null&&c!==S.city;return t==='hq'?(br?hqL():6):Math.min(7,cityL(c)+1)};
 const maxN=(t,c)=>t==='hq'?1:cityL(c)+(t==='farm'?1:0);
 const defense=c=>{const br=c!=null&&c!==S.city;return(br?cityL(c)*7:hqL()*10)+sum('shield',c)*14+sum('lab')*3+st('law')*12+st('eng')*2+st('sec')*10};
@@ -598,7 +602,7 @@ function expand(k){const r=M.rv[k];if(S.cash<r.cost)return toast('Not enough cas
  save();render()}
 function buyLand(c,p){const cost=landCost(c,p);if(S.cash<cost){toast('Not enough cash');return 'cash'}S.cash-=cost;(S.land[c]=S.land[c]||[]).push(p);stat('land');log(`Bought a new plot of land in ${c} for ${money(cost)}.`,'good');toast(`New land in ${c}: build on it now`);snd('build');save();render()}
 function hire(r){const R2=ROLES[r],all=st(r)+S.pend.filter(p=>p.r===r).length;if(R2.max&&all>=R2.max)return toast('You already have one');if(heads()+S.pend.length>=seats())return toast('No desks left: upgrade your HQ');
- const c=hireCost(r);if(S.cash<c)return toast('Not enough cash');S.cash-=c;S.pend.push({r,at:S.clock+30});stat('hire');log(`Offer accepted by a ${rn(r).toLowerCase()} (${money(R2.sal)}/month). Serving notice period.`,'good');toast('Offer accepted. They join after their notice period');save();render()}
+ const c=hireCost(r);if(S.cash<c)return toast('Not enough cash');S.cash-=c;S.pend.push({r,at:S.clock+30*PACE()});stat('hire');log(`Offer accepted by a ${rn(r).toLowerCase()} (${money(R2.sal)}/month). Serving notice period.`,'good');toast('Offer accepted. They join after their notice period');save();render()}
 function fire(r){if(!st(r))return;S.staff[r]--;S.morale=clamp(S.morale-6);log(`Let a ${rn(r).toLowerCase()} go. The team is shaken.`,'bad');save();render()}
 function pitchStart(){const g=GOALS[S.goal];if(!g)return;if(mrr()<g.at)return toast(`Investors want ${money(g.at*12)} ARR first`);if(g.hq&&hqL()<g.hq)return toast(`Bankers want HQ level ${g.hq} first`);
  if(S.clock<(S.pcd||0))return toast('Investors are not taking your calls yet');
@@ -701,7 +705,7 @@ function counter(k,v){const f=S.fr,sh=f&&f.sheets[k];if(!sh||sh.countered||sh.go
   else{sh.liq=1;sh.part=0;sh.ratchet='broad';sh.esop=Math.max(5,sh.esop-5);log(`${n} agreed to cleaner terms.`,'good');toast(`${n} agreed to cleaner terms`)}snd('ok')}
  else if(rng()<.3){f.sheets.splice(k,1);const x=f.inv.find(y=>y.id===sh.id);if(x){x.st='pass';x.why='Walked away after your counter'}log(`${n} walked away after your counter.`,'bad');toast(`${n} walked away`);snd('bad')}
  else{toast(`${n} held firm`)}}
-function signSheet(k){const f=S.fr,sh=f&&f.sheets[k];if(!sh||f.dd)return 'bad';f.dd={sheet:sh,at:S.clock+45};
+function signSheet(k){const f=S.fr,sh=f&&f.sheets[k];if(!sh||f.dd)return 'bad';f.dd={sheet:sh,at:S.clock+45*PACE(),len:45*PACE()};
  if(sh.foreign){const c=150000;S.cash-=c;log(`Foreign investment paperwork: a valuation report under FEMA pricing rules (−${money(c)}). After allotting shares, Form FC-GPR goes to the RBI on the FIRMS portal within 30 days.`)}
  log(`Signed the term sheet with ${invN(sh.id)}. Due diligence has started.`,'good');
  M={k:'evout',r:{t:`Due diligence has started with ${invN(sh.id)}. Their lawyers are checking your contracts, filings and cap table${sh.foreign?', and the FEMA paperwork for foreign money':''}. It takes a little while.`,fx:{}}}}
@@ -1579,7 +1583,7 @@ function empireInfo(state){const sv=S;S=state;try{const listed=!!S.listed;return
 
 const ACTIONS={
  choose:a=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder')S.flags.priya=i===0?'cofounder':'declined';return choose(i)},
- next:()=>{if(S.phase!=='garage'||!S.out)return 'not now';return nextMonth()},
+ next:()=>{if(S.phase!=='garage'||!S.out)return 'not now';if(S.gateAt&&(S.ts||0)<S.gateAt&&S.cash>=0&&S.morale>0){toast('The next month is not ready yet');return 'wait'}const r=nextMonth();if(PACE()>1&&S.phase==='garage')S.gateAt=(S.ts||0)+gateMs();return r},
  build:a=>{if(S.phase!=='hq')return 'not now';const i=int(a.i,0,PLOT*S.cities.length-1);if(i==null||S.b.some(b=>b.i===i)||!B[a.t]||a.t==='hq')return 'bad plot';if(blockKind(i)){toast(blockKind(i)==='w'?'That is water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return 'blocked'}if(!plotOpen(i)){toast('Buy this land first');return 'locked'}M={k:'build',i};const nb=S.b.length,r=build(a.t);if(S.b.length>nb)cameo('build');if(M&&M.k==='build')M=null;return r},
  upgrade:a=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null||!S.b.some(b=>b.i===i))return 'bad building';return upgrade(i)},
  venture:a=>startVenture(a),acquire:a=>acquire(a),mergeDiv:a=>mergeDiv(a),rebrand:a=>rebrand(a),spinoff:a=>spinoff(a),divest:a=>divest(a),closeDiv:a=>closeDiv(a),investDiv:a=>investDiv(a),hostile:a=>hostile(a),mergeEq:a=>mergeEq(a),
@@ -1680,13 +1684,13 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 
 export type GameState=any;
 export type GameEvent={t:string;[k:string]:any};
-export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string};
+export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string;pace?:number};
 
 /** Start a new company. */
 export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  const sc=SECTORS.find(x=>x.id===o.sector)||SECTORS[0],lvl=Math.max(1,Math.min(8,Math.floor(o.lvl||1)));applyPack(PACKS[o.country]?o.country:'in');S.country=CTRY;const city=CITIES.slice(0,lvl>=3?CITIES.length:6).includes(o.city)?o.city:CITIES[0];
  const yr=Math.min(CUR_Y,Math.max(2017,Math.floor(o.year)||CUR_Y));
- Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:yr===CUR_Y?CUR_M:0,aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0))});
+ Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:yr===CUR_Y?CUR_M:0,aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});
  if(lvl>=2)S.cash+=500000;if(lvl>=6)S.cash+=1500000;if(lvl>=4)S.hype=clamp(S.hype+15);
  S.q=[...(G.some(c=>c.id==='s_'+sc.id)?['s_'+sc.id]:[]),...G.filter(c=>c.city===city&&!c.need).slice(0,1).map(c=>c.id)];S.hist=[mrr()];S.fin.cur.start=S.cash;
  log(`${today()}: ${S.name} starts ${S.co} (${sc.name.toLowerCase()}) in ${city} with ${money(S.cash)} in the bank.${S.runs?` Founder level ${lvl}: this is company number ${S.runs+1}.`:''}`);
@@ -1733,6 +1737,11 @@ export function setContext(state:GameState,ctx:{mkt?:{same:number;city:number};p
  if(ctx.pl)S.pl={runs:Math.max(0,Math.floor(ctx.pl.runs||0)),best:ctx.pl.best?str(ctx.pl.best,20):null,streak:Math.max(0,Math.floor(ctx.pl.streak||0))};const ts=S.ts;const r=finish(now);S.ts=ts;return r}
 
 /** A rewarded boost: the campus runs forward by `secs` seconds in one go, with no raids or events. */
+/** Rewarded ad: speeds up everything that is waiting (garage month, builds, hires, due diligence) by `secs`. */
+export function grantSkip(state:GameState,secs:number,now:number){bind(clone(state));advanceNow(now,'live');let n=0;
+ if(S.phase==='garage'&&S.gateAt&&S.gateAt>(S.ts||0)){S.gateAt=Math.max(S.ts||0,S.gateAt-secs*1000);n++}
+ if(S.phase==='hq'){(S.b||[]).forEach(b=>{if(b.up&&b.up>S.clock){b.up=Math.max(S.clock+1,b.up-secs);n++}});(S.pend||[]).forEach(p=>{if(p.at>S.clock){p.at=Math.max(S.clock+1,p.at-secs);n++}});if(S.fr&&S.fr.dd&&S.fr.dd.at>S.clock){S.fr.dd.at=Math.max(S.clock+1,S.fr.dd.at-secs);n++}}
+ if(!n)return{...finish(now),error:'nothing to speed up'};log('You watched an ad: everything waiting moved forward.','good');return finish(now)}
 export function grantBoost(state:GameState,secs:number,now:number){bind(clone(state));if(S.phase!=='hq')return{...finish(now),error:'campus only'};
  const c0=S.cash;let dt=Math.max(0,Math.min(600,secs));QUIET=true;while(dt>0){const d=Math.min(1,dt);tick(d,'offline');dt-=d}QUIET=false;
  const dc=Math.round(S.cash-c0);log(`Investor-day boost: ${Math.round(secs/60)} minutes of progress instantly (+${money(dc)}).`,'good');toast(`Boost: +${money(dc)}`);snd('coin');return finish(now)}

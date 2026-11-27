@@ -3,6 +3,8 @@ import './globals.css';
 
 // The public address (runwaygame.app). Link previews, the sitemap and sign-in redirects are built from it.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://runwaygame.app';
+// Google AdSense account id (ca-pub-…). Adds the site-ownership tag AdSense asks for during review.
+const ADSENSE = (process.env.NEXT_PUBLIC_ADSENSE_CLIENT || '').trim();
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -12,6 +14,7 @@ export const metadata: Metadata = {
     'Laid off on Monday, founder by Friday. Build a startup in India, the US, the UK, Singapore, the UAE or Nigeria, from a home office to a stock market listing, and learn the real registrations, taxes and fundraising along the way.',
   openGraph: { title: 'Runway', description: 'Laid off on Monday. Founder by Friday. How long is your runway? A 3D startup story game.', url: '/', siteName: 'Runway', type: 'website' },
   twitter: { card: 'summary_large_image', title: 'Runway', description: 'Laid off on Monday. Founder by Friday. A 3D startup story game.' },
+  ...(ADSENSE ? { other: { 'google-adsense-account': ADSENSE } } : {}),
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0a0c0f' };

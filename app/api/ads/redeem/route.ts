@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, forClient } from '@/lib/game/store';
 import { redeemTicket, CONFIG } from '@/lib/game/liveops';
-import { grantBoost } from '@/lib/engine/core';
+import { grantBoost, grantSkip } from '@/lib/engine/core';
 import { limited, ipOf } from '@/lib/http/rate';
 
 export const dynamic = 'force-dynamic';
@@ -18,14 +18,14 @@ export async function POST(req: Request) {
   if (!body.success) return NextResponse.json({ error: 'bad ticket' }, { status: 400 });
   const r = await redeemTicket(user.id, body.data.ticket);
   if (r.error || !r.kind) return NextResponse.json({ error: r.error }, { status: 400 });
-  if (r.kind !== 'boost') return NextResponse.json({ ok: true, kind: r.kind });
+  if (r.kind !== 'boost' && r.kind !== 'skip') return NextResponse.json({ ok: true, kind: r.kind });
 
   const row = await loadActive(user.id);
   if (!row) return NextResponse.json({ error: 'no active company' }, { status: 404 });
   const now = Date.now();
-  const b = grantBoost(row.state, CONFIG.boostSeconds, now);
+  const b = r.kind === 'skip' ? grantSkip(row.state, CONFIG.skipSeconds, now) : grantBoost(row.state, CONFIG.boostSeconds, now);
   if ('error' in b && b.error) return NextResponse.json({ error: b.error }, { status: 400 });
   if (!(await saveGame(row, b.state))) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
-  await logAction(row, 'adBoost', { ticket: body.data.ticket });
+  await logAction(row, r.kind === 'skip' ? 'adSkip' : 'adBoost', { ticket: body.data.ticket });
   return NextResponse.json({ ok: true, kind: r.kind, state: forClient(b.state), events: b.events });
 }
