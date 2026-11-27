@@ -753,22 +753,31 @@ function landHTML(){const c=LM.c,p=LM.p,cost=landCost(c,p),n=Array.from({length:
 const founderLvl=()=>ME&&ME.founder?ME.founder.level:1;
 function founderHTML(){const f=ME&&ME.founder;if(!f)return '';
  return `<div class="story"><b class="lil" style="font-size:18px">Founder level ${f.level}${f.runs?` · ${f.runs} compan${f.runs===1?'y':'ies'} so far`:''}</b><p>${f.runs?'Every company you finish earns reputation, and your next one starts stronger.':'Finish a company (any ending) to earn reputation. Higher levels start with more money, more hype and more cities.'}${f.next?` ${f.next-f.rep} reputation to level ${f.level+1}.`:''}</p><div class="fx">${f.perks.map(p=>`<span class="${p.on?'':'neg'}" title="${esc(p.d)}">${p.on?'✓':'Lv '+p.lvl}: ${esc(p.n)}</span>`).join('')}</div></div>`}
+const ICO={qcom:'🛵',upi:'💳',saas:'🧾',edtech:'📚',food:'🍱',razor:'🪒',chips:'🥔',skincare:'🧴',coffee:'☕',shoes:'👟',health:'🩺',ev:'🛴',aiapp:'🤖',fintech:'💳',cyber:'🛡️',bev:'🥤',pet:'🐶',solar:'☀️',climate:'🌱',prop:'🏠',active:'🏋️',regtech:'📋',logistics:'📦',altprotein:'🌿',bnpl:'🛍️',scent:'🌹',modest:'👗',dates:'🌴',remit:'💸',mobility:'🏍️',b2b:'🏪',agri:'🌾',fashion:'👗'};
+const SYM={in:'₹',us:'$',uk:'£',sg:'S$',ae:'AED',ng:'₦'};
+const icoOf=i=>ICO[i.id]||ICO[i.base]||'💡';
+function pitchHTML(sc){return `<div class="pk-ico" aria-hidden="true">${icoOf(sc)}</div><div class="pk-body"><b class="lil">${esc(sc.name)}</b> <span class="tag">${esc(sc.tag)}</span><p class="pk-pitch">${esc(sc.pitch)}. <span class="muted">Like ${esc(sc.like)}.</span></p><p class="pk-story" id="storyt">${esc(sc.story)}</p></div>`}
 function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].id;const ci=countryInfo(S),sc=SECTORS.find(x=>x.id===sel),yrs=[];for(let y=CUR_Y;y>=2017;y--)yrs.push(y);
- const h=`<div class="panel"><div class="ctybar" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><label for="cty" style="font-weight:700">Where are you building?</label><select id="cty" style="font-size:16px;padding:6px 10px">@@CTYOPTS@@</select></div><p style="font-size:17px;margin-top:0">9:02 am: a 15-minute invite called "Quick sync". By 9:17 your badge stops working. Six years at a fintech, gone in one video call. You have ₹10 lakh from severance and savings, a laptop, and one idea you can't stop thinking about.</p>
-  <p class="muted">Grow month by month to <b>₹1 crore ARR</b>, then build your campus, hire a team, raise Seed to Series C, expand city by city and list on the NSE and BSE. The <b>Founder's Playbook</b> teaches the real registrations (${['dsc','incorp','gst','tm','epf'].map(id=>esc(RG(id).name.replace(/ \(.*\)$/,''))).join(', ')} and more) along the way.</p>
-  <h2 style="margin-top:14px">What will you start?</h2>
-  ${GROUPS.map(([g,t])=>`<h3 style="margin-top:12px">${t}</h3><div class="ideas">${SECTORS.filter(i=>i.grp===g&&!i.hidden).map(i=>`<button class="idea" data-act="idea" data-v="${i.id}" aria-pressed="${sel===i.id}"><b>${i.name}</b><span class="like">Like ${i.like}</span>${i.pitch}<div class="muted">${i.tag}</div></button>`).join('')}</div>`).join('')}
-  <div class="story" id="story"><b class="lil" style="font-size:18px">Your backstory</b><p id="storyt">${esc(sc.story)}</p></div>
+ const L=founderLvl(),start=1e6+(L>=2?5e5:0)+(L>=6?15e5:0);
+ const h=`<div class="panel in-panel">
+  <div class="in-hook"><div class="in-note"><b>🔒 Badge access revoked</b><span>Monday, 9:17 am. Six years, gone in one video call.</span></div>
+   <div class="in-stats"><div><span class="in-c">💰</span><b>${money(start)}</b><small>severance</small></div><div><span class="in-c">🎯</span><b>${money(1e7)}</b><small>first goal, yearly revenue</small></div><div><span class="in-c">🔔</span><b>${esc(ci.exchange||'NSE and BSE')}</b><small>where it ends, or begins</small></div></div></div>
+  <h2 class="in-h">Where are you building?</h2>
+  <div class="in-ctys" role="radiogroup" aria-label="Country">@@CTYOPTS@@</div>
+  <h2 class="in-h">What will you start?</h2>
+  ${GROUPS.map(([g,t])=>`<h3 class="in-g">${t}</h3><div class="ideas in-ideas">${SECTORS.filter(i=>i.grp===g&&!i.hidden).map(i=>`<button class="idea" data-act="idea" data-v="${i.id}" aria-pressed="${sel===i.id}"><span class="in-ico" aria-hidden="true">${icoOf(i)}</span><b>${esc(i.name)}</b></button>`).join('')}</div>`).join('')}
+  <div class="in-pitch" id="pitch">${pitchHTML(sc)}</div>
+  <h2 class="in-h">Who are you?</h2>
   <div class="form3"><div><label for="nm">Your name</label><input id="nm" type="text" maxlength="20" placeholder="${esc(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun')}"></div>
   <div><label for="co">Company name</label><input id="co" type="text" maxlength="24" placeholder="${esc(sc.co)}"></div>
-  <div><label for="ct">Home city</label><select id="ct">${CITIES.map((c,i)=>`<option ${i>=6&&founderLvl()<3?'disabled':''}>${c}${i>=6&&founderLvl()<3?' (founder level 3)':''}</option>`).join('')}</select></div>
-  <div><label for="yr">Founding year</label><select id="yr">${yrs.map(y=>`<option value="${y}">${y}${y===CUR_Y?' (today)':''}</option>`).join('')}</select></div></div>
+  <div><label for="ct">Home city</label><select id="ct">${CITIES.map((c,i)=>`<option ${i>=6&&L<3?'disabled':''}>${c}${i>=6&&L<3?' (founder level 3)':''}</option>`).join('')}</select></div>
+  <div><label for="yr">Founding year</label><select id="yr">${yrs.map(y=>`<option value="${y}">${y}${y===CUR_Y?' (today)':''}</option>`).join('')}</select><small class="muted">Earlier years replay real events</small></div></div>
   <div class="story" id="cityinfo"></div>
   <div id="founderbox"></div>
-  <p class="muted">Start in an earlier year to live through real events like ${ERAS.map(e=>`${esc(e.title.toLowerCase())} (${e.y})`).join(', ')}. The Playbook always uses today's rules.</p>
   <div id="aiopt"></div>
-  <div class="row" style="margin-top:14px"><button class="btn" data-act="start">Start from day one</button><button class="btn alt" data-act="demo">Skip to the 3D campus</button></div></div>
-  <div class="panel" id="hof" style="margin-top:16px"></div>`;return h.replace('@@CTYOPTS@@','<!--nolt-->'+COUNTRY_LIST.map(c=>`<option value="${c.id}" ${c.id===CTY?'selected':''}>${c.flag} ${c.name}</option>`).join('')+'<!--/nolt-->')}
+  <div class="row in-go"><button class="btn" data-act="start">Start from day one</button><button class="btn alt" data-act="demo">Skip to the 3D campus</button></div></div>
+  <div class="panel" id="hof" style="margin-top:16px"></div>`;
+ return h.replace('@@CTYOPTS@@','<!--nolt-->'+COUNTRY_LIST.map(c=>`<button class="in-cty" data-act="ctyPick" data-v="${c.id}" role="radio" aria-checked="${c.id===CTY}"><span class="in-sym">${SYM[c.id]||'¤'}</span><span>${c.flag} ${c.name}</span></button>`).join('')+'<!--/nolt-->')}
 // Full-screen stage: measure the floating pieces and publish their sizes as CSS variables,
 // so the HUD, coach button and panels stack without covering each other at any screen size.
 function layoutStage(){const de=document.documentElement.style,h=(q)=>{const e=$(q);if(!e||getComputedStyle(e).display==='none')return 0;return Math.round(e.getBoundingClientRect().height)};
@@ -994,7 +1003,8 @@ async function myMove(inputId){const inp=$('#'+inputId),txt=(inp&&inp.value||'')
 /* ---------- actions ---------- */
 const SERVER_INFO=['unlock','goal','evout','pitchfail','dd','daily','qres','attack','city','scene','listed','raided','deck'];
 const A={
- idea:v=>{sel=v;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));const co=$('#co');if(co)co.placeholder=sc.co;const t=$('#storyt');if(t)t.textContent=sc.story},
+ idea:v=>{sel=v;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));const co=$('#co');if(co)co.placeholder=sc.co;const p=$('#pitch');if(p){p.innerHTML=LH(pitchHTML(sc));p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}},
+ ctyPick:v=>{if(v===CTY)return;const nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())},
  start:()=>startGame(false),demo:()=>startGame(true),
  choose:v=>send({type:'choose',i:+v}),next:()=>{months++;if(months%4===0)interstitial('next-month');send({type:'next'})},
  tile:v=>{const i=+v,b=S.b.find(x=>x.i===i);LM=b?{k:'bld',i}:{k:'build',i};renderModal()},
