@@ -60,15 +60,15 @@ export default function Home() {
             </div>
             <div className="lp-date" aria-hidden="true">Monday</div>
             <div className="lp-note n1" aria-hidden="true">
-              <b>📅 Quick sync</b>
+              <b>Quick sync</b>
               <span>HR invited you · 15 min</span>
             </div>
             <div className="lp-note n2" aria-hidden="true">
-              <b>🔒 Badge access revoked</b>
+              <b>Badge access revoked</b>
               <span>Building security</span>
             </div>
             <div className="lp-note n3" aria-hidden="true">
-              <b>💡 Start your company?</b>
+              <b>Start your company?</b>
               <span>You have your severance and a laptop</span>
             </div>
           </div>
