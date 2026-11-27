@@ -106,7 +106,7 @@
    - Supabase → Auth → URL Configuration: Site URL `https://runwaygame.app`, and Redirect URLs `https://runwaygame.app/**` (plus `http://localhost:3000/**` while you develop).
 3. **Turn off email sign-in** in Supabase → Auth → Providers → Email, so the old email-link route cannot be used directly.
 4. **Supabase Pro ($25/month)** before real players: free projects pause after a week with no traffic, and have no daily backups and a 500 MB database.
-5. **Rotate the service role key** (it was pasted in Terminal during setup) and update Vercel.
+5. ~~Rotate the service role key~~ — done 27 Nov 2026: separate secret keys for production (`prodnov27`, Vercel only) and local development (`localdev`); the old `default` key is deleted and the legacy JWT keys are disabled.
 6. **Error monitoring:** add Sentry (free tier) or at least turn on Vercel log drains, so you hear about crashes before players do.
 7. **Same region for app and database:** Vercel runs in `hnd1` (Tokyo). If Supabase is in Mumbai, switch Vercel to `bom1` in `vercel.json`; every request makes several database calls.
 8. **Privacy policy:** it mentions India's DPDP Act only. Players in the UK need UK GDPR wording, and US players in California need CCPA wording. Have someone review it before you open other countries.
