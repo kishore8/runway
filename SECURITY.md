@@ -66,7 +66,7 @@
    - Supabase: Project Settings → API keys.
    - Update `.env.local` and the Vercel environment variables with the new key.
 5. **Database → Extensions:** turn on `pg_cron`, then schedule the clean-up jobs shown in migrations 003 and 004.
-6. **Database:** run `004_security.sql` and `006_hide_game_state.sql`. (Already done on the current project on 26 Nov 2026.)
+6. **Database:** run `004_security.sql` and `006_hide_game_state.sql`. (004 done 26 Nov 2026; 006 done 27 Nov 2026.)
 
 ### Vercel
 - Set the environment variables listed in the README. Use a long random `CRON_SECRET`, for example `openssl rand -hex 32`.
@@ -98,7 +98,7 @@
 - TypeScript compiles with no errors. 66 engine tests pass.
 
 ### Still to do before inviting the public
-1. **Run migration 006** in the Supabase SQL editor.
+1. ~~Run migration 006~~ — done 27 Nov 2026.
 2. **Google sign-in (required before you push, or nobody can sign in):**
    - Google Cloud Console → APIs & Services → OAuth consent screen: app name "Runway", your support email, scopes `email`, `profile`, `openid`. Then **Publish app** so anyone can sign in, not just test users.
    - Credentials → Create credentials → OAuth client ID → Web application. Authorised JavaScript origins: `https://runwaygame.app`, `https://www.runwaygame.app` (and `http://localhost:3000` for testing). Authorised redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`.
