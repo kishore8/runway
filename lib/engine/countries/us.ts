@@ -36,6 +36,7 @@ export const US: Pack = {
   },
   region: { 'Austin': 's', 'Miami': 's', 'Atlanta': 's', 'Nashville': 's', 'Raleigh': 's', 'New York': 'n', 'Boston': 'n', 'Pittsburgh': 'n', 'Chicago': 'e', 'San Francisco': 'w', 'Los Angeles': 'w', 'Seattle': 'w', 'Portland': 'w', 'San Diego': 'w', 'Denver': 'w', 'Salt Lake City': 'w' },
   mother: { s: 'Mom', n: 'Ma', w: 'Mom', e: 'Mama' },
+  father: { s: 'Dad', n: 'Pa', w: 'Dad', e: 'Papa' },
   tax: .21, vat: { def: 7, food: 0, name: 'sales tax', note: 'US sales tax is set by each state and city, often 4–10%, and many states exempt groceries and some services.' },
   exchange: 'NASDAQ', legal: { pvt: 'C-corp', llp: 'LLC' },
   invtype: { angel: 'Angels', vc: 'US VC', govt: 'Government grants', aif: 'Growth fund', foreign: 'Foreign VC' },

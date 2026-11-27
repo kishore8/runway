@@ -35,6 +35,7 @@ export const NG: Pack = {
   },
   region: { 'Lagos': 's', 'Ibadan': 's', 'Abeokuta': 's', 'Ilorin': 's', 'Akure': 's', 'Abuja': 'n', 'Kano': 'n', 'Kaduna': 'n', 'Jos': 'n', 'Enugu': 'w', 'Owerri': 'w', 'Port Harcourt': 'e', 'Benin City': 'e', 'Calabar': 'e', 'Warri': 'e', 'Uyo': 'e' },
   mother: { s: 'Mummy', n: 'Mama', w: 'Mama', e: 'Mama' },
+  father: { s: 'Daddy', n: 'Baba', w: 'Papa', e: 'Papa' },
   tax: .30, vat: { def: 7.5, food: 7.5, name: 'VAT', note: 'Nigeria charges 7.5% VAT on most goods and services. Basic food items are exempt.' },
   exchange: 'the Nigerian Exchange', legal: { pvt: 'Private limited company', llp: 'Business name' },
   invtype: { angel: 'Angels', vc: 'Nigerian VC', govt: 'Government support', aif: 'Pension-backed fund', foreign: 'Foreign VC' },

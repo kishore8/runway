@@ -35,6 +35,7 @@ export const SG: Pack = {
   },
   region: { 'Raffles Place': 's', 'Marina Bay': 's', 'Orchard': 'e', 'one-north': 'e', 'Kallang': 's', 'Jurong': 's', 'Changi': 'n', 'Tampines': 'n', 'Woodlands': 'n', 'Paya Lebar': 'n', 'Novena': 's', 'Bishan': 's', 'Punggol': 'n', 'Sentosa': 'e', 'Toa Payoh': 'w', 'Tuas': 'w' },
   mother: { s: 'Mum', n: 'Mak', w: 'Amma', e: 'Mum' },
+  father: { s: 'Dad', n: 'Bapak', w: 'Appa', e: 'Dad' },
   tax: .17, vat: { def: 9, food: 9, name: 'GST', note: 'Singapore charges 9% GST on most goods and services once you are registered.' },
   exchange: 'SGX', legal: { pvt: 'Pte Ltd', llp: 'LLP' },
   invtype: { angel: 'Angels', vc: 'Singapore VC', govt: 'Government grants', aif: 'Growth fund', foreign: 'Foreign VC' },

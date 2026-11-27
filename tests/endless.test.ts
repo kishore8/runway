@@ -8,7 +8,7 @@ function game(o: any = {}) {
   let s: any = E.newGame({ name: 'Asha Rao', co: 'Jhatpat', city: o.city || 'Mumbai', sector: 'qcom', year: o.year || 2026, seed: 5, now: T0, demo: true, lvl: 3, country: o.country } as any).state;
   let now = T0;
   let hold = false;
-  const settle = (pick = 0) => { for (let k = 0; k < 8 && s.pending && !(hold && s.pending.k === 'succ' && !s.pending.forced); k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : s.pending.k === 'event' ? { type: 'ev', i: pick } : s.pending.k === 'qtr' ? { type: 'guide', i: 1 } : s.pending.k === 'succ' && s.pending.forced ? { type: 'succeed', k: 1 } : { type: 'dismiss' }, now).state; };
+  const settle = (pick = 0) => { for (let k = 0; k < 8 && s.pending && !(hold && s.pending.k === 'succ' && !s.pending.forced); k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : s.pending.k === 'event' ? { type: 'ev', i: s.pending.e.c[pick] && !s.pending.e.c[pick].sell ? pick : s.pending.e.c.findIndex((c: any) => !c.sell) } : s.pending.k === 'qtr' ? { type: 'guide', i: 1 } : s.pending.k === 'succ' && s.pending.forced ? { type: 'succeed', k: 1 } : { type: 'dismiss' }, now).state; };
   const api = {
     get s() { return s; }, set s(v) { s = v; },
     act(a: any) { now += 1000; settle(); s = E.advance(s, now).state; settle(); const r = E.act(s, a, now); s = r.state; return r; },

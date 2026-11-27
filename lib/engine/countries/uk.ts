@@ -36,6 +36,7 @@ export const UK: Pack = {
   },
   region: { 'London': 'e', 'Birmingham': 'e', 'Leicester': 'e', 'Cambridge': 's', 'Oxford': 's', 'Bristol': 's', 'Brighton': 's', 'Manchester': 'n', 'Leeds': 'n', 'Liverpool': 'n', 'Newcastle': 'n', 'Sheffield': 'n', 'Nottingham': 'n', 'Edinburgh': 'w', 'Glasgow': 'w', 'Belfast': 'w', 'Cardiff': 'w' },
   mother: { s: 'Mum', n: 'Mam', w: 'Mum', e: 'Mum' },
+  father: { s: 'Dad', n: 'Da', w: 'Dad', e: 'Dad' },
   tax: .25, vat: { def: 20, food: 20, name: 'VAT', note: 'Most UK sales carry 20% VAT. Basic groceries are zero-rated, and hot takeaway food is not.' },
   exchange: 'London Stock Exchange', legal: { pvt: 'Ltd company', llp: 'LLP' },
   invtype: { angel: 'Angels', vc: 'UK VC', govt: 'Government grants', aif: 'Growth fund', foreign: 'Foreign VC' },

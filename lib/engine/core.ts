@@ -14,6 +14,7 @@ import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indi
 import { MOMENTS } from './moments.ts';
 import { LOCAL } from './countries/local.ts';
 import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT } from './business.ts';
+import { storyArcs, storyEpilogue } from './stories.ts';
 let EV=[],QUIET=false;
 const emit=e=>{if(!QUIET)EV.push(e)};
 const toast=m=>emit({t:'toast',m});
@@ -618,7 +619,8 @@ function evChoose(i){const c=M.e.c[i];if(c.mergeEq){mergeEq({name:c.mergeEq});M=
   if(c.board)S.boardConf=clamp((S.boardConf||0)+c.board,-30,30);if(c.levB)lev().budget=Math.round(lev().budget*c.levB/1000)*1000;
   const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv);
   if(c.loan){(S.loans=S.loans||[]).push({k:c.loan.k,emi:c.loan.emi,share:c.loan.share,left:c.loan.left});S.cash+=c.loan.amt}
-  if(c.bridge){capInit();dilute(.04);S.cap.push({n:'Bridge note (existing investors)',p:4,kind:'common'});syncOwn();S.cash+=c.bridge}}remember(M.e.title,c.l,r.t);log(`${M.e.title}: ${r.t}`,r.luck==='It did not pay off.'?'bad':'');snd(r.luck==='It did not pay off.'?'bad':'ok');M={k:'evout',r,learn:M.e.learn||''};save();render()}
+  if(c.bridge){capInit();dilute(.04);S.cap.push({n:'Bridge note (existing investors)',p:4,kind:'common'});syncOwn();S.cash+=c.bridge}}{const side=[],fr2=r.fr||c.fr,lv2=r.lev||c.lev;if(fr2&&fr2.d)side.push([fr2.d>0?'Investor more interested':'Investor less interested',fr2.d<0]);if(c.board)side.push([c.board>0?'Board confidence up':'Board confidence down',c.board<0]);if(c.loan)side.push([`+${money(c.loan.amt)} loan`,0]);if(c.bridge)side.push([`+${money(c.bridge)} bridge note, 4% dilution`,0]);if(lv2||c.levB)side.push(['Your pricing or marketing plan changed',0]);if(side.length)r={...r,side}}
+ remember(M.e.title,c.l,r.t);log(`${M.e.title}: ${r.t}`,r.luck==='It did not pay off.'?'bad':'');snd(r.luck==='It did not pay off.'?'bad':'ok');M={k:'evout',r,learn:M.e.learn||''};save();render()}
 function build(t){const i=M.i,ci=cityOf(i);if(count(t,ci)>=maxN(t,ci))return toast(ci===S.city?'Upgrade your HQ to build more':`Upgrade your ${ci} office to build more`);if(B[t].need&&hqL()<B[t].need)return toast(`${bname(t)} needs HQ level ${B[t].need}`);const c=cost(t,1);
  if(S.cash<c)return toast('Not enough cash');if(busy()>=S.builders)return toast('All builders are busy');
  S.cash-=c;S.b.push({t,lvl:0,i,s:0,up:S.clock+upTime(1)});stat('build');M=null;save();render()}
@@ -770,7 +772,7 @@ function tickRaise(){const f=S.fr;if(!f||M)return;
   if((x.st==='asked'||x.st==='meeting')&&S.clock>=x.at){const inv=INVD(x.id),s=fitScore(x);
    if(x.st==='asked'){if(rng()*100<s+12){x.st='meeting';x.at=S.clock+25+rnd(20);log(`${inv.n} took a first meeting.`,'good');toast(`${inv.n} wants a meeting`)}else{x.st='pass';x.why=x.warm?'Said it is too early for them':'Never replied';log(`${inv.n}: ${x.why.toLowerCase()}.`)}}
    else if(!x.calls&&rng()<.35){x.calls=1;x.at=S.clock+8;M={k:'event',e:{title:`${inv.n} wants customer calls`,text:'Before their partner meeting, an associate wants to speak to five of your customers this week.',c:[
-     {l:'Line up five happy customers',fx:{morale:-2},fr:{id:x.id,d:12},t:'The calls go well. One customer calls you "indispensable".'},
+     {l:'Line up five happy customers',fx:{morale:-2},fr:{id:x.id,d:12},t:'A week of chasing customers wears the team out, but the calls go well. One customer calls you "indispensable", and the associate takes notes.'},
      {l:'Share your customer list and let them pick',odds:.6,win:{fx:{},fr:{id:x.id,d:20},t:'They pick at random and still hear great things.'},lose:{fx:{},fr:{id:x.id,d:-20},t:'They found the one unhappy customer.'}},
      {l:'Decline: "We protect our customers\' time"',fx:{},fr:{id:x.id,d:-15},t:'They note it. Their enthusiasm cools.'}]}};return}
    else if(rng()*100<s){x.st='partner';M=partnerPitch(x);return}
@@ -936,6 +938,7 @@ const CAST={
  meera:{n:'Meera Iyer',r:'Angel investor',c:'#ff9f1a'},
  kabir:{n:'Kabir Malhotra',r:'Founder, Fatafat',c:'#b8322e'},
  rohan:{n:'Rohan Bhatia',r:'Partner, Neelgiri Capital',c:'#1abc9c'},
+ partner:{n:'Sam',r:'Your partner',c:'#e86fa0'},friend:{n:'Arjun',r:'Your oldest friend',c:'#4fb3a9'},doc:{n:'Dr. Rao',r:'Your doctor',c:'#6c8ebf'},dad:{n:'Appa',r:'Your father',c:'#8a6d4b'},
  rider:{n:'Ramesh',r:'Delivery rider',c:'#f0803c'},intern:{n:'Tanvi',r:'Your intern',c:'#8a6cf0'},journalist:{n:'Farah',r:'Business reporter',c:'#d94f7a'},customer:{n:'A customer',r:'Early user',c:'#2fb5c9'},hr:{n:'Sunita',r:'HR manager',c:'#e8a23a'}};
 const FIRST={qcom:'A hostel in your lane ordered milk and noodles at 1 am. You delivered in 9 minutes.',upi:'Your uncle\'s medical shop took its first payment through your app, and the speaker announced it loudly.',
  saas:'A tiles dealer filed his GST from your software and called to say thank you.',edtech:'A girl from a small town finished your first mock test at 2 am and emailed a question.',
@@ -1010,6 +1013,7 @@ function epilogue(){const f=S.flags||{},L=[];
  else if(f.meera==='mentor')L.push('Meera calls with one line: "Told you."');
  if(f.fd)L.push(S.end==='ipo'||S.end==='acq'?'You repaid Amma\'s FD ten times over. She still says the wedding can wait.':'Amma never once mentions the FD.');
  if(f.vikram==='hired')L.push('Vikram, once your boss, now runs your enterprise sales. He still apologises for that call.');
+ L.push(...storyEpilogue(f,S.end));
  return L}
 
 /* ---------- engine API ---------- */
@@ -1024,8 +1028,8 @@ const REGION={Bengaluru:'s',Chennai:'s',Hyderabad:'s',Kochi:'s',Coimbatore:'s','
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
 function makeCast(){const h0=hash(`${S.name}|${S.co}|${S.city}`),reg=REGION[S.city]||'s',keys=['s','n','w','e'];let k=0;const used={};
  const pick=(g,id)=>{const h=hash(id+h0),r=(h%10<7)?reg:keys[(h>>>4)%4],P=POOL[r],P2=POOL[keys[(h>>>8)%4]];let f=P[g][(h>>>12)%8],n=0;while(used[f]&&n++<20)f=P[g][((h>>>12)+n)%8];used[f]=1;let ln=P2.l[(h>>>16)%8],m=0;while(used['L'+ln]&&m++<8)ln=P2.l[((h>>>16)+m)%8];used['L'+ln]=1;return `${f} ${ln}`};
- return{priya:pick('f','priya'),meera:pick('f','meera'),kabir:pick('m','kabir'),rohan:pick('m','rohan'),vikram:pick('m','vikram'),lakshmi:pick('f','lakshmi').split(' ')[0],amma:(PK?PK.mother:{s:'Amma',n:'Mummy',w:'Aai',e:'Maa'})[reg]||(PK?'Mom':'Amma')}}
-function ensureCast(){if(!S.name)return;if(!S.cast){S.cast=makeCast();return}if(!S.cast.vikram&&S.country&&S.country!=='in')S.cast.vikram=makeCast().vikram}
+ return{priya:pick('f','priya'),meera:pick('f','meera'),kabir:pick('m','kabir'),rohan:pick('m','rohan'),vikram:pick('m','vikram'),lakshmi:pick('f','lakshmi').split(' ')[0],amma:(PK?PK.mother:{s:'Amma',n:'Mummy',w:'Aai',e:'Maa'})[reg]||(PK?'Mom':'Amma'),dad:(PK&&PK.father?PK.father:{s:'Appa',n:'Papa',w:'Baba',e:'Baba'})[reg]||(PK?'Dad':'Papa'),partner:pick(h0%2?'f':'m','partner').split(' ')[0],friend:pick(h0%2?'m':'f','friend').split(' ')[0],doc:'Dr. '+pick(h0%3?'f':'m','doc').split(' ')[1]}}
+function ensureCast(){if(!S.name)return;if(!S.cast){S.cast=makeCast();return}if(!S.cast.vikram&&S.country&&S.country!=='in')S.cast.vikram=makeCast().vikram;if(!S.cast.partner){const m=makeCast();S.cast.partner=m.partner;S.cast.friend=m.friend;S.cast.doc=m.doc;S.cast.dad=m.dad}}
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function nameMap(str){if(typeof str!=='string'||!S.cast)return str;const c=S.cast;let o=str;
  const sw=(a,b)=>{if(a!==b)o=o.replace(new RegExp('\\b'+reEsc(a)+'\\b','g'),b)};
@@ -1155,6 +1159,7 @@ function collectAll(){let c=0,u=0;S.b.forEach(b=>{if(!b.lvl||b.up||!b.s)return;c
    Each step is an event with an arc label, a few lines of dialogue from the cast, and choices that set a flag.
    Later steps check those flags (and how many months have passed), so consequences arrive when you have half forgotten them. */
 const fl=k=>S.flags&&S.flags[k];
+const STORY=storyArcs({S:()=>S,fl:k=>fl(k),ago:k=>ago(k),mom:()=>mom(),runwayM:()=>runwayM()});
 const ago=k=>(S.mi||0)-((S.flags&&S.flags[k+'At'])??-999);
 const ARCS=[
  /* 1. The whale customer: a pilot, procurement, then the contract */
@@ -1446,7 +1451,7 @@ const PROBLEMS=[
   learn:'Distributors bring reach but take margin and control. Founders tie exclusivity to clear targets and time limits, avoid giving one partner all their access to customers, and know exactly how much margin they can give before the product stops making money.'},
 ];
 
-function arcDue(){const seen=S.arcSeen||[];return ARCS.concat(PROBLEMS).filter(e=>{if(seen.includes(e.id))return false;if(!indOK(e))return false;if(e.grp&&e.grp!==sec().grp)return false;try{return e.when()}catch(x){return false}})}
+function arcDue(){const seen=S.arcSeen||[],ar=ARCH();return ARCS.concat(PROBLEMS,STORY).filter(e=>{if(seen.includes(e.id))return false;if(!indOK(e))return false;if(e.grp&&e.grp!==sec().grp)return false;if(e.arch&&(Array.isArray(e.arch)?!e.arch.includes(ar):e.arch!==ar))return false;try{return e.when()}catch(x){return false}})}
 function arcEvent(e){(S.arcSeen=S.arcSeen||[]).push(e.id);const b=e.build?e.build():{};const val=v=>typeof v==='function'?v():v;
  const c=(b.c||e.c).map(ch=>({...ch,l:val(ch.l),odds:val(ch.odds)}));
  return{title:b.title||(typeof e.title==='function'?e.title(sec()):e.title),text:b.text??e.text,lines:b.lines||e.lines,arc:e.arc?{name:e.arc[0],step:e.arc[1],of:e.arc[2]}:null,learn:e.learn||'',c}}
@@ -1709,7 +1714,7 @@ function applyPack(id){if(id===CTRY&&BASEC.ok)return;
  GOALS.forEach((x,i)=>{Object.assign(x,locDeep({...BASEC.goals[i]}))});
 }
 export function contentStats(){return{G:[G.length,G.filter(indOK).length],H:[H.length,H.filter(indOK).length],PUB:[PUB.length,PUB.filter(indOK).length],ERAS:[ERAS.length,ERAS.filter(indOK).length],dropped:[...G,...H].filter(e=>!indOK(e)).map(e=>e.id||e.title)}}
-export function dumpContent(){const o=[];const w=(v,d=0)=>{if(d>8||v==null)return;if(typeof v==='string'){o.push(PK?locP(PK,v):v);return}if(Array.isArray(v)){v.forEach(x=>w(x,d+1));return}if(typeof v==='object')for(const k in v)if(typeof v[k]!=='function')w(v[k],d+1)};[G,H,PUB,ERAS,REGS,SECTORS,INV].forEach(a=>a.filter(indOK).forEach(e=>w(e)));try{CHAPTERS.forEach(c=>{try{w(c.scene())}catch(e){}})}catch(e){};return o}
+export function dumpContent(){const o=[];const w=(v,d=0)=>{if(d>8||v==null)return;if(typeof v==='string'){o.push(PK?locP(PK,v):v);return}if(Array.isArray(v)){v.forEach(x=>w(x,d+1));return}if(typeof v==='object')for(const k in v)if(typeof v[k]!=='function')w(v[k],d+1)};[G,H,PUB,ERAS,REGS,SECTORS,INV,STORY].forEach(a=>a.filter(indOK).forEach(e=>w(e)));try{CHAPTERS.forEach(c=>{try{w(c.scene())}catch(e){}})}catch(e){};return o}
 export function setCountry(id:string){applyPack(PACKS[id]?id:'in')}
 export const locText=(t:string)=>PK?locP(PK,t):t;
 export const ALL_CITIES:string[]=[...IN_CITIES,...Object.values(PACKS).flatMap((x:any)=>x.cities)];

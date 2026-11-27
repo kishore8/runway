@@ -7,7 +7,7 @@ export type Pool = { f: string[]; m: string[]; l: string[] };
 export type Pack = {
   id: string; name: string; adj: string; flag: string; sym: string; m: number; intl: boolean;
   cities: string[]; cityp: Record<string, any>; geo: Record<string, [number, number]>; bbox: [number, number, number, number];
-  pools: Record<string, Pool>; region: Record<string, string>; mother: Record<string, string>;
+  pools: Record<string, Pool>; region: Record<string, string>; mother: Record<string, string>; father?: Record<string, string>;
   tax: number; vat: { def: number; food: number; name: string; note: string };
   exchange: string; legal: { pvt: string; llp: string };
   invtype: Record<string, string>; inv: Record<string, { n: string; d: string }>; acq: string[];

@@ -35,6 +35,7 @@ export const AE: Pack = {
   },
   region: { 'Dubai': 'w', 'DIFC': 'e', 'Dubai Silicon Oasis': 'n', 'JLT': 'n', 'Dubai Marina': 'e', 'Business Bay': 'n', 'Abu Dhabi': 's', 'ADGM': 'e', 'Masdar City': 'e', 'Yas Island': 'e', 'Sharjah': 's', 'Ajman': 's', 'Ras Al Khaimah': 's', 'Al Ain': 's', 'Fujairah': 's', 'Umm Al Quwain': 's' },
   mother: { s: 'Mama', n: 'Amma', w: 'Mama', e: 'Mum' },
+  father: { s: 'Baba', n: 'Appa', w: 'Baba', e: 'Dad' },
   tax: .09, vat: { def: 5, food: 5, name: 'VAT', note: 'The UAE charges 5% VAT on most goods and services. Some basics are zero-rated.' },
   exchange: 'DFM and ADX', legal: { pvt: 'Free zone company', llp: 'Mainland LLC' },
   invtype: { angel: 'Angels', vc: 'Gulf VC', govt: 'Government support', aif: 'Sovereign-backed fund', foreign: 'Foreign VC' },
