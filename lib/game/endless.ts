@@ -80,9 +80,9 @@ export async function addRep(userId: string, s: GameState) {
 
 /** Raid matchmaking numbers kept on the game row. */
 export function raidColumns(s: GameState) {
-  if (s.phase !== 'hq') return { trophies: s.trophies || 0, defense: 0, listed: !!s.listed };
+  if (s.phase !== 'hq') return { trophies: Math.round(s.trophies || 0), defense: 0, listed: !!s.listed };
   bindView(s);
-  return { trophies: s.trophies || 0, defense: defense(s.city), listed: !!s.listed };
+  return { trophies: Math.round(s.trophies || 0), defense: Math.round(defense(s.city) || 0), listed: !!s.listed };
 }
 
 /* ---------- live events ---------- */

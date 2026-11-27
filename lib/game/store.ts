@@ -42,6 +42,7 @@ export async function saveGame(row: GameRow, state: GameState): Promise<boolean>
     patch.worth = worthOf(state);
   }
   const { data, error } = await db().from('games').update(patch).eq('id', row.id).eq('version', row.version).select('id');
+  if (error) console.error('saveGame failed', row.id, error.message);
   if (error || !data || data.length === 0) return false;
   row.version += 1;
   row.state = state;

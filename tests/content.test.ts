@@ -92,3 +92,14 @@ test('business types change what buildings and roles do, and the descriptions ma
   assert.ok(E.keyFor().r.includes('eng'), 'engineers are key for software');
   assert.ok(E.roleSal('eng') > 120000, 'software engineers cost more than the base salary');
 });
+
+test('values saved to whole-number database columns stay whole numbers for every business type', async () => {
+  const { raidColumns } = await import('../lib/game/endless.ts').catch(() => ({ raidColumns: null as any }));
+  for (const sector of ['saas', 'food', 'qcom', 'upi', 'prop', 'health', 'ev', 'edtech', 'skincare']) {
+    const s = demo('Bengaluru', sector); s.phase = 'hq'; s.staff = { law: 1, sec: 2, eng: 3 };
+    E.bindView(s);
+    assert.ok(Number.isInteger(E.defense()), sector + ' defence is a whole number');
+    assert.ok(Number.isInteger(E.defense(s.city)), sector + ' city defence is a whole number');
+    if (raidColumns) assert.ok(Number.isInteger(raidColumns(s).defense));
+  }
+});

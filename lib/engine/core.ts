@@ -485,7 +485,7 @@ const upTime=l=>Math.round((4+l*l*5)*(PACE()>1?1+(PACE()-1)*l/2:1));
 const gateMs=()=>PACE()>1?(S.month<=3?30:S.month<=12?90:180)*1000*PACE()/4:0;
 const maxL=(t,c)=>{const br=c!=null&&c!==S.city;return t==='hq'?(br?hqL():6):Math.min(7,cityL(c)+1)};
 const maxN=(t,c)=>t==='hq'?1:cityL(c)+(t==='farm'?1:0);
-const defense=c=>{const br=c!=null&&c!==S.city;return(br?cityL(c)*7:hqL()*10)+sum('shield',c)*14*bw('shield')+sum('lab')*3+st('law')*12*rw('law')+st('eng')*2+st('sec')*10*rw('sec')};
+const defense=c=>{const br=c!=null&&c!==S.city;return Math.round((br?cityL(c)*7:hqL()*10)+sum('shield',c)*14*bw('shield')+sum('lab')*3+st('law')*12*rw('law')+st('eng')*2+st('sec')*10*rw('sec'))};
 const attackP=()=>Math.round(st('mkt')*8*rw('mkt')+sum('mkt')*12*bw('mkt')+sum('lab')*5+hqL()*6+S.hype*.3+S.cities.length*3);
 const rivalP=()=>(15+2*(mrr()/80000)**.75)*(1+.25*crowd());
 const busy=()=>S.b.filter(b=>b.up).length;
