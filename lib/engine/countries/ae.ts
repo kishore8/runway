@@ -4,7 +4,7 @@ const C = (st: string, lang: string, tier: number, sal: number, ops: number, arp
 const R = (name: string, what: string, when: string, where: string, docs: string[], real: string, q: any, extra: any = {}) => ({ name, what, when, where, docs, real, q, ...extra });
 
 export const AE: Pack = {
-  id: 'ae', name: 'United Arab Emirates', adj: 'Emirati', flag: '🇦🇪', sym: 'AED ', m: 1 / 22, intl: true,
+  id: 'ae', name: 'United Arab Emirates', adj: 'Emirati', flag: '🇦🇪', sym: 'AED ', m: 1 / 5.4, intl: true,
   tv: 'Shark Tank Arabia', festival: 'Eid', start: 'Layoffs hit your whole team. Time to build.',
   cities: ['Dubai', 'Abu Dhabi', 'DIFC', 'Dubai Silicon Oasis', 'Sharjah', 'Business Bay', 'Dubai Marina', 'ADGM', 'Masdar City', 'Ras Al Khaimah', 'Yas Island', 'JLT', 'Ajman', 'Al Ain', 'Fujairah', 'Umm Al Quwain'],
   cityp: {

@@ -92,7 +92,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
   }
   const end = state.phase === 'over' ? state.end : stuckAt ? 'STUCK' : 'timeout';
   if (end === "timeout") console.log("TIMEOUT", seed, state.phase, "goal", state.goal, "fr", JSON.stringify(state.fr ? { inv: state.fr.inv.map((x: any) => x.st), sh: state.fr.sheets.length, dd: !!state.fr.dd } : null), "cash", Math.round(state.cash), "mrr", E.mrr(), "pend", state.pending?.k, "listed", state.listed, "qn", state.qn, "clock", Math.round(state.clock), "pcd", state.pcd);
-  return { seed, style, sector, city, year, end, months: state.month, gameMonths: state.mi, goal: state.goal, ch: state.ch, listed: !!state.listed, qn: state.qn || 0, ms, errors, log, stuckAt, steps };
+  return { state, seed, style, sector, city, year, end, months: state.month, gameMonths: state.mi, goal: state.goal, ch: state.ch, listed: !!state.listed, qn: state.qn || 0, ms, errors, log, stuckAt, steps };
 }
 
 if (process.argv[1] && process.argv[1].endsWith('sim.ts')) {

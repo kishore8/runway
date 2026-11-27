@@ -5,7 +5,7 @@ const C = (st: string, lang: string, tier: number, sal: number, ops: number, arp
 const R = (name: string, what: string, when: string, where: string, docs: string[], real: string, q: any, extra: any = {}) => ({ name, what, when, where, docs, real, q, ...extra });
 
 export const UK: Pack = {
-  id: 'uk', name: 'United Kingdom', adj: 'British', flag: '🇬🇧', sym: '£', m: 1 / 28, intl: true,
+  id: 'uk', name: 'United Kingdom', adj: 'British', flag: '🇬🇧', sym: '£', m: 1 / 24, intl: true,
   tv: "Dragons' Den", festival: 'Christmas', start: 'Redundancies hit your whole team. Time to build.',
   cities: ['London', 'Manchester', 'Edinburgh', 'Cambridge', 'Bristol', 'Birmingham', 'Leeds', 'Glasgow', 'Belfast', 'Oxford', 'Cardiff', 'Newcastle', 'Liverpool', 'Brighton', 'Sheffield', 'Nottingham'],
   cityp: {

@@ -5,7 +5,7 @@ const C = (st: string, lang: string, tier: number, sal: number, ops: number, arp
 const R = (name: string, what: string, when: string, where: string, docs: string[], real: string, q: any, extra: any = {}) => ({ name, what, when, where, docs, real, q, ...extra });
 
 export const US: Pack = {
-  id: 'us', name: 'United States', adj: 'American', flag: '🇺🇸', sym: '$', m: 1 / 24, intl: true,
+  id: 'us', name: 'United States', adj: 'American', flag: '🇺🇸', sym: '$', m: 1 / 12, intl: true,
   tv: 'Shark Tank', festival: 'Black Friday', start: 'Lay-offs hit the whole industry. Time to build.',
   cities: ['San Francisco', 'Austin', 'New York', 'Miami', 'Seattle', 'Boston', 'Los Angeles', 'Denver', 'Chicago', 'Atlanta', 'Raleigh', 'Salt Lake City', 'Pittsburgh', 'Nashville', 'Portland', 'San Diego'],
   cityp: {

@@ -179,3 +179,22 @@ export const BREAK_ROOM: Record<string, Label> = {
   in: { n: 'Chai Corner', g: 'CHAI' }, us: { n: 'Coffee Bar', g: 'COFFEE' }, uk: { n: 'Tea Room', g: 'TEA' },
   sg: { n: 'Kopi Corner', g: 'KOPI' }, ae: { n: 'Karak Corner', g: 'KARAK' }, ng: { n: 'Suya Spot', g: 'SUYA' },
 };
+
+/* Money shape of each business type, from public benchmarks:
+   gm  = gross margin, the share of each sale left after direct costs (hosting, ingredients, couriers, parts)
+   rpe = yearly revenue per employee at scale, in game units (≈ ₹58 lakh, about $240k in the US scale)
+   vm  = valuation factor against software: investors pay less per unit of revenue for thin-margin businesses */
+export const ECON: Record<Arch, { gm: number; rpe: number; vm: number }> = {
+  software: { gm: 0.8, rpe: 5_800_000, vm: 1 },
+  fintech: { gm: 0.6, rpe: 7_000_000, vm: 0.85 },
+  marketplace: { gm: 0.35, rpe: 9_300_000, vm: 0.55 },
+  brand: { gm: 0.55, rpe: 9_300_000, vm: 0.45 },
+  food: { gm: 0.4, rpe: 8_100_000, vm: 0.4 },
+  hardware: { gm: 0.3, rpe: 7_000_000, vm: 0.5 },
+  health: { gm: 0.55, rpe: 5_200_000, vm: 0.8 },
+  edu: { gm: 0.7, rpe: 5_200_000, vm: 0.7 },
+  property: { gm: 0.65, rpe: 5_800_000, vm: 0.6 },
+};
+
+/* Valuation as a multiple of yearly revenue, by round. Multiples shrink as companies grow, as in real markets. */
+export const ROUND_MULT = [22, 18, 14, 11, 8];

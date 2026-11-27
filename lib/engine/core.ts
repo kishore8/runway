@@ -13,7 +13,7 @@ import { LINEUP } from './countries/sectors.ts';
 import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/index.ts';
 import { MOMENTS } from './moments.ts';
 import { LOCAL } from './countries/local.ts';
-import { archFor, SKIN, BREAK_ROOM } from './business.ts';
+import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT } from './business.ts';
 let EV=[],QUIET=false;
 const emit=e=>{if(!QUIET)EV.push(e)};
 const toast=m=>emit({t:'toast',m});
@@ -405,7 +405,7 @@ const sec=()=>SECTORS.find(i=>i.id===S.sector);
 const goods=()=>sec().grp==='goods';
 const cityP=()=>CITYP[S.city]||CITYP[CITIES[0]];
 const aff=()=>(cityP().aff||{})[S.sector]||0;
-const cityMul=k=>cityP()[k]||1;
+const cityMul=k=>k==='sal'?(cityP().sal||1)*(PK&&PK.salx||1):k==='arpu'?(cityP().arpu||1)*(PK&&PK.arpx||1):cityP()[k]||1;
 const ARCH=()=>{const s=sec()||{};return archFor(s.id,s.base)},SK=()=>SKIN[ARCH()]||SKIN.software,BRK=()=>BREAK_ROOM[CTRY]||BREAK_ROOM.in;
 const U=()=>SK().unit||(goods()?'customers':'users');
 const bname=t=>t==='cafe'?BRK().n:(SK().b[t]&&SK().b[t].n)||B[t].n;
@@ -457,15 +457,17 @@ const stat=(k,n=1)=>{S.stats=S.stats||{};S.stats[k]=(S.stats[k]||0)+n;if(PTS[k])
 const st=r=>(S.staff&&S.staff[r])||0;
 const heads=()=>Object.keys(ROLES).reduce((a,r)=>a+st(r),0);
 const seats=()=>3+hqL()*3;
-const payroll=()=>Math.round(Object.keys(ROLES).reduce((a,r)=>a+st(r)*ROLES[r].sal,0)*cityMul('sal'));
+const payroll=()=>Math.round(Object.keys(ROLES).reduce((a,r)=>a+st(r)*ROLES[r].sal,0)*cityMul('sal'))+staffCost();
 const finM=()=>(st('cfo')?1.2:1)*(1+.025*st('fin'));
 const hireCost=r=>Math.round(ROLES[r].sal*cityMul('sal')*2*(1+.15*st(r))*(perk(5)?.9:1)*(1-Math.min(.24,.04*sum('acad')))*(S.cap&&S.cap.some(x=>x.kind==='esop'&&x.p>=10)?.9:1));
-const mrrMain=()=>Math.round(S.users*sec().vpu*cityMul('arpu')*(1+.1*sum('lab')+.14*sum('ai')+.08*st('eng')+.06*st('pm'))*priceMul());
+/* Low-margin businesses charge more per sale (their direct costs are higher), so the same customers bring more gross revenue. */
+const PU=()=>.9/(GMR()-.06);
+const mrrMain=()=>Math.round(S.users*sec().vpu*PU()*cityMul('arpu')*(1+.1*sum('lab')+.14*sum('ai')+.08*st('eng')+.06*st('pm'))*priceMul());
 const mrr=()=>mrrMain()+divRev();
 const arr=()=>mrr()*12;
 const cap=()=>5000+sum('farm')*8000+sum('wh')*5000;
 const salG=()=>Math.round(S.team*120000*cityMul('sal')),opsG=()=>Math.round((90000+sec().extra)*cityMul('ops'));
-const burn=()=>salG()+opsG()+lev().budget;
+const burn=()=>salG()+opsG()+lev().budget+cogs(mrr());
 const cost=(t,l)=>Math.round(B[t].base*2.3**(l-1));
 /* Pacing. New games get S.pace>1: big actions take real time and players come back later.
    Old saves and tests keep pace 1. */
@@ -489,7 +491,14 @@ function apply(fx){if(fx&&fx.own<0&&fx.cash>0&&S.fin)S.fin.cur.raised+=fx.cash;f
  S.hype=clamp(S.hype);S.morale=clamp(S.morale);S.users=Math.max(0,Math.round(S.users));if(S.phase==='hq'){S.cash=Math.max(0,S.cash);if(S.users>cap())S.users=cap()}}
 const gstR=()=>(GSTR[S.sector]||[18])[0]/100;
 const opsCut=()=>Math.max(.55,1-.03*st('ops')-.02*sum('wh'));
-const opsCost=()=>Math.round(mrr()*.1*cityMul('ops')*opsCut())+lev().budget+divCost();
+/* Direct costs follow the business type's gross margin, plus about 6% overheads (rent, tools, admin). */
+const rMult=g=>(ROUND_MULT[Math.max(0,GOALS.indexOf(g))]||g.mult)*VM();
+const GMR=()=>ECON[ARCH()].gm,RPE=()=>ECON[ARCH()].rpe,VM=()=>ECON[ARCH()].vm;
+const cogs=m=>Math.round(m*(1-GMR()));
+const opsCost=()=>Math.round(mrr()*((1-GMR())+.06)*cityMul('ops')*opsCut())+lev().budget+divCost();
+/* The wider team: beyond your named hires, a real company at this revenue needs more people. */
+const staffN=()=>S.phase==='hq'?Math.max(0,Math.round(arr()/RPE())-heads()):0;
+const staffCost=()=>Math.round(staffN()*100000*cityMul('sal'));
 function fyOf(i){const t=(S.sm||0)+i,y=(S.sy||CUR_Y)+Math.floor(t/12),mo=((t%12)+12)%12,st=mo>=3?y:y-1;return `FY ${st}-${String((st+1)%100).padStart(2,'0')}`}
 function closeMonth(rev,sal,ops){if(rev-sal-ops>0&&S.phase==='hq'){S.msd=S.msd||{};if(!S.msd.prof){S.msd.prof=1;cameo('profit');S.album=S.album||[];S.album.push({id:'prof',t:'First profitable month',mi:S.mi,sy:S.sy,sm:S.sm})}}const f=S.fin,c=f.cur,i=S.mi-1;rev=Math.round(rev);sal=Math.round(sal);ops=Math.round(ops);
  const other=Math.round(S.cash-c.start-c.raised-(rev-sal-ops)),mk=Math.min(ops,Math.round(c.mk||0)),base=ops-mk,inf=Math.round(base*.5),off=Math.round(base*.3),adm=base-inf-off,pr=S.phase==='hq'?Object.keys(ROLES).reduce((o,r)=>{const v=Math.round(st(r)*ROLES[r].sal*cityMul('sal'));if(v)o[r]=v;return o},{}):null,rec={m:dstr(i),fy:fyOf(i),rev,sal,ops,mk,inf,off,adm,pr,heads:S.phase==='hq'?heads():S.team+1,users:S.users,other,ebitda:rev-sal-ops,pbt:rev-sal-ops+other,tax:0,gst:Math.round(rev*gstR())};
@@ -505,7 +514,7 @@ function pick(c){S.style=S.style||{risk:0,safe:0};S.style[c.odds?'risk':'safe']+
 function resolveMonth(){const i=sec();
  const gr=.11*(S.hype/50+.15)*i.g*(1+aff())*(S.morale<30?.4:1)*(1-.2*crowd())*growthMul();
  const nu=Math.round(S.users*gr+10+S.team*14+lev().budget/cacV());const churn=S.morale<30?Math.round(S.users*.06):0;
- S.users=Math.max(0,S.users+nu-churn);const rev=mrr(),bn=burn();S.cash+=rev-bn;
+ S.users=Math.max(0,S.users+nu-churn);const rev=mrr(),bn=burn(),cg=cogs(rev);S.cash+=rev-bn;
  S.hype=Math.round(S.hype*.88+3);S.morale=clamp(S.morale-3);S.month++;stat('month');S.mi=S.month-1;ageMonth();S.hist.push(rev);S.peak=Math.max(S.peak,rev);
  const pen=[];for(const id in S.reg){const g=S.reg[id];if(!g.ok&&!g.hq&&S.month>=g.at){g.ok=1;log(`Approved: ${RG(id).name}.`,'good')}}
  const fine=(amt,msg)=>{S.cash-=amt;pen.push(msg+` (−${money(amt)})`);log(msg,'bad')};
@@ -514,7 +523,7 @@ function resolveMonth(){const i=sec();
  if(isDue(RG('lm'))&&rng()<.25)fine(50000,'A Legal Metrology inspector fined you for missing label declarations.');
  if(isDue(RG('post'))&&S.month>=(S.reg.incorp.at||0)+6)fine(50000,'You missed the INC-20A deadline. Penalties apply and you can\'t borrow until it is fixed.');
  if(isDue(RG('se'))&&rng()<.2)fine(25000,'A labour inspector fined you for not registering under the Shops and Establishments Act.');
- closeMonth(rev,salG(),opsG());
+ closeMonth(rev,salG(),opsG()+cg+lev().budget);
  return{nu,churn,rev,bn,pen}}
 function choose(i){const card=cardById(S.card);if(!card)return;const ch=card.c[i];if(ch.need&&!done(ch.need))return toast(`First complete: ${RG(ch.need).name}`);let r=pick(ch);
  if(card.id==='copycat'&&done('tm'))r={...r,fx:{...r.fx,hype:(r.fx.hype||0)+5},t:r.t+' Your trademark filing also let you send them a legal notice over their look-alike name.'};
@@ -614,7 +623,7 @@ function pitchAns(i){const q=M.qs[M.step],a=q.a[i];let d=a[1];
  if(a[2]==='team')d=Math.min(25,heads()*3)-4;else if(a[2]==='hype')d=Math.round(S.hype/4)-5;else if(a[2]){d=rng()<a[2]?a[3]:a[4]}
  M.conf=clamp(M.conf+d);M.notes.push(`${d>=0?'+':''}${d} confidence`);M.step++;
  if(M.step>=M.qs.length&&M.inv)return partnerDone();
- if(M.step>=M.qs.length){M.val=Math.round(arr()*M.g.mult*(.6+M.conf/100)*finM());M.k=M.conf<35?'pitchfail':'term';if(M.k==='pitchfail'){S.pcd=S.clock+60;log(`${M.g.n} pitch: no term sheet.`,'bad')}}
+ if(M.step>=M.qs.length){M.val=Math.round(arr()*rMult(M.g)*(.6+M.conf/100)*finM());M.k=M.conf<35?'pitchfail':'term';if(M.k==='pitchfail'){S.pcd=S.clock+60;log(`${M.g.n} pitch: no term sheet.`,'bad')}}
  renderModal()}
 /* ---------- serial founder: reputation carried across runs ---------- */
 const LEVELS=[0,50,150,300,600,1000,1600,2500];
@@ -695,7 +704,7 @@ function partnerPitch(x){x.pitched=1;const inv=INVD(x.id),qs=[...QS,...(LOC()?LO
  return{k:'pitch',g:GOALS[S.fr.g],qs,step:0,inv:x.id,conf:Math.round(28+S.hype/5+Math.min(12,S.trophies/25)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)+(x.bonus||0)/2+(S.fr.lead===inv.likes?8:0)),notes:[`Partner meeting at ${inv.n}`]}}
 function makeSheet(id,conf){const inv=INVD(id),g=GOALS[S.fr.g],comp=S.fr.sheets.length;
  if(inv.t==='govt'){const amt=Math.min(5000000,Math.max(1000000,Math.round(arr()*.4)));return{id,govt:1,pre:0,amt,inst:'Convertible debenture',liq:0,part:0,ratchet:'none',board:0,esop:0,proRata:0,foreign:0}}
- const h=rng(),pre=Math.round(arr()*g.mult*(.55+conf/100)*finM()*(1+(S.boardConf||0)/200)*(1+comp*.08)*(.85+h*.4)),dil=.12+rng()*.12;
+ const h=rng(),pre=Math.round(arr()*rMult(g)*(.55+conf/100)*finM()*(1+(S.boardConf||0)/200)*(1+comp*.08)*(.85+h*.4)),dil=.12+rng()*.12;
  return{id,pre,amt:Math.round(pre*dil/(1-dil)),inst:inv.t==='angel'&&S.fr.g===0?'iSAFE note (issued as CCPS)':'CCPS',liq:h>.85?2:1,part:h>.6?1:0,ratchet:h>.72?'full':'broad',board:inv.t==='angel'?0:1,esop:[5,10,15][Math.floor(rng()*3)],proRata:inv.t==='angel'?0:1,foreign:inv.foreign?1:0,countered:0}}
 function partnerDone(){const x=S.fr.inv.find(y=>y.id===M.inv),n=invN(M.inv);
  if(M.conf<35){x.st='pass';x.why='Partners passed after the meeting';log(`${n}'s partners passed.`,'bad');M={k:'evout',r:{t:`${n}'s partners passed. "Too early for us." Keep the other conversations going.`,fx:{}}};return}
@@ -1784,7 +1793,7 @@ export function introState(){return fresh()}
 export function bindView(state:GameState){applyPack(state.country||'in');S=state;M=state.pending||null;ensureCast()}
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
-export {bdesc,rdesc,bizInfo,noticeSecs};
+export {bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost};
 export {groupInfo,empireInfo,founderAge,succOpts,ladder,goalInfo,blockKind,HQI,CEN,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,payout,capInit,LEVELS,PERKS,levelOf,repFor,mcapNow,PUB,PLOT,GW,cityOf,plotRC,ringOf,parcelOf,plotOpen,parcels,landOwned,landCost,baseR,hqOf,cityL,branchL,crowd,playStyle,SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,

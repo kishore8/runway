@@ -14,6 +14,7 @@ export type Pack = {
   sectors: Record<string, { name: string; like: string; pitch: string; co: string; story: string }>;
   regs: Record<string, any>; eras: Record<string, any>; words: [string, string][];
   events: any[]; cards: any[]; tv: string; festival: string; start: string; keep?: string[];
+  /* local salary and price levels against the game's base (India = 1) */ salx?: number; arpx?: number;
 };
 
 export const COMMON: [string, string][] = [['[Mm]onsoon', 'storm'], ['saree', 'best outfit'], ['[Aa]unty', 'Mom'], ['\\bmetro\\b', 'big-city'], ['\\bMetro\\b', 'Big-city'], ['housing society', 'residents\' association'], ['Ghats', 'hills'], ['dosa', 'pancake'], ['[Bb]iryani', 'pizza'], ['Western big-city', 'western'], ['\\bbandh\\b', 'strike'], ['\\bjugaad\\b', 'hack'], ['\\bpuja\\b', 'ceremony'], ['society secretary', 'association president']];

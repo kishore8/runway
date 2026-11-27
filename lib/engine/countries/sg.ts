@@ -4,7 +4,7 @@ const C = (st: string, lang: string, tier: number, sal: number, ops: number, arp
 const R = (name: string, what: string, when: string, where: string, docs: string[], real: string, q: any, extra: any = {}) => ({ name, what, when, where, docs, real, q, ...extra });
 
 export const SG: Pack = {
-  id: 'sg', name: 'Singapore', adj: 'Singaporean', flag: '🇸🇬', sym: 'S$', m: 1 / 30, intl: true, keep: ['GST'],
+  id: 'sg', name: 'Singapore', adj: 'Singaporean', flag: '🇸🇬', sym: 'S$', m: 1 / 19, intl: true, keep: ['GST'],
   tv: 'a TV pitch show', festival: 'Chinese New Year', start: 'Retrenchment hits your whole team. Time to build.',
   cities: ['Raffles Place', 'one-north', 'Jurong', 'Marina Bay', 'Kallang', 'Changi', 'Tampines', 'Woodlands', 'Orchard', 'Paya Lebar', 'Novena', 'Bishan', 'Punggol', 'Sentosa', 'Toa Payoh', 'Tuas'],
   cityp: {
