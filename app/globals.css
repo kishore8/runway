@@ -721,3 +721,6 @@ body.stage .side{border-radius:var(--r3);padding:var(--s4)}
 .dlg-sm .line{padding:var(--s2) var(--s3)}
 .dlg-sm .av svg{width:40px;height:40px}
 .dlg-sm p{font-size:15px}
+.learn{margin:var(--s3) 0;padding:var(--s3) var(--s4);border-radius:var(--r2);background:rgba(120,180,255,.08);border:1px solid rgba(120,180,255,.25)}
+.learn b{font:15px 'Lilita One',sans-serif;color:#9fc8ff}
+.learn p{margin:var(--s1) 0 0;font-size:15px;line-height:1.5}
