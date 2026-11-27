@@ -1,6 +1,6 @@
 import 'server-only';
 import { adminClient } from '@/lib/supabase/server';
-import { levelOf, LEVELS, PERKS, repFor, bindView, defense, type GameState, type GameEvent } from '@/lib/engine/core';
+import { levelOf, LEVELS, PERKS, repFor, bindView, defense, empireInfo, type GameState, type GameEvent } from '@/lib/engine/core';
 
 /*
  * Endless play: serial-founder reputation, weekly city seasons, live events and raids between players.
@@ -71,7 +71,7 @@ export async function founder(userId: string) {
   };
 }
 export async function addRep(userId: string, s: GameState) {
-  const gain = repFor(s.end, Math.round((s.peak || 0) * 12), s.ch || 0, s.qn || 0);
+  const gain = repFor(s.end, Math.round((s.peak || 0) * 12), s.ch || 0, s.qn || 0, (s as any).legacy?.score || 0);
   const { data } = await db().from('profiles').select('rep').eq('id', userId).maybeSingle();
   const rep = (data?.rep || 0) + gain;
   await db().from('profiles').update({ rep }).eq('id', userId);
@@ -109,4 +109,38 @@ export async function unseenRaids(userId: string) {
 }
 export async function markRaidsSeen(ids: string[]) {
   if (ids.length) await db().from('raids').update({ seen: true }).in('id', ids);
+}
+
+/* ---------- seasonal company rankings: one season per calendar quarter ---------- */
+export function quarterId(d = new Date()) {
+  return `${d.getUTCFullYear()}-Q${Math.floor(d.getUTCMonth() / 3) + 1}`;
+}
+const lastRank = new Map<string, number>();
+/** Records the company's total value at most once a minute per player. Fails quietly if migration 005 has not run. */
+export async function recordCompany(userId: string, gameId: string, state: GameState) {
+  const s = state as any;
+  if (s.phase !== 'hq') return;
+  const t = Date.now();
+  if ((lastRank.get(userId) || 0) > t - 60_000) return;
+  lastRank.set(userId, t);
+  try {
+    const info = empireInfo(state) as any;
+    const { data: prof } = await db().from('profiles').select('display_name').eq('id', userId).maybeSingle();
+    await db().from('company_ranks').upsert({
+      game_id: gameId,
+      user_id: userId,
+      season: quarterId(),
+      display_name: prof?.display_name || s.name,
+      company: s.hold || s.co,
+      country: s.country || 'in',
+      city: s.city,
+      sector: s.sector,
+      value: Math.round(info.value || 0),
+      listed: !!s.listed,
+      generation: s.gen || 1,
+      updated_at: new Date().toISOString(),
+    });
+  } catch {
+    /* table missing or a transient error: rankings are best effort */
+  }
 }

@@ -57,7 +57,9 @@ export async function logAction(row: GameRow, type: string, payload: unknown) {
 }
 
 function worthOf(s: GameState) {
-  if (s.end === 'ipo') return Math.round(((s.mcap || 0) * s.own) / 100);
+  const lg = (s as any).legacy?.worth || 0;
+  if (s.end === 'retire') return Math.round(lg);
+  if (s.end === 'ipo') return Math.max(lg, Math.round(((s.mcap || 0) * s.own) / 100));
   if (s.end === 'acq') return Math.round(((s.sold || 0) * s.own) / 100);
   return 0;
 }
@@ -81,7 +83,7 @@ async function recordEnding(userId: string, s: GameState) {
     });
   }
   const badges = Array.from(new Set([...(prof?.badges || []), ...(s.ach || [])]));
-  const rank = (e?: string | null) => ['ipo', 'acq'].indexOf(e || '') + 1; // ipo=1, acq=2, else 0
+  const rank = (e?: string | null) => ['ipo', 'retire', 'acq'].indexOf(e || '') + 1; // ipo=1, retire=2, acq=3, else 0
   const { data: p2 } = await db().from('profiles').select('runs,best_ending').eq('id', userId).maybeSingle();
   const better = !p2?.best_ending || (rank(s.end) && (!rank(p2.best_ending) || rank(s.end) < rank(p2.best_ending)));
   await db().from('profiles').update({ badges, runs: (p2?.runs || 0) + 1, ...(better ? { best_ending: s.end } : {}) }).eq('id', userId);

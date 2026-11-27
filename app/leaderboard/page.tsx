@@ -4,7 +4,10 @@ import { PACKS, money as pmoney } from '@/lib/engine/countries';
 
 export const revalidate = 30;
 
-const ENDN: Record<string, string> = { ipo: 'Listed', acq: 'Acquired', broke: 'Ran out of cash', burnout: 'Burned out' };
+const ENDN: Record<string, string> = { ipo: 'Listed', acq: 'Acquired', retire: 'Retired', ousted: 'Ousted by the board', broke: 'Ran out of cash', burnout: 'Burned out' };
+const FLAGS: Record<string, string> = { in: '🇮🇳', us: '🇺🇸', uk: '🇬🇧', sg: '🇸🇬', ae: '🇦🇪', ng: '🇳🇬' };
+const byCountry = (n: number, c: string) => ((PACKS as any)[c] ? pmoney((PACKS as any)[c], n) : inr(n));
+const season = () => { const d = new Date(); return `${d.getUTCFullYear()}-Q${Math.floor(d.getUTCMonth() / 3) + 1}`; };
 const cityPack = (c: string) => Object.values(PACKS).find((p: any) => p.cities.includes(c)) as any;
 const amt = (n: number, city: string) => {
   const p = cityPack(city);
@@ -26,6 +29,9 @@ export default async function Leaderboard() {
     .order('peak_arr', { ascending: false })
     .limit(50);
   const rows = data || [];
+  const sid = season();
+  const { data: cos } = await sb.from('company_ranks').select('display_name,company,country,city,sector,value,listed,generation').eq('season', sid).order('value', { ascending: false }).limit(25);
+  const live = cos || [];
   return (
     <main className="site">
       <h1>Hall of fame</h1>
@@ -58,6 +64,44 @@ export default async function Leaderboard() {
                   <td>{ENDN[r.ending] || r.ending}</td>
                   <td className="num">{amt(r.worth, r.city)}</td>
                   <td className="num">{amt(r.peak_arr, r.city)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <h2 style={{ marginTop: 28 }}>Most valuable companies this season</h2>
+      <p className="muted">Companies still being played, ranked by total value: the company, its foreign companies and its group. Season {sid.replace('-', ' ')} resets every three months.</p>
+      {live.length === 0 ? (
+        <p>No companies ranked this season yet.</p>
+      ) : (
+        <div className="scroll">
+          <table className="hof">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Company</th>
+                <th>Run by</th>
+                <th className="num">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {live.map((r: any, i: number) => (
+                <tr key={i}>
+                  <td>{i + 1}</td>
+                  <td>
+                    {FLAGS[r.country] || ''} {r.company}
+                    <br />
+                    <span className="muted">
+                      {r.city}
+                      {r.listed ? ' · listed' : ''}
+                    </span>
+                  </td>
+                  <td>
+                    {r.display_name}
+                    {r.generation > 1 ? <span className="muted"> · generation {r.generation}</span> : null}
+                  </td>
+                  <td className="num">{byCountry(r.value, r.country)}</td>
                 </tr>
               ))}
             </tbody>

@@ -4,7 +4,7 @@ import { requireUser } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, resolveAi, forClient } from '@/lib/game/store';
 import { act } from '@/lib/engine/core';
 import { publishNews } from '@/lib/game/liveops';
-import { recordPoints } from '@/lib/game/endless';
+import { recordPoints, recordCompany } from '@/lib/game/endless';
 import { limited } from '@/lib/http/rate';
 
 export const dynamic = 'force-dynamic';
@@ -53,6 +53,6 @@ export async function POST(req: Request) {
   const ok = await saveGame(row, state);
   if (!ok) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
   // bookkeeping runs after the response is sent, so the player does not wait for it
-  after(() => Promise.allSettled([logAction(row, parsed.data.type, parsed.data), publishNews(r.events), recordPoints(user.id, state, r.events)]));
+  after(() => Promise.allSettled([logAction(row, parsed.data.type, parsed.data), publishNews(r.events), recordPoints(user.id, state, r.events), recordCompany(user.id, row.id, state)]));
   return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai' && e.t !== 'news' && e.t !== 'pts'), error: r.error });
 }
