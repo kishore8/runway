@@ -7,16 +7,14 @@ const supaWs = supa.replace(/^https:/, 'wss:');
 // Google ad hosts are listed for H5 Games Ads; 'unsafe-inline' is needed by Next.js's inline bootstrap
 // scripts, and 'unsafe-eval' only in development (hot reload).
 const ads = 'https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.gstatic.com https://*.googleadservices.com https://*.adtrafficquality.google';
-// Cloudflare Turnstile (the sign-in bot check) loads a script and an iframe from this host.
-const turnstile = 'https://challenges.cloudflare.com';
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${dev ? "'unsafe-eval'" : ''} ${ads} ${turnstile}`,
+  `script-src 'self' 'unsafe-inline' ${dev ? "'unsafe-eval'" : ''} ${ads}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   `img-src 'self' data: blob: ${ads}`,
-  `connect-src 'self' ${supa} ${supaWs} ${ads} ${turnstile}`,
-  `frame-src ${ads} ${turnstile}`,
+  `connect-src 'self' ${supa} ${supaWs} ${ads}`,
+  `frame-src ${ads}`,
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

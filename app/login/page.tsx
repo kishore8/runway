@@ -1,90 +1,32 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { browserClient } from '@/lib/supabase/browser';
 
 /*
- * Sign-in: Google (when NEXT_PUBLIC_GOOGLE_LOGIN=1 and the Google provider is set up in Supabase)
- * and a one-tap email link. When NEXT_PUBLIC_TURNSTILE_SITE_KEY is set, the email form asks for a
- * free Cloudflare Turnstile check first, and Supabase verifies the token (Auth → Attack Protection),
- * so nobody can use the form to spam sign-in emails.
+ * Sign-in is Google only (Supabase Auth → Providers → Google). No emails are sent, so there is no
+ * email limit to hit and no sign-in form for bots to abuse.
  */
-const GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_LOGIN === '1';
-const TURNSTILE = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '';
-
-declare global {
-  interface Window {
-    turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id?: string) => void };
-  }
-}
-
 export default function Login() {
-  const [email, setEmail] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const [wait, setWait] = useState(0);
-  const [token, setToken] = useState('');
-  const box = useRef<HTMLDivElement>(null);
-  const widget = useRef<string | undefined>(undefined);
 
-  // explain why the player came back here (expired or broken sign-in link)
+  // explain why the player came back here (cancelled or failed sign-in)
   useEffect(() => {
     const e = new URLSearchParams(window.location.search).get('e');
-    if (e === 'expired') setMsg('That sign-in link has expired or was already used. Ask for a new one.');
+    if (e === 'expired') setMsg('That sign-in took too long or was already used. Please try again.');
     else if (e === 'link') setMsg('Sign-in did not finish. Please try again.');
   }, []);
-  useEffect(() => {
-    if (!wait) return;
-    const t = setTimeout(() => setWait(wait - 1), 1000);
-    return () => clearTimeout(t);
-  }, [wait]);
-  // load the Turnstile check only when it is configured
-  useEffect(() => {
-    if (!TURNSTILE || !box.current) return;
-    const draw = () => {
-      if (!window.turnstile || !box.current || widget.current) return;
-      widget.current = window.turnstile.render(box.current, { sitekey: TURNSTILE, theme: 'dark', callback: (t: string) => setToken(t), 'expired-callback': () => setToken('') });
-    };
-    if (window.turnstile) return draw();
-    const s = document.createElement('script');
-    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    s.async = true;
-    s.onload = draw;
-    document.head.appendChild(s);
-  }, []);
-
-  const redirectTo = `${typeof window !== 'undefined' ? window.location.origin : process.env.NEXT_PUBLIC_SITE_URL}/auth/callback`;
 
   async function google() {
     setBusy(true);
+    setMsg('');
+    const redirectTo = `${window.location.origin}/auth/callback`;
     const { error } = await browserClient().auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
     if (error) {
       setBusy(false);
-      setMsg(/not enabled|provider/i.test(error.message) ? 'Google sign-in is not switched on yet. Use the email link for now.' : 'Could not start Google sign-in. Try again, or use the email link.');
+      setMsg(/not enabled|provider/i.test(error.message) ? 'Google sign-in is not switched on yet. Please try again later.' : 'Could not start Google sign-in. Please try again.');
     }
-  }
-
-  async function emailLink(e: React.FormEvent) {
-    e.preventDefault();
-    if (TURNSTILE && !token) return setMsg('Please finish the quick check first.');
-    setBusy(true);
-    const { error } = await browserClient().auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo, ...(TURNSTILE ? { captchaToken: token } : {}) } });
-    setBusy(false);
-    if (TURNSTILE) {
-      window.turnstile?.reset(widget.current);
-      setToken('');
-    }
-    // one email a minute from this screen; Supabase also limits emails per hour on its side
-    setWait(60);
-    setMsg(
-      error
-        ? /rate|limit|seconds/i.test(error.message)
-          ? 'Too many sign-in emails right now. Wait a minute and try again.'
-          : /captcha/i.test(error.message)
-            ? 'The quick check failed. Please try it again.'
-            : 'Could not send the email. Check the address and try again.'
-        : 'Check your inbox for a sign-in link. It works once and expires in an hour.',
-    );
   }
 
   return (
@@ -92,24 +34,15 @@ export default function Login() {
       <div className="panel auth">
         <h1>Sign in to play</h1>
         <p className="muted">Your company is saved to your account, so you can continue on any device.</p>
-        {GOOGLE && (
-          <>
-            <button className="btn" onClick={google} disabled={busy}>
-              Continue with Google
-            </button>
-            <p className="muted" style={{ textAlign: 'center', margin: 0 }}>
-              or get a sign-in link by email
-            </p>
-          </>
-        )}
-        <form onSubmit={emailLink} className="auth" style={{ margin: 0 }}>
-          <label htmlFor="email">Your email</label>
-          <input id="email" type="email" required autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
-          {TURNSTILE && <div ref={box} />}
-          <button className={GOOGLE ? 'btn alt' : 'btn'} disabled={busy || wait > 0}>
-            {busy ? 'Sending…' : wait > 0 ? `Send again in ${wait}s` : 'Email me a link'}
-          </button>
-        </form>
+        <button className="btn g-btn" onClick={google} disabled={busy}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48">
+            <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z" />
+            <path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z" />
+            <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z" />
+            <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z" />
+          </svg>
+          {busy ? 'Opening Google…' : 'Continue with Google'}
+        </button>
         {msg && <p role="status">{msg}</p>}
         <p className="muted">
           By signing in you agree to the <Link href="/terms">terms</Link> and <Link href="/privacy">privacy policy</Link>.

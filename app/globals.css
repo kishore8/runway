@@ -724,3 +724,6 @@ body.stage .side{border-radius:var(--r3);padding:var(--s4)}
 .learn{margin:var(--s3) 0;padding:var(--s3) var(--s4);border-radius:var(--r2);background:rgba(120,180,255,.08);border:1px solid rgba(120,180,255,.25)}
 .learn b{font:15px 'Lilita One',sans-serif;color:#9fc8ff}
 .learn p{margin:var(--s1) 0 0;font-size:15px;line-height:1.5}
+.g-btn{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border-bottom-color:#c9ccd2;text-shadow:none;font-size:18px}
+.g-btn:hover{filter:brightness(.97)}
+.g-btn svg{flex:none;background:#fff;border-radius:50%}

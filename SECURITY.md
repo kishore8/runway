@@ -3,11 +3,10 @@
 ## What the code does
 
 **Sign-in**
-- Players sign in with Google or an email link (Supabase Auth).
+- Players sign in with Google only (Supabase Auth). The game sends no sign-in emails.
 - `/play` and `/account` need a signed-in player. The middleware sends everyone else to `/login`.
 - The callback after sign-in always goes to a fixed page (`/play`). It never follows a URL taken from the request, so nobody can use it to bounce players to another website.
-- Expired or reused sign-in links come back to `/login` with a clear message.
-- The login screen allows one email a minute. Supabase also limits emails per hour on its side.
+- A cancelled or failed Google sign-in comes back to `/login` with a clear message.
 
 **Only this site can change things**
 - The middleware rejects any POST, PUT, PATCH or DELETE to `/api/*` or `/auth/*` whose `Origin` isn't this site.
@@ -61,15 +60,13 @@
    - Set **Site URL** to the production address, for example `https://runwaygame.in`.
    - Add `https://<your-domain>/**` to **Redirect URLs**.
    - Keep `http://localhost:3000/**` only if you still develop against this project. Better: use a separate dev project.
-2. **Auth → Emails → SMTP:** connect your own email sender, such as Resend, Brevo or Amazon SES. Supabase's built-in sender only sends a few emails an hour and is meant for testing.
-3. **Auth → Attack Protection:** turn on CAPTCHA with Cloudflare Turnstile, which is free. Then pass the token from the login page (ask Claude to wire it).
-4. **Auth → Rate Limits:** keep email sign-ins at about 30 an hour per project to start.
-5. **Auth → Providers → Google:** use your own Google OAuth client, with the production domain as an authorised origin and redirect.
-6. **API keys:** your service role key was pasted into a Terminal window while setting up. Before launch, rotate it to be safe:
+2. **Auth → Providers:** Google on, Email off. Sign-in is Google only, so no email sender is needed.
+3. **Auth → Providers → Google:** use your own Google OAuth client, with the production domain as an authorised origin and redirect (steps in the audit section below).
+4. **API keys:** your service role key was pasted into a Terminal window while setting up. Before launch, rotate it to be safe:
    - Supabase: Project Settings → API keys.
    - Update `.env.local` and the Vercel environment variables with the new key.
-7. **Database → Extensions:** turn on `pg_cron`, then schedule the clean-up jobs shown in migrations 003 and 004.
-8. **Database:** run `004_security.sql`. (Already done on the current project on 26 Nov 2026.)
+5. **Database → Extensions:** turn on `pg_cron`, then schedule the clean-up jobs shown in migrations 003 and 004.
+6. **Database:** run `004_security.sql` and `006_hide_game_state.sql`. (Already done on the current project on 26 Nov 2026.)
 
 ### Vercel
 - Set the environment variables listed in the README. Use a long random `CRON_SECRET`, for example `openssl rand -hex 32`.
@@ -89,7 +86,7 @@
 - **City check could read the wrong country.** `/api/game` (new game) now reads the city's position before waiting on the database. The engine's country tables are shared by every request on a server, so another player's request could switch them during the wait.
 - **Package versions were not locked.** `package-lock.json` is now in the repo, and `package.json` asks for at least the patched Next.js 15.5.29 and React 19.3.1.
 - **No overall AI budget.** `AI_GLOBAL_DAILY` (default 5,000 calls a day, all players together) caps the Anthropic bill on a viral day, on top of the per-player limit.
-- **Sign-in:** "Continue with Google" is back behind `NEXT_PUBLIC_GOOGLE_LOGIN=1`, and the email form can ask for a Cloudflare Turnstile check (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`) so nobody can spam sign-in emails through the form. The Content Security Policy allows Turnstile.
+- **Sign-in is Google only.** The email-link form is gone, so there is no email limit to hit and no form for bots to spam.
 
 ### Checked and fine
 - Every `POST`/`DELETE` route checks the session, the request's origin, its shape (zod) and a per-player rate limit.
@@ -102,12 +99,15 @@
 
 ### Still to do before inviting the public
 1. **Run migration 006** in the Supabase SQL editor.
-2. **Custom email sender (required).** Supabase's built-in sender sends 2 emails an hour and only to your own team. Connect Resend (free for 3,000 emails a month, at most 100 a day; Pro is $20/month for 50,000): Auth → Emails → SMTP Settings. Then raise Auth → Rate Limits → emails per hour (start at 100).
-3. **Google sign-in:** create an OAuth client in Google Cloud Console (Web application). Authorised JavaScript origin: your site. Authorised redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`. Paste the client ID and secret in Supabase → Auth → Providers → Google, then set `NEXT_PUBLIC_GOOGLE_LOGIN=1` in Vercel. Make sure Auth → URL Configuration lists `https://<your-site>/auth/callback` in Redirect URLs.
-4. **Turnstile:** create a free widget in Cloudflare, put the site key in `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and the secret in Supabase → Auth → Attack Protection.
-5. **Supabase Pro ($25/month)** before real players: free projects pause after a week with no traffic, and have no daily backups and a 500 MB database.
-6. **Rotate the service role key** (it was pasted in Terminal during setup) and update Vercel.
-7. **Error monitoring:** add Sentry (free tier) or at least turn on Vercel log drains, so you hear about crashes before players do.
-8. **Same region for app and database:** Vercel runs in `hnd1` (Tokyo). If Supabase is in Mumbai, switch Vercel to `bom1` in `vercel.json`; every request makes several database calls.
-9. **Privacy policy:** it mentions India's DPDP Act only. Players in the UK need UK GDPR wording, and US players in California need CCPA wording. Have someone review it before you open other countries.
-10. **Payments:** keep `PAYMENTS_ENABLED=false` until the Razorpay webhook is built and tested.
+2. **Google sign-in (required before you push, or nobody can sign in):**
+   - Google Cloud Console → APIs & Services → OAuth consent screen: app name "Runway", your support email, scopes `email`, `profile`, `openid`. Then **Publish app** so anyone can sign in, not just test users.
+   - Credentials → Create credentials → OAuth client ID → Web application. Authorised JavaScript origins: `https://runway-one-mu.vercel.app` (and `http://localhost:3000` for testing). Authorised redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`.
+   - Supabase → Auth → Providers → Google: turn it on and paste the client ID and secret.
+   - Supabase → Auth → URL Configuration: Site URL `https://runway-one-mu.vercel.app`, and Redirect URLs `https://runway-one-mu.vercel.app/**` (plus `http://localhost:3000/**` while you develop).
+3. **Turn off email sign-in** in Supabase → Auth → Providers → Email, so the old email-link route cannot be used directly.
+4. **Supabase Pro ($25/month)** before real players: free projects pause after a week with no traffic, and have no daily backups and a 500 MB database.
+5. **Rotate the service role key** (it was pasted in Terminal during setup) and update Vercel.
+6. **Error monitoring:** add Sentry (free tier) or at least turn on Vercel log drains, so you hear about crashes before players do.
+7. **Same region for app and database:** Vercel runs in `hnd1` (Tokyo). If Supabase is in Mumbai, switch Vercel to `bom1` in `vercel.json`; every request makes several database calls.
+8. **Privacy policy:** it mentions India's DPDP Act only. Players in the UK need UK GDPR wording, and US players in California need CCPA wording. Have someone review it before you open other countries.
+9. **Payments:** keep `PAYMENTS_ENABLED=false` until the Razorpay webhook is built and tested.
