@@ -78,17 +78,17 @@ export default function Home() {
       <section className="lp-run" aria-labelledby="run-h">
         <h2 id="run-h">Your runway</h2>
         <ol className="lp-strip">
-          {STOPS.map((s) => (
+          {STOPS.map((s, i) => (
             <li key={s.t}>
               <span className="lp-coin" aria-hidden="true">
-                {s.icon}
+                {i + 1}
               </span>
               <b>{s.t}</b>
               <span>{s.d}</span>
             </li>
           ))}
           <li className="lp-plane" aria-hidden="true">
-            ✈️
+            <svg viewBox="0 0 24 24" width="36" height="36" fill="#ffb020"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 00-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" /></svg>
           </li>
         </ol>
       </section>
