@@ -1,14 +1,20 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
+// The public address (runwaygame.app). Link previews, the sitemap and sign-in redirects are built from it.
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://runwaygame.app';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
+  alternates: { canonical: '/' },
   title: 'Runway: a startup story game',
   description:
     'Laid off on Monday, founder by Friday. Build a startup in India, the US, the UK, Singapore, the UAE or Nigeria, from a home office to a stock market listing, and learn the real registrations, taxes and fundraising along the way.',
-  openGraph: { title: 'Runway', description: 'Laid off on Monday. Founder by Friday. How long is your runway? A 3D startup story game.' },
+  openGraph: { title: 'Runway', description: 'Laid off on Monday. Founder by Friday. How long is your runway? A 3D startup story game.', url: '/', siteName: 'Runway', type: 'website' },
+  twitter: { card: 'summary_large_image', title: 'Runway', description: 'Laid off on Monday. Founder by Friday. A 3D startup story game.' },
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#8a5a2b' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0c1424' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

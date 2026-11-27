@@ -3,6 +3,14 @@ import { createServerClient } from '@supabase/ssr';
 
 // Refreshes the Supabase session cookie on every request and protects /play.
 export async function middleware(req: NextRequest) {
+  // Send visitors of the old production address (runway-one-mu.vercel.app) to the real domain.
+  // Only in production, and only for *.vercel.app hosts, so preview deployments keep working.
+  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  const host = req.headers.get('host') || '';
+  if (site && process.env.VERCEL_ENV === 'production' && host.endsWith('.vercel.app') && req.method === 'GET') {
+    const to = new URL(req.nextUrl.pathname + req.nextUrl.search, site);
+    if (to.host !== host) return NextResponse.redirect(to, 308);
+  }
   // Block cross-site writes: any POST/PUT/PATCH/DELETE to our API must come from this site.
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && /^\/(api|auth)\//.test(req.nextUrl.pathname)) {
     const o = req.headers.get('origin');

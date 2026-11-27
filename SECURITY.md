@@ -57,7 +57,7 @@
 
 ### Supabase (Dashboard)
 1. **Auth → URL Configuration**
-   - Set **Site URL** to the production address, for example `https://runwaygame.in`.
+   - Set **Site URL** to the production address, `https://runwaygame.app`.
    - Add `https://<your-domain>/**` to **Redirect URLs**.
    - Keep `http://localhost:3000/**` only if you still develop against this project. Better: use a separate dev project.
 2. **Auth → Providers:** Google on, Email off. Sign-in is Google only, so no email sender is needed.
@@ -101,9 +101,9 @@
 1. **Run migration 006** in the Supabase SQL editor.
 2. **Google sign-in (required before you push, or nobody can sign in):**
    - Google Cloud Console → APIs & Services → OAuth consent screen: app name "Runway", your support email, scopes `email`, `profile`, `openid`. Then **Publish app** so anyone can sign in, not just test users.
-   - Credentials → Create credentials → OAuth client ID → Web application. Authorised JavaScript origins: `https://runway-one-mu.vercel.app` (and `http://localhost:3000` for testing). Authorised redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`.
+   - Credentials → Create credentials → OAuth client ID → Web application. Authorised JavaScript origins: `https://runwaygame.app`, `https://www.runwaygame.app` (and `http://localhost:3000` for testing). Authorised redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`.
    - Supabase → Auth → Providers → Google: turn it on and paste the client ID and secret.
-   - Supabase → Auth → URL Configuration: Site URL `https://runway-one-mu.vercel.app`, and Redirect URLs `https://runway-one-mu.vercel.app/**` (plus `http://localhost:3000/**` while you develop).
+   - Supabase → Auth → URL Configuration: Site URL `https://runwaygame.app`, and Redirect URLs `https://runwaygame.app/**` (plus `http://localhost:3000/**` while you develop).
 3. **Turn off email sign-in** in Supabase → Auth → Providers → Email, so the old email-link route cannot be used directly.
 4. **Supabase Pro ($25/month)** before real players: free projects pause after a week with no traffic, and have no daily backups and a 500 MB database.
 5. **Rotate the service role key** (it was pasted in Terminal during setup) and update Vercel.
