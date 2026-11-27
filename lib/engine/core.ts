@@ -13,6 +13,7 @@ import { LINEUP } from './countries/sectors.ts';
 import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/index.ts';
 import { MOMENTS } from './moments.ts';
 import { LOCAL } from './countries/local.ts';
+import { archFor, SKIN, BREAK_ROOM } from './business.ts';
 let EV=[],QUIET=false;
 const emit=e=>{if(!QUIET)EV.push(e)};
 const toast=m=>emit({t:'toast',m});
@@ -405,10 +406,14 @@ const goods=()=>sec().grp==='goods';
 const cityP=()=>CITYP[S.city]||CITYP[CITIES[0]];
 const aff=()=>(cityP().aff||{})[S.sector]||0;
 const cityMul=k=>cityP()[k]||1;
-const U=()=>goods()?'customers':'users';
-const bname=t=>(goods()&&{lab:'R&D Lab',farm:'Warehouse',sales:'Distribution Hub'}[t])||B[t].n;
-const bglyph=t=>(goods()&&{lab:'R&D',farm:'WH'}[t])||B[t].g;
-const rn=r=>goods()&&r==='eng'?'Product developer':ROLES[r].n;
+const ARCH=()=>{const s=sec()||{};return archFor(s.id,s.base)},SK=()=>SKIN[ARCH()]||SKIN.software,BRK=()=>BREAK_ROOM[CTRY]||BREAK_ROOM.in;
+const U=()=>SK().unit||(goods()?'customers':'users');
+const bname=t=>t==='cafe'?BRK().n:(SK().b[t]&&SK().b[t].n)||B[t].n;
+const bglyph=t=>t==='cafe'?BRK().g:t==='sales'?(PK?PK.sym.trim():'₹'):(SK().b[t]&&SK().b[t].g)||B[t].g;
+const bdesc=t=>t==='gym'?`Restores team morale faster than a ${bname('cafe')}.`:(SK().b[t]&&SK().b[t].d)||B[t].d;
+const rdesc=r=>(SK().r[r]&&SK().r[r].d)||ROLES[r].d;
+const bizInfo=()=>({arch:ARCH(),label:SK().label,first:SK().first});
+const rn=r=>(SK().r[r]&&SK().r[r].n)||ROLES[r].n;
 const cityOf=i=>S.cities[Math.floor(i/PLOT)];
 const plotRC=i=>{const l=i%PLOT;return[Math.floor(l/GW),l%GW]};
 const ringOf=i=>{const[r,c]=plotRC(i);return Math.max(Math.abs(r-CEN),Math.abs(c-CEN))-.5};
@@ -572,7 +577,7 @@ function evChoose(i){const c=M.e.c[i];if(c.mergeEq){mergeEq({name:c.mergeEq});M=
   const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv);
   if(c.loan){(S.loans=S.loans||[]).push({k:c.loan.k,emi:c.loan.emi,share:c.loan.share,left:c.loan.left});S.cash+=c.loan.amt}
   if(c.bridge){capInit();dilute(.04);S.cap.push({n:'Bridge note (existing investors)',p:4,kind:'common'});syncOwn();S.cash+=c.bridge}}remember(M.e.title,c.l,r.t);log(`${M.e.title}: ${r.t}`,r.luck==='It did not pay off.'?'bad':'');snd(r.luck==='It did not pay off.'?'bad':'ok');M={k:'evout',r,learn:M.e.learn||''};save();render()}
-function build(t){const i=M.i,ci=cityOf(i);if(count(t,ci)>=maxN(t,ci))return toast(ci===S.city?'Upgrade your HQ to build more':`Upgrade your ${ci} office to build more`);if(B[t].need&&hqL()<B[t].need)return toast(`${B[t].n} needs HQ level ${B[t].need}`);const c=cost(t,1);
+function build(t){const i=M.i,ci=cityOf(i);if(count(t,ci)>=maxN(t,ci))return toast(ci===S.city?'Upgrade your HQ to build more':`Upgrade your ${ci} office to build more`);if(B[t].need&&hqL()<B[t].need)return toast(`${bname(t)} needs HQ level ${B[t].need}`);const c=cost(t,1);
  if(S.cash<c)return toast('Not enough cash');if(busy()>=S.builders)return toast('All builders are busy');
  S.cash-=c;S.b.push({t,lvl:0,i,s:0,up:S.clock+upTime(1)});stat('build');M=null;save();render()}
 function upgrade(i){const b=S.b.find(x=>x.i===i),n=b.lvl+1,ci=cityOf(i),br=ci!==S.city;if(n>maxL(b.t,ci))return toast(b.t==='hq'?(br?'Upgrade your main HQ first':'HQ is maxed out'):br?`Upgrade your ${ci} office first`:'Upgrade your HQ first');
@@ -1769,6 +1774,7 @@ export function introState(){return fresh()}
 export function bindView(state:GameState){applyPack(state.country||'in');S=state;M=state.pending||null;ensureCast()}
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
+export {bdesc,rdesc,bizInfo};
 export {groupInfo,empireInfo,founderAge,succOpts,ladder,goalInfo,blockKind,HQI,CEN,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,payout,capInit,LEVELS,PERKS,levelOf,repFor,mcapNow,PUB,PLOT,GW,cityOf,plotRC,ringOf,parcelOf,plotOpen,parcels,landOwned,landCost,baseR,hqOf,cityL,branchL,crowd,playStyle,SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,
