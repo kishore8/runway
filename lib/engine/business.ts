@@ -198,3 +198,132 @@ export const ECON: Record<Arch, { gm: number; rpe: number; vm: number }> = {
 
 /* Valuation as a multiple of yearly revenue, by round. Multiples shrink as companies grow, as in real markets. */
 export const ROUND_MULT = [22, 18, 14, 11, 8];
+
+/* ---------------------------------------------------------------------------------------------
+   How each business type actually works. The same building or role has a different weight in
+   different businesses: a cold store matters far more to a food company than to a software one,
+   a compliance team far more to a fintech. Weights multiply the base effect of that building or
+   role (1 = the generic effect). sal scales the role's salary. why says, in one line, why it
+   matters for this kind of company; the hire and build screens show it.
+   --------------------------------------------------------------------------------------------- */
+type Tune = { b: Partial<Record<BKey, number>>; r: Partial<Record<RKey, number>>; sal: Partial<Record<RKey, number>>; why: { b: Partial<Record<BKey, string>>; r: Partial<Record<RKey, string>> } };
+export const TUNE: Record<Arch, Tune> = {
+  software: {
+    b: { lab: 1.4, ai: 1.3, hub: 1.2, sales: 1.2, wh: 0.6, shield: 0.8 }, r: { eng: 1.4, pm: 1.3, sec: 1.2, rep: 1.1, ops: 0.7 }, sal: { eng: 1.2, pm: 1.1, sec: 1.1 },
+    why: { b: { lab: 'Software lives or dies on the product. Each level makes it worth more to every customer.', hub: 'Software customers cancel quietly. Customer success catches them first.', ai: 'AI features are what customers now pay extra for.', wh: 'Software needs little physical space, so this does less for you.' },
+      r: { eng: 'Your product is your factory. Engineers matter more here than anywhere.', pm: 'Decides what gets built. A good one stops engineers building the wrong thing.', sec: 'Big customers won\'t sign without a security review.', ops: 'Cloud bills are a small share of software costs, so the savings are smaller.' } },
+  },
+  fintech: {
+    b: { shield: 1.6, ai: 1.4, hub: 1.2, lab: 1.1, wh: 0.7 }, r: { law: 1.6, sec: 1.5, eng: 1.2, ops: 1.2 }, sal: { law: 1.2, sec: 1.2, eng: 1.25 },
+    why: { b: { shield: 'Without licences and audits, a regulator can shut you down overnight.', ai: 'Better risk models mean fewer bad loans and less fraud, which is most of your margin.', hub: 'People panic when money goes missing. Fast support keeps their trust.' },
+      r: { law: 'Regulators decide whether you exist. Compliance is a product feature in finance.', sec: 'Fraudsters target payment apps first. Every breach costs money and trust.', ops: 'Watches fraud losses and payment failures, which eat fintech margins.' } },
+  },
+  marketplace: {
+    b: { wh: 1.5, farm: 1.4, hub: 1.3, ai: 1.3, sales: 1.3, mkt: 1.2, lab: 0.8 }, r: { ops: 1.6, sup: 1.3, mkt: 1.3, rep: 1.2, eng: 0.8 }, sal: { sup: 0.8 },
+    why: { b: { farm: 'Every order needs space to pick and pack. Capacity is your ceiling.', wh: 'Fulfilment is where delivery companies win or lose money on each order.', ai: 'Smarter routes and stock cut the cost of every single delivery.', hub: 'One late order can lose a customer for good. Riders need support too.' },
+      r: { ops: 'Delivery is an operations business. Every minute and every bit of cost per order counts.', sup: 'Missing items and late riders happen daily. Support keeps customers coming back.', mkt: 'Marketplaces need both sides to grow. Marketing brings buyers in.', eng: 'The app matters, but operations matter more.' } },
+  },
+  brand: {
+    b: { mkt: 1.5, studio: 1.5, lab: 1.3, farm: 1.2, wh: 1.2, shield: 1.2, ai: 0.9 }, r: { des: 1.6, mkt: 1.5, ops: 1.3, rep: 1.3, eng: 0.8 }, sal: { eng: 0.8 },
+    why: { b: { mkt: 'Brands are built on attention. Marketing turns it into customers.', studio: 'The brand is the product. A studio keeps it fresh and talked about.', lab: 'Better products mean better reviews and repeat buyers.', shield: 'Copies and fakes appear as soon as you succeed.' },
+      r: { des: 'In consumer brands, the look and feel is half the reason people buy.', mkt: 'Your biggest lever. Good brand marketers make the ad budget work much harder.', ops: 'Sourcing, factories and stock. Bad supply chains kill good brands.', rep: 'Shelf space in stores is hard to win and easy to lose.' } },
+  },
+  food: {
+    b: { shield: 1.5, farm: 1.4, wh: 1.4, sales: 1.3, lab: 1.2, ai: 1.1 }, r: { ops: 1.6, sec: 1.6, rep: 1.3, mkt: 1.2, eng: 1.1, sup: 0.9 }, sal: { eng: 0.7, ops: 0.9, sup: 0.8 },
+    why: { b: { farm: 'You can only sell what your kitchen can make.', wh: 'Food spoils. Cold storage cuts waste and lets you stock more.', shield: 'One food safety incident can close you. Testing protects the brand.', sales: 'Distribution gets you into shops and cafés where people buy food.' },
+      r: { ops: 'Ingredient costs and waste decide whether food companies make money.', sec: 'Inspectors visit without warning. A safety officer keeps you open.', rep: 'Food is sold where people already shop. Distributors open those doors.', eng: 'Food technologists improve recipes, shelf life and cost per unit.' } },
+  },
+  hardware: {
+    b: { farm: 1.5, lab: 1.4, shield: 1.4, wh: 1.3, hub: 1.3, ai: 1.1 }, r: { ops: 1.5, sec: 1.4, eng: 1.3, sup: 1.3, des: 1.2 }, sal: { eng: 1.1 },
+    why: { b: { farm: 'Hardware is limited by how many units you can build.', lab: 'Each new version is cheaper to make and better to use.', shield: 'Products can\'t be sold without safety approvals.', hub: 'Things break. Service decides whether customers buy again.' },
+      r: { ops: 'Manufacturing costs decide hardware margins.', sec: 'Safety failures mean recalls, and recalls can end a company.', eng: 'Better engineering means fewer parts and fewer failures.', sup: 'Field technicians fix things at customers\' homes and keep reviews good.' } },
+  },
+  health: {
+    b: { shield: 1.6, hub: 1.4, ai: 1.3, lab: 1.2, sales: 1.2, farm: 0.9 }, r: { law: 1.5, sup: 1.4, sec: 1.4, rep: 1.2, eng: 1.1 }, sal: { law: 1.2, sup: 1.1 },
+    why: { b: { shield: 'Medical rules and patient data laws are strict. Breaking them is not an option.', hub: 'Patients need someone to call. Good care keeps them with you.', ai: 'Better diagnostics are worth a lot to doctors and patients.', sales: 'Clinics, insurers and employers bring patients in bulk.' },
+      r: { law: 'Health has the strictest rules of any industry.', sup: 'Care coordinators keep patients on track and coming back.', sec: 'Medical records are the most sensitive data there is.', rep: 'Partnerships with clinics and insurers bring patients you can\'t reach alone.' } },
+  },
+  edu: {
+    b: { lab: 1.5, hub: 1.5, ai: 1.4, sales: 1.3, mkt: 1.2, wh: 0.8 }, r: { des: 1.5, sup: 1.4, rep: 1.3, pm: 1.2, mkt: 1.2 }, sal: { des: 0.9, sup: 0.8 },
+    why: { b: { lab: 'Course quality is what parents and learners pay for.', hub: 'Most learners drop out. Help desks keep them going.', ai: 'AI tutors give every learner a personal teacher.', sales: 'Admissions and school partnerships fill your classes.' },
+      r: { des: 'Learning designers turn content into courses people actually finish.', sup: 'Learners who get help finish, and those who finish recommend you.', rep: 'Counsellors convert curious parents into enrolments.', pm: 'Decides which courses to build next.' } },
+  },
+  property: {
+    b: { sales: 1.6, shield: 1.4, wh: 1.3, hub: 1.2, lab: 0.9 }, r: { rep: 1.6, law: 1.4, sup: 1.2, ops: 1.2, eng: 0.9 }, sal: { rep: 1.1 },
+    why: { b: { sales: 'Property is sold by people. Advisors close the deals that pay the bills.', shield: 'Every deal needs clean titles and contracts.', wh: 'Field teams inspect homes and handle visits in person.', hub: 'Tenants call when things break. Fast help keeps them renewing.' },
+      r: { rep: 'Advisors are your revenue. Each one closes deals every month.', law: 'One bad title or contract can cost more than a year of fees.', sup: 'Tenant support decides renewals and reviews.', ops: 'Runs inspections, visits and maintenance in the field.' } },
+  },
+};
+
+/* The numbers a founder in each business watches, worked out from customers, revenue and margins. */
+type KIn = { users: number; mrr: number; gm: number; churn: number; cap: number; heads: number; staff: number; b: (k: BKey) => number; money: (v: number) => string; fmt: (v: number) => string };
+const pc = (v: number) => (Math.round(v * 1000) / 10) + '%';
+export const KPI: Record<Arch, (x: KIn) => [string, string, string][]> = {
+  software: (x) => { const acc = Math.max(1, Math.round(x.users / 12)); return [
+    ['Paying accounts', x.fmt(acc), 'Companies paying you, about 12 seats each'],
+    ['Revenue per account', x.money(x.mrr / acc) + '/mo', 'What an average account pays each month'],
+    ['Monthly churn', pc(x.churn), 'Share of accounts that cancel each month. Under 2% is good'],
+    ['Seats in use', pc(Math.min(1, x.users / Math.max(1, x.cap))), 'How full your servers are']]; },
+  fintech: (x) => { const tpv = x.mrr / 0.012; return [
+    ['Payment volume', x.money(tpv) + '/mo', 'Money moving through your platform'],
+    ['Take rate', '1.2%', 'What you keep from each payment'],
+    ['Active accounts', x.fmt(x.users), 'People using you this month'],
+    ['Fraud losses', x.money(tpv * 0.0008 / (1 + 0.25 * x.b('shield'))) + '/mo', 'Compliance and risk teams bring this down']]; },
+  marketplace: (x) => { const gmv = x.mrr / 0.2, orders = Math.round(x.users * 3); return [
+    ['Gross order value', x.money(gmv) + '/mo', 'Everything customers bought through you'],
+    ['Orders', x.fmt(orders) + '/mo', 'About 3 orders per customer each month'],
+    ['Average order', x.money(gmv / Math.max(1, orders)), 'What a typical basket is worth'],
+    ['Capacity used', pc(Math.min(1, x.users / Math.max(1, x.cap))), 'Over 90% means late orders. Build more stores']]; },
+  brand: (x) => { const units = Math.round(x.users * 1.4); return [
+    ['Units sold', x.fmt(units) + '/mo', 'Products shipped to customers and stores'],
+    ['Average order', x.money(x.mrr / Math.max(1, x.users)), 'What each customer spends a month'],
+    ['Gross margin', pc(x.gm), 'Left from each sale after making the product'],
+    ['Repeat buyers', pc(Math.max(0.1, Math.min(0.8, 1 - x.churn * 8))), 'Customers who buy again. The heart of a brand']]; },
+  food: (x) => { const orders = Math.round(x.users * 4); return [
+    ['Orders', x.fmt(orders) + '/mo', 'About 4 orders per customer each month'],
+    ['Average order', x.money(x.mrr / Math.max(1, orders)), 'What a typical order is worth'],
+    ['Food cost', pc(1 - x.gm), 'Ingredients and packaging as a share of sales. Under 35% is healthy'],
+    ['Waste', pc(Math.max(0.02, 0.09 - 0.01 * x.b('wh'))), 'Food thrown away. Cold storage brings it down']]; },
+  hardware: (x) => [
+    ['Units in use', x.fmt(x.users), 'Products installed with customers'],
+    ['Revenue per unit', x.money(x.mrr / Math.max(1, x.users)) + '/mo', 'Sales, service and subscriptions per unit'],
+    ['Gross margin', pc(x.gm), 'Left after parts and assembly'],
+    ['Service calls', x.fmt(Math.round(x.users * 0.02 / (1 + 0.2 * x.b('hub')))) + '/mo', 'Service centres keep this down']],
+  health: (x) => { const visits = Math.round(x.users * 0.6); return [
+    ['Patients', x.fmt(x.users), 'People in your care'],
+    ['Consultations', x.fmt(visits) + '/mo', 'Visits, calls and tests each month'],
+    ['Revenue per consultation', x.money(x.mrr / Math.max(1, visits)), 'What each visit brings in'],
+    ['Patients kept each month', pc(1 - x.churn), 'Above 97% means patients trust you']]; },
+  edu: (x) => [
+    ['Learners', x.fmt(x.users), 'Students enrolled right now'],
+    ['Revenue per learner', x.money(x.mrr / Math.max(1, x.users)) + '/mo', 'What each learner pays'],
+    ['Course completion', pc(Math.min(0.85, 0.3 + 0.03 * x.b('hub') + 0.03 * x.b('lab'))), 'Better content and help desks raise this'],
+    ['Learners lost each month', pc(x.churn), 'Dropouts. The biggest risk in education']],
+  property: (x) => { const deals = Math.max(1, Math.round(x.users * 0.004)); return [
+    ['Active listings', x.fmt(Math.round(x.users * 0.15)), 'Homes and offices on your platform'],
+    ['Deals closed', x.fmt(deals) + '/mo', 'Rentals and sales completed'],
+    ['Revenue per deal', x.money(x.mrr / deals), 'Fees earned on each deal'],
+    ['Advisors', x.fmt(x.heads), 'People who close deals for you']]; },
+};
+
+/* The first time you hire a role or open a building, a short story of what it changed. */
+export const FIRSTS: Record<Arch, { r: Partial<Record<RKey, string>>; b: Partial<Record<BKey, string>> }> = {
+  software: { r: { eng: 'Your first engineer rewrites the sign-up flow in a weekend. Trial sign-ups go up the next Monday.', pm: 'Your first product manager kills four features nobody used. The team ships faster without them.', sup: 'Your first customer success manager calls every account that hasn\'t logged in for two weeks. Three of them were about to cancel.', sec: 'Your first security engineer finds an open database on day two. Nobody had noticed.' },
+    b: { lab: 'The Dev Lab opens. For the first time, the engineers have a room with a whiteboard and no customer calls.', farm: 'The Server Farm goes live. The site stops slowing down every Monday morning.', hub: 'Customer Success moves into its own space. Renewals become someone\'s actual job.', ai: 'The AI Lab ships its first feature: summaries of every customer\'s usage. Sales loves it.' } },
+  fintech: { r: { law: 'Your first compliance officer reads every customer check from the last year and finds 200 incomplete files. You fix them before anyone asks.', sec: 'Your first fraud engineer blocks a ring of fake accounts in her first week.', eng: 'Your first payments engineer cuts failed transactions in half.', ops: 'Your risk lead finds you have been refunding the same fraudsters three times.' },
+    b: { shield: 'The Compliance Office opens. Your licence application finally has a real team behind it.', ai: 'The Risk AI Lab trains its first model. Fraud losses fall the next month.', farm: 'Your own Data Centre goes live. Payments clear in seconds, not minutes.', hub: 'The Support Centre opens 24 hours a day. People with money problems don\'t wait for business hours.' } },
+  marketplace: { r: { ops: 'Your first operations lead redraws every delivery route on a whiteboard. Average delivery time falls by eight minutes.', sup: 'Your first support agent answers 300 messages on day one, most of them "where is my order?".', mkt: 'Your first growth marketer runs a neighbourhood flyer test. It beats every online ad you ran.', rep: 'Your first seller partnerships manager signs twelve local shops in a week.' },
+    b: { farm: 'Your first Dark Store opens. Shelves, scanners and a whiteboard of today\'s orders.', wh: 'The Fulfilment Centre opens. Orders are packed in four minutes instead of twelve.', hub: 'Riders get a hub with water, chargers and a place to sit between orders.', ai: 'The Routing AI Lab sends its first optimised routes. Riders complete more orders per shift.' } },
+  brand: { r: { des: 'Your first designer redoes the packaging. People start posting photos of the box.', mkt: 'Your first brand marketer finds that customers love one product you barely advertise.', ops: 'Your supply chain manager finds a factory that makes the same thing for 20% less.', rep: 'Your first retail sales hire gets you into a chain of 40 stores.' },
+    b: { mkt: 'The Marketing Tower opens. Shoots, influencer packages and ads all come from one place now.', studio: 'The Brand Studio opens. The brand finally has a look that is consistent everywhere.', farm: 'Your own Factory starts production. You control quality for the first time.', lab: 'The Design Studio opens. Samples come back in a week instead of a month.' } },
+  food: { r: { ops: 'Your first production manager weighs everything that gets thrown away. Waste was 14% of sales.', sec: 'Your first food safety officer redoes the temperature logs. The next inspection takes ten minutes.', rep: 'Your first distribution hire gets you into 30 corner shops in a month.', eng: 'Your first food technologist adds three days to your shelf life without changing the taste.' },
+    b: { farm: 'Your Production Kitchen opens. You can finally make more than you sell.', wh: 'The Cold Store is switched on. Nothing spoils over the weekend any more.', shield: 'The Food Safety Lab tests its first batch. You print the results on the label.', sales: 'The Distribution Office opens. Vans leave at 5 a.m. with your name on the side.' } },
+  hardware: { r: { ops: 'Your first manufacturing lead cuts six parts from the design. Each unit costs less to build.', sec: 'Your safety engineer finds a battery issue before any customer does.', eng: 'Your first hardware engineer gets the prototype to survive a drop test.', sup: 'Your first field technician fixes ten units in a day and writes down every fault.' },
+    b: { farm: 'The Assembly Plant starts its first shift. The first hundred units roll off the line.', lab: 'The R&D Lab opens. Prototypes take days instead of weeks.', shield: 'The Certification Office files your safety approvals. Retailers can finally stock you.', hub: 'The Service Centre opens. Broken units get fixed in two days instead of two weeks.' } },
+  health: { r: { law: 'Your first medical-legal counsel rewrites your consent forms. Hospitals start returning your calls.', sup: 'Your first care coordinator calls every patient who missed a follow-up.', sec: 'Your data security engineer encrypts every patient record. You sleep better.', rep: 'Your first partnerships manager signs a clinic chain with 20 branches.' },
+    b: { shield: 'Clinical Compliance opens. Your first audit passes without a single finding.', hub: 'The Care Centre opens. Patients can talk to a person, not a bot.', ai: 'The Diagnostics AI Lab flags its first early warning that a doctor confirms.', sales: 'The Partnerships Office signs its first insurer.' } },
+  edu: { r: { des: 'Your first learning designer cuts every lesson to under ten minutes. Completion jumps.', sup: 'Your first student success hire calls learners who stopped logging in. Half come back.', rep: 'Your first admissions counsellor fills next month\'s batch in a week.', pm: 'Your course product manager finds which lessons learners skip, and why.' },
+    b: { lab: 'The Content Studio opens: cameras, lights and a quiet room to record.', hub: 'The Student Help Desk opens. Questions get answered in minutes, not days.', ai: 'The AI Tutor Lab launches practice questions that adapt to each learner.', sales: 'The Admissions Office signs its first school partnership.' } },
+  property: { r: { rep: 'Your first property advisor closes three rentals in her first week.', law: 'Your first legal hire finds a title problem that would have voided a big sale.', sup: 'Your first tenant support agent fixes a leaking tap before the tenant has to call twice.', ops: 'Your field operations lead visits every listing. A dozen photos were years old.' },
+    b: { sales: 'Property Advisors move into their own office. Walk-ins start the same week.', shield: 'The Legal and Title Desk opens. Every deal is checked before signing.', wh: 'The Field Office opens. Inspections happen the same day they are booked.', hub: 'Tenant Support opens a hotline. Renewals go up.' } },
+};

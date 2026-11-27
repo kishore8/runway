@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../lib/engine/core.ts';
+import { TUNE } from '../lib/engine/business.ts';
+const W = (kind: 'b' | 'r', k: string) => ((TUNE as any).software[kind][k] ?? 1);
 
 const T0 = 1_800_000_000_000;
 
@@ -33,7 +35,7 @@ test('new buildings: every type can be built, finishes, and moves its stat in th
     assert.ok(nb && nb.lvl >= 1, t + ' finished building');
     E.bindView(s);
     if (t === 'ai') assert.ok(E.mrr() > before.mrr * 0.98 && nb.lvl >= 1);
-    if (t === 'wh') assert.ok(E.cap() >= before.cap + 5000);
+    if (t === 'wh') assert.ok(E.cap() >= before.cap + Math.round(5000 * W('b', 'wh')) - 1, 'warehouse adds capacity, weighted for a software company');
     for (const k of ['cash', 'users', 'hype', 'morale']) assert.ok(Number.isFinite(s[k]), `${t}: ${k}`);
   }
 });
@@ -54,7 +56,7 @@ test('new roles: hiring each one works and has its stated effect', () => {
     assert.equal(E.heads(), before.heads + 1);
     if (role === 'pm') assert.ok(E.mrr() > before.mrr * 0.99, 'product manager raises revenue');
     if (role === 'ops') assert.ok(ratio() < before.ops, 'operations lead cuts running costs per rupee of revenue');
-    if (role === 'sec') assert.equal(E.defense() - before.def, 10, 'security engineer adds 10 defence');
+    if (role === 'sec') assert.equal(E.defense() - before.def, 10 * W('r', 'sec'), 'security engineer adds 10 defence, weighted for a software company');
     assert.ok(Number.isFinite(s.cash));
   }
 });
@@ -74,4 +76,19 @@ test('role limits and the HQ gate are enforced', () => {
   const free = [...Array(E.PLOT).keys()].find(i => !g.b.some((b: any) => b.i === i) && E.plotOpen(i))!;
   const r = E.act(g, { type: 'build', i: free, t: 'ai' }, T0 + 1000);
   assert.ok(!r.state.b.some((b: any) => b.t === 'ai'), 'AI Lab is locked below HQ level 3');
+});
+
+test('business types change what buildings and roles do, and the descriptions match', () => {
+  for (const [sector, arch] of [['saas', 'software'], ['food', 'food'], ['qcom', 'marketplace']] as const) {
+    const s = demo('Bengaluru', sector); E.bindView(s);
+    const w = (TUNE as any)[arch].b.farm ?? 1;
+    assert.match(E.bdesc('farm'), new RegExp('\\+' + E.fmt(Math.round(8000 * w)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' capacity'), `${arch} farm text shows its real number`);
+    const k = E.bizKPI();
+    assert.equal(k.length, 4, arch + ' has four business numbers');
+  }
+  const f = demo('Bengaluru', 'food'); E.bindView(f);
+  assert.ok(E.keyFor().r.includes('ops'), 'operations is a key hire for food');
+  const sw = demo('Bengaluru', 'saas'); E.bindView(sw);
+  assert.ok(E.keyFor().r.includes('eng'), 'engineers are key for software');
+  assert.ok(E.roleSal('eng') > 120000, 'software engineers cost more than the base salary');
 });

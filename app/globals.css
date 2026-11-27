@@ -1268,3 +1268,9 @@ ul.gd li p{margin:3px 0 0;font-size:13px;color:var(--mut,#8b95a5);line-height:1.
 ul.gd li.locked b{opacity:.6}
 .gd-lock{font-size:12px;white-space:nowrap}
 .tag.new{background:rgba(61,139,255,.15);color:#6aa8ff;border-color:rgba(61,139,255,.35)}
+
+/* ---------- business type: key tags and KPIs ---------- */
+.tag.key{background:rgba(47,209,123,.12);color:#2fd17b;border-color:rgba(47,209,123,.35)}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:8px}
+.kpi{padding:12px 14px;border:1px solid var(--line,#232a33);border-radius:10px;display:grid;gap:4px}
+.kpi span{font-size:12px;color:var(--mut,#8b95a5)}.kpi b{font:600 18px 'IBM Plex Mono',monospace}.kpi small{font-size:12px;color:var(--mut,#8b95a5);line-height:1.4}

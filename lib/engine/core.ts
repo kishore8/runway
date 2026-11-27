@@ -13,7 +13,7 @@ import { LINEUP } from './countries/sectors.ts';
 import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/index.ts';
 import { MOMENTS } from './moments.ts';
 import { LOCAL } from './countries/local.ts';
-import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT } from './business.ts';
+import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS } from './business.ts';
 import { storyArcs, storyEpilogue } from './stories.ts';
 let EV=[],QUIET=false;
 const emit=e=>{if(!QUIET)EV.push(e)};
@@ -411,8 +411,14 @@ const ARCH=()=>{const s=sec()||{};return archFor(s.id,s.base)},SK=()=>SKIN[ARCH(
 const U=()=>SK().unit||(goods()?'customers':'users');
 const bname=t=>t==='cafe'?BRK().n:(SK().b[t]&&SK().b[t].n)||B[t].n;
 const bglyph=t=>t==='cafe'?BRK().g:t==='sales'?(PK?PK.sym.trim():'₹'):(SK().b[t]&&SK().b[t].g)||B[t].g;
-const bdesc=t=>t==='gym'?`Restores team morale faster than a ${bname('cafe')}.`:(SK().b[t]&&SK().b[t].d)||B[t].d;
-const rdesc=r=>((SK().r[r]&&SK().r[r].d)||ROLES[r].d).replace('Sales Office',bname('sales'));
+const r1=v=>Math.round(v*10)/10;
+const bnum=t=>{const w=bw(t),u=U();switch(t){case'lab':return `+${r1(10*w)}% revenue per ${u.replace(/s$/,'')} for each level.`;case'ai':return `+${r1(14*w)}% revenue per ${u.replace(/s$/,'')} for each level. Needs HQ level 3.`;case'farm':return `+${fmt(Math.round(8000*w))} capacity for each level.`;case'wh':return `+${fmt(Math.round(5000*w))} capacity and about ${r1(2*w)}% lower running costs for each level.`;case'hub':return `Each level keeps about ${fmt(Math.round(2500*w))} more ${u} from leaving.`;case'shield':return `+${Math.round(14*w)} defence against rival raids for each level.`;default:return null}};
+const bdesc=t=>{if(t==='gym')return `Restores team morale faster than a ${bname('cafe')}.`;const sk=(SK().b[t]&&SK().b[t].d)||B[t].d,n=bnum(t),why=TN().why.b[t];let d=n||sk;if(!n&&bw(t)!==1)d+=` Works ${bw(t)>1?'better':'less well'} for this kind of business (${Math.round(bw(t)*100)}%).`;return why?d+' '+why:d};
+const rnum=r=>{const w=rw(r),u=U();switch(r){case'eng':return `+${r1(8*w)}% revenue per ${u.replace(/s$/,'')} each, +2 defence`;case'pm':return `+${r1(6*w)}% revenue per ${u.replace(/s$/,'')} each. Up to 3`;case'rep':return `+${Math.round(25*w)}% ${bname('sales')} output each`;case'mkt':return `+${Math.round(25*w)}% leads and +${Math.round(8*w)} attack power each`;case'des':return `+${Math.round(12*w)}% marketing output each. Up to 3`;case'sup':return `Each one keeps about ${fmt(Math.round(4000*w))} ${u} from leaving`;case'law':return `+${Math.round(12*w)} defence each`;case'sec':return `+${Math.round(10*w)} defence each. Up to 3`;case'ops':return `Cuts running costs by ${r1(3*w)}% each. Up to 4`;default:return null}};
+const rdesc=r=>{const n=rnum(r)||((SK().r[r]&&SK().r[r].d)||ROLES[r].d).replace('Sales Office',bname('sales')),why=TN().why.r[r];return why?`${n}. ${why}`:n};
+function firstMoment(kind,k,offline){const F=FIRSTS[ARCH()],t=F&&F[kind]&&F[kind][k];if(!t)return;const seen=(S.firsts=S.firsts||[]),id=kind+':'+k;if(seen.includes(id))return;seen.push(id);log(t,'good');if(!M&&!offline)M={k:'evout',r:{t,fx:{}},e:{title:kind==='r'?'First '+rn(k).toLowerCase():bname(k)+' opens'}}}
+const keyFor=()=>({b:Object.entries(TN().b).filter(([,w])=>w>=1.3).map(([k])=>k),r:Object.entries(TN().r).filter(([,w])=>w>=1.3).map(([k])=>k)});
+const bizKPI=()=>{try{return KPI[ARCH()]({users:S.users||0,mrr:mrr(),gm:GMR(),churn:churnM(),cap:cap(),heads:heads(),staff:staffN(),b:k=>sum(k),money,fmt})}catch(e){return []}};
 const noticeSecs=()=>30*PACE();
 const bizInfo=()=>({arch:ARCH(),label:SK().label,first:SK().first});
 const rn=r=>(SK().r[r]&&SK().r[r].n)||ROLES[r].n;
@@ -459,15 +465,16 @@ const st=r=>(S.staff&&S.staff[r])||0;
 const heads=()=>Object.keys(ROLES).reduce((a,r)=>a+st(r),0);
 const seats=()=>3+hqL()*3;
 const salCut=()=>S.salCut&&(S.mi||0)<S.salCut.until?1-S.salCut.p:1;
-const payroll=()=>Math.round((Object.keys(ROLES).reduce((a,r)=>a+st(r)*ROLES[r].sal,0)*cityMul('sal')+staffCost())*salCut());
+const payroll=()=>Math.round((Object.keys(ROLES).reduce((a,r)=>a+st(r)*roleSal(r),0)*cityMul('sal')+staffCost())*salCut());
 const finM=()=>(st('cfo')?1.2:1)*(1+.025*st('fin'));
-const hireCost=r=>Math.round(ROLES[r].sal*cityMul('sal')*2*(1+.15*st(r))*(perk(5)?.9:1)*(1-Math.min(.24,.04*sum('acad')))*(S.cap&&S.cap.some(x=>x.kind==='esop'&&x.p>=10)?.9:1));
+const hireCost=r=>Math.round(roleSal(r)*cityMul('sal')*2*(1+.15*st(r))*(perk(5)?.9:1)*(1-Math.min(.24,.04*sum('acad')))*(S.cap&&S.cap.some(x=>x.kind==='esop'&&x.p>=10)?.9:1));
 /* Low-margin businesses charge more per sale (their direct costs are higher), so the same customers bring more gross revenue. */
 const PU=()=>.9/(GMR()-.06);
-const mrrMain=()=>Math.round(S.users*sec().vpu*PU()*cityMul('arpu')*(1+.1*sum('lab')+.14*sum('ai')+.08*st('eng')+.06*st('pm'))*priceMul());
+const TN=()=>TUNE[ARCH()]||{b:{},r:{},sal:{},why:{b:{},r:{}}},bw=k=>TN().b[k]??1,rw=k=>TN().r[k]??1,roleSal=r=>Math.round(ROLES[r].sal*(TN().sal[r]??1));
+const mrrMain=()=>Math.round(S.users*sec().vpu*PU()*cityMul('arpu')*(1+.1*sum('lab')*bw('lab')+.14*sum('ai')*bw('ai')+.08*st('eng')*rw('eng')+.06*st('pm')*rw('pm'))*priceMul());
 const mrr=()=>mrrMain()+divRev();
 const arr=()=>mrr()*12;
-const cap=()=>5000+sum('farm')*8000+sum('wh')*5000;
+const cap=()=>5000+Math.round(sum('farm')*8000*bw('farm')+sum('wh')*5000*bw('wh'));
 const salG=()=>Math.round(S.team*120000*cityMul('sal')*salCut()),opsG=()=>Math.round((90000+sec().extra)*cityMul('ops')*(S.opsAdj||1));
 const burn=()=>salG()+opsG()+lev().budget+cogs(mrr());
 const cost=(t,l)=>Math.round(B[t].base*2.3**(l-1));
@@ -478,11 +485,11 @@ const upTime=l=>Math.round((4+l*l*5)*(PACE()>1?1+(PACE()-1)*l/2:1));
 const gateMs=()=>PACE()>1?(S.month<=3?30:S.month<=12?90:180)*1000*PACE()/4:0;
 const maxL=(t,c)=>{const br=c!=null&&c!==S.city;return t==='hq'?(br?hqL():6):Math.min(7,cityL(c)+1)};
 const maxN=(t,c)=>t==='hq'?1:cityL(c)+(t==='farm'?1:0);
-const defense=c=>{const br=c!=null&&c!==S.city;return(br?cityL(c)*7:hqL()*10)+sum('shield',c)*14+sum('lab')*3+st('law')*12+st('eng')*2+st('sec')*10};
-const attackP=()=>Math.round(st('mkt')*8+sum('mkt')*12+sum('lab')*5+hqL()*6+S.hype*.3+S.cities.length*3);
+const defense=c=>{const br=c!=null&&c!==S.city;return(br?cityL(c)*7:hqL()*10)+sum('shield',c)*14*bw('shield')+sum('lab')*3+st('law')*12*rw('law')+st('eng')*2+st('sec')*10*rw('sec')};
+const attackP=()=>Math.round(st('mkt')*8*rw('mkt')+sum('mkt')*12*bw('mkt')+sum('lab')*5+hqL()*6+S.hype*.3+S.cities.length*3);
 const rivalP=()=>(15+2*(mrr()/80000)**.75)*(1+.25*crowd());
 const busy=()=>S.b.filter(b=>b.up).length;
-const prod=b=>{const l=b.lvl;if(b.t==='sales'){const r=240*l*l*(1+mrr()/4e6)*(1+.25*st('rep'));return{r,c:r*120,u:'₹'}}if(b.t==='mkt'){const r=.25*l*l*(1+S.users/20000)*(1+.25*st('mkt')+.12*st('des'));return{r,c:r*120,u:'users'}}return null};
+const prod=b=>{const l=b.lvl;if(b.t==='sales'){const r=240*l*l*(1+mrr()/4e6)*(1+.25*st('rep')*rw('rep'))*bw('sales');return{r,c:r*120,u:'₹'}}if(b.t==='mkt'){const r=.25*l*l*(1+S.users/20000)*(1+.25*st('mkt')*rw('mkt')+.12*st('des')*rw('des'))*bw('mkt');return{r,c:r*120,u:'users'}}return null};
 const log=(m,k='')=>{S.log.unshift({m,k});S.log.length=Math.min(S.log.length,40)};
 const sgn=v=>(v>0?'+':'')+v;
 
@@ -495,7 +502,7 @@ function apply(fx){const fund=fx&&fx.own<0&&S.fin;if(fund&&fx.cash>0)S.fin.cur.r
  else if(k==='pxPct'){if(S.listed)S.px=Math.max(1,S.px*(1+v/100))}else if(k==='llp')S.llp=1;else if(k==='layoff')layoff(v===1?10:v);else S[k]+=v}
  S.hype=clamp(S.hype);S.morale=clamp(S.morale);S.users=Math.max(0,Math.round(S.users));if(S.phase==='hq'){S.cash=Math.max(0,S.cash);if(S.users>cap())S.users=cap()}}
 const gstR=()=>(GSTR[S.sector]||[18])[0]/100;
-const opsCut=()=>Math.max(.55,1-.03*st('ops')-.02*sum('wh'));
+const opsCut=()=>Math.max(.55,1-.03*st('ops')*rw('ops')-.02*sum('wh')*bw('wh'));
 /* Direct costs follow the business type's gross margin, plus about 6% overheads (rent, tools, admin). */
 const rMult=g=>(ROUND_MULT[Math.max(0,GOALS.indexOf(g))]||g.mult)*VM();
 const GMR=()=>ECON[ARCH()].gm,RPE=()=>ECON[ARCH()].rpe,VM=()=>ECON[ARCH()].vm;
@@ -555,12 +562,12 @@ function unlockHQ(){for(const id in S.reg)S.reg[id].ok=1;S.phase='hq';S.clock=0;
 /* ---------- campus, in real time ---------- */
 function tick(dt,mode){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')return;S.clock+=dt;divTick(dt);
  if(M&&M.k==='event'&&M.dl){if(mode==='offline')M.dl+=dt;else if(mode==='live'&&S.clock>=M.dl)evTimeout()}
- S.b.forEach(b=>{if(b.up&&S.clock>=b.up){b.up=0;b.lvl++;log(`${bname(b.t)} is now level ${b.lvl}.`,'good');if(!offline){toast(`${bname(b.t)} reached level ${b.lvl}`);snd('build');const[x,z]=tilePos(b.i);confetti(x,z,30,cityOf(b.i))}}});
+ S.b.forEach(b=>{if(b.up&&S.clock>=b.up){b.up=0;b.lvl++;if(b.lvl===1)firstMoment('b',b.t,offline);log(`${bname(b.t)} is now level ${b.lvl}.`,'good');if(!offline){toast(`${bname(b.t)} reached level ${b.lvl}`);snd('build');const[x,z]=tilePos(b.i);confetti(x,z,30,cityOf(b.i))}}});
  {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();endlessMonth();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops)}}
- S.pend=S.pend.filter(p=>{if(S.clock<p.at)return true;S.staff[p.r]=st(p.r)+1;log(`Your new ${rn(p.r).toLowerCase()} finished their notice period and joined.`,'good');if(!offline)toast(`New ${rn(p.r).toLowerCase()} has joined`);return false});
+ S.pend=S.pend.filter(p=>{if(S.clock<p.at)return true;S.staff[p.r]=st(p.r)+1;log(`Your new ${rn(p.r).toLowerCase()} finished their notice period and joined.`,'good');firstMoment('r',p.r,offline);if(!offline)toast(`New ${rn(p.r).toLowerCase()} has joined`);return false});
  const m=mrr(),pr=payroll(),op=opsCost();S.cash+=(m-pr-op)/120*dt;S.peak=Math.max(S.peak,m);{const c=S.fin.cur;c.rev+=m/120*dt;c.sal+=pr/120*dt;c.ops+=op/120*dt;c.mk=(c.mk||0)+lev().budget/120*dt}
  if(S.cash<0){S.cash=0;S.morale=clamp(S.morale-.5*dt);if(!offline&&rng()<dt/20)toast('Salaries are late: morale is dropping')}
- const cf=Math.max(.15,1-(st('sup')*4000+sum('hub')*2500)/Math.max(1,S.users));S.users=Math.max(0,S.users-S.users*.0005*cf*dt);
+ const cf=Math.max(.15,1-(st('sup')*4000*rw('sup')+sum('hub')*2500*bw('hub'))/Math.max(1,S.users));S.users=Math.max(0,S.users-S.users*.0005*cf*dt);
  const c=cap(),mf=S.morale<20?.35:1,cg=(1+.08*(S.cities.length-1)+.03*branchL())*(1-.2*crowd());if(S.users<c)S.users=Math.min(c,S.users+(S.users*.0012*(S.hype/50+.2)*mf*cg*(1+aff())*growthMul()+lev().budget/cacV()/120)*dt);
  S.b.forEach(b=>{if(!b.lvl||b.up)return;const p=prod(b);if(p)b.s=Math.min(p.c,(b.s||0)+p.r*dt)});
  S.morale=clamp(S.morale+(sum('cafe')*.035+sum('gym')*.05+st('hr')*.02-.03)*dt);if(S.hype>15)S.hype=Math.max(15,S.hype-Math.max(0,.02-.004*sum('studio'))*dt);if(S.hype<60&&sum('studio'))S.hype=Math.min(60,S.hype+.006*sum('studio')*dt);
@@ -795,7 +802,7 @@ const growthMul=()=>Math.pow(1/lev().price,1.6)*(1+lev().disc/100*1.4)*macroMul(
 const CHEFF={tech:[1.15,.9,.7],goods:[.9,1.15,1.05]};
 const chEff=()=>{const m=lev().mix,e=CHEFF[sec().grp]||CHEFF.tech,t=(m[0]+m[1]+m[2])||1;return(m[0]*e[0]+m[1]*e[1]+m[2]*e[2])/t};
 const cacV=()=>Math.round(sec().vpu*2.2*cityMul('ops')*(1+crowd()*.6)*(1+S.users/250000)/chEff());
-const churnM=()=>{if(S.phase!=='hq')return S.morale<30?.06:.025;const cf=Math.max(.15,1-(st('sup')*4000+sum('hub')*2500)/Math.max(1,S.users));return 1-Math.pow(1-.0005*cf,120)};
+const churnM=()=>{if(S.phase!=='hq')return S.morale<30?.06:.025;const cf=Math.max(.15,1-(st('sup')*4000*rw('sup')+sum('hub')*2500*bw('hub'))/Math.max(1,S.users));return 1-Math.pow(1-.0005*cf,120)};
 function econ(){const u=Math.max(1,S.users),arpu=mrr()/u,vp=.1*cityMul('ops'),margin=arpu*(1-vp),ch=churnM(),cac=cacV();
  return{arpu:Math.round(arpu),margin:Math.round(margin),churn:Math.round(ch*1000)/10,cac,ltv:Math.round(margin/Math.max(.005,ch)),ltvcac:Math.round(margin/Math.max(.005,ch)/cac*10)/10,payback:Math.round(cac/Math.max(1,margin)*10)/10,bm:burnMult(),mktUsers:Math.round(lev().budget/cac)}}
 function setLevers(a){const L=lev(),n=(v,lo,hi,d)=>{v=Number(v);return Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d};
@@ -943,7 +950,7 @@ const CAST={
  meera:{n:'Meera Iyer',r:'Angel investor',c:'#ff9f1a'},
  kabir:{n:'Kabir Malhotra',r:'Founder, Fatafat',c:'#b8322e'},
  rohan:{n:'Rohan Bhatia',r:'Partner, Neelgiri Capital',c:'#1abc9c'},
- partner:{n:'Sam',r:'Your partner',c:'#e86fa0'},friend:{n:'Arjun',r:'Your oldest friend',c:'#4fb3a9'},doc:{n:'Dr. Rao',r:'Your doctor',c:'#6c8ebf'},dad:{n:'Appa',r:'Your father',c:'#8a6d4b'},
+ partner:{n:'Sam',r:'Your partner',c:'#e86fa0'},opsl:{n:'Nisha',r:'Head of operations',c:'#c28a4a'},salesl:{n:'Dev',r:'Head of sales',c:'#ffc928'},supl:{n:'Joseph',r:'Head of customer support',c:'#2fb5c9'},friend:{n:'Arjun',r:'Your oldest friend',c:'#4fb3a9'},doc:{n:'Dr. Rao',r:'Your doctor',c:'#6c8ebf'},dad:{n:'Appa',r:'Your father',c:'#8a6d4b'},
  rider:{n:'Ramesh',r:'Delivery rider',c:'#f0803c'},intern:{n:'Tanvi',r:'Your intern',c:'#8a6cf0'},journalist:{n:'Farah',r:'Business reporter',c:'#d94f7a'},customer:{n:'A customer',r:'Early user',c:'#2fb5c9'},hr:{n:'Sunita',r:'HR manager',c:'#e8a23a'}};
 const FIRST={qcom:'A hostel in your lane ordered milk and noodles at 1 am. You delivered in 9 minutes.',upi:'Your uncle\'s medical shop took its first payment through your app, and the speaker announced it loudly.',
  saas:'A tiles dealer filed his GST from your software and called to say thank you.',edtech:'A girl from a small town finished your first mock test at 2 am and emailed a question.',
@@ -1033,8 +1040,8 @@ const REGION={Bengaluru:'s',Chennai:'s',Hyderabad:'s',Kochi:'s',Coimbatore:'s','
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
 function makeCast(){const h0=hash(`${S.name}|${S.co}|${S.city}`),reg=REGION[S.city]||'s',keys=['s','n','w','e'];let k=0;const used={};
  const pick=(g,id)=>{const h=hash(id+h0),r=(h%10<7)?reg:keys[(h>>>4)%4],P=POOL[r],P2=POOL[keys[(h>>>8)%4]];let f=P[g][(h>>>12)%8],n=0;while(used[f]&&n++<20)f=P[g][((h>>>12)+n)%8];used[f]=1;let ln=P2.l[(h>>>16)%8],m=0;while(used['L'+ln]&&m++<8)ln=P2.l[((h>>>16)+m)%8];used['L'+ln]=1;return `${f} ${ln}`};
- return{priya:pick('f','priya'),meera:pick('f','meera'),kabir:pick('m','kabir'),rohan:pick('m','rohan'),vikram:pick('m','vikram'),lakshmi:pick('f','lakshmi').split(' ')[0],amma:(PK?PK.mother:{s:'Amma',n:'Mummy',w:'Aai',e:'Maa'})[reg]||(PK?'Mom':'Amma'),dad:(PK&&PK.father?PK.father:{s:'Appa',n:'Papa',w:'Baba',e:'Baba'})[reg]||(PK?'Dad':'Papa'),partner:pick(h0%2?'f':'m','partner').split(' ')[0],friend:pick(h0%2?'m':'f','friend').split(' ')[0],doc:'Dr. '+pick(h0%3?'f':'m','doc').split(' ')[1]}}
-function ensureCast(){if(!S.name)return;if(!S.cast){S.cast=makeCast();return}if(!S.cast.vikram&&S.country&&S.country!=='in')S.cast.vikram=makeCast().vikram;if(!S.cast.partner){const m=makeCast();S.cast.partner=m.partner;S.cast.friend=m.friend;S.cast.doc=m.doc;S.cast.dad=m.dad}}
+ return{priya:pick('f','priya'),meera:pick('f','meera'),kabir:pick('m','kabir'),rohan:pick('m','rohan'),vikram:pick('m','vikram'),lakshmi:pick('f','lakshmi').split(' ')[0],amma:(PK?PK.mother:{s:'Amma',n:'Mummy',w:'Aai',e:'Maa'})[reg]||(PK?'Mom':'Amma'),dad:(PK&&PK.father?PK.father:{s:'Appa',n:'Papa',w:'Baba',e:'Baba'})[reg]||(PK?'Dad':'Papa'),partner:pick(h0%2?'f':'m','partner').split(' ')[0],friend:pick(h0%2?'m':'f','friend').split(' ')[0],doc:'Dr. '+pick(h0%3?'f':'m','doc').split(' ')[1],opsl:pick('f','opsl').split(' ')[0],salesl:pick('m','salesl').split(' ')[0],supl:pick(h0%2?'m':'f','supl').split(' ')[0]}}
+function ensureCast(){if(!S.name)return;if(!S.cast){S.cast=makeCast();return}if(!S.cast.vikram&&S.country&&S.country!=='in')S.cast.vikram=makeCast().vikram;if(!S.cast.partner||!S.cast.opsl){const m=makeCast();for(const k of ['partner','friend','doc','dad','opsl','salesl','supl'])if(!S.cast[k])S.cast[k]=m[k]}}
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function nameMap(str){if(typeof str!=='string'||!S.cast)return str;const c=S.cast;let o=str;
  const sw=(a,b)=>{if(a!==b)o=o.replace(new RegExp('\\b'+reEsc(a)+'\\b','g'),b)};
@@ -1833,7 +1840,7 @@ export function introState(){return fresh()}
 export function bindView(state:GameState){applyPack(state.country||'in');S=state;M=state.pending||null;ensureCast()}
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
-export {bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,netBurn};
+export {keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,netBurn};
 export {groupInfo,empireInfo,founderAge,succOpts,ladder,goalInfo,blockKind,HQI,CEN,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,payout,capInit,LEVELS,PERKS,levelOf,repFor,mcapNow,PUB,PLOT,GW,cityOf,plotRC,ringOf,parcelOf,plotOpen,parcels,landOwned,landCost,baseR,hqOf,cityL,branchL,crowd,playStyle,SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,
