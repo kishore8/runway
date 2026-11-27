@@ -35,7 +35,7 @@ export function money(p: Pack, v: number): string {
 export function loc(p: Pack, t: string): string {
   if (!t || typeof t !== 'string') return t;
   let s = t;
-  const cw = ((p as any).__w ||= [...p.words, ...COMMON].map(([a, b]) => [new RegExp(a, 'g'), b] as [RegExp, string]));
+  const cw = ((p as any).__w ||= [['Lakshmi Aunty', 'Lakshmi'], ...p.words, ...COMMON].map(([a, b]) => [new RegExp(a, 'g'), b] as [RegExp, string]));
   for (const [a, b] of cw) s = s.replace(a, b);
   s = s.replace(AMT, (_m, neg, n1, u1, n2, u2) => {
     const one = (n: string, u?: string) => Number(n.replace(/,/g, '')) * (u ? numUnit[u] : 1);
@@ -49,7 +49,7 @@ export function loc(p: Pack, t: string): string {
   return s;
 }
 
-export const INDIA_SRC = /₹|\blakhs?\b|\bcrores?\b|\bGST\b|\bSEBI\b|\bNSE\b|\bBSE\b|\bUPI\b|Diwali|Aadhaar|\bMCA\b|DPIIT|India|Hindi|Tamil|Telugu|Kannada|Marathi|Bengali|kirana|\bPAN\b|FEMA|Startup India|\bEPF\b|\bESI\b|MSME|Pvt Ltd|\bRBI\b|\bIPL\b|cricket|Bengaluru|Mumbai|Gurugram|Hyderabad|Chennai|Kolkata|\bPune\b|\bDelhi\b|Ayurved|\bCA\b|tiffin|aunty|rupee|\bINR\b|desi\b|Navratri|Dussehra|Holi\b|Ghats|samosa|\bCCPS\b|\bAIF\b|SIDBI|\bROC\b|\bTAN\b|\bDIN\b|\bCIN\b|Karnataka|Maharashtra|Tamil Nadu|Telangana|Gujarat|chai\b|Zomato|Swiggy|Paytm|PhonePe|Zepto|Blinkit|Flipkart|Zoho|Freshworks/;
+export const INDIA_SRC = /₹|\blakhs?\b|\bcrores?\b|\bGST\b|\bSEBI\b|\bNSE\b|\bBSE\b|\bUPI\b|Diwali|Aadhaar|\bMCA\b|DPIIT|India|Hindi|Tamil|Telugu|Kannada|Marathi|Bengali|kirana|\bPAN\b|FEMA|Startup India|\bEPF\b|\bESI\b|MSME|Pvt Ltd|\bRBI\b|\bIPL\b|cricket|Bengaluru|Mumbai|Gurugram|Hyderabad|Chennai|Kolkata|\bPune\b|\bDelhi\b|Ayurved|\bCA\b|tiffin|aunty|rupee|\bINR\b|desi\b|Navratri|Dussehra|Holi\b|Ghats|samosa|\bCCPS\b|\bAIF\b|SIDBI|\bROC\b|\bTAN\b|\bDIN\b|\bCIN\b|Karnataka|Maharashtra|Tamil Nadu|Telangana|Gujarat|chai\b|Zomato|Swiggy|Paytm|PhonePe|Zepto|Blinkit|Flipkart|Zoho|Freshworks|Bharat|[Tt]ier[- ]?[23]\b|[Tt]ier (two|three)|vernacular|[Ii]ndian languages|regional languages|local languages|jugaad|rickshaw|auto-rickshaw|dhaba|\bthali\b|biryani|\bdosa\b|masala|paneer|\blassi\b|Bollywood|Hinglish|\bji\b|Reliance(?! Health)|Tata\b|Infosys|Wipro|\bTCS\b|Nykaa|\bOla\b|Byju|Shark Tank India|lockdown in India|Gandhi|Modi\b|IIT\b|IIM\b|JEE\b|NEET\b|UPSC/;
 
 export const INDIA_RE = new RegExp(INDIA_SRC.source);
 const reCache: Record<string, RegExp> = {};

@@ -1102,3 +1102,13 @@ body.stage .sh .muted{color:var(--mut)}
 /* speed toggle and boost */
 .speed .btn{min-width:36px;font-family:var(--fm)}
 .finmini{background:var(--panel2)!important;border:1px solid var(--line);border-radius:6px!important}
+/* funding round progress: a tracker, not buttons */
+ol.stepper{list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:14px 0 4px;padding:0;counter-reset:none}
+ol.stepper li{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:0 8px 0 0;font:500 12px var(--fb);color:var(--mut);background:none;border:0;border-radius:0}
+ol.stepper li::after{content:'';position:absolute;left:24px;right:4px;top:11px;height:1px;background:var(--line2)}
+ol.stepper li:last-child::after{display:none}
+ol.stepper li i{font:500 11px var(--fm);font-style:normal;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line2);background:var(--panel);color:var(--mut);position:relative;z-index:1}
+ol.stepper li.done{color:var(--ink2)}ol.stepper li.done i{border-color:var(--up);color:var(--up)}ol.stepper li.done::after{background:var(--up)}
+ol.stepper li.cur{color:var(--ink);font-weight:600}ol.stepper li.cur i{background:var(--acc);border-color:var(--acc);color:#fff}
+.step-now{margin:6px 0 12px;font-size:13px}
+@media(max-width:560px){ol.stepper li{font-size:10.5px}}

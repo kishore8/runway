@@ -80,7 +80,15 @@ const tint=(c,k)=>'#'+C3(c).lerp(C3(0xffffff),k).getHexString();
 const bh=b=>b.t==='hq'?1.6+b.lvl*.75:b.t==='mkt'?1.2+b.lvl*.5:.8+b.lvl*.32;
 function waterTank(g,x,y,z){g.add(cyl(.17,.17,.32,0x222428,x,y+.16,z,12));g.add(cyl(.12,.17,.07,0x222428,x,y+.36,z,12))}
 function acUnit(g,x,y,z){g.add(box(.28,.18,.2,0xdfe3e6,x,y+.09,z));g.add(cyl(.06,.06,.02,0x667,x,y+.09,z+.11,10).rotateX(Math.PI/2))}
-function flag(g,x,y,z){g.add(cyl(.025,.025,1.1,0x7a6a55,x,y+.55,z,6));const f=new THREE.Group();[0xff9933,0xffffff,0x138808].forEach((c,k)=>f.add(box(.5,.11,.015,c,.25,-k*.11,0,false)));f.add(cyl(.03,.03,.02,0x0a3d91,.25,-.11,.012,10).rotateX(Math.PI/2));f.position.set(x,y+1.05,z);f.userData.flag=1;g.add(f)}
+/* Flags, drawn in a 0.5 x 0.33 area. r(x0,y0,w,h,colour,layer): x0,y0 from the top-left corner. */
+function flagParts(f,c){const W=.5,H=.33,r=(x0,y0,w,h,col,l=0)=>f.add(box(w,h,.015,col,x0+w/2,.055-(y0+h/2),l*.004,false));
+ if(c==='us'){for(let k=0;k<7;k++)r(0,k*H/7,W,H/7,k%2?0xffffff:0xb22234);r(0,0,.22,H*4/7,0x3c3b6e,1)}
+ else if(c==='uk'){r(0,0,W,H,0x012169);const d=Math.atan2(H,W),L=Math.hypot(W,H);[d,-d].forEach(a=>{const m=box(L,.05,.015,0xffffff,W/2,.055-H/2,.004,false);m.rotation.z=a;f.add(m);const m2=box(L,.018,.015,0xc8102e,W/2,.055-H/2,.006,false);m2.rotation.z=a;f.add(m2)});r(0,H/2-.04,W,.08,0xffffff,2);r(W/2-.04,0,.08,H,0xffffff,2);r(0,H/2-.024,W,.048,0xc8102e,3);r(W/2-.024,0,.048,H,0xc8102e,3)}
+ else if(c==='sg'){r(0,0,W,H/2,0xef3340);r(0,H/2,W,H/2,0xffffff);f.add(cyl(.045,.045,.02,0xffffff,.1,.055-H/4,.008,14).rotateX(Math.PI/2));f.add(cyl(.04,.04,.02,0xef3340,.115,.055-H/4,.012,14).rotateX(Math.PI/2))}
+ else if(c==='ae'){r(.125,0,W-.125,H/3,0x00732f);r(.125,H/3,W-.125,H/3,0xffffff);r(.125,2*H/3,W-.125,H/3,0x000000);r(0,0,.125,H,0xff0000)}
+ else if(c==='ng'){r(0,0,W/3,H,0x008751);r(W/3,0,W/3,H,0xffffff);r(2*W/3,0,W/3,H,0x008751)}
+ else{[0xff9933,0xffffff,0x138808].forEach((col,k)=>r(0,k*.11,W,.11,col));f.add(cyl(.03,.03,.02,0x0a3d91,.25,-.11,.012,10).rotateX(Math.PI/2))}}
+function flag(g,x,y,z){g.add(cyl(.025,.025,1.1,0x7a6a55,x,y+.55,z,6));const f=new THREE.Group();flagParts(f,CC());f.position.set(x,y+1.05,z);f.userData.flag=1;g.add(f)}
 function awning(col){const k='awn'+col;return W.tex[k]||(W.tex[k]=new THREE.MeshStandardMaterial({map:ctex(64,32,x=>{for(let i=0;i<8;i++){x.fillStyle=i%2?'#fff7e6':col;x.fillRect(i*8,0,8,32)}}),roughness:.9}))}
 function signTex(text,bg,fg){const k='sg'+text+bg;return W.tex[k]||(W.tex[k]=ctex(256,96,x=>{x.fillStyle=bg;rr(x,0,0,256,96,14);x.fill();x.fillStyle=fg;x.font='58px "IBM Plex Sans",Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(text,128,52,236)}))}
 function signBoard(text,bg,fg,w,h){const m=new THREE.MeshStandardMaterial({map:signTex(text,bg,fg),emissive:0xffffff,emissiveMap:signTex(text,bg,fg),emissiveIntensity:.25,roughness:.5});W.signMats.push(m);return meshAt(new THREE.PlaneGeometry(w,h),m,0,0,0,false)}
@@ -152,7 +160,7 @@ function mkBld(b){const T=THREE,g=new T.Group(),[a0,dk0]=B[b.t].col,TH0=CTHF(cit
   const dome=meshAt(new T.SphereGeometry(.55,20,12,0,Math.PI*2,0,Math.PI/2),new T.MeshStandardMaterial({color:0x9fd3ff,roughness:.05,metalness:.2,transparent:true,opacity:.7}),.3,.12+h,-.2);g.add(dome);
   g.add(box(.03,.9,.03,0x888,-.55,.12+h+.45,.4));const bl=new T.MeshStandardMaterial({color:0xff3b30,emissive:0xff3b30,emissiveIntensity:2});const bp=meshAt(new T.SphereGeometry(.05,8,6),bl,-.55,.12+h+.92,.4,false);bp.userData.blink=1;g.add(bp)}
  else if(b.t==='cafe'){g.add(rbox(1.2,.7,.9,0xd98c4a,-.2,.47,-.3,.06));const roof=box(1.4,.06,1.1,new T.MeshStandardMaterial({color:0x8fa3ad,metalness:.4,roughness:.5}),-.2,.86,-.25);roof.rotation.x=-.12;g.add(roof);
-  const sg=signBoard('CHAI',dk,'#fff',.8,.26);sg.position.set(-.2,.62,.16);g.add(sg);g.add(box(1.1,.32,.25,0x7b4620,-.2,.28,.3));
+  const sg=signBoard(STALL[CC()]||'CAFE',dk,'#fff',.8,.26);sg.position.set(-.2,.62,.16);g.add(sg);g.add(box(1.1,.32,.25,0x7b4620,-.2,.28,.3));
   const um=new T.Group();um.add(cyl(.02,.02,1,0x5a3a1a,0,.5,0,6));um.add(meshAt(new T.ConeGeometry(.55,.3,10),mat(0xffc928),0,1.05,0));um.position.set(.62,.12,.55);g.add(um);
   [[.35,.75],[.85,.2]].forEach(([x,z])=>g.add(box(.5,.06,.16,0x8a5a2b,x,.32,z)));g.add(cyl(.08,.06,.12,0xc0c0c0,-.4,.5,.3,10))}
  else if(b.t==='shield'){const h=.55+l*.22;g.add(box(1.8,.18,1.4,0xe9e4da,0,.21,0));g.add(box(1.6,h,1.1,0xf6f3ec,0,.3+h/2,-.1));
@@ -323,9 +331,23 @@ function stepWalker(w,dt){const u=w.userData;u.t+=dt*u.spd/2.6;if(u.t>=1){u.xi=u
   if(Math.random()<.5){u.nx=Math.max(0,Math.min(XG.length-1,u.xi+(Math.random()<.5?-1:1)));u.nz=u.zi}else{u.nz=Math.max(0,Math.min(ZG.length-1,u.zi+(Math.random()<.5?-1:1)));u.nx=u.xi}}
  const x0=XG[u.xi],z0=ZG[u.zi],x1=XG[u.nx],z1=ZG[u.nz];w.position.x=x0+(x1-x0)*u.t;w.position.z=z0+(z1-z0)*u.t;if(x1!==x0||z1!==z0)w.rotation.y=Math.atan2(x1-x0,z1-z0);
  const s=Math.sin(u.t*Math.PI*8);w.position.y=.22+Math.abs(s)*.03;if(u.legs){u.legs.children[0].rotation.x=s*.5;u.legs.children[1].rotation.x=-s*.5}}
+const CC=()=>(S&&S.country)||CTY||'in';
+if(typeof window!=='undefined')window.__money=v=>money(v);
+const STALL={in:'CHAI',us:'COFFEE',uk:'TEA',sg:'KOPI',ae:'KARAK',ng:'SUYA'};
+/* taxi colours by country: [body, cabin, roof sign] */
+const TAXI={us:[0xf2c230,0x2a3440,0x222222],uk:[0x1b1d22,0x2a3440,0xf2c230],sg:[0x2f80ed,0xdde6ef,0xffffff],ae:[0xf3ead8,0x2a3440,0xd9473c],ng:[0xf2c230,0xf2c230,0x1b1d22]};
+/* small SVG flag, 14 x 12, top-left at (x,y) */
+function svgFlag(x,y){const c=CC(),R=(a,b,w,h,f)=>`<rect x="${x+a}" y="${y+b}" width="${w}" height="${h}" fill="${f}"/>`;
+ if(c==='us')return [0,1,2,3,4,5,6].map(k=>R(0,k*12/7,14,12/7,k%2?'#fff':'#b22234')).join('')+R(0,0,6,12*4/7,'#3c3b6e');
+ if(c==='uk')return R(0,0,14,12,'#012169')+`<path d="M${x} ${y}L${x+14} ${y+12}M${x+14} ${y}L${x} ${y+12}" stroke="#fff" stroke-width="2.4"/><path d="M${x} ${y}L${x+14} ${y+12}M${x+14} ${y}L${x} ${y+12}" stroke="#c8102e" stroke-width="1"/>`+R(0,4.5,14,3,'#fff')+R(5.5,0,3,12,'#fff')+R(0,5.2,14,1.6,'#c8102e')+R(6.2,0,1.6,12,'#c8102e');
+ if(c==='sg')return R(0,0,14,6,'#ef3340')+R(0,6,14,6,'#fff')+`<circle cx="${x+3.5}" cy="${y+3}" r="1.8" fill="#fff"/><circle cx="${x+4.2}" cy="${y+3}" r="1.6" fill="#ef3340"/>`;
+ if(c==='ae')return R(3.5,0,10.5,4,'#00732f')+R(3.5,4,10.5,4,'#fff')+R(3.5,8,10.5,4,'#000')+R(0,0,3.5,12,'#f00');
+ if(c==='ng')return R(0,0,4.67,12,'#008751')+R(4.67,0,4.67,12,'#fff')+R(9.33,0,4.67,12,'#008751');
+ return R(0,0,14,4,'#ff9933')+R(0,4,14,4,'#fff')+R(0,8,14,4,'#138808')}
 function wheel(g,x,z,r=.09){g.add(cyl(r,r,.06,0x1c1c1c,x,r,z,12).rotateX(Math.PI/2))}
 function mkCar(k){const T=THREE,g=new T.Group(),kind=k%5;
- if(kind===0||kind===3){/* auto-rickshaw */g.add(rbox(.62,.34,.4,0x1fa35c,0,.3,0,.08));g.add(rbox(.5,.3,.42,0xffd23f,-.04,.6,0,.1));g.add(box(.05,.2,.38,0x222,.25,.5,0,false));wheel(g,.24,0,.08);wheel(g,-.2,.17,.08);wheel(g,-.2,-.17,.08)}
+ if((kind===0||kind===3)&&CC()!=='in'){/* local taxi (or Lagos danfo bus) */const tc=TAXI[CC()]||TAXI.us;if(CC()==='ng'&&kind===3){g.add(rbox(1.1,.5,.48,tc[0],0,.42,0,.08));g.add(box(1.02,.16,.5,0x1b1d22,0,.52,0,false));g.add(box(1.12,.04,.5,0x1b1d22,0,.3,0,false));[-.34,.34].forEach(x=>{wheel(g,x,.2,.09);wheel(g,x,-.2,.09)})}else{g.add(rbox(.84,.3,.44,tc[0],0,.3,0,.08));g.add(rbox(.5,.24,.4,tc[1],-.04,.52,0,.06));g.add(box(.18,.07,.12,tc[2],-.04,.68,0,false));[-.27,.27].forEach(x=>{wheel(g,x,.2);wheel(g,x,-.2)})}}
+ else if(kind===0||kind===3){/* auto-rickshaw */g.add(rbox(.62,.34,.4,0x1fa35c,0,.3,0,.08));g.add(rbox(.5,.3,.42,0xffd23f,-.04,.6,0,.1));g.add(box(.05,.2,.38,0x222,.25,.5,0,false));wheel(g,.24,0,.08);wheel(g,-.2,.17,.08);wheel(g,-.2,-.17,.08)}
  else if(kind===1){/* scooter */g.add(rbox(.45,.16,.14,[0xe8504a,0x4f8ff7,0xffffff][k%3],0,.24,0,.05));g.add(box(.06,.26,.06,0x333,.2,.4,0));g.add(meshAt(new T.CapsuleGeometry(.08,.14,4,8),mat(ROLECOL.eng),-.03,.5,0));g.add(meshAt(new T.SphereGeometry(.08,10,8),mat(0xe8504a),-.03,.7,0));wheel(g,.18,0,.08);wheel(g,-.18,0,.08)}
  else if(kind===2){/* city bus */g.add(rbox(1.6,.6,.5,0xd9473c,0,.45,0,.08));g.add(box(1.5,.18,.52,0x2a3440,0,.55,0,false));[-.5,.5].forEach(x=>{wheel(g,x,.22,.1);wheel(g,x,-.22,.1)})}
  else{/* hatchback */g.add(rbox(.8,.3,.44,[0xffffff,0xc0c4c9,0x2f80ed,0xe8504a][k%4],0,.3,0,.08));g.add(rbox(.48,.24,.4,0x2a3440,-.06,.52,0,.06));[-.26,.26].forEach(x=>{wheel(g,x,.2);wheel(g,x,-.2)})}
@@ -486,7 +508,7 @@ function loop3D(t){if(!W.on)return;if(W.surM&&W.surM.visible){W.surM.position.y=
 /* ---------- drawing ---------- */
 function sprite(t,l){const[a,b]=B[t].col,h=t==='hq'?44+l*4:26+Math.min(l,7)*5,top=80-h,lt=Math.max(l,1);
  let w='';for(let r=0;r<Math.min(lt,5);r++){const y=top+6+r*7;if(y>70)break;w+=`<rect x="24" y="${y}" width="8" height="4" rx="1" fill="#fff" opacity=".55"/><rect x="48" y="${y}" width="8" height="4" rx="1" fill="#fff" opacity=".55"/>`}
- const flag=t==='hq'?`<path d="M40 ${top-8}v-20" stroke="#5a3a1a" stroke-width="2"/><path d="M40 ${top-28}h14v4h-14z" fill="#ff9933"/><path d="M40 ${top-24}h14v4h-14z" fill="#fff"/><path d="M40 ${top-20}h14v4h-14z" fill="#138808"/>`:'';
+ const flag=t==='hq'?`<path d="M40 ${top-8}v-20" stroke="#5a3a1a" stroke-width="2"/>${svgFlag(40,top-28)}`:'';
  return `<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="52" cy="84" rx="38" ry="9" fill="#000" opacity=".2"/>${l===0?'<path d="M20 80h60M26 80V50M74 80V50M20 56h60" stroke="#c98a3e" stroke-width="4" fill="none"/>':`
  <path d="M62 ${top}L80 ${top-8}V72L62 80Z" fill="${b}"/><rect x="18" y="${top}" width="44" height="${h}" rx="2" fill="${a}"/>
  <path d="M18 ${top}L36 ${top-8}H80L62 ${top}Z" fill="${a}"/><path d="M18 ${top}L36 ${top-8}H80L62 ${top}Z" fill="#fff" opacity=".35"/>
@@ -517,7 +539,7 @@ function badgesHTML(own){const all=new Set(S.ach||[]);return `<div class="badges
 
 /* ---------- cities ---------- */
 function cityInfoHTML(c){const p=CITYP[c]||{},pc=v=>(v>=1?'+':'−')+Math.round(Math.abs(v-1)*100)+'%',af=Object.entries(p.aff||{}).map(([k,v])=>`${(SECTORS.find(x=>x.id===k)||{}).name} +${Math.round(v*100)}% growth`);
- return `<b class="lil" style="font-size:18px">${esc(c)}${p.st?', '+esc(p.st):''}</b><p>${esc(p.note||'')}</p><div class="fx">${p.sal?`<span class="${p.sal>1?'neg':''}">Salaries ${pc(p.sal)}</span><span class="${p.ops>1?'neg':''}">Rent and operations ${pc(p.ops)}</span><span class="${p.arpu<1?'neg':''}">Customer spend ${pc(p.arpu)}</span>${p.pitch?`<span>Investor access +${p.pitch}</span>`:''}`:''}${p.lang?`<span>Language: ${esc(p.lang)}</span>`:''}${countryInfo(S).id==='in'?`<span>Professional tax: ${p.pt?'yes':'no'}</span>`:''}${af.map(a=>`<span>${esc(a)}</span>`).join('')}</div>${p.prog?`<p class="muted">State support: ${esc(p.prog)}</p>`:''}`}
+ return `<b class="lil" style="font-size:18px">${esc(c)}${p.st?', '+esc(p.st):''}</b><p>${esc(p.note||'')}</p><div class="fx">${p.sal?`<span class="${p.sal>1?'neg':''}">Salaries ${pc(p.sal)}</span><span class="${p.ops>1?'neg':''}">Rent and operations ${pc(p.ops)}</span><span class="${p.arpu<1?'neg':''}">Customer spend ${pc(p.arpu)}</span>${p.pitch?`<span>Investor access +${p.pitch}</span>`:''}`:''}${p.lang&&p.lang!=='English'?`<span>Language: ${esc(p.lang)}</span>`:''}${countryInfo(S).id==='in'?`<span>Professional tax: ${p.pt?'yes':'no'}</span>`:''}${af.map(a=>`<span>${esc(a)}</span>`).join('')}</div>${p.prog?`<p class="muted">State support: ${esc(p.prog)}</p>`:''}`}
 /* ---------- finances ---------- */
 const lastRec=()=>S.fin.months[S.fin.months.length-1];
 const nm=v=>`<span class="${v<0?'neg':''}">${money(v)}</span>`;
@@ -696,7 +718,8 @@ function raiseHTML(){const f=S.fr;if(!f)return `<h2>No fundraise running</h2><bu
   <p class="muted">${f.sheets.length>1?'Two term sheets give you leverage: counters work more often.':'One term sheet: a counter might make them walk.'} Each sheet can be countered once.</p>`:'';
  const dd=f.dd?`<div class="story"><b>Due diligence with ${esc(invN(f.dd.sheet.id))}</b><p>Lawyers are checking your filings, contracts and cap table. Closes in about ${Math.max(0,Math.ceil(f.dd.at-S.clock))}s.</p><div class="prog"><i style="width:${Math.round(clamp(100-(f.dd.at-S.clock)/45*100))}%"></i></div></div>`:'';
  return `<span class="muted">${esc(g.n)} · deck leads with ${esc(lead?lead[0]:'')} · ${f.intros} warm intro${f.intros===1?'':'s'} left</span><h2>Your ${esc(g.n)}</h2>${dd}
-  <div class="stepper"><span class="${'on'}">1 Deck</span><span class="${f.inv.some(x=>x.st!=='new')?'on':''}">2 Outreach</span><span class="${f.inv.some(x=>x.st==='partner'||x.st==='sheet')?'on':''}">3 Partner meetings</span><span class="${f.sheets.length?'on':''}">4 Term sheets</span><span class="${f.dd?'on':''}">5 Due diligence</span></div>
+  ${(()=>{const cur=f.dd?5:f.sheets.length?4:f.inv.some(x=>x.st==='partner'||x.st==='sheet')?3:f.inv.some(x=>x.st!=='new')?2:1,L=['Deck','Outreach','Partner meetings','Term sheets','Due diligence'],nx=['Reach out to investors below','Wait for replies, then pitch partners','Win a partner meeting to get a term sheet','Compare, counter or sign a term sheet','Lawyers are checking everything'];
+   return `<ol class="stepper" aria-label="Round progress">${L.map((l,i)=>`<li class="${i+1<cur?'done':i+1===cur?'cur':''}" ${i+1===cur?'aria-current="step"':''}><i>${i+1<cur?'✓':i+1}</i>${l}</li>`).join('')}</ol><p class="muted step-now">Step ${cur} of 5: ${nx[cur-1]}.</p>`})()}
   ${terms}<h3 style="margin-top:14px">Investors</h3><div class="blist">${f.inv.map(invRow).join('')}</div>
   <details class="gloss"><summary>What do these terms mean?</summary><dl class="reg">
   <dt>Liquidation preference</dt><dd>If the company is sold, this investor gets their money back first (1x), or double (2x). "Participating" means they also share in what's left. Harsh preferences can leave founders with little from a modest sale.</dd>
@@ -742,7 +765,7 @@ function cfoHTML(){const r=lastRec(),burnV=r&&r.net<0?-r.net:0,run=burnV?S.cash/
   <p class="muted">Higher prices raise revenue per ${goods()?'customer':'user'} but slow growth.</p>
   <label class="lv">Discount: <b>${L.disc}%</b><input type="range" id="lv-disc" min="0" max="40" step="5" value="${L.disc}" oninput="this.previousElementSibling.textContent=this.value+'%'"></label>
   <p class="muted">Discounts speed up growth and cut revenue on every order.</p>
-  <label class="lv">Marketing budget: <b>₹${(L.budget/1e5).toFixed(1)}L</b>/month<input type="range" id="lv-budget" min="0" max="${Math.max(2000000,Math.round(mrr()*.8/100000)*100000)}" step="50000" value="${L.budget}" oninput="this.previousElementSibling.textContent='₹'+(this.value/1e5).toFixed(1)+'L'"></label>
+  <label class="lv">Marketing budget: <b>${money(L.budget)}</b>/month<input type="range" id="lv-budget" min="0" max="${Math.max(2000000,Math.round(mrr()*.8/100000)*100000)}" step="50000" value="${L.budget}" oninput="this.previousElementSibling.textContent=window.__money(+this.value)"></label>
   <p class="muted">At today's cost of about ${money(cacV())} per new ${goods()?'customer':'user'}, this buys about ${fmt(e.mktUsers)} a month.</p>
   <h3>Channel mix</h3>${[['Instagram and Google ads',0],['Influencers and creators',1],['Offline: posters, events, kirana tie-ups',2]].map(([n,i])=>`<label class="lv">${n}: <b>${L.mix[i]}%</b><input type="range" id="lv-m${i}" min="0" max="100" step="5" value="${L.mix[i]}" oninput="this.previousElementSibling.textContent=this.value+'%'"></label>`).join('')}
   <p class="muted">${sec().grp==='goods'?'Consumer brands usually get the most from creators and offline retail.':'Apps and software usually get the most from performance ads.'} Shares are normalised to 100%.</p>
@@ -897,7 +920,7 @@ function stageToasts(){waitItems().forEach(x=>{if(x.key.startsWith('hire')||x.ke
 
 /* ---------- glossary: unfamiliar words in the game text become tappable ---------- */
 function linkify(root){try{const seen=new Set(),nodes=[],w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
- while((n=w.nextNode())){const p=n.parentElement;if(!p||p.closest('button,a,[data-act],[data-gl],input,textarea,select,h1,h2,script,style,.dots,.tag'))continue;if(n.nodeValue.trim().length<3)continue;nodes.push(n)}
+ while((n=w.nextNode())){const p=n.parentElement;if(!p||p.closest('button,a,[data-act],[data-gl],input,textarea,select,h1,h2,script,style,.dots,.tag,.stepper'))continue;if(n.nodeValue.trim().length<3)continue;nodes.push(n)}
  for(const t of nodes){const txt=t.nodeValue;GLOSS_RE.lastIndex=0;let m,last=0,out=null;
   while((m=GLOSS_RE.exec(txt))){const g=termFor(m[1]);if(!g||seen.has(g.k))continue;seen.add(g.k);out=out||document.createDocumentFragment();
    if(m.index>last)out.appendChild(document.createTextNode(txt.slice(last,m.index)));const sp=document.createElement('span');sp.className='gl';sp.dataset.gl=g.k;sp.tabIndex=0;sp.setAttribute('role','button');sp.title='Tap to learn what '+g.t.split(':')[0]+' means';sp.textContent=m[1];out.appendChild(sp);last=m.index+m[1].length}
@@ -1052,7 +1075,7 @@ const A={
  team:()=>{LM={k:'team'};renderModal()},hire1:v=>send({type:'hire',r:v}),fire:v=>send({type:'fire',r:v}),builder:()=>send({type:'builder'}),
  bldList:()=>{LM={k:'blist'};renderModal()},
  rot:v=>{if(W.on)W.yaw+=(+v)*Math.PI/4},zoom:v=>{if(W.on)W.goalDist=Math.min(70,Math.max(12,W.goalDist+(+v)*5))},view:()=>{if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD;W.goalPitch=.78}},
- playbook:()=>{LM={k:'playbook'};renderModal()},reg:v=>{LM={k:'reg',id:v};renderModal()},
+ playbook:()=>{const P=S&&S.pending;LM={k:'playbook'};if(P&&SERVER_INFO.includes(P.k)&&!(P.k==='scene'&&P.choices))send({type:'dismiss'});renderModal()},reg:v=>{LM={k:'reg',id:v};renderModal()},
  file:v=>{const[a,b]=String(v).split('|');LM=null;send({type:'file',id:a,...(b?{v:b}:{})})},ans:v=>send({type:'ans',i:+v}),
  scene:v=>send({type:'scene',i:+v}),
  move:()=>myMove('mv'),emove:()=>myMove('emv'),speed:v=>send({type:'speed',v:+v}),
