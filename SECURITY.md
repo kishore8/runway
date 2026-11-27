@@ -81,3 +81,33 @@
 - Verify the payment provider's webhook signature.
 - Grant gems once per payment ID, using a unique key in the `purchases` table.
 - Never trust an amount sent by the browser.
+
+## Audit, 27 November 2026
+
+### Fixed in this audit
+- **Saved games were readable from the browser.** Players could read their own `games` row with the public key, and it holds the random seed, so a technical player could predict risky choices. Migration `006_hide_game_state.sql` removes that read rule (and the one on `game_actions`). The app never reads those tables from the browser.
+- **City check could read the wrong country.** `/api/game` (new game) now reads the city's position before waiting on the database. The engine's country tables are shared by every request on a server, so another player's request could switch them during the wait.
+- **Package versions were not locked.** `package-lock.json` is now in the repo, and `package.json` asks for at least the patched Next.js 15.5.29 and React 19.3.1.
+- **No overall AI budget.** `AI_GLOBAL_DAILY` (default 5,000 calls a day, all players together) caps the Anthropic bill on a viral day, on top of the per-player limit.
+- **Sign-in:** "Continue with Google" is back behind `NEXT_PUBLIC_GOOGLE_LOGIN=1`, and the email form can ask for a Cloudflare Turnstile check (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`) so nobody can spam sign-in emails through the form. The Content Security Policy allows Turnstile.
+
+### Checked and fine
+- Every `POST`/`DELETE` route checks the session, the request's origin, its shape (zod) and a per-player rate limit.
+- Row level security is on for every table. Writes happen only on the server, and every database function is closed to the public roles.
+- The server strips the seed before sending a game to the browser. Game logic runs on the server, and the browser only sends small actions.
+- AI output is schema-checked and every effect is clamped. Player text is treated as data.
+- The cron secret is compared in constant time. The account deletion route requires typing DELETE.
+- Secrets are not in the repo (`.env*` is ignored), and server-only files import `server-only`.
+- TypeScript compiles with no errors. 66 engine tests pass.
+
+### Still to do before inviting the public
+1. **Run migration 006** in the Supabase SQL editor.
+2. **Custom email sender (required).** Supabase's built-in sender sends 2 emails an hour and only to your own team. Connect Resend (free for 3,000 emails a month, at most 100 a day; Pro is $20/month for 50,000): Auth → Emails → SMTP Settings. Then raise Auth → Rate Limits → emails per hour (start at 100).
+3. **Google sign-in:** create an OAuth client in Google Cloud Console (Web application). Authorised JavaScript origin: your site. Authorised redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`. Paste the client ID and secret in Supabase → Auth → Providers → Google, then set `NEXT_PUBLIC_GOOGLE_LOGIN=1` in Vercel. Make sure Auth → URL Configuration lists `https://<your-site>/auth/callback` in Redirect URLs.
+4. **Turnstile:** create a free widget in Cloudflare, put the site key in `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and the secret in Supabase → Auth → Attack Protection.
+5. **Supabase Pro ($25/month)** before real players: free projects pause after a week with no traffic, and have no daily backups and a 500 MB database.
+6. **Rotate the service role key** (it was pasted in Terminal during setup) and update Vercel.
+7. **Error monitoring:** add Sentry (free tier) or at least turn on Vercel log drains, so you hear about crashes before players do.
+8. **Same region for app and database:** Vercel runs in `hnd1` (Tokyo). If Supabase is in Mumbai, switch Vercel to `bom1` in `vercel.json`; every request makes several database calls.
+9. **Privacy policy:** it mentions India's DPDP Act only. Players in the UK need UK GDPR wording, and US players in California need CCPA wording. Have someone review it before you open other countries.
+10. **Payments:** keep `PAYMENTS_ENABLED=false` until the Razorpay webhook is built and tested.

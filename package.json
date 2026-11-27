@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Runway: a 3D Indian startup story game. Laid off on Monday, founder by Friday, empire after that.",
+  "description": "Runway: a 3D startup story game. Laid off on Monday, founder by Friday, empire after that.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -19,9 +19,9 @@
     "@anthropic-ai/sdk": "^0.39.0",
     "@supabase/ssr": "^0.6.1",
     "@supabase/supabase-js": "^2.49.0",
-    "next": "^15.3.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "next": "^15.5.29",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
     "three": "^0.170.0",
     "zod": "^3.24.0"

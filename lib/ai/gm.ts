@@ -2,6 +2,7 @@ import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { adminClient } from '@/lib/supabase/server';
+import { limited } from '@/lib/http/rate';
 import { aiContext, type GameState } from '@/lib/engine/core';
 
 const client = process.env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }) : null;
@@ -21,9 +22,13 @@ const Card = z.object({
 });
 const Move = z.object({ verdict: z.enum(['great', 'good', 'mixed', 'bad']), text: z.string().min(1).max(500), fx: Fx });
 
+const GLOBAL_DAILY = Number(process.env.AI_GLOBAL_DAILY || 5000);
+
 /** Counts one AI call against the player's daily budget. Returns false when the budget is used up. */
 export async function spendAi(userId: string): Promise<boolean> {
   if (!client) return false;
+  // a cap for the whole game, so a viral day cannot run up an unlimited AI bill (shared count, migration 004)
+  if (await limited('ai:global', GLOBAL_DAILY, 86_400_000)) return false;
   const { data, error } = await adminClient().rpc('bump_ai_usage', { p_user: userId });
   if (error) return false;
   return Number(data) <= DAILY;

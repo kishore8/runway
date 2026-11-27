@@ -44,8 +44,10 @@ export async function POST(req: Request) {
   setCountry(country);
   if (!SECTORS.some((s: any) => s.id === body.data.sector && !s.hidden)) return NextResponse.json({ error: 'unknown sector' }, { status: 400 });
   if (!CITIES.includes(body.data.city)) return NextResponse.json({ error: 'unknown city' }, { status: 400 });
+  // read the city's position before any await: the engine's country tables are shared by every request on this server
+  const cityIdx = CITIES.indexOf(body.data.city);
   const f = await founder(user.id);
-  if (CITIES.indexOf(body.data.city) >= 6 && f.level < 3) return NextResponse.json({ error: 'reach founder level 3 to start in this city' }, { status: 400 });
+  if (cityIdx >= 6 && f.level < 3) return NextResponse.json({ error: 'reach founder level 3 to start in this city' }, { status: 400 });
   let { state, events } = newGame({ ...body.data, country, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs });
   const row = await createGame(user.id, state);
   const streak = await touchDaily(user.id);
