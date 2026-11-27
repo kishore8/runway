@@ -885,3 +885,4 @@ body.stage .sh h2{font-size:24px}
 body.stage .sh:empty{display:none}
 @media(max-width:900px){.in-notif{width:auto}}
 .in-lock svg{display:block}
+.lp-strip .lp-coin{background:var(--tarmac,#262c36)!important;box-shadow:0 0 0 5px var(--tarmac,#262c36)!important;z-index:1}
