@@ -1,45 +1,132 @@
 import Link from 'next/link';
 
-const FEATURES = [
-  ['A real story', 'Chapters from the pink slip to the IPO bell and beyond, with Priya, Amma, a mentor angel, a rival founder and a VC who remember your choices.'],
-  ['Learn how business really works', 'Play in India, the United States, the United Kingdom, Singapore, the UAE or Nigeria, each with its own registrations, taxes, investors and stock exchange.'],
-  ['10 businesses, 16 cities', 'Quick commerce to snack brands, Bengaluru to Brooklyn to Lagos. Every city has its own costs, customers, language and state support.'],
-  ['An AI game master', 'Events react to your city and your decisions. Play Wildcards: type your own move and see how it plays out.'],
-  ['Money that adds up', 'Monthly P&L, MoM and YoY growth, sales tax or GST, income tax at year end, dilution with every round.'],
-  ['A living 3D world', 'Build your campus, buy land, open branch offices on each city map, fend off cashback raids, and ring the bell.'],
-  ['Live with other founders', 'A live news ticker, city leagues, daily missions and crowded markets: the more founders in your city and sector, the tougher it gets.'],
+const STOPS = [
+  { icon: '📦', t: 'The pink slip', d: 'A box, a laptop, one idea' },
+  { icon: '🏠', t: 'The home office', d: 'First customer, first filing' },
+  { icon: '🏗️', t: 'The campus', d: 'Build it, hire, fight raids' },
+  { icon: '🔔', t: 'The bell', d: 'Raise rounds, go public' },
+  { icon: '🌍', t: 'The empire', d: 'Go abroad, invest, pass it on' },
+];
+
+const COUNTRIES = [
+  { sym: '₹', flag: '🇮🇳', name: 'India', eg: 'Quick commerce in Bengaluru' },
+  { sym: '$', flag: '🇺🇸', name: 'United States', eg: 'An AI copilot in Austin' },
+  { sym: '£', flag: '🇬🇧', name: 'United Kingdom', eg: 'A neobank in London' },
+  { sym: 'S$', flag: '🇸🇬', name: 'Singapore', eg: 'Cross-border payments' },
+  { sym: 'AED', flag: '🇦🇪', name: 'UAE', eg: 'Proptech in Dubai' },
+  { sym: '₦', flag: '🇳🇬', name: 'Nigeria', eg: 'Solar power in Lagos' },
+];
+
+const DO = [
+  'Pitch investors',
+  'File the real paperwork',
+  'Hire your team',
+  'Build a 3D campus',
+  'Fight cashback raids',
+  'Beat your quarterly numbers',
+  'Fend off activists',
+  'Back other founders',
+  'Hand it to your kids',
+  'Type your own move to the AI',
 ];
 
 export default function Home() {
   return (
-    <main className="site">
-      <section className="hero2">
-        <span className="tag pend">Free to play in your browser</span>
-        <h1>Runway</h1>
-        <p className="lead"><b>How long is yours?</b></p>
-        <p>
-          9:02 am: a 15-minute invite called &ldquo;Quick sync&rdquo;. By 9:17 your badge stops working. You have your severance, a laptop and one idea. Stretch every
-          dollar, pound or rupee, raise your rounds, outlast your rivals and build a business empire.
-        </p>
-        <div className="row">
-          <Link className="btn" href="/play">
-            Start playing
-          </Link>
-          <Link className="btn alt" href="/leaderboard">
-            Hall of fame
-          </Link>
+    <main className="lp">
+      <section className="lp-hero">
+        <div className="lp-copy">
+          <h1>
+            Laid off at 9:17.
+            <br />
+            Founder by Friday.
+          </h1>
+          <p className="lp-sub">A story game about building a company from nothing, with real rules, real money and a lot of bad Mondays.</p>
+          <div className="row">
+            <Link className="btn lp-go" href="/play">
+              Start playing
+            </Link>
+            <Link className="btn alt" href="/leaderboard">
+              Hall of fame
+            </Link>
+          </div>
+          <p className="lp-free">Free, in your browser. No download.</p>
+        </div>
+
+        <div className="lp-phone" aria-label="A phone lock screen: a meeting invite arrives at 9:02, badge access is revoked at 9:17, and a prompt says start your company">
+          <div className="lp-screen">
+            <div className="lp-clock" aria-hidden="true">
+              <span className="t1">9:02</span>
+              <span className="t2">9:17</span>
+            </div>
+            <div className="lp-date" aria-hidden="true">Monday</div>
+            <div className="lp-note n1" aria-hidden="true">
+              <b>📅 Quick sync</b>
+              <span>HR invited you · 15 min</span>
+            </div>
+            <div className="lp-note n2" aria-hidden="true">
+              <b>🔒 Badge access revoked</b>
+              <span>Building security</span>
+            </div>
+            <div className="lp-note n3" aria-hidden="true">
+              <b>💡 Start your company?</b>
+              <span>You have your severance and a laptop</span>
+            </div>
+          </div>
         </div>
       </section>
-      <section className="feat">
-        {FEATURES.map(([t, d]) => (
-          <div className="panel" key={t}>
-            <h3>{t}</h3>
-            <p className="muted">{d}</p>
-          </div>
-        ))}
+
+      <section className="lp-run" aria-labelledby="run-h">
+        <h2 id="run-h">Your runway</h2>
+        <ol className="lp-strip">
+          {STOPS.map((s) => (
+            <li key={s.t}>
+              <span className="lp-coin" aria-hidden="true">
+                {s.icon}
+              </span>
+              <b>{s.t}</b>
+              <span>{s.d}</span>
+            </li>
+          ))}
+          <li className="lp-plane" aria-hidden="true">
+            ✈️
+          </li>
+        </ol>
       </section>
+
+      <section className="lp-where" aria-labelledby="where-h">
+        <h2 id="where-h">Pick where you build</h2>
+        <p className="lp-note2">Each country plays by its own rules: its own filings, taxes, investors and stock exchange.</p>
+        <ul className="lp-coins">
+          {COUNTRIES.map((c) => (
+            <li key={c.name}>
+              <span className="lp-sym">{c.sym}</span>
+              <b>
+                {c.flag} {c.name}
+              </b>
+              <span>{c.eg}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="lp-do" aria-labelledby="do-h">
+        <h2 id="do-h">What you&apos;ll do</h2>
+        <ul className="lp-chips">
+          {DO.map((d) => (
+            <li key={d}>{d}</li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="lp-end">
+        <h2>How long is your runway?</h2>
+        <Link className="btn lp-go" href="/play">
+          Start playing
+        </Link>
+      </section>
+
       <footer className="foot">
-        A game, simplified for play. It is not legal, tax or investment advice: check official portals or a CA before you file anything for real. ·{' '}
+        A game, simplified for play. It is not legal, tax or investment advice: check official sources or a professional before you file anything for real. ·{' '}
         <Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link>
       </footer>
     </main>
