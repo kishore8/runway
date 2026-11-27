@@ -255,55 +255,50 @@ export const TUNE: Record<Arch, Tune> = {
   },
 };
 
-/* The numbers a founder in each business watches, worked out from customers, revenue and margins. */
-type KIn = { users: number; mrr: number; gm: number; churn: number; cap: number; heads: number; staff: number; b: (k: BKey) => number; money: (v: number) => string; fmt: (v: number) => string };
+/* The numbers a founder in each business watches. The first one is always what you sold:
+   units × price = revenue, so it agrees with the books to the rupee. The others come from the
+   same units, customers and margins. */
+type KIn = { users: number; mrr: number; gm: number; churn: number; cap: number; heads: number; staff: number; units: number; price: number; u: string; us: string; per?: string; b: (k: BKey) => number; money: (v: number) => string; fmt: (v: number) => string };
 const pc = (v: number) => (Math.round(v * 1000) / 10) + '%';
+const cap1 = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const sold = (x: KIn): [string, string, string] => [cap1(x.us) + (x.per ? ' paid for' : ' sold'), x.fmt(x.units) + '/mo', `${x.fmt(x.units)} × ${x.money(x.price)}${x.per ? ' ' + x.per : ' each'} = ${x.money(x.mrr)} revenue last month`];
 export const KPI: Record<Arch, (x: KIn) => [string, string, string][]> = {
-  software: (x) => { const acc = Math.max(1, Math.round(x.users / 12)); return [
-    ['Paying accounts', x.fmt(acc), 'Companies paying you, about 12 seats each'],
-    ['Revenue per account', x.money(x.mrr / acc) + '/mo', 'What an average account pays each month'],
-    ['Monthly churn', pc(x.churn), 'Share of accounts that cancel each month. Under 2% is good'],
-    ['Seats in use', pc(Math.min(1, x.users / Math.max(1, x.cap))), 'How full your servers are']]; },
-  fintech: (x) => { const tpv = x.mrr / 0.012; return [
-    ['Payment volume', x.money(tpv) + '/mo', 'Money moving through your platform'],
-    ['Take rate', '1.2%', 'What you keep from each payment'],
-    ['Active accounts', x.fmt(x.users), 'People using you this month'],
-    ['Fraud losses', x.money(tpv * 0.0008 / (1 + 0.25 * x.b('shield'))) + '/mo', 'Compliance and risk teams bring this down']]; },
-  marketplace: (x) => { const gmv = x.mrr / 0.2, orders = Math.round(x.users * 3); return [
-    ['Gross order value', x.money(gmv) + '/mo', 'Everything customers bought through you'],
-    ['Orders', x.fmt(orders) + '/mo', 'About 3 orders per customer each month'],
-    ['Average order', x.money(gmv / Math.max(1, orders)), 'What a typical basket is worth'],
-    ['Capacity used', pc(Math.min(1, x.users / Math.max(1, x.cap))), 'Over 90% means late orders. Build more stores']]; },
-  brand: (x) => { const units = Math.round(x.users * 1.4); return [
-    ['Units sold', x.fmt(units) + '/mo', 'Products shipped to customers and stores'],
-    ['Average order', x.money(x.mrr / Math.max(1, x.users)), 'What each customer spends a month'],
+  software: (x) => [sold(x),
+    ['Paying companies', x.fmt(Math.max(1, Math.round(x.units / 12))), 'About 12 subscriptions per company'],
+    ['Monthly churn', pc(x.churn), 'Share of customers who cancel each month. Under 2% is good'],
+    ['Servers in use', pc(Math.min(1, x.users / Math.max(1, x.cap))), 'How full your capacity is']],
+  fintech: (x) => [sold(x),
+    ['Money moved', x.money(x.units * x.price / 0.012) + '/mo', 'You keep about 1.2% of what flows through you'],
+    ['Active users', x.fmt(x.users), 'People using you this month'],
+    ['Fraud losses', x.money(x.units * x.price * 0.07 / (1 + 0.25 * x.b('shield'))) + '/mo', 'Compliance and risk teams bring this down']],
+  marketplace: (x) => [sold(x),
+    ['Gross order value', x.money(x.units * x.price / 0.2) + '/mo', 'What customers paid. You keep about 20%'],
+    ['Orders per customer', String(Math.round((x.units / Math.max(1, x.users)) * 10) / 10) + '/mo', 'How often an average customer orders'],
+    ['Capacity used', pc(Math.min(1, x.users / Math.max(1, x.cap))), 'Over 90% means late orders. Build more stores']],
+  brand: (x) => [sold(x),
+    ['Per customer', String(Math.round((x.units / Math.max(1, x.users)) * 10) / 10) + '/mo', 'Products an average customer buys a month'],
     ['Gross margin', pc(x.gm), 'Left from each sale after making the product'],
-    ['Repeat buyers', pc(Math.max(0.1, Math.min(0.8, 1 - x.churn * 8))), 'Customers who buy again. The heart of a brand']]; },
-  food: (x) => { const orders = Math.round(x.users * 4); return [
-    ['Orders', x.fmt(orders) + '/mo', 'About 4 orders per customer each month'],
-    ['Average order', x.money(x.mrr / Math.max(1, orders)), 'What a typical order is worth'],
+    ['Repeat buyers', pc(Math.max(0.1, Math.min(0.8, 1 - x.churn * 8))), 'Customers who buy again. The heart of a brand']],
+  food: (x) => [sold(x),
+    ['Per customer', String(Math.round((x.units / Math.max(1, x.users)) * 10) / 10) + '/mo', 'How often an average customer buys'],
     ['Food cost', pc(1 - x.gm), 'Ingredients and packaging as a share of sales. Under 35% is healthy'],
-    ['Waste', pc(Math.max(0.02, 0.09 - 0.01 * x.b('wh'))), 'Food thrown away. Cold storage brings it down']]; },
-  hardware: (x) => [
-    ['Units in use', x.fmt(x.users), 'Products installed with customers'],
-    ['Revenue per unit', x.money(x.mrr / Math.max(1, x.users)) + '/mo', 'Sales, service and subscriptions per unit'],
+    ['Waste', pc(Math.max(0.02, 0.09 - 0.01 * x.b('wh'))), 'Food thrown away. Cold storage brings it down']],
+  hardware: (x) => [sold(x),
+    ['Customers', x.fmt(x.users), 'People and businesses using your products'],
     ['Gross margin', pc(x.gm), 'Left after parts and assembly'],
     ['Service calls', x.fmt(Math.round(x.users * 0.02 / (1 + 0.2 * x.b('hub')))) + '/mo', 'Service centres keep this down']],
-  health: (x) => { const visits = Math.round(x.users * 0.6); return [
+  health: (x) => [sold(x),
     ['Patients', x.fmt(x.users), 'People in your care'],
-    ['Consultations', x.fmt(visits) + '/mo', 'Visits, calls and tests each month'],
-    ['Revenue per consultation', x.money(x.mrr / Math.max(1, visits)), 'What each visit brings in'],
-    ['Patients kept each month', pc(1 - x.churn), 'Above 97% means patients trust you']]; },
-  edu: (x) => [
+    ['Visits per patient', String(Math.round((x.units / Math.max(1, x.users)) * 10) / 10) + '/mo', 'How often a patient sees you'],
+    ['Patients kept each month', pc(1 - x.churn), 'Above 97% means patients trust you']],
+  edu: (x) => [sold(x),
     ['Learners', x.fmt(x.users), 'Students enrolled right now'],
-    ['Revenue per learner', x.money(x.mrr / Math.max(1, x.users)) + '/mo', 'What each learner pays'],
     ['Course completion', pc(Math.min(0.85, 0.3 + 0.03 * x.b('hub') + 0.03 * x.b('lab'))), 'Better content and help desks raise this'],
     ['Learners lost each month', pc(x.churn), 'Dropouts. The biggest risk in education']],
-  property: (x) => { const deals = Math.max(1, Math.round(x.users * 0.004)); return [
+  property: (x) => [sold(x),
     ['Active listings', x.fmt(Math.round(x.users * 0.15)), 'Homes and offices on your platform'],
-    ['Deals closed', x.fmt(deals) + '/mo', 'Rentals and sales completed'],
-    ['Revenue per deal', x.money(x.mrr / deals), 'Fees earned on each deal'],
-    ['Advisors', x.fmt(x.heads), 'People who close deals for you']]; },
+    ['Customers', x.fmt(x.users), 'Buyers, renters and owners using you'],
+    ['Advisors and staff', x.fmt(x.heads + x.staff), 'People who close and service deals']],
 };
 
 /* The first time you hire a role or open a building, a short story of what it changed. */
@@ -327,3 +322,40 @@ export const FIRSTS: Record<Arch, { r: Partial<Record<RKey, string>>; b: Partial
   property: { r: { rep: 'Your first property advisor closes three rentals in her first week.', law: 'Your first legal hire finds a title problem that would have voided a big sale.', sup: 'Your first tenant support agent fixes a leaking tap before the tenant has to call twice.', ops: 'Your field operations lead visits every listing. A dozen photos were years old.' },
     b: { sales: 'Property Advisors move into their own office. Walk-ins start the same week.', shield: 'The Legal and Title Desk opens. Every deal is checked before signing.', wh: 'The Field Office opens. Inspections happen the same day they are booked.', hub: 'Tenant Support opens a hotline. Renewals go up.' } },
 };
+
+/* ---------------------------------------------------------------------------------------------
+   What you actually sell, and what one of it costs. Revenue is always units × price, so when a
+   story says a customer bought 200 scooters, revenue goes up by exactly 200 × the scooter price.
+   Prices are in game units (rupees before the country's money scale) and are the company's own
+   revenue per unit: for a marketplace that is its cut of each order, not the basket value.
+   --------------------------------------------------------------------------------------------- */
+export type Product = { u: string; us: string; price: number; per?: string };
+export const PRODUCT_BY_ARCH: Record<Arch, Product> = {
+  software: { u: 'subscription', us: 'subscriptions', price: 2000, per: 'a month' },
+  fintech: { u: 'active account', us: 'active accounts', price: 150, per: 'a month' },
+  marketplace: { u: 'order', us: 'orders', price: 90 },
+  brand: { u: 'product', us: 'products', price: 1200 },
+  food: { u: 'order', us: 'orders', price: 350 },
+  hardware: { u: 'device', us: 'devices', price: 15000 },
+  health: { u: 'consultation', us: 'consultations', price: 600 },
+  edu: { u: 'course subscription', us: 'course subscriptions', price: 1500, per: 'a month' },
+  property: { u: 'deal', us: 'deals', price: 60000 },
+};
+export const PRODUCT_BY_SECTOR: Record<string, Product> = {
+  ev: { u: 'scooter', us: 'scooters', price: 120000 }, solar: { u: 'rooftop solar system', us: 'rooftop solar systems', price: 250000 },
+  qcom: { u: 'order', us: 'orders', price: 90 }, logistics: { u: 'shipment', us: 'shipments', price: 180 }, mobility: { u: 'ride', us: 'rides', price: 40 },
+  b2b: { u: 'wholesale order', us: 'wholesale orders', price: 2500 },
+  upi: { u: 'payment', us: 'payments', price: 2 }, bnpl: { u: 'loan', us: 'loans', price: 600 }, remit: { u: 'transfer', us: 'transfers', price: 250 },
+  saas: { u: 'subscription', us: 'subscriptions', price: 2500, per: 'a month' }, aiapp: { u: 'subscription', us: 'subscriptions', price: 1500, per: 'a month' },
+  cyber: { u: 'licence', us: 'licences', price: 8000, per: 'a month' }, climate: { u: 'licence', us: 'licences', price: 5000, per: 'a month' }, regtech: { u: 'licence', us: 'licences', price: 10000, per: 'a month' },
+  razor: { u: 'razor kit', us: 'razor kits', price: 500 }, skincare: { u: 'bottle', us: 'bottles', price: 700 }, shoes: { u: 'pair of shoes', us: 'pairs of shoes', price: 3500 },
+  scent: { u: 'bottle of perfume', us: 'bottles of perfume', price: 2500 }, modest: { u: 'outfit', us: 'outfits', price: 2800 }, active: { u: 'piece of sportswear', us: 'pieces of sportswear', price: 1800 },
+  food: { u: 'meal', us: 'meals', price: 350 }, chips: { u: 'pack', us: 'packs', price: 40 }, coffee: { u: 'bag of coffee', us: 'bags of coffee', price: 600 },
+  bev: { u: 'bottle', us: 'bottles', price: 60 }, dates: { u: 'box of dates', us: 'boxes of dates', price: 800 }, pet: { u: 'bag of pet food', us: 'bags of pet food', price: 900 },
+  agri: { u: 'crate', us: 'crates', price: 1500 }, altprotein: { u: 'pack', us: 'packs', price: 300 },
+  health: { u: 'consultation', us: 'consultations', price: 600 }, edtech: { u: 'course subscription', us: 'course subscriptions', price: 1500, per: 'a month' },
+  prop: { u: 'deal', us: 'deals', price: 60000 },
+};
+export function productFor(sectorId: string, arch: Arch): Product {
+  return PRODUCT_BY_SECTOR[sectorId] || PRODUCT_BY_ARCH[arch];
+}

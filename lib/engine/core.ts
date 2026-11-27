@@ -13,8 +13,9 @@ import { LINEUP } from './countries/sectors.ts';
 import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/index.ts';
 import { MOMENTS } from './moments.ts';
 import { LOCAL } from './countries/local.ts';
-import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS } from './business.ts';
+import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, productFor } from './business.ts';
 import { storyArcs, storyEpilogue } from './stories.ts';
+import { storyHeart, heartEpilogue } from './heart.ts';
 let EV=[],QUIET=false;
 const emit=e=>{if(!QUIET)EV.push(e)};
 const toast=m=>emit({t:'toast',m});
@@ -407,6 +408,9 @@ const goods=()=>sec().grp==='goods';
 const cityP=()=>CITYP[S.city]||CITYP[CITIES[0]];
 const aff=()=>(cityP().aff||{})[S.sector]||0;
 const cityMul=k=>k==='sal'?(cityP().sal||1)*(PK&&PK.salx||1):k==='arpu'?(cityP().arpu||1)*(PK&&PK.arpx||1):cityP()[k]||1;
+const PROD=()=>{const s=sec()||{};return productFor(s.id,ARCH())},unitPrice=()=>Math.max(1,Math.round(PROD().price*priceMul()*cityMul('arpu'))),unitsOf=v=>Math.max(0,Math.round(v/unitPrice()));
+/* A one-off order: n units at today's price. Added to cash and to this month's revenue, so the books match. */
+function sell(n){n=Math.max(0,Math.round(n));if(!n)return 0;const amt=n*unitPrice();S.cash+=amt;if(S.fin){S.fin.cur.sale=(S.fin.cur.sale||0)+amt;S.fin.cur.units=(S.fin.cur.units||0)+n}return amt}
 const ARCH=()=>{const s=sec()||{};return archFor(s.id,s.base)},SK=()=>SKIN[ARCH()]||SKIN.software,BRK=()=>BREAK_ROOM[CTRY]||BREAK_ROOM.in;
 const U=()=>SK().unit||(goods()?'customers':'users');
 const bname=t=>t==='cafe'?BRK().n:(SK().b[t]&&SK().b[t].n)||B[t].n;
@@ -417,8 +421,9 @@ const bdesc=t=>{if(t==='gym')return `Restores team morale faster than a ${bname(
 const rnum=r=>{const w=rw(r),u=U();switch(r){case'eng':return `+${r1(8*w)}% revenue per ${u.replace(/s$/,'')} each, +2 defence`;case'pm':return `+${r1(6*w)}% revenue per ${u.replace(/s$/,'')} each. Up to 3`;case'rep':return `+${Math.round(25*w)}% ${bname('sales')} output each`;case'mkt':return `+${Math.round(25*w)}% leads and +${Math.round(8*w)} attack power each`;case'des':return `+${Math.round(12*w)}% marketing output each. Up to 3`;case'sup':return `Each one keeps about ${fmt(Math.round(4000*w))} ${u} from leaving`;case'law':return `+${Math.round(12*w)} defence each`;case'sec':return `+${Math.round(10*w)} defence each. Up to 3`;case'ops':return `Cuts running costs by ${r1(3*w)}% each. Up to 4`;default:return null}};
 const rdesc=r=>{const n=rnum(r)||((SK().r[r]&&SK().r[r].d)||ROLES[r].d).replace('Sales Office',bname('sales')),why=TN().why.r[r];return why?`${n}. ${why}`:n};
 function firstMoment(kind,k,offline){const F=FIRSTS[ARCH()],t=F&&F[kind]&&F[kind][k];if(!t)return;const seen=(S.firsts=S.firsts||[]),id=kind+':'+k;if(seen.includes(id))return;seen.push(id);log(t,'good');if(!M&&!offline)M={k:'evout',r:{t,fx:{}},e:{title:kind==='r'?'First '+rn(k).toLowerCase():bname(k)+' opens'}}}
+const prodInfo=()=>({...PROD(),price:unitPrice(),units:unitsOf(mrr())});
 const keyFor=()=>({b:Object.entries(TN().b).filter(([,w])=>w>=1.3).map(([k])=>k),r:Object.entries(TN().r).filter(([,w])=>w>=1.3).map(([k])=>k)});
-const bizKPI=()=>{try{return KPI[ARCH()]({users:S.users||0,mrr:mrr(),gm:GMR(),churn:churnM(),cap:cap(),heads:heads(),staff:staffN(),b:k=>sum(k),money,fmt})}catch(e){return []}};
+const bizKPI=()=>{try{const P=PROD(),r=lastM(),rev=r?r.rev:mrr(),pr=r&&r.price?r.price:unitPrice();return KPI[ARCH()]({users:S.users||0,mrr:rev,gm:GMR(),churn:churnM(),cap:cap(),heads:heads(),staff:staffN(),units:Math.round(rev/pr),price:pr,u:P.u,us:P.us,per:P.per,b:k=>sum(k),money,fmt})}catch(e){return []}};
 const noticeSecs=()=>30*PACE();
 const bizInfo=()=>({arch:ARCH(),label:SK().label,first:SK().first});
 const rn=r=>(SK().r[r]&&SK().r[r].n)||ROLES[r].n;
@@ -495,6 +500,8 @@ const sgn=v=>(v>0?'+':'')+v;
 
 function layoff(pct=10){const f=pct/100;if(S.phase==='garage'){S.team=Math.max(0,Math.round((S.team||0)*(1-f)));S.morale=clamp(S.morale-10);return}const w0=staffN();S.staffAdj=Math.max(.4,(S.staffAdj||1)*(1-f));let n=Math.max(heads()?1:0,Math.round(heads()*f));const gone=n+Math.max(0,w0-staffN());log(`You let go ${gone} ${gone===1?'person':'people'}, about ${pct}% of the company. Payroll drops from next month.`,'bad');while(n-->0){const r=Object.keys(ROLES).sort((a,b)=>st(b)-st(a))[0];if(st(r))S.staff[r]--}S.morale=clamp(S.morale-10)}
 function apply(fx){const fund=fx&&fx.own<0&&S.fin;if(fund&&fx.cash>0)S.fin.cur.raised+=fx.cash;if(fund&&fx.cashPct>0)S.fin.cur.raised+=Math.round(Math.max(0,S.cash)*fx.cashPct/100);for(const k in fx){const v=fx[k];
+ if(k==='sale'){sell(v);continue}
+ if(k==='fund'){S.cash+=v;if(S.fin)S.fin.cur.raised+=v;continue}
  if(k==='budgetPct'){const L=lev();L.budget=Math.max(0,Math.round(L.budget*(1+v/100)/1000)*1000);continue}
  if(k==='salPct'){S.salCut={p:Math.min(.5,-v/100),until:(S.mi||0)+6};continue}
  if(k==='opsPct'){S.opsAdj=Math.max(.6,Math.min(1.5,(S.opsAdj||1)*(1+v/100)));continue}
@@ -512,8 +519,8 @@ const opsCost=()=>Math.round(mrr()*((1-GMR())+.06)*cityMul('ops')*opsCut()*(S.op
 const staffN=()=>S.phase==='hq'?Math.max(0,Math.round((arr()/RPE()-heads())*(S.staffAdj||1))):0;
 const staffCost=()=>Math.round(staffN()*100000*cityMul('sal'));
 function fyOf(i){const t=(S.sm||0)+i,y=(S.sy||CUR_Y)+Math.floor(t/12),mo=((t%12)+12)%12,st=mo>=3?y:y-1;return `FY ${st}-${String((st+1)%100).padStart(2,'0')}`}
-function closeMonth(rev,sal,ops){const debtPaid=payLoans(rev)||0;if(rev-sal-ops>0&&S.phase==='hq'){S.msd=S.msd||{};if(!S.msd.prof){S.msd.prof=1;cameo('profit');S.album=S.album||[];S.album.push({id:'prof',t:'First profitable month',mi:S.mi,sy:S.sy,sm:S.sm})}}const f=S.fin,c=f.cur,i=S.mi-1;rev=Math.round(rev);sal=Math.round(sal);ops=Math.round(ops);
- const other=Math.round(S.cash-c.start-c.raised+debtPaid-(rev-sal-ops)),mk=Math.min(ops,Math.round(c.mk||0)),base=ops-mk,inf=Math.round(base*.5),off=Math.round(base*.3),adm=base-inf-off,pr=S.phase==='hq'?Object.keys(ROLES).reduce((o,r)=>{const v=Math.round(st(r)*ROLES[r].sal*cityMul('sal'));if(v)o[r]=v;return o},{}):null,rec={m:dstr(i),fy:fyOf(i),rev,sal,ops,mk,inf,off,adm,pr,heads:S.phase==='hq'?heads():S.team+1,users:S.users,other,ebitda:rev-sal-ops,pbt:rev-sal-ops+other,tax:0,gst:Math.round(rev*gstR()),start:Math.round(c.start),fund:Math.round(c.raised),debt:debtPaid};
+function closeMonth(rev,sal,ops){const debtPaid=payLoans(rev)||0;if(rev-sal-ops>0&&S.phase==='hq'){S.msd=S.msd||{};if(!S.msd.prof){S.msd.prof=1;cameo('profit');S.album=S.album||[];S.album.push({id:'prof',t:'First profitable month',mi:S.mi,sy:S.sy,sm:S.sm})}}const f=S.fin,c=f.cur,i=S.mi-1;rev=Math.round(rev+(c.sale||0));sal=Math.round(sal);ops=Math.round(ops);
+ const other=Math.round(S.cash-c.start-c.raised+debtPaid-(rev-sal-ops)),mk=Math.min(ops,Math.round(c.mk||0)),base=ops-mk,inf=Math.round(base*.5),off=Math.round(base*.3),adm=base-inf-off,pr=S.phase==='hq'?Object.keys(ROLES).reduce((o,r)=>{const v=Math.round(st(r)*roleSal(r)*cityMul('sal')*salCut());if(v)o[r]=v;return o},{}):null,rec={m:dstr(i),fy:fyOf(i),rev,sal,ops,mk,inf,off,adm,pr,heads:S.phase==='hq'?heads():S.team+1,users:S.users,other,ebitda:rev-sal-ops,pbt:rev-sal-ops+other,tax:0,gst:Math.round(rev*gstR()),start:Math.round(c.start),fund:Math.round(c.raised),debt:debtPaid,orders:Math.round(c.sale||0),units:unitsOf(rev),price:unitPrice()};
  const fy=f.fys[rec.fy]||(f.fys[rec.fy]={rev:0,pbt:0,tax:0,gst:0,months:0});fy.rev+=rev;fy.sal=(fy.sal||0)+sal;fy.mk=(fy.mk||0)+mk;fy.inf=(fy.inf||0)+inf;fy.off=(fy.off||0)+off;fy.adm=(fy.adm||0)+adm;fy.pbt+=rec.pbt;fy.gst+=rec.gst;fy.months++;
  if((((S.sm||0)+i)%12+12)%12===2){let tx=fy.pbt;if(tx<=0){f.loss+=-tx;tx=0}else{const so=Math.min(f.loss,tx);f.loss-=so;tx-=so}
   const tax=Math.round(tx*(PK?PK.tax:TAXR));fy.tax=tax;fy.closed=1;rec.tax=tax;
@@ -1025,7 +1032,7 @@ function epilogue(){const f=S.flags||{},L=[];
  else if(f.meera==='mentor')L.push('Meera calls with one line: "Told you."');
  if(f.fd)L.push(S.end==='ipo'||S.end==='acq'?'You repaid Amma\'s FD ten times over. She still says the wedding can wait.':'Amma never once mentions the FD.');
  if(f.vikram==='hired')L.push('Vikram, once your boss, now runs your enterprise sales. He still apologises for that call.');
- L.push(...storyEpilogue(f,S.end));
+ L.push(...storyEpilogue(f,S.end),...heartEpilogue(f));
  return L}
 
 /* ---------- engine API ---------- */
@@ -1171,7 +1178,8 @@ function collectAll(){let c=0,u=0;S.b.forEach(b=>{if(!b.lvl||b.up||!b.s)return;c
    Each step is an event with an arc label, a few lines of dialogue from the cast, and choices that set a flag.
    Later steps check those flags (and how many months have passed), so consequences arrive when you have half forgotten them. */
 const fl=k=>S.flags&&S.flags[k];
-const STORY=storyArcs({S:()=>S,fl:k=>fl(k),ago:k=>ago(k),mom:()=>mom(),runwayM:()=>runwayM()});
+const GX={S:()=>S,fl:k=>fl(k),ago:k=>ago(k),mom:()=>mom(),runwayM:()=>runwayM(),netBurn:()=>netBurn(),cname:id=>castName(S,id),fmt:v=>fmt(v),money:v=>money(v),prod:()=>PROD(),price:()=>unitPrice(),units:()=>{const r=lastM();return unitsOf(r?r.rev:mrr())},mrr:()=>{const r=lastM();return r?r.rev:mrr()},heads:()=>heads(),staffN:()=>staffN(),payroll:()=>payroll(),arch:()=>ARCH()};
+const STORY=[...storyArcs(GX),...storyHeart(GX)];
 const ago=k=>(S.mi||0)-((S.flags&&S.flags[k+'At'])??-999);
 const ARCS=[
  /* 1. The whale customer: a pilot, procurement, then the contract */
@@ -1840,7 +1848,7 @@ export function introState(){return fresh()}
 export function bindView(state:GameState){applyPack(state.country||'in');S=state;M=state.pending||null;ensureCast()}
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
-export {keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,netBurn};
+export {prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,netBurn};
 export {groupInfo,empireInfo,founderAge,succOpts,ladder,goalInfo,blockKind,HQI,CEN,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,payout,capInit,LEVELS,PERKS,levelOf,repFor,mcapNow,PUB,PLOT,GW,cityOf,plotRC,ringOf,parcelOf,plotOpen,parcels,landOwned,landCost,baseR,hqOf,cityL,branchL,crowd,playStyle,SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,

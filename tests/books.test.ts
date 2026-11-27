@@ -60,3 +60,16 @@ test('equity money from a story choice is funding, not profit', () => {
   s = T._test.apply(s, { cashPct: 20, own: -5 });
   assert.ok(s.fin.cur.raised > r0, 'counted as funding');
 });
+
+test('a one-off order adds exactly units x price to revenue and cash', () => {
+  const g = hq(); g.months(2);
+  let s = g.s; E.bindView(s);
+  const price = T.unitPrice(), c0 = s.cash, r0 = s.fin.cur.sale || 0;
+  s = T._test.apply(s, { sale: 200 });
+  assert.equal(s.cash - c0, 200 * price, 'cash up by 200 x price');
+  assert.equal((s.fin.cur.sale || 0) - r0, 200 * price, 'recorded as sales this month');
+  g.s = s; g.months(1);
+  const last = g.s.fin.months[g.s.fin.months.length - 1];
+  const calc = last.start + last.rev - last.sal - last.ops + last.other - last.tax + last.fund - last.debt;
+  assert.ok(Math.abs(calc - last.end) <= 2, 'books still add up with the order in revenue');
+});

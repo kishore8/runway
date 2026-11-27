@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { storyArcs, storyEpilogue } from '../lib/engine/stories.ts';
+import { storyHeart } from '../lib/engine/heart.ts';
 import { INDIA_RE } from '../lib/engine/countries/base.ts';
 import * as E from '../lib/engine/core.ts';
 
-const FX = new Set(['cash', 'cashPct', 'users', 'usersPct', 'hype', 'morale', 'own', 'layoff', 'budgetPct', 'salPct', 'opsPct']);
+const FX = new Set(['cash', 'cashPct', 'users', 'usersPct', 'hype', 'morale', 'own', 'layoff', 'budgetPct', 'salPct', 'opsPct', 'sale', 'fund']);
 const ARCH = new Set(['software', 'fintech', 'marketplace', 'brand', 'food', 'hardware', 'health', 'edu', 'property']);
 const S: any = { mi: 30, goal: 3, morale: 20, hype: 50, phase: 'hq', flags: {}, cash: 1 };
-const arcs = storyArcs({ S: () => S, fl: (k: string) => S.flags[k], ago: () => 99, mom: () => 0, runwayM: () => 3 });
+const GS: any = { S: () => S, fl: (k: string) => S.flags[k], ago: () => 99, mom: () => 0, runwayM: () => 1.5, netBurn: () => 500000, cname: (id: string) => id, fmt: (v: number) => String(v), money: (v: number) => 'M' + v, prod: () => ({ u: 'scooter', us: 'scooters', price: 120000 }), price: () => 120000, units: () => 300, mrr: () => 36000000, heads: () => 12, staffN: () => 20, payroll: () => 4000000, arch: () => 'hardware' };
+const arcs = [...storyArcs(GS), ...storyHeart(GS)].map((e: any) => (e.build ? { ...e, ...e.build() } : e));
 
 const texts = (e: any) => {
   const o: string[] = [String(typeof e.title === 'function' ? e.title({}) : e.title), e.text || '', e.learn || ''];
