@@ -15,7 +15,7 @@
     "sim": "node --experimental-strip-types --no-warnings tests/sim.ts 90"
   },
   "engines": {
-    "node": ">=22.6"
+    "node": "22.x"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
