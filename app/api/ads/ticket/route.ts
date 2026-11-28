@@ -5,7 +5,7 @@ import { adTicket } from '@/lib/game/liveops';
 import { limited } from '@/lib/http/rate';
 
 export const dynamic = 'force-dynamic';
-const Body = z.object({ kind: z.enum(['wildcard', 'boost', 'gems', 'skip']) });
+const Body = z.object({ kind: z.enum(['wildcard', 'boost', 'gems', 'skip', 'ask']) });
 
 /** Called right before a rewarded ad is shown. */
 export async function POST(req: Request) {

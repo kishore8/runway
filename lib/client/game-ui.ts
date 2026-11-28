@@ -838,6 +838,7 @@ function features(){const ph=S.phase,hq=ph==='hq',live=ph==='garage'||ph==='hq',
   ['Run the company',[
    {id:'playbook',n:'Playbook',d:'Paperwork that is due, what each filing does, and founder guides.',act:'playbook',ok:live},
    {id:'fin',n:'Finances',d:'Cash, runway, CFO advice, your books and taxes.',act:'fin',ok:live},
+   {id:'ask',n:'Ask your team',d:'Ask your co-founder, investor, finance adviser or mentor anything. They answer using your numbers.',act:'ask',ok:live&&me,lock:'Sign in to unlock.'},
    {id:'plan',n:'Pricing and marketing',d:'Set your price, discounts and marketing budget.',act:'guideGo',v:'fin:plan',ok:live},
    {id:'econ',n:'Unit economics',d:'What each customer costs to win, and what they are worth.',act:'guideGo',v:'fin:econ',ok:live},
    {id:'team',n:'Hire your team',d:'Engineers, sales, support and more. Each role changes your numbers.',act:'team',ok:hq,lock:campus},
@@ -871,6 +872,27 @@ function nudgeHTML(){if(S.cash<0||S.morale<=0||S.listed)return '';const rw=E.run
  if(rw<6)return `<div class="story warn"><b>${rw<3?'Under 3 months of cash left':'About '+Math.round(rw)+' months of cash left'}</b><p>Your CFO has suggestions in Finances: cut spending, change prices, raise money, or see what a buyer would pay.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${m>0?'<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>':''}</div></div>`;
  if(rw<12&&m>0&&mo<.01&&(S.mi||0)>6)return `<div class="story"><b>Growth has stalled</b><p>Your CFO has ideas in Finances. If it doesn't turn around, selling while you still have cash gets a better price.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button><button class="btn alt sm" data-act="exitOpen">Explore a sale</button></div></div>`;
  return ''}
+
+
+/* ---------- ask your team: advice in character, built on your real numbers ---------- */
+const ASK={who:'cofounder',log:[],busy:false};
+const ASKW=[['cofounder','priya','Co-founder'],['cfo','lakshmi','Finance'],['investor','rohan','Investor'],['mentor','meera','Mentor']];
+const askLeft=()=>ME&&ME.wallet&&ME.wallet.asks?ME.wallet.asks.left:null;
+function askHTML(){const left=askLeft(),adLeft=ME&&ME.wallet&&ME.wallet.ads?ME.wallet.ads.ask:0,per=ME&&ME.wallet&&ME.wallet.asks?ME.wallet.asks.perAd:5;
+ const chip=([w,id,lbl])=>`<button class="ask-who${ASK.who===w?' on':''}" data-act="askWho" data-v="${w}"><b>${esc(E.castName(S,w==='cofounder'&&(S.flags&&(S.flags.priya==='left'||S.flags.priya==='declined'))?'opsl':id))}</b><small>${lbl}</small></button>`;
+ const sug=['Should we raise money now?','How do we grow faster?','What should we cut?','Are we ready to hire?'];
+ return `<h2>Ask your team</h2><p class="muted">They know your numbers. Ask anything about the company and they will tell you what they think. Advice only: nothing changes until you act.</p>
+  <div class="ask-whos">${ASKW.map(chip).join('')}</div>
+  <div class="row ask-in"><input id="askq" type="text" maxlength="300" placeholder="Type a question" ${ASK.busy?'disabled':''}><button class="btn" data-act="askGo" ${ASK.busy?'disabled':''}>${ASK.busy?'Thinking…':'Ask'}</button></div>
+  <div class="ask-sug">${sug.map(q=>`<button class="linkbtn" data-act="askSug" data-v="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+  <p class="muted small">${left==null?'':left>0?`${left} question${left===1?'':'s'} left today.`:'No questions left today.'}${left!=null&&left<2&&adLeft>0?` <button class="linkbtn" data-act="watchAdAsk">Watch an ad for ${per} more</button>`:''}</p>
+  <div class="ask-log">${ASK.log.map(a=>`<div class="ask-a"><div class="ask-q">${esc(a.q)}</div><div class="ask-r"><b>${esc(a.name)}</b> <span class="muted">${esc(a.role)}</span><p>${esc(a.text)}</p>${a.ai?'':'<small class="muted">Quick answer from the game</small>'}</div></div>`).join('')}</div>`}
+if(typeof document!=='undefined')document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t&&t.id==='askq'){e.preventDefault();askGo()}});
+async function askGo(q){q=String(q||($('#askq')||{}).value||'').trim();if(q.length<3){toast('Type a question first');return}if(ASK.busy)return;ASK.busy=true;renderModal();
+ try{const r=await fetch('/api/ai/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who:ASK.who,q})});const j=await r.json().catch(()=>({}));
+  if(!r.ok){toast(j.error||'Could not ask right now');if(ME&&ME.wallet&&ME.wallet.asks&&j.left!=null)ME.wallet.asks.left=j.left;return}
+  ASK.log.unshift({q,name:j.who.name,role:j.who.role,text:j.text,ai:!!j.ai});ASK.log=ASK.log.slice(0,8);if(ME&&ME.wallet&&ME.wallet.asks&&j.left!=null)ME.wallet.asks.left=j.left;const el=$('#askq');if(el)el.value=''}
+ finally{ASK.busy=false;renderModal()}}
 
 /* ---------- selling the company ---------- */
 const EXK={strategic:'Strategic buyer',pe:'Private equity',acqhire:'Acqui-hire'};
@@ -1054,7 +1076,7 @@ function render(){if(!S)return;E.bindView(S);renderBar();shell();const ph=S.phas
 function checklist(){const all=REGS.filter(rel),dn=all.filter(r=>done(r.id)).length,due=dueList(),next=[...due,...all.filter(r=>!done(r.id)&&!pend(r.id)&&!isDue(r))].slice(0,S.phase==='hq'?3:5);
  return `<h3>Setup checklist</h3><div class="prog"><i style="width:${dn/all.length*100}%"></i></div><p class="muted">${dn} of ${all.length} done${due.length?` · <b style="color:var(--red)">${due.length} due now</b>`:''}${all.some(r=>pend(r.id))?' · '+all.filter(r=>pend(r.id)).length+' processing':''}</p>
  <div class="clist">${next.map(r=>`<button class="citem ${isDue(r)?'due':''}" data-act="reg" data-v="${r.id}"><b>${esc(r.name)}</b><span>${isDue(r)?'Due now':esc(r.stage)}</span></button>`).join('')}</div>
- <div class="side-actions"><button class="btn alt" data-act="playbook">Open the Founder's Playbook</button>${S.phase==='hq'?`<button class="btn alt" data-act="share">Share my company</button>`:''}${(S.phase==='garage'||S.phase==='hq')&&!S.listed&&mrr()>0?`<button class="btn alt" data-act="exitOpen">Explore selling the company</button>`:''}</div>`}
+ <div class="side-actions"><button class="btn alt" data-act="playbook">Open the Founder's Playbook</button>${S.phase==='hq'?`<button class="btn alt" data-act="share">Share my company</button>`:''}${(S.phase==='garage'||S.phase==='hq')&&!S.listed&&mrr()>0?`<button class="btn alt" data-act="exitOpen">Explore selling the company</button>`:''}${(S.phase==='garage'||S.phase==='hq')&&ME?`<button class="btn alt" data-act="ask">Ask your team</button>`:''}</div>`}
 function firstMissing(id,seen={}){const r=RG(id);if(!r||seen[id])return id;seen[id]=1;const m=(r.req||[]).find(x=>!done(x));if(!m)return id;if(pend(m))return m;return firstMissing(m,seen)}
 function regStatus(r){return done(r.id)?['Done','ok']:pend(r.id)?[`Processing · ready ${S.reg[r.id].hq?'in '+Math.max(0,Math.ceil(S.reg[r.id].at-S.clock))+'s':'by '+dstr(S.reg[r.id].at-1)}`,'pend']:isDue(r)?['Due now','due']:['Not yet needed','']}
 function cdHTML(P){const left=Math.max(0,P.dl-S.clock),tl=P.e.tl||60;return `<div class="cd ${left<10?'hot':''}" role="timer" aria-label="${Math.ceil(left)} seconds left"><div class="cdb"><i style="width:${Math.min(100,left/tl*100)}%"></i></div><b>⏱ ${Math.ceil(left)}s to decide</b><span>Not deciding is also a decision.</span></div>`}
@@ -1153,6 +1175,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
  else if(M.k==='fin')h=cfoHTML();
  else if(M.k==='exit')h=exitHTML();
  else if(M.k==='featGuide')h=guideHTML();
+ else if(M.k==='ask')h=askHTML();
  else if(M.k==='cityp'){const pc=S.phase==='hq'?vcity():S.city;h=`<h2>${esc(pc)} profile</h2>${cityInfoHTML(pc)}<p class="muted">Simplified game multipliers based on each city's general reputation, not measured data.${pc!==S.city?' Your costs and customer spend follow your HQ city.':''}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='daily')h=`<h2>Daily stand-up</h2><p style="font-size:17px">Day ${M.n} streak. The team is fired up: <b>+${money(M.bonus)}</b> and +5 hype.</p><p class="muted">Come back tomorrow to grow the streak. The bonus grows for 7 days.</p><button class="btn" data-act="close">Let's go</button>`;
  else if(M.k==='badges')h=`<h2>Badges</h2><p class="muted">${(S.ach||[]).length} of ${ACH.length} earned this run.</p>${badgesHTML(true)}<button class="btn alt" style="margin-top:12px" data-act="close">Close</button>`;
@@ -1262,7 +1285,7 @@ async function watchAd(kind){if(inflight)return;const t=await api('/api/ads/tick
  const ok=await rewarded(kind);if(!ok){toast('No reward: the ad was skipped or unavailable');return}
  const wait=10500-(Date.now()-t0);if(wait>0)await new Promise(r=>setTimeout(r,wait));
  const j=await api('/api/ads/redeem',{ticket:t.ticket});if(!j||!j.ok)return;
- if(j.state){setState(j.state);play(j.events)}toast(kind==='wildcard'?'+1 Wildcard':kind==='gems'?'+3 gems':kind==='skip'?'Timers sped up by 15 minutes':'Boost applied');snd('win');await loadMe()}
+ if(j.state){setState(j.state);play(j.events)}toast(kind==='ask'?'+5 questions for your team':kind==='wildcard'?'+1 Wildcard':kind==='gems'?'+3 gems':kind==='skip'?'Timers sped up by 15 minutes':'Boost applied');snd('win');await loadMe()}
 async function loadPvp(){try{const r=await fetch('/api/raid/targets',{cache:'no-store'});PVP=r.ok?await r.json():{targets:[],revenge:[]}}catch(e){PVP={targets:[],revenge:[]}}renderModal()}
 async function raidPlayer(body){if(inflight)return;const P=S.pending;if(P&&(P.k==='attack'||P.k==='raided'))await send({type:'dismiss'});if(inflight)return;inflight=true;try{const j=await api('/api/raid/attack',body);if(j&&j.state){setState(j.state);play(j.events)}}finally{inflight=false;PVP=null;render()}}
 async function loadNews(){try{const r=await fetch('/api/news');const j=await r.json();NEWS=j.news||[];setHTML($('#ticker'),tickerHTML())}catch(e){}}
@@ -1292,6 +1315,7 @@ const A={
  team:()=>{LM={k:'team'};renderModal()},hire1:v=>send({type:'hire',r:v}),fire:v=>send({type:'fire',r:v}),builder:()=>send({type:'builder'}),
  bldList:()=>{LM={k:'blist'};renderModal()},
  rot:v=>{if(W.on)W.yaw+=(+v)*Math.PI/4},zoom:v=>{if(W.on)W.goalDist=Math.min(70,Math.max(12,W.goalDist+(+v)*5))},view:()=>{if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD;W.goalPitch=.78}},
+ ask:()=>{LM={k:'ask'};renderModal();loadMe().then(()=>{if(LM&&LM.k==='ask')renderModal()})},askWho:v=>{ASK.who=v;renderModal()},askGo:()=>askGo(),askSug:v=>askGo(v),watchAdAsk:()=>watchAd('ask').then(()=>renderModal()),
  featGuide:()=>{LM={k:'featGuide'};renderModal();renderBar()},
  guideGo:v=>{if(v==='side'){LM=null;renderModal();if(SIDEOFF&&A.sideTog)A.sideTog();toast('Raise from the button at the top of the side panel.');return}const [a,t]=String(v).split(':');if(a==='fin'){FINTAB=t||'dash';LM={k:'fin'};renderModal()}},
  exitOpen:()=>{LM=null;send({type:'exitOpen'})},exitCounter:v=>{const [k,l]=String(v).split('|');send({type:'exitCounter',k:+k,v:+l})},exitAccept:v=>send({type:'exitAccept',k:+v}),

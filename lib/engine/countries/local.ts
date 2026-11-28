@@ -16,7 +16,7 @@ export type Q = { q: string; a: any[] };
 export type Local = { cards: Ev[]; events: Ev[]; qs: Q[]; qsIpo: Q[]; stall: string; rivals: string[] };
 
 const US: Local = {
-  rivals: ['Swiftly','Rushr','Boltly','Cartwheel','Zippo Labs','Nimbl','Dashly','Quikr Inc','Pronto','Hustl'],
+  rivals: ['Swiftly','Rushr','Boltly','Cartwheel','Zesty Labs','Nimbl','Dashly','Quickly Inc','Pronto','Hustl'],
   stall: 'COFFEE',
   cards: [
     { id: 'us_83b', title: 'The 30-day tax deadline', text: 'Your lawyer reminds you: you have 30 days after your founder shares are issued to file an 83(b) election with the IRS.', c: [
@@ -80,7 +80,7 @@ const US: Local = {
 };
 
 const UK: Local = {
-  rivals: ['Brisk','Nippy','Sharpe & Co','Pronto UK','Quickstep','Rapido','Hastings Labs','Dart','Kestrel','Zoom Zoom'],
+  rivals: ['Brisk','Nippy','Sharpe & Co','Pronto UK','Quickstep','Swiftfoot','Hastings Labs','Dart','Kestrel','Zoom Zoom'],
   stall: 'TEA',
   cards: [
     { id: 'uk_seis', title: 'SEIS advance assurance', text: 'Angels love SEIS: they get 50% income tax relief on what they invest. HMRC can confirm you qualify before they invest.', c: [

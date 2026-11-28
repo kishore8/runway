@@ -12,7 +12,9 @@ import { setContext, type GameState, type GameEvent } from '@/lib/engine/core';
 export const CONFIG = {
   freeWildcards: Number(process.env.FREE_WILDCARDS_PER_DAY || 3),
   maxAdWildcards: 5, // extra wildcards a player can earn from ads per day
-  adCaps: { wildcard: 5, boost: 4, gems: 3, skip: 6 } as Record<AdKind, number>,
+  adCaps: { wildcard: 5, boost: 4, gems: 3, skip: 6, ask: 6 } as Record<AdKind, number>,
+  freeAsks: Number(process.env.FREE_ASKS_PER_DAY || 3), // free questions to your team each day
+  asksPerAd: 5, // questions earned by watching one rewarded ad
   adMinWatchMs: 10_000, // a ticket can't be redeemed sooner than this after it was issued
   adTicketTtlMs: 30 * 60_000,
   boostSeconds: 300, // a rewarded boost runs the campus forward 5 minutes
@@ -22,7 +24,7 @@ export const CONFIG = {
   paymentsEnabled: process.env.PAYMENTS_ENABLED === 'true',
 };
 
-export type AdKind = 'wildcard' | 'boost' | 'gems' | 'skip';
+export type AdKind = 'wildcard' | 'boost' | 'gems' | 'skip' | 'ask';
 const db = () => adminClient();
 
 export const istDay = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
@@ -73,9 +75,24 @@ export async function wallet(userId: string) {
       boost: CONFIG.adCaps.boost - (c.ad_boost || 0),
       gems: CONFIG.adCaps.gems - (c.ad_gems || 0),
       skip: CONFIG.adCaps.skip - (c.ad_skip || 0),
+      ask: CONFIG.adCaps.ask - (c.ad_ask || 0),
     },
+    asks: { left: Math.max(0, CONFIG.freeAsks + (c.ask_bonus || 0) - (c.ask || 0)), free: CONFIG.freeAsks, perAd: CONFIG.asksPerAd },
     payments: CONFIG.paymentsEnabled,
   };
+}
+
+/** Uses one of today's questions to your team. Returns false when none are left. */
+export async function spendAsk(userId: string): Promise<boolean> {
+  const c = await counters(userId);
+  return (await bump(userId, 'ask', CONFIG.freeAsks + (c.ask_bonus || 0))) >= 0;
+}
+export async function refundAsk(userId: string) {
+  await bump(userId, 'ask', 1e6, -1);
+}
+export async function asksLeft(userId: string) {
+  const c = await counters(userId);
+  return Math.max(0, CONFIG.freeAsks + (c.ask_bonus || 0) - (c.ask || 0));
 }
 
 /** Uses one of today's wildcards. Returns false when none are left. */
@@ -124,6 +141,7 @@ export async function redeemTicket(userId: string, ticket: string): Promise<{ ki
   if ((await bump(userId, 'ad_' + kind, CONFIG.adCaps[kind])) < 0) return { error: 'daily limit reached for this reward' };
   if (kind === 'wildcard' && (await bump(userId, 'wildcard_bonus', CONFIG.maxAdWildcards + 1000)) < 0) return { error: 'try again' };
   if (kind === 'gems') await addGems(userId, CONFIG.adGems);
+  if (kind === 'ask' && (await bump(userId, 'ask_bonus', CONFIG.asksPerAd * (CONFIG.adCaps.ask + 1), CONFIG.asksPerAd)) < 0) return { error: 'try again' };
   return { kind };
 }
 

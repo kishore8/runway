@@ -1780,6 +1780,36 @@ export function advance(state:GameState,now:number,mode:'live'|'predict'='live',
 export function grantDaily(state:GameState,n:number,now:number){bind(clone(state));if(S.phase!=='garage'&&S.phase!=='hq')return finish(now);
  S.streak=n;const bonus=Math.round(Math.max(50000,mrr()*.3)*Math.min(n,7));S.cash+=bonus;S.hype=clamp(S.hype+5);log(`Daily stand-up, day ${n} streak: +${money(bonus)}.`,'good');if(!M)M={k:'daily',n,bonus};return finish(now)}
 
+/* ---------- your team, in their own words: the people you can ask for advice ---------- */
+const ADV={cofounder:{id:'priya',role:'your co-founder and head of product'},investor:{id:'rohan',role:'your lead investor'},cfo:{id:'lakshmi',role:'your finance adviser'},mentor:{id:'meera',role:'your mentor, an experienced founder'}};
+function advWho(w){const a=ADV[w]||ADV.cfo;let id=a.id;if(w==='cofounder'&&(fl('priya')==='left'||fl('priya')==='declined'))id='opsl';return{id,name:castName(S,id),role:id==='opsl'?'your head of operations':a.role}}
+/** The company's numbers, already formatted in the player's currency, for the advisers. */
+function advFacts(){const r=lastM(),rev=r?r.rev:mrr(),rw=runwayM(),g=GOALS[S.goal],P=PROD(),mo=mom()||0;
+ return{company:S.co,founder:S.name,country:PK?PK.name:'India',city:S.city,business:sec().name+': '+sec().pitch,sells:`${P.us} at ${money(unitPrice())}${P.per?' '+P.per:' each'}`,stage:S.listed?'listed on the stock market':S.phase==='hq'?'has a campus, scaling up':'early, working from home',date:today(),
+  cash:money(S.cash),revenue_last_month:money(rev),units_sold_last_month:fmt(unitsOf(rev)),monthly_burn:money(Math.max(0,netBurn())),profit_or_loss_per_month:money(-netBurn()),runway:rw>=99?'profitable, no runway limit':rw.toFixed(1)+' months',growth_per_month:Math.round(mo*1000)/10+'%',customers:fmt(Math.round(S.users||0)),
+  team:S.phase==='hq'?heads()+staffN():(S.team||0)+1,payroll_per_month:money(S.phase==='hq'?payroll():salG()),morale:Math.round(S.morale)+'/100',hype:Math.round(S.hype)+'/100',you_own:Math.round(S.own||0)+'%',
+  next_round:g&&!S.listed?`${g.n} needs ${money(g.at*12)} a year in revenue (now ${money(mrr()*12)})`:'none',raising_now:!!S.fr,
+  recent:(S.log||[]).slice(0,6).map(l=>typeof l==='string'?l:l.m||'').filter(Boolean)}}
+export function advisorContext(state:GameState,who:string){bind(clone(state));return{who:advWho(who),facts:advFacts()}}
+/** A reply written by the game itself when the AI is off, out of budget or fails: plain, short, built on the real numbers. */
+export function advisorFallback(state:GameState,who:string,q:string){bind(clone(state));const W=advWho(who),f=advFacts(),rw=runwayM(),mo=mom()||0,b=netBurn(),g=GOALS[S.goal],e=econ(),L=lev();
+ const ql=String(q||'').toLowerCase(),tips=[];
+ if(S.cash<=0)tips.push('We are out of cash and salaries are late. Cut marketing to zero today, then raise money or find a buyer this week.');
+ else if(rw<3)tips.push(`We have ${f.runway} of cash. Cut marketing now and start talking to investors or buyers this week.`);
+ else if(rw<6)tips.push(`Runway is ${f.runway}. A round takes three to six months, so start raising now or trim spending.`);
+ if(g&&!S.listed&&mrr()>=g.at&&!S.fr)tips.push(`We already qualify for the ${g.n}. Raising now gets a better price while growth is ${f.growth_per_month} a month.`);
+ else if(g&&!S.listed)tips.push(`For the ${g.n} we need ${money(g.at*12)} a year in revenue. We're at ${money(mrr()*12)}.`);
+ if(mo<.01&&S.phase==='hq'&&S.users>=cap()*.95)tips.push('Growth has stopped because we are full. Build or upgrade capacity before spending more on marketing.');
+ else if(mo<.01)tips.push('Growth has stalled. Try a new city, a price change or more marketing, one at a time, and watch the numbers.');
+ if(e&&e.ltvcac!=null&&e.cac>0&&e.ltvcac<1)tips.push(`Each customer costs more than they bring in. Raise prices or cut discounts${L.disc?` (we give ${L.disc}% off)`:''} before spending more.`);
+ if(S.morale<35)tips.push(`Team morale is ${f.morale}. People are tired. A break room, a raise or a lighter month would help.`);
+ if(/hire|team|people|staff/.test(ql)&&S.phase==='hq')tips.unshift(`We have ${f.team} people and payroll is ${f.payroll_per_month}. Hire for whatever limits growth most right now.`);
+ if(/cut|cost|save|burn|spend/.test(ql)){const pr=S.phase==='hq'?payroll():salG(),mk=L.budget||0,ops=Math.max(0,(S.phase==='hq'?opsCost():opsG()+cogs(mrr()))-mk),big=[['salaries',pr],['marketing',mk],['running costs',ops]].sort((x,y)=>y[1]-x[1])[0];tips.unshift(`Our biggest cost is ${big[0]} at ${money(big[1])} a month. ${big[0]==='marketing'?'Cut the channels that bring the fewest paying customers first.':big[0]==='salaries'?'Pause hiring before you let anyone go. Cuts to people should be the last step.':'Look at suppliers, servers and rent. A 10% saving there hurts nobody.'}`)}
+ if(/price|pricing|discount/.test(ql))tips.unshift(`We sell ${f.sells}. A 10% price rise usually loses fewer customers than people fear. Test it for a month.`);
+ if(/sell|exit|acqui/.test(ql))tips.unshift(rw<6?'With little runway, a sale now gets a better price than a sale when cash is nearly gone.':'We don\'t need to sell. Only sell if the offer beats where we can get on our own.');
+ if(!tips.length)tips.push(b>0?`We burn ${f.monthly_burn} a month with ${f.runway} left. Keep growth above 5% a month and the next round will come.`:`We're profitable, earning ${money(-b)} a month. We can afford to invest in growth.`);
+ return{who:W,text:tips.slice(0,2).join(' '),ai:false}}
+
 /** What the AI game master needs to know. */
 export function aiContext(state:GameState){bind(state);return{ctx:ctx(),limits:LIM(),recent:(S.aiT||[]).slice(-6),today:today(),gmRules:GM(),fxRule:FXRULE(LIM())}}
 
