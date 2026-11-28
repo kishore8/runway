@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { browserClient } from '@/lib/supabase/browser';
 
 type News = { id: number; city: string; sector: string; kind: string; text: string; created_at: string };
@@ -19,6 +19,7 @@ function subscribeNews(cb: (n: News) => void) {
 /** The game screen. The game UI is a framework-free module mounted into this div. */
 export default function Play() {
   const ref = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     let cleanup: (() => void) | undefined;
     let cancelled = false;
@@ -29,11 +30,25 @@ export default function Play() {
           adClient: process.env.NEXT_PUBLIC_ADSENSE_CLIENT,
           subscribeNews,
         });
+      setReady(true);
     });
     return () => {
       cancelled = true;
       cleanup?.();
     };
   }, []);
-  return <div ref={ref} />;
+  // A light loading screen while the 3D game (three.js and the engine) downloads, so phones on slow
+  // networks see the game starting instead of a blank page.
+  return (
+    <>
+      {!ready && (
+        <div className="boot" role="status" aria-live="polite">
+          <b>Runway</b>
+          <div className="boot-bar"><i /></div>
+          <span>Building your city…</span>
+        </div>
+      )}
+      <div ref={ref} />
+    </>
+  );
 }

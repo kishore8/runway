@@ -1,6 +1,7 @@
 import 'server-only';
 import { after } from 'next/server';
 import { adminClient } from '@/lib/supabase/server';
+import '@/lib/engine/content'; // story arcs: server only
 import { needsSave } from '@/lib/game/save-policy';
 import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue, type GameState, type GameEvent } from '@/lib/engine/core';
 import { generateEvent, spendAi } from '@/lib/ai/gm';

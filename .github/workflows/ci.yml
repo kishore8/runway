@@ -23,6 +23,11 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build:only
+      - name: Download sizes (largest browser files, gzipped)
+        run: |
+          for f in $(ls -S .next/static/chunks/*.js .next/static/chunks/app/**/*.js 2>/dev/null | head -12); do
+            printf "%7s KB gz  %7s KB  %s\n" $(( $(gzip -9 -c "$f" | wc -c) / 1024 )) $(( $(wc -c < "$f") / 1024 )) "$f"
+          done
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder

@@ -14,8 +14,6 @@ import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indi
 import { MOMENTS } from './moments.ts';
 import { LOCAL } from './countries/local.ts';
 import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, productFor } from './business.ts';
-import { storyArcs, storyEpilogue } from './stories.ts';
-import { storyHeart, heartEpilogue } from './heart.ts';
 let EV=[],QUIET=false;
 const emit=e=>{if(!QUIET)EV.push(e)};
 const toast=m=>emit({t:'toast',m});
@@ -1032,7 +1030,7 @@ function epilogue(){const f=S.flags||{},L=[];
  else if(f.meera==='mentor')L.push('Meera calls with one line: "Told you."');
  if(f.fd)L.push(S.end==='ipo'||S.end==='acq'?'You repaid Amma\'s FD ten times over. She still says the wedding can wait.':'Amma never once mentions the FD.');
  if(f.vikram==='hired')L.push('Vikram, once your boss, now runs your enterprise sales. He still apologises for that call.');
- L.push(...storyEpilogue(f,S.end),...heartEpilogue(f));
+ STORY_EPI.forEach(fn=>L.push(...fn(f,S.end)));
  return L}
 
 /* ---------- engine API ---------- */
@@ -1179,7 +1177,10 @@ function collectAll(){let c=0,u=0;S.b.forEach(b=>{if(!b.lvl||b.up||!b.s)return;c
    Later steps check those flags (and how many months have passed), so consequences arrive when you have half forgotten them. */
 const fl=k=>S.flags&&S.flags[k];
 const GX={S:()=>S,fl:k=>fl(k),ago:k=>ago(k),mom:()=>mom(),runwayM:()=>runwayM(),netBurn:()=>netBurn(),cname:id=>castName(S,id),fmt:v=>fmt(v),money:v=>money(v),prod:()=>PROD(),price:()=>unitPrice(),units:()=>{const r=lastM();return unitsOf(r?r.rev:mrr())},mrr:()=>{const r=lastM();return r?r.rev:mrr()},heads:()=>heads(),staffN:()=>staffN(),payroll:()=>payroll(),arch:()=>ARCH()};
-const STORY=[...storyArcs(GX),...storyHeart(GX)];
+/* Story arcs and their epilogue lines live in separate files that only the server loads (content.ts
+   registers them), so the browser doesn't download the whole story. */
+let STORY=[],STORY_EPI=[];
+export function registerContent(make){const r=make(GX);STORY=r.arcs||[];STORY_EPI=r.epilogues||[]}
 const ago=k=>(S.mi||0)-((S.flags&&S.flags[k+'At'])??-999);
 const ARCS=[
  /* 1. The whale customer: a pilot, procurement, then the contract */
