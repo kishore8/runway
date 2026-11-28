@@ -7,6 +7,7 @@ import { spendAi } from '@/lib/ai/gm';
 import { askAdvisor, advisorReady } from '@/lib/ai/advisor';
 import { spendAsk, refundAsk, asksLeft } from '@/lib/game/liveops';
 import { limited } from '@/lib/http/rate';
+import { track } from '@/lib/ops/track';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -42,10 +43,10 @@ export async function POST(req: Request) {
   try {
     const r = await askAdvisor(who, facts, body.data.q);
     // one line per call, so token use can be added up from the logs
-    console.log(JSON.stringify({ ai: 'ask', user: user.id, who: body.data.who, ...r.tokens }));
+    track('ai_call', 'ask', body.data.who, user.id, r.tokens);
     return NextResponse.json({ who, text: r.text, ai: true, left: await asksLeft(user.id) });
   } catch (e: any) {
-    console.error('ask failed', e?.status || '', String(e?.message || e).slice(0, 300));
+    track('ai_fail', 'ask', `${e?.status || ''} ${String(e?.message || e)}`.trim(), user.id);
     return fallback('error');
   }
 }

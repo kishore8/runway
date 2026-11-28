@@ -1,6 +1,7 @@
 import 'server-only';
 import { after } from 'next/server';
 import { adminClient } from '@/lib/supabase/server';
+import { needsSave } from '@/lib/game/save-policy';
 import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue, type GameState, type GameEvent } from '@/lib/engine/core';
 import { generateEvent, spendAi } from '@/lib/ai/gm';
 import { withContext, publishNews } from '@/lib/game/liveops';
@@ -124,7 +125,7 @@ export async function touchDaily(userId: string): Promise<number | null> {
   return n;
 }
 
-/** Brings a stored game up to the present (campus time, AI requests, daily bonus) and saves it. */
+/** Brings a stored game up to the present (campus time, AI requests, daily bonus); saves it when something changed. */
 export async function refresh(userId: string, row: GameRow, now: number) {
   // independent lookups run together: one wait instead of five
   const [ctx, rawRaids, live, streak] = await Promise.all([
@@ -140,6 +141,9 @@ export async function refresh(userId: string, row: GameRow, now: number) {
   if (raids.length) state = applyRaids(state, raids, now).state;
   if (live) state = injectLive(state, { id: live.id, headline: live.headline, card: live.card }, now).state;
   if (streak) state = grantDaily(state, streak, now).state;
+  // A refresh only writes when something happened, or once a minute so time keeps moving on the
+  // server. Most refreshes are just a player watching the city: those are now read-only.
+  if (!needsSave(row.state, state, events, raids.length > 0 || !!streak, now)) return { state, events, saved: false };
   const saved = await saveGame(row, state);
   if (saved && raids.length) await markRaidsSeen(raids.map((r) => r.id));
   after(() => Promise.allSettled([publishNews(events), recordPoints(userId, state, events)]));

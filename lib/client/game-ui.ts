@@ -1276,6 +1276,9 @@ async function send(a){
  if(inflight)return;inflight=true;document.body.classList.add('busy');let out=null;
  try{out=await flush(a)}finally{inflight=false;document.body.classList.remove('busy');render()}
  if(!out)await sync()}
+/* Browser errors go to the health page (at most 5 different ones per visit). */
+if(typeof window!=='undefined'&&!window.__runwayErr){window.__runwayErr=1;const seen=new Set();const rep=(msg,stack)=>{msg=String(msg||'').slice(0,400);if(!msg||seen.has(msg)||seen.size>=5)return;seen.add(msg);try{fetch('/api/ops/client',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({msg,where:location.pathname,stack:String(stack||'').slice(0,1200)}),keepalive:true}).catch(()=>{})}catch(e){}};
+ window.addEventListener('error',e=>rep(e.message,e.error&&e.error.stack));window.addEventListener('unhandledrejection',e=>{const r=e.reason;rep(r&&r.message||r,r&&r.stack)})}
 /* Send anything still queued when the tab is hidden or closed. */
 function flushNow(){if(!Q.length)return;const batch=Q.splice(0,25);clearTimeout(qT);try{fetch('/api/game/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(batch.length===1?batch[0]:{batch}),keepalive:true})}catch(e){}}
 async function sync(){if(inflight)return;if(Q.length||flushing)await flush();if(inflight)return;inflight=true;

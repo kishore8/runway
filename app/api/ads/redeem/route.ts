@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { track } from '@/lib/ops/track';
 import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, forClient } from '@/lib/game/store';
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
   const now = Date.now();
   const b = r.kind === 'skip' ? grantSkip(row.state, CONFIG.skipSeconds, now) : grantBoost(row.state, CONFIG.boostSeconds, now);
   if ('error' in b && b.error) return NextResponse.json({ error: b.error }, { status: 400 });
-  if (!(await saveGame(row, b.state))) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
+  if (!(await saveGame(row, b.state))) return (track('save_conflict', 'ads/redeem', '', user.id), NextResponse.json({ error: 'conflict, reload' }, { status: 409 }));
   await logAction(row, r.kind === 'skip' ? 'adSkip' : 'adBoost', { ticket: body.data.ticket });
   return NextResponse.json({ ok: true, kind: r.kind, state: forClient(b.state), events: b.events });
 }

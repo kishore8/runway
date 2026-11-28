@@ -1,0 +1,53 @@
+# Checks every push and pull request: types, all tests, a production build, and that the database
+# migrations apply cleanly on a real Postgres. Vercel also runs the quick tests before each build
+# (npm run build), so a broken build can't go live even without this.
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: All tests (including full-game sessions)
+        run: npm test
+      - name: Production build
+        run: npm run build:only
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Supabase stand-ins
+        run: psql -v ON_ERROR_STOP=1 -f scripts/ci/supabase-stub.sql
+      - name: Apply every migration in order
+        run: for f in supabase/migrations/*.sql; do echo "== $f"; psql -v ON_ERROR_STOP=1 -q -f "$f"; done
+      - name: Smoke test the database functions
+        run: psql -v ON_ERROR_STOP=1 -f scripts/ci/db-check.sql

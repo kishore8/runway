@@ -1,4 +1,15 @@
 {
-  "regions": ["hnd1"],
-  "crons": [{ "path": "/api/cron/live-event", "schedule": "30 1 * * 1" }]
+  "regions": [
+    "hnd1"
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/live-event",
+      "schedule": "30 1 * * 1"
+    },
+    {
+      "path": "/api/cron/cleanup",
+      "schedule": "0 22 * * *"
+    }
+  ]
 }

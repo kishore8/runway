@@ -6,10 +6,12 @@
   "description": "Runway: a 3D startup story game. Laid off on Monday, founder by Friday, empire after that.",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run test:quick && next build",
+    "build:only": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:quick": "node --experimental-strip-types --no-warnings --test tests/parse.test.ts tests/schema.test.ts tests/engine.test.ts tests/books.test.ts tests/batch.test.ts tests/content.test.ts tests/stories.test.ts tests/advisor.test.ts tests/exit.test.ts tests/pace.test.ts tests/cast.test.ts tests/arcs.test.ts tests/grid.test.ts tests/group.test.ts tests/engagement.test.ts tests/endless.test.ts tests/fuzz.test.ts tests/engine-safety.test.ts tests/refresh.test.ts",
     "sim": "node --experimental-strip-types --no-warnings tests/sim.ts 90"
   },
   "engines": {

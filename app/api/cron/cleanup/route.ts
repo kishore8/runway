@@ -1,0 +1,24 @@
+import { NextResponse } from 'next/server';
+import { timingSafeEqual } from 'node:crypto';
+import { adminClient } from '@/lib/supabase/server';
+import { track } from '@/lib/ops/track';
+
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+/**
+ * Daily job (Vercel Cron, see vercel.json): deletes old action logs, ad tickets, counters, news,
+ * ops events and rate-limit windows (cleanup_old, migration 010), so no table grows forever.
+ */
+export async function GET(req: Request) {
+  const secret = process.env.CRON_SECRET;
+  const got = Buffer.from(req.headers.get('authorization') || ''), want = Buffer.from(`Bearer ${secret || ''}`);
+  if (!secret || secret.length < 24 || got.length !== want.length || !timingSafeEqual(got, want)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  const { data, error } = await adminClient().rpc('cleanup_old', { p_batch: 50000 });
+  if (error) {
+    track('server_error', 'cron/cleanup', error.message);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  console.log(JSON.stringify({ cron: 'cleanup', deleted: data }));
+  return NextResponse.json({ ok: true, deleted: data });
+}

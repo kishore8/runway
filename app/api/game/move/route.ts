@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { track } from '@/lib/ops/track';
 import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, forClient } from '@/lib/game/store';
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
   }
   const r = applyAiMove(state, body.data.text, result, now);
   const ok = await saveGame(row, r.state);
-  if (!ok) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
+  if (!ok) return (track('save_conflict', 'game/move', '', user.id), NextResponse.json({ error: 'conflict, reload' }, { status: 409 }));
   await logAction(row, 'move', { text: body.data.text, verdict: result.verdict });
   return NextResponse.json({ state: forClient(r.state), events: r.events });
 }

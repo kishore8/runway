@@ -1,3 +1,4 @@
+import { track } from '@/lib/ops/track';
 import { NextResponse, after } from 'next/server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/server';
@@ -65,7 +66,7 @@ export async function POST(req: Request) {
   const r = { state: cur, events, error };
   const state = await resolveAi(user.id, r.state, r.events, now);
   const ok = await saveGame(row, state);
-  if (!ok) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
+  if (!ok) return (track('save_conflict', 'game/action', '', user.id), NextResponse.json({ error: 'conflict, reload' }, { status: 409 }));
   // bookkeeping runs after the response is sent, so the player does not wait for it
   after(() => Promise.allSettled([logAction(row, actions.map((a) => a.type).join(',').slice(0, 60), isBatch ? { batch: actions } : actions[0]), publishNews(r.events), recordPoints(user.id, state, r.events), recordCompany(user.id, row.id, state)]));
   return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai' && e.t !== 'news' && e.t !== 'pts'), error: r.error });

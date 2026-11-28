@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { track } from '@/lib/ops/track';
 import { z } from 'zod';
 import { requireUser, adminClient } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, forClient } from '@/lib/game/store';
@@ -54,7 +55,7 @@ export async function POST(req: Request) {
     if ('revenge' in body.data) await db.from('raids').update({ revenge_used: false }).eq('id', body.data.revenge);
     return NextResponse.json({ error: r.error }, { status: 400 });
   }
-  if (!(await saveGame(row, r.state))) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
+  if (!(await saveGame(row, r.state))) return (track('save_conflict', 'raid/attack', '', user.id), NextResponse.json({ error: 'conflict, reload' }, { status: 409 }));
   const res = r.state.lastPvp || { won: false, loot: 0 };
   await db.from('raids').insert({
     attacker: user.id, defender: defenderId, attacker_name: String(row.state.name || 'Founder').slice(0, 24),
