@@ -44,7 +44,8 @@ export async function POST(req: Request) {
     // one line per call, so token use can be added up from the logs
     console.log(JSON.stringify({ ai: 'ask', user: user.id, who: body.data.who, ...r.tokens }));
     return NextResponse.json({ who, text: r.text, ai: true, left: await asksLeft(user.id) });
-  } catch {
+  } catch (e: any) {
+    console.error('ask failed', e?.status || '', String(e?.message || e).slice(0, 300));
     return fallback('error');
   }
 }

@@ -1797,7 +1797,8 @@ export function advisorFallback(state:GameState,who:string,q:string){bind(clone(
  if(S.cash<=0)tips.push('We are out of cash and salaries are late. Cut marketing to zero today, then raise money or find a buyer this week.');
  else if(rw<3)tips.push(`We have ${f.runway} of cash. Cut marketing now and start talking to investors or buyers this week.`);
  else if(rw<6)tips.push(`Runway is ${f.runway}. A round takes three to six months, so start raising now or trim spending.`);
- if(g&&!S.listed&&mrr()>=g.at&&!S.fr)tips.push(`We already qualify for the ${g.n}. Raising now gets a better price while growth is ${f.growth_per_month} a month.`);
+ if(S.fr&&g)tips.push(`We're already raising the ${g.n}. Focus on closing it: answer investors quickly and pick the best term sheet.`);
+ else if(g&&!S.listed&&mrr()>=g.at)tips.push(`We already qualify for the ${g.n}. Raising now gets a better price while growth is ${f.growth_per_month} a month.`);
  else if(g&&!S.listed)tips.push(`For the ${g.n} we need ${money(g.at*12)} a year in revenue. We're at ${money(mrr()*12)}.`);
  if(mo<.01&&S.phase==='hq'&&S.users>=cap()*.95)tips.push('Growth has stopped because we are full. Build or upgrade capacity before spending more on marketing.');
  else if(mo<.01)tips.push('Growth has stalled. Try a new city, a price change or more marketing, one at a time, and watch the numbers.');
