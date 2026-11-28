@@ -1771,7 +1771,7 @@ export function act(state:GameState,action:{type:string;[k:string]:any},now:numb
 
 /** Client-side guess of an action's result, shown instantly while the real action is queued for the server.
     No random events, raids or story: the server's answer replaces this guess when it arrives. */
-export function predictAct(state:GameState,action:{type:string;[k:string]:any},now:number){bind(clone(state));QUIET=true;try{advanceNow(now,'predict');const f=(ACTIONS as any)[action.type];if(!f)return{state,error:'unknown action',toasts:[]};EV=[];const before=JSON.stringify(S);QUIET=false;const err=f(action);QUIET=true;const changed=JSON.stringify(S)!==before;const toasts=EV.filter(e=>e.t==='toast').map(e=>e.m);const r=finish(now);return{state:r.state,error:typeof err==='string'?err:undefined,toasts,changed}}finally{QUIET=false}}
+export function predictAct(state:GameState,action:{type:string;[k:string]:any},now:number){bind(clone(state));QUIET=true;try{advanceNow(now,'predict');const f=(ACTIONS as any)[action.type];if(!f)return{state,error:'unknown action',toasts:[]};EV=[];const before=JSON.stringify([S,M]);QUIET=false;const err=f(action);QUIET=true;const changed=JSON.stringify([S,M])!==before;const toasts=EV.filter(e=>e.t==='toast').map(e=>e.m);const r=finish(now);return{state:r.state,error:typeof err==='string'?err:undefined,toasts,changed}}finally{QUIET=false}}
 
 /** Advance real time (campus phase). mode 'predict' is for client-side display only: no raids, events or randomness. */
 export function advance(state:GameState,now:number,mode:'live'|'predict'='live',mutate=false){bind(mutate?state:clone(state));if(mode==='predict')QUIET=true;advanceNow(now,mode);if(mode!=='predict'){storyCheck();checkAch();cinema()}const r=finish(now);QUIET=false;return r}

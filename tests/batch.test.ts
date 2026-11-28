@@ -35,3 +35,14 @@ test('a guess that changes nothing is reported, so the browser does not send it'
   const p = (E as any).predictAct((E as any).publicState(s0), { type: 'hire', r: 'cfo' }, T0 + 1000);
   assert.ok(p.error || !p.changed, 'hiring with no money changes nothing');
 });
+
+test('closing a popup counts as a change, so it is sent to the server', () => {
+  let s: any = campus();
+  s.pending = { k: 'evout', r: { t: 'Returns fall to 3%.', fx: {} }, e: { title: 'Returns' } };
+  const p = (E as any).predictAct((E as any).publicState(s), { type: 'dismiss', t: 'evout' }, T0 + 1000);
+  assert.ok(!p.error);
+  assert.ok(p.changed, 'dismiss is detected as a change');
+  assert.ok(!p.state.pending, 'the popup is gone in the guess');
+  const server = E.act(s, { type: 'dismiss', t: 'evout' }, T0 + 1000).state;
+  assert.ok(!server.pending || server.pending.k !== 'evout', 'and on the server');
+});
