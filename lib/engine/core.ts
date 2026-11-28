@@ -13,6 +13,7 @@ import { LINEUP } from './countries/sectors.ts';
 import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/index.ts';
 import { MOMENTS } from './moments.ts';
 import { LOCAL } from './countries/local.ts';
+import * as FIN from './finance.ts';
 import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, productFor } from './business.ts';
 let EV=[],QUIET=false;
 const emit=e=>{if(!QUIET)EV.push(e)};
@@ -518,10 +519,10 @@ const staffN=()=>S.phase==='hq'?Math.max(0,Math.round((arr()/RPE()-heads())*(S.s
 const staffCost=()=>Math.round(staffN()*100000*cityMul('sal'));
 function fyOf(i){const t=(S.sm||0)+i,y=(S.sy||CUR_Y)+Math.floor(t/12),mo=((t%12)+12)%12,st=mo>=3?y:y-1;return `FY ${st}-${String((st+1)%100).padStart(2,'0')}`}
 function closeMonth(rev,sal,ops){const debtPaid=payLoans(rev)||0;if(rev-sal-ops>0&&S.phase==='hq'){S.msd=S.msd||{};if(!S.msd.prof){S.msd.prof=1;cameo('profit');S.album=S.album||[];S.album.push({id:'prof',t:'First profitable month',mi:S.mi,sy:S.sy,sm:S.sm})}}const f=S.fin,c=f.cur,i=S.mi-1;rev=Math.round(rev+(c.sale||0));sal=Math.round(sal);ops=Math.round(ops);
- const other=Math.round(S.cash-c.start-c.raised+debtPaid-(rev-sal-ops)),mk=Math.min(ops,Math.round(c.mk||0)),base=ops-mk,inf=Math.round(base*.5),off=Math.round(base*.3),adm=base-inf-off,pr=S.phase==='hq'?Object.keys(ROLES).reduce((o,r)=>{const v=Math.round(st(r)*roleSal(r)*cityMul('sal')*salCut());if(v)o[r]=v;return o},{}):null,rec={m:dstr(i),fy:fyOf(i),rev,sal,ops,mk,inf,off,adm,pr,heads:S.phase==='hq'?heads():S.team+1,users:S.users,other,ebitda:rev-sal-ops,pbt:rev-sal-ops+other,tax:0,gst:Math.round(rev*gstR()),start:Math.round(c.start),fund:Math.round(c.raised),debt:debtPaid,orders:Math.round(c.sale||0),units:unitsOf(rev),price:unitPrice()};
+ const other=FIN.otherMovement({cash:S.cash,start:c.start,raised:c.raised,debtPaid,ebitda:rev-sal-ops}),{marketing:mk,infra:inf,office:off,admin:adm}=FIN.splitOps(ops,c.mk),pr=S.phase==='hq'?Object.keys(ROLES).reduce((o,r)=>{const v=Math.round(st(r)*roleSal(r)*cityMul('sal')*salCut());if(v)o[r]=v;return o},{}):null,rec={m:dstr(i),fy:fyOf(i),rev,sal,ops,mk,inf,off,adm,pr,heads:S.phase==='hq'?heads():S.team+1,users:S.users,other,ebitda:rev-sal-ops,pbt:rev-sal-ops+other,tax:0,gst:Math.round(rev*gstR()),start:Math.round(c.start),fund:Math.round(c.raised),debt:debtPaid,orders:Math.round(c.sale||0),units:unitsOf(rev),price:unitPrice()};
  const fy=f.fys[rec.fy]||(f.fys[rec.fy]={rev:0,pbt:0,tax:0,gst:0,months:0});fy.rev+=rev;fy.sal=(fy.sal||0)+sal;fy.mk=(fy.mk||0)+mk;fy.inf=(fy.inf||0)+inf;fy.off=(fy.off||0)+off;fy.adm=(fy.adm||0)+adm;fy.pbt+=rec.pbt;fy.gst+=rec.gst;fy.months++;
- if((((S.sm||0)+i)%12+12)%12===2){let tx=fy.pbt;if(tx<=0){f.loss+=-tx;tx=0}else{const so=Math.min(f.loss,tx);f.loss-=so;tx-=so}
-  const tax=Math.round(tx*(PK?PK.tax:TAXR));fy.tax=tax;fy.closed=1;rec.tax=tax;
+ if((((S.sm||0)+i)%12+12)%12===2){const yt=FIN.yearEndTax(fy.pbt,f.loss,PK?PK.tax:TAXR),tx=yt.taxable,tax=yt.tax;f.loss=yt.lossCarried;
+  fy.tax=tax;fy.closed=1;rec.tax=tax;
   if(tax>0){S.cash-=tax;if(S.phase==='hq')S.cash=Math.max(0,S.cash);log(`${rec.fy} closed: income tax of ${money(tax)} paid on ${money(tx)} of taxable profit.`,'bad');toast(`${rec.fy} closed: income tax ${money(tax)}`)}
   else log(`${rec.fy} closed with no income tax due. Losses carried forward: ${money(f.loss)}.`)}
  rec.net=rec.pbt-rec.tax;rec.end=Math.round(S.cash);f.months.push(rec);if(f.months.length>36)f.months.shift();{const seen=(S.flags.mo=S.flags.mo||{}),burn=-(rec.rev-rec.sal-rec.ops+(rec.other||0)),run=burn>0?S.cash/burn:null;const m=MOMENTS.find(x=>!seen[x.id]&&(()=>{try{return x.when(S,rec,run)}catch(e){return false}})());if(m){seen[m.id]=1;(S.sceneQ=S.sceneQ||[]).push({k:'scene',title:m.title,lines:m.lines(S)})}}c.rev=c.sal=c.ops=c.raised=c.mk=0;c.start=S.cash;if(rec.net>0)S.profitable=1}
@@ -611,7 +612,7 @@ const EXB={in:ACQ,us:['Atlas Holdings','Brightline Group','Crestview Corp','Meri
 const netBurn=()=>(S.phase==='hq'?payroll()+opsCost():burn())-mrr();
 const runwayM=()=>{const b=netBurn();return b>0?Math.max(0,S.cash/b):99};
 function exitLeverage(){const live=(S.exit&&S.exit.offers||[]).filter(o=>o.st==='open'||o.st==='raised').length;
- return Math.max(.05,Math.min(.85,.2+Math.min(24,runwayM())/24*.3+Math.max(0,mom()||0)*1.5+(live>1?.15:0)+S.hype/400))}
+ return FIN.exitLeverage({runwayMonths:runwayM(),momentum:mom(),liveOffers:live,hype:S.hype})}
 function exitOpen(){if(S.phase!=='garage'&&S.phase!=='hq')return 'not now';if(S.listed)return no('Listed companies are sold through a takeover offer. Use the Empire screen.');
  if(S.exit&&S.exit.offers.some(o=>o.st==='open'||o.st==='raised')&&S.mi-S.exit.at<3){M={k:'exit'};return}
  if(S.exit)S.exit.offers.forEach(x=>{if(x.st==='open'||x.st==='raised')x.st='expired'});
@@ -622,11 +623,11 @@ function exitOpen(){if(S.phase!=='garage'&&S.phase!=='hq')return 'not now';if(S.
  if(weak||!a)offers.push({kind:'acqhire',buyer:acq,val:Math.round(team*6000000*(.8+rng()*.4)),earn:0,st:'open',d:'Mostly wants your team. Small price, but everyone gets a job and you join as a director.'});
  if(!offers.length)return no('No buyers yet. Get some revenue first.');
  S.exit={at:S.mi,offers};S.morale=clamp(S.morale-4);log(`Bankers took ${S.co} to buyers. ${offers.length} offer${offers.length>1?'s':''} came in. The team heard rumours.`);M={k:'exit'}}
-function exitCounter(k,lvl){const o=S.exit&&S.exit.offers[k];if(!o||o.st!=='open')return 'bad offer';if(S.mi-S.exit.at>=3)return no('These offers have expired.');const L=exitLeverage(),ask=lvl===2?.25:.1,pa=lvl===2?L-.1:L+.15,pw=(1-L)*(lvl===2?.5:.3),r=rng();
- if(r<pa){o.val=Math.round(o.val*(1+ask));o.st='raised';log(`${o.buyer} agreed to ${money(o.val)}.`,'good');toast(`${o.buyer} raised their offer`);snd('ok')}
- else if(r<pa+pw){o.st='walked';log(`${o.buyer} walked away after your counter.`,'bad');toast(`${o.buyer} walked away`)}
- else{o.val=Math.round(o.val*1.04);o.st='raised';log(`${o.buyer} came back with a small bump: ${money(o.val)}. Final offer.`);toast(`${o.buyer}: small bump, final offer`)}}
-function exitAccept(k){const o=S.exit&&S.exit.offers[k];if(!o||(o.st!=='open'&&o.st!=='raised'))return 'bad offer';if(S.mi-S.exit.at>=3){S.exit.offers.forEach(x=>{if(x.st==='open'||x.st==='raised')x.st='expired'});M=null;return no('These offers have expired. Buyers moved on.')}const up=Math.round(o.val*(1-o.earn)),eo=o.val-up,hit=eo>0&&rng()<.55+(mom()||0);
+function exitCounter(k,lvl){const o=S.exit&&S.exit.offers[k];if(!o||o.st!=='open')return 'bad offer';if(S.mi-S.exit.at>=3)return no('These offers have expired.');const od=FIN.counterOdds(exitLeverage(),lvl===2?2:1),res=FIN.counterResult(rng(),od);o.val=FIN.counteredValue(o.val,res,od);
+ if(res==='agreed'){o.st='raised';log(`${o.buyer} agreed to ${money(o.val)}.`,'good');toast(`${o.buyer} raised their offer`);snd('ok')}
+ else if(res==='walked'){o.st='walked';log(`${o.buyer} walked away after your counter.`,'bad');toast(`${o.buyer} walked away`)}
+ else{o.st='raised';log(`${o.buyer} came back with a small bump: ${money(o.val)}. Final offer.`);toast(`${o.buyer}: small bump, final offer`)}}
+function exitAccept(k){const o=S.exit&&S.exit.offers[k];if(!o||(o.st!=='open'&&o.st!=='raised'))return 'bad offer';if(S.mi-S.exit.at>=3){S.exit.offers.forEach(x=>{if(x.st==='open'||x.st==='raised')x.st='expired'});M=null;return no('These offers have expired. Buyers moved on.')}const{upfront:up,earnout:eo}=FIN.earnoutSplit(o.val,o.earn),hit=eo>0&&rng()<FIN.earnoutHitChance(mom());
  const sale=up+(hit?eo:0);S.sold=sale;S.payout=payout(sale);S.exitKind=o.kind;
  log(o.kind==='acqhire'?`${o.buyer} acqui-hired the team for ${money(sale)}. Everyone has a job on Monday.`:eo?`Sold to ${o.buyer} for ${money(up)} upfront${hit?` plus a ${money(eo)} earn-out you hit`:`. The ${money(eo)} earn-out targets were missed`}.`:`Sold to ${o.buyer} for ${money(sale)}.`,'good');
  M=null;return end('acq')}
