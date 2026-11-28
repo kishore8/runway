@@ -1248,8 +1248,11 @@ async function send(a){
  if(QOK.has(a.type)&&S&&(S.phase==='hq'||S.phase==='garage')&&!inflight){
   let p=null;try{p=E.predictAct(S,a,now())}catch(e){}
   if(p&&!p.error){(p.toasts||[]).forEach(m=>toast(m));if(!p.changed){render();return}setState(p.state);Q.push(a);if(Q.length>=25)flush();else queueTimer();render();return}}
- if(inflight)return;inflight=true;document.body.classList.add('busy');
- try{await flush(a)}finally{inflight=false;document.body.classList.remove('busy');render()}}
+ /* wait for the request already on its way instead of dropping this click (up to 8 seconds) */
+ for(let w=0;inflight&&w<160;w++)await new Promise(r=>setTimeout(r,50));
+ if(inflight)return;inflight=true;document.body.classList.add('busy');let out=null;
+ try{out=await flush(a)}finally{inflight=false;document.body.classList.remove('busy');render()}
+ if(!out)await sync()}
 /* Send anything still queued when the tab is hidden or closed. */
 function flushNow(){if(!Q.length)return;const batch=Q.splice(0,25);clearTimeout(qT);try{fetch('/api/game/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(batch.length===1?batch[0]:{batch}),keepalive:true})}catch(e){}}
 async function sync(){if(inflight)return;if(Q.length||flushing)await flush();if(inflight)return;inflight=true;
@@ -1344,6 +1347,6 @@ export function mountGame(root,opts={}){CFG=opts||{};if(typeof window!=='undefin
    stageToasts();
    if(S.pending&&S.pending.dl&&S.clock>=S.pending.dl&&Date.now()-lastExp>4000){lastExp=Date.now();sync()}
    if(!S.pending&&!LM&&Date.now()-lastAuto>12000&&S.b.some(b=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2)){lastAuto=Date.now();snd('coin');send({type:'collectAll'})}}
-  if(n%45===0&&!document.hidden&&!Q.length&&(S.phase==='hq'||S.phase==='garage'))sync();if(n%60===0)loadMe();if(n%120===0&&!CFG.subscribeNews)loadNews()},1000);
+  if(n%20===0&&!document.hidden&&!Q.length&&(S.phase==='hq'||S.phase==='garage'))sync();if(n%60===0)loadMe();if(n%120===0&&!CFG.subscribeNews)loadNews()},1000);
  const vis=()=>{if(document.visibilityState==='visible')sync();else flushNow()};document.addEventListener('visibilitychange',vis);window.addEventListener('pagehide',flushNow);
  return()=>{clearInterval(iv);root.removeEventListener('click',onClick);document.removeEventListener('change',onChange);document.removeEventListener('keydown',onKey);document.removeEventListener('visibilitychange',vis);window.removeEventListener('pagehide',flushNow);flushNow();if(unsub)try{unsub()}catch(e){}W.on=false}}

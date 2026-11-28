@@ -10,18 +10,44 @@ const CITIES6 = E.CITIES.slice(0, 6);
 
 function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-export function play(seed: number, style: Style, sector: string, city: string, year: number, country = 'in', sink?: (v: any) => void) {
+/* Options for the session checker: play through the browser's path (instant guesses for quick
+   actions), save and reload the state like the database does, leave and come back, and report
+   anything wrong instead of carrying on silently. */
+export type PlayOpts = { client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void };
+const QOK = new Set(['collect', 'collectAll', 'build', 'upgrade', 'hire', 'fire', 'levers', 'dismiss', 'file', 'land', 'builder', 'speed']);
+const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]), (st.pend || []).map((p: any) => p.r), st.lev, st.staff, st.regs, st.loc]);
+
+export function play(seed: number, style: Style, sector: string, city: string, year: number, country = 'in', sink?: (v: any) => void, opts: PlayOpts = {}) {
   const R = rnd(seed * 7 + 1);
   let now = 1_800_000_000_000;
   let { state } = E.newGame({ name: 'Bot', co: 'BotCo', city, sector, year, seed, now, country } as any);
   const log: string[] = [];
   let errors = 0, steps = 0, lastSig = '', same = 0, stuckAt = '';
   const ms: Record<string, number> = {};
+  const report = opts.report || (() => {});
   const act = (a: any) => {
     now += 1500;
+    if (a.type === 'dismiss' && !a.t && state.pending) a = { ...a, t: String(state.pending.k).slice(0, 10) };
+    if (opts.client && QOK.has(a.type)) {
+      // what the browser does: guess first, and only send if the guess changed something
+      let p: any = null;
+      try { p = (E as any).predictAct((E as any).publicState(state), a, now); } catch (e: any) { report('guess crashed', `${a.type}: ${e.message}`); }
+      const srv = E.act(state, a, now);
+      const serverChanged = sigOf(srv.state) !== sigOf(E.advance(state, now, 'live').state) || (a.type === 'dismiss' && (srv.state.pending?.k !== state.pending?.k));
+      if (p && !p.error && !p.changed && serverChanged && a.type !== 'collectAll' && a.type !== 'collect') report('click dropped', `${a.type} on ${state.phase} ${state.pending ? 'with ' + state.pending.k : ''}: the browser would not send it, but the server would change the game`);
+      if (p && !p.error && p.changed) {
+        const g = p.state, v = srv.state;
+        // the action's own result must match: buildings, hires waiting, prices and budget, the team
+        // (cash and story events can differ because the server also runs random events; its answer replaces the guess)
+        const shape = (x: any) => JSON.stringify([(x.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]).sort(), (x.pend || []).map((p: any) => p.r).sort(), x.lev, x.staff, x.regs && Object.keys(x.regs).sort()]);
+        if (shape(g) !== shape(v) && !(v.phase !== state.phase)) report('guess differs', `${a.type}: the guess and the server disagree on ${['buildings', 'hires', 'pricing', 'team', 'filings'].filter((_, k) => JSON.parse(shape(g))[k] + '' !== JSON.parse(shape(v))[k] + '').join(', ')}`);
+        if (a.type === 'dismiss' && g.pending && JSON.stringify(g.pending) === JSON.stringify(state.pending) && JSON.stringify(v.pending) !== JSON.stringify(state.pending)) report('guess differs', `closing ${state.pending.k} left it open in the guess, but the server closed it`);
+      }
+    }
     const r = E.act(state, a, now);
     if (r.error && !['cash', 'not now', 'locked'].includes(r.error)) { errors++; if (log.length < 8) log.push(`${a.type}: ${r.error}`); }
     state = r.state; steps++;
+    if (opts.client) state = JSON.parse(JSON.stringify(state)); // saved to and loaded from the database
     if (sink) { sink(state.pending); sink(r.events); sink(state.log && state.log.slice(-6)); }
     return r;
   };
@@ -31,6 +57,13 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     for (const r of list.slice(0, 2)) { if (state.cash > E.regCost(r) + 50000) { act({ type: 'file', id: r.id, ...(r.id === 'incorp' ? { v: 'pvt' } : {}) }); if (state.pending?.k === 'quiz') act({ type: 'ans', i: Math.floor(R() * 3) }); if (state.pending) act({ type: 'dismiss' }); } }
   };
   for (let guard = 0; guard < 6000 && state.phase !== 'over'; guard++) {
+    if (opts.gaps && guard > 0 && guard % 180 === 0) {
+      // the player closes the tab and comes back hours later
+      now += 6 * 3600_000;
+      state = E.advance(state, now).state;
+      if ((E as any).grantDaily) state = (E as any).grantDaily(state, 1 + (guard / 180) % 7, now).state;
+      if (opts.client) state = JSON.parse(JSON.stringify(state));
+    }
     E.bindView(state);
     const p = state.pending;
     if (state.phase === 'garage' && !ms.garage) ms.garage = state.month;
