@@ -111,3 +111,25 @@
 7. **Same region for app and database:** Vercel runs in `hnd1` (Tokyo). If Supabase is in Mumbai, switch Vercel to `bom1` in `vercel.json`; every request makes several database calls.
 8. **Privacy policy:** it mentions India's DPDP Act only. Players in the UK need UK GDPR wording, and US players in California need CCPA wording. Have someone review it before you open other countries.
 9. **Payments:** keep `PAYMENTS_ENABLED=false` until the Razorpay webhook is built and tested.
+
+## Audit, 29 November 2026
+
+### Fixed in this audit
+- **Leaderboards exposed player ids.** With the public key, anyone could read `user_id` from `scores` and `season_scores`, and `user_id` and `game_id` from `company_ranks`. These are internal ids, not emails or passwords, but they let someone link one player's rows across tables. Migration `011_lock_columns.sql` grants read access to the display columns only.
+- **Second lock on writes.** Row level security already blocked browser writes. Migration 011 also removes `insert`, `update` and `delete` rights from `anon` and `authenticated` on every table, now and in future. It also removes all read rights on the server-only tables (`games`, `game_actions`, `ad_tickets`, `rate_hits`, `ops_events`).
+- **Automatic checks.**
+  - `scripts/ci/db-check.sql` now fails CI if any public table has row level security off, if any table is writable with the public key, or if player ids are readable. It was tested by running it against the database before migration 011, where it caught the leak.
+  - CI now runs `npm audit --omit=dev --audit-level=high`.
+  - `.github/dependabot.yml` opens weekly pull requests for library updates.
+
+### Checked and fine
+- No secrets anywhere in git history (only the `sk-ant-...` placeholder in `.env.example`).
+- Every name another player typed (leaderboards, raids, news ticker, AI answers) is HTML-escaped before display.
+- The middleware matcher covers every API route, so the forwarded user-id header can't be forged.
+- The ops error endpoint, the AI endpoint and the ad and payment routes are all rate limited and size-capped.
+- `/admin/health` returns 404 for anyone not in `ADMIN_EMAILS`. It shows totals only, not players' data.
+
+### Run by hand
+- Migration 011: Supabase SQL editor, or the `migrate` GitHub workflow once its secrets are added.
+- Still open from the list above: email sign-in off (3), Supabase Pro (4), privacy policy wording (8).
+- Two-factor sign-in on GitHub, Vercel, Supabase, Google Cloud and the Anthropic console. Set a monthly spend limit on the Anthropic API key.

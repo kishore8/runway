@@ -7,3 +7,18 @@ select public.rate_hit('ci', 60, 10);
 insert into public.ops_events (kind, route, msg) values ('server_error', 'ci', 'test'), ('ai_call', 'ci', ''), ('client_error', 'ci', 'x');
 select public.ops_summary(24);
 select public.cleanup_old(1000);
+
+-- The public key may read leaderboard display columns but never player ids, and may not write anything.
+do $$
+declare ok boolean;
+begin
+  if not has_column_privilege('anon', 'public.scores', 'display_name', 'select') then raise exception 'scores display_name should be public'; end if;
+  if has_column_privilege('anon', 'public.scores', 'user_id', 'select') then raise exception 'scores.user_id is readable by anon'; end if;
+  if has_column_privilege('anon', 'public.company_ranks', 'game_id', 'select') then raise exception 'company_ranks.game_id is readable by anon'; end if;
+  if has_column_privilege('authenticated', 'public.season_scores', 'user_id', 'select') then raise exception 'season_scores.user_id is readable'; end if;
+  select bool_or(has_table_privilege(r, 'public.' || t.tablename, p)) into ok
+    from pg_tables t, unnest(array['anon','authenticated']) r, unnest(array['INSERT','UPDATE','DELETE']) p where t.schemaname = 'public';
+  if ok then raise exception 'a public table is writable by anon or authenticated'; end if;
+  select bool_or(not t.rowsecurity) into ok from pg_tables t where t.schemaname = 'public';
+  if ok then raise exception 'a public table has row level security off'; end if;
+end $$;
