@@ -30,7 +30,9 @@ export async function askAdvisor(who: { name: string; role: string }, facts: Rec
   if (!client) throw new Error('AI disabled');
   const res = await client.messages.create({
     model: MODEL,
-    max_tokens: 220,
+    // room for the answer even if the model reasons first; the reply itself is capped at 70 words by the rules
+    max_tokens: 1024,
+    thinking: { type: 'disabled' },
     system: [{ type: 'text', text: RULES, cache_control: { type: 'ephemeral' } }],
     messages: [
       {
@@ -46,7 +48,7 @@ export async function askAdvisor(who: { name: string; role: string }, facts: Rec
     .replace(/\s+\n/g, '\n')
     .trim()
     .slice(0, 700);
-  if (!text) throw new Error('empty reply');
+  if (!text) throw new Error(`empty reply (stop: ${res.stop_reason}, blocks: ${res.content.map((b) => b.type).join(',')})`);
   const u: any = res.usage || {};
   return { text, tokens: { input: u.input_tokens || 0, output: u.output_tokens || 0, cached: u.cache_read_input_tokens || 0 } };
 }

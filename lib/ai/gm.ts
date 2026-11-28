@@ -46,6 +46,7 @@ async function ask(prompt: string): Promise<unknown> {
   const res = await client.messages.create({
     model: MODEL,
     max_tokens: 900,
+    thinking: { type: 'disabled' },
     messages: [{ role: 'user', content: prompt }],
   });
   const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
@@ -100,6 +101,7 @@ Give 2 or 3 choices. Set odds (0.3 to 0.9) and "lose" only for risky choices. fx
   const res = await client.messages.create({
     model: MODEL,
     max_tokens: 1500,
+    thinking: { type: 'disabled' },
     messages: [{ role: 'user', content: prompt }],
     tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 3, allowed_callers: ['direct'], user_location: { type: 'approximate', country: 'IN' } }] as any,
   } as any);
