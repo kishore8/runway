@@ -133,3 +133,13 @@
 - Migration 011: Supabase SQL editor, or the `migrate` GitHub workflow once its secrets are added.
 - Still open from the list above: email sign-in off (3), Supabase Pro (4), privacy policy wording (8).
 - Two-factor sign-in on GitHub, Vercel, Supabase, Google Cloud and the Anthropic console. Set a monthly spend limit on the Anthropic API key.
+
+### Payments (built 29 Nov 2026, off until `PAYMENTS_ENABLED=true`)
+- Prices live on the server (`lib/payments/packs.ts`). The browser only names a pack.
+- The server creates the Razorpay order and records it. Gems are credited by `credit_purchase` (migration 013) exactly once, only if the amount matches the order. Triggers:
+  - `/api/payments/verify`, after the Checkout signature (HMAC with the key secret) is checked;
+  - the signed webhook, `/api/payments/webhook`, whichever arrives first.
+- The webhook is the only route allowed without an `Origin` header. It is authenticated by its HMAC signature over the raw body.
+- Refunds (`refund.processed`) take the pack's gems back, never below zero.
+- Purchase records survive account deletion, unlinked from the account (8-year tax retention).
+- Tests: `tests/payments.test.ts` (signatures, prices) and `db-check.sql` (exactly-once crediting, wrong amount, refunds, retention).

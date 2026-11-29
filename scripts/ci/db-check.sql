@@ -57,3 +57,27 @@ begin
   if exists (select 1 from public.leagues where id = '11111111-1111-1111-1111-111111111111') then raise exception 'empty league should be deleted'; end if;
   if has_table_privilege('anon', 'public.leagues', 'SELECT') or has_table_privilege('authenticated', 'public.league_members', 'SELECT') then raise exception 'leagues readable with the public key'; end if;
 end $$;
+
+-- Gem purchases (migration 013): credited exactly once, only for the amount we asked, refunds take gems back.
+insert into public.purchases (user_id, provider_order_id, sku, amount_paise, gems) values ('00000000-0000-0000-0000-00000000000c', 'order_ci_1', 'gems_250', 14900, 250);
+do $$
+declare g int; have int;
+begin
+  if public.credit_purchase('order_ci_1', 'pay_ci_1', 100) <> -1 then raise exception 'wrong amount must be refused'; end if;
+  if public.credit_purchase('order_unknown', 'pay_x', 14900) <> -1 then raise exception 'unknown order must be refused'; end if;
+  if public.credit_purchase('order_ci_1', 'pay_ci_1', 14900) <> 250 then raise exception 'first credit should give 250'; end if;
+  if public.credit_purchase('order_ci_1', 'pay_ci_1', 14900) <> 0 then raise exception 'second credit (webhook after browser) must give 0'; end if;
+  select gems into have from public.profiles where id = '00000000-0000-0000-0000-00000000000c';
+  if have <> 250 then raise exception 'balance should be 250, got %', have; end if;
+  update public.profiles set gems = 100 where id = '00000000-0000-0000-0000-00000000000c'; -- spent 150 already
+  g := public.refund_purchase('pay_ci_1');
+  select gems into have from public.profiles where id = '00000000-0000-0000-0000-00000000000c';
+  if have <> 0 or g <> 100 then raise exception 'refund should take back what is left (0 left, 100 taken), got % / %', have, g; end if;
+  if public.refund_purchase('pay_ci_1') <> 0 then raise exception 'second refund must do nothing'; end if;
+  if public.credit_purchase('order_ci_1', 'pay_ci_1', 14900) <> 0 then raise exception 'refunded order must not be credited again'; end if;
+end $$;
+-- Deleting an account keeps its purchase records (unlinked).
+delete from auth.users where id = '00000000-0000-0000-0000-00000000000c';
+do $$ begin
+  if not exists (select 1 from public.purchases where provider_order_id = 'order_ci_1' and user_id is null) then raise exception 'purchase record should survive account deletion'; end if;
+end $$;

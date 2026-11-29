@@ -1,5 +1,6 @@
 'use client';
 import SiteHeader from '@/app/site-header';
+import SiteFooter from '@/app/site-footer';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -52,6 +53,7 @@ export default function Join() {
           )}
         </div>
       </main>
+      <SiteFooter />
     </>
   );
 }

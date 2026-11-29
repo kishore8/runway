@@ -32,6 +32,7 @@ const rnd=n=>Math.floor(Math.random()*n);
 
 let lastAuto=0,lastExp=0,S=null,LM=null,MV=null,sel='qcom',toastT=0,inflight=false,aiAvailable=false,HOF=[],skew=0;
 let LGS=null,LGTAB='week',LGOPEN=0,LGLEAVE=null;
+let PAYING=false;
 let FINTAB='dash',VC=null,ME=null,NEWS=[],CFG={},LEAGUE=null,months=0,SEASON=null,PVP=null,rewardShown=false;
 const vcity=()=>S&&S.cities&&S.cities.includes(VC)?VC:S.city;
 const vci=()=>Math.max(0,(S.cities||[]).indexOf(vcity()));
@@ -703,6 +704,13 @@ function seasonHTML(){const c=vcity(),b=SEASON&&SEASON.city===c?SEASON:null;if(!
  const me=ME&&ME.season&&ME.season.rank&&ME.season.rank.city===c?ME.season.rank:null;
  return `<h2>${esc(c)} season · ${esc(b.season)}</h2><p class="muted">Ends in ${d?d+'d ':''}${hrs%24}h. Points come from months played, raids, rounds, city launches and quarterly beats. The top 10 in each city win gems: 100 for 1st, 60 for 2nd, 40 for 3rd, 15 for 4th to 10th.</p>${me?`<p><b>You: #${me.rank} with ${me.points} points</b></p>`:''}
  ${b.board.length?`<table class="hof"><thead><tr><th>#</th><th>Founder</th><th class="num">Points</th></tr></thead><tbody>${b.board.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(str(r.display_name,24))}</b><br><span class="muted">${esc(str(r.company,24))}</span></td><td class="num">${r.points}</td></tr>`).join('')}</tbody></table>`:'<p>No points yet this week. Be first.</p>'}`}
+function loadRzp(){return new Promise((res,rej)=>{if(window.Razorpay)return res(window.Razorpay);const sc=document.createElement('script');sc.src='https://checkout.razorpay.com/v1/checkout.js';sc.async=true;sc.onload=()=>res(window.Razorpay);sc.onerror=()=>rej(new Error('load'));document.head.appendChild(sc)})}
+async function buyPack(sku){if(PAYING)return;PAYING=true;renderModal();
+ try{const o=await api('/api/payments/order',{sku});if(!o||!o.ok)return;let R;try{R=await loadRzp()}catch(e){toast('Could not open the payment window. Check your connection and try again.');return}
+  await new Promise(done=>{const rz=new R({key:o.key,order_id:o.orderId,amount:o.amount,currency:o.currency,name:'Runway',description:`${o.gems} gems`,prefill:{email:o.email||''},theme:{color:'#3d8bff'},
+   handler:async r=>{const v=await api('/api/payments/verify',r);if(v&&v.ok){if(ME&&v.wallet)ME.wallet=v.wallet;toast(v.gems>0?`+${v.gems} gems. Thank you for supporting Runway!`:'Payment already added to your gems.');snd('ok')}else loadMe();done()},
+   modal:{ondismiss:()=>done()}});rz.on('payment.failed',f=>{toast((f&&f.error&&f.error.description)||'Payment failed. You were not charged.')});rz.open()})}
+ finally{PAYING=false;if(LM&&LM.k==='shop')renderModal()}}
 async function loadLeagues(){try{const r=await fetch('/api/leagues',{cache:'no-store'});const j=await r.json().catch(()=>({}));LGS=r.ok?j:{leagues:[],err:j.error||'Leagues are not available right now.'}}catch(e){LGS={leagues:[],err:'You seem to be offline.'}}if(LM&&LM.k==='leagues')renderModal()}
 async function joinCode(c){const j=await api('/api/leagues',{op:'join',code:c});if(j&&j.ok){LGS=j;const i=(j.leagues||[]).findIndex(l=>l.name===j.joined);LGOPEN=Math.max(0,i);LM={k:'leagues'};renderModal();toast(j.already?`You're already in ${j.joined}.`:`You joined ${j.joined}.`);if(!j.already)snd('ok')}}
 async function shareLeague(code){const l=(LGS&&LGS.leagues||[]).find(x=>x.code===code);const url=`${location.origin}/join/${code}`,text=`Join my startup league "${l?l.name:'Runway'}" on Runway. Who grows fastest this week? Code ${code}`;
@@ -795,7 +803,7 @@ function shopHTML(){if(!ME)return '<h2>Shop</h2><p>Loading…</p>';const w=ME.wa
  return `<h2>Shop</h2><p>You have <b>${w.gems} gems</b>.</p><h3>Campus skins</h3><div class="blist">${ME.skins.map(k=>{const own=w.skins.includes(k.id),on=w.skin===k.id;return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:17px">${esc(k.name)}</b><div class="muted">${esc(k.note)}</div></div>${on?'<span class="tag ok">Equipped</span>':own?`<button class="btn alt" data-act="equip" data-v="${k.id}">Use</button>`:`<button class="btn" data-act="buySkin" data-v="${k.id}" ${w.gems<k.gems?'disabled':''}>${k.gems} gems</button>`}</div>`}).join('')}</div>
  <h3 style="margin-top:12px">Wildcards</h3><div class="row"><button class="btn alt" data-act="buyWc" ${w.gems<ME.prices.wildcard?'disabled':''}>+1 Wildcard · ${ME.prices.wildcard} gems</button>${adsOn()&&w.ads.wildcard>0?`<button class="btn alt" data-act="ad" data-v="wildcard">Free Wildcard · watch an ad</button>`:''}</div>
  <h3 style="margin-top:12px">Free gems</h3><div class="row">${adsOn()?`<button class="btn alt" data-act="ad" data-v="gems" ${w.ads.gems>0?'':'disabled'}>Watch an ad · +3 gems (${Math.max(0,w.ads.gems)} left today)</button>`:''}<button class="btn alt" data-act="missions">Daily missions</button></div>
- <h3 style="margin-top:12px">Gem packs</h3><p class="muted">${w.payments?'Coming soon.':'Gem packs are coming soon.'}</p><button class="btn alt" data-act="close">Close</button>`}
+ <h3 style="margin-top:12px">Gem packs</h3>${w.payments&&(w.packs||[]).length?`<div class="packs">${w.packs.map(k=>`<button class="pack" data-act="buyPack" data-v="${esc(k.sku)}" ${PAYING?'disabled':''}>${k.tag?`<span class="tag">${esc(k.tag)}</span>`:''}<b>${k.gems} gems</b><span class="muted">${esc(k.label)}</span><span class="price">${esc(k.price)}</span></button>`).join('')}</div><p class="muted small">Paid securely with Razorpay (UPI, cards, net banking). Gems are a virtual item with no cash value. <a href="/refunds" target="_blank" rel="noopener">Refunds</a></p>`:'<p class="muted">Gem packs are coming soon.</p>'}<button class="btn alt" data-act="close">Close</button>`}
 function pvpHTML(){if(!PVP)return '<h2>Raid a real founder</h2><p class="muted">Finding founders near your trophy count…</p>';
  const a=attackP(),row=(t,act,v)=>{const def=Math.max(5,t.defense||0),pc=Math.round(Math.max(.15,Math.min(.85,a/(a+def)))*100),cost=100000+def*4000;return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:17px">${esc(t.co)}</b> <span class="muted">${esc(t.name)}${t.city?' · '+esc(t.city):''}</span><div class="muted">${t.trophies!=null?t.trophies+' trophies · ':''}defence ${def} · about ${pc}% to win</div></div><button class="btn" data-act="${act}" data-v="${esc(String(v))}" ${S.cash<cost?'disabled':''}>${money(cost)}</button></div>`};
  return `<h2>Raid a real founder</h2><p class="muted">Win to take a slice of their cash and trophies. They'll see it next time they play, and can take revenge.</p>
@@ -1376,6 +1384,7 @@ const A={
  lg_create:async()=>{const n=(($('#lgname')||{}).value||'').trim();if(n.length<3)return toast('Give your league a name (3 to 30 characters).');const j=await api('/api/leagues',{op:'create',name:n});if(j&&j.ok){LGS=j;LGOPEN=Math.max(0,(j.leagues||[]).findIndex(l=>l.code===j.code));renderModal();toast(`League created. Code ${j.code}: share it with friends.`);snd('ok')}},
  lg_join:async()=>{const c=(($('#lgcode')||{}).value||'').trim();if(!c)return toast('Type the 6-character code your friend sent.');await joinCode(c)},
  lg_share:v=>shareLeague(v),
+ buyPack:v=>buyPack(v),
  lg_leave:v=>{LGLEAVE=v;renderModal()},
  lg_leave_no:()=>{LGLEAVE=null;renderModal()},
  lg_leave_yes:async()=>{const id=LGLEAVE;LGLEAVE=null;const j=await api('/api/leagues',{op:'leave',id});if(j&&j.ok){LGS=j;LGOPEN=0;toast('You left the league.')}renderModal()},

@@ -2,6 +2,8 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { adminClient } from '@/lib/supabase/server';
 import { setContext, type GameState, type GameEvent } from '@/lib/engine/core';
+import { PACKS, rupees } from '@/lib/payments/packs';
+import { razorpayReady } from '@/lib/payments/razorpay';
 
 /*
  * Live operations: the systems that bring players back and pay the bills.
@@ -78,7 +80,8 @@ export async function wallet(userId: string) {
       ask: CONFIG.adCaps.ask - (c.ad_ask || 0),
     },
     asks: { left: Math.max(0, CONFIG.freeAsks + (c.ask_bonus || 0) - (c.ask || 0)), free: CONFIG.freeAsks, perAd: CONFIG.asksPerAd },
-    payments: CONFIG.paymentsEnabled,
+    payments: CONFIG.paymentsEnabled && razorpayReady(),
+    packs: CONFIG.paymentsEnabled && razorpayReady() ? PACKS.map((p) => ({ sku: p.sku, gems: p.gems, price: rupees(p.paise), label: p.label, tag: p.tag || '' })) : [],
   };
 }
 

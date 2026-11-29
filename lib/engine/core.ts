@@ -81,8 +81,8 @@ const G=[
  {id:'cofounder',title:'The co-founder question',text:'Priya, your old tech lead, got the same email. She wants in, for 40% of the company.',c:[
   {l:'Bring her on',fx:{team:1,morale:15,hype:5,own:-40},t:'Two founders, one whiteboard. Costs go up, and so does your speed.'},
   {l:'Go solo for now',fx:{morale:-5},t:'You keep 100% of the company, and 100% of the 2 am pages.'}]},
- {id:'shark',title:'Shark Tank India audition',text:'Your episode could reach crores of viewers. The Sharks are known to be tough on valuations.',c:[
-  {l:'Go on the show',odds:.45,win:{fx:{cash:3000000,own:-12,hype:35,users:1500},t:'Two Sharks fought over you. Deal: ₹30 lakh for 12%. Your website crashed from the traffic.'},lose:{fx:{hype:15,users:500,morale:-5},t:'No deal, but the episode aired. Sign-ups still jumped.'}},
+ {id:'shark',title:'The Big Pitch audition',text:'Your episode could reach crores of viewers. The judges are known to be tough on valuations.',c:[
+  {l:'Go on the show',odds:.45,win:{fx:{cash:3000000,own:-12,hype:35,users:1500},t:'Two judges fought over you. Deal: ₹30 lakh for 12%. Your website crashed from the traffic.'},lose:{fx:{hype:15,users:500,morale:-5},t:'No deal, but the episode aired. Sign-ups still jumped.'}},
   {l:'Not ready yet',fx:{morale:3},t:'Maybe next season.'}]},
  {id:'angel',title:'An angel network calls',text:'An angel network offers ₹20 lakh for 15% of the company.',c:[
   {l:'Take the cheque',fx:{cash:2000000,morale:-5,own:-15},t:'Your money lasts longer now. You also have a board meeting every quarter.'},
@@ -320,7 +320,7 @@ const REGS=[
   what:'A business current account in the company\'s name. Shareholders deposit their share money here, and all business money should flow through it.',
   when:'Right after incorporation. It can be requested through AGILE-PRO-S.',where:'Any bank. Many open it from your SPICe+ data.',
   docs:['Certificate of Incorporation','Company PAN','MoA and AoA','Board resolution naming the signatories','KYC of directors'],real:'Free to open; minimum balance rules vary by bank.',
-  game:'Required before you unlock the campus.',due:()=>done('incorp'),q:['Which document does the bank need from a new company?',['Certificate of Incorporation','Your old salary slip','A Shark Tank contract'],0]},
+  game:'Required before you unlock the campus.',due:()=>done('incorp'),q:['Which document does the bank need from a new company?',['Certificate of Incorporation','Your old salary slip','A TV pitch show contract'],0]},
  {id:'post',stage:'First 180 days',name:'Board meeting, auditor and INC-20A',cost:10000,mo:0,req:['bank'],rel:()=>!S.llp,
   what:'Hold the first board meeting within 30 days, appoint the first statutory auditor within 30 days, and file INC-20A (declaration of commencement of business) within 180 days after shareholders deposit their share money.',
   when:'Within 30 days (meeting, auditor) and 180 days (INC-20A) of incorporation.',where:'MCA portal (INC-20A); the board meeting and auditor appointment are minuted internally.',
@@ -1742,7 +1742,7 @@ export function dumpContent(){const o=[];const w=(v,d=0)=>{if(d>8||v==null)retur
 export function setCountry(id:string){applyPack(PACKS[id]?id:'in')}
 export const locText=(t:string)=>PK?locP(PK,t):t;
 export const ALL_CITIES:string[]=[...IN_CITIES,...Object.values(PACKS).flatMap((x:any)=>x.cities)];
-export function countryInfo(state?:any){const id=(state&&state.country)||CTRY;const P=PACKS[id];return P?{id,name:P.name,adj:P.adj,flag:P.flag,geo:P.geo,bbox:P.bbox,sym:P.sym,tv:P.tv,exchange:P.exchange,legal:P.legal,festival:P.festival}:{id:'in',name:'India',adj:'Indian',flag:'🇮🇳',geo:null,bbox:[8,32,68,90],sym:'₹',tv:'Shark Tank India',exchange:'NSE and BSE',legal:{pvt:'Pvt Ltd',llp:'LLP'},festival:'Diwali'}}
+export function countryInfo(state?:any){const id=(state&&state.country)||CTRY;const P=PACKS[id];return P?{id,name:P.name,adj:P.adj,flag:P.flag,geo:P.geo,bbox:P.bbox,sym:P.sym,tv:P.tv,exchange:P.exchange,legal:P.legal,festival:P.festival}:{id:'in',name:'India',adj:'Indian',flag:'🇮🇳',geo:null,bbox:[8,32,68,90],sym:'₹',tv:'The Big Pitch',exchange:'NSE and BSE',legal:{pvt:'Pvt Ltd',llp:'LLP'},festival:'Diwali'}}
 export const taxRate=()=>PK?PK.tax:TAXR;
 export const legalNames=()=>PK?PK.legal:{pvt:'Pvt Ltd',llp:'LLP'};
 export const countryOf=(state)=>(state&&state.country)||'in';
