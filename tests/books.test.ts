@@ -21,7 +21,9 @@ test('every month in the books adds up: start + profit + funding - repayments = 
   for (const r of ms) {
     const calc = r.start + r.rev - r.sal - r.ops + r.other - r.tax + r.fund - r.debt;
     assert.ok(Math.abs(calc - r.end) <= 2, `${r.m}: ${calc} vs ${r.end}`);
-    assert.equal(r.net, r.rev - r.sal - r.ops + r.other - r.tax);
+    // profit: buildings and land are spread over 5 years (depreciation), not counted when bought
+    assert.equal(r.pbt, r.rev - r.sal - r.ops + r.other + (r.capex || 0) - (r.dep || 0));
+    assert.equal(r.net, r.pbt - r.tax);
   }
 });
 

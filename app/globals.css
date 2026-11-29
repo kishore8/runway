@@ -1325,3 +1325,16 @@ ul.gd li.locked b{opacity:.6}
 .legal ul{padding-left:20px}.legal li{margin:6px 0}
 .contact{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px}.contact dt{font-weight:600}.contact dd{margin:0}
 .age-ok{display:flex;gap:8px;align-items:flex-start;margin:14px 0;text-align:left;font-size:14px}.age-ok input{margin-top:3px}
+
+/* money history */
+.led-check{padding:8px 12px;border-radius:6px;margin:10px 0}
+.led-check.ok{background:light-dark(rgba(46,158,79,.08),rgba(46,158,79,.14))}
+.led-check.bad{background:light-dark(rgba(210,60,60,.08),rgba(210,60,60,.16))}
+.books.led td:nth-child(2){min-width:240px}
+
+/* what changed last month */
+.why{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+.why li{display:grid;grid-template-columns:minmax(0,1fr) 120px max-content;gap:10px;align-items:center;font-size:14px}
+.why i{display:block;height:8px;border-radius:4px;background:#2e9e4f}.why i.neg{background:#ff5a5f}
+.why b{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:560px){.why li{grid-template-columns:1fr max-content}.why i{display:none}}
