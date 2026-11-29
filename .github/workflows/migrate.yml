@@ -35,7 +35,7 @@ jobs:
         if: steps.gate.outputs.run == 'yes'
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         if: steps.gate.outputs.run == 'yes'
         with:
           version: latest
