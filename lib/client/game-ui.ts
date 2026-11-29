@@ -15,6 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import * as E from '@/lib/engine/core';
 import { initAds, adsOn, rewarded, interstitial } from '@/lib/client/ads';
+import { money as packMoney } from '@/lib/engine/countries';
 
 const {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,TAXR,DISC,VERD,cast,nm:castText,castName,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
@@ -30,6 +31,7 @@ const $=s=>document.querySelector(s);
 const rnd=n=>Math.floor(Math.random()*n);
 
 let lastAuto=0,lastExp=0,S=null,LM=null,MV=null,sel='qcom',toastT=0,inflight=false,aiAvailable=false,HOF=[],skew=0;
+let LGS=null,LGTAB='week',LGOPEN=0,LGLEAVE=null;
 let FINTAB='dash',VC=null,ME=null,NEWS=[],CFG={},LEAGUE=null,months=0,SEASON=null,PVP=null,rewardShown=false;
 const vcity=()=>S&&S.cities&&S.cities.includes(VC)?VC:S.city;
 const vci=()=>Math.max(0,(S.cities||[]).indexOf(vcity()));
@@ -690,7 +692,7 @@ function wildcardBox(id,act,ph){const n=wcLeft();
  if(ME&&n<=0)return `<div class="mymove"><b>Wildcards</b><p class="muted">You've played all your Wildcards today. They refill tomorrow.</p><div class="row">${adsOn()&&ME.wallet.ads.wildcard>0?`<button class="btn alt" data-act="ad" data-v="wildcard">Watch an ad for a Wildcard</button>`:''}${ME.wallet.gems>=ME.prices.wildcard?`<button class="btn alt" data-act="buyWc">Buy one · ${ME.prices.wildcard} gems</button>`:''}</div></div>`;
  return `<div class="mymove"><label for="${id}">Play a Wildcard: write your own move${ME?` <span class="tag pend">${n} left today</span>`:''}</label><div class="row"><input id="${id}" type="text" maxlength="200" placeholder="${esc(ph)}"><button class="btn alt" data-act="${act}">Play Wildcard</button></div><p class="muted">The AI game master judges it against your company, your city and how you have played so far.</p></div>`}
 function tickerHTML(){const mine=NEWS.filter(n=>CITIES.includes(n.city));if(!mine.length)return '';return `<b>Live</b>${mine.slice(0,6).map(n=>`<span>${esc(n.text)}</span>`).join('')}`}
-function cityTabs(){const cs=S.cities||[];return `<div class="cities maps" role="tablist" aria-label="Your city maps">${cs.map(c=>`<button class="ctab ${c===vcity()?'on':''}" role="tab" aria-selected="${c===vcity()}" data-act="goCity" data-v="${esc(c)}">${esc(c)}${c===S.city?' · HQ':''}</button>`).join('')}<button class="btn alt sm" data-act="world">${esc(countryInfo(S).name)} map</button><button class="btn alt sm" data-act="league">${esc(vcity())} league</button></div>`}
+function cityTabs(){const cs=S.cities||[];return `<div class="cities maps" role="tablist" aria-label="Your city maps">${cs.map(c=>`<button class="ctab ${c===vcity()?'on':''}" role="tab" aria-selected="${c===vcity()}" data-act="goCity" data-v="${esc(c)}">${esc(c)}${c===S.city?' · HQ':''}</button>`).join('')}<button class="btn alt sm" data-act="world">${esc(countryInfo(S).name)} map</button><button class="btn alt sm" data-act="league">${esc(vcity())} league</button><button class="btn alt sm" data-act="leagues">Friends</button></div>`}
 function worldHTML(){const ci=countryInfo(S),bb=ci.bbox,GE=ci.geo||GEO,W2=360,H2=400,pt=c=>{const g=GE[c]||[(bb[0]+bb[1])/2,(bb[2]+bb[3])/2];return[30+(g[1]-bb[2])/(bb[3]-bb[2])*(W2-60),20+(bb[1]-g[0])/(bb[1]-bb[0])*(H2-40)]},hq=pt(S.city),live=S.cities||[];
  return `<h2>Your cities</h2><p class="muted">Tap a city you're live in to travel to its map. Launch new cities from the Railway Station.</p>
  <svg viewBox="0 0 ${W2} ${H2}" class="world-map" role="img" aria-label="Your cities, by rough location"><rect x="0" y="0" width="${W2}" height="${H2}" rx="18" fill="#e8f3e2"/>
@@ -701,6 +703,29 @@ function seasonHTML(){const c=vcity(),b=SEASON&&SEASON.city===c?SEASON:null;if(!
  const me=ME&&ME.season&&ME.season.rank&&ME.season.rank.city===c?ME.season.rank:null;
  return `<h2>${esc(c)} season · ${esc(b.season)}</h2><p class="muted">Ends in ${d?d+'d ':''}${hrs%24}h. Points come from months played, raids, rounds, city launches and quarterly beats. The top 10 in each city win gems: 100 for 1st, 60 for 2nd, 40 for 3rd, 15 for 4th to 10th.</p>${me?`<p><b>You: #${me.rank} with ${me.points} points</b></p>`:''}
  ${b.board.length?`<table class="hof"><thead><tr><th>#</th><th>Founder</th><th class="num">Points</th></tr></thead><tbody>${b.board.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(str(r.display_name,24))}</b><br><span class="muted">${esc(str(r.company,24))}</span></td><td class="num">${r.points}</td></tr>`).join('')}</tbody></table>`:'<p>No points yet this week. Be first.</p>'}`}
+async function loadLeagues(){try{const r=await fetch('/api/leagues',{cache:'no-store'});const j=await r.json().catch(()=>({}));LGS=r.ok?j:{leagues:[],err:j.error||'Leagues are not available right now.'}}catch(e){LGS={leagues:[],err:'You seem to be offline.'}}if(LM&&LM.k==='leagues')renderModal()}
+async function joinCode(c){const j=await api('/api/leagues',{op:'join',code:c});if(j&&j.ok){LGS=j;const i=(j.leagues||[]).findIndex(l=>l.name===j.joined);LGOPEN=Math.max(0,i);LM={k:'leagues'};renderModal();toast(j.already?`You're already in ${j.joined}.`:`You joined ${j.joined}.`);if(!j.already)snd('ok')}}
+async function shareLeague(code){const l=(LGS&&LGS.leagues||[]).find(x=>x.code===code);const url=`${location.origin}/join/${code}`,text=`Join my startup league "${l?l.name:'Runway'}" on Runway. Who grows fastest this week? Code ${code}`;
+ try{if(navigator.share){await navigator.share({title:'Runway league',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(`${text}\n${url}`);toast('Invite link copied. Paste it in your group chat.')}catch(e){toast(`Share this link: ${url}`)}}
+function pendingJoin(){let c=null;try{c=localStorage.getItem('runway_join');if(c)localStorage.removeItem('runway_join')}catch(e){}if(c)joinCode(c)}
+const lgMoney=(r)=>r.value==null?'<span class="muted">In the garage</span>':esc(PACKS[r.country]?packMoney(PACKS[r.country],r.value):money(r.value));
+const lgPct=g=>g==null?'<span class="muted">–</span>':`<span class="${g>0?'up':g<0?'down':'muted'}">${g>0?'+':''}${(g*100).toFixed(g!==0&&Math.abs(g)<.1?1:0)}%</span>`;
+const lgLeft=ms=>{const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5);return d>0?`${d}d ${h}h`:`${h}h`};
+function leaguesHTML(){const L=LGS;
+ const forms=`<div class="lg-forms"><div><label for="lgcode">Join with a code</label><div class="row"><input id="lgcode" maxlength="7" autocomplete="off" autocapitalize="characters" placeholder="e.g. K7M2QX"><button class="btn sm" data-act="lg_join">Join</button></div></div><div><label for="lgname">Start a league</label><div class="row"><input id="lgname" maxlength="30" placeholder="e.g. Office founders"><button class="btn alt sm" data-act="lg_create">Create</button></div></div></div>`;
+ if(!L)return `<h2>Private leagues</h2><p>Loading…</p>`;
+ const ls=L.leagues||[];
+ if(!ls.length)return `<h2>Private leagues</h2>${L.err?`<p class="bad">${esc(L.err)}</p>`:''}<p>Compete with friends or colleagues. Everyone runs their own company; each week, the founder who grows their company's value the most wins. A new week starts every Monday.</p>${forms}<button class="btn alt" data-act="close">Close</button>`;
+ const i=Math.min(LGOPEN,ls.length-1),l=ls[i],rows=LGTAB==='season'?l.season:l.week;
+ const tabs=ls.length>1?`<div class="tabs lg-pick">${ls.map((x,k)=>`<button class="ctab ${k===i?'on':''}" data-act="lg_open" data-v="${k}">${esc(str(x.name,18))}</button>`).join('')}</div>`:'';
+ const head=`<div class="lg-head"><div><h2>${esc(l.name)}</h2><p class="muted">${l.members} founder${l.members===1?'':'s'} · code <b>${esc(l.code)}</b> · week ends in ${lgLeft(L.endsIn||0)}</p></div><button class="btn sm" data-act="lg_share" data-v="${esc(l.code)}">Invite friends</button></div>`;
+ const win=l.lastWinner?`<p class="lg-win">Last week's winner: <b>${esc(l.lastWinner.name)}</b> (${esc(str(l.lastWinner.company||'',24))}) grew ${lgPct(l.lastWinner.growth)}.</p>`:'';
+ const sw=`<div class="tabs"><button class="ctab ${LGTAB==='week'?'on':''}" data-act="lg_tab" data-v="week">This week</button><button class="ctab ${LGTAB==='season'?'on':''}" data-act="lg_tab" data-v="season">Season</button></div>`;
+ const tbl=`<table class="hof lg"><thead><tr><th>#</th><th>Founder</th><th class="num">${LGTAB==='week'?'Growth':'Value'}</th><th class="num">${LGTAB==='week'?'Value':'This week'}</th></tr></thead><tbody>${rows.map((r,k)=>`<tr class="${r.me?'me':''}"><td>${k+1}</td><td><b>${esc(str(r.name,24))}</b>${r.me?' <span class="tag">You</span>':''}<br><span class="muted">${esc(str(r.company||'No company yet',24))}${r.city?' · '+esc(str(r.city,20)):''}</span></td><td class="num">${LGTAB==='week'?lgPct(r.week):lgMoney(r)}</td><td class="num">${LGTAB==='week'?lgMoney(r):lgPct(r.week)}</td></tr>`).join('')}</tbody></table>`;
+ const note=`<p class="muted">${LGTAB==='week'?'Ranked by how much each company’s value grew since Monday, so small companies can beat big ones. Companies count once they move into their campus.':'Ranked by company value this season (resets every three months).'}</p>`;
+ const leave=LGLEAVE===l.id?`<div class="lg-confirm"><p>Leave ${esc(l.name)}?${l.mine&&l.members>1?' The longest-standing member will run it.':''}</p><button class="btn bad sm" data-act="lg_leave_yes">Leave</button> <button class="btn alt sm" data-act="lg_leave_no">Stay</button></div>`:`<button class="linkbtn" data-act="lg_leave" data-v="${esc(l.id)}">Leave this league</button>`;
+ return `${tabs}${head}${win}${sw}${tbl}${note}<details class="lg-more"><summary>Join or start another league</summary>${forms}</details><div class="lg-foot">${leave}<button class="btn alt" data-act="close">Close</button></div>`}
 function leagueHTML(){const c=vcity(),l=LEAGUE&&LEAGUE.city===c?LEAGUE.rows:null;
  return `${seasonHTML()}<h2 style="margin-top:16px">Biggest live companies in ${esc(c)}</h2>${l==null?'<p>Loading…</p>':l.length?`<table class="hof"><thead><tr><th>#</th><th>Founder</th><th class="num">Peak ARR</th></tr></thead><tbody>${l.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(str(r.display_name,24))}</b><br><span class="muted">${esc(str(r.company,24))} · ${esc(((SECTORS.find(x=>x.id===r.sector)||{}).name)||'')}</span></td><td class="num">${money(+r.peak_arr||0)}</td></tr>`).join('')}</tbody></table>`:'<p>No one else is here yet. Claim the city.</p>'}
  ${S.mkt?`<p class="muted">${S.mkt.same} other ${esc(sec().name.toLowerCase())} ${S.mkt.same===1?'company is':'companies are'} live in ${esc(S.city)}. ${S.mkt.crowd>=.3?'The market is crowded: rivals raid harder and growth is slower.':'The market is still open.'}</p>`:''}<button class="btn alt" data-act="close">Close</button>`}
@@ -854,6 +879,7 @@ function features(){const ph=S.phase,hq=ph==='hq',live=ph==='garage'||ph==='hq',
    {id:'group',n:'Group and new businesses',d:'Start or buy more companies under one group.',act:'group',ok:hq&&me,lock:me?campus:'Sign in to unlock.'},
    {id:'empire',n:'Empire',d:'Go abroad, invest in other startups, and see your rankings.',act:'empire',ok:hq&&me,lock:me?campus:'Sign in to unlock.'}]],
   ['Compete and learn',[
+   {id:'leagues',n:'Private leagues',d:'Start a league with friends or colleagues and see who grows their company fastest each week.',act:'leagues',ok:me,lock:'Sign in to unlock.'},
    {id:'league',n:'City league',d:'How you rank against other founders in your city.',act:'league',ok:hq&&me,lock:me?campus:'Sign in to unlock.'},
    {id:'missions',n:'Missions',d:'Daily and weekly goals with rewards.',act:'missions',ok:me&&ph!=='intro',lock:'Sign in to unlock.'},
    {id:'badges',n:'Badges',d:'Achievements you have earned and the ones still to get.',act:'badges',ok:live},
@@ -1191,6 +1217,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
  else if(M.k==='raided')h=`<h2>Your campus was raided</h2><p>${M.lost?`You lost ${money(M.lost)} while you were away.`:'Your defences held every time.'}</p><div class="blist">${M.list.map(x=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(x.co)}</b> <span class="muted">${esc(x.name)}</span><div class="muted">${x.won?'Got through · took '+money(x.loot):'Blocked · +5 trophies for you'}</div></div>${x.won?`<button class="btn" data-act="revenge" data-v="${esc(x.id)}">Revenge</button>`:'<span></span>'}</div>`).join('')}</div><p class="muted">Legal Cells in each city raise your defence. Revenge is open for 24 hours.</p><button class="btn alt" data-act="close">OK</button>`;
  else if(M.k==='world')h=worldHTML();
  else if(M.k==='league')h=leagueHTML();
+ else if(M.k==='leagues')h=leaguesHTML();
  else if(M.k==='missions')h=missionsHTML();else if(M.k==='group')h=groupHTML();else if(M.k==='empire')h=empireHTML(M.tab||'market');else if(M.k==='succ')h=succHTML(M);
  else if(M.k==='shop')h=shopHTML();
  else if(M.k==='reset')h=`<h2>Start over?</h2><p>This wipes your current company.</p><div class="row"><button class="btn red" data-act="reset">Yes, new game</button><button class="btn alt" data-act="close">Keep playing</button></div>`;
@@ -1343,6 +1370,15 @@ const A={
  pvp:v=>raidPlayer({k:+v}),revenge:v=>raidPlayer({revenge:v}),
  goCity:v=>{if(!S.cities.includes(v))return;const P=S.pending;VC=v;LM=null;if(P&&SERVER_INFO.includes(P.k))send({type:'dismiss'});if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD;W.tkey=''}toast(v===S.city?`Back at HQ in ${v}`:`Travelled to your ${v} branch`);render()},
  world:()=>{LM={k:'world'};renderModal()},
+ leagues:()=>{LM={k:'leagues'};LGLEAVE=null;renderModal();loadLeagues()},
+ lg_tab:v=>{LGTAB=v==='season'?'season':'week';renderModal()},
+ lg_open:v=>{LGOPEN=+v||0;LGLEAVE=null;renderModal()},
+ lg_create:async()=>{const n=(($('#lgname')||{}).value||'').trim();if(n.length<3)return toast('Give your league a name (3 to 30 characters).');const j=await api('/api/leagues',{op:'create',name:n});if(j&&j.ok){LGS=j;LGOPEN=Math.max(0,(j.leagues||[]).findIndex(l=>l.code===j.code));renderModal();toast(`League created. Code ${j.code}: share it with friends.`);snd('ok')}},
+ lg_join:async()=>{const c=(($('#lgcode')||{}).value||'').trim();if(!c)return toast('Type the 6-character code your friend sent.');await joinCode(c)},
+ lg_share:v=>shareLeague(v),
+ lg_leave:v=>{LGLEAVE=v;renderModal()},
+ lg_leave_no:()=>{LGLEAVE=null;renderModal()},
+ lg_leave_yes:async()=>{const id=LGLEAVE;LGLEAVE=null;const j=await api('/api/leagues',{op:'leave',id});if(j&&j.ok){LGS=j;LGOPEN=0;toast('You left the league.')}renderModal()},
  league:async()=>{LM={k:'league'};renderModal();const c=vcity();try{const[r,q]=await Promise.all([fetch('/api/league/city?city='+encodeURIComponent(c)),fetch('/api/season?city='+encodeURIComponent(c))]);const j=await r.json(),k=await q.json();LEAGUE={city:c,rows:j.league||[]};SEASON={city:c,season:k.season,endsIn:k.endsIn||0,board:k.board||[]}}catch(e){LEAGUE={city:c,rows:[]};SEASON={city:c,season:'',endsIn:0,board:[]}}if(LM&&LM.k==='league')renderModal()},
  share:()=>shareCard(),group:()=>{LM={k:'group'};renderModal()},empire:()=>{LM={k:'empire',tab:'market'};renderModal()},e_tab:v=>{LM={k:'empire',tab:v};renderModal()},e_priv:()=>send({type:'goPriv'}),e_relist:()=>{LM=null;send({type:'relist'})},e_cash:()=>send({type:'cashOut'}),e_open:v=>send({type:'abroad',id:v}),e_file:v=>send({type:'abFile',id:v}),e_push:v=>send({type:'abPush',id:v}),e_inv:v=>send({type:'invest',k:+v}),e_adv:v=>send({type:'advise',i:+v}),e_succ:()=>{LM=null;send({type:'succMenu'})},succeed:v=>send({type:'succeed',k:+v}),g_venture:()=>send({type:'venture',sector:($('#vsec')||{}).value,name:($('#vnm')||{}).value||''}),g_buy:v=>{const[k,pay]=String(v).split('|');send({type:'acquire',k:+k,pay})},g_merge:v=>send({type:'mergeDiv',id:v}),g_spin:v=>send({type:'spinoff',id:v}),g_sell:v=>send({type:'divest',id:v}),g_close:v=>send({type:'closeDiv',id:v}),g_hostile:v=>send({type:'hostile',k:+v}),g_invest:v=>send({type:'investDiv',id:v}),g_rebrand:()=>send({type:'rebrand',name:($('#rbn')||{}).value||''}),missions:()=>{LM={k:'missions'};renderModal();loadMe()},
  shop:()=>{LM={k:'shop'};renderModal();loadMe()},
@@ -1364,9 +1400,10 @@ export function mountGame(root,opts={}){CFG=opts||{};if(typeof window!=='undefin
  const onClick=e=>{const gl=e.target.closest&&e.target.closest('[data-gl]');if(gl&&!gl.closest('[data-act]')){e.stopPropagation();snd('click');return A.gloss(gl.dataset.gl)}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.stopPropagation();const f=A[b.dataset.act];if(f){if(b.dataset.act!=='mute')snd('click');f(b.dataset.v)}};
  const onChange=e=>{if(e.target.id==='cty'){const v=e.target.value,nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0());return}if(e.target.id==='ct'){setHTML($('#cityinfo'),cityInfoHTML(e.target.value));if(W.on)setLandmark(e.target.value)}};
  const onKey=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.gl){e.preventDefault();return A.gloss(e.target.dataset.gl)}if(e.key==='Enter'&&(e.target.id==='mv'||e.target.id==='emv')){e.preventDefault();myMove(e.target.id)}
+  if(e.key==='Enter'&&(e.target.id==='lgcode'||e.target.id==='lgname')){e.preventDefault();A[e.target.id==='lgcode'?'lg_join':'lg_create']()}
   if(e.key==='Escape'){const P=S&&S.pending;if(!P&&LM){LM=null;renderModal()}}};
  root.addEventListener('click',onClick);document.addEventListener('change',onChange);document.addEventListener('keydown',onKey);
- render();sync();loadHof();loadMe();loadNews();
+ render();sync();loadHof();loadMe();setTimeout(pendingJoin,800);loadNews();
  let unsub=null;if(CFG.subscribeNews)try{unsub=CFG.subscribeNews(n=>{NEWS=[n,...NEWS].slice(0,20);setHTML($('#ticker'),tickerHTML())})}catch(e){}
  let n=0;const iv=setInterval(()=>{if(!S||inflight)return;n++;
   if(S.phase==='hq'){setState(E.advance(S,now(),'predict').state);render()

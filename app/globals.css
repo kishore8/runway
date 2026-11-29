@@ -1295,3 +1295,17 @@ ul.gd li.locked b{opacity:.6}
 .boot-bar i{display:block;width:40%;height:100%;background:#3d8bff;animation:bootslide 1.1s ease-in-out infinite}
 @keyframes bootslide{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
 @media (prefers-reduced-motion:reduce){.boot-bar i{animation:none;width:100%;opacity:.5}}
+
+/* private leagues */
+.lg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.lg-head h2{margin:0 0 2px}
+.lg-win{margin:8px 0;padding:8px 12px;border-left:3px solid var(--up);background:light-dark(rgba(46,158,79,.08),rgba(46,158,79,.12));border-radius:4px}
+.hof.lg tr.me td{background:light-dark(rgba(61,139,255,.08),rgba(61,139,255,.14))}
+.lg-forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0}
+.lg-forms label{display:block;font-weight:600;margin-bottom:4px}
+.lg-forms .row{display:flex;gap:6px}.lg-forms input{flex:1;min-width:0}
+#lgcode{text-transform:uppercase;letter-spacing:.12em}
+.lg-more{margin:10px 0}.lg-more summary{cursor:pointer;color:var(--mut)}
+.lg-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+.lg-confirm p{margin:0 0 6px}
+.btn.bad{background:var(--dn);border-color:var(--dn);color:#fff}

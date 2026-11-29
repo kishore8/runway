@@ -22,3 +22,38 @@ begin
   select bool_or(not t.rowsecurity) into ok from pg_tables t where t.schemaname = 'public';
   if ok then raise exception 'a public table has row level security off'; end if;
 end $$;
+
+-- Private leagues (migration 012): limits, ownership hand-over and the league table.
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-00000000000a', 'a@example.com'),
+  ('00000000-0000-0000-0000-00000000000b', 'b@example.com'),
+  ('00000000-0000-0000-0000-00000000000c', 'c@example.com');
+insert into public.profiles (id, display_name) values ('00000000-0000-0000-0000-00000000000a', 'Asha'), ('00000000-0000-0000-0000-00000000000b', 'Ben');
+insert into public.leagues (id, code, name, owner) values ('11111111-1111-1111-1111-111111111111', 'K7M2QX', 'Office founders', '00000000-0000-0000-0000-00000000000a');
+insert into public.league_members (league_id, user_id) values ('11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-00000000000a');
+do $$
+declare r text; n int; o uuid;
+begin
+  r := public.join_league('00000000-0000-0000-0000-00000000000b', 'k7m2qx', 2, 10); if r <> 'ok' then raise exception 'join: %', r; end if;
+  r := public.join_league('00000000-0000-0000-0000-00000000000b', 'K7M2QX', 2, 10); if r <> 'already' then raise exception 'rejoin: %', r; end if;
+  r := public.join_league('00000000-0000-0000-0000-00000000000c', 'K7M2QX', 2, 10); if r <> 'full' then raise exception 'full: %', r; end if;
+  r := public.join_league('00000000-0000-0000-0000-00000000000c', 'K7M2QX', 50, 0); if r <> 'too_many' then raise exception 'too_many: %', r; end if;
+  r := public.join_league('00000000-0000-0000-0000-00000000000c', 'ZZZZZZ', 50, 10); if r <> 'no_league' then raise exception 'no_league: %', r; end if;
+  select count(*) into n from public.league_table('11111111-1111-1111-1111-111111111111', '2026-Q4', '2026-11-30');
+  if n <> 2 then raise exception 'league_table rows: %', n; end if;
+  -- Asha's company: value 1,500 now, 1,000 at the start of this week, 800 at the start of last week.
+  insert into public.games (id, user_id, state, company, sector, city) values ('22222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-00000000000a', '{}', 'Asha Co', 'saas', 'Pune');
+  insert into public.company_ranks (game_id, user_id, season, display_name, company, city, sector, value) values ('22222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-00000000000a', '2026-Q4', 'Asha', 'Asha Co', 'Pune', 'saas', 1500);
+  insert into public.company_week (game_id, week, start_value) values ('22222222-2222-2222-2222-222222222222', '2026-11-30', 1000), ('22222222-2222-2222-2222-222222222222', '2026-11-23', 800);
+  select count(*) into n from public.league_table('11111111-1111-1111-1111-111111111111', '2026-Q4', '2026-11-30') t
+    where t.display_name = 'Asha' and t.value = 1500 and t.week_start = 1000 and t.prev_start = 800 and t.company = 'Asha Co';
+  if n <> 1 then raise exception 'league_table values wrong'; end if;
+  select count(*) into n from public.league_table('11111111-1111-1111-1111-111111111111', '2026-Q4', '2026-11-30') t where t.display_name = 'Ben' and t.value is null;
+  if n <> 1 then raise exception 'member without a company should still be listed'; end if;
+  perform public.leave_league('00000000-0000-0000-0000-00000000000a', '11111111-1111-1111-1111-111111111111');
+  select owner into o from public.leagues where id = '11111111-1111-1111-1111-111111111111';
+  if o <> '00000000-0000-0000-0000-00000000000b' then raise exception 'owner should pass to Ben, got %', o; end if;
+  perform public.leave_league('00000000-0000-0000-0000-00000000000b', '11111111-1111-1111-1111-111111111111');
+  if exists (select 1 from public.leagues where id = '11111111-1111-1111-1111-111111111111') then raise exception 'empty league should be deleted'; end if;
+  if has_table_privilege('anon', 'public.leagues', 'SELECT') or has_table_privilege('authenticated', 'public.league_members', 'SELECT') then raise exception 'leagues readable with the public key'; end if;
+end $$;
