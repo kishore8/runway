@@ -1371,3 +1371,26 @@ ul.gd li.locked b{opacity:.6}
 }
 @keyframes sheetup{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.modal.on .sheet{animation:none}}
+
+/* ---------- less scrolling ---------- */
+details.fold{margin:14px 0}
+details.fold>summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:10px}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary span{font-size:13px;color:var(--mut)}
+details.fold>summary::after{content:'Show details';font-size:12px;color:var(--acc,#3d8bff)}
+details.fold[open]>summary::after{content:'Hide details'}
+.bcopies{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:640px){
+ /* key columns only: no sideways scrolling */
+ .books.mtab th:nth-child(2),.books.mtab td:nth-child(2),.books.mtab th:nth-child(4),.books.mtab td:nth-child(4),
+ .books.mtab th:nth-child(5),.books.mtab td:nth-child(5),.books.mtab th:nth-child(6),.books.mtab td:nth-child(6),
+ .books.mtab th:nth-child(8),.books.mtab td:nth-child(8),.books.mtab th:nth-child(9),.books.mtab td:nth-child(9),
+ .books.fytab th:nth-child(4),.books.fytab td:nth-child(4),.books.fytab th:nth-child(5),.books.fytab td:nth-child(5){display:none}
+ .books.mtab,.books.fytab{min-width:0!important;width:100%!important;font-size:13px}
+ .books.mtab th,.books.mtab td,.books.fytab th,.books.fytab td{position:static!important;padding:6px 4px!important}
+ .scroll:has(> .mtab),.scroll:has(> .fytab){overflow:visible}
+ /* the main button stays in reach at the bottom of the sheet */
+ .modal .sheet>.btn:last-child,.modal .sheet>.lg-foot:last-child{position:sticky;bottom:calc(-1 * max(18px,env(safe-area-inset-bottom)));margin-bottom:0;z-index:2;box-shadow:0 -12px 18px rgba(19,28,48,.95)}
+ .modal .sheet>.btn:last-child{width:100%}
+ .blist .bitem{gap:10px}
+}
