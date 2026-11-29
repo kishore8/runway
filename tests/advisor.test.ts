@@ -13,6 +13,7 @@ test('advisers get real, readable numbers and always have a built-in answer', ()
     const states: any[] = [probe];
     // a campus company with revenue, staff and a story behind it
     const hq: any = E.newGame({ name: 'x', co: 'x', city: probe.city, sector: 'food', year: 2026, seed: 4, now: 1, country, demo: true, lvl: 3 } as any).state;
+    hq.cash = 5e8; // a funded company, so it is still running when we ask
     let h = hq, now = 1;
     for (let k = 0; k < 400; k++) { now += 5000; if (h.pending) h = E.act(h, h.pending.k === 'scene' && h.pending.choices ? { type: 'scene', i: 0 } : h.pending.k === 'event' ? { type: 'ev', i: h.pending.e.c.findIndex((c: any) => !c.sell) } : { type: 'dismiss' }, now).state; else h = E.advance(h, now).state; }
     states.push(h);
