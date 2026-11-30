@@ -7,14 +7,16 @@ const supaWs = supa.replace(/^https:/, 'wss:');
 // Google ad hosts are listed for H5 Games Ads; 'unsafe-inline' is needed by Next.js's inline bootstrap
 // scripts, and 'unsafe-eval' only in development (hot reload).
 const ads = 'https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.gstatic.com https://*.googleadservices.com https://*.adtrafficquality.google';
+// Razorpay Checkout (gem packs): its script, the payment window and its event logging.
+const rzp = 'https://checkout.razorpay.com https://api.razorpay.com https://lumberjack.razorpay.com';
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${dev ? "'unsafe-eval'" : ''} ${ads}`,
+  `script-src 'self' 'unsafe-inline' ${dev ? "'unsafe-eval'" : ''} ${ads} https://checkout.razorpay.com`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
-  `img-src 'self' data: blob: ${ads}`,
-  `connect-src 'self' ${supa} ${supaWs} ${ads}`,
-  `frame-src ${ads}`,
+  `img-src 'self' data: blob: ${ads} https://*.razorpay.com`,
+  `connect-src 'self' ${supa} ${supaWs} ${ads} ${rzp}`,
+  `frame-src ${ads} ${rzp}`,
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

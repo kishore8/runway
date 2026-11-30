@@ -78,7 +78,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if (p.k === 'pitch') { act({ type: 'pa', i: style === 'risky' ? Math.floor(R() * p.qs[p.step].a.length) : 0 }); continue; }
       if (p.k === 'deck') { act({ type: 'deck', i: 0 }); continue; }
       if (p.k === 'term') { act({ type: 'term', p: p.g.ipo ? 10 : style === 'risky' ? 30 : 20 }); continue; }
-      if (p.k === 'qtr') { act({ type: 'guide', i: style === 'risky' ? 2 : style === 'lazy' ? 0 : 1 }); continue; }
+      if (p.k === 'qtr') { act({ type: 'guide', i: style === 'risky' ? 2 : style === 'lazy' ? 1 : 0 }); continue; }
       act({ type: 'dismiss' });
       if (state.pending && state.pending.k === p.k) { stuckAt = 'cannot dismiss ' + p.k; break; }
       continue;
@@ -98,21 +98,53 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     if (state.phase === 'hq') {
       fileDue(true);
       act({ type: 'collectAll' });
-      // build on open plots in the home city
-      for (const t of ['shield', 'sales', 'mkt', 'farm', 'lab', 'cafe']) {
-        if (E.count(t, state.city) < E.maxN(t, state.city) && state.cash > E.cost(t, 1) * 2 && E.busy() < state.builders) {
-          const i = Array.from({ length: 100 }, (_, k) => k).find((k) => E.plotOpen(k) && !state.b.some((b: any) => b.i === k));
-          if (i != null) { act({ type: 'build', t, i }); E.bindView(state); }
-        }
+      // ---- how each style runs the company ----
+      const X = E as any, m = E.mrr(), L = state.lev || { price: 1, disc: 0, budget: 0, mix: [40, 30, 30] };
+      const rw = E.runwayM(), cost = E.payroll() + X._test.opsCost();
+      const plot = () => Array.from({ length: 100 }, (_, k) => k).find((k) => E.plotOpen(k) && !state.b.some((b: any) => b.i === k));
+      const tryBuild = (t: string, mult: number) => { if (E.count(t, state.city) < E.maxN(t, state.city) && state.cash > E.cost(t, 1) * mult && E.busy() < state.builders) { const i = plot(); if (i != null) { act({ type: 'build', t, i }); E.bindView(state); } } };
+      if (style === 'diligent') {
+        // price for the business: price-sensitive markets slightly under normal, trusted brands over it when the product is good
+        const el = ({ marketplace: 1.8, food: 1.5, fintech: 1.4, hardware: 1.3 } as any)[X.ARCH()] || 1;
+        const q = X.mQual(), want = el >= 1.3 ? 0.95 : q >= 1.05 ? 1.15 : 1.0;
+        // marketing only while a customer is worth at least 3x what it costs to win them, and cash allows
+        const ec = X.econ(), roi = ec.ltvcac || 0;
+        const budget = rw < 6 || roi < 1.5 ? Math.round(L.budget * 0.5 / 1000) * 1000 : roi > 3 && rw > 10 ? Math.round(Math.min(m * 0.15, Math.max(L.budget * 1.25, m * 0.05, 100000)) / 1000) * 1000 : L.budget;
+        if (Math.abs(L.price - want) > 0.01 || L.disc || budget !== L.budget) { act({ type: 'levers', price: want, disc: 0, budget, mix: L.mix }); E.bindView(state); }
+        // capacity only when it's needed, product quality and support first
+        if (state.users > E.cap() * 0.8) tryBuild('farm', 2);
+        if (X.mQual() < 1) tryBuild('lab', 3);
+        tryBuild('sales', 3); tryBuild('shield', 4);
+        const hq = state.b.find((b: any) => b.t === 'hq' && b.i < E.PLOT);
+        if (hq && !hq.up && E.busy() < state.builders && E.heads() + 2 >= E.seats() && state.cash > E.cost('hq', hq.lvl + 1) * 3 && hq.lvl < 6) act({ type: 'upgrade', i: hq.i });
+        E.bindView(state);
+        const up = state.b.filter((b: any) => !b.up && b.lvl && b.t !== 'hq' && (b.t !== 'farm' || state.users > E.cap() * 0.85)).sort((a: any, b: any) => a.lvl - b.lvl)[0];
+        if (up && E.busy() < state.builders && rw > 12 && state.cash > E.cost(up.t, up.lvl + 1) * 4 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
+        E.bindView(state);
+        const need = X.mQual() < 1 ? 'eng' : X.supCov() < 0.7 ? 'sup' : ['rep', 'mkt', 'eng'][Math.floor(R() * 3)];
+        if (E.heads() + state.pend.length < E.seats() && rw > 8 && state.cash > cost * 5) act({ type: 'hire', r: need });
+        E.bindView(state);
+      } else if (style === 'risky') {
+        // growth at any cost: deep discounts, big marketing, build and hire everything
+        if (L.disc < 20 || L.budget < m * 0.3) { act({ type: 'levers', price: 0.9, disc: 20, budget: Math.round(Math.max(m * 0.3, 200000) / 1000) * 1000, mix: L.mix }); E.bindView(state); }
+        for (const t of ['farm', 'sales', 'mkt', 'farm', 'lab', 'cafe', 'shield']) tryBuild(t, 1.3);
+        const up = state.b.filter((b: any) => !b.up && b.lvl).sort((a: any, b: any) => a.lvl - b.lvl)[0];
+        if (up && E.busy() < state.builders && state.cash > E.cost(up.t, up.lvl + 1) * 1.5 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
+        E.bindView(state);
+        if (E.heads() + state.pend.length < E.seats() && state.cash > cost * 2) act({ type: 'hire', r: ['eng', 'rep', 'mkt', 'sup', 'law', 'cfo'][Math.floor(R() * 6)] });
+        E.bindView(state);
+      } else {
+        // lazy: never looks at price or marketing; builds and hires whenever there's cash
+        for (const t of ['shield', 'sales', 'mkt', 'farm', 'lab', 'cafe']) tryBuild(t, 2);
+        const hq = state.b.find((b: any) => b.t === 'hq' && b.i < E.PLOT);
+        if (hq && !hq.up && state.cash > E.cost('hq', hq.lvl + 1) * 1.5 && hq.lvl < 6) act({ type: 'upgrade', i: hq.i });
+        E.bindView(state);
+        const up = state.b.filter((b: any) => !b.up && b.lvl && b.t !== 'hq').sort((a: any, b: any) => a.lvl - b.lvl)[0];
+        if (up && E.busy() < state.builders && state.cash > E.cost(up.t, up.lvl + 1) * 3 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
+        E.bindView(state);
+        if (E.heads() + state.pend.length < E.seats() && state.cash > E.payroll() * 6 + 500000) act({ type: 'hire', r: ['eng', 'rep', 'mkt', 'sup', 'law', 'cfo'][Math.floor(R() * 6)] });
+        E.bindView(state);
       }
-      const hq = state.b.find((b: any) => b.t === 'hq' && b.i < E.PLOT);
-      if (hq && !hq.up && state.cash > E.cost('hq', hq.lvl + 1) * 1.5 && hq.lvl < 6) act({ type: 'upgrade', i: hq.i });
-      E.bindView(state);
-      const up = state.b.filter((b: any) => !b.up && b.lvl && b.t !== 'hq').sort((a: any, b: any) => a.lvl - b.lvl)[0];
-      if (up && state.cash > E.cost(up.t, up.lvl + 1) * 3 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
-      E.bindView(state);
-      if (E.heads() + state.pend.length < E.seats() && state.cash > E.payroll() * 6 + 500000) act({ type: 'hire', r: ['eng', 'rep', 'mkt', 'sup', 'law', 'cfo'][Math.floor(R() * 6)] });
-      E.bindView(state);
       if (state.fr) { for (let k = 0; k < (state.fr?.inv.length || 0); k++) { if (state.fr?.inv[k].st === 'new') act({ type: 'reach', k, on: state.fr.intros > 0 }); } if (state.fr && state.fr.sheets.length && !state.fr.dd) { const best = state.fr.sheets.map((x: any, k: number) => ({ x, k })).sort((a: any, b: any) => (b.x.pre || 0) - (a.x.pre || 0))[0]; if (style === 'risky' && !best.x.countered) act({ type: 'counter', k: best.k, v: 0 }); if (state.fr?.sheets.length) act({ type: 'sign', k: 0 }); } }
       const g = E.GOALS[state.goal];
       if (g && !state.fr && E.mrr() >= g.at && (!g.hq || E.hqL() >= g.hq) && state.clock >= (state.pcd || 0)) { act({ type: 'pitch' }); if (state.pending?.k === 'deck') act({ type: 'deck', i: Math.floor(R() * 3) }); continue; }

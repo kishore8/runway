@@ -25,7 +25,7 @@ test('new buildings: every type can be built, finishes, and moves its stat in th
     // make sure HQ level satisfies any gate
     for (const b of s.b) if (b.t === 'hq' && b.i < E.PLOT) b.lvl = 6;
     E.bindView(s);
-    const before = { mrr: E.mrr(), cap: E.cap(), ops: E.opsCost(), def: E.defense() };
+    const before = { mrr: E.mrr(), users: s.users, cap: E.cap(), ops: E.opsCost(), def: E.defense() };
     const free = [...Array(E.PLOT).keys()].find(i => !s.b.some((b: any) => b.i === i) && E.plotOpen(i))!;
     const r = E.act(s, { type: 'build', i: free, t }, now += 1000);
     s = r.state;
@@ -34,7 +34,8 @@ test('new buildings: every type can be built, finishes, and moves its stat in th
     const nb = s.b.find((b: any) => b.t === t);
     assert.ok(nb && nb.lvl >= 1, t + ' finished building');
     E.bindView(s);
-    if (t === 'ai') assert.ok(E.mrr() > before.mrr * 0.98 && nb.lvl >= 1);
+    // the AI lab raises revenue per customer (customer numbers move with the market)
+    if (t === 'ai') assert.ok(E.mrr() / Math.max(1, s.users) > (before.mrr / Math.max(1, before.users)) * 0.98 && nb.lvl >= 1);
     if (t === 'wh') assert.ok(E.cap() >= before.cap + Math.round(5000 * W('b', 'wh')) - 1, 'warehouse adds capacity, weighted for a software company');
     for (const k of ['cash', 'users', 'hype', 'morale']) assert.ok(Number.isFinite(s[k]), `${t}: ${k}`);
   }

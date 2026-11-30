@@ -11,7 +11,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --import ./tests/setup.ts --test tests/*.test.ts",
-    "test:quick": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings --test tests/parse.test.ts tests/schema.test.ts tests/engine.test.ts tests/books.test.ts tests/finance.test.ts tests/batch.test.ts tests/content.test.ts tests/stories.test.ts tests/advisor.test.ts tests/exit.test.ts tests/pace.test.ts tests/cast.test.ts tests/arcs.test.ts tests/grid.test.ts tests/group.test.ts tests/engagement.test.ts tests/endless.test.ts tests/fuzz.test.ts tests/engine-safety.test.ts tests/refresh.test.ts",
+    "test:quick": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings --test tests/parse.test.ts tests/schema.test.ts tests/engine.test.ts tests/books.test.ts tests/finance.test.ts tests/leagues.test.ts tests/payments.test.ts tests/scenarios.test.ts tests/batch.test.ts tests/content.test.ts tests/stories.test.ts tests/advisor.test.ts tests/exit.test.ts tests/pace.test.ts tests/cast.test.ts tests/arcs.test.ts tests/grid.test.ts tests/group.test.ts tests/engagement.test.ts tests/endless.test.ts tests/fuzz.test.ts tests/engine-safety.test.ts tests/refresh.test.ts",
     "sim": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/sim.ts 90"
   },
   "engines": {
@@ -19,20 +19,23 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
-    "@supabase/ssr": "^0.6.1",
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.49.0",
     "next": "^15.5.29",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
-    "three": "^0.170.0",
-    "zod": "^3.24.0"
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@types/three": "^0.170.0",
+    "@types/three": "^0.187.0",
     "typescript": "^5.7.0"
+  },
+  "overrides": {
+    "postcss": "^8.5.23"
   }
 }

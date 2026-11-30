@@ -21,7 +21,10 @@ test('every month in the books adds up: start + profit + funding - repayments = 
   for (const r of ms) {
     const calc = r.start + r.rev - r.sal - r.ops + r.other - r.tax + r.fund - r.debt;
     assert.ok(Math.abs(calc - r.end) <= 2, `${r.m}: ${calc} vs ${r.end}`);
-    assert.equal(r.net, r.rev - r.sal - r.ops + r.other - r.tax);
+    // profit: buildings and land are spread over 5 years (depreciation), not counted when bought
+    // working capital (customers yet to pay, stock) and unpaid bills move cash but are not profit
+    assert.equal(r.pbt, r.rev - r.sal - r.ops + r.other + (r.capex || 0) - (r.bs || 0) - (r.dep || 0));
+    assert.equal(r.net, r.pbt - r.tax);
   }
 });
 
@@ -46,7 +49,7 @@ test('cutting costs changes costs by what it says', () => {
 
 test('a 20% layoff cuts payroll by about 20%, including the wider team', () => {
   const g = hq(); g.months(3);
-  let s = g.s; E.bindView(s);
+  let s = g.s; s.staff = { ...(s.staff || {}), eng: 6, rep: 4, sup: 3, mkt: 2 }; E.bindView(s);
   const p0 = E.payroll();
   s = T._test.apply(s, { layoff: 20 });
   const p1 = E.payroll();
