@@ -5,7 +5,7 @@ const R = (name: string, what: string, when: string, where: string, docs: string
 
 export const AE: Pack = {
   id: 'ae', name: 'United Arab Emirates', adj: 'Emirati', flag: '🇦🇪', sym: 'AED ', m: 1 / 5.4, intl: true,
-  tv: 'Shark Tank Arabia', festival: 'Eid', start: 'Layoffs hit your whole team. Time to build.',
+  tv: 'The Big Pitch', festival: 'Eid', start: 'Layoffs hit your whole team. Time to build.',
   cities: ['Dubai', 'Abu Dhabi', 'DIFC', 'Dubai Silicon Oasis', 'Sharjah', 'Business Bay', 'Dubai Marina', 'ADGM', 'Masdar City', 'Ras Al Khaimah', 'Yas Island', 'JLT', 'Ajman', 'Al Ain', 'Fujairah', 'Umm Al Quwain'],
   cityp: {
     'Dubai': C('Dubai', 'English and Arabic', 1, 1.2, 1.3, 1.15, 1.4, 6, 'gateway', { upi: .12, saas: .1, skincare: .08 }, 'Dubai SME and the free zones offer licences with full foreign ownership.', 'A global trade hub where almost everyone is from somewhere else.'),
@@ -90,7 +90,7 @@ export const AE: Pack = {
     e_angel: { y: 2023, m: 5, title: 'Corporate tax is introduced', text: 'On 1 June 2023 the UAE introduces a 9% corporate tax on profits above AED 375,000. Founders everywhere are checking their free zone benefits.', c: [{ l: 'Pay an advisor to review your structure (₹60k)', fx: { cash: -60000, morale: 3 }, t: 'You know exactly where you stand.' }, { l: 'Wait and see', fx: { morale: 5 }, t: 'You keep building, and hope the rules stay simple.' }] },
   },
   words: [
-    ['Shark Tank India', 'Shark Tank Arabia'], ['Startup India', 'UAE startup'], ['NSE and BSE', 'DFM and ADX'], ['\\bNSE\\b', 'DFM'], ['\\bBSE\\b', 'ADX'],
+    ['Startup India', 'UAE startup'], ['NSE and BSE', 'DFM and ADX'], ['\\bNSE\\b', 'DFM'], ['\\bBSE\\b', 'ADX'],
     ['GST 2\\.0', 'a VAT change'], ['GSTIN', 'VAT number'], ['\\bGST\\b', 'VAT'], ['Diwali', 'Eid'], ['Aadhaar', 'Emirates ID'], ['\\bPAN\\b', 'tax registration number'],
     ['\\bSEBI\\b', 'the Securities and Commodities Authority'], ['\\bUPI\\b', 'instant payment'], ['\\bMCA\\b', 'the licensing authority'], ['DPIIT', 'Hub71'], ['Pvt Ltd', 'LLC'], ['\\bCA\\b', 'accountant'], ['\\bFEMA\\b', 'foreign-investment'],
     ['\\bEPF\\b', 'gratuity'], ['\\bESI\\b', 'health insurance'], ['\\bMSME\\b', 'SME'], ['\\bRBI\\b', 'the Central Bank'], ['\\bIPL\\b', 'the Pro League'], ['cricket', 'football'], ['kirana', 'grocery shop'],

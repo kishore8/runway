@@ -1,4 +1,5 @@
 import SiteHeader from '@/app/site-header';
+import SiteFooter from '@/app/site-footer';
 import Link from 'next/link';
 import { userClient } from '@/lib/supabase/server';
 import { PACKS, money as pmoney } from '@/lib/engine/countries';
@@ -117,6 +118,7 @@ export default async function Leaderboard() {
         </Link>
       </p>
     </main>
+      <SiteFooter />
       </>
   );
 }

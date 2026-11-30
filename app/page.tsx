@@ -1,4 +1,5 @@
 import SiteHeader from '@/app/site-header';
+import SiteFooter from '@/app/site-footer';
 import Link from 'next/link';
 
 const STOPS = [
@@ -128,11 +129,9 @@ export default function Home() {
         </Link>
       </section>
 
-      <footer className="foot">
-        A game, simplified for play. It is not legal, tax or investment advice: check official sources or a professional before you file anything for real. ·{' '}
-        <Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link>
-      </footer>
+      <p className="muted small">A game, simplified for play. It is not legal, tax or investment advice: check official sources or a professional before you file anything for real.</p>
     </main>
+      <SiteFooter />
       </>
   );
 }

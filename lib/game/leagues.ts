@@ -1,0 +1,69 @@
+import 'server-only';
+import { randomBytes } from 'node:crypto';
+import { adminClient } from '@/lib/supabase/server';
+import { quarterId } from '@/lib/game/endless';
+import { LEAGUE_LIMITS, makeCode, standings, weekOf, msToWeekEnd, type MemberRow } from '@/lib/game/league-rank';
+
+const db = () => adminClient();
+
+export async function myLeagues(userId: string) {
+  const { data: mem, error } = await db().from('league_members').select('league_id').eq('user_id', userId);
+  if (error) throw error;
+  const ids = (mem || []).map((m: any) => m.league_id);
+  if (!ids.length) return { leagues: [], endsIn: msToWeekEnd() };
+  const { data: ls } = await db().from('leagues').select('id,code,name,owner,created_at').in('id', ids).order('created_at');
+  const season = quarterId(), week = weekOf();
+  const leagues = await Promise.all(
+    (ls || []).map(async (l: any) => {
+      const { data: rows } = await db().rpc('league_table', { p_league: l.id, p_season: season, p_week: week });
+      const t = standings((rows || []) as MemberRow[], userId);
+      return { id: l.id, code: l.code, name: l.name, mine: l.owner === userId, members: (rows || []).length, ...t };
+    }),
+  );
+  return { leagues, endsIn: msToWeekEnd() };
+}
+
+export async function createLeague(userId: string, name: string): Promise<{ code?: string; error?: string }> {
+  const { count } = await db().from('leagues').select('id', { count: 'exact', head: true }).eq('owner', userId);
+  if ((count || 0) >= LEAGUE_LIMITS.maxOwned) return { error: `You can run up to ${LEAGUE_LIMITS.maxOwned} leagues.` };
+  const { count: inN } = await db().from('league_members').select('league_id', { count: 'exact', head: true }).eq('user_id', userId);
+  if ((inN || 0) >= LEAGUE_LIMITS.maxLeagues) return { error: `You can be in up to ${LEAGUE_LIMITS.maxLeagues} leagues. Leave one first.` };
+  for (let i = 0; i < 5; i++) {
+    const code = makeCode(randomBytes(6));
+    const { data, error } = await db().from('leagues').insert({ code, name, owner: userId }).select('id').single();
+    if (error) {
+      if (error.code === '23505') continue; // code already taken: try another
+      throw error;
+    }
+    await db().from('league_members').insert({ league_id: data.id, user_id: userId });
+    return { code };
+  }
+  return { error: 'Could not create the league. Try again.' };
+}
+
+const JOIN_MSG: Record<string, string> = {
+  no_league: 'No league has that code. Check it and try again.',
+  full: `That league is full (${LEAGUE_LIMITS.maxMembers} founders).`,
+  too_many: `You can be in up to ${LEAGUE_LIMITS.maxLeagues} leagues. Leave one first.`,
+};
+
+export async function joinLeague(userId: string, code: string): Promise<{ ok?: boolean; already?: boolean; name?: string; error?: string }> {
+  const { data, error } = await db().rpc('join_league', {
+    p_user: userId, p_code: code, p_max_members: LEAGUE_LIMITS.maxMembers, p_max_leagues: LEAGUE_LIMITS.maxLeagues,
+  });
+  if (error) throw error;
+  if (data !== 'ok' && data !== 'already') return { error: JOIN_MSG[data as string] || 'Could not join.' };
+  const { data: l } = await db().from('leagues').select('name').eq('code', code).maybeSingle();
+  return { ok: true, already: data === 'already', name: l?.name };
+}
+
+export async function leaveLeague(userId: string, leagueId: string) {
+  const { error } = await db().rpc('leave_league', { p_user: userId, p_league: leagueId });
+  if (error) throw error;
+}
+
+/** Drops weekly snapshots older than ten weeks (called by the daily clean-up job). */
+export async function pruneWeeks() {
+  const cut = new Date(Date.now() - 70 * 864e5);
+  await db().from('company_week').delete().lt('week', weekOf(cut));
+}

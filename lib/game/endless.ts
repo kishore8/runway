@@ -1,6 +1,7 @@
 import 'server-only';
 import { adminClient } from '@/lib/supabase/server';
 import { levelOf, LEVELS, PERKS, repFor, bindView, defense, empireInfo, type GameState, type GameEvent } from '@/lib/engine/core';
+import { weekOf } from '@/lib/game/league-rank';
 
 /*
  * Endless play: serial-founder reputation, weekly city seasons, live events and raids between players.
@@ -140,6 +141,8 @@ export async function recordCompany(userId: string, gameId: string, state: GameS
       generation: s.gen || 1,
       updated_at: new Date().toISOString(),
     });
+    // First value seen this week = the start line for private leagues (migration 012). Ignored if it already exists.
+    await db().from('company_week').upsert({ game_id: gameId, week: weekOf(), start_value: Math.round(info.value || 0) }, { onConflict: 'game_id,week', ignoreDuplicates: true });
   } catch {
     /* table missing or a transient error: rankings are best effort */
   }

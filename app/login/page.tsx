@@ -1,5 +1,6 @@
 'use client';
 import SiteHeader from '@/app/site-header';
+import SiteFooter from '@/app/site-footer';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { browserClient } from '@/lib/supabase/browser';
@@ -11,6 +12,7 @@ import { browserClient } from '@/lib/supabase/browser';
 export default function Login() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [adult, setAdult] = useState(false);
 
   // explain why the player came back here (cancelled or failed sign-in)
   useEffect(() => {
@@ -20,6 +22,10 @@ export default function Login() {
   }, []);
 
   async function google() {
+    if (!adult) {
+      setMsg('Please confirm you are 18 or older and agree to the terms.');
+      return;
+    }
     setBusy(true);
     setMsg('');
     const redirectTo = `${window.location.origin}/auth/callback`;
@@ -37,7 +43,13 @@ export default function Login() {
       <div className="panel auth">
         <h1>Sign in to play</h1>
         <p className="muted">Your company is saved to your account, so you can continue on any device.</p>
-        <button className="btn g-btn" onClick={google} disabled={busy}>
+        <label className="age-ok">
+          <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+          <span>
+            I am 18 or older and I agree to the <Link href="/terms">terms</Link> and <Link href="/privacy">privacy policy</Link>.
+          </span>
+        </label>
+        <button className="btn g-btn" onClick={google} disabled={busy || !adult} aria-disabled={busy || !adult}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48">
             <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z" />
             <path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z" />
@@ -47,11 +59,9 @@ export default function Login() {
           {busy ? 'Opening Google…' : 'Continue with Google'}
         </button>
         {msg && <p role="status">{msg}</p>}
-        <p className="muted">
-          By signing in you agree to the <Link href="/terms">terms</Link> and <Link href="/privacy">privacy policy</Link>.
-        </p>
       </div>
     </main>
+      <SiteFooter />
       </>
   );
 }

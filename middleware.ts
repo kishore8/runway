@@ -12,7 +12,10 @@ export async function middleware(req: NextRequest) {
     if (to.host !== host) return NextResponse.redirect(to, 308);
   }
   // Block cross-site writes: any POST/PUT/PATCH/DELETE to our API must come from this site.
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && /^\/(api|auth)\//.test(req.nextUrl.pathname)) {
+  // (The Razorpay webhook is sent by Razorpay's servers, not a browser, so it has no Origin; it is
+  // authenticated by its HMAC signature instead.)
+  const serverToServer = req.method === 'POST' && req.nextUrl.pathname === '/api/payments/webhook';
+  if (!serverToServer && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && /^\/(api|auth)\//.test(req.nextUrl.pathname)) {
     const o = req.headers.get('origin');
     const site = process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL).origin : null;
     if (!o || (o !== req.nextUrl.origin && o !== site)) return NextResponse.json({ error: 'bad origin' }, { status: 403 });
