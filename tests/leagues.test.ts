@@ -60,3 +60,18 @@ test('database numbers as strings are handled (bigint columns)', () => {
   assert.equal(t.week[0].week, 0.5);
   assert.equal(t.season[0].value, 1500);
 });
+
+test('league seasons are four weeks, start on a Monday, and rank by growth since the season began', async () => {
+  const { seasonStartOf, msToSeasonEnd, standings } = await import('../lib/game/league-rank.ts');
+  const d = new Date(Date.UTC(2026, 11, 2, 12));
+  const st = seasonStartOf(d);
+  assert.equal(new Date(st + 'T00:00:00Z').getUTCDay(), 1, 'Monday');
+  const end = msToSeasonEnd(d);
+  assert.ok(end > 0 && end <= 28 * 864e5);
+  assert.equal(seasonStartOf(new Date(d.getTime() + end - 1000)), st, 'same season until the end');
+  assert.notEqual(seasonStartOf(new Date(d.getTime() + end + 1000)), st, 'then a new one');
+  const row = (id: string, value: number, ss: number | null, pss: number | null) => ({ user_id: id, display_name: id, company: id, country: 'in', city: 'Pune', sector: 'saas', value, week_start: value, prev_start: null, season_start: ss, prev_season_start: pss, joined_at: '2026-01-01' });
+  const t = standings([row('big', 1000, 900, 800), row('small', 100, 50, 60)], 'big');
+  assert.equal(t.season[0].name, 'small', 'doubling beats +11%');
+  assert.equal(t.lastSeasonWinner?.name, 'big', 'last season: 800→900 beats 60→50');
+});

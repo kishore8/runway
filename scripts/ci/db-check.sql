@@ -46,6 +46,8 @@ begin
   r := public.join_league('00000000-0000-0000-0000-00000000000c', 'ZZZZZZ', 50, 10); if r <> 'no_league' then raise exception 'no_league: %', r; end if;
   select count(*) into n from public.league_table('11111111-1111-1111-1111-111111111111', '2026-Q4', '2026-11-30');
   if n <> 2 then raise exception 'league_table rows: %', n; end if;
+  select count(*) into n from public.league_table_v2('11111111-1111-1111-1111-111111111111', '2026-Q4', '2026-11-30', '2026-11-23');
+  if n <> 2 then raise exception 'league_table_v2 rows: %', n; end if;
   -- Asha's company: value 1,500 now, 1,000 at the start of this week, 800 at the start of last week.
   insert into public.games (id, user_id, state, company, sector, city) values ('22222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-00000000000a', '{}', 'Asha Co', 'saas', 'Pune');
   insert into public.company_ranks (game_id, user_id, season, display_name, company, city, sector, value) values ('22222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-00000000000a', '2026-Q4', 'Asha', 'Asha Co', 'Pune', 'saas', 1500);

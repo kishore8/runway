@@ -2,7 +2,7 @@ import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { adminClient } from '@/lib/supabase/server';
 import { quarterId } from '@/lib/game/endless';
-import { LEAGUE_LIMITS, makeCode, standings, weekOf, msToWeekEnd, type MemberRow } from '@/lib/game/league-rank';
+import { LEAGUE_LIMITS, makeCode, standings, weekOf, msToWeekEnd, seasonStartOf, msToSeasonEnd, type MemberRow } from '@/lib/game/league-rank';
 
 const db = () => adminClient();
 
@@ -10,17 +10,19 @@ export async function myLeagues(userId: string) {
   const { data: mem, error } = await db().from('league_members').select('league_id').eq('user_id', userId);
   if (error) throw error;
   const ids = (mem || []).map((m: any) => m.league_id);
-  if (!ids.length) return { leagues: [], endsIn: msToWeekEnd() };
+  if (!ids.length) return { leagues: [], endsIn: msToWeekEnd(), seasonEndsIn: msToSeasonEnd() };
   const { data: ls } = await db().from('leagues').select('id,code,name,owner,created_at').in('id', ids).order('created_at');
   const season = quarterId(), week = weekOf();
   const leagues = await Promise.all(
     (ls || []).map(async (l: any) => {
-      const { data: rows } = await db().rpc('league_table', { p_league: l.id, p_season: season, p_week: week });
+      // four-week seasons (migration 017); falls back to the weekly-only table before it runs
+      let { data: rows, error: e2 } = await db().rpc('league_table_v2', { p_league: l.id, p_season: season, p_week: week, p_season_start: seasonStartOf() });
+      if (e2) ({ data: rows } = await db().rpc('league_table', { p_league: l.id, p_season: season, p_week: week }));
       const t = standings((rows || []) as MemberRow[], userId);
       return { id: l.id, code: l.code, name: l.name, mine: l.owner === userId, members: (rows || []).length, ...t };
     }),
   );
-  return { leagues, endsIn: msToWeekEnd() };
+  return { leagues, endsIn: msToWeekEnd(), seasonEndsIn: msToSeasonEnd() };
 }
 
 export async function createLeague(userId: string, name: string): Promise<{ code?: string; error?: string }> {

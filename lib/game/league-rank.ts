@@ -32,6 +32,20 @@ export function msToWeekEnd(d = new Date()): number {
   return start + 7 * 864e5 - d.getTime();
 }
 
+/** League seasons are four weeks long, counted from Monday 5 January 2026 (UTC). */
+const SEASON_EPOCH = Date.UTC(2026, 0, 5);
+const SEASON_MS = 28 * 864e5;
+/** Monday (UTC) when the current four-week season started, as YYYY-MM-DD. */
+export function seasonStartOf(d = new Date()): string {
+  const wk = new Date(weekOf(d) + 'T00:00:00Z').getTime();
+  const n = Math.floor((wk - SEASON_EPOCH) / SEASON_MS);
+  return new Date(SEASON_EPOCH + n * SEASON_MS).toISOString().slice(0, 10);
+}
+/** Milliseconds until the current season ends. */
+export function msToSeasonEnd(d = new Date()): number {
+  return new Date(seasonStartOf(d) + 'T00:00:00Z').getTime() + SEASON_MS - d.getTime();
+}
+
 export interface MemberRow {
   user_id: string;
   display_name: string;
@@ -42,6 +56,8 @@ export interface MemberRow {
   value: number | string | null;
   week_start: number | string | null;
   prev_start: number | string | null;
+  season_start?: number | string | null;
+  prev_season_start?: number | string | null;
   joined_at: string;
 }
 
@@ -55,6 +71,8 @@ export interface Standing {
   value: number | null;
   /** Growth since Monday as a fraction (0.12 = +12%), null if there's nothing to compare. */
   week: number | null;
+  /** Growth since this four-week season started. */
+  seasonGrowth: number | null;
 }
 
 const num = (v: number | string | null | undefined) => (v === null || v === undefined || v === '' ? null : Number(v));
@@ -66,23 +84,29 @@ function growth(from: number | null, to: number | null): number | null {
 
 export function standings(rows: MemberRow[], meId: string) {
   const list: (Standing & { last: number | null; joined: string })[] = rows.map((r) => {
-    const value = num(r.value), ws = num(r.week_start), ps = num(r.prev_start);
+    const value = num(r.value), ws = num(r.week_start), ps = num(r.prev_start), ss = num(r.season_start), pss = num(r.prev_season_start);
     // No row for this week means the company hasn't changed since Monday.
     const week = value === null ? null : ws === null ? 0 : growth(ws, value);
     // Last week ended where this week started (or at today's value if they haven't played since).
     const last = growth(ps, ws ?? value);
-    return { me: r.user_id === meId, name: r.display_name, company: r.company, country: r.country, city: r.city, value, week, last, joined: r.joined_at };
+    const seasonGrowth = value === null ? null : ss === null ? 0 : growth(ss, value);
+    // last season ran from its first snapshot to where this season started
+    const lastSeason = growth(pss, ss ?? value);
+    return { me: r.user_id === meId, name: r.display_name, company: r.company, country: r.country, city: r.city, value, week, seasonGrowth, last, lastSeason, joined: r.joined_at };
   });
 
   const byWeek = [...list].sort((a, b) =>
     (b.week ?? -Infinity) - (a.week ?? -Infinity) || (b.value ?? -1) - (a.value ?? -1) || a.joined.localeCompare(b.joined));
-  const bySeason = [...list].sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || a.joined.localeCompare(b.joined));
+  const bySeason = [...list].sort((a, b) =>
+    (b.seasonGrowth ?? -Infinity) - (a.seasonGrowth ?? -Infinity) || (b.value ?? -1) - (a.value ?? -1) || a.joined.localeCompare(b.joined));
+  const seasonBest = list.filter((x) => x.lastSeason !== null).sort((a, b) => (b.lastSeason as number) - (a.lastSeason as number))[0];
   const lastBest = list.filter((x) => x.last !== null).sort((a, b) => (b.last as number) - (a.last as number))[0];
 
-  const strip = ({ last, joined, ...s }: (typeof list)[number]): Standing => s;
+  const strip = ({ last, lastSeason, joined, ...s }: (typeof list)[number]): Standing => s;
   return {
     week: byWeek.map(strip),
     season: bySeason.map(strip),
     lastWinner: lastBest && (lastBest.last as number) > 0 ? { name: lastBest.name, company: lastBest.company, growth: lastBest.last as number } : null,
+    lastSeasonWinner: seasonBest && (seasonBest.lastSeason as number) > 0 ? { name: seasonBest.name, company: seasonBest.company, growth: seasonBest.lastSeason as number } : null,
   };
 }
