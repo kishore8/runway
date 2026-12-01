@@ -10,6 +10,8 @@ test('timed crises: every city, random choices and timeouts never corrupt the st
     for (const sector of ['qcom', 'food', 'saas', 'upi']) {
       let now = T0;
       let { state } = E.newGame({ name: 'T', co: 'T', city, sector, year: 2026, seed: 11, now, demo: true } as any);
+      // this test is about crisis timers, not survival: keep the company solvent
+      delete (state as any).clim;
       for (let i = 0; i < 160; i++) {
         now += 25_000;
         const r = E.advance(state, now);
