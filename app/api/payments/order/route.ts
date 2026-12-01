@@ -19,6 +19,7 @@ const Body = z.object({ sku: z.string().max(20) });
 export async function POST(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
+  if ((user as any).is_anonymous) return NextResponse.json({ error: 'Save your company to your Google account before buying gems.' }, { status: 403 });
   if (await limited('pay:' + user.id, 5, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   if (!CONFIG.paymentsEnabled || !razorpayReady()) return NextResponse.json({ error: 'Gem packs are coming soon.', packs: PACKS }, { status: 503 });
   const b = Body.safeParse(await req.json().catch(() => null));

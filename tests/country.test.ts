@@ -24,7 +24,8 @@ for (const id of Object.keys(E.PACKS)) {
     const P = E.PACKS[id];
     const res: any[] = [];
     ['qcom', 'saas', 'food', 'coffee'].forEach((sec, i) => res.push(play(40 + i, (['diligent', 'risky', 'lazy', 'diligent'] as const)[i], sec, P.cities[i % 6], i % 2 ? 2019 : 2026, id, sink)));
-    for (const r of res) assert.ok(r.end !== 'STUCK' && r.end !== 'timeout', `${id} ${r.sector}: ${r.end} ${r.stuckAt}`);
+    // 'timeout' on campus is a company still running when the bot runs out of steps (it survived but never exited): fine
+    for (const r of res) assert.ok(r.end !== 'STUCK' && !(r.end === 'timeout' && r.state.phase !== 'hq'), `${id} ${r.sector}: ${r.end} ${r.stuckAt}`);
     assert.ok(seen.length > 500, 'collected text');
     assert.deepEqual(leaks(seen, id), []);
   });

@@ -21,6 +21,23 @@ export default function Login() {
     else if (e === 'link') setMsg('Sign-in did not finish. Please try again.');
   }, []);
 
+  // Guest play (Supabase anonymous sign-in): try the game first, save it to Google later.
+  async function guest() {
+    if (!adult) {
+      setMsg('Please confirm you are 18 or older and agree to the terms.');
+      return;
+    }
+    setBusy(true);
+    setMsg('');
+    const { error } = await browserClient().auth.signInAnonymously();
+    if (error) {
+      setBusy(false);
+      setMsg(/disabled|not enabled|anonymous/i.test(error.message) ? 'Guest play is not switched on yet. Please continue with Google.' : 'Could not start a guest game. Please try again.');
+      return;
+    }
+    window.location.href = '/play';
+  }
+
   async function google() {
     if (!adult) {
       setMsg('Please confirm you are 18 or older and agree to the terms.');
@@ -41,7 +58,7 @@ export default function Login() {
       <SiteHeader />
       <main className="site">
       <div className="panel auth">
-        <h1>Sign in to play</h1>
+        <h1>Start playing</h1>
         <p className="muted">Your company is saved to your account, so you can continue on any device.</p>
         <label className="age-ok">
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
@@ -58,6 +75,10 @@ export default function Login() {
           </svg>
           {busy ? 'Opening Google…' : 'Continue with Google'}
         </button>
+        <button className="btn alt guest-btn" onClick={guest} disabled={busy || !adult} aria-disabled={busy || !adult}>
+          Play as a guest first
+        </button>
+        <p className="muted guest-note">No account needed. Save your company to Google whenever you like; guest games that are never saved are deleted after 30 days without play.</p>
         {msg && <p role="status">{msg}</p>}
       </div>
     </main>

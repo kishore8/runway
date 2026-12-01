@@ -22,7 +22,7 @@ export default function Privacy() {
 
         <h2>What we collect</h2>
         <ul>
-          <li><b>Account:</b> your email address and Google account ID when you sign in with Google. We never see your Google password.</li>
+          <li><b>Account:</b> your email address and Google account ID when you sign in with Google. We never see your Google password. If you play as a guest, we only have a random account ID until you save your game to Google; guest accounts that are never saved are deleted after 30 days without play.</li>
           <li><b>Game data:</b> the founder name and company name you choose, your game progress, scores, leagues you join, and the moves and questions you type into the game.</li>
           <li><b>Purchases:</b> which gem pack you bought, the amount, the date and Razorpay&apos;s order and payment IDs. Your card, UPI or bank details go to Razorpay, not to us.</li>
           <li><b>Technical data:</b> your IP address (used briefly to stop abuse), browser type, and error reports when something breaks. When you open the site we also count the visit with your device type (phone, tablet or computer) and screen width, using a random ID that only lasts until you close the tab, to see where new players get stuck. We do not use this to track you across visits, and we delete it with your account.</li>

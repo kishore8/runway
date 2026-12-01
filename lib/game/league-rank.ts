@@ -83,7 +83,7 @@ function growth(from: number | null, to: number | null): number | null {
 }
 
 export function standings(rows: MemberRow[], meId: string) {
-  const list: (Standing & { last: number | null; joined: string })[] = rows.map((r) => {
+  const list: (Standing & { last: number | null; lastSeason: number | null; joined: string })[] = rows.map((r) => {
     const value = num(r.value), ws = num(r.week_start), ps = num(r.prev_start), ss = num(r.season_start), pss = num(r.prev_season_start);
     // No row for this week means the company hasn't changed since Monday.
     const week = value === null ? null : ws === null ? 0 : growth(ws, value);

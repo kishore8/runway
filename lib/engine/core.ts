@@ -1784,7 +1784,7 @@ const climDm=()=>clim().dm*(S.clim?S.clim.tw:1);
 /* Choices that come back later (consequences.ts), and rare surprises. Only for new games (S.clim). */
 function laterAdd(c,won){const L=c&&LATER[c.l];if(!L||!S.clim||S.phase==='over'||(L.win&&!won))return;if(rng()>=L.p)return;
  (S.later=S.later||[]).push({k:c.l,at:(S.mi||0)+L.in[0]+rnd(L.in[1]-L.in[0]+1)});if(S.later.length>12)S.later.shift()}
-function laterStep(){if(!S.clim||S.phase==='over')return;inboxStep();peopleStep();const due=(S.later||[]).findIndex(x=>x.at<=(S.mi||0));
+function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();peopleStep();const due=(S.later||[]).findIndex(x=>x.at<=(S.mi||0));
  if(due>=0){const x=S.later.splice(due,1)[0],L=LATER[x.k];if(L){const fx=L.fx(arr());ap(fx,L.title);log(`${L.title}: ${L.text}`,fx.cash<0||fx.hype<0||fx.usersPct<0?'bad':'good');inboxAdd({title:'It came back: '+L.title,text:L.text,from:'Your CFO',fx,applied:1})}}
  if(S.phase==='hq'&&S.rare&&!S.rare.done&&(S.mi||0)>=S.rare.at){const R=RARE.find(r=>r.k===S.rare.k);S.rare.done=1;if(R){const e=R.make(arr());inboxAdd({...e,from:'Breaking',rare:1,exp:(S.mi||0)+2});log(`Something rare: ${e.title}.`,'good')}}}
 /* ---------- inbox and people ----------

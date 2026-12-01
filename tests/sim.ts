@@ -40,7 +40,9 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         // the action's own result must match: buildings, hires waiting, prices and budget, the team
         // (cash and story events can differ because the server also runs random events; its answer replaces the guess)
         const shape = (x: any) => JSON.stringify([(x.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]).sort(), (x.pend || []).map((p: any) => p.r).sort(), x.lev, x.staff, x.regs && Object.keys(x.regs).sort()]);
-        if (shape(g) !== shape(v) && !(v.phase !== state.phase)) report('guess differs', `${a.type}: the guess and the server disagree on ${['buildings', 'hires', 'pricing', 'team', 'filings'].filter((_, k) => JSON.parse(shape(g))[k] + '' !== JSON.parse(shape(v))[k] + '').join(', ')}`);
+        // people leaving (inbox, months closing) is server-only randomness: the server's answer replaces the guess
+        const peopleMoved = JSON.stringify((g.ppl || []).map((p: any) => p.id)) !== JSON.stringify((v.ppl || []).map((p: any) => p.id));
+        if (shape(g) !== shape(v) && !(v.phase !== state.phase) && !peopleMoved) report('guess differs', `${a.type}: the guess and the server disagree on ${['buildings', 'hires', 'pricing', 'team', 'filings'].filter((_, k) => JSON.parse(shape(g))[k] + '' !== JSON.parse(shape(v))[k] + '').join(', ')}`);
         if (a.type === 'dismiss' && g.pending && JSON.stringify(g.pending) === JSON.stringify(state.pending) && JSON.stringify(v.pending) !== JSON.stringify(state.pending)) report('guess differs', `closing ${state.pending.k} left it open in the guess, but the server closed it`);
       }
     }
