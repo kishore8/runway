@@ -52,7 +52,7 @@ export async function POST(req: Request) {
   const cityIdx = CITIES.indexOf(body.data.city);
   const f = await founder(user.id);
   if (cityIdx >= 6 && f.level < 3) return NextResponse.json({ error: 'reach founder level 3 to start in this city' }, { status: 400 });
-  let { state, events } = newGame({ ...body.data, country, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, pace: gamePace() });
+  let { state, events } = newGame({ ...body.data, country, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, pace: gamePace(), daily: process.env.GAME_DAILY !== 'off' && !body.data.demo });
   const row = await createGame(user.id, state);
   const streak = await touchDaily(user.id);
   if (streak) {
