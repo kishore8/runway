@@ -24,7 +24,7 @@ function withRevenue(country = 'us') {
     state = E.act(state, { type: 'next' }, now).state;
     if (state.phase !== 'garage') break;
     E.bindView(state);
-    if (E.mrr() > 0 && m > 3) break;
+    if (E.mrr() > 0 && E.sellOpen()) break;
   }
   return { state, now };
 }
@@ -80,4 +80,20 @@ test('CFO fixes go through the levers action', () => {
   assert.ok(E.runwayM() > 0);
   const L = E.exitLeverage();
   assert.ok(L >= 0.05 && L <= 0.85);
+});
+
+test('a young company in the garage cannot be sold unless cash is running out', () => {
+  let { state } = E.newGame({ name: 'A', co: 'TooSoon', city: 'Pune', sector: 'saas', year: 2026, seed: 5, now: T0, country: 'in' } as any);
+  let now = T0;
+  for (let m = 0; m < 3; m++) { now += 5000; state = oneMonth(state, now); state = E.act(state, { type: 'next' }, now).state; }
+  if (state.pending) state = E.act(state, { type: 'dismiss' }, now).state;
+  E.bindView(state);
+  assert.equal(state.phase, 'garage');
+  assert.ok(state.month < E.SELL_FROM);
+  if (E.runwayM() >= 6) {
+    assert.equal(E.sellOpen(), false);
+    const r = E.act(state, { type: 'exitOpen' }, now + 10);
+    assert.ok(!r.state.pending || r.state.pending.k !== 'exit', 'no offers this early');
+    assert.ok(!r.state.exit || !r.state.exit.offers.length);
+  }
 });

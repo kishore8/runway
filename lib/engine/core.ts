@@ -581,7 +581,7 @@ function closeMonth(rev,sal,ops){ledFlush();const debtPaid=payLoans(rev)||0;if(r
   fy.tax=tax;fy.closed=1;rec.tax=tax;
   if(tax>0){const paid=S.phase==='hq'?Math.min(tax,Math.max(0,Math.round(S.cash))):tax;rec.tax=paid;if(paid)S.cash-=OUT(paid,'tax',`Income tax for ${rec.fy}`);if(tax>paid)S.ap=(S.ap||0)+tax-paid;log(`${rec.fy} closed: income tax of ${money(tax)} on ${money(tx)} of taxable profit${paid<tax?`. You could only pay ${money(paid)}; the rest is owed`:' paid'}.`,'bad');toast(`${rec.fy} closed: income tax ${money(tax)}`)}
   else log(`${rec.fy} closed with no income tax due. Losses carried forward: ${money(f.loss)}.`)}
- rec.net=rec.pbt-rec.tax;rec.end=Math.round(S.cash);f.months.push(rec);if(f.months.length>36)f.months.shift();try{const x=explainMonth();if(x&&x.dNet!=null&&x.lines.length&&Math.abs(x.dNet)>=1000){const t=x.lines[0];log(`${rec.m}: net ${x.net<0?'loss':'profit'} ${money(Math.abs(x.net))}, ${x.dNet>=0?'up':'down'} ${money(Math.abs(x.dNet))} on last month. Biggest reason: ${t.t.charAt(0).toLowerCase()+t.t.slice(1)} (${t.v>0?'+':''}${money(t.v)}).`,x.dNet>=0?'good':'')}}catch(e){}{const seen=(S.flags.mo=S.flags.mo||{}),burn=-(rec.rev-rec.sal-rec.ops+(rec.other||0)),run=burn>0?S.cash/burn:null;const m=MOMENTS.find(x=>!seen[x.id]&&(()=>{try{return x.when(S,rec,run)}catch(e){return false}})());if(m){seen[m.id]=1;(S.sceneQ=S.sceneQ||[]).push({k:'scene',title:m.title,lines:m.lines(S)})}}c.rev=c.sal=c.ops=c.raised=c.mk=0;c.sale=0;c.units=0;c.start=S.cash;ledInit().cur={};if(rec.net>0)S.profitable=1}
+ rec.net=rec.pbt-rec.tax;rec.end=Math.round(S.cash);f.months.push(rec);if(f.months.length>36)f.months.shift();try{const x=explainMonth();if(x&&x.dNet!=null&&x.lines.length&&Math.abs(x.dNet)>=1000){const t=x.lines[0];log(`${rec.m}: net ${x.net<0?'loss':'profit'} ${money(Math.abs(x.net))}, ${x.dNet>=0?'up':'down'} ${money(Math.abs(x.dNet))} on last month. Biggest reason: ${t.t.charAt(0).toLowerCase()+t.t.slice(1)} (${t.v>0?'+':''}${money(t.v)}).`,x.dNet>=0?'good':'')}}catch(e){}{const seen=(S.flags.mo=S.flags.mo||{}),burn=-(rec.rev-rec.sal-rec.ops+(rec.other||0)),run=burn>0?S.cash/burn:null;const m=MOMENTS.find(x=>!seen[x.id]&&(()=>{try{return x.when(S,rec,run)}catch(e){return false}})());if(m){seen[m.id]=1;const sc={k:'scene',title:m.title,lines:m.lines(S)};/* in the garage, small moments arrive as messages on the next card instead of a pop-up */if(S.phase==='garage'&&m.id!=='cashscare')(S.notes=S.notes||[]).push({title:sc.title,lines:sc.lines});else (S.sceneQ=S.sceneQ||[]).push(sc)}}c.rev=c.sal=c.ops=c.raised=c.mk=0;c.sale=0;c.units=0;c.start=S.cash;ledInit().cur={};if(rec.net>0)S.profitable=1}
 /* ---------- why the numbers changed ----------
    Compares the last two closed months and breaks the change in net profit into its parts:
    units sold, price, other revenue, salaries, marketing, building running costs, other running costs,
@@ -645,7 +645,7 @@ function resolveMonth(){const i=sec();
  if(isDue(RG('se'))&&rng()<.2)fine(25000,'A labour inspector fined you for not registering under the Shops and Establishments Act.');
  S.fin.cur.mk=lev().budget;closeMonth(rev,salG(),opsG()+cg+lev().budget);
  return{nu,churn,rev,bn,pen}}
-function choose(i){const card=cardById(S.card);if(!card)return;const ch=card.c[i];if(ch.need&&!done(ch.need))return toast(`First complete: ${RG(ch.need).name}`);let r=pick(ch);
+function choose(i){const card=cardById(S.card);if(!card)return;const ch=card.c[i];if(ch.need&&!done(ch.need))return toast(`First complete: ${RG(ch.need).name}`);S.notes=[];let r=pick(ch);
  if(card.id==='copycat'&&done('tm'))r={...r,fx:{...r.fx,hype:(r.fx.hype||0)+5},t:r.t+' Your trademark filing also let you send them a legal notice over their look-alike name.'};
  if(card.covid)r=covidFx(r);{const f2=r.flag||ch.flag;if(f2)setFlags(f2)}finishMonth(card,ch.l,r)}
 function finishMonth(card,pickL,r){ap(r.fx||{},card.title);const rep=resolveMonth();S.out={t:r.t,luck:r.luck||'',fx:r.fx||{},rep,pick:pickL,learn:card.learn||''};
@@ -715,7 +715,11 @@ const netBurn=()=>(S.phase==='hq'?payroll()+opsCost():burn())-mrr();
 const runwayM=()=>{const b=netBurn();return b>0?Math.max(0,S.cash/b):99};
 function exitLeverage(){const live=(S.exit&&S.exit.offers||[]).filter(o=>o.st==='open'||o.st==='raised').length;
  return FIN.exitLeverage({runwayMonths:runwayM(),momentum:mom(),liveOffers:live,hype:S.hype})}
+/** Buyers look at companies with a track record: on campus, from month 12, or earlier only when cash is running out. */
+const SELL_FROM=12;
+function sellOpen(){if(!S||S.listed||(S.phase!=='garage'&&S.phase!=='hq'))return false;return S.phase==='hq'||(S.month||1)>=SELL_FROM||runwayM()<6}
 function exitOpen(){if(S.phase!=='garage'&&S.phase!=='hq')return 'not now';if(S.listed)return no('Listed companies are sold through a takeover offer. Use the Empire screen.');
+ if(!sellOpen())return no(`Buyers want a track record first. You can explore a sale from month ${SELL_FROM}, or sooner if cash runs low.`);
  if(S.exit&&S.exit.offers.some(o=>o.st==='open'||o.st==='raised')&&S.mi-S.exit.at<3){M={k:'exit'};return}
  if(S.exit)S.exit.offers.forEach(x=>{if(x.st==='open'||x.st==='raised')x.st='expired'});
  if(S.exit&&S.mi-S.exit.at<6)return no(`Bankers need time. Try again in ${6-(S.mi-S.exit.at)} months.`);
@@ -2032,7 +2036,7 @@ export function bindView(state:GameState){applyPack(state.country||'in');S=state
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
 export {explainMonth,CATN,mQual,mVal,mShare,supCov,mDist,rivalS,ARCH};
-export {prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,netBurn};
+export {prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,netBurn,sellOpen,SELL_FROM};
 export {groupInfo,empireInfo,founderAge,succOpts,ladder,goalInfo,blockKind,HQI,CEN,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,payout,capInit,LEVELS,PERKS,levelOf,repFor,mcapNow,PUB,PLOT,GW,cityOf,plotRC,ringOf,parcelOf,plotOpen,parcels,landOwned,landCost,baseR,hqOf,cityL,branchL,crowd,playStyle,SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,

@@ -676,6 +676,8 @@ function hudHTML(){const ph=S.phase;
  if(ph==='intro')return `<div class="in-notif" role="note"><span class="in-lock" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></span><div><b>Badge access revoked</b><span>Monday, 9:17 am. Six years, gone in one video call.</span></div><time>now</time></div>`;
  if(ph==='over')return '';
  const chp=chapter(),vc=ph==='hq'?vcity():S.city,vp=CITYP[vc]||{};const gi=ph==='hq'?goalInfo(S):null,gpill=gi?`<span class="pill ${gi.done?'good':''}" title="Goal of the month: reward ${esc(money(gi.rw))}">🎯 ${esc(gi.text)} · ${gi.done?'done':Math.round(gi.p*100)+'%'}</span>`:'';return `${cityBadge()}${gpill}${chp?`<span class="pill gold">Ch ${(S.ch||0)+1}: ${esc(castText(chp.goal))}</span>`:''}<span class="pill">${esc(vc)}${vp.st?', '+esc(vp.st):''}${ph==='hq'?(vc===S.city?' · HQ':' · branch'):''}</span><span class="pill">${esc(today())}</span><span class="pill">Founded ${esc(dstr(0))}</span>${ph==='hq'?`<span class="pill">Trophies ${S.trophies}</span>`:''}`}
+/** Small moments (first revenue, payday...) shown as messages above the month's decision, not as pop-ups. */
+function notesHTML(){const n=(S.notes||[]).slice(-2);if(!n.length)return '';return `<div class="notes">${n.map(x=>`<div class="note"><span class="muted">${esc(x.title)}</span>${(x.lines||[]).map(([w,t])=>`<p><b>${esc(w==='you'?(S.name||'You'):castName(S,w))}:</b> ${esc(t)}</p>`).join('')}</div>`).join('')}</div>`}
 function cardPanel(){const o=S.out;
  if(S.card==='ai_wait')return `<div class="panel"><span class="tag pend">The game master is writing</span><h2 style="margin-top:6px">Something is brewing…</h2><p class="muted">This month's event is being written from your company's situation, your city and your past decisions.</p><div class="dots"><i></i><i></i><i></i></div></div>`;
  if(S.mv)return `<div class="panel"><span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(S.mv)}"</p><div class="dots"><i></i><i></i><i></i></div></div>`;
@@ -686,7 +688,7 @@ function cardPanel(){const o=S.out;
    ${S.cash<0?'<p class="red">You are out of money.</p>':S.morale<=0?'<p class="red">You have nothing left in the tank.</p>':''}
    ${(()=>{const gl=(S.gateAt||0)-now();if(gl>0&&S.cash>=0&&S.morale>0)return `<div class="gate"><div><span class="muted">Next month opens in</span><b class="gate-t" data-at="${S.gateAt}">${fmtLeft(gl)}</b></div>${adsOn()&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad to skip</button>`:''}</div><p class="muted gate-note">Founders don't get through a month in a minute. Come back soon, or check your Finances and Playbook meanwhile.</p>`;return `<button class="btn" data-act="next">${S.cash<0||S.morale<=0?'See what happened':mrr()>=GOALS[0].at&&!unlockNeeds().length?'Unlock your campus':'Next month'}</button>`})()}</div>`;
  const card=cardById(S.card);if(!card)return '';
- return `<div class="panel"><span class="muted">${esc(today())} · ${esc(S.co)}, ${esc(S.city)}</span>${card.live?' <span class="tag live">Live this week</span>':card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}${card.live&&card.headline?`<p class="muted">In the news: ${esc(card.headline)}</p>`:''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p style="font-size:17px">${esc(card.text)}</p>
+ return `<div class="panel"><span class="muted">${esc(today())} · ${esc(S.co)}, ${esc(S.city)}</span>${card.live?' <span class="tag live">Live this week</span>':card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}${card.live&&card.headline?`<p class="muted">In the news: ${esc(card.headline)}</p>`:''}${notesHTML()}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p style="font-size:17px">${esc(card.text)}</p>
   <div class="choices">${card.c.map((c,i)=>{const lock=c.need&&!done(c.need),first=card.c.findIndex(x=>!(x.need&&!done(x.need)));return lock?`<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`:`<button class="btn ${i===first?'':'alt'}" data-act="choose" data-v="${i}">${esc(c.l)}${lock?'':c.odds?`<small>Risky: about ${Math.round(c.odds*100)}% chance it works</small>`:''}</button>`}).join('')}</div>
   ${(aiAvailable&&S.aiOn)?wildcardBox('mv','move','e.g. Partner with a college fest for free sampling'):''}</div>`}
 function wildcardBox(id,act,ph){const n=wcLeft();
@@ -879,7 +881,7 @@ function features(){const ph=S.phase,hq=ph==='hq',live=ph==='garage'||ph==='hq',
   ['Money and ownership',[
    {id:'raise',n:'Raise money',d:'Pitch investors for your next round from the side panel.',act:S.fr?'raise':'guideGo',v:'side',ok:hq,lock:campus},
    {id:'cap',n:'Cap table',d:'Who owns how much of your company.',act:'captable',ok:hq,lock:campus},
-   {id:'exit',n:'Sell the company',d:'See what buyers would pay, then negotiate or walk away.',act:'exitOpen',ok:live&&rev&&!S.listed,lock:S.listed?'Listed companies are sold through a takeover offer.':'Opens once you have revenue.'}]],
+   {id:'exit',n:'Sell the company',d:'See what buyers would pay, then negotiate or walk away.',act:'exitOpen',ok:live&&rev&&E.sellOpen(),lock:S.listed?'Listed companies are sold through a takeover offer.':!rev?'Opens once you have revenue.':`Buyers want a track record. Opens in month ${E.SELL_FROM}, or sooner if cash runs low.`}]],
   ['Grow',[
    {id:'city',n:'New city',d:'Open in another city with its own costs and customers.',act:'cityMenu',ok:hq,lock:campus},
    {id:'rival',n:'Take on a rival',d:'Raid a rival company to win their customers.',act:'attackMenu',ok:hq,lock:campus},
@@ -903,8 +905,8 @@ function featToast(){const nw=featNew();if(!nw.length)return;const key=nw.map(f=
 
 /* a nudge in the month report when cash is getting short or growth has stalled */
 function nudgeHTML(){if(S.cash<0||S.morale<=0||S.listed)return '';const rw=E.runwayM(),mo=mom()||0,m=mrr();
- if(rw<6)return `<div class="story warn"><b>${rw<3?'Under 3 months of cash left':'About '+Math.round(rw)+' months of cash left'}</b><p>Your CFO has suggestions in Finances: cut spending, change prices, raise money, or see what a buyer would pay.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${m>0?'<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>':''}</div></div>`;
- if(rw<12&&m>0&&mo<.01&&(S.mi||0)>6)return `<div class="story"><b>Growth has stalled</b><p>Your CFO has ideas in Finances. If it doesn't turn around, selling while you still have cash gets a better price.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button><button class="btn alt sm" data-act="exitOpen">Explore a sale</button></div></div>`;
+ if(rw<6)return `<div class="story warn"><b>${rw<3?'Under 3 months of cash left':'About '+Math.round(rw)+' months of cash left'}</b><p>Your CFO has suggestions in Finances: cut spending, change prices, raise money, or see what a buyer would pay.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${m>0&&E.sellOpen()?'<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>':''}</div></div>`;
+ if(rw<12&&m>0&&mo<.01&&(S.mi||0)>6)return `<div class="story"><b>Growth has stalled</b><p>Your CFO has ideas in Finances. If it doesn't turn around, selling while you still have cash gets a better price.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${E.sellOpen()?'<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>':''}</div></div>`;
  return ''}
 
 
@@ -934,6 +936,7 @@ function exitHTML(){const ex=S.exit||{offers:[]},L=E.exitLeverage(),rw=E.runwayM
  const liveN=ex.offers.filter(o=>o.st==='open'||o.st==='raised').length;
  const why=[rw>=99?'you are not burning cash':`${rw.toFixed(1)} months of runway`,`growth ${pctS(mom())} a month`,`hype ${Math.round(S.hype||0)}`,liveN>1?`${liveN} live offers`:'one live offer'];
  return `<h2>Offers for ${esc(S.co)}</h2><p class="muted">Bankers took your company to buyers. You can counter each offer once. Pushing harder gets more when you have leverage, and makes buyers walk away when you don't.</p>
+  <p class="exit-warn"><b>Accepting an offer ends this company's story.</b> Most founders who sell this early later wish they had kept going. Close this to keep building.</p>
   <div class="exit-lev"><div><span class="muted">Your negotiating leverage</span> <b class="${lv[1]}">${lv[0]}</b></div><div class="meter"><i style="width:${Math.round(L*100)}%"></i></div><small class="muted">${why.map(esc).join(', ')}</small></div>
   <div class="exit-list">${ex.offers.map((o,k)=>{const up=Math.round(o.val*(1-(o.earn||0))),eo=o.val-up,live=o.st==='open'||o.st==='raised';
    return `<div class="exit-o ${o.st}"><div class="exit-top"><div><span class="tag">${EXK[o.kind]||esc(o.kind)}</span> <b>${esc(o.buyer)}</b></div><b class="exit-val">${money(o.val)}</b></div>
@@ -1008,7 +1011,7 @@ function cfoHTML(){const r=lastRec(),burnV=r&&r.net<0?-r.net:0,run=burnV?S.cash/
   ${kpiHTML()}
   ${explainHTML()}
   ${cfoTips()}
-  ${!S.listed&&mrr()>0?`<p class="muted cfo-sell">Not working out? <button class="linkbtn" data-act="exitOpen">See what buyers would pay</button>. Bankers will ask around, and you can say no.</p>`:''}
+  ${mrr()>0&&E.sellOpen()?`<p class="muted cfo-sell">Not working out? <button class="linkbtn" data-act="exitOpen">See what buyers would pay</button>. Bankers will ask around, and you can say no.</p>`:''}
   <section class="cfo-sec"><h3>Revenue and costs</h3>${finChart()}</section>
   <div class="cfo-2"><section class="cfo-sec"><h3>Where the money went${r?` <small>${esc(r.m)}</small>`:''}</h3>${r?costMix(r):'<div class="fc-empty">Appears after month one.</div>'}</section>
    <section class="cfo-sec"><h3>Growth <small>MoM ${pctS(mom())} · YoY ${pctS(yoy())}</small></h3>${arrChart()}</section></div>
@@ -1137,7 +1140,7 @@ function render(){if(!S)return;E.bindView(S);renderBar();shell();const ph=S.phas
 function checklist(){const all=REGS.filter(rel),dn=all.filter(r=>done(r.id)).length,due=dueList(),next=[...due,...all.filter(r=>!done(r.id)&&!pend(r.id)&&!isDue(r))].slice(0,S.phase==='hq'?3:5);
  return `<h3>Setup checklist</h3><div class="prog"><i style="width:${dn/all.length*100}%"></i></div><p class="muted">${dn} of ${all.length} done${due.length?` · <b style="color:var(--red)">${due.length} due now</b>`:''}${all.some(r=>pend(r.id))?' · '+all.filter(r=>pend(r.id)).length+' processing':''}</p>
  <div class="clist">${next.map(r=>`<button class="citem ${isDue(r)?'due':''}" data-act="reg" data-v="${r.id}"><b>${esc(r.name)}</b><span>${isDue(r)?'Due now':esc(r.stage)}</span></button>`).join('')}</div>
- <div class="side-actions"><button class="btn alt" data-act="playbook">Open the Founder's Playbook</button>${S.phase==='hq'?`<button class="btn alt" data-act="share">Share my company</button>`:''}${(S.phase==='garage'||S.phase==='hq')&&!S.listed&&mrr()>0?`<button class="btn alt" data-act="exitOpen">Explore selling the company</button>`:''}${(S.phase==='garage'||S.phase==='hq')&&ME?`<button class="btn alt" data-act="ask">Ask your team</button>`:''}</div>`}
+ <div class="side-actions"><button class="btn alt" data-act="playbook">Open the Founder's Playbook</button>${S.phase==='hq'?`<button class="btn alt" data-act="share">Share my company</button>`:''}${mrr()>0&&E.sellOpen()?`<button class="btn alt" data-act="exitOpen">Explore selling the company</button>`:''}${(S.phase==='garage'||S.phase==='hq')&&ME?`<button class="btn alt" data-act="ask">Ask your team</button>`:''}</div>`}
 function firstMissing(id,seen={}){const r=RG(id);if(!r||seen[id])return id;seen[id]=1;const m=(r.req||[]).find(x=>!done(x));if(!m)return id;if(pend(m))return m;return firstMissing(m,seen)}
 function regStatus(r){return done(r.id)?['Done','ok']:pend(r.id)?[`Processing · ready ${S.reg[r.id].hq?'in '+Math.max(0,Math.ceil(S.reg[r.id].at-S.clock))+'s':'by '+dstr(S.reg[r.id].at-1)}`,'pend']:isDue(r)?['Due now','due']:['Not yet needed','']}
 function cdHTML(P){const left=Math.max(0,P.dl-S.clock),tl=P.e.tl||60;return `<div class="cd ${left<10?'hot':''}" role="timer" aria-label="${Math.ceil(left)} seconds left"><div class="cdb"><i style="width:${Math.min(100,left/tl*100)}%"></i></div><b>⏱ ${Math.ceil(left)}s to decide</b><span>Not deciding is also a decision.</span></div>`}

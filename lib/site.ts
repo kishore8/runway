@@ -11,7 +11,7 @@ export const SITE = {
   operator: (process.env.NEXT_PUBLIC_OPERATOR_NAME || '').trim(),
   address: (process.env.NEXT_PUBLIC_OPERATOR_ADDRESS || '').trim(),
   country: 'India',
-  updated: '29 November 2026',
+  updated: '1 December 2026',
 };
 
 /** "Runway is run by <name>, an individual based in India" or a neutral fallback. */

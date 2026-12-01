@@ -1394,3 +1394,6 @@ details.fold[open]>summary::after{content:'Hide details'}
  .modal .sheet>.btn:last-child{width:100%}
  .blist .bitem{gap:10px}
 }
+
+.exit-warn{background:rgba(255,159,26,.12);border:1px solid rgba(255,159,26,.35);border-radius:10px;padding:8px 12px;font-size:13px;margin:8px 0}
+.notes{display:grid;gap:8px;margin:10px 0}.note{border-left:3px solid var(--gold,#ffc928);padding:4px 10px;background:rgba(255,255,255,.04);border-radius:0 8px 8px 0}.note p{margin:4px 0;font-size:14px}

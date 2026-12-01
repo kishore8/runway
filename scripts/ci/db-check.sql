@@ -6,6 +6,8 @@ insert into public.ad_tickets (user_id, kind) select '00000000-0000-0000-0000-00
 select public.rate_hit('ci', 60, 10);
 insert into public.ops_events (kind, route, msg) values ('server_error', 'ci', 'test'), ('ai_call', 'ci', ''), ('client_error', 'ci', 'x');
 select public.ops_summary(24);
+insert into public.ops_events (kind, route, msg, meta) values ('visit', '/', '', '{"s":"abc12345","dev":"phone","w":400}');
+select public.funnel_summary(24);
 select public.cleanup_old(1000);
 
 -- The public key may read leaderboard display columns but never player ids, and may not write anything.

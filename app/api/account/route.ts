@@ -19,6 +19,8 @@ export async function DELETE(req: Request) {
   if (await limited('del:' + user.id, 3, 600_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: 'type DELETE to confirm' }, { status: 400 });
+  // ops_events has no foreign key (it outlives games), so remove this player's visits and error reports by hand
+  await adminClient().from('ops_events').delete().eq('user_id', user.id).then(() => undefined, () => undefined);
   const { error } = await adminClient().auth.admin.deleteUser(user.id);
   if (error) return NextResponse.json({ error: 'could not delete the account, try again' }, { status: 500 });
   try {

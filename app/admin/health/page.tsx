@@ -19,6 +19,32 @@ type Summary = {
   actions: number;
 };
 
+type Funnel = {
+  visits?: number;
+  signed_up?: number;
+  started?: number;
+  decided?: number;
+  came_back?: number;
+  month12?: number;
+  early_sales?: number;
+  visit_devices?: Record<string, number>;
+  player_devices?: Record<string, number>;
+};
+
+const FUNNEL: [keyof Funnel, string][] = [
+  ['visits', 'Visited the site'],
+  ['signed_up', 'Signed up'],
+  ['started', 'Started a company'],
+  ['decided', 'Made 5+ moves'],
+  ['came_back', 'Came back on another day'],
+  ['month12', 'Reached month 12'],
+];
+
+const devs = (d?: Record<string, number>) => {
+  const e = Object.entries(d || {});
+  return e.length ? e.sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') : 'none yet';
+};
+
 const LABEL: Record<string, string> = {
   server_error: 'Server errors',
   client_error: 'Browser errors',
@@ -26,14 +52,16 @@ const LABEL: Record<string, string> = {
   ai_call: 'AI calls',
   ai_fail: 'AI failures',
   slow: 'Slow requests',
+  visit: 'Visits',
 };
 
 export default async function Health({ searchParams }: { searchParams: Promise<{ h?: string }> }) {
   const user = await requireUser();
   const admins = (process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
   if (!user?.email || !admins.includes(user.email.toLowerCase())) notFound();
-  const hours = Math.min(168, Math.max(1, Number((await searchParams).h) || 24));
-  const { data, error } = await adminClient().rpc('ops_summary', { p_hours: hours });
+  const hours = Math.min(720, Math.max(1, Number((await searchParams).h) || 24));
+  const [{ data, error }, fun] = await Promise.all([adminClient().rpc('ops_summary', { p_hours: hours }), adminClient().rpc('funnel_summary', { p_hours: hours })]);
+  const f = (fun.data || {}) as Funnel;
   const s = (data || {}) as Summary;
   const t = s.ai_tokens || {};
   const cost = ((t.input || 0) * HAIKU.input + (t.output || 0) * HAIKU.output + (t.cached || 0) * HAIKU.cached) / 1e6;
@@ -46,7 +74,7 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
       <main className="legal" style={{ maxWidth: 1000 }}>
         <h1>Game health</h1>
         <p className="muted">
-          Last {hours} hours · <a href="?h=1">1h</a> · <a href="?h=24">24h</a> · <a href="?h=168">7 days</a>
+          Last {hours} hours · <a href="?h=1">1h</a> · <a href="?h=24">24h</a> · <a href="?h=168">7 days</a> · <a href="?h=720">30 days</a>
         </p>
         {error ? <p className="red">Could not load: {error.message}. Has migration 010 been run?</p> : null}
         <div className="kpi-grid" style={{ marginTop: 16 }}>
@@ -55,6 +83,33 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
           <div className="kpi"><span>Problems</span><b className={bad ? 'red' : ''}>{bad}</b><small>server, browser and AI errors</small></div>
           <div className="kpi"><span>AI cost</span><b>${cost.toFixed(3)}</b><small>{t.calls || 0} calls, {(((t.input || 0) + (t.output || 0)) / 1000).toFixed(1)}k tokens</small></div>
         </div>
+        <h2 style={{ marginTop: 28 }}>New players: where they drop off</h2>
+        {fun.error ? (
+          <p className="red">Could not load the funnel: {fun.error.message}. Has migration 014 been run?</p>
+        ) : (
+          <>
+            <p className="muted">People who signed up in this period, and how far they got. Visits are browser sessions; they include people who never signed up.</p>
+            <table className="pl wide books">
+              <tbody>
+                {FUNNEL.map(([k, label]) => {
+                  const n = Number(f[k as keyof Funnel] || 0);
+                  const base = k === 'visits' || k === 'signed_up' ? 0 : Number(f.signed_up || 0);
+                  return (
+                    <tr key={k}>
+                      <td>{label}</td>
+                      <td className="num">{n}</td>
+                      <td className="num muted">{base ? Math.round((n / base) * 100) + '% of sign-ups' : ''}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="muted" style={{ marginTop: 10 }}>
+              Devices of visitors: {devs(f.visit_devices)}. Devices of new players: {devs(f.player_devices)}.
+              {f.early_sales ? ` ${f.early_sales} compan${f.early_sales === 1 ? 'y was' : 'ies were'} sold before month 12.` : ''}
+            </p>
+          </>
+        )}
         <h2 style={{ marginTop: 28 }}>Counts</h2>
         <table className="pl wide books">
           <tbody>
