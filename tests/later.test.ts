@@ -106,3 +106,16 @@ test('people: hires get names and traits, and ask for things through the inbox',
   assert.ok(asks.length >= 1, 'someone came to you');
   assert.equal(s.led.u || 0, 0, 'money through the ledger');
 });
+
+test('coming back after a break brings one time-limited message, not one per refresh', () => {
+  let s: any = campus(9);
+  let t = T0 + 60_000;
+  s = E.advance(s, t).state;
+  const n0 = (s.inbox || []).filter((m: any) => m.away).length;
+  t += 8 * 3600e3;
+  s = E.advance(s, t).state;
+  s = E.advance(s, t + 5000).state;
+  const away = (s.inbox || []).filter((m: any) => m.away);
+  assert.equal(away.length, n0 + 1, 'exactly one');
+  assert.ok(away[0].c.length >= 2 && away[0].exp === away[0].mi + 1);
+});

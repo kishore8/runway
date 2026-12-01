@@ -32,6 +32,7 @@ const rnd=n=>Math.floor(Math.random()*n);
 
 let lastAuto=0,lastExp=0,S=null,LM=null,MV=null,sel='qcom',toastT=0,inflight=false,aiAvailable=false,HOF=[],skew=0;
 let LGS=null,LGTAB='week',LGOPEN=0,LGLEAVE=null;
+let DLM=null,DLMBUSY=false,RETRY=false;
 let PAYING=false,LEDF='all',LEDN=60;const PHONE=()=>typeof innerWidth!=='undefined'&&innerWidth<641,LEDP=()=>PHONE()?12:60;
 let FINTAB='dash',VC=null,ME=null,NEWS=[],CFG={},LEAGUE=null,months=0,SEASON=null,PVP=null,rewardShown=false;
 const vcity=()=>S&&S.cities&&S.cities.includes(VC)?VC:S.city;
@@ -1163,8 +1164,15 @@ function inboxHTML(){const box=S.inbox||[],open=box.filter(m=>m.c&&!m.res),rest=
  return `<h2>Inbox</h2>${ppl.length?`<div class="ppl">${ppl.map(p=>`<span class="person" title="${esc(E.TRAITS[p.tr]||'Your co-founder')}"><b>${esc(p.n)}</b><small>${esc(p.role==='cofounder'?'Co-founder':rn(p.role))} · ${esc(p.tr==='cofounder'?'co-founder':p.tr)} · trust ${Math.round(p.trust)}</small></span>`).join('')}</div>`:''}
   ${open.length?`<h3>Waiting for you</h3>${open.map(one).join('')}`:'<p class="muted">Nothing needs an answer right now.</p>'}
   ${rest.length?`<h3>Earlier</h3>${rest.slice(0,15).map(one).join('')}`:''}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`}
+/* Today's dilemma: the same founder decision for everyone, then how others (and your league) chose. */
+async function loadDilemma(){try{const r=await fetch('/api/dilemma',{cache:'no-store'});const j=await r.json().catch(()=>null);DLM=r.ok&&j&&j.dilemma?{...j,day:j.dilemma.day}:null}catch(e){DLM=null}render()}
+async function answerDilemma(i){if(DLMBUSY||!DLM)return;DLMBUSY=true;try{const r=await fetch('/api/dilemma',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({choice:i})});const j=await r.json().catch(()=>null);if(r.ok&&j&&j.dilemma)DLM={...j,day:j.dilemma.day};else toast((j&&j.error)||'Could not save your answer')}finally{DLMBUSY=false;render()}}
+function dilemmaHTML(){if(!DLM||!DLM.dilemma||(S.phase!=='garage'&&S.phase!=='hq'))return '';const d=DLM.dilemma;
+ if(DLM.mine==null)return `<div class="dlm"><span class="muted">Today's dilemma · every founder gets the same one</span><b>${esc(d.title)}</b><p>${esc(d.text)}</p><div class="choices">${d.c.map((c,i)=>`<button class="btn alt sm" data-act="dlm" data-v="${i}">${esc(c)}</button>`).join('')}</div></div>`;
+ const tot=Object.values(DLM.counts||{}).reduce((a,b)=>a+(+b||0),0)||1,fr=DLM.friends||[];
+ return `<div class="dlm done"><span class="muted">Today's dilemma</span><b>${esc(d.title)}</b>${d.c.map((c,i)=>{const n=+((DLM.counts||{})[i]||0),pc=Math.round(n/tot*100),who=fr.filter(f=>f.choice===i).map(f=>f.name);return `<div class="dlm-bar ${i===DLM.mine?'mine':''}"><i style="width:${pc}%"></i><span>${esc(c)}</span><b>${pc}%</b></div>${who.length?`<small class="muted">Your league: ${who.slice(0,5).map(esc).join(', ')}</small>`:''}`}).join('')}<p class="muted">${esc(d.note||'')}</p><small class="muted">${tot} founder${tot===1?'':'s'} answered. A new one tomorrow.</small></div>`}
 function checklist(){const md=E.monthsInfo(now()),dd=S.phase==='hq'&&md.on&&!md.ok?`<div class="story day-done"><b>Today's months are done</b><p>The office closes at the end of this month. ${md.day} more months unlock in <b class="gate-t" data-at="${now()+md.inMs}">${fmtLeft(md.inMs)}</b>. You can still plan: hire, build and set prices.</p></div>`:'';const all=REGS.filter(rel),dn=all.filter(r=>done(r.id)).length,due=dueList(),next=[...due,...all.filter(r=>!done(r.id)&&!pend(r.id)&&!isDue(r))].slice(0,S.phase==='hq'?3:5);
- return `${dd}<h3>Setup checklist</h3><div class="prog"><i style="width:${dn/all.length*100}%"></i></div><p class="muted">${dn} of ${all.length} done${due.length?` · <b style="color:var(--red)">${due.length} due now</b>`:''}${all.some(r=>pend(r.id))?' · '+all.filter(r=>pend(r.id)).length+' processing':''}</p>
+ return `${dd}${dilemmaHTML()}<h3>Setup checklist</h3><div class="prog"><i style="width:${dn/all.length*100}%"></i></div><p class="muted">${dn} of ${all.length} done${due.length?` · <b style="color:var(--red)">${due.length} due now</b>`:''}${all.some(r=>pend(r.id))?' · '+all.filter(r=>pend(r.id)).length+' processing':''}</p>
  <div class="clist">${next.map(r=>`<button class="citem ${isDue(r)?'due':''}" data-act="reg" data-v="${r.id}"><b>${esc(r.name)}</b><span>${isDue(r)?'Due now':esc(r.stage)}</span></button>`).join('')}</div>
  <div class="side-actions"><button class="btn alt" data-act="playbook">Open the Founder's Playbook</button>${S.phase==='hq'?`<button class="btn alt" data-act="share">Share my company</button>`:''}${mrr()>0&&E.sellOpen()?`<button class="btn alt" data-act="exitOpen">Explore selling the company</button>`:''}${(S.phase==='garage'||S.phase==='hq')&&ME?`<button class="btn alt" data-act="ask">Ask your team</button>`:''}</div>`}
 function firstMissing(id,seen={}){const r=RG(id);if(!r||seen[id])return id;seen[id]=1;const m=(r.req||[]).find(x=>!done(x));if(!m)return id;if(pend(m))return m;return firstMissing(m,seen)}
@@ -1376,7 +1384,7 @@ if(typeof window!=='undefined'&&!window.__runwayErr){window.__runwayErr=1;const 
 function flushNow(){if(!Q.length)return;const batch=Q.splice(0,25);clearTimeout(qT);try{fetch('/api/game/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(batch.length===1?batch[0]:{batch}),keepalive:true})}catch(e){}}
 async function sync(){if(inflight)return;if(Q.length||flushing)await flush();if(inflight)return;inflight=true;
  try{const j=await api('/api/game');if(j){aiAvailable=!!j.aiAvailable;if(j.state){setState(j.state);play(j.events)}else if(!S||S.phase!=='intro')setState(introS())}}finally{inflight=false;render()}}
-async function loadMe(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return;ME=await r.json();if(ME.season&&ME.season.reward&&!rewardShown){rewardShown=true;const w=ME.season.reward;toast(`Season ${w.season}: you finished #${w.rank} in ${w.city}. +${w.gems} gems!`);snd('win')}render()}catch(e){}}
+async function loadMe(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return;ME=await r.json();if(!DLM||DLM.day!==Math.floor((Date.now()+19800000)/864e5))loadDilemma();if(ME.season&&ME.season.reward&&!rewardShown){rewardShown=true;const w=ME.season.reward;toast(`Season ${w.season}: you finished #${w.rank} in ${w.city}. +${w.gems} gems!`);snd('win')}render()}catch(e){}}
 async function watchAd(kind){if(inflight)return;const t=await api('/api/ads/ticket',{kind});if(!t||!t.ticket)return;const t0=Date.now();
  const ok=await rewarded(kind);if(!ok){toast('No reward: the ad was skipped or unavailable');return}
  const wait=10500-(Date.now()-t0);if(wait>0)await new Promise(r=>setTimeout(r,wait));
@@ -1455,12 +1463,12 @@ const A={
  buyWc:async()=>{const j=await api('/api/shop',{op:'wildcard'});if(j&&j.ok){toast('+1 Wildcard');snd('coin')}await loadMe()},
  ad:v=>watchAd(v),
  landBuy:()=>{const c=LM&&LM.c,p=LM&&LM.p;LM=null;send({type:'land',k:S.cities.indexOf(c),id:p})},
+ dlm:v=>answerDilemma(+v),
  inbox:()=>{LM={k:'inbox'};renderModal();if((S.inbox||[]).some(m=>!m.c&&!m.read))send({type:'inboxRead'})},
  msg:v=>{const [id,i]=String(v).split('|');send({type:'msg',id,i:+i})},
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
-let RETRY=false;
 async function startGame(demo){if(inflight)return;const yr=+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo,name:($('#nm').value||'').trim()||(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
  inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){RETRY=false;setState(j.state);play(j.events);snd('ok')}}finally{inflight=false;render()}}
 

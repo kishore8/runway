@@ -1406,3 +1406,5 @@ details.fold[open]>summary::after{content:'Hide details'}
 .msg{border:1px solid var(--line,#2a3038);border-radius:10px;padding:10px 12px;margin:8px 0}.msg.open{border-color:rgba(255,201,40,.45)}.msg.new{border-left:3px solid #4f8ff7}
 .msg-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.msg p{margin:6px 0}.msg-exp{font-size:12px}.msg-res{font-size:13px;color:#c9d1db}
 .ppl{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.person{display:flex;flex-direction:column;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.05);font-size:13px}.person small{color:var(--mut,#8a93a0)}
+.dlm{border:1px solid rgba(79,143,247,.4);border-radius:10px;padding:10px 12px;margin:0 0 12px;display:grid;gap:6px}.dlm p{margin:0;font-size:14px}
+.dlm-bar{position:relative;border-radius:6px;background:rgba(255,255,255,.05);padding:6px 8px;display:flex;justify-content:space-between;gap:8px;font-size:13px;overflow:hidden}.dlm-bar i{position:absolute;inset:0 auto 0 0;background:rgba(79,143,247,.25)}.dlm-bar span,.dlm-bar b{position:relative}.dlm-bar.mine{outline:1px solid #4f8ff7}

@@ -13,7 +13,7 @@ import { LINEUP } from './countries/sectors.ts';
 import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/index.ts';
 import { MOMENTS } from './moments.ts';
 import { LATER, RARE } from './consequences.ts';
-import { TRAITS, TRAIT_KEYS, ASKS } from './people.ts';
+import { TRAITS, TRAIT_KEYS, ASKS, AWAY } from './people.ts';
 import { LOCAL } from './countries/local.ts';
 import * as FIN from './finance.ts';
 import * as MK from './market.ts';
@@ -1804,6 +1804,11 @@ function peopleStep(){if(S.phase!=='hq')return;const ppl=(S.ppl=S.ppl||[]);
  if(S.flags&&S.flags.priya==='cofounder'&&!ppl.some(p=>p.role==='cofounder')&&!S.cofLeft)ppl.unshift({id:'p0',n:castName(S,'priya'),role:'cofounder',tr:'cofounder',trust:60,mi:S.mi||0});
  if((S.inbox||[]).some(m=>m.pid&&!m.res)||rng()>=.3)return;const can=ppl.filter(p=>(S.mi||0)-p.mi>=3);if(!can.length)return;const p=can[rnd(can.length)];
  const e=ASKS[p.tr](p,{sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),rival:(S.rival&&S.rival.n)||''});inboxAdd({...e,pid:p.id,from:p.n,exp:(S.mi||0)+2})}
+/* While you were away: back after 6+ hours, one thing has come up that needs a decision soon. */
+function awayCheck(now){if(!S.clim||!now||(S.phase!=='garage'&&S.phase!=='hq'))return;const last=S.ts||now;if(now-last<6*3600e3||(S.mi||0)<2)return;
+ if((S.inbox||[]).some(m=>m.away&&!m.res))return;const pp=S.phase==='hq'&&(S.ppl||[]).filter(p=>(S.mi||0)-p.mi>=3);
+ if(pp&&pp.length&&rng()<.4&&!(S.inbox||[]).some(m=>m.pid&&!m.res)){const p=pp[rnd(pp.length)];const e=ASKS[p.tr](p,{sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),rival:(S.rival&&S.rival.n)||''});inboxAdd({...e,pid:p.id,from:p.n,away:1,exp:(S.mi||0)+1});return}
+ const e=AWAY[hh('away',Math.floor(now/864e5))%AWAY.length]({rival:(S.rival&&S.rival.n)||'',co:S.co});inboxAdd({...e,from:'While you were away',away:1,exp:(S.mi||0)+1});log(`While you were away: ${e.title}.`)}
 function climStep(){laterStep();const c=S.clim;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1,k=climK(n);c.n=n;c.until=(S.mi||0)+18+climH('gap',n)%13;
  if(k===c.k)return;c.k=k;const C=CLIM[k];log(`Market news: ${C.t}. ${C.d}`,k==='winter'?'bad':k==='boom'?'good':'');toast(C.t);inboxAdd({title:`Market news: ${C.t}`,text:C.d,from:'The news'})}
 function futureMonth(){const y=yearNow();if(y<=Math.max(CUR_Y,2026))return;if(!S.futAt)S.futAt=S.mi+2+hh('fut0')%6;if(S.mi<S.futAt)return;
@@ -1897,7 +1902,7 @@ const ACTIONS={
  dismiss:a=>{if(a&&a.t&&M&&String(M.k).slice(0,10)!==a.t)return;if(M&&((M.k==='succ'&&!M.forced)||INFO.includes(M.k)||(M.k==='scene'&&!M.choices)||M.k==='attack'||M.k==='city'))M=null},
  speed:a=>{const v=int(a.v,1,3);if(v)S.speed=v},
  ai:a=>{S.aiOn=!!a.on}};
-function advanceNow(now,mode){alRefill(now);if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
+function advanceNow(now,mode){alRefill(now);if(mode!=='predict')awayCheck(now);if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
  /* Up to 90 seconds since the last save counts as live play (the server only saves a refresh when something changed);
     longer gaps are an offline catch-up, capped at 10 minutes. */
  const offline=el>90&&mode!=='predict';let dt=offline?Math.min(el,600):Math.min(el,90)*(S.speed||1);const m=mode==='predict'?'predict':offline?'offline':'live';

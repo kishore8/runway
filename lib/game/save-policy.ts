@@ -12,6 +12,7 @@ export function needsSave(before: GameState, after: GameState, events: GameEvent
   if (events.some((e: any) => !QUIET_EVENTS.has(e.t))) return true;
   if ((b.b || []).some((x: any, i: number) => (a.b[i] || {}).lvl !== x.lvl)) return true; // a building finished
   if ((b.pend || []).length !== (a.pend || []).length) return true; // a hire joined
+  if ((b.inbox || []).length !== (a.inbox || []).length) return true; // a new message
   return now - (b.ts || 0) >= 60_000;
 }
 

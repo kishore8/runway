@@ -9,6 +9,8 @@ select public.ops_summary(24);
 insert into public.ops_events (kind, route, msg, meta) values ('visit', '/', '', '{"s":"abc12345","dev":"phone","w":400}');
 select public.funnel_summary(24);
 select public.engine_stats();
+insert into public.dilemma_votes (day, user_id, choice) values (20788, '00000000-0000-0000-0000-000000000001', 1);
+select public.dilemma_stats(20788, '00000000-0000-0000-0000-000000000001');
 select public.cleanup_old(1000);
 
 -- The public key may read leaderboard display columns but never player ids, and may not write anything.

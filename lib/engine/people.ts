@@ -70,3 +70,51 @@ export const ASKS = {
     ],
   }),
 };
+
+/*
+ * While you were away: when a founder comes back after several hours, one thing has come up that
+ * needs a decision soon. x: {sal, rival, co}. Expires after one game month.
+ */
+export const AWAY = [
+  (x) => ({
+    title: 'A big customer wants a discount to renew',
+    text: 'Your largest customer messaged overnight: they will renew today if you give them 20% off. Their procurement team says competitors offered more.',
+    c: [
+      { l: 'Give them 15% and a longer contract', fx: { cashPct: -1, hype: 1 }, t: 'They sign for two years. Your margin takes a small hit.' },
+      { l: 'Hold your price', odds: 0.6, win: { fx: { hype: 2 }, t: 'They grumble and renew at full price.' }, lose: { fx: { usersPct: -3 }, t: 'They leave for the cheaper rival, and tell their peers.' } },
+    ],
+  }),
+  () => ({
+    title: 'Your landlord wants 15% more rent',
+    text: 'The landlord says rents in the area have gone up and wants an answer by tonight, or they will show the space to others.',
+    c: [
+      { l: 'Negotiate a smaller rise for a longer lease', odds: 0.6, win: { fx: { opsPct: 1 }, t: 'You settle on 5% for three years.' }, lose: { fx: { opsPct: 3 }, t: 'They do not budge. You pay the full rise.' } },
+      { l: 'Accept it', fx: { opsPct: 3 }, t: 'Rent goes up. The office stays.' },
+    ],
+  }),
+  (x) => ({
+    title: 'A journalist wants a quote',
+    text: `A business reporter is writing about your industry and asks how ${x.co} plans to beat ${x.rival || 'the bigger players'}. The deadline is tonight.`,
+    c: [
+      { l: 'Give a bold quote', odds: 0.55, win: { fx: { hype: 8 }, t: 'Your quote leads the story. Investors share it.' }, lose: { fx: { hype: -4 }, t: 'The headline twists your words.' } },
+      { l: 'Say something safe', fx: { hype: 2 }, t: 'You are in the story, quietly.' },
+      { l: 'Decline', fx: {}, t: 'The story runs without you.' },
+    ],
+  }),
+  () => ({
+    title: 'Something broke overnight',
+    text: 'A release last night broke payments for some customers. The on-call engineer has a fix, but it has not been tested properly.',
+    c: [
+      { l: 'Roll back now and fix it properly', fx: { usersPct: -1, morale: 1 }, t: 'A few hours of an older version. Nothing else breaks.' },
+      { l: 'Ship the quick fix', odds: 0.65, win: { fx: { hype: 1 }, t: 'It works. Customers barely noticed.' }, lose: { fx: { usersPct: -4, hype: -5 }, t: 'The quick fix breaks something else. It is a long day.' } },
+    ],
+  }),
+  (x) => ({
+    title: 'An investor wants a call today',
+    text: 'An investor who passed on you last year saw your numbers and wants a call before their partner meeting tomorrow.',
+    c: [
+      { l: 'Take the call and share your numbers', fx: { hype: 4, boardConf: 2 }, t: 'Good call. They ask to stay in touch before your next round.' },
+      { l: 'Ask them to wait until you raise', fx: {}, t: 'They say they will. Maybe.' },
+    ],
+  }),
+];
