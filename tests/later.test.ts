@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../lib/engine/core.ts';
+import { LATER, RARE } from '../lib/engine/consequences.ts';
+
+const T0 = 1_800_000_000_000;
+
+function campus(seed = 5) {
+  let s: any = E.newGame({ name: 'T', co: 'T' + seed, city: 'Bengaluru', sector: 'saas', year: 2026, seed, now: T0, demo: true } as any).state;
+  for (let k = 0; k < 6 && s.pending; k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, T0).state;
+  s.nextEvent = 1e9; s.nextRaid = 1e9;
+  return s;
+}
+
+function run(s: any, months: number) {
+  let t = T0;
+  const seen: string[] = [];
+  const target = s.mi + months;
+  for (let i = 0; i < months * 20 && s.mi < target; i++) {
+    t += 10_000;
+    s = E.advance(s, t).state;
+    const p = s.pending;
+    if (p) {
+      if (p.k === 'evout' && p.e) seen.push(p.e.title);
+      if (p.k === 'event') seen.push(p.e.title);
+      s = E.act(s, p.k === 'event' ? { type: 'ev', i: 0 } : p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, t).state;
+    }
+  }
+  return { s, seen };
+}
+
+test('every delayed consequence and rare event is well formed', () => {
+  for (const [label, L] of Object.entries(LATER) as any) {
+    assert.ok(L.p > 0 && L.p <= 1 && L.in[0] >= 1 && L.in[1] >= L.in[0], label);
+    assert.ok(L.title && L.text.length > 40, label);
+    const fx = L.fx(1e8);
+    for (const v of Object.values(fx)) assert.ok(Number.isFinite(v as number), label);
+  }
+  for (const R of RARE) {
+    const e = R.make(1e8);
+    assert.ok(e.title && e.text && e.c.length >= 2, R.k);
+    for (const c of e.c) assert.ok(c.l && (c.fx || (c.odds && c.win && c.lose)), R.k);
+  }
+});
+
+test('a scheduled shortcut comes back as a notice and its money goes through the ledger', () => {
+  let s: any = campus();
+  s.later = [{ k: 'Ignore it for now', at: s.mi + 1 }];
+  const cash0 = s.cash;
+  const r = run(s, 2);
+  assert.ok(r.seen.some((t) => /GST notice became a demand order/.test(t)), 'the notice was shown');
+  assert.equal((r.s.later || []).length, 0);
+  assert.equal(r.s.led.u || 0, 0, 'no unrecorded money');
+  assert.ok(r.s.led.e.some((e: any) => /GST notice/.test(e.t)), 'ledger names it');
+  assert.ok(r.s.cash < cash0 + 1e9);
+});
+
+test('a rare event arrives on campus once', () => {
+  let s: any = campus();
+  s.rare = { k: 'rivaldown', at: s.mi + 1 };
+  const r = run(s, 3);
+  assert.equal(r.seen.filter((t) => /biggest rival shuts down/.test(t)).length, 1);
+  assert.ok(r.s.rare.done);
+});
+
+test('old saves without a market get no consequences', () => {
+  let s: any = campus();
+  delete s.clim;
+  s.later = [{ k: 'Ignore it for now', at: s.mi + 1 }];
+  const r = run(s, 2);
+  assert.ok(!r.seen.some((t) => /GST notice/.test(t)));
+});

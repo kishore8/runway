@@ -12,6 +12,7 @@ import { CRISES } from './crises.ts';
 import { LINEUP } from './countries/sectors.ts';
 import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/index.ts';
 import { MOMENTS } from './moments.ts';
+import { LATER, RARE } from './consequences.ts';
 import { LOCAL } from './countries/local.ts';
 import * as FIN from './finance.ts';
 import * as MK from './market.ts';
@@ -538,7 +539,7 @@ function apply(fx){const fund=fx&&fx.own<0&&S.fin;if(fund&&fx.cash>0)S.fin.cur.r
  if(k==='salPct'){S.salCut={p:Math.min(.5,-v/100),until:(S.mi||0)+6};continue}
  if(k==='opsPct'){S.opsAdj=Math.max(.6,Math.min(1.5,(S.opsAdj||1)*(1+v/100)));continue}
  if(k==='own'){if(S.cap){const me=S.cap.find(x=>x.kind==='founder'),lost=me.p*(-v/100);me.p-=lost;let o=S.cap.find(x=>x.kind==='common');if(!o)S.cap.push(o={n:'Others (ESOPs, advisors, deals)',p:0,kind:'common'});o.p+=lost;syncOwn()}else S.own=Math.round(S.own*(1+v/100)*10)/10}else if(k==='usersPct')S.users=Math.round(S.users*(1+v/100));else if(k==='cashPct')S.cash=SETC(Math.round(S.cash*(1+v/100)),fund&&v>0?'fund':'event',WHY||'Story event');else if(k==='cash')S.cash+=IN(v,fund&&v>0?'fund':'event',WHY||'Story event');
- else if(k==='pxPct'){if(S.listed)S.px=Math.max(1,S.px*(1+v/100))}else if(k==='llp')S.llp=1;else if(k==='layoff')layoff(v===1?10:v);else S[k]+=v}
+ else if(k==='boardConf')S.boardConf=clamp((S.boardConf||0)+v,-30,30);else if(k==='pxPct'){if(S.listed)S.px=Math.max(1,S.px*(1+v/100))}else if(k==='llp')S.llp=1;else if(k==='layoff')layoff(v===1?10:v);else S[k]+=v}
  S.hype=clamp(S.hype);S.morale=clamp(S.morale);S.users=Math.max(0,Math.round(S.users));if(S.phase==='hq'){if(S.cash<0)S.ap=(S.ap||0)-S.cash;S.cash=SETC(Math.max(0,S.cash),'short','Bills left unpaid: cash ran out');if(S.users>cap())S.users=cap()}}
 const gstR=()=>(GSTR[S.sector]||[18])[0]/100;
 const opsCut=()=>Math.max(.55,1-.03*st('ops')*rw('ops')-.02*sum('wh')*bw('wh'));
@@ -636,7 +637,7 @@ function explainMonth(){const ms=(S.fin&&S.fin.months)||[],a=ms[ms.length-1],b=m
  if(a.net>0&&dc<0&&a.capex)W('','Profitable, but cash went down',`You made ${money(a.net)} profit, but ${money(a.capex)} went on buildings and land. Profit spreads that cost over 5 years; cash pays it all at once.`);
  if(b&&a.net>0&&b.net<=0)W('good','You turned profitable',L.length?`Mostly thanks to: ${L.filter(x=>x.v>0).slice(0,2).map(x=>x.t.toLowerCase()).join(' and ')}.`:'');
  return out}
-function pick(c){S.style=S.style||{risk:0,safe:0};S.style[c.odds?'risk':'safe']++;if(c.odds){const w=rng()<c.odds;return{...(w?c.win:c.lose),luck:w?'It paid off.':'It did not pay off.'}}
+function pick(c){S.style=S.style||{risk:0,safe:0};S.style[c.odds?'risk':'safe']++;if(c.odds){const w=rng()<c.odds;laterAdd(c,w);return{...(w?c.win:c.lose),luck:w?'It paid off.':'It did not pay off.'}}laterAdd(c,true);
  /* even a safe choice rarely goes exactly to plan: gains can land smaller or bigger (costs stay as agreed) */
  if(S.clim&&c.fx){const r=rng(),f=r<.15?.4:r>.9?1.6:1;if(f!==1){const fx={...c.fx};for(const k of ['hype','morale','users','usersPct','mrrPct'])if(fx[k]>0)fx[k]=Math.round(fx[k]*f);return{...c,fx,luck:f<1?'It worked, but less than you hoped.':'It went better than expected.'}}}
  return c}
@@ -1779,7 +1780,13 @@ const climH=(a,n=0)=>hash(`${S.climKey||S.seed+'|'+S.co}|clim|${a}|${n}`);
 const climK=n=>{const r=climH('k',n)%100;return r<20?'boom':r<62?'normal':'winter'};
 const clim=()=>CLIM[S.clim?S.clim.k:'normal']||CLIM.normal;
 const climDm=()=>clim().dm*(S.clim?S.clim.tw:1);
-function climStep(){const c=S.clim;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1,k=climK(n);c.n=n;c.until=(S.mi||0)+18+climH('gap',n)%13;
+/* Choices that come back later (consequences.ts), and rare surprises. Only for new games (S.clim). */
+function laterAdd(c,won){const L=c&&LATER[c.l];if(!L||!S.clim||S.phase==='over'||(L.win&&!won))return;if(rng()>=L.p)return;
+ (S.later=S.later||[]).push({k:c.l,at:(S.mi||0)+L.in[0]+rnd(L.in[1]-L.in[0]+1)});if(S.later.length>12)S.later.shift()}
+function laterStep(){if(!S.clim||S.phase==='over')return;const due=(S.later||[]).findIndex(x=>x.at<=(S.mi||0));
+ if(due>=0){const x=S.later.splice(due,1)[0],L=LATER[x.k];if(L){const fx=L.fx(arr());ap(fx,L.title);log(`${L.title}: ${L.text}`,fx.cash<0||fx.hype<0||fx.usersPct<0?'bad':'good');const m={k:'evout',r:{t:L.text,fx},e:{title:'It came back: '+L.title}};if(!M)M=m;else (S.sceneQ=S.sceneQ||[]).push(m)}}
+ if(S.phase==='hq'&&S.rare&&!S.rare.done&&(S.mi||0)>=S.rare.at){const R=RARE.find(r=>r.k===S.rare.k);S.rare.done=1;if(R){const e=R.make(arr());endQ({...e,rare:1});log(`Something rare: ${e.title}.`,'good')}}}
+function climStep(){laterStep();const c=S.clim;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1,k=climK(n);c.n=n;c.until=(S.mi||0)+18+climH('gap',n)%13;
  if(k===c.k)return;c.k=k;const C=CLIM[k];log(`Market news: ${C.t}. ${C.d}`,k==='winter'?'bad':k==='boom'?'good':'');toast(C.t)}
 function futureMonth(){const y=yearNow();if(y<=Math.max(CUR_Y,2026))return;if(!S.futAt)S.futAt=S.mi+2+hh('fut0')%6;if(S.mi<S.futAt)return;
  const n=(S.futN||0),t=FUT[(hh('fut',n)+n*7)%FUT.length];S.futN=n+1;S.futAt=S.mi+18+hh('futgap',n)%14;S.macro={k:t.k,gm:t.gm,px:t.px||0,until:S.mi+t.mo};
@@ -1942,7 +1949,7 @@ export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  const yr=Math.min(CUR_Y,Math.max(2017,Math.floor(o.year)||CUR_Y));
  Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:yr===CUR_Y?CUR_M:0,aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.day,d:alDay(o.now)};S.climKey=str(o.climKey||'',60)||`${S.seed}|${S.co}`;
  S.les=(o.lessons||[]).filter(k=>LESSONS[k]).slice(0,8);if(les('rest'))S.morale=clamp(S.morale+10);if(les('board'))S.boardConf=10;
- S.clim={k:climK(0),n:0,until:18+climH('gap',0)%13,tw:.7+(climH('tw')%46)/100,rv:.75+(climH('rv')%61)/100};
+ S.clim={k:climK(0),n:0,until:18+climH('gap',0)%13,tw:.7+(climH('tw')%46)/100,rv:.75+(climH('rv')%61)/100};if(climH('rare')%100<15)S.rare={k:RARE[climH('rk')%RARE.length].k,at:8+climH('rat')%30};
  ledInit();if(lvl>=2)S.cash+=IN(500000,'bonus','Founder level bonus');if(lvl>=6)S.cash+=IN(1500000,'bonus','Veteran founder bonus');if(lvl>=4)S.hype=clamp(S.hype+15);
  S.q=[...(G.some(c=>c.id==='s_'+sc.id)?['s_'+sc.id]:[]),...G.filter(c=>c.city===city&&!c.need).slice(0,1).map(c=>c.id)];S.hist=[mrr()];S.fin.cur.start=S.cash;
  log(`${today()}: ${S.name} starts ${S.co} (${sc.name.toLowerCase()}) in ${city} with ${money(S.cash)} in the bank.${S.runs?` Founder level ${lvl}: this is company number ${S.runs+1}.`:''}`);

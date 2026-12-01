@@ -1,0 +1,131 @@
+// @ts-nocheck
+/*
+ * Delayed consequences and rare surprises.
+ *
+ * LATER: some choices leave something behind. When the player picks a choice with one of these
+ * exact labels, there is a chance (p) that it comes back `in` months later. `win: true` means it
+ * can only come back if a risky choice "paid off" (the hidden cost of getting away with it).
+ * fx(a) gets the company's ARR so amounts scale with its size; the engine records any money in the
+ * ledger under the consequence's title. Good decisions can pay off later too.
+ *
+ * RARE: once-in-a-while events (~15% of companies see one, on campus). make(a) builds the event,
+ * same shape as any campus event: title, text, choices (l, fx, or odds/win/lose).
+ */
+const big = (a, pct, min) => Math.max(min, Math.round((a * pct) / 1000) * 1000);
+
+export const LATER = {
+  'Promise it': {
+    p: 0.6, in: [3, 8], title: 'The features you promised',
+    text: 'The big client signed because of the demo, and now they want every feature you promised. Your engineers spend two months building them instead of your roadmap.',
+    fx: (a) => ({ morale: -8, cash: -big(a, 0.01, 150000) }),
+  },
+  'Deal with it later': {
+    p: 0.7, in: [6, 12], title: 'Overdue annual filings',
+    text: 'The annual filings you put off are overdue. The Registrar of Companies charges a late fee for every day, on every form.',
+    fx: (a) => ({ cash: -big(a, 0.002, 120000), hype: -2 }),
+  },
+  'Ignore it for now': {
+    p: 0.7, in: [3, 9], title: 'The GST notice became a demand order',
+    text: 'The GST notice you ignored turned into a demand order, with interest on the unpaid tax and a penalty on top.',
+    fx: (a) => ({ cash: -big(a, 0.006, 250000), hype: -3 }),
+  },
+  'Fix it quietly and hope nobody noticed': {
+    p: 0.45, win: true, in: [10, 24], title: 'The old breach comes out',
+    text: 'A journalist found out about the data breach you fixed quietly. The story is less about the breach and more about the silence.',
+    fx: (a) => ({ hype: -15, usersPct: -6, cash: -big(a, 0.01, 500000) }),
+  },
+  'Fix it quietly and pay the researcher to stay quiet': {
+    p: 0.35, in: [6, 18], title: 'The researcher talks',
+    text: 'The security researcher you paid off posted the whole story, including the payment. Customers want to know what else was hidden.',
+    fx: (a) => ({ hype: -18, usersPct: -5 }),
+  },
+  'Delay the tax payment instead': {
+    p: 0.6, win: true, in: [3, 9], title: 'Tax dues with interest',
+    text: 'The tax you delayed is now due with interest for every month it was late, plus a penalty notice.',
+    fx: (a) => ({ cash: -big(a, 0.005, 150000), morale: -2 }),
+  },
+  'Founders skip salary, delay vendors': {
+    p: 0.5, in: [2, 6], title: 'A supplier stops trusting you',
+    text: 'A vendor you kept waiting has moved you to cash-in-advance terms and told two others in the industry.',
+    fx: () => ({ morale: -5, usersPct: -3 }),
+  },
+  'Take a cheap loan to expand': {
+    p: 0.5, in: [12, 24], title: 'Your loan rate resets higher',
+    text: 'Rates went back up and your floating-rate loan reset with them. The monthly instalment jumps.',
+    fx: (a) => ({ cash: -big(a, 0.005, 200000) }),
+  },
+  'File it later': {
+    p: 0.6, in: [4, 10], title: 'Late filing penalty',
+    text: 'The filing you left for later came with a late fee and a notice asking you to explain the delay.',
+    fx: (a) => ({ cash: -big(a, 0.002, 80000) }),
+  },
+  'Chase volume and worry later': {
+    p: 0.6, in: [4, 10], title: 'Returns and complaints pile up',
+    text: 'The volume you chased came with customers who were never a good fit. Returns, refunds and one-star reviews follow.',
+    fx: () => ({ usersPct: -5, hype: -5 }),
+  },
+  // good decisions pay off too
+  'Upgrade your security now': {
+    p: 0.5, in: [6, 18], title: 'Your security work pays off',
+    text: 'A large enterprise client picked you over a rival because you passed their security audit on the first try.',
+    fx: () => ({ usersPct: 4, hype: 6 }),
+  },
+  'Investigate quietly, then report it and change controls': {
+    p: 0.5, in: [6, 18], title: 'Investors noticed how you handled it',
+    text: 'In due diligence, an investor asked about the incident. Your clean paper trail turned a red flag into a reason to trust you.',
+    fx: () => ({ hype: 6, boardConf: 5 }),
+  },
+};
+
+export const RARE = [
+  {
+    k: 'celeb', make: (a) => ({
+      title: 'A film star wants to invest',
+      text: 'A well-known actor loves your product and wants to put money in. The press will go wild either way.',
+      c: [
+        { l: 'Take the money and the spotlight', fx: { fund: big(a, 0.1, 5000000), own: -4, hype: 20 }, t: 'The announcement trends for two days. Sign-ups spike, and so do the trolls.' },
+        { l: 'Politely say no and stay focused', fx: { hype: 4, morale: 3 }, t: 'The team respects it. A gossip site calls you arrogant.' },
+      ],
+    }),
+  },
+  {
+    k: 'viral', make: () => ({
+      title: 'You went viral',
+      text: 'A creator with millions of followers posted an honest, glowing review of your product. Your servers and support team are about to find out what that means.',
+      c: [
+        { l: 'Ride it: all hands on support and onboarding', fx: { usersPct: 25, morale: -8, hype: 15 }, t: 'Exhausting week. Many of the new customers stay.' },
+        { l: 'Grow steadily and protect the team', fx: { usersPct: 10, hype: 8 }, t: 'You let some of the wave pass, and nobody burns out.' },
+      ],
+    }),
+  },
+  {
+    k: 'ban', make: () => ({
+      title: 'An overnight rule change',
+      text: 'A new state rule, announced with almost no notice, bans a core part of how you operate in two of your biggest markets.',
+      c: [
+        { l: 'Comply now and rebuild around it', fx: { usersPct: -15, cashPct: -5, morale: -4 }, t: 'Painful, but you are first to adapt and regulators notice.' },
+        { l: 'Challenge it in court', odds: 0.4, win: { fx: { hype: 12, cashPct: -3 }, t: 'The court pauses the rule. You are the industry hero for a month.' }, lose: { fx: { usersPct: -25, cashPct: -10, hype: -6 }, t: 'You lose, pay the lawyers, and still have to comply.' } },
+      ],
+    }),
+  },
+  {
+    k: 'fraud', make: () => ({
+      title: 'Money is missing',
+      text: 'Your finance team found months of payments to a vendor that does not exist. Someone senior set it up.',
+      c: [
+        { l: 'Report it, tell your investors and fix the controls', fx: { cashPct: -8, hype: -4, morale: 4, boardConf: 6 }, t: 'Embarrassing, but investors trust you more for telling them first.' },
+        { l: 'Recover what you can quietly', fx: { cashPct: -6, morale: -4 }, t: 'You recover a little. The rumours inside the company do not stop.' },
+      ],
+    }),
+  },
+  {
+    k: 'rivaldown', make: (a) => ({
+      title: 'Your biggest rival shuts down',
+      text: 'Your main competitor ran out of money and closed overnight. Their customers and their team are suddenly up for grabs.',
+      c: [
+        { l: 'Hire their best people', fx: { cash: -big(a, 0.01, 300000), morale: 6, usersPct: 8 }, t: 'You gain experience you could never have trained in time.' },
+        { l: 'Win their customers with a switching offer', fx: { usersPct: 18, budgetPct: 20 }, t: 'Customers move over fast. Now keep them.' },
+      ],
+    }),
+  },
+];
