@@ -644,7 +644,7 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
  /* right: a fixed set of main buttons, then everything else in a More menu */
  const B1=(act,ic,label,extra='',cls='alt')=>`<button class="btn ${cls} sm" data-act="${act}" title="${label}">${svgI(ic)}<span class="bl">${label}</span>${extra}</button>`;
  let main='',more='';
- if(ph==='garage'||ph==='hq'){const d=dueList().length;{const nf=featNew().length;main+=B1('featGuide','🧭','Guide',nf?`<span class="bn">${nf}</span>`:'')}main+=B1('playbook','📘','Playbook',d?`<span class="bn">${d}</span>`:'',d?'':'alt')+B1('fin','📊','Finances');featToast()}
+ if(ph==='garage'||ph==='hq'){const d=dueList().length;{const nf=featNew().length;main+=B1('featGuide','🧭','Guide',nf?`<span class="bn">${nf}</span>`:'')}if(S.clim){const u=inboxUnread();main+=B1('inbox','📬','Inbox',u?`<span class="bn">${u}</span>`:'',u?'':'alt')}main+=B1('playbook','📘','Playbook',d?`<span class="bn">${d}</span>`:'',d?'':'alt')+B1('fin','📊','Finances');featToast()}
  if(ME&&ph!=='intro'){const cl=(ME.missions||[]).filter(m=>m.done&&!m.claimed).length;
   if(ph==='hq')main+=B1('group','🏢','Group',(S.divs||[]).length?`<span class="bn">${S.divs.length+1}</span>`:'')+B1('empire','🌍','Empire');
   main+=B1('missions','🎯','Missions',cl?`<span class="bn">${cl}</span>`:'',cl?'':'alt')}
@@ -1154,6 +1154,15 @@ function restartHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.f
  ${pm.lesson?`<div class="story pm-lesson"><b>${had?'You knew this one':'Lesson learned'}: ${esc(pm.lesson.n)}</b><p>${esc(pm.lesson.d)} ${had?'Now make it count.':'This carries into every company you start from now on.'}</p></div>`:''}
  <div class="ladder" aria-label="Funding stages reached">${STAGES.map((n,i)=>`<span class="${i<reach?'hit':''} ${i<best&&i>=reach?'best':''}">${n}</span>`).join('')}</div>
  <p class="muted ladder-note">This run: ${reach?STAGES[reach-1]:'no round raised'}. Your best ever: ${best?STAGES[best-1]:'none yet'}.${eng&&eng.ended>=20?` Only ${Math.round(eng.listed/eng.ended*100)}% of ${fmt(eng.ended)} companies on Runway ever listed, and ${Math.round(eng.acquired/eng.ended*100)}% were acquired. Beat the engine.`:' Most companies never make it to IPO. Beat the engine.'}</p>`}
+/* Inbox: messages from your people, the market and your past decisions. Answer now, or let them expire. */
+const inboxUnread=()=>(S.inbox||[]).filter(m=>m.c?!m.res:!m.read).length;
+function inboxHTML(){const box=S.inbox||[],open=box.filter(m=>m.c&&!m.res),rest=box.filter(m=>!(m.c&&!m.res)),mi=S.mi||0,ppl=S.ppl||[];
+ const one=m=>{const left=m.exp!=null?m.exp-mi:null;return `<div class="msg ${m.c&&!m.res?'open':''} ${!m.read&&!m.c?'new':''}"><div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(m.from||'')}${m.mi!=null?' · '+esc(dstr(m.mi)):''}</span></div><p>${esc(m.text||'')}</p>
+  ${m.c&&!m.res?`<div class="choices">${m.c.map((c,i)=>`<button class="btn ${i?'alt':''} sm" data-act="msg" data-v="${m.id}|${i}">${esc(c.l)}${c.odds?`<small>Risky: about ${Math.round(c.odds*100)}% it works</small>`:''}</button>`).join('')}</div>${left!=null?`<p class="muted msg-exp">${left<=0?'Expires this month':`Expires in ${left} month${left===1?'':'s'}`}. If you don't answer: "${esc(m.c[m.c.length-1].l)}".</p>`:''}`:''}
+  ${m.res?`<p class="msg-res">${m.pick?`<b>You chose:</b> ${esc(m.pick)}. `:''}${esc(m.res)}</p>`:''}</div>`};
+ return `<h2>Inbox</h2>${ppl.length?`<div class="ppl">${ppl.map(p=>`<span class="person" title="${esc(E.TRAITS[p.tr]||'Your co-founder')}"><b>${esc(p.n)}</b><small>${esc(p.role==='cofounder'?'Co-founder':rn(p.role))} · ${esc(p.tr==='cofounder'?'co-founder':p.tr)} · trust ${Math.round(p.trust)}</small></span>`).join('')}</div>`:''}
+  ${open.length?`<h3>Waiting for you</h3>${open.map(one).join('')}`:'<p class="muted">Nothing needs an answer right now.</p>'}
+  ${rest.length?`<h3>Earlier</h3>${rest.slice(0,15).map(one).join('')}`:''}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`}
 function checklist(){const md=E.monthsInfo(now()),dd=S.phase==='hq'&&md.on&&!md.ok?`<div class="story day-done"><b>Today's months are done</b><p>The office closes at the end of this month. ${md.day} more months unlock in <b class="gate-t" data-at="${now()+md.inMs}">${fmtLeft(md.inMs)}</b>. You can still plan: hire, build and set prices.</p></div>`:'';const all=REGS.filter(rel),dn=all.filter(r=>done(r.id)).length,due=dueList(),next=[...due,...all.filter(r=>!done(r.id)&&!pend(r.id)&&!isDue(r))].slice(0,S.phase==='hq'?3:5);
  return `${dd}<h3>Setup checklist</h3><div class="prog"><i style="width:${dn/all.length*100}%"></i></div><p class="muted">${dn} of ${all.length} done${due.length?` · <b style="color:var(--red)">${due.length} due now</b>`:''}${all.some(r=>pend(r.id))?' · '+all.filter(r=>pend(r.id)).length+' processing':''}</p>
  <div class="clist">${next.map(r=>`<button class="citem ${isDue(r)?'due':''}" data-act="reg" data-v="${r.id}"><b>${esc(r.name)}</b><span>${isDue(r)?'Due now':esc(r.stage)}</span></button>`).join('')}</div>
@@ -1258,6 +1267,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
  else if(M.k==='exit')h=exitHTML();
  else if(M.k==='featGuide')h=guideHTML();
  else if(M.k==='ask')h=askHTML();
+ else if(M.k==='inbox')h=inboxHTML();
  else if(M.k==='cityp'){const pc=S.phase==='hq'?vcity():S.city;h=`<h2>${esc(pc)} profile</h2>${cityInfoHTML(pc)}<p class="muted">Simplified game multipliers based on each city's general reputation, not measured data.${pc!==S.city?' Your costs and customer spend follow your HQ city.':''}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='daily')h=`<h2>Daily stand-up</h2><p style="font-size:17px">Day ${M.n} streak. Ten minutes, everyone aligned on today's priorities: <b>morale +${M.mo||5}</b> and <b>hype +${M.hy||5}</b>.</p><p class="muted">Teams that meet every day stay sharper. Come back tomorrow to keep the streak; the boost grows for a week.</p><button class="btn" data-act="close">Let's go</button>`;
  else if(M.k==='badges')h=`<h2>Badges</h2><p class="muted">${(S.ach||[]).length} of ${ACH.length} earned this run.</p>${badgesHTML(true)}<button class="btn alt" style="margin-top:12px" data-act="close">Close</button>`;
@@ -1445,6 +1455,8 @@ const A={
  buyWc:async()=>{const j=await api('/api/shop',{op:'wildcard'});if(j&&j.ok){toast('+1 Wildcard');snd('coin')}await loadMe()},
  ad:v=>watchAd(v),
  landBuy:()=>{const c=LM&&LM.c,p=LM&&LM.p;LM=null;send({type:'land',k:S.cities.indexOf(c),id:p})},
+ inbox:()=>{LM={k:'inbox'};renderModal();if((S.inbox||[]).some(m=>!m.c&&!m.read))send({type:'inboxRead'})},
+ msg:v=>{const [id,i]=String(v).split('|');send({type:'msg',id,i:+i})},
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};

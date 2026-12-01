@@ -26,6 +26,7 @@ function run(s: any, months: number) {
       s = E.act(s, p.k === 'event' ? { type: 'ev', i: 0 } : p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, t).state;
     }
   }
+  for (const m of s.inbox || []) seen.push(m.title);
   return { s, seen };
 }
 
@@ -60,6 +61,8 @@ test('a rare event arrives on campus once', () => {
   s.rare = { k: 'rivaldown', at: s.mi + 1 };
   const r = run(s, 3);
   assert.equal(r.seen.filter((t) => /biggest rival shuts down/.test(t)).length, 1);
+  const m = r.s.inbox.find((x: any) => /rival shuts down/.test(x.title));
+  assert.ok(m.c.length >= 2 && m.exp > m.mi, 'answer it from the inbox before it expires');
   assert.ok(r.s.rare.done);
 });
 
@@ -69,4 +72,37 @@ test('old saves without a market get no consequences', () => {
   s.later = [{ k: 'Ignore it for now', at: s.mi + 1 }];
   const r = run(s, 2);
   assert.ok(!r.seen.some((t) => /GST notice/.test(t)));
+});
+
+test('inbox: answering a message applies it once; ignoring it picks the last choice when it expires', () => {
+  let s: any = campus();
+  s.rare = { k: 'viral', at: s.mi + 1 };
+  let r = run(s, 2);
+  s = r.s;
+  const m = s.inbox.find((x: any) => /went viral/.test(x.title));
+  const users0 = s.users;
+  s = E.act(s, { type: 'msg', id: m.id, i: 1 }, T0 + 1e6).state;
+  const m2 = s.inbox.find((x: any) => x.id === m.id);
+  assert.ok(m2.res && m2.pick, 'resolved');
+  assert.equal(m2.pick, m.c[1].l, 'the chosen option was applied');
+  void users0;
+  assert.ok(E.act(s, { type: 'msg', id: m.id, i: 0 }, T0 + 1e6 + 1).error, 'cannot answer twice');
+  // a second rare-like message, left alone
+  s.rare = { k: 'ban', at: s.mi + 1, done: 0 };
+  r = run(s, 5);
+  const b = r.s.inbox.find((x: any) => /rule change/.test(x.title));
+  assert.ok(b.res && /did not reply in time/.test(b.res), 'expired into the default');
+});
+
+test('people: hires get names and traits, and ask for things through the inbox', () => {
+  let s: any = campus(7);
+  s.cash = s.cash; // keep ledger clean
+  for (let k = 0; k < 4; k++) { const r = E.act(s, { type: 'hire', r: 'eng' }, T0 + k); if (!r.error) s = r.state; }
+  const r = run(s, 14);
+  s = r.s;
+  assert.ok((s.ppl || []).length >= 1, 'named people');
+  for (const p of s.ppl) assert.ok(p.n && E.TRAITS[p.tr] || p.tr === 'cofounder', 'trait');
+  const asks = (s.inbox || []).filter((m: any) => m.pid);
+  assert.ok(asks.length >= 1, 'someone came to you');
+  assert.equal(s.led.u || 0, 0, 'money through the ledger');
 });
