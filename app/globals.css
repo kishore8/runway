@@ -1401,3 +1401,5 @@ details.fold[open]>summary::after{content:'Hide details'}
 .pm ul{margin:6px 0 6px 18px;padding:0}.pm li{margin:4px 0}.pm-lesson{border-left:3px solid #3fbf8f}
 .ladder{display:flex;gap:4px;margin:12px 0 4px;flex-wrap:wrap}.ladder span{flex:1;min-width:64px;text-align:center;font-size:12px;padding:6px 4px;border-radius:6px;background:rgba(255,255,255,.05);color:var(--mut,#8a93a0)}
 .ladder span.hit{background:rgba(63,191,143,.22);color:#c9f2e1;font-weight:600}.ladder span.best{background:rgba(255,201,40,.14);color:#ffe08a}.ladder-note{font-size:13px}
+.clim-winter{border-color:rgba(120,180,255,.5)!important;color:#a8ccff}.clim-boom{border-color:rgba(255,159,26,.5)!important;color:#ffc46b}
+.grade{margin:6px 0 0;font-size:14px}.grade b{display:inline-block;min-width:26px;text-align:center;border-radius:6px;padding:1px 6px;margin-right:6px;background:rgba(255,255,255,.1)}.g-S b{background:#ffc928;color:#111}.g-A b{background:#3fbf8f;color:#08130e}.g-B b{background:#4f8ff7;color:#fff}

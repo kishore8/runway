@@ -934,7 +934,7 @@ const cacV=()=>Math.round(sec().vpu*2.2*cityMul('ops')*(1+crowd()*.6)*(1+S.users
 const supCov=()=>Math.min(1,(st('sup')*4000*rw('sup')+sum('hub')*2500*bw('hub'))/Math.max(1,S.users));
 const mQual=()=>MK.quality({builders:st('eng')*rw('eng')+st('pm')*rw('pm')+.5*st('des')*rw('des'),labs:sum('lab')*bw('lab')+sum('ai')*bw('ai'),supportCover:supCov(),morale:S.morale,users:S.users});
 const mVal=()=>MK.value(mQual(),lev().price,lev().disc);
-const rivalS=()=>S.rival||{n:'',price:1,str:Math.round((.25+.3*crowd())*100)/100,q:.9};
+const rivalS=()=>S.rival||{n:'',price:1,str:Math.round(Math.min(.9,(.25+.3*crowd())*(S.clim&&S.clim.rv||1))*100)/100,q:.9};
 const mShare=()=>MK.rivalShare(mVal(),rivalS());
 const mDist=()=>MK.distress(S.ap||0,Math.max(1,payroll()+opsCost()),S.apM||0);
 const churnM=()=>{if(S.phase!=='hq')return S.morale<30?.06:.025;return MK.churn({arch:ARCH(),value:mVal(),supportCover:supCov(),morale:S.morale,share:mShare(),distress:mDist().level})};
@@ -1942,7 +1942,7 @@ export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  const yr=Math.min(CUR_Y,Math.max(2017,Math.floor(o.year)||CUR_Y));
  Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:yr===CUR_Y?CUR_M:0,aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.day,d:alDay(o.now)};S.climKey=str(o.climKey||'',60)||`${S.seed}|${S.co}`;
  S.les=(o.lessons||[]).filter(k=>LESSONS[k]).slice(0,8);if(les('rest'))S.morale=clamp(S.morale+10);if(les('board'))S.boardConf=10;
- S.clim={k:climK(0),n:0,until:18+climH('gap',0)%13,tw:.7+(climH('tw')%46)/100};
+ S.clim={k:climK(0),n:0,until:18+climH('gap',0)%13,tw:.7+(climH('tw')%46)/100,rv:.75+(climH('rv')%61)/100};
  ledInit();if(lvl>=2)S.cash+=IN(500000,'bonus','Founder level bonus');if(lvl>=6)S.cash+=IN(1500000,'bonus','Veteran founder bonus');if(lvl>=4)S.hype=clamp(S.hype+15);
  S.q=[...(G.some(c=>c.id==='s_'+sc.id)?['s_'+sc.id]:[]),...G.filter(c=>c.city===city&&!c.need).slice(0,1).map(c=>c.id)];S.hist=[mrr()];S.fin.cur.start=S.cash;
  log(`${today()}: ${S.name} starts ${S.co} (${sc.name.toLowerCase()}) in ${city} with ${money(S.cash)} in the bank.${S.runs?` Founder level ${lvl}: this is company number ${S.runs+1}.`:''}`);
@@ -2093,7 +2093,18 @@ export function postMortem(){if(!S||S.phase!=='over')return null;const end=S.end
  const sp=E2.filter(e=>e.a<0&&!['op','unrec','open','sal','fine'].includes(e.c)).sort((a,b)=>a.a-b.a)[0];
  return{end,bad,causes:c.sort((a,b)=>b.w-a.w).slice(0,3).map(x=>x.t),noReturn:bad?nr:null,costliest:sp?{t:sp.t,amt:-sp.a,m:dstr(sp.m)}:null,lesson:LESSON_FOR[end]?{k:LESSON_FOR[end],...LESSONS[LESSON_FOR[end]]}:null,goal:S.goal||0,climate:S.clim?CLIM[S.clim.k].t:null}}
 /** The funding climate this company is in, for the UI. */
-export function climateInfo(){if(!S||!S.clim)return null;const C=clim();return{k:S.clim.k,title:C.t,text:C.d,tailwind:S.clim.tw}}
+export function climateInfo(){if(!S||!S.clim)return null;const C=clim(),tw=S.clim.tw||1,rv=S.clim.rv||1;return{k:S.clim.k,title:C.t,text:C.d,tailwind:tw,rival:rv,
+ demand:tw>=1.05?'Customers in your space are keen right now.':tw<=.85?'Customers in your space are hard to win right now.':'Normal customer demand.',
+ rivalText:rv>=1.15?'Your main rival is strong and well funded.':rv<=.85?'Your rivals are weak.':'Your rivals are about as strong as you.'}}
+/** How good the ending was, so failing well still counts for something. */
+export function endGrade(){if(!S||S.phase!=='over')return null;const e=S.end,g=S.goal||0,sold=S.sold||0;
+ if(e==='ipo'||(e==='retire'&&S.listed))return{g:'S',n:'Listed company',d:'Very few founders get here.'};
+ if(e==='retire')return{g:'A',n:'Built to last',d:'You ran the company for years and handed it on.'};
+ if(e==='ousted'&&S.listed)return{g:'B',n:'Founder of a listed company',d:'You took it public. The board took it from there.'};
+ if(e==='acq')return sold>=1e9?{g:'A',n:'Big exit',d:'A sale most founders only dream of.'}:sold>=1e8?{g:'B',n:'Good exit',d:'A real return for you and your investors.'}:{g:'C',n:'Soft landing',d:'You sold before it got worse. Your team still has jobs.'};
+ if(g>=2)return{g:'C',n:'Went down swinging',d:'You raised real rounds before it ended. Investors will take your call next time.'};
+ if(g>=1)return{g:'D',n:'Raised, then ran out',d:'You convinced investors once. Next time, make the money last.'};
+ return{g:'E',n:'First attempt',d:'Most first startups end here. Most second ones are better for it.'}}
 /** Daily months, for the UI: on, months left today, whether the next month can start, ms until more unlock. */
 export function monthsInfo(now:number){if(!S||!S.al)return{on:false,left:99,free:false,ok:true,inMs:0,ad:false};const d=alDay(now),free=(S.mi||0)<AL.freeMi,left=d>S.al.d?Math.min(AL.max,S.al.b+AL.day*(d-S.al.d)):S.al.b;return{on:true,left,free,freeLeft:Math.max(0,AL.freeMi-(S.mi||0)),ok:free||left>=1,inMs:Math.max(0,(d+1)*864e5-19800000-now),ad:S.al.ad!==d,max:AL.max,day:AL.day}}
 export {groupInfo,empireInfo,founderAge,succOpts,ladder,goalInfo,blockKind,HQI,CEN,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,payout,capInit,LEVELS,PERKS,levelOf,repFor,mcapNow,PUB,PLOT,GW,cityOf,plotRC,ringOf,parcelOf,plotOpen,parcels,landOwned,landCost,baseR,hqOf,cityL,branchL,crowd,playStyle,SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,

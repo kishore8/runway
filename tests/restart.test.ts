@@ -52,3 +52,15 @@ test('"same market, try again" replays the same climate and tailwind with a new 
     assert.deepEqual(b.clim, a.clim);
   }
 });
+
+test('every ending gets a grade, and the market is described for the UI', () => {
+  const s = goBroke();
+  E.bindView(s);
+  const g = E.endGrade()!;
+  assert.ok(['S', 'A', 'B', 'C', 'D', 'E'].includes(g.g) && g.n && g.d);
+  const fresh = E.newGame({ name: 'A', co: 'Q', city: 'Pune', sector: 'saas', year: 2026, seed: 2, now: T0, country: 'in' } as any).state;
+  E.bindView(fresh);
+  const c = E.climateInfo()!;
+  assert.ok(['boom', 'normal', 'winter'].includes(c.k) && c.title && c.demand && c.rivalText);
+  assert.ok(fresh.clim.rv >= 0.75 && fresh.clim.rv <= 1.35);
+});
