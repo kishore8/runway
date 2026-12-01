@@ -1140,10 +1140,19 @@ function render(){if(!S)return;E.bindView(S);renderBar();shell();const ph=S.phas
   setHTML($('#hud2'),'');setHTML($('#sh'),`<h1>${T[0]}</h1>`);
   setHTML($('#below'),`<div class="panel"><p style="font-size:17px;margin-top:0">${esc(S.name)}: ${esc(T[1])}</p>${(S.epilogue||[]).length?`<div class="story"><b>Epilogue</b>${S.epilogue.map(l=>`<p>${esc(l)}</p>`).join('')}</div>`:''}
    <div class="stat2">${S.legacy?`<div><span class="muted">Legacy score</span><b>${fmt(S.legacy.score)}</b></div>`:''}<div><span class="muted">Founded</span><b>${esc(dstr(0))}</b></div><div><span class="muted">Peak ARR</span><b>${money(S.peak*12)}</b></div><div><span class="muted">${goods()?'Customers':'Users'}</span><b>${fmt(S.users)}</b></div><div><span class="muted">Cities</span><b>${Math.max(1,S.cities.length)}</b></div><div><span class="muted">Your ownership</span><b>${S.own}%</b></div><div><span class="muted">Registrations done</span><b>${REGS.filter(r=>rel(r)&&done(r.id)).length} / ${REGS.filter(rel).length}</b></div><div><span class="muted">Playbook quiz</span><b>${(S.quiz||[0,0])[0]} / ${(S.quiz||[0,0])[1]}</b></div><div><span class="muted">Badges this run</span><b>${(S.ach||[]).length}</b></div></div>
-   ${ME&&ME.founder?`<div class="story"><b>Serial founder</b><p>You are a level ${ME.founder.level} founder with ${ME.founder.rep} reputation. Your next company starts stronger.${ME.founder.next?` ${ME.founder.next-ME.founder.rep} more reputation to reach level ${ME.founder.level+1}.`:''}</p></div>`:''}<div class="row"><button class="btn" data-act="reset">Start your next company</button><button class="btn alt" data-act="playbook">Review the Playbook</button><button class="btn alt" data-act="fin">Finances</button><button class="btn alt" data-act="badges">Badges</button></div></div>`);
+   ${restartHTML()}
+   ${ME&&ME.founder?`<div class="story"><b>Serial founder</b><p>You are a level ${ME.founder.level} founder with ${ME.founder.rep} reputation. Your next company starts stronger.${ME.founder.next?` ${ME.founder.next-ME.founder.rep} more reputation to reach level ${ME.founder.level+1}.`:''}</p></div>`:''}<div class="row"><button class="btn" data-act="reset">Start your next company</button>${S.clim?`<button class="btn alt" data-act="retry">Same market, try again</button>`:''}<button class="btn alt" data-act="playbook">Review the Playbook</button><button class="btn alt" data-act="fin">Finances</button><button class="btn alt" data-act="badges">Badges</button></div></div>`);
   setHTML($('#side'),`<div id="hof">${hofHTML()}</div>`)}
  renderModal()}
 
+/* End screen: why it failed (in your own numbers), the lesson you keep, and how rare a win is. */
+const STAGES=['Seed','Series A','Series B','Series C','IPO'];
+function restartHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.founder,had=pm.lesson&&F&&(F.lessons||[]).includes(pm.lesson.k),eng=F&&F.engine;
+ const reach=pm.goal+(S.listed?1:0),best=Math.max(reach,(F&&F.bestGoal)||0);
+ return `${pm.bad&&pm.causes.length?`<div class="story warn pm"><b>What went wrong</b><ul>${pm.causes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${pm.noReturn?`<p class="muted">Point of no return: ${esc(pm.noReturn)}, when cash fell under three months of losses and never recovered.</p>`:''}${pm.costliest?`<p class="muted">Biggest single spend: ${esc(pm.costliest.t)} (${money(pm.costliest.amt)}) in ${esc(pm.costliest.m)}.</p>`:''}</div>`:''}
+ ${pm.lesson?`<div class="story pm-lesson"><b>${had?'You knew this one':'Lesson learned'}: ${esc(pm.lesson.n)}</b><p>${esc(pm.lesson.d)} ${had?'Now make it count.':'This carries into every company you start from now on.'}</p></div>`:''}
+ <div class="ladder" aria-label="Funding stages reached">${STAGES.map((n,i)=>`<span class="${i<reach?'hit':''} ${i<best&&i>=reach?'best':''}">${n}</span>`).join('')}</div>
+ <p class="muted ladder-note">This run: ${reach?STAGES[reach-1]:'no round raised'}. Your best ever: ${best?STAGES[best-1]:'none yet'}.${eng&&eng.ended>=20?` Only ${Math.round(eng.listed/eng.ended*100)}% of ${fmt(eng.ended)} companies on Runway ever listed, and ${Math.round(eng.acquired/eng.ended*100)}% were acquired. Beat the engine.`:' Most companies never make it to IPO. Beat the engine.'}</p>`}
 function checklist(){const md=E.monthsInfo(now()),dd=S.phase==='hq'&&md.on&&!md.ok?`<div class="story day-done"><b>Today's months are done</b><p>The office closes at the end of this month. ${md.day} more months unlock in <b class="gate-t" data-at="${now()+md.inMs}">${fmtLeft(md.inMs)}</b>. You can still plan: hire, build and set prices.</p></div>`:'';const all=REGS.filter(rel),dn=all.filter(r=>done(r.id)).length,due=dueList(),next=[...due,...all.filter(r=>!done(r.id)&&!pend(r.id)&&!isDue(r))].slice(0,S.phase==='hq'?3:5);
  return `${dd}<h3>Setup checklist</h3><div class="prog"><i style="width:${dn/all.length*100}%"></i></div><p class="muted">${dn} of ${all.length} done${due.length?` · <b style="color:var(--red)">${due.length} due now</b>`:''}${all.some(r=>pend(r.id))?' · '+all.filter(r=>pend(r.id)).length+' processing':''}</p>
  <div class="clist">${next.map(r=>`<button class="citem ${isDue(r)?'due':''}" data-act="reg" data-v="${r.id}"><b>${esc(r.name)}</b><span>${isDue(r)?'Due now':esc(r.stage)}</span></button>`).join('')}</div>
@@ -1435,10 +1444,12 @@ const A={
  buyWc:async()=>{const j=await api('/api/shop',{op:'wildcard'});if(j&&j.ok){toast('+1 Wildcard');snd('coin')}await loadMe()},
  ad:v=>watchAd(v),
  landBuy:()=>{const c=LM&&LM.c,p=LM&&LM.p;LM=null;send({type:'land',k:S.cities.indexOf(c),id:p})},
+ retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
-async function startGame(demo){if(inflight)return;const yr=+(($('#yr')||{}).value)||CUR_Y,body={name:($('#nm').value||'').trim()||(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
- inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){setState(j.state);play(j.events);snd('ok')}}finally{inflight=false;render()}}
+let RETRY=false;
+async function startGame(demo){if(inflight)return;const yr=+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo,name:($('#nm').value||'').trim()||(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
+ inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){RETRY=false;setState(j.state);play(j.events);snd('ok')}}finally{inflight=false;render()}}
 
 /* ---------- mount ---------- */
 export function mountGame(root,opts={}){CFG=opts||{};if(typeof window!=='undefined'&&location.pathname.startsWith('/dev'))window.__rw={play,faceSVG};initAds(CFG.adsMode||'off',CFG.adClient);

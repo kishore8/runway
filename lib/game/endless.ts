@@ -61,11 +61,23 @@ export async function myRank(userId: string) {
 }
 
 /* ---------- serial founder ---------- */
+let statsCache: { at: number; v: { ended: number; listed: number; acquired: number } | null } | null = null;
+/** How often the engine wins: companies that ever finished, and how many listed or sold. Cached 10 minutes. */
+export async function engineStats() {
+  if (statsCache && Date.now() - statsCache.at < 600_000) return statsCache.v;
+  const { data, error } = await db().rpc('engine_stats');
+  statsCache = { at: Date.now(), v: error ? null : (data as any) };
+  return statsCache.v;
+}
+
 export async function founder(userId: string) {
   const { data } = await db().from('profiles').select('rep,runs,best_ending').eq('id', userId).maybeSingle();
+  // migration 015 columns, read separately so the game still works before it runs
+  const { data: x } = await db().from('profiles').select('lessons,best_goal').eq('id', userId).maybeSingle();
   const rep = data?.rep || 0;
   const level = levelOf(rep);
   return {
+    lessons: ((x as any)?.lessons || []) as string[], bestGoal: ((x as any)?.best_goal || 0) as number, engine: await engineStats(),
     rep, level, runs: data?.runs || 0, best: data?.best_ending || null,
     next: LEVELS[level] ?? null,
     perks: PERKS.map((p: any) => ({ ...p, on: level >= p.lvl })),

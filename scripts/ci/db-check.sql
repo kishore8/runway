@@ -8,6 +8,7 @@ insert into public.ops_events (kind, route, msg) values ('server_error', 'ci', '
 select public.ops_summary(24);
 insert into public.ops_events (kind, route, msg, meta) values ('visit', '/', '', '{"s":"abc12345","dev":"phone","w":400}');
 select public.funnel_summary(24);
+select public.engine_stats();
 select public.cleanup_old(1000);
 
 -- The public key may read leaderboard display columns but never player ids, and may not write anything.

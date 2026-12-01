@@ -6,6 +6,7 @@ import { needsSave } from '@/lib/game/save-policy';
 import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue, type GameState, type GameEvent } from '@/lib/engine/core';
 import { generateEvent, spendAi } from '@/lib/ai/gm';
 import { withContext, publishNews } from '@/lib/game/liveops';
+import { LESSON_FOR } from '@/lib/engine/core';
 import { recordPoints, raidColumns, addRep, currentLiveEvent, unseenRaids, markRaidsSeen } from '@/lib/game/endless';
 import { applyRaids, injectLive } from '@/lib/engine/core';
 
@@ -90,6 +91,15 @@ async function recordEnding(userId: string, s: GameState) {
   const { data: p2 } = await db().from('profiles').select('runs,best_ending').eq('id', userId).maybeSingle();
   const better = !p2?.best_ending || (rank(s.end) && (!rank(p2.best_ending) || rank(s.end) < rank(p2.best_ending)));
   await db().from('profiles').update({ badges, runs: (p2?.runs || 0) + 1, ...(better ? { best_ending: s.end } : {}) }).eq('id', userId);
+  // restart loop (migration 015): the lesson this ending teaches, and the furthest funding stage reached.
+  // Separate update so a missing migration never blocks the main one.
+  const lesson = (LESSON_FOR as Record<string, string>)[s.end || ''];
+  const { data: p3 } = await db().from('profiles').select('lessons,best_goal').eq('id', userId).maybeSingle();
+  if (p3) {
+    const lessons = Array.from(new Set([...(p3.lessons || []), ...(lesson ? [lesson] : [])]));
+    const goal = Math.max(p3.best_goal || 0, (s.goal || 0) + (s.listed ? 1 : 0));
+    await db().from('profiles').update({ lessons, best_goal: goal }).eq('id', userId);
+  }
 }
 
 /** Resolves any requests the engine made for Claude-written content during this turn. */

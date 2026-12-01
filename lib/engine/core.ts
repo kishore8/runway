@@ -664,7 +664,7 @@ function finishMonth(card,pickL,r){ap(r.fx||{},card.title);const rep=resolveMont
  log(`${dstr(S.mi-1)}: ${card.title}. ${r.t}`,r.luck==='It did not pay off.'||r.verdict==='bad'?'bad':'');snd(rep.pen.length?'bad':'click');save();render()}
 function scriptedCard(){const fits=c=>(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp)&&(!c.need||done(c.need));let pool=[...G,...LCARDS()].filter(c=>indOK(c)&&fits(c)&&!S.used.includes(c.id));
  if(!pool.length){S.used=[];pool=[...G,...LCARDS()].filter(c=>indOK(c)&&fits(c)&&c.id!==S.card)}return pool[rnd(pool.length)].id}
-function nextMonth(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<b*2&&!S.lowWarn){S.lowWarn=1;toast(`Careful: only about ${Math.max(1,Math.floor(S.cash/b))} month(s) of cash left. Pick cheaper options or grow revenue.`)}}
+function nextMonth(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<b*(les('cash')?6:2)&&!S.lowWarn){S.lowWarn=1;toast(`Careful: only about ${Math.max(1,Math.floor(S.cash/b))} month(s) of cash left. Pick cheaper options or grow revenue.`)}}
  if(S.cash<0&&!S.rescued&&S.month<=24){S.rescued=1;M={k:'scene',title:'The bank balance is red',lines:[['you','The account is overdrawn. Salaries are due Monday.'],['amma','I have an FD I was saving for your wedding. Take it. Weddings can wait, dreams cannot.'],['priya','Or we both freelance nights for a few months. It will hurt, but we keep going.']],
   choices:[{l:'Take Amma\'s FD (₹6 lakh)',fx:{cash:600000-S.cash,morale:-4},flag:{fd:1},t:'Amma transfers the money without a word. You promise yourself you will pay her back with interest.'},{l:'Freelance nights (₹4 lakh, exhausting)',fx:{cash:400000-S.cash,morale:-18},t:'Three months of 2 am code reviews for other people. The company survives.'},{l:'Shut it down',fx:{},shut:1,t:'You close the company.'}]};return save(),render()}
  if(S.cash<0)return end('broke');if(S.morale<=0)return end('burnout');
@@ -1763,13 +1763,19 @@ const FUT=[
   {l:'Hope you are not a target',odds:.6,win:{fx:{},t:'Nobody comes for you.'},lose:{fx:{cashPct:-10,hype:-12},t:'A breach. Customers are furious.'}}]}];
 /** Profitable in at least half of the last n closed months (what listing bankers look for). */
 const profitRun=n=>{const m=(S.fin&&S.fin.months||[]).slice(-n);return m.length>=n&&m.filter(x=>(x.net||0)>0).length>=Math.ceil(n/2)};
+/* Lessons: each way of failing teaches the founder something that carries into the next company. */
+const LESSONS={cash:{n:'Watch the runway',d:'Your CFO warns you when runway drops under 6 months, not 2.'},
+ rest:{n:'Pace yourself',d:'You start every company with +10 morale.'},
+ board:{n:'Manage the board',d:'You start with the board on your side (+10 board confidence).'}};
+const LESSON_FOR={broke:'cash',burnout:'rest',ousted:'board'};
+const les=k=>!!(S.les&&S.les.includes(k));
 const macroMul=()=>S.macro&&S.mi<S.macro.until?S.macro.gm:1;
 /* Run conditions: every company starts in a funding climate (boom, normal or winter) with its own
    demand tailwind, and the climate changes every 1.5-2.5 years. Same choices, different luck. */
 const CLIM={boom:{fm:1.3,dm:1.1,cf:6,t:'Funding boom',d:'Investors are writing cheques fast and valuations are high. Customers are spending too.'},
  normal:{fm:1,dm:1,cf:0,t:'Steady market',d:'Investors are careful but open. Good numbers get funded.'},
  winter:{fm:.5,dm:.75,cf:-14,t:'Funding winter',d:'VCs have slowed right down. Rounds take longer, valuations are lower, and customers are cutting budgets.'}};
-const climH=(a,n=0)=>hash(`${S.seed}|${S.co}|clim|${a}|${n}`);
+const climH=(a,n=0)=>hash(`${S.climKey||S.seed+'|'+S.co}|clim|${a}|${n}`);
 const climK=n=>{const r=climH('k',n)%100;return r<20?'boom':r<62?'normal':'winter'};
 const clim=()=>CLIM[S.clim?S.clim.k:'normal']||CLIM.normal;
 const climDm=()=>clim().dm*(S.clim?S.clim.tw:1);
@@ -1928,13 +1934,15 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 
 export type GameState=any;
 export type GameEvent={t:string;[k:string]:any};
-export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string;pace?:number;daily?:boolean};
+export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string;pace?:number;daily?:boolean;lessons?:string[];climKey?:string};
 
 /** Start a new company. */
 export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  const sc=SECTORS.find(x=>x.id===o.sector)||SECTORS[0],lvl=Math.max(1,Math.min(8,Math.floor(o.lvl||1)));applyPack(PACKS[o.country]?o.country:'in');S.country=CTRY;const city=CITIES.slice(0,lvl>=3?CITIES.length:6).includes(o.city)?o.city:CITIES[0];
  const yr=Math.min(CUR_Y,Math.max(2017,Math.floor(o.year)||CUR_Y));
- Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:yr===CUR_Y?CUR_M:0,aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.day,d:alDay(o.now)};S.clim={k:climK(0),n:0,until:18+climH('gap',0)%13,tw:.7+(climH('tw')%46)/100};
+ Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:yr===CUR_Y?CUR_M:0,aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.day,d:alDay(o.now)};S.climKey=str(o.climKey||'',60)||`${S.seed}|${S.co}`;
+ S.les=(o.lessons||[]).filter(k=>LESSONS[k]).slice(0,8);if(les('rest'))S.morale=clamp(S.morale+10);if(les('board'))S.boardConf=10;
+ S.clim={k:climK(0),n:0,until:18+climH('gap',0)%13,tw:.7+(climH('tw')%46)/100};
  ledInit();if(lvl>=2)S.cash+=IN(500000,'bonus','Founder level bonus');if(lvl>=6)S.cash+=IN(1500000,'bonus','Veteran founder bonus');if(lvl>=4)S.hype=clamp(S.hype+15);
  S.q=[...(G.some(c=>c.id==='s_'+sc.id)?['s_'+sc.id]:[]),...G.filter(c=>c.city===city&&!c.need).slice(0,1).map(c=>c.id)];S.hist=[mrr()];S.fin.cur.start=S.cash;
  log(`${today()}: ${S.name} starts ${S.co} (${sc.name.toLowerCase()}) in ${city} with ${money(S.cash)} in the bank.${S.runs?` Founder level ${lvl}: this is company number ${S.runs+1}.`:''}`);
@@ -2064,7 +2072,26 @@ export function bindView(state:GameState){applyPack(state.country||'in');S=state
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
 export {explainMonth,CATN,mQual,mVal,mShare,supCov,mDist,rivalS,ARCH};
-export {prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,netBurn,sellOpen,SELL_FROM};
+export {prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR};
+/** Why the company failed, in the player's own numbers: up to three causes (worst first), the month it
+    became unrecoverable, the single biggest spend, and the lesson this ending teaches. */
+export function postMortem(){if(!S||S.phase!=='over')return null;const end=S.end,bad=['broke','burnout','ousted'].includes(end);
+ const ms=(S.fin&&S.fin.months)||[],last=ms.slice(-6),c=[];const sum=(a,f)=>a.reduce((x,r)=>x+(f(r)||0),0);
+ if(last.length){const rev=sum(last,r=>r.rev),cost=sum(last,r=>r.sal+r.ops);
+  if(rev<=0&&cost>0)c.push({w:9,t:`You had no revenue in your last ${last.length} months but spent ${money(cost)}.`});
+  else if(rev>0&&cost/rev>1.5)c.push({w:cost/rev,t:`In your last ${last.length} months you spent ₹${(cost/rev).toFixed(1)} for every ₹1 of revenue.`});
+  const g=last.length>1&&last[0].rev>0?Math.pow(Math.max(1,last[last.length-1].rev)/last[0].rev,1/(last.length-1))-1:null;
+  if(g!=null&&g<.02)c.push({w:3,t:`Revenue grew only ${(g*100).toFixed(1)}% a month over that time. Early startups usually need far faster growth to raise money.`})}
+ const L=S.led,E2=(L&&L.e)||[],fines=E2.filter(e=>e.c==='fine').reduce((a,e)=>a-e.a,0);
+ if(fines>0)c.push({w:2+fines/1e6,t:`${money(fines)} went on fines and penalties for missed registrations and compliance.`});
+ if(end==='broke'&&!(S.goal>0))c.push({w:2.5,t:'You never raised outside money, so your savings had to carry everything.'});
+ if(S.clim&&S.clim.k==='winter')c.push({w:2,t:'The end came in a funding winter, when investors had slowed right down.'});
+ if(end==='burnout'||S.morale<30)c.push({w:end==='burnout'?8:2,t:`Morale ended at ${Math.round(S.morale)} out of 100. Tired teams stop shipping and start leaving.`});
+ if(end==='ousted')c.push({w:8,t:'The board lost confidence after weak results and voted you out.'});
+ if((S.ap||0)>0)c.push({w:2,t:`You still owed suppliers ${money(S.ap)} in unpaid bills.`});
+ let nr=null;for(let i=ms.length-1;i>=0;i--){const r=ms[i],b=(r.sal+r.ops)-r.rev;if(!(b>0&&r.end<b*3)){nr=ms[i+1]?ms[i+1].m:null;break}if(i===0)nr=ms[0].m}
+ const sp=E2.filter(e=>e.a<0&&!['op','unrec','open','sal','fine'].includes(e.c)).sort((a,b)=>a.a-b.a)[0];
+ return{end,bad,causes:c.sort((a,b)=>b.w-a.w).slice(0,3).map(x=>x.t),noReturn:bad?nr:null,costliest:sp?{t:sp.t,amt:-sp.a,m:dstr(sp.m)}:null,lesson:LESSON_FOR[end]?{k:LESSON_FOR[end],...LESSONS[LESSON_FOR[end]]}:null,goal:S.goal||0,climate:S.clim?CLIM[S.clim.k].t:null}}
 /** The funding climate this company is in, for the UI. */
 export function climateInfo(){if(!S||!S.clim)return null;const C=clim();return{k:S.clim.k,title:C.t,text:C.d,tailwind:S.clim.tw}}
 /** Daily months, for the UI: on, months left today, whether the next month can start, ms until more unlock. */

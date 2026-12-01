@@ -1398,3 +1398,6 @@ details.fold[open]>summary::after{content:'Hide details'}
 .exit-warn{background:rgba(255,159,26,.12);border:1px solid rgba(255,159,26,.35);border-radius:10px;padding:8px 12px;font-size:13px;margin:8px 0}
 .notes{display:grid;gap:8px;margin:10px 0}.note{border-left:3px solid var(--gold,#ffc928);padding:4px 10px;background:rgba(255,255,255,.04);border-radius:0 8px 8px 0}.note p{margin:4px 0;font-size:14px}
 .warn-pill{border-color:rgba(255,159,26,.5)!important;color:#ffb347}.day-done{border-left-color:#ffb347!important}
+.pm ul{margin:6px 0 6px 18px;padding:0}.pm li{margin:4px 0}.pm-lesson{border-left:3px solid #3fbf8f}
+.ladder{display:flex;gap:4px;margin:12px 0 4px;flex-wrap:wrap}.ladder span{flex:1;min-width:64px;text-align:center;font-size:12px;padding:6px 4px;border-radius:6px;background:rgba(255,255,255,.05);color:var(--mut,#8a93a0)}
+.ladder span.hit{background:rgba(63,191,143,.22);color:#c9f2e1;font-weight:600}.ladder span.best{background:rgba(255,201,40,.14);color:#ffe08a}.ladder-note{font-size:13px}

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { randomInt } from 'node:crypto';
-import { requireUser } from '@/lib/supabase/server';
+import { requireUser, adminClient } from '@/lib/supabase/server';
 import { loadActive, createGame, refresh, forClient, touchDaily, saveGame } from '@/lib/game/store';
 import { newGame, grantDaily, SECTORS, CITIES, CUR_Y, setCountry, PACKS } from '@/lib/engine/core';
 import { aiEnabled } from '@/lib/ai/gm';
@@ -34,6 +34,7 @@ const NewGame = z.object({
   year: z.number().int().min(2017).max(CUR_Y),
   demo: z.boolean().default(false),
   aiOn: z.boolean().default(true),
+  retry: z.boolean().default(false), // same market as the last finished company
 });
 
 /** Start a new company (replaces any active one). */
@@ -52,7 +53,14 @@ export async function POST(req: Request) {
   const cityIdx = CITIES.indexOf(body.data.city);
   const f = await founder(user.id);
   if (cityIdx >= 6 && f.level < 3) return NextResponse.json({ error: 'reach founder level 3 to start in this city' }, { status: 400 });
-  let { state, events } = newGame({ ...body.data, country, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, pace: gamePace(), daily: process.env.GAME_DAILY !== 'off' && !body.data.demo });
+  // "same market, try again": reuse the last finished company's market (climate and tailwind)
+  let climKey: string | undefined;
+  if (body.data.retry) {
+    const { data: last } = await adminClient().from('games').select('state').eq('user_id', user.id).eq('status', 'ended').order('ended_at', { ascending: false }).limit(1).maybeSingle();
+    const ls = (last as any)?.state;
+    if (ls) climKey = String(ls.climKey || `${ls.seed}|${ls.co}`).slice(0, 60);
+  }
+  let { state, events } = newGame({ ...body.data, country, lessons: f.lessons, climKey, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, pace: gamePace(), daily: process.env.GAME_DAILY !== 'off' && !body.data.demo });
   const row = await createGame(user.id, state);
   const streak = await touchDaily(user.id);
   if (streak) {
