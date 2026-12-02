@@ -17,7 +17,7 @@ const big = (a, pct, min) => Math.max(min, Math.round((a * pct) / 1000) * 1000);
 export const LATER = {
   'Promise it': {
     p: 0.6, in: [3, 8], title: 'The features you promised',
-    text: 'The big client signed because of the demo, and now they want every feature you promised. Your engineers spend two months building them instead of your roadmap.',
+    text: 'The big client signed because of the demo, and now they want every feature you promised. Building them eats the next two months instead of your roadmap.',
     fx: (a) => ({ morale: -8, cash: -big(a, 0.01, 150000) }),
   },
   'Deal with it later': {
@@ -112,7 +112,7 @@ export const RARE = [
   {
     k: 'fraud', when: (x) => x.heads >= 20 && !x.finLead && x.cash > 1e7, why: 'A big team, a lot of cash, and nobody senior checking the payments.', make: () => ({
       title: 'Money is missing',
-      text: 'Your finance team found months of payments to a vendor that does not exist. Someone senior set it up.',
+      text: 'Your bank flagged months of payments to a vendor that does not exist. Someone senior set it up, and nobody was checking.',
       c: [
         { l: 'Report it, tell your investors and fix the controls', fx: { cashPct: -8, hype: -4, morale: 4, boardConf: 6 }, t: 'Embarrassing, but investors trust you more for telling them first.' },
         { l: 'Recover what you can quietly', fx: { cashPct: -6, morale: -4 }, t: 'You recover a little. The rumours inside the company do not stop.' },

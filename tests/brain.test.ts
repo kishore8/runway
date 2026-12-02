@@ -134,3 +134,16 @@ test('people only come to you with a reason, and say what it is', () => {
   const m = (s.inbox || []).find((x: any) => x.pid === 'p1');
   assert.ok(m && /morale is \d+ out of 100|supporting far more customers/i.test(m.text), 'burnout message names its reason');
 });
+
+test('nobody you have not hired talks to you: money advice comes from your accountant until you hire finance', () => {
+  const s = campus(19);
+  s.staff = { ...(s.staff || {}), cfo: 0, fin: 0 };
+  E.bindView(s);
+  assert.match(E.advisor(), /CA|accountant/);
+  s.staff.fin = 1; assert.equal(E.advisor(), 'Your finance lead');
+  s.staff.cfo = 1; assert.equal(E.advisor(), 'Your CFO');
+  // a forecast without finance staff only shows your current course
+  s.staff = { ...s.staff, cfo: 0, fin: 0 };
+  const f = E.forecast(E.publicState(s), { months: 6, runs: 2, plans: false });
+  assert.deepEqual(f.map((x: any) => x.k), ['now']);
+});
