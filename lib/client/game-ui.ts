@@ -1104,7 +1104,7 @@ function layoutStage(){const de=document.documentElement.style,h=(q)=>{const e=$
  de.setProperty('--shh',h('#sh')+'px');de.setProperty('--belowh',h('#below')+'px');de.setProperty('--hudh',h('#hud')+'px')}
 if(typeof window!=='undefined'){addEventListener('resize',()=>requestAnimationFrame(layoutStage));if(typeof ResizeObserver!=='undefined')setTimeout(()=>{const ro=new ResizeObserver(()=>layoutStage());['#bar','#sh','#below','#ticker','#hud'].forEach(q=>{const e=document.querySelector(q);if(e)ro.observe(e)})},1500)}
 let SIDEOFF=(()=>{try{const v=localStorage.getItem('pinkslip-side');return v?v==='off':innerWidth<900}catch(e){return false}})();
-function render(){if(!S)return;E.bindView(S);renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph+(SIDEOFF?' side-off':'');requestAnimationFrame(layoutStage);document.body.classList.toggle('stage',ph==='hq'||ph==='garage'||ph==='intro');document.body.classList.toggle('intro',ph==='intro');{const t=$('#sidetog');if(t)t.textContent=SIDEOFF?'📋 Company':'✕';}setHTML($('#ticker'),tickerHTML());
+function render(){if(!S)return;E.bindView(S);guestNudge();renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph+(SIDEOFF?' side-off':'');requestAnimationFrame(layoutStage);document.body.classList.toggle('stage',ph==='hq'||ph==='garage'||ph==='intro');document.body.classList.toggle('intro',ph==='intro');{const t=$('#sidetog');if(t)t.textContent=SIDEOFF?'📋 Company':'✕';}setHTML($('#ticker'),tickerHTML());
  if(W.on){try{sync3D()}catch(e){console.warn(e)}}else setHTML($('#hud2'),'<p class="no3d-msg">3D needs WebGL, which this browser does not offer. You can still play with the buttons and lists.</p>');
  setHTML($('#hud'),hudHTML());const st=nextStep(),cb=$('#coach');if(st){cb.hidden=false;if(cb.textContent!==st[0])cb.textContent=st[0];cb.dataset.v=st[1]}else cb.hidden=true;
  if(ph==='intro'){setHTML($('#sh'),'');setHTML($('#hud2'),'');setHTML($('#below'),introHTML());setHTML($('#side'),'');
@@ -1172,6 +1172,19 @@ function dilemmaHTML(){if(!DLM||!DLM.dilemma||(S.phase!=='garage'&&S.phase!=='hq
  const tot=Object.values(DLM.counts||{}).reduce((a,b)=>a+(+b||0),0)||1,fr=DLM.friends||[];
  return `<div class="dlm done"><span class="muted">Today's dilemma</span><b>${esc(d.title)}</b>${d.c.map((c,i)=>{const n=+((DLM.counts||{})[i]||0),pc=Math.round(n/tot*100),who=fr.filter(f=>f.choice===i).map(f=>f.name);return `<div class="dlm-bar ${i===DLM.mine?'mine':''}"><i style="width:${pc}%"></i><span>${esc(c)}</span><b>${pc}%</b></div>${who.length?`<small class="muted">Your league: ${who.slice(0,5).map(esc).join(', ')}</small>`:''}`}).join('')}<p class="muted">${esc(d.note||'')}</p><small class="muted">${tot} founder${tot===1?'':'s'} answered. A new one tomorrow.</small></div>`}
 /* Guests: a reminder to save the company to Google (links this account, keeps everything). */
+/* Asking guests to save, at the moments it matters: the free months run out, they open leagues,
+   the company ends, or they come back on another day. Each once (remembered in this browser), never blocking. */
+const GS={free:['Keep your company','Your free months are used up and more unlock tomorrow. Right now this company lives only in this browser. Save it to Google so you can carry on from any device.'],
+ league:['Let your friends find you','Leagues show your name and company to friends. Save your company to Google first, so you keep your place if you switch devices.'],
+ end:['Keep what you learned','Your lesson and your best-ever ladder carry into your next company, but only if this account is saved. Save it to Google to keep them.'],
+ back:['Welcome back','You came back, so this company matters to you. Save it to Google so you never lose it.']};
+const gsSeen=k=>{try{return !!localStorage.getItem('rw-gs-'+k)}catch(e){return true}};
+const gsMark=k=>{try{localStorage.setItem('rw-gs-'+k,'1')}catch(e){}};
+function gsAsk(k){if(!ME||!ME.guest||gsSeen(k))return false;gsMark(k);LM={k:'guestSave',why:k};renderModal();return true}
+function guestNudge(){if(!ME||!ME.guest||LM||(S&&S.pending))return;
+ if(S.phase==='over'&&E.postMortem())return void gsAsk('end');const m=E.monthsInfo(now());
+ if(m.on&&!m.free&&!m.ok)return void gsAsk('free');if(ME.wallet&&ME.wallet.streak>=2)gsAsk('back')}
+function guestSaveHTML(k){const g=GS[k]||GS.back;return `<h2>${esc(g[0])}</h2><p>${esc(g[1])}</p><p class="muted">Same account, same company: nothing is reset.</p><div class="row"><button class="btn" data-act="saveGoogle">Save with Google</button><button class="btn alt" data-act="gsLater">${k==='league'?'Continue to leagues':'Not now'}</button></div>`}
 async function saveToGoogle(){try{const {browserClient}=await import('@/lib/supabase/browser');const {error}=await browserClient().auth.linkIdentity({provider:'google',options:{redirectTo:location.origin+'/auth/callback'}});if(error)toast(/manual linking|disabled/i.test(error.message)?'Saving to Google is not switched on yet.':/already/i.test(error.message)?'That Google account already has a Runway account. Sign out and sign in with it instead.':'Could not open Google. Try again.')}catch(e){toast('Could not open Google. Try again.')}}
 const guestHTML=()=>ME&&ME.guest&&(S.phase==='garage'||S.phase==='hq'||S.phase==='over')?`<div class="story guest"><b>You're playing as a guest</b><p>Save your company to your Google account so you don't lose it and can play on any device. Guest games that are never saved are deleted after 30 days without play.</p><button class="btn sm" data-act="saveGoogle">Save with Google</button></div>`:'';
 function checklist(){const md=E.monthsInfo(now()),dd=S.phase==='hq'&&md.on&&!md.ok?`<div class="story day-done"><b>Today's months are done</b><p>The office closes at the end of this month. ${md.day} more months unlock in <b class="gate-t" data-at="${now()+md.inMs}">${fmtLeft(md.inMs)}</b>. You can still plan: hire, build and set prices.</p></div>`:'';const all=REGS.filter(rel),dn=all.filter(r=>done(r.id)).length,due=dueList(),next=[...due,...all.filter(r=>!done(r.id)&&!pend(r.id)&&!isDue(r))].slice(0,S.phase==='hq'?3:5);
@@ -1279,6 +1292,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
  else if(M.k==='featGuide')h=guideHTML();
  else if(M.k==='ask')h=askHTML();
  else if(M.k==='inbox')h=inboxHTML();
+ else if(M.k==='guestSave')h=guestSaveHTML(M.why);
  else if(M.k==='cityp'){const pc=S.phase==='hq'?vcity():S.city;h=`<h2>${esc(pc)} profile</h2>${cityInfoHTML(pc)}<p class="muted">Simplified game multipliers based on each city's general reputation, not measured data.${pc!==S.city?' Your costs and customer spend follow your HQ city.':''}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='daily')h=`<h2>Daily stand-up</h2><p style="font-size:17px">Day ${M.n} streak. Ten minutes, everyone aligned on today's priorities: <b>morale +${M.mo||5}</b> and <b>hype +${M.hy||5}</b>.</p><p class="muted">Teams that meet every day stay sharper. Come back tomorrow to keep the streak; the boost grows for a week.</p><button class="btn" data-act="close">Let's go</button>`;
  else if(M.k==='badges')h=`<h2>Badges</h2><p class="muted">${(S.ach||[]).length} of ${ACH.length} earned this run.</p>${badgesHTML(true)}<button class="btn alt" style="margin-top:12px" data-act="close">Close</button>`;
@@ -1447,7 +1461,7 @@ const A={
  pvp:v=>raidPlayer({k:+v}),revenge:v=>raidPlayer({revenge:v}),
  goCity:v=>{if(!S.cities.includes(v))return;const P=S.pending;VC=v;LM=null;if(P&&SERVER_INFO.includes(P.k))send({type:'dismiss'});if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD;W.tkey=''}toast(v===S.city?`Back at HQ in ${v}`:`Travelled to your ${v} branch`);render()},
  world:()=>{LM={k:'world'};renderModal()},
- leagues:()=>{LM={k:'leagues'};LGLEAVE=null;renderModal();loadLeagues()},
+ leagues:()=>{if(gsAsk('league'))return;LM={k:'leagues'};LGLEAVE=null;renderModal();loadLeagues()},
  lg_tab:v=>{LGTAB=v==='season'?'season':'week';renderModal()},
  lg_open:v=>{LGOPEN=+v||0;LGLEAVE=null;renderModal()},
  lg_create:async()=>{const n=(($('#lgname')||{}).value||'').trim();if(n.length<3)return toast('Give your league a name (3 to 30 characters).');const j=await api('/api/leagues',{op:'create',name:n});if(j&&j.ok){LGS=j;LGOPEN=Math.max(0,(j.leagues||[]).findIndex(l=>l.code===j.code));renderModal();toast(`League created. Code ${j.code}: share it with friends.`);snd('ok')}},
@@ -1468,6 +1482,7 @@ const A={
  landBuy:()=>{const c=LM&&LM.c,p=LM&&LM.p;LM=null;send({type:'land',k:S.cities.indexOf(c),id:p})},
  dlm:v=>answerDilemma(+v),
  saveGoogle:()=>saveToGoogle(),
+ gsLater:()=>{const w=LM&&LM.why;LM=null;if(w==='league')A.leagues();else renderModal()},
  inbox:()=>{LM={k:'inbox'};renderModal();if((S.inbox||[]).some(m=>!m.c&&!m.read))send({type:'inboxRead'})},
  msg:v=>{const [id,i]=String(v).split('|');send({type:'msg',id,i:+i})},
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
