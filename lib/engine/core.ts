@@ -14,6 +14,7 @@ import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indi
 import { MOMENTS } from './moments.ts';
 import { LATER, RARE, RELIEF } from './consequences.ts';
 import { season, INFLATION, LOAN_RATE } from './economy.ts';
+import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { TRAITS, TRAIT_KEYS, ASKS, AWAY } from './people.ts';
 import { LOCAL } from './countries/local.ts';
 import * as FIN from './finance.ts';
@@ -567,7 +568,7 @@ const cogs=m=>Math.round(m*(1-GMR()));
    2% for data centres (power and cooling). */
 const upkRate=t=>t==='farm'?.02:.01;
 const bldUpkeep=()=>S.phase==='hq'&&S.b?Math.round(S.b.reduce((a,b)=>a+(b.lvl?cost(b.t,b.lvl)*upkRate(b.t):0),0)*cityMul('ops')*(S.infl||1)):0;
-const opsCost=()=>Math.round(mrr()*((1-GMR())+.06)*cityMul('ops')*opsCut()*(S.opsAdj||1))+lev().budget+divCost()+bldUpkeep();
+const opsCost=()=>Math.round(mrr()*((1-GMR())+.06)*cityMul('ops')*opsCut()*(S.opsAdj||1)*(S.opsTemp&&S.opsTemp.until>(S.mi||0)?S.opsTemp.mul:1))+lev().budget+divCost()+bldUpkeep();
 /* The wider team: beyond your named hires, a real company at this revenue needs more people. */
 const staffN=()=>S.phase==='hq'?Math.max(0,Math.round((arr()/RPE()-heads())*(S.staffAdj||1))):0;
 const staffCost=()=>Math.round(staffN()*100000*cityMul('sal'));
@@ -1018,7 +1019,7 @@ function segMix(){const pe=lev().price*(1-lev().disc/100),q=mQual(),b2b=ARCH()==
  let bud=clamp(.3+(1-pe)*.9-(q-1)*.3,.05,.8),pre=clamp(.15+(q-1)*.6+(pe-1)*.4,.03,.6),ent=b2b?clamp(.08+.04*st('sales')+.06*Math.min(1,sup)+(q-1)*.2,.02,.5):0;
  let main=Math.max(.05,1-bud-pre-ent);const t=bud+pre+ent+main;return{budget:bud/t,main:main/t,premium:pre/t,business:ent/t}}
 const segChurn=()=>{if(!S.clim||S.phase!=='hq')return 1;const m=segMix(),r=S.rival,cheaper=r&&r.price<lev().price*(1-lev().disc/100)-.05?1.35:1,qok=mQual()>=1?.8:1.1,sup=supCov()>=.8?.5:.9;
- return m.budget*1.35*cheaper+m.main+m.premium*.75*qok+m.business*sup};
+ return (m.budget*1.35*cheaper+m.main+m.premium*.75*qok+m.business*sup)*opsChurn()};
 function econ(){const u=Math.max(1,S.users),arpu=mrr()/u,vp=.1*cityMul('ops'),margin=arpu*(1-vp),ch=churnM(),cac=cacV();
  return{arpu:Math.round(arpu),margin:Math.round(margin),churn:Math.round(ch*1000)/10,cac,ltv:Math.round(margin/Math.max(.005,ch)),ltvcac:Math.round(margin/Math.max(.005,ch)/cac*10)/10,payback:Math.round(cac/Math.max(1,margin)*10)/10,bm:burnMult(),mktUsers:Math.round(lev().budget/cac)}}
 function setLevers(a){const L=lev(),n=(v,lo,hi,d)=>{v=Number(v);return Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d};
@@ -1880,7 +1881,7 @@ function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and se
    last choice happens by default ("not deciding is also a decision"). New games only (S.clim). */
 function inboxAdd(m){if(!S.clim)return;const box=(S.inbox=S.inbox||[]);const x={...m,id:'m'+(S.inN=(S.inN||0)+1),mi:S.mi||0,read:0};box.unshift(x);
  while(box.length>25){const j=box.map(y=>!!(y.res||!y.c)).lastIndexOf(true);box.splice(j>=0?j:box.length-1,1)}if(x.fx&&!x.c&&!x.applied)ap(x.fx,x.title);return x}
-function msgResolve(m,i,late){const c=m.c[i],r=pick(c),p=(S.ppl||[]).find(y=>y.id===m.pid);ap(r.fx||{},m.title);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}if(c.agendaYes&&AGENDA[c.agendaYes])AGENDA[c.agendaYes].fx();
+function msgResolve(m,i,late){const c=m.c[i],r=pick(c),p=(S.ppl||[]).find(y=>y.id===m.pid);ap(r.fx||{},m.title);if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}if(c.agendaYes&&AGENDA[c.agendaYes])AGENDA[c.agendaYes].fx();
  if(p)p.trust=clamp(p.trust+(c.trust||0));if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);if(c.refer)referHire(p);
  m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'')}
 function inboxStep(){(S.inbox||[]).forEach(m=>{if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp)msgResolve(m,m.c.length-1,true)})}
@@ -1969,7 +1970,30 @@ function boardStep(){if(!S.clim||S.phase!=='hq')return;const mi=S.mi||0,pr=S.pro
  const h=S.hist||[],g=h.length>3&&h[h.length-4]>0?Math.pow(h[h.length-1]/h[h.length-4],1/3)-1:0,rw=runwayM();
  const k=netBurn()>0&&rw<12?'profit':g<.04&&rw>18?'growth':!st('fin')?'cfo':S.cities.length<2?'expand':null;if(!k)return;const A=AGENDA[k],who=(pr&&pr.n)||'Your lead investor';
  inboxAdd({title:`${who} ${A.t}`,from:'Board meeting',agenda:k,text:A.d,exp:mi+2,c:[{l:A.yes,agendaYes:k,fx:{boardConf:8},t:'The board is pleased. You still own the result.'},{l:'Push back and explain your plan',fx:{boardConf:-8},t:'You hold your ground. They note it.'}]})}
-function climStep(){laterStep();econStep();boardStep();const c=S.clim;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1,k=climK(n);c.n=n;c.until=(S.mi||0)+18+climH('gap',n)%13;
+/* ---------- operations: the department that keeps your promise to customers ----------
+   Health 0-100 from how stretched you are: demand against capacity (with the season), work per
+   ops person, morale, and problems left unsolved (debt). Below 60 it costs customers. A problem
+   arrives every real day you play (from its real cause), and more when health is poor. An ops lead
+   handles the small ones. New games only. */
+const opsCfg=()=>OPS[ARCH()]||OPS.software;
+function opsNow(){const mi=S.mi||0,se=S.clim?seasonNow().mul:1,c=Math.max(1,cap()),load=S.users*se/c,crewT=S.opsCrew&&S.opsCrew.until>mi?S.opsCrew.n:0;
+ const crew=1+st('ops')*rw('ops')*1.5+sum('wh')*bw('wh')*.5+sum('hub')*.3+crewT,stretch=S.users*se/8000/crew,boost=S.opsBoost&&S.opsBoost.until>mi?S.opsBoost.v:0;
+ const h=clamp(Math.round(100-Math.max(0,load-.7)*150-Math.max(0,stretch-1)*20-(S.morale<40?10:0)-(S.opsDebt||0)+boost));return{h,load,stretch,se}}
+const opsChurn=()=>{if(!S.clim||S.phase!=='hq')return 1;const h=opsNow().h;return h<60?1+(60-h)/60*.6:1};
+function opsRaise(why){if(!S.clim||S.phase!=='hq')return;if((S.inbox||[]).some(m=>m.ops&&!m.res))return;const mi=S.mi||0,o=opsCfg(),N=opsNow(),se=seasonNow();
+ const costShare=mrr()>0?Math.round(opsCost()/mrr()*100):0,goods=['marketplace','food','brand','hardware'].includes(ARCH());
+ const k=N.load>.85?'capacity':N.stretch>1.2?'stretch':se.mul>1.1?'spike':goods&&!sum('wh')&&S.users>3000&&rng()<.5?'supply':costShare>60?'cost':'minor';
+ const nb=needs().find(x=>x.k==='b'),x={o,metric:o.fmt(N.h),util:Math.round(N.load*100),stretch:Math.round(N.stretch*10)/10,season:se.name||'The rush',costShare,money,co:S.co,hire:hireCost('ops'),build:nb?bname(nb.t):bname(bw('wh')>=bw('farm')?'wh':'farm')};
+ const e=k==='minor'?OPS_PROBLEMS.minor[(S.opsN=(S.opsN||0)+1)%OPS_PROBLEMS.minor.length](x):OPS_PROBLEMS[k](x),minor=k==='minor'||k==='spike';
+ const m=inboxAdd({...e,from:'Operations',ops:k,exp:mi+1});
+ if(m&&minor&&st('ops')>0){msgResolve(m,0,false);m.res=`Your ops lead handled it: ${m.res}`;m.read=0}}
+function opsStep(){if(!S.clim||S.phase!=='hq')return;S.opsDebt=Math.max(0,(S.opsDebt||0)-2);if(opsNow().h<45)opsRaise('health')}
+function opsDaily(now){if(!S.clim||S.phase!=='hq'||!now||(S.mi||0)<1)return;const d=alDay(now);if(S.opsDay===d)return;S.opsDay=d;opsRaise('day')}
+function opsApply(c,r,late){const mi=S.mi||0,v=(r.ops??c.ops);
+ if(v>0)S.opsBoost={v:Math.max(v,(S.opsBoost&&S.opsBoost.until>mi?S.opsBoost.v:0)),until:mi+3};else if(v!=null)S.opsDebt=(S.opsDebt||0)+6-v;if(late)S.opsDebt=(S.opsDebt||0)+4;
+ if(c.crew)S.opsCrew={n:c.crew,until:mi+3};if(c.opsPct)S.opsTemp={mul:1+c.opsPct/100,until:mi+3};
+ const cut=r.opsCut||c.opsCut;if(cut)S.opsAdj=Math.max(.6,(S.opsAdj||1)*(1-cut/100));if(c.slow)lev().budget=Math.round(lev().budget*c.slow);if(c.hireOps)hireRole('ops')}
+function climStep(){laterStep();econStep();boardStep();opsStep();const c=S.clim;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1,k=climK(n);c.n=n;c.until=(S.mi||0)+18+climH('gap',n)%13;
  if(k===c.k)return;c.k=k;const C=CLIM[k];log(`Market news: ${C.t}. ${C.d}`,k==='winter'?'bad':k==='boom'?'good':'');toast(C.t);inboxAdd({title:`Market news: ${C.t}`,text:C.d,from:'The news'})}
 function futureMonth(){const y=yearNow();if(y<=Math.max(CUR_Y,2026))return;if(!S.futAt)S.futAt=S.mi+2+hh('fut0')%6;if(S.mi<S.futAt)return;
  const n=(S.futN||0),t=FUT[(hh('fut',n)+n*7)%FUT.length];S.futN=n+1;S.futAt=S.mi+18+hh('futgap',n)%14;S.macro={k:t.k,gm:t.gm,px:t.px||0,until:S.mi+t.mo};
@@ -2062,7 +2086,7 @@ const ACTIONS={
  dismiss:a=>{if(a&&a.t&&M&&String(M.k).slice(0,10)!==a.t)return;if(M&&((M.k==='succ'&&!M.forced)||INFO.includes(M.k)||(M.k==='scene'&&!M.choices)||M.k==='attack'||M.k==='city'))M=null},
  speed:a=>{const v=int(a.v,1,3);if(v)S.speed=v},
  ai:a=>{S.aiOn=!!a.on}};
-function advanceNow(now,mode){alRefill(now);if(mode!=='predict')awayCheck(now);if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
+function advanceNow(now,mode){alRefill(now);if(mode!=='predict'){awayCheck(now);opsDaily(now)}if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
  /* Up to 90 seconds since the last save counts as live play (the server only saves a refresh when something changed);
     longer gaps are an offline catch-up, capped at 10 minutes. */
  const offline=el>90&&mode!=='predict';let dt=offline?Math.min(el,600):Math.min(el,90)*(S.speed||1);const m=mode==='predict'?'predict':offline?'offline':'live';
@@ -2264,7 +2288,7 @@ export function bindView(state:GameState){applyPack(state.country||'in');S=state
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
 export {explainMonth,CATN,mQual,mVal,mShare,supCov,mDist,rivalS,ARCH};
-export {needs,evKind,evWeight,prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};
+export {needs,evKind,evWeight,opsNow,opsRaise,prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};
 /** Why the company failed, in the player's own numbers: up to three causes (worst first), the month it
     became unrecoverable, the single biggest spend, and the lesson this ending teaches. */
 export function postMortem(){if(!S||S.phase!=='over')return null;const end=S.end,bad=['broke','burnout','ousted'].includes(end);
@@ -2309,6 +2333,10 @@ export function forecast(state:any,o:{months?:number,runs?:number,plans?:boolean
  finally{S=prevS;M=prevM;QUIET=prevQ}
  return res}
 /** The funding climate this company is in, for the UI. */
+/** Operations, for the UI: health, the number to watch, what is stretching you, who handles problems. */
+export function opsInfo(){if(!S||!S.clim||S.phase!=='hq')return null;const o=opsCfg(),N=opsNow();
+ return{health:N.h,metric:o.metric,value:o.fmt(N.h),good:o.good,load:Math.round(N.load*100),stretch:Math.round(N.stretch*10)/10,season:N.se>1.05?seasonNow().name:'',lead:st('ops')>0,crew:o.crew,debt:S.opsDebt||0,churnCost:Math.round((opsChurn()-1)*100),
+  open:(S.inbox||[]).filter(m=>m.ops&&!m.res),recent:(S.inbox||[]).filter(m=>m.ops&&m.res).slice(0,5)}}
 /** Who your customers are, for the UI. */
 export function customerGroups(){if(!S||!S.clim||S.phase!=='hq')return null;const m=segMix(),pe=lev().price*(1-lev().disc/100),r=S.rival;
  return{mix:m,churnMul:segChurn(),notes:{budget:r&&r.price<pe-.05?`They are leaving for ${r.n}, which is cheaper.`:'They stay while you are the cheapest good option.',main:'They compare price and quality.',premium:mQual()>=1?'Your quality keeps them.':'Quality is slipping, and they notice first.',business:supCov()>=.8?'Contracts and good support keep them for years.':'They need more support than you give them.'}}}

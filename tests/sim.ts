@@ -124,7 +124,12 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         const up = state.b.filter((b: any) => !b.up && b.lvl && b.t !== 'hq' && (b.t !== 'farm' || state.users > E.cap() * 0.85)).sort((a: any, b: any) => a.lvl - b.lvl)[0];
         if (up && E.busy() < state.builders && rw > 12 && state.cash > E.cost(up.t, up.lvl + 1) * 4 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
         E.bindView(state);
-        const need = X.mQual() < 1 ? 'eng' : X.supCov() < 0.7 ? 'sup' : ['rep', 'mkt', 'eng'][Math.floor(R() * 3)];
+        // a careful founder reads the inbox: answers operations problems with the first (real) fix and other messages sensibly
+        for (const msg of (state.inbox || []).filter((x: any) => x.c && !x.res).slice(0, 3)) { act({ type: 'msg', id: msg.id, i: 0 }); E.bindView(state); }
+        // and hires what the company says it needs, starting with an ops lead once operations wobble
+        const nd = (X.needs() || []).find((x: any) => x.k === 'r');
+        const opsWeak = X.opsInfo && X.opsInfo() && X.opsInfo().health < 65 && !E.st?.('ops') && !(state.staff || {}).ops;
+        const need = opsWeak ? 'ops' : nd ? nd.t : X.mQual() < 1 ? 'eng' : X.supCov() < 0.7 ? 'sup' : ['rep', 'mkt', 'eng'][Math.floor(R() * 3)];
         if (E.heads() + state.pend.length < E.seats() && rw > 8 && state.cash > cost * 5) act({ type: 'hire', r: need });
         E.bindView(state);
       } else if (style === 'risky') {

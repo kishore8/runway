@@ -206,3 +206,43 @@ test('the hire and build menus know what the company needs now', () => {
   E.bindView(s);
   assert.ok(!E.needs().some((x: any) => /capacity/.test(x.why)), 'not when there is room');
 });
+
+test('operations: health falls when stretched, a problem arrives each day from its real cause, an ops lead handles small ones', () => {
+  let s = campus(24);
+  s.cash = 5e9; s.staff = { ...(s.staff || {}), ops: 0 };
+  E.bindView(s);
+  s.users = 100; const calm = E.opsNow().h;
+  s.users = Math.round(E.cap() * 1.2); const strained = E.opsNow().h;
+  assert.ok(strained < calm, 'health falls at capacity');
+  const info = E.opsInfo()!;
+  assert.ok(info.metric && info.value && info.good, 'a real-world number for this business');
+  // one problem per real day, about capacity when that is the cause
+  let t = T0 + 864e5 * 2;
+  s = E.advance(s, t).state;
+  const n1 = (s.inbox || []).filter((m: any) => m.ops).length;
+  s = E.advance(s, t + 5000).state;
+  const ops = (s.inbox || []).filter((m: any) => m.ops);
+  assert.ok(n1 >= 1, 'a problem arrived');
+  assert.equal(ops.length, n1, 'not one per refresh');
+  ops.sort((a: any, b: any) => a.mi - b.mi);
+  // the cause decides the problem: at 120% of capacity it is about capacity
+  const probe = campus(26);
+  E.bindView(probe);
+  probe.users = Math.round(E.cap() * 1.2); probe.inbox = [];
+  E.opsRaise('test');
+  assert.equal(probe.inbox[0].ops, 'capacity');
+  assert.match(probe.inbox[0].title, /capacity/);
+  E.bindView(s);
+  // ignoring it drags health down
+  const before = E.opsNow().h;
+  const open = ops.find((m: any) => !m.res) || ops[0];
+  if (!open.res) s = E.act(s, { type: 'msg', id: open.id, i: open.c.length - 1 }, t + 6000).state;
+  E.bindView(s);
+  assert.ok((s.opsDebt || 0) > 0 && E.opsNow().h <= before);
+  // with an ops lead, a small problem is handled without you
+  let r = campus(25);
+  r.cash = 5e9; r.users = 100; r.staff = { ...(r.staff || {}), ops: 1 }; r.inbox = []; r.opsDay = 0; r.opsAdj = 0.3; // cheap to run, so the day's problem is a small one
+  r = E.advance(r, T0 + 864e5 * 3).state;
+  const m = (r.inbox || []).find((x: any) => x.ops);
+  assert.ok(m && m.res && /ops lead handled it/.test(m.res), 'handled by the ops lead');
+});
