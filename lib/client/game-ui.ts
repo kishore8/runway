@@ -680,7 +680,7 @@ function hudHTML(){const ph=S.phase;
 /** Small moments (first revenue, payday...) shown as messages above the month's decision, not as pop-ups. */
 function notesHTML(){const n=(S.notes||[]).slice(-2);if(!n.length)return '';return `<div class="notes">${n.map(x=>`<div class="note"><span class="muted">${esc(x.title)}</span>${(x.lines||[]).map(([w,t])=>`<p><b>${esc(w==='you'?(S.name||'You'):castName(S,w))}:</b> ${esc(t)}</p>`).join('')}</div>`).join('')}</div>`}
 /* Daily months (engine: AL). A pill in the header, and a "that's today" panel when they run out. */
-function climPill(){const c=E.climateInfo();if(!c||S.phase==='over')return '';const ic=c.k==='winter'?'❄️':c.k==='boom'?'🔥':'📈';return `<span class="pill clim-${c.k}" title="${esc(c.text+' '+c.demand+' '+c.rivalText)}">${ic} ${esc(c.title)}</span>`}
+function climPill(){const c=E.climateInfo();if(!c||S.phase==='over')return '';const ic=c.k==='winter'?'❄️':c.k==='boom'?'🔥':'📈';return `${c.season?`<span class="pill" title="${esc(c.seasonNote)}">${c.seasonMul>1?'🎉':'🌧️'} ${esc(c.season)}</span>`:''}<span class="pill clim-${c.k}" title="${esc(c.text+' '+c.demand+' '+c.rivalText+(c.rivalType?` ${c.rivalName} is a ${c.rivalType}: ${c.rivalTypeText}`:''))}">${ic} ${esc(c.title)}</span>`}
 function monthsPill(){const m=E.monthsInfo(now());if(!m.on||S.phase==='over')return '';
  if(m.free)return `<span class="pill" title="Your first ${m.freeLeft} months are free to play today. After that, ${m.day} months unlock each day.">🗓 ${m.freeLeft} free month${m.freeLeft===1?'':'s'} left</span>`;
  return m.ok?`<span class="pill" title="${m.day} months unlock each day; unused months save up to ${m.max}.">🗓 ${m.left} month${m.left===1?'':'s'} left today</span>`:`<span class="pill warn-pill" title="More months unlock at midnight (India time).">🗓 Back in <b class="gate-t" data-at="${now()+m.inMs}">${fmtLeft(m.inMs)}</b></span>`}
@@ -965,6 +965,18 @@ function explainHTML(){let x=null;try{x=E.explainMonth()}catch(e){return ''}if(!
  const warn=x.warn.map(w=>`<div class="tip ${w.lvl||''}"><b>${esc(w.t)}</b><p>${esc(w.d)}</p>${w.act==='budget'&&lev().budget?`<button class="btn alt sm" data-act="cfoFix" data-v="${esc(cutLbl(lev(),.6)[1])}">${esc(cutLbl(lev(),.6)[0])}</button>`:''}</div>`).join('');
  const one=x.dNet==null?`Net ${x.net<0?'loss':'profit'} ${money(Math.abs(x.net))}`:`Net ${x.net<0?'loss':'profit'} ${money(Math.abs(x.net))}, ${x.dNet>=0?'up':'down'} ${money(Math.abs(x.dNet))}${top[0]?`: mostly ${esc(top[0].t.charAt(0).toLowerCase()+top[0].t.slice(1))}`:''}`;
  return `<details class="fold"${PHONE()?'':' open'}><summary><b>What changed in ${esc(x.m)}</b><span>${one}${x.warn.length?` · ${x.warn.length} warning${x.warn.length>1?'s':''}`:''}</span></summary>${head}${bars}${cash}${warn?`<div class="cfo-tips">${warn}</div>`:''}</details>`}
+function groupsHTML(){const g=E.customerGroups();if(!g)return '';const N={budget:'Budget',main:'Mainstream',premium:'Premium',business:'Business'};
+ return `<section class="cfo-sec"><h3>Who your customers are</h3><div class="seg">${Object.entries(g.mix).filter(([,v])=>v>.01).map(([k,v])=>`<div class="seg-row"><span>${N[k]}</span><div class="meter"><i style="width:${Math.round(v*100)}%"></i></div><b>${Math.round(v*100)}%</b><small class="muted">${esc(g.notes[k])}</small></div>`).join('')}</div><p class="muted">Your price and quality decide who you win. ${g.churnMul>1.1?'This mix leaves faster than average: cheap customers are the first to go.':g.churnMul<.9?'This mix is loyal: customers stay longer than average.':''}</p></section>`}
+/* The CFO's forecast: the engine runs your company forward on copies (E.forecast) and reports. */
+let FC=null,FCBUSY=false;
+function runForecast(){if(FCBUSY||S.phase!=='hq')return;FCBUSY=true;renderModal();setTimeout(()=>{try{FC={at:S.mi,r:E.forecast(E.publicState(S),{months:12,runs:6})}}catch(e){FC={at:S.mi,err:1}}finally{FCBUSY=false;renderModal()}},30)}
+function forecastHTML(){if(S.phase!=='hq')return '';const f=FC&&FC.at===S.mi?FC:null;
+ if(!f)return `<section class="cfo-sec fc"><h3>The next 12 months</h3><p class="muted">Your CFO runs ${esc(S.co)} forward six times on each of a few plans and shows how often it runs out of cash. Story events are left out, so this is where your current course leads.</p><button class="btn sm" data-act="forecast" ${FCBUSY?'disabled':''}>${FCBUSY?'Running the numbers…':'Run the forecast'}</button></section>`;
+ if(f.err)return `<section class="cfo-sec fc"><h3>The next 12 months</h3><p class="muted">The forecast could not run this time.</p><button class="btn sm alt" data-act="forecast">Try again</button></section>`;
+ const now=f.r[0],best=[...f.r].sort((a,b)=>(a.brokeIn-b.brokeIn)||(b.cash+b.arr*2)-(a.cash+a.arr*2))[0];
+ const line=now.brokeIn?`On your current course, you run out of cash in <b>${now.brokeIn} of ${now.runs}</b> futures, usually around month ${now.brokeAt}.`:`On your current course, you survive the year in every future we ran.`;
+ const tip=best.k!=='now'?` The strongest plan here: <b>${esc(best.n.toLowerCase())}</b>.`:' Your current plan is the strongest of these.';
+ return `<section class="cfo-sec fc"><h3>The next 12 months</h3><p>${line}${tip}</p><table class="pl wide"><thead><tr><th>Plan</th><th class="num">Runs out of cash</th><th class="num">Cash in 12 months</th><th class="num">ARR in 12 months</th></tr></thead><tbody>${f.r.map(x=>`<tr class="${x===best?'fc-best':''}"><td>${esc(x.n)}</td><td class="num ${x.brokeIn?'red':''}">${x.brokeIn?`${x.brokeIn} of ${x.runs}`:'Never'}</td><td class="num">${money(x.cash)}</td><td class="num">${money(x.arr)}</td></tr>`).join('')}</tbody></table><p class="muted">Middle result of ${now.runs} runs each. Forecasts are not promises: events, rivals and the market can change everything.</p><button class="btn alt sm" data-act="forecast">Run again</button></section>`}
 function cfoTips(){const e=econ(),L=lev(),rw=E.runwayM(),m=mrr(),mo=mom()||0,tips=[],B=(lbl,v)=>`<button class="btn alt sm" data-act="cfoFix" data-v="${v}">${esc(lbl)}</button>`;
  const canSell=(S.phase==='garage'||S.phase==='hq')&&!S.listed,sell=canSell?B('Explore a sale','exit'):'',net=E.netBurn(),up10=Math.min(1.5,Math.round((L.price+.1)*100)/100);
  if(rw<3)tips.push(['danger','Cash runs out in under 3 months',`You lose about ${money(net)} a month. Cut spending now, then raise money or sell. A round takes months, so start both in parallel.`,(L.budget?B(...cutLbl(L,.4)):'')+sell]);
@@ -1019,6 +1031,8 @@ function cfoHTML(){const r=lastRec(),burnV=r&&r.net<0?-r.net:0,run=burnV?S.cash/
   <div class="kpis k4">${kpi('Revenue last month',`${r?money(r.rev):'—'} ${r&&prev?chg(r.rev,prev.rev):''}`)}${kpi(burnV?'Net burn':'Net profit',r?money(Math.abs(r.net)):'—',burnV?'bad':'good')}${kpi('ARR',money(arr()))}${kpi(U()[0].toUpperCase()+U().slice(1),`${fmt(S.users)} ${r&&prev&&prev.users?chg(S.users,prev.users):''}`)}</div>
   ${kpiHTML()}
   ${explainHTML()}
+  ${groupsHTML()}
+  ${forecastHTML()}
   ${cfoTips()}
   ${mrr()>0&&E.sellOpen()?`<p class="muted cfo-sell">Not working out? <button class="linkbtn" data-act="exitOpen">See what buyers would pay</button>. Bankers will ask around, and you can say no.</p>`:''}
   <section class="cfo-sec"><h3>Revenue and costs</h3>${finChart()}</section>
@@ -1481,6 +1495,7 @@ const A={
  ad:v=>watchAd(v),
  landBuy:()=>{const c=LM&&LM.c,p=LM&&LM.p;LM=null;send({type:'land',k:S.cities.indexOf(c),id:p})},
  dlm:v=>answerDilemma(+v),
+ forecast:()=>runForecast(),
  saveGoogle:()=>saveToGoogle(),
  gsLater:()=>{const w=LM&&LM.why;LM=null;if(w==='league')A.leagues();else renderModal()},
  inbox:()=>{LM={k:'inbox'};renderModal();if((S.inbox||[]).some(m=>!m.c&&!m.read))send({type:'inboxRead'})},

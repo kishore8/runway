@@ -129,3 +129,43 @@ export const RARE = [
     }),
   },
 ];
+
+/*
+ * The director's lucky breaks: when a company is close to running out of cash, the next event is
+ * sometimes a real-world lifeline instead of another blow. Grant names follow the home country.
+ */
+const GRANT = { in: 'the Startup India Seed Fund', us: 'an SBIR grant', uk: 'an Innovate UK grant', sg: 'a Startup SG grant', ae: 'the Mohammed Bin Rashid Innovation Fund', ng: 'a state innovation grant' };
+export const RELIEF = [
+  (a) => ({
+    title: 'A customer offers to pay a year upfront',
+    text: 'One of your happiest customers heard you are growing and offers to prepay a full year in exchange for a discount.',
+    c: [
+      { l: 'Take it, with 15% off', fx: { cash: big(a, 0.08, 300000) }, t: 'A year of their money lands this week. Breathing room.' },
+      { l: 'Thank them, keep monthly billing', fx: { hype: 2 }, t: 'You keep full price and hope the cash holds.' },
+    ],
+  }),
+  (a, c) => ({
+    title: 'Your grant application came through',
+    text: `The application you almost forgot about was approved: ${GRANT[c] || 'a government innovation grant'}, with reporting rules attached.`,
+    c: [
+      { l: 'Accept the grant and the paperwork', fx: { cash: big(a, 0.05, 500000), morale: 2 }, t: 'Non-dilutive money. Your CA starts a new folder.' },
+      { l: 'Decline: too many strings', fx: {}, t: 'You keep your time, not the money.' },
+    ],
+  }),
+  (a) => ({
+    title: 'An early investor offers a bridge',
+    text: 'Your first angel saw the numbers and offers a small bridge round to get you to the next milestone.',
+    c: [
+      { l: 'Take the bridge', fx: { fund: big(a, 0.1, 1000000), own: -2 }, t: 'A few more months to prove it.' },
+      { l: 'Say no, cut costs instead', fx: { morale: -3 }, t: 'You keep your equity. The team feels the squeeze.' },
+    ],
+  }),
+  () => ({
+    title: 'A large company wants a paid pilot',
+    text: 'A big company in your space wants to pilot your product across one division, paid, starting next month.',
+    c: [
+      { l: 'Say yes and put your best people on it', fx: { usersPct: 8, hype: 6, morale: -2 }, t: 'Hard work, but a logo every investor will recognise.' },
+      { l: 'Decline: it would distract the team', fx: {}, t: 'You stay focused on what you have.' },
+    ],
+  }),
+];

@@ -1412,3 +1412,5 @@ details.fold[open]>summary::after{content:'Hide details'}
 /* Empire: same height on every tab so the tab buttons don't jump when you switch */
 .emp-body{min-height:min(58vh,520px)}
 @media (max-width:640px){.emp-body{min-height:0}}
+.fc table{margin:8px 0}.fc-best td{background:rgba(63,191,143,.12)}
+.seg{display:grid;gap:6px}.seg-row{display:grid;grid-template-columns:90px 1fr 44px;gap:8px;align-items:center;font-size:13px}.seg-row small{grid-column:1/-1;margin-top:-2px}

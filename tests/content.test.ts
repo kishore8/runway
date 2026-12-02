@@ -9,6 +9,8 @@ const T0 = 1_800_000_000_000;
 function demo(city = 'Bengaluru', sector = 'saas') {
   const { state } = E.newGame({ name: 'T', co: 'T', city, sector, year: 2026, seed: 5, now: T0, demo: true } as any);
   (state as any).cash = 5e8;
+  // these tests measure what one building or hire does, so switch off the market (climate, rivals, director)
+  delete (state as any).clim;
   return state as any;
 }
 const clear = (s: any, now: number) => {

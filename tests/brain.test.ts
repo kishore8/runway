@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../lib/engine/core.ts';
+import { season, INFLATION } from '../lib/engine/economy.ts';
+
+const T0 = 1_800_000_000_000;
+function campus(seed = 5, sector = 'saas', country = 'in', city = 'Bengaluru') {
+  let s: any = E.newGame({ name: 'T', co: 'T' + seed, city, sector, year: 2026, seed, now: T0, demo: true, country } as any).state;
+  for (let k = 0; k < 6 && s.pending; k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, T0).state;
+  s.nextRaid = 1e9;
+  return s;
+}
+function run(s: any, months: number, quiet = true) {
+  let t = T0;
+  const target = (s.mi || 0) + months;
+  for (let i = 0; i < months * 20 && (s.mi || 0) < target && s.phase === 'hq'; i++) {
+    t += 10_000;
+    s = E.advance(s, t).state;
+    if (s.pending && quiet) s = E.act(s, s.pending.k === 'event' ? { type: 'ev', i: 0 } : s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, t).state;
+  }
+  return s;
+}
+
+test('CFO forecast: plans, futures that run out of cash, and the saved game is untouched', () => {
+  const s = campus();
+  s.lev = { ...s.lev, budget: 300000 };
+  const before = JSON.stringify(s);
+  const f = E.forecast(E.publicState(s), { months: 6, runs: 3 });
+  assert.equal(JSON.stringify(s), before, 'state not changed');
+  assert.ok(f.length >= 3 && f[0].k === 'now');
+  for (const x of f) assert.ok(Number.isFinite(x.cash) && Number.isFinite(x.arr) && x.brokeIn >= 0 && x.brokeIn <= x.runs);
+  const doomed = campus(6);
+  doomed.cash = 50000;
+  doomed.staff = { ...(doomed.staff || {}), eng: 25 };
+  const g = E.forecast(E.publicState(doomed), { months: 6, runs: 3 });
+  assert.ok(g[0].brokeIn > 0, 'a company with no cash and 25 engineers runs out');
+});
+
+test('rivals have a personality and copy what works for you', () => {
+  let s = campus(11);
+  s = run(s, 1);
+  assert.ok(s.rival && s.rival.p, 'personality');
+  // a new kind of building appears; the rival notices and copies it
+  s.b.push({ t: 'lab', i: 9999, lvl: 2, s: 0, up: 0 });
+  s.rival.p = 'copycat';
+  const q0 = s.rival.q;
+  s = run(s, 8);
+  assert.ok(s.rival.q > q0 || (s.inbox || []).some((m: any) => /copied your/.test(m.title)), 'copied');
+});
+
+test('director: nearly out of cash sometimes brings a lifeline; coasting brings pressure', () => {
+  const s = campus(12);
+  s.cash = 20000; s.staff = { ...(s.staff || {}), eng: 20 };
+  E.bindView(s);
+  assert.equal(E.director(), 'relief');
+  const r = campus(13);
+  r.cash = 5e9; r.morale = 80;
+  E.bindView(r);
+  assert.equal(E.director(), 'pressure');
+  delete r.clim;
+  assert.equal(E.director(), '', 'old saves: no director');
+});
+
+test('seasons follow each country: Diwali only in India, Black Friday in the US, Ramadan in the UAE', () => {
+  const names = (c: string, b2b = false) => [...Array(12).keys()].map((m) => season(c, b2b, m, 2026).name).join('|');
+  assert.match(names('in'), /Diwali/);
+  for (const c of ['us', 'uk', 'sg', 'ae', 'ng']) assert.doesNotMatch(names(c), /Diwali/, c);
+  assert.equal(season('us', false, 10, 2026).name, 'Black Friday');
+  assert.equal(season('ae', false, 1, 2026).name, 'Ramadan'); // Ramadan 2026 starts mid-February
+  assert.equal(season('sg', false, 10, 2026).name, '11.11 sales');
+  assert.equal(season('ng', false, 11, 2026).name, 'Detty December');
+  assert.match(names('in', true), /Year-end budgets/);
+  for (const c of Object.keys(INFLATION)) assert.ok(INFLATION[c as keyof typeof INFLATION].rate > 0);
+});
+
+test('salaries rise once a year at the start of the financial year', () => {
+  let s = campus(14);
+  s.cash = 5e9;
+  s.staff = { ...(s.staff || {}), eng: 3 };
+  E.bindView(s);
+  const p0 = E.payroll();
+  s = run(s, 13);
+  E.bindView(s);
+  assert.ok(s.infl > 1.05, 'a raise happened');
+  assert.ok((s.inbox || []).some((m: any) => /Costs went up/.test(m.title)));
+  assert.ok(E.payroll() > p0);
+});
+
+test('customer groups: cheaper prices win budget customers, who leave faster when a rival undercuts you', () => {
+  const s = campus(15);
+  E.bindView(s);
+  s.lev.price = 1.3; const hi = E.customerGroups()!;
+  s.lev.price = 0.7; const lo = E.customerGroups()!;
+  assert.ok(lo.mix.budget > hi.mix.budget && hi.mix.premium >= lo.mix.premium, "cheaper wins budget customers; premium never grows by cutting prices");
+  const sum = Object.values(lo.mix).reduce((a: number, b: any) => a + b, 0);
+  assert.ok(Math.abs(sum - 1) < 1e-9);
+  s.rival = { ...(s.rival || { n: 'R', str: 0.3, q: 0.9 }), price: 0.5 };
+  const cheaperRival = E.customerGroups()!.churnMul;
+  assert.ok(cheaperRival >= lo.churnMul - 1e-9, `churn ${cheaperRival} vs ${lo.churnMul}`);
+});
+
+test('investors remember the plan, and the board pushes an agenda', () => {
+  let s = campus(16);
+  s.cash = 5e9;
+  s.promise = { inv: 'kaveri', n: 'Kaveri Angels', from: 1e6, need: 1e12, at: (s.mi || 0) + 1, board: 1 };
+  s.boardSeats = 1; s.agendaAt = 0;
+  s = run(s, 3);
+  assert.ok((s.inbox || []).some((m: any) => /missed the plan/.test(m.title)), 'missed plan message');
+  assert.ok((s.imem || {}).kaveri < 0, 'they remember');
+  assert.ok((s.inbox || []).some((m: any) => m.agenda), 'board agenda');
+});
