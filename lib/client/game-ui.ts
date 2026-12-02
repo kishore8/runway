@@ -1057,7 +1057,7 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
  const h=`<div class="in-panel" data-step="${INSTEP}">
   <header class="in-top">
    <div class="in-brand"><h1>Runway</h1><p>Laid off on Monday. Founder by Friday.</p></div>
-   <dl class="in-stats"><div><dt>Severance</dt><dd>${money(start)}</dd></div><div><dt>First goal</dt><dd>${money(1e7)} <small>a year</small></dd></div><div><dt>Endgame</dt><dd>${esc(ci.exchange||'NSE and BSE')}</dd></div></dl>
+   <dl class="in-stats"><div><dt>Severance</dt><dd>${money(start)}</dd></div><div><dt>First goal</dt><dd>${money(1e7)} <small>a year</small></dd></div><div><dt>The odds</dt><dd>${(()=>{const g=ME&&ME.founder&&ME.founder.engine;return g&&g.ended>=20?`${Math.max(1,Math.round(g.listed/g.ended*100))}% <small>ever list</small>`:'Most fail'})()}</dd></div></dl>
    <nav class="in-steps" aria-label="Setup steps">${INSTEPS.map(([k,t],i)=>`<button data-act="inStep" data-v="${i+1}" ${INSTEP===i+1?'aria-current="step"':''}><i>${i+1}</i><span><b>${k}</b><small>${t}</small></span></button>`).join('')}</nav>
   </header>
   <section class="in-step" data-s="1">
