@@ -1416,3 +1416,4 @@ details.fold[open]>summary::after{content:'Hide details'}
 .seg{display:grid;gap:6px}.seg-row{display:grid;grid-template-columns:90px 1fr 44px;gap:8px;align-items:center;font-size:13px}.seg-row small{grid-column:1/-1;margin-top:-2px}
 .tag.need{background:#ffb347;color:#2a1700}.need-why{font-size:13px;color:#ffd08a;margin:2px 0}
 .stat2 b.good{color:#3fbf8f}.stat2 small{display:block;font-size:11px}
+.paused{background:rgba(255,179,71,.12);border:1px solid rgba(255,179,71,.4);border-radius:8px;padding:6px 10px;font-size:13px;margin:6px 0}
