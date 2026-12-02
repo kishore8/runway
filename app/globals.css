@@ -1409,3 +1409,6 @@ details.fold[open]>summary::after{content:'Hide details'}
 .dlm{border:1px solid rgba(79,143,247,.4);border-radius:10px;padding:10px 12px;margin:0 0 12px;display:grid;gap:6px}.dlm p{margin:0;font-size:14px}
 .dlm-bar{position:relative;border-radius:6px;background:rgba(255,255,255,.05);padding:6px 8px;display:flex;justify-content:space-between;gap:8px;font-size:13px;overflow:hidden}.dlm-bar i{position:absolute;inset:0 auto 0 0;background:rgba(79,143,247,.25)}.dlm-bar span,.dlm-bar b{position:relative}.dlm-bar.mine{outline:1px solid #4f8ff7}
 .guest-btn{margin-top:10px;width:100%}.guest-note{font-size:13px;margin-top:6px}.story.guest{border-left:3px solid #4f8ff7}
+/* Empire: same height on every tab so the tab buttons don't jump when you switch */
+.emp-body{min-height:min(58vh,520px)}
+@media (max-width:640px){.emp-body{min-height:0}}
