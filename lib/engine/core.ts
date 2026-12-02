@@ -426,6 +426,19 @@ const rnum=r=>{const w=rw(r),u=U();switch(r){case'eng':return `+${r1(8*w)}% reve
 const rdesc=r=>{const n=rnum(r)||((SK().r[r]&&SK().r[r].d)||ROLES[r].d).replace('Sales Office',bname('sales')),why=TN().why.r[r];return why?`${n}. ${why}`:n};
 function firstMoment(kind,k,offline){const F=FIRSTS[ARCH()],t=F&&F[kind]&&F[kind][k];if(!t)return;const seen=(S.firsts=S.firsts||[]),id=kind+':'+k;if(seen.includes(id))return;seen.push(id);log(t,'good');const title=kind==='r'?'First '+rn(k).toLowerCase():bname(k)+' opens';if(S.clim){inboxAdd({title,text:t,from:'Your team'});return}if(!M&&!offline)M={k:'evout',r:{t,fx:{}},e:{title}}}
 const prodInfo=()=>({...PROD(),price:unitPrice(),units:unitsOf(mrr())});
+/* What this company needs right now, from its own bottlenecks, using the building and role that do
+   that job best for this kind of business. [{k:'b'|'r', t, why}] most urgent first. */
+function needs(){if(S.phase!=='hq')return [];const out=[],e=econ(),u=S.users,c=cap(),best=(ks,typ)=>ks.filter(k=>typ==='b'?B[k]:ROLES[k]).sort((a,b)=>(typ==='b'?bw(b)-bw(a):rw(b)-rw(a)))[0];
+ if(u>c*.85)out.push({k:'b',t:best(['farm','wh'],'b'),why:`You are at ${Math.round(u/c*100)}% of capacity. New ${U()} will be turned away.`,w:9});
+ if(supCov()<.6&&u>2000)out.push({k:'r',t:'sup',why:`Support covers only ${Math.round(supCov()*100)}% of your ${U()}. Unanswered problems become cancellations.`,w:7});
+ if(e.churn>5)out.push({k:'b',t:best(['hub','lab'],'b'),why:`${e.churn}% of ${U()} leave every month.`,w:6});
+ if(mQual()<.95)out.push({k:'r',t:best(['eng','des','pm'],'r'),why:'Your product is weaker than what customers expect for the price.',w:5});
+ if(!st('rep')&&mrr()>0&&(ARCH()==='software'||ARCH()==='food'||ARCH()==='brand'))out.push({k:'r',t:'rep',why:'Nobody is selling full-time. Deals are waiting.',w:4});
+ if(bw('shield')>=1.4&&!sum('shield'))out.push({k:'b',t:'shield',why:'In this business, one failed inspection or audit can shut you down.',w:6});
+ if(rw('law')>=1.4&&!st('law'))out.push({k:'r',t:'law',why:'Regulators decide whether you exist. You have no lawyer.',w:5});
+ if(heads()>=15&&!st('fin')&&!st('cfo'))out.push({k:'r',t:'fin',why:'A team this size with nobody senior watching the money is how fraud and surprises happen.',w:4});
+ if(heads()>=20&&!st('hr'))out.push({k:'r',t:'hr',why:'At this size, hiring and morale need someone full-time.',w:3});
+ const seen=new Set();return out.filter(x=>x.t&&!seen.has(x.k+x.t)&&seen.add(x.k+x.t)).sort((a,b)=>b.w-a.w).slice(0,4)}
 const keyFor=()=>({b:Object.entries(TN().b).filter(([,w])=>w>=1.3).map(([k])=>k),r:Object.entries(TN().r).filter(([,w])=>w>=1.3).map(([k])=>k)});
 const bizKPI=()=>{try{const P=PROD(),r=lastM(),rev=r?r.rev:mrr(),pr=r&&r.price?r.price:unitPrice();return KPI[ARCH()]({users:S.users||0,mrr:rev,gm:GMR(),churn:churnM(),cap:cap(),heads:heads(),staff:staffN(),units:Math.round(rev/pr),price:pr,u:P.u,us:P.us,per:P.per,b:k=>sum(k),money,fmt})}catch(e){return []}};
 const noticeSecs=()=>30*PACE();
@@ -716,12 +729,33 @@ function raid(){const p=Math.round(rivalP()*(.7+rng()*.6)),r=RIV();
    crises, sooner); nearly out of cash sometimes brings a real-world lifeline instead of another blow. */
 function director(){if(!S.clim)return '';const rw=runwayM(),h=S.hist||[],g=h.length>2&&h[h.length-3]>0?h[h.length-1]/h[h.length-3]-1:0;
  const mode=rw<4||S.cash<0?'relief':(rw>=24||!(netBurn()>0))&&g>-.02&&S.morale>55?'pressure':'';S.dir=mode;return mode}
+/* Which campus event comes next depends on the company: outages when you are near capacity with few
+   engineers, breaches when security was skipped, complaints when support is thin, press when buzz is
+   high, rival attacks when the rival is strong, inspectors when filings or licences are missing,
+   resignations when morale is low, money trouble when runway is short. Events are sorted into these
+   kinds by what they are about; each kind is weighted by how exposed the company is to it. */
+const EVK=[['outage',/server|outage|downtime|crash|went down|app is slow|traffic spike|site is down/i],['security',/breach|hack|leak|phish|ransom|security|fraud/i],
+ ['support',/complain|refund|review|angry|customer service|late deliver|missing item|one-star/i],['media',/press|media|journalist|podcast|feature|viral|influencer|award|tv /i],
+ ['rival',/rival|competitor|cashback|poach|price war|undercut/i],['reg',/gst|tax|notice|audit|regulat|licen|inspect|rbi|sebi|fssai|compliance|court/i],
+ ['people',/quit|resign|attrition|strike|union|walk out|burnout|morale/i],['money',/investor|loan|bank|bridge|valuation|payroll/i]];
+const evKind=e=>{const t=`${e.title||''} ${e.text||''}`;const k=EVK.find(([,re])=>re.test(t));return k?k[0]:''};
+function evWeight(e){if(!S.clim)return 1;const k=evKind(e),u=S.users,r=S.rival;
+ switch(k){case 'outage':return 1+(u>cap()*.8?2:0)+(st('eng')+st('ops')<Math.max(1,u/40000)?1:0);
+  case 'security':return 1+(!sum('shield')&&!st('sec')?2:0);
+  case 'support':return 1+(supCov()<.6?2:0);
+  case 'media':return .4+S.hype/45;
+  case 'rival':return .6+(r?r.str*2.5:0);
+  case 'reg':{const miss=Object.values(S.reg||{}).filter(x=>!x.ok).length+(isDue?dueList().length:0);return 1+(miss?2:0)+(rw('law')>=1.4&&!st('law')?1:0)}
+  case 'people':return 1+(S.morale<50?2:0);
+  case 'money':return 1+(runwayM()<6?1.5:0);
+  default:return 1}}
+function wPick(list){if(!S.clim||list.length<2)return list[rnd(list.length)];const w=list.map(e=>Math.max(.1,evWeight(e))),t=w.reduce((a,b)=>a+b,0);let x=rng()*t;for(let i=0;i<list.length;i++){x-=w[i];if(x<=0)return list[i]}return list[list.length-1]}
 function hqEvent(){const dm=director();
  if(dm==='relief'&&rng()<.4&&(S.mi||0)-(S.relief||-99)>=6){S.relief=S.mi||0;const e=RELIEF[rnd(RELIEF.length)](arr(),CTRY);M={k:'event',e};S.nextEvent=S.clock+70+rnd(30);render();return}
  {const ad=arcDue();if(ad.length&&rng()<.45){M={k:'event',e:arcEvent(ad[rnd(ad.length)])};S.nextEvent=S.clock+50+rnd(30);render();return}}
  if(aiReady()&&!S.aiBusy&&rng()<.5){S.aiBusy=1;S.nextEvent=S.clock+60+rnd(30);emit({t:'need_ai',kind:'event'});return}
  const chal=CHAL.filter(x=>{try{return x.when()}catch(e){return false}});if(chal.length&&rng()<.35){M={k:'event',e:chal[rnd(chal.length)].make()};S.nextEvent=S.clock+50+rnd(30);render();return}
- const pool=[...H.filter(e=>indOK(e)&&(!e.acq||S.goal>=2)&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...LEVENTS().filter(e=>!e.grp||e.grp===sec().grp),...(S.listed?PUB.filter(indOK):[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?cr[rnd(cr.length)]:fresh[rnd(fresh.length)];S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+(dm==='pressure'?35+rnd(20):dm==='relief'?65+rnd(30):50+rnd(30));
+ const pool=[...H.filter(e=>indOK(e)&&(!e.acq||S.goal>=2)&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...LEVENTS().filter(e=>!e.grp||e.grp===sec().grp),...(S.listed?PUB.filter(indOK):[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?wPick(cr):wPick(fresh);S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+(dm==='pressure'?35+rnd(20):dm==='relief'?65+rnd(30):50+rnd(30));
  if(e.acq){/* priced like the bankers' offers: revenue × a multiple for your stage, more for fast growth, less in a winter */const gi=Math.min(S.goal,GOALS.length-1),g=mom()||0,val=S.clim?Math.round(Math.max(arr(),mrr()*12)*Math.min(8,rMult(GOALS[gi])*.45)*(g>.08?1.25:g>.03?1:.75)*clim().fm*(.9+rng()*.2)):Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
  else M={k:'event',e};if(M&&M.e&&M.e.tl)M.dl=S.clock+M.e.tl;render()}
 function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.length-1]);ap(c.fx||{},e.title);const r={...c,t:'Time ran out. '+c.t,luck:'Not deciding is also a decision.'};remember(e.title,'No decision in time',r.t);log(`${e.title}: ${r.t}`,'bad');snd('bad');toast('Time ran out!');M={k:'evout',r};save();render()}
@@ -2230,7 +2264,7 @@ export function bindView(state:GameState){applyPack(state.country||'in');S=state
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
 export {explainMonth,CATN,mQual,mVal,mShare,supCov,mDist,rivalS,ARCH};
-export {prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};
+export {needs,evKind,evWeight,prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};
 /** Why the company failed, in the player's own numbers: up to three causes (worst first), the month it
     became unrecoverable, the single biggest spend, and the lesson this ending teaches. */
 export function postMortem(){if(!S||S.phase!=='over')return null;const end=S.end,bad=['broke','burnout','ousted'].includes(end);

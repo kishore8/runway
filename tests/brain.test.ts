@@ -179,3 +179,30 @@ test('candidates can turn you down, with a reason, and you only pay the fee when
   assert.ok(/said no|candidate/.test(JSON.stringify(s.log)), 'the reason is logged');
   void accepted;
 });
+
+test('campus events lean toward what the company is exposed to', () => {
+  const s = campus(22);
+  E.bindView(s);
+  const outage = { title: 'Your servers went down', text: 'Traffic spike at 9pm.' };
+  const press = { title: 'A podcast wants you', text: 'A big business podcast invited you.' };
+  assert.equal(E.evKind(outage), 'outage');
+  assert.equal(E.evKind(press), 'media');
+  s.users = 1; s.hype = 5;
+  E.bindView(s);
+  const calmOutage = E.evWeight(outage), quietPress = E.evWeight(press);
+  s.users = 10 * E.cap(); s.hype = 95;
+  E.bindView(s);
+  assert.ok(E.evWeight(outage) > calmOutage, 'outages more likely at capacity');
+  assert.ok(E.evWeight(press) > quietPress, 'press more likely with buzz');
+});
+
+test('the hire and build menus know what the company needs now', () => {
+  const s = campus(23);
+  E.bindView(s);
+  s.users = Math.round(E.cap() * 0.95);
+  const n = E.needs();
+  assert.ok(n.some((x: any) => x.k === 'b' && (x.t === 'farm' || x.t === 'wh') && /capacity/.test(x.why)), 'near capacity: build capacity');
+  s.users = 1000; s.staff = {};
+  E.bindView(s);
+  assert.ok(!E.needs().some((x: any) => /capacity/.test(x.why)), 'not when there is room');
+});
