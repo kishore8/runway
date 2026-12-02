@@ -56,14 +56,19 @@ test('a scheduled shortcut comes back as a notice and its money goes through the
   assert.ok(r.s.cash < cash0 + 1e9);
 });
 
-test('a rare event arrives on campus once', () => {
+test('a big moment only comes when the company is in the position for it, and only once', () => {
   let s: any = campus();
-  s.rare = { k: 'rivaldown', at: s.mi + 1 };
-  const r = run(s, 3);
+  let r0 = run(s, 3);
+  assert.ok(!r0.seen.some((t) => /biggest rival shuts down/.test(t)), 'not while the rival is healthy');
+  s = r0.s;
+  // your rival is collapsing: two months of that and it shuts down
+  s.rival = { ...(s.rival || { n: 'R', price: 1, q: 0.9 }), str: 0.1 };
+  const r = run(s, 4);
   assert.equal(r.seen.filter((t) => /biggest rival shuts down/.test(t)).length, 1);
   const m = r.s.inbox.find((x: any) => /rival shuts down/.test(x.title));
   assert.ok(m.c.length >= 2 && m.exp > m.mi, 'answer it from the inbox before it expires');
-  assert.ok(r.s.rare.done);
+  assert.equal(r.s.rareSt.rivaldown, 'done');
+  assert.ok(/losing to you/.test(m.text), 'says why it happened');
 });
 
 test('old saves without a market get no consequences', () => {
@@ -76,10 +81,10 @@ test('old saves without a market get no consequences', () => {
 
 test('inbox: answering a message applies it once; ignoring it picks the last choice when it expires', () => {
   let s: any = campus();
-  s.rare = { k: 'viral', at: s.mi + 1 };
-  let r = run(s, 2);
+  s.rival = { ...(s.rival || { n: 'R', price: 1, q: 0.9 }), str: 0.1 };
+  let r = run(s, 4);
   s = r.s;
-  const m = s.inbox.find((x: any) => /went viral/.test(x.title));
+  const m = s.inbox.find((x: any) => /rival shuts down/.test(x.title));
   const users0 = s.users;
   s = E.act(s, { type: 'msg', id: m.id, i: 1 }, T0 + 1e6).state;
   const m2 = s.inbox.find((x: any) => x.id === m.id);
@@ -87,10 +92,10 @@ test('inbox: answering a message applies it once; ignoring it picks the last cho
   assert.equal(m2.pick, m.c[1].l, 'the chosen option was applied');
   void users0;
   assert.ok(E.act(s, { type: 'msg', id: m.id, i: 0 }, T0 + 1e6 + 1).error, 'cannot answer twice');
-  // a second rare-like message, left alone
-  s.rare = { k: 'ban', at: s.mi + 1, done: 0 };
-  r = run(s, 5);
-  const b = r.s.inbox.find((x: any) => /rule change/.test(x.title));
+  // a second big moment, left alone: a large team, lots of cash and no finance lead
+  s.staff = { ...(s.staff || {}), eng: 22, fin: 0 }; s.rareAt = -99;
+  r = run(s, 6);
+  const b = r.s.inbox.find((x: any) => /Money is missing/.test(x.title));
   assert.ok(b.res && /did not reply in time/.test(b.res), 'expired into the default');
 });
 

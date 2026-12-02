@@ -11,6 +11,7 @@ select public.funnel_summary(24);
 select public.engine_stats();
 insert into public.dilemma_votes (day, user_id, choice) values (20788, '00000000-0000-0000-0000-000000000001', 1);
 select public.dilemma_stats(20788, '00000000-0000-0000-0000-000000000001');
+select public.dilemma_stats_v2(20788, '00000000-0000-0000-0000-000000000001', 'first-hire');
 select public.cleanup_old(1000);
 
 -- The public key may read leaderboard display columns but never player ids, and may not write anything.

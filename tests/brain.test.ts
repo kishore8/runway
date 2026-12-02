@@ -109,3 +109,28 @@ test('investors remember the plan, and the board pushes an agenda', () => {
   assert.ok((s.imem || {}).kaveri < 0, 'they remember');
   assert.ok((s.inbox || []).some((m: any) => m.agenda), 'board agenda');
 });
+
+test('the yearly cost rise only mentions costs the company actually has', () => {
+  let s = campus(17);
+  s.cash = 5e9;
+  s.staff = {};
+  s = run(s, 13);
+  const m = (s.inbox || []).find((x: any) => /Costs went up/.test(x.title));
+  E.bindView(s);
+  if (m && E.payroll() === 0) assert.doesNotMatch(m.text, /payroll/, 'no payroll line without salaries');
+  if (m) assert.doesNotMatch(m.text, /from ₹0 /, 'never a rise from ₹0');
+  assert.ok(!(s.inbox || []).some((x: any) => /₹0\b/.test(x.text)), 'never "₹0"');
+});
+
+test('people only come to you with a reason, and say what it is', () => {
+  let s = campus(18);
+  s.cash = 5e9; s.morale = 90; s.cofLeft = 1; // only Asha in this test
+  s.ppl = [{ id: 'p1', n: 'Asha', role: 'eng', tr: 'perfectionist', trust: 50, mi: (s.mi || 0) - 6 }];
+  s.staff = { ...(s.staff || {}), eng: 1 };
+  s = run(s, 3);
+  assert.ok(!(s.inbox || []).some((m: any) => m.pid === 'p1'), 'happy team: no burnout message');
+  s.morale = 40;
+  s = run(s, 2);
+  const m = (s.inbox || []).find((x: any) => x.pid === 'p1');
+  assert.ok(m && /morale is \d+ out of 100|supporting far more customers/i.test(m.text), 'burnout message names its reason');
+});

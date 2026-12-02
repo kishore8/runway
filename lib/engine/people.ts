@@ -20,7 +20,7 @@ export const TRAIT_KEYS = Object.keys(TRAITS);
 export const ASKS = {
   ambitious: (p, x) => ({
     title: `${p.n} wants to talk about pay`,
-    text: `${p.n} has an offer that pays about 30% more. They would rather stay, but not for the same money.`,
+    text: `${x.why ? x.why + ' ' : ''}${p.n} has an offer that pays about 30% more. They would rather stay, but not for the same money.`,
     c: [
       { l: `Retention bonus: three months' salary`, fx: { cash: -3 * x.sal, morale: 2 }, trust: 20, t: `${p.n} stays, and tells the team you look after people.` },
       { l: 'Offer ESOPs instead of cash', fx: { own: -0.5 }, trust: 12, t: `${p.n} takes the options. Now they own a piece of the outcome.` },
@@ -29,40 +29,40 @@ export const ASKS = {
   }),
   restless: (p, x) => ({
     title: `${x.rival || 'A rival'} is poaching ${p.n}`,
-    text: `${p.n} tells you ${x.rival || 'a rival'} has offered them a bigger title. They have not decided yet.`,
+    text: `${x.why ? x.why + ' ' : ''}${p.n} tells you ${x.rival || 'a rival'} has offered them a bigger title. They have not decided yet.`,
     c: [
       { l: 'Match it with a promotion and a raise', fx: { cash: -2 * x.sal }, trust: 15, t: `${p.n} stays with a new title. Others notice.` },
       { l: 'Tell them the bigger story here', odds: 0.55, win: { fx: { morale: 2 }, t: `${p.n} believes you and stays.` }, lose: { fx: { morale: -6 }, t: `${p.n} joins ${x.rival || 'the rival'}, and knows your plans.`, act: 'leave' } },
       { l: 'Wish them well', fx: { morale: -4 }, t: `${p.n} leaves on good terms. You need to hire again.`, act: 'leave' },
     ],
   }),
-  perfectionist: (p) => ({
+  perfectionist: (p, x = {}) => ({
     title: `${p.n} is running on empty`,
-    text: `${p.n} has been working nights for weeks to get things perfect. Their messages are getting shorter.`,
+    text: `${x.why ? x.why + ' ' : ''}${p.n} has been working nights for weeks to get things perfect. Their messages are getting shorter.`,
     c: [
       { l: 'Make them take two weeks off', fx: { morale: 4 }, trust: 15, t: `${p.n} comes back rested and grateful.` },
       { l: 'Ask them to push for one more month', odds: 0.5, win: { fx: { hype: 3 }, t: 'The work ships, and it is excellent.' }, lose: { fx: { morale: -8 }, t: `${p.n} burns out and resigns.`, act: 'leave' }, trust: -10 },
     ],
   }),
-  loyal: (p) => ({
+  loyal: (p, x = {}) => ({
     title: `${p.n} knows someone great`,
-    text: `${p.n} wants to refer a former colleague who is exactly what you need, and would join for the mission.`,
+    text: `${x.why ? x.why + ' ' : ''}${p.n} wants to refer a former colleague who is exactly what you need, and would join for the mission.`,
     c: [
       { l: 'Hire them on the referral', refer: true, trust: 10, t: `${p.n}'s friend accepts. They start after their notice period.` },
       { l: 'Thank them, but not now', fx: { morale: 1 }, t: `${p.n} understands.` },
     ],
   }),
-  steady: (p) => ({
+  steady: (p, x = {}) => ({
     title: `${p.n} fixed something nobody noticed`,
-    text: `${p.n} quietly rebuilt a process that was costing the team hours every week, and did not mention it until you asked.`,
+    text: `${x.why ? x.why + ' ' : ''}${p.n} quietly rebuilt a process that was costing the team hours every week, and did not mention it until you asked.`,
     c: [
       { l: 'Thank them in front of the team', fx: { morale: 4 }, trust: 10, t: 'The team sees what you value.' },
       { l: 'Say thanks in private', fx: { morale: 1 }, trust: 5, t: `${p.n} appreciates it.` },
     ],
   }),
-  cofounder: (p) => ({
+  cofounder: (p, x = {}) => ({
     title: `${p.n} disagrees with your plan`,
-    text: `${p.n} thinks you are spreading the company too thin and wants to focus on one market for the next six months.`,
+    text: `${x.why ? x.why + ' ' : ''}${p.n} thinks you are spreading the company too thin and wants to focus on one market for the next six months.`,
     c: [
       { l: 'Back their plan', fx: { morale: 3, hype: -2 }, trust: 15, t: 'You focus. Growth slows, quality goes up.' },
       { l: 'Stick to your plan', fx: { hype: 3 }, trust: -15, t: `You win the argument. ${p.n} goes quiet in meetings.` },
@@ -76,23 +76,23 @@ export const ASKS = {
  * needs a decision soon. x: {sal, rival, co}. Expires after one game month.
  */
 export const AWAY = [
-  (x) => ({
+  { when: (x) => x.users > 50 && x.mrr > 0, make: (x) => ({
     title: 'A big customer wants a discount to renew',
-    text: 'Your largest customer messaged overnight: they will renew today if you give them 20% off. Their procurement team says competitors offered more.',
+    text: `Your largest customer messaged overnight: they will renew today if you give them 20% off.${x.rivalCheaper ? ` ${x.rival} is offering them a lower price.` : ' Their procurement team says competitors offered more.'}`,
     c: [
       { l: 'Give them 15% and a longer contract', fx: { cashPct: -1, hype: 1 }, t: 'They sign for two years. Your margin takes a small hit.' },
       { l: 'Hold your price', odds: 0.6, win: { fx: { hype: 2 }, t: 'They grumble and renew at full price.' }, lose: { fx: { usersPct: -3 }, t: 'They leave for the cheaper rival, and tell their peers.' } },
     ],
-  }),
-  () => ({
+  }) },
+  { when: (x) => x.campus, make: () => ({
     title: 'Your landlord wants 15% more rent',
-    text: 'The landlord says rents in the area have gone up and wants an answer by tonight, or they will show the space to others.',
+    text: 'Your campus lease is up for renewal. The landlord says rents in the area have gone up and wants an answer by tonight, or they will show the space to others.',
     c: [
       { l: 'Negotiate a smaller rise for a longer lease', odds: 0.6, win: { fx: { opsPct: 1 }, t: 'You settle on 5% for three years.' }, lose: { fx: { opsPct: 3 }, t: 'They do not budge. You pay the full rise.' } },
       { l: 'Accept it', fx: { opsPct: 3 }, t: 'Rent goes up. The office stays.' },
     ],
-  }),
-  (x) => ({
+  }) },
+  { when: (x) => x.hype >= 60, make: (x) => ({
     title: 'A journalist wants a quote',
     text: `A business reporter is writing about your industry and asks how ${x.co} plans to beat ${x.rival || 'the bigger players'}. The deadline is tonight.`,
     c: [
@@ -100,21 +100,21 @@ export const AWAY = [
       { l: 'Say something safe', fx: { hype: 2 }, t: 'You are in the story, quietly.' },
       { l: 'Decline', fx: {}, t: 'The story runs without you.' },
     ],
-  }),
-  () => ({
+  }) },
+  { when: (x) => x.eng >= 2 && x.users > 0, make: () => ({
     title: 'Something broke overnight',
     text: 'A release last night broke payments for some customers. The on-call engineer has a fix, but it has not been tested properly.',
     c: [
       { l: 'Roll back now and fix it properly', fx: { usersPct: -1, morale: 1 }, t: 'A few hours of an older version. Nothing else breaks.' },
       { l: 'Ship the quick fix', odds: 0.65, win: { fx: { hype: 1 }, t: 'It works. Customers barely noticed.' }, lose: { fx: { usersPct: -4, hype: -5 }, t: 'The quick fix breaks something else. It is a long day.' } },
     ],
-  }),
-  (x) => ({
+  }) },
+  { when: (x) => x.growth >= 0.08 && x.mrr > 0, make: (x) => ({
     title: 'An investor wants a call today',
-    text: 'An investor who passed on you last year saw your numbers and wants a call before their partner meeting tomorrow.',
+    text: `Your revenue grew ${Math.round(x.growth * 100)}% last month, and an investor who passed on you before noticed. They want a call before their partner meeting tomorrow.`,
     c: [
       { l: 'Take the call and share your numbers', fx: { hype: 4, boardConf: 2 }, t: 'Good call. They ask to stay in touch before your next round.' },
       { l: 'Ask them to wait until you raise', fx: {}, t: 'They say they will. Maybe.' },
     ],
-  }),
+  }) },
 ];

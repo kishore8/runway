@@ -8,8 +8,9 @@
  * fx(a) gets the company's ARR so amounts scale with its size; the engine records any money in the
  * ledger under the consequence's title. Good decisions can pay off later too.
  *
- * RARE: once-in-a-while events (~15% of companies see one, on campus). make(a) builds the event,
- * same shape as any campus event: title, text, choices (l, fx, or odds/win/lose).
+ * RARE: big moments that only happen when the company is in the right position: when(x) must hold
+ * for two months in a row (x: hype, quality, consumer, regulated, share, heads, finance lead, cash,
+ * rival strength, funding winter). Each at most once per company. make(a) builds the message.
  */
 const big = (a, pct, min) => Math.max(min, Math.round((a * pct) / 1000) * 1000);
 
@@ -79,7 +80,7 @@ export const LATER = {
 
 export const RARE = [
   {
-    k: 'celeb', make: (a) => ({
+    k: 'celeb', when: (x) => x.consumer && x.hype >= 75 && x.goal >= 1, why: 'Your brand is everywhere right now.', make: (a) => ({
       title: 'A film star wants to invest',
       text: 'A well-known actor loves your product and wants to put money in. The press will go wild either way.',
       c: [
@@ -89,7 +90,7 @@ export const RARE = [
     }),
   },
   {
-    k: 'viral', make: () => ({
+    k: 'viral', when: (x) => x.hype >= 80 && x.qual >= 1.05, why: 'People love the product and talk about it.', make: () => ({
       title: 'You went viral',
       text: 'A creator with millions of followers posted an honest, glowing review of your product. Your servers and support team are about to find out what that means.',
       c: [
@@ -99,7 +100,7 @@ export const RARE = [
     }),
   },
   {
-    k: 'ban', make: () => ({
+    k: 'ban', when: (x) => x.regulated && x.mi >= 18 && x.share >= 0.3, why: 'You have grown big enough for regulators to notice.', make: () => ({
       title: 'An overnight rule change',
       text: 'A new state rule, announced with almost no notice, bans a core part of how you operate in two of your biggest markets.',
       c: [
@@ -109,7 +110,7 @@ export const RARE = [
     }),
   },
   {
-    k: 'fraud', make: () => ({
+    k: 'fraud', when: (x) => x.heads >= 20 && !x.finLead && x.cash > 1e7, why: 'A big team, a lot of cash, and nobody senior checking the payments.', make: () => ({
       title: 'Money is missing',
       text: 'Your finance team found months of payments to a vendor that does not exist. Someone senior set it up.',
       c: [
@@ -119,7 +120,7 @@ export const RARE = [
     }),
   },
   {
-    k: 'rivaldown', make: (a) => ({
+    k: 'rivaldown', when: (x) => x.rivalStr <= 0.2 || (x.winter && x.rivalStr < 0.35), why: 'Your rival has been losing to you, and money is hard to raise.', make: (a) => ({
       title: 'Your biggest rival shuts down',
       text: 'Your main competitor ran out of money and closed overnight. Their customers and their team are suddenly up for grabs.',
       c: [
