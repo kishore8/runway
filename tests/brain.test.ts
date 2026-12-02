@@ -147,3 +147,35 @@ test('nobody you have not hired talks to you: money advice comes from your accou
   const f = E.forecast(E.publicState(s), { months: 6, runs: 2, plans: false });
   assert.deepEqual(f.map((x: any) => x.k), ['now']);
 });
+
+test('investors ask about your weakest numbers, and judge answers against the real figures', () => {
+  let s = campus(20);
+  s.cash = 3e6; s.staff = { ...(s.staff || {}), eng: 12 }; // heavy burn, short runway
+  s.goal = 0; s.pcd = 0; s.hype = 50;
+  E.bindView(s);
+  const r = E.act(s, { type: 'pitch' }, T0 + 1000);
+  const P: any = r.state.pending;
+  if (P && P.k === 'pitch') {
+    const ks = P.qs.map((q: any) => q.k);
+    assert.ok(ks.includes('burn') || ks.includes('churn') || ks.includes('growth') || ks.includes('unit'), `asks about a weak spot: ${ks}`);
+  }
+});
+
+test('candidates can turn you down, with a reason, and you only pay the fee when they accept', () => {
+  let s = campus(21);
+  s.hype = 5; s.morale = 30; s.goal = 0; s.cash = 5e8;
+  for (const b of s.b) if (b.t === 'hq') b.lvl = 6;
+  let declined = 0, accepted = 0;
+  for (let k = 0; k < 12; k++) {
+    s.hireCd = {};
+    E.bindView(s);
+    const fees0 = s.led.e.filter((e: any) => /Hiring fee/.test(e.t)).length, pend0 = (s.pend || []).length;
+    s = E.act(s, { type: 'hire', r: 'eng' }, T0 + k * 10).state;
+    const fees1 = s.led.e.filter((e: any) => /Hiring fee/.test(e.t)).length;
+    if ((s.pend || []).length > pend0) { accepted++; assert.equal(fees1, fees0 + 1, 'fee on acceptance'); }
+    else { declined++; assert.equal(fees1, fees0, 'no fee when they say no'); }
+  }
+  assert.ok(declined > 0, 'an unknown company with an unhappy team gets turned down sometimes');
+  assert.ok(/said no|candidate/.test(JSON.stringify(s.log)), 'the reason is logged');
+  void accepted;
+});

@@ -285,14 +285,15 @@ const ROLES={
  fin:{n:'Finance analyst',sal:100000,d:'+2.5% valuation in every pitch each. Up to 2',max:2},
  sec:{n:'Security engineer',sal:170000,d:'+10 defence each. Up to 3',max:3}};
 const QS=[
- {q:'"What does your churn look like?"',a:[['Give the honest number and the plan to fix it',18],['Say you do not really track it',-15],['Claim it is basically zero',0,.5,25,-25]]},
- {q:'"Who is your competition?"',a:[['Show the market map and why you win',20],['"Honestly, nobody does what we do"',-18]]},
+ {k:'churn',q:'"What does your churn look like?"',a:[['Give the honest number and the plan to fix it',18,'churn'],['Say you do not really track it',-15],['Claim it is basically zero',0,'churnLie']]},
+ {k:'comp',q:'"Who is your competition?"',a:[['Show the market map and why you win',20,'comp'],['"Honestly, nobody does what we do"',-18]]},
  {q:'"How will you use the money?"',a:[['Hire engineers and expand to new cities',16],['A celebrity brand campaign',-8],['Keep it in the bank, play safe',5]]},
  {q:'"What if a big conglomerate enters with deep pockets?"',a:[['Talk about your data and customer love',15],['"They would never bother"',-12],['Admit it would hurt, then show your speed',10]]},
- {q:'"Tell me about the team."',a:[['Walk through your org chart',null,'team'],['"It is mostly me, but I work very hard"',-6]]},
- {q:'"Show me the numbers."',a:[['Open the live dashboard',null,'hype'],['Send the deck later',-5]]},
+ {k:'team',q:'"Tell me about the team."',a:[['Walk through your org chart',null,'team'],['"It is mostly me, but I work very hard"',-6]]},
+ {k:'growth',q:'"Show me the numbers."',a:[['Open the live dashboard',null,'growth'],['Send the deck later',-5]]},
  {cty:'in',q:'"Is this for India 1, or for Bharat?"',a:[['Both: metros first, then tier-2 in local languages',16],['Only the top 1% in the metros',-4]]},
- {q:'"What are your unit economics?"',a:[['Show contribution margin city by city',18],['"We will fix margins at scale"',-12]]},
+ {k:'unit',q:'"What are your unit economics?"',a:[['Show contribution margin city by city',18,'unit'],['"We will fix margins at scale"',-12]]},
+ {k:'burn',q:'"How long does the money last?"',a:[['Show runway month by month, and the cuts you would make',16,'burn'],['"We will raise again before it runs out"',-10]]},
  {q:'"Why are you the founder for this?"',a:[['Tell the layoff story, and what it taught you',14],['List your old job titles',2]]}];
 const QS_IPO=[
  {cty:'in',q:'SEBI asks about the losses in your DRHP.',a:[['Disclose everything, with a clear path to profit',20],['Tuck it into the risk factors',-15]]},
@@ -721,7 +722,7 @@ function hqEvent(){const dm=director();
  if(aiReady()&&!S.aiBusy&&rng()<.5){S.aiBusy=1;S.nextEvent=S.clock+60+rnd(30);emit({t:'need_ai',kind:'event'});return}
  const chal=CHAL.filter(x=>{try{return x.when()}catch(e){return false}});if(chal.length&&rng()<.35){M={k:'event',e:chal[rnd(chal.length)].make()};S.nextEvent=S.clock+50+rnd(30);render();return}
  const pool=[...H.filter(e=>indOK(e)&&(!e.acq||S.goal>=2)&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...LEVENTS().filter(e=>!e.grp||e.grp===sec().grp),...(S.listed?PUB.filter(indOK):[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?cr[rnd(cr.length)]:fresh[rnd(fresh.length)];S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+(dm==='pressure'?35+rnd(20):dm==='relief'?65+rnd(30):50+rnd(30));
- if(e.acq){const val=Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
+ if(e.acq){/* priced like the bankers' offers: revenue × a multiple for your stage, more for fast growth, less in a winter */const gi=Math.min(S.goal,GOALS.length-1),g=mom()||0,val=S.clim?Math.round(Math.max(arr(),mrr()*12)*Math.min(8,rMult(GOALS[gi])*.45)*(g>.08?1.25:g>.03?1:.75)*clim().fm*(.9+rng()*.2)):Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
  else M={k:'event',e};if(M&&M.e&&M.e.tl)M.dl=S.clock+M.e.tl;render()}
 function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.length-1]);ap(c.fx||{},e.title);const r={...c,t:'Time ran out. '+c.t,luck:'Not deciding is also a decision.'};remember(e.title,'No decision in time',r.t);log(`${e.title}: ${r.t}`,'bad');snd('bad');toast('Time ran out!');M={k:'evout',r};save();render()}
 
@@ -786,16 +787,45 @@ function expand(k){const r=M.rv[k];if(S.cash<r.cost)return toast('Not enough cas
  save();render()}
 function buyLand(c,p){const cost=landCost(c,p);if(S.cash<cost){toast('Not enough cash');return 'cash'}S.cash-=OUT(cost,'land',`Land in ${c}`);(S.land[c]=S.land[c]||[]).push(p);stat('land');log(`Bought a new plot of land in ${c} for ${money(cost)}.`,'good');toast(`New land in ${c}: build on it now`);snd('build');save();render()}
 function hire(r){const R2=ROLES[r],all=st(r)+S.pend.filter(p=>p.r===r).length;if(R2.max&&all>=R2.max)return toast('You already have one');if(heads()+S.pend.length>=seats())return toast('No desks left: upgrade your HQ');
- const c=hireCost(r);if(S.cash<c)return toast('Not enough cash');S.cash-=OUT(c,'hire',`Hiring fee: ${rn(r)}`);S.pend.push({r,at:S.clock+30*PACE()});stat('hire');log(`Offer accepted by a ${rn(r).toLowerCase()} (${money(R2.sal)}/month). Serving notice period.`,'good');toast('Offer accepted. They join after their notice period');save();render()}
+ const c=hireCost(r);if(S.cash<c)return toast('Not enough cash');
+ /* candidates decide too: a known, funded company with a happy team wins offers; in a hiring boom,
+    or against a rival raiding talent, more say no. Senior roles are pickier. Old saves: always yes. */
+ if(S.clim){const cd=(S.hireCd=S.hireCd||{});if(S.clock<(cd[r]||0))return toast(`Still looking for a ${rn(r).toLowerCase()}. Try again in a few days.`);
+  const rv=S.rival,boom=S.clim.k==='boom',raid=!!(rv&&rv.p==='poacher'&&rv.str>.5),senior=['cfo','law'].includes(r);
+  const p=clamp(.55+S.hype/250+(S.goal||0)*.07+(S.morale-50)/250-(boom?.12:0)-(raid?.06:0)-(senior?.1:0),.2,.95);
+  /* the roll comes from the attempt itself (not the hidden random seed), so the browser's guess and the server agree */
+  const n=(S.hireN=(S.hireN||0)+1),roll=(hash(`${S.co}|hire|${r}|${n}|${S.mi||0}`)%1000)/1000;
+  if(roll>p){cd[r]=S.clock+15;const why=S.hype<30?`had never heard of ${S.co}`:!(S.goal>0)&&senior?'wants a company that has raised money':S.morale<45?'heard the team is unhappy':boom?'took a bigger offer: everyone is hiring right now':raid?`went to ${rv.n}, who are hiring aggressively`:'chose another startup';
+   log(`Your ${rn(r).toLowerCase()} candidate ${why}. No fee charged.`,'bad');toast(`The candidate said no: ${why}`);save();render();return}}
+ const nt=S.clim?(CTRY==='in'?120:60):30;S.cash-=OUT(c,'hire',`Hiring fee: ${rn(r)}`);S.pend.push({r,at:S.clock+nt*PACE()});stat('hire');log(`Offer accepted by a ${rn(r).toLowerCase()} (${money(R2.sal)}/month). ${S.clim?(CTRY==='in'?'They join after a month\'s notice.':'They join in about two weeks.'):'Serving notice period.'}`,'good');toast(S.clim&&CTRY==='in'?'Offer accepted. They join after a month\'s notice':'Offer accepted. They join after their notice period');save();render()}
 function fire(r){if(!st(r))return;S.staff[r]--;S.morale=clamp(S.morale-6);log(`Let a ${rn(r).toLowerCase()} go. The team is shaken.`,'bad');save();render()}
 function pitchStart(){const g=GOALS[S.goal];if(!g)return;if(mrr()<g.at)return toast(`Investors want ${money(g.at*12)} ARR first`);if(g.hq&&hqL()<g.hq)return toast(`Bankers want HQ level ${g.hq} first`);
  if(S.clock<(S.pcd||0))return toast('Investors are not taking your calls yet');
  if(g.ipo&&S.clim&&S.clim.k==='winter')return toast('The IPO window is shut: nobody is listing in a funding winter. Keep building and wait for the market to turn.');
  {const need=missingFor(g.ipo?['post','gst','esi','epf','annual','tm']:['post']).filter(id=>id!=='annual'||S.annualDue||g.ipo);const n2=need.filter(id=>{const r=RG(id);return id==='tm'||id==='post'||id==='gst'||isDue(r)||(id==='annual'&&g.ipo&&!done('annual'))});if(n2.length){M={k:'dd',need:n2,g};return renderModal()}}
  if(S.llp){if(S.cash<150000)return toast('Converting your LLP to a Pvt Ltd costs ₹1.5L');S.cash-=OUT(150000,'legal','LLP converted to a private limited company');S.llp=0;log('Converted the LLP to a Pvt Ltd for ₹1.5L so investors can come in.');toast('LLP converted to Pvt Ltd: −₹1.5L')}
- const qs=[...(g.ipo?QS_IPO:QS),...(LOC()?(g.ipo?LOC().qsIpo:LOC().qs):[])].filter(indOK).sort(()=>rng()-.5).slice(0,3);M={k:'pitch',g,qs,step:0,conf:Math.round(30+clim().cf+(g.ipo&&S.clim&&!profitRun(6)?-15:0)+S.hype/5+Math.min(15,S.trophies/20)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)),notes:[...(done('dpiit')?['+6 for DPIIT recognition']:[]),...(cityP().pitch?[`+${cityP().pitch} for ${S.city}'s investor network`]:[])]};renderModal()}
+ const all=[...(g.ipo?QS_IPO:QS),...(LOC()?(g.ipo?LOC().qsIpo:LOC().qs):[])].filter(indOK),qs=pickQs(all);M={k:'pitch',g,qs,step:0,conf:Math.round(30+clim().cf+(g.ipo&&S.clim&&!profitRun(6)?-15:0)+S.hype/5+Math.min(15,S.trophies/20)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)),notes:[...(done('dpiit')?['+6 for DPIIT recognition']:[]),...(cityP().pitch?[`+${cityP().pitch} for ${S.city}'s investor network`]:[])]};renderModal()}
+/* Investors probe what looks weakest in your numbers (high churn, heavy burn, slow growth, thin
+   margins, a small team, a strong rival), then one question of their own. Answers are judged
+   against the real numbers: an honest answer about bad churn helps less than about good churn,
+   and claiming zero churn is caught unless it is true. */
+function weakSpots(){const e=econ(),g=mom(),rw=runwayM(),r=S.rival;const w=[];
+ if(e.churn>4)w.push(['churn',e.churn]);if(netBurn()>0&&rw<12)w.push(['burn',24-rw]);if(g!=null&&g<.05)w.push(['growth',10-g*100]);
+ if(e.ltvcac<3)w.push(['unit',6-e.ltvcac]);if(heads()<4)w.push(['team',4-heads()]);if(r&&r.str>.5)w.push(['comp',r.str*10]);
+ return w.sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
+function pickQs(all){const out=[],ws=S.clim?weakSpots():[];for(const k of ws){const q=all.find(x=>x.k===k&&!out.includes(x));if(q&&out.length<2)out.push(q)}
+ const rest=all.filter(x=>!out.includes(x)).sort(()=>rng()-.5);while(out.length<3&&rest.length)out.push(rest.shift());return out}
+function judge(tag){const e=econ(),g=mom()||0,rw=runwayM(),r=S.rival;
+ switch(tag){case 'team':return Math.min(25,heads()*3)-4;
+  case 'growth':return Math.round(Math.max(-8,Math.min(22,g*100*1.4)))+(S.clim?0:Math.round(S.hype/8));
+  case 'churn':return Math.round(Math.max(4,22-e.churn*2.5));
+  case 'churnLie':return e.churn<1.5?20:-25;
+  case 'unit':return Math.round(Math.max(-4,Math.min(22,e.ltvcac*5-4)));
+  case 'burn':return netBurn()<=0?20:Math.round(Math.max(2,Math.min(18,rw)));
+  case 'comp':return r?Math.round(Math.max(4,22-r.str*18+(mVal()>1?4:0))):18}
+ return 0}
 function pitchAns(i){const q=M.qs[M.step],a=q.a[i];let d=a[1];
- if(a[2]==='team')d=Math.min(25,heads()*3)-4;else if(a[2]==='hype')d=Math.round(S.hype/4)-5;else if(a[2]){d=rng()<a[2]?a[3]:a[4]}
+ if(a[2]==='team')d=judge('team');else if(a[2]==='hype')d=S.clim?judge('growth'):Math.round(S.hype/4)-5;else if(typeof a[2]==='string'){d=S.clim||a[2]==='growth'?judge(a[2]):(a[1]??0)}else if(a[2]){d=rng()<a[2]?a[3]:a[4]}
  M.conf=clamp(M.conf+d);M.notes.push(`${d>=0?'+':''}${d} confidence`);M.step++;
  if(M.step>=M.qs.length&&M.inv)return partnerDone();
  if(M.step>=M.qs.length){M.val=Math.round(arr()*rMult(M.g)*(.6+M.conf/100)*finM());M.k=M.conf<35?'pitchfail':'term';if(M.k==='pitchfail'){S.pcd=S.clock+60;log(`${M.g.n} pitch: no term sheet.`,'bad')}}
