@@ -770,7 +770,7 @@ function hqEvent(){const dm=director();
  {const ad=arcDue(),tw=ad.filter(e=>String(e.id).startsWith('tw_'));if(tw.length||(ad.length&&rng()<.45)){M={k:'event',e:arcEvent(tw.length?tw[0]:ad[rnd(ad.length)])};S.nextEvent=S.clock+50+rnd(30);render();return}}
  if(aiReady()&&!S.aiBusy&&rng()<.5){S.aiBusy=1;S.nextEvent=S.clock+60+rnd(30);emit({t:'need_ai',kind:'event'});return}
  const CA=S.chalAt||(S.chalAt={}),chal=CHAL.filter((x,ix)=>{if((S.mi||0)-(CA[ix]??-99)<24)return false;try{return x.when()}catch(e){return false}});if(chal.length&&rng()<.35){const pk=chal[rnd(chal.length)];CA[CHAL.indexOf(pk)]=S.mi||0;const ev=pk.make();if(!famOK(ev)){render();return}famMark(ev);M={k:'event',e:ev};S.nextEvent=S.clock+50+rnd(30);render();return}
- const pool=[...H.filter(e=>famOK(e)&&indOK(e)&&(!e.acq||S.goal>=2)&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...LEVENTS().filter(e=>!e.grp||e.grp===sec().grp),...(S.listed?PUB.filter(indOK):[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?wPick(cr):wPick(fresh);famMark(e);S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+(dm==='pressure'?35+rnd(20):dm==='relief'?65+rnd(30):50+rnd(30));
+ const pool=[...H.filter(e=>famOK(e)&&fits(e)&&indOK(e)&&(!e.acq||S.goal>=2)&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...LEVENTS().filter(e=>!e.grp||e.grp===sec().grp),...(S.listed?PUB.filter(indOK):[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?wPick(cr):wPick(fresh);famMark(e);S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+(dm==='pressure'?35+rnd(20):dm==='relief'?65+rnd(30):50+rnd(30));
  if(e.acq){/* priced like the bankers' offers: revenue × a multiple for your stage, more for fast growth, less in a winter */const gi=Math.min(S.goal,GOALS.length-1),g=mom()||0,val=S.clim?Math.round(Math.max(arr(),mrr()*12)*Math.min(8,rMult(GOALS[gi])*.45)*(g>.08?1.25:g>.03?1:.75)*clim().fm*(.9+rng()*.2)):Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
  else M={k:'event',e};if(M&&M.e&&M.e.tl)M.dl=S.clock+M.e.tl;render()}
 function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.length-1]);ap(c.fx||{},e.title);const r={...c,t:'Time ran out. '+c.t,luck:'Not deciding is also a decision.'};remember(e.title,'No decision in time',r.t);log(`${e.title}: ${r.t}`,'bad');snd('bad');toast('Time ran out!');M={k:'evout',r};save();render()}
@@ -848,10 +848,12 @@ function hire(r){const R2=ROLES[r],all=st(r)+S.pend.filter(p=>p.r===r).length;if
    log(`Your ${rn(r).toLowerCase()} candidate ${why}. No fee charged.`,'bad');toast(`The candidate said no: ${why}`);save();render();return}}
  const nt=S.clim?(CTRY==='in'?120:60):30;S.cash-=OUT(c,'hire',`Hiring fee: ${rn(r)}`);/* notice periods are real time in game months (a month in India, two weeks elsewhere), not stretched by the ad pace */const nl=S.clim?nt:nt*PACE();S.pend.push({r,at:S.clock+nl,len:nl});stat('hire');log(`Offer accepted by a ${rn(r).toLowerCase()} (${money(R2.sal)}/month). ${S.clim?(CTRY==='in'?'They join after a month\'s notice.':'They join in about two weeks.'):'Serving notice period.'}`,'good');toast(S.clim&&CTRY==='in'?'Offer accepted. They join after a month\'s notice':'Offer accepted. They join after their notice period');save();render()}
 function fire(r){if(!st(r))return;S.staff[r]--;S.morale=clamp(S.morale-6);log(`Let a ${rn(r).toLowerCase()} go. The team is shaken.`,'bad');save();render()}
-function pitchStart(){const g=GOALS[S.goal];if(!g)return;if(mrr()<g.at)return toast(`Investors want ${money(g.at*12)} ARR first`);if(g.hq&&hqL()<g.hq)return toast(`Bankers want HQ level ${g.hq} first`);
+/** Revenue a round needs. The seed round can come a little before the campus milestone, so a company is not stranded right after moving in. */
+export function goalAt(g=GOALS[S&&S.goal]){return g?Math.round(g.at*(S&&S.goal===0&&S.clim?.6:1)):Infinity}
+function pitchStart(){const g=GOALS[S.goal];if(!g)return;if(mrr()<goalAt(g))return toast(`Investors want ${money(goalAt(g)*12)} ARR first`);if(g.hq&&hqL()<g.hq)return toast(`Bankers want HQ level ${g.hq} first`);
  if(S.clock<(S.pcd||0))return toast('Investors are not taking your calls yet');
  if(g.ipo&&S.clim&&S.clim.k==='winter')return toast('The IPO window is shut: nobody is listing in a funding winter. Keep building and wait for the market to turn.');
- if(g.ipo&&S.clim&&!profitRun(6))return toast('The bankers want a record of profit first: at least three profitable months in the last six. Public investors buy profits, not promises.');
+ if(g.ipo&&S.clim&&!ipoReady())return toast('The bankers want a record of profit first: at least four profitable months in the last six, including the last two. Public investors buy profits, not promises.');
  {const need=missingFor(g.ipo?['post','gst','esi','epf','annual','tm']:['post']).filter(id=>id!=='annual'||S.annualDue||g.ipo);const n2=need.filter(id=>{const r=RG(id);return id==='tm'||id==='post'||id==='gst'||isDue(r)||(id==='annual'&&g.ipo&&!done('annual'))});if(n2.length){M={k:'dd',need:n2,g};return renderModal()}}
  if(S.llp){if(S.cash<150000)return toast('Converting your LLP to a Pvt Ltd costs ₹1.5L');S.cash-=OUT(150000,'legal','LLP converted to a private limited company');S.llp=0;log('Converted the LLP to a Pvt Ltd for ₹1.5L so investors can come in.');toast('LLP converted to Pvt Ltd: −₹1.5L')}
  const all=[...(g.ipo?QS_IPO:QS),...(LOC()?(g.ipo?LOC().qsIpo:LOC().qs):[])].filter(indOK),qs=pickQs(all);M={k:'pitch',g,qs,step:0,conf:Math.round(30+clim().cf+(g.ipo&&S.clim&&!profitRun(6)?-15:0)+S.hype/5+Math.min(15,S.trophies/20)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)),notes:[...(done('dpiit')?['+6 for DPIIT recognition']:[]),...(cityP().pitch?[`+${cityP().pitch} for ${S.city}'s investor network`]:[])]};renderModal()}
@@ -947,7 +949,7 @@ function fitScore(x){const inv=INVD(x.id),g=mom()||0,bm=burnMult();let s=36+(S.f
  if(bm!=null)s-=Math.max(0,Math.min(15,(bm-2)*5));
  /* investors check unit economics, not just growth */
  if(S.phase==='hq'){const e=econ();if(e.ltvcac>0)s+=e.ltvcac<1?-15:e.ltvcac<2?-6:e.ltvcac>=3?6:0;if(e.churn>8)s-=8;if(mVal()<.9)s-=6;if(S.ap>0)s-=25}return s}
-function raiseStart(){const g=GOALS[S.goal];if(!g)return;if(S.fr)return;if(S.clim&&S.lastRoundAt!=null&&(S.mi||0)-S.lastRoundAt<9){const w=9-((S.mi||0)-S.lastRoundAt);return toast(`Investors want to see what you did with the last round first. Come back in about ${w} month${w===1?'':'s'}.`)}if(mrr()<g.at)return toast(`Investors want ${money(g.at*12)} ARR first`);
+function raiseStart(){const g=GOALS[S.goal];if(!g)return;if(S.fr)return;if(S.clim&&S.lastRoundAt!=null&&(S.mi||0)-S.lastRoundAt<9){const w=9-((S.mi||0)-S.lastRoundAt);return toast(`Investors want to see what you did with the last round first. Come back in about ${w} month${w===1?'':'s'}.`)}if(mrr()<goalAt(g))return toast(`Investors want ${money(goalAt(g)*12)} ARR first`);
  if(S.clock<(S.pcd||0))return toast('Investors are not taking your calls yet');
  {const n2=missingFor(['post']).filter(id=>id==='post'||id==='gst'||isDue(RG(id)));if(n2.length){M={k:'dd',need:n2,g};return}}
  if(S.llp){if(S.cash<150000)return toast('Converting your LLP to a Pvt Ltd costs ₹1.5L');S.cash-=OUT(150000,'legal','LLP converted to a private limited company');S.llp=0;log('Converted the LLP to a Pvt Ltd for ₹1.5L so investors can come in.')}
@@ -1020,8 +1022,10 @@ const CHEFF={tech:[1.15,.9,.7],goods:[.9,1.15,1.05]};
 const chEff=()=>{const m=lev().mix,e=CHEFF[sec().grp]||CHEFF.tech,t=(m[0]+m[1]+m[2])||1;return(m[0]*e[0]+m[1]*e[1]+m[2]*e[2])/t};
 const cacV=()=>Math.round(sec().vpu*2.2*cityMul('ops')*(1+crowd()*.6)*(1+S.users/250000)/chEff());
 /* ---------- the market (rules in market.ts) ---------- */
-const supCov=()=>Math.min(1,(st('sup')*4000*rw('sup')+sum('hub')*2500*bw('hub'))/Math.max(1,S.users));
-const mQual=()=>MK.quality({builders:st('eng')*rw('eng')+st('pm')*rw('pm')+.5*st('des')*rw('des'),labs:sum('lab')*bw('lab')+sum('ai')*bw('ai'),supportCover:supCov(),morale:S.morale,users:S.users});
+/* founders answer customers themselves until the team takes over: about 1,500 customers each */
+const fndrs=()=>1+(S.flags&&S.flags.priya==='cofounder'?1:0);
+const supCov=()=>Math.min(1,(st('sup')*4000*rw('sup')+sum('hub')*2500*bw('hub')+(S.clim?fndrs()*1500:0))/Math.max(1,S.users));
+const mQual=()=>MK.quality({builders:st('eng')*rw('eng')+st('pm')*rw('pm')+.5*st('des')*rw('des')+(S.clim?fndrs():0),labs:sum('lab')*bw('lab')+sum('ai')*bw('ai'),supportCover:supCov(),morale:S.morale,users:S.users});
 const mVal=()=>MK.value(mQual(),lev().price,lev().disc);
 const rivalS=()=>S.rival||{n:'',price:1,str:Math.round(Math.min(.9,(.25+.3*crowd())*(S.clim&&S.clim.rv||1))*100)/100,q:.9};
 const mShare=()=>MK.rivalShare(mVal(),rivalS());
@@ -1280,7 +1284,7 @@ const CHAPTERS=[
   scene:()=>({lines:[['amma','You have built something that will outlive both of us.'],['you','Maybe. But I am not done yet.'],['lakshmi','Then decide what your company stands for, before the market decides for you.']]})}];
 const chapter=()=>CHAPTERS[S.ch||0];
 function queueScene(sc,title){const m={k:'scene',title,...sc};if(!M)M=m;else (S.sceneQ=S.sceneQ||[]).push(m)}
-function storyCheck(){if(S.phase==='intro'||S.ch==null)return;let n=0;
+function storyCheck(){if(S.phase==='intro'||S.ch==null||S.clim)return;/* chapters were retired: the story now comes from events, twists and the inbox */let n=0;
  while(n++<1&&S.phase!=='over'){const ch=CHAPTERS[S.ch];if(!ch)return;let ok=false;try{ok=ch.done()}catch(e){}if(!ok)return;
   /* one chapter at a time, at least 2 game months apart, so goals that were already met never stack into a pile of popups */
   if(S.chAt!=null&&S.mi-S.chAt<2)return;if(M||(S.sceneQ&&S.sceneQ.length))return;
@@ -1751,13 +1755,16 @@ const PROBLEMS=[
   learn:'Distributors bring reach but take margin and control. Founders tie exclusivity to clear targets and time limits, avoid giving one partner all their access to customers, and know exactly how much margin they can give before the product stops making money.'},
 ];
 
+/* An event fits the company's size: no choice may cost more than the company could plausibly find
+   (half of its cash plus three months of revenue), so a two-person startup never faces a ₹45 lakh bill. */
+const fits=e=>{if(!S.clim)return true;const room=Math.max(200000,Math.max(0,S.cash)*.5+mrr()*3);const cost=c=>{const f=c&&(c.fx||(c.lose&&c.lose.fx)||{});return Math.max(0,-(f.cash||0))};return !(e.c||[]).some(c=>cost(c)>room)};
 /* Families of similar events (breaches, late payers, poaching, landlords, tax letters): one per family every ten months. */
 const FAM=[['breach',/breach|data is exposed|customer data|public bucket|leak/i],['latepay',/paying late|late paying|not paid in|days overdue|days late/i],['poach',/poach|triple pay|more salary|bigger title/i],['lease',/lease is up|landlord/i],['taxq',/tax office|GST notice|tax survey|income tax/i]];
-const famOf=e=>{const t=`${typeof e.title==='function'?'':e.title||''} ${e.text||''}`;const f=FAM.find(x=>x[1].test(t));return f?f[0]:''};
+const famOf=e=>{let ti=e.title;if(typeof ti==='function'){try{ti=ti(sec())}catch(x){ti=''}}const t=`${ti||''} ${typeof e.text==='string'?e.text:''} ${Array.isArray(e.lines)?e.lines.map(l=>l[1]).join(' '):''}`;const f=FAM.find(x=>x[1].test(t));return f?f[0]:''};
 const famOK=e=>{const f=famOf(e);return !f||!S.famAt||(S.mi||0)-(S.famAt[f]??-99)>=10};
 const famMark=e=>{const f=famOf(e);if(f)(S.famAt=S.famAt||{})[f]=S.mi||0};
-function arcDue(){const seen=S.arcSeen||[],ar=ARCH();return ARCS.concat(PROBLEMS,STORY,TWA).filter(e=>{if(seen.includes(e.id))return false;if(!indOK(e))return false;if(e.grp&&e.grp!==sec().grp)return false;if(e.arch&&(Array.isArray(e.arch)?!e.arch.includes(ar):e.arch!==ar))return false;try{return e.when()}catch(x){return false}})}
-function arcEvent(e){(S.arcSeen=S.arcSeen||[]).push(e.id);const b=e.build?e.build():{};const val=v=>typeof v==='function'?v():v;
+function arcDue(){const seen=S.arcSeen||[],ar=ARCH();return ARCS.concat(PROBLEMS,STORY,TWA).filter(e=>{if(seen.includes(e.id))return false;if((!e.arc||e.arc[1]===1)&&!famOK(e))return false;if(!indOK(e))return false;if(e.grp&&e.grp!==sec().grp)return false;if(e.arch&&(Array.isArray(e.arch)?!e.arch.includes(ar):e.arch!==ar))return false;try{return e.when()}catch(x){return false}})}
+function arcEvent(e){(S.arcSeen=S.arcSeen||[]).push(e.id);famMark(e);const b=e.build?e.build():{};const val=v=>typeof v==='function'?v():v;
  const c=(b.c||e.c).map(ch=>({...ch,l:val(ch.l),odds:val(ch.odds)}));
  return{title:b.title||(typeof e.title==='function'?e.title(sec()):e.title),text:b.text??e.text,lines:b.lines||e.lines,arc:e.arc?{name:e.arc[0],step:e.arc[1],of:e.arc[2]}:null,learn:e.learn||'',c}}
 function arcInfo(state){const sv=S;S=state;try{return (S.arcSeen||[]).length}finally{S=sv}}
@@ -1883,6 +1890,7 @@ const FUT=[
   {l:'Upgrade your security now',fx:{hype:4},x:'spend',t:'Safe, and first to say so.'},
   {l:'Hope you are not a target',odds:.6,win:{fx:{},t:'Nobody comes for you.'},lose:{fx:{cashPct:-10,hype:-12},t:'A breach. Customers are furious.'}}]}];
 /** Profitable in at least half of the last n closed months (what listing bankers look for). */
+const ipoReady=()=>{const m=(S.fin&&S.fin.months||[]).slice(-6);return m.length>=6&&m.filter(x=>(x.net||0)>0).length>=4&&m.slice(-2).every(x=>(x.net||0)>0)};
 const profitRun=n=>{const m=(S.fin&&S.fin.months||[]).slice(-n);return m.length>=n&&m.filter(x=>(x.net||0)>0).length>=Math.ceil(n/2)};
 /* Lessons: each way of failing teaches the founder something that carries into the next company. */
 const LESSONS={cash:{n:'Watch the runway',d:'You get the low-cash warning when runway drops under 6 months, not 2.'},
@@ -2211,7 +2219,7 @@ if(S.clim){S.twists=pickTwists(o.seed,S.origin);for(const k of S.twists){const t
  log(`${today()}: ${S.name} starts ${S.co} (${sc.name.toLowerCase()}) in ${city} with ${money(S.cash)} in the bank.${S.runs?` Founder level ${lvl}: this is company number ${S.runs+1}.`:''}`);
  if(o.demo){Object.assign(S,{month:14,mi:13,team:1,own:60,ch:5});S.cash+=IN(3000000-S.cash,'bonus','Demo: a year of savings and an angel cheque');S.flags.priya='cofounder';S.flags.meera='investor';S.users=Math.ceil(GOALS[0].at/(sc.vpu*cityMul('arpu')))+50;S.hist=[0,mrr()];
   ERAS.forEach(e=>{if(eraIdx(e)<=13)S.eraSeen.push(e.id)});['dsc','name','incorp','bank','post','gst','se','fssai','lm'].forEach(id=>{if(rel(RG(id)))S.reg[id]={ok:1,at:1}});S.fin.cur.start=S.cash;unlockHQ();storyCheck()}
- else queueScene(CHAPTERS[0].scene(),'Chapter 1: '+CHAPTERS[0].title);
+ else queueScene(CHAPTERS[0].scene(),S.clim?CHAPTERS[0].title:'Chapter 1: '+CHAPTERS[0].title);
  return finish(o.now)}
 
 /** Apply one player action. Server-authoritative: always call this on the server with the stored state. */

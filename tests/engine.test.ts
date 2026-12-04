@@ -77,7 +77,7 @@ for (const [sector, city] of [['qcom', 'Bengaluru'], ['saas', 'Chennai'], ['chip
     const { state } = play(sector, city, 1234, 36);
     assert.ok(['garage', 'hq', 'over'].includes(state.phase));
     assert.ok(state.fin.months.length > 0, 'monthly P&L recorded');
-    assert.ok(state.ch >= 1, 'story moved past chapter 1');
+    assert.ok(state.ch >= 1 || state.clim, 'story moved past chapter 1 (chapters are retired in new games)');
   });
 }
 

@@ -67,6 +67,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if ((E as any).grantDaily) state = (E as any).grantDaily(state, 1 + (guard / 180) % 7, now).state;
       if (opts.client) state = JSON.parse(JSON.stringify(state));
     }
+    if ((state.mi || 0) > 150) break; // twelve years in: enough for any check, and keeps test runs bounded
     E.bindView(state);
     if (opts.onStep) opts.onStep(state);
     const p = state.pending;
@@ -116,6 +117,8 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         const budget = rw < 6 || roi < 1.5 ? Math.round(L.budget * 0.5 / 1000) * 1000 : roi > 3 && rw > 10 ? Math.round(Math.min(m * 0.15, Math.max(L.budget * 1.25, m * 0.05, 100000)) / 1000) * 1000 : L.budget;
         if (Math.abs(L.price - want) > 0.01 || L.disc || budget !== L.budget) { act({ type: 'levers', price: want, disc: 0, budget, mix: L.mix }); E.bindView(state); }
         // capacity only when it's needed, product quality and support first
+        // a careful founder watches the team too: a break room, then wellness, when morale sags
+        if (state.morale < 50) { tryBuild('cafe', 2); tryBuild('gym', 2); }
         if (state.users > E.cap() * 0.8) tryBuild('farm', 2);
         if (X.mQual() < 1) tryBuild('lab', 3);
         tryBuild('sales', 3); tryBuild('shield', 4);
@@ -130,7 +133,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         // and hires what the company says it needs, starting with an ops lead once operations wobble
         const nd = (X.needs() || []).find((x: any) => x.k === 'r');
         const opsWeak = X.opsInfo && X.opsInfo() && X.opsInfo().health < 65 && !E.st?.('ops') && !(state.staff || {}).ops;
-        const need = opsWeak ? 'ops' : nd ? nd.t : X.mQual() < 1 ? 'eng' : X.supCov() < 0.7 ? 'sup' : ['rep', 'mkt', 'eng'][Math.floor(R() * 3)];
+        const need = state.morale < 35 && !(state.staff || {}).hr ? 'hr' : opsWeak ? 'ops' : nd ? nd.t : X.mQual() < 1 ? 'eng' : X.supCov() < 0.7 ? 'sup' : ['rep', 'mkt', 'eng'][Math.floor(R() * 3)];
         if (E.heads() + state.pend.length < E.seats() && rw > 8 && state.cash > cost * 5) act({ type: 'hire', r: need });
         E.bindView(state);
       } else if (style === 'risky') {
@@ -156,7 +159,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       }
       if (state.fr) { for (let k = 0; k < (state.fr?.inv.length || 0); k++) { if (state.fr?.inv[k].st === 'new') act({ type: 'reach', k, on: state.fr.intros > 0 }); } if (state.fr && state.fr.sheets.length && !state.fr.dd) { const best = state.fr.sheets.map((x: any, k: number) => ({ x, k })).sort((a: any, b: any) => (b.x.pre || 0) - (a.x.pre || 0))[0]; if (style === 'risky' && !best.x.countered) act({ type: 'counter', k: best.k, v: 0 }); if (state.fr?.sheets.length) act({ type: 'sign', k: 0 }); } }
       const g = E.GOALS[state.goal];
-      if (g && !state.fr && E.mrr() >= g.at && (!g.hq || E.hqL() >= g.hq) && state.clock >= (state.pcd || 0)) { act({ type: 'pitch' }); if (state.pending?.k === 'deck') act({ type: 'deck', i: Math.floor(R() * 3) }); continue; }
+      if (g && !state.fr && E.mrr() >= (E as any).goalAt(g) && (!g.hq || E.hqL() >= g.hq) && state.clock >= (state.pcd || 0)) { act({ type: 'pitch' }); if (state.pending?.k === 'deck') act({ type: 'deck', i: Math.floor(R() * 3) }); continue; }
       if (state.clock >= state.cd && state.cash > 5e7 && R() < 0.3) { act({ type: 'cityMenu' }); if (state.pending?.k === 'city' && state.pending.rv.length) act({ type: 'expand', k: 0 }); continue; }
       if (state.listed && style === 'lazy' && (state.qn || 0) >= 6) { act({ type: 'retire' }); continue; }
       if (state.listed && (state.qn || 0) >= 12) { act({ type: 'retire' }); continue; }

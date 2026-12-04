@@ -117,7 +117,7 @@ export const G_MORE = [
 
 export const H_MORE = [
   // ---- people ----
-  {title:'Mass resignation after appraisals',text:'Appraisal letters went out. Twelve people resigned the same week, saying raises of 6% are below the market.',c:[
+  {title:'Mass resignation after appraisals',when:S=>Object.values(S.staff||{}).reduce((a,b)=>a+(+b||0),0)>=15,text:'Appraisal letters went out. Twelve people resigned the same week, saying raises of 6% are below the market.',c:[
    {l:'Run a mid-year correction (₹45L)',fx:{cash:-4500000,morale:14},t:'Most resignations are withdrawn. The finance team is not happy.'},
    {l:'Hold the line, hire replacements',fx:{morale:-12,cashPct:-3},t:'Hiring and onboarding costs more than the raises would have.'}]},
   {title:'Moonlighting discovered',text:'Three engineers are found working secretly for another company at night. One of them uses your code.',c:[
