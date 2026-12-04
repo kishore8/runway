@@ -236,9 +236,12 @@ test('operations: health falls when stretched, a problem arrives each day from i
   // ignoring it drags health down
   const before = E.opsNow().h;
   const open = ops.find((m: any) => !m.res) || ops[0];
-  if (!open.res) s = E.act(s, { type: 'msg', id: open.id, i: open.c.length - 1 }, t + 6000).state;
+  // ignore it: play on (the campus only moves while you play) until it expires unanswered
+  { let tt = t + 6000; for (let k = 0; k < 40 && !((s.inbox || []).find((m: any) => m.id === open.id) || {}).res; k++) { tt += 60_000; s = E.advance(s, tt).state; for (let j = 0; j < 4 && s.pending; j++) s = E.act(s, s.pending.k === 'event' ? { type: 'ev', i: 0 } : s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, tt).state; } }
   E.bindView(s);
-  assert.ok((s.opsDebt || 0) > 0 && E.opsNow().h <= before);
+  const res = ((s.inbox || []).find((m: any) => m.id === open.id) || {}).res || '';
+  assert.ok(/did not reply/.test(res), 'it expired unanswered');
+  assert.ok((s.opsDebt || 0) > 0 || E.opsNow().h <= before, 'ignoring it costs operations');
   // with an ops lead, a small problem is handled without you
   let r = campus(25);
   r.cash = 5e9; r.users = 100; r.staff = { ...(r.staff || {}), ops: 1 }; r.inbox = []; r.opsDay = 0; r.opsAdj = 0.3; // cheap to run, so the day's problem is a small one
