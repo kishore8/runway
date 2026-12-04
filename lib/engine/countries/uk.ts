@@ -91,7 +91,7 @@ export const UK: Pack = {
     e_angel: { y: 2024, m: 7, title: 'A new government and a new tone', text: 'After the July 2024 election the UK settles into a more stable policy picture. Investors say they are readier to back British startups again.', c: [{ l: 'Start fundraising conversations now', fx: { hype: 8, morale: 4 }, t: 'Investors answer your emails faster than they did last year.' }, { l: 'Stay lean and keep building', fx: { morale: 5 }, t: 'You keep control, and your runway.' }] },
   },
   words: [
-    ['Startup India', 'UK startup'], ['NSE and BSE', 'London Stock Exchange'], ['\\bNSE\\b', 'LSE'], ['\\bBSE\\b', 'AIM'],
+    ['\\ban FD\\b', 'a savings bond'], ['\\bFD\\b', 'savings bond'], ['Startup India', 'UK startup'], ['NSE and BSE', 'London Stock Exchange'], ['\\bNSE\\b', 'LSE'], ['\\bBSE\\b', 'AIM'],
     ['GST 2\\.0', 'a VAT change'], ['GSTIN', 'VAT number'], ['\\bGST\\b', 'VAT'], ['Diwali', 'Christmas'], ['Aadhaar', 'National Insurance number'], ['\\bPAN\\b', 'UTR'],
     ['\\bSEBI\\b', 'FCA'], ['\\bUPI\\b', 'open banking'], ['\\bMCA\\b', 'Companies House'], ['DPIIT', 'SEIS and EIS'], ['Pvt Ltd', 'Ltd'], ['\\bCA\\b', 'accountant'], ['\\bFEMA\\b', 'foreign-investment'],
     ['\\bEPF\\b', 'workplace pension'], ['\\bESI\\b', 'employer insurance'], ['\\bMSME\\b', 'small-business'], ['\\bRBI\\b', 'Bank of England'], ['\\bIPL\\b', 'the Premier League'], ['cricket', 'football'], ['kirana', 'corner shop'],

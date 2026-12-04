@@ -10,6 +10,7 @@
 import { G_MORE, H_MORE } from './scenarios.ts';
 import { CRISES } from './crises.ts';
 import { LINEUP } from './countries/sectors.ts';
+import { TWISTS, pickTwists, twistArcs } from './twists.ts';
 import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/index.ts';
 import { MOMENTS } from './moments.ts';
 import { LATER, RARE, RELIEF } from './consequences.ts';
@@ -683,7 +684,7 @@ function finishMonth(card,pickL,r){ap(r.fx||{},card.title);const rep=resolveMont
  log(`${dstr(S.mi-1)}: ${card.title}. ${r.t}`,r.luck==='It did not pay off.'||r.verdict==='bad'?'bad':'');snd(rep.pen.length?'bad':'click');save();render()}
 function scriptedCard(){const fits=c=>(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp)&&(!c.need||done(c.need));let pool=[...G,...LCARDS()].filter(c=>indOK(c)&&fits(c)&&!S.used.includes(c.id));
  if(!pool.length){S.used=[];pool=[...G,...LCARDS()].filter(c=>indOK(c)&&fits(c)&&c.id!==S.card)}return pool[rnd(pool.length)].id}
-function nextMonth(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<b*(les('cash')?6:2)&&!S.lowWarn){S.lowWarn=1;toast(`Careful: only about ${Math.max(1,Math.floor(S.cash/b))} month(s) of cash left. Pick cheaper options or grow revenue.`)}}
+function nextMonth(){S.out=null;if(runwayCheck())return save(),render();{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<b*(les('cash')?6:2)&&!S.lowWarn){S.lowWarn=1;toast(`Careful: only about ${Math.max(1,Math.floor(S.cash/b))} month(s) of cash left. Pick cheaper options or grow revenue.`)}}
  if(S.cash<0&&!S.rescued&&S.month<=24){S.rescued=1;M={k:'scene',title:'The bank balance is red',lines:[['you','The account is overdrawn. Salaries are due Monday.'],['amma','I have an FD I was saving for your wedding. Take it. Weddings can wait, dreams cannot.'],['priya','Or we both freelance nights for a few months. It will hurt, but we keep going.']],
   choices:[{l:'Take Amma\'s FD (₹6 lakh)',fx:{cash:600000-S.cash,morale:-4},flag:{fd:1},t:'Amma transfers the money without a word. You promise yourself you will pay her back with interest.'},{l:'Freelance nights (₹4 lakh, exhausting)',fx:{cash:400000-S.cash,morale:-18},t:'Three months of 2 am code reviews for other people. The company survives.'},{l:'Shut it down',fx:{},shut:1,t:'You close the company.'}]};return save(),render()}
  if(S.cash<0)return end('broke');if(S.morale<=0)return end('burnout');
@@ -715,6 +716,7 @@ function tick(dt,mode){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')ret
  if(S.fr)tickRaise();
  if(!M&&S.goal>=1&&!S.listed){if(!S.boardAt)S.boardAt=S.clock+360;else if(S.clock>=S.boardAt){boardMeeting();render();return}}
  if(!M&&payroll()>0&&S.cash<payroll()*1.2&&S.clock>(S.crunchAt||-1e9)+600){cashCrunch();render();return}
+ if(!M&&runwayCheck()){render();return}
  if(S.listed){if(S.clock>=(S.nextMkt||0))marketTick();if(S.clock>=(S.qtrAt||1e12)&&!M){quarter();if(S.phase!=='hq')return;render();return}}
  if(S.clock>=S.nextRaid)raid();
  if(!M&&S.endSucc){S.endSucc=0;M={k:'succ',opts:succOpts()};render();return}
@@ -1034,6 +1036,15 @@ function boardMeeting(){S.boardAt=S.clock+360;const h=S.hist,q=h.length>3?h[h.le
   {l:'Commit to a profitability plan',fx:{hype:-3,morale:-2},board:6,levB:.6,t:'The board likes the discipline. Marketing gets trimmed by 40%.'},
   {l:'Push for growth and raise sooner',fx:{hype:5},board:-3,t:'The board backs you, with a few nervous looks.'},
   {l:'Ask the board for customer intros',fx:{usersPct:3},board:2,t:'Two board members open their contacts. New customers trickle in.'}]}}}
+/* Runway check: when cash will run out within three months, stop and lay out the real options
+   (borrow, cut, charge more, ask for a bridge), with what each one costs. At most every six months. */
+function runwayCheck(){if(!S.clim||M||S.cash<=0)return false;const b=netBurn();if(!(b>0))return false;const rw=S.cash/b;if(rw>=3||(S.mi||0)-(S.rwAt??-99)<6)return false;S.rwAt=S.mi||0;
+ const inc=done('incorp'),amt=Math.max(50000,Math.round(b*4/1000)*1000),r=inc?1.14:1.22,ch=[];
+ ch.push({l:inc?`Take a small-business loan (${money(amt)}, about ${Math.round((r-1)*100)}% a year)`:`Take a personal loan (${money(amt)}, about ${Math.round((r-1)*100)}% a year)`,loan:{k:'debt',amt,emi:Math.round(amt*r/12),left:Math.round(amt*r)},t:inc?'The bank approves a working-capital loan. Repayments start next month, whatever happens.':'The loan is in your name, not the company\'s. Repayments start next month.'});
+ if(lev().budget>0)ch.push({l:'Cut costs: halve marketing, cancel unused tools',fx:{morale:-3,hype:-3},levB:.5,t:'Growth slows a little. The cash lasts a lot longer.'});
+ if(mrr()>0)ch.push({l:'Raise prices for new customers by 15%',lev:{price:Math.round(Math.max(1,lev().price)*115)/100},fx:{usersPct:-4},t:'A few people complain. Most pay.'});
+ ch.push({l:'Ask an angel for a small bridge',odds:Math.min(.7,.2+S.hype/160+(mrr()>0?.1:0)),win:{fx:{cash:Math.round(b*6),own:-5,morale:4},t:'An angel wires six months of runway for a slice of the company.'},lose:{fx:{morale:-5},t:'Three meetings, three polite nos. Nobody wants to fund a company that is about to run out of money.'}});
+ M={k:'event',e:{title:`Runway check: about ${Math.max(1,Math.floor(rw))} month${rw<2?'':'s'} of cash left`,text:`You are spending ${money(b)} more than you earn each month. Most startups die from running out of cash, not from competitors. You can borrow, cut, charge more or ask for a bridge. Every option has a cost; doing nothing is the most expensive.`,c:ch}};return true}
 function cashCrunch(){S.crunchAt=S.clock;const pr=payroll(),m=mrr(),ch=[];
  if(S.goal>=1)ch.push({l:`Bridge round from existing investors (${money(pr*6)})`,bridge:pr*6,t:'Your investors wire money as a convertible note. It will cost you a little equity at the next round.'});
  ch.push({l:`Venture debt (${money(pr*6)}, about 18% a year)`,loan:{k:'debt',amt:pr*6,emi:Math.round(pr*6*1.18/12),left:Math.round(pr*6*1.18)},t:'A venture debt fund lends against your revenue. Monthly repayments start next month.'});
@@ -1210,7 +1221,7 @@ const FIRST={qcom:'A hostel in your lane ordered milk and noodles at 1 am. You d
  coffee:'A cafe owner ordered 20 kg after one cup.',shoes:'A delivery rider walked 12,000 steps in your shoes without pain, and told everyone at the hub.'};
 const CHAPTERS=[
  {get title(){return ORG().ch1},goal:'Decide on Priya, then file your name approval at the Government Office',done:()=>!!S.flags.priya&&done('name'),
-  scene:()=>({lines:ORG().scene({co:S.co,sector:S.sector,city:S.city,prevCo:S.prevCo})})},
+  scene:()=>({lines:[...ORG().scene({co:S.co,sector:S.sector,city:S.city,prevCo:S.prevCo}),...(S.twists||[]).flatMap(k=>TWISTS[k]?TWISTS[k].line():[])]})},
  {title:'Paper Tiger',goal:'Incorporate the company and open a current bank account',done:()=>done('incorp')&&done('bank'),
   scene:()=>({lines:[['lakshmi','So you are starting a company! First rule: paperwork before parties.'],['lakshmi','Digital signature, then name approval, then SPICe+ to incorporate. Choose a Pvt Ltd if you ever want investors.'],['lakshmi','Then a current account, your first board meeting, and INC-20A within 180 days. The Government Office has every form, and I have written notes on each one.'],['you','No parties yet. Got it, Aunty.']]})},
  {title:'The First Hundred',goal:'Reach 500 customers',done:()=>S.users>=500,
@@ -1433,6 +1444,7 @@ const GX={S:()=>S,fl:k=>fl(k),ago:k=>ago(k),mom:()=>mom(),runwayM:()=>runwayM(),
 let STORY=[],STORY_EPI=[];
 export function registerContent(make){const r=make(GX);STORY=r.arcs||[];STORY_EPI=r.epilogues||[]}
 const ago=k=>(S.mi||0)-((S.flags&&S.flags[k+'At'])??-999);
+const TWA=twistArcs(GX);
 const ARCS=[
  /* 1. The whale customer: a pilot, procurement, then the contract */
  {id:'wh1',arc:['The whale',1,3],when:()=>S.goal>=1&&!fl('whale'),
@@ -1723,7 +1735,7 @@ const PROBLEMS=[
   learn:'Distributors bring reach but take margin and control. Founders tie exclusivity to clear targets and time limits, avoid giving one partner all their access to customers, and know exactly how much margin they can give before the product stops making money.'},
 ];
 
-function arcDue(){const seen=S.arcSeen||[],ar=ARCH();return ARCS.concat(PROBLEMS,STORY).filter(e=>{if(seen.includes(e.id))return false;if(!indOK(e))return false;if(e.grp&&e.grp!==sec().grp)return false;if(e.arch&&(Array.isArray(e.arch)?!e.arch.includes(ar):e.arch!==ar))return false;try{return e.when()}catch(x){return false}})}
+function arcDue(){const seen=S.arcSeen||[],ar=ARCH();return ARCS.concat(PROBLEMS,STORY,TWA).filter(e=>{if(seen.includes(e.id))return false;if(!indOK(e))return false;if(e.grp&&e.grp!==sec().grp)return false;if(e.arch&&(Array.isArray(e.arch)?!e.arch.includes(ar):e.arch!==ar))return false;try{return e.when()}catch(x){return false}})}
 function arcEvent(e){(S.arcSeen=S.arcSeen||[]).push(e.id);const b=e.build?e.build():{};const val=v=>typeof v==='function'?v():v;
  const c=(b.c||e.c).map(ch=>({...ch,l:val(ch.l),odds:val(ch.odds)}));
  return{title:b.title||(typeof e.title==='function'?e.title(sec()):e.title),text:b.text??e.text,lines:b.lines||e.lines,arc:e.arc?{name:e.arc[0],step:e.arc[1],of:e.arc[2]}:null,learn:e.learn||'',c}}
@@ -2173,7 +2185,7 @@ export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  S.origin=ORIGINS[o.origin]?o.origin:'laidoff';S.prevCo=str(o.prevCo||'',24);{const st=ORG().start;S.cash=Math.round(S.cash*st.cash/1000)*1000;S.hype=clamp(S.hype+st.hype);S.morale=clamp(S.morale+st.morale)}
  S.les=(o.lessons||[]).filter(k=>LESSONS[k]).slice(0,8);if(les('rest'))S.morale=clamp(S.morale+10);if(les('board'))S.boardConf=10;
  S.clim={k:climK(0),n:0,until:18+climH('gap',0)%13,tw:.7+(climH('tw')%46)/100,rv:.75+(climH('rv')%61)/100};S.infl=1;S.inflY=calNow().y;
- ledInit();if(lvl>=2)S.cash+=IN(500000,'bonus','Founder level bonus');if(lvl>=6)S.cash+=IN(1500000,'bonus','Veteran founder bonus');if(lvl>=4)S.hype=clamp(S.hype+15);
+if(S.clim){S.twists=pickTwists(o.seed,S.origin);for(const k of S.twists){const t=TWISTS[k].start||{};if(t.cashPct)S.cash=Math.round(S.cash*(1+t.cashPct/100)/1000)*1000;if(t.users)S.users+=t.users;if(t.hype)S.hype=clamp(S.hype+t.hype);if(t.morale)S.morale=clamp(S.morale+t.morale)}} ledInit();if(lvl>=2)S.cash+=IN(500000,'bonus','Founder level bonus');if(lvl>=6)S.cash+=IN(1500000,'bonus','Veteran founder bonus');if(lvl>=4)S.hype=clamp(S.hype+15);
  S.q=[...(G.some(c=>c.id==='s_'+sc.id)?['s_'+sc.id]:[]),...G.filter(c=>c.city===city&&!c.need).slice(0,1).map(c=>c.id)];S.hist=[mrr()];S.fin.cur.start=S.cash;
  log(`${today()}: ${S.name} starts ${S.co} (${sc.name.toLowerCase()}) in ${city} with ${money(S.cash)} in the bank.${S.runs?` Founder level ${lvl}: this is company number ${S.runs+1}.`:''}`);
  if(o.demo){Object.assign(S,{month:14,mi:13,team:1,own:60,ch:5});S.cash+=IN(3000000-S.cash,'bonus','Demo: a year of savings and an angel cheque');S.flags.priya='cofounder';S.flags.meera='investor';S.users=Math.ceil(GOALS[0].at/(sc.vpu*cityMul('arpu')))+50;S.hist=[0,mrr()];

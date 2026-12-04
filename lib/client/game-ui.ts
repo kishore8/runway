@@ -338,6 +338,45 @@ Object.assign(GC,{
  'Dubai Marina':{sea:['b'],D:48,seaC:0x29a6b8,hill:{a:[150,390],r:[74,100],n:22,h:[3,6],c:0xe3c78e,c2:0xd6b77a,k:'dome'},mons:[['burj',-26,-30,.9,15]],boats:'sail',palms:1,umb:1},
  'Abu Dhabi':{sea:['l'],D:48,seaC:0x2fa0b4,hill:{a:[150,390],r:[74,100],n:22,h:[3,6],c:0xe3c78e,c2:0xd6b77a,k:'dome'},mons:[['mosque',-24,-40,1.4,8]],boats:'sail',palms:1},
  'Lagos':{sea:['b'],D:48,seaC:0x3f8f9a,riv:[{p:[[-120,40],[-70,30],[-60,-10],[-90,-40]],w:20,c:0x4f8f8a}],mons:[['longbridge',-62,0,1,0,Math.PI/2],['empire',28,-38,.9,10]],boats:'fish',palms:1},
+ 'Chicago':{sea:['r'],D:48,seaC:0x3f7fa8,mons:[['willis',-24,-40,1.2,16],['empire',34,-38,.9]],boats:'sail'},
+ 'Los Angeles':{sea:['l'],D:48,seaC:0x2f8fb8,hill:{a:[240,330],r:[72,96],n:14,h:[8,16],c:0xb5a06a,c2:0x9a8a5a},mons:[['observatory',-22,-44,1.2,6],['empire',34,-36,.8]],palms:1,umb:1,boats:'sail'},
+ 'Denver':{hill:{a:[180,360],r:[78,100],n:22,h:[16,28],c:0x7a8a96,c2:0xe9eef2},mons:[['capitol',-24,-40,1.4,9]]},
+ 'Nashville':{riv:[{p:[[90,-120],[70,-40],[64,30],[80,120]],w:12,c:0x4f8f88}],mons:[['parthenon',-26,-40,1.3,6]]},
+ 'Pittsburgh':{riv:[{p:[[-120,-50],[-60,-46],[0,-50],[60,-46],[120,-52]],w:12,c:0x4f7f92}],mons:[['longbridge',0,-48,.5,0,0],['empire',30,-34,.8]]},
+ 'San Diego':{sea:['l'],D:48,seaC:0x2f9ac0,mons:[['lighthouse',-30,-38,1.4,9]],palms:1,umb:1,boats:'sail'},
+ 'Atlanta':{mons:[['empire',-24,-38,1.1,14],['capitol',34,-38,1]]},
+ 'Raleigh':{mons:[['capitol',-24,-40,1.3,8]]},
+ 'Salt Lake City':{hill:{a:[200,340],r:[76,100],n:18,h:[18,30],c:0x8a8a8a,c2:0xe9eef2},mons:[['capitol',-24,-40,1.3,8]]},
+ 'Portland':{hill:{a:[250,290],r:[90,100],n:3,h:[28,34],c:0xe9eef2,c2:0x8a9aa8},riv:[{p:[[-40,-130],[-30,-60],[-34,0],[-28,70],[-36,130]],w:12,c:0x4f7f92}],mons:[['archbridge',-32,-50,.6,0,Math.PI/2]]},
+ 'Manchester':{mons:[['bigben',-26,-42,1,11],['cranes',34,-40,.8]]},
+ 'Cambridge':{riv:[{p:[[-120,-30],[-60,-38],[0,-34],[60,-40],[120,-32]],w:7,c:0x5f8f88,boat:'fish'}],mons:[['chapel',-20,-52,1.3,8]]},
+ 'Oxford':{mons:[['capitol',-24,-40,1.1,8],['chapel',30,-42,.9]]},
+ 'Bristol':{riv:[{p:[[-120,-56],[-60,-50],[0,-54],[60,-50],[120,-56]],w:10,c:0x5f7f8a}],hill:{a:[200,340],r:[70,90],n:12,h:[6,10],c:0x6f9a55,c2:0x5f8a4a,k:'dome'},mons:[['goldengate',0,-54,.6,9,0]]},
+ 'Birmingham':{mons:[['stadium',-26,-40,1,5],['empire',30,-36,.8]]},
+ 'Glasgow':{riv:[{p:[[-120,-48],[-60,-52],[0,-48],[60,-54],[120,-48]],w:14,c:0x56707a}],mons:[['stadium',-20,-60,1,5],['cranes',30,-58,.7]]},
+ 'Belfast':{sea:['b'],D:48,seaC:0x4a6f82,mons:[['cranes',-20,-44,1.2,14]],boats:'fish'},
+ 'Liverpool':{riv:[{p:[[-60,-130],[-56,-60],[-60,0],[-54,70],[-60,130]],w:26,c:0x56707a}],mons:[['bigben',-36,-30,.9,10],['bigben',-36,-6,.9]],boats:'fish'},
+ 'Newcastle':{riv:[{p:[[-120,-48],[-60,-44],[0,-48],[60,-44],[120,-48]],w:12,c:0x56707a}],mons:[['archbridge',0,-46,.8,0,0]]},
+ 'Brighton':{sea:['b'],D:48,seaC:0x4a8fa8,mons:[['pier',0,-48,1,6,0],['eye',30,-40,.7]],umb:1},
+ 'Cardiff':{sea:['b'],D:48,seaC:0x4a7f98,mons:[['fort',-24,-40,1.4,8],['stadium',30,-30,.9]]},
+ 'Leeds':{mons:[['bigben',-24,-40,.9,10]]},
+ 'Orchard':{mons:[['empire',-24,-38,1,13],['empire',30,-36,.8]],palms:1},
+ 'Sentosa':{sea:['b','r'],D:48,seaC:0x2fa6b8,mons:[['lighthouse',-24,-38,1.3,9]],palms:1,umb:1,boats:'sail'},
+ 'Changi':{sea:['r'],D:48,seaC:0x2f9ab0,mons:[['ctower',-24,-40,1.2,13]],palms:1},
+ 'Kallang':{riv:[{p:[[-120,-50],[-60,-46],[0,-52],[60,-46],[120,-50]],w:14,c:0x3f8fa0}],mons:[['stadium',-20,-30,1.2,5]]},
+ 'Jurong':{lake:[{x:-52,z:-34,rx:20,rz:12,c:0x3f9fae}],mons:[['cranes',30,-40,.8,12]]},
+ 'DIFC':{hill:{a:[150,390],r:[74,100],n:22,h:[3,6],c:0xe3c78e,c2:0xd6b77a,k:'dome'},mons:[['gate',-22,-40,1.3,12],['burj',34,-50,.8]]},
+ 'Business Bay':{riv:[{p:[[-120,-40],[-60,-46],[0,-40],[60,-46],[120,-40]],w:12,c:0x29a6b8}],mons:[['burj',-26,-60,1.1,20]],palms:1},
+ 'Sharjah':{sea:['l'],D:48,seaC:0x2fa0b4,mons:[['mosque',-24,-40,1.2,8]],palms:1},
+ 'Masdar City':{hill:{a:[150,390],r:[74,100],n:22,h:[3,6],c:0xe3c78e,c2:0xd6b77a,k:'dome'},mons:[['windtower',-24,-40,1.3,6]]},
+ 'Yas Island':{sea:['b'],D:48,seaC:0x2fa6b8,mons:[['stadium',-24,-36,1.2,5]],palms:1,boats:'sail'},
+ 'Ras Al Khaimah':{hill:{a:[180,360],r:[70,96],n:20,h:[14,24],c:0xa88a66,c2:0x8f7457},sea:['r'],D:48,seaC:0x2fa0b4,mons:[['fort',-24,-40,1.3,8]],palms:1},
+ 'Port Harcourt':{riv:[{p:[[-120,-50],[-60,-56],[0,-50],[60,-56],[120,-50]],w:18,c:0x4f8f8a}],mons:[['cranes',-24,-44,.9,12]],palms:1},
+ 'Ibadan':{hill:{a:[200,340],r:[70,92],n:14,h:[6,10],c:0x8a7a5a,c2:0x7a6a4a,k:'dome'},mons:[['cocoa',-24,-40,1.1,16]]},
+ 'Kano':{mons:[['walls',-20,-40,1.2,5],['mosque',34,-40,.9]]},
+ 'Jos':{hill:{a:[180,360],r:[66,96],n:20,h:[5,9],c:0x8a8378,c2:0x77706a,k:'dome'},mons:[['dome',-24,-40,1.2,7]]},
+ 'Calabar':{riv:[{p:[[-60,-130],[-56,-60],[-60,0],[-54,70],[-60,130]],w:16,c:0x4f8f8a,boat:'fish'}],mons:[['fort',-24,-40,1.1,7]],palms:1},
+ 'Enugu':{hill:{a:[200,340],r:[70,94],n:16,h:[10,16],c:0x5f8a4a,c2:0x4f7a3f},mons:[['capitol',-24,-40,1.1,8]]},
  'Abuja':{hill:{a:[220,320],r:[66,86],n:5,h:[6,10],c:0x9a8572,c2:0x8a7666,k:'dome'},mons:[['dome',-24,-40,1.6,8],['mosque',36,-40,1]]}});
 function wtex(){return W.tex.water||(W.tex.water=ctex(128,128,x=>{x.fillStyle='#b9dcec';x.fillRect(0,0,128,128);for(let i=0;i<70;i++){x.strokeStyle='rgba(255,255,255,'+(.25+Math.random()*.4)+')';x.lineWidth=1+Math.random()*1.6;const y=Math.random()*128,xx=Math.random()*128;x.beginPath();x.moveTo(xx,y);x.quadraticCurveTo(xx+12,y-3,xx+26,y);x.stroke()}}))}
 function waterMat(col,rx,rz){const t=wtex().clone();t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,rz);t.needsUpdate=true;const m=new THREE.MeshStandardMaterial({color:col,map:t,roughness:.2,metalness:.12,transparent:true,opacity:.95,side:THREE.DoubleSide});W.geoW.push(m);return m}
@@ -388,6 +427,19 @@ function mkMon(type){const T=THREE,g=new T.Group();
  if(type==='burj'){const c=0xd6dee4;let w=2.6,y=0;for(let i=0;i<8;i++){const h=3.2-i*.15;g.add(meshAt(new T.CylinderGeometry(w*.82,w,h,6),mat(c,{roughness:.25,metalness:.5}),0,y+h/2,0));y+=h;w*=.8}g.add(cyl(.04,.2,5,0xe6ecef,0,y+2.5,0,6))}
  if(type==='sail'){const sh=new T.Shape();sh.moveTo(0,0);sh.quadraticCurveTo(4.5,4,.4,12);sh.lineTo(0,12);sh.lineTo(0,0);const ge=new T.ExtrudeGeometry(sh,{depth:2,bevelEnabled:false});g.add(meshAt(ge,mat(0xf3f6f8,{roughness:.3}),0,0,-1));g.add(box(.3,13,.3,0xe6ecef,-.1,6.5,0))}
  if(type==='mosque'){const w=0xf7f5ef;g.add(box(10,1.8,6,w,0,.9,0));domeAt(g,2.2,0,1.8,0,w,0xe0b03a);[[-3.2,-1.6],[3.2,-1.6],[-3.2,1.6],[3.2,1.6]].forEach(([x,z])=>domeAt(g,.9,x,1.8,z,w,0xe0b03a));[[-5,-3],[5,-3],[-5,3],[5,3]].forEach(([x,z])=>{g.add(cyl(.28,.34,7,w,x,3.5,z,10));domeAt(g,.36,x,7,z,w,0xe0b03a)})}
+ if(type==='willis'){const c=0x2a2e33;[[0,0,14],[1.1,0,11],[-1.1,0,9],[0,1.1,12],[0,-1.1,8],[1.1,1.1,6]].forEach(([x,z,h])=>{g.add(box(1.1,h,1.1,mat(c,{roughness:.3,metalness:.5}),x,h/2,z));for(let k=1;k<h;k+=1.2)g.add(box(1.12,.04,1.12,0x4a5058,x,k,z,false))});[-.3,.3].forEach(x=>g.add(cyl(.05,.05,2.4,0xdddddd,x,15.2,0,6)))}
+ if(type==='observatory'){const w=0xf3f1ea;g.add(box(8,2.2,2.6,w,0,1.1,0));domeAt(g,1.5,0,2.2,0,0x3f4a46,0x3f4a46);[-3.3,3.3].forEach(x=>{g.add(cyl(.8,.8,1,w,x,2.7,0,12));domeAt(g,.8,x,3.2,0,0x3f4a46,0x3f4a46)})}
+ if(type==='parthenon'){const c=0xe9e0cc;g.add(box(9,.6,5,c,0,.3,0));for(let i=0;i<8;i++)[-2.2,2.2].forEach(z=>g.add(cyl(.22,.25,3.2,c,-3.9+i*1.11,2.2,z,10)));g.add(box(9.2,.6,5,c,0,4.1,0));const r=meshAt(new T.CylinderGeometry(.01,2.8,9.2,3),mat(c),0,4.9,0);r.rotation.z=Math.PI/2;r.scale.set(1,1,.45);g.add(r)}
+ if(type==='cranes'){[-3,3].forEach(x=>{const c=0xf2c230;[-1.6,1.6].forEach(z=>g.add(box(.5,12,.5,c,x,6,z)));g.add(box(1,1,4.2,c,x,12.3,0));g.add(box(12,.8,.9,c,x,13.2,0))})}
+ if(type==='chapel'){const c=0xdccfb0;g.add(box(10,5,3.2,c,0,2.5,0));for(let i=0;i<11;i++)g.add(box(.25,5.6,.25,0xcfc1a0,-4.8+i*.96,2.8,1.65,false));[[-5,-1.6],[5,-1.6],[-5,1.6],[5,1.6]].forEach(([x,z])=>{g.add(box(.7,7,.7,c,x,3.5,z));g.add(meshAt(new T.ConeGeometry(.45,1.4,4),mat(c),x,7.7,z))})}
+ if(type==='archbridge'){const c=0x3f7a4a;g.add(box(40,.5,2.6,0x8a8f94,0,1.6,0));const a=meshAt(new T.TorusGeometry(9,.35,8,32,Math.PI),mat(c),0,1.6,0);g.add(a);for(let i=-7;i<=7;i+=1.75)g.add(box(.08,Math.max(.3,Math.sqrt(81-i*i)),.08,0xdddddd,i,1.6+Math.sqrt(81-i*i)/2,0,false))}
+ if(type==='pier'){g.add(box(3,.3,22,0xd9cbb0,0,.8,-11));for(let i=0;i<8;i++)[-1.3,1.3].forEach(x=>g.add(box(.2,1,.2,0x6b4a2f,x,.4,-i*2.8)));g.add(box(4,2,4,0xf3ead6,0,2,-21));domeAt(g,1.4,0,3,-21,0xe8504a,0xf3ead6)}
+ if(type==='gate'){const c=0xe6e9ec;g.add(box(2.6,9,3,c,-4,4.5,0));g.add(box(2.6,9,3,c,4,4.5,0));g.add(box(10.6,2.6,3,c,0,10.3,0));for(let k=1;k<9;k++)[-4,4].forEach(x=>g.add(box(2.62,.05,3.02,0x9ab4c4,x,k,0,false)))}
+ if(type==='stadium'){const r=meshAt(new T.SphereGeometry(6,28,12,0,Math.PI*2,0,Math.PI/2),mat(0xe9eef2,{roughness:.35,metalness:.3}),0,0,0);r.scale.set(1,.45,1);g.add(r);g.add(meshAt(new T.TorusGeometry(6,.25,8,40),mat(0xbfc8cf),0,.3,0).rotateX(Math.PI/2))}
+ if(type==='ctower'){g.add(cyl(.7,1,10,0xe9ece8,0,5,0,12));g.add(cyl(1.9,1.2,1.6,0x2f4a5a,0,10.8,0,12));g.add(cyl(1.3,1.9,.4,0xe9ece8,0,11.8,0,12));g.add(cyl(.05,.05,2,0xdddddd,0,13,0,6))}
+ if(type==='windtower'){const c=0xd9b98a;g.add(box(5,3,5,c,0,1.5,0));[[-1.5,-1.5],[1.5,1.5]].forEach(([x,z])=>{g.add(box(1.2,3.2,1.2,c,x,4.6,z));for(let k=0;k<3;k++)g.add(box(1.25,.06,1.25,0xa8875a,x,3.6+k*.9,z,false))});g.add(box(5.2,.25,5.2,0xa8875a,0,3.1,0))}
+ if(type==='cocoa'){const c=0xd9d2c3;g.add(box(3.6,14,3.6,c,0,7,0));for(let k=1;k<14;k++)g.add(box(3.62,.06,3.62,0x8a96a3,0,k,0,false));g.add(box(1.6,1.8,1.6,c,0,14.9,0));g.add(cyl(.05,.05,2,0xdddddd,0,16.6,0,6))}
+ if(type==='walls'){const c=0xb5703f;for(let i=0;i<5;i++){g.add(box(4,3.2,1.2,c,-8+i*4,1.6,0));for(let k=0;k<4;k++)g.add(meshAt(new T.ConeGeometry(.35,.7,4),mat(c),-9.5+i*4+k,3.55,0))}g.add(box(2.4,4.2,1.6,0x9a5a30,0,2.1,0));g.add(box(1.2,2.2,1.7,0x2b1d12,0,1.1,0,false))}
  if(type==='longbridge'){g.add(box(90,.5,2.6,0xbfc3c6,0,1.4,0));for(let i=0;i<19;i++)g.add(box(.5,1.4,.5,0x9a9ea2,-45+i*5,.7,0))}
  return null}
 function mkUmbrella(c){const g=new THREE.Group();g.add(cyl(.03,.03,1.3,0x555,0,.65,0,5));g.add(meshAt(new THREE.ConeGeometry(.75,.4,8),mat(c),0,1.4,0));return g}
@@ -732,7 +784,7 @@ function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;con
  if(heads()===0&&!S.pend.length)return['Hire your first engineer','team'];
  const g=GOALS[S.goal];if(g&&mrr()>=g.at&&(!g.hq||hqL()>=g.hq))return[g.ipo?'Tap the VC Tower to file for your IPO':'Tap the VC Tower to pitch your '+g.n,'pitch'];
  if(S.users>=cap()*.9)return['Almost full: build or upgrade a '+bname('farm'),'build'];
- if(S.clock>=S.cd&&cityOpts().length)return['Tap the Railway Station to launch in a new city','cityMenu'];
+ if(S.clock>=S.cd&&cityOpts().length)return['You can open in a second city now. Tap here to choose one','cityMenu'];
  return['Upgrade your HQ to unlock more buildings and desks','hqup']}
 function cityBadge(){const c=vcity(),th=CTHF(c);return `<div class="cbadge" style="--cacc:${th.acc}"><b>${th.em} ${esc(c)}</b><span>${esc(th.motto)}</span></div>`}
 function hudHTML(){const ph=S.phase;

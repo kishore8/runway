@@ -90,7 +90,7 @@ export const NG: Pack = {
     e_angel: { y: 2022, m: 0, title: 'The Startup Act is signed', text: 'In October 2022 Nigeria signs the Startup Act, giving labelled startups tax breaks and easier access to support.', c: [{ l: 'Apply for the startup label', fx: { hype: 8, morale: 4 }, t: 'Investors like a company that is on the government\'s radar.' }, { l: 'Stay focused on customers', fx: { morale: 5 }, t: 'You keep building. The label can wait.' }] },
   },
   words: [
-    ['Startup India', 'Nigerian startup'], ['NSE and BSE', 'the Nigerian Exchange'], ['\\bNSE\\b', 'NGX'], ['\\bBSE\\b', 'NGX'],
+    ['\\ban FD\\b', 'a fixed deposit'], ['\\bFD\\b', 'fixed deposit'], ['Startup India', 'Nigerian startup'], ['NSE and BSE', 'the Nigerian Exchange'], ['\\bNSE\\b', 'NGX'], ['\\bBSE\\b', 'NGX'],
     ['GST 2\\.0', 'a VAT change'], ['GSTIN', 'VAT number'], ['\\bGST\\b', 'VAT'], ['Diwali', 'Detty December'], ['Aadhaar', 'NIN'], ['\\bPAN\\b', 'TIN'],
     ['\\bSEBI\\b', 'the SEC'], ['\\bUPI\\b', 'instant transfer'], ['\\bMCA\\b', 'the CAC'], ['DPIIT', 'the Startup Act'], ['Pvt Ltd', 'Ltd'], ['\\bCA\\b', 'accountant'], ['\\bFEMA\\b', 'foreign-investment'],
     ['\\bEPF\\b', 'pension'], ['\\bESI\\b', 'employer insurance'], ['\\bMSME\\b', 'SME'], ['\\bRBI\\b', 'the CBN'], ['\\bIPL\\b', 'the NPFL'], ['cricket', 'football'], ['kirana', 'provision store'],
