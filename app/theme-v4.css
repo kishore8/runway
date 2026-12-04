@@ -123,3 +123,4 @@ body.stage .shell.ph-intro #below{background:rgba(18,23,29,.97);border:1px solid
 @keyframes lpflip{from{opacity:0;transform:rotateX(-80deg);transform-origin:50% 0}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.lp-board tr{animation:none}}
 @media(max-width:560px){.lp-board table{font-size:15px}.lp-board .hide-sm{display:none}}
+.msg>p:first-of-type{white-space:pre-line}

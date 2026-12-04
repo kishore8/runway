@@ -90,7 +90,7 @@ export const SG: Pack = {
     e_angel: { y: 2024, m: 8, title: 'Rates start to ease', text: 'After two years of high rates, markets begin to expect cuts. Investors feel more willing to back risky bets again.', c: [{ l: 'Start fundraising conversations now', fx: { hype: 8, morale: 4 }, t: 'Investors answer your emails faster than they did last year.' }, { l: 'Stay lean and keep building', fx: { morale: 5 }, t: 'You keep control, and your runway.' }] },
   },
   words: [
-    ['\\ban FD\\b', 'a fixed deposit'], ['\\bFD\\b', 'fixed deposit'], ['Startup India', 'Startup SG'], ['NSE and BSE', 'SGX'], ['\\bNSE\\b', 'SGX'], ['\\bBSE\\b', 'Catalist'],
+    ['Indian rules require', 'The rules require'], ['CERT-In', 'the data regulator'], ['DPDP Act', 'data protection law'], ['\\(POSH and HR\\)', '(HR)'], ["contract workers' PF", "contract workers' pension"], ['10-minute delivery', 'rapid delivery'], ['ten-minute delivery', 'rapid delivery'], ['\\ban FD\\b', 'a fixed deposit'], ['\\bFD\\b', 'fixed deposit'], ['Startup India', 'Startup SG'], ['NSE and BSE', 'SGX'], ['\\bNSE\\b', 'SGX'], ['\\bBSE\\b', 'Catalist'],
     ['GST 2\\.0', 'a GST change'], ['GSTIN', 'GST number'], ['Diwali', 'Chinese New Year'], ['Aadhaar', 'NRIC'], ['\\bPAN\\b', 'tax reference number'],
     ['\\bSEBI\\b', 'MAS'], ['\\bUPI\\b', 'PayNow'], ['\\bMCA\\b', 'ACRA'], ['DPIIT', 'Startup SG'], ['Pvt Ltd', 'Pte Ltd'], ['\\bCA\\b', 'accountant'], ['\\bFEMA\\b', 'foreign-investment'],
     ['\\bEPF\\b', 'CPF'], ['\\bESI\\b', 'employer insurance'], ['\\bMSME\\b', 'SME'], ['\\bRBI\\b', 'MAS'], ['\\bIPL\\b', 'the S.League'], ['cricket', 'football'], ['kirana', 'provision shop'],

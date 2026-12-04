@@ -15,7 +15,7 @@ export const TWISTS = {
     line: () => [['you', 'I also signed for a personal loan this morning. It buys a few more months. It also has my name on it.']],
   },
   rivalmate: {
-    n: 'A rival from your past',
+    n: 'A rival from your past', not: ['student'],
     line: () => [['friend', 'Did you hear? Your old teammate is starting something too. Same space, apparently.']],
   },
   firstclient: {
@@ -65,9 +65,9 @@ export function pickTwists(seed, origin) {
 
 /* The storylines. Built with the engine's helpers (G = { S, fl, ago, money, ... }). */
 export function twistArcs(G) {
-  const S = G.S, has = (k) => (S().twists || []).includes(k), mi = () => S().mi || 0, fl = G.fl;
+  const S = G.S, has = (k) => !!S().clim && (S().twists || []).includes(k), mi = () => S().mi || 0, fl = G.fl;
   return [
-    { id: 'tw_loan1', arc: ['The loan', 1, 2], when: () => has('loan') && mi() >= 5,
+    { id: 'tw_loan1', arc: ['The loan', 1, 2], when: () => has('loan') && mi() >= 5 && mi() <= 13,
       title: 'The loan payment bounces',
       lines: [['you', 'The bank says this month\'s loan payment did not go through. A late fee, and a polite warning.']],
       c: [
@@ -81,14 +81,14 @@ export function twistArcs(G) {
         { l: 'Settle in full today', fx: { cashPct: -18, morale: 4 }, t: 'Expensive, but it is over and nobody has to know.' },
         { l: 'Negotiate a settlement', odds: 0.55, win: { fx: { cashPct: -9, morale: 2 }, t: 'They take less than you feared.' }, lose: { fx: { cashPct: -20, hype: -6 }, t: 'They refuse, add fees, and an investor hears about it.' } }] },
 
-    { id: 'tw_rival1', arc: ['The old teammate', 1, 2], when: () => has('rivalmate') && mi() >= 3,
+    { id: 'tw_rival1', arc: ['The old teammate', 1, 2], when: () => has('rivalmate') && mi() >= 3 && mi() <= 11,
       title: 'Your old teammate launches',
-      lines: [['friend', 'They launched today, with a slick video and a waitlist. Same customers as you.'], ['you', 'We sat next to each other for four years.']],
+      lines: [['friend', 'They launched today, with a slick video and a waitlist. Same customers as you.'], ['you', 'We sat next to each other for years.']],
       c: [
         { l: 'Call them and compare notes', fx: { morale: 3 }, flag: { rivalcall: 1 }, t: 'An awkward, honest hour. You are not really chasing the same customer after all. Yet.' },
         { l: 'Race them: ship faster and louder', fx: { hype: 7, morale: -4, cashPct: -5 }, flag: { rivalrace: 1 }, t: 'A launch week of your own. The team is tired, but you are in the conversation.' },
         { l: 'Ignore them and keep building', fx: { morale: 1 }, t: 'Head down. Some customers ask if you are the same product.' }] },
-    { id: 'tw_rival2', arc: ['The old teammate', 2, 2], when: () => has('rivalmate') && (fl('rivalcall') || fl('rivalrace')) && mi() >= 10,
+    { id: 'tw_rival2', arc: ['The old teammate', 2, 2], when: () => has('rivalmate') && (fl('rivalcall') || fl('rivalrace')) && mi() >= 10 && mi() <= 24,
       title: 'They want to talk',
       lines: [['friend', 'Your old teammate is struggling to raise. They are asking if you would consider merging.']],
       c: [
@@ -96,15 +96,15 @@ export function twistArcs(G) {
         { l: 'Offer to hire their best engineers', fx: { morale: 4, cashPct: -6, hype: 3 }, t: 'Three of them join you within a month.' },
         { l: 'Wish them luck', fx: {}, t: 'They shut down quietly two months later. Their users start looking for you.' }] },
 
-    { id: 'tw_client1', arc: ['The first customer', 1, 1], when: () => has('firstclient') && mi() >= 2,
+    { id: 'tw_client1', arc: ['The first customer', 1, 1], when: () => has('firstclient') && mi() >= 2 && mi() <= 10,
       title: 'Your first customer asks for a favour',
-      lines: [['you', 'The client your old boss mentioned is live. Now they want a custom feature, free, by the end of the month.']],
+      lines: [['you', 'The client who promised to try you is live. Now they want a custom feature, free, by the end of the month.']],
       c: [
         { l: 'Build it, keep them happy', fx: { usersPct: 10, morale: -4, cashPct: -3 }, t: 'They love it, and tell two friends. Your roadmap slips a month.' },
         { l: 'Quote them a fair price', odds: 0.6, win: { fx: { cashPct: 6, hype: 2 }, t: 'They pay. Your first real invoice.' }, lose: { fx: { users: -30, morale: -3 }, t: 'They leave for a cheaper tool.' } },
         { l: 'Say no, nicely', fx: { morale: 2 }, t: 'They stay, grumbling. Your team builds what everyone needs instead.' }] },
 
-    { id: 'tw_viral1', arc: ['The post', 1, 1], when: () => has('viralpost') && mi() >= 2,
+    { id: 'tw_viral1', arc: ['The post', 1, 1], when: () => has('viralpost') && mi() >= 2 && mi() <= 10,
       title: 'A journalist wants your story',
       lines: [['friend', 'A big business paper wants a profile. They have read your post. They also asked about your numbers.']],
       c: [
@@ -112,7 +112,7 @@ export function twistArcs(G) {
         { l: 'Do it, but only talk about the mission', fx: { hype: 5 }, t: 'A nice piece that nobody remembers next week.' },
         { l: 'Decline until you have traction', fx: { morale: 2 }, t: 'Quiet, and no one can quote your numbers back at you.' }] },
 
-    { id: 'tw_partner1', arc: ['Two careers', 1, 1], when: () => has('partnerabroad') && mi() >= 4,
+    { id: 'tw_partner1', arc: ['Two careers', 1, 1], when: () => has('partnerabroad') && mi() >= 4 && mi() <= 12,
       title: 'The offer comes through',
       lines: [['you', 'My partner got the job abroad. It starts in two months.']],
       c: [
@@ -120,7 +120,7 @@ export function twistArcs(G) {
         { l: 'They turn it down to stay', fx: { morale: -2, hype: 0 }, flag: { partnerstay: 1 }, t: 'They say it is fine. You decide this company has to work.' },
         { l: 'Move the company with them', fx: { morale: 4, users: -40, hype: -3 }, t: 'A new city, a remote team, and a lot of time-zone maths.' }] },
 
-    { id: 'tw_mentor1', arc: ['The mentor', 1, 1], when: () => has('mentor') && mi() >= 6,
+    { id: 'tw_mentor1', arc: ['The mentor', 1, 1], when: () => has('mentor') && mi() >= 6 && mi() <= 14,
       title: 'Your mentor offers to invest',
       lines: [['vikram', 'You called. She listened for an hour, then offered a small cheque and a seat on your board.']],
       c: [
@@ -128,7 +128,7 @@ export function twistArcs(G) {
         { l: 'Take the money, keep her as an adviser', fx: { cashPct: 15, own: -4 }, t: 'Advice when you ask, nothing when you don\'t.' },
         { l: 'Keep it a friendship', fx: { morale: 4 }, t: 'She still picks up when you call.' }] },
 
-    { id: 'tw_prize1', arc: ['The prize', 1, 1], when: () => has('prize') && mi() >= 2,
+    { id: 'tw_prize1', arc: ['The prize', 1, 1], when: () => has('prize') && mi() >= 2 && mi() <= 10,
       title: 'The incubator\'s terms',
       lines: [['friend', 'The incubator from the competition wants 6% for three months of mentoring, a desk and a demo day.']],
       c: [
@@ -136,7 +136,7 @@ export function twistArcs(G) {
         { l: 'Negotiate the equity down', odds: 0.5, win: { fx: { own: -3, hype: 6 }, t: 'They meet you halfway.' }, lose: { fx: { hype: -2 }, t: 'They give your place to another team.' } },
         { l: 'Keep the trophy and walk away', fx: { morale: 2 }, t: 'You keep all of your company.' }] },
 
-    { id: 'tw_sibling1', arc: ['Family', 1, 1], when: () => has('sibling') && mi() >= 7,
+    { id: 'tw_sibling1', arc: ['Family', 1, 1], when: () => has('sibling') && mi() >= 7 && mi() <= 15,
       title: 'The college fees are due',
       lines: [['amma', 'The fees are due next week. We are a little short. Only if you can.']],
       c: [
@@ -144,7 +144,7 @@ export function twistArcs(G) {
         { l: 'Pay half, promise the rest', fx: { cashPct: -4, morale: 2 }, t: 'Your mother says it is enough. You know it is not.' },
         { l: 'Explain you cannot right now', fx: { morale: -8 }, t: 'Your father takes a loan. Nobody mentions it at dinner.' }] },
 
-    { id: 'tw_office1', arc: ['The room above the shop', 1, 1], when: () => has('officespace') && mi() >= 8,
+    { id: 'tw_office1', arc: ['The room above the shop', 1, 1], when: () => has('officespace') && mi() >= 8 && mi() <= 16,
       title: 'Your uncle needs the room back',
       lines: [['dad', 'Your uncle is renting the room out. He says sorry. You have till the end of the month.']],
       c: [
@@ -152,7 +152,7 @@ export function twistArcs(G) {
         { l: 'Go fully remote', fx: { morale: -3 }, t: 'Cheaper. The team misses arguing at the whiteboard.' },
         { l: 'Offer to pay him rent', fx: { cashPct: -3, morale: 1 }, t: 'Family rates. He throws in free tea.' }] },
 
-    { id: 'tw_cold1', arc: ['From zero', 1, 1], when: () => has('coldstart') && mi() >= 4 && (S().users || 0) >= 200,
+    { id: 'tw_cold1', arc: ['From zero', 1, 1], when: () => has('coldstart') && mi() >= 4 && mi() <= 24 && (S().users || 0) >= 200,
       title: 'Somebody noticed',
       lines: [['friend', 'A well-known founder just shared your product, with no idea who you are. "Best tool I found this year."']],
       c: [

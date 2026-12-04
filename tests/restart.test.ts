@@ -10,7 +10,7 @@ function goBroke() {
   for (let n = 0; n < 200 && state.phase !== 'over'; n++) {
     now += 2000;
     const p: any = state.pending;
-    if (p) { state = E.act(state, p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : p.k === 'quiz' ? { type: 'ans', i: 0 } : { type: 'dismiss' }, now).state; continue; }
+    if (p) { state = E.act(state, p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : p.k === 'quiz' ? { type: 'ans', i: 0 } : p.k === 'event' ? { type: 'ev', i: p.e.c.length - 1 } : { type: 'dismiss' }, now).state; continue; }
     if (state.out) { state = E.act(state, { type: 'next' }, now).state; continue; }
     if (state.card === 'ai_wait') { state = E.applyAiCard(state, null, 'card', now).state; continue; }
     // the most expensive option every time, and burn the savings

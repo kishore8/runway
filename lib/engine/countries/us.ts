@@ -91,7 +91,7 @@ export const US: Pack = {
     e_angel: { y: 2024, m: 8, title: 'Interest rates start to fall', text: 'After two years of high rates, the Federal Reserve starts cutting. Investors feel more willing to back risky bets again.', c: [{ l: 'Start fundraising conversations now', fx: { hype: 8, morale: 4 }, t: 'Investors answer your emails faster than they did last year.' }, { l: 'Stay lean and keep building', fx: { morale: 5 }, t: 'You keep control, and your runway.' }] },
   },
   words: [
-    ['\\ban FD\\b', 'a CD'], ['\\bFD\\b', 'CD'], ['\\bBeta\\b', 'Honey'], ['cheque', 'check'], ['\\bflat\\b', 'apartment'], ['WhatsApp', 'group chat'], ['uncle', 'uncle'],
+    ['Indian rules require', 'The rules require'], ['CERT-In', 'the data regulator'], ['DPDP Act', 'data protection law'], ['\\(POSH and HR\\)', '(HR)'], ["contract workers' PF", "contract workers' pension"], ['10-minute delivery', 'rapid delivery'], ['ten-minute delivery', 'rapid delivery'], ['\\ban FD\\b', 'a CD'], ['\\bFD\\b', 'CD'], ['\\bBeta\\b', 'Honey'], ['cheque', 'check'], ['\\bflat\\b', 'apartment'], ['WhatsApp', 'group chat'], ['uncle', 'uncle'],
     ['Startup India', 'federal startup'], ['NSE and BSE', 'NASDAQ'], ['\\bNSE\\b', 'NASDAQ'], ['\\bBSE\\b', 'NYSE'],
     ['GST 2\\.0', 'a sales tax change'], ['GSTIN', 'sales tax ID'], ['\\bGST\\b', 'sales tax'], ['Diwali', 'Black Friday'], ['Aadhaar', 'Social Security number'], ['\\bPAN\\b', 'EIN'],
     ['\\bSEBI\\b', 'SEC'], ['\\bUPI\\b', 'instant payment'], ['\\bMCA\\b', 'Secretary of State'], ['DPIIT', 'QSBS'], ['Pvt Ltd', 'C-corp'], ['\\bCA\\b', 'accountant'], ['\\bFEMA\\b', 'foreign-investment'],

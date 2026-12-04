@@ -12,7 +12,7 @@ export const MOMENTS = [
   {id:'firstpayday',title:'Payday',when:(S,r)=>r.sal>0&&r.heads>1,
    lines:S=>[['you','Today is the 1st. Someone else\'s rent depends on me for the first time.'],['priya','You know they all checked their bank apps at 9 a.m., right? That is what a salary is.'],['you','I will never be late.'],['priya','Do not promise that. Promise you will tell them early when it is going to be.']]},
   {id:'cashscare',title:'2:07 a.m.',when:(S,r,run)=>run!=null&&run<3&&S.cash>0,
-   lines:S=>[['you','I opened the banking app again. Same number as five minutes ago.'],['lakshmi','Betu, three months is not zero. People raise money with less. But decide this week, not next month.'],['you','What do I cut first?'],['lakshmi','Whatever does not bring a customer or keep one. Start there. And sleep.']]},
+   lines:S=>[['you','I opened the banking app again. Same number as five minutes ago.'],['lakshmi','Three months is not zero. People raise money with less. But decide this week, not next month.'],['you','What do I cut first?'],['lakshmi','Whatever does not bring a customer or keep one. Start there. And sleep.']]},
   {id:'onelakh',title:'₹1 lakh a month',when:(S,r)=>r.rev>=100000,
    lines:S=>[['amma','Your father showed the numbers to the neighbours. He pretended he was not proud.'],['you','He said that?'],['amma','He said "it is a good start". From him, that is a speech.']]},
   {id:'firstprofit',title:'The first profitable month',when:(S,r)=>r.rev-r.sal-r.ops+(r.other||0)>0&&S.fin.months.length>3,

@@ -24,7 +24,7 @@ export const G_MORE = [
   {id:'x_firstbig',title:'A big-company pilot',text:'A large company wants a pilot. Their procurement team asks for a 90-day payment term, a vendor code that takes 6 weeks, and a discount.',c:[
    {l:'Accept: the logo is worth it',fx:{cash:-150000,hype:10,users:200},t:'Their logo goes on your deck. Their money arrives four months later.'},
    {l:'Ask for 50% up front',odds:.4,win:{fx:{cash:200000,hype:6},t:'They agree. A founder-friendly manager pushed it through.'},lose:{fx:{morale:-3},t:'Procurement says no. The pilot goes to a bigger vendor.'}}]},
-  {id:'x_tds',title:'TDS was deducted',text:'Your first client paid you ₹90,000 instead of ₹1 lakh. They deducted 10% TDS and say you can claim it when you file your tax return.',c:[
+  {id:'x_tds',cty:'in',title:'TDS was deducted',text:'Your first client paid you ₹90,000 instead of ₹1 lakh. They deducted 10% TDS and say you can claim it when you file your tax return.',c:[
    {l:'File properly and claim it next year',fx:{cash:-5000,morale:1},t:'An accountant sets up your books. Cash is tight for now, but the money is not lost.'},
    {l:'Argue with the client',fx:{morale:-4,users:-30},t:'They were right. The relationship cools.'}]},
   {id:'x_poach',title:'A rival poaches your intern',text:'Your star intern got an offer from a funded rival at twice the stipend.',c:[
@@ -59,7 +59,7 @@ export const G_MORE = [
   {id:'x_upi_kyc',sec:'upi',title:'KYC audit',text:'Your partner bank\'s audit found incomplete KYC for some merchants. The bank wants it fixed in 30 days or it will stop onboarding.',c:[
    {l:'Freeze onboarding and fix every file',fx:{users:-150,cash:-80000,morale:-3},t:'A painful month. The bank trusts you again.'},
    {l:'Fix only the flagged ones',odds:.5,win:{fx:{},t:'The bank accepts it.'},lose:{fx:{users:-500,hype:-8},t:'The bank pauses onboarding for 60 days.'}}]},
-  {id:'x_saas_usd',sec:'saas',title:'Your first US customer',text:'A US company wants to buy, paying in dollars. You need a FIRA (proof of foreign payment) for export benefits, and they want a SOC 2 report.',c:[
+  {id:'x_saas_usd',cty:'in',sec:'saas',title:'Your first US customer',text:'A US company wants to buy, paying in dollars. You need a FIRA (proof of foreign payment) for export benefits, and they want a SOC 2 report.',c:[
    {l:'Sell to them, start SOC 2 (₹8 lakh)',fx:{cash:-800000,hype:10,users:40},t:'One dollar customer pays like ten Indian ones. SOC 2 opens more US doors.'},
    {l:'Stay India-only for now',fx:{morale:-2},t:'Simpler. Smaller.'}]},
   {id:'x_saas_custom',sec:'saas',title:'"Just one custom feature"',text:'Your biggest customer wants a custom feature only they will use. They hint they will leave without it.',c:[
@@ -77,7 +77,7 @@ export const G_MORE = [
   {id:'x_food_comm',sec:'food',title:'Restaurants want lower commission',text:'A restaurant association says your 25% commission is too high and threatens to delist.',c:[
    {l:'Drop to 18% for small restaurants',fx:{cash:-120000,users:200,hype:4},t:'Margins shrink. Your restaurant count grows.'},
    {l:'Hold your rate',odds:.5,win:{fx:{},t:'Most stay. You are their biggest channel.'},lose:{fx:{users:-300,hype:-6},t:'A hundred restaurants leave in a week.'}}]},
-  {id:'x_razor_import',sec:'razor',title:'Blade import duty raised',text:'The budget raised customs duty on imported blade cartridges. Your margin drops by 8 points overnight.',c:[
+  {id:'x_razor_import',cty:'in',sec:'razor',title:'Blade import duty raised',text:'The budget raised customs duty on imported blade cartridges. Your margin drops by 8 points overnight.',c:[
    {l:'Find an Indian maker under Make in India',fx:{cash:-200000,hype:3},t:'Three months of samples. Cheaper and closer, after that.'},
    {l:'Raise prices by ₹20',fx:{users:-120},t:'Some customers go back to the big brand.'}]},
   {id:'x_chips_shelf',sec:'chips',title:'Kirana shelf space',text:'A big chips brand pays shopkeepers to keep their packs at eye level. Your packs are on the bottom shelf.',c:[
@@ -168,7 +168,7 @@ export const H_MORE = [
   {title:'Labour inspection',text:'A labour inspector visits your warehouse to check contract workers\' PF, ESI and overtime records.',when:s=>s.users>2000,c:[
    {l:'Fix the gaps and pay arrears',fx:{cash:-3500000,morale:6},t:'Workers notice you paid what they were owed.'},
    {l:'Blame the staffing agency',fx:{cash:-1000000,morale:-6,hype:-3},t:'The law says the principal employer is responsible too.'}]},
-  {title:'Data localisation rule',text:'A new rule says certain user data must be stored only in India. Your analytics run on a US server.',grp:'tech',c:[
+  {title:'Data localisation rule',cty:'in',text:'A new rule says certain user data must be stored only in India. Your analytics run on a US server.',grp:'tech',c:[
    {l:'Move everything to Mumbai region (₹1.2Cr)',fx:{cash:-12000000,hype:3},t:'Compliant ahead of the deadline.'},
    {l:'Move only the required data',fx:{cash:-4000000},t:'Enough. For now.'}]},
   {title:'GST rate change',text:'The GST Council changed the rate on your category. Your billing system and prices need updating by the 1st.',c:[
@@ -177,7 +177,7 @@ export const H_MORE = [
   {title:'Consumer court notice',text:'A customer took you to consumer court over a refund of ₹4,999. Your lawyer charges more than that.',c:[
    {l:'Settle and fix the refund process',fx:{cash:-200000,hype:2},t:'Fixed for thousands of others too.'},
    {l:'Fight on principle',fx:{cash:-600000,hype:-4},t:'You win after two years. The story online was about you bullying a customer.'}]},
-  {title:'Dark patterns guidelines',text:'The consumer affairs ministry lists "dark patterns" like fake countdowns and hidden charges. Your checkout has two of them.',c:[
+  {title:'Dark patterns guidelines',cty:'in',text:'The consumer affairs ministry lists "dark patterns" like fake countdowns and hidden charges. Your checkout has two of them.',c:[
    {l:'Remove them now',fx:{usersPct:-3,hype:5},t:'Conversion dips a little. Trust goes up.'},
    {l:'Wait for enforcement',odds:.5,win:{fx:{},t:'Nothing happens this year.'},lose:{fx:{cash:-5000000,hype:-10},t:'You are named in an official notice.'}}]},
 

@@ -662,11 +662,11 @@ function raidFx(ok,name){if(!W.on)return;const T=THREE,g=new T.Group(),b=meshAt(
   if(t>7){W.sc.remove(g);if(dome)W.sc.remove(dome);return false}return true})}
 function loop3D(t){if(!W.on)return;if(W.surM&&W.surM.visible){W.surM.position.y=.45+Math.abs(Math.sin(t/260))*.45;W.surM.rotation.y=t/700}if(!W.el.isConnected){W.on=false;try{W.ro.disconnect();W.r.dispose()}catch(e){}return}requestAnimationFrame(loop3D);
  const dt=Math.min(.1,W.last?(t-W.last)/1000:.016);W.last=t;
- const ph=((t/1000+(W.tOff||0))%240+240)%240/240,a=ph*Math.PI*2;let d=Math.max(0,Math.min(1,Math.sin(a)*1.5+.55));if(W.skinP&&W.skinP.night)d=Math.min(d,.2);d=Math.min(d,.14);if(W.night)d=.06;
+ /* a calm, fixed late-afternoon light; night only for the night-themed skins and the ending */const ph=.17,a=ph*Math.PI*2;let d=Math.max(0,Math.min(1,Math.sin(a)*1.5+.55));if(W.skinP&&W.skinP.night)d=Math.min(d,.25);if(W.night)d=.12;
  const low=1-Math.min(1,Math.max(0,Math.sin(a)*2.2));
  W.sun.intensity=.15+2.1*d;W.sun.color.setHex(0xfff0d6).lerp(C3(0xffa65c),low*.7);W.hemi.intensity=.06+.94*d;W.sc.environmentIntensity=.06+.3*d;W.sun.position.set(Math.cos(a)*30,8+Math.max(0,Math.sin(a))*26,14);
  const u=W.sky.userData.u;u.top.value.copy(W.skyN).lerp(W.skyD,d);u.bot.value.copy(W.horN).lerp(W.horD,d).lerp(C3(0xffb27a),low*d*.6);W.sc.fog.color.copy(u.bot.value);
- const nightK=1-d;W.winMats.forEach(m=>m.emissiveIntensity=nightK*1.4);W.signMats.forEach(m=>m.emissiveIntensity=.2+nightK*1.1);W.lampMat.emissiveIntensity=nightK>.45?3:0;if(W.bloom)W.bloom.strength=.15+nightK*.7;
+ const nightK=1-d;W.winMats.forEach(m=>m.emissiveIntensity=nightK*.55);W.signMats.forEach(m=>m.emissiveIntensity=.2+nightK*.5);W.lampMat.emissiveIntensity=nightK>.45?1.2:0;if(W.bloom)W.bloom.strength=.08+nightK*.25;
  if(W.auto&&!W.drag&&!RM)W.yaw+=dt*.06;
  W.dist+=(W.goalDist-W.dist)*Math.min(1,dt*2.2);if(!W.drag)W.pitch+=(W.goalPitch-W.pitch)*Math.min(1,dt*2.2);
  W.tgt.x+=(W.goal.x-W.tgt.x)*Math.min(1,dt*3);W.tgt.z+=(W.goal.z-W.tgt.z)*Math.min(1,dt*3);

@@ -13,7 +13,7 @@ export const CRISES = [
     {l:'Post an honest apology and wait for the fix',fx:{hype:-3,usersPct:-2},t:'People forgive honesty. They do not forgive the lost cart.'}],
    to:{fx:{hype:-10,usersPct:-5,cashPct:-4},t:'No call was made while the app stayed down. By the time you acted, the customers were gone.'}},
 
-  {title:'A researcher says your data is exposed',tl:45,text:'A security researcher emails: your database is open to the internet, with 20,000 user phone numbers and emails visible. He has told no one else yet. Under Indian rules, serious incidents must be reported to CERT-In within 6 hours.',
+  {title:'A researcher says your data is exposed',cty:'in',tl:45,text:'A security researcher emails: your database is open to the internet, with 20,000 user phone numbers and emails visible. He has told no one else yet. Under Indian rules, serious incidents must be reported to CERT-In within 6 hours.',
    c:[{l:'Fix it now and report to CERT-In and users',fx:{cash:-200000,hype:-4,morale:3},t:'A rough day, then respect. The researcher posts a thank-you instead of a warning.'},
     {l:'Quietly patch it and tell nobody',odds:.5,win:{fx:{},t:'Nothing comes out. This time.'},lose:{fx:{hype:-18,cashPct:-12,usersPct:-6},t:'He publishes anyway. The penalty, the headlines and the coverup are worse than the leak.'}},
     {l:'Hire a security firm first (₹6L)',fx:{cash:-600000,morale:2},t:'Proper audit, proper report. It takes a week, but you have a paper trail.'}],
@@ -109,7 +109,7 @@ export const CRISES = [
     {l:'Wait politely',fx:{cashPct:-4,morale:-2},t:'Another month of waiting. You skip two vendor payments.'}],
    to:{fx:{cashPct:-5,morale:-4},t:'No action was taken. The invoice drifted to day 120.'}},
 
-  {title:'A complaint under the POSH Act',tl:60,text:'An employee filed a formal complaint against a senior manager under the Prevention of Sexual Harassment Act. Your company has no Internal Committee yet. The manager is an important hire.',
+  {title:'A complaint under the POSH Act',cty:'in',tl:60,text:'An employee filed a formal complaint against a senior manager under the Prevention of Sexual Harassment Act. Your company has no Internal Committee yet. The manager is an important hire.',
    c:[{l:'Form an Internal Committee and investigate impartially',fx:{cash:-150000,morale:5,hype:2},t:'A proper process protects everyone, including the accused. The result is fair and the team trusts you more.'},
     {l:'Settle quietly and move the manager',odds:.3,win:{fx:{},t:'The matter fades.'},lose:{fx:{morale:-16,hype:-10,cashPct:-5},t:'It was not quiet. The complainant went public and a legal case followed.'}},
     {l:'Dismiss the complaint to protect the company',fx:{morale:-20,hype:-12,cashPct:-5},t:'Half the team stops trusting you. The law is not optional.'}],

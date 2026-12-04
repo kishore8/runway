@@ -133,7 +133,8 @@ export const SKIN: Record<Arch, Skin> = {
   health: {
     label: 'Healthcare', unit: 'users', first: ['eng', 'law', 'sup', 'rep'],
     b: {
-      lab: { n: 'Product Lab', g: '</>', d: '+10% revenue per patient for each level.' },
+      lab: { n: 'Care Quality Unit', g: 'CARE', d: '+10% revenue per patient for each level: better care pathways and follow-ups.' },
+      mkt: { n: 'Health Camps', g: 'CAMP', d: 'Free check-up camps bring in patients. Tap to turn them into customers.' },
       sales: { n: 'Partnerships Office', d: 'Signs clinics, insurers and employers over time. Tap to collect.' },
       farm: { n: 'Secure Servers', g: 'DB', d: '+8,000 patient capacity for each level.' },
       wh: { n: 'Pharmacy Store', g: 'Rx', d: '+5,000 capacity and about 2% lower running costs for each level.' },
@@ -163,7 +164,9 @@ export const SKIN: Record<Arch, Skin> = {
   property: {
     label: 'Property', unit: 'users', first: ['rep', 'eng', 'law', 'sup'],
     b: {
-      lab: { n: 'Product Lab', g: '</>', d: '+10% revenue per user for each level.' },
+      lab: { n: 'Home Tour Studio', g: '360', d: '+10% revenue per customer for each level: 3D tours, price checks and better listings.' },
+      mkt: { n: 'Show Home', g: 'VISIT', d: 'Brings in buyer and tenant leads. Tap to turn them into customers.' },
+      ai: { n: 'Pricing Data Lab', g: 'DATA', d: '+14% revenue per customer for each level: valuations and rent predictions. Needs HQ level 3.' },
       sales: { n: 'Property Advisors', d: 'Lists homes and closes deals over time. Tap to collect.' },
       farm: { n: 'Listings Platform', g: 'DB', d: '+8,000 user capacity for each level.' },
       shield: { n: 'Legal and Title Desk', g: '§', d: 'Contracts and checks. Defends against rival raids.' },
