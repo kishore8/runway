@@ -17,7 +17,7 @@ export default function About() {
           charge, who to hire, when to raise money and when to say no. Every number adds up the way it would in a real company, and every choice costs something.
         </p>
         <p>
-          It is built to teach as you play. You file the real paperwork for your country, read your own books, negotiate with investors and buyers, and see why most startups run
+          It is built to teach as you play. You file the same kinds of registrations your country really asks for, read your own books, negotiate with investors and buyers, and see why most startups run
           out of cash. Runway covers India, the United States, the United Kingdom, Singapore, the UAE and Nigeria, each with its own rules, taxes and funding stages.
         </p>
         <h2>Play with friends</h2>

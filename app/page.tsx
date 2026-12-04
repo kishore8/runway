@@ -30,7 +30,7 @@ const BOARD = [
 
 const DO = [
   'Pitch investors',
-  'File the real paperwork',
+  'File the paperwork each country asks for',
   'Hire your team',
   'Build a 3D campus',
   'Fight off rivals',
@@ -49,7 +49,7 @@ export default function Home() {
       <section className="lp-hero">
         <div className="lp-copy">
           <h1>Every founder starts somewhere.</h1>
-          <p className="lp-sub">Pick who you were and where you build. Then run a company month by month, with real filings, real money and investors who remember. About one in ten make it to a listing.</p>
+          <p className="lp-sub">Pick who you were and where you build. Then run a company month by month: the registrations that country actually asks for, a budget that has to add up, and investors who remember what you promised. About one in ten make it to a listing.</p>
           <div className="row">
             <Link className="btn lp-go" href="/play">
               Start playing
