@@ -68,11 +68,11 @@ function cyl(rt,rb,h,c,x=0,y=0,z=0,seg=14){return meshAt(new THREE.CylinderGeome
 function ctex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
 function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
 function label(text,bg='#1f2a1c',fg='#ffffff',hgt=.55){const s=String(text).slice(0,30);
- const t=ctex(512,128,x=>{x.fillStyle='rgba(0,0,0,.25)';rr(x,12,16,492,108,44);x.fill();x.fillStyle=bg;rr(x,8,8,496,108,44);x.fill();x.fillStyle=fg;x.font='54px "IBM Plex Sans",Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(s,256,64,470)});
+ const t=ctex(512,128,x=>{x.fillStyle='rgba(0,0,0,.25)';rr(x,12,16,492,108,44);x.fill();x.fillStyle=bg;rr(x,8,8,496,108,44);x.fill();x.fillStyle=fg;x.font='54px "Atkinson Hyperlegible Next",Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(s,256,64,470)});
  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));sp.scale.set(hgt*4,hgt,1);sp.renderOrder=10;return sp}
 function glyphTex(g,col){const k=g+col;if(W.tex[k])return W.tex[k];
- return W.tex[k]=ctex(128,128,x=>{x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.arc(66,68,56,0,Math.PI*2);x.fill();x.fillStyle='#fff';x.beginPath();x.arc(64,64,56,0,Math.PI*2);x.fill();x.lineWidth=7;x.strokeStyle=col;x.stroke();x.fillStyle=col;x.font=`${g.length>2?38:60}px "IBM Plex Sans",Impact,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(g,64,68)})}
-function markTex(){return W.tex.mark||(W.tex.mark=ctex(128,128,x=>{x.fillStyle='#ffc928';x.beginPath();x.arc(64,64,58,0,Math.PI*2);x.fill();x.strokeStyle='#3b2600';x.lineWidth=6;x.stroke();x.fillStyle='#3b2600';x.font='84px "IBM Plex Sans",Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('!',64,70)}))}
+ return W.tex[k]=ctex(128,128,x=>{x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.arc(66,68,56,0,Math.PI*2);x.fill();x.fillStyle='#fff';x.beginPath();x.arc(64,64,56,0,Math.PI*2);x.fill();x.lineWidth=7;x.strokeStyle=col;x.stroke();x.fillStyle=col;x.font=`${g.length>2?38:60}px "Atkinson Hyperlegible Next",Impact,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(g,64,68)})}
+function markTex(){return W.tex.mark||(W.tex.mark=ctex(128,128,x=>{x.fillStyle='#ffc928';x.beginPath();x.arc(64,64,58,0,Math.PI*2);x.fill();x.strokeStyle='#3b2600';x.lineWidth=6;x.stroke();x.fillStyle='#3b2600';x.font='84px "Atkinson Hyperlegible Next",Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('!',64,70)}))}
 /* ---- procedural textures ---- */
 function noiseTex(base,spots,n=2400,size=256,rep=1){const t=ctex(size,size,x=>{x.fillStyle=base;x.fillRect(0,0,size,size);for(let i=0;i<n;i++){x.fillStyle=spots[i%spots.length];x.globalAlpha=.25+Math.random()*.35;const r=Math.random()*2.2+.6;x.fillRect(Math.random()*size,Math.random()*size,r,r)}x.globalAlpha=1});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);return t}
 function winTex(cols,rows,lit,frame){const k=`w${cols}x${rows}${lit?'L':''}${frame}`;if(W.tex[k])return W.tex[k];
@@ -96,7 +96,7 @@ function flagParts(f,c){const W=.5,H=.33,r=(x0,y0,w,h,col,l=0)=>f.add(box(w,h,.0
  else{[0xff9933,0xffffff,0x138808].forEach((col,k)=>r(0,k*.11,W,.11,col));f.add(cyl(.03,.03,.02,0x0a3d91,.25,-.11,.012,10).rotateX(Math.PI/2))}}
 function flag(g,x,y,z){g.add(cyl(.025,.025,1.1,0x7a6a55,x,y+.55,z,6));const f=new THREE.Group();flagParts(f,CC());f.position.set(x,y+1.05,z);f.userData.flag=1;g.add(f)}
 function awning(col){const k='awn'+col;return W.tex[k]||(W.tex[k]=new THREE.MeshStandardMaterial({map:ctex(64,32,x=>{for(let i=0;i<8;i++){x.fillStyle=i%2?'#fff7e6':col;x.fillRect(i*8,0,8,32)}}),roughness:.9}))}
-function signTex(text,bg,fg){const k='sg'+text+bg;return W.tex[k]||(W.tex[k]=ctex(256,96,x=>{x.fillStyle=bg;rr(x,0,0,256,96,14);x.fill();x.fillStyle=fg;x.font='58px "IBM Plex Sans",Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(text,128,52,236)}))}
+function signTex(text,bg,fg){const k='sg'+text+bg;return W.tex[k]||(W.tex[k]=ctex(256,96,x=>{x.fillStyle=bg;rr(x,0,0,256,96,14);x.fill();x.fillStyle=fg;x.font='58px "Atkinson Hyperlegible Next",Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(text,128,52,236)}))}
 function signBoard(text,bg,fg,w,h){const m=new THREE.MeshStandardMaterial({map:signTex(text,bg,fg),emissive:0xffffff,emissiveMap:signTex(text,bg,fg),emissiveIntensity:.25,roughness:.5});W.signMats.push(m);return meshAt(new THREE.PlaneGeometry(w,h),m,0,0,0,false)}
 function scaffold(g,w,h){const y=new THREE.Group(),c=0xe0a526;for(let i=0;i<=3;i++){const x=-w/2+i*w/3;[-w/2,w/2].forEach(z=>y.add(box(.05,h,.05,c,x,h/2,z)))}for(let k=1;k<=Math.ceil(h/.5);k++){[-w/2,w/2].forEach(z=>y.add(box(w,.04,.04,c,0,k*.5,z,false)));y.add(box(.04,.04,w,c,-w/2,k*.5,0,false));y.add(box(.04,.04,w,c,w/2,k*.5,0,false))}g.add(y)}
 function crane(h){const cr=new THREE.Group(),c=0xf2b705;cr.add(box(.14,h,.14,c,0,h/2,0));cr.add(box(2.2,.12,.12,c,.7,h,0));cr.add(box(.3,.25,.25,0x444,-.35,h-.05,0));cr.add(box(.02,.8,.02,0x333,1.6,h-.4,0,false));cr.position.set(-1,0,-1);cr.userData.spin=1;return cr}
@@ -268,7 +268,7 @@ function mkBld(b){const T=THREE,g=new T.Group(),[a0,dk0]=B[b.t].col,TH0=CTHF(cit
   if(b.lvl>1){const lv=new T.Sprite(new T.SpriteMaterial({map:lvTex(b.lvl),depthTest:false,transparent:true}));lv.scale.set(.36,.36,1);lv.position.set(.32,top+.24,0);lv.renderOrder=11;g.add(lv)}}
  if(b.up&&b.lvl)g.add(crane(bh(b)+1.4));
  const[x,z]=tilePos(b.i);g.position.set(x,.22,z);g.userData.i=b.i;return g}
-function lvTex(n){return W.tex['lv'+n]||(W.tex['lv'+n]=ctex(64,64,x=>{x.fillStyle='#ffc928';x.beginPath();x.arc(32,32,29,0,Math.PI*2);x.fill();x.strokeStyle='#3b2600';x.lineWidth=4;x.stroke();x.fillStyle='#3b2600';x.font='38px "IBM Plex Sans",Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(n),32,35)}))}
+function lvTex(n){return W.tex['lv'+n]||(W.tex['lv'+n]=ctex(64,64,x=>{x.fillStyle='#ffc928';x.beginPath();x.arc(32,32,29,0,Math.PI*2);x.fill();x.strokeStyle='#3b2600';x.lineWidth=4;x.stroke();x.fillStyle='#3b2600';x.font='38px "Atkinson Hyperlegible Next",Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(n),32,35)}))}
 function mkHome(){const T=THREE,g=new T.Group();
  g.add(box(2.1,.1,1.9,0xcfc6b0,0,.05,0));g.add(box(1.7,.85,1.4,0xf3d9a4,0,.52,-.1));g.add(box(1.5,.7,1.2,0xe8c27e,0,1.3,-.15));
  g.add(box(1.76,.06,1.46,0xd9c49c,0,.97,-.1));g.add(box(1.56,.06,1.26,0xcab389,0,1.68,-.15));
@@ -635,7 +635,7 @@ function sprite(t,l){const[a,b]=B[t].col,h=t==='hq'?44+l*4:26+Math.min(l,7)*5,to
  <path d="M62 ${top}L80 ${top-8}V72L62 80Z" fill="${b}"/><rect x="18" y="${top}" width="44" height="${h}" rx="2" fill="${a}"/>
  <path d="M18 ${top}L36 ${top-8}H80L62 ${top}Z" fill="${a}"/><path d="M18 ${top}L36 ${top-8}H80L62 ${top}Z" fill="#fff" opacity=".35"/>
  <rect x="18" y="${top}" width="44" height="2" fill="#fff" opacity=".5"/>${w}<rect x="34" y="68" width="12" height="12" rx="2" fill="#000" opacity=".3"/>
- <circle cx="71" cy="${top+14}" r="8" fill="#fff" opacity=".9"/><text x="71" y="${top+17.5}" font-family="IBM Plex Sans,sans-serif" font-size="${bglyph(t).length>2?6:10}" text-anchor="middle" fill="${b}">${esc(bglyph(t))}</text>${flag}`}</svg>`}
+ <circle cx="71" cy="${top+14}" r="8" fill="#fff" opacity=".9"/><text x="71" y="${top+17.5}" font-family="Atkinson Hyperlegible Next,sans-serif" font-size="${bglyph(t).length>2?6:10}" text-anchor="middle" fill="${b}">${esc(bglyph(t))}</text>${flag}`}</svg>`}
 
 /* ---------- sound ---------- */
 const SND={on:true,ctx:null};try{SND.on=localStorage.getItem('pinkslip-sound')!=='off'}catch(e){}
@@ -818,11 +818,11 @@ function leagueHTML(){const c=vcity(),l=LEAGUE&&LEAGUE.city===c?LEAGUE.rows:null
 function resetIn(){const IST=5.5*3600e3,n=Date.now()+skew,next=Math.floor((n+IST)/864e5+1)*864e5-IST,ms=Math.max(0,next-n),h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);return h?`${h}h ${m}m`:`${m}m`}
 async function shareCard(){try{const w=1080,h=1350,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d'),th=CTHF(S.city||CT0()),acc=th.acc||'#3d8bff';
  const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#14233a');gr.addColorStop(1,'#0b1424');g.fillStyle=gr;g.fillRect(0,0,w,h);
- g.fillStyle=acc;g.fillRect(0,0,w,18);g.fillStyle='#ffffff';g.font="64px 'IBM Plex Sans',Impact,sans-serif";g.fillText('RUNWAY',70,130);g.fillStyle='#9fb3c8';g.font='30px system-ui,sans-serif';g.fillText(`${/^[AEIOU]/.test(countryInfo(S).adj)?'An':'A'} ${countryInfo(S).adj} startup story`,70,176);
- g.fillStyle='#ffffff';g.font="92px 'IBM Plex Sans',Impact,sans-serif";const co=S.co||'My startup';g.fillText(co.length>16?co.slice(0,15)+'…':co,70,330);
+ g.fillStyle=acc;g.fillRect(0,0,w,18);g.fillStyle='#ffffff';g.font="64px 'Barlow Condensed',Impact,sans-serif";g.fillText('RUNWAY',70,130);g.fillStyle='#9fb3c8';g.font='30px system-ui,sans-serif';g.fillText(`${/^[AEIOU]/.test(countryInfo(S).adj)?'An':'A'} ${countryInfo(S).adj} startup story`,70,176);
+ g.fillStyle='#ffffff';g.font="92px 'Barlow Condensed',Impact,sans-serif";const co=S.co||'My startup';g.fillText(co.length>16?co.slice(0,15)+'…':co,70,330);
  g.fillStyle=acc;g.font='bold 38px system-ui,sans-serif';g.fillText(`${sec().name} · ${S.city}`,70,392);
  const rows=[['Customers',fmt(S.users)],['Annual revenue',money(arr())],['Team',String(S.team||0)],['Valuation',S.val?money(S.val):'Not raised yet'],['Cities',String((S.cities||[]).length||1)],['Founded',dstr(0)]];
- rows.forEach((r,i)=>{const x=70+(i%2)*470,y=500+Math.floor(i/2)*190;g.fillStyle='rgba(255,255,255,.07)';g.beginPath();g.roundRect(x,y,430,150,22);g.fill();g.fillStyle='#9fb3c8';g.font='28px system-ui,sans-serif';g.fillText(r[0],x+28,y+50);g.fillStyle='#fff';g.font="56px 'IBM Plex Sans',Impact,sans-serif";g.fillText(r[1],x+28,y+116)});
+ rows.forEach((r,i)=>{const x=70+(i%2)*470,y=500+Math.floor(i/2)*190;g.fillStyle='rgba(255,255,255,.07)';g.beginPath();g.roundRect(x,y,430,150,22);g.fill();g.fillStyle='#9fb3c8';g.font='28px system-ui,sans-serif';g.fillText(r[0],x+28,y+50);g.fillStyle='#fff';g.font="56px 'Barlow Condensed',Impact,sans-serif";g.fillText(r[1],x+28,y+116)});
  const chp=chapter();g.fillStyle='#3d8bff';g.font='bold 34px system-ui,sans-serif';g.fillText(chp?`Chapter ${(S.ch||0)+1}: ${chp.title}`:'',70,1130);
  g.fillStyle='#9fb3c8';g.font='28px system-ui,sans-serif';g.fillText(`${S.name||'Founder'} built this from ${({laidoff:'a pink slip',quit:'a resignation letter',student:'a hostel room',heir:'outside the family business',returnee:CTY==='in'?'a flight home':'a one-way ticket',serial:'a second chance'})[S.origin||'laidoff']||'nothing'}. Can you?`,70,1200);g.fillText(location.origin.replace(/^https?:\/\//,''),70,1260);
  const blob=await new Promise(r=>cv.toBlob(r,'image/png')),f=new File([blob],'my-runway-company.png',{type:'image/png'});

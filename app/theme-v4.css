@@ -1,0 +1,127 @@
+/* ===================== Theme v4: The terminal =====================
+   Runway is an airport. Panels are night-time tarmac, every call to action is a yellow
+   wayfinding sign, and the numbers that matter sit on a departures board.
+   Type: Barlow Condensed (signage) for headings and figures, Atkinson Hyperlegible Next for reading.
+   Colour: asphalt #12171d · panel #1a2128 · sign yellow #ffc629 · gate green #2fbf71 · stop red #ff5d4f.
+   One bold thing: the top bar is a split-flap board. Everything else stays quiet. */
+:root{
+ --bg:#12171d;--panel:#1a2128;--panel2:#212931;--line:#2c3640;--line2:#3a4652;
+ --ink:#eef1ec;--ink2:#c8cfd4;--mut:#8f9ba5;--mut2:#8f9ba5;
+ --acc:#ffc629;--acc2:#ffd45c;--accd:#d9a300;--acc-ink:#15120a;
+ --up:#2fbf71;--dn:#ff5d4f;--warn:#ff9f1c;
+ --gold:var(--acc);--goldd:var(--accd);--amber:var(--acc);--amber2:var(--acc2);--amberglow:rgba(255,198,41,.3);
+ --board:#0b0e11;--flap:#161b20;
+ --fd:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;
+ --fb:'Atkinson Hyperlegible Next','Atkinson Hyperlegible',system-ui,sans-serif;
+ --fm:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;
+ --glass:rgba(18,23,29,.93);--hair:var(--line);
+ --r1:6px;--r2:8px;--r3:12px}
+html,body{background:var(--bg)}
+body{background-image:none;font:400 15px/1.55 var(--fb);color:var(--ink)}
+h1,h2,h3,.lil{font-family:var(--fd);font-weight:600;letter-spacing:0;color:var(--ink)}
+h1{line-height:.95}h2{line-height:1.02}
+a{color:var(--acc2)}
+
+/* figures: condensed, tabular, a little bigger than the words around them */
+.v,.chip .v,.res .v,.in-stats dd,.num,.kpi b,.stat2 b,.finmini b,table.pl td,table.hof td.num,.ledger td,#rt,#cdt,time{font-family:var(--fm);font-variant-numeric:tabular-nums lining-nums;letter-spacing:.01em}
+.ticker,.ticker span{font-family:var(--fb)}
+
+/* buttons are signs: yellow with dark ink, or an outlined secondary */
+.btn{font:600 15px/1.15 var(--fb);background:var(--acc);color:var(--acc-ink);border:1px solid var(--acc);border-radius:var(--r1);padding:9px 16px;min-height:42px}
+.btn:hover{background:var(--acc2);border-color:var(--acc2);color:var(--acc-ink)}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line2)}
+.btn.alt:hover{background:rgba(255,255,255,.05);border-color:#56636f;color:var(--ink)}
+.btn.red{background:var(--dn);border-color:var(--dn);color:#fff}
+.btn.sm{border-radius:var(--r1)}
+.btn:focus-visible,.btn.alt:focus-visible,.idea:focus-visible,.in-cty:focus-visible,.in-origin:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.coach{background:var(--acc);color:var(--acc-ink);font:600 14px var(--fb);border-radius:var(--r1)}
+
+/* ---- the departures board ---- */
+.bar{background:var(--board);border-bottom:1px solid #000;box-shadow:0 1px 0 rgba(255,255,255,.04)}
+.bar .logo{font:700 20px var(--fd);letter-spacing:.04em;color:var(--ink)}
+.bar .logo::before{background:var(--acc);width:6px;height:16px}
+.chip.res{border-left:0;padding:2px 6px;gap:7px}
+.res small{font:600 11px var(--fb);color:var(--mut)}
+.res .ic{color:var(--mut)}
+.res .v,.chip .v{position:relative;font:600 19px/1 var(--fm);color:#f4f2e8;background:var(--flap);border:1px solid #232a31;border-radius:3px;padding:4px 7px 3px;box-shadow:inset 0 -1px 0 rgba(0,0,0,.5)}
+.res .v::after,.chip .v::after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.55);pointer-events:none}
+.chip.up .v{color:var(--up)}.chip.down .v{color:var(--dn)}
+.up{color:var(--up)}.down,.neg{color:var(--dn)}
+.meter{height:5px;border-radius:3px;background:#262e36}.meter i{background:var(--acc);border-radius:3px}.meter.low i{background:var(--dn)}
+.ticker{background:var(--board);border-bottom:1px solid #000;color:var(--ink2);font:400 13px var(--fb)}
+.ticker b{color:var(--acc);font:700 12px var(--fd);letter-spacing:.06em}
+
+/* surfaces */
+.panel,.sheet{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2)}
+.sheet{box-shadow:0 24px 64px rgba(0,0,0,.55)}
+.modal{background:rgba(6,9,12,.7)}
+.story{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:var(--r1)}
+.idea,.citem,.bitem{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r2)}
+.idea:hover,.citem:hover,.bitem:hover{border-color:#4a5763}
+.idea[aria-pressed=true],.in-cty[aria-checked=true],.in-origin[aria-pressed=true]{background:rgba(255,198,41,.08);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.tag{font:600 12px var(--fb);border:1px solid var(--line2);color:var(--ink2);border-radius:4px}
+.tag.live,.tag.pend{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.prog{height:6px;border-radius:3px;background:#262e36}.prog i{background:var(--acc);border-radius:3px}
+input[type=text],input[type=email],input[type=number],select,textarea{background:var(--panel2);border:1px solid var(--line2);color:var(--ink);border-radius:var(--r1);font-family:var(--fb)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:0}
+.muted{color:var(--mut)}
+
+/* floating pieces over the 3D city */
+body.stage .sh,body.stage .side,body.stage .shell.ph-hq #below,body.stage .shell.ph-garage #below{background:var(--glass);border:1px solid var(--line);border-radius:var(--r2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+body.stage .sh h2{font:600 24px/1 var(--fd)}
+.wctl .btn.alt{background:var(--glass);border:1px solid var(--line2);border-radius:var(--r1)}
+body.stage .sidetog{background:var(--glass);border:1px solid var(--line);font:600 13px var(--fb)}
+#celeb .cbt{font:700 56px var(--fd);letter-spacing:.01em}
+
+/* title screen */
+body.stage .shell.ph-intro #below{background:rgba(18,23,29,.97);border:1px solid var(--line);border-radius:var(--r3)}
+.in-brand h1{font:700 60px/.9 var(--fd);letter-spacing:.01em;color:#fff}
+.in-brand p{font:400 15px var(--fb)}
+.in-stats{background:var(--board);border:1px solid #000;border-radius:var(--r1)}
+.in-stats dd{font:600 20px var(--fm);color:#f4f2e8}
+.in-stats dt{font:600 11px var(--fb)}
+.in-steps [aria-current]{border-bottom-color:var(--acc)}
+.in-steps [aria-current] i{background:var(--acc);color:var(--acc-ink)}
+.in-steps i{font:700 13px var(--fd)}
+.in-panel .in-h{font:600 28px var(--fd);letter-spacing:0}
+.in-cty[aria-checked=true] .in-sym{background:var(--acc)!important;border-color:var(--acc)!important;color:var(--acc-ink)!important}
+.in-sym,.in-c,.lp-sym{font:600 16px var(--fm)!important;border-radius:var(--r1)!important}
+.in-panel .pk-body b{font:600 22px var(--fd)}
+.in-panel .in-ideas .idea[aria-pressed=true]{background:rgba(255,198,41,.08);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.in-panel .in-cty,.in-panel .in-ideas .idea,.in-panel .in-pitch{border-radius:var(--r2)}
+.in-nav{background:linear-gradient(180deg,rgba(18,23,29,0),rgba(18,23,29,.98) 30%)}
+.in-notif{background:rgba(18,23,29,.95);border-radius:var(--r2)}
+.in-notif time{font:600 12px var(--fm)}
+.in-origin{border-radius:var(--r2);background:var(--panel2);border:1px solid var(--line)}
+.in-origin b{font:600 19px/1.05 var(--fd)}
+
+/* ---- landing: the terminal ---- */
+.lp h1{font:700 clamp(54px,8vw,108px)/.9 var(--fd);letter-spacing:0;max-width:11ch}
+.lp h2{font:600 clamp(30px,3.6vw,44px)/1 var(--fd);letter-spacing:0}
+.lp-sub{font:400 18px/1.55 var(--fb);color:var(--ink2);max-width:46ch}
+.lp-free{font:400 14px var(--fb);color:var(--mut)}
+.lp-go{font-size:16px;padding:12px 22px}
+.lp-strip{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2)}
+.lp-strip .lp-coin,.lp-coin{border-radius:var(--r1)!important;border:1px solid var(--acc)!important;color:var(--acc)!important;font:700 15px var(--fd)!important}
+.lp-strip b{font:600 21px var(--fd)}
+.lp-plane svg{fill:var(--acc)}
+.lp-coins li{border-radius:var(--r2)}
+.lp-coins b{font:600 19px var(--fd)}
+
+/* the departures board on the landing page */
+.lp-board{background:var(--board);border:1px solid #000;border-radius:var(--r3);padding:18px 18px 14px;box-shadow:0 30px 70px rgba(0,0,0,.45);align-self:center}
+.lp-board-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 12px;color:var(--acc);font:700 22px var(--fd);letter-spacing:.04em}
+.lp-board-h small{font:500 13px var(--fb);color:var(--mut);letter-spacing:0}
+.lp-board table{width:100%;border-collapse:separate;border-spacing:0 6px;font:600 18px/1 var(--fd);color:#f4f2e8}
+.lp-board th{font:600 11px var(--fb);color:var(--mut);text-align:left;padding:0 8px 2px}
+.lp-board td{background:var(--flap);padding:9px 8px 8px;position:relative;white-space:nowrap}
+.lp-board td:first-child{border-radius:4px 0 0 4px}.lp-board td:last-child{border-radius:0 4px 4px 0}
+.lp-board td::after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.6)}
+.lp-board td.st{color:var(--acc)}
+.lp-board td.st.gone{color:var(--dn)}
+.lp-board td.st.on{color:var(--up)}
+.lp-board tr{animation:lpflip .5s cubic-bezier(.3,.7,.3,1) backwards}
+.lp-board tr:nth-child(2){animation-delay:.12s}.lp-board tr:nth-child(3){animation-delay:.24s}.lp-board tr:nth-child(4){animation-delay:.36s}.lp-board tr:nth-child(5){animation-delay:.48s}.lp-board tr:nth-child(6){animation-delay:.6s}
+@keyframes lpflip{from{opacity:0;transform:rotateX(-80deg);transform-origin:50% 0}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.lp-board tr{animation:none}}
+@media(max-width:560px){.lp-board table{font-size:15px}.lp-board .hide-sm{display:none}}

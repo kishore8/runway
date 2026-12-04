@@ -3,7 +3,7 @@ import SiteFooter from '@/app/site-footer';
 import Link from 'next/link';
 
 const STOPS = [
-  { icon: '📦', t: 'The pink slip', d: 'A box, a laptop, one idea' },
+  { icon: '📦', t: 'The start', d: 'Your savings, a laptop, one idea' },
   { icon: '🏠', t: 'The home office', d: 'First customer, first filing' },
   { icon: '🏗️', t: 'The campus', d: 'Build it, hire, fight raids' },
   { icon: '🔔', t: 'The bell', d: 'Raise rounds, go public' },
@@ -19,16 +19,25 @@ const COUNTRIES = [
   { sym: '₦', flag: '🇳🇬', name: 'Nigeria', eg: 'Solar power in Lagos' },
 ];
 
+const BOARD = [
+  { from: 'Laid off, Bengaluru', to: 'Series A', gate: 'A1', st: 'Boarding', k: 'on' },
+  { from: 'Dropped out, Austin', to: 'First 100 users', gate: 'B4', st: 'On time', k: 'on' },
+  { from: 'Family shop, Lagos', to: 'Listed on NGX', gate: 'C2', st: 'Delayed', k: '' },
+  { from: 'Quit a bank, London', to: 'Profitable', gate: 'A7', st: 'Final call', k: '' },
+  { from: 'New in town, Dubai', to: 'Acquired', gate: 'D3', st: 'Cancelled', k: 'gone' },
+  { from: 'Second try, Singapore', to: 'IPO', gate: 'E9', st: 'Boarding', k: 'on' },
+];
+
 const DO = [
   'Pitch investors',
   'File the real paperwork',
   'Hire your team',
   'Build a 3D campus',
-  'Fight cashback raids',
+  'Fight off rivals',
   'Beat your quarterly numbers',
   'Fend off activists',
   'Back other founders',
-  'Hand it to your kids',
+  'Fail, learn, and start again',
   'Type your own move to the AI',
 ];
 
@@ -39,12 +48,8 @@ export default function Home() {
       <main className="lp">
       <section className="lp-hero">
         <div className="lp-copy">
-          <h1>
-            Laid off at 9:17.
-            <br />
-            Founder by Friday.
-          </h1>
-          <p className="lp-sub">A story game about building a company from nothing, with real rules, real money and a lot of bad Mondays.</p>
+          <h1>Every founder starts somewhere.</h1>
+          <p className="lp-sub">Pick who you were and where you build. Then run a company month by month, with real filings, real money and investors who remember. About one in ten make it to a listing.</p>
           <div className="row">
             <Link className="btn lp-go" href="/play">
               Start playing
@@ -56,26 +61,30 @@ export default function Home() {
           <p className="lp-free">Free, in your browser. No download.</p>
         </div>
 
-        <div className="lp-phone" aria-label="A phone lock screen: a meeting invite arrives at 9:02, badge access is revoked at 9:17, and a prompt says start your company">
-          <div className="lp-screen">
-            <div className="lp-clock" aria-hidden="true">
-              <span className="t1">9:02</span>
-              <span className="t2">9:17</span>
-            </div>
-            <div className="lp-date" aria-hidden="true">Monday</div>
-            <div className="lp-note n1" aria-hidden="true">
-              <b>Quick sync</b>
-              <span>HR invited you · 15 min</span>
-            </div>
-            <div className="lp-note n2" aria-hidden="true">
-              <b>Badge access revoked</b>
-              <span>Building security</span>
-            </div>
-            <div className="lp-note n3" aria-hidden="true">
-              <b>Start your company?</b>
-              <span>You have your severance and a laptop</span>
-            </div>
-          </div>
+        <div className="lp-board" role="img" aria-label="A departures board of founders: where each one started, where they are heading, and whether they are boarding, delayed or cancelled">
+          <p className="lp-board-h" aria-hidden="true">
+            Departures <small>Today</small>
+          </p>
+          <table aria-hidden="true">
+            <thead>
+              <tr>
+                <th>From</th>
+                <th>To</th>
+                <th className="hide-sm">Gate</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {BOARD.map((r) => (
+                <tr key={r.from}>
+                  <td>{r.from}</td>
+                  <td>{r.to}</td>
+                  <td className="hide-sm">{r.gate}</td>
+                  <td className={`st ${r.k}`}>{r.st}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
 
