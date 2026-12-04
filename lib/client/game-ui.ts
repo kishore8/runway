@@ -14,6 +14,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import * as E from '@/lib/engine/core';
+import { ORIGIN_KEYS, originFor } from '@/lib/engine/origins';
 import { initAds, adsOn, rewarded, interstitial } from '@/lib/client/ads';
 import { money as packMoney } from '@/lib/engine/countries';
 
@@ -684,7 +685,14 @@ function climPill(){const c=E.climateInfo();if(!c||S.phase==='over')return '';co
 function monthsPill(){const m=E.monthsInfo(now());if(!m.on||S.phase==='over')return '';
  if(m.free)return `<span class="pill" title="Your first ${m.freeLeft} months are free to play today. After that, ${m.day} months unlock each day.">🗓 ${m.freeLeft} free month${m.freeLeft===1?'':'s'} left</span>`;
  return m.ok?`<span class="pill" title="${m.day} months unlock each day; unused months save up to ${m.max}.">🗓 ${m.left} month${m.left===1?'':'s'} left today</span>`:`<span class="pill warn-pill" title="More months unlock at midnight (India time).">🗓 Back in <b class="gate-t" data-at="${now()+m.inMs}">${fmtLeft(m.inMs)}</b></span>`}
+/* Things worth doing while the clock is paused: real work, not filler. */
+function waitDoHTML(){const o=E.opsInfo(),u=inboxUnread(),items=[];
+ if(o&&o.open.length)items.push(['ops','⚙️ Solve today\'s operations problem']);if(u)items.push(['inbox',`📬 Answer ${u} message${u===1?'':'s'}`]);
+ if(DLM&&DLM.dilemma&&DLM.mine==null)items.push(['dlmGo','🤔 Today\'s founder dilemma']);if(S.phase==='hq')items.push(['fin','📈 Run the forecast and plan next month']);
+ items.push(['team','🧑‍💼 Line up your next hires']);items.push(['leagues','🏆 Check your league']);items.push(['playbook','📘 Founder\'s Playbook']);
+ return `<div class="wait-do"><b>While you wait</b>${items.slice(0,5).map(([a,t])=>`<button class="btn alt sm" data-act="${a}">${t}</button>`).join('')}</div>`}
 function dayDoneHTML(m){return `<div class="gate day-done"><div><span class="muted">That's today's months done. More unlock in</span><b class="gate-t" data-at="${now()+m.inMs}">${fmtLeft(m.inMs)}</b></div>${adsOn()&&m.ad&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad for one more month</button>`:''}</div>
+${waitDoHTML()}
  <p class="muted gate-note">Real companies don't move a year in an evening. ${m.day} new months unlock every day, and days you miss are saved (up to ${m.max} months). Meanwhile, check your Finances or the Playbook.</p>
  <div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button><button class="btn alt sm" data-act="playbook">Founder's Playbook</button></div>`}
 function cardPanel(){const o=S.out;
@@ -759,7 +767,7 @@ async function shareCard(){try{const w=1080,h=1350,cv=document.createElement('ca
  const rows=[['Customers',fmt(S.users)],['Annual revenue',money(arr())],['Team',String(S.team||0)],['Valuation',S.val?money(S.val):'Not raised yet'],['Cities',String((S.cities||[]).length||1)],['Founded',dstr(0)]];
  rows.forEach((r,i)=>{const x=70+(i%2)*470,y=500+Math.floor(i/2)*190;g.fillStyle='rgba(255,255,255,.07)';g.beginPath();g.roundRect(x,y,430,150,22);g.fill();g.fillStyle='#9fb3c8';g.font='28px system-ui,sans-serif';g.fillText(r[0],x+28,y+50);g.fillStyle='#fff';g.font="56px 'IBM Plex Sans',Impact,sans-serif";g.fillText(r[1],x+28,y+116)});
  const chp=chapter();g.fillStyle='#3d8bff';g.font='bold 34px system-ui,sans-serif';g.fillText(chp?`Chapter ${(S.ch||0)+1}: ${chp.title}`:'',70,1130);
- g.fillStyle='#9fb3c8';g.font='28px system-ui,sans-serif';g.fillText(`${S.name||'Founder'} built this from a pink slip. Can you?`,70,1200);g.fillText(location.origin.replace(/^https?:\/\//,''),70,1260);
+ g.fillStyle='#9fb3c8';g.font='28px system-ui,sans-serif';g.fillText(`${S.name||'Founder'} built this from ${({laidoff:'a pink slip',quit:'a resignation letter',student:'a hostel room',heir:'outside the family business',returnee:CTY==='in'?'a flight home':'a one-way ticket',serial:'a second chance'})[S.origin||'laidoff']||'nothing'}. Can you?`,70,1200);g.fillText(location.origin.replace(/^https?:\/\//,''),70,1260);
  const blob=await new Promise(r=>cv.toBlob(r,'image/png')),f=new File([blob],'my-runway-company.png',{type:'image/png'});
  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'My company on Runway',text:`${co} has ${fmt(S.users)} customers on Runway. Can you beat it?`});return}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-runway-company.png';document.body.appendChild(a);a.click();a.remove();toast('Card saved. Share it with your friends!')}catch(e){if(e&&e.name!=='AbortError')toast('Could not make the card')}}
@@ -1069,12 +1077,16 @@ const icoOf=i=>ICO[i.id]||ICO[i.base]||'💡';
 function pitchHTML(sc){return `<div class="pk-ico" aria-hidden="true">${icoOf(sc)}</div><div class="pk-body"><b class="lil">${esc(sc.name)}</b> <span class="tag">${esc(sc.tag)}</span><p class="pk-pitch">${esc(sc.pitch)}. <span class="muted">Like ${esc(sc.like)}.</span></p><p class="pk-story" id="storyt">${esc(sc.story)}</p></div>`}
 let INSTEP=1;
 const INSTEPS=[['Where','Country and city'],['What','Your idea'],['Who','You and your company']];
+/* who the founder is: picked in step 3, decides chapter 1 and the starting money (origins.ts).
+   A returning founder is offered "second-time founder" first. */
+let ORIG=null;const origNow=()=>ORIG||(ME&&ME.founder&&ME.founder.runs>0?'serial':'laidoff');
+function originsHTML(){const cur=origNow();return `<h3 class="in-g">How does your story start?</h3><div class="in-origins" role="radiogroup" aria-label="Your background">${ORIGIN_KEYS.map(k=>{const o=originFor(k,CTY);return `<button class="in-origin" role="radio" data-act="origin" data-v="${k}" aria-checked="${k===cur}"><b>${esc(o.n)}</b><span>${esc(o.d)}</span></button>`}).join('')}</div>`}
 function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].id;const ci=countryInfo(S),sc=SECTORS.find(x=>x.id===sel),yrs=[];for(let y=CUR_Y;y>=2017;y--)yrs.push(y);
- const L=founderLvl(),start=1e6+(L>=2?5e5:0)+(L>=6?15e5:0);
+ const L=founderLvl(),start=Math.round((1e6*originFor(origNow(),CTY).start.cash)/1e4)*1e4+(L>=2?5e5:0)+(L>=6?15e5:0);
  const h=`<div class="in-panel" data-step="${INSTEP}">
   <header class="in-top">
-   <div class="in-brand"><h1>Runway</h1><p>Laid off on Monday. Founder by Friday.</p></div>
-   <dl class="in-stats"><div><dt>Severance</dt><dd>${money(start)}</dd></div><div><dt>First goal</dt><dd>${money(1e7)} <small>a year</small></dd></div><div><dt>The odds</dt><dd>${(()=>{const g=ME&&ME.founder&&ME.founder.engine;return g&&g.ended>=20?`${Math.max(1,Math.round(g.listed/g.ended*100))}% <small>ever list</small>`:'Most fail'})()}</dd></div></dl>
+   <div class="in-brand"><h1>Runway</h1><p>Every founder starts somewhere. Build a company from yours.</p></div>
+   <dl class="in-stats"><div><dt>Savings</dt><dd id="in-savings">${money(start)}</dd></div><div><dt>First goal</dt><dd>${money(1e7)} <small>a year</small></dd></div><div><dt>The odds</dt><dd>${(()=>{const g=ME&&ME.founder&&ME.founder.engine;return g&&g.ended>=20?`${Math.max(1,Math.round(g.listed/g.ended*100))}% <small>ever list</small>`:'Most fail'})()}</dd></div></dl>
    <nav class="in-steps" aria-label="Setup steps">${INSTEPS.map(([k,t],i)=>`<button data-act="inStep" data-v="${i+1}" ${INSTEP===i+1?'aria-current="step"':''}><i>${i+1}</i><span><b>${k}</b><small>${t}</small></span></button>`).join('')}</nav>
   </header>
   <section class="in-step" data-s="1">
@@ -1091,6 +1103,7 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
   </section>
   <section class="in-step" data-s="3">
    <h2 class="in-h">Who are you?</h2>
+   ${originsHTML()}
    <div class="in-form">
     <div><label class="in-lbl" for="nm">Your name</label><input id="nm" type="text" maxlength="20" autocomplete="given-name" placeholder="${esc(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun')}"></div>
     <div><label class="in-lbl" for="co">Company name</label><input id="co" type="text" maxlength="24" autocomplete="off" placeholder="${esc(sc.co)}"></div>
@@ -1253,7 +1266,7 @@ function waitItems(){const out=[];if(!S||(S.phase!=='garage'&&S.phase!=='hq'))re
 function progressHTML(){const w=waitItems();if(!w.length)return '';
  /* the campus clock stops at the end of the month once today's months are used: say so, instead of timers that look stuck */
  const md=E.monthsInfo(now()),paused=S.phase==='hq'&&md.on&&!md.ok;
- return `<div class="wait"><h3>⏳ In progress <small class="muted">${w.length} waiting</small></h3>${paused?`<p class="paused">⏸ Paused: today's months are used up. Timers start again when more months unlock, in <b class="gate-t" data-at="${now()+md.inMs}">${fmtLeft(md.inMs)}</b>.</p>`:''}${w.map(x=>`<div class="wi"><div class="wh"><span>${x.icon} <b>${esc(x.name)}</b></span><span class="eta">${paused&&!x.key.startsWith('reg')?'⏸ '+esc(x.eta):esc(x.eta)}</span></div>${x.p!=null?`<div class="prog"><i style="width:${Math.round(clamp(x.p*100))}%"></i></div>`:'<div class="dots"><i></i><i></i><i></i></div>'}<div class="ws">${esc(x.stage)}</div><div class="muted wt">${esc(x.tip)}</div></div>`).join('')}</div>`}
+ return `<div class="wait"><h3>⏳ In progress <small class="muted">${w.length} waiting</small></h3>${paused?`<p class="paused">⏸ Paused: today's months are used up. Timers start again when more months unlock, in <b class="gate-t" data-at="${now()+md.inMs}">${fmtLeft(md.inMs)}</b>.</p>${waitDoHTML()}`:''}${w.map(x=>`<div class="wi"><div class="wh"><span>${x.icon} <b>${esc(x.name)}</b></span><span class="eta">${paused&&!x.key.startsWith('reg')?'⏸ '+esc(x.eta):esc(x.eta)}</span></div>${x.p!=null?`<div class="prog"><i style="width:${Math.round(clamp(x.p*100))}%"></i></div>`:'<div class="dots"><i></i><i></i><i></i></div>'}<div class="ws">${esc(x.stage)}</div><div class="muted wt">${esc(x.tip)}</div></div>`).join('')}</div>`}
 const STGSEEN={};
 function stageToasts(){waitItems().forEach(x=>{if(x.key.startsWith('hire')||x.key.startsWith('bld'))return;const k=x.key,prev=STGSEEN[k];STGSEEN[k]=x.stage;if(prev&&prev!==x.stage)toast(x.icon+' '+x.name+': '+x.stage)})}
 
@@ -1452,6 +1465,7 @@ async function myMove(inputId){const inp=$('#'+inputId),txt=(inp&&inp.value||'')
 /* ---------- actions ---------- */
 const SERVER_INFO=['unlock','goal','evout','pitchfail','dd','daily','qres','attack','city','scene','listed','raided','deck'];
 const A={
+ origin:v=>{if(!ORIGIN_KEYS.includes(v))return;ORIG=v;document.querySelectorAll('.in-origin').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.v===v)));const L=founderLvl(),el=$('#in-savings');if(el)el.textContent=money(Math.round((1e6*originFor(v,CTY).start.cash)/1e4)*1e4+(L>=2?5e5:0)+(L>=6?15e5:0))},
  idea:v=>{sel=v;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));const co=$('#co');if(co)co.placeholder=sc.co;const p=$('#pitch');if(p){p.innerHTML=LH(pitchHTML(sc));p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}},
  ctyPick:v=>{if(v===CTY)return;const nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())},
  inStep:v=>setInStep(v==='next'?INSTEP+1:v==='prev'?INSTEP-1:+v),start:()=>startGame(false),demo:()=>startGame(true),
@@ -1515,6 +1529,7 @@ const A={
  ad:v=>watchAd(v),
  landBuy:()=>{const c=LM&&LM.c,p=LM&&LM.p;LM=null;send({type:'land',k:S.cities.indexOf(c),id:p})},
  dlm:v=>answerDilemma(+v),
+ dlmGo:()=>{LM=null;renderModal();const d=document.querySelector('.dlm');if(d)d.scrollIntoView({behavior:'smooth',block:'center'})},
  forecast:()=>runForecast(),
  saveGoogle:()=>saveToGoogle(),
  gsLater:()=>{const w=LM&&LM.why;LM=null;if(w==='league')A.leagues();else renderModal()},
@@ -1524,7 +1539,7 @@ const A={
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
-async function startGame(demo){if(inflight)return;const yr=+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo,name:($('#nm').value||'').trim()||(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
+async function startGame(demo){if(inflight)return;const yr=+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo,origin:origNow(),name:($('#nm').value||'').trim()||(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
  inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){RETRY=false;setState(j.state);play(j.events);snd('ok')}}finally{inflight=false;render()}}
 
 /* ---------- mount ---------- */

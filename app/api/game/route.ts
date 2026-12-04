@@ -35,6 +35,7 @@ const NewGame = z.object({
   demo: z.boolean().default(false),
   aiOn: z.boolean().default(true),
   retry: z.boolean().default(false), // same market as the last finished company
+  origin: z.enum(['laidoff', 'quit', 'student', 'heir', 'returnee', 'serial']).default('laidoff'), // who the founder is (lib/engine/origins.ts)
 });
 
 /** Start a new company (replaces any active one). */
@@ -54,13 +55,14 @@ export async function POST(req: Request) {
   const f = await founder(user.id);
   if (cityIdx >= 6 && f.level < 3) return NextResponse.json({ error: 'reach founder level 3 to start in this city' }, { status: 400 });
   // "same market, try again": reuse the last finished company's market (climate and tailwind)
-  let climKey: string | undefined;
-  if (body.data.retry) {
+  let climKey: string | undefined, prevCo: string | undefined;
+  if (body.data.retry || body.data.origin === 'serial') {
     const { data: last } = await adminClient().from('games').select('state').eq('user_id', user.id).eq('status', 'ended').order('ended_at', { ascending: false }).limit(1).maybeSingle();
     const ls = (last as any)?.state;
-    if (ls) climKey = String(ls.climKey || `${ls.seed}|${ls.co}`).slice(0, 60);
+    if (ls && body.data.retry) climKey = String(ls.climKey || `${ls.seed}|${ls.co}`).slice(0, 60);
+    if (ls?.co) prevCo = String(ls.co).slice(0, 24); // a second-time founder's story names their first company
   }
-  let { state, events } = newGame({ ...body.data, country, lessons: f.lessons, climKey, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, pace: gamePace(), daily: process.env.GAME_DAILY !== 'off' && !body.data.demo });
+  let { state, events } = newGame({ ...body.data, country, lessons: f.lessons, climKey, prevCo, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, pace: gamePace(), daily: process.env.GAME_DAILY !== 'off' && !body.data.demo });
   const row = await createGame(user.id, state);
   const streak = await touchDaily(user.id);
   if (streak) {

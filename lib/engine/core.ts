@@ -15,6 +15,7 @@ import { MOMENTS } from './moments.ts';
 import { LATER, RARE, RELIEF } from './consequences.ts';
 import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
+import { ORIGINS, originFor } from './origins.ts';
 import { TRAITS, TRAIT_KEYS, ASKS, AWAY } from './people.ts';
 import { LOCAL } from './countries/local.ts';
 import * as FIN from './finance.ts';
@@ -101,7 +102,7 @@ const G=[
  {id:'demo',grp:'tech',title:'The big-client demo',text:'A 200-store retail chain will sign, if you build a custom feature by Friday.',c:[
   {l:'Promise it',odds:.5,win:{fx:{cash:650000,users:150,hype:5},t:'Shipped Thursday night. They signed a yearly deal.'},lose:{fx:{morale:-12,hype:-5},t:'It half worked. They said "we will revert" and never did.'}},
   {l:'Politely decline',fx:{morale:5},t:'You stay on your roadmap.'}]},
- {id:'viral',title:'Your LinkedIn post is going viral',text:'A post about getting laid off and building anyway has 20 lakh views.',c:[
+ {id:'viral',title:'Your LinkedIn post is going viral',text:'A post about {{story}} has 20 lakh views.',c:[
   {l:'Run a ₹1.5L giveaway',fx:{cash:-150000,users:550,hype:20},t:'Sign-ups spike. India loves an underdog story.'},
   {l:'Reply to every comment yourself',fx:{users:180,hype:10,morale:5},t:'Slow, personal and oddly effective.'}]},
  {id:'copycat',title:'A funded copycat from Gurugram',text:'A rival with ₹15 crore of seed money launched your features at half the price.',c:[
@@ -219,7 +220,7 @@ const H=[
   {l:'Let her decide',odds:.5,win:{fx:{morale:5},t:'She stays, for the mission.'},lose:{fx:{morale:-25,hype:-10},t:'She left. The team is rattled.'}}]},
  {title:'Funding winter',text:'Global investors have pulled back. Your board wants you to cut burn by 30%.',c:[
   {l:'Cut marketing, keep the team',fx:{hype:-15,morale:5,budgetPct:-70},t:'Growth slows, but nobody loses their job.'},
-  {l:'Lay off 10% of staff',fx:{layoff:1},t:'You know exactly how that email feels. Your money lasts longer.'}]},
+  {l:'Lay off 10% of staff',fx:{layoff:1},t:'{{layoffEmail}} Your money lasts longer.'}]},
  {title:'An IPL ad slot',text:'A broadcaster offers a 10-second slot during an IPL playoff for ₹1.5 crore.',c:[
   {l:'Buy the slot',fx:{cash:-15000000,usersPct:12,hype:30},t:'The whole country saw your logo between overs.'},
   {l:'Stick to digital ads',fx:{usersPct:2},t:'Cheaper and measurable.'}]},
@@ -236,7 +237,7 @@ const H=[
   {l:'Integrate (₹8L)',fx:{cash:-800000,usersPct:6,hype:8},t:'New customers arrive through apps you never partnered with.'},
   {l:'Not a priority',fx:{},t:'Maybe later.'}]},
  {title:'A business paper wants your story',text:'A reporter wants your founder story for the weekend edition.',c:[
-  {l:'Tell the layoff story',fx:{hype:25,usersPct:6},t:'Thousands of laid-off engineers write to you.'},
+  {l:'Tell your founder story',fx:{hype:25,usersPct:6},t:'{{tellReply}}'},
   {l:'Keep it about the product',fx:{hype:10,usersPct:3},t:'Solid coverage.'}]},
  {title:'ESOP buyback',text:'Your early employees have worked for years on paper wealth.',c:[
   {l:'Run a ₹50L buyback',fx:{cash:-5000000,morale:30},t:'Someone made a down payment on a flat. The team is fired up.'},
@@ -295,7 +296,7 @@ const QS=[
  {cty:'in',q:'"Is this for India 1, or for Bharat?"',a:[['Both: metros first, then tier-2 in local languages',16],['Only the top 1% in the metros',-4]]},
  {k:'unit',q:'"What are your unit economics?"',a:[['Show contribution margin city by city',18,'unit'],['"We will fix margins at scale"',-12]]},
  {k:'burn',q:'"How long does the money last?"',a:[['Show runway month by month, and the cuts you would make',16,'burn'],['"We will raise again before it runs out"',-10]]},
- {q:'"Why are you the founder for this?"',a:[['Tell the layoff story, and what it taught you',14],['List your old job titles',2]]}];
+ {q:'"Why are you the founder for this?"',a:[['{{pitch}}',14],['List your old job titles',2]]}];
 const QS_IPO=[
  {cty:'in',q:'SEBI asks about the losses in your DRHP.',a:[['Disclose everything, with a clear path to profit',20],['Tuck it into the risk factors',-15]]},
  {q:'Anchor investors ask about pricing.',a:[['Leave something on the table for retail investors',15],['Price at the very top of the band',0,.5,25,-20]]},
@@ -507,7 +508,7 @@ const PACE=()=>S.pace||1;
 /* Daily months: the first 6 months are free (get hooked first), then 3 game months unlock per real
    day (India time), saved up to 21 so a missed day doesn't hurt but nobody finishes in one night.
    Games without S.al (older saves, tests, simulations) are unlimited. */
-const AL={freeMi:5,day:3,max:21};
+const AL={freeMi:5,day:5,max:35};
 const alDay=now=>Math.floor(((now||0)+19800000)/864e5);
 function alRefill(now){const a=S.al;if(!a||!now)return;const d=alDay(now);if(d>a.d){a.b=Math.min(AL.max,a.b+AL.day*(d-a.d));a.d=d}}
 const alOk=()=>!S.al||(S.mi||0)<AL.freeMi||S.al.b>=1;
@@ -848,7 +849,7 @@ function weakSpots(){const e=econ(),g=mom(),rw=runwayM(),r=S.rival;const w=[];
  if(e.churn>4)w.push(['churn',e.churn]);if(netBurn()>0&&rw<12)w.push(['burn',24-rw]);if(g!=null&&g<.05)w.push(['growth',10-g*100]);
  if(e.ltvcac<3)w.push(['unit',6-e.ltvcac]);if(heads()<4)w.push(['team',4-heads()]);if(r&&r.str>.5)w.push(['comp',r.str*10]);
  return w.sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
-function pickQs(all){const out=[],ws=S.clim?weakSpots():[];for(const k of ws){const q=all.find(x=>x.k===k&&!out.includes(x));if(q&&out.length<2)out.push(q)}
+function pickQs(all){all=all.map(q=>q.a.some(a=>a[0]==='{{pitch}}')?{...q,a:q.a.map(a=>a[0]==='{{pitch}}'?[ORG().pitch,...a.slice(1)]:a)}:q);const out=[],ws=S.clim?weakSpots():[];for(const k of ws){const q=all.find(x=>x.k===k&&!out.includes(x));if(q&&out.length<2)out.push(q)}
  const rest=all.filter(x=>!out.includes(x)).sort(()=>rng()-.5);while(out.length<3&&rest.length)out.push(rest.shift());return out}
 function judge(tag){const e=econ(),g=mom()||0,rw=runwayM(),r=S.rival;
  switch(tag){case 'team':return Math.min(25,heads()*3)-4;
@@ -1208,8 +1209,8 @@ const FIRST={qcom:'A hostel in your lane ordered milk and noodles at 1 am. You d
  chips:'The first 200 packets of your grandmother\'s masala chips sold out at a college fest.',skincare:'Your sister posted an unfiltered selfie and tagged you.',
  coffee:'A cafe owner ordered 20 kg after one cup.',shoes:'A delivery rider walked 12,000 steps in your shoes without pain, and told everyone at the hub.'};
 const CHAPTERS=[
- {title:'The Pink Slip',goal:'Decide on Priya, then file your name approval at the Government Office',done:()=>!!S.flags.priya&&done('name'),
-  scene:()=>({lines:[['vikram','Thanks for joining at short notice. As part of a global restructuring, your role has been impacted.'],['vikram','HR will share the severance details. Your access ends at 9:17. I am sorry.'],['you','Six years. Gone in a fifteen-minute call.'],['amma','Come home for a few days. And there is a bank job opening I saw in the paper…'],['priya','They let me go too. That idea you kept drawing on the sprint board? I am in, if you are.'],['you',`I am going to build ${S.co}.`]]})},
+ {get title(){return ORG().ch1},goal:'Decide on Priya, then file your name approval at the Government Office',done:()=>!!S.flags.priya&&done('name'),
+  scene:()=>({lines:ORG().scene({co:S.co,sector:S.sector,city:S.city,prevCo:S.prevCo})})},
  {title:'Paper Tiger',goal:'Incorporate the company and open a current bank account',done:()=>done('incorp')&&done('bank'),
   scene:()=>({lines:[['lakshmi','So you are starting a company! First rule: paperwork before parties.'],['lakshmi','Digital signature, then name approval, then SPICe+ to incorporate. Choose a Pvt Ltd if you ever want investors.'],['lakshmi','Then a current account, your first board meeting, and INC-20A within 180 days. The Government Office has every form, and I have written notes on each one.'],['you','No parties yet. Got it, Aunty.']]})},
  {title:'The First Hundred',goal:'Reach 500 customers',done:()=>S.users>=500,
@@ -1232,13 +1233,18 @@ const CHAPTERS=[
   scene:()=>({lines:[['rohan','Now we go everywhere. Four cities, a real team. Growth fixes everything.'],[S.flags.meera&&S.flags.meera!=='none'?'meera':'amma',S.flags.meera&&S.flags.meera!=='none'?'Growth fixes everything except culture. Hire slowly, fire kindly.':'Do not forget to sleep. Companies are built by people who sleep.']],
    choices:[{l:'Go fast: hire and launch aggressively',fx:{hype:15,morale:-6},flag:{pace:'fast'},t:'Rohan is delighted. Your calendar is not.'},{l:'Go steady: profitable growth first',fx:{morale:8,hype:-5},flag:{pace:'steady'},t:'Slower headlines, healthier team.'}]})},
  {title:'Winter Is Here',goal:'Survive six months of the funding winter',done:()=>S.winterAt!=null&&S.mi>=S.winterAt+6,
-  scene:()=>({lines:[['rohan','Funding winter. Every portfolio company cuts 20% of burn this quarter. No exceptions.'],['you','I know exactly what a 9:02 am calendar invite feels like.'],['vikram','I heard about your board. For what it is worth: do it with dignity. I did not.']],
+  scene:()=>({lines:[['rohan','Funding winter. Every portfolio company cuts 20% of burn this quarter. No exceptions.'],['you',ORG().winter],...(S.origin==='laidoff'?[['vikram','I heard about your board. For what it is worth: do it with dignity. I did not.']]:[])],
    choices:[{l:'Cut founder pay and marketing first, protect jobs',fx:{morale:12,hype:-15,budgetPct:-60,salPct:-5},flag:{winter:'spared'},t:'Nobody loses their job. Growth slows to a crawl.'},
     {l:'Lay off 10% with generous severance and a personal call each',fx:{layoff:10,cashPct:-3,morale:-6},flag:{winter:'kind'},t:'It hurts. People still thank you on LinkedIn months later.'},
-    {l:'Send a 9:02 am calendar invite',fx:{layoff:10,morale:-25,hype:-10},flag:{winter:'cold'},t:'You became Vikram. The team never forgets.'}]})},
+    {l:'Send a 9:02 am calendar invite',fx:{layoff:10,morale:-25,hype:-10},flag:{winter:'cold'},t:S.origin&&S.origin!=='laidoff'?'It lands like a bomb. The team never forgets.':'You became Vikram. The team never forgets.'}]})},
  {title:'The Big Round',goal:'Close your Series C',done:()=>S.goal>=4,
-  scene:()=>({lines:[['vikram','I got laid off last month. Funny how it goes around. Are you hiring?']],
-   choices:[{l:'Bring Vikram on as an advisor',fx:{morale:4,hype:3},flag:{vikram:'hired'},t:'He is humbler now, and very good at enterprise sales.'},{l:'Politely decline',fx:{},flag:{vikram:'declined'},t:'He understands, wishes you luck, and means it.'}]})},
+  scene:()=>{const o=S.origin||'laidoff';
+   if(o==='student'||o==='returnee')return{lines:[['friend',o==='student'?'Remember when you skipped placements and I took the safe job? They just laid off my whole team. Are you hiring?':'You told me this market had changed. My company just shut its office here. Are you hiring?']],
+    choices:[{l:'Hire your friend to lead a team',fx:{morale:5},flag:{vikram:'hired'},t:'Old friends, new roles. It is strange for a week, then it works.'},{l:'Help them find a job elsewhere',fx:{morale:1},flag:{vikram:'declined'},t:'You make three calls. They land somewhere good.'}]};
+   if(o==='heir')return{lines:[['dad','The family business had a bad year. A big customer went to an online seller. Maybe your world and mine should talk.']],
+    choices:[{l:'Bring your father on as an advisor',fx:{morale:4,hype:2},flag:{vikram:'hired'},t:'He knows suppliers and bankers you never could. He also has opinions.'},{l:'Help the family business, separately',fx:{morale:2},flag:{vikram:'declined'},t:'You spend two weekends fixing their online orders. He says thank you, once.'}]};
+   return{lines:[['vikram',o==='quit'?'You turned down my offer and look at you now. The company just let me go. Are you hiring?':'I got laid off last month. Funny how it goes around. Are you hiring?']],
+    choices:[{l:'Bring Vikram on as an advisor',fx:{morale:4,hype:3},flag:{vikram:'hired'},t:'He is humbler now, and very good at enterprise sales.'},{l:'Politely decline',fx:{},flag:{vikram:'declined'},t:'He understands, wishes you luck, and means it.'}]}}},
  {title:'Ring the Bell',goal:'List on the NSE and BSE',done:()=>!!S.listed||S.end==='ipo',
   scene:()=>({lines:[['rohan','The bankers say your numbers are IPO-ready. File the DRHP when you are.'],['amma','Can I come to the bell ceremony? I will wear my best silk saree.'],['you','You are standing next to me, Amma.']]})},
  {title:'Street Smart',goal:'Beat your guidance two quarters in a row',done:()=>(S.beats||0)>=2,
@@ -1274,7 +1280,7 @@ function epilogue(){const f=S.flags||{},L=[];
  if(f.meera==='investor')L.push('Meera\'s 10% cheque turned out to be the best investment of her life.');
  else if(f.meera==='mentor')L.push('Meera calls with one line: "Told you."');
  if(f.fd)L.push(S.end==='ipo'||S.end==='acq'?'You repaid Amma\'s FD ten times over. She still says the wedding can wait.':'Amma never once mentions the FD.');
- if(f.vikram==='hired')L.push('Vikram, once your boss, now runs your enterprise sales. He still apologises for that call.');
+ if(f.vikram==='hired'){const o=S.origin||'laidoff';L.push(o==='student'||o==='returnee'?'The friend you hired when their company let them go now runs a team of their own at yours.':o==='heir'?'Your father still advises you every Sunday. The family business sells through your platform now.':o==='quit'?'Vikram, the manager who tried to keep you, now runs your enterprise sales.':'Vikram, once your boss, now runs your enterprise sales. He still apologises for that call.')}
  STORY_EPI.forEach(fn=>L.push(...fn(f,S.end)));
  return L}
 
@@ -1298,7 +1304,7 @@ function nameMap(str){if(typeof str!=='string'||!S.cast)return str;const c=S.cas
  sw('Priya Nair',c.priya);sw('Meera Iyer',c.meera);sw('Kabir Malhotra',c.kabir);sw('Rohan Bhatia',c.rohan);
  sw('Priya',c.priya.split(' ')[0]);sw('Meera',c.meera.split(' ')[0]);sw('Kabir',c.kabir.split(' ')[0]);sw('Rohan',c.rohan.split(' ')[0]);if(c.vikram)sw('Vikram',c.vikram.split(' ')[0]);sw('Lakshmi Aunty',PK?c.lakshmi:c.lakshmi+' Aunty');sw('Lakshmi',c.lakshmi);sw('Amma',c.amma);
  if(PK){const nv=INV.find(x=>x.id==='neel');if(nv)sw('Neelgiri Capital',nv.n);if(LOC())sw('Fatafat',LOC().rivals[0])}return o}
-function deepNames(v,d=0){if(d>6||v==null)return v;if(typeof v==='string')return nameMap(PK?locP(PK,v):v);if(Array.isArray(v)){for(let i=0;i<v.length;i++)v[i]=deepNames(v[i],d+1);return v}
+function deepNames(v,d=0){if(d>6||v==null)return v;if(typeof v==='string')return nameMap(PK?locP(PK,tok(v)):tok(v));if(Array.isArray(v)){for(let i=0;i<v.length;i++)v[i]=deepNames(v[i],d+1);return v}
  if(typeof v==='object'){for(const k in v)if(k!=='who'&&k!=='id')v[k]=deepNames(v[k],d+1);return v}return v}
 const nameOf=id=>{const c=S.cast;return c&&c[id]?(id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]):(CAST[id]?CAST[id].n:id)};
 /* Cameos: a face pops up with one line. Never touches the seeded rng, so outcomes stay identical. */
@@ -1854,6 +1860,12 @@ const LESSONS={cash:{n:'Watch the runway',d:'You get the low-cash warning when r
 const advisor=()=>st('cfo')?'Your CFO':st('fin')?'Your finance lead':CTRY==='in'?'Your CA':'Your accountant';
 const LESSON_FOR={broke:'cash',burnout:'rest',ousted:'board'};
 const les=k=>!!(S.les&&S.les.includes(k));
+/** Words that depend on how the founder started, filled in when an event or outcome is shown. */
+const TOKS={story:()=>ORG().story,pitch:()=>ORG().pitch,layoffEmail:()=>S.origin&&S.origin!=='laidoff'?'It is the hardest email you have sent.':'You know exactly how that email feels.',
+ tellReply:()=>S.origin==='student'?'Thousands of students write to you.':S.origin&&S.origin!=='laidoff'?'Thousands of people who want to start something write to you.':'Thousands of laid-off engineers write to you.'};
+const tok=v=>typeof v==='string'&&v.includes('{{')?v.replace(/\{\{(\w+)\}\}/g,(m,k)=>TOKS[k]?TOKS[k]():m):v;
+/** The founder's origin as it reads in this country. */
+const ORG=()=>originFor(S&&S.origin||'laidoff',CTRY);
 const macroMul=()=>S.macro&&S.mi<S.macro.until?S.macro.gm:1;
 /* Run conditions: every company starts in a funding climate (boom, normal or winter) with its own
    demand tailwind, and the climate changes every 1.5-2.5 years. Same choices, different luck. */
@@ -2145,18 +2157,20 @@ export const legalNames=()=>PK?PK.legal:{pvt:'Pvt Ltd',llp:'LLP'};
 export const countryOf=(state)=>(state&&state.country)||'in';
 export {COUNTRY_LIST,PACKS};
 function bind(state){applyPack(state.country||'in');S=state;M=S.pending||null;EV=[];QUIET=false;migrate();ensureCast()}
-function finish(now){if(!M)nextScene();if(S&&S.phase&&S.phase!=='intro')ledCheck();ensureCast();if(S.cast){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
+function finish(now){if(!M)nextScene();if(S&&S.phase&&S.phase!=='intro')ledCheck();ensureCast();if(S){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 export type GameState=any;
 export type GameEvent={t:string;[k:string]:any};
-export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string;pace?:number;daily?:boolean;lessons?:string[];climKey?:string};
+export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string;pace?:number;daily?:boolean;lessons?:string[];climKey?:string;origin?:string;prevCo?:string};
 
 /** Start a new company. */
 export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  const sc=SECTORS.find(x=>x.id===o.sector)||SECTORS[0],lvl=Math.max(1,Math.min(8,Math.floor(o.lvl||1)));applyPack(PACKS[o.country]?o.country:'in');S.country=CTRY;const city=CITIES.slice(0,lvl>=3?CITIES.length:6).includes(o.city)?o.city:CITIES[0];
  const yr=Math.min(CUR_Y,Math.max(2017,Math.floor(o.year)||CUR_Y));
  Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:yr===CUR_Y?CUR_M:0,aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.day,d:alDay(o.now)};S.climKey=str(o.climKey||'',60)||`${S.seed}|${S.co}`;
+ /* who the founder is (origins.ts): decides chapter 1, starting money and buzz, and every line that looks back */
+ S.origin=ORIGINS[o.origin]?o.origin:'laidoff';S.prevCo=str(o.prevCo||'',24);{const st=ORG().start;S.cash=Math.round(S.cash*st.cash/1000)*1000;S.hype=clamp(S.hype+st.hype);S.morale=clamp(S.morale+st.morale)}
  S.les=(o.lessons||[]).filter(k=>LESSONS[k]).slice(0,8);if(les('rest'))S.morale=clamp(S.morale+10);if(les('board'))S.boardConf=10;
  S.clim={k:climK(0),n:0,until:18+climH('gap',0)%13,tw:.7+(climH('tw')%46)/100,rv:.75+(climH('rv')%61)/100};S.infl=1;S.inflY=calNow().y;
  ledInit();if(lvl>=2)S.cash+=IN(500000,'bonus','Founder level bonus');if(lvl>=6)S.cash+=IN(1500000,'bonus','Veteran founder bonus');if(lvl>=4)S.hype=clamp(S.hype+15);
@@ -2164,7 +2178,7 @@ export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  log(`${today()}: ${S.name} starts ${S.co} (${sc.name.toLowerCase()}) in ${city} with ${money(S.cash)} in the bank.${S.runs?` Founder level ${lvl}: this is company number ${S.runs+1}.`:''}`);
  if(o.demo){Object.assign(S,{month:14,mi:13,team:1,own:60,ch:5});S.cash+=IN(3000000-S.cash,'bonus','Demo: a year of savings and an angel cheque');S.flags.priya='cofounder';S.flags.meera='investor';S.users=Math.ceil(GOALS[0].at/(sc.vpu*cityMul('arpu')))+50;S.hist=[0,mrr()];
   ERAS.forEach(e=>{if(eraIdx(e)<=13)S.eraSeen.push(e.id)});['dsc','name','incorp','bank','post','gst','se','fssai','lm'].forEach(id=>{if(rel(RG(id)))S.reg[id]={ok:1,at:1}});S.fin.cur.start=S.cash;unlockHQ();storyCheck()}
- else queueScene(CHAPTERS[0].scene(),'Chapter 1: The Pink Slip');
+ else queueScene(CHAPTERS[0].scene(),'Chapter 1: '+CHAPTERS[0].title);
  return finish(o.now)}
 
 /** Apply one player action. Server-authoritative: always call this on the server with the stored state. */

@@ -1417,3 +1417,9 @@ details.fold[open]>summary::after{content:'Hide details'}
 .tag.need{background:#ffb347;color:#2a1700}.need-why{font-size:13px;color:#ffd08a;margin:2px 0}
 .stat2 b.good{color:#3fbf8f}.stat2 small{display:block;font-size:11px}
 .paused{background:rgba(255,179,71,.12);border:1px solid rgba(255,179,71,.4);border-radius:8px;padding:6px 10px;font-size:13px;margin:6px 0}
+.in-origins{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:8px 0 16px}
+.in-origin{display:grid;gap:4px;text-align:left;padding:12px 14px;border-radius:12px;border:1px solid var(--line,#2a3038);background:rgba(255,255,255,.03);color:inherit;cursor:pointer;font:inherit}
+.in-origin b{font-size:15px}.in-origin span{font-size:13px;color:var(--mut,#8a93a0);line-height:1.4}
+.in-origin[aria-checked="true"]{border-color:var(--gold,#ffc928);background:rgba(255,201,40,.08);box-shadow:0 0 0 1px var(--gold,#ffc928) inset}
+.in-origin:focus-visible{outline:2px solid var(--gold,#ffc928);outline-offset:2px}
+.wait-do{display:grid;gap:6px;margin:8px 0}.wait-do b{font-size:13px;color:var(--mut,#8a93a0)}.wait-do .btn{justify-content:flex-start;text-align:left}

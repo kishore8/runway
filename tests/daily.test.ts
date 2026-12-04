@@ -43,7 +43,7 @@ test('day one: the first six months are free, then three more, then the day is o
   const { s, blocked } = playOn(start(), T0 + 1000);
   if (s.phase !== 'garage') return; // reached campus early; the campus test covers that path
   assert.ok(blocked, 'stops for the day');
-  assert.equal(s.mi, 5 + 3, 'months 1→6 are free, then 3 a day');
+  assert.equal(s.mi, 5 + 5, 'months 1→6 are free, then 5 a day');
   E.bindView(s);
   const info = E.monthsInfo(T0 + 1000);
   assert.equal(info.on, true);
@@ -59,11 +59,11 @@ test('the next day unlocks three more months, and unused days save up to 21', ()
   const next = playOn(s, T0 + DAY + 1000);
   if (next.s.phase !== 'garage') return;
   assert.ok(next.blocked);
-  assert.equal(next.s.mi, mi0 + 3);
+  assert.equal(next.s.mi, mi0 + 5);
   // ten days away: 30 months earned, capped at 21
   s = E.act(next.s, { type: 'next' }, T0 + 11 * DAY).state;
   E.bindView(s);
-  assert.ok(E.monthsInfo(T0 + 11 * DAY).left <= 21);
+  assert.ok(E.monthsInfo(T0 + 11 * DAY).left <= 35);
 });
 
 test('games without daily months (old saves, simulations) are unlimited', () => {
@@ -87,6 +87,6 @@ test('on campus the clock stops at the end of the month when the day is used up'
   // next day: three months, then it stops again
   t = T0 + DAY;
   for (let i = 0; i < 40; i++) { t += 30_000; s = E.advance(s, t).state; }
-  assert.equal(s.mi, mi0 + 3);
+  assert.equal(s.mi, mi0 + 5);
   assert.equal(s.al.b, 0);
 });

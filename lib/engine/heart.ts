@@ -17,8 +17,11 @@
      sold, runway), and any order in a scene adds exactly units × price to revenue.
    Text stays country neutral; names come from the cast, money from money(). */
 
+import { originFor } from './origins.ts';
+
 export function storyHeart(G) {
   const S = () => G.S();
+  const O = () => originFor(S().origin || 'laidoff', S().country);
   const fl = (k) => G.fl(k), ago = (k) => G.ago(k);
   const mi = () => S().mi || 0, goal = () => S().goal || 0;
   const live = () => (S().phase === 'garage' || S().phase === 'hq') && !S().listed;
@@ -74,11 +77,11 @@ export function storyHeart(G) {
         { l: 'Keep it to yourself and fix it alone', fx: { morale: -4 }, flag: { lowPoint: 'alone' }, t: 'You stop sleeping. The team can tell something is wrong, and guesses something worse.' }] },
     { id: 'h_night', arc: ['The worst month', 2, 3], when: () => !!fl('lowPoint') && ago('lowPoint') >= 1 && !fl('why'),
       build: () => ({ title: 'The long walk home',
-        text: `You walk instead of taking a taxi. ${yrs() > 1 ? yrs() + ' years' : 'A year'} ago you carried a cardboard box out of ${G.cname('vikram')}'s office with a pink slip in your pocket. You think about why you didn't just get another job.`,
+        text: `You walk instead of taking a taxi. ${S().origin === 'laidoff' || !S().origin ? `${yrs() > 1 ? yrs() + ' years' : 'A year'} ago you carried a cardboard box out of ${G.cname('vikram')}'s office with a pink slip in your pocket.` : O().year1.replace('A year ago', yrs() > 1 ? yrs() + ' years ago' : 'A year ago')} You think about why you didn't just take a job.`,
         lines: [['you', 'Why am I doing this?']] }),
       c: [{ l: 'For the people who believed in you', fx: { morale: 12 }, flag: { why: 'people' }, t: 'You think of every face on payroll night. You walk faster.' },
         { l: 'Because the thing you are building should exist', fx: { morale: 12 }, flag: { why: 'product' }, t: 'You think of the letters from customers. You start sketching on your phone at a traffic light.' },
-        { l: 'To prove the person who fired you wrong', fx: { morale: 9, hype: 2 }, flag: { why: 'proof' }, t: 'It is not the noblest reason. It gets you up the stairs.' }],
+        { get l() { const o = S().origin; return o === 'laidoff' || !o ? 'To prove the person who fired you wrong' : o === 'heir' ? 'To prove to your father you could do it' : o === 'student' ? 'To prove skipping that job offer was right' : o === 'serial' ? 'To prove the first failure was a lesson, not a verdict' : 'To prove everyone who doubted you wrong'; }, set l(v) { Object.defineProperty(this, 'l', { value: v, writable: true, enumerable: true, configurable: true }); }, fx: { morale: 9, hype: 2 }, flag: { why: 'proof' }, t: 'It is not the noblest reason. It gets you up the stairs.' }],
       learn: 'Most founders who survive a near-death moment say the same thing afterwards: remembering why they started was what got them through the next week.' },
     { id: 'h_help', arc: ['The worst month', 3, 3], when: () => !!fl('why') && ago('why') >= 1 && !fl('helped'),
       build: () => {
@@ -93,9 +96,9 @@ export function storyHeart(G) {
 
     /* ---------- anniversaries: then and now, in real numbers ---------- */
     { id: 'h_year1', arc: ['Anniversaries', 1, 3], when: () => live() && mi() >= 12 && !fl('anniv1'),
-      build: () => ({ title: 'One year since the pink slip',
-        text: `A year ago you had a cardboard box and a severance cheque. Today ${S().co} has ${G.fmt(S().users)} customers, ${G.fmt(people())} ${people() === 1 ? 'person' : 'people'}, and made ${G.money(G.mrr())} last month.`,
-        lines: [['partner', 'I booked the place we went the night you got fired. Same table.']] }),
+      build: () => ({ title: S().origin && S().origin !== 'laidoff' ? 'One year in' : 'One year since the pink slip',
+        text: `${S().origin && S().origin !== 'laidoff' ? O().year1 : 'A year ago you had a cardboard box and a severance cheque.'} Today ${S().co} has ${G.fmt(S().users)} customers, ${G.fmt(people())} ${people() === 1 ? 'person' : 'people'}, and made ${G.money(G.mrr())} last month.`,
+        lines: [['partner', S().origin && S().origin !== 'laidoff' ? 'I booked the place we went the night you decided to do this. Same table.' : 'I booked the place we went the night you got fired. Same table.']] }),
       c: [{ l: 'Go. No phone.', fx: { morale: 10 }, flag: { anniv1: 'dinner' }, t: 'Same table. You order the same thing. Neither of you mentions the company until dessert.' },
         { l: 'Celebrate with the team instead', fx: { morale: 8 }, flag: { anniv1: 'team' }, t: 'Cake with the logo on it, slightly wrong. Your partner comes too, and is gracious about it.' },
         { l: 'Work late. There\'s a launch on Monday.', fx: { morale: -4 }, flag: { anniv1: 'work', rel: 'missed' }, t: 'You promise to make it up. The table is given to someone else.' }] },

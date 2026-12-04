@@ -30,7 +30,7 @@ export const G_MORE = [
   {id:'x_poach',title:'A rival poaches your intern',text:'Your star intern got an offer from a funded rival at twice the stipend.',c:[
    {l:'Match it and offer a full-time role',fx:{cash:-60000,morale:6},t:'She stays, and tells her college friends about you.'},
    {l:'Wish her well',fx:{morale:-3},t:'She leaves with a good recommendation from you. You might hire her back one day.'}]},
-  {id:'x_linkedin',title:'Your LinkedIn post blew up',text:'You wrote honestly about getting laid off and starting up. It has 2 lakh views, and your inbox is full.',c:[
+  {id:'x_linkedin',title:'Your LinkedIn post blew up',text:'You wrote honestly about why you started up and what it has cost you. It has 2 lakh views, and your inbox is full.',c:[
    {l:'Post every week about the journey',fx:{hype:12,users:300,morale:-3},t:'"Building in public" works. It also eats your Sunday evenings.'},
    {l:'Use it once to hire, then go quiet',fx:{hype:5,team:1,cash:-60000},t:'You hire a strong engineer from the comments.'}]},
   {id:'x_govtender',title:'A government tender',text:'A state department posts a tender that fits your product. Startups get relaxed rules on prior experience and turnover, but payment can take 6–9 months.',c:[

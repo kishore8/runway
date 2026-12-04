@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { originFor } from './origins.ts';
 /*
  * Moments: small human scenes that fire at real turning points (first customer money,
  * first payday, a cash scare...). They are the emotional heartbeat of building a company.
@@ -21,5 +22,5 @@ export const MOMENTS = [
   {id:'lowmorale',title:'The quiet office',when:(S,r)=>S.morale<30,
    lines:S=>[['priya','The team is tired. Nobody says it, but you can hear it in the standups.'],['you','I keep asking for one more push.'],['priya','Give them a real day off and tell them the truth about where we stand. People can handle bad news. They cannot handle silence.']]},
   {id:'oneyear',title:'One year',when:(S,r)=>S.fin.months.length>=12,
-   lines:S=>[['amma','A year ago you called me from the car park and said you were laid off.'],['you','I did not know what to do.'],['amma','You did the hardest part. You started. Come home on Sunday, I am making what you like.']]},
+   lines:S=>[['amma',originFor(S.origin||'laidoff',S.country).mom],['you','I did not know what to do.'],['amma','You did the hardest part. You started. Come home on Sunday, I am making what you like.']]},
 ];
