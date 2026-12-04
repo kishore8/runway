@@ -124,3 +124,16 @@ body.stage .shell.ph-intro #below{background:rgba(18,23,29,.97);border:1px solid
 @media(prefers-reduced-motion:reduce){.lp-board tr{animation:none}}
 @media(max-width:560px){.lp-board table{font-size:15px}.lp-board .hide-sm{display:none}}
 .msg>p:first-of-type{white-space:pre-line}
+
+/* ---- compact stage HUD: one slim title card and one row of small pills, on every screen size ---- */
+body.stage .sh{max-width:min(420px,calc(100% - 24px));padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+body.stage .sh h2{font:600 22px/1.05 var(--fd);margin:0;flex:1 1 auto}
+body.stage .sh>.muted{flex-basis:100%;order:3;font-size:13px}
+body.stage .sh .btn.sm{min-height:30px;padding:4px 10px;font-size:13px;order:2}
+body.stage .hud{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;pointer-events:auto;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+body.stage .hud::-webkit-scrollbar{display:none}
+body.stage .hud .pill,body.stage .hud .cbadge{flex:0 0 auto;font:600 13px/1.2 var(--fb);padding:6px 10px;border-radius:var(--r1);white-space:nowrap;min-height:0}
+body.stage .hud .pill b,body.stage .hud .pill .gate-t{font:600 13px/1.2 var(--fm);font-size:inherit}
+body.stage .hud .cbadge span{display:none}
+body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow:ellipsis}
+@media(max-width:640px){body.stage .sh{padding:8px 12px}body.stage .sh h2{font-size:19px}body.stage .sh>.muted{display:none}body.stage .hud .pill,body.stage .hud .cbadge{font-size:12px;padding:5px 8px}body.stage .hud .pill.chp{max-width:70vw}}
