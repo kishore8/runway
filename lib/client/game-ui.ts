@@ -759,7 +759,7 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
  /* right: a fixed set of main buttons, then everything else in a More menu */
  const B1=(act,ic,label,extra='',cls='alt')=>`<button class="btn ${cls} sm" data-act="${act}" title="${label}">${svgI(ic)}<span class="bl">${label}</span>${extra}</button>`;
  let main='',more='';
- if(ph==='garage'||ph==='hq'){const d=dueList().length;{const nf=featNew().length;main+=B1('featGuide','🧭','Guide',nf?`<span class="bn">${nf}</span>`:'')}if(S.clim){const u=inboxUnread();main+=B1('inbox','📬','Inbox',u?`<span class="bn">${u}</span>`:'',u?'':'alt')}if(S.clim&&ph==='hq'){const oi=E.opsInfo(),n=oi?oi.open.length:0;main+=B1('ops','⚙️','Operations',n?`<span class="bn">${n}</span>`:'',n||(oi&&oi.health<60)?'':'alt')}main+=B1('playbook','📘','Playbook',d?`<span class="bn">${d}</span>`:'',d?'':'alt')+B1('fin','📊','Finances');featToast()}
+ if(ph==='garage'||ph==='hq'){const d=dueList().length;{const nf=featNew().length;main+=B1('featGuide','🧭','Guide',nf?`<span class="bn">${nf}</span>`:'')}if(S.clim){const u=inboxUnread();main+=B1('inbox','📬','Inbox',u?`<span class="bn">${u}</span>`:'',u?'':'alt')}{const di=E.deptInfo(),n=di?di.list.filter(d=>d.h<45).length:0;main+=B1('depts','⚙️','Company',n?`<span class="bn">${n}</span>`:'',n?'':'alt')}main+=B1('playbook','📘','Playbook',d?`<span class="bn">${d}</span>`:'',d?'':'alt')+B1('fin','📊','Finances');featToast()}
  if(ME&&ph!=='intro'){const cl=(ME.missions||[]).filter(m=>m.done&&!m.claimed).length;
   if(ph==='hq')main+=B1('group','🏢','Group',(S.divs||[]).length?`<span class="bn">${S.divs.length+1}</span>`:'')+B1('empire','🌍','Empire');
   main+=B1('missions','🎯','Missions',cl?`<span class="bn">${cl}</span>`:'',cl?'':'alt')}
@@ -1302,6 +1302,19 @@ function restartHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.f
  <div class="ladder" aria-label="Funding stages reached">${STAGES.map((n,i)=>`<span class="${i<reach?'hit':''} ${i<best&&i>=reach?'best':''}">${n}</span>`).join('')}</div>
  <p class="muted ladder-note">This run: ${reach?STAGES[reach-1]:'no round raised'}. Your best ever: ${best?STAGES[best-1]:'none yet'}.${eng&&eng.ended>=20?` Only ${Math.round(eng.listed/eng.ended*100)}% of ${fmt(eng.ended)} companies on Runway ever listed, and ${Math.round(eng.acquired/eng.ended*100)}% were acquired. Beat the engine.`:' Most companies never make it to IPO. Beat the engine.'}</p>`}
 /* Operations: the number your ops lead would watch, what is stretching you, and today's problem. */
+/* The company, department by department: who runs it, how it is doing, and the one thing that would help. */
+function deptsHTML(){const di=E.deptInfo();if(!di)return '<h2>Your company</h2><button class="btn alt" data-act="close">Close</button>';
+ const col=h=>h>=70?'good':h>=45?'mid':'bad',lab=h=>h>=70?'Healthy':h>=45?'Watch':'Needs you';
+ const fixL=d=>{const f=d.fix;if(!f||(!di.hq&&f[0]!=='open'))return '';if(f[0]==='hire'){const full=heads()+S.pend.length>=seats();return `<button class="btn sm ${d.h<45?'':'alt'}" data-act="deptFix" data-v="hire:${f[1]}" ${full||S.cash<hireCost(f[1])?'disabled':''} title="${full?'No free desks: upgrade your HQ':''}">Hire a ${esc(rn(f[1]).toLowerCase())}</button>`}
+  if(f[0]==='build')return `<button class="btn sm ${d.h<45?'':'alt'}" data-act="deptFix" data-v="build:${f[1]}">Build: ${esc(bname(f[1]))}</button>`;
+  return `<button class="btn sm alt" data-act="deptFix" data-v="open:${f[1]}">Open ${({fin:'Finances',ops:'Operations',playbook:'Playbook',team:'Team'})[f[1]]||''}</button>`};
+ return `<h2>Your company</h2><p class="muted">${di.hq?'Every department, who runs it, and what it needs from you.':'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
+ <div class="depts">${di.list.map(d=>`<section class="dept ${col(d.h)}"><header><b>${esc(d.n)}</b><span class="dh">${lab(d.h)}</span></header>
+  <p class="muted dw">${esc(d.what)}</p>
+  <div class="dm"><span>${esc(d.metric)}</span><b>${esc(String(d.value))}</b></div><div class="meter"><i style="width:${d.h}%"></i></div>
+  <p class="dn">${esc(d.note)}</p>
+  <p class="muted dt">${di.hq?`${d.head?`Led by ${esc(d.head)}`:'No one leads this yet: you cover it'}${d.team?` · ${d.team} ${d.team===1?'person':'people'}`:''}${d.blds.length?` · ${d.built} of: ${d.blds.map(t=>esc(bname(t))).join(', ')}`:''}`:'You'}</p>
+  ${fixL(d)}</section>`).join('')}</div><div class="row"><button class="btn alt" data-act="close">Close</button></div>`}
 function opsHTML(){const o=E.opsInfo();if(!o)return '<h2>Operations</h2><p class="muted">Operations opens on your campus.</p><button class="btn alt" data-act="close">Close</button>';
  const hc=o.health>=75?'good':o.health>=55?'':'red',msg=m=>{const left=m.exp!=null?m.exp-(S.mi||0):null;return `<div class="msg ${m.res?'':'open'}"><div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(dstr(m.mi))}</span></div><p>${esc(m.text||'')}</p>${!m.res?`<div class="choices">${m.c.map((c,i)=>`<button class="btn ${i?'alt':''} sm" data-act="msg" data-v="${m.id}|${i}">${esc(c.l)}${c.odds?`<small>Risky: about ${Math.round(c.odds*100)}% it works</small>`:''}</button>`).join('')}</div><p class="muted msg-exp">${left!=null&&left<=0?'Needs a decision this month':'Needs a decision soon'}. If nobody decides: "${esc(m.c[m.c.length-1].l)}".</p>`:`<p class="msg-res">${m.pick?`<b>${/^Your ops lead/.test(m.res)?'Handled':'You chose'}:</b> ${esc(m.pick)}. `:''}${esc(m.res)}</p>`}</div>`};
  return `<h2>Operations</h2><div class="stat2"><div><span class="muted">Health</span><b class="${hc}">${o.health} / 100</b></div><div><span class="muted">${esc(o.metric)}</span><b>${esc(o.value)}</b><small class="muted">Good is ${esc(o.good)}</small></div><div><span class="muted">Capacity used</span><b class="${o.load>85?'red':''}">${o.load}%</b></div><div><span class="muted">Work per person</span><b class="${o.stretch>1.2?'red':''}">${o.stretch}×</b></div></div>
@@ -1379,7 +1392,7 @@ function waitItems(){const out=[];if(!S||(S.phase!=='garage'&&S.phase!=='hq'))re
 function progressHTML(){const w=waitItems();if(!w.length)return '';
  /* the campus clock stops at the end of the month once today's months are used: say so, instead of timers that look stuck */
  const md=E.monthsInfo(now()),paused=S.phase==='hq'&&md.on&&!md.ok;
- return `<div class="wait"><h3>⏳ In progress <small class="muted">${w.length} waiting</small></h3>${paused?`<p class="paused">⏸ Paused: today's months are used up. Timers start again when more months unlock, in <b class="gate-t" data-at="${now()+md.inMs}">${fmtLeft(md.inMs)}</b>.</p>${waitDoHTML()}`:''}${w.map(x=>`<div class="wi"><div class="wh"><span>${x.icon} <b>${esc(x.name)}</b></span><span class="eta">${paused&&!x.key.startsWith('reg')?'⏸ '+esc(x.eta):esc(x.eta)}</span></div>${x.p!=null?`<div class="prog"><i style="width:${Math.round(clamp(x.p*100))}%"></i></div>`:'<div class="dots"><i></i><i></i><i></i></div>'}<div class="ws">${esc(x.stage)}</div><div class="muted wt">${esc(x.tip)}</div></div>`).join('')}</div>`}
+ return `<div class="wait"><h3>⏳ Building and hiring <small class="muted">${w.length} on the way</small></h3>${paused?`<p class="paused">You have played today's months, so these wait too. They carry on when tomorrow's months unlock, in <b class="gate-t" data-at="${now()+md.inMs}">${fmtLeft(md.inMs)}</b>.</p>${waitDoHTML()}`:''}${w.map(x=>`<div class="wi"><div class="wh"><span>${x.icon} <b>${esc(x.name)}</b></span><span class="eta">${paused&&!x.key.startsWith('reg')?'⏸ '+esc(x.eta):esc(x.eta)}</span></div>${x.p!=null?`<div class="prog"><i style="width:${Math.round(clamp(x.p*100))}%"></i></div>`:'<div class="dots"><i></i><i></i><i></i></div>'}<div class="ws">${esc(x.stage)}</div><div class="muted wt">${esc(x.tip)}</div></div>`).join('')}</div>`}
 const STGSEEN={};
 function stageToasts(){waitItems().forEach(x=>{if(x.key.startsWith('hire')||x.key.startsWith('bld'))return;const k=x.key,prev=STGSEEN[k];STGSEEN[k]=x.stage;if(prev&&prev!==x.stage)toast(x.icon+' '+x.name+': '+x.stage)})}
 
@@ -1452,6 +1465,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
  else if(M.k==='ask')h=askHTML();
  else if(M.k==='inbox')h=inboxHTML();
  else if(M.k==='ops')h=opsHTML();
+ else if(M.k==='depts')h=deptsHTML();
  else if(M.k==='guestSave')h=guestSaveHTML(M.why);
  else if(M.k==='cityp'){const pc=S.phase==='hq'?vcity():S.city;h=`<h2>${esc(pc)} profile</h2>${cityInfoHTML(pc)}<p class="muted">Simplified game multipliers based on each city's general reputation, not measured data.${pc!==S.city?' Your costs and customer spend follow your HQ city.':''}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='daily')h=`<h2>Daily stand-up</h2><p style="font-size:17px">Day ${M.n} streak. Ten minutes, everyone aligned on today's priorities: <b>morale +${M.mo||5}</b> and <b>hype +${M.hy||5}</b>.</p><p class="muted">Teams that meet every day stay sharper. Come back tomorrow to keep the streak; the boost grows for a week.</p><button class="btn" data-act="close">Let's go</button>`;
@@ -1646,7 +1660,8 @@ const A={
  forecast:()=>runForecast(),
  saveGoogle:()=>saveToGoogle(),
  gsLater:()=>{const w=LM&&LM.why;LM=null;if(w==='league')A.leagues();else renderModal()},
- ops:()=>{LM={k:'ops'};renderModal()},
+ ops:()=>{LM={k:'ops'};renderModal()},depts:()=>{LM={k:'depts'};renderModal()},
+ deptFix:v=>{const[k,x]=String(v).split(':');if(k==='hire')return A.hire1(x);if(k==='build')return A.coach('build');if(A[x])return A[x]()},
  inbox:()=>{LM={k:'inbox'};renderModal();if((S.inbox||[]).some(m=>!m.c&&!m.read))send({type:'inboxRead'})},
  msg:v=>{const [id,i]=String(v).split('|');send({type:'msg',id,i:+i})},
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},

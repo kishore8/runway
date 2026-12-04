@@ -586,7 +586,7 @@ function apStep(){if(!(S.ap>0))return;if(S.cash>0){const p=Math.min(S.ap,Math.ro
   if(!S.ultAt){S.ultAt=S.mi;S.ultOpen=1;S.pendingEv={title:'Creditors want their money',text:`You owe ${money(S.ap)} in unpaid salaries and supplier bills. Two suppliers have stopped deliveries and staff are talking to lawyers. You have about two months to fix this before creditors take the company to court.`,c:[
    {l:'Emergency bridge from your investors (give up 15%)',fx:{fund:Math.round(S.ap*1.3),own:-15,morale:5},set:'ultDone',t:'They wire the money, at a painful price. The overdue bills get paid at month end.'},
    {l:'Cut deep: lay off 30% and stop all marketing',fx:{layoff:30,budgetPct:-100,morale:-8},set:'ultDone',t:'Costs fall hard. It hurts, but the company might survive.'}]};log(`Creditors have given you an ultimatum: you owe ${money(S.ap)}.`,'bad')}
-  else if(!S.ultOpen&&S.mi>=S.ultAt+2){S.insolv=1;log(`Insolvent: you still owe ${money(S.ap)} and can't pay. Creditors are taking the company to court.`,'bad')}}
+  else if(S.mi>=S.ultAt+(S.ultOpen?3:2)){S.ultOpen=0;S.insolv=1;log(`Insolvent: you still owe ${money(S.ap)} and can't pay. Creditors are taking the company to court.`,'bad')}}
  else log(`You still owe ${money(S.ap)} in overdue salaries and bills (month ${S.apM}). Suppliers are slowing down and staff are anxious. Raise money or cut costs now.`,'bad')}
 function rivalStep(){if(S.phase!=='hq')return;if(!S.rival)S.rival={...rivalS(),n:RIV()};rivalBrain();const r=S.rival,h=S.hist||[],g=h.length>1&&h[h.length-2]>0?h[h.length-1]/h[h.length-2]-1:0,pe=lev().price*(1-lev().disc/100);
  const mv=MK.rivalMonth(r,pe,g,mVal(),rng());S.rival={...r,...mv.rival};const n=r.n,np=S.rival;
@@ -2069,7 +2069,7 @@ function endlessMonth(){S.peakTeam=Math.max(S.peakTeam||0,heads()+(S.team||0));a
 function endlessChoice(c){const sz=c.sz||Math.max(200000,Math.round(arr()*.04));
  if(c.x==='seat')S.boardSeats=(S.boardSeats||0)+1;else if(c.x==='lose')S.boardSeats=(S.boardSeats||0)+2;else if(c.x==='plan'){S.cash=SETC(Math.max(0,S.cash-Math.round(S.cash*.08)),'legal','Succession planning (lawyers, trusts)')}
  else if(c.x==='save')S.cash+=IN(sz,'event',WHY||'Savings decision');else if(c.x==='spend')S.cash=SETC(Math.max(0,S.cash-sz),'event',WHY||'Spending decision');else if(c.x==='topup')S.cash+=IN(sz*4,'fund',WHY||'Founder top-up');
- else if(c.x==='loan'){(S.loans=S.loans||[]).push({k:'Expansion loan',emi:Math.round(sz*3/24),share:0,left:24});S.cash+=IN(sz*3,'loan','Expansion loan received');if(S.fin&&S.fin.cur)S.fin.cur.raised+=sz*3}
+ else if(c.x==='loan'){(S.loans=S.loans||[]).push({k:'debt',emi:Math.round(sz*3/24),share:0,left:Math.round(sz*3/24)*24});S.cash+=IN(sz*3,'loan','Expansion loan received');if(S.fin&&S.fin.cur)S.fin.cur.raised+=sz*3}
  else if(c.x==='later')S.succAsk=0,S.succAt=S.mi+36;else if(c.x==='succ'){S.endSucc=1}}
 function empireInfo(state){const sv=S;S=state;try{const listed=!!S.listed;return{
  unlocked:unlockedEmpire(),value:empireValue(),coValue:coValue(),pcash:S.pcash||0,age:founderAge(),gen:S.gen||1,gens:S.gens||[],name:S.name,
@@ -2127,7 +2127,7 @@ function advanceNow(now,mode){alRefill(now);if(mode!=='predict'){awayCheck(now);
  const offline=el>90&&mode!=='predict';let dt=offline?Math.min(el,600):Math.min(el,90)*(S.speed||1);const m=mode==='predict'?'predict':offline?'offline':'live';
  const c0=S.cash;while(dt>0){const d=Math.min(1,dt);tick(d,m);dt-=d;if(S.phase!=='hq')break}S.ts=now;
  if(offline&&el>=60){const dc=Math.round(S.cash-c0);log(`While you were away (${Math.round(el/60)} min): ${dc>=0?'+':''}${money(dc)}.`,'good');emit({t:'away',mins:Math.round(el/60),cash:dc})}}
-function migrate(){if(S.gv===3)return;
+function migrate(){if(S.loans)for(const l of S.loans)if(l.k==='Expansion loan'){l.k='debt';l.left=Math.round((l.emi||0)*(l.left||0))}if(S.gv===3)return;
  if(!(S.gv>=2)){(S.b||[]).forEach(b=>{const r=Math.floor(b.i/6),c=b.i%6;b.i=(r+2)*10+c+2});S.land=S.land||{};S.style=S.style||{risk:0,safe:0};S.stats=S.stats||{};
   if(S.phase==='hq'||S.phase==='over')(S.cities||[]).slice(1).forEach((c,j)=>{S.land[c]=S.land[c]||[];if(!S.b.some(b=>b.t==='hq'&&Math.floor(b.i/100)===j+1))S.b.push({t:'hq',lvl:1,i:(j+1)*100+44,s:0,up:0})});S.gv=2}
  /* v3: the campus grew from 10x10 to 14x14; the old grid sits in the middle. */
@@ -2374,6 +2374,25 @@ export function forecast(state:any,o:{months?:number,runs?:number,plans?:boolean
 export function opsInfo(){if(!S||!S.clim||S.phase!=='hq')return null;const o=opsCfg(),N=opsNow();
  return{health:N.h,metric:o.metric,value:o.fmt(N.h),good:o.good,load:Math.round(N.load*100),stretch:Math.round(N.stretch*10)/10,season:N.se>1.05?seasonNow().name:'',lead:st('ops')>0,crew:o.crew,debt:S.opsDebt||0,churnCost:Math.round((opsChurn()-1)*100),
   open:(S.inbox||[]).filter(m=>m.ops&&!m.res),recent:(S.inbox||[]).filter(m=>m.ops&&m.res).slice(0,5)}}
+/** Every department of the company at a glance: who leads it, how many people and buildings it has,
+    one number its head would watch, how healthy it is (0-100), what is wrong right now and the one
+    thing that would help. Before the campus, you are every department. */
+export function deptInfo(){if(!S||S.phase==='intro')return null;const hq=S.phase==='hq',out=[],T=x=>{try{return x()}catch(e){return null}};
+ const head=roles=>{const p=(S.ppl||[]).find(x=>roles.includes(x.role));return p?p.n:roles.some(r=>st(r)>0)?rn(roles.find(r=>st(r)>0)):''};
+ const add=(k,n,what,roles,blds,h,metric,value,note,fix)=>out.push({k,n,what,roles,blds:hq?blds.filter(t=>B[t]):[],team:roles.reduce((a,r)=>a+(hq?st(r):0),0),built:hq?blds.reduce((a,t)=>a+count(t),0):0,head:hq?head(roles):'',h:Math.max(0,Math.min(100,Math.round(h??50))),metric,value,note,fix});
+ const q=T(()=>mQual())||1,full=T(()=>S.users/cap())||0,g=T(()=>mom()),ec=hq?T(()=>econ()):null,ltv=ec&&ec.ltvcac||0,cov=hq?T(()=>supCov()):null,rw=T(()=>runwayM())??99,due=T(()=>dueList().length)||0,oi=T(()=>opsInfo());
+ add('prod',ARCH()==='food'?'Kitchen and product':ARCH()==='hardware'?'Engineering and manufacturing':'Product and engineering','Builds what customers use and keeps it working.',['eng','pm','des','sec'],['lab','ai','farm'],full>.9?30:q*72,'Product quality',`${Math.round(q*100)}`,
+  full>.9?`Nearly full: ${Math.round(full*100)}% of capacity used.`:q<1?'Customers are asking for things you have not built yet.':'The product is keeping up with customers.',full>.9?['build','farm']:q<1?['hire','eng']:['build','lab']);
+ add('sales','Sales','Turns interest into paying customers.',['rep'],['sales'],g==null?50:50+g*400,'Revenue growth last month',g==null?'–':`${g>=0?'+':''}${Math.round(g*1000)/10}%`,
+  g==null?'Too early to tell.':g<.01?'Revenue is flat. More people closing deals would help.':'Revenue is growing.',['hire','rep']);
+ add('mkt','Marketing','Brings in new customers and keeps the brand known.',['mkt','des'],['mkt','studio'],hq?(ltv?ltv*25:40):S.hype,hq?'Customer value vs cost to win':'Buzz',hq?(ltv?`${Math.round(ltv*10)/10}×`:'–'):`${Math.round(S.hype)}`,
+  hq?(ltv&&ltv<1.5?'Customers cost more to win than they are worth. Spend less, or raise prices.':ltv>3?'Every customer is worth well over what it costs to win them.':'Marketing pays for itself, just.'):(S.hype<30?'Hardly anyone has heard of you yet.':'People are talking about you.'),hq?['open','fin']:null);
+ if(oi)add('ops','Operations','Delivers what you promised, every day.',['ops'],['wh','hub'],oi.health,oi.metric,oi.value,oi.open.length?`${oi.open.length} problem${oi.open.length===1?'':'s'} waiting for you today.`:`Normal is ${oi.good}.`,['open','ops']);
+ if(hq)add('sup','Customer support','Answers customers and stops them leaving.',['sup'],['hub'],(cov??1)*100,'Customers covered',`${Math.round((cov??1)*100)}%`,(cov??1)<.7?'Too few people answering customers. Some are leaving because of it.':'Customers get answers quickly.',['hire','sup']);
+ add('fin','Finance','Keeps the money, the books and the next round in order.',['cfo','fin'],[],rw>=99?100:rw*7,'Runway',rw>=99?'Profitable':`${Math.round(rw)} months`,rw<6?'Cash runs out soon. See the options in Finances.':rw>=99?'You earn more than you spend.':'Enough cash for now.',['open','fin']);
+ add('legal','Legal and compliance','Registrations, tax filings, contracts and protection from rivals.',['law'],['shield'],100-due*18,'Filings due',`${due}`,due?`${due} filing${due===1?'':'s'} due. Missing them brings fines.`:'Everything is filed.',['open','playbook']);
+ add('people','People','Hiring, morale and keeping the team together.',['hr'],['cafe','gym','acad'],S.morale,'Team morale',`${Math.round(S.morale)}`,S.morale<40?'The team is worn out. Rest, or hire help.':'The team is in good spirits.',hq?['open','team']:null);
+ return{hq,list:out}}
 /** Who your customers are, for the UI. */
 export function customerGroups(){if(!S||!S.clim||S.phase!=='hq')return null;const m=segMix(),pe=lev().price*(1-lev().disc/100),r=S.rival;
  return{mix:m,churnMul:segChurn(),notes:{budget:r&&r.price<pe-.05?`They are leaving for ${r.n}, which is cheaper.`:'They stay while you are the cheapest good option.',main:'They compare price and quality.',premium:mQual()>=1?'Your quality keeps them.':'Quality is slipping, and they notice first.',business:supCov()>=.8?'Contracts and good support keep them for years.':'They need more support than you give them.'}}}
