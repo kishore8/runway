@@ -43,8 +43,7 @@ a{color:var(--acc2)}
 .chip.res{border-left:0;padding:2px 6px;gap:7px}
 .res small{font:600 11px var(--fb);color:var(--mut)}
 .res .ic{color:var(--mut)}
-.res .v,.chip .v{position:relative;font:600 19px/1 var(--fm);color:#f4f2e8;background:var(--flap);border:1px solid #232a31;border-radius:3px;padding:4px 7px 3px;box-shadow:inset 0 -1px 0 rgba(0,0,0,.5)}
-.res .v::after,.chip .v::after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.55);pointer-events:none}
+.res .v,.chip .v{position:relative;font:600 19px/1 var(--fm);color:#f4f2e8;background:linear-gradient(180deg,#1b2128 50%,#12171c 50%);border:1px solid #232a31;border-radius:3px;padding:4px 7px 3px;box-shadow:inset 0 -1px 0 rgba(0,0,0,.5)}
 .chip.up .v{color:var(--up)}.chip.down .v{color:var(--dn)}
 .up{color:var(--up)}.down,.neg{color:var(--dn)}
 .meter{height:5px;border-radius:3px;background:#262e36}.meter i{background:var(--acc);border-radius:3px}.meter.low i{background:var(--dn)}
@@ -114,9 +113,8 @@ body.stage .shell.ph-intro #below{background:rgba(18,23,29,.97);border:1px solid
 .lp-board-h small{font:500 13px var(--fb);color:var(--mut);letter-spacing:0}
 .lp-board table{width:100%;border-collapse:separate;border-spacing:0 6px;font:600 18px/1 var(--fd);color:#f4f2e8}
 .lp-board th{font:600 11px var(--fb);color:var(--mut);text-align:left;padding:0 8px 2px}
-.lp-board td{background:var(--flap);padding:9px 8px 8px;position:relative;white-space:nowrap}
+.lp-board td{background:linear-gradient(180deg,#1b2128 50%,#12171c 50%);padding:9px 8px 8px;position:relative;white-space:nowrap}
 .lp-board td:first-child{border-radius:4px 0 0 4px}.lp-board td:last-child{border-radius:0 4px 4px 0}
-.lp-board td::after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.6)}
 .lp-board td.st{color:var(--acc)}
 .lp-board td.st.gone{color:var(--dn)}
 .lp-board td.st.on{color:var(--up)}
