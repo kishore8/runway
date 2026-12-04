@@ -22,6 +22,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
   let now = 1_800_000_000_000;
   let { state } = E.newGame({ name: 'Bot', co: 'BotCo', city, sector, year, seed, now, country, origin: opts.origin } as any);
   const log: string[] = [];
+  let long = false;
   let errors = 0, steps = 0, lastSig = '', same = 0, stuckAt = '';
   const ms: Record<string, number> = {};
   const report = opts.report || (() => {});
@@ -67,7 +68,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if ((E as any).grantDaily) state = (E as any).grantDaily(state, 1 + (guard / 180) % 7, now).state;
       if (opts.client) state = JSON.parse(JSON.stringify(state));
     }
-    if ((state.mi || 0) > 150) break; // twelve years in: enough for any check, and keeps test runs bounded
+    if ((state.mi || 0) > 150) { long = true; break; } // twelve years in: enough for any check, and keeps test runs bounded
     E.bindView(state);
     if (opts.onStep) opts.onStep(state);
     const p = state.pending;
@@ -167,7 +168,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       continue;
     }
   }
-  const end = state.phase === 'over' ? state.end : stuckAt ? 'STUCK' : 'timeout';
+  const end = state.phase === 'over' ? state.end : stuckAt ? 'STUCK' : long ? 'long' : 'timeout';
   if (end === "timeout") console.log("TIMEOUT", seed, state.phase, "goal", state.goal, "fr", JSON.stringify(state.fr ? { inv: state.fr.inv.map((x: any) => x.st), sh: state.fr.sheets.length, dd: !!state.fr.dd } : null), "cash", Math.round(state.cash), "mrr", E.mrr(), "pend", state.pending?.k, "listed", state.listed, "qn", state.qn, "clock", Math.round(state.clock), "pcd", state.pcd);
   return { state, seed, style, sector, city, year, end, months: state.month, gameMonths: state.mi, goal: state.goal, ch: state.ch, listed: !!state.listed, qn: state.qn || 0, ms, errors, log, stuckAt, steps };
 }

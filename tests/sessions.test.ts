@@ -41,7 +41,8 @@ test('full games through the browser path, across countries and business types',
     const st: any = r.state;
     const bad = badNumbers(st);
     if (bad.length) report('not a number', bad.join(', '));
-    if (r.end === 'STUCK' || r.end === 'timeout') report('stuck', r.stuckAt || r.end);
+    // 'long' is a company still going after twelve game years; a timeout while working towards the IPO is the same thing
+    if (r.end === 'STUCK' || (r.end === 'timeout' && !(r.goal >= 4))) report('stuck', r.stuckAt || r.end);
     for (const m of st.fin?.months || []) {
       if (m.start == null || lastMonths.has(m.m)) continue;
       lastMonths.add(m.m);

@@ -50,7 +50,7 @@ for (const country of COUNTRIES) {
       });
     } catch (e: any) { problems.push(`${tag}: CRASH ${e.message} ${(e.stack || '').split('\n')[1] || ''}`); continue; }
     if (r.end === 'STUCK' || (r.end === 'timeout' && !(r.goal >= 4))) problems.push(`${tag}: never ended (${r.end}) ${r.stuckAt || ''}`);
-    if (r.end === 'timeout' && r.goal >= 4) notes.push(`${tag}: still running after ${r.gameMonths} months, waiting to qualify for the IPO`);
+    if (r.end === 'long' || (r.end === 'timeout' && r.goal >= 4)) notes.push(`${tag}: still running after ${r.gameMonths} months, waiting to qualify for the IPO`);
     if (r.errors) problems.push(`${tag}: ${r.errors} action errors: ${r.log.join(' | ')}`);
     if (style === 'diligent' && ['broke', 'burnout'].includes(r.end) && r.months <= 4) problems.push(`${tag}: a careful player lost the company in ${r.months} months`);
     results.push({ country, style, end: r.end, months: r.gameMonths });
