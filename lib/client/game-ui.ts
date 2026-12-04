@@ -13,6 +13,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import * as E from '@/lib/engine/core';
 import { ORIGIN_KEYS, originFor } from '@/lib/engine/origins';
 import { initAds, adsOn, rewarded, interstitial } from '@/lib/client/ads';
@@ -514,7 +515,10 @@ function init3D(el){
   W.clouds=[];const cm=new T.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:.92});for(let k=0;k<9;k++){const c=new T.Group();for(let j=0;j<4;j++)c.add(meshAt(new T.IcosahedronGeometry(2+j%2,1),cm,j*2.6-4,(j%2)*.6,(j%3)*.8,false));c.scale.set(1,.45,.7);c.position.set(-90+k*22,34+(k%3)*5,-60+(k*29)%120);sc.add(c);W.clouds.push(c)}
   Object.keys(LANDS).forEach(k=>{const g=mkLand(k);sc.add(g);W.lands[k]=g});
   W.home=mkHome();sc.add(W.home);
-  if(!LOWQ&&!RM){try{const rt=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4});const cp=new EffectComposer(r,rt);cp.addPass(new RenderPass(sc,W.cam));W.bloom=new UnrealBloomPass(new T.Vector2(512,512),.25,.5,.9);cp.addPass(W.bloom);cp.addPass(new OutputPass());W.cp=cp}catch(e){W.cp=null}}
+  if(!LOWQ&&!RM){try{const rt=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4});const cp=new EffectComposer(r,rt);cp.addPass(new RenderPass(sc,W.cam));
+   /* soft contact shadows where buildings meet the ground and each other */
+   if(!/[?&]ao=0/.test(location.search)){try{const ao=new GTAOPass(sc,W.cam,el.clientWidth||800,el.clientHeight||600);ao.blendIntensity=.85;ao.updateGtaoMaterial({radius:.6,distanceExponent:1.2,thickness:1.2,scale:1,samples:12});cp.addPass(ao);W.ao=ao}catch(e){console.warn('ao',e)}}
+   W.bloom=new UnrealBloomPass(new T.Vector2(512,512),.25,.5,.9);cp.addPass(W.bloom);cp.addPass(new OutputPass());W.cp=cp}catch(e){W.cp=null}}
   W.ray=new T.Raycaster();W.mouse=new T.Vector2();
   const cv=r.domElement,pts=new Map();let down=null,pinch=0;
   cv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);down={x:e.clientX,y:e.clientY,m:0};W.drag=1;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
