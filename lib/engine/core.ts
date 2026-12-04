@@ -588,6 +588,10 @@ function apStep(){if(!(S.ap>0))return;if(S.cash>0){const p=Math.min(S.ap,Math.ro
    {l:'Cut deep: lay off 30% and stop all marketing',fx:{layoff:30,budgetPct:-100,morale:-8},set:'ultDone',t:'Costs fall hard. It hurts, but the company might survive.'}]};log(`Creditors have given you an ultimatum: you owe ${money(S.ap)}.`,'bad')}
   else if(S.mi>=S.ultAt+(S.ultOpen?3:2)){S.ultOpen=0;S.insolv=1;log(`Insolvent: you still owe ${money(S.ap)} and can't pay. Creditors are taking the company to court.`,'bad')}}
  else log(`You still owe ${money(S.ap)} in overdue salaries and bills (month ${S.apM}). Suppliers are slowing down and staff are anxious. Raise money or cut costs now.`,'bad')}
+function moraleStep(){if(!S.clim||S.phase!=='hq')return;if(S.morale>12){S.lowM=0;return}S.lowM=(S.lowM||0)+1;
+ if(S.lowM===3){layoff(12);S.hype=clamp(S.hype-8);inboxAdd({title:'People are quitting',from:'Your team',text:'Morale has been at rock bottom for three months. About one in eight people resigned this month, and the rest are updating their CVs. Rest, raises, an HR lead or a break room would help.'});log('Morale at rock bottom: about one in eight people resigned.','bad')}
+ else if(S.lowM===6)inboxAdd({title:'You are running on empty',from:'Your co-founder',text:'Six months at rock bottom. You are not sleeping and the team can tell. If nothing changes, this ends with you, not the company.'});
+ else if(S.lowM>=9)end('burnout')}
 function rivalStep(){if(S.phase!=='hq')return;if(!S.rival)S.rival={...rivalS(),n:RIV()};rivalBrain();const r=S.rival,h=S.hist||[],g=h.length>1&&h[h.length-2]>0?h[h.length-1]/h[h.length-2]-1:0,pe=lev().price*(1-lev().disc/100);
  const mv=MK.rivalMonth(r,pe,g,mVal(),rng());S.rival={...r,...mv.rival};const n=r.n,np=S.rival;
  if(mv.news==='priceCut'&&!S.pendingEv){const cut=Math.round((1-np.price)*100),nl=Math.max(.7,Math.round((lev().price-.1)*100)/100),inv=Math.max(150000,Math.round(mrr()*.15));
@@ -709,7 +713,7 @@ function unlockHQ(){for(const id in S.reg)S.reg[id].ok=1;S.phase='hq';S.clock=0;
 function tick(dt,mode){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')return;if(!alOk()){const nb=((S.mi||0)-(S.miU||0)+1)*120;if(S.clock+dt>=nb){dt=nb-S.clock-.001;if(!(dt>0))return}}S.clock+=dt;divTick(dt);
  if(M&&M.k==='event'&&M.dl){if(mode==='offline')M.dl+=dt;else if(mode==='live'&&S.clock>=M.dl)evTimeout()}
  S.b.forEach(b=>{if(b.up&&S.clock>=b.up){b.up=0;b.lvl++;if(b.lvl===1)firstMoment('b',b.t,offline);log(`${bname(b.t)} is now level ${b.lvl}.`,'good');if(!offline){toast(`${bname(b.t)} reached level ${b.lvl}`);snd('build');const[x,z]=tilePos(b.i);confetti(x,z,30,cityOf(b.i))}}});
- {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;alUse();S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();endlessMonth();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops);rivalStep();climStep();if(S.insolv&&S.phase==='hq'&&!offline){S.insolv=0;end('broke');return}}}
+ {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;alUse();S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();endlessMonth();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops);rivalStep();climStep();moraleStep();if(S.phase==='over')return;if(S.insolv&&S.phase==='hq'&&!offline){S.insolv=0;end('broke');return}}}
  S.pend=S.pend.filter(p=>{if(S.clock<p.at)return true;S.staff[p.r]=st(p.r)+1;personJoin(p.r);log(`Your new ${rn(p.r).toLowerCase()} finished their notice period and joined.`,'good');firstMoment('r',p.r,offline);if(!offline)toast(`New ${rn(p.r).toLowerCase()} has joined`);return false});
  const m=mrr(),pr=payroll(),op=opsCost();S.cash+=ACC(m/120*dt,pr/120*dt,op/120*dt);S.peak=Math.max(S.peak,m);{const c=S.fin.cur;c.rev+=m/120*dt;c.sal+=pr/120*dt;c.ops+=op/120*dt;c.mk=(c.mk||0)+lev().budget/120*dt}
  if(S.cash<0){ledInit().acc.un+=-S.cash;S.ap=(S.ap||0)-S.cash;S.cash=0;S.morale=clamp(S.morale-.5*dt);if(!offline&&rng()<dt/20)toast('Salaries are late: morale is dropping')}
@@ -765,8 +769,8 @@ function hqEvent(){const dm=director();
  if(dm==='relief'&&rng()<.4&&(S.mi||0)-(S.relief||-99)>=6){S.relief=S.mi||0;const e=RELIEF[rnd(RELIEF.length)](arr(),CTRY);M={k:'event',e};S.nextEvent=S.clock+70+rnd(30);render();return}
  {const ad=arcDue(),tw=ad.filter(e=>String(e.id).startsWith('tw_'));if(tw.length||(ad.length&&rng()<.45)){M={k:'event',e:arcEvent(tw.length?tw[0]:ad[rnd(ad.length)])};S.nextEvent=S.clock+50+rnd(30);render();return}}
  if(aiReady()&&!S.aiBusy&&rng()<.5){S.aiBusy=1;S.nextEvent=S.clock+60+rnd(30);emit({t:'need_ai',kind:'event'});return}
- const CA=S.chalAt||(S.chalAt={}),chal=CHAL.filter((x,ix)=>{if((S.mi||0)-(CA[ix]??-99)<24)return false;try{return x.when()}catch(e){return false}});if(chal.length&&rng()<.35){const pk=chal[rnd(chal.length)];CA[CHAL.indexOf(pk)]=S.mi||0;M={k:'event',e:pk.make()};S.nextEvent=S.clock+50+rnd(30);render();return}
- const pool=[...H.filter(e=>indOK(e)&&(!e.acq||S.goal>=2)&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...LEVENTS().filter(e=>!e.grp||e.grp===sec().grp),...(S.listed?PUB.filter(indOK):[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?wPick(cr):wPick(fresh);S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+(dm==='pressure'?35+rnd(20):dm==='relief'?65+rnd(30):50+rnd(30));
+ const CA=S.chalAt||(S.chalAt={}),chal=CHAL.filter((x,ix)=>{if((S.mi||0)-(CA[ix]??-99)<24)return false;try{return x.when()}catch(e){return false}});if(chal.length&&rng()<.35){const pk=chal[rnd(chal.length)];CA[CHAL.indexOf(pk)]=S.mi||0;const ev=pk.make();if(!famOK(ev)){render();return}famMark(ev);M={k:'event',e:ev};S.nextEvent=S.clock+50+rnd(30);render();return}
+ const pool=[...H.filter(e=>famOK(e)&&indOK(e)&&(!e.acq||S.goal>=2)&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...LEVENTS().filter(e=>!e.grp||e.grp===sec().grp),...(S.listed?PUB.filter(indOK):[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?wPick(cr):wPick(fresh);famMark(e);S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+(dm==='pressure'?35+rnd(20):dm==='relief'?65+rnd(30):50+rnd(30));
  if(e.acq){/* priced like the bankers' offers: revenue × a multiple for your stage, more for fast growth, less in a winter */const gi=Math.min(S.goal,GOALS.length-1),g=mom()||0,val=S.clim?Math.round(Math.max(arr(),mrr()*12)*Math.min(8,rMult(GOALS[gi])*.45)*(g>.08?1.25:g>.03?1:.75)*clim().fm*(.9+rng()*.2)):Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
  else M={k:'event',e};if(M&&M.e&&M.e.tl)M.dl=S.clock+M.e.tl;render()}
 function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.length-1]);ap(c.fx||{},e.title);const r={...c,t:'Time ran out. '+c.t,luck:'Not deciding is also a decision.'};remember(e.title,'No decision in time',r.t);log(`${e.title}: ${r.t}`,'bad');snd('bad');toast('Time ran out!');M={k:'evout',r};save();render()}
@@ -943,7 +947,7 @@ function fitScore(x){const inv=INVD(x.id),g=mom()||0,bm=burnMult();let s=36+(S.f
  if(bm!=null)s-=Math.max(0,Math.min(15,(bm-2)*5));
  /* investors check unit economics, not just growth */
  if(S.phase==='hq'){const e=econ();if(e.ltvcac>0)s+=e.ltvcac<1?-15:e.ltvcac<2?-6:e.ltvcac>=3?6:0;if(e.churn>8)s-=8;if(mVal()<.9)s-=6;if(S.ap>0)s-=25}return s}
-function raiseStart(){const g=GOALS[S.goal];if(!g)return;if(S.fr)return;if(mrr()<g.at)return toast(`Investors want ${money(g.at*12)} ARR first`);
+function raiseStart(){const g=GOALS[S.goal];if(!g)return;if(S.fr)return;if(S.clim&&S.lastRoundAt!=null&&(S.mi||0)-S.lastRoundAt<9){const w=9-((S.mi||0)-S.lastRoundAt);return toast(`Investors want to see what you did with the last round first. Come back in about ${w} month${w===1?'':'s'}.`)}if(mrr()<g.at)return toast(`Investors want ${money(g.at*12)} ARR first`);
  if(S.clock<(S.pcd||0))return toast('Investors are not taking your calls yet');
  {const n2=missingFor(['post']).filter(id=>id==='post'||id==='gst'||isDue(RG(id)));if(n2.length){M={k:'dd',need:n2,g};return}}
  if(S.llp){if(S.cash<150000)return toast('Converting your LLP to a Pvt Ltd costs ₹1.5L');S.cash-=OUT(150000,'legal','LLP converted to a private limited company');S.llp=0;log('Converted the LLP to a Pvt Ltd for ₹1.5L so investors can come in.')}
@@ -974,7 +978,7 @@ function signSheet(k){const f=S.fr,sh=f&&f.sheets[k];if(!sh||f.dd)return 'bad';i
  if(sh.foreign){const c=150000;S.cash-=OUT(c,'legal','Foreign investment paperwork');log(`Foreign investment paperwork: a valuation report under FEMA pricing rules (−${money(c)}). After allotting shares, Form FC-GPR goes to the RBI on the FIRMS portal within 30 days.`)}
  log(`Signed the term sheet with ${invN(sh.id)}. Due diligence has started.`,'good');
  M={k:'evout',r:{t:`Due diligence has started with ${invN(sh.id)}. Their lawyers are checking your contracts, filings and cap table${sh.foreign?', and the FEMA paperwork for foreign money':''}. It takes a little while.`,fx:{}}}}
-function closeRound(){const f=S.fr,sh=f.dd.sheet,g=GOALS[f.g],n=invN(sh.id);
+function closeRound(){S.lastRoundAt=S.mi||0;const f=S.fr,sh=f.dd.sheet,g=GOALS[f.g],n=invN(sh.id);
  if(!f.dd.checked){f.dd.checked=1;if(rng()<.1){f.sheets=f.sheets.filter(s=>s!==sh);f.dd=null;const x=f.inv.find(y=>y.id===sh.id);if(x){x.st='pass';x.why='Pulled out during due diligence'}
   apply({morale:-6});log(`${n} pulled out during due diligence.`,'bad');snd('bad');M={k:'evout',r:{t:`${n} pulled out after signing: their investment committee got cold feet.${f.sheets.length?' You still have another term sheet.':' Keep working the other investors.'}`,fx:{morale:-6}}};return}}
  capInit();const amt=sh.amt;let down=false;
@@ -1747,6 +1751,11 @@ const PROBLEMS=[
   learn:'Distributors bring reach but take margin and control. Founders tie exclusivity to clear targets and time limits, avoid giving one partner all their access to customers, and know exactly how much margin they can give before the product stops making money.'},
 ];
 
+/* Families of similar events (breaches, late payers, poaching, landlords, tax letters): one per family every ten months. */
+const FAM=[['breach',/breach|data is exposed|customer data|public bucket|leak/i],['latepay',/paying late|late paying|not paid in|days overdue|days late/i],['poach',/poach|triple pay|more salary|bigger title/i],['lease',/lease is up|landlord/i],['taxq',/tax office|GST notice|tax survey|income tax/i]];
+const famOf=e=>{const t=`${typeof e.title==='function'?'':e.title||''} ${e.text||''}`;const f=FAM.find(x=>x[1].test(t));return f?f[0]:''};
+const famOK=e=>{const f=famOf(e);return !f||!S.famAt||(S.mi||0)-(S.famAt[f]??-99)>=10};
+const famMark=e=>{const f=famOf(e);if(f)(S.famAt=S.famAt||{})[f]=S.mi||0};
 function arcDue(){const seen=S.arcSeen||[],ar=ARCH();return ARCS.concat(PROBLEMS,STORY,TWA).filter(e=>{if(seen.includes(e.id))return false;if(!indOK(e))return false;if(e.grp&&e.grp!==sec().grp)return false;if(e.arch&&(Array.isArray(e.arch)?!e.arch.includes(ar):e.arch!==ar))return false;try{return e.when()}catch(x){return false}})}
 function arcEvent(e){(S.arcSeen=S.arcSeen||[]).push(e.id);const b=e.build?e.build():{};const val=v=>typeof v==='function'?v():v;
  const c=(b.c||e.c).map(ch=>({...ch,l:val(ch.l),odds:val(ch.odds)}));

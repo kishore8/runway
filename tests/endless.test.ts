@@ -12,7 +12,7 @@ function game(o: any = {}) {
   const api = {
     get s() { return s; }, set s(v) { s = v; },
     act(a: any) { now += 1000; settle(); s = E.advance(s, now).state; settle(); const r = E.act(s, a, now); s = r.state; return r; },
-    months(n: number, pick = 0) { for (let t = 0; t < n * MONTH; t += 5) { now += 5000; settle(pick); s = E.advance(s, now).state; if (s.phase !== 'hq') return; } settle(pick); },
+    months(n: number, pick = 0) { for (let t = 0; t < n * MONTH; t += 5) { now += 5000; settle(pick); if (s.morale < 40) s.morale = 60; /* these tests are about expansion, not a burnt-out team */ s = E.advance(s, now).state; if (s.phase !== 'hq') return; } settle(pick); },
     edit(f: (x: any) => void) { f(s); },
     hold(v: boolean) { hold = v; },
   };

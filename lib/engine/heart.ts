@@ -95,14 +95,14 @@ export function storyHeart(G) {
       title: 'Help arrives', text: '', c: [{ l: 'OK', fx: {}, t: '' }] },
 
     /* ---------- anniversaries: then and now, in real numbers ---------- */
-    { id: 'h_year1', arc: ['Anniversaries', 1, 3], when: () => live() && mi() >= 12 && !fl('anniv1'),
+    { id: 'h_year1', arc: ['Anniversaries', 1, 3], when: () => live() && mi() >= 12 && mi() <= 16 && !fl('anniv1'),
       build: () => ({ title: S().origin && S().origin !== 'laidoff' ? 'One year in' : 'One year since the pink slip',
         text: `${S().origin && S().origin !== 'laidoff' ? O().year1 : 'A year ago you had a cardboard box and a severance cheque.'} Today ${S().co} has ${G.fmt(S().users)} customers, ${G.fmt(people())} ${people() === 1 ? 'person' : 'people'}, and made ${G.money(G.mrr())} last month.`,
         lines: [['partner', S().origin && S().origin !== 'laidoff' ? 'I booked the place we went the night you decided to do this. Same table.' : 'I booked the place we went the night you got fired. Same table.']] }),
       c: [{ l: 'Go. No phone.', fx: { morale: 10 }, flag: { anniv1: 'dinner' }, t: 'Same table. You order the same thing. Neither of you mentions the company until dessert.' },
         { l: 'Celebrate with the team instead', fx: { morale: 8 }, flag: { anniv1: 'team' }, t: 'Cake with the logo on it, slightly wrong. Your partner comes too, and is gracious about it.' },
         { l: 'Work late. There\'s a launch on Monday.', fx: { morale: -4 }, flag: { anniv1: 'work', rel: 'missed' }, t: 'You promise to make it up. The table is given to someone else.' }] },
-    { id: 'h_year3', arc: ['Anniversaries', 2, 3], when: () => live() && mi() >= 36 && !fl('anniv3'),
+    { id: 'h_year3', arc: ['Anniversaries', 2, 3], when: () => live() && mi() >= 36 && mi() <= 42 && !fl('anniv3'),
       build: () => ({ title: 'Three years',
         text: `${G.fmt(people())} people now work at ${S().co}. ${fl('payrollNight') ? 'You still think of payroll night.' : ''} Someone finds the first logo, drawn on a napkin, and pins it to the wall.`,
         lines: [['priya', 'Do you remember when we thought a hundred customers was a lot?'], ['you', `We have ${G.fmt(S().users)}.`]] }),

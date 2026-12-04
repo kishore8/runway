@@ -25,7 +25,7 @@ export const CRISES = [
     {l:'Walk away and keep growing',fx:{morale:-3,hype:2},t:'You keep your equity. You also keep the stress.'}],
    to:{fx:{hype:-3},t:'The term sheet expired while you thought about it. The partner moved to the next deal.'}},
 
-  {title:'Your co-founder wants out',tl:60,text:'Your co-founder holds 30% and has no vesting. She says she is burned out and wants to leave next week, and keep her shares. Investors will ask about this at the next round.',
+  {title:'Your co-founder wants out',when:S=>S.flags&&S.flags.priya==='cofounder',tl:60,text:'Your co-founder holds 30% and has no vesting. She says she is burned out and wants to leave next week, and keep her shares. Investors will ask about this at the next round.',
    c:[{l:'Offer a buy-back at a fair price (₹15L)',fx:{cash:-1500000,own:6,morale:-4},t:'She leaves on good terms. The cap table is clean again.'},
     {l:'Introduce 4-year vesting retroactively',odds:.55,win:{fx:{morale:-2,own:4},t:'She agrees to a cliff and a vest. It is hard, but fair, and it saves the company.'},lose:{fx:{morale:-12,hype:-5},t:'She feels ambushed and leaves bitter. The two of you stop talking.'}},
     {l:'Let her keep every share and go',fx:{own:-30,morale:2},t:'Friendly but costly. A dead-weight shareholder will complicate every future round.'}],
