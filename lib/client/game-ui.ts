@@ -1303,6 +1303,14 @@ function restartHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.f
  ${pm.lesson?`<div class="story pm-lesson"><b>${had?'You knew this one':'Lesson learned'}: ${esc(pm.lesson.n)}</b><p>${esc(pm.lesson.d)} ${had?'Now make it count.':'This carries into every company you start from now on.'}</p></div>`:''}
  <div class="ladder" aria-label="Funding stages reached">${STAGES.map((n,i)=>`<span class="${i<reach?'hit':''} ${i<best&&i>=reach?'best':''}">${n}</span>`).join('')}</div>
  <p class="muted ladder-note">This run: ${reach?STAGES[reach-1]:'no round raised'}. Your best ever: ${best?STAGES[best-1]:'none yet'}.${eng&&eng.ended>=20?` Only ${Math.round(eng.listed/eng.ended*100)}% of ${fmt(eng.ended)} companies on Runway ever listed, and ${Math.round(eng.acquired/eng.ended*100)}% were acquired. Beat the engine.`:' Most companies never make it to IPO. Beat the engine.'}</p>`}
+/* Key customers and what to build next: both come from the business type and how the company is doing. */
+function accountsHTML(){const A=E.accountsInfo();if(!A||!A.length)return '';
+ return `<section class="trail"><b>Key customers</b><p class="muted">The accounts that matter most. Satisfaction follows what you deliver: product, support, operations and price.</p><ul>${A.map(a=>`<li><b>${esc(a.n)}</b> · ${esc(money(a.rev))}/month · <span class="${a.sat<40?'bad':a.sat>75?'good':''}">satisfaction ${a.sat}</span>${a.why?`<br><span class="muted">${esc(a.sat<45?'Unhappy because ':'Happy because ')}${esc(a.why)}</span>`:''}</li>`).join('')}</ul></section>`}
+function launchHTML(){const L=E.launchInfo();if(!L)return '';
+ const cur=L.cur?`<p><b>Building now:</b> ${esc(L.cur.n)}, ships in ${L.cur.left?`about ${L.cur.left} month${L.cur.left===1?'':'s'}`:'the next month'}.</p>`:'';
+ const done=L.done.length?`<p class="muted">Launched: ${L.done.map(d=>`${esc(d.n)} (${d.ok?'landed':'flopped'})`).join(', ')}</p>`:'';
+ return `<section class="trail"><b>What to build next</b><p class="muted">Each launch costs money now and ships in a few months. Whether it lands depends on product quality, your engineers, buzz and timing.</p>${cur}
+ ${L.list.length?`<ul>${L.list.map(x=>`<li><b>${esc(x.n)}</b> · ${esc(money(x.cost))} · ${x.months} month${x.months===1?'':'s'} · about ${x.odds}% chance it lands${x.asker?` · <span class="good">${esc(x.asker)} asked for this</span>`:''}${!L.cur?` <button class="btn sm alt" data-act="launchGo" data-v="${esc(x.id)}" ${S.cash<x.cost?'disabled':''}>Build it</button>`:''}</li>`).join('')}</ul>`:'<p class="muted">You have built everything on the list.</p>'}${done}</section>`}
 /* What happened: cash month by month with every decision the founder made on it, and the turning points. */
 function trailHTML(full){const ti=E.trailInfo();if(!ti||ti.series.length<2)return full?'<p class="muted">Play a few months and your story shows up here: cash over time, with every decision you made on it.</p>':'';
  const W=600,H=170,P=8,sr=ti.series,mi0=sr[0].mi,mi1=Math.max(sr[sr.length-1].mi,mi0+1),vals=sr.map(x=>x.cash),lo=Math.min(0,...vals),hi=Math.max(1,...vals);
@@ -1332,7 +1340,7 @@ function deptsHTML(){const di=E.deptInfo();if(!di)return '<h2>Your company</h2><
   if(f[0]==='build')return `<button class="btn sm ${d.h<45?'':'alt'}" data-act="deptFix" data-v="build:${f[1]}">Build: ${esc(bname(f[1]))}</button>`;
   return `<button class="btn sm alt" data-act="deptFix" data-v="open:${f[1]}">Open ${({fin:'Finances',ops:'Operations',playbook:'Playbook',team:'Team'})[f[1]]||''}</button>`};
  const br=E.brainInfo();const brain=br&&(br.pressures.length||br.strengths.length)?`<section class="brainr"><b>What an investor would see</b>${br.pressures.length?`<ul>${br.pressures.map(p=>`<li><span class="bad">Under strain:</span> ${esc(p.why)}${p.next?`. Expect ${esc(p.next)} if nothing changes.`:'.'}</li>`).join('')}</ul>`:''}${br.strengths.length?`<ul>${br.strengths.map(x=>`<li><span class="good">Going well:</span> ${esc(x.why)}.</li>`).join('')}</ul>`:''}</section>`:'';
- return `<h2>Your company</h2>${brain}${trailHTML(true)}<p class="muted">${di.hq?'Every department, who runs it, and what it needs from you.':'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
+ return `<h2>Your company</h2>${brain}${accountsHTML()}${launchHTML()}${trailHTML(true)}<p class="muted">${di.hq?'Every department, who runs it, and what it needs from you.':'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
  <div class="depts">${di.list.map(d=>`<section class="dept ${col(d.h)}"><header><b>${esc(d.n)}</b><span class="dh">${lab(d.h)}</span></header>
   <p class="muted dw">${esc(d.what)}</p>
   <div class="dm"><span>${esc(d.metric)}</span><b>${esc(String(d.value))}</b></div><div class="meter"><i style="width:${d.h}%"></i></div>
@@ -1689,6 +1697,7 @@ const A={
  deptFix:v=>{const[k,x]=String(v).split(':');if(k==='hire')return A.hire1(x);if(k==='build')return A.coach('build');if(A[x])return A[x]()},
  inbox:()=>{LM={k:'inbox'};renderModal();if((S.inbox||[]).some(m=>!m.c&&!m.read))send({type:'inboxRead'})},
  msg:v=>{const [id,i]=String(v).split('|');send({type:'msg',id,i:+i})},
+ launchGo:v=>{send({type:'launch',id:String(v)})},
  desk:()=>{LM={k:'desk'};renderModal()},deskDo:v=>{const [id,i]=String(v).split('|');send({type:'desk',id,i:+i})},
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},

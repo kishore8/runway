@@ -1,0 +1,276 @@
+// @ts-nocheck
+/*
+ * Key customers and product launches.
+ *
+ * KEY CUSTOMERS: every company has up to five named accounts that matter more than the rest:
+ * a client company for software, a supermarket chain for a consumer brand, a hospital for a
+ * health company. Each one has a share of revenue and a satisfaction score (0-100). Satisfaction
+ * moves every month toward what the company actually delivers: product quality, support cover,
+ * operations health, price, outages. Happy accounts renew, grow and refer others; unhappy ones
+ * warn you, then leave. Nothing here is random luck: the hash only picks names.
+ *
+ * LAUNCHES: what a company can build next depends on its business type. A launch costs months of
+ * running costs, takes months to build (fewer with more engineers), and lands or flops depending on
+ * product quality, the team, buzz, the season and whether a key customer asked for it.
+ *
+ * The engine passes an api object, so this file holds no game state of its own.
+ */
+
+/* ---------- names ---------- */
+const FIRST = {
+  in: ['Sharma', 'Reddy', 'Iyer', 'Mehta', 'Bansal', 'Kapoor', 'Nair', 'Desai', 'Agarwal', 'Rao', 'Malhotra', 'Pillai'],
+  us: ['Hudson', 'Summit', 'Pioneer', 'Redwood', 'Lakeside', 'Granite', 'Harbor', 'Cedar', 'Liberty', 'Prairie', 'Bayview', 'Keystone'],
+  uk: ['Thames', 'Albion', 'Kingsway', 'Harrow', 'Pennine', 'Severn', 'Mercia', 'Whitehall', 'Avon', 'Cotswold', 'Northgate', 'Clyde'],
+  sg: ['Merlion', 'Tanjong', 'Orchard', 'Raffles', 'Kallang', 'Bukit', 'Marina', 'Jurong', 'Changi', 'Serangoon', 'Tampines', 'Bedok'],
+  ae: ['Al Noor', 'Gulf', 'Falcon', 'Oasis', 'Al Safa', 'Emirates', 'Al Waha', 'Pearl', 'Dune', 'Al Reem', 'Corniche', 'Saadiyat'],
+  ng: ['Eko', 'Zenith', 'Adebayo', 'Okafor', 'Lagoon', 'Unity', 'Ikoyi', 'Chukwu', 'Bello', 'Sterling', 'Ibeto', 'Niger Delta'],
+};
+/* what a key customer is, by business type */
+const KIND = {
+  software: { w: 'client', sfx: ['Logistics', 'Retail', 'Finance', 'Healthcare', 'Foods', 'Motors', 'Insurance', 'Textiles'] },
+  fintech: { w: 'partner', sfx: ['Bank', 'Retail', 'Merchants', 'Credit Co-op', 'Traders', 'Wholesale', 'Pharmacies', 'Fuel Stations'] },
+  marketplace: { w: 'partner', sfx: ['Supermarkets', 'Distributors', 'Farms', 'Traders', 'Wholesale', 'Kirana Network', 'Dairy', 'Fresh'] },
+  brand: { w: 'retailer', sfx: ['Supermarkets', 'Stores', 'Pharmacies', 'Mart', 'Department Stores', 'Online Store', 'Hypermarket', 'Salons'] },
+  food: { w: 'account', sfx: ['Corporate Canteens', 'Hotels', 'Cafés', 'Caterers', 'Supermarkets', 'Schools', 'Hospitals', 'Airlines'] },
+  hardware: { w: 'dealer', sfx: ['Motors', 'Fleet', 'Dealers', 'Logistics', 'Rentals', 'Distributors', 'Electricals', 'Couriers'] },
+  health: { w: 'partner', sfx: ['Hospital', 'Clinics', 'Diagnostics', 'Pharmacies', 'Insurance', 'Medical College', 'Care Homes', 'Labs'] },
+  edu: { w: 'partner', sfx: ['School', 'College', 'Institute', 'Coaching Centre', 'University', 'Academy', 'Skills Council', 'Corporate Training'] },
+  property: { w: 'developer', sfx: ['Developers', 'Builders', 'Realty', 'Estates', 'Homes', 'Housing', 'Infra', 'Properties'] },
+};
+const W = (arch) => (KIND[arch] || KIND.software).w;
+const poss = (n) => (/s$/i.test(n) ? `${n}'` : `${n}'s`);
+/* every account cares most about one thing */
+const CARES = ['quality', 'support', 'price', 'ops'];
+
+/* ---------- launches by business type ---------- */
+/* m: months to build with 2 engineers, cost: months of running costs, up: customers % if it lands,
+   vpu: revenue per customer % if it lands, ask: what a key customer asks for (ties requests to launches) */
+export const LAUNCHES = {
+  software: [
+    { id: 'mobile', n: 'Mobile app', m: 3, cost: 1.5, up: 12, vpu: 0, ask: 'a mobile app for their field teams' },
+    { id: 'sso', n: 'Enterprise security (SSO, audit logs)', m: 2, cost: 1, up: 4, vpu: 12, ask: 'single sign-on and audit logs before they renew' },
+    { id: 'aiassist', n: 'AI assistant inside the product', m: 4, cost: 2.5, up: 10, vpu: 10, ask: 'an AI assistant like the one their CEO saw at a conference' },
+    { id: 'integ', n: 'Integrations marketplace', m: 3, cost: 1.5, up: 8, vpu: 5, ask: 'an integration with the tools they already use' },
+    { id: 'analytics', n: 'Analytics and reports', m: 2, cost: 1, up: 3, vpu: 8, ask: 'reports they can show their board' },
+  ],
+  fintech: [
+    { id: 'credit', n: 'Small credit lines', m: 4, cost: 2.5, up: 6, vpu: 18, ask: 'short-term credit for their customers' },
+    { id: 'qr', n: 'Merchant QR and soundbox', m: 2, cost: 1.2, up: 14, vpu: 0, ask: 'QR payments at every counter' },
+    { id: 'insure', n: 'Insurance add-ons', m: 3, cost: 1.5, up: 3, vpu: 10, ask: 'insurance they can offer at checkout' },
+    { id: 'payouts', n: 'Bulk payouts API', m: 2, cost: 1, up: 5, vpu: 6, ask: 'bulk payouts to their suppliers' },
+  ],
+  marketplace: [
+    { id: 'sub', n: 'Membership plan', m: 2, cost: 1, up: 4, vpu: 10, ask: 'a membership with free delivery for their staff' },
+    { id: 'sameday', n: 'Same-day delivery', m: 3, cost: 2, up: 12, vpu: 0, ask: 'same-day delivery to their stores' },
+    { id: 'sellerfin', n: 'Seller financing', m: 4, cost: 2.5, up: 6, vpu: 12, ask: 'working capital against their sales' },
+    { id: 'privlabel', n: 'Own label products', m: 3, cost: 2, up: 3, vpu: 14, ask: 'a cheaper own-label range' },
+  ],
+  brand: [
+    { id: 'variant', n: 'A new variant', m: 2, cost: 1, up: 8, vpu: 0, ask: 'a new variant for the season' },
+    { id: 'premium', n: 'A premium range', m: 3, cost: 1.8, up: 3, vpu: 15, ask: 'a premium range for their best shelves' },
+    { id: 'minis', n: 'Small packs at a low price', m: 2, cost: 1, up: 14, vpu: -6, ask: 'small packs for smaller towns' },
+    { id: 'd2capp', n: 'Your own online store', m: 3, cost: 1.5, up: 6, vpu: 6, ask: 'faster restocking through an online order portal' },
+  ],
+  food: [
+    { id: 'menu', n: 'A new menu', m: 1, cost: .8, up: 7, vpu: 3, ask: 'a new menu for their staff' },
+    { id: 'packaged', n: 'Packaged range for shops', m: 3, cost: 2, up: 10, vpu: 0, ask: 'a packaged range for their shelves' },
+    { id: 'kitchen2', n: 'A second kitchen across town', m: 3, cost: 2.5, up: 12, vpu: 0, ask: 'delivery to their other office' },
+    { id: 'healthy', n: 'A healthy range', m: 2, cost: 1, up: 5, vpu: 6, ask: 'healthier options for their people' },
+  ],
+  hardware: [
+    { id: 'model2', n: 'A new model', m: 6, cost: 4, up: 12, vpu: 4, ask: 'a model built for heavier daily use' },
+    { id: 'service', n: 'Service plans', m: 2, cost: 1, up: 2, vpu: 12, ask: 'a service plan with guaranteed repair times' },
+    { id: 'swap', n: 'Battery swap or refill network', m: 5, cost: 3.5, up: 10, vpu: 6, ask: 'a way to keep vehicles running without waiting' },
+    { id: 'fleetapp', n: 'Fleet tracking app', m: 2, cost: 1, up: 5, vpu: 5, ask: 'live tracking for their fleet' },
+  ],
+  health: [
+    { id: 'tele', n: 'Video consultations', m: 2, cost: 1.2, up: 10, vpu: 0, ask: 'video consultations for follow-ups' },
+    { id: 'labs', n: 'Home lab tests', m: 3, cost: 2, up: 6, vpu: 10, ask: 'lab tests at home for their patients' },
+    { id: 'pharm', n: 'Medicine delivery', m: 3, cost: 2, up: 8, vpu: 6, ask: 'medicines delivered after a consult' },
+    { id: 'records', n: 'Digital health records', m: 2, cost: 1, up: 4, vpu: 4, ask: 'records their doctors can see in one place' },
+  ],
+  edu: [
+    { id: 'course', n: 'A new course', m: 2, cost: 1, up: 8, vpu: 0, ask: 'a course in what their students ask for most' },
+    { id: 'centres', n: 'Offline learning centres', m: 4, cost: 3, up: 10, vpu: 6, ask: 'a centre near their campus' },
+    { id: 'place', n: 'Placement programme', m: 3, cost: 1.5, up: 6, vpu: 10, ask: 'help placing their students in jobs' },
+    { id: 'tutor', n: 'AI tutor', m: 3, cost: 2, up: 9, vpu: 4, ask: 'a tutor students can ask at midnight' },
+  ],
+  property: [
+    { id: 'rentals', n: 'Rental management', m: 2, cost: 1.2, up: 8, vpu: 4, ask: 'someone to manage their unsold flats as rentals' },
+    { id: 'loans', n: 'Home loan desk', m: 3, cost: 1.5, up: 4, vpu: 12, ask: 'faster home loans for their buyers' },
+    { id: 'interiors', n: 'Interiors service', m: 3, cost: 2, up: 3, vpu: 14, ask: 'ready-to-move interiors for their buyers' },
+    { id: 'virtual', n: 'Virtual site visits', m: 2, cost: 1, up: 7, vpu: 0, ask: 'virtual tours for buyers abroad' },
+  ],
+};
+export const launchesFor = (arch) => LAUNCHES[arch] || LAUNCHES.software;
+
+/* ---------- key customers ---------- */
+function newAccount(S, api, n) {
+  const P = FIRST[api.ctry] || FIRST.in, K = KIND[api.arch] || KIND.software, h = api.hh('acct', n);
+  let name = `${P[h % P.length]} ${K.sfx[(h >>> 5) % K.sfx.length]}`;
+  if ((S.accts || []).some((a) => a.n === name)) name = `${P[(h >>> 9) % P.length]} ${K.sfx[(h >>> 13) % K.sfx.length]}`;
+  return { id: 'a' + n, n: name, share: 0.04 + ((h >>> 3) % 5) / 100, sat: 62, since: S.mi || 0, asked: -99, warn: 0, want: null, care: CARES[(h >>> 7) % CARES.length] };
+}
+
+/* what the company delivers, 0-100: the level satisfaction drifts toward */
+function delivered(api, care) {
+  const q = Math.max(0.5, Math.min(1.5, api.quality())), sup = Math.max(0, Math.min(1.2, api.supCov())), ops = api.opsHealth(), price = api.price();
+  const w = { quality: care === 'quality' ? 1.6 : 1, support: care === 'support' ? 1.6 : 1, ops: care === 'ops' ? 1.6 : 1, price: care === 'price' ? 1.8 : 1 };
+  let v = 35 + (q - 0.8) * 60 * w.quality + (sup - 0.6) * 35 * w.support + (ops - 60) * 0.25 * w.ops - (price - 1) * 40 * w.price;
+  if (api.outage()) v -= 15;
+  return Math.max(5, Math.min(98, Math.round(v)));
+}
+
+/** Monthly: add accounts as the company grows, move satisfaction, and raise a message when one needs you. */
+export function accountsStep(S, api) {
+  if (!S.clim || S.phase !== 'hq' || api.mrr() <= 0) return;
+  const A = (S.accts = S.accts || []);
+  const want = Math.min(5, 1 + Math.floor(Math.log10(Math.max(10, api.mrr() / 50000)) * 1.3));
+  /* a new key account takes time to win: at most one every four months */
+  if (A.length < want && (S.mi || 0) - (S.acctAddAt ?? -99) >= 4) { const a = newAccount(S, api, (S.acctN = (S.acctN || 0) + 1)); A.push(a); S.acctAddAt = S.mi || 0; api.log(`${a.n} signed on as a key ${W(api.arch)}.`, 'good'); }
+  const mi = S.mi || 0;
+  for (const a of A) {
+    if (!a.care) a.care = CARES[api.hh('care', a.id.length + mi) % CARES.length];
+    const target = delivered(api, a.care);
+    a.sat = Math.max(0, Math.min(100, Math.round(a.sat + (target - a.sat) * 0.25)));
+    a.why = target < 45 ? whyLow(api, a.care) : target > 75 ? whyHigh(a.care) : '';
+  }
+  if ((S.inbox || []).some((m) => m.acct && !m.res)) return;
+  // one conversation a month at most, the most urgent first
+  const unhappy = A.filter((a) => a.sat < 40 && mi - a.asked >= 3).sort((x, y) => x.sat - y.sat)[0];
+  if (unhappy) return ask(S, api, unhappy, unhappy.warn ? 'leave' : 'warn');
+  const happy = A.filter((a) => a.sat > 78 && mi - a.since >= 6 && mi - a.asked >= 8).sort((x, y) => y.sat - x.sat)[0];
+  if (happy) return ask(S, api, happy, (api.hh('acask', mi) % 2) && !S.launch ? 'want' : 'grow');
+  const due = A.find((a) => mi - a.since > 0 && (mi - a.since) % 12 === 0 && mi - a.asked >= 3);
+  if (due) return ask(S, api, due, 'renew');
+}
+
+function whyHigh(care) {
+  return { quality: 'the product is better than anything else they tried', support: 'your team answers within hours', price: 'they get more for their money than anywhere else', ops: 'you deliver on time, every time' }[care] || 'you deliver what you promised';
+}
+function whyLow(api, care) {
+  const w = [], goods = ['brand', 'food', 'hardware'].includes(api.arch);
+  const first = { quality: api.quality() < 1.05, support: api.supCov() < 0.85, price: api.price() > 1.05, ops: api.opsHealth() < 65 }[care];
+  if (first) w.push({ quality: goods ? 'shoppers are not picking it up the way you promised' : 'the product feels behind what they were promised', support: 'their tickets wait days for a reply', price: 'they think you charge too much for what they get', ops: goods ? 'deliveries to them keep arriving late or short' : 'things keep breaking when they need them' }[care]);
+  if (api.quality() < 0.95) w.push(goods ? 'shoppers are not picking it up the way you promised' : 'the product feels behind what they were promised');
+  if (api.supCov() < 0.7) w.push('their tickets wait days for a reply');
+  if (api.opsHealth() < 55) w.push('orders and deliveries keep slipping');
+  if (api.price() > 1.15) w.push('they think you charge too much for what they get');
+  if (api.outage()) w.push('the last outage hit them at a bad time');
+  return w[0] || (care === 'price' ? 'a rival offered them a lower price' : 'nobody from your side has visited in months');
+}
+
+function ask(S, api, a, kind) {
+  const mi = S.mi || 0, rev = api.mrr() * a.share, M = api.money;
+  a.asked = mi;
+  const who = `${a.n}, a key ${W(api.arch)}`;
+  if (kind === 'warn') {
+    a.warn = 1;
+    return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is unhappy`, exp: mi + 2,
+      text: `${who} (about ${M(rev)} a month), says ${a.why || whyLow(api, a.care)}. They want to hear what you will do about it.`,
+      c: [
+        { l: 'Visit them in person with your best people', fx: { morale: -2 }, acct: { id: a.id, sat: 18 }, t: 'A long meeting and a fix list. They agree to give you a quarter.' },
+        { l: `Offer three months at 20% off (${M(Math.round(rev * 0.6))})`, fx: { cash: -Math.round(rev * 0.6) }, acct: { id: a.id, sat: 12 }, t: 'The discount buys patience, not love.' },
+        { l: 'Reply politely and carry on', acct: { id: a.id, sat: -6 }, t: 'They read it as "nothing will change".' },
+      ] });
+  }
+  if (kind === 'leave') {
+    return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is leaving`, exp: mi + 1,
+      text: `${who}, gave notice. They were ${M(rev)} a month of your revenue, and ${a.why || whyLow(api, a.care)}.`,
+      c: [
+        { l: 'Fly in and ask for one last chance', odds: Math.min(0.6, 0.25 + api.quality() * 0.2), win: { acct: { id: a.id, sat: 25 }, t: 'They stay, on probation. Everyone is watching.' }, lose: { acct: { id: a.id, leave: 1 }, t: 'They are polite, and they leave anyway.' } },
+        { l: 'Let them go and learn from it', acct: { id: a.id, leave: 1 }, fx: { morale: -3 }, t: 'You write down what went wrong and share it with the team.' },
+      ] });
+  }
+  if (kind === 'renew') {
+    const good = a.sat >= 60;
+    return api.inboxAdd({ acct: a.id, from: a.n, title: `${poss(a.n)} contract is up for renewal`, exp: mi + 2,
+      text: good ? `${who}, is happy (satisfaction ${a.sat}) and ready to renew. Their procurement team wants a price.` : `${who}, is up for renewal and only lukewarm (satisfaction ${a.sat}). They are also talking to ${api.rival() || 'a rival'}.`,
+      c: good ? [
+        { l: 'Renew with a 10% increase', odds: Math.min(0.9, a.sat / 100), win: { fx: { cash: Math.round(rev * 1.2) }, acct: { id: a.id, share: 0.1 }, t: 'Signed for another year, at the higher price.' }, lose: { acct: { id: a.id, sat: -12 }, t: 'They sign, but at the old price, and they remember you asked.' } },
+        { l: 'Renew at the same price for two years', fx: { cash: Math.round(rev * 0.5) }, acct: { id: a.id, sat: 6 }, t: 'Two quiet years with a customer who likes you.' },
+      ] : [
+        { l: 'Match the rival on price', fx: { cash: -Math.round(rev * 1.5) }, acct: { id: a.id, sat: 8, share: -0.15 }, t: 'They stay, paying less.' },
+        { l: 'Show them the roadmap and hold the price', odds: Math.max(0.2, a.sat / 100), win: { acct: { id: a.id, sat: 10 }, t: 'They believe you, for one more year.' }, lose: { acct: { id: a.id, leave: 1 }, t: 'They move to the rival.' } },
+      ] });
+  }
+  if (kind === 'want') {
+    const L = launchesFor(api.arch), x = L[api.hh('want', mi) % L.length];
+    a.want = x.id;
+    return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is asking for ${x.n.toLowerCase()}`, exp: mi + 2,
+      text: `${who}, loves working with you and wants ${x.ask}. If you build it, they will roll it out everywhere they operate.`,
+      c: [
+        { l: `Put ${x.n.toLowerCase()} on the roadmap`, acct: { id: a.id, sat: 6 }, t: `You can start building it from the Company view. ${a.n} will be the first to use it.` },
+        { l: 'Not now, stay focused', acct: { id: a.id, sat: -4 }, t: 'They understand, mostly.' },
+      ] });
+  }
+  // grow
+  return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} wants to do more with you`, exp: mi + 2,
+    text: `${who}, is one of your happiest customers (satisfaction ${a.sat}). They want to roll you out to more teams and can introduce you to two companies like them.`,
+    c: [
+      { l: 'Say yes and staff it properly', fx: { usersPct: 4, morale: -2 }, acct: { id: a.id, share: 0.25 }, t: 'More business from a customer who already trusts you, and two warm introductions.' },
+      { l: 'Ask for a case study and the introductions', fx: { hype: 4, usersPct: 2 }, t: 'A case study with their logo on it. Sales calls get easier.' },
+    ] });
+}
+
+/** Apply a key-customer effect from a message choice. */
+export function accountApply(S, api, ac) {
+  if (!ac) return;
+  const A = S.accts || [], a = A.find((x) => x.id === ac.id);
+  if (!a) return;
+  if (ac.sat) a.sat = Math.max(0, Math.min(100, a.sat + ac.sat));
+  if (ac.share) { const add = a.share * ac.share; a.share = Math.max(0.01, a.share + add); api.usersPct(add * 100); }
+  if (ac.leave) { api.usersPct(-a.share * 100); S.accts = A.filter((x) => x !== a); api.log(`${a.n} left. They were about ${Math.round(a.share * 100)}% of revenue.`, 'bad'); S.acctLost = (S.acctLost || 0) + 1; }
+}
+
+/* ---------- launches ---------- */
+export function launchInfo(S, api) {
+  if (!S.clim || S.phase !== 'hq') return null;
+  const L = launchesFor(api.arch), done = S.launched || [], cur = S.launch;
+  const eng = Math.max(1, api.eng()), burn = Math.max(api.burn(), 50000), A = S.accts || [];
+  const list = L.filter((x) => !done.some((d) => d.id === x.id)).map((x) => {
+    const months = Math.max(1, Math.round((x.m * 2) / Math.min(6, eng + 1))), cost = Math.round((x.cost * burn) / 1000) * 1000;
+    const asker = A.find((a) => a.want === x.id);
+    return { ...x, months, cost, odds: Math.round(launchOdds(S, api, x, !!asker) * 100), asker: asker ? asker.n : '' };
+  });
+  return { cur: cur ? { ...cur, left: Math.max(0, cur.at - (S.mi || 0)) } : null, list, done };
+}
+
+function launchOdds(S, api, x, asked) {
+  const q = api.quality(), season = api.season() || 1;
+  let o = 0.35 + (q - 0.9) * 0.8 + Math.min(0.12, api.eng() * 0.02) + (S.hype - 50) / 400 + (season - 1) * 0.3 + (asked ? 0.12 : 0) - (api.supCov() < 0.6 ? 0.08 : 0);
+  return Math.max(0.15, Math.min(0.85, o));
+}
+
+/** Start building a launch: pay the cost now, results arrive when it ships. */
+export function launchStart(S, api, id) {
+  if (S.phase !== 'hq') return 'not now';
+  if (S.launch) return 'busy';
+  const info = launchInfo(S, api), x = info && info.list.find((y) => y.id === id);
+  if (!x) return 'bad launch';
+  if (S.cash < x.cost) return 'cash';
+  api.spend(x.cost, `Building ${x.n}`);
+  S.launch = { id: x.id, n: x.n, at: (S.mi || 0) + x.months, start: S.mi || 0, cost: x.cost, asker: x.asker };
+  api.log(`Started building ${x.n}. It ships in about ${x.months} month${x.months === 1 ? '' : 's'}.`);
+}
+
+/** Monthly: ship the launch when it is ready, and judge it on the company as it is that month. */
+export function launchStep(S, api) {
+  const L = S.launch;
+  if (!L || (S.mi || 0) < L.at) return;
+  const x = launchesFor(api.arch).find((y) => y.id === L.id);
+  S.launch = null;
+  if (!x) return;
+  const odds = launchOdds(S, api, x, !!L.asker), win = api.rng() < odds;
+  (S.launched = S.launched || []).push({ id: x.id, n: x.n, ok: win ? 1 : 0, mi: S.mi || 0 });
+  if (win) {
+    api.usersPct(x.up); if (x.vpu) api.vpuPct(x.vpu); S.hype = Math.min(100, S.hype + 6);
+    const a = L.asker && (S.accts || []).find((y) => y.n === L.asker); if (a) { a.sat = Math.min(100, a.sat + 15); a.want = null; }
+    api.inboxAdd({ from: 'Your product team', title: `${x.n} launched, and it landed`, text: `${x.n} is live. ${x.up ? `Customers up about ${x.up}%` : 'Customers like it'}${x.vpu > 0 ? `, and each one is worth about ${x.vpu}% more` : ''}.${a ? ` ${a.n} rolled it out first.` : ''}` });
+    api.trail(`Launched ${x.n}: it landed`, 'launch');
+  } else {
+    S.morale = Math.max(0, S.morale - 6); S.hype = Math.max(0, S.hype - 3);
+    api.inboxAdd({ from: 'Your product team', title: `${x.n} launched to silence`, text: `${x.n} shipped, but few customers use it. ${api.quality() < 1 ? 'The core product still needs work, and people noticed.' : 'The timing or the pitch was off.'} The money spent is gone; the team is deflated.` });
+    api.trail(`Launched ${x.n}: it flopped`, 'launch');
+  }
+}

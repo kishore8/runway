@@ -9,6 +9,7 @@
  */
 import { G_MORE, H_MORE } from './scenarios.ts';
 import { CRISES } from './crises.ts';
+import { accountsStep, accountApply, launchInfo as launchInfo0, launchStart, launchStep } from './accounts.ts';
 import { LINEUP } from './countries/sectors.ts';
 import { TWISTS, pickTwists, twistArcs } from './twists.ts';
 import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/index.ts';
@@ -496,7 +497,7 @@ const hireCost=r=>Math.round(roleSal(r)*cityMul('sal')*2*(1+.15*st(r))*(perk(5)?
 /* Low-margin businesses charge more per sale (their direct costs are higher), so the same customers bring more gross revenue. */
 const PU=()=>.9/(GMR()-.06);
 const TN=()=>TUNE[ARCH()]||{b:{},r:{},sal:{},why:{b:{},r:{}}},bw=k=>TN().b[k]??1,rw=k=>TN().r[k]??1,roleSal=r=>Math.round(ROLES[r].sal*(TN().sal[r]??1));
-const mrrMain=()=>Math.round(S.users*sec().vpu*PU()*cityMul('arpu')*(1+.1*sum('lab')*bw('lab')+.14*sum('ai')*bw('ai')+.08*st('eng')*rw('eng')+.06*st('pm')*rw('pm'))*priceMul());
+const mrrMain=()=>Math.round(S.users*sec().vpu*PU()*cityMul('arpu')*(1+.1*sum('lab')*bw('lab')+.14*sum('ai')*bw('ai')+.08*st('eng')*rw('eng')+.06*st('pm')*rw('pm'))*priceMul()*(S.vpuX||1));
 const mrr=()=>mrrMain()+divRev();
 const arr=()=>mrr()*12;
 const cap=()=>5000+Math.round(sum('farm')*8000*bw('farm')+sum('wh')*5000*bw('wh'));
@@ -553,7 +554,7 @@ function ledCheck(){if(!S||S.cash==null)return;const L=ledInit(),x=L.acc,d=S.cas
 function ap(fx,why){const w=WHY;WHY=why||'';const c0=S.cash,u0=S.users,m0=S.morale;try{apply(fx)}finally{WHY=w;if(TRAP){TRAP.n++;TRAP.dc+=S.cash-c0;TRAP.du+=S.users-u0;TRAP.dm+=S.morale-m0}}}
 /* ---------- the founder's trail: every decision, what it did to cash, customers and morale ---------- */
 let TRAP=null;
-const TRAIL_T={choose:1,ev:1,scene:1,msg:1,build:1,upgrade:1,hire:1,fire:1,levers:1,term:1,expand:1,desk:1,acquire:1,venture:1,hostile:1,retire:1};
+const TRAIL_T={launch:1,choose:1,ev:1,scene:1,msg:1,build:1,upgrade:1,hire:1,fire:1,levers:1,term:1,expand:1,desk:1,acquire:1,venture:1,hostile:1,retire:1};
 function trailLabel(a){try{const i=a.i|0,T=t=>typeof t==='function'?t(sec()):t;
  if(a.type==='choose'){const c=cardById(S.card);return c&&c.c[i]?`${T(c.title)}: ${c.c[i].l}`:''}
  if(a.type==='ev'&&M&&M.e)return `${T(M.e.title)}: ${(M.e.c[i]||{}).l||''}`;
@@ -568,6 +569,7 @@ function trailLabel(a){try{const i=a.i|0,T=t=>typeof t==='function'?t(sec()):t;
  if(a.type==='expand')return 'Opened in a new city';
  if(a.type==='desk'){const d=deskInfo(ACT_NOW),x=d&&d.list.find(y=>y.id===a.id);return x?`Desk: ${x.t}`:''}
  if(a.type==='retire')return 'Stepped down';
+ if(a.type==='launch'){const L=launchInfo(),x=L&&L.list.find(y=>y.id===a.id);return x?`Started building ${x.n}`:''}
  return a.type}catch(e){return ''}}
 function trailPush(t,k,dc,du,dm){if(!t||!S.clim)return;const tr=S.trail||(S.trail=[]);tr.push({mi:S.mi||0,m:S.month||0,t:String(t).slice(0,140),k,dc:Math.round(dc||0),du:Math.round(du||0),dm:Math.round(dm||0)});if(tr.length>400)tr.splice(0,tr.length-400)}
 function apply(fx){const fund=fx&&fx.own<0&&S.fin;if(fund&&fx.cash>0)S.fin.cur.raised+=fx.cash;if(fund&&fx.cashPct>0)S.fin.cur.raised+=Math.round(Math.max(0,S.cash)*fx.cashPct/100);for(const k in fx){const v=fx[k];
@@ -837,6 +839,14 @@ function evWeight(e){if(!S.clim)return 1;return evWeight0(e)*brainW(e)*brainNew(
 function brainNew(e){const n=(S.seenN||{})[typeof e.title==='function'?'':e.title]||0;return 1/(1+n*.8)}
 function seenCount(e){if(!e||typeof e.title!=='string')return;const N=S.seenN||(S.seenN={});N[e.title]=(N[e.title]||0)+1}
 /* A company that has stopped growing: the board asks for a plan. The second time, after ten years of investor money, it is not optional. */
+/* what key customers and launches need from the engine */
+function KAPI(){const T=(f,d)=>{try{const v=f();return v==null||Number.isNaN(v)?d:v}catch(e){return d}};return{arch:ARCH(),ctry:CTRY,hh,rng,money,
+ mrr:()=>T(()=>mrr(),0),burn:()=>T(()=>burn(),0),eng:()=>T(()=>st('eng'),0)+(S.team||0),quality:()=>T(()=>mQual(),1),supCov:()=>T(()=>supCov(),1),
+ opsHealth:()=>T(()=>{const o=opsInfo();return o?o.health:70},70),price:()=>T(()=>lev().price,1),outage:()=>T(()=>S.users/cap()>.97,false),
+ season:()=>T(()=>seasonNow().mul,1),rival:()=>(S.rival&&S.rival.n)||'',log:(t,k)=>log(t,k),inboxAdd:m=>inboxAdd(m),
+ usersPct:v=>apply({usersPct:v}),vpuPct:v=>{S.vpuX=Math.round((S.vpuX||1)*(1+v/100)*1000)/1000},spend:(c,t)=>{S.cash-=OUT(c,'event',t)},trail:(t,k)=>trailPush(t,k,0,0,0)}}
+export function launchInfo(){if(!S||!S.clim)return null;try{return launchInfo0(S,KAPI())}catch(e){return null}}
+export function accountsInfo(){if(!S||!S.clim||S.phase!=='hq')return null;const m=mrr();return (S.accts||[]).map(a=>({n:a.n,sat:a.sat,rev:Math.round(m*a.share),why:a.why||'',want:a.want||''}))}
 /* what an event needs to know to size itself to this company */
 function evX(){const T=f=>{try{return f()}catch(e){return 0}};return{burn:Math.max(0,T(()=>burn())),mrr:T(()=>mrr()),arr:Math.max(T(()=>arr()),T(()=>mrr())*12),cash:S.cash,runway:T(()=>runwayM())??99,heads:T(()=>heads())+(S.team||0),money}}
 const evNeed=(e,X)=>{if(!e.need)return true;try{return !!e.need(X)}catch(x){return false}};
@@ -2037,7 +2047,7 @@ function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and se
    last choice happens by default ("not deciding is also a decision"). New games only (S.clim). */
 function inboxAdd(m){if(!S.clim)return;const box=(S.inbox=S.inbox||[]);const x={...m,id:'m'+(S.inN=(S.inN||0)+1),mi:S.mi||0,read:0};box.unshift(x);
  while(box.length>25){const j=box.map(y=>!!(y.res||!y.c)).lastIndexOf(true);box.splice(j>=0?j:box.length-1,1)}if(x.fx&&!x.c&&!x.applied)ap(x.fx,x.title);return x}
-function msgResolve(m,i,late){const c=m.c[i],r=pick(c),p=(S.ppl||[]).find(y=>y.id===m.pid);ap(r.fx||{},m.title);{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}if(c.agendaYes&&AGENDA[c.agendaYes])AGENDA[c.agendaYes].fx();
+function msgResolve(m,i,late){const c=m.c[i],r=pick(c),p=(S.ppl||[]).find(y=>y.id===m.pid);ap(r.fx||{},m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}if(c.agendaYes&&AGENDA[c.agendaYes])AGENDA[c.agendaYes].fx();
  if(p)p.trust=clamp(p.trust+(c.trust||0));if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);if(c.refer)referHire(p);
  m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'')}
 function inboxStep(){(S.inbox||[]).forEach(m=>{if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp)msgResolve(m,m.c.length-1,true)})}
@@ -2149,7 +2159,7 @@ function opsApply(c,r,late){const mi=S.mi||0,v=(r.ops??c.ops);
  if(v>0)S.opsBoost={v:Math.max(v,(S.opsBoost&&S.opsBoost.until>mi?S.opsBoost.v:0)),until:mi+3};else if(v!=null)S.opsDebt=(S.opsDebt||0)+6-v;if(late)S.opsDebt=(S.opsDebt||0)+4;
  if(c.crew)S.opsCrew={n:c.crew,until:mi+3};if(c.opsPct)S.opsTemp={mul:1+c.opsPct/100,until:mi+3};
  const cut=r.opsCut||c.opsCut;if(cut)S.opsAdj=Math.max(.6,(S.opsAdj||1)*(1-cut/100));if(c.slow)lev().budget=Math.round(lev().budget*c.slow);if(c.hireOps)hireRole('ops')}
-function climStep(){laterStep();econStep();boardStep();opsStep();const c=S.clim;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1,k=climK(n);c.n=n;c.until=(S.mi||0)+18+climH('gap',n)%13;
+function climStep(){laterStep();econStep();boardStep();opsStep();if(!QUIET&&S.clim){try{launchStep(S,KAPI());accountsStep(S,KAPI())}catch(e){}}const c=S.clim;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1,k=climK(n);c.n=n;c.until=(S.mi||0)+18+climH('gap',n)%13;
  if(k===c.k)return;c.k=k;const C=CLIM[k];log(`Market news: ${C.t}. ${C.d}`,k==='winter'?'bad':k==='boom'?'good':'');toast(C.t);inboxAdd({title:`Market news: ${C.t}`,text:C.d,from:'The news'})}
 function futureMonth(){const y=yearNow();if(y<=Math.max(CUR_Y,2026))return;if(!S.futAt)S.futAt=S.mi+2+hh('fut0')%6;if(S.mi<S.futAt)return;
  const n=(S.futN||0);let t=FUT[(hh('fut',n)+n*7)%FUT.length];{const rec=S.futK||[];for(let j=1;j<FUT.length&&rec.includes(t.k);j++)t=FUT[(hh('fut',n)+n*7+j)%FUT.length];S.futK=[...rec,t.k].slice(-Math.min(5,FUT.length-1))}S.futN=n+1;S.futAt=S.mi+18+hh('futgap',n)%14;S.macro={k:t.k,gm:t.gm,px:t.px||0,until:S.mi+t.mo};
@@ -2200,6 +2210,7 @@ function empireInfo(state){const sv=S;S=state;try{const listed=!!S.listed;return
 
 const ACTIONS={
  choose:a=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder')S.flags.priya=i===0?'cofounder':'declined';return choose(i)},
+ launch:a=>{const r=launchStart(S,KAPI(),String(a.id||''));if(r==='cash')toast('Not enough cash to build that yet');else if(r==='busy')toast('Your team is already building something');return r},
  desk:a=>deskDo(String(a.id||""),int(a.i,0,3)??0,ACT_NOW),
  msg:a=>{const m=(S.inbox||[]).find(x=>x.id===a.id);if(!m||m.res||!m.c)return 'bad message';const i=int(a.i,0,m.c.length-1);if(i==null)return 'bad choice';msgResolve(m,i,false)},
  inboxRead:()=>{(S.inbox||[]).forEach(m=>{if(!m.c)m.read=1})},
