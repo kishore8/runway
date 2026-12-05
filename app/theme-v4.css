@@ -71,6 +71,8 @@ body.stage .sh h2{font:600 24px/1 var(--fd)}
 .wctl .btn.alt{background:var(--glass);border:1px solid var(--line2);border-radius:var(--r1)}
 body.stage .sidetog{background:var(--glass);border:1px solid var(--line);font:600 13px var(--fb)}
 #celeb .cbt{font:700 56px var(--fd);letter-spacing:.01em}
+/* phones: the 56px headline ran off both edges */
+@media(max-width:600px){#celeb .cbn{width:92vw}#celeb .cbt{font-size:30px;white-space:normal}}
 
 /* title screen */
 body.stage .shell.ph-intro #below{background:rgba(18,23,29,.97);border:1px solid var(--line);border-radius:var(--r3)}
