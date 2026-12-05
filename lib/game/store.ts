@@ -152,7 +152,7 @@ export async function refresh(userId: string, row: GameRow, now: number) {
   const adv = advance(ctx, now);
   const events = adv.events;
   let state = await resolveAi(userId, adv.state, events, now);
-  const raids = state.phase === 'hq' ? rawRaids : [];
+  const raids: typeof rawRaids = []; // raids between players were removed
   if (raids.length) state = applyRaids(state, raids, now).state;
   if (live) state = injectLive(state, { id: live.id, headline: live.headline, card: live.card }, now).state;
   if (streak) state = grantDaily(state, streak, now).state;

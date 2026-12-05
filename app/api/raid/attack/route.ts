@@ -12,6 +12,7 @@ const Body = z.union([z.object({ k: z.number().int().min(0).max(2) }), z.object(
 
 /** Raid another player's campus. The defender's losses are applied the next time they open the game. */
 export async function POST(req: Request) {
+  return NextResponse.json({ error: 'raids are gone' }, { status: 404 });
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
   if (await limited('raid:' + user.id, 6, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });

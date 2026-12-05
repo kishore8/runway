@@ -155,7 +155,6 @@ export const MISSIONS: MissionDef[] = [
   { id: 'collect10', stat: 'collect', goal: 10, gems: 5, label: 'Collect from your buildings 10 times', hq: true },
   { id: 'build2', stat: 'build', goal: 2, gems: 6, label: 'Construct 2 new buildings', hq: true },
   { id: 'upgrade3', stat: 'upgrade', goal: 3, gems: 6, label: 'Start 3 upgrades', hq: true },
-  { id: 'raid2', stat: 'raidWin', goal: 2, gems: 8, label: 'Block 2 rival raids', hq: true },
   { id: 'hire2', stat: 'hire', goal: 2, gems: 5, label: 'Hire 2 people', hq: true },
   { id: 'land1', stat: 'land', goal: 1, gems: 8, label: 'Buy a new plot of land', hq: true },
   { id: 'city1', stat: 'city', goal: 1, gems: 12, label: 'Launch in a new city', hq: true },

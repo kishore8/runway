@@ -11,7 +11,7 @@ test('the brain reads the company and aims the next event at its weakest spot, s
   assert.ok(b.pressures.length && b.pressures[0].k === 'support', `support is the top strain: ${JSON.stringify(b.pressures)}`);
   assert.ok(/support covers \d+%/.test(b.pressures[0].why));
   let now = T0, whys = 0, support = 0, events = 0;
-  for (let k = 0; k < 600 && events < 12; k++) {
+  for (let k = 0; k < 900 && events < 20; k++) {
     now += 30_000; s = E.advance(s, now).state; s.staff.sup = 0;
     const p = s.pending;
     if (p?.k === 'event') { events++; if (p.e.why) whys++; if (/support covers/.test(p.e.why || '')) support++; s = E.act(s, { type: 'ev', i: 0 }, now).state; }

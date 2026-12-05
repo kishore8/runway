@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 
 /** Real players to raid (near your trophy count), plus anyone who raided you in the last day. */
 export async function GET() {
+  return NextResponse.json({ error: 'raids are gone' }, { status: 404 });
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
   if (await limited('rtargets:' + user.id, 20, 60000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });

@@ -5,7 +5,7 @@ import Link from 'next/link';
 const STOPS = [
   { icon: '📦', t: 'The start', d: 'Your savings, a laptop, one idea' },
   { icon: '🏠', t: 'The home office', d: 'First customer, first filing' },
-  { icon: '🏗️', t: 'The campus', d: 'Build it, hire, fight raids' },
+  { icon: '🏗️', t: 'The campus', d: 'Build it, hire, keep customers happy' },
   { icon: '🔔', t: 'The bell', d: 'Raise rounds, go public' },
   { icon: '🌍', t: 'The empire', d: 'Go abroad, invest, pass it on' },
 ];

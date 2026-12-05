@@ -43,7 +43,7 @@ export default function Account() {
         </div>
         <h2 style={{ marginTop: 24 }}>Delete account</h2>
         <p className="muted">
-          This permanently deletes your account, your companies, gems, skins, missions, raids and season scores. It can&apos;t be undone.
+          This permanently deletes your account, your companies, gems, skins, missions and season scores. It can&apos;t be undone.
         </p>
         <label htmlFor="confirm">Type DELETE to confirm</label>
         <input id="confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />

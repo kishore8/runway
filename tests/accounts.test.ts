@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../lib/engine/core.ts';
 import { play } from './sim.ts';
+const T0 = Date.UTC(2026, 0, 5);
 
 test('key customers appear with names that fit the business, and launches come from the business type', () => {
   let accts = 0, launches = 0, msgs = 0;
@@ -56,4 +57,31 @@ test('the team does not contradict a season plan: no cut while it runs unless ca
   const cut = a2.find((a: any) => /Cut marketing/.test(a.al));
   if (E.runwayM() < 2) assert.ok(cut && /season push has to end early/.test(cut.d), 'an emergency still says so, and why');
   assert.ok(a2.filter((a: any) => a.act && a.act.type === 'levers').length <= 1, 'one money suggestion at a time');
+});
+
+test('a profitable company can pass a funding milestone without raising, and blocked builds explain the fix', () => {
+  let st: any = null;
+  play(71, 'diligent', 'saas', 'Chennai', 2026, 'in', undefined, { onStep: (s: any) => { if (!st && s.phase === 'hq' && (s.mi || 0) > 6 && !s.fr && (s.goal || 0) <= 2) st = JSON.parse(JSON.stringify(s)); } });
+  assert.ok(st);
+  E.bindView(st);
+  const g0 = st.goal, own0 = st.own, cash0 = st.cash;
+  st.fin.months = [...st.fin.months.slice(0, -3), ...[1, 2, 3].map(() => ({ rev: 9e6, net: 3e6 }))];
+  st.users = st.users * 50; st.cash = 5e9; E.bindView(st);
+  assert.ok((E as any).bootInfo(), 'eligible to bootstrap');
+  {
+    const r = E.act(st, { type: 'bootstrap' } as any, T0 + 1e9);
+    assert.equal(r.state.goal, g0 + 1, 'stage advanced');
+    assert.equal(r.state.own, own0, 'no shares sold');
+  }
+  // every builder busy: the game explains and offers another builder
+  let s2: any = JSON.parse(JSON.stringify(st)); s2.cash = 5e9; s2.builders = 1; s2.pending = null;
+  s2.b.forEach((b: any) => (b.up = (s2.clock || 0) + 500));
+  E.bindView(s2);
+  const free = Array.from({ length: 60 }, (_, k) => k).find((k) => (E as any).plotOpen(k) && !s2.b.some((b: any) => b.i === k));
+  if (free != null) {
+    const r = E.act(s2, { type: 'build', t: 'cafe', i: free } as any, T0 + 1e9);
+    const P: any = r.state.pending;
+    assert.ok(P && P.k === 'need', 'a panel explains what is missing: ' + JSON.stringify(P && P.k));
+    assert.ok(P.acts.length >= 1 && P.acts.every((a: any) => a.act && a.l));
+  }
 });
