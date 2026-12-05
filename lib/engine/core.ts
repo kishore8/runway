@@ -1024,9 +1024,9 @@ const cacV=()=>Math.round(sec().vpu*2.2*cityMul('ops')*(1+crowd()*.6)*(1+S.users
 /* ---------- the market (rules in market.ts) ---------- */
 /* founders answer customers themselves until the team takes over: about 1,500 customers each */
 const fndrs=()=>1+(S.flags&&S.flags.priya==='cofounder'?1:0);
-const supCov=()=>Math.min(1,(st('sup')*4000*rw('sup')+sum('hub')*2500*bw('hub')+(S.clim?fndrs()*1500:0))/Math.max(1,S.users));
+const supCov=()=>Math.min(1,(st('sup')*4000*rw('sup')+sum('hub')*2500*bw('hub')+(S.clim?fndrs()*1500:0))/Math.max(1,S.users)+deskB('sup'));
 const mQual=()=>MK.quality({builders:st('eng')*rw('eng')+st('pm')*rw('pm')+.5*st('des')*rw('des')+(S.clim?fndrs():0),labs:sum('lab')*bw('lab')+sum('ai')*bw('ai'),supportCover:supCov(),morale:S.morale,users:S.users});
-const mVal=()=>MK.value(mQual(),lev().price,lev().disc);
+const mVal=()=>MK.value(mQual()*(1+deskB('val')),lev().price,lev().disc);
 const rivalS=()=>S.rival||{n:'',price:1,str:Math.round(Math.min(.9,(.25+.3*crowd())*(S.clim&&S.clim.rv||1))*100)/100,q:.9};
 const mShare=()=>MK.rivalShare(mVal(),rivalS());
 const mDist=()=>MK.distress(S.ap||0,Math.max(1,payroll()+opsCost()),S.apM||0);
@@ -2097,6 +2097,7 @@ function empireInfo(state){const sv=S;S=state;try{const listed=!!S.listed;return
 
 const ACTIONS={
  choose:a=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder')S.flags.priya=i===0?'cofounder':'declined';return choose(i)},
+ desk:a=>deskDo(String(a.id||""),int(a.i,0,3)??0,ACT_NOW),
  msg:a=>{const m=(S.inbox||[]).find(x=>x.id===a.id);if(!m||m.res||!m.c)return 'bad message';const i=int(a.i,0,m.c.length-1);if(i==null)return 'bad choice';msgResolve(m,i,false)},
  inboxRead:()=>{(S.inbox||[]).forEach(m=>{if(!m.c)m.read=1})},
  next:()=>{if(S.phase!=='garage'||!S.out)return 'not now';if(!alOk()){toast('That is all for today. More months unlock tomorrow.');return 'wait'}if(S.gateAt&&(S.ts||0)<S.gateAt&&S.cash>=0&&S.morale>0){toast('The next month is not ready yet');return 'wait'}const r=nextMonth();if(PACE()>1&&S.phase==='garage')S.gateAt=(S.ts||0)+gateMs();return r},
@@ -2209,7 +2210,7 @@ export type NewGameOptions={name:string;co:string;city:string;sector:string;year
 export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  applyPack(PACKS[o.country]?o.country:'in');const sc=SECTORS.find(x=>x.id===o.sector)||SECTORS[0],lvl=Math.max(1,Math.min(8,Math.floor(o.lvl||1)));S.country=CTRY;const city=CITIES.slice(0,lvl>=3?CITIES.length:6).includes(o.city)?o.city:CITIES[0];
  const yr=Math.min(CUR_Y,Math.max(2017,Math.floor(o.year)||CUR_Y));
- Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:yr===CUR_Y?CUR_M:0,aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.day,d:alDay(o.now)};S.climKey=str(o.climKey||'',60)||`${S.seed}|${S.co}`;
+ Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:new Date((o.now||Date.now())+19800000).getUTCMonth(),aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.day,d:alDay(o.now)};S.climKey=str(o.climKey||'',60)||`${S.seed}|${S.co}`;
  /* who the founder is (origins.ts): decides chapter 1, starting money and buzz, and every line that looks back */
  S.origin=ORIGINS[o.origin]?o.origin:'laidoff';S.prevCo=str(o.prevCo||'',24);{const st=ORG().start;S.cash=Math.round(S.cash*st.cash/1000)*1000;S.hype=clamp(S.hype+st.hype);S.morale=clamp(S.morale+st.morale)}
  S.les=(o.lessons||[]).filter(k=>LESSONS[k]).slice(0,8);if(les('rest'))S.morale=clamp(S.morale+10);if(les('board'))S.boardConf=10;
@@ -2223,7 +2224,8 @@ if(S.clim){S.twists=pickTwists(o.seed,S.origin);for(const k of S.twists){const t
  return finish(o.now)}
 
 /** Apply one player action. Server-authoritative: always call this on the server with the stored state. */
-export function act(state:GameState,action:{type:string;[k:string]:any},now:number){bind(clone(state));advanceNow(now,'live');
+let ACT_NOW=0;
+export function act(state:GameState,action:{type:string;[k:string]:any},now:number){ACT_NOW=now;bind(clone(state));advanceNow(now,'live');
  const f=(ACTIONS as any)[action.type];if(!f)return{error:'unknown action',state,events:[]};
  const err=f(action);if(typeof err==='string'&&err&&!['cash'].includes(err)){}storyCheck();checkAch();cinema();const r=finish(now);return{...r,error:typeof err==='string'?err:undefined}}
 
@@ -2392,6 +2394,39 @@ export function forecast(state:any,o:{months?:number,runs?:number,plans?:boolean
 export function opsInfo(){if(!S||!S.clim||S.phase!=='hq')return null;const o=opsCfg(),N=opsNow();
  return{health:N.h,metric:o.metric,value:o.fmt(N.h),good:o.good,load:Math.round(N.load*100),stretch:Math.round(N.stretch*10)/10,season:N.se>1.05?seasonNow().name:'',lead:st('ops')>0,crew:o.crew,debt:S.opsDebt||0,churnCost:Math.round((opsChurn()-1)*100),
   open:(S.inbox||[]).filter(m=>m.ops&&!m.res),recent:(S.inbox||[]).filter(m=>m.ops&&m.res).slice(0,5)}}
+/* ---- The founder's desk ----
+   Three small jobs a day that do not use game months: the things a founder does between the big moments.
+   Which three depends on the company's state (support stretched, cash short, morale low, buzz low...) and the
+   day, so there is always something useful to do while months are locked. Effects are small and last a month or two. */
+const deskB=k=>{const b=S&&S.deskB&&S.deskB[k];return b&&b.until>(S.mi||0)?b.v:0};
+const deskSet=(k,v,mo)=>{(S.deskB=S.deskB||{})[k]={v:Math.max(v,deskB(k)),until:(S.mi||0)+mo}};
+const DESK=[
+ {id:'tickets',when:()=>S.phase==='hq'&&S.users>300&&T0(()=>supCov())<.95,t:'Answer support tickets yourself',d:()=>'Customers are waiting for replies. An afternoon in the queue shows you what is really breaking.',
+  c:[{l:'Spend the afternoon on tickets',fx:{morale:-1},run:()=>deskSet('sup',.08,1),r:'Forty replies sent. Two bugs found that nobody had reported.'},{l:'Write help articles for the top questions',run:()=>deskSet('sup',.05,3),r:'Fewer people need to ask in the first place.'}]},
+ {id:'calls',when:()=>S.users>=20,t:'Call three customers',d:()=>'Ten minutes each. Founders who talk to customers every week build the right things.',
+  c:[{l:'Ask what they would pay more for',run:()=>deskSet('val',.04,2),r:'Two of them name the same missing feature. It goes to the top of the list.'},{l:'Ask who else should be using it',fx:{usersPct:2},r:'Each of them sends you a name. Warm introductions convert.'}]},
+ {id:'books',when:()=>T0(()=>runwayM())<14,t:'Go through the books',d:()=>`About ${Math.max(1,Math.round(T0(()=>runwayM())||1))} months of cash left. Small leaks add up.`,
+  c:[{l:'Cancel tools nobody uses',run:()=>{S.opsAdj=Math.max(.6,(S.opsAdj||1)*.985)},r:'Six subscriptions cancelled. Running costs drop a little, for good.'},{l:'Renegotiate your biggest supplier',odds:.55,run:()=>{S.opsAdj=Math.max(.6,(S.opsAdj||1)*.97)},r:'They agree to a better rate.',lr:'They say no, politely. Worth asking again next quarter.'}]},
+ {id:'oneone',when:()=>S.phase==='hq'?heads()>0:(S.team||0)>0||(S.flags&&S.flags.priya==='cofounder'),t:'One-to-ones with the team',d:()=>`Morale is ${Math.round(S.morale)}. Twenty minutes each, no laptops.`,
+  c:[{l:'Ask what is getting in their way',fx:{morale:4},r:'Three small blockers you can fix this week. People notice that you listened.'},{l:'Share the plan for the next quarter',fx:{morale:2,hype:1},r:'Everyone leaves knowing what matters most.'}]},
+ {id:'post',when:()=>S.hype<70,t:'Write about what you are building',d:()=>'A post about the problem you are solving, not the product.',
+  c:[{l:'An honest post about a hard week',fx:{hype:3},r:'People share it. Some sign up.'},{l:'A bold prediction about your industry',odds:.5,fx:{hype:6},lfx:{hype:-2},r:'It takes off. Journalists start quoting you.',lr:'A few experts pick it apart in public.'}]},
+ {id:'investor',when:()=>!!GOALS[S.goal]&&mrr()>=goalAt()*.4&&!S.fr,t:'Coffee with an investor',d:()=>'No pitch, no deck. Just keeping them up to date before you need them.',
+  c:[{l:'Share honest numbers, good and bad',fx:{hype:2},run:()=>deskSet('trust',1,6),r:'They say they like founders who send bad news early.'},{l:'Ask what would make them invest',fx:{morale:1},r:'You leave with a clear list of what to prove next.'}]},
+ {id:'rival',when:()=>S.phase==='hq'&&(S.rv||0)>0,t:"Study a rival's latest launch",d:()=>'Sign up, try it, read their reviews.',
+  c:[{l:'Copy what customers like about it',run:()=>deskSet('val',.03,2),r:'One good idea, built your way.'},{l:'Find the customers they annoy',fx:{usersPct:1.5},r:'Their one-star reviews become your sales list.'}]},
+ {id:'learn',when:()=>true,t:'Learn something new',d:()=>"An hour with the Founder's Playbook or a founder you admire.",
+  c:[{l:'Read about pricing',run:()=>deskSet('val',.02,2),r:'You spot a pricing mistake you have been making.'},{l:'Call a founder who is two years ahead',fx:{morale:2},r:'They tell you the thing they wish someone had told them.'}]}];
+const T0=f=>{try{return f()}catch(e){return null}};
+const deskDay=now=>alDay(now);
+/** Today's three desk jobs, with which are done. */
+export function deskInfo(now){if(!S||!S.clim||!['garage','hq'].includes(S.phase))return null;const d=deskDay(now||S.ts||0);if(!S.desk||S.desk.d!==d)S.desk={d,done:[]};
+ const ok=DESK.filter(x=>T0(()=>x.when())),h=hh('desk',d);const pick=[];for(let i=0;i<ok.length&&pick.length<3;i++){const x=ok[(h+i*7)%ok.length];if(!pick.includes(x))pick.push(x)}
+ for(const x of ok)if(pick.length<3&&!pick.includes(x))pick.push(x);
+ return{day:d,list:pick.map(x=>({id:x.id,t:x.t,d:x.d(),c:x.c.map(c=>({l:c.l})),done:S.desk.done.find(z=>z.id===x.id)||null}))}}
+function deskDo(id,i,now){const info=deskInfo(now);if(!info)return 'not now';const x=DESK.find(z=>z.id===id);if(!x||!info.list.some(z=>z.id===id))return 'not today';if(S.desk.done.some(z=>z.id===id))return 'done already';
+ const c=x.c[i];if(!c)return 'bad choice';const win=c.odds==null||hh('deskw',info.day*31+DESK.indexOf(x))%100<c.odds*100;
+ const fx=win?c.fx:c.lfx;if(fx)ap(fx,x.t);if(win&&c.run)c.run();const r=win?c.r:(c.lr||c.r);S.desk.done.push({id,i,r});log(`${x.t}: ${r}`,win?'good':'');return null}
 /** Every department of the company at a glance: who leads it, how many people and buildings it has,
     one number its head would watch, how healthy it is (0-100), what is wrong right now and the one
     thing that would help. Before the campus, you are every department. */

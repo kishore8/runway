@@ -158,3 +158,9 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 .wait h3{font:600 18px var(--fd)}
 .paused{background:transparent;border:0;border-left:3px solid var(--acc);border-radius:0;padding:2px 10px;font-size:14px;color:var(--ink2)}
 .paused b{font:600 15px var(--fm);color:var(--ink)}
+
+/* founder's desk */
+.desk{display:grid;gap:10px;margin:12px 0}
+.dk{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:var(--r2);padding:12px 14px}
+.dk.done{border-left-color:var(--up);opacity:.85}
+.dk b{font:600 19px/1.1 var(--fd)}.dk p{margin:4px 0 8px}.dk .dk-r{color:var(--ink);margin:6px 0 0}

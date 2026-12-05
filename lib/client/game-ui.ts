@@ -761,7 +761,7 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
  /* right: a fixed set of main buttons, then everything else in a More menu */
  const B1=(act,ic,label,extra='',cls='alt')=>`<button class="btn ${cls} sm" data-act="${act}" title="${label}">${svgI(ic)}<span class="bl">${label}</span>${extra}</button>`;
  let main='',more='';
- if(ph==='garage'||ph==='hq'){const d=dueList().length;{const nf=featNew().length;main+=B1('featGuide','🧭','Guide',nf?`<span class="bn">${nf}</span>`:'')}if(S.clim){const u=inboxUnread();main+=B1('inbox','📬','Inbox',u?`<span class="bn">${u}</span>`:'',u?'':'alt')}{const di=E.deptInfo(),n=di?di.list.filter(d=>d.h<45).length:0;main+=B1('depts','⚙️','Company',n?`<span class="bn">${n}</span>`:'',n?'':'alt')}main+=B1('playbook','📘','Playbook',d?`<span class="bn">${d}</span>`:'',d?'':'alt')+B1('fin','📊','Finances');featToast()}
+ if(ph==='garage'||ph==='hq'){const d=dueList().length;{const nf=featNew().length;main+=B1('featGuide','🧭','Guide',nf?`<span class="bn">${nf}</span>`:'')}if(S.clim){const u=inboxUnread();main+=B1('inbox','📬','Inbox',u?`<span class="bn">${u}</span>`:'',u?'':'alt')}{const di=E.deptInfo(),n=di?di.list.filter(d=>d.h<45).length:0;main+=B1('depts','⚙️','Company',n?`<span class="bn">${n}</span>`:'',n?'':'alt')}{const dk=E.deskInfo(now()),n=dk?dk.list.filter(x=>!x.done).length:0;if(dk)main+=B1('desk','🗂','Desk',n?`<span class="bn">${n}</span>`:'',n?'':'alt')}main+=B1('playbook','📘','Playbook',d?`<span class="bn">${d}</span>`:'',d?'':'alt')+B1('fin','📊','Finances');featToast()}
  if(ME&&ph!=='intro'){const cl=(ME.missions||[]).filter(m=>m.done&&!m.claimed).length;
   if(ph==='hq')main+=B1('group','🏢','Group',(S.divs||[]).length?`<span class="bn">${S.divs.length+1}</span>`:'')+B1('empire','🌍','Empire');
   main+=B1('missions','🎯','Missions',cl?`<span class="bn">${cl}</span>`:'',cl?'':'alt')}
@@ -801,7 +801,7 @@ function monthsPill(){const m=E.monthsInfo(now());if(!m.on||S.phase==='over')ret
  if(m.free)return `<span class="pill" title="Your first ${m.freeLeft} months are free to play today. After that, ${m.day} months unlock each day.">🗓 ${m.freeLeft} free month${m.freeLeft===1?'':'s'} left</span>`;
  return m.ok?`<span class="pill" title="${m.day} months unlock each day; unused months save up to ${m.max}.">🗓 ${m.left} month${m.left===1?'':'s'} left today</span>`:`<span class="pill warn-pill" title="More months unlock at midnight (India time).">🗓 Back in <b class="gate-t" data-at="${now()+m.inMs}">${fmtLeft(m.inMs)}</b></span>`}
 /* Things worth doing while the clock is paused: real work, not filler. */
-function waitDoHTML(){const o=E.opsInfo(),u=inboxUnread(),items=[];
+function waitDoHTML(){const o=E.opsInfo(),u=inboxUnread(),items=[];{const di=E.deskInfo(now()),n=di?di.list.filter(x=>!x.done).length:0;if(n)items.push(['desk',`🗂 Founder's desk: ${n} job${n===1?'':'s'} for today`])}
  if(o&&o.open.length)items.push(['ops','⚙️ Solve today\'s operations problem']);if(u)items.push(['inbox',`📬 Answer ${u} message${u===1?'':'s'}`]);
  if(DLM&&DLM.dilemma&&DLM.mine==null)items.push(['dlmGo','🤔 Today\'s founder dilemma']);if(S.phase==='hq')items.push(['fin','📈 Run the forecast and plan next month']);
  items.push(['team','🧑‍💼 Line up your next hires']);items.push(['leagues','🏆 Check your league']);items.push(['playbook','📘 Founder\'s Playbook']);
@@ -1305,6 +1305,12 @@ function restartHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.f
  <p class="muted ladder-note">This run: ${reach?STAGES[reach-1]:'no round raised'}. Your best ever: ${best?STAGES[best-1]:'none yet'}.${eng&&eng.ended>=20?` Only ${Math.round(eng.listed/eng.ended*100)}% of ${fmt(eng.ended)} companies on Runway ever listed, and ${Math.round(eng.acquired/eng.ended*100)}% were acquired. Beat the engine.`:' Most companies never make it to IPO. Beat the engine.'}</p>`}
 /* Operations: the number your ops lead would watch, what is stretching you, and today's problem. */
 /* The company, department by department: who runs it, how it is doing, and the one thing that would help. */
+/* Three small jobs a day that don't use months: always something useful to do between the big moments. */
+function deskHTML(){const di=E.deskInfo(now());if(!di)return '<h2>Founder\'s desk</h2><p class="muted">Nothing here yet.</p><button class="btn alt" data-act="close">Close</button>';
+ const left=di.list.filter(x=>!x.done).length;
+ return `<h2>Founder's desk</h2><p class="muted">${left?`${left} small job${left===1?'':'s'} for today. They don't use any months, and new ones arrive tomorrow.`:'All done for today. New jobs arrive tomorrow.'}</p>
+ <div class="desk">${di.list.map(x=>`<section class="dk ${x.done?'done':''}"><b>${esc(x.t)}</b><p class="muted">${esc(x.d)}</p>${x.done?`<p class="dk-r">✓ ${esc(x.done.r)}</p>`:`<div class="row">${x.c.map((c,i)=>`<button class="btn sm ${i?'alt':''}" data-act="deskDo" data-v="${esc(x.id)}|${i}">${esc(c.l)}</button>`).join('')}</div>`}</section>`).join('')}</div>
+ <div class="row"><button class="btn alt" data-act="close">Close</button></div>`}
 function deptsHTML(){const di=E.deptInfo();if(!di)return '<h2>Your company</h2><button class="btn alt" data-act="close">Close</button>';
  const col=h=>h>=70?'good':h>=45?'mid':'bad',lab=h=>h>=70?'Healthy':h>=45?'Watch':'Needs you';
  const fixL=d=>{const f=d.fix;if(!f||(!di.hq&&f[0]!=='open'))return '';if(f[0]==='hire'){const full=heads()+S.pend.length>=seats();return `<button class="btn sm ${d.h<45?'':'alt'}" data-act="deptFix" data-v="hire:${f[1]}" ${full||S.cash<hireCost(f[1])?'disabled':''} title="${full?'No free desks: upgrade your HQ':''}">Hire a ${esc(rn(f[1]).toLowerCase())}</button>`}
@@ -1468,6 +1474,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
  else if(M.k==='inbox')h=inboxHTML();
  else if(M.k==='ops')h=opsHTML();
  else if(M.k==='depts')h=deptsHTML();
+ else if(M.k==='desk')h=deskHTML();
  else if(M.k==='guestSave')h=guestSaveHTML(M.why);
  else if(M.k==='cityp'){const pc=S.phase==='hq'?vcity():S.city;h=`<h2>${esc(pc)} profile</h2>${cityInfoHTML(pc)}<p class="muted">Simplified game multipliers based on each city's general reputation, not measured data.${pc!==S.city?' Your costs and customer spend follow your HQ city.':''}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='daily')h=`<h2>Daily stand-up</h2><p style="font-size:17px">Day ${M.n} streak. Ten minutes, everyone aligned on today's priorities: <b>morale +${M.mo||5}</b> and <b>hype +${M.hy||5}</b>.</p><p class="muted">Teams that meet every day stay sharper. Come back tomorrow to keep the streak; the boost grows for a week.</p><button class="btn" data-act="close">Let's go</button>`;
@@ -1532,7 +1539,7 @@ function celebrate(e){let el=$('#celeb');if(!el){el=document.createElement('div'
  setTimeout(()=>{const x=$('#celeb');if(x)x.classList.remove('on')},3800)}
 function play(evs){(evs||[]).forEach(e=>{
  if(e.t==='toast')toast(e.m);else if(e.t==='snd')snd(e.k);else if(e.t==='confetti'){if(!e.c||e.c===vcity())confetti(e.x,e.z,e.n)}else if(e.t==='raid'){if(!e.c||e.c===vcity())raidFx(e.ok,e.name)}
- else if(e.t==='goal')toast(e.m);else if(e.t==='cameo')showCameo(e);else if(e.t==='celebrate'){celebrate(e);snd('win')}else if(e.t==='badge'){toast(`Badge unlocked: ${e.n}`);snd('win');confetti(0,0,60)}else if(e.t==='chapter'){}
+ else if(e.t==='goal')toast(e.m);else if(e.t==='cameo'){}/* character pop-ups at the bottom of the screen were retired: people speak through events and the inbox */else if(e.t==='celebrate'){celebrate(e);snd('win')}else if(e.t==='badge'){toast(`Badge unlocked: ${e.n}`);snd('win');confetti(0,0,60)}else if(e.t==='chapter'){}
  else if(e.t==='away')toast(`While you were away: ${e.cash>=0?'+':''}${money(e.cash)}`);else if(e.t==='ended'){snd(e.kind==='ipo'||e.kind==='acq'?'win':'bad');if(e.kind==='ipo'||e.kind==='acq')confetti(0,0,200)}})}
 async function api(path,body){
  try{const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
@@ -1666,6 +1673,7 @@ const A={
  deptFix:v=>{const[k,x]=String(v).split(':');if(k==='hire')return A.hire1(x);if(k==='build')return A.coach('build');if(A[x])return A[x]()},
  inbox:()=>{LM={k:'inbox'};renderModal();if((S.inbox||[]).some(m=>!m.c&&!m.read))send({type:'inboxRead'})},
  msg:v=>{const [id,i]=String(v).split('|');send({type:'msg',id,i:+i})},
+ desk:()=>{LM={k:'desk'};renderModal()},deskDo:v=>{const [id,i]=String(v).split('|');send({type:'desk',id,i:+i})},
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
