@@ -133,7 +133,7 @@ export const CRISES = [
     {l:'Ride it out and hope',odds:.4,win:{fx:{usersPct:10,hype:8},t:'The stack held. A very lucky night.'},lose:{fx:{usersPct:-3,hype:-10},t:'Crashes everywhere. The new users leave with a bad first impression.'}}],
    to:{fx:{usersPct:2,hype:-6},t:'The wave passed while you were deciding. Most of it was lost.'}},
 
-  {title:'You have not slept in four days',tl:45,text:'You have slept about four hours a night for weeks. Your co-founder says you are making worse calls, and you almost sent an angry email to a customer this morning.',
+  {title:'You have not slept in four days',tl:45,text:'You have slept about four hours a night for weeks. Your closest colleague says you are making worse calls, and you almost sent an angry email to a customer this morning.',
    c:[{l:'Take 3 days off and delegate',fx:{morale:12,cashPct:-1},t:'You return clearer. Your team surprised you by handling it all.'},
     {l:'Push through until launch',odds:.45,win:{fx:{hype:5},t:'Launch is a success. You collapse after it.'},lose:{fx:{morale:-14,hype:-5},t:'You make a costly mistake, and then burn out anyway.'}},
     {l:'Hire a COO to take over operations (₹2L a month)',fx:{cash:-200000,morale:6},t:'Costly, but it frees you to do the work only you can do.'}],
