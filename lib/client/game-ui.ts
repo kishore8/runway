@@ -611,7 +611,7 @@ function landAct(k){const ph=S.phase;if(ph==='intro')return toast('Start your co
  if(k==='gov')return A.playbook();
  if(ph!=='hq')return toast({vc:'Investors take meetings once you cross ₹1 crore ARR and finish your paperwork.',rival:'Rivals will notice you once you have a campus.',rail:'Expand to new cities once you have a campus.'}[k]);
  if(k==='vc')return S.fr?A.raise():A.pitch();
- if(S.clock<S.cd)return toast(`Wait ${Math.ceil(S.cd-S.clock)}s before the next big move`);
+ if(S.clock<S.cd)return toast(`The next big move opens ${clkLeft(S.cd-S.clock)}`);
  if(k==='rival')return A.attackMenu();
  if(k==='rail')return A.cityMenu()}
 function roster(){const r=['founder'];if(S.phase==='hq'||S.phase==='over'&&S.b.length){Object.keys(ROLES).forEach(k=>{for(let i=0;i<st(k);i++)r.push(k)})}else for(let i=0;i<S.team;i++)r.push('eng');return r.slice(0,28)}
@@ -801,7 +801,9 @@ function monthsPill(){const m=E.monthsInfo(now());if(!m.on||S.phase==='over')ret
  if(m.free)return `<span class="pill" title="Your first ${m.freeLeft} months are free to play today. After that, ${m.day} months unlock each day.">🗓 ${m.freeLeft} free month${m.freeLeft===1?'':'s'} left</span>`;
  return m.ok?`<span class="pill" title="${m.day} months unlock each day; unused months save up to ${m.max}.">🗓 ${m.left} month${m.left===1?'':'s'} left today</span>`:`<span class="pill warn-pill" title="More months unlock at midnight (India time).">🗓 Back in <b class="gate-t" data-at="${now()+m.inMs}">${fmtLeft(m.inMs)}</b></span>`}
 /* Things worth doing while the clock is paused: real work, not filler. */
-function waitDoHTML(){const o=E.opsInfo(),u=inboxUnread(),items=[];{const di=E.deskInfo(now()),n=di?di.list.filter(x=>!x.done).length:0;if(n)items.push(['desk',`🗂 Founder's desk: ${n} job${n===1?'':'s'} for today`])}
+/* game time left, in words: the clock only runs while months are being played, so seconds would look frozen */
+function clkLeft(dt){if(!(dt>0))return 'any moment now';const m=E.monthsInfo(now()),mo=Math.ceil(dt/120),locked=m&&m.on&&!m.ok;const t=mo<=1?'within this month':`in about ${mo} months`;return locked?`${t} of play (today's months are used up, so it continues tomorrow)`:t}
+function waitDoHTML(){const o=E.opsInfo(),u=inboxUnread(),items=[];{const ad=E.adviceInfo()||[];if(ad.length)items.push(['depts',`💡 ${ad[0].who}: ${ad[0].t}`])}{const di=E.deskInfo(now()),n=di?di.list.filter(x=>!x.done).length:0;if(n)items.push(['desk',`🗂 Founder's desk: ${n} job${n===1?'':'s'} for today`])}
  if(o&&o.open.length)items.push(['ops','⚙️ Solve today\'s operations problem']);if(u)items.push(['inbox',`📬 Answer ${u} message${u===1?'':'s'}`]);
  if(DLM&&DLM.dilemma&&DLM.mine==null)items.push(['dlmGo','🤔 Today\'s founder dilemma']);if(S.phase==='hq')items.push(['fin','📈 Run the forecast and plan next month']);
  items.push(['team','🧑‍💼 Line up your next hires']);items.push(['leagues','🏆 Check your league']);items.push(['playbook','📘 Founder\'s Playbook']);
@@ -958,7 +960,7 @@ function raiseHTML(){const f=S.fr;if(!f)return `<h2>No fundraise running</h2><bu
    .map(([k,fn])=>`<tr><td>${k}</td>${f.sheets.map(sh=>`<td>${fn(sh)}</td>`).join('')}</tr>`).join('')}
   ${f.dd?'':`<tr><td></td>${f.sheets.map((sh,k)=>`<td><div class="row" style="flex-direction:column;gap:6px">${!sh.govt&&!sh.countered?`<button class="btn alt sm" data-act="counter" data-v="${k}|0">Ask for +12% valuation</button><button class="btn alt sm" data-act="counter" data-v="${k}|1">Ask for cleaner terms</button>`:''}<button class="btn sm" data-act="sign" data-v="${k}">Sign</button></div></td>`).join('')}</tr>`}</tbody></table></div>
   <p class="muted">${f.sheets.length>1?'Two term sheets give you leverage: counters work more often.':'One term sheet: a counter might make them walk.'} Each sheet can be countered once.</p>`:'';
- const dd=f.dd?`<div class="story"><b>Due diligence with ${esc(invN(f.dd.sheet.id))}</b><p>Lawyers are checking your filings, contracts and cap table. Closes in about ${Math.max(0,Math.ceil(f.dd.at-S.clock))}s.</p><div class="prog"><i style="width:${Math.round(clamp(100-(f.dd.at-S.clock)/(f.dd.len||45)*100))}%"></i></div></div>`:'';
+ const dd=f.dd?`<div class="story"><b>Due diligence with ${esc(invN(f.dd.sheet.id))}</b><p>Lawyers are checking your filings, contracts and cap table. Closes ${esc(clkLeft(f.dd.at-S.clock))}.</p><div class="prog"><i style="width:${Math.round(clamp(100-(f.dd.at-S.clock)/(f.dd.len||45)*100))}%"></i></div></div>`:'';
  return `<span class="muted">${esc(g.n)} · deck leads with ${esc(lead?lead[0]:'')} · ${f.intros} warm intro${f.intros===1?'':'s'} left</span><h2>Your ${esc(g.n)}</h2>${dd}
   ${(()=>{const cur=f.dd?5:f.sheets.length?4:f.inv.some(x=>x.st==='partner'||x.st==='sheet')?3:f.inv.some(x=>x.st!=='new')?2:1,L=['Deck','Outreach','Partner meetings','Term sheets','Due diligence'],nx=['Reach out to investors below','Wait for replies, then pitch partners','Win a partner meeting to get a term sheet','Compare, counter or sign a term sheet','Lawyers are checking everything'];
    return `<ol class="stepper" aria-label="Round progress">${L.map((l,i)=>`<li class="${i+1<cur?'done':i+1===cur?'cur':''}" ${i+1===cur?'aria-current="step"':''}><i>${i+1<cur?'✓':i+1}</i>${l}</li>`).join('')}</ol><p class="muted step-now">Step ${cur} of 5: ${nx[cur-1]}.</p>`})()}
@@ -1303,6 +1305,11 @@ function restartHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.f
  ${pm.lesson?`<div class="story pm-lesson"><b>${had?'You knew this one':'Lesson learned'}: ${esc(pm.lesson.n)}</b><p>${esc(pm.lesson.d)} ${had?'Now make it count.':'This carries into every company you start from now on.'}</p></div>`:''}
  <div class="ladder" aria-label="Funding stages reached">${STAGES.map((n,i)=>`<span class="${i<reach?'hit':''} ${i<best&&i>=reach?'best':''}">${n}</span>`).join('')}</div>
  <p class="muted ladder-note">This run: ${reach?STAGES[reach-1]:'no round raised'}. Your best ever: ${best?STAGES[best-1]:'none yet'}.${eng&&eng.ended>=20?` Only ${Math.round(eng.listed/eng.ended*100)}% of ${fmt(eng.ended)} companies on Runway ever listed, and ${Math.round(eng.acquired/eng.ended*100)}% were acquired. Beat the engine.`:' Most companies never make it to IPO. Beat the engine.'}</p>`}
+/* The team's suggestions: who says it, why, and the action itself in one tap. */
+let ADV=[];
+function adviceHTML(compact){ADV=E.adviceInfo()||[];if(!ADV.length)return compact?'':'<section class="trail"><b>Your team suggests</b><p class="muted">Nothing urgent. Keep building.</p></section>';
+ const list=compact?ADV.slice(0,2):ADV;
+ return `<section class="trail advice"><b>Your team suggests</b>${list.map((a,i)=>`<div class="adv"><p><span class="muted">${esc(a.who)}:</span> <b>${esc(a.t)}</b></p><p>${esc(a.d)}</p>${compact?'':`<p class="why">What real founders do: ${esc(a.learn)}</p>`}<button class="btn sm" data-act="adviceGo" data-v="${i}">${esc(a.al)}</button></div>`).join('')}</section>`}
 /* Key customers and what to build next: both come from the business type and how the company is doing. */
 function accountsHTML(){const A=E.accountsInfo();if(!A||!A.length)return '';
  return `<section class="trail"><b>Key customers</b><p class="muted">The accounts that matter most. Satisfaction follows what you deliver: product, support, operations and price.</p><ul>${A.map(a=>`<li><b>${esc(a.n)}</b> · ${esc(money(a.rev))}/month · <span class="${a.sat<40?'bad':a.sat>75?'good':''}">satisfaction ${a.sat}</span>${a.why?`<br><span class="muted">${esc(a.sat<45?'Unhappy because ':'Happy because ')}${esc(a.why)}</span>`:''}</li>`).join('')}</ul></section>`}
@@ -1325,7 +1332,7 @@ function trailHTML(full){const ti=E.trailInfo();if(!ti||ti.series.length<2)retur
  <svg viewBox="0 0 ${W} ${H}" class="trail-chart" role="img" aria-label="Cash over time with your decisions"><polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="2"/>${zero}${dots}</svg>
  <p class="muted">${ti.counts.decisions} decisions: ${ti.counts.events} answers to events and messages, ${ti.counts.hires} hires, ${ti.counts.builds} buildings and upgrades.</p>
  ${ti.worst.length?`<p><b class="bad">What cost the most</b></p><ul>${ti.worst.map(row).join('')}</ul>`:''}${ti.best.length?`<p><b class="good">What brought money in</b></p><ul>${ti.best.map(row).join('')}</ul>`:''}
- ${full?`<details><summary>Every decision (latest first)</summary><ul class="trail-list">${ti.trail.slice().reverse().slice(0,60).map(row).join('')}</ul></details>`:''}</section>`}
+ ${full?`<details><summary>Every decision, and what the other choices would have done (latest first)</summary><ul class="trail-list">${ti.trail.slice().reverse().slice(0,60).map(t=>row(t).replace(/<\/li>$/,t.alt&&t.alt.length?`<br><span class="muted">Other options: ${t.alt.map(a=>`${esc(a.l)} (${esc(a.e)})`).join('; ')}</span></li>`:'</li>')).join('')}</ul></details>`:''}</section>`}
 /* Operations: the number your ops lead would watch, what is stretching you, and today's problem. */
 /* The company, department by department: who runs it, how it is doing, and the one thing that would help. */
 /* Three small jobs a day that don't use months: always something useful to do between the big moments. */
@@ -1340,7 +1347,7 @@ function deptsHTML(){const di=E.deptInfo();if(!di)return '<h2>Your company</h2><
   if(f[0]==='build')return `<button class="btn sm ${d.h<45?'':'alt'}" data-act="deptFix" data-v="build:${f[1]}">Build: ${esc(bname(f[1]))}</button>`;
   return `<button class="btn sm alt" data-act="deptFix" data-v="open:${f[1]}">Open ${({fin:'Finances',ops:'Operations',playbook:'Playbook',team:'Team'})[f[1]]||''}</button>`};
  const br=E.brainInfo();const brain=br&&(br.pressures.length||br.strengths.length)?`<section class="brainr"><b>What an investor would see</b>${br.pressures.length?`<ul>${br.pressures.map(p=>`<li><span class="bad">Under strain:</span> ${esc(p.why)}${p.next?`. Expect ${esc(p.next)} if nothing changes.`:'.'}</li>`).join('')}</ul>`:''}${br.strengths.length?`<ul>${br.strengths.map(x=>`<li><span class="good">Going well:</span> ${esc(x.why)}.</li>`).join('')}</ul>`:''}</section>`:'';
- return `<h2>Your company</h2>${brain}${accountsHTML()}${launchHTML()}${trailHTML(true)}<p class="muted">${di.hq?'Every department, who runs it, and what it needs from you.':'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
+ return `<h2>Your company</h2>${adviceHTML(false)}${brain}${accountsHTML()}${launchHTML()}${trailHTML(true)}<p class="muted">${di.hq?'Every department, who runs it, and what it needs from you.':'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
  <div class="depts">${di.list.map(d=>`<section class="dept ${col(d.h)}"><header><b>${esc(d.n)}</b><span class="dh">${lab(d.h)}</span></header>
   <p class="muted dw">${esc(d.what)}</p>
   <div class="dm"><span>${esc(d.metric)}</span><b>${esc(String(d.value))}</b></div><div class="meter"><i style="width:${d.h}%"></i></div>
@@ -1356,7 +1363,7 @@ function opsHTML(){const o=E.opsInfo();if(!o)return '<h2>Operations</h2><p class
 /* Inbox: messages from your people, the market and your past decisions. Answer now, or let them expire. */
 const inboxUnread=()=>(S.inbox||[]).filter(m=>m.c?!m.res:!m.read).length;
 function inboxHTML(){const box=S.inbox||[],open=box.filter(m=>m.c&&!m.res),rest=box.filter(m=>!(m.c&&!m.res)),mi=S.mi||0,ppl=S.ppl||[];
- const one=m=>{const left=m.exp!=null?m.exp-mi:null;return `<div class="msg ${m.c&&!m.res?'open':''} ${!m.read&&!m.c?'new':''}"><div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(m.from||'')}${m.mi!=null?' · '+esc(dstr(m.mi)):''}</span></div><p>${esc(m.text||'')}</p>
+ const one=m=>{const left=m.exp!=null?m.exp-mi:null;return `<div class="msg ${m.c&&!m.res?'open':''} ${!m.read&&!m.c?'new':''}"><div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(m.from||'')}${m.mi!=null?' · '+esc(dstr(m.mi)):''}</span></div><p>${esc(m.text||'')}</p>${m.res&&m.learn?`<p class="why">What real founders do: ${esc(m.learn)}</p>`:''}
   ${m.c&&!m.res?`<div class="choices">${m.c.map((c,i)=>`<button class="btn ${i?'alt':''} sm" data-act="msg" data-v="${m.id}|${i}">${esc(c.l)}${c.odds?`<small>Risky: about ${Math.round(c.odds*100)}% it works</small>`:''}</button>`).join('')}</div>${left!=null?`<p class="muted msg-exp">${left<=0?'Expires this month':`Expires in ${left} month${left===1?'':'s'}`}. If you don't answer: "${esc(m.c[m.c.length-1].l)}".</p>`:''}`:''}
   ${m.res?`<p class="msg-res">${m.pick?`<b>You chose:</b> ${esc(m.pick)}. `:''}${esc(m.res)}</p>`:''}</div>`};
  return `<h2>Inbox</h2>${ppl.length?`<div class="ppl">${ppl.map(p=>`<span class="person" title="${esc(E.TRAITS[p.tr]||'Your co-founder')}"><b>${esc(p.n)}</b><small>${esc(p.role==='cofounder'?'Co-founder':rn(p.role))} · ${esc(p.tr==='cofounder'?'co-founder':p.tr)} · trust ${Math.round(p.trust)}</small></span>`).join('')}</div>`:''}
@@ -1463,7 +1470,7 @@ function renderModal(){const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;
  else if(M.k==='bld'){const b=S.b.find(x=>x.i===M.i);if(!b){LM=null;return renderModal()}const bc=cityOf(b.i),br=b.t==='hq'&&bc!==S.city,n=b.lvl+1,c=cost(b.t,n),p=b.lvl&&!b.up?prod(b):null,mx=n>maxL(b.t,bc);
   h=`<div class="bitem" style="border:0;padding:0">${sprite(b.t,b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t,bc)}</span></div><span></span></div><p>${br?'Your office in '+esc(bc)+'. Upgrade it to build more here and defend this city from raids. It can never be bigger than your main HQ.':B[b.t].d}</p>
   ${p?`<p class="muted">Holding ${p.u==='₹'?money(b.s):fmt(b.s)+' leads'} of ${p.u==='₹'?money(p.c):fmt(p.c)} · ${p.u==='₹'?money(p.r*60)+'/min':fmt(p.r*60)+' leads/min'}</p>`:''}
-  ${b.up?`<p><b>${b.lvl?'Upgrading':'Building'}…</b> ${Math.ceil(b.up-S.clock)}s left</p>`:''}
+  ${b.up?`<p><b>${b.lvl?'Upgrading':'Building'}…</b> ready ${esc(clkLeft(b.up-S.clock))}</p>`:''}
   <div class="row">${p?`<button class="btn" data-act="collect" data-v="${b.i}" ${b.s<1?'disabled':''}>Collect</button>`:''}
   ${b.up?'':`<button class="btn ${p?'alt':''}" data-act="upgrade" data-v="${b.i}" ${mx||S.cash<c?'disabled':''}>${mx?(br?'Upgrade main HQ first':b.t==='hq'?'Max level':bc!==S.city?'Upgrade the office first':'Upgrade HQ first'):`Upgrade · ${money(c)} · ${upTime(n)}s`}</button>`}
   <button class="btn alt" data-act="close">Close</button></div>`}
@@ -1698,6 +1705,7 @@ const A={
  inbox:()=>{LM={k:'inbox'};renderModal();if((S.inbox||[]).some(m=>!m.c&&!m.read))send({type:'inboxRead'})},
  msg:v=>{const [id,i]=String(v).split('|');send({type:'msg',id,i:+i})},
  launchGo:v=>{send({type:'launch',id:String(v)})},
+ adviceGo:v=>{const a=ADV[+v];if(a&&a.act){send(a.act);toast(a.al)}},
  desk:()=>{LM={k:'desk'};renderModal()},deskDo:v=>{const [id,i]=String(v).split('|');send({type:'desk',id,i:+i})},
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},

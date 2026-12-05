@@ -175,3 +175,4 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 .trail .bad{color:var(--dn)}.trail .good{color:var(--up)}
 .trail-chart{width:100%;height:auto;display:block;margin:6px 0;background:var(--panel2);border-radius:var(--r1)}
 .trail details summary{cursor:pointer;font-size:14px;margin:6px 0}.trail-list{max-height:260px;overflow:auto}
+.advice .adv{border-top:1px solid var(--line);padding:8px 0}.advice .adv:first-of-type{border-top:0}.advice .adv p{margin:3px 0;font-size:14px}

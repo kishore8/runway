@@ -116,7 +116,7 @@ function newAccount(S, api, n) {
 function delivered(api, care) {
   const q = Math.max(0.5, Math.min(1.5, api.quality())), sup = Math.max(0, Math.min(1.2, api.supCov())), ops = api.opsHealth(), price = api.price();
   const w = { quality: care === 'quality' ? 1.6 : 1, support: care === 'support' ? 1.6 : 1, ops: care === 'ops' ? 1.6 : 1, price: care === 'price' ? 1.8 : 1 };
-  let v = 35 + (q - 0.8) * 60 * w.quality + (sup - 0.6) * 35 * w.support + (ops - 60) * 0.25 * w.ops - (price - 1) * 40 * w.price;
+  let v = 50 + (q - 0.8) * 60 * w.quality + (sup - 0.6) * 35 * w.support + (ops - 60) * 0.25 * w.ops - (price - 1) * 40 * w.price;
   if (api.outage()) v -= 15;
   return Math.max(5, Math.min(98, Math.round(v)));
 }
@@ -166,7 +166,7 @@ function ask(S, api, a, kind) {
   const who = `${a.n}, a key ${W(api.arch)}`;
   if (kind === 'warn') {
     a.warn = 1;
-    return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is unhappy`, exp: mi + 2,
+    return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is unhappy`, learn: 'Visit an unhappy key customer before they ask to leave, and fix the cause they name. A discount buys time, not loyalty.', exp: mi + 2,
       text: `${who} (about ${M(rev)} a month), says ${a.why || whyLow(api, a.care)}. They want to hear what you will do about it.`,
       c: [
         { l: 'Visit them in person with your best people', fx: { morale: -2 }, acct: { id: a.id, sat: 18 }, t: 'A long meeting and a fix list. They agree to give you a quarter.' },
@@ -175,7 +175,7 @@ function ask(S, api, a, kind) {
       ] });
   }
   if (kind === 'leave') {
-    return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is leaving`, exp: mi + 1,
+    return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is leaving`, learn: 'Customers decide to leave months before they give notice. Check how your top accounts feel every month, not at renewal.', exp: mi + 1,
       text: `${who}, gave notice. They were ${M(rev)} a month of your revenue, and ${a.why || whyLow(api, a.care)}.`,
       c: [
         { l: 'Fly in and ask for one last chance', odds: Math.min(0.6, 0.25 + api.quality() * 0.2), win: { acct: { id: a.id, sat: 25 }, t: 'They stay, on probation. Everyone is watching.' }, lose: { acct: { id: a.id, leave: 1 }, t: 'They are polite, and they leave anyway.' } },
@@ -184,10 +184,15 @@ function ask(S, api, a, kind) {
   }
   if (kind === 'renew') {
     const good = a.sat >= 60;
-    return api.inboxAdd({ acct: a.id, from: a.n, title: `${poss(a.n)} contract is up for renewal`, exp: mi + 2,
+    return api.inboxAdd({ acct: a.id, from: a.n, title: `${poss(a.n)} contract is up for renewal`, learn: 'Renewal is when you raise prices, if the customer clearly gets value. Ask high, expect a counter-offer, and trade price against payment terms.', exp: mi + 2,
       text: good ? `${who}, is happy (satisfaction ${a.sat}) and ready to renew. Their procurement team wants a price.` : `${who}, is up for renewal and only lukewarm (satisfaction ${a.sat}). They are also talking to ${api.rival() || 'a rival'}.`,
       c: good ? [
-        { l: 'Renew with a 10% increase', odds: Math.min(0.9, a.sat / 100), win: { fx: { cash: Math.round(rev * 1.2) }, acct: { id: a.id, share: 0.1 }, t: 'Signed for another year, at the higher price.' }, lose: { acct: { id: a.id, sat: -12 }, t: 'They sign, but at the old price, and they remember you asked.' } },
+        { l: 'Renew with a 10% increase', odds: Math.min(0.85, a.sat / 110), win: { fx: { cash: Math.round(rev * 1.2) }, acct: { id: a.id, share: 0.1 }, t: 'Signed for another year, at the higher price.' }, lose: { acct: { id: a.id, sat: -4 }, t: 'Their procurement team pushes back with a counter-offer.',
+          next: { title: `${poss(a.n)} counter-offer`, learn: 'Good negotiators trade instead of conceding: give on payment terms to hold the price, or on price to get paid sooner.', text: `${a.n} will accept 4%, not 10%, and wants payment terms stretched from 30 to 60 days.`, c: [
+            { l: 'Accept 4% and 60-day terms', fx: { cash: Math.round(rev * 0.3) }, acct: { id: a.id, share: 0.04, sat: 4 }, t: 'Signed. The money arrives a month later than you would like.' },
+            { l: 'Hold at 10%, keep 30-day terms', odds: Math.max(0.15, a.sat / 160), win: { fx: { cash: Math.round(rev * 1.2) }, acct: { id: a.id, share: 0.1 }, t: 'They blink first. Signed at your price.' }, lose: { acct: { id: a.id, sat: -18 }, t: 'They sign at the old price and start looking at your rival.' } },
+            { l: 'Meet in the middle: 7%, 45 days', fx: { cash: Math.round(rev * 0.6) }, acct: { id: a.id, share: 0.07 }, t: 'Everyone leaves the call a little unhappy, which is how good deals feel.' },
+          ] } } },
         { l: 'Renew at the same price for two years', fx: { cash: Math.round(rev * 0.5) }, acct: { id: a.id, sat: 6 }, t: 'Two quiet years with a customer who likes you.' },
       ] : [
         { l: 'Match the rival on price', fx: { cash: -Math.round(rev * 1.5) }, acct: { id: a.id, sat: 8, share: -0.15 }, t: 'They stay, paying less.' },
@@ -197,7 +202,7 @@ function ask(S, api, a, kind) {
   if (kind === 'want') {
     const L = launchesFor(api.arch), x = L[api.hh('want', mi) % L.length];
     a.want = x.id;
-    return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is asking for ${x.n.toLowerCase()}`, exp: mi + 2,
+    return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is asking for ${x.n.toLowerCase()}`, learn: "A paying customer's request is a strong signal, not an order. Build it if many other customers need the same thing.", exp: mi + 2,
       text: `${who}, loves working with you and wants ${x.ask}. If you build it, they will roll it out everywhere they operate.`,
       c: [
         { l: `Put ${x.n.toLowerCase()} on the roadmap`, acct: { id: a.id, sat: 6 }, t: `You can start building it from the Company view. ${a.n} will be the first to use it.` },
@@ -205,7 +210,7 @@ function ask(S, api, a, kind) {
       ] });
   }
   // grow
-  return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} wants to do more with you`, exp: mi + 2,
+  return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} wants to do more with you`, learn: 'Selling more to happy customers is the cheapest growth there is. Ask them for introductions and a case study.', exp: mi + 2,
     text: `${who}, is one of your happiest customers (satisfaction ${a.sat}). They want to roll you out to more teams and can introduce you to two companies like them.`,
     c: [
       { l: 'Say yes and staff it properly', fx: { usersPct: 4, morale: -2 }, acct: { id: a.id, share: 0.25 }, t: 'More business from a customer who already trusts you, and two warm introductions.' },
@@ -266,11 +271,11 @@ export function launchStep(S, api) {
   if (win) {
     api.usersPct(x.up); if (x.vpu) api.vpuPct(x.vpu); S.hype = Math.min(100, S.hype + 6);
     const a = L.asker && (S.accts || []).find((y) => y.n === L.asker); if (a) { a.sat = Math.min(100, a.sat + 15); a.want = null; }
-    api.inboxAdd({ from: 'Your product team', title: `${x.n} launched, and it landed`, text: `${x.n} is live. ${x.up ? `Customers up about ${x.up}%` : 'Customers like it'}${x.vpu > 0 ? `, and each one is worth about ${x.vpu}% more` : ''}.${a ? ` ${a.n} rolled it out first.` : ''}` });
+    api.inboxAdd({ from: 'Your product team', learn: 'Launches land when the core product is already good and customers asked for them. Ship to the customers who asked first, then tell everyone else.', title: `${x.n} launched, and it landed`, text: `${x.n} is live. ${x.up ? `Customers up about ${x.up}%` : 'Customers like it'}${x.vpu > 0 ? `, and each one is worth about ${x.vpu}% more` : ''}.${a ? ` ${a.n} rolled it out first.` : ''}` });
     api.trail(`Launched ${x.n}: it landed`, 'launch');
   } else {
     S.morale = Math.max(0, S.morale - 6); S.hype = Math.max(0, S.hype - 3);
-    api.inboxAdd({ from: 'Your product team', title: `${x.n} launched to silence`, text: `${x.n} shipped, but few customers use it. ${api.quality() < 1 ? 'The core product still needs work, and people noticed.' : 'The timing or the pitch was off.'} The money spent is gone; the team is deflated.` });
+    api.inboxAdd({ from: 'Your product team', learn: 'Most new products flop. Founders cut the cost of finding out: talk to customers first, ship a small version, and only then build it properly.', title: `${x.n} launched to silence`, text: `${x.n} shipped, but few customers use it. ${api.quality() < 1 ? 'The core product still needs work, and people noticed.' : 'The timing or the pitch was off.'} The money spent is gone; the team is deflated.` });
     api.trail(`Launched ${x.n}: it flopped`, 'launch');
   }
 }
