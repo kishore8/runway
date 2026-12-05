@@ -15,8 +15,8 @@ function run(country: string | undefined, city: string, pick: number, months: nu
 }
 
 test('story arcs appear in the campus, with dialogue, and later parts follow earlier choices', () => {
-  const { s, seen } = run(undefined, 'Mumbai', 0, 60);
-  assert.ok(seen.length >= 6, `saw ${seen.length} arc events`);
+  const { s, seen } = run(undefined, 'Mumbai', 0, 90); // events are spaced at least a month apart now
+  assert.ok(seen.length >= 4, `saw ${seen.length} arc events`); // about one event every month or two, a third of them story arcs
   assert.ok(seen.every((e) => e.arc.step >= 1 && e.arc.step <= e.arc.of && e.n >= 1));
   assert.ok(seen.some((e) => e.lines && e.lines.length), 'cast lines');
   assert.ok(seen.some((e) => e.arc.step >= 2), 'a follow-up part arrived: ' + seen.map((e) => e.arc.name + e.arc.step).join(','));

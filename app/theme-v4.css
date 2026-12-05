@@ -181,3 +181,6 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 .report .rc{border-top:1px solid var(--line);padding:8px 0}.report .rc p{margin:3px 0;font-size:14px}.report ol{padding-left:20px;font-size:14px}.report ol li{margin:4px 0}
 .grade{display:inline-block;min-width:24px;text-align:center;font:700 14px var(--fd);border-radius:4px;padding:1px 6px;color:#000}
 .grade.gA{background:var(--up)}.grade.gB{background:#9ccc65}.grade.gC{background:var(--amber)}.grade.gD{background:var(--dn);color:#fff}
+.note{position:fixed;left:50%;top:64px;transform:translate(-50%,-12px);max-width:min(560px,92vw);text-align:left;background:var(--board);color:var(--ink,#fff);border:1px solid #000;border-radius:var(--r2);padding:10px 14px;font-size:14px;line-height:1.45;z-index:29;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.note.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}.note b{margin-right:4px}.note .muted{display:block;margin-top:4px;font-size:12px}
+@media (prefers-reduced-motion:reduce){.note{transition:none}}
