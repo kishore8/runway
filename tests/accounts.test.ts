@@ -39,3 +39,21 @@ test('the founder report card grades six areas and lists real first steps', () =
   for (const a of rc.areas) { assert.match(a.g, /^[ABCD]$/); assert.ok(a.did && a.pro); assert.ok(!/undefined|NaN/.test(a.did + a.pro)); }
   assert.ok(rc.steps.length >= 3 && rc.steps.every((x: any) => x.n), 'real registration steps');
 });
+
+test('the team does not contradict a season plan: no cut while it runs unless cash is nearly gone', () => {
+  let st: any = null;
+  play(61, 'diligent', 'saas', 'Pune', 2026, 'in', undefined, { onStep: (s: any) => { if (!st && s.phase === 'hq' && (s.mi || 0) > 24) st = JSON.parse(JSON.stringify(s)); } });
+  assert.ok(st, 'reached campus');
+  E.bindView(st);
+  st.lev.budget = 200000;
+  const burn = Math.max(1, (E as any).payroll() + (E as any)._test.opsCost() + 200000 - E.mrr());
+  st.budgetPlan = { budget: 100000, at: (st.mi || 0) + 2 };
+  st.cash = burn * 3; E.bindView(st);
+  const a1 = (E as any).adviceInfo();
+  assert.ok(!a1.some((a: any) => /Cut marketing/.test(a.al)), 'no cut while the season push runs with 3 months left');
+  st.cash = burn * 1.2; E.bindView(st);
+  const a2 = (E as any).adviceInfo();
+  const cut = a2.find((a: any) => /Cut marketing/.test(a.al));
+  if (E.runwayM() < 2) assert.ok(cut && /season push has to end early/.test(cut.d), 'an emergency still says so, and why');
+  assert.ok(a2.filter((a: any) => a.act && a.act.type === 'levers').length <= 1, 'one money suggestion at a time');
+});
