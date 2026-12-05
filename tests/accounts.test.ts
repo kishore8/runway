@@ -29,3 +29,13 @@ test('launch lists differ by business type', () => {
   assert.notEqual(ids('saas'), ids('skincare'));
   assert.notEqual(ids('health'), ids('food'));
 });
+
+test('the founder report card grades six areas and lists real first steps', () => {
+  const r = play(51, 'lazy', 'skincare', 'Pune', 2026, 'in');
+  E.bindView(r.state);
+  const rc: any = (E as any).reportInfo();
+  assert.ok(rc, 'a report card exists after a game');
+  assert.equal(rc.areas.length, 6);
+  for (const a of rc.areas) { assert.match(a.g, /^[ABCD]$/); assert.ok(a.did && a.pro); assert.ok(!/undefined|NaN/.test(a.did + a.pro)); }
+  assert.ok(rc.steps.length >= 3 && rc.steps.every((x: any) => x.n), 'real registration steps');
+});

@@ -10,6 +10,7 @@
 import { G_MORE, H_MORE } from './scenarios.ts';
 import { CRISES } from './crises.ts';
 import { pressStep } from './press.ts';
+import { reportCard } from './report.ts';
 import { accountsStep, accountApply, launchInfo as launchInfo0, launchStart, launchStep } from './accounts.ts';
 import { LINEUP } from './countries/sectors.ts';
 import { TWISTS, pickTwists, twistArcs } from './twists.ts';
@@ -640,7 +641,7 @@ function closeMonth(rev,sal,ops){ledFlush();const debtPaid=payLoans(rev)||0;if(r
   fy.tax=tax;fy.closed=1;rec.tax=tax;
   if(tax>0){const paid=S.phase==='hq'?Math.min(tax,Math.max(0,Math.round(S.cash))):tax;rec.tax=paid;if(paid)S.cash-=OUT(paid,'tax',`Income tax for ${rec.fy}`);if(tax>paid)S.ap=(S.ap||0)+tax-paid;log(`${rec.fy} closed: income tax of ${money(tax)} on ${money(tx)} of taxable profit${paid<tax?`. You could only pay ${money(paid)}; the rest is owed`:' paid'}.`,'bad');toast(`${rec.fy} closed: income tax ${money(tax)}`)}
   else log(`${rec.fy} closed with no income tax due. Losses carried forward: ${money(f.loss)}.`)}
- rec.net=rec.pbt-rec.tax;rec.end=Math.round(S.cash);f.months.push(rec);if(S.clim){const H=S.cashH||(S.cashH=[]);H.push({mi:S.mi||0,c:rec.end,r:Math.round(rec.rev||0),x:Math.round((rec.sal||0)+(rec.ops||0))});if(H.length>240)H.shift()}if(f.months.length>36)f.months.shift();try{const x=explainMonth();if(x&&x.dNet!=null&&x.lines.length&&Math.abs(x.dNet)>=1000){const t=x.lines[0];log(`${rec.m}: net ${x.net<0?'loss':'profit'} ${money(Math.abs(x.net))}, ${x.dNet>=0?'up':'down'} ${money(Math.abs(x.dNet))} on last month. Biggest reason: ${t.t.charAt(0).toLowerCase()+t.t.slice(1)} (${t.v>0?'+':''}${money(t.v)}).`,x.dNet>=0?'good':'')}}catch(e){}{const seen=(S.flags.mo=S.flags.mo||{}),burn=-(rec.rev-rec.sal-rec.ops+(rec.other||0)),run=burn>0?S.cash/burn:null;const m=MOMENTS.find(x=>!seen[x.id]&&(()=>{try{return x.when(S,rec,run)}catch(e){return false}})());if(m){seen[m.id]=1;const sc={k:'scene',title:m.title,lines:m.lines(S)};/* in the garage, small moments arrive as messages on the next card instead of a pop-up */if(S.phase==='garage'&&m.id!=='cashscare')(S.notes=S.notes||[]).push({title:sc.title,lines:sc.lines});else (S.sceneQ=S.sceneQ||[]).push(sc)}}c.rev=c.sal=c.ops=c.raised=c.mk=0;c.sale=0;c.units=0;c.start=S.cash;ledInit().cur={};if(rec.net>0)S.profitable=1}
+ rec.net=rec.pbt-rec.tax;rec.end=Math.round(S.cash);f.months.push(rec);if(S.clim){const H=S.cashH||(S.cashH=[]);H.push({mi:S.mi||0,c:rec.end,r:Math.round(rec.rev||0),x:Math.round((rec.sal||0)+(rec.ops||0)),mo:Math.round(S.morale)});if(H.length>240)H.shift()}if(f.months.length>36)f.months.shift();try{const x=explainMonth();if(x&&x.dNet!=null&&x.lines.length&&Math.abs(x.dNet)>=1000){const t=x.lines[0];log(`${rec.m}: net ${x.net<0?'loss':'profit'} ${money(Math.abs(x.net))}, ${x.dNet>=0?'up':'down'} ${money(Math.abs(x.dNet))} on last month. Biggest reason: ${t.t.charAt(0).toLowerCase()+t.t.slice(1)} (${t.v>0?'+':''}${money(t.v)}).`,x.dNet>=0?'good':'')}}catch(e){}{const seen=(S.flags.mo=S.flags.mo||{}),burn=-(rec.rev-rec.sal-rec.ops+(rec.other||0)),run=burn>0?S.cash/burn:null;const m=MOMENTS.find(x=>!seen[x.id]&&(()=>{try{return x.when(S,rec,run)}catch(e){return false}})());if(m){seen[m.id]=1;const sc={k:'scene',title:m.title,lines:m.lines(S)};/* in the garage, small moments arrive as messages on the next card instead of a pop-up */if(S.phase==='garage'&&m.id!=='cashscare')(S.notes=S.notes||[]).push({title:sc.title,lines:sc.lines});else (S.sceneQ=S.sceneQ||[]).push(sc)}}c.rev=c.sal=c.ops=c.raised=c.mk=0;c.sale=0;c.units=0;c.start=S.cash;ledInit().cur={};if(rec.net>0)S.profitable=1}
 /* ---------- why the numbers changed ----------
    Compares the last two closed months and breaks the change in net profit into its parts:
    units sold, price, other revenue, salaries, marketing, building running costs, other running costs,
@@ -2510,6 +2511,10 @@ export function trailInfo(state){const sv=S;if(state)S=state;try{if(!S||!S.clim)
  const big=[...tr].filter(x=>x.k!=='levers').sort((a,b)=>a.dc-b.dc);const worst=big.filter(x=>x.dc<0).slice(0,3),best=big.filter(x=>x.dc>0).reverse().slice(0,3);
  const hires=tr.filter(x=>x.k==='hire').length,builds=tr.filter(x=>x.k==='build'||x.k==='upgrade').length;
  return{series:H.map(h=>({mi:h.mi,cash:h.c,rev:h.r,cost:h.x})),trail:tr.slice(-200),worst,best,counts:{decisions:tr.length,hires,builds,events:tr.filter(x=>x.k==='ev'||x.k==='choose'||x.k==='msg'||x.k==='scene').length}}}finally{S=sv}}
+/** The founder's report card: this run's decisions next to what experienced founders do, and the real first steps. */
+export function reportInfo(){if(!S||!S.clim||!S.cashH||S.cashH.length<3)return null;try{const L=S.led,fines=((L&&L.e)||[]).filter(e=>e.c==='fine').reduce((a,e)=>a-e.a,0);
+ return reportCard({series:S.cashH.map(h=>({mi:h.mi,cash:h.c,rev:h.r,cost:h.x,mo:h.mo})),trail:S.trail||[],accts:S.accts||[],lost:S.acctLost||0,launched:S.launched||[],own:S.own,goal:S.goal||0,end:S.phase==='over'?S.end:'',fines,money,
+  regs:REGS.filter(r=>{try{return rel(r)}catch(e){return false}}).map(r=>({name:r.name,real:r.real,done:done(r.id)})),firstHires:((SK().first)||[]).map(r=>ROLES[r]?rn(r):'').filter(Boolean)})}catch(e){return null}}
 export function postMortem(){if(!S||S.phase!=='over')return null;const end=S.end,bad=['broke','burnout','ousted'].includes(end);
  const ms=(S.fin&&S.fin.months)||[],last=ms.slice(-6),c=[];const sum=(a,f)=>a.reduce((x,r)=>x+(f(r)||0),0);
  if(last.length){const rev=sum(last,r=>r.rev),cost=sum(last,r=>r.sal+r.ops);
