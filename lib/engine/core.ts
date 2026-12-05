@@ -570,7 +570,7 @@ const cogs=m=>Math.round(m*(1-GMR()));
    2% for data centres (power and cooling). */
 const upkRate=t=>t==='farm'?.02:.01;
 const bldUpkeep=()=>S.phase==='hq'&&S.b?Math.round(S.b.reduce((a,b)=>a+(b.lvl?cost(b.t,b.lvl)*upkRate(b.t):0),0)*cityMul('ops')*(S.infl||1)):0;
-const opsCost=()=>Math.round(mrr()*((1-GMR())+.06)*cityMul('ops')*opsCut()*(S.opsAdj||1)*(S.opsTemp&&S.opsTemp.until>(S.mi||0)?S.opsTemp.mul:1))+lev().budget+divCost()+bldUpkeep();
+const opsCost=()=>Math.round(mrr()*((1-GMR())*(1+(cityMul('ops')-1)*.25)+.06*cityMul('ops'))*opsCut()*(S.opsAdj||1)*(S.opsTemp&&S.opsTemp.until>(S.mi||0)?S.opsTemp.mul:1))+lev().budget+divCost()+bldUpkeep();
 /* The wider team: beyond your named hires, a real company at this revenue needs more people. */
 const staffN=()=>S.phase==='hq'?Math.max(0,Math.round((arr()/RPE()-heads())*(S.staffAdj||1))):0;
 const staffCost=()=>Math.round(staffN()*100000*cityMul('sal'));
@@ -853,7 +853,7 @@ export function goalAt(g=GOALS[S&&S.goal]){return g?Math.round(g.at*(S&&S.goal==
 function pitchStart(){const g=GOALS[S.goal];if(!g)return;if(mrr()<goalAt(g))return toast(`Investors want ${money(goalAt(g)*12)} ARR first`);if(g.hq&&hqL()<g.hq)return toast(`Bankers want HQ level ${g.hq} first`);
  if(S.clock<(S.pcd||0))return toast('Investors are not taking your calls yet');
  if(g.ipo&&S.clim&&S.clim.k==='winter')return toast('The IPO window is shut: nobody is listing in a funding winter. Keep building and wait for the market to turn.');
- if(g.ipo&&S.clim&&!ipoReady())return toast('The bankers want a record of profit first: at least four profitable months in the last six, including the last two. Public investors buy profits, not promises.');
+ if(g.ipo&&S.clim&&!ipoReady())return toast('The bankers want a record of profit first: at least four profitable months in the last six (before one-off costs), including the latest, and a profit over the six months. Public investors buy profits, not promises.');
  {const need=missingFor(g.ipo?['post','gst','esi','epf','annual','tm']:['post']).filter(id=>id!=='annual'||S.annualDue||g.ipo);const n2=need.filter(id=>{const r=RG(id);return id==='tm'||id==='post'||id==='gst'||isDue(r)||(id==='annual'&&g.ipo&&!done('annual'))});if(n2.length){M={k:'dd',need:n2,g};return renderModal()}}
  if(S.llp){if(S.cash<150000)return toast('Converting your LLP to a Pvt Ltd costs ₹1.5L');S.cash-=OUT(150000,'legal','LLP converted to a private limited company');S.llp=0;log('Converted the LLP to a Pvt Ltd for ₹1.5L so investors can come in.');toast('LLP converted to Pvt Ltd: −₹1.5L')}
  const all=[...(g.ipo?QS_IPO:QS),...(LOC()?(g.ipo?LOC().qsIpo:LOC().qs):[])].filter(indOK),qs=pickQs(all);M={k:'pitch',g,qs,step:0,conf:Math.round(30+clim().cf+(g.ipo&&S.clim&&!profitRun(6)?-15:0)+S.hype/5+Math.min(15,S.trophies/20)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)),notes:[...(done('dpiit')?['+6 for DPIIT recognition']:[]),...(cityP().pitch?[`+${cityP().pitch} for ${S.city}'s investor network`]:[])]};renderModal()}
@@ -1890,7 +1890,9 @@ const FUT=[
   {l:'Upgrade your security now',fx:{hype:4},x:'spend',t:'Safe, and first to say so.'},
   {l:'Hope you are not a target',odds:.6,win:{fx:{},t:'Nobody comes for you.'},lose:{fx:{cashPct:-10,hype:-12},t:'A breach. Customers are furious.'}}]}];
 /** Profitable in at least half of the last n closed months (what listing bankers look for). */
-const ipoReady=()=>{const m=(S.fin&&S.fin.months||[]).slice(-6);return m.length>=6&&m.filter(x=>(x.net||0)>0).length>=4&&m.slice(-2).every(x=>(x.net||0)>0)};
+/** Bankers judge the operating record: profit before one-off hits (a tax notice, a recall), four of the last six months, the latest month, and the six months together. */
+const opNet=x=>(x.net||0)-(x.oneoff||0);
+const ipoReady=()=>{const m=(S.fin&&S.fin.months||[]).slice(-6);return m.length>=6&&m.filter(x=>opNet(x)>0).length>=4&&opNet(m[m.length-1])>0&&m.reduce((a,x)=>a+opNet(x),0)>0};
 const profitRun=n=>{const m=(S.fin&&S.fin.months||[]).slice(-n);return m.length>=n&&m.filter(x=>(x.net||0)>0).length>=Math.ceil(n/2)};
 /* Lessons: each way of failing teaches the founder something that carries into the next company. */
 const LESSONS={cash:{n:'Watch the runway',d:'You get the low-cash warning when runway drops under 6 months, not 2.'},
