@@ -490,7 +490,7 @@ export function storyArcs(G) {
       c: [{ l: 'Launch everything at once', odds: .35, win: { fx: { usersPct: 25, hype: 12, cashPct: -25 }, flag: { bigSpend: 'won' }, t: 'It works, for now.' }, lose: { fx: { cashPct: -30, hype: -6, morale: -6 }, flag: { bigSpend: 'lost' }, t: 'Half of it flops. The money is gone anyway.' } },
         { l: 'Spend only where the numbers already work', fx: { usersPct: 6, cashPct: -6 }, flag: { bigSpend: 'careful' }, t: 'The board calls you timid. The bank balance calls you wise.' }],
       learn: 'Quibi raised about $1.75 billion and shut down six months after launch in 2020. Money can\'t buy product-market fit.' },
-    { id: 'cs_audit', arc: ['Real moments', 1, 1], when: () => goal() >= 2 && mi() >= 20 && !fl('audit'),
+    { id: 'cs_audit', arc: ['Real moments', 1, 1], when: () => goal() >= 2 && mi() >= 20 && !fl('audit') && ((S().staff || {}).fin > 0 || (S().staff || {}).cfo > 0),
       title: 'The auditor can\'t find money your finance head says exists',
       lines: [['lakshmi', 'He says it is held by a partner abroad. The partner hasn\'t replied in three weeks.'], ['vikram', 'He has been with us since the start. I trust him.']],
       text: 'Trust is not an accounting standard.',

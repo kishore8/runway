@@ -90,7 +90,7 @@ export const CRISES = [
   {title:'The food inspector arrives with a hint',tl:40,sec:'food',text:'An inspector arrives unannounced at your kitchen. He finds a minor labelling issue and says, quietly, that it can be "settled" right now without paperwork.',
    c:[{l:'Refuse politely and take the formal notice',fx:{cash:-60000,morale:4,hype:2},t:'You pay a small fine and fix the labels. Your team sees what kind of company this is.'},
     {l:'Pay him quietly',fx:{cash:-100000,hype:-10,morale:-8},t:'Bribery is illegal. He returns every month and you now have a problem you cannot report.'},
-    {l:'Call your lawyer and keep him waiting politely',fx:{cash:-30000,hype:1},t:'The lawyer arrives, the notice is formal, and everyone behaves.'}],
+    {l:'Call a lawyer and keep him waiting politely',fx:{cash:-30000,hype:1},t:'The lawyer arrives, the notice is formal, and everyone behaves.'}],
    to:{fx:{cash:-120000,hype:-6,morale:-5},t:'You stalled. He closed the visit with a harsher notice and a heavier fine.'}},
 
   {title:'Your lead engineer resigns before a launch',tl:40,text:'The engineer who built the core of your product resigns, two days before a major launch. She has another offer, and her notice period is 15 days.',
