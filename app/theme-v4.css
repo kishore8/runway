@@ -195,7 +195,7 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
  #tabbar .bn{position:absolute;top:2px;right:calc(50% - 22px)}
  #tabbar details .menu{position:fixed;left:8px;right:8px;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));max-height:60vh;overflow:auto}
  body.has-tabs #app{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
- body.has-tabs .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+ body.has-tabs .toast{top:auto;bottom:calc(80px + env(safe-area-inset-bottom))}
  body.has-tabs .modal .sheet{margin-bottom:calc(64px + env(safe-area-inset-bottom))}
 }
 /* HUD chips: on phones two chips, the rest behind "+N" */
@@ -208,7 +208,6 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 @media (max-width:760px){
  body.stage .shell.ph-hq.side-off .side{display:block;top:auto;bottom:calc(var(--belowh,0px) + 2*var(--gap));height:74px;overflow:hidden;cursor:pointer;border-radius:16px 16px 12px 12px;padding-top:14px}
  body.stage .shell.ph-hq.side-off .side::before{content:'';position:absolute;left:50%;top:6px;width:38px;height:4px;margin-left:-19px;border-radius:4px;background:rgba(255,255,255,.35)}
- body.stage .shell.ph-hq.side-off .side::after{content:'Tap for your company';position:absolute;right:14px;top:12px;font-size:11px;color:var(--mut,#9aa4b2)}
  body.stage .shell.ph-hq.side-off .sidetog{display:none}
  body.stage .side{transition:height .25s ease}
 }
@@ -246,10 +245,11 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
  #bar .resrow>.chip .v{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
  #bar .resrow>.chip .v small{display:none!important}
  body.stage .wctl{display:none}
- body.stage .coach{top:calc(var(--shh,0px) + var(--hudh,44px) + 3*var(--gap));bottom:auto;left:var(--gap);right:var(--gap);max-width:none;font-size:13px}
+ body.stage .shell.ph-hq .coach{top:calc(var(--shh,0px) + var(--hudh,44px) + 3*var(--gap));bottom:auto;left:var(--gap);right:var(--gap);max-width:none;font-size:13px}
  body.stage #below .cities{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
  body.stage #below .cities::-webkit-scrollbar{display:none}
  body.stage #below .cities .muted,body.stage #below .cities .grow{display:none}
  body.stage #below .cities>*{flex:0 0 auto}
 }
 @media (max-width:640px){body.stage.has-tabs #shell{bottom:calc(64px + env(safe-area-inset-bottom))}}
+@media (max-width:640px){body.stage .hud{flex-wrap:wrap;row-gap:6px}}
