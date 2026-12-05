@@ -4,6 +4,7 @@ import { adminClient } from '@/lib/supabase/server';
 import { setContext, type GameState, type GameEvent } from '@/lib/engine/core';
 import { PACKS, rupees } from '@/lib/payments/packs';
 import { razorpayReady } from '@/lib/payments/razorpay';
+import { SALES_ON } from '@/lib/site';
 
 /*
  * Live operations: the systems that bring players back and pay the bills.
@@ -23,7 +24,7 @@ export const CONFIG = {
   skipSeconds: 900, // a rewarded skip moves every waiting timer forward 15 minutes
   adGems: 3,
   wildcardGemPrice: 15,
-  paymentsEnabled: process.env.PAYMENTS_ENABLED === 'true',
+  paymentsEnabled: process.env.PAYMENTS_ENABLED === 'true' && SALES_ON,
 };
 
 export type AdKind = 'wildcard' | 'boost' | 'gems' | 'skip' | 'ask';

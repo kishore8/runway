@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SiteHeader from '@/app/site-header';
 import SiteFooter from '@/app/site-footer';
 import { operatorLine } from '@/lib/site';
+import { SALES_ON } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'About · Runway' };
 
@@ -27,7 +28,7 @@ export default function About() {
         </p>
         <h2>Free to play</h2>
         <p>
-          Runway is free. Optional <Link href="/pricing">gem packs</Link> pay for the servers and the AI that powers your team&apos;s advice.
+          Runway is free.{SALES_ON ? <> Optional <Link href="/pricing">gem packs</Link> pay for the servers and the AI that powers your team&apos;s advice.</> : null}
         </p>
         <h2>Who makes it</h2>
         <p>{operatorLine()} It is an independent project, made in India.</p>

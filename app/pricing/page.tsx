@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SiteHeader from '@/app/site-header';
 import SiteFooter from '@/app/site-footer';
 import { PACKS, rupees } from '@/lib/payments/packs';
+import { SALES_ON } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'Pricing · Runway' };
 
@@ -13,9 +14,11 @@ export default function Pricing() {
       <main className="site legal">
         <h1>Pricing</h1>
         <p>
-          <b>Runway is free to play.</b> You can play the whole story, raise money, expand to new cities and compete in leagues without paying. Optional gem packs give you extras.
+          <b>Runway is free to play.</b> You can play the whole story, raise money, expand to new cities and compete in leagues without paying. {SALES_ON ? 'Optional gem packs give you extras.' : 'Gems for extras are earned by playing.'}
         </p>
 
+        {SALES_ON ? (
+          <>
         <h2>Gem packs</h2>
         <table className="hof">
           <thead>
@@ -36,6 +39,14 @@ export default function Pricing() {
           </tbody>
         </table>
         <p className="muted">One-time purchases, not subscriptions. Prices are in Indian rupees and include applicable taxes. Paid securely through Razorpay (UPI, cards, net banking, wallets).</p>
+
+          </>
+        ) : (
+          <>
+            <h2>Gem packs</h2>
+            <p>Gem packs are not on sale yet. Everything in the game can be played for free, and gems can be earned from daily missions.</p>
+          </>
+        )}
 
         <h2>What gems are for</h2>
         <ul>

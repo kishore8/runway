@@ -4,12 +4,18 @@
  *   NEXT_PUBLIC_OPERATOR_ADDRESS  a postal address for legal notices (Razorpay asks for one)
  * Until they are set, the pages say "the Runway team" and leave the address out.
  */
+/* Who runs Runway is hidden for now (no personal name or home address on the site). When there is a
+   business name or an office address, set NEXT_PUBLIC_SHOW_OPERATOR=1 in Vercel along with the two
+   variables above. Selling gem packs stays off while this is hidden (see SALES_ON). */
+const SHOW_OPERATOR = process.env.NEXT_PUBLIC_SHOW_OPERATOR === '1';
+/** Gem packs for real money: paused until the operator details are public again. */
+export const SALES_ON = SHOW_OPERATOR;
 export const SITE = {
   name: 'Runway',
   url: 'https://runwaygame.app',
   email: 'support@runwaygame.app',
-  operator: (process.env.NEXT_PUBLIC_OPERATOR_NAME || '').trim(),
-  address: (process.env.NEXT_PUBLIC_OPERATOR_ADDRESS || '').trim(),
+  operator: SHOW_OPERATOR ? (process.env.NEXT_PUBLIC_OPERATOR_NAME || '').trim() : '',
+  address: SHOW_OPERATOR ? (process.env.NEXT_PUBLIC_OPERATOR_ADDRESS || '').trim() : '',
   country: 'India',
   updated: '1 December 2026',
 };
