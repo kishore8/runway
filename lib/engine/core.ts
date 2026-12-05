@@ -570,7 +570,7 @@ const cogs=m=>Math.round(m*(1-GMR()));
    2% for data centres (power and cooling). */
 const upkRate=t=>t==='farm'?.02:.01;
 const bldUpkeep=()=>S.phase==='hq'&&S.b?Math.round(S.b.reduce((a,b)=>a+(b.lvl?cost(b.t,b.lvl)*upkRate(b.t):0),0)*cityMul('ops')*(S.infl||1)):0;
-const opsCost=()=>Math.round(mrr()*((1-GMR())+.06)*cityMul('ops')*opsCut()*(S.opsAdj||1)*(S.opsTemp&&S.opsTemp.until>(S.mi||0)?S.opsTemp.mul:1))+lev().budget+divCost()+bldUpkeep();
+const opsCost=()=>Math.round(mrr()*((1-GMR())*(1+(cityMul('ops')-1)*.25)+.06*cityMul('ops'))*opsCut()*(S.opsAdj||1)*(S.opsTemp&&S.opsTemp.until>(S.mi||0)?S.opsTemp.mul:1))+lev().budget+divCost()+bldUpkeep();
 /* The wider team: beyond your named hires, a real company at this revenue needs more people. */
 const staffN=()=>S.phase==='hq'?Math.max(0,Math.round((arr()/RPE()-heads())*(S.staffAdj||1))):0;
 const staffCost=()=>Math.round(staffN()*100000*cityMul('sal'));
@@ -590,7 +590,7 @@ function apStep(){if(!(S.ap>0))return;if(S.cash>0){const p=Math.min(S.ap,Math.ro
  else log(`You still owe ${money(S.ap)} in overdue salaries and bills (month ${S.apM}). Suppliers are slowing down and staff are anxious. Raise money or cut costs now.`,'bad')}
 function moraleStep(){if(!S.clim||S.phase!=='hq')return;if(S.morale>12){S.lowM=0;return}S.lowM=(S.lowM||0)+1;
  if(S.lowM===3){layoff(12);S.hype=clamp(S.hype-8);inboxAdd({title:'People are quitting',from:'Your team',text:'Morale has been at rock bottom for three months. About one in eight people resigned this month, and the rest are updating their CVs. Rest, raises, an HR lead or a break room would help.'});log('Morale at rock bottom: about one in eight people resigned.','bad')}
- else if(S.lowM===6)inboxAdd({title:'You are running on empty',from:'Your co-founder',text:'Six months at rock bottom. You are not sleeping and the team can tell. If nothing changes, this ends with you, not the company.'});
+ else if(S.lowM===6)inboxAdd({title:'You are running on empty',from:S.flags&&S.flags.priya==='cofounder'?'Your co-founder':'Your closest colleague',text:'Six months at rock bottom. You are not sleeping and the team can tell. If nothing changes, this ends with you, not the company.'});
  else if(S.lowM>=9)end('burnout')}
 function rivalStep(){if(S.phase!=='hq')return;if(!S.rival)S.rival={...rivalS(),n:RIV()};rivalBrain();const r=S.rival,h=S.hist||[],g=h.length>1&&h[h.length-2]>0?h[h.length-1]/h[h.length-2]-1:0,pe=lev().price*(1-lev().disc/100);
  const mv=MK.rivalMonth(r,pe,g,mVal(),rng());S.rival={...r,...mv.rival};const n=r.n,np=S.rival;
@@ -687,7 +687,7 @@ function choose(i){const card=cardById(S.card);if(!card)return;const ch=card.c[i
 function finishMonth(card,pickL,r){ap(r.fx||{},card.title);const rep=resolveMonth();S.out={t:r.t,luck:r.luck||'',fx:r.fx||{},rep,pick:pickL,learn:card.learn||''};
  if(card.id!=='ai'&&card.id!=='arc')S.used.push(card.id);if(/Indian languages/.test(pickL))S.vern=1;if(card.y)S.eraSeen.push(card.id);remember(card.title,pickL,r.t);
  log(`${dstr(S.mi-1)}: ${card.title}. ${r.t}`,r.luck==='It did not pay off.'||r.verdict==='bad'?'bad':'');snd(rep.pen.length?'bad':'click');save();render()}
-function scriptedCard(){const fits=c=>(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp)&&(!c.need||done(c.need));let pool=[...G,...LCARDS()].filter(c=>indOK(c)&&fits(c)&&!S.used.includes(c.id));
+function scriptedCard(){const fits=c=>(!c.when||c.when(S))&&(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp)&&(!c.need||done(c.need));let pool=[...G,...LCARDS()].filter(c=>indOK(c)&&fits(c)&&!S.used.includes(c.id));
  if(!pool.length){S.used=[];pool=[...G,...LCARDS()].filter(c=>indOK(c)&&fits(c)&&c.id!==S.card)}return pool[rnd(pool.length)].id}
 function nextMonth(){const r=nextMonth0();if(!M&&S.phase==='garage')runwayCheck();return r}
 function nextMonth0(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<b*(les('cash')?6:2)&&!S.lowWarn){S.lowWarn=1;toast(`Careful: only about ${Math.max(1,Math.floor(S.cash/b))} month(s) of cash left. Pick cheaper options or grow revenue.`)}}
@@ -910,7 +910,7 @@ export function goalAt(g=GOALS[S&&S.goal]){return g?Math.round(g.at*(S&&S.goal==
 function pitchStart(){const g=GOALS[S.goal];if(!g)return;if(mrr()<goalAt(g))return toast(`Investors want ${money(goalAt(g)*12)} ARR first`);if(g.hq&&hqL()<g.hq)return toast(`Bankers want HQ level ${g.hq} first`);
  if(S.clock<(S.pcd||0))return toast('Investors are not taking your calls yet');
  if(g.ipo&&S.clim&&S.clim.k==='winter')return toast('The IPO window is shut: nobody is listing in a funding winter. Keep building and wait for the market to turn.');
- if(g.ipo&&S.clim&&!ipoReady())return toast('The bankers want a record of profit first: at least four profitable months in the last six, including the last two. Public investors buy profits, not promises.');
+ if(g.ipo&&S.clim&&!ipoReady())return toast('The bankers want a record of profit first: at least four profitable months in the last six (before one-off costs), including the latest, and a profit over the six months. Public investors buy profits, not promises.');
  {const need=missingFor(g.ipo?['post','gst','esi','epf','annual','tm']:['post']).filter(id=>id!=='annual'||S.annualDue||g.ipo);const n2=need.filter(id=>{const r=RG(id);return id==='tm'||id==='post'||id==='gst'||isDue(r)||(id==='annual'&&g.ipo&&!done('annual'))});if(n2.length){M={k:'dd',need:n2,g};return renderModal()}}
  if(S.llp){if(S.cash<150000)return toast('Converting your LLP to a Pvt Ltd costs ₹1.5L');S.cash-=OUT(150000,'legal','LLP converted to a private limited company');S.llp=0;log('Converted the LLP to a Pvt Ltd for ₹1.5L so investors can come in.');toast('LLP converted to Pvt Ltd: −₹1.5L')}
  const all=[...(g.ipo?QS_IPO:QS),...(LOC()?(g.ipo?LOC().qsIpo:LOC().qs):[])].filter(indOK),qs=pickQs(all);M={k:'pitch',g,qs,step:0,conf:Math.round(30+clim().cf+(g.ipo&&S.clim&&!profitRun(6)?-15:0)+S.hype/5+Math.min(15,S.trophies/20)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)),notes:[...(done('dpiit')?['+6 for DPIIT recognition']:[]),...(cityP().pitch?[`+${cityP().pitch} for ${S.city}'s investor network`]:[])]};renderModal()}
@@ -1034,7 +1034,7 @@ function counter(k,v){const f=S.fr,sh=f&&f.sheets[k];if(!sh||sh.countered||sh.go
  else if(rng()<.3){f.sheets.splice(k,1);const x=f.inv.find(y=>y.id===sh.id);if(x){x.st='pass';x.why='Walked away after your counter'}log(`${n} walked away after your counter.`,'bad');toast(`${n} walked away`);snd('bad')}
  else{toast(`${n} held firm`)}}
 function signSheet(k){const f=S.fr,sh=f&&f.sheets[k];if(!sh||f.dd)return 'bad';if(S.clim){const mm=(S.imem=S.imem||{});f.sheets.forEach(o=>{if(o!==sh)mm[o.id]=(mm[o.id]||0)-8})}f.dd={sheet:sh,at:S.clock+45*PACE(),len:45*PACE()};
- if(sh.foreign){const c=150000;S.cash-=OUT(c,'legal','Foreign investment paperwork');log(`Foreign investment paperwork: a valuation report under FEMA pricing rules (−${money(c)}). After allotting shares, Form FC-GPR goes to the RBI on the FIRMS portal within 30 days.`)}
+ if(sh.foreign){const c=150000;S.cash-=OUT(c,'legal','Foreign investment paperwork');log(PK?`Foreign investment paperwork: a valuation report and the filings for money from abroad (−${money(c)}).`:`Foreign investment paperwork: a valuation report under FEMA pricing rules (−${money(c)}). After allotting shares, Form FC-GPR goes to the RBI on the FIRMS portal within 30 days.`)}
  log(`Signed the term sheet with ${invN(sh.id)}. Due diligence has started.`,'good');
  M={k:'evout',r:{t:`Due diligence has started with ${invN(sh.id)}. Their lawyers are checking your contracts, filings and cap table${sh.foreign?', and the FEMA paperwork for foreign money':''}. It takes a little while.`,fx:{}}}}
 function closeRound(){S.lastRoundAt=S.mi||0;const f=S.fr,sh=f.dd.sheet,g=GOALS[f.g],n=invN(sh.id);
@@ -1947,7 +1947,9 @@ const FUT=[
   {l:'Upgrade your security now',fx:{hype:4},x:'spend',t:'Safe, and first to say so.'},
   {l:'Hope you are not a target',odds:.6,win:{fx:{},t:'Nobody comes for you.'},lose:{fx:{cashPct:-10,hype:-12},t:'A breach. Customers are furious.'}}]}];
 /** Profitable in at least half of the last n closed months (what listing bankers look for). */
-const ipoReady=()=>{const m=(S.fin&&S.fin.months||[]).slice(-6);return m.length>=6&&m.filter(x=>(x.net||0)>0).length>=4&&m.slice(-2).every(x=>(x.net||0)>0)};
+/** Bankers judge the operating record: profit before one-off hits (a tax notice, a recall), four of the last six months, the latest month, and the six months together. */
+const opNet=x=>(x.net||0)-(x.oneoff||0);
+const ipoReady=()=>{const m=(S.fin&&S.fin.months||[]).slice(-6);return m.length>=6&&m.filter(x=>opNet(x)>0).length>=4&&opNet(m[m.length-1])>0&&m.reduce((a,x)=>a+opNet(x),0)>0};
 const profitRun=n=>{const m=(S.fin&&S.fin.months||[]).slice(-n);return m.length>=n&&m.filter(x=>(x.net||0)>0).length>=Math.ceil(n/2)};
 /* Lessons: each way of failing teaches the founder something that carries into the next company. */
 const LESSONS={cash:{n:'Watch the runway',d:'You get the low-cash warning when runway drops under 6 months, not 2.'},

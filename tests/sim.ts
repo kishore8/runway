@@ -109,6 +109,10 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       const rw = E.runwayM(), cost = E.payroll() + X._test.opsCost();
       const plot = () => Array.from({ length: 100 }, (_, k) => k).find((k) => E.plotOpen(k) && !state.b.some((b: any) => b.i === k));
       const tryBuild = (t: string, mult: number) => { if (E.count(t, state.city) < E.maxN(t, state.city) && state.cash > E.cost(t, 1) * mult && E.busy() < state.builders) { const i = plot(); if (i != null) { act({ type: 'build', t, i }); E.bindView(state); } } };
+      // a careful founder whose IPO waits only on a record of profit stops expanding, hiring and upgrading until the books turn
+      const gNow = E.GOALS[state.goal] as any, opNet = (x: any) => (x.net || 0) - (x.oneoff || 0), last6 = (state.fin?.months || []).slice(-6);
+      const profitable = last6.length >= 6 && last6.filter((x: any) => opNet(x) > 0).length >= 4 && opNet(last6[last6.length - 1]) > 0;
+      const holdIPO = style === 'diligent' && !!gNow?.ipo && !state.listed && m >= X.goalAt(gNow) && !profitable;
       if (style === 'diligent') {
         // price for the business: price-sensitive markets slightly under normal, trusted brands over it when the product is good
         const el = ({ marketplace: 1.8, food: 1.5, fintech: 1.4, hardware: 1.3 } as any)[X.ARCH()] || 1;
@@ -122,12 +126,12 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         if (state.morale < 50) { tryBuild('cafe', 2); tryBuild('gym', 2); }
         if (state.users > E.cap() * 0.8) tryBuild('farm', 2);
         if (X.mQual() < 1) tryBuild('lab', 3);
-        tryBuild('sales', 3); tryBuild('shield', 4);
+        if (!holdIPO) { tryBuild('sales', 3); tryBuild('shield', 4); }
         const hq = state.b.find((b: any) => b.t === 'hq' && b.i < E.PLOT);
-        if (hq && !hq.up && E.busy() < state.builders && E.heads() + 2 >= E.seats() && state.cash > E.cost('hq', hq.lvl + 1) * 3 && hq.lvl < 6) act({ type: 'upgrade', i: hq.i });
+        if (!holdIPO && hq && !hq.up && E.busy() < state.builders && E.heads() + 2 >= E.seats() && state.cash > E.cost('hq', hq.lvl + 1) * 3 && hq.lvl < 6) act({ type: 'upgrade', i: hq.i });
         E.bindView(state);
         const up = state.b.filter((b: any) => !b.up && b.lvl && b.t !== 'hq' && (b.t !== 'farm' || state.users > E.cap() * 0.85)).sort((a: any, b: any) => a.lvl - b.lvl)[0];
-        if (up && E.busy() < state.builders && rw > 12 && state.cash > E.cost(up.t, up.lvl + 1) * 4 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
+        if (!holdIPO && up && E.busy() < state.builders && rw > 12 && state.cash > E.cost(up.t, up.lvl + 1) * 4 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
         E.bindView(state);
         // a careful founder reads the inbox: answers operations problems with the first (real) fix and other messages sensibly
         for (const msg of (state.inbox || []).filter((x: any) => x.c && !x.res).slice(0, 3)) { act({ type: 'msg', id: msg.id, i: 0 }); E.bindView(state); }
@@ -135,7 +139,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         const nd = (X.needs() || []).find((x: any) => x.k === 'r');
         const opsWeak = X.opsInfo && X.opsInfo() && X.opsInfo().health < 65 && !E.st?.('ops') && !(state.staff || {}).ops;
         const need = state.morale < 35 && !(state.staff || {}).hr ? 'hr' : opsWeak ? 'ops' : nd ? nd.t : X.mQual() < 1 ? 'eng' : X.supCov() < 0.7 ? 'sup' : ['rep', 'mkt', 'eng'][Math.floor(R() * 3)];
-        if (E.heads() + state.pend.length < E.seats() && rw > 8 && state.cash > cost * 5) act({ type: 'hire', r: need });
+        if (!holdIPO && E.heads() + state.pend.length < E.seats() && rw > 8 && state.cash > cost * 5) act({ type: 'hire', r: need });
         E.bindView(state);
       } else if (style === 'risky') {
         // growth at any cost: deep discounts, big marketing, build and hire everything
@@ -161,7 +165,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if (state.fr) { for (let k = 0; k < (state.fr?.inv.length || 0); k++) { if (state.fr?.inv[k].st === 'new') act({ type: 'reach', k, on: state.fr.intros > 0 }); } if (state.fr && state.fr.sheets.length && !state.fr.dd) { const best = state.fr.sheets.map((x: any, k: number) => ({ x, k })).sort((a: any, b: any) => (b.x.pre || 0) - (a.x.pre || 0))[0]; if (style === 'risky' && !best.x.countered) act({ type: 'counter', k: best.k, v: 0 }); if (state.fr?.sheets.length) act({ type: 'sign', k: 0 }); } }
       const g = E.GOALS[state.goal];
       if (g && !state.fr && E.mrr() >= (E as any).goalAt(g) && (!g.hq || E.hqL() >= g.hq) && state.clock >= (state.pcd || 0)) { act({ type: 'pitch' }); if (state.pending?.k === 'deck') act({ type: 'deck', i: Math.floor(R() * 3) }); continue; }
-      if (state.clock >= state.cd && state.cash > 5e7 && R() < 0.3) { act({ type: 'cityMenu' }); if (state.pending?.k === 'city' && state.pending.rv.length) act({ type: 'expand', k: 0 }); continue; }
+      if (!holdIPO && state.clock >= state.cd && state.cash > 5e7 && R() < 0.3) { act({ type: 'cityMenu' }); if (state.pending?.k === 'city' && state.pending.rv.length) act({ type: 'expand', k: 0 }); continue; }
       if (state.listed && style === 'lazy' && (state.qn || 0) >= 6) { act({ type: 'retire' }); continue; }
       if (state.listed && (state.qn || 0) >= 12) { act({ type: 'retire' }); continue; }
       now += 10000; state = E.advance(state, now).state; steps++;
