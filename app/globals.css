@@ -1337,11 +1337,11 @@ ul.gd li.locked b{opacity:.6}
 .books.led td:nth-child(2){min-width:240px}
 
 /* what changed last month */
-.why{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+ul.why{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
 .why li{display:grid;grid-template-columns:minmax(0,1fr) 120px max-content;gap:10px;align-items:center;font-size:14px}
-.why i{display:block;height:8px;border-radius:4px;background:#2e9e4f}.why i.neg{background:#ff5a5f}
-.why b{text-align:right;font-variant-numeric:tabular-nums}
-@media (max-width:560px){.why li{grid-template-columns:1fr max-content}.why i{display:none}}
+ul.why i{display:block;height:8px;border-radius:4px;background:#2e9e4f}ul.why i.neg{background:#ff5a5f}
+ul.why b{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:560px){.why li{grid-template-columns:1fr max-content}ul.why i{display:none}}
 
 /* ---------- phones: pop-ups become bottom sheets ---------- */
 @media (max-width:640px){
