@@ -198,3 +198,23 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
  body.has-tabs .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
  body.has-tabs .modal .sheet{margin-bottom:calc(64px + env(safe-area-inset-bottom))}
 }
+/* HUD chips: on phones two chips, the rest behind "+N" */
+.hud-tog{display:none}
+@media (max-width:640px){
+ body.stage .hud-more{display:none}body.stage .hud-more.open{display:contents}
+ body.stage .hud-tog{display:inline-flex;cursor:pointer;font-weight:700}
+}
+/* Phones: the company panel is a pull-up sheet. Collapsed it shows the next goal and its progress; tap to open */
+@media (max-width:760px){
+ body.stage .side-off .side{display:block;top:auto;bottom:calc(var(--belowh,0px) + 2*var(--gap));height:74px;overflow:hidden;cursor:pointer;border-radius:16px 16px 12px 12px;padding-top:14px}
+ body.stage .side-off .side::before{content:'';position:absolute;left:50%;top:6px;width:38px;height:4px;margin-left:-19px;border-radius:4px;background:rgba(255,255,255,.35)}
+ body.stage .side-off .side::after{content:'Tap for your company';position:absolute;right:14px;top:12px;font-size:11px;color:var(--mut,#9aa4b2)}
+ body.stage .side-off .sidetog{display:none}
+ body.stage .side{transition:height .25s ease}
+}
+@media (max-width:760px) and (prefers-reduced-motion:reduce){body.stage .side{transition:none}}
+/* a payment or a round lands: the number flashes */
+@keyframes bumpUp{0%{box-shadow:0 0 0 0 rgba(63,191,143,.0)}30%{box-shadow:0 0 0 3px rgba(63,191,143,.55)}100%{box-shadow:0 0 0 0 rgba(63,191,143,0)}}
+@keyframes bumpDown{0%{box-shadow:0 0 0 0 rgba(232,80,74,0)}30%{box-shadow:0 0 0 3px rgba(232,80,74,.55)}100%{box-shadow:0 0 0 0 rgba(232,80,74,0)}}
+.chip.bump-up{animation:bumpUp .9s ease}.chip.bump-down{animation:bumpDown .9s ease}
+@media (prefers-reduced-motion:reduce){.chip.bump-up,.chip.bump-down{animation:none}}
