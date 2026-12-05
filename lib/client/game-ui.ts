@@ -815,7 +815,7 @@ function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;con
  return['Next: upgrade your HQ to unlock more buildings and desks','hqup']}
 function cityBadge(){const c=vcity(),th=CTHF(c);return `<div class="cbadge" style="--cacc:${th.acc}"><b>${th.em} ${esc(c)}</b><span>${esc(th.motto)}</span></div>`}
 function hudHTML(){const ph=S.phase;
- if(ph==='intro')return `<div class="in-notif" role="note"><span class="in-lock" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></span><div><b>Badge access revoked</b><span>Monday, 9:17 am. Six years, gone in one video call.</span></div><time>now</time></div>`;
+ if(ph==='intro')return '';/* every founder starts from their own background now (laid off, quit, student...), so the start screen does not assume a layoff */
  if(ph==='over')return '';
  const chp=chapter(),vc=ph==='hq'?vcity():S.city,vp=CITYP[vc]||{};const gi=ph==='hq'?goalInfo(S):null,gpill=gi?`<span class="pill ${gi.done?'good':''}" title="Goal of the month: reward ${esc(money(gi.rw))}">🎯 ${esc(gi.text)} · ${gi.done?'done':Math.round(gi.p*100)+'%'}</span>`:'';const extra=climPill()+gpill,nx=(extra.match(/class="pill/g)||[]).length;return `${cityBadge()}${monthsPill()}${nx?`<span class="hud-more${HUDALL?' open':''}">${extra}</span><button class="pill hud-tog" data-act="hudAll" aria-expanded="${HUDALL}">${HUDALL?'Less':'+'+nx}</button>`:''}`}
 let HUDALL=false;
