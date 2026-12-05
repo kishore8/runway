@@ -13,7 +13,7 @@ function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 /* Options for the session checker: play through the browser's path (instant guesses for quick
    actions), save and reload the state like the database does, leave and come back, and report
    anything wrong instead of carrying on silently. */
-export type PlayOpts = { client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void };
+export type PlayOpts = { client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number };
 const QOK = new Set(['collect', 'collectAll', 'build', 'upgrade', 'hire', 'fire', 'levers', 'dismiss', 'file', 'land', 'builder', 'speed']);
 const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]), (st.pend || []).map((p: any) => p.r), st.lev, st.staff, st.regs, st.loc]);
 
@@ -68,7 +68,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if ((E as any).grantDaily) state = (E as any).grantDaily(state, 1 + (guard / 180) % 7, now).state;
       if (opts.client) state = JSON.parse(JSON.stringify(state));
     }
-    if ((state.mi || 0) > 150) { long = true; break; } // twelve years in: enough for any check, and keeps test runs bounded
+    if ((state.mi || 0) > (opts.maxMi ?? 150)) { long = true; break; } // twelve years in: enough for any check, and keeps test runs bounded
     E.bindView(state);
     if (opts.onStep) opts.onStep(state);
     const p = state.pending;

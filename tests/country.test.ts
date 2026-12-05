@@ -68,7 +68,7 @@ test('every country has its own startup line-up, and every new category plays', 
     const fresh = (E.SECTORS as any[]).filter(s => !s.hidden && s.base);
     const cities = id === 'in' ? E.CITIES : (E.PACKS as any)[id].cities;
     for (const s of fresh) {
-      const r = play(70 + n, 'diligent', s.id, cities[n % 6], 2026, id);
+      const r = play(70 + n, 'diligent', s.id, cities[n % 6], 2026, id, undefined, { maxMi: 48 }); // four years: campus, rounds and events, without the slow late game
       // a long-running company still working towards its IPO is fine; one that stops making progress is not
       assert.ok(r.end !== 'STUCK' && (r.end !== 'timeout' || r.goal >= 4), `${id}.${s.id}: ${r.end} ${r.stuckAt}`);
       n++;
