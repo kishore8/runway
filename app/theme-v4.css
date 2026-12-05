@@ -184,3 +184,17 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 .note{position:fixed;left:50%;top:64px;transform:translate(-50%,-12px);max-width:min(560px,92vw);text-align:left;background:var(--board);color:var(--ink,#fff);border:1px solid #000;border-radius:var(--r2);padding:10px 14px;font-size:14px;line-height:1.45;z-index:29;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.35)}
 .note.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}.note b{margin-right:4px}.note .muted{display:block;margin-top:4px;font-size:12px}
 @media (prefers-reduced-motion:reduce){.note{transition:none}}
+/* Phones: the main buttons become a tab bar at the bottom, in thumb reach, with labels */
+#tabbar:empty{display:none}
+@media (max-width:640px){
+ #tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;gap:2px;justify-content:space-around;align-items:stretch;background:var(--board);border-top:1px solid #000;box-shadow:0 -6px 18px rgba(0,0,0,.35);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+ #tabbar>.btn,#tabbar>details>summary{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;min-height:52px;border:0;background:transparent;box-shadow:none;position:relative;color:var(--ink)}
+ #tabbar>.btn:not(.alt){color:var(--acc)}
+ #tabbar>details{flex:1 1 0;display:flex;position:static}
+ #tabbar .bl{display:block!important;font-size:11px;line-height:1.1;font-weight:600}
+ #tabbar .bn{position:absolute;top:2px;right:calc(50% - 22px)}
+ #tabbar details .menu{position:fixed;left:8px;right:8px;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));max-height:60vh;overflow:auto}
+ body.has-tabs #app{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+ body.has-tabs .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+ body.has-tabs .modal .sheet{margin-bottom:calc(64px + env(safe-area-inset-bottom))}
+}
