@@ -219,7 +219,7 @@ const PUB=[
   {l:'Push for profitability this year',fx:{hype:-4,pxPct:5},t:'Analysts love it. The team grumbles about budget cuts.'},
   {l:'Double down on growth',fx:{cash:-100000000,users:5000,pxPct:-3},t:'Users pour in. The stock wobbles on cash burn.'}]}];
 const H=[
- {title:'A unicorn wants your CTO',text:'A big unicorn offered Priya double her salary and fat ESOPs.',c:[
+ {title:'A unicorn wants your CTO',when:S=>S.flags&&S.flags.priya==='cofounder',text:'A big unicorn offered Priya double her salary and fat ESOPs.',c:[
   {l:'Counter with ESOPs and ₹15L',fx:{cash:-1500000,morale:10,own:-1},t:'She stays. The team noticed you fought for her.'},
   {l:'Let her decide',odds:.5,win:{fx:{morale:5},t:'She stays, for the mission.'},lose:{fx:{morale:-25,hype:-10},t:'She left. The team is rattled.'}}]},
  {title:'Funding winter',text:'Global investors have pulled back. Your board wants you to cut burn by 30%.',c:[
@@ -883,8 +883,8 @@ export function adviceInfo(){if(!S||!S.clim||S.phase!=='hq')return [];const T=(f
  if(q>1.1&&L.price<=1.02&&sc>.7)add(5,whoMkt(),'Customers rate you above the rest: charge for it',`Your product is clearly better than what customers expect for the price. A 10% price rise loses few customers and goes straight to profit.`,lv({price:Math.min(1.5,Math.round((L.price+.1)*100)/100)}),'Raise price 10%','The best time to raise prices is when customers clearly get more than they pay for.')
  /* product, support, operations, team */
  if(cp>.85){const t=['farm','wh'].find(x=>B[x]&&count(x,S.city)<maxN(x,S.city)),i=freePlot();if(t&&i!=null)add(9,whoTech(),`You are at ${Math.round(cp*100)}% of capacity`,`New ${U()} will soon be turned away. Build a ${BN(t)} now; it takes time to come online.`,{type:'build',t,i},`Build a ${BN(t)} (${money(cost(t,1))})`,'Add capacity before you hit the limit. Turning customers away during growth costs far more than an early build.')}
- if(sc<.7&&S.users>1500)add(8,whoOps(),`Support covers only ${Math.round(sc*100)}% of customers`,'Tickets wait days. Unanswered problems become cancellations and angry posts. Hire support now.',{type:'hire',r:'sup'},`Hire a ${rn('sup').toLowerCase()}`,'Support is cheaper than churn. Watch how long a ticket waits and hire before it hurts.')
- if(q<.95)add(7,whoTech(),'The product is behind what customers expect','Customers compare what they get with what they pay. Another engineer improves the product every month from the day they join.',{type:'hire',r:'eng'},`Hire a ${rn('eng').toLowerCase()}`,'When customers say the product is behind, invest in the product before marketing. Ads bring people to a product; only the product keeps them.')
+ if(sc<.7&&S.users>1500)add(8,whoOps(),`Support covers only ${Math.round(sc*100)}% of customers`,'Tickets wait days. Unanswered problems become cancellations and angry posts. Hire support now.',{type:'hire',r:'sup'},hireLabel('sup'),'Support is cheaper than churn. Watch how long a ticket waits and hire before it hurts.')
+ if(q<.95)add(7,whoTech(),'The product is behind what customers expect','Customers compare what they get with what they pay. Another engineer improves the product every month from the day they join.',{type:'hire',r:'eng'},hireLabel('eng'),'When customers say the product is behind, invest in the product before marketing. Ads bring people to a product; only the product keeps them.')
  if(S.morale<45){const t=count('cafe',S.city)<maxN('cafe',S.city)?'cafe':count('gym',S.city)<maxN('gym',S.city)?'gym':null,i=freePlot();if(t&&i!=null)add(7,st('hr')?`Your ${rn('hr').toLowerCase()}`:'Your chief of staff',`Team morale is ${Math.round(S.morale)}`,'Tired people make mistakes and start interviewing elsewhere. A break space helps every day; so does a week without new fires.',{type:'build',t,i},`Build a ${BN(t)} (${money(cost(t,1))})`,'Morale is a lead indicator: it drops months before people quit. Fix it before the resignations start.')}
  {const r=S.rival;if(r&&r.price<L.price-.1&&q<1.05)add(5,whoMkt(),`${r.n} is ${Math.round((L.price-r.price)*100)}% cheaper`,'Matching on price starts a race to the bottom. Make the product clearly better, or price 5% lower and win on service.',lv({price:Math.max(.7,Math.round((L.price-.05)*100)/100)}),'Lower price 5%','Compete on value, not only price. Price wars are won by whoever has the most cash, rarely the startup.')}
  {const d=T(()=>dueList().filter(r=>!pend(r.id)&&(r.req||[]).every(x=>done(x))),[])[0];if(d&&S.cash>regCost(d))add(9,advisor(),`${d.name} is due`,'Missed filings turn into fines and notices, and investors check them in due diligence.',{type:'file',id:d.id,...(d.id==='incorp'?{v:'pvt'}:{})},`File ${d.name} (${money(regCost(d))})`,'Keep a compliance calendar. Fines and notices cost more than the filing ever did.')}
@@ -1688,7 +1688,7 @@ const ARCS=[
    {l:'Stay quiet and keep building',fx:{morale:4},t:'The goodwill stays. You just do not cash it in.'}]},
 
  /* 3. The brilliant jerk */
- {id:'bj1',arc:['The top seller',1,2],when:()=>S.goal>=1&&!fl('jerk')&&S.mi>=8,
+ {id:'bj1',arc:['The top seller',1,2],when:()=>S.goal>=1&&!fl('jerk')&&S.mi>=8&&st('rep')>0,
   title:()=>'Your best salesperson is the problem',
   lines:[['priya','Our sales head closed 40% of our revenue last quarter. Three people have now complained about how he treats them. One cried in the stairwell.'],['you','He is the reason we hit the target.'],['priya','He is also the reason two good people are interviewing elsewhere.']],
   text:'HR has written complaints. He says he is "just direct". The quarter ends in three weeks.',
@@ -2072,6 +2072,11 @@ const LESSONS={cash:{n:'Watch the runway',d:'You get the low-cash warning when r
  board:{n:'Manage the board',d:'You start with the board on your side (+10 board confidence).'}};
 /* Who tells you about money: only people you actually have. A CFO or finance lead once hired,
    otherwise the outside accountant every company has (a CA in India). */
+/** What to say when every builder is busy: when the current job ends, and how to get another builder. */
+export function buildersBusy(){const nx=S.b.filter(b=>b.up).map(b=>Math.max(0,Math.ceil(b.up-S.clock))).sort((a,b)=>a-b)[0];const wait=nx!=null?` The next one is free in ${nx}s.`:'';return S.builders>=3?`All 3 builders are busy.${wait}`:`All builders are busy.${wait} Hire another builder (${money(builderCost())}) from the Company panel to build two things at once.`}
+export const builderCost=()=>S.builders===1?1600000:7200000;
+/** 'Hire a hardware engineer', but 'Hire dealer sales staff' for roles named after a team. */
+export function hireLabel(r){const n0=rn(r),n=n0===n0.toUpperCase()?n0:n0.toLowerCase();return /(sales|support|operations)$/i.test(n)?`Hire ${n} staff`:`Hire a${/^[aeiou]/i.test(n)&&n!==n0.toUpperCase()?'n':''} ${n}`}
 const advisor=()=>st('cfo')?'Your CFO':st('fin')?'Your finance lead':CTRY==='in'?'Your CA':'Your accountant';
 const LESSON_FOR={broke:'cash',burnout:'rest',ousted:'board'};
 const les=k=>!!(S.les&&S.les.includes(k));
@@ -2305,7 +2310,7 @@ const ACTIONS={
  land:a=>{if(S.phase!=='hq')return 'not now';const c=S.cities[int(a.k,0,S.cities.length-1)??-1],p=String(a.id||'');if(!c||!parcels(c).includes(p)||landOwned(c).includes(p))return 'bad land';return buyLand(c,p)},
  hire:a=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';const e=hire(a.r);cameo('hire');return e},
  fire:a=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';return fire(a.r)},
- builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=S.builders===1?1600000:7200000;if(S.cash<c){toast('Not enough cash');return 'cash'}S.cash-=OUT(c,'hire','Another builder crew');S.builders++;log('You hired another builder.','good')},
+ builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=builderCost();if(S.cash<c){toast(`Not enough cash: another builder costs ${money(c)}`);return 'cash'}S.cash-=OUT(c,'hire','Another builder crew');S.builders++;log('You hired another builder.','good')},
  pitch:()=>{if(S.phase!=='hq'||M)return 'not now';const g=GOALS[S.goal];if(g&&g.ipo)return pitchStart();return raiseStart()},
  deck:a=>{if(!M||M.k!=='deck')return 'not now';const i=int(a.i,0,2);if(i==null)return 'bad choice';return raiseDeck(i)},
  reach:a=>{if(S.phase!=='hq'||!S.fr||S.fr.dd)return 'not now';const k=int(a.k,0,9);if(k==null)return 'bad investor';return reach(k,!!a.on)},
@@ -2424,7 +2429,7 @@ export function grantDaily(state:GameState,n:number,now:number){bind(clone(state
 
 /* ---------- your team, in their own words: the people you can ask for advice ---------- */
 const ADV={cofounder:{id:'priya',role:'your co-founder and head of product'},investor:{id:'rohan',role:'your lead investor'},cfo:{id:'lakshmi',role:'your finance adviser'},mentor:{id:'meera',role:'your mentor, an experienced founder'}};
-function advWho(w){const a=ADV[w]||ADV.cfo;let id=a.id;if(w==='cofounder'&&(fl('priya')==='left'||fl('priya')==='declined'))id='opsl';return{id,name:castName(S,id),role:id==='opsl'?'your head of operations':a.role}}
+function advWho(w){const a=ADV[w]||ADV.cfo;let id=a.id;if(w==='cofounder'&&fl('priya')!=='cofounder')id='opsl';return{id,name:castName(S,id),role:id==='opsl'?'your head of operations':a.role}}
 /** The company's numbers, already formatted in the player's currency, for the advisers. */
 function advFacts(){const r=lastM(),rev=r?r.rev:mrr(),rw=runwayM(),g=GOALS[S.goal],P=PROD(),mo=mom()||0;
  return{company:S.co,founder:S.name,country:PK?PK.name:'India',city:S.city,business:sec().name+': '+sec().pitch,sells:`${P.us} at ${money(unitPrice())}${P.per?' '+P.per:' each'}`,stage:S.listed?'listed on the stock market':S.phase==='hq'?'has a campus, scaling up':'early, working from home',date:today(),

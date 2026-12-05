@@ -157,7 +157,7 @@ export function storyHeart(G) {
           text: `The customer from the big order wants ${G.fmt(n)} ${p.us} every quarter, on a two-year contract. They have one condition: a 10% discount.`,
           lines: [['salesl', 'Steady revenue for two years. Our investors will love it.'], ['lakshmi', 'Ten percent off forever is a lot of money.']],
           c: [{ l: 'Sign it at 10% off', fx: { sale: Math.round(n * 0.9), hype: 4 }, flag: { contract: 'signed' }, t: `${G.fmt(n)} ${p.us} at 10% off: ${G.money(Math.round(n * 0.9) * G.price())} this month, and every quarter after.` },
-            { l: 'Offer 5% off and a longer contract', odds: .6, win: { fx: { sale: Math.round(n * 0.95), hype: 4 }, flag: { contract: 'better' }, t: 'They accept. Your finance team buys you lunch.' }, lose: { fx: { sale: Math.round(n * 0.9) }, flag: { contract: 'signed' }, t: 'They insist on 10%. You sign anyway.' } }] }; },
+            { l: 'Offer 5% off and a longer contract', odds: .6, win: { fx: { sale: Math.round(n * 0.95), hype: 4 }, flag: { contract: 'better' }, t: 'They accept. The team buys you lunch.' }, lose: { fx: { sale: Math.round(n * 0.9) }, flag: { contract: 'signed' }, t: 'They insist on 10%. You sign anyway.' } }] }; },
       title: 'A repeat order', text: '', c: [{ l: 'OK', fx: {}, t: '' }] },
   ];
 }

@@ -127,7 +127,7 @@ export const H_MORE = [
   {title:'Toxic star manager',text:'Your best-performing sales head is accused of bullying by several juniors. HR asks what to do.',c:[
    {l:'Start a proper inquiry (POSH and HR)',fx:{cash:-300000,morale:8,usersPct:-2},t:'The inquiry confirms it. He leaves. Sales dip, then recover.'},
    {l:'Quietly move the juniors to other teams',fx:{morale:-15,hype:-4},t:'Glassdoor reviews start mentioning him by name.'}]},
-  {title:'Work from office mandate',need:X=>X.heads>=8,dyn:(X,e)=>({...e,c:[{...e.c[0],fx:{...e.c[0].fx,cash:-L(X.heads*40000)}},{...e.c[1],fx:{...e.c[1].fx,cash:L(X.heads*15000)}}]}),text:'Your head of operations wants everyone back in office five days a week. Half the team moved back to their hometowns during remote work.',c:[
+  {title:'Work from office mandate',need:X=>X.heads>=8,dyn:(X,e)=>({...e,c:[{...e.c[0],fx:{...e.c[0].fx,cash:-L(X.heads*40000)}},{...e.c[1],fx:{...e.c[1].fx,cash:L(X.heads*15000)}}]}),text:'Your managers want everyone back in office five days a week. Half the team moved back to their hometowns during remote work.',c:[
    {l:'Three days in office, with relocation help',fx:{cash:-2000000,morale:4},t:'A compromise most people can live with.'},
    {l:'Five days, no exceptions',fx:{morale:-14,cash:600000},t:'You save on remote allowances. You lose some good people.'},
    {l:'Stay remote-first',fx:{morale:8,hype:3},t:'You hire from all over India now.'}]},
@@ -135,8 +135,8 @@ export const H_MORE = [
    {l:'Run a ₹2 crore ESOP buyback',fx:{cash:-20000000,morale:18,hype:6},t:'News of the buyback helps hiring for a year.'},
    {l:'Not until the next round',fx:{morale:-8},t:'People understand. Some quietly update their résumés.'}]},
   {title:'Founder burnout',text:'You have not taken a day off in 14 months. Your doctor says your blood pressure is too high.',c:[
-   {l:'Take two weeks off; your COO runs things',fx:{morale:6,usersPct:-1},t:'The company survives without you. That is a good sign.'},
-   {l:'Push through this quarter',odds:.5,win:{fx:{morale:-6},t:'You get through it. Barely.'},lose:{fx:{morale:-22,hype:-5},t:'You collapse during a board meeting.'}}]},
+   {l:'Take two weeks off; your team runs things',fx:{morale:6,usersPct:-1},t:'The company survives without you. That is a good sign.'},
+   {l:'Push through this quarter',odds:.5,win:{fx:{morale:-6},t:'You get through it. Barely.'},lose:{fx:{morale:-22,hype:-5},t:'You collapse in the middle of a team meeting.'}}]},
 
   // ---- customers and growth ----
   {title:'A big customer goes bankrupt',need:X=>X.mrr>=500000,dyn:(X,e)=>{const a=L(X.mrr*.4);return{...e,text:`A customer that owed you ${X.money(a)} has filed for insolvency. You are now an unsecured creditor.`,c:[{...e.c[0],fx:{morale:-4}},{...e.c[1],fx:{cash:L(a*.2)}}]}},text:'A customer that owed you ₹1.2 crore has filed for insolvency. You are now an unsecured creditor.',c:[
@@ -175,7 +175,7 @@ export const H_MORE = [
   {title:'GST rate change',need:X=>X.mrr>=200000,dyn:(X,e)=>({...e,c:[{...e.c[0],fx:{...e.c[0].fx,cash:-L(X.mrr*.15)}},{...e.c[1],fx:{...e.c[1].fx,cash:L(X.mrr*.1)}}]}),text:'The GST Council changed the rate on your category. Your billing system and prices need updating by the 1st.',c:[
    {l:'Update systems and pass on any cut to customers',fx:{cash:-1500000,hype:6},t:'Customers and the anti-profiteering rules are both happy.'},
    {l:'Update systems, keep the benefit',fx:{cash:1000000,hype:-5},t:'More margin. Some angry tweets.'}]},
-  {title:'Consumer court notice',text:'A customer took you to consumer court over a refund of ₹4,999. Your lawyer charges more than that.',c:[
+  {title:'Consumer court notice',text:'A customer took you to consumer court over a refund of ₹4,999. A lawyer would charge more than that.',c:[
    {l:'Settle and fix the refund process',fx:{cash:-200000,hype:2},t:'Fixed for thousands of others too.'},
    {l:'Fight on principle',fx:{cash:-600000,hype:-4},t:'You win after two years. The story online was about you bullying a customer.'}]},
   {title:'Dark patterns guidelines',cty:'in',text:'The consumer affairs ministry lists "dark patterns" like fake countdowns and hidden charges. Your checkout has two of them.',c:[
