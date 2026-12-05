@@ -800,7 +800,7 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
 const feed=()=>`<ul class="feed">${S.log.map(l=>`<li class="${l.k}">${esc(l.m)}</li>`).join('')||'<li>Your story starts here.</li>'}</ul>`;
 function shell(){if($('#shell')||!$('#app'))return;$('#app').innerHTML=`<div class="ticker" id="ticker" aria-live="polite"></div><div id="shell" class="shell"><div class="main"><div id="sh" class="sh"></div><div class="world" id="world"><div class="hud" id="hud"></div><div class="hud2" id="hud2"></div><button class="coach" id="coach" data-act="coach" hidden></button></div><div id="below"></div></div><aside class="panel side" id="side"></aside><button class="sidetog" id="sidetog" data-act="sideTog" aria-label="Show or hide the company panel">☰</button></div>`;
  if(!init3D($('#world')))$('#world').classList.add('no3d');
- {const sd=$('#side');if(sd)sd.addEventListener('click',e=>{if(SIDEOFF&&innerWidth<=760){e.preventDefault();e.stopPropagation();A.sideTog()}},true)}}
+ {const sd=$('#side');if(sd)sd.addEventListener('click',e=>{if(SIDEOFF&&innerWidth<=760&&S&&S.phase==='hq'){e.preventDefault();e.stopPropagation();A.sideTog()}},true)}}
 function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;const due=dueList();
  if(ph==='garage'){if(S.card==='ai_wait'||S.mv)return null;if(S.out)return (S.gateAt||0)>now()?(due.length?['While you wait: '+due[0].name+' is due at the Government Office','reg:'+due[0].id]:null):['Tap "Next month" below to keep going','scroll'];if(due.length)return['Tap the Government Office: '+due[0].name+' is due','reg:'+due[0].id];return["Make this month's decision below",'scroll']}
  const ready=S.b.filter(b=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2).length;

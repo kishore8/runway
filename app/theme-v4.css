@@ -206,10 +206,10 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 }
 /* Phones: the company panel is a pull-up sheet. Collapsed it shows the next goal and its progress; tap to open */
 @media (max-width:760px){
- body.stage .side-off .side{display:block;top:auto;bottom:calc(var(--belowh,0px) + 2*var(--gap));height:74px;overflow:hidden;cursor:pointer;border-radius:16px 16px 12px 12px;padding-top:14px}
- body.stage .side-off .side::before{content:'';position:absolute;left:50%;top:6px;width:38px;height:4px;margin-left:-19px;border-radius:4px;background:rgba(255,255,255,.35)}
- body.stage .side-off .side::after{content:'Tap for your company';position:absolute;right:14px;top:12px;font-size:11px;color:var(--mut,#9aa4b2)}
- body.stage .side-off .sidetog{display:none}
+ body.stage .shell.ph-hq.side-off .side{display:block;top:auto;bottom:calc(var(--belowh,0px) + 2*var(--gap));height:74px;overflow:hidden;cursor:pointer;border-radius:16px 16px 12px 12px;padding-top:14px}
+ body.stage .shell.ph-hq.side-off .side::before{content:'';position:absolute;left:50%;top:6px;width:38px;height:4px;margin-left:-19px;border-radius:4px;background:rgba(255,255,255,.35)}
+ body.stage .shell.ph-hq.side-off .side::after{content:'Tap for your company';position:absolute;right:14px;top:12px;font-size:11px;color:var(--mut,#9aa4b2)}
+ body.stage .shell.ph-hq.side-off .sidetog{display:none}
  body.stage .side{transition:height .25s ease}
 }
 @media (max-width:760px) and (prefers-reduced-motion:reduce){body.stage .side{transition:none}}
@@ -218,3 +218,18 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 @keyframes bumpDown{0%{box-shadow:0 0 0 0 rgba(232,80,74,0)}30%{box-shadow:0 0 0 3px rgba(232,80,74,.55)}100%{box-shadow:0 0 0 0 rgba(232,80,74,0)}}
 .chip.bump-up{animation:bumpUp .9s ease}.chip.bump-down{animation:bumpDown .9s ease}
 @media (prefers-reduced-motion:reduce){.chip.bump-up,.chip.bump-down{animation:none}}
+/* landing board: never wider than its card. Fixed columns, text shrinks with the window, long names end in … */
+.lp-board{min-width:0;overflow:hidden}
+.lp-board table{table-layout:fixed;font-size:clamp(14px,1.3vw,18px)}
+.lp-board th:nth-child(1){width:40%}.lp-board th:nth-child(2){width:30%}.lp-board th.hide-sm{width:11%}
+.lp-board td{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1250px){.lp-board .hide-sm{display:none}.lp-board th:nth-child(1){width:46%}.lp-board th:nth-child(2){width:30%}}
+/* phones: the More menu from the bottom tab bar is a proper list */
+#tabbar details.more>summary{list-style:none;cursor:pointer}
+#tabbar details.more>summary::-webkit-details-marker{display:none}
+#tabbar .menu{z-index:45;display:grid;padding:6px;background:var(--panel);border:1px solid var(--line2);border-radius:10px;box-shadow:0 18px 40px rgba(0,0,0,.55)}
+#tabbar .menu>button,#tabbar .menu>a{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:12px;border-radius:6px;font:500 15px var(--fb);color:var(--ink);cursor:pointer;text-decoration:none;white-space:nowrap;min-height:44px;position:relative}
+#tabbar .menu>button:active,#tabbar .menu>a:active{background:rgba(255,255,255,.06)}
+#tabbar .menu .si{color:var(--mut)}
+#tabbar .menu .bn{position:static;margin-left:auto;background:var(--acc);color:#1a1300;border-radius:10px;padding:1px 8px;font:700 12px var(--fb)}
+#tabbar .menu hr{border:0;border-top:1px solid var(--line);margin:6px 2px}
