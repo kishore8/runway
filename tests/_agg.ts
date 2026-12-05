@@ -1,0 +1,30 @@
+// Summarise _stats.ts output: node tests/_agg.ts file.jsonl [label]
+import { readFileSync } from 'node:fs';
+const rows = readFileSync(process.argv[2], 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+const pct = (a: number, b: number) => (b ? Math.round((a * 1000) / b) / 10 : 0);
+const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : 0);
+const med = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+const win = (r: any) => r.listed || (r.end === 'acq' && !['acqhire', 'pe'].includes(r.exitKind));
+const out: any = { label: process.argv[3] || process.argv[2], games: rows.length };
+out.success = pct(rows.filter(win).length, rows.length);
+for (const s of ['diligent', 'lazy', 'risky']) { const g = rows.filter((r) => r.style === s); out['success_' + s] = pct(g.filter(win).length, g.length); }
+out.listed = pct(rows.filter((r) => r.listed).length, rows.length);
+out.sale = pct(rows.filter((r) => r.end === 'acq' && !['acqhire', 'pe'].includes(r.exitKind)).length, rows.length);
+out.pe_buyout = pct(rows.filter((r) => r.exitKind === 'pe').length, rows.length);
+out.handed_over = pct(rows.filter((r) => r.end === 'retire').length, rows.length);
+out.endings = rows.reduce((a: any, r) => ((a[r.end] = (a[r.end] || 0) + 1), a), {});
+out.over_in_6m = pct(rows.filter((r) => r.end !== 'long' && r.months < 6).length, rows.length);
+out.median_months = med(rows.map((r) => r.months));
+const ev = rows.filter((r) => r.campus);
+out.events_per_year = avg(ev.map((r) => (r.events * 12) / Math.max(1, r.months)));
+out.unique_share = pct(ev.reduce((a, r) => a + r.unique, 0), ev.reduce((a, r) => a + r.events, 0));
+out.same_event_repeats_avg = avg(ev.map((r) => r.maxRepeat));
+out.longest_quiet_median = med(ev.map((r) => r.gap));
+out.most_events_in_one_month_median = med(ev.map((r) => r.pile));
+const tops: any = {}; ev.forEach((r) => { const t = String(r.top).replace(/ x\d+$/, ''); tops[t] = (tops[t] || 0) + 1; }); out.most_repeated = Object.entries(tops).sort((a: any, b: any) => b[1] - a[1]).slice(0, 4);
+out.why_share = pct(ev.reduce((a, r) => a + r.why, 0), ev.reduce((a, r) => a + r.events, 0));
+out.distinct_openings = pct(new Set(ev.map((r) => r.first3)).size, ev.length);
+const broke = rows.filter((r) => r.end === 'broke');
+out.broke_warned = pct(broke.filter((r) => r.warned).length, broke.length);
+out.problems = rows.filter((r) => r.stuck || r.end === 'STUCK' || r.end === 'timeout').length;
+console.log(JSON.stringify(out, null, 1));

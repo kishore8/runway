@@ -366,7 +366,7 @@ test('an IPO can be pulled on the day in a weak market, costing fees and a six-m
     ['post', 'gst', 'esi', 'epf', 'annual', 'tm'].forEach((id) => (g.s.reg[id] = { ok: 1, at: 1 }));
     g.s.b.push({ t: 'farm', lvl: 7, i: 45, s: 0, up: 0 });
     g.s.clim = { k: 'normal', n: 0, until: 999, tw: 1 };
-    g.s.fin = { ...(g.s.fin || {}), months: Array.from({ length: 6 }, () => ({ net: 1000 })) }; // a record of profit, which bankers now ask for
+    g.s.fin = { ...(g.s.fin || {}), months: Array.from({ length: 12 }, () => ({ rev: 5000, net: 1000 })) }; // a record of profit, which bankers now ask for
     g.s.seed = seed;
     E.bindView(g.s);
     g.step({ type: 'pitch' });

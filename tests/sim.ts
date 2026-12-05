@@ -80,7 +80,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     if (p) {
       if (p.k === 'scene') { if (p.choices) { const ok = p.choices.map((c: any, i: number) => (c.shut ? -1 : i)).filter((i: number) => i >= 0); act({ type: 'scene', i: ok[Math.floor(R() * ok.length)] }); } else act({ type: 'dismiss' }); continue; }
       if (p.k === 'quiz') { act({ type: 'ans', i: Math.floor(R() * 3) }); continue; }
-      if (p.k === 'event') { const c = p.e.c; const sell = c.findIndex((x: any) => x.sell); const i = sell >= 0 ? (style === 'risky' && R() < 0.3 ? sell : c.length - 1) : Math.floor(R() * c.length); act({ type: 'ev', i }); continue; }
+      if (p.k === 'event') { const c = p.e.c; const sell = c.findIndex((x: any) => x.sell || x.pe); const i = sell >= 0 ? (style === 'risky' && R() < 0.3 ? sell : c.length - 1) : Math.floor(R() * c.length); act({ type: 'ev', i }); continue; }
       if (p.k === 'pitch') { act({ type: 'pa', i: style === 'risky' ? Math.floor(R() * p.qs[p.step].a.length) : 0 }); continue; }
       if (p.k === 'deck') { act({ type: 'deck', i: 0 }); continue; }
       if (p.k === 'term') { act({ type: 'term', p: p.g.ipo ? 10 : style === 'risky' ? 30 : 20 }); continue; }
@@ -110,9 +110,10 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       const plot = () => Array.from({ length: 100 }, (_, k) => k).find((k) => E.plotOpen(k) && !state.b.some((b: any) => b.i === k));
       const tryBuild = (t: string, mult: number) => { if (E.count(t, state.city) < E.maxN(t, state.city) && state.cash > E.cost(t, 1) * mult && E.busy() < state.builders) { const i = plot(); if (i != null) { act({ type: 'build', t, i }); E.bindView(state); } } };
       // a careful founder whose IPO waits only on a record of profit stops expanding, hiring and upgrading until the books turn
-      const gNow = E.GOALS[state.goal] as any, opNet = (x: any) => (x.net || 0) - (x.oneoff || 0), last6 = (state.fin?.months || []).slice(-6);
-      const profitable = last6.length >= 6 && last6.filter((x: any) => opNet(x) > 0).length >= 4 && opNet(last6[last6.length - 1]) > 0;
-      const holdIPO = style === 'diligent' && !!gNow?.ipo && !state.listed && m >= X.goalAt(gNow) && !profitable;
+      const gNow = E.GOALS[state.goal] as any, opNet = (x: any) => (x.net || 0) - (x.oneoff || 0), last12 = (state.fin?.months || []).slice(-12);
+      const rev12 = last12.reduce((a: number, x: any) => a + (x.rev || 0), 0), net12 = last12.reduce((a: number, x: any) => a + opNet(x), 0);
+      const profitable = last12.length >= 12 && last12.filter((x: any) => opNet(x) > 0).length >= 9 && last12.slice(-3).every((x: any) => opNet(x) > 0) && net12 >= rev12 * 0.12;
+      const holdIPO = style === 'diligent' && !!gNow?.ipo && !state.listed && m >= (X.goalAt ? X.goalAt(gNow) : gNow.at) && !profitable;
       if (style === 'diligent') {
         // price for the business: price-sensitive markets slightly under normal, trusted brands over it when the product is good
         const el = ({ marketplace: 1.8, food: 1.5, fintech: 1.4, hardware: 1.3 } as any)[X.ARCH()] || 1;
@@ -164,7 +165,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       }
       if (state.fr) { for (let k = 0; k < (state.fr?.inv.length || 0); k++) { if (state.fr?.inv[k].st === 'new') act({ type: 'reach', k, on: state.fr.intros > 0 }); } if (state.fr && state.fr.sheets.length && !state.fr.dd) { const best = state.fr.sheets.map((x: any, k: number) => ({ x, k })).sort((a: any, b: any) => (b.x.pre || 0) - (a.x.pre || 0))[0]; if (style === 'risky' && !best.x.countered) act({ type: 'counter', k: best.k, v: 0 }); if (state.fr?.sheets.length) act({ type: 'sign', k: 0 }); } }
       const g = E.GOALS[state.goal];
-      if (g && !state.fr && E.mrr() >= (E as any).goalAt(g) && (!g.hq || E.hqL() >= g.hq) && state.clock >= (state.pcd || 0)) { act({ type: 'pitch' }); if (state.pending?.k === 'deck') act({ type: 'deck', i: Math.floor(R() * 3) }); continue; }
+      if (g && !state.fr && E.mrr() >= ((E as any).goalAt ? (E as any).goalAt(g) : g.at) && (!g.hq || E.hqL() >= g.hq) && state.clock >= (state.pcd || 0)) { act({ type: 'pitch' }); if (state.pending?.k === 'deck') act({ type: 'deck', i: Math.floor(R() * 3) }); continue; }
       if (!holdIPO && state.clock >= state.cd && state.cash > 5e7 && R() < 0.3) { act({ type: 'cityMenu' }); if (state.pending?.k === 'city' && state.pending.rv.length) act({ type: 'expand', k: 0 }); continue; }
       if (state.listed && style === 'lazy' && (state.qn || 0) >= 6) { act({ type: 'retire' }); continue; }
       if (state.listed && (state.qn || 0) >= 12) { act({ type: 'retire' }); continue; }
