@@ -35,7 +35,6 @@ export default function Privacy() {
           <li>To show public rankings (hall of fame, city and season boards) and your private leagues. Only your founder name, company name, city and scores appear there, never your email.</li>
           <li>To process purchases and keep records the law requires.</li>
           <li>To keep the game fair and secure: rate limits, cheat and fraud checks, fixing errors.</li>
-          <li>To show optional ads (see below).</li>
         </ul>
         <p>Where the law asks for a legal basis, we rely on your consent when you sign up, on performing our service to you, on our legal obligations (tax records), and on our legitimate interest in keeping the game secure.</p>
 
@@ -44,19 +43,14 @@ export default function Privacy() {
         <ul>
           <li><b>Supabase</b> (database and sign-in), with servers in Japan.</li>
           <li><b>Vercel</b> (website hosting), with servers in Japan and a global network.</li>
-          <li><b>Google</b> (sign-in with Google, and ads).</li>
+          <li><b>Google</b> (sign-in with Google).</li>
           <li><b>Anthropic</b> (the AI that answers &quot;Ask your team&quot; questions and judges typed moves). It receives only the text you type and your game numbers, not your email. Anthropic does not use this data to train its models.</li>
           <li><b>Razorpay</b> (payments).</li>
         </ul>
         <p>These services may process data outside your country, including in Japan and the United States. We may also disclose data if the law requires it.</p>
 
-        <h2>Ads and cookies</h2>
-        <p>
-          Runway shows optional rewarded ads from Google: you choose to watch one to get a reward. Google and its partners may use cookies to show and measure ads, including ads
-          based on your interests where the law allows. In the UK, the EU and Switzerland you are asked for consent first, through Google&apos;s consent message. You can control ad
-          personalisation at <a href="https://myadcenter.google.com">myadcenter.google.com</a> and learn more at{' '}
-          <a href="https://policies.google.com/technologies/partner-sites">How Google uses information from sites that use its services</a>.
-        </p>
+        <h2>Cookies</h2>
+        <p>Runway uses only the cookies it needs to keep you signed in and save your game. There are no ads.</p>
 
         <h2>How long we keep it</h2>
         <ul>

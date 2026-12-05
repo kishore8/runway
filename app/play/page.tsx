@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { browserClient } from '@/lib/supabase/browser';
+import { ADS_ENABLED } from '@/lib/ads-config';
 
 type News = { id: number; city: string; sector: string; kind: string; text: string; created_at: string };
 
@@ -26,7 +27,7 @@ export default function Play() {
     import('@/lib/client/game-ui').then(({ mountGame }) => {
       if (!cancelled && ref.current)
         cleanup = mountGame(ref.current, {
-          adsMode: (process.env.NEXT_PUBLIC_ADS_MODE as 'off' | 'demo' | 'test' | 'live') || 'off',
+          adsMode: ADS_ENABLED ? (process.env.NEXT_PUBLIC_ADS_MODE as 'off' | 'demo' | 'test' | 'live') || 'off' : 'off',
           adClient: process.env.NEXT_PUBLIC_ADSENSE_CLIENT,
           subscribeNews,
         });

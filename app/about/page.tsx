@@ -27,7 +27,7 @@ export default function About() {
         </p>
         <h2>Free to play</h2>
         <p>
-          Runway is free. Optional rewarded ads and <Link href="/pricing">gem packs</Link> pay for the servers and the AI that powers your team&apos;s advice.
+          Runway is free. Optional <Link href="/pricing">gem packs</Link> pay for the servers and the AI that powers your team&apos;s advice.
         </p>
         <h2>Who makes it</h2>
         <p>{operatorLine()} It is an independent project, made in India.</p>

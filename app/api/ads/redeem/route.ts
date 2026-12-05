@@ -7,11 +7,13 @@ import { redeemTicket, CONFIG } from '@/lib/game/liveops';
 import { grantBoost, grantSkip } from '@/lib/engine/core';
 import { limited, ipOf } from '@/lib/http/rate';
 
+import { ADS_ENABLED } from '@/lib/ads-config';
 export const dynamic = 'force-dynamic';
 const Body = z.object({ ticket: z.string().uuid() });
 
 /** Called when the ad network reports the rewarded ad was watched. */
 export async function POST(req: Request) {
+  if (!ADS_ENABLED) return NextResponse.json({ error: 'ads are off' }, { status: 404 });
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
   if (await limited('adr:' + user.id, 8, 60000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });

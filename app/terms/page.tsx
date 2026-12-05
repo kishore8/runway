@@ -53,9 +53,6 @@ export default function Terms() {
           <li>We may change prices or what gems can buy, but we won&apos;t take away gems you already have, except after a refund or chargeback, or for cheating.</li>
         </ul>
 
-        <h2>Ads</h2>
-        <p>Rewarded ads are optional. Rewards are limited per day and are given only after the ad finishes.</p>
-
         <h2>Fair play and conduct</h2>
         <ul>
           <li>Don&apos;t cheat, use bots or scripts, exploit bugs, or try to attack, overload or reverse-engineer the game.</li>

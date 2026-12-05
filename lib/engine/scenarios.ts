@@ -7,6 +7,7 @@
  * Choice effects (fx): cash, users, usersPct, hype, morale, own (negative = dilution), team, layoff.
  */
 
+const L=v=>Math.max(100000,Math.round(v/100000)*100000);
 export const G_MORE = [
   // ---- everyone, early days ----
   {id:'x_notice',title:'The notice-period trap',text:'Your best engineer friend wants to join, but her company is holding her to a 90-day notice period. Buying it out costs ₹2.4 lakh.',c:[
@@ -50,7 +51,7 @@ export const G_MORE = [
   {id:'x_qc_dark',sec:'qcom',title:'Dark store landlord trouble',text:'Residents complain about delivery riders crowding the lane outside your dark store. The housing society threatens to go to the municipality.',c:[
    {l:'Rent a parking spot and set rider rules (₹35k/mo)',fx:{cash:-105000,hype:3},t:'The lane is quiet. The society secretary now orders from you.'},
    {l:'Ignore it',odds:.4,win:{fx:{},t:'The complaints fade.'},lose:{fx:{cash:-200000,users:-200,morale:-5},t:'A sealing notice. You move the store in a hurry and lose a week of orders.'}}]},
-  {id:'x_qc_rain',sec:'qcom',title:'Rain surge pricing',text:'Heavy rain. Orders triple, riders are stuck, and customers are angry about late deliveries.',c:[
+  {id:'x_qc_rain',sec:'qcom',title:'Rain surge pricing',dyn:(X,e)=>({...e,c:[{...e.c[0],fx:{...e.c[0].fx,cash:Math.max(10000,Math.round(X.mrr*.02/1000)*1000)}},e.c[1]]}),text:'Heavy rain. Orders triple, riders are stuck, and customers are angry about late deliveries.',c:[
    {l:'Add a rain fee and pay riders a bonus',fx:{cash:40000,morale:4,hype:-2},t:'Riders show up. Some customers grumble, most understand.'},
    {l:'Pause deliveries in flooded areas',fx:{users:-60,hype:2},t:'You lose orders but nobody gets hurt. People notice.'}]},
   {id:'x_upi_mdr',sec:'upi',title:'Zero MDR squeeze',text:'UPI payments carry no merchant fee, so your payment revenue is close to zero. Your investor asks how you will ever make money.',c:[
@@ -126,7 +127,7 @@ export const H_MORE = [
   {title:'Toxic star manager',text:'Your best-performing sales head is accused of bullying by several juniors. HR asks what to do.',c:[
    {l:'Start a proper inquiry (POSH and HR)',fx:{cash:-300000,morale:8,usersPct:-2},t:'The inquiry confirms it. He leaves. Sales dip, then recover.'},
    {l:'Quietly move the juniors to other teams',fx:{morale:-15,hype:-4},t:'Glassdoor reviews start mentioning him by name.'}]},
-  {title:'Work from office mandate',text:'Your head of operations wants everyone back in office five days a week. Half the team moved back to their hometowns during remote work.',c:[
+  {title:'Work from office mandate',need:X=>X.heads>=8,dyn:(X,e)=>({...e,c:[{...e.c[0],fx:{...e.c[0].fx,cash:-L(X.heads*40000)}},{...e.c[1],fx:{...e.c[1].fx,cash:L(X.heads*15000)}}]}),text:'Your head of operations wants everyone back in office five days a week. Half the team moved back to their hometowns during remote work.',c:[
    {l:'Three days in office, with relocation help',fx:{cash:-2000000,morale:4},t:'A compromise most people can live with.'},
    {l:'Five days, no exceptions',fx:{morale:-14,cash:600000},t:'You save on remote allowances. You lose some good people.'},
    {l:'Stay remote-first',fx:{morale:8,hype:3},t:'You hire from all over India now.'}]},
@@ -138,7 +139,7 @@ export const H_MORE = [
    {l:'Push through this quarter',odds:.5,win:{fx:{morale:-6},t:'You get through it. Barely.'},lose:{fx:{morale:-22,hype:-5},t:'You collapse during a board meeting.'}}]},
 
   // ---- customers and growth ----
-  {title:'A big customer goes bankrupt',text:'A customer that owed you ₹1.2 crore has filed for insolvency. You are now an unsecured creditor.',c:[
+  {title:'A big customer goes bankrupt',need:X=>X.mrr>=500000,dyn:(X,e)=>{const a=L(X.mrr*.4);return{...e,text:`A customer that owed you ${X.money(a)} has filed for insolvency. You are now an unsecured creditor.`,c:[{...e.c[0],fx:{morale:-4}},{...e.c[1],fx:{cash:L(a*.2)}}]}},text:'A customer that owed you ₹1.2 crore has filed for insolvency. You are now an unsecured creditor.',c:[
    {l:'File your claim and write it off',fx:{cashPct:-4,morale:-4},t:'You may get 10 paise on the rupee in two years.'},
    {l:'Sell the receivable to a recovery firm',fx:{cash:2500000,cashPct:-4},t:'Some money now, beats more money maybe.'}]},
   {title:'Festive sale season',text:'Big Billion Days and Great Indian Festival are coming. Ad prices double; demand triples.',c:[
@@ -171,7 +172,7 @@ export const H_MORE = [
   {title:'Data localisation rule',cty:'in',text:'A new rule says certain user data must be stored only in India. Your analytics run on a US server.',grp:'tech',c:[
    {l:'Move everything to Mumbai region (₹1.2Cr)',fx:{cash:-12000000,hype:3},t:'Compliant ahead of the deadline.'},
    {l:'Move only the required data',fx:{cash:-4000000},t:'Enough. For now.'}]},
-  {title:'GST rate change',text:'The GST Council changed the rate on your category. Your billing system and prices need updating by the 1st.',c:[
+  {title:'GST rate change',need:X=>X.mrr>=200000,dyn:(X,e)=>({...e,c:[{...e.c[0],fx:{...e.c[0].fx,cash:-L(X.mrr*.15)}},{...e.c[1],fx:{...e.c[1].fx,cash:L(X.mrr*.1)}}]}),text:'The GST Council changed the rate on your category. Your billing system and prices need updating by the 1st.',c:[
    {l:'Update systems and pass on any cut to customers',fx:{cash:-1500000,hype:6},t:'Customers and the anti-profiteering rules are both happy.'},
    {l:'Update systems, keep the benefit',fx:{cash:1000000,hype:-5},t:'More margin. Some angry tweets.'}]},
   {title:'Consumer court notice',text:'A customer took you to consumer court over a refund of ₹4,999. Your lawyer charges more than that.',c:[
@@ -185,7 +186,7 @@ export const H_MORE = [
   {title:'Investor wants a secondary sale',text:'Your seed investor\'s fund is ending. They want to sell their stake to a new investor at a 30% discount.',min:2,c:[
    {l:'Help find a buyer at a fair price',fx:{cash:-500000,hype:2},t:'A new fund comes in. Your seed investor leaves happy.'},
    {l:'Let them sell at the discount',fx:{hype:-6},t:'The discounted price becomes the new rumour about your value.'}]},
-  {title:'Bank wants personal guarantee',text:'A bank offers a ₹10 crore working capital loan, but only if you personally guarantee it.',min:1,c:[
+  {title:'Bank wants personal guarantee',need:X=>X.mrr>=500000,dyn:(X,e)=>{const a=L(Math.min(X.arr*.25,100000000)),h=L(a/2);const ln=v=>({k:'debt',amt:v,emi:Math.round(v*1.14/24),left:Math.round(v*1.14)});return{...e,text:`A bank offers a ${X.money(a)} working capital loan over two years at about 14%, but only if you personally guarantee it.`,c:[{l:'Sign the guarantee',loan:ln(a),fx:{morale:-6},t:'Your house is now on the line. The company has fuel, and a monthly repayment.'},{...e.c[1],win:{fx:{},loan:ln(h),t:'A government guarantee scheme covers it. Smaller, safer, still a loan to repay.'}}]}},text:'A bank offers a ₹10 crore working capital loan, but only if you personally guarantee it.',min:1,c:[
    {l:'Sign the guarantee',fx:{cash:100000000,morale:-6},t:'Your house is now on the line. The company has fuel.'},
    {l:'Try a startup credit guarantee scheme instead',odds:.5,win:{fx:{cash:50000000},t:'A government guarantee scheme covers it. Smaller, safer.'},lose:{fx:{morale:-3},t:'Rejected. Paperwork incomplete.'}}]},
   {title:'Revenue recognition question',text:'Your auditor says you booked annual subscriptions as this month\'s revenue. Real monthly revenue is lower than your deck says.',c:[

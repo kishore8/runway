@@ -13,8 +13,7 @@ export default function Pricing() {
       <main className="site legal">
         <h1>Pricing</h1>
         <p>
-          <b>Runway is free to play.</b> You can play the whole story, raise money, expand to new cities and compete in leagues without paying. Optional gem packs and optional
-          rewarded ads give you extras.
+          <b>Runway is free to play.</b> You can play the whole story, raise money, expand to new cities and compete in leagues without paying. Optional gem packs give you extras.
         </p>
 
         <h2>Gem packs</h2>
@@ -44,7 +43,7 @@ export default function Pricing() {
           <li>Extra wildcards: typed moves the game&apos;s AI judges.</li>
         </ul>
         <p>
-          Gems can also be earned free from daily missions and optional ads. They have no cash value and can&apos;t be withdrawn or exchanged for money. See{' '}
+          Gems can also be earned free from daily missions. They have no cash value and can&apos;t be withdrawn or exchanged for money. See{' '}
           <Link href="/refunds">refunds and delivery</Link> and our <Link href="/terms">terms</Link>.
         </p>
       </main>

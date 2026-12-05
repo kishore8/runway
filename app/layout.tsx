@@ -2,11 +2,12 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import './theme-v4.css';
 import VisitBeacon from './visit-beacon';
+import { ADS_ENABLED } from '@/lib/ads-config';
 
 // The public address (runwaygame.app). Link previews, the sitemap and sign-in redirects are built from it.
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://runwaygame.app';
 // Google AdSense account id (ca-pub-…). Adds the site-ownership tag AdSense asks for during review.
-const ADSENSE = (process.env.NEXT_PUBLIC_ADSENSE_CLIENT || '').trim();
+const ADSENSE = ADS_ENABLED ? (process.env.NEXT_PUBLIC_ADSENSE_CLIENT || '').trim() : '';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
