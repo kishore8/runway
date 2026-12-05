@@ -519,7 +519,7 @@ function stepWalker(w,dt){const u=w.userData;u.t+=dt*u.spd/2.6;if(u.t>=1){u.xi=u
  const x0=XG[u.xi],z0=ZG[u.zi],x1=XG[u.nx],z1=ZG[u.nz];w.position.x=x0+(x1-x0)*u.t;w.position.z=z0+(z1-z0)*u.t;if(x1!==x0||z1!==z0)w.rotation.y=Math.atan2(x1-x0,z1-z0);
  const s=Math.sin(u.t*Math.PI*8);w.position.y=.22+Math.abs(s)*.03;if(u.legs){u.legs.children[0].rotation.x=s*.5;u.legs.children[1].rotation.x=-s*.5}}
 const CC=()=>(S&&S.country)||CTY||'in';
-if(typeof document!=='undefined')document.addEventListener('click',e=>{const m=document.querySelector('#bar details.more[open]');if(m&&(!m.contains(e.target)||e.target.closest('.menu [data-act],.menu a')))m.removeAttribute('open')},true);
+if(typeof document!=='undefined')document.addEventListener('click',e=>{const m=document.querySelector('#bar details.more[open],#tabbar details.more[open]');if(m&&(!m.contains(e.target)||e.target.closest('.menu [data-act],.menu a')))m.removeAttribute('open')},true);
 const fmtLeft=ms=>{const t=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return h?`${h}h ${m}m`:m?`${m}m ${String(x).padStart(2,'0')}s`:`${x}s`};
 if(typeof window!=='undefined')setInterval(()=>{const els=document.querySelectorAll('.gate-t[data-at]');let due=false;els.forEach(e=>{const l=+e.dataset.at-now();if(l<=0)due=true;else e.textContent=fmtLeft(l)});if(due&&S)render()},1000);
 if(typeof window!=='undefined')window.__money=v=>money(v);
@@ -796,7 +796,7 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
  if(inGame)more+=`<hr>`+M1('askReset','🔄','Start a new game');
  const moreN=(sec2.match(/class="bn"/g)||[]).length;const bt=`${main}<details class="more"><summary class="btn alt sm" aria-label="More" title="More">${svgI('⋯')}<span class="bl">More</span>${moreN?`<span class="bn">${moreN}</span>`:''}</summary><div class="menu" role="menu">${more}</div></details>`;
  const bar=$('#bar');if(!bar)return;if(!bar.querySelector('.resrow'))bar.innerHTML='<span class="logo">Runway</span><span class="resrow" role="group" aria-label="Company stats"></span><span class="bbtns"></span>';
- setHTML(bar.querySelector('.resrow'),h);countUp(bar);let tb=$('#tabbar');if(!tb){tb=document.createElement('nav');tb.id='tabbar';tb.setAttribute('aria-label','Main');document.body.appendChild(tb)}const ph2=PHONE()&&inGame;document.body.classList.toggle('has-tabs',ph2);const bb=ph2?tb:bar.querySelector('.bbtns'),other=ph2?bar.querySelector('.bbtns'):tb;if(other.innerHTML)other.innerHTML='';const wasOpen=!!bb.querySelector('details.more[open]');setHTML(bb,bt);if(wasOpen){const d=bb.querySelector('details.more');if(d)d.setAttribute('open','')}}
+ setHTML(bar.querySelector('.resrow'),h);countUp(bar);let tb=$('#tabbar');if(!tb){tb=document.createElement('nav');tb.id='tabbar';tb.setAttribute('aria-label','Main');/* inside the game root, where clicks are handled */(bar.parentElement||document.body).appendChild(tb)}const ph2=PHONE()&&inGame;document.body.classList.toggle('has-tabs',ph2);const bb=ph2?tb:bar.querySelector('.bbtns'),other=ph2?bar.querySelector('.bbtns'):tb;if(other.innerHTML)other.innerHTML='';const wasOpen=!!bb.querySelector('details.more[open]');setHTML(bb,bt);if(wasOpen){const d=bb.querySelector('details.more');if(d)d.setAttribute('open','')}}
 const feed=()=>`<ul class="feed">${S.log.map(l=>`<li class="${l.k}">${esc(l.m)}</li>`).join('')||'<li>Your story starts here.</li>'}</ul>`;
 function shell(){if($('#shell')||!$('#app'))return;$('#app').innerHTML=`<div class="ticker" id="ticker" aria-live="polite"></div><div id="shell" class="shell"><div class="main"><div id="sh" class="sh"></div><div class="world" id="world"><div class="hud" id="hud"></div><div class="hud2" id="hud2"></div><button class="coach" id="coach" data-act="coach" hidden></button></div><div id="below"></div></div><aside class="panel side" id="side"></aside><button class="sidetog" id="sidetog" data-act="sideTog" aria-label="Show or hide the company panel">☰</button></div>`;
  if(!init3D($('#world')))$('#world').classList.add('no3d');
@@ -1277,7 +1277,7 @@ function layoutStage(){const de=document.documentElement.style,h=(q)=>{const e=$
  if(W.on){const b=$('#below');W.vo=document.body.classList.contains('intro')&&innerWidth>900&&b?Math.round(b.getBoundingClientRect().right/2):0}
  de.setProperty('--shh',h('#sh')+'px');de.setProperty('--belowh',h('#below')+'px');de.setProperty('--hudh',h('#hud')+'px')}
 if(typeof window!=='undefined'){addEventListener('resize',()=>requestAnimationFrame(layoutStage));if(typeof ResizeObserver!=='undefined')setTimeout(()=>{const ro=new ResizeObserver(()=>layoutStage());['#bar','#sh','#below','#ticker','#hud'].forEach(q=>{const e=document.querySelector(q);if(e)ro.observe(e)})},1500)}
-let SIDEOFF=(()=>{try{const v=localStorage.getItem('pinkslip-side');return v?v==='off':innerWidth<900}catch(e){return false}})();
+let SIDEOFF=(()=>{try{/* phones always start with the city in view; the panel is one tap away */if(innerWidth<=760)return true;const v=localStorage.getItem('pinkslip-side');return v?v==='off':innerWidth<900}catch(e){return false}})();
 /* Requests, timers and fetches can finish after the player has left the game page (for example, tapped
    the logo to go home). Drawing then would crash on missing elements, so only draw while mounted. */
 let MOUNTED=false;

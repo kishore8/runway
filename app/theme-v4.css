@@ -233,3 +233,23 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 #tabbar .menu .si{color:var(--mut)}
 #tabbar .menu .bn{position:static;margin-left:auto;background:var(--acc);color:#1a1300;border-radius:10px;padding:1px 8px;font:700 12px var(--fb)}
 #tabbar .menu hr{border:0;border-top:1px solid var(--line);margin:6px 2px}
+/* ---------- Phones: one clean layout, top to bottom ----------
+   top: four numbers (cash, runway, ARR, customers) · chips · the next step
+   middle: the city
+   bottom: one row of city actions · the company panel strip · the tab bar */
+@media (max-width:640px){
+ #bar .resrow{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;overflow:visible!important;-webkit-mask-image:none!important;mask-image:none!important}
+ #bar .resrow>.chip{display:none;min-width:0;padding:4px 6px}
+ #bar .resrow>.chip:nth-child(-n+3),#bar .resrow>.chip:nth-child(5){display:flex}
+ #bar .resrow>.chip .ic{display:none}
+ #bar .resrow>.chip small{display:block!important;font-size:10px;line-height:1.1}
+ #bar .resrow>.chip .v{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+ #bar .resrow>.chip .v small{display:none!important}
+ body.stage .wctl{display:none}
+ body.stage .coach{top:calc(var(--shh,0px) + var(--hudh,44px) + 3*var(--gap));bottom:auto;left:var(--gap);right:var(--gap);max-width:none;font-size:13px}
+ body.stage #below .cities{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+ body.stage #below .cities::-webkit-scrollbar{display:none}
+ body.stage #below .cities .muted,body.stage #below .cities .grow{display:none}
+ body.stage #below .cities>*{flex:0 0 auto}
+}
+@media (max-width:640px){body.stage.has-tabs #shell{bottom:calc(64px + env(safe-area-inset-bottom))}}
