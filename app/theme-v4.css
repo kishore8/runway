@@ -179,8 +179,8 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 .trail details summary{cursor:pointer;font-size:14px;margin:6px 0}.trail-list{max-height:260px;overflow:auto}
 .advice .adv{border-top:1px solid var(--line);padding:8px 0}.advice .adv:first-of-type{border-top:0}.advice .adv p{margin:3px 0;font-size:14px}
 .report .rc{border-top:1px solid var(--line);padding:8px 0}.report .rc p{margin:3px 0;font-size:14px}.report ol{padding-left:20px;font-size:14px}.report ol li{margin:4px 0}
-.grade{display:inline-block;min-width:24px;text-align:center;font:700 14px var(--fd);border-radius:4px;padding:1px 6px;color:#000}
-.grade.gA{background:var(--up)}.grade.gB{background:#9ccc65}.grade.gC{background:var(--amber)}.grade.gD{background:var(--dn);color:#fff}
+.rgrade{display:inline-block;min-width:24px;text-align:center;font:700 14px var(--fd);border-radius:4px;padding:1px 6px;color:#000}
+.rgrade.gA{background:var(--up)}.rgrade.gB{background:#9ccc65}.rgrade.gC{background:var(--amber)}.rgrade.gD{background:var(--dn);color:#fff}
 .note{position:fixed;left:50%;top:64px;transform:translate(-50%,-12px);max-width:min(560px,92vw);text-align:left;background:var(--board);color:var(--ink,#fff);border:1px solid #000;border-radius:var(--r2);padding:10px 14px;font-size:14px;line-height:1.45;z-index:29;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.35)}
 .note.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}.note b{margin-right:4px}.note .muted{display:block;margin-top:4px;font-size:12px}
 @media (prefers-reduced-motion:reduce){.note{transition:none}}
@@ -253,3 +253,16 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 }
 @media (max-width:640px){body.stage.has-tabs #shell{bottom:calc(64px + env(safe-area-inset-bottom))}}
 @media (max-width:640px){body.stage .hud{flex-wrap:wrap;row-gap:6px}}
+
+/* The month's main button stays in reach while the report above it scrolls. */
+body.stage #below [data-act=next]{position:sticky;bottom:10px;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+/* Phones: notices sit under the top stats, never over the month's buttons or the tab bar. */
+@media (max-width:640px){body.has-tabs .toast{top:calc(64px + env(safe-area-inset-top));bottom:auto}}
+/* Small lines inside choice buttons use the game's typeface, not the browser's default serif. */
+.choices .btn small{font:500 13px/1.35 var(--fb),system-ui,sans-serif;margin-top:3px}
+/* Phones: the four top numbers shrink to fit instead of being cut off with "…". */
+@media (max-width:640px){#bar .resrow>.chip .v{font-size:clamp(12px,3.7vw,15px);text-overflow:clip;letter-spacing:-.01em}}
+/* Desktop game screen: notices appear under the top bar, clear of the month's panel and its buttons. */
+@media (min-width:641px){body.stage .toast{bottom:auto;top:58px}}
+/* Mid-size screens: the top numbers tighten so the last one is not cut off by the buttons. */
+@media (min-width:641px) and (max-width:1440px){#bar .resrow{gap:4px}#bar .resrow>.chip{padding-left:4px;padding-right:4px}#bar .resrow>.chip .v{font-size:15px}}

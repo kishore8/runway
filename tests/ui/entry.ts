@@ -4,7 +4,10 @@ import { mountGame } from '../../lib/client/game-ui.ts';
 let SV: any = null;
 const T = () => Date.now();
 const json = (o: any, st = 200) => new Response(JSON.stringify({ ...o, now: T() }), { status: st, headers: { 'content-type': 'application/json' } });
-const strip = (r: any) => ({ state: E.publicState(r.state), events: r.events.filter((e: any) => !['need_ai', 'news', 'pts'].includes(e.t)) });
+// like resolveAi on the server with no AI: every need_ai gets the built-in card
+const ai = (r: any) => { let s = r.state; for (const e of r.events.filter((x: any) => x.t === 'need_ai')) s = (E as any).applyAiCard(s, null, e.kind, T()).state; SV = s; return { ...r, state: s }; };
+const strip0 = (r: any) => ({ state: E.publicState(r.state), events: r.events.filter((e: any) => !['need_ai', 'news', 'pts'].includes(e.t)) });
+const strip = (r: any) => strip0(ai(r));
 const real = window.fetch.bind(window);
 (window as any).__h = { get s() { return SV; }, set s(v) { SV = v; }, E };
 window.fetch = (async (url: any, o: any = {}) => {
@@ -13,7 +16,9 @@ window.fetch = (async (url: any, o: any = {}) => {
   const b = o.body ? JSON.parse(o.body) : null;
   if (u === '/api/game' && !b) { if (!SV) return json({ state: null, aiAvailable: false }); const r = E.advance(SV, T()); SV = r.state; return json({ ...strip(r), aiAvailable: false }); }
   if (u === '/api/game') { const r = E.newGame({ ...b, seed: 4242, now: T(), lvl: 3, pace: 1 }); SV = r.state; return json({ ...strip(r), aiAvailable: false }); }
-  if (u === '/api/game/action') { const r = E.act(SV, b, T()); SV = r.state; return json({ ...strip(r), error: r.error }); }
+  if (u === '/api/game/action') { // like the real route: a batch applies in order, the last error is reported
+    let ev: any[] = [], err: any; for (const a of b.batch || [b]) { const r = E.act(SV, a, T()); SV = r.state; ev = ev.concat(r.events); if (r.error) err = r.error; }
+    return json({ ...strip({ state: SV, events: ev }), error: err }); }
   if (u === '/api/me') return json({ wallet: { gems: 500, skins: ['classic'], skin: 'classic', streak: 1, wildcards: { left: 0, free: 3, bonus: 0 }, ads: { wildcard: 0, boost: 0, gems: 0 }, payments: false }, missions: [], skins: [], prices: { wildcard: 15 }, founder: { rep: 0, level: 3, runs: 0, next: 300, perks: [] }, season: { id: 'h', endsIn: 0, rank: null, reward: null } });
   if (u.startsWith('/api/news')) return json({ news: [] });
   return json({ rows: [], ok: true });

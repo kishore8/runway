@@ -1347,8 +1347,8 @@ function launchHTML(){const L=E.launchInfo();if(!L)return '';
  ${L.list.length?`<ul>${L.list.map(x=>`<li><b>${esc(x.n)}</b> · ${esc(money(x.cost))} · ${x.months} month${x.months===1?'':'s'} · about ${x.odds}% chance it lands${x.asker?` · <span class="good">${esc(x.asker)} asked for this</span>`:''}${!L.cur?` <button class="btn sm alt" data-act="launchGo" data-v="${esc(x.id)}" ${S.cash<x.cost?'disabled':''}>Build it</button>`:''}</li>`).join('')}</ul>`:'<p class="muted">You have built everything on the list.</p>'}${done}</section>`}
 /* The founder's report card: grades by area, what you did, what experienced founders do, and real first steps. */
 function reportHTML(end){const r=E.reportInfo();if(!r)return '';
- return `<section class="trail report"><b>Founder's report card${end?'':': so far'} <span class="grade g${r.overall}">${r.overall}</span></b><p class="muted">How your decisions compare with what experienced founders usually do. ${esc(r.focus)}</p>
- ${r.areas.map(a=>`<div class="rc"><p><span class="grade g${a.g}">${a.g}</span> <b>${esc(a.n)}</b></p><p>${esc(a.did)}</p><p class="why">What experienced founders do: ${esc(a.pro)}</p></div>`).join('')}
+ return `<section class="trail report"><b>Founder's report card${end?'':': so far'} <span class="rgrade g${r.overall}">${r.overall}</span></b><p class="muted">How your decisions compare with what experienced founders usually do. ${esc(r.focus)}</p>
+ ${r.areas.map(a=>`<div class="rc"><p><span class="rgrade g${a.g}">${a.g}</span> <b>${esc(a.n)}</b></p><p>${esc(a.did)}</p><p class="why">What experienced founders do: ${esc(a.pro)}</p></div>`).join('')}
  ${end&&r.steps.length?`<p><b>If you start a company for real</b></p><p class="muted">These are the real first steps where you are, the same ones you went through in the game.</p><ol>${r.steps.map(x=>`<li><b>${esc(x.n)}</b>${x.real?`: ${esc(x.real)}`:''}</li>`).join('')}</ol>${r.firstHires.length?`<p class="muted">First hires that usually matter most in this kind of business: ${esc(r.firstHires.join(', '))}.</p>`:''}`:''}</section>`}
 /* What happened: cash month by month with every decision the founder made on it, and the turning points. */
 function trailHTML(full){const ti=E.trailInfo();if(!ti||ti.series.length<2)return full?'<p class="muted">Play a few months and your story shows up here: cash over time, with every decision you made on it.</p>':'';
@@ -1705,7 +1705,7 @@ const A={
  sideTog:()=>{SIDEOFF=!SIDEOFF;try{localStorage.setItem('pinkslip-side',SIDEOFF?'off':'on')}catch(e){}render()},
  mute:()=>{SND.on=!SND.on;try{localStorage.setItem('pinkslip-sound',SND.on?'on':'off')}catch(e){}renderBar();if(SND.on)snd('ok')},
  aitoggle:()=>send({type:'ai',on:!S.aiOn}),
- coach:v=>{v=v||$('#coach').dataset.v;if(!v)return;if(v.startsWith('adv:')){LM={k:'depts'};renderModal();return}if(v==='inbox'){A.inbox&&A.inbox();return}if(v==='depts'){LM={k:'depts'};renderModal();return}if(v==='scroll'){const b=$('#below');if(b)b.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});return}
+ coach:v=>{v=v||$('#coach').dataset.v;if(!v)return;if(v.startsWith('adv:')){LM={k:'depts'};renderModal();return}if(v==='inbox'){A.inbox&&A.inbox();return}if(v==='depts'){LM={k:'depts'};renderModal();return}if(v==='scroll'){const b=$('#below');if(b){b.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});/* #below scrolls on its own on phones: bring its main button into view too */const n=b.querySelector('[data-act=next],[data-act=choose],[data-act=pitch]');if(n)n.scrollIntoView({behavior:RM?'auto':'smooth',block:'nearest'})}return}
   if(v.startsWith('reg:'))return A.reg(v.slice(4));if(v==='build'){const i=Array.from({length:PLOT},(_,k)=>vci()*PLOT+k).find(k=>plotOpen(k)&&!S.b.some(b=>b.i===k));if(i!=null){LM={k:'build',i};renderModal()}return}
   if(v==='hqup'){const h=S.b.find(b=>b.t==='hq'&&b.i<PLOT);if(h){LM={k:'bld',i:h.i};renderModal()}return}if(A[v])A[v]()},
  askReset:()=>{LM={k:'reset'};renderModal()},

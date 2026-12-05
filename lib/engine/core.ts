@@ -133,7 +133,7 @@ const G=[
  {id:'gst',need:'gst',title:'A GST notice arrives',text:'The tax department flags a mismatch in your input tax credit.',c:[
   {l:'Hire a CA to respond (₹40k)',fx:{cash:-40000},t:'Sorted in two weeks.'},
   {l:'Reply yourself',odds:.5,win:{fx:{},t:'It was a portal glitch. Closed.'},lose:{fx:{cash:-180000,morale:-8},t:'Penalty plus interest. Ouch.'}}]},
- {id:'diwali',title:'Diwali is coming',text:'Everyone is spending, and your competitors are running festive offers.',c:[
+ {id:'diwali',when:S=>{const m=(((S.sm||0)+(S.month||1)-1)%12+12)%12;return m===8||m===9},cause:()=>'the festive season is a few weeks away',title:'Diwali is coming',text:'Everyone is spending, and your competitors are running festive offers.',c:[
   {l:'Run a festive campaign (₹3L)',fx:{cash:-300000,users:700,hype:12},t:'Your biggest month yet.'},
   {l:'Sit this one out',fx:{morale:5},t:'You save money. Rivals take the festive traffic.'}]},
  {id:'cowork',title:'Out of the spare room?',text:'A co-working space offers six desks for ₹60k a month.',c:[

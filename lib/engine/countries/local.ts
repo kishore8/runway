@@ -11,7 +11,7 @@
 
 type Fx = Record<string, number>;
 type Choice = { l: string; fx?: Fx; t?: string; odds?: number; win?: { fx: Fx; t: string }; lose?: { fx: Fx; t: string } };
-export type Ev = { id: string; title: string; text: string; grp?: 'tech' | 'goods'; c: Choice[] };
+export type Ev = { id: string; title: string; text: string; grp?: 'tech' | 'goods'; when?: (S: any) => boolean; c: Choice[] };
 export type Q = { q: string; a: any[] };
 export type Local = { cards: Ev[]; events: Ev[]; qs: Q[]; qsIpo: Q[]; stall: string; rivals: string[] };
 
@@ -216,7 +216,7 @@ const AE: Local = {
     { id: 'ae_gitex', title: 'GITEX week', text: 'The region\'s biggest tech show is in town. Every investor and buyer is here for a week.', c: [
       { l: 'Book a stand', fx: { cash: -700000, hype: 10, users: 400 }, t: 'Three days of demos. A pile of business cards.' },
       { l: 'Walk the floor and set meetings', fx: { cash: -50000, hype: 4 }, t: 'Cheaper, and still useful.' }] },
-    { id: 'ae_summer', title: 'The summer slowdown', text: 'In July and August, half your customers travel abroad and decisions stall.', c: [
+    { id: 'ae_summer', when: (S: any) => { const m = (((S.sm || 0) + (S.month || 1) - 1) % 12 + 12) % 12; return m === 5 || m === 6 }, title: 'The summer slowdown', text: 'In July and August, half your customers travel abroad and decisions stall.', c: [
       { l: 'Use the quiet months to build', fx: { morale: 4, users: -100 }, t: 'You ship your roadmap while sales are slow.' },
       { l: 'Push hard for summer deals', fx: { morale: -4, users: 150 }, t: 'A few deals close. Most "after the summer".' }] },
     { id: 'ae_quota', title: 'Hiring Emirati talent', text: 'As you grow, rules require a share of skilled roles to go to Emirati nationals.', c: [
