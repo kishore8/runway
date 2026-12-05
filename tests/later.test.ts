@@ -82,21 +82,32 @@ test('old saves without a market get no consequences', () => {
 test('inbox: answering a message applies it once; ignoring it picks the last choice when it expires', () => {
   let s: any = campus();
   s.rival = { ...(s.rival || { n: 'R', price: 1, q: 0.9 }), str: 0.1 };
-  let r = run(s, 4);
-  s = r.s;
-  const m = s.inbox.find((x: any) => /rival shuts down/.test(x.title));
-  const users0 = s.users;
-  s = E.act(s, { type: 'msg', id: m.id, i: 1 }, T0 + 1e6).state;
+  // play on until the message arrives, and answer it while it is still open
+  let m: any = null, t = T0;
+  for (let i = 0; i < 4 * 20 && !m; i++) {
+    t += 10_000;
+    s = E.advance(s, t).state;
+    for (let k = 0; k < 8 && s.pending; k++) { const p = s.pending; s = E.act(s, p.k === 'event' ? { type: 'ev', i: 0 } : p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, t).state; }
+    m = s.inbox.find((x: any) => /rival shuts down/.test(x.title) && !x.res);
+  }
+  assert.ok(m, 'the message arrives');
+  // the first choice, not the last one that expiry would pick
+  const a = E.act(s, { type: 'msg', id: m.id, i: 0 }, t);
+  assert.equal(a.error, undefined);
+  s = a.state;
   const m2 = s.inbox.find((x: any) => x.id === m.id);
-  assert.ok(m2.res && m2.pick, 'resolved');
-  assert.equal(m2.pick, m.c[1].l, 'the chosen option was applied');
-  void users0;
-  assert.ok(E.act(s, { type: 'msg', id: m.id, i: 0 }, T0 + 1e6 + 1).error, 'cannot answer twice');
+  assert.ok(m2.res && !/did not reply in time/.test(m2.res), 'answered, not expired');
+  assert.equal(m2.pick, m.c[0].l, 'the chosen option was applied');
+  assert.ok(E.act(s, { type: 'msg', id: m.id, i: 1 }, t + 1).error, 'cannot answer twice');
   // a second big moment, left alone: a large team, lots of cash and no finance lead
   s.staff = { ...(s.staff || {}), eng: 22, fin: 0 }; s.rareAt = -99;
-  r = run(s, 6);
+  const r = run(s, 6);
   const b = r.s.inbox.find((x: any) => /Money is missing/.test(x.title));
   assert.ok(b.res && /did not reply in time/.test(b.res), 'expired into the default');
+  // tapping it after it expired says so, instead of failing
+  const late = E.act(r.s, { type: 'msg', id: b.id, i: 0 }, r.s.ts + 1);
+  assert.equal(late.error, undefined);
+  assert.ok((late.events || []).some((e: any) => e.t === 'toast' && /^Too late/.test(e.m)), 'a "too late" note');
 });
 
 test('people: hires get names and traits, and ask for things through the inbox', () => {
