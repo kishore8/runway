@@ -1064,9 +1064,13 @@ body.stage .ph-intro .hud{flex-wrap:wrap;overflow:visible;-webkit-mask-image:non
 .in-notif{flex:1 1 auto;max-width:420px;min-width:0}
 @media(max-width:900px){.in-notif{max-width:none}}
 .toast{background:var(--panel2)!important;border:1px solid var(--line2)!important;border-radius:6px!important;font:500 14px var(--fb)!important;color:var(--ink)!important;box-shadow:0 16px 40px rgba(0,0,0,.55)!important}
+/* phones: notes appear at the top, not over the answer buttons at the bottom */
+@media(max-width:640px){.toast{bottom:auto;top:calc(10px + env(safe-area-inset-top))}}
 .bar,.bbtns{color:var(--ink)}
 /* kill leftover gradient-filled text and glows */
 h1,h2,h3,.bar .logo,.lil{background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;-webkit-text-fill-color:currentColor!important}
+/* the gradient text above set color:transparent; without the gradient that left panel and sheet titles invisible */
+.panel h2,.sheet h2,.bar .logo{color:var(--ink)}
 .meter i,.prog i{box-shadow:none!important}
 body.stage .sh .muted{color:var(--mut)}
 /* modal chrome */
@@ -1230,7 +1234,7 @@ body.stage .side .feed li{border-left:3px solid transparent}body.stage .side .fe
 @media(max-width:1180px){#bar .res small{display:none}#bar .res .meter{width:44px}}
 @media(max-width:1000px){#bar .logo{display:none!important}#bar.bar{grid-template-columns:minmax(0,1fr) auto}}
 /* phones: stats on the first row, buttons on the second */
-@media(max-width:700px){#bar.bar{grid-template-columns:minmax(0,1fr);gap:6px;padding-top:6px;padding-bottom:6px}#bar .bbtns{justify-content:flex-end;overflow-x:auto!important;scrollbar-width:none}#bar .bbtns::-webkit-scrollbar{display:none}#bar .bbtns .bl{display:none}#bar .menu{position:fixed;right:8px;left:auto;top:auto}}
+@media(max-width:700px){#bar.bar{grid-template-columns:minmax(0,1fr);gap:6px;padding-top:6px;padding-bottom:6px}#bar .bbtns{justify-content:flex-start;overflow-x:auto!important;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent)!important;mask-image:linear-gradient(90deg,#000 88%,transparent)!important}#bar .bbtns>:first-child{margin-left:auto}#bar .bbtns::-webkit-scrollbar{display:none}#bar .bbtns .bl{display:none}#bar .menu{position:fixed;right:8px;left:auto;top:auto}}
 
 /* ---------- exit offers + CFO advice ---------- */
 .exit-lev{display:grid;gap:6px;padding:12px 14px;border:1px solid var(--line,#232a33);border-radius:10px;margin:12px 0}
@@ -1352,7 +1356,7 @@ ul.gd li.locked b{opacity:.6}
  .sheet .tabs .ctab{flex:none;min-height:44px}
  /* comfortable taps; 16px inputs stop iPhones zooming in */
  .sheet .btn{min-height:44px}
- .sheet input,.sheet select,.sheet textarea{font-size:16px}
+ .sheet input,.sheet select,.sheet textarea,.in-panel select,.in-panel input[type=text]{font-size:16px}
  /* money history: each line becomes a card, amount on the right */
  .books.led thead{display:none}
  .books.led,.books.led tbody{display:block;width:100%}
@@ -1392,6 +1396,8 @@ details.fold[open]>summary::after{content:'Hide details'}
  /* the main button stays in reach at the bottom of the sheet */
  .modal .sheet>.btn:last-child,.modal .sheet>.lg-foot:last-child{position:sticky;bottom:calc(-1 * max(18px,env(safe-area-inset-bottom)));margin-bottom:0;z-index:2;box-shadow:0 -12px 18px rgba(19,28,48,.95)}
  .modal .sheet>.btn:last-child{width:100%}
+ /* the see-through secondary style let the list scroll visibly underneath the sticky button */
+ .modal .sheet>.btn.alt:last-child{background:linear-gradient(rgba(255,255,255,.05),rgba(255,255,255,.05)),#212931}
  .blist .bitem{gap:10px}
 }
 
