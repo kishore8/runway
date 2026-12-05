@@ -12,7 +12,7 @@ export const G_MORE = [
   {id:'x_notice',title:'The notice-period trap',text:'Your best engineer friend wants to join, but her company is holding her to a 90-day notice period. Buying it out costs ₹2.4 lakh.',c:[
    {l:'Pay the notice buyout',fx:{cash:-240000,team:1,morale:8},t:'She joins on Monday. The first week she ships more than you did all month.'},
    {l:'Wait three months',fx:{morale:-4},t:'She joins later. You hold the fort alone till then.'}]},
-  {id:'x_parents',title:'Parents found out',text:'Your parents just learned you quit the job hunt to "do a startup". Your father asks when you will get a proper job, and a marriage proposal is waiting on hold.',c:[
+  {id:'x_parents',when:S=>!S.origin||S.origin==='student'||S.origin==='laidoff',title:'Parents found out',text:'Your parents just learned you quit the job hunt to "do a startup". Your father asks when you will get a proper job, and a marriage proposal is waiting on hold.',c:[
    {l:'Sit them down with your plan and numbers',odds:.6,win:{fx:{morale:10},t:'Your mother asks for the website link to share with relatives. Your father is still quiet, but he reads it.'},lose:{fx:{morale:-8},t:'Dinner ends early. They are worried, not angry. It still hurts.'}},
    {l:'Promise to job hunt if it fails in 12 months',fx:{morale:3},t:'A deadline. Strangely, it sharpens your focus.'}]},
   {id:'x_rent',title:'Rent deposit for an office',text:'A small office in a tech park needs a 10-month deposit (₹3 lakh). The landlord will not budge, which is normal in Bengaluru.',c:[
@@ -126,7 +126,7 @@ export const H_MORE = [
   {title:'Toxic star manager',text:'Your best-performing sales head is accused of bullying by several juniors. HR asks what to do.',c:[
    {l:'Start a proper inquiry (POSH and HR)',fx:{cash:-300000,morale:8,usersPct:-2},t:'The inquiry confirms it. He leaves. Sales dip, then recover.'},
    {l:'Quietly move the juniors to other teams',fx:{morale:-15,hype:-4},t:'Glassdoor reviews start mentioning him by name.'}]},
-  {title:'Work from office mandate',text:'Your co-founder wants everyone back in office five days a week. Half the team moved back to their hometowns during remote work.',c:[
+  {title:'Work from office mandate',text:'Your head of operations wants everyone back in office five days a week. Half the team moved back to their hometowns during remote work.',c:[
    {l:'Three days in office, with relocation help',fx:{cash:-2000000,morale:4},t:'A compromise most people can live with.'},
    {l:'Five days, no exceptions',fx:{morale:-14,cash:600000},t:'You save on remote allowances. You lose some good people.'},
    {l:'Stay remote-first',fx:{morale:8,hype:3},t:'You hire from all over India now.'}]},

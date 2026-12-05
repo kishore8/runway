@@ -590,7 +590,7 @@ function apStep(){if(!(S.ap>0))return;if(S.cash>0){const p=Math.min(S.ap,Math.ro
  else log(`You still owe ${money(S.ap)} in overdue salaries and bills (month ${S.apM}). Suppliers are slowing down and staff are anxious. Raise money or cut costs now.`,'bad')}
 function moraleStep(){if(!S.clim||S.phase!=='hq')return;if(S.morale>12){S.lowM=0;return}S.lowM=(S.lowM||0)+1;
  if(S.lowM===3){layoff(12);S.hype=clamp(S.hype-8);inboxAdd({title:'People are quitting',from:'Your team',text:'Morale has been at rock bottom for three months. About one in eight people resigned this month, and the rest are updating their CVs. Rest, raises, an HR lead or a break room would help.'});log('Morale at rock bottom: about one in eight people resigned.','bad')}
- else if(S.lowM===6)inboxAdd({title:'You are running on empty',from:'Your co-founder',text:'Six months at rock bottom. You are not sleeping and the team can tell. If nothing changes, this ends with you, not the company.'});
+ else if(S.lowM===6)inboxAdd({title:'You are running on empty',from:S.flags&&S.flags.priya==='cofounder'?'Your co-founder':'Your closest colleague',text:'Six months at rock bottom. You are not sleeping and the team can tell. If nothing changes, this ends with you, not the company.'});
  else if(S.lowM>=9)end('burnout')}
 function rivalStep(){if(S.phase!=='hq')return;if(!S.rival)S.rival={...rivalS(),n:RIV()};rivalBrain();const r=S.rival,h=S.hist||[],g=h.length>1&&h[h.length-2]>0?h[h.length-1]/h[h.length-2]-1:0,pe=lev().price*(1-lev().disc/100);
  const mv=MK.rivalMonth(r,pe,g,mVal(),rng());S.rival={...r,...mv.rival};const n=r.n,np=S.rival;
@@ -687,7 +687,7 @@ function choose(i){const card=cardById(S.card);if(!card)return;const ch=card.c[i
 function finishMonth(card,pickL,r){ap(r.fx||{},card.title);const rep=resolveMonth();S.out={t:r.t,luck:r.luck||'',fx:r.fx||{},rep,pick:pickL,learn:card.learn||''};
  if(card.id!=='ai'&&card.id!=='arc')S.used.push(card.id);if(/Indian languages/.test(pickL))S.vern=1;if(card.y)S.eraSeen.push(card.id);remember(card.title,pickL,r.t);
  log(`${dstr(S.mi-1)}: ${card.title}. ${r.t}`,r.luck==='It did not pay off.'||r.verdict==='bad'?'bad':'');snd(rep.pen.length?'bad':'click');save();render()}
-function scriptedCard(){const fits=c=>(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp)&&(!c.need||done(c.need));let pool=[...G,...LCARDS()].filter(c=>indOK(c)&&fits(c)&&!S.used.includes(c.id));
+function scriptedCard(){const fits=c=>(!c.when||c.when(S))&&(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp)&&(!c.need||done(c.need));let pool=[...G,...LCARDS()].filter(c=>indOK(c)&&fits(c)&&!S.used.includes(c.id));
  if(!pool.length){S.used=[];pool=[...G,...LCARDS()].filter(c=>indOK(c)&&fits(c)&&c.id!==S.card)}return pool[rnd(pool.length)].id}
 function nextMonth(){const r=nextMonth0();if(!M&&S.phase==='garage')runwayCheck();return r}
 function nextMonth0(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<b*(les('cash')?6:2)&&!S.lowWarn){S.lowWarn=1;toast(`Careful: only about ${Math.max(1,Math.floor(S.cash/b))} month(s) of cash left. Pick cheaper options or grow revenue.`)}}
@@ -977,7 +977,7 @@ function counter(k,v){const f=S.fr,sh=f&&f.sheets[k];if(!sh||sh.countered||sh.go
  else if(rng()<.3){f.sheets.splice(k,1);const x=f.inv.find(y=>y.id===sh.id);if(x){x.st='pass';x.why='Walked away after your counter'}log(`${n} walked away after your counter.`,'bad');toast(`${n} walked away`);snd('bad')}
  else{toast(`${n} held firm`)}}
 function signSheet(k){const f=S.fr,sh=f&&f.sheets[k];if(!sh||f.dd)return 'bad';if(S.clim){const mm=(S.imem=S.imem||{});f.sheets.forEach(o=>{if(o!==sh)mm[o.id]=(mm[o.id]||0)-8})}f.dd={sheet:sh,at:S.clock+45*PACE(),len:45*PACE()};
- if(sh.foreign){const c=150000;S.cash-=OUT(c,'legal','Foreign investment paperwork');log(`Foreign investment paperwork: a valuation report under FEMA pricing rules (−${money(c)}). After allotting shares, Form FC-GPR goes to the RBI on the FIRMS portal within 30 days.`)}
+ if(sh.foreign){const c=150000;S.cash-=OUT(c,'legal','Foreign investment paperwork');log(PK?`Foreign investment paperwork: a valuation report and the filings for money from abroad (−${money(c)}).`:`Foreign investment paperwork: a valuation report under FEMA pricing rules (−${money(c)}). After allotting shares, Form FC-GPR goes to the RBI on the FIRMS portal within 30 days.`)}
  log(`Signed the term sheet with ${invN(sh.id)}. Due diligence has started.`,'good');
  M={k:'evout',r:{t:`Due diligence has started with ${invN(sh.id)}. Their lawyers are checking your contracts, filings and cap table${sh.foreign?', and the FEMA paperwork for foreign money':''}. It takes a little while.`,fx:{}}}}
 function closeRound(){S.lastRoundAt=S.mi||0;const f=S.fr,sh=f.dd.sheet,g=GOALS[f.g],n=invN(sh.id);

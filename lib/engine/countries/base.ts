@@ -17,7 +17,7 @@ export type Pack = {
   /* local salary and price levels against the game's base (India = 1) */ salx?: number; arpx?: number;
 };
 
-export const COMMON: [string, string][] = [['[Mm]onsoon', 'storm'], ['saree', 'best outfit'], ['[Aa]unty', 'Mom'], ['\\bmetro\\b', 'big-city'], ['\\bMetro\\b', 'Big-city'], ['housing society', 'residents\' association'], ['Ghats', 'hills'], ['dosa', 'pancake'], ['[Bb]iryani', 'pizza'], ['Western big-city', 'western'], ['\\bbandh\\b', 'strike'], ['\\bjugaad\\b', 'hack'], ['\\bpuja\\b', 'ceremony'], ['society secretary', 'association president']];
+export const COMMON: [string, string][] = [['Monsoon Partners', 'Northwind Partners'], ['Monsoon', 'Storm'], ['monsoon', 'storm'], ['Goa offsite', 'Beach offsite'], ['Big Billion Days and Great [A-Z][a-z]+ Festival are', 'The big online sales are'], ['Your warehouse in Bhiwandi', 'Your warehouse'], ['saree', 'best outfit'], ['[Aa]unty', 'Mom'], ['\\bmetro\\b', 'big-city'], ['\\bMetro\\b', 'Big-city'], ['housing society', 'residents\' association'], ['Ghats', 'hills'], ['dosa', 'pancake'], ['[Bb]iryani', 'pizza'], ['Western big-city', 'western'], ['\\bbandh\\b', 'strike'], ['\\bjugaad\\b', 'hack'], ['\\bpuja\\b', 'ceremony'], ['society secretary', 'association president']];
 const numUnit: Record<string, number> = { crore: 1e7, Cr: 1e7, lakh: 1e5, L: 1e5, k: 1e3, K: 1e3 };
 
 export function fmtI(n: number): string {
@@ -46,11 +46,14 @@ export function loc(p: Pack, t: string): string {
     return out;
   });
   s = s.replace(/(\d[\d.,]*)\s?(lakh|crore)s?\b/g, (_m, n, u) => fmtI(Number(n.replace(/,/g, '')) * numUnit[u]));
+  // grammar after word swaps: 'an IPL' -> 'an the Pro League', 'a CA' -> 'a accountant', 'north India' -> 'north the UAE'
+  s = s.replace(/\b([Aa])n the\b/g, (_m, a) => (a === 'A' ? 'The' : 'the')).replace(/\ba accountant\b/g, 'an accountant').replace(/\bin north the ([A-Z]\w*)/g, 'in the north of the $1')
+    .replace(/\b(grocery shop|provision store|provision shop|corner shop|corner store) stores\b/g, '$1s');
   s = s.replace(/\bcrores of\b/g, 'millions of').replace(/\blakhs of\b/g, 'hundreds of thousands of').replace(/\bcrores?\b/g, 'millions').replace(/\blakhs?\b/g, 'hundred thousand');
   return s;
 }
 
-export const INDIA_SRC = /₹|\blakhs?\b|\bcrores?\b|\bGST\b|\bSEBI\b|\bNSE\b|\bBSE\b|\bUPI\b|Diwali|Aadhaar|\bMCA\b|DPIIT|India|Hindi|Tamil|Telugu|Kannada|Marathi|Bengali|kirana|\bPAN\b|FEMA|Startup India|\bEPF\b|\bESI\b|MSME|Pvt Ltd|\bRBI\b|\bIPL\b|cricket|Bengaluru|Mumbai|Gurugram|Hyderabad|Chennai|Kolkata|\bPune\b|\bDelhi\b|Ayurved|\bCA\b|tiffin|aunty|rupee|\bINR\b|desi\b|Navratri|Dussehra|Holi\b|Ghats|samosa|\bCCPS\b|\bAIF\b|SIDBI|\bROC\b|\bTAN\b|\bDIN\b|\bCIN\b|Karnataka|Maharashtra|Tamil Nadu|Telangana|Gujarat|chai\b|Zomato|Swiggy|Paytm|PhonePe|Zepto|Blinkit|Flipkart|Zoho|Freshworks|Bharat|[Tt]ier[- ]?[23]\b|[Tt]ier (two|three)|vernacular|[Ii]ndian languages|regional languages|local languages|jugaad|rickshaw|auto-rickshaw|dhaba|\bthali\b|biryani|\bdosa\b|masala|paneer|\blassi\b|Bollywood|Hinglish|\bji\b|Reliance(?! Health)|Tata\b|Infosys|Wipro|\bTCS\b|Nykaa|\bOla\b|Byju|lockdown in India|Gandhi|Modi\b|IIT\b|IIM\b|JEE\b|NEET\b|UPSC|\bFD\b|\bbhai\b|\bdidi\b|\bkurta|\bsaree|\bghee\b|\broti\b|Sensex|Nifty|\bmandi\b|\bsabzi|D-Mart|\bpaise\b|\bnaukri|Naukri|\bshaadi|\bpuja\b|\bpooja\b|\bmithai/;
+export const INDIA_SRC = /₹|\blakhs?\b|\bcrores?\b|\bGST\b|\bSEBI\b|\bNSE\b|\bBSE\b|\bUPI\b|Diwali|Aadhaar|\bMCA\b|DPIIT|India|Hindi|Tamil|Telugu|Kannada|Marathi|Bengali|kirana|\bPAN\b|FEMA|Startup India|\bEPF\b|\bESI\b|MSME|Pvt Ltd|\bRBI\b|\bIPL\b|cricket|Bengaluru|Mumbai|Gurugram|Hyderabad|Chennai|Kolkata|\bPune\b|\bDelhi\b|Ayurved|\bCA\b|tiffin|aunty|rupee|\bINR\b|desi\b|Navratri|Dussehra|Holi\b|Ghats|samosa|\bCCPS\b|\bAIF\b|SIDBI|\bROC\b|\bTAN\b|\bDIN\b|\bCIN\b|Karnataka|Maharashtra|Tamil Nadu|Telangana|Gujarat|chai\b|Zomato|Swiggy|Paytm|PhonePe|Zepto|Blinkit|Flipkart|Zoho|Freshworks|Bharat|[Tt]ier[- ]?[23]\b|[Tt]ier (two|three)|[Vv]ernacular|Bhiwandi|\bGoa\b|Big Billion|FC-GPR|model code of conduct|angel round|Income tax survey|[Ii]ndian languages|regional languages|local languages|jugaad|rickshaw|auto-rickshaw|dhaba|\bthali\b|biryani|\bdosa\b|masala|paneer|\blassi\b|Bollywood|Hinglish|\bji\b|Reliance(?! Health)|Tata\b|Infosys|Wipro|\bTCS\b|Nykaa|\bOla\b|Byju|lockdown in India|Gandhi|Modi\b|IIT\b|IIM\b|JEE\b|NEET\b|UPSC|\bFD\b|\bbhai\b|\bdidi\b|\bkurta|\bsaree|\bghee\b|\broti\b|Sensex|Nifty|\bmandi\b|\bsabzi|D-Mart|\bpaise\b|\bnaukri|Naukri|\bshaadi|\bpuja\b|\bpooja\b|\bmithai/;
 
 export const INDIA_RE = new RegExp(INDIA_SRC.source);
 const reCache: Record<string, RegExp> = {};
