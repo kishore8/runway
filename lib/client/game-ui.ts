@@ -141,7 +141,17 @@ Object.assign(CTH,{
  'Lagos':{acc:'#008751',sky:[0x7fb3d6,0xf1ead6],t:[0x6fb04e,0x64a546],wall:0xe9d6b0,roof:'tile',tree:'palm',em:'🌉',motto:'Lagoon, bridges and hustle'},
  'Abuja':{acc:'#2f8a4a',sky:[0x6fb1e0,0xefe6cf],t:[0x8fae56,0x84a34e],wall:0xe2d2b4,roof:'dome',tree:'neem',em:'⛰️',motto:'Planned capital under Aso Rock'}});
 const GENT=[{acc:'#3a86c8',sky:[0x6fb1e8,0xe8f4ff],t:[0x76bb55,0x6bb04e],wall:0xb8c7d6,roof:'glass',tree:'neem',em:'🏙️'},{acc:'#d9663a',sky:[0xd9b78a,0xf3dcb8],t:[0x9fae5a,0x94a350],wall:0xd8b08a,roof:'tile',tree:'palm',em:'🌆'},{acc:'#2ea66a',sky:[0x66aadf,0xe6f2ee],t:[0x62b54c,0x58aa45],wall:0xcfd8c2,roof:'modern',tree:'gulmohar',em:'🌳'},{acc:'#8a5ad9',sky:[0x7a9fd6,0xe9e6f7],t:[0x70b050,0x66a649],wall:0xc9bfd9,roof:'deco',tree:'neem',em:'🌇'},{acc:'#c2562e',sky:[0xcdb48a,0xf4e1c0],t:[0x9ab056,0x8fa54d],wall:0xe0b27a,roof:'dome',tree:'palm',em:'🏜️'}];
-const CTHG=c=>{let h=0;const k=String(c);for(let i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))>>>0;const b=GENT[h%GENT.length];const mo=(CITYP[c]&&CITYP[c].note)||'';return{...b,motto:mo.length>60?mo.slice(0,57)+'…':mo}};
+/* What a neighbourhood looks like in each region: building colours and forms, roofs, roads, ground and trees.
+   Cities without a look of their own take their country's, varied a little by the city's name. */
+const REGV={
+ in:{pal:['#f2b6c6','#f6d86b','#8fd3c8','#e8a36a','#f1e3c4','#c9e3a5','#e7c1e6','#f5efe2'],roofs:[0xb9b3a8,0x9a8f84,0xa7a29a],h:[2.4,4.5,6],hv:[3,7,10],form:'tank',road:0x4a4f57,line:0xffffff,t:[[0x8fae56,0x84a34e],[0x9fae5a,0x94a350],[0x7ab552,0x6faa4b]],sky:[0x7fb0dc,0xf1e6cf],wall:[0xe8c9a0,0xf0c36a,0xe6b8a2],tree:['neem','gulmohar','palm'],roof:['tile','flat','tile']},
+ us:{pal:['#c9b8a6','#e8e2d6','#a8553e','#d9d2c4','#9fb3c8','#cfc4b0','#7b8a99'],roofs:[0x5a5550,0x6b625a,0x45484d],h:[2.6,5,9],hv:[2,9,18],form:'pitched',road:0x3d4147,line:0xf2c230,t:[[0x6f9e55,0x64934d],[0x9aa95a,0x8f9e50],[0x7aa85a,0x6f9d52]],sky:[0x6fa8e0,0xe8eef4],wall:[0xb9a48e,0xe3cfa8,0xa9b6bd],tree:['oak','pine','oak'],roof:['modern','colonial','glass']},
+ uk:{pal:['#a8553e','#b5674e','#cdbfa8','#9a6a50','#d8cbb4','#8f5a44'],roofs:[0x4a4f57,0x55524e,0x3f4248],h:[2.6,3.6,5],hv:[1,2.5,6],form:'terrace',road:0x45494f,line:0xffffff,t:[[0x6f9f55,0x65954d],[0x6a9658,0x5f8b4f],[0x74a85a,0x69a052]],sky:[0x93a7bb,0xe1e5ea],wall:[0xcdbfa8,0xa8553e,0x9a9288],tree:['oak','oak','pine'],roof:['colonial','colonial','colonial']},
+ sg:{pal:['#f2f2ee','#e6eef0','#f4e9d8','#dfe8ec','#eef2e6'],roofs:[0xb9c3c9,0xa7b2b8,0xc9ced2],h:[3,9,13],hv:[2,6,10],form:'slab',road:0x50565e,line:0xffffff,t:[[0x5cb85a,0x52ad52],[0x58b25a,0x4ea753],[0x62b85c,0x57ad54]],sky:[0x58a8e0,0xe6f5f4],wall:[0xdfe8ec,0xe6eef0,0xd6e0e6],tree:['rain','rain','palm'],roof:['glass','glass','glass']},
+ ae:{pal:['#f0e6d4','#e8dcc2','#f4efe4','#e3d3b4','#d9e3ea'],roofs:[0xd8c8a8,0xcbb894,0xe0d2b4],h:[2.6,4,12],hv:[1.5,4,22],form:'parapet',road:0x55585c,line:0xffffff,t:[[0xd9c08a,0xcfb57f],[0xd6bd88,0xccb37e],[0xdcc490,0xd1b985]],sky:[0x6fb3e8,0xf6e9cf],wall:[0xf0e6d4,0xf4efe4,0xdde6ea],tree:['date','date','date'],roof:['minaret','glass','dome']},
+ ng:{pal:['#e9d6b0','#f2c94c','#8fd3c8','#e8a0a0','#cfe3b0','#f4e1c1','#b8d4f0'],roofs:[0x8a4b2a,0x4f7fa8,0x6b8f4a,0x9a9a9a],h:[2.2,3.6,6],hv:[1.5,4,8],form:'tin',road:0x4f4a45,line:0xffffff,t:[[0xa8734a,0x9c6a43],[0x8fae56,0x84a34e],[0xb07a4c,0xa37048]],sky:[0x7fb3d6,0xf1ead6],wall:[0xe9d6b0,0xe2d2b4,0xf0d9b0],tree:['palm','neem','palm'],roof:['tile','dome','tile']}};
+const RGN=()=>REGV[CC()]||REGV.in;
+const CTHG=c=>{let h=0;const k=String(c);for(let i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))>>>0;const R0=RGN(),v=h%3,b={acc:GENT[h%GENT.length].acc,sky:R0.sky,t:R0.t[v],wall:R0.wall[v],roof:R0.roof[v],tree:R0.tree[v],em:GENT[h%GENT.length].em};const mo=(CITYP[c]&&CITYP[c].note)||'';return{...b,motto:mo.length>60?mo.slice(0,57)+'…':mo}};
 const CTHF=c=>CTH[c]||CTHG(c);
 function applyCityTheme(c){if(!W.on||W.themeCity===c)return;W.themeCity=c;const th=CTHF(c);
  W.skyD.setHex(th.sky[0]);W.horD.setHex(th.sky[1]);W.tkey='';
@@ -484,12 +494,18 @@ function buildGeo(c){const T=THREE,G=GC[c]||{},th=CTHF(c),rg=lcg([...c].reduce((
   if(G.hill){const an=((Math.atan2(z,x)*180/Math.PI)+360)%360,a0=G.hill.a[0]%360,a1=G.hill.a[1]-(G.hill.a[0]-a0);if(G.hill.a[1]-G.hill.a[0]>=360||(an>=a0-6&&an<=a1+6))return 1}return 0};
 
  /* a real neighbourhood around the campus: ring road, blocks of buildings, mixed heights */
- {const R=24.5+OFS,roadM=new T.MeshStandardMaterial({color:0x4a4f57,roughness:.95}),L=2*(R+8);[[0,R,L,2.2],[0,-R,L,2.2],[R,0,2.2,L],[-R,0,2.2,L]].forEach(([x,z,w,d])=>{if(!(water.includes('b')&&z<-D+1)&&!(water.includes('l')&&x<-D+1)&&!(water.includes('r')&&x>D-1))geo.add(box(w,.05,d,roadM,x,.03,z,false))});
-  const pal=['#e8dcc6','#d9c9b0','#cfd8e3','#e6d2c4','#c9d6c3','#e9e2d4','#d8cbd9'],roofs=[0xb9b3a8,0x9a8f84,0xa7a29a];let n=0;
+ {const RV=RGN(),R=24.5+OFS,roadM=new T.MeshStandardMaterial({color:RV.road,roughness:.95}),rw=CC()==='us'||CC()==='ae'?3.2:CC()==='uk'?1.8:2.2,L=2*(R+8);[[0,R,L,rw],[0,-R,L,rw],[R,0,rw,L],[-R,0,rw,L]].forEach(([x,z,w,d])=>{if(!(water.includes('b')&&z<-D+1)&&!(water.includes('l')&&x<-D+1)&&!(water.includes('r')&&x>D-1)){geo.add(box(w,.05,d,roadM,x,.03,z,false));/* centre line: yellow in the US, white elsewhere, dashed */for(let q=-L/2;q<L/2;q+=2.4)geo.add(box(w>d?1.1:.08,.055,w>d?.08:1.1,RV.line,w>d?q:x,.035,w>d?z:q,false))}});
+  const pal=RV.pal,roofs=RV.roofs;let n=0;
   for(let sd=0;sd<4;sd++)for(let row=0;row<3;row++)for(let t=-46;t<=46;t+=row?6.4:5.2){n++;const j=(rg()-.5)*2,off=row===0?19.6+OFS+rg()*.4:R+(row===2?9.5:4.8)+rg()*1.2,a=t+j,x=sd<2?a:(sd===2?off:-off),z=sd<2?(sd===0?off:-off):a;
    if(hiddenSky([x,z]))continue;if((G.mons||[]).some(m=>Math.hypot(m[1]-x,m[2]-z)<11))continue;if(Object.values(LANDS).some(l=>Math.hypot(l.x-x,l.z-z)<(row?7:6)))continue;if(row===0&&Math.max(Math.abs(x),Math.abs(z))>R-2)continue;if(rg()<.12)continue;
-   const w=row?3+rg()*2.2:2.6+rg()*1.6,d=row?3+rg()*2:2.8+rg()*.8,h=(row===0?2.2:row===1?5:6)+rg()*(row===0?3.5:row===1?9:12),m=facade(Math.max(2,Math.round(w/1.2)),Math.max(2,Math.round(h/1.3)),pal[n%pal.length],roofs[n%3]);
-   const bx=box(w,h,d,m,x,h/2,z,true);geo.add(bx);if(rg()<.4)geo.add(box(w*.5,.9,d*.5,0x8f8a82,x,h+.45,z,false));
+   const w=row?3+rg()*2.2:2.6+rg()*1.6,d=row?3+rg()*2:2.8+rg()*.8,h=RV.h[row]+rg()*RV.hv[row],m=facade(Math.max(2,Math.round(w/1.2)),Math.max(2,Math.round(h/1.3)),pal[n%pal.length],roofs[n%3]);
+   const bx=box(w,h,d,m,x,h/2,z,true);geo.add(bx);const rc=roofs[n%roofs.length];
+   /* the region's building forms */
+   if(RV.form==='tank'){if(rg()<.65)geo.add(cyl(.32,.32,.55,0x1f2226,x+(rg()-.5)*w*.4,h+.28,z+(rg()-.5)*d*.4,10));if(rg()<.3)geo.add(box(w*.9,.06,.5,[0xe8504a,0x2f80ed,0xf2c230][n%3],x,1.25,z+(sd===0?-d/2-.26:sd===1?d/2+.26:0),false))}
+   else if(RV.form==='pitched'||RV.form==='terrace'||RV.form==='tin'){if(h<(RV.form==='pitched'?7:9)){const gg=new T.Group();gg.position.set(x,0,z);hip(gg,w*1.04,d*1.04,h,RV.form==='tin'?.45:Math.min(w,d)*.42,RV.form==='tin'?roofs[(n+1)%roofs.length]:rc);geo.add(gg);if(RV.form==='terrace'&&rg()<.7)geo.add(box(.25,.6,.25,0x8a5a44,x+w*.25,h+Math.min(w,d)*.3,z,false))}else geo.add(box(w*.5,.9,d*.5,0x8f8a82,x,h+.45,z,false))}
+   else if(RV.form==='slab'){geo.add(box(w*1.01,.25,d*1.01,[0x2f80ed,0xe8504a,0x3fbf8f,0xf2c230][n%4],x,h*.62,z,false));geo.add(box(w*1.01,.25,d*1.01,[0x2f80ed,0xe8504a,0x3fbf8f,0xf2c230][n%4],x,h*.3,z,false))}
+   else if(RV.form==='parapet'){geo.add(box(w*1.02,.35,d*1.02,mixc(rc,0xffffff,.2),x,h+.17,z,false));if(row===2&&h>10)geo.add(box(w*.3,2,d*.3,0xcfd8e3,x,h+1,z,false))}
+   else if(rg()<.4)geo.add(box(w*.5,.9,d*.5,0x8f8a82,x,h+.45,z,false));
    if(rg()<.3){const tr=mkTree(th.tree||'neem',.8);tr.position.set(x+(sd<2?0:(sd===2?-w/2-1:w/2+1)),0,z+(sd<2?(sd===0?-d/2-1:d/2+1):0));geo.add(tr)}}}
  (W.skyB||[]).forEach(s=>{s.m.visible=!hiddenSky([s.x,s.z])})}
 /* ---- people and traffic ---- */
