@@ -9,6 +9,7 @@ import { withContext, publishNews } from '@/lib/game/liveops';
 import { LESSON_FOR } from '@/lib/engine/core';
 import { recordPoints, raidColumns, addRep, currentLiveEvent, unseenRaids, markRaidsSeen } from '@/lib/game/endless';
 import { applyRaids, injectLive } from '@/lib/engine/core';
+import { ADS_ENABLED } from '@/lib/ads-config';
 
 export type GameRow = { id: string; user_id: string; state: GameState; version: number; status: string };
 
@@ -16,7 +17,10 @@ const db = () => adminClient();
 
 export async function loadActive(userId: string): Promise<GameRow | null> {
   const { data } = await db().from('games').select('id,user_id,state,version,status').eq('user_id', userId).eq('status', 'active').maybeSingle();
-  return (data as GameRow) || null;
+  const row = (data as GameRow) || null;
+  /* slow pacing only made sense with ads to skip the waits: while ads are off, games already in progress play at normal speed too */
+  if (row && row.state && !ADS_ENABLED && !process.env.GAME_PACE && (row.state as any).pace > 1) (row.state as any).pace = 1;
+  return row;
 }
 
 export async function createGame(userId: string, state: GameState) {

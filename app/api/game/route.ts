@@ -7,10 +7,11 @@ import { newGame, grantDaily, SECTORS, CITIES, CUR_Y, setCountry, PACKS } from '
 import { aiEnabled } from '@/lib/ai/gm';
 import { founder } from '@/lib/game/endless';
 import { limited, ipOf } from '@/lib/http/rate';
+import { ADS_ENABLED } from '@/lib/ads-config';
 
 /* Real-time pacing for new games. Defaults to slow (4) only when rewarded ads can speed timers up;
    without ads, games stay instant so nobody waits with no way to skip. GAME_PACE overrides. */
-const gamePace = () => Number(process.env.GAME_PACE || (['test', 'live', 'demo'].includes(process.env.NEXT_PUBLIC_ADS_MODE || '') ? 4 : 1));
+const gamePace = () => Number(process.env.GAME_PACE || (ADS_ENABLED && ['test', 'live', 'demo'].includes(process.env.NEXT_PUBLIC_ADS_MODE || '') ? 4 : 1));
 
 export const dynamic = 'force-dynamic';
 
