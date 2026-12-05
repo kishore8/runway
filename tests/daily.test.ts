@@ -90,3 +90,18 @@ test('on campus the clock stops at the end of the month when the day is used up'
   assert.equal(s.mi, mi0 + 5);
   assert.equal(s.al.b, 0);
 });
+
+test('with the day used up, building and hiring still finish in real time (nothing looks stuck)', () => {
+  let s: any = E.newGame({ name: 'T', co: 'T', city: 'Bengaluru', sector: 'saas', year: 2026, seed: 5, now: T0, demo: true } as any).state;
+  for (let k = 0; k < 6 && s.pending; k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, T0).state;
+  s.cash = 5e8;
+  s.mi = 10; s.miU = 10; s.clock = 110;
+  s.al = { b: 0, d: Math.floor((T0 + 19800000) / DAY) };
+  s.pend = [{ r: 'eng', at: 300, len: 190 }];
+  const mi0 = s.mi, eng0 = (s.staff || {}).eng || 0;
+  let t = T0;
+  for (let i = 0; i < 12; i++) { t += 30_000; s = E.advance(s, t).state; }
+  assert.equal(s.mi, mi0, 'still no new month');
+  assert.equal(s.pend.length, 0, 'the hire finished their notice');
+  assert.equal(s.staff.eng, eng0 + 1);
+});

@@ -741,7 +741,10 @@ function unlockHQ(){for(const id in S.reg)S.reg[id].ok=1;S.phase='hq';S.clock=0;
  S.miU=S.mi;if(perk(7))S.builders=Math.max(S.builders,2);S.users=Math.min(S.users,cap());log(`${S.co} crossed ₹1 crore ARR. Welcome to your campus in ${S.city}.`,'good');M={k:'unlock'};snd('win');save();render();confetti(-1.3,0,160)}
 
 /* ---------- campus, in real time ---------- */
-function tick(dt,mode){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')return;if(!alOk()){const nb=((S.mi||0)-(S.miU||0)+1)*120;if(S.clock+dt>=nb){dt=nb-S.clock-.001;if(!(dt>0))return}}S.clock+=dt;divTick(dt);
+/* Waiting (buildings, notice periods, due diligence) is work in progress, not months: it keeps moving
+   in real time even when today's months are used up or the founder is away, so nothing looks stuck. */
+function waitShrink(sec){if(!(sec>0)||S.phase!=='hq')return;(S.b||[]).forEach(b=>{if(b.up&&b.up>S.clock)b.up=Math.max(S.clock,b.up-sec)});(S.pend||[]).forEach(p=>{if(p.at>S.clock)p.at=Math.max(S.clock,p.at-sec)});if(S.fr&&S.fr.dd&&S.fr.dd.at>S.clock)S.fr.dd.at=Math.max(S.clock,S.fr.dd.at-sec)}
+function tick(dt,mode){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')return;if(!alOk()){const nb=((S.mi||0)-(S.miU||0)+1)*120;if(S.clock+dt>=nb){const ok=Math.max(0,nb-S.clock-.001);waitShrink(dt-ok);dt=ok}}S.clock+=dt;divTick(dt);
  if(M&&M.k==='event'&&M.dl){if(mode==='offline')M.dl+=dt;else if(mode==='live'&&S.clock>=M.dl)evTimeout()}
  S.b.forEach(b=>{if(b.up&&S.clock>=b.up){b.up=0;b.lvl++;if(b.lvl===1)firstMoment('b',b.t,offline);log(`${bname(b.t)} is now level ${b.lvl}.`,'good');if(!offline){toast(`${bname(b.t)} reached level ${b.lvl}`);snd('build');const[x,z]=tilePos(b.i);confetti(x,z,30,cityOf(b.i))}}});
  {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;alUse();S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();endlessMonth();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops);rivalStep();climStep();moraleStep();if(S.phase==='over')return;if(S.insolv&&S.phase==='hq'&&!offline){S.insolv=0;end('broke');return}}}
@@ -2085,7 +2088,7 @@ function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and se
    last choice happens by default ("not deciding is also a decision"). New games only (S.clim). */
 function inboxAdd(m){if(!S.clim)return;const box=(S.inbox=S.inbox||[]);const x={...m,id:'m'+(S.inN=(S.inN||0)+1),mi:S.mi||0,read:0};box.unshift(x);
  while(box.length>25){const j=box.map(y=>!!(y.res||!y.c)).lastIndexOf(true);box.splice(j>=0?j:box.length-1,1)}if(x.fx&&!x.c&&!x.applied)ap(x.fx,x.title);return x}
-function msgResolve(m,i,late){const c=m.c[i],r=pick(c),p=(S.ppl||[]).find(y=>y.id===m.pid);ap(r.fx||{},m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(c.agendaYes&&AGENDA[c.agendaYes])AGENDA[c.agendaYes].fx();
+function msgResolve(m,i,late){const c=m.c[i],r=pick(c),p=(S.ppl||[]).find(y=>y.id===m.pid);ap(r.fx||{},m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}if(c.acctAll)(S.accts||[]).forEach(a=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(c.agendaYes&&AGENDA[c.agendaYes])AGENDA[c.agendaYes].fx();
  if(p)p.trust=clamp(p.trust+(c.trust||0));if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);if(c.refer)referHire(p);
  m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
 function inboxStep(){(S.inbox||[]).forEach(m=>{if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp)msgResolve(m,m.c.length-1,true)})}
@@ -2297,7 +2300,7 @@ const ACTIONS={
 function advanceNow(now,mode){alRefill(now);if(mode!=='predict'){awayCheck(now);opsDaily(now)}if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
  /* Up to 90 seconds since the last save counts as live play (the server only saves a refresh when something changed);
     longer gaps are an offline catch-up, capped at 10 minutes. */
- const offline=el>90&&mode!=='predict';/* the campus waits while you are away: no months pass without you */let dt=offline?0:Math.min(el,90)*(S.speed||1);const m=mode==='predict'?'predict':offline?'offline':'live';
+ const offline=el>90&&mode!=='predict';/* the campus waits while you are away: no months pass without you */let dt=offline?0:Math.min(el,90)*(S.speed||1);if(offline){waitShrink(Math.min(el,3600));tick(0,'offline')}const m=mode==='predict'?'predict':offline?'offline':'live';
  const c0=S.cash;while(dt>0){const d=Math.min(1,dt);tick(d,m);dt-=d;if(S.phase!=='hq')break}S.ts=now;
  if(offline&&el>=60){const dc=Math.round(S.cash-c0);log(`While you were away (${Math.round(el/60)} min): ${dc>=0?'+':''}${money(dc)}.`,'good');emit({t:'away',mins:Math.round(el/60),cash:dc})}}
 function migrate(){if(S.loans)for(const l of S.loans)if(l.k==='Expansion loan'){l.k='debt';l.left=Math.round((l.emi||0)*(l.left||0))}if(S.gv===3)return;

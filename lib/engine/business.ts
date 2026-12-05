@@ -27,6 +27,7 @@ export const ARCH_BY_SECTOR: Record<string, Arch> = {
   mobility: 'marketplace', b2b: 'marketplace', agri: 'food', pet: 'food', bev: 'food', altprotein: 'food',
   dates: 'food', scent: 'brand', modest: 'brand', active: 'brand', aiapp: 'software', cyber: 'software',
   climate: 'software', regtech: 'software', fintech: 'fintech', bnpl: 'fintech', remit: 'fintech',
+  fashion: 'brand', logistics2: 'marketplace',
 };
 
 export function archFor(sectorId: string, baseId?: string): Arch {

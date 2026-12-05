@@ -124,6 +124,18 @@ function delivered(api, care) {
 /** Monthly: add accounts as the company grows, move satisfaction, and raise a message when one needs you. */
 export function accountsStep(S, api) {
   if (!S.clim || S.phase !== 'hq' || api.mrr() <= 0) return;
+  /* a rival copies what worked */
+  if (S.rivalCopy && (S.mi || 0) >= S.rivalCopy.at && api.rival()) {
+    const n = S.rivalCopy.n; S.rivalCopy = null;
+    api.inboxAdd({ from: 'Market news', title: `${api.rival()} launched their own ${n.toLowerCase()}`, exp: (S.mi || 0) + 2,
+      learn: 'Anything that works gets copied. Founders stay ahead by shipping the next thing and by owning the customer relationship, not by suing or sulking.',
+      text: `${api.rival()} copied ${n} feature for feature and is pitching it to your customers at a lower price.`,
+      c: [
+        { l: 'Ship the next improvement fast and tell customers first', fx: { morale: -3, hype: 4 }, t: 'Your customers hear about your next step before they hear the rival\'s pitch.' },
+        { l: 'Call your key customers personally this week', fx: { morale: -1 }, acctAll: 8, t: 'Every key customer gets a call from you. They notice.' },
+        { l: 'Ignore it: customers know who was first', fx: { usersPct: -3 }, t: 'Some customers do not know, and switch.' },
+      ] });
+  }
   const A = (S.accts = S.accts || []);
   const want = Math.min(5, 1 + Math.floor(Math.log10(Math.max(10, api.mrr() / 50000)) * 1.3));
   /* a new key account takes time to win: at most one every four months */
@@ -273,6 +285,7 @@ export function launchStep(S, api) {
     const a = L.asker && (S.accts || []).find((y) => y.n === L.asker); if (a) { a.sat = Math.min(100, a.sat + 15); a.want = null; }
     api.inboxAdd({ from: 'Your product team', learn: 'Launches land when the core product is already good and customers asked for them. Ship to the customers who asked first, then tell everyone else.', title: `${x.n} launched, and it landed`, text: `${x.n} is live. ${x.up ? `Customers up about ${x.up}%` : 'Customers like it'}${x.vpu > 0 ? `, and each one is worth about ${x.vpu}% more` : ''}.${a ? ` ${a.n} rolled it out first.` : ''}` });
     api.trail(`Launched ${x.n}: it landed`, 'launch');
+    if (api.rival()) S.rivalCopy = { n: x.n, at: (S.mi || 0) + 3 + (api.hh('copy', S.mi || 0) % 3) };
   } else {
     S.morale = Math.max(0, S.morale - 6); S.hype = Math.max(0, S.hype - 3);
     api.inboxAdd({ from: 'Your product team', learn: 'Most new products flop. Founders cut the cost of finding out: talk to customers first, ship a small version, and only then build it properly.', title: `${x.n} launched to silence`, text: `${x.n} shipped, but few customers use it. ${api.quality() < 1 ? 'The core product still needs work, and people noticed.' : 'The timing or the pitch was off.'} The money spent is gone; the team is deflated.` });
