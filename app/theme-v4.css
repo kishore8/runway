@@ -164,3 +164,9 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 .dk{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:var(--r2);padding:12px 14px}
 .dk.done{border-left-color:var(--up);opacity:.85}
 .dk b{font:600 19px/1.1 var(--fd)}.dk p{margin:4px 0 8px}.dk .dk-r{color:var(--ink);margin:6px 0 0}
+
+/* the brain's read and the "why now" line */
+.why{margin:-2px 0 8px;font-size:13px;color:var(--acc2)}
+.brainr{background:var(--board);border:1px solid #000;border-radius:var(--r2);padding:12px 14px;margin:10px 0}
+.brainr b{font:600 18px var(--fd)}.brainr ul{margin:6px 0 0;padding-left:18px}.brainr li{margin:3px 0;font-size:14px}
+.brainr .bad{color:var(--dn);font-weight:600}.brainr .good{color:var(--up);font-weight:600}
