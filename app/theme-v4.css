@@ -206,8 +206,7 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 }
 /* Phones: the company panel is a pull-up sheet. Collapsed it shows the next goal and its progress; tap to open */
 @media (max-width:760px){
- body.stage .shell.ph-hq.side-off .side{display:block;top:auto;bottom:calc(var(--belowh,0px) + 2*var(--gap));height:74px;overflow:hidden;cursor:pointer;border-radius:16px 16px 12px 12px;padding-top:14px}
- body.stage .shell.ph-hq.side-off .side::before{content:'';position:absolute;left:50%;top:6px;width:38px;height:4px;margin-left:-19px;border-radius:4px;background:rgba(255,255,255,.35)}
+ body.stage .shell.ph-hq.side-off .side{display:none}
  body.stage .shell.ph-hq.side-off .sidetog{display:none}
  body.stage .side{transition:height .25s ease}
 }
@@ -257,7 +256,8 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 /* The month's main button stays in reach while the report above it scrolls. */
 body.stage #below [data-act=next]{position:sticky;bottom:10px;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 /* Phones: notices sit under the top stats, never over the month's buttons or the tab bar. */
-@media (max-width:640px){body.has-tabs .toast{top:calc(64px + env(safe-area-inset-top));bottom:auto}}
+/* Phones: notices float just above the bottom panels, over the map, never over the title, numbers or buttons. */
+@media (max-width:640px){body.has-tabs .toast{top:auto;bottom:calc(64px + env(safe-area-inset-bottom) + var(--belowh,0px) + 92px);max-width:calc(100vw - 32px)}}
 /* Small lines inside choice buttons use the game's typeface, not the browser's default serif. */
 .choices .btn small{font:500 13px/1.35 var(--fb),system-ui,sans-serif;margin-top:3px}
 /* Phones: the four top numbers shrink to fit instead of being cut off with "…". */
@@ -266,3 +266,19 @@ body.stage #below [data-act=next]{position:sticky;bottom:10px;z-index:3;box-shad
 @media (min-width:641px){body.stage .toast{bottom:auto;top:58px}}
 /* Mid-size screens: the top numbers tighten so the last one is not cut off by the buttons. */
 @media (min-width:641px) and (max-width:1440px){#bar .resrow{gap:4px}#bar .resrow>.chip{padding-left:4px;padding-right:4px}#bar .resrow>.chip .v{font-size:15px}}
+
+/* Phones: the status bar that replaces the cut-off panel peek. One line of what is happening, tap to open the panel. */
+.peek{display:none}
+@media (max-width:760px){
+ body.stage .shell.ph-hq.side-off .peek:not([hidden]){display:flex;align-items:center;gap:12px;position:absolute;left:var(--gap);right:var(--gap);bottom:calc(var(--belowh,0px) + 2*var(--gap));z-index:6;
+  min-height:56px;padding:9px 14px 9px 10px;text-align:left;color:var(--ink);font:inherit;cursor:pointer;
+  background:var(--glass);border:1px solid var(--line);border-radius:14px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+ .peek .pk-ic{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.07);font-size:19px;line-height:1}
+ .peek .pk-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+ .peek .pk-tx b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .peek .pk-tx small{font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .peek .pk-eta{flex:none;font:700 13px/1 var(--fb);font-variant-numeric:tabular-nums;color:var(--acc,#ffc53d);background:rgba(255,197,61,.12);border-radius:999px;padding:6px 10px}
+ .peek .pk-up{flex:none;color:var(--mut)}
+ .peek:active{transform:scale(.985)}
+ .peek:focus-visible{outline:2px solid var(--acc,#ffc53d);outline-offset:2px}
+}
