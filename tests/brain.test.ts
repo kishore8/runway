@@ -277,8 +277,8 @@ test('people remember: a promise comes due on its month, and an old kindness com
   // six months on, high trust: they bring the kept promise back warmly
   s.inbox = [];
   let good: any = null;
-  for (let k = 0; k < 9 && !good; k++) { s = answerOthers(run(s, 1), (x) => /has not forgotten/.test(x.title)); good = (s.inbox || []).find((x: any) => /has not forgotten month/.test(x.title)); }
+  for (let k = 0; k < 9 && !good; k++) { s = answerOthers(run(s, 1), (x) => /has not forgotten/.test(x.title)); good = (s.inbox || []).find((x: any) => /has not forgotten/.test(x.title)); }
   assert.ok(good, 'a warm callback');
   const e = s.ppl[0].mem.find((x: any) => x.cb);
-  assert.ok(e && e.d >= 10 && good.text.includes(`month ${e.mi}`), 'it names the month and what you did');
+  assert.ok(e && e.d >= 10 && (E.bindView(s), good.text.includes(E.monthLabel(e.mi))), 'it names the month and what you did');
 });

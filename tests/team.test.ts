@@ -83,3 +83,18 @@ test('public league names: plain and clean', async () => {
   for (const ok of ['IIT Madras', 'Essex Founders', 'Skill Up Club', "Infosys B'lore", 'Ex-layoff founders']) assert.equal(publicNameOk(ok), true, ok);
   for (const bad of ['f u c k club', 'Sex club', '<script>', 'ab', 'Kill zone', 'x'.repeat(31)]) assert.equal(publicNameOk(bad), false, bad);
 });
+
+test('friends feed: only rounds, listings, endings, the weekly event and pledges are shared, short', async () => {
+  const { feedRows } = await import('../lib/game/feed-rows.ts');
+  const s: any = { co: 'Chai Labs', mi: 30 };
+  const rows = feedRows('u1', s, [
+    { t: 'news', k: 'round', m: 'Chai Labs raised a Series A' },
+    { t: 'news', k: 'weird', m: 'ignore me' },
+    { t: 'feed', k: 'world', m: 'An AI hype wave: chose "Ship one small, real AI feature"' },
+    { t: 'ended', kind: 'broke' },
+    { t: 'log', m: 'nope' },
+  ] as any, 'Asha');
+  assert.deepEqual(rows.map((r) => r.kind), ['round', 'world', 'ended']);
+  assert.match(rows[2].text, /Chai Labs ran out of money and shut down after 30 months/);
+  assert.ok(rows.every((r) => r.text.length <= 160 && r.name === 'Asha' && r.user_id === 'u1'));
+});

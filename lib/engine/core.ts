@@ -552,7 +552,7 @@ function liveAdd(hours){if(!S.clim||!['garage','hq'].includes(S.phase)||!NOWRT)r
   return inboxAdd({title:m.title,from:m.from,text:m.d,c,rt,def:c.length-1,live:k})}}
 /* One shared event a week for every founder; your brand; how close the next milestone is. */
 function worldStep(now){if(!S.clim||!now||(S.phase!=='garage'&&S.phase!=='hq')||(S.mi||0)<2)return;const wk=weekOfDay(alDay(now));if(S.wev===wk)return;
- S.wev=wk;const w=worldOfWeek(wk),e=w.make({co:S.co,rival:(S.rival&&S.rival.n)||'',campus:S.phase==='hq',users:S.users});inboxAdd({...e,from:'This week on Runway',world:wk,wid:w.id,exp:(S.mi||0)+2});log(`This week on Runway: ${w.n}.`)}
+ S.wev=wk;const w=worldOfWeek(wk),e=w.make({co:S.co,rival:(S.rival&&S.rival.n)||'',campus:S.phase==='hq',users:S.users});inboxAdd({...e,from:'Every founder this week',world:wk,wid:w.id,exp:(S.mi||0)+2});log(`This week on Runway: ${w.n}.`)}
 export function worldInfo(now:number){const wk=weekOfDay(alDay(now)),w=worldOfWeek(wk),m=S&&(S.inbox||[]).find(x=>x.world===wk);
  const next=new Date((wk*7-3+7)*864e5-19800000);return{wk,id:w.id,n:w.n,title:w.make({co:(S&&S.co)||'your company',rival:''}).title,pick:m&&m.res?m.pick:null,mid:m&&!m.res?m.id:null,ends:next.getTime()}}
 const BRAND_C=['#e4572e','#2e86de','#20bf6b','#8854d0','#f7b731','#eb3b5a','#0fb9b1','#4b6584'],BRAND_E=['●','▲','■','◆','★','✚'];
@@ -2191,7 +2191,7 @@ function inboxAdd(m){if(!S.clim)return;const box=(S.inbox=S.inbox||[]);const x={
  while(box.length>25){const j=box.map(y=>!!(y.res||!y.c)).lastIndexOf(true);box.splice(j>=0?j:box.length-1,1)}if(x.fx&&!x.c&&!x.applied)ap(x.fx,x.title);return x}
 function msgResolve(m,i,late){const c=m.c[i],r=pick(c),p=(S.ppl||[]).find(y=>y.id===m.pid);ap(r.fx||{},m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach(a=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(c.agendaYes&&AGENDA[c.agendaYes])AGENDA[c.agendaYes].fx();
  if(p)p.trust=clamp(p.trust+(c.trust||0)-(late?5:0));if(p)personRemember(p,m,c,late);if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);if(c.refer)referHire(p);
- m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');if(late)m.late=1;m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
+ m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');if(m.world&&!late)emit({t:'feed',k:'world',m:`${worldOfWeek(m.world).n}: chose "${c.l}"`});if(late)m.late=1;m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
 function inboxStep(){(S.inbox||[]).forEach(m=>{if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp)msgResolve(m,m.c.length-1,true)})}
 function personJoin(r){if(!S.clim)return;const ppl=(S.ppl=S.ppl||[]);if(ppl.filter(p=>p.role!=='cofounder').length>=6)return;const n=(S.pplN=(S.pplN||0)+1);
  ppl.push({id:'p'+n,n:pickName(hh('pg',n)%2?'f':'m','ppl'+n),role:r,tr:TRAIT_KEYS[hh('tr',n)%TRAIT_KEYS.length],trust:50,mi:S.mi||0})}
@@ -2210,7 +2210,7 @@ function pledgeStep(){const p=S.pledge;if(!p||p.broke!=null||!PLEDGES[p.k]||(S.p
  try{if(p.k==='runway'&&S.phase==='hq'&&netBurn()>0&&runwayM()<6)why='Runway fell under six months.'}catch(e){}
  if(p.k==='equity'&&(S.goal||0)<2&&(S.own||0)<51)why=`Your stake fell to ${Math.round(S.own)}% before a Series A.`;
  if(p.k==='bets'&&(d.bet||0)>=4&&d.bet/(d.bet+(d.safe||0))>.34)why='More than one in three of your choices were gambles.';
- if(why){p.broke=S.mi||0;p.why=why;log(`Pledge broken: ${PLEDGES[p.k].n}. ${why}`,'bad')}}
+ if(why){p.broke=S.mi||0;p.why=why;log(`Pledge broken: ${PLEDGES[p.k].n}. ${why}`,'bad');emit({t:'feed',k:'pledge',m:`broke their pledge: ${PLEDGES[p.k].n}`})}}
 function dnaOf(s){const d=s.dna||{},ppl=s.ppl||[],n=(d.bet||0)+(d.safe||0);
  const ax={risk:n?Math.round(100*(d.bet||0)/n):50,people:Math.round(clamp((ppl.length?ppl.reduce((a,p)=>a+(p.trust||0),0)/ppl.length:55)+8*(d.kept||0)-15*(d.broke||0))),control:Math.round(clamp(s.own||0)),grit:Math.round(clamp(100*(s.mi||0)/48))};
  const type=ax.risk>=45&&ax.grit>=50?['The Gambler who lasts','You take big swings and survive them.']:ax.risk>=45?['The Gambler','You take big swings. Some of them land.']:ax.people>=70?['The Captain','People follow you because you look after them.']:ax.control>=60?['The Owner','You give away as little of the company as you can.']:ax.grit>=60?['The Grinder','You keep going long after others would stop.']:['The Operator','Careful and steady. You rarely bet the company.'];
@@ -2223,7 +2223,7 @@ function rememberMsg(p){const mi=S.mi||0,x={sal:p.role==='cofounder'||!ROLES[p.r
  if(p.pr&&mi>=p.pr.due)return {...REMEMBERS.due(p,p.pr,x),prDue:1};
  if(mi-(p.rmb||-99)<6)return null;
  const e=(p.mem||[]).filter(e=>!e.cb&&mi-e.mi>=6&&Math.abs(e.d)>=10&&((e.d>0&&p.trust>=70)||(e.d<0&&p.trust<=45))).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d))[0];if(!e)return null;
- e.cb=1;p.rmb=mi;return e.d>0?REMEMBERS.good(p,e,x):REMEMBERS.bad(p,e,x)}
+ e.cb=1;p.rmb=mi;x.when=dstr(e.mi);return e.d>0?REMEMBERS.good(p,e,x):REMEMBERS.bad(p,e,x)}
 function personLeave(p){S.ppl=(S.ppl||[]).filter(y=>y.id!==p.id);if(p.role==='cofounder')S.cofLeft=1;else if(st(p.role)>0)S.staff[p.role]--;log(`${p.n} has left ${S.co}.`,'bad')}
 function referHire(p){const r=p&&p.role!=='cofounder'&&ROLES[p.role]?p.role:Object.keys(ROLES)[0];if(heads()+S.pend.length>=seats()){log('No desk free for the referral. Upgrade your HQ and ask again.','bad');return}S.pend.push({r,at:S.clock+30*PACE()})}
 /* People come to you when something in the company gives them a reason: you just raised money (raise

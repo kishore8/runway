@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { z } from 'zod';
 import { randomInt } from 'node:crypto';
 import { requireUser, adminClient } from '@/lib/supabase/server';
@@ -12,6 +12,7 @@ import { slotOf } from '@/lib/game/slot';
 import { seasonStartOf } from '@/lib/game/league-rank';
 import { newTeam, teamCrew } from '@/lib/game/team';
 import { claimDemo } from '@/lib/game/demo-day';
+import { postFeed } from '@/lib/game/feed';
 import { demoWin } from '@/lib/engine/core';
 
 /* Real-time pacing for new games. Defaults to slow (4) only when rewarded ads can speed timers up;
@@ -41,6 +42,7 @@ export async function GET(req: Request) {
       }
     }
   }
+  { const s0 = state, ev0 = events; after(() => postFeed(user.id, s0, ev0, slot).catch(() => {})); }
   return NextResponse.json({ state: forClient(state), events, slot, team: slot === 'team' ? { code: row.team_code, role: row.role, voted: voted((state as any).vote, user.id) } : undefined, aiAvailable: aiEnabled() });
 }
 
