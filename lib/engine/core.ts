@@ -1417,11 +1417,11 @@ const FIRST={qcom:'A hostel in your lane ordered milk and noodles at 1 am. You d
  chips:'The first 200 packets of your grandmother\'s masala chips sold out at a college fest.',skincare:'Your sister posted an unfiltered selfie and tagged you.',
  coffee:'A cafe owner ordered 20 kg after one cup.',shoes:'A delivery rider walked 12,000 steps in your shoes without pain, and told everyone at the hub.'};
 const CHAPTERS=[
- {get title(){return ORG().ch1},goal:'Decide on Priya, then file your name approval at the Government Office',done:()=>!!S.flags.priya&&done('name'),
+ {get title(){return ORG().ch1},goal:'Decide on Priya, then file your name approval in the Playbook',done:()=>!!S.flags.priya&&done('name'),
   scene:()=>({lines:[...ORG().scene({co:S.co,sector:S.sector,city:S.city,prevCo:S.prevCo}),...(S.twists||[]).flatMap(k=>TWISTS[k]?TWISTS[k].line():[])]})},
  {title:'Paper Tiger',get goal(){let b='open a bank account';try{b=RG('bank').name}catch(e){}return 'Incorporate the company, then: '+b.toLowerCase()},set goal(v){Object.defineProperty(this,'goal',{value:v,writable:true,enumerable:true,configurable:true})},done:()=>done('incorp')&&done('bank'),
   scene:()=>{const n=id=>{try{const r=RG(id);return r&&rel(r)?r.name:''}catch(e){return ''}},lc=x=>x,ln=(legalNames()||{}).pvt||'company',first=[n('dsc'),n('name'),n('incorp')].filter(Boolean).map(lc),then=[n('bank'),n('post')].filter(Boolean).map(lc);
-   return{lines:[['lakshmi','So you are starting a company! First rule: paperwork before parties.'],['lakshmi',`Here it starts with ${first.join(', then ')}. Choose a ${ln} if you ever want investors.`],['lakshmi',`Then ${then.join(', and ')}. The Government Office has every form, and I have written notes on each one.`],['you','No parties yet. Got it.']]}}},
+   return{lines:[['lakshmi','So you are starting a company! First rule: paperwork before parties.'],['lakshmi',`Here it starts with ${first.join(', then ')}. Choose a ${ln} if you ever want investors.`],['lakshmi',`Then ${then.join(', and ')}. The Founder's Playbook has every form, and I have written notes on each one.`],['you','No parties yet. Got it.']]}}},
  {title:'The First Hundred',goal:'Reach 500 customers',done:()=>S.users>=500,
   scene:()=>({lines:[['you',sec().first||FIRST[S.sector]||FIRST[baseOf(S.sector)]||'Your first customer paid you real money.'],[S.flags.priya==='cofounder'?'priya':'amma',S.flags.priya==='cofounder'?'Frame that first invoice. We will want it later.':'Your first customer? Send me a screenshot. I want to show your father.'],['you','Now we need five hundred more.']]})},
  {title:'Hustle Mode',goal:'Reach ₹25 lakh ARR',done:()=>arr()>=2500000,
@@ -2340,9 +2340,11 @@ const ACTIONS={
 function advanceNow(now,mode){alRefill(now);if(mode!=='predict'){awayCheck(now);opsDaily(now)}if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
  /* Up to 90 seconds since the last save counts as live play (the server only saves a refresh when something changed);
     longer gaps are an offline catch-up, capped at 10 minutes. */
- const offline=el>90&&mode!=='predict';/* the campus waits while you are away: no months pass without you */let dt=offline?0:Math.min(el,90)*(S.speed||1);if(offline){waitShrink(Math.min(el,3600));tick(0,'offline')}const m=mode==='predict'?'predict':offline?'offline':'live';
+ const offline=el>90&&mode!=='predict';/* the campus waits while you are away: no months pass without you */let dt=offline?0:Math.min(el,90)*(S.speed||1);const up0=S.b.filter(b=>b.up).length,hq0=(S.pend||[]).length;if(offline){waitShrink(Math.min(el,3600));tick(0,'offline')}const m=mode==='predict'?'predict':offline?'offline':'live';
  const c0=S.cash;while(dt>0){const d=Math.min(1,dt);tick(d,m);dt-=d;if(S.phase!=='hq')break}S.ts=now;
- if(offline&&el>=60){const dc=Math.round(S.cash-c0);log(`While you were away (${Math.round(el/60)} min): ${dc>=0?'+':''}${money(dc)}.`,'good');emit({t:'away',mins:Math.round(el/60),cash:dc})}}
+ /* game months wait for you, so cash rarely moves while you are away: report what did happen (builds and hires that finished), and stay quiet when nothing did */
+ if(offline&&el>=60){const dc=Math.round(S.cash-c0),built=Math.max(0,up0-S.b.filter(b=>b.up).length),hired=Math.max(0,hq0-(S.pend||[]).length),bits=[];if(built)bits.push(`${built} building${built>1?'s':''} finished`);if(hired)bits.push(`${hired} hire${hired>1?'s':''} joined`);if(dc)bits.push(`${dc>0?'+':''}${money(dc)}`);
+  if(bits.length){const t=bits.join(', ');log(`While you were away (${Math.round(el/60)} min): ${t}.`,'good');emit({t:'away',mins:Math.round(el/60),cash:dc,text:t})}}}
 function migrate(){if(S.loans)for(const l of S.loans)if(l.k==='Expansion loan'){l.k='debt';l.left=Math.round((l.emi||0)*(l.left||0))}if(S.gv===3)return;
  if(!(S.gv>=2)){(S.b||[]).forEach(b=>{const r=Math.floor(b.i/6),c=b.i%6;b.i=(r+2)*10+c+2});S.land=S.land||{};S.style=S.style||{risk:0,safe:0};S.stats=S.stats||{};
   if(S.phase==='hq'||S.phase==='over')(S.cities||[]).slice(1).forEach((c,j)=>{S.land[c]=S.land[c]||[];if(!S.b.some(b=>b.t==='hq'&&Math.floor(b.i/100)===j+1))S.b.push({t:'hq',lvl:1,i:(j+1)*100+44,s:0,up:0})});S.gv=2}
