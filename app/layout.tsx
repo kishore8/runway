@@ -12,11 +12,11 @@ const ADSENSE = ADS_ENABLED ? (process.env.NEXT_PUBLIC_ADSENSE_CLIENT || '').tri
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   alternates: { canonical: '/' },
-  title: 'Runway: a startup story game',
+  title: 'Runway',
   description:
     'Every founder starts somewhere. Pick your background and build a startup in India, the US, the UK, Singapore, the UAE or Nigeria, from a home office to a stock market listing, and learn the real registrations, taxes and fundraising along the way.',
-  openGraph: { title: 'Runway', description: 'Every founder starts somewhere. About one in ten make it. A 3D startup story game.', url: '/', siteName: 'Runway', type: 'website' },
-  twitter: { card: 'summary_large_image', title: 'Runway', description: 'Every founder starts somewhere. A 3D startup story game.' },
+  openGraph: { title: 'Runway', description: 'Every founder starts somewhere. About one in ten make it.', url: '/', siteName: 'Runway', type: 'website' },
+  twitter: { card: 'summary_large_image', title: 'Runway', description: 'Every founder starts somewhere.' },
   ...(ADSENSE ? { other: { 'google-adsense-account': ADSENSE } } : {}),
 };
 

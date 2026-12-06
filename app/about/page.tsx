@@ -14,7 +14,7 @@ export default function About() {
       <main className="site legal">
         <h1>About Runway</h1>
         <p>
-          Runway is a story game about building a startup. You start the day you lose your job, with a laptop and one idea, and decide everything that follows: what to sell, what to
+          In Runway you build a startup. You start the day you lose your job, with a laptop and one idea, and decide everything that follows: what to sell, what to
           charge, who to hire, when to raise money and when to say no. Every number adds up the way it would in a real company, and every choice costs something.
         </p>
         <p>

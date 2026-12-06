@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Runway: a 3D startup story game. Laid off on Monday, founder by Friday, empire after that.",
+  "description": "Runway. Laid off on Monday, founder by Friday, empire after that.",
   "scripts": {
     "dev": "next dev",
     "build": "npm run test:quick && next build",

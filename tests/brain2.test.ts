@@ -6,6 +6,7 @@ const T0 = 1_800_000_000_000;
 test('the brain reads the company and aims the next event at its weakest spot, saying why', () => {
   let s: any = E.newGame({ name: 'A', co: 'K', city: 'Pune', sector: 'saas', year: 2026, seed: 21, now: T0, demo: true } as any).state;
   s.cash = 5e9; s.staff = { ...(s.staff || {}), sup: 0 }; E.bindView(s); s.users = Math.round(E.cap() * 0.7); s.morale = 80;
+  s.wev = Math.floor((Math.floor((T0 + 19800000) / 864e5) + 3) / 7); // this week's shared event already seen: keep the dice the same
   E.bindView(s);
   const b: any = (E as any).brainInfo();
   assert.ok(b.pressures.length && b.pressures[0].k === 'support', `support is the top strain: ${JSON.stringify(b.pressures)}`);
