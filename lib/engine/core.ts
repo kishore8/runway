@@ -2388,7 +2388,7 @@ function empireInfo(state){const sv=S;S=state;try{const listed=!!S.listed;return
 
 const ACTIONS={
  brand:a=>{const c=int(a.c,0,BRAND_C.length-1),e=int(a.e,0,BRAND_E.length-1);if(c==null||e==null)return 'bad brand';S.brand={c,e}},
- choose:a=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder')S.flags.priya=i===0?'cofounder':'declined';return choose(i)},
+ choose:a=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';if(M&&M.k==='evout')M=null;/* a result already shown never lingers past the next choice */const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder')S.flags.priya=i===0?'cofounder':'declined';return choose(i)},
  launch:a=>{const r=launchStart(S,KAPI(),String(a.id||''));if(r==='cash')toast('Not enough cash to build that yet');else if(r==='busy')toast('Your team is already building something');return r},
  bootstrap:a=>bootstrap(),
  desk:a=>deskDo(String(a.id||""),int(a.i,0,3)??0,ACT_NOW),
