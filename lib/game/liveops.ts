@@ -221,14 +221,46 @@ export async function cityMarket(userId: string, city: string, sector: string) {
   return v;
 }
 
+/** A league friend's company in the same city and business: they become your rival. Cached for two minutes. */
+export async function friendRival(userId: string, city: string, sector: string) {
+  const key = `fr|${userId}|${city}|${sector}`;
+  const hit = cache.get(key) as any;
+  if (hit && Date.now() - hit.at < 120_000) return hit.v;
+  let v: { n: string; by: string; price: number; users: number } | null = null;
+  try {
+    const { data: mine } = await db().from('league_members').select('league_id').eq('user_id', userId);
+    const lids = (mine || []).map((m: any) => m.league_id);
+    if (lids.length) {
+      const { data: mem } = await db().from('league_members').select('user_id').in('league_id', lids).neq('user_id', userId).limit(200);
+      const ids = Array.from(new Set((mem || []).map((m: any) => m.user_id)));
+      if (ids.length) {
+        const { data: gs } = await db().from('games').select('user_id,company,peak_arr,state->lev,state->users,state->phase')
+          .in('user_id', ids).eq('status', 'active').eq('slot', 'main').eq('city', city).eq('sector', sector).order('peak_arr', { ascending: false }).limit(1);
+        const g = (gs || [])[0] as any;
+        if (g && g.phase === 'hq') {
+          const { data: p } = await db().from('profiles').select('display_name').eq('id', g.user_id).maybeSingle();
+          const lev = g.lev || {};
+          v = { n: String(g.company).slice(0, 24), by: String(p?.display_name || 'A friend').slice(0, 20), price: Number(lev.price || 1) * (1 - Number(lev.disc || 0) / 100), users: Number(g.users || 0) };
+        }
+      }
+    }
+  } catch {
+    v = null; // leagues or the slot column missing: the made-up rival stays
+  }
+  cache.set(key, { at: Date.now(), v } as any);
+  return v;
+}
+
 /** Adds the city market and the player's history to the state, for gameplay and the AI game master. */
 export async function withContext(userId: string, state: GameState, now: number) {
   if (state.phase === 'over' || state.phase === 'intro') return state;
-  const [mkt, { data: p }] = await Promise.all([
+  const [mkt, { data: p }, fr] = await Promise.all([
     cityMarket(userId, state.city, state.sector),
     db().from('profiles').select('runs,best_ending,streak').eq('id', userId).maybeSingle(),
+    // friends only meet in their own companies' markets, not in season or team runs
+    state.phase === 'hq' && !(state as any).run ? friendRival(userId, state.city, state.sector) : Promise.resolve(null),
   ]);
-  return setContext(state, { mkt, pl: { runs: p?.runs || 0, best: p?.best_ending || null, streak: p?.streak || 0 } }, now).state;
+  return setContext(state, { mkt, pl: { runs: p?.runs || 0, best: p?.best_ending || null, streak: p?.streak || 0 }, fr }, now).state;
 }
 
 export async function cityLeague(city: string) {

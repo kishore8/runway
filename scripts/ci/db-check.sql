@@ -89,3 +89,16 @@ delete from auth.users where id = '00000000-0000-0000-0000-00000000000c';
 do $$ begin
   if not exists (select 1 from public.purchases where provider_order_id = 'order_ci_1' and user_id is null) then raise exception 'purchase record should survive account deletion'; end if;
 end $$;
+
+-- Season runs and team companies (migration 019): a player may have one company per slot,
+-- a friend joins a team company once, and the season table reads both.
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000002', 'ci2@example.com');
+insert into public.games (user_id, state, company, sector, city, slot, season) values ('00000000-0000-0000-0000-000000000001', '{}', 'Season Co', 'saas', 'Pune', 'season', '2026-11-30');
+insert into public.games (user_id, state, company, sector, city, slot, team_code) values ('00000000-0000-0000-0000-000000000001', '{}', 'Team Co', 'saas', 'Pune', 'team', 'K7M2QX');
+insert into public.game_members (game_id, user_id, role, name) select id, user_id, 'ceo', 'Asha' from public.games where team_code = 'K7M2QX';
+do $$ begin
+  if public.join_team('00000000-0000-0000-0000-000000000002', 'k7m2qx', 'cto', 'Ravi') <> 'ok' then raise exception 'join_team should accept a new co-founder'; end if;
+  if public.join_team('00000000-0000-0000-0000-000000000002', 'K7M2QX', 'coo', 'Ravi') <> 'already' then raise exception 'join_team should see an existing member'; end if;
+  if public.join_team('00000000-0000-0000-0000-000000000002', 'ZZZZZZ', 'coo', 'Ravi') <> 'no_team' then raise exception 'join_team should reject an unknown code'; end if;
+end $$;
+select * from public.season_run_table('2026-11-30');

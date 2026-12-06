@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/server';
 import { loadActive } from '@/lib/game/store';
+import { slotOf } from '@/lib/game/slot';
 import { advance, advisorContext, advisorFallback } from '@/lib/engine/core';
 import { spendAi } from '@/lib/ai/gm';
 import { askAdvisor, advisorReady } from '@/lib/ai/advisor';
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
   if (await limited('ask:' + user.id, 6, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: 'write 3 to 300 characters' }, { status: 400 });
-  const row = await loadActive(user.id);
+  const row = await loadActive(user.id, slotOf(req));
   if (!row) return NextResponse.json({ error: 'no active company' }, { status: 404 });
   const now = Date.now();
   const state = advance(row.state, now, 'predict').state;

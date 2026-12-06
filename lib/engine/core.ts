@@ -630,7 +630,12 @@ function moraleStep(){if(!S.clim||S.phase!=='hq')return;if(S.morale>12){S.lowM=0
  else if(S.lowM===6)inboxAdd({title:'You are running on empty',from:S.flags&&S.flags.priya==='cofounder'?'Your co-founder':'Your closest colleague',text:'Six months at rock bottom. You are not sleeping and the team can tell. If nothing changes, this ends with you, not the company.'});
  else if(S.lowM>=9)end('burnout')}
 function rivalStep(){if(S.phase!=='hq')return;if(!S.rival)S.rival={...rivalS(),n:RIV()};rivalBrain();const r=S.rival,h=S.hist||[],g=h.length>1&&h[h.length-2]>0?h[h.length-1]/h[h.length-2]-1:0,pe=lev().price*(1-lev().disc/100);
- const mv=MK.rivalMonth(r,pe,g,mVal(),rng());S.rival={...r,...mv.rival};const n=r.n,np=S.rival;
+ let mv=MK.rivalMonth(r,pe,g,mVal(),rng());
+ /* friends as rivals: their real price and size replace the made-up rival's; a real price cut is news */
+ {const f=S.frRival;if(f){const share=f.users/(f.users+Math.max(1,S.users)),was=r.fr&&r.n===f.n?r.price:null;mv={rival:{n:f.n,fr:f.by,price:f.price,str:Math.round(Math.min(.9,Math.max(.15,.15+share*.75))*100)/100},news:was!=null&&f.price<=was-.05?'priceCut':was!=null&&f.price>=was+.05?'priceUp':null}}
+  else if(r.fr){const keep=S.rival;S.rival=null;const base=rivalS();S.rival=keep;mv={rival:{...base,n:RIV(),fr:undefined},news:null};log(`${r.n} is no longer competing with you in ${S.city}.`,'good')}}
+ S.rival={...r,...mv.rival};const n=S.rival.fr?`${S.rival.fr}'s ${S.rival.n}`:r.n,np=S.rival;
+ if(mv.news==='priceUp')log(`${n} raised prices to ${Math.round(np.price*100)}% of normal. Some of their customers are shopping around.`,'good');
  if(mv.news==='priceCut'&&!S.pendingEv){const cut=Math.round((1-np.price)*100),nl=Math.max(.7,Math.round((lev().price-.1)*100)/100),inv=Math.max(150000,Math.round(mrr()*.15));
   S.pendingEv={title:`${n} cuts prices to ${cut}% below normal`,text:`Your rival ${n} has noticed you undercutting them and is fighting back. Price-sensitive customers will compare. You charge ${Math.round(lev().price*100)}% of the normal price${lev().disc?` with a ${lev().disc}% discount`:''}.`,c:[
    {l:`Match them (price to ${Math.round(nl*100)}%)`,lev:{price:nl},t:'You keep your customers. Every sale now earns less.'},
@@ -2405,7 +2410,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 
 export type GameState=any;
 export type GameEvent={t:string;[k:string]:any};
-export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string;pace?:number;daily?:boolean;lessons?:string[];climKey?:string;origin?:string;prevCo?:string};
+export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string;pace?:number;daily?:boolean;lessons?:string[];climKey?:string;origin?:string;prevCo?:string;team?:boolean};
 
 /** Start a new company. */
 export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
@@ -2418,6 +2423,8 @@ export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  S.clim={k:climK(0),n:0,until:18+climH('gap',0)%13,tw:.7+(climH('tw')%46)/100,rv:.75+(climH('rv')%61)/100};S.infl=1;S.inflY=calNow().y;
 if(S.clim){S.twists=pickTwists(o.seed,S.origin);for(const k of S.twists){const t=TWISTS[k].start||{};if(t.cashPct)S.cash=Math.round(S.cash*(1+t.cashPct/100)/1000)*1000;if(t.users)S.users+=t.users;if(t.hype)S.hype=clamp(S.hype+t.hype);if(t.morale)S.morale=clamp(S.morale+t.morale)}} ledInit();if(lvl>=2)S.cash+=IN(500000,'bonus','Founder level bonus');if(lvl>=6)S.cash+=IN(1500000,'bonus','Veteran founder bonus');if(lvl>=4)S.hype=clamp(S.hype+15);
  S.q=[...(G.some(c=>c.id==='s_'+sc.id&&indOK(c))?['s_'+sc.id]:[]),...G.filter(c=>c.city===city&&!c.need&&indOK(c)).slice(0,1).map(c=>c.id)];S.hist=[mrr()];S.fin.cur.start=S.cash;
+ /* a company founded with real friends has its co-founders already: no made-up co-founder to accept or turn down */
+ if(o.team){S.flags.priya='team';S.used.push('cofounder');S.card=S.q.length?S.q.shift():scriptedCard()}
  log(`${today()}: ${S.name} starts ${S.co} (${sc.name.toLowerCase()}) in ${city} with ${money(S.cash)} in the bank.${S.runs?` Founder level ${lvl}: this is company number ${S.runs+1}.`:''}`);
  if(o.demo){Object.assign(S,{month:14,mi:13,team:1,own:60,ch:5});S.cash+=IN(3000000-S.cash,'bonus','Demo: a year of savings and an angel cheque');S.flags.priya='cofounder';S.flags.meera='investor';S.users=Math.ceil(GOALS[0].at/(sc.vpu*cityMul('arpu')))+50;S.hist=[0,mrr()];
   ERAS.forEach(e=>{if(eraIdx(e)<=13)S.eraSeen.push(e.id)});['dsc','name','incorp','bank','post','gst','se','fssai','lm'].forEach(id=>{if(rel(RG(id)))S.reg[id]={ok:1,at:1}});S.fin.cur.start=S.cash;unlockHQ();storyCheck()}
@@ -2493,7 +2500,9 @@ export function applyAiMove(state:GameState,move:string,res:{t:string;fx:any;ver
  storyCheck();checkAch();cinema();return finish(now)}
 
 /** Server-supplied context: how crowded the player's city and sector is, and their history across runs. */
-export function setContext(state:GameState,ctx:{mkt?:{same:number;city:number};pl?:{runs:number;best:string|null;streak:number}},now:number){bind(clone(state));
+export function setContext(state:GameState,ctx:{mkt?:{same:number;city:number};pl?:{runs:number;best:string|null;streak:number};fr?:{n:string;by:string;price:number;users:number}|null},now:number){bind(clone(state));
+ /* a league friend running the same kind of company in the same city is your rival (friends as rivals) */
+ if(ctx.fr!==undefined)S.frRival=ctx.fr&&ctx.fr.n?{n:str(ctx.fr.n,24),by:str(ctx.fr.by||'A friend',20),price:Math.max(.5,Math.min(2,+ctx.fr.price||1)),users:Math.max(0,Math.floor(+ctx.fr.users||0))}:null;
  if(ctx.mkt){const same=Math.max(0,Math.floor(ctx.mkt.same||0)),city=Math.max(0,Math.floor(ctx.mkt.city||0));S.mkt={same,city,crowd:Math.round(same/(same+25)*100)/100}}
  if(ctx.pl)S.pl={runs:Math.max(0,Math.floor(ctx.pl.runs||0)),best:ctx.pl.best?str(ctx.pl.best,20):null,streak:Math.max(0,Math.floor(ctx.pl.streak||0))};const ts=S.ts;const r=finish(now);S.ts=ts;return r}
 
@@ -2659,7 +2668,7 @@ export function deptInfo(){if(!S||S.phase==='intro')return null;const hq=S.phase
 /** Who your customers are, for the UI. */
 export function customerGroups(){if(!S||!S.clim||S.phase!=='hq')return null;const m=segMix(),pe=lev().price*(1-lev().disc/100),r=S.rival;
  return{mix:m,churnMul:segChurn(),notes:{budget:r&&r.price<pe-.05?`They are leaving for ${r.n}, which is cheaper.`:'They stay while you are the cheapest good option.',main:'They compare price and quality.',premium:mQual()>=1?'Your quality keeps them.':'Quality is slipping, and they notice first.',business:supCov()>=.8?'Contracts and good support keep them for years.':'They need more support than you give them.'}}}
-export function climateInfo(){if(!S||!S.clim)return null;const se=seasonNow(),C=clim(),tw=S.clim.tw||1,rv=S.clim.rv||1,R=S.rival&&S.rival.p&&RIVP[S.rival.p];return{season:se.name,seasonNote:se.note,seasonMul:se.mul,infl:S.infl||1,rivalName:S.rival&&S.rival.n||'',rivalType:R?R.n:'',rivalTypeText:R?R.d:'',k:S.clim.k,title:C.t,text:C.d,tailwind:tw,rival:rv,
+export function climateInfo(){if(!S||!S.clim)return null;const se=seasonNow(),C=clim(),tw=S.clim.tw||1,rv=S.clim.rv||1,R=S.rival&&S.rival.p&&RIVP[S.rival.p];return{season:se.name,seasonNote:se.note,seasonMul:se.mul,infl:S.infl||1,rivalName:S.rival?(S.rival.fr?`${S.rival.fr}'s ${S.rival.n} (your friend)`:S.rival.n):'',rivalType:R?R.n:'',rivalTypeText:R?R.d:'',k:S.clim.k,title:C.t,text:C.d,tailwind:tw,rival:rv,
  demand:tw>=1.05?'Customers in your space are keen right now.':tw<=.85?'Customers in your space are hard to win right now.':'Normal customer demand.',
  rivalText:rv>=1.15?'Your main rival is strong and well funded.':rv<=.85?'Your rivals are weak.':'Your rivals are about as strong as you.'}}
 /** How good the ending was, so failing well still counts for something. */

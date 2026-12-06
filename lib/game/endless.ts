@@ -129,13 +129,14 @@ export function quarterId(d = new Date()) {
   return `${d.getUTCFullYear()}-Q${Math.floor(d.getUTCMonth() / 3) + 1}`;
 }
 const lastRank = new Map<string, number>();
-/** Records the company's total value at most once a minute per player. Fails quietly if migration 005 has not run. */
-export async function recordCompany(userId: string, gameId: string, state: GameState) {
+/** Records the company's total value at most once a minute per company, from the garage on (so leagues and
+ *  season tables show new companies straight away). Fails quietly if migration 005 has not run. */
+export async function recordCompany(userId: string, gameId: string, state: GameState, slot: 'main' | 'season' | 'team' = 'main') {
   const s = state as any;
-  if (s.phase !== 'hq') return;
+  if (s.phase !== 'hq' && s.phase !== 'garage') return;
   const t = Date.now();
-  if ((lastRank.get(userId) || 0) > t - 60_000) return;
-  lastRank.set(userId, t);
+  if ((lastRank.get(gameId) || 0) > t - 60_000) return;
+  lastRank.set(gameId, t);
   try {
     const info = empireInfo(state) as any;
     const { data: prof } = await db().from('profiles').select('display_name').eq('id', userId).maybeSingle();
@@ -152,6 +153,7 @@ export async function recordCompany(userId: string, gameId: string, state: GameS
       listed: !!s.listed,
       generation: s.gen || 1,
       updated_at: new Date().toISOString(),
+      ...(slot !== 'main' ? { slot } : {}), // the column comes with migration 019; main is its default
     });
     // First value seen this week = the start line for private leagues (migration 012). Ignored if it already exists.
     await db().from('company_week').upsert({ game_id: gameId, week: weekOf(), start_value: Math.round(info.value || 0) }, { onConflict: 'game_id,week', ignoreDuplicates: true });

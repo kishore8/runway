@@ -67,7 +67,7 @@ export interface Standing {
   company: string | null;
   country: string | null;
   city: string | null;
-  /** Company value this season, in game units (comparable across countries). Null if not on campus yet. */
+  /** Company value this season, in game units (comparable across countries). Null if the company has not played a month since joining. */
   value: number | null;
   /** Growth since Monday as a fraction (0.12 = +12%), null if there's nothing to compare. */
   week: number | null;

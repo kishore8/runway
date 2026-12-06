@@ -3,6 +3,7 @@ import { track } from '@/lib/ops/track';
 import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, forClient } from '@/lib/game/store';
+import { slotOf } from '@/lib/game/slot';
 import { redeemTicket, CONFIG } from '@/lib/game/liveops';
 import { grantBoost, grantSkip } from '@/lib/engine/core';
 import { limited, ipOf } from '@/lib/http/rate';
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
   if (r.error || !r.kind) return NextResponse.json({ error: r.error }, { status: 400 });
   if (r.kind !== 'boost' && r.kind !== 'skip') return NextResponse.json({ ok: true, kind: r.kind });
 
-  const row = await loadActive(user.id);
+  const row = await loadActive(user.id, slotOf(req));
   if (!row) return NextResponse.json({ error: 'no active company' }, { status: 404 });
   const now = Date.now();
   const b = r.kind === 'skip' ? grantSkip(row.state, CONFIG.skipSeconds, now) : grantBoost(row.state, CONFIG.boostSeconds, now);

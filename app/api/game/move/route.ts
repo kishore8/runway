@@ -3,6 +3,7 @@ import { track } from '@/lib/ops/track';
 import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, forClient } from '@/lib/game/store';
+import { slotOf } from '@/lib/game/slot';
 import { advance, moveTarget, applyAiMove } from '@/lib/engine/core';
 import { judgeMove, spendAi } from '@/lib/ai/gm';
 import { spendWildcard, refundWildcard } from '@/lib/game/liveops';
@@ -20,7 +21,7 @@ export async function POST(req: Request) {
   if (await limited('move:' + user.id, 5, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: 'write 3 to 200 characters' }, { status: 400 });
-  const row = await loadActive(user.id);
+  const row = await loadActive(user.id, slotOf(req));
   if (!row) return NextResponse.json({ error: 'no active company' }, { status: 404 });
 
   const now = Date.now();

@@ -804,6 +804,7 @@ function shell(){if($('#shell')||!$('#app'))return;$('#app').innerHTML=`<div cla
  if(!init3D($('#world')))$('#world').classList.add('no3d');
  {const sd=$('#side');if(sd)sd.addEventListener('click',e=>{if(SIDEOFF&&innerWidth<=760&&S&&S.phase==='hq'){e.preventDefault();e.stopPropagation();A.sideTog()}},true)}}
 function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;const due=dueList();
+ if(SLOT==='team'&&S.vote)return[TEAMINFO&&TEAMINFO.voted?`Waiting for your co-founders to vote: ${S.vote.label}`:`Vote: ${S.vote.byName} proposes to ${S.vote.label.charAt(0).toLowerCase()+S.vote.label.slice(1)}`,'vote'];
  {const m=E.monthsInfo(now());if(ph==='hq'&&m.on&&!m.ok)return[`Today's ${m.day} months are done. Numbers resume at ${backAt(m)}; building and hiring keep going`,'months']}
  if(ph==='garage'){if(S.card==='ai_wait'||S.mv)return null;if(S.out)return (S.gateAt||0)>now()?(due.length?['While you wait: '+due[0].name+' is due (tap to file it)','reg:'+due[0].id]:null):['Tap "Next month" below to keep going','scroll'];if(due.length)return['File it: '+due[0].name+' is due','reg:'+due[0].id];return["Make this month's decision below",'scroll']}
  const ready=S.b.filter(b=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2).length;
@@ -820,7 +821,7 @@ function cityBadge(){const c=vcity(),th=CTHF(c);return `<div class="cbadge" styl
 function hudHTML(){const ph=S.phase;
  if(ph==='intro')return '';/* every founder starts from their own background now (laid off, quit, student...), so the start screen does not assume a layoff */
  if(ph==='over')return '';
- const chp=chapter(),vc=ph==='hq'?vcity():S.city,vp=CITYP[vc]||{};const gi=ph==='hq'?goalInfo(S):null,gpill=gi?`<span class="pill ${gi.done?'good':''}" title="Goal of the month: reward ${esc(money(gi.rw))}">🎯 ${esc(gi.text)} · ${gi.done?'done':Math.round(gi.p*100)+'%'}</span>`:'';const extra=climPill()+gpill,nx=(extra.match(/class="pill/g)||[]).length;return `${cityBadge()}${monthsPill()}${nx?`<span class="hud-more${HUDALL?' open':''}">${extra}</span><button class="pill hud-tog" data-act="hudAll" aria-expanded="${HUDALL}">${HUDALL?'Less':'+'+nx}</button>`:''}`}
+ const chp=chapter(),vc=ph==='hq'?vcity():S.city,vp=CITYP[vc]||{};const gi=ph==='hq'?goalInfo(S):null,gpill=gi?`<span class="pill ${gi.done?'good':''}" title="Goal of the month: reward ${esc(money(gi.rw))}">🎯 ${esc(gi.text)} · ${gi.done?'done':Math.round(gi.p*100)+'%'}</span>`:'';const extra=climPill()+gpill,nx=(extra.match(/class="pill/g)||[]).length;return `${SLOT!=='main'?`<span class="pill slot-pill" data-act="compete" role="button" tabindex="0" title="Tap: switch company">${SLOT==='season'?'🏁':'🤝'} ${SLOT_NAME[SLOT]}</span>`:''}${cityBadge()}${monthsPill()}${nx?`<span class="hud-more${HUDALL?' open':''}">${extra}</span><button class="pill hud-tog" data-act="hudAll" aria-expanded="${HUDALL}">${HUDALL?'Less':'+'+nx}</button>`:''}`}
 let HUDALL=false;
 /** Small moments (first revenue, payday...) shown as messages above the month's decision, not as pop-ups. */
 function notesHTML(){const n=(S.notes||[]).slice(-2);if(!n.length)return '';return `<div class="notes">${n.map(x=>`<div class="note"><span class="muted">${esc(x.title)}</span>${(x.lines||[]).map(([w,t])=>`<p><b>${esc(w==='you'?(S.name||'You'):castName(S,w))}:</b> ${esc(t)}</p>`).join('')}</div>`).join('')}</div>`}
@@ -891,10 +892,32 @@ async function joinCode(c){const j=await api('/api/leagues',{op:'join',code:c});
 async function shareLeague(code){const l=(LGS&&LGS.leagues||[]).find(x=>x.code===code);const url=`${location.origin}/join/${code}`,text=`Join my startup league "${l?l.name:'Runway'}" on Runway. Who grows fastest this week? Code ${code}`;
  try{if(navigator.share){await navigator.share({title:'Runway league',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(`${text}\n${url}`);toast('Invite link copied. Paste it in your group chat.')}catch(e){toast(`Share this link: ${url}`)}}
-function pendingJoin(){let c=null;try{c=localStorage.getItem('runway_join');if(c)localStorage.removeItem('runway_join')}catch(e){}if(c)joinCode(c)}
-const lgMoney=(r)=>r.value==null?'<span class="muted">In the garage</span>':esc(PACKS[r.country]?packMoney(PACKS[r.country],r.value):money(r.value));
+function pendingJoin(){let c=null,t=null;try{c=localStorage.getItem('runway_join');if(c)localStorage.removeItem('runway_join');t=localStorage.getItem('runway_team');if(t)localStorage.removeItem('runway_team')}catch(e){}if(c)joinCode(c);if(t){TMCODE=t;A.compete()}}
+const lgMoney=(r)=>r.value==null?'<span class="muted">Not started yet</span>':esc(PACKS[r.country]?packMoney(PACKS[r.country],r.value):money(r.value));
 const lgPct=g=>g==null?'<span class="muted">–</span>':`<span class="${g>0?'up':g<0?'down':'muted'}">${g>0?'+':''}${(g*100).toFixed(g!==0&&Math.abs(g)<.1?1:0)}%</span>`;
 const lgLeft=ms=>{const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5);return d>0?`${d}d ${h}h`:`${h}h`};
+/* Season runs: a fair race. Everyone who starts in a season shares one economy; growth in value decides it. */
+function seasonRunHTML(){const R=SRUN;if(!R)return '<h3>Season run</h3><p class="muted">Loading the season…</p>';if(!R.available)return '';
+ const end=lgLeft(R.endsIn||0),me=R.me,top=(R.top||[]).slice(0,5);
+ const btn=SLOT==='season'?`<button class="btn alt sm" data-act="slotGo" data-v="main">Back to my own company</button>`:me?`<button class="btn sm" data-act="slotGo" data-v="season">Play my season company</button>`:`<button class="btn sm" data-act="slotGo" data-v="season">Start a season company</button>`;
+ return `<h3>Season run</h3><p class="muted">${R.players||0} founder${R.players===1?'':'s'} this season, ends in <b>${end}</b>. Everyone shares one economy; the biggest growth in company value wins.${R.lastChampion?` Last season: <b>${esc(R.lastChampion.name)}</b> (${esc(str(R.lastChampion.company||'',22))}) grew ${lgPct(R.lastChampion.growth)}.`:''}</p>
+ ${me?`<p>You are <b>#${me.rank}</b> of ${R.players} with ${lgPct(me.growth)}.</p>`:''}${R.myLast?`<p class="muted">Last season you finished #${R.myLast.rank} of ${R.myLast.of}.</p>`:''}
+ ${top.length?`<table class="hof lg"><thead><tr><th>#</th><th>Founder</th><th class="num">Growth</th></tr></thead><tbody>${top.map((r,k)=>`<tr class="${r.me?'me':''}"><td>${k+1}</td><td><b>${esc(str(r.name,20))}</b>${r.me?' <span class="tag">You</span>':''}<br><span class="muted">${esc(str(r.company||'',22))}${r.ended?` · ${esc(r.ended==='broke'?'went bankrupt':r.ended==='burnout'?'burned out':r.ended==='abandoned'?'gave up':'ended')}`:''}</span></td><td class="num">${lgPct(r.growth)}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Nobody has started this season yet. Be first.</p>'}
+ <div class="row">${btn}</div>`}
+/* Co-founder mode: one company, two or three friends. */
+const ROLE_N={ceo:'CEO',cto:'CTO',coo:'COO'},ROLE_D={ceo:'strategy, fundraising and the final say',cto:'product, building and engineers',coo:'money, hiring, prices and operations'};
+function teamHTML(){const T=TEAM;
+ if(T)return `<h3>Team company</h3><p><b>${esc(T.company||'Your team company')}</b> · code <b>${esc(T.code||'')}</b></p><ul class="crew">${(T.crew||[]).map(m=>`<li><b>${esc(m.n)}</b>${m.me?' <span class="tag">You</span>':''} · ${ROLE_N[m.r]||m.r} · ${Math.round(m.share)}% of the founders' shares</li>`).join('')}</ul>
+  <div class="row">${SLOT==='team'?`<button class="btn alt sm" data-act="slotGo" data-v="main">Back to my own company</button>`:`<button class="btn sm" data-act="slotGo" data-v="team">Play the team company</button>`}${(T.crew||[]).length<3?`<button class="btn alt sm" data-act="teamShare">Invite a co-founder</button>`:''}<button class="linkbtn" data-act="teamLeave">Leave</button></div>`;
+ return `<h3>Build with friends</h3><p class="muted">Start a company together: you are the CEO, up to two friends join as CTO (${ROLE_D.cto}) and COO (${ROLE_D.coo}). You share the months and vote on the big decisions.</p>
+ <div class="row"><button class="btn sm" data-act="slotGo" data-v="team">Start a team company</button></div>
+ <div class="lg-forms"><div><label for="tmcode">Join a friend's company</label><div class="row"><input id="tmcode" maxlength="7" autocomplete="off" autocapitalize="characters" placeholder="Company code" value="${esc(TMCODE)}"><select id="tmrole"><option value="cto">as CTO</option><option value="coo">as COO</option></select><button class="btn alt sm" data-act="teamJoin">Join</button></div></div></div>`}
+function teamModalHTML(){const T=TEAM||{},code=T.code||(TEAMINFO&&TEAMINFO.code)||'';
+ return `<h2>Your team company is ready</h2><p>Invite up to two friends to run it with you. They join from <b>Compete</b> with this code and pick a role:</p><p class="team-code">${esc(code)}</p><ul><li><b>CTO</b>: ${ROLE_D.cto}.</li><li><b>COO</b>: ${ROLE_D.coo}.</li></ul><p class="muted">Founders split the founders' shares equally. Big decisions (selling the company, going public, closing it) need a majority vote.</p><div class="row"><button class="btn" data-act="teamShare">Invite a co-founder</button><button class="btn alt" data-act="close">Later</button></div>`}
+async function teamShare(){const code=(TEAM&&TEAM.code)||(TEAMINFO&&TEAMINFO.code);if(!code)return;const url=`${location.origin}/team/${code}`,text=`Start a company with me on Runway. Join as my co-founder: code ${code}`;
+ try{if(navigator.share){await navigator.share({title:'Runway co-founder',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(`${text}\n${url}`);toast('Invite copied. Paste it in a chat with your friend.')}catch(e){toast(`Share this code: ${code}`)}}
+async function teamJoin(code,role){const name=(ME&&ME.founder&&ME.founder.name)||(S&&S.name)||'Founder';const j=await api('/api/team',{op:'join',code,role,name});if(j&&j.ok){toast(j.already?'You are already in this company.':'You joined as '+(ROLE_N[role]||role)+'!');await loadTeam();switchSlot('team')}else if(j&&j.error)toast(j.error)}
 /* Compete: one place for racing friends (leagues), the city's weekly board, and inviting people. */
 function competeHTML(){const L=LGS,ls=(L&&L.leagues)||[],end=L&&L.seasonEndsIn?lgLeft(L.seasonEndsIn):null;
  const rankIn=l=>{const rows=(l.season||[]).slice();const k=rows.findIndex(r=>r.me);return k<0?null:k+1};
@@ -902,7 +925,9 @@ function competeHTML(){const L=LGS,ls=(L&&L.leagues)||[],end=L&&L.seasonEndsIn?l
   :`<p>Start a league and send the link to friends, classmates or colleagues. Everyone runs their own company; whoever grows their company's value the most wins the season.</p><div class="row"><button class="btn" data-act="leagues">Start or join a league</button></div>`;
  const cr=ME&&ME.season&&ME.season.rank;
  return `<h2>Compete</h2><p class="muted">Seasons last four weeks${end?`; this one ends in <b>${end}</b>`:''}. The winner is whoever grows their company's value the most, so small and late companies can win too.</p>
- <h3>Your leagues</h3>${leagues}
+ ${seasonRunHTML()}
+ ${teamHTML()}
+ <h3>Your leagues</h3>${leagues}<p class="muted">A league friend running the same kind of business in your city becomes your real rival: their price cuts and growth hit your customers.</p>
  <h3>${esc(S.city||'Your city')} this week</h3><p class="muted">${cr?`You are <b>#${cr.rank}</b> in ${esc(cr.city)} with ${cr.points} points.`:'Every month you play, every round you raise and every city you open earns points on your city\'s weekly board.'}</p><div class="row"><button class="btn alt sm" data-act="league">See the ${esc(S.city||'city')} board</button>${S.phase==='hq'||S.phase==='garage'?`<button class="btn alt sm" data-act="share">Share my company</button>`:''}</div>
  <div class="row" style="margin-top:14px"><button class="btn alt" data-act="close">Close</button></div>`}
 function leaguesHTML(){const L=LGS;
@@ -916,7 +941,7 @@ function leaguesHTML(){const L=LGS;
  const win=LGTAB==='season'&&l.lastSeasonWinner?`<p class="lg-win">Last season's champion: <b>${esc(l.lastSeasonWinner.name)}</b> (${esc(str(l.lastSeasonWinner.company||'',24))}) grew ${lgPct(l.lastSeasonWinner.growth)} in four weeks.</p>`:l.lastWinner?`<p class="lg-win">Last week's winner: <b>${esc(l.lastWinner.name)}</b> (${esc(str(l.lastWinner.company||'',24))}) grew ${lgPct(l.lastWinner.growth)}.</p>`:'';
  const sw=`<div class="tabs"><button class="ctab ${LGTAB==='week'?'on':''}" data-act="lg_tab" data-v="week">This week</button><button class="ctab ${LGTAB==='season'?'on':''}" data-act="lg_tab" data-v="season">Season (4 weeks)</button></div>`;
  const tbl=`<table class="hof lg"><thead><tr><th>#</th><th>Founder</th><th class="num">Growth</th><th class="num">${LGTAB==='week'?'Value':'This week'}</th></tr></thead><tbody>${rows.map((r,k)=>`<tr class="${r.me?'me':''}"><td>${k+1}</td><td><b>${esc(str(r.name,24))}</b>${r.me?' <span class="tag">You</span>':''}<br><span class="muted">${esc(str(r.company||'No company yet',24))}${r.city?' · '+esc(str(r.city,20)):''}</span></td><td class="num">${LGTAB==='week'?lgPct(r.week):lgPct(r.seasonGrowth)}</td><td class="num">${LGTAB==='week'?lgMoney(r):lgPct(r.week)}</td></tr>`).join('')}</tbody></table>`;
- const note=`<p class="muted">${LGTAB==='week'?'Ranked by how much each company’s value grew since Monday, so small companies can beat big ones. Companies count once they move into their campus.':'Ranked by how much each company’s value grew since this four-week season started. Everyone starts again when the season resets.'}</p>`;
+ const note=`<p class="muted">${LGTAB==='week'?'Ranked by how much each company’s value grew since Monday, so small companies can beat big ones. New companies count from their first month, while still in the garage.':'Ranked by how much each company’s value grew since this four-week season started. Everyone starts again when the season resets.'}</p>`;
  const leave=LGLEAVE===l.id?`<div class="lg-confirm"><p>Leave ${esc(l.name)}?${l.mine&&l.members>1?' The longest-standing member will run it.':''}</p><button class="btn bad sm" data-act="lg_leave_yes">Leave</button> <button class="btn alt sm" data-act="lg_leave_no">Stay</button></div>`:`<button class="linkbtn" data-act="lg_leave" data-v="${esc(l.id)}">Leave this league</button>`;
  return `${tabs}${head}${win}${sw}${tbl}${note}<details class="lg-more"><summary>Join or start another league</summary>${forms}</details><div class="lg-foot">${leave}<button class="btn alt" data-act="close">Close</button></div>`}
 function leagueHTML(){const c=vcity(),l=LEAGUE&&LEAGUE.city===c?LEAGUE.rows:null;
@@ -1254,7 +1279,7 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
  const L=founderLvl(),start=Math.round((1e6*originFor(origNow(),CTY).start.cash)/1e4)*1e4+(L>=2?5e5:0)+(L>=6?15e5:0);
  const h=`<div class="in-panel" data-step="${INSTEP}">
   <header class="in-top">
-   <div class="in-brand"><h1>Runway</h1><p>Every founder starts somewhere. Build a company from yours.</p></div>
+   <div class="in-brand"><h1>Runway</h1><p>Every founder starts somewhere. Build a company from yours.</p>${SLOT==='season'?`<p class="in-slot">🏁 <b>Season run.</b> Everyone who starts this season shares one economy: the same booms and funding winters. Whoever grows their company's value the most by the end of the season wins. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>`:SLOT==='team'?`<p class="in-slot">🤝 <b>Team company.</b> You will be the CEO. After you start, invite up to two friends as CTO and COO; you run it together and vote on the big decisions. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>`:''}</div>
    <dl class="in-stats"><div><dt>Savings</dt><dd id="in-savings">${money(start)}</dd></div><div><dt>First goal</dt><dd>${money(1e7)} <small>a year</small></dd></div><div><dt>The odds</dt><dd>${(()=>{const g=ME&&ME.founder&&ME.founder.engine;return g&&g.ended>=20?`${Math.max(1,Math.round(g.listed/g.ended*100))}% <small>ever list</small>`:'Most fail'})()}</dd></div></dl>
    <nav class="in-steps" aria-label="Setup steps">${INSTEPS.map(([k,t],i)=>`<button data-act="inStep" data-v="${i+1}" ${INSTEP===i+1?'aria-current="step"':''}><i>${i+1}</i><span><b>${k}</b><small>${t}</small></span></button>`).join('')}</nav>
   </header>
@@ -1276,7 +1301,7 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
    <div class="in-form">
     <div><label class="in-lbl" for="nm">Your name</label><input id="nm" type="text" maxlength="20" autocomplete="given-name" placeholder="${esc(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun')}"></div>
     <div><label class="in-lbl" for="co">Company name</label><input id="co" type="text" maxlength="24" autocomplete="off" placeholder="${esc(sc.co)}"></div>
-    <div><label class="in-lbl" for="yr">Founding year</label><select id="yr">${yrs.map(y=>`<option value="${y}">${y}${y===CUR_Y?' (today)':''}</option>`).join('')}</select><small class="muted">Earlier years replay real events</small></div>
+    ${SLOT==='season'?'':`<div><label class="in-lbl" for="yr">Founding year</label><select id="yr">${yrs.map(y=>`<option value="${y}">${y}${y===CUR_Y?' (today)':''}</option>`).join('')}</select><small class="muted">Earlier years replay real events</small></div>`}
    </div>
    <div id="aiopt"></div>
    <div id="founderbox"></div>
@@ -1287,7 +1312,7 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
    <button class="btn in-start" data-act="start">Start your company</button>
   </footer>
   <div class="in-extra">
-   <button class="in-link" data-act="demo">Skip to the 3D campus</button>
+   ${SLOT==='main'?'<button class="in-link" data-act="demo">Skip to the 3D campus</button>':''}
    <details class="in-hof"><summary>Hall of fame</summary><div id="hof"></div></details>
   </div>
  </div>`;
@@ -1522,6 +1547,8 @@ function renderModal(){{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r
  /* the daily stand-up is good news, not a decision: a notice, not a popup */if(!LM&&P&&P.k==='daily'&&NOTED!==P){NOTED=P;noteShow({r:{luck:'Daily stand-up.',t:`Day ${P.n} streak: morale +${P.mo||5}, hype +${P.hy||5}. Come back tomorrow to keep it going.`}});send({type:'dismiss'});return}}const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!md||!sh||!MOUNTED)return;if(!M){md.classList.remove('on');sh._h='';return}md.classList.add('on');let h='';
  if(M.k==='gloss')h=glossHTML(M.t);
  else if(M.k==='months')h=monthsHTML();
+ else if(M.k==='team')h=teamModalHTML();
+ else if(M.k==='vote'){const v=S.vote;h=!v?`<h2>No open vote</h2><p>The founders have decided.</p><div class="row"><button class="btn" data-act="close">OK</button></div>`:`<h2>Founders' vote</h2><p><b>${esc(v.byName)}</b> proposes: <b>${esc(v.label)}</b>.</p><p class="muted">${(v.yes||[]).length} agree, ${(v.no||[]).length} disagree so far. A majority decides; if the founders are split, the CEO has the final say.</p>${TEAMINFO&&TEAMINFO.voted?'<p>You have voted. Waiting for the others.</p><div class="row"><button class="btn alt" data-act="close">Close</button></div>':`<div class="row"><button class="btn alt" data-act="teamVote" data-v="1">Agree</button><button class="btn alt" data-act="teamVote" data-v="0">Disagree</button></div>`}`}
  else if(M.k==='compete')h=ME&&!ME.guest?competeHTML():`<h2>Compete</h2><p>Race your friends: start a league, share the link, and see who grows their company fastest each season.</p><p class="muted">Save your progress with a free account to join leagues.</p><div class="row"><a class="btn" href="/login">Create a free account</a><button class="btn alt" data-act="close">Not now</button></div>`;
  else if(M.k==='unlock')h=`<h2>₹1 crore ARR. Welcome to your campus.</h2><p>${esc(S.co)} has moved into a real office in ${esc(S.city)}. Now build it up like a base:</p><ul><li><b>Sales Offices</b> and <b>Marketing Towers</b> fill up over time. Tap their bubbles to collect.</li><li><b>Server Farms</b> cap how many users you can hold.</li><li>Rivals compete on price, hiring and copying what works. Watch the market and your key customers.</li><li>Upgrade <b>HQ</b> to raise every building's cap and add desks.</li><li><b>Hire a team</b>: engineers, sales, marketing, support, lawyers and a CFO. New hires serve a short notice period. Salaries come out every month.</li><li><b>Pitch investors</b> for Seed to Series C. Good answers raise your valuation; every round dilutes you.</li><li><b>Launch in new cities</b> to grow faster everywhere.</li><li>Filings are in the <b>Founder's Playbook</b> under More; pitching and new cities are in the company panel.</li></ul>${(()=>{const g=GOALS.find(x=>x.ipo);return g?`<p class="muted">Goal: ${money(E.goalAt(g)*12)} ARR${g.hq?` and HQ level ${g.hq}`:''}, then file for your IPO. A valuation above ${money(UNICORN)} makes you a unicorn.</p>`:''})()}<p class="muted">Tip: start a league from <b>Compete</b> and race your friends this season.</p><div class="row"><button class="btn" data-act="close">Let's build</button><button class="btn alt" data-act="compete">Challenge friends</button></div>`;
  else if(M.k==='goal')h=`<h2>${M.g.n} closed!</h2><p>${M.inv?esc(M.inv)+' wired':'Investors wired'} ${money(M.raise)}${M.govt?' as a convertible debenture (it converts to shares at your next priced round)':` at a ${money(M.v)} post-money valuation`}. You now own ${S.own}%.</p>${M.down?'<p class="red">This was a down round. Anti-dilution clauses moved some of your shares to earlier investors.</p>':''}${S.cap?`<button class="btn alt sm" data-act="captable">See the cap table</button>`:''}${M.v>=UNICORN?'<p><b>You are officially a unicorn.</b></p>':''}<p class="muted">Spend it on people, cities, capacity and defence. Bigger rivals are coming.</p><div class="row"><button class="btn" data-act="close">Back to campus</button><button class="btn alt" data-act="compete">Challenge friends</button></div>`;
@@ -1642,9 +1669,16 @@ function celebrate(e){let el=$('#celeb');if(!el){el=document.createElement('div'
 function play(evs){(evs||[]).forEach(e=>{
  if(e.t==='toast')toast(e.m);else if(e.t==='snd')snd(e.k);else if(e.t==='confetti'){if(!e.c||e.c===vcity())confetti(e.x,e.z,e.n)}else if(e.t==='raid'){if(!e.c||e.c===vcity())raidFx(e.ok,e.name)}
  else if(e.t==='goal')toast(e.m);else if(e.t==='cameo'){}/* character pop-ups at the bottom of the screen were retired: people speak through events and the inbox */else if(e.t==='celebrate'){celebrate(e);snd('win')}else if(e.t==='badge'){toast(`Badge unlocked: ${e.n}`);snd('win');confetti(0,0,60)}else if(e.t==='chapter'){}
- else if(e.t==='away')toast(`While you were away: ${e.text||((e.cash>=0?'+':'')+money(e.cash))}`);else if(e.t==='ended'){snd(e.kind==='ipo'||e.kind==='acq'?'win':'bad');if(e.kind==='ipo'||e.kind==='acq')confetti(0,0,200)}})}
+ else if(e.t==='vote'&&e.wait){if(TEAMINFO)TEAMINFO.voted=true}else if(e.t==='away')toast(`While you were away: ${e.text||((e.cash>=0?'+':'')+money(e.cash))}`);else if(e.t==='ended'){snd(e.kind==='ipo'||e.kind==='acq'?'win':'bad');if(e.kind==='ipo'||e.kind==='acq')confetti(0,0,200)}})}
+/* Which company the player is playing: their own ('main'), this season's run ('season') or one run with friends ('team'). */
+let SLOT=(()=>{try{const v=localStorage.getItem('runway-slot');return v==='season'||v==='team'?v:'main'}catch(e){return 'main'}})();
+let SRUN=null,TEAM=null,TEAMINFO=null,TMCODE='',TMLEAVE=0;
+const SLOT_NAME={main:'Your company',season:'Season run',team:'Team company'};
+async function switchSlot(v){if(v===SLOT&&S&&S.phase!=='intro'){LM=null;renderModal();return}if(Q.length||flushing)await flush();SLOT=v;try{localStorage.setItem('runway-slot',v)}catch(e){}LM=null;TEAMINFO=null;setState(introS());renderModal();render();await sync();toast(v==='main'?'Back to your own company':v==='season'?'Your season company':'Your team company')}
+async function loadSeasonRun(){try{const r=await fetch('/api/seasons',{cache:'no-store'});SRUN=r.ok?await r.json():{available:false}}catch(e){SRUN={available:false}}if(LM&&LM.k==='compete')renderModal()}
+async function loadTeam(){try{const r=await fetch('/api/team',{cache:'no-store'});const j=r.ok?await r.json():{};TEAM=j.team||null}catch(e){TEAM=null}if(LM&&(LM.k==='compete'||LM.k==='team'))renderModal()}
 async function api(path,body){
- try{const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+ try{const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-runway-slot':SLOT},body:body?JSON.stringify(body):undefined,cache:'no-store'});
   if(r.status===401){location.href='/login';return null}
   const j=await r.json().catch(()=>({}));if(j.now)skew=j.now-Date.now();
   if(r.status===409){await sync();return null}
@@ -1683,9 +1717,9 @@ async function send(a){
 if(typeof window!=='undefined'&&!window.__runwayErr){window.__runwayErr=1;const seen=new Set();const rep=(msg,stack)=>{msg=String(msg||'').slice(0,400);if(!msg||seen.has(msg)||seen.size>=5)return;seen.add(msg);try{fetch('/api/ops/client',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({msg,where:location.pathname,stack:String(stack||'').slice(0,1200)}),keepalive:true}).catch(()=>{})}catch(e){}};
  window.addEventListener('error',e=>rep(e.message,e.error&&e.error.stack));window.addEventListener('unhandledrejection',e=>{const r=e.reason;rep(r&&r.message||r,r&&r.stack)})}
 /* Send anything still queued when the tab is hidden or closed. */
-function flushNow(){if(!Q.length)return;const batch=Q.splice(0,25);clearTimeout(qT);try{fetch('/api/game/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(batch.length===1?batch[0]:{batch}),keepalive:true})}catch(e){}}
+function flushNow(){if(!Q.length)return;const batch=Q.splice(0,25);clearTimeout(qT);try{fetch('/api/game/action',{method:'POST',headers:{'content-type':'application/json','x-runway-slot':SLOT},body:JSON.stringify(batch.length===1?batch[0]:{batch}),keepalive:true})}catch(e){}}
 async function sync(){if(inflight)return;if(Q.length||flushing)await flush();if(inflight)return;inflight=true;
- try{const j=await api('/api/game');if(j){aiAvailable=!!j.aiAvailable;if(j.state){setState(j.state);play(j.events)}else if(!S||S.phase!=='intro')setState(introS())}}finally{inflight=false;render()}}
+ try{const j=await api('/api/game');if(j){aiAvailable=!!j.aiAvailable;if(j.team)TEAMINFO=j.team;if(j.state){setState(j.state);play(j.events)}else if(!S||S.phase!=='intro')setState(introS())}}finally{inflight=false;render()}}
 async function loadMe(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return;ME=await r.json();if(!DLM||DLM.day!==Math.floor((Date.now()+19800000)/864e5))loadDilemma();if(ME.season&&ME.season.reward&&!rewardShown){rewardShown=true;const w=ME.season.reward;toast(`Last week you finished #${w.rank} in ${w.city}!`);snd('win')}render()}catch(e){}}
 async function watchAd(kind){if(inflight)return;const t=await api('/api/ads/ticket',{kind});if(!t||!t.ticket)return;const t0=Date.now();
  const ok=await rewarded(kind);if(!ok){toast('No reward: the ad was skipped or unavailable');return}
@@ -1738,7 +1772,7 @@ const A={
  sideTog:()=>{SIDEOFF=!SIDEOFF;try{localStorage.setItem('pinkslip-side',SIDEOFF?'off':'on')}catch(e){}render()},
  mute:()=>{SND.on=!SND.on;try{localStorage.setItem('pinkslip-sound',SND.on?'on':'off')}catch(e){}renderBar();if(SND.on)snd('ok')},
  aitoggle:()=>send({type:'ai',on:!S.aiOn}),
- coach:v=>{v=v||$('#coach').dataset.v;if(!v)return;if(v==='months'){LM={k:'months'};renderModal();return}if(v.startsWith('adv:')){LM={k:'depts'};renderModal();return}if(v==='inbox'){A.inbox&&A.inbox();return}if(v==='depts'){LM={k:'depts'};renderModal();return}if(v==='scroll'){const b=$('#below');if(b){b.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});/* #below scrolls on its own on phones: bring its main button into view too */const n=b.querySelector('[data-act=next],[data-act=choose],[data-act=pitch]');if(n)n.scrollIntoView({behavior:RM?'auto':'smooth',block:'nearest'})}return}
+ coach:v=>{v=v||$('#coach').dataset.v;if(!v)return;if(v==='vote'){LM={k:'vote'};renderModal();return}if(v==='months'){LM={k:'months'};renderModal();return}if(v.startsWith('adv:')){LM={k:'depts'};renderModal();return}if(v==='inbox'){A.inbox&&A.inbox();return}if(v==='depts'){LM={k:'depts'};renderModal();return}if(v==='scroll'){const b=$('#below');if(b){b.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});/* #below scrolls on its own on phones: bring its main button into view too */const n=b.querySelector('[data-act=next],[data-act=choose],[data-act=pitch]');if(n)n.scrollIntoView({behavior:RM?'auto':'smooth',block:'nearest'})}return}
   if(v.startsWith('reg:'))return A.reg(v.slice(4));if(v==='build'){const i=Array.from({length:PLOT},(_,k)=>vci()*PLOT+k).find(k=>plotOpen(k)&&!S.b.some(b=>b.i===k));if(i!=null){LM={k:'build',i};renderModal()}return}
   if(v==='hqup'){const h=S.b.find(b=>b.t==='hq'&&b.i<PLOT);if(h){LM={k:'bld',i:h.i};renderModal()}return}if(A[v])A[v]()},
  askReset:()=>{LM={k:'reset'};renderModal()},
@@ -1748,7 +1782,12 @@ const A={
  pvp:v=>raidPlayer({k:+v}),revenge:v=>raidPlayer({revenge:v}),
  goCity:v=>{if(!S.cities.includes(v))return;const P=S.pending;VC=v;LM=null;if(P&&SERVER_INFO.includes(P.k))send({type:'dismiss'});if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD;W.tkey=''}toast(v===S.city?`Back at HQ in ${v}`:`Travelled to your ${v} branch`);render()},
  world:()=>{LM={k:'world'};renderModal()},
- compete:()=>{LM={k:'compete'};renderModal();if(ME&&!ME.guest)loadLeagues()},
+ compete:()=>{LM={k:'compete'};renderModal();if(ME&&!ME.guest){loadLeagues();loadSeasonRun();loadTeam()}},
+ slotGo:v=>switchSlot(v==='season'||v==='team'?v:'main'),
+ teamShare:()=>teamShare(),
+ teamVote:async v=>{const j=await api('/api/team',{op:'vote',yes:v==='1'||v===1});if(j&&j.state){setState(j.state);play(j.events||[]);if(TEAMINFO)TEAMINFO.voted=!!(j.state.vote);LM=null;renderModal();const e=(j.events||[]).find(x=>x.t==='vote');toast(j.error||(e&&e.result==='go'?'The founders agreed: '+e.label+'.':e&&e.result==='no'?'The founders said no: '+e.label+'.':'Vote recorded. Waiting for the others.'))}else if(j&&j.error)toast(j.error)},
+ teamJoin:()=>{const c=(($('#tmcode')||{}).value||'').trim(),r=(($('#tmrole')||{}).value)||'cto';if(!c)return toast('Enter the company code your friend sent you.');teamJoin(c,r)},
+ teamLeave:async()=>{if(Date.now()-TMLEAVE>6000){TMLEAVE=Date.now();toast('Tap Leave again to leave the team company. Your co-founders keep running it.');return}TMLEAVE=0;const j=await api('/api/team',{op:'leave'});if(j&&j.ok){TEAM=null;toast('You left the team company.');if(SLOT==='team')switchSlot('main');else renderModal()}},
  cmpOpen:v=>{LGOPEN=+v||0;LGTAB='season';LM={k:'leagues'};LGLEAVE=null;renderModal();loadLeagues()},
  leagues:()=>{if(gsAsk('league'))return;LM={k:'leagues'};LGLEAVE=null;renderModal();loadLeagues()},
  lg_tab:v=>{LGTAB=v==='season'?'season':'week';renderModal()},
@@ -1788,8 +1827,8 @@ const A={
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
-async function startGame(demo){if(inflight)return;const yr=+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo,origin:origNow(),name:($('#nm').value||'').trim()||(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
- inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){RETRY=false;setState(j.state);play(j.events);snd('ok')}}finally{inflight=false;render()}}
+async function startGame(demo){if(inflight)return;const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow(),name:($('#nm').value||'').trim()||(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
+ inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){RETRY=false;setState(j.state);play(j.events);snd('ok');if(j.team){TEAMINFO=j.team;LM={k:'team'};loadTeam();renderModal()}}}finally{inflight=false;render()}}
 
 /* ---------- mount ---------- */
 export function mountGame(root,opts={}){CFG=opts||{};MOUNTED=true;if(typeof window!=='undefined'&&location.pathname.startsWith('/dev'))window.__rw={play,faceSVG};initAds(CFG.adsMode||'off',CFG.adClient);

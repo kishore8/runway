@@ -8,6 +8,9 @@ import { aiEnabled } from '@/lib/ai/gm';
 import { founder } from '@/lib/game/endless';
 import { limited, ipOf } from '@/lib/http/rate';
 import { ADS_ENABLED } from '@/lib/ads-config';
+import { slotOf } from '@/lib/game/slot';
+import { seasonStartOf } from '@/lib/game/league-rank';
+import { newTeam, teamCrew } from '@/lib/game/team';
 
 /* Real-time pacing for new games. Defaults to slow (4) only when rewarded ads can speed timers up;
    without ads, games stay instant so nobody waits with no way to skip. GAME_PACE overrides. */
@@ -16,15 +19,19 @@ const gamePace = () => Number(process.env.GAME_PACE || (ADS_ENABLED && ['test', 
 export const dynamic = 'force-dynamic';
 
 /** Load the player's active company, brought up to the present moment. */
-export async function GET() {
+export async function GET(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
   if (await limited('game:' + user.id, 30, 60000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
-  const row = await loadActive(user.id);
-  if (!row) return NextResponse.json({ state: null, aiAvailable: aiEnabled() });
+  const slot = slotOf(req);
+  const row = await loadActive(user.id, slot);
+  if (!row) return NextResponse.json({ state: null, slot, aiAvailable: aiEnabled() });
+  if (slot === 'team') (row.state as any).crew = await teamCrew(row.id, user.id);
   const { state, events } = await refresh(user.id, row, Date.now());
-  return NextResponse.json({ state: forClient(state), events, aiAvailable: aiEnabled() });
+  return NextResponse.json({ state: forClient(state), events, slot, team: slot === 'team' ? { code: row.team_code, role: row.role, voted: voted((state as any).vote, user.id) } : undefined, aiAvailable: aiEnabled() });
 }
+
+const voted = (v: any, uid: string) => !!v && ((v.yes || []).includes(uid) || (v.no || []).includes(uid));
 
 const NewGame = z.object({
   name: z.string().trim().min(1).max(20),
@@ -63,12 +70,23 @@ export async function POST(req: Request) {
     if (ls && body.data.retry) climKey = String(ls.climKey || `${ls.seed}|${ls.co}`).slice(0, 60);
     if (ls?.co) prevCo = String(ls.co).slice(0, 24); // a second-time founder's story names their first company
   }
-  let { state, events } = newGame({ ...body.data, country, lessons: f.lessons, climKey, prevCo, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, pace: gamePace(), daily: process.env.GAME_DAILY !== 'off' && !body.data.demo });
-  const row = await createGame(user.id, state);
+  const slot = slotOf(req);
+  // a season company shares the season's economy (booms and funding winters arrive at the same time for everyone)
+  const season = slot === 'season' ? seasonStartOf() : undefined;
+  if (season) climKey = 'season:' + season;
+  let { state, events } = newGame({ ...body.data, team: slot === 'team', demo: slot === 'main' && body.data.demo, country, lessons: f.lessons, climKey, prevCo, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, pace: gamePace(), daily: process.env.GAME_DAILY !== 'off' && !body.data.demo });
+  if (slot !== 'main') Object.assign(state as any, { run: slot, seasonId: season });
+  let row;
+  try {
+    row = slot === 'team' ? await newTeam(user.id, state) : await createGame(user.id, state, slot, season ? { season } : {});
+  } catch (e: any) {
+    return NextResponse.json({ error: String(e?.message || 'Could not start the company').slice(0, 120) }, { status: 503 });
+  }
+  if (slot === 'team') (state as any).crew = await teamCrew(row.id, user.id);
   const streak = await touchDaily(user.id);
   if (streak) {
     state = grantDaily(state, streak, now).state;
     await saveGame(row, state);
   }
-  return NextResponse.json({ state: forClient(state), events, aiAvailable: aiEnabled() });
+  return NextResponse.json({ state: forClient(state), events, slot, team: slot === 'team' ? { code: row.team_code, role: 'ceo' } : undefined, aiAvailable: aiEnabled() });
 }

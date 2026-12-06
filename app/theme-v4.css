@@ -287,3 +287,9 @@ body.stage #below [data-act=next]{position:sticky;bottom:10px;z-index:3;box-shad
 .cmp-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)}
 .cmp-row .row{flex:none;gap:6px}
 #sheet h3{margin:16px 0 6px;font-size:15px}
+/* Season and team companies: which company is on screen, and the team invite code */
+.in-slot{margin-top:10px;padding:10px 12px;border:1px solid rgba(255,197,61,.45);border-radius:12px;background:rgba(255,197,61,.08);font-size:14px;line-height:1.45}
+.slot-pill{border-color:rgba(255,197,61,.6)!important;cursor:pointer}
+.team-code{font:700 34px/1 var(--fb);letter-spacing:.18em;text-align:center;padding:14px;border:1px dashed var(--line);border-radius:12px;margin:10px 0}
+ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
+.lg-forms select{min-width:0}

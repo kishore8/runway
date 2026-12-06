@@ -7,6 +7,9 @@ import { act } from '@/lib/engine/core';
 import { publishNews } from '@/lib/game/liveops';
 import { recordPoints, recordCompany } from '@/lib/game/endless';
 import { limited } from '@/lib/http/rate';
+import { slotOf } from '@/lib/game/slot';
+import { teamMembers } from '@/lib/game/team';
+import { bigDecision, castVote } from '@/lib/game/votes';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,14 +53,27 @@ export async function POST(req: Request) {
   if (isBatch ? !pb!.success : !parsed!.success) return NextResponse.json({ error: 'invalid action' }, { status: 400 });
   const actions = isBatch ? pb!.data!.batch : [parsed!.data!];
   // the rate-limit check and the load run together instead of one after the other
-  const [tooMany, row] = await Promise.all([limited('act:' + user.id, 40, 10_000), loadActive(user.id)]);
+  const slot = slotOf(req);
+  const [tooMany, row] = await Promise.all([limited('act:' + user.id, 40, 10_000), loadActive(user.id, slot)]);
   if (tooMany) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   if (!row) return NextResponse.json({ error: 'no active company' }, { status: 404 });
 
   const now = Date.now();
   // apply every action in order; the last error (if any) is reported, the rest still apply
   let cur = row.state, events: any[] = [], error: string | undefined;
+  // team companies: decisions that can't be undone wait until the founders agree (lib/game/votes.ts)
+  const members = slot === 'team' ? await teamMembers(row.id) : [];
   for (const a of actions) {
+    const label = members.length > 1 ? bigDecision(cur, a) : null;
+    if (label) {
+      const v = castVote((cur as any).vote, members, user.id, a, label, true, now);
+      cur = { ...cur, vote: v.vote } as any;
+      if (v.result !== 'go') {
+        events.push({ t: 'vote', label, wait: true });
+        error = 'Your co-founders need to agree first. They will see your proposal when they open the company.';
+        continue;
+      }
+    }
     const r1 = act(cur, a, now);
     cur = r1.state;
     events = events.concat(r1.events);
@@ -68,6 +84,6 @@ export async function POST(req: Request) {
   const ok = await saveGame(row, state);
   if (!ok) return (track('save_conflict', 'game/action', '', user.id), NextResponse.json({ error: 'conflict, reload' }, { status: 409 }));
   // bookkeeping runs after the response is sent, so the player does not wait for it
-  after(() => Promise.allSettled([logAction(row, actions.map((a) => a.type).join(',').slice(0, 60), isBatch ? { batch: actions } : actions[0]), publishNews(r.events), recordPoints(user.id, state, r.events), recordCompany(user.id, row.id, state)]));
+  after(() => Promise.allSettled([logAction(row, actions.map((a) => a.type).join(',').slice(0, 60), isBatch ? { batch: actions } : actions[0]), publishNews(r.events), recordPoints(user.id, state, r.events), recordCompany(row.user_id, row.id, state, slot)]));
   return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai' && e.t !== 'news' && e.t !== 'pts'), error: r.error });
 }

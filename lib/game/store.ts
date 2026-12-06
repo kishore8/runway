@@ -11,29 +11,59 @@ import { recordPoints, raidColumns, addRep, currentLiveEvent, unseenRaids, markR
 import { applyRaids, injectLive } from '@/lib/engine/core';
 import { ADS_ENABLED } from '@/lib/ads-config';
 
-export type GameRow = { id: string; user_id: string; state: GameState; version: number; status: string };
+import type { Slot } from '@/lib/game/slot';
+import { seasonStartOf } from '@/lib/game/league-rank';
+
+export type GameRow = { id: string; user_id: string; state: GameState; version: number; status: string; slot?: Slot; season?: string | null; team_code?: string | null; role?: string };
+
+/* True when the database hasn't got migration 019 yet (no slot column): the code then behaves as before. */
+const noSlots = (e: any) => !!e && /slot|season|team_code|game_members/i.test(String(e.message || ''));
 
 const db = () => adminClient();
 
-export async function loadActive(userId: string): Promise<GameRow | null> {
-  const { data } = await db().from('games').select('id,user_id,state,version,status').eq('user_id', userId).eq('status', 'active').maybeSingle();
-  const row = (data as GameRow) || null;
+export async function loadActive(userId: string, slot: Slot = 'main'): Promise<GameRow | null> {
+  let row: GameRow | null = null;
+  if (slot === 'team') {
+    // a team company belongs to whoever started it; the others are members
+    const { data: ms, error } = await db().from('game_members').select('game_id,role').eq('user_id', userId);
+    if (error || !ms?.length) return null;
+    const { data } = await db().from('games').select('id,user_id,state,version,status,slot,season,team_code').in('id', ms.map((m: any) => m.game_id)).eq('status', 'active').eq('slot', 'team').limit(1).maybeSingle();
+    row = (data as GameRow) || null;
+    if (row) row.role = (ms.find((m: any) => m.game_id === row!.id) as any)?.role;
+  } else {
+    const r = await db().from('games').select('id,user_id,state,version,status,slot,season,team_code').eq('user_id', userId).eq('status', 'active').eq('slot', slot).maybeSingle();
+    if (r.error && noSlots(r.error)) {
+      if (slot !== 'main') return null;
+      const { data } = await db().from('games').select('id,user_id,state,version,status').eq('user_id', userId).eq('status', 'active').maybeSingle();
+      row = (data as GameRow) || null;
+    } else row = (r.data as GameRow) || null;
+    // a season company ends with its season: the table is final, and the next season starts fresh
+    if (row && slot === 'season' && row.season && row.season !== seasonStartOf()) {
+      await db().from('games').update({ status: 'ended', ending: 'season', ended_at: new Date().toISOString() }).eq('id', row.id);
+      return null;
+    }
+  }
   /* slow pacing only made sense with ads to skip the waits: while ads are off, games already in progress play at normal speed too */
   if (row && row.state && !ADS_ENABLED && !process.env.GAME_PACE && (row.state as any).pace > 1) (row.state as any).pace = 1;
   return row;
 }
 
-export async function createGame(userId: string, state: GameState) {
+export async function createGame(userId: string, state: GameState, slot: Slot = 'main', extra: { season?: string; team_code?: string } = {}) {
   await db().from('profiles').upsert({ id: userId, display_name: String(state.name).slice(0, 24) || 'Founder' }, { onConflict: 'id' });
-  // Only one active company at a time: retire the previous one first.
-  await db().from('games').update({ status: 'ended', ending: 'abandoned', ended_at: new Date().toISOString() }).eq('user_id', userId).eq('status', 'active');
-  const { data, error } = await db()
-    .from('games')
-    .insert({ user_id: userId, state, company: state.co, sector: state.sector, city: state.city })
-    .select('id,user_id,state,version,status')
-    .single();
+  // One active company per slot: retire the previous one in this slot first.
+  const end = { status: 'ended', ending: 'abandoned', ended_at: new Date().toISOString() };
+  const r0 = await db().from('games').update(end).eq('user_id', userId).eq('status', 'active').eq('slot', slot);
+  if (r0.error && noSlots(r0.error)) {
+    if (slot !== 'main') throw new Error('Season and team companies need the latest database update.');
+    await db().from('games').update(end).eq('user_id', userId).eq('status', 'active');
+  }
+  const base = { user_id: userId, state, company: state.co, sector: state.sector, city: state.city };
+  const ins = slot === 'main' && !r0.error ? { ...base, slot } : slot === 'main' ? base : { ...base, slot, ...extra };
+  const { data, error } = await db().from('games').insert(ins).select('id,user_id,state,version,status').single();
   if (error) throw error;
-  return data as GameRow;
+  const row = data as GameRow;
+  row.slot = slot;
+  return row;
 }
 
 /** Saves with an optimistic version check so two tabs can't overwrite each other. */

@@ -9,16 +9,25 @@ const ai = (r: any) => { let s = r.state; for (const e of r.events.filter((x: an
 const strip0 = (r: any) => ({ state: E.publicState(r.state), events: r.events.filter((e: any) => !['need_ai', 'news', 'pts'].includes(e.t)) });
 const strip = (r: any) => strip0(ai(r));
 const real = window.fetch.bind(window);
+const BYSLOT: Record<string, any> = {};
+let CUR = 'main';
 (window as any).__h = { get s() { return SV; }, set s(v) { SV = v; }, E };
 window.fetch = (async (url: any, o: any = {}) => {
   const u = String(url);
   if (!u.startsWith('/api/')) return real(url, o);
   const b = o.body ? JSON.parse(o.body) : null;
+  // one stored company per slot, like the real server
+  const slot = (o.headers && o.headers['x-runway-slot']) || 'main';
+  if (slot !== CUR) { BYSLOT[CUR] = SV; SV = BYSLOT[slot] || null; CUR = slot; }
+  if (u === '/api/game' && b && slot === 'team') { const r = E.newGame({ ...b, seed: 4242, now: T(), lvl: 3, pace: 1 }); SV = r.state; return json({ ...strip(r), aiAvailable: false, team: { code: 'K7M2QX', role: 'ceo' } }); }
   if (u === '/api/game' && !b) { if (!SV) return json({ state: null, aiAvailable: false }); const r = E.advance(SV, T()); SV = r.state; return json({ ...strip(r), aiAvailable: false }); }
   if (u === '/api/game') { const r = E.newGame({ ...b, seed: 4242, now: T(), lvl: 3, pace: 1 }); SV = r.state; return json({ ...strip(r), aiAvailable: false }); }
   if (u === '/api/game/action') { // like the real route: a batch applies in order, the last error is reported
     let ev: any[] = [], err: any; for (const a of b.batch || [b]) { const r = E.act(SV, a, T()); SV = r.state; ev = ev.concat(r.events); if (r.error) err = r.error; }
     return json({ ...strip({ state: SV, events: ev }), error: err }); }
+  if (u === '/api/seasons') return json({ available: true, season: '2026-11-30', endsIn: 12 * 864e5, players: 38, me: { rank: 4, growth: 0.27 }, lastChampion: { name: 'Kiran', company: 'Chaiwala', growth: 1.8 }, myLast: null,
+    top: [{ name: 'Asha', company: 'Kirana Cloud', growth: 0.62 }, { name: 'Ravi', company: 'ShipFast', growth: 0.41 }, { name: 'Meena', company: 'Tiffin Box', growth: 0.33 }, { name: 'You', company: 'BotCo', growth: 0.27, me: true }, { name: 'Dev', company: 'Fixit', growth: -0.1, ended: 'broke' }] });
+  if (u === '/api/team') return json(new URL(location.href).searchParams.get('team') ? { team: { code: 'K7M2QX', role: 'ceo', company: 'BotCo', crew: [{ n: 'You', r: 'ceo', share: 50, me: true }, { n: 'Asha', r: 'cto', share: 50, me: false }] } } : { team: null });
   if (u === '/api/leagues') return json({ endsIn: 3 * 864e5, seasonEndsIn: 12 * 864e5, leagues: [{ id: 'l1', name: 'Office friends', code: 'K7M2QX', members: 4, mine: true,
     week: [{ name: 'Asha', company: 'Kirana Cloud', value: 9e7, growth: 0.21 }, { name: 'You', company: 'BotCo', value: 6e7, growth: 0.12, me: true }],
     season: [{ name: 'Asha', company: 'Kirana Cloud', value: 9e7, growth: 0.41 }, { name: 'Ravi', company: 'ShipFast', value: 3e7, growth: 0.3 }, { name: 'You', company: 'BotCo', value: 6e7, growth: 0.18, me: true }] }] });
