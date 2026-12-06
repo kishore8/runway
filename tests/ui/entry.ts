@@ -19,6 +19,9 @@ window.fetch = (async (url: any, o: any = {}) => {
   if (u === '/api/game/action') { // like the real route: a batch applies in order, the last error is reported
     let ev: any[] = [], err: any; for (const a of b.batch || [b]) { const r = E.act(SV, a, T()); SV = r.state; ev = ev.concat(r.events); if (r.error) err = r.error; }
     return json({ ...strip({ state: SV, events: ev }), error: err }); }
+  if (u === '/api/leagues') return json({ endsIn: 3 * 864e5, seasonEndsIn: 12 * 864e5, leagues: [{ id: 'l1', name: 'Office friends', code: 'K7M2QX', members: 4, mine: true,
+    week: [{ name: 'Asha', company: 'Kirana Cloud', value: 9e7, growth: 0.21 }, { name: 'You', company: 'BotCo', value: 6e7, growth: 0.12, me: true }],
+    season: [{ name: 'Asha', company: 'Kirana Cloud', value: 9e7, growth: 0.41 }, { name: 'Ravi', company: 'ShipFast', value: 3e7, growth: 0.3 }, { name: 'You', company: 'BotCo', value: 6e7, growth: 0.18, me: true }] }] });
   if (u === '/api/me') return json({ wallet: { gems: 500, skins: ['classic'], skin: 'classic', streak: 1, wildcards: { left: 0, free: 3, bonus: 0 }, ads: { wildcard: 0, boost: 0, gems: 0 }, payments: false }, missions: [], skins: [], prices: { wildcard: 15 }, founder: { rep: 0, level: 3, runs: 0, next: 300, perks: [] }, season: { id: 'h', endsIn: 0, rank: null, reward: null } });
   if (u.startsWith('/api/news')) return json({ news: [] });
   return json({ rows: [], ok: true });
