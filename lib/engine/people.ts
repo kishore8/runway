@@ -22,17 +22,18 @@ export const ASKS = {
     title: `${p.n} wants to talk about pay`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} has an offer that pays about 30% more. They would rather stay, but not for the same money.`,
     c: [
-      { l: `Retention bonus: three months' salary`, fx: { cash: -3 * x.sal, morale: 2 }, trust: 20, t: `${p.n} stays, and tells the team you look after people.` },
-      { l: 'Offer ESOPs instead of cash', fx: { own: -0.5 }, trust: 12, t: `${p.n} takes the options. Now they own a piece of the outcome.` },
-      { l: 'Say the budget is not there', odds: 0.5, win: { fx: { morale: -2 }, t: `${p.n} stays, a little less excited.` }, lose: { fx: { morale: -5 }, t: `${p.n} takes the other offer and leaves.`, act: 'leave' }, trust: -15 },
+      { l: `Retention bonus: three months' salary`, m: 'paid me a retention bonus to stay', fx: { cash: -3 * x.sal, morale: 2 }, trust: 20, t: `${p.n} stays, and tells the team you look after people.` },
+      { l: 'Offer ESOPs instead of cash', m: 'gave me a piece of the company', fx: { own: -0.5 }, trust: 12, t: `${p.n} takes the options. Now they own a piece of the outcome.` },
+      { l: 'Promise a raise in six months', m: 'promised me a raise', promise: { in: 6, what: 'a raise', cost: 3 }, fx: { morale: -1 }, trust: 4, t: `${p.n} agrees to wait. They will remember the date.` },
+      { l: 'Say the budget is not there', m: 'said the budget was not there', trust: -8, odds: 0.5, win: { fx: { morale: -2 }, t: `${p.n} stays, a little less excited.` }, lose: { fx: { morale: -5 }, t: `${p.n} takes the other offer and leaves.`, act: 'leave' }, trust: -15 },
     ],
   }),
   restless: (p, x) => ({
     title: `${x.rival || 'A rival'} is poaching ${p.n}`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} tells you ${x.rival || 'a rival'} has offered them a bigger title. They have not decided yet.`,
     c: [
-      { l: 'Match it with a promotion and a raise', fx: { cash: -2 * x.sal }, trust: 15, t: `${p.n} stays with a new title. Others notice.` },
-      { l: 'Tell them the bigger story here', odds: 0.55, win: { fx: { morale: 2 }, t: `${p.n} believes you and stays.` }, lose: { fx: { morale: -6 }, t: `${p.n} joins ${x.rival || 'the rival'}, and knows your plans.`, act: 'leave' } },
+      { l: 'Match it with a promotion and a raise', m: 'matched the offer to keep me', fx: { cash: -2 * x.sal }, trust: 15, t: `${p.n} stays with a new title. Others notice.` },
+      { l: 'Promise them a bigger role within a year', m: 'promised me a bigger role', promise: { in: 9, what: 'a bigger role', cost: 2 }, odds: 0.55, win: { fx: { morale: 2 }, t: `${p.n} believes you and stays.` }, lose: { fx: { morale: -6 }, t: `${p.n} joins ${x.rival || 'the rival'}, and knows your plans.`, act: 'leave' } },
       { l: 'Wish them well', fx: { morale: -4 }, t: `${p.n} leaves on good terms. You need to hire again.`, act: 'leave' },
     ],
   }),
@@ -40,15 +41,15 @@ export const ASKS = {
     title: `${p.n} is running on empty`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} has been working nights for weeks to get things perfect. Their messages are getting shorter.`,
     c: [
-      { l: 'Make them take two weeks off', fx: { morale: 4 }, trust: 15, t: `${p.n} comes back rested and grateful.` },
-      { l: 'Ask them to push for one more month', odds: 0.5, win: { fx: { hype: 3 }, t: 'The work ships, and it is excellent.' }, lose: { fx: { morale: -8 }, t: `${p.n} burns out and resigns.`, act: 'leave' }, trust: -10 },
+      { l: 'Make them take two weeks off', m: 'made me take a break when I needed one', fx: { morale: 4 }, trust: 15, t: `${p.n} comes back rested and grateful.` },
+      { l: 'Ask for one more month, then a proper break', m: 'asked me to push through', promise: { in: 2, what: 'a proper break after the launch', cost: 0 }, odds: 0.5, win: { fx: { hype: 3 }, t: 'The work ships, and it is excellent.' }, lose: { fx: { morale: -8 }, t: `${p.n} burns out and resigns.`, act: 'leave' }, trust: -10 },
     ],
   }),
   loyal: (p, x = {}) => ({
     title: `${p.n} knows someone great`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} wants to refer a former colleague who is exactly what you need, and would join for the mission.`,
     c: [
-      { l: 'Hire them on the referral', refer: true, trust: 10, t: `${p.n}'s friend accepts. They start after their notice period.` },
+      { l: 'Hire them on the referral', m: 'hired the friend I referred', refer: true, trust: 10, t: `${p.n}'s friend accepts. They start after their notice period.` },
       { l: 'Thank them, but not now', fx: { morale: 1 }, t: `${p.n} understands.` },
     ],
   }),
@@ -56,7 +57,7 @@ export const ASKS = {
     title: `${p.n} fixed something nobody noticed`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} quietly rebuilt a process that was costing the team hours every week, and did not mention it until you asked.`,
     c: [
-      { l: 'Thank them in front of the team', fx: { morale: 4 }, trust: 10, t: 'The team sees what you value.' },
+      { l: 'Thank them in front of the team', m: 'thanked me in front of everyone', fx: { morale: 4 }, trust: 10, t: 'The team sees what you value.' },
       { l: 'Say thanks in private', fx: { morale: 1 }, trust: 5, t: `${p.n} appreciates it.` },
     ],
   }),
@@ -64,9 +65,44 @@ export const ASKS = {
     title: `${p.n} disagrees with your plan`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} thinks you are spreading the company too thin and wants to focus on one market for the next six months.`,
     c: [
-      { l: 'Back their plan', fx: { morale: 3, hype: -2 }, trust: 15, t: 'You focus. Growth slows, quality goes up.' },
-      { l: 'Stick to your plan', fx: { hype: 3 }, trust: -15, t: `You win the argument. ${p.n} goes quiet in meetings.` },
-      { l: 'Agree to test both for a month', fx: { morale: 1 }, trust: 5, t: 'A compromise. Nobody is fully happy, but you are still talking.' },
+      { l: 'Back their plan', m: 'backed my plan over yours', fx: { morale: 3, hype: -2 }, trust: 15, t: 'You focus. Growth slows, quality goes up.' },
+      { l: 'Stick to your plan', m: 'overruled me on focus', fx: { hype: 3 }, trust: -15, t: `You win the argument. ${p.n} goes quiet in meetings.` },
+      { l: 'Agree to test both, and review it together in three months', m: 'agreed we would review the plan together', promise: { in: 3, what: 'a proper review of the plan together', cost: 0 }, fx: { morale: 1 }, trust: 5, t: 'A compromise. Nobody is fully happy, but you are still talking.' },
+    ],
+  }),
+};
+
+/*
+ * Memory: people remember what you did. Each answer you give someone is kept as a short line
+ * (choice.m). Months later they bring it back, warmly if trust is high, sharply if it is low.
+ * A promise (choice.promise) comes due on a fixed month: keep it, ask for time, or break it.
+ * e: {mi, m, d} (month, what you did, trust change). x: {sal, mi, rival}.
+ */
+export const REMEMBERS = {
+  good: (p, e, x) => ({
+    title: `${p.n} has not forgotten month ${e.mi}`,
+    text: `A recruiter from ${x.rival || 'a bigger company'} called ${p.n} this week. ${p.n} said no, and told you why: back in month ${e.mi}, you ${e.m.replace(/\bme\b/g, 'them').replace(/\bmy\b/g, 'their').replace(/\bI\b/g, 'they')}. "People here look after each other," they said.`,
+    c: [
+      { l: 'Ask them to help you hire someone like them', m: 'asked me to help hire', refer: true, trust: 5, t: `${p.n} brings in someone they trust.` },
+      { l: 'Tell the team the story', m: 'told the team about it', fx: { morale: 4 }, trust: 5, t: 'The team hears what loyalty looks like here.' },
+    ],
+  }),
+  bad: (p, e, x) => ({
+    title: `${p.n} brings up month ${e.mi} again`,
+    text: `In a one-on-one, ${p.n} says they still think about month ${e.mi}, when you ${e.m.replace(/\bme\b/g, 'them').replace(/\bmy\b/g, 'their').replace(/\bI\b/g, 'they')}. They are polite about it, but they have stopped volunteering ideas.`,
+    c: [
+      { l: 'Make it right with a bonus', m: 'made it right', fx: { cash: -2 * (x.sal || 0), morale: 2 }, trust: 20, t: `${p.n} did not expect that. Something thaws.` },
+      { l: 'Say sorry, and mean it', m: 'apologised', fx: {}, trust: 10, t: 'An honest apology costs nothing and buys some goodwill back.' },
+      { l: 'Tell them to move on', m: 'told me to move on', fx: { morale: -2 }, trust: -15, t: `${p.n} says "sure". The team notices.` },
+    ],
+  }),
+  due: (p, pr, x) => ({
+    title: `${p.n}: "You promised me ${pr.what}"`,
+    text: `In month ${pr.at}, you promised ${p.n} ${pr.what} by now. It is month ${x.mi}. They are waiting to see if your word means anything.`,
+    c: [
+      { l: 'Keep your promise', m: `kept the promise of ${pr.what}`, fx: { cash: -(pr.cost || 0) * (x.sal || 0), morale: 3 }, trust: 25, t: `You keep your word. ${p.n} tells everyone.` },
+      { l: 'Ask for three more months', m: 'asked for more time on a promise', fx: { morale: -1 }, trust: -8, again: 3, t: `${p.n} agrees, without smiling.` },
+      { l: 'Explain it is not happening', m: 'broke a promise to me', fx: { morale: -5 }, trust: -30, t: `${p.n} goes quiet. Others heard about it too.` },
     ],
   }),
 };

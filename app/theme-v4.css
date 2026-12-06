@@ -304,3 +304,8 @@ ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
 .case-q p{margin:4px 0}
 /* With a panel open, notices go to the top so they never cover the panel's text */
 @media (max-width:640px){body.has-tabs.sheet-open .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top))}}
+.live-exp{color:#ffc53d}
+.live-row{border-color:rgba(255,197,61,.55)!important}
+
+.person .p-promise{display:block;color:var(--warn,#b8860b);margin-top:2px}
+.person .p-mem{display:block;opacity:.75;margin-top:2px;font-style:italic}

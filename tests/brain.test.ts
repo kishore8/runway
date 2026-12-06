@@ -249,3 +249,36 @@ test('operations: health falls when stretched, a problem arrives each day from i
   const m = (r.inbox || []).find((x: any) => x.ops);
   assert.ok(m && m.res && /ops lead handled it/.test(m.res), 'handled by the ops lead');
 });
+
+test('people remember: a promise comes due on its month, and an old kindness comes back months later', () => {
+  let s = campus(21);
+  s.cash = 5e9; s.morale = 40; s.cofLeft = 1;
+  s.ppl = [{ id: 'p1', n: 'Asha', role: 'eng', tr: 'ambitious', trust: 50, mi: (s.mi || 0) - 6 }];
+  s.staff = { ...(s.staff || {}), eng: 1 };
+  let m: any = null;
+  for (let k = 0; k < 8 && !m; k++) { s = run(s, 1); m = (s.inbox || []).find((x: any) => x.pid === 'p1' && !x.res); }
+  assert.ok(m, 'Asha comes to you');
+  const pi = m.c.findIndex((c: any) => c.promise);
+  assert.ok(pi >= 0, 'you can make a promise');
+  s = E.act(s, { type: 'msg', id: m.id, i: pi }, T0).state;
+  const p = s.ppl.find((x: any) => x.id === 'p1');
+  assert.ok(p.pr && p.pr.due === p.pr.at + 6, 'the promise has a due month');
+  assert.equal(p.mem.at(-1).m, 'promised me a raise');
+  s.inbox = []; s.morale = 90;
+  let due: any = null;
+  const answerOthers = (s: any, keep: (x: any) => boolean) => { for (const x of s.inbox || []) if (x.pid && !x.res && x.c && !keep(x)) s = E.act(s, { type: 'msg', id: x.id, i: 0 }, T0).state; return s; };
+  for (let k = 0; k < 9 && !due; k++) { s = answerOthers(run(s, 1), (x) => x.prDue); due = (s.inbox || []).find((x: any) => x.prDue && !x.res); }
+  assert.ok(due && /You promised me a raise/.test(due.title), 'the promise comes back');
+  assert.ok((s.mi || 0) >= p.pr.due, 'not before it is due');
+  s = E.act(s, { type: 'msg', id: due.id, i: 0 }, T0).state;
+  const p2 = s.ppl.find((x: any) => x.id === 'p1');
+  assert.equal(p2.pr, null, 'kept');
+  assert.ok(p2.trust >= 70);
+  // six months on, high trust: they bring the kept promise back warmly
+  s.inbox = [];
+  let good: any = null;
+  for (let k = 0; k < 9 && !good; k++) { s = answerOthers(run(s, 1), (x) => /has not forgotten/.test(x.title)); good = (s.inbox || []).find((x: any) => /has not forgotten month/.test(x.title)); }
+  assert.ok(good, 'a warm callback');
+  const e = s.ppl[0].mem.find((x: any) => x.cb);
+  assert.ok(e && e.d >= 10 && good.text.includes(`month ${e.mi}`), 'it names the month and what you did');
+});

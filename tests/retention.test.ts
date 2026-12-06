@@ -58,3 +58,18 @@ test('when the months run out the brain sets up next month, and it comes true', 
   assert.ok(!s.hook, 'the teaser was used');
   assert.equal(s.br.last, kind, 'next month follows through on it');
 });
+
+test('when the months run out, a real-time decision arrives; if nobody answers, the default happens at the deadline', () => {
+  let s: any = E.newGame({ name: 'T', co: 'T', city: 'Bengaluru', sector: 'saas', year: 2026, seed: 5, now: T0, demo: true } as any).state;
+  for (let k = 0; k < 6 && s.pending; k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, T0).state;
+  s.cash = 5e8; s.mi = 10; s.miU = 10; s.clock = 0;
+  s.al = { b: 1, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
+  let t = T0;
+  for (let i = 0; i < 12; i++) { t += 30_000; s = E.advance(s, t).state; s = clear(s, t); }
+  const m = (s.inbox || []).find((x: any) => x.rt && !x.res);
+  assert.ok(m, 'a live decision');
+  assert.ok(m.rt - t >= 1.5 * 36e5 && m.rt - t <= 6.5 * 36e5, 'its deadline is hours away');
+  s = E.advance(s, m.rt + 1000).state;
+  const done = s.inbox.find((x: any) => x.id === m.id);
+  assert.ok(done.res && /did not reply in time/.test(done.res), 'the default happened');
+});

@@ -12,6 +12,7 @@ import { CRISES } from './crises.ts';
 import { pressStep } from './press.ts';
 import { reportCard } from './report.ts';
 import { caseOfDay, caseDayNumber } from './cases.ts';
+import { LIVE as LIVEDEC, LIVE_KINDS } from './live.ts';
 import { accountsStep, accountApply, launchInfo as launchInfo0, launchStart, launchStep } from './accounts.ts';
 import { LINEUP } from './countries/sectors.ts';
 import { TWISTS, pickTwists, twistArcs } from './twists.ts';
@@ -21,7 +22,7 @@ import { LATER, RARE, RELIEF } from './consequences.ts';
 import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { ORIGINS, originFor } from './origins.ts';
-import { TRAITS, TRAIT_KEYS, ASKS, AWAY } from './people.ts';
+import { TRAITS, TRAIT_KEYS, ASKS, AWAY, REMEMBERS } from './people.ts';
 import { LOCAL } from './countries/local.ts';
 import * as FIN from './finance.ts';
 import * as MK from './market.ts';
@@ -537,7 +538,18 @@ function caseRun(answers,now){const d=alDay(now),c=caseOfDay(d),f=S.fc||(S.fc={}
 /** Bonus months for doing something useful between months (the daily founder case). They may go past the bank's limit. */
 export function grantMonths(state:GameState,n:number,why:string,now:number){bind(clone(state));if(S.al){alRefill(now);S.al.b+=Math.max(0,Math.min(3,Math.floor(n)||0));log(why,'good');emit({t:'months',n})}return finish(now)}
 const alOk=()=>!S.al||(S.mi||0)<AL.freeMi||S.al.b>=1;
-function alUse(){if(S.al&&(S.mi||0)>AL.freeMi){S.al.b=Math.max(0,S.al.b-1);if(S.al.b<1)plantHook()}}
+function alUse(){if(S.al&&(S.mi||0)>AL.freeMi){S.al.b=Math.max(0,S.al.b-1);if(S.al.b<1){plantHook();liveAdd()}else if((S.mi||0)>8&&rng()<.08)liveAdd(1+rng()*2)}}
+/* Real-time decisions (lib/engine/live.ts): a moment with a real deadline in hours. Answer before it, or the
+   last option happens. One open at a time; they arrive when the months run out, and now and then in play. */
+let NOWRT=0;
+function liveAdd(hours){if(!S.clim||!['garage','hq'].includes(S.phase)||!NOWRT)return;if((S.inbox||[]).some(m=>m.rt&&!m.res))return;
+ const ctx={co:S.co,mrr:mrr(),users:S.users,cash:S.cash,hype:S.hype,morale:S.morale,rival:(S.rival&&S.rival.n)||'a rival',staff:S.phase==='hq'?staffN():(S.team||0),hq:S.phase==='hq',money:n=>money(n),cust:goods()?'retail chain':'business customer',mentor:'Your mentor',rng};
+ const kinds=LIVE_KINDS.filter(k=>k!==S.liveLast).sort(()=>rng()-.5);
+ for(const k of kinds){const m=LIVEDEC[k](ctx);if(!m)continue;S.liveLast=k;
+  const c=m.c.map(ch=>ch.r?{l:ch.l,t:ch.t,odds:ch.r[0].w/(ch.r[0].w+ch.r[1].w),win:{fx:ch.r[0].fx,t:ch.r[0].t},lose:{fx:ch.r[1].fx,t:ch.r[1].t}}:ch);
+  const rt=NOWRT+Math.round((hours||2+rng()*4)*3600e3);
+  return inboxAdd({title:m.title,from:m.from,text:m.d,c,rt,def:c.length-1,live:k})}}
+function liveStep(now){(S.inbox||[]).forEach(m=>{if(m.rt&&m.c&&!m.res&&now>=m.rt)msgResolve(m,m.def!=null?m.def:m.c.length-1,true)})}
 /* When the months run out, the brain sets up next month: something real is coming (a strength paying off or a
    pressure about to bite), so the player has a reason to come back, and it does happen when they do. */
 const HOOK_T={money:'money gets tight: a supplier or a payment may not wait',support:'unhappy customers are close to boiling over',outage:'your servers are near their limit',security:'your security gaps are a target',reg:'an official notice is likely',rival:'your rival is getting ready to move',people:'someone on the team is close to quitting',media:'the press is starting to notice you'};
@@ -2166,11 +2178,21 @@ function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and se
 function inboxAdd(m){if(!S.clim)return;const box=(S.inbox=S.inbox||[]);const x={...m,id:'m'+(S.inN=(S.inN||0)+1),mi:S.mi||0,read:0};box.unshift(x);
  while(box.length>25){const j=box.map(y=>!!(y.res||!y.c)).lastIndexOf(true);box.splice(j>=0?j:box.length-1,1)}if(x.fx&&!x.c&&!x.applied)ap(x.fx,x.title);return x}
 function msgResolve(m,i,late){const c=m.c[i],r=pick(c),p=(S.ppl||[]).find(y=>y.id===m.pid);ap(r.fx||{},m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach(a=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(c.agendaYes&&AGENDA[c.agendaYes])AGENDA[c.agendaYes].fx();
- if(p)p.trust=clamp(p.trust+(c.trust||0));if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);if(c.refer)referHire(p);
+ if(p)p.trust=clamp(p.trust+(c.trust||0)-(late?5:0));if(p)personRemember(p,m,c,late);if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);if(c.refer)referHire(p);
  m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');if(late)m.late=1;m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
 function inboxStep(){(S.inbox||[]).forEach(m=>{if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp)msgResolve(m,m.c.length-1,true)})}
 function personJoin(r){if(!S.clim)return;const ppl=(S.ppl=S.ppl||[]);if(ppl.filter(p=>p.role!=='cofounder').length>=6)return;const n=(S.pplN=(S.pplN||0)+1);
  ppl.push({id:'p'+n,n:pickName(hh('pg',n)%2?'f':'m','ppl'+n),role:r,tr:TRAIT_KEYS[hh('tr',n)%TRAIT_KEYS.length],trust:50,mi:S.mi||0})}
+/* Memory: people keep the last few things you did for (or to) them, and any promise you made. */
+function personRemember(p,m,c,late){const mi=S.mi||0;
+ if(m.prDue&&p.pr){if(c.again&&!p.pr.again){p.pr.due=mi+c.again;p.pr.again=1}else{if(c.again)p.trust=clamp(p.trust-20);p.pr=null}}
+ if(c.promise&&!p.pr)p.pr={at:mi,due:mi+c.promise.in,what:c.promise.what,cost:c.promise.cost||0};
+ const t=late?'did not answer when I came to you':c.m;if(!t)return;p.mem=(p.mem||[]).concat({mi,m:t,d:late?-10:(c.trust||0)}).slice(-6)}
+function rememberMsg(p){const mi=S.mi||0,x={sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),mi,rival:(S.rival&&S.rival.n)||''};
+ if(p.pr&&mi>=p.pr.due)return {...REMEMBERS.due(p,p.pr,x),prDue:1};
+ if(mi-(p.rmb||-99)<6)return null;
+ const e=(p.mem||[]).filter(e=>!e.cb&&mi-e.mi>=6&&Math.abs(e.d)>=10&&((e.d>0&&p.trust>=70)||(e.d<0&&p.trust<=45))).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d))[0];if(!e)return null;
+ e.cb=1;p.rmb=mi;return e.d>0?REMEMBERS.good(p,e,x):REMEMBERS.bad(p,e,x)}
 function personLeave(p){S.ppl=(S.ppl||[]).filter(y=>y.id!==p.id);if(p.role==='cofounder')S.cofLeft=1;else if(st(p.role)>0)S.staff[p.role]--;log(`${p.n} has left ${S.co}.`,'bad')}
 function referHire(p){const r=p&&p.role!=='cofounder'&&ROLES[p.role]?p.role:Object.keys(ROLES)[0];if(heads()+S.pend.length>=seats()){log('No desk free for the referral. Upgrade your HQ and ask again.','bad');return}S.pend.push({r,at:S.clock+30*PACE()})}
 /* People come to you when something in the company gives them a reason: you just raised money (raise
@@ -2190,11 +2212,12 @@ function personReason(p){const mi=S.mi||0,r=S.rival,g=growth3(),h=S.hist||[],g1=
 function peopleStep(){if(S.phase!=='hq')return;const ppl=(S.ppl=S.ppl||[]);
  if(S.flags&&S.flags.priya==='cofounder'&&!ppl.some(p=>p.role==='cofounder')&&!S.cofLeft)ppl.unshift({id:'p0',n:castName(S,'priya'),role:'cofounder',tr:'cofounder',trust:60,mi:S.mi||0,cities:S.cities.length});
  if((S.inbox||[]).some(m=>m.pid&&!m.res))return;
+ for(const p of ppl){const e=rememberMsg(p);if(e){inboxAdd({...e,pid:p.id,from:p.n,exp:(S.mi||0)+2});log(`${p.n}: ${e.title}`);return}}
  for(const p of ppl){const why=personReason(p);if(!why)continue;p.asked=S.mi||0;if(p.tr==='ambitious')p.raise=1;
   const e=ASKS[p.tr](p,{sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),rival:(S.rival&&S.rival.n)||'',why});inboxAdd({...e,pid:p.id,from:p.n,exp:(S.mi||0)+2});return}}
 function awayCheck(now){if(!S.clim||!now||(S.phase!=='garage'&&S.phase!=='hq'))return;const last=S.ts||now;if(now-last<6*3600e3||(S.mi||0)<2)return;
  if((S.inbox||[]).some(m=>m.away&&!m.res))return;const pp=S.phase==='hq'&&(S.ppl||[]).filter(p=>(S.mi||0)-p.mi>=3);
- if(pp&&pp.length&&!(S.inbox||[]).some(m=>m.pid&&!m.res)){for(const p of pp){const why=personReason(p);if(!why)continue;p.asked=S.mi||0;if(p.tr==='ambitious')p.raise=1;const e=ASKS[p.tr](p,{sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),rival:(S.rival&&S.rival.n)||'',why});inboxAdd({...e,pid:p.id,from:p.n,away:1,exp:(S.mi||0)+1});return}}
+ if(pp&&pp.length&&!(S.inbox||[]).some(m=>m.pid&&!m.res)){for(const p of pp){const e=rememberMsg(p);if(e){inboxAdd({...e,pid:p.id,from:p.n,away:1,exp:(S.mi||0)+1});return}}for(const p of pp){const why=personReason(p);if(!why)continue;p.asked=S.mi||0;if(p.tr==='ambitious')p.raise=1;const e=ASKS[p.tr](p,{sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),rival:(S.rival&&S.rival.n)||'',why});inboxAdd({...e,pid:p.id,from:p.n,away:1,exp:(S.mi||0)+1});return}}
  const h=S.hist||[],r=S.rival,x={rival:(r&&r.n)||'',co:S.co,users:S.users,mrr:mrr(),hype:S.hype,campus:S.phase==='hq',eng:st('eng'),growth:h.length>1&&h[h.length-2]>0?h[h.length-1]/h[h.length-2]-1:0,rivalCheaper:!!(r&&r.price<lev().price-.05)};
  const fit=AWAY.filter(a=>{try{return a.when(x)}catch(e){return false}});if(!fit.length)return;const e=fit[hh('away',Math.floor(now/864e5))%fit.length].make(x);inboxAdd({...e,from:'While you were away',away:1,exp:(S.mi||0)+1});log(`While you were away: ${e.title}.`)}
 /* ---------- rivals that fight back ----------
@@ -2380,7 +2403,7 @@ const ACTIONS={
  dismiss:a=>{if(a&&a.t&&M&&String(M.k).slice(0,10)!==a.t)return;if(M&&((M.k==='succ'&&!M.forced)||INFO.includes(M.k)||(M.k==='scene'&&!M.choices)||M.k==='attack'||M.k==='city'))M=null},
  speed:a=>{const v=int(a.v,1,3);if(v)S.speed=v},
  ai:a=>{S.aiOn=!!a.on}};
-function advanceNow(now,mode){alRefill(now);if(mode!=='predict'){awayCheck(now);opsDaily(now)}if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
+function advanceNow(now,mode){NOWRT=now;alRefill(now);if(mode!=='predict'){awayCheck(now);opsDaily(now);liveStep(now)}if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
  /* Up to 90 seconds since the last save counts as live play (the server only saves a refresh when something changed);
     longer gaps are an offline catch-up, capped at 10 minutes. */
  const offline=el>90&&mode!=='predict';/* the campus waits while you are away: no months pass without you */let dt=offline?0:Math.min(el,90)*(S.speed||1);const up0=S.b.filter(b=>b.up).length,hq0=(S.pend||[]).length;if(offline){waitShrink(Math.min(el,3600));tick(0,'offline')}const m=mode==='predict'?'predict':offline?'offline':'live';
