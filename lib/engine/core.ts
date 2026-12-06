@@ -947,6 +947,8 @@ function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.lengt
 const EXB={in:ACQ,us:['Atlas Holdings','Brightline Group','Crestview Corp','Meridian Industries'],uk:['Albion Holdings','Kingsway Group','Pennine Industries','Thameside plc'],sg:['Straits Holdings','Harbourfront Group','Merlion Industries','Orchard Capital Group'],ae:['Falcon Holdings','Gulf Crescent Group','Al Noor Industries','Desert Rose Group'],ng:['Eko Holdings','Lagoon Group','Zuma Industries','Ikoyi Capital Group']},EXPE={in:['Deccan Equity','Malabar Partners','Konkan Capital','Vindhya Investors'],us:['Northgate Capital','Summit Partners','Keystone Investors','Bluewater Equity'],uk:['Harbour Equity','Greystone Partners','Ashdown Capital','Fenwick Investors'],sg:['Pulau Capital','Sentosa Partners','Raffles Bay Equity','Tanjong Investors'],ae:['Oasis Equity','Dune Partners','Corniche Capital','Saffron Investors'],ng:['Niger Equity','Kainji Partners','Sapele Capital','Obudu Investors']};
 const netBurn=()=>(S.phase==='hq'?payroll()+opsCost():burn())-mrr();
 const runwayM=()=>{const b=netBurn();return b>0?Math.max(0,S.cash/b):99};
+/* What the Runway number should say: months left when losing money; when profitable, whether the cash could absorb one bad month (costs vs cash) */
+function runwayInfo(){const b=netBurn(),costs=b+mrr();if(b>0)return{k:'burn',m:Math.max(0,S.cash/b),costs};return{k:S.cash<costs?'thin':'profit',m:99,costs}}
 function exitLeverage(){const live=(S.exit&&S.exit.offers||[]).filter(o=>o.st==='open'||o.st==='raised').length;
  return FIN.exitLeverage({runwayMonths:runwayM(),momentum:mom(),liveOffers:live,hype:S.hype})}
 /** Buyers look at companies with a track record: on campus, from month 12, or earlier only when cash is running out. */
@@ -2544,7 +2546,7 @@ export function bindView(state:GameState){applyPack(state.country||'in');S=state
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
 export {explainMonth,CATN,mQual,mVal,mShare,supCov,mDist,rivalS,ARCH};
-export {needs,evKind,evWeight,opsNow,opsRaise,prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};
+export {needs,evKind,evWeight,opsNow,opsRaise,prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,runwayInfo,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};
 /** Why the company failed, in the player's own numbers: up to three causes (worst first), the month it
     became unrecoverable, the single biggest spend, and the lesson this ending teaches. */
 /** The founder's trail for the "What happened" chart: cash month by month, every decision on it, and the turning points. */
