@@ -3,13 +3,13 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/server';
 import { limited } from '@/lib/http/rate';
 import { track } from '@/lib/ops/track';
-import { myLeagues, createLeague, joinLeague, leaveLeague } from '@/lib/game/leagues';
+import { myLeagues, createLeague, joinLeague, leaveLeague, publicLeagues } from '@/lib/game/leagues';
 import { cleanCode, LEAGUE_LIMITS } from '@/lib/game/league-rank';
 
 export const dynamic = 'force-dynamic';
 
 const Body = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('create'), name: z.string().trim().min(LEAGUE_LIMITS.nameMin).max(LEAGUE_LIMITS.nameMax) }),
+  z.object({ op: z.literal('create'), name: z.string().trim().min(LEAGUE_LIMITS.nameMin).max(LEAGUE_LIMITS.nameMax), public: z.boolean().default(false) }),
   z.object({ op: z.literal('join'), code: z.string().max(12) }),
   z.object({ op: z.literal('leave'), id: z.string().uuid() }),
 ]);
@@ -20,7 +20,8 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
   if (await limited('lg:' + user.id, 30, 60_000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   try {
-    return NextResponse.json(await myLeagues(user.id));
+    const [mine, pub] = await Promise.all([myLeagues(user.id), publicLeagues().catch(() => [])]);
+    return NextResponse.json({ ...mine, publicLeagues: pub });
   } catch (e: any) {
     track('server_error', 'leagues/get', e?.message || String(e), user.id);
     return NextResponse.json({ error: 'Leagues are not available right now.' }, { status: 503 });
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
   try {
     const d = b.data;
     if (d.op === 'create') {
-      const r = await createLeague(user.id, d.name);
+      const r = await createLeague(user.id, d.name, d.public);
       if (r.error) return NextResponse.json({ error: r.error }, { status: 400 });
       return NextResponse.json({ ok: true, code: r.code, ...(await myLeagues(user.id)) });
     }

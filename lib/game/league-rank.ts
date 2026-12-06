@@ -3,7 +3,18 @@
 // Weekly table: ranked by how much each company's value grew since Monday (UTC), as a percentage,
 // so a small company can beat a big one. Season table: ranked by company value this quarter.
 
-export const LEAGUE_LIMITS = { maxMembers: 50, maxLeagues: 10, maxOwned: 5, nameMin: 3, nameMax: 30 } as const;
+export const LEAGUE_LIMITS = { maxMembers: 50, maxPublic: 1000, maxLeagues: 10, maxOwned: 5, nameMin: 3, nameMax: 30 } as const;
+
+/* Public league names are seen by strangers: plain words only, and nothing offensive.
+   Clear slurs are caught anywhere in a word; words that are innocent inside others ("Essex", "Skill") only on their own. */
+const SLUR = /(fuck|shit|bitch|cunt|pussy|nigg|faggot|whore|slut|bhenchod|behenchod|madarchod|chutiya|gaand|randi|harami)/;
+const BAD_WORD = new Set(['sex', 'sexy', 'porn', 'rape', 'dick', 'cock', 'kill', 'nazi', 'hitler', 'bastard', 'lund', 'chod', 'kutta', 'kutte']);
+export function publicNameOk(name: string) {
+  const n = String(name || '').trim();
+  if (n.length < LEAGUE_LIMITS.nameMin || n.length > LEAGUE_LIMITS.nameMax || !/^[A-Za-z0-9 .&'-]+$/.test(n)) return false;
+  const words = n.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  return !words.some((w) => SLUR.test(w) || BAD_WORD.has(w)) && !SLUR.test(n.toLowerCase().replace(/[^a-z]/g, ''));
+}
 
 /** Codes avoid look-alike characters (no I, O, 0 or 1) so they are easy to read out. */
 export const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

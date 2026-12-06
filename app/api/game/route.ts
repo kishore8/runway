@@ -11,6 +11,8 @@ import { ADS_ENABLED } from '@/lib/ads-config';
 import { slotOf } from '@/lib/game/slot';
 import { seasonStartOf } from '@/lib/game/league-rank';
 import { newTeam, teamCrew } from '@/lib/game/team';
+import { claimDemo } from '@/lib/game/demo-day';
+import { demoWin } from '@/lib/engine/core';
 
 /* Real-time pacing for new games. Defaults to slow (4) only when rewarded ads can speed timers up;
    without ads, games stay instant so nobody waits with no way to skip. GAME_PACE overrides. */
@@ -27,7 +29,18 @@ export async function GET(req: Request) {
   const row = await loadActive(user.id, slot);
   if (!row) return NextResponse.json({ state: null, slot, aiAvailable: aiEnabled() });
   if (slot === 'team') (row.state as any).crew = await teamCrew(row.id, user.id);
-  const { state, events } = await refresh(user.id, row, Date.now());
+  let { state, events } = await refresh(user.id, row, Date.now());
+  // last week's demo day: the top three get their boost the next time they open their own company
+  if (slot === 'main' && (state.phase === 'hq' || state.phase === 'garage')) {
+    const rank = await claimDemo(user.id).catch(() => null);
+    if (rank) {
+      const w = demoWin(state, rank, Date.now());
+      if (await saveGame(row, w.state)) {
+        state = w.state;
+        events = events.concat(w.events);
+      }
+    }
+  }
   return NextResponse.json({ state: forClient(state), events, slot, team: slot === 'team' ? { code: row.team_code, role: row.role, voted: voted((state as any).vote, user.id) } : undefined, aiAvailable: aiEnabled() });
 }
 

@@ -2445,6 +2445,19 @@ export function predictAct(state:GameState,action:{type:string;[k:string]:any},n
 export function advance(state:GameState,now:number,mode:'live'|'predict'='live',mutate=false){bind(mutate?state:clone(state));if(mode==='predict')QUIET=true;advanceNow(now,mode);if(mode!=='predict'){storyCheck();checkAch();cinema()}const r=finish(now);QUIET=false;return r}
 
 /** Daily streak bonus, decided by the server from the player's profile. */
+/** A deal between two players: one buys the other's company (lib/game/offers.ts). The buyer pays cash and takes
+ *  most of the customers; the seller's game ends with the sale, paid out through their cap table. */
+export function friendDeal(state:GameState,d:{side:'buy'|'sell';other:string;by:string;price:number;users?:number},now:number){bind(clone(state));
+ const price=Math.max(0,Math.round(+d.price||0)),other=str(d.other||'their company',24),by=str(d.by||'A friend',20);
+ if(S.phase!=='hq')return finish(now);
+ if(d.side==='buy'){S.cash-=OUT(price,'acquire',`Bought ${other} from ${by}`);const add=Math.max(0,Math.min(Math.round((+d.users||0)*.8),cap()-S.users));S.users+=add;S.hype=clamp(S.hype+8);
+  log(`You bought ${by}'s company ${other} for ${money(price)}. ${fmt(add)} of their ${U()} moved over to ${S.co}.`,'good');emit({t:'deal',side:'buy',other,price})}
+ else{S.exitKind='friend';S.sold=price;S.payout=payout(price);log(`You sold ${S.co} to ${by} (${other}) for ${money(price)}.`,'good');emit({t:'deal',side:'sell',other,price});end('acq')}
+ return finish(now)}
+/** Weekly demo day result: the top three companies get noticed by investors and customers. */
+export function demoWin(state:GameState,rank:number,now:number){bind(clone(state));if(S.phase!=='hq'&&S.phase!=='garage')return finish(now);const r=Math.max(1,Math.min(3,Math.floor(rank)||3)),hy=[0,15,10,6][r];
+ S.hype=clamp(S.hype+hy);S.morale=clamp(S.morale+5);if(S.phase==='hq')S.boardConf=Math.min(30,(S.boardConf||0)+[0,6,4,2][r]);
+ log(`Demo day: ${S.co} came ${['','first','second','third'][r]} with the founders who backed it. Buzz +${hy}, the team is proud${S.phase==='hq'?', and investors noticed':''}.`,'good');emit({t:'demo',rank:r});return finish(now)}
 export function grantDaily(state:GameState,n:number,now:number){bind(clone(state));if(S.phase!=='garage'&&S.phase!=='hq')return finish(now);
  S.streak=n;const mo=Math.min(8,2+n),hy=Math.min(6,1+n);S.morale=clamp(S.morale+mo);S.hype=clamp(S.hype+hy);log(`Daily stand-up, day ${n}: the team is aligned. Morale +${mo}, hype +${hy}.`,'good');if(!M)M={k:'daily',n,bonus:0,mo,hy};return finish(now)}
 

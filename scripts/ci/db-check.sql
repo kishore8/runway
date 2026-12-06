@@ -102,3 +102,16 @@ do $$ begin
   if public.join_team('00000000-0000-0000-0000-000000000002', 'ZZZZZZ', 'coo', 'Ravi') <> 'no_team' then raise exception 'join_team should reject an unknown code'; end if;
 end $$;
 select * from public.season_run_table('2026-11-30');
+
+-- Public leagues, demo day and offers (migration 020).
+select * from public.public_leagues(5);
+insert into public.demo_entries (week, user_id, game_id, display_name, company, city, sector)
+  select '2026-11-30', user_id, id, 'Asha', company, city, sector from public.games where slot = 'season' limit 1;
+do $$ begin
+  if public.demo_back('2026-11-30', '00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 60) <> 'ok' then raise exception 'demo_back should accept a backing'; end if;
+  if public.demo_back('2026-11-30', '00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 100) <> 'ok' then raise exception 'demo_back should let a founder change their backing'; end if;
+  if public.demo_back('2026-11-30', '00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 5) <> 'self' then raise exception 'demo_back should refuse backing yourself'; end if;
+end $$;
+select * from public.demo_table('2026-11-30');
+insert into public.company_offers (from_user, from_game, to_user, to_game, price)
+  select '00000000-0000-0000-0000-000000000002', g.id, g.user_id, g.id, 1000 from public.games g where g.slot = 'season' limit 1;

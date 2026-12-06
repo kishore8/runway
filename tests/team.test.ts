@@ -77,3 +77,9 @@ test('a league friend in the same market becomes the rival, and their real price
   assert.notEqual(s.rival.n, 'Kirana Cloud');
   assert.equal(s.rival.fr, undefined);
 });
+
+test('public league names: plain and clean', async () => {
+  const { publicNameOk } = await import('../lib/game/league-rank.ts');
+  for (const ok of ['IIT Madras', 'Essex Founders', 'Skill Up Club', "Infosys B'lore", 'Ex-layoff founders']) assert.equal(publicNameOk(ok), true, ok);
+  for (const bad of ['f u c k club', 'Sex club', '<script>', 'ab', 'Kill zone', 'x'.repeat(31)]) assert.equal(publicNameOk(bad), false, bad);
+});
