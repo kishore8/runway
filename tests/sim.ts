@@ -80,7 +80,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     if (p) {
       if (p.k === 'scene') { if (p.choices) { const ok = p.choices.map((c: any, i: number) => (c.shut ? -1 : i)).filter((i: number) => i >= 0); act({ type: 'scene', i: ok[Math.floor(R() * ok.length)] }); } else act({ type: 'dismiss' }); continue; }
       if (p.k === 'quiz') { act({ type: 'ans', i: Math.floor(R() * 3) }); continue; }
-      if (p.k === 'event') { const c = p.e.c; const sell = c.findIndex((x: any) => x.sell || x.pe); const i = sell >= 0 ? (style === 'risky' && R() < 0.3 ? sell : c.length - 1) : Math.floor(R() * c.length); act({ type: 'ev', i }); continue; }
+      if (p.k === 'event') { const c = p.e.c; const sell = c.findIndex((x: any) => x.sell || x.pe); /* nobody picks 'close the company' at random: only a lazy founder gives up that way, and only sometimes */const open = c.map((x: any, j: number) => (x.shut && !(style === 'lazy' && R() < 0.3) ? -1 : j)).filter((j: number) => j >= 0); const i = sell >= 0 ? (style === 'risky' && R() < 0.3 ? sell : c.length - 1) : open.length ? open[Math.floor(R() * open.length)] : Math.floor(R() * c.length); act({ type: 'ev', i }); continue; }
       if (p.k === 'pitch') { act({ type: 'pa', i: style === 'risky' ? Math.floor(R() * p.qs[p.step].a.length) : 0 }); continue; }
       if (p.k === 'deck') { act({ type: 'deck', i: 0 }); continue; }
       if (p.k === 'term') { act({ type: 'term', p: p.g.ipo ? 10 : style === 'risky' ? 30 : 20 }); continue; }

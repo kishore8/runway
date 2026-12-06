@@ -14,7 +14,7 @@ const BAD = /\bundefined\b|\bNaN\b|\[object Object\]|\{\{\w+\}\}/;
 const problems: string[] = [];
 const notes: string[] = [];
 const results: any[] = [];
-let n = 0;
+let n = Number(process.argv[3] || 0); // optional start index, so big runs can be split into chunks with different seeds
 
 const texts = (s: any): string[] => {
   const out: string[] = [];
