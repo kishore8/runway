@@ -309,3 +309,13 @@ ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
 
 .person .p-promise{display:block;color:var(--warn,#b8860b);margin-top:2px}
 .person .p-mem{display:block;opacity:.75;margin-top:2px;font-style:italic}
+
+.dna .dna-bars{display:grid;gap:6px;margin:10px 0}
+.dna .dna-ax{display:grid;grid-template-columns:8.5em 1fr 2.2em;align-items:center;gap:8px;font-size:.9em}
+.dna .dna-ax i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--accent,#4f8ff7) var(--v),rgba(127,127,127,.2) var(--v))}
+.dna .dna-ax b{text-align:right}
+.dna .dna-pl.up{color:var(--good,#2e9d5b)}.dna .dna-pl.down{color:var(--bad,#d0453a)}
+.dna .dna-pledge{display:grid;gap:6px;margin-top:10px}
+.dna .dna-pledge .btn{display:block;text-align:left;white-space:normal}
+.dna .dna-pledge .btn small{display:block;font-weight:400;opacity:.8}
+.dna .dna-pledge .btn.on{outline:2px solid var(--accent,#4f8ff7)}

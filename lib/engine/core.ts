@@ -741,7 +741,7 @@ function explainMonth(){const ms=(S.fin&&S.fin.months)||[],a=ms[ms.length-1],b=m
  if(a.net>0&&dc<0&&a.capex)W('','Profitable, but cash went down',`You made ${money(a.net)} profit, but ${money(a.capex)} went on buildings and land. Profit spreads that cost over 5 years; cash pays it all at once.`);
  if(b&&a.net>0&&b.net<=0)W('good','You turned profitable',L.length?`Mostly thanks to: ${L.filter(x=>x.v>0).slice(0,2).map(x=>x.t.toLowerCase()).join(' and ')}.`:'');
  return out}
-function pick(c){const r=pick0(c);return r&&typeof r.t==='string'&&r.t.includes('{{')?{...r,t:tok(r.t)}:r}
+function pick(c){if(!QUIET&&S&&c&&c.l){const d=(S.dna=S.dna||{});if(c.odds!=null)d.bet=(d.bet||0)+1;else d.safe=(d.safe||0)+1}const r=pick0(c);return r&&typeof r.t==='string'&&r.t.includes('{{')?{...r,t:tok(r.t)}:r}
 function pick0(c){S.style=S.style||{risk:0,safe:0};S.style[c.odds?'risk':'safe']++;if(c.odds){const w=rng()<c.odds;laterAdd(c,w);return{...(w?c.win:c.lose),luck:w?'It paid off.':'It did not pay off.'}}laterAdd(c,true);
  /* even a safe choice rarely goes exactly to plan: gains can land smaller or bigger (costs stay as agreed) */
  if(S.clim&&c.fx){const r=rng(),f=r<.15?.4:r>.9?1.6:1;if(f!==1){const fx={...c.fx};for(const k of ['hype','morale','users','usersPct','mrrPct'])if(fx[k]>0)fx[k]=Math.round(fx[k]*f);return{...c,fx,luck:f<1?'It worked, but less than you hoped.':'It went better than expected.'}}}
@@ -2166,7 +2166,7 @@ const climDm=()=>clim().dm*(S.clim?S.clim.tw*seasonNow().mul:1);
 /* Choices that come back later (consequences.ts), and rare surprises. Only for new games (S.clim). */
 function laterAdd(c,won){const L=c&&LATER[c.l];if(!L||!S.clim||S.phase==='over'||(L.win&&!won))return;if(rng()>=L.p)return;
  (S.later=S.later||[]).push({k:c.l,at:(S.mi||0)+L.in[0]+rnd(L.in[1]-L.in[0]+1)});if(S.later.length>12)S.later.shift()}
-function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();peopleStep();const due=(S.later||[]).findIndex(x=>x.at<=(S.mi||0));
+function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();peopleStep();pledgeStep();const due=(S.later||[]).findIndex(x=>x.at<=(S.mi||0));
  if(due>=0){const x=S.later.splice(due,1)[0],L=LATER[x.k];if(L){const fx=L.fx(arr()),c0=S.cash,u0=S.users,m0=S.morale;ap(fx,L.title);trailPush('It came back: '+L.title,'later',S.cash-c0,S.users-u0,S.morale-m0);log(`${L.title}: ${L.text}`,fx.cash<0||fx.hype<0||fx.usersPct<0?'bad':'good');inboxAdd({title:'It came back: '+L.title,text:L.text,from:advisor(),fx,applied:1})}}
  if(S.phase==='hq'){const a=ARCH(),x={hype:S.hype,qual:mQual(),consumer:a!=='software',regulated:['fintech','marketplace','health','food'].includes(a),share:mShare(),mi:S.mi||0,heads:heads(),finLead:st('fin')>0,cash:S.cash,rivalStr:S.rival?S.rival.str:.5,winter:!!(S.clim&&S.clim.k==='winter'),goal:S.goal||0};
   const R=(S.rareSt=S.rareSt||{});let fired=false;
@@ -2185,9 +2185,28 @@ function personJoin(r){if(!S.clim)return;const ppl=(S.ppl=S.ppl||[]);if(ppl.filt
  ppl.push({id:'p'+n,n:pickName(hh('pg',n)%2?'f':'m','ppl'+n),role:r,tr:TRAIT_KEYS[hh('tr',n)%TRAIT_KEYS.length],trust:50,mi:S.mi||0})}
 /* Memory: people keep the last few things you did for (or to) them, and any promise you made. */
 function personRemember(p,m,c,late){const mi=S.mi||0;
- if(m.prDue&&p.pr){if(c.again&&!p.pr.again){p.pr.due=mi+c.again;p.pr.again=1}else{if(c.again)p.trust=clamp(p.trust-20);p.pr=null}}
+ if(m.prDue&&p.pr){const d=(S.dna=S.dna||{});if(c.again&&!p.pr.again&&!late){p.pr.due=mi+c.again;p.pr.again=1}else{const kept=!late&&!c.again&&(c.trust||0)>0;if(kept)d.kept=(d.kept||0)+1;else{d.broke=(d.broke||0)+1;if(c.again)p.trust=clamp(p.trust-20);if(S.pledge&&S.pledge.k==='promise'&&S.pledge.broke==null){S.pledge.broke=mi;S.pledge.why=`You broke a promise to ${p.n}.`;log(`Pledge broken: ${PLEDGES.promise.n}. ${S.pledge.why}`,'bad')}}p.pr=null}}
  if(c.promise&&!p.pr)p.pr={at:mi,due:mi+c.promise.in,what:c.promise.what,cost:c.promise.cost||0};
  const t=late?'did not answer when I came to you':c.m;if(!t)return;p.mem=(p.mem||[]).concat({mi,m:t,d:late?-10:(c.trust||0)}).slice(-6)}
+/* Founder DNA: how you play, measured from what you actually did. A pledge carries into your next
+   company: one rule you promise yourself to keep. Keep it to the end and it becomes a badge. */
+const PLEDGES={runway:{n:'Keep six months of runway',d:'Never let cash fall under six months of costs, unless you are profitable.'},
+ promise:{n:'Keep every promise',d:'Never break a promise you make to someone on your team.'},
+ equity:{n:'Keep control until Series A',d:'Keep at least 51% of the company until you have raised a Series A.'},
+ bets:{n:'Fewer gambles',d:'Pick the risky option no more than one time in three.'}};
+function pledgeStep(){const p=S.pledge;if(!p||p.broke!=null||!PLEDGES[p.k]||(S.phase!=='garage'&&S.phase!=='hq'))return;let why='';const d=S.dna||{};
+ try{if(p.k==='runway'&&S.phase==='hq'&&netBurn()>0&&runwayM()<6)why='Runway fell under six months.'}catch(e){}
+ if(p.k==='equity'&&(S.goal||0)<2&&(S.own||0)<51)why=`Your stake fell to ${Math.round(S.own)}% before a Series A.`;
+ if(p.k==='bets'&&(d.bet||0)>=4&&d.bet/(d.bet+(d.safe||0))>.34)why='More than one in three of your choices were gambles.';
+ if(why){p.broke=S.mi||0;p.why=why;log(`Pledge broken: ${PLEDGES[p.k].n}. ${why}`,'bad')}}
+function dnaOf(s){const d=s.dna||{},ppl=s.ppl||[],n=(d.bet||0)+(d.safe||0);
+ const ax={risk:n?Math.round(100*(d.bet||0)/n):50,people:Math.round(clamp((ppl.length?ppl.reduce((a,p)=>a+(p.trust||0),0)/ppl.length:55)+8*(d.kept||0)-15*(d.broke||0))),control:Math.round(clamp(s.own||0)),grit:Math.round(clamp(100*(s.mi||0)/48))};
+ const type=ax.risk>=45&&ax.grit>=50?['The Gambler who lasts','You take big swings and survive them.']:ax.risk>=45?['The Gambler','You take big swings. Some of them land.']:ax.people>=70?['The Captain','People follow you because you look after them.']:ax.control>=60?['The Owner','You give away as little of the company as you can.']:ax.grit>=60?['The Grinder','You keep going long after others would stop.']:['The Operator','Careful and steady. You rarely bet the company.'];
+ const need=[['bets',ax.risk-35],['promise',(d.broke||0)*30+(70-ax.people)],['equity',50-ax.control],['runway',['broke'].includes(s.end)?60:20]].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
+ return{axes:[{k:'risk',n:'Risk taking',v:ax.risk},{k:'people',n:'People first',v:ax.people},{k:'control',n:'Control kept',v:ax.control},{k:'grit',n:'Staying power',v:ax.grit}],type:{n:type[0],d:type[1]},kept:d.kept||0,broke:d.broke||0,
+  pledges:need.map(k=>({k,...PLEDGES[k]})),pledge:s.pledge&&PLEDGES[s.pledge.k]?{k:s.pledge.k,...PLEDGES[s.pledge.k],broke:s.pledge.broke,why:s.pledge.why,kept:s.pledge.broke==null&&s.phase==='over'&&(s.mi||0)>=12}:null}}
+export function founderDNA(state?:any){return dnaOf(state||S)}
+export function pledgeList(){return Object.keys(PLEDGES).map(k=>({k,...PLEDGES[k]}))}
 function rememberMsg(p){const mi=S.mi||0,x={sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),mi,rival:(S.rival&&S.rival.n)||''};
  if(p.pr&&mi>=p.pr.due)return {...REMEMBERS.due(p,p.pr,x),prDue:1};
  if(mi-(p.rmb||-99)<6)return null;
@@ -2469,7 +2488,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 
 export type GameState=any;
 export type GameEvent={t:string;[k:string]:any};
-export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string;pace?:number;daily?:boolean;lessons?:string[];climKey?:string;origin?:string;prevCo?:string;team?:boolean};
+export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string;pace?:number;daily?:boolean;lessons?:string[];climKey?:string;origin?:string;prevCo?:string;team?:boolean;pledge?:string};
 
 /** Start a new company. */
 export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
@@ -2478,7 +2497,7 @@ export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:new Date((o.now||Date.now())+19800000).getUTCMonth(),aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.max,d:alDay(o.now),t:o.now};S.climKey=str(o.climKey||'',60)||`${S.seed}|${S.co}`;
  /* who the founder is (origins.ts): decides chapter 1, starting money and buzz, and every line that looks back */
  S.origin=ORIGINS[o.origin]?o.origin:'laidoff';S.prevCo=str(o.prevCo||'',24);{const st=ORG().start;S.cash=Math.round(S.cash*st.cash/1000)*1000;S.hype=clamp(S.hype+st.hype);S.morale=clamp(S.morale+st.morale)}
- S.les=(o.lessons||[]).filter(k=>LESSONS[k]).slice(0,8);if(les('rest'))S.morale=clamp(S.morale+10);if(les('board'))S.boardConf=10;
+ S.les=(o.lessons||[]).filter(k=>LESSONS[k]).slice(0,8);if(o.pledge&&PLEDGES[o.pledge])S.pledge={k:o.pledge};if(les('rest'))S.morale=clamp(S.morale+10);if(les('board'))S.boardConf=10;
  S.clim={k:climK(0),n:0,until:18+climH('gap',0)%13,tw:.7+(climH('tw')%46)/100,rv:.75+(climH('rv')%61)/100};S.infl=1;S.inflY=calNow().y;
 if(S.clim){S.twists=pickTwists(o.seed,S.origin);for(const k of S.twists){const t=TWISTS[k].start||{};if(t.cashPct)S.cash=Math.round(S.cash*(1+t.cashPct/100)/1000)*1000;if(t.users)S.users+=t.users;if(t.hype)S.hype=clamp(S.hype+t.hype);if(t.morale)S.morale=clamp(S.morale+t.morale)}} ledInit();if(lvl>=2)S.cash+=IN(500000,'bonus','Founder level bonus');if(lvl>=6)S.cash+=IN(1500000,'bonus','Veteran founder bonus');if(lvl>=4)S.hype=clamp(S.hype+15);
  S.q=[...(G.some(c=>c.id==='s_'+sc.id&&indOK(c))?['s_'+sc.id]:[]),...G.filter(c=>c.city===city&&!c.need&&indOK(c)).slice(0,1).map(c=>c.id)];S.hist=[mrr()];S.fin.cur.start=S.cash;

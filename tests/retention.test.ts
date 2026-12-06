@@ -73,3 +73,24 @@ test('when the months run out, a real-time decision arrives; if nobody answers, 
   const done = s.inbox.find((x: any) => x.id === m.id);
   assert.ok(done.res && /did not reply in time/.test(done.res), 'the default happened');
 });
+
+test('founder DNA reads how you played, and a pledge carries into the next company and can be broken', () => {
+  let s: any = E.newGame({ name: 'D', co: 'D', city: 'Bengaluru', sector: 'saas', year: 2026, seed: 8, now: T0, demo: true, pledge: 'equity' } as any).state;
+  assert.equal(s.pledge.k, 'equity', 'the pledge starts with the company');
+  const d = E.founderDNA(s);
+  assert.equal(d.axes.length, 4);
+  assert.ok(d.type.n && d.pledges.length === 3 && d.pledges.every((p: any) => p.n && p.d));
+  for (const a of d.axes) assert.ok(a.v >= 0 && a.v <= 100, a.k);
+  // gambles push risk up; a broken promise pushes people down
+  const g = E.founderDNA({ ...s, dna: { bet: 9, safe: 1, broke: 2 } });
+  assert.ok(g.axes.find((a: any) => a.k === 'risk').v >= 80);
+  assert.ok(g.axes.find((a: any) => a.k === 'people').v < d.axes.find((a: any) => a.k === 'people').v);
+  assert.ok(g.pledges.some((p: any) => p.k === 'bets') && g.pledges.some((p: any) => p.k === 'promise'), 'pledges fit your weak spots');
+  // selling more than half the company before a Series A breaks the equity pledge
+  s = clear(s, T0);
+  s.own = 40; s.goal = 0; s.cash = 5e8;
+  let t = T0;
+  for (let i = 0; i < 40 && s.pledge.broke == null; i++) { t += 30_000; s = clear(E.advance(s, t).state, t); }
+  assert.ok(s.pledge.broke != null && /40%/.test(s.pledge.why), 'the pledge breaks, with the reason');
+  assert.equal(E.founderDNA(s).pledge.kept, false);
+});

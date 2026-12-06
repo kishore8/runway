@@ -1412,10 +1412,20 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;E.bindView(S);guestNudge();
 
 /* End screen: why it failed (in your own numbers), the lesson you keep, and how rare a win is. */
 const STAGES=['Seed','Series A','Series B','Series C','IPO'];
+/* Founder DNA: how you played this company, your founder type, and one pledge for the next. */
+function dnaHTML(){let d;try{d=E.founderDNA()}catch(e){return ''}if(!d)return '';const F=ME&&ME.founder,cur=F&&F.pledge,past=((F&&F.dna)||[]).slice(-4);
+ const p=d.pledge;const pl=p?`<p class="dna-pl ${p.kept?'up':p.broke!=null?'down':''}">${p.kept?`Pledge kept: ${esc(p.n)}. It is now a badge.`:p.broke!=null?`Pledge broken in ${esc(E.monthLabel(p.broke))}: ${esc(p.n)}. ${esc(p.why||'')}`:`Pledge: ${esc(p.n)} (needs a full year to count).`}</p>`:'';
+ return `<section class="story dna"><b>Your founder DNA: ${esc(d.type.n)}</b><p class="muted">${esc(d.type.d)}</p>
+ <div class="dna-bars">${d.axes.map(a=>`<div class="dna-ax"><span>${esc(a.n)}</span><i style="--v:${a.v}%"></i><b>${a.v}</b></div>`).join('')}</div>${pl}
+ ${past.length>1?`<p class="muted dna-past">Your last companies: ${past.map(r=>esc(r.type)).join(', ')}.</p>`:''}${(()=>{const n=((F&&F.dna)||[]).filter(r=>r.pledge&&r.pledge.kept).length;return n?`<p class="muted">Pledges kept so far: ${n}.</p>`:''})()}
+ <div class="dna-pledge"><b>Make a pledge for your next company</b><p class="muted">One rule you promise yourself to keep. Keep it for the whole company and it becomes a badge.</p>
+ ${d.pledges.map(x=>`<button class="btn sm ${cur===x.k?'on':''}" data-act="pledge" data-v="${x.k}" aria-pressed="${cur===x.k}"><b>${esc(x.n)}</b><small>${esc(x.d)}</small></button>`).join('')}
+ ${cur?`<button class="btn sm ghost" data-act="pledge" data-v="none">No pledge</button>`:''}</div></section>`}
 function restartHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.founder,had=pm.lesson&&F&&(F.lessons||[]).includes(pm.lesson.k),eng=F&&F.engine;
  const reach=pm.goal+(S.listed?1:0),best=Math.max(reach,(F&&F.bestGoal)||0);
  return `${reportHTML(true)}${trailHTML(false)}${pm.bad&&pm.causes.length?`<div class="story warn pm"><b>What went wrong</b><ul>${pm.causes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${pm.noReturn?`<p class="muted">Point of no return: ${esc(pm.noReturn)}, when cash fell under three months of losses and never recovered.</p>`:''}${pm.costliest?`<p class="muted">Biggest single spend: ${esc(pm.costliest.t)} (${money(pm.costliest.amt)}) in ${esc(pm.costliest.m)}.</p>`:''}</div>`:''}
  ${pm.lesson?`<div class="story pm-lesson"><b>${had?'You knew this one':'Lesson learned'}: ${esc(pm.lesson.n)}</b><p>${esc(pm.lesson.d)} ${had?'Now make it count.':'This carries into every company you start from now on.'}</p></div>`:''}
+ ${dnaHTML()}
  <div class="ladder" aria-label="Funding stages reached">${STAGES.map((n,i)=>`<span class="${i<reach?'hit':''} ${i<best&&i>=reach?'best':''}">${n}</span>`).join('')}</div>
  <p class="muted ladder-note">This run: ${reach?STAGES[reach-1]:'no round raised'}. Your best ever: ${best?STAGES[best-1]:'none yet'}.${eng&&eng.ended>=20?` Only ${Math.round(eng.listed/eng.ended*100)}% of ${fmt(eng.ended)} companies on Runway ever listed, and ${Math.round(eng.acquired/eng.ended*100)}% were acquired. Beat the engine.`:' Most companies never make it to IPO. Beat the engine.'}</p>`}
 /* The team's suggestions: who says it, why, and the action itself in one tap. */
@@ -1832,6 +1842,7 @@ const A={
  offerSend:async v=>{if(!LM||LM.k!=='offer')return;const j=await api('/api/offers',{op:'offer',key:LM.key,price:+v});if(j&&j.ok){OFFERS=j;toast('Offer sent. They will see it when they next open the game.');LM={k:'compete'};renderModal()}else if(j&&j.error)toast(j.error)},
  offerDo:async v=>{const [op,id]=String(v).split(':');if(op==='accept'&&OFFACC!==id){OFFACC=id;renderModal();return}OFFACC='';const j=await api('/api/offers',{op,id});if(j&&j.ok){OFFERS=j;if(op==='accept'){LM=null;await sync();toast('You sold your company.')}else{toast(op==='decline'?'Offer declined.':'Offer withdrawn.');renderModal()}}else if(j&&j.error){toast(j.error);loadOffers()}},
  demoEnter:async()=>{const j=await api('/api/demo',{op:'enter'});if(j&&j.ok){DEMO=j;toast('Your company is in this week\'s demo day.');renderModal()}else if(j&&j.error)toast(j.error)},
+ pledge:async v=>{const k=v==='none'?null:v;const j=await api('/api/pledge',{k});if(j&&j.ok){if(ME&&ME.founder)ME.founder.pledge=j.pledge;toast(k?'Pledge made. It starts with your next company.':'Pledge cleared.');render()}else toast((j&&j.error)||'Could not save your pledge.')},
  demoBack:async v=>{const [k,a]=String(v).split(':');const cur=((DEMO&&DEMO.table)||[]).find(r=>r.key===k);const j=await api('/api/demo',{op:'back',key:k,amount:(cur&&cur.mine||0)+(+a)});if(j&&j.ok){DEMO=j;renderModal()}else if(j&&j.error)toast(j.error)},
  slotGo:v=>switchSlot(v==='season'||v==='team'?v:'main'),
  teamShare:()=>teamShare(),

@@ -6,7 +6,7 @@ import { needsSave } from '@/lib/game/save-policy';
 import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue, type GameState, type GameEvent } from '@/lib/engine/core';
 import { generateEvent, spendAi } from '@/lib/ai/gm';
 import { withContext, publishNews } from '@/lib/game/liveops';
-import { LESSON_FOR } from '@/lib/engine/core';
+import { LESSON_FOR, founderDNA } from '@/lib/engine/core';
 import { recordPoints, raidColumns, addRep, currentLiveEvent, unseenRaids, markRaidsSeen } from '@/lib/game/endless';
 import { applyRaids, injectLive } from '@/lib/engine/core';
 import { ADS_ENABLED } from '@/lib/ads-config';
@@ -133,6 +133,16 @@ async function recordEnding(userId: string, s: GameState) {
     const lessons = Array.from(new Set([...(p3.lessons || []), ...(lesson ? [lesson] : [])]));
     const goal = Math.max(p3.best_goal || 0, (s.goal || 0) + (s.listed ? 1 : 0));
     await db().from('profiles').update({ lessons, best_goal: goal }).eq('id', userId);
+  }
+  // Founder DNA (migration 021): how this company was played, and whether the pledge held.
+  // A kept pledge becomes a badge; the pledge is used up either way.
+  const { data: p4 } = await db().from('profiles').select('dna,pledge,badges').eq('id', userId).maybeSingle();
+  if (p4) {
+    const d = founderDNA(s);
+    const row = { co: s.co, end: s.end, at: new Date().toISOString().slice(0, 10), type: d.type.n, axes: Object.fromEntries(d.axes.map((a) => [a.k, a.v])), pledge: d.pledge ? { k: d.pledge.k, kept: !!d.pledge.kept } : null };
+    const dna = [...(Array.isArray((p4 as any).dna) ? (p4 as any).dna : []), row].slice(-12);
+    const keptBadge = d.pledge?.kept ? ['pledge-' + d.pledge.k] : [];
+    await db().from('profiles').update({ dna, ...(s.pledge ? { pledge: null } : {}), ...(keptBadge.length ? { badges: Array.from(new Set([...((p4 as any).badges || []), ...keptBadge])) } : {}) }).eq('id', userId);
   }
 }
 

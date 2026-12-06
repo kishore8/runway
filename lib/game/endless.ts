@@ -74,9 +74,12 @@ export async function founder(userId: string) {
   const { data } = await db().from('profiles').select('rep,runs,best_ending').eq('id', userId).maybeSingle();
   // migration 015 columns, read separately so the game still works before it runs
   const { data: x } = await db().from('profiles').select('lessons,best_goal').eq('id', userId).maybeSingle();
+  // migration 021 columns, also read separately
+  const { data: y } = await db().from('profiles').select('dna,pledge').eq('id', userId).maybeSingle();
   const rep = data?.rep || 0;
   const level = levelOf(rep);
   return {
+    dna: (Array.isArray((y as any)?.dna) ? (y as any).dna : []) as any[], pledge: ((y as any)?.pledge || null) as string | null,
     lessons: ((x as any)?.lessons || []) as string[], bestGoal: ((x as any)?.best_goal || 0) as number, engine: await engineStats(),
     rep, level, runs: data?.runs || 0, best: data?.best_ending || null,
     next: LEVELS[level] ?? null,
