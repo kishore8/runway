@@ -12,8 +12,9 @@ export async function myLeagues(userId: string) {
   if (error) throw error;
   const ids = (mem || []).map((m: any) => m.league_id);
   if (!ids.length) return { leagues: [], endsIn: msToWeekEnd(), seasonEndsIn: msToSeasonEnd() };
-  let { data: ls, error: e1 } = await db().from('leagues').select('id,code,name,owner,created_at,is_public').in('id', ids).order('created_at');
-  if (e1) ({ data: ls } = await db().from('leagues').select('id,code,name,owner,created_at').in('id', ids).order('created_at')); // before migration 020
+  const r1 = await db().from('leagues').select('id,code,name,owner,created_at,is_public').in('id', ids).order('created_at');
+  // before migration 020 there is no is_public column
+  const ls: any[] = (r1.error ? (await db().from('leagues').select('id,code,name,owner,created_at').in('id', ids).order('created_at')).data : r1.data) || [];
   const season = quarterId(), week = weekOf();
   const leagues = await Promise.all(
     (ls || []).map(async (l: any) => {
