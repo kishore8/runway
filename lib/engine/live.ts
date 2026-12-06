@@ -10,7 +10,8 @@ export type LiveCtx = {
   co: string; mrr: number; users: number; cash: number; hype: number; morale: number;
   rival: string; staff: number; hq: boolean; money: (n: number) => string; cust: string; mentor: string; rng: () => number;
 };
-type Choice = { l: string; fx?: Record<string, number>; t: string; r?: { w: number; fx: Record<string, number>; t: string }[] };
+type Fx = Record<string, number | undefined>;
+type Choice = { l: string; fx?: Fx; t: string; r?: { w: number; fx: Fx; t: string }[] };
 export type LiveMsg = { kind: string; title: string; from: string; d: string; c: Choice[] };
 
 const big = (n: number, x: number) => Math.max(10000, Math.round((n * x) / 1000) * 1000);
