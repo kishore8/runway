@@ -30,6 +30,8 @@ const Action = z
     disc: z.number().int().min(0).max(50).optional(),
     budget: z.number().int().min(0).max(1e9).optional(),
     mix: z.array(z.number().int().min(0).max(100)).length(3).optional(),
+    // the daily founder case: one answer (0-2) per question
+    ans: z.array(z.number().int().min(0).max(2)).length(3).optional(),
   })
   .strict();
 

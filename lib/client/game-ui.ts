@@ -789,7 +789,7 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
   if(ph==='hq')sec2+=M1b('group','🏢','Group',0)+M1b('empire','🌍','Empire',0);
   sec2+=M1b('missions','🎯','Missions',cl)}
  const M1=(act,ic,label,attrs='')=>`<button role="menuitem" data-act="${act}" ${attrs}>${svgI(ic)}<span>${label}</span></button>`;
- if(ph==='garage'||ph==='hq')more+=M1('compete','🏆','Compete with friends');
+ if(ph==='garage'||ph==='hq'){more+=M1('compete','🏆','Compete with friends');more+=M1('caseOpen','🧠',"Today's founder case")}
  more+=sec2;
  if(ph==='garage'||ph==='hq')more+=M1('gloss','📖','Glossary of terms')+M1('badges','🏅',`Badges · ${(S.ach||[]).length}/${ACH.length}`);
  if(ME&&ph!=='intro')more+=M1('shop','💎',`Gems · ${ME.wallet.gems}`);
@@ -805,7 +805,7 @@ function shell(){if($('#shell')||!$('#app'))return;$('#app').innerHTML=`<div cla
  {const sd=$('#side');if(sd)sd.addEventListener('click',e=>{if(SIDEOFF&&innerWidth<=760&&S&&S.phase==='hq'){e.preventDefault();e.stopPropagation();A.sideTog()}},true)}}
 function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;const due=dueList();
  if(SLOT==='team'&&S.vote)return[TEAMINFO&&TEAMINFO.voted?`Waiting for your co-founders to vote: ${S.vote.label}`:`Vote: ${S.vote.byName} proposes to ${S.vote.label.charAt(0).toLowerCase()+S.vote.label.slice(1)}`,'vote'];
- {const m=E.monthsInfo(now());if(ph==='hq'&&m.on&&!m.ok)return[`Today's ${m.day} months are done. Numbers resume at ${backAt(m)}; building and hiring keep going`,'months']}
+ {const m=E.monthsInfo(now());if(ph==='hq'&&m.on&&!m.ok)return[`Next month at ${backAt(m)}. Meanwhile: today's founder case, inbox, Desk`,'wait']}
  if(ph==='garage'){if(S.card==='ai_wait'||S.mv)return null;if(S.out)return (S.gateAt||0)>now()?(due.length?['While you wait: '+due[0].name+' is due (tap to file it)','reg:'+due[0].id]:null):['Tap "Next month" below to keep going','scroll'];if(due.length)return['File it: '+due[0].name+' is due','reg:'+due[0].id];return["Make this month's decision below",'scroll']}
  const ready=S.b.filter(b=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2).length;
  {const wait=(S.inbox||[]).filter(m=>!m.res&&m.c&&m.c.length).sort((a,b)=>(a.exp||99)-(b.exp||99))[0];if(wait)return['Next: answer “'+String(wait.title).slice(0,60)+'” in your inbox','inbox']}
@@ -831,12 +831,32 @@ function climPill(){const c=E.climateInfo();if(!c||S.phase==='over')return '';co
 const backAt=m=>{try{return new Date(now()+m.inMs).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}catch(e){return 'tomorrow'}};
 function monthsPill(){const m=E.monthsInfo(now());if(!m.on||S.phase==='over')return '';const A=`data-act="monthsHelp" role="button" tabindex="0"`;
  if(m.free)return `<span class="pill" ${A} title="Tap: how game months work">🗓 ${m.freeLeft} starter month${m.freeLeft===1?'':'s'} left</span>`;
- return m.ok?`<span class="pill" ${A} title="Tap: how game months work">🗓 ${m.left} month${m.left===1?'':'s'} left today</span>`:`<span class="pill warn-pill" ${A} title="Tap: how game months work">🗓 Months done · back at ${esc(backAt(m))}</span>`}
+ return m.ok?`<span class="pill" ${A} title="Tap: how game months work">🗓 ${m.left} month${m.left===1?'':'s'} ready</span>`:`<span class="pill warn-pill" ${A} title="Tap: what to do while you wait">🗓 Next month at ${esc(backAt(m))}</span>`}
+/* The daily founder case: the same three questions for everyone today; pass it for a bonus month. */
+let CASEA=[];
+const caseOn=()=>S&&(S.phase==='garage'||S.phase==='hq');
+function caseHTML(){const c=E.caseInfo(S,now());
+ if(c.done){const ok=c.qs.map((q,i)=>c.answers&&c.answers[i]===q.c);return `<h2>Founder case #${c.no}: ${esc(c.title)}</h2><p class="muted">${esc(c.topic)} · ${c.score} of 3 right${c.streak>1?` · ${c.streak} days in a row 🔥`:''}</p>
+  ${c.qs.map((q,i)=>`<div class="case-q"><p><b>${ok[i]?'✅':'❌'} ${esc(q.q)}</b></p><p>${ok[i]?'':`You said: ${esc(q.a[c.answers?c.answers[i]:0])}<br>`}Best answer: <b>${esc(q.a[q.c])}</b></p><p class="muted">${esc(q.why)}</p></div>`).join('')}
+  <p class="muted">A new case comes tomorrow. ${c.score>=2?'You earned a bonus month today.':'Pass with 2 of 3 to earn a bonus month.'}</p><div class="row"><button class="btn" data-act="caseShare">Share my result</button><button class="btn alt" data-act="close">Close</button></div>`}
+ const i=CASEA.length;if(i>=3)return `<h2>Founder case #${c.no}</h2><p>Checking your answers…</p>`;const q=c.qs[i];
+ return `<h2>Founder case #${c.no}: ${esc(c.title)}</h2><p class="muted">${esc(c.topic)} · question ${i+1} of 3 · the same case for every founder today</p><p class="case-story">${esc(c.story)}</p><p><b>${esc(q.q)}</b></p><div class="choices">${q.a.map((t,k)=>`<button class="btn alt" data-act="caseAns" data-v="${k}">${esc(t)}</button>`).join('')}</div>`}
+async function caseShare(){const c=E.caseInfo(S,now());if(!c.done)return;const sq=c.qs.map((q,i)=>c.answers&&c.answers[i]===q.c?'🟩':'🟥').join(''),text=`Runway founder case #${c.no} (${c.topic}) ${sq}${c.streak>1?` 🔥${c.streak}`:''}\nCan you do better?`,url=location.origin+'/play';
+ try{if(navigator.share){await navigator.share({title:'Runway founder case',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(`${text}\n${url}`);toast('Result copied. Paste it in a chat.')}catch(e){toast(text)}}
+/* While months refill: the useful things that still work, so a player is never stuck staring at a stopped game. */
+function waitHTML(m){const c=caseOn()?E.caseInfo(S,now()):null;
+ return `<h2>Next month at ${esc(backAt(m))}</h2>${S.hook&&S.hook.t?`<p class="case-story">${esc(S.hook.t)}</p>`:''}<p>Your company waits for you: one new month arrives every ${m.everyH||3} hours, and up to ${m.max} save up. Meanwhile:</p>
+ <div class="cmp-list">${c&&!c.done?`<div class="cmp-row"><div><b>Today's founder case</b><br><span class="muted">${esc(c.topic)}: three quick questions. Pass for a bonus month.</span></div><button class="btn sm" data-act="caseOpen">Play</button></div>`:c?`<div class="cmp-row"><div><b>Founder case done</b><br><span class="muted">${c.score} of 3 right today. New case tomorrow.</span></div><button class="btn alt sm" data-act="caseOpen">Review</button></div>`:''}
+ ${SLOT!=='season'?`<div class="cmp-row"><div><b>Season run</b><br><span class="muted">A second company with its own months, racing everyone this season.</span></div><button class="btn alt sm" data-act="slotGo" data-v="season">Open</button></div>`:''}
+ ${SLOT!=='main'?`<div class="cmp-row"><div><b>Your own company</b><br><span class="muted">It has its own months.</span></div><button class="btn alt sm" data-act="slotGo" data-v="main">Open</button></div>`:''}
+ <div class="cmp-row"><div><b>Demo day and leagues</b><br><span class="muted">Back other founders' companies, see your league table.</span></div><button class="btn alt sm" data-act="compete">Compete</button></div>
+ <div class="cmp-row"><div><b>Inbox and Desk</b><br><span class="muted">Replies, filings and jobs don't need a new month. Building and hiring finish in real time.</span></div><button class="btn alt sm" data-act="close">OK</button></div></div>`}
 /* One clear explanation of the daily months, from the pill, the coach and the first time the day runs out. */
 function monthsHTML(){const m=E.monthsInfo(now());if(!m.on)return `<h2>Game months</h2><p>Play as many months as you like.</p><div class="row"><button class="btn" data-act="close">Got it</button></div>`;
- const now0=m.free?`You have <b>${m.freeLeft} starter month${m.freeLeft===1?'':'s'}</b> left, free of the daily count.`:m.ok?`You have <b>${m.left} month${m.left===1?'':'s'}</b> left to play today.`:`<b>Today's months are done.</b> ${m.day} more unlock at <b>${esc(backAt(m))}</b> (in <b class="gate-t" data-at="${now()+m.inMs}">${fmtLeft(m.inMs)}</b>).`;
+ const now0=m.free?`You have <b>${m.freeLeft} starter month${m.freeLeft===1?'':'s'}</b> left, free of the daily count.`:m.ok?`You have <b>${m.left} month${m.left===1?'':'s'}</b> ready to play${m.inMs?`; the next arrives at ${esc(backAt(m))}`:''}.`:`<b>Your months are used up for now.</b> The next one arrives at <b>${esc(backAt(m))}</b> (in <b class="gate-t" data-at="${now()+m.inMs}">${fmtLeft(m.inMs)}</b>).`;
  return `<h2>How game months work</h2><p>${now0}</p>
- <ul><li>Your first ${m.freeMi||5} months are free to play straight through.</li><li>After that, <b>${m.day} game months unlock every day</b>, at midnight India time (${esc(backAt({inMs:m.inMs}))} for you).</li><li>Days you skip are saved, up to ${m.max} months, so you never lose them.</li><li>Cash, revenue and customers change <b>only when a month passes</b>. When the day's months are done, the numbers wait for you.</li></ul>
+ <ul><li>Your first ${m.freeMi||5} months are free to play straight through.</li><li>After that you have a bank of up to <b>${m.max} months</b>. <b>One new month arrives every ${m.everyH||3} hours</b>, about ${m.day} a day if you drop in a few times.</li><li>Today's <b>founder case</b> (three quick questions) earns a bonus month.</li><li>Cash, revenue and customers change <b>only when a month passes</b>. When the day's months are done, the numbers wait for you.</li></ul>
  <p><b>What keeps going in the meantime:</b> buildings under construction, new hires serving their notice, filings and investor due diligence all finish in real time. You can also answer your inbox, do the Desk jobs, hire, build and set prices for next month.</p>
  <p class="muted">Why: real companies don't move a year in an evening. A few months a day gives you time to think about each decision, like a founder would.</p>
  <div class="row"><button class="btn" data-act="close">Got it</button></div>`}
@@ -848,7 +868,7 @@ function waitDoHTML(){const o=E.opsInfo(),u=inboxUnread(),items=[];{const ad=E.a
  if(DLM&&DLM.dilemma&&DLM.mine==null)items.push(['dlmGo','🤔 Today\'s founder dilemma']);if(S.phase==='hq')items.push(['fin','📈 Run the forecast and plan next month']);
  items.push(['team','🧑‍💼 Line up your next hires']);items.push(['leagues','🏆 Check your league']);items.push(['playbook','📘 Founder\'s Playbook']);
  return `<div class="wait-do"><b>While you wait</b>${items.slice(0,5).map(([a,t])=>`<button class="btn alt sm" data-act="${a}">${t}</button>`).join('')}</div>`}
-function dayDoneHTML(m){return `<div class="gate day-done"><div><span class="muted">That's today's months done. More unlock in</span><b class="gate-t" data-at="${now()+m.inMs}">${fmtLeft(m.inMs)}</b></div>${adsOn()&&m.ad&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad for one more month</button>`:''}</div>
+function dayDoneHTML(m){return `<div class="gate day-done"><div><span class="muted">Next month arrives in</span><b class="gate-t" data-at="${now()+m.inMs}">${fmtLeft(m.inMs)}</b></div><button class="btn" data-act="monthsHelp">What can I do meanwhile?</button>${adsOn()&&m.ad&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad for one more month</button>`:''}</div>
 ${waitDoHTML()}
  <p class="muted gate-note">Real companies don't move a year in an evening. ${m.day} new months unlock every day, and days you miss are saved (up to ${m.max} months). Meanwhile, check your Finances or the Playbook.</p>
  <div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button><button class="btn alt sm" data-act="playbook">Founder's Playbook</button></div>`}
@@ -1346,7 +1366,7 @@ let SIDEOFF=(()=>{try{/* phones always start with the city in view; the panel is
 /* Requests, timers and fetches can finish after the player has left the game page (for example, tapped
    the logo to go home). Drawing then would crash on missing elements, so only draw while mounted. */
 let MOUNTED=false;
-function render(){if(!S||!MOUNTED||!$('#app'))return;E.bindView(S);guestNudge();renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph+(SIDEOFF?' side-off':'');{/* the first time a player runs out of months, explain it once instead of leaving them wondering */const md=E.monthsInfo(now());if(md.on&&!md.ok&&(ph==='hq'||ph==='garage')&&!LM&&!(S.pending)){let seen='1';try{seen=localStorage.getItem('runway-months-seen')||''}catch(e){}if(!seen){try{localStorage.setItem('runway-months-seen','1')}catch(e){}LM={k:'months'};setTimeout(renderModal,0)}}}{const pk=$('#peek');if(pk){const on=SIDEOFF&&ph==='hq'&&innerWidth<=760;pk.hidden=!on;if(on){const h=peekHTML();if(pk.innerHTML!==h)pk.innerHTML=h}}}requestAnimationFrame(layoutStage);document.body.classList.toggle('stage',ph==='hq'||ph==='garage'||ph==='intro');document.body.classList.toggle('intro',ph==='intro');{const t=$('#sidetog');if(t)t.textContent=SIDEOFF?'📋 Company':'✕';}setHTML($('#ticker'),tickerHTML());
+function render(){if(!S||!MOUNTED||!$('#app'))return;E.bindView(S);guestNudge();renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph+(SIDEOFF?' side-off':'');{/* the first time a player runs out of months, explain it once instead of leaving them wondering */const md=E.monthsInfo(now());if(md.on&&!md.ok&&(ph==='hq'||ph==='garage')&&!LM&&!(S.pending)){let seen='1';try{seen=localStorage.getItem('runway-months-seen')||''}catch(e){}if(!seen){try{localStorage.setItem('runway-months-seen','1')}catch(e){}LM={k:'wait'};setTimeout(renderModal,0)}}}{const pk=$('#peek');if(pk){const on=SIDEOFF&&ph==='hq'&&innerWidth<=760;pk.hidden=!on;if(on){const h=peekHTML();if(pk.innerHTML!==h)pk.innerHTML=h}}}requestAnimationFrame(layoutStage);document.body.classList.toggle('stage',ph==='hq'||ph==='garage'||ph==='intro');document.body.classList.toggle('intro',ph==='intro');{const t=$('#sidetog');if(t)t.textContent=SIDEOFF?'📋 Company':'✕';}setHTML($('#ticker'),tickerHTML());
  if(W.on){try{sync3D()}catch(e){console.warn(e)}}else setHTML($('#hud2'),'<p class="no3d-msg">3D needs WebGL, which this browser does not offer. You can still play with the buttons and lists.</p>');
  setHTML($('#hud'),hudHTML());const st=nextStep(),cb=$('#coach');if(st){cb.hidden=false;if(cb.textContent!==st[0])cb.textContent=st[0];cb.dataset.v=st[1]}else cb.hidden=true;
  if(ph==='intro'){setHTML($('#sh'),'');setHTML($('#hud2'),'');setHTML($('#below'),introHTML());setHTML($('#side'),'');
@@ -1558,10 +1578,12 @@ function glossHTML(k){const g=k&&termByKey(k);
    Outcomes that need a next step (a term sheet, a city) still open as a panel. */
 let NOTE=null,NOTED=null,noteT=0;
 function noteShow(P){NOTE={r:P.r,learn:P.learn};const n=$('#note');if(!n)return;const t=String(P.r.t||'');n.innerHTML=`${P.r.luck?`<b>${esc(P.r.luck)}</b> `:''}${esc(t.slice(0,140))}${t.length>140?'…':''}<span class="muted">${P.learn?'Tap for the lesson':'Tap for details'}</span>`;n.classList.add('on');clearTimeout(noteT);noteT=setTimeout(()=>n.classList.remove('on'),7000)}
-function renderModal(){{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){NOTED=P;noteShow(P);send({type:'dismiss'});return}
+function renderModal(){setTimeout(()=>{try{document.body.classList.toggle('sheet-open',!!($('#sheet')&&$('#sheet').innerHTML.trim()&&!$('#sheet').hidden&&getComputedStyle($('#sheet')).display!=='none'))}catch(e){}},0);{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){NOTED=P;noteShow(P);send({type:'dismiss'});return}
  /* the daily stand-up is good news, not a decision: a notice, not a popup */if(!LM&&P&&P.k==='daily'&&NOTED!==P){NOTED=P;noteShow({r:{luck:'Daily stand-up.',t:`Day ${P.n} streak: morale +${P.mo||5}, hype +${P.hy||5}. Come back tomorrow to keep it going.`}});send({type:'dismiss'});return}}const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!md||!sh||!MOUNTED)return;if(!M){md.classList.remove('on');sh._h='';return}md.classList.add('on');let h='';
  if(M.k==='gloss')h=glossHTML(M.t);
  else if(M.k==='months')h=monthsHTML();
+ else if(M.k==='wait'){const m=E.monthsInfo(now());h=m.on&&!m.ok?waitHTML(m):monthsHTML()}
+ else if(M.k==='case')h=caseHTML();
  else if(M.k==='team')h=teamModalHTML();
  else if(M.k==='offer')h=offerHTML(M);
  else if(M.k==='vote'){const v=S.vote;h=!v?`<h2>No open vote</h2><p>The founders have decided.</p><div class="row"><button class="btn" data-act="close">OK</button></div>`:`<h2>Founders' vote</h2><p><b>${esc(v.byName)}</b> proposes: <b>${esc(v.label)}</b>.</p><p class="muted">${(v.yes||[]).length} agree, ${(v.no||[]).length} disagree so far. A majority decides; if the founders are split, the CEO has the final say.</p>${TEAMINFO&&TEAMINFO.voted?'<p>You have voted. Waiting for the others.</p><div class="row"><button class="btn alt" data-act="close">Close</button></div>':`<div class="row"><button class="btn alt" data-act="teamVote" data-v="1">Agree</button><button class="btn alt" data-act="teamVote" data-v="0">Disagree</button></div>`}`}
@@ -1685,7 +1707,7 @@ function celebrate(e){let el=$('#celeb');if(!el){el=document.createElement('div'
 function play(evs){(evs||[]).forEach(e=>{
  if(e.t==='toast')toast(e.m);else if(e.t==='snd')snd(e.k);else if(e.t==='confetti'){if(!e.c||e.c===vcity())confetti(e.x,e.z,e.n)}else if(e.t==='raid'){if(!e.c||e.c===vcity())raidFx(e.ok,e.name)}
  else if(e.t==='goal')toast(e.m);else if(e.t==='cameo'){}/* character pop-ups at the bottom of the screen were retired: people speak through events and the inbox */else if(e.t==='celebrate'){celebrate(e);snd('win')}else if(e.t==='badge'){toast(`Badge unlocked: ${e.n}`);snd('win');confetti(0,0,60)}else if(e.t==='chapter'){}
- else if(e.t==='vote'&&e.wait){if(TEAMINFO)TEAMINFO.voted=true}else if(e.t==='away')toast(`While you were away: ${e.text||((e.cash>=0?'+':'')+money(e.cash))}`);else if(e.t==='ended'){snd(e.kind==='ipo'||e.kind==='acq'?'win':'bad');if(e.kind==='ipo'||e.kind==='acq')confetti(0,0,200)}})}
+ else if(e.t==='vote'&&e.wait){if(TEAMINFO)TEAMINFO.voted=true}else if(e.t==='case'){toast(e.pass?`${e.score} of 3 right: a bonus month is ready!`:`${e.score} of 3 right. See the answers; a new case comes tomorrow.`);if(LM&&LM.k==='case')renderModal()}else if(e.t==='away')toast(`While you were away: ${e.text||((e.cash>=0?'+':'')+money(e.cash))}`);else if(e.t==='ended'){snd(e.kind==='ipo'||e.kind==='acq'?'win':'bad');if(e.kind==='ipo'||e.kind==='acq')confetti(0,0,200)}})}
 /* Which company the player is playing: their own ('main'), this season's run ('season') or one run with friends ('team'). */
 let SLOT=(()=>{try{const v=localStorage.getItem('runway-slot');return v==='season'||v==='team'?v:'main'}catch(e){return 'main'}})();
 let SRUN=null,TEAM=null,TEAMINFO=null,TMCODE='',TMLEAVE=0,OFFERS=null,DEMO=null,OFFACC='',CMPTAB=SLOT==='season'?'season':SLOT==='team'?'team':'friends';
@@ -1786,11 +1808,14 @@ const A={
  scene:v=>send({type:'scene',i:+v}),
  move:()=>myMove('mv'),emove:()=>myMove('emv'),speed:v=>send({type:'speed',v:+v}),
  badges:()=>{LM={k:'badges'};renderModal()},fin:()=>{LM={k:'fin'};renderModal()},cityinfo:()=>{LM={k:'cityp'};renderModal()},
- monthsHelp:()=>{LM={k:'months'};renderModal()},
+ monthsHelp:()=>{const m=E.monthsInfo(now());LM={k:m.on&&!m.ok?'wait':'months'};renderModal()},
+ caseOpen:()=>{CASEA=[];LM={k:'case'};renderModal()},
+ caseAns:async v=>{if(!LM||LM.k!=='case')return;CASEA.push(+v);if(CASEA.length<3){renderModal();return}renderModal();const ans=CASEA.slice(0,3);send({type:'fcase',ans})},
+ caseShare:()=>caseShare(),
  sideTog:()=>{SIDEOFF=!SIDEOFF;try{localStorage.setItem('pinkslip-side',SIDEOFF?'off':'on')}catch(e){}render()},
  mute:()=>{SND.on=!SND.on;try{localStorage.setItem('pinkslip-sound',SND.on?'on':'off')}catch(e){}renderBar();if(SND.on)snd('ok')},
  aitoggle:()=>send({type:'ai',on:!S.aiOn}),
- coach:v=>{v=v||$('#coach').dataset.v;if(!v)return;if(v==='vote'){LM={k:'vote'};renderModal();return}if(v==='months'){LM={k:'months'};renderModal();return}if(v.startsWith('adv:')){LM={k:'depts'};renderModal();return}if(v==='inbox'){A.inbox&&A.inbox();return}if(v==='depts'){LM={k:'depts'};renderModal();return}if(v==='scroll'){const b=$('#below');if(b){b.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});/* #below scrolls on its own on phones: bring its main button into view too */const n=b.querySelector('[data-act=next],[data-act=choose],[data-act=pitch]');if(n)n.scrollIntoView({behavior:RM?'auto':'smooth',block:'nearest'})}return}
+ coach:v=>{v=v||$('#coach').dataset.v;if(!v)return;if(v==='vote'){LM={k:'vote'};renderModal();return}if(v==='wait'){LM={k:'wait'};renderModal();return}if(v==='months'){LM={k:'months'};renderModal();return}if(v.startsWith('adv:')){LM={k:'depts'};renderModal();return}if(v==='inbox'){A.inbox&&A.inbox();return}if(v==='depts'){LM={k:'depts'};renderModal();return}if(v==='scroll'){const b=$('#below');if(b){b.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});/* #below scrolls on its own on phones: bring its main button into view too */const n=b.querySelector('[data-act=next],[data-act=choose],[data-act=pitch]');if(n)n.scrollIntoView({behavior:RM?'auto':'smooth',block:'nearest'})}return}
   if(v.startsWith('reg:'))return A.reg(v.slice(4));if(v==='build'){const i=Array.from({length:PLOT},(_,k)=>vci()*PLOT+k).find(k=>plotOpen(k)&&!S.b.some(b=>b.i===k));if(i!=null){LM={k:'build',i};renderModal()}return}
   if(v==='hqup'){const h=S.b.find(b=>b.t==='hq'&&b.i<PLOT);if(h){LM={k:'bld',i:h.i};renderModal()}return}if(A[v])A[v]()},
  askReset:()=>{LM={k:'reset'};renderModal()},

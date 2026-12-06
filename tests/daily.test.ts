@@ -39,31 +39,39 @@ function playOn(s: any, now: number, max = 40) {
   return { s, n, blocked: false };
 }
 
-test('day one: the first six months are free, then three more, then the day is over', () => {
+const H = 36e5;
+
+test('a new game: five starter months, then a full bank of ten, then a wait of at most three hours', () => {
   const { s, blocked } = playOn(start(), T0 + 1000);
   if (s.phase !== 'garage') return; // reached campus early; the campus test covers that path
-  assert.ok(blocked, 'stops for the day');
-  assert.equal(s.mi, 5 + 5, 'months 1→6 are free, then 5 a day');
+  assert.ok(blocked, 'stops when the bank is empty');
+  assert.equal(s.mi, 5 + 10, 'months 1→6 are free, then the bank of 10');
   E.bindView(s);
   const info = E.monthsInfo(T0 + 1000);
   assert.equal(info.on, true);
   assert.equal(info.ok, false);
   assert.equal(info.left, 0);
-  assert.ok(info.inMs > 0 && info.inMs <= DAY);
+  assert.ok(info.inMs > 0 && info.inMs <= 3 * H, 'the next month is never more than three hours away');
 });
 
-test('the next day unlocks three more months, and unused days save up to 21', () => {
+test('months come back one every three hours, and the bank holds ten', () => {
   let { s } = playOn(start(), T0 + 1000);
   if (s.phase !== 'garage') return;
   const mi0 = s.mi;
-  const next = playOn(s, T0 + DAY + 1000);
-  if (next.s.phase !== 'garage') return;
-  assert.ok(next.blocked);
-  assert.equal(next.s.mi, mi0 + 5);
-  // ten days away: 30 months earned, capped at 21
-  s = E.act(next.s, { type: 'next' }, T0 + 11 * DAY).state;
+  const later = playOn(s, T0 + 6 * H + 2000);
+  if (later.s.phase !== 'garage') return;
+  assert.ok(later.blocked);
+  assert.equal(later.s.mi, mi0 + 2, 'six hours later: two months');
+  E.bindView(later.s);
+  assert.equal(E.monthsInfo(T0 + 6 * H + 2000 + 5 * DAY).left, 10, 'five days away: a full bank, no more');
+});
+
+test('a daily founder case can add bonus months', () => {
+  let { s } = playOn(start(), T0 + 1000);
+  if (s.phase !== 'garage') return;
+  s = E.grantMonths(s, 1, 'Bonus month', T0 + 2000).state;
   E.bindView(s);
-  assert.ok(E.monthsInfo(T0 + 11 * DAY).left <= 35);
+  assert.equal(E.monthsInfo(T0 + 2000).left, 1);
 });
 
 test('games without daily months (old saves, simulations) are unlimited', () => {
@@ -77,17 +85,17 @@ test('on campus the clock stops at the end of the month when the day is used up'
   for (let k = 0; k < 6 && s.pending; k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, T0).state;
   s.cash = 5e8;
   s.mi = 10; s.miU = 10; s.clock = 0;
-  s.al = { b: 0, d: Math.floor((T0 + 19800000) / DAY) };
+  s.al = { b: 0, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
   const mi0 = s.mi;
   // 10 minutes of real time would normally be 5 game months
   let t = T0;
   for (let i = 0; i < 20; i++) { t += 30_000; s = E.advance(s, t).state; }
   assert.equal(s.mi, mi0, 'no new month without allowance');
   assert.ok(s.clock < 120 && s.clock > 100, 'clock waits just before the month ends');
-  // next day: three months, then it stops again
-  t = T0 + DAY;
+  // three hours later one month comes back, then it stops again
+  t = T0 + 3 * 36e5 + 1000;
   for (let i = 0; i < 40; i++) { t += 30_000; s = E.advance(s, t).state; }
-  assert.equal(s.mi, mi0 + 5);
+  assert.equal(s.mi, mi0 + 1);
   assert.equal(s.al.b, 0);
 });
 
@@ -96,7 +104,7 @@ test('with the day used up, building and hiring still finish in real time (nothi
   for (let k = 0; k < 6 && s.pending; k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, T0).state;
   s.cash = 5e8;
   s.mi = 10; s.miU = 10; s.clock = 110;
-  s.al = { b: 0, d: Math.floor((T0 + 19800000) / DAY) };
+  s.al = { b: 0, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
   s.pend = [{ r: 'eng', at: 300, len: 190 }];
   const mi0 = s.mi, eng0 = (s.staff || {}).eng || 0;
   let t = T0;

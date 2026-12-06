@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../lib/engine/core.ts';
+import { CASES } from '../lib/engine/cases.ts';
+
+const T0 = Date.UTC(2026, 11, 6, 4, 30);
+const DAY = 864e5;
+
+test('every founder case is well formed: three questions, three options, a valid answer and a reason', () => {
+  const ids = new Set();
+  for (const c of CASES) {
+    assert.ok(!ids.has(c.id), 'unique id ' + c.id); ids.add(c.id);
+    assert.ok(c.story.length > 60 && c.title && c.topic);
+    assert.equal(c.qs.length, 3);
+    for (const q of c.qs) { assert.equal(q.a.length, 3); assert.ok([0, 1, 2].includes(q.c)); assert.ok(q.why.length > 20, c.id); }
+  }
+  assert.ok(CASES.length >= 14);
+});
+
+test('the founder case: same for everyone today, once a day, a bonus month for 2 of 3, a forgiving streak', () => {
+  let s: any = E.newGame({ name: 'A', co: 'X', country: 'in', city: 'Pune', sector: 'saas', year: 2026, seed: 3, now: T0, daily: true } as any).state;
+  const other: any = E.newGame({ name: 'B', co: 'Y', country: 'us', city: 'Austin', sector: 'saas', year: 2026, seed: 9, now: T0, daily: true } as any).state;
+  const c = E.caseInfo(s, T0);
+  assert.equal(E.caseInfo(other, T0).id, c.id, 'everyone gets the same case on the same day');
+  assert.equal((c.qs[0] as any).c, undefined, 'answers stay hidden until you have played');
+  const right = CASES.find((x) => x.id === c.id)!.qs.map((q) => q.c);
+  s.al.b = 0;
+  let r = E.act(s, { type: 'fcase', ans: right }, T0 + 1000);
+  assert.equal(r.error, undefined);
+  assert.equal(r.state.al.b, 1, 'a bonus month');
+  assert.equal(E.act(r.state, { type: 'fcase', ans: right }, T0 + 2000).error?.startsWith('You have done'), true, 'once a day');
+  const done = E.caseInfo(r.state, T0 + 2000);
+  assert.equal(done.score, 3);
+  assert.equal(typeof (done.qs[0] as any).c, 'number', 'answers shown after playing');
+  // tomorrow +1, skip one day: still a streak (one miss a week is forgiven), skip again that week: reset
+  r = E.act(r.state, { type: 'fcase', ans: [0, 0, 0] }, T0 + DAY);
+  assert.equal(r.state.fc.streak, 2);
+  r = E.act(r.state, { type: 'fcase', ans: [0, 0, 0] }, T0 + 3 * DAY);
+  assert.equal(r.state.fc.streak, 3);
+});
+
+const clear = (s: any, t: number) => {
+  for (let k = 0; k < 4 && s.pending; k++) s = E.act(s, s.pending.k === 'event' ? { type: 'ev', i: 0 } : s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, t).state;
+  return s;
+};
+
+test('when the months run out the brain sets up next month, and it comes true', () => {
+  let s: any = E.newGame({ name: 'T', co: 'T', city: 'Bengaluru', sector: 'saas', year: 2026, seed: 5, now: T0, demo: true } as any).state;
+  for (let k = 0; k < 6 && s.pending; k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, T0).state;
+  s.cash = 5e8; s.mi = 10; s.miU = 10; s.clock = 0;
+  s.al = { b: 1, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
+  let t = T0;
+  for (let i = 0; i < 12 && !s.hook; i++) { t += 30_000; s = E.advance(s, t).state; s = clear(s, t); }
+  assert.ok(s.hook && /^Coming up/.test(s.hook.t), 'a teaser for next month');
+  const kind = s.hook.kind;
+  t += 3 * 36e5 + 1000; // a month comes back
+  for (let i = 0; i < 12 && s.hook; i++) { t += 30_000; s = E.advance(s, t).state; s = clear(s, t); }
+  assert.ok(!s.hook, 'the teaser was used');
+  assert.equal(s.br.last, kind, 'next month follows through on it');
+});

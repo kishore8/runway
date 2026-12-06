@@ -11,6 +11,7 @@ import { G_MORE, H_MORE } from './scenarios.ts';
 import { CRISES } from './crises.ts';
 import { pressStep } from './press.ts';
 import { reportCard } from './report.ts';
+import { caseOfDay, caseDayNumber } from './cases.ts';
 import { accountsStep, accountApply, launchInfo as launchInfo0, launchStart, launchStep } from './accounts.ts';
 import { LINEUP } from './countries/sectors.ts';
 import { TWISTS, pickTwists, twistArcs } from './twists.ts';
@@ -512,11 +513,37 @@ const PACE=()=>S.pace||1;
 /* Daily months: the first 6 months are free (get hooked first), then 3 game months unlock per real
    day (India time), saved up to 21 so a missed day doesn't hurt but nobody finishes in one night.
    Games without S.al (older saves, tests, simulations) are unlimited. */
-const AL={freeMi:5,day:5,max:35};
+/* Months refill through the day: one every three hours, saved up to ten. Nobody waits a whole day, and a
+   player who drops in morning, lunch and evening gets about eight. (Was five at midnight, saved up to 35.)
+   day: months per day, for the explainer. Old saves keep what they had banked. */
+const AL={freeMi:5,every:3*3600e3,max:10,day:8};
 const alDay=now=>Math.floor(((now||0)+19800000)/864e5);
-function alRefill(now){const a=S.al;if(!a||!now)return;const d=alDay(now);if(d>a.d){a.b=Math.min(AL.max,a.b+AL.day*(d-a.d));a.d=d}}
+function alRefill(now){const a=S.al;if(!a||!now)return;a.d=alDay(now);if(a.t==null){a.t=now;return}
+ if(a.b>=AL.max){a.t=now;return}const n=Math.floor((now-a.t)/AL.every);if(n>0){a.b=Math.min(AL.max,a.b+n);a.t=a.b>=AL.max?now:a.t+n*AL.every}}
+/** The daily founder case (lib/engine/cases.ts): the same short case for everyone each day. Two or three right
+ *  answers earn a bonus month (or a little buzz in games without daily months). One go per day; a streak counts
+ *  days in a row, and one missed day a week is forgiven. */
+export function caseInfo(state:GameState,now:number){const d=alDay(now),c=caseOfDay(d),f=(state&&state.fc)||{},done=f.d===d;
+ /* the right answers and reasons only once the player has answered */
+ return{day:d,no:caseDayNumber(d),id:c.id,title:c.title,topic:c.topic,story:c.story,qs:c.qs.map(q=>({q:q.q,a:q.a,...(done?{c:q.c,why:q.why}:{})})),done,score:done?f.s:null,answers:done?f.ans||null:null,streak:f.streak||0}}
+export function caseAnswer(state:GameState,answers:number[],now:number){bind(clone(state));const e=caseRun(answers,now);return{...finish(now),error:e||undefined}}
+function caseRun(answers,now){const d=alDay(now),c=caseOfDay(d),f=S.fc||(S.fc={});
+ if(f.d===d)return 'You have done today\'s case. A new one comes tomorrow.';
+ const ans=c.qs.map((q,i)=>Math.max(0,Math.min(2,Math.floor(+(answers||[])[i])||0))),score=ans.filter((a,i)=>a===c.qs[i].c).length;
+ const wk=Math.floor((d+3)/7);f.streak=f.d===d-1?(f.streak||0)+1:f.d===d-2&&f.frz!==wk?((f.frz=wk),(f.streak||0)+1):1;f.d=d;f.s=score;f.ans=ans;
+ const pass=score>=2;if(pass){if(S.al){alRefill(now);S.al.b+=1}else S.hype=clamp(S.hype+3)}
+ log(`Founder case: ${c.title}. ${score} of 3 right.${pass?(S.al?' A bonus month unlocked.':' Buzz +3.'):' Read the answers and try again tomorrow.'}`,pass?'good':'');
+ emit({t:'case',score,pass,streak:f.streak,correct:c.qs.map(q=>q.c),why:c.qs.map(q=>q.why)})}
+/** Bonus months for doing something useful between months (the daily founder case). They may go past the bank's limit. */
+export function grantMonths(state:GameState,n:number,why:string,now:number){bind(clone(state));if(S.al){alRefill(now);S.al.b+=Math.max(0,Math.min(3,Math.floor(n)||0));log(why,'good');emit({t:'months',n})}return finish(now)}
 const alOk=()=>!S.al||(S.mi||0)<AL.freeMi||S.al.b>=1;
-function alUse(){if(S.al&&(S.mi||0)>AL.freeMi)S.al.b=Math.max(0,S.al.b-1)}
+function alUse(){if(S.al&&(S.mi||0)>AL.freeMi){S.al.b=Math.max(0,S.al.b-1);if(S.al.b<1)plantHook()}}
+/* When the months run out, the brain sets up next month: something real is coming (a strength paying off or a
+   pressure about to bite), so the player has a reason to come back, and it does happen when they do. */
+const HOOK_T={money:'money gets tight: a supplier or a payment may not wait',support:'unhappy customers are close to boiling over',outage:'your servers are near their limit',security:'your security gaps are a target',reg:'an official notice is likely',rival:'your rival is getting ready to move',people:'someone on the team is close to quitting',media:'the press is starting to notice you'};
+function plantHook(){if(!S.clim||S.hook||!['garage','hq'].includes(S.phase))return;const r=brainRead(),top=r.pressures[0],best=r.strengths[0];
+ const kind=top&&top.score>=.35?'threat':best?'opportunity':top?'threat':null;if(!kind)return;const x=kind==='threat'?top:best;
+ S.hook={kind,at:(S.mi||0)+1,t:kind==='threat'?`Coming up: ${HOOK_T[x.ev]||'trouble is brewing'} (${x.why}).`:`Coming up: good news may come your way, because ${x.why}.`}}
 const upTime=l=>Math.round((4+l*l*5)*(PACE()>1?1+(PACE()-1)*l/2:1));
 const gateMs=()=>PACE()>1?(S.month<=3?30:S.month<=12?90:180)*1000*PACE()/4:0;
 const maxL=(t,c)=>{const br=c!=null&&c!==S.city;return t==='hq'?(br?hqL():6):Math.min(7,cityL(c)+1)};
@@ -764,7 +791,7 @@ function waitShrink(sec){if(!(sec>0)||S.phase!=='hq')return;(S.b||[]).forEach(b=
 function tick(dt,mode){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')return;if(!alOk()){const nb=((S.mi||0)-(S.miU||0)+1)*120;if(S.clock+dt>=nb){const ok=Math.max(0,nb-S.clock-.001);waitShrink(dt-ok);dt=ok}}S.clock+=dt;divTick(dt);
  if(M&&M.k==='event'&&M.dl){if(mode==='offline')M.dl+=dt;else if(mode==='live'&&S.clock>=M.dl)evTimeout()}
  S.b.forEach(b=>{if(b.up&&S.clock>=b.up){b.up=0;b.lvl++;if(b.lvl===1)firstMoment('b',b.t,offline);log(`${bname(b.t)} is now level ${b.lvl}.`,'good');if(!offline){toast(`${bname(b.t)} reached level ${b.lvl}`);snd('build');const[x,z]=tilePos(b.i);confetti(x,z,30,cityOf(b.i))}}});
- {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;alUse();S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();endlessMonth();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops);rivalStep();climStep();moraleStep();if(S.phase==='over')return;if(S.insolv&&S.phase==='hq'&&!offline){S.insolv=0;end('broke');return}}}
+ {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;alUse();/* the teaser planted when the months ran out happens early in this month */if(S.hook&&S.mi>=S.hook.at)S.nextEvent=Math.min(S.nextEvent==null?Infinity:S.nextEvent,S.clock+20);S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();endlessMonth();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops);rivalStep();climStep();moraleStep();if(S.phase==='over')return;if(S.insolv&&S.phase==='hq'&&!offline){S.insolv=0;end('broke');return}}}
  S.pend=S.pend.filter(p=>{if(S.clock<p.at)return true;S.staff[p.r]=st(p.r)+1;personJoin(p.r);log(`Your new ${rn(p.r).toLowerCase()} finished their notice period and joined.`,'good');firstMoment('r',p.r,offline);if(!offline)toast(`New ${rn(p.r).toLowerCase()} has joined`);return false});
  const m=mrr(),pr=payroll(),op=opsCost();S.cash+=ACC(m/120*dt,pr/120*dt,op/120*dt);S.peak=Math.max(S.peak,m);{const c=S.fin.cur;c.rev+=m/120*dt;c.sal+=pr/120*dt;c.ops+=op/120*dt;c.mk=(c.mk||0)+lev().budget/120*dt}
  if(S.cash<0){ledInit().acc.un+=-S.cash;S.ap=(S.ap||0)-S.cash;S.cash=0;S.morale=clamp(S.morale-.5*dt);if(!offline&&rng()<dt/20)toast('Salaries are late: morale is dropping')}
@@ -822,6 +849,8 @@ function brainRead(){const hq=S.phase==='hq',T=f=>{try{return f()}catch(e){retur
  P.sort((a,b)=>b.score-a.score);G.sort((a,b)=>b.score-a.score);return{pressures:P,strengths:G,runway:rw,growth:g}}
 /** Decide what kind of month is next, and keep the story's rhythm. */
 function brainBeat(){if(!S.clim)return null;const br=S.br||(S.br={tension:30,last:'',streak:0,at:-1});if(br.at===(S.mi||0))return br.beat;br.at=S.mi||0;
+ /* the teaser from when the months ran out comes true now */
+ if(S.hook&&(S.mi||0)>=S.hook.at){const r0=brainRead(),k=S.hook.kind;S.hook=null;br.beat=k;br.last=k;br.streak=1;br.top=r0.pressures[0]||null;br.best=r0.strengths[0]||null;if(br.top||br.best)return k}
  const r=brainRead(),top=r.pressures[0],best=r.strengths[0];br.tension=Math.max(0,Math.min(100,br.tension+(top?6+top.score*6:4)));
  let beat='normal';
  if(br.last==='threat'&&br.streak>=2)beat=best?'opportunity':'breather';
@@ -848,8 +877,14 @@ function brainWhy(e){const br=S.br;if(!br||!br.beat)return '';let ti=e.title;if(
 export function brainInfo(){if(!S||!S.clim||!['garage','hq'].includes(S.phase))return null;const r=brainRead(),br=S.br||{};
  const next={money:'money trouble: suppliers chasing payment, payroll scares',support:'complaints, refunds and customers leaving',outage:'outages when traffic peaks',security:'a data breach',reg:'notices and fines',rival:'a rival attacking your customers',people:'resignations',media:'press and influencer interest'};
  return{tension:Math.round(br.tension??30),beat:br.beat||'normal',pressures:r.pressures.slice(0,3).map(x=>({k:x.k,why:x.why,score:Math.round(x.score*100),next:next[x.ev]||''})),strengths:r.strengths.slice(0,2).map(x=>({k:x.k,why:x.why}))}}
+/* The director adjusts the pace to the company AND the founder playing it (dynamic difficulty):
+   a first-time founder gets help a little sooner and no extra pressure in their first year; a founder who has
+   already sold or listed a company is pushed sooner; a run of bad months in a row eases off. */
 function director(){if(!S.clim)return '';const rw=runwayM(),h=S.hist||[],g=h.length>2&&h[h.length-3]>0?h[h.length-1]/h[h.length-3]-1:0;
- const mode=rw<4||S.cash<0?'relief':(rw>=24||!(netBurn()>0))&&g>-.02&&S.morale>55?'pressure':'';S.dir=mode;return mode}
+ const pl=S.pl||{runs:0,best:null},rookie=(pl.runs||0)<1,vet=(pl.runs||0)>=3&&['ipo','acq'].includes(pl.best||''),mi=S.mi||0;
+ const bad=(S.trail||[]).slice(-3),slump=bad.length===3&&bad.every(t=>(t.dc||0)<0&&(t.du||0)<=0);
+ const reliefAt=rookie?6:4,pressAt=vet?12:24;
+ const mode=rw<reliefAt||S.cash<0||(slump&&rw<9)?'relief':(rw>=pressAt||!(netBurn()>0))&&g>-.02&&S.morale>55&&!(rookie&&mi<12)?'pressure':'';S.dir=mode;return mode}
 /* Which campus event comes next depends on the company: outages when you are near capacity with few
    engineers, breaches when security was skipped, complaints when support is thin, press when buzz is
    high, rival attacks when the rival is strong, inspectors when filings or licences are missing,
@@ -2311,6 +2346,7 @@ const ACTIONS={
  surprise:a=>{if(S.phase!=='hq')return 'not now';return takeSurprise()},
  collect:a=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null)return 'bad building';return collect(i)},
  collectAll:()=>{if(S.phase!=='hq')return 'not now';collectAll()},
+ fcase:a=>caseRun(Array.isArray(a.ans)?a.ans:[],ACT_NOW),
  ev:a=>{if(!M||M.k!=='event')return 'no event';const i=int(a.i,0,4);if(i==null||!M.e.c[i])return 'bad choice';return evChoose(i)},
  attackMenu:()=>'not now',attackMenu0:()=>{if(S.phase!=='hq'||S.clock<S.cd||M)return 'not now';const base=rivalP();M={k:'attack',rv:[.6,1,1.5].map(f=>{const p=Math.round(base*f*(.85+rng()*.3));return{n:RIV(),p,cost:Math.round(p*7200)}})}},
  attack:a=>{if(!M||M.k!=='attack')return 'not now';const k=int(a.k,0,2);if(k==null)return 'bad choice';return attack(k)},
@@ -2416,7 +2452,7 @@ export type NewGameOptions={name:string;co:string;city:string;sector:string;year
 export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  applyPack(PACKS[o.country]?o.country:'in');const sc=SECTORS.find(x=>x.id===o.sector)||SECTORS[0],lvl=Math.max(1,Math.min(8,Math.floor(o.lvl||1)));S.country=CTRY;const city=CITIES.slice(0,lvl>=3?CITIES.length:6).includes(o.city)?o.city:CITIES[0];
  const yr=Math.min(CUR_Y,Math.max(2017,Math.floor(o.year)||CUR_Y));
- Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:new Date((o.now||Date.now())+19800000).getUTCMonth(),aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.day,d:alDay(o.now)};S.climKey=str(o.climKey||'',60)||`${S.seed}|${S.co}`;
+ Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:new Date((o.now||Date.now())+19800000).getUTCMonth(),aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.max,d:alDay(o.now),t:o.now};S.climKey=str(o.climKey||'',60)||`${S.seed}|${S.co}`;
  /* who the founder is (origins.ts): decides chapter 1, starting money and buzz, and every line that looks back */
  S.origin=ORIGINS[o.origin]?o.origin:'laidoff';S.prevCo=str(o.prevCo||'',24);{const st=ORG().start;S.cash=Math.round(S.cash*st.cash/1000)*1000;S.hype=clamp(S.hype+st.hype);S.morale=clamp(S.morale+st.morale)}
  S.les=(o.lessons||[]).filter(k=>LESSONS[k]).slice(0,8);if(les('rest'))S.morale=clamp(S.morale+10);if(les('board'))S.boardConf=10;
@@ -2694,7 +2730,11 @@ export function endGrade(){if(!S||S.phase!=='over')return null;const e=S.end,g=S
  if(g>=1)return{g:'D',n:'Raised, then ran out',d:'You convinced investors once. Next time, make the money last.'};
  return{g:'E',n:'First attempt',d:'Most first startups end here. Most second ones are better for it.'}}
 /** Daily months, for the UI: on, months left today, whether the next month can start, ms until more unlock. */
-export function monthsInfo(now:number){if(!S||!S.al)return{on:false,left:99,free:false,ok:true,inMs:0,ad:false};const d=alDay(now),free=(S.mi||0)<AL.freeMi,left=d>S.al.d?Math.min(AL.max,S.al.b+AL.day*(d-S.al.d)):S.al.b;return{on:true,left,free,freeLeft:Math.max(0,AL.freeMi-(S.mi||0)),ok:free||left>=1,inMs:Math.max(0,(d+1)*864e5-19800000-now),ad:S.al.ad!==d,max:AL.max,freeMi:AL.freeMi,day:AL.day}}
+export function monthsInfo(now:number){if(!S||!S.al)return{on:false,left:99,free:false,ok:true,inMs:0,ad:false};const a=S.al,d=alDay(now),free=(S.mi||0)<AL.freeMi;
+ /* without changing the state: what the refill would give right now, and when the next month arrives */
+ let left=a.b,t=a.t==null?now:a.t;if(left<AL.max){const n=Math.max(0,Math.floor((now-t)/AL.every));left=Math.min(AL.max,left+n);t+=n*AL.every}
+ const inMs=left>=AL.max?0:Math.max(0,t+AL.every-now);
+ return{on:true,left,free,freeLeft:Math.max(0,AL.freeMi-(S.mi||0)),ok:free||left>=1,inMs,ad:a.ad!==d,max:AL.max,freeMi:AL.freeMi,day:AL.day,everyH:AL.every/36e5}}
 export {groupInfo,empireInfo,founderAge,succOpts,ladder,goalInfo,blockKind,HQI,CEN,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,payout,capInit,LEVELS,PERKS,levelOf,repFor,mcapNow,PUB,PLOT,GW,cityOf,plotRC,ringOf,parcelOf,plotOpen,parcels,landOwned,landCost,baseR,hqOf,cityL,branchL,crowd,playStyle,SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,CAST,TAXR,DISC,VERD,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,

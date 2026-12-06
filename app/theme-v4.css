@@ -298,3 +298,9 @@ ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
 .cmp-row .btn.bad{background:#c0392b;color:#fff;border-color:#c0392b}
 .cmp-tabs{margin:10px 0 4px;overflow-x:auto;flex-wrap:nowrap}
 .cmp-tabs .ctab{white-space:nowrap}
+/* Daily founder case */
+.case-story{padding:12px 14px;border-left:3px solid var(--acc,#ffc53d);background:rgba(255,255,255,.04);border-radius:8px;line-height:1.5}
+.case-q{padding:10px 0;border-bottom:1px solid var(--line)}
+.case-q p{margin:4px 0}
+/* With a panel open, notices go to the top so they never cover the panel's text */
+@media (max-width:640px){body.has-tabs.sheet-open .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top))}}
