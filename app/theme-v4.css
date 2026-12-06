@@ -319,3 +319,12 @@ ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
 .dna .dna-pledge .btn{display:block;text-align:left;white-space:normal}
 .dna .dna-pledge .btn small{display:block;font-weight:400;opacity:.8}
 .dna .dna-pledge .btn.on{outline:2px solid var(--accent,#4f8ff7)}
+
+.ms-chip .meter i{background:var(--accent,#4f8ff7)}
+.brand-prev{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;background:var(--bc);color:#fff;margin:8px 0}
+.brand-prev span{font-size:1.6em;line-height:1}
+.brand-row{display:flex;flex-wrap:wrap;gap:8px}
+.brand-row .sw{width:36px;height:36px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.brand-row .mk{width:40px;height:40px;border-radius:10px;font-size:1.2em;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;cursor:pointer}
+.brand-row .on{outline:3px solid var(--accent,#4f8ff7);outline-offset:2px}
+.world-row b{white-space:normal}

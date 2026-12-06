@@ -23,6 +23,7 @@ import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { ORIGINS, originFor } from './origins.ts';
 import { TRAITS, TRAIT_KEYS, ASKS, AWAY, REMEMBERS } from './people.ts';
+import { WORLD, weekOfDay, worldOfWeek } from './world.ts';
 import { LOCAL } from './countries/local.ts';
 import * as FIN from './finance.ts';
 import * as MK from './market.ts';
@@ -549,6 +550,17 @@ function liveAdd(hours){if(!S.clim||!['garage','hq'].includes(S.phase)||!NOWRT)r
   const c=m.c.map(ch=>ch.r?{l:ch.l,t:ch.t,odds:ch.r[0].w/(ch.r[0].w+ch.r[1].w),win:{fx:ch.r[0].fx,t:ch.r[0].t},lose:{fx:ch.r[1].fx,t:ch.r[1].t}}:ch);
   const rt=NOWRT+Math.round((hours||2+rng()*4)*3600e3);
   return inboxAdd({title:m.title,from:m.from,text:m.d,c,rt,def:c.length-1,live:k})}}
+/* One shared event a week for every founder; your brand; how close the next milestone is. */
+function worldStep(now){if(!S.clim||!now||(S.phase!=='garage'&&S.phase!=='hq')||(S.mi||0)<2)return;const wk=weekOfDay(alDay(now));if(S.wev===wk)return;
+ S.wev=wk;const w=worldOfWeek(wk),e=w.make({co:S.co,rival:(S.rival&&S.rival.n)||'',campus:S.phase==='hq',users:S.users});inboxAdd({...e,from:'This week on Runway',world:wk,wid:w.id,exp:(S.mi||0)+2});log(`This week on Runway: ${w.n}.`)}
+export function worldInfo(now:number){const wk=weekOfDay(alDay(now)),w=worldOfWeek(wk),m=S&&(S.inbox||[]).find(x=>x.world===wk);
+ const next=new Date((wk*7-3+7)*864e5-19800000);return{wk,id:w.id,n:w.n,title:w.make({co:(S&&S.co)||'your company',rival:''}).title,pick:m&&m.res?m.pick:null,mid:m&&!m.res?m.id:null,ends:next.getTime()}}
+const BRAND_C=['#e4572e','#2e86de','#20bf6b','#8854d0','#f7b731','#eb3b5a','#0fb9b1','#4b6584'],BRAND_E=['●','▲','■','◆','★','✚'];
+function brandOf(s){const b=s.brand||{},h=hh('brand',String(s.co||'')),c=b.c!=null?b.c:h%BRAND_C.length,e=b.e!=null?b.e:(h>>3)%BRAND_E.length;return{c,e,color:BRAND_C[c],mark:BRAND_E[e]}}
+export function brandInfo(state?:any){const s=state||S;return{...brandOf(s),colors:BRAND_C,marks:BRAND_E}}
+export function milestoneInfo(){if(!S||(S.phase!=='garage'&&S.phase!=='hq'))return null;const g=GOALS[S.goal];if(!g)return null;let at=goalAt(g),cur=mrr();
+ if(S.phase==='garage'){const u=GOALS[0].at;return{n:'Campus',d:'Reach the revenue that moves you into a campus.',pct:Math.max(0,Math.min(100,Math.round(100*cur/Math.max(1,u)))),left:Math.max(0,u-cur)}}
+ return{n:g.n,d:`Monthly revenue needed for the ${g.n}${g.hq?`, with HQ level ${g.hq}`:''}.`,pct:Math.max(0,Math.min(100,Math.round(100*cur/Math.max(1,at)))),left:Math.max(0,at-cur)}}
 function liveStep(now){(S.inbox||[]).forEach(m=>{if(m.rt&&m.c&&!m.res&&now>=m.rt)msgResolve(m,m.def!=null?m.def:m.c.length-1,true)})}
 /* When the months run out, the brain sets up next month: something real is coming (a strength paying off or a
    pressure about to bite), so the player has a reason to come back, and it does happen when they do. */
@@ -2375,6 +2387,7 @@ function empireInfo(state){const sv=S;S=state;try{const listed=!!S.listed;return
  portValue:portfolioValue(),exits:S.exits||0,ladder:ladder().map(r=>({...r,hit:(S.rankHit||[]).includes(r.id)})),legacy:legacy(),macro:S.macro&&S.mi<S.macro.until?S.macro.k:'',year:yearNow()}}finally{S=sv}}
 
 const ACTIONS={
+ brand:a=>{const c=int(a.c,0,BRAND_C.length-1),e=int(a.e,0,BRAND_E.length-1);if(c==null||e==null)return 'bad brand';S.brand={c,e}},
  choose:a=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder')S.flags.priya=i===0?'cofounder':'declined';return choose(i)},
  launch:a=>{const r=launchStart(S,KAPI(),String(a.id||''));if(r==='cash')toast('Not enough cash to build that yet');else if(r==='busy')toast('Your team is already building something');return r},
  bootstrap:a=>bootstrap(),
@@ -2422,7 +2435,7 @@ const ACTIONS={
  dismiss:a=>{if(a&&a.t&&M&&String(M.k).slice(0,10)!==a.t)return;if(M&&((M.k==='succ'&&!M.forced)||INFO.includes(M.k)||(M.k==='scene'&&!M.choices)||M.k==='attack'||M.k==='city'))M=null},
  speed:a=>{const v=int(a.v,1,3);if(v)S.speed=v},
  ai:a=>{S.aiOn=!!a.on}};
-function advanceNow(now,mode){NOWRT=now;alRefill(now);if(mode!=='predict'){awayCheck(now);opsDaily(now);liveStep(now)}if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
+function advanceNow(now,mode){NOWRT=now;alRefill(now);if(mode!=='predict'){awayCheck(now);opsDaily(now);liveStep(now);worldStep(now)}if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
  /* Up to 90 seconds since the last save counts as live play (the server only saves a refresh when something changed);
     longer gaps are an offline catch-up, capped at 10 minutes. */
  const offline=el>90&&mode!=='predict';/* the campus waits while you are away: no months pass without you */let dt=offline?0:Math.min(el,90)*(S.speed||1);const up0=S.b.filter(b=>b.up).length,hq0=(S.pend||[]).length;if(offline){waitShrink(Math.min(el,3600));tick(0,'offline')}const m=mode==='predict'?'predict':offline?'offline':'live';

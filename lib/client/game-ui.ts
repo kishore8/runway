@@ -228,13 +228,14 @@ function decor(g,b){const v=plotHash(b.i),T=THREE;if(b.t==='hq'||b.t==='cafe')re
  else if(k===4){const tr=mkTree(v%2?'gulmohar':'palm',.45);tr.position.set(-.9,.12,.9);g.add(tr)}
  else{g.add(box(.6,.02,.6,0x5a626b,-.6,.13,-.9,false));g.add(box(.18,.25,.18,0x3d8bff,-.6,.25,-.9))}}
 
+const brandKey=()=>{try{const b=E.brandInfo(S);return b.c+'.'+b.e+'.'+S.co}catch(e){return ''}};
 function mkBld(b){const T=THREE,g=new T.Group(),[a0,dk0]=B[b.t].col,TH0=CTHF(cityOf(b.i)||S.city),a=mixc(a0,TH0.wall,b.t==='hq'||b.t==='sales'?.38:.2),dk=mixc(dk0,TH0.wall,.18),l=Math.max(1,b.lvl);
  g.add(rbox(2.15,.12,2.15,0xd8d2c4,0,.06,0,.04));
  if(!b.lvl){g.add(box(1.8,.12,1.8,0x9a8f80,0,.14,0));scaffold(g,1.7,1.1);g.add(crane(2.4));const dust=new T.Group();g.add(dust);g.userData.dust=dust}
  else if(b.t!=='hq'&&(()=>{try{return archBld(g,b,a,dk,l)}catch(e){console.warn('building model',e);return false}})()){}
  else if(b.t==='hq'){const h=bh(b),br=b.i>=PLOT;g.add(rbox(1.95,.45,1.95,0xece6da,0,.33,0,.06));
   const fl=Math.round(h/.42);const tower=box(1.5,h,1.5,facade(4,fl,br?'#d7dde3':tint(a,.72),0xc9c2b4),0,.55+h/2,0);g.add(tower);
-  g.add(box(1.62,.08,1.62,C3(a).lerp(C3(0xffffff),.15),0,.55+h,0));g.add(rbox(1.1,.4,1.1,C3(a).lerp(C3(0x222222),.1),0,.75+h,0,.05));
+  g.add(box(1.62,.08,1.62,C3(a).lerp(C3(0xffffff),.15),0,.55+h,0));if(!br){const bi=E.brandInfo(S);g.add(box(1.53,.1,1.53,C3(bi.color),0,.55+h-.12,0));const sg=signBoard((bi.mark+' '+String(S.co||'')).slice(0,14),bi.color,'#fff',1.2,.36);sg.position.set(0,.55+Math.min(h*.5,1.1),.77);g.add(sg)}g.add(rbox(1.1,.4,1.1,C3(a).lerp(C3(0x222222),.1),0,.75+h,0,.05));
   g.add(box(.7,.36,.05,0x2a3440,0,.73,.99,false));g.add(box(1,.05,.35,C3(a),0,.95,1.05));
   if(b.lvl>=4){const hp=cyl(.45,.45,.05,0x3b3f45,0,.98+h,0,24);g.add(hp);g.add(meshAt(new T.CircleGeometry(.3,20),new T.MeshStandardMaterial({map:signTex('H','#3b3f45','#ffd34d')}),0,1.01+h,0,false).rotateX(-Math.PI/2))}
   else{waterTank(g,-.3,.95+h,.25);acUnit(g,.3,.95+h,-.2)}
@@ -654,7 +655,7 @@ function sync3D(){if(!W.on)return;syncSur();applyCityTheme(vcity());const T=THRE
  applySkin(ME&&ME.wallet?ME.wallet.skin:'classic');syncLand(campus);
  W.home.visible=!campus;setLandmark(ph==='intro'?(($('#ct')||{}).value||CT0()):campus?vcity():S.city);
  const want=done('incorp')&&!campus&&ph!=='intro'?S.co:'';if(W.homeTxt!==want){if(W.homeSign){W.home.remove(W.homeSign);W.homeSign=null}if(want){W.homeSign=label(want,'#8a5a2b','#fff8e6',.45);W.homeSign.position.set(0,2.8,0);W.home.add(W.homeSign)}W.homeTxt=want}
- const seen={};(campus?S.b.filter(b=>Math.floor(b.i/PLOT)===vci()):[]).forEach(b=>{seen[b.i]=1;const key=b.t+'|'+b.lvl+'|'+(b.up?1:0)+'|'+goods()+'|'+(b.i>=PLOT),cur=W.blds[b.i];
+ const seen={};(campus?S.b.filter(b=>Math.floor(b.i/PLOT)===vci()):[]).forEach(b=>{seen[b.i]=1;const key=b.t+'|'+b.lvl+'|'+(b.up?1:0)+'|'+goods()+'|'+(b.i>=PLOT)+(b.t==='hq'?'|'+brandKey():''),cur=W.blds[b.i];
   if(!cur||cur.key!==key){if(cur)W.sc.remove(cur.g);const g=mkBld(b);if(W.synced&&!RM){g.userData.pop=0;g.scale.set(1,.05,1);const[x,z]=tilePos(b.i);puff(x,z)}W.sc.add(g);W.blds[b.i]={g,key}}
   const p=ph==='hq'&&b.lvl&&!b.up?prod(b):null,full=p&&b.s>=p.c*.2,bb=W.bub[b.i];
   if(full&&!bb){let m;if(p.u==='₹'){m=meshAt(new T.CylinderGeometry(.5,.5,.12,28),[new T.MeshStandardMaterial({color:0xf5c542,metalness:.8,roughness:.25,emissive:0x664400,emissiveIntensity:.4}),coinFace(),coinFace()],0,0,0)}else{m=meshAt(new T.SphereGeometry(.4,18,14),new T.MeshStandardMaterial({color:0xff7ac0,emissive:0xcf2b78,emissiveIntensity:.6,roughness:.3}),0,0,0)}
@@ -780,7 +781,7 @@ let CU={};function countUp(bar){if(RM)return;for(const k of ['Cash','ARR']){cons
 function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='over';let h='';
  /* middle: stats. This zone scrolls sideways when it does not fit, so it never pushes into the buttons. */
  if(ph==='garage'||ph==='hq'){const mo=mom(),lr=lastRec();
-  const rwm=(()=>{try{return E.runwayM()}catch(e){return 99}})();h+=`${res('💰','Cash',money(S.cash),S.cash<0?'down':'')}${ph==='hq'?(()=>{/* profitable is not the same as safe: with less cash than one month of costs, one bad month can sink you */const ri=(()=>{try{return E.runwayInfo()}catch(e){return{k:'burn',m:rwm}}})();return ri.k==='thin'?res('⏳','Runway','Thin','down'):ri.k==='profit'?res('⏳','Runway','Profitable','up'):res('⏳','Runway',ri.m>=36?'3y+':Math.max(0,Math.floor(ri.m))+' mo',ri.m<6?'down':ri.m>=18?'up':'')})():''}${res('📈','ARR',money(arr()))}${res('🚀','MoM',pctS(mo),mo==null?'':mo>=0?'up':'down')}${res(goods()?'🛒':'👥',goods()?'Customers':'Users',fmt(S.users)+(ph==='hq'?'<small> / '+fmt(cap())+'</small>':''))}${meterRes('❤️','Morale',S.morale)}${meterRes('🔥','Hype',S.hype)}${lr?res('🧾','Net profit',money(lr.net),lr.net>=0?'up':'down'):''}${res('📅','Date',today())}${ME&&ME.founder?res('⭐','Founder','Lv '+ME.founder.level):''}${aiAvailable&&S.aiOn&&ME?res('🃏','Wildcards',wcLeft()):''}`}
+  const rwm=(()=>{try{return E.runwayM()}catch(e){return 99}})();h+=`${res('💰','Cash',money(S.cash),S.cash<0?'down':'')}${ph==='hq'?(()=>{/* profitable is not the same as safe: with less cash than one month of costs, one bad month can sink you */const ri=(()=>{try{return E.runwayInfo()}catch(e){return{k:'burn',m:rwm}}})();return ri.k==='thin'?res('⏳','Runway','Thin','down'):ri.k==='profit'?res('⏳','Runway','Profitable','up'):res('⏳','Runway',ri.m>=36?'3y+':Math.max(0,Math.floor(ri.m))+' mo',ri.m<6?'down':ri.m>=18?'up':'')})():''}${(()=>{let mi;try{mi=E.milestoneInfo()}catch(e){}return mi?`<span class="chip res ms-chip" title="${esc(mi.d)}${mi.left?' '+money(mi.left)+' a month to go.':' Ready.'}"><i class="ic" aria-hidden="true">${svgI('🎯')}</i><span class="lbl"><small>${esc(mi.n)} · ${mi.pct>=100?'ready':mi.pct+'%'}</small><span class="meter"><i style="width:${mi.pct}%"></i></span></span></span>`:''})()}${S.pledge&&!S.pledge.no?(()=>{const d=E.founderDNA().pledge;return d?res('🤝','Pledge',d.broke!=null?'Broken':'Holding',d.broke!=null?'down':'up'):''})():''}${res('📈','ARR',money(arr()))}${res('🚀','MoM',pctS(mo),mo==null?'':mo>=0?'up':'down')}${res(goods()?'🛒':'👥',goods()?'Customers':'Users',fmt(S.users)+(ph==='hq'?'<small> / '+fmt(cap())+'</small>':''))}${meterRes('❤️','Morale',S.morale)}${meterRes('🔥','Hype',S.hype)}${lr?res('🧾','Net profit',money(lr.net),lr.net>=0?'up':'down'):''}${res('📅','Date',today())}${ME&&ME.founder?res('⭐','Founder','Lv '+ME.founder.level):''}${aiAvailable&&S.aiOn&&ME?res('🃏','Wildcards',wcLeft()):''}`}
  /* right: a fixed set of main buttons, then everything else in a More menu */
  const B1=(act,ic,label,extra='',cls='alt')=>`<button class="btn ${cls} sm" data-act="${act}" title="${label}">${svgI(ic)}<span class="bl">${label}</span>${extra}</button>`;
  let main='',more='';const M1b=(act,ic,label,n)=>`<button role="menuitem" data-act="${act}">${svgI(ic)}<span>${label}</span>${n?`<span class="bn">${n}</span>`:''}</button>`;
@@ -789,7 +790,7 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
   if(ph==='hq')sec2+=M1b('group','🏢','Group',0)+M1b('empire','🌍','Empire',0);
   sec2+=M1b('missions','🎯','Missions',cl)}
  const M1=(act,ic,label,attrs='')=>`<button role="menuitem" data-act="${act}" ${attrs}>${svgI(ic)}<span>${label}</span></button>`;
- if(ph==='garage'||ph==='hq'){more+=M1('compete','🏆','Compete with friends');more+=M1('caseOpen','🧠',"Today's founder case")}
+ if(ph==='garage'||ph==='hq'){more+=M1('compete','🏆','Compete with friends');more+=M1('caseOpen','🧠',"Today's founder case")+M1('brandOpen','🎨','Your brand')}
  more+=sec2;
  if(ph==='garage'||ph==='hq')more+=M1('gloss','📖','Glossary of terms')+M1('badges','🏅',`Badges · ${(S.ach||[]).length}/${ACH.length}`);
  if(ME&&ph!=='intro')more+=M1('shop','💎',`Gems · ${ME.wallet.gems}`);
@@ -846,9 +847,12 @@ async function caseShare(){const c=E.caseInfo(S,now());if(!c.done)return;const s
  try{if(navigator.share){await navigator.share({title:'Runway founder case',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(`${text}\n${url}`);toast('Result copied. Paste it in a chat.')}catch(e){toast(text)}}
 /* While months refill: the useful things that still work, so a player is never stuck staring at a stopped game. */
+/* This week on Runway: the same event for everyone, until Monday. */
+function worldRowHTML(){let w;try{w=E.worldInfo(now())}catch(e){return ''}if(!w||(!w.pick&&!w.mid))return '';const d=Math.max(1,Math.ceil((w.ends-now())/864e5));
+ return `<div class="cmp-row world-row"><div><b>🌍 This week: ${esc(w.n)}</b><br><span class="muted">${w.pick?`You chose: ${esc(w.pick)}. `:'Every founder on Runway faces this one. '}A new one in ${d} day${d>1?'s':''}.</span></div>${w.mid?`<button class="btn sm" data-act="inbox">Decide</button>`:''}</div>`}
 function waitHTML(m){const c=caseOn()?E.caseInfo(S,now()):null;
  return `<h2>Next month at ${esc(backAt(m))}</h2>${S.hook&&S.hook.t?`<p class="case-story">${esc(S.hook.t)}</p>`:''}<p>Your company waits for you: one new month arrives every ${m.everyH||3} hours, and up to ${m.max} save up. Meanwhile:</p>
- <div class="cmp-list">${(S.inbox||[]).filter(x=>x.rt&&x.c&&!x.res).map(x=>`<div class="cmp-row live-row"><div><b>⏰ ${esc(x.title)}</b><br><span class="muted">Decide by ${esc(backAt({inMs:Math.max(0,x.rt-now())}))}. If you don't answer: ${esc(x.c[x.def!=null?x.def:x.c.length-1].l)}.</span></div><button class="btn sm" data-act="inbox">Decide</button></div>`).join('')}${c&&!c.done?`<div class="cmp-row"><div><b>Today's founder case</b><br><span class="muted">${esc(c.topic)}: three quick questions. Pass for a bonus month.</span></div><button class="btn sm" data-act="caseOpen">Play</button></div>`:c?`<div class="cmp-row"><div><b>Founder case done</b><br><span class="muted">${c.score} of 3 right today. New case tomorrow.</span></div><button class="btn alt sm" data-act="caseOpen">Review</button></div>`:''}
+ <div class="cmp-list">${(S.inbox||[]).filter(x=>x.rt&&x.c&&!x.res).map(x=>`<div class="cmp-row live-row"><div><b>⏰ ${esc(x.title)}</b><br><span class="muted">Decide by ${esc(backAt({inMs:Math.max(0,x.rt-now())}))}. If you don't answer: ${esc(x.c[x.def!=null?x.def:x.c.length-1].l)}.</span></div><button class="btn sm" data-act="inbox">Decide</button></div>`).join('')}${worldRowHTML()}${c&&!c.done?`<div class="cmp-row"><div><b>Today's founder case</b><br><span class="muted">${esc(c.topic)}: three quick questions. Pass for a bonus month.</span></div><button class="btn sm" data-act="caseOpen">Play</button></div>`:c?`<div class="cmp-row"><div><b>Founder case done</b><br><span class="muted">${c.score} of 3 right today. New case tomorrow.</span></div><button class="btn alt sm" data-act="caseOpen">Review</button></div>`:''}
  ${SLOT!=='season'?`<div class="cmp-row"><div><b>Season run</b><br><span class="muted">A second company with its own months, racing everyone this season.</span></div><button class="btn alt sm" data-act="slotGo" data-v="season">Open</button></div>`:''}
  ${SLOT!=='main'?`<div class="cmp-row"><div><b>Your own company</b><br><span class="muted">It has its own months.</span></div><button class="btn alt sm" data-act="slotGo" data-v="main">Open</button></div>`:''}
  <div class="cmp-row"><div><b>Demo day and leagues</b><br><span class="muted">Back other founders' companies, see your league table.</span></div><button class="btn alt sm" data-act="compete">Compete</button></div>
@@ -1594,6 +1598,7 @@ function renderModal(){setTimeout(()=>{try{document.body.classList.toggle('sheet
  if(M.k==='gloss')h=glossHTML(M.t);
  else if(M.k==='months')h=monthsHTML();
  else if(M.k==='wait'){const m=E.monthsInfo(now());h=m.on&&!m.ok?waitHTML(m):monthsHTML()}
+ else if(M.k==='brand'){const b=E.brandInfo(S);h=`<h2>Your brand</h2><p class="muted">Your colour and mark go on your HQ and on your company's front page.</p><div class="brand-prev" style="--bc:${b.color}"><span>${esc(b.mark)}</span><b>${esc(S.co)}</b></div><p><b>Colour</b></p><div class="brand-row">${b.colors.map((c,i)=>`<button class="sw ${i===b.c?'on':''}" style="background:${c}" data-act="brandSet" data-v="${i}.${b.e}" aria-label="Colour ${i+1}" aria-pressed="${i===b.c}"></button>`).join('')}</div><p><b>Mark</b></p><div class="brand-row">${b.marks.map((m,i)=>`<button class="mk ${i===b.e?'on':''}" data-act="brandSet" data-v="${b.c}.${i}" aria-pressed="${i===b.e}">${esc(m)}</button>`).join('')}</div><button class="btn" style="margin-top:12px" data-act="close">Done</button>`}
  else if(M.k==='case')h=caseHTML();
  else if(M.k==='team')h=teamModalHTML();
  else if(M.k==='offer')h=offerHTML(M);
@@ -1820,6 +1825,8 @@ const A={
  move:()=>myMove('mv'),emove:()=>myMove('emv'),speed:v=>send({type:'speed',v:+v}),
  badges:()=>{LM={k:'badges'};renderModal()},fin:()=>{LM={k:'fin'};renderModal()},cityinfo:()=>{LM={k:'cityp'};renderModal()},
  monthsHelp:()=>{const m=E.monthsInfo(now());LM={k:m.on&&!m.ok?'wait':'months'};renderModal()},
+ brandOpen:()=>{LM={k:'brand'};renderModal()},
+ brandSet:async v=>{const [c,e]=String(v).split('.').map(Number);await send({type:'brand',c,e});if(LM&&LM.k==='brand')renderModal()},
  caseOpen:()=>{CASEA=[];LM={k:'case'};renderModal()},
  caseAns:async v=>{if(!LM||LM.k!=='case')return;CASEA.push(+v);if(CASEA.length<3){renderModal();return}renderModal();const ans=CASEA.slice(0,3);send({type:'fcase',ans})},
  caseShare:()=>caseShare(),

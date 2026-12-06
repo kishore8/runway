@@ -94,3 +94,26 @@ test('founder DNA reads how you played, and a pledge carries into the next compa
   assert.ok(s.pledge.broke != null && /40%/.test(s.pledge.why), 'the pledge breaks, with the reason');
   assert.equal(E.founderDNA(s).pledge.kept, false);
 });
+
+test('this week on Runway: one shared event a week, delivered once, the same for everyone', () => {
+  const mk = (seed: number, co: string) => { let s: any = E.newGame({ name: 'W', co, city: 'Pune', sector: 'saas', year: 2026, seed, now: T0, demo: true } as any).state; s = clear(s, T0); s.mi = 5; s.cash = 5e8; return s; };
+  let a = mk(4, 'Alpha'), b = mk(11, 'Beta');
+  a = E.advance(a, T0 + 1000).state; b = E.advance(b, T0 + 2000).state;
+  const wa = a.inbox.filter((m: any) => m.world), wb = b.inbox.filter((m: any) => m.world);
+  assert.equal(wa.length, 1, 'arrives once'); assert.equal(wb.length, 1);
+  assert.equal(wa[0].wid, wb[0].wid, 'same event for everyone this week');
+  a = E.advance(a, T0 + 5000).state;
+  assert.equal(a.inbox.filter((m: any) => m.world).length, 1, 'not again this week');
+  a = E.advance(a, T0 + 7 * DAY).state;
+  const w2 = a.inbox.filter((m: any) => m.world);
+  assert.equal(w2.length, 2, 'a new one next week');
+  assert.notEqual(w2[0].wid, w2[1].wid);
+  // brand: a default from the name, and you can change it
+  E.bindView(a);
+  const b0 = E.brandInfo(a);
+  assert.ok(b0.color && b0.mark);
+  const r = E.act(a, { type: 'brand', c: 2, e: 4 }, T0 + 7 * DAY + 1);
+  assert.equal(r.error, undefined);
+  assert.equal(E.brandInfo(r.state).c, 2); assert.equal(E.brandInfo(r.state).mark, '★');
+  assert.ok(E.act(a, { type: 'brand', c: 99, e: 0 }, T0 + 7 * DAY + 2).error, 'bad colour refused');
+});

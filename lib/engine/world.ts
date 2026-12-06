@@ -1,0 +1,83 @@
+// @ts-nocheck
+/*
+ * The week on Runway: one shared world event a week, the same for every founder playing. It arrives
+ * in your inbox the first time you play that week, and stays the talk of the leagues until Monday.
+ * Built from things that really move startups: rates, hype waves, outages, talent wars, rules.
+ * make(x) gets {co, rival, campus, users}. Choices use the same effects as every other message.
+ */
+export const WORLD = [
+  { id: 'rates', n: 'Interest rates go up', make: (x) => ({
+    title: 'This week: the central bank raises rates',
+    text: 'Borrowing just got more expensive. Investors are already saying "path to profit" in every meeting, and some customers are delaying purchases.',
+    c: [
+      { l: 'Cut spending now, before you have to', fx: { opsPct: -3, morale: -2 }, t: 'You trim early. It stings, but your runway gets longer.' },
+      { l: 'Use it: pitch a cheaper plan', odds: 0.6, win: { fx: { usersPct: 4 }, t: 'Budget-conscious customers switch to you.' }, lose: { fx: { cashPct: -2 }, t: 'The cheaper plan mostly cannibalises your own customers.' } },
+      { l: 'Change nothing', fx: { hype: -1 }, t: 'You wait it out.' },
+    ],
+  }) },
+  { id: 'aihype', n: 'An AI hype wave', make: (x) => ({
+    title: 'This week: everyone wants "AI"',
+    text: 'A new AI model went viral. Investors ask every founder what their AI story is, and customers are curious too.',
+    c: [
+      { l: 'Ship one small, real AI feature', fx: { cashPct: -2, hype: 4 }, t: 'A modest feature that actually works. People notice the honesty.' },
+      { l: 'Rebrand as an AI company', odds: 0.4, win: { fx: { hype: 9 }, t: 'The rebrand lands. Inbound doubles for a week.' }, lose: { fx: { hype: -6, morale: -3 }, t: 'Customers see through it, and so does your team.' } },
+      { l: 'Ignore the noise', fx: {}, t: 'You keep building what customers asked for.' },
+    ],
+  }) },
+  { id: 'outage', n: 'A big cloud outage', make: (x) => ({
+    title: 'This week: a major cloud provider goes down',
+    text: `Half the internet was down for six hours, including parts of ${x.co}. Customers want to know what happened.`,
+    c: [
+      { l: 'Write an honest public post-mortem', fx: { hype: 3, morale: 1 }, t: 'Customers appreciate the honesty. A few even share it.' },
+      { l: 'Pay for a backup provider', fx: { opsPct: 2, morale: 1 }, t: 'Next time, you will stay up.' },
+      { l: 'Say nothing, it was not your fault', fx: { usersPct: -1 }, t: 'Some customers quietly leave.' },
+    ],
+  }) },
+  { id: 'talent', n: 'A talent war', make: (x) => ({
+    title: 'This week: big tech is hiring again',
+    text: `Large companies reopened hiring with big offers. ${x.rival || 'Your rivals'} are losing people. Your team is getting recruiter messages too.`,
+    c: [
+      { l: 'Give everyone a small raise', fx: { salPct: 3, morale: 5 }, t: 'Nobody leaves. Payroll goes up a little.' },
+      { l: 'Hold an honest all-hands about the plan', odds: 0.65, win: { fx: { morale: 3 }, t: 'People stay for the mission.' }, lose: { fx: { morale: -4 }, t: 'Two good people take the offers anyway.' } },
+      { l: 'Do nothing', fx: { morale: -3 }, t: 'Your team notices you did not notice.' },
+    ],
+  }) },
+  { id: 'festive', n: 'A shopping season', make: (x) => ({
+    title: 'This week: the big shopping season starts',
+    text: 'Consumer spending jumps for a few weeks. Ad prices jump with it.',
+    c: [
+      { l: 'Run a short, focused campaign', fx: { cashPct: -2, usersPct: 4 }, t: 'Expensive clicks, but real customers.' },
+      { l: 'Offer a festive discount', fx: { usersPct: 3, hype: 1 }, t: 'New customers, at a lower price.' },
+      { l: 'Sit this one out', fx: {}, t: 'You save your money for a quieter month.' },
+    ],
+  }) },
+  { id: 'rule', n: 'A new data rule', make: (x) => ({
+    title: 'This week: a new data protection rule',
+    text: 'The government published new rules on how companies store personal data. You have a few months to comply.',
+    c: [
+      { l: 'Comply early, and say so', fx: { cashPct: -1, hype: 2 }, t: 'Bigger customers like it. It becomes a sales point.' },
+      { l: 'Do the minimum, later', odds: 0.7, win: { fx: {}, t: 'Nobody checks. This time.' }, lose: { fx: { cashPct: -3, hype: -3 }, t: 'An audit finds gaps. A fine and a bad headline.' } },
+    ],
+  }) },
+  { id: 'winter', n: 'A funding winter', make: (x) => ({
+    title: 'This week: funding dries up',
+    text: 'Two big funds paused new investments. Founders everywhere are being told to "extend runway".',
+    c: [
+      { l: 'Plan for 24 months without new money', fx: { opsPct: -2, morale: -1 }, t: 'Harder now, safer later.' },
+      { l: 'Raise from angels before it gets worse', odds: 0.5, win: { fx: { cashPct: 6, own: -2 }, t: 'You close a small round just in time.' }, lose: { fx: { morale: -2 }, t: 'Every meeting ends with "come back later".' } },
+      { l: 'Keep your plan', fx: {}, t: 'You hold your course.' },
+    ],
+  }) },
+  { id: 'viral', n: 'A viral founder post', make: (x) => ({
+    title: 'This week: a founder post goes viral',
+    text: 'A founder wrote openly about almost running out of money. Thousands shared it. Everyone is talking about honesty in startups.',
+    c: [
+      { l: 'Share your own real story', odds: 0.6, win: { fx: { hype: 7 }, t: 'It resonates. People want to work with you.' }, lose: { fx: { hype: -2 }, t: 'It gets a few likes and a few rude replies.' } },
+      { l: 'Invite them for a talk with your team', fx: { morale: 4 }, t: 'Your team leaves inspired.' },
+      { l: 'Keep your head down', fx: {}, t: 'You get back to work.' },
+    ],
+  }) },
+];
+/** Monday-start week number from a day number (day 0 was a Thursday). */
+export const weekOfDay = (d) => Math.floor((d + 3) / 7);
+export const worldOfWeek = (w) => WORLD[((w * 7) % WORLD.length + WORLD.length) % WORLD.length];
