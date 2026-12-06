@@ -1000,6 +1000,15 @@ function leagueHTML(){const c=vcity(),l=LEAGUE&&LEAGUE.city===c?LEAGUE.rows:null
 /* ---------- daily reset timer and share card ---------- */
 function resetIn(){const IST=5.5*3600e3,n=Date.now()+skew,next=Math.floor((n+IST)/864e5+1)*864e5-IST,ms=Math.max(0,next-n),h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);return h?`${h}h ${m}m`:`${m}m`}
 /* The ending as a newspaper front page, with your founder DNA: an image to share. */
+/* Phones only allow sharing straight from a tap, and drawing the image takes a moment, so the
+   image opens first in a preview; its Share button then shares it from a fresh tap. Long-press
+   the picture to save it, or use Save image. */
+let SHARE=null;
+function showShare(blob,file,head,title,text){if(SHARE&&SHARE.url)URL.revokeObjectURL(SHARE.url);SHARE={blob,file,title,text,url:URL.createObjectURL(blob),head};LM={k:'shareimg'};renderModal()}
+function shareImgHTML(){const X=SHARE;if(!X)return '<p>Nothing to share.</p>';let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files:[X.file]}))}catch(e){}
+ return `<h2>${esc(X.head)}</h2><img class="share-img" src="${X.url}" alt="${esc(X.title)}"><p class="muted">Long-press the picture to save it, or:</p><div class="row">${can||navigator.share?`<button class="btn" data-act="shareImgGo">Share</button>`:''}<a class="btn alt" href="${X.url}" download="${esc(X.file.name)}">Save image</a><button class="btn alt" data-act="close">Close</button></div>`}
+async function shareImgGo(){const X=SHARE;if(!X)return;try{if(navigator.canShare&&navigator.canShare({files:[X.file]})){await navigator.share({files:[X.file],title:X.title,text:X.text});return}if(navigator.share){await navigator.share({title:X.title,text:X.text});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(X.text);toast('Link copied. Save the picture and send both.')}catch(e){toast('Long-press the picture to save it.')}}
 async function frontPage(){try{const w=1080,h=1350,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d'),d=E.founderDNA(),b=E.brandInfo(S),co=S.co||'My startup';
  const wrap=(t,x,y,mw,lh,max=3)=>{const ws=String(t).split(' ');let l='',n=0;for(const wd of ws){const tt=l?l+' '+wd:wd;if(g.measureText(tt).width>mw&&l){g.fillText(l,x,y+n*lh);n++;l=wd;if(n>=max)return n}else l=tt}if(l){g.fillText(l,x,y+n*lh);n++}return n};
  g.fillStyle='#f4efe4';g.fillRect(0,0,w,h);g.fillStyle='#1b1b1b';g.font="bold 86px Georgia,'Times New Roman',serif";g.textAlign='center';g.fillText('The Runway Times',w/2,120);
@@ -1015,8 +1024,7 @@ async function frontPage(){try{const w=1080,h=1350,cv=document.createElement('ca
  const lg=(LGS&&LGS.leagues||[])[0],inv=lg?`${location.origin}/join/${lg.code}`:location.origin;
  g.fillStyle='#1b1b1b';g.fillRect(0,h-120,w,120);g.fillStyle='#f4efe4';g.font='bold 38px system-ui,sans-serif';g.fillText(lg?'Race me in my league:':'Can you do better?',60,h-48);g.font='36px system-ui,sans-serif';g.textAlign='right';g.fillText(inv.replace(/^https?:\/\//,''),w-60,h-48);g.textAlign='left';
  const blob=await new Promise(r=>cv.toBlob(r,'image/png')),f=new File([blob],'runway-front-page.png',{type:'image/png'});
- if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'My Runway front page',text:`${H}. My founder DNA: ${d.type.n}. ${inv}`});return}
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='runway-front-page.png';document.body.appendChild(a);a.click();a.remove();toast('Front page saved. Share it with your friends!')}catch(e){if(e&&e.name!=='AbortError')toast('Could not make the front page')}}
+ showShare(blob,f,'Your front page','My Runway front page',`${H}. My founder DNA: ${d.type.n}. ${inv}`)}catch(e){toast('Could not make the front page')}}
 async function shareCard(){try{const w=1080,h=1350,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d'),th=CTHF(S.city||CT0()),acc=th.acc||'#3d8bff';
  const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#14233a');gr.addColorStop(1,'#0b1424');g.fillStyle=gr;g.fillRect(0,0,w,h);
  g.fillStyle=acc;g.fillRect(0,0,w,18);g.fillStyle='#ffffff';g.font="64px 'Barlow Condensed',Impact,sans-serif";g.fillText('RUNWAY',70,130);
@@ -1029,8 +1037,7 @@ async function shareCard(){try{const w=1080,h=1350,cv=document.createElement('ca
  /* every card invites: to the player's league when they have one, otherwise to the game */const lg=(LGS&&LGS.leagues||[])[0],inv=lg?`${location.origin}/join/${lg.code}`:location.origin,hostTxt=inv.replace(/^https?:\/\//,'');
  g.fillStyle=acc;g.fillRect(0,h-120,w,120);g.fillStyle='#0b1424';g.font="bold 40px system-ui,sans-serif";g.fillText(lg?'Race me in my league:':'Play free:',70,h-48);g.font="40px system-ui,sans-serif";g.fillText(hostTxt,lg?520:290,h-48);
  const blob=await new Promise(r=>cv.toBlob(r,'image/png')),f=new File([blob],'my-runway-company.png',{type:'image/png'});
- if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'My company on Runway',text:`${co} has ${fmt(S.users)} customers on Runway. Can you beat it? ${inv}`});return}
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-runway-company.png';document.body.appendChild(a);a.click();a.remove();toast('Card saved. Share it with your friends!')}catch(e){if(e&&e.name!=='AbortError')toast('Could not make the card')}}
+ showShare(blob,f,'Your company card','My company on Runway',`${co} has ${fmt(S.users)} customers on Runway. Can you beat it? ${inv}`)}catch(e){toast('Could not make the card')}}
 
 function groupHTML(){const G=groupInfo(S),sc=E.SECTORS||SECTORS;
  const unit=u=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr)"><div><b>${esc(u.name)}</b> <span class="muted">${esc(u.sname)} · level ${u.lvl}${u.from==='acquired'?' · acquired':''}${u.listed?' · listed':''}</span><br><span class="muted">${fmt(u.users)} of ${fmt(u.cap)} ${U()} · ${money(u.rev)}/month · you own ${u.own}% · worth ${money(Math.round(u.value*u.own/100))}</span></div>
@@ -1628,6 +1635,7 @@ function renderModal(){setTimeout(()=>{try{document.body.classList.toggle('sheet
  else if(M.k==='brand'){const b=E.brandInfo(S);h=`<h2>Your brand</h2><p class="muted">Your colour and mark go on your HQ and on your company's front page.</p><div class="brand-prev" style="--bc:${b.color}"><span>${esc(b.mark)}</span><b>${esc(S.co)}</b></div><p><b>Colour</b></p><div class="brand-row">${b.colors.map((c,i)=>`<button class="sw ${i===b.c?'on':''}" style="background:${c}" data-act="brandSet" data-v="${i}.${b.e}" aria-label="Colour ${i+1}" aria-pressed="${i===b.c}"></button>`).join('')}</div><p><b>Mark</b></p><div class="brand-row">${b.marks.map((m,i)=>`<button class="mk ${i===b.e?'on':''}" data-act="brandSet" data-v="${b.c}.${i}" aria-pressed="${i===b.e}">${esc(m)}</button>`).join('')}</div><button class="btn" style="margin-top:12px" data-act="close">Done</button>`}
  else if(M.k==='case')h=caseHTML();
  else if(M.k==='teamco')h=teamModalHTML();
+ else if(M.k==='shareimg')h=shareImgHTML();
  else if(M.k==='offer')h=offerHTML(M);
  else if(M.k==='vote'){const v=S.vote;h=!v?`<h2>No open vote</h2><p>The founders have decided.</p><div class="row"><button class="btn" data-act="close">OK</button></div>`:`<h2>Founders' vote</h2><p><b>${esc(v.byName)}</b> proposes: <b>${esc(v.label)}</b>.</p><p class="muted">${(v.yes||[]).length} agree, ${(v.no||[]).length} disagree so far. A majority decides; if the founders are split, the CEO has the final say.</p>${TEAMINFO&&TEAMINFO.voted?'<p>You have voted. Waiting for the others.</p><div class="row"><button class="btn alt" data-act="close">Close</button></div>':`<div class="row"><button class="btn alt" data-act="teamVote" data-v="1">Agree</button><button class="btn alt" data-act="teamVote" data-v="0">Disagree</button></div>`}`}
  else if(M.k==='compete')h=ME&&!ME.guest?competeHTML():`<h2>Compete</h2><p>Race your friends: start a league, share the link, and see who grows their company fastest each season.</p><p class="muted">Save your progress with a free account to join leagues.</p><div class="row"><a class="btn" href="/login">Create a free account</a><button class="btn alt" data-act="close">Not now</button></div>`;
@@ -1881,7 +1889,7 @@ const A={
  pledge:async v=>{const k=v==='none'?null:v;const j=await api('/api/pledge',{k});if(j&&j.ok){if(ME&&ME.founder)ME.founder.pledge=j.pledge;toast(k?'Pledge made. It starts with your next company.':'Pledge cleared.');render()}else toast((j&&j.error)||'Could not save your pledge.')},
  demoBack:async v=>{const [k,a]=String(v).split(':');const cur=((DEMO&&DEMO.table)||[]).find(r=>r.key===k);const j=await api('/api/demo',{op:'back',key:k,amount:(cur&&cur.mine||0)+(+a)});if(j&&j.ok){DEMO=j;renderModal()}else if(j&&j.error)toast(j.error)},
  slotGo:v=>switchSlot(v==='season'||v==='team'?v:'main'),
- teamShare:()=>teamShare(),
+ teamShare:()=>teamShare(),shareImgGo:()=>shareImgGo(),
  teamVote:async v=>{const j=await api('/api/team',{op:'vote',yes:v==='1'||v===1});if(j&&j.state){setState(j.state);play(j.events||[]);if(TEAMINFO)TEAMINFO.voted=!!(j.state.vote);LM=null;renderModal();const e=(j.events||[]).find(x=>x.t==='vote');toast(j.error||(e&&e.result==='go'?'The founders agreed: '+e.label+'.':e&&e.result==='no'?'The founders said no: '+e.label+'.':'Vote recorded. Waiting for the others.'))}else if(j&&j.error)toast(j.error)},
  teamJoin:()=>{const c=(($('#tmcode')||{}).value||'').trim(),r=(($('#tmrole')||{}).value)||'cto';if(!c)return toast('Enter the company code your friend sent you.');teamJoin(c,r)},
  teamLeave:async()=>{if(Date.now()-TMLEAVE>6000){TMLEAVE=Date.now();toast('Tap Leave again to leave the team company. Your co-founders keep running it.');return}TMLEAVE=0;const j=await api('/api/team',{op:'leave'});if(j&&j.ok){TEAM=null;toast('You left the team company.');if(SLOT==='team')switchSlot('main');else renderModal()}},

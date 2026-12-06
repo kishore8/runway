@@ -336,3 +336,6 @@ ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
 .feed-rx{display:flex;gap:6px;flex-wrap:wrap}
 .feed-rx .rx{border:1px solid rgba(127,127,127,.3);background:transparent;color:inherit;border-radius:999px;padding:3px 10px;cursor:pointer;font-size:1em}
 .feed-rx .rx.on{background:rgba(79,143,247,.18);border-color:var(--accent,#4f8ff7)}
+
+.share-img{display:block;width:100%;max-width:360px;margin:8px auto;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.35)}
+.modal a.btn,#sheet a.btn{text-decoration:none}
