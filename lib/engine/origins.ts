@@ -32,9 +32,9 @@ export const ORIGINS = {
   },
   student: {
     n: 'Student founder', d: 'Final year, placement season, and a side project people actually use. Little money, lots of energy, and parents counting on that job offer.',
-    start: { cash: 0.35, hype: 8, morale: 10 },
+    start: { cash: 0.6, hype: 8, morale: 10 },
     ch1: 'The Hostel Room',
-    scene: (x) => [['friend', 'Placement interviews start Monday. Are you even going to show up?'], ['you', 'Our project has two thousand users. Nobody is paying us. Yet.'], ['dad', 'We took a loan for your fees. A company job first, then do what you like.'], ['priya', 'I am skipping placements too. Let us do this properly, not as a side project.'], ['you', `${x.co} is not a side project any more.`]],
+    scene: (x) => [['friend', 'Placement interviews start Monday. Are you even going to show up?'], ['you', 'Our project has a few dozen people using it every day. Nobody is paying us. Yet.'], ['dad', 'We took a loan for your fees. A company job first, then do what you like.'], ['priya', 'I am skipping placements too. Let us do this properly, not as a side project.'], ['you', `${x.co} is not a side project any more.`]],
     story: 'skipping campus placements to build a startup from a hostel room', pitch: 'Show how you got users before graduating',
     year1: 'A year ago you skipped placement week.', winter: 'We started with nothing in a hostel room. We can survive on less again.',
     mom: 'A year ago you told us you were not taking the job offer. Your father did not speak to you for three days.',

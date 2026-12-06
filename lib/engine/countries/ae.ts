@@ -37,6 +37,7 @@ export const AE: Pack = {
   mother: { s: 'Mama', n: 'Amma', w: 'Mama', e: 'Mum' },
   father: { s: 'Baba', n: 'Appa', w: 'Baba', e: 'Dad' },
   tax: .09, vat: { def: 5, food: 5, name: 'VAT', note: 'The UAE charges 5% VAT on most goods and services. Some basics are zero-rated.' },
+  fyEnd: 11,
   exchange: 'DFM and ADX', legal: { pvt: 'Free zone company', llp: 'Mainland LLC' },
   invtype: { angel: 'Angels', vc: 'Gulf VC', govt: 'Government support', aif: 'Sovereign-backed fund', foreign: 'Foreign VC' },
   inv: {

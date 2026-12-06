@@ -609,7 +609,9 @@ const opsCost=()=>Math.round(mrr()*((1-GMR())*(1+(cityMul('ops')-1)*.25)+.06*cit
 /* The wider team: beyond your named hires, a real company at this revenue needs more people. */
 const staffN=()=>S.phase==='hq'?Math.max(0,Math.round((arr()/RPE()-heads())*(S.staffAdj||1))):0;
 const staffCost=()=>Math.round(staffN()*100000*cityMul('sal'));
-function fyOf(i){const t=(S.sm||0)+i,y=(S.sy||CUR_Y)+Math.floor(t/12),mo=((t%12)+12)%12,st=mo>=3?y:y-1;return `FY ${st}-${String((st+1)%100).padStart(2,'0')}`}
+/* Financial year end: March in India and the UK's common default here; calendar year (December) where the pack says so */
+const fyEnd=()=>PK&&PK.fyEnd!=null?PK.fyEnd:2;
+function fyOf(i){const t=(S.sm||0)+i,y=(S.sy||CUR_Y)+Math.floor(t/12),mo=((t%12)+12)%12,e=fyEnd();if(e===11)return `FY ${y}`;const st=mo>e?y:y-1;return `FY ${st}-${String((st+1)%100).padStart(2,'0')}`}
 /* Cash tied up as the business grows: customers who haven't paid yet, and stock on the shelves. */
 function wcStep(rev){if(S.phase!=='hq')return;const t=MK.workingCapital(ARCH(),rev,cogs(rev));if(S.wc==null){S.wc=t;return}const d=t-S.wc;S.wc=t;
  if(d>=1)S.cash-=OUT(d,'wc','More cash tied up: customers yet to pay and stock');else if(d<=-1)S.cash+=IN(-d,'wc','Cash released: customers paid and stock sold')}
@@ -644,7 +646,7 @@ function closeMonth(rev,sal,ops){ledFlush();const debtPaid=payLoans(rev)||0;if(r
   const bs=Math.round((L.cur.wc||0)+(L.cur.short||0)+(L.cur.ap||0));rec.bs=bs;rec.ap=Math.round(S.ap||0);
   rec.capex=capex;rec.dep=dep;rec.oneoff=other+capex-bs;rec.upk=bldUpkeep();rec.pbt=rec.ebitda+rec.oneoff-dep}
  const fy=f.fys[rec.fy]||(f.fys[rec.fy]={rev:0,pbt:0,tax:0,gst:0,months:0});fy.rev+=rev;fy.sal=(fy.sal||0)+sal;fy.mk=(fy.mk||0)+mk;fy.inf=(fy.inf||0)+inf;fy.off=(fy.off||0)+off;fy.adm=(fy.adm||0)+adm;fy.pbt+=rec.pbt;fy.gst+=rec.gst;fy.months++;
- if((((S.sm||0)+i)%12+12)%12===2){const yt=FIN.yearEndTax(fy.pbt,f.loss,PK?PK.tax:TAXR),tx=yt.taxable,tax=yt.tax;f.loss=yt.lossCarried;
+ if((((S.sm||0)+i)%12+12)%12===fyEnd()){const yt=FIN.yearEndTax(fy.pbt,f.loss,PK?PK.tax:TAXR),tx=yt.taxable,tax=yt.tax;f.loss=yt.lossCarried;
   fy.tax=tax;fy.closed=1;rec.tax=tax;
   if(tax>0){const paid=S.phase==='hq'?Math.min(tax,Math.max(0,Math.round(S.cash))):tax;rec.tax=paid;if(paid)S.cash-=OUT(paid,'tax',`Income tax for ${rec.fy}`);if(tax>paid)S.ap=(S.ap||0)+tax-paid;log(`${rec.fy} closed: income tax of ${money(tax)} on ${money(tx)} of taxable profit${paid<tax?`. You could only pay ${money(paid)}; the rest is owed`:' paid'}.`,'bad');toast(`${rec.fy} closed: income tax ${money(tax)}`)}
   else log(`${rec.fy} closed with no income tax due. Losses carried forward: ${money(f.loss)}.`)}
@@ -709,11 +711,11 @@ function resolveMonth(){const i=sec();
  S.hype=Math.round(S.hype*.88+3);S.morale=clamp(S.morale-3);S.month++;stat('month');S.mi=S.month-1;alUse();climStep();ageMonth();S.hist.push(rev);S.peak=Math.max(S.peak,rev);
  const pen=[];for(const id in S.reg){const g=S.reg[id];if(!g.ok&&!g.hq&&S.month>=g.at){g.ok=1;log(`Approved: ${RG(id).name}.`,'good')}}
  const fine=(amt,msg)=>{S.cash-=OUT(amt,'fine',msg);pen.push(msg+` (−${money(amt)})`);log(msg,'bad')};
- if(isDue(RG('gst')))fine(Math.max(10000,Math.round(rev*.18)),'You crossed the GST limit without registering. Tax, interest and a late-registration penalty are piling up.');
- if(isDue(RG('fssai'))&&rng()<.35){fine(100000,'A food safety officer found you selling without an FSSAI number.');S.users=Math.round(S.users*.9)}
- if(isDue(RG('lm'))&&rng()<.25)fine(50000,'A Legal Metrology inspector fined you for missing label declarations.');
- if(isDue(RG('post'))&&S.month>=(S.reg.incorp.at||0)+6)fine(50000,'You missed the INC-20A deadline. Penalties apply and you can\'t borrow until it is fixed.');
- if(isDue(RG('se'))&&rng()<.2)fine(25000,'A labour inspector fined you for not registering under the Shops and Establishments Act.');
+ if(isDue(RG('gst')))fine(Math.max(10000,Math.round(rev*.18)),`You crossed the sales-tax limit without registering (${RG('gst').name}). Tax, interest and a late-registration penalty are piling up.`);
+ if(isDue(RG('fssai'))&&rng()<.35){fine(100000,`A food safety officer found you selling without this done: ${RG('fssai').name}.`);S.users=Math.round(S.users*.9)}
+ if(isDue(RG('lm'))&&rng()<.25)fine(50000,`An inspector fined you for missing label declarations (${RG('lm').name}).`);
+ if(isDue(RG('post'))&&S.month>=(S.reg.incorp.at||0)+6)fine(50000,`You missed the deadline for ${RG('post').name}. Penalties apply and you can't borrow until it is fixed.`);
+ if(isDue(RG('se'))&&rng()<.2)fine(25000,`A labour inspector fined you for operating without this done: ${RG('se').name}.`);
  S.fin.cur.mk=lev().budget;closeMonth(rev,salG(),opsG()+cg+lev().budget);
  return{nu,churn,rev,bn,pen}}
 function choose(i){const card=cardById(S.card);if(!card)return;const ch=card.c[i];if(ch.need&&!done(ch.need))return toast(`First complete: ${RG(ch.need).name}`);S.notes=[];let r=pick(ch);
@@ -731,15 +733,17 @@ function cardCause(c){try{return c&&c.cause?`Why now: ${c.cause(S)}.`:''}catch(e
 function nextMonth(){const r=nextMonth0();if(!M&&S.phase==='garage')runwayCheck();return r}
 function nextMonth0(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<b*(les('cash')?6:2)&&!S.lowWarn){S.lowWarn=1;toast(`Careful: only about ${Math.max(1,Math.floor(S.cash/b))} month(s) of cash left. Pick cheaper options or grow revenue.`)}}
  if(S.cash<0&&!S.rescued&&S.month<=24){S.rescued=1;M={k:'scene',title:'The bank balance is red',lines:[['you','The account is overdrawn. Salaries are due Monday.'],['amma','I have an FD I was saving for your wedding. Take it. Weddings can wait, dreams cannot.'],['priya','Or we both freelance nights for a few months. It will hurt, but we keep going.']],
-  choices:[{l:'Take Amma\'s FD (₹6 lakh)',fx:{cash:600000-S.cash,morale:-4},flag:{fd:1},t:'Amma transfers the money without a word. You promise yourself you will pay her back with interest.'},{l:'Freelance nights (₹4 lakh, exhausting)',fx:{cash:400000-S.cash,morale:-18},t:'Three months of 2 am code reviews for other people. The company survives.'},{l:'Shut it down',fx:{},shut:1,t:'You close the company.'}]};return save(),render()}
+  choices:[{l:'Take Amma\'s FD (₹6 lakh)',fx:{cash:600000-S.cash,morale:-4},flag:{fd:1},t:'Amma transfers the money without a word. You promise yourself you will pay her back with interest.'},{l:'Freelance nights (₹4 lakh, exhausting)',fx:{cash:400000-S.cash,morale:-18},t:'Three months of 2 am code reviews for other people. The company survives.'},{l:'Shut it down',fx:{},shut:1,t:'You close the company.'}]};return drawCard()}
  if(S.cash<0&&S.clim&&!S.lastChance){S.lastChance=1;const b=Math.max(50000,Math.round(Math.max(burn()-mrr(),burn()*.5)*3/1000)*1000),amt=b-S.cash;
   M={k:'event',e:{title:'Last chance',text:`The account is ${money(-S.cash)} overdrawn and the family money is gone. You can borrow one more time, take outside work to keep the lights on, or close the company with your head held high.`,c:[
    {l:`Emergency loan (${money(amt)}, about 30% a year)`,loan:{k:'debt',amt,emi:Math.round(amt*1.3/12),left:Math.round(amt*1.3)},fx:{morale:-6},t:'The money arrives in two days. So will the repayments, every month.'},
    {l:'Take a consulting contract for three months',fx:{cash:amt,morale:-15,usersPct:-10,hype:-6},t:'You build someone else\'s product by day and yours at night. Some customers notice.'},
-   {l:'Close the company',shut:1,fx:{},t:'You close the company.'}]}};return save(),render()}
+   {l:'Close the company',shut:1,fx:{},t:'You close the company.'}]}};return drawCard()}
  if(S.cash<0)return end('broke');if(S.morale<=0)return end('burnout');
  if(mrr()>=GOALS[0].at){const n=unlockNeeds();if(!n.length)return unlockHQ();if(!S.gateMsg){S.gateMsg=1;log(`₹1 crore ARR! But investors\' due diligence found gaps: ${n.map(id=>RG(id).name).join(', ')}. Complete them in the Playbook to unlock your campus.`,'bad');toast('Complete your setup checklist to unlock the campus')}}
- S.cardWhy='';const era=eraDue();if(era){S.card=era.id;return save(),render()}
+ drawCard()}
+/* the month's card is drawn even when a cash rescue opens first, so last month's card never plays twice */
+function drawCard(){S.cardWhy='';const era=eraDue();if(era){S.card=era.id;return save(),render()}
  if(S.q.length){S.card=S.q.shift();return save(),render()}
  if(aiReady()&&S.month>=3&&rng()<.6){S.card='ai_wait';emit({t:'need_ai',kind:'card'});return}
  {const ad=arcDue(),tw=ad.filter(e=>String(e.id).startsWith('tw_'));if(tw.length||(ad.length&&rng()<.35)){S.arcCard={...arcEvent(tw.length?tw[0]:ad[rnd(ad.length)]),id:'arc'};S.card='arc';return save(),render()}}

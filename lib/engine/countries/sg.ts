@@ -37,6 +37,7 @@ export const SG: Pack = {
   mother: { s: 'Mum', n: 'Mak', w: 'Amma', e: 'Mum' },
   father: { s: 'Dad', n: 'Bapak', w: 'Appa', e: 'Dad' },
   tax: .17, vat: { def: 9, food: 9, name: 'GST', note: 'Singapore charges 9% GST on most goods and services once you are registered.' },
+  fyEnd: 11,
   exchange: 'SGX', legal: { pvt: 'Pte Ltd', llp: 'LLP' },
   invtype: { angel: 'Angels', vc: 'Singapore VC', govt: 'Government grants', aif: 'Growth fund', foreign: 'Foreign VC' },
   inv: {

@@ -38,6 +38,7 @@ export const US: Pack = {
   mother: { s: 'Mom', n: 'Ma', w: 'Mom', e: 'Mama' },
   father: { s: 'Dad', n: 'Pa', w: 'Dad', e: 'Papa' },
   tax: .21, vat: { def: 7, food: 0, name: 'sales tax', note: 'US sales tax is set by each state and city, often 4–10%, and many states exempt groceries and some services.' },
+  fyEnd: 11,
   exchange: 'NASDAQ', legal: { pvt: 'C-corp', llp: 'LLC' },
   invtype: { angel: 'Angels', vc: 'US VC', govt: 'Government grants', aif: 'Growth fund', foreign: 'Foreign VC' },
   inv: {

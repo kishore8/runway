@@ -33,7 +33,7 @@ for (const country of COUNTRIES) {
   const secs = (E as any).SECTORS.filter((x: any) => !x.hidden).map((x: any) => x.id);
   const cities = country === 'in' ? E.CITIES : (E as any).PACKS[country].cities;
   for (let k = 0; k < PER; k++, n++) {
-    const style = STYLES[n % 3], origin = ORIGINS[(n * 5) % 6], sector = secs[(n * 7) % secs.length], city = cities[k % cities.length];
+    const style = STYLES[n % 3], origin = ORIGINS[Math.floor(n / 3) % 6], sector = secs[(n * 7) % secs.length], city = cities[k % cities.length];
     const tag = `${country}/${sector}/${origin}/${style}/${city}`;
     const seen = new Set<string>();
     const report = (kind: string, msg: string) => { const key = kind + msg.slice(0, 60); if (!seen.has(key)) { seen.add(key); problems.push(`${tag}: ${kind}: ${msg}`); } };

@@ -10,6 +10,8 @@ export type Pack = {
   pools: Record<string, Pool>; region: Record<string, string>; mother: Record<string, string>; father?: Record<string, string>;
   tax: number; vat: { def: number; food: number; name: string; note: string };
   exchange: string; legal: { pvt: string; llp: string };
+  /** month index (0 = Jan) the financial year ends; default March (2) */
+  fyEnd?: number;
   invtype: Record<string, string>; inv: Record<string, { n: string; d: string }>; acq: string[];
   sectors: Record<string, { name: string; like: string; pitch: string; co: string; story: string }>;
   regs: Record<string, any>; eras: Record<string, any>; words: [string, string][];
@@ -53,7 +55,7 @@ export function loc(p: Pack, t: string): string {
   return s;
 }
 
-export const INDIA_SRC = /₹|\blakhs?\b|\bcrores?\b|\bGST\b|\bSEBI\b|\bNSE\b|\bBSE\b|\bUPI\b|Diwali|Aadhaar|\bMCA\b|DPIIT|India|Hindi|Tamil|Telugu|Kannada|Marathi|Bengali|kirana|\bPAN\b|FEMA|Startup India|\bEPF\b|\bESI\b|MSME|Pvt Ltd|\bRBI\b|\bIPL\b|cricket|Bengaluru|Mumbai|Gurugram|Hyderabad|Chennai|Kolkata|\bPune\b|\bDelhi\b|Ayurved|\bCA\b|tiffin|aunty|rupee|\bINR\b|desi\b|Navratri|Dussehra|Holi\b|Ghats|samosa|\bCCPS\b|\bAIF\b|SIDBI|\bROC\b|\bTAN\b|\bDIN\b|\bCIN\b|Karnataka|Maharashtra|Tamil Nadu|Telangana|Gujarat|chai\b|Zomato|Swiggy|Paytm|PhonePe|Zepto|Blinkit|Flipkart|Zoho|Freshworks|Bharat|[Tt]ier[- ]?[23]\b|[Tt]ier (two|three)|[Vv]ernacular|Bhiwandi|\bGoa\b|Big Billion|FC-GPR|model code of conduct|angel round|Income tax survey|[Ii]ndian languages|regional languages|local languages|jugaad|rickshaw|auto-rickshaw|dhaba|\bthali\b|biryani|\bdosa\b|masala|paneer|\blassi\b|Bollywood|Hinglish|\bji\b|Reliance(?! Health)|Tata\b|Infosys|Wipro|\bTCS\b|Nykaa|\bOla\b|Byju|lockdown in India|Gandhi|Modi\b|IIT\b|IIM\b|JEE\b|NEET\b|UPSC|\bFD\b|\bbhai\b|\bdidi\b|\bkurta|\bsaree|\bghee\b|\broti\b|Sensex|Nifty|\bmandi\b|\bsabzi|D-Mart|\bpaise\b|\bnaukri|Naukri|\bshaadi|\bpuja\b|\bpooja\b|\bmithai/;
+export const INDIA_SRC = /₹|\blakhs?\b|\bcrores?\b|\bGST\b|\bSEBI\b|\bNSE\b|\bBSE\b|\bUPI\b|Diwali|Aadhaar|\bMCA\b|DPIIT|India|Hindi|Tamil|Telugu|Kannada|Marathi|Bengali|kirana|\bPAN\b|FEMA|Startup India|\bEPF\b|\bESI\b|MSME|Pvt Ltd|\bRBI\b|\bIPL\b|cricket|Bengaluru|Mumbai|Gurugram|Hyderabad|Chennai|Kolkata|\bPune\b|\bDelhi\b|Ayurved|\bCA\b|tiffin|aunty|rupee|\bINR\b|desi\b|Navratri|Dussehra|Holi\b|Ghats|samosa|\bCCPS\b|\bAIF\b|SIDBI|\bROC\b|\bTAN\b|\bDIN\b|\bCIN\b|Karnataka|Maharashtra|Tamil Nadu|Telangana|Gujarat|chai\b|Zomato|Swiggy|Paytm|PhonePe|Zepto|Blinkit|Flipkart|Zoho|Freshworks|Bharat|[Tt]ier[- ]?[23]\b|[Tt]ier (two|three)|[Vv]ernacular|Bhiwandi|\bGoa\b|Big Billion|FC-GPR|model code of conduct|angel round|Income tax survey|[Ii]ndian languages|regional languages|local languages|jugaad|rickshaw|auto-rickshaw|dhaba|\bthali\b|biryani|\bdosa\b|masala|paneer|\blassi\b|Bollywood|Hinglish|\bji\b|Reliance(?! Health)|Tata\b|Infosys|Wipro|\bTCS\b|Nykaa|\bOla\b|Byju|lockdown in India|Gandhi|Modi\b|IIT\b|IIM\b|JEE\b|NEET\b|UPSC|\bFD\b|\bbhai\b|\bdidi\b|\bkurta|\bsaree|\bghee\b|\broti\b|Sensex|Nifty|\bmandi\b|\bsabzi|D-Mart|\bpaise\b|\bnaukri|Naukri|\bshaadi|\bpuja\b|\bpooja\b|\bmithai|FSSAI|Legal Metrology|INC-20A|Shops and Establishments/;
 
 export const INDIA_RE = new RegExp(INDIA_SRC.source);
 const reCache: Record<string, RegExp> = {};
