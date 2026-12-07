@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Ctl } from './Game';
 import { money, gameDate, runwayShort } from './format';
 import { Icon } from './icons';
+import { isMuted, setMuted, onMute } from './sfx';
 
 /** A number that counts to its new value, the way game currencies do. */
 export function useCount(target: number, ms = 650) {
@@ -27,7 +28,7 @@ export function Header({ ctl }: { ctl: Ctl }) {
     <header className="hud">
       <div className="who">
         <h1>{s.founder.co}</h1>
-        <span className="date"><Icon n="clock" size={14} />{gameDate(s.start, s.mi)}</span>
+        <span className="hr"><Mute /><span className="date"><Icon n="clock" size={14} />{gameDate(s.start, s.mi)}</span></span>
       </div>
       <div className="pills">
         <div className="pill cash"><i><Icon n="cash" size={17} /></i><div><b className={s.cash < 0 ? 'neg' : ''}>{money(cash, true)}</b><small>Cash</small></div></div>
@@ -42,4 +43,10 @@ export function Header({ ctl }: { ctl: Ctl }) {
       </div>
     </header>
   );
+}
+
+function Mute() {
+  const [m, setM] = useState(false);
+  useEffect(() => { setM(isMuted()); return onMute(setM); }, []);
+  return <button className="mute" aria-pressed={m} aria-label={m ? 'Sound off. Turn sound on' : 'Sound on. Turn sound off'} onClick={() => setMuted(!m)}><Icon n={m ? 'soundoff' : 'sound'} size={18} /></button>;
 }

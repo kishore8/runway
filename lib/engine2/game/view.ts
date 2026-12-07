@@ -1,7 +1,8 @@
 // Everything the play screen needs in one object, computed on the server from the full state.
 // The client never sees hidden numbers; it gets the public state plus ready-made readings.
 import type { GameState } from './state.ts';
-import { publicView } from './api.ts';
+import { publicView, month } from './api.ts';
+import { forecast } from './forecast.ts';
 import * as E from './econ.ts';
 import { fundingOf } from './systems/funding.ts';
 import { monthsInfo, paceOf, KINDS, SOONER, WINDOW_MS } from './systems/pace.ts';
@@ -42,6 +43,7 @@ export function view(s: GameState, now: number) {
     activities: { left: KINDS.filter((k) => p.win !== win || !p.done.includes(k)), minutes: SOONER, nextWindow: (win + 1) * WINDOW_MS, cur: publicView(s).pace?.cur ?? null, last: p.last },
     brain: { pressures: read.pressures.slice(0, 3), strengths: read.strengths.slice(0, 3), habits },
     cast: CAST,
+    forecast: s.launched && s.phase !== 'over' ? forecast(s, (c) => month(c, now).state) : null,
   };
 }
 export type View = ReturnType<typeof view>;

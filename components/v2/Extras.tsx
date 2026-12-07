@@ -88,8 +88,8 @@ export function TeamBar({ ctl }: { ctl: Ctl }) {
   );
 }
 
-const WHO: { k: string; n: string; c: string }[] = [
-  { k: 'cofounder', n: 'Ira Menon', c: '#4c7cf0' }, { k: 'investor', n: 'Zoya Sheikh', c: '#e0832b' }, { k: 'cfo', n: 'Kulkarni Uncle', c: '#3aa37a' }, { k: 'mentor', n: 'Neel Shah', c: '#1f9e95' },
+const WHO: { k: string; n: string; c: string; id: string }[] = [
+  { k: 'cofounder', n: 'Ira Menon', c: '#4c7cf0', id: 'ira' }, { k: 'investor', n: 'Zoya Sheikh', c: '#e0832b', id: 'zoya' }, { k: 'cfo', n: 'Kulkarni Uncle', c: '#3aa37a', id: 'kulkarni' }, { k: 'mentor', n: 'Neel Shah', c: '#1f9e95', id: 'neel' },
 ];
 /** Ask an advisor about your company. */
 export function Advisor({ slot }: { slot: Slot }) {
@@ -107,9 +107,9 @@ export function Advisor({ slot }: { slot: Slot }) {
     <section>
       <h2><Icon n="call" size={22} />Ask an advisor</h2>
       <div className="whos" role="radiogroup" aria-label="Who to ask">
-        {WHO.map((x) => <button key={x.k} role="radio" aria-checked={who === x.k} className={who === x.k ? 'on' : ''} onClick={() => setWho(x.k)}><Avatar name={x.n} color={x.c} size={40} /><span>{x.n.split(' ')[0]}</span></button>)}
+        {WHO.map((x) => <button key={x.k} role="radio" aria-checked={who === x.k} className={who === x.k ? 'on' : ''} onClick={() => setWho(x.k)}><Avatar id={x.id} name={x.n} color={x.c} size={40} /><span>{x.n.split(' ')[0]}</span></button>)}
       </div>
-      {a && <ol className="talk"><li><Avatar name={a.name || w.n} color={w.c} size={48} /><div className="bubble"><b>{a.name || w.n}</b><q>{a.text}</q></div></li></ol>}
+      {a && <ol className="talk"><li><Avatar id={w.id} name={a.name || w.n} color={w.c} size={48} /><div className="bubble"><b>{a.name || w.n}</b><q>{a.text}</q></div></li></ol>}
       <form className="inline" onSubmit={(e) => { e.preventDefault(); if (q.trim().length >= 3) ask(); }}>
         <label>Your question<input value={q} maxLength={300} onChange={(e) => setQ(e.target.value)} placeholder="Should I raise now or wait?" /></label>
         <button className="primary" disabled={busy || q.trim().length < 3}>{busy ? 'Thinking…' : 'Ask'}</button>

@@ -12,10 +12,12 @@ import { You } from './You';
 import { Over } from './Over';
 import { Activity } from './Activity';
 import { Header } from './Header';
+import { coachStep } from './Today';
 import { Scene } from './Scene';
 import { Icon } from './icons';
 import { money } from './format';
 import { call } from './client';
+import { play as sfx } from './sfx';
 
 export type Tab = 'today' | 'company' | 'team' | 'money' | 'you';
 const TABS: { k: Tab; n: string }[] = [
@@ -32,7 +34,9 @@ export function Game({ clientFor }: { clientFor: (slot: Slot) => GameClient }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('');
-  const [tab, setTab] = useState<Tab>('today');
+  const [tab, setTabRaw] = useState<Tab>('today');
+  const [dir, setDir] = useState<'l' | 'r'>('r');
+  const setTab = (t: Tab) => { setDir(TABS.findIndex((x) => x.k === t) >= TABS.findIndex((x) => x.k === tab) ? 'r' : 'l'); setTabRaw(t); };
   const [now, setNow] = useState(() => Date.now());
   const [at, setAt] = useState(() => Date.now()); // when the server computed this view
   const take = (nv: View | null) => { setV(nv); setAt(Date.now()); };
@@ -74,6 +78,7 @@ export function Game({ clientFor }: { clientFor: (slot: Slot) => GameClient }) {
     if (r.view) take(r.view);
     if (r.team) setTeam(r.team);
     const c = celebrate(r.events || []);
+    cue(a, r.events || [], r.view as View | null, !!r.error);
     if (c) { setFx({ ...c, id: Date.now() }); setTimeout(() => setFx(null), 2800); }
     if (r.error) { setErr(friendly(r.error)); return false; }
     return true;
@@ -92,6 +97,7 @@ export function Game({ clientFor }: { clientFor: (slot: Slot) => GameClient }) {
   const refresh = () => client.load().then((r) => { if (r.view) take(r.view); setTeam(r.team); });
   if (!v) return <div className="rw2"><Scene /><Start onStart={start} busy={busy} err={err} slot={slot} onSlot={(x) => { setSlot(x); setTab('today'); }} /></div>;
   const s = v.state;
+  const coachGo = (() => { try { return coachStep({ v, act, busy, go: setTab, now, at, slot, setSlot, team, refresh } as Ctl)?.go; } catch { return undefined; } })();
   const ctl: Ctl = { v, act, busy, go: setTab, now, at, slot, setSlot: (x) => { setSlot(x); setTab('today'); }, team, refresh };
   if (s.phase === 'over') return <div className="rw2"><Scene /><Burst fx={fx} /><Over ctl={ctl} onAgain={() => { setV(null); setTeam(undefined); }} /></div>;
 
@@ -102,7 +108,7 @@ export function Game({ clientFor }: { clientFor: (slot: Slot) => GameClient }) {
       <Burst fx={fx} />
       {err && <p className="err" role="alert">{err}</p>}
       {info && <p className="info" role="status" onClick={() => setInfo('')}>{info}</p>}
-      <main className="page">
+      <main className={'page in-' + dir} key={tab + slot}>
         {tab === 'today' && <Today ctl={ctl} />}
         {tab === 'company' && <Company ctl={ctl} />}
         {tab === 'team' && <Team ctl={ctl} />}
@@ -112,7 +118,7 @@ export function Game({ clientFor }: { clientFor: (slot: Slot) => GameClient }) {
       {v.activities.cur && <Activity ctl={ctl} />}
       <nav className="tabs" aria-label="Sections">
         {TABS.map((t) => (
-          <button key={t.k} className={tab === t.k ? 'on' : ''} aria-current={tab === t.k ? 'page' : undefined} onClick={() => setTab(t.k)}>
+          <button key={t.k} className={(tab === t.k ? 'on' : '') + (coachGo === t.k && tab !== t.k ? ' pulse' : '')} aria-current={tab === t.k ? 'page' : undefined} onClick={() => setTab(t.k)}>
             <Icon n={t.k} size={22} /><span>{t.n}</span>{t.k === 'today' && s.pending && <i className="dot" aria-label="decision waiting" />}
           </button>
         ))}
@@ -126,6 +132,18 @@ function friendly(e: string) {
   if (e === 'decide first') return 'Make the decision on Today first.';
   if (e === 'next month is not ready yet') return 'The next month is not ready yet. Try something from "While you wait".';
   return e.charAt(0).toUpperCase() + e.slice(1) + (/[.?]$/.test(e) ? '' : '.');
+}
+
+/** The sound and touch for what just happened. */
+function cue(a: Act, ev: { t: string; [k: string]: unknown }[], v: View | null, err: boolean) {
+  if (err) return sfx('tap');
+  if (ev.some((e) => e.t === 'game.over')) return sfx(ev.some((e) => e.t === 'game.over' && (e.kind === 'ipo' || (e.kind === 'acq' && Number(e.payout) > 0))) ? 'win' : 'bad');
+  if (ev.some((e) => e.t === 'funding.closed' || e.t === 'product.launched')) return sfx('win');
+  if (ev.some((e) => e.t === 'funding.offer' || e.t === 'funding.acq')) return sfx('good');
+  if (a.type === 'decide' && v?.state.last) return sfx(v.state.last.ok ? 'good' : 'bad');
+  if (a.type === 'month') return sfx('month');
+  if (a.type === 'hire' || a.type === 'accept') return sfx('coin');
+  sfx('tap');
 }
 
 /** Big moments get a moment: launches, money raised, exits. */

@@ -24,3 +24,12 @@ export const load = (s: GameState) => { const S = sectorOf(s); return s.market.u
 export const growth = (s: GameState) => { const b = s.books, n = b.length; if (n < 2 || b[n - 2].revenue <= 0) return 0; return b[n - 1].revenue / b[n - 2].revenue - 1; };
 /** What the company is worth, for league and season tables: cash plus about six times yearly revenue. */
 export const worth = (s: GameState) => Math.max(0, Math.round(Math.max(0, s.cash) + revenue(s) * 12 * 6));
+/** Months until cash runs out if the recent trend in monthly profit continues (99 = never). */
+export function trendRunway(s: GameState) {
+  const b = s.books.slice(-4);
+  if (b.length < 3) return runway(s);
+  const nets = b.map((x) => x.net), slope = (nets[nets.length - 1] - nets[0]) / (nets.length - 1);
+  let cash = s.cash, n = net(s);
+  for (let m = 1; m <= 36; m++) { n += slope; cash += n; if (cash < 0) return m; }
+  return 99;
+}

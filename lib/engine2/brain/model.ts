@@ -82,3 +82,14 @@ export function weigh(kind: string | null | undefined, f: Features, beat?: strin
 
 /** The habit rules in force (for showing the founder what their habits do). */
 export const habitRules = () => W.HABITS;
+
+/** The director's multiplier for a kind of story, given the tension and the last kind shown. */
+export function directorWeight(kind: string | null | undefined, f: Features, lastKind?: string): number {
+  const D = (W as any).DIRECTOR; if (!D || !kind) return 1;
+  const trouble = D.troubleKinds.includes(kind);
+  let w = 1;
+  if (f.tension >= D.high) w *= trouble ? D.easeX : D.reliefX;
+  else if (f.tension <= D.low) w *= trouble ? D.biteX : 1;
+  if (lastKind && kind === lastKind) w *= D.repeatX;
+  return w;
+}

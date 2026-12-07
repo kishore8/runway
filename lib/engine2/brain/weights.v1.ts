@@ -13,6 +13,7 @@ export const VERSION = 1;
 
 export const SIGNALS: Signal[] = [
   { id: 'cash_low', k: 'cash', side: 'press', ev: 'money', f: 'runway', test: 'lt', t: 12, a: 0, d: 10, b: 0 },
+  { id: 'cash_trend', k: 'cash', side: 'press', ev: 'money', f: 'trend', test: 'lt', t: 9, a: 0, d: 12, b: 0.15, when: ['runway', 'ge', 12] },
   { id: 'support', k: 'support', side: 'press', ev: 'support', f: 'supCov', test: 'lt', t: 0.85, a: 2, b: 0, hq: true },
   { id: 'capacity', k: 'capacity', side: 'press', ev: 'outage', f: 'full', test: 'gt', t: 0.8, a: 4, b: 0, hq: true },
   { id: 'security', k: 'security', side: 'press', ev: 'security', f: 'secUsers', test: 'gt', t: 3000, a: 0, d: 60000, raw: true, b: 0.2, hq: true },
@@ -53,6 +54,10 @@ export const HABITS: Habit[] = [
   ['curious', 'lo', 'rival', 1.2],
 ];
 export const HABIT_LO = 0.35, HABIT_HI = 0.68;
+
+/** The director: when tension is high, trouble eases off and good news gets likelier; when the story is
+ *  too calm, pressures bite harder. The same kind of story twice in a row is damped. */
+export const DIRECTOR = { high: 65, low: 20, troubleKinds: ['money', 'outage', 'security', 'rival', 'reg', 'people', 'support'], easeX: 0.55, reliefX: 1.6, biteX: 1.35, repeatX: 0.35 };
 
 /** Learned layer: per event kind, a log-linear tilt over features. Empty in v1 (no effect); training fills it. */
 export const LEARNED: Record<string, Record<string, number>> = {};

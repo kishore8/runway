@@ -1,6 +1,7 @@
 import type { Ctl } from './Game';
 import { money, waitText, pct } from './format';
 import { Icon, Avatar } from './icons';
+import { Scene as StoryArt } from './art';
 import { TeamBar, Advisor } from './Extras';
 import { AdButton } from './Ads';
 
@@ -19,10 +20,11 @@ export function Today({ ctl }: { ctl: Ctl }) {
   return (
     <>
       <TeamBar ctl={ctl} />
-      <NextStep ctl={ctl} />
+      <Coach ctl={ctl} />
       <Month ctl={ctl} />
       <Wait ctl={ctl} />
       <Reads ctl={ctl} />
+      <Futures ctl={ctl} />
       <Advisor slot={ctl.slot} />
     </>
   );
@@ -37,6 +39,7 @@ function Story({ ctl }: { ctl: Ctl }) {
   const k = KIND[p.kind] ?? ['Story', 'today'];
   return (
     <article className="story" aria-labelledby="st" key={p.id + p.mi}>
+      <StoryArt kind={p.kind} />
       <span className={'tag ' + p.kind}><Icon n={k[1]} size={14} />{p.arc ? `${p.arc[0]}, part ${p.arc[1]} of ${p.arc[2]}` : k[0]}</span>
       <h2 id="st">{p.title}</h2>
       {p.lines?.length > 0 && (
@@ -45,7 +48,7 @@ function Story({ ctl }: { ctl: Ctl }) {
             const who = cast[w] ?? { n: w, r: '', c: '#8079a3' }, me = w === 'you';
             return (
               <li key={i} className={me ? 'me' : ''}>
-                <Avatar name={who.n} color={who.c} size={48} me={me} />
+                <Avatar id={w} name={who.n} color={who.c} size={48} me={me} />
                 <div className="bubble"><b>{who.n}{!me && who.r && <small>{who.r}</small>}</b><q>{t}</q></div>
               </li>
             );
@@ -81,22 +84,35 @@ function Outcome({ ctl }: { ctl: Ctl }) {
   );
 }
 
-/** The one thing to do next, in the garage. Later the books speak for themselves. */
-function NextStep({ ctl }: { ctl: Ctl }) {
-  const { v } = ctl, s = v.state, f = v.funding;
-  let msg = '', btn: { label: string; a: { type: string } } | null = null;
-  if (!s.launched && v.product.quality < v.product.mvp) msg = `You are building the first version: ${v.product.quality} of ${v.product.mvp}. Each month brings it closer.`;
-  else if (!s.registered) { msg = 'Register the company to hire, raise money and sign contracts.'; btn = { label: 'Register the company (₹15,000)', a: { type: 'register' } }; }
-  else if (!s.launched) { msg = 'The first version is ready enough. Launch it and find out.'; btn = { label: 'Launch', a: { type: 'launch' } }; }
-  else if (f.offers.length) msg = `You have ${f.offers.length} term sheet${f.offers.length > 1 ? 's' : ''}. They expire; see Money.`;
-  else if (f.acq) msg = `${cap(f.acq.who)} wants to buy ${s.founder.co}. See Money.`;
-  else if (s.market.marketing === 0) msg = 'No marketing budget yet, so only word of mouth brings customers. Set one under Company.';
-  if (!msg) return null;
+/** The coach: Zoya walks a new founder through the first months, then speaks up only when something needs doing. */
+export function coachStep(ctl: Ctl): { id: string; text: string; btn?: { label: string; a: { type: string } }; go?: 'money' | 'company' } | null {
+  const { v } = ctl, s = v.state, f = v.funding, seen = (k: string) => { try { return localStorage.getItem('runway-coach-' + k) === '1'; } catch { return false; } };
+  if (s.mi === 0 && !seen('hello')) return { id: 'hello', text: `Welcome, ${s.founder.name}. Up top is your money: cash, and how many months it lasts. Each month you play, the company moves on. Tap the gold button to start building.` };
+  if (!s.launched && v.product.quality < v.product.mvp) return { id: 'build', text: `You are building the first version: ${v.product.quality} of ${v.product.mvp}. Every month gets you closer. Spend as little as you can until real people use it.` };
+  if (!s.registered) return { id: 'reg', text: 'It is good enough to show people. Register the company first: you need it to hire, raise money and sign contracts.', btn: { label: 'Register the company (₹15,000)', a: { type: 'register' } } };
+  if (!s.launched) return { id: 'launch', text: 'Launch. You will be a little embarrassed by it. Real customers teach faster than another month of polish.', btn: { label: 'Launch', a: { type: 'launch' } } };
+  if (f.offers.length) return { id: 'offers', text: `You have ${f.offers.length} term sheet${f.offers.length > 1 ? 's' : ''}. They expire. Read what each one costs you before you sign.`, go: 'money' };
+  if (f.acq) return { id: 'acq', text: `${cap(f.acq.who)} wants to buy ${s.founder.co}. Look at what you would actually take home.`, go: 'money' };
+  if (s.market.marketing === 0) return { id: 'mkt', text: 'Only word of mouth brings customers right now. Set a marketing budget under Company, small at first.', go: 'company' };
+  if (!v.months.ok && !v.months.free && !seen('wait')) return { id: 'wait', text: 'Months now come every three hours. While you wait, do one of these. Each brings the next month sooner and teaches the game how you work.' };
+  return null;
+}
+function Coach({ ctl }: { ctl: Ctl }) {
+  const c = coachStep(ctl);
+  if (!c) return null;
+  const done = () => { try { localStorage.setItem('runway-coach-' + c.id, '1'); } catch { /* private mode */ } ctl.refresh(); };
   return (
-    <section className="note">
-      <p>{msg}</p>
-      {btn && <button className="primary" disabled={ctl.busy} onClick={() => ctl.act(btn!.a)}>{btn.label}</button>}
-      {(f.offers.length > 0 || f.acq) && <button className="link" onClick={() => ctl.go('money')}>Open Money</button>}
+    <section className="coach" aria-live="polite">
+      <Avatar id="zoya" name="Zoya Sheikh" color="#e0832b" size={52} />
+      <div>
+        <b>Zoya</b>
+        <p>{c.text}</p>
+        <div className="pair">
+          {c.btn && <button className="primary" disabled={ctl.busy} onClick={() => ctl.act(c.btn!.a)}>{c.btn.label}</button>}
+          {c.go && <button onClick={() => ctl.go(c.go!)}>Open {c.go === 'money' ? 'Money' : 'Company'}</button>}
+          {(c.id === 'hello' || c.id === 'wait') && <button className="link" onClick={done}>Got it</button>}
+        </div>
+      </div>
     </section>
   );
 }
@@ -116,7 +132,7 @@ function Month({ ctl }: { ctl: Ctl }) {
         </table>
       ) : <p className="body">{s.founder.name}, it is your first day. Savings in the bank, an idea in your head.</p>}
       {m.ok ? (
-        <button className="primary next" disabled={ctl.busy} onClick={() => ctl.act({ type: 'month' })}><Icon n="play" size={22} />Play the next month</button>
+        <button className={'primary next' + (coachStep(ctl)?.id === 'hello' || coachStep(ctl)?.id === 'build' ? ' pulse' : '')} disabled={ctl.busy} onClick={() => { try { localStorage.setItem('runway-coach-hello', '1'); } catch { /* private */ } ctl.act({ type: 'month' }); }}><Icon n="play" size={22} />Play the next month</button>
       ) : (
         <button className="next wait" disabled><Ring left={Math.max(0, m.inMs - (ctl.now - ctl.at))} />Next month in {waitText(m.inMs - (ctl.now - ctl.at))}</button>
       )}
@@ -173,5 +189,28 @@ function Reads({ ctl }: { ctl: Ctl }) {
     </section>
   );
 }
+
+/** The brain's look ahead: the company played forward many times with nothing changed. */
+function Futures({ ctl }: { ctl: Ctl }) {
+  const f = ctl.v.forecast, s = ctl.v.state;
+  if (!f) return null;
+  const ok = Math.round(f.alive * f.futures), next = ctl.v.funding.next;
+  return (
+    <section className="futures">
+      <h2><Icon n="runway" size={22} />The next {f.months} months</h2>
+      <p className="body">The game played your company forward {f.futures} times with nothing changed. {ok === f.futures ? 'Every future still has cash.' : ok === 0 ? 'In every future, the cash runs out.' : `In ${ok} of ${f.futures}, there is still cash at the end.`}</p>
+      <div className="dots" role="img" aria-label={`${ok} of ${f.futures} futures still have cash`}>
+        {Array.from({ length: f.futures }).map((_, i) => <i key={i} className={i < ok ? 'ok' : 'gone'} />)}
+      </div>
+      <dl className="facts">
+        <div><dt>Likely revenue then</dt><dd>{money(f.revenue[1])}/mo</dd></div>
+        <div><dt>Likely cash then</dt><dd className={f.cash[1] < 0 ? 'dr' : ''}>{money(Math.max(0, f.cash[1]))}</dd></div>
+      </dl>
+      {f.brokeMonth != null && <p className="fine">Where it runs out, it usually happens around {gameDateOf(s, f.brokeMonth)}.</p>}
+      {next && next.arr > 0 && <p className="fine">{f.roundReady ? `At this pace, revenue reaches what ${next.name.toLowerCase()} investors look for in about ${f.roundReady} months.` : `At this pace, revenue does not reach what ${next.name.toLowerCase()} investors look for within a year.`}</p>}
+    </section>
+  );
+}
+const gameDateOf = (s: any, mi: number) => { const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], m = s.start.month + mi - 1; return `${M[((m % 12) + 12) % 12]} ${s.start.year + Math.floor(m / 12)}`; };
 
 export const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

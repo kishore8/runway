@@ -25,6 +25,7 @@ export function facts(s: GameState, now: number) {
     funding_climate: f.climate, raising_now: f.raising ? f.raising.round : 'no',
     pressures: v.brain.pressures.map((p) => p.why), strengths: v.brain.strengths.map((p) => p.why),
     habits: v.brain.habits.filter((h) => h.says).map((h) => h.says),
+    ...(v.forecast ? { forecast_if_nothing_changes: { futures_with_cash_left_in_12_months: `${Math.round(v.forecast.alive * v.forecast.futures)} of ${v.forecast.futures}`, likely_monthly_revenue_in_12_months: inr(v.forecast.revenue[1]), likely_cash_in_12_months: inr(v.forecast.cash[1]), months_until_next_round_bar: v.forecast.roundReady ?? 'not within a year' } } : {}),
   };
 }
 

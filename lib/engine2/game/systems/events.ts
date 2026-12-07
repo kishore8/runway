@@ -3,7 +3,7 @@ import type { System, Ctx } from '../../kernel/registry.ts';
 import type { GameState, Fx } from '../state.ts';
 import { STORIES, matches, fill, resolveFx, type Story } from '../content/index.ts';
 import * as B from '../../brain/index.ts';
-import { runway, growth, supportCover, load, costs, revenue } from '../econ.ts';
+import { runway, growth, supportCover, load, costs, revenue, trendRunway } from '../econ.ts';
 import { fundingOf } from './funding.ts';
 
 /** What the brain sees, from the game's own state. */
@@ -12,7 +12,7 @@ export function rawOf(s: GameState): Partial<B.Raw> {
   for (const k of B.HABIT_KEYS) if ((s.brain.hbN[k] || 0) >= 2 && s.brain.hb[k] != null) habits[k] = s.brain.hb[k];
   const L = load(s);
   return {
-    hq: s.launched, mi: s.mi, runway: runway(s), growth: growth(s), supCov: supportCover(s), full: L, nearCap: L > 0.8, users: s.market.users,
+    hq: s.launched, mi: s.mi, runway: runway(s), trend: trendRunway(s), tension: s.brain.tension ?? 30, growth: growth(s), supCov: supportCover(s), full: L, nearCap: L > 0.8, users: s.market.users,
     noSec: s.team.n.sec === 0, engShort: L > 1, due: 0, regMiss: 0, lawGap: false,
     rival: s.market.rival, ops: 100, morale: s.team.morale, hype: s.market.hype, habits: habits as any,
   };
@@ -60,7 +60,7 @@ export function pickStory(ctx: Ctx): Story | null {
   if (arcs.length && r.chance(0.5)) return arcs.sort((a, b) => a.arc![1] - b.arc![1])[0];
   const f = B.featuresOf(rawOf(s)), read = B.read(f), top = read.pressures[0], best = read.strengths[0];
   const beat = top && top.score > 0.3 ? 'threat' : best && best.score > 0.3 ? 'opportunity' : undefined;
-  return r.pick(pool, (e) => B.weigh(e.kind, f, beat, top?.ev, best?.ev).total / (1 + (s.seen[e.id] || 0) * 1.5));
+  return r.pick(pool, (e) => B.weigh(e.kind, f, beat, top?.ev, best?.ev).total * B.directorWeight(e.kind, f, s.brain.lastKind) / (1 + (s.seen[e.id] || 0) * 1.5));
 }
 
 /** The "Why now" line: the strongest pressure behind this kind of story, or the habit that invited it. */
@@ -93,6 +93,7 @@ export const events: System = {
       const text = fill(s, (ok ? c.after : c.failAfter ?? c.after) || '');
       s.last = { title: p.title, choice: c.label, text, ok, learn: p.learn, mi: s.mi };
       ctx.log(`${p.title}: ${c.label}.${text ? ' ' + text : ''}`, ok ? '' : 'bad');
+      s.brain.tension = Math.max(0, Math.min(100, (s.brain.tension ?? 30) + (ok ? -4 : 14)));
       ctx.emit({ t: 'event.decided', id: p.id, kind: p.kind, i, ok });
       s.pending = null;
     },
@@ -101,10 +102,13 @@ export const events: System = {
   month(ctx) {
     const s = ctx.state as GameState;
     s.last = null;
+    // tension: money trouble and stalls raise it, good months let it out; it always drifts back to calm
+    { const rw = runway(s), g = growth(s); let t = (s.brain.tension ?? 30) * 0.88 + 30 * 0.12; if (rw < 6) t += 8; if (rw < 3) t += 6; if (g > 0.05) t -= 5; if (g < -0.05) t += 5; s.brain.tension = Math.round(Math.max(0, Math.min(100, t))); }
     if (s.pending || s.phase === 'over' || s.mi < s.nextEventAt) return;
     const st = pickStory(ctx);
     if (!st) return;
     s.seen[st.id] = (s.seen[st.id] || 0) + 1;
+    s.brain.lastKind = st.kind;
     s.pending = {
       id: st.id, kind: st.kind, title: fill(s, st.title), text: fill(s, st.text), mi: s.mi, learn: st.learn, arc: st.arc,
       lines: st.lines?.map(([w, t]) => [w, fill(s, t)] as [string, string]),

@@ -39,7 +39,7 @@ export type GameState = {
   pending: Pending | null;
   nextEventAt: number;      // month when the next event may come
   seen: Record<string, number>;
-  brain: { hb: Record<string, number>; hbN: Record<string, number>; samples: Sample[] };
+  brain: { hb: Record<string, number>; hbN: Record<string, number>; samples: Sample[]; tension?: number; lastKind?: string };
   log: { t: string; k: string; mi: number }[];
   end: { kind: EndKind; mi: number; payout: number; why: string } | null;
   /** Season companies share one economy: booms and funding winters arrive for everyone at the same real time. */

@@ -1,5 +1,6 @@
 // A small icon set drawn for Runway: one stroke weight, rounded joins, 24px grid.
 import type { ReactNode } from 'react';
+import { Portrait } from './art';
 
 const P: Record<string, ReactNode> = {
   cash: <><circle cx="12" cy="12" r="8.5" /><path d="M9 8.5h6M9 11.5h6M10.5 8.5c3 0 3 6-1.5 6l5 3" /></>,
@@ -24,6 +25,8 @@ const P: Record<string, ReactNode> = {
   bulb: <><path d="M9 17.5h6M10 20.5h4M8.5 14c-1.8-1.3-2.5-3-2.5-4.8a6 6 0 0112 0c0 1.8-.7 3.5-2.5 4.8l-.5 1.5h-6z" /></>,
   clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
   play: <><path d="M8 5.5v13l10-6.5z" /></>,
+  sound: <><path d="M4 9.5h3l5-4v13l-5-4H4z" /><path d="M16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11" /></>,
+  soundoff: <><path d="M4 9.5h3l5-4v13l-5-4H4z" /><path d="M16 9.5l5 5M21 9.5l-5 5" /></>,
   share: <><circle cx="17.5" cy="6" r="2.5" /><circle cx="6.5" cy="12" r="2.5" /><circle cx="17.5" cy="18" r="2.5" /><path d="M8.8 10.8l6.4-3.6M8.8 13.2l6.4 3.6" /></>,
 };
 export type IconName = keyof typeof P;
@@ -37,7 +40,8 @@ export function Icon({ n, size = 20, label }: { n: IconName | string; size?: num
 }
 
 /** A character portrait: their colour, their initial, a simple face. */
-export function Avatar({ name, color, size = 56, me = false }: { name: string; color: string; size?: number; me?: boolean }) {
+export function Avatar({ name, color, size = 56, me = false, id }: { name: string; color: string; size?: number; me?: boolean; id?: string }) {
+  if (id) { const p = Portrait({ id, size }); if (p) return p; }
   const ch = me ? 'You' : name.replace(/^(Dr\.|A|The)\s+/i, '').charAt(0);
   return (
     <svg className="av" width={size} height={size} viewBox="0 0 56 56" aria-hidden="true">
