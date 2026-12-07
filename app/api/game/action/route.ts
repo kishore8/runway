@@ -33,6 +33,8 @@ const Action = z
     mix: z.array(z.number().int().min(0).max(100)).length(3).optional(),
     // the daily founder case: one answer (0-2) per question
     ans: z.array(z.number().int().min(0).max(2)).min(2).max(3).optional(),
+    // while you wait: a sprint plan (backlog items) or a project team (two candidates)
+    pick: z.array(z.number().int().min(0).max(9)).min(1).max(6).optional(),
     // your brand: colour and mark
     c: z.number().int().min(0).max(7).optional(),
     e: z.number().int().min(0).max(5).optional(),

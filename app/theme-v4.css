@@ -345,3 +345,15 @@ ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
 .habits .hb-row{display:grid;grid-template-columns:9.5em 1fr;gap:4px 10px;align-items:center;margin:6px 0}
 .habits .hb-row i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--accent,#4f8ff7) var(--v),rgba(127,127,127,.2) var(--v))}
 .habits .hb-row small{grid-column:1/-1;opacity:.8}
+.play-h{margin:16px 0 4px;font-size:1em}
+.neg-log{background:rgba(127,127,127,.08);border-radius:10px;padding:6px 12px;margin:8px 0}
+.neg-log p{margin:4px 0}
+.neg-sl{display:block;margin:10px 0}
+.neg-sl input{width:100%;margin-top:8px}
+.sprint,.draft,.explore{display:grid;gap:8px;margin:8px 0}
+.explore{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.sp-it,.dr-c{display:flex;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal;gap:2px}
+.sp-it small,.dr-c small{font-weight:400;opacity:.8}
+.sp-it.on,.dr-c.on{outline:2px solid var(--accent,#4f8ff7);background:rgba(79,143,247,.12)}
+.ex-p{display:flex;flex-direction:column;align-items:center;gap:4px;white-space:normal;text-align:center;min-height:84px}
+.ex-p span{font-size:1.6em}

@@ -188,3 +188,37 @@ test("founder work: three short jobs per window, results by how well you answer,
   const later = E.dayInfo(s, T0 + 4 * 36e5);
   assert.equal(later.left, 3, 'new founder work in the next window');
 });
+
+test('while you wait: negotiate, plan a sprint, pick a team, explore; each once per window, each brings the month sooner, all feed the model', () => {
+  let s: any = E.newGame({ name: 'P', co: 'P', city: 'Pune', sector: 'saas', year: 2026, seed: 4, now: T0, demo: true } as any).state;
+  s = clear(s, T0); s.cash = 5e8; s.mi = 12; s.miU = 12;
+  s.al = { b: 0, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
+  E.bindView(s);
+  let p = E.playInfo(s, T0 + 1000);
+  assert.ok(p && p.left === 4 && p.neg.state === 'new' && p.sprint.items.length === 6 && p.draft.cands.length === 5 && p.explore.places.length >= 5);
+  assert.equal(p.neg.lim, undefined, 'their limit stays hidden');
+  const m0 = E.monthsInfo(T0 + 1000).inMs;
+  s = E.act(s, { type: 'negStart' }, T0 + 1000).state;
+  // walk the offer down/up until a deal or a walk-out; it always ends within five rounds
+  for (let k = 0; k < 6; k++) { E.bindView(s); const n = E.playInfo(s, T0 + 1000).neg; if (n.state !== 'on') break; s = n.final ? E.act(s, { type: 'negAccept' }, T0 + 1000).state : E.act(s, { type: 'negOffer', p: n.dir === 1 ? 70 - k * 15 : 30 + k * 15 }, T0 + 1000).state; }
+  E.bindView(s); p = E.playInfo(s, T0 + 1000);
+  assert.equal(p.neg.state, 'done', 'negotiation ends');
+  assert.ok(E.act(s, { type: 'negStart' }, T0 + 2000).error, 'one negotiation per window');
+  // sprint: over capacity is refused, a valid plan ships
+  const items = p.sprint.items, cap = p.sprint.cap;
+  assert.ok(E.act(s, { type: 'sprint', pick: [0, 1, 2, 3, 4, 5] }, T0 + 2000).error, 'over capacity refused');
+  const pick: number[] = []; let used = 0; items.forEach((x: any, i: number) => { if (used + x.pts <= cap) { pick.push(i); used += x.pts; } });
+  s = E.act(s, { type: 'sprint', pick }, T0 + 2000).state;
+  s = E.act(s, { type: 'draft', pick: [0, 1] }, T0 + 2000).state;
+  s = E.act(s, { type: 'explore', i: 0 }, T0 + 2000).state;
+  s = E.act(s, { type: 'explore', i: 1 }, T0 + 2000).state;
+  assert.ok(E.act(s, { type: 'explore', i: 2 }, T0 + 2000).error, 'two visits per window');
+  E.bindView(s); p = E.playInfo(s, T0 + 2000);
+  assert.equal(p.left, 0);
+  assert.ok(p.sprint.done && p.sprint.done.sc >= 0 && p.draft.done && p.explore.visits.length === 2);
+  const sooner = (m0 - E.monthsInfo(T0 + 2000).inMs + 1000) / 6e4;
+  assert.ok(sooner >= 70 && sooner <= 80, 'five activities: about 75 minutes sooner, got ' + sooner);
+  const h = E.habitsInfo().map((x: any) => x.k);
+  assert.ok(h.includes('craft') && h.includes('curious'), 'the model learned from them: ' + h.join(','));
+  assert.equal(E.playInfo(s, T0 + 4 * 36e5).left, 4, 'fresh work in the next window');
+});

@@ -25,6 +25,7 @@ import { ORIGINS, originFor } from './origins.ts';
 import { TRAITS, TRAIT_KEYS, ASKS, AWAY, REMEMBERS } from './people.ts';
 import { WORLD, weekOfDay, worldOfWeek } from './world.ts';
 import { DAYJOBS, DAYJOB_KINDS, dayKinds } from './day.ts';
+import { NEG_KINDS, negGen, negRange, negAmount, negStep, negScore, sprintGen, sprintBest, demandLabel, draftGen, draftValue, draftBest, draftWorst, PLACES, explorePick } from './play.ts';
 import { LOCAL } from './countries/local.ts';
 import * as FIN from './finance.ts';
 import * as MK from './market.ts';
@@ -582,6 +583,54 @@ function djRun(a,now){if(!S.clim||!S.al||(S.phase!=='garage'&&S.phase!=='hq'))re
  S.dj.done[j.id]={s:sc,ans,r};hbNudge('craft',sc/4,.2);
  /* the work brings the next month closer */let sooner=false;if(S.al&&S.al.b<AL.max){alRefill(now);if(S.al.b<AL.max){S.al.t=(S.al.t==null?now:S.al.t)-DJ_SOON;sooner=true;alRefill(now)}}
  log(`${DAYJOB_KINDS[j.k].n}: ${j.title}. ${r}${sooner?' Next month is 25 minutes closer.':''}`,tier==='poor'?'':'good');emit({t:'toast',m:`${r}${sooner?' Next month: 25 minutes sooner.':''}`});hbNudge('reply',1,.05)}
+/* ---------- while you wait: negotiation, sprint planning, hiring draft, exploring the city (lib/engine/play.ts) ----------
+   Each is once per three-hour window and brings the next month 15 minutes closer. Results are small and real,
+   and everything you do feeds the player model. */
+const WP_SOON=15*6e4;
+function wpState(now){const w=djWindow(now);if(!S.wp||S.wp.w!==w)S.wp={w,neg:null,negDone:null,spr:null,dra:null,exp:[]};return S.wp}
+const wpR=w=>n=>(hh('wp',w*1000+n)%100000)/100000;
+function wpOn(){return S.clim&&S.al&&(S.phase==='garage'||S.phase==='hq')}
+function wpSoon(now){if(!S.al||S.al.b>=AL.max)return false;alRefill(now);if(S.al.b>=AL.max)return false;S.al.t=(S.al.t==null?now:S.al.t)-WP_SOON;alRefill(now);return true}
+function wpFx(fx,why){const o={};for(const k of ['usersPct','hype','morale','cash'])if(fx[k])o[k]=fx[k];if(fx.cashM)o.cash=(o.cash||0)+Math.round(Math.max(0,mrr()||0)*fx.cashM);if(Object.keys(o).length)ap(o,why);
+ if(fx.warm)S.warm=Math.min(2,(S.warm||0)+fx.warm);if(fx.hireDisc)S.hireDisc=Math.max(S.hireDisc||0,fx.hireDisc);if(fx.rival&&S.rival)S.rival.str=Math.max(0,Math.min(1,(S.rival.str||0)+fx.rival));if(fx.opsCut)ap({opsPct:-fx.opsCut},why)}
+function wpDone(now,msg,good){const soon=wpSoon(now);log(msg+(soon?' Next month is 15 minutes closer.':''),good?'good':'');emit({t:'toast',m:msg+(soon?' Next month: 15 minutes sooner.':'')})}
+function negBase(){return Math.max(300000,Math.round((mrr()||0)*3/1000)*1000)}
+function negFinish(now,n,P,walked){const st=wpState(now),K=NEG_KINDS.find(x=>x.k===n.k),sc=P==null?0:negScore(n,P);st.negDone={k:n.k,P,sc:Math.round(sc*100),walked:!!walked,lim:n.lim,start:n.start,log:n.log};st.neg=null;
+ hbNudge('craft',P==null?.2:sc,.2);if(walked)hbNudge('gamble',1,.2);else if(P!=null&&sc<.3)hbNudge('gamble',0,.15);
+ if(P==null){wpDone(now,walked?`${K.n}: they walked away. Pushing too hard has a price.`:`${K.n}: no deal.`,false);return}
+ if(n.k==='customer'){ap({cash:Math.round(P*.25),usersPct:1},'Negotiation: customer contract');wpDone(now,`${K.n}: signed at ${money(P)} a year (you got ${Math.round(sc*100)}% of what was possible). A quarter is paid up front.`,true)}
+ else{const cut=Math.max(0,Math.round(sc*4*10)/10);if(cut)ap({opsPct:-cut},'Negotiation: supplier price');wpDone(now,`${K.n}: agreed at ${money(P)} (you got ${Math.round(sc*100)}% of what was possible). Running costs down ${cut}%.`,sc>.3)}}
+function wpAct(a,now){if(!wpOn())return 'not now';const st=wpState(now),w=st.w,R=wpR(w);
+ if(a.type==='negStart'){if(st.negDone)return toast('You have negotiated this window. Another deal comes in a few hours.')||'done';if(!st.neg)st.neg=negGen(R,negBase());return}
+ if(a.type==='negOffer'||a.type==='negAccept'||a.type==='negWalk'){const n=st.neg;if(!n)return 'no deal';
+  if(a.type==='negWalk'){n.log.push({you:'walk'});return negFinish(now,n,null,false)}
+  if(a.type==='negAccept'){n.log.push({you:'accept',v:n.cur});return negFinish(now,n,n.cur,false)}
+  if(n.final)return 'final';const P=negAmount(n,int(a.p,0,100)??50),r=negStep(n,P);n.log.push({you:P,cue:r.cue,them:r.deal!=null||r.walk?null:n.cur});
+  if(r.deal!=null)return negFinish(now,n,r.deal,false);if(r.walk)return negFinish(now,n,null,true);if(r.final)n.final=1;return}
+ if(a.type==='sprint'){if(st.spr)return toast('This sprint is planned. A new backlog comes in a few hours.')||'done';const sp=sprintGen(R,wpCap(),wpPress()),pk=[...new Set((a.pick||[]).map(x=>int(x,0,5)).filter(x=>x!=null))];
+  const pts=pk.reduce((t,i)=>t+sp.items[i].pts,0);if(!pk.length)return 'pick something';if(pts>sp.cap)return toast(`That is ${pts} points; your team can do ${sp.cap}.`)||'cap';
+  const v=pk.reduce((t,i)=>t+sp.items[i].v,0),best=sprintBest(sp),sc=best?v/best:0,fx={};pk.forEach(i=>{for(const [k,x] of Object.entries(sp.items[i].fx))fx[k]=(fx[k]||0)+x});wpFx(fx,'Sprint shipped');
+  const tags=pk.map(i=>sp.items[i].tag);hbNudge('craft',sc,.15);hbNudge('market',tags.filter(t=>t==='growth').length/pk.length,.1);if(tags.some(t=>t==='quality'||t==='reliability'))hbNudge('care',.8,.08);
+  st.spr={pick:pk,sc:Math.round(sc*100),best};wpDone(now,`Sprint shipped: ${pk.map(i=>sp.items[i].n).join(', ')}. ${sc>=.95?'The best plan possible.':sc>=.75?'A strong plan.':'Some higher-value work was left out.'}`,sc>=.75);return}
+ if(a.type==='draft'){if(st.dra)return toast('You have picked this project\'s team. A new one comes in a few hours.')||'done';const d=wpDraft(w),pk=[...new Set((a.pick||[]).map(x=>int(x,0,4)).filter(x=>x!=null))];if(pk.length!==2)return 'pick two';
+  const v=draftValue(d.p,d.cands[pk[0]],d.cands[pk[1]]),best=draftBest(d),worst=draftWorst(d),sc=Math.max(0,Math.min(1,(v-worst)/Math.max(1,best-worst)));
+  const tr=pk.map(i=>d.cands[i].trait.k);hbNudge('craft',sc,.15);hbNudge('care',tr.some(t=>t==='mentor'||t==='calm')?.8:tr.every(t=>t==='lone')?.1:.5,.08);
+  let msg;if(sc>=.8){wpFx(d.p.fx,'Project team');S.hireDisc=Math.max(S.hireDisc||0,.2);msg=`${d.p.n}: done, and done well. ${d.cands[pk[0]].n} wants to stay on: your next hire costs 20% less.`}else if(sc>=.5){const h={};for(const [k,x] of Object.entries(d.p.fx))h[k]=typeof x==='number'?x/2:x;wpFx(h,'Project team');msg=`${d.p.n}: finished, a little late.`}else{ap({morale:-2},'Project team');msg=`${d.p.n}: the pair did not gel. It slipped, and the team is grumpy.`}
+  st.dra={pick:pk,sc:Math.round(sc*100)};wpDone(now,msg,sc>=.5);return}
+ if(a.type==='explore'){const i=int(a.i,0,PLACES.length-1);if(i==null)return 'bad place';if(st.exp.length>=2)return toast('You have been out twice this window. More places to visit in a few hours.')||'done';if(st.exp.some(x=>x.id===PLACES[i].id))return 'been there';
+  const pl=PLACES[i],o=explorePick(pl,R(200+i));wpFx(o.fx,`Visit: ${pl.n}`);hbNudge('curious',1,.25);if(pl.id==='rival')hbNudge('market',.8,.08);st.exp.push({id:pl.id,t:o.t});wpDone(now,`${pl.icon} ${pl.n}: ${o.t}`,Object.keys(o.fx).length>0);return}
+ return 'unknown'}
+function wpCap(){return S.phase==='hq'?8+Math.min(8,(st('eng')||0)+(st('pm')||0)):6+(S.team?Math.min(4,S.team):0)}
+function wpPress(){try{return brainRead().pressures.filter(p=>p.score>=.2).map(p=>p.k)}catch(e){return []}}
+function wpDraft(w){const R=wpR(w),names=[0,1,2,3,4,5,6,7].map(i=>pickName(i%2?'m':'f','draft'+w+'_'+i).split(' ')[0]);return draftGen(R,names)}
+/** Everything the waiting screen needs (hidden limits stay hidden). */
+export function playInfo(state:GameState,now:number){if(state&&state!==S)bindView(state);if(!S)return null;{if(!wpOn())return null;const w=djWindow(now),st=S.wp&&S.wp.w===w?S.wp:{w,neg:null,negDone:null,spr:null,dra:null,exp:[]},R=wpR(w);
+ const n=st.neg,K=n?NEG_KINDS.find(x=>x.k===n.k):null,nd=st.negDone,KD=nd?NEG_KINDS.find(x=>x.k===nd.k):null;
+ const neg=n?{state:'on',k:n.k,n:K.n,who:K.who,unit:K.unit,open:K.open,dir:n.dir,cur:n.cur,range:negRange(n),round:n.round,final:!!n.final,pat:n.pat,log:n.log}:nd?{state:'done',n:KD.n,P:nd.P,sc:nd.sc,walked:nd.walked,lim:nd.lim,dir:KD.dir,log:nd.log}:{state:'new'};
+ const sp=sprintGen(R,wpCap(),wpPress()),spr={cap:sp.cap,items:sp.items.map(x=>({n:x.n,pts:x.pts,tag:x.tag,demand:demandLabel(x.v),fx:x.fx})),done:st.spr||null,best:st.spr?sprintBest(sp):null};
+ const d=wpDraft(w),dra={p:{n:d.p.n,need:d.p.need},cands:d.cands,done:st.dra||null};
+ const exp={places:PLACES.map(p=>({id:p.id,n:p.n,icon:p.icon})),visits:st.exp,left:2-st.exp.length};
+ return{w,ends:(w+1)*AL.every,soonMin:WP_SOON/6e4,neg,sprint:spr,draft:dra,explore:exp,left:(st.negDone?0:1)+(st.spr?0:1)+(st.dra?0:1)+(2-st.exp.length>0?1:0)}}}
 function liveStep(now){(S.inbox||[]).forEach(m=>{if(!m.rt||!m.c||m.res)return;
  /* you answered: the other side replies a little later, as in real life */if(m.ans!=null){if(now>=m.wait){msgResolve(m,m.ans,false);m.unread=1;log(`${m.from||'They'} replied: ${m.title}`)}return}
  if(now>=m.rt)msgResolve(m,m.def!=null?m.def:m.c.length-1,true)})}
@@ -921,6 +970,7 @@ const HABITS={
  reply:{n:'Answering people',lo:'Messages often wait until it is too late',hi:'You answer people quickly'},
  care:{n:'Looking after the team',lo:'Your team does not feel looked after',hi:'Your team trusts you'},
  capex:{n:'Buying things',lo:'You keep cash rather than buy',hi:'You spend on buildings and land'},
+ curious:{n:'Getting out of the building',lo:'You rarely leave the office',hi:'You get out and meet people'},
  craft:{n:'Founder judgement',lo:'Your calls with customers and investors often go wrong',hi:'You handle customers, candidates and investors well'}};
 const hb=()=>S.hb||(S.hb={});
 function hbNudge(k,v,w=.2){if(!S||!S.clim||QUIET)return;const h=hb();h[k]=Math.round((h[k]==null?.5*(1-w)+v*w:h[k]*(1-w)+v*w)*1000)/1000;(S.hbN=S.hbN||{})[k]=((S.hbN||{})[k]||0)+1}
@@ -929,9 +979,9 @@ function habitMonth(){if(!S.clim||S.phase!=='hq'&&S.phase!=='garage')return;cons
  const rw=T(()=>runwayM());hbNudge('buffer',rw==null||rw>=99?1:Math.max(0,Math.min(1,rw/18)),.12);
  const b=lev().budget,pb=S.hbBud;if(pb!=null&&pb>0&&b<pb*.8)hbNudge('market',0,.35);else if(b>0&&(pb==null||b>=pb))hbNudge('market',Math.min(1,.5+b/Math.max(1,(T(()=>mrr())||0)*.3)),.08);S.hbBud=b;
  const ppl=S.ppl||[];if(ppl.length)hbNudge('care',Math.max(0,Math.min(1,ppl.reduce((a,p)=>a+(p.trust||0),0)/ppl.length/100)),.12);
- if((S.hb||{}).capex!=null)S.hb.capex=Math.round(S.hb.capex*.95*1000)/1000}
+ if((S.hb||{}).capex!=null)S.hb.capex=Math.round(S.hb.capex*.95*1000)/1000;if((S.hb||{}).curious!=null)S.hb.curious=Math.round(S.hb.curious*.97*1000)/1000}
 /* which habit makes which kind of event likelier: [habit, low or high, kind, weight] */
-const HABIT_W=[['buffer','lo','money',1.7],['market','lo','rival',1.8],['promise','lo','people',1.7],['care','lo','people',1.5],['reply','lo','support',1.6],['gamble','hi','media',1.4],['capex','hi','money',1.35],['automate','hi','people',1.3],['buffer','hi','money',.75],['craft','lo','support',1.4],['craft','hi','media',1.3]];
+const HABIT_W=[['buffer','lo','money',1.7],['market','lo','rival',1.8],['promise','lo','people',1.7],['care','lo','people',1.5],['reply','lo','support',1.6],['gamble','hi','media',1.4],['capex','hi','money',1.35],['automate','hi','people',1.3],['buffer','hi','money',.75],['craft','lo','support',1.4],['craft','hi','media',1.3],['curious','hi','media',1.2],['curious','lo','rival',1.2]];
 const hbSide=(k,side)=>{const v=hv(k);return side==='lo'?v<.35:v>.68};
 function habitW(e){if(!S.clim||!S.hb)return 1;const k=evKind(e);if(!k)return 1;let w=1;for(const [h,side,ev,x] of HABIT_W)if(ev===k&&hbSide(h,side))w*=x;return w}
 /* what investors hear about you from your board and your team: reputation follows habits */
@@ -2470,6 +2520,7 @@ const ACTIONS={
  collectAll:()=>{if(S.phase!=='hq')return 'not now';collectAll()},
  fcase:a=>caseRun(Array.isArray(a.ans)?a.ans:[],ACT_NOW),
  djob:a=>djRun(a,ACT_NOW),
+ negStart:a=>wpAct(a,ACT_NOW),negOffer:a=>wpAct(a,ACT_NOW),negAccept:a=>wpAct(a,ACT_NOW),negWalk:a=>wpAct(a,ACT_NOW),sprint:a=>wpAct(a,ACT_NOW),draft:a=>wpAct(a,ACT_NOW),explore:a=>wpAct(a,ACT_NOW),
  ev:a=>{if(!M||M.k!=='event')return 'no event';const i=int(a.i,0,4);if(i==null||!M.e.c[i])return 'bad choice';return evChoose(i)},
  attackMenu:()=>'not now',attackMenu0:()=>{if(S.phase!=='hq'||S.clock<S.cd||M)return 'not now';const base=rivalP();M={k:'attack',rv:[.6,1,1.5].map(f=>{const p=Math.round(base*f*(.85+rng()*.3));return{n:RIV(),p,cost:Math.round(p*7200)}})}},
  attack:a=>{if(!M||M.k!=='attack')return 'not now';const k=int(a.k,0,2);if(k==null)return 'bad choice';return attack(k)},
