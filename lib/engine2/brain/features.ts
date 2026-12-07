@@ -9,6 +9,8 @@ export type Raw = {
   hq: boolean;        // on campus (most company systems exist only there)
   mi: number;         // game months played
   runway: number;     // months of cash left; 99 means profitable
+  trend: number;      // months until cash runs out if the last months' trend continues (99 = never)
+  tension: number;    // the story's tension 0..100 (the director keeps it playable)
   growth: number;     // revenue growth last month (0.05 = 5%)
   supCov: number;     // share of customers support can handle
   full: number;       // users / capacity
@@ -36,6 +38,8 @@ export function featuresOf(r: Partial<Raw>): Features {
     hq: r.hq ? 1 : 0,
     mi: num(r.mi, 0),
     runway: num(r.runway, 99),
+    trend: num(r.trend, 99),
+    tension: num(r.tension, 30),
     growth: num(r.growth, 0),
     supCov: num(r.supCov, 1),
     full: num(r.full, 0),
@@ -60,7 +64,7 @@ export function featuresOf(r: Partial<Raw>): Features {
 }
 
 /** Compact vector for logging, in a fixed order, rounded to keep rows small. */
-export const VECTOR_KEYS = ['hq', 'mi', 'runway', 'growth', 'supCov', 'full', 'nearCap', 'users', 'noSec', 'engShort', 'due', 'regMiss', 'lawGap', 'rival', 'ops', 'morale', 'hype', ...HABIT_KEYS.map((k) => 'h_' + k)];
+export const VECTOR_KEYS = ['hq', 'mi', 'runway', 'trend', 'tension', 'growth', 'supCov', 'full', 'nearCap', 'users', 'noSec', 'engShort', 'due', 'regMiss', 'lawGap', 'rival', 'ops', 'morale', 'hype', ...HABIT_KEYS.map((k) => 'h_' + k)];
 export function vectorOf(f: Features): number[] {
   return VECTOR_KEYS.map((k) => Math.round((f[k] ?? 0) * 1000) / 1000);
 }

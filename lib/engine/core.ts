@@ -929,11 +929,13 @@ function raid(){const p=Math.round(rivalP()*(.7+rng()*.6)),r=RIV();
    Every event it picks carries a "why now" line, so the player can see the cause behind what happened. */
 /* Brain v2 (lib/engine2/brain): the game hands it plain numbers; the read, the weights and the reasons live there as data. */
 function brainRaw(forRead=false){const hq=S.phase==='hq',T=(f,d)=>{try{const v=f();return v==null?d:v}catch(e){return d}},u=S.users,habits={};for(const k of B2.HABIT_KEYS)habits[k]=hv(k);
- return{hq,mi:S.mi||0,runway:T(()=>runwayM(),99),growth:T(()=>mom(),0),supCov:T(()=>supCov(),1),full:T(()=>S.users/cap(),0),nearCap:T(()=>u>cap()*.8,false),users:u,
+ return{hq,mi:S.mi||0,runway:T(()=>runwayM(),99),trend:T(()=>cashTrend(),99),tension:S.br?S.br.tension:30,growth:T(()=>mom(),0),supCov:T(()=>supCov(),1),full:T(()=>S.users/cap(),0),nearCap:T(()=>u>cap()*.8,false),users:u,
   noSec:!sum('shield')&&!st('sec'),engShort:T(()=>st('eng')+st('ops')<Math.max(1,u/40000),false),due:T(()=>dueList().length,0)||0,regMiss:Object.values(S.reg||{}).filter(x=>!x.ok).length,
   lawGap:T(()=>rw('law')>=1.4&&!st('law'),false),rival:S.rival?S.rival.str:0,ops:forRead&&hq?(T(()=>opsInfo(),null)||{health:100}).health:100,morale:S.morale,hype:S.hype,habits}}
+/* months until cash runs out if the last three months' cash trend continues (99 = not shrinking) */
+function cashTrend(){const H=S.cashH||[];if(H.length<4)return 99;const a=H[H.length-4].c,b=H[H.length-1].c,d=(b-a)/3;if(d>=0)return 99;return Math.max(0,b/-d)}
 /* training data: what the brain saw when it picked each month's event (kept small, sent anonymously when the game ends) */
-function brainLog(e){if(QUIET||!S.clim)return;try{const L=S.bsm||(S.bsm=[]);L.push(B2.sampleOf(brainRaw(),evKind(e)||'other'));if(L.length>60)L.shift()}catch(x){}}
+function brainLog(e){if(S.br&&e)S.br.lastK=evKind(e)||S.br.lastK;if(QUIET||!S.clim)return;try{const L=S.bsm||(S.bsm=[]);L.push(B2.sampleOf(brainRaw(),evKind(e)||'other'));if(L.length>60)L.shift()}catch(x){}}
 function brainRead(){const c=B2.readCompany(brainRaw(true),S.rival&&S.rival.n),strip=x=>({k:x.k,score:x.score,why:x.why,ev:x.ev});
  return{pressures:c.pressures.map(strip),strengths:c.strengths.map(strip),runway:c.f.runway,growth:c.f.growth}}
 /** Decide what kind of month is next, and keep the story's rhythm. */
@@ -1013,7 +1015,7 @@ const EVK=[['outage',/server|outage|downtime|crash|went down|app is slow|traffic
  ['rival',/rival|competitor|cashback|poach|price war|undercut/i],['reg',/gst|tax|notice|audit|regulat|licen|inspect|rbi|sebi|fssai|compliance|court/i],
  ['people',/quit|resign|attrition|strike|union|walk out|burnout|morale/i],['money',/investor|loan|bank|bridge|valuation|payroll/i]];
 const evKind=e=>{let ti=e.title;if(typeof ti==='function'){try{ti=ti(sec())}catch(x){ti=''}}const t=`${ti||''} ${typeof e.text==='string'?e.text:''} ${Array.isArray(e.lines)?e.lines.map(l=>l[1]).join(' '):''}`;const k=EVK.find(([,re])=>re.test(t));return k?k[0]:''};
-function evWeight(e,F=B2.featuresOf(brainRaw())){if(!S.clim)return 1;return evWeight0(e,F)*brainW(e)*brainNew(e)*habitW(e,F)*B2.learnedWeight(evKind(e),F)}
+function evWeight(e,F=B2.featuresOf(brainRaw())){if(!S.clim)return 1;return evWeight0(e,F)*brainW(e)*brainNew(e)*habitW(e,F)*B2.learnedWeight(evKind(e),F)*B2.directorWeight(evKind(e),F,S.br&&S.br.lastK)}
 /* the brain prefers what this founder has not lived through yet: each time an event has happened makes it less likely */
 function brainNew(e){const n=(S.seenN||{})[typeof e.title==='function'?'':e.title]||0;return 1/(1+n*.8)}
 function seenCount(e){if(!e||typeof e.title!=='string')return;const N=S.seenN||(S.seenN={});N[e.title]=(N[e.title]||0)+1}

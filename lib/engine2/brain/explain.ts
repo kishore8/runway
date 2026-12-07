@@ -6,6 +6,7 @@ const r = Math.round;
 export function why(id: string, f: Features, rivalName?: string): string {
   switch (id) {
     case 'cash_low': return `only about ${Math.max(0, r(f.runway))} months of cash left`;
+    case 'cash_trend': return `at this trend, cash runs out in about ${r(f.trend)} months`;
     case 'support': return `support covers ${r(f.supCov * 100)}% of customers`;
     case 'capacity': return `the product is at ${r(f.full * 100)}% of capacity`;
     case 'security': return 'nobody looks after security yet';
