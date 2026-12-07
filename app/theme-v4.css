@@ -399,3 +399,7 @@ small,.small,.muted.small{font-size:max(var(--t1),.85em)}
  #bar .resrow>.chip small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
  #bar .resrow>.ms-chip .lbl{min-width:0;display:block;width:100%}
  #bar .resrow>.ms-chip .meter{display:block;width:100%;margin-top:4px}}
+/* button groups inside sheets never touch: a gap between rows, and a separated footer */
+#sheet .row{gap:10px;flex-wrap:wrap}
+#sheet .row+.row{margin-top:12px}
+#sheet .row.sheet-foot{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}

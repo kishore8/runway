@@ -842,7 +842,7 @@ let DJ=null;
 function djInfo(){try{return E.dayInfo(S,now())}catch(e){return null}}
 function plInfo(){try{return E.playInfo(S,now())}catch(e){return null}}
 const INR=v=>money(v);
-function playHTML(v){const p=plInfo();if(!p)return '';const back='<div class="row"><button class="btn alt" data-act="dayOpen">Back</button><button class="btn alt" data-act="close">Close</button></div>';
+function playHTML(v){const p=plInfo();if(!p)return '';const back='<div class="row sheet-foot"><button class="btn alt" data-act="dayOpen">Back</button><button class="btn alt" data-act="close">Close</button></div>';
  if(v==='neg'){const n=p.neg;
   if(n.state==='new')return `<h2>🤝 Negotiate a deal</h2><p>Every few hours, someone wants to agree a price with you. They have a limit they will not tell you. Push too hard and they walk; give in too fast and you leave money on the table.</p><div class="row"><button class="btn" data-act="negStart">Start</button></div>${back}`;
   if(n.state==='done')return `<h2>🤝 ${esc(n.n)}</h2><p class="case-story"><b>${n.P!=null?`Deal at ${INR(n.P)}. You got ${n.sc}% of what was possible.`:n.walked?'They walked away.':'No deal.'}</b></p><p class="muted">Their real limit was ${INR(n.lim)}. ${n.dir===1?'Anything up to that, they would have paid.':'They would have gone that low.'} Good negotiators anchor with a reason, move in smaller steps each round, and read how the other side reacts.</p>${back}`;
@@ -850,8 +850,7 @@ function playHTML(v){const p=plInfo();if(!p)return '';const back='<div class="ro
   return `<h2>🤝 ${esc(n.n)}</h2><p class="muted">${esc(n.who)} · ${esc(n.unit)} · round ${n.round+1} of 5 · patience ${'●'.repeat(Math.max(0,n.pat))}${'○'.repeat(Math.max(0,3-n.pat))}</p><p class="case-story">${esc(n.open)}</p>
   ${n.log.length?`<div class="neg-log">${n.log.map(x=>`<p>${typeof x.you==='number'?`You: <b>${INR(x.you)}</b>`:''}${x.cue?` → ${esc(x.cue)}`:''}${x.them?` They offer <b>${INR(x.them)}</b>.`:''}</p>`).join('')}</div>`:''}
   <p>Their offer now: <b>${INR(n.cur)}</b></p>
-  ${n.final?'':`<label class="neg-sl">Your ${n.dir===1?'price':'offer'}: <b id="negAmt">${INR(amt)}</b><input type="range" min="0" max="100" value="${val}" data-act="negSlide" aria-label="Your offer"></label><div class="row"><button class="btn" data-act="negOffer">Offer ${INR(amt)}</button></div>`}
-  <div class="row"><button class="btn alt" data-act="negAccept">Accept ${INR(n.cur)}</button><button class="btn alt" data-act="negWalk">Walk away</button></div>${back}`}
+  ${n.final?'':`<label class="neg-sl">Your ${n.dir===1?'price':'offer'}: <b id="negAmt">${INR(amt)}</b><input type="range" min="0" max="100" value="${val}" data-act="negSlide" aria-label="Your offer"></label>`}<div class="row neg-acts">${n.final?'':`<button class="btn" data-act="negOffer">Offer ${INR(amt)}</button>`}<button class="btn alt" data-act="negAccept">Accept ${INR(n.cur)}</button><button class="btn alt" data-act="negWalk">Walk away</button></div>${back}`}
  if(v==='sprint'){const sp=p.sprint;if(sp.done){return `<h2>🧩 Sprint planned</h2><p class="case-story"><b>${sp.done.sc}% of the best possible plan.</b></p><ul>${sp.done.pick.map(i=>`<li>${esc(sp.items[i].n)} (${sp.items[i].pts} pts) · ${esc(sp.items[i].demand)}</li>`).join('')}</ul><p class="muted">The best plans go for what customers are asking for and fix what is hurting the company right now; vanity work comes last.</p>${back}`}
   const sel=DJ.sel||[],used=sel.reduce((t,i)=>t+sp.items[i].pts,0);
   return `<h2>🧩 Plan the sprint</h2><p class="muted">Your team can do <b>${sp.cap} points</b> in two weeks. Pick the work that matters most right now. What you ship changes your numbers.</p>
