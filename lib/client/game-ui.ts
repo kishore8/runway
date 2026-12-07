@@ -807,7 +807,7 @@ function shell(){if($('#shell')||!$('#app'))return;$('#app').innerHTML=`<div cla
 function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;const due=dueList();
  {const lv=(S.inbox||[]).find(m=>m.rt&&m.c&&!m.res);if(lv)return[`⏰ Decide by ${backAt({inMs:Math.max(0,lv.rt-now())})}: ${lv.title}`,'inbox']}
  if(SLOT==='team'&&S.vote)return[TEAMINFO&&TEAMINFO.voted?`Waiting for your co-founders to vote: ${S.vote.label}`:`Vote: ${S.vote.byName} proposes to ${S.vote.label.charAt(0).toLowerCase()+S.vote.label.slice(1)}`,'vote'];
- {const m=E.monthsInfo(now());if(ph==='hq'&&m.on&&!m.ok)return[`Next month at ${backAt(m)}. Meanwhile: today's founder case, inbox, Desk`,'wait']}
+ {const m=E.monthsInfo(now());if((ph==='hq'||(ph==='garage'&&S.out))&&m.on&&!m.ok)return[`Next month at ${backAt(m)}. Meanwhile: today's founder case and inbox`,'wait']}
  if(ph==='garage'){if(S.card==='ai_wait'||S.mv)return null;if(S.out)return (S.gateAt||0)>now()?(due.length?['While you wait: '+due[0].name+' is due (tap to file it)','reg:'+due[0].id]:null):['Tap "Next month" below to keep going','scroll'];if(due.length)return['File it: '+due[0].name+' is due','reg:'+due[0].id];return["Make this month's decision below",'scroll']}
  const ready=S.b.filter(b=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2).length;
  {const wait=(S.inbox||[]).filter(m=>!m.res&&m.c&&m.c.length).sort((a,b)=>(a.exp||99)-(b.exp||99))[0];if(wait)return['Next: answer “'+String(wait.title).slice(0,60)+'” in your inbox','inbox']}
@@ -871,7 +871,9 @@ function clkLeft(dt){if(!(dt>0))return 'any moment now';const m=E.monthsInfo(now
 function waitDoHTML(){const o=E.opsInfo(),u=inboxUnread(),items=[];{const ad=E.adviceInfo()||[];if(ad.length)items.push(['depts',`💡 ${ad[0].who}: ${ad[0].t}`])}{const di=E.deskInfo(now()),n=di?di.list.filter(x=>!x.done).length:0;if(n)items.push(['desk',`🗂 Founder's desk: ${n} job${n===1?'':'s'} for today`])}
  if(o&&o.open.length)items.push(['ops','⚙️ Solve today\'s operations problem']);if(u)items.push(['inbox',`📬 Answer ${u} message${u===1?'':'s'}`]);
  if(DLM&&DLM.dilemma&&DLM.mine==null)items.push(['dlmGo','🤔 Today\'s founder dilemma']);if(S.phase==='hq')items.push(['fin','📈 Run the forecast and plan next month']);
- items.push(['team','🧑‍💼 Line up your next hires']);items.push(['leagues','🏆 Check your league']);items.push(['playbook','📘 Founder\'s Playbook']);
+ {let c=null;try{c=E.caseInfo(S,now())}catch(e){}if(c&&!c.done)items.unshift(['caseOpen',"🧠 Today's founder case: 3 questions, earn a month"])}
+ {let w=null;try{w=E.worldInfo(now())}catch(e){}if(w&&w.mid)items.unshift(['inbox',`🌍 This week: ${w.n}`])}
+ if(S.phase==='hq')items.push(['team','🧑‍💼 Line up your next hires']);items.push(['compete','⚔️ Compete: friends, season run, team']);items.push(['playbook','📘 Founder\'s Playbook']);
  return `<div class="wait-do"><b>While you wait</b>${items.slice(0,5).map(([a,t])=>`<button class="btn alt sm" data-act="${a}">${t}</button>`).join('')}</div>`}
 function dayDoneHTML(m){return `<div class="gate day-done"><div><span class="muted">Next month arrives in</span><b class="gate-t" data-at="${now()+m.inMs}">${fmtLeft(m.inMs)}</b></div><button class="btn" data-act="monthsHelp">What can I do meanwhile?</button>${adsOn()&&m.ad&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad for one more month</button>`:''}</div>
 ${waitDoHTML()}
