@@ -117,3 +117,14 @@ test('this week on Runway: one shared event a week, delivered once, the same for
   assert.equal(E.brandInfo(r.state).c, 2); assert.equal(E.brandInfo(r.state).mark, '★');
   assert.ok(E.act(a, { type: 'brand', c: 99, e: 0 }, T0 + 7 * DAY + 2).error, 'bad colour refused');
 });
+
+test('a shown result never comes back: any next action clears it on the server', () => {
+  let s: any = E.newGame({ name: 'R', co: 'R', city: 'Pune', sector: 'saas', year: 2026, seed: 5, now: T0, demo: true } as any).state;
+  s = clear(s, T0);
+  s.pending = { k: 'evout', r: { t: 'Three months of 2 am code reviews for other people. The company survives.' } };
+  const r = E.act(s, { type: 'speed', v: 2 }, T0 + 1000);
+  assert.equal(r.error, undefined);
+  assert.ok(!r.state.pending || r.state.pending.k !== 'evout', 'cleared by the next action');
+  s.pending = { k: 'evout', r: { t: 'x', raise: 1 } };
+  assert.equal(E.act(s, { type: 'speed', v: 2 }, T0 + 2000).state.pending?.k, 'evout', 'results that need a next step stay');
+});

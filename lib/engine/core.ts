@@ -2527,6 +2527,8 @@ if(S.clim){S.twists=pickTwists(o.seed,S.origin);for(const k of S.twists){const t
 /** Apply one player action. Server-authoritative: always call this on the server with the stored state. */
 let ACT_NOW=0;
 export function act(state:GameState,action:{type:string;[k:string]:any},now:number){ACT_NOW=now;bind(clone(state));advanceNow(now,'live');
+ /* a plain result has been on screen by the time you do anything else: never let it come back with the next answer */
+ if(M&&M.k==='evout'&&M.r&&!M.r.raise&&!M.r.city&&action.type!=='dismiss')M=null;
  const f=(ACTIONS as any)[action.type];if(!f)return{error:'unknown action',state,events:[]};
  const tk=(TRAIL_T as any)[action.type]&&S.clim?trailLabel(action):'',_alt=tk?trailAlts(action):null,c0=S.cash,u0=S.users,m0=S.morale;TRAP={n:0,dc:0,du:0,dm:0};let err;try{err=f(action)}finally{const tp=TRAP;TRAP=null;TRALT=_alt;if(tk&&!(typeof err==='string'&&err)){/* a choice's own effects when it had any; otherwise what the action itself cost */const own=tp.n>0;trailPush(tk,action.type,own?tp.dc:S.cash-c0,own?tp.du:S.users-u0,own?tp.dm:S.morale-m0)}TRALT=null}if(typeof err==='string'&&err&&!['cash'].includes(err)){}storyCheck();checkAch();cinema();const r=finish(now);return{...r,error:typeof err==='string'?err:undefined}}
 
