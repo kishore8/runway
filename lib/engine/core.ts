@@ -962,16 +962,16 @@ function brainHit(e){/* a crisis releases tension; a good month lowers it a litt
    Eight habits, each between 0 and 1, learned from what you actually do (recent moves count more).
    They shift what happens next, and the "Why now" line says which habit caused it. */
 const HABITS={
- buffer:{n:'Cash cushion',lo:'You run close to the edge on cash',hi:'You keep a thick cash cushion'},
- gamble:{n:'Appetite for risk',lo:'You pick the safe option',hi:'You often take the gamble'},
- promise:{n:'Keeping your word',lo:'You have broken promises to your team or board',hi:'You keep the promises you make'},
- market:{n:'Marketing nerve',lo:'You cut marketing when things get tight',hi:'You keep spending to grow'},
- automate:{n:'People or machines',lo:'You grow by hiring people',hi:'You reach for automation and AI'},
- reply:{n:'Answering people',lo:'Messages often wait until it is too late',hi:'You answer people quickly'},
- care:{n:'Looking after the team',lo:'Your team does not feel looked after',hi:'Your team trusts you'},
- capex:{n:'Buying things',lo:'You keep cash rather than buy',hi:'You spend on buildings and land'},
- curious:{n:'Getting out of the building',lo:'You rarely leave the office',hi:'You get out and meet people'},
- craft:{n:'Founder judgement',lo:'Your calls with customers and investors often go wrong',hi:'You handle customers, candidates and investors well'}};
+ buffer:{n:'Cash cushion',s:'Cash',lo:'You run close to the edge on cash',hi:'You keep a thick cash cushion',good:'hi',tlo:'Keep at least six months of costs in the bank.',thi:''},
+ gamble:{n:'Appetite for risk',s:'Risk',lo:'You pick the safe option',hi:'You often take the gamble',good:'',tlo:'',thi:'Take the safer option when the downside could sink you.'},
+ promise:{n:'Keeping your word',s:'Word',lo:'You have broken promises to your team or board',hi:'You keep the promises you make',good:'hi',tlo:'Keep the next promise you make, even if it costs you.',thi:''},
+ market:{n:'Marketing nerve',s:'Marketing',lo:'You cut marketing when things get tight',hi:'You keep spending to grow',good:'hi',tlo:'Hold marketing steady through a bad month.',thi:''},
+ automate:{n:'People or machines',s:'Machines',lo:'You grow by hiring people',hi:'You reach for automation and AI',good:'',tlo:'',thi:'Automation saves money, but watch how the team feels.'},
+ reply:{n:'Answering people',s:'Replies',lo:'Messages often wait until it is too late',hi:'You answer people quickly',good:'hi',tlo:'Answer messages before they expire.',thi:''},
+ care:{n:'Looking after the team',s:'Team',lo:'Your team does not feel looked after',hi:'Your team trusts you',good:'hi',tlo:'Recognise people, give breaks, keep raises you promised.',thi:''},
+ capex:{n:'Buying things',s:'Buying',lo:'You keep cash rather than buy',hi:'You spend on buildings and land',good:'',tlo:'',thi:'Pause big purchases until cash is comfortable.'},
+ curious:{n:'Getting out of the building',s:'Out there',lo:'You rarely leave the office',hi:'You get out and meet people',good:'hi',tlo:'Explore the city while you wait for the next month.',thi:''},
+ craft:{n:'Founder judgement',s:'Judgement',lo:'Your calls with customers and investors often go wrong',hi:'You handle customers, candidates and investors well',good:'hi',tlo:'Do the founder work and read why the best answers are best.',thi:''}};
 const hb=()=>S.hb||(S.hb={});
 function hbNudge(k,v,w=.2){if(!S||!S.clim||QUIET)return;const h=hb();h[k]=Math.round((h[k]==null?.5*(1-w)+v*w:h[k]*(1-w)+v*w)*1000)/1000;(S.hbN=S.hbN||{})[k]=((S.hbN||{})[k]||0)+1}
 const hv=k=>{const h=S.hb||{},n=(S.hbN||{})[k]||0;return n>=2&&h[k]!=null?h[k]:.5};
@@ -979,7 +979,7 @@ function habitMonth(){if(!S.clim||S.phase!=='hq'&&S.phase!=='garage')return;cons
  const rw=T(()=>runwayM());hbNudge('buffer',rw==null||rw>=99?1:Math.max(0,Math.min(1,rw/18)),.12);
  const b=lev().budget,pb=S.hbBud;if(pb!=null&&pb>0&&b<pb*.8)hbNudge('market',0,.35);else if(b>0&&(pb==null||b>=pb))hbNudge('market',Math.min(1,.5+b/Math.max(1,(T(()=>mrr())||0)*.3)),.08);S.hbBud=b;
  const ppl=S.ppl||[];if(ppl.length)hbNudge('care',Math.max(0,Math.min(1,ppl.reduce((a,p)=>a+(p.trust||0),0)/ppl.length/100)),.12);
- if((S.hb||{}).capex!=null)S.hb.capex=Math.round(S.hb.capex*.95*1000)/1000;if((S.hb||{}).curious!=null)S.hb.curious=Math.round(S.hb.curious*.97*1000)/1000}
+ if(S.hb&&(!S.hbSnap||(S.mi||0)-S.hbSnap.mi>=3))S.hbSnap={mi:S.mi||0,hb:{...S.hb},prev:S.hbSnap?S.hbSnap.hb:null};if((S.hb||{}).capex!=null)S.hb.capex=Math.round(S.hb.capex*.95*1000)/1000;if((S.hb||{}).curious!=null)S.hb.curious=Math.round(S.hb.curious*.97*1000)/1000}
 /* which habit makes which kind of event likelier: [habit, low or high, kind, weight] */
 const HABIT_W=[['buffer','lo','money',1.7],['market','lo','rival',1.8],['promise','lo','people',1.7],['care','lo','people',1.5],['reply','lo','support',1.6],['gamble','hi','media',1.4],['capex','hi','money',1.35],['automate','hi','people',1.3],['buffer','hi','money',.75],['craft','lo','support',1.4],['craft','hi','media',1.3],['curious','hi','media',1.2],['curious','lo','rival',1.2]];
 const hbSide=(k,side)=>{const v=hv(k);return side==='lo'?v<.35:v>.68};
@@ -988,7 +988,8 @@ function habitW(e){if(!S.clim||!S.hb)return 1;const k=evKind(e);if(!k)return 1;l
 function habitRep(){const notes=[];let d=0;if(S.warm>0){S.warm--;d+=4;notes.push('+4 for a warm introduction from your coffee with an investor')}if(!S.clim||!S.hb)return{d,notes};if(hbSide('promise','hi')){d+=5;notes.push('+5 because your board says you keep your word')}else if(hbSide('promise','lo')){d-=7;notes.push('−7 because they heard you break promises')}if(hbSide('buffer','hi')){d+=3;notes.push('+3 for a careful cash cushion')}if(hbSide('care','lo')){d-=4;notes.push('−4: people who left your team talk')}return{d,notes}}
 function habitWhy(e){if(!S.clim||!S.hb)return '';const k=evKind(e);if(!k)return '';const m=HABIT_W.find(([h,side,ev,x])=>ev===k&&x>1&&hbSide(h,side));if(!m)return '';const H=HABITS[m[0]];return `Why now: ${(m[1]==='lo'?H.lo:H.hi).toLowerCase()}.`}
 /** How the game reads you: the habits it has learned so far. */
-export function habitsInfo(){if(!S||!S.clim)return null;const n=S.hbN||{};return Object.keys(HABITS).filter(k=>(n[k]||0)>=2).map(k=>{const v=hv(k),H=HABITS[k];return{k,n:H.n,v:Math.round(v*100),says:v<.35?H.lo:v>.68?H.hi:'',effect:HABIT_W.filter(([h,side])=>h===k&&hbSide(h,side)).map(([,,ev,x])=>({ev,more:x>1}))}})}
+export function habitsInfo(){if(!S||!S.clim)return null;const n=S.hbN||{},snap=S.hbSnap&&S.hbSnap.prev;return Object.keys(HABITS).filter(k=>(n[k]||0)>=2).map(k=>{const v=hv(k),H=HABITS[k],side=v<.35?'lo':v>.68?'hi':'',was=snap&&snap[k]!=null?snap[k]:null;
+ return{k,n:H.n,short:H.s,v:Math.round(v*100),side,says:side==='lo'?H.lo:side==='hi'?H.hi:'',tone:!side?'':!H.good?'mixed':side===H.good?'good':'bad',tip:side==='lo'?H.tlo:side==='hi'?H.thi:'',trend:was==null?0:Math.round((v-was)*100),moves:n[k]||0,effect:HABIT_W.filter(([h,s2])=>h===k&&hbSide(h,s2)).map(([,,ev,x])=>({ev,more:x>1}))}})}
 function brainW(e){const br=S.br;if(!S.clim||!br||!br.beat)return 1;const k=evKind(e);
  if(br.beat==='threat'&&br.top){return k===br.top.ev?3.5:k&&['media'].includes(k)?.5:1}
  if(br.beat==='opportunity'&&br.best){return k===br.best.ev?3:['security','outage','reg','support'].includes(k)?.4:1}

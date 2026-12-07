@@ -342,9 +342,6 @@ ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
 /* small choice buttons (inbox, live decisions) put the risk note under the label, not glued to it */
 .choices .btn.sm{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;text-align:left;white-space:normal}
 
-.habits .hb-row{display:grid;grid-template-columns:9.5em 1fr;gap:4px 10px;align-items:center;margin:6px 0}
-.habits .hb-row i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--accent,#4f8ff7) var(--v),rgba(127,127,127,.2) var(--v))}
-.habits .hb-row small{grid-column:1/-1;opacity:.8}
 .play-h{margin:16px 0 4px;font-size:1em}
 .neg-log{background:rgba(127,127,127,.08);border-radius:10px;padding:6px 12px;margin:8px 0}
 .neg-log p{margin:4px 0}
@@ -357,3 +354,28 @@ ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
 .sp-it.on,.dr-c.on{outline:2px solid var(--accent,#4f8ff7);background:rgba(79,143,247,.12)}
 .ex-p{display:flex;flex-direction:column;align-items:center;gap:4px;white-space:normal;text-align:center;min-height:84px}
 .ex-p span{font-size:1.6em}
+
+/* How the game reads you */
+.reads .reads-head{font-size:1.08em;line-height:1.45;margin:6px 0 10px;font-weight:600}
+.reads .reads-grid{display:grid;grid-template-columns:minmax(0,260px) 1fr;gap:12px;align-items:start}
+@media (max-width:560px){.reads .reads-grid{grid-template-columns:1fr}.reads .reads-radar{max-width:260px;margin:0 auto}}
+.reads-radar{width:100%;height:auto;display:block;overflow:visible}
+.reads-radar .ring{fill:none;stroke:rgba(127,127,127,.28);stroke-width:1}
+.reads-radar .ring.lo{stroke-dasharray:3 3}
+.reads-radar .spoke{stroke:rgba(127,127,127,.18);stroke-width:1}
+.reads-radar .you{fill:color-mix(in srgb,var(--accent,#4f8ff7) 26%,transparent);stroke:var(--accent,#4f8ff7);stroke-width:2;stroke-linejoin:round}
+.reads-radar .dot{fill:var(--accent,#4f8ff7)}.reads-radar .dot.t-good{fill:var(--good,#2e9d5b)}.reads-radar .dot.t-bad{fill:var(--bad,#d0453a)}.reads-radar .dot.t-mixed{fill:var(--warn,#d49a1f)}
+.reads-radar text{font-size:9.5px;fill:currentColor;opacity:.8}
+.reads .reads-list{display:grid;gap:8px}
+.reads .read{border-left:3px solid rgba(127,127,127,.5);background:rgba(127,127,127,.07);border-radius:8px;padding:8px 10px}
+.reads .read{color:inherit}.reads .read b{font-size:.98em;font-weight:600}.reads .read.t-good{border-left-color:var(--good,#2e9d5b)}.reads .read.t-bad{border-left-color:var(--bad,#d0453a)}.reads .read.t-mixed{border-left-color:var(--warn,#d49a1f)}
+.reads .read-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.reads .read-bar{height:4px;border-radius:2px;background:rgba(127,127,127,.2);margin:6px 0}
+.reads .read-bar i{display:block;height:100%;border-radius:2px;background:currentColor;opacity:.55}
+.reads .read.t-good .read-bar i{background:var(--good,#2e9d5b);opacity:1}.reads .read.t-bad .read-bar i{background:var(--bad,#d0453a);opacity:1}.reads .read.t-mixed .read-bar i{background:var(--warn,#d49a1f);opacity:1}
+.reads .read.t-bad .fx.more{background:color-mix(in srgb,var(--bad,#d0453a) 18%,transparent)}.reads .read.t-good .fx.more{background:color-mix(in srgb,var(--good,#2e9d5b) 18%,transparent)}
+.reads .read-fx{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.reads .fx{font-size:.82em;padding:2px 8px;border-radius:999px;background:rgba(127,127,127,.14)}
+.reads .read-tip{margin:6px 0 0;font-size:.9em;opacity:.85}
+.reads .tr{font-size:.75em}.reads .tr.up{color:var(--good,#2e9d5b)}.reads .tr.down{color:var(--bad,#d0453a)}
+.reads .chip-s{display:inline-block;padding:1px 8px;border-radius:999px;background:rgba(127,127,127,.12);margin:2px 2px 0 0}
