@@ -15,7 +15,7 @@ export const rent = (s: GameState) => { const h = headcount(s) + 1 + (s.cofounde
 export const costs = (s: GameState) => revenue(s) * (1 - grossMargin(s)) + payroll(s) + rent(s) + s.market.marketing + (s.registered ? 0 : FOUNDER_LIVING);
 export const net = (s: GameState) => revenue(s) - costs(s);
 /** Months of cash left at today's burn; 99 when the company makes money. */
-export const runway = (s: GameState) => { const n = net(s); return n >= 0 ? 99 : Math.max(0, s.cash / -n); };
+export const runway = (s: GameState) => { const n = net(s); return n >= 0 ? 99 : Math.max(0, Math.min(98, s.cash / -n)); }; // 99 means profitable
 /** Share of customers support can look after (1 = everyone). The founder covers the first few. */
 export const supportCover = (s: GameState) => { const u = s.market.users; if (!u) return 1; const S = sectorOf(s); return Math.min(1, (s.team.n.support * S.perSupport + S.perSupport * 0.3) / u); };
 /** How full the product is: customers per engineer against what one engineer can carry. */

@@ -50,4 +50,5 @@ export const info = (s: GameState, sys: string, name: string) => readInfo(GAME, 
 export * from './econ.ts';
 export { fundingOf, pitchScore } from './systems/funding.ts';
 export { monthsInfo, paceOf, KINDS, SOONER } from './systems/pace.ts';
+export { view, type View } from './view.ts';
 export type { GameState } from './state.ts';
