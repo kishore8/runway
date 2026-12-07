@@ -54,3 +54,14 @@ Rules:
 | F6 | Social: friends feed, share cards, leagues, DNA and pledges; brain samples from all players. |
 | F7 | 3D campus view. |
 | F8 | Switch runwaygame.app to the new game, delete the old engine, UI and stylesheets. |
+
+## Status (7 Dec 2026)
+
+All stages are built and the site points at the new game (/play). The first version is removed.
+
+- Engine: lib/engine2 (kernel, brain, game systems, written content). 45 tests; bots win about 10.8% (careful 24%, reckless 9%, lazy 0%).
+- Brain: features and weights as data, habits, Why-now reasons, a pacing director, trend-aware runway, a 24-future forecast, and an anonymous sample log with a training script (learned layer empty until real games arrive).
+- Extras: leagues, season companies, team companies with votes, advisors, rewarded ads (off).
+- Migrations to run in Supabase, in order: 022_brain_samples, 023_games_v2, 024_games_v2_slots.
+
+Not yet verified: the three.js campus (no three.js in the build workspace; falls back to a drawing), real fonts and real phones.
