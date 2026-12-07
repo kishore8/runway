@@ -15,7 +15,9 @@
  --fb:'Atkinson Hyperlegible Next','Atkinson Hyperlegible',system-ui,sans-serif;
  --fm:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;
  --glass:rgba(18,23,29,.93);--hair:var(--line);
- --r1:6px;--r2:8px;--r3:12px}
+ --r1:6px;--r2:8px;--r3:12px;
+ /* names newer panels use: keep them on the theme's own palette */
+ --accent:var(--acc);--good:var(--up);--bad:var(--dn)}
 html,body{background:var(--bg)}
 body{background-image:none;font:400 15px/1.55 var(--fb);color:var(--ink)}
 h1,h2,h3,.lil{font-family:var(--fd);font-weight:600;letter-spacing:0;color:var(--ink)}
