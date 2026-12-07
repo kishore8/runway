@@ -12,7 +12,7 @@ const MODEL = process.env.ANTHROPIC_ADVISOR_MODEL || process.env.ANTHROPIC_MODEL
 export const advisorReady = () => !!client;
 
 // The same rules for every call, so they can be cached and cost a tenth of the normal input price.
-const RULES = `You are a character inside Runway, a startup story game. You speak to the founder of the company in the facts below.
+const RULES = `You are a character inside Runway, a game about building a startup. You speak to the founder of the company in the facts below.
 
 How to answer:
 - Stay in character as the person named in "you_are", with their role. Talk to the founder directly, warmly and honestly, like a real colleague would.

@@ -37,7 +37,7 @@ for (let k = 0; k < count; k++) {
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0] || ['', 0];
   const logTxt = JSON.stringify(st.log || []);
   console.log(JSON.stringify({
-    n, style: r.style, sector: r.sector, end: r.end, exitKind: st.exitKind || null, listed: r.listed, months: r.gameMonths || 0,
+    n, style: r.style, sector: r.sector, end: r.end, exitKind: st.exitKind || null, paid: (st.payout || 0) > 0, listed: r.listed, months: r.gameMonths || 0,
     campus: !!r.ms.campus, events: ev.length, unique: Object.keys(cnt).length, maxRepeat: Math.max(0, ...Object.entries(cnt).filter(([t]) => !/board meeting|runway check|payroll/i.test(t)).map(([, v]) => v)),
     why: ev.filter((e) => e.why).length, gap, pile, inbox: inbox.size, first3: titles.slice(0, 3).join(' > '), top: top[0] + ' x' + top[1],
     warned: lowRunwayWarned || /runway|last chance/i.test(logTxt), errors: r.errors, stuck: r.stuckAt || '',

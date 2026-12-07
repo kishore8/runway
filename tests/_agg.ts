@@ -4,7 +4,7 @@ const rows = readFileSync(process.argv[2], 'utf8').trim().split('\n').filter(Boo
 const pct = (a: number, b: number) => (b ? Math.round((a * 1000) / b) / 10 : 0);
 const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : 0);
 const med = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
-const win = (r: any) => r.listed || (r.end === 'acq' && !['acqhire', 'pe'].includes(r.exitKind));
+const win = (r: any) => r.listed || (r.end === 'acq' && r.paid);
 const out: any = { label: process.argv[3] || process.argv[2], games: rows.length };
 out.success = pct(rows.filter(win).length, rows.length);
 for (const s of ['diligent', 'lazy', 'risky']) { const g = rows.filter((r) => r.style === s); out['success_' + s] = pct(g.filter(win).length, g.length); }
