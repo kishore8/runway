@@ -1,4 +1,5 @@
 // Drawn art for the story: a portrait for each person in the cast and a small scene for each kind of story.
+import type { ReactElement } from 'react';
 // Flat vector shapes in the game's palette, so they scale to any screen and cost nothing to load.
 
 type Look = { bg: string; skin: string; hair: string; style: 'short' | 'long' | 'bun' | 'grey' | 'bald' | 'curly' | 'wavy'; glasses?: boolean; beard?: boolean; bindi?: boolean; tie?: string; shirt: string };
@@ -60,7 +61,7 @@ export function Scene({ kind }: { kind: string }) {
   return <svg className="scene" viewBox="0 0 320 96" aria-hidden="true">{SCENES[k]}</svg>;
 }
 const sky = (a: string, b: string) => <><defs><linearGradient id={`g-${a}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={a} /><stop offset="1" stopColor={b} /></linearGradient></defs><rect width="320" height="96" fill={`url(#g-${a})`} /></>;
-const SCENES: Record<string, JSX.Element> = {
+const SCENES: Record<string, ReactElement> = {
   money: <>{sky('#fff1cf', '#ffe0a0')}{[0, 1, 2, 3].map((i) => <g key={i}><ellipse cx={120 + i * 26} cy={78 - i * 4} rx="16" ry="5" fill="#c67a00" /><rect x={104 + i * 26} y={60 - i * 10} width="32" height={18 + i * 6} fill="#ffb52e" /><ellipse cx={120 + i * 26} cy={60 - i * 10} rx="16" ry="5" fill="#ffd77a" /></g>)}<text x="236" y="56" fontSize="30" fontWeight="800" fill="#c67a00">₹</text></>,
   people: <>{sky('#ffe1ee', '#ffc6dc')}<circle cx="130" cy="40" r="12" fill="#8a1f4f" /><path d="M110 92c2-20 10-30 20-30s18 10 20 30z" fill="#e2559c" /><circle cx="190" cy="40" r="12" fill="#3b2a8f" /><path d="M170 92c2-20 10-30 20-30s18 10 20 30z" fill="#7f6bff" /><path d="M150 72c10-6 20-6 20 0" stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" /></>,
   rival: <>{sky('#ffe3e0', '#ffc2bb')}<rect x="80" y="44" width="40" height="52" fill="#3b2a8f" /><rect x="196" y="14" width="52" height="82" fill="#8f1f17" />{[0, 1, 2, 3].map((i) => <rect key={i} x="206" y={24 + i * 16} width="32" height="6" fill="#ff8a80" />)}<path d="M128 70h56" stroke="#d93d33" strokeWidth="4" strokeDasharray="6 6" /></>,
