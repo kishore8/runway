@@ -53,13 +53,15 @@ for (const country of COUNTRIES) {
     if (r.end === 'long' || (r.end === 'timeout' && r.goal >= 4)) notes.push(`${tag}: still running after ${r.gameMonths} months, waiting to qualify for the IPO`);
     if (r.errors) problems.push(`${tag}: ${r.errors} action errors: ${r.log.join(' | ')}`);
     if (style === 'diligent' && ['broke', 'burnout'].includes(r.end) && r.months <= 4) problems.push(`${tag}: a careful player lost the company in ${r.months} months`);
-    results.push({ country, style, end: r.end, months: r.gameMonths });
+    results.push({ country, style, end: r.end, months: r.gameMonths, listed: !!r.state?.listed, paid: (r.state?.payout || 0) > 0, kind: r.state?.exitKind || null });
     console.log(`  ${tag}: ${r.end} after ${r.gameMonths} months${r.ms?.campus ? ', campus at month ' + r.ms.campus : ''}`);
   }
 }
 const by = (f: (r: any) => string) => results.reduce((a: any, r: any) => ((a[f(r)] = (a[f(r)] || 0) + 1), a), {});
-const ok = results.filter((r) => ['ipo', 'acq'].includes(r.end)).length;
-console.log(`games ${results.length}, success (listed or sold) ${ok} = ${Math.round((ok * 100) / Math.max(1, results.length))}%`);
+// a real success is a listing, or a sale that pays the founder something
+const ok = results.filter((r: any) => r.end === 'ipo' || r.listed || (r.end === 'acq' && r.paid)).length;
+const zero = results.filter((r: any) => r.end === 'acq' && !r.paid).length;
+console.log(`games ${results.length}, real success (listed, or a sale that paid the founder) ${ok} = ${Math.round((ok * 100) / Math.max(1, results.length))}%, sales that paid nothing ${zero}`);
 console.log('endings', JSON.stringify(by((r) => r.end)));
 for (const s of STYLES) console.log(' ', s, JSON.stringify(by((r) => (r.style === s ? r.end : '_'))));
 console.log('median game length (months)', results.map((r) => r.months).sort((a, b) => a - b)[Math.floor(results.length / 2)]);

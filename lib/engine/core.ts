@@ -925,7 +925,7 @@ function brainNew(e){const n=(S.seenN||{})[typeof e.title==='function'?'':e.titl
 function seenCount(e){if(!e||typeof e.title!=='string')return;const N=S.seenN||(S.seenN={});N[e.title]=(N[e.title]||0)+1}
 /* A company that has stopped growing: the board asks for a plan. The second time, after ten years of investor money, it is not optional. */
 /* what key customers and launches need from the engine */
-function KAPI(){const T=(f,d)=>{try{const v=f();return v==null||Number.isNaN(v)?d:v}catch(e){return d}};return{arch:ARCH(),ctry:CTRY,hh,rng,money,
+function KAPI(){const T=(f,d)=>{try{const v=f();return v==null||Number.isNaN(v)?d:v}catch(e){return d}};return{arch:ARCH(),sector:S.sector,ctry:CTRY,hh,rng,money,
  mrr:()=>T(()=>mrr(),0),burn:()=>T(()=>burn(),0),eng:()=>T(()=>st('eng'),0)+(S.team||0),quality:()=>T(()=>mQual(),1),supCov:()=>T(()=>supCov(),1),
  opsHealth:()=>T(()=>{const o=opsInfo();return o?o.health:70},70),price:()=>T(()=>lev().price,1),outage:()=>T(()=>S.users/cap()>.97,false),
  season:()=>T(()=>seasonNow().mul,1),rival:()=>(S.rival&&S.rival.n)||'',log:(t,k)=>log(t,k),inboxAdd:m=>inboxAdd(m),
@@ -1383,7 +1383,7 @@ function file(id,v){const r=RG(id);if(done(id)||pend(id))return;const miss=(r.re
  log(`${wait?'Filed':'Done'}: ${r.name}${id==='incorp'?(S.llp?' (LLP)':' (Pvt Ltd)'):''}${c?' for '+money(c):''}.`,'good');
  M={k:'quiz',id};save();render()}
 function answer(i){const r=RG(M.id),ok=i===r.q[2];S.quiz=S.quiz||[0,0];S.quiz[1]++;if(ok){S.quiz[0]++;S.hype=clamp(S.hype+3);S.morale=clamp(S.morale+4)}snd(ok?'ok':'bad');M={k:'qres',id:M.id,ok,pick:i};save();render()}
-function end(kind){S.phase='over';S.end=kind;M=null;emit({t:'ended',kind});if(kind==='ipo')news('ipo',`${S.co} listed on the stock exchange at ${money(S.mcap||0)}`);if(kind==='acq')news('acq',`${S.co} was acquired for ${money(S.sold||0)}`);snd(kind==='ipo'||kind==='acq'?'win':'bad');save();render();if(kind==='ipo'||kind==='acq')confetti(0,0,200)}
+function end(kind){S.phase='over';S.end=kind;M=null;emit({t:'ended',kind});if(kind==='ipo')news('ipo',`${S.co} listed on the stock exchange at ${money(S.mcap||0)}`);if(kind==='acq')news('acq',`${S.co} was acquired for ${money(S.sold||0)}`);const win=kind==='ipo'||(kind==='acq'&&(S.payout||0)>0);/* a sale that pays the founder nothing is not a win */snd(win?'win':'bad');save();render();if(win)confetti(0,0,200)}
 
 /* ---------- calendar & growth ---------- */
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -1836,7 +1836,7 @@ const ARCS=[
   c:[{l:'Recall everything and tell people why',fx:{cashPct:-8,hype:-4,morale:4},flag:{recall:'yes'},t:'An expensive weekend of pulling stock. Stores notice how fast you moved.'},
    {l:'Replace for anyone who complains',fx:{cashPct:-2},flag:{recall:'quiet'},t:'Cheap and quiet. The photos keep circulating.'}]},
  {id:'rc2',arc:['The bad batch',2,2],grp:'goods',when:()=>fl('recall')&&ago('recall')>=4,
-  title:()=>'Your supplier wants a new contract',
+  title:()=>fl('recall')==='yes'?'Your supplier wants a new contract':'A food inspector wants your batch records',
   build:()=>fl('recall')==='yes'?{lines:[['priya','Two big chains asked to stock us because of how we handled the recall.']],text:'Your old supplier wants to keep the business at a discount.',c:[{l:'Switch to a pricier, audited supplier',fx:{cashPct:-3,hype:8,usersPct:6},t:'Better quality and a story stores love.'},{l:'Stay with the discount',odds:.6,win:{fx:{cashPct:4},t:'No more problems. For now.'},lose:{fx:{hype:-12,usersPct:-8},t:'It happens again. This time nobody forgives you.'}}]}
    :{lines:[['kabir','Heard a food inspector visited you. Good luck.']],text:'An inspector traced complaints back to your products and wants your batch records.',c:[{l:'Open your records and recall now',fx:{cashPct:-10,hype:-8},t:'Late, but done. A fine, and a lesson.'},{l:'Say the records are incomplete',fx:{cashPct:-16,hype:-16},t:'A much bigger fine, and a news story.'}]}},
 
@@ -2007,9 +2007,11 @@ const PROBLEMS=[
    (half of its cash plus three months of revenue), so a two-person startup never faces a ₹45 lakh bill. */
 const fits=e=>{if(!S.clim)return true;const room=Math.max(200000,Math.max(0,S.cash)*.5+mrr()*3);const cost=c=>{const f=c&&(c.fx||(c.lose&&c.lose.fx)||{});return Math.max(0,-(f.cash||0))};return !(e.c||[]).some(c=>cost(c)>room)};
 /* Families of similar events (breaches, late payers, poaching, landlords, tax letters): one per family every ten months. */
-const FAM=[['breach',/breach|data is exposed|customer data|public bucket|leak/i],['latepay',/paying late|late paying|not paid in|days overdue|days late/i],['poach',/poach|triple pay|more salary|bigger title/i],['lease',/lease is up|landlord/i],['taxq',/tax office|GST notice|tax survey|income tax/i]];
+const FAM=[['batch',/\b(bad|faulty|defective) batch|batch (shipped|went out) with a defect|batch records/i],['moq',/minimum order|order ten times bigger/i],['fraud',/money is missing/i],['breach',/breach|data is exposed|customer data|public bucket|leak/i],['latepay',/paying late|late paying|not paid in|days overdue|days late/i],['poach',/poach|triple pay|more salary|bigger title/i],['lease',/lease is up|landlord/i],['taxq',/tax office|GST notice|tax survey|income tax/i]];
 const famOf=e=>{let ti=e.title;if(typeof ti==='function'){try{ti=ti(sec())}catch(x){ti=''}}const t=`${ti||''} ${typeof e.text==='string'?e.text:''} ${Array.isArray(e.lines)?e.lines.map(l=>l[1]).join(' '):''}`;const f=FAM.find(x=>x[1].test(t));return f?f[0]:''};
-const famOK=e=>{const f=famOf(e);return !f||!S.famAt||(S.mi||0)-(S.famAt[f]??-99)>=10};
+/* most families need 10 months between them; a few stories feel repetitive even then */
+const FAMGAP={batch:48,moq:48,fraud:60};
+const famOK=e=>{const f=famOf(e);return !f||!S.famAt||(S.mi||0)-(S.famAt[f]??-99)>=(FAMGAP[f]||10)};
 const famMark=e=>{const f=famOf(e);if(f)(S.famAt=S.famAt||{})[f]=S.mi||0};
 function arcDue(){const seen=S.arcSeen||[],ar=ARCH();return ARCS.concat(PROBLEMS,STORY,TWA).filter(e=>{if(seen.includes(e.id))return false;if((!e.arc||e.arc[1]===1)&&!famOK(e))return false;if(!indOK(e))return false;if(e.grp&&e.grp!==sec().grp)return false;if(e.arch&&(Array.isArray(e.arch)?!e.arch.includes(ar):e.arch!==ar))return false;try{return e.when()}catch(x){return false}})}
 function arcEvent(e){(S.arcSeen=S.arcSeen||[]).push(e.id);famMark(e);const b=e.build?e.build():{};const val=v=>typeof v==='function'?v():v;
@@ -2183,7 +2185,7 @@ function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and se
  if(S.phase==='hq'){const a=ARCH(),x={hype:S.hype,qual:mQual(),consumer:a!=='software',regulated:['fintech','marketplace','health','food'].includes(a),share:mShare(),mi:S.mi||0,heads:heads(),finLead:st('fin')>0,cash:S.cash,rivalStr:S.rival?S.rival.str:.5,winter:!!(S.clim&&S.clim.k==='winter'),goal:S.goal||0};
   const R=(S.rareSt=S.rareSt||{});let fired=false;
   for(const r of RARE){if(R[r.k]==='done')continue;let ok=false;try{ok=!!r.when(x)}catch(e){}R[r.k]=ok?(R[r.k]||0)+1:0;
-   if(!fired&&R[r.k]>=2&&(S.mi||0)-(S.rareAt??-99)>=12){R[r.k]='done';S.rareAt=S.mi||0;fired=true;const e=r.make(arr());inboxAdd({...e,text:`${r.why} ${e.text}`,from:'Breaking',rare:1,exp:(S.mi||0)+2});log(`Something big: ${e.title}.`,'good')}}}}
+   if(!fired&&R[r.k]>=2&&(S.mi||0)-(S.rareAt??-99)>=12&&famOK(r.make(arr()))){R[r.k]='done';S.rareAt=S.mi||0;fired=true;const e=r.make(arr());famMark(e);inboxAdd({...e,text:`${r.why} ${e.text}`,from:'Breaking',rare:1,exp:(S.mi||0)+2});log(`Something big: ${e.title}.`,'good')}}}}
 /* ---------- inbox and people ----------
    Messages that don't need an answer right now. Ones with choices expire after a while; then the
    last choice happens by default ("not deciding is also a decision"). New games only (S.clim). */
@@ -2222,8 +2224,8 @@ export function pledgeList(){return Object.keys(PLEDGES).map(k=>({k,...PLEDGES[k
 function rememberMsg(p){const mi=S.mi||0,x={sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),mi,rival:(S.rival&&S.rival.n)||''};
  if(p.pr&&mi>=p.pr.due)return {...REMEMBERS.due(p,p.pr,x),prDue:1};
  if(mi-(p.rmb||-99)<6)return null;
- const e=(p.mem||[]).filter(e=>!e.cb&&mi-e.mi>=6&&Math.abs(e.d)>=10&&((e.d>0&&p.trust>=70)||(e.d<0&&p.trust<=45))).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d))[0];if(!e)return null;
- e.cb=1;p.rmb=mi;x.when=dstr(e.mi);return e.d>0?REMEMBERS.good(p,e,x):REMEMBERS.bad(p,e,x)}
+ const e=(p.mem||[]).filter(e=>!e.cb&&!(p.cbm||[]).includes(e.m)&&mi-e.mi>=6&&Math.abs(e.d)>=10&&((e.d>0&&p.trust>=70)||(e.d<0&&p.trust<=45))).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d))[0];if(!e)return null;
+ e.cb=1;(p.cbm=p.cbm||[]).push(e.m);p.rmb=mi;x.when=dstr(e.mi);return e.d>0?REMEMBERS.good(p,e,x):REMEMBERS.bad(p,e,x)}
 function personLeave(p){S.ppl=(S.ppl||[]).filter(y=>y.id!==p.id);if(p.role==='cofounder')S.cofLeft=1;else if(st(p.role)>0)S.staff[p.role]--;log(`${p.n} has left ${S.co}.`,'bad')}
 function referHire(p){const r=p&&p.role!=='cofounder'&&ROLES[p.role]?p.role:Object.keys(ROLES)[0];if(heads()+S.pend.length>=seats()){log('No desk free for the referral. Upgrade your HQ and ask again.','bad');return}S.pend.push({r,at:S.clock+30*PACE()})}
 /* People come to you when something in the company gives them a reason: you just raised money (raise
@@ -2231,7 +2233,7 @@ function referHire(p){const r=p&&p.role!=='cofounder'&&ROLES[p.role]?p.role:Obje
    (referrals), a good month (credit), growth stalled or you expanded (co-founder pushback). */
 function growth3(){const h=S.hist||[];return h.length>3&&h[h.length-4]>0?Math.pow(h[h.length-1]/h[h.length-4],1/3)-1:null}
 function personReason(p){const mi=S.mi||0,r=S.rival,g=growth3(),h=S.hist||[],g1=h.length>1&&h[h.length-2]>0?h[h.length-1]/h[h.length-2]-1:0;
- if(mi-p.mi<3||mi-(p.asked??-99)<6)return null;
+ if((p.askN||0)>=3||mi-p.mi<3||mi-(p.asked??-99)<((p.askN||0)>=2?18:6))return null;/* each person comes to you about their trait at most three times */
  switch(p.tr){
   case 'ambitious':if(S.lastRaise!=null&&mi-S.lastRaise<=2)return `Word got around that you raised ${money(S.lastRaiseAmt||0)}.`;if(mi-p.mi>=12&&!p.raise)return `${p.n} has been with you a year without a raise.`;return null;
   case 'restless':if(r&&r.str>=.55)return `${r.n} is growing fast and hiring aggressively.`;if(p.trust<45)return `${p.n} has not felt heard lately.`;if(S.clim&&S.clim.k==='boom')return 'In a funding boom, every startup is hiring.';return null;
@@ -2243,12 +2245,12 @@ function personReason(p){const mi=S.mi||0,r=S.rival,g=growth3(),h=S.hist||[],g1=
 function peopleStep(){if(S.phase!=='hq')return;const ppl=(S.ppl=S.ppl||[]);
  if(S.flags&&S.flags.priya==='cofounder'&&!ppl.some(p=>p.role==='cofounder')&&!S.cofLeft)ppl.unshift({id:'p0',n:castName(S,'priya'),role:'cofounder',tr:'cofounder',trust:60,mi:S.mi||0,cities:S.cities.length});
  if((S.inbox||[]).some(m=>m.pid&&!m.res))return;
- for(const p of ppl){const e=rememberMsg(p);if(e){inboxAdd({...e,pid:p.id,from:p.n,exp:(S.mi||0)+2});log(`${p.n}: ${e.title}`);return}}
- for(const p of ppl){const why=personReason(p);if(!why)continue;p.asked=S.mi||0;if(p.tr==='ambitious')p.raise=1;
+ for(const p of ppl){const e=rememberMsg(p);if(e){inboxAdd({...e,pid:p.id,from:p.n,exp:(S.mi||0)+2});log(e.title.startsWith(p.n)?e.title:`${p.n}: ${e.title}`);return}}
+ for(const p of ppl){const why=personReason(p);if(!why)continue;p.asked=S.mi||0;p.askN=(p.askN||0)+1;if(p.tr==='ambitious')p.raise=1;
   const e=ASKS[p.tr](p,{sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),rival:(S.rival&&S.rival.n)||'',why});inboxAdd({...e,pid:p.id,from:p.n,exp:(S.mi||0)+2});return}}
 function awayCheck(now){if(!S.clim||!now||(S.phase!=='garage'&&S.phase!=='hq'))return;const last=S.ts||now;if(now-last<6*3600e3||(S.mi||0)<2)return;
  if((S.inbox||[]).some(m=>m.away&&!m.res))return;const pp=S.phase==='hq'&&(S.ppl||[]).filter(p=>(S.mi||0)-p.mi>=3);
- if(pp&&pp.length&&!(S.inbox||[]).some(m=>m.pid&&!m.res)){for(const p of pp){const e=rememberMsg(p);if(e){inboxAdd({...e,pid:p.id,from:p.n,away:1,exp:(S.mi||0)+1});return}}for(const p of pp){const why=personReason(p);if(!why)continue;p.asked=S.mi||0;if(p.tr==='ambitious')p.raise=1;const e=ASKS[p.tr](p,{sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),rival:(S.rival&&S.rival.n)||'',why});inboxAdd({...e,pid:p.id,from:p.n,away:1,exp:(S.mi||0)+1});return}}
+ if(pp&&pp.length&&!(S.inbox||[]).some(m=>m.pid&&!m.res)){for(const p of pp){const e=rememberMsg(p);if(e){inboxAdd({...e,pid:p.id,from:p.n,away:1,exp:(S.mi||0)+1});return}}for(const p of pp){const why=personReason(p);if(!why)continue;p.asked=S.mi||0;p.askN=(p.askN||0)+1;if(p.tr==='ambitious')p.raise=1;const e=ASKS[p.tr](p,{sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),rival:(S.rival&&S.rival.n)||'',why});inboxAdd({...e,pid:p.id,from:p.n,away:1,exp:(S.mi||0)+1});return}}
  const h=S.hist||[],r=S.rival,x={rival:(r&&r.n)||'',co:S.co,users:S.users,mrr:mrr(),hype:S.hype,campus:S.phase==='hq',eng:st('eng'),growth:h.length>1&&h[h.length-2]>0?h[h.length-1]/h[h.length-2]-1:0,rivalCheaper:!!(r&&r.price<lev().price-.05)};
  const fit=AWAY.filter(a=>{try{return a.when(x)}catch(e){return false}});if(!fit.length)return;const e=fit[hh('away',Math.floor(now/864e5))%fit.length].make(x);inboxAdd({...e,from:'While you were away',away:1,exp:(S.mi||0)+1});log(`While you were away: ${e.title}.`)}
 /* ---------- rivals that fight back ----------
@@ -2262,7 +2264,7 @@ function rivalBrain(){const r=S.rival;if(!S.clim||!r||S.phase!=='hq'||QUIET)retu
  if(!r.p){const ks=Object.keys(RIVP);r.p=ks[climH('rp')%ks.length];r.seen=(S.b||[]).map(b=>b.t).filter((t,i,a)=>a.indexOf(t)===i);r.cities=S.cities.length;r.acted=0}
  const W=(r.watch=r.watch||[]);
  // something new of yours to copy
- for(const t of (S.b||[]).map(b=>b.t))if(!r.seen.includes(t)){r.seen.push(t);if(t!=='hq')W.push({k:'copy',t,at:mi+(r.p==='copycat'?2:4)+rnd(3)})}
+ for(const t of (S.b||[]).map(b=>b.t))if(!r.seen.includes(t)){r.seen.push(t);if(!['hq','cafe','gym','shield','acad'].includes(t))W.push({k:'copy',t,at:mi+(r.p==='copycat'?2:4)+rnd(3)})}
  if(S.cities.length>(r.cities||1)){const c=S.cities[S.cities.length-1];r.cities=S.cities.length;W.push({k:'follow',c,at:mi+2+rnd(3)})}
  const due=W.findIndex(x=>x.at<=mi);
  if(due>=0){const x=W.splice(due,1)[0];

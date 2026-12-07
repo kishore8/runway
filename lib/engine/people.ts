@@ -83,8 +83,8 @@ export const REMEMBERS = {
     title: `${p.n} has not forgotten ${x.when}`,
     text: `A recruiter from ${x.rival || 'a bigger company'} called ${p.n} this week. ${p.n} said no, and told you why: back in ${x.when}, you ${e.m.replace(/\bme\b/g, 'them').replace(/\bmy\b/g, 'their').replace(/\bI\b/g, 'they')}. "People here look after each other," they said.`,
     c: [
-      { l: 'Ask them to help you hire someone like them', m: 'asked me to help hire', refer: true, trust: 5, t: `${p.n} brings in someone they trust.` },
-      { l: 'Tell the team the story', m: 'told the team about it', fx: { morale: 4 }, trust: 5, t: 'The team hears what loyalty looks like here.' },
+      { l: 'Ask them to help you hire someone like them', refer: true, trust: 5, t: `${p.n} brings in someone they trust.` },
+      { l: 'Tell the team the story', fx: { morale: 4 }, trust: 5, t: 'The team hears what loyalty looks like here.' },
     ],
   }),
   bad: (p, e, x) => ({

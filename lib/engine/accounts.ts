@@ -35,9 +35,12 @@ const KIND = {
   hardware: { w: 'dealer', sfx: ['Motors', 'Fleet', 'Dealers', 'Logistics', 'Rentals', 'Distributors', 'Electricals', 'Couriers'] },
   health: { w: 'partner', sfx: ['Hospital', 'Clinics', 'Diagnostics', 'Pharmacies', 'Insurance', 'Medical College', 'Care Homes', 'Labs'] },
   edu: { w: 'partner', sfx: ['School', 'College', 'Institute', 'Coaching Centre', 'University', 'Academy', 'Skills Council', 'Corporate Training'] },
+  // sectors that share a business type but not its customers
+  pet: { w: 'retailer', sfx: ['Pet Stores', 'Vets', 'Kennels', 'Groomers', 'Pet Hotels', 'Pet Superstore', 'Dog Daycare', 'Rescue Centre'] },
   property: { w: 'developer', sfx: ['Developers', 'Builders', 'Realty', 'Estates', 'Homes', 'Housing', 'Infra', 'Properties'] },
 };
-const W = (arch) => (KIND[arch] || KIND.software).w;
+const kindOf = (api) => KIND[api.sector] || KIND[api.arch] || KIND.software;
+const W = (api) => kindOf(api).w;
 const poss = (n) => (/s$/i.test(n) ? `${n}'` : `${n}'s`);
 /* every account cares most about one thing */
 const CARES = ['quality', 'support', 'price', 'ops'];
@@ -77,6 +80,12 @@ export const LAUNCHES = {
     { id: 'kitchen2', n: 'A second kitchen across town', m: 3, cost: 2.5, up: 12, vpu: 0, ask: 'delivery to their other office' },
     { id: 'healthy', n: 'A healthy range', m: 2, cost: 1, up: 5, vpu: 6, ask: 'healthier options for their people' },
   ],
+  pet: [
+    { id: 'recipe', n: 'A new recipe', m: 1, cost: .8, up: 7, vpu: 3, ask: 'a grain-free recipe for their customers' },
+    { id: 'treats', n: 'A treats range', m: 2, cost: 1, up: 6, vpu: 5, ask: 'treats to sell at the till' },
+    { id: 'subs', n: 'Monthly food subscription', m: 2, cost: 1.5, up: 8, vpu: 4, ask: 'regular deliveries so owners never run out' },
+    { id: 'vetdiet', n: 'A vet-approved diet range', m: 3, cost: 2, up: 5, vpu: 8, ask: 'special diets they can recommend' },
+  ],
   hardware: [
     { id: 'model2', n: 'A new model', m: 6, cost: 4, up: 12, vpu: 4, ask: 'a model built for heavier daily use' },
     { id: 'service', n: 'Service plans', m: 2, cost: 1, up: 2, vpu: 12, ask: 'a service plan with guaranteed repair times' },
@@ -102,11 +111,11 @@ export const LAUNCHES = {
     { id: 'virtual', n: 'Virtual site visits', m: 2, cost: 1, up: 7, vpu: 0, ask: 'virtual tours for buyers abroad' },
   ],
 };
-export const launchesFor = (arch) => LAUNCHES[arch] || LAUNCHES.software;
+export const launchesFor = (arch, sector?) => (sector && LAUNCHES[sector]) || LAUNCHES[arch] || LAUNCHES.software;
 
 /* ---------- key customers ---------- */
 function newAccount(S, api, n) {
-  const P = FIRST[api.ctry] || FIRST.in, K = KIND[api.arch] || KIND.software, h = api.hh('acct', n);
+  const P = FIRST[api.ctry] || FIRST.in, K = kindOf(api), h = api.hh('acct', n);
   let name = `${P[h % P.length]} ${K.sfx[(h >>> 5) % K.sfx.length]}`;
   if ((S.accts || []).some((a) => a.n === name)) name = `${P[(h >>> 9) % P.length]} ${K.sfx[(h >>> 13) % K.sfx.length]}`;
   return { id: 'a' + n, n: name, share: 0.04 + ((h >>> 3) % 5) / 100, sat: 62, since: S.mi || 0, asked: -99, warn: 0, want: null, care: CARES[(h >>> 7) % CARES.length] };
@@ -139,7 +148,7 @@ export function accountsStep(S, api) {
   const A = (S.accts = S.accts || []);
   const want = Math.min(5, 1 + Math.floor(Math.log10(Math.max(10, api.mrr() / 50000)) * 1.3));
   /* a new key account takes time to win: at most one every four months */
-  if (A.length < want && (S.mi || 0) - (S.acctAddAt ?? -99) >= 4) { const a = newAccount(S, api, (S.acctN = (S.acctN || 0) + 1)); A.push(a); S.acctAddAt = S.mi || 0; api.log(`${a.n} signed on as a key ${W(api.arch)}.`, 'good'); }
+  if (A.length < want && (S.mi || 0) - (S.acctAddAt ?? -99) >= 4) { const a = newAccount(S, api, (S.acctN = (S.acctN || 0) + 1)); A.push(a); S.acctAddAt = S.mi || 0; api.log(`${a.n} signed on as a key ${W(api)}.`, 'good'); }
   const mi = S.mi || 0;
   for (const a of A) {
     if (!a.care) a.care = CARES[api.hh('care', a.id.length + mi) % CARES.length];
@@ -175,7 +184,7 @@ function whyLow(api, care) {
 function ask(S, api, a, kind) {
   const mi = S.mi || 0, rev = api.mrr() * a.share, M = api.money;
   a.asked = mi;
-  const who = `${a.n}, a key ${W(api.arch)}`;
+  const who = `${a.n}, a key ${W(api)}`;
   if (kind === 'warn') {
     a.warn = 1;
     return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is unhappy`, learn: 'Visit an unhappy key customer before they ask to leave, and fix the cause they name. A discount buys time, not loyalty.', exp: mi + 2,
@@ -212,7 +221,7 @@ function ask(S, api, a, kind) {
       ] });
   }
   if (kind === 'want') {
-    const L = launchesFor(api.arch), x = L[api.hh('want', mi) % L.length];
+    const L = launchesFor(api.arch, api.sector), x = L[api.hh('want', mi) % L.length];
     a.want = x.id;
     return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is asking for ${x.n.toLowerCase()}`, learn: "A paying customer's request is a strong signal, not an order. Build it if many other customers need the same thing.", exp: mi + 2,
       text: `${who}, loves working with you and wants ${x.ask}. If you build it, they will roll it out everywhere they operate.`,
@@ -243,7 +252,7 @@ export function accountApply(S, api, ac) {
 /* ---------- launches ---------- */
 export function launchInfo(S, api) {
   if (!S.clim || S.phase !== 'hq') return null;
-  const L = launchesFor(api.arch), done = S.launched || [], cur = S.launch;
+  const L = launchesFor(api.arch, api.sector), done = S.launched || [], cur = S.launch;
   const eng = Math.max(1, api.eng()), burn = Math.max(api.burn(), 50000), A = S.accts || [];
   const list = L.filter((x) => !done.some((d) => d.id === x.id)).map((x) => {
     const months = Math.max(1, Math.round((x.m * 2) / Math.min(6, eng + 1))), cost = Math.round((x.cost * burn) / 1000) * 1000;
@@ -275,7 +284,7 @@ export function launchStart(S, api, id) {
 export function launchStep(S, api) {
   const L = S.launch;
   if (!L || (S.mi || 0) < L.at) return;
-  const x = launchesFor(api.arch).find((y) => y.id === L.id);
+  const x = launchesFor(api.arch, api.sector).find((y) => y.id === L.id);
   S.launch = null;
   if (!x) return;
   const odds = launchOdds(S, api, x, !!L.asker), win = api.rng() < odds;
