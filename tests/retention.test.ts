@@ -163,3 +163,28 @@ test('the player model learns habits from play and shifts what happens next, wit
   assert.ok(r.find((x: any) => x.k === 'buffer').effect.some((f: any) => f.ev === 'money' && f.more));
   assert.ok(r.find((x: any) => x.k === 'promise').effect.some((f: any) => f.ev === 'people' && f.more));
 });
+
+test("founder work: three short jobs per window, results by how well you answer, and each brings the next month 25 minutes sooner", () => {
+  let s: any = E.newGame({ name: 'W', co: 'W', city: 'Pune', sector: 'saas', year: 2026, seed: 21, now: T0, demo: true } as any).state;
+  s = clear(s, T0); s.cash = 5e8; s.mi = 12; s.miU = 12;
+  s.al = { b: 0, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
+  const d0 = E.dayInfo(s, T0 + 1000);
+  assert.ok(d0 && d0.jobs.length === 3 && d0.left === 3);
+  assert.equal(new Set(d0.jobs.map((j: any) => j.id)).size, 3, 'three different jobs');
+  assert.ok(d0.jobs.every((j: any) => j.qs.length === 2 && j.qs.every((q: any) => q.a.length === 3 && q.b === undefined)), 'answers hidden until done');
+  E.bindView(s); const before = E.monthsInfo(T0 + 1000).inMs;
+  // answer the first job perfectly, using the engine's own key after a throwaway look is not possible: try all 9 combos on copies
+  const j0 = d0.jobs[0];
+  let best: any = null;
+  for (let a = 0; a < 3 && !best; a++) for (let b = 0; b < 3 && !best; b++) { const r = E.act(s, { type: 'djob', i: 0, ans: [a, b] }, T0 + 1000); if (r.state.dj.done[j0.id].s === 4) best = r; }
+  assert.ok(best, 'a perfect answer exists');
+  s = best.state; E.bindView(s);
+  const after = E.monthsInfo(T0 + 1000).inMs;
+  assert.ok(before - after >= 24 * 6e4 && before - after <= 26 * 6e4, 'next month 25 minutes sooner');
+  const d1 = E.dayInfo(s, T0 + 1000);
+  assert.equal(d1.left, 2);
+  assert.ok(d1.jobs[0].done && d1.jobs[0].res && d1.jobs[0].qs[0].why, 'result and explanations shown after');
+  assert.ok(E.act(s, { type: 'djob', i: 0, ans: [0, 0] }, T0 + 2000).error, 'one go per job');
+  const later = E.dayInfo(s, T0 + 4 * 36e5);
+  assert.equal(later.left, 3, 'new founder work in the next window');
+});

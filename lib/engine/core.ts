@@ -24,6 +24,7 @@ import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { ORIGINS, originFor } from './origins.ts';
 import { TRAITS, TRAIT_KEYS, ASKS, AWAY, REMEMBERS } from './people.ts';
 import { WORLD, weekOfDay, worldOfWeek } from './world.ts';
+import { DAYJOBS, DAYJOB_KINDS, dayKinds } from './day.ts';
 import { LOCAL } from './countries/local.ts';
 import * as FIN from './finance.ts';
 import * as MK from './market.ts';
@@ -498,7 +499,7 @@ const seats=()=>3+hqL()*3;
 const salCut=()=>S.salCut&&(S.mi||0)<S.salCut.until?1-S.salCut.p:1;
 const payroll=()=>Math.round((Object.keys(ROLES).reduce((a,r)=>a+st(r)*roleSal(r),0)*cityMul('sal')+staffCost())*salCut()*(S.infl||1));
 const finM=()=>(st('cfo')?1.2:1)*(1+.025*st('fin'))*clim().fm;
-const hireCost=r=>Math.round(roleSal(r)*cityMul('sal')*2*(1+.15*st(r))*(perk(5)?.9:1)*(1-Math.min(.24,.04*sum('acad')))*(S.cap&&S.cap.some(x=>x.kind==='esop'&&x.p>=10)?.9:1));
+const hireCost=r=>Math.round(roleSal(r)*cityMul('sal')*2*(1+.15*st(r))*(perk(5)?.9:1)*(1-Math.min(.3,S.hireDisc||0))*(1-Math.min(.24,.04*sum('acad')))*(S.cap&&S.cap.some(x=>x.kind==='esop'&&x.p>=10)?.9:1));
 /* Low-margin businesses charge more per sale (their direct costs are higher), so the same customers bring more gross revenue. */
 const PU=()=>.9/(GMR()-.06);
 const TN=()=>TUNE[ARCH()]||{b:{},r:{},sal:{},why:{b:{},r:{}}},bw=k=>TN().b[k]??1,rw=k=>TN().r[k]??1,roleSal=r=>Math.round(ROLES[r].sal*(TN().sal[r]??1));
@@ -561,6 +562,26 @@ export function brandInfo(state?:any){const s=state||S;return{...brandOf(s),colo
 export function milestoneInfo(){if(!S||(S.phase!=='garage'&&S.phase!=='hq'))return null;const g=GOALS[S.goal];if(!g)return null;let at=goalAt(g),cur=mrr();
  if(S.phase==='garage'){const u=GOALS[0].at;return{n:'Campus',d:'Reach the revenue that moves you into a campus.',pct:Math.max(0,Math.min(100,Math.round(100*cur/Math.max(1,u)))),left:Math.max(0,u-cur)}}
  return{n:g.n,d:`Monthly revenue needed for the ${g.n}${g.hq?`, with HQ level ${g.hq}`:''}.`,pct:Math.max(0,Math.min(100,Math.round(100*cur/Math.max(1,at)))),left:Math.max(0,at-cur)}}
+/* Founder's day (lib/engine/day.ts): three short pieces of founder work in every three-hour window.
+   Each one done brings the next month 25 minutes closer; done well, it has a small real result. */
+const DJ_SOON=25*6e4;
+function djWindow(now){return Math.floor((now||0)/AL.every)}
+function djJobs(phase,w){const ks=dayKinds(phase),out=[],used=new Set();for(let i=0;i<3;i++){const k=ks[(w+i)%ks.length],pool=DAYJOBS.filter(j=>j.k===k);let j=pool[hh('dj',w*3+i)%pool.length];for(let t=1;used.has(j.id)&&t<pool.length;t++)j=pool[(hh('dj',w*3+i)+t)%pool.length];used.add(j.id);out.push(j)}return out}
+export function dayInfo(state:GameState,now:number){const s=state||S;if(!s||!s.clim||!s.al||(s.phase!=='garage'&&s.phase!=='hq'))return null;const w=djWindow(now),dj=s.dj&&s.dj.w===w?s.dj:{w,done:{}};
+ const x={co:s.co,city:s.city,U:'customers'};
+ return{w,ends:(w+1)*AL.every,soonerMin:DJ_SOON/6e4,jobs:djJobs(s.phase,w).map((j,i)=>{const d=dj.done[j.id];return{i,id:j.id,k:j.k,n:DAYJOB_KINDS[j.k].n,icon:DAYJOB_KINDS[j.k].icon,title:j.title,who:j.who,setup:j.setup(x),done:!!d,score:d?d.s:null,res:d?d.r:null,
+  qs:j.qs.map((q,qi)=>({q:q.q,a:q.a,...(d?{b:q.b,ok:q.ok,why:q.why,mine:d.ans[qi]}:{})}))}}),left:3-Object.keys(dj.done).length}}
+function djRun(a,now){if(!S.clim||!S.al||(S.phase!=='garage'&&S.phase!=='hq'))return 'not now';const w=djWindow(now);if(!S.dj||S.dj.w!==w)S.dj={w,done:{}};
+ const i=int(a.i,0,2);if(i==null)return 'bad job';const j=djJobs(S.phase,w)[i];if(S.dj.done[j.id])return toast('Done already. New founder work comes in the next few hours.')||'done';
+ const ans=j.qs.map((q,qi)=>Math.max(0,Math.min(2,Math.floor(+((a.ans||[])[qi]))||0))),sc=ans.reduce((t,v,qi)=>t+(v===j.qs[qi].b?2:v===j.qs[qi].ok?1:0),0),tier=sc>=3?'great':sc===2?'ok':'poor';
+ const m=Math.max(0,mrr()||0);let r='';
+ if(j.k==='sales'){if(tier==='great'){ap({usersPct:2,cash:Math.round(m*.06)},'Sales call');r='They signed. A new customer, and a little cash up front.'}else if(tier==='ok'){ap({usersPct:1},'Sales call');r='A smaller deal than you hoped, but a yes.'}else r='They went quiet after the call.'}
+ else if(j.k==='customer'){if(tier==='great'){ap({morale:2,hype:2,usersPct:.5},'Customer call');r='They stay, and tell two friends about how you handled it.'}else if(tier==='ok'){ap({hype:1},'Customer call');r='They stay, for now.'}else{ap({hype:-1},'Customer call');r='They leave, and say why in a review.'}}
+ else if(j.k==='interview'){if(tier==='great'){S.hireDisc=.3;ap({morale:1},'Interview');r='A strong candidate is ready to join: your next hire costs 30% less.'}else if(tier==='ok'){S.hireDisc=Math.max(S.hireDisc||0,.15);r='A decent candidate: your next hire costs 15% less.'}else r='You passed on them, and you are not sure it was right.'}
+ else{if(tier==='great'){S.warm=Math.min(2,(S.warm||0)+1);S.boardConf=clamp((S.boardConf||0)+2,-30,30);r='They offer to introduce you to two partners: +4 confidence in your next pitch.'}else if(tier==='ok'){S.boardConf=clamp((S.boardConf||0)+1,-30,30);r='A friendly chat. They will remember you.'}else r='Polite, but they will not remember you.'}
+ S.dj.done[j.id]={s:sc,ans,r};
+ /* the work brings the next month closer */let sooner=false;if(S.al&&S.al.b<AL.max){alRefill(now);if(S.al.b<AL.max){S.al.t=(S.al.t==null?now:S.al.t)-DJ_SOON;sooner=true;alRefill(now)}}
+ log(`${DAYJOB_KINDS[j.k].n}: ${j.title}. ${r}${sooner?' Next month is 25 minutes closer.':''}`,tier==='poor'?'':'good');emit({t:'toast',m:`${r}${sooner?' Next month: 25 minutes sooner.':''}`});hbNudge('reply',1,.05)}
 function liveStep(now){(S.inbox||[]).forEach(m=>{if(!m.rt||!m.c||m.res)return;
  /* you answered: the other side replies a little later, as in real life */if(m.ans!=null){if(now>=m.wait){msgResolve(m,m.ans,false);m.unread=1;log(`${m.from||'They'} replied: ${m.title}`)}return}
  if(now>=m.rt)msgResolve(m,m.def!=null?m.def:m.c.length-1,true)})}
@@ -913,7 +934,7 @@ const HABIT_W=[['buffer','lo','money',1.7],['market','lo','rival',1.8],['promise
 const hbSide=(k,side)=>{const v=hv(k);return side==='lo'?v<.35:v>.68};
 function habitW(e){if(!S.clim||!S.hb)return 1;const k=evKind(e);if(!k)return 1;let w=1;for(const [h,side,ev,x] of HABIT_W)if(ev===k&&hbSide(h,side))w*=x;return w}
 /* what investors hear about you from your board and your team: reputation follows habits */
-function habitRep(){const notes=[];let d=0;if(!S.clim||!S.hb)return{d,notes};if(hbSide('promise','hi')){d+=5;notes.push('+5 because your board says you keep your word')}else if(hbSide('promise','lo')){d-=7;notes.push('−7 because they heard you break promises')}if(hbSide('buffer','hi')){d+=3;notes.push('+3 for a careful cash cushion')}if(hbSide('care','lo')){d-=4;notes.push('−4: people who left your team talk')}return{d,notes}}
+function habitRep(){const notes=[];let d=0;if(S.warm>0){S.warm--;d+=4;notes.push('+4 for a warm introduction from your coffee with an investor')}if(!S.clim||!S.hb)return{d,notes};if(hbSide('promise','hi')){d+=5;notes.push('+5 because your board says you keep your word')}else if(hbSide('promise','lo')){d-=7;notes.push('−7 because they heard you break promises')}if(hbSide('buffer','hi')){d+=3;notes.push('+3 for a careful cash cushion')}if(hbSide('care','lo')){d-=4;notes.push('−4: people who left your team talk')}return{d,notes}}
 function habitWhy(e){if(!S.clim||!S.hb)return '';const k=evKind(e);if(!k)return '';const m=HABIT_W.find(([h,side,ev,x])=>ev===k&&x>1&&hbSide(h,side));if(!m)return '';const H=HABITS[m[0]];return `Why now: ${(m[1]==='lo'?H.lo:H.hi).toLowerCase()}.`}
 /** How the game reads you: the habits it has learned so far. */
 export function habitsInfo(){if(!S||!S.clim)return null;const n=S.hbN||{};return Object.keys(HABITS).filter(k=>(n[k]||0)>=2).map(k=>{const v=hv(k),H=HABITS[k];return{k,n:H.n,v:Math.round(v*100),says:v<.35?H.lo:v>.68?H.hi:'',effect:HABIT_W.filter(([h,side])=>h===k&&hbSide(h,side)).map(([,,ev,x])=>({ev,more:x>1}))}})}
@@ -1114,7 +1135,7 @@ function hire(r){const R2=ROLES[r],all=st(r)+S.pend.filter(p=>p.r===r).length;if
   const n=(S.hireN=(S.hireN||0)+1),roll=(hash(`${S.co}|hire|${r}|${n}|${S.mi||0}`)%1000)/1000;
   if(roll>p){cd[r]=S.clock+15;const why=S.hype<30?`had never heard of ${S.co}`:!(S.goal>0)&&senior?'wants a company that has raised money':S.morale<45?'heard the team is unhappy':boom?'took a bigger offer: everyone is hiring right now':raid?`went to ${rv.n}, who are hiring aggressively`:'chose another startup';
    log(`Your ${rn(r).toLowerCase()} candidate ${why}. No fee charged.`,'bad');toast(`The candidate said no: ${why}`);save();render();return}}
- const nt=S.clim?(CTRY==='in'?120:60):30;S.cash-=OUT(c,'hire',`Hiring fee: ${rn(r)}`);/* notice periods are real time in game months (a month in India, two weeks elsewhere), not stretched by the ad pace */const nl=S.clim?nt:nt*PACE();S.pend.push({r,at:S.clock+nl,len:nl});stat('hire');log(`Offer accepted by a ${rn(r).toLowerCase()} (${money(R2.sal)}/month). ${S.clim?(CTRY==='in'?'They join after a month\'s notice.':'They join in about two weeks.'):'Serving notice period.'}`,'good');toast(S.clim&&CTRY==='in'?'Offer accepted. They join after a month\'s notice':'Offer accepted. They join after their notice period');save();render()}
+ const nt=S.clim?(CTRY==='in'?120:60):30;S.cash-=OUT(c,'hire',`Hiring fee: ${rn(r)}`);if(S.hireDisc)S.hireDisc=0;/* notice periods are real time in game months (a month in India, two weeks elsewhere), not stretched by the ad pace */const nl=S.clim?nt:nt*PACE();S.pend.push({r,at:S.clock+nl,len:nl});stat('hire');log(`Offer accepted by a ${rn(r).toLowerCase()} (${money(R2.sal)}/month). ${S.clim?(CTRY==='in'?'They join after a month\'s notice.':'They join in about two weeks.'):'Serving notice period.'}`,'good');toast(S.clim&&CTRY==='in'?'Offer accepted. They join after a month\'s notice':'Offer accepted. They join after their notice period');save();render()}
 function fire(r){if(!st(r))return;S.staff[r]--;S.morale=clamp(S.morale-6);hbNudge('care',0,.2);log(`Let a ${rn(r).toLowerCase()} go. The team is shaken.`,'bad');save();render()}
 /** Revenue a round needs. The seed round can come a little before the campus milestone, so a company is not stranded right after moving in. */
 export function goalAt(g=GOALS[S&&S.goal]){return g?Math.round(g.at*(S&&S.goal===0&&S.clim?.6:1)):Infinity}
@@ -2447,6 +2468,7 @@ const ACTIONS={
  collect:a=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null)return 'bad building';return collect(i)},
  collectAll:()=>{if(S.phase!=='hq')return 'not now';collectAll()},
  fcase:a=>caseRun(Array.isArray(a.ans)?a.ans:[],ACT_NOW),
+ djob:a=>djRun(a,ACT_NOW),
  ev:a=>{if(!M||M.k!=='event')return 'no event';const i=int(a.i,0,4);if(i==null||!M.e.c[i])return 'bad choice';return evChoose(i)},
  attackMenu:()=>'not now',attackMenu0:()=>{if(S.phase!=='hq'||S.clock<S.cd||M)return 'not now';const base=rivalP();M={k:'attack',rv:[.6,1,1.5].map(f=>{const p=Math.round(base*f*(.85+rng()*.3));return{n:RIV(),p,cost:Math.round(p*7200)}})}},
  attack:a=>{if(!M||M.k!=='attack')return 'not now';const k=int(a.k,0,2);if(k==null)return 'bad choice';return attack(k)},
