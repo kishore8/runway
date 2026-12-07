@@ -46,9 +46,14 @@ test('register, launch, market: customers arrive and pay', () => {
   assert.ok(s.books.at(-1)!.revenue > 0);
 });
 
-test('running out of cash ends the game', () => {
-  let s = start(); s.cash = 10_000;
-  s = months(s, 1);
+test('running out of cash gives one last scramble, then ends the game', () => {
+  let s: any = start(); s.cash = 10_000;
+  s = G.month(s).state;
+  assert.equal(s.phase, 'garage');
+  assert.equal(s.pending.id, 'lastchance');
+  s = G.act(s, { type: 'decide', i: 1 }).state;
+  s.cash = -1;
+  s = G.month(s).state;
   assert.equal(s.phase, 'over');
   assert.equal(s.end!.kind, 'broke');
   assert.equal(G.month(s).error, 'the game is over');

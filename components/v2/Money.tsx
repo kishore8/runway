@@ -30,7 +30,7 @@ export function Money({ ctl }: { ctl: Ctl }) {
         {f.raising ? <p className="body">You are pitching for a {f.raising.round.toLowerCase()}. {f.raising.waiting} investor{f.raising.waiting === 1 ? '' : 's'} still to reply; answers come month by month.</p>
           : f.next ? <>
             <p className="body">Next: {f.next.name}. Investors usually want {f.next.arr ? `about ${money(f.next.arr)} of yearly revenue, and growth` : 'a working product and a founder who knows the customer'}.</p>
-            <button disabled={ctl.busy || !s.registered} onClick={() => ctl.act({ type: 'raise' })}>Start pitching</button>
+            {f.next.floor > 0 && n.arr < f.next.floor ? <p className="fine">Investors will not take the meeting below about {money(f.next.floor)} of yearly revenue. You are at {money(n.arr)}.</p> : <button disabled={ctl.busy || !s.registered} onClick={() => ctl.act({ type: 'raise' })}>Start pitching</button>}
             <p className="fine">Raise with six or more months of cash left. Desperate founders get worse terms.</p>
           </> : <p className="body">No more private rounds. A listing is the next step.</p>}
         {f.offers.map((o) => (

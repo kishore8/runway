@@ -1,7 +1,7 @@
 import type { Ctl } from './Game';
 import { money, waitText, pct } from './format';
 import { Icon, Avatar } from './icons';
-import { Scene as StoryArt } from './art';
+import { Scene as StoryArt, moodOf } from './art';
 import { TeamBar, Advisor } from './Extras';
 import { AdButton } from './Ads';
 
@@ -48,7 +48,7 @@ function Story({ ctl }: { ctl: Ctl }) {
             const who = cast[w] ?? { n: w, r: '', c: '#8079a3' }, me = w === 'you';
             return (
               <li key={i} className={me ? 'me' : ''}>
-                <Avatar id={w} name={who.n} color={who.c} size={48} me={me} />
+                <Avatar id={w} name={who.n} color={who.c} size={48} me={me} mood={moodOf(t)} />
                 <div className="bubble"><b>{who.n}{!me && who.r && <small>{who.r}</small>}</b><q>{t}</q></div>
               </li>
             );
@@ -75,6 +75,7 @@ function Outcome({ ctl }: { ctl: Ctl }) {
   return (
     <article className={'story outcome' + (l.ok ? '' : ' bad')} key={'o' + l.mi + l.title}>
       <span className="tag">{l.ok ? 'What happened' : 'It went wrong'}</span>
+      <div className="react"><Avatar id="you" name="You" color="#ffb52e" size={56} mood={l.ok ? 'happy' : 'worried'} /></div>
       <h2>{l.title}</h2>
       <p className="chose">You chose: {l.choice}</p>
       {l.text && <p className="result">{l.text}</p>}
@@ -93,6 +94,8 @@ export function coachStep(ctl: Ctl): { id: string; text: string; btn?: { label: 
   if (!s.launched) return { id: 'launch', text: 'Launch. You will be a little embarrassed by it. Real customers teach faster than another month of polish.', btn: { label: 'Launch', a: { type: 'launch' } } };
   if (f.offers.length) return { id: 'offers', text: `You have ${f.offers.length} term sheet${f.offers.length > 1 ? 's' : ''}. They expire. Read what each one costs you before you sign.`, go: 'money' };
   if (f.acq) return { id: 'acq', text: `${cap(f.acq.who)} wants to buy ${s.founder.co}. Look at what you would actually take home.`, go: 'money' };
+  if (v.numbers.runway < 9 && !f.raising && f.next && !f.offers.length && v.numbers.arr < f.next.floor) return { id: 'cut', text: `About ${Math.floor(v.numbers.runway)} months of cash left, and revenue is too small for investors yet. Cut costs now so the money lasts until it grows.`, go: 'company' };
+  if (v.numbers.runway < 9 && !f.raising && f.next && !f.offers.length) return { id: 'raise', text: `About ${Math.floor(v.numbers.runway)} months of cash left. Raising takes two to four months, so start pitching now, or cut costs until the money lasts.`, go: 'money' };
   if (s.market.marketing === 0) return { id: 'mkt', text: 'Only word of mouth brings customers right now. Set a marketing budget under Company, small at first.', go: 'company' };
   if (!v.months.ok && !v.months.free && !seen('wait')) return { id: 'wait', text: 'Months now come every three hours. While you wait, do one of these. Each brings the next month sooner and teaches the game how you work.' };
   return null;
@@ -103,7 +106,7 @@ function Coach({ ctl }: { ctl: Ctl }) {
   const done = () => { try { localStorage.setItem('runway-coach-' + c.id, '1'); } catch { /* private mode */ } ctl.refresh(); };
   return (
     <section className="coach" aria-live="polite">
-      <Avatar id="zoya" name="Zoya Sheikh" color="#e0832b" size={52} />
+      <Avatar id="zoya" name="Zoya Sheikh" color="#e0832b" size={52} mood={c.id === 'offers' || c.id === 'acq' || c.id === 'launch' ? 'happy' : 'calm'} />
       <div>
         <b>Zoya</b>
         <p>{c.text}</p>

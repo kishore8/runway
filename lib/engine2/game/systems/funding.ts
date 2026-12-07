@@ -37,7 +37,9 @@ export function pitchScore(s: GameState, ri: number) {
   const trac = R.arr ? Math.min(1.5, arr(s) / R.arr) : Math.min(1.2, s.product.quality / 60 + (s.launched ? 0.3 : 0));
   const gr = R.growth ? Math.max(0, Math.min(1.5, growth3(s) / R.growth)) : 1;
   const word = (s.brain.hb.promise ?? 0.5) - 0.5; // investors hear whether you keep your word
-  const raw = 0.45 * trac + 0.3 * gr + 0.1 * (s.market.hype / 60) + 0.1 * (s.product.quality / 100) + 0.2 * word;
+  // far below a round's bar, nobody takes the meeting; growth only counts on a real base
+  if (R.arr && arr(s) < R.arr * 0.3) return 0;
+  const raw = 0.45 * trac + 0.3 * gr * Math.min(1, trac) + 0.1 * (s.market.hype / 60) + 0.1 * (s.product.quality / 100) + 0.2 * word;
   return Math.max(0, Math.min(0.9, raw * C.yes - 0.3));
 }
 
@@ -118,7 +120,7 @@ export const funding: System = {
       if (!f.ask.left.length) { if (!f.offers.length) ctx.log(`Nobody said yes to your ${R.name.toLowerCase()} this time.`, 'bad'); f.ask = null; }
     }
     // acquirers: once you matter, now and then someone wants to buy you
-    if (!f.acq && arr(s) >= ACQ.arr && r.chance(0.06 + Math.max(0, growth3(s)) * 0.4)) {
+    if (!f.acq && arr(s) >= ACQ.arr && r.chance(0.035 + Math.max(0, growth3(s)) * 0.4)) {
       const m = ACQ.mult[0] + r.next() * (ACQ.mult[1] - ACQ.mult[0]);
       f.acq = { id: f.nextId++, who: r.pick(['a listed Indian company', 'a global company entering India', 'your largest rival', 'a big tech company']), round: 'acquisition', amount: 0, post: Math.round(arr(s) * m * CLIMATES[f.climate].price / 1e5) * 1e5, until: s.mi + 2 };
       ctx.emit({ t: 'funding.acq', post: f.acq.post });

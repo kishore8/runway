@@ -8,7 +8,7 @@ import { sectorOf, supportCover } from '../econ.ts';
  *  Drawn once at launch, log-normal: about a quarter of ideas fit well, a few fit superbly. */
 export function drawFit(u1: number, u2: number) {
   const z = Math.sqrt(-2 * Math.log(Math.max(1e-9, u1))) * Math.cos(2 * Math.PI * u2);
-  return Math.exp(-0.3 + 0.6 * z);
+  return Math.exp(-0.4 + 0.6 * z);
 }
 const fitOf = (s: GameState) => s.market.fit || 1;
 

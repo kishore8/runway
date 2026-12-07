@@ -36,7 +36,7 @@ export function view(s: GameState, now: number) {
     roles: ROLE_IDS.map((r) => ({ ...ROLES[r], n: s.team.n[r] })),
     funding: {
       stake: f.stake, esop: f.esop, raised: f.raised, climate: CLIMATES[f.climate].name, raising: f.ask ? { round: ROUNDS[f.ask.round].name, waiting: f.ask.left.length } : null,
-      offers: f.offers, acq: f.acq, next: nextRound ? { name: nextRound.name, arr: nextRound.arr, size: nextRound.size } : null,
+      offers: f.offers, acq: f.acq, next: nextRound ? { name: nextRound.name, arr: nextRound.arr, size: nextRound.size, floor: Math.round(nextRound.arr * 0.3) } : null,
       ipo: { arr: IPO.arr, profitMonths: IPO.profitMonths, run: f.profitRun },
     },
     months: m,

@@ -1,6 +1,6 @@
 // A small icon set drawn for Runway: one stroke weight, rounded joins, 24px grid.
 import type { ReactNode } from 'react';
-import { Portrait } from './art';
+import { Portrait, type Mood } from './art';
 
 const P: Record<string, ReactNode> = {
   cash: <><circle cx="12" cy="12" r="8.5" /><path d="M9 8.5h6M9 11.5h6M10.5 8.5c3 0 3 6-1.5 6l5 3" /></>,
@@ -40,8 +40,8 @@ export function Icon({ n, size = 20, label }: { n: IconName | string; size?: num
 }
 
 /** A character portrait: their colour, their initial, a simple face. */
-export function Avatar({ name, color, size = 56, me = false, id }: { name: string; color: string; size?: number; me?: boolean; id?: string }) {
-  if (id) { const p = Portrait({ id, size }); if (p) return p; }
+export function Avatar({ name, color, size = 56, me = false, id, mood }: { name: string; color: string; size?: number; me?: boolean; id?: string; mood?: Mood }) {
+  if (id) { const p = Portrait({ id, size, mood }); if (p) return p; }
   const ch = me ? 'You' : name.replace(/^(Dr\.|A|The)\s+/i, '').charAt(0);
   return (
     <svg className="av" width={size} height={size} viewBox="0 0 56 56" aria-hidden="true">
