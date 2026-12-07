@@ -339,3 +339,5 @@ ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
 
 .share-img{display:block;width:100%;max-width:360px;margin:8px auto;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.35)}
 .modal a.btn,#sheet a.btn{text-decoration:none}
+/* small choice buttons (inbox, live decisions) put the risk note under the label, not glued to it */
+.choices .btn.sm{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;text-align:left;white-space:normal}
