@@ -200,6 +200,8 @@ export function mountCampus(el: HTMLElement, first: CampusModel, opts: TownOpts 
   }
   build(first); prev = first;
 
+  let ready = false;
+  const t0 = performance.now();
   // sizing: an orthographic frame that keeps the whole island in view at the card's shape
   let aspect = 2;
   const size = () => {
@@ -208,6 +210,8 @@ export function mountCampus(el: HTMLElement, first: CampusModel, opts: TownOpts 
     aspect = w / h;
     const view = Math.max(10.5, 19 / aspect);
     camera.left = -view * aspect; camera.right = view * aspect; camera.top = view; camera.bottom = -view; camera.updateProjectionMatrix();
+    // resizing the canvas wipes it: draw again straight away, even if the loop is paused
+    if (ready) frame((performance.now() - t0) / 1000);
   };
   size();
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(size) : null;
@@ -233,8 +237,7 @@ export function mountCampus(el: HTMLElement, first: CampusModel, opts: TownOpts 
   renderer.domElement.addEventListener('pointerup', onUp);
 
   let visible = true, raf = 0, last = 0, lastAnchors = '';
-  const t0 = performance.now();
-  const io = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver((e) => { visible = e[0]?.isIntersecting ?? true; if (visible) loop(performance.now()); }) : null;
+  const io = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver((e) => { visible = e[e.length - 1]?.isIntersecting ?? true; if (visible) loop(performance.now()); }) : null;
   io?.observe(el);
   const v3 = new THREE.Vector3();
 
@@ -292,6 +295,7 @@ export function mountCampus(el: HTMLElement, first: CampusModel, opts: TownOpts 
   }
   const onVis = () => { if (!document.hidden) loop(performance.now()); };
   document.addEventListener('visibilitychange', onVis);
+  ready = true;
   loop(performance.now());
 
   return {
