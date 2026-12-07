@@ -147,3 +147,19 @@ test('a shown result never comes back: any next action clears it on the server',
   s.pending = { k: 'evout', r: { t: 'x', raise: 1 } };
   assert.equal(E.act(s, { type: 'speed', v: 2 }, T0 + 2000).state.pending?.k, 'evout', 'results that need a next step stay');
 });
+
+test('the player model learns habits from play and shifts what happens next, with a reason', () => {
+  let s: any = E.newGame({ name: 'H', co: 'H', city: 'Pune', sector: 'saas', year: 2026, seed: 12, now: T0, demo: true } as any).state;
+  s = clear(s, T0); s.cash = 5e8;
+  let t = T0;
+  for (let i = 0; i < 300 && (s.mi || 0) < 14; i++) { t += 30_000; s = clear(E.advance(s, t).state, t); for (const m of s.inbox || []) if (m.c && !m.res && m.ans == null) { const g = m.c.findIndex((c: any) => c.odds != null); s = E.act(s, { type: 'msg', id: m.id, i: g >= 0 ? g : 0 }, t).state; } }
+  E.bindView(s);
+  const h = E.habitsInfo();
+  assert.ok(Array.isArray(h) && h.length >= 2, 'habits learned: ' + JSON.stringify(h));
+  for (const x of h) assert.ok(x.v >= 0 && x.v <= 100 && x.n);
+  // a founder who runs out of cash and breaks promises gets more money and people trouble, and is told why
+  E.bindView({ ...s, hb: { buffer: .1, promise: .1 }, hbN: { buffer: 5, promise: 5 } });
+  const r = E.habitsInfo();
+  assert.ok(r.find((x: any) => x.k === 'buffer').effect.some((f: any) => f.ev === 'money' && f.more));
+  assert.ok(r.find((x: any) => x.k === 'promise').effect.some((f: any) => f.ev === 'people' && f.more));
+});

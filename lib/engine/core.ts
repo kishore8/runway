@@ -755,7 +755,7 @@ function explainMonth(){const ms=(S.fin&&S.fin.months)||[],a=ms[ms.length-1],b=m
  if(a.net>0&&dc<0&&a.capex)W('','Profitable, but cash went down',`You made ${money(a.net)} profit, but ${money(a.capex)} went on buildings and land. Profit spreads that cost over 5 years; cash pays it all at once.`);
  if(b&&a.net>0&&b.net<=0)W('good','You turned profitable',L.length?`Mostly thanks to: ${L.filter(x=>x.v>0).slice(0,2).map(x=>x.t.toLowerCase()).join(' and ')}.`:'');
  return out}
-function pick(c){if(!QUIET&&S&&c&&c.l){const d=(S.dna=S.dna||{});if(c.odds!=null)d.bet=(d.bet||0)+1;else d.safe=(d.safe||0)+1}const r=pick0(c);return r&&typeof r.t==='string'&&r.t.includes('{{')?{...r,t:tok(r.t)}:r}
+function pick(c){if(!QUIET&&S&&c&&c.l){const d=(S.dna=S.dna||{});if(c.odds!=null)d.bet=(d.bet||0)+1;else d.safe=(d.safe||0)+1;hbNudge('gamble',c.odds!=null?1:0,.15)}const r=pick0(c);return r&&typeof r.t==='string'&&r.t.includes('{{')?{...r,t:tok(r.t)}:r}
 function pick0(c){S.style=S.style||{risk:0,safe:0};S.style[c.odds?'risk':'safe']++;if(c.odds){const w=rng()<c.odds;laterAdd(c,w);return{...(w?c.win:c.lose),luck:w?'It paid off.':'It did not pay off.'}}laterAdd(c,true);
  /* even a safe choice rarely goes exactly to plan: gains can land smaller or bigger (costs stay as agreed) */
  if(S.clim&&c.fx){const r=rng(),f=r<.15?.4:r>.9?1.6:1;if(f!==1){const fx={...c.fx};for(const k of ['hype','morale','users','usersPct','mrrPct'])if(fx[k]>0)fx[k]=Math.round(fx[k]*f);return{...c,fx,luck:f<1?'It worked, but less than you hoped.':'It went better than expected.'}}}
@@ -885,9 +885,38 @@ function brainBeat(){if(!S.clim)return null;const br=S.br||(S.br={tension:30,las
  else if(best&&best.score>=.5&&hh('brain',S.mi||0)%3===0)beat='opportunity';
  else if(br.last==='threat'&&br.tension<35)beat='breather';
  br.streak=beat===br.last?br.streak+1:1;br.last=beat;br.beat=beat;br.top=top||null;br.best=best||null;return beat}
-const brainTag=e=>{if(!e||e.why)return e;const w=brainWhy(e);return w?{...e,why:w}:e};
+const brainTag=e=>{if(!e||e.why)return e;const w=brainWhy(e)||habitWhy(e);return w?{...e,why:w}:e};
 function brainHit(e){/* a crisis releases tension; a good month lowers it a little */if(!S.br)return;S.br.tension=Math.max(0,S.br.tension-(e&&e.tl?35:20))}
 /** How much more (or less) likely an event is this month, given what the brain wants. */
+/* ---------- the player model: what the game learns from how you play ----------
+   Eight habits, each between 0 and 1, learned from what you actually do (recent moves count more).
+   They shift what happens next, and the "Why now" line says which habit caused it. */
+const HABITS={
+ buffer:{n:'Cash cushion',lo:'You run close to the edge on cash',hi:'You keep a thick cash cushion'},
+ gamble:{n:'Appetite for risk',lo:'You pick the safe option',hi:'You often take the gamble'},
+ promise:{n:'Keeping your word',lo:'You have broken promises to your team or board',hi:'You keep the promises you make'},
+ market:{n:'Marketing nerve',lo:'You cut marketing when things get tight',hi:'You keep spending to grow'},
+ automate:{n:'People or machines',lo:'You grow by hiring people',hi:'You reach for automation and AI'},
+ reply:{n:'Answering people',lo:'Messages often wait until it is too late',hi:'You answer people quickly'},
+ care:{n:'Looking after the team',lo:'Your team does not feel looked after',hi:'Your team trusts you'},
+ capex:{n:'Buying things',lo:'You keep cash rather than buy',hi:'You spend on buildings and land'}};
+const hb=()=>S.hb||(S.hb={});
+function hbNudge(k,v,w=.2){if(!S||!S.clim||QUIET)return;const h=hb();h[k]=Math.round((h[k]==null?.5*(1-w)+v*w:h[k]*(1-w)+v*w)*1000)/1000;(S.hbN=S.hbN||{})[k]=((S.hbN||{})[k]||0)+1}
+const hv=k=>{const h=S.hb||{},n=(S.hbN||{})[k]||0;return n>=2&&h[k]!=null?h[k]:.5};
+function habitMonth(){if(!S.clim||S.phase!=='hq'&&S.phase!=='garage')return;const T=f=>{try{return f()}catch(e){return null}};
+ const rw=T(()=>runwayM());hbNudge('buffer',rw==null||rw>=99?1:Math.max(0,Math.min(1,rw/18)),.12);
+ const b=lev().budget,pb=S.hbBud;if(pb!=null&&pb>0&&b<pb*.8)hbNudge('market',0,.35);else if(b>0&&(pb==null||b>=pb))hbNudge('market',Math.min(1,.5+b/Math.max(1,(T(()=>mrr())||0)*.3)),.08);S.hbBud=b;
+ const ppl=S.ppl||[];if(ppl.length)hbNudge('care',Math.max(0,Math.min(1,ppl.reduce((a,p)=>a+(p.trust||0),0)/ppl.length/100)),.12);
+ if((S.hb||{}).capex!=null)S.hb.capex=Math.round(S.hb.capex*.95*1000)/1000}
+/* which habit makes which kind of event likelier: [habit, low or high, kind, weight] */
+const HABIT_W=[['buffer','lo','money',1.7],['market','lo','rival',1.8],['promise','lo','people',1.7],['care','lo','people',1.5],['reply','lo','support',1.6],['gamble','hi','media',1.4],['capex','hi','money',1.35],['automate','hi','people',1.3],['buffer','hi','money',.75]];
+const hbSide=(k,side)=>{const v=hv(k);return side==='lo'?v<.35:v>.68};
+function habitW(e){if(!S.clim||!S.hb)return 1;const k=evKind(e);if(!k)return 1;let w=1;for(const [h,side,ev,x] of HABIT_W)if(ev===k&&hbSide(h,side))w*=x;return w}
+/* what investors hear about you from your board and your team: reputation follows habits */
+function habitRep(){const notes=[];let d=0;if(!S.clim||!S.hb)return{d,notes};if(hbSide('promise','hi')){d+=5;notes.push('+5 because your board says you keep your word')}else if(hbSide('promise','lo')){d-=7;notes.push('−7 because they heard you break promises')}if(hbSide('buffer','hi')){d+=3;notes.push('+3 for a careful cash cushion')}if(hbSide('care','lo')){d-=4;notes.push('−4: people who left your team talk')}return{d,notes}}
+function habitWhy(e){if(!S.clim||!S.hb)return '';const k=evKind(e);if(!k)return '';const m=HABIT_W.find(([h,side,ev,x])=>ev===k&&x>1&&hbSide(h,side));if(!m)return '';const H=HABITS[m[0]];return `Why now: ${(m[1]==='lo'?H.lo:H.hi).toLowerCase()}.`}
+/** How the game reads you: the habits it has learned so far. */
+export function habitsInfo(){if(!S||!S.clim)return null;const n=S.hbN||{};return Object.keys(HABITS).filter(k=>(n[k]||0)>=2).map(k=>{const v=hv(k),H=HABITS[k];return{k,n:H.n,v:Math.round(v*100),says:v<.35?H.lo:v>.68?H.hi:'',effect:HABIT_W.filter(([h,side])=>h===k&&hbSide(h,side)).map(([,,ev,x])=>({ev,more:x>1}))}})}
 function brainW(e){const br=S.br;if(!S.clim||!br||!br.beat)return 1;const k=evKind(e);
  if(br.beat==='threat'&&br.top){return k===br.top.ev?3.5:k&&['media'].includes(k)?.5:1}
  if(br.beat==='opportunity'&&br.best){return k===br.best.ev?3:['security','outage','reg','support'].includes(k)?.4:1}
@@ -921,7 +950,7 @@ const EVK=[['outage',/server|outage|downtime|crash|went down|app is slow|traffic
  ['rival',/rival|competitor|cashback|poach|price war|undercut/i],['reg',/gst|tax|notice|audit|regulat|licen|inspect|rbi|sebi|fssai|compliance|court/i],
  ['people',/quit|resign|attrition|strike|union|walk out|burnout|morale/i],['money',/investor|loan|bank|bridge|valuation|payroll/i]];
 const evKind=e=>{let ti=e.title;if(typeof ti==='function'){try{ti=ti(sec())}catch(x){ti=''}}const t=`${ti||''} ${typeof e.text==='string'?e.text:''} ${Array.isArray(e.lines)?e.lines.map(l=>l[1]).join(' '):''}`;const k=EVK.find(([,re])=>re.test(t));return k?k[0]:''};
-function evWeight(e){if(!S.clim)return 1;return evWeight0(e)*brainW(e)*brainNew(e)}
+function evWeight(e){if(!S.clim)return 1;return evWeight0(e)*brainW(e)*brainNew(e)*habitW(e)}
 /* the brain prefers what this founder has not lived through yet: each time an event has happened makes it less likely */
 function brainNew(e){const n=(S.seenN||{})[typeof e.title==='function'?'':e.title]||0;return 1/(1+n*.8)}
 function seenCount(e){if(!e||typeof e.title!=='string')return;const N=S.seenN||(S.seenN={});N[e.title]=(N[e.title]||0)+1}
@@ -975,7 +1004,7 @@ const evDyn=(e,X)=>{if(!e.dyn)return e;try{return e.dyn(X,e)||e}catch(x){return 
 function stalled(){const h=S.hist||[];if(h.length<14)return false;const a=h[h.length-13],b=h[h.length-1];return a>0&&b/a<1.12}
 function plateauEvent(){if(!S.clim||S.listed||S.phase!=='hq'||(S.goal||0)<2||!stalled())return null;const mi=S.mi||0;if(mi-(S.platAt??-99)<18)return null;
  const forced=(S.platN||0)>=1&&mi-(S.firstRaiseAt??0)>=120;S.platAt=mi;S.platN=(S.platN||0)+1;
- const a=Math.max(arr(),mrr()*12),prof=(S.fin&&S.fin.months||[]).slice(-6).filter(x=>opNet(x)>0).length>=4,pe=Math.round(a*(prof?4:1.5)*(clim().fm||1)/1e5)*1e5,peMe=payout(pe),why=`Revenue has grown less than 12% in a year${prof?' while the company makes a profit':''}.`;
+ const a=Math.max(arr(),mrr()*12),prof=(S.fin&&S.fin.months||[]).slice(-6).filter(x=>opNet(x)>0).length>=4,pe=Math.round(a*(prof?3:1.5)*(clim().fm||1)/1e5)*1e5,peMe=payout(pe),why=`Revenue has grown less than 12% in a year${prof?' while the company makes a profit':''}.`;
  const c=[{l:'Open a new market (about a fifth of your cash)',fx:{cashPct:-20,usersPct:25,hype:8,morale:4},t:'A new city, a new team, new customers. Growth comes back, for now.'},
   {l:'Bet on a second product',odds:.45,win:{fx:{cashPct:-15,usersPct:35,hype:12,morale:6},t:'It works. Customers buy both, and the growth chart bends upward again.'},lose:{fx:{cashPct:-25,morale:-10,hype:-6},t:'Nobody wanted it. A year of work and a lot of cash, written off.'}},
   {l:`Sell to a private equity firm for ${money(pe)} (${peMe>0?`you get ${money(peMe)}`:'investors are paid first: you get nothing'})`,pe,t:''},
@@ -1056,10 +1085,10 @@ function needBuilder(){const free=S.b.filter(b=>b.up>S.clock).map(b=>b.up-S.cloc
 function cashKeep(c){if(!S.clim)return true;const keep=Math.round(Math.max(0,burn()));if(S.cash-c>=keep)return true;toast(`Not now: that would leave less than one month of salaries and costs (${money(keep)}) in the bank. Profit is not cash.`);return false}
 function build(t){const i=M.i,ci=cityOf(i);if(count(t,ci)>=maxN(t,ci))return needHQ(`You have as many ${bname(t)}s as ${ci===S.city?'your HQ':`your ${ci} office`} allows. A bigger HQ allows more of every building.`,ci);if(B[t].need&&hqL()<B[t].need)return needHQ(`A ${bname(t)} needs HQ level ${B[t].need}; yours is level ${hqL()}.`);const c=cost(t,1);
  if(S.cash<c)return toast('Not enough cash');if(!cashKeep(c))return 'keep';if(busy()>=S.builders)return needBuilder();
- S.cash-=OUT(c,'build',`Built: ${bname(t)}`);S.b.push({t,lvl:0,i,s:0,up:S.clock+upTime(1)});stat('build');M=null;save();render()}
+ S.cash-=OUT(c,'build',`Built: ${bname(t)}`);hbNudge('capex',1,.15);S.b.push({t,lvl:0,i,s:0,up:S.clock+upTime(1)});stat('build');M=null;save();render()}
 function upgrade(i){const b=S.b.find(x=>x.i===i),n=b.lvl+1,ci=cityOf(i),br=ci!==S.city;if(n>maxL(b.t,ci))return b.t==='hq'?(br?needHQ(`The ${ci} office cannot be bigger than your main HQ.`):toast('HQ is at its highest level')):needHQ(`${bname(b.t)} cannot go above ${br?`your ${ci} office`:'your HQ'}'s level. Upgrade ${br?'that office':'HQ'} first.`,ci);
  const c=cost(b.t,n);if(S.cash<c)return toast('Not enough cash');if(!cashKeep(c))return 'keep';if(busy()>=S.builders)return needBuilder();
- S.cash-=OUT(c,'build',`Upgrade: ${bname(b.t)} to level ${n}`);b.up=S.clock+upTime(n);stat('upgrade');save();render()}
+ S.cash-=OUT(c,'build',`Upgrade: ${bname(b.t)} to level ${n}`);hbNudge('capex',1,.1);b.up=S.clock+upTime(n);stat('upgrade');save();render()}
 function collect(i){const b=S.b.find(x=>x.i===i);if(!b||!b.s)return;const p=prod(b);
  snd('coin');stat('collect');if(p.u==='₹'){S.cash+=IN(b.s,'collect',`Collected: ${bname(b.t)}`);S.fin.cur.rev+=b.s;toast('+'+money(b.s))}else{const add=Math.min(b.s,cap()-S.users);S.users+=add;S.hype=clamp(S.hype+1);toast(add<1?bname('farm')+'s are full: add capacity':'+'+fmt(add)+' '+U())}
  b.s=0;save();render()}
@@ -1073,9 +1102,9 @@ function expand(k){const r=M.rv[k];if(S.cash<r.cost)return toast('Not enough cas
   cameo('city');snd('win');confetti(0,0,80);log(`${S.co} is now live in ${r.n}. +${fmt(gain)} ${U()}. A branch office opened there.`,'good');M={k:'evout',r:{t:`Launched in ${r.n}! +${fmt(gain)} ${U()}. Your branch office there is ready: travel to it from the city map to build it out.`,fx:{},city:r.n}}}
  else{S.morale=clamp(S.morale-6);log(`The ${r.n} launch flopped. Local rivals were stronger.`,'bad');M={k:'evout',r:{t:`The ${r.n} launch flopped. More marketers and Marketing Towers would help.`,fx:{}}}}
  save();render()}
-function buyLand(c,p){const cost=landCost(c,p);if(S.cash<cost){toast('Not enough cash');return 'cash'}if(!cashKeep(cost))return 'keep';S.cash-=OUT(cost,'land',`Land in ${c}`);(S.land[c]=S.land[c]||[]).push(p);stat('land');log(`Bought a new plot of land in ${c} for ${money(cost)}.`,'good');toast(`New land in ${c}: build on it now`);snd('build');save();render()}
+function buyLand(c,p){const cost=landCost(c,p);if(S.cash<cost){toast('Not enough cash');return 'cash'}if(!cashKeep(cost))return 'keep';S.cash-=OUT(cost,'land',`Land in ${c}`);hbNudge('capex',1,.25);(S.land[c]=S.land[c]||[]).push(p);stat('land');log(`Bought a new plot of land in ${c} for ${money(cost)}.`,'good');toast(`New land in ${c}: build on it now`);snd('build');save();render()}
 function hire(r){const R2=ROLES[r],all=st(r)+S.pend.filter(p=>p.r===r).length;if(R2.max&&all>=R2.max)return toast('You already have one');if(heads()+S.pend.length>=seats())return needHQ(`Every desk is taken (${seats()} desks). A bigger HQ adds desks for more people.`);
- const c=hireCost(r);if(S.cash<c)return toast('Not enough cash');
+ const c=hireCost(r);if(S.cash<c)return toast('Not enough cash');hbNudge('automate',0,.06);
  /* candidates decide too: a known, funded company with a happy team wins offers; in a hiring boom,
     or against a rival raiding talent, more say no. Senior roles are pickier. Old saves: always yes. */
  if(S.clim){const cd=(S.hireCd=S.hireCd||{});if(S.clock<(cd[r]||0))return toast(`Still looking for a ${rn(r).toLowerCase()}. Try again in a few days.`);
@@ -1086,7 +1115,7 @@ function hire(r){const R2=ROLES[r],all=st(r)+S.pend.filter(p=>p.r===r).length;if
   if(roll>p){cd[r]=S.clock+15;const why=S.hype<30?`had never heard of ${S.co}`:!(S.goal>0)&&senior?'wants a company that has raised money':S.morale<45?'heard the team is unhappy':boom?'took a bigger offer: everyone is hiring right now':raid?`went to ${rv.n}, who are hiring aggressively`:'chose another startup';
    log(`Your ${rn(r).toLowerCase()} candidate ${why}. No fee charged.`,'bad');toast(`The candidate said no: ${why}`);save();render();return}}
  const nt=S.clim?(CTRY==='in'?120:60):30;S.cash-=OUT(c,'hire',`Hiring fee: ${rn(r)}`);/* notice periods are real time in game months (a month in India, two weeks elsewhere), not stretched by the ad pace */const nl=S.clim?nt:nt*PACE();S.pend.push({r,at:S.clock+nl,len:nl});stat('hire');log(`Offer accepted by a ${rn(r).toLowerCase()} (${money(R2.sal)}/month). ${S.clim?(CTRY==='in'?'They join after a month\'s notice.':'They join in about two weeks.'):'Serving notice period.'}`,'good');toast(S.clim&&CTRY==='in'?'Offer accepted. They join after a month\'s notice':'Offer accepted. They join after their notice period');save();render()}
-function fire(r){if(!st(r))return;S.staff[r]--;S.morale=clamp(S.morale-6);log(`Let a ${rn(r).toLowerCase()} go. The team is shaken.`,'bad');save();render()}
+function fire(r){if(!st(r))return;S.staff[r]--;S.morale=clamp(S.morale-6);hbNudge('care',0,.2);log(`Let a ${rn(r).toLowerCase()} go. The team is shaken.`,'bad');save();render()}
 /** Revenue a round needs. The seed round can come a little before the campus milestone, so a company is not stranded right after moving in. */
 export function goalAt(g=GOALS[S&&S.goal]){return g?Math.round(g.at*(S&&S.goal===0&&S.clim?.6:1)):Infinity}
 function pitchStart(){const g=GOALS[S.goal];if(!g)return;if(mrr()<goalAt(g))return toast(`Investors want ${money(goalAt(g)*12)} ARR first`);if(g.hq&&hqL()<g.hq)return toast(`Bankers want HQ level ${g.hq} first`);
@@ -1201,7 +1230,7 @@ function reach(k,warm){const f=S.fr,x=f&&f.inv[k];if(!x||x.st!=='new')return 'ba
  if(warm){if(f.intros<=0){toast('No warm intros left. Send a cold email, or build hype to earn more.');return 'none'}f.intros--}
  x.st='asked';x.warm=warm?1:0;x.at=S.clock+(warm?15:30)+rnd(20);log(`${warm?'Warm intro to':'Cold email to'} ${invN(x.id)}.`)}
 function partnerPitch(x){x.pitched=1;const inv=INVD(x.id),qs=[...QS,...(LOC()?LOC().qs:[])].filter(indOK).sort(()=>rng()-.5).slice(0,3);
- return{k:'pitch',g:GOALS[S.fr.g],qs,step:0,inv:x.id,conf:Math.round(28+clim().cf+S.hype/5+Math.min(12,S.trophies/25)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)+(x.bonus||0)/2+(S.fr.lead===inv.likes?8:0)),notes:[`Partner meeting at ${inv.n}`]}}
+ const hr=habitRep();return{k:'pitch',g:GOALS[S.fr.g],qs,step:0,inv:x.id,conf:Math.round(28+clim().cf+S.hype/5+Math.min(12,S.trophies/25)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)+(x.bonus||0)/2+(S.fr.lead===inv.likes?8:0)+hr.d),notes:[`Partner meeting at ${inv.n}`,...hr.notes]}}
 function makeSheet(id,conf){const inv=INVD(id),g=GOALS[S.fr.g],comp=S.fr.sheets.length;
  if(inv.t==='govt'){const amt=Math.min(5000000,Math.max(1000000,Math.round(arr()*.4)));return{id,govt:1,pre:0,amt,inst:'Convertible debenture',liq:0,part:0,ratchet:'none',board:0,esop:0,proRata:0,foreign:0}}
  const h=rng(),pre=Math.round(arr()*rMult(g)*(.55+conf/100)*finM()*(1+(S.boardConf||0)/200)*(1+comp*.08)*(.85+h*.4)),dil=.12+rng()*.12;
@@ -1301,7 +1330,7 @@ function boardMeeting(){S.boardAt=S.clock+360;const h=S.hist,q=h.length>3?h[h.le
  /* boards remember what you told them last quarter, and check */let said='';{const p=S.bp;S.bp=null;if(p&&(S.mi||0)>p.mi){const rev=h.length?h[h.length-1]:0,gr=p.rev>0?rev/p.rev-1:0,bud=lev().budget;let kept=null,how='';
   if(p.k==='growth'){kept=gr>=.05&&bud>=p.b*.8;how=kept?`revenue is up ${Math.round(gr*100)}% since then`:bud<p.b*.8?'then marketing was cut':`revenue moved only ${Math.round(gr*100)}%`}
   else if(p.k==='profit'){kept=!burnV||burnV<=p.burn*.85;how=kept?(burnV?`burn is down ${Math.round((1-burnV/Math.max(1,p.burn))*100)}%`:'the company now makes a profit'):`burn is ${burnV>=p.burn?'higher':'about the same'}`}
-  if(kept!=null){S.boardConf=clamp((S.boardConf||0)+(kept?5:-8),-30,30);S.bpKept=(S.bpKept||0)+(kept?1:0);S.bpBroke=(S.bpBroke||0)+(kept?0:1);
+  if(kept!=null){hbNudge('promise',kept?1:0,.35);S.boardConf=clamp((S.boardConf||0)+(kept?5:-8),-30,30);S.bpKept=(S.bpKept||0)+(kept?1:0);S.bpBroke=(S.bpBroke||0)+(kept?0:1);
    said=kept?`Last quarter you told us you would ${p.k==='growth'?'push for growth':'get to profitability'}, and ${how}. ${who}: "You do what you say. That is rare." `:`Last quarter you told us you would ${p.k==='growth'?'push for growth':'get to profitability'}, but ${how}. ${who}: "We need to be able to trust what you tell us." `}}}
  M={k:'event',e:{board:1,title:'Quarterly board meeting',text:`${said}This quarter: revenue ${q>=0?'up':'down'} ${Math.abs(Math.round(q*100))}%, runway ${run>=99?'not needed (profitable)':Math.round(run)+' months'}${bm!=null&&bm>0?`, burn multiple ${bm}`:''}. ${who}: "${good?'This is the kind of quarter that makes the next round easy.':bad?(run<4&&q>=.1?`Growth is strong, but we have ${Math.max(1,Math.round(run))} month${Math.round(run)>1?'s':''} of cash. Either we raise now or the burn comes down, this month.`:run<4?'We are running out of cash and growth has stalled. I need a plan this month.':'I need a plan. Either growth comes back or the burn comes down.'):'Solid. Now show us the next gear.'}"`,c:[
   {l:'Commit to a profitability plan',fx:{hype:-3,morale:-2},board:6,levB:.6,bp:'profit',t:'The board likes the discipline. Marketing gets trimmed by 40%.'},
@@ -2191,7 +2220,7 @@ const climDm=()=>clim().dm*(S.clim?S.clim.tw*seasonNow().mul:1);
 /* Choices that come back later (consequences.ts), and rare surprises. Only for new games (S.clim). */
 function laterAdd(c,won){const L=c&&LATER[c.l];if(!L||!S.clim||S.phase==='over'||(L.win&&!won))return;if(rng()>=L.p)return;
  (S.later=S.later||[]).push({k:c.l,at:(S.mi||0)+L.in[0]+rnd(L.in[1]-L.in[0]+1)});if(S.later.length>12)S.later.shift()}
-function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();peopleStep();pledgeStep();const due=(S.later||[]).findIndex(x=>x.at<=(S.mi||0));
+function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();peopleStep();pledgeStep();habitMonth();const due=(S.later||[]).findIndex(x=>x.at<=(S.mi||0));
  if(due>=0){const x=S.later.splice(due,1)[0],L=LATER[x.k];if(L){const fx=L.fx(arr()),c0=S.cash,u0=S.users,m0=S.morale;ap(fx,L.title);trailPush('It came back: '+L.title,'later',S.cash-c0,S.users-u0,S.morale-m0);log(`${L.title}: ${L.text}`,fx.cash<0||fx.hype<0||fx.usersPct<0?'bad':'good');inboxAdd({title:'It came back: '+L.title,text:L.text,from:advisor(),fx,applied:1})}}
  if(S.phase==='hq'){const a=ARCH(),x={hype:S.hype,qual:mQual(),consumer:a!=='software',regulated:['fintech','marketplace','health','food'].includes(a),share:mShare(),mi:S.mi||0,heads:heads(),finLead:st('fin')>0,cash:S.cash,rivalStr:S.rival?S.rival.str:.5,winter:!!(S.clim&&S.clim.k==='winter'),goal:S.goal||0};
   const R=(S.rareSt=S.rareSt||{});let fired=false;
@@ -2202,7 +2231,7 @@ function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and se
    last choice happens by default ("not deciding is also a decision"). New games only (S.clim). */
 function inboxAdd(m){if(!S.clim)return;const box=(S.inbox=S.inbox||[]);const x={...m,id:'m'+(S.inN=(S.inN||0)+1),mi:S.mi||0,read:0};box.unshift(x);
  while(box.length>25){const j=box.map(y=>!!(y.res||!y.c)).lastIndexOf(true);box.splice(j>=0?j:box.length-1,1)}if(x.fx&&!x.c&&!x.applied)ap(x.fx,x.title);return x}
-function msgResolve(m,i,late){const c=m.c[i],r=pick(c),p=(S.ppl||[]).find(y=>y.id===m.pid);ap(r.fx||{},m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach(a=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(c.agendaYes&&AGENDA[c.agendaYes])AGENDA[c.agendaYes].fx();
+function msgResolve(m,i,late){if(m.pid||m.rt||m.c.length>1)hbNudge('reply',late?0:1,late?.3:.12);const c=m.c[i],r=pick(c),p=(S.ppl||[]).find(y=>y.id===m.pid);ap(r.fx||{},m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach(a=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(c.agendaYes&&AGENDA[c.agendaYes])AGENDA[c.agendaYes].fx();
  if(p)p.trust=clamp(p.trust+(c.trust||0)-(late?5:0));if(p)personRemember(p,m,c,late);if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);if(c.refer)referHire(p);
  m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');if(m.world&&!late)emit({t:'feed',k:'world',m:`${worldOfWeek(m.world).n}: chose "${c.l}"`});if(late)m.late=1;m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
 function inboxStep(){(S.inbox||[]).forEach(m=>{if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp)msgResolve(m,m.c.length-1,true)})}
@@ -2210,7 +2239,7 @@ function personJoin(r){if(!S.clim)return;const ppl=(S.ppl=S.ppl||[]);if(ppl.filt
  ppl.push({id:'p'+n,n:pickName(hh('pg',n)%2?'f':'m','ppl'+n),role:r,tr:TRAIT_KEYS[hh('tr',n)%TRAIT_KEYS.length],trust:50,mi:S.mi||0})}
 /* Memory: people keep the last few things you did for (or to) them, and any promise you made. */
 function personRemember(p,m,c,late){const mi=S.mi||0;
- if(m.prDue&&p.pr){const d=(S.dna=S.dna||{});if(c.again&&!p.pr.again&&!late){p.pr.due=mi+c.again;p.pr.again=1}else{const kept=!late&&!c.again&&(c.trust||0)>0;if(kept)d.kept=(d.kept||0)+1;else{d.broke=(d.broke||0)+1;if(c.again)p.trust=clamp(p.trust-20);if(S.pledge&&S.pledge.k==='promise'&&S.pledge.broke==null){S.pledge.broke=mi;S.pledge.why=`You broke a promise to ${p.n}.`;log(`Pledge broken: ${PLEDGES.promise.n}. ${S.pledge.why}`,'bad')}}p.pr=null}}
+ if(m.prDue&&p.pr){const d=(S.dna=S.dna||{});if(c.again&&!p.pr.again&&!late){p.pr.due=mi+c.again;p.pr.again=1}else{const kept=!late&&!c.again&&(c.trust||0)>0;hbNudge('promise',kept?1:0,.35);if(kept)d.kept=(d.kept||0)+1;else{d.broke=(d.broke||0)+1;if(c.again)p.trust=clamp(p.trust-20);if(S.pledge&&S.pledge.k==='promise'&&S.pledge.broke==null){S.pledge.broke=mi;S.pledge.why=`You broke a promise to ${p.n}.`;log(`Pledge broken: ${PLEDGES.promise.n}. ${S.pledge.why}`,'bad')}}p.pr=null}}
  if(c.promise&&!p.pr)p.pr={at:mi,due:mi+c.promise.in,what:c.promise.what,cost:c.promise.cost||0};
  const t=late?'did not answer when I came to you':c.m;if(!t)return;p.mem=(p.mem||[]).concat({mi,m:t,d:late?-10:(c.trust||0)}).slice(-6)}
 /* Founder DNA: how you play, measured from what you actually did. A pledge carries into your next
@@ -2391,8 +2420,8 @@ function endlessMonth(){S.peakTeam=Math.max(S.peakTeam||0,heads()+(S.team||0));a
 function endlessChoice(c){const sz=c.sz||Math.max(200000,Math.round(arr()*.04));
  if(c.x==='seat')S.boardSeats=(S.boardSeats||0)+1;else if(c.x==='lose')S.boardSeats=(S.boardSeats||0)+2;else if(c.x==='plan'){S.cash=SETC(Math.max(0,S.cash-Math.round(S.cash*.08)),'legal','Succession planning (lawyers, trusts)')}
  else if(c.x==='save')S.cash+=IN(sz,'event',WHY||'Savings decision');else if(c.x==='spend')S.cash=SETC(Math.max(0,S.cash-sz),'event',WHY||'Spending decision');else if(c.x==='topup')S.cash+=IN(sz*4,'fund',WHY||'Founder top-up');
-  else if(c.x==='automate'){/* AI agents replace half the support team and a quarter of operations: two months' severance each, and the agents keep covering those customers */const ns=Math.floor(st('sup')*.5),no=Math.floor(st('ops')*.25),n=ns+no;if(n){S.staff.sup-=ns;S.staff.ops-=no;const sev=2*(ns*roleSal('sup')+no*roleSal('ops'));S.cash=SETC(Math.max(0,S.cash-sev),'salary','Severance: roles taken over by AI agents');log(`${n} ${n===1?'person was':'people were'} let go as AI agents took over their work. Severance: ${money(sev)}. The rest of the team is watching how you handle it.`,'bad')}S.aiSup=(S.aiSup||0)+Math.max(4000,ns*4000)}
-  else if(c.x==='reskill'){/* training costs about a month of the team's salary, nobody leaves, and agents make each support person cover more customers */const cost=Math.round((heads()||1)*40000);S.cash=SETC(Math.max(0,S.cash-cost),'event','Training the team to work with AI agents');S.aiSup=(S.aiSup||0)+st('sup')*2000+2000}
+  else if(c.x==='automate'){hbNudge('automate',1,.5);/* AI agents replace half the support team and a quarter of operations: two months' severance each, and the agents keep covering those customers */const ns=Math.floor(st('sup')*.5),no=Math.floor(st('ops')*.25),n=ns+no;if(n){S.staff.sup-=ns;S.staff.ops-=no;const sev=2*(ns*roleSal('sup')+no*roleSal('ops'));S.cash=SETC(Math.max(0,S.cash-sev),'salary','Severance: roles taken over by AI agents');log(`${n} ${n===1?'person was':'people were'} let go as AI agents took over their work. Severance: ${money(sev)}. The rest of the team is watching how you handle it.`,'bad')}S.aiSup=(S.aiSup||0)+Math.max(4000,ns*4000)}
+  else if(c.x==='reskill'){hbNudge('automate',.3,.3);hbNudge('care',1,.2);/* training costs about a month of the team's salary, nobody leaves, and agents make each support person cover more customers */const cost=Math.round((heads()||1)*40000);S.cash=SETC(Math.max(0,S.cash-cost),'event','Training the team to work with AI agents');S.aiSup=(S.aiSup||0)+st('sup')*2000+2000}
  else if(c.x==='loan'){(S.loans=S.loans||[]).push({k:'debt',emi:Math.round(sz*3/24),share:0,left:Math.round(sz*3/24)*24});S.cash+=IN(sz*3,'loan','Expansion loan received');if(S.fin&&S.fin.cur)S.fin.cur.raised+=sz*3}
  else if(c.x==='later')S.succAsk=0,S.succAt=S.mi+36;else if(c.x==='succ'){S.endSucc=1}}
 function empireInfo(state){const sv=S;S=state;try{const listed=!!S.listed;return{
