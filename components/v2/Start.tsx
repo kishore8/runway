@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { StartOpts } from './client';
+import type { StartOpts, Slot } from './client';
 import { SECTORS } from '@/lib/engine2/game/data/sectors';
 import { ORIGINS } from '@/lib/engine2/game/data/origins';
 import { money } from './format';
@@ -7,7 +7,9 @@ import { money } from './format';
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai', 'Kolkata', 'Ahmedabad', 'Jaipur', 'Kochi', 'Indore', 'Coimbatore'];
 
 /** Who you are and what you are building. Everything here changes how the game plays. */
-export function Start({ onStart, busy, err }: { onStart: (o: StartOpts) => void; busy: boolean; err: string }) {
+const MODE: Record<Slot, string> = { main: '', season: 'Season run: everyone starts this season together and shares one economy. The table ranks growth in value.', team: 'Team company: you start it, then invite up to four friends with a code. Story decisions are votes.' };
+
+export function Start({ onStart, busy, err, slot = 'main', onSlot }: { onStart: (o: StartOpts) => void; busy: boolean; err: string; slot?: Slot; onSlot?: (s: Slot) => void }) {
   const [o, set] = useState<StartOpts>({ name: '', co: '', city: 'Bengaluru', sector: 'saas', origin: 'laidoff', cofounder: false });
   const up = (p: Partial<StartOpts>) => set({ ...o, ...p });
   const ok = o.name.trim() && o.co.trim();
@@ -15,7 +17,8 @@ export function Start({ onStart, busy, err }: { onStart: (o: StartOpts) => void;
     <form className="start" onSubmit={(e) => { e.preventDefault(); if (ok) onStart(o); }}>
       <div className="hero">
         <h1 className="title">Runway</h1>
-        <p className="lede">Build a company in India from your savings to a sale or a listing. About one founder in ten makes it.</p>
+        <p className="lede">{MODE[slot] || 'Build a company in India from your savings to a sale or a listing. About one founder in ten makes it.'}</p>
+        {slot !== 'main' && onSlot && <button type="button" className="link light" onClick={() => onSlot('main')}>Back to your own company</button>}
       </div>
 
       <fieldset>

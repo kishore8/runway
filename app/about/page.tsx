@@ -3,7 +3,6 @@ import Link from 'next/link';
 import SiteHeader from '@/app/site-header';
 import SiteFooter from '@/app/site-footer';
 import { operatorLine } from '@/lib/site';
-import { SALES_ON } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'About · Runway' };
 
@@ -18,17 +17,17 @@ export default function About() {
           charge, who to hire, when to raise money and when to say no. Every number adds up the way it would in a real company, and every choice costs something.
         </p>
         <p>
-          It is built to teach as you play. You file the same kinds of registrations your country really asks for, read your own books, negotiate with investors and buyers, and see why most startups run
-          out of cash. Runway covers India, the United States, the United Kingdom, Singapore, the UAE and Nigeria, each with its own rules, taxes and funding stages.
+          It is built to teach as you play. Costs, salaries, taxes and funding rounds follow India today. Every story ends with what real founders learn from it, and
+          the game reads how you play: your habits change what happens to you next, and it tells you why. About one founder in ten makes it to a sale or a listing.
         </p>
         <h2>Play with friends</h2>
         <p>
-          Start a private league, share the code, and see who grows their company fastest each week. City leagues, seasons and a hall of fame show how you rank against every
-          founder playing.
+          Start a private league, share the code, and see who grows their company fastest each week. Play a season company where everyone shares one economy, or run one
+          company with friends and vote on the hard calls.
         </p>
         <h2>Free to play</h2>
         <p>
-          Runway is free.{SALES_ON ? <> Optional <Link href="/pricing">gem packs</Link> pay for the servers and the AI that powers your team&apos;s advice.</> : null}
+          Runway is free.
         </p>
         <h2>Who makes it</h2>
         <p>{operatorLine()} It is an independent project, made in India.</p>

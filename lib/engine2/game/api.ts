@@ -49,6 +49,6 @@ export function publicView(s: GameState) {
 export const info = (s: GameState, sys: string, name: string) => readInfo(GAME, s, 0, sys, name);
 export * from './econ.ts';
 export { fundingOf, pitchScore } from './systems/funding.ts';
-export { monthsInfo, paceOf, KINDS, SOONER } from './systems/pace.ts';
+export { monthsInfo, paceOf, KINDS, SOONER, soonerBy } from './systems/pace.ts';
 export { view, type View } from './view.ts';
 export type { GameState } from './state.ts';

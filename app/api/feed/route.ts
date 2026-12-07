@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/server';
 import { limited } from '@/lib/http/rate';
-import { readFeed, react, REACTS } from '@/lib/game/feed';
+import { readFeed, react, REACTS } from '@/lib/game2/social';
 
 export const dynamic = 'force-dynamic';
 

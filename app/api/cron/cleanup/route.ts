@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { adminClient } from '@/lib/supabase/server';
 import { track } from '@/lib/ops/track';
-import { pruneWeeks } from '@/lib/game/leagues';
-import { pruneGuests } from '@/lib/game/guests';
+import { pruneSnaps } from '@/lib/game2/leagues';
+import { pruneGuests } from '@/lib/game2/guests';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
     track('server_error', 'cron/cleanup', error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-  await pruneWeeks().catch((e) => track('server_error', 'cron/cleanup', 'pruneWeeks: ' + (e?.message || e)));
+  await pruneSnaps().catch((e) => track('server_error', 'cron/cleanup', 'pruneSnaps: ' + (e?.message || e)));
   const guests = await pruneGuests().catch((e) => { track('server_error', 'cron/cleanup', 'pruneGuests: ' + (e?.message || e)); return 0; });
   console.log(JSON.stringify({ cron: 'cleanup', deleted: data, guests }));
   return NextResponse.json({ ok: true, deleted: data, guests });

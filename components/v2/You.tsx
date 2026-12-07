@@ -1,6 +1,7 @@
 import type { Ctl } from './Game';
 import { Icon } from './icons';
 import { Feed, Board, Share } from './Social';
+import { Leagues, Modes } from './Extras';
 import { money } from './format';
 
 /** How the game reads you: habits it has learned from your choices, and what they change. */
@@ -28,6 +29,8 @@ export function You({ ctl }: { ctl: Ctl }) {
         <p className="body">{shareLine(ctl)}</p>
         <Share text={shareLine(ctl)} />
       </section>
+      <Modes slot={ctl.slot} onSlot={ctl.setSlot} />
+      <Leagues />
       <Feed />
       <Board />
     </>

@@ -4,21 +4,20 @@
 // a new weights version ships only after the sim stats (tests/_stats.ts) stay near the 10% success target.
 //
 // Run on exported rows:   node --experimental-strip-types scripts/brain-train.ts rows.json
-// Run on simulated games: node --experimental-strip-types --import ./tests/setup.ts scripts/brain-train.ts --sim 60
+// Run on simulated games: node --experimental-strip-types scripts/brain-train.ts --sim 60
 import { readFileSync } from 'node:fs';
 import { VECTOR_KEYS } from '../lib/engine2/brain/features.ts';
 
 type Row = { v: number[]; kind: string; won: boolean };
 
 async function simRows(n: number): Promise<Row[]> {
-  const E: any = await import('../lib/engine/core.ts');
-  const { play } = await import('../tests/sim.ts');
-  const SECT = E.SECTORS.map((s: any) => s.id), styles = ['diligent', 'lazy', 'risky'];
+  const { play } = await import('../tests/v2/sim.ts');
+  const SECT = ['saas', 'fintech', 'market', 'd2c', 'edtech', 'health'] as const, styles = ['careful', 'lazy', 'risky'] as const;
   const out: Row[] = [];
   for (let i = 0; i < n; i++) {
-    const r = play(7000 + i, styles[i % 3] as any, SECT[i % SECT.length], E.CITIES[i % 6], 2026, 'in');
-    const s = r.state, won = s.end === 'ipo' || (s.end === 'acq' && (s.payout || 0) > 0);
-    for (const x of s.bsm || []) out.push({ v: x.v, kind: x.kind, won });
+    const s: any = play(7000 + i, styles[i % 3], SECT[i % SECT.length]);
+    const won = s.end?.kind === 'ipo' || (s.end?.kind === 'acq' && (s.end.payout || 0) > 0);
+    for (const x of s.brain.samples || []) out.push({ v: x.v, kind: x.kind, won });
   }
   return out;
 }

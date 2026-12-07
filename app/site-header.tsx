@@ -8,7 +8,7 @@ export default function SiteHeader() {
         Runway
       </Link>
       <nav className="site-nav" aria-label="Main">
-        <Link href="/leaderboard">Hall of fame</Link>
+        <Link href="/leaderboard">Best exits</Link>
         <Link className="btn sm" href="/play">
           Play
         </Link>

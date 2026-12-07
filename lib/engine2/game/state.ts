@@ -42,9 +42,11 @@ export type GameState = {
   brain: { hb: Record<string, number>; hbN: Record<string, number>; samples: Sample[] };
   log: { t: string; k: string; mi: number }[];
   end: { kind: EndKind; mi: number; payout: number; why: string } | null;
+  /** Season companies share one economy: booms and funding winters arrive for everyone at the same real time. */
+  shared?: string;
 };
 
-export type NewGame = { name: string; co: string; city: string; sector: SectorId; seed: number; year?: number; month?: number; savings?: number; origin?: OriginId; cofounder?: boolean };
+export type NewGame = { shared?: string; name: string; co: string; city: string; sector: SectorId; seed: number; year?: number; month?: number; savings?: number; origin?: OriginId; cofounder?: boolean };
 
 export function newState(o: NewGame): GameState {
   const origin = o.origin ?? 'laidoff', O = ORIGINS[origin], savings = o.savings ?? O.savings, cof = !!o.cofounder;
@@ -59,6 +61,6 @@ export function newState(o: NewGame): GameState {
     team: { n: { eng: 0, growth: 0, support: 0, ops: 0, sec: 0 }, morale: 70 },
     books: [], pending: null, nextEventAt: 3, seen: {},
     brain: { hb: {}, hbN: {}, samples: [] },
-    log: [], end: null,
+    log: [], end: null, ...(o.shared ? { shared: o.shared } : {}),
   };
 }

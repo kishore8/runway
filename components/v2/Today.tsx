@@ -1,6 +1,8 @@
 import type { Ctl } from './Game';
 import { money, waitText, pct } from './format';
 import { Icon, Avatar } from './icons';
+import { TeamBar, Advisor } from './Extras';
+import { AdButton } from './Ads';
 
 const ACT_NAMES: Record<string, [string, string]> = {
   neg: ['Negotiate', 'A vendor, a candidate or a customer wants a number.'],
@@ -12,14 +14,16 @@ const ACT_NAMES: Record<string, [string, string]> = {
 
 export function Today({ ctl }: { ctl: Ctl }) {
   const s = ctl.v.state;
-  if (s.pending) return <Story ctl={ctl} />;
+  if (s.pending) return <><TeamBar ctl={ctl} /><Story ctl={ctl} /></>;
   if (s.last) return <Outcome ctl={ctl} />;
   return (
     <>
+      <TeamBar ctl={ctl} />
       <NextStep ctl={ctl} />
       <Month ctl={ctl} />
       <Wait ctl={ctl} />
       <Reads ctl={ctl} />
+      <Advisor slot={ctl.slot} />
     </>
   );
 }
@@ -142,6 +146,7 @@ function Wait({ ctl }: { ctl: Ctl }) {
         })}
       </ul>
       {a.last && <p className="lastplay">{a.last.text}</p>}
+      <AdButton ctl={ctl} />
     </section>
   );
 }

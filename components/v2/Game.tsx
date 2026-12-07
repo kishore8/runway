@@ -1,8 +1,8 @@
 'use client';
 // The play screen for the rebuilt game. One state object from the server, five tabs, one primary action.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { View } from '@/lib/engine2/game/view';
-import type { GameClient, Act, StartOpts } from './client';
+import type { GameClient, Act, StartOpts, Slot, TeamInfo } from './client';
 import { Start } from './Start';
 import { Today } from './Today';
 import { Company } from './Company';
@@ -15,31 +15,44 @@ import { Header } from './Header';
 import { Scene } from './Scene';
 import { Icon } from './icons';
 import { money } from './format';
+import { call } from './client';
 
 export type Tab = 'today' | 'company' | 'team' | 'money' | 'you';
 const TABS: { k: Tab; n: string }[] = [
   { k: 'today', n: 'Today' }, { k: 'company', n: 'Company' }, { k: 'team', n: 'Team' }, { k: 'money', n: 'Money' }, { k: 'you', n: 'You' },
 ];
-export type Ctl = { v: View; act: (a: Act) => Promise<boolean>; busy: boolean; go: (t: Tab) => void; now: number; at: number };
+export type Ctl = { v: View; act: (a: Act) => Promise<boolean>; busy: boolean; go: (t: Tab) => void; now: number; at: number; slot: Slot; setSlot: (s: Slot) => void; team: TeamInfo; refresh: () => void };
 
-export function Game({ client }: { client: GameClient }) {
+export function Game({ clientFor }: { clientFor: (slot: Slot) => GameClient }) {
+  const [slot, setSlot] = useState<Slot>(() => (typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('slot') as Slot)) || 'main');
+  const client = useMemo(() => clientFor(slot), [clientFor, slot]);
+  const [team, setTeam] = useState<TeamInfo>(undefined);
   const [v, setV] = useState<View | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [info, setInfo] = useState('');
   const [tab, setTab] = useState<Tab>('today');
   const [now, setNow] = useState(() => Date.now());
   const [at, setAt] = useState(() => Date.now()); // when the server computed this view
   const take = (nv: View | null) => { setV(nv); setAt(Date.now()); };
 
   useEffect(() => {
+    setLoaded(false);
     client.load().then((r) => {
-      if (r.error === 'signin') { window.location.href = '/login?next=/v2'; return; }
-      take(r.view); setLoaded(true); if (r.error) setErr(r.error);
+      if (r.error === 'signin') { window.location.href = '/login?next=/play'; return; }
+      take(r.view); setTeam(r.team); setLoaded(true); if (r.error) setErr(r.error);
     });
   }, [client]);
   // a slow clock for countdowns
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(t); }, []);
+  // invite links (/join/CODE for leagues, /team/CODE for team companies) leave a code on this device
+  useEffect(() => {
+    let lc: string | null = null, tc: string | null = null;
+    try { lc = localStorage.getItem('runway_join'); tc = localStorage.getItem('runway_team'); localStorage.removeItem('runway_join'); localStorage.removeItem('runway_team'); } catch { /* private mode */ }
+    if (lc) call('/api/leagues', { op: 'join', code: lc }).then((r) => (r.error ? setErr(r.error) : setInfo(`You joined ${r.joined || 'the league'}. See it under You.`)));
+    if (tc) call('/api/v2/team', { op: 'join', code: tc }).then((r) => { if (r.error) setErr(r.error); else setSlot('team'); });
+  }, []);
   // coming back to the tab: fetch the latest (months may have arrived while you were away)
   useEffect(() => {
     const on = () => { if (document.visibilityState === 'visible') client.load().then((r) => r.view && take(r.view)); };
@@ -59,6 +72,7 @@ export function Game({ client }: { client: GameClient }) {
     const r = await client.act(a);
     setBusy(false); setNow(Date.now());
     if (r.view) take(r.view);
+    if (r.team) setTeam(r.team);
     const c = celebrate(r.events || []);
     if (c) { setFx({ ...c, id: Date.now() }); setTimeout(() => setFx(null), 2800); }
     if (r.error) { setErr(friendly(r.error)); return false; }
@@ -70,14 +84,16 @@ export function Game({ client }: { client: GameClient }) {
     const r = await client.start(o);
     setBusy(false);
     if (r.view) { take(r.view); setTab('today'); }
+    if (r.team) setTeam(r.team);
     if (r.error) setErr(friendly(r.error));
   }, [client]);
 
   if (!loaded) return <div className="rw2 boot2" role="status"><Scene /><span>Opening the books…</span></div>;
-  if (!v) return <div className="rw2"><Scene /><Start onStart={start} busy={busy} err={err} /></div>;
+  const refresh = () => client.load().then((r) => { if (r.view) take(r.view); setTeam(r.team); });
+  if (!v) return <div className="rw2"><Scene /><Start onStart={start} busy={busy} err={err} slot={slot} onSlot={(x) => { setSlot(x); setTab('today'); }} /></div>;
   const s = v.state;
-  const ctl: Ctl = { v, act, busy, go: setTab, now, at };
-  if (s.phase === 'over') return <div className="rw2"><Scene /><Burst fx={fx} /><Over ctl={ctl} onAgain={() => setV(null)} /></div>;
+  const ctl: Ctl = { v, act, busy, go: setTab, now, at, slot, setSlot: (x) => { setSlot(x); setTab('today'); }, team, refresh };
+  if (s.phase === 'over') return <div className="rw2"><Scene /><Burst fx={fx} /><Over ctl={ctl} onAgain={() => { setV(null); setTeam(undefined); }} /></div>;
 
   return (
     <div className="rw2">
@@ -85,6 +101,7 @@ export function Game({ client }: { client: GameClient }) {
       <Header ctl={ctl} />
       <Burst fx={fx} />
       {err && <p className="err" role="alert">{err}</p>}
+      {info && <p className="info" role="status" onClick={() => setInfo('')}>{info}</p>}
       <main className="page">
         {tab === 'today' && <Today ctl={ctl} />}
         {tab === 'company' && <Company ctl={ctl} />}

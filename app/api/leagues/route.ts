@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/server';
 import { limited } from '@/lib/http/rate';
 import { track } from '@/lib/ops/track';
-import { myLeagues, createLeague, joinLeague, leaveLeague, publicLeagues } from '@/lib/game/leagues';
-import { cleanCode, LEAGUE_LIMITS } from '@/lib/game/league-rank';
+import { myLeagues, createLeague, joinLeague, leaveLeague, publicLeagues } from '@/lib/game2/leagues';
+import { cleanCode, LEAGUE_LIMITS } from '@/lib/game2/league-rank';
 
 export const dynamic = 'force-dynamic';
 

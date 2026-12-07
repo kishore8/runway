@@ -1,8 +1,6 @@
-'use client';
-import { Game } from '@/components/v2/Game';
-import { serverClient } from '@/components/v2/client';
+import { redirect } from 'next/navigation';
 
-/** The rebuilt game. */
-export default function Play2() {
-  return <Game client={serverClient} />;
+/** The rebuilt game lived here while it was being built; it is now the game at /play. */
+export default function V2() {
+  redirect('/play');
 }

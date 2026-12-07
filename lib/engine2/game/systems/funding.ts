@@ -4,6 +4,13 @@ import type { GameState } from '../state.ts';
 import { ROUNDS, CLIMATES, IPO, ACQ, type ClimateId } from '../data/rounds.ts';
 import { revenue, growth, net } from '../econ.ts';
 import { endGame } from './endings.ts';
+import { draw, hash32 } from '../../kernel/rng.ts';
+
+/** A shared economy's climate for a real moment: changes every ten days, the same for every company in it. */
+export function sharedClimate(key: string, now: number): ClimateId {
+  const ids: ClimateId[] = ['boom', 'normal', 'normal', 'winter'];
+  return ids[Math.floor(draw(hash32(key), 'climate', Math.floor(now / (10 * 864e5))) * ids.length)];
+}
 
 export type Offer = { id: number; who: string; round: string; amount: number; post: number; until: number };
 export type Funding = {
@@ -96,7 +103,8 @@ export const funding: System = {
   month(ctx) {
     const s = ctx.state as GameState, f = fundingOf(s), r = ctx.rng('funding');
     if (s.phase === 'over') return;
-    if (s.mi >= f.climateUntil) { const ids: ClimateId[] = ['boom', 'normal', 'normal', 'winter']; f.climate = r.pick(ids); f.climateUntil = s.mi + 12 + r.int(18); ctx.log(`The funding climate is now: ${CLIMATES[f.climate].name}.`); }
+    if (s.shared) { const c = sharedClimate(s.shared, ctx.now); if (c !== f.climate) { f.climate = c; ctx.log(`The funding climate is now: ${CLIMATES[c].name}.`); } }
+    else if (s.mi >= f.climateUntil) { const ids: ClimateId[] = ['boom', 'normal', 'normal', 'winter']; f.climate = r.pick(ids); f.climateUntil = s.mi + 12 + r.int(18); ctx.log(`The funding climate is now: ${CLIMATES[f.climate].name}.`); }
     f.profitRun = s.registered && net(s) > 0 ? f.profitRun + 1 : 0;
     f.offers = f.offers.filter((o) => o.until > s.mi);
     // investors reply one or two a month; each yes is a term sheet

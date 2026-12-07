@@ -2,8 +2,8 @@
 export function Scene() {
   return (
     <>
-      <div className="stars" aria-hidden="true" />
-      <svg className="skyline" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <div className="stars" aria-hidden="true" style={{ position: 'fixed', inset: '0 0 50% 0', pointerEvents: 'none', zIndex: 0 }} />
+      <svg className="skyline" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true" style={{ position: 'fixed', left: 0, right: 0, bottom: 0, width: '100%', height: '34vh', pointerEvents: 'none', zIndex: 0 }}>
         <defs>
           <linearGradient id="sk-far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4a2f86" /><stop offset="1" stopColor="#3a2470" /></linearGradient>
           <linearGradient id="sk-near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#24174f" /><stop offset="1" stopColor="#170f38" /></linearGradient>

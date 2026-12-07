@@ -214,3 +214,6 @@ export const pace: System = {
     today: (ctx) => { const p = paceOf(ctx.state as GameState), win = Math.floor(ctx.now / WINDOW_MS); return { left: KINDS.filter((k) => p.win !== win || !p.done.includes(k)), next: (win + 1) * WINDOW_MS }; },
   },
 };
+
+/** A reward outside the game (a rewarded ad): bring the next month sooner. */
+export function soonerBy(s: GameState, ms: number, now: number) { const p = paceOf(s); p.al = sooner(p.al, ms, now); }

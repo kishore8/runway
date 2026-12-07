@@ -1,7 +1,7 @@
 /*
  * The months allowance: a new game month every few hours, saved up to a cap, with the first months
  * free. Pure functions of the allowance record and the real time, so the same rules run on the
- * server, in the browser and in tests. (Same rules as the current engine: lib/engine/core.ts AL.)
+ * server, in the browser and in tests. (The first version of Runway used the same rules.)
  */
 export const ALLOWANCE = { freeMonths: 5, everyMs: 3 * 3600e3, max: 10 } as const;
 export interface Allowance { b: number; t?: number | null; d?: number }

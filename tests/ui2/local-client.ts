@@ -8,6 +8,7 @@ let NOW = Date.now();
 const res = (error?: string, events?: any[]) => ({ view: S ? G.view(S, NOW) : null, error, events });
 
 export const localClient: GameClient = {
+  slot: 'main',
   async load() { return res(); },
   async start(o) { S = G.newGame({ ...o, sector: o.sector as any, origin: o.origin as any, seed: 4242 }); return res(); },
   async act(a) {

@@ -115,3 +115,21 @@ end $$;
 select * from public.demo_table('2026-11-30');
 insert into public.company_offers (from_user, from_game, to_user, to_game, price)
   select '00000000-0000-0000-0000-000000000002', g.id, g.user_id, g.id, 1000 from public.games g where g.slot = 'season' limit 1;
+
+-- The rebuilt game (migrations 022 to 024): saves per slot, team members, value snapshots, brain samples.
+do $$
+declare n int; g uuid;
+begin
+  insert into public.games_v2 (user_id, state, slot, company, value, value_start) values ('00000000-0000-0000-0000-00000000000a', '{}', 'main', 'Asha Co', 100, 100) returning id into g;
+  begin
+    insert into public.games_v2 (user_id, state, slot) values ('00000000-0000-0000-0000-00000000000a', '{}', 'main');
+    raise exception 'two active main companies were allowed';
+  exception when unique_violation then null; end;
+  insert into public.games_v2 (user_id, state, slot, team_code) values ('00000000-0000-0000-0000-00000000000a', '{}', 'team', 'TEAM42') returning id into g;
+  insert into public.g2_members (game_id, user_id, role) values (g, '00000000-0000-0000-0000-00000000000a', 'owner'), (g, '00000000-0000-0000-0000-00000000000b', 'member');
+  insert into public.g2_snap (user_id, slot, period, value) values ('00000000-0000-0000-0000-00000000000a', 'main', 'w:2026-12-07', 100) on conflict do nothing;
+  insert into public.g2_snap (user_id, slot, period, value) values ('00000000-0000-0000-0000-00000000000a', 'main', 'w:2026-12-07', 999) on conflict do nothing;
+  select value into n from public.g2_snap where period = 'w:2026-12-07';
+  if n <> 100 then raise exception 'the first snapshot of a week must stay'; end if;
+  insert into public.brain_samples (game, mi, v, kind) values (gen_random_uuid(), 3, '{1,2}', 'money');
+end $$;

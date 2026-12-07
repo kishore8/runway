@@ -22,3 +22,5 @@ export const supportCover = (s: GameState) => { const u = s.market.users; if (!u
 export const load = (s: GameState) => { const S = sectorOf(s); return s.market.users / Math.max(S.perEng * 0.25, s.team.n.eng * S.perEng); };
 /** Revenue growth last month. */
 export const growth = (s: GameState) => { const b = s.books, n = b.length; if (n < 2 || b[n - 2].revenue <= 0) return 0; return b[n - 1].revenue / b[n - 2].revenue - 1; };
+/** What the company is worth, for league and season tables: cash plus about six times yearly revenue. */
+export const worth = (s: GameState) => Math.max(0, Math.round(Math.max(0, s.cash) + revenue(s) * 12 * 6));

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { money } from './format';
+import { Icon } from './icons';
 
 type Item = { id: number; me: boolean; name: string; company: string; text: string; at: string; counts: Record<string, number>; my: string | null };
 const R: Record<string, string> = { clap: '👏', fire: '🔥', oof: '😬', idea: '💡' };
@@ -14,7 +15,7 @@ export function Feed() {
   if (!d) return null;
   return (
     <section>
-      <h2>Friends</h2>
+      <h2><Icon n="people" size={22} />Friends</h2>
       {d.items.length === 0 ? <p className="body">{d.friends ? 'Quiet so far. News appears when friends launch, raise or sell.' : 'Join or start a league to see your friends\' companies here.'}</p> : (
         <ul className="feed">
           {d.items.map((i) => (
@@ -40,7 +41,7 @@ export function Board() {
   if (!rows) return null;
   return (
     <section>
-      <h2>Best exits, last 90 days</h2>
+      <h2><Icon n="revenue" size={22} />Best exits, last 90 days</h2>
       {rows.length === 0 ? <p className="body">Nobody has sold or listed yet. It could be you.</p> : (
         <ol className="board">
           {rows.map((r, i) => <li key={i}><span>{i + 1}</span><b>{r.name}</b><em>{r.company}, {r.ending === 'ipo' ? 'listed' : 'sold'} after {r.months} months</em><strong>{money(r.payout, true)}</strong></li>)}
