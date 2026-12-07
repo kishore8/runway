@@ -79,3 +79,6 @@ export function weigh(kind: string | null | undefined, f: Features, beat?: strin
   const base = baseWeight(kind, f), story = beatWeight(kind, beat, topEv, bestEv), habit = habitWeight(kind, f), learned = learnedWeight(kind, f);
   return { base, story, habit, learned, total: base * story * habit * learned };
 }
+
+/** The habit rules in force (for showing the founder what their habits do). */
+export const habitRules = () => W.HABITS;

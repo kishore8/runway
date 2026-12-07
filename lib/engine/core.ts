@@ -974,7 +974,7 @@ function habitMonth(){if(!S.clim||S.phase!=='hq'&&S.phase!=='garage')return;cons
  const ppl=S.ppl||[];if(ppl.length)hbNudge('care',Math.max(0,Math.min(1,ppl.reduce((a,p)=>a+(p.trust||0),0)/ppl.length/100)),.12);
  if(S.hb&&(!S.hbSnap||(S.mi||0)-S.hbSnap.mi>=3))S.hbSnap={mi:S.mi||0,hb:{...S.hb},prev:S.hbSnap?S.hbSnap.hb:null};if((S.hb||{}).capex!=null)S.hb.capex=Math.round(S.hb.capex*.95*1000)/1000;if((S.hb||{}).curious!=null)S.hb.curious=Math.round(S.hb.curious*.97*1000)/1000}
 /* which habit makes which kind of event likelier: [habit, low or high, kind, weight] */
-const HABIT_W=B2.HABITS;
+const HABIT_W={filter:(f)=>B2.habitRules().filter(f),find:(f)=>B2.habitRules().find(f)};
 const hbSide=(k,side)=>{const v=hv(k);return side==='lo'?v<.35:v>.68};
 function habitW(e,F=B2.featuresOf(brainRaw())){if(!S.clim||!S.hb)return 1;return B2.habitWeight(evKind(e),F)}
 /* what investors hear about you from your board and your team: reputation follows habits */
