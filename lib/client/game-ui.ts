@@ -812,7 +812,7 @@ function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;con
  const ready=S.b.filter(b=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2).length;
  {const wait=(S.inbox||[]).filter(m=>!m.res&&m.c&&m.c.length).sort((a,b)=>(a.exp||99)-(b.exp||99))[0];if(wait)return['Next: answer “'+String(wait.title).slice(0,60)+'” in your inbox','inbox']}
  if(due.length)return['Next: '+due[0].name+' is due (tap to file it)','reg:'+due[0].id];
- if(heads()===0&&!S.pend.length)return['Next: hire your first engineer','team'];
+ if(heads()===0&&!S.pend.length)return['Next: build your team. Hire your first person','team'];
  const g=GOALS[S.goal];if(g&&!S.fr&&mrr()>=E.goalAt(g)&&(!g.hq||hqL()>=g.hq))return[E.bootInfo&&E.bootInfo()?'Next: '+g.n+' level reached. Raise, or pass it on your own profits':g.ipo?'Next: file for your IPO (tap here)':'Next: pitch investors for your '+g.n+' (tap here)',E.bootInfo&&E.bootInfo()?'depts':'pitch'];
  if(S.users>=cap()*.9)return['Next: almost full. Build or upgrade a '+bname('farm'),'build'];
  {const ad=(E.adviceInfo&&E.adviceInfo())||[];if(ad.length){ADV=ad;return['Next: '+ad[0].t+' ('+ad[0].who.replace(/^Your /,'your ')+')','adv:0']}}
