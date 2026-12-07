@@ -396,3 +396,9 @@
   .rw2 .town .stage { aspect-ratio: 36 / 13; }
   .rw2 .town .tag { font-size: 13px; padding: 6px 12px 6px 10px; }
 }
+
+/* ---------- Town mode entry points ---------- */
+.rw2 .modes .mode-link { display: grid; gap: 2px; padding: 12px 18px; border-radius: var(--r1); text-decoration: none; color: var(--ink); background: #fff7e0; box-shadow: 0 4px 0 #e2b45a, inset 0 0 0 2px #f2d48a; }
+.rw2 .modes .mode-link b { font: 800 var(--t1) var(--f-display); }
+.rw2 .modes .mode-link span { font-size: var(--t-1); color: var(--ink2); }
+.rw2 .campus .hint a { color: #5b45c9; font-weight: 700; }

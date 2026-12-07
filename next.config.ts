@@ -39,6 +39,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Town mode (in testing) is a static page in public/town.
+  async rewrites() {
+    return [{ source: '/town', destination: '/town/index.html' }];
+  },
   async headers() {
     return [{ source: '/(.*)', headers: securityHeaders }];
   },

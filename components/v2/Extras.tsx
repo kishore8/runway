@@ -55,6 +55,7 @@ export function Modes({ slot, onSlot }: { slot: Slot; onSlot: (s: Slot) => void 
         <button className={slot === 'main' ? 'on' : ''} onClick={() => onSlot('main')}><b>Your company</b><span>Your own story, at your own pace.</span></button>
         <button className={slot === 'season' ? 'on' : ''} onClick={() => onSlot('season')}><b>Season run</b><span>Everyone starts together and shares one economy. {season?.players ? `${season.players} founders this season.` : ''}</span></button>
         <button className={slot === 'team' ? 'on' : ''} onClick={() => onSlot('team')}><b>Team company</b><span>Run one company with up to four friends. Story decisions are votes.</span></button>
+        <a className="mode-link" href="/town"><b>Town mode (new, in testing)</b><span>Build your company as a town: hire, upgrade, collect payments, raise money.</span></a>
       </div>
       {season?.top?.length > 0 && (
         <>

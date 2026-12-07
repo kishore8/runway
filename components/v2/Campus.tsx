@@ -89,7 +89,7 @@ export function Campus({ v, onTap }: { v: View; onTap?: (s: TownSpot) => void })
         })}
         {m.rev > 0 && <span key={m.mi} className="gain">+{money(m.rev)}</span>}
       </div>
-      <figcaption>{m.caption}{onTap && <span className="hint"> Tap a building to run it.</span>}</figcaption>
+      <figcaption>{m.caption}{onTap && <span className="hint"> Tap a building to run it. <a href="/town">Try the new Town mode</a>.</span>}</figcaption>
     </figure>
   );
 }
