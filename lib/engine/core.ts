@@ -1271,7 +1271,7 @@ const cacV=()=>Math.round(sec().vpu*2.2*cityMul('ops')*(1+crowd()*.6)*(1+S.users
 /* ---------- the market (rules in market.ts) ---------- */
 /* founders answer customers themselves until the team takes over: about 1,500 customers each */
 const fndrs=()=>1+(S.flags&&S.flags.priya==='cofounder'?1:0);
-const supCov=()=>Math.min(1,(st('sup')*4000*rw('sup')+sum('hub')*2500*bw('hub')+(S.clim?fndrs()*1500:0))/Math.max(1,S.users)+deskB('sup'));
+const supCov=()=>Math.min(1,(st('sup')*4000*rw('sup')+sum('hub')*2500*bw('hub')+(S.clim?fndrs()*1500:0)+(S.aiSup||0))/Math.max(1,S.users)+deskB('sup'));
 const mQual=()=>MK.quality({builders:st('eng')*rw('eng')+st('pm')*rw('pm')+.5*st('des')*rw('des')+(S.clim?fndrs():0),labs:sum('lab')*bw('lab')+sum('ai')*bw('ai'),supportCover:supCov(),morale:S.morale,users:S.users});
 const mVal=()=>MK.value(mQual()*(1+deskB('val')),lev().price,lev().disc);
 const rivalS=()=>S.rival||{n:'',price:1,str:Math.round(Math.min(.9,(.25+.3*crowd())*(S.clim&&S.clim.rv||1))*100)/100,q:.9};
@@ -1301,7 +1301,7 @@ function boardMeeting(){S.boardAt=S.clock+360;const h=S.hist,q=h.length>3?h[h.le
   else if(p.k==='profit'){kept=!burnV||burnV<=p.burn*.85;how=kept?(burnV?`burn is down ${Math.round((1-burnV/Math.max(1,p.burn))*100)}%`:'the company now makes a profit'):`burn is ${burnV>=p.burn?'higher':'about the same'}`}
   if(kept!=null){S.boardConf=clamp((S.boardConf||0)+(kept?5:-8),-30,30);S.bpKept=(S.bpKept||0)+(kept?1:0);S.bpBroke=(S.bpBroke||0)+(kept?0:1);
    said=kept?`Last quarter you told us you would ${p.k==='growth'?'push for growth':'get to profitability'}, and ${how}. ${who}: "You do what you say. That is rare." `:`Last quarter you told us you would ${p.k==='growth'?'push for growth':'get to profitability'}, but ${how}. ${who}: "We need to be able to trust what you tell us." `}}}
- M={k:'event',e:{board:1,title:'Quarterly board meeting',text:`${said}This quarter: revenue ${q>=0?'up':'down'} ${Math.abs(Math.round(q*100))}%, runway ${run>=99?'not needed (profitable)':Math.round(run)+' months'}${bm!=null&&bm>0?`, burn multiple ${bm}`:''}. ${who}: "${good?'This is the kind of quarter that makes the next round easy.':bad?'I need a plan. Either growth comes back or the burn comes down.':'Solid. Now show us the next gear.'}"`,c:[
+ M={k:'event',e:{board:1,title:'Quarterly board meeting',text:`${said}This quarter: revenue ${q>=0?'up':'down'} ${Math.abs(Math.round(q*100))}%, runway ${run>=99?'not needed (profitable)':Math.round(run)+' months'}${bm!=null&&bm>0?`, burn multiple ${bm}`:''}. ${who}: "${good?'This is the kind of quarter that makes the next round easy.':bad?(run<4&&q>=.1?`Growth is strong, but we have ${Math.max(1,Math.round(run))} month${Math.round(run)>1?'s':''} of cash. Either we raise now or the burn comes down, this month.`:run<4?'We are running out of cash and growth has stalled. I need a plan this month.':'I need a plan. Either growth comes back or the burn comes down.'):'Solid. Now show us the next gear.'}"`,c:[
   {l:'Commit to a profitability plan',fx:{hype:-3,morale:-2},board:6,levB:.6,bp:'profit',t:'The board likes the discipline. Marketing gets trimmed by 40%.'},
   {l:'Push for growth and raise sooner',fx:{hype:5},board:-3,bp:'growth',t:'The board backs you, with a few nervous looks.'},
   {l:'Ask the board for customer intros',fx:{usersPct:3},board:2,t:'Two board members open their contacts. New customers trickle in.'}]}}}
@@ -2124,6 +2124,8 @@ const FUT=[
   {l:'Stay disciplined',fx:{morale:4},t:'You keep your stake while others overpay.'}]},
  {k:'ai',title:'AI agents go mainstream',text:'Software agents can now run whole business processes. Customers expect every product to do the work for them.',gm:1.08,px:.002,mo:12,c:[
   {l:'Rebuild your product around agents',fx:{hype:12,morale:-4},x:'spend',t:'A hard quarter of rebuilding, and a big jump in what you can sell.'},
+  {l:'Let agents take over part of support and operations (layoffs)',fx:{morale:-12,hype:-3},x:'automate',t:'Costs fall. The people who stayed wonder if they are next, and a few start interviewing.'},
+  {l:'Retrain your team to work alongside agents',fx:{morale:6,hype:3},x:'reskill',t:'Slower savings, but the team gets faster and nobody loses their job.'},
   {l:'Wait and see',fx:{hype:-6},t:'Two rivals launch agents first.'}]},
  {k:'privacy',title:'A strict new data law',text:'A new privacy law gives customers the right to see and delete their data, with big fines for companies that cannot comply.',gm:.97,mo:6,c:[
   {l:'Hire a compliance team now',fx:{morale:2},x:'spend',t:'Expensive, but you are ready on day one.'},
@@ -2387,6 +2389,8 @@ function endlessMonth(){S.peakTeam=Math.max(S.peakTeam||0,heads()+(S.team||0));a
 function endlessChoice(c){const sz=c.sz||Math.max(200000,Math.round(arr()*.04));
  if(c.x==='seat')S.boardSeats=(S.boardSeats||0)+1;else if(c.x==='lose')S.boardSeats=(S.boardSeats||0)+2;else if(c.x==='plan'){S.cash=SETC(Math.max(0,S.cash-Math.round(S.cash*.08)),'legal','Succession planning (lawyers, trusts)')}
  else if(c.x==='save')S.cash+=IN(sz,'event',WHY||'Savings decision');else if(c.x==='spend')S.cash=SETC(Math.max(0,S.cash-sz),'event',WHY||'Spending decision');else if(c.x==='topup')S.cash+=IN(sz*4,'fund',WHY||'Founder top-up');
+  else if(c.x==='automate'){/* AI agents replace half the support team and a quarter of operations: two months' severance each, and the agents keep covering those customers */const ns=Math.floor(st('sup')*.5),no=Math.floor(st('ops')*.25),n=ns+no;if(n){S.staff.sup-=ns;S.staff.ops-=no;const sev=2*(ns*roleSal('sup')+no*roleSal('ops'));S.cash=SETC(Math.max(0,S.cash-sev),'salary','Severance: roles taken over by AI agents');log(`${n} ${n===1?'person was':'people were'} let go as AI agents took over their work. Severance: ${money(sev)}. The rest of the team is watching how you handle it.`,'bad')}S.aiSup=(S.aiSup||0)+Math.max(4000,ns*4000)}
+  else if(c.x==='reskill'){/* training costs about a month of the team's salary, nobody leaves, and agents make each support person cover more customers */const cost=Math.round((heads()||1)*40000);S.cash=SETC(Math.max(0,S.cash-cost),'event','Training the team to work with AI agents');S.aiSup=(S.aiSup||0)+st('sup')*2000+2000}
  else if(c.x==='loan'){(S.loans=S.loans||[]).push({k:'debt',emi:Math.round(sz*3/24),share:0,left:Math.round(sz*3/24)*24});S.cash+=IN(sz*3,'loan','Expansion loan received');if(S.fin&&S.fin.cur)S.fin.cur.raised+=sz*3}
  else if(c.x==='later')S.succAsk=0,S.succAt=S.mi+36;else if(c.x==='succ'){S.endSucc=1}}
 function empireInfo(state){const sv=S;S=state;try{const listed=!!S.listed;return{
