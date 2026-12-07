@@ -28,6 +28,7 @@ import { DAYJOBS, DAYJOB_KINDS, dayKinds } from './day.ts';
 import { NEG_KINDS, negGen, negRange, negAmount, negStep, negScore, sprintGen, sprintBest, demandLabel, draftGen, draftValue, draftBest, draftWorst, PLACES, explorePick } from './play.ts';
 import { LOCAL } from './countries/local.ts';
 import * as FIN from './finance.ts';
+import * as B2 from '../engine2/brain/index.ts';
 import * as MK from './market.ts';
 import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, productFor } from './business.ts';
 let EV=[],QUIET=false;
@@ -926,23 +927,15 @@ function raid(){const p=Math.round(rivalP()*(.7+rng()*.6)),r=RIV();
    - or relief when the company is about to die (see director()).
    Tension rises in quiet months and falls after a crisis, so the story has a rhythm instead of a dice roll.
    Every event it picks carries a "why now" line, so the player can see the cause behind what happened. */
-function brainRead(){const hq=S.phase==='hq',T=f=>{try{return f()}catch(e){return null}},rw=T(()=>runwayM())??99,g=T(()=>mom())??0,P=[],G=[];
- const press=(k,score,why,ev)=>{if(score>0)P.push({k,score:Math.min(1,score),why,ev})},good=(k,score,why,ev)=>{if(score>0)G.push({k,score:Math.min(1,score),why,ev})};
- press('cash',rw<12?(12-rw)/10:0,`only about ${Math.max(0,Math.round(rw))} months of cash left`,'money');
- if(hq){const sc=T(()=>supCov())??1,full=T(()=>S.users/cap())??0,due=T(()=>dueList().length)||0,oi=T(()=>opsInfo());
-  press('support',sc<.85?(.85-sc)*2:0,`support covers ${Math.round(sc*100)}% of customers`,'support');
-  press('capacity',full>.8?(full-.8)*4:0,`the product is at ${Math.round(full*100)}% of capacity`,'outage');
-  press('security',!sum('shield')&&!st('sec')&&S.users>3000?Math.min(1,S.users/60000)+.2:0,'nobody looks after security yet','security');
-  press('rules',due?Math.min(1,due*.3):0,`${due} filing${due===1?' is':'s are'} overdue`,'reg');
-  press('rival',S.rival&&S.rival.str>.4?(S.rival.str-.4)*1.6:0,`${S.rival&&S.rival.n||'a rival'} is getting stronger`,'rival');
-  if(oi)press('ops',oi.health<60?(60-oi.health)/50:0,`operations health is ${Math.round(oi.health)}`,'support')}
- press('team',S.morale<55?(55-S.morale)/40:0,`team morale is ${Math.round(S.morale)}`,'people');
- press('growth',g<.01&&(S.mi||0)>6?Math.min(1,(.01-g)*12+.2):0,'revenue has stopped growing','rival');
- good('buzz',S.hype>60?(S.hype-60)/40:0,`buzz is high (${Math.round(S.hype)})`,'media');
- good('growth',g>.05?Math.min(1,g*6):0,`revenue grew ${Math.round(g*100)}% last month`,'money');
- good('cash',rw>=24&&rw<99?.5:rw>=99?.7:0,rw>=99?'the company earns more than it spends':'there is plenty of runway','money');
- good('team',S.morale>75?(S.morale-75)/25:0,'the team is fired up','people');
- P.sort((a,b)=>b.score-a.score);G.sort((a,b)=>b.score-a.score);return{pressures:P,strengths:G,runway:rw,growth:g}}
+/* Brain v2 (lib/engine2/brain): the game hands it plain numbers; the read, the weights and the reasons live there as data. */
+function brainRaw(forRead=false){const hq=S.phase==='hq',T=(f,d)=>{try{const v=f();return v==null?d:v}catch(e){return d}},u=S.users,habits={};for(const k of B2.HABIT_KEYS)habits[k]=hv(k);
+ return{hq,mi:S.mi||0,runway:T(()=>runwayM(),99),growth:T(()=>mom(),0),supCov:T(()=>supCov(),1),full:T(()=>S.users/cap(),0),nearCap:T(()=>u>cap()*.8,false),users:u,
+  noSec:!sum('shield')&&!st('sec'),engShort:T(()=>st('eng')+st('ops')<Math.max(1,u/40000),false),due:T(()=>dueList().length,0)||0,regMiss:Object.values(S.reg||{}).filter(x=>!x.ok).length,
+  lawGap:T(()=>rw('law')>=1.4&&!st('law'),false),rival:S.rival?S.rival.str:0,ops:forRead&&hq?(T(()=>opsInfo(),null)||{health:100}).health:100,morale:S.morale,hype:S.hype,habits}}
+/* training data: what the brain saw when it picked each month's event (kept small, sent anonymously when the game ends) */
+function brainLog(e){if(QUIET||!S.clim)return;try{const L=S.bsm||(S.bsm=[]);L.push(B2.sampleOf(brainRaw(),evKind(e)||'other'));if(L.length>60)L.shift()}catch(x){}}
+function brainRead(){const c=B2.readCompany(brainRaw(true),S.rival&&S.rival.n),strip=x=>({k:x.k,score:x.score,why:x.why,ev:x.ev});
+ return{pressures:c.pressures.map(strip),strengths:c.strengths.map(strip),runway:c.f.runway,growth:c.f.growth}}
 /** Decide what kind of month is next, and keep the story's rhythm. */
 function brainBeat(){if(!S.clim)return null;const br=S.br||(S.br={tension:30,last:'',streak:0,at:-1});if(br.at===(S.mi||0))return br.beat;br.at=S.mi||0;
  /* the teaser from when the months ran out comes true now */
@@ -981,19 +974,16 @@ function habitMonth(){if(!S.clim||S.phase!=='hq'&&S.phase!=='garage')return;cons
  const ppl=S.ppl||[];if(ppl.length)hbNudge('care',Math.max(0,Math.min(1,ppl.reduce((a,p)=>a+(p.trust||0),0)/ppl.length/100)),.12);
  if(S.hb&&(!S.hbSnap||(S.mi||0)-S.hbSnap.mi>=3))S.hbSnap={mi:S.mi||0,hb:{...S.hb},prev:S.hbSnap?S.hbSnap.hb:null};if((S.hb||{}).capex!=null)S.hb.capex=Math.round(S.hb.capex*.95*1000)/1000;if((S.hb||{}).curious!=null)S.hb.curious=Math.round(S.hb.curious*.97*1000)/1000}
 /* which habit makes which kind of event likelier: [habit, low or high, kind, weight] */
-const HABIT_W=[['buffer','lo','money',1.7],['market','lo','rival',1.8],['promise','lo','people',1.7],['care','lo','people',1.5],['reply','lo','support',1.6],['gamble','hi','media',1.4],['capex','hi','money',1.35],['automate','hi','people',1.3],['buffer','hi','money',.75],['craft','lo','support',1.4],['craft','hi','media',1.3],['curious','hi','media',1.2],['curious','lo','rival',1.2]];
+const HABIT_W=B2.HABITS;
 const hbSide=(k,side)=>{const v=hv(k);return side==='lo'?v<.35:v>.68};
-function habitW(e){if(!S.clim||!S.hb)return 1;const k=evKind(e);if(!k)return 1;let w=1;for(const [h,side,ev,x] of HABIT_W)if(ev===k&&hbSide(h,side))w*=x;return w}
+function habitW(e,F=B2.featuresOf(brainRaw())){if(!S.clim||!S.hb)return 1;return B2.habitWeight(evKind(e),F)}
 /* what investors hear about you from your board and your team: reputation follows habits */
 function habitRep(){const notes=[];let d=0;if(S.warm>0){S.warm--;d+=4;notes.push('+4 for a warm introduction from your coffee with an investor')}if(!S.clim||!S.hb)return{d,notes};if(hbSide('promise','hi')){d+=5;notes.push('+5 because your board says you keep your word')}else if(hbSide('promise','lo')){d-=7;notes.push('−7 because they heard you break promises')}if(hbSide('buffer','hi')){d+=3;notes.push('+3 for a careful cash cushion')}if(hbSide('care','lo')){d-=4;notes.push('−4: people who left your team talk')}return{d,notes}}
-function habitWhy(e){if(!S.clim||!S.hb)return '';const k=evKind(e);if(!k)return '';const m=HABIT_W.find(([h,side,ev,x])=>ev===k&&x>1&&hbSide(h,side));if(!m)return '';const H=HABITS[m[0]];return `Why now: ${(m[1]==='lo'?H.lo:H.hi).toLowerCase()}.`}
+function habitWhy(e){if(!S.clim||!S.hb)return '';const k=evKind(e);if(!k)return '';const m=B2.habitCause(k,B2.featuresOf(brainRaw()));if(!m)return '';const H=HABITS[m[0]];return `Why now: ${(m[1]==='lo'?H.lo:H.hi).toLowerCase()}.`}
 /** How the game reads you: the habits it has learned so far. */
 export function habitsInfo(){if(!S||!S.clim)return null;const n=S.hbN||{},snap=S.hbSnap&&S.hbSnap.prev;return Object.keys(HABITS).filter(k=>(n[k]||0)>=2).map(k=>{const v=hv(k),H=HABITS[k],side=v<.35?'lo':v>.68?'hi':'',was=snap&&snap[k]!=null?snap[k]:null;
  return{k,n:H.n,short:H.s,v:Math.round(v*100),side,says:side==='lo'?H.lo:side==='hi'?H.hi:'',tone:!side?'':!H.good?'mixed':side===H.good?'good':'bad',tip:side==='lo'?H.tlo:side==='hi'?H.thi:'',trend:was==null?0:Math.round((v-was)*100),moves:n[k]||0,effect:HABIT_W.filter(([h,s2])=>h===k&&hbSide(h,s2)).map(([,,ev,x])=>({ev,more:x>1}))}})}
-function brainW(e){const br=S.br;if(!S.clim||!br||!br.beat)return 1;const k=evKind(e);
- if(br.beat==='threat'&&br.top){return k===br.top.ev?3.5:k&&['media'].includes(k)?.5:1}
- if(br.beat==='opportunity'&&br.best){return k===br.best.ev?3:['security','outage','reg','support'].includes(k)?.4:1}
- return 1}
+function brainW(e){const br=S.br;if(!S.clim||!br||!br.beat)return 1;return B2.beatWeight(evKind(e),br.beat,br.top&&br.top.ev,br.best&&br.best.ev)}
 /** The "why now" line for an event, from the pressure or strength it speaks to. */
 function brainWhy(e){const br=S.br;if(!br||!br.beat)return '';let ti=e.title;if(typeof ti==='function'){try{ti=ti(sec())}catch(x){ti=''}}
  /* only explain when the headline itself is clearly about that cause (rules may be named in the text) */
@@ -1023,7 +1013,7 @@ const EVK=[['outage',/server|outage|downtime|crash|went down|app is slow|traffic
  ['rival',/rival|competitor|cashback|poach|price war|undercut/i],['reg',/gst|tax|notice|audit|regulat|licen|inspect|rbi|sebi|fssai|compliance|court/i],
  ['people',/quit|resign|attrition|strike|union|walk out|burnout|morale/i],['money',/investor|loan|bank|bridge|valuation|payroll/i]];
 const evKind=e=>{let ti=e.title;if(typeof ti==='function'){try{ti=ti(sec())}catch(x){ti=''}}const t=`${ti||''} ${typeof e.text==='string'?e.text:''} ${Array.isArray(e.lines)?e.lines.map(l=>l[1]).join(' '):''}`;const k=EVK.find(([,re])=>re.test(t));return k?k[0]:''};
-function evWeight(e){if(!S.clim)return 1;return evWeight0(e)*brainW(e)*brainNew(e)*habitW(e)}
+function evWeight(e,F=B2.featuresOf(brainRaw())){if(!S.clim)return 1;return evWeight0(e,F)*brainW(e)*brainNew(e)*habitW(e,F)*B2.learnedWeight(evKind(e),F)}
 /* the brain prefers what this founder has not lived through yet: each time an event has happened makes it less likely */
 function brainNew(e){const n=(S.seenN||{})[typeof e.title==='function'?'':e.title]||0;return 1/(1+n*.8)}
 function seenCount(e){if(!e||typeof e.title!=='string')return;const N=S.seenN||(S.seenN={});N[e.title]=(N[e.title]||0)+1}
@@ -1084,17 +1074,8 @@ function plateauEvent(){if(!S.clim||S.listed||S.phase!=='hq'||(S.goal||0)<2||!st
   {l:'Run it for profit and hand over to a CEO',retire:1,t:''}];
  if(!forced)c.push({l:'Not yet. Keep going as we are',fx:{morale:-3,hype:-4},t:'The board minutes say "noted". Nobody looks happy.'});
  return{title:forced?'Your investors want their money back':'The board wants a plan',text:forced?`It has been ten years since investors put money in, and their fund has to return it. ${why} Pick a way forward: grow again, sell, or hand over.`:`${why} Your investors ask the question every stalled company hears: how does this get bigger, or how do we get out?`,why:`Why now: ${why.charAt(0).toLowerCase()+why.slice(1,-1)}.`,c}}
-function evWeight0(e){const k=evKind(e),u=S.users,r=S.rival;
- switch(k){case 'outage':return 1+(u>cap()*.8?2:0)+(st('eng')+st('ops')<Math.max(1,u/40000)?1:0);
-  case 'security':return 1+(!sum('shield')&&!st('sec')?2:0);
-  case 'support':return 1+(supCov()<.6?2:0);
-  case 'media':return .4+S.hype/45;
-  case 'rival':return .6+(r?r.str*2.5:0);
-  case 'reg':{const miss=Object.values(S.reg||{}).filter(x=>!x.ok).length+(isDue?dueList().length:0);return 1+(miss?2:0)+(rw('law')>=1.4&&!st('law')?1:0)}
-  case 'people':return 1+(S.morale<50?2:0);
-  case 'money':return 1+(runwayM()<6?1.5:0);
-  default:return 1}}
-function wPick(list){if(!S.clim||list.length<2)return list[rnd(list.length)];const w=list.map(e=>Math.max(.1,evWeight(e))),t=w.reduce((a,b)=>a+b,0);let x=rng()*t;for(let i=0;i<list.length;i++){x-=w[i];if(x<=0)return list[i]}return list[list.length-1]}
+function evWeight0(e,F=B2.featuresOf(brainRaw())){return B2.baseWeight(evKind(e),F)}
+function wPick(list){if(!S.clim||list.length<2)return list[rnd(list.length)];const F=B2.featuresOf(brainRaw()),w=list.map(e=>Math.max(.1,evWeight(e,F))),t=w.reduce((a,b)=>a+b,0);let x=rng()*t;for(let i=0;i<list.length;i++){x-=w[i];if(x<=0)return list[i]}return list[list.length-1]}
 function hqEvent(){const dm=director(),beat=brainBeat();
  if(beat==='breather'&&rng()<.7){/* the brain gives the player room to act */S.nextEvent=S.clock+60+rnd(30);render();return}
  if(dm==='relief'&&rng()<.4&&(S.mi||0)-(S.relief||-99)>=6){S.relief=S.mi||0;const e=RELIEF[rnd(RELIEF.length)](arr(),CTRY);M={k:'event',e};S.nextEvent=S.clock+70+rnd(30);render();return}
@@ -1102,7 +1083,7 @@ function hqEvent(){const dm=director(),beat=brainBeat();
  if(aiReady()&&!S.aiBusy&&rng()<.5){S.aiBusy=1;S.nextEvent=S.clock+60+rnd(30);emit({t:'need_ai',kind:'event'});return}
  {const pe=plateauEvent();if(pe){M={k:'event',e:pe};brainHit(pe);S.nextEvent=S.clock+60+rnd(30);render();return}}
  const CA=S.chalAt||(S.chalAt={}),chal=CHAL.filter((x,ix)=>{if((S.mi||0)-(CA[ix]??-99)<24)return false;try{return x.when()}catch(e){return false}});if(chal.length&&rng()<.35){const pk=chal[rnd(chal.length)];CA[CHAL.indexOf(pk)]=S.mi||0;const ev=pk.make();if(!famOK(ev)){render();return}famMark(ev);M={k:'event',e:brainTag(ev)};brainHit(ev);S.nextEvent=S.clock+50+rnd(30);render();return}
- const EX=evX(),pool=[...H.filter(e=>evNeed(e,EX)&&famOK(e)&&fits(e)&&indOK(e)&&(!e.acq||(S.goal>=2&&(!S.clim||(((mom()||0)>.03||(S.goal>=4&&profitRun(6)))&&runwayM()>=9&&(S.mi||0)-(S.acqOfferAt??-99)>=24))))&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...LEVENTS().filter(e=>!e.grp||e.grp===sec().grp),...(S.listed?PUB.filter(indOK):[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?wPick(cr):wPick(fresh);famMark(e);seenCount(e);S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+(dm==='pressure'?35+rnd(20):dm==='relief'?65+rnd(30):50+rnd(30));
+ const EX=evX(),pool=[...H.filter(e=>evNeed(e,EX)&&famOK(e)&&fits(e)&&indOK(e)&&(!e.acq||(S.goal>=2&&(!S.clim||(((mom()||0)>.03||(S.goal>=4&&profitRun(6)))&&runwayM()>=9&&(S.mi||0)-(S.acqOfferAt??-99)>=24))))&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...LEVENTS().filter(e=>!e.grp||e.grp===sec().grp),...(S.listed?PUB.filter(indOK):[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?wPick(cr):wPick(fresh);famMark(e);brainLog(e);seenCount(e);S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+(dm==='pressure'?35+rnd(20):dm==='relief'?65+rnd(30):50+rnd(30));
  if(e.acq){S.acqOfferAt=S.mi||0;/* only growing companies with cash in the bank get a strategic offer, at most one every two years; priced like the bankers' offers: revenue × a multiple for your stage, more for fast growth, less in a winter */const gi=Math.min(S.goal,GOALS.length-1),g=mom()||0,val=S.clim?Math.round(Math.max(arr(),mrr()*12)*Math.min(8,rMult(GOALS[gi])*.45)*(g>.08?1.25:g>.03?1:.75)*clim().fm*(.9+rng()*.2)):Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
  else M={k:'event',e:brainTag(evDyn(e,EX))};if(M&&M.e){brainHit(M.e);if(M.e.tl)M.dl=S.clock+M.e.tl}render()}
 function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.length-1]);const fx1=ap(c.fx||{},e.title);const r={...c,fx:fx1,t:'Time ran out. '+c.t,luck:'Not deciding is also a decision.'};remember(e.title,'No decision in time',r.t);log(`${e.title}: ${r.t}`,'bad');snd('bad');toast('Time ran out!');M={k:'evout',r};save();render()}
@@ -2771,7 +2752,7 @@ export function applyRaids(state:GameState,raids:{id:string;name:string;co:strin
  const m={k:'raided',list,lost:lostCash};cameo('crisis');if(!M)M=m;else (S.sceneQ=S.sceneQ||[]).push(m);const r=finish(now);S.ts=ts;return r}
 
 /** Remove server secrets (the random seed) before sending state to the browser. */
-export function publicState(state:GameState){const {seed,...rest}=state;return rest}
+export function publicState(state:GameState){const {seed,bsm,...rest}=state;return rest}
 
 /** An empty state for the start screen. */
 export function introState(){return fresh()}

@@ -103,6 +103,7 @@ function worthOf(s: GameState) {
 }
 
 async function recordEnding(userId: string, s: GameState) {
+  await recordBrainSamples(s);
   const worth = worthOf(s);
   const peak = Math.round((s.peak || 0) * 12);
   const { data: prof } = await db().from('profiles').select('display_name,badges').eq('id', userId).maybeSingle();
@@ -213,4 +214,20 @@ export function forClient(state: GameState) {
     (pub as any).finalArr = arr();
   }
   return pub;
+}
+
+/** Brain training data (migration 022): what the brain saw each month and how the game ended.
+ *  Anonymous: no user id, only a random game id. Never blocks the ending if the table is missing. */
+async function recordBrainSamples(s: GameState) {
+  try {
+    const rows = (s.bsm || []) as { mi: number; v: number[]; kind: string; wv: number }[];
+    if (!rows.length) return;
+    const game = crypto.randomUUID();
+    const won = s.end === 'ipo' || (s.end === 'acq' && (s.payout || 0) > 0);
+    const last = s.mi || 0;
+    await db().from('brain_samples').insert(rows.map((r) => ({
+      game, mi: r.mi, v: r.v, kind: r.kind, wv: r.wv,
+      country: s.country || 'in', sector: s.sector, ending: s.end || null, won, left: Math.max(0, last - r.mi),
+    })));
+  } catch { /* table not there yet, or a network blip: training data is optional */ }
 }
