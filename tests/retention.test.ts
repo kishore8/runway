@@ -222,3 +222,16 @@ test('while you wait: negotiate, plan a sprint, pick a team, explore; each once 
   assert.ok(h.includes('craft') && h.includes('curious'), 'the model learned from them: ' + h.join(','));
   assert.equal(E.playInfo(s, T0 + 4 * 36e5).left, 4, 'fresh work in the next window');
 });
+
+test('investors keep replying and meeting while game months are paused', () => {
+  let s: any = E.newGame({ name: 'F', co: 'F', city: 'Pune', sector: 'saas', year: 2026, seed: 7, now: T0, demo: true } as any).state;
+  s = clear(s, T0); s.cash = 5e8; s.mi = 12; s.miU = 0; s.clock = 12 * 120 + 119.5; s.ts = T0;
+  s.al = { b: 0, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
+  s.fr = { g: s.goal || 0, lead: 'growth', intros: 0, inv: [{ id: 'deccan', st: 'meeting', at: s.clock + 30, warm: 0 }], sheets: [], dd: null, start: s.clock };
+  const c0 = s.clock;
+  let t = T0;
+  for (let i = 0; i < 10; i++) { t += 10_000; s = E.advance(s, t).state; if (s.pending && s.pending.k === 'event') s = E.act(s, { type: 'ev', i: 0 }, t).state; else if (s.pending && s.pending.k !== 'pitch') s = E.act(s, { type: 'dismiss' }, t).state; if (!s.fr || s.fr.inv[0].st !== 'meeting' || (s.pending && s.pending.k === 'pitch')) break; }
+  assert.ok(s.clock - c0 < 1, 'game time is paused (no months left)');
+  const moved = (s.pending && s.pending.k === 'pitch') || (s.fr && s.fr.inv[0].st !== 'meeting');
+  assert.ok(moved, 'the meeting still happened in real time');
+});

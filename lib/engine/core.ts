@@ -883,7 +883,7 @@ function unlockHQ(){for(const id in S.reg)S.reg[id].ok=1;S.phase='hq';S.clock=0;
 /* ---------- campus, in real time ---------- */
 /* Waiting (buildings, notice periods, due diligence) is work in progress, not months: it keeps moving
    in real time even when today's months are used up or the founder is away, so nothing looks stuck. */
-function waitShrink(sec){if(!(sec>0)||S.phase!=='hq')return;(S.b||[]).forEach(b=>{if(b.up&&b.up>S.clock)b.up=Math.max(S.clock,b.up-sec)});(S.pend||[]).forEach(p=>{if(p.at>S.clock)p.at=Math.max(S.clock,p.at-sec)});if(S.fr&&S.fr.dd&&S.fr.dd.at>S.clock)S.fr.dd.at=Math.max(S.clock,S.fr.dd.at-sec)}
+function waitShrink(sec){if(!(sec>0)||S.phase!=='hq')return;(S.b||[]).forEach(b=>{if(b.up&&b.up>S.clock)b.up=Math.max(S.clock,b.up-sec)});(S.pend||[]).forEach(p=>{if(p.at>S.clock)p.at=Math.max(S.clock,p.at-sec)});if(S.fr&&S.fr.dd&&S.fr.dd.at>S.clock)S.fr.dd.at=Math.max(S.clock,S.fr.dd.at-sec);/* investors keep replying and meeting while game months wait */if(S.fr&&S.fr.inv)S.fr.inv.forEach(x=>{if((x.st==='asked'||x.st==='meeting')&&x.at>S.clock)x.at=Math.max(S.clock,x.at-sec)})}
 function tick(dt,mode){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')return;if(!alOk()){const nb=((S.mi||0)-(S.miU||0)+1)*120;if(S.clock+dt>=nb){const ok=Math.max(0,nb-S.clock-.001);waitShrink(dt-ok);dt=ok}}S.clock+=dt;divTick(dt);
  if(M&&M.k==='event'&&M.dl){if(mode==='offline')M.dl+=dt;else if(mode==='live'&&S.clock>=M.dl)evTimeout()}
  S.b.forEach(b=>{if(b.up&&S.clock>=b.up){b.up=0;b.lvl++;if(b.lvl===1)firstMoment('b',b.t,offline);log(`${bname(b.t)} is now level ${b.lvl}.`,'good');if(!offline){toast(`${bname(b.t)} reached level ${b.lvl}`);snd('build');const[x,z]=tilePos(b.i);confetti(x,z,30,cityOf(b.i))}}});
