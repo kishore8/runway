@@ -49,7 +49,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       }
     }
     const r = E.act(state, a, now);
-    if (r.error && !['cash', 'not now', 'locked'].includes(r.error)) { errors++; if (log.length < 8) log.push(`${a.type}: ${r.error}`); }
+    if (r.error && !['cash', 'keep', 'not now', 'locked'].includes(r.error)) { errors++; if (log.length < 8) log.push(`${a.type}: ${r.error}`); }
     state = r.state; steps++;
     if (opts.client) state = JSON.parse(JSON.stringify(state)); // saved to and loaded from the database
     if (sink) { sink(state.pending); sink(r.events); sink(state.log && state.log.slice(-6)); }
