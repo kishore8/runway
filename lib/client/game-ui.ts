@@ -50,7 +50,7 @@ const toast=m=>{const t=$('#toast');if(!t)return;if(m===lastToast&&Date.now()-la
 const now=()=>Date.now()+skew;
 
 /* ---------- 3D world (three.js) ---------- */
-const SP=2.6,OFS=(GW-10)/2*SP,VIEWD=24+OFS*1.15,VIEWP=.88/* the campus is seen from about 50° up, so plots and buildings are easy to read */,tilePos=i=>{const l=((i%PLOT)+PLOT)%PLOT;return[(l%GW-CEN)*SP,(Math.floor(l/GW)-CEN)*SP]};
+const SP=2.6,OFS=(GW-10)/2*SP,VIEWD=24+OFS*1.15,VIEWP=1.08/* the campus is seen from about 62° up, so plots and buildings are easy to read */,tilePos=i=>{const l=((i%PLOT)+PLOT)%PLOT;return[(l%GW-CEN)*SP,(Math.floor(l/GW)-CEN)*SP]};
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LOWQ=matchMedia('(max-width: 700px)').matches;
 const XG=Array.from({length:GW+1},(_,k)=>(k-GW/2)*SP),ZG=XG;
@@ -560,7 +560,7 @@ function skyDome(){const T=THREE;const u={top:{value:C3(0x5aa9e6)},bot:{value:C3
  fragmentShader:'uniform vec3 top;uniform vec3 bot;varying vec3 vP;void main(){float h=clamp(vP.y*1.6+.15,0.,1.);gl_FragColor=vec4(mix(bot,top,h),1.);}'});
  const s=new T.Mesh(new T.SphereGeometry(240,24,12),m);s.userData.u=u;return s}
 function init3D(el){
- try{const T=THREE;W={on:true,el,tex:{},blds:{},bub:{},lands:{},walkers:[],wkey:'',cars:[],fx:[],winMats:[],signMats:[],yaw:.78,pitch:1.05,dist:70,goalDist:30,goalPitch:.88,shake:0,tgt:{x:0,z:0},goal:{x:0,z:0},last:0,celeb:0};
+ try{const T=THREE;W={on:true,el,tex:{},blds:{},bub:{},lands:{},walkers:[],wkey:'',cars:[],fx:[],winMats:[],signMats:[],yaw:.78,pitch:1.05,dist:70,goalDist:30,goalPitch:1.08,shake:0,tgt:{x:0,z:0},goal:{x:0,z:0},last:0,celeb:0};
   const r=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});r.setPixelRatio(Math.min(LOWQ?1.5:2,devicePixelRatio||1));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
   r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.05;r.outputColorSpace=T.SRGBColorSpace;el.appendChild(r.domElement);W.r=r;
   const sc=new T.Scene();W.sc=sc;W.skyD=C3(0x5aa9e6);W.skyN=C3(0x07090d);W.horD=C3(0xdff1ff);W.horN=C3(0x1a2130);sc.fog=new T.Fog(0xdff1ff,70,190);
