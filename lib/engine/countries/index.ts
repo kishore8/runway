@@ -1,0 +1,10 @@
+import { US } from './us.ts';
+import { UK } from './uk.ts';
+import { SG } from './sg.ts';
+import { AE } from './ae.ts';
+import { NG } from './ng.ts';
+import type { Pack } from './base.ts';
+export { loc, money, fmtI, INDIA_RE, indiaRe } from './base.ts';
+export type { Pack } from './base.ts';
+export const PACKS: Record<string, Pack> = { us: US, uk: UK, sg: SG, ae: AE, ng: NG };
+export const COUNTRY_LIST = [{ id: 'in', name: 'India', flag: '🇮🇳' }, ...Object.values(PACKS).map(p => ({ id: p.id, name: p.name, flag: p.flag }))];

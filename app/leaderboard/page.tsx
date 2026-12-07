@@ -1,39 +1,124 @@
 import SiteHeader from '@/app/site-header';
 import SiteFooter from '@/app/site-footer';
 import Link from 'next/link';
-import { board } from '@/lib/game2/social';
+import { userClient } from '@/lib/supabase/server';
+import { PACKS, money as pmoney } from '@/lib/engine/countries';
 
-export const revalidate = 300;
-export const metadata = { title: 'Best exits · Runway' };
+export const revalidate = 30;
 
-const cr = (n: number) => (n >= 1e7 ? `₹${(n / 1e7).toFixed(n >= 1e8 ? 0 : 1)} crore` : `₹${Math.round(n / 1e5)} lakh`);
+const ENDN: Record<string, string> = { ipo: 'Listed', acq: 'Acquired', retire: 'Retired', ousted: 'Ousted by the board', broke: 'Ran out of cash', burnout: 'Burned out' };
+const FLAGS: Record<string, string> = { in: '🇮🇳', us: '🇺🇸', uk: '🇬🇧', sg: '🇸🇬', ae: '🇦🇪', ng: '🇳🇬' };
+const byCountry = (n: number, c: string) => ((PACKS as any)[c] ? pmoney((PACKS as any)[c], n) : inr(n));
+const season = () => { const d = new Date(); return `${d.getUTCFullYear()}-Q${Math.floor(d.getUTCMonth() / 3) + 1}`; };
+const cityPack = (c: string) => Object.values(PACKS).find((p: any) => p.cities.includes(c)) as any;
+const amt = (n: number, city: string) => {
+  const p = cityPack(city);
+  return p ? pmoney(p, n) : inr(n);
+};
+const inr = (n: number) => {
+  const a = Math.abs(n);
+  if (a >= 1e7) return `₹${(n / 1e7).toFixed(a >= 1e9 ? 0 : 1)}Cr`;
+  if (a >= 1e5) return `₹${(n / 1e5).toFixed(1)}L`;
+  return `₹${Math.round(n).toLocaleString('en-IN')}`;
+};
 
-/** The best exits of the last 90 days: founders who sold or listed, and what they took home. */
 export default async function Leaderboard() {
-  const rows = await board().catch(() => []);
+  const sb = await userClient();
+  const { data } = await sb
+    .from('scores')
+    .select('display_name,company,sector,city,ending,worth,peak_arr')
+    .order('worth', { ascending: false })
+    .order('peak_arr', { ascending: false })
+    .limit(50);
+  const rows = data || [];
+  const sid = season();
+  const { data: cos } = await sb.from('company_ranks').select('display_name,company,country,city,sector,value,listed,generation').eq('season', sid).order('value', { ascending: false }).limit(25);
+  const live = cos || [];
   return (
     <>
       <SiteHeader />
       <main className="site">
-        <div className="legal">
-          <h1>Best exits</h1>
-          <p className="muted">Founders who sold their company or listed it in the last 90 days, by what they took home.</p>
-          {rows.length === 0 ? <p>Nobody has sold or listed yet. It could be you.</p> : (
-            <div className="scroll">
-              <table className="pl">
-                <thead><tr><th>#</th><th>Founder</th><th>Company</th><th>Exit</th><th className="num">Took home</th></tr></thead>
-                <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={i}><td>{i + 1}</td><td>{r.name}</td><td>{r.company}</td><td>{r.ending === 'ipo' ? 'Listed' : 'Sold'} after {r.months} months</td><td className="num">{cr(r.payout)}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <div className="row"><Link className="btn" href="/play">Start your company</Link></div>
+      <h1>Hall of fame</h1>
+      <p className="muted">Ranked by the value of the founder&apos;s stake at the end, then by peak ARR.</p>
+      {rows.length === 0 ? (
+        <p>No finished companies yet. Yours could be the first.</p>
+      ) : (
+        <div className="scroll">
+          <table className="hof">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Founder</th>
+                <th>Company</th>
+                <th>Result</th>
+                <th className="num">Stake value</th>
+                <th className="num">Peak ARR</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <td>{i + 1}</td>
+                  <td>{r.display_name}</td>
+                  <td>
+                    {r.company}
+                    <br />
+                    <span className="muted">{r.city}</span>
+                  </td>
+                  <td>{ENDN[r.ending] || r.ending}</td>
+                  <td className="num">{amt(r.worth, r.city)}</td>
+                  <td className="num">{amt(r.peak_arr, r.city)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </main>
+      )}
+      <h2 style={{ marginTop: 28 }}>Most valuable companies this season</h2>
+      <p className="muted">Companies still being played, ranked by total value: the company, its foreign companies and its group. Season {sid.replace('-', ' ')} resets every three months.</p>
+      {live.length === 0 ? (
+        <p>No companies ranked this season yet.</p>
+      ) : (
+        <div className="scroll">
+          <table className="hof">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Company</th>
+                <th>Run by</th>
+                <th className="num">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {live.map((r: any, i: number) => (
+                <tr key={i}>
+                  <td>{i + 1}</td>
+                  <td>
+                    {FLAGS[r.country] || ''} {r.company}
+                    <br />
+                    <span className="muted">
+                      {r.city}
+                      {r.listed ? ' · listed' : ''}
+                    </span>
+                  </td>
+                  <td>
+                    {r.display_name}
+                    {r.generation > 1 ? <span className="muted"> · generation {r.generation}</span> : null}
+                  </td>
+                  <td className="num">{byCountry(r.value, r.country)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p style={{ marginTop: 20 }}>
+        <Link className="btn" href="/play">
+          Play
+        </Link>
+      </p>
+    </main>
       <SiteFooter />
-    </>
+      </>
   );
 }

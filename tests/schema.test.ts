@@ -18,7 +18,7 @@ function allowed(table: string, column: string): Set<string> {
 }
 
 test('every daily counter the code uses is allowed by the database', () => {
-  const live = readFileSync('lib/game2/liveops.ts', 'utf8');
+  const live = readFileSync('lib/game/liveops.ts', 'utf8');
   const kinds = [...live.match(/export type AdKind = ([^;]+);/)![1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   const used = new Set<string>(kinds.map((k) => 'ad_' + k));
   for (const m of live.matchAll(/bump\(userId, '([a-z_]+)'(?!\s*\+)/g)) used.add(m[1]);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { weekOf, msToWeekEnd, makeCode, cleanCode, standings, CODE_CHARS, type MemberRow } from '../lib/game2/league-rank.ts';
+import { weekOf, msToWeekEnd, makeCode, cleanCode, standings, CODE_CHARS, type MemberRow } from '../lib/game/league-rank.ts';
 
 test('weeks start on Monday (UTC)', () => {
   assert.equal(weekOf(new Date('2026-11-30T00:00:00Z')), '2026-11-30'); // Monday
@@ -62,7 +62,7 @@ test('database numbers as strings are handled (bigint columns)', () => {
 });
 
 test('league seasons are four weeks, start on a Monday, and rank by growth since the season began', async () => {
-  const { seasonStartOf, msToSeasonEnd, standings } = await import('../lib/game2/league-rank.ts');
+  const { seasonStartOf, msToSeasonEnd, standings } = await import('../lib/game/league-rank.ts');
   const d = new Date(Date.UTC(2026, 11, 2, 12));
   const st = seasonStartOf(d);
   assert.equal(new Date(st + 'T00:00:00Z').getUTCDay(), 1, 'Monday');

@@ -7,6 +7,7 @@ export default function SiteFooter() {
     <footer className="foot site-foot">
       <nav aria-label="About Runway">
         <Link href="/about">About</Link>
+        <Link href="/pricing">Pricing</Link>
         <Link href="/contact">Contact</Link>
         <Link href="/terms">Terms</Link>
         <Link href="/privacy">Privacy</Link>
