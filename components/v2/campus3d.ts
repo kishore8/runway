@@ -4,23 +4,23 @@
 import * as THREE from 'three';
 import type { CampusModel } from './campus-model';
 
-const C = { ground: 0xc9d3c4, road: 0x9aa3a0, ink: 0x16213b, win: 0x33415f, lit: 0xffd277, home: 0xf4efe3, roof: 0xb3352b, rival: 0x8a94a6, rack: 0x3c4a66, hot: 0xd9443a, person: 0x4a556b, sky: 0xdfe9f2, gold: 0xe2950f };
+const C = { ground: 0x8c7bc0, road: 0x5e4b8f, ink: 0x16213b, win: 0x33415f, lit: 0xffd277, home: 0xf4efe3, roof: 0xb3352b, rival: 0x8a94a6, rack: 0x3c4a66, hot: 0xd9443a, person: 0x4a556b, sky: 0xdfe9f2, gold: 0xe2950f };
 
 export function mountCampus(el: HTMLElement, first: CampusModel) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+  renderer.setClearColor(0x000000, 0); // the card's dusk gradient shows through
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   el.appendChild(renderer.domElement);
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(C.sky);
-  scene.fog = new THREE.Fog(C.sky, 40, 90);
+  scene.fog = new THREE.Fog(0xb99ae6, 45, 95);
   const camera = new THREE.PerspectiveCamera(32, 2, 0.1, 200);
   camera.position.set(26, 20, 30);
   camera.lookAt(0, 3, 0);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa79a, 1.6));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+  scene.add(new THREE.HemisphereLight(0xffe6c7, 0x5e4b8f, 1.7));
+  const sun = new THREE.DirectionalLight(0xffc98a, 1.6);
   sun.position.set(12, 24, 10);
   scene.add(sun);
 
@@ -106,8 +106,8 @@ export function mountCampus(el: HTMLElement, first: CampusModel) {
     const t = (now - t0) / 1000;
     // a slow drift around the campus
     const a = 0.75 + Math.sin(t * 0.05) * 0.18;
-    camera.position.set(Math.cos(a) * 40, 20, Math.sin(a) * 40);
-    camera.lookAt(0, 3, 0);
+    camera.position.set(Math.cos(a) * 30, 15, Math.sin(a) * 30);
+    camera.lookAt(1, 2.5, 0);
     for (const p of people) {
       p.t = (p.t + p.speed / 30) % 1;
       // from the road to your door
