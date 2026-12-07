@@ -817,7 +817,7 @@ function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;con
  if(S.users>=cap()*.9)return['Next: almost full. Build or upgrade a '+bname('farm'),'build'];
  {const ad=(E.adviceInfo&&E.adviceInfo())||[];if(ad.length){ADV=ad;return['Next: '+ad[0].t+' ('+ad[0].who.replace(/^Your /,'your ')+')','adv:0']}}
  if(ready)return['Coins collect themselves, or tap them now','collectAll'];
- if(S.clock>=S.cd&&cityOpts().length)return['Next: you can open in a second city. Tap to choose one','cityMenu'];
+ if(S.clock>=S.cd&&cityOpts().length){const n=(S.cities||[]).length;return[`Next: you can open in ${n<=1?'a second':n===2?'a third':n===3?'a fourth':'another'} city. Tap to choose one`,'cityMenu']}
  return['Next: upgrade your HQ to unlock more buildings and desks','hqup']}
 function cityBadge(){const c=vcity(),th=CTHF(c);return `<div class="cbadge" style="--cacc:${th.acc}"><b>${th.em} ${esc(c)}</b><span>${esc(th.motto)}</span></div>`}
 function hudHTML(){const ph=S.phase;
