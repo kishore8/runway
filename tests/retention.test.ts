@@ -74,6 +74,25 @@ test('when the months run out, a real-time decision arrives; if nobody answers, 
   assert.ok(done.res && /did not reply in time/.test(done.res), 'the default happened');
 });
 
+test('answering a real-time decision: the reply comes later, before their deadline', () => {
+  let s: any = E.newGame({ name: 'T', co: 'T', city: 'Bengaluru', sector: 'saas', year: 2026, seed: 5, now: T0, demo: true } as any).state;
+  for (let k = 0; k < 6 && s.pending; k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, T0).state;
+  s.cash = 5e8; s.mi = 10; s.miU = 10; s.clock = 0;
+  s.al = { b: 1, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
+  let t = T0;
+  for (let i = 0; i < 12; i++) { t += 30_000; s = E.advance(s, t).state; s = clear(s, t); }
+  const m = (s.inbox || []).find((x: any) => x.rt && !x.res);
+  assert.ok(m, 'a live decision');
+  s = E.act(s, { type: 'msg', id: m.id, i: 0 }, t + 1000).state;
+  let x = s.inbox.find((y: any) => y.id === m.id);
+  assert.equal(x.ans, 0, 'your answer is sent');
+  assert.ok(!x.res && x.wait > t + 25 * 6e4 && x.wait <= m.rt, 'no reply yet; it comes within their deadline');
+  assert.ok(E.act(s, { type: 'msg', id: m.id, i: 1 }, t + 2000).error, 'you cannot change your answer');
+  s = E.advance(s, x.wait + 1000).state;
+  x = s.inbox.find((y: any) => y.id === m.id);
+  assert.ok(x.res && !/did not reply in time/.test(x.res), 'their reply arrives');
+});
+
 test('founder DNA reads how you played, and a pledge carries into the next company and can be broken', () => {
   let s: any = E.newGame({ name: 'D', co: 'D', city: 'Bengaluru', sector: 'saas', year: 2026, seed: 8, now: T0, demo: true, pledge: 'equity' } as any).state;
   assert.equal(s.pledge.k, 'equity', 'the pledge starts with the company');

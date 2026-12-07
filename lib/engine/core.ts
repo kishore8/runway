@@ -561,7 +561,9 @@ export function brandInfo(state?:any){const s=state||S;return{...brandOf(s),colo
 export function milestoneInfo(){if(!S||(S.phase!=='garage'&&S.phase!=='hq'))return null;const g=GOALS[S.goal];if(!g)return null;let at=goalAt(g),cur=mrr();
  if(S.phase==='garage'){const u=GOALS[0].at;return{n:'Campus',d:'Reach the revenue that moves you into a campus.',pct:Math.max(0,Math.min(100,Math.round(100*cur/Math.max(1,u)))),left:Math.max(0,u-cur)}}
  return{n:g.n,d:`Monthly revenue needed for the ${g.n}${g.hq?`, with HQ level ${g.hq}`:''}.`,pct:Math.max(0,Math.min(100,Math.round(100*cur/Math.max(1,at)))),left:Math.max(0,at-cur)}}
-function liveStep(now){(S.inbox||[]).forEach(m=>{if(m.rt&&m.c&&!m.res&&now>=m.rt)msgResolve(m,m.def!=null?m.def:m.c.length-1,true)})}
+function liveStep(now){(S.inbox||[]).forEach(m=>{if(!m.rt||!m.c||m.res)return;
+ /* you answered: the other side replies a little later, as in real life */if(m.ans!=null){if(now>=m.wait){msgResolve(m,m.ans,false);m.unread=1;log(`${m.from||'They'} replied: ${m.title}`)}return}
+ if(now>=m.rt)msgResolve(m,m.def!=null?m.def:m.c.length-1,true)})}
 /* When the months run out, the brain sets up next month: something real is coming (a strength paying off or a
    pressure about to bite), so the player has a reason to come back, and it does happen when they do. */
 const HOOK_T={money:'money gets tight: a supplier or a payment may not wait',support:'unhappy customers are close to boiling over',outage:'your servers are near their limit',security:'your security gaps are a target',reg:'an official notice is likely',rival:'your rival is getting ready to move',people:'someone on the team is close to quitting',media:'the press is starting to notice you'};
@@ -2405,7 +2407,8 @@ const ACTIONS={
  launch:a=>{const r=launchStart(S,KAPI(),String(a.id||''));if(r==='cash')toast('Not enough cash to build that yet');else if(r==='busy')toast('Your team is already building something');return r},
  bootstrap:a=>bootstrap(),
  desk:a=>deskDo(String(a.id||""),int(a.i,0,3)??0,ACT_NOW),
- msg:a=>{const m=(S.inbox||[]).find(x=>x.id===a.id);if(m&&m.c&&m.late)return toast('Too late: '+m.res);if(!m||m.res||!m.c)return 'bad message';const i=int(a.i,0,m.c.length-1);if(i==null)return 'bad choice';msgResolve(m,i,false)},
+ msg:a=>{const m=(S.inbox||[]).find(x=>x.id===a.id);if(m&&m.c&&m.late)return toast('Too late: '+m.res);if(!m||m.res||!m.c||m.ans!=null)return 'bad message';const i=int(a.i,0,m.c.length-1);if(i==null)return 'bad choice';
+  /* a real-time decision: your answer goes out now, their reply comes back in 30 to 90 minutes (never after their deadline) */if(m.rt&&NOWRT&&!QUIET){const w=Math.min(m.rt,NOWRT+(30+hh('reply',m.id)%61)*6e4);if(w>NOWRT+6e4){m.ans=i;m.wait=w;return}}msgResolve(m,i,false)},
  inboxRead:()=>{(S.inbox||[]).forEach(m=>{if(!m.c)m.read=1})},
  next:()=>{if(S.phase!=='garage'||!S.out)return 'not now';if(!alOk()){toast('That is all for today. More months unlock tomorrow.');return 'wait'}if(S.gateAt&&(S.ts||0)<S.gateAt&&S.cash>=0&&S.morale>0){toast('The next month is not ready yet');return 'wait'}const r=nextMonth();if(PACE()>1&&S.phase==='garage')S.gateAt=(S.ts||0)+gateMs();return r},
  build:a=>{if(S.phase!=='hq')return 'not now';const i=int(a.i,0,PLOT*S.cities.length-1);if(i==null||S.b.some(b=>b.i===i)||!B[a.t]||a.t==='hq')return 'bad plot';if(blockKind(i)){toast(blockKind(i)==='w'?'That is water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return 'blocked'}if(!plotOpen(i)){toast('Buy this land first');return 'locked'}M={k:'build',i};const nb=S.b.length,r=build(a.t);if(S.b.length>nb)cameo('build');if(M&&M.k==='build')M=null;return r},
