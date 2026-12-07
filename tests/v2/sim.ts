@@ -18,7 +18,12 @@ export function botTurn(s: GameState, style: Style): GameState {
   if (!s.registered && (style !== 'lazy' || s.mi > 6) && s.product.quality > 15) s = tryAct(s, { type: 'register' });
   if (!s.launched) s = tryAct(s, { type: 'launch' });
   if (!s.launched || !s.registered) return s;
-  const rev = G.revenue(s), rw = G.runway(s);
+  const rev = G.revenue(s), rw = G.runway(s), f = G.fundingOf(s);
+  // money: raise when runway gets short (careful earlier), take the biggest term sheet
+  if (f.offers.length) { const best = f.offers.slice().sort((a, b) => b.amount - a.amount)[0]; s = tryAct(s, { type: 'accept', id: best.id }); }
+  if (!f.ask && style !== 'lazy' && rw < (style === 'careful' ? 12 : 6)) s = tryAct(s, { type: 'raise' });
+  if (f.acq) { const pay = (f.acq.post - f.raised) * f.stake; s = tryAct(s, pay > (style === 'risky' ? 3e9 : 4e8) || (rw < 3 && pay > 0) ? { type: 'sell' } : { type: 'refuse' }); if (s.phase === 'over') return s; }
+  s = tryAct(s, { type: 'list' }); if (s.phase === 'over') return s;
   if (style === 'lazy') { if (s.market.marketing === 0) s = tryAct(s, { type: 'marketing', amount: 20_000 }); return s; }
   const aim = style === 'risky' ? 0.9 : 0.45;
   const budget = Math.max(15_000, Math.round(rev * aim));
@@ -47,9 +52,12 @@ if (process.argv[1]?.endsWith('sim.ts')) {
   for (let i = 0; i < n; i++) {
     const style = (['careful', 'lazy', 'risky'] as Style[])[i % 3], sector = SECT[i % SECT.length];
     const s = play(1000 + i, style, sector);
-    rows.push({ style, sector, end: s.end?.kind || 'running', mi: s.mi, users: s.market.users, mrr: Math.round(G.revenue(s)), cash: Math.round(s.cash), q: Math.round(s.product.quality) });
+    const F = G.fundingOf(s); rows.push({ style, sector, end: s.end?.kind || 'running', paid: (s.end?.payout || 0) > 0, round: F.round, stake: Math.round(F.stake * 100), mi: s.mi, users: s.market.users, mrr: Math.round(G.revenue(s)), cash: Math.round(s.cash), q: Math.round(s.product.quality) });
   }
   for (const r of rows) console.log(JSON.stringify(r));
   const by = (k: string) => Object.entries(rows.reduce((a: any, r) => ((a[r[k]] = (a[r[k]] || 0) + 1), a), {}));
   console.log('ends', by('end'));
+  const win = (r: any) => r.end === 'ipo' || (r.end === 'acq' && r.paid);
+  for (const st of ['careful', 'lazy', 'risky']) { const g = rows.filter((r) => r.style === st); console.log(st, (100 * g.filter(win).length / g.length).toFixed(1) + '%'); }
+  console.log('WIN', (100 * rows.filter(win).length / rows.length).toFixed(1) + '%');
 }

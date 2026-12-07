@@ -8,9 +8,10 @@ import { team } from './systems/team.ts';
 import { finance } from './systems/finance.ts';
 import { events } from './systems/events.ts';
 import { endings } from './systems/endings.ts';
+import { funding } from './systems/funding.ts';
 
 /** Month order matters: build, sell, people, books, then what happens and whether it is over. */
-export const GAME = new Registry().add(product).add(market).add(team).add(finance).add(events).add(endings);
+export const GAME = new Registry().add(product).add(market).add(team).add(finance).add(funding).add(events).add(endings);
 
 export function newGame(o: NewGame): GameState { return newState(o); }
 
@@ -30,4 +31,5 @@ export function month(s: GameState, now = 0) {
 
 export const info = (s: GameState, sys: string, name: string) => readInfo(GAME, s, 0, sys, name);
 export * from './econ.ts';
+export { fundingOf, pitchScore } from './systems/funding.ts';
 export type { GameState } from './state.ts';

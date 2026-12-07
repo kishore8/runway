@@ -4,20 +4,29 @@ import type { GameState } from '../state.ts';
 import { sectorOf, supportCover } from '../econ.ts';
 
 /** Customers paid marketing brings this month. CAC rises as you saturate the market and with a strong rival. */
+/** Product-market fit, hidden from the founder: most ideas fit their market poorly. 1 is a decent fit.
+ *  Drawn once at launch, log-normal: about a quarter of ideas fit well, a few fit superbly. */
+export function drawFit(u1: number, u2: number) {
+  const z = Math.sqrt(-2 * Math.log(Math.max(1e-9, u1))) * Math.cos(2 * Math.PI * u2);
+  return Math.exp(-0.45 + 0.6 * z);
+}
+const fitOf = (s: GameState) => s.market.fit || 1;
+
 export function paidNew(s: GameState) {
   const S = sectorOf(s), m = s.market, q = s.product.quality / 100;
-  const sat = 1 + 3 * (m.users / S.market);
+  // the cheapest customers come first; more money in a month buys pricier ones (channel saturation)
+  const sat = (1 + 3 * (m.users / S.market)) * (1 + m.marketing / (S.cac * 400)) ** 0.45 / Math.sqrt(fitOf(s));
   const growthTeam = 1 + 0.25 * Math.min(4, s.team.n.growth);
   const cac = S.cac * sat * (1.4 - q * 0.6) * (1 + m.rival) * m.cacX * (m.priceX ** 1.2) / growthTeam;
   return m.marketing / cac;
 }
 export function organicNew(s: GameState) {
   const S = sectorOf(s), m = s.market, q = s.product.quality / 100, room = Math.max(0, 1 - m.users / S.market);
-  return (m.users * S.viral * q * q * (0.7 + m.hype / 100) / (m.priceX ** 1.5) + 15 * q * (m.hype / 30)) * room * (1 - m.rival * 0.5);
+  return (m.users * S.viral * fitOf(s) * q * q * (0.7 + m.hype / 100) / (m.priceX ** 1.5) + 15 * q * (m.hype / 30)) * room * (1 - m.rival * 0.5);
 }
 export function churnRate(s: GameState) {
   const S = sectorOf(s), m = s.market, q = s.product.quality / 100, sc = supportCover(s);
-  return Math.min(0.5, S.churn * (1.5 - q * 0.8) * (1 + (1 - sc) * 0.9) * (m.priceX ** 1.3) * m.churnX + m.churnMo);
+  return Math.min(0.5, S.churn * (1.5 - q * 0.8) / fitOf(s) ** 0.8 * (1 + (1 - sc) * 0.9) * (m.priceX ** 1.3) * m.churnX + m.churnMo);
 }
 
 export const market: System = {
@@ -39,6 +48,7 @@ export const market: System = {
   },
   month(ctx) {
     const s = ctx.state as GameState, m = s.market, r = ctx.rng('market');
+    if (s.launched && !s.market.fit) s.market.fit = drawFit(r.next(), r.next());
     if (s.launched) {
       const noise = 0.85 + r.next() * 0.3;
       const gain = (paidNew(s) + organicNew(s)) * noise, lost = m.users * churnRate(s);

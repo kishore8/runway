@@ -23,8 +23,8 @@ export const product: System = {
     // the founder builds alone in the garage; engineers build faster, with diminishing returns
     const builders = (s.phase === 'garage' || s.team.n.eng === 0 ? 1 : 0) + s.team.n.eng;
     const mood = 0.6 + s.team.morale / 250;
-    p.quality += 6 * Math.sqrt(builders) * (1 - p.quality / 100) * mood;
-    if (s.launched) p.quality -= 0.8; // the market moves on; standing still is falling behind
+    p.quality += 4.5 * Math.sqrt(builders) * (1 - p.quality / 100) * mood;
+    if (s.launched) p.quality -= 0.8 + Math.log10(1 + s.market.users) * 0.3; // bigger products break in more ways // the market moves on; standing still is falling behind
     const L = load(s);
     if (s.launched && L > 1) {
       p.quality -= Math.min(10, (L - 1) * 12);

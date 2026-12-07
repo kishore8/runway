@@ -27,7 +27,7 @@ export type GameState = {
   registered: boolean;
   launched: boolean;
   product: { quality: number };
-  market: { users: number; priceX: number; marketing: number; hype: number; rival: number; cacX: number; churnX: number; churnMo: number };
+  market: { users: number; fit: number; fitKnown: boolean; priceX: number; marketing: number; hype: number; rival: number; cacX: number; churnX: number; churnMo: number };
   team: { n: Record<RoleId, number>; morale: number };
   books: Books[];
   pending: Pending | null;
@@ -48,7 +48,7 @@ export function newState(o: NewGame): GameState {
     sector: o.sector, phase: 'garage', mi: 0, start: { year: o.year ?? 2026, month: o.month ?? 0 },
     cash: savings, registered: false, launched: false,
     product: { quality: 5 },
-    market: { users: 0, priceX: 1, marketing: 0, hype: 10, rival: 0.1, cacX: 1, churnX: 1, churnMo: 0 },
+    market: { users: 0, fit: 0, fitKnown: false, priceX: 1, marketing: 0, hype: 10, rival: 0.1, cacX: 1, churnX: 1, churnMo: 0 },
     team: { n: { eng: 0, growth: 0, support: 0, ops: 0, sec: 0 }, morale: 70 },
     books: [], pending: null, nextEventAt: 3, seen: {},
     brain: { hb: {}, hbN: {}, samples: [] },

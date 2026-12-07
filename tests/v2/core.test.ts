@@ -29,7 +29,7 @@ test('a refused action leaves the state untouched', () => {
 
 test('the founder builds in the garage, savings pay the rent of life', () => {
   const s = months(start(), 4);
-  assert.ok(s.product.quality > 20);
+  assert.ok(s.product.quality > 15);
   assert.ok(s.cash < 800_000 - 3 * 40_000);
   assert.equal(s.books.length, 4);
 });
@@ -37,7 +37,7 @@ test('the founder builds in the garage, savings pay the rent of life', () => {
 test('register, launch, market: customers arrive and pay', () => {
   let s = months(start(), 4);
   s = G.act(s, { type: 'register' }).state;
-  s = months(s, 1);
+  s = months(s, 4);
   s = G.act(s, { type: 'launch' }).state;
   assert.equal(s.launched, true);
   s = G.act(s, { type: 'marketing', amount: 30_000 }).state;
