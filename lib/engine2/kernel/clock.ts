@@ -4,6 +4,8 @@
  * server, in the browser and in tests. (The first version of Runway used the same rules.)
  */
 export const ALLOWANCE = { freeMonths: 5, everyMs: 3 * 3600e3, max: 10 } as const;
+/** Waiting between months. Off while the game is being play-tested: every month can be played at once. */
+export const PACING = { on: false };
 export interface Allowance { b: number; t?: number | null; d?: number }
 
 export const istDay = (now: number) => Math.floor(((now || 0) + 19800000) / 864e5);
@@ -33,6 +35,6 @@ export function sooner(a: Allowance, ms: number, now: number): Allowance {
 }
 
 export function canPlay(a: Allowance | undefined, gameMonth: number, now: number) {
-  if (!a) return true;
+  if (!a || !PACING.on) return true;
   return gameMonth < ALLOWANCE.freeMonths || allowanceAt(a, now).left >= 1;
 }

@@ -104,7 +104,7 @@ export function Advisor({ slot }: { slot: Slot }) {
   };
   const w = WHO.find((x) => x.k === who)!;
   return (
-    <section>
+    <section className="advisor">
       <h2><Icon n="call" size={22} />Ask an advisor</h2>
       <div className="whos" role="radiogroup" aria-label="Who to ask">
         {WHO.map((x) => <button key={x.k} role="radio" aria-checked={who === x.k} className={who === x.k ? 'on' : ''} onClick={() => setWho(x.k)}><Avatar id={x.id} name={x.n} color={x.c} size={40} /><span>{x.n.split(' ')[0]}</span></button>)}

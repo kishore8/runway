@@ -4,7 +4,7 @@
 import type { System, Ctx } from '../../kernel/registry.ts';
 import type { Rng } from '../../kernel/rng.ts';
 import type { GameState } from '../state.ts';
-import { ALLOWANCE, refill, sooner, allowanceAt, type Allowance } from '../../kernel/clock.ts';
+import { ALLOWANCE, PACING, refill, sooner, allowanceAt, type Allowance } from '../../kernel/clock.ts';
 import { sectorOf, revenue } from '../econ.ts';
 import { applyFx, nudge } from './events.ts';
 import { ROLES } from '../data/roles.ts';
@@ -30,14 +30,14 @@ export const paceOf = (s: GameState): Pace => ((s as any).pace ||= { al: { b: 0,
 
 /** Can the next month be played now, and if not, when? */
 export function monthsInfo(s: GameState, now: number) {
-  const p = paceOf(s), free = s.mi < ALLOWANCE.freeMonths, a = allowanceAt(p.al, now);
+  const p = paceOf(s), free = !PACING.on || s.mi < ALLOWANCE.freeMonths, a = allowanceAt(p.al, now);
   return { free, left: free ? 99 : a.left, ok: free || a.left >= 1, inMs: free ? 0 : a.inMs, max: ALLOWANCE.max };
 }
 /** Spend one month of the allowance (the API calls this when a month is played). */
 export function useMonth(s: GameState, now: number) {
   const p = paceOf(s);
   p.al = refill(p.al, now);
-  if (s.mi >= ALLOWANCE.freeMonths) p.al = { ...p.al, b: Math.max(0, p.al.b - 1) };
+  if (PACING.on && s.mi >= ALLOWANCE.freeMonths) p.al = { ...p.al, b: Math.max(0, p.al.b - 1) };
 }
 
 // ---------- generators: each activity is built from the company's real situation ----------

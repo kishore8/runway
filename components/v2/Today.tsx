@@ -20,12 +20,19 @@ export function Today({ ctl }: { ctl: Ctl }) {
   return (
     <>
       <TeamBar ctl={ctl} />
-      <Coach ctl={ctl} />
-      <Month ctl={ctl} />
-      <Wait ctl={ctl} />
-      <Reads ctl={ctl} />
-      <Futures ctl={ctl} />
-      <Advisor slot={ctl.slot} />
+      <div className="today">
+        <div className="col">
+          <Coach ctl={ctl} />
+          <Grow ctl={ctl} />
+          <Reads ctl={ctl} />
+          <Futures ctl={ctl} />
+        </div>
+        <div className="col">
+          <Month ctl={ctl} />
+          <Wait ctl={ctl} />
+          <Advisor slot={ctl.slot} />
+        </div>
+      </div>
     </>
   );
 }
@@ -140,7 +147,35 @@ function Month({ ctl }: { ctl: Ctl }) {
         <button className="next wait" disabled><Ring left={Math.max(0, m.inMs - (ctl.now - ctl.at))} />Next month in {waitText(m.inMs - (ctl.now - ctl.at))}</button>
       )}
       {!m.free && <p className="fine">{m.left >= 1 ? `${Math.floor(m.left)} month${m.left >= 2 ? 's' : ''} ready. ` : ''}A new month every three hours, up to {m.max} saved.</p>}
-      {m.free && <p className="fine">Your first five months are free to play straight away.</p>}
+      {m.free && s.mi < 5 && <p className="fine">Play as many months as you like. Each one, the company moves on.</p>}
+    </section>
+  );
+}
+
+// The four ways to grow, each with where you stand now and a jump to the screen that changes it.
+function Grow({ ctl }: { ctl: Ctl }) {
+  const { v } = ctl, s = v.state, f = v.funding;
+  if (!s.launched) return null;
+  const rows: { n: string; t: string; now: string; how: string; go: 'company' | 'team' | 'money' }[] = [
+    { n: 'revenue', t: 'Get customers', now: s.market.marketing > 0 ? `${money(s.market.marketing)} a month on marketing` : 'No marketing yet', how: 'Set a marketing budget', go: 'company' },
+    { n: 'team', t: 'Hire people', now: `${v.numbers.headcount} on the team`, how: 'Engineers build, growth sells, support keeps customers', go: 'team' },
+    { n: 'product', t: 'Improve the product', now: `Quality ${v.product.quality}`, how: 'A better product keeps customers longer', go: 'company' },
+    { n: 'rocket', t: 'Raise money', now: f.raising ? `Pitching for ${f.raising.round}` : f.next ? (f.next.floor > 0 ? `${f.next.name} investors want about ${money(f.next.floor)} a year in revenue` : `${f.next.name} investors back companies this early`) : 'No rounds left', how: 'More cash, more time', go: 'money' },
+  ];
+  return (
+    <section className="grow">
+      <h2><Icon n="up" size={22} />Grow {s.founder.co}</h2>
+      <ul>
+        {rows.map((r) => (
+          <li key={r.t}>
+            <button onClick={() => ctl.go(r.go)}>
+              <i><Icon n={r.n} size={20} /></i>
+              <span><b>{r.t}</b><small>{r.now}</small></span>
+              <em>{r.how}</em>
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

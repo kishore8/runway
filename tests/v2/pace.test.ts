@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../../lib/engine2/game/api.ts';
 import { sprintBest, candValue } from '../../lib/engine2/game/systems/pace.ts';
+import { PACING } from '../../lib/engine2/kernel/clock.ts';
+
+PACING.on = true; // these tests check the waiting rules, which are switched off while play-testing
 
 const T0 = Date.UTC(2026, 11, 7, 6, 0, 0);
 const H = 3600e3;
