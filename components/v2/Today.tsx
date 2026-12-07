@@ -4,6 +4,8 @@ import { Icon, Avatar } from './icons';
 import { Scene as StoryArt, moodOf } from './art';
 import { TeamBar, Advisor } from './Extras';
 import { AdButton } from './Ads';
+import { Campus } from './Campus';
+import type { TownSpot } from './campus-model';
 
 const ACT_NAMES: Record<string, [string, string]> = {
   neg: ['Negotiate', 'A vendor, a candidate or a customer wants a number.'],
@@ -20,6 +22,7 @@ export function Today({ ctl }: { ctl: Ctl }) {
   return (
     <>
       <TeamBar ctl={ctl} />
+      <Campus v={ctl.v} onTap={(t) => openSpot(ctl, t)} />
       <div className="today">
         <div className="col">
           <Coach ctl={ctl} />
@@ -150,6 +153,17 @@ function Month({ ctl }: { ctl: Ctl }) {
       {m.free && s.mi < 5 && <p className="fine">Play as many months as you like. Each one, the company moves on.</p>}
     </section>
   );
+}
+
+// Tapping a building in the town opens the screen that runs it, scrolled to the right part.
+const SPOT_GO: Record<TownSpot, ['company' | 'team' | 'money', string] | null> = {
+  office: ['team', ''], ads: ['company', 'sec-marketing'], servers: ['company', 'sec-product'], bank: ['money', ''], rival: null,
+};
+export function openSpot(ctl: Ctl, t: TownSpot) {
+  const g = SPOT_GO[t];
+  if (!g) return;
+  ctl.go(g[0]);
+  if (g[1]) setTimeout(() => document.getElementById(g[1])?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 320);
 }
 
 // The four ways to grow, each with where you stand now and a jump to the screen that changes it.

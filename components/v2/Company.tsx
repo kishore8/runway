@@ -2,7 +2,6 @@ import { useState } from 'react';
 import type { Ctl } from './Game';
 import { Icon } from './icons';
 import { money, pct } from './format';
-import { Campus } from './Campus';
 
 export function Company({ ctl }: { ctl: Ctl }) {
   const { v } = ctl, s = v.state, n = v.numbers;
@@ -10,8 +9,7 @@ export function Company({ ctl }: { ctl: Ctl }) {
   const [px, setPx] = useState(s.market.priceX);
   return (
     <>
-      <Campus v={v} />
-      <section>
+      <section id="sec-product">
         <h2><Icon n="product" size={22} />Product</h2>
         <Meter label="How good it is" value={v.product.quality} max={100} mark={v.product.mvp} markLabel="Good enough to launch" />
         {!s.launched && v.product.quality >= v.product.mvp && s.registered && <button className="primary" disabled={ctl.busy} onClick={() => ctl.act({ type: 'launch' })}>Launch</button>}
@@ -35,7 +33,7 @@ export function Company({ ctl }: { ctl: Ctl }) {
         </section>
       )}
       {s.launched && (
-        <section>
+        <section id="sec-marketing">
           <h2><Icon n="revenue" size={22} />Marketing</h2>
           <p className="body">Spending {money(s.market.marketing)} a month. Buzz: {Math.round(s.market.hype)} of 100.</p>
           <form className="inline" onSubmit={(e) => { e.preventDefault(); ctl.act({ type: 'marketing', amount: Math.max(0, Math.round(Number(budget) || 0)) }); }}>

@@ -238,7 +238,7 @@
 
 /* ---------- campus ---------- */
 .rw2 .campus { background: linear-gradient(180deg, #ffcf9e 0%, #f7a8a0 45%, #b99ae6 100%); border-radius: var(--r3); overflow: hidden; box-shadow: var(--lift); }
-.rw2 .campus svg, .rw2 .c3d { display: block; width: 100%; aspect-ratio: 36 / 17; }
+.rw2 .campus .stage > svg, .rw2 .c3d { display: block; width: 100%; aspect-ratio: 36 / 17; }
 .rw2 .c3d[hidden] { display: none; }
 .rw2 .campus figcaption { padding: 12px 16px; font-size: var(--t-1); font-weight: 600; color: var(--ink2); background: var(--card); }
 .rw2 .c-ground { fill: #5e4b8f; } .rw2 .c-floor { fill: #2a2160; } .rw2 .c-win { fill: #3d3480; } .rw2 .c-win.on { fill: #ffd277; }
@@ -375,3 +375,24 @@
 .rw2 .grow b { font: 800 var(--t1) var(--f-display); }
 .rw2 .grow small { font-size: var(--t-1); color: var(--ink2); font-weight: 600; }
 .rw2 .grow em { grid-area: h; font-style: normal; font-size: var(--t-1); color: var(--ink2); }
+
+/* ---------- the town: the home screen's main control ---------- */
+.rw2 .campus .stage { position: relative; }
+.rw2 .town .stage { aspect-ratio: 36 / 21; }
+.rw2 .town .c3d, .rw2 .town .stage > svg { width: 100%; height: 100%; aspect-ratio: auto; }
+.rw2 .town .tag { position: absolute; z-index: 2; transform: translate(-50%, -100%); display: inline-flex; align-items: center; gap: 5px; min-height: 0; padding: 5px 10px 5px 8px; border-radius: 999px; font: 800 12px/1 var(--f-display); white-space: nowrap; color: var(--ink); background: rgba(255, 255, 255, 0.94); box-shadow: 0 3px 0 rgba(29, 23, 69, 0.25), 0 6px 14px rgba(29, 23, 69, 0.2); transition: transform 0.12s; pointer-events: auto; }
+.rw2 .town button.tag:hover { transform: translate(-50%, -100%) scale(1.06); }
+.rw2 .town button.tag:active { transform: translate(-50%, -100%) scale(0.95); }
+.rw2 .town button.tag:focus-visible { outline: 3px solid #ffb52e; outline-offset: 2px; }
+.rw2 .town .tag::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
+.rw2 .town .tag.rival { color: #fff; background: #d93d33; font-weight: 700; }
+.rw2 .town .tag.alert { background: #ffd04a; animation: rw-nudge 1.6s ease-in-out infinite; }
+@keyframes rw-nudge { 0%, 100% { margin-top: 0; } 50% { margin-top: -4px; } }
+.rw2 .town .gain { position: absolute; left: 24%; top: 18%; z-index: 3; font: 800 var(--t2) var(--f-display); color: #fff6c9; text-shadow: 0 2px 0 #b97a00, 0 4px 12px rgba(0, 0, 0, 0.35); pointer-events: none; animation: rw-gain 1.8s ease-out both; }
+@keyframes rw-gain { 0% { opacity: 0; transform: translateY(14px) scale(0.8); } 15% { opacity: 1; transform: translateY(0) scale(1.08); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-36px) scale(1); } }
+.rw2 .campus .hint { color: var(--ink3); font-weight: 600; }
+@media (min-width: 960px) {
+  .rw2 .page > .campus { grid-column: 1 / -1; }
+  .rw2 .town .stage { aspect-ratio: 36 / 13; }
+  .rw2 .town .tag { font-size: 13px; padding: 6px 12px 6px 10px; }
+}
