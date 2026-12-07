@@ -25,4 +25,4 @@ export type ClimateId = keyof typeof CLIMATES;
 /** IPO: Indian mainboard listing needs scale and a record of profit. */
 export const IPO = { arr: 3_000_000_000, profitMonths: 6, mult: 9 };
 /** Acquirers start calling once you matter: */
-export const ACQ = { arr: 20_000_000, mult: [2.5, 7] as [number, number] };
+export const ACQ = { arr: 12_000_000, mult: [2.5, 7] as [number, number] };

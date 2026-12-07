@@ -9,8 +9,8 @@ can replace it, then it is deleted.
 | Kept | How |
 |---|---|
 | Next.js + Supabase stack, login, hosting | Unchanged |
-| Story text and events | Ported as data files, rewritten where weak |
-| 3D campus | Rebuilt as a small, separate view module |
+| Story and events | Written new, as plain data (no code inside content): a fresh cast with memory, story arcs that branch on what you chose months ago, and every event checked for a real founder lesson. The old text is only a reference. |
+| 3D campus | Designed and built new: a living campus that shows the company's real state (team at desks, servers glowing under load, rival towers across the street), smooth on phones, with a 2D fallback. |
 | Brain v2 (`lib/engine2/brain`) | Already fresh code; the new engine uses it directly |
 | Kernel (`lib/engine2/kernel`) | Seeded streams, registry, bus, clock |
 

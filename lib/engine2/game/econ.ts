@@ -9,8 +9,8 @@ export const price = (s: GameState) => Math.round(sectorOf(s).price * s.market.p
 export const revenue = (s: GameState) => (s.launched ? s.market.users * price(s) : 0);
 /** Gross margin after operations staff: each ops person trims serving costs, with diminishing returns. */
 export const grossMargin = (s: GameState) => { const g = sectorOf(s).gm; return Math.min(0.92, g + (1 - g) * 0.25 * (1 - Math.exp(-s.team.n.ops / 3))); };
-export const payroll = (s: GameState) => ROLE_IDS.reduce((a, r) => a + s.team.n[r] * ROLES[r].pay, 0) + (s.registered ? FOUNDER_LIVING : 0);
-export const rent = (s: GameState) => { const h = headcount(s) + 1; return h > 3 ? h * SEAT_RENT : 0; };
+export const payroll = (s: GameState) => ROLE_IDS.reduce((a, r) => a + s.team.n[r] * ROLES[r].pay, 0) + (s.registered ? FOUNDER_LIVING * (s.cofounder ? 2 : 1) : 0);
+export const rent = (s: GameState) => { const h = headcount(s) + 1 + (s.cofounder ? 1 : 0); return h > 3 ? h * SEAT_RENT : 0; };
 /** Monthly costs before tax. In the garage the founder's living costs come out of savings. */
 export const costs = (s: GameState) => revenue(s) * (1 - grossMargin(s)) + payroll(s) + rent(s) + s.market.marketing + (s.registered ? 0 : FOUNDER_LIVING);
 export const net = (s: GameState) => revenue(s) - costs(s);
