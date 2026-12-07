@@ -1081,6 +1081,12 @@ function shareImgHTML(){const X=SHARE;if(!X)return '<p>Nothing to share.</p>';le
  return `<h2>${esc(X.head)}</h2><img class="share-img" src="${X.url}" alt="${esc(X.title)}"><p class="muted">Long-press the picture to save it, or:</p><div class="row">${can||navigator.share?`<button class="btn" data-act="shareImgGo">Share</button>`:''}<a class="btn alt" href="${X.url}" download="${esc(X.file.name)}">Save image</a><button class="btn alt" data-act="close">Close</button></div>`}
 async function shareImgGo(){const X=SHARE;if(!X)return;try{if(navigator.canShare&&navigator.canShare({files:[X.file]})){await navigator.share({files:[X.file],title:X.title,text:X.text});return}if(navigator.share){await navigator.share({title:X.title,text:X.text});return}}catch(e){if(e&&e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(X.text);toast('Link copied. Save the picture and send both.')}catch(e){toast('Long-press the picture to save it.')}}
+/* The line under a shared card: the founder's story, which differs for a team, a season run and a second (or tenth) company. */
+function shareLine(){const nm=S.name||'Founder',who=SLOT==='team'?`${nm.split(' ')[0]} and co-founders`:nm,runs=(ME&&ME.founder&&ME.founder.runs)||0;
+ if(SLOT==='season')return `${who} built this in this season's run. Can you beat it?`;
+ if(runs>=1||S.origin==='serial'){const n=Math.max(2,runs+1),ord=['','first','second','third','fourth','fifth'][n]||`#${n}`;return `${who}${who.endsWith('s')?"'":"'s"} ${ord.startsWith('#')?'company '+ord:ord+' company'}. Can you?`}
+ const from=({laidoff:'a pink slip',quit:'a resignation letter',student:'a hostel room',heir:'outside the family business',returnee:CTY==='in'?'a flight home':'a one-way ticket'})[S.origin||'laidoff']||'nothing';
+ return `${who} built this from ${from}. Can you?`}
 async function frontPage(){try{const w=1080,h=1350,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d'),d=E.founderDNA(),b=E.brandInfo(S),co=S.co||'My startup';
  const wrap=(t,x,y,mw,lh,max=3)=>{const ws=String(t).split(' ');let l='',n=0;for(const wd of ws){const tt=l?l+' '+wd:wd;if(g.measureText(tt).width>mw&&l){g.fillText(l,x,y+n*lh);n++;l=wd;if(n>=max)return n}else l=tt}if(l){g.fillText(l,x,y+n*lh);n++}return n};
  g.fillStyle='#f4efe4';g.fillRect(0,0,w,h);g.fillStyle='#1b1b1b';g.font="bold 86px Georgia,'Times New Roman',serif";g.textAlign='center';g.fillText('The Runway Times',w/2,120);
@@ -1105,7 +1111,7 @@ async function shareCard(){try{const w=1080,h=1350,cv=document.createElement('ca
  const rows=[['Customers',fmt(S.users)],['Annual revenue',money(arr())],['Team',String(S.team||0)],['Valuation',S.val?money(S.val):'Not raised yet'],['Cities',String((S.cities||[]).length||1)],['Founded',dstr(0)]];
  rows.forEach((r,i)=>{const x=70+(i%2)*470,y=500+Math.floor(i/2)*190;g.fillStyle='rgba(255,255,255,.07)';g.beginPath();g.roundRect(x,y,430,150,22);g.fill();g.fillStyle='#9fb3c8';g.font='28px system-ui,sans-serif';g.fillText(r[0],x+28,y+50);g.fillStyle='#fff';g.font="56px 'Barlow Condensed',Impact,sans-serif";g.fillText(r[1],x+28,y+116)});
  
- g.fillStyle='#9fb3c8';g.font='28px system-ui,sans-serif';g.fillText(`${S.name||'Founder'} built this from ${({laidoff:'a pink slip',quit:'a resignation letter',student:'a hostel room',heir:'outside the family business',returnee:CTY==='in'?'a flight home':'a one-way ticket',serial:'a second chance'})[S.origin||'laidoff']||'nothing'}. Can you?`,70,1200);g.fillText(location.origin.replace(/^https?:\/\//,''),70,1260);
+ g.fillStyle='#9fb3c8';g.font='28px system-ui,sans-serif';g.fillText(shareLine(),70,1200);g.fillText(location.origin.replace(/^https?:\/\//,''),70,1260);
  /* every card invites: to the player's league when they have one, otherwise to the game */const lg=(LGS&&LGS.leagues||[])[0],inv=lg?`${location.origin}/join/${lg.code}`:location.origin,hostTxt=inv.replace(/^https?:\/\//,'');
  g.fillStyle=acc;g.fillRect(0,h-120,w,120);g.fillStyle='#0b1424';g.font="bold 40px system-ui,sans-serif";g.fillText(lg?'Race me in my league:':'Play free:',70,h-48);g.font="40px system-ui,sans-serif";g.fillText(hostTxt,lg?520:290,h-48);
  const blob=await new Promise(r=>cv.toBlob(r,'image/png')),f=new File([blob],'my-runway-company.png',{type:'image/png'});
