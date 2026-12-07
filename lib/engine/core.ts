@@ -534,7 +534,7 @@ function caseRun(answers,now){const d=alDay(now),c=caseOfDay(d),f=S.fc||(S.fc={}
  if(f.d===d)return 'You have done today\'s case. A new one comes tomorrow.';
  const ans=c.qs.map((q,i)=>Math.max(0,Math.min(2,Math.floor(+(answers||[])[i])||0))),score=ans.filter((a,i)=>a===c.qs[i].c).length;
  const wk=Math.floor((d+3)/7);f.streak=f.d===d-1?(f.streak||0)+1:f.d===d-2&&f.frz!==wk?((f.frz=wk),(f.streak||0)+1):1;f.d=d;f.s=score;f.ans=ans;
- const pass=score>=2;if(pass){if(S.al){alRefill(now);S.al.b+=1}else S.hype=clamp(S.hype+3)}
+ const pass=score>=2;hbNudge('craft',score/3,.15);if(pass){if(S.al){alRefill(now);S.al.b+=1}else S.hype=clamp(S.hype+3)}
  log(`Founder case: ${c.title}. ${score} of 3 right.${pass?(S.al?' A bonus month unlocked.':' Buzz +3.'):' Read the answers and try again tomorrow.'}`,pass?'good':'');
  emit({t:'case',score,pass,streak:f.streak,correct:c.qs.map(q=>q.c),why:c.qs.map(q=>q.why)})}
 /** Bonus months for doing something useful between months (the daily founder case). They may go past the bank's limit. */
@@ -579,7 +579,7 @@ function djRun(a,now){if(!S.clim||!S.al||(S.phase!=='garage'&&S.phase!=='hq'))re
  else if(j.k==='customer'){if(tier==='great'){ap({morale:2,hype:2,usersPct:.5},'Customer call');r='They stay, and tell two friends about how you handled it.'}else if(tier==='ok'){ap({hype:1},'Customer call');r='They stay, for now.'}else{ap({hype:-1},'Customer call');r='They leave, and say why in a review.'}}
  else if(j.k==='interview'){if(tier==='great'){S.hireDisc=.3;ap({morale:1},'Interview');r='A strong candidate is ready to join: your next hire costs 30% less.'}else if(tier==='ok'){S.hireDisc=Math.max(S.hireDisc||0,.15);r='A decent candidate: your next hire costs 15% less.'}else r='You passed on them, and you are not sure it was right.'}
  else{if(tier==='great'){S.warm=Math.min(2,(S.warm||0)+1);S.boardConf=clamp((S.boardConf||0)+2,-30,30);r='They offer to introduce you to two partners: +4 confidence in your next pitch.'}else if(tier==='ok'){S.boardConf=clamp((S.boardConf||0)+1,-30,30);r='A friendly chat. They will remember you.'}else r='Polite, but they will not remember you.'}
- S.dj.done[j.id]={s:sc,ans,r};
+ S.dj.done[j.id]={s:sc,ans,r};hbNudge('craft',sc/4,.2);
  /* the work brings the next month closer */let sooner=false;if(S.al&&S.al.b<AL.max){alRefill(now);if(S.al.b<AL.max){S.al.t=(S.al.t==null?now:S.al.t)-DJ_SOON;sooner=true;alRefill(now)}}
  log(`${DAYJOB_KINDS[j.k].n}: ${j.title}. ${r}${sooner?' Next month is 25 minutes closer.':''}`,tier==='poor'?'':'good');emit({t:'toast',m:`${r}${sooner?' Next month: 25 minutes sooner.':''}`});hbNudge('reply',1,.05)}
 function liveStep(now){(S.inbox||[]).forEach(m=>{if(!m.rt||!m.c||m.res)return;
@@ -920,7 +920,8 @@ const HABITS={
  automate:{n:'People or machines',lo:'You grow by hiring people',hi:'You reach for automation and AI'},
  reply:{n:'Answering people',lo:'Messages often wait until it is too late',hi:'You answer people quickly'},
  care:{n:'Looking after the team',lo:'Your team does not feel looked after',hi:'Your team trusts you'},
- capex:{n:'Buying things',lo:'You keep cash rather than buy',hi:'You spend on buildings and land'}};
+ capex:{n:'Buying things',lo:'You keep cash rather than buy',hi:'You spend on buildings and land'},
+ craft:{n:'Founder judgement',lo:'Your calls with customers and investors often go wrong',hi:'You handle customers, candidates and investors well'}};
 const hb=()=>S.hb||(S.hb={});
 function hbNudge(k,v,w=.2){if(!S||!S.clim||QUIET)return;const h=hb();h[k]=Math.round((h[k]==null?.5*(1-w)+v*w:h[k]*(1-w)+v*w)*1000)/1000;(S.hbN=S.hbN||{})[k]=((S.hbN||{})[k]||0)+1}
 const hv=k=>{const h=S.hb||{},n=(S.hbN||{})[k]||0;return n>=2&&h[k]!=null?h[k]:.5};
@@ -930,7 +931,7 @@ function habitMonth(){if(!S.clim||S.phase!=='hq'&&S.phase!=='garage')return;cons
  const ppl=S.ppl||[];if(ppl.length)hbNudge('care',Math.max(0,Math.min(1,ppl.reduce((a,p)=>a+(p.trust||0),0)/ppl.length/100)),.12);
  if((S.hb||{}).capex!=null)S.hb.capex=Math.round(S.hb.capex*.95*1000)/1000}
 /* which habit makes which kind of event likelier: [habit, low or high, kind, weight] */
-const HABIT_W=[['buffer','lo','money',1.7],['market','lo','rival',1.8],['promise','lo','people',1.7],['care','lo','people',1.5],['reply','lo','support',1.6],['gamble','hi','media',1.4],['capex','hi','money',1.35],['automate','hi','people',1.3],['buffer','hi','money',.75]];
+const HABIT_W=[['buffer','lo','money',1.7],['market','lo','rival',1.8],['promise','lo','people',1.7],['care','lo','people',1.5],['reply','lo','support',1.6],['gamble','hi','media',1.4],['capex','hi','money',1.35],['automate','hi','people',1.3],['buffer','hi','money',.75],['craft','lo','support',1.4],['craft','hi','media',1.3]];
 const hbSide=(k,side)=>{const v=hv(k);return side==='lo'?v<.35:v>.68};
 function habitW(e){if(!S.clim||!S.hb)return 1;const k=evKind(e);if(!k)return 1;let w=1;for(const [h,side,ev,x] of HABIT_W)if(ev===k&&hbSide(h,side))w*=x;return w}
 /* what investors hear about you from your board and your team: reputation follows habits */
