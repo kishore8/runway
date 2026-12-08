@@ -1169,7 +1169,7 @@ export function accountsInfo(){if(!S||!S.clim||S.phase!=='hq')return null;const 
    why, and carries the action itself. The brain ranks them by how much they matter right now. */
 function seasonAhead(k){const c=calNow(),m=(c.m+k)%12,y=c.y+Math.floor((c.m+k)/12);try{return season(CTRY,ARCH()==='software',m,y)}catch(e){return {mul:1}}}
 function whoMkt(){return st('mkt')?`Your ${rn('mkt').toLowerCase()}`:S.flags&&S.flags.priya==='cofounder'?'Your co-founder':'Your growth adviser'}
-function whoTech(){return st('eng')>=3?'Your CTO':st('eng')?`Your ${rn('eng').toLowerCase()}`:'Your tech adviser'}
+function whoTech(){/* only a real hire is called by their job: the co-founder leads product until there are engineers to lead */return S.flags&&S.flags.priya==='cofounder'&&st('eng')<3?`${castName(S,'priya')}, your co-founder`:st('eng')>=3?`Your lead ${rn('eng').toLowerCase()}`:st('eng')?`Your ${rn('eng').toLowerCase()}`:'Your tech adviser'}
 function whoOps(){return st('ops')?`Your ${rn('ops').toLowerCase()}`:'Your operations adviser'}
 const BN=t=>(SK().b&&SK().b[t]&&SK().b[t].n)||(B[t]&&B[t].n)||t;
 function freePlot(){for(let k=0;k<PLOT*S.cities.length;k++)if(plotOpen(k)&&!S.b.some(b=>b.i===k))return k;return null}
