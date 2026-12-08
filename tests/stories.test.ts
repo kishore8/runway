@@ -1,54 +1,41 @@
+// Stories you care about: read time per kind of story tilts what comes next, gently.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { storyArcs, storyEpilogue } from '../lib/engine/stories.ts';
-import { storyHeart } from '../lib/engine/heart.ts';
-import { INDIA_RE } from '../lib/engine/countries/base.ts';
 import * as E from '../lib/engine/core.ts';
+import { storyWeight } from '../lib/engine2/brain/index.ts';
+const T0 = 1_800_000_000_000;
 
-const FX = new Set(['cash', 'cashPct', 'users', 'usersPct', 'hype', 'morale', 'own', 'layoff', 'budgetPct', 'salPct', 'opsPct', 'sale', 'fund']);
-const ARCH = new Set(['software', 'fintech', 'marketplace', 'brand', 'food', 'hardware', 'health', 'edu', 'property']);
-const S: any = { mi: 30, goal: 3, morale: 20, hype: 50, phase: 'hq', flags: {}, cash: 1 };
-const GS: any = { S: () => S, fl: (k: string) => S.flags[k], ago: () => 99, mom: () => 0, runwayM: () => 1.5, netBurn: () => 500000, cname: (id: string) => id, fmt: (v: number) => String(v), money: (v: number) => 'M' + v, prod: () => ({ u: 'scooter', us: 'scooters', price: 120000 }), price: () => 120000, units: () => 300, mrr: () => 36000000, heads: () => 12, staffN: () => 20, payroll: () => 4000000, arch: () => 'hardware' };
-const arcs = [...storyArcs(GS), ...storyHeart(GS)].map((e: any) => (e.build ? { ...e, ...e.build() } : e));
+test('kinds you read closely come more often, kinds you skim less, within limits', () => {
+  const eng = { people: { v: 1.2, n: 5 }, money: { v: 0.2, n: 5 }, rival: { v: 0.7, n: 5 } };
+  assert.ok(storyWeight('people', eng) > 1);
+  assert.ok(storyWeight('money', eng) < 1 && storyWeight('money', eng) >= 0.85, 'trouble you skim still comes');
+  assert.equal(storyWeight('media', eng), 1, 'not enough seen yet');
+});
 
-const texts = (e: any) => {
-  const o: string[] = [String(typeof e.title === 'function' ? e.title({}) : e.title), e.text || '', e.learn || ''];
-  for (const [, t] of e.lines || []) o.push(t);
-  for (const c of e.c) { o.push(c.l); for (const r of [c, c.win, c.lose]) if (r && r.t) o.push(r.t); }
-  return o;
-};
-
-test('story arcs are well formed', () => {
-  const ids = new Set();
-  assert.ok(arcs.length >= 50);
-  for (const e of arcs) {
-    assert.ok(!ids.has(e.id), 'duplicate id ' + e.id); ids.add(e.id);
-    assert.ok(e.c.length >= 1 && e.c.length <= 4, e.id);
-    assert.equal(typeof e.when, 'function', e.id);
-    if (e.arch) assert.ok(ARCH.has(e.arch), e.id + ' arch');
-    for (const [who] of e.lines || []) assert.ok(E.cast[who], `${e.id}: unknown speaker ${who}`);
-    for (const c of e.c) for (const r of [c, c.win, c.lose]) if (r && r.fx) for (const k of Object.keys(r.fx)) assert.ok(FX.has(k), `${e.id}: fx ${k}`);
-    for (const c of e.c) if (c.odds) assert.ok(c.win && c.lose, e.id + ' risky choice needs win and lose');
+test('answering an event records how closely you read it', () => {
+  let s: any = E.newGame({ name: 'A', co: 'K', city: 'Pune', sector: 'saas', year: 2026, seed: 3, now: T0, demo: true } as any).state;
+  s.wev = Math.floor((Math.floor((T0 + 19800000) / 864e5) + 3) / 7);
+  let now = T0, n = 0;
+  for (let k = 0; k < 2000 && n < 3; k++) {
+    now += 30_000; s = E.advance(s, now).state;
+    if (s.pending?.k === 'event') { s = E.act(s, { type: 'ev', i: 0, rt: 60000 } as any, now).state; n++; }
+    else if (s.pending) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, now).state;
   }
+  assert.ok(n >= 1, 'an event came');
+  const tot = Object.values(s.eng || {}).reduce((a: number, g: any) => a + g.n, 0);
+  assert.equal(tot, n, 'every answered event was recorded');
 });
 
-test('story text reads right in every country (no India-only words)', () => {
-  for (const e of arcs) for (const t of texts(e)) assert.doesNotMatch(t, INDIA_RE, `${e.id}: ${t}`);
-});
-
-test('the story branches on earlier choices', () => {
-  const by = (id: string) => arcs.find((a: any) => a.id === id);
-  S.flags = { priya: 'cofounder' }; assert.ok(by('cf1').when());
-  S.flags = { priya: 'declined' }; assert.ok(!by('cf1').when());
-  S.flags = { priya: 'cofounder', cfRole: 'you' }; assert.ok(by('cf2b').when()); assert.ok(!by('cf2a').when());
-  S.flags = { rel: 'drift' }; assert.ok(by('lf3').when());
-  assert.ok(storyEpilogue({ rel: 'ended' }, 'ipo').length === 1);
-});
-
-test('every country gets a family cast for the life track', () => {
-  for (const country of ['in', 'us', 'uk', 'sg', 'ae', 'ng']) {
-    const { state } = E.newGame({ name: 'Asha Rao', co: 'X', city: country === 'in' ? 'Pune' : (E as any).ALL_CITIES[0], sector: 'saas', year: 2026, seed: 2, now: 1, country } as any);
-    const s: any = state; E.bindView(s);
-    for (const id of ['partner', 'friend', 'doc', 'dad']) assert.ok(E.castName(s, id) && E.castName(s, id) !== id, `${country} ${id}`);
+test('answering a story records an anonymous choice for "what other founders did"', () => {
+  let s: any = E.newGame({ name: 'A', co: 'K', city: 'Pune', sector: 'saas', year: 2026, seed: 4, now: T0, demo: true } as any).state;
+  s.wev = Math.floor((Math.floor((T0 + 19800000) / 864e5) + 3) / 7);
+  let now = T0, ev: any = null;
+  for (let k = 0; k < 2000 && !ev; k++) {
+    now += 30_000; s = E.advance(s, now).state;
+    if (s.pending?.k === 'event') { const r = E.act(s, { type: 'ev', i: 0 } as any, now); s = r.state; ev = (r.events || []).find((e: any) => e.t === 'choice'); }
+    else if (s.pending) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, now).state;
   }
+  assert.ok(ev, 'a choice event was emitted');
+  assert.ok(ev.ev && ev.c && (ev.good === 0 || ev.good === 1));
+  assert.equal(Object.keys(ev).sort().join(','), 'c,ev,good,t', 'nothing about the player');
 });

@@ -37,7 +37,8 @@ export type Raw = {
   roleGap: number;    // empty desks in work buildings (Dev Lab, Sales Office...) with nobody in that role yet
   gapSal: number;     // monthly salary of the role the most empty work desks are for (0 when none)
   hireRw: number;     // months of cash left after hiring one person for that role (99 = still profitable)
-  kitMiss: number;    // things this kind of business cannot run without that are missing (per city where it matters)
+  kitMiss: number;
+  stress: number;     // how stressed the founder probably is, 0..100 (cash panic, bad calls, falling cash, rushed answers)    // things this kind of business cannot run without that are missing (per city where it matters)
   habits: Partial<Record<HabitKey, number>>; // 0..1, only habits seen at least twice
 };
 
@@ -78,6 +79,7 @@ export function featuresOf(r: Partial<Raw>): Features {
     gapSal: num(r.gapSal, 0),
     hireRw: num(r.hireRw, 99),
     kitMiss: num(r.kitMiss, 0),
+    stress: num(r.stress, 0),
   };
   // derived inputs the rules use
   f.secUsers = f.noSec ? f.users : 0;
@@ -88,7 +90,7 @@ export function featuresOf(r: Partial<Raw>): Features {
 }
 
 /** Compact vector for logging, in a fixed order, rounded to keep rows small. */
-export const VECTOR_KEYS = ['hq', 'mi', 'runway', 'trend', 'tension', 'growth', 'supCov', 'full', 'nearCap', 'users', 'noSec', 'engShort', 'due', 'regMiss', 'lawGap', 'rival', 'ops', 'morale', 'hype', 'dSpend', 'dWin', 'dLose', 'dTeam', 'dFire', ...HABIT_KEYS.map((k) => 'h_' + k), 'deskFree', 'roleGap', 'hireRw', 'kitMiss'];
+export const VECTOR_KEYS = ['hq', 'mi', 'runway', 'trend', 'tension', 'growth', 'supCov', 'full', 'nearCap', 'users', 'noSec', 'engShort', 'due', 'regMiss', 'lawGap', 'rival', 'ops', 'morale', 'hype', 'dSpend', 'dWin', 'dLose', 'dTeam', 'dFire', ...HABIT_KEYS.map((k) => 'h_' + k), 'deskFree', 'roleGap', 'hireRw', 'kitMiss', 'stress'];
 export function vectorOf(f: Features): number[] {
   return VECTOR_KEYS.map((k) => Math.round((f[k] ?? 0) * 1000) / 1000);
 }

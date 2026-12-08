@@ -91,6 +91,7 @@ export function directorWeight(kind: string | null | undefined, f: Features, las
   if (f.tension >= D.high) w *= trouble ? D.easeX : D.reliefX;
   else if (f.tension <= D.low) w *= trouble ? D.biteX : 1;
   if (lastKind && kind === lastKind) w *= D.repeatX;
+  const P = (W as any).PACE; if (P && trouble && (f.stress || 0) >= P.high) w *= P.troubleX;
   return w;
 }
 
@@ -108,3 +109,19 @@ export function needAdvice(f: Features): { again: number } | null {
   const N = (W as any).NEED; if (!N || !f.hq || f.kitMiss <= 0 || f.tension > N.quiet) return null;
   return { again: N.again };
 }
+
+/** A little more practice in the founder's weakest area: `kinds` are the event kinds that train it. */
+export function practiceWeight(kind: string | null | undefined, kinds: string[], f: Features): number {
+  const P = (W as any).PRACTICE; if (!P || !kind || !kinds.includes(kind) || f.tension >= P.quiet) return 1;
+  return P.x;
+}
+
+/** How much a founder engages with one kind of story, against their average: `eng` maps kind to {v: read share, n}. */
+export function storyWeight(kind: string, eng: Record<string, { v: number; n: number }>): number {
+  const P = (W as any).STORY, g = eng[kind]; if (!P || !g || g.n < P.min) return 1;
+  const xs = Object.values(eng).filter((x) => x.n >= P.min); if (xs.length < 2) return 1;
+  const mean = xs.reduce((a, x) => a + x.v, 0) / xs.length;
+  return Math.max(P.lo, Math.min(P.hi, 1 + (g.v - mean) * P.gain));
+}
+
+export const paceRules = (): { high: number; low: number; troubleX: number } => (W as any).PACE || { high: 101, low: -1, troubleX: 1 };

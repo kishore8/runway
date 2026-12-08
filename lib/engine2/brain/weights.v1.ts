@@ -76,3 +76,15 @@ export const HIRE = { after: 6, comfy: 12, quiet: 70, again: 4 };
 /** Missing essentials (a dark store in a city, a licence before taking money): the brain raises one gap at a time,
  *  and the same gap again only after `again` months. While the story is very tense (above `quiet`) it waits. */
 export const NEED = { again: 6, quiet: 80 };
+
+/** Practice (the founder skill model): events that train your weakest area come `x` times as often, but only
+ *  while the story's tension is under `quiet`, so practice never piles onto a crisis. */
+export const PRACTICE = { x: 1.25, quiet: 60 };
+
+/** Stories you care about: kinds of story you read closely come a little more often, kinds you skim a little
+ *  less, once each has been seen `min` times. The tilt stays between `lo` and `hi`, so trouble you skim still comes. */
+export const STORY = { min: 3, lo: 0.85, hi: 1.2, gain: 0.6 };
+
+/** Stress-aware pacing: above `high` stress a planned threat becomes a breather (unless critical) and trouble
+ *  events weigh `troubleX`; under `low` a calm month may become a challenge. */
+export const PACE = { high: 70, low: 10, troubleX: 0.8 };
