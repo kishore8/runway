@@ -42,6 +42,8 @@ const Action = z
     // how long a story was read before answering, and how long a skill-game answer took (milliseconds)
     rt: z.number().min(0).max(36e5).optional(),
     ms: z.number().min(0).max(36e5).optional(),
+    // taps since the last send, by kind (money, inbox, team, building, market, learning, advice, other)
+    tc: z.array(z.number().int().min(0).max(999)).length(8).optional(),
     // your group of companies: a new venture's sector, paying for an acquisition in cash or shares, the group's new name
     sector: z.string().max(20).regex(/^[a-z0-9]+$/).optional(),
     pay: z.enum(['cash', 'stock']).optional(),

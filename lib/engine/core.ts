@@ -1929,7 +1929,7 @@ const divVpu=d=>SECT(d.sector).vpu*(1+.08*d.lvl);
 const syn=()=>{const ids=new Set([S.sector,...(S.divs||[]).map(d=>d.sector)]);return 1+.03*Math.max(0,ids.size-1)};
 function divRev(){return(S&&S.divs&&S.divs.length)?Math.round(S.divs.reduce((a,d)=>a+d.users*divVpu(d)*(d.own/100),0)*syn()):0}
 function divCost(){return(S&&S.divs&&S.divs.length)?Math.round(S.divs.reduce((a,d)=>a+30000+d.users*divVpu(d)*.4,0)):0}
-function divTick(dt){if(!S.divs||!S.divs.length)return;for(const d of S.divs){const g=.0007*(1+S.hype/150)*(1+.25*d.lvl);d.users=Math.min(divCap(d),d.users+(d.users*g+.02)*dt)}}
+function divTick(dt){if(!S.divs||!S.divs.length)return;for(const d of S.divs){const g=.0007*(1+S.hype/150)*(1+.25*d.lvl)*(d.fit?1.3:1);d.users=Math.min(divCap(d),d.users+(d.users*g+.02)*dt)}}
 const divById=id=>(S.divs||[]).find(d=>d.id===id);
 const divValue=d=>Math.round(d.users*divVpu(d)*12*(3.2+.5*d.lvl));
 function offers(){const q=Math.floor((S.mi||0)/3),n=[];for(let i=0;i<3;i++){const h=hh('acq',q*10+i),sc=LIVE()[h%LIVE().length],users=Math.round((600+(h>>>4)%4000)*(1+Math.min(6,mrr()/2e6))),lvl=0,fake={sector:sc.id,lvl,users},ask=Math.round(users*sc.vpu*12*(2.4+((h>>>9)%20)/10)/1000)*1000;
@@ -1937,8 +1937,20 @@ function offers(){const q=Math.floor((S.mi||0)/3),n=[];for(let i=0;i<3;i++){cons
 function newDiv(o){const d={id:'d'+((S.divSeq=(S.divSeq||0)+1)),name:o.name,sector:o.sector,users:o.users,lvl:0,own:100,from:o.from,born:S.mi,city:o.city||S.city};(S.divs=S.divs||[]).push(d);return d}
 function gReq(){if(S.phase!=='hq')return 'not now';return null}
 function ventureCost(){return 1500000+600000*(S.divs||[]).length}
+/* second businesses that fit the first: they share customers, shelves or fleets, so they grow faster */
+const FIT={qcom:[['chips','Your own snack brand on your own shelves'],['logistics','Your delivery fleet can carry other companies\' parcels'],['food','Hot food from the kitchens next to your dark stores']],
+ food:[['qcom','Groceries on the same delivery app'],['chips','Packaged snacks under your brand'],['coffee','Coffee for the people who already order lunch from you']],
+ upi:[['saas','Billing software for the shops already on your app'],['prop','Rent payments through your app']],saas:[['upi','Payments built into your billing software'],['edtech','Training for your customers\' staff']],
+ edtech:[['saas','Software for the schools you already sell to'],['health','Health checks for students']],razor:[['skincare','Skincare for the same customers'],['shoes','A second brand on the same shelves']],
+ skincare:[['razor','Grooming for the same customers'],['coffee','Another brand for your online store']],chips:[['qcom','Your own delivery for your snacks'],['coffee','A drinks range next to your chips']],
+ coffee:[['chips','Snacks to go with the coffee'],['food','Cafés that serve hot food']],shoes:[['skincare','A second brand for the same buyers'],['razor','Grooming on the same shelves']],
+ health:[['qcom','Medicine delivery in minutes'],['saas','Software for the clinics you work with']],ev:[['logistics','Delivery fleets that run on your vehicles'],['solar','Charging from your own solar']],
+ logistics:[['qcom','Your own quick-delivery app'],['ev','Electric vehicles for your fleet']],agri:[['chips','Snacks made from your farmers\' crops'],['food','Fresh produce for kitchens']],
+ prop:[['saas','Software for the builders you list'],['solar','Rooftop solar for the homes you sell']],solar:[['ev','Charging stations for electric vehicles'],['prop','Homes built with solar']]};
+/** Ideas for a second business that fit this one. */
+export function ventureFits(){if(!S||S.phase!=='hq')return [];const have=new Set((S.divs||[]).map(d=>d.sector));return (FIT[S.sector]||[]).filter(([id])=>LIVE().some(x=>x.id===id)&&!have.has(id)&&id!==S.sector).map(([id,why])=>({id,name:SECT(id).name,why}))}
 function startVenture(a){const e=gReq();if(e)return e;if((S.divs||[]).length>=MAXDIV)return toast(`A group can hold ${MAXDIV} companies`)||'full';if(!LIVE().some(x=>x.id===a.sector))return 'bad sector';
- const c=ventureCost();if(S.cash<c)return toast(`Starting a new company costs ${money(c)}`)||'cash';S.cash-=OUT(c,'venture','Started a new company');const sc=SECT(a.sector),d=newDiv({name:a.name&&String(a.name).trim().slice(0,22)||sc.co,sector:sc.id,users:60,from:'venture'});
+ const c=ventureCost();if(S.cash<c)return toast(`Starting a new company costs ${money(c)}`)||'cash';S.cash-=OUT(c,'venture','Started a new company');const sc=SECT(a.sector),d=newDiv({name:a.name&&String(a.name).trim().slice(0,22)||sc.co,sector:sc.id,users:60,from:'venture'});if((FIT[S.sector]||[]).some(([id])=>id===sc.id))d.fit=1;
  stat('venture');log(`You started a second company: ${d.name} (${sc.name.toLowerCase()}).`,'good');toast(`${d.name} is born`);celebrate('venture',`${d.name} is born!`,`A new ${sc.name.toLowerCase()} company joins your group`,'build');addAlbum('venture'+d.id,`Started ${d.name}`)}
 function addAlbum(id,t){S.album=S.album||[];if(!S.album.some(a=>a.id===id)){S.album.push({id,t,mi:S.mi,sy:S.sy,sm:S.sm});if(S.album.length>40)S.album.shift()}}
 function acquire(a){const e=gReq();if(e)return e;if((S.divs||[]).length>=MAXDIV)return toast(`A group can hold ${MAXDIV} companies`)||'full';const o=offers().find(x=>x.k===(a.k|0));if(!o)return 'no offer';if(S.acqDone&&S.acqDone.includes(o.id))return 'taken';
@@ -1962,6 +1974,23 @@ function closeDiv(a){const e=gReq();if(e)return e;const d=divById(a.id);if(!d)re
 function investDiv(a){const e=gReq();if(e)return e;const d=divById(a.id);if(!d)return 'no unit';if(d.lvl>=5)return toast('Already at the top level')||'max';const c=400000*(1+d.lvl);if(S.cash<c)return toast(`This costs ${money(c)}`)||'cash';S.cash-=OUT(c,'venture',`Invested in ${d.name}`);d.lvl++;log(`${d.name} upgraded to level ${d.lvl}.`,'good');toast(`${d.name} level ${d.lvl}`);snd('build')}
 function targets(){const q=Math.floor((S.mi||0)/3),n=[];for(let i=0;i<2;i++){const h=hh('hos',q*10+i),sc=LIVE()[h%LIVE().length],users=Math.round((3000+(h>>>4)%6000)*(1+Math.min(6,mrr()/3e6))),ask=Math.round(users*sc.vpu*12*(4.2+((h>>>9)%15)/10)/1000)*1000;
   n.push({k:i,id:'h'+q+'_'+i,name:BRANDS[(h>>>13)%BRANDS.length]+' Corp',sector:sc.id,users,ask,mi:q})}return n}
+/* ---- buy your rival ----
+   The rival you have been fighting can be bought: the price follows how strong they are and how big you are, and the
+   odds are better when they are weak and you have buzz and cash to spare. Win: a share of their customers, a hype
+   boost and a merger that tires the team; a new, smaller rival turns up later. Lose: the bankers' fees are gone and
+   the rival, warned, gets a little stronger. Once a year at most. */
+export function buyRivalInfo(){if(!S||S.phase!=='hq'||!S.rival||!S.rival.n)return null;const r=S.rival,str=r.str||.3,yr=Math.max(mrr(),1e5)*12;
+ const ask=Math.round(yr*(1.5+5*str)/1e5)*1e5,ch=Math.max(.15,Math.min(.8,.25+(.6-str)*.8+S.hype/400+Math.min(.1,(S.cash/ask-1)*.05)+(S.goal||0)*.02)),gain=Math.round(Math.min(40,8+30*str));
+ const wait=Math.max(0,(S.buyRivalAt??-99)+12-(S.mi||0));return{name:r.n,ask,odds:Math.round(ch*100),gain,fee:Math.round(ask*.1),wait,ok:!wait&&S.cash>=ask&&(S.goal||0)>=1,needRound:!((S.goal||0)>=1)}}
+function buyRival(){const b=buyRivalInfo();if(!b)return 'no rival';if(b.needRound)return toast('Buying a rival needs investors behind you: raise your Series A first.')||'round';if(b.wait)return toast(`${b.name}'s board will not take another offer for ${b.wait} month${b.wait===1?'':'s'}.`)||'wait';if(S.cash<b.ask)return toast(`${b.name} wants ${money(b.ask)} in cash`)||'cash';
+ S.buyRivalAt=S.mi||0;const won=rng()<b.odds/100;
+ if(won){S.cash-=OUT(b.ask,'acquire',`Bought ${b.name}`);S.users=Math.min(cap()*1.2,S.users*(1+b.gain/100));S.hype=clamp(S.hype+8);S.morale=clamp(S.morale-4);stat('hostile');
+  log(`You bought ${b.name} for ${money(b.ask)}. About ${b.gain}% more customers move over.`,'good');celebrate('acq','Rival bought!',`${b.name} is part of ${S.co} now`,'raise');addAlbum('buyriv'+(S.mi||0),`Bought ${b.name}`);
+  const o=b.name;let n=RIV();for(let j=0;j<6&&n===o;j++)n=RIV();S.rival={...rivalS(),n,str:.2};
+  inboxAdd({from:'Market news',title:`${n} wants to be the next ${o}`,text:`With ${o} gone, ${n} has raised money to take its place. They are small for now.`,learn:'Buying a rival removes one competitor, not competition. Someone always moves into the space you cleared.'})}
+ else{const fee=b.fee;S.cash-=OUT(fee,'acquire',`Bankers' fees: failed bid for ${b.name}`);S.rival.str=Math.min(.95,(S.rival.str||.3)+.05);S.hype=clamp(S.hype-3);
+  log(`${b.name}'s board turned you down. The ${money(fee)} in bankers' fees is gone, and they are warned.`,'bad');toast(`${b.name} said no`)}
+ save();render();return null}
 function hostile(a){const e=gReq();if(e)return e;if((S.divs||[]).length>=MAXDIV)return toast(`A group can hold ${MAXDIV} companies`)||'full';if(!S.val)return toast('Raise a round first: a bid needs backers')||'no stock';
  const o=targets().find(x=>x.k===(a.k|0));if(!o)return 'no target';if(S.acqDone&&S.acqDone.includes(o.id))return 'taken';if(S.cash<o.ask)return toast(`A hostile bid needs ${money(o.ask)} in cash`)||'cash';
  (S.acqDone=S.acqDone||[]).push(o.id);const ch=Math.max(.2,Math.min(.8,.3+S.hype/300+Math.min(.2,(S.cash/o.ask-1)*.08)+(S.morale-50)/400));
@@ -2774,7 +2803,10 @@ const ACTIONS={
  next:()=>{if(S.phase!=='garage'||!S.out)return 'not now';if(!alOk()){toast('That is all for today. More months unlock tomorrow.');return 'wait'}if(S.gateAt&&(S.ts||0)<S.gateAt&&S.cash>=0&&S.morale>0){toast('The next month is not ready yet');return 'wait'}const r=nextMonth();if(PACE()>1&&S.phase==='garage')S.gateAt=(S.ts||0)+gateMs();return r},
  build:a=>{if(S.phase!=='hq')return 'not now';const i=int(a.i,0,PLOT*S.cities.length-1);if(i==null||S.b.some(b=>b.i===i)||!B[a.t]||a.t==='hq')return 'bad plot';if(blockKind(i)){toast(blockKind(i)==='w'?'That is water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return 'blocked'}if(!plotOpen(i)){toast('Buy this land first');return 'locked'}M={k:'build',i};const nb=S.b.length,r=build(a.t);if(S.b.length>nb)cameo('build');if(M&&M.k==='build')M=null;return r},
  upgrade:a=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null||!S.b.some(b=>b.i===i))return 'bad building';return upgrade(i)},
- venture:a=>startVenture(a),acquire:a=>acquire(a),mergeDiv:a=>mergeDiv(a),rebrand:a=>rebrand(a),spinoff:a=>spinoff(a),divest:a=>divest(a),closeDiv:a=>closeDiv(a),investDiv:a=>investDiv(a),hostile:a=>hostile(a),mergeEq:a=>mergeEq(a),
+ buyRival:()=>buyRival(),
+ taps:a=>{const tc=Array.isArray(a.tc)&&a.tc.length===8?a.tc.map(x=>int(x,0,999)||0):null;if(!tc)return 'bad taps';const t=(S.taps=S.taps||[0,0,0,0,0,0,0,0]);tc.forEach((x,i)=>t[i]+=x);
+  /* what you look at feeds the brain's habits a little: watching money, the market, your people, and learning */
+  const n=tc.reduce((a,b)=>a+b,0);if(n>=5&&S.clim){const sh=i=>tc[i]/n;hbNudge('buffer',sh(0)>.06?1:0,.04);hbNudge('market',sh(4)>.05?1:0,.04);hbNudge('care',sh(2)>.08?1:0,.03);hbNudge('curious',sh(5)>.04?1:0,.04)}return null},venture:a=>startVenture(a),acquire:a=>acquire(a),mergeDiv:a=>mergeDiv(a),rebrand:a=>rebrand(a),spinoff:a=>spinoff(a),divest:a=>divest(a),closeDiv:a=>closeDiv(a),investDiv:a=>investDiv(a),hostile:a=>hostile(a),mergeEq:a=>mergeEq(a),
  surprise:a=>{if(S.phase!=='hq')return 'not now';return takeSurprise()},
  collect:a=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null)return 'bad building';return collect(i)},
  collectAll:()=>{if(S.phase!=='hq')return 'not now';collectAll()},
