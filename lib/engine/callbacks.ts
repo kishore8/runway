@@ -10,7 +10,7 @@
 
 export type CbKind = 'fan' | 'lost' | 'proud' | 'hurt' | 'gone';
 export type CbCtx = { quote: string; when: string; co: string; rival: string; offer: number; money: (n: number) => string; U: string };
-export type CbChoice = { l: string; fx?: Record<string, number>; odds?: number; win?: any; lose?: any; t?: string; rv?: number };
+export type CbChoice = { l: string; fx?: Record<string, number | undefined>; odds?: number; win?: any; lose?: any; t?: string; rv?: number };
 export type CbDef = {
   ev: string;                 // the event kind the brain's director weighs it as
   good: boolean;              // good news or a reckoning
