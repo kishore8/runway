@@ -139,6 +139,14 @@ async function recordEnding(userId: string, s: GameState) {
   // Founder DNA (migration 021): how this company was played, and whether the pledge held.
   // A kept pledge becomes a badge; the pledge is used up either way.
   // People you collect (migration 025): who trusted you or grew with you joins your founder's crew.
+  // The playbook album and life (migration 027): lesson cards carry over; exits add to what you have earned.
+  const { data: p6 } = await db().from('profiles').select('album,earned').eq('id', userId).maybeSingle();
+  if (p6) {
+    const old = Array.isArray((p6 as any).album) ? (p6 as any).album : [], seen = new Set(old.map((x: any) => x.id));
+    const add = (((s as any).pbook || []) as any[]).filter((x) => x && x.id && !seen.has(x.id)).map((x) => ({ id: x.id, t: String(x.t).slice(0, 300), ti: String(x.ti || '').slice(0, 80), a: x.a }));
+    const earned = Number((p6 as any).earned || 0) + Math.max(0, Math.round(Number((s as any).payout || 0)));
+    await db().from('profiles').update({ album: [...old, ...add].slice(-400), earned }).eq('id', userId);
+  }
   const { data: p5 } = await db().from('profiles').select('crew').eq('id', userId).maybeSingle();
   if (p5) {
     const add = crewFrom((s as any).ppl || [], s.co, new Date().toISOString().slice(0, 10));

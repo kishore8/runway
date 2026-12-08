@@ -223,7 +223,9 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 /* landing board: never wider than its card. Fixed columns, text shrinks with the window, long names end in … */
 .lp-board{min-width:0;overflow:hidden}
 .lp-board table{table-layout:fixed;font-size:clamp(14px,1.3vw,18px)}
-.lp-board th:nth-child(1){width:40%}.lp-board th:nth-child(2){width:30%}.lp-board th.hide-sm{width:11%}
+.lp-board th:nth-child(1){width:38%}.lp-board th:nth-child(2){width:27%}.lp-board th.hide-sm{width:11%}
+/* the board keeps a readable width beside the headline instead of shrinking to its narrowest */
+@media(min-width:900px){.lp-board{width:min(100%,640px);justify-self:end}}
 .lp-board td{overflow:hidden;text-overflow:ellipsis}
 @media(max-width:1250px){.lp-board .hide-sm{display:none}.lp-board th:nth-child(1){width:46%}.lp-board th:nth-child(2){width:30%}}
 /* phones: the More menu from the bottom tab bar is a proper list */
@@ -438,3 +440,7 @@ small,.small,.muted.small{font-size:max(var(--t1),.85em)}
 .rd-hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}.rd-card{text-align:left;border:1px solid var(--line2);border-radius:10px;padding:8px;background:var(--panel2);color:inherit;font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:3px}.rd-card small{color:var(--muted,#9aa4ae)}.rd-card span{font-size:13px}.rd-card.on{border-color:#ffc928;box-shadow:0 0 0 2px #ffc928 inset}.rd-card:disabled{opacity:.45;cursor:not-allowed}.rd-card:focus-visible{outline:2px solid #ffc928}
 .rd-grid{font-size:28px;letter-spacing:4px;margin:8px 0}.rd-share{white-space:pre-wrap;background:var(--panel2);border-radius:8px;padding:8px;font-size:13px}.rd-big{font-size:32px;font-weight:800;margin:4px 0}.rd-log{font-size:13px;padding-left:18px}
 @media (max-width:480px){.rd-ms{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ctabs{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}.ctab.on{border-color:#ffc928}
+.cm-ch{margin:10px 0}.cm-stops{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px}.cm-stops li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);opacity:.75}.cm-stops li.done{opacity:1;border-color:#3fbf8f}.cm-stops li.next{opacity:1;border-color:#ffc928;box-shadow:0 0 0 2px rgba(255,201,40,.25)}.cm-dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--line);flex:none;font-size:13px}.cm-stops li.done .cm-dot{background:#3fbf8f;color:#0b1a12}.cm-stops li.next .cm-dot{background:#ffc928;color:#1a1400}
+.life{display:flex;gap:14px;align-items:flex-start;padding:12px;border:1px solid var(--line2);border-radius:12px;background:var(--panel2)}.life-ic{font-size:44px;line-height:1;flex:none;width:56px;text-align:center}
+.pb-area{margin:10px 0}.pb-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:6px}.pb-card{border:1px solid var(--line2);border-left:4px solid #ffc928;border-radius:8px;padding:8px 10px;background:var(--panel2);font-size:14px}.pb-card small{color:var(--muted,#9aa4ae)}.pb-card p{margin:4px 0 0}

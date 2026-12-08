@@ -78,10 +78,15 @@ export async function founder(userId: string) {
   const { data: y } = await db().from('profiles').select('dna,pledge').eq('id', userId).maybeSingle();
   // migration 025 column, also read separately
   const { data: z } = await db().from('profiles').select('crew').eq('id', userId).maybeSingle();
+  // migration 027 columns, and badges for the career map
+  const { data: a } = await db().from('profiles').select('album,earned').eq('id', userId).maybeSingle();
+  const { data: bd } = await db().from('profiles').select('badges').eq('id', userId).maybeSingle();
   const rep = data?.rep || 0;
   const level = levelOf(rep);
   return {
     crew: (Array.isArray((z as any)?.crew) ? (z as any).crew : []) as any[],
+    album: (Array.isArray((a as any)?.album) ? (a as any).album : []) as any[], earned: Number((a as any)?.earned || 0),
+    badges: (Array.isArray((bd as any)?.badges) ? (bd as any).badges : []) as string[],
     dna: (Array.isArray((y as any)?.dna) ? (y as any).dna : []) as any[], pledge: ((y as any)?.pledge || null) as string | null,
     lessons: ((x as any)?.lessons || []) as string[], bestGoal: ((x as any)?.best_goal || 0) as number, engine: await engineStats(),
     rep, level, runs: data?.runs || 0, best: data?.best_ending || null,
