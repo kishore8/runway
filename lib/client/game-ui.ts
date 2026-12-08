@@ -1365,7 +1365,8 @@ if(typeof document!=='undefined')document.addEventListener('keydown',e=>{const t
 async function askGo(q){q=String(q||($('#askq')||{}).value||'').trim();if(q.length<3){toast('Type a question first');return}if(ASK.busy)return;ASK.busy=true;renderModal();
  try{const r=await fetch('/api/ai/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who:ASK.who,q})});const j=await r.json().catch(()=>({}));
   if(!r.ok){toast(j.error||'Could not ask right now');if(ME&&ME.wallet&&ME.wallet.asks&&j.left!=null)ME.wallet.asks.left=j.left;return}
-  ASK.log.unshift({q,name:j.who.name,role:j.who.role,text:j.text,ai:!!j.ai});ASK.log=ASK.log.slice(0,8);if(ME&&ME.wallet&&ME.wallet.asks&&j.left!=null)ME.wallet.asks.left=j.left;const el=$('#askq');if(el)el.value=''}
+  if(!j.text){toast('No answer this time. Try again in a moment.');return}
+  ASK.log.unshift({q,name:(j.who&&j.who.name)||'Your advisor',role:(j.who&&j.who.role)||'',text:j.text,ai:!!j.ai});ASK.log=ASK.log.slice(0,8);if(ME&&ME.wallet&&ME.wallet.asks&&j.left!=null)ME.wallet.asks.left=j.left;const el=$('#askq');if(el)el.value=''}
  finally{ASK.busy=false;renderModal()}}
 
 /* ---------- selling the company ---------- */
