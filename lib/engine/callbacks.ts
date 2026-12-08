@@ -1,0 +1,102 @@
+/* "Because you…": choices that come back months later, named.
+
+   When a decision clearly moved customers or the team, the game remembers it. Months later the brain brings
+   it back as a new decision that quotes the original choice: a customer you won now runs buying at a bigger
+   company; customers who left after a choice can be won back; the team still talks about how you treated
+   them. Which one comes back, and when, is the brain's call (good news when the story is tense, a reckoning
+   when it is calm), so the same choice can echo differently in different runs.
+
+   A callback is only data here; core.ts schedules, picks and sends it. */
+
+export type CbKind = 'fan' | 'lost' | 'proud' | 'hurt' | 'gone';
+export type CbCtx = { quote: string; when: string; co: string; rival: string; offer: number; money: (n: number) => string; U: string };
+export type CbChoice = { l: string; fx?: Record<string, number>; odds?: number; win?: any; lose?: any; t?: string; rv?: number };
+export type CbDef = {
+  ev: string;                 // the event kind the brain's director weighs it as
+  good: boolean;              // good news or a reckoning
+  in: [number, number];       // months after the choice
+  make: (x: CbCtx) => { title: string; text: string; c: CbChoice[]; learn: string };
+};
+
+export const CALLBACKS: Record<CbKind, CbDef> = {
+  fan: {
+    ev: 'media', good: true, in: [4, 8],
+    make: (x) => ({
+      title: 'A customer you won is back, with a bigger company',
+      text: `Because you chose “${x.quote}” in ${x.when}, one of the ${x.U} who joined then became a fan. She now runs buying at a much bigger company and wants ${x.co} for all of it.`,
+      learn: 'Early customers you treat well become your best salespeople years later, often at bigger companies.',
+      c: [
+        { l: 'Take the meeting yourself', odds: 0.65, win: { fx: { usersPct: 6, cash: x.offer }, t: 'She signs. The deal pays for itself in a quarter.' }, lose: { fx: { morale: -2 }, t: 'Her procurement team stalls it for a year.' } },
+        { l: 'Send the sales team', fx: { usersPct: 2 }, t: 'A smaller deal than she hoped for, but a deal.' },
+      ],
+    }),
+  },
+  lost: {
+    ev: 'support', good: false, in: [4, 9],
+    make: (x) => ({
+      title: 'The customers you lost are still out there',
+      text: `When you chose “${x.quote}” in ${x.when}, some ${x.U} left. A survey says many of them would come back for the right offer${x.rival ? `, before ${x.rival} locks them in` : ''}.`,
+      learn: 'Winning back a customer who left usually costs less than finding a new one, if you fix what made them leave.',
+      c: [
+        { l: `Win them back: a welcome-back offer (${x.money(x.offer)})`, fx: { cash: -x.offer, usersPct: 4 }, t: 'Many come back. A few tell you exactly why they left.' },
+        { l: 'Let them go and focus on new customers', fx: {}, rv: 0.02, t: 'They stay gone.' },
+      ],
+    }),
+  },
+  proud: {
+    ev: 'media', good: true, in: [4, 8],
+    make: (x) => ({
+      title: 'The team still talks about it',
+      text: `People still mention the day you chose “${x.quote}” in ${x.when}. One of your team has a friend, one of the best in the city, who wants to work for a founder like that.`,
+      learn: 'How you treat people in hard moments becomes the story candidates hear before they ever meet you.',
+      c: [
+        { l: 'Meet the friend this week', fx: { morale: 4, hype: 3 }, t: 'A great hire says yes, and tells everyone why.' },
+        { l: 'Thank the team, but no new hires now', fx: { morale: 2 }, t: 'The team is glad you noticed.' },
+      ],
+    }),
+  },
+  hurt: {
+    ev: 'people', good: false, in: [3, 6],
+    make: (x) => ({
+      title: 'The team has not forgotten',
+      text: `Since you chose “${x.quote}” in ${x.when}, the team has been quieter in meetings. Someone finally says it out loud at the all-hands.`,
+      learn: 'Teams forgive hard decisions faster when the founder names them, explains them and makes amends where they can.',
+      c: [
+        { l: `Own it at the all-hands and pay a thank-you bonus (${x.money(x.offer)})`, fx: { cash: -x.offer, morale: 10 }, t: 'The air clears. People start arguing in meetings again, which is good.' },
+        { l: 'Say it was the right call and move on', fx: { morale: -5 }, t: 'Nobody argues. Two people update their CVs.' },
+      ],
+    }),
+  },
+  gone: {
+    ev: 'rival', good: false, in: [6, 12],
+    make: (x) => ({
+      title: 'Someone you let go is back in the story',
+      text: `The person you let go in ${x.when} has joined ${x.rival || 'a rival'}, and knows exactly how ${x.co} works.`,
+      learn: 'People you let go still know your plans and your customers. How you part shapes what they do next.',
+      c: [
+        { l: 'Call them and part on good terms', fx: { morale: 2 }, rv: -0.02, t: 'They tell you they will not poach your customers. Mostly, they do not.' },
+        { l: 'Remind them of their contract', odds: 0.5, win: { fx: {}, t: 'They back off.' }, lose: { fx: { hype: -3 }, rv: 0.04, t: 'The letter leaks. It looks petty.' } },
+      ],
+    }),
+  },
+};
+
+/** Which callback, if any, a decision should leave behind. `big` is how many customers count as a big swing. */
+const OWN = /^(A customer you won is back|The customers you lost|The team still talks|The team has not forgotten|Someone you let go)/;
+export function cbFor(x: { k: string; t: string; du: number; dm: number }, big: number): CbKind | null {
+  if (OWN.test(x.t)) return null; // a callback's own answer does not start another one
+  if (x.k === 'fire') return 'gone';
+  if (!['ev', 'msg', 'scene', 'choose'].includes(x.k)) return null;
+  if (x.du >= big) return 'fan';
+  if (x.du <= -big) return 'lost';
+  if (x.dm >= 6) return 'proud';
+  if (x.dm <= -6) return 'hurt';
+  return null;
+}
+
+/** The choice itself, from a trail line like "A process keeps breaking: Fix it properly". */
+export function quoteOf(t: string): string {
+  const i = t.lastIndexOf(': ');
+  const q = (i >= 0 ? t.slice(i + 2) : t).trim();
+  return q.length > 70 ? q.slice(0, 67) + '…' : q;
+}

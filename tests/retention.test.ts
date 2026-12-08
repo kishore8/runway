@@ -195,7 +195,7 @@ test('while you wait: negotiate, plan a sprint, pick a team, explore; each once 
   s.al = { b: 0, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
   E.bindView(s);
   let p = E.playInfo(s, T0 + 1000);
-  assert.ok(p && p.left === 4 && p.neg.state === 'new' && p.sprint.items.length === 6 && p.draft.cands.length === 5 && p.explore.places.length >= 5);
+  assert.ok(p && p.left === 5 && p.neg.state === 'new' && p.sprint.items.length === 6 && p.draft.cands.length === 5 && p.explore.places.length >= 5);
   assert.equal(p.neg.lim, undefined, 'their limit stays hidden');
   const m0 = E.monthsInfo(T0 + 1000).inMs;
   s = E.act(s, { type: 'negStart' }, T0 + 1000).state;
@@ -214,13 +214,13 @@ test('while you wait: negotiate, plan a sprint, pick a team, explore; each once 
   s = E.act(s, { type: 'explore', i: 1 }, T0 + 2000).state;
   assert.ok(E.act(s, { type: 'explore', i: 2 }, T0 + 2000).error, 'two visits per window');
   E.bindView(s); p = E.playInfo(s, T0 + 2000);
-  assert.equal(p.left, 0);
+  assert.equal(p.left, 1, 'only the skill game is left');
   assert.ok(p.sprint.done && p.sprint.done.sc >= 0 && p.draft.done && p.explore.visits.length === 2);
   const sooner = (m0 - E.monthsInfo(T0 + 2000).inMs + 1000) / 6e4;
   assert.ok(sooner >= 70 && sooner <= 80, 'five activities: about 75 minutes sooner, got ' + sooner);
   const h = E.habitsInfo().map((x: any) => x.k);
   assert.ok(h.includes('craft') && h.includes('curious'), 'the model learned from them: ' + h.join(','));
-  assert.equal(E.playInfo(s, T0 + 4 * 36e5).left, 4, 'fresh work in the next window');
+  assert.equal(E.playInfo(s, T0 + 4 * 36e5).left, 5, 'fresh work in the next window');
 });
 
 test('investors keep replying and meeting while game months are paused', () => {

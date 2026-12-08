@@ -31,6 +31,8 @@ import { LOCAL } from './countries/local.ts';
 import * as FIN from './finance.ts';
 import * as B2 from '../engine2/brain/index.ts';
 import { KITS, DESK as KDESK } from './kits.ts';
+import { CALLBACKS, cbFor, quoteOf } from './callbacks.ts';
+import { skillRounds, skillScore, SKILL_NAMES, SKILL_ORDER, SECS as SK_SECS } from './skillgames.ts';
 import * as MK from './market.ts';
 import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, productFor } from './business.ts';
 let EV=[],QUIET=false;
@@ -526,6 +528,13 @@ function deskGaps(){if(heads()+(S.pend||[]).length>=seats())return[];const d=rol
 /* what this business cannot run without (the kit's `must` list) and where it is missing: per city, or anywhere */
 function mustGaps(){if(S.phase!=='hq')return[];const out=[],cs=S.cities&&S.cities.length?S.cities:[S.city];
  for(const m of SK().must||[]){if(m.city){for(const c of cs)if(!S.b.some(b=>b.t===m.t&&cityOf(b.i)===c))out.push({t:m.t,city:c,why:m.why})}else if(!S.b.some(b=>b.t===m.t))out.push({t:m.t,city:null,why:m.why})}return out}
+/* How many of one role the company can hire now: each hire's fee and salary must still leave six months of cash
+   (or keep the company profitable), and there must be a free desk and room under the role's limit. At most five. */
+export function hirePlan(r,state){if(state)bindView(state);if(!S||S.phase!=='hq'||!ROLES[r]||!rOK(r))return null;const free=Math.max(0,seats()-heads()-(S.pend||[]).length),have=st(r)+(S.pend||[]).filter(p=>p.r===r).length,roomR=ROLES[r].max?Math.max(0,ROLES[r].max-have):99;
+ const sal=Math.round(roleSal(r)*cityMul('sal')*(S.infl||1)),nb0=netBurn();let cash=S.cash,n=0,rwAfter=nb0>0?S.cash/nb0:99;const lim=Math.min(5,free,roomR);
+ for(let k=0;k<lim;k++){const fee=Math.round(hireCost(r)*(1+.15*k)/(1+.15*0)),c2=cash-fee,nb=nb0+sal*(k+1),rw=nb>0?c2/nb:99;if(rw<6)break;cash=c2;n=k+1;rwAfter=rw}
+ const why=!free?'every desk is taken':!roomR?'you have as many as this role allows':n===0?'even one would leave less than six months of cash':'';
+ return{n,free,rwAfter:rwAfter>=99?99:Math.round(rwAfter),sal,fee:hireCost(r),why}}
 function hireRunway(r){const k=hireCost(r),sal=Math.round(roleSal(r)*cityMul('sal')*(S.infl||1)),nb=netBurn()+sal;return nb>0?Math.max(0,(S.cash-k)/nb):99}
 function deskFeat(){if(S.phase!=='hq')return{};const g=deskGaps(),top=g[0];return{kitMiss:mustGaps().length,deskFree:Math.max(0,seats()-heads()-(S.pend||[]).length),roleGap:g.reduce((a,x)=>a+x.n,0),gapSal:top?roleSal(top.r):0,hireRw:top?Math.round(hireRunway(top.r)*10)/10:99}}
 export function kitInfo(state){if(state)bindView(state);if(!S)return null;const k=SK();return{label:k.label,no:(k.no||[]).map(t=>({t,n:B[t]?B[t].n:t})),noR:(k.noR||[]).map(r=>({r,n:ROLES[r]?ROLES[r].n:r})),must:(k.must||[]).map(m=>({t:m.t,n:bname(m.t),city:!!m.city,why:m.why})),gaps:mustGaps().map(g=>({t:g.t,n:bname(g.t),city:g.city,why:g.why}))}}
@@ -621,7 +630,7 @@ function djRun(a,now){if(!S.clim||!S.al||(S.phase!=='garage'&&S.phase!=='hq'))re
    Each is once per three-hour window and brings the next month 15 minutes closer. Results are small and real,
    and everything you do feeds the player model. */
 const WP_SOON=15*6e4;
-function wpState(now){const w=djWindow(now);if(!S.wp||S.wp.w!==w)S.wp={w,neg:null,negDone:null,spr:null,dra:null,exp:[]};return S.wp}
+function wpState(now){const w=djWindow(now);if(!S.wp||S.wp.w!==w)S.wp={w,neg:null,negDone:null,spr:null,dra:null,exp:[],sk:null};return S.wp}
 const wpR=w=>n=>(hh('wp',w*1000+n)%100000)/100000;
 function wpOn(){return S.clim&&S.al&&(S.phase==='garage'||S.phase==='hq')}
 function wpSoon(now){if(!S.al||S.al.b>=AL.max)return false;alRefill(now);if(S.al.b>=AL.max)return false;S.al.t=(S.al.t==null?now:S.al.t)-WP_SOON;alRefill(now);return true}
@@ -653,18 +662,36 @@ function wpAct(a,now){if(!wpOn())return 'not now';const st=wpState(now),w=st.w,R
   st.dra={pick:pk,sc:Math.round(sc*100)};wpDone(now,msg,sc>=.5);return}
  if(a.type==='explore'){const i=int(a.i,0,PLACES.length-1);if(i==null)return 'bad place';if(st.exp.length>=2)return toast('You have been out twice this window. More places to visit in a few hours.')||'done';if(st.exp.some(x=>x.id===PLACES[i].id))return 'been there';
   const pl=PLACES[i],o=explorePick(pl,R(200+i));wpFx(o.fx,`Visit: ${pl.n}`);hbNudge('curious',1,.25);if(pl.id==='rival')hbNudge('market',.8,.08);st.exp.push({id:pl.id,t:o.t});wpDone(now,`${pl.icon} ${pl.n}: ${o.t}`,Object.keys(o.fx).length>0);return}
+ if(a.type==='skStart'){if(st.sk)return st.sk.done?(toast('You have played this one. A new challenge comes in a few hours.')||'done'):undefined;const kind=SKILL_ORDER[w%SKILL_ORDER.length];st.sk={kind,q:skillRounds(kind,n=>R(900+n),skCtx()),got:[],done:0,t0:now};return}
+ if(a.type==='skAns'){const g=st.sk;if(!g||g.done)return 'no game';const k=g.got.length,q=g.q[k];if(!q)return 'over';const i=int(a.i,-1,q.o.length-1),ms=Math.max(0,Math.min(120000,+a.ms||0));const ok=i===q.a&&ms<=SK_SECS*1000;g.got.push({i,ok,ms:Math.round(ms)});
+  if(g.got.length<g.q.length)return;g.done=1;const sc=skillScore(g.got,g.q.length);g.sc=Math.round(sc*100);hbNudge('craft',sc,.15);const tier=sc>=.8?2:sc>=.5?1:0,N=SKILL_NAMES[g.kind];
+  const FX={pitch:[{hype:-2},{hype:2},{hype:4}],sales:[{},{cashM:.1},{cashM:.3,usersPct:2}],hire:[{},{morale:1},{morale:2}],outage:[{usersPct:-1},{},{hype:2,usersPct:1}]}[g.kind][tier];wpFx(FX,N.n);
+  if(g.kind==='pitch'&&tier===2)S.warm=Math.min(2,(S.warm||0)+1);if(g.kind==='hire'&&tier===2)S.hireDisc=Math.max(S.hireDisc||0,.15);
+  const res={pitch:['The investor checks her phone halfway through.','A decent meeting. She wants to see next quarter\'s numbers.','She asks to meet your co-investors. A warm intro for your next round.'],sales:['They go quiet and stop replying.','They sign a small trial.','They sign, and ask about your bigger plan.'],hire:['You almost hired the wrong person.','A solid choice.','Great judgement: your next hire costs 15% less to land, and the team is relieved.'],outage:['Customers noticed before you fixed it.','Fixed, with a few angry messages.','Fixed before most customers noticed. The team calls it a clean save.']}[g.kind][tier];
+  g.res=res;wpDone(now,`${N.icon} ${N.n}: ${g.got.filter(x=>x.ok).length} of ${g.q.length} right. ${res}`,tier>0);return}
  return 'unknown'}
+/* what the skill games know about your company (all real numbers, so knowing your company is the skill) */
+function skCtx(){const T=(f,d)=>{try{const v=f();return v==null?d:v}catch(e){return d}};const r=T(()=>brainRead(),{pressures:[]}),p=r.pressures[0];
+ const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);const risk=p?cap(p.why):'Nothing urgent: cash, customers and the team are all in good shape';
+ const fluff=['Honestly, we do not have any real risks','A big company might copy us one day','The economy, I suppose','Finding enough time in the day'];
+ const roles=['eng','rep','mkt','sup','ops','des','pm'].filter(x=>rOK(x)).map(x=>({r:x,n:rn(x)}));
+ const bl=[...new Set((S.b||[]).filter(b=>b.lvl>0&&b.t!=='cafe'&&b.t!=='gym'&&cityOf(b.i)===S.city).map(b=>b.t))].map(t=>({t,n:bname(t)}));
+ return{mrr:Math.max(0,mrr()),runway:T(()=>runwayM(),99),users:Math.round(S.users||0),growth:T(()=>mom(),0)||0,own:S.own??100,U:U(),risk,riskAlt:fluff.filter(f=>f!==risk).slice(hh('skr',S.mi||0)%2,hh('skr',S.mi||0)%2+2),money,fmt,roles,bldg:bl,co:S.co}}
 function wpCap(){return S.phase==='hq'?8+Math.min(8,(st('eng')||0)+(st('pm')||0)):6+(S.team?Math.min(4,S.team):0)}
 function wpPress(){try{return brainRead().pressures.filter(p=>p.score>=.2).map(p=>p.k)}catch(e){return []}}
 function wpDraft(w){const R=wpR(w),names=[0,1,2,3,4,5,6,7].map(i=>pickName(i%2?'m':'f','draft'+w+'_'+i).split(' ')[0]);return draftGen(R,names)}
 /** Everything the waiting screen needs (hidden limits stay hidden). */
-export function playInfo(state:GameState,now:number){if(state&&state!==S)bindView(state);if(!S)return null;{if(!wpOn())return null;const w=djWindow(now),st=S.wp&&S.wp.w===w?S.wp:{w,neg:null,negDone:null,spr:null,dra:null,exp:[]},R=wpR(w);
+export function playInfo(state:GameState,now:number){if(state&&state!==S)bindView(state);if(!S)return null;{if(!wpOn())return null;const w=djWindow(now),st=S.wp&&S.wp.w===w?S.wp:{w,neg:null,negDone:null,spr:null,dra:null,exp:[],sk:null},R=wpR(w);
  const n=st.neg,K=n?NEG_KINDS.find(x=>x.k===n.k):null,nd=st.negDone,KD=nd?NEG_KINDS.find(x=>x.k===nd.k):null;
  const neg=n?{state:'on',k:n.k,n:K.n,who:K.who,unit:K.unit,open:K.open,dir:n.dir,cur:n.cur,range:negRange(n),round:n.round,final:!!n.final,pat:n.pat,log:n.log}:nd?{state:'done',n:KD.n,P:nd.P,sc:nd.sc,walked:nd.walked,lim:nd.lim,dir:KD.dir,log:nd.log}:{state:'new'};
  const sp=sprintGen(R,wpCap(),wpPress()),spr={cap:sp.cap,items:sp.items.map(x=>({n:x.n,pts:x.pts,tag:x.tag,demand:demandLabel(x.v),fx:x.fx})),done:st.spr||null,best:st.spr?sprintBest(sp):null};
  const d=wpDraft(w),dra={p:{n:d.p.n,need:d.p.need},cands:d.cands,done:st.dra||null};
  const exp={places:PLACES.map(p=>({id:p.id,n:p.n,icon:p.icon})),visits:st.exp,left:2-st.exp.length};
- return{w,ends:(w+1)*AL.every,soonMin:WP_SOON/6e4,neg,sprint:spr,draft:dra,explore:exp,left:(st.negDone?0:1)+(st.spr?0:1)+(st.dra?0:1)+(2-st.exp.length>0?1:0)}}}
+ const kind=SKILL_ORDER[w%SKILL_ORDER.length],N=SKILL_NAMES[kind],g=st.sk,last=g&&g.got.length?g.got[g.got.length-1]:null,lq=last?g.q[g.got.length-1]:null;
+ const skill={kind,n:N.n,icon:N.icon,d:N.d,who:N.who,secs:SK_SECS,state:!g?'new':g.done?'done':'on',i:g?g.got.length:0,total:g?g.q.length:0,
+  round:g&&!g.done?{p:g.q[g.got.length].p,o:g.q[g.got.length].o}:null,last:last&&!g.done?{ok:last.ok,late:last.i===lq.a&&!last.ok,best:lq.o[lq.a],why:lq.why}:null,
+  done:g&&g.done?{sc:g.sc,res:g.res,right:g.got.filter(x=>x.ok).length,qs:g.q.map((q,k)=>({p:q.p,best:q.o[q.a],mine:g.got[k]&&g.got[k].i>=0?q.o[g.got[k].i]:'',ok:g.got[k]&&g.got[k].ok,why:q.why}))}:null};
+ return{w,ends:(w+1)*AL.every,soonMin:WP_SOON/6e4,neg,sprint:spr,draft:dra,explore:exp,skill,left:(st.negDone?0:1)+(st.spr?0:1)+(st.dra?0:1)+(2-st.exp.length>0?1:0)+(g&&g.done?0:1)}}}
 function liveStep(now){(S.inbox||[]).forEach(m=>{if(!m.rt||!m.c||m.res)return;
  /* you answered: the other side replies a little later, as in real life */if(m.ans!=null){if(now>=m.wait){msgResolve(m,m.ans,false);m.unread=1;log(`${m.from||'They'} replied: ${m.title}`)}return}
  if(now>=m.rt)msgResolve(m,m.def!=null?m.def:m.c.length-1,true)})}
@@ -749,7 +776,7 @@ let TRME=null,TRSC=null;
 function trailAlts(a){TRME=null;TRSC=trailScale();try{const i=a.i|0;let L=null;if(a.type==='choose'){const c=cardById(S.card);L=c&&c.c}else if(a.type==='ev'&&M&&M.e)L=M.e.c;else if(a.type==='scene'&&M)L=M.choices;else if(a.type==='msg'){const m=(S.inbox||[]).find(x=>x.id===a.id);L=m&&m.c}
  if(!L||L.length<2)return null;TRME=estOpt(L[i]);return L.map((c,j)=>j===i?null:{l:String(c.l).slice(0,90),e:choiceSum(c).slice(0,120),v:estOpt(c)}).filter(Boolean).slice(0,3)}catch(e){return null}}
 let TRALT=null;
-function trailPush(t,k,dc,du,dm){if(!t||!S.clim)return;const tr=S.trail||(S.trail=[]);const x={mi:S.mi||0,m:S.month||0,t:String(t).slice(0,140),k,dc:Math.round(dc||0),du:Math.round(du||0),dm:Math.round(dm||0)};if(TRALT){x.alt=TRALT;TRALT=null}if(TRSC){x.rw=TRSC.rw;if(TRME){x.me=TRME;x.sc=TRSC}}TRME=null;TRSC=null;tr.push(x);try{const j=judgeDecision(x,money);if(j){const R=S.revj||(S.revj=[]);R.push(j);if(R.length>300)R.shift()}}catch(e){}if(tr.length>400)tr.splice(0,tr.length-400);if(tr.length>120)for(let j=0;j<tr.length-120;j++)delete tr[j].alt}
+function trailPush(t,k,dc,du,dm){if(!t||!S.clim)return;const tr=S.trail||(S.trail=[]);const x={mi:S.mi||0,m:S.month||0,t:String(t).slice(0,140),k,dc:Math.round(dc||0),du:Math.round(du||0),dm:Math.round(dm||0)};if(TRALT){x.alt=TRALT;TRALT=null}if(TRSC){x.rw=TRSC.rw;if(TRME){x.me=TRME;x.sc=TRSC}}TRME=null;TRSC=null;tr.push(x);try{cbNote(x)}catch(e){}try{const j=judgeDecision(x,money);if(j){const R=S.revj||(S.revj=[]);R.push(j);if(R.length>300)R.shift()}}catch(e){}if(tr.length>400)tr.splice(0,tr.length-400);if(tr.length>120)for(let j=0;j<tr.length-120;j++)delete tr[j].alt}
 function apply(fx){const fund=fx&&fx.own<0&&S.fin;if(fund&&fx.cash>0)S.fin.cur.raised+=fx.cash;if(fund&&fx.cashPct>0)S.fin.cur.raised+=Math.round(Math.max(0,S.cash)*fx.cashPct/100);for(const k in fx){const v=fx[k];
  if(k==='sale'){sell(v);continue}
  if(k==='fund'){S.cash+=IN(v,'fund',WHY||'Money put in');if(S.fin)S.fin.cur.raised+=v;continue}
@@ -1056,6 +1083,17 @@ function brainWhy(e){const br=S.br;if(!br||!br.beat)return '';let ti=e.title;if(
  const t=ti||'',good=k==='media'||(k==='money'&&/invest|term sheet|offer|wants to back|cheque/i.test(t)&&!/short|missing|froze|late|owe|dinner/i.test(t));
  const m=good?r.strengths.find(x=>x.ev===k):r.pressures.find(x=>x.ev===k&&x.score>=.15);return m?`Why now: ${m.why}.`:''}
 /** The brain's read of the company, for the Company view. */
+/* Threat forecast: the same pool and weights the game uses to pick the next ordinary event, summed by kind.
+   Shown as odds, never as certainty, so it stays honest: the forecast is the real chance, not a guess. */
+export function forecastInfo(){if(!S||!S.clim||S.phase!=='hq'||(S.mi||0)<3)return null;try{
+ const EX=evX(),pool=evPool(EX).filter(e=>!(S.seenH||[]).includes(e.title));if(pool.length<4)return null;const F=B2.featuresOf(brainRaw(true)),by={};let tot=0;
+ for(const e of pool){const w=Math.max(.1,evWeight(e,F)),k=evKind(e)||'other';by[k]=(by[k]||0)+w;tot+=w}
+ const r=brainRead(),why=k=>{const p=r.pressures.find(x=>x.ev===k);return p?p.why:''};
+ const B_={outage:'farm',support:'hub',security:'shield',reg:'shield',money:'hq',rival:'sales',people:'cafe',media:'mkt'};
+ const what={outage:'an outage when demand peaks',support:'complaints and customers leaving',security:'a security scare',reg:'a notice from a regulator',money:'a cash squeeze',rival:'a rival going after your customers',people:'someone on the team wanting to leave',media:'press interest'};
+ const prep={outage:t=>`Add capacity: build or upgrade a ${bname('farm')}.`,support:t=>`Hire support, or upgrade your ${bname('hub')}.`,security:t=>`Hire a ${rn('sec').toLowerCase()} or build a ${bname('shield')}.`,reg:t=>`File what is due and keep a ${bname('shield')}.`,money:t=>'Keep six months of costs in the bank before you spend.',rival:t=>'Hold your price and look after your best customers.',people:t=>'Recognise people and keep the raises you promised.',media:t=>'Have a story ready: good press is coming your way.'};
+ const list=Object.keys(by).filter(k=>what[k]).map(k=>({k,pct:Math.round(by[k]/tot*100),what:what[k],why:why(k),b:B_[k],bn:B_[k]?bname(B_[k]):'',prep:prep[k](),good:k==='media'})).filter(x=>x.pct>=15).sort((a,b)=>b.pct-a.pct).slice(0,2);
+ return list.length?{list}:null}catch(e){return null}}
 export function brainInfo(){if(!S||!S.clim||!['garage','hq'].includes(S.phase))return null;const r=brainRead(),br=S.br||{};
  const next={money:'money trouble: suppliers chasing payment, payroll scares',support:'complaints, refunds and customers leaving',outage:'outages when traffic peaks',security:'a data breach',reg:'notices and fines',rival:'a rival attacking your customers',people:'resignations',media:'press and influencer interest'};
  return{tension:Math.round(br.tension??30),beat:br.beat||'normal',pressures:r.pressures.slice(0,3).map(x=>({k:x.k,why:x.why,score:Math.round(x.score*100),next:next[x.ev]||''})),strengths:r.strengths.slice(0,2).map(x=>({k:x.k,why:x.why}))}}
@@ -1116,14 +1154,25 @@ export function adviceInfo(){if(!S||!S.clim||S.phase!=='hq')return [];const T=(f
  /* product, support, operations, team */
  if(cp>.85){const t=['farm','wh'].find(x=>B[x]&&count(x,S.city)<maxN(x,S.city)),i=freePlot();if(t&&i!=null)add(9,whoTech(),`You are at ${Math.round(cp*100)}% of capacity`,`New ${U()} will soon be turned away. Build a ${BN(t)} now; it takes time to come online.`,{type:'build',t,i},`Build a ${BN(t)} (${money(cost(t,1))})`,'Add capacity before you hit the limit. Turning customers away during growth costs far more than an early build.')}
  if(sc<.7&&S.users>1500)add(8,whoOps(),`Support covers only ${Math.round(sc*100)}% of customers`,'Tickets wait days. Unanswered problems become cancellations and angry posts. Hire support now.',{type:'hire',r:'sup'},hireLabel('sup'),'Support is cheaper than churn. Watch how long a ticket waits and hire before it hurts.')
- if(q<.95)add(7,whoTech(),'The product is behind what customers expect','Customers compare what they get with what they pay. Another engineer improves the product every month from the day they join.',{type:'hire',r:'eng'},hireLabel('eng'),'When customers say the product is behind, invest in the product before marketing. Ads bring people to a product; only the product keeps them.')
+ if(q<.95)add(7,whoTech(),'The product is behind what customers expect',`Customers compare what they get with what they pay. Another ${rn('eng').toLowerCase()} improves the product every month from the day they join.`,{type:'hire',r:'eng'},hireLabel('eng'),'When customers say the product is behind, invest in the product before marketing. Ads bring people to a product; only the product keeps them.')
  if(S.morale<45){const t=count('cafe',S.city)<maxN('cafe',S.city)?'cafe':count('gym',S.city)<maxN('gym',S.city)?'gym':null,i=freePlot();if(t&&i!=null)add(7,st('hr')?`Your ${rn('hr').toLowerCase()}`:'Your chief of staff',`Team morale is ${Math.round(S.morale)}`,'Tired people make mistakes and start interviewing elsewhere. A break space helps every day; so does a week without new fires.',{type:'build',t,i},`Build a ${BN(t)} (${money(cost(t,1))})`,'Morale is a lead indicator: it drops months before people quit. Fix it before the resignations start.')}
  {const r=S.rival;if(r&&r.price<L.price-.1&&q<1.05)add(5,whoMkt(),`${r.n} is ${Math.round((L.price-r.price)*100)}% cheaper`,'Matching on price starts a race to the bottom. Make the product clearly better, or price 5% lower and win on service.',lv({price:Math.max(.7,Math.round((L.price-.05)*100)/100)}),'Lower price 5%','Compete on value, not only price. Price wars are won by whoever has the most cash, rarely the startup.')}
  {const d=T(()=>dueList().filter(r=>!pend(r.id)&&(r.req||[]).every(x=>done(x))),[])[0];if(d&&S.cash>regCost(d))add(9,advisor(),`${d.name} is due`,'Missed filings turn into fines and notices, and investors check them in due diligence.',{type:'file',id:d.id,...(d.id==='incorp'?{v:'pvt'}:{})},`File ${d.name} (${money(regCost(d))})`,'Keep a compliance calendar. Fines and notices cost more than the filing ever did.')}
  {const g=bootOK();if(g)add(7,advisor(),`You may not need a ${g.n}`,`Revenue is at ${g.n} level and the company makes a profit. You can pass this milestone on your own money and keep ${S.own}% of the company, or raise to grow faster.`,{type:'bootstrap'},'Stay bootstrapped','Raise when money buys growth you cannot fund yourself. If profits pay for growth, a round costs ownership and control.')}
  /* what to build next, if a key customer asked or the odds are good */
  {const li=launchInfo();if(li&&!li.cur&&li.list.length&&rw>9){const x=[...li.list].sort((a,b)=>(b.asker?20:0)+b.odds-((a.asker?20:0)+a.odds))[0];if(x&&x.odds>=50&&S.cash>x.cost*3)add(x.asker?7:4,whoTech(),`Build ${x.n} next`,`${x.asker?`${x.asker} asked for it. `:''}About ${x.odds}% chance it lands, ${money(x.cost)} and ${x.months} month${x.months===1?'':'s'} of work.`,{type:'launch',id:x.id},`Start building (${money(x.cost)})`,'Build what paying customers ask for, and ship a small version first.')}}
- out.sort((a,b)=>b.w-a.w);const seen={};return out.filter(a=>{const k=a.act&&a.act.type==='levers'?'lev':a.t;if(seen[k])return false;seen[k]=1;return true}).slice(0,4)}
+ out.sort((a,b)=>b.w-a.w);const seen={};return out.filter(a=>{const k=a.act&&a.act.type==='levers'?'lev':a.t;if(seen[k])return false;seen[k]=1;return true}).map(a=>advCheck(a,L)).filter(Boolean).slice(0,4)}
+/* Every suggestion is checked against the money: what it costs now and each month, and the months of cash left after.
+   A marketing increase that would leave under six months is cut to the most the company can safely spend. */
+function advCheck(a,L){const T=(f,d)=>{try{return f()}catch(e){return d}};const nb=T(()=>netBurn(),0),rwNow=nb>0?S.cash/nb:99,act=a.act||{};let once=0,month=0;
+ if(act.type==='levers'&&act.budget!=null)month=act.budget-L.budget;else if(act.type==='build')once=T(()=>cost(act.t,1),0);else if(act.type==='file')once=T(()=>regCost(REGS.find(r=>r.id===act.id)),0);else if(act.type==='launch'){const x=T(()=>launchInfo().list.find(y=>y.id===act.id),null);once=x?x.cost:0}
+ else return a;// hires carry their own plan (hirePlan); price and discount changes cost nothing up front
+ if(!once&&!month)return a;const rwA=nb+month>0?(S.cash-once)/(nb+month):99,r=x=>x>=99?'a profitable company':`about ${Math.max(0,Math.round(x))} month${Math.round(x)===1?'':'s'} of cash`;
+ if(month>0&&rwA<6){const room=nb>0?S.cash/6-nb:S.cash/6-nb;const safe=Math.floor(Math.max(0,L.budget+room)/1000)*1000;if(safe<=L.budget+10000)return null;
+  const act2={...act,budget:safe},rw2=nb+(safe-L.budget)>0?S.cash/(nb+safe-L.budget):99;return{...a,act:act2,al:`Raise marketing to ${money(safe)} (the safe amount)`,chk:{ok:true,t:`${money(act.budget)} would leave under six months of cash, so this is the most you can safely spend: ${money(safe)} a month, leaving ${r(rw2)}.`}}}
+ const cost_=once?`${money(once)} now`:month>0?`${money(month)} more a month`:`${money(-month)} less a month`;
+ const m_=x=>x>=24?'over two years of cash':`about ${Math.max(0,Math.round(x))} month${Math.round(x)===1?'':'s'} of cash`,profA=nb+month<=0,nowT=nb<=0?'You are profitable':`You have ${m_(rwNow)}`,aftT=profA?(nb<=0?', and still will be after this':', and will be profitable after this'):`${nb<=0?', but not after this: you would have':'; after this,'} ${m_(rwA)}`;
+ return{...a,chk:{ok:rwA>=6||month<0,t:`Costs ${cost_}. ${nowT}${aftT}.${rwA<6&&month>=0?' That is under six months: only do it if it brings money in fast.':''}`}}}
 /* what an event needs to know to size itself to this company */
 function evX(){const T=f=>{try{return f()}catch(e){return 0}};return{burn:Math.max(0,T(()=>burn())),mrr:T(()=>mrr()),arr:Math.max(T(()=>arr()),T(()=>mrr())*12),cash:S.cash,runway:T(()=>runwayM())??99,heads:T(()=>heads())+(S.team||0),money}}
 const evNeed=(e,X)=>{if(!e.need)return true;try{return !!e.need(X)}catch(x){return false}};
@@ -1140,6 +1189,8 @@ function plateauEvent(){if(!S.clim||S.listed||S.phase!=='hq'||(S.goal||0)<2||!st
  return{title:forced?'Your investors want their money back':'The board wants a plan',text:forced?`It has been ten years since investors put money in, and their fund has to return it. ${why} Pick a way forward: grow again, sell, or hand over.`:`${why} Your investors ask the question every stalled company hears: how does this get bigger, or how do we get out?`,why:`Why now: ${why.charAt(0).toLowerCase()+why.slice(1,-1)}.`,c}}
 function evWeight0(e,F=B2.featuresOf(brainRaw())){return B2.baseWeight(evKind(e),F)}
 function wPick(list){if(!S.clim||list.length<2)return list[rnd(list.length)];const F=B2.featuresOf(brainRaw()),w=list.map(e=>Math.max(.1,evWeight(e,F))),t=w.reduce((a,b)=>a+b,0);let x=rng()*t;for(let i=0;i<list.length;i++){x-=w[i];if(x<=0)return list[i]}return list[list.length-1]}
+/* every ordinary event that could happen to this company this month */
+function evPool(EX){return [...H.filter(e=>evNeed(e,EX)&&famOK(e)&&fits(e)&&indOK(e)&&(!e.acq||(S.goal>=2&&(!S.clim||(((mom()||0)>.03||(S.goal>=4&&profitRun(6)))&&runwayM()>=9&&(S.mi||0)-(S.acqOfferAt??-99)>=24))))&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...LEVENTS().filter(e=>!e.grp||e.grp===sec().grp),...(S.listed?PUB.filter(indOK):[])]}
 function hqEvent(){const dm=director(),beat=brainBeat();
  if(beat==='breather'&&rng()<.7){/* the brain gives the player room to act */S.nextEvent=S.clock+60+rnd(30);render();return}
  if(dm==='relief'&&rng()<.4&&(S.mi||0)-(S.relief||-99)>=6){S.relief=S.mi||0;const e=RELIEF[rnd(RELIEF.length)](arr(),CTRY);M={k:'event',e};S.nextEvent=S.clock+70+rnd(30);render();return}
@@ -1147,7 +1198,7 @@ function hqEvent(){const dm=director(),beat=brainBeat();
  if(aiReady()&&!S.aiBusy&&rng()<.5){S.aiBusy=1;S.nextEvent=S.clock+60+rnd(30);emit({t:'need_ai',kind:'event'});return}
  {const pe=plateauEvent();if(pe){M={k:'event',e:pe};brainHit(pe);S.nextEvent=S.clock+60+rnd(30);render();return}}
  const CA=S.chalAt||(S.chalAt={}),chal=CHAL.filter((x,ix)=>{if((S.mi||0)-(CA[ix]??-99)<24)return false;try{return x.when()}catch(e){return false}});if(chal.length&&rng()<.35){const pk=chal[rnd(chal.length)];CA[CHAL.indexOf(pk)]=S.mi||0;const ev=pk.make();if(!famOK(ev)){render();return}famMark(ev);M={k:'event',e:brainTag(ev)};brainHit(ev);S.nextEvent=S.clock+50+rnd(30);render();return}
- const EX=evX(),pool=[...H.filter(e=>evNeed(e,EX)&&famOK(e)&&fits(e)&&indOK(e)&&(!e.acq||(S.goal>=2&&(!S.clim||(((mom()||0)>.03||(S.goal>=4&&profitRun(6)))&&runwayM()>=9&&(S.mi||0)-(S.acqOfferAt??-99)>=24))))&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...LEVENTS().filter(e=>!e.grp||e.grp===sec().grp),...(S.listed?PUB.filter(indOK):[])];S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?wPick(cr):wPick(fresh);famMark(e);brainLog(e);seenCount(e);S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+(dm==='pressure'?35+rnd(20):dm==='relief'?65+rnd(30):50+rnd(30));
+ const EX=evX(),pool=evPool(EX);S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?wPick(cr):wPick(fresh);famMark(e);brainLog(e);seenCount(e);S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+(dm==='pressure'?35+rnd(20):dm==='relief'?65+rnd(30):50+rnd(30));
  if(e.acq){S.acqOfferAt=S.mi||0;/* only growing companies with cash in the bank get a strategic offer, at most one every two years; priced like the bankers' offers: revenue × a multiple for your stage, more for fast growth, less in a winter */const gi=Math.min(S.goal,GOALS.length-1),g=mom()||0,val=S.clim?Math.round(Math.max(arr(),mrr()*12)*Math.min(8,rMult(GOALS[gi])*.45)*(g>.08?1.25:g>.03?1:.75)*clim().fm*(.9+rng()*.2)):Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
  else M={k:'event',e:brainTag(evDyn(e,EX))};if(M&&M.e){brainHit(M.e);if(M.e.tl)M.dl=S.clock+M.e.tl}render()}
 function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.length-1]);const fx1=ap(c.fx||{},e.title);const r={...c,fx:fx1,t:'Time ran out. '+c.t,luck:'Not deciding is also a decision.'};remember(e.title,'No decision in time',r.t);log(`${e.title}: ${r.t}`,'bad');snd('bad');toast('Time ran out!');M={k:'evout',r};save();render()}
@@ -2338,7 +2389,19 @@ const climDm=()=>clim().dm*(S.clim?S.clim.tw*seasonNow().mul:1);
 /* Choices that come back later (consequences.ts), and rare surprises. Only for new games (S.clim). */
 function laterAdd(c,won){const L=c&&LATER[c.l];if(!L||!S.clim||S.phase==='over'||(L.win&&!won))return;if(rng()>=L.p)return;
  (S.later=S.later||[]).push({k:c.l,at:(S.mi||0)+L.in[0]+rnd(L.in[1]-L.in[0]+1)});if(S.later.length>12)S.later.shift()}
-function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();peopleStep();pledgeStep();habitMonth();const due=(S.later||[]).findIndex(x=>x.at<=(S.mi||0));
+/* "Because you…" (callbacks.ts): a decision that clearly moved customers or the team is remembered, and months
+   later the brain brings it back as a new decision that quotes it. Good news is likelier when the story is tense,
+   a reckoning when it is calm; never more than one open at a time, and at most one every two months. */
+function cbNote(x){if(!S.clim||QUIET||S.phase==='over')return;const k=cbFor(x,Math.max(20,Math.round((S.users||0)*.02)));if(!k)return;const D=CALLBACKS[k],L=(S.cb=S.cb||[]);
+ if(L.some(c=>c.k===k&&Math.abs(c.mi-x.mi)<6))return;L.push({k,mi:x.mi,q:quoteOf(x.t),at:x.mi+D.in[0]+rnd(D.in[1]-D.in[0]+1)});if(L.length>8)L.shift()}
+function cbStep(){const L=S.cb;if(!L||!L.length||S.phase!=='hq')return;const mi=S.mi||0;S.cb=L.filter(c=>mi<=c.at+6);
+ if((S.inbox||[]).some(m=>m.cb&&!m.res)||mi-(S.cbLast??-99)<2)return;const due=S.cb.filter(c=>c.at<=mi);if(!due.length)return;
+ const F=B2.featuresOf(brainRaw()),lk=S.br&&S.br.lastK,W=c=>{const D=CALLBACKS[c.k];return B2.directorWeight(D.ev,F,lk)*(D.good?(F.tension>=50?1.5:1):(F.tension<=30?1.3:1))};
+ const c=due.sort((a,b)=>W(b)-W(a))[0];if(rng()>Math.min(1,.8*W(c)))return;S.cb=S.cb.filter(x=>x!==c);S.cbLast=mi;
+ const m=Math.max(0,mrr()),offer=c.k==='fan'?Math.max(150000,Math.round(m*.8/1000)*1000):c.k==='lost'?Math.max(100000,Math.round(m*.3/1000)*1000):Math.max(50000,Math.round(payroll()*.1/1000)*1000);
+ const e=CALLBACKS[c.k].make({quote:c.q,when:dstr(c.mi),co:S.co,rival:(S.rival&&S.rival.n)||'',offer,money,U:U()});
+ inboxAdd({cb:1,title:e.title,text:e.text,learn:e.learn,from:'Because you…',exp:mi+2,c:e.c})}
+function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();peopleStep();pledgeStep();habitMonth();cbStep();const due=(S.later||[]).findIndex(x=>x.at<=(S.mi||0));
  if(due>=0){const x=S.later.splice(due,1)[0],L=LATER[x.k];if(L){const fx=L.fx(arr()),c0=S.cash,u0=S.users,m0=S.morale;ap(fx,L.title);trailPush('It came back: '+L.title,'later',S.cash-c0,S.users-u0,S.morale-m0);log(`${L.title}: ${L.text}`,fx.cash<0||fx.hype<0||fx.usersPct<0?'bad':'good');inboxAdd({title:'It came back: '+L.title,text:L.text,from:advisor(),fx,applied:1})}}
  if(S.phase==='hq'){const a=ARCH(),x={hype:S.hype,qual:mQual(),consumer:a!=='software',regulated:['fintech','marketplace','health','food'].includes(a),share:mShare(),mi:S.mi||0,heads:heads(),finLead:st('fin')>0,cash:S.cash,rivalStr:S.rival?S.rival.str:.5,winter:!!(S.clim&&S.clim.k==='winter'),goal:S.goal||0};
   const R=(S.rareSt=S.rareSt||{});let fired=false;
@@ -2349,7 +2412,7 @@ function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and se
    last choice happens by default ("not deciding is also a decision"). New games only (S.clim). */
 function inboxAdd(m){if(!S.clim)return;const box=(S.inbox=S.inbox||[]);const x={...m,id:'m'+(S.inN=(S.inN||0)+1),mi:S.mi||0,read:0};box.unshift(x);
  while(box.length>25){const j=box.map(y=>!!(y.res||!y.c)).lastIndexOf(true);box.splice(j>=0?j:box.length-1,1)}if(x.fx&&!x.c&&!x.applied)ap(x.fx,x.title);return x}
-function msgResolve(m,i,late){if(m.pid||m.rt||m.c.length>1)hbNudge('reply',late?0:1,late?.3:.12);const c=m.c[i],r=pick(c),p=(S.ppl||[]).find(y=>y.id===m.pid);ap(r.fx||{},m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach(a=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);if(c.hire&&!late&&!hireRole(c.hire)){S.cash+=c.fee||0;m.noDesk=1}{const rv=r.rv??c.rv;if(rv&&S.rival)S.rival.str=Math.max(0,Math.min(.95,Math.round(((S.rival.str||0)+rv)*100)/100))}{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(c.agendaYes&&AGENDA[c.agendaYes])AGENDA[c.agendaYes].fx();
+function msgResolve(m,i,late){if(m.pid||m.rt||m.c.length>1)hbNudge('reply',late?0:1,late?.3:.12);const c=m.c[i],r=pick(c),p=(S.ppl||[]).find(y=>y.id===m.pid);ap(r.fx||{},m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach(a=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);if(c.hire&&!late&&!hireRole(c.hire)){S.cash+=IN(c.fee||0,'hire','Hiring fee returned: no free desk');m.noDesk=1}{const rv=r.rv??c.rv;if(rv&&S.rival)S.rival.str=Math.max(0,Math.min(.95,Math.round(((S.rival.str||0)+rv)*100)/100))}{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(c.agendaYes&&AGENDA[c.agendaYes])AGENDA[c.agendaYes].fx();
  if(p)p.trust=clamp(p.trust+(c.trust||0)-(late?5:0));if(p)personRemember(p,m,c,late);if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);if(c.refer)referHire(p);
  m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');if(m.world&&!late)emit({t:'feed',k:'world',m:`${worldOfWeek(m.world).n}: chose "${c.l}"`});if(late)m.late=1;m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
 function inboxStep(){(S.inbox||[]).forEach(m=>{if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp)msgResolve(m,m.c.length-1,true)})}
@@ -2607,7 +2670,7 @@ const ACTIONS={
  collectAll:()=>{if(S.phase!=='hq')return 'not now';collectAll()},
  fcase:a=>caseRun(Array.isArray(a.ans)?a.ans:[],ACT_NOW),
  djob:a=>djRun(a,ACT_NOW),
- negStart:a=>wpAct(a,ACT_NOW),negOffer:a=>wpAct(a,ACT_NOW),negAccept:a=>wpAct(a,ACT_NOW),negWalk:a=>wpAct(a,ACT_NOW),sprint:a=>wpAct(a,ACT_NOW),draft:a=>wpAct(a,ACT_NOW),explore:a=>wpAct(a,ACT_NOW),
+ negStart:a=>wpAct(a,ACT_NOW),skStart:a=>wpAct(a,ACT_NOW),skAns:a=>wpAct(a,ACT_NOW),negOffer:a=>wpAct(a,ACT_NOW),negAccept:a=>wpAct(a,ACT_NOW),negWalk:a=>wpAct(a,ACT_NOW),sprint:a=>wpAct(a,ACT_NOW),draft:a=>wpAct(a,ACT_NOW),explore:a=>wpAct(a,ACT_NOW),
  ev:a=>{if(!M||M.k!=='event')return 'no event';const i=int(a.i,0,4);if(i==null||!M.e.c[i])return 'bad choice';return evChoose(i)},
  attackMenu:()=>'not now',attackMenu0:()=>{if(S.phase!=='hq'||S.clock<S.cd||M)return 'not now';const base=rivalP();M={k:'attack',rv:[.6,1,1.5].map(f=>{const p=Math.round(base*f*(.85+rng()*.3));return{n:RIV(),p,cost:Math.round(p*7200)}})}},
  attack:a=>{if(!M||M.k!=='attack')return 'not now';const k=int(a.k,0,2);if(k==null)return 'bad choice';return attack(k)},

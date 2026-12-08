@@ -39,7 +39,7 @@ test('exploring a sale produces offers from local buyers, and accepting one ends
   assert.ok(state.exit.offers.length >= 1);
   for (const o of state.exit.offers) {
     assert.ok(o.val > 0, 'offer has a price');
-    assert.doesNotMatch(o.buyer, /Kaveri|Sahyadri|Indus|Ganga|Deccan|Malabar/, 'US game gets non-Indian buyers');
+    assert.doesNotMatch(o.buyer, /Kaveri|Sahyadri|Indus Conglomerate|Ganga|Deccan|Malabar/, 'US game gets non-Indian buyers');
   }
   // counter the first offer once; it either rises, comes back as final, or walks away
   const before = state.exit.offers[0].val;

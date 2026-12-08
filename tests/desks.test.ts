@@ -69,3 +69,11 @@ test('the brain\'s hiring rule: hire when it leaves six months, wait when it doe
   assert.equal(B.hireAdvice(f({ roleGap: 1, hireRw: 30, tension: 90 })), null, 'no spending suggestions while the story is tense');
   assert.equal(B.hireAdvice(f({ roleGap: 1, hireRw: 3, tension: 90 })).go, 'wait', 'a warning still comes through');
 });
+
+test('a hire suggestion says how many the money allows', () => {
+  const s = fresh(); E.bindView(s);
+  s.cash = 5e8; let p: any = E.hirePlan('eng');
+  assert.ok(p.n >= 1 && p.n <= 5 && p.n <= p.free, JSON.stringify(p));
+  s.cash = 1000; s.users = 0; E.bindView(s); p = E.hirePlan('eng');
+  assert.equal(p.n, 0); assert.match(p.why, /six months|desk/);
+});

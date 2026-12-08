@@ -838,11 +838,17 @@ function monthsPill(){const m=E.monthsInfo(now());if(!m.on||S.phase==='over')ret
 let CASEA=[];
 const caseOn=()=>S&&(S.phase==='garage'||S.phase==='hq');
 /* Founder's day: three short pieces of founder work per three-hour window. Each brings the next month closer. */
-let DJ=null;
+let DJ=null,SKT=null;
 function djInfo(){try{return E.dayInfo(S,now())}catch(e){return null}}
 function plInfo(){try{return E.playInfo(S,now())}catch(e){return null}}
 const INR=v=>money(v);
 function playHTML(v){const p=plInfo();if(!p)return '';const back='<div class="row sheet-foot"><button class="btn alt" data-act="dayOpen">Back</button><button class="btn alt" data-act="close">Close</button></div>';
+ if(v==='skill'){const g=p.skill;
+  if(g.state==='new')return `<h2>${g.icon} ${esc(g.n)}</h2><p>${esc(g.d)} ${esc(g.who)} is waiting. You get <b>${g.secs} seconds</b> for each question, and quick right answers count a little more.</p><p class="muted">Built from your own company: the right answers are your real numbers, roles and buildings.</p><div class="row"><button class="btn" data-act="skStart">Start</button></div>${back}`;
+  if(g.state==='done'){const d=g.done;return `<h2>${g.icon} ${esc(g.n)}</h2><p class="case-story"><b>${d.right} of ${d.qs.length} right.</b> ${esc(d.res)}</p>${d.qs.map(q=>`<div class="case-q"><p><b>${q.ok?'✅':'❌'} ${esc(q.p)}</b></p><p>${q.ok?'':`${q.mine?`You said: ${esc(q.mine)}<br>`:'Out of time.<br>'}`}Best answer: <b>${esc(q.best)}</b></p><p class="muted">${esc(q.why)}</p></div>`).join('')}${back}`}
+  const r=g.round;SKT=SKT&&SKT.i===g.i?SKT:{i:g.i,at:Date.now()};
+  return `<h2>${g.icon} ${esc(g.n)}</h2><p class="muted">Question ${g.i+1} of ${g.total}</p>${g.last?`<p class="sk-last ${g.last.ok?'ok':'bad'}">${g.last.ok?'✅ Right.':`❌ ${g.last.late?'Right, but too slow.':`Best was: ${esc(g.last.best)}.`}`} <span class="muted">${esc(g.last.why)}</span></p>`:''}
+  <div class="sk-timer" style="--secs:${g.secs}s" aria-hidden="true"><i></i></div><p class="sk-q"><b>${esc(r.p)}</b></p><div class="choices">${r.o.map((t,i)=>`<button class="btn alt" data-act="skAns" data-v="${i}">${esc(t)}</button>`).join('')}</div>`}
  if(v==='neg'){const n=p.neg;
   if(n.state==='new')return `<h2>🤝 Negotiate a deal</h2><p>Every few hours, someone wants to agree a price with you. They have a limit they will not tell you. Push too hard and they walk; give in too fast and you leave money on the table.</p><div class="row"><button class="btn" data-act="negStart">Start</button></div>${back}`;
   if(n.state==='done')return `<h2>🤝 ${esc(n.n)}</h2><p class="case-story"><b>${n.P!=null?`Deal at ${INR(n.P)}. You got ${n.sc}% of what was possible.`:n.walked?'They walked away.':'No deal.'}</b></p><p class="muted">Their real limit was ${INR(n.lim)}. ${n.dir===1?'Anything up to that, they would have paid.':'They would have gone that low.'} Good negotiators anchor with a reason, move in smaller steps each round, and read how the other side reacts.</p>${back}`;
@@ -874,7 +880,7 @@ function dayHTML(){const d=djInfo();if(!d)return '<h2>Founder work</h2><p class=
  if(DJ&&DJ.v)return playHTML(DJ.v);
  const m=E.monthsInfo(now()),p=plInfo();
  return `<h2>While you wait</h2><p class="muted">Real founder work. Everything here brings your next month closer, has a small real result, and teaches the game how you play. New work arrives every few hours.</p>
- ${p?`<div class="cmp-list play-hub">${[['neg','🤝','Negotiate a deal',p.neg.state==='done'?(p.neg.P!=null?`Done: you got ${p.neg.sc}% of what was possible`:'Done: no deal'):p.neg.state==='on'?'In progress':'Haggle over a few rounds. They have a hidden limit.'],
+ ${p?`<div class="cmp-list play-hub">${[['skill',p.skill.icon,p.skill.n,p.skill.state==='done'?`Done: ${p.skill.done.right} of ${p.skill.done.total||p.skill.done.qs.length} right`:p.skill.state==='on'?'In progress':`${esc(p.skill.d)} ${p.skill.secs} seconds a question.`],['neg','🤝','Negotiate a deal',p.neg.state==='done'?(p.neg.P!=null?`Done: you got ${p.neg.sc}% of what was possible`:'Done: no deal'):p.neg.state==='on'?'In progress':'Haggle over a few rounds. They have a hidden limit.'],
   ['sprint','🧩','Plan the sprint',p.sprint.done?`Done: ${p.sprint.done.sc}% of the best plan`:`Fit the most valuable work into ${p.sprint.cap} points.`],
   ['draft','🃏','Pick a project team',p.draft.done?`Done: ${p.draft.done.sc>=80?'a great pair':p.draft.done.sc>=50?'it worked out':'they did not gel'}`:esc(p.draft.p.n)],
   ['explore','🗺️','Explore the city',p.explore.left?`${p.explore.left} visit${p.explore.left>1?'s':''} left. Anything can turn up.`:'Done for now']]
@@ -1019,6 +1025,10 @@ async function teamJoin(code,role){const name=(ME&&ME.founder&&ME.founder.name)|
 /* Offers between friends: buying a league mate's company, or answering an offer for yours. */
 /* An offer for your company: a small bar under the top bar (until you hide it), and a card at the top of the Inbox. */
 let OFFHIDE=(()=>{try{return JSON.parse(localStorage.getItem('offhide')||'[]')}catch(e){return[]}})();
+/* Threat forecast: the real odds of the next event's kind, why, and one way to prepare. */
+let FCOPEN=false;
+function threatHTML(){const f=E.forecastInfo();if(!f)return '';const a=f.list[0];
+ return `<div class="fcast ${a.good?'good':''}"><button class="fc-head" data-act="fcTog" aria-expanded="${FCOPEN}"><span>${a.good?'🌤️':'⛈️'} Most likely next: <b>${esc(a.what)} (${a.pct}%)</b></span><span class="muted">${FCOPEN?'Less':'Why?'}</span></button>${FCOPEN?`<ul>${f.list.map(x=>`<li><b>${x.pct}%: ${esc(x.what)}</b>${x.why?` because ${esc(x.why)}`:''}. <span class="muted">${esc(x.prep)}</span></li>`).join('')}</ul><p class="muted fc-note">These are the real odds the game uses when it picks your next event. Change the company and the odds change.</p>`:''}</div>`}
 function offerBarHTML(){const o=OFFERS&&(OFFERS.incoming||[])[0];if(!o||OFFHIDE.includes(o.id)||!S||S.phase==='over')return '';
  return `<div class="offer-bar" role="status"><span>💼 <b>${esc(o.by)}</b> offers <b>${money(o.price)}</b> for ${esc(S.co)}</span><button class="btn sm" data-act="inbox">See offer</button><button class="btn alt sm offer-x" data-act="offHide" data-v="${esc(o.id)}" aria-label="Hide this offer">×</button></div>`}
 function offersHTML(){const O=OFFERS;if(!O)return '';const inc=O.incoming||[],out=O.outgoing||[];if(!inc.length&&!out.length)return '';
@@ -1502,7 +1512,7 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;E.bindView(S);guestNudge();
  else if(ph==='hq'&&S.listed){const cd=S.clock<S.cd,ready=S.b.filter(b=>b.lvl&&!b.up&&prod(b)&&b.s>=1).length,chg=S.ipoPx?(S.px/S.ipoPx-1):0,qin=Math.max(0,Math.ceil((S.qtrAt||0)-S.clock));
   setHTML($('#sh'),`<h2>${esc(S.co)} ${isBranch()?'branch':'HQ'}, ${esc(vcity())}</h2><span class="muted">Listed on the ${esc(countryInfo(S).exchange)} · ${esc(sec().name)} · founded ${esc(dstr(0))}</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`);
   setHTML($('#hud2'),`<div class="speed" role="group" aria-label="Game speed">${[1,2,3].map(x=>`<button class="btn ${S.speed===x?'':'alt'} sm" data-act="speed" data-v="${x}" aria-pressed="${S.speed===x}">${x}×</button>`).join('')}</div>${adsOn()&&ME&&ME.wallet.ads.skip>0&&((S.b||[]).some(b=>b.up&&b.up-S.clock>60)||(S.pend||[]).some(p=>p.at-S.clock>60)||(S.fr&&S.fr.dd&&S.fr.dd.at-S.clock>60))?`<button class="btn sm boost" data-act="ad" data-v="skip" title="Moves every build, hire and due-diligence timer forward 15 minutes">Speed up 15 min · ad</button>`:adsOn()&&ME&&ME.wallet.ads.boost>0?`<button class="btn sm alt boost" data-act="ad" data-v="boost">5-min boost · ad</button>`:''}`);
-  setHTML($('#below'),`${offerBarHTML()}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length===1?'city':'cities'}</span><span class="grow"></span>${ready?`<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>`:''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div>`);
+  setHTML($('#below'),`${offerBarHTML()}${threatHTML()}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length===1?'city':'cities'}</span><span class="grow"></span>${ready?`<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>`:''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div>`);
   setHTML($('#side'),`<h3>${esc(S.co)} on the stock exchange</h3><div class="stat2"><div><span class="muted">Share price</span><b>₹${(S.px||0).toFixed(2)}</b></div><div><span class="muted">Since IPO</span><b class="${chg<0?'neg':''}">${chg>=0?'+':''}${Math.round(chg*100)}%</b></div><div><span class="muted">Market cap</span><b>${money(S.mcap||0)}</b></div><div><span class="muted">Your stake</span><b>${money((S.mcap||0)*S.own/100)}</b></div></div>
    ${pxChart()}<p class="muted">Q${(S.qn||0)+1} results in ${qin}s · guidance ${Math.round((S.guide||0)*100)}% growth · ${S.beats||0} beat${S.beats===1?'':'s'} in a row${S.weak?' · <b style="color:var(--red)">the board is worried</b>':''}</p>
    <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="buyback">Buy back shares</button><button class="btn alt" data-act="cityMenu" ${cd?'disabled':''}>New city</button><button class="btn alt" data-act="askRetire">Retire</button></div>
@@ -1512,7 +1522,7 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;E.bindView(S);guestNudge();
  else if(ph==='hq'){const g=GOALS[Math.min(S.goal,GOALS.length-1)],m=mrr(),pend=S.pend.length,ready=S.b.filter(b=>b.lvl&&!b.up&&prod(b)&&b.s>=1).length,cd=S.clock<S.cd;
   setHTML($('#sh'),`<h2>${esc(S.co)} ${isBranch()?'branch':'HQ'}, ${esc(vcity())}</h2><span class="muted">${esc(sec().name)}, since ${esc(dstr(0))}</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`);
   setHTML($('#hud2'),`<div class="speed" role="group" aria-label="Game speed">${[1,2,3].map(x=>`<button class="btn ${S.speed===x?'':'alt'} sm" data-act="speed" data-v="${x}" aria-pressed="${S.speed===x}">${x}×</button>`).join('')}</div>${adsOn()&&ME&&ME.wallet.ads.boost>0?`<button class="btn sm boost" data-act="ad" data-v="boost">5-min boost · ad</button>`:''}`);
-  setHTML($('#below'),`${offerBarHTML()}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length===1?'city':'cities'}</span><span class="grow"></span>${ready?`<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>`:''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div>`);
+  setHTML($('#below'),`${offerBarHTML()}${threatHTML()}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length===1?'city':'cities'}</span><span class="grow"></span>${ready?`<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>`:''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div>`);
   setHTML($('#side'),`${progressHTML()}<h3>Next: ${g.n} at ${money(g.at*12)} ARR${g.hq?' + HQ level '+g.hq:''}</h3><div class="prog"><i style="width:${Math.round(clamp(m/g.at*100))}%"></i></div>
    <p class="muted">You own ${S.own}%${S.val?' · last valued at '+money(S.val):''}${S.uni?' · unicorn':''} · payroll ${money(payroll())}/month · ${heads()} of ${seats()} desks filled${pend?` · ${pend} serving notice`:''}</p>
    <div class="row" style="margin-bottom:8px">${E.bootInfo()&&!S.fr?`<button class="btn alt" data-act="bootGo">Pass ${esc(E.bootInfo().n)} without raising</button>`:''}${S.fr?`<button class="btn" data-act="raise">Fundraise: ${S.fr.dd?'due diligence':S.fr.sheets.length?S.fr.sheets.length+' term sheet'+(S.fr.sheets.length>1?'s':''):'in progress'}</button>`:`<button class="btn" data-act="pitch" ${m<g.at||(g.hq&&hqL()<g.hq)?'disabled':''}>${g.ipo?'File for IPO':'Raise '+esc(g.n)}</button>`}<button class="btn alt" data-act="captable">Cap table</button><button class="btn alt" data-act="cityMenu" ${cd?'disabled':''}>New city</button>${S.builders<3?`<button class="btn alt" data-act="builder">Builder · ${money(S.builders===1?1600000:7200000)}</button>`:''}</div>
@@ -1555,7 +1565,11 @@ function restartHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.f
 let ADV=[];
 function adviceHTML(compact){ADV=E.adviceInfo()||[];if(!ADV.length)return compact?'':'<section class="trail"><b>Your team suggests</b><p class="muted">Nothing urgent. Keep building.</p></section>';
  const list=compact?ADV.slice(0,2):ADV;
- return `<section class="trail advice"><b>Your team suggests</b>${list.map((a,i)=>`<div class="adv"><p><span class="muted">${esc(a.who)}:</span> <b>${esc(a.t)}</b></p><p>${esc(a.d)}</p>${compact?'':`<p class="why">What real founders do: ${esc(a.learn)}</p>`}<button class="btn sm" data-act="adviceGo" data-v="${i}">${esc(a.al)}</button></div>`).join('')}</section>`}
+ return `<section class="trail advice"><b>Your team suggests</b>${list.map((a,i)=>`<div class="adv"><p><span class="muted">${esc(a.who)}:</span> <b>${esc(a.t)}</b></p><p>${esc(a.d)}</p>${compact?'':`<p class="why">What real founders do: ${esc(a.learn)}</p>`}${advHireHTML(a,i)}</div>`).join('')}</section>`}
+/* a hire suggestion says how many the money allows, and offers that many */
+function advHireHTML(a,i){const r=a.act&&a.act.type==='hire'?a.act.r:null,p=r?E.hirePlan(r):null;if(!p)return `${a.chk?`<p class="adv-plan ${a.chk.ok?'':'bad'}">${esc(a.chk.t)}</p>`:''}<button class="btn sm" data-act="adviceGo" data-v="${i}">${esc(a.al)}</button>`;const nm=rn(r).toLowerCase();
+ if(!p.n)return `<p class="muted adv-plan">Not now: ${esc(p.why)}. Each ${esc(nm)} costs ${money(p.fee)} to hire and ${money(p.sal)} a month.</p>`;
+ return `<p class="adv-plan">You can afford <b>${p.n} ${esc(nm)}${p.n>1?'s':''}</b>: after ${p.n>1?'them':'the hire'} you would still have ${p.rwAfter>=99?'a profitable company':`about <b>${p.rwAfter} months</b> of cash`}. Each costs ${money(p.fee)} to hire and ${money(p.sal)} a month.</p><div class="row"><button class="btn sm" data-act="advHire" data-v="${r}|1">Hire 1</button>${p.n>1?`<button class="btn sm alt" data-act="advHire" data-v="${r}|${p.n}">Hire ${p.n}</button>`:''}</div>`}
 /* Key customers and what to build next: both come from the business type and how the company is doing. */
 function accountsHTML(){const A=E.accountsInfo();if(!A||!A.length)return '';
  return `<section class="trail"><b>Key customers</b><p class="muted">The accounts that matter most. Satisfaction follows what you deliver: product, support, operations and price.</p><ul>${A.map(a=>`<li><b>${esc(a.n)}</b> · ${esc(money(a.rev))}/month · <span class="${a.sat<40?'bad':a.sat>75?'good':''}">satisfaction ${a.sat}</span>${a.why?`<br><span class="muted">${esc(a.sat<45?'Unhappy because ':'Happy because ')}${esc(a.why)}</span>`:''}</li>`).join('')}</ul></section>`}
@@ -1987,7 +2001,7 @@ const A={
  move:()=>myMove('mv'),emove:()=>myMove('emv'),speed:v=>send({type:'speed',v:+v}),
  badges:()=>{LM={k:'badges'};renderModal()},fin:()=>{LM={k:'fin'};renderModal()},cityinfo:()=>{LM={k:'cityp'};renderModal()},
  monthsHelp:()=>{const m=E.monthsInfo(now());LM={k:m.on&&!m.ok?'wait':'months'};renderModal()},
- brandOpen:()=>{LM={k:'brand'};renderModal()},wrstory:()=>{LM={k:'wrapped'};renderModal()},offHide:v=>{OFFHIDE=[...OFFHIDE,String(v)].slice(-20);try{localStorage.setItem('offhide',JSON.stringify(OFFHIDE))}catch(e){}render()},
+ brandOpen:()=>{LM={k:'brand'};renderModal()},wrstory:()=>{LM={k:'wrapped'};renderModal()},skStart:async()=>{SKT=null;await send({type:'skStart'});if(LM&&LM.k==='day')renderModal()},skAns:async v=>{const ms=SKT?Date.now()-SKT.at:0;SKT=null;await send({type:'skAns',i:+v,ms});if(LM&&LM.k==='day')renderModal()},fcTog:()=>{FCOPEN=!FCOPEN;render()},offHide:v=>{OFFHIDE=[...OFFHIDE,String(v)].slice(-20);try{localStorage.setItem('offhide',JSON.stringify(OFFHIDE))}catch(e){}render()},
  brandSet:async v=>{const [c,e]=String(v).split('.').map(Number);await send({type:'brand',c,e});if(LM&&LM.k==='brand')renderModal()},
  caseOpen:()=>{CASEA=[];LM={k:'case'};renderModal()},
  caseAns:async v=>{if(!LM||LM.k!=='case')return;CASEA.push(+v);if(CASEA.length<3){renderModal();return}renderModal();const ans=CASEA.slice(0,3);send({type:'fcase',ans})},
@@ -2061,7 +2075,7 @@ const A={
   bootGo:()=>send({type:'bootstrap'}),
   noteOpen:()=>{if(!NOTE)return;$('#note').classList.remove('on');LM={k:'note'};renderModal()},
   needGo:async v=>{const P=S.pending,a=P&&P.acts&&P.acts[+v];if(!a)return;await send({type:'dismiss'});send(a.act)},
- adviceGo:v=>{const a=ADV[+v];if(a&&a.act){toast(a.al);send(a.act)}},
+ adviceGo:v=>{const a=ADV[+v];if(a&&a.act){toast(a.al);send(a.act)}},advHire:async v=>{const [r,n]=String(v).split('|');const k=Math.max(1,Math.min(5,+n||1));for(let j=0;j<k;j++)await send({type:'hire',r});toast(k>1?`Offers sent to ${k} people.`:'Offer sent.');if(LM)renderModal()},
  desk:()=>{LM={k:'desk'};renderModal()},deskDo:v=>{const [id,i]=String(v).split('|');send({type:'desk',id,i:+i})},
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
