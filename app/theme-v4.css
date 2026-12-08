@@ -449,3 +449,12 @@ small,.small,.muted.small{font-size:max(var(--t1),.85em)}
 .bitem.hrow,.blist .bitem.hrow{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:14px 16px}.hrow-t{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.hrow-t b{font-size:17px}.hrow-m{color:var(--ink);font-size:14px;margin:4px 0 2px}.hrow-i .muted{font-size:14px;line-height:1.45}
 .hrow-a{display:flex;gap:8px;justify-content:flex-end;align-items:stretch;flex-wrap:wrap}.hrow-a .btn{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.hrow-a .btn small{display:block;font-size:12px;font-weight:500;opacity:.85}
 .hire-full{display:grid;gap:8px;justify-items:start;padding:12px 14px;margin:8px 0 12px;border:1px solid var(--line);border-left:3px solid #e0a43a;border-radius:0 var(--r2) var(--r2) 0;background:var(--panel2);font-size:14px}
+.cteams{margin:14px 0}.cteams h3{margin:0 0 4px}.cteams>.muted{font-size:14px;margin:0 0 10px}
+.ct{border:1px solid var(--line);background:var(--panel2);border-radius:var(--r2);padding:12px 14px;margin:8px 0;display:grid;gap:6px}.ct.home{border-color:#e0a43a55}
+.ct-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}.ct-h b{font-size:17px}.ct-d{margin-left:auto;font-size:14px;color:var(--ink)}
+.ct p{margin:0;font-size:14px;line-height:1.45}.ct-team{color:var(--ink)}
+.ct-bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.ct-bar i{display:block;height:100%;background:#3fb67a}.ct-bar.mid i{background:#e0a43a}.ct-bar.bad i{background:#e05a4a}
+.ct-hl.good{color:#3fb67a}.ct-hl.mid{color:#e0a43a}.ct-hl.bad{color:#e88a7e}
+.ct-lead .btn{margin:4px 4px 0 0}.ct-hire{display:flex;flex-wrap:wrap;gap:6px}
+details.ct{padding:0}details.ct>summary{list-style:none;cursor:pointer;padding:12px 14px;min-height:44px;align-items:center}details.ct>summary::-webkit-details-marker{display:none}details.ct>summary::after{content:'▾';margin-left:6px;color:var(--mut,#9aa3ad)}details.ct[open]>summary::after{content:'▴'}
+.ct-in{display:grid;gap:8px;padding:0 14px 14px}.ct-pill{font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid currentColor}.ct-pill.good{color:#3fb67a}.ct-pill.mid{color:#e0a43a}.ct-pill.bad{color:#e88a7e}
