@@ -14,6 +14,7 @@ import { reportCard } from './report.ts';
 import { reviewGame, judgeDecision } from './review.ts';
 import { caseOfDay, caseDayNumber } from './cases.ts';
 import { LIVE as LIVEDEC, LIVE_KINDS } from './live.ts';
+import { liveOn as calOn } from './calendar.ts';
 import { accountsStep, accountApply, launchInfo as launchInfo0, launchStart, launchStep } from './accounts.ts';
 import { LINEUP } from './countries/sectors.ts';
 import { TWISTS, pickTwists, twistArcs } from './twists.ts';
@@ -598,6 +599,12 @@ function liveAdd(hours){if(!S.clim||!['garage','hq'].includes(S.phase)||!NOWRT)r
   const rt=NOWRT+Math.round((hours||2+rng()*4)*3600e3);
   return inboxAdd({title:m.title,from:m.from,text:m.d,c,rt,def:c.length-1,live:k})}}
 /* One shared event a week for every founder; your brand; how close the next milestone is. */
+/* Live events (calendar.ts): real moments on the real calendar for every founder in the country. Each company
+   gets one decision per event, the first time it plays while the event is on. */
+const calDate=now=>new Date((now||0)+19800000);
+function calStep(now){if(!S.clim||!now||(S.phase!=='garage'&&S.phase!=='hq')||(S.mi||0)<2)return;const L=calOn(calDate(now),CTRY);if(!L)return;const key=L.ev.id+L.y,seen=(S.calSeen=S.calSeen||[]);if(seen.includes(key))return;
+ seen.push(key);if(seen.length>30)seen.shift();const e=L.ev.make({co:S.co,rival:(S.rival&&S.rival.n)||'',mrr:Math.max(0,mrr()),money});inboxAdd({...e,from:`${L.ev.icon} Live now`,cal:key,exp:(S.mi||0)+2});log(`Live now: ${L.ev.n}.`)}
+export function calInfo(now){if(!S)return null;const L=calOn(calDate(now),CTRY);if(!L)return null;const m=(S.inbox||[]).find(x=>x.cal===L.ev.id+L.y);return{id:L.ev.id,n:L.ev.n,icon:L.ev.icon,left:L.left,msg:m?{id:m.id,done:!!m.res}:null}}
 function worldStep(now){if(!S.clim||!now||(S.phase!=='garage'&&S.phase!=='hq')||(S.mi||0)<2)return;const wk=weekOfDay(alDay(now));if(S.wev===wk)return;
  S.wev=wk;const w=worldOfWeek(wk),e=w.make({co:S.co,rival:(S.rival&&S.rival.n)||'',campus:S.phase==='hq',users:S.users});inboxAdd({...e,from:'Every founder this week',world:wk,wid:w.id,exp:(S.mi||0)+2});log(`This week on Runway: ${w.n}.`)}
 export function worldInfo(now:number){const wk=weekOfDay(alDay(now)),w=worldOfWeek(wk),m=S&&(S.inbox||[]).find(x=>x.world===wk);
@@ -666,7 +673,7 @@ function wpAct(a,now){if(!wpOn())return 'not now';const st=wpState(now),w=st.w,R
   const pl=PLACES[i],o=explorePick(pl,R(200+i));wpFx(o.fx,`Visit: ${pl.n}`);hbNudge('curious',1,.25);if(pl.id==='rival')hbNudge('market',.8,.08);st.exp.push({id:pl.id,t:o.t});wpDone(now,`${pl.icon} ${pl.n}: ${o.t}`,Object.keys(o.fx).length>0);return}
  if(a.type==='skStart'){if(st.sk)return st.sk.done?(toast('You have played this one. A new challenge comes in a few hours.')||'done'):undefined;const kind=skKind(w);st.sk={kind,q:skillRounds(kind,n=>R(900+n),skCtx()),got:[],done:0,t0:now};return}
  if(a.type==='skAns'){const g=st.sk;if(!g||g.done)return 'no game';const k=g.got.length,q=g.q[k];if(!q)return 'over';const i=int(a.i,-1,q.o.length-1),ms=Math.max(0,Math.min(120000,+a.ms||0));const ok=i===q.a&&ms<=SK_SECS*1000;g.got.push({i,ok,ms:Math.round(ms)});
-  if(g.got.length<g.q.length)return;g.done=1;const sc=skillScore(g.got,g.q.length);g.sc=Math.round(sc*100);S.skl=skLearn(S.skl||{},AREA_OF_GAME[g.kind],sc);hbNudge('craft',sc,.15);const tier=sc>=.8?2:sc>=.5?1:0,N=SKILL_NAMES[g.kind];
+  if(g.got.length<g.q.length)return;g.done=1;stat('skill');const sc=skillScore(g.got,g.q.length);g.sc=Math.round(sc*100);S.skl=skLearn(S.skl||{},AREA_OF_GAME[g.kind],sc);hbNudge('craft',sc,.15);const tier=sc>=.8?2:sc>=.5?1:0,N=SKILL_NAMES[g.kind];
   const FX={pitch:[{hype:-2},{hype:2},{hype:4}],sales:[{},{cashM:.1},{cashM:.3,usersPct:2}],hire:[{},{morale:1},{morale:2}],outage:[{usersPct:-1},{},{hype:2,usersPct:1}]}[g.kind][tier];wpFx(FX,N.n);
   if(g.kind==='pitch'&&tier===2)S.warm=Math.min(2,(S.warm||0)+1);if(g.kind==='hire'&&tier===2)S.hireDisc=Math.max(S.hireDisc||0,.15);
   const res={pitch:['The investor checks her phone halfway through.','A decent meeting. She wants to see next quarter\'s numbers.','She asks to meet your co-investors. A warm intro for your next round.'],sales:['They go quiet and stop replying.','They sign a small trial.','They sign, and ask about your bigger plan.'],hire:['You almost hired the wrong person.','A solid choice.','Great judgement: your next hire costs 15% less to land, and the team is relieved.'],outage:['Customers noticed before you fixed it.','Fixed, with a few angry messages.','Fixed before most customers noticed. The team calls it a clean save.']}[g.kind][tier];
@@ -2442,7 +2449,7 @@ function inboxAdd(m){if(!S.clim)return;const box=(S.inbox=S.inbox||[]);const x={
  while(box.length>25){const j=box.map(y=>!!(y.res||!y.c)).lastIndexOf(true);box.splice(j>=0?j:box.length-1,1)}if(x.fx&&!x.c&&!x.applied)ap(x.fx,x.title);return x}
 function msgResolve(m,i,late){if(m.pid||m.rt||m.c.length>1)hbNudge('reply',late?0:1,late?.3:.12);const c=m.c[i],r=pick(c),p=(S.ppl||[]).find(y=>y.id===m.pid);ap(r.fx||{},m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach(a=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);if(c.alumHire&&!late){const a=c.alumHire;if(heads()+(S.pend||[]).length>=seats()){m.noDesk=1;S.alumni=[a,...(S.alumni||[])].slice(0,3)}else S.pend.push({r:a.role,at:S.clock+30*PACE(),alum:a})}if(c.hire&&!late&&!hireRole(c.hire)){S.cash+=IN(c.fee||0,'hire','Hiring fee returned: no free desk');m.noDesk=1}{const rv=r.rv??c.rv;if(rv&&S.rival)S.rival.str=Math.max(0,Math.min(.95,Math.round(((S.rival.str||0)+rv)*100)/100))}{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(c.agendaYes&&AGENDA[c.agendaYes])AGENDA[c.agendaYes].fx();
  if(p)p.trust=clamp(p.trust+(c.trust||0)-(late?5:0));if(p)personRemember(p,m,c,late);if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);if(c.refer)referHire(p);
- m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');if(m.world&&!late)emit({t:'feed',k:'world',m:`${worldOfWeek(m.world).n}: chose "${c.l}"`});if(late)m.late=1;m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
+ if(!late)stat('reply');m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');if(m.world&&!late)emit({t:'feed',k:'world',m:`${worldOfWeek(m.world).n}: chose "${c.l}"`});if(late)m.late=1;m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
 function inboxStep(){(S.inbox||[]).forEach(m=>{if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp)msgResolve(m,m.c.length-1,true)})}
 function personJoin(r,al){if(!S.clim)return;const ppl=(S.ppl=S.ppl||[]);if(ppl.filter(p=>p.role!=='cofounder').length>=6&&!al)return;const n=(S.pplN=(S.pplN||0)+1);
  ppl.push(al?{id:'p'+n,n:al.n,role:r,tr:TRAIT_KEYS.includes(al.tr)?al.tr:TRAIT_KEYS[0],trust:70,mi:S.mi||0,xp:al.xp||0,from:al.co||''}:{id:'p'+n,n:pickName(hh('pg',n)%2?'f':'m','ppl'+n),role:r,tr:TRAIT_KEYS[hh('tr',n)%TRAIT_KEYS.length],trust:50,mi:S.mi||0,xp:0})}
@@ -2517,7 +2524,7 @@ function useAbility(id){const p=(S.ppl||[]).find(x=>x.id===id);if(!p)return 'nob
  if((p.trust||50)<40)return toast(`${p.n} is not in the mood to go the extra mile for you right now.`)||'trust';
  const m=Math.max(0,mrr()),oc=Math.max(0,opsCost()),r=S.rival,fx={build:{usersPct:l},deal:{cash:Math.round(m*.15*l)},viral:{hype:3*l},save:{usersPct:l},rally:{morale:4*l},polish:{hype:2*l,usersPct:Math.ceil(l/2)},focus:{morale:2*l,usersPct:Math.ceil(l/2)},books:{cash:Math.round(m*.08*l)},sweep:{cash:Math.round(oc*.1*l)},terms:{cash:Math.round(oc*.12*l)},night:{morale:3*l,hype:2*l},audit:{hype:l},shield:{}}[A.k]||{};
  if((A.k==='shield'||A.k==='audit')&&r)r.str=Math.max(0,Math.round((r.str-(A.k==='shield'?.02:.01)*l)*100)/100);
- ap(fx,`${p.n}: ${A.n}`);p.used=mi;p.xp=(p.xp||0)+1;p.trust=clamp((p.trust||50)+2);log(`${p.n} used ${A.n}. ${A.d(l)}`,'good');trailPush(`${p.n}: ${A.n}`,'ability',0,0,0);save();render()}
+ ap(fx,`${p.n}: ${A.n}`);stat('ability');p.used=mi;p.xp=(p.xp||0)+1;p.trust=clamp((p.trust||50)+2);log(`${p.n} used ${A.n}. ${A.d(l)}`,'good');trailPush(`${p.n}: ${A.n}`,'ability',0,0,0);save();render()}
 export function peopleInfo(state){if(state)bindView(state);if(!S||!S.ppl)return [];const mi=S.mi||0;return S.ppl.map(p=>{const l=lvlOf(p.xp||0),A=ABIL[p.role],cd=abCd(p.role,l),wait=p.used==null?0:Math.max(0,cd-(mi-p.used));
  return{id:p.id,n:p.n,role:p.role,roleName:p.role==='cofounder'?'Co-founder':rn(p.role),tr:p.tr,trust:Math.round(p.trust||50),lvl:l,xp:p.xp||0,next:nextAt(p.xp||0),from:p.from||'',ab:A?{n:A.n,d:A.d(l),cd,wait,ok:wait===0&&(p.trust||50)>=40}:null}})}
 export function crewOf(state){if(state)bindView(state);if(!S)return [];return crewFrom(S.ppl||[],S.co,new Date().toISOString().slice(0,10))}
@@ -2750,7 +2757,7 @@ const ACTIONS={
  dismiss:a=>{if(a&&a.t&&M&&String(M.k).slice(0,10)!==a.t)return;if(M&&((M.k==='succ'&&!M.forced)||INFO.includes(M.k)||(M.k==='scene'&&!M.choices)||M.k==='attack'||M.k==='city'))M=null},
  speed:a=>{const v=int(a.v,1,3);if(v)S.speed=v},
  ai:a=>{S.aiOn=!!a.on}};
-function advanceNow(now,mode){NOWRT=now;alRefill(now);if(mode!=='predict'){awayCheck(now);opsDaily(now);liveStep(now);worldStep(now)}if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
+function advanceNow(now,mode){NOWRT=now;alRefill(now);if(mode!=='predict'){awayCheck(now);opsDaily(now);liveStep(now);worldStep(now);calStep(now)}if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
  /* Up to 90 seconds since the last save counts as live play (the server only saves a refresh when something changed);
     longer gaps are an offline catch-up, capped at 10 minutes. */
  const offline=el>90&&mode!=='predict';/* the campus waits while you are away: no months pass without you */let dt=offline?0:Math.min(el,90)*(S.speed||1);const up0=S.b.filter(b=>b.up).length,hq0=(S.pend||[]).length;if(offline){waitShrink(Math.min(el,3600));tick(0,'offline')}const m=mode==='predict'?'predict':offline?'offline':'live';

@@ -160,13 +160,30 @@ export const MISSIONS: MissionDef[] = [
   { id: 'land1', stat: 'land', goal: 1, gems: 8, label: 'Buy a new plot of land', hq: true },
   { id: 'city1', stat: 'city', goal: 1, gems: 12, label: 'Launch in a new city', hq: true },
   { id: 'round1', stat: 'round', goal: 1, gems: 15, label: 'Close a funding round', hq: true },
+  { id: 'skill1', stat: 'skill', goal: 1, gems: 6, label: 'Play a skill game while you wait', hq: true },
+  { id: 'ability1', stat: 'ability', goal: 1, gems: 5, label: 'Use one of your people\'s abilities', hq: true },
+  { id: 'reply3', stat: 'reply', goal: 3, gems: 5, label: 'Answer 3 messages in your inbox', hq: true },
 ];
 
-const pickMissions = (userId: string, day: string, hq: boolean) => {
+/* The founder's weakest area (the skill model) decides one of the day's goals: practice where it helps most. */
+const FOR_AREA: Record<string, string> = { hiring: 'hire2', sales: 'skill1', product: 'upgrade3', fundraising: 'skill1', cash: 'reply3', people: 'ability1' };
+function weakArea(state: GameState | null): string | null {
+  const sk: any = (state as any)?.skl || {};
+  const xs = Object.entries(sk).filter(([, v]: any) => v && v.n >= 3).sort((a: any, b: any) => a[1].v - b[1].v);
+  return xs.length >= 2 && (xs[0][1] as any).v < 50 ? xs[0][0] : null;
+}
+
+const pickMissions = (userId: string, day: string, hq: boolean, state: GameState | null = null) => {
   const pool = MISSIONS.filter((m) => (hq ? m.hq : !m.hq || m.id === 'month3'));
   const seed = createHash('sha256').update(userId + day).digest();
-  const ranked = pool.map((m, i) => ({ m, r: seed[i % seed.length] })).sort((a, b) => a.r - b.r);
-  return (hq ? ranked.slice(0, 3) : ranked.slice(0, 1)).map((x) => x.m);
+  const ranked = pool.map((m, i) => ({ m, r: seed[i % seed.length] })).sort((a, b) => a.r - b.r).map((x) => x.m);
+  if (!hq) return ranked.slice(0, 1);
+  // one goal trains your weakest founder skill, one is something to do while you wait, one is the luck of the day
+  const w = weakArea(state), first = w ? pool.find((m) => m.id === FOR_AREA[w]) : null;
+  const wait = ranked.find((m) => ['skill1', 'ability1', 'reply3'].includes(m.id) && m !== first);
+  const out = [first, wait].filter(Boolean) as MissionDef[];
+  for (const m of ranked) { if (out.length >= 3) break; if (!out.includes(m)) out.push(m); }
+  return out;
 };
 
 export async function missions(userId: string, gameId: string | null, state: GameState | null) {
@@ -178,13 +195,14 @@ export async function missions(userId: string, gameId: string | null, state: Gam
   const stale = !row || row.game_id !== gameId || (hq && list.length < 3);
   if (stale) {
     const claimed = new Set(list.filter((m) => m.claimed).map((m) => m.id));
-    list = pickMissions(userId, day, hq).map((m) => ({ id: m.id, goal: m.goal, gems: m.gems, base: stats[m.stat] || 0, claimed: claimed.has(m.id) }));
+    list = pickMissions(userId, day, hq, state).map((m) => ({ id: m.id, goal: m.goal, gems: m.gems, base: stats[m.stat] || 0, claimed: claimed.has(m.id) }));
     await db().from('daily_missions').upsert({ user_id: userId, day, game_id: gameId, missions: list });
   }
   return list.map((m) => {
     const def = MISSIONS.find((d) => d.id === m.id)!;
     const progress = Math.max(0, Math.min(m.goal, (stats[def.stat] || 0) - m.base));
-    return { id: m.id, label: def.label, goal: m.goal, gems: m.gems, progress, done: progress >= m.goal, claimed: !!m.claimed };
+    const w = weakArea(state), why = w && FOR_AREA[w] === m.id ? `Practice for your weakest skill (${w})` : '';
+    return { id: m.id, label: def.label, goal: m.goal, gems: m.gems, progress, done: progress >= m.goal, claimed: !!m.claimed, why };
   });
 }
 
