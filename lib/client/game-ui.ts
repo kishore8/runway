@@ -778,8 +778,8 @@ const meterRes=(ic,k,v)=>`<span class="chip res" title="${k} ${Math.round(v)}%">
 /* Big changes in cash count up or down with a short flash, so a payment or a round feels like it landed.
    Small ticks (money coming in second by second) just update. */
 let CU={};function countUp(bar){if(RM)return;for(const k of ['Cash','ARR']){const el=bar.querySelector(`.v[data-k="${k}"]`);if(!el)continue;const to=k==='Cash'?S.cash:arr(),c=CU[k];if(!c){CU[k]={v:to};continue}
- const from=c.anim?c.shown:c.v,d=to-from;if(Math.abs(d)<Math.max(Math.abs(from)*.03,k==='Cash'?20000:50000)){if(!c.anim)c.v=to;continue}
- c.v=to;c.anim=1;c.from=from;c.t0=performance.now();const chip=el.closest('.chip');if(chip){chip.classList.remove('bump-up','bump-down');void chip.offsetWidth;chip.classList.add(d>0?'bump-up':'bump-down')}
+ if(!Number.isFinite(to))continue;const from=c.anim&&Number.isFinite(c.shown)?c.shown:c.v,d=to-from;if(Math.abs(d)<Math.max(Math.abs(from)*.03,k==='Cash'?20000:50000)){if(!c.anim)c.v=to;continue}
+ c.v=to;c.anim=1;c.from=from;c.shown=from;c.t0=performance.now();const chip=el.closest('.chip');if(chip){chip.classList.remove('bump-up','bump-down');void chip.offsetWidth;chip.classList.add(d>0?'bump-up':'bump-down')}
  const step=t=>{const q=Math.min(1,(t-c.t0)/600),e=1-Math.pow(1-q,3);c.shown=c.from+(c.v-c.from)*e;const el2=document.querySelector(`#bar .v[data-k="${k}"]`);if(el2)el2.textContent=money(Math.round(c.shown));if(q<1)requestAnimationFrame(step);else c.anim=0};requestAnimationFrame(step)}}
 function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='over';let h='';
  /* middle: stats. This zone scrolls sideways when it does not fit, so it never pushes into the buttons. */
