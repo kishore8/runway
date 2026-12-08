@@ -167,3 +167,25 @@
 #sheet .ct-h b{font:600 var(--t2)/1.3 var(--fb)}
 #sheet .ct p{font-size:var(--t1)}
 #sheet .ct-pill{font:600 11px/1 var(--fb);padding:4px 8px;border:0;background:var(--u-soft)}
+
+/* ===================== Home screen and interaction polish ===================== */
+/* side panel: actions in a tidy grid, the main action first and full width */
+#side .row:has(>.btn){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#side .row:has(>.btn)>.btn{width:100%;min-width:0;justify-content:center;text-align:center;white-space:normal;line-height:1.25;min-height:44px}
+#side .row:has(>.btn)>.btn:not(.alt){grid-column:1/-1;order:-2}
+#side .row:has(>.btn)>[data-act=bootGo]{grid-column:1/-1;order:-1}
+#side .stat2:has(>div:only-child){display:block}
+#side .stat2>div:only-child{display:flex!important;justify-content:space-between;align-items:baseline}
+#side h3{font:600 var(--t3)/1.3 var(--fb)}
+
+/* the month button in the garage is a solid bar, so it never sits on top of the report */
+.panel>.btn[data-act=next]{width:100%;min-height:48px;display:flex;justify-content:center;align-items:center;box-shadow:0 -14px 22px 6px var(--panel,#1a2128)!important;z-index:3}
+
+/* top bar: on laptop widths drop the cash-flow chip (it is in Finances) instead of clipping it */
+@media(max-width:1439px) and (min-width:641px){#bar .cfwrap{display:none!important}}
+
+/* feedback on every tap, and a visible focus ring for keyboard players */
+.btn,.ctab,.fn-tab,.fn-chip,.citem,.choices button,.dk-o,#tabbar button{transition:transform .08s ease,background-color .15s ease,border-color .15s ease,color .15s ease}
+.btn:active:not([disabled]),.choices button:active,.dk-o:active,.citem:active,#tabbar button:active{transform:scale(.97)}
+.btn:focus-visible,.ctab:focus-visible,.fn-tab:focus-visible,.fn-chip:focus-visible,.citem:focus-visible,.choices button:focus-visible,#tabbar button:focus-visible,.xclose:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01ms!important}}
