@@ -39,6 +39,9 @@ const Action = z
     // your brand: colour and mark
     c: z.number().int().min(0).max(7).optional(),
     e: z.number().int().min(0).max(5).optional(),
+    // how long a story was read before answering, and how long a skill-game answer took (milliseconds)
+    rt: z.number().min(0).max(36e5).optional(),
+    ms: z.number().min(0).max(36e5).optional(),
   })
   .strict();
 
