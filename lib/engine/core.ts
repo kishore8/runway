@@ -523,8 +523,14 @@ const heads=()=>Object.keys(ROLES).reduce((a,r)=>a+st(r),0);
    People are one team; the desk view fills the HQ city first, then the other cities in the order you opened them. */
 const WROLE=()=>SK().desk||{lab:'eng',ai:'eng',sales:'rep',mkt:'mkt',hub:'sup',shield:'law'};
 function deskMap(){const m={},cs=S.cities&&S.cities.length?S.cities:[S.city];for(const c of cs)m[c]={c,desks:0};const home=cs[0];
+ /* HQ seats 3 desks a level. Each other city's office (1 desk, +1 a level) and each work building (1 desk for its role)
+    add more, together at most half of what HQ seats. The limit is shared out by city
+    without losing any desk to rounding, so every building or upgrade you add counts until the limit. */
  for(const b of S.b||[]){const c=cityOf(b.i);if(c==null)continue;const x=m[c]||(m[c]={c,desks:0});if(b.t==='hq'){if(c!==home)x.desks+=1+b.lvl}else if(WROLE()[b.t]&&b.lvl>0)x.desks+=1}
- const hqD=3+hqL()*3,capX=Math.ceil(hqD/2);let extra=0;for(const k in m)extra+=m[k].desks;const f=extra>capX?capX/extra:1;for(const k in m)m[k].desks=Math.floor(m[k].desks*f);m[home].desks+=hqD;return m}
+ const hqD=3+hqL()*3,capX=Math.ceil(hqD/2);let extra=0;for(const k in m)extra+=m[k].desks;
+ if(extra>capX){const share=Object.keys(m).map(k=>({k,v:m[k].desks*capX/extra}));let left=capX;for(const o of share){const f=Math.floor(o.v);m[o.k].desks=f;left-=f}
+  share.sort((a,b)=>(b.v%1)-(a.v%1));for(const o of share){if(left<=0)break;m[o.k].desks++;left--}}
+ m[home].desks+=hqD;return m}
 const seats=()=>{if(S.phase!=='hq'||!(S.b||[]).length)return 3+hqL()*3;let n=0;const m=deskMap();for(const k in m)n+=m[k].desks;return n};
 /* empty work desks: one per work building for its role, minus the people in that role (and those joining) */
 function roleDesks(){const d={},W=WROLE();for(const b of S.b||[]){const r=W[b.t];if(r&&b.lvl>0)d[r]=(d[r]||0)+1}return d}
@@ -2838,7 +2844,7 @@ export const legalNames=()=>PK?PK.legal:{pvt:'Pvt Ltd',llp:'LLP'};
 export const countryOf=(state)=>(state&&state.country)||'in';
 export {COUNTRY_LIST,PACKS};
 function bind(state){applyPack(state.country||'in');S=state;M=S.pending||null;EV=[];QUIET=false;migrate();ensureCast()}
-function finish(now){if(!M)nextScene();if(S&&S.phase&&S.phase!=='intro')ledCheck();ensureCast();if(S){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
+function finish(now){if(!M)nextScene();/* every result gets its own number, so the screen can tell one it has shown from a new one */if(M&&M.k==='evout'&&!M.id)M.id=(S.evN=(S.evN||0)+1);if(S&&S.phase&&S.phase!=='intro')ledCheck();ensureCast();if(S){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 export type GameState=any;
@@ -2877,7 +2883,7 @@ export function act(state:GameState,action:{type:string;[k:string]:any},now:numb
 export function predictAct(state:GameState,action:{type:string;[k:string]:any},now:number){bind(clone(state));QUIET=true;try{advanceNow(now,'predict');const f=(ACTIONS as any)[action.type];if(!f)return{state,error:'unknown action',toasts:[]};EV=[];const before=JSON.stringify([S,M]);QUIET=false;const err=f(action);QUIET=true;const changed=JSON.stringify([S,M])!==before;const toasts=EV.filter(e=>e.t==='toast').map(e=>e.m);const r=finish(now);return{state:r.state,error:typeof err==='string'?err:undefined,toasts,changed}}finally{QUIET=false}}
 
 /** Advance real time (campus phase). mode 'predict' is for client-side display only: no raids, events or randomness. */
-export function advance(state:GameState,now:number,mode:'live'|'predict'='live',mutate=false){bind(mutate?state:clone(state));if(mode==='predict')QUIET=true;advanceNow(now,mode);if(mode!=='predict'){storyCheck();checkAch();cinema()}const r=finish(now);QUIET=false;return r}
+export function advance(state:GameState,now:number,mode:'live'|'predict'='live',mutate=false){bind(mutate?state:clone(state));if(mode==='predict')QUIET=true;/* a plain result belongs to the answer of the action that caused it: reopening or re-syncing never shows it again */if(mode!=='predict'&&M&&M.k==='evout'&&M.r&&!M.r.raise&&!M.r.city)M=null;advanceNow(now,mode);if(mode!=='predict'){storyCheck();checkAch();cinema()}const r=finish(now);QUIET=false;return r}
 
 /** Daily streak bonus, decided by the server from the player's profile. */
 /** A deal between two players: one buys the other's company (lib/game/offers.ts). The buyer pays cash and takes
