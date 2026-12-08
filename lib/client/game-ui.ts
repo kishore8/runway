@@ -540,7 +540,12 @@ function svgFlag(x,y){const c=CC(),R=(a,b,w,h,f)=>`<rect x="${x+a}" y="${y+b}" w
  if(c==='ng')return R(0,0,4.67,12,'#008751')+R(4.67,0,4.67,12,'#fff')+R(9.33,0,4.67,12,'#008751');
  return R(0,0,14,4,'#ff9933')+R(0,4,14,4,'#fff')+R(0,8,14,4,'#138808')}
 function wheel(g,x,z,r=.09){g.add(cyl(r,r,.06,0x1c1c1c,x,r,z,12).rotateX(Math.PI/2))}
-function mkCar(k){const T=THREE,g=new T.Group(),kind=k%5;
+/* delivery businesses fill the road with their own riders: a scooter in your colour with a delivery box */
+const DELIV=['qcom','food','logistics','pet','pharma','b2b'];
+function mkRider(k){const T=THREE,g=new T.Group();let col=0xff7a1a;try{col=C3(E.brandInfo(S).color).getHex()}catch(e){}
+ g.add(rbox(.45,.16,.14,col,0,.24,0,.05));g.add(box(.06,.26,.06,0x333,.2,.4,0));g.add(meshAt(new T.CapsuleGeometry(.08,.14,4,8),mat(col),-.03,.5,0));g.add(meshAt(new T.SphereGeometry(.08,10,8),mat(0x222222),-.03,.7,0));
+ g.add(rbox(.2,.2,.2,col,-.22,.5,0,.03));g.add(box(.21,.04,.21,0xffffff,-.22,.6,0,false));wheel(g,.18,0,.08);wheel(g,-.18,0,.08);g.userData.p=(k*.37)%1;g.userData.v=.011+(k%3)*.002;return g}
+function mkCar(k){if(S&&S.phase==='hq'&&DELIV.includes(S.sector)&&k%3===1)return mkRider(k);const T=THREE,g=new T.Group(),kind=k%5;
  if((kind===0||kind===3)&&CC()!=='in'){/* local taxi (or Lagos danfo bus) */const tc=TAXI[CC()]||TAXI.us;if(CC()==='ng'&&kind===3){g.add(rbox(1.1,.5,.48,tc[0],0,.42,0,.08));g.add(box(1.02,.16,.5,0x1b1d22,0,.52,0,false));g.add(box(1.12,.04,.5,0x1b1d22,0,.3,0,false));[-.34,.34].forEach(x=>{wheel(g,x,.2,.09);wheel(g,x,-.2,.09)})}else{g.add(rbox(.84,.3,.44,tc[0],0,.3,0,.08));g.add(rbox(.5,.24,.4,tc[1],-.04,.52,0,.06));g.add(box(.18,.07,.12,tc[2],-.04,.68,0,false));[-.27,.27].forEach(x=>{wheel(g,x,.2);wheel(g,x,-.2)})}}
  else if(kind===0||kind===3){/* auto-rickshaw */g.add(rbox(.62,.34,.4,0x1fa35c,0,.3,0,.08));g.add(rbox(.5,.3,.42,0xffd23f,-.04,.6,0,.1));g.add(box(.05,.2,.38,0x222,.25,.5,0,false));wheel(g,.24,0,.08);wheel(g,-.2,.17,.08);wheel(g,-.2,-.17,.08)}
  else if(kind===1){/* scooter */g.add(rbox(.45,.16,.14,[0xe8504a,0x4f8ff7,0xffffff][k%3],0,.24,0,.05));g.add(box(.06,.26,.06,0x333,.2,.4,0));g.add(meshAt(new T.CapsuleGeometry(.08,.14,4,8),mat(ROLECOL.eng),-.03,.5,0));g.add(meshAt(new T.SphereGeometry(.08,10,8),mat(0xe8504a),-.03,.7,0));wheel(g,.18,0,.08);wheel(g,-.18,0,.08)}
@@ -623,7 +628,7 @@ function onPick(d){if(!d)return;snd('click');
  if(d.collect!==undefined){const bb=W.bub[d.collect];flyCoins(bb&&bb.m.userData.coin?7:5,bb&&bb.m.userData.coin?'🪙':'👥');if(bb){const[x,z]=tilePos(d.collect);sparkle(x,bb.m.userData.y,z)}return collect(d.collect)}
  if(d.sur){send({type:'surprise'});return}
  if(d.land){const L=LANDS[d.land];if(L)focus(L.x*.4,L.z*.4);return landAct(d.land)}
- if(d.i!==undefined){const[x,z]=tilePos(d.i);focus(x*.5,z*.5);if(S.phase==='hq'){if(blockKind(d.i)){toast(blockKind(d.i)==='w'?'Water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return}if(!plotOpen(d.i)&&!S.b.some(b=>b.i===d.i)){LM={k:'land',c:cityOf(d.i),p:parcelOf(d.i)};return renderModal()}return A.tile(String(d.i))}
+ if(d.i!==undefined){const[x,z]=tilePos(d.i);focus(x*.75,z*.75);if(W.on&&W.goalDist>VIEWD*.9)W.goalDist=VIEWD*.8;if(S.phase==='hq'){if(blockKind(d.i)){toast(blockKind(d.i)==='w'?'Water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return}if(!plotOpen(d.i)&&!S.b.some(b=>b.i===d.i)){LM={k:'land',c:cityOf(d.i),p:parcelOf(d.i)};return renderModal()}return A.tile(String(d.i))}
   toast(S.phase==='intro'?'Pick what you will build below, then start your company.':S.phase==='over'?'Start a new game to build again.':'Campus plots unlock at ₹1 crore ARR. For now you work from home.')}}
 function sparkle(x,y,z){if(!W.on||RM)return;const T=THREE,ps=[],m=new T.MeshBasicMaterial({color:0xffe27a});for(let i=0;i<16;i++){const p=meshAt(new T.OctahedronGeometry(.07,0),m,x,y,z,false);p.userData.v=[(Math.random()-.5)*4,Math.random()*4,(Math.random()-.5)*4];W.sc.add(p);ps.push(p)}
  let life=.8;W.fx.push(dt=>{life-=dt;ps.forEach(p=>{const v=p.userData.v;v[1]-=9*dt;p.position.x+=v[0]*dt;p.position.y+=v[1]*dt;p.position.z+=v[2]*dt;p.rotation.y+=dt*8});if(life<=0){ps.forEach(p=>W.sc.remove(p));return false}return true})}

@@ -1176,7 +1176,15 @@ const EVK=[['outage',/server|outage|downtime|crash|went down|app is slow|traffic
  ['rival',/rival|competitor|cashback|poach|price war|undercut/i],['reg',/gst|tax|notice|audit|regulat|licen|inspect|rbi|sebi|fssai|compliance|court/i],
  ['people',/quit|resign|attrition|strike|union|walk out|burnout|morale/i],['money',/investor|loan|bank|bridge|valuation|payroll/i]];
 const evKind=e=>{let ti=e.title;if(typeof ti==='function'){try{ti=ti(sec())}catch(x){ti=''}}const t=`${ti||''} ${typeof e.text==='string'?e.text:''} ${Array.isArray(e.lines)?e.lines.map(l=>l[1]).join(' '):''}`;const k=EVK.find(([,re])=>re.test(t));return k?k[0]:''};
-function evWeight(e,F=B2.featuresOf(brainRaw())){if(!S.clim)return 1;return evWeight0(e,F)*brainW(e)*brainNew(e)*habitW(e,F)*B2.learnedWeight(evKind(e),F)*B2.directorWeight(evKind(e),F,S.br&&S.br.lastK)*practiceW(e,F)*storyW(e)}
+/* ---- difficulty that adjusts ----
+   Across games: a first company is played at normal difficulty. A founder who has run several companies and never got
+   past a seed round gets a little help; one who has taken a company to a Series C or an IPO meets more trouble and
+   tougher launches. Within a game: a company cruising with years of cash and strong growth meets more trouble. */
+function dda(){if(!S||!S.runs)return 0;const L=S.lvl||1,b=S.bestG||0;return Math.max(-.25,Math.min(.4,(L-3)*.08+(b>=4?.15:b>=2?.05:-.1)))}
+function cruise(){if(!S.clim||S.phase!=='hq'||(S.mi||0)<12)return 0;const rw=T0(()=>runwayM()),g=T0(()=>mom());return rw!=null&&(rw>=48||netBurn()<=0)&&g!=null&&g>.08?1:0}
+const TROUBLE=['money','outage','security','rival','reg','people','support'];
+function ddaW(e){const k=evKind(e);if(!TROUBLE.includes(k))return 1;return Math.max(.6,1+.6*dda())*(cruise()?1.12:1)}
+function evWeight(e,F=B2.featuresOf(brainRaw())){if(!S.clim)return 1;return ddaW(e)*evWeight0(e,F)*brainW(e)*brainNew(e)*habitW(e,F)*B2.learnedWeight(evKind(e),F)*B2.directorWeight(evKind(e),F,S.br&&S.br.lastK)*practiceW(e,F)*storyW(e)}
 /* the skill model: a little more practice in your weakest area, never while the story is already tense */
 function practiceW(e,F){const w=skExt(S.skl||{}).weak;if(!w)return 1;return B2.practiceWeight(evKind(e),KINDS_OF[w]||[],F)}
 /* the brain prefers what this founder has not lived through yet: each time an event has happened makes it less likely */
@@ -1184,7 +1192,7 @@ function brainNew(e){const n=(S.seenN||{})[typeof e.title==='function'?'':e.titl
 function seenCount(e){if(!e||typeof e.title!=='string')return;const N=S.seenN||(S.seenN={});N[e.title]=(N[e.title]||0)+1}
 /* A company that has stopped growing: the board asks for a plan. The second time, after ten years of investor money, it is not optional. */
 /* what key customers and launches need from the engine */
-function KAPI(){const T=(f,d)=>{try{const v=f();return v==null||Number.isNaN(v)?d:v}catch(e){return d}};return{slots:()=>flagship()?2:1,fast:()=>flagship()?.75:1,rnd:()=>flagship()?.08:0,arch:ARCH(),sector:S.sector,ctry:CTRY,hh,rng,money,
+function KAPI(){const T=(f,d)=>{try{const v=f();return v==null||Number.isNaN(v)?d:v}catch(e){return d}};return{slots:()=>flagship()?2:1,fast:()=>flagship()?.75:1,rnd:()=>(flagship()?.08:0)-.1*dda(),arch:ARCH(),sector:S.sector,ctry:CTRY,hh,rng,money,
  mrr:()=>T(()=>mrr(),0),burn:()=>T(()=>burn(),0),eng:()=>T(()=>st('eng'),0)+(S.team||0),quality:()=>T(()=>mQual(),1),supCov:()=>T(()=>supCov(),1),
  opsHealth:()=>T(()=>{const o=opsInfo();return o?o.health:70},70),price:()=>T(()=>lev().price,1),outage:()=>T(()=>S.users/cap()>.97,false),
  season:()=>T(()=>seasonNow().mul,1),rival:()=>(S.rival&&S.rival.n)||'',log:(t,k)=>log(t,k),inboxAdd:m=>inboxAdd(m),
@@ -2913,13 +2921,13 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 
 export type GameState=any;
 export type GameEvent={t:string;[k:string]:any};
-export type NewGameOptions={name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string;pace?:number;daily?:boolean;lessons?:string[];climKey?:string;origin?:string;prevCo?:string;team?:boolean;pledge?:string;alumni?:any[]};
+export type NewGameOptions={best?:number;name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string;pace?:number;daily?:boolean;lessons?:string[];climKey?:string;origin?:string;prevCo?:string;team?:boolean;pledge?:string;alumni?:any[]};
 
 /** Start a new company. */
 export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  applyPack(PACKS[o.country]?o.country:'in');const sc=SECTORS.find(x=>x.id===o.sector)||SECTORS[0],lvl=Math.max(1,Math.min(8,Math.floor(o.lvl||1)));S.country=CTRY;const city=CITIES.slice(0,lvl>=3?CITIES.length:6).includes(o.city)?o.city:CITIES[0];
  const yr=Math.min(CUR_Y,Math.max(2017,Math.floor(o.year)||CUR_Y));
- Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:new Date((o.now||Date.now())+19800000).getUTCMonth(),aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.max,d:alDay(o.now),t:o.now};S.climKey=str(o.climKey||'',60)||`${S.seed}|${S.co}`;
+ Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:new Date((o.now||Date.now())+19800000).getUTCMonth(),aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),bestG:Math.max(0,Math.min(6,Math.floor(Number(o.best)||0))),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.max,d:alDay(o.now),t:o.now};S.climKey=str(o.climKey||'',60)||`${S.seed}|${S.co}`;
  /* who the founder is (origins.ts): decides chapter 1, starting money and buzz, and every line that looks back */
  S.origin=ORIGINS[o.origin]?o.origin:'laidoff';S.prevCo=str(o.prevCo||'',24);{const st=ORG().start;S.cash=Math.round(S.cash*st.cash/1000)*1000;S.hype=clamp(S.hype+st.hype);S.morale=clamp(S.morale+st.morale)}
  S.les=(o.lessons||[]).filter(k=>LESSONS[k]).slice(0,8);if(o.pledge&&PLEDGES[o.pledge])S.pledge={k:o.pledge};S.alumni=(Array.isArray(o.alumni)?o.alumni:[]).filter(a=>a&&ABIL[a.role]&&a.role!=='cofounder').slice(0,3).map(a=>({n:String(a.n||'').slice(0,24),role:a.role,tr:String(a.tr||''),xp:Math.max(0,Math.min(60,+a.xp||0)),co:String(a.co||'').slice(0,40)}));if(les('rest'))S.morale=clamp(S.morale+10);if(les('board'))S.boardConf=10;
@@ -3072,6 +3080,7 @@ export function introState(){return fresh()}
 export function bindView(state:GameState){applyPack(state.country||'in');S=state;M=state.pending||null;ensureCast()}
 export const nm=(t:string)=>nameMap(t);
 export function castName(state,id){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
+export {dda as ddaLevel};
 export {explainMonth,CATN,mQual,mVal,mShare,supCov,mDist,rivalS,ARCH};
 export {needs,evKind,evWeight,opsNow,opsRaise,prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,runwayInfo,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};
 /** Why the company failed, in the player's own numbers: up to three causes (worst first), the month it
