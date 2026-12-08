@@ -197,8 +197,8 @@ console.log('reached campus', out.filter((r) => r.ms.campus).length, 'avg month'
 // a real success is a listing, or a sale that pays the founder something (a £0 buyout is not a win)
 const win = (r: any) => r.listed || (r.end === 'acq' && (r.state.payout || 0) > 0);
 console.log('real success (IPO, or a sale that paid the founder)', out.filter(win).length, 'of', out.length, '=', Math.round((out.filter(win).length * 100) / Math.max(1, out.length)) + '%', '| private equity buyouts', out.filter((r) => r.state.exitKind === 'pe').length, '| paid founder 0', out.filter((r) => r.end === 'acq' && !(r.state.payout > 0)).length);
+for (const st of styles) { const g = out.filter((r) => r.style === st); console.log(`real success ${st}`, g.filter(win).length, 'of', g.length); }
 console.log('listed', out.filter((r) => r.listed).length, 'avg quarters as public co', (out.filter((r) => r.listed).reduce((a, r) => a + r.qn, 0) / Math.max(1, out.filter((r) => r.listed).length)).toFixed(1));
-console.log('chapters reached', by('ch'));
 console.log('by sector', SECT.map((s: string) => `${s}:${out.filter((r) => r.sector === s && (r.listed || r.end === 'acq')).length}/${out.filter((r) => r.sector === s).length}`).join(' '));
 const bad = out.filter((r) => r.end === 'STUCK' || r.end === 'timeout' || r.errors);
 console.log('problems', bad.length);

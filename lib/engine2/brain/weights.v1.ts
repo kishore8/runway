@@ -27,6 +27,12 @@ export const SIGNALS: Signal[] = [
   { id: 'runway_long', k: 'cash', side: 'good', ev: 'money', f: 'runway', test: 'ge', t: 24, a: 0, b: 0.5, when: ['runway', 'lt', 99] },
   { id: 'profitable', k: 'cash', side: 'good', ev: 'money', f: 'runway', test: 'ge', t: 99, a: 0, b: 0.7 },
   { id: 'morale_high', k: 'team', side: 'good', ev: 'people', f: 'morale', test: 'gt', t: 75, a: 0, d: 25, b: 0 },
+  // the founder's recent decisions (need at least 6 to judge a pattern)
+  { id: 'd_spend', k: 'cash', side: 'press', ev: 'money', f: 'dSpend', test: 'gt', t: 0.65, a: 1.5, b: 0.25, when: ['runway', 'lt', 18] },
+  { id: 'd_team', k: 'team', side: 'press', ev: 'people', f: 'dTeam', test: 'lt', t: -8, a: 0, d: 30, b: 0.2 },
+  { id: 'd_lose', k: 'customers', side: 'press', ev: 'support', f: 'dLose', test: 'gt', t: 0.35, a: 1.5, b: 0.2 },
+  { id: 'd_fire', k: 'team', side: 'press', ev: 'people', f: 'dFire', test: 'ge', t: 2, a: 0.15, raw: true, b: 0 },
+  { id: 'd_win', k: 'customers', side: 'good', ev: 'media', f: 'dWin', test: 'gt', t: 0.5, a: 1.2, b: 0.2 },
 ];
 
 export const BASE: Record<string, { b0: number; terms: Term[] }> = {

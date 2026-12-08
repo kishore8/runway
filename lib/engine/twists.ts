@@ -54,8 +54,10 @@ export const TWISTS = {
 export const TWIST_KEYS = Object.keys(TWISTS);
 
 /* Two different twists for a run, chosen by its seed and fitting the background. */
-export function pickTwists(seed, origin) {
-  const ok = TWIST_KEYS.filter((k) => !(TWISTS[k].not || []).includes(origin));
+export function pickTwists(seed, origin, country = 'in') {
+  // a returnee abroad has just arrived and knows no one, so there is no family room to borrow
+  const ok = TWIST_KEYS.filter((k) => !(TWISTS[k].not || []).includes(origin)
+    && !(k === 'officespace' && origin === 'returnee' && country !== 'in'));
   let h = (seed >>> 0) || 1;
   const r = () => ((h = (Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 4294967296);
   const a = ok[Math.floor(r() * ok.length)];

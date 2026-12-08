@@ -94,7 +94,7 @@ const CITIES=['Bengaluru','Mumbai','Delhi NCR','Hyderabad','Pune','Chennai','Kol
 const IN_CITIES=[...CITIES];
 
 const G=[
- {id:'cofounder',title:'The co-founder question',get text(){const o=S&&S.origin;return (o==='student'?'Priya, who built the project with you in college,':o==='heir'?'Priya, a friend who knows your family\'s trade,':o==='returnee'?'Priya, an old friend who never left,':o==='serial'?'Priya, who stayed with you to the end last time,':o==='quit'?'Priya, your old tech lead, heard you resigned. She':'Priya, your old tech lead, got the same email. She')+(o==='quit'||o==='laidoff'||!o?'':' says she')+' wants in, for 40% of the company.'},set text(v){Object.defineProperty(this,'text',{value:v,writable:true,enumerable:true,configurable:true})},c:[
+ {id:'cofounder',title:'The co-founder question',get text(){const o=S&&S.origin;return (o==='student'?'Priya, who built the project with you in college,':o==='heir'?'Priya, a friend who knows your family\'s trade,':o==='returnee'?(CTRY&&CTRY!=='in'?'Priya, a local founder you met in your first week,':'Priya, an old friend who never left,'):o==='serial'?'Priya, who stayed with you to the end last time,':o==='quit'?'Priya, your old tech lead, heard you resigned. She':'Priya, your old tech lead, got the same email. She')+(o==='quit'||o==='laidoff'||!o?'':' says she')+' wants in, for 40% of the company.'},set text(v){Object.defineProperty(this,'text',{value:v,writable:true,enumerable:true,configurable:true})},c:[
   {l:'Bring her on',fx:{team:1,morale:15,hype:5,own:-40},t:'Two founders, one whiteboard. Costs go up, and so does your speed.'},
   {l:'Go solo for now',fx:{morale:-5},t:'You keep 100% of the company, and 100% of the 2 am pages.'}]},
  {id:'shark',title:'The Big Pitch audition',text:'Your episode could reach crores of viewers. The judges are known to be tough on valuations.',c:[
@@ -929,9 +929,12 @@ function raid(){const p=Math.round(rivalP()*(.7+rng()*.6)),r=RIV();
    Every event it picks carries a "why now" line, so the player can see the cause behind what happened. */
 /* Brain v2 (lib/engine2/brain): the game hands it plain numbers; the read, the weights and the reasons live there as data. */
 function brainRaw(forRead=false){const hq=S.phase==='hq',T=(f,d)=>{try{const v=f();return v==null?d:v}catch(e){return d}},u=S.users,habits={};for(const k of B2.HABIT_KEYS)habits[k]=hv(k);
- return{hq,mi:S.mi||0,runway:T(()=>runwayM(),99),trend:T(()=>cashTrend(),99),tension:S.br?S.br.tension:30,growth:T(()=>mom(),0),supCov:T(()=>supCov(),1),full:T(()=>S.users/cap(),0),nearCap:T(()=>u>cap()*.8,false),users:u,
+ return{hq,mi:S.mi||0,runway:T(()=>runwayM(),99),trend:T(()=>cashTrend(),99),tension:S.br?S.br.tension:30,...decFeat(),growth:T(()=>mom(),0),supCov:T(()=>supCov(),1),full:T(()=>S.users/cap(),0),nearCap:T(()=>u>cap()*.8,false),users:u,
   noSec:!sum('shield')&&!st('sec'),engShort:T(()=>st('eng')+st('ops')<Math.max(1,u/40000),false),due:T(()=>dueList().length,0)||0,regMiss:Object.values(S.reg||{}).filter(x=>!x.ok).length,
   lawGap:T(()=>rw('law')>=1.4&&!st('law'),false),rival:S.rival?S.rival.str:0,ops:forRead&&hq?(T(()=>opsInfo(),null)||{health:100}).health:100,morale:S.morale,hype:S.hype,habits}}
+/* the founder's last 12 decisions from the trail, as the brain sees them (a pattern needs at least 6) */
+function decFeat(){const tr=(S.trail||[]).slice(-12),n=tr.length,mi=S.mi||0;if(n<6)return{dN:n,dFire:0};const sh=f=>tr.filter(f).length/n;
+ return{dN:n,dSpend:sh(t=>t.dc<0),dWin:sh(t=>t.du>0),dLose:sh(t=>t.du<0),dTeam:tr.reduce((a,t)=>a+(t.dm||0),0),dFire:(S.trail||[]).filter(t=>t.k==='fire'&&t.mi>=mi-6).length}}
 /* months until cash runs out if the last three months' cash trend continues (99 = not shrinking) */
 function cashTrend(){const H=S.cashH||[];if(H.length<4)return 99;const a=H[H.length-4].c,b=H[H.length-1].c,d=(b-a)/3;if(d>=0)return 99;return Math.max(0,b/-d)}
 /* training data: what the brain saw when it picked each month's event (kept small, sent anonymously when the game ends) */
@@ -2615,7 +2618,7 @@ export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  S.origin=ORIGINS[o.origin]?o.origin:'laidoff';S.prevCo=str(o.prevCo||'',24);{const st=ORG().start;S.cash=Math.round(S.cash*st.cash/1000)*1000;S.hype=clamp(S.hype+st.hype);S.morale=clamp(S.morale+st.morale)}
  S.les=(o.lessons||[]).filter(k=>LESSONS[k]).slice(0,8);if(o.pledge&&PLEDGES[o.pledge])S.pledge={k:o.pledge};if(les('rest'))S.morale=clamp(S.morale+10);if(les('board'))S.boardConf=10;
  S.clim={k:climK(0),n:0,until:18+climH('gap',0)%13,tw:.7+(climH('tw')%46)/100,rv:.75+(climH('rv')%61)/100};S.infl=1;S.inflY=calNow().y;
-if(S.clim){S.twists=pickTwists(o.seed,S.origin);for(const k of S.twists){const t=TWISTS[k].start||{};if(t.cashPct)S.cash=Math.round(S.cash*(1+t.cashPct/100)/1000)*1000;if(t.users)S.users+=t.users;if(t.hype)S.hype=clamp(S.hype+t.hype);if(t.morale)S.morale=clamp(S.morale+t.morale)}} ledInit();if(lvl>=2)S.cash+=IN(500000,'bonus','Founder level bonus');if(lvl>=6)S.cash+=IN(1500000,'bonus','Veteran founder bonus');if(lvl>=4)S.hype=clamp(S.hype+15);
+if(S.clim){S.twists=pickTwists(o.seed,S.origin,CTRY);for(const k of S.twists){const t=TWISTS[k].start||{};if(t.cashPct)S.cash=Math.round(S.cash*(1+t.cashPct/100)/1000)*1000;if(t.users)S.users+=t.users;if(t.hype)S.hype=clamp(S.hype+t.hype);if(t.morale)S.morale=clamp(S.morale+t.morale)}} ledInit();if(lvl>=2)S.cash+=IN(500000,'bonus','Founder level bonus');if(lvl>=6)S.cash+=IN(1500000,'bonus','Veteran founder bonus');if(lvl>=4)S.hype=clamp(S.hype+15);
  S.q=[...(G.some(c=>c.id==='s_'+sc.id&&indOK(c))?['s_'+sc.id]:[]),...G.filter(c=>c.city===city&&!c.need&&indOK(c)).slice(0,1).map(c=>c.id)];S.hist=[mrr()];S.fin.cur.start=S.cash;
  /* a company founded with real friends has its co-founders already: no made-up co-founder to accept or turn down */
  if(o.team){S.flags.priya='team';S.used.push('cofounder');S.card=S.q.length?S.q.shift():scriptedCard()}
