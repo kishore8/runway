@@ -676,3 +676,6 @@ details.ct{padding:0}details.ct>summary{list-style:none;cursor:pointer;padding:1
 .fn .fn-stmt td{padding-left:12px}
 .fn ul.why{color:var(--ink2);margin:12px 0 0}
 .fn ul.why b{font:600 var(--t1) var(--fm)}
+.rm h3{font-size:15px;margin:14px 0 6px}.rm-b,.rm-n{border:1px solid var(--line);background:var(--panel2);border-radius:var(--r2);padding:12px 14px;margin:8px 0;display:grid;gap:6px}
+.rm-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.rm-h b{font-size:16px}.rm-h .muted{margin-left:auto}.rm-odds{margin-left:auto;font-size:13px;color:var(--ink)}
+.rm-n p,.rm-b p{margin:0;font-size:14px}.rm-n .btn{justify-self:start;display:flex;flex-direction:column;align-items:flex-start;min-height:40px}.rm-n .btn small{font-size:12px;font-weight:500}

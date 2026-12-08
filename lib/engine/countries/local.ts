@@ -101,7 +101,7 @@ const UK: Local = {
     { id: 'uk_visa', grp: 'tech', title: 'A great hire needs a visa', text: 'Your top candidate needs a Skilled Worker visa. You would need a sponsor licence first.', c: [
       { l: 'Get a sponsor licence', fx: { cash: -500000, morale: 6 }, t: 'Weeks of paperwork, but she starts next quarter.' },
       { l: 'Hire locally', fx: { morale: 1 }, t: 'A good hire, though you think about the one that got away.' }] },
-    { id: 'uk_strike', title: 'Rail strike day', text: 'There is a rail strike tomorrow and half the team commutes by train.', c: [
+    { id: 'uk_strike', when: (S: any) => (S.team || 0) >= 2, title: 'Rail strike day', text: 'There is a rail strike tomorrow and half the team commutes by train.', c: [
       { l: 'Make it a remote day', fx: { morale: 4 }, t: 'Quiet focus. More gets done than usual.' },
       { l: 'Ask everyone to come in anyway', fx: { morale: -6 }, t: 'Two people spend four hours on replacement buses.' }] },
   ],

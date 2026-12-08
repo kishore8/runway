@@ -793,7 +793,7 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
   if(ph==='hq')sec2+=M1b('group','🏢','Group',0)+M1b('empire','🌍','Empire',0);
   sec2+=M1b('missions','🎯','Missions',cl)}
  const M1=(act,ic,label,attrs='')=>`<button role="menuitem" data-act="${act}" ${attrs}>${svgI(ic)}<span>${label}</span></button>`;
- if(ph==='garage'||ph==='hq'){more+=M1('compete','🏆','Compete with friends');more+=M1('caseOpen','🧠',"Today's founder case")+M1('dayOpen','📞','Founder work')}
+ if(ph==='garage'||ph==='hq'){more+=M1('compete','🏆','Compete with friends');if(ph==='hq')more+=M1('roadmap','🚀','Product roadmap');more+=M1('caseOpen','🧠',"Today's founder case")+M1('dayOpen','📞','Founder work')}
  more+=sec2;
  if(ph==='garage'||ph==='hq')more+=M1('gloss','📖','Glossary of terms')+M1('badges','🏅',`Badges · ${(S.ach||[]).length}/${ACH.length}`);more+=M1('career','🗺️','Your career and life');
  if(ME&&ph!=='intro')more+=M1('shop','💎',`Gems · ${ME.wallet.gems}`);
@@ -1670,11 +1670,16 @@ function advHireHTML(a,i){const r=a.act&&a.act.type==='hire'?a.act.r:null,p=r?E.
 /* Key customers and what to build next: both come from the business type and how the company is doing. */
 function accountsHTML(){const A=E.accountsInfo();if(!A||!A.length)return '';
  return `<section class="trail"><b>Key customers</b><p class="muted">The accounts that matter most. Satisfaction follows what you deliver: product, support, operations and price.</p><ul>${A.map(a=>`<li><b>${esc(a.n)}</b> · ${esc(money(a.rev))}/month · <span class="${a.sat<40?'bad':a.sat>75?'good':''}">satisfaction ${a.sat}</span>${a.why?`<br><span class="muted">${esc(a.sat<45?'Unhappy because ':'Happy because ')}${esc(a.why)}</span>`:''}</li>`).join('')}</ul></section>`}
-function launchHTML(){const L=E.launchInfo();if(!L)return '';
- const cur=L.cur?`<p><b>Building now:</b> ${esc(L.cur.n)}, ships in ${L.cur.left?`about ${L.cur.left} month${L.cur.left===1?'':'s'}`:'the next month'}.</p>`:'';
- const done=L.done.length?`<p class="muted">Launched: ${L.done.map(d=>`${esc(d.n)} (${d.ok?'landed':'flopped'})`).join(', ')}</p>`:'';
- return `<section class="trail"><b>What to build next</b><p class="muted">Each launch costs money now and ships in a few months. Whether it lands depends on product quality, your engineers, buzz and timing.</p>${cur}
- ${L.list.length?`<ul>${L.list.map(x=>`<li><b>${esc(x.n)}</b> · ${esc(money(x.cost))} · ${x.months} month${x.months===1?'':'s'} · about ${x.odds}% chance it lands${x.asker?` · <span class="good">${esc(x.asker)} asked for this</span>`:''}${!L.cur?` <button class="btn sm alt" data-act="launchGo" data-v="${esc(x.id)}" ${S.cash<x.cost?'disabled':''}>Build it</button>`:''}</li>`).join('')}</ul>`:'<p class="muted">You have built everything on the list.</p>'}${done}</section>`}
+/* The product roadmap: what your engineers are building, what each next product would change, and what shipped. */
+function launchHTML(full){const L=E.launchInfo();if(!L)return '';
+ const what=x=>[x.up?`+${x.up}% customers`:'',x.vpu>0?`each customer worth +${x.vpu}%`:x.vpu<0?`each customer worth ${x.vpu}%`:''].filter(Boolean).join(', ')||'Keeps customers happy';
+ const lab=L.slots>1?`Your R&D lab builds two products at once, a quarter faster, with better odds.`:`Your ${L.eng||0} engineer${L.eng===1?'':'s'} build one product at a time. More engineers build faster.`;
+ const bld=L.building.map(b=>{const pct=Math.round(Math.min(1,(b.of-b.left)/b.of)*100);return `<div class="rm-b"><div class="rm-h"><b>${esc(b.n)}</b><span class="muted">${b.left?`ships in about ${b.left} month${b.left===1?'':'s'}`:'ships next month'}</span></div><div class="ct-bar good"><i style="width:${pct}%"></i></div>${b.asker?`<p class="good">${esc(b.asker)} asked for this</p>`:''}</div>`}).join('');
+ const next=L.list.map(x=>`<div class="rm-n"><div class="rm-h"><b>${esc(x.n)}</b><span class="rm-odds">${x.odds}% chance it lands</span></div><p>${esc(what(x))}</p><p class="muted">${esc(money(x.cost))} · about ${x.months} month${x.months===1?'':'s'} to build${x.asker?` · <span class="good">${esc(x.asker)} asked for this</span>`:''}</p>${L.free?`<button class="btn sm" data-act="launchGo" data-v="${esc(x.id)}" ${S.cash<x.cost?'disabled':''}>Build it${S.cash<x.cost?`<small>Need ${money(x.cost-S.cash)} more</small>`:''}</button>`:''}</div>`).join('');
+ const done=L.done.length?`<p class="muted">Shipped: ${L.done.map(d=>`${esc(d.n)} (${d.ok?'landed':'flopped'})`).join(', ')}</p>`:'';
+ const flag=L.slots<2&&E.hqL&&E.hqL()>=6?`<p class="hire-tip">The Flagship HQ (HQ level 7) adds an R&D lab: two products at once, a quarter faster, with better odds. It opens after your Series B or a listing.</p>`:'';
+ return `<section class="trail rm">${full?'':'<b>Product roadmap</b>'}<p class="muted">${lab} Whether a launch lands depends on product quality, your engineers, buzz and timing, and goes up when a customer asked for it.</p>
+ ${bld?`<h3>Building now</h3>${bld}`:''}${L.list.length?`<h3>${L.free?'What to build next':'Up next, when a slot frees up'}</h3>${next}`:'<p class="muted">You have built everything on the list.</p>'}${done}${flag}</section>`}
 /* Founder Wrapped: the run as a short swipeable story about you, plus a share card. */
 function wrappedHTML(){let w;try{w=E.wrappedInfo()}catch(e){return ''}if(!w)return '';const sl=[];
  sl.push(['You, as a founder',`<b class="wr-big">${esc(w.co)}</b><p>${w.months} month${w.months===1?'':'s'} in ${esc(w.city||'your city')}.${w.end?` ${esc(w.end)}.`:''}</p>`]);
@@ -1744,7 +1749,7 @@ function deptsHTML(){const di=E.deptInfo();if(!di)return '<h2>Your company</h2><
  const col=h=>h>=70?'good':h>=45?'mid':'bad',lab=h=>h>=70?'Healthy':h>=45?'Watch':'Needs you';
  const fixL=d=>{const f=d.fix;if(!f||(!di.hq&&f[0]!=='open'))return '';if(f[0]==='hire'){const full=heads()+S.pend.length>=seats();return `<button class="btn sm ${d.h<45?'':'alt'}" data-act="deptFix" data-v="hire:${f[1]}" ${full||S.cash<hireCost(f[1])?'disabled':''}>${esc(E.hireLabel(f[1]))}${full?'<small>No free desks: upgrade HQ</small>':S.cash<hireCost(f[1])?`<small>Need ${money(hireCost(f[1])-S.cash)} more</small>`:''}</button>`}
   if(f[0]==='build')return `<button class="btn sm ${d.h<45?'':'alt'}" data-act="deptFix" data-v="build:${f[1]}">Build: ${esc(bname(f[1]))}</button>`;
-  return `<button class="btn sm alt" data-act="deptFix" data-v="open:${f[1]}">Open ${({fin:'Finances',ops:'Operations',playbook:'Playbook',team:'Team'})[f[1]]||''}</button>`};
+  return `<button class="btn sm alt" data-act="deptFix" data-v="open:${f[1]}">Open ${({fin:'Finances',ops:'Operations',playbook:'Playbook',team:'Team',roadmap:'Product roadmap'})[f[1]]||''}</button>`};
  const br=E.brainInfo();const brain=br&&(br.pressures.length||br.strengths.length)?`<section class="brainr"><b>What an investor would see</b>${br.pressures.length?`<ul>${br.pressures.map(p=>`<li><span class="bad">Under strain:</span> ${esc(p.why)}${p.next?`. Expect ${esc(p.next)} if nothing changes.`:'.'}</li>`).join('')}</ul>`:''}${br.strengths.length?`<ul>${br.strengths.map(x=>`<li><span class="good">Going well:</span> ${esc(x.why)}.</li>`).join('')}</ul>`:''}</section>`:'';
  return `<h2>Your company</h2>${adviceHTML(false)}${brain}${habitsHTML()}${accountsHTML()}${launchHTML()}<div class="row"><button class="btn alt" data-act="wrstory">📖 Your story so far</button></div>${skillsHTML()}${peopleHTML()}${trailHTML(true)}${reviewHTML(false)}${reportHTML(false)}<p class="muted">${di.hq?'Every department, who runs it, and what it needs from you.':'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
  <div class="depts">${di.list.map(d=>`<section class="dept ${col(d.h)}"><header><b>${esc(d.n)}</b><span class="dh">${lab(d.h)}</span></header>
@@ -1967,7 +1972,7 @@ function renderModal(){setTimeout(()=>{try{document.body.classList.toggle('sheet
  else if(M.k==='world')h=worldHTML();
  else if(M.k==='league')h=leagueHTML();
  else if(M.k==='leagues')h=leaguesHTML();
- else if(M.k==='missions')h=missionsHTML();else if(M.k==='group')h=groupHTML();else if(M.k==='empire')h=empireHTML(M.tab||'market');else if(M.k==='succ')h=succHTML(M);
+ else if(M.k==='roadmap')h=`<h2>Product roadmap</h2>${launchHTML(true)||'<p class="muted">Your roadmap opens once you move into your campus.</p>'}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`;else if(M.k==='missions')h=missionsHTML();else if(M.k==='group')h=groupHTML();else if(M.k==='empire')h=empireHTML(M.tab||'market');else if(M.k==='succ')h=succHTML(M);
  else if(M.k==='shop')h=shopHTML();
  else if(M.k==='reset')h=`<h2>Start over?</h2><p>This wipes your current company.</p><div class="row"><button class="btn red" data-act="reset">Yes, new game</button><button class="btn alt" data-act="close">Keep playing</button></div>`;
  if(M===LM||['need','evout','goal','unlock','pitchfail','dd','daily','listed','raided','attack','city','deck'].includes(M.k))h=`<button class="xclose" data-act="close" aria-label="Close">×</button>`+h;
@@ -2186,7 +2191,7 @@ const A={
  deptFix:v=>{const[k,x]=String(v).split(':');if(k==='hire')return A.hire1(x);if(k==='build')return A.coach('build');if(A[x])return A[x]()},
  inbox:()=>{LM={k:'inbox'};renderModal();if((S.inbox||[]).some(m=>!m.c&&!m.read))send({type:'inboxRead'})},
  msg:v=>{const [id,i]=String(v).split('|');send({type:'msg',id,i:+i})},
- launchGo:v=>{send({type:'launch',id:String(v)})},
+ launchGo:v=>{send({type:'launch',id:String(v)})},roadmap:()=>{LM={k:'roadmap'};renderModal()},
  hudAll:()=>{HUDALL=!HUDALL;setHTML($('#hud'),hudHTML())},
   bootGo:()=>send({type:'bootstrap'}),
   noteOpen:()=>{if(!NOTE)return;$('#note').classList.remove('on');LM={k:'note'};renderModal()},

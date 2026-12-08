@@ -116,8 +116,10 @@ export const launchesFor = (arch, sector?) => (sector && LAUNCHES[sector]) || LA
 /* ---------- key customers ---------- */
 function newAccount(S, api, n) {
   const P = FIRST[api.ctry] || FIRST.in, K = kindOf(api), h = api.hh('acct', n);
+  /* a customer who left (or one you already have) is never re-created under the same name */
+  const taken = (x) => (S.accts || []).some((a) => a.n === x) || (S.acctGone || []).includes(x);
   let name = `${P[h % P.length]} ${K.sfx[(h >>> 5) % K.sfx.length]}`;
-  if ((S.accts || []).some((a) => a.n === name)) name = `${P[(h >>> 9) % P.length]} ${K.sfx[(h >>> 13) % K.sfx.length]}`;
+  for (let j = 1; j <= 12 && taken(name); j++) { const g = api.hh('acct', n * 31 + j); name = `${P[g % P.length]} ${K.sfx[(g >>> 7) % K.sfx.length]}`; }
   return { id: 'a' + n, n: name, share: 0.04 + ((h >>> 3) % 5) / 100, sat: 62, since: S.mi || 0, asked: -99, warn: 0, want: null, care: CARES[(h >>> 7) % CARES.length] };
 }
 
@@ -246,46 +248,50 @@ export function accountApply(S, api, ac) {
   if (!a) return;
   if (ac.sat) a.sat = Math.max(0, Math.min(100, a.sat + ac.sat));
   if (ac.share) { const add = a.share * ac.share; a.share = Math.max(0.01, a.share + add); api.usersPct(add * 100); }
-  if (ac.leave) { api.usersPct(-a.share * 100); S.accts = A.filter((x) => x !== a); api.log(`${a.n} left. They were about ${Math.round(a.share * 100)}% of revenue.`, 'bad'); S.acctLost = (S.acctLost || 0) + 1; }
+  if (ac.leave) { api.usersPct(-a.share * 100); S.accts = A.filter((x) => x !== a); (S.acctGone = S.acctGone || []).push(a.n); api.log(`${a.n} left. They were about ${Math.round(a.share * 100)}% of revenue.`, 'bad'); S.acctLost = (S.acctLost || 0) + 1; }
 }
 
 /* ---------- launches ---------- */
 export function launchInfo(S, api) {
   if (!S.clim || S.phase !== 'hq') return null;
-  const L = launchesFor(api.arch, api.sector), done = S.launched || [], cur = S.launch;
+  const L = launchesFor(api.arch, api.sector), done = S.launched || [], cur = S.launch, building = [S.launch, S.launchB].filter(Boolean);
+  const slots = api.slots ? api.slots() : 1, fast = api.fast ? api.fast() : 1;
   const eng = Math.max(1, api.eng()), burn = Math.max(api.burn(), 50000), A = S.accts || [];
-  const list = L.filter((x) => !done.some((d) => d.id === x.id)).map((x) => {
-    const months = Math.max(1, Math.round((x.m * 2) / Math.min(6, eng + 1))), cost = Math.round((x.cost * burn) / 1000) * 1000;
+  const list = L.filter((x) => (x.again || !done.some((d) => d.id === x.id)) && !building.some((b) => b.id === x.id)).map((x) => {
+    const months = Math.max(1, Math.round(((x.m * 2) / Math.min(6, eng + 1)) * fast)), cost = Math.round((x.cost * burn) / 1000) * 1000;
     const asker = A.find((a) => a.want === x.id);
     return { ...x, months, cost, odds: Math.round(launchOdds(S, api, x, !!asker) * 100), asker: asker ? asker.n : '' };
   });
-  return { cur: cur ? { ...cur, left: Math.max(0, cur.at - (S.mi || 0)) } : null, list, done };
+  const left = (b) => ({ ...b, left: Math.max(0, b.at - (S.mi || 0)), of: Math.max(1, b.at - (b.start ?? b.at)) });
+  return { cur: cur ? left(cur) : null, building: building.map(left), slots, free: Math.max(0, slots - building.length), eng: api.eng(), list, done };
 }
 
 function launchOdds(S, api, x, asked) {
   const q = api.quality(), season = api.season() || 1;
-  let o = 0.35 + (q - 0.9) * 0.8 + Math.min(0.12, api.eng() * 0.02) + (S.hype - 50) / 400 + (season - 1) * 0.3 + (asked ? 0.12 : 0) - (api.supCov() < 0.6 ? 0.08 : 0);
+  let o = (api.rnd ? api.rnd() : 0) + 0.35 + (q - 0.9) * 0.8 + Math.min(0.12, api.eng() * 0.02) + (S.hype - 50) / 400 + (season - 1) * 0.3 + (asked ? 0.12 : 0) - (api.supCov() < 0.6 ? 0.08 : 0);
   return Math.max(0.15, Math.min(0.85, o));
 }
 
 /** Start building a launch: pay the cost now, results arrive when it ships. */
 export function launchStart(S, api, id) {
   if (S.phase !== 'hq') return 'not now';
-  if (S.launch) return 'busy';
+  const slots = api.slots ? api.slots() : 1, key = !S.launch ? 'launch' : slots > 1 && !S.launchB ? 'launchB' : null;
+  if (!key) return 'busy';
   const info = launchInfo(S, api), x = info && info.list.find((y) => y.id === id);
   if (!x) return 'bad launch';
   if (S.cash < x.cost) return 'cash';
   api.spend(x.cost, `Building ${x.n}`);
-  S.launch = { id: x.id, n: x.n, at: (S.mi || 0) + x.months, start: S.mi || 0, cost: x.cost, asker: x.asker };
+  S[key] = { id: x.id, n: x.n, at: (S.mi || 0) + x.months, start: S.mi || 0, cost: x.cost, asker: x.asker };
   api.log(`Started building ${x.n}. It ships in about ${x.months} month${x.months === 1 ? '' : 's'}.`);
 }
 
 /** Monthly: ship the launch when it is ready, and judge it on the company as it is that month. */
-export function launchStep(S, api) {
-  const L = S.launch;
+export function launchStep(S, api) { for (const k of ['launch', 'launchB']) launchShip(S, api, k); }
+function launchShip(S, api, key) {
+  const L = S[key];
   if (!L || (S.mi || 0) < L.at) return;
   const x = launchesFor(api.arch, api.sector).find((y) => y.id === L.id);
-  S.launch = null;
+  S[key] = null;
   if (!x) return;
   const odds = launchOdds(S, api, x, !!L.asker), win = api.rng() < odds;
   (S.launched = S.launched || []).push({ id: x.id, n: x.n, ok: win ? 1 : 0, mi: S.mi || 0 });

@@ -129,7 +129,7 @@ const G=[
  {id:'burnout',title:'Running on fumes',text:'You have worked 41 days straight. Someone at home hid your laptop charger.',c:[
   {l:'Take a week off',fx:{morale:30,usersPct:-3},t:'You come back with three ideas and a working brain.'},
   {l:'Push through',fx:{morale:-20,users:120},t:'More features. Less of you.'}]},
- {id:'hire',title:'Your first hire',text:'A sharp engineer from a tier-2 college wants ₹1.2 lakh a month and some ESOPs.',c:[
+ {id:'hire',when:S=>!(S.team>0),title:'Your first hire',text:'A sharp engineer from a tier-2 college wants ₹1.2 lakh a month and some ESOPs.',c:[
   {l:'Hire her, with ESOPs',fx:{team:1,morale:8,own:-2},t:'You ship twice as fast. Payroll stress doubles too.'},
   {l:'Not yet',fx:{morale:-4},t:'You keep doing everything yourself.'}]},
  {id:'accel',title:'Accelerator deadline',text:'A top accelerator closes applications tonight. Very few get in.',c:[
@@ -475,6 +475,7 @@ const bizKPI=()=>{try{const P=PROD(),r=lastM(),rev=r?r.rev:mrr(),pr=r&&r.price?r
 const noticeSecs=()=>30*PACE();
 const bizInfo=()=>({arch:ARCH(),label:SK().label,first:SK().first});
 const rn=r=>(SK().r[r]&&SK().r[r].n)||ROLES[r].n;
+const aRn=r=>(/^[aeiou]/i.test(rn(r))?'an ':'a ')+rn(r).toLowerCase();
 const cityOf=i=>S.cities[Math.floor(i/PLOT)];
 const plotRC=i=>{const l=i%PLOT;return[Math.floor(l/GW),l%GW]};
 const ringOf=i=>{const[r,c]=plotRC(i);return Math.max(Math.abs(r-CEN),Math.abs(c-CEN))-.5};
@@ -538,7 +539,7 @@ function placeFix(){if(!S.place)return;for(const c in S.place)if(!S.cities.inclu
  for(const c in S.leads||{})if(!S.cities.includes(c)||!(S.ppl||[]).some(x=>x.id===S.leads[c]))delete S.leads[c]}
 function deskMap(){const m={},cs=S.cities&&S.cities.length?S.cities:[S.city];for(const c of cs)m[c]={c,desks:0};const home=cs[0];
  let work=0;for(const b of S.b||[]){if(b.t!=='hq'&&WROLE()[b.t]&&b.lvl>0&&cityOf(b.i)!=null)work++}
- const hqD=3+hqL()*3;m[home].desks=hqD+Math.min(work,Math.ceil(hqD/2));
+ const hqD=3+hqL()*3+(flagship()?6:0);m[home].desks=hqD+Math.min(work,Math.ceil(hqD/2));
  for(const c of cs)if(c!==home)m[c].desks=cityDesks(c);return m}
 /** How healthy a city's team is, 0..1: its people (and a city lead, who counts as one) against what its office needs. */
 function cityHealth(c){if(c===homeCity())return 1;const o=officeOf(c);if(!o||!o.lvl)return 0;const lead=S.leads&&S.leads[c]?1:0,boost=S.cityBoost&&S.cityBoost[c]&&S.cityBoost[c].until>(S.mi||0)?2:0;return Math.min(1,(placedIn(c)+lead+boost)/(1+o.lvl))}
@@ -750,7 +751,10 @@ function plantHook(){if(!S.clim||S.hook||!['garage','hq'].includes(S.phase))retu
  S.hook={kind,at:(S.mi||0)+1,t:kind==='threat'?`Coming up: ${HOOK_T[x.ev]||'trouble is brewing'} (${x.why}).`:`Coming up: good news may come your way, because ${x.why}.`}}
 const upTime=l=>Math.round((4+l*l*5)*(PACE()>1?1+(PACE()-1)*l/2:1));
 const gateMs=()=>PACE()>1?(S.month<=3?30:S.month<=12?90:180)*1000*PACE()/4:0;
-const maxL=(t,c)=>{const br=c!=null&&c!==S.city;return t==='hq'?(br?hqL():6):Math.min(7,cityL(c)+1)};
+/* HQ goes to level 6; level 7, the Flagship HQ, opens after a Series B or a listing */
+const flagOK=()=>S.phase==='hq'&&(S.listed||S.wasListed||S.goal>=3);
+const flagship=()=>hqL()>=7;
+const maxL=(t,c)=>{const br=c!=null&&c!==S.city;return t==='hq'?(br?hqL():flagOK()?7:6):Math.min(7,cityL(c)+1)};
 const maxN=(t,c)=>t==='hq'?1:!bOK(t)?0:cityL(c)+(t==='farm'?1:0);
 const defense=c=>{const br=c!=null&&c!==S.city;return Math.round((br?cityL(c)*7:hqL()*10)+sum('shield',c)*14*bw('shield')+sum('lab')*3+st('law')*12*rw('law')+st('eng')*2+st('sec')*10*rw('sec'))};
 const attackP=()=>Math.round(st('mkt')*8*rw('mkt')+sum('mkt')*12*bw('mkt')+sum('lab')*5+hqL()*6+S.hype*.3+S.cities.length*3);
@@ -843,7 +847,7 @@ const cogs=m=>Math.round(m*(1-GMR()));
    2% for data centres (power and cooling). */
 const upkRate=t=>t==='farm'?.02:.01;
 const bldUpkeep=()=>S.phase==='hq'&&S.b?Math.round(S.b.reduce((a,b)=>a+(b.lvl?cost(b.t,b.lvl)*upkRate(b.t):0),0)*cityMul('ops')*(S.infl||1)):0;
-const opsCost=()=>Math.round(mrr()*((1-GMR())*(1+(cityMul('ops')-1)*.25)+.06*cityMul('ops'))*opsCut()*(S.opsAdj||1)*(S.opsTemp&&S.opsTemp.until>(S.mi||0)?S.opsTemp.mul:1))+lev().budget+divCost()+bldUpkeep();
+const opsCost=()=>(flagship()?Math.max(1e6,Math.round(mrr()*.015)):0)+Math.round(mrr()*((1-GMR())*(1+(cityMul('ops')-1)*.25)+.06*cityMul('ops'))*opsCut()*(S.opsAdj||1)*(S.opsTemp&&S.opsTemp.until>(S.mi||0)?S.opsTemp.mul:1))+lev().budget+divCost()+bldUpkeep();
 /* The wider team: beyond your named hires, a real company at this revenue needs more people. */
 const staffN=()=>S.phase==='hq'?Math.max(0,Math.round((arr()/RPE()-heads())*(S.staffAdj||1))):0;
 const staffCost=()=>Math.round(staffN()*100000*cityMul('sal'));
@@ -881,11 +885,11 @@ function seatStep(){if(!S.clim||S.phase!=='hq'||QUIET)return;const mi=S.mi||0;if
  const r=g.r,b=bname(g.t),n=g.n,fee=hireCost(r),sal=Math.round(roleSal(r)*cityMul('sal')*(S.infl||1)),why=B2.hireWhy(F),ds=n===1?'desk':'desks';A[r]={mi,go:adv.go};
  if(adv.go==='hire'){if(rng()>(adv.comfy?.8:.5)*B2.directorWeight('people',F,S.br&&S.br.lastK))return;
   inboxAdd({seat:1,title:`Your ${b} has ${n} empty ${ds}`,from:S.flags&&S.flags.priya==='cofounder'?'Your co-founder':'Your team',exp:mi+2,
-   text:`${n===1?'One desk':`${n} desks`} for a ${rn(r).toLowerCase()} ${n===1?'is':'are'} empty in your ${b}. Hiring costs ${money(fee)} and then ${money(sal)} a month. ${why.charAt(0).toUpperCase()+why.slice(1)}.`,
+   text:`${n===1?'One desk':`${n} desks`} for ${aRn(r)} ${n===1?'is':'are'} empty in your ${b}. Hiring costs ${money(fee)} and then ${money(sal)} a month. ${why.charAt(0).toUpperCase()+why.slice(1)}.`,
    learn:'Founders hire for the work they can see waiting, and only when the salary still leaves months of cash. An empty desk is cheaper than a salary you cannot pay.',
-   c:[{l:`Hire a ${rn(r).toLowerCase()} (${money(fee)})`,hire:r,fee,fx:{cash:-fee},t:`The offer goes out. They join after their notice period.`},
+   c:[{l:`Hire ${aRn(r)} (${money(fee)})`,hire:r,fee,fx:{cash:-fee},t:`The offer goes out. They join after their notice period.`},
       {l:'Leave the desks empty for now',fx:{},t:'The desks stay empty. You can hire from the Team screen any time.'}]})}
- else inboxAdd({seat:1,title:`Your ${b} is ready, but hold off on hiring`,from:'Your finance notes',text:`Your ${b} has ${n} empty ${ds} for a ${rn(r).toLowerCase()}, but ${why}. A hire costs ${money(fee)} and then ${money(sal)} a month. Fill the ${ds} once revenue or a raise gives you at least ${B2.hireRules().after} months after the hire.`})}
+ else inboxAdd({seat:1,title:`Your ${b} is ready, but hold off on hiring`,from:'Your finance notes',text:`Your ${b} has ${n} empty ${ds} for ${aRn(r)}, but ${why}. A hire costs ${money(fee)} and then ${money(sal)} a month. Fill the ${ds} once revenue or a raise gives you at least ${B2.hireRules().after} months after the hire.`})}
 function rivalStep(){if(S.phase!=='hq')return;if(!S.rival)S.rival={...rivalS(),n:RIV()};rivalBrain();const r=S.rival,h=S.hist||[],g=h.length>1&&h[h.length-2]>0?h[h.length-1]/h[h.length-2]-1:0,pe=lev().price*(1-lev().disc/100);
  let mv=MK.rivalMonth(r,pe,g,mVal(),rng());
  /* friends as rivals: their real price and size replace the made-up rival's; a real price cut is news */
@@ -1034,7 +1038,7 @@ function tick(dt,mode){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')ret
  if(S.clock>=(S.nextAudit||60)){S.nextAudit=S.clock+60;[['esi',200000,'An ESIC inspection found you owe contributions, with interest'],['epf',300000,'EPFO found unpaid provident fund dues, with interest and damages'],['annual',100000,'Late fees on your overdue ROC filings keep piling up']].forEach(([id,a,m])=>{if(isDue(RG(id))&&!pend(id)){S.cash=SETC(Math.max(0,S.cash-a),'fine',m);S.morale=clamp(S.morale-4);log(`${m} (−${money(a)}).`,'bad');toast(m)}})}
  if(S.fr)tickRaise();
  if(!M&&S.goal>=1&&!S.listed){if(!S.boardAt)S.boardAt=S.clock+360;else if(S.clock>=S.boardAt){boardMeeting();render();return}}
- if(!M&&payroll()>0&&S.cash<payroll()*1.2&&S.clock>(S.crunchAt||-1e9)+600){cashCrunch();render();return}
+ if(!M&&payroll()>0&&S.cash<payroll()*1.2&&netBurn()>0&&S.clock>(S.crunchAt||-1e9)+600){cashCrunch();render();return}
  if(!M&&runwayCheck()){render();return}
  if(S.listed){if(S.clock>=(S.nextMkt||0))marketTick();if(S.clock>=(S.qtrAt||1e12)&&!M){quarter();if(S.phase!=='hq')return;render();return}}
  /* rival raids were removed: rivals compete through prices, hiring, copying launches and events */
@@ -1180,7 +1184,7 @@ function brainNew(e){const n=(S.seenN||{})[typeof e.title==='function'?'':e.titl
 function seenCount(e){if(!e||typeof e.title!=='string')return;const N=S.seenN||(S.seenN={});N[e.title]=(N[e.title]||0)+1}
 /* A company that has stopped growing: the board asks for a plan. The second time, after ten years of investor money, it is not optional. */
 /* what key customers and launches need from the engine */
-function KAPI(){const T=(f,d)=>{try{const v=f();return v==null||Number.isNaN(v)?d:v}catch(e){return d}};return{arch:ARCH(),sector:S.sector,ctry:CTRY,hh,rng,money,
+function KAPI(){const T=(f,d)=>{try{const v=f();return v==null||Number.isNaN(v)?d:v}catch(e){return d}};return{slots:()=>flagship()?2:1,fast:()=>flagship()?.75:1,rnd:()=>flagship()?.08:0,arch:ARCH(),sector:S.sector,ctry:CTRY,hh,rng,money,
  mrr:()=>T(()=>mrr(),0),burn:()=>T(()=>burn(),0),eng:()=>T(()=>st('eng'),0)+(S.team||0),quality:()=>T(()=>mQual(),1),supCov:()=>T(()=>supCov(),1),
  opsHealth:()=>T(()=>{const o=opsInfo();return o?o.health:70},70),price:()=>T(()=>lev().price,1),outage:()=>T(()=>S.users/cap()>.97,false),
  season:()=>T(()=>seasonNow().mul,1),rival:()=>(S.rival&&S.rival.n)||'',log:(t,k)=>log(t,k),inboxAdd:m=>inboxAdd(m),
@@ -1199,7 +1203,7 @@ function freePlot(){for(let k=0;k<PLOT*S.cities.length;k++)if(plotOpen(k)&&!S.b.
 export function adviceInfo(){if(!S||!S.clim||S.phase!=='hq')return [];const T=(f,d)=>{try{return f()}catch(e){return d}};const out=[],L=lev(),m=T(()=>mrr(),0),rw=T(()=>runwayM(),99),e=T(()=>econ(),{}),q=T(()=>mQual(),1),sc=T(()=>supCov(),1),cp=T(()=>S.users/cap(),0);
  const lv=(o)=>({type:'levers',price:L.price,disc:L.disc,budget:L.budget,mix:L.mix,...o});
  const add=(w,who,t,d,act,al,learn)=>out.push({w,who,t,d,act,al,learn});
- {const home=homeCity(),weak=S.cities.filter(c=>c!==home&&cityDesks(c)>placedIn(c)+pendIn(c)&&cityHealth(c)<.75).sort((a,b)=>cityHealth(a)-cityHealth(b))[0];if(weak){const r=sc<.8&&rOK('sup')?'sup':CITYR.find(x=>rOK(x)&&(!ROLES[x].max||st(x)+S.pend.filter(p=>p.r===x).length<ROLES[x].max));if(r&&S.cash>hireCost(r)*3)add(7,whoOps(),`${weak} needs its own team`,`${placedIn(weak)} of ${cityDesks(weak)} desks in ${weak} are filled. A city with no team of its own brings in about half the growth of a staffed one.`,{type:'hire',r,i:S.cities.indexOf(weak)},`Hire a ${rn(r).toLowerCase()} for ${weak}`,'Each city needs people on the ground: sales, support and operations who know the market.')}}
+ {const home=homeCity(),weak=S.cities.filter(c=>c!==home&&cityDesks(c)>placedIn(c)+pendIn(c)&&cityHealth(c)<.75).sort((a,b)=>cityHealth(a)-cityHealth(b))[0];if(weak){const r=sc<.8&&rOK('sup')?'sup':CITYR.find(x=>rOK(x)&&(!ROLES[x].max||st(x)+S.pend.filter(p=>p.r===x).length<ROLES[x].max));if(r&&S.cash>hireCost(r)*3)add(7,whoOps(),`${weak} needs its own team`,`${placedIn(weak)} of ${cityDesks(weak)} desks in ${weak} are filled. A city with no team of its own brings in about half the growth of a staffed one.`,{type:'hire',r,i:S.cities.indexOf(weak)},`Hire ${aRn(r)} for ${weak}`,'Each city needs people on the ground: sales, support and operations who know the market.')}}
  /* the calendar: plan for the peak a month ahead, trim spend in a slow month */
  const nx=seasonAhead(1),now0=T(()=>seasonNow(),{mul:1});
  if(nx.name&&nx.mul>1.08&&m>0&&!S.budgetPlan){const b=Math.round(Math.max(L.budget*1.6,L.budget+m*.05,50000)/1000)*1000,nb=T(()=>netBurn(),0),rwA=nb+(b-L.budget)*2>0?S.cash/(nb+(b-L.budget)*2):99;if(rwA>=6)add(8,whoMkt(),`${nx.name} is next month: get ready`,`Demand rises about ${Math.round((nx.mul-1)*100)}% next month. ${L.budget>0?`Raise marketing from ${money(L.budget)} to ${money(b)}`:`Start marketing at ${money(b)} a month`} now so ads and offers are live when buyers arrive${cp>.75?', and add capacity first: you are already at '+Math.round(cp*100)+'%':''}.`,lv({budget:b,plan:{budget:L.budget,months:2}}),`Raise marketing to ${money(b)} for ${nx.name}`,'Founders plan for the peak a month ahead: offers, stock, staff and ad spend ready before demand arrives, then back to normal after.');else if(L.budget>0)add(6,advisor(),`${nx.name} is next month, but cash is short`,`Demand rises about ${Math.round((nx.mul-1)*100)}% next month, but a bigger ad budget would leave under six months of cash. Keep marketing where it is and run an offer that costs nothing upfront, like a bundle or free delivery over a minimum order.`,lv({disc:Math.max(L.disc,5),plan:{disc:L.disc,months:2}}),'Run a small season offer (5% off)','A peak season does not pay if it leaves you without cash afterwards. Founders with short runway use offers that cost nothing until a sale is made.')}
@@ -1315,7 +1319,7 @@ function cashKeep(c){if(!S.clim)return true;const keep=Math.round(Math.max(0,bur
 function build(t){const i=M.i,ci=cityOf(i);if(!bOK(t))return toast(`A ${sec().name.toLowerCase()} company does not need a ${bname(t)}.`);if(count(t,ci)>=maxN(t,ci))return needHQ(`You have as many ${bname(t)}s as ${ci===S.city?'your HQ':`your ${ci} office`} allows. A bigger HQ allows more of every building.`,ci);if(B[t].need&&hqL()<B[t].need)return needHQ(`A ${bname(t)} needs HQ level ${B[t].need}; yours is level ${hqL()}.`);const c=cost(t,1);
  if(S.cash<c)return toast('Not enough cash');if(!cashKeep(c))return 'keep';if(busy()>=S.builders)return needBuilder();
  S.cash-=OUT(c,'build',`Built: ${bname(t)}`);hbNudge('capex',1,.15);S.b.push({t,lvl:0,i,s:0,up:S.clock+upTime(1)});stat('build');M=null;save();render()}
-function upgrade(i){const b=S.b.find(x=>x.i===i),n=b.lvl+1,ci=cityOf(i),br=ci!==S.city;if(n>maxL(b.t,ci))return b.t==='hq'?(br?needHQ(`The ${ci} office cannot be bigger than your main HQ.`):toast('HQ is at its highest level')):needHQ(`${bname(b.t)} cannot go above ${br?`your ${ci} office`:'your HQ'}'s level. Upgrade ${br?'that office':'HQ'} first.`,ci);
+function upgrade(i){const b=S.b.find(x=>x.i===i),n=b.lvl+1,ci=cityOf(i),br=ci!==S.city;if(n>maxL(b.t,ci))return b.t==='hq'?(br?needHQ(`The ${ci} office cannot be bigger than your main HQ.`):(hqL()>=6&&!flagOK()?needHQ('Your next office, the Flagship HQ, opens after your Series B or a listing. It adds desks and an R&D lab that builds two products at once.'):toast('HQ is at its highest level'))):needHQ(`${bname(b.t)} cannot go above ${br?`your ${ci} office`:'your HQ'}'s level. Upgrade ${br?'that office':'HQ'} first.`,ci);
  const c=cost(b.t,n);if(S.cash<c)return toast('Not enough cash');if(!cashKeep(c))return 'keep';if(busy()>=S.builders)return needBuilder();
  S.cash-=OUT(c,'build',`Upgrade: ${bname(b.t)} to level ${n}`);hbNudge('capex',1,.1);b.up=S.clock+upTime(n);stat('upgrade');save();render()}
 function collect(i){const b=S.b.find(x=>x.i===i);if(!b||!b.s)return;const p=prod(b);
@@ -1332,21 +1336,21 @@ function expand(k){const r=M.rv[k];if(S.cash<r.cost)return toast('Not enough cas
  else{S.morale=clamp(S.morale-6);log(`The ${r.n} launch flopped. Local rivals were stronger.`,'bad');M={k:'evout',r:{t:`The ${r.n} launch flopped. More marketers and Marketing Towers would help.`,fx:{}}}}
  save();render()}
 function buyLand(c,p){const cost=landCost(c,p);if(S.cash<cost){toast('Not enough cash');return 'cash'}if(!cashKeep(cost))return 'keep';S.cash-=OUT(cost,'land',`Land in ${c}`);hbNudge('capex',1,.25);(S.land[c]=S.land[c]||[]).push(p);stat('land');log(`Bought a new plot of land in ${c} for ${money(cost)}.`,'good');toast(`New land in ${c}: build on it now`);snd('build');save();render()}
-function hire(r,cx){if(!rOK(r))return toast(`A ${sec().name.toLowerCase()} company does not hire a ${rn(r).toLowerCase()}.`);const R2=ROLES[r],all=st(r)+S.pend.filter(p=>p.r===r).length;if(R2.max&&all>=R2.max)return toast('You already have one');const home=homeCity(),hd=deskMap()[home].desks,central=heads()-Object.keys(S.place||{}).reduce((a,c)=>a+placedIn(c),0)+S.pend.filter(p=>!p.c).length;let at=cx&&cx!==home?cx:null;
+function hire(r,cx){if(!rOK(r))return toast(`A ${sec().name.toLowerCase()} company does not hire ${aRn(r)}.`);const R2=ROLES[r],all=st(r)+S.pend.filter(p=>p.r===r).length;if(R2.max&&all>=R2.max)return toast('You already have one');const home=homeCity(),hd=deskMap()[home].desks,central=heads()-Object.keys(S.place||{}).reduce((a,c)=>a+placedIn(c),0)+S.pend.filter(p=>!p.c).length;let at=cx&&cx!==home?cx:null;
  if(at){if(!S.cities.includes(at))return 'bad city';if(!CITYR.includes(r))return toast(`${rn(r)}s work from HQ, not from a city office.`)||'central role';if(placedIn(at)+pendIn(at)>=cityDesks(at))return toast(`Every desk in ${at} is taken. Upgrade the ${at} office for more.`)||'city full'}
  else if(central>=hd){if(CITYR.includes(r))at=S.cities.find(c=>c!==home&&placedIn(c)+pendIn(c)<cityDesks(c))||null;if(!at)return needHQ(CITYR.includes(r)?`Every desk at HQ and in your city offices is taken. Upgrade HQ or a city office, or open a new city.`:`Every desk at HQ is taken (${hd} desks). ${rn(r)}s work from HQ: upgrade HQ, or build a Dev Lab, Sales Office, Marketing Tower, Support Hub or Legal Cell.`)}
  const c=hireCost(r);if(S.cash<c)return toast('Not enough cash');hbNudge('automate',0,.06);
  /* candidates decide too: a known, funded company with a happy team wins offers; in a hiring boom,
     or against a rival raiding talent, more say no. Senior roles are pickier. Old saves: always yes. */
- if(S.clim){const cd=(S.hireCd=S.hireCd||{});if(S.clock<(cd[r]||0))return toast(`Still looking for a ${rn(r).toLowerCase()}. Try again in a few days.`);
+ if(S.clim){const cd=(S.hireCd=S.hireCd||{});if(S.clock<(cd[r]||0))return toast(`Still looking for ${aRn(r)}. Try again in a few days.`);
   const rv=S.rival,boom=S.clim.k==='boom',raid=!!(rv&&rv.p==='poacher'&&rv.str>.5),senior=['cfo','law'].includes(r);
   const p=clamp(.55+S.hype/250+(S.goal||0)*.07+(S.morale-50)/250-(boom?.12:0)-(raid?.06:0)-(senior?.1:0),.2,.95);
   /* the roll comes from the attempt itself (not the hidden random seed), so the browser's guess and the server agree */
   const n=(S.hireN=(S.hireN||0)+1),roll=(hash(`${S.co}|hire|${r}|${n}|${S.mi||0}`)%1000)/1000;
   if(roll>p){cd[r]=S.clock+15;const why=S.hype<30?`had never heard of ${S.co}`:!(S.goal>0)&&senior?'wants a company that has raised money':S.morale<45?'heard the team is unhappy':boom?'took a bigger offer: everyone is hiring right now':raid?`went to ${rv.n}, who are hiring aggressively`:'chose another startup';
    log(`Your ${rn(r).toLowerCase()} candidate ${why}. No fee charged.`,'bad');toast(`The candidate said no: ${why}`);save();render();return}}
- const nt=S.clim?(CTRY==='in'?120:60):30;S.cash-=OUT(c,'hire',`Hiring fee: ${rn(r)}`);if(S.hireDisc)S.hireDisc=0;/* notice periods are real time in game months (a month in India, two weeks elsewhere), not stretched by the ad pace */const nl=S.clim?nt:nt*PACE();S.pend.push(at?{r,at:S.clock+nl,len:nl,c:at}:{r,at:S.clock+nl,len:nl});stat('hire');log(`Offer accepted by a ${rn(r).toLowerCase()}${at?` for ${at}`:''} (${money(R2.sal)}/month). ${S.clim?(CTRY==='in'?'They join after a month\'s notice.':'They join in about two weeks.'):'Serving notice period.'}`,'good');toast(S.clim&&CTRY==='in'?'Offer accepted. They join after a month\'s notice':'Offer accepted. They join after their notice period');save();render()}
-function fire(r,cx){if(!st(r))return;if(cx&&S.place&&S.place[cx]&&S.place[cx][r]>0)S.place[cx][r]--;else if(st(r)-placedR(r)<=0){const c=Object.keys(S.place||{}).find(k=>S.place[k][r]>0);if(c)S.place[c][r]--}S.staff[r]--;S.morale=clamp(S.morale-6);hbNudge('care',0,.2);log(`Let a ${rn(r).toLowerCase()} go. The team is shaken.`,'bad');save();render()}
+ const nt=S.clim?(CTRY==='in'?120:60):30;S.cash-=OUT(c,'hire',`Hiring fee: ${rn(r)}`);if(S.hireDisc)S.hireDisc=0;/* notice periods are real time in game months (a month in India, two weeks elsewhere), not stretched by the ad pace */const nl=S.clim?nt:nt*PACE();S.pend.push(at?{r,at:S.clock+nl,len:nl,c:at}:{r,at:S.clock+nl,len:nl});stat('hire');log(`Offer accepted by ${aRn(r)}${at?` for ${at}`:''} (${money(R2.sal)}/month). ${S.clim?(CTRY==='in'?'They join after a month\'s notice.':'They join in about two weeks.'):'Serving notice period.'}`,'good');toast(S.clim&&CTRY==='in'?'Offer accepted. They join after a month\'s notice':'Offer accepted. They join after their notice period');save();render()}
+function fire(r,cx){if(!st(r))return;if(cx&&S.place&&S.place[cx]&&S.place[cx][r]>0)S.place[cx][r]--;else if(st(r)-placedR(r)<=0){const c=Object.keys(S.place||{}).find(k=>S.place[k][r]>0);if(c)S.place[c][r]--}S.staff[r]--;S.morale=clamp(S.morale-6);hbNudge('care',0,.2);log(`Let ${aRn(r)} go. The team is shaken.`,'bad');save();render()}
 /** Revenue a round needs. The seed round can come a little before the campus milestone, so a company is not stranded right after moving in. */
 export function goalAt(g=GOALS[S&&S.goal]){return g?Math.round(g.at*(S&&S.goal===0&&S.clim?.6:1)):Infinity}
 /* Investors ask about YOUR company (pitchq.ts): the numbers that stand out, the calls you made, what the money
@@ -2482,7 +2486,7 @@ function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and se
  if(S.phase==='hq'){const a=ARCH(),x={hype:S.hype,qual:mQual(),consumer:a!=='software',regulated:['fintech','marketplace','health','food'].includes(a),share:mShare(),mi:S.mi||0,heads:heads(),finLead:st('fin')>0,cash:S.cash,rivalStr:S.rival?S.rival.str:.5,winter:!!(S.clim&&S.clim.k==='winter'),goal:S.goal||0};
   const R=(S.rareSt=S.rareSt||{});let fired=false;
   for(const r of RARE){if(R[r.k]==='done')continue;let ok=false;try{ok=!!r.when(x)}catch(e){}R[r.k]=ok?(R[r.k]||0)+1:0;
-   if(!fired&&R[r.k]>=2&&(S.mi||0)-(S.rareAt??-99)>=12&&famOK(r.make(arr()))){R[r.k]='done';S.rareAt=S.mi||0;fired=true;const e=r.make(arr());famMark(e);inboxAdd({...e,text:`${r.why} ${e.text}`,from:'Breaking',rare:1,exp:(S.mi||0)+2});log(`Something big: ${e.title}.`,'good')}}}}
+   if(!fired&&R[r.k]>=2&&(S.mi||0)-(S.rareAt??-99)>=12&&famOK(r.make(arr()))){R[r.k]='done';S.rareAt=S.mi||0;fired=true;const e=r.make(arr());famMark(e);inboxAdd({...e,text:`${r.why} ${e.text}`,from:'Breaking',rare:1,exp:(S.mi||0)+2});if(r.k==='rivaldown'&&S.rival){const o=S.rival.n;let n=RIV();for(let j=0;j<6&&n===o;j++)n=RIV();S.rival={...rivalS(),n,str:.3}}log(`Something big: ${e.title}.`,'good')}}}}
 /* ---------- inbox and people ----------
    Messages that don't need an answer right now. Ones with choices expire after a while; then the
    last choice happens by default ("not deciding is also a decision"). New games only (S.clim). */
@@ -2696,6 +2700,7 @@ const opsChurn=()=>{if(!S.clim||S.phase!=='hq')return 1;const h=opsNow().h;retur
 function opsRaise(why){if(!S.clim||S.phase!=='hq')return;if((S.inbox||[]).some(m=>m.ops&&!m.res))return;const mi=S.mi||0,o=opsCfg(),N=opsNow(),se=seasonNow();
  const costShare=mrr()>0?Math.round(opsCost()/mrr()*100):0,goods=['marketplace','food','brand','hardware'].includes(ARCH());
  const k=N.load>.85?'capacity':N.stretch>1.2?'stretch':se.mul>1.1?'spike':goods&&!sum('wh')&&S.users>3000&&rng()<.5?'supply':costShare>60?'cost':'minor';
+ /* the same warning (full capacity, a stretched team) at most once every three months */{const ka=(S.opsKAt=S.opsKAt||{});if((k==='capacity'||k==='stretch')&&mi-(ka[k]??-99)<3)return;ka[k]=mi}
  const nb=needs().find(x=>x.k==='b'),x={o,metric:o.fmt(N.h),util:Math.round(N.load*100),stretch:Math.round(N.stretch*10)/10,season:se.name||'The rush',costShare,money,co:S.co,hire:hireCost('ops'),build:nb?bname(nb.t):bname(bw('wh')>=bw('farm')?'wh':'farm')};
  const e=k==='minor'?OPS_PROBLEMS.minor[(S.opsN=(S.opsN||0)+1)%OPS_PROBLEMS.minor.length](x):OPS_PROBLEMS[k](x),minor=k==='minor'||k==='spike';
  const m=inboxAdd({...e,from:'Operations',ops:k,exp:mi+1});
@@ -2709,7 +2714,7 @@ function opsApply(c,r,late){const mi=S.mi||0,v=(r.ops??c.ops);
 function climStep(){pipeStep();laterStep();econStep();boardStep();opsStep();if(!QUIET&&S.clim){try{launchStep(S,KAPI());accountsStep(S,KAPI());pressStep(S,KAPI())}catch(e){}}const c=S.clim;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1,k=climK(n);c.n=n;c.until=(S.mi||0)+18+climH('gap',n)%13;
  if(k===c.k)return;c.k=k;const C=CLIM[k];log(`Market news: ${C.t}. ${C.d}`,k==='winter'?'bad':k==='boom'?'good':'');toast(C.t);inboxAdd({title:`Market news: ${C.t}`,text:C.d,from:'The news'})}
 function futureMonth(){const y=yearNow();if(y<=Math.max(CUR_Y,2026))return;if(!S.futAt)S.futAt=S.mi+2+hh('fut0')%6;if(S.mi<S.futAt)return;
- const n=(S.futN||0);let t=FUT[(hh('fut',n)+n*7)%FUT.length];{const rec=S.futK||[];for(let j=1;j<FUT.length&&rec.includes(t.k);j++)t=FUT[(hh('fut',n)+n*7+j)%FUT.length];S.futK=[...rec,t.k].slice(-Math.min(5,FUT.length-1))}S.futN=n+1;S.futAt=S.mi+18+hh('futgap',n)%14;S.macro={k:t.k,gm:t.gm,px:t.px||0,until:S.mi+t.mo};
+ const n=(S.futN||0);let t=FUT[(hh('fut',n)+n*7)%FUT.length];{const rec=S.futK||[];for(let j=1;j<FUT.length&&(rec.includes(t.k)||(t.k==='tariff'&&!goods()));j++)t=FUT[(hh('fut',n)+n*7+j)%FUT.length];S.futK=[...rec,t.k].slice(-Math.min(5,FUT.length-1))}S.futN=n+1;S.futAt=S.mi+18+hh('futgap',n)%14;S.macro={k:t.k,gm:t.gm,px:t.px||0,until:S.mi+t.mo};
  const sz=Math.max(200000,Math.round(arr()*.04));endQ({title:`${y}: ${t.title}`,text:t.text,c:t.c.map(c=>({...c,sz}))});log(`${y}: ${t.title}.`)}
 
 /* --- founder age, succession and retirement --- */
@@ -2776,7 +2781,7 @@ const ACTIONS={
  fcase:a=>caseRun(Array.isArray(a.ans)?a.ans:[],ACT_NOW),
  djob:a=>djRun(a,ACT_NOW),
  pplUse:a=>useAbility(String(a.id||'')),negStart:a=>wpAct(a,ACT_NOW),skStart:a=>wpAct(a,ACT_NOW),skAns:a=>wpAct(a,ACT_NOW),negOffer:a=>wpAct(a,ACT_NOW),negAccept:a=>wpAct(a,ACT_NOW),negWalk:a=>wpAct(a,ACT_NOW),sprint:a=>wpAct(a,ACT_NOW),draft:a=>wpAct(a,ACT_NOW),explore:a=>wpAct(a,ACT_NOW),
- ev:a=>{if(!M||M.k!=='event')return 'no event';const i=int(a.i,0,4);if(i==null||!M.e.c[i])return 'bad choice';storyRead(M.e,a.rt);return evChoose(i)},
+ ev:a=>{if(!M||M.k!=='event')return S.phase==='over'?'done':'no event';const i=int(a.i,0,4);if(i==null||!M.e.c[i])return 'bad choice';storyRead(M.e,a.rt);return evChoose(i)},
  attackMenu:()=>'not now',attackMenu0:()=>{if(S.phase!=='hq'||S.clock<S.cd||M)return 'not now';const base=rivalP();M={k:'attack',rv:[.6,1,1.5].map(f=>{const p=Math.round(base*f*(.85+rng()*.3));return{n:RIV(),p,cost:Math.round(p*7200)}})}},
  attack:a=>{if(!M||M.k!=='attack')return 'not now';const k=int(a.k,0,2);if(k==null)return 'bad choice';return attack(k)},
  cityMenu:()=>{if(S.phase!=='hq'||S.clock<S.cd||M)return 'not now';M={k:'city',rv:cityOpts()}},
@@ -3180,7 +3185,7 @@ export function deptInfo(){if(!S||S.phase==='intro')return null;const hq=S.phase
  const add=(k,n,what,roles,blds,h,metric,value,note,fix)=>out.push({k,n,what,roles,blds:hq?blds.filter(t=>B[t]):[],team:roles.reduce((a,r)=>a+(hq?st(r):0),0),built:hq?blds.reduce((a,t)=>a+count(t),0):0,head:hq?head(roles):'',h:Math.max(0,Math.min(100,Math.round(h??50))),metric,value,note,fix});
  const q=T(()=>mQual())||1,full=T(()=>S.users/cap())||0,g=T(()=>mom()),ec=hq?T(()=>econ()):null,ltv=ec&&ec.ltvcac||0,cov=hq?T(()=>supCov()):null,rw=T(()=>runwayM())??99,due=T(()=>dueList().length)||0,oi=T(()=>opsInfo());
  add('prod',ARCH()==='food'?'Kitchen and product':ARCH()==='hardware'?'Engineering and manufacturing':'Product and engineering','Builds what customers use and keeps it working.',['eng','pm','des','sec'],['lab','ai','farm'],full>.9?30:q*72,'Product quality',`${Math.round(q*100)}`,
-  full>.9?`Nearly full: ${Math.round(full*100)}% of capacity used.`:q<1?'Customers are asking for things you have not built yet.':'The product is keeping up with customers.',full>.9?['build','farm']:q<1?['hire','eng']:['build','lab']);
+  full>.9?`Nearly full: ${Math.round(full*100)}% of capacity used.`:q<1?'Customers are asking for things you have not built yet. Pick the next build on your product roadmap.':'The product is keeping up with customers.',full>.9?['build','farm']:q<1?['open','roadmap']:['build','lab']);
  add('sales','Sales','Turns interest into paying customers.',['rep'],['sales'],g==null?50:50+g*400,'Revenue growth last month',g==null?'–':`${g>=0?'+':''}${Math.round(g*1000)/10}%`,
   g==null?'Too early to tell.':g<.01?'Revenue is flat. More people closing deals would help.':'Revenue is growing.',['hire','rep']);
  add('mkt','Marketing','Brings in new customers and keeps the brand known.',['mkt','des'],['mkt','studio'],hq?(ltv?ltv*25:40):S.hype,hq?'Customer value vs cost to win':'Buzz',hq?(ltv?`${Math.round(ltv*10)/10}×`:'–'):`${Math.round(S.hype)}`,

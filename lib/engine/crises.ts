@@ -39,7 +39,7 @@ export const CRISES = [
     {l:'Say no and accept the risk',odds:.45,win:{fx:{hype:6,morale:4},t:'They were bluffing. Their switching cost was bigger than they said.'},lose:{fx:{usersPct:-10,cashPct:-6,morale:-5},t:'They left. The team now looks at the revenue chart differently.'}}],
    to:{fx:{usersPct:-9,cashPct:-5},t:'You did not reply in time. They signed with your competitor that afternoon.'}},
 
-  {title:'An influencer says your product is a scam',tl:30,text:'A creator with 800,000 followers posted a thread calling you a scam after one bad delivery. It has 4,000 shares and climbing, with your name in the replies.',
+  {title:'An influencer says your product is a scam',tl:30,text:'A creator with 800,000 followers posted a thread calling you a scam after one bad experience. It has 4,000 shares and climbing, with your name in the replies.',
    c:[{l:'Respond publicly with facts and a refund',fx:{cash:-50000,hype:4},t:'A calm reply and a refund. The creator posts an update. The story turns around.'},
     {l:'Send a legal notice',odds:.35,win:{fx:{hype:-2},t:'The post comes down. A few people notice.'},lose:{fx:{hype:-14,usersPct:-3},t:'"Startup threatens creator" becomes the story. It is worse than the first thread.'}},
     {l:'Ignore it and hope it fades',odds:.4,win:{fx:{},t:'It fades. You got lucky.'},lose:{fx:{hype:-12,usersPct:-4},t:'It spreads for three days. Your inbox is full of cancellations.'}}],

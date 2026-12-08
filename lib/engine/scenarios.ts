@@ -16,7 +16,7 @@ export const G_MORE = [
   {id:'x_parents',when:S=>!S.origin||S.origin==='student'||S.origin==='laidoff',title:'Parents found out',text:'Your parents just learned you quit the job hunt to "do a startup". Your father asks when you will get a proper job, and a marriage proposal is waiting on hold.',c:[
    {l:'Sit them down with your plan and numbers',odds:.6,win:{fx:{morale:10},t:'Your mother asks for the website link to share with relatives. Your father is still quiet, but he reads it.'},lose:{fx:{morale:-8},t:'Dinner ends early. They are worried, not angry. It still hurts.'}},
    {l:'Promise to job hunt if it fails in 12 months',fx:{morale:3},t:'A deadline. Strangely, it sharpens your focus.'}]},
-  {id:'x_rent',title:'Rent deposit for an office',text:'A small office in a tech park needs a 10-month deposit (₹3 lakh). The landlord will not budge, which is normal in Bengaluru.',c:[
+  {id:'x_rent',cty:'in',title:'Rent deposit for an office',text:'A small office in a tech park needs a 10-month deposit (₹3 lakh). The landlord will not budge, which is normal in Bengaluru.',c:[
    {l:'Take the office',fx:{cash:-300000,morale:6,hype:2},t:'A real door with your logo on it. Candidates take you more seriously.'},
    {l:'Stay at home and meet at cafés',fx:{morale:-2},t:'Your cash lasts longer. The cafe staff now know your order.'}]},
   {id:'x_upiblock',title:'Bank account frozen',text:'A customer\'s payment got flagged in a cyber-fraud complaint far away, and your bank put a hold on your current account. This happens to many small businesses.',c:[
@@ -34,7 +34,7 @@ export const G_MORE = [
   {id:'x_linkedin',title:'Your LinkedIn post blew up',text:'You wrote honestly about why you started up and what it has cost you. It has 2 lakh views, and your inbox is full.',c:[
    {l:'Post every week about the journey',fx:{hype:12,users:300,morale:-3},t:'"Building in public" works. It also eats your Sunday evenings.'},
    {l:'Use it once to hire, then go quiet',fx:{hype:5,team:1,cash:-60000},t:'You hire a strong engineer from the comments.'}]},
-  {id:'x_govtender',title:'A government tender',text:'A state department posts a tender that fits your product. Startups get relaxed rules on prior experience and turnover, but payment can take 6–9 months.',c:[
+  {id:'x_govtender',cty:'in',title:'A government tender',text:'A state department posts a tender that fits your product. Startups get relaxed rules on prior experience and turnover, but payment can take 6–9 months.',c:[
    {l:'Bid on it',need:'dpiit',odds:.4,win:{fx:{cash:600000,hype:8,users:500},t:'You win. A reference customer that bigger buyers trust.'},lose:{fx:{cash:-50000,morale:-3},t:'An established vendor wins on price. You learn how tenders work.'}},
    {l:'Too slow for you right now',fx:{},t:'You focus on customers who pay this month.'}]},
   {id:'x_laptop',title:'Laptop stolen',text:'Your laptop was stolen from a cab. It had the only copy of last week\'s work and your password manager was not set up.',c:[
@@ -43,7 +43,7 @@ export const G_MORE = [
   {id:'x_mentor',title:'A mentor asks for equity',text:'A well-known "mentor" offers to open doors to investors, for 2% of the company. Founders often regret these deals.',c:[
    {l:'Give 2% on a vesting schedule tied to intros',fx:{own:-2,hype:4},t:'You sign an advisor agreement with vesting. If the intros never come, neither does the equity.'},
    {l:'Decline politely',fx:{},t:'Good mentors rarely ask for equity on the first call.'}]},
-  {id:'x_dengue',title:'You are sick for two weeks',text:'Dengue season. You are in bed for two weeks while the business needs you.',c:[
+  {id:'x_dengue',cty:['in','sg'],title:'You are sick for two weeks',text:'Dengue season. You are in bed for two weeks while the business needs you.',c:[
    {l:'Rest properly and let things slip',fx:{users:-50,morale:4},t:'You recover fully. A few customers churned; the business survived.'},
    {l:'Work from the hospital bed',fx:{morale:-12},t:'The work gets done, badly. Recovery takes twice as long.'}]},
 
@@ -131,7 +131,7 @@ export const H_MORE = [
    {l:'Three days in office, with relocation help',fx:{cash:-2000000,morale:4},t:'A compromise most people can live with.'},
    {l:'Five days, no exceptions',fx:{morale:-14,cash:600000},t:'You save on remote allowances. You lose some good people.'},
    {l:'Stay remote-first',fx:{morale:8,hype:3},t:'You hire from all over India now.'}]},
-  {title:'ESOP buyback request',text:'Early employees ask to sell some of their ESOPs. They have been waiting four years for real money.',c:[
+  {title:'ESOP buyback request',text:'Early employees ask to sell some of their ESOPs. They have been waiting years for real money.',c:[
    {l:'Run a ₹2 crore ESOP buyback',fx:{cash:-20000000,morale:18,hype:6},t:'News of the buyback helps hiring for a year.'},
    {l:'Not until the next round',fx:{morale:-8},t:'People understand. Some quietly update their résumés.'}]},
   {title:'Founder burnout',text:'You have not taken a day off in 14 months. Your doctor says your blood pressure is too high.',c:[
