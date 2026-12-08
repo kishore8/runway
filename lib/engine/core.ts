@@ -2327,6 +2327,18 @@ function dnaOf(s){const d=s.dna||{},ppl=s.ppl||[],n=(d.bet||0)+(d.safe||0);
  return{axes:[{k:'risk',n:'Risk taking',v:ax.risk},{k:'people',n:'People first',v:ax.people},{k:'control',n:'Control kept',v:ax.control},{k:'grit',n:'Staying power',v:ax.grit}],type:{n:type[0],d:type[1]},kept:d.kept||0,broke:d.broke||0,
   pledges:need.map(k=>({k,...PLEDGES[k]})),pledge:s.pledge&&PLEDGES[s.pledge.k]?{k:s.pledge.k,...PLEDGES[s.pledge.k],broke:s.pledge.broke,why:s.pledge.why,kept:s.pledge.broke==null&&s.phase==='over'&&(s.mi||0)>=12}:null}}
 export function founderDNA(state?:any){return dnaOf(state||S)}
+/** Founder Wrapped: the run as a short story about you. Your type, your two strongest habits, best and worst
+ *  decisions from the company review, your toughest month, and the numbers, for slides and a share card. */
+const END_LINE={broke:'Ran out of cash',burnout:'Burned out',ipo:'Listed on the stock exchange',acq:'Sold the company',retire:'Stepped down',ousted:'Pushed out by the board',long:'Still building'};
+export function wrappedInfo(state?:any){const sv=S;if(state)S=state;try{if(!S||!S.clim)return null;
+ const dna=dnaOf(S),rv=reviewGame(S.revj||[]),H=S.cashH||[],R=k=>({brilliant:5,great:4,good:3,inaccuracy:2,mistake:1,blunder:0} as any)[k];
+ const js=(S.revj||[]).slice().sort((a,b)=>R(b.mark)-R(a.mark)),best=js.find(j=>R(j.mark)>=4)||null,worst=[...js].reverse().find(j=>R(j.mark)<=1)||null;
+ const hab=Object.keys(HABITS).filter(k=>((S.hbN||{})[k]||0)>=2&&(S.hb||{})[k]!=null).sort((a,b)=>Math.abs(S.hb[b]-.5)-Math.abs(S.hb[a]-.5)).slice(0,2).map(k=>({k,n:HABITS[k].n,t:S.hb[k]>=.5?HABITS[k].hi:HABITS[k].lo}));
+ let tough=null;for(const h of H){const rw=h.x>h.r?h.c/(h.x-h.r):99;if(!tough||rw<tough.rw)tough={mi:h.mi,rw,c:h.c}}
+ return{co:S.co,city:S.city,months:(S.mi||0)+1,end:S.phase==='over'?(END_LINE[S.end]||''):'',type:dna.type,habits:hab,accuracy:rv?rv.accuracy:null,
+  best:best?{mi:best.mi,t:best.t,mark:best.mark}:null,worst:worst?{mi:worst.mi,t:worst.t,mark:worst.mark,why:worst.why}:null,
+  tough:tough&&tough.rw<12?{mi:tough.mi,months:Math.max(0,Math.round(tough.rw*10)/10),cash:Math.round(tough.c)}:null,
+  peak:Math.round(S.peak||0),users:Math.round(S.users||0),own:Math.round(S.own??100),rival:S.rival&&S.rival.n||''}}catch(e){return null}finally{S=sv}}
 export function pledgeList(){return Object.keys(PLEDGES).map(k=>({k,...PLEDGES[k]}))}
 function rememberMsg(p){const mi=S.mi||0,x={sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),mi,rival:(S.rival&&S.rival.n)||''};
  if(p.pr&&mi>=p.pr.due)return {...REMEMBERS.due(p,p.pr,x),prDue:1};
