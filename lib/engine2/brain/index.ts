@@ -1,7 +1,7 @@
 // Brain v2: features in, read and weights out, plus samples for training.
 export * from './features.ts';
 export * from './model.ts';
-export { why } from './explain.ts';
+export { why, hireWhy } from './explain.ts';
 import { featuresOf, vectorOf, type Raw } from './features.ts';
 import { read, weightsVersion } from './model.ts';
 import { why } from './explain.ts';

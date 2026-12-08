@@ -422,3 +422,7 @@ small,.small,.muted.small{font-size:max(var(--t1),.85em)}
 .wr-slide p{margin:2px 0}.wr-slide .rvm{align-self:flex-start}.wr-slide .muted{color:rgba(255,255,255,.8)}.wr-h{margin:6px 0!important}
 .wr-nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.wr-nums div{background:rgba(255,255,255,.12);border-radius:12px;padding:10px}.wr-nums span{display:block;font-size:12px;opacity:.85}.wr-nums b{font:700 22px var(--fd)}
 .wr-nav{gap:8px;margin-top:8px;align-items:center}
+
+.rvknow{border:1px solid var(--line,#ddd);border-radius:12px;padding:12px 14px;margin:12px 0}.rvknow h3{margin:0 0 4px;font-size:15px}.rvknow ul{margin:6px 0;padding-left:18px}.rvknow li{margin:3px 0}
+.seats{margin:6px 0 10px}.seat-cities{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.seat-how{font-size:13px}
+.offer-bar{display:flex;align-items:center;gap:8px;padding:8px 10px;margin:0 0 8px;border:1px solid var(--line2);border-left:4px solid #ffc928;border-radius:10px;background:var(--panel2)}.offer-bar span{flex:1;min-width:0;font-size:14px}.offer-bar .offer-x{padding:4px 10px}

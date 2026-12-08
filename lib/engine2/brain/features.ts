@@ -32,6 +32,12 @@ export type Raw = {
   ops: number;        // operations health 0..100 (100 when not tracked)
   morale: number;
   hype: number;
+  // desks: every office and work building has desks; empty ones are a hiring question
+  deskFree: number;   // empty desks across all cities (after people serving notice)
+  roleGap: number;    // empty desks in work buildings (Dev Lab, Sales Office...) with nobody in that role yet
+  gapSal: number;     // monthly salary of the role the most empty work desks are for (0 when none)
+  hireRw: number;     // months of cash left after hiring one person for that role (99 = still profitable)
+  kitMiss: number;    // things this kind of business cannot run without that are missing (per city where it matters)
   habits: Partial<Record<HabitKey, number>>; // 0..1, only habits seen at least twice
 };
 
@@ -67,6 +73,11 @@ export function featuresOf(r: Partial<Raw>): Features {
     ops: num(r.ops, 100),
     morale: num(r.morale, 70),
     hype: num(r.hype, 0),
+    deskFree: num(r.deskFree, 0),
+    roleGap: num(r.roleGap, 0),
+    gapSal: num(r.gapSal, 0),
+    hireRw: num(r.hireRw, 99),
+    kitMiss: num(r.kitMiss, 0),
   };
   // derived inputs the rules use
   f.secUsers = f.noSec ? f.users : 0;
@@ -77,7 +88,7 @@ export function featuresOf(r: Partial<Raw>): Features {
 }
 
 /** Compact vector for logging, in a fixed order, rounded to keep rows small. */
-export const VECTOR_KEYS = ['hq', 'mi', 'runway', 'trend', 'tension', 'growth', 'supCov', 'full', 'nearCap', 'users', 'noSec', 'engShort', 'due', 'regMiss', 'lawGap', 'rival', 'ops', 'morale', 'hype', 'dSpend', 'dWin', 'dLose', 'dTeam', 'dFire', ...HABIT_KEYS.map((k) => 'h_' + k)];
+export const VECTOR_KEYS = ['hq', 'mi', 'runway', 'trend', 'tension', 'growth', 'supCov', 'full', 'nearCap', 'users', 'noSec', 'engShort', 'due', 'regMiss', 'lawGap', 'rival', 'ops', 'morale', 'hype', 'dSpend', 'dWin', 'dLose', 'dTeam', 'dFire', ...HABIT_KEYS.map((k) => 'h_' + k), 'deskFree', 'roleGap', 'hireRw', 'kitMiss'];
 export function vectorOf(f: Features): number[] {
   return VECTOR_KEYS.map((k) => Math.round((f[k] ?? 0) * 1000) / 1000);
 }

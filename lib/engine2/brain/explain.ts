@@ -28,3 +28,11 @@ export function why(id: string, f: Features, rivalName?: string): string {
     default: return '';
   }
 }
+
+/** Why the brain suggests hiring (or waiting) for empty desks, in the founder's words. */
+export function hireWhy(f: Features): string {
+  if (f.hireRw >= 99) return 'the company is profitable, so a new salary is covered by revenue';
+  if (f.hireRw >= 12) return `you would still have about ${r(f.hireRw)} months of cash after the hire`;
+  if (f.hireRw >= 6) return `you would have about ${r(f.hireRw)} months of cash after the hire: fine, but keep an eye on it`;
+  return `hiring now would leave only about ${Math.max(0, r(f.hireRw))} months of cash`;
+}

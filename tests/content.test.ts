@@ -20,7 +20,7 @@ const clear = (s: any, now: number) => {
 
 test('new buildings: every type can be built, finishes, and moves its stat in the right direction', () => {
   for (const t of ['ai', 'wh', 'hub', 'acad', 'gym', 'studio']) {
-    let s = demo();
+    let s = demo('Bengaluru', t === 'studio' ? 'razor' : 'qcom'); // a business that has this kind of building
     let now = T0;
     s = clear(s, now);
     (s as any).builders = 6;

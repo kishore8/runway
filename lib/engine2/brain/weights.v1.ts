@@ -67,3 +67,12 @@ export const DIRECTOR = { high: 65, low: 20, troubleKinds: ['money', 'outage', '
 
 /** Learned layer: per event kind, a log-linear tilt over features. Empty in v1 (no effect); training fills it. */
 export const LEARNED: Record<string, Record<string, number>> = {};
+
+/** Hiring for empty desks. The brain suggests filling a work building's desks only when the hire still leaves
+ *  `after` months of cash, waits when it would not, and stays quiet while the story is tense (above `quiet`).
+ *  `again` is how many months it waits before asking about the same building again. */
+export const HIRE = { after: 6, comfy: 12, quiet: 70, again: 4 };
+
+/** Missing essentials (a dark store in a city, a licence before taking money): the brain raises one gap at a time,
+ *  and the same gap again only after `again` months. While the story is very tense (above `quiet`) it waits. */
+export const NEED = { again: 6, quiet: 80 };

@@ -93,3 +93,18 @@ export function directorWeight(kind: string | null | undefined, f: Features, las
   if (lastKind && kind === lastKind) w *= D.repeatX;
   return w;
 }
+
+/** Should the founder fill empty work desks now? 'hire' when it is affordable, 'wait' when hiring would leave too
+ *  little cash, null when there is nothing to fill, or when the story is too tense to suggest spending. */
+export function hireAdvice(f: Features): { go: 'hire' | 'wait'; comfy: boolean } | null {
+  const H = (W as any).HIRE; if (!H || !f.hq || f.roleGap <= 0) return null;
+  if (f.hireRw >= H.after) return f.tension > H.quiet ? null : { go: 'hire', comfy: f.hireRw >= H.comfy };
+  return { go: 'wait', comfy: false };
+}
+export const hireRules = (): { after: number; comfy: number; quiet: number; again: number } => (W as any).HIRE;
+
+/** Is something this business cannot run without missing, and is now a good moment to say so? */
+export function needAdvice(f: Features): { again: number } | null {
+  const N = (W as any).NEED; if (!N || !f.hq || f.kitMiss <= 0 || f.tension > N.quiet) return null;
+  return { again: N.again };
+}
