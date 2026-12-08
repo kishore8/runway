@@ -14,6 +14,7 @@ import { newTeam, teamCrew } from '@/lib/game/team';
 import { claimDemo } from '@/lib/game/demo-day';
 import { postFeed } from '@/lib/game/feed';
 import { demoWin } from '@/lib/engine/core';
+import { alumniFor } from '@/lib/engine/crew';
 
 /* Real-time pacing for new games. Defaults to slow (4) only when rewarded ads can speed timers up;
    without ads, games stay instant so nobody waits with no way to skip. GAME_PACE overrides. */
@@ -89,7 +90,7 @@ export async function POST(req: Request) {
   // a season company shares the season's economy (booms and funding winters arrive at the same time for everyone)
   const season = slot === 'season' ? seasonStartOf() : undefined;
   if (season) climKey = 'season:' + season;
-  let { state, events } = newGame({ ...body.data, team: slot === 'team', demo: slot === 'main' && body.data.demo, country, lessons: f.lessons, pledge: slot === 'main' && f.pledge ? f.pledge : undefined, climKey, prevCo, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, pace: gamePace(), daily: process.env.GAME_DAILY !== 'off' && !body.data.demo });
+  let { state, events } = newGame({ ...body.data, team: slot === 'team', demo: slot === 'main' && body.data.demo, country, lessons: f.lessons, pledge: slot === 'main' && f.pledge ? f.pledge : undefined, alumni: slot === 'main' ? alumniFor((f as any).crew || []) : [], climKey, prevCo, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, pace: gamePace(), daily: process.env.GAME_DAILY !== 'off' && !body.data.demo });
   if (slot !== 'main') Object.assign(state as any, { run: slot, seasonId: season });
   let row;
   try {

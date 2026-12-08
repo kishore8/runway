@@ -1,0 +1,52 @@
+// People you collect: people level up with you, use their abilities, and the best follow you to the next company.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../lib/engine/core.ts';
+import { lvlOf, crewFrom, mergeCrew, alumniFor, cooldown, monthXP } from '../lib/engine/crew.ts';
+const T0 = 1_800_000_000_000;
+const game = (o: any = {}) => { const s: any = E.newGame({ name: 'A', co: 'K', city: 'Pune', sector: 'saas', year: 2026, seed: 5, now: T0, demo: true, ...o } as any).state; s.wev = Math.floor((Math.floor((T0 + 19800000) / 864e5) + 3) / 7); return s; };
+
+test('levels come from experience; trust speeds it up; abilities recharge faster at higher levels', () => {
+  assert.equal(lvlOf(0), 1); assert.equal(lvlOf(6), 2); assert.equal(lvlOf(42), 5);
+  assert.equal(monthXP(80), 2); assert.equal(monthXP(50), 1); assert.equal(monthXP(20), 0);
+  assert.ok(cooldown('eng', 5) < cooldown('eng', 1));
+});
+
+test('who joins the crew, and who offers to come back', () => {
+  const ppl = [{ n: 'Asha', role: 'eng', tr: 'calm', trust: 80, xp: 3 }, { n: 'Ravi', role: 'rep', tr: 'lone', trust: 30, xp: 2 }, { n: 'Meera', role: 'sup', tr: 'mentor', trust: 40, xp: 20 }, { n: 'Priya', role: 'cofounder', tr: 'cofounder', trust: 90, xp: 50 }];
+  const c = crewFrom(ppl, 'K', '2026-12-08');
+  assert.deepEqual(c.map((x) => x.n).sort(), ['Asha', 'Meera'], 'trusted you, or reached level 3; never the co-founder');
+  const m = mergeCrew([{ ...c[0], xp: 1 }], c);
+  assert.equal(m.length, 2, 'one entry per person');
+  assert.equal(alumniFor(m)[0].n, 'Meera', 'the most experienced first');
+});
+
+test('using an ability: it works, then recharges', () => {
+  let s: any = game(); E.bindView(s);
+  s.ppl = [{ id: 'p1', n: 'Asha', role: 'mkt', tr: 'calm', trust: 70, mi: 0, xp: 14 }];
+  const h0 = s.hype;
+  let r = E.act(s, { type: 'pplUse', id: 'p1' } as any, T0 + 1000); assert.ok(!r.error, String(r.error)); s = r.state;
+  assert.ok(s.hype > h0, 'a viral post adds buzz');
+  const p: any = E.peopleInfo(s)[0];
+  assert.equal(p.lvl, 3); assert.ok(p.ab.wait > 0, 'recharging');
+  assert.ok(E.act(s, { type: 'pplUse', id: 'p1' } as any, T0 + 2000).error, 'not again so soon');
+});
+
+test('people from your last company offer to join again, keeping their level', () => {
+  let s: any = game({ alumni: [{ n: 'Meera', role: 'sup', tr: 'mentor', xp: 20, co: 'OldCo' }] }); s.cash = 5e8;
+  let now = T0, m: any = null;
+  for (let k = 0; k < 900 && !m; k++) {
+    now += 30_000; s = E.advance(s, now).state;
+    m = (s.inbox || []).find((x: any) => x.alum && !x.res);
+    if (s.pending) s = E.act(s, s.pending.k === 'event' ? { type: 'ev', i: 0 } : s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, now).state;
+  }
+  assert.ok(m, 'Meera wrote'); assert.match(m.title, /Meera wants to work with you again/);
+  s = E.act(s, { type: 'msg', id: m.id, i: 0 } as any, now).state;
+  assert.ok((s.pend || []).some((p: any) => p.alum && p.alum.n === 'Meera'), 'she is on her way');
+  for (let k = 0; k < 900 && !(s.ppl || []).some((p: any) => p.n === 'Meera'); k++) {
+    now += 30_000; s = E.advance(s, now).state;
+    if (s.pending) s = E.act(s, s.pending.k === 'event' ? { type: 'ev', i: 0 } : s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, now).state;
+  }
+  const meera: any = (E.peopleInfo(s) as any[]).find((p) => p.n === 'Meera');
+  assert.ok(meera && meera.lvl >= 3, 'she kept her level');
+});

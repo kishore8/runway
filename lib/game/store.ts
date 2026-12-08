@@ -13,6 +13,7 @@ import { ADS_ENABLED } from '@/lib/ads-config';
 
 import type { Slot } from '@/lib/game/slot';
 import { seasonStartOf } from '@/lib/game/league-rank';
+import { crewFrom, mergeCrew } from '@/lib/engine/crew';
 
 export type GameRow = { id: string; user_id: string; state: GameState; version: number; status: string; slot?: Slot; season?: string | null; team_code?: string | null; role?: string };
 
@@ -137,6 +138,12 @@ async function recordEnding(userId: string, s: GameState) {
   }
   // Founder DNA (migration 021): how this company was played, and whether the pledge held.
   // A kept pledge becomes a badge; the pledge is used up either way.
+  // People you collect (migration 025): who trusted you or grew with you joins your founder's crew.
+  const { data: p5 } = await db().from('profiles').select('crew').eq('id', userId).maybeSingle();
+  if (p5) {
+    const add = crewFrom((s as any).ppl || [], s.co, new Date().toISOString().slice(0, 10));
+    if (add.length) await db().from('profiles').update({ crew: mergeCrew(Array.isArray((p5 as any).crew) ? (p5 as any).crew : [], add) }).eq('id', userId);
+  }
   const { data: p4 } = await db().from('profiles').select('dna,pledge,badges').eq('id', userId).maybeSingle();
   if (p4) {
     const d = founderDNA(s);
