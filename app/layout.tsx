@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import './theme-v4.css';
+import './ui-system.css';
 import VisitBeacon from './visit-beacon';
 import { ADS_ENABLED } from '@/lib/ads-config';
 

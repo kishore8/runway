@@ -1,0 +1,169 @@
+/* ===================== UI system: every panel in the game =====================
+   One look for every sheet (Inbox, Company, Desk, Hire, Buildings, Compete, Guide, Playbook, Group, Empire,
+   Badges, Career, cases, city panels): a clear title, small uppercase section labels, neutral cards with one
+   border and one radius, full-width answer buttons, underline tabs, and colour kept for meaning only
+   (yellow = the main action, green = done or good, red = bad, amber = watch). Loaded after theme-v4.css. */
+:root{--u-card:#1a2128;--u-card2:#161c22;--u-rule:#2a333c;--u-hover:#1f2830;--u-r:12px;--u-r2:10px;--u-soft:rgba(255,255,255,.035)}
+
+/* ---- the sheet ---- */
+#sheet{line-height:1.5}
+#sheet>h2,#sheet .fn-head h2{font:600 26px/1.1 var(--fd);letter-spacing:0;margin:0 44px 6px 0;color:var(--ink)}
+#sheet>h2+p.muted,#sheet>h2+p{font-size:var(--t1);color:var(--mut);margin:0 0 14px;line-height:1.5}
+#sheet .xclose{width:36px;height:36px;border-radius:var(--u-r2);border:1px solid var(--u-rule);background:var(--u-card2);color:var(--ink2);font-size:20px;line-height:1}
+#sheet .xclose:hover{background:var(--u-hover);color:var(--ink)}
+#sheet p{font-size:var(--t2);line-height:1.5;color:var(--ink2)}
+#sheet p.muted,#sheet .muted{color:var(--mut)}
+#sheet p.muted{font-size:var(--t1)}
+#sheet b,#sheet strong{color:var(--ink)}
+
+/* section labels */
+#sheet>h3,#sheet h3.pbh,#sheet .gd-sec>h3,#sheet .inbox-h,#sheet .cm-ch>b{display:block;font:600 12px/1.2 var(--fb);letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin:24px 0 10px}
+#sheet>h3:first-of-type{margin-top:16px}
+
+/* ---- cards ---- */
+#sheet .msg,#sheet section.dept,#sheet .adv,#sheet section.dk,#sheet .bitem,#sheet .cmp-row,#sheet .seats,#sheet .gd,#sheet .clist,#sheet .badge,#sheet .cm-stops li,#sheet .case-story,#sheet .story,#sheet .reads,#sheet section.trail,#sheet section.brainr,#sheet section.advice{
+ background:var(--u-card)!important;border:1px solid var(--u-rule)!important;border-radius:var(--u-r)!important;box-shadow:none!important;color:var(--ink2)}
+#sheet .msg,#sheet section.dept,#sheet .adv,#sheet section.dk,#sheet .bitem,#sheet .cmp-row,#sheet .seats,#sheet .case-story,#sheet .story{padding:16px!important;margin:0 0 10px!important}
+#sheet .msg p,#sheet section.dept p,#sheet .adv p,#sheet section.dk p,#sheet .bitem p,#sheet .seats p{margin:6px 0 0}
+#sheet .msg>*:first-child,#sheet .adv>p:first-child{margin-top:0}
+
+/* card titles */
+#sheet .msg-h b,#sheet section.dept header b,#sheet section.dk>b,#sheet .hrow-t b,#sheet .bitem b.lil,#sheet .bitem>div>b,#sheet .gd li b,#sheet .citem b,#sheet .badge b,#sheet .cmp-row b,#sheet .cm-stops li b{font:600 var(--t2)/1.3 var(--fb);color:var(--ink)}
+#sheet .msg-h{display:grid;gap:2px}
+#sheet .msg-h .muted{font-size:12px}
+#sheet .msg.open{border-left:3px solid var(--acc)!important}
+
+/* "What real founders do" and other asides: quiet, not yellow */
+#sheet p.why,#sheet .why{color:var(--ink2)!important;font-size:var(--t1)!important;border-left:2px solid var(--line2);padding:2px 0 2px 10px;margin:10px 0 0!important}
+#sheet .adv-plan{font-size:var(--t1);color:var(--mut)}
+#sheet .adv .btn{margin-top:12px}
+
+/* ---- answer buttons: full width, left aligned, with an optional second line ---- */
+#sheet .choices,#sheet .dk-c{display:grid;gap:8px;margin:12px 0 0}
+#sheet .choices .btn,#sheet .dk-c .btn,#sheet .choices button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;width:100%;min-height:46px;padding:11px 14px!important;text-align:left;background:var(--u-card2)!important;border:1px solid var(--u-rule)!important;border-radius:var(--u-r2)!important;color:var(--ink)!important;font:500 var(--t2)/1.35 var(--fb)!important;box-shadow:none!important;white-space:normal}
+#sheet .choices .btn:hover,#sheet .dk-c .btn:hover{border-color:var(--acc)!important;background:var(--u-hover)!important}
+#sheet .choices .btn small,#sheet .dk-c .btn small{font:400 12px/1.3 var(--fb);color:var(--mut)}
+#sheet .msg-exp,#sheet .msg-res{font-size:12px!important;margin-top:10px!important}
+
+/* ---- buttons ---- */
+#sheet .btn{border-radius:var(--u-r2)!important;font-family:var(--fb)!important;font-weight:600!important;box-shadow:none!important}
+#sheet .btn.alt{background:transparent!important;border:1px solid var(--line2)!important;color:var(--ink)!important}
+#sheet .btn.alt:hover{background:var(--u-hover)!important}
+#sheet .btn.sm{min-height:36px;padding:7px 12px!important;font-size:var(--t1)!important}
+#sheet .btn[disabled]{opacity:.45}
+#sheet>.btn.alt[data-act=close],#sheet>.row>.btn.alt[data-act=close]:only-child{width:100%;margin-top:16px}
+
+/* ---- tags and status ---- */
+#sheet .tag{display:inline-flex;align-items:center;font:600 11px/1 var(--fb);padding:4px 7px;border-radius:999px;background:var(--u-soft);color:var(--ink2);border:0!important;margin-left:6px;vertical-align:2px}
+#sheet .tag.need{background:rgba(255,198,41,.14);color:var(--acc2)}
+#sheet .tag.key{background:rgba(47,191,113,.12);color:var(--up)}
+#sheet .dh{font:600 11px/1 var(--fb);padding:4px 8px;border-radius:999px;background:var(--u-soft);color:var(--ink2)}
+#sheet .good,#sheet b.good{color:var(--up)}#sheet .bad,#sheet b.bad{color:var(--dn)}
+
+/* ---- Company: departments ---- */
+#sheet section.dept header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#sheet section.dept .dm{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;font-size:var(--t1);color:var(--ink2)}
+#sheet section.dept .dm b{font:600 var(--t3) var(--fm)}
+#sheet section.dept .meter,#sheet .meter{width:100%;height:6px;border-radius:3px;background:#262e36;margin:6px 0 0}
+#sheet section.dept .btn{margin-top:12px}
+#sheet section.dept.good{border-left:3px solid var(--up)!important}#sheet section.dept.bad{border-left:3px solid var(--dn)!important}#sheet section.dept.mid{border-left:3px solid var(--warn)!important}
+
+/* ---- Hire team ---- */
+#sheet .blist{display:grid;gap:10px}
+#sheet .blist>.bitem{margin:0!important}
+#sheet .hrow{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px}
+#sheet .hrow-t{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#sheet .hrow-t .tag{margin-left:0}
+#sheet .hrow-m{font:500 var(--t1) var(--fb);color:var(--ink2);margin-top:6px}
+#sheet .need-why{font-size:var(--t1);color:var(--acc2);margin-top:6px}
+#sheet .hrow .muted{font-size:var(--t1);margin-top:4px;line-height:1.45}
+#sheet .hrow-a{display:flex;justify-content:flex-end}
+#sheet .hrow-a .btn{min-height:40px}
+#sheet .hire-tip{margin:0!important}
+
+/* ---- Buildings ---- */
+#sheet .bitem:not(.hrow){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
+
+/* ---- Guide (Everything you can do) ---- */
+#sheet .gd{list-style:none;padding:0!important;margin:0}
+#sheet .gd li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border-bottom:1px solid var(--u-rule)}
+#sheet .gd li:last-child{border-bottom:0}
+#sheet .gd li p{font-size:var(--t1);color:var(--mut);margin:3px 0 0}
+#sheet .gd li .btn{flex:none}
+
+/* ---- Playbook: filings as a checklist ---- */
+#sheet .clist{display:block;padding:0!important;overflow:hidden}
+#sheet .citem{all:unset;box-sizing:border-box;cursor:pointer;display:flex!important;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:13px 16px;border-bottom:1px solid var(--u-rule);background:none!important;border-radius:0!important}
+#sheet .citem:last-child{border-bottom:0}
+#sheet .citem:hover{background:var(--u-hover)!important}
+#sheet .citem span{flex:none;font:600 11px/1 var(--fb);padding:5px 8px;border-radius:999px;background:var(--u-soft);color:var(--mut)}
+#sheet .citem.ok span{background:rgba(47,191,113,.12);color:var(--up)}
+#sheet .citem.due span,#sheet .citem.late span{background:rgba(255,93,79,.12);color:var(--dn)}
+
+/* ---- Badges ---- */
+#sheet .badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+#sheet .badge{padding:14px!important;display:grid;gap:4px;opacity:.55}
+#sheet .badge.got{opacity:1;border-color:rgba(47,191,113,.45)!important}
+#sheet .badge.got b::before{content:'✓ ';color:var(--up)}
+#sheet .badge span{font-size:12px;color:var(--mut);line-height:1.4}
+
+/* ---- Career ---- */
+#sheet .cm-stops{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+#sheet .cm-stops li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px}
+#sheet .cm-stops li .muted{font-size:var(--t1)}
+#sheet .cm-dot{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line2);font-size:12px;color:#0d1116}
+#sheet li.done .cm-dot{background:var(--up);border-color:var(--up)}
+#sheet li.next{border-color:var(--acc)!important}
+#sheet li.next .cm-dot{border-color:var(--acc)}
+
+/* ---- Compete ---- */
+#sheet .cmp-row{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#sheet .cmp-row .row{justify-content:flex-end}
+
+/* ---- tabs: one underline style everywhere ---- */
+#sheet .tabs,#sheet .ctabs,#sheet .row:has(>[data-act=e_tab]){display:flex!important;flex-wrap:nowrap!important;gap:4px!important;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--u-rule);margin:12px 0 16px!important;padding:0}
+#sheet .tabs::-webkit-scrollbar,#sheet .ctabs::-webkit-scrollbar{display:none}
+#sheet .tabs .ctab,#sheet .ctabs .ctab,#sheet [data-act=e_tab]{all:unset;cursor:pointer;flex:none;padding:10px 10px 11px!important;margin:0 0 -1px!important;border-bottom:2px solid transparent!important;color:var(--mut)!important;font:600 var(--t2)/1 var(--fb)!important;white-space:nowrap;background:none!important}
+#sheet .tabs .ctab.on,#sheet .ctabs .ctab.on,#sheet [data-act=e_tab][aria-pressed=true]{color:var(--ink)!important;border-bottom-color:var(--acc)!important}
+
+/* ---- city profile chips ---- */
+#sheet .fx{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#sheet .fx span{font:500 12px/1 var(--fb);padding:6px 9px;border-radius:999px;background:rgba(47,191,113,.1);color:var(--up);border:0}
+#sheet .fx span.neg{background:rgba(255,93,79,.1);color:var(--dn)}
+
+/* ---- brand ---- */
+#sheet .brand-row{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 14px}
+
+/* ---- home panel below the city ---- */
+#below .fcast{border-radius:var(--u-r);border:1px solid var(--u-rule);border-left:3px solid var(--up);background:var(--u-card)}
+#below .cities{gap:8px}
+#below .btn.alt{border-radius:var(--u-r2)!important;background:transparent!important;border:1px solid var(--line2)!important}
+
+@media(max-width:640px){
+ #sheet>h2{font-size:24px}
+ #sheet .msg,#sheet section.dept,#sheet .adv,#sheet section.dk,#sheet .bitem,#sheet .cmp-row,#sheet .seats{padding:14px!important}
+ #sheet .gd li{padding:12px 14px}
+ #sheet .badges{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* sticky footers and ghost buttons need a solid fill so content never shows through */
+#sheet .btn.alt{background:var(--u-card2)!important}
+#sheet .btn.alt:hover{background:var(--u-hover)!important}
+/* Empire's tab row is built from buttons: make them look like the other tabs */
+#sheet .row>.btn[data-act=e_tab]{background:none!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;min-height:0;padding:10px 10px 11px!important;color:var(--mut)!important;font-size:var(--t2)!important}
+#sheet .row>.btn[data-act=e_tab][aria-pressed=true]{color:var(--ink)!important;border-bottom-color:var(--acc)!important}
+
+/* top bar: the milestone chip shows its name and a value like the other chips, so nothing is cut off */
+#bar .ms-chip .lbl small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#bar .ms-chip .ms-v{color:var(--acc)}
+@media(max-width:640px){#bar .resrow>.ms-chip .meter{display:none!important}}
+
+/* HQ and city teams cards: same card system */
+#sheet .cteams>h3{display:block;font:600 12px/1.2 var(--fb);letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin:24px 0 6px}
+#sheet .ct{background:var(--u-card)!important;border:1px solid var(--u-rule)!important;border-radius:var(--u-r)!important;padding:14px 16px;margin:0 0 10px}
+#sheet .ct.home{border-left:3px solid var(--acc)!important}
+#sheet details.ct{padding:0}
+#sheet details.ct>summary{padding:14px 16px}
+#sheet .ct-h b{font:600 var(--t2)/1.3 var(--fb)}
+#sheet .ct p{font-size:var(--t1)}
+#sheet .ct-pill{font:600 11px/1 var(--fb);padding:4px 8px;border:0;background:var(--u-soft)}
