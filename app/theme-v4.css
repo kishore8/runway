@@ -403,3 +403,12 @@ small,.small,.muted.small{font-size:max(var(--t1),.85em)}
 #sheet .row{gap:10px;flex-wrap:wrap}
 #sheet .row+.row{margin-top:12px}
 #sheet .row.sheet-foot{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
+
+/* company review: decisions marked like a chess review */
+.review .rvacc{display:inline-block;margin-left:6px;font:700 var(--t2) var(--fd);background:var(--panel2,#222);border:1px solid var(--line);border-radius:999px;padding:1px 10px}
+.review .rvchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.rvm{display:inline-block;font:700 12px var(--fd);border-radius:6px;padding:2px 8px;color:#000;white-space:nowrap}
+.rvm.m-brilliant{background:#26c2a3}.rvm.m-great{background:#5c9ded;color:#fff}.rvm.m-good{background:#9ccc65}.rvm.m-inaccuracy{background:#f7c045}.rvm.m-mistake{background:#ef8c3b}.rvm.m-blunder{background:#d9443a;color:#fff}
+.rvlist{list-style:none;padding:0;margin:8px 0}.rvlist li{border-top:1px solid var(--line);padding:8px 0}.rvlist p{margin:3px 0;font-size:var(--t2)}
+.rvlist li.m-blunder{box-shadow:inset 3px 0 0 #d9443a;padding-left:10px}.rvlist li.m-brilliant{box-shadow:inset 3px 0 0 #26c2a3;padding-left:10px}
+.review .small{font-size:12px}

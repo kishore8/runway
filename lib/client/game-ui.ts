@@ -1539,7 +1539,7 @@ function dnaHTML(){let d;try{d=E.founderDNA()}catch(e){return ''}if(!d)return ''
  ${cur?`<button class="btn sm ghost" data-act="pledge" data-v="none">No pledge</button>`:''}</div></section>`}
 function restartHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.founder,had=pm.lesson&&F&&(F.lessons||[]).includes(pm.lesson.k),eng=F&&F.engine;
  const reach=pm.goal+(S.listed?1:0),best=Math.max(reach,(F&&F.bestGoal)||0);
- return `${reportHTML(true)}${trailHTML(false)}${pm.bad&&pm.causes.length?`<div class="story warn pm"><b>What went wrong</b><ul>${pm.causes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${pm.noReturn?`<p class="muted">Point of no return: ${esc(pm.noReturn)}, when cash fell under three months of losses and never recovered.</p>`:''}${pm.costliest?`<p class="muted">Biggest single spend: ${esc(pm.costliest.t)} (${money(pm.costliest.amt)}) in ${esc(pm.costliest.m)}.</p>`:''}</div>`:''}
+ return `${reviewHTML(true)}${reportHTML(true)}${trailHTML(false)}${pm.bad&&pm.causes.length?`<div class="story warn pm"><b>What went wrong</b><ul>${pm.causes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${pm.noReturn?`<p class="muted">Point of no return: ${esc(pm.noReturn)}, when cash fell under three months of losses and never recovered.</p>`:''}${pm.costliest?`<p class="muted">Biggest single spend: ${esc(pm.costliest.t)} (${money(pm.costliest.amt)}) in ${esc(pm.costliest.m)}.</p>`:''}</div>`:''}
  ${pm.lesson?`<div class="story pm-lesson"><b>${had?'You knew this one':'Lesson learned'}: ${esc(pm.lesson.n)}</b><p>${esc(pm.lesson.d)} ${had?'Now make it count.':'This carries into every company you start from now on.'}</p></div>`:''}
  ${dnaHTML()}
  <div class="ladder" aria-label="Funding stages reached">${STAGES.map((n,i)=>`<span class="${i<reach?'hit':''} ${i<best&&i>=reach?'best':''}">${n}</span>`).join('')}</div>
@@ -1557,6 +1557,14 @@ function launchHTML(){const L=E.launchInfo();if(!L)return '';
  const done=L.done.length?`<p class="muted">Launched: ${L.done.map(d=>`${esc(d.n)} (${d.ok?'landed':'flopped'})`).join(', ')}</p>`:'';
  return `<section class="trail"><b>What to build next</b><p class="muted">Each launch costs money now and ships in a few months. Whether it lands depends on product quality, your engineers, buzz and timing.</p>${cur}
  ${L.list.length?`<ul>${L.list.map(x=>`<li><b>${esc(x.n)}</b> · ${esc(money(x.cost))} · ${x.months} month${x.months===1?'':'s'} · about ${x.odds}% chance it lands${x.asker?` · <span class="good">${esc(x.asker)} asked for this</span>`:''}${!L.cur?` <button class="btn sm alt" data-act="launchGo" data-v="${esc(x.id)}" ${S.cash<x.cost?'disabled':''}>Build it</button>`:''}</li>`).join('')}</ul>`:'<p class="muted">You have built everything on the list.</p>'}${done}</section>`}
+/* Company review: key decisions marked like moves in a chess review, with the better option when there was one. */
+const RVM={brilliant:['!!','Brilliant'],great:['!','Great'],good:['','Good'],inaccuracy:['?!','Inaccuracy'],mistake:['?','Mistake'],blunder:['??','Blunder']};
+function reviewHTML(end){const r=E.reviewInfo();if(!r)return '';const c=r.counts;
+ const chip=k=>c[k]?`<span class="rvm m-${k}">${RVM[k][0]?RVM[k][0]+' ':''}${c[k]} ${RVM[k][1].toLowerCase()}${c[k]===1||k==='good'?'':'s'}</span>`:'';
+ return `<section class="trail review"><b>Company review${end?'':': so far'} <span class="rvacc">${r.accuracy}% accuracy</span></b><p class="muted">${esc(r.verdict)}</p>
+ <p class="rvchips">${['brilliant','great','mistake','blunder'].map(chip).join('')}</p>
+ ${r.key.length?`<ol class="rvlist">${r.key.map(k=>`<li class="m-${k.mark}"><span class="rvm m-${k.mark}">${RVM[k.mark][0]} ${RVM[k.mark][1]}</span> <span class="muted">Month ${k.mi+1}</span><p><b>${esc(k.t)}</b></p><p class="why">${esc(k.why)}</p></li>`).join('')}</ol>`:''}
+ <p class="muted small">${esc(r.note)}</p></section>`}
 /* The founder's report card: grades by area, what you did, what experienced founders do, and real first steps. */
 function reportHTML(end){const r=E.reportInfo();if(!r)return '';
  return `<section class="trail report"><b>Founder's report card${end?'':': so far'} <span class="rgrade g${r.overall}">${r.overall}</span></b><p class="muted">How your decisions compare with what experienced founders usually do. ${esc(r.focus)}</p>
@@ -1591,7 +1599,7 @@ function deptsHTML(){const di=E.deptInfo();if(!di)return '<h2>Your company</h2><
   if(f[0]==='build')return `<button class="btn sm ${d.h<45?'':'alt'}" data-act="deptFix" data-v="build:${f[1]}">Build: ${esc(bname(f[1]))}</button>`;
   return `<button class="btn sm alt" data-act="deptFix" data-v="open:${f[1]}">Open ${({fin:'Finances',ops:'Operations',playbook:'Playbook',team:'Team'})[f[1]]||''}</button>`};
  const br=E.brainInfo();const brain=br&&(br.pressures.length||br.strengths.length)?`<section class="brainr"><b>What an investor would see</b>${br.pressures.length?`<ul>${br.pressures.map(p=>`<li><span class="bad">Under strain:</span> ${esc(p.why)}${p.next?`. Expect ${esc(p.next)} if nothing changes.`:'.'}</li>`).join('')}</ul>`:''}${br.strengths.length?`<ul>${br.strengths.map(x=>`<li><span class="good">Going well:</span> ${esc(x.why)}.</li>`).join('')}</ul>`:''}</section>`:'';
- return `<h2>Your company</h2>${adviceHTML(false)}${brain}${habitsHTML()}${accountsHTML()}${launchHTML()}${trailHTML(true)}${reportHTML(false)}<p class="muted">${di.hq?'Every department, who runs it, and what it needs from you.':'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
+ return `<h2>Your company</h2>${adviceHTML(false)}${brain}${habitsHTML()}${accountsHTML()}${launchHTML()}${trailHTML(true)}${reviewHTML(false)}${reportHTML(false)}<p class="muted">${di.hq?'Every department, who runs it, and what it needs from you.':'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
  <div class="depts">${di.list.map(d=>`<section class="dept ${col(d.h)}"><header><b>${esc(d.n)}</b><span class="dh">${lab(d.h)}</span></header>
   <p class="muted dw">${esc(d.what)}</p>
   <div class="dm"><span>${esc(d.metric)}</span><b>${esc(String(d.value))}</b></div><div class="meter"><i style="width:${d.h}%"></i></div>

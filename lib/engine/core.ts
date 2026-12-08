@@ -11,6 +11,7 @@ import { G_MORE, H_MORE } from './scenarios.ts';
 import { CRISES } from './crises.ts';
 import { pressStep } from './press.ts';
 import { reportCard } from './report.ts';
+import { reviewGame, judgeDecision } from './review.ts';
 import { caseOfDay, caseDayNumber } from './cases.ts';
 import { LIVE as LIVEDEC, LIVE_KINDS } from './live.ts';
 import { accountsStep, accountApply, launchInfo as launchInfo0, launchStart, launchStep } from './accounts.ts';
@@ -706,10 +707,17 @@ function trailLabel(a){try{const i=a.i|0,T=t=>typeof t==='function'?t(sec()):t;
  return a.type}catch(e){return ''}}
 function fxSum(fx){if(!fx)return 'no change';const p=[];if(fx.cash)p.push(`${fx.cash>0?'+':'−'}${money(Math.abs(fx.cash))}`);if(fx.cashPct)p.push(`${fx.cashPct>0?'+':'−'}${Math.abs(fx.cashPct)}% of cash`);if(fx.users)p.push(`${fx.users>0?'+':'−'}${fmt(Math.abs(fx.users))} ${U()}`);if(fx.usersPct)p.push(`${fx.usersPct>0?'+':'−'}${Math.abs(fx.usersPct)}% ${U()}`);if(fx.morale)p.push(`morale ${fx.morale>0?'+':'−'}${Math.abs(fx.morale)}`);if(fx.hype)p.push(`buzz ${fx.hype>0?'+':'−'}${Math.abs(fx.hype)}`);if(fx.own)p.push(`${Math.abs(fx.own)}% of the company`);if(fx.layoff)p.push(`${fx.layoff}% of the team let go`);return p.join(', ')||'no change'}
 function choiceSum(c){if(!c)return '';if(c.odds&&c.win)return `${Math.round(c.odds*100)}% chance: ${fxSum(c.win.fx)}; otherwise ${fxSum(c.lose&&c.lose.fx)}`;if(c.loan)return `a loan of ${money(c.loan.amt)} with monthly repayments`;if(c.sell||c.pe)return 'sell the company';if(c.shut)return 'close the company';return fxSum(c.fx)}
-function trailAlts(a){try{const i=a.i|0;let L=null;if(a.type==='choose'){const c=cardById(S.card);L=c&&c.c}else if(a.type==='ev'&&M&&M.e)L=M.e.c;else if(a.type==='scene'&&M)L=M.choices;else if(a.type==='msg'){const m=(S.inbox||[]).find(x=>x.id===a.id);L=m&&m.c}
- if(!L||L.length<2)return null;return L.map((c,j)=>j===i?null:{l:String(c.l).slice(0,90),e:choiceSum(c).slice(0,120)}).filter(Boolean).slice(0,3)}catch(e){return null}}
+/* what an option would do, in numbers, for the company review (expected value for a gamble; null when not comparable) */
+function estFx(fx){if(!fx)return{dc:0,du:0,dm:0,hy:0,own:0,lay:0};const u=S.users||0,uu=fx.users?Math.min(fx.users,Math.max(100,u)):0;return{dc:(fx.cash||0)+(fx.cashPct?S.cash*fx.cashPct/100:0),du:uu+(fx.usersPct?u*fx.usersPct/100:0),dm:fx.morale||0,hy:fx.hype||0,own:fx.own?Math.abs(fx.own):0,lay:fx.layoff||0}}
+/* only options whose whole effect is in fx (or a gamble over fx) can be valued; anything with extra mechanics is skipped */
+const EST_OK=new Set(['l','fx','t','odds','win','lose','need','why','tip','tag']);
+function estOpt(c){if(!c||Object.keys(c).some(k=>!EST_OK.has(k)))return null;if(c.odds&&c.win){const w=estFx(c.win.fx),l=estFx(c.lose&&c.lose.fx),p=c.odds,o={};for(const k in w)o[k]=w[k]*p+l[k]*(1-p);return o}return estFx(c.fx)}
+function trailScale(){try{const m=mrr(),r=lastM(),cm=Math.max(30000,r?(r.sal||0)+(r.ops||0):netBurn()+m),u=S.users||0;return{rw:Math.round(runwayM()*10)/10,uv:u>0?m/u*12*.5:0,mv:cm*.03,hv:cm*.01,cm:Math.round(cm),val:m*12*4}}catch(e){return null}}
+let TRME=null,TRSC=null;
+function trailAlts(a){TRME=null;TRSC=trailScale();try{const i=a.i|0;let L=null;if(a.type==='choose'){const c=cardById(S.card);L=c&&c.c}else if(a.type==='ev'&&M&&M.e)L=M.e.c;else if(a.type==='scene'&&M)L=M.choices;else if(a.type==='msg'){const m=(S.inbox||[]).find(x=>x.id===a.id);L=m&&m.c}
+ if(!L||L.length<2)return null;TRME=estOpt(L[i]);return L.map((c,j)=>j===i?null:{l:String(c.l).slice(0,90),e:choiceSum(c).slice(0,120),v:estOpt(c)}).filter(Boolean).slice(0,3)}catch(e){return null}}
 let TRALT=null;
-function trailPush(t,k,dc,du,dm){if(!t||!S.clim)return;const tr=S.trail||(S.trail=[]);const x={mi:S.mi||0,m:S.month||0,t:String(t).slice(0,140),k,dc:Math.round(dc||0),du:Math.round(du||0),dm:Math.round(dm||0)};if(TRALT){x.alt=TRALT;TRALT=null}tr.push(x);if(tr.length>400)tr.splice(0,tr.length-400);if(tr.length>120)for(let j=0;j<tr.length-120;j++)delete tr[j].alt}
+function trailPush(t,k,dc,du,dm){if(!t||!S.clim)return;const tr=S.trail||(S.trail=[]);const x={mi:S.mi||0,m:S.month||0,t:String(t).slice(0,140),k,dc:Math.round(dc||0),du:Math.round(du||0),dm:Math.round(dm||0)};if(TRALT){x.alt=TRALT;TRALT=null}if(TRSC){x.rw=TRSC.rw;if(TRME){x.me=TRME;x.sc=TRSC}}TRME=null;TRSC=null;tr.push(x);try{const j=judgeDecision(x,money);if(j){const R=S.revj||(S.revj=[]);R.push(j);if(R.length>300)R.shift()}}catch(e){}if(tr.length>400)tr.splice(0,tr.length-400);if(tr.length>120)for(let j=0;j<tr.length-120;j++)delete tr[j].alt}
 function apply(fx){const fund=fx&&fx.own<0&&S.fin;if(fund&&fx.cash>0)S.fin.cur.raised+=fx.cash;if(fund&&fx.cashPct>0)S.fin.cur.raised+=Math.round(Math.max(0,S.cash)*fx.cashPct/100);for(const k in fx){const v=fx[k];
  if(k==='sale'){sell(v);continue}
  if(k==='fund'){S.cash+=IN(v,'fund',WHY||'Money put in');if(S.fin)S.fin.cur.raised+=v;continue}
@@ -2634,7 +2642,7 @@ export function act(state:GameState,action:{type:string;[k:string]:any},now:numb
  /* a plain result has been on screen by the time you do anything else: never let it come back with the next answer */
  if(M&&M.k==='evout'&&M.r&&!M.r.raise&&!M.r.city&&action.type!=='dismiss')M=null;
  const f=(ACTIONS as any)[action.type];if(!f)return{error:'unknown action',state,events:[]};
- const tk=(TRAIL_T as any)[action.type]&&S.clim?trailLabel(action):'',_alt=tk?trailAlts(action):null,c0=S.cash,u0=S.users,m0=S.morale;TRAP={n:0,dc:0,du:0,dm:0};let err;try{err=f(action)}finally{const tp=TRAP;TRAP=null;TRALT=_alt;if(tk&&!(typeof err==='string'&&err)){/* a choice's own effects when it had any; otherwise what the action itself cost */const own=tp.n>0;trailPush(tk,action.type,own?tp.dc:S.cash-c0,own?tp.du:S.users-u0,own?tp.dm:S.morale-m0)}TRALT=null}if(typeof err==='string'&&err&&!['cash'].includes(err)){}storyCheck();checkAch();cinema();const r=finish(now);return{...r,error:typeof err==='string'?err:undefined}}
+ const tk=(TRAIL_T as any)[action.type]&&S.clim?trailLabel(action):'',_alt=tk?trailAlts(action):null,_sc=TRSC,_me=TRME,c0=S.cash,u0=S.users,m0=S.morale;TRSC=TRME=null;TRAP={n:0,dc:0,du:0,dm:0};let err;try{err=f(action)}finally{const tp=TRAP;TRAP=null;TRALT=_alt;TRSC=_sc;TRME=_me;if(tk&&!(typeof err==='string'&&err)){/* a choice's own effects when it had any; otherwise what the action itself cost */const own=tp.n>0;trailPush(tk,action.type,own?tp.dc:S.cash-c0,own?tp.du:S.users-u0,own?tp.dm:S.morale-m0)}TRALT=null}if(typeof err==='string'&&err&&!['cash'].includes(err)){}storyCheck();checkAch();cinema();const r=finish(now);return{...r,error:typeof err==='string'?err:undefined}}
 
 /** Client-side guess of an action's result, shown instantly while the real action is queued for the server.
     No random events, raids or story: the server's answer replaces this guess when it arrives. */
@@ -2776,6 +2784,8 @@ export function trailInfo(state){const sv=S;if(state)S=state;try{if(!S||!S.clim)
  const hires=tr.filter(x=>x.k==='hire').length,builds=tr.filter(x=>x.k==='build'||x.k==='upgrade').length;
  return{series:H.map(h=>({mi:h.mi,cash:h.c,rev:h.r,cost:h.x})),trail:tr.slice(-200),worst,best,counts:{decisions:tr.length,hires,builds,events:tr.filter(x=>x.k==='ev'||x.k==='choose'||x.k==='msg'||x.k==='scene').length}}}finally{S=sv}}
 /** The founder's report card: this run's decisions next to what experienced founders do, and the real first steps. */
+/** Company review: the run's key decisions marked brilliant to blunder, with what the better option was. */
+export function reviewInfo(state){const sv=S;if(state)S=state;try{if(!S||!S.clim)return null;return reviewGame(S.revj||[])}catch(e){return null}finally{S=sv}}
 export function reportInfo(){if(!S||!S.clim||!S.cashH||S.cashH.length<3)return null;try{const L=S.led,fines=((L&&L.e)||[]).filter(e=>e.c==='fine').reduce((a,e)=>a-e.a,0);
  return reportCard({series:S.cashH.map(h=>({mi:h.mi,cash:h.c,rev:h.r,cost:h.x,mo:h.mo})),trail:S.trail||[],accts:S.accts||[],lost:S.acctLost||0,launched:S.launched||[],own:S.own,goal:S.goal||0,end:S.phase==='over'?S.end:'',fines,money,
   regs:REGS.filter(r=>{try{return rel(r)}catch(e){return false}}).map(r=>({name:r.name,real:r.real,done:done(r.id)})),firstHires:((SK().first)||[]).map(r=>ROLES[r]?rn(r):'').filter(Boolean)})}catch(e){return null}}
