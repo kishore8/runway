@@ -3069,33 +3069,76 @@ export function opsInfo(){if(!S||!S.clim||S.phase!=='hq')return null;const o=ops
    day, so there is always something useful to do while months are locked. Effects are small and last a month or two. */
 const deskB=k=>{const b=S&&S.deskB&&S.deskB[k];return b&&b.until>(S.mi||0)?b.v:0};
 const deskSet=(k,v,mo)=>{(S.deskB=S.deskB||{})[k]={v:Math.max(v,deskB(k)),until:(S.mi||0)+mo}};
-const DESK=[
- {id:'tickets',when:()=>S.phase==='hq'&&S.users>300&&T0(()=>supCov())<.95,t:'Answer support tickets yourself',d:()=>'Customers are waiting for replies. An afternoon in the queue shows you what is really breaking.',
-  c:[{l:'Spend the afternoon on tickets',fx:{morale:-1},run:()=>deskSet('sup',.08,1),r:'Forty replies sent. Two bugs found that nobody had reported.'},{l:'Write help articles for the top questions',run:()=>deskSet('sup',.05,3),r:'Fewer people need to ask in the first place.'}]},
- {id:'calls',when:()=>S.users>=20,t:'Call three customers',d:()=>'Ten minutes each. Founders who talk to customers every week build the right things.',
-  c:[{l:'Ask what they would pay more for',run:()=>deskSet('val',.04,2),r:'Two of them name the same missing feature. It goes to the top of the list.'},{l:'Ask who else should be using it',fx:{usersPct:2},r:'Each of them sends you a name. Warm introductions convert.'}]},
- {id:'books',when:()=>T0(()=>runwayM())<14,t:'Go through the books',d:()=>`About ${Math.max(1,Math.round(T0(()=>runwayM())||1))} months of cash left. Small leaks add up.`,
-  c:[{l:'Cancel tools nobody uses',run:()=>{S.opsAdj=Math.max(.6,(S.opsAdj||1)*.985)},r:'Six subscriptions cancelled. Running costs drop a little, for good.'},{l:'Renegotiate your biggest supplier',odds:.55,run:()=>{S.opsAdj=Math.max(.6,(S.opsAdj||1)*.97)},r:'They agree to a better rate.',lr:'They say no, politely. Worth asking again next quarter.'}]},
- {id:'oneone',when:()=>S.phase==='hq'?heads()>0:(S.team||0)>0||(S.flags&&S.flags.priya==='cofounder'),t:'One-to-ones with the team',d:()=>`Morale is ${Math.round(S.morale)}. Twenty minutes each, no laptops.`,
-  c:[{l:'Ask what is getting in their way',fx:{morale:4},r:'Three small blockers you can fix this week. People notice that you listened.'},{l:'Share the plan for the next quarter',fx:{morale:2,hype:1},r:'Everyone leaves knowing what matters most.'}]},
- {id:'post',when:()=>S.hype<70,t:'Write about what you are building',d:()=>'A post about the problem you are solving, not the product.',
-  c:[{l:'An honest post about a hard week',fx:{hype:3},r:'People share it. Some sign up.'},{l:'A bold prediction about your industry',odds:.5,fx:{hype:6},lfx:{hype:-2},r:'It takes off. Journalists start quoting you.',lr:'A few experts pick it apart in public.'}]},
- {id:'investor',when:()=>!!GOALS[S.goal]&&mrr()>=goalAt()*.4&&!S.fr,t:'Coffee with an investor',d:()=>'No pitch, no deck. Just keeping them up to date before you need them.',
-  c:[{l:'Share honest numbers, good and bad',fx:{hype:2},run:()=>deskSet('trust',1,6),r:'They say they like founders who send bad news early.'},{l:'Ask what would make them invest',fx:{morale:1},r:'You leave with a clear list of what to prove next.'}]},
- {id:'rival',when:()=>S.phase==='hq'&&(S.rv||0)>0,t:"Study a rival's latest launch",d:()=>'Sign up, try it, read their reviews.',
-  c:[{l:'Copy what customers like about it',run:()=>deskSet('val',.03,2),r:'One good idea, built your way.'},{l:'Find the customers they annoy',fx:{usersPct:1.5},r:'Their one-star reviews become your sales list.'}]},
- {id:'learn',when:()=>true,t:'Learn something new',d:()=>"An hour with the Founder's Playbook or a founder you admire.",
-  c:[{l:'Read about pricing',run:()=>deskSet('val',.02,2),r:'You spot a pricing mistake you have been making.'},{l:'Call a founder who is two years ahead',fx:{morale:2},r:'They tell you the thing they wish someone had told them.'}]}];
+/* Each job is built from this company right now: a named customer drifting away, a named person whose trust
+   is slipping, the months of cash left, the rival by name. The brain ranks them by how urgent they are (with a
+   little day-to-day variety) and fixes the day's three, so they do not reshuffle as you work. Every option says
+   what it will do before you tap, and the result says what actually changed. */
 const T0=f=>{try{return f()}catch(e){return null}};
+const runCost=()=>T0(()=>S.phase==='hq'?opsCost():opsG())||0;
+const cutBy=k=>{const a=S.opsAdj||1,b=runCost();S.opsAdj=Math.max(.6,a*(1-k));const c=runCost();S.opsAdj=a;return Math.max(0,Math.round(b-c))};
+const fxSay=fx=>[fx.morale?`Morale ${fx.morale>0?'+':''}${fx.morale}`:'',fx.hype?`Hype ${fx.hype>0?'+':''}${fx.hype}`:'',fx.usersPct?`+${fx.usersPct}% ${S.phase==='hq'?'users':'customers'} (about ${fmt(Math.max(1,Math.round(S.users*fx.usersPct/100)))})`:''].filter(Boolean).join(', ');
+const pctOf=v=>Math.round(v*100);
+function deskJobs(){const J=[],mi=S.mi||0,rw=T0(()=>runwayM()),hq=S.phase==='hq';
+ /* the customer who most needs a visit, or the happiest one to ask for a referral */
+ const A=(S.accts||[]).slice();const low=A.filter(a=>a.sat<70).sort((x,y)=>(x.sat-y.sat)-(x.share-y.share)*200)[0];
+ if(low){const m=T0(()=>mrr())||0;J.push({id:'acct:'+low.id,k:'acct',w:(70-low.sat)/30+low.share*6,t:`Visit ${low.n}`,d:`Satisfaction ${low.sat} out of 100. They bring in about ${money(Math.round(m*low.share))} a month${low.want?`, and they want ${low.want}`:''}.`,
+  c:[{l:'Go in person with your best people',e:'Satisfaction +10, morale −1',fx:{morale:-1},run:()=>{const o=low.sat;accountApply(S,KAPI(),{id:low.id,sat:10});return `They walk you through what annoys them. Satisfaction ${o} → ${low.sat}.`}},
+     {l:'Ask what would make them stay',e:'Satisfaction +5, product value +2% for 2 months',run:()=>{const o=low.sat;accountApply(S,KAPI(),{id:low.id,sat:5});deskSet('val',.02,2);return `One clear ask, now on your list. Satisfaction ${o} → ${low.sat}.`}}]})}
+ const fan=A.filter(a=>a.sat>=80).sort((x,y)=>y.sat-x.sat)[0];
+ if(fan&&!low)J.push({id:'fan:'+fan.id,k:'acct',w:.45,t:`Ask ${fan.n} for an introduction`,d:`They are your happiest customer (satisfaction ${fan.sat}). Happy customers know others like them.`,
+  c:[{l:'Ask for two introductions',e:fxSay({usersPct:2}),fx:{usersPct:2},run:()=>`${fan.n} sends two warm emails the same day.`},{l:'Ask for a quote for your website',e:'Hype +3',fx:{hype:3},run:()=>`Their quote goes on your front page.`}]});
+ /* the person whose trust is slipping, or the one ready for more */
+ const P=S.ppl||[];const shaky=P.filter(p=>(p.trust??50)<55).sort((x,y)=>x.trust-y.trust)[0];
+ if(shaky)J.push({id:'p:'+shaky.id,k:'ppl',w:(60-shaky.trust)/35,t:`One-to-one with ${shaky.n}`,d:`${shaky.n}'s trust in you is ${Math.round(shaky.trust)} out of 100. People who stop trusting you start taking recruiter calls.`,
+  c:[{l:'Ask what is getting in their way',e:'Their trust +12, morale +2',fx:{morale:2},run:()=>{const o=Math.round(shaky.trust);shaky.trust=Math.min(100,shaky.trust+12);return `They name two blockers and you fix one on the spot. Trust ${o} → ${Math.round(shaky.trust)}.`}},
+     {l:'Talk about where they want to grow',e:'Their trust +8, experience +3',run:()=>{const o=Math.round(shaky.trust);shaky.trust=Math.min(100,shaky.trust+8);shaky.xp=(shaky.xp||0)+3;return `You agree a stretch goal for the next quarter. Trust ${o} → ${Math.round(shaky.trust)}.`}}]});
+ const star=!shaky&&P.filter(p=>(p.trust??50)>=65).sort((x,y)=>(y.xp||0)-(x.xp||0))[0];
+ if(star)J.push({id:'s:'+star.id,k:'ppl',w:.4,t:`Give ${star.n} a stretch project`,d:`${star.n} trusts you (${Math.round(star.trust)} out of 100) and is ready for more.`,
+  c:[{l:'Hand them a problem you have been avoiding',e:'Their experience +5, morale +1',fx:{morale:1},run:()=>{star.xp=(star.xp||0)+5;return `${star.n} takes it and runs.`}},{l:'Ask them to teach the team what they know',e:'Morale +3',fx:{morale:3},run:()=>`A packed lunch session. Two people ask for a repeat.`}]});
+ if(!shaky&&!star&&(hq?heads()>0:(S.team||0)>0)&&S.morale<65)J.push({id:'team',k:'ppl',w:(65-S.morale)/40,t:'Take the team out for lunch',d:`Morale is ${Math.round(S.morale)} out of 100.`,
+  c:[{l:'Ask what is getting in their way',e:'Morale +4',fx:{morale:4},run:()=>`Three small blockers you can fix this week. Morale ${Math.round(S.morale-4)} → ${Math.round(S.morale)}.`},{l:'Share the plan for the next quarter',e:'Morale +2, hype +1',fx:{morale:2,hype:1},run:()=>`Everyone leaves knowing what matters most.`}]});
+ /* cash */
+ if(rw!=null&&rw<14){const a=cutBy(.015),b=cutBy(.03);J.push({id:'books',k:'cash',w:(14-rw)/10,t:'Go through the books',d:`Cash lasts about ${Math.max(1,Math.round(rw))} month${Math.round(rw)===1?'':'s'} at this rate.`,
+  c:[{l:'Cancel tools nobody uses',e:`Running costs −${money(a)} a month, for good`,run:()=>{const o=runCost();S.opsAdj=Math.max(.6,(S.opsAdj||1)*.985);return `Six subscriptions cancelled. Running costs ${money(o)} → ${money(runCost())} a month.`}},
+     {l:'Renegotiate your biggest supplier',e:`55% chance: running costs −${money(b)} a month`,odds:.55,run:()=>{const o=runCost();S.opsAdj=Math.max(.6,(S.opsAdj||1)*.97);return `They agree. Running costs ${money(o)} → ${money(runCost())} a month.`},lr:'They say no, politely. Worth asking again next quarter.'}]})}
+ /* support */
+ const cov=hq&&S.users>300?T0(()=>supCov()):null;
+ if(cov!=null&&cov<.95)J.push({id:'tickets',k:'sup',w:(1-cov)*2,t:'Answer support tickets yourself',d:`Only ${pctOf(cov)}% of customers get a quick answer. The rest are waiting.`,
+  c:[{l:'Spend the afternoon on tickets',e:`Coverage ${pctOf(cov)}% → ${Math.min(100,pctOf(cov+.08))}% this month, morale −1`,fx:{morale:-1},run:()=>{deskSet('sup',.08,1);return `Forty replies sent. Two bugs found that nobody had reported. Coverage ${pctOf(cov)}% → ${Math.min(100,pctOf(cov+.08))}% this month.`}},
+     {l:'Write help articles for the top questions',e:`Coverage ${pctOf(cov)}% → ${Math.min(100,pctOf(cov+.05))}% for 3 months`,run:()=>{deskSet('sup',.05,3);return `Fewer people need to ask. Coverage ${pctOf(cov)}% → ${Math.min(100,pctOf(cov+.05))}% for 3 months.`}}]});
+ /* the rival, by name */
+ const r=S.rival;if(hq&&r&&r.n)J.push({id:'rival',k:'rival',w:(r.str||.3)*.9,t:`Try ${r.n}'s latest launch`,d:`${r.n} is ${(r.str||0)>=.55?'growing fast':'still around'}${T0(()=>{const me=lev().price*(1-lev().disc/100);return r.price==null?'':r.price<me-.05?' and is cheaper than you':r.price>me+.05?' and charges more than you':' and charges about what you do'})||''}. Sign up, use it, read their reviews.`,
+  c:[{l:'Copy what customers like about it',e:'Product value +3% for 2 months',run:()=>{deskSet('val',.03,2);return `One good idea, built your way.`}},{l:'Find the customers they annoy',e:fxSay({usersPct:1.5}),fx:{usersPct:1.5},run:()=>`Their one-star reviews become your sales list.`}]});
+ /* buzz */
+ if(S.hype<70)J.push({id:'post',k:'buzz',w:(70-S.hype)/120,t:'Write about what you are building',d:`Hype is ${Math.round(S.hype)} out of 100. A post about the problem you solve, not the product.`,
+  c:[{l:'An honest post about a hard week',e:'Hype +3',fx:{hype:3},run:()=>`People share it. Some sign up.`},{l:'A bold prediction about your industry',e:'50% chance: hype +6, otherwise −2',odds:.5,fx:{hype:6},lfx:{hype:-2},run:()=>`It takes off. Journalists start quoting you.`,lr:'A few experts pick it apart in public.'}]});
+ /* investors, when the next round is getting close */
+ if(GOALS[S.goal]&&!S.fr){const g=T0(()=>mrr()/goalAt())||0;if(g>=.4)J.push({id:'investor',k:'inv',w:.25+g*.4,t:'Coffee with an investor',d:g>=1?'You already have the revenue for your next round. Warm investors make it go faster.':`You are at ${pctOf(g)}% of the revenue for your next round. Keep them warm before you need them.`,
+  c:[{l:'Share honest numbers, good and bad',e:'Hype +2',fx:{hype:2},run:()=>`They say they like founders who send bad news early.`},{l:'Ask what would make them invest',e:'Morale +1',fx:{morale:1},run:()=>`You leave with a clear list of what to prove next.`}]})}
+ /* customers in general, and learning: always available */
+ if(S.users>=20)J.push({id:'calls',k:'calls',w:.3,t:'Call three customers',d:`You have ${fmt(S.users)} ${hq?'users':'customers'}. Ten minutes each.`,
+  c:[{l:'Ask what they would pay more for',e:'Product value +4% for 2 months',run:()=>{deskSet('val',.04,2);return `Two of them name the same missing feature. It goes to the top of the list.`}},{l:'Ask who else should be using it',e:fxSay({usersPct:2}),fx:{usersPct:2},run:()=>`Each of them sends you a name. Warm introductions convert.`}]});
+ J.push({id:'learn',k:'learn',w:.1,t:'Learn something new',d:"An hour with the Founder's Playbook or a founder you admire.",
+  c:[{l:'Read about pricing',e:'Product value +2% for 2 months',run:()=>{deskSet('val',.02,2);return `You spot a pricing mistake you have been making.`}},{l:'Call a founder who is two years ahead',e:'Morale +2',fx:{morale:2},run:()=>`They tell you the thing they wish someone had told them.`}]});
+ return J}
 const deskDay=now=>alDay(now);
-/** Today's three desk jobs, with which are done. */
-export function deskInfo(now){if(!S||!S.clim||!['garage','hq'].includes(S.phase))return null;const d=deskDay(now||S.ts||0);if(!S.desk||S.desk.d!==d)S.desk={d,done:[]};
- const ok=DESK.filter(x=>T0(()=>x.when())),h=hh('desk',d);const pick=[];for(let i=0;i<ok.length&&pick.length<3;i++){const x=ok[(h+i*7)%ok.length];if(!pick.includes(x))pick.push(x)}
- for(const x of ok)if(pick.length<3&&!pick.includes(x))pick.push(x);
- return{day:d,list:pick.map(x=>({id:x.id,t:x.t,d:x.d(),c:x.c.map(c=>({l:c.l})),done:S.desk.done.find(z=>z.id===x.id)||null}))}}
-function deskDo(id,i,now){const info=deskInfo(now);if(!info)return 'not now';const x=DESK.find(z=>z.id===id);if(!x||!info.list.some(z=>z.id===id))return 'not today';if(S.desk.done.some(z=>z.id===id))return 'done already';
- const c=x.c[i];if(!c)return 'bad choice';const win=c.odds==null||hh('deskw',info.day*31+DESK.indexOf(x))%100<c.odds*100;
- const fx=win?c.fx:c.lfx;if(fx)ap(fx,x.t);if(win&&c.run)c.run();const r=win?c.r:(c.lr||c.r);S.desk.done.push({id,i,r});log(`${x.t}: ${r}`,win?'good':'');return null}
+function deskDay0(d){if(S.desk&&S.desk.d===d&&S.desk.ids)return;const prev=S.desk&&S.desk.ids?{d:S.desk.d,n:S.desk.done.length,of:S.desk.ids.length}:null;
+ const J=deskJobs(),h=hh('desk',d),yest=(prev&&S.deskPrevK)||[];
+ const sc=J.map((x,i)=>({x,s:x.w+((h>>>(i%24))&7)/50-(yest.includes(x.k)?.2:0)})).sort((a,b)=>b.s-a.s);
+ const pick=[],ks=new Set();for(const o of sc){if(pick.length>=3)break;if(ks.has(o.x.k))continue;ks.add(o.x.k);pick.push(o.x.id)}
+ for(const o of sc)if(pick.length<3&&!pick.includes(o.x.id))pick.push(o.x.id);
+ S.deskPrevK=pick.map(id=>(J.find(x=>x.id===id)||{}).k);S.desk={d,done:[],ids:pick,prev}}
+/** Today's three desk jobs, with what each option will do, which are done, yesterday and the streak. */
+export function deskInfo(now){if(!S||!S.clim||!['garage','hq'].includes(S.phase))return null;const d=deskDay(now||S.ts||0);deskDay0(d);
+ const J=deskJobs(),st0=S.deskSt||{n:0,d:-9};
+ const list=S.desk.ids.map(id=>{const done=S.desk.done.find(z=>z.id===id)||null,x=J.find(z=>z.id===id);if(!x&&!done)return null;return x?{id,k:x.k,t:x.t,d:x.d,c:x.c.map(c=>({l:c.l,e:c.e||''})),done}:{id,k:'',t:done.t||'',d:'',c:[],done}}).filter(Boolean);
+ return{day:d,list,streak:st0.d>=d-1?st0.n:0,prev:S.desk.prev}}
+function deskDo(id,i,now){const info=deskInfo(now);if(!info)return 'not now';if(!info.list.some(z=>z.id===id))return 'not today';if(S.desk.done.some(z=>z.id===id))return 'done already';
+ const x=deskJobs().find(z=>z.id===id);if(!x)return 'not today';const c=x.c[i];if(!c)return 'bad choice';
+ const win=c.odds==null||hh('deskw',info.day*31+S.desk.ids.indexOf(id))%100<c.odds*100;
+ const fx=win?c.fx:c.lfx;if(fx)ap(fx,x.t);let r=win?(c.run?c.run():''):(c.lr||'');if(!r)r=c.r||'Done.';S.desk.done.push({id,i,r,t:x.t});log(`${x.t}: ${r}`,win?'good':'');
+ if(deskInfo(now).list.every(z=>z.done)){const s=S.deskSt||{n:0,d:-9};s.n=s.d===info.day-1?s.n+1:s.d===info.day?s.n:1;s.d=info.day;S.deskSt=s;const b=Math.min(3,s.n);ap({hype:b},'Desk streak');S.desk.bonus=b;log(`All of today's desk jobs done. ${s.n}-day streak: hype +${b}.`,'good')}
+ return null}
 /** Every department of the company at a glance: who leads it, how many people and buildings it has,
     one number its head would watch, how healthy it is (0-100), what is wrong right now and the one
     thing that would help. Before the campus, you are every department. */
