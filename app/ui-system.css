@@ -191,8 +191,9 @@
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01ms!important}}
 
 /* pop-up tips never cover a panel's title: with a panel open they sit at the bottom (they let taps through) */
-@media (max-width:640px){body.has-tabs.sheet-open .toast{top:auto!important;bottom:calc(72px + env(safe-area-inset-bottom))!important}}
-@media (min-width:641px){body.stage.sheet-open .toast,body.sheet-open .toast{top:auto!important;bottom:28px!important}}
+/* with the panel open, the bottom of the screen holds the main button (Next month, Continue): notices go just under the numbers bar */
+@media (max-width:640px){body.has-tabs.sheet-open .toast{bottom:auto!important;top:calc(74px + env(safe-area-inset-top))!important}}
+@media (min-width:641px){body.stage.sheet-open .toast,body.sheet-open .toast{bottom:auto!important;top:64px!important}}
 
 /* hiring: one summary line, the explanations fold away */
 #sheet .hire-sum{font-size:var(--t1);color:var(--mut);margin:12px 0 10px}

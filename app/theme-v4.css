@@ -691,3 +691,6 @@ details.ct{padding:0}details.ct>summary{list-style:none;cursor:pointer;padding:1
 .tour-card h3{margin:0;font-size:18px}.tour-card p{margin:0;font-size:15px;line-height:1.5}.tour-n{font-size:12px!important;color:var(--mut,#9aa3ad)}
 .tour-b{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}.tour-b .btn{min-height:40px}
 @media (prefers-reduced-motion:reduce){.tour-ring{transition:none}}
+/* suggested questions are tap targets, not inline links: give each a full-height row */
+.ask-sug{display:grid;gap:6px}.ask-sug .linkbtn{display:block;width:100%;text-align:left;min-height:40px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);text-decoration:none}
+body.stage .hud .pill.hud-tog{min-height:36px;min-width:44px;justify-content:center;align-items:center}
