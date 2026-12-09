@@ -48,8 +48,8 @@ export function loc(p: Pack, t: string): string {
     return out;
   });
   s = s.replace(/(\d[\d.,]*)\s?(lakh|crore)s?\b/g, (_m, n, u) => fmtI(Number(n.replace(/,/g, '')) * numUnit[u]));
-  // grammar after word swaps: 'an IPL' -> 'an the Pro League', 'a CA' -> 'a accountant', 'north India' -> 'north the UAE'
-  s = s.replace(/\b([Aa])n the\b/g, (_m, a) => (a === 'A' ? 'The' : 'the')).replace(/\ba accountant\b/g, 'an accountant').replace(/\bin north the ([A-Z]\w*)/g, 'in the north of the $1')
+  // grammar after word swaps: 'an IPL' -> 'an the Pro League', 'the IPL' -> 'the the NPFL', 'a CA' -> 'a accountant', 'north India' -> 'north the UAE'
+  s = s.replace(/\b([Aa])n the\b/g, (_m, a) => (a === 'A' ? 'The' : 'the')).replace(/\b([Tt]he) the\b/g, '$1').replace(/\bFinals final\b/g, 'Finals').replace(/\ba accountant\b/g, 'an accountant').replace(/\bin north the ([A-Z]\w*)/g, 'in the north of the $1')
     .replace(/\b(grocery shop|provision store|provision shop|corner shop|corner store) stores\b/g, '$1s');
   s = s.replace(/\bcrores of\b/g, 'millions of').replace(/\blakhs of\b/g, 'hundreds of thousands of').replace(/\bcrores?\b/g, 'millions').replace(/\blakhs?\b/g, 'hundred thousand');
   return s;

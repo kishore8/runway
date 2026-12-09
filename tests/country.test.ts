@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../lib/engine/core.ts';
-import { indiaRe } from '../lib/engine/countries/base.ts';
+import { indiaRe, loc } from '../lib/engine/countries/base.ts';
+const locOf = (c: string, t: string) => loc((E as any).PACKS[c], t);
 import { play } from './sim.ts';
 
 function walk(v: any, out: string[], d = 0) {
@@ -82,4 +83,12 @@ test('the Lagos traffic card only shows for a Lagos team', () => {
   const seen: string[] = [];
   play(343, 'diligent', 'logistics', 'Ibadan', 2026, 'ng', undefined, { origin: 'returnee', onStep: (s: any) => { if (s.phase === 'garage' && s.card === 'ng_traffic') seen.push(`${s.city} team ${s.team}`); } } as any);
   assert.deepEqual(seen, [], 'an Ibadan company never sees "Lagos traffic"');
+});
+
+test('word swaps do not leave "the the" or "Finals final" behind', () => {
+  const t = 'Traffic spikes 20x during the IPL final ad slot you paid for.';
+  for (const c of ['us', 'uk', 'sg', 'ae', 'ng']) {
+    const out = (E as any).PACKS[c] ? locOf(c, t) : t;
+    assert.doesNotMatch(out, /\bthe the\b|Finals final/i, `${c}: ${out}`);
+  }
 });

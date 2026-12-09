@@ -140,7 +140,7 @@ export function accountsStep(S, api) {
   /* a rival copies what worked */
   if (S.rivalCopy && (S.mi || 0) >= S.rivalCopy.at && api.rival()) {
     const n = S.rivalCopy.n; S.rivalCopy = null;
-    api.inboxAdd({ from: 'Market news', title: `${api.rival()} launched their own ${n.toLowerCase()}`, exp: (S.mi || 0) + 2,
+    api.inboxAdd({ from: 'Market news', title: `${api.rival()} launched their own ${n.toLowerCase().replace(/^own /, '')}`, exp: (S.mi || 0) + 2,
       learn: 'Anything that works gets copied. Founders stay ahead by shipping the next thing and by owning the customer relationship, not by suing or sulking.',
       text: `${api.rival()} copied ${n} feature for feature and is pitching it to your customers at a lower price.`,
       c: [
