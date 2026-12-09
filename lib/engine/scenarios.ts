@@ -81,7 +81,7 @@ export const G_MORE = [
   {id:'x_razor_import',cty:'in',sec:'razor',title:'Blade import duty raised',text:'The budget raised customs duty on imported blade cartridges. Your margin drops by 8 points overnight.',c:[
    {l:'Find an Indian maker under Make in India',fx:{cash:-200000,hype:3},t:'Three months of samples. Cheaper and closer, after that.'},
    {l:'Raise prices by ₹20',fx:{users:-120},t:'Some customers go back to the big brand.'}]},
-  {id:'x_chips_shelf',sec:'chips',title:'Kirana shelf space',text:'A big chips brand pays shopkeepers to keep their packs at eye level. Your packs are on the bottom shelf.',c:[
+  {id:'x_chips_shelf',sec:'chips',title:'Shelf space in kirana stores',text:'A big chips brand pays shopkeepers to keep their packs at eye level. Your packs are on the bottom shelf.',c:[
    {l:'Pay shops ₹200 a month for display',fx:{cash:-180000,users:500},t:'Eye level sells. Literally.'},
    {l:'Give shopkeepers higher margin instead',fx:{cash:-90000,users:280,morale:2},t:'Shopkeepers push your packs to customers themselves.'}]},
   {id:'x_chips_exp',sec:'chips',title:'Expired stock returns',text:'Distributors are sending back packs that crossed their expiry date and want full credit.',c:[

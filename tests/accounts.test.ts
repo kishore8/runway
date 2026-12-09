@@ -85,3 +85,10 @@ test('a profitable company can pass a funding milestone without raising, and blo
     assert.ok(P.acts.length >= 1 && P.acts.every((a: any) => a.act && a.l));
   }
 });
+
+test('key customer names abroad never use the Indian word kirana', () => {
+  const names = new Set<string>();
+  play(343, 'diligent', 'logistics', 'Ibadan', 2026, 'ng', undefined, { origin: 'returnee', onStep: (s: any) => { for (const a of s.accts || []) names.add(a.n); } } as any);
+  assert.ok(names.size >= 2, 'the Nigerian logistics company gathers key customers');
+  for (const n of names) assert.doesNotMatch(n, /kirana/i, n);
+});

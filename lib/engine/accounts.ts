@@ -118,8 +118,10 @@ function newAccount(S, api, n) {
   const P = FIRST[api.ctry] || FIRST.in, K = kindOf(api), h = api.hh('acct', n);
   /* a customer who left (or one you already have) is never re-created under the same name */
   const taken = (x) => (S.accts || []).some((a) => a.n === x) || (S.acctGone || []).includes(x);
-  let name = `${P[h % P.length]} ${K.sfx[(h >>> 5) % K.sfx.length]}`;
-  for (let j = 1; j <= 12 && taken(name); j++) { const g = api.hh('acct', n * 31 + j); name = `${P[g % P.length]} ${K.sfx[(g >>> 7) % K.sfx.length]}`; }
+  /* 'Kirana' is an Indian word: abroad the same slot is a plain shops network */
+  const SX = FIRST[api.ctry] && api.ctry !== 'in' ? K.sfx.map((x) => (x === 'Kirana Network' ? 'Shops Network' : x)) : K.sfx;
+  let name = `${P[h % P.length]} ${SX[(h >>> 5) % SX.length]}`;
+  for (let j = 1; j <= 12 && taken(name); j++) { const g = api.hh('acct', n * 31 + j); name = `${P[g % P.length]} ${SX[(g >>> 7) % SX.length]}`; }
   return { id: 'a' + n, n: name, share: 0.04 + ((h >>> 3) % 5) / 100, sat: 62, since: S.mi || 0, asked: -99, warn: 0, want: null, care: CARES[(h >>> 7) % CARES.length] };
 }
 
