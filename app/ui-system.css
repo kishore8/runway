@@ -189,3 +189,12 @@
 .btn:active:not([disabled]),.choices button:active,.dk-o:active,.citem:active,#tabbar button:active{transform:scale(.97)}
 .btn:focus-visible,.ctab:focus-visible,.fn-tab:focus-visible,.fn-chip:focus-visible,.citem:focus-visible,.choices button:focus-visible,#tabbar button:focus-visible,.xclose:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01ms!important}}
+
+/* pop-up tips never cover a panel's title: with a panel open they sit at the bottom (they let taps through) */
+@media (max-width:640px){body.has-tabs.sheet-open .toast{top:auto!important;bottom:calc(72px + env(safe-area-inset-bottom))!important}}
+@media (min-width:641px){body.stage.sheet-open .toast,body.sheet-open .toast{top:auto!important;bottom:28px!important}}
+
+/* hiring: one summary line, the explanations fold away */
+#sheet .hire-sum{font-size:var(--t1);color:var(--mut);margin:12px 0 10px}
+#sheet .fn{margin:0 0 14px}
+#sheet .fn-fb p{font-size:var(--t1);margin:0 0 8px}
