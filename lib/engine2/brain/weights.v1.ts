@@ -38,12 +38,12 @@ export const SIGNALS: Signal[] = [
 export const BASE: Record<string, { b0: number; terms: Term[] }> = {
   outage: { b0: 1, terms: [{ f: 'nearCap', test: 'gt', t: 0, add: 2 }, { f: 'engShort', test: 'gt', t: 0, add: 1 }] },
   security: { b0: 1, terms: [{ f: 'noSec', test: 'gt', t: 0, add: 2 }] },
-  support: { b0: 1, terms: [{ f: 'supCov', test: 'lt', t: 0.6, add: 2 }] },
+  support: { b0: 1, terms: [{ f: 'supCov', test: 'lt', t: 0.6, add: 2 }, { f: 'weakCity', test: 'gt', t: 0, add: 0.8 }] },
   media: { b0: 0.4, terms: [{ f: 'hype', div: 45 }] },
-  rival: { b0: 0.6, terms: [{ f: 'rival', slope: 2.5 }] },
+  rival: { b0: 0.6, terms: [{ f: 'rival', slope: 2.5 }, { f: 'stale', test: 'gt', t: 0, add: 0.6 }] },
   reg: { b0: 1, terms: [{ f: 'regDue', test: 'gt', t: 0, add: 2 }, { f: 'lawGap', test: 'gt', t: 0, add: 1 }] },
-  people: { b0: 1, terms: [{ f: 'morale', test: 'lt', t: 50, add: 2 }] },
-  money: { b0: 1, terms: [{ f: 'runway', test: 'lt', t: 6, add: 1.5 }] },
+  people: { b0: 1, terms: [{ f: 'morale', test: 'lt', t: 50, add: 2 }, { f: 'weakCity', test: 'gt', t: 0, add: 0.5 }] },
+  money: { b0: 1, terms: [{ f: 'runway', test: 'lt', t: 6, add: 1.5 }, { f: 'blindMoney', test: 'gt', t: 0, add: 0.5 }] },
 };
 
 /** How the story's beat shapes the month: a threat makes its own kind of event far likelier, an opportunity its own. */

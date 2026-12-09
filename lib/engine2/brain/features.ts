@@ -38,6 +38,10 @@ export type Raw = {
   gapSal: number;     // monthly salary of the role the most empty work desks are for (0 when none)
   hireRw: number;     // months of cash left after hiring one person for that role (99 = still profitable)
   kitMiss: number;
+  cityHealth: number; // the weakest city team's health 0..1 (1 with one city)
+  building: number;   // products being built now (0..2)
+  noShip: number;     // months since a product last shipped (0 when one is being built)
+  watchMoney: number; // share of taps on money screens, -1 when not enough taps yet
   stress: number;     // how stressed the founder probably is, 0..100 (cash panic, bad calls, falling cash, rushed answers)    // things this kind of business cannot run without that are missing (per city where it matters)
   habits: Partial<Record<HabitKey, number>>; // 0..1, only habits seen at least twice
 };
@@ -80,11 +84,18 @@ export function featuresOf(r: Partial<Raw>): Features {
     hireRw: num(r.hireRw, 99),
     kitMiss: num(r.kitMiss, 0),
     stress: num(r.stress, 0),
+    cityHealth: num(r.cityHealth, 1),
+    building: num(r.building, 0),
+    noShip: num(r.noShip, 0),
+    watchMoney: num(r.watchMoney, -1),
   };
   // derived inputs the rules use
   f.secUsers = f.noSec ? f.users : 0;
   f.profitable = f.runway >= 99 ? 1 : 0;
   f.regDue = f.regMiss + f.due;
+  f.weakCity = f.cityHealth < 0.4 ? 1 : 0;
+  f.stale = f.building === 0 && f.noShip >= 18 ? 1 : 0;
+  f.blindMoney = f.watchMoney >= 0 && f.watchMoney < 0.03 ? 1 : 0;
   for (const k of HABIT_KEYS) f['h_' + k] = num(r.habits?.[k], 0.5);
   return f;
 }
