@@ -798,7 +798,7 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
   if(ph==='hq')sec2+=M1b('group','🏢','Group',0)+M1b('empire','🌍','Empire',0);
   sec2+=M1b('missions','🎯','Missions',cl)}
  const M1=(act,ic,label,attrs='')=>`<button role="menuitem" data-act="${act}" ${attrs}>${svgI(ic)}<span>${label}</span></button>`;
- if(ph==='garage'||ph==='hq'){more+=M1('compete','🏆','Compete with friends');if(ph==='hq')more+=M1('roadmap','🚀','Product roadmap');more+=M1('caseOpen','🧠',"Today's founder case")+M1('dayOpen','📞','Founder work')}
+ if(ph==='garage'||ph==='hq'){more+=M1('compete','🏆','Compete with friends');if(ph==='garage'||ph==='hq')more+=M1('tourGo','🧭','How to play');if(ph==='hq')more+=M1('roadmap','🚀','Product roadmap');more+=M1('caseOpen','🧠',"Today's founder case")+M1('dayOpen','📞','Founder work')}
  more+=sec2;
  if(ph==='garage'||ph==='hq')more+=M1('gloss','📖','Glossary of terms')+M1('badges','🏅',`Badges · ${(S.ach||[]).length}/${ACH.length}`);more+=M1('career','🗺️','Your career and life');
  if(ME&&ph!=='intro')more+=M1('shop','💎',`Gems · ${ME.wallet.gems}`);
@@ -1601,7 +1601,34 @@ let SIDEOFF=(()=>{try{/* phones always start with the city in view; the panel is
 /* Requests, timers and fetches can finish after the player has left the game page (for example, tapped
    the logo to go home). Drawing then would crash on missing elements, so only draw while mounted. */
 let MOUNTED=false;
-function render(){if(!S||!MOUNTED||!$('#app'))return;E.bindView(S);guestNudge();renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph+(SIDEOFF?' side-off':'');{/* the first time a player runs out of months, explain it once instead of leaving them wondering */const md=E.monthsInfo(now());if(md.on&&!md.ok&&(ph==='hq'||ph==='garage')&&!LM&&!(S.pending)){let seen='1';try{seen=localStorage.getItem('runway-months-seen')||''}catch(e){}if(!seen){try{localStorage.setItem('runway-months-seen','1')}catch(e){}LM={k:'wait'};setTimeout(renderModal,0)}}}{const pk=$('#peek');if(pk){const on=SIDEOFF&&ph==='hq'&&innerWidth<=760;pk.hidden=!on;if(on){const h=peekHTML();if(pk.innerHTML!==h)pk.innerHTML=h}}}requestAnimationFrame(layoutStage);document.body.classList.toggle('stage',ph==='hq'||ph==='garage'||ph==='intro');document.body.classList.toggle('intro',ph==='intro');{const t=$('#sidetog');if(t)t.textContent=SIDEOFF?'📋 Company':'✕';}setHTML($('#ticker'),tickerHTML());
+/* ---- the welcome tour ----
+   A first-time founder gets a short walk round the screen before the first story: each step lights up one part and
+   says in a sentence what it is for. It runs once, can be skipped, and can be replayed from More > How to play. */
+const TOUR=[
+ {t:'Welcome to Runway',d:()=>`You have just left your job to start ${S.co||'your company'}. Before the first decision, here is what is on your screen. It takes about thirty seconds.`},
+ {sel:'.bar .resrow',t:'Your numbers',d:()=>'Cash is the money in the bank. The yellow bar is your next goal. ARR is a year of revenue at today\'s pace, and customers are the people who pay you. Tap any number to see where it comes from.'},
+ {sel:'.sh',t:'Your company and city',d:()=>'This is your company in its home city. Tap City profile to see the market here. As you grow, you will build offices and open new cities.'},
+ {sel:'[data-act=next]',t:'Time moves when you say so',d:()=>'Each press of Next month runs a month: revenue comes in, salaries go out, and something happens that needs you. Nothing moves while you think.'},
+ {sel:'#tabbar [data-act=inbox]',t:'Inbox',d:()=>'Customers, staff and investors write to you here. Some messages expire, and if you do not answer, the default choice happens.'},
+ {sel:'#tabbar [data-act=depts]',t:'Company',d:()=>'Your buildings, your team and every department, with advice on what is going well and what needs fixing.'},
+ {sel:'#tabbar [data-act=desk]',t:'Founder\'s desk',d:()=>'Three small jobs a day, picked for your company: a customer to visit, a teammate to talk to. They do not use any months.'},
+ {sel:'#tabbar [data-act=fin]',t:'Finances',d:()=>'Revenue, costs, how many months of cash you have left, and raising money from investors.'},
+ {sel:'#tabbar > :last-child',t:'More',d:()=>'Your playbook of lessons, the product roadmap, competing with friends, your career and settings. This tour is here too, under How to play.'},
+ {t:'The big moments are stories',d:()=>'Hiring your first person, a customer threatening to leave, an investor\'s offer: they come as stories with a few choices. There is no single right answer. Your choices shape the company, and people remember them.'}];
+let TOURI=-1;
+const tourDone=()=>{try{return localStorage.getItem('runway-tour')==='1'}catch(e){return true}};
+function tourCheck(){if(TOURI>=0||tourDone()||!S||S.phase!=='garage'||(S.mi||0)>2)return;const f=ME&&ME.founder;if(f&&f.runs>0)return;TOURI=0;tourShow()}
+function tourEnd(){TOURI=-1;try{localStorage.setItem('runway-tour','1')}catch(e){}const o=document.getElementById('tour');if(o)o.remove()}
+function tourShow(){let o=document.getElementById('tour');if(!o){o=document.createElement('div');o.id='tour';document.body.appendChild(o);
+  o.addEventListener('click',e=>{const b=e.target.closest('[data-tour]');if(!b)return;e.stopPropagation();const k=b.dataset.tour;if(k==='skip'||(k==='next'&&TOURI>=TOUR.length-1))return tourEnd();TOURI+=k==='next'?1:-1;tourShow()})}
+ let st=TOUR[TOURI],el=st.sel?document.querySelector(st.sel):null;
+ while(st.sel&&(!el||!el.offsetParent)&&TOURI<TOUR.length-1){TOURI++;st=TOUR[TOURI];el=st.sel?document.querySelector(st.sel):null}
+ const r=el&&el.offsetParent?el.getBoundingClientRect():null,last=TOURI>=TOUR.length-1,pad=6;
+ const ring=r?`<div class="tour-ring" style="left:${r.left-pad}px;top:${r.top-pad}px;width:${r.width+pad*2}px;height:${r.height+pad*2}px"></div>`:'<div class="tour-dim"></div>';
+ const below=r&&r.top+r.height/2<innerHeight/2,pos=r?(below?`top:${Math.min(innerHeight-220,r.bottom+14)}px`:`bottom:${Math.min(innerHeight-220,innerHeight-r.top+14)}px`):'top:50%;transform:translateY(-50%)';
+ o.innerHTML=`${ring}<div class="tour-card" role="dialog" aria-live="polite" style="${pos}"><p class="tour-n">${TOURI+1} of ${TOUR.length}</p><h3>${esc(st.t)}</h3><p>${esc(st.d())}</p><div class="tour-b"><button class="btn alt sm" data-tour="skip">${last?'Close':'Skip the tour'}</button>${TOURI>0?'<button class="btn alt sm" data-tour="back">Back</button>':''}<button class="btn sm" data-tour="next">${last?'Start playing':TOURI===0?'Show me':'Next'}</button></div></div>`;
+ const nb=o.querySelector('[data-tour=next]');if(nb)nb.focus()}
+function render(){if(!S||!MOUNTED||!$('#app'))return;E.bindView(S);guestNudge();renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph+(SIDEOFF?' side-off':'');{/* the first time a player runs out of months, explain it once instead of leaving them wondering */const md=E.monthsInfo(now());if(md.on&&!md.ok&&(ph==='hq'||ph==='garage')&&!LM&&!(S.pending)){let seen='1';try{seen=localStorage.getItem('runway-months-seen')||''}catch(e){}if(!seen){try{localStorage.setItem('runway-months-seen','1')}catch(e){}LM={k:'wait'};setTimeout(renderModal,0)}}}{const pk=$('#peek');if(pk){const on=SIDEOFF&&ph==='hq'&&innerWidth<=760;pk.hidden=!on;if(on){const h=peekHTML();if(pk.innerHTML!==h)pk.innerHTML=h}}}requestAnimationFrame(layoutStage);document.body.classList.toggle('stage',ph==='hq'||ph==='garage'||ph==='intro');document.body.classList.toggle('intro',ph==='intro');{const t=$('#sidetog');if(t)t.textContent=SIDEOFF?'📋 Company':'✕';}setHTML($('#ticker'),tickerHTML());setTimeout(tourCheck,400);
  if(W.on){try{sync3D()}catch(e){console.warn(e)}}else setHTML($('#hud2'),'<p class="no3d-msg">3D needs WebGL, which this browser does not offer. You can still play with the buttons and lists.</p>');
  setHTML($('#hud'),hudHTML());const st=nextStep(),cb=$('#coach');if(st){cb.hidden=false;if(cb.textContent!==st[0])cb.textContent=st[0];cb.dataset.v=st[1]}else cb.hidden=true;
  if(ph==='intro'){setHTML($('#sh'),'');setHTML($('#hud2'),'');setHTML($('#below'),introHTML());setHTML($('#side'),'');
@@ -2093,7 +2120,7 @@ if(typeof window!=='undefined'&&!window.__runwayErr){window.__runwayErr=1;const 
 function flushNow(){if(!Q.length)return;const batch=Q.splice(0,25);clearTimeout(qT);try{fetch('/api/game/action',{method:'POST',headers:{'content-type':'application/json','x-runway-slot':SLOT},body:JSON.stringify(batch.length===1?batch[0]:{batch}),keepalive:true})}catch(e){}}
 async function sync(){if(inflight)return;if(Q.length||flushing)await flush();if(inflight)return;inflight=true;
  try{const j=await api('/api/game');if(j){aiAvailable=!!j.aiAvailable;if(j.team)TEAMINFO=j.team;if(j.state){setState(j.state);play(j.events)}else if(!S||S.phase!=='intro')setState(introS())}}finally{inflight=false;render()}}
-async function loadMe(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return;ME=await r.json();if(!DLM||DLM.day!==Math.floor((Date.now()+19800000)/864e5))loadDilemma();if(ME.season&&ME.season.reward&&!rewardShown){rewardShown=true;const w=ME.season.reward;toast(`Last week you finished #${w.rank} in ${w.city}!`);snd('win')}render()}catch(e){}}
+async function loadMe(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return;ME=await r.json();if(TOURI>=0&&ME&&ME.founder&&ME.founder.runs>0)tourEnd();if(!DLM||DLM.day!==Math.floor((Date.now()+19800000)/864e5))loadDilemma();if(ME.season&&ME.season.reward&&!rewardShown){rewardShown=true;const w=ME.season.reward;toast(`Last week you finished #${w.rank} in ${w.city}!`);snd('win')}render()}catch(e){}}
 async function watchAd(kind){if(inflight)return;const t=await api('/api/ads/ticket',{kind});if(!t||!t.ticket)return;const t0=Date.now();
  const ok=await rewarded(kind);if(!ok){toast('No reward: the ad was skipped or unavailable');return}
  const wait=10500-(Date.now()-t0);if(wait>0)await new Promise(r=>setTimeout(r,wait));
@@ -2211,7 +2238,7 @@ const A={
  deptFix:v=>{const[k,x]=String(v).split(':');if(k==='hire')return A.hire1(x);if(k==='build')return A.coach('build');if(A[x])return A[x]()},
  inbox:()=>{LM={k:'inbox'};renderModal();if((S.inbox||[]).some(m=>!m.c&&!m.read))send({type:'inboxRead'})},
  msg:v=>{const [id,i]=String(v).split('|');send({type:'msg',id,i:+i})},
- launchGo:v=>{send({type:'launch',id:String(v)})},buyRival:()=>send({type:'buyRival'}),roadmap:()=>{LM={k:'roadmap'};renderModal()},
+ launchGo:v=>{send({type:'launch',id:String(v)})},tourGo:()=>{LM=null;renderModal();try{localStorage.removeItem('runway-tour')}catch(e){}TOURI=0;tourShow()},buyRival:()=>send({type:'buyRival'}),roadmap:()=>{LM={k:'roadmap'};renderModal()},
  hudAll:()=>{HUDALL=!HUDALL;setHTML($('#hud'),hudHTML())},
   bootGo:()=>send({type:'bootstrap'}),
   noteOpen:()=>{if(!NOTE)return;$('#note').classList.remove('on');LM={k:'note'};renderModal()},
