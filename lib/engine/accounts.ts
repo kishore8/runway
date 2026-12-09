@@ -200,10 +200,13 @@ function ask(S, api, a, kind) {
       ] });
   }
   if (kind === 'leave') {
-    return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is leaving`, learn: 'Customers decide to leave months before they give notice. Check how your top accounts feel every month, not at renewal.', exp: mi + 1,
-      text: `${who}, gave notice. They were ${M(rev)} a month of your revenue, and ${a.why || whyLow(api, a.care)}.`,
+    /* a customer you already talked out of leaving reads as a repeat, not a fresh surprise */
+    const n = a.notices || 0; a.notices = n + 1;
+    const again = n === 0 ? '' : n === 1 ? ' again' : ` for the ${['', '', '', 'third', 'fourth', 'fifth'][n + 1] || `${n + 1}th`} time`;
+    return api.inboxAdd({ acct: a.id, from: a.n, title: n ? `${a.n} is threatening to leave${again}` : `${a.n} is leaving`, learn: 'Customers decide to leave months before they give notice. Check how your top accounts feel every month, not at renewal.', exp: mi + 1,
+      text: `${who}, gave notice${again}. They were ${M(rev)} a month of your revenue, and ${a.why || whyLow(api, a.care)}.${n ? ' Last time a visit kept them, but nothing they complained about has changed.' : ''}`,
       c: [
-        { l: 'Fly in and ask for one last chance', odds: Math.min(0.6, 0.25 + api.quality() * 0.2), win: { acct: { id: a.id, sat: 25 }, t: 'They stay, on probation. Everyone is watching.' }, lose: { acct: { id: a.id, leave: 1 }, t: 'They are polite, and they leave anyway.' } },
+        { l: n ? 'Fly in and ask for another chance' : 'Fly in and ask for one last chance', odds: Math.min(0.6, 0.25 + api.quality() * 0.2), win: { acct: { id: a.id, sat: 25 }, t: 'They stay, on probation. Everyone is watching.' }, lose: { acct: { id: a.id, leave: 1 }, t: 'They are polite, and they leave anyway.' } },
         { l: 'Let them go and learn from it', acct: { id: a.id, leave: 1 }, fx: { morale: -3 }, t: 'You write down what went wrong and share it with the team.' },
       ] });
   }
