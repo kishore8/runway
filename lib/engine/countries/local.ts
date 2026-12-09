@@ -11,7 +11,7 @@
 
 type Fx = Record<string, number>;
 type Choice = { l: string; fx?: Fx; t?: string; odds?: number; win?: { fx: Fx; t: string }; lose?: { fx: Fx; t: string } };
-export type Ev = { id: string; title: string; text: string; grp?: 'tech' | 'goods'; when?: (S: any) => boolean; c: Choice[] };
+export type Ev = { id: string; title: string; text: string; grp?: 'tech' | 'goods'; when?: (S: any) => boolean; city?: string; c: Choice[] };
 export type Q = { q: string; a: any[] };
 export type Local = { cards: Ev[]; events: Ev[]; qs: Q[]; qsIpo: Q[]; stall: string; rivals: string[] };
 
@@ -252,7 +252,7 @@ const NG: Local = {
     { id: 'ng_fx', title: 'The naira drops', text: 'The naira falls sharply. Everything you pay for in dollars, like cloud bills and imports, just got more expensive.', c: [
       { l: 'Move costs to local suppliers', fx: { cash: -200000, morale: 2 }, t: 'Less exposure to the next drop.' },
       { l: 'Raise prices', fx: { cashPct: 5, usersPct: -6 }, t: 'Customers grumble, then accept it.' }] },
-    { id: 'ng_traffic', title: 'Lagos traffic', text: 'Your team spends four hours a day in Lagos traffic.', c: [
+    { id: 'ng_traffic', city: 'Lagos', when: (S: any) => (S.team || 0) >= 2, title: 'Lagos traffic', text: 'Your team spends four hours a day in Lagos traffic.', c: [
       { l: 'Go hybrid: three days at home', fx: { morale: 8 }, t: 'Happier team, same output.' },
       { l: 'Everyone in, every day', fx: { morale: -7 }, t: 'Two people start looking for remote jobs.' }] },
     { id: 'ng_ndpa', grp: 'tech', title: 'The data protection law', text: 'The Nigeria Data Protection Act applies to you. You need a compliance audit and a data officer.', c: [

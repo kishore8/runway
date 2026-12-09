@@ -77,3 +77,9 @@ test('every country has its own startup line-up, and every new category plays', 
   assert.ok(n >= 40, `played ${n} new categories`);
   E.setCountry('in');
 });
+
+test('the Lagos traffic card only shows for a Lagos team', () => {
+  const seen: string[] = [];
+  play(343, 'diligent', 'logistics', 'Ibadan', 2026, 'ng', undefined, { origin: 'returnee', onStep: (s: any) => { if (s.phase === 'garage' && s.card === 'ng_traffic') seen.push(`${s.city} team ${s.team}`); } } as any);
+  assert.deepEqual(seen, [], 'an Ibadan company never sees "Lagos traffic"');
+});
