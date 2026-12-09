@@ -35,3 +35,19 @@ test('the mother is called by the regional word for your city', () => {
   const w: any = { Chennai: 'Amma', 'Delhi NCR': 'Mummy', Mumbai: 'Aai', Kolkata: 'Maa' };
   for (const c of Object.keys(w)) assert.equal(mk('A', 'B', c).cast.amma, w[c]);
 });
+
+test('abroad, the intern, rider and HR manager get local names, and India keeps its own', () => {
+  const ng = E.newGame({ name: 'Ada', co: 'Movr', city: 'Ibadan', sector: 'logistics', year: 2026, seed: 5, now: T0, demo: true, lvl: 3, country: 'ng' } as any).state as any;
+  E.bindView(ng);
+  for (const id of ['intern', 'rider', 'hr']) {
+    const n = E.castName(ng, id);
+    assert.ok(n && !['Tanvi', 'Ramesh', 'Sunita'].includes(n), `${id}: ${n}`);
+  }
+  const ind = mk('Asha', 'Zoom Co', 'Chennai'); E.bindView(ind);
+  assert.equal(E.castName(ind, 'intern'), 'Tanvi');
+  /* an old save abroad without these names gets them back-filled, and the rest of the cast stays */
+  const before = { ...ng.cast }; delete ng.cast.intern; delete ng.cast.rider; delete ng.cast.hr;
+  E.bindView(ng);
+  assert.equal(ng.cast.intern, before.intern);
+  assert.equal(ng.cast.priya, before.priya);
+});
