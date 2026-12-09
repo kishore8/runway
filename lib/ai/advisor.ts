@@ -7,7 +7,9 @@ import Anthropic from '@anthropic-ai/sdk';
  * so it can't break the books or be used to cheat. When the AI is off or fails, the route uses
  * the game's own built-in reply instead (advisorFallback in the engine).
  */
-const client = process.env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }) : null;
+// 12 s x (1 + 1 retry) stays under the route's 30 s maxDuration, so a slow call ends in the
+// built-in reply instead of a killed function (the SDK default is a 10-minute timeout, 2 retries).
+const client = process.env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 12_000, maxRetries: 1 }) : null;
 const MODEL = process.env.ANTHROPIC_ADVISOR_MODEL || process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
 export const advisorReady = () => !!client;
 

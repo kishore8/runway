@@ -6,7 +6,10 @@ import { limited } from '@/lib/http/rate';
 import { aiContext, type GameState } from '@/lib/engine/core';
 import { track } from '@/lib/ops/track';
 
-const client = process.env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }) : null;
+/* The SDK default is a 10-minute timeout with 2 retries, far past the routes' 30-second limit
+   (game/move maxDuration 30; game/action waits on generateEvent before saving). Fail fast instead,
+   so callers fall back to the built-in content: 12 s x (1 + 1 retry) stays under 30 s. */
+const client = process.env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 12_000, maxRetries: 1 }) : null;
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
 const DAILY = Number(process.env.AI_DAILY_LIMIT || 40);
 
@@ -112,7 +115,7 @@ Give 2 or 3 choices. Set odds (0.3 to 0.9) and "lose" only for risky choices. fx
     thinking: { type: 'disabled' },
     messages: [{ role: 'user', content: prompt }],
     tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 3, allowed_callers: ['direct'], user_location: { type: 'approximate', country: 'IN' } }] as any,
-  } as any);
+  } as any, { timeout: 25_000 }); // web search is slower; the cron route allows 60 s
   const text = (res.content as any[]).map((b) => (b.type === 'text' ? b.text : '')).join('');
   return LiveEvent.parse(extractJson(text));
 }
