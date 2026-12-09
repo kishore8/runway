@@ -5,7 +5,7 @@ import '@/lib/engine/content'; // story arcs: server only
 import { needsSave } from '@/lib/game/save-policy';
 import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue, type GameState, type GameEvent } from '@/lib/engine/core';
 import { generateEvent, spendAi } from '@/lib/ai/gm';
-import { withContext, publishNews } from '@/lib/game/liveops';
+import { withContext, publishNews, istDay } from '@/lib/game/liveops';
 import { LESSON_FOR, founderDNA } from '@/lib/engine/core';
 import { recordPoints, raidColumns, addRep, currentLiveEvent, unseenRaids, markRaidsSeen } from '@/lib/game/endless';
 import { applyRaids, injectLive } from '@/lib/engine/core';
@@ -179,12 +179,10 @@ export async function resolveAi(userId: string, state: GameState, events: GameEv
   return s;
 }
 
-const istDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
-
 /** Daily streak, tracked on the profile in Indian time. Returns the streak if today is a new day. */
 export async function touchDaily(userId: string): Promise<number | null> {
-  const today = istDate(new Date());
-  const yesterday = istDate(new Date(Date.now() - 864e5));
+  const today = istDay();
+  const yesterday = istDay(new Date(Date.now() - 864e5));
   const { data: p } = await db().from('profiles').select('streak,last_play_date').eq('id', userId).maybeSingle();
   if (!p) {
     await db().from('profiles').insert({ id: userId, streak: 1, last_play_date: today });
