@@ -200,10 +200,11 @@ export const H_MORE = [
    {l:'Fight it in appeal',odds:.5,win:{fx:{cash:-1000000},t:'You prove you paid genuinely. Most credit restored.'},lose:{fx:{cash:-9000000},t:'Credit blocked plus interest.'}}]},
 
   // ---- the world ----
-  {title:'A heatwave',text:'45°C in north India. Delivery workers are collapsing; customers are ordering more than ever.',c:[
+  // arch: only businesses that have riders or a warehouse of stock (see business.ts)
+  {title:'A heatwave',arch:['marketplace','food','health','brand'],text:'45°C in north India. Delivery workers are collapsing; customers are ordering more than ever.',c:[
    {l:'Rest stops, water and shorter shifts',fx:{cash:-2500000,morale:8,hype:8},t:'Your riders tell other riders. Your fleet grows.'},
    {l:'Business as usual',fx:{morale:-10,hype:-8},t:'A video of a rider fainting goes viral.'}]},
-  {title:'Mumbai floods',text:'Mumbai is flooded. Your warehouse in Bhiwandi has water up to the first shelf.',c:[
+  {title:'Mumbai floods',arch:['marketplace','food','health','brand','hardware'],text:'Mumbai is flooded. Your warehouse in Bhiwandi has water up to the first shelf.',c:[
    {l:'Move stock to higher racks, pay for insurance claims',fx:{cash:-4000000,usersPct:-2},t:'Most of the stock survives. The claim takes a year.'},
    {l:'You did not have flood insurance',fx:{cash:-9000000,morale:-6},t:'Next year you will.'}]},
   {title:'A cyber attack',text:'Ransomware encrypted your order system. The attackers want $200,000 in crypto.',c:[
