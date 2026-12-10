@@ -2269,7 +2269,8 @@ export function mountGame(root,opts={}){CFG=opts||{};MOUNTED=true;if(typeof wind
   document.addEventListener('input',e=>{const t=e.target;if(!t||!t.matches||!t.matches('[data-act=negSlide]')||!DJ)return;DJ.p=+t.value;const p=plInfo(),n=p&&p.neg;if(!n||!n.range)return;const amt=Math.round(n.range[0]+(n.range[1]-n.range[0])*DJ.p/100),a=document.getElementById('negAmt');if(a)a.textContent=money(amt);const b=document.querySelector('[data-act=negOffer]');if(b)b.textContent='Offer '+money(amt)});document.addEventListener('keydown',onKey);
  render();sync();loadHof();loadMe();setTimeout(pendingJoin,800);setTimeout(()=>loadOffers(true),2500);loadNews();
  let unsub=null;if(CFG.subscribeNews)try{unsub=CFG.subscribeNews(n=>{NEWS=[n,...NEWS].slice(0,20);setHTML($('#ticker'),tickerHTML())})}catch(e){}
- let n=0;const iv=setInterval(()=>{if(!S||inflight)return;n++;
+ /* a hidden tab skips the tick: predict, render and auto-collect wait, and visibilitychange syncs on return */
+ let n=0;const iv=setInterval(()=>{if(!S||inflight||document.hidden)return;n++;
   if(S.phase==='hq'){setState(E.advance(S,now(),'predict').state);render()
    /* coins collect themselves: once enough is waiting, bank it (at most every 12 seconds, never over a decision) */
    stageToasts();
