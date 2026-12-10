@@ -565,7 +565,8 @@ export function storyArcs(G) {
       text: 'He means it, and he doesn\'t.',
       c: [{ l: 'Go home. The team runs the launch.', fx: { morale: 8, hype: -3 }, flag: { dad: 'went' }, t: 'You hold his hand when he wakes up. The launch goes fine without you.' },
         { l: 'Stay for the launch, fly home on Friday', fx: { hype: 4, morale: -6 }, flag: { dad: 'late' }, t: 'He is fine. He doesn\'t mention it. Your mother does.' }] },
-    { id: 'fa2', arc: ['Family', 2, 2], when: () => !!fl('dad') && goal() >= 1 && ago('dad') >= 6 && live(),
+    // parents offer savings only while the company is still small enough for it to matter
+    { id: 'fa2', arc: ['Family', 2, 2], when: () => !!fl('dad') && goal() >= 1 && goal() <= 2 && ago('dad') >= 6 && live(),
       title: 'Your parents offer their savings',
       lines: [['dad', 'We read that you need money. Take our savings. It is just sitting in the bank.'], ['amma', 'We believe in you. Also, the bank pays nothing.']],
       text: 'Money from family comes with no terms sheet and a lot of feelings.',

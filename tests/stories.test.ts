@@ -39,3 +39,13 @@ test('answering a story records an anonymous choice for "what other founders did
   assert.ok(ev.ev && ev.c && (ev.good === 0 || ev.good === 1));
   assert.equal(Object.keys(ev).sort().join(','), 'c,ev,good,t', 'nothing about the player');
 });
+
+test('parents offer their savings only while the company is small', async () => {
+  const { storyArcs } = await import('../lib/engine/stories.ts');
+  let st: any = { goal: 1, mi: 20, phase: 'hq', flags: { dad: 'went', dadAt: 8 } };
+  const G = { S: () => st, fl: (k: string) => st.flags[k], ago: (k: string) => st.mi - (st.flags[k + 'At'] ?? -999) };
+  const fa2 = (storyArcs(G) as any[]).find((e) => e.id === 'fa2');
+  assert.equal(fa2.when(), true);
+  st = { ...st, goal: 4 };
+  assert.equal(fa2.when(), false, 'a company past Series B does not need its parents\' savings');
+});
