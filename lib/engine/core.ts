@@ -150,8 +150,8 @@ const G=[
  {id:'diwali',when:S=>{const m=(((S.sm||0)+(S.month||1)-1)%12+12)%12;return m===8||m===9},cause:()=>'the festive season is a few weeks away',title:'Diwali is coming',text:'Everyone is spending, and your competitors are running festive offers.',c:[
   {l:'Run a festive campaign (₹3L)',fx:{cash:-300000,users:700,hype:12},t:'Your biggest month yet.'},
   {l:'Sit this one out',fx:{morale:5},t:'You save money. Rivals take the festive traffic.'}]},
- {id:'cowork',title:'Out of the spare room?',text:'A co-working space offers six desks for ₹60k a month.',c:[
-  {l:'Move in',fx:{cash:-60000,morale:12,hype:4},t:'Real desks, free chai and other founders to learn from.'},
+ {id:'cowork',when:S=>!(S.flags&&S.flags.office),title:'Out of the spare room?',text:'A co-working space offers six desks for ₹60k a month.',c:[
+  {l:'Move in',fx:{cash:-60000,morale:12,hype:4},flag:{office:'cowork'},t:'Real desks, free chai and other founders to learn from.'},
   {l:'Stay at home',fx:{morale:-3},t:'Cheaper. The Wi-Fi drops every time it rains.'}]},
  {id:'c_blr1',city:'Bengaluru',title:'The Outer Ring Road commute',text:'Your team loses three hours a day in traffic getting to your rented flat-office.',c:[
   {l:'Move to a co-working space in HSR (₹50k)',fx:{cash:-50000,morale:12},t:'Ten minutes from home for everyone. Productivity jumps.'},{l:'Go remote-first',fx:{morale:6,hype:-3},t:'No commute, fewer whiteboard sessions.'}]},

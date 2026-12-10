@@ -146,11 +146,11 @@ export function twistArcs(G) {
         { l: 'Pay half, promise the rest', fx: { cashPct: -4, morale: 2 }, t: 'Your mother says it is enough. You know it is not.' },
         { l: 'Explain you cannot right now', fx: { morale: -8 }, t: 'Your father takes a loan. Nobody mentions it at dinner.' }] },
 
-    { id: 'tw_office1', arc: ['The room above the shop', 1, 1], when: () => has('officespace') && mi() >= 8 && mi() <= 16,
+    { id: 'tw_office1', arc: ['The room above the shop', 1, 1], when: () => has('officespace') && mi() >= 8 && mi() <= 16 && !(S().flags && S().flags.office),
       title: 'Your uncle needs the room back',
       lines: [['dad', 'Your uncle is renting the room out. He says sorry. You have till the end of the month.']],
       c: [
-        { l: 'Rent a real office', fx: { cashPct: -6, morale: 5, hype: 2 }, t: 'A door with your company\'s name on it.' },
+        { l: 'Rent a real office', fx: { cashPct: -6, morale: 5, hype: 2 }, flag: { office: 'rented' }, t: 'A door with your company\'s name on it.' },
         { l: 'Go fully remote', fx: { morale: -3 }, t: 'Cheaper. The team misses arguing at the whiteboard.' },
         { l: 'Offer to pay him rent', fx: { cashPct: -3, morale: 1 }, t: 'Family rates. He throws in free tea.' }] },
 

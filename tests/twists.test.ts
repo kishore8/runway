@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../lib/engine/core.ts';
-import { TWISTS, TWIST_KEYS, pickTwists } from '../lib/engine/twists.ts';
+import { TWISTS, TWIST_KEYS, pickTwists, twistArcs } from '../lib/engine/twists.ts';
 
 const T0 = Date.UTC(2026, 11, 4, 5, 0);
 const start = (seed: number, origin = 'laidoff') =>
@@ -29,4 +29,17 @@ test('the twists show up in the opening chapter', () => {
     const line = (TWISTS as any)[k].line()[0][1];
     assert.ok(t.includes(line.slice(0, 30)), `${k} line is in chapter 1`);
   }
+});
+
+test('no "Out of the spare room?" after the founder already rented an office, and the reverse', () => {
+  const cw = E.cardById('cowork') as any;
+  assert.equal(cw.when({ flags: {} }), true);
+  assert.equal(cw.when({ flags: { office: 'rented' } }), false);
+  assert.deepEqual(cw.c[0].flag, { office: 'cowork' });
+  let st: any = { clim: {}, twists: ['officespace'], mi: 10, flags: {} };
+  const [ev] = twistArcs({ S: () => st, fl: (k: string) => st.flags[k] } as any).filter((e: any) => e.id === 'tw_office1');
+  assert.equal(ev.when(), true);
+  st = { ...st, flags: { office: 'cowork' } };
+  assert.equal(ev.when(), false);
+  assert.deepEqual(ev.c[0].flag, { office: 'rented' });
 });
