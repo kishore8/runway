@@ -7,8 +7,8 @@ import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue,
 import { generateEvent, spendAi } from '@/lib/ai/gm';
 import { withContext, publishNews, istDay } from '@/lib/game/liveops';
 import { LESSON_FOR, founderDNA } from '@/lib/engine/core';
-import { recordPoints, raidColumns, addRep, currentLiveEvent, unseenRaids, markRaidsSeen } from '@/lib/game/endless';
-import { applyRaids, injectLive } from '@/lib/engine/core';
+import { recordPoints, raidColumns, addRep, currentLiveEvent } from '@/lib/game/endless';
+import { injectLive } from '@/lib/engine/core';
 import { ADS_ENABLED } from '@/lib/ads-config';
 
 import type { Slot } from '@/lib/game/slot';
@@ -196,25 +196,22 @@ export async function touchDaily(userId: string): Promise<number | null> {
 
 /** Brings a stored game up to the present (campus time, AI requests, daily bonus); saves it when something changed. */
 export async function refresh(userId: string, row: GameRow, now: number) {
-  // independent lookups run together: one wait instead of five
-  const [ctx, rawRaids, live, streak] = await Promise.all([
+  // independent lookups run together: one wait instead of three (raids between players were
+  // removed, so their table is no longer read on every refresh)
+  const [ctx, live, streak] = await Promise.all([
     withContext(userId, row.state, now),
-    row.state.phase === 'hq' ? unseenRaids(userId) : Promise.resolve([] as any[]),
     currentLiveEvent(),
     touchDaily(userId),
   ]);
   const adv = advance(ctx, now);
   const events = adv.events;
   let state = await resolveAi(userId, adv.state, events, now);
-  const raids: typeof rawRaids = []; // raids between players were removed
-  if (raids.length) state = applyRaids(state, raids, now).state;
   if (live) state = injectLive(state, { id: live.id, headline: live.headline, card: live.card }, now).state;
   if (streak) state = grantDaily(state, streak, now).state;
   // A refresh only writes when something happened, or once a minute so time keeps moving on the
   // server. Most refreshes are just a player watching the city: those are now read-only.
-  if (!needsSave(row.state, state, events, raids.length > 0 || !!streak, now)) return { state, events, saved: false };
-  const saved = await saveGame(row, state);
-  if (saved && raids.length) await markRaidsSeen(raids.map((r) => r.id));
+  if (!needsSave(row.state, state, events, !!streak, now)) return { state, events, saved: false };
+  await saveGame(row, state);
   after(() => Promise.allSettled([publishNews(events), recordPoints(userId, state, events)]));
   return { state, events };
 }
