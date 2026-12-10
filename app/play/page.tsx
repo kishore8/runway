@@ -21,6 +21,7 @@ function subscribeNews(cb: (n: News) => void) {
 export default function Play() {
   const ref = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let cleanup: (() => void) | undefined;
     let cancelled = false;
@@ -32,6 +33,9 @@ export default function Play() {
           subscribeNews,
         });
       setReady(true);
+    }).catch(() => {
+      // the game chunk failed to download (flaky network, or a deploy mid-session): say so instead of loading forever
+      if (!cancelled) setFailed(true);
     });
     return () => {
       cancelled = true;
@@ -45,8 +49,17 @@ export default function Play() {
       {!ready && (
         <div className="boot" role="status" aria-live="polite">
           <b>Runway</b>
-          <div className="boot-bar"><i /></div>
-          <span>Building your city…</span>
+          {failed ? (
+            <>
+              <span>Couldn't load the game. Check your connection and try again.</span>
+              <button type="button" className="btn" onClick={() => location.reload()}>Reload</button>
+            </>
+          ) : (
+            <>
+              <div className="boot-bar"><i /></div>
+              <span>Building your city…</span>
+            </>
+          )}
         </div>
       )}
       <div ref={ref} />
