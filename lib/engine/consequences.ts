@@ -15,8 +15,9 @@
 const big = (a, pct, min) => Math.max(min, Math.round((a * pct) / 1000) * 1000);
 
 export const LATER = {
+  // only when the gamble paid off: if the client walked away, there is no deal to come back
   'Promise it': {
-    p: 0.6, in: [3, 8], title: 'The features you promised',
+    p: 0.6, win: true, in: [3, 8], title: 'The features you promised',
     text: 'The big client signed because of the demo, and now they want every feature you promised. Building them eats the next two months instead of your roadmap.',
     fx: (a) => ({ morale: -8, cash: -big(a, 0.01, 150000) }),
   },

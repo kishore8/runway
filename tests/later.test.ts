@@ -135,3 +135,9 @@ test('coming back after a break brings one time-limited message, not one per ref
   assert.equal(away.length, n0 + 1, 'exactly one');
   assert.ok(away[0].c.length >= 2 && away[0].exp === away[0].mi + 1);
 });
+
+test('the demo client only comes back for features if the demo won the deal', () => {
+  // the losing outcome says the client "never did" sign, so the follow-up must not say they signed
+  assert.equal(LATER['Promise it'].win, true);
+  assert.match(LATER['Promise it'].text, /signed/);
+});
