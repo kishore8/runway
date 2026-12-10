@@ -92,3 +92,12 @@ test('word swaps do not leave "the the" or "Finals final" behind', () => {
     assert.doesNotMatch(out, /\bthe the\b|Finals final/i, `${c}: ${out}`);
   }
 });
+
+test('UAE cards do not assume the company is in Dubai', async () => {
+  const { LOCAL } = await import('../lib/engine/countries/local.ts');
+  const all = [...LOCAL.ae.cards, ...LOCAL.ae.events];
+  for (const c of all) for (const ch of c.c) assert.doesNotMatch(ch.l, /\b(from|in) Dubai\b/, `${c.id}: ${ch.l}`);
+  const swf = all.find((c) => c.id === 'ae_swf')!;
+  assert.equal(swf.when!({ city: 'ADGM' }), false, 'an Abu Dhabi company is not asked to move to Abu Dhabi');
+  assert.equal(swf.when!({ city: 'Sharjah' }), true);
+});

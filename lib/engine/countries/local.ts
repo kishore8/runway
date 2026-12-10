@@ -207,7 +207,7 @@ const AE: Local = {
       { l: 'Keep business as usual', fx: { morale: -5 }, t: 'The team is tired and the campaign misses the mood.' }] },
     { id: 'ae_saudi', title: 'A Saudi customer', text: 'A large Saudi company wants to buy, but prefers suppliers with a presence in Riyadh.', c: [
       { l: 'Open a small Riyadh office', fx: { cash: -1500000, users: 800, hype: 6 }, t: 'A big market opens up.' },
-      { l: 'Serve them from Dubai', odds: .4, win: { fx: { users: 300 }, t: 'They sign anyway.' }, lose: { fx: { hype: -3 }, t: 'They pick a rival with a Riyadh office.' } }] },
+      { l: 'Serve them from the UAE', odds: .4, win: { fx: { users: 300 }, t: 'They sign anyway.' }, lose: { fx: { hype: -3 }, t: 'They pick a rival with a Riyadh office.' } }] },
     { id: 'ae_vat', grp: 'goods', title: 'VAT registration', text: 'Your sales passed the VAT threshold. You need to register and charge 5% VAT.', c: [
       { l: 'Register now', fx: { cash: -30000, cashPct: 2 }, t: 'Small price change. Done properly.' },
       { l: 'Delay it', fx: { cash: -300000 }, t: 'A penalty for late registration.' }] },
@@ -222,9 +222,10 @@ const AE: Local = {
     { id: 'ae_quota', title: 'Hiring Emirati talent', text: 'As you grow, rules require a share of skilled roles to go to Emirati nationals.', c: [
       { l: 'Hire and train two Emirati graduates', fx: { cash: -900000, morale: 5 }, t: 'Great hires. A government programme helps with salaries.' },
       { l: 'Wait until you must', odds: .5, win: { fx: {}, t: 'You are under the size limit, for now.' }, lose: { fx: { cash: -600000 }, t: 'A fine for missing the quota.' } }] },
-    { id: 'ae_swf', title: 'A sovereign fund calls', text: 'A government-backed fund wants to invest, and wants your regional HQ in Abu Dhabi.', c: [
+    // only for a company based outside Abu Dhabi: the fund asks it to move there
+    { id: 'ae_swf', when: (S) => !['Abu Dhabi', 'ADGM', 'Masdar City', 'Yas Island', 'Al Ain'].includes(S.city), title: 'A sovereign fund calls', text: 'A government-backed fund wants to invest, and wants your regional HQ in Abu Dhabi.', c: [
       { l: 'Take the money and move the HQ', fx: { cash: 4000000, own: -6, hype: 8 }, t: 'A big cheque and a strong backer.' },
-      { l: 'Stay in Dubai', fx: { hype: 2 }, t: 'You keep your options open.' }] },
+      { l: 'Stay where you are', fx: { hype: 2 }, t: 'You keep your options open.' }] },
     { id: 'ae_rent', title: 'Dubai rents surge', text: 'Your team\'s apartment rents are rising fast. Two people ask for raises.', c: [
       { l: 'Give housing allowances', fx: { cash: -500000, morale: 7 }, t: 'Everyone stays.' },
       { l: 'Hold salaries', fx: { morale: -7 }, t: 'One engineer starts interviewing.' }] },
