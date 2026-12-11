@@ -6,6 +6,11 @@ on:
   push:
   pull_request:
 
+# A newer push to the same branch or pull request cancels the run it replaces (the newer run checks everything again).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   app:
     runs-on: ubuntu-latest
@@ -27,7 +32,8 @@ jobs:
         run: npm run build:only
       - name: Download sizes (largest browser files, gzipped)
         run: |
-          for f in $(ls -S .next/static/chunks/*.js .next/static/chunks/app/**/*.js 2>/dev/null | head -12); do
+          # every chunk at any depth (bash's ** without globstar only went one folder deep), largest first
+          for f in $(find .next/static/chunks -name '*.js' -printf '%s %p\n' | sort -rn | head -12 | cut -d' ' -f2); do
             printf "%7s KB gz  %7s KB  %s\n" $(( $(gzip -9 -c "$f" | wc -c) / 1024 )) $(( $(wc -c < "$f") / 1024 )) "$f"
           done
         env:
