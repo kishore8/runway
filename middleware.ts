@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
-// Refreshes the Supabase session cookie on every request and protects /play.
+// Refreshes the Supabase session cookie and protects /play. Skipped for these public paths (no user needed):
+const PUBLIC = new Set(['/', '/about', '/contact', '/pricing', '/privacy', '/refunds', '/terms', '/leaderboard', '/ads.txt', '/robots.txt', '/sitemap.xml', '/api/news', '/api/leaderboard', '/api/payments/webhook']);
 export async function middleware(req: NextRequest) {
   // Send visitors of the old production address (runway-one-mu.vercel.app) to the real domain.
   // Only in production, and only for *.vercel.app hosts, so preview deployments keep working.
@@ -19,6 +20,15 @@ export async function middleware(req: NextRequest) {
     const o = req.headers.get('origin');
     const site = process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL).origin : null;
     if (!o || (o !== req.nextUrl.origin && o !== site)) return NextResponse.json({ error: 'bad origin' }, { status: 403 });
+  }
+  // Public pages and public APIs never use the signed-in user: skip the Supabase Auth round trip there.
+  // Forged copies of the user headers are still stripped, so a route here that does ask for a user
+  // (requireUser) falls back to verifying the cookie itself.
+  if (PUBLIC.has(req.nextUrl.pathname) || req.nextUrl.pathname.startsWith('/api/cron/')) {
+    const h = new Headers(req.headers);
+    h.delete('x-runway-uid');
+    h.delete('x-runway-email');
+    return NextResponse.next({ request: { headers: h } });
   }
   let res = NextResponse.next({ request: req });
   const sb = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
