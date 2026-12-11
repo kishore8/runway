@@ -49,3 +49,11 @@ test('parents offer their savings only while the company is small', async () => 
   st = { ...st, goal: 4 };
   assert.equal(fa2.when(), false, 'a company past Series B does not need its parents\' savings');
 });
+
+test('without a co-founder, Priya never talks about "we" or the standups', async () => {
+  const { MOMENTS } = await import('../lib/engine/moments.ts') as any;
+  const solo = { flags: {}, fin: { months: [{ rev: 1 }] }, origin: 'student', country: 'in' };
+  for (const m of MOMENTS) for (const [who, line] of m.lines(solo)) if (who === 'priya') assert.ok(!/\bwe\b|standups/i.test(line), `${m.id}: ${line}`);
+  const co = { ...solo, flags: { priya: 'cofounder' } };
+  assert.ok(MOMENTS.find((m: any) => m.id === 'firstprofit').lines(co)[0][1].includes('We made money'));
+});
