@@ -1,4 +1,3 @@
-// @ts-nocheck
 /*
  * A living economy, per country. Seasons follow each country's own calendar (Diwali only in India,
  * Black Friday in the US and UK, Chinese New Year and 11.11 in Singapore, Ramadan and Eid in the UAE,
@@ -9,16 +8,17 @@
  */
 
 // Ramadan's first day moves about 11 days earlier each year (approximate; actual dates depend on the moon).
-const RAMADAN = { 2017: [4, 27], 2018: [4, 16], 2019: [4, 6], 2020: [3, 24], 2021: [3, 13], 2022: [3, 2], 2023: [2, 23], 2024: [2, 11], 2025: [2, 1], 2026: [1, 18], 2027: [1, 8], 2028: [0, 28], 2029: [0, 16], 2030: [0, 5], 2031: [11, 15], 2032: [11, 4] };
+const RAMADAN: Record<number, [number, number]> = { 2017: [4, 27], 2018: [4, 16], 2019: [4, 6], 2020: [3, 24], 2021: [3, 13], 2022: [3, 2], 2023: [2, 23], 2024: [2, 11], 2025: [2, 1], 2026: [1, 18], 2027: [1, 8], 2028: [0, 28], 2029: [0, 16], 2030: [0, 5], 2031: [11, 15], 2032: [11, 4] };
 // Chinese New Year falls in late January or February
-const CNY = { 2017: 0, 2018: 1, 2019: 1, 2020: 0, 2021: 1, 2022: 1, 2023: 0, 2024: 1, 2025: 0, 2026: 1, 2027: 1, 2028: 0, 2029: 1, 2030: 1, 2031: 0, 2032: 1 };
+const CNY: Record<number, number> = { 2017: 0, 2018: 1, 2019: 1, 2020: 0, 2021: 1, 2022: 1, 2023: 0, 2024: 1, 2025: 0, 2026: 1, 2027: 1, 2028: 0, 2029: 1, 2030: 1, 2031: 0, 2032: 1 };
 // Diwali falls in October or November
-const DIWALI = { 2017: 9, 2018: 10, 2019: 9, 2020: 10, 2021: 10, 2022: 9, 2023: 10, 2024: 10, 2025: 9, 2026: 10, 2027: 9, 2028: 9, 2029: 10, 2030: 9, 2031: 10, 2032: 9 };
+const DIWALI: Record<number, number> = { 2017: 9, 2018: 10, 2019: 9, 2020: 10, 2021: 10, 2022: 9, 2023: 10, 2024: 10, 2025: 9, 2026: 10, 2027: 9, 2028: 9, 2029: 10, 2030: 9, 2031: 10, 2032: 9 };
 
-const S = (mul, name, note) => ({ mul, name, note });
+export type Season = { mul: number; name: string; note: string };
+const S = (mul: number, name: string, note: string): Season => ({ mul, name, note });
 const NORMAL = S(1, '', '');
 
-export function season(country, b2b, m, y) {
+export function season(country: string | undefined, b2b: boolean, m: number, y: number): Season {
   const c = country || 'in';
   if (c === 'in') {
     if (b2b) return m === 2 ? S(1.18, 'Year-end budgets', 'March is the end of the financial year: companies rush to spend what is left of their budgets.') : m === 3 ? S(0.9, 'New financial year', 'Budgets reset in April. Buyers wait for approvals.') : NORMAL;
