@@ -105,3 +105,12 @@ test('a key customer who gives notice again is told apart from the first notice'
   for (const [id, n] of Object.entries(plain)) assert.equal(n, 1, `${id} got "is leaving" ${n} times`);
   assert.ok(repeats >= 1, 'this game has a customer who gives notice more than once');
 });
+
+test('launch names read naturally inside a sentence', async () => {
+  const { launchRef, LAUNCHES } = await import('../lib/engine/accounts.ts') as any;
+  assert.equal(launchRef('A new course'), 'new course');
+  assert.equal(launchRef('Placement programme'), 'placement programme');
+  assert.equal(launchRef('AI tutor'), 'AI tutor');
+  assert.equal(launchRef('Own label products').replace(/^own /, ''), 'label products');
+  for (const list of Object.values(LAUNCHES || {}) as any[]) for (const x of list) assert.ok(!/^(a|an) /i.test(launchRef(x.n)), x.n);
+});
