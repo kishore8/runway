@@ -19,7 +19,11 @@ export type Pack = {
   /* local salary and price levels against the game's base (India = 1) */ salx?: number; arpx?: number;
 };
 
-export const COMMON: [string, string][] = [['Monsoon Partners', 'Northwind Partners'], ['Monsoon', 'Storm'], ['monsoon', 'storm'], ['Goa offsite', 'Beach offsite'], ['Big Billion Days and Great [A-Z][a-z]+ Festival are', 'The big online sales are'], ['Your warehouse in Bhiwandi', 'Your warehouse'], ['saree', 'best outfit'], ['[Aa]unty', 'Mom'], ['\\bmetro\\b', 'big-city'], ['\\bMetro\\b', 'Big-city'], ['housing society', 'residents\' association'], ['Ghats', 'hills'], ['dosa', 'pancake'], ['Biryani', 'Pizza'], ['biryani', 'pizza'], ['Western big-city', 'western'], ['\\bbandh\\b', 'strike'], ['\\bjugaad\\b', 'hack'], ['\\bpuja\\b', 'ceremony'], ['society secretary', 'association president']];
+export const COMMON: [string, string][] = [
+  // Indian campus and family terms in the student and "Parents found out" story (origins.ts, scenarios.ts x_parents)
+  ['Placement interviews start', 'Graduate job interviews start'], ['skipped placement week', 'skipped graduate recruiting week'], ['placement season', 'graduate recruiting season'],
+  ['campus placements', 'graduate job offers'], ['skipping placements', 'skipping the job interviews'], ['and a marriage proposal is waiting on hold', 'and your aunt keeps asking about "your plans"'],
+  ['Monsoon Partners', 'Northwind Partners'], ['Monsoon', 'Storm'], ['monsoon', 'storm'], ['Goa offsite', 'Beach offsite'], ['Big Billion Days and Great [A-Z][a-z]+ Festival are', 'The big online sales are'], ['Your warehouse in Bhiwandi', 'Your warehouse'], ['saree', 'best outfit'], ['[Aa]unty', 'Mom'], ['\\bmetro\\b', 'big-city'], ['\\bMetro\\b', 'Big-city'], ['housing society', 'residents\' association'], ['Ghats', 'hills'], ['dosa', 'pancake'], ['Biryani', 'Pizza'], ['biryani', 'pizza'], ['Western big-city', 'western'], ['\\bbandh\\b', 'strike'], ['\\bjugaad\\b', 'hack'], ['\\bpuja\\b', 'ceremony'], ['society secretary', 'association president']];
 const numUnit: Record<string, number> = { crore: 1e7, Cr: 1e7, lakh: 1e5, L: 1e5, k: 1e3, K: 1e3 };
 
 export function fmtI(n: number): string {

@@ -122,3 +122,10 @@ test('abroad, a cast member\'s first and last names come from the same community
     }
   }
 });
+
+test('the student story uses local words outside India', () => {
+  for (const c of ['us', 'uk', 'sg', 'ae', 'ng']) {
+    const t = locOf(c, 'Placement interviews start Monday. / I am skipping placements too. / a proper job, and a marriage proposal is waiting on hold. / skipping campus placements');
+    assert.ok(!/placement|marriage proposal/i.test(t), `${c}: ${t}`);
+  }
+});
