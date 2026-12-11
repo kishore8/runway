@@ -184,8 +184,9 @@ const G=[
  {id:'s_saas',sec:'saas',cty:'in',title:'A US customer wants to sign',text:'A company in Texas wants your product, paid in dollars. They need security audits and US-hours support.',c:[
   {l:'Go global (₹5L to get ready)',fx:{cash:-500000,users:200,hype:15},t:'Dollar revenue! Every invoice feels 85 times bigger.'},
   {l:'Stay India-first',fx:{users:150},t:'GST filing season brings a wave of small-business sign-ups.'}]},
- {id:'s_edtech',sec:'edtech',title:'Parents complain about sales calls',text:'Your telecallers are pushing too hard. A parent\'s complaint is trending.',c:[
-  {l:'Shut down the call centre',fx:{users:-100,hype:15,morale:5},t:'Fewer sales, far more trust. Teachers start recommending you.'},
+ /* the sector card is queued as the very first card (startGame), before any hire, so it must read right for a solo founder */
+ {id:'s_edtech',sec:'edtech',title:'Parents complain about sales calls',text:'The call agency you pay per sign-up is pushing parents too hard. A parent\'s complaint is trending.',c:[
+  {l:'Drop the call agency',fx:{users:-100,hype:15,morale:5},t:'Fewer sales, far more trust. Teachers start recommending you.'},
   {l:'Keep the targets',odds:.5,win:{fx:{cash:300000},t:'Revenue holds up this month.'},lose:{fx:{usersPct:-15,hype:-20},t:'A news channel picks it up. Refund requests pour in.'}}]},
  {id:'s_food',sec:'food',title:'Home chefs push back',text:'Your home-chef partners want a lower commission, or they log off on Saturday.',c:[
   {l:'Cut commission to 15%',fx:{cash:-150000,morale:6,hype:5},t:'The chefs stay. Margins thin, but the food stays great.'},

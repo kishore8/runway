@@ -41,3 +41,9 @@ test('riders and warehouse events only reach businesses that have them', async (
     assert.ok(e.arch && !e.arch.includes('property') && !e.arch.includes('software'), t);
   }
 });
+
+test('the edtech sector card reads right for a solo founder', () => {
+  // the edtech sector card is always the first card, before any hire: it may not assume a call centre
+  const calls = (E as any).cardById('s_edtech');
+  assert.ok(!/telecaller|call centre/i.test(JSON.stringify(calls)), 'no in-house call centre for a solo founder');
+});
