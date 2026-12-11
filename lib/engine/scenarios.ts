@@ -166,7 +166,7 @@ export const H_MORE = [
   {title:'Income tax survey',text:'Income tax officers arrive for a "survey" at your office, asking about your angel round valuation.',c:[
    {l:'Cooperate fully, CA and lawyer present',fx:{cash:-1500000,morale:-4},t:'Two days of questions. Your paperwork holds up.'},
    {l:'Delay and ask for more time',odds:.4,win:{fx:{cash:-500000},t:'They accept your documents later.'},lose:{fx:{cash:-6000000,hype:-6},t:'A demand notice arrives. Appeals take years.'}}]},
-  {title:'Labour inspection',text:'A labour inspector visits your warehouse to check contract workers\' PF, ESI and overtime records.',when:s=>s.users>2000,c:[
+  {title:'Labour inspection',arch:['marketplace','food','health','brand','hardware'],text:'A labour inspector visits your warehouse to check contract workers\' PF, ESI and overtime records.',when:s=>s.users>2000,c:[
    {l:'Fix the gaps and pay arrears',fx:{cash:-3500000,morale:6},t:'Workers notice you paid what they were owed.'},
    {l:'Blame the staffing agency',fx:{cash:-1000000,morale:-6,hype:-3},t:'The law says the principal employer is responsible too.'}]},
   {title:'Data localisation rule',cty:'in',text:'A new rule says certain user data must be stored only in India. Your analytics run on a US server.',grp:'tech',c:[

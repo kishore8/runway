@@ -36,7 +36,7 @@ test('riders and warehouse events only reach businesses that have them', async (
   const { H_MORE } = await import('../lib/engine/scenarios.ts');
   const valid = ['software', 'fintech', 'marketplace', 'brand', 'food', 'hardware', 'health', 'edu', 'property'];
   for (const e of H_MORE as any[]) if (e.arch) for (const a of e.arch) assert.ok(valid.includes(a), `${e.title}: ${a}`);
-  for (const t of ['A heatwave', 'Mumbai floods']) {
+  for (const t of ['A heatwave', 'Mumbai floods', 'Labour inspection']) {
     const e = (H_MORE as any[]).find((x) => x.title === t);
     assert.ok(e.arch && !e.arch.includes('property') && !e.arch.includes('software'), t);
   }
