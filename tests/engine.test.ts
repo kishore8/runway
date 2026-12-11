@@ -387,3 +387,10 @@ test('no IPO in a funding winter', () => {
   g.step({ type: 'pitch' });
   assert.notEqual(g.s.pending?.k, 'pitch');
 });
+
+test('the board reads runway in plain English', () => {
+  assert.equal(E.runwayPhrase(99), 'not needed (profitable)');
+  assert.equal(E.runwayPhrase(0.3), 'under a month');
+  assert.equal(E.runwayPhrase(1.2), '1 month');
+  assert.equal(E.runwayPhrase(7.6), '8 months');
+});
