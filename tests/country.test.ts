@@ -110,3 +110,15 @@ test('the EntrePass card needs a co-founder who is not already local', async () 
   assert.equal(ep.when!({ flags: { priya: 'cofounder' }, origin: 'student' }), true);
   assert.ok(!/\bhe\b/i.test(JSON.stringify(ep)), 'Priya is "she"');
 });
+
+test('abroad, a cast member\'s first and last names come from the same community', () => {
+  const pools = (E as any).PACKS.ae.pools;
+  const poolOf = (first: string) => Object.values(pools).find((p: any) => p.f.includes(first) || p.m.includes(first)) as any;
+  for (let seed = 1; seed <= 12; seed++) {
+    const s: any = E.newGame({ name: 'Sam Lee', co: 'Kite' + seed, city: 'Sharjah', sector: 'saas', year: 2026, seed, now: 1_800_000_000_000, country: 'ae' } as any).state;
+    for (const k of ['priya', 'meera', 'kabir', 'rohan', 'vikram']) {
+      const [f, ...l] = String(s.cast[k]).split(' ');
+      assert.ok(poolOf(f).l.includes(l.join(' ')), `${k}: ${s.cast[k]}`);
+    }
+  }
+});
