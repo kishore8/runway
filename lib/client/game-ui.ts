@@ -691,12 +691,14 @@ function raidFx(ok,name){if(!W.on)return;const T=THREE,g=new T.Group(),b=meshAt(
   if(!fl&&t>3.1){fl=true;dome=meshAt(new T.SphereGeometry(15,40,20,0,Math.PI*2,0,Math.PI/2),new T.MeshBasicMaterial({color:ok?0x4fb3ff:0xff4d4d,transparent:true,opacity:.3,depthWrite:false,side:T.DoubleSide}),0,0,0,false);W.sc.add(dome);if(!ok&&!RM)W.shake=1}
   if(dome){dome.material.opacity-=dt*.2;if(dome.material.opacity<=0){drop(W.sc,dome);dome=null}}
   if(t>7){drop(W.sc,g);if(dome)drop(W.sc,dome);return false}return true})}
+/* fixed colours the frame loop blends towards: made once, not two new THREE.Color objects every frame */
+const SUNSET3=C3(0xffa65c),DUSK3=C3(0xffb27a);
 function loop3D(t){if(!W.on)return;if(W.surM&&W.surM.visible){W.surM.position.y=.45+Math.abs(Math.sin(t/260))*.45;W.surM.rotation.y=t/700}if(!W.el.isConnected){W.on=false;try{W.ro.disconnect();W.r.dispose()}catch(e){}return}requestAnimationFrame(loop3D);
  const dt=Math.min(.1,W.last?(t-W.last)/1000:.016);W.last=t;
  /* a calm, fixed late-afternoon light; night only for the night-themed skins and the ending */const ph=.17,a=ph*Math.PI*2;let d=Math.max(0,Math.min(1,Math.sin(a)*1.5+.55));if(W.skinP&&W.skinP.night)d=Math.min(d,.25);if(W.night)d=.12;
  const low=1-Math.min(1,Math.max(0,Math.sin(a)*2.2));
- W.sun.intensity=.15+2.1*d;W.sun.color.setHex(0xfff0d6).lerp(C3(0xffa65c),low*.7);W.hemi.intensity=.06+.94*d;W.sc.environmentIntensity=.06+.3*d;W.sun.position.set(Math.cos(a)*30,8+Math.max(0,Math.sin(a))*26,14);
- const u=W.sky.userData.u;u.top.value.copy(W.skyN).lerp(W.skyD,d);u.bot.value.copy(W.horN).lerp(W.horD,d).lerp(C3(0xffb27a),low*d*.6);W.sc.fog.color.copy(u.bot.value);
+ W.sun.intensity=.15+2.1*d;W.sun.color.setHex(0xfff0d6).lerp(SUNSET3,low*.7);W.hemi.intensity=.06+.94*d;W.sc.environmentIntensity=.06+.3*d;W.sun.position.set(Math.cos(a)*30,8+Math.max(0,Math.sin(a))*26,14);
+ const u=W.sky.userData.u;u.top.value.copy(W.skyN).lerp(W.skyD,d);u.bot.value.copy(W.horN).lerp(W.horD,d).lerp(DUSK3,low*d*.6);W.sc.fog.color.copy(u.bot.value);
  const nightK=1-d;W.winMats.forEach(m=>m.emissiveIntensity=nightK*.55);W.signMats.forEach(m=>m.emissiveIntensity=.2+nightK*.5);W.lampMat.emissiveIntensity=nightK>.45?1.2:0;if(W.bloom)W.bloom.strength=.08+nightK*.25;
  if(W.auto&&!W.drag&&!RM)W.yaw+=dt*.06;
  W.dist+=(W.goalDist-W.dist)*Math.min(1,dt*2.2);{/* building badges only when zoomed in: the wide view stays clean */const gv=W.dist<VIEWD*.8;if(gv!==W.glyphOn){W.glyphOn=gv;W.sc&&W.sc.traverse(o=>{if(o.userData&&o.userData.glyph)o.visible=gv})}};if(!W.drag)W.pitch+=(W.goalPitch-W.pitch)*Math.min(1,dt*2.2);
