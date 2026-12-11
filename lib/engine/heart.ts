@@ -130,7 +130,7 @@ export function storyHeart(G) {
         { l: 'Write back, personally', fx: { morale: 5, hype: 2 }, flag: { letter: 'reply' }, t: 'You write three drafts. The one you send is very short.' }] },
     { id: 'h_leaver', arc: ['The people', 4, 4], when: () => hq() && G.heads() >= 10 && mi() >= 22 && !fl('leaver'),
       build: () => ({ title: 'Your first hire is leaving to start a company',
-        text: `${G.cname('intern')} joined when it was just you and a laptop. Now they want to build something of their own.`,
+        text: `${G.cname('intern')} joined when the whole company fit around one table. Now they want to build something of their own.`,
         lines: [['intern', 'You showed me it was possible. That\'s the problem.']] }),
       c: [{ l: 'Write them a small cheque as their first investor', fx: { cashPct: -1, morale: 8 }, flag: { leaver: 'invest' }, t: 'They frame the cheque. Years later, it is worth more than you put in.' },
         { l: 'Make a counter-offer to keep them', odds: .4, win: { fx: { morale: 3 }, flag: { leaver: 'stayed' }, t: 'They stay, for now. You both know the question will come back.' }, lose: { fx: { morale: -4 }, flag: { leaver: 'left' }, t: 'They thank you and leave anyway, a little hurt you tried.' } },
