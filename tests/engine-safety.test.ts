@@ -33,3 +33,11 @@ test('two games handled one after another never leak into each other', () => {
   assert.equal(JSON.stringify(a), a0, 'inputs are never changed');
   assert.equal(JSON.stringify(b), b0, 'inputs are never changed');
 });
+
+test('an action that arrives as the game ends gets the ending, not an error', async () => {
+  const { play } = await import('./sim.ts');
+  // risky EV founder in Delhi: went broke at month 18 while the bot's "upgrade" tap was on its way ("upgrade: bad building")
+  const r: any = play(1086, 'risky', 'ev', 'Delhi NCR', 2026);
+  assert.equal(r.state.phase, 'over');
+  assert.deepEqual(r.log, [], 'no action errors');
+});

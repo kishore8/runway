@@ -27,6 +27,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
   const ms: Record<string, number> = {};
   const report = opts.report || (() => {});
   const act = (a: any) => {
+    if (state.phase === 'over') return; // a player cannot tap anything after the ending (several bot actions can follow one that ended the game)
     now += 1500;
     if (a.type === 'dismiss' && !a.t && state.pending) a = { ...a, t: String(state.pending.k).slice(0, 10) };
     if (opts.client && QOK.has(a.type)) {

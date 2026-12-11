@@ -2961,6 +2961,8 @@ if(S.clim){S.twists=pickTwists(o.seed,S.origin,CTRY);for(const k of S.twists){co
 /** Apply one player action. Server-authoritative: always call this on the server with the stored state. */
 let ACT_NOW=0;
 export function act(state:GameState,action:{type:string;[k:string]:any},now:number){ACT_NOW=now;bind(clone(state));advanceNow(now,'live');
+ /* the game ended while time caught up (broke, burnout...): the ending is the answer, not "bad building" for the tap that arrived with it */
+ if(S.phase==='over'&&state.phase!=='over'){const r=finish(now);return{...r,error:undefined}}
  /* a plain result has been on screen by the time you do anything else: never let it come back with the next answer */
  if(M&&M.k==='evout'&&M.r&&!M.r.raise&&!M.r.city&&action.type!=='dismiss')M=null;
  const f=(ACTIONS as any)[action.type];if(!f)return{error:'unknown action',state,events:[]};
