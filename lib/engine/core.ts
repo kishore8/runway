@@ -1011,7 +1011,8 @@ function nextMonth0(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<
  drawCard()}
 /* the month's card is drawn even when a cash rescue opens first, so last month's card never plays twice */
 function drawCard(){S.cardWhy='';const era=eraDue();if(era){S.card=era.id;return save(),render()}
- if(S.q.length){S.card=S.q.shift();return save(),render()}
+ /* queued cards (sector card, home-city card, live cards) still respect their own conditions: one that no longer fits is skipped */
+ while(S.q.length){const id=S.q.shift(),c=id==='live'?null:cardById(id);if(c&&c.when&&!c.when(S))continue;S.card=id;return save(),render()}
  if(aiReady()&&S.month>=3&&rng()<.6){S.card='ai_wait';emit({t:'need_ai',kind:'card'});return}
  {const ad=arcDue(),tw=ad.filter(e=>String(e.id).startsWith('tw_'));if(tw.length||(ad.length&&rng()<.35)){S.arcCard={...arcEvent(tw.length?tw[0]:ad[rnd(ad.length)]),id:'arc'};S.card='arc';return save(),render()}}
  S.card=scriptedCard();save();render()}
