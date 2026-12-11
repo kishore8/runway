@@ -2933,7 +2933,8 @@ export const taxRate=()=>PK?PK.tax:TAXR;
 export const legalNames=()=>PK?PK.legal:{pvt:'Pvt Ltd',llp:'LLP'};
 export const countryOf=(state)=>(state&&state.country)||'in';
 export {COUNTRY_LIST,PACKS};
-function bind(state){applyPack(state.country||'in');S=state;M=S.pending||null;EV=[];QUIET=false;migrate();ensureCast()}
+/* the trail's per-decision context (TRSC/TRME/TRALT) belongs to one call: never carry it into the next state, or another player's game */
+function bind(state){applyPack(state.country||'in');S=state;M=S.pending||null;EV=[];QUIET=false;TRSC=TRME=TRALT=null;migrate();ensureCast()}
 function finish(now){if(S&&S.phase==='hq')placeFix();if(!M)nextScene();/* every result gets its own number, so the screen can tell one it has shown from a new one */if(M&&M.k==='evout'&&!M.id)M.id=(S.evN=(S.evN||0)+1);if(S&&S.phase&&S.phase!=='intro')ledCheck();ensureCast();if(S){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
 const clone=o=>JSON.parse(JSON.stringify(o));
 
