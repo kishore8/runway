@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { anonClient } from '@/lib/supabase/server';
 import { PACKS, money as pmoney } from '@/lib/engine/countries';
 
-export const revalidate = 30;
+// Rendered per request, as before 5772a7a: without cookies Next tried to prerender this page at build time,
+// and the CI build has no Supabase URL ("supabaseUrl is required"). The cached data comes from /api/leaderboard.
+export const dynamic = 'force-dynamic';
 
 const ENDN: Record<string, string> = { ipo: 'Listed', acq: 'Acquired', retire: 'Retired', ousted: 'Ousted by the board', broke: 'Ran out of cash', burnout: 'Burned out' };
 const FLAGS: Record<string, string> = { in: '🇮🇳', us: '🇺🇸', uk: '🇬🇧', sg: '🇸🇬', ae: '🇦🇪', ng: '🇳🇬' };
