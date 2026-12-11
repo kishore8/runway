@@ -3,7 +3,7 @@ import { NextResponse, after } from 'next/server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, resolveAi, forClient } from '@/lib/game/store';
-import { act } from '@/lib/engine/core';
+import { act, type GameState } from '@/lib/engine/core';
 import { publishNews } from '@/lib/game/liveops';
 import { postFeed } from '@/lib/game/feed';
 import { recordChoices } from '@/lib/game/choices';
@@ -77,31 +77,47 @@ export async function POST(req: Request) {
   if (!row) return NextResponse.json({ error: 'no active company' }, { status: 404 });
 
   const now = Date.now();
-  // apply every action in order; the last error (if any) is reported, the rest still apply
-  let cur = row.state, events: any[] = [], error: string | undefined;
   // team companies: decisions that can't be undone wait until the founders agree (lib/game/votes.ts)
   const members = slot === 'team' ? await teamMembers(row.id) : [];
-  for (const a of actions) {
-    const label = members.length > 1 ? bigDecision(cur, a) : null;
-    if (label) {
-      const v = castVote((cur as any).vote, members, user.id, a, label, true, now);
-      cur = { ...cur, vote: v.vote } as any;
-      if (v.result !== 'go') {
-        events.push({ t: 'vote', label, wait: true });
-        error = 'Your co-founders need to agree first. They will see your proposal when they open the company.';
-        continue;
+  // apply every action in order; the last error (if any) is reported, the rest still apply
+  const applyAll = (base: GameState) => {
+    let cur = base, events: any[] = [], error: string | undefined;
+    for (const a of actions) {
+      const label = members.length > 1 ? bigDecision(cur, a) : null;
+      if (label) {
+        const v = castVote((cur as any).vote, members, user.id, a, label, true, now);
+        cur = { ...cur, vote: v.vote } as any;
+        if (v.result !== 'go') {
+          events.push({ t: 'vote', label, wait: true });
+          error = 'Your co-founders need to agree first. They will see your proposal when they open the company.';
+          continue;
+        }
       }
+      const r1 = act(cur, a, now);
+      cur = r1.state;
+      events = events.concat(r1.events);
+      if (r1.error) error = r1.error;
     }
-    const r1 = act(cur, a, now);
-    cur = r1.state;
-    events = events.concat(r1.events);
-    if (r1.error) error = r1.error;
+    return { state: cur, events, error };
+  };
+  const cards = { cards: [] as unknown[] };
+  let r = applyAll(row.state);
+  let saveRow = row;
+  let state = await resolveAi(user.id, r.state, r.events, now, cards);
+  let ok = await saveGame(saveRow, state);
+  if (!ok) {
+    // usually a background refresh saved first (the AI call above can take seconds): apply the same
+    // actions once more on the fresh row, reusing the AI cards already paid for, instead of losing the tap
+    const fresh = await loadActive(user.id, slot);
+    if (fresh) {
+      saveRow = fresh;
+      r = applyAll(fresh.state);
+      state = await resolveAi(user.id, r.state, r.events, now, { cards: cards.cards, replay: true });
+      ok = await saveGame(saveRow, state);
+    }
   }
-  const r = { state: cur, events, error };
-  const state = await resolveAi(user.id, r.state, r.events, now);
-  const ok = await saveGame(row, state);
   if (!ok) return (track('save_conflict', 'game/action', '', user.id), NextResponse.json({ error: 'conflict, reload' }, { status: 409 }));
   // bookkeeping runs after the response is sent, so the player does not wait for it
-  after(() => Promise.allSettled([logAction(row, actions.map((a) => a.type).join(',').slice(0, 60), isBatch ? { batch: actions } : actions[0]), publishNews(r.events), postFeed(user.id, state, r.events, slot), recordChoices(r.events, slot), recordPoints(user.id, state, r.events), recordCompany(row.user_id, row.id, state, slot)]));
+  after(() => Promise.allSettled([logAction(saveRow, actions.map((a) => a.type).join(',').slice(0, 60), isBatch ? { batch: actions } : actions[0]), publishNews(r.events), postFeed(user.id, state, r.events, slot), recordChoices(r.events, slot), recordPoints(user.id, state, r.events), recordCompany(saveRow.user_id, saveRow.id, state, slot)]));
   return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai' && e.t !== 'news' && e.t !== 'pts'), error: r.error });
 }

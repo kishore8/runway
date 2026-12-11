@@ -2085,7 +2085,7 @@ async function api(path,body){
  try{const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-runway-slot':SLOT},body:body?JSON.stringify(body):undefined,cache:'no-store'});
   if(r.status===401){location.href='/login';return null}
   const j=await r.json().catch(()=>({}));if(j.now)skew=j.now-Date.now();
-  if(r.status===409){await sync();return null}
+  if(r.status===409){await sync();toast('Your last move did not save. Try it again.');return null}
   if(!r.ok){toast(j.error||'Something went wrong. Try again.');return null}
   return j}catch(e){toast('You seem to be offline. Retrying shortly.');return null}}
 /* ---------- actions: quick ones show instantly and are sent together; the rest go straight away ----------

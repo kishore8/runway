@@ -163,17 +163,23 @@ async function recordEnding(userId: string, s: GameState) {
 }
 
 /** Resolves any requests the engine made for Claude-written content during this turn. */
-export async function resolveAi(userId: string, state: GameState, events: GameEvent[], now: number) {
+/** Turns need_ai events into cards. `cards` collects what was generated; with `replay` the same
+ *  cards are reused instead of spending AI again (a save that is retried after a conflict). */
+export async function resolveAi(userId: string, state: GameState, events: GameEvent[], now: number, cache?: { cards: unknown[]; replay?: boolean }) {
   let s = state;
+  let i = 0;
   for (const e of events.filter((x) => x.t === 'need_ai')) {
     let card: unknown = null;
-    if (s.aiOn && (await spendAi(userId))) {
+    if (cache?.replay) card = cache.cards[i] ?? null;
+    else if (s.aiOn && (await spendAi(userId))) {
       try {
         card = await generateEvent(s);
       } catch {
         card = null;
       }
     }
+    if (cache && !cache.replay) cache.cards.push(card);
+    i++;
     s = applyAiCard(s, card, e.kind, now).state;
   }
   return s;
