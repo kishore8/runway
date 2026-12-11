@@ -140,9 +140,10 @@ const SG: Local = {
   rivals: ['Kiasu Labs','Lepak','Swee','Shiok','Zoomz','LionPay','Merli','Kopi Co','Fastrak','Sedap'],
   stall: 'KOPI',
   cards: [
-    { id: 'sg_ep', title: 'Your co-founder needs an EntrePass', text: 'Your co-founder is not a citizen or resident. To run the company here, he needs an EntrePass.', c: [
-      { l: 'Apply with a strong business plan', odds: .7, win: { fx: { morale: 8 }, t: 'Approved. He moves over next month.' }, lose: { fx: { morale: -6 }, t: 'Rejected. You reapply with more traction.' } },
-      { l: 'He works remotely for now', fx: { morale: -2 }, t: 'Time zones and video calls.' }] },
+    // only with a co-founder (Priya, she). A returnee's Priya is a local founder, so she needs no pass.
+    { id: 'sg_ep', when: (S: any) => S.flags?.priya === 'cofounder' && S.origin !== 'returnee', title: 'Your co-founder needs an EntrePass', text: 'Your co-founder is not a citizen or resident. To run the company here, she needs an EntrePass.', c: [
+      { l: 'Apply with a strong business plan', odds: .7, win: { fx: { morale: 8 }, t: 'Approved. She moves over next month.' }, lose: { fx: { morale: -6 }, t: 'Rejected. You reapply with more traction.' } },
+      { l: 'She works remotely for now', fx: { morale: -2 }, t: 'Time zones and video calls.' }] },
     { id: 'sg_grant', title: 'A government startup grant', text: 'Startup SG matches early founders\' money with a small grant and mentoring.', c: [
       { l: 'Apply through an approved partner', odds: .5, win: { fx: { cash: 1200000, hype: 4 }, t: 'Approved. Matched money and a mentor.' }, lose: { fx: { morale: -2 }, t: 'Not this round.' } },
       { l: 'Skip it', fx: { users: 100 }, t: 'You stay focused on customers.' }] },

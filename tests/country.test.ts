@@ -101,3 +101,12 @@ test('UAE cards do not assume the company is in Dubai', async () => {
   assert.equal(swf.when!({ city: 'ADGM' }), false, 'an Abu Dhabi company is not asked to move to Abu Dhabi');
   assert.equal(swf.when!({ city: 'Sharjah' }), true);
 });
+
+test('the EntrePass card needs a co-founder who is not already local', async () => {
+  const { LOCAL } = await import('../lib/engine/countries/local.ts');
+  const ep = LOCAL.sg.cards.find((c) => c.id === 'sg_ep')!;
+  assert.equal(ep.when!({ flags: {}, origin: 'student' }), false, 'a solo founder has no co-founder to sponsor');
+  assert.equal(ep.when!({ flags: { priya: 'cofounder' }, origin: 'returnee' }), false, "a returnee's Priya is a local founder");
+  assert.equal(ep.when!({ flags: { priya: 'cofounder' }, origin: 'student' }), true);
+  assert.ok(!/\bhe\b/i.test(JSON.stringify(ep)), 'Priya is "she"');
+});
