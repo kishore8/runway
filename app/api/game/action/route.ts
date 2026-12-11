@@ -82,19 +82,23 @@ export async function POST(req: Request) {
   // apply every action in order; the last error (if any) is reported, the rest still apply
   const applyAll = (base: GameState) => {
     let cur = base, events: any[] = [], error: string | undefined;
+    // the first action deep-clones the stored state; later ones change act()'s own result in place
+    let owned = false;
     for (const a of actions) {
       const label = members.length > 1 ? bigDecision(cur, a) : null;
       if (label) {
         const v = castVote((cur as any).vote, members, user.id, a, label, true, now);
         cur = { ...cur, vote: v.vote } as any;
+        owned = false; // a shallow copy can share objects with the stored state
         if (v.result !== 'go') {
           events.push({ t: 'vote', label, wait: true });
           error = 'Your co-founders need to agree first. They will see your proposal when they open the company.';
           continue;
         }
       }
-      const r1 = act(cur, a, now);
+      const r1 = act(cur, a, now, owned);
       cur = r1.state;
+      owned = true;
       events = events.concat(r1.events);
       if (r1.error) error = r1.error;
     }
