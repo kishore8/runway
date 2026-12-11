@@ -199,3 +199,6 @@
 #sheet .hire-sum{font-size:var(--t1);color:var(--mut);margin:12px 0 10px}
 #sheet .fn{margin:0 0 14px}
 #sheet .fn-fb p{font-size:var(--t1);margin:0 0 8px}
+
+/* touch screens: buttons in the sheet and its close button reach the 44px touch target */
+@media (pointer:coarse){#sheet .btn.sm{min-height:44px}#sheet .xclose{width:44px;height:44px}}
