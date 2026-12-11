@@ -141,3 +141,10 @@ test('the demo client only comes back for features if the demo won the deal', ()
   assert.equal(LATER['Promise it'].win, true);
   assert.match(LATER['Promise it'].text, /signed/);
 });
+
+test('a delayed consequence comes from someone who would send it', () => {
+  // money and filings come from the accountant (the default); the rest name their own sender
+  for (const k of ['Promise it', 'Fix it quietly and pay the researcher to stay quiet', 'Founders skip salary, delay vendors', 'Chase volume and worry later', 'Upgrade your security now'])
+    assert.ok((LATER as any)[k].from, k);
+  assert.equal((LATER as any)['File it later'].from, undefined);
+});

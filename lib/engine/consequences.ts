@@ -6,7 +6,8 @@
  * exact labels, there is a chance (p) that it comes back `in` months later. `win: true` means it
  * can only come back if a risky choice "paid off" (the hidden cost of getting away with it).
  * fx(a) gets the company's ARR so amounts scale with its size; the engine records any money in the
- * ledger under the consequence's title. Good decisions can pay off later too.
+ * ledger under the consequence's title. Good decisions can pay off later too. `from` names who
+ * sends the inbox message; without it, money matters come from your accountant or finance lead.
  *
  * RARE: big moments that only happen when the company is in the right position: when(x) must hold
  * for two months in a row (x: hype, quality, consumer, regulated, share, heads, finance lead, cash,
@@ -17,7 +18,7 @@ const big = (a, pct, min) => Math.max(min, Math.round((a * pct) / 1000) * 1000);
 export const LATER = {
   // only when the gamble paid off: if the client walked away, there is no deal to come back
   'Promise it': {
-    p: 0.6, win: true, in: [3, 8], title: 'The features you promised',
+    p: 0.6, win: true, in: [3, 8], title: 'The features you promised', from: 'The retail chain',
     text: 'The big client signed because of the demo, and now they want every feature you promised. Building them eats the next two months instead of your roadmap.',
     fx: (a) => ({ morale: -8, cash: -big(a, 0.01, 150000) }),
   },
@@ -32,12 +33,12 @@ export const LATER = {
     fx: (a) => ({ cash: -big(a, 0.006, 250000), hype: -3 }),
   },
   'Fix it quietly and hope nobody noticed': {
-    p: 0.45, win: true, in: [10, 24], title: 'The old breach comes out',
+    p: 0.45, win: true, in: [10, 24], title: 'The old breach comes out', from: 'The news',
     text: 'A journalist found out about the data breach you fixed quietly. The story is less about the breach and more about the silence.',
     fx: (a) => ({ hype: -15, usersPct: -6, cash: -big(a, 0.01, 500000) }),
   },
   'Fix it quietly and pay the researcher to stay quiet': {
-    p: 0.35, in: [6, 18], title: 'The researcher talks',
+    p: 0.35, in: [6, 18], title: 'The researcher talks', from: 'The news',
     text: 'The security researcher you paid off posted the whole story, including the payment. Customers want to know what else was hidden.',
     fx: (a) => ({ hype: -18, usersPct: -5 }),
   },
@@ -47,7 +48,7 @@ export const LATER = {
     fx: (a) => ({ cash: -big(a, 0.005, 150000), morale: -2 }),
   },
   'Founders skip salary, delay vendors': {
-    p: 0.5, in: [2, 6], title: 'A supplier stops trusting you',
+    p: 0.5, in: [2, 6], title: 'A supplier stops trusting you', from: 'Your supplier',
     text: 'A vendor you kept waiting has moved you to cash-in-advance terms and told two others in the industry.',
     fx: () => ({ morale: -5, usersPct: -3 }),
   },
@@ -62,18 +63,18 @@ export const LATER = {
     fx: (a) => ({ cash: -big(a, 0.002, 80000) }),
   },
   'Chase volume and worry later': {
-    p: 0.6, in: [4, 10], title: 'Returns and complaints pile up',
+    p: 0.6, in: [4, 10], title: 'Returns and complaints pile up', from: 'Customer support',
     text: 'The volume you chased came with customers who were never a good fit. Returns, refunds and one-star reviews follow.',
     fx: () => ({ usersPct: -5, hype: -5 }),
   },
   // good decisions pay off too
   'Upgrade your security now': {
-    p: 0.5, in: [6, 18], title: 'Your security work pays off',
+    p: 0.5, in: [6, 18], title: 'Your security work pays off', from: 'Your sales team',
     text: 'A large enterprise client picked you over a rival because you passed their security audit on the first try.',
     fx: () => ({ usersPct: 4, hype: 6 }),
   },
   'Investigate quietly, then report it and change controls': {
-    p: 0.5, in: [6, 18], title: 'Investors noticed how you handled it',
+    p: 0.5, in: [6, 18], title: 'Investors noticed how you handled it', from: 'Your investors',
     text: 'In due diligence, an investor asked about the incident. Your clean paper trail turned a red flag into a reason to trust you.',
     fx: () => ({ hype: 6, boardConf: 5 }),
   },
