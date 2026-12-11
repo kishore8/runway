@@ -1,7 +1,7 @@
 import SiteHeader from '@/app/site-header';
 import SiteFooter from '@/app/site-footer';
 import Link from 'next/link';
-import { userClient } from '@/lib/supabase/server';
+import { anonClient } from '@/lib/supabase/server';
 import { PACKS, money as pmoney } from '@/lib/engine/countries';
 
 export const revalidate = 30;
@@ -23,7 +23,7 @@ const inr = (n: number) => {
 };
 
 export default async function Leaderboard() {
-  const sb = await userClient();
+  const sb = anonClient(); // public rows only: no cookies needed
   const { data } = await sb
     .from('scores')
     .select('display_name,company,sector,city,ending,worth,peak_arr')

@@ -20,6 +20,13 @@ export async function userClient() {
   });
 }
 
+/** Anonymous client for public reads: no cookies, no session, still under Row Level Security (only rows anyone may read). */
+export function anonClient() {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
 /** Service-role client for the game server. Bypasses RLS: never import this in client code. */
 export function adminClient() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {

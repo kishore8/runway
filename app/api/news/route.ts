@@ -2,8 +2,6 @@ import { NextResponse } from 'next/server';
 import { adminClient } from '@/lib/supabase/server';
 import { limited, ipOf } from '@/lib/http/rate';
 
-export const revalidate = 30;
-
 /** The latest headlines from every player's company (the browser then subscribes with Realtime). */
 export async function GET(req: Request) {
   if (await limited('news:' + ipOf(req), 60, 60000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
