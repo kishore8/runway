@@ -15,6 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import * as E from '@/lib/engine/core';
+import { withHistory } from '@/lib/game/history';
 import * as RDm from '@/lib/engine/daily-run';
 import { careerMap, homeOf } from '@/lib/engine/career';
 import { AREAS as SK_AREAS } from '@/lib/engine/skills';
@@ -1080,7 +1081,7 @@ function rdEndHTML(back){const R=RD,L=RDm.lakh,dead=R.s.cash<0,v=dead?0:RDm.valu
 /* Your career: the map across companies, where you live, and your playbook album. */
 let CTAB='map';
 function careerHTML(){const F=(ME&&ME.founder)||{},inGame=S&&(S.phase==='garage'||S.phase==='hq');
- const cur=inGame?(E.albumOf()||[]):[],seen=new Set(),cards=[...(F.album||[]),...cur].filter(c=>c&&!seen.has(c.id)&&seen.add(c.id));
+ const cur=inGame?(withFull(()=>E.albumOf())||[]):[],seen=new Set(),cards=[...(F.album||[]),...cur].filter(c=>c&&!seen.has(c.id)&&seen.add(c.id));
  const cm=careerMap({badges:F.badges||[],bestGoal:F.bestGoal||0,best:F.best||null,level:F.level||1,runs:F.runs||0,cards:cards.length,crew:(F.crew||[]).length,earned:F.earned||0,now:inGame?{badges:S.ach||[],goal:S.goal||0}:null});
  const paper=inGame?Math.max(0,(S.val||0)*(S.own||0)/100):0,h=homeOf(F.earned||0,paper);
  const tabs=`<div class="ctabs" role="tablist">${[['map','Career map'],['life','Your life'],['album',`Playbook (${cards.length})`]].map(([k,n])=>`<button class="ctab ${CTAB===k?'on':''}" role="tab" aria-selected="${CTAB===k}" data-act="ctab" data-v="${k}">${n}</button>`).join('')}</div>`;
@@ -1464,7 +1465,7 @@ function costMix(r){if(!r)return '';const parts=[['Salaries',r.sal,'#3d8bff'],['
 const LEDC={op:'Operations',sale:'Orders',collect:'Collected',abroad:'Abroad',fund:'Funding',loan:'Loans',assets:'Asset sales',debt:'Loan repayments',tax:'Tax',build:'Buildings',land:'Land',hire:'Hiring',filing:'Filings',fine:'Fines',legal:'Legal',event:'Events',bonus:'Bonuses',raid:'Raids',intl:'Expansion abroad',venture:'Ventures',acquire:'Acquisitions',buyback:'Buybacks',brand:'Brand',short:'Unpaid bills',wc:'Working capital',ap:'Overdue bills',unrec:'Unrecorded',open:'Opening'};
 const LEDG={all:'All',in:'Money in',out:'Money out',ops:'Operations',funding:'Funding, loans and bills',assets:'Buildings and land',oneoff:'One-offs'};
 function ledMatch(e,f){if(f==='all')return true;if(f==='in')return e.a>0;if(f==='out')return e.a<0;if(f==='ops')return ['op','sale','collect','abroad'].includes(e.c);if(f==='funding')return ['fund','loan','assets','debt','wc','ap','short'].includes(e.c);if(f==='assets')return e.c==='build'||e.c==='land';return !['op','sale','collect','abroad','fund','loan','assets','debt','build','land','open','tax','wc','ap','short'].includes(e.c)}
-function moneyHTML(){const L=S.led;if(!L||!L.e||!L.e.length)return '<p>Your money history starts with the next change to your cash.</p>';
+function moneyHTML(){const L=fullS().led;if(!L||!L.e||!L.e.length)return '<p>Your money history starts with the next change to your cash.</p>';
  const x=L.acc||{rev:0,sal:0,ops:0,un:0},pend=x.rev-x.sal-x.ops+(x.un||0);let ok=true,bad=-1;for(let i=1;i<L.e.length;i++){if(Math.abs(L.e[i-1].b+L.e[i].a-L.e[i].b)>1){ok=false;bad=i;break}}
  const endOk=Math.abs(L.bal+pend-S.cash)<1,sumIn=L.e.filter(e=>e.a>0).reduce((a,e)=>a+e.a,0),sumOut=L.e.filter(e=>e.a<0).reduce((a,e)=>a-e.a,0),first=L.e[0];
  const rows=L.e.filter(e=>ledMatch(e,LEDF)).reverse().slice(0,LEDN);
@@ -1734,7 +1735,7 @@ function launchHTML(full){const L=E.launchInfo();if(!L)return '';
  return `<section class="trail rm">${full?'':'<b>Product roadmap</b>'}<p class="muted">${lab} Whether a launch lands depends on product quality, your engineers, buzz and timing, and goes up when a customer asked for it.</p>
  ${bld?`<h3>Building now</h3>${bld}`:''}${L.list.length?`<h3>${L.free?'What to build next':'Up next, when a slot frees up'}</h3>${next}`:'<p class="muted">You have built everything on the list.</p>'}${done}${flag}</section>`}
 /* Founder Wrapped: the run as a short swipeable story about you, plus a share card. */
-function wrappedHTML(){let w;try{w=E.wrappedInfo()}catch(e){return ''}if(!w)return '';const sl=[];
+function wrappedHTML(){let w;try{w=withFull(()=>E.wrappedInfo())}catch(e){return ''}if(!w)return '';const sl=[];
  sl.push(['You, as a founder',`<b class="wr-big">${esc(w.co)}</b><p>${w.months} month${w.months===1?'':'s'} in ${esc(w.city||'your city')}.${w.end?` ${esc(w.end)}.`:''}</p>`]);
  sl.push(['Your founder type',`<b class="wr-big">${esc(w.type.n)}</b><p>${esc(w.type.d)}</p>`]);
  if(w.habits.length)sl.push(['How you play',w.habits.map(h=>`<p class="wr-h"><b>${esc(h.n)}</b><br>${esc(h.t)}.</p>`).join('')]);
@@ -1745,7 +1746,7 @@ function wrappedHTML(){let w;try{w=E.wrappedInfo()}catch(e){return ''}if(!w)retu
  return `<section class="wrapped" aria-label="Founder Wrapped"><div class="wr-head"><b>Founder Wrapped</b><span class="muted">Swipe through your run</span></div>
  <div class="wr-deck">${sl.map(([h,b],i)=>`<article class="wr-slide wr-c${i%5}"><p class="wr-k">${i+1} of ${sl.length}: ${esc(h)}</p>${b}</article>`).join('')}</div>
  <div class="row wr-nav"><button class="btn alt sm" data-act="wrprev" aria-label="Previous slide">‹</button><button class="btn alt sm" data-act="wrnext" aria-label="Next slide">›</button><button class="btn" data-act="wrshare">Share my Wrapped</button></div></section>`}
-async function wrappedCard(){try{const w=E.wrappedInfo();if(!w)return;const W=1080,Hh=1350,cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const g=cv.getContext('2d');
+async function wrappedCard(){try{const w=withFull(()=>E.wrappedInfo());if(!w)return;const W=1080,Hh=1350,cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const g=cv.getContext('2d');
  const gr=g.createLinearGradient(0,0,W,Hh);gr.addColorStop(0,'#2a1b5e');gr.addColorStop(.55,'#7a2f6b');gr.addColorStop(1,'#e0663b');g.fillStyle=gr;g.fillRect(0,0,W,Hh);
  const T=(t,x,y,f,c='#fff')=>{g.fillStyle=c;g.font=f;g.fillText(t,x,y)},wrap=(t,x,y,mw,f,lh,c)=>{g.font=f;g.fillStyle=c||'#fff';let line='',yy=y;for(const wd of String(t).split(' ')){const tt=line?line+' '+wd:wd;if(g.measureText(tt).width>mw&&line){g.fillText(line,x,yy);line=wd;yy+=lh}else line=tt}if(line)g.fillText(line,x,yy);return yy+lh};
  T('RUNWAY · FOUNDER WRAPPED',70,110,"bold 34px system-ui,sans-serif",'rgba(255,255,255,.8)');
@@ -1762,19 +1763,19 @@ async function wrappedCard(){try{const w=E.wrappedInfo();if(!w)return;const W=10
  showShare(blob,f,'Your Founder Wrapped','My Founder Wrapped on Runway',`I'm "${w.type.n}" on Runway${w.accuracy!=null?`, ${w.accuracy}% decision accuracy`:''}. What kind of founder are you? ${inv}`)}catch(e){toast('Could not make the card')}}
 /* Company review: key decisions marked like moves in a chess review, with the better option when there was one. */
 const RVM={brilliant:['!!','Brilliant'],great:['!','Great'],good:['','Good'],inaccuracy:['?!','Inaccuracy'],mistake:['?','Mistake'],blunder:['??','Blunder']};
-function reviewHTML(end){const r=E.reviewInfo();if(!r)return '';const c=r.counts;
+function reviewHTML(end){const r=withFull(()=>E.reviewInfo());if(!r)return '';const c=r.counts;
  const chip=k=>c[k]?`<span class="rvm m-${k}">${RVM[k][0]?RVM[k][0]+' ':''}${c[k]} ${RVM[k][1].toLowerCase()}${c[k]===1||k==='good'?'':'s'}</span>`:'';
  return `<section class="trail review"><b>Company review${end?'':': so far'} <span class="rvacc">${r.accuracy}% accuracy</span></b><p class="muted">${esc(r.verdict)}</p>
  <p class="rvchips">${['brilliant','great','mistake','blunder'].map(chip).join('')}</p>
  ${r.key.length?`<ol class="rvlist">${r.key.map(k=>`<li class="m-${k.mark}"><span class="rvm m-${k.mark}">${RVM[k.mark][0]} ${RVM[k.mark][1]}</span> <span class="muted">Month ${k.mi+1}</span><p><b>${esc(k.t)}</b></p><p class="why">${esc(k.why)}</p></li>`).join('')}</ol>`:''}
  <p class="muted small">${esc(r.note)}</p></section>`}
 /* The founder's report card: grades by area, what you did, what experienced founders do, and real first steps. */
-function reportHTML(end){const r=E.reportInfo();if(!r)return '';
+function reportHTML(end){const r=withFull(()=>E.reportInfo());if(!r)return '';
  return `<section class="trail report"><b>Founder's report card${end?'':': so far'} <span class="rgrade g${r.overall}">${r.overall}</span></b><p class="muted">How your decisions compare with what experienced founders usually do. ${esc(r.focus)}</p>
  ${r.areas.map(a=>`<div class="rc"><p><span class="rgrade g${a.g}">${a.g}</span> <b>${esc(a.n)}</b></p><p>${esc(a.did)}</p><p class="why">What experienced founders do: ${esc(a.pro)}</p></div>`).join('')}
  ${end&&r.steps.length?`<p><b>If you start a company for real</b></p><p class="muted">These are the real first steps where you are, the same ones you went through in the game.</p><ol>${r.steps.map(x=>`<li><b>${esc(x.n)}</b>${x.real?`: ${esc(x.real)}`:''}</li>`).join('')}</ol>${r.firstHires.length?`<p class="muted">First hires that usually matter most in this kind of business: ${esc(r.firstHires.join(', '))}.</p>`:''}`:''}</section>`}
 /* What happened: cash month by month with every decision the founder made on it, and the turning points. */
-function trailHTML(full){const ti=E.trailInfo();if(!ti||ti.series.length<2)return full?'<p class="muted">Play a few months and your story shows up here: cash over time, with every decision you made on it.</p>':'';
+function trailHTML(full){const ti=withFull(()=>E.trailInfo());if(!ti||ti.series.length<2)return full?'<p class="muted">Play a few months and your story shows up here: cash over time, with every decision you made on it.</p>':'';
  const W=600,H=170,P=8,sr=ti.series,mi0=sr[0].mi,mi1=Math.max(sr[sr.length-1].mi,mi0+1),vals=sr.map(x=>x.cash),lo=Math.min(0,...vals),hi=Math.max(1,...vals);
  const X=m=>P+(m-mi0)/(mi1-mi0)*(W-2*P),Y=v=>H-P-(v-lo)/(hi-lo||1)*(H-2*P);
  const cashAt=m=>{let c=sr[0].cash;for(const x of sr){if(x.mi<=m)c=x.cash;else break}return c};
@@ -2034,6 +2035,13 @@ function renderModal(){setTimeout(()=>{try{document.body.classList.toggle('sheet
 
 /* ---------- talking to the server ---------- */
 function setState(x){S=x;E.bindView(S)}
+/* Long histories (cash movements, decisions, review marks, playbook) arrive as a recent tail
+   (lib/game/history.ts). The screens that show them load the full lists once and add each answer's newer tail. */
+let HIST=null,HISTAT=0,HISTBUSY=false;
+async function loadHist(){HISTBUSY=true;HISTAT=Date.now();try{const j=await api('/api/game/history');if(j&&j.history&&S){HIST={...j.history,co:S.co};if(LM)renderModal();else render()}}catch(e){}finally{HISTBUSY=false}}
+function fullS(){if(!S||!S.cut)return S;const F=HIST&&HIST.co===S.co?withHistory(S,HIST):null;if(F)return F;/* too old to join (or not loaded yet): load again, at most every 5 s. Only server answers are ever stored in HIST, never the browser's own guesses */if(!HISTBUSY&&Date.now()-HISTAT>5000)loadHist();return S}
+/* run an engine view (review, trail, report, wrapped, playbook) on the full histories */
+function withFull(fn){const F=fullS();if(F===S)return fn();E.bindView(F);try{return fn()}finally{E.bindView(S)}}
 
 /* ---------- faces, cameos and celebrations ---------- */
 const hsh=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};

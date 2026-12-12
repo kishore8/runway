@@ -1,12 +1,15 @@
 // UI harness: the real game UI and engine in a page, with the server faked in the browser (like /dev/world).
 import * as E from '../../lib/engine/core.ts';
 import { mountGame } from '../../lib/client/game-ui.ts';
+import { trimForClient, historyOf } from '../../lib/game/history.ts';
 let SV: any = null;
 const T = () => Date.now();
 const json = (o: any, st = 200) => new Response(JSON.stringify({ ...o, now: T() }), { status: st, headers: { 'content-type': 'application/json' } });
 // like resolveAi on the server with no AI: every need_ai gets the built-in card
 const ai = (r: any) => { let s = r.state; for (const e of r.events.filter((x: any) => x.t === 'need_ai')) s = (E as any).applyAiCard(s, null, e.kind, T()).state; SV = s; return { ...r, state: s }; };
-const strip0 = (r: any) => ({ state: E.publicState(r.state), events: r.events.filter((e: any) => !['need_ai', 'news', 'pts'].includes(e.t)) });
+// like forClient on the server: long histories as a recent tail (?full=1 sends them whole, to compare)
+const FULL = new URLSearchParams(location.search).get('full');
+const strip0 = (r: any) => ({ state: FULL ? E.publicState(r.state) : trimForClient(E.publicState(r.state)), events: r.events.filter((e: any) => !['need_ai', 'news', 'pts'].includes(e.t)) });
 const strip = (r: any) => strip0(ai(r));
 const real = window.fetch.bind(window);
 const BYSLOT: Record<string, any> = {};
@@ -22,6 +25,7 @@ window.fetch = (async (url: any, o: any = {}) => {
   if (u === '/api/game' && b && slot === 'team') { const r = E.newGame({ ...b, seed: 4242, now: T(), lvl: 3, pace: 1 }); SV = r.state; return json({ ...strip(r), aiAvailable: false, team: { code: 'K7M2QX', role: 'ceo' } }); }
   if (u === '/api/game' && !b) { if (!SV) return json({ state: null, aiAvailable: false }); const r = E.advance(SV, T()); SV = r.state; return json({ ...strip(r), aiAvailable: false }); }
   if (u === '/api/game') { const r = E.newGame({ ...b, seed: 4242, now: T(), lvl: 3, pace: 1 }); SV = r.state; return json({ ...strip(r), aiAvailable: false }); }
+  if (u === '/api/game/history') { (window as any).__histCalls = ((window as any).__histCalls || 0) + 1; return SV ? json({ history: historyOf(SV) }) : json({ error: 'no active company' }, 404); }
   if (u === '/api/game/action') { // like the real route: a batch applies in order, the last error is reported
     let ev: any[] = [], err: any; for (const a of b.batch || [b]) { const r = E.act(SV, a, T()); SV = r.state; ev = ev.concat(r.events); if (r.error) err = r.error; }
     return json({ ...strip({ state: SV, events: ev }), error: err }); }

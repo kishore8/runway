@@ -2,6 +2,7 @@
 // how long milestones take, and any run that stops making progress (a soft-lock).
 // Run: node --experimental-strip-types tests/sim.ts [games]
 import * as E from '../lib/engine/core.ts';
+import { trimForClient } from '../lib/game/history.ts';
 
 type Style = 'diligent' | 'lazy' | 'risky';
 const N = Number(process.argv[2] || 60);
@@ -33,7 +34,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     if (opts.client && QOK.has(a.type)) {
       // what the browser does: guess first, and only send if the guess changed something
       let p: any = null;
-      try { p = (E as any).predictAct((E as any).publicState(state), a, now); } catch (e: any) { report('guess crashed', `${a.type}: ${e.message}`); }
+      try { p = (E as any).predictAct(trimForClient((E as any).publicState(state)), a, now); /* what the browser holds: histories cut to their tail */ } catch (e: any) { report('guess crashed', `${a.type}: ${e.message}`); }
       const srv = E.act(state, a, now);
       const serverChanged = sigOf(srv.state) !== sigOf(E.advance(state, now, 'live').state) || (a.type === 'dismiss' && (srv.state.pending?.k !== state.pending?.k));
       if (p && !p.error && !p.changed && serverChanged && a.type !== 'collectAll' && a.type !== 'collect') report('click dropped', `${a.type} on ${state.phase} ${state.pending ? 'with ' + state.pending.k : ''}: the browser would not send it, but the server would change the game`);

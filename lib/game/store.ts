@@ -3,6 +3,7 @@ import { after } from 'next/server';
 import { adminClient } from '@/lib/supabase/server';
 import '@/lib/engine/content'; // story arcs: server only
 import { needsSave } from '@/lib/game/save-policy';
+import { trimForClient } from '@/lib/game/history';
 import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue, type GameState, type GameEvent } from '@/lib/engine/core';
 import { generateEvent, spendAi } from '@/lib/ai/gm';
 import { withContext, publishNews, istDay } from '@/lib/game/liveops';
@@ -229,7 +230,8 @@ export function forClient(state: GameState) {
     (pub as any).epilogue = epilogue();
     (pub as any).finalArr = arr();
   }
-  return pub;
+  // long histories travel as a recent tail; the screens that show them load the rest (lib/game/history.ts)
+  return trimForClient(pub);
 }
 
 /** Brain training data (migration 022): what the brain saw each month and how the game ended.
