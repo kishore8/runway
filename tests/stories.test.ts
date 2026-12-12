@@ -57,3 +57,13 @@ test('without a co-founder, Priya never talks about "we" or the standups', async
   const co = { ...solo, flags: { priya: 'cofounder' } };
   assert.ok(MOMENTS.find((m: any) => m.id === 'firstprofit').lines(co)[0][1].includes('We made money'));
 });
+
+test('the intern-poaching card needs someone on the team to poach', async () => {
+  const { G_MORE } = await import('../lib/engine/scenarios.ts');
+  const c = (G_MORE as any[]).find((x) => x.id === 'x_poach');
+  assert.equal(c.when({ team: 0 }), false, 'a founder with no hires has no intern');
+  assert.equal(c.when({}), false);
+  assert.equal(c.when({ team: 1 }), true);
+  const notice = (G_MORE as any[]).find((x) => x.id === 'x_notice');
+  assert.ok(!/alone/.test(JSON.stringify(notice)), 'the founder may have a co-founder');
+});
