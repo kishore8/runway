@@ -91,6 +91,7 @@ export const NG: Pack = {
     e_angel: { y: 2022, m: 0, title: 'The Startup Act is signed', text: 'In October 2022 Nigeria signs the Startup Act, giving labelled startups tax breaks and easier access to support.', c: [{ l: 'Apply for the startup label', fx: { hype: 8, morale: 4 }, t: 'Investors like a company that is on the government\'s radar.' }, { l: 'Stay focused on customers', fx: { morale: 5 }, t: 'You keep building. The label can wait.' }] },
   },
   words: [
+    ['the central bank raises', 'the Central Bank of Nigeria raises'],
     ['consumer court', 'a consumer protection tribunal'], ['Consumer court', 'Consumer tribunal'],
     ['your GSTR-1 and GSTR-3B', 'your sales tax returns'], ['GSTR-1 and GSTR-3B', 'tax returns'], ['Indian rules require', 'The rules require'], ['CERT-In', 'the data regulator'], ['DPDP Act', 'data protection law'], ['\\(POSH and HR\\)', '(HR)'], ["contract workers' PF", "contract workers' pension"], ['10-minute delivery', 'rapid delivery'], ['ten-minute delivery', 'rapid delivery'], ['\\ban FD\\b', 'a fixed deposit'], ['\\bFD\\b', 'fixed deposit'], ['Startup India', 'Nigerian startup'], ['NSE and BSE', 'the Nigerian Exchange'], ['\\bNSE\\b', 'NGX'], ['\\bBSE\\b', 'NGX'],
     ['GST 2\\.0', 'a VAT change'], ['GSTIN', 'VAT number'], ['\\bGST\\b', 'VAT'], ['Diwali', 'Detty December'], ['Aadhaar', 'NIN'], ['\\bPAN\\b', 'TIN'],
