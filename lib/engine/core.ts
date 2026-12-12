@@ -476,7 +476,9 @@ const bizKPI=()=>{try{const P=PROD(),r=lastM(),rev=r?r.rev:mrr(),pr=r&&r.price?r
 const noticeSecs=()=>30*PACE();
 const bizInfo=()=>({arch:ARCH(),label:SK().label,first:SK().first});
 const rn=r=>(SK().r[r]&&SK().r[r].n)||ROLES[r].n;
-const aRn=r=>(/^[aeiou]/i.test(rn(r))?'an ':'a ')+rn(r).toLowerCase();
+/* job titles in running text: lower case, except acronyms (CFO, HR, CTO); 'an' before a vowel sound, including spoken letters (an HR manager, a CFO) */
+const lcN=n=>String(n).split(' ').map(w=>/^[A-Z]{2,}s?$/.test(w)?w:w.toLowerCase()).join(' ');
+const aRn=r=>{const n=lcN(rn(r));return (/^[aeiou]/i.test(n)||/^[FHLMNRSX][A-Z]/.test(n)?'an ':'a ')+n};
 const cityOf=i=>S.cities[Math.floor(i/PLOT)];
 const plotRC=i=>{const l=i%PLOT;return[Math.floor(l/GW),l%GW]};
 const ringOf=i=>{const[r,c]=plotRC(i);return Math.max(Math.abs(r-CEN),Math.abs(c-CEN))-.5};
@@ -536,7 +538,11 @@ const placeOf=c=>((S.place=S.place||{})[c]=S.place[c]||{});
 const placedIn=c=>{const p=(S.place||{})[c]||{};let n=0;for(const r in p)n+=p[r]||0;return n};
 const placedR=r=>{let n=0;for(const c in S.place||{})n+=(S.place[c][r]||0);return n};
 const pendIn=c=>(S.pend||[]).filter(p=>p.c===c).length;
-function placeFix(){if(!S.place)return;for(const c in S.place)if(!S.cities.includes(c)||c===homeCity())delete S.place[c];for(const r of CITYR){let over=placedR(r)-st(r);for(const c of Object.keys(S.place).reverse()){if(over<=0)break;const p=S.place[c];const k=Math.min(over,p[r]||0);if(k){p[r]-=k;over-=k}}}
+function placeFix(){
+ /* HQ over its desks (people hired before city offices seated their own teams): city roles move to a city with room */
+ if(S.cities&&S.cities.length>1){const home=homeCity(),hd=deskMap()[home].desks;let over=heads()-Object.keys(S.place||{}).reduce((a,c)=>a+placedIn(c),0)-hd;
+  for(const r of CITYR){if(over<=0)break;let atHQ=st(r)-placedR(r);for(const c of S.cities){if(c===home||over<=0||atHQ<=0)continue;let room=cityDesks(c)-placedIn(c)-pendIn(c);while(room>0&&atHQ>0&&over>0){const pl=placeOf(c);pl[r]=(pl[r]||0)+1;room--;atHQ--;over--}}}}
+ if(!S.place)return;for(const c in S.place)if(!S.cities.includes(c)||c===homeCity())delete S.place[c];for(const r of CITYR){let over=placedR(r)-st(r);for(const c of Object.keys(S.place).reverse()){if(over<=0)break;const p=S.place[c];const k=Math.min(over,p[r]||0);if(k){p[r]-=k;over-=k}}}
  for(const c in S.leads||{})if(!S.cities.includes(c)||!(S.ppl||[]).some(x=>x.id===S.leads[c]))delete S.leads[c]}
 function deskMap(){const m={},cs=S.cities&&S.cities.length?S.cities:[S.city];for(const c of cs)m[c]={c,desks:0};const home=cs[0];
  let work=0;for(const b of S.b||[]){if(b.t!=='hq'&&WROLE()[b.t]&&b.lvl>0&&cityOf(b.i)!=null)work++}

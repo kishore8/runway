@@ -48,3 +48,14 @@ test('when HQ is full, a plain hire for a city role goes to a city with a free d
   const r = E.act(s, { type: 'hire', r: 'rep' } as any, T0); assert.ok(!r.error, r.error);
   assert.equal(r.state.pend.at(-1).c, 'Mumbai');
 });
+
+test('an HQ with more people than desks moves city roles to a city with room, and an engineer cannot join a full HQ', () => {
+  let s: any = twoCities(); E.bindView(s);
+  const hd = (E as any).seatInfo(s).cities.find((x: any) => x.city === 'Pune').desks;
+  s.staff = { ...s.staff, rep: 3, eng: hd - 1 }; s.place = {}; E.bindView(s);   // HQ two over its desks
+  s = E.advance(s, T0 + 1000).state;
+  assert.equal(s.place.Mumbai.rep, 2, 'two sales reps moved to Mumbai');
+  const t: any = (E as any).cityTeams(s); const pune = t.find((x: any) => x.city === 'Pune');
+  assert.ok(pune.used <= pune.desks, `${pune.used} of ${pune.desks}`);
+  const r = E.act(s, { type: 'hire', r: 'eng' } as any, T0 + 2000); assert.equal((r.state || s).pend.filter((p: any) => p.r === 'eng').length, 0, 'no engineer joins a full HQ');
+});
