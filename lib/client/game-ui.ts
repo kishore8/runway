@@ -54,7 +54,7 @@ const toast=m=>{const t=$('#toast');if(!t)return;if(m===lastToast&&Date.now()-la
 const now=()=>Date.now()+skew;
 
 /* ---------- 3D world (three.js) ---------- */
-const SP=2.6,OFS=(GW-10)/2*SP,VIEWD=24+OFS*1.15,VIEWP=1.08/* the campus is seen from about 62° up, so plots and buildings are easy to read */,tilePos=i=>{const l=((i%PLOT)+PLOT)%PLOT;return[(l%GW-CEN)*SP,(Math.floor(l/GW)-CEN)*SP]};
+const SP=2.6,OFS=(GW-10)/2*SP,VIEWD=(24+OFS*1.15)*1.3,VIEWP=1.15/* the campus is seen from higher up (about 66°) and further out, so the whole campus fits and buildings are easy to read */,tilePos=i=>{const l=((i%PLOT)+PLOT)%PLOT;return[(l%GW-CEN)*SP,(Math.floor(l/GW)-CEN)*SP]};
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LOWQ=matchMedia('(max-width: 700px)').matches;
 const XG=Array.from({length:GW+1},(_,k)=>(k-GW/2)*SP),ZG=XG;
@@ -634,7 +634,7 @@ function onPick(d){if(!d)return;snd('click');
  if(d.collect!==undefined){const bb=W.bub[d.collect];flyCoins(bb&&bb.m.userData.coin?7:5,bb&&bb.m.userData.coin?'🪙':'👥');if(bb){const[x,z]=tilePos(d.collect);sparkle(x,bb.m.userData.y,z)}return collect(d.collect)}
  if(d.sur){send({type:'surprise'});return}
  if(d.land){const L=LANDS[d.land];if(L)focus(L.x*.4,L.z*.4);return landAct(d.land)}
- if(d.i!==undefined){const[x,z]=tilePos(d.i);focus(x*.75,z*.75);if(W.on&&W.goalDist>VIEWD*.9)W.goalDist=VIEWD*.8;if(S.phase==='hq'){if(blockKind(d.i)){toast(blockKind(d.i)==='w'?'Water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return}if(!plotOpen(d.i)&&!S.b.some(b=>b.i===d.i)){LM={k:'land',c:cityOf(d.i),p:parcelOf(d.i)};return renderModal()}return A.tile(String(d.i))}
+ if(d.i!==undefined){const[x,z]=tilePos(d.i);focus(x*.75,z*.75);if(S.phase==='hq'){if(blockKind(d.i)){toast(blockKind(d.i)==='w'?'Water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return}if(!plotOpen(d.i)&&!S.b.some(b=>b.i===d.i)){LM={k:'land',c:cityOf(d.i),p:parcelOf(d.i)};return renderModal()}return A.tile(String(d.i))}
   toast(S.phase==='intro'?'Pick what you will build below, then start your company.':S.phase==='over'?'Start a new game to build again.':'Campus plots unlock at ₹1 crore ARR. For now you work from home.')}}
 function sparkle(x,y,z){if(!W.on||RM)return;const T=THREE,ps=[],m=new T.MeshBasicMaterial({color:0xffe27a});for(let i=0;i<16;i++){const p=meshAt(new T.OctahedronGeometry(.07,0),m,x,y,z,false);p.userData.v=[(Math.random()-.5)*4,Math.random()*4,(Math.random()-.5)*4];W.sc.add(p);ps.push(p)}
  let life=.8;W.fx.push(dt=>{life-=dt;ps.forEach(p=>{const v=p.userData.v;v[1]-=9*dt;p.position.x+=v[0]*dt;p.position.y+=v[1]*dt;p.position.z+=v[2]*dt;p.rotation.y+=dt*8});if(life<=0){ps.forEach(p=>drop(W.sc,p));return false}return true})}
