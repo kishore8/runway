@@ -946,7 +946,7 @@ function habitsHTML(){let h;try{h=E.habitsInfo()}catch(e){return ''}if(!h||!h.le
   <div class="reads-grid">${radar}<div class="reads-list">${shaping.length?`<p class="muted small">Shaping your game right now</p>${shaping.map(card).join('')}`:''}</div></div>
   ${flat.length?`<p class="muted small reads-flat">Still forming: ${flat.map(x=>`<span class="chip-s">${esc(x.n)}</span>`).join(' ')}</p>`:''}
   <p class="muted small">Learned from what you actually do in the game, the calls and the work while you wait. Recent moves count more, so you can change how the game sees you.</p>${tapsHTML()}</section>`}
-function tapsHTML(){const t=S&&S.taps;if(!t)return '';const n=t.reduce((a,b)=>a+b,0);if(n<20)return '';const L=['Money','Inbox','Team','Buildings','Market and rivals','Learning','Advice','Everything else'];
+function tapsHTML(){const t=S&&S.tapsV===2&&S.taps;if(!t)return '';const n=t.reduce((a,b)=>a+b,0);if(n<20)return '';const L=['Money','Inbox','Team and people','Buildings','Market and rivals','Learning','Advice and desk','Stories and next month'];
  const rows=t.map((v,i)=>({n:L[i],p:Math.round(v/n*100)})).filter(x=>x.p>0).sort((a,b)=>b.p-a.p);
  return `<div class="taps"><b>Where your attention goes</b><p class="muted small">From your last ${fmt(n)} taps. What you never look at, the game notices too.</p>${rows.map(x=>`<div class="tap-r"><span>${esc(x.n)}</span><span class="tap-b"><i style="width:${x.p}%"></i></span><span>${x.p}%</span></div>`).join('')}</div>`}
 function waitHTML(m){const c=caseOn()?E.caseInfo(S,now()):null;
@@ -1723,7 +1723,7 @@ function advHireHTML(a,i){const r=a.act&&a.act.type==='hire'?a.act.r:null,p=r?E.
  return `<p class="adv-plan">You can afford <b>${p.n} ${esc(nm)}${p.n>1?'s':''}</b>: after ${p.n>1?'them':'the hire'} you would still have ${p.rwAfter>=99?'a profitable company':`about <b>${p.rwAfter} months</b> of cash`}. Each costs ${money(p.fee)} to hire and ${money(p.sal)} a month.</p><div class="row"><button class="btn sm" data-act="advHire" data-v="${r}|1">Hire 1</button>${p.n>1?`<button class="btn sm alt" data-act="advHire" data-v="${r}|${p.n}">Hire ${p.n}</button>`:''}</div>`}
 /* Key customers and what to build next: both come from the business type and how the company is doing. */
 function accountsHTML(){const A=E.accountsInfo();if(!A||!A.length)return '';
- return `<section class="trail"><b>Key customers</b><p class="muted">The accounts that matter most. Satisfaction follows what you deliver: product, support, operations and price.</p><ul>${A.map(a=>`<li><b>${esc(a.n)}</b> · ${esc(money(a.rev))}/month · <span class="${a.sat<40?'bad':a.sat>75?'good':''}">satisfaction ${a.sat}</span>${a.why?`<br><span class="muted">${esc(a.sat<45?'Unhappy because ':'Happy because ')}${esc(a.why)}</span>`:''}</li>`).join('')}</ul></section>`}
+ return `<section class="trail"><b>Key customers</b><p class="muted">The accounts that matter most. Satisfaction follows what you deliver: product, support, operations and price.</p><ul>${A.map(a=>`<li><b>${esc(a.n)}</b> · ${esc(money(a.rev))}/month · <span class="${a.sat<40?'bad':a.sat>75?'good':''}">satisfaction ${a.sat}</span>${a.why&&a.sat<70?`<br><span class="muted">${esc(a.sat<45?'Unhappy because ':'Not fully happy: ')}${esc(a.why)}</span>`:''}</li>`).join('')}</ul></section>`}
 /* The product roadmap: what your engineers are building, what each next product would change, and what shipped. */
 function launchHTML(full){const L=E.launchInfo();if(!L)return '';
  const what=x=>[x.up?`+${x.up}% customers`:'',x.vpu>0?`each customer worth +${x.vpu}%`:x.vpu<0?`each customer worth ${x.vpu}%`:''].filter(Boolean).join(', ')||'Keeps customers happy';
@@ -2105,9 +2105,11 @@ async function api(path,body){
    the real engine and its answer replaces the guess, so nothing can be faked from the browser.
    Anything with chance, money from outside, other players or a story choice is sent immediately. */
 /* Every tap is counted by kind and sent with the next request, so the brain sees what you look at and what you skip. */
-const TAPK=[/^(fin|cfo|ledger|fn|fintab|cash|pnl|tax|loan|bank)/i,/^(inbox|msg|reply)/i,/^(team|hire|fire|ppl|crew|people|cityLead|pplUse|seat)/i,/^(build|upgrade|tile|bld|collect|land|builder)/i,/^(compete|attack|city|expand|buyRival|rival|pvp|duel|lg_|empire|group|g_)/i,/^(playbook|gloss|roadmap|launch|case|career|learn|album|skill)/i,/^(adv|deptFix|needGo|depts|coach)/i];
+const TAPK=[/^(fin|cfo|ledger|fn|fintab|cash|pnl|tax|loan|bank|raise|pitch|pAns|term|cap)/i,/^(inbox|msg|reply)/i,/^(team|hire|fire|ppl|crew|people|cityLead|pplUse|seat|depts)/i,/^(build|upgrade|tile|bld|collect|land|builder)/i,/^(compete|attack|city|expand|buyRival|rival|pvp|duel|lg_|empire|group|g_|goCity|india)/i,/^(playbook|gloss|roadmap|launch|case|career|learn|album|skill|guide|tourGo)/i,/^(adv|deptFix|needGo|coach|desk|ask)/i,/^(ev|choose|scene|sc|pick|next|dismiss|skAns|rdPick)$/i];
+/* moving around the screen is not attention to anything: these taps are not counted */
+const TAPNAV=/^(close|back|more|hudAll|sideTog|noteOpen|mute|xclose|tab|ctab|navTo|done|ok|cont)$/i;
 let TAPS=[0,0,0,0,0,0,0,0],tapT=0;
-function tapNote(act){if(!S||!(S.phase==='hq'||S.phase==='garage'))return;let k=TAPK.findIndex(r=>r.test(act));if(k<0)k=7;TAPS[k]++;const n=TAPS.reduce((a,b)=>a+b,0);clearTimeout(tapT);if(n>=25)tapFlush();else tapT=setTimeout(tapFlush,60000)}
+function tapNote(act){if(!S||!(S.phase==='hq'||S.phase==='garage'))return;if(TAPNAV.test(act))return;const k=TAPK.findIndex(r=>r.test(act));if(k<0)return;TAPS[k]++;const n=TAPS.reduce((a,b)=>a+b,0);clearTimeout(tapT);if(n>=25)tapFlush();else tapT=setTimeout(tapFlush,60000)}
 function tapFlush(){const n=TAPS.reduce((a,b)=>a+b,0);if(!n)return;const tc=TAPS.map(x=>Math.min(999,x));TAPS=[0,0,0,0,0,0,0,0];send({type:'taps',tc})}
 const QOK=new Set(['taps','collect','collectAll','build','upgrade','hire','fire','levers','dismiss','file','land','builder','speed']);
 let Q=[],qT=0,flushing=null;

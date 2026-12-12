@@ -59,3 +59,13 @@ test('an HQ with more people than desks moves city roles to a city with room, an
   assert.ok(pune.used <= pune.desks, `${pune.used} of ${pune.desks}`);
   const r = E.act(s, { type: 'hire', r: 'eng' } as any, T0 + 2000); assert.equal((r.state || s).pend.filter((p: any) => p.r === 'eng').length, 0, 'no engineer joins a full HQ');
 });
+
+test('a story that hires a finance lead does not seat them in a full HQ', () => {
+  let s: any = twoCities(); E.bindView(s);
+  const hd = (E as any).seatInfo(s).cities.find((x: any) => x.city === 'Pune').desks;
+  s.staff = { ...s.staff, eng: hd - (E.heads() - (s.staff.eng || 0)) }; E.bindView(s);
+  s.inbox = [{ id: 'b1', from: 'Board', title: 'wants a finance lead', text: 't', mi: s.mi || 0, exp: 99, c: [{ l: 'Hire a finance lead', hire: 'fin', fx: {}, t: 'ok' }] }];
+  const before = s.pend.length; const r = E.act(s, { type: 'msg', id: 'b1', i: 0 } as any, T0);
+  const after = (r.state || s); E.bindView(after); E.advance(after, T0 + 1);
+  assert.equal(after.pend.filter((p: any) => p.r === 'fin' && !p.c).length, 0, 'no finance lead squeezed into HQ');
+});
