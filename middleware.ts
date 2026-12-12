@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
 // Refreshes the Supabase session cookie and protects /play. Skipped for these public paths (no user needed):
-const PUBLIC = new Set(['/', '/about', '/contact', '/pricing', '/privacy', '/refunds', '/terms', '/leaderboard', '/ads.txt', '/robots.txt', '/sitemap.xml', '/api/news', '/api/leaderboard', '/api/payments/webhook']);
+const PUBLIC = new Set(['/', '/about', '/contact', '/pricing', '/privacy', '/refunds', '/terms', '/leaderboard', '/ads.txt', '/robots.txt', '/sitemap.xml', '/api/news', '/api/league/city', '/api/leaderboard', '/api/payments/webhook']);
 export async function middleware(req: NextRequest) {
   // Send visitors of the old production address (runway-one-mu.vercel.app) to the real domain.
   // Only in production, and only for *.vercel.app hosts, so preview deployments keep working.
