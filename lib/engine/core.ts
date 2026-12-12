@@ -7,8 +7,7 @@
  * Randomness comes from a seeded generator stored in the state, and the seed never leaves the server.
  * Typing is loose here on purpose (ported from the prototype); the exported API is typed below.
  */
-import { G_MORE, H_MORE } from './scenarios.ts';
-import { CRISES } from './crises.ts';
+import { G_MORE } from './scenarios.ts';
 import { pressStep } from './press.ts';
 import { reportCard } from './report.ts';
 import { reviewGame, judgeDecision } from './review.ts';
@@ -286,7 +285,7 @@ const B={
  acad:{n:'Training Academy',base:260000,col:['#e8a23a','#b97a16'],g:'EDU',d:'Hiring costs about 4% less for each level.'},
  gym:{n:'Wellness Hub',base:240000,col:['#5fcf8a','#32a05d'],g:'FIT',d:'Restores team morale faster than a Chai Corner.'},
  studio:{n:'Brand Studio',base:320000,col:['#f0629a','#c23672'],g:'BRAND',need:2,d:'Hype fades slower and slowly builds. Needs HQ level 2.'}};
-G.push(...G_MORE);H.push(...H_MORE);H.push(...CRISES);
+G.push(...G_MORE);/* the HQ events in events.ts and crises.ts join H on the server only (content.ts, registerEvents) */
 const RIVALS=['Fatafat','Jaldi','Tezz','BharatKart','Rupeeo','Kwiky','Saathi','Chaloo','Zingo','Apnaa','Turant','Dhoom'];
 const ACQ=['Kaveri Group','Sahyadri Ventures','Indus Conglomerate','Ganga Holdings'];
 const GOALS=[{n:'Seed round',at:833334,mult:15},{n:'Series A',at:4166667,mult:20},{n:'Series B',at:12500000,mult:25},{n:'Series C',at:33333334,mult:30},{n:'IPO on NSE and BSE',at:416666667,mult:45,ipo:true,hq:5}];
@@ -2059,6 +2058,8 @@ const GX={S:()=>S,fl:k=>fl(k),ago:k=>ago(k),mom:()=>mom(),runwayM:()=>runwayM(),
 /* Story arcs and their epilogue lines live in separate files that only the server loads (content.ts
    registers them), so the browser doesn't download the whole story. */
 let STORY=[],STORY_EPI=[];
+/** Server-side content (content.ts): HQ events the browser never draws. Added once, after the built-in ones. */
+export function registerEvents(list){if(H.__more)return;H.__more=1;H.push(...list)}
 export function registerContent(make){const r=make(GX);STORY=r.arcs||[];STORY_EPI=r.epilogues||[]}
 const ago=k=>(S.mi||0)-((S.flags&&S.flags[k+'At'])??-999);
 const TWA=twistArcs(GX);
