@@ -925,7 +925,7 @@ async function caseShare(){const c=E.caseInfo(S,now());if(!c.done)return;const s
 function worldRowHTML(){let w;try{w=E.worldInfo(now())}catch(e){return ''}if(!w||(!w.pick&&!w.mid))return '';const d=Math.max(1,Math.ceil((w.ends-now())/864e5));
  return `<div class="cmp-row world-row"><div><b>🌍 This week: ${esc(w.n)}</b><br><span class="muted">${w.pick?`You chose: ${esc(w.pick)}. `:'Every founder on Runway faces this one. '}A new one in ${d} day${d>1?'s':''}.</span></div>${w.mid?`<button class="btn sm" data-act="inbox">Decide</button>`:''}</div>`}
 /* How the game reads you: habits learned from what you do, and what each one is making likelier. */
-function habitsHTML(){let h;try{h=E.habitsInfo()}catch(e){return ''}if(!h||!h.length)return `<section class="brainr reads"><b>How the game reads you</b><p class="muted small">Play a few months and the game starts learning your habits: how you treat cash, people, risk and promises. They will shape what happens to you.</p></section>`;
+function habitsHTML(){let h;try{h=E.habitsInfo()}catch(e){return ''}if(!h||!h.length)return `<section class="brainr reads"><b>How the game reads you</b><p class="muted small">Play a few months and the game starts learning your habits: how you treat cash, people, risk and promises. They will shape what happens to you.</p>${tapsHTML()}</section>`;
  const EVN={money:'money trouble',rival:'rival attacks',people:'resignations',support:'customer complaints',media:'press attention'};
  const good=h.filter(x=>x.tone==='good'),bad=h.filter(x=>x.tone==='bad'),mixed=h.filter(x=>x.tone==='mixed'),flat=h.filter(x=>!x.tone);
  const lc=t=>t.charAt(0).toLowerCase()+t.slice(1),join=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
