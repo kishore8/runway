@@ -282,6 +282,7 @@ export async function withContext(userId: string, state: GameState, now: number)
 }
 
 export async function cityLeague(city: string) {
-  const { data } = await db().rpc('city_league', { p_city: city, p_limit: 20 });
+  const { data, error } = await db().rpc('city_league', { p_city: city, p_limit: 20 });
+  if (error) return null;
   return (data || []) as { display_name: string; company: string; sector: string; peak_arr: number; cities: number }[];
 }
