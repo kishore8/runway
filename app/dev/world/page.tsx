@@ -15,6 +15,8 @@ export default function DevWorld() {
     let cancelled = false;
     (async () => {
       const E: any = await import('@/lib/engine/core');
+      // this page plays the server too, so it needs every country, like the real server
+      E.registerCountries((await import('@/lib/engine/countries/foreign')).FOREIGN);
       let SV: any = null;
       const T = () => Date.now();
       const json = (o: any, st = 200) => new Response(JSON.stringify({ ...o, now: T() }), { status: st, headers: { 'content-type': 'application/json' } });

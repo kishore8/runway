@@ -6,48 +6,13 @@
 // logistics, solar and agritech in Nigeria; fintech, proptech and logistics in the UAE; fintech, AI,
 // regtech and logistics in Singapore; enterprise/AI SaaS, fintech, quick commerce, health and EVs in India.
 
-export type SectorDef = string | {
-  id: string; base: string; grp?: 'tech' | 'goods'; name: string; like: string; pitch: string; co: string; tag: string;
-  story: string; first: string; vpu?: number; g?: number; extra?: number; gst?: [number, string]; food?: boolean;
-};
+import { LINEUP_IN, type SectorDef } from './lineup-in.ts';
+export type { SectorDef } from './lineup-in.ts';
 
 const HOT = 'Hot market, fierce rivals', TRUST = 'Trust-led, regulated', LONG = 'High value, long sales cycles';
 
 export const LINEUP: Record<string, SectorDef[]> = {
-  in: [
-    'qcom',
-    { id: 'upi', base: 'upi', name: 'Fintech', like: 'PhonePe, Razorpay', pitch: 'UPI payments and small loans for shopkeepers', co: 'PaySetu', tag: 'Spreads fast, thin margins',
-      story: 'Your uncle\'s medical shop still loses money to cash mistakes, and no bank will lend him ₹2 lakh for stock. The big payment apps never built anything for shops like his.',
-      first: 'Your uncle\'s medical shop took its first payment through your app, and the speaker announced it loud enough for the whole street.' },
-    { id: 'saas', base: 'saas', name: 'AI SaaS', like: 'Zoho, Freshworks', pitch: 'AI agents that do the books and GST filing for small businesses', co: 'KhataCloud', tag: 'High value, slow growth',
-      story: 'For six years you built dashboards for a fintech. Meanwhile every small business you know still files GST from a messy Excel sheet, and an AI agent could do it overnight.',
-      first: 'A tiles dealer let your AI agent file his GST return and called to say thank you.' },
-    { id: 'health', base: 'edtech', grp: 'tech', name: 'Healthtech', like: 'Practo, Tata 1mg', pitch: 'Online doctor consults with medicines delivered the same day', co: 'SehatNow', tag: TRUST,
-      story: 'Your father waited four hours at a clinic for a two-minute consult and a prescription nobody could read. Good doctors are one video call away, if someone builds it right.',
-      first: 'A grandmother in Nagpur saw a doctor on video in the morning and had her tablets by evening.',
-      gst: [18, 'Platform fees are taxed at 18%. Care given by doctors themselves is exempt.'] },
-    'edtech',
-    'food',
-    { id: 'ev', base: 'razor', grp: 'goods', name: 'Electric scooters', like: 'Ather, Yulu', pitch: 'Electric scooters for delivery riders, with battery swapping', co: 'VoltRide', tag: 'Hardware-heavy, big orders',
-      vpu: 320, g: 1.05, extra: 60000,
-      story: 'Delivery riders in your lane spend a third of their earnings on petrol. An electric scooter with a swappable battery would put that money back in their pockets.',
-      first: 'A delivery rider swapped his first battery in 90 seconds and finished his shift without buying a drop of petrol.',
-      gst: [5, 'Electric vehicles are taxed at a concessional 5%.'] },
-    'skincare', 'chips', 'coffee', 'shoes', 'razor',
-    { id: 'logistics', base: 'qcom', name: 'Logistics', like: 'Delhivery, Porter', pitch: 'Same-day city and intercity delivery for small online sellers', co: 'DakGaadi', tag: 'Thin margins, huge volume',
-      story: 'Your cousin sells sarees on Instagram and loses a sale every time a courier takes five days to reach the next city. Small sellers need delivery as fast as the big marketplaces get.',
-      first: 'A saree seller in Surat shipped to Pune in the morning and the customer posted an unboxing video that night.' },
-    { id: 'agri', base: 'food', name: 'Agritech', like: 'DeHaat, Ninjacart', pitch: 'Fresh produce from farmers straight to neighbourhood shops', co: 'KhetSe', tag: 'Rural trust, perishable stock',
-      story: 'Your grandfather sells tomatoes for ₹4 a kilo to a middleman, and your neighbourhood shop sells them for ₹40. Somebody can pay farmers more and shops less.',
-      first: 'A farmer near Nashik got paid the same day for his onions, at a price he had never been offered before.' },
-    { id: 'prop', base: 'saas', name: 'Proptech', like: 'NoBroker, Square Yards', pitch: 'Rentals without brokers: verified homes, digital agreements, rent on UPI', co: 'GharPe', tag: 'Big tickets, slow trust',
-      story: 'You paid a broker a month\'s rent to show you a flat with a leaking ceiling. Tenants and owners can find each other without one.',
-      first: 'A young couple signed a rental agreement on their phones and moved in without paying a broker a rupee.' },
-    { id: 'solar', base: 'razor', grp: 'goods', name: 'Rooftop solar', like: 'SolarSquare, Tata Power Solar', pitch: 'Rooftop solar for homes, paid in monthly instalments', co: 'SuryaGhar', tag: 'Subsidies help, installs are hard', vpu: 300, g: 1.0, extra: 50000,
-      story: 'Your parents\' electricity bill crossed ₹6,000 last summer, and the government now pays part of a rooftop system. Nobody makes it simple.',
-      first: 'A family in Jaipur watched their meter run backwards on the first sunny afternoon.',
-      gst: [12, 'Solar systems are taxed at a concessional rate.'] }
-  ],
+  in: LINEUP_IN,
   us: [
     { id: 'aiapp', base: 'saas', name: 'AI copilot', like: 'Harvey, Glean', pitch: 'An AI assistant that drafts contracts for small law firms', co: 'Brieflane', tag: HOT, vpu: 480, g: 1.1,
       story: 'Your sister is a paralegal who stays until 10 pm redlining the same contracts. You built a prototype one weekend that does it in four minutes.',

@@ -39,6 +39,18 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // The browser starts with India's country content only; the other countries load when someone plays
+  // there (lib/engine/countries/boot.ts on the server, boot-client.ts in the browser build).
+  webpack(config, { isServer, webpack }) {
+    if (!isServer) {
+      config.plugins.push(
+        new webpack.NormalModuleReplacementPlugin(/countries[\\/]boot\.ts$/, (r: { request: string }) => {
+          r.request = r.request.replace(/boot\.ts$/, 'boot-client.ts');
+        }),
+      );
+    }
+    return config;
+  },
   async headers() {
     return [{ source: '/(.*)', headers: securityHeaders }];
   },

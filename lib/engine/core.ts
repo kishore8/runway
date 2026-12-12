@@ -15,9 +15,11 @@ import { caseOfDay, caseDayNumber } from './cases.ts';
 import { LIVE as LIVEDEC, LIVE_KINDS } from './live.ts';
 import { liveOn as calOn } from './calendar.ts';
 import { accountsStep, accountApply, launchInfo as launchInfo0, launchStart, launchStep } from './accounts.ts';
-import { LINEUP } from './countries/sectors.ts';
+import { LINEUP_IN } from './countries/lineup-in.ts';
 import { TWISTS, pickTwists, twistArcs } from './twists.ts';
-import { PACKS, COUNTRY_LIST, loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/index.ts';
+import { loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/base.ts';
+import { META, COUNTRY_LIST } from './countries/meta.ts';
+import { BOOT } from './countries/boot.ts';
 import { MOMENTS } from './moments.ts';
 import { LATER, RARE, RELIEF } from './consequences.ts';
 import { season, INFLATION, LOAN_RATE } from './economy.ts';
@@ -27,7 +29,6 @@ import { TRAITS, TRAIT_KEYS, ASKS, AWAY, REMEMBERS } from './people.ts';
 import { WORLD, weekOfDay, worldOfWeek } from './world.ts';
 import { DAYJOBS, DAYJOB_KINDS, dayKinds } from './day.ts';
 import { NEG_KINDS, negGen, negRange, negAmount, negStep, negScore, sprintGen, sprintBest, demandLabel, draftGen, draftValue, draftBest, draftWorst, PLACES, explorePick } from './play.ts';
-import { LOCAL } from './countries/local.ts';
 import * as FIN from './finance.ts';
 import * as B2 from '../engine2/brain/index.ts';
 import { KITS, DESK as KDESK } from './kits.ts';
@@ -38,6 +39,14 @@ import { pitchQs } from './pitchq.ts';
 import { AREAS, MARK_SCORE, areaOf, learn as skLearn, extremes as skExt, GAME_FOR, AREA_OF_GAME, KINDS_OF } from './skills.ts';
 import * as MK from './market.ts';
 import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, productFor } from './business.ts';
+/* Country content. India is built in; the other countries' packs, local cards and line-ups come from
+   boot.ts: all of them on the server and in tests, none in the browser, which loads them on demand
+   (foreign.ts, registerCountries) before it shows a company outside India. */
+const PACKS:Record<string,any>={},LOCAL:Record<string,any>={},LINEUP:Record<string,any[]>={in:LINEUP_IN};
+export function registerCountries(f:any){if(!f)return;Object.assign(PACKS,f.packs);Object.assign(LOCAL,f.local);Object.assign(LINEUP,f.lineup)}
+/** Is this country's full content loaded? (India always is.) */
+export const countryReady=(id?:string)=>!id||id==='in'||!!PACKS[id];
+registerCountries(BOOT);
 let EV=[],QUIET=false;
 const emit=e=>{if(!QUIET)EV.push(e)};
 const toast=m=>emit({t:'toast',m});
@@ -2409,7 +2418,7 @@ function cashOut(){if(S.phase!=='hq'||!(S.listed||S.goal>=3))return 'not now';if
 const AB_STEPS=['incorp','bank','gst','tm'];
 const homeC=()=>CTRY||'in';
 const abReg=(c,id)=>{const b=(BASEC.regs||REGS).find(r=>r.id===id)||{name:id,cost:50000,mo:1},o=c==='in'?{}:(PACKS[c]&&PACKS[c].regs&&PACKS[c].regs[id])||{};return{...b,...o,cost:b.cost||50000,mo:b.mo||1}};
-const abMul=c=>c==='in'?1:(PACKS[c].m>1?1.6:c==='us'?6:c==='uk'||c==='sg'?4:c==='ae'?3.5:3);
+const abMul=c=>c==='in'?1:(META[c].m>1?1.6:c==='us'?6:c==='uk'||c==='sg'?4:c==='ae'?3.5:3);
 const abFit=c=>(LINEUP[c]||[]).some(e=>(typeof e==='string'?e:e.id)===S.sector)?1.4:1;
 const abEntry=c=>Math.round(2500000*abMul(c));
 function abroadValue(){return (S.abroad||[]).reduce((a,x)=>a+(x.live?Math.round(x.rev*12*5):0),0)}
@@ -2812,7 +2821,7 @@ function retireNow(){if(S.phase!=='hq')return 'not now';S.legacy=legacy();S.mcap
 
 /* --- long-term goals: most valuable company in the country, then the world --- */
 const TOP1={in:2e13,us:4.5e12,uk:2.5e11,sg:1.5e11,ae:9e11,ng:1.5e13};
-const toUnits=(c,v)=>c==='in'?v:v/(PACKS[c].m);
+const toUnits=(c,v)=>c==='in'?v:v/(META[c].m);
 const usd=v=>homeC()==='in'?v*85:toUnits('us',v);
 function ladder(){const c=homeC(),name=c==='in'?'India':COUNTRY_LIST.find(x=>x.id===c).name,top=toUnits(c,TOP1[c]),w=usd;
  return[{id:'c100',n:`Top 100 companies in ${name}`,at:top/20},{id:'c10',n:`Top 10 in ${name}`,at:top/3},{id:'c1',n:`Most valuable company in ${name}`,at:top},
@@ -2943,7 +2952,7 @@ export function contentStats(){return{G:[G.length,G.filter(indOK).length],H:[H.l
 export function dumpContent(){const o=[];const w=(v,d=0)=>{if(d>8||v==null)return;if(typeof v==='string'){o.push(PK?locP(PK,v):v);return}if(Array.isArray(v)){v.forEach(x=>w(x,d+1));return}if(typeof v==='object')for(const k in v)if(typeof v[k]!=='function')w(v[k],d+1)};[G,H,PUB,ERAS,REGS,SECTORS,INV,STORY].forEach(a=>a.filter(indOK).forEach(e=>w(e)));try{CHAPTERS.forEach(c=>{try{w(c.scene())}catch(e){}})}catch(e){};return o}
 export function setCountry(id:string){applyPack(PACKS[id]?id:'in')}
 export const locText=(t:string)=>PK?locP(PK,t):t;
-export const ALL_CITIES:string[]=[...IN_CITIES,...Object.values(PACKS).flatMap((x:any)=>x.cities)];
+export const ALL_CITIES:string[]=[...IN_CITIES,...Object.values(META).flatMap((x:any)=>x.cities)];
 export function countryInfo(state?:any){const id=(state&&state.country)||CTRY;const P=PACKS[id];return P?{id,name:P.name,adj:P.adj,flag:P.flag,geo:P.geo,bbox:P.bbox,sym:P.sym,tv:P.tv,exchange:P.exchange,legal:P.legal,festival:P.festival}:{id:'in',name:'India',adj:'Indian',flag:'🇮🇳',geo:null,bbox:[8,32,68,90],sym:'₹',tv:'The Big Pitch',exchange:'NSE and BSE',legal:{pvt:'Pvt Ltd',llp:'LLP'},festival:'Diwali'}}
 export const taxRate=()=>PK?PK.tax:TAXR;
 export const legalNames=()=>PK?PK.legal:{pvt:'Pvt Ltd',llp:'LLP'};

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import * as E from '../lib/engine/core.ts';
 import { indiaRe, loc } from '../lib/engine/countries/base.ts';
 const locOf = (c: string, t: string) => loc((E as any).PACKS[c], t);
@@ -142,4 +143,20 @@ test('a queued card that no longer fits is skipped', () => {
   assert.equal(s.card, 's_edtech', 'the next queued card plays instead');
   assert.ok(!s.q.includes('sg_ep'));
   E.setCountry('in');
+});
+
+test('the always-loaded country facts match the full packs, and the browser build starts with India only', async () => {
+  const { META, COUNTRY_LIST } = await import('../lib/engine/countries/meta.ts');
+  const { PACKS } = await import('../lib/engine/countries/index.ts');
+  assert.deepEqual(Object.keys(META), Object.keys(PACKS));
+  for (const [id, p] of Object.entries(PACKS) as any) {
+    const m = META[id];
+    for (const k of ['id', 'name', 'adj', 'flag', 'sym', 'm', 'cities'] as const) assert.deepEqual(m[k], p[k], `${id}.${k}`);
+    assert.equal(m.nm, p.pools.s?.m?.[0] || '', `${id}.nm`);
+  }
+  assert.equal(COUNTRY_LIST.length, 1 + Object.keys(PACKS).length);
+  const { BOOT } = await import('../lib/engine/countries/boot-client.ts');
+  assert.equal(BOOT, null);
+  const cfg = fs.readFileSync(new URL('../next.config.ts', import.meta.url), 'utf8');
+  assert.match(cfg, /boot-client/, 'next.config.ts swaps boot.ts for boot-client.ts in the browser build');
 });

@@ -21,15 +21,16 @@ import { careerMap, homeOf } from '@/lib/engine/career';
 import { AREAS as SK_AREAS } from '@/lib/engine/skills';
 import { ORIGIN_KEYS, originFor } from '@/lib/engine/origins';
 import { initAds, adsOn, rewarded, interstitial } from '@/lib/client/ads';
-import { money as packMoney } from '@/lib/engine/countries';
+import { money as packMoney } from '@/lib/engine/countries/base';
+import { META } from '@/lib/engine/countries/meta';
 
 const {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,TAXR,DISC,VERD,cast,nm:castText,castName,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  bdesc,rdesc,bizInfo,mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy:busyB,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,
  str,CUR_Y,CUR_M,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,cityOf,parcelOf,plotOpen,parcels,landOwned,landCost,ringOf,PLOT,GW,HQI,CEN,blockKind,goalInfo,groupInfo,empireInfo}=E;
 const busy=busyB;
-const {locText:LT,countryInfo,setCountry,COUNTRY_LIST,PACKS}=E;
-let CTY='in';try{CTY=localStorage.getItem('runway_country')||'in';if(CTY!=='in'&&!PACKS[CTY])CTY='in'}catch(e){}
+const {locText:LT,countryInfo,setCountry,COUNTRY_LIST}=E;
+let CTY='in';try{CTY=localStorage.getItem('runway_country')||'in';if(CTY!=='in'&&!META[CTY])CTY='in'}catch(e){}
 const introS=()=>({...E.introState(),country:CTY});
 const CT0=()=>CITIES[0];
 const ENDN={ipo:'Listed',acq:'Acquired',broke:'Ran out of cash',burnout:'Burned out',abandoned:'Restarted',ousted:'Ousted by the board'};
@@ -1020,7 +1021,7 @@ async function shareLeague(code){const l=(LGS&&LGS.leagues||[]).find(x=>x.code==
  try{if(navigator.share){await navigator.share({title:'Runway league',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(`${text}\n${url}`);toast('Invite link copied. Paste it in your group chat.')}catch(e){toast(`Share this link: ${url}`)}}
 function pendingJoin(){let c=null,t=null;try{c=localStorage.getItem('runway_join');if(c)localStorage.removeItem('runway_join');t=localStorage.getItem('runway_team');if(t)localStorage.removeItem('runway_team')}catch(e){}if(c)joinCode(c);if(t){TMCODE=t;CMPTAB='team';A.compete()}}
-const lgMoney=(r)=>r.value==null?'<span class="muted">Not started yet</span>':esc(PACKS[r.country]?packMoney(PACKS[r.country],r.value):money(r.value));
+const lgMoney=(r)=>r.value==null?'<span class="muted">Not started yet</span>':esc(META[r.country]?packMoney(META[r.country],r.value):money(r.value));
 const lgPct=g=>g==null?'<span class="muted">–</span>':`<span class="${g>0?'up':g<0?'down':'muted'}">${g>0?'+':''}${(g*100).toFixed(g!==0&&Math.abs(g)<.1?1:0)}%</span>`;
 const lgLeft=ms=>{const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5);return d>0?`${d}d ${h}h`:`${h}h`};
 /* Season runs: a fair race. Everyone who starts in a season shares one economy; growth in value decides it. */
@@ -1105,7 +1106,7 @@ function demoHTML(){const D=DEMO;if(!D)return '<h3>Demo day</h3><p class="muted"
  return `<h3>Demo day</h3><p class="muted">Every week founders put their company up, and everyone backs up to three companies with 100 pretend points. The top three get a boost when the week ends (in ${lgLeft(D.endsIn||0)}). You have <b>${D.left}</b> points left.${(D.lastWinners||[]).length?` Last week: ${D.lastWinners.map((w,i)=>`${['🥇','🥈','🥉'][i]} ${esc(w.name)} (${esc(str(w.company,18))})`).join(', ')}.`:''}</p>
  ${D.entered?'<p>Your company is in this week.</p>':mineOk?'<div class="row"><button class="btn sm" data-act="demoEnter">Put my company up</button></div>':''}
  ${t.length?`<div class="cmp-list">${t.slice(0,10).map(r=>`<div class="cmp-row"><div><b>${esc(str(r.company,24))}</b>${r.me?' <span class="tag">You</span>':''}<br><span class="muted">${esc(r.name)} · ${esc(str(r.city,16))} · ${esc(demoLine(r.pitch,r.country))}</span><br><span class="muted">${r.backing} points from ${r.backers} founder${r.backers===1?'':'s'}${r.mine?` · you: ${r.mine}`:''}</span></div>${r.me?'':`<div class="row">${[10,25,50].map(a=>`<button class="btn alt sm" data-act="demoBack" data-v="${esc(r.key)}:${a}" ${a>D.left+(r.mine||0)?'disabled':''}>+${a}</button>`).join('')}</div>`}</div>`).join('')}</div>`:'<p class="muted">No companies yet this week. Be the first to put yours up.</p>'}`}
-function demoLine(p,c){if(!p)return '';const m=x=>PACKS[c]?packMoney(PACKS[c],x):money(x);return `${p.stage||''} · ${m(p.arr||0)} a year · ${(p.growth||0)>=0?'+':''}${Math.round((p.growth||0)*100)}% a month · ${fmt(p.users||0)} customers`}
+function demoLine(p,c){if(!p)return '';const m=x=>META[c]?packMoney(META[c],x):money(x);return `${p.stage||''} · ${m(p.arr||0)} a year · ${(p.growth||0)>=0?'+':''}${Math.round((p.growth||0)*100)}% a month · ${fmt(p.users||0)} customers`}
 /* Compete: one place for racing friends (leagues), the city's weekly board, and inviting people. */
 function rivalKnowsHTML(){const c=E.climateInfo();if(!c||!c.rivalName)return '';const k=c.rivalKnows||[];
  return `<div class="rvknow"><h3>What ${esc(c.rivalName)} knows about you</h3>${c.rivalType?`<p class="muted">${esc(c.rivalName)} is a ${esc(c.rivalType)}. ${esc(c.rivalTypeText)}</p>`:''}${k.length?`<ul>${k.map(x=>`<li>${esc(x.t)} <span class="muted">(learned in month ${x.mi+1})</span></li>`).join('')}</ul><p class="muted">Rivals study your habits about twice a year. Change the habit and the counter stops working.</p>`:`<p class="muted">Nothing yet. About twice a year they study how you play and plan around your strongest habit.</p>`}</div>${buyRivalHTML()}`}
@@ -1581,7 +1582,7 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
    <h2 class="in-h">Who are you?</h2>
    ${originsHTML()}
    <div class="in-form">
-    <div><label class="in-lbl" for="nm">Your name</label><input id="nm" type="text" maxlength="20" autocomplete="given-name" placeholder="${esc(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun')}"></div>
+    <div><label class="in-lbl" for="nm">Your name</label><input id="nm" type="text" maxlength="20" autocomplete="given-name" placeholder="${esc(META[CTY]?META[CTY].nm:'Arjun')}"></div>
     <div><label class="in-lbl" for="co">Company name</label><input id="co" type="text" maxlength="24" autocomplete="off" placeholder="${esc(sc.co)}"></div>
     ${SLOT==='season'?'':`<div><label class="in-lbl" for="yr">Founding year</label><select id="yr">${yrs.map(y=>`<option value="${y}">${y}${y===CUR_Y?' (today)':''}</option>`).join('')}</select><small class="muted">Earlier years replay real events</small></div>`}
    </div>
@@ -1640,7 +1641,7 @@ function tourShow(){let o=document.getElementById('tour');if(!o){o=document.crea
  const below=r&&r.top+r.height/2<innerHeight/2,pos=r?(below?`top:${Math.min(innerHeight-220,r.bottom+14)}px`:`bottom:${Math.min(innerHeight-220,innerHeight-r.top+14)}px`):'top:50%;transform:translateY(-50%)';
  o.innerHTML=`${ring}<div class="tour-card" role="dialog" aria-live="polite" style="${pos}"><p class="tour-n">${TOURI+1} of ${TOUR.length}</p><h3>${esc(st.t)}</h3><p>${esc(st.d())}</p><div class="tour-b"><button class="btn alt sm" data-tour="skip">${last?'Close':'Skip the tour'}</button>${TOURI>0?'<button class="btn alt sm" data-tour="back">Back</button>':''}<button class="btn sm" data-tour="next">${last?'Start playing':TOURI===0?'Show me':'Next'}</button></div></div>`;
  const nb=o.querySelector('[data-tour=next]');if(nb)nb.focus()}
-function render(){if(!S||!MOUNTED||!$('#app'))return;E.bindView(S);guestNudge();renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph+(SIDEOFF?' side-off':'');{/* the first time a player runs out of months, explain it once instead of leaving them wondering */const md=E.monthsInfo(now());if(md.on&&!md.ok&&(ph==='hq'||ph==='garage')&&!LM&&!(S.pending)){let seen='1';try{seen=localStorage.getItem('runway-months-seen')||''}catch(e){}if(!seen){try{localStorage.setItem('runway-months-seen','1')}catch(e){}LM={k:'wait'};setTimeout(renderModal,0)}}}{const pk=$('#peek');if(pk){const on=SIDEOFF&&ph==='hq'&&innerWidth<=760;pk.hidden=!on;if(on){const h=peekHTML();if(pk.innerHTML!==h)pk.innerHTML=h}}}requestAnimationFrame(layoutStage);document.body.classList.toggle('stage',ph==='hq'||ph==='garage'||ph==='intro');document.body.classList.toggle('intro',ph==='intro');{const t=$('#sidetog');if(t){t.textContent=SIDEOFF?'📋 Company':'✕';t.setAttribute('aria-expanded',SIDEOFF?'false':'true')}}setHTML($('#ticker'),tickerHTML());setTimeout(tourCheck,400);
+function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;E.bindView(S);guestNudge();renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph+(SIDEOFF?' side-off':'');{/* the first time a player runs out of months, explain it once instead of leaving them wondering */const md=E.monthsInfo(now());if(md.on&&!md.ok&&(ph==='hq'||ph==='garage')&&!LM&&!(S.pending)){let seen='1';try{seen=localStorage.getItem('runway-months-seen')||''}catch(e){}if(!seen){try{localStorage.setItem('runway-months-seen','1')}catch(e){}LM={k:'wait'};setTimeout(renderModal,0)}}}{const pk=$('#peek');if(pk){const on=SIDEOFF&&ph==='hq'&&innerWidth<=760;pk.hidden=!on;if(on){const h=peekHTML();if(pk.innerHTML!==h)pk.innerHTML=h}}}requestAnimationFrame(layoutStage);document.body.classList.toggle('stage',ph==='hq'||ph==='garage'||ph==='intro');document.body.classList.toggle('intro',ph==='intro');{const t=$('#sidetog');if(t){t.textContent=SIDEOFF?'📋 Company':'✕';t.setAttribute('aria-expanded',SIDEOFF?'false':'true')}}setHTML($('#ticker'),tickerHTML());setTimeout(tourCheck,400);
  if(W.on){try{sync3D()}catch(e){console.warn(e)}}else setHTML($('#hud2'),'<p class="no3d-msg">3D needs WebGL, which this browser does not offer. You can still play with the buttons and lists.</p>');
  setHTML($('#hud'),hudHTML());const st=nextStep(),cb=$('#coach');if(st){cb.hidden=false;if(cb.textContent!==st[0])cb.textContent=st[0];cb.dataset.v=st[1]}else cb.hidden=true;
  if(ph==='intro'){setHTML($('#sh'),'');setHTML($('#hud2'),'');setHTML($('#below'),introHTML());setHTML($('#side'),'');
@@ -1940,7 +1941,7 @@ let NOTE=null,NOTED=null,NOTEDK=null,noteT=0;
 /* results already shown, by their text, for 30 minutes and across reloads: a later answer from the server that still carries one (or carries it again) never brings it back */
 const NOTESEEN={m:(()=>{try{return JSON.parse(localStorage.getItem('runway-notes')||'{}')}catch(e){return {}}})(),has(k){const t=this.m[k];return !!t&&(k.includes('#')||Date.now()-t<18e5)},add(k){const n=Date.now();this.m[k]=n;for(const x in this.m)if(n-this.m[x]>864e5)delete this.m[x];try{localStorage.setItem('runway-notes',JSON.stringify(this.m))}catch(e){}}};
 function noteShow(P){NOTE={r:P.r,learn:P.learn};const n=$('#note');if(!n)return;const t=String(P.r.t||'');n.innerHTML=`${P.r.luck?`<b>${esc(P.r.luck)}</b> `:''}${esc(t.slice(0,140))}${t.length>140?'…':''}<span class="muted">${P.learn?'Tap for the lesson':'Tap for details'}</span>`;n.classList.add('on');clearTimeout(noteT);noteT=setTimeout(()=>n.classList.remove('on'),7000)}
-function renderModal(){setTimeout(()=>{try{document.body.classList.toggle('sheet-open',!!($('#sheet')&&$('#sheet').innerHTML.trim()&&!$('#sheet').hidden&&getComputedStyle($('#sheet')).display!=='none'))}catch(e){}},0);{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){/* show each result once, even if a later server answer still carries it */const key='evout:'+(P.id?(S.co||'')+'#'+P.id:String(P.r.luck||'')+String(P.r.t||''));const again=NOTEDK===key||NOTESEEN.has(key);NOTED=P;NOTEDK=key;NOTESEEN.add(key);if(!again)noteShow(P);send({type:'dismiss'});return}
+function renderModal(){if(S&&!E.countryReady(S.country))return;setTimeout(()=>{try{document.body.classList.toggle('sheet-open',!!($('#sheet')&&$('#sheet').innerHTML.trim()&&!$('#sheet').hidden&&getComputedStyle($('#sheet')).display!=='none'))}catch(e){}},0);{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){/* show each result once, even if a later server answer still carries it */const key='evout:'+(P.id?(S.co||'')+'#'+P.id:String(P.r.luck||'')+String(P.r.t||''));const again=NOTEDK===key||NOTESEEN.has(key);NOTED=P;NOTEDK=key;NOTESEEN.add(key);if(!again)noteShow(P);send({type:'dismiss'});return}
  /* the daily stand-up is good news, not a decision: a notice, not a popup */if(!LM&&P&&P.k==='daily'&&NOTED!==P){NOTED=P;const dk='daily:'+P.n;if(!NOTESEEN.has(dk)){NOTESEEN.add(dk);noteShow({r:{luck:'Daily stand-up.',t:`Day ${P.n} streak: morale +${P.mo||5}, hype +${P.hy||5}. Come back tomorrow to keep it going.`}})}send({type:'dismiss'});return}}const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!md||!sh||!MOUNTED)return;if(!M){md.classList.remove('on');sh._h='';return}md.classList.add('on');let h='';
  if(M.k==='gloss')h=glossHTML(M.t);
  else if(M.k==='months')h=monthsHTML();
@@ -2035,7 +2036,14 @@ function renderModal(){setTimeout(()=>{try{document.body.classList.toggle('sheet
 
 
 /* ---------- talking to the server ---------- */
-function setState(x){S=x;E.bindView(S)}
+/* Countries other than India load on demand (lib/engine/countries/foreign.ts): once, as their own file */
+let CLOAD=null;
+function ensureCountry(id){if(E.countryReady(id))return null;if(!CLOAD)CLOAD=import('@/lib/engine/countries/foreign').then(m=>{E.registerCountries(m.FOREIGN)},e=>{CLOAD=null;throw e});return CLOAD}
+/* run fn once that country's content is in (right away if it already is); a failed load says so and keeps India */
+function withCountry(id,fn){const p=ensureCountry(id);if(!p)return fn();toast('Loading…');p.then(fn,()=>toast('Could not load that country. Check your connection and try again.'))}
+function setState(x){S=x;const id=x&&x.country;if(id&&!E.countryReady(id)){const p=ensureCountry(id);if(p)p.then(()=>{if(S&&S.country===id){E.bindView(S);render();renderModal()}},()=>{if(S&&S.country===id&&$('#cload'))$('#cload').textContent='Could not load your company. Check your connection and reload.'})}E.bindView(S)}
+/* a company outside India waits for its country's content instead of showing Indian text for a moment */
+const countryWait=()=>{if(!S||E.countryReady(S.country))return false;if($('#app')&&!$('#cload'))$('#app').innerHTML='<p id="cload" class="muted" style="padding:40px 16px;text-align:center" role="status">Loading your company…</p>';return true};
 /* Long histories (cash movements, decisions, review marks, playbook) arrive as a recent tail
    (lib/game/history.ts). The screens that show them load the full lists once and add each answer's newer tail. */
 let HIST=null,HISTAT=0,HISTBUSY=false;
@@ -2161,7 +2169,7 @@ const SERVER_INFO=['need','unlock','goal','evout','pitchfail','dd','daily','qres
 const A={
  origin:v=>{if(!ORIGIN_KEYS.includes(v))return;ORIG=v;document.querySelectorAll('.in-origin').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.v===v)));const L=founderLvl(),el=$('#in-savings');if(el)el.textContent=money(Math.round((1e6*originFor(v,CTY).start.cash)/1e4)*1e4+(L>=2?5e5:0)+(L>=6?15e5:0))},
  idea:v=>{sel=v;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));const co=$('#co');if(co)co.placeholder=sc.co;const p=$('#pitch');if(p){p.innerHTML=LH(pitchHTML(sc));p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}},
- ctyPick:v=>{if(v===CTY)return;const nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())},
+ ctyPick:v=>{if(v===CTY)return;const nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())})},
  inStep:v=>setInStep(v==='next'?INSTEP+1:v==='prev'?INSTEP-1:+v),start:()=>startGame(false),demo:()=>startGame(true),
  choose:v=>send({type:'choose',i:+v}),next:()=>{months++;if(months%4===0)interstitial('next-month');send({type:'next'})},
  tile:v=>{const i=+v,b=S.b.find(x=>x.i===i);LM=b?{k:'bld',i}:{k:'build',i};renderModal()},
@@ -2270,7 +2278,7 @@ const A={
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
-async function startGame(demo){if(inflight)return;const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow(),name:($('#nm').value||'').trim()||(PACKS[CTY]?PACKS[CTY].pools.s.m[0]:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
+async function startGame(demo){if(inflight)return;const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow(),name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
  inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){RETRY=false;setState(j.state);play(j.events);snd('ok');if(j.team){TEAMINFO=j.team;LM={k:'teamco'};loadTeam();renderModal()}}}finally{inflight=false;render()}}
 
 /* ---------- mount ---------- */
@@ -2278,7 +2286,7 @@ export function mountGame(root,opts={}){CFG=opts||{};MOUNTED=true;if(typeof wind
  root.innerHTML='<header class="bar" id="bar"></header><main class="wrap" id="app"></main><button class="note" id="note" data-act="noteOpen" aria-live="polite"></button><div class="modal" id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div><div class="toast" id="toast" role="status"></div>';
  setState(introS());
  const onClick=e=>{const gl=e.target.closest&&e.target.closest('[data-gl]');if(gl&&!gl.closest('[data-act]')){e.stopPropagation();snd('click');return A.gloss(gl.dataset.gl)}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.stopPropagation();const f=A[b.dataset.act];if(f){if(b.dataset.act!=='mute')snd('click');tapNote(b.dataset.act);f(b.dataset.v)}};
- const onChange=e=>{if(e.target.id==='cty'){const v=e.target.value,nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0());return}if(e.target.id==='ct'){setHTML($('#cityinfo'),cityInfoHTML(e.target.value));if(W.on)setLandmark(e.target.value)}};
+ const onChange=e=>{if(e.target.id==='cty'){const v=e.target.value,nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())});return}if(e.target.id==='ct'){setHTML($('#cityinfo'),cityInfoHTML(e.target.value));if(W.on)setLandmark(e.target.value)}};
  const onKey=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.gl){e.preventDefault();return A.gloss(e.target.dataset.gl)}if(e.key==='Enter'&&(e.target.id==='mv'||e.target.id==='emv')){e.preventDefault();myMove(e.target.id)}
   if(e.key==='Enter'&&(e.target.id==='lgcode'||e.target.id==='lgname')){e.preventDefault();A[e.target.id==='lgcode'?'lg_join':'lg_create']()}
   if(e.key==='Escape'){const P=S&&S.pending;if(!P&&LM){LM=null;renderModal()}}};
@@ -2287,7 +2295,7 @@ export function mountGame(root,opts={}){CFG=opts||{};MOUNTED=true;if(typeof wind
  render();sync();loadHof();loadMe();setTimeout(pendingJoin,800);setTimeout(()=>loadOffers(true),2500);loadNews();
  let unsub=null;if(CFG.subscribeNews)try{unsub=CFG.subscribeNews(n=>{NEWS=[n,...NEWS].slice(0,20);setHTML($('#ticker'),tickerHTML())})}catch(e){}
  /* a hidden tab skips the tick: predict, render and auto-collect wait, and visibilitychange syncs on return */
- let n=0;const iv=setInterval(()=>{if(!S||inflight||document.hidden)return;n++;
+ let n=0;const iv=setInterval(()=>{if(!S||inflight||document.hidden||!E.countryReady(S.country))return;n++;
   if(S.phase==='hq'){setState(E.advance(S,now(),'predict').state);render()
    /* coins collect themselves: once enough is waiting, bank it (at most every 12 seconds, never over a decision) */
    stageToasts();
