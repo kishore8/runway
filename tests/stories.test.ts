@@ -67,3 +67,10 @@ test('the intern-poaching card needs someone on the team to poach', async () => 
   const notice = (G_MORE as any[]).find((x) => x.id === 'x_notice');
   assert.ok(!/alone/.test(JSON.stringify(notice)), 'the founder may have a co-founder');
 });
+
+test('the notice-period buyout card is not dealt in the US, where jobs are at will', async () => {
+  const { G_MORE } = await import('../lib/engine/scenarios.ts');
+  const c = (G_MORE as any[]).find((x) => x.id === 'x_notice');
+  assert.ok(Array.isArray(c.cty) && !c.cty.includes('us'), 'no 90-day notice period to buy out in the US');
+  for (const k of ['in', 'uk', 'sg', 'ae', 'ng']) assert.ok(c.cty.includes(k), k);
+});

@@ -10,7 +10,8 @@
 const L=v=>Math.max(100000,Math.round(v/100000)*100000);
 export const G_MORE = [
   // ---- everyone, early days ----
-  {id:'x_notice',title:'The notice-period trap',text:'Your best engineer friend wants to join, but her company is holding her to a 90-day notice period. Buying it out costs ₹2.4 lakh.',c:[
+  // a notice period that holds an engineer for months is not a thing in at-will US jobs
+  {id:'x_notice',cty:['in','uk','sg','ae','ng'],title:'The notice-period trap',text:'Your best engineer friend wants to join, but her company is holding her to a 90-day notice period. Buying it out costs ₹2.4 lakh.',c:[
    {l:'Pay the notice buyout',fx:{cash:-240000,team:1,morale:8},t:'She joins on Monday. The first week she ships more than you did all month.'},
    {l:'Wait three months',fx:{morale:-4},t:'She joins later. Until then, the work she would have done waits.'}]},
   {id:'x_parents',when:S=>!S.origin||S.origin==='student'||S.origin==='laidoff',title:'Parents found out',text:'Your parents just learned you quit the job hunt to "do a startup". Your father asks when you will get a proper job, and a marriage proposal is waiting on hold.',c:[
