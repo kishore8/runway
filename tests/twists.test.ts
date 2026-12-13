@@ -43,3 +43,11 @@ test('no "Out of the spare room?" after the founder already rented an office, an
   assert.equal(ev.when(), false);
   assert.deepEqual(ev.c[0].flag, { office: 'rented' });
 });
+
+test('the first-customer favour fits any business, not only software', async () => {
+  const { twistArcs } = await import('../lib/engine/twists.ts');
+  const S = { clim: true, twists: ['firstclient'], mi: 4, flags: {} };
+  const arcs = twistArcs({ S: () => S, fl: () => false, ago: () => 0 } as any);
+  const c = JSON.stringify(arcs.find((a: any) => a.id === 'tw_client1'));
+  assert.ok(!/custom feature|cheaper tool/.test(c), 'software words in a story that also reaches food and goods businesses');
+});

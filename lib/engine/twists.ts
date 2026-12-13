@@ -100,10 +100,10 @@ export function twistArcs(G) {
 
     { id: 'tw_client1', arc: ['The first customer', 1, 1], when: () => has('firstclient') && mi() >= 2 && mi() <= 10,
       title: 'Your first customer asks for a favour',
-      lines: [['you', 'The client who promised to try you is live. Now they want a custom feature, free, by the end of the month.']],
+      lines: [['you', 'The client who promised to try you is live. Now they want something made just for them, free, by the end of the month.']],
       c: [
         { l: 'Build it, keep them happy', fx: { usersPct: 10, morale: -4, cashPct: -3 }, t: 'They love it, and tell two friends. Your roadmap slips a month.' },
-        { l: 'Quote them a fair price', odds: 0.6, win: { fx: { cashPct: 6, hype: 2 }, t: 'They pay. Your first real invoice.' }, lose: { fx: { users: -30, morale: -3 }, t: 'They leave for a cheaper tool.' } },
+        { l: 'Quote them a fair price', odds: 0.6, win: { fx: { cashPct: 6, hype: 2 }, t: 'They pay. Your first real invoice.' }, lose: { fx: { users: -30, morale: -3 }, t: 'They leave for someone cheaper.' } },
         { l: 'Say no, nicely', fx: { morale: 2 }, t: 'They stay, grumbling. Your team builds what everyone needs instead.' }] },
 
     { id: 'tw_viral1', arc: ['The post', 1, 1], when: () => has('viralpost') && mi() >= 2 && mi() <= 10,
