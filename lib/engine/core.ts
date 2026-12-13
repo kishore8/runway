@@ -842,7 +842,7 @@ function trailLabel(a: any){try{const i=a.i|0,T=(t: any)=>typeof t==='function'?
  if(a.type==='launch'){const L=launchInfo(),x: any=L&&L.list.find((y: any)=>y.id===a.id);return x?`Started building ${x.n}`:''}
  return a.type}catch(e){return ''}}
 function fxSum(fx: any){if(!fx)return 'no change';const p=[];if(fx.cash)p.push(`${fx.cash>0?'+':'−'}${money(Math.abs(fx.cash))}`);if(fx.cashPct)p.push(`${fx.cashPct>0?'+':'−'}${Math.abs(fx.cashPct)}% of cash`);if(fx.users)p.push(`${fx.users>0?'+':'−'}${fmt(Math.abs(fx.users))} ${U()}`);if(fx.usersPct)p.push(`${fx.usersPct>0?'+':'−'}${Math.abs(fx.usersPct)}% ${U()}`);if(fx.morale)p.push(`morale ${fx.morale>0?'+':'−'}${Math.abs(fx.morale)}`);if(fx.hype)p.push(`buzz ${fx.hype>0?'+':'−'}${Math.abs(fx.hype)}`);if(fx.own)p.push(`${Math.abs(fx.own)}% of the company`);if(fx.layoff)p.push(`${fx.layoff}% of the team let go`);return p.join(', ')||'no change'}
-function choiceSum(c: any){if(!c)return '';if(c.odds&&c.win)return `${Math.round(c.odds*100)}% chance: ${fxSum(c.win.fx)}; otherwise ${fxSum(c.lose&&c.lose.fx)}`;if(c.loan)return `a loan of ${money(c.loan.amt)} with monthly repayments`;if(c.sell||c.pe)return 'sell the company';if(c.shut)return 'close the company';return fxSum(c.fx)}
+function choiceSum(c: any){if(!c)return '';if(c.odds&&c.win)return `${Math.round(((oddsNow(c)||{}).p??c.odds)*100)}% chance: ${fxSum(c.win.fx)}; otherwise ${fxSum(c.lose&&c.lose.fx)}`;if(c.loan)return `a loan of ${money(c.loan.amt)} with monthly repayments`;if(c.sell||c.pe)return 'sell the company';if(c.shut)return 'close the company';return fxSum(c.fx)}
 /* what an option would do, in numbers, for the company review (expected value for a gamble; null when not comparable) */
 function estFx(fx: any){if(!fx)return{dc:0,du:0,dm:0,hy:0,own:0,lay:0};const u=S.users||0,uu=fx.users?Math.min(fx.users,Math.max(100,u)):0;return{dc:(fx.cash||0)+(fx.cashPct?S.cash*fx.cashPct/100:0),du:uu+(fx.usersPct?u*fx.usersPct/100:0),dm:fx.morale||0,hy:fx.hype||0,own:fx.own?Math.abs(fx.own):0,lay:fx.layoff||0}}
 /* only options whose whole effect is in fx (or a gamble over fx) can be valued; anything with extra mechanics is skipped */
@@ -990,9 +990,19 @@ function explainMonth(){const ms=(S.fin&&S.fin.months)||[],a=ms[ms.length-1],b=m
  if(b&&a.net>0&&b.net<=0)W('good','You turned profitable',L.length?`Mostly thanks to: ${L.filter((x: any)=>x.v>0).slice(0,2).map((x: any)=>x.t.toLowerCase()).join(' and ')}.`:'');
  return out}
 function pick(c: any){if(!QUIET&&S&&c&&c.l){const d=(S.dna=S.dna||{});if(c.odds!=null)d.bet=(d.bet||0)+1;else d.safe=(d.safe||0)+1;hbNudge('gamble',c.odds!=null?1:0,.15)}const r=pick0(c);return r&&typeof r.t==='string'&&r.t.includes('{{')?{...r,t:tok(r.t)}:r}
-function pick0(c: any){S.style=S.style||{risk:0,safe:0};S.style[c.odds?'risk':'safe']++;if(c.odds){const w=rng()<c.odds;laterAdd(c,w);return{...(w?c.win:c.lose),luck:w?'It paid off.':'It did not pay off.'}}laterAdd(c,true);
- /* even a safe choice rarely goes exactly to plan: gains can land smaller or bigger (costs stay as agreed) */
- if(S.clim&&c.fx){const r=rng(),f=r<.15?.4:r>.9?1.6:1;if(f!==1){const fx={...c.fx};for(const k of ['hype','morale','users','usersPct','mrrPct'])if(fx[k]>0)fx[k]=Math.round(fx[k]*f);return{...c,fx,luck:f<1?'It worked, but less than you hoped.':'It went better than expected.'}}}
+/* ---- chances come from the company: a risky choice's odds and a safe choice's size follow what the founder has built ---- */
+const DOMRE: any[]=[['legal',/\b(law|lawyer|legal|tax|court|notice|regulat|complian|licen[cs]e|govern|inspect|fine|gst|audit|filing|police)/i],['money',/\b(investor|raise|loan|bank|fund|cash|pay|price|debt|valuation|round|credit|revenue|cost|budget|salary cut)/i],['people',/\b(hire|hiring|team|quit|poach|co-?founder|morale|staff|employee|engineer|intern|talent|culture|resign|mentor)/i],['product',/\b(launch|build|ship|feature|app|bug|tech|outage|server|product|code|prototype|platform|data|hack|security)/i],['market',/\b(customer|marketing|campaign|rival|competitor|brand|viral|press|ad\b|ads\b|influencer|media|deal|partner|sales|discount|offer)/i]];
+const DOMC=new WeakMap();
+function choiceDomain(c: any){if(!c||typeof c!=='object')return 'general';if(DOMC.has(c))return DOMC.get(c);const t=[c.l,c.t,c.win&&c.win.t,c.lose&&c.lose.t].filter(x=>typeof x==='string').join(' ');let d='general';for(const [k,re] of DOMRE)if(re.test(t)){d=k;break}DOMC.set(c,d);return d}
+const recOf=(d: any)=>{const r=S&&S.rec&&S.rec[d];return typeof r==='number'?r:0};
+/** The chance this risky choice works now, and why (the client shows the same numbers). */
+function oddsNow(c: any){if(!c||!c.odds)return null;if(!S||!S.clim)return{p:c.odds,base:c.odds,why:[]};const T=(f: any,d: any)=>{try{return f()}catch(e){return d}};const F=T(()=>B2.featuresOf(brainRaw()),null);if(!F)return{p:c.odds,base:c.odds,why:[]};const d=choiceDomain(c);return{...B2.oddsFor(c.odds,d,F,recOf(d)),d}}
+const whyTxt=(w: any,n=2)=>w.slice(0,n).map((x: any)=>x.t).join(' and ');
+function pick0(c: any){S.style=S.style||{risk:0,safe:0};S.style[c.odds?'risk':'safe']++;
+ if(S.clim){/* the track record: careful choices in an area make later risks there go better; gambles make them worse */const d=choiceDomain(c),R=(S.rec=S.rec||{});R[d]=Math.max(-1,Math.min(1,Math.round(((R[d]||0)*.85+(c.odds?-.12:.15))*100)/100))}
+ if(c.odds){const o=oddsNow(c),p=o?o.p:c.odds,w=rng()<p;laterAdd(c,w);const help=o&&o.why.filter(x=>w?x.s>0:x.s<0);return{...(w?c.win:c.lose),luck:(w?'It paid off.':'It did not pay off.')+(help&&help.length?` ${w?'It helped that':'It hurt that'} ${whyTxt(help)}.`:'')}}laterAdd(c,true);
+ /* a safe choice lands bigger or smaller depending on the company (costs stay as agreed) */
+ if(S.clim&&c.fx){const T=(f: any,d: any)=>{try{return f()}catch(e){return d}};const F=T(()=>B2.featuresOf(brainRaw()),null),d=choiceDomain(c);if(F){const z=B2.sizeFor(d,F,recOf(d),rng()),f=Math.round(z.m*100)/100;if(Math.abs(f-1)>=.12){const fx={...c.fx};let ch=0;for(const k of ['hype','morale','users','usersPct','mrrPct'])if(fx[k]>0){const v=Math.max(1,Math.round(fx[k]*f));if(v!==fx[k]){fx[k]=v;ch=1}}if(ch){const help=z.why.filter(x=>f<1?x.s<0:x.s>0);return{...c,fx,luck:(f<1?'It worked, but less than you hoped.':'It went better than expected.')+(help.length?` ${f<1?'It hurt that':'It helped that'} ${whyTxt(help)}.`:'')}}}}}
  return c}
 
 /* ---------- the early months ---------- */
@@ -1015,7 +1025,7 @@ function choose(i: any){const card=cardById(S.card);if(!card)return;const ch=car
  if(card.covid)r=covidFx(r);{const f2=r.flag||ch.flag;if(f2)setFlags(f2)}finishMonth(card,ch.l,r)}
 function finishMonth(card: any,pickL: any,r: any){const fx0=ap(r.fx||{},card.title);albumAdd(card.learn,card.title);const rep=resolveMonth();S.out={t:r.t,luck:r.luck||'',fx:fx0||{},rep,pick:pickL,learn:card.learn||''};
  if(card.id!=='ai'&&card.id!=='arc')S.used.push(card.id);if(/Indian languages/.test(pickL))S.vern=1;if(card.y)S.eraSeen.push(card.id);remember(card.title,pickL,r.t);
- log(`${dstr(S.mi-1)}: ${card.title}. ${r.t}`,r.luck==='It did not pay off.'||r.verdict==='bad'?'bad':'');snd(rep.pen.length?'bad':'click');save();render()}
+ log(`${dstr(S.mi-1)}: ${card.title}. ${r.t}`,String(r.luck||'').startsWith('It did not pay off')||r.verdict==='bad'?'bad':'');snd(rep.pen.length?'bad':'click');save();render()}
 function scriptedCard(){const fits=(c: any)=>(!c.when||c.when(S))&&(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp)&&(!c.need||done(c.need));let pool=[...G,...LCARDS()].filter(c=>indOK(c)&&fits(c)&&!S.used.includes(c.id));
  if(!pool.length){S.used=[];pool=[...G,...LCARDS()].filter(c=>indOK(c)&&fits(c)&&c.id!==S.card)}
  /* the brain aims the garage too: a card about the company's weakest spot (or its best strength) is likelier */
@@ -1363,7 +1373,7 @@ function evChoose(i: any){const c=M.e.c[i];if(c&&c.shut){M=null;return end('brok
   const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv);
   {const ln=c.loan||(r&&r.loan);if(ln){(S.loans=S.loans||[]).push({k:ln.k,emi:S.clim?Math.round(ln.emi*((LOAN_RATE as any)[S.clim.k]||1)):ln.emi,share:ln.share,left:ln.left});S.cash+=IN(ln.amt,'loan',ln.k==='debt'?'Loan received':'Revenue-based financing received');S.fin.cur.raised+=ln.amt}}
   if(c.bridge){capInit();dilute(.04);S.cap.push({n:'Bridge note (existing investors)',p:4,kind:'common'});syncOwn();S.cash+=IN(c.bridge,'fund','Bridge note from existing investors');S.fin.cur.raised+=c.bridge}}{const side=[],fr2=r.fr||c.fr,lv2=r.lev||c.lev;if(fr2&&fr2.d)side.push([fr2.d>0?'Investor more interested':'Investor less interested',fr2.d<0]);if(c.board)side.push([c.board>0?'Board confidence up':'Board confidence down',c.board<0]);if(c.loan)side.push([`+${money(c.loan.amt)} loan`,0]);if(c.bridge)side.push([`+${money(c.bridge)} bridge note, 4% dilution`,0]);if(lv2||c.levB)side.push(['Your pricing or marketing plan changed',0]);if(side.length)r={...r,side}}
- remember(M.e.title,c.l,r.t);log(`${M.e.title}: ${r.t}`,r.luck==='It did not pay off.'?'bad':'');snd(r.luck==='It did not pay off.'?'bad':'ok');albumAdd(M.e.learn,M.e.title);M={k:'evout',r,learn:M.e.learn||''};/* a quiet stretch after every decision: the next event waits at least a game month */if(S.clim&&S.phase==='hq')S.nextEvent=Math.max(S.nextEvent||0,S.clock+120);save();render()}
+ remember(M.e.title,c.l,r.t);log(`${M.e.title}: ${r.t}`,String(r.luck||'').startsWith('It did not pay off')?'bad':'');snd(String(r.luck||'').startsWith('It did not pay off')?'bad':'ok');albumAdd(M.e.learn,M.e.title);M={k:'evout',r,learn:M.e.learn||''};/* a quiet stretch after every decision: the next event waits at least a game month */if(S.clim&&S.phase==='hq')S.nextEvent=Math.max(S.nextEvent||0,S.clock+120);save();render()}
 /* When something is blocked, say what is missing and offer the fix, instead of a toast that vanishes. */
 function hqIdx(c: any){const h=S.b.find((b: any)=>b.t==='hq'&&cityOf(b.i)===(c||S.city));return h?h.i:null}
 /* a decision that arrived this tick (the board's plan, a crisis) is never replaced by an 'upgrade needed' or
@@ -1425,6 +1435,14 @@ function ownQs(generic: any){const n=Math.max(3,generic.length);let dyn: any=[];
  const fresh=dyn.filter((q: any)=>!last.includes(q.k)),pickD=[...fresh,...dyn.filter((q: any)=>last.includes(q.k))].slice(0,n);S.pqLast=pickD.map(q=>q.k);
  const mix=pickD.map(q=>{const a=q.a.map((x: any,i: any)=>({x,k:hh('pqa'+q.k,i+(S.mi||0))})).sort((p: any,r: any)=>p.k-r.k).map((y: any)=>y.x);return{k:'own_'+q.k,q:q.q,a}});
  for(const q of generic){if(mix.length>=n)break;mix.push(q)}return mix.slice(0,n)}
+/* IPO demand is earned, not rolled: the market, how the roadshow went (pitch confidence), growth and buzz.
+   The book needs to be covered at least once; the player sees the number before choosing to list. */
+function ipoBook(conf: any){const k=S.clim?S.clim.k:'normal',h=S.hist||[],n=h.length,g6=n>=7&&h[n-7]>0?h[n-1]/h[n-7]-1:0,why=[];
+ let d=k==='boom'?.8:k==='winter'?.35:.6;if(k==='winter')why.push('it is a funding winter');else if(k==='boom')why.push('the market is booming');
+ const c=((conf||50)-50)/100;d+=c;if(c<=-.1)why.push('the roadshow went badly');else if(c>=.15)why.push('the roadshow went well');
+ if(g6>.1){d+=.1;why.push('revenue is still growing')}else if(g6<0){d-=.1;why.push('revenue is shrinking')}
+ d+=Math.min(.15,(S.hype||0)/500);if((S.hype||0)<20)why.push('few people have heard of you');
+ const cov=Math.round(d/.85*100)/100;return{cov,why:cov>=1?why.filter(w=>!/winter|badly|shrinking|heard/.test(w)):why.filter(w=>/winter|badly|shrinking|heard/.test(w))}}
 function pitchStart(){const g=GOALS[S.goal];if(!g)return;if(mrr()<goalAt(g))return toast(`Investors want ${money(goalAt(g)*12)} ARR first`);if(g.hq&&hqL()<g.hq)return toast(`Bankers want HQ level ${g.hq} first`);
  if(S.clock<(S.pcd||0))return toast('Investors are not taking your calls yet');
  if(g.ipo&&S.clim&&S.clim.k==='winter'&&!S.ipoWinterOk){S.ipoWinterOk=1;return toast('A funding winter: public investors will pay far less for your shares now. Tap again to list anyway, or wait for the market to turn.')}
@@ -1492,7 +1510,7 @@ function buyback(){const c=Math.round(S.cash*.1);if(c<1e6)return toast('Not enou
  S.px=Math.round(S.px*1.03*100)/100;S.mcap=mcapNow();log(`Bought back shares worth ${money(c)}. The stock ticks up.`,'good');toast('Buyback done');snd('coin')}
 function takeTerm(p: any){const g=M.g,v=M.val;
  /* listing day can go wrong: in a weak market or with losses, the book doesn't fill and the IPO is pulled */
- if(g.ipo&&S.clim){const k=S.clim.k,odds=Math.min(.6,(k==='boom'?.39:k==='winter'?.15:.25)+(profitRun(6)?.12:0)+(M.conf>70?.1:0));if(rng()>odds){const fee=Math.max(500000,Math.round(arr()*.01));S.cash-=OUT(fee,'legal','IPO pulled: bankers and listing costs');S.pcd=S.clock+2880;S.ipoPulled=(S.ipoPulled||0)+1;M=null;S.hype=clamp(S.hype-15);S.morale=clamp(S.morale-10);log(`IPO pulled: the book was not fully subscribed. ${money(fee)} in fees gone, and the bankers want two years before trying again.`,'bad');toast('IPO pulled: not enough demand');return}}
+ if(g.ipo&&S.clim){const bk=ipoBook(M.conf);if(bk.cov<1){const fee=Math.max(500000,Math.round(arr()*.01));S.cash-=OUT(fee,'legal','IPO pulled: bankers and listing costs');S.pcd=S.clock+2160;S.ipoPulled=(S.ipoPulled||0)+1;M=null;S.hype=clamp(S.hype-15);S.morale=clamp(S.morale-10);log(`IPO pulled: the book was only ${bk.cov.toFixed(2)} times covered${bk.why.length?' because '+bk.why.slice(0,2).join(' and '):''}. ${money(fee)} in fees gone, and the bankers want 18 months before trying again.`,'bad');toast('IPO pulled: not enough demand');return}}
  if(g.ipo){S.cash+=IN(Math.round(v*p/100),'fund','IPO: new shares sold');S.fin.cur.raised+=Math.round(v*p/100);if(S.cap){dilute(p/100);S.cap.forEach((x: any)=>{if(x.kind==='inv')x.liq=0});S.cap.push({n:'Public shareholders',p,kind:'public'});syncOwn()}else S.own=Math.round(S.own*(1-p/100)*10)/10;S.pop=Math.round(-12+rng()*80);S.mcap=Math.round(v*(1+S.pop/100));S.goal++;return goPublic()}
  const raise=Math.round(v*p/(100-p));S.cash+=IN(raise,'fund','Equity raised');S.fin.cur.raised+=raise;S.own=Math.round(S.own*(1-p/100)*10)/10;S.goal++;S.lastRaise=S.mi||0;if(S.firstRaiseAt==null)S.firstRaiseAt=S.mi||0;S.lastRaiseAmt=raise;S.hype=clamp(S.hype+10);S.val=v;
  log(`${g.n} closed: raised ${money(raise)} at a ${money(v)} valuation. You own ${S.own}%.`,'good');if(v>=UNICORN&&!S.uni){S.uni=1;log(`${S.co} is a unicorn!`,'good')}
@@ -2919,7 +2937,7 @@ const ACTIONS={
  levers:(a: any)=>{if(S.phase!=='hq'&&S.phase!=='garage')return 'not now';return setLevers(a)},
  pa:(a: any)=>{if(!M||M.k!=='pitch')return 'not now';const i=int(a.i,0,3);if(i==null||!M.qs[M.step].a[i])return 'bad answer';return pitchAns(i)},
  term:(a: any)=>{if(!M||M.k!=='term')return 'not now';const p=int(a.p,1,40);if(!(M.g.ipo?[10,20]:[12,20,30]).includes(p))return 'bad term';return takeTerm(p)},
- walk:()=>{if(M&&M.k==='term'&&!M.g.ipo)M=null},
+ walk:()=>{if(M&&M.k==='term'&&!M.g.ipo)M=null;else if(M&&M.k==='term'&&M.g.ipo&&S.clim&&ipoBook(M.conf).cov<1){/* a weak book: the founder waits instead of listing into it */S.pcd=S.clock+360;log('You held the IPO back: the book was too thin. The bankers will try again in three months.');M=null}},
  file:(a: any)=>{const r=RG(a.id);if(!r||S.phase==='intro'||S.phase==='over')return 'bad filing';if(a.id==='incorp'&&!['pvt','llp'].includes(a.v))return 'pick a structure';return file(a.id,a.v)},
  ans:(a: any)=>{if(!M||M.k!=='quiz')return 'not now';const i=int(a.i,0,3);if(i==null)return 'bad answer';return answer(i)},
  scene:(a: any)=>{const i=int(a.i,0,3);if(i==null)return 'bad choice';return sceneChoose(i)},
@@ -3158,7 +3176,7 @@ export const nm=(t:string)=>nameMap(t);
 export function castName(state: any,id: any){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
 /** the home market for the Finances screen: size, share your cities reach, and how full that is */
 export function marketInfo(){if(!S||!S.clim)return null;try{return{size:mktSize(),reach:mktReach(),full:mktFull(),cities:(S.cities||[]).length,abroad:(S.abroad||[]).length}}catch(e){return null}}
-export {dda as ddaLevel,ctxFx,climRoll as climTickForTest};
+export {dda as ddaLevel,ctxFx,climRoll as climTickForTest,oddsNow,choiceDomain,ipoBook};
 export {explainMonth,CATN,mQual,mVal,mShare,supCov,mDist,rivalS,ARCH};
 export {needs,evKind,evWeight,opsNow,opsRaise,prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,runwayInfo,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};
 /** Why the company failed, in the player's own numbers: up to three causes (worst first), the month it

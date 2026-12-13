@@ -88,3 +88,48 @@ export const STORY = { min: 3, lo: 0.85, hi: 1.2, gain: 0.6 };
 /** Stress-aware pacing: above `high` stress a planned threat becomes a breather (unless critical) and trouble
  *  events weigh `troubleX`; under `low` a calm month may become a challenge. */
 export const PACE = { high: 70, low: 10, troubleX: 0.8 };
+
+/* Chances of a risky choice: the story gives a base chance and the company decides the rest.
+   Each term adds w * clamp((feature - c) / s, lo, 1) to the log-odds (lo is -1, or 0 for things that can only hurt).
+   `up` and `down` say why, in the player's words. `rec` is the founder's track record in that area.
+   The total move is capped at `cap` log-odds and the chance stays between `min` and `max`. */
+export type OddsTerm = { f: string; c: number; s: number; w: number; lo?: number; hi?: number; up: string; down: string };
+export const ODDS: { cap: number; min: number; max: number; rec: number; size: number; noise: number; domains: Record<string, OddsTerm[]> } = {
+  cap: 1.4, min: 0.05, max: 0.95, rec: 0.35, size: 0.35, noise: 0.1,
+  domains: {
+    people: [
+      { f: 'morale', c: 60, s: 30, w: 0.6, up: 'your team is in good spirits', down: 'your team is tired' },
+      { f: 'dFire', c: 0, s: 2, w: -0.3, lo: 0, up: '', down: 'you let people go recently' },
+      { f: 'h_care', c: 0.5, s: 0.3, w: 0.3, up: 'you look after your people', down: 'you rarely look after your people' },
+      { f: 'stress', c: 30, s: 40, w: -0.25, up: 'you are calm', down: 'you are stretched thin' },
+    ],
+    money: [
+      { f: 'runwayC', c: 9, s: 9, w: 0.6, up: 'you have plenty of cash', down: 'cash is short' },
+      { f: 'growth', c: 0.02, s: 0.06, w: 0.4, up: 'revenue is growing', down: 'revenue is falling' },
+      { f: 'h_buffer', c: 0.5, s: 0.3, w: 0.25, up: 'you keep a cash cushion', down: 'you spend down to the wire' },
+    ],
+    product: [
+      { f: 'engShort', c: 0, s: 1, w: -0.5, lo: 0, up: '', down: 'too few engineers for your users' },
+      { f: 'noShip', c: 6, s: 12, w: -0.3, up: 'you ship often', down: 'nothing has shipped in a long time' },
+      { f: 'ops', c: 70, s: 30, w: 0.3, up: 'operations run smoothly', down: 'operations are struggling' },
+      { f: 'h_craft', c: 0.5, s: 0.3, w: 0.25, up: 'you care about quality', down: 'you cut corners on quality' },
+    ],
+    market: [
+      { f: 'hype', c: 40, s: 40, w: 0.4, up: 'people are talking about you', down: 'nobody has heard of you' },
+      { f: 'rival', c: 0.3, s: 0.5, w: -0.3, up: 'your rival is weak', down: 'your rival is strong' },
+      { f: 'growth', c: 0.02, s: 0.06, w: 0.3, up: 'customers keep coming', down: 'customers are leaving' },
+      { f: 'supCov', c: 0.8, s: 0.3, w: 0.25, up: 'customers get help fast', down: 'support is overloaded' },
+    ],
+    legal: [
+      { f: 'due', c: 0, s: 2, w: -0.6, lo: 0, up: '', down: 'filings are overdue' },
+      { f: 'regMiss', c: 0, s: 3, w: -0.3, lo: 0, up: '', down: 'registrations are missing' },
+      { f: 'lawGap', c: 0, s: 1, w: -0.4, lo: 0, up: '', down: 'you have no lawyer' },
+      { f: 'h_promise', c: 0.5, s: 0.3, w: 0.25, up: 'you keep your word', down: 'you break promises' },
+    ],
+    general: [
+      { f: 'morale', c: 60, s: 30, w: 0.3, up: 'your team is in good spirits', down: 'your team is tired' },
+      { f: 'runwayC', c: 9, s: 9, w: 0.3, up: 'you have plenty of cash', down: 'cash is short' },
+      { f: 'stress', c: 30, s: 40, w: -0.3, up: 'you are calm', down: 'you are stretched thin' },
+    ],
+  },
+};
