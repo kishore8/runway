@@ -160,3 +160,14 @@ test('the always-loaded country facts match the full packs, and the browser buil
   const cfg = fs.readFileSync(new URL('../next.config.ts', import.meta.url), 'utf8');
   assert.match(cfg, /boot-client/, 'next.config.ts swaps boot.ts for boot-client.ts in the browser build');
 });
+
+test('the data-breach card abroad does not carry India\'s 6-hour CERT-In deadline', async () => {
+  const { PACKS } = await import('../lib/engine/countries/index.ts');
+  const { loc } = await import('../lib/engine/countries/base.ts');
+  const t = 'Indian rules require reporting a cyber incident to CERT-In within 6 hours, and the DPDP Act requires telling affected users.';
+  const want: Record<string, RegExp> = { uk: /ICO within 72 hours/, ng: /NDPC within 72 hours/, sg: /PDPC within 3 days/, ae: /without delay/, us: /state regulators/ };
+  for (const [k, re] of Object.entries(want)) {
+    const out = loc((PACKS as any)[k], t);
+    assert.ok(re.test(out) && !/6 hours|CERT-In/.test(out), `${k}: ${out}`);
+  }
+});
