@@ -200,5 +200,6 @@
 #sheet .fn{margin:0 0 14px}
 #sheet .fn-fb p{font-size:var(--t1);margin:0 0 8px}
 
-/* touch screens: buttons in the sheet and its close button reach the 44px touch target */
-@media (pointer:coarse){#sheet .btn.sm{min-height:44px}#sheet .xclose{width:44px;height:44px}}
+/* touch screens: small buttons everywhere (stage panel, city header, offer bar, sheet) and close buttons
+   reach the 44px touch target; mouse users keep the compact sizes */
+@media (pointer:coarse){#sheet .btn.sm,body .btn.sm,body.stage .sh .btn.sm,#bar .bbtns .btn.sm{min-height:44px}#sheet .xclose,body .xclose{width:44px;height:44px}}
