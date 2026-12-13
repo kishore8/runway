@@ -132,6 +132,8 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         if (!holdIPO) { tryBuild('sales', 3); tryBuild('shield', 4); }
         const hq = state.b.find((b: any) => b.t === 'hq' && b.i < E.PLOT);
         if (!holdIPO && hq && !hq.up && E.busy() < state.builders && E.heads() + 2 >= E.seats() && state.cash > E.cost('hq', hq.lvl + 1) * 3 && hq.lvl < 6) act({ type: 'upgrade', i: hq.i });
+        // a careful founder also reads the next round's checklist: when the only thing missing is a bigger HQ, build it
+        else if (gNow?.hq && E.hqL() < gNow.hq && m >= (X.goalAt ? X.goalAt(gNow) : gNow.at) && hq && !hq.up && E.busy() < state.builders && state.cash > E.cost('hq', hq.lvl + 1) * 1.5) act({ type: 'upgrade', i: hq.i });
         E.bindView(state);
         const up = state.b.filter((b: any) => !b.up && b.lvl && b.t !== 'hq' && (b.t !== 'farm' || state.users > E.cap() * 0.85)).sort((a: any, b: any) => a.lvl - b.lvl)[0];
         if (!holdIPO && up && E.busy() < state.builders && rw > 12 && state.cash > E.cost(up.t, up.lvl + 1) * 4 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
