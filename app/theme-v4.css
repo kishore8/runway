@@ -687,7 +687,6 @@ details.ct{padding:0}details.ct>summary{list-style:none;cursor:pointer;padding:1
 .tour-ring{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,10,14,.72);outline:2px solid #f5c542;pointer-events:none;transition:all .25s ease}
 .tour-dim{position:fixed;inset:0;background:rgba(8,10,14,.72)}
 .tour-card{position:fixed;left:50%;transform:translateX(-50%);width:min(92vw,420px);background:var(--panel,#1d2129);color:var(--ink,#e8eaed);border:1px solid var(--line,#333);border-radius:14px;padding:16px 18px;display:grid;gap:8px;box-shadow:0 12px 32px rgba(0,0,0,.4)}
-.tour-card[style*="translateY"]{transform:translate(-50%,-50%)}
 .tour-card h3{margin:0;font-size:18px}.tour-card p{margin:0;font-size:15px;line-height:1.5}.tour-n{font-size:12px!important;color:var(--mut,#9aa3ad)}
 .tour-b{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}.tour-b .btn{min-height:40px}
 @media (prefers-reduced-motion:reduce){.tour-ring{transition:none}}
