@@ -66,6 +66,8 @@ let PK=null,CTRY='in';
 const fmtIn=n=>{n=Math.round(n);const a=Math.abs(n),s=n<0?'-':'',f=(x,d)=>String(parseFloat(x.toFixed(d)));
  return a>=1e7?s+f(a/1e7,a>=1e9?0:a>=1e8?1:2)+'Cr':a>=1e5?s+f(a/1e5,a>=1e6?1:2)+'L':a>=1e3?s+f(a/1e3,1)+'k':String(n)};
 const fmt=n=>PK?fmtI(n):fmtIn(n);
+/* the most a company can spend on marketing in a month (₹100 crore); the API allows the same */
+const BUDMAX=1e9;
 const money=n=>PK?moneyP(PK,n):(n<0?'−₹':'₹')+fmtIn(Math.abs(n));
 const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
 const rnd=n=>Math.floor(rng()*n);
@@ -1239,7 +1241,7 @@ export function adviceInfo(){if(!S||!S.clim||S.phase!=='hq')return [];const T=(f
  /* money */
  const recentUp=(S.trail||[]).some(t=>t.k==='levers'&&t.mi>=(S.mi||0)-1&&/marketing to/.test(t.t)),seasonOn=!!S.budgetPlan;
  if(rw<4&&L.budget>0&&(rw<2||!(recentUp||seasonOn))){const b=Math.round((seasonOn&&S.budgetPlan.budget!=null?Math.min(S.budgetPlan.budget,L.budget)*.6:L.budget*.4)/1000)*1000;add(10,advisor(),`Only about ${Math.max(1,Math.round(rw))} months of cash left`,`${seasonOn?'The season push has to end early. ':''}Cut marketing to ${money(b)} now, chase every unpaid invoice, and start talking to investors or a lender this week. Survival first, growth second.`,lv({budget:b}),`Cut marketing to ${money(b)}`,'When runway is short, founders cut what does not pay back within months, collect cash owed, and start raising before they are desperate.')}
- if(e.ltvcac>=3&&rw>12&&m>0&&!seasonOn){const b=Math.round(Math.max(L.budget*1.3,L.budget+50000)/1000)*1000;add(6,advisor(),'Marketing is paying back well',`Each customer is worth ${e.ltvcac.toFixed(1)} times what it costs to win them, and you have over a year of cash. Spending more here grows revenue profitably.`,lv({budget:b}),`Raise marketing to ${money(b)}`,'Spend more on marketing while a customer is worth at least three times what it costs to win, and stop when it is not.')}
+ if(e.ltvcac>=3&&rw>12&&m>0&&!seasonOn&&L.budget<BUDMAX){const b=Math.min(BUDMAX,Math.round(Math.max(L.budget*1.3,L.budget+50000)/1000)*1000);add(6,advisor(),'Marketing is paying back well',`Each customer is worth ${e.ltvcac.toFixed(1)} times what it costs to win them, and you have over a year of cash. Spending more here grows revenue profitably.`,lv({budget:b}),`Raise marketing to ${money(b)}`,'Spend more on marketing while a customer is worth at least three times what it costs to win, and stop when it is not.')}
  if(e.ltvcac>0&&e.ltvcac<1&&L.budget>0){const b=Math.round(L.budget*.5/1000)*1000;add(8,advisor(),'Marketing is losing money',`A customer is worth only ${e.ltvcac.toFixed(1)} times what it costs to win them: every rupee of ads loses money. Halve it and fix retention first.`,lv({budget:b}),`Halve marketing to ${money(b)}`,'Never scale marketing that loses money per customer. Fix the product or retention first, then spend.')}
  if(L.disc>=15&&rw<12)add(6,advisor(),`A ${L.disc}% discount is eating your margin`,'Discounts bring customers who leave when they end. With under a year of cash, end the discount and compete on product.',lv({disc:0}),'End the discount','Discounts are a loan against future margin. Use them for a launch or a season, not as a strategy.')
  if(q>1.1&&L.price<=1.02&&sc>.7)add(5,whoMkt(),'Customers rate you above the rest: charge for it',`Your product is clearly better than what customers expect for the price. A 10% price rise loses few customers and goes straight to profit.`,lv({price:Math.min(1.5,Math.round((L.price+.1)*100)/100)}),'Raise price 10%','The best time to raise prices is when customers clearly get more than they pay for.')
@@ -1607,7 +1609,7 @@ const segChurn=()=>{if(!S.clim||S.phase!=='hq')return 1;const m=segMix(),r=S.riv
 function econ(){const u=Math.max(1,S.users),arpu=mrr()/u,vp=.1*cityMul('ops'),margin=arpu*(1-vp),ch=churnM(),cac=cacV();
  return{arpu:Math.round(arpu),margin:Math.round(margin),churn:Math.round(ch*1000)/10,cac,ltv:Math.round(margin/Math.max(.005,ch)),ltvcac:Math.round(margin/Math.max(.005,ch)/cac*10)/10,payback:Math.round(cac/Math.max(1,margin)*10)/10,bm:burnMult(),mktUsers:Math.round(lev().budget/cac)}}
 function setLevers(a){const L=lev(),n=(v,lo,hi,d)=>{v=Number(v);return Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d};
- L.price=Math.round(n(a.price,.7,1.5,L.price)*100)/100;L.disc=Math.round(n(a.disc,0,40,L.disc));L.budget=Math.round(n(a.budget,0,50000000,L.budget)/1000)*1000;
+ L.price=Math.round(n(a.price,.7,1.5,L.price)*100)/100;L.disc=Math.round(n(a.disc,0,40,L.disc));L.budget=Math.round(n(a.budget,0,BUDMAX,L.budget)/1000)*1000;
  if(Array.isArray(a.mix)&&a.mix.length===3){const m=a.mix.map(v=>n(v,0,100,0)),t=m[0]+m[1]+m[2];if(t>0)L.mix=m.map(v=>Math.round(v/t*100))}
  if(a.plan&&typeof a.plan==='object'){const mo=int(a.plan.months,1,4)??2,pb=Number(a.plan.budget),pd=Number(a.plan.disc);S.budgetPlan={...(Number.isFinite(pb)?{budget:Math.max(0,Math.round(pb/1000)*1000)}:{}),...(Number.isFinite(pd)?{disc:Math.max(0,Math.min(40,Math.round(pd)))}:{}),at:(S.mi||0)+mo}}
  log(`New plan: price ${Math.round(L.price*100)}% of list, ${L.disc}% discount, marketing ${money(L.budget)} a month.`)}

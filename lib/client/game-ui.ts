@@ -1526,7 +1526,7 @@ function fnGrowth(){const e=econ(),L=lev(),who=goods()?'customer':'user',hint=t=
  const levers=fnCard('Pricing and marketing',`<p class="fn-note">Changes apply from now on and show up in next month's numbers.</p>
   ${lever('lv-price','Price, % of list',`${Math.round(L.price*100)}%`,`<input type="range" id="lv-price" min="70" max="150" step="5" value="${Math.round(L.price*100)}" oninput="${upd}=this.value+'%'">`,`Higher prices raise revenue per ${who} but slow growth.`)}
   ${lever('lv-disc','Discount',`${L.disc}%`,`<input type="range" id="lv-disc" min="0" max="40" step="5" value="${L.disc}" oninput="${upd}=this.value+'%'">`,'Discounts speed up growth and cut revenue on every order.')}
-  ${lever('lv-budget','Marketing budget a month',money(L.budget),`<input type="range" id="lv-budget" min="0" max="${Math.max(2000000,Math.round(mrr()*.8/100000)*100000)}" step="50000" value="${L.budget}" oninput="${upd}=window.__money(+this.value)">`,`At about ${money(cacV())} per new ${who}, this buys about ${fmt(e.mktUsers)} a month.`)}
+  ${lever('lv-budget','Marketing budget a month',money(L.budget),`<input type="range" id="lv-budget" min="0" max="${Math.min(1e9,Math.max(2000000,Math.round(mrr()*.8/100000)*100000))}" step="50000" value="${L.budget}" oninput="${upd}=window.__money(+this.value)">`,`At about ${money(cacV())} per new ${who}, this buys about ${fmt(e.mktUsers)} a month.`)}
   <h4 class="fn-h4">Channel mix</h4>
   ${[['Instagram and Google ads',0],['Influencers and creators',1],['Offline: posters, events, local shop tie-ups',2]].map(([n,i])=>lever('lv-m'+i,n,`${L.mix[i]}%`,`<input type="range" id="lv-m${i}" min="0" max="100" step="5" value="${L.mix[i]}" oninput="${upd}=this.value+'%'">`,'')).join('')}
   <p class="fn-note">${sec().grp==='goods'?'Consumer brands usually get the most from creators and offline retail.':'Apps and software usually get the most from performance ads.'} Shares are normalised to 100%.</p>
@@ -2271,7 +2271,7 @@ const A={
   bootGo:()=>send({type:'bootstrap'}),
   noteOpen:()=>{if(!NOTE)return;$('#note').classList.remove('on');LM={k:'note'};renderModal()},
   needGo:async v=>{const P=S.pending,a=P&&P.acts&&P.acts[+v];if(!a)return;await send({type:'dismiss'});send(a.act)},
- adviceGo:v=>{const a=ADV[+v];if(a&&a.act){toast(a.al);send(a.act)}},advHire:async v=>{const [r,n]=String(v).split('|');const k=Math.max(1,Math.min(5,+n||1));for(let j=0;j<k;j++)await send({type:'hire',r});toast(k>1?`Offers sent to ${k} people.`:'Offer sent.');if(LM)renderModal()},
+ adviceGo:async v=>{const a=ADV[+v];if(!a||!a.act)return;const x=a.act,was=S.lev?S.lev.budget:0;await send(x);if(x.type==='levers'&&x.budget!=null){const now=S.lev?S.lev.budget:0;toast(now===was?`Marketing stays at ${money(now)} a month: that is the most you can spend.`:`Marketing is now ${money(now)} a month.`)}else toast(a.al)},advHire:async v=>{const [r,n]=String(v).split('|');const k=Math.max(1,Math.min(5,+n||1));for(let j=0;j<k;j++)await send({type:'hire',r});toast(k>1?`Offers sent to ${k} people.`:'Offer sent.');if(LM)renderModal()},
  desk:()=>{LM={k:'desk'};renderModal()},deskDo:v=>{const [id,i]=String(v).split('|');send({type:'desk',id,i:+i})},
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
