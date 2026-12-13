@@ -693,3 +693,38 @@ details.ct{padding:0}details.ct>summary{list-style:none;cursor:pointer;padding:1
 /* suggested questions are tap targets, not inline links: give each a full-height row */
 .ask-sug{display:grid;gap:6px}.ask-sug .linkbtn{display:block;width:100%;text-align:left;min-height:40px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);text-decoration:none}
 body.stage .hud .pill.hud-tog{min-height:36px;min-width:44px;justify-content:center;align-items:center}
+
+/* ---- Finances cleanup (Dec 2026) ----
+   A solid header (title, tabs and the close button) that content scrolls under; phone tables stack into one card per row;
+   the money history reads like a bank statement, grouped by month. */
+#sheet{--sh-pt:28px;--sh-px:28px}
+@media (max-width:640px){#sheet{--sh-pt:14px;--sh-px:16px}}
+.fn .fn-top{position:sticky;top:calc(var(--sh-pt,0px) * -1);z-index:3;background:var(--panel,#1a2128);margin:calc(var(--sh-pt,0px) * -1) calc(var(--sh-px,0px) * -1) 0;padding:var(--sh-pt,0px) var(--sh-px,0px) 0}
+.fn .fn-top .fn-head{padding-right:52px;min-height:44px;align-items:center}
+#sheet .xclose,#modal .xclose{z-index:5}
+.fn .fn-top .fn-tabs{margin-bottom:0}
+.fn .fn-body{padding-top:16px}
+.fn .seg-row span{font-weight:600;color:var(--ink)}
+.fn .seg-row small{font-size:var(--t1);line-height:1.4;color:var(--mut);margin:-2px 0 8px}
+.fn .seg+p{font-size:var(--t1);color:var(--mut);margin:4px 0 0}
+.fn .fn-lg+.fn-lg{margin-top:14px}
+.fn .fn-lg h4{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0;padding:8px 0;border-bottom:1px solid var(--line2);font:600 12px/1.2 var(--fb);letter-spacing:.04em;text-transform:uppercase;color:var(--ink2)}
+.fn .fn-lg h4 small{display:flex;gap:10px;font:600 var(--t1) var(--fm);letter-spacing:0;text-transform:none}
+.fn .fn-lg h4 .pos{color:var(--up)}.fn .fn-lg h4 .neg{color:var(--dn)}
+.fn .fn-lt small{display:block;margin-top:2px;font-size:var(--t1);color:var(--mut);font-weight:400}
+@media (max-width:640px){
+ .fn .fn-top .fn-head h2{font-size:22px}
+ .fn .fn-top .fn-head{min-height:40px}
+ .fn .fn-top .fn-tabs{margin:6px 0 0;padding:0}
+ .fn .fn-stack{overflow:visible;margin:0;padding:0}
+ .fn .fn-stack table,.fn .fn-stack tbody,.fn .fn-stack tr{display:block;width:100%}
+ .fn .fn-stack thead{display:none}
+ .fn .fn-stack tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--fn-rule)}
+ .fn .fn-stack td.fn-opt{display:none}
+ .fn .fn-stack tbody th{position:static;grid-column:1/3;max-width:none;min-width:0;padding:0;border:0;box-shadow:none;background:none;font-weight:600;color:var(--ink)}
+ .fn .fn-stack td{display:flex;flex-direction:column;align-items:flex-start;padding:0;border:0;text-align:left;font-size:var(--t1)}
+ .fn .fn-stack td::before{content:attr(data-l);font:400 11px/1.3 var(--fb);color:var(--mut);margin-bottom:1px}
+ .fn .fn-stack td.fn-key{grid-column:3/4;grid-row:1;align-items:flex-end;text-align:right;font-size:var(--t2);font-weight:700}
+ .fn .fn-stack td.fn-key::before{display:none}
+ .fn .fn-stack tbody tr:hover td,.fn .fn-stack tbody tr:hover th{background:none}
+}

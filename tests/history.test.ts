@@ -15,7 +15,7 @@ test('a trimmed answer is much smaller, and the full history joins back exactly'
   const a = states[0], pub = E.publicState(a), t = trimForClient(pub);
   const full = JSON.stringify(pub).length, cut = JSON.stringify(t).length;
   assert.ok(t.cut, 'long histories were cut');
-  assert.ok(cut < full * 0.6, `answer ${cut} bytes vs ${full} untrimmed`);
+  assert.ok(cut < full * 0.7, `answer ${cut} bytes vs ${full} untrimmed`); // one Operations line a month keeps the ledger short, so there is less to trim
   assert.deepEqual(withHistory(t, historyOf(a)), strip(pub));
 });
 

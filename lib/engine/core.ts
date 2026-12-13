@@ -792,15 +792,16 @@ const LEDMAX=400,LGRP: any={op:'ebitda',sale:'ebitda',collect:'ebitda',abroad:'e
 let WHY='';
 const r2=(v: any)=>Math.round(v*100)/100;
 function ledInit(){if(S.led&&S.led.e)return S.led;S.led={bal:S.cash||0,acc:{rev:0,sal:0,ops:0,un:0},cur:{},e:[{m:S.mi||0,c:'open',t:'Opening balance',a:0,b:r2(S.cash||0)}],n:1};return S.led}
-function ledPush(a: any,c: any,t: any,x?: any){const L=ledInit();L.bal+=a;L.cur[c]=(L.cur[c]||0)+a;const last=L.e[L.e.length-1];
+function ledPush(a: any,c: any,t: any,x?: any,mo?: number){const L=ledInit();L.bal+=a;L.cur[c]=(L.cur[c]||0)+a;const last=L.e[L.e.length-1];
  if(last&&last.c===c&&last.m===(S.mi||0)&&last.t===t&&(c==='collect'||c==='sale')){last.a=r2(last.a+a);last.b=r2(L.bal);last.k=(last.k||1)+1;return}
- const e: any={m:S.mi||0,c,t:str(t||'',140),a:r2(a),b:r2(L.bal)};if(x)e.x=x;L.e.push(e);L.n=(L.n||0)+1;if(L.e.length>LEDMAX)L.e.splice(0,L.e.length-LEDMAX)}
-function ledFlush(){const L=ledInit(),x: any=L.acc;if(!x.rev&&!x.sal&&!x.ops&&!x.un)return;const net=x.rev-x.sal-x.ops+x.un;L.acc={rev:0,sal:0,ops:0,un:0};
- ledPush(net,'op','Operations',{rev:r2(x.rev),sal:r2(x.sal),ops:r2(x.ops),un:r2(x.un)});if(x.un){L.cur.op-=x.un;L.cur.short=(L.cur.short||0)+x.un}}
-/* Money in, money out, or a new balance; each returns the amount so the caller still changes S.cash itself. */
-function IN(v: any,c: any,t: any){v=+v||0;if(v){ledFlush();ledPush(v,c,t)}return v}
-function OUT(v: any,c: any,t: any){v=+v||0;if(v){ledFlush();ledPush(-v,c,t)}return v}
-function SETC(v: any,c: any,t: any){const d=v-S.cash;if(Math.abs(d)>1e-9){ledFlush();ledPush(d,c,t)}return v}
+ const e: any={m:mo??(S.mi||0),c,t:str(t||'',140),a:r2(a),b:r2(L.bal)};if(x)e.x=x;L.e.push(e);L.n=(L.n||0)+1;if(L.e.length>LEDMAX)L.e.splice(0,L.e.length-LEDMAX)}
+function ledFlush(mo?: number){const L=ledInit(),x: any=L.acc;if(Math.abs(x.rev)<.5&&Math.abs(x.sal)<.5&&Math.abs(x.ops)<.5&&Math.abs(x.un||0)<.5)return;const net=x.rev-x.sal-x.ops+x.un;L.acc={rev:0,sal:0,ops:0,un:0};
+ ledPush(net,'op','Operations',{rev:r2(x.rev),sal:r2(x.sal),ops:r2(x.ops),un:r2(x.un)},mo);if(x.un){L.cur.op-=x.un;L.cur.short=(L.cur.short||0)+x.un}}
+/* Money in, money out, or a new balance; each returns the amount so the caller still changes S.cash itself.
+   Day-to-day sales and costs build up in L.acc and are written as one Operations line when the month closes. */
+function IN(v: any,c: any,t: any){v=+v||0;if(v)ledPush(v,c,t);return v}
+function OUT(v: any,c: any,t: any){v=+v||0;if(v)ledPush(-v,c,t);return v}
+function SETC(v: any,c: any,t: any){const d=v-S.cash;if(Math.abs(d)>1e-9)ledPush(d,c,t);return v}
 function ACC(r: any,s: any,o: any){const L=ledInit();L.acc.rev+=r;L.acc.sal+=s;L.acc.ops+=o;return r-s-o}
 /* Safety net: anything that changed cash without going through the ledger is recorded as "unrecorded" (tests fail on it). */
 function ledCheck(){if(!S||S.cash==null)return;const L=ledInit(),x: any=L.acc,d=S.cash-(L.bal+x.rev-x.sal-x.ops+x.un);if(Math.abs(d)>.01){ledFlush();ledPush(d,'unrec','Unrecorded change');L.u=(L.u||0)+1}}
@@ -921,7 +922,7 @@ function rivalStep(){if(S.phase!=='hq')return;if(!S.rival)S.rival={...rivalS(),n
  else if(mv.news==='raised')log(`${n} raised a new round to fight you for customers. Competition just got tougher.`,'bad');
  else if(mv.news==='weakened')log(`${n} is losing customers to you. Your better value is paying off.`,'good');
  else if(mv.news==='priceUp')log(`${n} raised its prices back toward normal.`)}
-function closeMonth(rev: any,sal: any,ops: any){ledFlush();const debtPaid=payLoans(rev)||0;if(rev-sal-ops>0&&S.phase==='hq'){S.msd=S.msd||{};if(!S.msd.prof){S.msd.prof=1;cameo('profit');S.album=S.album||[];S.album.push({id:'prof',t:'First profitable month',mi:S.mi,sy:S.sy,sm:S.sm})}}const f=S.fin,c=f.cur,i=S.mi-1;rev=Math.round(rev+(c.sale||0));sal=Math.round(sal);ops=Math.round(ops);wcStep(rev);apStep();
+function closeMonth(rev: any,sal: any,ops: any){ledFlush(Math.max(0,(S.mi||0)-1));/* the month that just ended */const debtPaid=payLoans(rev)||0;if(rev-sal-ops>0&&S.phase==='hq'){S.msd=S.msd||{};if(!S.msd.prof){S.msd.prof=1;cameo('profit');S.album=S.album||[];S.album.push({id:'prof',t:'First profitable month',mi:S.mi,sy:S.sy,sm:S.sm})}}const f=S.fin,c=f.cur,i=S.mi-1;rev=Math.round(rev+(c.sale||0));sal=Math.round(sal);ops=Math.round(ops);wcStep(rev);apStep();
  const other=FIN.otherMovement({cash:S.cash,start:c.start,raised:c.raised,debtPaid,ebitda:rev-sal-ops}),{marketing:mk,infra:inf,office:off,admin:adm}=FIN.splitOps(ops,c.mk),pr=S.phase==='hq'?Object.keys(ROLES).reduce((o,r)=>{const v=Math.round(st(r)*roleSal(r)*cityMul('sal')*salCut());if(v)o[r]=v;return o},{} as any):null,rec: any={m:dstr(i),fy:fyOf(i),rev,sal,ops,mk,inf,off,adm,pr,heads:S.phase==='hq'?heads():S.team+1,users:S.users,other,ebitda:rev-sal-ops,pbt:rev-sal-ops+other,tax:0,gst:Math.round(rev*gstR()),start:Math.round(c.start),fund:Math.round(c.raised),debt:debtPaid,orders:Math.round(c.sale||0),units:unitsOf(rev),price:unitPrice()};
  {const L=ledInit(),it: any={};let sm=0;for(const k in L.cur){if(LGRP[k])continue;const v=Math.round(L.cur[k]);if(v){it[k]=v;sm+=v}}const d=other-sm;if(d)it[Math.abs(d)<=5?'round':'early']=d;rec.items=it;
   const capex=-Math.round((L.cur.build||0)+(L.cur.land||0));S.fa=(S.fa||[]).filter((x: any)=>x.left>0);if(capex>0)S.fa.push({a:capex,left:60});let dep=0;for(const x of S.fa){dep+=x.a/60;x.left--}dep=Math.round(dep);
