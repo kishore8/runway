@@ -20,12 +20,22 @@ on:
 
 jobs:
   migrate:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # Only a push to this repository's own main may migrate the live database. `branches: [main]`
+    # above also matches a pull request from a fork whose branch is called main, and CI runs on pull
+    # requests, so without this check a stranger's migration SQL would run with these secrets.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      # passed as data, never pasted into the script
+      ALREADY_APPLIED: ${{ github.event.inputs.already_applied }}
     steps:
       - name: Skip when secrets are not set
         id: gate
@@ -43,6 +53,10 @@ jobs:
         if: steps.gate.outputs.run == 'yes'
         run: |
           supabase link --project-ref fkuwlydvyqtjzfxnmste --password "$SUPABASE_DB_PASSWORD"
-          if [ -n "${{ github.event.inputs.already_applied }}" ]; then supabase migration repair --status applied ${{ github.event.inputs.already_applied }} --password "$SUPABASE_DB_PASSWORD"; fi
+          if [ -n "$ALREADY_APPLIED" ]; then
+            case "$ALREADY_APPLIED" in *[!0-9\ ]*) echo "already_applied must be version numbers separated by spaces"; exit 1;; esac
+            # shellcheck disable=SC2086 # one argument per version
+            supabase migration repair --status applied $ALREADY_APPLIED --password "$SUPABASE_DB_PASSWORD"
+          fi
           supabase migration list --password "$SUPABASE_DB_PASSWORD"
           supabase db push --password "$SUPABASE_DB_PASSWORD" --include-all
