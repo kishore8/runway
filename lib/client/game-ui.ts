@@ -619,6 +619,11 @@ function init3D(el){
   try{window.__W=W}catch(e){}
   requestAnimationFrame(loop3D);return true}
  catch(err){console.warn('3D unavailable',err);W={on:false};return false}}
+/* Leaving the game frees the 3D city's GPU context. Each visit to /play builds a new renderer, and
+ browsers allow only about 16 live WebGL contexts, so without this every return trip leaked one.
+ Losing the context frees every geometry and texture uploaded to it at once. */
+function dispose3D(){const w=W;w.on=false;try{if(w.ro)w.ro.disconnect()}catch(e){}try{if(w.cp&&w.cp.dispose)w.cp.dispose()}catch(e){}
+ try{if(w.r){w.r.dispose();w.r.forceContextLoss();w.r.domElement.remove()}}catch(e){}}
 function pick3D(e){const rc=W.r.domElement.getBoundingClientRect();W.mouse.set((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);W.ray.setFromCamera(W.mouse,W.cam);
  const objs=[...Object.values(W.bub).map(b=>b.m),...Object.values(W.blds).map(b=>b.g),...Object.values(W.lands),...W.tiles];if(W.home.visible)objs.push(W.home);if(W.surM&&W.surM.visible)objs.push(W.surM);
  const hits=W.ray.intersectObjects(objs,true);for(const h of hits){let o=h.object;while(o&&o.userData.i===undefined&&o.userData.collect===undefined&&o.userData.land===undefined&&o.userData.sur===undefined)o=o.parent;if(o&&(o.visible!==false))return o.userData}return null}
@@ -2291,7 +2296,7 @@ export function mountGame(root,opts={}){CFG=opts||{};MOUNTED=true;if(typeof wind
   if(e.key==='Enter'&&(e.target.id==='lgcode'||e.target.id==='lgname')){e.preventDefault();A[e.target.id==='lgcode'?'lg_join':'lg_create']()}
   if(e.key==='Escape'){const P=S&&S.pending;if(!P&&LM){LM=null;renderModal()}}};
  root.addEventListener('click',onClick);document.addEventListener('change',onChange);
-  document.addEventListener('input',e=>{const t=e.target;if(!t||!t.matches||!t.matches('[data-act=negSlide]')||!DJ)return;DJ.p=+t.value;const p=plInfo(),n=p&&p.neg;if(!n||!n.range)return;const amt=Math.round(n.range[0]+(n.range[1]-n.range[0])*DJ.p/100),a=document.getElementById('negAmt');if(a)a.textContent=money(amt);const b=document.querySelector('[data-act=negOffer]');if(b)b.textContent='Offer '+money(amt)});document.addEventListener('keydown',onKey);
+  const onInput=e=>{const t=e.target;if(!t||!t.matches||!t.matches('[data-act=negSlide]')||!DJ)return;DJ.p=+t.value;const p=plInfo(),n=p&&p.neg;if(!n||!n.range)return;const amt=Math.round(n.range[0]+(n.range[1]-n.range[0])*DJ.p/100),a=document.getElementById('negAmt');if(a)a.textContent=money(amt);const b=document.querySelector('[data-act=negOffer]');if(b)b.textContent='Offer '+money(amt)};document.addEventListener('input',onInput);document.addEventListener('keydown',onKey);
  render();sync();loadHof();loadMe();setTimeout(pendingJoin,800);setTimeout(()=>loadOffers(true),2500);loadNews();
  let unsub=null;if(CFG.subscribeNews)try{unsub=CFG.subscribeNews(n=>{NEWS=[n,...NEWS].slice(0,20);setHTML($('#ticker'),tickerHTML())})}catch(e){}
  /* a hidden tab skips the tick: predict, render and auto-collect wait, and visibilitychange syncs on return */
@@ -2303,4 +2308,4 @@ export function mountGame(root,opts={}){CFG=opts||{};MOUNTED=true;if(typeof wind
    if(!S.pending&&!LM&&Date.now()-lastAuto>12000&&S.b.some(b=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2)){lastAuto=Date.now();snd('coin');send({type:'collectAll'})}}
   if(n%20===0&&!document.hidden&&!Q.length&&(S.phase==='hq'||S.phase==='garage'))sync();if(n%60===0)loadMe();if(n%120===0&&!CFG.subscribeNews)loadNews()},1000);
  const vis=()=>{if(document.visibilityState==='visible')sync();else flushNow()};document.addEventListener('visibilitychange',vis);window.addEventListener('pagehide',flushNow);
- return()=>{MOUNTED=false;clearInterval(iv);root.removeEventListener('click',onClick);document.removeEventListener('change',onChange);document.removeEventListener('keydown',onKey);document.removeEventListener('visibilitychange',vis);window.removeEventListener('pagehide',flushNow);flushNow();if(unsub)try{unsub()}catch(e){}W.on=false}}
+ return()=>{MOUNTED=false;clearInterval(iv);root.removeEventListener('click',onClick);document.removeEventListener('change',onChange);document.removeEventListener('keydown',onKey);document.removeEventListener('input',onInput);document.removeEventListener('visibilitychange',vis);window.removeEventListener('pagehide',flushNow);flushNow();if(unsub)try{unsub()}catch(e){}dispose3D()}}
