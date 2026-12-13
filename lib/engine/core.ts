@@ -1274,7 +1274,7 @@ const evDyn=(e: any,X: any)=>{if(!e.dyn)return e;try{return e.dyn(X,e)||e}catch(
 function stalled(){const h=S.hist||[];if(h.length<14)return false;const a=h[h.length-13],b=h[h.length-1];return a>0&&b/a<1.12}
 function plateauEvent(){if(!S.clim||S.listed||S.phase!=='hq'||(S.goal||0)<2||!stalled())return null;const mi=S.mi||0;if(mi-(S.platAt??-99)<18)return null;
  const forced=(S.platN||0)>=1&&mi-(S.firstRaiseAt??0)>=120;S.platAt=mi;S.platN=(S.platN||0)+1;
- const a=Math.max(arr(),mrr()*12),prof=(S.fin&&S.fin.months||[]).slice(-6).filter((x: any)=>opNet(x)>0).length>=4,pe=Math.round(a*(prof?3:1.5)*(clim().fm||1)/1e5)*1e5,peMe=payout(pe),why=`Revenue has grown less than 12% in a year${prof?' while the company makes a profit':''}.`;
+ const a=Math.max(arr(),mrr()*12),prof=(S.fin&&S.fin.months||[]).slice(-6).filter((x: any)=>opNet(x)>0).length>=4,pe=Math.round(a*(prof?1.75:.6)*(clim().fm||1)/1e5)*1e5,peMe=payout(pe),why=`Revenue has grown less than 12% in a year${prof?' while the company makes a profit':''}.`;
  const c: any[]=[{l:'Open a new market (about a fifth of your cash)',fx:{cashPct:-20,usersPct:25,hype:8,morale:4},t:'A new city, a new team, new customers. Growth comes back, for now.'},
   {l:'Bet on a second product',odds:.45,win:{fx:{cashPct:-15,usersPct:35,hype:12,morale:6},t:'It works. Customers buy both, and the growth chart bends upward again.'},lose:{fx:{cashPct:-25,morale:-10,hype:-6},t:'Nobody wanted it. A year of work and a lot of cash, written off.'}},
   {l:`Sell to a private equity firm for ${money(pe)} (${peMe>0?`you get ${money(peMe)}`:'investors are paid first: you get nothing'})`,pe,t:''},
