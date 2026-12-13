@@ -35,7 +35,7 @@ const ENDN={ipo:'Listed',acq:'Acquired',broke:'Ran out of cash',burnout:'Burned 
 const $=(s: any)=>document.querySelector(s);
 const rnd=(n: any)=>Math.floor(Math.random()*n);
 
-let lastAuto=0,lastExp=0,S: any=null,LM: any=null,MV: any=null,sel='qcom',toastT=0,inflight=false,aiAvailable=false,HOF: any=[],skew=0;
+let lastAuto=0,lastExp=0,S: any=null,LM: any=null,MV: any=null,sel='qcom',toastT: any=0,inflight=false,aiAvailable=false,HOF: any=[],skew=0;
 let LGS: any=null,LGTAB='week',LGOPEN=0,LGLEAVE: any=null;
 let DLM: any=null,DLMBUSY=false,RETRY=false;
 let PAYING=false,LEDF='all',LEDN=60;const PHONE=()=>typeof innerWidth!=='undefined'&&innerWidth<641,LEDP=()=>PHONE()?12:60;
@@ -1938,7 +1938,7 @@ function glossHTML(k: any){const g=k&&termByKey(k);
  return `<h2>📖 Founder's glossary</h2><p class="muted">Plain-English meanings. New to business? Start with Revenue, Burn, Runway and Churn.</p><dl class="glbox">${[...GLOSS].sort((a,b)=>a.t.localeCompare(b.t)).map(x=>`<dt><button class="linkbtn" data-act="gloss" data-v="${x.k}">${esc(x.t)}</button></dt><dd class="muted">${esc(x.d.split('. ')[0])}.</dd>`).join('')}</dl><button class="btn" data-act="close">Close</button>`}
 /* Event outcomes show as a small notice that fades out; tapping it opens the full result and the lesson.
    Outcomes that need a next step (a term sheet, a city) still open as a panel. */
-let NOTE: any=null,NOTED: any=null,NOTEDK: any=null,noteT=0;
+let NOTE: any=null,NOTED: any=null,NOTEDK: any=null,noteT: any=0;
 /* results already shown, by their text, for 30 minutes and across reloads: a later answer from the server that still carries one (or carries it again) never brings it back */
 const NOTESEEN={m:(()=>{try{return JSON.parse(localStorage.getItem('runway-notes')||'{}')}catch(e){return {}}})(),has(k: any){const t=this.m[k];return !!t&&(k.includes('#')||Date.now()-t<18e5)},add(k: any){const n=Date.now();this.m[k]=n;for(const x in this.m)if(n-this.m[x]>864e5)delete this.m[x];try{localStorage.setItem('runway-notes',JSON.stringify(this.m))}catch(e){}}};
 function noteShow(P: any){NOTE={r:P.r,learn:P.learn};const n=$('#note');if(!n)return;const t=String(P.r.t||'');n.innerHTML=`${P.r.luck?`<b>${esc(P.r.luck)}</b> `:''}${esc(t.slice(0,140))}${t.length>140?'…':''}<span class="muted">${P.learn?'Tap for the lesson':'Tap for details'}</span>`;n.classList.add('on');clearTimeout(noteT);noteT=setTimeout(()=>n.classList.remove('on'),7000)}
@@ -2117,11 +2117,11 @@ async function api(path: any,body?: any){
 const TAPK=[/^(fin|cfo|ledger|fn|fintab|cash|pnl|tax|loan|bank|raise|pitch|pAns|term|cap)/i,/^(inbox|msg|reply)/i,/^(team|hire|fire|ppl|crew|people|cityLead|pplUse|seat|depts)/i,/^(build|upgrade|tile|bld|collect|land|builder)/i,/^(compete|attack|city|expand|buyRival|rival|pvp|duel|lg_|empire|group|g_|goCity|india)/i,/^(playbook|gloss|roadmap|launch|case|career|learn|album|skill|guide|tourGo)/i,/^(adv|deptFix|needGo|coach|desk|ask)/i,/^(ev|choose|scene|sc|pick|next|dismiss|skAns|rdPick)$/i];
 /* moving around the screen is not attention to anything: these taps are not counted */
 const TAPNAV=/^(close|back|more|hudAll|sideTog|noteOpen|mute|xclose|tab|ctab|navTo|done|ok|cont)$/i;
-let TAPS=[0,0,0,0,0,0,0,0],tapT=0;
+let TAPS=[0,0,0,0,0,0,0,0],tapT: any=0;
 function tapNote(act: any){if(!S||!(S.phase==='hq'||S.phase==='garage'))return;if(TAPNAV.test(act))return;const k=TAPK.findIndex(r=>r.test(act));if(k<0)return;TAPS[k]++;const n=TAPS.reduce((a,b)=>a+b,0);clearTimeout(tapT);if(n>=25)tapFlush();else tapT=setTimeout(tapFlush,60000)}
 function tapFlush(){const n=TAPS.reduce((a,b)=>a+b,0);if(!n)return;const tc=TAPS.map(x=>Math.min(999,x));TAPS=[0,0,0,0,0,0,0,0];send({type:'taps',tc})}
 const QOK=new Set(['taps','collect','collectAll','build','upgrade','hire','fire','levers','dismiss','file','land','builder','speed']);
-let Q: any=[],qT=0,flushing: any=null;
+let Q: any=[],qT: any=0,flushing: any=null;
 const queueTimer=()=>{clearTimeout(qT);qT=setTimeout(()=>flush(),1200)};
 function guess(st: any,list: any){for(const q of list){try{const p=E.predictAct(st,q,now());if(!p.error)st=p.state}catch(e){}}return st}
 async function flush(extra?: any){
