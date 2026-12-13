@@ -24,7 +24,7 @@ export const ASKS = {
       { l: `Retention bonus: three months' salary`, m: 'paid me a retention bonus to stay', fx: { cash: -3 * x.sal, morale: 2 }, trust: 20, t: `${p.n} stays, and tells the team you look after people.` },
       { l: 'Offer ESOPs instead of cash', m: 'gave me a piece of the company', fx: { own: -0.5 }, trust: 12, t: `${p.n} takes the options. Now they own a piece of the outcome.` },
       { l: 'Promise a raise in six months', m: 'promised me a raise', promise: { in: 6, what: 'a raise', cost: 3 }, fx: { morale: -1 }, trust: 4, t: `${p.n} agrees to wait. They will remember the date.` },
-      { l: 'Say the budget is not there', m: 'said the budget was not there', odds: 0.5, win: { fx: { morale: -2 }, t: `${p.n} stays, a little less excited.` }, lose: { fx: { morale: -5 }, t: `${p.n} takes the other offer and leaves.`, act: 'leave' }, trust: -15 /* a duplicate trust: -8 earlier in this choice never applied (the later key wins) */ },
+      { l: 'Say the budget is not there', m: 'said the budget was not there', trust: -8, odds: 0.5, win: { fx: { morale: -2 }, t: `${p.n} stays, a little less excited.` }, lose: { fx: { morale: -5 }, t: `${p.n} takes the other offer and leaves.`, act: 'leave', trust: -15 } },
     ],
   }),
   restless: (p: any, x: any) => ({

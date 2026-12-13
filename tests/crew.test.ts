@@ -50,3 +50,21 @@ test('people from your last company offer to join again, keeping their level', (
   const meera: any = (E.peopleInfo(s) as any[]).find((p) => p.n === 'Meera');
   assert.ok(meera && meera.lvl >= 3, 'she kept her level');
 });
+
+test('"Say the budget is not there" costs 8 trust if they stay, 15 if they leave', async () => {
+  const { ASKS } = await import('../lib/engine/people.ts') as any;
+  const seen = new Set<string>();
+  for (let seed = 1; seed <= 40 && seen.size < 2; seed++) {
+    const s: any = game({ seed });
+    if (!s.clim) continue;
+    const p = { id: 'p1', n: 'Asha', role: 'eng', tr: 'ambitious', trust: 60, mi: 0, lvl: 1, xp: 0 };
+    s.ppl = [p];
+    const ask = ASKS.ambitious(p, { sal: 50000 });
+    s.inbox = [{ ...ask, id: 'test-ask', pid: 'p1', from: 'Asha', mi: s.mi || 0, read: 0 }];
+    const r = E.act(s, { type: 'msg', id: 'test-ask', i: 3 }, T0 + 1000);
+    const after = (r.state.ppl || []).find((x: any) => x.id === 'p1');
+    if (after) { assert.equal(after.trust, 52, 'stayed: -8'); seen.add('stay'); }
+    else seen.add('leave');
+  }
+  assert.ok(seen.has('stay'), 'the stay outcome happened in 40 tries');
+});
