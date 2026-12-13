@@ -203,3 +203,16 @@
 /* touch screens: small buttons everywhere (stage panel, city header, offer bar, sheet) and close buttons
    reach the 44px touch target; mouse users keep the compact sizes */
 @media (pointer:coarse){#sheet .btn.sm,body .btn.sm,body.stage .sh .btn.sm,#bar .bbtns .btn.sm{min-height:44px}#sheet .xclose,body .xclose{width:44px;height:44px}}
+
+/* ---- UI audit (Dec 2026) ----
+   Tabs and chips reach 44px on touch screens; side-scrolling tab rows fade at the right edge so a hidden
+   last tab is discoverable; link buttons and the "great move" badge pass contrast. */
+@media (pointer:coarse){.ctab,.fn .fn-tab,.tabrow .btn{min-height:44px}.pill.hud-tog{min-height:44px}#sheet .tabs .ctab,#sheet .ctabs .ctab,#sheet [data-act=e_tab]{padding:13px 10px 14px!important}#sheet .fn .fn-tab,#sheet .tabrow .btn{min-height:44px!important}}
+@media (max-width:640px){
+ .tabrow,.fn .fn-tabs,.ctabs{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);padding-right:24px}
+ .ctabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.ctabs::-webkit-scrollbar{display:none}
+}
+.ask-sug .linkbtn,.small .linkbtn,.cfo-sell .linkbtn{color:#6aa8ff}
+.rvm.m-great{background:#2f6fc6}
+#sheet .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media (pointer:coarse){body .pill.hud-tog{min-height:44px!important;height:auto}body .btn.sm{min-width:44px}}

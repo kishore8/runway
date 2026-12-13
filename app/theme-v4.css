@@ -728,3 +728,7 @@ body.stage .hud .pill.hud-tog{min-height:36px;min-width:44px;justify-content:cen
  .fn .fn-stack td.fn-key::before{display:none}
  .fn .fn-stack tbody tr:hover td,.fn .fn-stack tbody tr:hover th{background:none}
 }
+.fn .fn-mk .fn-bar{height:8px;border-radius:4px;background:var(--fn-soft);overflow:hidden;margin:4px 0 10px}
+.fn .fn-mk .fn-bar i{display:block;height:100%;background:var(--up)}
+.fn .fn-mk .fn-bar.warn i{background:var(--acc,#f5c542)}.fn .fn-mk .fn-bar.bad i{background:var(--dn)}
+.fn .fn-mk p{margin:0 0 6px;font-size:var(--t1);color:var(--ink2)}

@@ -37,7 +37,7 @@ import { ABIL, lvlOf, nextAt, cooldown as abCd, monthXP, crewFrom } from './crew
 import { pitchQs } from './pitchq.ts';
 import { AREAS, MARK_SCORE, areaOf, learn as skLearn, extremes as skExt, GAME_FOR, AREA_OF_GAME, KINDS_OF } from './skills.ts';
 import * as MK from './market.ts';
-import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, FIRSTS_BY_SECTOR, productFor } from './business.ts';
+import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, FIRSTS_BY_SECTOR, productFor, marketSize } from './business.ts';
 /* Country content. India is built in; the other countries' packs, local cards and line-ups come from
    boot.ts: all of them on the server and in tests, none in the browser, which loads them on demand
    (foreign.ts, registerCountries) before it shows a company outside India. */
@@ -441,6 +441,13 @@ const sec: any=()=>SECTORS.find(i=>i.id===S.sector);
 const goods=()=>sec().grp==='goods';
 const cityP=()=>CITYP[S.city]||CITYP[CITIES[0]];
 const aff=()=>(cityP().aff||{})[S.sector]||0;
+/* The home market: how much yearly revenue there is to win, how much of it your cities reach, and how full it is.
+   One city reaches about a third of the country; six cities reach all of it. */
+const mktSize=()=>marketSize(S.sector,CTRY,PK?PK.m:1);
+const mktReach=()=>Math.min(1,.35+.13*Math.max(0,((S.cities&&S.cities.length)||1)-1));
+const mktFull=()=>{const t=mktSize()*mktReach();return t>0?Math.max(0,mrrMain()*12/t):0};
+/** growth multiplier as the reachable market fills: gentle at first, stops when it is full */
+const mktRoom=()=>Math.max(0,1-Math.pow(Math.min(1.2,mktFull()),2));
 const cityMul=(k: any)=>k==='sal'?(cityP().sal||1)*(PK&&PK.salx||1):k==='arpu'?(cityP().arpu||1)*(PK&&PK.arpx||1):cityP()[k]||1;
 const PROD=()=>{const s: any=sec()||{};return productFor(s.id,ARCH())},unitPrice=()=>Math.max(1,Math.round(PROD().price*priceMul()*cityMul('arpu'))),unitsOf=(v: any)=>Math.max(0,Math.round(v/unitPrice()));
 /* A one-off order: n units at today's price. Added to cash and to this month's revenue, so the books match. */
@@ -1048,7 +1055,7 @@ function tick(dt: any,mode: any){const offline=!!mode&&mode!=='live';if(S.phase!
  const m=mrr(),pr=payroll(),op=opsCost();S.cash+=ACC(m/120*dt,pr/120*dt,op/120*dt);S.peak=Math.max(S.peak,m);{const c=S.fin.cur;c.rev+=m/120*dt;c.sal+=pr/120*dt;c.ops+=op/120*dt;c.mk=(c.mk||0)+lev().budget/120*dt}
  if(S.cash<0){ledInit().acc.un+=-S.cash;S.ap=(S.ap||0)-S.cash;S.cash=0;S.morale=clamp(S.morale-.5*dt);if(!offline&&rng()<dt/20)toast('Salaries are late: morale is dropping')}
  const mv=mVal(),msh=mShare(),mds=mDist().level;S.users=Math.max(0,S.users-S.users*MK.churn({arch:ARCH(),value:mv,supportCover:supCov(),morale:S.morale,share:msh,distress:mds})*segChurn()/120*dt);
- const c=cap(),mf=S.morale<20?.35:1,cg=1+S.cities.reduce((a: any,c: any)=>{if(c===homeCity())return a;const o=officeOf(c);return a+(.08+.03*(o?o.lvl:0))*(.5+.5*cityHealth(c))},0);if(S.users<c)S.users=Math.min(c,S.users+(S.users*MK.organicGrowth({arch:ARCH(),value:mv,hype:S.hype,share:msh,crowd:crowd(),macro:macroMul()*climDm(),fit:aff(),distress:mds})/120*mf*cg+lev().budget/cacV()/120*Math.min(1.5,Math.pow(Math.max(.3,mv),.6))*msh*climDm())*dt);
+ const c=cap(),mf=S.morale<20?.35:1,cg=1+S.cities.reduce((a: any,c: any)=>{if(c===homeCity())return a;const o=officeOf(c);return a+(.08+.03*(o?o.lvl:0))*(.5+.5*cityHealth(c))},0);const room=S.clim?mktRoom():1;if(S.users<c)S.users=Math.min(c,S.users+room*(S.users*MK.organicGrowth({arch:ARCH(),value:mv,hype:S.hype,share:msh,crowd:crowd(),macro:macroMul()*climDm(),fit:aff(),distress:mds})/120*mf*cg+lev().budget/cacV()/120*Math.min(1.5,Math.pow(Math.max(.3,mv),.6))*msh*climDm())*dt);
  S.b.forEach((b: any)=>{if(!b.lvl||b.up)return;const p=prod(b);if(!p)return;const mf2=Math.min(1.3,Math.pow(Math.max(.3,mv),MK.archMarket(ARCH()).elastic))*msh*climDm();if(p.u==='₹'){const v=p.r*dt*Math.min(1.2,mf2);S.cash+=ACC(v,0,0);S.fin.cur.rev+=v;b.s=0}else b.s=Math.min(p.c,(b.s||0)+p.r*dt*mf2)});
  S.morale=clamp(S.morale+(sum('cafe')*.035+sum('gym')*.05+st('hr')*.02-.03)*dt);if(S.hype>15)S.hype=Math.max(15,S.hype-Math.max(0,.02-.004*sum('studio'))*dt);if(S.hype<60&&sum('studio'))S.hype=Math.min(60,S.hype+.006*sum('studio')*dt);
  if(offline){if(mode==='offline'){S.nextRaid=Math.max(S.nextRaid,S.clock+60);S.nextEvent=Math.max(S.nextEvent,S.clock+40);if(S.listed){S.qtrAt=Math.max(S.qtrAt||0,S.clock+20);S.nextMkt=Math.max(S.nextMkt||0,S.clock+20)}if(S.fr)tickRaise()}return}
@@ -1253,6 +1260,8 @@ export function adviceInfo(){if(!S||!S.clim||S.phase!=='hq')return [];const T=(f
  {const r=S.rival;if(r&&r.price<L.price-.1&&q<1.05)add(5,whoMkt(),`${r.n} is ${Math.round((L.price-r.price)*100)}% cheaper`,'Matching on price starts a race to the bottom. Make the product clearly better, or price 5% lower and win on service.',lv({price:Math.max(.7,Math.round((L.price-.05)*100)/100)}),'Lower price 5%','Compete on value, not only price. Price wars are won by whoever has the most cash, rarely the startup.')}
  {const d=T(()=>dueList().filter(r=>!pend(r.id)&&(r.req||[]).every(x=>done(x))),[])[0];if(d&&S.cash>regCost(d))add(9,advisor(),`${d.name} is due`,'Missed filings turn into fines and notices, and investors check them in due diligence.',{type:'file',id:d.id,...(d.id==='incorp'?{v:'pvt'}:{})},`File ${d.name} (${money(regCost(d))})`,'Keep a compliance calendar. Fines and notices cost more than the filing ever did.')}
  {const g=bootOK();if(g)add(7,advisor(),`You may not need a ${g.n}`,`Revenue is at ${g.n} level and the company makes a profit. You can pass this milestone on your own money and keep ${S.own}% of the company, or raise to grow faster.`,{type:'bootstrap'},'Stay bootstrapped','Raise when money buys growth you cannot fund yourself. If profits pay for growth, a round costs ownership and control.')}
+ /* the home market is filling up: more cities reach more of it; past that, growth comes from abroad or a second business */
+ {const f=T(()=>mktFull(),0),rc=T(()=>mktReach(),1),cn=PK?PK.name:'India';if(f>=.6&&rc<1&&S.clock>=(S.cd||0))add(f>=.85?9:7,advisor(),`You have won ${Math.round(f*100)}% of the market your cities reach`,`Growth slows as you run out of new customers in ${S.cities.length===1?S.city:'your cities'}. ${S.cities.length===1?'You reach':'Your '+S.cities.length+' cities reach'} about ${Math.round(rc*100)}% of ${cn}. Each new city opens more of the country.`,{type:'cityMenu'},'Open a new city','Every market has a ceiling. Founders see it coming and open the next market before growth stalls.')}
  /* what to build next, if a key customer asked or the odds are good */
  {const li=launchInfo();if(li&&!li.cur&&li.list.length&&rw>9){const x=[...li.list].sort((a,b)=>(b.asker?20:0)+b.odds-((a.asker?20:0)+a.odds))[0];if(x&&x.odds>=50&&S.cash>x.cost*3)add(x.asker?7:4,whoTech(),`Build ${x.n} next`,`${x.asker?`${x.asker} asked for it. `:''}About ${x.odds}% chance it lands, ${money(x.cost)} and ${x.months} month${x.months===1?'':'s'} of work.`,{type:'launch',id:x.id},`Start building (${money(x.cost)})`,'Build what paying customers ask for, and ship a small version first.')}}
  out.sort((a: any,b: any)=>b.w-a.w);const seen: any={};return out.filter((a: any)=>{const k=a.act&&a.act.type==='levers'?'lev':a.t;if(seen[k])return false;seen[k]=1;return true}).map((a: any)=>advCheck(a,L)).filter(Boolean).slice(0,4)}
@@ -2419,23 +2428,27 @@ function cashOut(){if(S.phase!=='hq'||!(S.listed||S.goal>=3))return 'not now';if
 /* --- going abroad: a subsidiary in another country, set up by that country's rules --- */
 const AB_STEPS=['incorp','bank','gst','tm'];
 const homeC=()=>CTRY||'in';
-const abReg=(c: any,id: any)=>{const b=(BASEC.regs||REGS).find((r: any)=>r.id===id)||{name:id,cost:50000,mo:1},o=c==='in'?{}:(PACKS[c]&&PACKS[c].regs&&PACKS[c].regs[id])||{};return{...b,...o,cost:b.cost||50000,mo:b.mo||1}};
+/* Another country's own names (India, its GST, its filings) must not be rewritten by this country's word list
+   (which turns India into America for a US company): a word joiner inside each word stops the swap and is invisible. */
+const noLT=(t: any)=>CTRY==='in'?t:String(t||'').replace(/\b([A-Za-z])([A-Za-z]+)/g,'$1\u2060$2');
+const abName=(id: any)=>noLT((COUNTRY_LIST.find(y=>y.id===id)||{name:id}).name);
+const abReg=(c: any,id: any)=>{const b=(BASEC.regs||REGS).find((r: any)=>r.id===id)||{name:id,cost:50000,mo:1},o=c==='in'?{}:(PACKS[c]&&PACKS[c].regs&&PACKS[c].regs[id])||{};return{...b,...o,name:noLT(o.name||b.name),cost:b.cost||50000,mo:b.mo||1}};
 const abMul=(c: any)=>c==='in'?1:(META[c].m>1?1.6:c==='us'?6:c==='uk'||c==='sg'?4:c==='ae'?3.5:3);
 const abFit=(c: any)=>(LINEUP[c]||[]).some(e=>(typeof e==='string'?e:e.id)===S.sector)?1.4:1;
 const abEntry=(c: any)=>Math.round(2500000*abMul(c));
 function abroadValue(){return (S.abroad||[]).reduce((a: any,x: any)=>a+(x.live?Math.round(x.rev*12*5):0),0)}
 function abroadList(){const home=homeC();return COUNTRY_LIST.filter(c=>c.id!==home).map(c=>{const x=(S.abroad||[]).find((y: any)=>y.c===c.id);
- return{id:c.id,name:c.name,flag:c.flag,entry:abEntry(c.id),fit:abFit(c.id)>1,open:!!x,live:!!(x&&x.live),step:x?x.step:0,due:x?x.due:0,rev:x?Math.round(x.rev):0,users:x?Math.round(x.users):0,
+ return{id:c.id,name:abName(c.id),flag:c.flag,entry:abEntry(c.id),fit:abFit(c.id)>1,open:!!x,live:!!(x&&x.live),step:x?x.step:0,due:x?x.due:0,rev:x?Math.round(x.rev):0,users:x?Math.round(x.users):0,
   steps:AB_STEPS.map((id,i)=>{const r=abReg(c.id,id);return{id,name:r.name,cost:Math.round((r.cost||50000)*abMul(c.id)),done:x?i<x.step:false,busy:!!(x&&i===x.step&&x.due>S.mi)}})}})}
 function openAbroad(c: any){if(!unlockedEmpire())return no('Going abroad unlocks after your Series B or a listing');if(c===homeC()||!COUNTRY_LIST.some(x=>x.id===c))return 'bad country';
  S.abroad=S.abroad||[];if(S.abroad.some((x: any)=>x.c===c))return 'already open';const e=abEntry(c);if(S.cash<e)return no(`Opening abroad costs ${money(e)}`);
- S.cash-=OUT(e,'intl',`Opening in ${(COUNTRY_LIST.find(y=>y.id===c)||{name:c}).name}`);S.abroad.push({c,at:S.mi,step:0,due:0,users:0,rev:0,live:0,push:0});const cn: any=COUNTRY_LIST.find(x=>x.id===c);log(`${S.co} is going to ${cn.name}. First: ${abReg(c,'incorp').name}.`,'good');save();render()}
+ S.cash-=OUT(e,'intl',`Opening in ${abName(c)}`);S.abroad.push({c,at:S.mi,step:0,due:0,users:0,rev:0,live:0,push:0});const cn: any={...(COUNTRY_LIST.find(x=>x.id===c)||{}),name:abName(c)};log(`${S.co} is going to ${cn.name}. First: ${abReg(c,'incorp').name}.`,'good');save();render()}
 function abFile(c: any){const x=(S.abroad||[]).find((y: any)=>y.c===c);if(!x||x.live)return 'not now';if(x.due>S.mi)return no('That filing is still being processed');
  const id=AB_STEPS[x.step],r=abReg(c,id),cost=Math.round((r.cost||50000)*abMul(c));if(S.cash<cost)return no(`This filing costs ${money(cost)}`);
  S.cash-=OUT(cost,'filing','Filing abroad');x.due=S.mi+Math.max(1,Math.min(4,r.mo||1));log(`Filed in ${COUNTRY_LIST.find(y=>y.id===c)!.name}: ${r.name}. Expected ${dstr(x.due)}.`);save();render()}
 function abPush(c: any){const x=(S.abroad||[]).find((y: any)=>y.c===c);if(!x||!x.live)return 'not now';const cost=Math.round(1500000*abMul(c));if(S.cash<cost)return no(`A launch campaign costs ${money(cost)}`);
  S.cash-=OUT(cost,'intl','Launch campaign abroad');x.push=(x.push||0)+3;x.users+=Math.round(Math.max(200,x.users*.15));log(`Launch campaign in ${COUNTRY_LIST.find(y=>y.id===c)!.name}.`);save();render()}
-function abroadMonth(){for(const x of S.abroad||[]){const cn=COUNTRY_LIST.find(y=>y.id===x.c);if(!cn)continue;
+function abroadMonth(){for(const x of S.abroad||[]){const c0=COUNTRY_LIST.find(y=>y.id===x.c);if(!c0)continue;const cn={...c0,name:abName(x.c)};
  if(!x.live){if(x.due&&S.mi>=x.due){x.step++;x.due=0;if(x.step>=AB_STEPS.length){x.live=1;x.users=Math.max(300,Math.round(S.users*.02));log(`${S.co} ${cn.name} is open for business.`,'good');celebrate('abroad',`Live in ${cn.name}`,`${cn.flag} Your ${cn.name} company is trading.`);
    if((S.abroad||[]).filter((y: any)=>y.live).length>=COUNTRY_LIST.length-1&&!S.global){S.global=1;S.hype=clamp(S.hype+15);celebrate('global','A company in every market',`${S.co} now trades in all ${COUNTRY_LIST.length} countries.`)}}}continue}
   const cap=Math.max(5000,S.users*1.2*abMul(x.c)),g=(.05+(x.push>0?.05:0))*abFit(x.c)*macroMul();if(x.push>0)x.push--;
@@ -3130,6 +3143,8 @@ export function introState(){return fresh()}
 export function bindView(state:GameState){applyPack(state.country||'in');S=state;M=state.pending||null;ensureCast()}
 export const nm=(t:string)=>nameMap(t);
 export function castName(state: any,id: any){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
+/** the home market for the Finances screen: size, share your cities reach, and how full that is */
+export function marketInfo(){if(!S||!S.clim)return null;try{return{size:mktSize(),reach:mktReach(),full:mktFull(),cities:(S.cities||[]).length,abroad:(S.abroad||[]).length}}catch(e){return null}}
 export {dda as ddaLevel,ctxFx,climRoll as climTickForTest};
 export {explainMonth,CATN,mQual,mVal,mShare,supCov,mDist,rivalS,ARCH};
 export {needs,evKind,evWeight,opsNow,opsRaise,prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,runwayInfo,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};

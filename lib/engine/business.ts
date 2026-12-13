@@ -371,3 +371,29 @@ export const PRODUCT_BY_SECTOR: Record<string, Product> = {
 export function productFor(sectorId: string, arch: Arch): Product {
   return PRODUCT_BY_SECTOR[sectorId] || PRODUCT_BY_ARCH[arch];
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Home-market size: the most yearly revenue the category leader can reach in one country, in that
+   country's own money. Set a little above today's real leaders so a great company can be the biggest,
+   but not many times bigger than anything real. Growth slows as a company nears it; going abroad
+   (its own market) or a second business grows past it.
+   India anchors (FY25 revenue): Blinkit ₹5,206 Cr, Delhivery ₹8,932 Cr, Paytm ₹6,900–8,400 Cr,
+   Eternal (Zomato) ₹20,243 Cr incl. quick commerce, Ola Electric peak ₹5,010 Cr, Mamaearth ₹2,067 Cr,
+   Nykaa ₹7,950 Cr. US anchors (2024): DoorDash $10.7B, Instacart ~$3.4B, Rivian ~$5B, Sunrun ~$2B. */
+export const MARKET_IN: Record<string, number> = { // ₹ crore a year
+  qcom: 8000, upi: 12000, saas: 9000, health: 6000, edtech: 5000, food: 16000, ev: 7500, skincare: 4000,
+  chips: 6000, coffee: 1500, shoes: 4500, razor: 2500, logistics: 12000, agri: 3500, prop: 3000, solar: 12000,
+};
+export const MARKET_US: Record<string, number> = { // US$ billion a year
+  qcom: 5, upi: 6, saas: 8, health: 4, edtech: 1.5, food: 15, ev: 8, skincare: 2,
+  chips: 1.5, coffee: 2, shoes: 3, razor: 0.8, logistics: 4, agri: 0.8, prop: 3, solar: 3,
+};
+/** Market size in game money (rupee units) for a sector in a country; m is the country pack's display factor. */
+export function marketSize(sector: string, country: string, m: number): number {
+  const inr = (MARKET_IN[sector] ?? 5000) * 1e7, usd = (MARKET_US[sector] ?? 3) * 1e9;
+  if (country === 'in') return inr;
+  if (country === 'ng') return inr * 0.15;                // a smaller, younger market than India
+  const share: Record<string, number> = { us: 1, uk: 0.2, ae: 0.05, sg: 0.03 }; // size against the US
+  const local = usd * (share[country] ?? 0.2) * ({ us: 1, uk: 0.8, ae: 3.67, sg: 1.35 } as any)[country] || usd * 0.2;
+  return local / (m || 1);                                // display money back to game units
+}
