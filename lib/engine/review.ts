@@ -1,4 +1,3 @@
-// @ts-nocheck
 /*
  * Company review: the run's key decisions marked the way a chess engine marks moves.
  *
@@ -16,7 +15,7 @@ export type Mark = 'brilliant' | 'great' | 'good' | 'inaccuracy' | 'mistake' | '
 const RANK: Record<Mark, number> = { blunder: 0, mistake: 1, inaccuracy: 2, good: 3, great: 4, brilliant: 5 };
 
 /** The value of one option, in money, at the moment it was chosen. */
-export function optionValue(v, sc) {
+export function optionValue(v: any, sc: any) {
   if (!v || !sc) return 0;
   const rw = sc.rw ?? 99, cashW = rw < 6 ? 1.5 : 1;
   // equity sold for cash is priced by the deal itself: worth the cash, a little more when you didn't need it, less when you did
@@ -25,14 +24,14 @@ export function optionValue(v, sc) {
 }
 
 // a gap in money, said as months of the company's own costs, so it means the same at any size
-const costs = (mo) => mo < 0.6 ? 'two weeks of your costs' : mo < 1.5 ? 'a month of your costs' : mo < 24 ? `${Math.round(mo)} months of your costs` : 'more than two years of your costs';
+const costs = (mo: any) => mo < 0.6 ? 'two weeks of your costs' : mo < 1.5 ? 'a month of your costs' : mo < 24 ? `${Math.round(mo)} months of your costs` : 'more than two years of your costs';
 
-function judgeChoice(t, money) {
-  const opts = (t.alt || []).filter((a) => a.v);
+function judgeChoice(t: any, money: any) {
+  const opts = (t.alt || []).filter((a: any) => a.v);
   if (!t.me || !t.sc || !opts.length) return null;
   // judge only when the options differ in hard numbers (cash, customers), not mainly in morale, buzz or ownership
-  const hard = (v) => Math.abs((v.dc || 0) * ((t.sc.rw ?? 99) < 6 ? 1.5 : 1) + (v.du || 0) * (t.sc.uv || 0));
-  const mine = optionValue(t.me, t.sc), best = opts.reduce((b, a) => { const x = optionValue(a.v, t.sc); return x > b.x ? { a, x } : b; }, { a: null, x: -Infinity });
+  const hard = (v: any) => Math.abs((v.dc || 0) * ((t.sc.rw ?? 99) < 6 ? 1.5 : 1) + (v.du || 0) * (t.sc.uv || 0));
+  const mine = optionValue(t.me, t.sc), best = opts.reduce((b: any, a: any) => { const x = optionValue(a.v, t.sc); return x > b.x ? { a, x } : b; }, { a: null, x: -Infinity });
   if (!best.a) return null;
   const diffHard = Math.abs(hard(t.me) - hard(best.a.v)), diffAll = Math.abs(mine - best.x);
   if (diffAll > 0 && diffHard < diffAll * 0.5) return null;
@@ -49,8 +48,8 @@ function judgeChoice(t, money) {
   return { mark: 'blunder', why: better };
 }
 
-function judgeTiming(t) {
-  const rw = t.rw, mo = (x) => `${Math.max(0, Math.round(x))} month${Math.round(x) === 1 ? '' : 's'}`;
+function judgeTiming(t: any) {
+  const rw = t.rw, mo = (x: any) => `${Math.max(0, Math.round(x))} month${Math.round(x) === 1 ? '' : 's'}`;
   if (rw == null || rw >= 99) return null;
   if (t.k === 'hire') { if (rw < 3) return { mark: 'blunder', why: `Hired with only ${mo(rw)} of cash left. A new salary shortens runway further.` }; if (rw < 6) return { mark: 'mistake', why: `Hired with ${mo(rw)} of cash left, before money to pay for it was secured.` }; return null; }
   if (t.k === 'term') { if (rw >= 6 && rw <= 15) return { mark: 'brilliant', why: `Raised with ${mo(rw)} of cash still in the bank, before you needed to. Investors pay more when you are not desperate.` }; if (rw < 3) return { mark: 'good', why: `Raised with ${mo(rw)} left. It saved the company, but at a worse price.` }; return null; }
@@ -61,16 +60,19 @@ function judgeTiming(t) {
 }
 
 /** Judge one decision as it is made (the engine keeps these, so early decisions survive a long game). */
-export function judgeDecision(t, money = (x) => String(Math.round(x))) {
+export function judgeDecision(t: any, money = (x: any) => String(Math.round(x))) {
   const j = judgeChoice(t, money) || judgeTiming(t);
   return j ? { mi: t.mi, m: t.m, t: t.t, k: t.k, ...j } : null;
 }
 
 /** The review: key moments (worst and best first), counts by mark, and an accuracy score. */
-export function reviewGame(judged) {
+/** A judged decision as stored in the game (S.revj). */
+export type Judged = { mark: Mark; mi: number; [k: string]: any };
+
+export function reviewGame(judged: Judged[] | null | undefined) {
   judged = judged || [];
   if (judged.length < 2) return null;
-  const counts = { brilliant: 0, great: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
+  const counts: Record<Mark, number> = { brilliant: 0, great: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
   for (const j of judged) counts[j.mark]++;
   const accuracy = Math.round((judged.filter((j) => RANK[j.mark] >= RANK.good).length / judged.length) * 100);
   // the moments worth showing: every blunder and brilliant move, then mistakes and great moves, in game order

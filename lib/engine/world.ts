@@ -1,4 +1,3 @@
-// @ts-nocheck
 /*
  * The week on Runway: one shared world event a week, the same for every founder playing. It arrives
  * in your inbox the first time you play that week, and stays the talk of the leagues until Monday.
@@ -6,7 +5,7 @@
  * make(x) gets {co, rival, campus, users}. Choices use the same effects as every other message.
  */
 export const WORLD = [
-  { id: 'rates', n: 'Interest rates go up', make: (x) => ({
+  { id: 'rates', n: 'Interest rates go up', make: (x: any) => ({
     title: 'This week: the central bank raises rates',
     text: 'Borrowing just got more expensive. Investors are already saying "path to profit" in every meeting, and some customers are delaying purchases.',
     c: [
@@ -15,7 +14,7 @@ export const WORLD = [
       { l: 'Change nothing', fx: { hype: -1 }, t: 'You wait it out.' },
     ],
   }) },
-  { id: 'aihype', n: 'An AI hype wave', make: (x) => ({
+  { id: 'aihype', n: 'An AI hype wave', make: (x: any) => ({
     title: 'This week: everyone wants "AI"',
     text: 'A new AI model went viral. Investors ask every founder what their AI story is, and customers are curious too.',
     c: [
@@ -24,7 +23,7 @@ export const WORLD = [
       { l: 'Ignore the noise', fx: {}, t: 'You keep building what customers asked for.' },
     ],
   }) },
-  { id: 'outage', n: 'A big cloud outage', make: (x) => ({
+  { id: 'outage', n: 'A big cloud outage', make: (x: any) => ({
     title: 'This week: a major cloud provider goes down',
     text: `Half the internet was down for six hours, including parts of ${x.co}. Customers want to know what happened.`,
     c: [
@@ -33,7 +32,7 @@ export const WORLD = [
       { l: 'Say nothing, it was not your fault', fx: { usersPct: -1 }, t: 'Some customers quietly leave.' },
     ],
   }) },
-  { id: 'talent', n: 'A talent war', make: (x) => ({
+  { id: 'talent', n: 'A talent war', make: (x: any) => ({
     title: 'This week: big tech is hiring again',
     text: `Large companies reopened hiring with big offers. ${x.rival || 'Your rivals'} are losing people. Your team is getting recruiter messages too.`,
     c: [
@@ -42,7 +41,7 @@ export const WORLD = [
       { l: 'Do nothing', fx: { morale: -3 }, t: 'Your team notices you did not notice.' },
     ],
   }) },
-  { id: 'festive', n: 'A shopping season', make: (x) => ({
+  { id: 'festive', n: 'A shopping season', make: (x: any) => ({
     title: 'This week: the big shopping season starts',
     text: 'Consumer spending jumps for a few weeks. Ad prices jump with it.',
     c: [
@@ -51,7 +50,7 @@ export const WORLD = [
       { l: 'Sit this one out', fx: {}, t: 'You save your money for a quieter month.' },
     ],
   }) },
-  { id: 'rule', n: 'A new data rule', make: (x) => ({
+  { id: 'rule', n: 'A new data rule', make: (x: any) => ({
     title: 'This week: a new data protection rule',
     text: 'The government published new rules on how companies store personal data. You have a few months to comply.',
     c: [
@@ -59,7 +58,7 @@ export const WORLD = [
       { l: 'Do the minimum, later', odds: 0.7, win: { fx: {}, t: 'Nobody checks. This time.' }, lose: { fx: { cashPct: -3, hype: -3 }, t: 'An audit finds gaps. A fine and a bad headline.' } },
     ],
   }) },
-  { id: 'winter', n: 'A funding winter', make: (x) => ({
+  { id: 'winter', n: 'A funding winter', make: (x: any) => ({
     title: 'This week: funding dries up',
     text: 'Two big funds paused new investments. Founders everywhere are being told to "extend runway".',
     c: [
@@ -68,7 +67,7 @@ export const WORLD = [
       { l: 'Keep your plan', fx: {}, t: 'You hold your course.' },
     ],
   }) },
-  { id: 'viral', n: 'A viral founder post', make: (x) => ({
+  { id: 'viral', n: 'A viral founder post', make: (x: any) => ({
     title: 'This week: a founder post goes viral',
     text: 'A founder wrote openly about almost running out of money. Thousands shared it. Everyone is talking about honesty in startups.',
     c: [
@@ -79,5 +78,5 @@ export const WORLD = [
   }) },
 ];
 /** Monday-start week number from a day number (day 0 was a Thursday). */
-export const weekOfDay = (d) => Math.floor((d + 3) / 7);
-export const worldOfWeek = (w) => WORLD[((w * 7) % WORLD.length + WORLD.length) % WORLD.length];
+export const weekOfDay = (d: any) => Math.floor((d + 3) / 7);
+export const worldOfWeek = (w: any) => WORLD[((w * 7) % WORLD.length + WORLD.length) % WORLD.length];

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /*
  * The founder's report card: how this run's key decisions compare with what experienced founders
  * usually do, area by area, and the real-world steps to take if the player starts a company for real.
@@ -8,16 +7,16 @@
  * Grades: A (what good founders do), B (mostly), C (mixed), D (the opposite of what usually works).
  */
 
-const G = (x) => (x >= 85 ? 'A' : x >= 65 ? 'B' : x >= 45 ? 'C' : 'D');
+const G = (x: any) => (x >= 85 ? 'A' : x >= 65 ? 'B' : x >= 45 ? 'C' : 'D');
 
-export function reportCard(f) {
+export function reportCard(f: any) {
   const out = [];
   const H = f.series || [], n = H.length;
   if (n < 3) return null;
 
   /* 1. Cash: did they keep enough runway, and act when it got short? */
-  const rws = H.map((h) => (h.cost > h.rev ? h.cash / Math.max(1, h.cost - h.rev) : 99));
-  const short = rws.filter((r) => r < 3).length, cut = f.trail.some((t) => t.k === 'levers' && /marketing to/.test(t.t) && rws[Math.min(n - 1, Math.max(0, H.findIndex((h) => h.mi >= t.mi)))] < 6);
+  const rws = H.map((h: any) => (h.cost > h.rev ? h.cash / Math.max(1, h.cost - h.rev) : 99));
+  const short = rws.filter((r: any) => r < 3).length, cut = f.trail.some((t: any) => t.k === 'levers' && /marketing to/.test(t.t) && rws[Math.min(n - 1, Math.max(0, H.findIndex((h: any) => h.mi >= t.mi)))] < 6);
   let s = 90 - (short / n) * 160 - (f.end === 'broke' ? 25 : 0) + (cut ? 10 : 0);
   out.push({
     k: 'cash', n: 'Cash and runway', g: G(s),
@@ -26,7 +25,7 @@ export function reportCard(f) {
   });
 
   /* 2. Customers: did key customers stay happy, and was support enough? */
-  const lost = f.lost || 0, kept = (f.accts || []).length, sat = kept ? f.accts.reduce((a, x) => a + x.sat, 0) / kept : null;
+  const lost = f.lost || 0, kept = (f.accts || []).length, sat = kept ? f.accts.reduce((a: any, x: any) => a + x.sat, 0) / kept : null;
   s = sat == null ? 60 : sat - lost * 8 + 15;
   out.push({
     k: 'customers', n: 'Customers', g: G(s),
@@ -35,7 +34,7 @@ export function reportCard(f) {
   });
 
   /* 3. Product: did launches land, and were they asked for? */
-  const L = f.launched || [], ok = L.filter((x) => x.ok).length;
+  const L = f.launched || [], ok = L.filter((x: any) => x.ok).length;
   s = L.length ? 40 + (ok / L.length) * 55 : 50;
   out.push({
     k: 'product', n: 'Product', g: G(s),
@@ -44,7 +43,7 @@ export function reportCard(f) {
   });
 
   /* 4. Team: how low did morale go, and did people leave? */
-  const mo = H.map((h) => h.mo).filter((x) => x != null), low = mo.filter((x) => x < 40).length;
+  const mo = H.map((h: any) => h.mo).filter((x: any) => x != null), low = mo.filter((x: any) => x < 40).length;
   s = mo.length ? 90 - (low / mo.length) * 150 - (f.end === 'burnout' ? 30 : 0) : 60;
   out.push({
     k: 'team', n: 'Team', g: G(s),
@@ -62,7 +61,7 @@ export function reportCard(f) {
   });
 
   /* 6. Compliance: fines and missed filings */
-  const fines = f.fines || 0, rev = H.reduce((a, h) => a + h.rev, 0);
+  const fines = f.fines || 0, rev = H.reduce((a: any, h: any) => a + h.rev, 0);
   s = fines <= 0 ? 92 : 80 - Math.min(60, (fines / Math.max(1, rev)) * 2000);
   out.push({
     k: 'rules', n: 'Rules and filings', g: G(s),
@@ -70,11 +69,11 @@ export function reportCard(f) {
     pro: 'A compliance calendar and a good accountant cost far less than one notice. Investors check filings in due diligence, and gaps delay or kill rounds.',
   });
 
-  const pts = { A: 4, B: 3, C: 2, D: 1 }, avg = out.reduce((a, x) => a + pts[x.g], 0) / out.length;
+  const pts: Record<string, number> = { A: 4, B: 3, C: 2, D: 1 }, avg = out.reduce((a, x) => a + pts[x.g], 0) / out.length;
   const overall = avg >= 3.5 ? 'A' : avg >= 2.75 ? 'B' : avg >= 2 ? 'C' : 'D';
   const weakest = [...out].sort((a, b) => pts[a.g] - pts[b.g])[0];
 
   /* the real-world steps, from the country's own checklist */
-  const steps = (f.regs || []).slice(0, 7).map((r) => ({ n: r.name, real: r.real || '', done: !!r.done }));
+  const steps = (f.regs || []).slice(0, 7).map((r: any) => ({ n: r.name, real: r.real || '', done: !!r.done }));
   return { overall, areas: out, focus: weakest ? `Next time, focus on ${weakest.n.toLowerCase()}.` : '', steps, firstHires: f.firstHires || [] };
 }

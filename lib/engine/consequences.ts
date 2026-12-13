@@ -1,4 +1,3 @@
-// @ts-nocheck
 /*
  * Delayed consequences and rare surprises.
  *
@@ -13,39 +12,39 @@
  * for two months in a row (x: hype, quality, consumer, regulated, share, heads, finance lead, cash,
  * rival strength, funding winter). Each at most once per company. make(a) builds the message.
  */
-const big = (a, pct, min) => Math.max(min, Math.round((a * pct) / 1000) * 1000);
+const big = (a: any, pct: any, min: any) => Math.max(min, Math.round((a * pct) / 1000) * 1000);
 
 export const LATER = {
   // only when the gamble paid off: if the client walked away, there is no deal to come back
   'Promise it': {
     p: 0.6, win: true, in: [3, 8], title: 'The features you promised', from: 'The retail chain',
     text: 'The big client signed because of the demo, and now they want every feature you promised. Building them eats the next two months instead of your roadmap.',
-    fx: (a) => ({ morale: -8, cash: -big(a, 0.01, 150000) }),
+    fx: (a: any) => ({ morale: -8, cash: -big(a, 0.01, 150000) }),
   },
   'Deal with it later': {
     p: 0.7, in: [6, 12], title: 'Overdue annual filings',
     text: 'The annual filings you put off are overdue. The Registrar of Companies charges a late fee for every day, on every form.',
-    fx: (a) => ({ cash: -big(a, 0.002, 120000), hype: -2 }),
+    fx: (a: any) => ({ cash: -big(a, 0.002, 120000), hype: -2 }),
   },
   'Ignore it for now': {
     p: 0.7, in: [3, 9], title: 'The GST notice became a demand order',
     text: 'The GST notice you ignored turned into a demand order, with interest on the unpaid tax and a penalty on top.',
-    fx: (a) => ({ cash: -big(a, 0.006, 250000), hype: -3 }),
+    fx: (a: any) => ({ cash: -big(a, 0.006, 250000), hype: -3 }),
   },
   'Fix it quietly and hope nobody noticed': {
     p: 0.45, win: true, in: [10, 24], title: 'The old breach comes out', from: 'The news',
     text: 'A journalist found out about the data breach you fixed quietly. The story is less about the breach and more about the silence.',
-    fx: (a) => ({ hype: -15, usersPct: -6, cash: -big(a, 0.01, 500000) }),
+    fx: (a: any) => ({ hype: -15, usersPct: -6, cash: -big(a, 0.01, 500000) }),
   },
   'Fix it quietly and pay the researcher to stay quiet': {
     p: 0.35, in: [6, 18], title: 'The researcher talks', from: 'The news',
     text: 'The security researcher you paid off posted the whole story, including the payment. Customers want to know what else was hidden.',
-    fx: (a) => ({ hype: -18, usersPct: -5 }),
+    fx: (a: any) => ({ hype: -18, usersPct: -5 }),
   },
   'Delay the tax payment instead': {
     p: 0.6, win: true, in: [3, 9], title: 'Tax dues with interest',
     text: 'The tax you delayed is now due with interest for every month it was late, plus a penalty notice.',
-    fx: (a) => ({ cash: -big(a, 0.005, 150000), morale: -2 }),
+    fx: (a: any) => ({ cash: -big(a, 0.005, 150000), morale: -2 }),
   },
   'Founders skip salary, delay vendors': {
     p: 0.5, in: [2, 6], title: 'A supplier stops trusting you', from: 'Your supplier',
@@ -55,12 +54,12 @@ export const LATER = {
   'Take a cheap loan to expand': {
     p: 0.5, in: [12, 24], title: 'Your loan rate resets higher',
     text: 'Rates went back up and your floating-rate loan reset with them. The monthly instalment jumps.',
-    fx: (a) => ({ cash: -big(a, 0.005, 200000) }),
+    fx: (a: any) => ({ cash: -big(a, 0.005, 200000) }),
   },
   'File it later': {
     p: 0.6, in: [4, 10], title: 'Late filing penalty',
     text: 'The filing you left for later came with a late fee and a notice asking you to explain the delay.',
-    fx: (a) => ({ cash: -big(a, 0.002, 80000) }),
+    fx: (a: any) => ({ cash: -big(a, 0.002, 80000) }),
   },
   'Chase volume and worry later': {
     p: 0.6, in: [4, 10], title: 'Returns and complaints pile up', from: 'Customer support',
@@ -82,7 +81,7 @@ export const LATER = {
 
 export const RARE = [
   {
-    k: 'celeb', when: (x) => x.consumer && x.hype >= 75 && x.goal >= 1, why: 'Your brand is everywhere right now.', make: (a) => ({
+    k: 'celeb', when: (x: any) => x.consumer && x.hype >= 75 && x.goal >= 1, why: 'Your brand is everywhere right now.', make: (a: any) => ({
       title: 'A film star wants to invest',
       text: 'A well-known actor loves your product and wants to put money in. The press will go wild either way.',
       c: [
@@ -92,7 +91,7 @@ export const RARE = [
     }),
   },
   {
-    k: 'viral', when: (x) => x.hype >= 80 && x.qual >= 1.05, why: 'People love the product and talk about it.', make: () => ({
+    k: 'viral', when: (x: any) => x.hype >= 80 && x.qual >= 1.05, why: 'People love the product and talk about it.', make: () => ({
       title: 'You went viral',
       text: 'A creator with millions of followers posted an honest, glowing review of your product. Your servers and support team are about to find out what that means.',
       c: [
@@ -102,7 +101,7 @@ export const RARE = [
     }),
   },
   {
-    k: 'ban', when: (x) => x.regulated && x.mi >= 18 && x.share >= 0.3, why: 'You have grown big enough for regulators to notice.', make: () => ({
+    k: 'ban', when: (x: any) => x.regulated && x.mi >= 18 && x.share >= 0.3, why: 'You have grown big enough for regulators to notice.', make: () => ({
       title: 'An overnight rule change',
       text: 'A new state rule, announced with almost no notice, bans a core part of how you operate in two of your biggest markets.',
       c: [
@@ -112,7 +111,7 @@ export const RARE = [
     }),
   },
   {
-    k: 'fraud', when: (x) => x.heads >= 20 && !x.finLead && x.cash > 1e7, why: 'A big team, a lot of cash, and nobody senior checking the payments.', make: () => ({
+    k: 'fraud', when: (x: any) => x.heads >= 20 && !x.finLead && x.cash > 1e7, why: 'A big team, a lot of cash, and nobody senior checking the payments.', make: () => ({
       title: 'Money is missing',
       text: 'Your bank flagged months of payments to a vendor that does not exist. Someone senior set it up, and nobody was checking.',
       c: [
@@ -122,7 +121,7 @@ export const RARE = [
     }),
   },
   {
-    k: 'rivaldown', when: (x) => x.rivalStr <= 0.2 || (x.winter && x.rivalStr < 0.35), why: 'Your rival has been losing to you, and money is hard to raise.', make: (a) => ({
+    k: 'rivaldown', when: (x: any) => x.rivalStr <= 0.2 || (x.winter && x.rivalStr < 0.35), why: 'Your rival has been losing to you, and money is hard to raise.', make: (a: any) => ({
       title: 'Your biggest rival shuts down',
       text: 'Your main competitor ran out of money and closed overnight. Their customers and their team are suddenly up for grabs.',
       c: [
@@ -137,9 +136,9 @@ export const RARE = [
  * The director's lucky breaks: when a company is close to running out of cash, the next event is
  * sometimes a real-world lifeline instead of another blow. Grant names follow the home country.
  */
-const GRANT = { in: 'the Startup India Seed Fund', us: 'an SBIR grant', uk: 'an Innovate UK grant', sg: 'a Startup SG grant', ae: 'the Mohammed Bin Rashid Innovation Fund', ng: 'a state innovation grant' };
+const GRANT: Record<string, any> = { in: 'the Startup India Seed Fund', us: 'an SBIR grant', uk: 'an Innovate UK grant', sg: 'a Startup SG grant', ae: 'the Mohammed Bin Rashid Innovation Fund', ng: 'a state innovation grant' };
 export const RELIEF = [
-  (a) => ({
+  (a: any) => ({
     title: 'A customer offers to pay a year upfront',
     text: 'One of your happiest customers heard you are growing and offers to prepay a full year in exchange for a discount.',
     c: [
@@ -147,7 +146,7 @@ export const RELIEF = [
       { l: 'Thank them, keep monthly billing', fx: { hype: 2 }, t: 'You keep full price and hope the cash holds.' },
     ],
   }),
-  (a, c) => ({
+  (a: any, c: any) => ({
     title: 'Your grant application came through',
     text: `The application you almost forgot about was approved: ${GRANT[c] || 'a government innovation grant'}, with reporting rules attached.`,
     c: [
@@ -155,7 +154,7 @@ export const RELIEF = [
       { l: 'Decline: too many strings', fx: {}, t: 'You keep your time, not the money.' },
     ],
   }),
-  (a) => ({
+  (a: any) => ({
     title: 'An early investor offers a bridge',
     text: 'Your first angel saw the numbers and offers a small bridge round to get you to the next milestone.',
     c: [

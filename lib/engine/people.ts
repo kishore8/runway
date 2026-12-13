@@ -1,4 +1,3 @@
-// @ts-nocheck
 /*
  * People: the first hires (and a co-founder, if you took one) are named, each with one trait.
  * Every few months one of them comes to you with something, as a message in the inbox. You can
@@ -18,17 +17,17 @@ export const TRAITS = {
 export const TRAIT_KEYS = Object.keys(TRAITS);
 
 export const ASKS = {
-  ambitious: (p, x) => ({
+  ambitious: (p: any, x: any) => ({
     title: `${p.n} wants to talk about pay`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} has an offer that pays about 30% more. They would rather stay, but not for the same money.`,
     c: [
       { l: `Retention bonus: three months' salary`, m: 'paid me a retention bonus to stay', fx: { cash: -3 * x.sal, morale: 2 }, trust: 20, t: `${p.n} stays, and tells the team you look after people.` },
       { l: 'Offer ESOPs instead of cash', m: 'gave me a piece of the company', fx: { own: -0.5 }, trust: 12, t: `${p.n} takes the options. Now they own a piece of the outcome.` },
       { l: 'Promise a raise in six months', m: 'promised me a raise', promise: { in: 6, what: 'a raise', cost: 3 }, fx: { morale: -1 }, trust: 4, t: `${p.n} agrees to wait. They will remember the date.` },
-      { l: 'Say the budget is not there', m: 'said the budget was not there', trust: -8, odds: 0.5, win: { fx: { morale: -2 }, t: `${p.n} stays, a little less excited.` }, lose: { fx: { morale: -5 }, t: `${p.n} takes the other offer and leaves.`, act: 'leave' }, trust: -15 },
+      { l: 'Say the budget is not there', m: 'said the budget was not there', odds: 0.5, win: { fx: { morale: -2 }, t: `${p.n} stays, a little less excited.` }, lose: { fx: { morale: -5 }, t: `${p.n} takes the other offer and leaves.`, act: 'leave' }, trust: -15 /* a duplicate trust: -8 earlier in this choice never applied (the later key wins) */ },
     ],
   }),
-  restless: (p, x) => ({
+  restless: (p: any, x: any) => ({
     title: `${x.rival || 'A rival'} is poaching ${p.n}`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} tells you ${x.rival || 'a rival'} has offered them a bigger title. They have not decided yet.`,
     c: [
@@ -37,7 +36,7 @@ export const ASKS = {
       { l: 'Wish them well', fx: { morale: -4 }, t: `${p.n} leaves on good terms. You need to hire again.`, act: 'leave' },
     ],
   }),
-  perfectionist: (p, x = {}) => ({
+  perfectionist: (p: any, x: { why?: string } = {}) => ({
     title: `${p.n} is running on empty`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} has been working nights for weeks to get things perfect. Their messages are getting shorter.`,
     c: [
@@ -45,7 +44,7 @@ export const ASKS = {
       { l: 'Ask for one more month, then a proper break', m: 'asked me to push through', promise: { in: 2, what: 'a proper break after the launch', cost: 0 }, odds: 0.5, win: { fx: { hype: 3 }, t: 'The work ships, and it is excellent.' }, lose: { fx: { morale: -8 }, t: `${p.n} burns out and resigns.`, act: 'leave' }, trust: -10 },
     ],
   }),
-  loyal: (p, x = {}) => ({
+  loyal: (p: any, x: { why?: string } = {}) => ({
     title: `${p.n} knows someone great`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} wants to refer a former colleague who is exactly what you need, and would join for the mission.`,
     c: [
@@ -53,7 +52,7 @@ export const ASKS = {
       { l: 'Thank them, but not now', fx: { morale: 1 }, t: `${p.n} understands.` },
     ],
   }),
-  steady: (p, x = {}) => ({
+  steady: (p: any, x: { why?: string } = {}) => ({
     title: `${p.n} fixed something nobody noticed`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} quietly rebuilt a process that was costing the team hours every week, and did not mention it until you asked.`,
     c: [
@@ -61,7 +60,7 @@ export const ASKS = {
       { l: 'Say thanks in private', fx: { morale: 1 }, trust: 5, t: `${p.n} appreciates it.` },
     ],
   }),
-  cofounder: (p, x = {}) => ({
+  cofounder: (p: any, x: { why?: string } = {}) => ({
     title: `${p.n} disagrees with your plan`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} thinks you are spreading the company too thin and wants to focus on one market for the next six months.`,
     c: [
@@ -79,7 +78,7 @@ export const ASKS = {
  * e: {mi, m, d} (month, what you did, trust change). x: {sal, mi, rival}.
  */
 export const REMEMBERS = {
-  good: (p, e, x) => ({
+  good: (p: any, e: any, x: any) => ({
     title: `${p.n} has not forgotten ${x.when}`,
     text: `A recruiter from ${x.rival || 'a bigger company'} called ${p.n} this week. ${p.n} said no, and told you why: back in ${x.when}, you ${e.m.replace(/\bme\b/g, 'them').replace(/\bmy\b/g, 'their').replace(/\bI\b/g, 'they')}. "People here look after each other," they said.`,
     c: [
@@ -87,7 +86,7 @@ export const REMEMBERS = {
       { l: 'Tell the team the story', fx: { morale: 4 }, trust: 5, t: 'The team hears what loyalty looks like here.' },
     ],
   }),
-  bad: (p, e, x) => ({
+  bad: (p: any, e: any, x: any) => ({
     title: `${p.n} brings up ${x.when} again`,
     text: `In a one-on-one, ${p.n} says they still think about ${x.when}, when you ${e.m.replace(/\bme\b/g, 'them').replace(/\bmy\b/g, 'their').replace(/\bI\b/g, 'they')}. They are polite about it, but they have stopped volunteering ideas.`,
     c: [
@@ -96,7 +95,7 @@ export const REMEMBERS = {
       { l: 'Tell them to move on', m: 'told me to move on', fx: { morale: -2 }, trust: -15, t: `${p.n} says "sure". The team notices.` },
     ],
   }),
-  due: (p, pr, x) => ({
+  due: (p: any, pr: any, x: any) => ({
     title: `${p.n}: "You promised me ${pr.what}"`,
     text: `You promised ${p.n} ${pr.what} by now, and the date has come. They are waiting to see if your word means anything.`,
     c: [
@@ -112,7 +111,7 @@ export const REMEMBERS = {
  * needs a decision soon. x: {sal, rival, co}. Expires after one game month.
  */
 export const AWAY = [
-  { when: (x) => x.users > 50 && x.mrr > 0, make: (x) => ({
+  { when: (x: any) => x.users > 50 && x.mrr > 0, make: (x: any) => ({
     title: 'A big customer wants a discount to renew',
     text: `Your largest customer messaged overnight: they will renew today if you give them 20% off.${x.rivalCheaper ? ` ${x.rival} is offering them a lower price.` : ' Their procurement team says competitors offered more.'}`,
     c: [
@@ -120,7 +119,7 @@ export const AWAY = [
       { l: 'Hold your price', odds: 0.6, win: { fx: { hype: 2 }, t: 'They grumble and renew at full price.' }, lose: { fx: { usersPct: -3 }, t: 'They leave for the cheaper rival, and tell their peers.' } },
     ],
   }) },
-  { when: (x) => x.campus, make: () => ({
+  { when: (x: any) => x.campus, make: () => ({
     title: 'Your landlord wants 15% more rent',
     text: 'Your campus lease is up for renewal. The landlord says rents in the area have gone up and wants an answer by tonight, or they will show the space to others.',
     c: [
@@ -128,7 +127,7 @@ export const AWAY = [
       { l: 'Accept it', fx: { opsPct: 3 }, t: 'Rent goes up. The office stays.' },
     ],
   }) },
-  { when: (x) => x.hype >= 60, make: (x) => ({
+  { when: (x: any) => x.hype >= 60, make: (x: any) => ({
     title: 'A journalist wants a quote',
     text: `A business reporter is writing about your industry and asks how ${x.co} plans to beat ${x.rival || 'the bigger players'}. The deadline is tonight.`,
     c: [
@@ -137,7 +136,7 @@ export const AWAY = [
       { l: 'Decline', fx: {}, t: 'The story runs without you.' },
     ],
   }) },
-  { when: (x) => x.eng >= 2 && x.users > 0, make: () => ({
+  { when: (x: any) => x.eng >= 2 && x.users > 0, make: () => ({
     title: 'Something broke overnight',
     text: 'A release last night broke payments for some customers. The on-call engineer has a fix, but it has not been tested properly.',
     c: [
@@ -145,7 +144,7 @@ export const AWAY = [
       { l: 'Ship the quick fix', odds: 0.65, win: { fx: { hype: 1 }, t: 'It works. Customers barely noticed.' }, lose: { fx: { usersPct: -4, hype: -5 }, t: 'The quick fix breaks something else. It is a long day.' } },
     ],
   }) },
-  { when: (x) => x.growth >= 0.08 && x.mrr > 0, make: (x) => ({
+  { when: (x: any) => x.growth >= 0.08 && x.mrr > 0, make: (x: any) => ({
     title: 'An investor wants a call today',
     text: `Your revenue grew ${Math.round(x.growth * 100)}% last month, and an investor who passed on you before noticed. They want a call before their partner meeting tomorrow.`,
     c: [

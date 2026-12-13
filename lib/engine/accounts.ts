@@ -1,4 +1,3 @@
-// @ts-nocheck
 /*
  * Key customers and product launches.
  *
@@ -17,7 +16,7 @@
  */
 
 /* ---------- names ---------- */
-const FIRST = {
+const FIRST: Record<string, any> = {
   in: ['Sharma', 'Reddy', 'Iyer', 'Mehta', 'Bansal', 'Kapoor', 'Nair', 'Desai', 'Agarwal', 'Rao', 'Malhotra', 'Pillai'],
   us: ['Hudson', 'Summit', 'Pioneer', 'Redwood', 'Lakeside', 'Granite', 'Harbor', 'Cedar', 'Liberty', 'Prairie', 'Bayview', 'Keystone'],
   uk: ['Thames', 'Albion', 'Kingsway', 'Harrow', 'Pennine', 'Severn', 'Mercia', 'Whitehall', 'Avon', 'Cotswold', 'Northgate', 'Clyde'],
@@ -26,7 +25,7 @@ const FIRST = {
   ng: ['Eko', 'Zenith', 'Adebayo', 'Okafor', 'Lagoon', 'Unity', 'Ikoyi', 'Chukwu', 'Bello', 'Sterling', 'Ibeto', 'Niger Delta'],
 };
 /* what a key customer is, by business type */
-const KIND = {
+const KIND: Record<string, any> = {
   software: { w: 'client', sfx: ['Logistics', 'Retail', 'Finance', 'Healthcare', 'Foods', 'Motors', 'Insurance', 'Textiles'] },
   fintech: { w: 'partner', sfx: ['Bank', 'Retail', 'Merchants', 'Credit Co-op', 'Traders', 'Wholesale', 'Pharmacies', 'Fuel Stations'] },
   marketplace: { w: 'partner', sfx: ['Supermarkets', 'Distributors', 'Farms', 'Traders', 'Wholesale', 'Kirana Network', 'Dairy', 'Fresh'] },
@@ -39,16 +38,16 @@ const KIND = {
   pet: { w: 'retailer', sfx: ['Pet Stores', 'Vets', 'Kennels', 'Groomers', 'Pet Hotels', 'Pet Superstore', 'Dog Daycare', 'Rescue Centre'] },
   property: { w: 'developer', sfx: ['Developers', 'Builders', 'Realty', 'Estates', 'Homes', 'Housing', 'Infra', 'Properties'] },
 };
-const kindOf = (api) => KIND[api.sector] || KIND[api.arch] || KIND.software;
-const W = (api) => kindOf(api).w;
-const poss = (n) => (/s$/i.test(n) ? `${n}'` : `${n}'s`);
+const kindOf = (api: any) => KIND[api.sector] || KIND[api.arch] || KIND.software;
+const W = (api: any) => kindOf(api).w;
+const poss = (n: any) => (/s$/i.test(n) ? `${n}'` : `${n}'s`);
 /* every account cares most about one thing */
 const CARES = ['quality', 'support', 'price', 'ops'];
 
 /* ---------- launches by business type ---------- */
 /* m: months to build with 2 engineers, cost: months of running costs, up: customers % if it lands,
    vpu: revenue per customer % if it lands, ask: what a key customer asks for (ties requests to launches) */
-export const LAUNCHES = {
+export const LAUNCHES: Record<string, any> = {
   software: [
     { id: 'mobile', n: 'Mobile app', m: 3, cost: 1.5, up: 12, vpu: 0, ask: 'a mobile app for their field teams' },
     { id: 'sso', n: 'Enterprise security (SSO, audit logs)', m: 2, cost: 1, up: 4, vpu: 12, ask: 'single sign-on and audit logs before they renew' },
@@ -113,22 +112,22 @@ export const LAUNCHES = {
 };
 /** A launch name inside a sentence: "A new course" -> "new course", "Placement programme" -> "placement programme", "AI tutor" stays. */
 export const launchRef = (n: string) => { const x = String(n || '').replace(/^(a|an) /i, ''); return /^[A-Z][a-z]/.test(x) ? x[0].toLowerCase() + x.slice(1) : x; };
-export const launchesFor = (arch, sector?) => (sector && LAUNCHES[sector]) || LAUNCHES[arch] || LAUNCHES.software;
+export const launchesFor = (arch: any, sector?: any) => (sector && LAUNCHES[sector]) || LAUNCHES[arch] || LAUNCHES.software;
 
 /* ---------- key customers ---------- */
-function newAccount(S, api, n) {
+function newAccount(S: any, api: any, n: any) {
   const P = FIRST[api.ctry] || FIRST.in, K = kindOf(api), h = api.hh('acct', n);
   /* a customer who left (or one you already have) is never re-created under the same name */
-  const taken = (x) => (S.accts || []).some((a) => a.n === x) || (S.acctGone || []).includes(x);
+  const taken = (x: any) => (S.accts || []).some((a: any) => a.n === x) || (S.acctGone || []).includes(x);
   /* 'Kirana' is an Indian word: abroad the same slot is a plain shops network */
-  const SX = FIRST[api.ctry] && api.ctry !== 'in' ? K.sfx.map((x) => (x === 'Kirana Network' ? 'Shops Network' : x)) : K.sfx;
+  const SX = FIRST[api.ctry] && api.ctry !== 'in' ? K.sfx.map((x: any) => (x === 'Kirana Network' ? 'Shops Network' : x)) : K.sfx;
   let name = `${P[h % P.length]} ${SX[(h >>> 5) % SX.length]}`;
   for (let j = 1; j <= 12 && taken(name); j++) { const g = api.hh('acct', n * 31 + j); name = `${P[g % P.length]} ${SX[(g >>> 7) % SX.length]}`; }
   return { id: 'a' + n, n: name, share: 0.04 + ((h >>> 3) % 5) / 100, sat: 62, since: S.mi || 0, asked: -99, warn: 0, want: null, care: CARES[(h >>> 7) % CARES.length] };
 }
 
 /* what the company delivers, 0-100: the level satisfaction drifts toward */
-function delivered(api, care) {
+function delivered(api: any, care: any) {
   const q = Math.max(0.5, Math.min(1.5, api.quality())), sup = Math.max(0, Math.min(1.2, api.supCov())), ops = api.opsHealth(), price = api.price();
   const w = { quality: care === 'quality' ? 1.6 : 1, support: care === 'support' ? 1.6 : 1, ops: care === 'ops' ? 1.6 : 1, price: care === 'price' ? 1.8 : 1 };
   let v = 50 + (q - 0.8) * 60 * w.quality + (sup - 0.6) * 35 * w.support + (ops - 60) * 0.25 * w.ops - (price - 1) * 40 * w.price;
@@ -137,7 +136,7 @@ function delivered(api, care) {
 }
 
 /** Monthly: add accounts as the company grows, move satisfaction, and raise a message when one needs you. */
-export function accountsStep(S, api) {
+export function accountsStep(S: any, api: any) {
   if (!S.clim || S.phase !== 'hq' || api.mrr() <= 0) return;
   /* a rival copies what worked */
   if (S.rivalCopy && (S.mi || 0) >= S.rivalCopy.at && api.rival()) {
@@ -162,25 +161,25 @@ export function accountsStep(S, api) {
     a.sat = Math.max(0, Math.min(100, Math.round(a.sat + (target - a.sat) * 0.25)));
     a.why = target < 45 ? whyLow(api, a.care) : target > 75 ? whyHigh(a.care) : '';
   }
-  if ((S.inbox || []).some((m) => m.acct && !m.res)) return;
+  if ((S.inbox || []).some((m: any) => m.acct && !m.res)) return;
   // one conversation a month at most, the most urgent first
-  const unhappy = A.filter((a) => a.sat < 40 && mi - a.asked >= 3).sort((x, y) => x.sat - y.sat)[0];
+  const unhappy = A.filter((a: any) => a.sat < 40 && mi - a.asked >= 3).sort((x: any, y: any) => x.sat - y.sat)[0];
   if (unhappy) return ask(S, api, unhappy, unhappy.warn ? 'leave' : 'warn');
-  const happy = A.filter((a) => a.sat > 78 && mi - a.since >= 6 && mi - a.asked >= 8).sort((x, y) => y.sat - x.sat)[0];
+  const happy = A.filter((a: any) => a.sat > 78 && mi - a.since >= 6 && mi - a.asked >= 8).sort((x: any, y: any) => y.sat - x.sat)[0];
   if (happy) return ask(S, api, happy, (api.hh('acask', mi) % 2) && !S.launch ? 'want' : 'grow');
-  const due = A.find((a) => mi - a.since > 0 && (mi - a.since) % 12 === 0 && mi - a.asked >= 3);
+  const due = A.find((a: any) => mi - a.since > 0 && (mi - a.since) % 12 === 0 && mi - a.asked >= 3);
   if (due) return ask(S, api, due, 'renew');
 }
 
-function whyHigh(care) {
-  return { quality: 'the product is better than anything else they tried', support: 'your team answers within hours', price: 'they get more for their money than anywhere else', ops: 'you deliver on time, every time' }[care] || 'you deliver what you promised';
+function whyHigh(care: any) {
+  return ({ quality: 'the product is better than anything else they tried', support: 'your team answers within hours', price: 'they get more for their money than anywhere else', ops: 'you deliver on time, every time' } as Record<string, any>)[care] || 'you deliver what you promised';
 }
-function whyLow(api, care) {
+function whyLow(api: any, care: any) {
   const w = [], goods = ['brand', 'food', 'hardware'].includes(api.arch);
   // food delivery feeds a client's staff or guests; nothing sits on a shelf for shoppers to pick up
   const behind = api.sector === 'food' ? 'the meals are not what you promised' : goods ? 'shoppers are not picking it up the way you promised' : 'the product feels behind what they were promised';
-  const first = { quality: api.quality() < 1.05, support: api.supCov() < 0.85, price: api.price() > 1.05, ops: api.opsHealth() < 65 }[care];
-  if (first) w.push({ quality: behind, support: 'their tickets wait days for a reply', price: 'they think you charge too much for what they get', ops: goods ? 'deliveries to them keep arriving late or short' : 'things keep breaking when they need them' }[care]);
+  const first = ({ quality: api.quality() < 1.05, support: api.supCov() < 0.85, price: api.price() > 1.05, ops: api.opsHealth() < 65 } as Record<string, any>)[care];
+  if (first) w.push(({ quality: behind, support: 'their tickets wait days for a reply', price: 'they think you charge too much for what they get', ops: goods ? 'deliveries to them keep arriving late or short' : 'things keep breaking when they need them' } as Record<string, any>)[care]);
   if (api.quality() < 0.95) w.push(behind);
   if (api.supCov() < 0.7) w.push('their tickets wait days for a reply');
   if (api.opsHealth() < 55) w.push('orders and deliveries keep slipping');
@@ -189,7 +188,7 @@ function whyLow(api, care) {
   return w[0] || (care === 'price' ? 'a rival offered them a lower price' : 'nobody from your side has visited in months');
 }
 
-function ask(S, api, a, kind) {
+function ask(S: any, api: any, a: any, kind: any) {
   const mi = S.mi || 0, rev = api.mrr() * a.share, M = api.money;
   a.asked = mi;
   const who = `${a.n}, a key ${W(api)}`;
@@ -251,42 +250,42 @@ function ask(S, api, a, kind) {
 }
 
 /** Apply a key-customer effect from a message choice. */
-export function accountApply(S, api, ac) {
+export function accountApply(S: any, api: any, ac: any) {
   if (!ac) return;
-  const A = S.accts || [], a = A.find((x) => x.id === ac.id);
+  const A = S.accts || [], a = A.find((x: any) => x.id === ac.id);
   if (!a) return;
   if (ac.sat) a.sat = Math.max(0, Math.min(100, a.sat + ac.sat));
   if (ac.share) { const add = a.share * ac.share; a.share = Math.max(0.01, a.share + add); api.usersPct(add * 100); }
-  if (ac.leave) { api.usersPct(-a.share * 100); S.accts = A.filter((x) => x !== a); (S.acctGone = S.acctGone || []).push(a.n); api.log(`${a.n} left. They were about ${Math.round(a.share * 100)}% of revenue.`, 'bad'); S.acctLost = (S.acctLost || 0) + 1; }
+  if (ac.leave) { api.usersPct(-a.share * 100); S.accts = A.filter((x: any) => x !== a); (S.acctGone = S.acctGone || []).push(a.n); api.log(`${a.n} left. They were about ${Math.round(a.share * 100)}% of revenue.`, 'bad'); S.acctLost = (S.acctLost || 0) + 1; }
 }
 
 /* ---------- launches ---------- */
-export function launchInfo(S, api) {
+export function launchInfo(S: any, api: any) {
   if (!S.clim || S.phase !== 'hq') return null;
   const L = launchesFor(api.arch, api.sector), done = S.launched || [], cur = S.launch, building = [S.launch, S.launchB].filter(Boolean);
   const slots = api.slots ? api.slots() : 1, fast = api.fast ? api.fast() : 1;
   const eng = Math.max(1, api.eng()), burn = Math.max(api.burn(), 50000), A = S.accts || [];
-  const list = L.filter((x) => (x.again || !done.some((d) => d.id === x.id)) && !building.some((b) => b.id === x.id)).map((x) => {
+  const list = L.filter((x: any) => (x.again || !done.some((d: any) => d.id === x.id)) && !building.some((b) => b.id === x.id)).map((x: any) => {
     const months = Math.max(1, Math.round(((x.m * 2) / Math.min(6, eng + 1)) * fast)), cost = Math.round((x.cost * burn) / 1000) * 1000;
-    const asker = A.find((a) => a.want === x.id);
+    const asker = A.find((a: any) => a.want === x.id);
     return { ...x, months, cost, odds: Math.round(launchOdds(S, api, x, !!asker) * 100), asker: asker ? asker.n : '' };
   });
-  const left = (b) => ({ ...b, left: Math.max(0, b.at - (S.mi || 0)), of: Math.max(1, b.at - (b.start ?? b.at)) });
+  const left = (b: any) => ({ ...b, left: Math.max(0, b.at - (S.mi || 0)), of: Math.max(1, b.at - (b.start ?? b.at)) });
   return { cur: cur ? left(cur) : null, building: building.map(left), slots, free: Math.max(0, slots - building.length), eng: api.eng(), list, done };
 }
 
-function launchOdds(S, api, x, asked) {
+function launchOdds(S: any, api: any, x: any, asked: any) {
   const q = api.quality(), season = api.season() || 1;
   let o = (api.rnd ? api.rnd() : 0) + 0.35 + (q - 0.9) * 0.8 + Math.min(0.12, api.eng() * 0.02) + (S.hype - 50) / 400 + (season - 1) * 0.3 + (asked ? 0.12 : 0) - (api.supCov() < 0.6 ? 0.08 : 0);
   return Math.max(0.15, Math.min(0.85, o));
 }
 
 /** Start building a launch: pay the cost now, results arrive when it ships. */
-export function launchStart(S, api, id) {
+export function launchStart(S: any, api: any, id: any) {
   if (S.phase !== 'hq') return 'not now';
   const slots = api.slots ? api.slots() : 1, key = !S.launch ? 'launch' : slots > 1 && !S.launchB ? 'launchB' : null;
   if (!key) return 'busy';
-  const info = launchInfo(S, api), x = info && info.list.find((y) => y.id === id);
+  const info = launchInfo(S, api), x = info && info.list.find((y: any) => y.id === id);
   if (!x) return 'bad launch';
   if (S.cash < x.cost) return 'cash';
   api.spend(x.cost, `Building ${x.n}`);
@@ -295,18 +294,18 @@ export function launchStart(S, api, id) {
 }
 
 /** Monthly: ship the launch when it is ready, and judge it on the company as it is that month. */
-export function launchStep(S, api) { for (const k of ['launch', 'launchB']) launchShip(S, api, k); }
-function launchShip(S, api, key) {
+export function launchStep(S: any, api: any) { for (const k of ['launch', 'launchB']) launchShip(S, api, k); }
+function launchShip(S: any, api: any, key: any) {
   const L = S[key];
   if (!L || (S.mi || 0) < L.at) return;
-  const x = launchesFor(api.arch, api.sector).find((y) => y.id === L.id);
+  const x = launchesFor(api.arch, api.sector).find((y: any) => y.id === L.id);
   S[key] = null;
   if (!x) return;
   const odds = launchOdds(S, api, x, !!L.asker), win = api.rng() < odds;
   (S.launched = S.launched || []).push({ id: x.id, n: x.n, ok: win ? 1 : 0, mi: S.mi || 0 });
   if (win) {
     api.usersPct(x.up); if (x.vpu) api.vpuPct(x.vpu); S.hype = Math.min(100, S.hype + 6);
-    const a = L.asker && (S.accts || []).find((y) => y.n === L.asker); if (a) { a.sat = Math.min(100, a.sat + 15); a.want = null; }
+    const a = L.asker && (S.accts || []).find((y: any) => y.n === L.asker); if (a) { a.sat = Math.min(100, a.sat + 15); a.want = null; }
     api.inboxAdd({ from: 'Your product team', learn: 'Launches land when the core product is already good and customers asked for them. Ship to the customers who asked first, then tell everyone else.', title: `${x.n} launched, and it landed`, text: `${x.n} is live. ${x.up ? `Customers up about ${x.up}%` : 'Customers like it'}${x.vpu > 0 ? `, and each one is worth about ${x.vpu}% more` : ''}.${a ? ` ${a.n} rolled it out first.` : ''}` });
     api.trail(`Launched ${x.n}: it landed`, 'launch');
     if (api.rival()) S.rivalCopy = { n: x.n, at: (S.mi || 0) + 3 + (api.hh('copy', S.mi || 0) % 3) };

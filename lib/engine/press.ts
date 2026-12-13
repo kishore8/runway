@@ -1,4 +1,3 @@
-// @ts-nocheck
 /*
  * Press and social media, caused by what the founder did.
  *
@@ -11,7 +10,7 @@
 
 import { launchRef } from './accounts.ts';
 
-const OUTLET = {
+const OUTLET: Record<string, any> = {
   in: ['Inc42', 'YourStory', 'The Ken', 'Economic Times', 'Mint'],
   us: ['TechCrunch', 'The Information', 'Business Insider', 'Axios', 'Forbes'],
   uk: ['Sifted', 'City A.M.', 'The Times', 'UKTN', 'Financial Times'],
@@ -20,12 +19,12 @@ const OUTLET = {
   ng: ['TechCabal', 'Techpoint Africa', 'BusinessDay', 'Nairametrics', 'The Guardian Nigeria'],
 };
 
-export function pressStep(S, api) {
+export function pressStep(S: any, api: any) {
   if (!S.clim || S.phase !== 'hq') return;
   const mi = S.mi || 0;
   if (mi - (S.pressAt ?? -99) < 5) return;
-  if ((S.inbox || []).some((m) => m.press && !m.res)) return;
-  const since = S.pressSeen ?? -1, recent = (S.trail || []).filter((t) => t.mi > since && t.mi >= mi - 2);
+  if ((S.inbox || []).some((m: any) => m.press && !m.res)) return;
+  const since = S.pressSeen ?? -1, recent = (S.trail || []).filter((t: any) => t.mi > since && t.mi >= mi - 2);
   const O = OUTLET[api.ctry] || OUTLET.in, out = O[api.hh('press', mi) % O.length], co = S.co;
   const story = pick(S, api, recent, out, co);
   S.pressSeen = mi;
@@ -38,10 +37,10 @@ export function pressStep(S, api) {
   api.inboxAdd({ press: 1, from: out, exp: mi + 2, ...story });
 }
 
-function pick(S, api, recent, out, co) {
-  const has = (re, k) => recent.find((t) => (!k || t.k === k) && re.test(t.t));
+function pick(S: any, api: any, recent: any, out: any, co: any) {
+  const has = (re: RegExp, k?: string) => recent.find((t: any) => (!k || t.k === k) && re.test(t.t));
   const M = api.money;
-  const raise = recent.find((t) => t.k === 'term');
+  const raise = recent.find((t: any) => t.k === 'term');
   if (raise) return {
     title: `${out} wants the story of your round`, k: 'raise', learn: 'Announce a round when it helps you hire and sell. Share only numbers you are happy to see quoted forever.',
     text: `${out} heard about the round before your announcement went out. They want an interview this week, with numbers.`,
