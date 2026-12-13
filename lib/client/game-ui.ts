@@ -630,7 +630,7 @@ function puff(x,z,n=26,col=0xd9cfbf){if(!W.on||RM)return;const T=THREE,ps=[],m=n
  for(let i=0;i<n;i++){const p=meshAt(new T.IcosahedronGeometry(.12+Math.random()*.12,0),m,x+(Math.random()-.5)*1.6,.3,z+(Math.random()-.5)*1.6,false);p.userData.v=[(Math.random()-.5)*2,1+Math.random()*1.5,(Math.random()-.5)*2];W.sc.add(p);ps.push(p)}
  let life=1.4;W.fx.push(dt=>{life-=dt;m.opacity=Math.max(0,life/1.4*.8);ps.forEach(p=>{const v=p.userData.v;p.position.x+=v[0]*dt;p.position.y+=v[1]*dt;p.position.z+=v[2]*dt;p.scale.multiplyScalar(1+dt*.8)});if(life<=0){ps.forEach(p=>drop(W.sc,p));return false}return true})}
 function onPick(d){if(!d)return;snd('click');
- if(d.collect!==undefined){const bb=W.bub[d.collect];flyCoins(bb&&bb.m.userData.coin?7:5,bb&&bb.m.userData.coin?'🪙':'👥');if(bb){const[x,z]=tilePos(d.collect);sparkle(x,bb.m.userData.y,z)}return collect(d.collect)}
+ if(d.collect!==undefined){const bb=W.bub[d.collect];flyCoins(bb&&bb.m.userData.coin?7:5,bb&&bb.m.userData.coin?'🪙':'👥');if(bb){const[x,z]=tilePos(d.collect);sparkle(x,bb.m.userData.y,z)}return A.collect(d.collect)}
  if(d.sur){send({type:'surprise'});return}
  if(d.land){const L=LANDS[d.land];if(L)focus(L.x*.4,L.z*.4);return landAct(d.land)}
  if(d.i!==undefined){const[x,z]=tilePos(d.i);focus(x*.75,z*.75);if(S.phase==='hq'){if(blockKind(d.i)){toast(blockKind(d.i)==='w'?'Water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return}if(!plotOpen(d.i)&&!S.b.some(b=>b.i===d.i)){LM={k:'land',c:cityOf(d.i),p:parcelOf(d.i)};return renderModal()}return A.tile(String(d.i))}
