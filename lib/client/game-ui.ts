@@ -1051,7 +1051,7 @@ let OFFHIDE=(()=>{try{return JSON.parse(localStorage.getItem('offhide')||'[]')}c
 /* Threat forecast: the real odds of the next event's kind, why, and one way to prepare. */
 let FCOPEN=false;
 /* What other founders did with the story you just answered: everyone's split, and how often each choice went well. */
-function othersHTML(){const c=CHO;if(!c)return '';if(c.data==null){if(!c.loading){c.loading=1;fetch('/api/choices?ev='+encodeURIComponent(c.ev),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{c.data=j||{total:0,rows:[]};if(M&&M.k==='evout')render()}).catch(()=>{c.data={total:0,rows:[]}})}return ''}
+function othersHTML(){const c=CHO;if(!c)return '';if(c.data==null){if(!c.loading){c.loading=1;fetch('/api/choices?ev='+encodeURIComponent(c.ev),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{c.data=j||{total:0,rows:[]};const P=(S&&S.pending)||LM;if(P&&P.k==='evout')render()}).catch(()=>{c.data={total:0,rows:[]}})}return ''}
  const d=c.data;if(!d||d.total<10)return d&&d.total>0?`<p class="muted others-few">Only ${d.total} founder${d.total===1?' has':'s have'} faced this so far. Check back later to see how everyone chose.</p>`:'';
  return `<div class="others"><b>What other founders did</b> <span class="muted">${d.total} founders faced this</span>${d.rows.slice(0,4).map(r=>`<div class="dlm-bar"><i style="width:${r.share}%"></i><span>${esc(r.c)}</span><b>${r.share}%</b></div><small class="muted">Went well for ${r.wentWell}% of them</small>`).join('')}</div>`}
 /* Live now: a real calendar moment every founder in the country is facing this week. */
