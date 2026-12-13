@@ -114,3 +114,12 @@ test('launch names read naturally inside a sentence', async () => {
   assert.equal(launchRef('Own label products').replace(/^own /, ''), 'label products');
   for (const list of Object.values(LAUNCHES || {}) as any[]) for (const x of list) assert.ok(!/^(a|an) /i.test(launchRef(x.n)), x.n);
 });
+
+test('a food-delivery key account complains about the meals, not about shoppers on a shelf', () => {
+  const texts: string[] = [];
+  play(347, 'diligent', 'food', 'Lagos', 2026, 'ng', undefined, { origin: 'laidoff', onStep: (s: any) => {
+    for (const m of s.inbox || []) texts.push(String(m.text));
+  } } as any);
+  assert.ok(!texts.some((t) => /shoppers are not picking it up/.test(t)), 'shelf language for a delivery business');
+  assert.ok(texts.some((t) => /the meals are not what you promised/.test(t)), 'the seed reaches an unhappy key account');
+});

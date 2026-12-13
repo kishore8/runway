@@ -177,9 +177,11 @@ function whyHigh(care) {
 }
 function whyLow(api, care) {
   const w = [], goods = ['brand', 'food', 'hardware'].includes(api.arch);
+  // food delivery feeds a client's staff or guests; nothing sits on a shelf for shoppers to pick up
+  const behind = api.sector === 'food' ? 'the meals are not what you promised' : goods ? 'shoppers are not picking it up the way you promised' : 'the product feels behind what they were promised';
   const first = { quality: api.quality() < 1.05, support: api.supCov() < 0.85, price: api.price() > 1.05, ops: api.opsHealth() < 65 }[care];
-  if (first) w.push({ quality: goods ? 'shoppers are not picking it up the way you promised' : 'the product feels behind what they were promised', support: 'their tickets wait days for a reply', price: 'they think you charge too much for what they get', ops: goods ? 'deliveries to them keep arriving late or short' : 'things keep breaking when they need them' }[care]);
-  if (api.quality() < 0.95) w.push(goods ? 'shoppers are not picking it up the way you promised' : 'the product feels behind what they were promised');
+  if (first) w.push({ quality: behind, support: 'their tickets wait days for a reply', price: 'they think you charge too much for what they get', ops: goods ? 'deliveries to them keep arriving late or short' : 'things keep breaking when they need them' }[care]);
+  if (api.quality() < 0.95) w.push(behind);
   if (api.supCov() < 0.7) w.push('their tickets wait days for a reply');
   if (api.opsHealth() < 55) w.push('orders and deliveries keep slipping');
   if (api.price() > 1.15) w.push('they think you charge too much for what they get');
