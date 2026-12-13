@@ -14,12 +14,12 @@ function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 /* Options for the session checker: play through the browser's path (instant guesses for quick
    actions), save and reload the state like the database does, leave and come back, and report
    anything wrong instead of carrying on silently. */
-export type PlayOpts = { client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number };
+export type PlayOpts = { client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number };
 const QOK = new Set(['collect', 'collectAll', 'build', 'upgrade', 'hire', 'fire', 'levers', 'dismiss', 'file', 'land', 'builder', 'speed']);
 const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]), (st.pend || []).map((p: any) => p.r), st.lev, st.staff, st.regs, st.loc]);
 
 export function play(seed: number, style: Style, sector: string, city: string, year: number, country = 'in', sink?: (v: any) => void, opts: PlayOpts = {}) {
-  const R = rnd(seed * 7 + 1);
+  const R = rnd(opts.botSeed ?? seed * 7 + 1); // the bot's own random picks (its choices), separate from the game's luck when botSeed is given
   let now = 1_800_000_000_000;
   let { state } = E.newGame({ name: 'Bot', co: 'BotCo', city, sector, year, seed, now, country, origin: opts.origin } as any);
   const log: string[] = [];
