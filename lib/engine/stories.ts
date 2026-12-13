@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* Story arcs: the branching main story, arcs for each business type, events modelled on real
    founder moments, and a personal life track. Same shape as the arcs in core.ts:
      id, arc:[name, step, steps], when(), title, lines:[[castId, text]], text, c:[choices], learn
@@ -7,9 +6,9 @@
    flags with flag:{...}, and can be risky with odds, win and lose. Text stays country neutral:
    no currencies, festivals or local institutions, so it reads right in every country pack. */
 
-export function storyArcs(G) {
+export function storyArcs(G: any) {
   const S = () => G.S();
-  const fl = (k) => G.fl(k), ago = (k) => G.ago(k);
+  const fl = (k: any) => G.fl(k), ago = (k: any) => G.ago(k);
   const mi = () => S().mi || 0, goal = () => S().goal || 0, mor = () => S().morale, hype = () => S().hype;
   const live = () => (S().phase === 'garage' || S().phase === 'hq') && !S().listed;
   const cf = () => fl('priya') === 'cofounder';
@@ -593,7 +592,7 @@ export function storyArcs(G) {
 }
 
 /* Epilogue lines for the story flags above. */
-export function storyEpilogue(f, end) {
+export function storyEpilogue(f: any, end: any) {
   const L = [];
   if (f.cfLeft) L.push('Priya left the company years ago. You still send each other birthday messages.');
   else if (f.cfRole === 'split' && f.cfTrust) L.push('You and Priya never did agree on everything. You always agreed on who decides.');

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /*
  * Extra scripted scenarios: realistic situations Indian founders actually face.
  * G_MORE are early-stage cards (garage phase). The HQ events (H_MORE) are in events.ts, server only.
@@ -7,14 +6,14 @@
  * Choice effects (fx): cash, users, usersPct, hype, morale, own (negative = dilution), team, layoff.
  */
 
-const L=v=>Math.max(100000,Math.round(v/100000)*100000);
+const L=(v: any)=>Math.max(100000,Math.round(v/100000)*100000);
 export const G_MORE = [
   // ---- everyone, early days ----
   // a notice period that holds an engineer for months is not a thing in at-will US jobs
   {id:'x_notice',cty:['in','uk','sg','ae','ng'],title:'The notice-period trap',text:'Your best engineer friend wants to join, but her company is holding her to a 90-day notice period. Buying it out costs ₹2.4 lakh.',c:[
    {l:'Pay the notice buyout',fx:{cash:-240000,team:1,morale:8},t:'She joins on Monday. The first week she ships more than you did all month.'},
    {l:'Wait three months',fx:{morale:-4},t:'She joins later. Until then, the work she would have done waits.'}]},
-  {id:'x_parents',when:S=>!S.origin||S.origin==='student'||S.origin==='laidoff',title:'Parents found out',text:'Your parents just learned you quit the job hunt to "do a startup". Your father asks when you will get a proper job, and a marriage proposal is waiting on hold.',c:[
+  {id:'x_parents',when:(S: any)=>!S.origin||S.origin==='student'||S.origin==='laidoff',title:'Parents found out',text:'Your parents just learned you quit the job hunt to "do a startup". Your father asks when you will get a proper job, and a marriage proposal is waiting on hold.',c:[
    {l:'Sit them down with your plan and numbers',odds:.6,win:{fx:{morale:10},t:'Your mother asks for the website link to share with relatives. Your father is still quiet, but he reads it.'},lose:{fx:{morale:-8},t:'Dinner ends early. They are worried, not angry. It still hurts.'}},
    {l:'Promise to job hunt if it fails in 12 months',fx:{morale:3},t:'A deadline. Strangely, it sharpens your focus.'}]},
   {id:'x_rent',cty:'in',title:'Rent deposit for an office',text:'A small office in a tech park needs a 10-month deposit (₹3 lakh). The landlord will not budge, which is normal in Bengaluru.',c:[
@@ -29,7 +28,7 @@ export const G_MORE = [
   {id:'x_tds',cty:'in',title:'TDS was deducted',text:'Your first client paid you ₹90,000 instead of ₹1 lakh. They deducted 10% TDS and say you can claim it when you file your tax return.',c:[
    {l:'File properly and claim it next year',fx:{cash:-5000,morale:1},t:'An accountant sets up your books. Cash is tight for now, but the money is not lost.'},
    {l:'Argue with the client',fx:{morale:-4,users:-30},t:'They were right. The relationship cools.'}]},
-  {id:'x_poach',when:S=>(S.team||0)>=1,title:'A rival poaches your intern',text:'Your star intern got an offer from a funded rival at twice the stipend.',c:[
+  {id:'x_poach',when:(S: any)=>(S.team||0)>=1,title:'A rival poaches your intern',text:'Your star intern got an offer from a funded rival at twice the stipend.',c:[
    {l:'Match it and offer a full-time role',fx:{cash:-60000,morale:6},t:'She stays, and tells her college friends about you.'},
    {l:'Wish her well',fx:{morale:-3},t:'She leaves with a good recommendation from you. You might hire her back one day.'}]},
   {id:'x_linkedin',title:'Your LinkedIn post blew up',text:'You wrote honestly about why you started up and what it has cost you. It has 2 lakh views, and your inbox is full.',c:[
@@ -52,7 +51,7 @@ export const G_MORE = [
   {id:'x_qc_dark',sec:'qcom',title:'Dark store landlord trouble',text:'Residents complain about delivery riders crowding the lane outside your dark store. The housing society threatens to go to the municipality.',c:[
    {l:'Rent a parking spot and set rider rules (₹35k/mo)',fx:{cash:-105000,hype:3},t:'The lane is quiet. The society secretary now orders from you.'},
    {l:'Ignore it',odds:.4,win:{fx:{},t:'The complaints fade.'},lose:{fx:{cash:-200000,users:-200,morale:-5},t:'A sealing notice. You move the store in a hurry and lose a week of orders.'}}]},
-  {id:'x_qc_rain',sec:'qcom',title:'Rain surge pricing',dyn:(X,e)=>({...e,c:[{...e.c[0],fx:{...e.c[0].fx,cash:Math.max(10000,Math.round(X.mrr*.02/1000)*1000)}},e.c[1]]}),text:'Heavy rain. Orders triple, riders are stuck, and customers are angry about late deliveries.',c:[
+  {id:'x_qc_rain',sec:'qcom',title:'Rain surge pricing',dyn:(X: any,e: any)=>({...e,c:[{...e.c[0],fx:{...e.c[0].fx,cash:Math.max(10000,Math.round(X.mrr*.02/1000)*1000)}},e.c[1]]}),text:'Heavy rain. Orders triple, riders are stuck, and customers are angry about late deliveries.',c:[
    {l:'Add a rain fee and pay riders a bonus',fx:{cash:40000,morale:4,hype:-2},t:'Riders show up. Some customers grumble, most understand.'},
    {l:'Pause deliveries in flooded areas',fx:{users:-60,hype:2},t:'You lose orders but nobody gets hurt. People notice.'}]},
   {id:'x_upi_mdr',sec:'upi',title:'Zero MDR squeeze',text:'UPI payments carry no merchant fee, so your payment revenue is close to zero. Your investor asks how you will ever make money.',c:[

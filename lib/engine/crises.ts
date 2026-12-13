@@ -1,4 +1,3 @@
-// @ts-nocheck
 /*
  * Timed crises: the hard calls real founders make with the clock running.
  * Each one has `tl` (seconds to decide). If time runs out, `to` happens, because
@@ -7,7 +6,7 @@
  * Optional gates: min (funding goal reached), sec (one sector), grp ('tech' | 'goods').
  */
 /* Amounts that depend on the company: X is {burn, mrr, arr, cash, runway, heads, money}. need(X) says when the event can happen. */
-const L=v=>Math.max(100000,Math.round(v/100000)*100000);
+const L=(v: any)=>Math.max(100000,Math.round(v/100000)*100000);
 export const CRISES = [
   {title:'Your app is down on sale day',tl:40,text:'It is your biggest sale of the year and the app has been crashing for 6 minutes. Support is flooded, and Twitter is asking if you shut down. Every minute costs orders.',
    c:[{l:'Roll back the last release',odds:.65,win:{fx:{hype:3,cashPct:-1},t:'The old version holds. You lost 14 minutes of sales and gained a lesson about Friday deploys.'},lose:{fx:{usersPct:-3,hype:-8,cashPct:-4},t:'The rollback also breaks. Forty minutes down, and the screenshots are everywhere.'}},
@@ -21,13 +20,13 @@ export const CRISES = [
     {l:'Hire a security firm first (₹6L)',fx:{cash:-600000,morale:2},t:'Proper audit, proper report. It takes a week, but you have a paper trail.'}],
    to:{fx:{hype:-15,cashPct:-10},t:'The six hours passed in silence. The researcher went public.'}},
 
-  {title:'An investor offers a term sheet, but lower',tl:60,min:1,need:X=>X.runway<8&&X.burn>0,dyn:(X,e)=>{const a=L(X.burn*12),b=L(X.burn*14);return{...e,text:`A fund offers ${X.money(a)} at 35% below the valuation you hoped for, with a 1x liquidation preference. It expires tonight. Your runway is ${Math.max(1,Math.round(X.runway))} months, and no other term sheet is in sight.`,c:[{...e.c[0],fx:{...e.c[0].fx,cash:a}},{...e.c[1],win:{...e.c[1].win,fx:{...e.c[1].win.fx,cash:b}}},e.c[2]]}},text:'A fund offers a term sheet at 35% below the valuation you hoped for, with a 1x liquidation preference. It expires tonight. Your runway is 5 months, and no other term sheet is in sight.',
+  {title:'An investor offers a term sheet, but lower',tl:60,min:1,need:(X: any)=>X.runway<8&&X.burn>0,dyn:(X: any,e: any)=>{const a=L(X.burn*12),b=L(X.burn*14);return{...e,text:`A fund offers ${X.money(a)} at 35% below the valuation you hoped for, with a 1x liquidation preference. It expires tonight. Your runway is ${Math.max(1,Math.round(X.runway))} months, and no other term sheet is in sight.`,c:[{...e.c[0],fx:{...e.c[0].fx,cash:a}},{...e.c[1],win:{...e.c[1].win,fx:{...e.c[1].win.fx,cash:b}}},e.c[2]]}},text:'A fund offers a term sheet at 35% below the valuation you hoped for, with a 1x liquidation preference. It expires tonight. Your runway is 5 months, and no other term sheet is in sight.',
    c:[{l:'Sign it: cash now beats pride',fx:{cash:5000000,own:-22,morale:4},t:'The money lands in 3 weeks. You gave up more than you wanted, but you are funded.'},
     {l:'Counter for a higher valuation',odds:.5,win:{fx:{cash:6000000,own:-18,hype:6},t:'They meet you in the middle. The partner says nobody has countered this well in a while.'},lose:{fx:{hype:-4},t:'They withdraw. The offer is gone, and so is a month of your runway.'}},
     {l:'Walk away and keep growing',fx:{morale:-3,hype:2},t:'You keep your equity. You also keep the stress.'}],
    to:{fx:{hype:-3},t:'The term sheet expired while you thought about it. The partner moved to the next deal.'}},
 
-  {title:'Your co-founder wants out',when:S=>S.flags&&S.flags.priya==='cofounder',tl:60,text:'Your co-founder holds 30% and has no vesting. She says she is burned out and wants to leave next week, and keep her shares. Investors will ask about this at the next round.',
+  {title:'Your co-founder wants out',when:(S: any)=>S.flags&&S.flags.priya==='cofounder',tl:60,text:'Your co-founder holds 30% and has no vesting. She says she is burned out and wants to leave next week, and keep her shares. Investors will ask about this at the next round.',
    c:[{l:'Offer a buy-back at a fair price (₹15L)',fx:{cash:-1500000,own:6,morale:-4},t:'She leaves on good terms. The cap table is clean again.'},
     {l:'Introduce 4-year vesting retroactively',odds:.55,win:{fx:{morale:-2,own:4},t:'She agrees to a cliff and a vest. It is hard, but fair, and it saves the company.'},lose:{fx:{morale:-12,hype:-5},t:'She feels ambushed and leaves bitter. The two of you stop talking.'}},
     {l:'Let her keep every share and go',fx:{own:-30,morale:2},t:'Friendly but costly. A dead-weight shareholder will complicate every future round.'}],
@@ -69,7 +68,7 @@ export const CRISES = [
     {l:'Let them go and hire',fx:{morale:-12,hype:-3},t:'Knowledge walks out the door. Hiring replacements takes four months.'}],
    to:{fx:{morale:-14,hype:-3},t:'No answer came. All three accepted the other offer.'}},
 
-  {title:'Runway is 4 months and the board wants cuts',tl:60,min:1,need:X=>X.runway<6&&X.heads>=5,dyn:(X,e)=>{const a=L(X.burn*6);return{...e,title:`Runway is ${Math.max(1,Math.round(X.runway))} month${Math.round(X.runway)===1?'':'s'} and the board wants cuts`,c:[e.c[0],e.c[1],{...e.c[2],l:`No cuts: take a ${X.money(a)} bridge from existing investors`,fx:{...e.c[2].fx,cash:a}}]}},text:'Your investors say the next round is not guaranteed. They suggest cutting 20% of the team now to extend runway.',
+  {title:'Runway is 4 months and the board wants cuts',tl:60,min:1,need:(X: any)=>X.runway<6&&X.heads>=5,dyn:(X: any,e: any)=>{const a=L(X.burn*6);return{...e,title:`Runway is ${Math.max(1,Math.round(X.runway))} month${Math.round(X.runway)===1?'':'s'} and the board wants cuts`,c:[e.c[0],e.c[1],{...e.c[2],l:`No cuts: take a ${X.money(a)} bridge from existing investors`,fx:{...e.c[2].fx,cash:a}}]}},text:'Your investors say the next round is not guaranteed. They suggest cutting 20% of the team now to extend runway.',
    c:[{l:'Cut 20% now, clearly and kindly',fx:{layoff:20,cashPct:-2,morale:-10},t:'It hurts. Runway extends and the people who stay know where they stand.'},
     {l:'Cut deeper, 35%, and reset',fx:{layoff:35,cashPct:-3,morale:-20,hype:-3},t:'You may have cut too deep. The team is stretched and scared.'},
     {l:'No cuts: take a bridge from existing investors',fx:{cash:2500000,own:-4,morale:2},t:'It buys time. You are now on the clock for a good quarter.'}],
@@ -99,13 +98,13 @@ export const CRISES = [
     {l:'Promote her junior to lead now',odds:.6,win:{fx:{morale:7,hype:3},t:'The junior steps up. The team sees growth is possible here.'},lose:{fx:{morale:-6,usersPct:-3},t:'Too much too soon. Launch has bugs that a senior would have caught.'}}],
    to:{fx:{morale:-8,hype:-4},t:'No plan was set. She left on day 3 and the launch had to slip.'}},
 
-  {title:'An investor wants a board seat and a veto',tl:60,min:1,need:X=>X.runway<12&&X.burn>0,dyn:(X,e)=>{const a=L(X.burn*8);return{...e,text:`An existing investor will bridge ${X.money(a)}, but wants a board seat, a veto over senior hires and the right to approve your budget.`,c:[{...e.c[0],fx:{...e.c[0].fx,cash:a}},{...e.c[1],win:{...e.c[1].win,fx:{...e.c[1].win.fx,cash:a}}},e.c[2]]}},text:'An existing investor will bridge ₹2 crore, but wants a board seat, a veto over hiring above ₹30 lakh and the right to approve your budget.',
+  {title:'An investor wants a board seat and a veto',tl:60,min:1,need:(X: any)=>X.runway<12&&X.burn>0,dyn:(X: any,e: any)=>{const a=L(X.burn*8);return{...e,text:`An existing investor will bridge ${X.money(a)}, but wants a board seat, a veto over senior hires and the right to approve your budget.`,c:[{...e.c[0],fx:{...e.c[0].fx,cash:a}},{...e.c[1],win:{...e.c[1].win,fx:{...e.c[1].win.fx,cash:a}}},e.c[2]]}},text:'An existing investor will bridge ₹2 crore, but wants a board seat, a veto over hiring above ₹30 lakh and the right to approve your budget.',
    c:[{l:'Accept all terms',fx:{cash:20000000,own:-5,morale:-3},t:'Cash arrives. Your autonomy shrinks, and so does your Friday evening.'},
     {l:'Take the board seat, refuse the budget veto',odds:.55,win:{fx:{cash:20000000,own:-5,morale:3},t:'They agree. A fair deal where both sides can live with it.'},lose:{fx:{hype:-4,morale:-4},t:'They walk. You have lost a month and a lot of goodwill.'}},
     {l:'Decline the bridge and tighten spending',fx:{morale:-4,cashPct:3},t:'Independence preserved. The next six months are lean.'}],
    to:{fx:{hype:-3},t:'No reply came in time. The investor moved the money to another company.'}},
 
-  {title:'A big client is 90 days late paying',tl:50,need:X=>X.mrr>=300000,dyn:(X,e)=>{const a=L(X.mrr*.25);return{...e,text:`Your biggest client owes ${X.money(a)} and says "payment is in process" for the third time. Your own bills are due on the 1st.`,c:[{...e.c[0],fx:{...e.c[0].fx,cash:Math.round(a*.97)}},{...e.c[1],win:{...e.c[1].win,fx:{...e.c[1].win.fx,cash:a}}},e.c[2]]}},text:'Your enterprise client owes ₹25 lakh and says "payment is in process" for the third time. Your own bills are due on the 1st.',
+  {title:'A big client is 90 days late paying',tl:50,need:(X: any)=>X.mrr>=300000,dyn:(X: any,e: any)=>{const a=L(X.mrr*.25);return{...e,text:`Your biggest client owes ${X.money(a)} and says "payment is in process" for the third time. Your own bills are due on the 1st.`,c:[{...e.c[0],fx:{...e.c[0].fx,cash:Math.round(a*.97)}},{...e.c[1],win:{...e.c[1].win,fx:{...e.c[1].win.fx,cash:a}}},e.c[2]]}},text:'Your enterprise client owes ₹25 lakh and says "payment is in process" for the third time. Your own bills are due on the 1st.',
    c:[{l:'Sell the invoice to a factoring company (3% fee)',fx:{cash:2400000,hype:1},t:'You pay the fee and get the cash today. The client pays the factor later.'},
     {l:'Escalate to their CEO',odds:.55,win:{fx:{cash:2500000,hype:2},t:'The payment arrives within a week, and the relationship survives.'},lose:{fx:{usersPct:-5,morale:-3},t:'They pay, and then they leave. You were right and you lost the customer.'}},
     {l:'Wait politely',fx:{cashPct:-4,morale:-2},t:'Another month of waiting. You skip two vendor payments.'}],
@@ -159,7 +158,7 @@ export const CRISES = [
     {l:'Pay half now, the rest next week',fx:{morale:-12,hype:-2},t:'Some people have EMIs. Some do not forget.'}],
    to:{fx:{morale:-14},t:'No plan, so payroll was late. The best people started looking.'}},
 
-  {title:'A big company wants an exclusive deal',tl:60,min:1,need:X=>X.mrr>=1000000,dyn:(X,e)=>{const a=L(X.arr*.3),b=L(X.arr*.2);return{...e,text:`A conglomerate offers ${X.money(a)} upfront for exclusive rights in your category for 12 months. You could not sell to their competitors.`,c:[{...e.c[0],fx:{...e.c[0].fx,cash:a}},{...e.c[1],win:{...e.c[1].win,fx:{...e.c[1].win.fx,cash:b}}},e.c[2]]}},text:'A conglomerate offers ₹3 crore upfront for exclusive rights in your category for 12 months. You could not sell to their competitors.',
+  {title:'A big company wants an exclusive deal',tl:60,min:1,need:(X: any)=>X.mrr>=1000000,dyn:(X: any,e: any)=>{const a=L(X.arr*.3),b=L(X.arr*.2);return{...e,text:`A conglomerate offers ${X.money(a)} upfront for exclusive rights in your category for 12 months. You could not sell to their competitors.`,c:[{...e.c[0],fx:{...e.c[0].fx,cash:a}},{...e.c[1],win:{...e.c[1].win,fx:{...e.c[1].win.fx,cash:b}}},e.c[2]]}},text:'A conglomerate offers ₹3 crore upfront for exclusive rights in your category for 12 months. You could not sell to their competitors.',
    c:[{l:'Take the money and the exclusivity',fx:{cash:30000000,hype:6,usersPct:-3},t:'A great cash cushion. You also gave up a fast-growing segment.'},
     {l:'Negotiate to exclusivity only in one region',odds:.5,win:{fx:{cash:20000000,hype:5},t:'They agree. Less cash, much more freedom.'},lose:{fx:{hype:-2},t:'They walk away and sign with a rival.'}},
     {l:'Decline and keep your options open',fx:{hype:3,morale:2},t:'You stay independent. The cash cushion you wanted does not come.'}],

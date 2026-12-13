@@ -1,4 +1,3 @@
-// @ts-nocheck
 /*
  * Personal twists: every new game draws two from the run's seed, so two players who pick the same
  * background, country and idea still live different stories. Each twist changes how you start
@@ -9,7 +8,7 @@
  * fx keys follow core.ts: cash (game units), cashPct, users, usersPct, hype, morale, own.
  * `not` lists backgrounds a twist would not make sense for.
  */
-export const TWISTS = {
+export const TWISTS: Record<string, any> = {
   loan: {
     n: 'A personal loan', start: { cashPct: 30, morale: -3 },
     line: () => [['you', 'I also signed for a personal loan this morning. It buys a few more months. It also has my name on it.']],
@@ -54,7 +53,7 @@ export const TWISTS = {
 export const TWIST_KEYS = Object.keys(TWISTS);
 
 /* Two different twists for a run, chosen by its seed and fitting the background. */
-export function pickTwists(seed, origin, country = 'in') {
+export function pickTwists(seed: any, origin: any, country = 'in') {
   // a returnee abroad has just arrived and knows no one, so there is no family room to borrow
   const ok = TWIST_KEYS.filter((k) => !(TWISTS[k].not || []).includes(origin)
     && !(k === 'officespace' && origin === 'returnee' && country !== 'in'));
@@ -66,8 +65,8 @@ export function pickTwists(seed, origin, country = 'in') {
 }
 
 /* The storylines. Built with the engine's helpers (G = { S, fl, ago, money, ... }). */
-export function twistArcs(G) {
-  const S = G.S, has = (k) => !!S().clim && (S().twists || []).includes(k), mi = () => S().mi || 0, fl = G.fl;
+export function twistArcs(G: any) {
+  const S = G.S, has = (k: any) => !!S().clim && (S().twists || []).includes(k), mi = () => S().mi || 0, fl = G.fl;
   return [
     { id: 'tw_loan1', arc: ['The loan', 1, 2], when: () => has('loan') && mi() >= 5 && mi() <= 13,
       title: 'The loan payment bounces',

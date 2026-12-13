@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* The heart of the story: small, personal moments that remember what happened and use the
    company's real numbers.
 
@@ -19,17 +18,17 @@
 
 import { originFor } from './origins.ts';
 
-export function storyHeart(G) {
+export function storyHeart(G: any) {
   const S = () => G.S();
   const O = () => originFor(S().origin || 'laidoff', S().country);
-  const fl = (k) => G.fl(k), ago = (k) => G.ago(k);
+  const fl = (k: any) => G.fl(k), ago = (k: any) => G.ago(k);
   const mi = () => S().mi || 0, goal = () => S().goal || 0;
   const live = () => (S().phase === 'garage' || S().phase === 'hq') && !S().listed;
   const hq = () => S().phase === 'hq';
   const people = () => (hq() ? G.heads() + G.staffN() : (S().team || 0) + 1);
   const P = () => G.prod();
   const yrs = () => Math.max(1, Math.round(mi() / 12));
-  const LETTER = {
+  const LETTER: Record<string, string[]> = {
     software: ['a bakery owner', 'She used to do her accounts at midnight after closing. Now it takes her ten minutes. She went to her daughter\'s school play for the first time in three years.'],
     fintech: ['a tailor', 'He has never had a bank account. Last month he got his first small loan through you and bought a second sewing machine. His nephew now works with him.'],
     marketplace: ['a mother of twins', 'Both babies had a fever on the same night. Your rider was at her door in eleven minutes with medicine and milk. She wanted you to know.'],
@@ -163,7 +162,7 @@ export function storyHeart(G) {
   ];
 }
 
-export function heartEpilogue(f) {
+export function heartEpilogue(f: any) {
   const L = [];
   if (f.firstBack === 'visit') L.push('Your very first customer still visits the office on the company\'s birthday.');
   if (f.why === 'people') L.push('When people ask why you kept going, you say: the people. You mean it.');
