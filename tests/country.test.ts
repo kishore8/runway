@@ -171,3 +171,10 @@ test('the data-breach card abroad does not carry India\'s 6-hour CERT-In deadlin
     assert.ok(re.test(out) && !/6 hours|CERT-In/.test(out), `${k}: ${out}`);
   }
 });
+
+test('rival company names fit any business: no payments, shopping or food names', async () => {
+  const { LOCAL } = await import('../lib/engine/countries/local.ts');
+  const base = /const RIVALS=\[([^\]]*)\]/.exec(fs.readFileSync(new URL('../lib/engine/core.ts', import.meta.url), 'utf8'))![1];
+  const all = [base, ...Object.values(LOCAL as any).map((l: any) => l.rivals.join(','))].join(',');
+  assert.ok(!/Pay\b|Kart|Rupee|Kopi|Jollof/.test(all), all);
+});

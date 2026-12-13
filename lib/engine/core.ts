@@ -295,7 +295,7 @@ const B={
  gym:{n:'Wellness Hub',base:240000,col:['#5fcf8a','#32a05d'],g:'FIT',d:'Restores team morale faster than a Chai Corner.'},
  studio:{n:'Brand Studio',base:320000,col:['#f0629a','#c23672'],g:'BRAND',need:2,d:'Hype fades slower and slowly builds. Needs HQ level 2.'}};
 G.push(...G_MORE);/* the HQ events in events.ts and crises.ts join H on the server only (content.ts, registerEvents) */
-const RIVALS=['Fatafat','Jaldi','Tezz','BharatKart','Rupeeo','Kwiky','Saathi','Chaloo','Zingo','Apnaa','Turant','Dhoom'];
+const RIVALS=['Fatafat','Jaldi','Tezz','Bindaas','Jhakaas','Kwiky','Saathi','Chaloo','Zingo','Apnaa','Turant','Dhoom'];
 const ACQ=['Kaveri Group','Sahyadri Ventures','Indus Conglomerate','Ganga Holdings'];
 const GOALS=[{n:'Seed round',at:833334,mult:15},{n:'Series A',at:4166667,mult:20},{n:'Series B',at:12500000,mult:25},{n:'Series C',at:33333334,mult:30},{n:'IPO on NSE and BSE',at:416666667,mult:45,ipo:true,hq:5}];
 const UNICORN=83e9;

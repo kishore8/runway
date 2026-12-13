@@ -137,7 +137,7 @@ const UK: Local = {
 };
 
 const SG: Local = {
-  rivals: ['Kiasu Labs','Lepak','Swee','Shiok','Zoomz','LionPay','Merli','Kopi Co','Fastrak','Sedap'],
+  rivals: ['Kiasu Labs','Lepak','Swee','Shiok','Zoomz','Lion Labs','Merli','Kampong Co','Fastrak','Sedap'],
   stall: 'KOPI',
   cards: [
     // only with a co-founder (Priya, she). A returnee's Priya is a local founder, so she needs no pass.
@@ -242,7 +242,7 @@ const AE: Local = {
 };
 
 const NG: Local = {
-  rivals: ['Sharp-Sharp','Wahala Labs','Oya','Jollof Co','Naija Pay','Gidi','Eko Labs','Danfo','Kpakpa','Ojo'],
+  rivals: ['Sharp-Sharp','Wahala Labs','Oya','Gbedu','Kiakia','Gidi','Eko Labs','Danfo','Kpakpa','Ojo'],
   stall: 'SUYA',
   cards: [
     { id: 'ng_cac', title: 'Register with the CAC', text: 'Investors and banks need you registered as a limited company with the Corporate Affairs Commission.', c: [
