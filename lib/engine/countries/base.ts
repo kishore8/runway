@@ -34,7 +34,7 @@ export function fmtI(n: number): string {
 
 const AMT = /(−|-)?₹\s?(\d[\d,]*(?:\.\d+)?)\s?(crore|lakh|Cr|L|k|K)?(?![A-Za-z])(?:\s?[–-]\s?(\d[\d,]*(?:\.\d+)?)\s?(crore|lakh|Cr|L|k|K)?(?![A-Za-z]))?/g;
 
-export function money(p: Pack, v: number): string {
+export function money(p: Pick<Pack, 'sym' | 'm'>, v: number): string {
   return (v < 0 ? '−' : '') + p.sym + fmtI(Math.abs(v) * p.m);
 }
 

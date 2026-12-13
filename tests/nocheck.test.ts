@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const MAX = 1;
+const MAX = 0;
 
 test(`no more than ${MAX} source files skip the type checker`, () => {
   const root = new URL('..', import.meta.url).pathname;

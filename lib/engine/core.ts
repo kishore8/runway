@@ -778,7 +778,7 @@ const rivalP=()=>(15+2*(mrr()/80000)**.75)*(1+.25*crowd());
 const busy=()=>S.b.filter((b: any)=>b.up).length;
 /* Sales offices close bigger deals: about +2% revenue a month per level, if there are sales reps to staff them.
    Marketing studios make your marketing budget work harder (+20% customers from it per level): no budget, no customers. */
-const prod=(b: any)=>{const l=b.lvl;if(b.t==='sales'){const r=Math.max(3000,mrrMain())*.02*l*Math.min(1,(.5+st('rep')*rw('rep'))/l)*bw('sales')/120;return{r,c:r*120,u:'₹'}}if(b.t==='mkt'){const r=lev().budget/Math.max(1,cacV())*.2*l*(1+.1*st('mkt')*rw('mkt')+.05*st('des')*rw('des'))*bw('mkt')/120;return{r,c:r*120,u:'users'}}return null};
+const prod=(b: any): any=>{const l=b.lvl;if(b.t==='sales'){const r=Math.max(3000,mrrMain())*.02*l*Math.min(1,(.5+st('rep')*rw('rep'))/l)*bw('sales')/120;return{r,c:r*120,u:'₹'}}if(b.t==='mkt'){const r=lev().budget/Math.max(1,cacV())*.2*l*(1+.1*st('mkt')*rw('mkt')+.05*st('des')*rw('des'))*bw('mkt')/120;return{r,c:r*120,u:'users'}}return null};
 const log=(m: any,k='')=>{S.log.unshift({m,k});S.log.length=Math.min(S.log.length,40)};
 const sgn=(v: any)=>(v>0?'+':'')+v;
 
@@ -1545,7 +1545,7 @@ function bootOK(){if(S.phase!=='hq'||S.fr||S.listed)return null;const g=GOALS[S.
 function bootstrap(){const g=bootOK();if(!g)return 'not now';S.goal++;S.boot=(S.boot||0)+1;S.lastRoundAt=S.mi||0;S.pcd=0;S.hype=clamp(S.hype+4);
  log(`You passed the ${g.n} milestone without raising. Profits pay for growth, and you still own ${S.own}% of ${S.co}.`,'good');snd('ok');
  M={k:'evout',r:{t:`${g.n} level reached on your own profits. No investors, no dilution, no board seats. Growth may be slower than with a big round, but every decision stays yours.`,fx:{}},learn:'Many good companies never raise, or raise late. If customers pay for growth, outside money is a choice, not a need: take it only when it buys growth you could not get otherwise.'};save();render()}
-export function bootInfo(){if(!S||!S.clim)return null;const g=bootOK();return g?{n:g.n,own:S.own}:null}
+export function bootInfo(): any{if(!S||!S.clim)return null;const g=bootOK();return g?{n:g.n,own:S.own}:null}
 function closeRound(){S.lastRoundAt=S.mi||0;if(S.firstRaiseAt==null)S.firstRaiseAt=S.mi||0;const f=S.fr,sh=f.dd.sheet,g=GOALS[f.g],n=invN(sh.id);
  if(!f.dd.checked){f.dd.checked=1;if(rng()<.1){f.sheets=f.sheets.filter((s: any)=>s!==sh);f.dd=null;const x=f.inv.find((y: any)=>y.id===sh.id);if(x){x.st='pass';x.why='Pulled out during due diligence'}
   apply({morale:-6});log(`${n} pulled out during due diligence.`,'bad');snd('bad');M={k:'evout',r:{t:`${n} pulled out after signing: their investment committee got cold feet.${f.sheets.length?' You still have another term sheet.':' Keep working the other investors.'}`,fx:{morale:-6}}};return}}
