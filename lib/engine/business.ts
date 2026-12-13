@@ -327,6 +327,14 @@ export const FIRSTS: Record<Arch, { r: Partial<Record<RKey, string>>; b: Partial
     b: { sales: 'Property Advisors move into their own office. Walk-ins start the same week.', shield: 'The Legal and Title Desk opens. Every deal is checked before signing.', wh: 'The Field Office opens. Inspections happen the same day they are booked.', hub: 'Tenant Support opens a hotline. Renewals go up.' } },
 };
 
+/* Sectors whose first-hire and first-building stories differ from their business type's. Food
+   delivery borrows the packaged-food mechanics, but it signs restaurants and runs riders: it has
+   no shelf life, labels or corner shops. A sector listed here uses only its own stories. */
+export const FIRSTS_BY_SECTOR: Record<string, { r: Partial<Record<RKey, string>>; b: Partial<Record<BKey, string>> }> = {
+  food: { r: { ops: 'Your first city operations manager redraws the delivery zones. Average delivery time falls by six minutes.', rep: 'Your first restaurant account manager signs fifteen kitchens in a month, two of them local favourites.', eng: 'Your first platform engineer fixes the checkout that froze every dinner rush. Fewer baskets are abandoned the next week.', sup: 'Your first order support agent answers 200 messages on day one, most of them "where is my food?".', sec: 'Your first fraud analyst finds one account claiming "my food never arrived" on forty orders.', law: 'Your first food compliance manager checks every partner kitchen\'s licence. Three had expired.' },
+    b: { farm: 'More restaurants go live in your app. Customers scroll past more kitchens than they can try.', wh: 'Your own kitchen fires up. Your three best-selling dishes now come from a kitchen you run.', hub: 'Riders get a hub with water, chargers and a place to sit between orders.', ai: 'Delivery-time predictions go live. The times you promise start matching the times food arrives.', sales: 'Restaurant sales gets its own team. The first partner buys a spot on your home screen.', shield: 'Every partner kitchen\'s food licence and hygiene check is now on file before it goes live.', mkt: 'The growth team runs its first lunch-hour offer. Office orders double that Friday.' } },
+};
+
 /* ---------------------------------------------------------------------------------------------
    What you actually sell, and what one of it costs. Revenue is always units × price, so when a
    story says a customer bought 200 scooters, revenue goes up by exactly 200 × the scooter price.

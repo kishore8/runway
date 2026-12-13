@@ -38,7 +38,7 @@ import { ABIL, lvlOf, nextAt, cooldown as abCd, monthXP, crewFrom } from './crew
 import { pitchQs } from './pitchq.ts';
 import { AREAS, MARK_SCORE, areaOf, learn as skLearn, extremes as skExt, GAME_FOR, AREA_OF_GAME, KINDS_OF } from './skills.ts';
 import * as MK from './market.ts';
-import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, productFor } from './business.ts';
+import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, FIRSTS_BY_SECTOR, productFor } from './business.ts';
 /* Country content. India is built in; the other countries' packs, local cards and line-ups come from
    boot.ts: all of them on the server and in tests, none in the browser, which loads them on demand
    (foreign.ts, registerCountries) before it shows a company outside India. */
@@ -464,7 +464,7 @@ const bnum=t=>{const w=bw(t),u=U();switch(t){case'lab':return `+${r1(10*w)}% rev
 const bdesc=t=>{if(t==='gym')return `Restores team morale faster than a ${bname('cafe')}.`;const sk=(SK().b[t]&&SK().b[t].d)||B[t].d,n=bnum(t),why=TN().why.b[t];let d=n||sk;{const w=SK().b[t]&&SK().b[t].w;if(w)d=`${w} ${d}`}if(!n&&bw(t)!==1)d+=` Works ${bw(t)>1?'better':'less well'} for this kind of business (${Math.round(bw(t)*100)}%).`;return why?d+' '+why:d};
 const rnum=r=>{const w=rw(r),u=U();switch(r){case'eng':return `+${r1(8*w)}% revenue per ${u.replace(/s$/,'')} each, +2 defence`;case'pm':return `+${r1(6*w)}% revenue per ${u.replace(/s$/,'')} each. Up to 3`;case'rep':return `+${Math.round(25*w)}% ${bname('sales')} output each`;case'mkt':return `+${Math.round(25*w)}% leads and +${Math.round(8*w)} attack power each`;case'des':return `+${Math.round(12*w)}% marketing output each. Up to 3`;case'sup':return `Each one keeps about ${fmt(Math.round(4000*w))} ${u} from leaving`;case'law':return `+${Math.round(12*w)} defence each`;case'sec':return `+${Math.round(10*w)} defence each. Up to 3`;case'ops':return `Cuts running costs by ${r1(3*w)}% each. Up to 4`;default:return null}};
 const rdesc=r=>{const w=SK().r[r]&&SK().r[r].w,n0=rnum(r)||((SK().r[r]&&SK().r[r].d)||ROLES[r].d).replace('Sales Office',bname('sales')),n=w?`${w} ${n0}`:n0,why=TN().why.r[r];return why?`${n}. ${why}`:n};
-function firstMoment(kind,k,offline){const F=FIRSTS[ARCH()],t=F&&F[kind]&&F[kind][k];if(!t)return;const seen=(S.firsts=S.firsts||[]),id=kind+':'+k;if(seen.includes(id))return;seen.push(id);log(t,'good');const title=kind==='r'?'First '+rn(k).toLowerCase():bname(k)+' opens';if(S.clim){inboxAdd({title,text:t,from:'Your team'});return}if(!M&&!offline)M={k:'evout',r:{t,fx:{}},e:{title}}}
+function firstMoment(kind,k,offline){const F=FIRSTS_BY_SECTOR[S.sector]||FIRSTS[ARCH()],t=F&&F[kind]&&F[kind][k];if(!t)return;const seen=(S.firsts=S.firsts||[]),id=kind+':'+k;if(seen.includes(id))return;seen.push(id);log(t,'good');const title=kind==='r'?'First '+rn(k).toLowerCase():bname(k)+' opens';if(S.clim){inboxAdd({title,text:t,from:'Your team'});return}if(!M&&!offline)M={k:'evout',r:{t,fx:{}},e:{title}}}
 const prodInfo=()=>({...PROD(),price:unitPrice(),units:unitsOf(mrr())});
 /* What this company needs right now, from its own bottlenecks, using the building and role that do
    that job best for this kind of business. [{k:'b'|'r', t, why}] most urgent first. */
