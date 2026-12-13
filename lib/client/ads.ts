@@ -1,4 +1,3 @@
-// @ts-nocheck
 /*
  * Ads for the browser game.
  *
@@ -16,6 +15,11 @@
  */
 export type AdsMode = 'off' | 'demo' | 'test' | 'live';
 
+/* Google's H5 Games Ads globals (set up in initAds) */
+declare global {
+  interface Window { adsbygoogle: any[]; adBreak: (o: any) => void; adConfig: (o: any) => void }
+}
+
 let MODE: AdsMode = 'off';
 let ready = false;
 
@@ -27,14 +31,14 @@ export function initAds(mode: AdsMode, client?: string) {
   const s = document.createElement('script');
   s.id = 'adsbygoogle-js';
   s.async = true;
-  s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(client)}`;
+  s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(client as string)}`;
   s.crossOrigin = 'anonymous';
-  s.setAttribute('data-ad-client', client);
+  s.setAttribute('data-ad-client', client as string);
   if (MODE === 'test') s.setAttribute('data-adbreak-test', 'on');
   s.setAttribute('data-ad-frequency-hint', '120s');
   document.head.appendChild(s);
   window.adsbygoogle = window.adsbygoogle || [];
-  window.adBreak = window.adConfig = function (o) {
+  window.adBreak = window.adConfig = function (o: any) {
     window.adsbygoogle.push(o);
   };
   window.adConfig({ preloadAdBreaks: 'on', sound: 'on', onReady: () => (ready = true) });
@@ -62,7 +66,7 @@ function demoAd(): Promise<boolean> {
       if (el) el.textContent = n > 0 ? n + 's' : 'Reward unlocked';
       if (n <= 0) setTimeout(() => done(true), 600);
     }, 1000);
-    d.querySelector('#adskip').addEventListener('click', () => done(false));
+    d.querySelector('#adskip')!.addEventListener('click', () => done(false));
   });
 }
 
@@ -77,7 +81,7 @@ export function rewarded(name: string): Promise<boolean> {
       name,
       beforeAd: () => {},
       afterAd: () => {},
-      beforeReward: (showAdFn) => showAdFn(),
+      beforeReward: (showAdFn: any) => showAdFn(),
       adViewed: () => (viewed = true),
       adDismissed: () => (viewed = false),
       adBreakDone: () => res(viewed),
