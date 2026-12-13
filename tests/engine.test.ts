@@ -357,26 +357,28 @@ test('finance levers change revenue, growth and costs; liquidation preferences s
   assert.equal(E.payout(3e8), 1.8e8, 'with 1x non-participating the VC converts and the founder gets 60%');
 });
 
-test('an IPO can be pulled on the day in a weak market, costing fees and a six-month wait', () => {
+test('an IPO lists only when the book is covered; a thin book is pulled, costing fees and a wait', () => {
   let pulled = 0;
   for (let seed = 1; seed <= 12; seed++) {
     const g = campus();
-    Object.assign(g.s, { goal: 4, cash: 5e9, users: 1e7, hype: 90, nextEvent: 1e9, nextRaid: 1e9 });
+    Object.assign(g.s, { goal: 4, cash: 5e9, users: 1e7, hype: seed % 2 ? 0 : 90, nextEvent: 1e9, nextRaid: 1e9 });
     g.s.b.find((b: any) => b.t === 'hq').lvl = 6;
     ['post', 'gst', 'esi', 'epf', 'annual', 'tm'].forEach((id) => (g.s.reg[id] = { ok: 1, at: 1 }));
     g.s.b.push({ t: 'farm', lvl: 7, i: 45, s: 0, up: 0 });
     g.s.clim = { k: 'normal', n: 0, until: 999, tw: 1 };
+    if (seed % 2) g.s.hist = [9e7, 8e7, 7e7, 6e7, 5e7, 4e7, 3e7]; // shrinking: a thin book
     g.s.fin = { ...(g.s.fin || {}), months: Array.from({ length: 12 }, () => ({ rev: 5000, net: 1000 })) }; // a record of profit, which bankers now ask for
     g.s.seed = seed;
     E.bindView(g.s);
     g.step({ type: 'pitch' });
     for (let q = 0; q < 3 && g.s.pending?.k === 'pitch'; q++) g.step({ type: 'pa', i: 0 });
     if (g.s.pending?.k !== 'term') continue;
-    const cash0 = g.s.cash;
+    const cash0 = g.s.cash, cov = (E as any).ipoBook(g.s.pending.conf).cov;
     g.step({ type: 'term', p: 10 });
+    assert.equal(!!g.s.listed, cov >= 1, `seed ${seed}: cover ${cov}`);
     if (!g.s.listed) { pulled++; assert.ok(g.s.cash < cash0, 'fees were paid'); assert.ok(g.s.pcd > g.s.clock, 'must wait before trying again'); }
   }
-  assert.ok(pulled > 0, 'at least one IPO was pulled in a normal market');
+  assert.ok(pulled > 0, 'at least one thin book was pulled');
 });
 
 test('no IPO in a funding winter', () => {

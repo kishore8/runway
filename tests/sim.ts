@@ -143,8 +143,9 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         // a careful founder also reads the next round's checklist: when the only thing missing is a bigger HQ, build it
         else if (gNow?.hq && E.hqL() < gNow.hq && m >= (X.goalAt ? X.goalAt(gNow) : gNow.at) && hq && !hq.up && E.busy() < state.builders && state.cash > E.cost('hq', hq.lvl + 1) * 1.5) act({ type: 'upgrade', i: hq.i });
         E.bindView(state);
-        const up = state.b.filter((b: any) => !b.up && b.lvl && b.t !== 'hq' && (b.t !== 'farm' || state.users > E.cap() * 0.85)).sort((a: any, b: any) => a.lvl - b.lvl)[0];
-        if (!holdIPO && up && E.busy() < state.builders && rw > 12 && state.cash > E.cost(up.t, up.lvl + 1) * 4 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
+        const full = state.users > E.cap() * 0.85;
+        const up = state.b.filter((b: any) => !b.up && b.lvl && b.t !== 'hq' && (b.t !== 'farm' || full) && b.lvl < E.maxL(b.t, E.cityOf(b.i))).sort((a: any, b: any) => (full ? (a.t === 'farm' ? -10 : 0) - (b.t === 'farm' ? -10 : 0) : 0) + a.lvl - b.lvl)[0];
+        if ((!holdIPO || (full && up && up.t === 'farm')) && up && E.busy() < state.builders && rw > 12 && state.cash > E.cost(up.t, up.lvl + 1) * 4 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
         E.bindView(state);
         // a careful founder reads the inbox: answers operations problems with the first (real) fix and other messages sensibly
         for (const msg of (state.inbox || []).filter((x: any) => x.c && !x.res).slice(0, 3)) { act({ type: 'msg', id: msg.id, i: 0 }); E.bindView(state); }

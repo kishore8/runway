@@ -10,10 +10,11 @@ const COMPANIES = [
   { sector: 'saas', city: 'Bengaluru', year: 2026 },
   { sector: 'food', city: 'Mumbai', year: 2026 },
   { sector: 'upi', city: 'Delhi NCR', year: 2019 },
+  { sector: 'coffee', city: 'Pune', year: 2026 },
 ];
 const STYLES = ['diligent', 'risky', 'lazy'] as const;
 const BOTS = [11, 29];          // two players per style, making different picks
-const WORLDS = [1, 2, 3, 4, 5, 6];
+const WORLDS = (process.env.WORLDS || '1,2,3,4,5,6,7,8,9,10,11,12').split(',').map(Number);
 
 /* a continuous result: how far the company got (0 to about 10) */
 export function score(r: any) {

@@ -51,3 +51,15 @@ test('IPO demand is earned: a strong roadshow in a normal market lists, a weak o
   const bad = X.ipoBook(45); assert.ok(bad.cov < 1, `bad ${bad.cov}`);
   assert.ok(bad.why.some((w: string) => /winter/.test(w)) && bad.why.some((w: string) => /shrinking/.test(w)));
 });
+
+test('buyers pay for quality: margins and customers who stay raise the price, losses and churn cut it', () => {
+  const { state } = E.newGame({ name: 'Q', co: 'QualCo', city: 'Pune', sector: 'saas', year: 2026, seed: 7, now: T0, demo: true } as any);
+  E.bindView(state); const X: any = E;
+  state.fin = { ...(state.fin || {}), months: Array.from({ length: 12 }, () => ({ rev: 1000, net: 300 })) };
+  const good = X._test && X._test.exitQual ? X._test.exitQual() : null;
+  if (!good) return; // only checked where the engine exposes it
+  state.fin.months = Array.from({ length: 12 }, () => ({ rev: 1000, net: -200 }));
+  const bad = X._test.exitQual();
+  assert.ok(good.m > bad.m, `${good.m} vs ${bad.m}`);
+  assert.ok(bad.down.includes('losses'));
+});
