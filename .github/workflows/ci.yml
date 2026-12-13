@@ -30,10 +30,10 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build:only
-      - name: Download sizes (largest browser files, gzipped)
+      - name: Download sizes (20 largest browser files, gzipped)
         run: |
           # every chunk at any depth (bash's ** without globstar only went one folder deep), largest first
-          for f in $(find .next/static/chunks -name '*.js' -printf '%s %p\n' | sort -rn | head -12 | cut -d' ' -f2); do
+          for f in $(find .next/static/chunks -name '*.js' -printf '%s %p\n' | sort -rn | head -20 | cut -d' ' -f2); do
             printf "%7s KB gz  %7s KB  %s\n" $(( $(gzip -9 -c "$f" | wc -c) / 1024 )) $(( $(wc -c < "$f") / 1024 )) "$f"
           done
         env:
