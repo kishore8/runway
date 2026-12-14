@@ -742,3 +742,19 @@ body.stage .hud .pill.hud-tog{min-height:36px;min-width:44px;justify-content:cen
 }
 @media (max-width:340px){.fn .fn-card{padding-left:12px;padding-right:12px}.fn .fn-stmt tbody th{min-width:0}.fn .fn-stmt{font-size:12px}.fn .fn-stmt td,.fn .fn-stmt thead th{padding-left:6px}.fn .fn-stmt tr.sub th,.fn .fn-stmt tr.tot th{padding-left:6px}}
 @media (max-width:340px){.fn .fn-table:not(.fn-stack) table{font-size:12px}.fn .fn-table:not(.fn-stack) th,.fn .fn-table:not(.fn-stack) td{padding-left:6px;padding-right:0}}
+/* Finances header, compact (Dec 2026): title and company on one line, tabs straight under, a clear edge below.
+   The tab underline sits right under its word: tabs are 44px tall with the text centred, not padding on top of 44px. */
+.fn .fn-top{border-bottom:1px solid var(--line2);box-shadow:0 6px 12px -8px rgba(0,0,0,.6)}
+.fn .fn-top .fn-head{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:0;min-height:0;margin:0}
+.fn .fn-top .fn-head h2{margin:0;font-size:22px;line-height:1.2}
+.fn .fn-top .fn-head p{margin:0;font-size:12px}
+.fn .fn-top .fn-tabs{margin:4px 0 0!important;border-bottom:0}
+#sheet .fn .fn-tab{display:inline-flex!important;align-items:center;box-sizing:border-box;min-height:44px!important;padding:0 10px!important;line-height:1.1}
+.fn .fn-body{padding-top:12px}
+/* month by month on phones: month and net profit, then revenue, costs and cash on one line; one-offs and funding after */
+@media (max-width:640px){
+ .fn .fn-stack tbody th{order:0}.fn .fn-stack td.fn-key{order:1}
+ .fn .fn-stack td[data-l="Revenue"]{order:2}.fn .fn-stack td[data-l="Costs"]{order:3}.fn .fn-stack td[data-l="Cash at end"]{order:4}
+ .fn .fn-stack td[data-l="One-offs"]{order:5}.fn .fn-stack td[data-l="Funding"]{order:6}
+ .fn .fn-stack td[data-l="Income tax"]{order:5}.fn .fn-stack td[data-l="GST collected"]{order:4}
+}
