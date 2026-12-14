@@ -39,7 +39,7 @@ let lastAuto=0,lastExp=0,S: any=null,LM: any=null,MV: any=null,sel='qcom',toastT
 let LGS: any=null,LGTAB='week',LGOPEN=0,LGLEAVE: any=null;
 let DLM: any=null,DLMBUSY=false,RETRY=false;
 let PAYING=false,LEDF='all',LEDN=60;const PHONE=()=>typeof innerWidth!=='undefined'&&innerWidth<641,LEDP=()=>PHONE()?12:60;
-let FINTAB='dash',VC: any=null,ME: any=null,NEWS: any=[],CFG: any={},LEAGUE: any=null,months=0,SEASON: any=null,PVP: any=null,rewardShown=false;
+let FINTAB='dash',VC: any=null,ME: any=null,NEWS: any=[],CFG: any={},LEAGUE: any=null,months=0,SEASON: any=null,rewardShown=false;
 const vcity=()=>S&&S.cities&&S.cities.includes(VC)?VC:S.city;
 const vci=()=>Math.max(0,(S.cities||[]).indexOf(vcity()));
 const isBranch=()=>S.phase==='hq'&&vcity()!==S.city;
@@ -1268,11 +1268,6 @@ function shopHTML(){if(!ME)return '<h2>Shop</h2><p>Loading…</p>';const w=ME.wa
  <h3 style="margin-top:12px">Wildcards</h3><div class="row"><button class="btn alt" data-act="buyWc" ${w.gems<ME.prices.wildcard?'disabled':''}>+1 Wildcard · ${ME.prices.wildcard} gems</button>${adsOn()&&w.ads.wildcard>0?`<button class="btn alt" data-act="ad" data-v="wildcard">Free Wildcard · watch an ad</button>`:''}</div>
  <h3 style="margin-top:12px">Free gems</h3><div class="row">${adsOn()?`<button class="btn alt" data-act="ad" data-v="gems" ${w.ads.gems>0?'':'disabled'}>Watch an ad · +3 gems (${Math.max(0,w.ads.gems)} left today)</button>`:''}<button class="btn alt" data-act="missions">Daily missions</button></div>
  ${w.payments&&(w.packs||[]).length?`<h3 style="margin-top:12px">Gem packs</h3><div class="packs">${w.packs.map((k: any)=>`<button class="pack" data-act="buyPack" data-v="${esc(k.sku)}" ${PAYING?'disabled':''}>${k.tag?`<span class="tag">${esc(k.tag)}</span>`:''}<b>${k.gems} gems</b><span class="muted">${esc(k.label)}</span><span class="price">${esc(k.price)}</span></button>`).join('')}</div><p class="muted small">Paid securely with Razorpay (UPI, cards, net banking). Gems are a virtual item with no cash value. <a href="/refunds" target="_blank" rel="noopener">Refunds</a></p>`:''}<button class="btn alt" data-act="close">Close</button>`}
-function pvpHTML(){if(!PVP)return '<h2>Raid a real founder</h2><p class="muted">Finding founders near your trophy count…</p>';
- const a: any=attackP(),row=(t: any,act: any,v: any)=>{const def=Math.max(5,t.defense||0),pc=Math.round(Math.max(.15,Math.min(.85,a/(a+def)))*100),cost=100000+def*4000;return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:17px">${esc(t.co)}</b> <span class="muted">${esc(t.name)}${t.city?' · '+esc(t.city):''}</span><div class="muted">${t.trophies!=null?t.trophies+' trophies · ':''}defence ${def} · about ${pc}% to win</div></div><button class="btn" data-act="${act}" data-v="${esc(String(v))}" ${S.cash<cost?'disabled':''}>${money(cost)}</button></div>`};
- return `<h2>Raid a real founder</h2><p class="muted">Win to take a slice of their cash and trophies. They'll see it next time they play, and can take revenge.</p>
- ${PVP.revenge.length?`<h3>Revenge</h3><div class="blist">${PVP.revenge.map((r: any)=>row({co:r.co,name:r.name,defense:50},'revenge',r.id)).join('')}</div>`:''}
- <div class="blist">${PVP.targets.map((t: any)=>row(t,'pvp',t.k)).join('')||'<p>No founders with a campus are near your level right now. Check back soon.</p>'}</div>`}
 const ST: any={new:['Not contacted',''],asked:['Waiting for a reply…','pend'],meeting:['First meeting done · partner meeting next…','pend'],partner:['Partner meeting','pend'],sheet:['Term sheet','ok'],pass:['Passed','due']};
 const LIQ=(v: any)=>v?`${v}x ${''}`:'none';
 function deckHTML(M: any){const g=GOALS[M.g];return `<span class="muted">${esc(g.n)} · step 1 of 4</span><h2>Build your pitch deck</h2><p>Every investor reads slide 2 first. What do you lead with? Investors who care about the same thing will lean in; the others need more convincing.</p>
@@ -1346,7 +1341,6 @@ function features(): any{const ph=S.phase,hq=ph==='hq',live=ph==='garage'||ph===
    {id:'exit',n:'Sell the company',d:'See what buyers would pay, then negotiate or walk away.',act:'exitOpen',ok:live&&rev&&E.sellOpen(),lock:S.listed?'Listed companies are sold through a takeover offer.':!rev?'Opens once you have revenue.':`Buyers want a track record. Opens in month ${E.SELL_FROM}, or sooner if cash runs low.`}]],
   ['Grow',[
    {id:'city',n:'New city',d:'Open in another city with its own costs and customers.',act:'cityMenu',ok:hq,lock:campus},
-   {id:'rival',n:'Take on a rival',d:'Raid a rival company to win their customers.',act:'attackMenu',ok:hq,lock:campus},
    {id:'map',n:'Country map',d:'Every city, and where you are live.',act:'world',ok:hq,lock:campus},
    {id:'group',n:'Group and new businesses',d:'Start or buy more companies under one group.',act:'group',ok:hq&&me,lock:me?campus:'Sign in to unlock.'},
    {id:'empire',n:'Empire',d:'Go abroad, invest in other startups, and see your rankings.',act:'empire',ok:hq&&me,lock:me?campus:'Sign in to unlock.'}]],
@@ -1987,7 +1981,7 @@ function renderModal(){if(S&&!E.countryReady(S.country))return;setTimeout(()=>{t
   <div class="row">${p?`<button class="btn" data-act="collect" data-v="${b.i}" ${b.s<1?'disabled':''}>Collect</button>`:''}
   ${b.up?'':`<button class="btn ${p?'alt':''}" data-act="upgrade" data-v="${b.i}" ${mx||S.cash<c?'disabled':''}>${mx?(br?'Upgrade main HQ first':b.t==='hq'?'Max level':bc!==S.city?'Upgrade the office first':'Upgrade HQ first'):`Upgrade · ${money(c)} · ${upTime(n)}s`}</button>`}
   <button class="btn alt" data-act="close">Close</button></div>`}
- else if(M.k==='attack')h=`${pvpHTML()}<h2 style="margin-top:14px">Take on a rival brand</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p><div class="blist">${M.rv.map((r: any,i: any)=>{const pc=Math.round(attackP()/(attackP()+r.p)*100);
+ else if(M.k==='attack')h=`<h2>Take on a rival brand</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p><div class="blist">${M.rv.map((r: any,i: any)=>{const pc=Math.round(attackP()/(attackP()+r.p)*100);
   return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">Power ${r.p} · about ${pc}% to win</div></div><button class="btn" data-act="attack" data-v="${i}" ${S.cash<r.cost?'disabled':''}>${money(r.cost)}</button></div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
  else if(M.k==='city')h=`<h2>Launch in a new city</h2><p class="muted">Every new city adds users now and speeds up growth everywhere. Strong local rivals can make a launch flop. Your attack power: ${attackP()}.</p><div class="blist">${M.rv.length?M.rv.map((r: any,i: any)=>{const a=attackP(),pc=Math.round(Math.min(.9,Math.max(.3,a/(a+r.diff)))*100);
   return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st||'')} · Tier ${r.tier||2} · ${esc(r.lang||'')}</div><div class="muted">About +${fmt(r.gain)} ${U()}${r.vern?' (your local-language support helps)':''} · ${pc}% chance it works</div></div><button class="btn" data-act="expand" data-v="${i}" ${S.cash<r.cost?'disabled':''}>${money(r.cost)}</button></div>`}).join(''):'<p>You are live everywhere on the map.</p>'}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
@@ -2164,8 +2158,6 @@ async function watchAd(kind: any){if(inflight)return;const t=await api('/api/ads
  const wait=10500-(Date.now()-t0);if(wait>0)await new Promise(r=>setTimeout(r,wait));
  const j=await api('/api/ads/redeem',{ticket:t.ticket});if(!j||!j.ok)return;
  if(j.state){setState(j.state);play(j.events)}toast(kind==='ask'?'+5 questions for your team':kind==='wildcard'?'+1 Wildcard':kind==='gems'?'+3 gems':kind==='skip'?'Timers sped up by 15 minutes':'Boost applied');snd('win');await loadMe()}
-async function loadPvp(){try{const r=await fetch('/api/raid/targets',{cache:'no-store'});PVP=r.ok?await r.json():{targets:[],revenge:[]}}catch(e){PVP={targets:[],revenge:[]}}renderModal()}
-async function raidPlayer(body: any){if(inflight)return;const P=S.pending;if(P&&(P.k==='attack'||P.k==='raided'))await send({type:'dismiss'});if(inflight)return;inflight=true;try{const j=await api('/api/raid/attack',body);if(j&&j.state){setState(j.state);play(j.events)}}finally{inflight=false;PVP=null;render()}}
 async function loadNews(){try{const r=await fetch('/api/news');const j=await r.json();NEWS=j.news||[];setHTML($('#ticker'),tickerHTML())}catch(e){}}
 async function loadHof(){try{const r=await fetch('/api/leaderboard');const j=await r.json();HOF=j.rows||[];const el=$('#hof');if(el)setHTML(el,hofHTML())}catch(e){}}
 async function myMove(inputId: any){const inp=$('#'+inputId),txt=(inp&&inp.value||'').trim();if(txt.length<3)return toast('Write your move first');if(inflight)return;
@@ -2186,7 +2178,7 @@ const A: any={
  gloss:(v: any)=>{LM={k:'gloss',t:v||''};renderModal()},
  close:()=>{const P=S&&S.pending;if(P&&P.k==='exit'){send({type:'exitClose'});return}if(P&&((P.k==='succ'&&!P.forced)||(SERVER_INFO.includes(P.k)&&!(P.k==='scene'&&P.choices))))send({type:'dismiss'});else{LM=null;renderModal()}},
  ev:(v: any)=>{const rt=EVSEEN?Date.now()-EVSEEN.at:0;if(EVSEEN&&EVSEEN.k&&typeof EVSEEN.k==='string')CHO={ev:EVSEEN.k,mine:+v,data:null};EVSEEN=null;send({type:'ev',i:+v,rt})},attack:(v: any)=>send({type:'attack',k:+v}),expand:(v: any)=>send({type:'expand',k:+v}),
- attackMenu:async()=>{PVP=null;await send({type:'attackMenu'});loadPvp()},cityMenu:()=>send({type:'cityMenu'}),
+ cityMenu:()=>send({type:'cityMenu'}),
  pitch:async()=>{await send({type:'pitch'});},raise:()=>{LM={k:'raise'};renderModal()},captable:()=>{LM={k:'captable'};renderModal()},
  deck:async (v: any)=>{await send({type:'deck',i:+v});if(S.fr){LM={k:'raise'};renderModal()}},reach:(v: any)=>{const[k,w]=String(v).split('|');send({type:'reach',k:+k,on:w==='1'})},
  counter:(v: any)=>{const[k,w]=String(v).split('|');send({type:'counter',k:+k,v:+w})},sign:(v: any)=>{LM=null;send({type:'sign',k:+v})},
@@ -2222,7 +2214,7 @@ const A: any={
  openRaise:async()=>{await send({type:'dismiss'});LM={k:'raise'};renderModal()},
  askRetire:()=>{LM={k:'retire'};renderModal()},retire:()=>{LM=null;send({type:'retire'})},
  guide:(v: any)=>send({type:'guide',i:+v}),buyback:()=>send({type:'buyback'}),
- pvp:(v: any)=>raidPlayer({k:+v}),revenge:(v: any)=>raidPlayer({revenge:v}),
+ 
  goCity:(v: any)=>{if(!S.cities.includes(v))return;const P=S.pending;VC=v;LM=null;if(P&&SERVER_INFO.includes(P.k))send({type:'dismiss'});if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD;W.tkey=''}toast(v===S.city?`Back at HQ in ${v}`:`Travelled to your ${v} branch`);render()},
  world:()=>{LM={k:'world'};renderModal()},
  compete:()=>{LM={k:'compete'};renderModal();if(ME&&!ME.guest){loadLeagues();loadSeasonRun();loadTeam();loadOffers();loadDemo();loadFeed()}},
