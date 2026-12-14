@@ -796,7 +796,8 @@ const meterRes=(ic: any,k: any,v: any)=>`<span class="chip res" title="${k} ${Ma
    Small ticks (money coming in second by second) just update. */
 /* Rolling numbers: when a top-bar number changes, only the digits that changed roll to their new value, upward when it
    grows and downward when it falls, with a little spring at the end. Same-width digits keep everything still around them. */
-const RPREV: any={},RAT: any={};function rollNums(bar: any){bar.querySelectorAll('.v[data-k]').forEach((el: any)=>{if(el.children.length)return;const k=el.dataset.k,txt=el.textContent||'',prev=RPREV[k];if(prev==null){RPREV[k]=txt;return}if(prev===txt)return;
+const RPREV: any={},RAT: any={};function rollNums(bar: any){/* on the campus the bar is rebuilt every second as the clock runs, so an animation would start and be cut off again and again: numbers simply change there. They roll only in the month-by-month phase. */if(!S||S.phase!=='garage'){bar.querySelectorAll('.v[data-k]').forEach((el: any)=>{RPREV[el.dataset.k]=el.textContent||''});return}
+ bar.querySelectorAll('.v[data-k]').forEach((el: any)=>{if(el.children.length)return;const k=el.dataset.k,txt=el.textContent||'',prev=RPREV[k];if(prev==null){RPREV[k]=txt;return}if(prev===txt)return;
  /* on the campus the clock moves cash and customers every second: only a real move (2% or more, or a change of unit) rolls, and at most once every few seconds per number */
  const P=(t: any)=>{const m=String(t).match(/(-?[\d,]*\.?\d+)\s*([A-Za-z%]*)/);return m?{v:parseFloat(m[1].replace(/,/g,'')),u:m[2]||''}:null},a=P(prev),b=P(txt),up=!a||!b?true:b.v>=a.v;
  if(a&&b&&a.u===b.u&&Math.abs(b.v-a.v)<Math.max(Math.abs(a.v)*.02,1e-9))return;const nowT=performance.now();if(nowT-(RAT[k]||0)<4000){RPREV[k]=txt;return}RAT[k]=nowT;RPREV[k]=txt;
