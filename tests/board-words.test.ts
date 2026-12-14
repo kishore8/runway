@@ -9,5 +9,7 @@ test('board meeting never says revenue "moved only -10%"', () => {
   } } as any);
   assert.ok(texts.length > 5, 'board meetings happened');
   for (const t of texts) assert.ok(!/moved only -|moved only 0%/.test(t), t);
+  // a company losing money is never called profitable, however big its bank balance
+  for (const t of texts) assert.ok(!/not needed \(profitable\), burn multiple/.test(t), t);
   assert.ok(texts.some((t) => /revenue fell \d+%|revenue did not move/.test(t)), 'a missed growth promise was reported');
 });
