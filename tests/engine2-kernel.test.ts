@@ -36,16 +36,9 @@ test('registry: one owner per action; refused actions leave the state untouched;
   assert.equal(m.state.ma, 1); assert.ok(m.state.mb >= 0); assert.ok(m.events.some((e) => e.t === 'month.closed'));
 });
 
-test('clock: the v2 months allowance matches the current engine exactly', () => {
+test('clock: the v2 months allowance refills and caps', () => {
   const T0 = Date.UTC(2026, 11, 7, 3);
-  for (let k = 0; k < 200; k++) {
-    const b = k % 11, age = (k * 7919) % (40 * 3600e3), now = T0 + age, a = { b, t: T0 - ((k * 104729) % (3 * 3600e3)) };
-    const s: any = { mi: 20, al: { ...a, d: 0 } };
-    E.bindView(s);
-    const old = E.monthsInfo(now), v2 = allowanceAt(a, now);
-    assert.equal(v2.left, old.left, `left ${k}`);
-    assert.equal(v2.inMs, old.inMs, `inMs ${k}`);
-  }
+  // the current engine no longer limits months; the v2 allowance is kept only as a pure helper
   // refill caps, and work brings the month sooner
   assert.equal(refill({ b: 9, t: 0 }, 10 * ALLOWANCE.everyMs).b, ALLOWANCE.max);
   const a = { b: 0, t: T0 };

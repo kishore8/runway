@@ -632,13 +632,14 @@ function caseRun(answers: any,now: any){const d=alDay(now),c=caseOfDay(d),f=S.fc
  if(f.d===d)return 'You have done today\'s case. A new one comes tomorrow.';
  const ans=c.qs.map((q,i)=>Math.max(0,Math.min(2,Math.floor(+(answers||[])[i])||0))),score=ans.filter((a,i)=>a===c.qs[i].c).length;
  const wk=Math.floor((d+3)/7);f.streak=f.d===d-1?(f.streak||0)+1:f.d===d-2&&f.frz!==wk?((f.frz=wk),(f.streak||0)+1):1;f.d=d;f.s=score;f.ans=ans;
- const pass=score>=2;hbNudge('craft',score/3,.15);if(pass){if(S.al){alRefill(now);S.al.b+=1}else S.hype=clamp(S.hype+3)}
- log(`Founder case: ${c.title}. ${score} of 3 right.${pass?(S.al?' A bonus month unlocked.':' Buzz +3.'):' Read the answers and try again tomorrow.'}`,pass?'good':'');
+ const pass=score>=2;hbNudge('craft',score/3,.15);if(pass)S.hype=clamp(S.hype+3)
+ log(`Founder case: ${c.title}. ${score} of 3 right.${pass?' Buzz +3.':' Read the answers and try again tomorrow.'}`,pass?'good':'');
  emit({t:'case',score,pass,streak:f.streak,correct:c.qs.map(q=>q.c),why:c.qs.map(q=>q.why)})}
 /** Bonus months for doing something useful between months (the daily founder case). They may go past the bank's limit. */
 export function grantMonths(state:GameState,n:number,why:string,now:number){bind(clone(state));if(S.al){alRefill(now);S.al.b+=Math.max(0,Math.min(3,Math.floor(n)||0));log(why,'good');emit({t:'months',n})}return finish(now)}
-const alOk=()=>!S.al||(S.mi||0)<AL.freeMi||S.al.b>=1;
-function alUse(){if(S.al&&(S.mi||0)>AL.freeMi){S.al.b=Math.max(0,S.al.b-1);if(S.al.b<1){plantHook();liveAdd()}else if((S.mi||0)>8&&rng()<.08)liveAdd(1+rng()*2)}}
+/* The daily month limit is gone (Dec 2026): play as many months as you like. S.al stays on live games only as a marker. */
+const alOk=()=>true;
+function alUse(){if(S.al&&(S.mi||0)>8&&rng()<.08)liveAdd(1+rng()*2)}
 /* Real-time decisions (lib/engine/live.ts): a moment with a real deadline in hours. Answer before it, or the
    last option happens. One open at a time; they arrive when the months run out, and now and then in play. */
 let NOWRT=0;
@@ -692,7 +693,7 @@ function djRun(a: any,now: any){if(!S.clim||!S.al||(S.phase!=='garage'&&S.phase!
 const WP_SOON=15*6e4;
 function wpState(now: any){const w=djWindow(now);if(!S.wp||S.wp.w!==w)S.wp={w,neg:null,negDone:null,spr:null,dra:null,exp:[],sk:null};return S.wp}
 const wpR=(w: any)=>(n: any)=>(hh('wp',w*1000+n)%100000)/100000;
-function wpOn(){return S.clim&&S.al&&(S.phase==='garage'||S.phase==='hq')}
+function wpOn(){return false}/* the waiting screen is gone with the month limit */
 function wpSoon(now: any){if(!S.al||S.al.b>=AL.max)return false;alRefill(now);if(S.al.b>=AL.max)return false;S.al.t=(S.al.t==null?now:S.al.t)-WP_SOON;alRefill(now);return true}
 function wpFx(fx: any,why: any){const o: any={};for(const k of ['usersPct','hype','morale','cash'])if(fx[k])o[k]=fx[k];if(fx.cashM)o.cash=(o.cash||0)+Math.round(Math.max(0,mrr()||0)*fx.cashM);if(Object.keys(o).length)ap(o,why);
  if(fx.warm)S.warm=Math.min(2,(S.warm||0)+fx.warm);if(fx.hireDisc)S.hireDisc=Math.max(S.hireDisc||0,fx.hireDisc);if(fx.rival&&S.rival)S.rival.str=Math.max(0,Math.min(1,(S.rival.str||0)+fx.rival));if(fx.opsCut)ap({opsPct:-fx.opsCut},why)}
@@ -770,45 +771,22 @@ export function playInfo(state:GameState,now:number){if(state&&state!==S)bindVie
 function wwFx(fx: any,why: any){if(!fx)return;const o: any={};for(const [k,v] of Object.entries(fx) as any){if(!v)continue;if(k==='cashF')o.cash=(o.cash||0)+Math.round(Math.max(20000,burn()||0)*v);else if(k==='cashM')o.cash=(o.cash||0)+Math.round(Math.max(0,mrr()||0)*v);else o[k]=v}if(Object.keys(o).length)ap(o,why)}
 function wwCost(c: any){const o: any={};if(c.cashF)o.cash=Math.round(Math.max(20000,burn()||0)*c.cashF);if(c.morale)o.morale=c.morale;return o}
 function prepNow(){const h=S.hook;if(!h)return null;/* saves from before the hook kept its kind */if(!h.ev&&h.kind==='threat'){const k=Object.keys(HOOK_T).find(k=>String(h.t||'').includes(HOOK_T[k]));if(k)h.ev=k}if(!h.ev||!WW.PREP[h.ev])return null;return h}
-function chatCtx(): any{const T=(f: any,d: any)=>{try{return f()}catch(e){return d}};return{morale:S.morale||0,runway:T(()=>runwayM(),99),hype:S.hype||0,capTight:S.phase==='hq'&&T(()=>S.users>=cap()*.9,false),phase:S.phase,rival:(S.rival&&S.rival.n)||'',users:S.users||0,rev:T(()=>mrr(),0),garage:S.phase==='garage'}}
-function chatSender(c: any,w: any,k: any){const ppl=(S.ppl||[]).filter((p: any)=>!p.gone);if(c.role==='out')return{n:pickName(hh('chw',w*7+k)%2?'f':'m','chat'+w+'_'+k).split(' ')[0],who:c.who};
- const fit=c.role==='any'?ppl:ppl.filter((p: any)=>c.role.includes(p.role));const pool=fit.length?fit:c.role.includes('any')?ppl:[];if(!pool.length)return null;const p=pool[hh('chp',w*13+k)%pool.length];return{pid:p.id,n:p.n.split(' ')[0],who:p.role==='cofounder'?'Co-founder':ROLES[p.role]?rn(p.role):''}}
-function chatList(w: any){const x=chatCtx(),out: any[]=[],used=new Set();const ok=WW.CHATS.map((c,i)=>({c,i})).filter(({c})=>!c.when||c.when(x));
- for(let k=0;k<ok.length*2&&out.length<2;k++){const {c,i}=ok[(hh('chat',w*31+k)+k)%ok.length];if(used.has(c.id))continue;const s=chatSender(c,w,i);if(!s)continue;used.add(c.id);out.push({id:c.id,...s,t:c.t(x),r:c.r.map(r=>r.l)})}return out}
-function wwState(now: any){const w=djWindow(now);if(!S.chat||S.chat.w!==w)S.chat={w,list:chatList(w),ans:{}};return S.chat}
-function callBase(){const rev=S.hist&&S.hist.length?S.hist[S.hist.length-1]:mrr();return rev>=10000?{m:'rev',base:Math.round(mrr())}:{m:'users',base:Math.round(S.users||0)}}
-/** Settle last month's call, once the month it was about has closed. */
-function callStep(){const c=S.calls;if(!c||c.res||(S.mi||0)<c.at)return;const now0=c.m==='rev'?mrr():S.users||0,pct=c.base>0?(now0-c.base)/c.base*100:now0>0?100:0,act=WW.callOf(pct),ok=act===c.pick,near=Math.abs(act-c.pick)===1;
- c.res={pct:Math.round(pct*10)/10,act,ok,v:Math.round(now0)};const H=S.callH||(S.callH=[]);H.push(ok?2:near?1:0);if(H.length>10)H.shift();S.callStreak=ok?(S.callStreak||0)+1:0;
- const what=c.m==='rev'?'Revenue':'Customers',ch=`${pct>=0?'up':'down'} ${Math.abs(Math.round(pct))}%`;
- if(ok){ap({hype:1+Math.min(3,S.callStreak-1)},'Called your numbers');log(`You called it: ${what.toLowerCase()} ${ch}. ${S.callStreak>1?`${S.callStreak} right in a row.`:'You read your company well.'}`,'good')}
- else log(`Your call: ${WW.CALLS[c.pick].l.toLowerCase()}. ${what} actually went ${ch}.${near?' Close.':''}`,near?'':'bad')}
 function prepStep(){const p=S.prep;if(p&&!p.used&&(S.mi||0)>p.at+1){S.prep=null}}
-export function waitInfo(state:GameState,now:number){if(state&&state!==S)bindView(state);if(!S||!wpOn())return null;const st=wwState(now),h=prepNow(),P=h?WW.PREP[h.ev]:null,pr=S.prep;
- const prep=h&&P?{kind:h.kind,t:h.t,q:P.q,opts:[...P.opts.map(o=>({id:o.id,l:o.l,d:o.d,cost:wwCost(o.cost)})),{...WW.PREP_NONE,cost:{}}],mine:pr&&pr.at===h.at?pr.k:null}:pr&&!pr.used&&pr.k!=='none'?{kind:pr.kind,t:'',q:'',opts:[],mine:pr.k,label:pr.l}:null;
- const chat=st.list.map((c: any)=>({...c,ans:st.ans[c.id]?st.ans[c.id].i:null,say:st.ans[c.id]?st.ans[c.id].say:''}));
- const c=S.calls,b=callBase(),open=!c||c.res;
- const call={m:open?b.m:c.m,base:open?b.base:c.base,opts:WW.CALLS.map(x=>({id:x.id,l:x.l,d:x.d})),pick:open?null:c.pick,last:c&&c.res?{pick:c.pick,...c.res,m:c.m}:null,hist:S.callH||[],streak:S.callStreak||0};
- const A=S.arc||{best:{},w:-1,paid:{}},arc={best:A.best||{},paid:A.w===st.w?A.paid||{}:{}};
- return{w:st.w,ends:(st.w+1)*AL.every,prep,chat,call,arc,left:(prep&&prep.opts.length&&!prep.mine?1:0)+chat.filter((x: any)=>x.ans==null).length+(open?1:0)}}
-function wwAct(a: any,now: any){if(!wpOn())return 'not now';
+function wwAct(a: any,now: any){
  if(a.type==='prep'){const h=prepNow();if(!h)return 'nothing to prepare';if(S.prep&&S.prep.at===h.at)return toast('You have already prepared for this.')||'done';
   const pk=String(a.id||a.k||'');if(pk==='none'){S.prep={at:h.at,ev:h.ev,kind:h.kind,k:'none',l:'',boost:0,dodge:0};return}
   const o: any=WW.PREP[h.ev].opts.find(x=>x.id===pk);if(!o)return 'bad choice';ap(wwCost(o.cost),`Preparing: ${o.l}`);S.prep={at:h.at,ev:h.ev,kind:h.kind,k:o.id,l:o.l,boost:o.boost,dodge:o.dodge};hbNudge('gamble',0,.1);
-  wpDone(now,`Prepared: ${o.l.toLowerCase()}.`,true);return}
- if(a.type==='chat'){const st=wwState(now),c: any=st.list.find((x: any)=>x.id===a.id),T: any=WW.CHATS.find(x=>x.id===a.id),i=int(a.i,0,3);if(!c||!T||i==null||!T.r[i])return 'bad choice';if(st.ans[c.id])return 'done';
-  const r: any=T.r[i],win=r.odds==null||(hh('chr',st.w*97+i+c.id.length)%1000)/1000<r.odds,res=win?r:{...r,...r.lose};wwFx(res.fx,`${c.n}: ${r.l}`);
-  if(c.pid&&r.trust){const p=(S.ppl||[]).find((y: any)=>y.id===c.pid);if(p)p.trust=Math.max(0,Math.min(100,(p.trust||50)+r.trust))}
-  st.ans[c.id]={i,say:res.say};if(r.trust)hbNudge('care',r.trust>0?1:0,.1);wpDone(now,`${c.n}: "${res.say}"`,!!r.trust&&r.trust>0||!!(res.fx&&(res.fx.usersPct>0||res.fx.hype>0)));return}
- if(a.type==='call'){const i=int(a.i,0,WW.CALLS.length-1);if(i==null)return 'bad choice';if(S.calls&&!S.calls.res)return toast('You have made your call for next month.')||'done';const b=callBase();S.calls={at:(S.mi||0)+1,m:b.m,base:b.base,pick:i};wpDone(now,`Your call: ${WW.CALLS[i].l.toLowerCase()} next month.`,true);return}
- if(a.type==='arcade'){const g0=a.t||a.g,g=['bugs','rush','deals'].includes(g0)?g0:null;if(!g)return 'bad game';const sc=Math.max(0,Math.min(1,a.p!=null?(+a.p||0)/100:+a.sc||0)),pts=Math.max(0,Math.min(5000,Math.round(+a.pts||0))),A=S.arc||(S.arc={best:{},w:-1,paid:{}}),w=djWindow(now);if(A.w!==w){A.w=w;A.paid={}}
-  const pb=pts>(A.best[g]||0);if(pb)A.best[g]=pts;A.n=(A.n||0)+1;if(A.paid[g]){if(pb)log(`New best at ${ARCN[g]}: ${pts} points.`,'good');return}A.paid[g]=1;
-  const fx: any=g==='bugs'?{usersPct:Math.round((.3+sc*.9)*10)/10,morale:sc>=.8?1:0}:g==='rush'?{usersPct:Math.round(sc*.6*10)/10,hype:sc>=.8?2:1,morale:sc>=.9?1:0}:{cashM:Math.round(sc*.08*100)/100,hype:sc>=.8?2:0};
-  if(sc<.4){for(const k in fx)fx[k]=0;fx.morale=-1}wwFx(fx,ARCN[g]);if(g==='deals')hbNudge('craft',sc,.12);
-  const txt=sc<.4?'A rough round. The team noticed.':g==='bugs'?'Fewer bugs reached customers this week.':g==='rush'?'Customers got answers fast.':'You read the deals well.';
-  wpDone(now,`${ARCN[g]}: ${Math.round(sc*100)}% right${pb?', a new best':''}. ${txt}`,sc>=.4);return}
+  log(`Prepared: ${o.l.toLowerCase()}.`,'good');emit({t:'toast',m:`Prepared: ${o.l.toLowerCase()}.`});return}
  return 'unknown'}
-const ARCN: any={bugs:'Squash the bugs',rush:'Rush hour',deals:'Swipe the deals'};
+/** The year in review: shown when a financial year closes on the campus. A natural place to stop for the day, with the
+ *  year's numbers, how they compare with the year before, and a warning (or good news) for the year ahead to get ready for. */
+function yearEndCard(fyName: any,fy: any){if(!S.clim||S.phase!=='hq'||(fy.months||0)<3)return;const f=S.fin,names=Object.keys(f.fys),pi=names.indexOf(fyName),pv=pi>0?f.fys[names[pi-1]]:null;
+ const ms=(f.months||[]).filter((m: any)=>m.fy===fyName),best=ms.reduce((b: any,m: any)=>!b||m.rev>b.rev?m:b,null),u0=ms.length?ms[0].users:S.users;
+ S.hook=null;plantHook();const h=prepNow(),P=h?WW.PREP[h.ev]:null;
+ const m: any={k:'yearend',fy:fyName,months:fy.months,rev:Math.round(fy.rev),pbt:Math.round(fy.pbt),tax:Math.round(fy.tax||0),cash:Math.round(S.cash),users:Math.round(S.users),users0:Math.round(u0),heads:heads(),
+  prev:pv&&pv.months>=3?{rev:Math.round(pv.rev/pv.months*12),pbt:Math.round(pv.pbt/pv.months*12)}:null,best:best?{m:best.m,rev:Math.round(best.rev)}:null,runway:(()=>{try{return runwayM()}catch(e){return 99}})(),
+  hook:S.hook?{kind:S.hook.kind,t:S.hook.t,q:P?P.q:'',opts:P?[...P.opts.map(o=>({id:o.id,l:o.l,d:o.d,cost:wwCost(o.cost)})),{...WW.PREP_NONE,cost:{}}]:[]}:null};
+ if(!M)M=m;else (S.sceneQ=S.sceneQ||[]).push(m)}
 function liveStep(now: any){(S.inbox||[]).forEach((m: any)=>{if(!m.rt||!m.c||m.res)return;
  /* you answered: the other side replies a little later, as in real life */if(m.ans!=null){if(now>=m.wait){msgResolve(m,m.ans,false);m.unread=1;log(`${m.from||'They'} replied: ${m.title}`)}return}
  if(now>=m.rt)msgResolve(m,m.def!=null?m.def:m.c.length-1,true)})}
@@ -975,7 +953,7 @@ function rivalStep(){if(S.phase!=='hq')return;if(!S.rival)S.rival={...rivalS(),n
  else if(mv.news==='raised')log(`${n} raised a new round to fight you for customers. Competition just got tougher.`,'bad');
  else if(mv.news==='weakened')log(`${n} is losing customers to you. Your better value is paying off.`,'good');
  else if(mv.news==='priceUp')log(`${n} raised its prices back toward normal.`)}
-function closeMonth(rev: any,sal: any,ops: any){try{callStep();prepStep()}catch(e){}ledFlush(Math.max(0,(S.mi||0)-1));/* the month that just ended */const debtPaid=payLoans(rev)||0;if(rev-sal-ops>0&&S.phase==='hq'){S.msd=S.msd||{};if(!S.msd.prof){S.msd.prof=1;cameo('profit');S.album=S.album||[];S.album.push({id:'prof',t:'First profitable month',mi:S.mi,sy:S.sy,sm:S.sm})}}const f=S.fin,c=f.cur,i=S.mi-1;rev=Math.round(rev+(c.sale||0));sal=Math.round(sal);ops=Math.round(ops);wcStep(rev);apStep();
+function closeMonth(rev: any,sal: any,ops: any){try{prepStep()}catch(e){}ledFlush(Math.max(0,(S.mi||0)-1));/* the month that just ended */const debtPaid=payLoans(rev)||0;if(rev-sal-ops>0&&S.phase==='hq'){S.msd=S.msd||{};if(!S.msd.prof){S.msd.prof=1;cameo('profit');S.album=S.album||[];S.album.push({id:'prof',t:'First profitable month',mi:S.mi,sy:S.sy,sm:S.sm})}}const f=S.fin,c=f.cur,i=S.mi-1;rev=Math.round(rev+(c.sale||0));sal=Math.round(sal);ops=Math.round(ops);wcStep(rev);apStep();
  const other=FIN.otherMovement({cash:S.cash,start:c.start,raised:c.raised,debtPaid,ebitda:rev-sal-ops}),{marketing:mk,infra:inf,office:off,admin:adm}=FIN.splitOps(ops,c.mk),pr=S.phase==='hq'?Object.keys(ROLES).reduce((o,r)=>{const v=Math.round(st(r)*roleSal(r)*cityMul('sal')*salCut());if(v)o[r]=v;return o},{} as any):null,rec: any={m:dstr(i),fy:fyOf(i),rev,sal,ops,mk,inf,off,adm,pr,heads:S.phase==='hq'?heads():S.team+1,users:S.users,other,ebitda:rev-sal-ops,pbt:rev-sal-ops+other,tax:0,gst:Math.round(rev*gstR()),start:Math.round(c.start),fund:Math.round(c.raised),debt:debtPaid,orders:Math.round(c.sale||0),units:unitsOf(rev),price:unitPrice()};
  {const L=ledInit(),it: any={};let sm=0;for(const k in L.cur){if(LGRP[k])continue;const v=Math.round(L.cur[k]);if(v){it[k]=v;sm+=v}}const d=other-sm;if(d)it[Math.abs(d)<=5?'round':'early']=d;rec.items=it;
   const capex=-Math.round((L.cur.build||0)+(L.cur.land||0));S.fa=(S.fa||[]).filter((x: any)=>x.left>0);if(capex>0)S.fa.push({a:capex,left:60});let dep=0;for(const x of S.fa){dep+=x.a/60;x.left--}dep=Math.round(dep);
@@ -985,7 +963,8 @@ function closeMonth(rev: any,sal: any,ops: any){try{callStep();prepStep()}catch(
  if((((S.sm||0)+i)%12+12)%12===fyEnd()){const yt=FIN.yearEndTax(fy.pbt,f.loss,PK?PK.tax:TAXR),tx=yt.taxable,tax=yt.tax;f.loss=yt.lossCarried;
   fy.tax=tax;fy.closed=1;rec.tax=tax;
   if(tax>0){const paid=S.phase==='hq'?Math.min(tax,Math.max(0,Math.round(S.cash))):tax;rec.tax=paid;if(paid)S.cash-=OUT(paid,'tax',`Income tax for ${rec.fy}`);if(tax>paid)S.ap=(S.ap||0)+tax-paid;log(`${rec.fy} closed: income tax of ${money(tax)} on ${money(tx)} of taxable profit${paid<tax?`. You could only pay ${money(paid)}; the rest is owed`:' paid'}.`,'bad');toast(`${rec.fy} closed: income tax ${money(tax)}`)}
-  else log(`${rec.fy} closed with no income tax due. Losses carried forward: ${money(f.loss)}.`)}
+  else log(`${rec.fy} closed with no income tax due. Losses carried forward: ${money(f.loss)}.`);
+  try{yearEndCard(rec.fy,fy)}catch(e){}}
  rec.net=rec.pbt-rec.tax;rec.end=Math.round(S.cash);f.months.push(rec);if(S.clim){const H=S.cashH||(S.cashH=[]);H.push({mi:S.mi||0,c:rec.end,r:Math.round(rec.rev||0),x:Math.round((rec.sal||0)+(rec.ops||0)),mo:Math.round(S.morale)});if(H.length>240)H.shift()}if(f.months.length>36)f.months.shift();try{const x: any=explainMonth();if(x&&x.dNet!=null&&x.lines.length&&Math.abs(x.dNet)>=1000){const t=x.lines[0];log(`${rec.m}: net ${x.net<0?'loss':'profit'} ${money(Math.abs(x.net))}, ${x.dNet>=0?'up':'down'} ${money(Math.abs(x.dNet))} on last month. Biggest reason: ${t.t.charAt(0).toLowerCase()+t.t.slice(1)} (${t.v>0?'+':''}${money(t.v)}).`,x.dNet>=0?'good':'')}}catch(e){}{const seen=(S.flags.mo=S.flags.mo||{}),burn=-(rec.rev-rec.sal-rec.ops+(rec.other||0)),run=burn>0?S.cash/burn:null;const m=MOMENTS.find(x=>!seen[x.id]&&(()=>{try{return x.when(S,rec,run)}catch(e){return false}})());if(m)seen[m.id]=1;const mL=m?m.lines(S):[],mFam=mL.some((l: any)=>l&&(l[0]==='amma'||l[0]==='dad'));/* a moment told through a parent is skipped */if(m&&!mFam){const sc={k:'scene',title:m.title,lines:mL};/* in the garage, small moments arrive as messages on the next card instead of a pop-up */if(S.phase==='garage'&&m.id!=='cashscare')(S.notes=S.notes||[]).push({title:sc.title,lines:sc.lines});else (S.sceneQ=S.sceneQ||[]).push(sc)}}c.rev=c.sal=c.ops=c.raised=c.mk=0;c.sale=0;c.units=0;c.start=S.cash;ledInit().cur={};if(rec.net>0)S.profitable=1}
 /* ---------- why the numbers changed ----------
    Compares the last two closed months and breaks the change in net profit into its parts:
@@ -1363,7 +1342,7 @@ function hqEvent(){const dm=director(),beat=brainBeat();
  if(aiReady()&&!S.aiBusy&&rng()<.5){S.aiBusy=1;S.nextEvent=S.clock+60+rnd(30);emit({t:'need_ai',kind:'event'});return}
  {const pe=plateauEvent();if(pe){M={k:'event',e:pe};brainHit(pe);S.nextEvent=S.clock+60+rnd(30);render();return}}
  const CA=S.chalAt||(S.chalAt={}),chal=CHAL.filter((x,ix)=>{if((S.mi||0)-(CA[ix]??-99)<24)return false;try{return x.when()}catch(e){return false}});if(chal.length&&rng()<.35){const pk=chal[rnd(chal.length)];CA[CHAL.indexOf(pk)]=S.mi||0;const ev=pk.make();if(!famOK(ev)){render();return}famMark(ev);M={k:'event',e:brainTag(ev)};brainHit(ev);S.nextEvent=S.clock+50+rnd(30);render();return}
- const EX=evX(),pool=evPool(EX);S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?wPick(cr):wPick(fresh);famMark(e);brainLog(e);seenCount(e);S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();S.nextEvent=S.clock+(dm==='pressure'?35+rnd(20):dm==='relief'?65+rnd(30):50+rnd(30));
+ const EX=evX(),pool=evPool(EX);S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?wPick(cr):wPick(fresh);famMark(e);brainLog(e);seenCount(e);S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();/* about one decision a month (a month is 120 seconds): closer together under pressure, further apart after relief */S.nextEvent=S.clock+(dm==='pressure'?60+rnd(25):dm==='relief'?105+rnd(35):85+rnd(35));
  if(e.acq){S.acqOfferAt=S.mi||0;const eq=S.clim?exitQual():{m:1,up:[],down:[]};/* only growing companies with cash in the bank get a strategic offer, at most one every two years; priced like the bankers' offers: revenue × a multiple for your stage, more for fast growth, less in a winter */const gi=Math.min(S.goal,GOALS.length-1),g=mom()||0,val=S.clim?Math.round(Math.max(arr(),mrr()*12)*Math.min(8,rMult(GOALS[gi])*.45)*eq.m*clim().fm*(.95+rng()*.1)):Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.${qualTxt(eq)}`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
  else M={k:'event',e:brainTag(evDyn(e,EX))};if(M&&M.e){brainHit(M.e);if(M.e.tl)M.dl=S.clock+M.e.tl}render()}
 function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.length-1]);const fx1=ap(c.fx||{},e.title);const r={...c,fx:fx1,t:'Time ran out. '+c.t,luck:'Not deciding is also a decision.'};remember(e.title,'No decision in time',r.t);log(`${e.title}: ${r.t}`,'bad');snd('bad');toast('Time ran out!');M={k:'evout',r};save();render()}
@@ -2155,7 +2134,7 @@ function cinema(){if(S.phase==='intro'||QUIET)return;S.msd=S.msd||{};monthGoal()
  if(S.ch!=null&&S.ch>0)for(let i=1;i<=S.ch&&i<CHAPTERS.length;i++)add('ch'+i,'Chapter '+(i)+': '+CHAPTERS[i-1].title)}
 const streakN=()=>S.streak||0;
 const int=(v: any,lo: any,hi: any): any=>{const n=Math.floor(Number(v));return Number.isFinite(n)&&n>=lo&&n<=hi?n:null};
-const INFO=['need','unlock','goal','evout','pitchfail','dd','daily','qres','listed','raided','deck'];
+const INFO=['need','unlock','goal','evout','pitchfail','dd','daily','qres','listed','raided','deck','yearend'];
 function collectAll(){let c=0,u=0;S.b.forEach((b: any)=>{if(!b.lvl||b.up||!b.s)return;const p=prod(b);if(!p)return;if(p.u==='₹'){c+=b.s;S.cash+=IN(b.s,'collect','Collected from buildings');S.fin.cur.rev+=b.s}else{const add=Math.max(0,Math.min(b.s,cap()-S.users));S.users+=add;u+=add}b.s=0});if(c||u){stat('collect');snd('coin');toast(`Collected ${money(c)}${u?' and '+fmt(u)+' '+U():''}`)}}
 /* ---------- story arcs: multi-part scenarios that remember what you chose ----------
    Each step is an event with an arc label, a few lines of dialogue from the cast, and choices that set a flag.
@@ -2969,7 +2948,7 @@ const ACTIONS={
  collectAll:()=>{if(S.phase!=='hq')return 'not now';collectAll()},
  fcase:(a: any)=>caseRun(Array.isArray(a.ans)?a.ans:[],ACT_NOW),
  djob:(a: any)=>djRun(a,ACT_NOW),
- pplUse:(a: any)=>useAbility(String(a.id||'')),negStart:(a: any)=>wpAct(a,ACT_NOW),skStart:(a: any)=>wpAct(a,ACT_NOW),skAns:(a: any)=>wpAct(a,ACT_NOW),negOffer:(a: any)=>wpAct(a,ACT_NOW),negAccept:(a: any)=>wpAct(a,ACT_NOW),negWalk:(a: any)=>wpAct(a,ACT_NOW),sprint:(a: any)=>wpAct(a,ACT_NOW),draft:(a: any)=>wpAct(a,ACT_NOW),explore:(a: any)=>wpAct(a,ACT_NOW),prep:(a: any)=>wwAct(a,ACT_NOW),chat:(a: any)=>wwAct(a,ACT_NOW),call:(a: any)=>wwAct(a,ACT_NOW),arcade:(a: any)=>wwAct(a,ACT_NOW),
+ pplUse:(a: any)=>useAbility(String(a.id||'')),negStart:(a: any)=>wpAct(a,ACT_NOW),skStart:(a: any)=>wpAct(a,ACT_NOW),skAns:(a: any)=>wpAct(a,ACT_NOW),negOffer:(a: any)=>wpAct(a,ACT_NOW),negAccept:(a: any)=>wpAct(a,ACT_NOW),negWalk:(a: any)=>wpAct(a,ACT_NOW),sprint:(a: any)=>wpAct(a,ACT_NOW),draft:(a: any)=>wpAct(a,ACT_NOW),explore:(a: any)=>wpAct(a,ACT_NOW),prep:(a: any)=>wwAct(a,ACT_NOW),
  ev:(a: any)=>{if(!M||M.k!=='event')return S.phase==='over'?'done':'no event';const i=int(a.i,0,4);if(i==null||!M.e.c[i])return 'bad choice';storyRead(M.e,a.rt);return evChoose(i)},
  attackMenu:()=>'not now',attackMenu0:()=>{if(S.phase!=='hq'||S.clock<S.cd||M)return 'not now';const base=rivalP();M={k:'attack',rv:[.6,1,1.5].map(f=>{const p=Math.round(base*f*(.85+rng()*.3));return{n:RIV(),p,cost:Math.round(p*7200)}})}},
  attack:(a: any)=>{if(!M||M.k!=='attack')return 'not now';const k=int(a.k,0,2);if(k==null)return 'bad choice';return attack(k)},
@@ -3411,7 +3390,7 @@ export function endGrade(){if(!S||S.phase!=='over')return null;const e=S.end,g=S
  if(g>=1)return{g:'D',n:'Raised, then ran out',d:'You convinced investors once. Next time, make the money last.'};
  return{g:'E',n:'First attempt',d:'Most first startups end here. Most second ones are better for it.'}}
 /** Daily months, for the UI: on, months left today, whether the next month can start, ms until more unlock. */
-export function monthsInfo(now:number){if(!S||!S.al)return{on:false,left:99,free:false,ok:true,inMs:0,ad:false};const a=S.al,d=alDay(now),free=(S.mi||0)<AL.freeMi;
+export function monthsInfo(now:number){if(true)return{on:false,left:99,free:false,ok:true,inMs:0,ad:false};if(!S||!S.al)return{on:false,left:99,free:false,ok:true,inMs:0,ad:false};const a=S.al,d=alDay(now),free=(S.mi||0)<AL.freeMi;
  /* without changing the state: what the refill would give right now, and when the next month arrives */
  let left=a.b,t=a.t==null?now:a.t;if(left<AL.max){const n=Math.max(0,Math.floor((now-t)/AL.every));left=Math.min(AL.max,left+n);t+=n*AL.every}
  const inMs=left>=AL.max?0:Math.max(0,t+AL.every-now);
@@ -3421,4 +3400,4 @@ export {groupInfo,empireInfo,founderAge,succOpts,ladder,goalInfo,blockKind,HQI,C
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,
  cleanCard,cleanFx,str,CUR_Y,CUR_M,eraIdx,CAST as cast};
 applyPack('in');
-export const _test={closeMonthCall:(st:any)=>{bind(st);callStep();prepStep();return S},beat:(st:any)=>{bind(st);return brainBeat()},odds:(st:any,e:any,i:number)=>{bind(st);const m0=M;M={k:'event',e};try{return oddsNow(e.c[i])}finally{M=m0}},chal:()=>CHAL,apply:(st:any,fx:any)=>{bind(st);apply(fx);return S},opsCost:()=>opsCost(),netBurn:()=>netBurn(),exitQual:()=>exitQual()};
+export const _test={live:(st:any,now:number)=>{bind(clone(st));NOWRT=now;liveAdd();return finish(now).state},yearEnd:(st:any,name:string)=>{bind(st);M=null;yearEndCard(name,S.fin.fys[name]);const r=finish(ACT_NOW||0);return r.state},beat:(st:any)=>{bind(st);return brainBeat()},odds:(st:any,e:any,i:number)=>{bind(st);const m0=M;M={k:'event',e};try{return oddsNow(e.c[i])}finally{M=m0}},chal:()=>CHAL,apply:(st:any,fx:any)=>{bind(st);apply(fx);return S},opsCost:()=>opsCost(),netBurn:()=>netBurn(),exitQual:()=>exitQual()};

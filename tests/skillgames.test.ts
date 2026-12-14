@@ -28,20 +28,3 @@ test('scoring: right answers count, quick ones a little more, slow ones are wron
   assert.ok(skillScore([{ ok: true, ms: SECS * 900 }, { ok: false, ms: 1000 }], 2) < 0.5);
 });
 
-test('playing a skill game in the waiting window: start, answer, get a result', () => {
-  let s: any = E.newGame({ name: 'A', co: 'K', city: 'Pune', sector: 'qcom', year: 2026, seed: 2, now: T0, demo: true } as any).state;
-  s.al = { b: 0, d: Math.floor((T0 + 19800000) / 864e5), t: T0 }; E.bindView(s); // the waiting window is open
-  let now = T0 + 1000;
-  let r = E.act(s, { type: 'skStart' } as any, now); assert.ok(!r.error, String(r.error)); s = r.state;
-  let p: any = E.playInfo(s, now);
-  assert.equal(p.skill.state, 'on');
-  const total = p.skill.total;
-  for (let k = 0; k < total; k++) {
-    const right = s.wp.sk.q[k].a;
-    r = E.act(s, { type: 'skAns', i: right, ms: 2000 } as any, now += 2000); assert.ok(!r.error, String(r.error)); s = r.state;
-  }
-  p = E.playInfo(s, now);
-  assert.equal(p.skill.state, 'done');
-  assert.equal(p.skill.done.right, total);
-  assert.ok(E.act(s, { type: 'skStart' } as any, now + 10).error, 'one game per window');
-});

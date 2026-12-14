@@ -17,17 +17,17 @@ test('every founder case is well formed: three questions, three options, a valid
   assert.ok(CASES.length >= 14);
 });
 
-test('the founder case: same for everyone today, once a day, a bonus month for 2 of 3, a forgiving streak', () => {
+test('the founder case: same for everyone today, once a day, a little buzz for 2 of 3, a forgiving streak', () => {
   let s: any = E.newGame({ name: 'A', co: 'X', country: 'in', city: 'Pune', sector: 'saas', year: 2026, seed: 3, now: T0, daily: true } as any).state;
   const other: any = E.newGame({ name: 'B', co: 'Y', country: 'us', city: 'Austin', sector: 'saas', year: 2026, seed: 9, now: T0, daily: true } as any).state;
   const c = E.caseInfo(s, T0);
   assert.equal(E.caseInfo(other, T0).id, c.id, 'everyone gets the same case on the same day');
   assert.equal((c.qs[0] as any).c, undefined, 'answers stay hidden until you have played');
   const right = CASES.find((x) => x.id === c.id)!.qs.map((q) => q.c);
-  s.al.b = 0;
+  const hype0 = s.hype;
   let r = E.act(s, { type: 'fcase', ans: right }, T0 + 1000);
   assert.equal(r.error, undefined);
-  assert.equal(r.state.al.b, 1, 'a bonus month');
+  assert.ok(r.state.hype >= hype0, 'a little buzz');
   assert.equal(E.act(r.state, { type: 'fcase', ans: right }, T0 + 2000).error?.startsWith('You have done'), true, 'once a day');
   const done = E.caseInfo(r.state, T0 + 2000);
   assert.equal(done.score, 3);
@@ -44,28 +44,12 @@ const clear = (s: any, t: number) => {
   return s;
 };
 
-test('when the months run out the brain sets up next month, and it comes true', () => {
+test('a real-time decision: if nobody answers, the default happens at the deadline', () => {
   let s: any = E.newGame({ name: 'T', co: 'T', city: 'Bengaluru', sector: 'saas', year: 2026, seed: 5, now: T0, demo: true } as any).state;
   for (let k = 0; k < 6 && s.pending; k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, T0).state;
   s.cash = 5e8; s.mi = 10; s.miU = 10; s.clock = 0;
-  s.al = { b: 1, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
-  let t = T0;
-  for (let i = 0; i < 12 && !s.hook; i++) { t += 30_000; s = E.advance(s, t).state; s = clear(s, t); }
-  assert.ok(s.hook && /^Coming up/.test(s.hook.t), 'a teaser for next month');
-  const kind = s.hook.kind;
-  t += 3 * 36e5 + 1000; // a month comes back
-  for (let i = 0; i < 12 && s.hook; i++) { t += 30_000; s = E.advance(s, t).state; s = clear(s, t); }
-  assert.ok(!s.hook, 'the teaser was used');
-  assert.equal(s.br.last, kind, 'next month follows through on it');
-});
-
-test('when the months run out, a real-time decision arrives; if nobody answers, the default happens at the deadline', () => {
-  let s: any = E.newGame({ name: 'T', co: 'T', city: 'Bengaluru', sector: 'saas', year: 2026, seed: 5, now: T0, demo: true } as any).state;
-  for (let k = 0; k < 6 && s.pending; k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, T0).state;
-  s.cash = 5e8; s.mi = 10; s.miU = 10; s.clock = 0;
-  s.al = { b: 1, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
-  let t = T0;
-  for (let i = 0; i < 12; i++) { t += 30_000; s = E.advance(s, t).state; s = clear(s, t); }
+  let t = T0 + 60_000;
+  s = (E as any)._test.live(s, t);
   const m = (s.inbox || []).find((x: any) => x.rt && !x.res);
   assert.ok(m, 'a live decision');
   assert.ok(m.rt - t >= 1.5 * 36e5 && m.rt - t <= 6.5 * 36e5, 'its deadline is hours away');
@@ -78,9 +62,8 @@ test('answering a real-time decision: the reply comes later, before their deadli
   let s: any = E.newGame({ name: 'T', co: 'T', city: 'Bengaluru', sector: 'saas', year: 2026, seed: 5, now: T0, demo: true } as any).state;
   for (let k = 0; k < 6 && s.pending; k++) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, T0).state;
   s.cash = 5e8; s.mi = 10; s.miU = 10; s.clock = 0;
-  s.al = { b: 1, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
-  let t = T0;
-  for (let i = 0; i < 12; i++) { t += 30_000; s = E.advance(s, t).state; s = clear(s, t); }
+  let t = T0 + 60_000;
+  s = (E as any)._test.live(s, t);
   const m = (s.inbox || []).find((x: any) => x.rt && !x.res);
   assert.ok(m, 'a live decision');
   s = E.act(s, { type: 'msg', id: m.id, i: 0 }, t + 1000).state;
@@ -164,74 +147,3 @@ test('the player model learns habits from play and shifts what happens next, wit
   assert.ok(r.find((x: any) => x.k === 'promise').effect.some((f: any) => f.ev === 'people' && f.more));
 });
 
-test("founder work: three short jobs per window, results by how well you answer, and each brings the next month 25 minutes sooner", () => {
-  let s: any = E.newGame({ name: 'W', co: 'W', city: 'Pune', sector: 'saas', year: 2026, seed: 21, now: T0, demo: true } as any).state;
-  s = clear(s, T0); s.cash = 5e8; s.mi = 12; s.miU = 12;
-  s.al = { b: 0, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
-  const d0 = E.dayInfo(s, T0 + 1000);
-  assert.ok(d0 && d0.jobs.length === 3 && d0.left === 3);
-  assert.equal(new Set(d0.jobs.map((j: any) => j.id)).size, 3, 'three different jobs');
-  assert.ok(d0.jobs.every((j: any) => j.qs.length === 2 && j.qs.every((q: any) => q.a.length === 3 && q.b === undefined)), 'answers hidden until done');
-  E.bindView(s); const before = E.monthsInfo(T0 + 1000).inMs;
-  // answer the first job perfectly, using the engine's own key after a throwaway look is not possible: try all 9 combos on copies
-  const j0 = d0.jobs[0];
-  let best: any = null;
-  for (let a = 0; a < 3 && !best; a++) for (let b = 0; b < 3 && !best; b++) { const r = E.act(s, { type: 'djob', i: 0, ans: [a, b] }, T0 + 1000); if (r.state.dj.done[j0.id].s === 4) best = r; }
-  assert.ok(best, 'a perfect answer exists');
-  s = best.state; E.bindView(s);
-  const after = E.monthsInfo(T0 + 1000).inMs;
-  assert.ok(before - after >= 24 * 6e4 && before - after <= 26 * 6e4, 'next month 25 minutes sooner');
-  const d1 = E.dayInfo(s, T0 + 1000);
-  assert.equal(d1.left, 2);
-  assert.ok(d1.jobs[0].done && d1.jobs[0].res && d1.jobs[0].qs[0].why, 'result and explanations shown after');
-  assert.ok(E.act(s, { type: 'djob', i: 0, ans: [0, 0] }, T0 + 2000).error, 'one go per job');
-  const later = E.dayInfo(s, T0 + 4 * 36e5);
-  assert.equal(later.left, 3, 'new founder work in the next window');
-});
-
-test('while you wait: negotiate, plan a sprint, pick a team, explore; each once per window, each brings the month sooner, all feed the model', () => {
-  let s: any = E.newGame({ name: 'P', co: 'P', city: 'Pune', sector: 'saas', year: 2026, seed: 4, now: T0, demo: true } as any).state;
-  s = clear(s, T0); s.cash = 5e8; s.mi = 12; s.miU = 12;
-  s.al = { b: 0, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
-  E.bindView(s);
-  let p = E.playInfo(s, T0 + 1000);
-  assert.ok(p && p.left === 5 && p.neg.state === 'new' && p.sprint.items.length === 6 && p.draft.cands.length === 5 && p.explore.places.length >= 5);
-  assert.equal(p.neg.lim, undefined, 'their limit stays hidden');
-  const m0 = E.monthsInfo(T0 + 1000).inMs;
-  s = E.act(s, { type: 'negStart' }, T0 + 1000).state;
-  // walk the offer down/up until a deal or a walk-out; it always ends within five rounds
-  for (let k = 0; k < 6; k++) { E.bindView(s); const n = E.playInfo(s, T0 + 1000).neg; if (n.state !== 'on') break; s = n.final ? E.act(s, { type: 'negAccept' }, T0 + 1000).state : E.act(s, { type: 'negOffer', p: n.dir === 1 ? 70 - k * 15 : 30 + k * 15 }, T0 + 1000).state; }
-  E.bindView(s); p = E.playInfo(s, T0 + 1000);
-  assert.equal(p.neg.state, 'done', 'negotiation ends');
-  assert.ok(E.act(s, { type: 'negStart' }, T0 + 2000).error, 'one negotiation per window');
-  // sprint: over capacity is refused, a valid plan ships
-  const items = p.sprint.items, cap = p.sprint.cap;
-  assert.ok(E.act(s, { type: 'sprint', pick: [0, 1, 2, 3, 4, 5] }, T0 + 2000).error, 'over capacity refused');
-  const pick: number[] = []; let used = 0; items.forEach((x: any, i: number) => { if (used + x.pts <= cap) { pick.push(i); used += x.pts; } });
-  s = E.act(s, { type: 'sprint', pick }, T0 + 2000).state;
-  s = E.act(s, { type: 'draft', pick: [0, 1] }, T0 + 2000).state;
-  s = E.act(s, { type: 'explore', i: 0 }, T0 + 2000).state;
-  s = E.act(s, { type: 'explore', i: 1 }, T0 + 2000).state;
-  assert.ok(E.act(s, { type: 'explore', i: 2 }, T0 + 2000).error, 'two visits per window');
-  E.bindView(s); p = E.playInfo(s, T0 + 2000);
-  assert.equal(p.left, 1, 'only the skill game is left');
-  assert.ok(p.sprint.done && p.sprint.done.sc >= 0 && p.draft.done && p.explore.visits.length === 2);
-  const sooner = (m0 - E.monthsInfo(T0 + 2000).inMs + 1000) / 6e4;
-  assert.ok(sooner >= 70 && sooner <= 80, 'five activities: about 75 minutes sooner, got ' + sooner);
-  const h = E.habitsInfo().map((x: any) => x.k);
-  assert.ok(h.includes('craft') && h.includes('curious'), 'the model learned from them: ' + h.join(','));
-  assert.equal(E.playInfo(s, T0 + 4 * 36e5).left, 5, 'fresh work in the next window');
-});
-
-test('investors keep replying and meeting while game months are paused', () => {
-  let s: any = E.newGame({ name: 'F', co: 'F', city: 'Pune', sector: 'saas', year: 2026, seed: 7, now: T0, demo: true } as any).state;
-  s = clear(s, T0); s.cash = 5e8; s.mi = 12; s.miU = 0; s.clock = 12 * 120 + 119.5; s.ts = T0;
-  s.al = { b: 0, d: Math.floor((T0 + 19800000) / DAY), t: T0 };
-  s.fr = { g: s.goal || 0, lead: 'growth', intros: 0, inv: [{ id: 'deccan', st: 'meeting', at: s.clock + 30, warm: 0 }], sheets: [], dd: null, start: s.clock };
-  const c0 = s.clock;
-  let t = T0;
-  for (let i = 0; i < 10; i++) { t += 10_000; s = E.advance(s, t).state; if (s.pending && s.pending.k === 'event') s = E.act(s, { type: 'ev', i: 0 }, t).state; else if (s.pending && s.pending.k !== 'pitch') s = E.act(s, { type: 'dismiss' }, t).state; if (!s.fr || s.fr.inv[0].st !== 'meeting' || (s.pending && s.pending.k === 'pitch')) break; }
-  assert.ok(s.clock - c0 < 1, 'game time is paused (no months left)');
-  const moved = (s.pending && s.pending.k === 'pitch') || (s.fr && s.fr.inv[0].st !== 'meeting');
-  assert.ok(moved, 'the meeting still happened in real time');
-});
