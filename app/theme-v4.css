@@ -779,3 +779,11 @@ body.stage .hud .pill.hud-tog{min-height:36px;min-width:44px;justify-content:cen
  .fn .fn-card h3{font-size:18px}
  .fn .fn-card h3+p,.fn .fn-card .fn-sub{color:var(--ink2)}
 }
+/* Phone top bar: choose chips by what they are, not where they sit (a goal or pledge chip used to push ARR out).
+   Cash, ARR, Runway and the goal; growth (MoM) takes the place of whichever of the last two is missing. */
+@media (max-width:640px){
+ #bar .resrow>.chip.res:nth-child(n){display:none}
+ #bar .resrow>.chip.res[data-key="Cash"]:nth-child(n),#bar .resrow>.chip.res[data-key="ARR"]:nth-child(n),#bar .resrow>.chip.res[data-key="Runway"]:nth-child(n),#bar .resrow>.chip.res.ms-chip:nth-child(n){display:flex}
+ #bar .resrow:not(:has(>.ms-chip))>.chip.res[data-key="MoM"]:nth-child(n),#bar .resrow:not(:has(>.chip[data-key="Runway"]))>.chip.res[data-key="MoM"]:nth-child(n){display:flex}
+ #bar .resrow>.chip[data-key="Cash"]{order:1}#bar .resrow>.chip[data-key="ARR"]{order:2}#bar .resrow>.chip[data-key="Runway"]{order:3}#bar .resrow>.chip[data-key="MoM"]{order:4}#bar .resrow>.ms-chip{order:5}
+}
