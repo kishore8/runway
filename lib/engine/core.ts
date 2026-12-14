@@ -2295,7 +2295,8 @@ const PROBLEMS=[
    {l:'Fix the forms yourself',odds:.45,win:{fx:{morale:2},t:'It takes a week, but it clears.'},lose:{fx:{cashPct:-5,usersPct:-4},t:'Two more rejections. You miss the sale.'}},
    {l:'Air-freight a small emergency batch',fx:{cashPct:-6,hype:2},t:'Expensive, but you have stock for the sale.'}],
   learn:'Imports get held for small paperwork mistakes: the wrong product classification code, a missing certificate, or a value that does not match the invoice. Most growing brands use a licensed customs broker, check product codes before shipping, and keep buffer stock ahead of big sales.'},
- {id:'p_returns',grp:'goods',when:()=>S.mi>=6,title:()=>'A third of orders are coming back',
+ /* cash on delivery is a big share of online orders in India, the UAE and Nigeria; in the US, UK and Singapore almost everyone pays up front */
+ {id:'p_returns',grp:'goods',cty:['in','ae','ng'],when:()=>S.mi>=6,title:()=>'A third of orders are coming back',
   lines:[['priya','Cash-on-delivery orders are coming back unopened. People order on impulse and refuse at the door. We pay shipping both ways.']],
   text:'Returns are eating your whole margin on delivery orders.',
   c:[{l:'Confirm every cash order by phone or message first',fx:{usersPct:-2,cashPct:2},t:'Returns drop by half. A few impulse buyers never confirm.'},

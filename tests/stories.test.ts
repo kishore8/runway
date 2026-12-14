@@ -74,3 +74,13 @@ test('the notice-period buyout card is not dealt in the US, where jobs are at wi
   assert.ok(Array.isArray(c.cty) && !c.cty.includes('us'), 'no 90-day notice period to buy out in the US');
   for (const k of ['in', 'uk', 'sg', 'ae', 'ng']) assert.ok(c.cty.includes(k), k);
 });
+
+test('the cash-on-delivery returns card is dealt only where cash on delivery is common', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../lib/engine/core.ts', import.meta.url), 'utf8');
+  const m = src.match(/\{id:'p_returns'[^\n]*?cty:\[([^\]]*)\]/);
+  assert.ok(m, 'p_returns carries a country list');
+  const list = m![1].replace(/'/g, '').split(',');
+  for (const k of ['us', 'uk', 'sg']) assert.ok(!list.includes(k), `no COD returns card in ${k}`);
+  assert.ok(list.includes('in'));
+});
