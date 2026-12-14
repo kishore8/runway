@@ -36,8 +36,13 @@ const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
 ];
 
+// The release this build came from. The browser bundle carries it, and every response carries it in a header, so a tab
+// left open across a release can tell that the server has moved on and reload itself.
+const build = process.env.VERCEL_GIT_COMMIT_SHA || 'dev';
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  env: { NEXT_PUBLIC_BUILD: build },
   poweredByHeader: false,
   // The browser starts with India's country content only; the other countries load when someone plays
   // there (lib/engine/countries/boot.ts on the server, boot-client.ts in the browser build).
@@ -52,7 +57,7 @@ const nextConfig: NextConfig = {
     return config;
   },
   async headers() {
-    return [{ source: '/(.*)', headers: securityHeaders }];
+    return [{ source: '/(.*)', headers: [...securityHeaders, { key: 'x-runway-build', value: build }] }];
   },
 };
 

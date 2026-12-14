@@ -796,8 +796,10 @@ const meterRes=(ic: any,k: any,v: any)=>`<span class="chip res" title="${k} ${Ma
    Small ticks (money coming in second by second) just update. */
 /* Rolling numbers: when a top-bar number changes, only the digits that changed roll to their new value, upward when it
    grows and downward when it falls, with a little spring at the end. Same-width digits keep everything still around them. */
-const RPREV: any={};function rollNums(bar: any){bar.querySelectorAll('.v[data-k]').forEach((el: any)=>{if(el.children.length)return;const k=el.dataset.k,txt=el.textContent||'',prev=RPREV[k];RPREV[k]=txt;if(prev==null||prev===txt)return;
- const num=(t: any)=>{const m=String(t).replace(/[^0-9.\-]/g,'');const v=parseFloat(m);return Number.isFinite(v)?v:null},a=num(prev),b=num(txt),up=a==null||b==null?true:b>=a;
+const RPREV: any={},RAT: any={};function rollNums(bar: any){bar.querySelectorAll('.v[data-k]').forEach((el: any)=>{if(el.children.length)return;const k=el.dataset.k,txt=el.textContent||'',prev=RPREV[k];if(prev==null){RPREV[k]=txt;return}if(prev===txt)return;
+ /* on the campus the clock moves cash and customers every second: only a real move (2% or more, or a change of unit) rolls, and at most once every few seconds per number */
+ const P=(t: any)=>{const m=String(t).match(/(-?[\d,]*\.?\d+)\s*([A-Za-z%]*)/);return m?{v:parseFloat(m[1].replace(/,/g,'')),u:m[2]||''}:null},a=P(prev),b=P(txt),up=!a||!b?true:b.v>=a.v;
+ if(a&&b&&a.u===b.u&&Math.abs(b.v-a.v)<Math.max(Math.abs(a.v)*.02,1e-9))return;const nowT=performance.now();if(nowT-(RAT[k]||0)<4000){RPREV[k]=txt;return}RAT[k]=nowT;RPREV[k]=txt;
  const chip=el.closest('.chip');if(chip){chip.classList.remove('bump-up','bump-down');void chip.offsetWidth;chip.classList.add(up?'bump-up':'bump-down')}
  if(RM)return;const n=[...txt],o=[...prev];let pre=0;while(pre<n.length&&pre<o.length&&n[pre]===o[pre])pre++;let suf=0;while(suf<n.length-pre&&suf<o.length-pre&&n[n.length-1-suf]===o[o.length-1-suf])suf++;
  const sp=(c: any)=>`<span aria-hidden="true">${esc(c)}</span>`,mid=n.slice(pre,n.length-suf),om=o.slice(pre,o.length-suf);
@@ -1701,9 +1703,9 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;E.b
   setHTML($('#sh'),`<h2>${esc(S.co)} ${isBranch()?'branch':'HQ'}, ${esc(vcity())}</h2><span class="muted">${esc(sec().name)}, since ${esc(dstr(0))}</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`);
   setHTML($('#hud2'),`<div class="speed" role="group" aria-label="Game speed">${[1,2,3].map(x=>`<button class="btn ${S.speed===x?'':'alt'} sm" data-act="speed" data-v="${x}" aria-pressed="${S.speed===x}">${x}×</button>`).join('')}</div>${adsOn()&&ME&&ME.wallet.ads.boost>0?`<button class="btn sm boost" data-act="ad" data-v="boost">5-min boost · ad</button>`:''}`);
   setHTML($('#below'),`${offerBarHTML()}${calHTML()}${threatHTML()}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length===1?'city':'cities'}</span><span class="grow"></span>${ready?`<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>`:''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div>`);
-  setHTML($('#side'),`${progressHTML()}<h3>Next: ${g.n} at ${money(g.at*12)} ARR${g.hq?' + HQ level '+g.hq:''}</h3><div class="prog"><i style="width:${Math.round(clamp(m/g.at*100))}%"></i></div>
+  setHTML($('#side'),`${progressHTML()}<h3>Next: ${g.n} at ${money((()=>{try{return E.goalAt(g)}catch(e){return g.at}})()*12)} ARR${g.hq?' + HQ level '+g.hq:''}</h3><div class="prog"><i style="width:${Math.round(clamp(m/(()=>{try{return E.goalAt(g)}catch(e){return g.at}})()*100))}%"></i></div>
    <p class="muted">You own ${S.own}%${S.val?' · last valued at '+money(S.val):''}${S.uni?' · unicorn':''} · payroll ${money(payroll())}/month · ${heads()} of ${seats()} desks filled${pend?` · ${pend} serving notice`:''}</p>
-   <div class="row" style="margin-bottom:8px">${E.bootInfo()&&!S.fr?`<button class="btn alt" data-act="bootGo">Pass ${esc(E.bootInfo().n)} without raising</button>`:''}${S.fr?`<button class="btn" data-act="raise">Fundraise: ${S.fr.dd?'due diligence':S.fr.sheets.length?S.fr.sheets.length+' term sheet'+(S.fr.sheets.length>1?'s':''):'in progress'}</button>`:`<button class="btn" data-act="pitch" ${m<g.at||(g.hq&&hqL()<g.hq)?'disabled':''}>${g.ipo?'File for IPO':'Raise '+esc(g.n)}</button>`}<button class="btn alt" data-act="captable">Cap table</button><button class="btn alt" data-act="cityMenu" ${cd?'disabled':''}>New city</button>${S.builders<3?`<button class="btn alt" data-act="builder">Builder · ${money(S.builders===1?1600000:7200000)}</button>`:''}</div>
+   <div class="row" style="margin-bottom:8px">${E.bootInfo()&&!S.fr?`<button class="btn alt" data-act="bootGo">Pass ${esc(E.bootInfo().n)} without raising</button>`:''}${S.fr?`<button class="btn" data-act="raise">Fundraise: ${S.fr.dd?'due diligence':S.fr.sheets.length?S.fr.sheets.length+' term sheet'+(S.fr.sheets.length>1?'s':''):'in progress'}</button>`:`<button class="btn" data-act="pitch" ${m<(()=>{try{return E.goalAt(g)}catch(e){return g.at}})()||(g.hq&&hqL()<g.hq)?'disabled':''}>${g.ipo?'File for IPO':'Raise '+esc(g.n)}</button>`}<button class="btn alt" data-act="captable">Cap table</button><button class="btn alt" data-act="cityMenu" ${cd?'disabled':''}>New city</button>${S.builders<3?`<button class="btn alt" data-act="builder">Builder · ${money(S.builders===1?1600000:7200000)}</button>`:''}</div>
    <div class="stat2"><div><span class="muted">${cd?'Next big move':'Builders free'}</span><b id="cdt"></b></div></div>
    ${spark()}${finMini()}${checklist()}<h3>Company feed</h3>${feed()}`);
   $('#cdt').textContent=cd?Math.ceil(S.cd-S.clock)+'s':`${S.builders-busy()} / ${S.builders}`}
@@ -2150,8 +2152,13 @@ async function loadSeasonRun(){try{const r=await fetch('/api/seasons',{cache:'no
 async function loadOffers(first?: any){try{const r=await fetch('/api/offers',{cache:'no-store'});OFFERS=r.ok?await r.json():null}catch(e){OFFERS=null}if(first&&OFFERS&&(OFFERS.incoming||[]).length)render();if(LM&&(LM.k==='compete'||LM.k==='offer'))renderModal()}
 async function loadDemo(){try{const r=await fetch('/api/demo',{cache:'no-store'});DEMO=r.ok?await r.json():{available:false}}catch(e){DEMO={available:false}}if(LM&&LM.k==='compete')renderModal()}
 async function loadTeam(){try{const r=await fetch('/api/team',{cache:'no-store'});const j=r.ok?await r.json():{};TEAM=j.team||null}catch(e){TEAM=null}if(LM&&(LM.k==='compete'||LM.k==='teamco'))renderModal()}
+/* The version of the game this page was built from. When the server answers with a different one (a new release went
+   live while the tab was open), the page reloads once: an old screen talking to a new server shows things out of step. */
+const BUILD=(()=>{try{return process.env.NEXT_PUBLIC_BUILD||''}catch(e){return ''}})();
+function buildCheck(r: any){try{const b=r.headers.get('x-runway-build');if(!b||!BUILD||b===BUILD||b==='dev')return false;if(sessionStorage.getItem('rw_reloaded')===b)return false;sessionStorage.setItem('rw_reloaded',b);toast('Runway was updated. Reloading…');setTimeout(()=>location.reload(),600);return true}catch(e){return false}}
 async function api(path: any,body?: any){
  try{const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-runway-slot':SLOT},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  if(buildCheck(r))return null;
   if(r.status===401){location.href='/login';return null}
   const j=await r.json().catch(()=>({}));if(j.now)skew=j.now-Date.now();
   if(r.status===409){await sync();toast('Your last move did not save. Try it again.');return null}
