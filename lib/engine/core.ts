@@ -1581,7 +1581,7 @@ function counter(k: any,v: any){const f=S.fr,sh=f&&f.sheets[k];if(!sh||sh.counte
   else{sh.liq=1;sh.part=0;sh.ratchet='broad';sh.esop=Math.max(5,sh.esop-5);log(`${n} agreed to cleaner terms.`,'good');toast(`${n} agreed to cleaner terms`)}snd('ok')}
  else if(rng()<.3){f.sheets.splice(k,1);const x=f.inv.find((y: any)=>y.id===sh.id);if(x){x.st='pass';x.why='Walked away after your counter'}log(`${n} walked away after your counter.`,'bad');toast(`${n} walked away`);snd('bad')}
  else{toast(`${n} held firm`)}}
-function signSheet(k: any){const f=S.fr,sh=f&&f.sheets[k];if(!sh||f.dd)return 'bad';if(S.clim){const mm=(S.imem=S.imem||{});f.sheets.forEach((o: any)=>{if(o!==sh)mm[o.id]=(mm[o.id]||0)-8})}f.dd={sheet:sh,at:S.clock+45*PACE(),len:45*PACE()};
+function signSheet(k: any){const f=S.fr,sh=f&&f.sheets[k];if(!sh||f.dd)return 'bad';{const x=f.inv.find((y: any)=>y.id===sh.id);if(x&&x.st==='pass'){f.sheets.splice(k,1);return toast(`${invN(sh.id)} has pulled out. Their term sheet is gone.`)}}if(S.clim){const mm=(S.imem=S.imem||{});f.sheets.forEach((o: any)=>{if(o!==sh)mm[o.id]=(mm[o.id]||0)-8})}f.dd={sheet:sh,at:S.clock+45*PACE(),len:45*PACE()};
  if(sh.foreign){const c=150000;S.cash-=OUT(c,'legal','Foreign investment paperwork');log(PK?`Foreign investment paperwork: a valuation report and the filings for money from abroad (−${money(c)}).`:`Foreign investment paperwork: a valuation report under FEMA pricing rules (−${money(c)}). After allotting shares, Form FC-GPR goes to the RBI on the FIRMS portal within 30 days.`)}
  log(`Signed the term sheet with ${invN(sh.id)}. Due diligence has started.`,'good');
  M={k:'evout',r:{t:`Due diligence has started with ${invN(sh.id)}. Their lawyers are checking your contracts, filings and cap table${sh.foreign?', and the FEMA paperwork for foreign money':''}. It takes a little while.`,fx:{}}}}
@@ -1596,7 +1596,7 @@ function bootstrap(){const g=bootOK();if(!g)return 'not now';S.goal++;S.boot=(S.
  M={k:'evout',r:{t:`${g.n} level reached on your own profits. No investors, no dilution, no board seats. Growth may be slower than with a big round, but every decision stays yours.`,fx:{}},learn:'Many good companies never raise, or raise late. If customers pay for growth, outside money is a choice, not a need: take it only when it buys growth you could not get otherwise.'};save();render()}
 export function bootInfo(): any{if(!S||!S.clim)return null;const g=bootOK();return g?{n:g.n,own:S.own}:null}
 function closeRound(){S.lastRoundAt=S.mi||0;if(S.firstRaiseAt==null)S.firstRaiseAt=S.mi||0;const f=S.fr,sh=f.dd.sheet,g=GOALS[f.g],n=invN(sh.id);
- if(!f.dd.checked){f.dd.checked=1;if(rng()<.1){f.sheets=f.sheets.filter((s: any)=>s!==sh);f.dd=null;const x=f.inv.find((y: any)=>y.id===sh.id);if(x){x.st='pass';x.why='Pulled out during due diligence'}
+ if(!f.dd.checked){f.dd.checked=1;if(rng()<.1){f.sheets=f.sheets.filter((s: any)=>s.id!==sh.id);/* by investor: after a save the sheet is a copy, so matching the object left it signable */f.dd=null;const x=f.inv.find((y: any)=>y.id===sh.id);if(x){x.st='pass';x.why='Pulled out during due diligence'}
   apply({morale:-6});log(`${n} pulled out during due diligence.`,'bad');snd('bad');M={k:'evout',r:{t:`${n} pulled out after signing: their investment committee got cold feet.${f.sheets.length?' You still have another term sheet.':' Keep working the other investors.'}`,fx:{morale:-6}}};return}}
  capInit();const amt=sh.amt;let down=false;
  if(sh.govt)S.cap.push({n,p:0,kind:'note',amt,inst:sh.inst});
@@ -3018,7 +3018,9 @@ export const countryOf=(state: any)=>(state&&state.country)||'in';
 export {COUNTRY_LIST,PACKS};
 /* the trail's per-decision context (TRSC/TRME/TRALT) belongs to one call: never carry it into the next state, or another player's game */
 function bind(state: any){applyPack(state.country||'in');S=state;M=S.pending||null;EV=[];QUIET=false;TRSC=TRME=TRALT=null;migrate();ensureCast()}
-function finish(now: any){if(S&&S.phase==='hq')placeFix();if(!M)nextScene();/* every result gets its own number, so the screen can tell one it has shown from a new one */if(M&&M.k==='evout'&&!M.id)M.id=(S.evN=(S.evN||0)+1);if(S&&S.phase&&S.phase!=='intro')ledCheck();ensureCast();if(S){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
+/** a term sheet only stays while its investor is still in: anyone who passed or pulled out takes theirs with them */
+function frClean(){const f=S&&S.fr;if(!f||!f.sheets||!f.inv)return;const out=new Set(f.inv.filter((y: any)=>y.st==='pass').map((y: any)=>y.id));if(out.size)f.sheets=f.sheets.filter((s: any)=>!out.has(s.id))}
+function finish(now: any){if(S&&S.phase==="hq")placeFix();if(S&&S.fr)frClean();if(!M)nextScene();/* every result gets its own number, so the screen can tell one it has shown from a new one */if(M&&M.k==='evout'&&!M.id)M.id=(S.evN=(S.evN||0)+1);if(S&&S.phase&&S.phase!=='intro')ledCheck();ensureCast();if(S){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
 const clone=(o: any)=>JSON.parse(JSON.stringify(o));
 
 export type GameState=any;
