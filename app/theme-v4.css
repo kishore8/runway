@@ -758,3 +758,24 @@ body.stage .hud .pill.hud-tog{min-height:36px;min-width:44px;justify-content:cen
  .fn .fn-stack td[data-l="One-offs"]{order:5}.fn .fn-stack td[data-l="Funding"]{order:6}
  .fn .fn-stack td[data-l="Income tax"]{order:5}.fn .fn-stack td[data-l="GST collected"]{order:4}
 }
+/* Finances, easier to read (Dec 2026): money in the readable body font with even-width digits instead of the narrow
+   display font; labels bigger and brighter; more room between rows. */
+.fn .fn-stmt td,.fn .fn-stack td,.fn .fn-table td,.fn .fn-la b,.fn .fn-la span,.fn .fn-kpi b,.fn .fn-lg h4 small{font-family:var(--fb)!important;font-variant-numeric:tabular-nums;letter-spacing:0}
+.fn .fn-stmt td{font-size:15px;font-weight:600}
+.fn .fn-stmt tbody th{font-size:15px;color:var(--ink)}
+.fn .fn-stmt tbody th small{color:var(--ink2);font-size:12px}
+.fn .fn-stmt thead th{color:var(--ink2)}
+@media (max-width:640px){
+ .fn .fn-stack tr{gap:8px 14px;padding:14px 0}
+ .fn .fn-stack tbody th{font-size:16px}
+ .fn .fn-stack td{font-size:15px;font-weight:600;color:var(--ink)}
+ .fn .fn-stack td::before{font-size:12px;color:var(--ink2);font-weight:400;margin-bottom:2px}
+ .fn .fn-stack td.fn-key{font-size:17px;font-weight:700}
+ .fn .fn-stack td.neg,.fn .fn-stack td.fn-key.neg{color:var(--dn)}.fn .fn-stack td.fn-key.pos{color:var(--up)}
+ .fn .fn-led li{padding:12px 0}
+ .fn .fn-lt{font-size:15px;color:var(--ink)}
+ .fn .fn-la b{font-size:15px}
+ .fn .fn-la span,.fn .fn-lm{font-size:12px;color:var(--ink2)}
+ .fn .fn-card h3{font-size:18px}
+ .fn .fn-card h3+p,.fn .fn-card .fn-sub{color:var(--ink2)}
+}
