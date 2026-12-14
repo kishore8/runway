@@ -1,6 +1,7 @@
 import SiteHeader from '@/app/site-header';
 import SiteFooter from '@/app/site-footer';
 import Link from 'next/link';
+import { LiveBoard, RunwayPath, FirstCall } from '@/app/landing-live';
 
 const STOPS = [
   { icon: '📦', t: 'The start', d: 'Your savings, a laptop, one idea' },
@@ -17,15 +18,6 @@ const COUNTRIES = [
   { sym: 'S$', flag: '🇸🇬', name: 'Singapore', eg: 'Cross-border payments' },
   { sym: 'AED', flag: '🇦🇪', name: 'UAE', eg: 'Proptech in Dubai' },
   { sym: '₦', flag: '🇳🇬', name: 'Nigeria', eg: 'Solar power in Lagos' },
-];
-
-const BOARD = [
-  { from: 'Laid off, Bengaluru', to: 'Series A', gate: 'A1', st: 'Boarding', k: 'on' },
-  { from: 'Dropped out, Austin', to: 'First 100 users', gate: 'B4', st: 'On time', k: 'on' },
-  { from: 'Family shop, Lagos', to: 'Listed on NGX', gate: 'C2', st: 'Delayed', k: '' },
-  { from: 'Quit a bank, London', to: 'Profitable', gate: 'A7', st: 'Final call', k: '' },
-  { from: 'New in town, Dubai', to: 'Acquired', gate: 'D3', st: 'Cancelled', k: 'gone' },
-  { from: 'Second try, Singapore', to: 'IPO', gate: 'E9', st: 'Boarding', k: 'on' },
 ];
 
 const DO = [
@@ -61,50 +53,15 @@ export default function Home() {
           <p className="lp-free">Free, in your browser. No download.</p>
         </div>
 
-        <div className="lp-board" role="img" aria-label="A departures board of founders: where each one started, where they are heading, and whether they are boarding, delayed or cancelled">
-          <p className="lp-board-h" aria-hidden="true">
-            Departures <small>Today</small>
-          </p>
-          <table aria-hidden="true">
-            <thead>
-              <tr>
-                <th>From</th>
-                <th>To</th>
-                <th className="hide-sm">Gate</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {BOARD.map((r) => (
-                <tr key={r.from}>
-                  <td>{r.from}</td>
-                  <td>{r.to}</td>
-                  <td className="hide-sm">{r.gate}</td>
-                  <td className={`st ${r.k}`}>{r.st}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <LiveBoard />
       </section>
 
       <section className="lp-run" aria-labelledby="run-h">
         <h2 id="run-h">Your runway</h2>
-        <ol className="lp-strip">
-          {STOPS.map((s, i) => (
-            <li key={s.t}>
-              <span className="lp-coin" aria-hidden="true">
-                {i + 1}
-              </span>
-              <b>{s.t}</b>
-              <span>{s.d}</span>
-            </li>
-          ))}
-          <li className="lp-plane" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="36" height="36" fill="#ffb020"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 00-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" /></svg>
-          </li>
-        </ol>
+        <RunwayPath stops={STOPS} />
       </section>
+
+      <FirstCall />
 
       <section className="lp-where" aria-labelledby="where-h">
         <h2 id="where-h">Pick where you build</h2>
