@@ -41,3 +41,14 @@ test('an action that arrives as the game ends gets the ending, not an error', as
   assert.equal(r.state.phase, 'over');
   assert.deepEqual(r.log, [], 'no action errors');
 });
+
+test('a deep down round with anti-dilution never pushes anyone below zero ownership', async () => {
+  const { play } = await import('./sim.ts');
+  const SECT = (E as any).SECTORS.map((x: any) => x.id), C6 = E.CITIES.slice(0, 6), n = 80;
+  // sim seed 1080 (risky) took a down round at month 37 that used to leave the founder at -12%
+  const r: any = play(1000 + n, 'risky', SECT[n % SECT.length], C6[n % 6], 2019);
+  const cap = r.state.cap || [];
+  assert.ok(r.state.own >= 0, `founder owns ${r.state.own}%`);
+  for (const x of cap) assert.ok(x.p >= 0, `${x.n} owns ${x.p}%`);
+  assert.ok(Math.abs(cap.reduce((a: number, x: any) => a + x.p, 0) - 100) < 0.5, 'the cap table still adds up to 100%');
+});

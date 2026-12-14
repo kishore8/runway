@@ -1564,7 +1564,10 @@ function closeRound(){S.lastRoundAt=S.mi||0;if(S.firstRaiseAt==null)S.firstRaise
  capInit();const amt=sh.amt;let down=false;
  if(sh.govt)S.cap.push({n,p:0,kind:'note',amt,inst:sh.inst});
  else{const prev=S.val||0;
-  if(prev&&sh.pre<prev){down=true;S.cap.filter((x: any)=>x.kind==='inv'&&x.ratchet!=='none').forEach((x: any)=>{const extra=x.p*(prev/sh.pre-1)*(x.ratchet==='full'?1:.35);x.p+=extra;const oth=S.cap.filter((y: any)=>y.kind==='founder'||y.kind==='common'),tot=oth.reduce((a: any,y: any)=>a+y.p,0)||1;oth.forEach((y: any)=>y.p-=extra*y.p/tot)});log(`This was a down round: priced below the last round. Anti-dilution clauses moved shares from you to earlier investors.`,'bad')}
+  if(prev&&sh.pre<prev){down=true;/* anti-dilution moves shares from founders and common holders to earlier investors, but never more
+   than they own: a deep down round with a full ratchet used to push the founder below zero (-12% in sim seed 1080). They keep at least a tenth. */
+  const rat=S.cap.filter((x: any)=>x.kind==='inv'&&x.ratchet!=='none'),want=rat.map((x: any)=>x.p*(prev/sh.pre-1)*(x.ratchet==='full'?1:.35)),oth=S.cap.filter((y: any)=>y.kind==='founder'||y.kind==='common'),tot=oth.reduce((a: any,y: any)=>a+y.p,0),need=want.reduce((a: any,v: any)=>a+v,0),k=need>0?Math.min(1,tot*.9/need):0;
+  rat.forEach((x: any,i: number)=>{const extra=want[i]*k,cur=oth.reduce((a: any,y: any)=>a+y.p,0);if(!(cur>0))return;x.p+=extra;oth.forEach((y: any)=>y.p-=extra*y.p/cur)});log(`This was a down round: priced below the last round. Anti-dilution clauses moved shares from you to earlier investors.`,'bad')}
   const pool=S.cap.find((x: any)=>x.kind==='esop'),cur=pool?pool.p:0;if(sh.esop>cur){const add=sh.esop-cur;dilute(add/100);if(pool)pool.p+=add;else S.cap.push({n:'ESOP pool',p:add,kind:'esop'})}
   const post=sh.pre+amt,np=amt/post*100;dilute(np/100);S.cap.push({n,p:np,kind:'inv',round:g.n,amt,liq:sh.liq,part:sh.part,ratchet:sh.ratchet,board:sh.board,inst:sh.inst,pre:sh.pre});
   S.val=post;S.boardSeats=(S.boardSeats||0)+sh.board}
