@@ -416,3 +416,26 @@ body:not(.has-tabs) .note{bottom:calc(16px + env(safe-area-inset-bottom))}
 .nextrun h3{margin:0 0 6px;font-size:17px}.nextrun .nr-keep h3{margin-top:14px}
 .nextrun ol,.nextrun ul{margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink);line-height:1.45}
 .nextrun .row{margin-top:14px}
+/* The business chain (Dec 2026) */
+#sheet .ch-teaser{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid var(--line2);border-left:4px solid var(--acc);border-radius:14px;padding:12px 14px;margin:10px 0}
+#sheet .ch-teaser p{margin:2px 0 0;font-size:13px}
+#sheet .ch-line{list-style:none;margin:14px 0;padding:0;display:grid;gap:0;position:relative}
+#sheet .ch-line li{position:relative;padding-bottom:10px}
+#sheet .ch-line li:not(:last-child)::before{content:'';position:absolute;left:25px;top:44px;bottom:0;width:2px;background:var(--line2)}
+#sheet .ch-line li.on:not(:last-child)::before{background:var(--acc)}
+#sheet .ch-line button{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;color:var(--ink);font:inherit;cursor:pointer;min-height:64px;transition:transform .5s var(--spring),border-color .15s}
+#sheet .ch-line button:active{transform:scale(.97);transition-duration:.08s}#sheet .ch-line button:hover{border-color:var(--acc)}
+#sheet .ch-n{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;border:1px solid var(--acc);color:var(--acc);font-weight:700;background:var(--panel);position:relative;z-index:1}
+#sheet .ch-line li.on .ch-n{background:var(--acc);color:#1a1300}#sheet .ch-line li.warn .ch-n{border-color:var(--dn);background:var(--dn);color:#fff}
+#sheet .ch-b{display:grid;gap:1px;min-width:0}#sheet .ch-b b{font-size:15px}#sheet .ch-b>span{font-size:14px;color:var(--ink2)}#sheet .ch-b small{font-size:12px;color:var(--mut)}
+#sheet .ch-line li.on .ch-b>span{color:var(--ink)}#sheet .ch-go{color:var(--mut);font-size:22px}
+#sheet .ch-opt,#sheet .ch-ai{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+#sheet .ch-opt.on{border-color:var(--acc)}#sheet .ch-opt h3,#sheet .ch-ai h3{margin:0 0 4px;font-size:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#sheet .ch-pitch{margin:0 0 8px;color:var(--ink2);font-size:14.5px;line-height:1.45}
+#sheet .ch-qa{margin:8px 0;padding:8px 10px;background:var(--panel2);border-radius:10px;display:grid;gap:2px}
+#sheet .ch-qa dt{font-size:12px;color:var(--mut);margin-top:4px}#sheet .ch-qa dt:first-child{margin-top:0}#sheet .ch-qa dd{margin:0;font-size:14px;color:var(--ink)}
+#sheet .ch-ask{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#sheet .ch-ask .btn{font-size:13px}
+#sheet .ch-real{color:var(--acc);font-size:13.5px;margin:6px 0}
+#sheet .ch-ai .btn small{display:block;font-weight:400;font-size:12px;opacity:.85}
+#sheet .tag.good{color:var(--up)}#sheet .tag.fair{color:var(--acc)}#sheet .tag.poor{color:var(--dn)}
+#sheet .ch-ai .btn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px}

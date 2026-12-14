@@ -21,6 +21,7 @@ export type PitchCtx = {
   gap: { n: string; why: string } | null;   // something this business cannot run without, still missing
   topShare: number; topName: string;       // the biggest customer's share of revenue
   cities: number; heads: number;
+  chain?: { unset: string[]; weak: { t: string; n: string; fails: number } | null; agents: number; sector: string } | null; // the business chain and AI agents
 };
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -82,5 +83,13 @@ export function pitchQs(x: PitchCtx): PQ[] {
     a: [[fix, 14], ['A big brand campaign to get noticed', -6], ['Keep it in the bank to be safe', -2]] });
   if (x.heads < 4) out.push({ k: 'team_small', w: 5, q: `"It is you and ${x.heads} other${x.heads === 1 ? '' : 's'}. Who builds the next stage?"`,
     a: [['Name the first three hires and why each one', 12], ['I will do it myself', -10], ['We will hire as we go', -3]] });
+  // the business chain: who the company depends on, and who does the work
+  const ch = x.chain;
+  if (ch && ch.weak) out.push({ k: 'chain_weak', w: 7 + ch.weak.fails, q: `"Your ${ch.weak.t.toLowerCase()} depends on ${ch.weak.n}, and they have let you down ${ch.weak.fails === 1 ? 'once' : 'more than once'}. What is plan B?"`,
+    a: [['Name the second partner you are already talking to, and when you can switch', 13], ['Say it was a one-off', -7], ['Say every company in this business has the same problem', -4]] });
+  if (ch && ch.unset.length >= 2 && x.heads >= 6) out.push({ k: 'chain_unset', w: 6, q: `"Walk me through your ${ch.unset[0].toLowerCase()} and ${ch.unset[1].toLowerCase()}. I do not see contracts for either."`,
+    a: [['Admit they run on ad hoc deals today, and show who you will sign and why', 9], ['Say contracts slow a startup down', -8], ['Change the subject to growth', -10]] });
+  if (ch && ch.agents >= 2) out.push({ k: 'ai_agents', w: 6, q: `"AI agents now do the work of ${ch.agents} people you let go. What happens when an agent gets something badly wrong?"`,
+    a: [['Explain which decisions a person still signs off, and how mistakes are caught', 12], ['Say the agents are better than the people were', -6], ['Say it has not happened yet', -9]] });
   return out.sort((a, b) => b.w - a.w);
 }

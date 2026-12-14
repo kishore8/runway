@@ -1,0 +1,97 @@
+// The business chain: every kind of company has its own, partners hide what they are really like, and choices last.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { play } from './sim.ts';
+import * as E from '../lib/engine/core.ts';
+import { CHAINS, chainFor, truth, answer, QUESTIONS, ASK_MAX } from '../lib/engine/chain.ts';
+
+const T0 = 1_900_000_000_000;
+const act = (s: any, a: any) => { const r: any = E.act(s, a, T0 + 1000); return r.state || s; };
+function hq(sector = 'coffee', min = 0) {
+  let st: any = null;
+  for (const seed of [21, 22, 23, 24, 25, 26]) {
+    play(seed, 'diligent', sector, 'Bengaluru', 2026, 'in', undefined, { maxMi: 40, onStep: (s: any) => { if (!st && s.phase === 'hq' && !s.pending && s.mi >= 8 && (s.staff?.sup || 0) + (s.staff?.rep || 0) + (s.staff?.eng || 0) >= min) st = JSON.parse(JSON.stringify(s)); } });
+    if (st) break;
+  }
+  assert.ok(st, 'a company on the campus');
+  return st;
+}
+
+test('every chain is well formed, and no partner is simply the best at everything', () => {
+  for (const [k, L] of Object.entries(CHAINS)) {
+    assert.equal(L.length, 4, `${k} has four stages`);
+    assert.equal(new Set(L.map((s) => s.id)).size, 4, `${k} stage ids are unique`);
+    for (const s of L) {
+      assert.ok(s.id.length <= 10 && /^[a-z]+$/.test(s.id), `${k}/${s.id} id fits an action`);
+      assert.ok(s.t && s.q.endsWith('?') && s.bad.length > 10, `${k}/${s.id} has a question and a failure`);
+      for (const o of s.o) {
+        assert.ok(o[0].length > 3 && o[1].length > 20, `${k}/${s.id}/${o[0]} has a name and a pitch`);
+        assert.ok(Math.abs(o[2]) <= .06 && o[3] >= -.1 && o[3] <= .2 && o[4] >= .5 && o[4] <= .97 && o[5] >= 0 && o[5] <= 24 && o[6] >= 0 && o[6] <= 1.5, `${k}/${s.id}/${o[0]} is in range`);
+      }
+      for (const a of s.o) assert.ok(!s.o.every((b) => a[2] >= b[2] && a[3] >= b[3] && a[4] >= b[4] && a[5] <= b[5] && a[6] <= b[6]), `${k}/${s.id}: "${a[0]}" beats everything, so there is no choice`);
+    }
+  }
+});
+
+test('a payments company and a razor company have different chains, and every kind of business has one', () => {
+  assert.notDeepEqual(CHAINS.upi.map((s) => s.t), CHAINS.razor.map((s) => s.t));
+  assert.ok(CHAINS.upi.some((s) => /bank/i.test(s.t)) && CHAINS.razor.some((s) => /blade/i.test(s.t)));
+  for (const c of ['in', 'us', 'uk', 'sg', 'ae', 'ng']) {
+    E.setCountry(c);
+    for (const s of (E as any).SECTORS as any[]) assert.ok(chainFor(s.id, s.base), `${c}: ${s.id} has a chain`);
+  }
+  E.setCountry('in');
+});
+
+test('asking reveals what a partner is like, a few questions per stage; a poor partner dodges the reliability question', () => {
+  const s0 = hq(), c0: any = E.chainInfo(s0), st = c0.stages[0];
+  assert.equal(c0.stages.length, 4);
+  assert.deepEqual(st.o[0].known, {});
+  let s = s0;
+  for (let q = 0; q < QUESTIONS.length; q++) s = act(s, { type: 'chainAsk', id: st.id, i: 0, k: q });
+  s = act(s, { type: 'chainAsk', id: st.id, i: 1, k: 0 });
+  s = act(s, { type: 'chainAsk', id: st.id, i: 2, k: 0 });
+  const c1: any = E.chainInfo(s), st1 = c1.stages[0];
+  assert.equal(Object.keys(st1.o[0].known).length, 4);
+  assert.equal(st1.left, 0);
+  assert.equal(Object.keys(st1.o[2].known).length, 0, `only ${ASK_MAX} questions per stage`);
+  const good = answer({ ...truth(CHAINS.coffee[0], 0, 1), r: .93 }, 1), bad = answer({ ...truth(CHAINS.coffee[0], 0, 1), r: .5 }, 1);
+  assert.match(good, /customers/);
+  assert.match(bad, /not dwell/);
+});
+
+test('signing a partner costs what it says, moves margin and growth, and an unreliable one lets you down later', () => {
+  const s0 = hq(); s0.cash = 5e8;
+  const c0: any = E.chainInfo(s0), st = c0.stages[0], i = 2;
+  const s1 = act(s0, { type: 'chainSign', id: st.id, i });
+  assert.equal(s1.chain[st.id].o, i);
+  const ctl = act(JSON.parse(JSON.stringify(s0)), { type: 'chainAsk', id: st.id, i: 0, k: 0 }), paid = act(JSON.parse(JSON.stringify(s0)), { type: 'chainSign', id: st.id, i: 0 });
+  assert.ok(st.o[0].cost > 0 && ctl.cash - paid.cash >= st.o[0].cost * .9, `the set-up cost is paid (${ctl.cash - paid.cash} of ${st.o[0].cost})`);
+  const t = truth(CHAINS.coffee[0], i, s1.seed);
+  assert.ok(Math.abs(s1.chx.m - t.m) < .0011 && Math.abs(s1.chx.g - (1 + t.g)) < .011, 'the true terms now apply every month');
+  const c1: any = E.chainInfo(s1);
+  assert.deepEqual(c1.stages[0].o[i].real, { m: Math.round(t.m * 100), g: Math.round(t.g * 100) });
+  // an unreliable partner fails within a couple of years of months
+  let s: any = JSON.parse(JSON.stringify(s1)), failed = false, t1 = T0;
+  for (let k = 0; k < 4000 && !failed && s.phase === 'hq' && s.mi < s1.mi + 40; k++) {
+    t1 += 10_000; s = E.advance(s, t1).state; s.cash = Math.max(s.cash, 3e8);
+    if (s.pending && s.pending.k === 'event' && /let you down/.test(s.pending.e.title)) { failed = true; assert.match(s.pending.e.text, /You signed/); const s2 = E.act(s, { type: 'ev', i: 2 }, t1).state; assert.equal(s2.chain[st.id].out, 1, 'you are free to switch'); break; }
+    if (s.pending) s = E.act(s, s.pending.k === 'event' ? { type: 'ev', i: 0 } : s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, t1).state;
+  }
+  assert.ok(failed || t.r > .8, 'the cheap partner let the company down');
+});
+
+test('AI agents: replace half a team (people leave, costs fall, morale drops) or train everyone (nobody leaves)', () => {
+  const s0 = hq('saas', 0); s0.cash = 5e8; s0.staff = { ...(s0.staff || {}), sup: 4, eng: 4 }; s0.morale = 70;
+  const s1 = act(s0, { type: 'aiTeam', r: 'sup', v: 1 });
+  assert.equal(s1.staff.sup, 2);
+  assert.equal(s1.agents.sup, 2);
+  const ctl = act(JSON.parse(JSON.stringify(s0)), { type: 'chainAsk', id: 'cloud', i: 0, k: 0 });
+  assert.ok(s1.morale < ctl.morale - 4 && s1.cash < ctl.cash, 'severance is paid and the team is shaken');
+  const s2 = act(s1, { type: 'aiTeam', r: 'eng', v: 2 });
+  assert.equal(s2.staff.eng, 4, 'nobody leaves');
+  assert.ok(s2.aiTools.eng);
+  const ai: any = (E.chainInfo(s2) as any).ai;
+  assert.ok(ai.find((x: any) => x.r === 'sup').agents === 2 && ai.find((x: any) => x.r === 'eng').tools);
+  assert.equal(act(s2, { type: 'aiTeam', r: 'law', v: 1 }).agents.law, undefined, 'only teams where agents can do the work');
+});
