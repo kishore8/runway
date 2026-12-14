@@ -47,7 +47,7 @@ export const SG: Pack = {
     neel: { n: 'Merlion Capital', d: 'Rohan\'s fund. Data-driven, tough on burn.' },
     banyan: { n: 'Equator Ventures', d: 'Big-vision investors who love large markets.' },
     monsoon: { n: 'Tailwind Partners', d: 'Backs founders more than ideas.' },
-    bharat: { n: 'Temasek-style Growth Fund', d: 'A growth fund that also manages money from state-linked investors.' },
+    bharat: { n: 'Kranji Growth Partners', d: 'A growth fund that also manages money from state-linked investors.' },
     pacific: { n: 'Pacific Ridge Capital (Tokyo)', d: 'Foreign money: bigger cheques, plus extra paperwork.' },
     harbor: { n: 'Harbor Lane Growth (US)', d: 'A US growth fund. Wants a clear path to an IPO.' },
     saffron: { n: 'Orchid Crossover Fund', d: 'Invests late, right before IPOs.' },
