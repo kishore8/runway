@@ -227,9 +227,9 @@
 .btn.alt:active,.ctab:active,.fn-tab:active,.fn-chip:active,.choices button:active,.dk-o:active{transform:translateY(1px) scale(.99)}
 @media (prefers-reduced-motion:reduce){.btn:active,.btn.alt:active,.ctab:active{transform:none}}
 
-/* top bar: four even stats across the full width, each with its colour as a thin underline */
-#bar .resrow>.chip.res{justify-content:center;text-align:center;border-radius:8px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
-#bar .resrow>.chip.res b,#bar .resrow>.chip.res strong{font-size:15px}
+/* top bar on phones: four even stats across the full width (desktop keeps its compact inline bar) */
+@media (max-width:640px){#bar .resrow>.chip.res{justify-content:center;text-align:center;border-radius:8px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+#bar .resrow>.chip.res b,#bar .resrow>.chip.res strong{font-size:15px}}
 
 /* the next-step hint: a calm card with a yellow edge, not a yellow slab */
 body.stage .coach,.coach{background:rgba(18,23,29,.92)!important;color:var(--ink)!important;border:1px solid var(--line2)!important;border-left:4px solid var(--acc)!important;border-radius:10px!important;box-shadow:0 6px 18px rgba(0,0,0,.35)!important;font-weight:600;text-align:left;padding:10px 12px!important}
@@ -247,7 +247,7 @@ body.stage .coach,.coach{background:rgba(18,23,29,.92)!important;color:var(--ink
 
 /* cards and popups share one corner and one edge */
 .sheet .bitem,.fn .fn-card,.panel{border-radius:12px}
-#bar .resrow>.chip.res .v{border:0!important;background:none!important;padding:0!important;font-size:15px;font-weight:700}
+@media (max-width:640px){#bar .resrow>.chip.res .v{border:0!important;background:none!important;padding:0!important;font-size:15px;font-weight:700}}
 body.stage .coach,.coach{background:#161c23!important}
 #tabbar .bn{background:#d23c2f}
 .rvm.m-blunder{background:#b9342a!important;color:#fff!important}

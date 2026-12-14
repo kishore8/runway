@@ -42,7 +42,9 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       let p: any = null;
       try { p = (E as any).predictAct(trimForClient((E as any).publicState(state)), a, now); /* what the browser holds: histories cut to their tail */ } catch (e: any) { report('guess crashed', `${a.type}: ${e.message}`); }
       const srv = E.act(state, a, now);
-      const serverChanged = sigOf(srv.state) !== sigOf(E.advance(state, now, 'live').state) || (a.type === 'dismiss' && (srv.state.pending?.k !== state.pending?.k));
+      // compare against the game with its clock caught up: a message that closes itself on time is gone either way
+      const caught = E.advance(state, now, 'live').state;
+      const serverChanged = sigOf(srv.state) !== sigOf(caught) || (a.type === 'dismiss' && (srv.state.pending?.k !== caught.pending?.k));
       if (p && !p.error && !p.changed && serverChanged && a.type !== 'collectAll' && a.type !== 'collect') report('click dropped', `${a.type} on ${state.phase} ${state.pending ? 'with ' + state.pending.k : ''}: the browser would not send it, but the server would change the game`);
       if (p && !p.error && p.changed) {
         const g = p.state, v = srv.state;

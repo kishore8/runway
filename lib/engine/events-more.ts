@@ -150,6 +150,15 @@ export const H_EXTRA: HqEvent[] = [
       { l: 'Say no to everything for a quarter', fx: { morale: 6, hype: -4 }, flag: { famous: 'quiet' }, t: 'Your team gets their founder back.' },
       { l: 'Ride the wave', fx: { hype: 6, morale: -4, usersPct: 3 }, flag: { famous: 'loud' }, t: 'Great for the brand. Your team sees less of you.' }] },
 
+  { title: 'Customers complain nobody answers', when: (S) => ((S.staff || {}).sup || 0) < 2 && (S.users || 0) > 2000,
+    text: 'Your support inbox has 900 unanswered tickets. Customers are posting screenshots of their waiting time.', c: [
+      { l: 'Hire two support people this week', fx: { salPct: 2, usersPct: 2, hype: 2 }, t: 'The queue is gone in a fortnight.' },
+      { l: 'Put engineers on the tickets for a month', fx: { morale: -6, usersPct: 1 }, t: 'Customers are happier. Your engineers are not, and nothing ships.' }] },
+  { title: 'A refund request goes viral', when: (S) => (S.users || 0) > 5000,
+    text: 'A customer posted a thread about chasing a refund for six weeks. It has two lakh likes.', c: [
+      { l: 'Refund them publicly and fix the process', fx: { cashPct: -1, hype: 4 }, t: 'People notice when a company owns a mistake.' },
+      { l: 'Handle it privately', odds: 0.5, win: { t: 'It fades by the weekend.' }, lose: { fx: { hype: -8, usersPct: -2 }, t: 'More people post their own refund stories.' } }] },
+
   // ---------------- what your sector runs into ----------------
   { title: 'A battery fire video goes viral', sec: 'ev', text: 'A video of one of your scooters catching fire has ten million views. The cause is unclear.', c: [
       { l: 'Recall the batch and invite an outside test', fx: { cashPct: -7, hype: 4 }, t: 'The test finds a bad cell supplier. People trust your openness.' },

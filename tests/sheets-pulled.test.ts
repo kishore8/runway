@@ -16,8 +16,10 @@ test('a term sheet goes when its investor pulls out, even after a save', () => {
   const id = found.fr.sheets[0].id;
   const inv = found.fr.inv.find((x: any) => x.id === id); inv.st = 'pass'; inv.why = 'Pulled out during due diligence';
   E.bindView(found);
-  const r: any = E.act(found, { type: 'sign', k: 0 } as any, (found.clock || 0) + 1);
-  const s = r.state || found;
+  // the next tick of the game clock clears it; signing it is refused either way
+  const t0 = 1_900_000_000_000, ticked: any = E.advance(found, t0).state;
+  const r: any = E.act(ticked, { type: 'sign', k: 0 } as any, t0 + 1000);
+  const s = r.state || ticked;
   assert.ok(!(s.fr?.sheets || []).some((x: any) => x.id === id), 'the pulled-out investor\'s sheet is gone');
   assert.ok(!(s.fr?.dd && s.fr.dd.sheet.id === id), 'and was not signed');
 });

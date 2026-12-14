@@ -170,7 +170,7 @@ export const CRISES = [
     {l:'Keep going, the numbers look fine in the deck',fx:{cashPct:-6,hype:-3},t:'You keep paying for vanity numbers. The investors will notice.'}],
    to:{fx:{cashPct:-5,hype:-3},t:'The next invoice was paid without review.'}},
 
-  {title:'An anonymous review claims toxic work culture',tl:35,text:'An anonymous review on a jobs site says "founders shout and nobody gets leave". It is partly exaggerated, partly true, and your team knows who wrote it.',
+  {title:'An anonymous review claims toxic work culture',tl:35,/* only where it could be true: a tired team, a founder who snapped and let it pass, or a cold layoff */when:(S: any)=>(S.morale||100)<50||(S.flags&&(S.flags.snapped==='ignored'||S.flags.winter==='cold'||S.flags.leaveEnd==='none')),text:'An anonymous review on a jobs site says "founders shout and nobody gets leave". It is partly exaggerated, partly true, and your team knows who wrote it.',
    c:[{l:'Reply publicly and change one thing visibly',fx:{morale:5,hype:2},t:'Acknowledging the truth builds trust. People notice the changes.'},
     {l:'Find out who wrote it',fx:{morale:-12,hype:-4},t:'Even a rumour of a witch-hunt is worse than the review.'},
     {l:'Ignore it',fx:{morale:-3},t:'The review stays at the top of your company page for months.'}],

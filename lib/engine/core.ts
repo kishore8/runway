@@ -1614,7 +1614,7 @@ function closeRound(){S.lastRoundAt=S.mi||0;if(S.firstRaiseAt==null)S.firstRaise
  if(S.val>=UNICORN&&!S.uni){S.uni=1;log(`${S.co} is a unicorn!`,'good')}
  stat('round');news('round',`${S.co} (${sec().name}, ${S.city}) raised ${money(amt)} in a ${g.n}${down?' (down round)':''}`);if(S.val>=UNICORN&&S.uni===1){S.uni=2;news('unicorn',`${S.co} from ${S.city} is now a unicorn`)}
  M={k:'goal',g,raise:amt,v:S.val,inv:n,down,govt:!!sh.govt};snd('win');confetti(0,0,160)}
-function tickRaise(){const f=S.fr;if(!f||M)return;
+function tickRaise(){const f=S.fr;if(!f)return;frClean();if(M)return;/* the game clock, which browser and server both run, clears sheets of investors who left */
  if(f.dd){if(S.clock>=f.dd.at)closeRound();return}
  for(const x of f.inv){if(M)return;
   if(x.st==='partner'){M=partnerPitch(x);return}
@@ -1715,7 +1715,7 @@ const CHAL=[
   {l:`Retention bonus: 40% more for six months (${money(raise)})`,fx:{cash:-raise,morale:6},t:'She stays. The team noticed you fought for her.'},
   {l:'Offer more stock options instead',fx:{own:-.5,morale:3},t:'She stays for the long-term upside. You give up a little ownership.'},
   {l:'Wish her well',fx:{morale:-8,hype:-2},t:'She leaves. Two features slip by a month while the team catches up.'}]}}},
- {when:()=>due('taxq')&&S.mi>=14,make:()=>{mark('taxq');const d=r0(arr()*.03),t=r0(d*.25*1.18);return{title:'The tax office questions your expense claims',text:`They want proof for ${money(d)} of expenses you deducted last year. If they disallow it, you owe ${money(t)} in tax plus interest.`,c:[
+ {when:()=>due('taxq')&&S.mi>=14&&(arr()>=2e7||((S.style||{}).risk||0)>((S.style||{}).safe||0)),/* the tax office looks at bigger companies, and at founders who cut corners */make:()=>{mark('taxq');const d=r0(arr()*.03),t=r0(d*.25*1.18);return{title:'The tax office questions your expense claims',text:`They want proof for ${money(d)} of expenses you deducted last year. If they disallow it, you owe ${money(t)} in tax plus interest.`,c:[
   {l:`Hire an accountant to respond (${money(r0(d*.02))})`,odds:.85,win:{fx:{cash:-r0(d*.02)},t:'Your records hold up. The query is closed.'},lose:{fx:{cash:-r0(d*.02)-t},t:'Some receipts were missing. You pay the tax and interest.'}},
   {l:'Reply yourself',odds:.5,win:{fx:{morale:-2},t:'A few late nights, and it is closed.'},lose:{fx:{cash:-r0(t*1.5),morale:-4},t:'You missed a deadline. Tax, interest and a penalty.'}},
   {l:`Just pay it (${money(t)})`,fx:{cash:-t},t:'Closed quickly. You wonder if you overpaid.'}]}}},
@@ -2364,7 +2364,7 @@ const PROBLEMS=[
   c:[{l:'Ask him nicely to hand everything over, and pay him for a day',odds:.8,win:{fx:{cashPct:-1},t:'He spends a day transferring it all. You move everything to company accounts.'},lose:{fx:{cashPct:-4,morale:-6},t:'He ignores you. Recovery takes three weeks and a lawyer.'}},
    {l:'Recover every account through the providers yourself',fx:{morale:-6,hype:-2},t:'Two weeks of support tickets and ID checks. Lesson learned.'}],
   learn:'A "bus factor" of one is common in young startups. Founders keep every account in company-owned email, use a shared password manager, turn on two-factor login, and write down how the servers, domain and payments are set up.'},
- {id:'p_misclass',when:()=>S.mi>=9,title:()=>'Your "freelancers" are really employees',
+ {id:'p_misclass',when:()=>S.mi>=9&&heads()>=6,/* only once there are enough people for the question to come up */title:()=>'Your "freelancers" are really employees',
   lines:[['meera','You have six people working full-time for you, on your laptops, on your hours, and they are all on freelance contracts. Regulators call that an employee.']],
   text:'A former contractor has filed a complaint asking for benefits.',
   c:[{l:'Convert them to proper employees',fx:{cashPct:-5,morale:10},t:'Payroll costs rise. People feel like they belong.'},
@@ -3020,7 +3020,7 @@ export {COUNTRY_LIST,PACKS};
 function bind(state: any){applyPack(state.country||'in');S=state;M=S.pending||null;EV=[];QUIET=false;TRSC=TRME=TRALT=null;migrate();ensureCast()}
 /** a term sheet only stays while its investor is still in: anyone who passed or pulled out takes theirs with them */
 function frClean(){const f=S&&S.fr;if(!f||!f.sheets||!f.inv)return;const out=new Set(f.inv.filter((y: any)=>y.st==='pass').map((y: any)=>y.id));if(out.size)f.sheets=f.sheets.filter((s: any)=>!out.has(s.id))}
-function finish(now: any){if(S&&S.phase==="hq")placeFix();if(S&&S.fr)frClean();if(!M)nextScene();/* every result gets its own number, so the screen can tell one it has shown from a new one */if(M&&M.k==='evout'&&!M.id)M.id=(S.evN=(S.evN||0)+1);if(S&&S.phase&&S.phase!=='intro')ledCheck();ensureCast();if(S){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
+function finish(now: any){if(S&&S.phase==="hq")placeFix();if(!M)nextScene();/* every result gets its own number, so the screen can tell one it has shown from a new one */if(M&&M.k==='evout'&&!M.id)M.id=(S.evN=(S.evN||0)+1);if(S&&S.phase&&S.phase!=='intro')ledCheck();ensureCast();if(S){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
 const clone=(o: any)=>JSON.parse(JSON.stringify(o));
 
 export type GameState=any;
