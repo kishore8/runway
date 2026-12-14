@@ -127,7 +127,7 @@ export function storyHeart(G: any) {
         text: story, lines: [['supl', 'It came addressed to "the people who made this". I didn\'t know where else to send it.']] }; },
       c: [{ l: 'Read it aloud at the all-hands', fx: { morale: 10 }, flag: { letter: 'read' }, t: 'Nobody says anything for a while. Then the support team asks if they can pin it up.' },
         { l: 'Write back, personally', fx: { morale: 5, hype: 2 }, flag: { letter: 'reply' }, t: 'You write three drafts. The one you send is very short.' }] },
-    { id: 'h_leaver', arc: ['The people', 4, 4], when: () => hq() && G.heads() >= 10 && mi() >= 22 && !fl('leaver'),
+    { id: 'h_leaver', arc: ['The people', 4, 4], when: () => hq() && G.heads() >= 10 && mi() >= 22 && !fl('leaver') && fl('snapped') !== 'ignored', /* if you let it pass, they already left */
       build: () => ({ title: 'Your first hire is leaving to start a company',
         text: `${G.cname('intern')} joined when the whole company fit around one table. Now they want to build something of their own.`,
         lines: [['intern', 'You showed me it was possible. That\'s the problem.']] }),

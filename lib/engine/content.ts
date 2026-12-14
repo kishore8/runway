@@ -7,6 +7,7 @@
 import { registerContent, registerEvents } from './core.ts';
 import { H_MORE } from './events.ts';
 import { CRISES } from './crises.ts';
+import { H_EXTRA } from './events-more.ts';
 import { storyArcs, storyEpilogue } from './stories.ts';
 import { storyHeart, heartEpilogue } from './heart.ts';
 
@@ -16,6 +17,6 @@ registerContent((G: any) => ({
 }));
 
 // the browser never draws an HQ event: it gets the one that happened inside the game state
-registerEvents([...H_MORE, ...CRISES]);
+registerEvents([...H_MORE, ...CRISES, ...H_EXTRA]);
 
 export {};

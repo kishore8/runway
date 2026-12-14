@@ -732,3 +732,13 @@ body.stage .hud .pill.hud-tog{min-height:36px;min-width:44px;justify-content:cen
 .fn .fn-mk .fn-bar i{display:block;height:100%;background:var(--up)}
 .fn .fn-mk .fn-bar.warn i{background:var(--acc,#f5c542)}.fn .fn-mk .fn-bar.bad i{background:var(--dn)}
 .fn .fn-mk p{margin:0 0 6px;font-size:var(--t1);color:var(--ink2)}
+/* the profit and loss statement fits a narrow phone: labels wrap, numbers stay on one line and get a little smaller */
+@media (max-width:420px){
+ .fn .fn-stmt{font-size:13px;table-layout:auto}
+ .fn .fn-stmt td,.fn .fn-stmt thead th{white-space:nowrap;padding-left:10px}
+ .fn .fn-stmt tbody th{padding-right:6px;word-break:normal;overflow-wrap:normal;min-width:84px}
+ .fn .fn-stmt tbody th small{font-size:11px}
+ .fn .fn-stmt thead th{font-size:10px;letter-spacing:.03em}
+}
+@media (max-width:340px){.fn .fn-card{padding-left:12px;padding-right:12px}.fn .fn-stmt tbody th{min-width:0}.fn .fn-stmt{font-size:12px}.fn .fn-stmt td,.fn .fn-stmt thead th{padding-left:6px}.fn .fn-stmt tr.sub th,.fn .fn-stmt tr.tot th{padding-left:6px}}
+@media (max-width:340px){.fn .fn-table:not(.fn-stack) table{font-size:12px}.fn .fn-table:not(.fn-stack) th,.fn .fn-table:not(.fn-stack) td{padding-left:6px;padding-right:0}}
