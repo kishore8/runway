@@ -310,3 +310,30 @@ body.stage .coach,.coach{background:#161c23!important}
 #sheet .arc-res{text-align:center}#sheet .arc-big{font-size:44px;font-weight:800;margin:6px 0}#sheet .arc-big small{font-size:16px;color:var(--ink2);font-weight:400}
 #sheet .arc-res ul{text-align:left;color:var(--ink2)}#sheet .arc-res .ok{color:var(--up)}
 @media (prefers-reduced-motion:reduce){.arc-root.shake,.arc-cb.pop,.arc-cell.on,.arc-card.in,.arc-deal.in{animation:none}}
+/* ===== Motion pass (Dec 2026): rolling numbers, springy taps, spring sheets. One spring curve everywhere. ===== */
+:root{--spring:cubic-bezier(.34,1.56,.64,1);--spring-soft:cubic-bezier(.22,1.25,.36,1)}
+#bar .v[data-k]{font-variant-numeric:tabular-nums}
+.od{display:inline-block;height:1.2em;line-height:1.2em;overflow:hidden;vertical-align:top}
+.od b{display:flex;flex-direction:column;font-weight:inherit;animation:odUp .6s var(--spring-soft) both;animation-delay:var(--d,0ms)}
+.od b i{display:block;height:1.2em;min-width:.55em;font-style:normal}
+.od.dn b{animation-name:odDn}
+@keyframes odUp{from{transform:translateY(0)}to{transform:translateY(-1.2em)}}
+@keyframes odDn{from{transform:translateY(-1.2em)}to{transform:translateY(0)}}
+/* taps: press in fast, spring back slower */
+.btn,.ww-opt,.arc-tile,.choices button,.dk-o,.citem,.ctab,.fn-tab,.fn-chip,#tabbar button,.arc-lane,.arc-yn button,.chip[role=button]{transition:transform .5s var(--spring),background-color .15s,border-color .15s,box-shadow .15s}
+.btn:active:not([disabled]),.btn.alt:active:not([disabled]),.ww-opt:active,.arc-tile:active,.choices button:active,.dk-o:active,.citem:active,.ctab:active,.fn-tab:active,.fn-chip:active,#tabbar button:active,.arc-lane:active,.arc-yn button:active,.chip[role=button]:active{transform:scale(.95);transition-duration:.08s}
+#sheet .arc-tile:active .arc-ic{transform:scale(1.2) rotate(-6deg)}#sheet .arc-tile .arc-ic{transition:transform .5s var(--spring)}
+/* sheets rise with a small overshoot instead of a flat slide */
+.modal.on .sheet{animation:sheetSpring .5s var(--spring-soft) both}
+@keyframes sheetSpring{from{transform:translateY(56px);opacity:.3}60%{opacity:1}to{transform:none;opacity:1}}
+@media (min-width:641px){.modal.on .sheet{animation-name:sheetPop}@keyframes sheetPop{from{transform:translateY(18px) scale(.97);opacity:0}to{transform:none;opacity:1}}}
+/* new cards in the waiting screen and game results land softly */
+#sheet .ww-done{animation:wwPop .5s var(--spring) both}
+#sheet .ww-bub:not(.me):last-child{animation:wwIn .4s var(--spring-soft) both}
+#sheet .ww-bub.me{animation:wwIn .35s var(--spring-soft) both}
+@keyframes wwPop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
+@keyframes wwIn{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+#sheet .arc-big.land{animation:wwPop .45s var(--spring)}
+@media (prefers-reduced-motion:reduce){.od b,.modal.on .sheet,#sheet .ww-done,#sheet .ww-bub,#sheet .arc-big.land{animation:none!important}
+ .btn,.ww-opt,.arc-tile,.choices button,.dk-o,.citem,.ctab,.fn-tab,.fn-chip,#tabbar button,.arc-lane,.arc-yn button,.chip[role=button]{transition:background-color .15s,border-color .15s}
+ .btn:active:not([disabled]),.btn.alt:active:not([disabled]),.ww-opt:active,.arc-tile:active,.choices button:active,.dk-o:active,.citem:active,.ctab:active,.fn-tab:active,.fn-chip:active,#tabbar button:active,.arc-lane:active,.arc-yn button:active,.chip[role=button]:active{transform:none}}
