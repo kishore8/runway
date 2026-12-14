@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { play } from './sim.ts';
 test('board meeting never says revenue "moved only -10%"', () => {
   const texts: string[] = [];
-  play(348, 'diligent', 'skincare', 'one-north', 2026, 'sg', undefined, { origin: 'returnee', onStep: (s: any) => {
+  // a few games, so the check does not hang on whether one game happens to miss a growth promise
+  for (const seed of [348, 349, 350, 351]) for (const style of ['diligent', 'lazy']) play(seed, style as any, 'skincare', 'one-north', 2026, 'sg', undefined, { origin: 'returnee', onStep: (s: any) => {
     const p = s.pending; if (p?.k === 'event' && /board meeting/i.test(p.e?.title || '')) texts.push(String(p.e.text));
   } } as any);
   assert.ok(texts.length > 5, 'board meetings happened');
