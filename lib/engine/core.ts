@@ -1284,14 +1284,18 @@ const evNeed=(e: any,X: any)=>{if(!e.need)return true;try{return !!e.need(X)}cat
 const evDyn=(e: any,X: any)=>{if(!e.dyn)return e;try{return e.dyn(X,e)||e}catch(x){return e}};
 function stalled(){const h=S.hist||[];if(h.length<14)return false;const a=h[h.length-13],b=h[h.length-1];return a>0&&b/a<1.12}
 function plateauEvent(){if(!S.clim||S.listed||S.phase!=='hq'||(S.goal||0)<2||!stalled())return null;const mi=S.mi||0;if(mi-(S.platAt??-99)<18)return null;
- const forced=(S.platN||0)>=1&&mi-(S.firstRaiseAt??0)>=120;S.platAt=mi;S.platN=(S.platN||0)+1;
+ /* a VC fund has to return its money: eight years after the first raise a stalled company must pick a way forward,
+    and the second time it comes round (the fund's extension is over) only a sale or a hand-over is left, so a profitable
+    company that stalls below the IPO bar ends instead of looping through "open a new market" for ever */
+ const forced=(S.platN||0)>=1&&mi-(S.firstRaiseAt??0)>=96,final=forced&&(S.fundN||0)>=1;if(forced)S.fundN=(S.fundN||0)+1;S.platAt=mi;S.platN=(S.platN||0)+1;
  const a=Math.max(arr(),mrr()*12),prof=(S.fin&&S.fin.months||[]).slice(-6).filter((x: any)=>opNet(x)>0).length>=4,pe=Math.round(a*(prof?1.75:.6)*(clim().fm||1)/1e5)*1e5,peMe=payout(pe),why=`Revenue has grown less than 12% in a year${prof?' while the company makes a profit':''}.`;
- const c: any[]=[{l:'Open a new market (about a fifth of your cash)',fx:{cashPct:-20,usersPct:25,hype:8,morale:4},t:'A new city, a new team, new customers. Growth comes back, for now.'},
-  {l:'Bet on a second product',odds:.45,win:{fx:{cashPct:-15,usersPct:35,hype:12,morale:6},t:'It works. Customers buy both, and the growth chart bends upward again.'},lose:{fx:{cashPct:-25,morale:-10,hype:-6},t:'Nobody wanted it. A year of work and a lot of cash, written off.'}},
+ const grow: any[]=[{l:'Open a new market (about a fifth of your cash)',fx:{cashPct:-20,usersPct:25,hype:8,morale:4},t:'A new city, a new team, new customers. Growth comes back, for now.'},
+  {l:'Bet on a second product',odds:.45,win:{fx:{cashPct:-15,usersPct:35,hype:12,morale:6},t:'It works. Customers buy both, and the growth chart bends upward again.'},lose:{fx:{cashPct:-25,morale:-10,hype:-6},t:'Nobody wanted it. A year of work and a lot of cash, written off.'}}];
+ const c: any[]=[...(final?[]:grow),
   {l:`Sell to a private equity firm for ${money(pe)} (${peMe>0?`you get ${money(peMe)}`:'investors are paid first: you get nothing'})`,pe,t:''},
   {l:'Run it for profit and hand over to a CEO',retire:1,t:''}];
  if(!forced)c.push({l:'Not yet. Keep going as we are',fx:{morale:-3,hype:-4},t:'The board minutes say "noted". Nobody looks happy.'});
- return{title:forced?'Your investors want their money back':'The board wants a plan',text:forced?`It has been ten years since investors put money in, and their fund has to return it. ${why} Pick a way forward: grow again, sell, or hand over.`:`${why} Your investors ask the question every stalled company hears: how does this get bigger, or how do we get out?`,why:`Why now: ${why.charAt(0).toLowerCase()+why.slice(1,-1)}.`,c}}
+ return{title:final?'Your investors\' fund is closing':forced?'Your investors want their money back':'The board wants a plan',text:final?`The fund that backed you has used its extension and must return its money this year. ${why} The board will not fund another growth push: sell the company or hand it to a CEO.`:forced?`It has been eight years since investors put money in, and their fund has to return it soon. ${why} Pick a way forward: grow again, sell, or hand over.`:`${why} Your investors ask the question every stalled company hears: how does this get bigger, or how do we get out?`,why:`Why now: ${why.charAt(0).toLowerCase()+why.slice(1,-1)}.`,c}}
 function evWeight0(e: any,F=B2.featuresOf(brainRaw())){return B2.baseWeight(evKind(e),F)}
 function wPick(list: any){if(!S.clim||list.length<2)return list[rnd(list.length)];const F=B2.featuresOf(brainRaw()),w=list.map((e: any)=>Math.max(.1,evWeight(e,F))),t=w.reduce((a: any,b: any)=>a+b,0);let x=rng()*t;for(let i=0;i<list.length;i++){x-=w[i];if(x<=0)return list[i]}return list[list.length-1]}
 /* every ordinary event that could happen to this company this month */
