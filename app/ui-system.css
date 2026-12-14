@@ -380,3 +380,29 @@ body.stage .coach,.coach{background:#161c23!important}
 .lpx-res{margin-top:16px;animation:wwIn .45s var(--spring-soft) both}.lpx-res p{margin:0 0 14px;font-size:var(--t3);line-height:1.55;color:var(--ink2)}
 @media (max-width:560px){.lpx-opts{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.lpx-flap,.lpx-live,.lpx-res{animation:none}.lpx-stop,.lpx-coin,.lpx-ic,.lpx-plane,.lpx-opt{transition:none}.lpx-plane{display:none}}
+/* Result notice (Dec 2026): a solid card at the bottom, above the tab bar, instead of a see-through box over the title */
+.note{left:12px!important;right:12px;top:auto!important;bottom:calc(76px + env(safe-area-inset-bottom));max-width:none!important;width:auto;transform:translateY(24px)!important;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;
+ background:#232c36!important;border:1px solid var(--line2)!important;border-left:4px solid var(--acc)!important;border-radius:14px!important;padding:12px 14px 14px!important;box-shadow:0 18px 40px rgba(0,0,0,.6)!important;overflow:hidden;font-family:var(--fb);
+ transition:opacity .2s,transform .5s var(--spring-soft)!important;z-index:60!important}
+.note.on{transform:none!important}
+.note.good{border-left-color:var(--up)!important}.note.bad{border-left-color:var(--dn)!important}
+.note .nt-ic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:rgba(255,198,41,.16);color:var(--acc)}
+.note.good .nt-ic{background:rgba(47,191,113,.16);color:var(--up)}.note.bad .nt-ic{background:rgba(255,93,79,.16);color:var(--dn)}
+.note .nt-b{min-width:0;display:grid;gap:2px}.note .nt-b b{font-size:15px;line-height:1.3;color:var(--ink);margin:0}
+.note .nt-t{font-size:13.5px;line-height:1.4;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.note .nt-go{font-size:13px;font-weight:600;color:var(--acc);border:1px solid var(--line2);border-radius:999px;padding:6px 10px;white-space:nowrap}
+.note .nt-bar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--line2);transform-origin:0 50%}
+.note.on .nt-bar{animation:ntBar 6.5s linear forwards}
+@keyframes ntBar{to{transform:scaleX(0)}}
+body:not(.has-tabs) .note{bottom:calc(16px + env(safe-area-inset-bottom))}
+@media (min-width:641px){.note{left:auto!important;right:20px;top:72px!important;bottom:auto;width:400px;transform:translateX(24px)!important}}
+@media (prefers-reduced-motion:reduce){.note{transition:opacity .2s!important}.note.on .nt-bar{animation:none}}
+@media (min-width:641px){.note{bottom:auto!important}}
+/* short messages use the same solid card, and on phones sit at the bottom too (above a result notice if one is showing) */
+.toast{background:#232c36!important;border:1px solid var(--line2)!important;border-left:4px solid var(--acc)!important;border-radius:12px!important;padding:10px 14px!important;text-align:left!important;font:500 14px/1.4 var(--fb)!important;color:var(--ink)!important;box-shadow:0 18px 40px rgba(0,0,0,.6)!important;z-index:61}
+@media (max-width:640px){
+ .toast,body.has-tabs .toast,body.has-tabs.sheet-open .toast{top:auto!important;bottom:calc(76px + env(safe-area-inset-bottom))!important;left:12px!important;right:12px;transform:none!important;max-width:none!important}
+ body:not(.has-tabs) .toast{bottom:calc(16px + env(safe-area-inset-bottom))!important}
+ body .note.on~.toast,body.has-tabs.sheet-open .note.on~.toast{bottom:calc(176px + env(safe-area-inset-bottom))!important}
+ .toast.on{animation:wwIn .35s var(--spring-soft) both!important}
+}

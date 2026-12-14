@@ -38,7 +38,7 @@ export const TWISTS: Record<string, any> = {
     line: () => [['friend', 'You actually won that weekend pitch competition. Small prize, big trophy, and an incubator wants to talk.']],
   },
   sibling: {
-    n: 'Family counting on you', start: { morale: -2 }, not: ['heir'],
+    n: 'Family counting on you', start: { morale: -2 }, not: ['heir'], off: true,
     line: () => [['amma', 'Your sister starts college this year. We will manage the fees. Do not worry about it.']],
   },
   officespace: {
@@ -55,7 +55,7 @@ export const TWIST_KEYS = Object.keys(TWISTS);
 /* Two different twists for a run, chosen by its seed and fitting the background. */
 export function pickTwists(seed: any, origin: any, country = 'in') {
   // a returnee abroad has just arrived and knows no one, so there is no family room to borrow
-  const ok = TWIST_KEYS.filter((k) => !(TWISTS[k].not || []).includes(origin)
+  const ok = TWIST_KEYS.filter((k) => !TWISTS[k].off && !(TWISTS[k].not || []).includes(origin)
     && !(k === 'officespace' && origin === 'returnee' && country !== 'in'));
   let h = (seed >>> 0) || 1;
   const r = () => ((h = (Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 4294967296);
@@ -137,7 +137,7 @@ export function twistArcs(G: any) {
         { l: 'Negotiate the equity down', odds: 0.5, win: { fx: { own: -3, hype: 6 }, t: 'They meet you halfway.' }, lose: { fx: { hype: -2 }, t: 'They give your place to another team.' } },
         { l: 'Keep the trophy and walk away', fx: { morale: 2 }, t: 'You keep all of your company.' }] },
 
-    { id: 'tw_sibling1', arc: ['Family', 1, 1], when: () => has('sibling') && mi() >= 7 && mi() <= 15,
+    { id: 'tw_sibling1', arc: ['Family', 1, 1], when: () => false, /* family scenes are off */
       title: 'The college fees are due',
       lines: [['amma', 'The fees are due next week. We are a little short. Only if you can.']],
       c: [

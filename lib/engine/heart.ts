@@ -71,7 +71,7 @@ export function storyHeart(G: any) {
     { id: 'h_lost', arc: ['The worst month', 1, 3], when: () => live() && mi() >= 6 && S().cash > 0 && G.runwayM() < 2 && !fl('lowPoint'),
       build: () => ({ title: 'You have money for one more payroll',
         text: `${G.money(S().cash)} in the bank. ${G.money(G.netBurn())} going out every month. You open the spreadsheet again in case it changed. It didn't.`,
-        lines: [['amma', 'You haven\'t eaten. I can hear it in your voice.'], ['you', 'I\'m fine.'], ['amma', 'You said that when you were nine and had broken your arm.']] }),
+        lines: [['you', 'One more payroll. Then what?']] }),
       c: [{ l: 'Tell the whole team the truth tomorrow', fx: { morale: -6, hype: -2 }, flag: { lowPoint: 'truth' }, t: 'Silence. Then one engineer asks how she can help. Then everyone does.' },
         { l: 'Put your own savings into the company', fx: { fund: 400000, morale: -2 }, flag: { lowPoint: 'savings' }, t: 'Your savings buy the company a few more weeks. Nobody at work knows. Your partner does.' },
         { l: 'Keep it to yourself and fix it alone', fx: { morale: -4 }, flag: { lowPoint: 'alone' }, t: 'You stop sleeping. The team can tell something is wrong, and guesses something worse.' }] },
@@ -90,7 +90,7 @@ export function storyHeart(G: any) {
         if (f.winter === 'kind') return { title: 'The people you let go come back for you', text: 'When you had to lay people off, you called each one personally and paid them well. They remember.', lines: [['hr', 'Four of them work at big companies now. They have each brought a customer to us this week.']], c: [{ l: 'Thank them, publicly', fx: { usersPct: 8, morale: 8 }, flag: { helped: 'alumni' }, t: 'Kindness on your worst day came back on your worst month.' }] };
         if (f.firstCust === 'called' || f.firstCust === 'note') return { title: `${G.cname('customer')} has an idea`, text: 'Your very first customer heard you are struggling.', lines: [['customer', 'I run purchasing at my company now. Send me a proposal tonight.']], c: [{ l: 'Send it before midnight', fx: { sale: Math.max(40, Math.round(G.units() * 0.5)), morale: 6 }, flag: { helped: 'firstCust' }, t: 'They sign in the morning. The first customer saves the company.' }] };
         if (f.lowPoint === 'truth') return { title: 'The team has a plan', text: 'Since you told them the truth, the team has been working on something without telling you.', lines: [['priya', 'We called every customer who left this year. Thirty are coming back if we fix two things. We already fixed one.']], c: [{ l: 'Fix the second one together, tonight', fx: { usersPct: 10, morale: 10 }, flag: { helped: 'team' }, t: 'Pizza boxes at 2 a.m. and the best release you have ever shipped.' }] };
-        return { title: `${G.cname('amma')} sends something`, text: 'A parcel arrives at the office. Food from home, a note, and an envelope.', lines: [['amma', 'Not a loan. Not an investment. Just from us. Eat something.']], c: [{ l: 'Accept it and call home', fx: { fund: 200000, morale: 10 }, flag: { helped: 'family' }, t: 'You call home and talk for an hour, and none of it is about the company.' }, { l: 'Send the money back, keep the food', fx: { morale: 12 }, flag: { helped: 'food' }, t: 'You eat at your desk. It tastes like being nine years old.' }] };
+        return { title: `${G.cname('vikram')} calls`, text: 'Someone you worked with years ago heard you are struggling. Their company needs a small job done, and they would rather pay you than an agency.', lines: [['vikram', 'It is not charity. I need it done properly and I know you will. Send me an invoice.']], c: [{ l: 'Take the job and deliver it yourself', fx: { fund: 200000, morale: 6 }, flag: { helped: 'family' }, t: 'Two late nights. The invoice is paid in a week, and it covers what you needed.' }, { l: 'Thank them, and ask for an introduction to a customer instead', fx: { usersPct: 4, morale: 8 }, flag: { helped: 'food' }, t: 'They introduce you to two buyers. One signs within the month.' }] };
       },
       title: 'Help arrives', text: '', c: [{ l: 'OK', fx: {}, t: '' }] },
 
@@ -110,7 +110,7 @@ export function storyHeart(G: any) {
         { l: 'Throw a party for families, not just staff', fx: { cashPct: -1, morale: 10 }, flag: { anniv3: 'families' }, t: 'Children run between the desks. Parents finally see where the late nights went.' }] },
 
     /* ---------- the people behind the numbers ---------- */
-    { id: 'h_intern', arc: ['The people', 1, 4], when: () => hq() && G.heads() >= 6 && mi() >= 10 && !fl('internMum'),
+    { id: 'h_intern', arc: ['The people', 1, 4], when: () => false, /* family scenes are off */
       build: () => ({ title: 'A visitor asks for the founder',
         lines: [['intern', 'Ma, please. Not here.']], text: 'An older woman in her best clothes is waiting at reception with a box of sweets. She is the mother of your youngest employee. "He is the first in our family to work in an office like this," she says. "I wanted to see it."' }),
       c: [{ l: 'Give her the full tour yourself', fx: { morale: 8 }, flag: { internMum: 'tour' }, t: 'She asks better questions than most investors. He pretends to be embarrassed and is not.' },
@@ -134,7 +134,7 @@ export function storyHeart(G: any) {
       c: [{ l: 'Write them a small cheque as their first investor', fx: { cashPct: -1, morale: 8 }, flag: { leaver: 'invest' }, t: 'They frame the cheque. Years later, it is worth more than you put in.' },
         { l: 'Make a counter-offer to keep them', odds: .4, win: { fx: { morale: 3 }, flag: { leaver: 'stayed' }, t: 'They stay, for now. You both know the question will come back.' }, lose: { fx: { morale: -4 }, flag: { leaver: 'left' }, t: 'They thank you and leave anyway, a little hurt you tried.' } },
         { l: 'Give a farewell speech and mean it', fx: { morale: 6 }, flag: { leaver: 'blessing' }, t: 'You tell the story of their first week. The whole office laughs, then goes quiet.' }] },
-    { id: 'h_home', arc: ['Family', 1, 1], when: () => hq() && goal() >= 1 && !fl('parentsVisit'),
+    { id: 'h_home', arc: ['Family', 1, 1], when: () => false, /* family scenes are off: players found them a distraction from the company */
       build: () => ({ title: `${G.cname('amma')} and ${G.cname('dad')} visit the office`,
         text: `They have never seen it. They arrive an hour early. ${G.cname('dad')} reads the company name on the wall out loud, slowly, twice.`,
         lines: [['dad', 'When you lost that job, I didn\'t sleep for a week.'], ['amma', 'He still doesn\'t. Now it\'s from pride.']] }),
@@ -173,6 +173,5 @@ export function heartEpilogue(f: any) {
   if (f.helped === 'team') L.push('The night the team saved the company is the story new hires hear first.');
   if (f.snapped === 'ignored') L.push('You still think about the meeting where you snapped, and the person who left after.');
   if (f.anniv3 === 'shares') L.push('The people who joined in year one own part of what they built.');
-  if (f.parentsVisit) L.push('Your father still reads the company name out loud whenever he passes the building.');
   return L;
 }

@@ -19,7 +19,7 @@ test('players with the same choices still get different stories', () => {
   const seen = new Set<string>();
   for (let seed = 1; seed <= 30; seed++) seen.add(start(seed).twists.join('+'));
   assert.ok(seen.size >= 12, `only ${seen.size} different combinations in 30 runs`);
-  for (const k of TWIST_KEYS) assert.ok([...Array(300)].some((_, i) => pickTwists(i + 1, 'laidoff').includes(k)) || (TWISTS as any)[k].not?.includes('laidoff'), `${k} can come up`);
+  for (const k of TWIST_KEYS) assert.ok([...Array(300)].some((_, i) => pickTwists(i + 1, 'laidoff').includes(k)) || (TWISTS as any)[k].not?.includes('laidoff') || (TWISTS as any)[k].off, `${k} can come up`); // family twists are switched off
 });
 
 test('the twists show up in the opening chapter', () => {

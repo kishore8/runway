@@ -145,7 +145,7 @@ const G: any[]=[
  {id:'accel',title:'Accelerator deadline',text:'A top accelerator closes applications tonight. Very few get in.',c:[
   {l:'Apply',odds:.45,win:{fx:{cash:1600000,hype:25,users:200,own:-7},t:'You got in! A cheque, mentors and a demo day.'},lose:{fx:{morale:-6},t:'Rejected. The feedback was useful, though.'}},
   {l:'Skip it',fx:{users:40},t:'One more night of shipping.'}]},
- {id:'family',when:(S: any)=>runwayM()<5||S.morale<50,cause:(S: any)=>runwayM()<5?'your parents can see the money is running out':'you have looked exhausted at every family dinner',title:'The family dinner',text:'Your parents forward a job posting. "Beta, just interview. For safety."',c:[
+ {id:'family',when:(S: any)=>false&&(runwayM()<5||S.morale<50),cause:(S: any)=>runwayM()<5?'your parents can see the money is running out':'you have looked exhausted at every family dinner',title:'The family dinner',text:'Your parents forward a job posting. "Beta, just interview. For safety."',c:[
   {l:'Take a part-time contract',fx:{cash:400000,morale:-8,hype:-5},t:'Safety net built. Two jobs, one brain.'},
   {l:'Show them your dashboard',fx:{morale:10},t:'Your father asks what ARR means, then asks how he can help.'}]},
  {id:'influencer',title:'An Instagram creator messages you',text:'A creator with 8 lakh followers will feature you for ₹2.5 lakh.',c:[
@@ -986,7 +986,7 @@ function closeMonth(rev: any,sal: any,ops: any){try{callStep();prepStep()}catch(
   fy.tax=tax;fy.closed=1;rec.tax=tax;
   if(tax>0){const paid=S.phase==='hq'?Math.min(tax,Math.max(0,Math.round(S.cash))):tax;rec.tax=paid;if(paid)S.cash-=OUT(paid,'tax',`Income tax for ${rec.fy}`);if(tax>paid)S.ap=(S.ap||0)+tax-paid;log(`${rec.fy} closed: income tax of ${money(tax)} on ${money(tx)} of taxable profit${paid<tax?`. You could only pay ${money(paid)}; the rest is owed`:' paid'}.`,'bad');toast(`${rec.fy} closed: income tax ${money(tax)}`)}
   else log(`${rec.fy} closed with no income tax due. Losses carried forward: ${money(f.loss)}.`)}
- rec.net=rec.pbt-rec.tax;rec.end=Math.round(S.cash);f.months.push(rec);if(S.clim){const H=S.cashH||(S.cashH=[]);H.push({mi:S.mi||0,c:rec.end,r:Math.round(rec.rev||0),x:Math.round((rec.sal||0)+(rec.ops||0)),mo:Math.round(S.morale)});if(H.length>240)H.shift()}if(f.months.length>36)f.months.shift();try{const x: any=explainMonth();if(x&&x.dNet!=null&&x.lines.length&&Math.abs(x.dNet)>=1000){const t=x.lines[0];log(`${rec.m}: net ${x.net<0?'loss':'profit'} ${money(Math.abs(x.net))}, ${x.dNet>=0?'up':'down'} ${money(Math.abs(x.dNet))} on last month. Biggest reason: ${t.t.charAt(0).toLowerCase()+t.t.slice(1)} (${t.v>0?'+':''}${money(t.v)}).`,x.dNet>=0?'good':'')}}catch(e){}{const seen=(S.flags.mo=S.flags.mo||{}),burn=-(rec.rev-rec.sal-rec.ops+(rec.other||0)),run=burn>0?S.cash/burn:null;const m=MOMENTS.find(x=>!seen[x.id]&&(()=>{try{return x.when(S,rec,run)}catch(e){return false}})());if(m){seen[m.id]=1;const sc={k:'scene',title:m.title,lines:m.lines(S)};/* in the garage, small moments arrive as messages on the next card instead of a pop-up */if(S.phase==='garage'&&m.id!=='cashscare')(S.notes=S.notes||[]).push({title:sc.title,lines:sc.lines});else (S.sceneQ=S.sceneQ||[]).push(sc)}}c.rev=c.sal=c.ops=c.raised=c.mk=0;c.sale=0;c.units=0;c.start=S.cash;ledInit().cur={};if(rec.net>0)S.profitable=1}
+ rec.net=rec.pbt-rec.tax;rec.end=Math.round(S.cash);f.months.push(rec);if(S.clim){const H=S.cashH||(S.cashH=[]);H.push({mi:S.mi||0,c:rec.end,r:Math.round(rec.rev||0),x:Math.round((rec.sal||0)+(rec.ops||0)),mo:Math.round(S.morale)});if(H.length>240)H.shift()}if(f.months.length>36)f.months.shift();try{const x: any=explainMonth();if(x&&x.dNet!=null&&x.lines.length&&Math.abs(x.dNet)>=1000){const t=x.lines[0];log(`${rec.m}: net ${x.net<0?'loss':'profit'} ${money(Math.abs(x.net))}, ${x.dNet>=0?'up':'down'} ${money(Math.abs(x.dNet))} on last month. Biggest reason: ${t.t.charAt(0).toLowerCase()+t.t.slice(1)} (${t.v>0?'+':''}${money(t.v)}).`,x.dNet>=0?'good':'')}}catch(e){}{const seen=(S.flags.mo=S.flags.mo||{}),burn=-(rec.rev-rec.sal-rec.ops+(rec.other||0)),run=burn>0?S.cash/burn:null;const m=MOMENTS.find(x=>!seen[x.id]&&(()=>{try{return x.when(S,rec,run)}catch(e){return false}})());if(m)seen[m.id]=1;const mL=m?m.lines(S):[],mFam=mL.some((l: any)=>l&&(l[0]==='amma'||l[0]==='dad'));/* a moment told through a parent is skipped */if(m&&!mFam){const sc={k:'scene',title:m.title,lines:mL};/* in the garage, small moments arrive as messages on the next card instead of a pop-up */if(S.phase==='garage'&&m.id!=='cashscare')(S.notes=S.notes||[]).push({title:sc.title,lines:sc.lines});else (S.sceneQ=S.sceneQ||[]).push(sc)}}c.rev=c.sal=c.ops=c.raised=c.mk=0;c.sale=0;c.units=0;c.start=S.cash;ledInit().cur={};if(rec.net>0)S.profitable=1}
 /* ---------- why the numbers changed ----------
    Compares the last two closed months and breaks the change in net profit into its parts:
    units sold, price, other revenue, salaries, marketing, building running costs, other running costs,
@@ -1078,8 +1078,8 @@ function scriptedCard(){const fits=(c: any)=>(!c.when||c.when(S))&&(!c.city||c.c
 function cardCause(c: any){try{return c&&c.cause?`Why now: ${c.cause(S)}.`:''}catch(e){return ''}}
 function nextMonth(){const r=nextMonth0();if(!M&&S.phase==='garage')runwayCheck();return r}
 function nextMonth0(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<b*(les('cash')?6:2)&&!S.lowWarn){S.lowWarn=1;toast(`Careful: only about ${Math.max(1,Math.floor(S.cash/b))} month(s) of cash left. Pick cheaper options or grow revenue.`)}}
- if(S.cash<0&&!S.rescued&&S.month<=24){S.rescued=1;M={k:'scene',title:'The bank balance is red',lines:[['you','The account is overdrawn. Salaries are due Monday.'],['amma','I have an FD I was saving for your wedding. Take it. Weddings can wait, dreams cannot.'],['priya','Or we both freelance nights for a few months. It will hurt, but we keep going.']],
-  choices:[{l:'Take Amma\'s FD (₹6 lakh)',fx:{cash:600000-S.cash,morale:-4},flag:{fd:1},t:'Amma transfers the money without a word. You promise yourself you will pay her back with interest.'},{l:'Freelance nights (₹4 lakh, exhausting)',fx:{cash:400000-S.cash,morale:-18},t:'Three months of 2 am code reviews for other people. The company survives.'},{l:'Shut it down',fx:{},shut:1,t:'You close the company.'}]};return drawCard()}
+ if(S.cash<0&&!S.rescued&&S.month<=24){S.rescued=1;M={k:'scene',title:'The bank balance is red',lines:[['you','The account is overdrawn. Salaries are due Monday.'],['priya','You could break your own fixed deposit. Or we both freelance nights for a few months. It will hurt, but we keep going.']],
+  choices:[{l:'Break your fixed deposit (₹6 lakh)',fx:{cash:600000-S.cash,morale:-4},flag:{fd:1},t:'The last of your personal safety net goes into the company account. Salaries go out on Monday.'},{l:'Freelance nights (₹4 lakh, exhausting)',fx:{cash:400000-S.cash,morale:-18},t:'Three months of 2 am code reviews for other people. The company survives.'},{l:'Shut it down',fx:{},shut:1,t:'You close the company.'}]};return drawCard()}
  if(S.cash<0&&S.clim&&!S.lastChance){S.lastChance=1;const b=Math.max(50000,Math.round(Math.max(burn()-mrr(),burn()*.5)*3/1000)*1000),amt=b-S.cash;
   M={k:'event',e:{title:'Last chance',text:`The account is ${money(-S.cash)} overdrawn and the family money is gone. You can borrow one more time, take outside work to keep the lights on, or close the company with your head held high.`,c:[
    {l:`Emergency loan (${money(amt)}, about 30% a year)`,loan:{k:'debt',amt,emi:Math.round(amt*1.3/12),left:Math.round(amt*1.3)},fx:{morale:-6},t:'The money arrives in two days. So will the repayments, every month.'},
@@ -1914,23 +1914,23 @@ const CHAPTERS=[
   scene:()=>{const n=(id: any)=>{try{const r=RG(id);return r&&rel(r)?r.name:''}catch(e){return ''}},lc=(x: any)=>x,ln=(legalNames()||{}).pvt||'company',first=[n('dsc'),n('name'),n('incorp')].filter(Boolean).map(lc),then=[n('bank'),n('post')].filter(Boolean).map(lc);
    return{lines:[['lakshmi','So you are starting a company! First rule: paperwork before parties.'],['lakshmi',`Here it starts with ${first.join(', then ')}. Choose a ${ln} if you ever want investors.`],['lakshmi',`Then ${then.join(', and ')}. The Founder's Playbook has every form, and I have written notes on each one.`],['you','No parties yet. Got it.']]}}},
  {title:'The First Hundred',goal:'Reach 500 customers',done:()=>S.users>=500,
-  scene:()=>({lines:[['you',sec().first||FIRST[S.sector]||FIRST[baseOf(S.sector)]||'Your first customer paid you real money.'],[S.flags.priya==='cofounder'?'priya':'amma',S.flags.priya==='cofounder'?'Frame that first invoice. We will want it later.':'Your first customer? Send me a screenshot. I want to show your father.'],['you','Now we need five hundred more.']]})},
+  scene:()=>({lines:[['you',sec().first||FIRST[S.sector]||FIRST[baseOf(S.sector)]||'Your first customer paid you real money.'],[S.flags.priya==='cofounder'?'priya':'lakshmi',S.flags.priya==='cofounder'?'Frame that first invoice. We will want it later.':'Your first customer! Keep that invoice. It is the first line of your books.'],['you','Now we need five hundred more.']]})},
  {title:'Hustle Mode',goal:'Reach ₹25 lakh ARR',done:()=>arr()>=2500000,
-  scene:()=>({lines:[['amma','You look tired. Are you eating properly?'],['you','We crossed 500 customers, Amma.'],['amma','Five hundred is good. But your cousin got promoted at his big tech company…'],['you','I know, Amma. Give me one more year.']]})},
+  scene:()=>({lines:[['you','We crossed 500 customers.'],['lakshmi','Good. Now find out which of them would pay twice as much, and why.'],['you','And get to ₹25 lakh a year.']]})},
  {title:'The Angel',goal:'Take angel money, or reach ₹60 lakh ARR on your own',done:()=>S.flags.meera==='investor'||arr()>=6000000,
   scene:()=>({lines:[['meera','I sold my logistics company a few years ago. I like founders who know their numbers.'],['meera',`What is your monthly burn, and why will ${S.co} win?`],['you','I tell her. She listens without interrupting, then smiles.']],
    choices:[{l:'Take Meera\'s ₹25 lakh for 10%',fx:{cash:2500000,own:-10},flag:{meera:'investor'},t:'Meera wires the money and adds you to her founders\' WhatsApp group.'},
     {l:'Ask her to mentor you, for 0.5%',fx:{own:-.5,hype:5},flag:{meera:'mentor'},t:'Meera agrees to monthly coffees. Her advice is blunt and worth more than money.'},
     {l:'Stay bootstrapped',fx:{morale:5},flag:{meera:'none'},t:'"Call me when you change your mind," she says.'}]})},
  {title:'Crore Club',goal:'Reach ₹1 crore ARR with your paperwork in order to unlock the campus',done:()=>S.phase==='hq',
-  scene:()=>({lines:[['lakshmi','₹1 crore ARR is close. Investors will check every filing before they take you seriously.'],['amma','A real office? Send me a photo when you move in.'],['you','Soon, Amma. Very soon.']]})},
+  scene:()=>({lines:[['lakshmi','₹1 crore ARR is close. Investors will check every filing before they take you seriously.'],['you','Then every filing will be clean before they ask.']]})},
  {title:'Series A',goal:'Close your Series A',done:()=>S.goal>=2,
   scene:()=>{const L=[['kabir','Congrats on the new office. Fatafat just raised ₹200 crore. We will be in every city you are in by Diwali.']];let ch;
    if(S.flags.priya==='declined'){L.push(['kabir','Oh, and meet my new CTO.'],['priya','I am sorry. You said no. They said yes.']);ch=[{l:'Wish her well',fx:{morale:4},flag:{priyaRival:'friendly'},t:'Priya smiles. "May the best team win."'},{l:'Declare war on Fatafat',fx:{hype:10,morale:-4},flag:{priyaRival:'war'},t:'The team is fired up. You are a little scared.'}]}
    else{L.push(['priya','Kabir offered me ₹2 crore to switch. I told him to get lost.']);ch=[{l:'Give Priya 2% more equity',fx:{own:-2,morale:10},flag:{priyaLoyal:1},t:'Priya laughs. "You did not have to." The team hears about it anyway.'},{l:'Thank her and move on',fx:{morale:-2},t:'She nods, a little quieter than usual.'}]}
    L.push(['rohan','Rohan Bhatia, Neelgiri Capital. Get to ₹5 crore ARR and my partners will listen.']);return{lines:L,choices:ch}}},
  {title:'Blitzscale',goal:'Be live in 4 cities with a team of 10',done:()=>S.cities.length>=4&&heads()>=10,
-  scene:()=>({lines:[['rohan','Now we go everywhere. Four cities, a real team. Growth fixes everything.'],[S.flags.meera&&S.flags.meera!=='none'?'meera':'amma',S.flags.meera&&S.flags.meera!=='none'?'Growth fixes everything except culture. Hire slowly, fire kindly.':'Do not forget to sleep. Companies are built by people who sleep.']],
+  scene:()=>({lines:[['rohan','Now we go everywhere. Four cities, a real team. Growth fixes everything.'],[S.flags.meera&&S.flags.meera!=='none'?'meera':'lakshmi',S.flags.meera&&S.flags.meera!=='none'?'Growth fixes everything except culture. Hire slowly, fire kindly.':'Growth also multiplies every filing and every mistake. Hire a finance lead before the fourth city.']],
    choices:[{l:'Go fast: hire and launch aggressively',fx:{hype:15,morale:-6},flag:{pace:'fast'},t:'Rohan is delighted. Your calendar is not.'},{l:'Go steady: profitable growth first',fx:{morale:8,hype:-5},flag:{pace:'steady'},t:'Slower headlines, healthier team.'}]})},
  {title:'Winter Is Here',goal:'Survive six months of the funding winter',done:()=>S.winterAt!=null&&S.mi>=S.winterAt+6,
   scene:()=>({lines:[['rohan','Funding winter. Every portfolio company cuts 20% of burn this quarter. No exceptions.'],['you',ORG().winter],...(S.origin==='laidoff'?[['vikram','I heard about your board. For what it is worth: do it with dignity. I did not.']]:[])],
@@ -1946,14 +1946,14 @@ const CHAPTERS=[
    return{lines:[['vikram',o==='quit'?'You turned down my offer and look at you now. The company just let me go. Are you hiring?':'I got laid off last month. Funny how it goes around. Are you hiring?']],
     choices:[{l:'Bring Vikram on as an advisor',fx:{morale:4,hype:3},flag:{vikram:'hired'},t:'He is humbler now, and very good at enterprise sales.'},{l:'Politely decline',fx:{},flag:{vikram:'declined'},t:'He understands, wishes you luck, and means it.'}]}}},
  {title:'Ring the Bell',goal:'List on the NSE and BSE',done:()=>!!S.listed||S.end==='ipo',
-  scene:()=>({lines:[['rohan','The bankers say your numbers are IPO-ready. File the DRHP when you are.'],['amma','Can I come to the bell ceremony? I will wear my best clothes.'],['you','You are standing next to me, Amma.']]})},
+  scene:()=>({lines:[['rohan','The bankers say your numbers are IPO-ready. File the DRHP when you are.'],['you','Then we file when the last two quarters are clean.']]})},
  {title:'Street Smart',goal:'Beat your guidance two quarters in a row',done:()=>(S.beats||0)>=2,
-  scene:()=>({lines:[['rohan','Congratulations. Now every 90 days, strangers will grade you.'],['priya','So we set targets we can beat, and then beat them.'],['amma','Why are they called analysts if they never build anything?']]})},
+  scene:()=>({lines:[['rohan','Congratulations. Now every 90 days, strangers will grade you.'],['priya','So we set targets we can beat, and then beat them.']]})},
  {title:'Blue Chip',goal:'Reach a ₹50,000 crore market cap',done:()=>(S.mcap||0)>=5e11,
   scene:()=>({lines:[['meera','Two quarters of beats. The big funds are calling me about you.'],['kabir','We used to fight over the same customers. Now you are on the index. Respect.']],
    choices:[{l:'Invite Kabir to merge forces',fx:{users:20000,morale:-3,own:-2},flag:{kabir:'merged'},t:'The merger closes. Your old rival now runs your newest division.'},{l:'Stay independent',fx:{hype:4},flag:{kabir:'rival'},t:'Kabir laughs. "See you in the next price war."'}]})},
  {title:'Legacy',goal:'Keep growing as long as you like. Retire whenever you choose.',done:()=>false,
-  scene:()=>({lines:[['amma','You have built something that will outlive both of us.'],['you','Maybe. But I am not done yet.'],['lakshmi','Then decide what your company stands for, before the market decides for you.']]})}];
+  scene:()=>({lines:[['rohan','You have built something that will outlast all of us.'],['you','Maybe. But I am not done yet.'],['lakshmi','Then decide what your company stands for, before the market decides for you.']]})}];
 const chapter=()=>CHAPTERS[S.ch||0];
 function queueScene(sc: any,title: any){const m={k:'scene',title,...sc};if(!M)M=m;else (S.sceneQ=S.sceneQ||[]).push(m)}
 function storyCheck(){if(S.phase==='intro'||S.ch==null||S.clim)return;/* chapters were retired: the story now comes from events, twists and the inbox */let n=0;
@@ -1969,11 +1969,11 @@ function sceneChoose(i: any){if(!M||M.k!=='scene'||!M.choices)return 'no scene';
  if(c.shut){M=null;return end('broke')}
  const fx2=ap(c.fx||{},M.title||'Story');Object.assign(S.flags,c.flag||{});remember(M.title||'Story',c.l,c.t);log(`${M.title||'Story'}: ${c.t}`,'good');M={k:'evout',r:{t:c.t,fx:fx2||{}}}}
 function epilogue(){const f=S.flags||{},L=[];
- if(S.end==='ipo'){L.push(S.listed?`${S.name} retires after ${S.qn||0} quarter${S.qn===1?'':'s'} as a listed CEO. Amma keeps the bell-ringing photo by her bed.`:`${S.name} rings the bell. Amma is in the front row in her best silk saree.`)}
- else if(S.end==='ousted')L.push(`The board voted ${S.name} out after two bad quarters. Amma says, "They will regret it." The next idea is already brewing.`);
+ if(S.end==='ipo'){L.push(S.listed?`${S.name} retires after ${S.qn||0} quarter${S.qn===1?'':'s'} as a listed CEO. The bell-ringing photo still hangs in the lobby.`:`${S.name} rings the bell. The whole first team is in the front row.`)}
+ else if(S.end==='ousted')L.push(`The board voted ${S.name} out after two bad quarters. The next idea is already brewing.`);
  else if(S.end==='acq'&&S.exitKind==='pe')L.push(`${S.name} signs over ${S.co} to a private equity firm. The company keeps going under new owners; the investors finally get their money back.`);
  else if(S.end==='acq'&&S.exitKind==='acqhire')L.push(`${S.name} signs the papers. The company is gone, but everyone on the team starts at the new place on Monday.`);
- else if(S.end==='acq')L.push(`${S.name} signs the acquisition papers. Amma frames the newspaper clipping.`);
+ else if(S.end==='acq')L.push(`${S.name} signs the acquisition papers. The newspaper clipping goes up on the office wall.`);
  else L.push(`${S.co} shuts down. ${S.name} sleeps for two days, then opens a new notebook.`);
  if(f.priya==='cofounder')L.push(f.priyaLoyal?'Priya stands beside you, the co-founder who never left.':'Priya, your co-founder, is already sketching the next product.');
  else if(f.priyaRival==='friendly')L.push('Priya sends a message from Fatafat: "Well played. Coffee soon?"');
@@ -1983,7 +1983,7 @@ function epilogue(){const f=S.flags||{},L=[];
  if(f.winter==='cold')L.push('An anonymous post about your 9:02 am invite still trends every winter.');
  if(f.meera==='investor')L.push('Meera\'s 10% cheque turned out to be the best investment of her life.');
  else if(f.meera==='mentor')L.push('Meera calls with one line: "Told you."');
- if(f.fd)L.push(S.end==='ipo'||S.end==='acq'?'You repaid Amma\'s FD ten times over. She still says the wedding can wait.':'Amma never once mentions the FD.');
+ if(f.fd)L.push(S.end==='ipo'||S.end==='acq'?'The fixed deposit you broke came back ten times over.':'You never did rebuild that fixed deposit.');
  if(f.vikram==='hired'){const o=S.origin||'laidoff';L.push(o==='student'||o==='returnee'?'The friend you hired when their company let them go now runs a team of their own at yours.':o==='heir'?'Your father still advises you every Sunday. The family business sells through your platform now.':o==='quit'?'Vikram, the manager who tried to keep you, now runs your enterprise sales.':'Vikram, once your boss, now runs your enterprise sales. He still apologises for that call.')}
  STORY_EPI.forEach((fn: any)=>L.push(...fn(f,S.end)));
  return L}
@@ -2014,19 +2014,19 @@ function deepNames(v: any,d=0){if(d>6||v==null)return v;if(typeof v==='string')r
 const nameOf=(id: any)=>{const c=S.cast;return c&&c[id]?(id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]):(CAST[id]?CAST[id].n:id)};
 /* Cameos: a face pops up with one line. Never touches the seeded rng, so outcomes stay identical. */
 const CAMEO: any={
- first:[['amma','Beta, I saw the first customer on your dashboard. Eat something first, then celebrate.'],['lakshmi','First revenue! Keep the invoice. Your CA will want it.'],['rider','Sir, the first order has gone out. The whole hub is cheering.']],
- hundred:[['intern','Boss, 100 customers! I made a banner. It is slightly crooked.'],['amma','I told the whole family. Now everyone wants a discount.'],['customer','Honestly? I came for the offer and stayed for the product.']],
+ first:[['lakshmi','First revenue! Keep the invoice. Your CA will want it.'],['rider','Sir, the first order has gone out. The whole hub is cheering.']],
+ hundred:[['intern','Boss, 100 customers! I made a banner. It is slightly crooked.'],['customer','Honestly? I came for the offer and stayed for the product.']],
  thousand:[['journalist','A short piece on you is going out tomorrow. Smile for the photo.'],['rohan','1,000 customers is the number I look for. Send me your numbers.'],['priya','1,000! Remember when we could name every user?']],
  tenk:[['kabir','Ten thousand customers. Fine. I noticed. Do not let it go to your head.'],['meera','You are no longer a hobby. Time to think about your next round.'],['journalist','Founder, can I get a quote for our Startup Spotlight issue?']],
- lakh:[['amma','Lakhs of people use your app. Your father showed the neighbour.'],['rohan','A lakh customers. My partners are asking about you.'],['kabir','I never thought I would say this, but well played.']],
+ lakh:[['rohan','A lakh customers. My partners are asking about you.'],['kabir','I never thought I would say this, but well played.']],
  hire:[['hr','Welcome email sent. The new joiner has already asked about the Wi-Fi password.'],['intern','New teammate! I will show them where the good chai is.']],
  build:[['rider','New building! The street looks different already.'],['lakshmi','Another asset on the books. Depreciation, beta. Remember depreciation.']],
- raise:[['meera','Congratulations on the round. Now do not burn it all on desks.'],['rohan','The cheque has cleared. Make me look smart.'],['amma','They gave you money? Just like that? Wear a clean shirt next time.']],
- crisis:[['priya','Breathe. We have been through worse. What do you need first?'],['lakshmi','Stay calm, keep records, call me before you reply to anyone.'],['amma','Eat, sleep, then fix it. In that order.']],
+ raise:[['meera','Congratulations on the round. Now do not burn it all on desks.'],['rohan','The cheque has cleared. Make me look smart.']],
+ crisis:[['priya','Breathe. We have been through worse. What do you need first?'],['lakshmi','Stay calm, keep records, call me before you reply to anyone.']],
  city:[['journalist','A new city! The local paper wants to know your story.'],['rider','Riders here are already asking when we start.']],
  profit:[['lakshmi','A profitable month! Do you know how rare that is? Frame the statement.'],['meera','Profit is the best answer to every investor question.']],
  group:[['rohan','A group of companies. That is how the big ones are built.'],['meera','Diversify, but do not lose focus on the core.'],['lakshmi','More companies, more compliance. I will handle the paperwork.']],
- album:[['amma','Beta, I have framed this one. It is on the wall now.']]};
+ album:[['lakshmi','That one goes in the company album.']]};
 const FACES=['you','vikram','priya','amma','lakshmi','meera','kabir','rohan','rider','intern','journalist','customer','hr'];
 function cameo(k: any,force?: any){if(S.phase==='intro'||QUIET)return;let L=CAMEO[k];if(!L)return;if(S.flags.priya==='declined'||!S.flags.priya)L=L.filter((x: any)=>x[0]!=='priya');if(!L.length)return;if(!force&&S.cmAt!=null&&S.mi-S.cmAt<1&&S.clock-(S.cmClk||0)<60)return;
  S.cmN=(S.cmN||0)+1;const p=L[hash(k+S.cmN+(S.name||''))%L.length],who=p[0];
@@ -2264,7 +2264,7 @@ const ARCS=[
    {l:'Let them go and focus on the ones who stayed',fx:{morale:4,hype:-4},t:'Smaller, but real. Your retention chart finally makes sense.'}]},
 
  /* 6. A family emergency during a crunch */
- {id:'fm1',arc:['Home',1,2],when:()=>S.goal>=1&&S.mi>=14&&!fl('home'),
+ {id:'fm1',arc:['Home',1,2],when:()=>false&&S.goal>=1&&S.mi>=14&&!fl('home'),/* family scenes are off */
   title:()=>'Amma is in hospital',
   lines:[['lakshmi','Your mother fainted at the market. She is in hospital and asking for you. Do not panic, but come if you can.'],['rohan','The partner meeting is in two days. If you miss it, they will move on.']],
   text:'Flights home leave tonight. The meeting is the most important one of the year.',
@@ -2471,10 +2471,13 @@ const famOf=(e: any)=>{let ti=e.title;if(typeof ti==='function'){try{ti=ti(sec()
 const FAMGAP: any={batch:48,moq:48,fraud:60};
 const famOK=(e: any)=>{const f=famOf(e);return !f||!S.famAt||(S.mi||0)-(S.famAt[f]??-99)>=(FAMGAP[f]||10)};
 const famMark=(e: any)=>{const f=famOf(e);if(f)(S.famAt=S.famAt||{})[f]=S.mi||0};
-function arcDue(){const seen=S.arcSeen||[],ar=ARCH();return (ARCS as any[]).concat(PROBLEMS,STORY,TWA).filter(e=>{if(seen.includes(e.id))return false;if((!e.arc||e.arc[1]===1)&&!famOK(e))return false;if(!indOK(e))return false;if(e.grp&&e.grp!==sec().grp)return false;if(e.arch&&(Array.isArray(e.arch)?!e.arch.includes(ar):e.arch!==ar))return false;try{return e.when()}catch(x){return false}})}
+/* Family scenes are off: players found parents and home life a distraction from running the company. Arcs named for
+   family never start, and a parent's line is dropped from any other scene. */
+const FAM_ARCS=['Family','Home'],FAM_WHO=['amma','dad'];const noFam=(L: any)=>Array.isArray(L)?L.filter((l: any)=>!FAM_WHO.includes(l&&l[0])):L;
+function arcDue(){const seen=S.arcSeen||[],ar=ARCH();return (ARCS as any[]).concat(PROBLEMS,STORY,TWA).filter(e=>{if(seen.includes(e.id))return false;if(e.arc&&FAM_ARCS.includes(e.arc[0]))return false;if((!e.arc||e.arc[1]===1)&&!famOK(e))return false;if(!indOK(e))return false;if(e.grp&&e.grp!==sec().grp)return false;if(e.arch&&(Array.isArray(e.arch)?!e.arch.includes(ar):e.arch!==ar))return false;try{return e.when()}catch(x){return false}})}
 function arcEvent(e: any){(S.arcSeen=S.arcSeen||[]).push(e.id);famMark(e);const b=e.build?e.build():{};const val=(v: any)=>typeof v==='function'?v():v;
  const c=(b.c||e.c).map((ch: any)=>({...ch,l:val(ch.l),odds:val(ch.odds)}));
- return{title:b.title||(typeof e.title==='function'?e.title(sec()):e.title),text:b.text??e.text,lines:b.lines||e.lines,arc:e.arc?{name:e.arc[0],step:e.arc[1],of:e.arc[2]}:null,learn:e.learn||'',c}}
+ return{title:b.title||(typeof e.title==='function'?e.title(sec()):e.title),text:b.text??e.text,lines:noFam(b.lines||e.lines),arc:e.arc?{name:e.arc[0],step:e.arc[1],of:e.arc[2]}:null,learn:e.learn||'',c}}
 function arcInfo(state: any){const sv=S;S=state;try{return (S.arcSeen||[]).length}finally{S=sv}}
 
 function setFlags(f: any){S.flags=S.flags||{};Object.assign(S.flags,f);for(const k in f)S.flags[k+'At']=S.mi||0}

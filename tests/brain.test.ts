@@ -256,7 +256,12 @@ test('people remember: a promise comes due on its month, and an old kindness com
   s.ppl = [{ id: 'p1', n: 'Asha', role: 'eng', tr: 'ambitious', trust: 50, mi: (s.mi || 0) - 6 }];
   s.staff = { ...(s.staff || {}), eng: 1 };
   let m: any = null;
-  for (let k = 0; k < 8 && !m; k++) { s = run(s, 1); m = (s.inbox || []).find((x: any) => x.pid === 'p1' && !x.res); }
+  // Asha may bring other things first (a rival's offer, say); wait for the pay talk, whose promise falls due in six months
+  const payTalk = (x: any) => x.pid === 'p1' && !x.res && (x.c || []).some((c: any) => c.promise && c.promise.in === 6);
+  for (let k = 0; k < 24 && !m; k++) {
+    s = run(s, 1); m = (s.inbox || []).find(payTalk);
+    if (!m) for (const x of (s.inbox || []).filter((x: any) => x.pid === 'p1' && !x.res && x.c)) { const i = x.c.findIndex((c: any) => !c.promise); s = E.act(s, { type: 'msg', id: x.id, i: Math.max(0, i) }, T0).state; const a = s.ppl.find((y: any) => y.id === 'p1'); if (a) { a.trust = 50; delete a.pr; } }
+  }
   assert.ok(m, 'Asha comes to you');
   const pi = m.c.findIndex((c: any) => c.promise);
   assert.ok(pi >= 0, 'you can make a promise');
