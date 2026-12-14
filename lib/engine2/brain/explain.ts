@@ -5,7 +5,7 @@ const r = Math.round;
 /** Why a signal fired, in the founder's words. `rivalName` is the rival company's name, if any. */
 export function why(id: string, f: Features, rivalName?: string): string {
   switch (id) {
-    case 'cash_low': return `only about ${Math.max(0, r(f.runway))} months of cash left`;
+    case 'cash_low': return r(f.runway) < 1 ? 'less than a month of cash left' : `only about ${r(f.runway)} month${r(f.runway) === 1 ? '' : 's'} of cash left`;
     case 'd_spend': return `${r(f.dSpend * f.dN)} of your last ${r(f.dN)} decisions cost money`;
     case 'd_team': return `your recent decisions cost the team ${r(-f.dTeam)} points of morale`;
     case 'd_lose': return `${r(f.dLose * f.dN)} of your last ${r(f.dN)} decisions lost customers`;
@@ -34,5 +34,5 @@ export function hireWhy(f: Features): string {
   if (f.hireRw >= 99) return 'the company is profitable, so a new salary is covered by revenue';
   if (f.hireRw >= 12) return `you would still have about ${r(f.hireRw)} months of cash after the hire`;
   if (f.hireRw >= 6) return `you would have about ${r(f.hireRw)} months of cash after the hire: fine, but keep an eye on it`;
-  return `hiring now would leave only about ${Math.max(0, r(f.hireRw))} months of cash`;
+  return r(f.hireRw) < 1 ? 'hiring now would leave less than a month of cash' : `hiring now would leave only about ${r(f.hireRw)} month${r(f.hireRw) === 1 ? '' : 's'} of cash`;
 }

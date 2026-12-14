@@ -1,6 +1,7 @@
 // Bot playthroughs: plays many full games through the real engine and reports where runs end,
 // how long milestones take, and any run that stops making progress (a soft-lock).
 // Run: node --experimental-strip-types tests/sim.ts [games]
+import { chainFor, truth } from '../lib/engine/chain.ts';
 import * as E from '../lib/engine/core.ts';
 import { trimForClient } from '../lib/game/history.ts';
 
@@ -25,6 +26,7 @@ function smartPick(cs: any[], allowed: number[]): number {
   return best;
 }
 export function play(seed: number, style: Style, sector: string, city: string, year: number, country = 'in', sink?: (v: any) => void, opts: PlayOpts = {}) {
+  const J = rnd((opts.botSeed ?? seed * 7 + 1) ^ 0x5bd1e995); // timing jitter, kept apart from the bot's choices
   const R = rnd(opts.botSeed ?? seed * 7 + 1); // the bot's own random picks (its choices), separate from the game's luck when botSeed is given
   let now = 1_800_000_000_000;
   let { state } = E.newGame({ name: 'Bot', co: 'BotCo', city, sector, year, seed, now, country, origin: opts.origin } as any);
@@ -180,6 +182,24 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       }
       // with FOLLOW_ADVICE=1, careful founders also take the team's top suggestion once a month
       if (style === 'diligent' && process.env.FOLLOW_ADVICE === '1' && (E as any).adviceInfo && (state.mi || 0) !== (state._advMi ?? -1)) { const ad = (E as any).adviceInfo(); state._advMi = state.mi || 0; const a = ad && ad[0]; if (a && a.act && !(holdIPO && ['build', 'hire', 'launch'].includes(a.act.type))) { act(a.act); E.bindView(state); } }
+      // the business chain: careful founders ask around and sign the best all-round partner (with a backup if it is shaky);
+      // risky ones sign whoever promises the most growth; lazy ones leave it on ad hoc deals
+      if (style !== 'lazy' && process.env.CH_POLICY !== 'none' && (E as any).chainInfo && (state.mi || 0) !== (ms.chMi ?? -1)) {
+        ms.chMi = state.mi || 0;
+        const ci: any = (E as any).chainInfo(state), L = ci && chainFor(state.sector, ((E as any).SECTORS.find((x: any) => x.id === state.sector) || {}).base);
+        const st = ci && L && ci.stages.find((x: any) => x.signed == null);
+        if (st) {
+          const def = L.find((x: any) => x.id === st.id), T = [0, 1, 2].map((i) => truth(def, i, state.seed));
+          const pol = process.env.CH_POLICY || '';
+          const score = (t: any) => (pol === 'r' ? t.r : pol === 'g' ? t.g : pol === 'm' ? t.m : style === 'diligent' ? t.m * 4 + t.g * 1.5 + (t.r - .8) * 1.5 - t.setup * .05 : t.g);
+          const i = [0, 1, 2].sort((x, y) => score(T[y]) - score(T[x]))[0];
+          if (state.cash > st.o[i].cost * 4 + 200000) {
+            if (style === 'diligent') for (const k of [0, 1, 2]) act({ type: 'chainAsk', id: st.id, i: k, k: 1 });
+            act({ type: 'chainSign', id: st.id, i, k: 0 });
+            if (style === 'diligent' && T[i].r < .75 && state.chain?.[st.id]?.o === i) act({ type: 'chainBackup', id: st.id });
+          }
+        }
+      }
       // product launches: careful founders build the likeliest win they can afford; risky ones build anything
       if (style !== 'lazy' && (E as any).launchInfo) { const li = (E as any).launchInfo(); if (li && !li.cur && li.list.length) { const best = [...li.list].sort((a: any, b: any) => (b.asker ? 20 : 0) + b.odds - ((a.asker ? 20 : 0) + a.odds))[0]; if (style === 'diligent' ? !holdIPO && best.odds >= 45 && state.cash > best.cost * 4 && rw > 9 : state.cash > best.cost * 1.5) { act({ type: 'launch', id: best.id }); E.bindView(state); } } }
       if (state.fr) { for (let k = 0; k < (state.fr?.inv.length || 0); k++) { if (state.fr?.inv[k].st === 'new') act({ type: 'reach', k, on: state.fr.intros > 0 }); } if (state.fr && state.fr.sheets.length && !state.fr.dd) { const best = state.fr.sheets.map((x: any, k: number) => ({ x, k })).sort((a: any, b: any) => (b.x.pre || 0) - (a.x.pre || 0))[0]; if (style === 'risky' && !best.x.countered && !best.x.govt) act({ type: 'counter', k: best.k, v: 0 }); if (state.fr?.sheets.length) act({ type: 'sign', k: 0 }); } }
@@ -188,7 +208,10 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if (!holdIPO && state.clock >= state.cd && state.cash > 5e7 && R() < 0.3) { act({ type: 'cityMenu' }); if (state.pending?.k === 'city' && state.pending.rv.length) act({ type: 'expand', k: 0 }); continue; }
       if (state.listed && style === 'lazy' && (state.qn || 0) >= 6) { act({ type: 'retire' }); continue; }
       if (state.listed && (state.qn || 0) >= 12) { act({ type: 'retire' }); continue; }
-      now += 10000; state = E.advance(state, now).state; steps++;
+      // A person does not look at the screen on an exact beat. With a fixed 10-second step the bot always acted at the same
+      // moments of every month, and its results swung wildly on a nudge of a few seconds (careful founders: 12 of 30 wins
+      // aligned, 4 to 6 of 30 after a one-off shift of 3 to 7 seconds). SIM_BEAT=1 brings the old fixed step back.
+      now += process.env.SIM_BEAT === '1' ? 10000 : 7000 + Math.floor(J() * 6000); state = E.advance(state, now).state; steps++;
       continue;
     }
   }
@@ -201,6 +224,7 @@ if (process.argv[1] && process.argv[1].endsWith('sim.ts')) {
 const styles: Style[] = ['diligent', 'lazy', 'risky'];
 const out: any[] = [];
 for (let n = 0; n < N; n++) {
+  if (process.env.SIM_STYLE && styles[n % 3] !== process.env.SIM_STYLE) continue; // one kind of founder only, for quick balance checks
   const r = play(1000 + n, styles[n % 3], SECT[n % SECT.length], CITIES6[n % 6], n % 4 === 0 ? 2019 : 2026);
   out.push(r);
 }

@@ -47,7 +47,7 @@ export const CRISES = [
   {title:'The payment gateway holds your settlement',tl:40,text:'Your gateway put a KYC hold on ₹18 lakh of settlement and says it takes 7–10 working days. Payroll goes out in 3 days.',
    c:[{l:'Take a quick working-capital loan at 2.5% a month',fx:{cashPct:-2,morale:2},t:'Payroll is on time. The interest stings, and the money arrives right after.'},
     {l:'Ask the team to wait a few days for salary',fx:{morale:-14},t:'People understand once. A few start quietly updating their résumés.'},
-    {l:'Put in founder savings (₹10L)',fx:{cash:-1000000,morale:3},t:'You pay on time from your own account. Do not make this a habit.'}],
+    {l:'Pay this month\'s salaries from your own savings',fx:{morale:3,hype:-2},t:'Payroll is on time, from your own account. The company\'s money is untouched; your own safety net is thinner. Do not make this a habit.'}],
    to:{fx:{morale:-12,cashPct:-3},t:'Payroll was missed by a day. The Slack channel went quiet.'}},
 
   {title:'A GST notice lands',tl:45,text:'The GST department sent a notice about ₹6 lakh of mismatched input credit. You have 7 days to reply, and your accountant is on leave.',

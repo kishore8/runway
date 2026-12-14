@@ -439,3 +439,8 @@ body:not(.has-tabs) .note{bottom:calc(16px + env(safe-area-inset-bottom))}
 #sheet .ch-ai .btn small{display:block;font-weight:400;font-size:12px;opacity:.85}
 #sheet .tag.good{color:var(--up)}#sheet .tag.fair{color:var(--acc)}#sheet .tag.poor{color:var(--dn)}
 #sheet .ch-ai .btn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px}
+#sheet .ch-deal-h{margin:10px 0 6px;font-size:13.5px;color:var(--ink2)}
+#sheet .ch-deals{display:grid;gap:6px}
+#sheet .ch-deals .btn,#sheet .ch-opt .row .btn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;width:100%}
+#sheet .ch-deals .btn small,#sheet .ch-opt .row .btn small{font-weight:400;font-size:12px;opacity:.85}
+.choices .ev-short{display:block;margin-top:3px;font-size:12.5px;font-weight:400;color:#ff8a7f}

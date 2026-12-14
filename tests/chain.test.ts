@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { play } from './sim.ts';
 import * as E from '../lib/engine/core.ts';
-import { CHAINS, chainFor, truth, answer, QUESTIONS, ASK_MAX } from '../lib/engine/chain.ts';
+import { CHAINS, chainFor, chainKey, truth, answer, QUESTIONS, ASK_MAX, STORIES, DEALS } from '../lib/engine/chain.ts';
 
 const T0 = 1_900_000_000_000;
 const act = (s: any, a: any) => { const r: any = E.act(s, a, T0 + 1000); return r.state || s; };
@@ -33,12 +33,12 @@ test('every chain is well formed, and no partner is simply the best at everythin
   }
 });
 
-test('a payments company and a razor company have different chains, and every kind of business has one', () => {
+test('a payments company and a razor company have different chains, and every kind of business has one of its own or a close relative\'s', () => {
   assert.notDeepEqual(CHAINS.upi.map((s) => s.t), CHAINS.razor.map((s) => s.t));
   assert.ok(CHAINS.upi.some((s) => /bank/i.test(s.t)) && CHAINS.razor.some((s) => /blade/i.test(s.t)));
   for (const c of ['in', 'us', 'uk', 'sg', 'ae', 'ng']) {
     E.setCountry(c);
-    for (const s of (E as any).SECTORS as any[]) assert.ok(chainFor(s.id, s.base), `${c}: ${s.id} has a chain`);
+    for (const s of (E as any).SECTORS as any[]) { assert.ok(chainFor(s.id, s.base), `${c}: ${s.id} has a chain`); if (s.base && s.base !== s.id && !['health', 'ev', 'solar', 'logistics', 'agri', 'prop'].includes(s.id)) assert.notEqual(chainKey(s.id, s.base), s.base, `${c}: ${s.id} (${s.name}) should not borrow the ${s.base} chain`); }
   }
   E.setCountry('in');
 });
@@ -70,7 +70,7 @@ test('signing a partner costs what it says, moves margin and growth, and an unre
   const t = truth(CHAINS.coffee[0], i, s1.seed);
   assert.ok(Math.abs(s1.chx.m - t.m) < .0011 && Math.abs(s1.chx.g - (1 + t.g)) < .011, 'the true terms now apply every month');
   const c1: any = E.chainInfo(s1);
-  assert.deepEqual(c1.stages[0].o[i].real, { m: Math.round(t.m * 100), g: Math.round(t.g * 100) });
+  assert.deepEqual(c1.stages[0].o[i].real, { m: Math.round(t.m * 1000) / 10, g: Math.round(t.g * 100) });
   // an unreliable partner fails within a couple of years of months
   let s: any = JSON.parse(JSON.stringify(s1)), failed = false, t1 = T0;
   for (let k = 0; k < 4000 && !failed && s.phase === 'hq' && s.mi < s1.mi + 40; k++) {
@@ -94,4 +94,38 @@ test('AI agents: replace half a team (people leave, costs fall, morale drops) or
   const ai: any = (E.chainInfo(s2) as any).ai;
   assert.ok(ai.find((x: any) => x.r === 'sup').agents === 2 && ai.find((x: any) => x.r === 'eng').tools);
   assert.equal(act(s2, { type: 'aiTeam', r: 'law', v: 1 }).agents.law, undefined, 'only teams where agents can do the work');
+});
+
+test('every chain has a story of its own, tied to one of its stages', () => {
+  for (const k of Object.keys(CHAINS)) {
+    const sy = STORIES[k];
+    assert.ok(sy, `${k} has a story`);
+    assert.ok(CHAINS[k].some((st) => st.id === sy[0]), `${k}: the story belongs to a real stage`);
+    assert.equal(sy[3].length, 3);
+    for (const c of sy[3]) for (const f of Object.keys(c[1])) assert.ok(['cashPct', 'usersPct', 'hype', 'morale'].includes(f), `${k}: ${f} is an effect the game knows`);
+  }
+});
+
+test('deal terms: a longer contract buys a better price, a trial costs more and has no lock; a backup covers a failure', () => {
+  const s0 = hq(); s0.cash = 5e8;
+  const st = (E.chainInfo(s0) as any).stages[1];
+  const std = act(JSON.parse(JSON.stringify(s0)), { type: 'chainSign', id: st.id, i: 1, k: 0 });
+  const long = act(JSON.parse(JSON.stringify(s0)), { type: 'chainSign', id: st.id, i: 1, k: 1 });
+  const trial = act(JSON.parse(JSON.stringify(s0)), { type: 'chainSign', id: st.id, i: 1, k: 2 });
+  assert.ok(long.chx.m > std.chx.m && std.chx.m > trial.chx.m, 'price follows the terms');
+  const lock = (s: any) => (E.chainInfo(s) as any).stages[1].lock;
+  assert.equal(lock(long), lock(std) + 12);
+  assert.equal(lock(trial), 0);
+  assert.equal(DEALS.length, 3);
+  const bk = act(std, { type: 'chainBackup', id: st.id });
+  assert.ok(bk.chain[st.id].bk && bk.chx.m < std.chx.m, 'a backup costs a little margin');
+  assert.ok((E.chainInfo(bk) as any).stages[1].bk);
+});
+
+test('the chain is there in the garage from the third month, without the AI team choices', () => {
+  let g: any = null;
+  play(21, 'diligent', 'razor', 'Bengaluru', 2026, 'in', undefined, { maxMi: 8, onStep: (s: any) => { if (!g && s.phase === 'garage' && s.mi >= 3) g = JSON.parse(JSON.stringify(s)); } });
+  assert.ok(g, 'a garage company');
+  const c: any = E.chainInfo(g);
+  assert.ok(c && c.phase === 'garage' && c.stages.length === 4 && /blade/i.test(c.stages[0].t));
 });

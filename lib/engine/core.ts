@@ -789,25 +789,42 @@ function yearEndCard(fyName: any,fy: any){if(!S.clim||S.phase!=='hq'||(fy.months
   hook:S.hook?{kind:S.hook.kind,t:S.hook.t,q:P?P.q:'',opts:P?[...P.opts.map(o=>({id:o.id,l:o.l,d:o.d,cost:wwCost(o.cost)})),{...WW.PREP_NONE,cost:{}}]:[]}:null};
  if(!M)M=m;else (S.sceneQ=S.sceneQ||[]).push(m)}
 /* The business chain and AI agents (lib/engine/chain.ts): who this kind of company depends on, and who does the work. */
-function chStages(){return S&&S.clim&&S.phase==='hq'?CH.chainFor(S.sector,baseOf(S.sector)):null}
-function chFx(){const L=chStages(),C=S.chain||{};let m=0,g=0;if(L)for(const st of L){const c=C[st.id];if(c&&c.o!=null){const t=CH.truth(st,c.o,S.seed);m+=t.m;g+=t.g}}S.chx={m:Math.max(-.08,Math.min(.08,Math.round(m*1000)/1000)),g:Math.max(.8,Math.min(1.35,Math.round((1+g)*100)/100))}}
+function chStages(){return S&&S.clim&&(S.phase==='hq'||(S.phase==='garage'&&(S.mi||0)>=2))?CH.chainFor(S.sector,baseOf(S.sector)):null}
+function chFx(){const L=chStages(),C=S.chain||{};let m=0,g=0;if(L)for(const st of L){const c=C[st.id];if(c&&c.o!=null){const t=CH.truth(st,c.o,S.seed);m+=t.m+(c.dm||0)-(c.bk?CH.BACKUP_M:0);g+=t.g}}S.chx={m:Math.max(-.08,Math.min(.08,Math.round(m*1000)/1000)),g:Math.max(.8,Math.min(1.35,Math.round((1+g)*100)/100))}}
 const chBase=()=>Math.max(50000,Math.round((burn()||0)*.5));
-function chLock(st: any,c: any){if(!c||c.o==null||c.out)return 0;return Math.max(0,CH.truth(st,c.o,S.seed).lock-((S.mi||0)-c.at))}
-function chainAct(a: any){const L=chStages();if(!L)return 'not now';const st=L.find(x=>x.id===a.id);if(!st)return 'bad stage';const C=S.chain||(S.chain={}),c=C[st.id]||(C[st.id]={o:null,at:0,asked:{},n:0,fails:0}),i=int(a.i,0,2);if(i==null)return 'bad choice';
+const chLk=(st: any,c: any)=>c.lk!=null?c.lk:CH.truth(st,c.o,S.seed).lock;
+function chLock(st: any,c: any){if(!c||c.o==null||c.out)return 0;return Math.max(0,chLk(st,c)-((S.mi||0)-c.at))}
+function chainAct(a: any){const L=chStages();if(!L)return 'not now';const st=L.find(x=>x.id===a.id);if(!st)return 'bad stage';const C=S.chain||(S.chain={}),c=C[st.id]||(C[st.id]={o:null,at:0,asked:{},n:0,fails:0});
+ if(a.type==='chainBackup'){if(c.o==null)return 'sign someone first';c.bk=c.bk?0:1;chFx();log(c.bk?`${st.t}: you are keeping a second partner warm. It costs a little margin every month.`:`${st.t}: you dropped the backup partner.`);return}
+ const i=int(a.i,0,2);if(i==null)return 'bad choice';
  if(a.type==='chainAsk'){const q=int(a.k,0,CH.QUESTIONS.length-1);if(q==null)return 'bad question';if(c.asked[`${i}${q}`])return;if(c.n>=CH.ASK_MAX)return toast('You have used your questions for this stage. Time to decide.')||'done';c.asked[`${i}${q}`]=1;c.n++;hbNudge('curious',1,.1);return}
- if(c.o===i)return 'done';const t=CH.truth(st,i,S.seed),brk=c.o!=null&&chLock(st,c)>0?Math.round(chBase()*.5):0,cost=Math.round(chBase()*t.setup)+brk;if(S.cash<cost)return toast(`You need ${money(cost)} to sign this.`)||'no cash';
- const was=c.o!=null?CH.truth(st,c.o,S.seed).n:'';if(cost)S.cash-=OUT(cost,'event',`${st.t}: signed ${t.n}${brk?' (and broke the old contract)':''}`);c.o=i;c.at=S.mi||0;c.out=0;chFx();
- log(`${st.t}: you signed ${t.n}${was?`, replacing ${was}`:''}.${cost?` Cost: ${money(cost)}.`:''}`,'good');emit({t:'toast',m:`${st.t}: signed ${t.n}.`})}
-/** Once a month on the campus: an unreliable partner lets you down sooner or later, and the game says which choice it was. */
-function chainStep(){const L=chStages();if(!L||S.pendingEv||M)return;const C=S.chain||{},mi=S.mi||0;if(mi-(S.chFailAt??-9)<3)return;
- for(let k=0;k<L.length;k++){const st=L[k],c=C[st.id];if(!c||c.o==null||mi-c.at<2)continue;const t=CH.truth(st,c.o,S.seed);if((hh('chf',mi*31+k*7+(S.seed%997))%1000)/1000>=(1-t.r)*.22)continue;
-  c.fails=(c.fails||0)+1;S.chFailAt=mi;const fix=Math.max(20000,Math.round(mrr()*.12)),asked=c.asked[`${c.o}1`],ago=mi-c.at;
-  S.pendingEv={title:`${st.t}: ${t.n} let you down`,text:`${st.bad.charAt(0).toUpperCase()+st.bad.slice(1)}. You signed ${t.n} ${ago} month${ago===1?'':'s'} ago${asked?', knowing they sometimes slip':', without asking how often they let customers down'}.${c.fails>1?` This is the ${c.fails===2?'second':'third or more'} time.`:''}`,
-   c:[{l:`Pay to fix it now (${money(fix)})`,fx:{cash:-fix},t:'Expensive, but customers barely notice.'},{l:'Absorb it and apologise to customers',fx:{usersPct:-3,morale:-2},t:'Some customers leave. The team spends the week saying sorry.'},
-    {l:'Tell them you are looking elsewhere',fx:{usersPct:-1.5},x:'chout:'+st.id,t:'They promise to do better. You are now free to sign someone else without a penalty.'}],
+ if(c.o===i)return 'done';const D=CH.DEALS[int(a.k,0,CH.DEALS.length-1)??0],t=CH.truth(st,i,S.seed),brk=c.o!=null&&chLock(st,c)>0?Math.round(chBase()*.5):0,cost=Math.round(chBase()*t.setup)+brk;if(S.cash<cost)return toast(`You need ${money(cost)} to sign this.`)||'no cash';
+ const was=c.o!=null?CH.truth(st,c.o,S.seed).n:'';if(cost)S.cash-=OUT(cost,'event',`${st.t}: signed ${t.n}${brk?' (and broke the old contract)':''}`);c.o=i;c.at=S.mi||0;c.out=0;c.ren=0;c.dm=D.dm;c.lk=D.lock!=null?D.lock:t.lock+D.add;chFx();
+ log(`${st.t}: you signed ${t.n}${was?`, replacing ${was}`:''} (${D.n.toLowerCase()}).${cost?` Cost: ${money(cost)}.`:''}`,'good');emit({t:'toast',m:`${st.t}: signed ${t.n}.`})}
+/** Once a month: an unreliable partner lets you down sooner or later (and the game says which choice it was), contracts
+ *  come up for renewal, and each kind of business has a story of its own. In the garage there are no pop-ups: a failure
+ *  simply costs customers, with the reason in the feed. */
+function chainStep(){const L=chStages();if(!L)return;const C=S.chain||{},mi=S.mi||0,hq=S.phase==='hq',busy=!!(S.pendingEv||M);
+ if(mi-(S.chFailAt??-9)>=5)for(let k=0;k<L.length;k++){const st=L[k],c=C[st.id];if(!c||c.o==null||mi-c.at<2)continue;const t=CH.truth(st,c.o,S.seed);if((hh('chf',mi*31+k*7+(S.seed%997))%1000)/1000>=(1-t.r)*.08)continue;
+  c.fails=(c.fails||0)+1;S.chFailAt=mi;const Bad=st.bad.charAt(0).toUpperCase()+st.bad.slice(1);
+  if(c.bk){const fee=Math.max(5000,Math.round(mrr()*.03));S.cash-=OUT(Math.min(fee,Math.max(0,S.cash)),'event',`${st.t}: backup partner stepped in`);c.saved=(c.saved||0)+1;log(`${st.t}: ${t.n} let you down (${st.bad}). Your backup partner covered it for ${money(fee)}. Customers never noticed.`,'good');toast(`${st.t}: your backup partner covered a failure.`);return}
+  if(!hq||busy){S.users=Math.max(0,Math.round(S.users*.985));log(`${st.t}: ${t.n} let you down. ${Bad}. You lost about 1.5% of your customers.`,'bad');toast(`${st.t}: ${t.n} let you down.`);return}
+  const fix=Math.max(20000,Math.round(mrr()*.08)),asked=c.asked[`${c.o}1`],ago=mi-c.at;
+  S.pendingEv={title:`${st.t}: ${t.n} let you down`,why:`Why now: you signed ${t.n} for ${st.t.toLowerCase()}, and they are right about ${Math.round(t.r*100)} months in 100.`,text:`${Bad}. You signed ${t.n} ${ago} month${ago===1?'':'s'} ago${asked?', knowing they sometimes slip':', without asking how often they let customers down'}.${c.fails>1?` This is the ${c.fails===2?'second':'third or more'} time.`:''}`,
+   c:[{l:`Pay to fix it now (${money(fix)})`,fx:{cash:-fix},t:'Expensive, but customers barely notice.'},{l:'Absorb it and apologise to customers',fx:{usersPct:-1.5,morale:-2},t:'Some customers leave. The team spends the week saying sorry.'},
+    {l:'Tell them you are looking elsewhere',fx:{usersPct:-1},x:'chout:'+st.id,t:'They promise to do better. You are now free to sign someone else without a penalty.'}],
    learn:'A cheap or fast partner is only cheap if they deliver. Founders ask for references, keep a second option warm, and avoid long contracts with anyone unproven.'};return}
- const A=S.agents||{};if((A.sup||0)>0){const q=CH.aiQuality(S.sector,baseOf(S.sector),sec().grp,'sup');if(q<.8&&(hh('aif',mi*17+(S.seed%991))%1000)/1000<.07){S.chFailAt=mi;const fix=Math.max(20000,Math.round(mrr()*.08));
-  S.pendingEv={title:'An AI agent gave a customer the wrong answer',text:`A support agent confidently told a customer something false, and they acted on it. In ${String(sec().name).toLowerCase()}, a wrong answer has real consequences. Agents now handle the work of ${A.sup} ${A.sup===1?'person':'people'} you let go.`,
+ if(!hq||busy)return;
+ /* a contract that has run its course: the partner wants better terms */
+ for(const st of L){const c=C[st.id];if(!c||c.o==null||c.ren||c.out)continue;const lk=chLk(st,c);if(lk<6||mi-c.at<Math.max(12,lk))continue;c.ren=1;const t=CH.truth(st,c.o,S.seed);
+  S.pendingEv={title:`${st.t}: time to renew with ${t.n}`,why:`Why now: the contract you signed ${mi-c.at} months ago has run out.`,text:`Your contract with ${t.n} has run its course. To renew, they want a higher price${(c.fails||0)?`, even though they let you down ${c.fails===1?'once':'more than once'}`:''}.`,
+   c:[{l:'Accept the higher price',fx:{},x:'chdm:'+st.id,t:'Simple, and it costs you half a point of margin every month from now on.'},{l:'Offer another year in exchange for the old price',fx:{},x:'chlk:'+st.id,t:'They take the certainty. You are tied in for twelve more months.'},{l:'Let the contract end and look around',fx:{usersPct:-1},x:'chout:'+st.id,t:'A bumpy few weeks. You can now sign anyone without a penalty.'}],
+   learn:'Renewal is when a supplier has the most power, because switching costs you time. Founders start talking to alternatives a few months before a contract ends.'};return}
+ /* this kind of business has a story of its own, once */
+ if(!S.chStory&&mi>=10){const key=CH.chainKey(S.sector,baseOf(S.sector)),sy=key?CH.STORIES[key]:null,c=sy?C[sy[0]]:null;if(sy&&c&&c.o!=null&&mi-c.at>=4&&(hh('chs',mi*13+(S.seed%983))%1000)/1000<.15){S.chStory=1;S.chFailAt=mi;
+  S.pendingEv={title:sy[1],why:`Why now: this comes with running a business like yours (${String(sec().name).toLowerCase()}).`,text:sy[2],c:sy[3].map(x=>({l:x[0],fx:{...x[1]},t:x[2]}))};return}}
+ const A=S.agents||{};if((A.sup||0)>0&&!S.aiBack){const q=CH.aiQuality(S.sector,baseOf(S.sector),sec().grp,'sup');if(q<.8&&(hh('aif',mi*17+(S.seed%991))%1000)/1000<.07){S.chFailAt=mi;const fix=Math.max(20000,Math.round(mrr()*.08));
+  S.pendingEv={title:'An AI agent gave a customer the wrong answer',why:'Why now: you replaced support people with AI agents in a business where they fit poorly.',text:`A support agent confidently told a customer something false, and they acted on it. In ${String(sec().name).toLowerCase()}, a wrong answer has real consequences. Agents now handle the work of ${A.sup} ${A.sup===1?'person':'people'} you let go.`,
    c:[{l:`Refund them and review every agent reply for a month (${money(fix)})`,fx:{cash:-fix,hype:1},t:'Slow and costly. The story ends there.'},{l:'Apologise and move on',fx:{usersPct:-2,hype:-4},t:'They post the screenshots. Others share their own.'},{l:'Put a person back in charge of anything risky',fx:{cash:-Math.round(roleSal('sup')*2)},x:'aiback',t:'You hire one person back to check the agents. Mistakes drop sharply.'}],
    learn:'AI agents are cheap and tireless, and sometimes confidently wrong. Companies that do this well keep a person responsible for anything touching money, health or safety.'}}}}
 const agE=(r: any)=>{const A=S.agents,T=S.aiTools;if(!A&&!T)return 0;const q=CH.aiQuality(S.sector,baseOf(S.sector),sec().grp,r);return ((A&&A[r])||0)*q+((T&&T[r])?st(r)*.2:0)};
@@ -820,10 +837,10 @@ function aiAct(a: any){if(!S.clim||S.phase!=='hq')return 'not now';const r=Strin
   log(`${rn(r)}: everyone trained to work with AI tools. Nobody left, and each person now gets more done.`,'good');emit({t:'toast',m:`${rn(r)} now work with AI tools.`});return}
  return 'bad choice'}
 export function chainInfo(state:GameState){if(state&&state!==S)bindView(state);const L=chStages();if(!L)return null;const C=S.chain||{},base=chBase();
- const stages=L.map(st=>{const c=C[st.id]||{o:null,asked:{},n:0,fails:0};return{id:st.id,t:st.t,q:st.q,signed:c.o,since:c.o!=null?(S.mi||0)-c.at:0,lock:chLock(st,c),left:Math.max(0,CH.ASK_MAX-(c.n||0)),fails:c.fails||0,brk:c.o!=null&&chLock(st,c)>0?Math.round(base*.5):0,
-  o:st.o.map((o,i)=>{const t=CH.truth(st,i,S.seed),known: any={};CH.QUESTIONS.forEach((_,q)=>{if(c.asked[`${i}${q}`])known[q]=CH.answer(t,q)});return{n:t.n,d:t.d,cost:Math.round(base*t.setup),known,real:c.o===i?{m:Math.round(t.m*100),g:Math.round(t.g*100)}:null}})}});
+ const stages=L.map(st=>{const c=C[st.id]||{o:null,asked:{},n:0,fails:0};return{id:st.id,t:st.t,q:st.q,signed:c.o,since:c.o!=null?(S.mi||0)-c.at:0,lock:chLock(st,c),left:Math.max(0,CH.ASK_MAX-(c.n||0)),fails:c.fails||0,bk:!!c.bk,saved:c.saved||0,brk:c.o!=null&&chLock(st,c)>0?Math.round(base*.5):0,
+  o:st.o.map((o,i)=>{const t=CH.truth(st,i,S.seed),known: any={};CH.QUESTIONS.forEach((_,q)=>{if(c.asked[`${i}${q}`])known[q]=CH.answer(t,q)});return{n:t.n,d:t.d,cost:Math.round(base*t.setup),known,real:c.o===i?{m:Math.round((t.m+(c.dm||0)-(c.bk?CH.BACKUP_M:0))*1000)/10,g:Math.round(t.g*100)}:null}})}});
  const ai=CH.AI_ROLES.filter(r=>ROLES[r]).map(r=>{const q=CH.aiQuality(S.sector,baseOf(S.sector),sec().grp,r),n=Math.floor(st(r)/2);return{r,n:rn(r),people:st(r),agents:(S.agents&&S.agents[r])||0,tools:!!(S.aiTools&&S.aiTools[r]),fit:q>=.95?'good':q>=.78?'fair':'poor',why:CH.AI_WHY[r],half:n,sev:2*n*roleSal(r),save:Math.round(n*roleSal(r)*.85*cityMul('sal')),train:Math.round(st(r)*roleSal(r))}});
- return{sector:sec().name,stages,qs:CH.QUESTIONS,fx:S.chx||{m:0,g:1},done:stages.filter(x=>x.signed!=null).length,ai,aiCost:aiCost()}}
+ return{sector:sec().name,phase:S.phase,deals:CH.DEALS.map(d=>({n:d.n,d:d.d})),stages,qs:CH.QUESTIONS,fx:S.chx||{m:0,g:1},done:stages.filter(x=>x.signed!=null).length,ai,aiCost:aiCost()}}
 function liveStep(now: any){(S.inbox||[]).forEach((m: any)=>{if(!m.rt||!m.c||m.res)return;
  /* you answered: the other side replies a little later, as in real life */if(m.ans!=null){if(now>=m.wait){msgResolve(m,m.ans,false);m.unread=1;log(`${m.from||'They'} replied: ${m.title}`)}return}
  if(now>=m.rt)msgResolve(m,m.def!=null?m.def:m.c.length-1,true)})}
@@ -996,6 +1013,7 @@ function closeMonth(rev: any,sal: any,ops: any){try{prepStep();chainStep()}catch
   const capex=-Math.round((L.cur.build||0)+(L.cur.land||0));S.fa=(S.fa||[]).filter((x: any)=>x.left>0);if(capex>0)S.fa.push({a:capex,left:60});let dep=0;for(const x of S.fa){dep+=x.a/60;x.left--}dep=Math.round(dep);
   const bs=Math.round((L.cur.wc||0)+(L.cur.short||0)+(L.cur.ap||0));rec.bs=bs;rec.ap=Math.round(S.ap||0);
   rec.capex=capex;rec.dep=dep;rec.oneoff=other+capex-bs;rec.upk=bldUpkeep();rec.pbt=rec.ebitda+rec.oneoff-dep}
+ /* salaries by role are a snapshot of today's team; people who joined mid-month were paid for part of it, so the split is scaled to what was actually paid */if(rec.pr){const t: any=Object.values(rec.pr).reduce((a: any,b: any)=>a+b,0);if(t>sal&&t>0)for(const k in rec.pr)rec.pr[k]=Math.round(rec.pr[k]*sal/t)}
  const fy=f.fys[rec.fy]||(f.fys[rec.fy]={rev:0,pbt:0,tax:0,gst:0,months:0});fy.rev+=rev;fy.sal=(fy.sal||0)+sal;fy.mk=(fy.mk||0)+mk;fy.inf=(fy.inf||0)+inf;fy.off=(fy.off||0)+off;fy.adm=(fy.adm||0)+adm;fy.pbt+=rec.pbt;fy.gst+=rec.gst;fy.months++;
  if((((S.sm||0)+i)%12+12)%12===fyEnd()){const yt=FIN.yearEndTax(fy.pbt,f.loss,PK?PK.tax:TAXR),tx=yt.taxable,tax=yt.tax;f.loss=yt.lossCarried;
   fy.tax=tax;fy.closed=1;rec.tax=tax;
@@ -1067,7 +1085,7 @@ function pick0(c: any){S.style=S.style||{risk:0,safe:0};S.style[c.odds?'risk':'s
 
 /* ---------- the early months ---------- */
 function resolveMonth(){const i: any=sec();
- const gr=.11*(S.hype/50+.15)*i.g*(1+aff())*(S.morale<30?.4:1)*(1-.2*crowd())*growthMul();
+ const gr=.11*(S.hype/50+.15)*i.g*(1+aff())*(S.morale<30?.4:1)*(1-.2*crowd())*growthMul()*((S.chx&&S.chx.g)||1);
  const nu=Math.round(S.users*gr+10+S.team*14+lev().budget/cacV());const churn=S.morale<30?Math.round(S.users*.06):0;
  S.users=Math.max(0,S.users+nu-churn);const rev=mrr(),bn=burn(),cg=cogs(rev);S.cash+=ACC(rev,salG(),bn-salG());
  S.hype=Math.round(S.hype*.88+3);S.morale=clamp(S.morale-3);S.month++;stat('month');S.mi=S.month-1;alUse();climStep();ageMonth();S.hist.push(rev);S.peak=Math.max(S.peak,rev);
@@ -1201,7 +1219,11 @@ function brainBeat(){if(!S.clim)return null;const br=S.br||(S.br={tension:30,las
  {/* stress-aware pacing: a founder in a rough patch gets a breather instead of another threat (unless the threat is critical); a founder cruising gets a challenge */const ss=stressNow();br.stress=ss;
   if(ss>=B2.paceRules().high&&beat==='threat'&&!(top&&top.score>=.9))beat=best?'opportunity':'breather';else if(ss<=B2.paceRules().low&&beat==='normal'&&top&&hh('pace',S.mi||0)%2===0)beat='threat'}
  br.streak=beat===br.last?br.streak+1:1;br.last=beat;br.beat=beat;br.top=top||null;br.best=best||null;return beat}
-const brainTag=(e: any)=>{if(!e||e.why)return e;const w=brainWhy(e)||habitWhy(e);return w?{...e,why:w}:e};
+const brainTag=(e: any)=>{if(!e||e.why)return e;let w=brainWhy(e)||habitWhy(e);
+ /* every pop-up says where it came from: a strain or strength in the company, a habit, an earlier choice, the kind of business, or plain luck */
+ if(!w){const arc=Array.isArray(e.arc)?{name:e.arc[0],step:e.arc[1]}:e.arc,c=(()=>{try{return e.cause?e.cause(S):''}catch(x){return ''}})();
+  w=c?`Why now: ${c}.`:arc&&arc.step>1?`Why now: this follows from what you chose earlier in "${arc.name}".`:e.sec||e.grp?`Why now: this comes with running a business like yours (${String(sec().name).toLowerCase()}).`:e.cty?'Why now: this comes with doing business in this country.':e.acq||e.board?'':'Why now: nothing you did. This is luck, and it reaches most companies sooner or later.'}
+ return w?{...e,why:w}:e};
 function brainHit(e: any){/* a crisis releases tension; a good month lowers it a little */if(!S.br)return;S.br.tension=Math.max(0,S.br.tension-(e&&e.tl?35:20))}
 /** How much more (or less) likely an event is this month, given what the brain wants. */
 /* ---------- the player model: what the game learns from how you play ----------
@@ -1343,6 +1365,7 @@ export function adviceInfo(){if(!S||!S.clim||S.phase!=='hq')return [];const T=(f
    A marketing increase that would leave under six months is cut to the most the company can safely spend. */
 function advCheck(a: any,L: any){const T=(f: any,d: any)=>{try{return f()}catch(e){return d}};const nb=T(()=>netBurn(),0),rwNow=nb>0?S.cash/nb:99,act=a.act||{};let once=0,month=0;
  if(act.type==='levers'&&act.budget!=null)month=act.budget-L.budget;else if(act.type==='build')once=T(()=>cost(act.t,1),0);else if(act.type==='file')once=T(()=>regCost(REGS.find(r=>r.id===act.id)),0);else if(act.type==='launch'){const x=T(()=>launchInfo().list.find((y: any)=>y.id===act.id),null);once=x?x.cost:0}
+ else if(act.type==='hire'){/* never suggest a hire the company cannot pay for today */if(T(()=>hireCost(act.r),0)>S.cash)return null;return a}
  else return a;// hires carry their own plan (hirePlan); price and discount changes cost nothing up front
  if(!once&&!month)return a;const rwA=nb+month>0?(S.cash-once)/(nb+month):99,r=(x: any)=>x>=99?'a profitable company':`about ${Math.max(0,Math.round(x))} month${Math.round(x)===1?'':'s'} of cash`;
  if(month>0&&rwA<6){const room=nb>0?S.cash/6-nb:S.cash/6-nb;const safe=Math.floor(Math.max(0,L.budget+room)/1000)*1000;if(safe<=L.budget+10000)return null;
@@ -2957,6 +2980,8 @@ function endlessChoice(c: any){const sz=c.sz||Math.max(200000,Math.round(arr()*.
   else if(c.x==='automate'){hbNudge('automate',1,.5);/* AI agents replace half the support team and a quarter of operations: two months' severance each, and the agents keep covering those customers */const ns=Math.floor(st('sup')*.5),no=Math.floor(st('ops')*.25),n=ns+no;if(n){S.staff.sup-=ns;S.staff.ops-=no;const sev=2*(ns*roleSal('sup')+no*roleSal('ops'));S.cash=SETC(Math.max(0,S.cash-sev),'salary','Severance: roles taken over by AI agents');log(`${n} ${n===1?'person was':'people were'} let go as AI agents took over their work. Severance: ${money(sev)}. The rest of the team is watching how you handle it.`,'bad')}S.aiSup=(S.aiSup||0)+Math.max(4000,ns*4000)}
   else if(c.x==='reskill'){hbNudge('automate',.3,.3);hbNudge('care',1,.2);/* training costs about a month of the team's salary, nobody leaves, and agents make each support person cover more customers */const cost=Math.round((heads()||1)*40000);S.cash=SETC(Math.max(0,S.cash-cost),'event','Training the team to work with AI agents');S.aiSup=(S.aiSup||0)+st('sup')*2000+2000}
  else if(typeof c.x==='string'&&c.x.startsWith('chout:')){const cc=S.chain&&S.chain[c.x.slice(6)];if(cc)cc.out=1}
+ else if(typeof c.x==='string'&&c.x.startsWith('chdm:')){const cc=S.chain&&S.chain[c.x.slice(5)];if(cc){cc.dm=Math.max(-.02,Math.round(((cc.dm||0)-.005)*1000)/1000);cc.at=S.mi||0;cc.ren=0;chFx()}}
+ else if(typeof c.x==='string'&&c.x.startsWith('chlk:')){const cc=S.chain&&S.chain[c.x.slice(5)];if(cc){cc.at=S.mi||0;cc.lk=12;cc.ren=0}}
  else if(c.x==='aiback'){S.aiSup=(S.aiSup||0)+2000;S.aiBack=1}
  else if(c.x==='loan'){(S.loans=S.loans||[]).push({k:'debt',emi:Math.round(sz*3/24),share:0,left:Math.round(sz*3/24)*24});S.cash+=IN(sz*3,'loan','Expansion loan received');if(S.fin&&S.fin.cur)S.fin.cur.raised+=sz*3}
  else if(c.x==='later')S.succAsk=0,S.succAt=S.mi+36;else if(c.x==='succ'){S.endSucc=1}}
@@ -2987,7 +3012,7 @@ const ACTIONS={
  collectAll:()=>{if(S.phase!=='hq')return 'not now';collectAll()},
  fcase:(a: any)=>caseRun(Array.isArray(a.ans)?a.ans:[],ACT_NOW),
  djob:(a: any)=>djRun(a,ACT_NOW),
- pplUse:(a: any)=>useAbility(String(a.id||'')),negStart:(a: any)=>wpAct(a,ACT_NOW),skStart:(a: any)=>wpAct(a,ACT_NOW),skAns:(a: any)=>wpAct(a,ACT_NOW),negOffer:(a: any)=>wpAct(a,ACT_NOW),negAccept:(a: any)=>wpAct(a,ACT_NOW),negWalk:(a: any)=>wpAct(a,ACT_NOW),sprint:(a: any)=>wpAct(a,ACT_NOW),draft:(a: any)=>wpAct(a,ACT_NOW),explore:(a: any)=>wpAct(a,ACT_NOW),prep:(a: any)=>wwAct(a,ACT_NOW),chainAsk:(a: any)=>chainAct(a),chainSign:(a: any)=>chainAct(a),aiTeam:(a: any)=>aiAct(a),
+ pplUse:(a: any)=>useAbility(String(a.id||'')),negStart:(a: any)=>wpAct(a,ACT_NOW),skStart:(a: any)=>wpAct(a,ACT_NOW),skAns:(a: any)=>wpAct(a,ACT_NOW),negOffer:(a: any)=>wpAct(a,ACT_NOW),negAccept:(a: any)=>wpAct(a,ACT_NOW),negWalk:(a: any)=>wpAct(a,ACT_NOW),sprint:(a: any)=>wpAct(a,ACT_NOW),draft:(a: any)=>wpAct(a,ACT_NOW),explore:(a: any)=>wpAct(a,ACT_NOW),prep:(a: any)=>wwAct(a,ACT_NOW),chainAsk:(a: any)=>chainAct(a),chainSign:(a: any)=>chainAct(a),chainBackup:(a: any)=>chainAct(a),aiTeam:(a: any)=>aiAct(a),
  ev:(a: any)=>{if(!M||M.k!=='event')return S.phase==='over'?'done':'no event';const i=int(a.i,0,4);if(i==null||!M.e.c[i])return 'bad choice';storyRead(M.e,a.rt);return evChoose(i)},
  attackMenu:()=>'not now',attackMenu0:()=>{if(S.phase!=='hq'||S.clock<S.cd||M)return 'not now';const base=rivalP();M={k:'attack',rv:[.6,1,1.5].map(f=>{const p=Math.round(base*f*(.85+rng()*.3));return{n:RIV(),p,cost:Math.round(p*7200)}})}},
  attack:(a: any)=>{if(!M||M.k!=='attack')return 'not now';const k=int(a.k,0,2);if(k==null)return 'bad choice';return attack(k)},
@@ -3086,7 +3111,17 @@ export {COUNTRY_LIST,PACKS};
 function bind(state: any){applyPack(state.country||'in');S=state;M=S.pending||null;EV=[];QUIET=false;TRSC=TRME=TRALT=null;migrate();ensureCast()}
 /** a term sheet only stays while its investor is still in: anyone who passed or pulled out takes theirs with them */
 function frClean(){const f=S&&S.fr;if(!f||!f.sheets||!f.inv)return;const out=new Set(f.inv.filter((y: any)=>y.st==='pass').map((y: any)=>y.id));if(out.size)f.sheets=f.sheets.filter((s: any)=>!out.has(s.id))}
-function finish(now: any){if(S&&S.phase==="hq")placeFix();if(!M)nextScene();/* every result gets its own number, so the screen can tell one it has shown from a new one */if(M&&M.k==='evout'&&!M.id)M.id=(S.evN=(S.evN||0)+1);if(S&&S.phase&&S.phase!=='intro')ledCheck();ensureCast();if(S){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
+/* Every decision pop-up says where it came from. Events the brain picks are tagged when they are drawn (brainTag); this
+   covers the rest: the economy, the company's cash, investors, and the business chain. */
+function whyAll(e: any){if(!e||e.why||!S||!S.clim)return e;const t=String(e.title||''),T=(f: any,d: any)=>{try{return f()}catch(x){return d}};let w='';
+ if(/^\d{4}: /.test(t)||e.y)w='Why now: this is happening to the whole economy, not only to you.';
+ else if(/Runway check|Payroll is due|Creditors want|Last chance|payment bounces|Tomorrow you pay/.test(t))w=`Why now: your cash. ${money(Math.round(S.cash))} in the bank against ${money(T(()=>S.phase==='hq'?payroll()+opsCost():burn(),0))} of costs a month.`;
+ else if(/board meeting|board says|The board/.test(t))w=`Why now: you have investors (you own ${S.own}%), and the board meets every quarter.`;
+ else if(/wants customer calls|security review|due diligence/i.test(t))w='Why now: someone is about to put money in or sign a large deal, and they check first.';
+ else if(/cuts prices|undercut/i.test(t)&&S.rival)w=`Why now: your prices against ${S.rival.n}'s.`;
+ if(!w){const b=brainTag(e);return b}
+ return{...e,why:w}}
+function finish(now: any){if(S&&S.phase==="hq")placeFix();if(!M)nextScene();if(M&&M.k==='event'&&M.e&&!M.e.why)M.e=whyAll(M.e);/* every result gets its own number, so the screen can tell one it has shown from a new one */if(M&&M.k==='evout'&&!M.id)M.id=(S.evN=(S.evN||0)+1);if(S&&S.phase&&S.phase!=='intro')ledCheck();ensureCast();if(S){deepNames(M);deepNames(EV);if(S.log)for(let i=Math.max(0,S.log.length-12);i<S.log.length;i++)deepNames(S.log[i])}S.pending=M;S.ts=now;S.v=(S.v||0)+1;return{state:S,events:EV}}
 const clone=(o: any)=>JSON.parse(JSON.stringify(o));
 
 export type GameState=any;
