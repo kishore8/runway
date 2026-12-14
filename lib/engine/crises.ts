@@ -8,11 +8,11 @@
 /* Amounts that depend on the company: X is {burn, mrr, arr, cash, runway, heads, money}. need(X) says when the event can happen. */
 const L=(v: any)=>Math.max(100000,Math.round(v/100000)*100000);
 export const CRISES = [
-  {title:'Your app is down on sale day',tl:40,text:'It is your biggest sale of the year and the app has been crashing for 6 minutes. Support is flooded, and Twitter is asking if you shut down. Every minute costs orders.',
+  {title:'Your site is down on sale day',tl:40,text:'It is your biggest sale of the year and your website and app have been crashing for 6 minutes. Support is flooded, and Twitter is asking if you shut down. Every minute costs orders.',
    c:[{l:'Roll back the last release',odds:.65,win:{fx:{hype:3,cashPct:-1},t:'The old version holds. You lost 14 minutes of sales and gained a lesson about Friday deploys.'},lose:{fx:{usersPct:-3,hype:-8,cashPct:-4},t:'The rollback also breaks. Forty minutes down, and the screenshots are everywhere.'}},
     {l:'Buy emergency server capacity (₹3L)',fx:{cash:-300000,hype:2},t:'Costly, but it stays up. Your bill is brutal and nobody remembers the outage.'},
     {l:'Post an honest apology and wait for the fix',fx:{hype:-3,usersPct:-2},t:'People forgive honesty. They do not forgive the lost cart.'}],
-   to:{fx:{hype:-10,usersPct:-5,cashPct:-4},t:'No call was made while the app stayed down. By the time you acted, the customers were gone.'}},
+   to:{fx:{hype:-10,usersPct:-5,cashPct:-4},t:'No call was made while the site stayed down. By the time you acted, the customers were gone.'}},
 
   {title:'A researcher says your data is exposed',cty:'in',tl:45,text:'A security researcher emails: your database is open to the internet, with 20,000 user phone numbers and emails visible. He has told no one else yet. Under Indian rules, serious incidents must be reported to CERT-In within 6 hours.',
    c:[{l:'Fix it now and report to CERT-In and users',fx:{cash:-200000,hype:-4,morale:3},t:'A rough day, then respect. The researcher posts a thank-you instead of a warning.'},
@@ -152,7 +152,7 @@ export const CRISES = [
     {l:'Negotiate a coexistence deal',fx:{cash:-300000},t:'You agree on categories and logos. Everyone gets back to work.'}],
    to:{fx:{cash:-500000,hype:-5},t:'The 14 days expired and they filed for an injunction.'}},
 
-  {title:'Payroll is short by ₹14 lakh in 2 days',tl:50,text:'A customer payment slipped by two weeks, and payroll goes out in two days. The bank balance is ₹14 lakh short.',
+  {title:'Payroll is short by ₹14 lakh in 2 days',tl:50,need:(X: any)=>X.cash<X.burn*4,text:'A customer payment slipped by two weeks, and payroll goes out in two days. The bank balance is ₹14 lakh short.',
    c:[{l:'Draw a one-month overdraft at 14%',fx:{cashPct:-1,morale:2},t:'Payroll goes out on time. A small interest charge.'},
     {l:'Founders defer their own salaries',fx:{morale:6},t:'The team sees you putting yourselves last. It earns real loyalty.'},
     {l:'Pay half now, the rest next week',fx:{morale:-12,hype:-2},t:'Some people have EMIs. Some do not forget.'}],
@@ -164,7 +164,7 @@ export const CRISES = [
     {l:'Decline and keep your options open',fx:{hype:3,morale:2},t:'You stay independent. The cash cushion you wanted does not come.'}],
    to:{fx:{hype:-3},t:'The offer lapsed. They signed with your competitor the next morning.'}},
 
-  {title:'Your marketing agency sent you fake installs',tl:40,text:'Your analytics show 30% of last month\'s paid installs came from bot farms and never opened the app. You paid ₹22 lakh for them.',
+  {title:'Your marketing agency sent you fake sign-ups',tl:40,text:'Your analytics show 30% of last month\'s paid sign-ups came from bot farms and never came back. You paid ₹22 lakh for them.',
    c:[{l:'Demand a refund and fire the agency',odds:.6,win:{fx:{cash:1500000,hype:2},t:'The agency gives back most of it, and your metrics are clean again.'},lose:{fx:{cash:-300000,morale:-3},t:'They deny it and a legal fight begins.'}},
     {l:'Pause all spend and audit every channel first',fx:{cashPct:2,usersPct:-3},t:'You stop the bleeding. Your growth dips for a month.'},
     {l:'Keep going, the numbers look fine in the deck',fx:{cashPct:-6,hype:-3},t:'You keep paying for vanity numbers. The investors will notice.'}],

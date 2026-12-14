@@ -61,3 +61,11 @@ test('every crisis is well formed', async () => {
     for (const x of c.c) assert.ok(x.l && (x.t || (x.win && x.lose)), c.title + ' choice text');
   }
 });
+
+test('crises fit the company: a payroll shortfall needs thin cash, and goods businesses get no app-only wording', async () => {
+  const { CRISES } = await import('../lib/engine/crises.ts') as any;
+  const pay = CRISES.find((c: any) => /^Payroll is short/.test(c.title));
+  assert.equal(pay.need({ cash: 1e9, burn: 1e6 }), false, 'a company with years of cash is never "short" for payroll');
+  assert.equal(pay.need({ cash: 2e6, burn: 1e6 }), true);
+  for (const c of CRISES) assert.ok(!/installs|opened the app|the app has been/i.test(c.title + ' ' + c.text), c.title);
+});
