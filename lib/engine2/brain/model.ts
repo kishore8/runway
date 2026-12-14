@@ -125,3 +125,34 @@ export function storyWeight(kind: string, eng: Record<string, { v: number; n: nu
 }
 
 export const paceRules = (): { high: number; low: number; troubleX: number } => (W as any).PACE || { high: 101, low: -1, troubleX: 1 };
+
+/* ---- chances: what the player has built decides how a risky choice goes ---- */
+export type OddsWhy = { t: string; s: number };
+const sig = (x: number) => 1 / (1 + Math.exp(-x));
+const logit = (p: number) => Math.log(p / (1 - p));
+/** The log-odds move for a domain, from the company's features and the founder's track record there (-1..1), with reasons. */
+export function oddsShift(domain: string, f: Features, rec = 0): { shift: number; why: OddsWhy[] } {
+  const O = (W as any).ODDS, terms = O.domains[domain] || O.domains.general;
+  const g: Features = { ...f, runwayC: Math.min(24, f.runway ?? 99) };
+  const why: OddsWhy[] = [];
+  let shift = 0;
+  for (const t of terms) {
+    const v = Math.max(t.lo ?? -1, Math.min(t.hi ?? 1, ((g[t.f] ?? t.c) - t.c) / t.s)), s = t.w * v;
+    if (Math.abs(s) < 0.04) continue;
+    shift += s; const txt = s > 0 ? t.up : t.down; if (txt) why.push({ t: txt, s });
+  }
+  if (Math.abs(rec) > 0.1) { const s = O.rec * rec; shift += s; why.push({ t: s > 0 ? 'you prepared for this kind of thing before' : 'you have gambled on this kind of thing before', s }); }
+  shift = Math.max(-O.cap, Math.min(O.cap, shift));
+  why.sort((a, b) => Math.abs(b.s) - Math.abs(a.s));
+  return { shift, why };
+}
+/** The chance a risky choice works for this company: the story's base chance moved by oddsShift. */
+export function oddsFor(base: number, domain: string, f: Features, rec = 0): { p: number; base: number; why: OddsWhy[] } {
+  const O = (W as any).ODDS, b = Math.max(0.02, Math.min(0.98, base)), { shift, why } = oddsShift(domain, f, rec);
+  return { p: Math.max(O.min, Math.min(O.max, sig(logit(b) + shift))), base: b, why };
+}
+/** How big a safe choice's effect turns out: 1 is as written; the company moves it by up to ±size, plus a little noise. */
+export function sizeFor(domain: string, f: Features, rec: number, u: number): { m: number; why: OddsWhy[] } {
+  const O = (W as any).ODDS, { shift, why } = oddsShift(domain, f, rec);
+  return { m: 1 + O.size * Math.tanh(shift) + O.noise * (2 * u - 1), why };
+}

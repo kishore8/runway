@@ -18,6 +18,12 @@ export type PlayOpts = { client?: boolean; gaps?: boolean; report?: (kind: strin
 const QOK = new Set(['collect', 'collectAll', 'build', 'upgrade', 'hire', 'fire', 'levers', 'dismiss', 'file', 'land', 'builder', 'speed']);
 const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]), (st.pend || []).map((p: any) => p.r), st.lev, st.staff, st.regs, st.loc]);
 
+/* a smart founder reads the chances the game shows: takes a risk only when it is likely to work, otherwise the safe choice */
+function smartPick(cs: any[], allowed: number[]): number {
+  const X = E as any; let best = -1, bs = -9;
+  for (const j of allowed) { const c = cs[j]; if (!c || c.shut || c.sell || c.pe || c.loan) continue; const o = c.odds ? X.oddsNow(c) : null; const sc = o ? (o.p >= 0.6 ? 1 + o.p : o.p - 0.5) : 1.5; if (sc > bs) { bs = sc; best = j; } }
+  return best;
+}
 export function play(seed: number, style: Style, sector: string, city: string, year: number, country = 'in', sink?: (v: any) => void, opts: PlayOpts = {}) {
   const R = rnd(opts.botSeed ?? seed * 7 + 1); // the bot's own random picks (its choices), separate from the game's luck when botSeed is given
   let now = 1_800_000_000_000;
@@ -82,9 +88,10 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     if (p) {
       if (p.k === 'scene') { if (p.choices) { const ok = p.choices.map((c: any, i: number) => (c.shut ? -1 : i)).filter((i: number) => i >= 0); act({ type: 'scene', i: ok[Math.floor(R() * ok.length)] }); } else act({ type: 'dismiss' }); continue; }
       if (p.k === 'quiz') { act({ type: 'ans', i: Math.floor(R() * 3) }); continue; }
-      if (p.k === 'event') { const c = p.e.c; const sell = c.findIndex((x: any) => x.sell || x.pe); /* nobody picks 'close the company' at random: only a lazy founder gives up that way, and only sometimes */const open = c.map((x: any, j: number) => (x.shut && !(style === 'lazy' && R() < 0.3) ? -1 : j)).filter((j: number) => j >= 0); /* a careful founder whose company has stopped growing takes a fair strategic offer (one that pays them) */const fair = c.findIndex((x: any) => x.sell && !x.pe); const i = sell >= 0 ? (style === 'risky' && R() < 0.3 ? sell : style === 'diligent' && fair >= 0 && (state.mi || 0) >= 60 && (() => { const ms = state.fin?.months || []; return ms.length > 3 && ms[ms.length - 1].rev < ms[ms.length - 4].rev * 1.06; })() ? fair : c.length - 1) : open.length ? open[Math.floor(R() * open.length)] : Math.floor(R() * c.length); act({ type: 'ev', i }); continue; }
+      if (p.k === 'event') { const c = p.e.c; const sell = c.findIndex((x: any) => x.sell || x.pe); /* nobody picks 'close the company' at random: only a lazy founder gives up that way, and only sometimes */const open = c.map((x: any, j: number) => (x.shut && !(style === 'lazy' && R() < 0.3) ? -1 : j)).filter((j: number) => j >= 0); /* a careful founder whose company has stopped growing takes a fair strategic offer (one that pays them) */const fair = c.findIndex((x: any) => x.sell && !x.pe); const smart = style === 'diligent' && process.env.SMART !== '0' ? smartPick(c, open) : -1; const i = smart >= 0 && sell < 0 ? smart : sell >= 0 ? (style === 'risky' && R() < 0.3 ? sell : style === 'diligent' && fair >= 0 && (state.mi || 0) >= 60 && (() => { const ms = state.fin?.months || []; return ms.length > 3 && ms[ms.length - 1].rev < ms[ms.length - 4].rev * 1.06; })() ? fair : c.length - 1) : open.length ? open[Math.floor(R() * open.length)] : Math.floor(R() * c.length); act({ type: 'ev', i }); continue; }
       if (p.k === 'pitch') { act({ type: 'pa', i: style === 'risky' ? Math.floor(R() * p.qs[p.step].a.length) : 0 }); continue; }
       if (p.k === 'deck') { act({ type: 'deck', i: 0 }); continue; }
+      if (p.k === 'term' && style === 'diligent' && process.env.SMART !== '0' && p.g?.ipo && (E as any).ipoBook && (E as any).ipoBook(p.conf).cov < 1) { act({ type: 'walk' }); continue; }
       if (p.k === 'term') { act({ type: 'term', p: p.g.ipo ? 10 : style === 'risky' ? 30 : 20 }); continue; }
       if (p.k === 'qtr') { act({ type: 'guide', i: style === 'risky' ? 2 : style === 'lazy' ? 1 : 0 }); continue; }
       act({ type: 'dismiss' });
@@ -99,7 +106,8 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if (!card) { stuckAt = 'no card ' + state.card; break; }
       const open = card.c.map((c: any, i: number) => ({ c, i })).filter(({ c }: any) => !c.need || E.done(c.need));
       if (!open.length) { stuckAt = 'all choices locked on ' + card.id; break; }
-      const pick = style === 'risky' ? open.find(({ c }: any) => c.odds) || open[0] : open[Math.floor(R() * open.length)];
+      const sp = style === 'diligent' && process.env.SMART !== '0' ? smartPick(open.map((o: any) => o.c), open.map((_: any, j: number) => j)) : -1;
+      const pick = sp >= 0 ? open[sp] : style === 'risky' ? open.find(({ c }: any) => c.odds) || open[0] : open[Math.floor(R() * open.length)];
       act({ type: 'choose', i: pick.i });
       continue;
     }
@@ -133,10 +141,11 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         const hq = state.b.find((b: any) => b.t === 'hq' && b.i < E.PLOT);
         if (!holdIPO && hq && !hq.up && E.busy() < state.builders && E.heads() + 2 >= E.seats() && state.cash > E.cost('hq', hq.lvl + 1) * 3 && hq.lvl < 6) act({ type: 'upgrade', i: hq.i });
         // a careful founder also reads the next round's checklist: when the only thing missing is a bigger HQ, build it
-        else if (gNow?.hq && E.hqL() < gNow.hq && m >= (X.goalAt ? X.goalAt(gNow) : gNow.at) && hq && !hq.up && E.busy() < state.builders && state.cash > E.cost('hq', hq.lvl + 1) * 1.5) act({ type: 'upgrade', i: hq.i });
+        else if (gNow?.hq && E.hqL() < gNow.hq && (m >= (X.goalAt ? X.goalAt(gNow) : gNow.at) || state.users >= E.cap() * 0.95) && hq && !hq.up && E.busy() < state.builders && state.cash > E.cost('hq', hq.lvl + 1) * 1.5) act({ type: 'upgrade', i: hq.i }); // full and the next round needs a bigger HQ: build it
         E.bindView(state);
-        const up = state.b.filter((b: any) => !b.up && b.lvl && b.t !== 'hq' && (b.t !== 'farm' || state.users > E.cap() * 0.85)).sort((a: any, b: any) => a.lvl - b.lvl)[0];
-        if (!holdIPO && up && E.busy() < state.builders && rw > 12 && state.cash > E.cost(up.t, up.lvl + 1) * 4 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
+        const full = state.users > E.cap() * 0.85;
+        const up = state.b.filter((b: any) => !b.up && b.lvl && b.t !== 'hq' && (b.t !== 'farm' || full) && b.lvl < E.maxL(b.t, E.cityOf(b.i))).sort((a: any, b: any) => (full ? (a.t === 'farm' ? -10 : 0) - (b.t === 'farm' ? -10 : 0) : 0) + a.lvl - b.lvl)[0];
+        if ((!holdIPO || (full && up && up.t === 'farm')) && up && E.busy() < state.builders && rw > 12 && state.cash > E.cost(up.t, up.lvl + 1) * 4 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
         E.bindView(state);
         // a careful founder reads the inbox: answers operations problems with the first (real) fix and other messages sensibly
         for (const msg of (state.inbox || []).filter((x: any) => x.c && !x.res).slice(0, 3)) { act({ type: 'msg', id: msg.id, i: 0 }); E.bindView(state); }
