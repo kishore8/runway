@@ -40,6 +40,8 @@ const Action = z
     c: z.number().int().min(0).max(7).optional(),
     e: z.number().int().min(0).max(5).optional(),
     // how long a story was read before answering, and how long a skill-game answer took (milliseconds)
+    // a quick game's points (the score is sent as p, 0-100)
+    pts: z.number().int().min(0).max(5000).optional(),
     rt: z.number().min(0).max(36e5).optional(),
     ms: z.number().min(0).max(36e5).optional(),
     // taps since the last send, by kind (money, inbox, team, building, market, learning, advice, other)

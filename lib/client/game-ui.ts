@@ -15,6 +15,7 @@ const THREE: any = THREE_, RoundedBoxGeometry: any = RoundedBoxGeometry_, RoomEn
 import * as E from '@/lib/engine/core';
 import { withHistory } from '@/lib/game/history';
 import * as RDm from '@/lib/engine/daily-run';
+import { ARC_GAMES, arcStart, arcBest } from './arcade';
 import { careerMap, homeOf } from '@/lib/engine/career';
 import { AREAS as SK_AREAS } from '@/lib/engine/skills';
 import { ORIGIN_KEYS, originFor } from '@/lib/engine/origins';
@@ -829,7 +830,7 @@ const byExp=(a: any,b: any)=>(a.exp??Infinity)-(b.exp??Infinity);
 function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;const due=dueList();
  {const lv=(S.inbox||[]).find((m: any)=>m.rt&&m.c&&!m.res&&m.ans==null);if(lv)return[`⏰ Decide by ${backAt({inMs:Math.max(0,lv.rt-now())})}: ${lv.title}`,'inbox']}
  if(SLOT==='team'&&S.vote)return[TEAMINFO&&TEAMINFO.voted?`Waiting for your co-founders to vote: ${S.vote.label}`:`Vote: ${S.vote.byName} proposes to ${S.vote.label.charAt(0).toLowerCase()+S.vote.label.slice(1)}`,'vote'];
- {const m=E.monthsInfo(now());if((ph==='hq'||(ph==='garage'&&S.out))&&m.on&&!m.ok){const d=djInfo(),pl=plInfo(),n=(d?d.left:0)+(pl?pl.left:0);return n?[`Next month at ${backAt(m)}. Negotiate, plan, explore: ${n} thing${n>1?'s':''} to do meanwhile`,'dayOpen']:[`Next month at ${backAt(m)}. Meanwhile: today's founder case and inbox`,'wait']}}
+ {const m=E.monthsInfo(now());if((ph==='hq'||(ph==='garage'&&S.out))&&m.on&&!m.ok){const W=wwInfo(),n=W?W.left:0;return n?[`Next month at ${backAt(m)}. ${W.prep&&W.prep.opts.length&&!W.prep.mine?'Get ready for what is coming':`${n} thing${n>1?'s':''} waiting: team chat and your call`}`,'dayOpen']:[`Next month at ${backAt(m)}. Meanwhile: today's founder case and inbox`,'wait']}}
  if(ph==='garage'){if(S.card==='ai_wait'||S.mv)return null;if(S.out)return (S.gateAt||0)>now()?(due.length?['While you wait: '+due[0].name+' is due (tap to file it)','reg:'+due[0].id]:null):['Tap "Next month" below to keep going','scroll'];if(due.length)return['File it: '+due[0].name+' is due','reg:'+due[0].id];return["Make this month's decision below",'scroll']}
  const ready=S.b.filter((b: any)=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2).length;
  {const wait=(S.inbox||[]).filter((m: any)=>!m.res&&m.c&&m.c.length&&m.ans==null).sort(byExp)[0];if(wait)return['Next: answer “'+String(wait.title).slice(0,60)+'” in your inbox','inbox']}
@@ -893,25 +894,56 @@ function playHTML(v: any){const p=plInfo();if(!p)return '';const back='<div clas
   ${x.visits.length?`<div class="neg-log">${x.visits.map((vv: any)=>{const pl: any=x.places.find(q=>q.id===vv.id);return `<p>${pl.icon} <b>${esc(pl.n)}</b>: ${esc(vv.t)}</p>`}).join('')}</div>`:''}
   ${x.left?`<div class="explore">${x.places.filter(pl=>!x.visits.some((vv: any)=>vv.id===pl.id)).map(pl=>`<button class="btn alt ex-p" data-act="exGo" data-v="${x.places.indexOf(pl)}"><span>${pl.icon}</span><b>${esc(pl.n)}</b></button>`).join('')}</div>`:'<p>That is enough walking for now. New places in a few hours.</p>'}${back}`}
  return back}
-function dayHTML(){const d=djInfo();if(!d)return '<h2>Founder work</h2><p class="muted">Available once your company is running.</p><div class="row"><button class="btn alt" data-act="close">Close</button></div>';
+function dayHTML(){const d=djInfo();if(!d&&!(DJ&&DJ.v==='rdaily'))return '<h2>While you wait</h2><p class="muted">Available once your company is running.</p><div class="row"><button class="btn alt" data-act="close">Close</button></div>';
  if(DJ&&DJ.i!=null){const j=d.jobs[DJ.i];if(!j)return '';
   if(j.done){const pts=j.qs.map((q: any)=>q.mine===q.b?'✅':q.mine===q.ok?'🟨':'❌');return `<h2>${j.icon} ${esc(j.title)}</h2><p class="muted">${esc(j.n)} · ${esc(j.who)}</p><p class="case-story"><b>${esc(j.res||'')}</b></p>
    ${j.qs.map((q: any,i: any)=>`<div class="case-q"><p><b>${pts[i]} ${esc(q.q)}</b></p><p>${q.mine===q.b?'':`You said: ${esc(q.a[q.mine])}<br>`}Best answer: <b>${esc(q.a[q.b])}</b></p><p class="muted">${esc(q.why)}</p></div>`).join('')}
    <div class="row"><button class="btn" data-act="dayOpen">Back to founder work</button><button class="btn alt" data-act="close">Close</button></div>`}
   const k=DJ.ans.length;if(k>=j.qs.length)return `<h2>${j.icon} ${esc(j.title)}</h2><p>…</p>`;const q=j.qs[k];
   return `<h2>${j.icon} ${esc(j.title)}</h2><p class="muted">${esc(j.n)} · ${esc(j.who)} · step ${k+1} of ${j.qs.length}</p><p class="case-story">${esc(j.setup)}</p><p><b>${esc(q.q)}</b></p><div class="choices">${q.a.map((t: any,i: any)=>`<button class="btn alt" data-act="dayAns" data-v="${i}">${esc(t)}</button>`).join('')}</div>`}
+ if(DJ&&DJ.v&&String(DJ.v).startsWith('arc:'))return arcadeHTML(String(DJ.v).slice(4));
  if(DJ&&DJ.v)return playHTML(DJ.v);
- const m=E.monthsInfo(now()),p: any=plInfo();
- return `<h2>While you wait</h2><p class="muted">Real founder work. Everything here brings your next month closer, has a small real result, and teaches the game how you play. New work arrives every few hours.</p>
- ${p?`<div class="cmp-list play-hub">${[['rdaily','📅',`Runway Daily #${RDm.dayOf(Date.now()).no}`,rdSaved()?'Done today: copy your result':'Today\'s puzzle, the same for everyone. Six months, three hours a month.'],['skill',p.skill.icon,p.skill.n,p.skill.state==='done'?`Done: ${p.skill.done.right} of ${p.skill.done.total||p.skill.done.qs.length} right`:p.skill.state==='on'?'In progress':`${esc(p.skill.d)} ${p.skill.secs} seconds a question.`],['neg','🤝','Negotiate a deal',p.neg.state==='done'?(p.neg.P!=null?`Done: you got ${p.neg.sc}% of what was possible`:'Done: no deal'):p.neg.state==='on'?'In progress':'Haggle over a few rounds. They have a hidden limit.'],
-  ['sprint','🧩','Plan the sprint',p.sprint.done?`Done: ${p.sprint.done.sc}% of the best plan`:`Fit the most valuable work into ${p.sprint.cap} points.`],
-  ['draft','🃏','Pick a project team',p.draft.done?`Done: ${p.draft.done.sc>=80?'a great pair':p.draft.done.sc>=50?'it worked out':'they did not gel'}`:esc(p.draft.p.n)],
-  ['explore','🗺️','Explore the city',p.explore.left?`${p.explore.left} visit${p.explore.left>1?'s':''} left. Anything can turn up.`:'Done for now']]
-  .map(([v,ic,t,sub])=>`<div class="cmp-row"><div><b>${ic} ${t}</b><br><span class="muted">${sub}</span></div><button class="btn sm" data-act="playGo" data-v="${v}">Open</button></div>`).join('')}</div>`:''}
- <h3 class="play-h">Calls</h3><p class="muted">Each call brings your next month ${d.soonerMin} minutes closer.</p>
- ${m.on&&!m.ok?`<p><b>Next month at ${esc(backAt(m))}</b>${d.left?`, or about ${esc(backAt({inMs:Math.max(0,m.inMs-d.left*d.soonerMin*6e4)}))} if you do all ${d.left}.`:'.'}</p>`:''}
- <div class="cmp-list">${d.jobs.map((j: any)=>`<div class="cmp-row"><div><b>${j.icon} ${esc(j.title)}</b><br><span class="muted">${esc(j.n)} · ${esc(j.who)}${j.done?` · ${esc(j.res||'')}`:''}</span></div><button class="btn sm ${j.done?'alt':''}" data-act="dayGo" data-v="${j.i}">${j.done?'See answers':'Start'}</button></div>`).join('')}</div>
- <div class="row"><button class="btn alt" data-act="close">Close</button></div>`}
+ const m=E.monthsInfo(now()),W: any=wwInfo();
+ return `<h2>While you wait</h2><p class="muted">${m.on&&!m.ok?`Next month at <b>${esc(backAt(m))}</b>. `:''}Everything here changes what happens to your company, and each one brings next month a little closer.</p>
+ ${W?wwPrepHTML(W.prep)+wwArcHTML(W.arc)+wwChatHTML(W.chat)+wwCallHTML(W.call):''}
+ <div class="ww-more"><button class="btn alt sm" data-act="playGo" data-v="rdaily">📅 Runway Daily #${RDm.dayOf(Date.now()).no}${rdSaved()?' · done':''}</button><button class="btn alt sm" data-act="close">Close</button></div>`}
+const cap1=(t: any)=>String(t||'').charAt(0).toUpperCase()+String(t||'').slice(1);
+
+/* Quick tap games (lib/client/arcade.ts): the first round of each game every few hours pays off for the company. */
+let ARCEL: any=null,ARCSTOP: any=null;
+function arcStop(){try{ARCSTOP&&ARCSTOP()}catch(e){}ARCSTOP=null;ARCEL=null}
+function wwArcHTML(A: any){const paid=(A&&A.paid)||{},best=(A&&A.best)||{};
+ return `<section class="ww-card ww-arc"><h3>Quick games</h3><p class="muted small">Under a minute each. Your first round of each game every few hours counts for your company.</p><div class="arc-tiles">${Object.entries(ARC_GAMES).map(([k,g])=>{const b=Math.max(best[k]||0,arcBest(k));return `<button class="arc-tile" data-act="arcOpen" data-v="${k}"><span class="arc-ic" aria-hidden="true">${g.icon}</span><b>${esc(g.n)}</b><small>${paid[k]?'Played: now for your best':'Counts for your company'}${b?` · best ${fmt(b)}`:''}</small></button>`}).join('')}</div></section>`}
+function arcadeHTML(g: any){const G=(ARC_GAMES as any)[g];if(!G)return '';const W: any=wwInfo(),paid=W&&W.arc&&W.arc.paid&&W.arc.paid[g],best=Math.max((W&&W.arc&&W.arc.best[g])||0,arcBest(g));
+ const foot=`<div class="row sheet-foot"><button class="btn alt" data-act="dayOpen">Back</button><button class="btn alt" data-act="close">Close</button></div>`;
+ if(DJ.stage==='play'){setTimeout(arcAttach,0);return `<h2>${G.icon} ${esc(G.n)}</h2><div id="arcSlot" class="arc"></div>`}
+ if(DJ.stage==='done'&&DJ.res){const r=DJ.res;return `<h2>${G.icon} ${esc(G.n)}</h2><div class="arc-res"><p class="arc-big">${fmt(r.pts)} <small>points</small></p><p>${Math.round(r.sc*100)}% right${r.pts>=r.best&&r.pts>0?' · <b class="ok">new best!</b>':` · best ${fmt(r.best)}`}</p><ul>${r.notes.map((n: any)=>`<li>${esc(n)}</li>`).join('')}</ul></div>
+  <div class="row"><button class="btn" data-act="arcGo" data-v="${g}">Play again</button></div>${foot}`}
+ return `<h2>${G.icon} ${esc(G.n)}</h2><p class="case-story">${esc(G.d)}</p><p class="muted">${G.secs} seconds. It speeds up as you go; quick, correct taps in a row multiply your points.${best?` Your best: <b>${fmt(best)}</b>.`:''}</p>
+ <p class="muted small">${paid?'You have played this one for your company in this window. Rounds now are for your best score.':'This round counts: the better you do, the more it helps your company.'}</p>
+ <div class="row"><button class="btn" data-act="arcGo" data-v="${g}">Start</button></div>${foot}`}
+function arcAttach(){const slot=document.getElementById('arcSlot');if(!slot||!DJ||DJ.stage!=='play')return;if(ARCEL){if(!slot.contains(ARCEL))slot.appendChild(ARCEL);return}
+ const g=String(DJ.v).slice(4);ARCEL=document.createElement('div');ARCEL.className='arc-root';slot.appendChild(ARCEL);
+ let val=0;try{val=E.mcapNow()||0}catch(e){}const ctx={money:INR,val,mrr:(S.hist||[]).slice(-1)[0]||0,country:S.country||'in',sector:S.sector||''};
+ ARCSTOP=arcStart(g,ARCEL,ctx,async (r: any)=>{ARCSTOP=null;ARCEL=null;if(!DJ||DJ.v!=='arc:'+g)return;DJ.stage='done';DJ.res=r;renderModal();await send({type:'arcade',t:g,p:Math.round(r.sc*100),pts:Math.min(5000,r.pts)});if(LM&&LM.k==='day'&&DJ&&DJ.stage==='done')renderModal()})}
+function wwInfo(): any{try{return E.waitInfo(S,now())}catch(e){return null}}
+function wwCost(c: any){const p=[];if(c.cash)p.push(`Costs ${INR(-c.cash)}`);if(c.morale)p.push(`Team morale ${c.morale>0?'+':'−'}${Math.abs(c.morale)}`);return p.length?p.join(' · '):'Free'}
+function wwPrepHTML(P: any){if(!P)return `<section class="ww-card ww-prep"><h3>Coming up</h3><p class="muted">Nothing on the horizon yet. When your months for the day run out, the game shows you what is coming next month, so you can get ready.</p></section>`;
+ const bad=P.kind==='threat';
+ if(P.mine&&P.mine!=='none'){const o=P.opts.find((x: any)=>x.id===P.mine);return `<section class="ww-card ww-prep ${bad?'bad':'good'}"><h3>Coming up</h3>${P.t?`<p class="ww-hook">${esc(cap1(P.t.replace(/^Coming up: /,'')))}</p>`:''}<p class="ww-done">✓ Prepared: ${esc((o&&o.l)||P.label||'')}</p><p class="muted small">${bad?'It may not come at all now. If it does, ':'When it comes, '}your risky calls in it are likelier to work.</p></section>`}
+ if(P.mine==='none')return `<section class="ww-card ww-prep ${bad?'bad':'good'}"><h3>Coming up</h3><p class="ww-hook">${esc(cap1(P.t.replace(/^Coming up: /,'')))}</p><p class="muted small">You chose to wait and see.</p></section>`;
+ return `<section class="ww-card ww-prep ${bad?'bad':'good'}"><h3>Coming up next month</h3><p class="ww-hook">${esc(cap1(P.t.replace(/^Coming up: /,'')))}</p><p class="muted small">How do you get ready?</p>
+  <div class="ww-opts">${P.opts.map((o: any)=>`<button class="ww-opt" data-act="prepGo" data-v="${o.id}"><b>${esc(o.l)}</b><small>${esc(o.d)} · ${wwCost(o.cost)}</small></button>`).join('')}</div></section>`}
+function wwChatHTML(L: any){if(!L||!L.length)return '';const ini=(n: any)=>esc(String(n||'?').charAt(0));
+ return `<section class="ww-card ww-chat"><h3>Team chat</h3>${L.map((c: any)=>`<div class="ww-msg"><span class="ww-av" aria-hidden="true">${ini(c.n)}</span><div class="ww-body"><p class="ww-from"><b>${esc(c.n)}</b> <span class="muted small">${esc(c.who||'')}</span></p><p class="ww-bub">${esc(c.t)}</p>
+  ${c.ans==null?`<div class="ww-reps">${c.r.map((t: any,i: any)=>`<button class="btn alt sm" data-act="chatGo" data-v="${esc(c.id)}:${i}">${esc(t)}</button>`).join('')}</div>`:`<p class="ww-bub me">${esc(c.r[c.ans])}</p><p class="ww-bub">${esc(c.say)}</p>`}</div></div>`).join('')}
+  <p class="muted small">New messages every few hours.</p></section>`}
+function wwCallHTML(C: any){if(!C)return '';const what=C.m==='rev'?'revenue':'customers',now0=C.m==='rev'?`${INR(C.base)} a month`:fmt(C.base);
+ const last=C.last?`<p class="ww-last ${C.last.ok?'ok':''}">${C.last.ok?'✓ You called it':'Last call'}: you said ${esc(C.opts[C.last.pick].l.toLowerCase())}, it went ${C.last.pct>=0?'up':'down'} ${Math.abs(Math.round(C.last.pct))}%.${C.streak>1?` ${C.streak} right in a row.`:''}</p>`:'';
+ const dots=C.hist.length?`<p class="ww-dots" aria-label="Your last ${C.hist.length} calls">${C.hist.map((h: any)=>`<i class="h${h}"></i>`).join('')}</p>`:'';
+ if(C.pick!=null)return `<section class="ww-card ww-call"><h3>Call your numbers</h3><p>Your call for next month: <b>${esc(C.opts[C.pick].l)}</b> (${esc(C.opts[C.pick].d)}). The answer comes when the month closes.</p>${last}${dots}</section>`;
+ return `<section class="ww-card ww-call"><h3>Call your numbers</h3><p>Your ${what} now: <b>${now0}</b>. Where will it be when next month closes?</p>
+  <div class="ww-grid">${C.opts.map((o: any,i: any)=>`<button class="ww-opt" data-act="callGo" data-v="${i}"><b>${esc(o.l)}</b><small>${esc(o.d)}</small></button>`).join('')}</div>${last}${dots}<p class="muted small">Read your Finances first. Right calls in a row lift your reputation.</p></section>`}
 function caseHTML(){const c=E.caseInfo(S,now());
  if(c.done){const ok=c.qs.map((q,i)=>c.answers&&c.answers[i]===q.c);return `<h2>Founder case #${c.no}: ${esc(c.title)}</h2><p class="muted">${esc(c.topic)} · ${c.score} of 3 right${c.streak>1?` · ${c.streak} days in a row 🔥`:''}</p>
   ${c.qs.map((q,i)=>`<div class="case-q"><p><b>${ok[i]?'✅':'❌'} ${esc(q.q)}</b></p><p>${ok[i]?'':`You said: ${esc(q.a[c.answers?c.answers[i]:0])}<br>`}Best answer: <b>${esc(q.a[q.c!])}</b></p><p class="muted">${esc(q.why)}</p></div>`).join('')}
@@ -973,11 +1005,11 @@ function waitDoHTML(){const o=E.opsInfo(),u=inboxUnread(),items=[];{const ad=E.a
  if(o&&o.open.length)items.push(['ops','⚙️ Solve today\'s operations problem']);if(u)items.push(['inbox',`📬 Answer ${u} message${u===1?'':'s'}`]);
  if(DLM&&DLM.dilemma&&DLM.mine==null)items.push(['dlmGo','🤔 Today\'s founder dilemma']);if(S.phase==='hq')items.push(['fin','📈 Run the forecast and plan next month']);
  {let c=null;try{c=E.caseInfo(S,now())}catch(e){}if(c&&!c.done)items.unshift(['caseOpen',"🧠 Today's founder case: 3 questions, earn a month"])}
- {const d=djInfo();if(d&&d.left)items.unshift(['dayOpen',`📞 Founder work: ${d.left} call${d.left>1?'s':''} waiting, each brings next month ${d.soonerMin} min sooner`])}
+ {const W=wwInfo();if(W&&W.left)items.unshift(['dayOpen',W.prep&&W.prep.opts.length&&!W.prep.mine?'🔮 Get ready for what is coming next month':`💬 ${W.left} thing${W.left>1?'s':''} waiting for you: team chat and your next-month call`])}
  {let w=null;try{w=E.worldInfo(now())}catch(e){}if(w&&w.mid)items.unshift(['inbox',`🌍 This week: ${w.n}`])}
  if(S.phase==='hq')items.push(['team','🧑‍💼 Line up your next hires']);items.push(['compete','⚔️ Compete: friends, season run, team']);items.push(['playbook','📘 Founder\'s Playbook']);
  return `<div class="wait-do"><b>While you wait</b>${items.slice(0,5).map(([a,t])=>`<button class="btn alt sm" data-act="${a}">${t}</button>`).join('')}</div>`}
-function dayDoneHTML(m: any){return `<div class="gate day-done"><div><span class="muted">Next month arrives in</span><b class="gate-t" data-at="${now()+m.inMs}">${fmtLeft(m.inMs)}</b></div>${(()=>{const d=djInfo();return d&&d.left?`<button class="btn" data-act="dayOpen">Do founder work (${d.left})</button>`:''})()}<button class="btn ${djInfo()&&djInfo().left?'alt':''}" data-act="monthsHelp">What can I do meanwhile?</button>${adsOn()&&m.ad&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad for one more month</button>`:''}</div>
+function dayDoneHTML(m: any){return `<div class="gate day-done"><div><span class="muted">Next month arrives in</span><b class="gate-t" data-at="${now()+m.inMs}">${fmtLeft(m.inMs)}</b></div>${(()=>{const W=wwInfo();return W&&W.left?`<button class="btn" data-act="dayOpen">While you wait (${W.left})</button>`:''})()}<button class="btn ${wwInfo()&&wwInfo().left?'alt':''}" data-act="monthsHelp">What can I do meanwhile?</button>${adsOn()&&m.ad&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad for one more month</button>`:''}</div>
 ${waitDoHTML()}
  <p class="muted gate-note">Real companies don't move a year in an evening. ${m.day} new months unlock every day, and days you miss are saved (up to ${m.max} months). Meanwhile, check your Finances or the Playbook.</p>
  <div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button><button class="btn alt sm" data-act="playbook">Founder's Playbook</button></div>`}
@@ -2178,7 +2210,7 @@ const A: any={
  build:(v: any)=>{const i=LM&&LM.i;LM=null;send({type:'build',t:v,i})},upgrade:(v: any)=>send({type:'upgrade',i:+v}),collect:(v: any)=>{snd('coin');send({type:'collect',i:+v})},
  collectAll:()=>{snd('coin');send({type:'collectAll'})},
  gloss:(v: any)=>{LM={k:'gloss',t:v||''};renderModal()},
- close:()=>{const P=S&&S.pending;if(P&&P.k==='exit'){send({type:'exitClose'});return}if(P&&((P.k==='succ'&&!P.forced)||(SERVER_INFO.includes(P.k)&&!(P.k==='scene'&&P.choices))))send({type:'dismiss'});else{LM=null;renderModal()}},
+ close:()=>{arcStop();const P=S&&S.pending;if(P&&P.k==='exit'){send({type:'exitClose'});return}if(P&&((P.k==='succ'&&!P.forced)||(SERVER_INFO.includes(P.k)&&!(P.k==='scene'&&P.choices))))send({type:'dismiss'});else{LM=null;renderModal()}},
  ev:(v: any)=>{const rt=EVSEEN?Date.now()-EVSEEN.at:0;if(EVSEEN&&EVSEEN.k&&typeof EVSEEN.k==='string')CHO={ev:EVSEEN.k,mine:+v,data:null};EVSEEN=null;send({type:'ev',i:+v,rt})},attack:(v: any)=>send({type:'attack',k:+v}),expand:(v: any)=>send({type:'expand',k:+v}),
  cityMenu:()=>send({type:'cityMenu'}),
  pitch:async()=>{await send({type:'pitch'});},raise:()=>{LM={k:'raise'};renderModal()},captable:()=>{LM={k:'captable'};renderModal()},
@@ -2231,7 +2263,7 @@ const A: any={
  demoBack:async (v: any)=>{const [k,a]=String(v).split(':');const cur=((DEMO&&DEMO.table)||[]).find((r: any)=>r.key===k);const j=await api('/api/demo',{op:'back',key:k,amount:(cur&&cur.mine||0)+(+a)});if(j&&j.ok){DEMO=j;renderModal()}else if(j&&j.error)toast(j.error)},
  slotGo:(v: any)=>switchSlot(v==='season'||v==='team'?v:'main'),
  teamShare:()=>teamShare(),shareImgGo:()=>shareImgGo(),
- dayOpen:()=>{DJ=null;LM={k:'day'};renderModal()},playGo:(v: any)=>{DJ={v,sel:[],p:50};LM={k:'day'};renderModal()},
+ dayOpen:()=>{arcStop();DJ=null;LM={k:'day'};renderModal()},arcOpen:(v: any)=>{arcStop();DJ={v:'arc:'+v,stage:'intro'};LM={k:'day'};renderModal()},arcGo:(v: any)=>{arcStop();DJ={v:'arc:'+v,stage:'play'};LM={k:'day'};renderModal()},prepGo:async (v: any)=>{await send({type:'prep',id:String(v)});if(LM&&LM.k==='day')renderModal()},chatGo:async (v: any)=>{const [id,i]=String(v).split(':');await send({type:'chat',id,i:+i});if(LM&&LM.k==='day')renderModal()},callGo:async (v: any)=>{await send({type:'call',i:+v});if(LM&&LM.k==='day')renderModal()},playGo:(v: any)=>{DJ={v,sel:[],p:50};LM={k:'day'};renderModal()},
  negStart:async()=>{await send({type:'negStart'});if(LM&&LM.k==='day')renderModal()},negSlide:()=>{},negOffer:async()=>{await send({type:'negOffer',p:DJ&&DJ.p!=null?DJ.p:50});if(LM&&LM.k==='day')renderModal()},negAccept:async()=>{await send({type:'negAccept'});if(LM&&LM.k==='day')renderModal()},negWalk:async()=>{await send({type:'negWalk'});if(LM&&LM.k==='day')renderModal()},
  spTog:(v: any)=>{if(!DJ)return;const i=+v,s=DJ.sel||(DJ.sel=[]);DJ.sel=s.includes(i)?s.filter((x: any)=>x!==i):[...s,i];renderModal()},spGo:async()=>{if(!DJ)return;await send({type:'sprint',pick:DJ.sel});if(LM&&LM.k==='day')renderModal()},
  drTog:(v: any)=>{if(!DJ)return;const i=+v,s=DJ.sel||(DJ.sel=[]);DJ.sel=s.includes(i)?s.filter((x: any)=>x!==i):[...s,i].slice(-2);renderModal()},drGo:async()=>{if(!DJ||(DJ.sel||[]).length!==2)return;await send({type:'draft',pick:DJ.sel});if(LM&&LM.k==='day')renderModal()},
