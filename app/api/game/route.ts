@@ -90,7 +90,7 @@ export async function POST(req: Request) {
   // a season company shares the season's economy (booms and funding winters arrive at the same time for everyone)
   const season = slot === 'season' ? seasonStartOf() : undefined;
   if (season) climKey = 'season:' + season;
-  let { state, events } = newGame({ ...body.data, team: slot === 'team', demo: slot === 'main' && body.data.demo, country, lessons: f.lessons, pledge: slot === 'main' && f.pledge ? f.pledge : undefined, alumni: slot === 'main' ? alumniFor((f as any).crew || []) : [], climKey, prevCo, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, best: (f as any).bestGoal || 0, pace: gamePace(), daily: process.env.GAME_DAILY !== 'off' && !body.data.demo });
+  let { state, events } = newGame({ ...body.data, team: slot === 'team', demo: slot === 'main' && body.data.demo, country, lessons: f.lessons, pledge: slot === 'main' && f.pledge ? f.pledge : undefined, alumni: slot === 'main' ? alumniFor((f as any).crew || [], country) : [], climKey, prevCo, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, best: (f as any).bestGoal || 0, pace: gamePace(), daily: process.env.GAME_DAILY !== 'off' && !body.data.demo });
   if (slot !== 'main') Object.assign(state as any, { run: slot, seasonId: season });
   let row;
   try {

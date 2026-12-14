@@ -150,7 +150,7 @@ async function recordEnding(userId: string, s: GameState) {
   }
   const { data: p5 } = await db().from('profiles').select('crew').eq('id', userId).maybeSingle();
   if (p5) {
-    const add = crewFrom((s as any).ppl || [], s.co, new Date().toISOString().slice(0, 10));
+    const add = crewFrom((s as any).ppl || [], s.co, new Date().toISOString().slice(0, 10), (s as any).country || 'in');
     if (add.length) await db().from('profiles').update({ crew: mergeCrew(Array.isArray((p5 as any).crew) ? (p5 as any).crew : [], add) }).eq('id', userId);
   }
   const { data: p4 } = await db().from('profiles').select('dna,pledge,badges').eq('id', userId).maybeSingle();

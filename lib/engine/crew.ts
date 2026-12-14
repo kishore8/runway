@@ -35,17 +35,19 @@ export const cooldown = (role: string, lvl: number) => Math.max(2, (ABIL[role]?.
 export const monthXP = (trust: number) => (trust >= 70 ? 2 : trust < 35 ? 0 : 1);
 
 /** who joins your founder's crew when a company ends: people who trusted you, or grew with you */
-export type CrewRow = { n: string; role: string; tr: string; lvl: number; xp: number; co: string; at: string };
-export function crewFrom(ppl: any[], co: string, at: string): CrewRow[] {
+export type CrewRow = { n: string; role: string; tr: string; lvl: number; xp: number; co: string; at: string; c?: string };
+export function crewFrom(ppl: any[], co: string, at: string, country = 'in'): CrewRow[] {
   return (ppl || [])
     .filter((p) => p.role !== 'cofounder' && ABIL[p.role] && ((p.trust || 0) >= 65 || lvlOf(p.xp || 0) >= 3))
-    .map((p) => ({ n: String(p.n).slice(0, 24), role: p.role, tr: p.tr, lvl: lvlOf(p.xp || 0), xp: Math.min(60, p.xp || 0), co: String(co || '').slice(0, 40), at }));
+    .map((p) => ({ n: String(p.n).slice(0, 24), role: p.role, tr: p.tr, lvl: lvlOf(p.xp || 0), xp: Math.min(60, p.xp || 0), co: String(co || '').slice(0, 40), at, c: country }));
 }
 /** merge a company's crew into the founder's: one entry per name and role, the best level kept, at most 20 */
 export function mergeCrew(old: CrewRow[], add: CrewRow[]): CrewRow[] {
   const m = new Map<string, CrewRow>();
-  for (const r of [...(old || []), ...add]) { const k = r.n + '|' + r.role, p = m.get(k); if (!p || r.xp >= p.xp) m.set(k, r); }
+  for (const r of [...(old || []), ...add]) { const k = r.n + '|' + r.role + '|' + (r.c || ''), p = m.get(k); if (!p || r.xp >= p.xp) m.set(k, r); }
   return [...m.values()].sort((a, b) => b.xp - a.xp).slice(0, 20);
 }
 /** the three who offer to join your next company */
-export const alumniFor = (crew: CrewRow[]) => (crew || []).slice().sort((a, b) => b.xp - a.xp).slice(0, 3);
+/** People live and work in one country: only those from this country offer to join. Rows saved before countries
+    were recorded don't say where they're from, so they aren't offered rather than guessed. */
+export const alumniFor = (crew: CrewRow[], country = 'in') => (crew || []).filter((r) => r.c === country).sort((a, b) => b.xp - a.xp).slice(0, 3);

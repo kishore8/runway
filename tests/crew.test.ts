@@ -68,3 +68,12 @@ test('"Say the budget is not there" costs 8 trust if they stay, 15 if they leave
   }
   assert.ok(seen.has('stay'), 'the stay outcome happened in 40 tries');
 });
+
+test('former team members only rejoin a company in their own country', () => {
+  const ng = crewFrom([{ n: 'Tunde', role: 'eng', tr: 'calm', trust: 90, xp: 30 }], 'LagosCo', '2026-12-01', 'ng');
+  const ind = crewFrom([{ n: 'Asha', role: 'rep', tr: 'calm', trust: 90, xp: 10 }], 'PuneCo', '2026-12-02', 'in');
+  const crew = mergeCrew(ng, ind);
+  assert.deepEqual(alumniFor(crew, 'in').map((r) => r.n), ['Asha']);
+  assert.deepEqual(alumniFor(crew, 'ng').map((r) => r.n), ['Tunde']);
+  assert.equal(alumniFor([{ n: 'Old', role: 'eng', tr: 'x', lvl: 2, xp: 9, co: 'A', at: 'x' }], 'in').length, 0, 'rows with no country are not guessed');
+});
