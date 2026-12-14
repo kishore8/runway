@@ -112,6 +112,8 @@ export const LAUNCHES: Record<string, any> = {
 };
 /** A launch name inside a sentence: "A new course" -> "new course", "Placement programme" -> "placement programme", "AI tutor" stays. */
 export const launchRef = (n: string) => { const x = String(n || '').replace(/^(a|an) /i, ''); return /^[A-Z][a-z]/.test(x) ? x[0].toLowerCase() + x.slice(1) : x; };
+/** The launch to put after "your": "Your own online store" -> "own online store", so headlines never say "your your own". */
+export const launchBare = (n: string) => launchRef(n).replace(/^your /i, '');
 export const launchesFor = (arch: any, sector?: any) => (sector && LAUNCHES[sector]) || LAUNCHES[arch] || LAUNCHES.software;
 
 /* ---------- key customers ---------- */
@@ -141,9 +143,9 @@ export function accountsStep(S: any, api: any) {
   /* a rival copies what worked */
   if (S.rivalCopy && (S.mi || 0) >= S.rivalCopy.at && api.rival()) {
     const n = S.rivalCopy.n; S.rivalCopy = null;
-    api.inboxAdd({ from: 'Market news', title: `${api.rival()} launched their own ${launchRef(n).replace(/^own /, '')}`, exp: (S.mi || 0) + 2,
+    api.inboxAdd({ from: 'Market news', title: `${api.rival()} launched their own ${launchBare(n).replace(/^own /, '')}`, exp: (S.mi || 0) + 2,
       learn: 'Anything that works gets copied. Founders stay ahead by shipping the next thing and by owning the customer relationship, not by suing or sulking.',
-      text: `${api.rival()} copied your ${launchRef(n)} feature for feature and is pitching it to your customers at a lower price.`,
+      text: `${api.rival()} copied your ${launchBare(n)} feature for feature and is pitching it to your customers at a lower price.`,
       c: [
         { l: 'Ship the next improvement fast and tell customers first', fx: { morale: -3, hype: 4 }, t: 'Your customers hear about your next step before they hear the rival\'s pitch.' },
         { l: 'Call your key customers personally this week', fx: { morale: -1 }, acctAll: 8, t: 'Every key customer gets a call from you. They notice.' },

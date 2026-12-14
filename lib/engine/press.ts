@@ -8,7 +8,7 @@
  * every three months, so the press reacts to the biggest thing, not everything.
  */
 
-import { launchRef } from './accounts.ts';
+import { launchBare } from './accounts.ts';
 
 const OUTLET: Record<string, any> = {
   in: ['Inc42', 'YourStory', 'The Ken', 'Economic Times', 'Mint'],
@@ -60,7 +60,7 @@ function pick(S: any, api: any, recent: any, out: any, co: any) {
     ],
   };
   const landed = has(/^Launched .*: it landed/);
-  if (landed) { const n = 'your ' + launchRef(landed.t.replace(/^Launched (.*): it landed$/, '$1')); return {
+  if (landed) { const n = 'your ' + launchBare(landed.t.replace(/^Launched (.*): it landed$/, '$1')); return {
     title: `${out} reviewed ${n}`, k: 'review', learn: 'Good press comes from good product. Use the moment to recruit and sell, not to celebrate.',
     text: `${out} tried ${n} and liked it. They want a quote from you for the piece.`,
     c: [
@@ -69,7 +69,7 @@ function pick(S: any, api: any, recent: any, out: any, co: any) {
     ],
   }; }
   const flop = has(/^Launched .*: it flopped/);
-  if (flop) { const n = 'your ' + launchRef(flop.t.replace(/^Launched (.*): it flopped$/, '$1')); return {
+  if (flop) { const n = 'your ' + launchBare(flop.t.replace(/^Launched (.*): it flopped$/, '$1')); return {
     title: `${out} called ${n} "a misfire"`, k: 'flop', learn: 'Answer criticism in public with specifics: what you learned and what changes. Silence lets the review speak for you.',
     text: `${out} published a harsh review of ${n}. It is the top post in two founder groups.`,
     c: [
