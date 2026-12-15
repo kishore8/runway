@@ -46,6 +46,8 @@ def has(text, want): w = amounts(want); return bool(w) and any(close(x, w[0]) fo
 CORE = ['fin', 'depts', 'inbox', 'desk', 'team', 'bldList', 'group', 'empire', 'chain', 'captable', 'playbook', 'compete', 'career', 'missions', 'badges', 'gloss', 'ops', 'roadmap', 'forecast']
 # screens with no button on the 2D page in some saves (opened from the city, the HUD or a notice); each is opened directly
 OPENS = ['ask', 'badges', 'blist', 'brand', 'captable', 'career', 'case', 'chain', 'cityp', 'compete', 'day', 'depts', 'desk', 'empire', 'featGuide', 'group', 'inbox', 'league', 'leagues', 'missions', 'months', 'ops', 'playbook', 'raise', 'roadmap', 'shop', 'team', 'world', 'wrapped', 'retire']
+# switched off with the monthly limit (wpOn() is false in core.ts): these can no longer appear, so they are listed apart
+RETIRED = set('dayAns dayGo negStart negOffer negAccept negWalk negSlide spGo spTog drGo drTog exGo skStart skAns playGo dlm dlmGo monthsHelp'.split())
 CAP = 2  # an action already pressed in this many saved companies is not pressed again (the core screens always are)
 report = []; seen_acts = set(); clicked = {}; changed = {}; stats = {'screens': 0, 'numbers': 0, 'actions': 0, 'changes': 0}
 SEL = """(k)=>{const [a,v]=k.split('|');const L=[...document.querySelectorAll('[data-act="'+a+'"]')].filter(e=>!e.disabled&&(v?e.dataset.v===v:true));let e=L.find(x=>x.offsetParent!==null);if(!e){e=L.find(x=>x.closest('details'));if(e)e.closest('details').setAttribute('open','')}if(!e)return false;e.scrollIntoView({block:'center'});e.click();return true}"""
@@ -168,7 +170,8 @@ async def main():
         print(f'\n[{sum(len(v) for v in items.values())}] {kind}')
         for (path, eg), where in list(items.items())[:18]: print(f"   {path} ({', '.join(sorted(set(where))[:4])}): {'; '.join(eg)}")
     if src and os.path.exists(src + '.acts'):
-        allc = open(src + '.acts').read().split()
+        allc = [a for a in open(src + '.acts').read().split() if a not in RETIRED]
+        print(f"(left out: {len(RETIRED)} actions of the retired between-months screen)")
         print(f"\ncoverage: {len([a for a in allc if a in clicked])} of {len(allc)} actions pressed, {len([a for a in allc if a in seen_acts or a in clicked])} reached on a screen")
         print('seen but not pressed (by design or out of reach): ' + ' '.join(sorted(a for a in allc if a in seen_acts and a not in clicked)))
         print('never on any screen in these saves: ' + ' '.join(sorted(a for a in allc if a not in seen_acts)))

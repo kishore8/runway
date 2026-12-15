@@ -884,8 +884,7 @@ let DJ: any=null,SKT: any=null,EVSEEN: any=null,CHO: any=null;
 function djInfo(): any{try{return E.dayInfo(S,now())}catch(e){return null}}
 function plInfo(){try{return E.playInfo(S,now())}catch(e){return null}}
 const INR=(v: any)=>money(v);
-function playHTML(v: any){const p=plInfo();if(!p)return '';const back='<div class="row sheet-foot"><button class="btn alt" data-act="dayOpen">Back</button><button class="btn alt" data-act="close">Close</button></div>';
- if(v==='rdaily')return rdHTML();
+function playHTML(v: any){/* Runway Daily is its own puzzle and needs none of the between-months data, which is retired */if(v==='rdaily')return rdHTML();const p=plInfo();if(!p)return '';const back='<div class="row sheet-foot"><button class="btn alt" data-act="dayOpen">Back</button><button class="btn alt" data-act="close">Close</button></div>';
  if(v==='skill'){const g=p.skill;
   if(g.state==='new')return `<h2>${g.icon} ${esc(g.n)}</h2><p>${esc(g.d)} ${esc(g.who)} is waiting. You get <b>${g.secs} seconds</b> for each question, and quick right answers count a little more.</p><p class="muted">Built from your own company: the right answers are your real numbers, roles and buildings.</p><div class="row"><button class="btn" data-act="skStart">Start</button></div>${back}`;
   if(g.state==='done'){const d: any=g.done;return `<h2>${g.icon} ${esc(g.n)}</h2><p class="case-story"><b>${d.right} of ${d.qs.length} right.</b> ${esc(d.res)}</p>${d.qs.map((q: any)=>`<div class="case-q"><p><b>${q.ok?'✅':'❌'} ${esc(q.p)}</b></p><p>${q.ok?'':`${q.mine?`You said: ${esc(q.mine)}<br>`:'Out of time.<br>'}`}Best answer: <b>${esc(q.best)}</b></p><p class="muted">${esc(q.why)}</p></div>`).join('')}${back}`}

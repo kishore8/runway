@@ -47,6 +47,9 @@ if (rich) {
     const ab = t.abroad || {}, k = Object.keys(ab)[0]; if (k) { ab[k].live = 1; ab[k].step = 4; ab[k].due = 0; ab[k].users = Math.max(ab[k].users || 0, 800); t.pending = null; got.hq_abroad = t; } else console.log('could not make hq_abroad', r.error || ''); }
   drive('hq_exit', rich, [{ type: 'exitOpen' }], (s) => !!s.exit);
 }
+// stages that need a little more than the bots reach: personal money to invest, and a country still being set up
+if (got.listed && !got.listed_rich) got.listed_rich = { ...clone(got.listed), pcash: 5e8 };
+if (got.hq_abroad && !got.hq_abroad_setup) { const t = clone(got.hq_abroad), ab = t.abroad || {}, x: any = Array.isArray(ab) ? ab[0] : Object.values(ab)[0]; if (x) { x.live = 0; x.step = 1; x.due = 0; got.hq_abroad_setup = t; } }
 for (const [k, v] of Object.entries(got)) writeFileSync(`${out}/e_${k}.json`, JSON.stringify(v));
 console.log('saved', Object.keys(got).sort().join(' '));
 console.log('missing', Object.keys(WANT).filter((k) => !got[k]).join(' ') || 'none');
