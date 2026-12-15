@@ -66,16 +66,16 @@ export const G_MORE = [
   {id:'x_saas_custom',sec:'saas',title:'"Just one custom feature"',text:'Your biggest customer wants a custom feature only they will use. They hint they will leave without it.',c:[
    {l:'Build it',fx:{cash:-120000,morale:-5},t:'They stay. Your roadmap slips by a month.'},
    {l:'Offer it as a paid add-on',odds:.55,win:{fx:{cash:150000},t:'They pay for it. Now it is a product.'},lose:{fx:{users:-25,hype:-3},t:'They leave for a competitor who said yes.'}}]},
-  {id:'x_ed_refund',sec:'edtech',title:'Refund complaints',text:'Parents post on social media that your sales team pushed them into loans for courses. Consumer forums are filling up.',c:[
+  {id:'x_ed_refund',sec:'edtech',when:(S: any)=>(S.users||0)>=300,title:'Refund complaints',text:'Parents post on social media that your sales calls pushed them into loans for courses. Consumer forums are filling up.',c:[
    {l:'Refund everyone who asks, stop loan sales',fx:{cash:-250000,hype:6,morale:4},t:'Expensive. The trust you earn is worth more.'},
-   {l:'Defend the sales team',fx:{hype:-15,users:-200},t:'A news channel picks up the story.'}]},
+   {l:'Defend how you sell',fx:{hype:-15,users:-200},t:'A news channel picks up the story.'}]},
   {id:'x_ed_exam',sec:'edtech',title:'Exam date moved',text:'The national exam your course targets has been postponed by three months. Students want to pause their subscriptions.',c:[
    {l:'Let them pause for free',fx:{cash:-80000,hype:5},t:'Students remember. Renewals go up next season.'},
    {l:'Launch a bonus revision series',fx:{cash:-50000,users:120},t:'Students use the extra time with you.'}]},
   {id:'x_food_fssai',sec:'food',title:'A hygiene complaint',text:'A customer posts a photo of a hair in their biryani from one of your partner kitchens. It is going viral.',c:[
    {l:'Refund, suspend the kitchen, audit all partners',fx:{cash:-60000,hype:2,users:-40},t:'Fast and public. The post now ends with "they handled it well".'},
    {l:'Send a coupon privately',fx:{hype:-10,users:-150},t:'The customer posts the coupon too.'}]},
-  {id:'x_food_comm',sec:'food',title:'Restaurants want lower commission',text:'A restaurant association says your 25% commission is too high and threatens to delist.',c:[
+  {id:'x_food_comm',sec:'food',when:(S: any)=>(S.users||0)>=500,title:'Restaurants want lower commission',text:'A restaurant association says your 25% commission is too high and threatens to delist.',c:[
    {l:'Drop to 18% for small restaurants',fx:{cash:-120000,users:200,hype:4},t:'Margins shrink. Your restaurant count grows.'},
    {l:'Hold your rate',odds:.5,win:{fx:{},t:'Most stay. You are their biggest channel.'},lose:{fx:{users:-300,hype:-6},t:'A hundred restaurants leave in a week.'}}]},
   {id:'x_razor_import',cty:'in',sec:'razor',title:'Blade import duty raised',text:'The budget raised customs duty on imported blade cartridges. Your margin drops by 8 points overnight.',c:[
@@ -102,7 +102,7 @@ export const G_MORE = [
   {id:'x_shoes_fake',sec:'shoes',title:'Fake copies on marketplaces',text:'Copies of your best-selling sneaker are selling at half price on marketplaces.',c:[
    {l:'Register a design and file takedowns',need:'tm',fx:{cash:-80000,hype:3},t:'Most listings come down within a week.'},
    {l:'Ignore it',fx:{users:-120,hype:-3},t:'Some customers buy the copy and blame you for the quality.'}]},
-  {id:'x_goods_moq',grp:'goods',title:'Minimum order quantity',text:'Your manufacturer will only run a batch of 10,000 units. You have sold 1,200 so far.',c:[
+  {id:'x_goods_moq',grp:'goods',title:'Minimum order quantity',text:'Your manufacturer will only run a batch of 10,000 units, far more than you have sold so far.',c:[
    {l:'Order 10,000 and push sales',fx:{cash:-400000,users:300},t:'Cheap per unit. Your living room is a warehouse now.'},
    {l:'Pay extra for a 3,000 run',fx:{cash:-180000},t:'Less risk. Thinner margin.'}]},
   {id:'x_goods_amazon',grp:'goods',title:'Marketplace ad spend',text:'Your product is buried on page 5 of a big marketplace. Sponsored ads could bring it up, at ₹40 a click.',c:[

@@ -444,3 +444,30 @@ body:not(.has-tabs) .note{bottom:calc(16px + env(safe-area-inset-bottom))}
 #sheet .ch-deals .btn,#sheet .ch-opt .row .btn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;width:100%}
 #sheet .ch-deals .btn small,#sheet .ch-opt .row .btn small{font-weight:400;font-size:12px;opacity:.85}
 .choices .ev-short{display:block;margin-top:3px;font-size:12.5px;font-weight:400;color:#ff8a7f}
+
+/* two notes in a row in Finances keep a gap between them */
+.fn .fn-note+.fn-note{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+
+/* Desktop top bar: the stats row used to scroll sideways, which cut the date in half at 1280px and pushed chips out of sight even
+   on wide screens. It no longer scrolls. When the window is too narrow for every chip, the least important ones step aside one at
+   a time (fitBar in game-ui.ts raises data-fit until the row fits), so everything that is shown is shown whole. */
+#bar .resrow[data-fit]{overflow:hidden!important;-webkit-mask-image:none!important;mask-image:none!important}
+#bar .resrow[data-fit]:not([data-fit="0"])>.chip[data-key="Founder"]{display:none!important}
+#bar .resrow:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"],[data-fit="6"],[data-fit="7"],[data-fit="8"])>:is(.cfwrap,.chip[data-key="Cash flow"]){display:none!important}
+#bar .resrow:is([data-fit="3"],[data-fit="4"],[data-fit="5"],[data-fit="6"],[data-fit="7"],[data-fit="8"])>.chip[data-key="Hype"]{display:none!important}
+#bar .resrow:is([data-fit="4"],[data-fit="5"],[data-fit="6"],[data-fit="7"],[data-fit="8"])>:is(.chip[data-key="Customers"],.chip[data-key="Users"]){display:none!important}
+#bar .resrow:is([data-fit="5"],[data-fit="6"],[data-fit="7"],[data-fit="8"])>.chip[data-key="MoM"]{display:none!important}
+#bar .resrow:is([data-fit="6"],[data-fit="7"],[data-fit="8"])>.chip[data-key="Morale"]{display:none!important}
+#bar .resrow:is([data-fit="7"],[data-fit="8"])>.ms-chip{display:none!important}
+#bar .resrow[data-fit="8"]>.chip[data-key="Date"]{display:none!important}
+/* a notice on the desktop sits under the speed buttons, not on top of them */
+@media (min-width:641px){body.stage:not(.sheet-open) .toast{top:112px!important;bottom:auto!important}}
+/* the badge on the phone's More tab sits beside the three dots, not over the last one */
+#tabbar details.more>summary .bn{right:calc(50% - 34px)}
+/* selling the company ends the game: the button does not look like Decline */
+.btn.sellb{background:transparent;border-color:var(--dn);color:var(--dn)}
+.btn.sellb:hover{background:rgba(255,93,79,.12)}
+/* chips keep their compact form (no small label above the number) until the screen is wide enough to hold nearly all of them with labels */
+@media (min-width:1381px) and (max-width:1899px){body.stage .bar .res small{display:none}body.stage .bar .res .meter{width:44px}}
+/* ...and the bar's buttons stay icon-only until then too: between 1500 and 1900px their words were taking the room the numbers need */
+@media (min-width:1501px) and (max-width:1899px){#bar .bbtns .bl{display:none}#bar .bbtns .btn.sm{padding:5px 9px}}

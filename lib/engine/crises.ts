@@ -26,7 +26,7 @@ export const CRISES = [
     {l:'Walk away and keep growing',fx:{morale:-3,hype:2},t:'You keep your equity. You also keep the stress.'}],
    to:{fx:{hype:-3},t:'The term sheet expired while you thought about it. The partner moved to the next deal.'}},
 
-  {title:'Your co-founder wants out',when:(S: any)=>S.flags&&S.flags.priya==='cofounder'&&!S.listed&&(S.goal||0)<=1,/* a small, fixed buy-back and "the next round": a young company's crisis, not a listed one's */tl:60,text:'Your co-founder holds 30% and has no vesting. She says she is burned out and wants to leave next week, and keep her shares. Investors will ask about this at the next round.',
+  {title:'Your co-founder wants out',when:(S: any)=>S.flags&&S.flags.priya==='cofounder'&&!S.listed&&(S.goal||0)<=1,/* "the next round": a young company's crisis, not a listed one's. The buy-back is priced from what the company is worth: her 30% at the last valuation (or four times yearly revenue if you never raised), and a leaver is paid about a third of that. */tl:60,dyn:(X: any,e: any)=>{const v=Math.max(X.val||0,(X.arr||0)*4),p=L(Math.max(500000,v*.3*.3));return{...e,text:`${e.text} On paper her shares are worth about ${X.money(L(v*.3))}; someone leaving this early is usually paid about a third of that.`,c:[{...e.c[0],l:`Offer a buy-back at a fair price (${X.money(p)})`,fx:{...e.c[0].fx,cash:-p}},...e.c.slice(1)]}},text:'Your co-founder holds 30% and has no vesting. She says she is burned out and wants to leave next week, and keep her shares. Investors will ask about this at the next round.',
    c:[{l:'Offer a buy-back at a fair price (₹15L)',fx:{cash:-1500000,own:6,morale:-4},t:'She leaves on good terms. The cap table is clean again.'},
     {l:'Introduce 4-year vesting retroactively',odds:.55,win:{fx:{morale:-2,own:4},t:'She agrees to a cliff and a vest. It is hard, but fair, and it saves the company.'},lose:{fx:{morale:-12,hype:-5},t:'She feels ambushed and leaves bitter. The two of you stop talking.'}},
     {l:'Let her keep every share and go',fx:{own:-30,morale:2},t:'Friendly but costly. A dead-weight shareholder will complicate every future round.'}],
@@ -38,7 +38,7 @@ export const CRISES = [
     {l:'Say no and accept the risk',odds:.45,win:{fx:{hype:6,morale:4},t:'They were bluffing. Their switching cost was bigger than they said.'},lose:{fx:{usersPct:-10,cashPct:-6,morale:-5},t:'They left. The team now looks at the revenue chart differently.'}}],
    to:{fx:{usersPct:-9,cashPct:-5},t:'You did not reply in time. They signed with your competitor that afternoon.'}},
 
-  {title:'An influencer says your product is a scam',tl:30,text:'A creator with 800,000 followers posted a thread calling you a scam after one bad experience. It has 4,000 shares and climbing, with your name in the replies.',
+  {title:'An influencer says your product is a scam',fix:1,tl:30,text:'A creator with 800,000 followers posted a thread calling you a scam after one bad experience. It has 4,000 shares and climbing, with your name in the replies.',
    c:[{l:'Respond publicly with facts and a refund',fx:{cash:-50000,hype:4},t:'A calm reply and a refund. The creator posts an update. The story turns around.'},
     {l:'Send a legal notice',odds:.35,win:{fx:{hype:-2},t:'The post comes down. A few people notice.'},lose:{fx:{hype:-14,usersPct:-3},t:'"Startup threatens creator" becomes the story. It is worse than the first thread.'}},
     {l:'Ignore it and hope it fades',odds:.4,win:{fx:{},t:'It fades. You got lucky.'},lose:{fx:{hype:-12,usersPct:-4},t:'It spreads for three days. Your inbox is full of cancellations.'}}],
@@ -62,7 +62,7 @@ export const CRISES = [
     {l:'Launch a cheaper plan for the price-sensitive',fx:{cashPct:-3,usersPct:4,hype:2},t:'A smart middle path: your main plan keeps its price.'}],
    to:{fx:{usersPct:-8,hype:-3},t:'You hesitated, and your users noticed the other app first.'}},
 
-  {title:'A rival offers triple pay to your top 3 engineers',tl:40,text:'Three of your best engineers got offers from a rival at 3× pay. They told you before deciding, which is a good sign. Your core product depends on them.',
+  {title:'A rival offers triple pay to your top 3 engineers',fix:1,tl:40,text:'Three of your best engineers got offers from a rival at 3× pay. They told you before deciding, which is a good sign. Your core product depends on them.',
    c:[{l:'Give them ESOPs and a raise (₹18L a year)',fx:{cash:-1800000,morale:8,own:-2},t:'They stay, and they now feel like owners. The rest of the team notices too.'},
     {l:'Match the pay',fx:{cash:-3500000,morale:-3},t:'They stay. Everyone else hears about it and asks for a raise.'},
     {l:'Let them go and hire',fx:{morale:-12,hype:-3},t:'Knowledge walks out the door. Hiring replacements takes four months.'}],
@@ -86,13 +86,13 @@ export const CRISES = [
     {l:'Say nothing and hope',odds:.25,win:{fx:{},t:'Nothing happens. A lucky escape you should not repeat.'},lose:{fx:{hype:-20,usersPct:-9,cashPct:-12},t:'A defect, a coverup and a regulator letter. It is the worst case.'}}],
    to:{fx:{hype:-12,usersPct:-5,cashPct:-8},t:'While you debated, complaints began. You now recall under pressure.'}},
 
-  {title:'The food inspector arrives with a hint',tl:40,sec:'food',text:'An inspector arrives unannounced at your kitchen. He finds a minor labelling issue and says, quietly, that it can be "settled" right now without paperwork.',
+  {title:'The food inspector arrives with a hint',fix:1,tl:40,sec:'food',text:'An inspector arrives unannounced at your kitchen. He finds a minor labelling issue and says, quietly, that it can be "settled" right now without paperwork.',
    c:[{l:'Refuse politely and take the formal notice',fx:{cash:-60000,morale:4,hype:2},t:'You pay a small fine and fix the labels. Your team sees what kind of company this is.'},
     {l:'Pay him quietly',fx:{cash:-100000,hype:-10,morale:-8},t:'Bribery is illegal. He returns every month and you now have a problem you cannot report.'},
     {l:'Call a lawyer and keep him waiting politely',fx:{cash:-30000,hype:1},t:'The lawyer arrives, the notice is formal, and everyone behaves.'}],
    to:{fx:{cash:-120000,hype:-6,morale:-5},t:'You stalled. He closed the visit with a harsher notice and a heavier fine.'}},
 
-  {title:'Your lead engineer resigns before a launch',tl:40,text:'The engineer who built the core of your product resigns, two days before a major launch. She has another offer, and her notice period is 15 days.',
+  {title:'Your lead engineer resigns before a launch',fix:1,tl:40,text:'The engineer who built the core of your product resigns, two days before a major launch. She has another offer, and her notice period is 15 days.',
    c:[{l:'Counter-offer with a raise and ESOPs',fx:{cash:-600000,own:-1.5,morale:4},t:'She stays, but the people who did not get a raise notice.'},
     {l:'Ask for a clean handover and delay launch by a week',fx:{hype:-3,morale:2},t:'A good handover. The launch slips and the engineer leaves on good terms.'},
     {l:'Promote her junior to lead now',odds:.6,win:{fx:{morale:7,hype:3},t:'The junior steps up. The team sees growth is possible here.'},lose:{fx:{morale:-6,usersPct:-3},t:'Too much too soon. Launch has bugs that a senior would have caught.'}}],
@@ -110,7 +110,7 @@ export const CRISES = [
     {l:'Wait politely',fx:{cashPct:-4,morale:-2},t:'Another month of waiting. You skip two vendor payments.'}],
    to:{fx:{cashPct:-5,morale:-4},t:'No action was taken. The invoice drifted to day 120.'}},
 
-  {title:'A complaint under the POSH Act',cty:'in',tl:60,text:'An employee filed a formal complaint against a senior manager under the Prevention of Sexual Harassment Act. Your company has no Internal Committee yet. The manager is an important hire.',
+  {title:'A complaint under the POSH Act',fix:1,cty:'in',tl:60,text:'An employee filed a formal complaint against a senior manager under the Prevention of Sexual Harassment Act. Your company has no Internal Committee yet. The manager is an important hire.',
    c:[{l:'Form an Internal Committee and investigate impartially',fx:{cash:-150000,morale:5,hype:2},t:'A proper process protects everyone, including the accused. The result is fair and the team trusts you more.'},
     {l:'Settle quietly and move the manager',odds:.3,win:{fx:{},t:'The matter fades.'},lose:{fx:{morale:-16,hype:-10,cashPct:-5},t:'It was not quiet. The complainant went public and a legal case followed.'}},
     {l:'Dismiss the complaint to protect the company',fx:{morale:-20,hype:-12,cashPct:-5},t:'Half the team stops trusting you. The law is not optional.'}],
@@ -134,7 +134,7 @@ export const CRISES = [
     {l:'Ride it out and hope',odds:.4,win:{fx:{usersPct:10,hype:8},t:'The stack held. A very lucky night.'},lose:{fx:{usersPct:-3,hype:-10},t:'Crashes everywhere. The new users leave with a bad first impression.'}}],
    to:{fx:{usersPct:2,hype:-6},t:'The wave passed while you were deciding. Most of it was lost.'}},
 
-  {title:'You have not slept in four days',tl:45,/* only when things are hard: low morale, or more gambles than safe choices */when:(S: any)=>(S.morale||100)<55||((S.style||{}).risk||0)>((S.style||{}).safe||0),text:'You have slept about four hours a night for weeks. Your closest colleague says you are making worse calls, and you almost sent an angry email to a customer this morning.',
+  {title:'You have not slept in four days',fix:1,tl:45,/* only when things are hard: low morale, or more gambles than safe choices */when:(S: any)=>(S.morale||100)<55||((S.style||{}).risk||0)>((S.style||{}).safe||0),text:'You have slept about four hours a night for weeks. Your closest colleague says you are making worse calls, and you almost sent an angry email to a customer this morning.',
    c:[{l:'Take 3 days off and delegate',fx:{morale:12,cashPct:-1},t:'You return clearer. Your team surprised you by handling it all.'},
     {l:'Push through until launch',odds:.45,win:{fx:{hype:5},t:'Launch is a success. You collapse after it.'},lose:{fx:{morale:-14,hype:-5},t:'You make a costly mistake, and then burn out anyway.'}},
     {l:'Hire a COO to take over operations (₹2L a month)',fx:{cash:-200000,morale:6},t:'Costly, but it frees you to do the work only you can do.'}],

@@ -7,7 +7,7 @@
 // c (choices: l = label, fx = effects, t = what happened, optional odds via a {w, fx, t} list in `r`).
 
 export type LiveCtx = {
-  co: string; mrr: number; users: number; cash: number; hype: number; morale: number;
+  co: string; mrr: number; users: number; /** customers per base customer (effects are written in base units) */ reach?: number; cash: number; hype: number; morale: number;
   rival: string; staff: number; hq: boolean; money: (n: number) => string; cust: string; mentor: string; rng: () => number;
 };
 type Fx = Record<string, number | undefined>;
@@ -20,7 +20,7 @@ export const LIVE: Record<string, (x: LiveCtx) => LiveMsg | null> = {
   // a large customer wants a discount for a longer contract
   deal: (x) => {
     if (x.mrr <= 0) return null;
-    const v = big(x.mrr, 2.2), u = Math.max(20, Math.round(x.users * 0.06));
+    const v = big(x.mrr, 2.2), u = Math.max(20, Math.round(x.users / (x.reach || 1) * 0.06));
     return {
       kind: 'deal', title: 'A big customer decides today', from: 'Head of sales',
       d: `A large ${x.cust} wants a two-year contract worth about ${x.money(v)} if you give 15% off. Their team decides today; they want your answer before then.`,
@@ -54,7 +54,7 @@ export const LIVE: Record<string, (x: LiveCtx) => LiveMsg | null> = {
     d: `"I'm writing about companies like ${x.co} and file my story today. Can I quote you on where the industry is going?"`,
     c: [
       { l: 'Give a thoughtful interview', t: 'You spoke on the record.', r: [
-        { w: 70, fx: { hype: 8, users: Math.max(10, Math.round(x.users * 0.03)) }, t: 'The story made you look like the one to watch.' },
+        { w: 70, fx: { hype: 8, users: Math.max(10, Math.round(x.users / (x.reach || 1) * 0.03)) }, t: 'The story made you look like the one to watch.' },
         { w: 30, fx: { hype: 2 }, t: 'They used one line, out of context. Still, your name was in it.' },
       ] },
       { l: 'Send a short written statement', fx: { hype: 3 }, t: 'A safe quote made the story.' },

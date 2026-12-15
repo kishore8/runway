@@ -38,7 +38,7 @@ export const SKIN: Record<Arch, Skin> = {
   software: {
     label: 'Software company', unit: 'users', first: ['eng', 'pm', 'rep', 'sup'],
     b: {
-      lab: { n: 'Dev Lab', g: '</>', d: '+10% revenue per user for each level.' },
+      lab: { n: 'Dev Lab', g: '</>', d: 'Product strength +10% for each level.' },
       sales: { n: 'Sales Office', d: 'Account executives close deals over time. Tap to collect.' },
       farm: { n: 'Server Farm', g: 'DB', d: '+8,000 user capacity for each level.' },
       wh: { n: 'Ops Centre', g: 'OPS', d: '+5,000 capacity and about 2% lower running costs for each level.' },
@@ -53,11 +53,11 @@ export const SKIN: Record<Arch, Skin> = {
   fintech: {
     label: 'Fintech', unit: 'users', first: ['eng', 'law', 'rep', 'sup'],
     b: {
-      lab: { n: 'Payments Lab', g: '</>', d: '+10% revenue per user for each level.' },
+      lab: { n: 'Payments Lab', g: '</>', d: 'Product strength +10% for each level.' },
       sales: { n: 'Merchant Sales', d: 'Signs up merchants and partners over time. Tap to collect.' },
       farm: { n: 'Data Centre', g: 'DB', d: '+8,000 account capacity for each level.' },
       shield: { n: 'Compliance Office', g: '§', d: 'Licences, audits and fraud controls. Fewer legal and compliance shocks.' },
-      ai: { n: 'Risk AI Lab', g: 'AI', d: '+14% revenue per user for each level: smarter credit and fraud models. Needs HQ level 3.' },
+      ai: { n: 'Risk AI Lab', g: 'AI', d: 'Product strength +14% for each level: smarter credit and fraud models. Needs HQ level 3.' },
       wh: { n: 'Operations Centre', g: 'OPS', d: '+5,000 capacity and about 2% lower running costs for each level.' },
       hub: { n: 'Support Centre', g: '24x7', d: 'Each level keeps about 2,500 more customers from leaving.' },
     },
@@ -69,12 +69,12 @@ export const SKIN: Record<Arch, Skin> = {
   marketplace: {
     label: 'Delivery and marketplace', unit: 'customers', first: ['ops', 'eng', 'sup', 'mkt'],
     b: {
-      lab: { n: 'Tech Hub', g: '</>', d: '+10% revenue per order for each level.' },
+      lab: { n: 'Tech Hub', g: '</>', d: 'Product strength +10% for each level.' },
       sales: { n: 'City Launch Office', d: 'Signs up sellers and partners city by city. Tap to collect.' },
       farm: { n: 'Dark Store', g: 'STORE', d: '+8,000 order capacity for each level.' },
       wh: { n: 'Fulfilment Centre', g: 'WH', d: '+5,000 capacity and about 2% lower running costs for each level.' },
       hub: { n: 'Rider and Support Hub', g: '24x7', d: 'Each level keeps about 2,500 more customers from leaving.' },
-      ai: { n: 'Routing AI Lab', g: 'AI', d: '+14% revenue per order for each level: faster routes, smarter stock. Needs HQ level 3.' },
+      ai: { n: 'Routing AI Lab', g: 'AI', d: 'Product strength +14% for each level: faster routes, smarter stock. Needs HQ level 3.' },
     },
     r: {
       rep: { n: 'Seller partnerships' }, mkt: { n: 'Growth marketer' }, sup: { n: 'Customer and rider support' },
@@ -84,16 +84,16 @@ export const SKIN: Record<Arch, Skin> = {
   brand: {
     label: 'Consumer brand', unit: 'customers', first: ['des', 'mkt', 'ops', 'rep'],
     b: {
-      lab: { n: 'Design Studio', g: 'R&D', d: '+10% revenue per customer for each level: better products, better reviews.' },
+      lab: { n: 'Design Studio', g: 'R&D', d: 'Product strength +10% for each level: better products, better reviews.' },
       sales: { n: 'Retail Sales Office', d: 'Wins shelf space in stores over time. Tap to collect.' },
       farm: { n: 'Factory', g: 'MAKE', d: '+8,000 units of monthly capacity for each level.' },
       wh: { n: 'Warehouse', g: 'WH', d: '+5,000 capacity and about 2% lower running costs for each level.' },
       shield: { n: 'Brand Protection', g: '§', d: 'Trademarks and anti-counterfeit work. Fewer legal and compliance shocks.' },
-      ai: { n: 'Insights Lab', g: 'DATA', d: '+14% revenue per customer for each level: demand forecasting and trend spotting. Needs HQ level 3.' },
+      ai: { n: 'Insights Lab', g: 'DATA', d: 'Product strength +14% for each level: demand forecasting and trend spotting. Needs HQ level 3.' },
       hub: { n: 'Customer Care', g: 'CARE', d: 'Each level keeps about 2,500 more customers buying again.' },
     },
     r: {
-      eng: { n: 'Product developer', d: '+8% revenue per customer each, +2 defence' }, rep: { n: 'Retail sales' }, mkt: { n: 'Brand marketer' },
+      eng: { n: 'Product developer', d: 'Product strength +8% each, +2 defence' }, rep: { n: 'Retail sales' }, mkt: { n: 'Brand marketer' },
       sup: { n: 'Customer care agent' }, des: { n: 'Product designer' }, pm: { n: 'Category manager' },
       ops: { n: 'Supply chain manager', d: 'Cuts sourcing and running costs by 3% each. Up to 4' }, sec: { n: 'Quality inspector', d: '+10 defence each: fewer recalls and fakes. Up to 3' },
     },
@@ -101,16 +101,16 @@ export const SKIN: Record<Arch, Skin> = {
   food: {
     label: 'Food and drink', unit: 'customers', first: ['eng', 'ops', 'rep', 'mkt'],
     b: {
-      lab: { n: 'Test Kitchen', g: 'R&D', d: '+10% revenue per customer for each level: better recipes.' },
+      lab: { n: 'Test Kitchen', g: 'R&D', d: 'Product strength +10% for each level: better recipes.' },
       sales: { n: 'Distribution Office', d: 'Gets you into more shops and cafés over time. Tap to collect.' },
       farm: { n: 'Production Kitchen', g: 'MAKE', d: '+8,000 units of monthly capacity for each level.' },
       wh: { n: 'Cold Store', g: 'COLD', d: '+5,000 capacity and about 2% lower running costs and waste for each level.' },
       shield: { n: 'Food Safety Lab', g: 'QA', d: 'Testing and certifications. Fewer legal and compliance shocks.' },
-      ai: { n: 'Demand Forecasting Lab', g: 'DATA', d: '+14% revenue per customer for each level: less waste, fewer stock-outs. Needs HQ level 3.' },
+      ai: { n: 'Demand Forecasting Lab', g: 'DATA', d: 'Product strength +14% for each level: less waste, fewer stock-outs. Needs HQ level 3.' },
       hub: { n: 'Customer Care', g: 'CARE', d: 'Each level keeps about 2,500 more customers coming back.' },
     },
     r: {
-      eng: { n: 'Food technologist', d: '+8% revenue per customer each, +2 defence' }, rep: { n: 'Distribution sales' }, mkt: { n: 'Brand marketer' },
+      eng: { n: 'Food technologist', d: 'Product strength +8% each, +2 defence' }, rep: { n: 'Distribution sales' }, mkt: { n: 'Brand marketer' },
       sup: { n: 'Customer care agent' }, des: { n: 'Packaging designer' }, pm: { n: 'Category manager' },
       ops: { n: 'Production manager', d: 'Cuts ingredient and running costs by 3% each. Up to 4' }, sec: { n: 'Food safety officer', d: '+10 defence each. Up to 3' },
     },
@@ -118,12 +118,12 @@ export const SKIN: Record<Arch, Skin> = {
   hardware: {
     label: 'Hardware and energy', unit: 'customers', first: ['eng', 'ops', 'sup', 'rep'],
     b: {
-      lab: { n: 'R&D Lab', g: 'R&D', d: '+10% revenue per customer for each level.' },
+      lab: { n: 'R&D Lab', g: 'R&D', d: 'Product strength +10% for each level.' },
       sales: { n: 'Sales and Dealers', d: 'Dealers and installers sell for you over time. Tap to collect.' },
       farm: { n: 'Assembly Plant', g: 'MAKE', d: '+8,000 units of capacity for each level.' },
       wh: { n: 'Parts Warehouse', g: 'WH', d: '+5,000 capacity and about 2% lower running costs for each level.' },
       hub: { n: 'Service Centre', g: 'FIX', d: 'Each level keeps about 2,500 more customers happy after they buy.' },
-      ai: { n: 'Battery and Software Lab', g: 'AI', d: '+14% revenue per customer for each level. Needs HQ level 3.' },
+      ai: { n: 'Battery and Software Lab', g: 'AI', d: 'Product strength +14% for each level. Needs HQ level 3.' },
       shield: { n: 'Certification Office', g: '§', d: 'Safety approvals and patents. Fewer legal and compliance shocks.' },
     },
     r: {
@@ -134,14 +134,14 @@ export const SKIN: Record<Arch, Skin> = {
   health: {
     label: 'Healthcare', unit: 'users', first: ['eng', 'law', 'sup', 'rep'],
     b: {
-      lab: { n: 'Care Quality Unit', g: 'CARE', d: '+10% revenue per patient for each level: better care pathways and follow-ups.' },
+      lab: { n: 'Care Quality Unit', g: 'CARE', d: 'Product strength +10% for each level: better care pathways and follow-ups.' },
       mkt: { n: 'Health Camps', g: 'CAMP', d: 'Free check-up camps bring in patients. Tap to turn them into customers.' },
       sales: { n: 'Partnerships Office', d: 'Signs clinics, insurers and employers over time. Tap to collect.' },
       farm: { n: 'Secure Servers', g: 'DB', d: '+8,000 patient capacity for each level.' },
       wh: { n: 'Pharmacy Store', g: 'Rx', d: '+5,000 capacity and about 2% lower running costs for each level.' },
       hub: { n: 'Care Centre', g: 'CARE', d: 'Each level keeps about 2,500 more patients with you.' },
       shield: { n: 'Clinical Compliance', g: '§', d: 'Medical rules and data protection. Fewer legal and compliance shocks.' },
-      ai: { n: 'Diagnostics AI Lab', g: 'AI', d: '+14% revenue per patient for each level. Needs HQ level 3.' },
+      ai: { n: 'Diagnostics AI Lab', g: 'AI', d: 'Product strength +14% for each level. Needs HQ level 3.' },
     },
     r: {
       rep: { n: 'Partnerships manager' }, sup: { n: 'Care coordinator' }, law: { n: 'Medical-legal counsel' },
@@ -151,11 +151,11 @@ export const SKIN: Record<Arch, Skin> = {
   edu: {
     label: 'Education', unit: 'users', first: ['des', 'eng', 'rep', 'sup'],
     b: {
-      lab: { n: 'Content Studio', g: 'EDU', d: '+10% revenue per learner for each level: better courses.' },
+      lab: { n: 'Content Studio', g: 'EDU', d: 'Product strength +10% for each level: better courses.' },
       sales: { n: 'Admissions Office', d: 'Enrols learners and schools over time. Tap to collect.' },
       farm: { n: 'Server Farm', g: 'DB', d: '+8,000 learner capacity for each level.' },
       hub: { n: 'Student Help Desk', g: 'HELP', d: 'Each level keeps about 2,500 more learners from dropping out.' },
-      ai: { n: 'AI Tutor Lab', g: 'AI', d: '+14% revenue per learner for each level. Needs HQ level 3.' },
+      ai: { n: 'AI Tutor Lab', g: 'AI', d: 'Product strength +14% for each level. Needs HQ level 3.' },
       wh: { n: 'Learning Centre', g: 'LC', d: '+5,000 capacity and about 2% lower running costs for each level.' },
     },
     r: {
@@ -165,9 +165,9 @@ export const SKIN: Record<Arch, Skin> = {
   property: {
     label: 'Property', unit: 'users', first: ['rep', 'eng', 'law', 'sup'],
     b: {
-      lab: { n: 'Home Tour Studio', g: '360', d: '+10% revenue per customer for each level: 3D tours, price checks and better listings.' },
+      lab: { n: 'Home Tour Studio', g: '360', d: 'Product strength +10% for each level: 3D tours, price checks and better listings.' },
       mkt: { n: 'Show Home', g: 'VISIT', d: 'Brings in buyer and tenant leads. Tap to turn them into customers.' },
-      ai: { n: 'Pricing Data Lab', g: 'DATA', d: '+14% revenue per customer for each level: valuations and rent predictions. Needs HQ level 3.' },
+      ai: { n: 'Pricing Data Lab', g: 'DATA', d: 'Product strength +14% for each level: valuations and rent predictions. Needs HQ level 3.' },
       sales: { n: 'Property Advisors', d: 'Lists homes and closes deals over time. Tap to collect.' },
       farm: { n: 'Listings Platform', g: 'DB', d: '+8,000 user capacity for each level.' },
       shield: { n: 'Legal and Title Desk', g: '§', d: 'Contracts and checks. Fewer legal and compliance shocks.' },
@@ -214,7 +214,7 @@ type Tune = { b: Partial<Record<BKey, number>>; r: Partial<Record<RKey, number>>
 export const TUNE: Record<Arch, Tune> = {
   software: {
     b: { lab: 1.4, ai: 1.3, hub: 1.2, sales: 1.2, wh: 0.6, shield: 0.8 }, r: { eng: 1.4, pm: 1.3, sec: 1.2, rep: 1.1, ops: 0.7 }, sal: { eng: 1.2, pm: 1.1, sec: 1.1 },
-    why: { b: { lab: 'Software lives or dies on the product. Each level makes it worth more to every customer.', hub: 'Software customers cancel quietly. Customer success catches them first.', ai: 'AI features are what customers now pay extra for.', wh: 'Software needs little physical space, so this does less for you.' },
+    why: { b: { lab: 'Software lives or dies on the product. Each level makes it worth more to customers and wins more of them.', hub: 'Software customers cancel quietly. Customer success catches them first.', ai: 'AI features are what customers now pay extra for.', wh: 'Software needs little physical space, so this does less for you.' },
       r: { eng: 'Your product is your factory. Engineers matter more here than anywhere.', pm: 'Decides what gets built. A good one stops engineers building the wrong thing.', sec: 'Big customers won\'t sign without a security review.', ops: 'Cloud bills are a small share of software costs, so the savings are smaller.' } },
   },
   fintech: {

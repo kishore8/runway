@@ -24,7 +24,7 @@ export const H_MORE: HqEvent[] = [
   {title:'Moonlighting discovered',text:'Three engineers are found working secretly for another company at night. One of them uses your code.',c:[
    {l:'Fire all three and lock down access',fx:{morale:-4,hype:-2},t:'Harsh, but the code is safe.'},
    {l:'Write a clear side-gig policy, fire only the one who used code',fx:{morale:4},t:'People appreciate a fair rule written down.'}]},
-  {title:'Toxic star manager',text:'Your best-performing sales head is accused of bullying by several juniors. HR asks what to do.',c:[
+  {title:'Toxic star manager',fix:1,text:'Your best-performing sales head is accused of bullying by several juniors. HR asks what to do.',c:[
    {l:'Start a proper inquiry (POSH and HR)',fx:{cash:-300000,morale:8,usersPct:-2},t:'The inquiry confirms it. He leaves. Sales dip, then recover.'},
    {l:'Quietly move the juniors to other teams',fx:{morale:-15,hype:-4},t:'Glassdoor reviews start mentioning him by name.'}]},
   {title:'Work from office mandate',need:X=>X.heads>=8,dyn:(X,e)=>({...e,c:[{...e.c[0],fx:{...e.c[0].fx,cash:-L(X.heads*40000)}},{...e.c[1],fx:{...e.c[1].fx,cash:L(X.heads*15000)}}]}),text:'Your managers want everyone back in office five days a week. Half the team moved back to their hometowns during remote work.',c:[
@@ -75,7 +75,7 @@ export const H_MORE: HqEvent[] = [
   {title:'GST rate change',need:X=>X.mrr>=200000,dyn:(X,e)=>({...e,c:[{...e.c[0],fx:{...e.c[0].fx,cash:-L(X.mrr*.15)}},{...e.c[1],fx:{...e.c[1].fx,cash:L(X.mrr*.1)}}]}),text:'The GST Council changed the rate on your category. Your billing system and prices need updating by the 1st.',c:[
    {l:'Update systems and pass on any cut to customers',fx:{cash:-1500000,hype:6},t:'Customers and the anti-profiteering rules are both happy.'},
    {l:'Update systems, keep the benefit',fx:{cash:1000000,hype:-5},t:'More margin. Some angry tweets.'}]},
-  {title:'Consumer court notice',text:'A customer took you to consumer court over a refund of ₹4,999. A lawyer would charge more than that.',c:[
+  {title:'Consumer court notice',fix:1,text:'A customer took you to consumer court over a refund of ₹4,999. A lawyer would charge more than that.',c:[
    {l:'Settle and fix the refund process',fx:{cash:-200000,hype:2},t:'Fixed for thousands of others too.'},
    {l:'Fight on principle',fx:{cash:-600000,hype:-4},t:'You win after two years. The story online was about you bullying a customer.'}]},
   {title:'Dark patterns guidelines',cty:'in',text:'The consumer affairs ministry lists "dark patterns" like fake countdowns and hidden charges. Your checkout has two of them.',c:[

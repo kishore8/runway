@@ -85,7 +85,7 @@ test('business types change what buildings and roles do, and the descriptions ma
   for (const [sector, arch] of [['saas', 'software'], ['food', 'food'], ['qcom', 'marketplace']] as const) {
     const s = demo('Bengaluru', sector); E.bindView(s);
     const w = (TUNE as any)[arch].b.farm ?? 1;
-    assert.match(E.bdesc('farm'), new RegExp('\\+' + E.fmt(Math.round(8000 * w)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' capacity'), `${arch} farm text shows its real number`);
+    assert.match(E.bdesc('farm'), new RegExp('\\+' + E.fmt((E as any).roundN(8000 * w * (E as any).reachNow())).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' capacity'), `${arch} farm text shows its real number (capacity for each level, at this company's reach)`);
     const k = E.bizKPI();
     assert.equal(k.length, 4, arch + ' has four business numbers');
   }

@@ -109,7 +109,7 @@ export function twistArcs(G: any) {
       title: 'A journalist wants your story',
       lines: [['friend', 'A big business paper wants a profile. They have read your post. They also asked about your numbers.']],
       c: [
-        { l: 'Do the interview, share real numbers', odds: 0.6, win: { fx: { hype: 12, users: 120 }, t: 'A warm profile. Signups jump.' }, lose: { fx: { hype: -6, morale: -4 }, t: 'The headline calls you "the founder with no revenue". It stings.' } },
+        { l: 'Do the interview, share real numbers', odds: 0.6, win: { fx: { hype: 12, users: 120 }, t: 'A warm profile. Signups jump.' }, lose: { fx: { hype: -6, morale: -4 }, t: 'The headline calls you "another founder with a pitch deck". It stings.' } },
         { l: 'Do it, but only talk about the mission', fx: { hype: 5 }, t: 'A nice piece that nobody remembers next week.' },
         { l: 'Decline until you have traction', fx: { morale: 2 }, t: 'Quiet, and no one can quote your numbers back at you.' }] },
 
