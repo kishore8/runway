@@ -147,7 +147,8 @@ export function twistArcs(G: any) {
 
     { id: 'tw_office1', arc: ['The room above the shop', 1, 1], when: () => has('officespace') && mi() >= 8 && mi() <= 16 && !(S().flags && S().flags.office),
       title: 'Your uncle needs the room back',
-      lines: [['dad', 'Your uncle is renting the room out. He says sorry. You have till the end of the month.']],
+      // told as text, not as a line from 'dad': family speakers are filtered out of arc cards, which left this card blank
+      text: 'Your uncle is renting out the room above his shop. He says sorry. You have until the end of the month.',
       c: [
         { l: 'Rent a real office', fx: { cashPct: -6, morale: 5, hype: 2 }, flag: { office: 'rented' }, t: 'A door with your company\'s name on it.' },
         { l: 'Go fully remote', fx: { morale: -3 }, t: 'Cheaper. The team misses arguing at the whiteboard.' },
