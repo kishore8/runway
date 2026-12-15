@@ -12,10 +12,16 @@
 }
 .ri * { box-sizing: border-box; }
 .ri-app { width: 100%; max-width: 480px; min-height: 100dvh; background: var(--night); display: flex; flex-direction: column; position: relative; }
+/* Desktop: actions on the left, the city in the middle, the open screen on the right */
+.ri-side { display: none; }
 @media (min-width: 1100px) {
-  .ri-app.wide { max-width: 1440px; display: grid; grid-template-columns: 320px 1fr 400px; grid-template-rows: auto 1fr; }
-  .ri-app.wide .ri-top { grid-column: 1 / 4; }
-  .ri-app.wide .ri-city { min-height: 0; height: auto; }
+  .ri-app.wide { max-width: 1480px; display: grid; grid-template-columns: 340px minmax(0, 1fr) 420px; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
+  .ri-app.wide .ri-top { grid-column: 1 / 4; border-bottom: 1px solid var(--rule); }
+  .ri-app.wide > .ri-city { grid-column: 2; grid-row: 2; min-height: 0; }
+  .ri-app.wide > .ri-dock { grid-column: 1; grid-row: 2; border-top: 0; border-right: 1px solid var(--rule); justify-content: flex-start; overflow-y: auto; }
+  .ri-app.wide > .ri-sheet, .ri-app.wide > .ri-side { grid-column: 3; grid-row: 2; position: relative; inset: auto; border-left: 1px solid var(--rule); overflow-y: auto; z-index: 1; }
+  .ri-app.wide > .ri-side { display: flex; flex-direction: column; }
+  .ri-app.wide .ri-toast { left: auto; right: 24px; width: 380px; bottom: 24px; }
 }
 .ri h1, .ri h2, .ri .num { font-family: var(--display); font-weight: 800; letter-spacing: -0.01em; margin: 0; }
 .ri .mut { color: var(--mut); } .ri .g { color: var(--green); } .ri .c { color: var(--coral); } .ri .t { color: var(--teal); } .ri .l { color: var(--lav); } .ri .s { color: var(--saffron); }

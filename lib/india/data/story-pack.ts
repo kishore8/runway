@@ -4,6 +4,7 @@
  * Every choice says what it costs now, what it leaves behind, and what it sets up for later.
  */
 import type { Story } from '../systems/stories.ts';
+import { MORE_STORIES } from './story-pack-more.ts';
 
 export const STORY_PACK: Story[] = [
   {
@@ -234,3 +235,5 @@ export const STORY_PACK: Story[] = [
     ],
   },
 ];
+
+STORY_PACK.push(...MORE_STORIES);

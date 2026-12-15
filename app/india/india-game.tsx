@@ -100,7 +100,7 @@ export default function IndiaGame() {
 
   return (
     <div className="ri">
-      <div className="ri-app">
+      <div className="ri-app wide">
         <header className="ri-top">
           <div className="title">
             <span className="mut small">Week {v.week + 1} · {v.date}{online ? '' : <> · <a href="/login?next=/india" style={{ color: 'var(--teal)' }}>sign in to save online</a></>}</span>
@@ -143,6 +143,7 @@ export default function IndiaGame() {
           </>)}
         </section>
 
+        {screen === 'home' && <aside className="ri-side" aria-label="What needs you"><Brain s={s} onBack={() => setScreen('brain')} inline /></aside>}
         {screen === 'msg' && msg && <Message m={msg} week={v.week} hours={v.hours} onBack={() => setScreen(waiting.length > 1 ? 'inbox' : 'home')} onPick={(i) => { if (go({ t: 'reply', id: msg.id, choice: i })) setScreen('home'); }} />}
         {screen === 'inbox' && <Inbox v={v} onBack={() => setScreen('home')} onOpen={(id) => { setOpen(id); setScreen('msg'); }} />}
         {screen === 'replay' && replay && <ReplaySheet r={replay} s={s} v={v} onDone={() => setScreen('home')} />}
@@ -233,10 +234,10 @@ function City({ s, v, rain }: { s: GameState; v: View; rain: boolean }) {
 }
 
 /* ---------- Sheets ---------- */
-function Sheet({ title, sub, onBack, right, children }: { title: string; sub?: string; onBack: () => void; right?: ReactNode; children: ReactNode }) {
+function Sheet({ title, sub, onBack, right, inline, children }: { title: string; sub?: string; onBack: () => void; right?: ReactNode; inline?: boolean; children: ReactNode }) {
   return (
-    <div className="ri-sheet" role="dialog" aria-label={title}>
-      <div className="ri-top"><button className="ri-back" onClick={onBack} aria-label="Back">‹</button>
+    <div className="ri-sheet" role={inline ? 'region' : 'dialog'} aria-label={title} style={inline ? { animation: 'none' } : undefined}>
+      <div className="ri-top">{!inline && <button className="ri-back" onClick={onBack} aria-label="Back">‹</button>}
         <div className="title">{sub && <span className="mut small">{sub}</span>}<h1>{title}</h1></div>{right}</div>
       <div className="ri-body">{children}</div>
     </div>
@@ -344,11 +345,11 @@ function Books({ s, v, go, onBack }: { s: GameState; v: View; go: (a: Play) => b
   );
 }
 
-function Brain({ s, onBack }: { s: GameState; onBack: () => void }) {
+function Brain({ s, onBack, inline }: { s: GameState; onBack: () => void; inline?: boolean }) {
   const m = read(s), tips = advice(s);
   const top = [...m.all].filter((x) => x.level >= 0.15).sort((a, b) => b.level - a.level).slice(0, 10);
   return (
-    <Sheet title="Pressure points" sub="What your company is feeling" onBack={onBack}>
+    <Sheet title="Pressure points" sub="What your company is feeling" onBack={onBack} inline={inline}>
       {tips.length > 0 && <div className="ri-card" style={{ fontSize: 15, lineHeight: 1.5 }}><b className="s">This week. </b>{tips[0].text}<span className="mut small" style={{ display: 'block', marginTop: 4 }}>{tips[0].why}</span></div>}
       <div>{top.map((x) => (
         <div key={x.key} style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: '9px 0', borderBottom: '1px solid var(--rule)' }}>
