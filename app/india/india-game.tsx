@@ -1,0 +1,384 @@
+'use client';
+import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import './india.css';
+import { newGame, play, view, SECTORS, SECTOR_IDS, ORIGINS, ORIGIN_IDS, CITIES, type GameState, type GameEvent, type Play } from '@/lib/india/api';
+import { read, advice, forecast } from '@/lib/india/systems/brain';
+import { describe } from '@/lib/india/systems/memory';
+import type { SectorId } from '@/lib/india/data/sectors';
+import type { OriginId } from '@/lib/india/data/origins';
+
+type View = ReturnType<typeof view>;
+type Screen = 'home' | 'inbox' | 'msg' | 'replay' | 'books' | 'brain' | 'company';
+type Replay = { week: number; cash: number; customers: number; energy: number; events: GameEvent[] };
+
+const KEY = 'runway-india-v1';
+const load = (): GameState | null => { try { const t = localStorage.getItem(KEY); return t ? (JSON.parse(t) as GameState) : null; } catch { return null; } };
+const save = (s: GameState | null) => { try { if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY); } catch { /* private mode: play without saving */ } };
+
+const rs = (v: number) => {
+  const a = Math.abs(v), sign = v < 0 ? '−' : '';
+  if (a >= 1e7) return `${sign}₹${(a / 1e7).toFixed(2)}Cr`;
+  if (a >= 1e5) return `${sign}₹${(a / 1e5).toFixed(1)}L`;
+  return `${sign}₹${Math.round(a).toLocaleString('en-IN')}`;
+};
+const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+const diff = (v: number, f: (n: number) => string = (n) => n.toLocaleString('en-IN')) => (v === 0 ? 'no change' : `${v > 0 ? '+' : '−'}${f(Math.abs(v))}`);
+
+export default function IndiaGame() {
+  const [s, setS] = useState<GameState | null>(null);
+  const [ready, setReady] = useState(false);
+  const [screen, setScreen] = useState<Screen>('home');
+  const [open, setOpen] = useState<string | null>(null);
+  const [replay, setReplay] = useState<Replay | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { setS(load()); setReady(true); }, []);
+  useEffect(() => { if (!err) return; const t = setTimeout(() => setErr(null), 3500); return () => clearTimeout(t); }, [err]);
+
+  const v = useMemo(() => (s ? view(s) : null), [s]);
+  const mind = useMemo(() => (s ? read(s) : null), [s]);
+
+  function go(a: Play) {
+    if (!s) return false;
+    const r = play(s, a);
+    if (r.error) { setErr(r.error); return false; }
+    setS(r.state); save(r.state);
+    return true;
+  }
+  function endWeek() {
+    if (!s || busy) return;
+    setBusy(true);
+    const before = { week: s.week, cash: s.cash, customers: s.customers, energy: s.founder.energy };
+    const r = play(s, { t: 'endWeek' });
+    setBusy(false);
+    if (r.error) { setErr(r.error); return; }
+    setS(r.state); save(r.state);
+    setReplay({ ...before, events: r.events });
+    setScreen('replay');
+  }
+
+  if (!ready) return <div className="ri"><div className="ri-app" /></div>;
+  if (!s || !v || !mind) return <Setup onStart={(g) => { setS(g); save(g); setScreen('home'); }} />;
+
+  const waiting = v.inbox.filter((m) => !m.answered);
+  const msg = open ? v.inbox.find((m) => m.id === open) : null;
+
+  return (
+    <div className="ri">
+      <div className="ri-app">
+        <header className="ri-top">
+          <div className="title">
+            <span className="mut small">Week {v.week + 1} · {v.date}</span>
+            <h1>{s.company.name}</h1>
+          </div>
+          <span className="ri-stat"><span>Cash</span><b className={v.cash < 0 ? 'c' : ''}>{rs(v.cash)}</b></span>
+          <span className="ri-stat"><span>Hours</span><b className="t">{v.hours}</b></span>
+        </header>
+
+        <City s={s} v={v} rain={mind.mood === 'danger' || (v.runway != null && v.runway < 3)} />
+
+        <section className="ri-dock">
+          {v.ended ? (
+            <div className="ri-card"><h2 style={{ fontSize: 20 }}>{v.ended.kind === 'broke' ? 'The money ran out' : 'The company has ended'}</h2><p className="mut" style={{ margin: '6px 0 12px' }}>{v.ended.text}</p>
+              <button className="ri-main" onClick={() => { save(null); setS(null); }}>Start a new company</button></div>
+          ) : (<>
+            {waiting[0] ? (
+              <button className="ri-card ri-msg" onClick={() => { setOpen(waiting[0].id); setScreen('msg'); }}>
+                <span className="ri-face" aria-hidden="true">{initials(waiting[0].from)}</span>
+                <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span className="mut small">{waiting[0].from} · {waiting[0].expiresWeek - v.week <= 1 ? 'reply this week' : `${waiting[0].expiresWeek - v.week} weeks to reply`}</span>
+                  <span style={{ fontSize: 16, fontWeight: 700 }}>{waiting[0].title}</span>
+                </span>
+                {waiting.length > 1 && <span className="ri-badge">{waiting.length}</span>}
+              </button>
+            ) : (
+              <div className="ri-card mut" style={{ fontSize: 14 }}>{advice(s)[0]?.text ?? 'No messages waiting. Spend your hours, then end the week.'}</div>
+            )}
+            <div className="ri-row3">
+              <button className="ri-btn mid" disabled={v.hours < v.hoursFor.sell || !v.launched} onClick={() => go({ t: 'sell' })}>{v.launched ? `Sell · ${v.hoursFor.sell}h` : 'Sell · not launched'}</button>
+              <button className="ri-btn mid" disabled={v.hours < v.hoursFor.build} onClick={() => go({ t: 'build' })}>Build · {v.hoursFor.build}h</button>
+              <button className="ri-btn mid" onClick={() => setScreen('company')}>More</button>
+            </div>
+            <nav className="ri-tabs" aria-label="Screens">
+              {([['inbox', `Inbox${waiting.length ? ` ${waiting.length}` : ''}`], ['books', 'Books'], ['brain', 'Brain'], ['company', 'Company']] as const).map(([k, l]) => (
+                <button key={k} onClick={() => setScreen(k)} aria-current={screen === k ? 'page' : undefined}>{l}</button>
+              ))}
+            </nav>
+            <button className="ri-main" disabled={busy} onClick={endWeek}>End week {v.week + 1}</button>
+          </>)}
+        </section>
+
+        {screen === 'msg' && msg && <Message m={msg} week={v.week} hours={v.hours} onBack={() => setScreen(waiting.length > 1 ? 'inbox' : 'home')} onPick={(i) => { if (go({ t: 'reply', id: msg.id, choice: i })) setScreen('home'); }} />}
+        {screen === 'inbox' && <Inbox v={v} onBack={() => setScreen('home')} onOpen={(id) => { setOpen(id); setScreen('msg'); }} />}
+        {screen === 'replay' && replay && <ReplaySheet r={replay} s={s} v={v} onDone={() => setScreen('home')} />}
+        {screen === 'books' && <Books s={s} v={v} go={go} onBack={() => setScreen('home')} />}
+        {screen === 'brain' && <Brain s={s} onBack={() => setScreen('home')} />}
+        {screen === 'company' && <Company s={s} v={v} go={go} onBack={() => setScreen('home')} onQuit={() => { if (confirmQuit()) { save(null); setS(null); } }} />}
+        {err && <div className="ri-toast" role="alert">{err}</div>}
+      </div>
+    </div>
+  );
+}
+const confirmQuit = () => typeof window !== 'undefined' && window.confirm('Delete this company and start again? This cannot be undone.');
+
+/* ---------- The city: every shape comes from the company's state ---------- */
+const iso = (gx: number, gy: number) => [195 + (gx - gy) * 30, 150 + (gx + gy) * 15] as const;
+const SLOTS: [number, number][] = [[2, 3], [4, 1], [5, 4], [1, 1], [3, 5], [6, 2], [0, 4], [5, 6], [6, 0]];
+const HEIGHT: Record<string, number> = { home: 34, cowork: 70, office: 96, darkstore: 40, roastery: 56, kitchen: 44, studio: 52, factory: 62, satellite: 58, gpu: 50 };
+const BODY: Record<string, [string, string, string]> = {
+  home: ['#55617f', '#454f6b', '#6b7898'], cowork: ['#55617f', '#454f6b', '#6b7898'], office: ['#2c3e6e', '#22325a', '#3a5290'],
+  darkstore: ['#2f5a48', '#244839', '#3d735c'], roastery: ['#6e5530', '#5a4527', '#a68350'], kitchen: ['#6e4a30', '#5a3c27', '#a6704a'],
+  studio: ['#4a3f7a', '#3b3263', '#6457a6'], factory: ['#4d5563', '#3e4552', '#6b7587'], satellite: ['#3a4f6e', '#2e3f59', '#5170a0'], gpu: ['#2e4a52', '#243b42', '#3f6a75'],
+};
+
+function Box({ gx, gy, h, col, lit, total }: { gx: number; gy: number; h: number; col: [string, string, string]; lit: number; total: number }) {
+  const [x, y] = iso(gx, gy), w = 30, d = 15;
+  const L = `${x - w},${y} ${x},${y + d} ${x},${y + d - h} ${x - w},${y - h}`;
+  const R = `${x},${y + d} ${x + w},${y} ${x + w},${y - h} ${x},${y + d - h}`;
+  const T = `${x - w},${y - h} ${x},${y + d - h} ${x + w},${y - h} ${x},${y - d - h}`;
+  const rows = Math.max(1, Math.floor((h - 10) / 16));
+  const wins: ReactElement[] = [];
+  let n = 0;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < 2; c++) {
+    const on = n < lit, wx = x - w + 7 + c * 12, wy = y - h + 10 + r * 16 + c * 6;
+    if (n < total) wins.push(<polygon key={n} points={`${wx},${wy} ${wx + 8},${wy + 4} ${wx + 8},${wy + 13} ${wx},${wy + 9}`} fill={on ? (n % 2 ? '#ffd27a' : '#ffb020') : col[1]} />);
+    n++;
+  }
+  return <g><polygon points={`${x - w},${y} ${x},${y + d} ${x + w},${y} ${x},${y - d}`} fill="#0b1020" opacity=".45" transform="translate(4 4)" /><polygon points={L} fill={col[0]} /><polygon points={R} fill={col[1]} /><polygon points={T} fill={col[2]} />{wins}</g>;
+}
+
+function City({ s, v, rain }: { s: GameState; v: View; rain: boolean }) {
+  const people = v.team.filter((p) => p.joined).length + 1;
+  const vans = v.launched ? Math.min(5, Math.ceil(v.newPerWeek / 15) || (v.customers > 0 ? 1 : 0)) : 0;
+  const tags: { x: number; y: number; text: string; col: string }[] = [];
+  const drawn = v.campus.map((b, i) => {
+    const [gx, gy] = SLOTS[i % SLOTS.length];
+    const [x, y] = iso(gx, gy);
+    const h = (HEIGHT[b.type] ?? 40) + (b.level - 1) * 14;
+    if (b.building) {
+      tags.push({ x, y: y - 70, text: `${b.name} · ${b.readyIn} wk${b.readyIn === 1 ? '' : 's'}`, col: 'var(--saffron)' });
+      return <g key={b.id}><polygon points={`${x - 30},${y} ${x},${y + 15} ${x + 30},${y} ${x},${y - 15}`} fill="none" stroke="#ffb020" strokeWidth="2" strokeDasharray="5 4" />
+        <line x1={x} y1={y} x2={x} y2={y - 90} stroke="#ffb020" strokeWidth="3" /><line x1={x - 18} y1={y - 84} x2={x + 40} y2={y - 84} stroke="#ffb020" strokeWidth="3" /><line x1={x + 34} y1={y - 84} x2={x + 34} y2={y - 60} stroke="#ffb020" strokeWidth="1.5" /></g>;
+    }
+    const desks = b.type === 'home' ? 2 : b.type === 'cowork' || b.type === 'office' ? Math.max(4, Math.floor((h - 10) / 16) * 2) : 4;
+    const lit = b.type === 'home' || b.type === 'cowork' || b.type === 'office' ? Math.min(desks, people) : v.launched ? desks : 0;
+    if (b.type !== 'home') tags.push({ x, y: y - h - 22, text: b.name, col: 'var(--lav)' });
+    return <Box key={b.id} gx={gx} gy={gy} h={h} col={BODY[b.type] ?? BODY.home} lit={lit} total={desks} />;
+  });
+  const used = v.campus.length;
+  const trees = SLOTS.slice(used).map(([gx, gy], i) => { const [x, y] = iso(gx, gy); return <g key={i}><ellipse cx={x} cy={y + 4} rx="9" ry="4" fill="#0b1020" opacity=".4" /><circle cx={x} cy={y - 8} r="9" fill="#2f7a52" /><circle cx={x + 4} cy={y - 12} r="5" fill="#3ccb7f" opacity=".6" /></g>; });
+  if (v.launched) tags.push({ x: 110, y: 340, text: `${v.customers.toLocaleString('en-IN')} ${v.unit[v.customers === 1 ? 0 : 1]}`, col: 'var(--green)' });
+  else tags.push({ x: 195, y: 360, text: v.blockers.length ? `Not launched: ${v.blockers[0]}` : 'Ready to launch', col: 'var(--coral)' });
+  return (
+    <section className={`ri-city${rain ? ' rain' : ''}`} aria-label={`Your company: ${v.campus.length} buildings, ${people} people, ${v.customers} ${v.unit[1]}`}>
+      <svg viewBox="0 0 390 470" role="img" aria-hidden="true">
+        <polygon points="195,45 405,150 195,255 -15,150" transform="translate(0 60)" fill="#1b2a22" />
+        <polygon points="-15,210 195,315 195,327 -15,222" fill="#15251c" /><polygon points="195,315 405,210 405,222 195,327" fill="#122019" />
+        <polygon points="45,330 255,225 285,240 75,345" fill="#2a3350" />
+        <line x1="60" y1="337" x2="270" y2="232" stroke="#3f4a6e" strokeWidth="2" strokeDasharray="8 8" />
+        {trees}{drawn}
+        {Array.from({ length: vans }, (_, i) => (
+          <g key={i} className="ri-van" style={{ animationDelay: `${-i * 1.2}s` }}>
+            <g transform="translate(250 236)"><polygon points="-14,0 0,-7 14,0 0,7" fill="#eef2f8" /><polygon points="-14,0 0,7 0,-1 -14,-8" fill="#c9d1e0" /><polygon points="0,7 14,0 14,-8 0,-1" fill="#aeb8cc" /><polygon points="-14,-8 0,-1 14,-8 0,-15" fill="#fff" /></g>
+          </g>
+        ))}
+        {rain && Array.from({ length: 40 }, (_, i) => <line key={i} x1={(i * 37) % 390} y1={(i * 53) % 470} x2={(i * 37) % 390 - 4} y2={(i * 53) % 470 + 12} stroke="#7d8db3" strokeWidth="1" opacity=".4" />)}
+      </svg>
+      {tags.map((t, i) => <span key={i} className="ri-tag" style={{ left: `${(t.x / 390) * 100}%`, top: `${(t.y / 470) * 100}%`, color: t.col }}>{t.text}</span>)}
+    </section>
+  );
+}
+
+/* ---------- Sheets ---------- */
+function Sheet({ title, sub, onBack, right, children }: { title: string; sub?: string; onBack: () => void; right?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="ri-sheet" role="dialog" aria-label={title}>
+      <div className="ri-top"><button className="ri-back" onClick={onBack} aria-label="Back">‹</button>
+        <div className="title">{sub && <span className="mut small">{sub}</span>}<h1>{title}</h1></div>{right}</div>
+      <div className="ri-body">{children}</div>
+    </div>
+  );
+}
+
+function Message({ m, week, hours, onBack, onPick }: { m: View['inbox'][number]; week: number; hours: number; onBack: () => void; onPick: (i: number) => void }) {
+  const left = m.expiresWeek - week;
+  return (
+    <Sheet title={m.title} sub={`From ${m.from}`} onBack={onBack} right={!m.answered && <span className={`ri-chip ${left <= 1 ? 'c' : 't'}`}>{left <= 1 ? 'Reply this week' : `${left} weeks`}</span>}>
+      <p style={{ fontSize: 16 }}>{m.text}</p>
+      {m.why && <div className="ri-card"><span className="mut small" style={{ display: 'block', marginBottom: 4 }}>Why this reached you now</span><span style={{ fontSize: 14, lineHeight: 1.45 }}>{m.why}</span></div>}
+      {m.answered ? (
+        <div className="ri-card"><span className="mut small">You chose</span><p style={{ fontWeight: 700 }}>{m.choices[m.answered.choice]?.label}</p><p className="mut" style={{ fontSize: 14 }}>{m.answered.result}</p></div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
+          {m.choices.map((c, i) => {
+            const fx = describe(c.effect, c.cash ?? 0, c.hours ?? 0);
+            if (c.lasting?.length) fx.push('lasts a while');
+            if (c.later?.length) fx.push('more comes later');
+            const short = (c.hours ?? 0) > hours;
+            return <button key={i} className="ri-btn" disabled={short} onClick={() => onPick(i)}><span>{c.label}</span><span className="sub">{short ? `Needs ${c.hours} hours, you have ${hours}` : fx.join(' · ') || 'Nothing changes right away'}</span></button>;
+          })}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function Inbox({ v, onBack, onOpen }: { v: View; onBack: () => void; onOpen: (id: string) => void }) {
+  const list = [...v.inbox].reverse();
+  return (
+    <Sheet title="Inbox" onBack={onBack}>
+      {list.length === 0 && <p className="mut">Nothing yet. People write to you as the company grows.</p>}
+      {list.map((m) => (
+        <button key={m.id} className="ri-card ri-msg" onClick={() => onOpen(m.id)} style={{ opacity: m.answered ? 0.65 : 1 }}>
+          <span className="ri-face" aria-hidden="true">{initials(m.from)}</span>
+          <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}><span className="mut small">{m.from} · week {m.week + 1}</span><span style={{ fontWeight: 700 }}>{m.title}</span>
+            {m.answered && <span className="mut small">{m.choices[m.answered.choice]?.label}</span>}</span>
+        </button>
+      ))}
+    </Sheet>
+  );
+}
+
+function ReplaySheet({ r, s, v, onDone }: { r: Replay; s: GameState; v: View; onDone: () => void }) {
+  const dc = Math.round(s.cash - r.cash), du = Math.round(s.customers - r.customers), de = Math.round(s.founder.energy - r.energy);
+  const choices = s.decisions.filter((d) => d.week === r.week);
+  const head = du > 0 ? `You won ${du} ${v.unit[du === 1 ? 0 : 1]}` : du < 0 ? `You lost ${-du} ${v.unit[-du === 1 ? 0 : 1]}` : dc >= 0 ? 'A steady week' : 'A costly week';
+  const f = forecast(s);
+  return (
+    <Sheet title={head} sub={`Week ${r.week + 1} is done`} onBack={onDone}>
+      <div className="ri-card ri-big">
+        <div><span className="num">{rs(s.cash)}</span><span className={`small ${dc >= 0 ? 'g' : 'c'}`}>{diff(dc, rs)}</span></div>
+        <div><span className="num">{Math.round(s.customers).toLocaleString('en-IN')}</span><span className={`small ${du >= 0 ? 'g' : 'c'}`}>{diff(du)}</span></div>
+        <div><span className="num">{Math.round(s.founder.energy)}%</span><span className={`small ${de >= 0 ? 'g' : 'c'}`}>energy {diff(de)}</span></div>
+      </div>
+      {choices.length > 0 && <><h2 className="ri-sec">What your choices did</h2>
+        <div>{choices.map((d) => <div key={d.id} className="ri-row"><span>{d.choice}<span className="mut small" style={{ display: 'block' }}>{d.title}</span></span><b className={d.cash < 0 ? 'c' : 'g'}>{d.effects[0] ?? (d.cash ? rs(d.cash) : '')}</b></div>)}</div></>}
+      {r.events.length > 0 && <><h2 className="ri-sec">What happened</h2>
+        <div>{r.events.map((e, i) => <div key={i} className="ri-row"><span className={e.kind === 'bad' ? 'c' : e.kind === 'good' ? 'g' : ''}>{e.text}</span></div>)}</div></>}
+      <div className="ri-card" style={{ fontSize: 14, lineHeight: 1.5 }}><span className="mut small" style={{ display: 'block', marginBottom: 4 }}>If nothing changes</span>
+        {f.outInMonths != null ? <>Cash runs out in about <b className="c">{f.outInMonths} months</b>.</> : <>You keep about <b className="g">{rs(f.net)}</b> a month.</>}</div>
+      <button className="ri-main" onClick={onDone}>Start week {s.week + 1}</button>
+    </Sheet>
+  );
+}
+
+function Books({ s, v, go, onBack }: { s: GameState; v: View; go: (a: Play) => boolean; onBack: () => void }) {
+  const last = v.books[v.books.length - 1];
+  const m = v.monthSoFar;
+  const due = v.filings.filter((f) => f.status === 'due');
+  return (
+    <Sheet title={`${m.label} books`} onBack={onBack}>
+      <div className="ri-card"><span className="mut small">Runway at this burn</span>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span className="num" style={{ fontSize: 34 }}>{v.runway == null ? 'Profitable' : `${v.runway.toFixed(1)} months`}</span></div>
+        <div className="ri-bar" style={{ marginTop: 8 }}><i style={{ width: `${v.runway == null ? 100 : Math.min(100, (v.runway / 12) * 100)}%`, background: v.runway != null && v.runway < 3 ? 'var(--coral)' : 'var(--green)' }} /></div></div>
+      <h2 className="ri-sec">This month so far</h2>
+      <div>
+        <div className="ri-row"><span>Revenue</span><b className="g num">{rs(m.revenue)}</b></div>
+        {m.cogs > 0 && <div className="ri-row"><span>Partners and cost of sales</span><b className="c num">{rs(-m.cogs)}</b></div>}
+        {m.salaries > 0 && <div className="ri-row"><span>Payroll · {v.headcount} people</span><b className="c num">{rs(-m.salaries)}</b></div>}
+        {m.rent > 0 && <div className="ri-row"><span>Rent</span><b className="c num">{rs(-m.rent)}</b></div>}
+        {m.marketing > 0 && <div className="ri-row"><span>Marketing</span><b className="c num">{rs(-m.marketing)}</b></div>}
+        {m.items.map((it, i) => <div key={i} className="ri-row"><span>{it.label}{it.source && <span className="mut small"> · your choice</span>}</span><b className={`num ${it.amount < 0 ? 'c' : 'g'}`}>{rs(it.amount)}</b></div>)}
+        <div className="ri-row" style={{ border: 0 }}><b>Payroll and rent at month end</b><b className="num c">{rs(-(v.payroll + v.rent))}</b></div>
+      </div>
+      {last && <><h2 className="ri-sec">Last month: {last.label}</h2><div className="ri-row"><span>Kept after everything</span><b className={`num ${last.net < 0 ? 'c' : 'g'}`}>{rs(last.net)}</b></div></>}
+      <h2 className="ri-sec">Filings</h2>
+      {v.returns.apply && !v.returns.done && !v.returns.covered && (
+        <div className="ri-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}><span>This month’s GST and TDS returns</span>
+          <div className="ri-row3" style={{ gridTemplateColumns: '1fr 1fr' }}><button className="ri-btn mid" onClick={() => go({ t: 'returns', via: 'self' })}>Myself · {v.returns.hours}h</button><button className="ri-btn mid" onClick={() => go({ t: 'returns', via: 'ca' })}>CA · {rs(v.returns.caFee)}</button></div></div>)}
+      {v.filings.map((f) => (
+        <div key={f.id} className="ri-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span style={{ fontWeight: 700 }}>{f.name}</span>
+            <span className={`ri-chip ${f.status === 'done' ? 'g' : f.status === 'due' ? 'c' : f.status === 'filed' ? 't' : 'mut'}`}>{f.status === 'filed' ? `${f.readyIn} wk` : f.status === 'optional' ? 'optional' : f.status}</span></div>
+          {f.why && <span className="mut small">{f.why}</span>}
+          {(f.status === 'due' || f.status === 'optional') && <div className="ri-row3" style={{ gridTemplateColumns: '1fr 1fr' }}>
+            <button className="ri-btn mid" onClick={() => go({ t: 'file', id: f.id, via: 'self' })}>Myself · {f.hours}h</button>
+            <button className="ri-btn mid" onClick={() => go({ t: 'file', id: f.id, via: 'ca' })}>CA · {rs(f.fee + f.caFee)}</button></div>}
+        </div>
+      ))}
+      {due.length === 0 && <p className="mut small">Nothing overdue.</p>}
+    </Sheet>
+  );
+}
+
+function Brain({ s, onBack }: { s: GameState; onBack: () => void }) {
+  const m = read(s), tips = advice(s);
+  const top = [...m.all].filter((x) => x.level >= 0.15).sort((a, b) => b.level - a.level).slice(0, 10);
+  return (
+    <Sheet title="Pressure points" sub="What your company is feeling" onBack={onBack}>
+      {tips.length > 0 && <div className="ri-card" style={{ fontSize: 15, lineHeight: 1.5 }}><b className="s">This week. </b>{tips[0].text}<span className="mut small" style={{ display: 'block', marginTop: 4 }}>{tips[0].why}</span></div>}
+      <div>{top.map((x) => (
+        <div key={x.key} style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: '9px 0', borderBottom: '1px solid var(--rule)' }}>
+          <span style={{ fontSize: 14 }}>{x.text}</span>
+          <div className="ri-bar"><i style={{ width: `${Math.round(x.level * 100)}%`, background: x.good ? 'var(--green)' : x.level > 0.7 ? 'var(--coral)' : 'var(--saffron)' }} /></div>
+        </div>))}
+        {top.length === 0 && <p className="mut">Nothing is pressing yet.</p>}</div>
+      {tips.slice(1).map((t, i) => <div key={i} className="ri-row"><span>{t.text}</span></div>)}
+      <p className="mut small">Each bar is worked out from your decisions and your books.</p>
+    </Sheet>
+  );
+}
+
+function Company({ s, v, go, onBack, onQuit }: { s: GameState; v: View; go: (a: Play) => boolean; onBack: () => void; onQuit: () => void }) {
+  return (
+    <Sheet title="Company" sub={`${SECTORS[s.company.sector].name} · ${s.company.city}`} onBack={onBack}>
+      <h2 className="ri-sec">Your chain</h2>
+      {v.chain.map((c) => (
+        <div key={c.id} className="ri-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span style={{ fontWeight: 700 }}>{c.name}</span>
+            <span className={`ri-chip ${c.live ? 'g' : c.chosen ? 't' : 'c'}`}>{c.live ? 'live' : c.chosen ? `${c.readyIn} wk` : 'needed'}</span></div>
+          <span className="mut small">{c.what}</span>
+          {!c.chosen && c.options.map((o) => <button key={o.id} className="ri-btn" disabled={v.hours < v.hoursFor.sign} onClick={() => go({ t: 'sign', stage: c.id, option: o.id })}><span>{o.name}</span><span className="sub">{o.note} · {o.cut ? `${Math.round(o.cut * 100)}% of revenue` : 'in-house'}{o.fixed ? ` · ${rs(o.fixed)}/month` : ''} · {o.setupWeeks} wk · {v.hoursFor.sign}h</span></button>)}
+          {c.canNegotiate && <button className="ri-btn mid" onClick={() => go({ t: 'negotiate', stage: c.id })}>Negotiate · {v.hoursFor.negotiate}h</button>}
+        </div>
+      ))}
+      <h2 className="ri-sec">Team · {v.headcount} of {v.desks} desks</h2>
+      {v.team.map((p) => <div key={p.id} className="ri-row"><span>{p.name} <span className="mut small">{p.roleName}{p.joined ? '' : ` · joins in ${p.joinsIn} wk`}</span></span><b className="num">{rs(p.salary)}/mo</b></div>)}
+      {v.roles.map((r) => <button key={r.id} className="ri-btn" disabled={v.hours < v.hoursFor.hire} onClick={() => go({ t: 'hire', role: r.id })}><span>Hire a {r.name.toLowerCase()} · {rs(r.salary)}/month</span><span className="sub">{r.does} · {r.noticeWeeks} wk notice · {v.hoursFor.hire}h</span></button>)}
+      <h2 className="ri-sec">Build</h2>
+      {v.buildable.map((b) => <button key={b.id} className="ri-btn" disabled={b.max || b.busy || v.hours < v.hoursFor.construct} onClick={() => go({ t: 'construct', type: b.id })}>
+        <span>{b.name}{b.next > 1 ? ` level ${b.next}` : ''}</span><span className="sub">{b.max ? 'At the top level' : b.busy ? 'Already building' : `${b.what} · ${rs(b.level.cost)} · ${b.level.weeks} wk · ${rs(b.level.monthly)}/month`}</span></button>)}
+      <h2 className="ri-sec">Price and marketing</h2>
+      <div className="ri-row"><span>Price · {rs(v.listPrice * v.price)} a month</span><span style={{ display: 'flex', gap: 6 }}>
+        <button className="ri-back" aria-label="Lower price" onClick={() => go({ t: 'price', value: Math.round((v.price - 0.05) * 100) / 100 })}>−</button>
+        <button className="ri-back" aria-label="Raise price" onClick={() => go({ t: 'price', value: Math.round((v.price + 0.05) * 100) / 100 })}>+</button></span></div>
+      <div className="ri-row"><span>Marketing · {rs(v.marketing)} a month</span><span style={{ display: 'flex', gap: 6 }}>
+        <button className="ri-back" aria-label="Spend less" onClick={() => go({ t: 'marketing', value: Math.max(0, v.marketing - 25000) })}>−</button>
+        <button className="ri-back" aria-label="Spend more" onClick={() => go({ t: 'marketing', value: v.marketing + 25000 })}>+</button></span></div>
+      <button className="ri-btn mid" disabled={v.hours <= 0} onClick={() => go({ t: 'rest', hours: v.hours })}>Rest for the rest of the week · {v.hours}h</button>
+      <button className="ri-btn mid" style={{ marginTop: 16 }} onClick={onQuit}>Delete this company</button>
+    </Sheet>
+  );
+}
+
+/* ---------- New company ---------- */
+const NAME_IDEAS: Record<SectorId, string[]> = {
+  qcom: ['Gully Mart', 'Dash Kirana', 'Sabzi Now'], saas: ['Ledgerly', 'Khata Cloud', 'Rota'], coffee: ['Malnad Roasters', 'Bean Kaapi', 'Estate Cup'],
+  upi: ['PayNook', 'Chillr', 'Setu Pay'], edtech: ['Padhai', 'Class Ninety', 'Vidya Lab'], kitchen: ['Tiffin Tales', 'Dabba Co', 'Ghar Ka Khana'],
+  defence: ['Kavach Systems', 'Trishul Dynamics', 'Sentinel Labs'], space: ['Akash Orbital', 'Garuda Space', 'Nakshatra'], ai: ['Bhasha AI', 'Sutra Labs', 'Vaani'],
+};
+function Setup({ onStart }: { onStart: (s: GameState) => void }) {
+  const [name, setName] = useState('');
+  const [company, setCompany] = useState('');
+  const [sector, setSector] = useState<SectorId>('coffee');
+  const [city, setCity] = useState<string>('Bengaluru');
+  const [origin, setOrigin] = useState<OriginId>('quit');
+  const ok = name.trim().length > 0 && company.trim().length > 0;
+  return (
+    <div className="ri"><div className="ri-app"><div className="ri-body" style={{ paddingTop: 24 }}>
+      <span className="mut small">Runway India · preview</span>
+      <h1 style={{ fontSize: 34, lineHeight: 1.05 }}>Start a company in India</h1>
+      <p className="mut">Every week you get 60 hours. Everything that happens after comes from what you do with them.</p>
+      <label className="ri-field">Your name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Kishore" maxLength={24} /></label>
+      <h2 className="ri-sec">What will you build?</h2>
+      <div className="ri-pick">{SECTOR_IDS.map((id) => <button key={id} className="ri-btn" aria-pressed={sector === id} onClick={() => setSector(id)}><span>{SECTORS[id].name}</span><span className="sub">{SECTORS[id].pitch}</span></button>)}</div>
+      <label className="ri-field">Company name<input value={company} onChange={(e) => setCompany(e.target.value)} placeholder={NAME_IDEAS[sector][0]} maxLength={28} /></label>
+      <div className="ri-sugg">{NAME_IDEAS[sector].map((n) => <button key={n} onClick={() => setCompany(n)}>{n}</button>)}</div>
+      <label className="ri-field">City<select value={city} onChange={(e) => setCity(e.target.value)}>{CITIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+      <h2 className="ri-sec">How did you get here?</h2>
+      <div className="ri-pick" style={{ gridTemplateColumns: '1fr' }}>{ORIGIN_IDS.map((id) => <button key={id} className="ri-btn" aria-pressed={origin === id} onClick={() => setOrigin(id)}><span>{ORIGINS[id].name} · {rs(ORIGINS[id].cash)}</span><span className="sub">{ORIGINS[id].story}</span></button>)}</div>
+      <button className="ri-main" disabled={!ok} style={{ marginTop: 8 }} onClick={() => onStart(newGame({ name: name.trim(), company: company.trim(), sector, city, origin, seed: (Math.random() * 2 ** 32) >>> 0 }))}>{ok ? 'Start week 1' : 'Add your name and a company name'}</button>
+    </div></div></div>
+  );
+}
