@@ -552,3 +552,15 @@ input.in-miss{border-color:var(--dn)!important;box-shadow:0 0 0 3px rgba(255,93,
 .lpx-start.on{border-color:var(--acc);background:rgba(255,198,41,.14);color:var(--ink);font-weight:600}
 @media(max-width:560px){.lp-board.lpx-board table{font-size:14px}.lp-board.lpx-board td{padding-left:6px;padding-right:6px}}
 @media(max-width:380px){.lp-board.lpx-board table{font-size:13px}}
+
+/* ---------- Smoothness: nothing blurs the moving city ----------
+   A blur over the live 3D canvas has to be redone every frame, which is the commonest cause of stutter here.
+   These panels are already almost opaque, so they keep their look with a slightly deeper fill instead. */
+body.stage .bar,body.stage .pill,body.stage .wctl .btn.alt,body.stage .sh,body.stage .side,body.stage #below,body.stage .in-notif,
+body.stage .shell.ph-intro #below,body.stage .modal,body.stage .hud,body.stage .note,body.stage .toast,body.stage .ticker{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+body.stage .modal{background:rgba(4,6,10,.8)!important}
+body.stage .shell.ph-intro #below{background:rgba(12,16,22,.97)!important}
+.tour-ring{transition:top .25s ease,left .25s ease,width .25s ease,height .25s ease}
+/* sheets rise without the overshoot bounce, which on a tall sheet reads as a jolt */
+.modal.on .sheet{animation:popin .26s cubic-bezier(.2,.8,.25,1)}
+@media (prefers-reduced-motion:reduce){.modal.on .sheet{animation:none}}

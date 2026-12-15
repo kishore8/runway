@@ -599,7 +599,7 @@ function init3D(el: any){
   Object.keys(LANDS).forEach(k=>{const g: any=mkLand(k);sc.add(g);W.lands[k]=g});
   W.home=mkHome();sc.add(W.home);
   /* contact shadows and glow load after the city first appears (postfx.ts, its own file); until then it renders plainly */
-  if(!LOWQ&&!RM){const ao=!/[?&]ao=0/.test(location.search);import('./postfx').then(m=>{if(!W.on||W.r!==r)return;try{const x=m.makeComposer(r,sc,W.cam,el.clientWidth,el.clientHeight,ao);W.cp=x.cp;W.bloom=x.bloom;W.ao=x.ao}catch(e){W.cp=null}}).catch(()=>{})}
+  if(!LOWQ&&!RM){const ao=!/[?&]ao=0/.test(location.search);import('./postfx').then(m=>{if(!W.on||W.r!==r)return;try{const x=m.makeComposer(r,sc,W.cam,el.clientWidth,el.clientHeight,ao);W.cp=x.cp;W.bloom=x.bloom;W.ao=x.ao;W._lk=null;if(W.q!=null)applyQ(true)}catch(e){W.cp=null}}).catch(()=>{})}
   W.ray=new T.Raycaster();W.mouse=new T.Vector2();
   const cv=r.domElement,pts=new Map();let down: any=null,pinch=0;
   cv.addEventListener('pointerdown',(e: any)=>{pts.set(e.pointerId,[e.clientX,e.clientY]);down={x:e.clientX,y:e.clientY,m:0};W.drag=1;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
@@ -698,16 +698,26 @@ function raidFx(ok: any,name: any){if(!W.on)return;const T=THREE,g: any=new T.Gr
 const SUNSET3=C3(0xffa65c),DUSK3=C3(0xffb27a);
 /* a building's moving parts (fans, flags, beacons, steam), found once: groups are rebuilt, never changed, when a building changes (sync3D), so the list stays right */
 const animParts=(g: any)=>{const a: any=[];g.traverse((c: any)=>{const d=c.userData;if(d.spin||d.flag||d.blink||d.steam)a.push(c)});return a};
+/* Smoothness first: the city starts sharp, and if frames take too long it steps down the sharpness (and drops the
+   soft contact shadows) until it keeps up; after a long smooth stretch it steps back up, never above where it started. */
+const QSTEPS=()=>{const top=Math.min(LOWQ?1.5:2,devicePixelRatio||1);return [1,Math.min(1.25,top),Math.min(1.5,top),top].filter((v,i,a)=>a.indexOf(v)===i)};
+function applyQ(force?: any){const L=QSTEPS(),q=Math.max(0,Math.min(L.length-1,W.q));W.q=q;const p=L[q];if(force||W.r.getPixelRatio()!==p){W.r.setPixelRatio(p);const w=W.el.clientWidth,h=W.el.clientHeight;if(w&&h){W.r.setSize(w,h);if(W.cp){if(W.cp.setPixelRatio)W.cp.setPixelRatio(p);W.cp.setSize(w,h)}}}if(W.ao)W.ao.enabled=q===L.length-1&&!W.noAO}
+function qWatch(ms: any){if(W.q==null){W.q=QSTEPS().length-1;W.ft=16;W.qT=0;W.good=0}if(ms>250)return;/* a hitch from a tab switch is not the city's fault */W.ft=W.ft*.92+ms*.08;W.qT+=ms;if(W.qT<1500)return;W.qT=0;
+ if(W.ft>21&&W.q>0){W.q--;W.good=0;applyQ()}else if(W.ft<12.5){if(++W.good>=6&&W.q<QSTEPS().length-1&&!W.capped){W.q++;W.good=0;applyQ()}}else W.good=0;
+ /* stepped down three times in a row: stay put rather than see-saw */if(W.ft>21)W.downs=(W.downs||0)+1;else W.downs=0;if(W.downs>=3)W.capped=1}
 function loop3D(t: any){if(!W.on)return;if(W.surM&&W.surM.visible){W.surM.position.y=.45+Math.abs(Math.sin(t/260))*.45;W.surM.rotation.y=t/700}if(!W.el.isConnected){W.on=false;try{W.ro.disconnect();W.r.dispose()}catch(e){}return}requestAnimationFrame(loop3D);
- const dt=Math.min(.1,W.last?(t-W.last)/1000:.016);W.last=t;
+ const raw=W.last?t-W.last:16,dt=Math.min(.1,raw/1000);W.last=t;qWatch(raw);
+ /* easing that feels the same at 30, 60 or 120 frames a second */const ease=(k: any)=>1-Math.exp(-k*dt);
+ {const lk=(W.skinP&&W.skinP.night?1:0)+(W.night?2:0)+'|'+W.winMats.length+'|'+W.signMats.length;if(W._lk!==lk){W._lk=lk;
  /* a calm, fixed late-afternoon light; night only for the night-themed skins and the ending */const ph=.17,a=ph*Math.PI*2;let d=Math.max(0,Math.min(1,Math.sin(a)*1.5+.55));if(W.skinP&&W.skinP.night)d=Math.min(d,.25);if(W.night)d=.12;
  const low=1-Math.min(1,Math.max(0,Math.sin(a)*2.2));
  W.sun.intensity=.15+2.1*d;W.sun.color.setHex(0xfff0d6).lerp(SUNSET3,low*.7);W.hemi.intensity=.06+.94*d;W.sc.environmentIntensity=.06+.3*d;W.sun.position.set(Math.cos(a)*30,8+Math.max(0,Math.sin(a))*26,14);
  const u=W.sky.userData.u;u.top.value.copy(W.skyN).lerp(W.skyD,d);u.bot.value.copy(W.horN).lerp(W.horD,d).lerp(DUSK3,low*d*.6);W.sc.fog.color.copy(u.bot.value);
  const nightK=1-d;W.winMats.forEach((m: any)=>m.emissiveIntensity=nightK*.55);W.signMats.forEach((m: any)=>m.emissiveIntensity=.2+nightK*.5);W.lampMat.emissiveIntensity=nightK>.45?1.2:0;if(W.bloom)W.bloom.strength=.08+nightK*.25;
+ }}
  if(W.auto&&!W.drag&&!RM)W.yaw+=dt*.06;
- W.dist+=(W.goalDist-W.dist)*Math.min(1,dt*2.2);{/* building badges only when zoomed in: the wide view stays clean */const gv=W.dist<VIEWD*.8;if(gv!==W.glyphOn){W.glyphOn=gv;W.sc&&W.sc.traverse((o: any)=>{if(o.userData&&o.userData.glyph)o.visible=gv})}};if(!W.drag)W.pitch+=(W.goalPitch-W.pitch)*Math.min(1,dt*2.2);
- W.tgt.x+=(W.goal.x-W.tgt.x)*Math.min(1,dt*3);W.tgt.z+=(W.goal.z-W.tgt.z)*Math.min(1,dt*3);
+ W.dist+=(W.goalDist-W.dist)*ease(2.6);{/* building badges only when zoomed in: the wide view stays clean */const gv=W.dist<VIEWD*.8;if(gv!==W.glyphOn){W.glyphOn=gv;W.sc&&W.sc.traverse((o: any)=>{if(o.userData&&o.userData.glyph)o.visible=gv})}};if(!W.drag)W.pitch+=(W.goalPitch-W.pitch)*ease(2.6);
+ {const e=ease(3.4);W.tgt.x+=(W.goal.x-W.tgt.x)*e;W.tgt.z+=(W.goal.z-W.tgt.z)*e}
  Object.values(W.bub).forEach(({m}: any)=>{m.position.y=m.userData.y+(RM?0:Math.sin(t/330+m.userData.collect)*.18);if(m.userData.coin)m.rotation.set(Math.PI/2,0,RM?0:t/300)});
  Object.values(W.blds).forEach(({g}: any)=>{const u2=g.userData;if(u2.pop!==undefined&&u2.pop<1){u2.pop=Math.min(1,u2.pop+dt*1.6);const p=u2.pop,s=1+2.7*Math.pow(p-1,3)+1.7*Math.pow(p-1,2);g.scale.set(1,Math.max(.05,s),1)}
   if(!RM)for(const c of u2.anim||(u2.anim=animParts(g))){if(c.userData.spin)c.rotation.y=t/1250;if(c.userData.flag)c.rotation.y=Math.sin(t/450)*.25;if(c.userData.blink)c.visible=(t/600|0)%2===0;if(c.userData.steam){const q=(t/900+c.position.x*3)%1;c.scale.setScalar(.6+q);c.material.opacity=.4*(1-q)}}});
@@ -719,6 +729,7 @@ function loop3D(t: any){if(!W.on)return;if(W.surM&&W.surM.visible){W.surM.positi
  {const vo=W.vo||0;if(W._vo!==vo){W._vo=vo;const w=W.el.clientWidth,h=W.el.clientHeight;if(vo&&w&&h)W.cam.setViewOffset(w,h,-vo,0,w,h);else W.cam.clearViewOffset()}}
  const sh=W.shake>0?(W.shake=Math.max(0,W.shake-dt*1.4),(Math.random()-.5)*W.shake):0;
  W.cam.position.set(W.tgt.x+W.dist*Math.cos(W.pitch)*Math.sin(W.yaw)+sh,W.dist*Math.sin(W.pitch),W.tgt.z+W.dist*Math.cos(W.pitch)*Math.cos(W.yaw)+sh);W.cam.lookAt(W.tgt.x,0,W.tgt.z);
+ if(innerWidth<=760&&document.body.classList.contains('sheet-open')&&(W.half=!W.half))return;
  if(W.cp)W.cp.render();else W.r.render(W.sc,W.cam)}
 
 /* ---------- drawing ---------- */
