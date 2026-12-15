@@ -11,7 +11,7 @@ export function why(id: string, f: Features, rivalName?: string): string {
     case 'd_lose': return `${r(f.dLose * f.dN)} of your last ${r(f.dN)} decisions lost customers`;
     case 'd_fire': return `you let ${r(f.dFire)} people go in the last six months`;
     case 'd_win': return `${r(f.dWin * f.dN)} of your last ${r(f.dN)} decisions won customers`;
-    case 'cash_trend': return `at this trend, cash runs out in about ${r(f.trend)} months`;
+    case 'cash_trend': return `cash fell fast over the last three months; if that repeats, it runs out in about ${r(f.trend)} months`;
     case 'support': return `support covers ${r(f.supCov * 100)}% of customers`;
     case 'capacity': return `the product is at ${r(f.full * 100)}% of capacity`;
     case 'security': return 'nobody looks after security yet';

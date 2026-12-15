@@ -54,7 +54,7 @@ const runOK=(S: any)=>{const m=(S.fin&&S.fin.months)||[],r=m[m.length-1];return 
 export const MOMENTS = [
   {id:'firstrupee',title:'Your first revenue',when:(S: any,r: any)=>r.rev>0,
    lines:(S: any)=>[['you','The first payment landed. ₹'+Math.round(S.fin.months[S.fin.months.length-1].rev).toLocaleString('en-IN')+'. I screenshotted the SMS.'],['amma','Beta, send me that screenshot too. I want to show your aunt. She said startups are for rich boys.'],['you','It is not much, Amma.'],['amma','It is yours. That is what matters. Eat something.']]},
-  {id:'firstpayday',title:'Payday',when:(S: any,r: any)=>r.sal>0&&r.heads>1,
+  {id:'firstpayday',title:'Payday',when:(S: any,r: any)=>r.sal>0&&r.heads>1&&(S.team||0)>=2,/* a co-founder alone is not "someone else's rent" */
    lines:(S: any)=>[['you','Today is the 1st. Someone else\'s rent depends on me for the first time.'],['priya','You know they all checked their bank apps at 9 a.m., right? That is what a salary is.'],['you','I will never be late.'],['priya','Do not promise that. Promise you will tell them early when it is going to be.']]},
   {id:'cashscare',title:'2:07 a.m.',when:(S: any,r: any,run: any)=>run!=null&&run<3&&S.cash>0,
    lines:(S: any)=>[['you','I opened the banking app again. Same number as five minutes ago.'],['lakshmi','Three months is not zero. People raise money with less. But decide this week, not next month.'],

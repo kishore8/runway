@@ -34,6 +34,9 @@ SEEN = """()=>{const W=innerWidth,H=innerHeight,out={chips:{},over:[],clip:[],cu
  return out}"""
 CLOSE = """()=>{const x=document.querySelector('#sheet .xclose, .sheet .xclose, [data-act=close]');if(x&&x.offsetParent!==null){x.click();return true}return false}"""
 OPEN = """()=>!!document.querySelector('#sheet.open, .sheet.open, .modal.open')"""
+def lab(x):  # a readable name for a step in a path
+    m = re.search(r"k:'(\w+)'|spots\(\)\.(\w+)|A\.(\w+)", x) if x.startswith('js:') else None
+    return ('open ' + next(g for g in m.groups() if g)) if m else x.split('|')[0]
 def norm(t): return re.sub(r'\s+', '', t or '').replace('−', '-')
 UNIT = {'Cr': 1e7, 'L': 1e5, 'k': 1e3, 'K': 1e3, 'M': 1e6, 'B': 1e9, '': 1}
 def amounts(t): return [float(m.group(1).replace(',', '')) * UNIT.get(m.group(2) or '', 1) for m in re.finditer(r'(\d[\d,]*(?:\.\d+)?)\s?(Cr|L|k|K|M|B)?(?![A-Za-z])', t or '')]
@@ -41,6 +44,8 @@ def amounts(t): return [float(m.group(1).replace(',', '')) * UNIT.get(m.group(2)
 def close(a, b): return abs(a - b) <= max(abs(b) * .03, 1.5)
 def has(text, want): w = amounts(want); return bool(w) and any(close(x, w[0]) for x in amounts(text))
 CORE = ['fin', 'depts', 'inbox', 'desk', 'team', 'bldList', 'group', 'empire', 'chain', 'captable', 'playbook', 'compete', 'career', 'missions', 'badges', 'gloss', 'ops', 'roadmap', 'forecast']
+# screens with no button on the 2D page in some saves (opened from the city, the HUD or a notice); each is opened directly
+OPENS = ['ask', 'badges', 'blist', 'brand', 'captable', 'career', 'case', 'chain', 'cityp', 'compete', 'day', 'depts', 'desk', 'empire', 'featGuide', 'group', 'inbox', 'league', 'leagues', 'missions', 'months', 'ops', 'playbook', 'raise', 'roadmap', 'shop', 'team', 'world', 'wrapped', 'retire']
 CAP = 2  # an action already pressed in this many saved companies is not pressed again (the core screens always are)
 report = []; seen_acts = set(); clicked = {}; changed = {}; stats = {'screens': 0, 'numbers': 0, 'actions': 0, 'changes': 0}
 SEL = """(k)=>{const [a,v]=k.split('|');const L=[...document.querySelectorAll('[data-act="'+a+'"]')].filter(e=>!e.disabled&&(v?e.dataset.v===v:true));let e=L.find(x=>x.offsetParent!==null);if(!e){e=L.find(x=>x.closest('details'));if(e)e.closest('details').setAttribute('open','')}if(!e)return false;e.scrollIntoView({block:'center'});e.click();return true}"""
@@ -123,10 +128,18 @@ async def run(p, st):
         nonlocal dirty
         await load(pg, url, errs); dirty = False
         for k in path:
+            if k.startswith('js:'):  # a screen normally reached by tapping the 3D city (see testHook in game-ui.ts)
+                try:
+                    if not await pg.evaluate('()=>{const h=window.__h;if(!h||!h.A)return false;' + k[3:] + ';return true}'): return False
+                except Exception: return False
+                await pg.wait_for_timeout(450); continue
             if not await click(pg, k): return False
             await pg.wait_for_timeout(280)
         return True
     queue = [[]]
+    if tr and tr['phase'] in ('hq', 'garage'):
+        if tr['phase'] == 'hq': queue += [[f'js:const i=h.spots().{w};if(i==null)return false;h.tap(i)'] for w in ('empty', 'bld', 'land')] + [['js:h.A.collectAll()'], ['js:h.A.walk()']]
+        queue += [[f"js:h.open({{k:'{m}'}})"] for m in OPENS]
     while queue:
         path = queue.pop(0)
         if not await goto(path): continue
@@ -137,7 +150,7 @@ async def run(p, st):
             if k in done or (a not in CORE and clicked.get(a, 0) >= CAP * (2 if '|' in k and k.split('|')[1] else 1)): continue
             done.add(k)
             if dirty and not await goto(path): break
-            r = await press([x.split('|')[0] for x in path], k)
+            r = await press([lab(x) for x in path], k)
             if r == 'screen' and len(path) < 2: queue.append(path + [k]); dirty = True  # a new screen: come back for what is on it
             elif r == 'same' and not path: dirty = True
     await b.close()

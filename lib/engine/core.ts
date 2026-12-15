@@ -164,7 +164,7 @@ const G: any[]=[
  {id:'cowork',when:(S: any)=>!(S.flags&&S.flags.office),title:'Out of the spare room?',text:'A co-working space offers six desks for ₹60k a month.',c:[
   {l:'Move in',fx:{cash:-60000,morale:12,hype:4},flag:{office:'cowork'},t:'Real desks, free chai and other founders to learn from.'},
   {l:'Stay at home',fx:{morale:-3},t:'Cheaper. The Wi-Fi drops every time it rains.'}]},
- {id:'c_blr1',city:'Bengaluru',when:(S: any)=>(S.team||0)>=1,title:'The Outer Ring Road commute',text:'Your team loses three hours a day in traffic getting to your rented flat-office.',c:[
+ {id:'c_blr1',city:'Bengaluru',when:(S: any)=>(S.team||0)>=2,/* a team, not just you and a co-founder */title:'The Outer Ring Road commute',text:'Your team loses three hours a day in traffic getting to your rented flat-office.',c:[
   {l:'Move to a co-working space in HSR (₹50k)',fx:{cash:-50000,morale:12},t:'Ten minutes from home for everyone. Productivity jumps.'},{l:'Go remote-first',fx:{morale:6,hype:-3},t:'No commute, fewer whiteboard sessions.'}]},
  {id:'c_blr2',city:'Bengaluru',need:'incorp',title:'Karnataka\'s Elevate call is open',text:'The state\'s Elevate programme gives grants to early startups without taking equity. The pitch is next week.',c:[
   {l:'Apply and pitch',odds:.4,win:{fx:{cash:2500000,hype:12},t:'Selected! Grant money with no dilution.'},lose:{fx:{morale:-4},t:'Not selected this round. The jury feedback was sharp and useful.'}},{l:'Skip it this time',fx:{users:60},t:'You stay heads-down on customers.'}]},
@@ -496,7 +496,7 @@ function needs(){if(S.phase!=='hq')return [];const out=[],e=econ(),u=S.users,c=c
  if(heads()>=20&&!st('hr'))out.push({k:'r',t:'hr',why:'At this size, hiring and morale need someone full-time.',w:3});
  const seen=new Set();return out.filter(x=>x.t&&!seen.has(x.k+x.t)&&seen.add(x.k+x.t)).sort((a,b)=>b.w-a.w).slice(0,4)}
 const keyFor=()=>({b:Object.entries(TN().b).filter(([,w]: any)=>w>=1.3).map(([k])=>k),r:Object.entries(TN().r).filter(([,w]: any)=>w>=1.3).map(([k])=>k)});
-const bizKPI=()=>{try{const P=PROD(),r=lastM(),rev=r?r.rev:mrr(),pr=r&&r.price?r.price:unitPrice();return KPI[ARCH()]({users:S.users||0,mrr:rev,gm:GMR(),churn:churnM(),cap:cap(),heads:heads(),staff:staffN(),units:Math.round(rev/pr),price:pr,u:P.u,us:P.us,per:P.per,b:k=>sum(k),money,fmt})}catch(e){return []}};
+const bizKPI=()=>{try{const P=PROD(),r=lastM(),rev=r?r.rev:mrr(),pr=r&&r.price?r.price:unitPrice();/* the home office has nothing to build, so no capacity row */const keep=(R: [string,string,string][])=>S.phase==='garage'&&Array.isArray(R)?R.filter((x: any)=>!(Array.isArray(x)&&/^(Capacity used|Servers in use)$/.test(x[0]))):R;return keep(KPI[ARCH()]({users:S.users||0,mrr:rev,gm:GMR(),churn:churnM(),cap:cap(),heads:heads(),staff:staffN(),units:Math.round(rev/pr),price:pr,u:P.u,us:P.us,per:P.per,b:k=>sum(k),money,fmt}))}catch(e){return []}};
 const noticeSecs=()=>30*PACE();
 const bizInfo=()=>({arch:ARCH(),label:SK().label,first:SK().first});
 const rn=(r: any)=>(SK().r[r]&&SK().r[r].n)||ROLES[r].n;
@@ -1286,7 +1286,7 @@ function brainW(e: any){const br=S.br;if(!S.clim||!br||!br.beat)return 1;return 
 /** The "why now" line for an event, from the pressure or strength it speaks to. */
 function brainWhy(e: any){const br=S.br;if(!br||!br.beat)return '';let ti=e.title;if(typeof ti==='function'){try{ti=ti(sec())}catch(x){ti=''}}
  /* only explain when the headline itself is clearly about that cause (rules may be named in the text) */
- const kt=(EVK.find(([,re])=>re.test(ti||''))||[])[0],k=kt||(evKind(e)==='reg'?'reg':'');if(!k)return '';const r=brainRead();
+ const kt=(EVK.find(([,re])=>re.test(ti||''))||[])[0],k=kt||(evKind(e)==='reg'&&/fil|regist|gst|tax|licen|complian|inspect|notice/i.test(String(ti||'')+' '+String(typeof e.text==='string'?e.text:''))?'reg':'');if(!k)return '';const r=brainRead();
  /* trouble is explained by a strain; only good news (press, investor interest) is explained by a strength */
  const t=ti||'',good=k==='media'||(k==='money'&&/invest|term sheet|offer|wants to back|cheque/i.test(t)&&!/short|missing|froze|late|owe|dinner/i.test(t));
  const m=good?r.strengths.find(x=>x.ev===k):r.pressures.find(x=>x.ev===k&&x.score>=.15);return m?`Why now: ${m.why}.`:''}
@@ -1692,7 +1692,7 @@ function partnerPitch(x: any){x.pitched=1;const inv=INVD(x.id),qs=ownQs([...QS,.
  const hr=habitRep();return{k:'pitch',g:GOALS[S.fr.g],qs,step:0,inv:x.id,conf:Math.round(28+clim().cf+S.hype/5+Math.min(12,S.trophies/25)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)+(x.bonus||0)/2+(S.fr.lead===inv.likes?8:0)+hr.d),notes:[`Partner meeting at ${inv.n}`,...hr.notes]}}
 function makeSheet(id: any,conf: any){const inv: any=INVD(id),g=GOALS[S.fr.g],comp=S.fr.sheets.length;
  if(inv.t==='govt'){const amt=Math.min(5000000,Math.max(1000000,Math.round(arr()*.4)));return{id,govt:1,pre:0,amt,inst:'Convertible debenture',liq:0,part:0,ratchet:'none',board:0,esop:0,proRata:0,foreign:0}}
- const h=rng(),pre=Math.round(arr()*rMult(g)*(.55+conf/100)*finM()*(1+(S.boardConf||0)/200)*(1+comp*.08)*(.85+h*.4)),dil=.12+rng()*.12;
+ const h=rng(),pre=Math.round(arr()*rMult(g)*(.55+conf/100)*finM()*(1+(S.boardConf||0)/200)*(1+comp*.08)*(.85+h*.4)),dil=inv.t==='angel'&&S.fr.g===0?.04+rng()*.05:.12+rng()*.12;
  return{id,pre,amt:Math.round(pre*dil/(1-dil)),inst:inv.t==='angel'&&S.fr.g===0?'iSAFE note (issued as CCPS)':'CCPS',liq:h>.85?2:1,part:h>.6?1:0,ratchet:h>.72?'full':'broad',board:inv.t==='angel'?0:1,esop:[5,10,15][Math.floor(rng()*3)],proRata:inv.t==='angel'?0:1,foreign:inv.foreign?1:0,countered:0}}
 function partnerDone(){const x=S.fr.inv.find((y: any)=>y.id===M.inv),n=invN(M.inv);{const mem=(S.imem&&S.imem[M.inv])||0;if(mem){M.conf=clamp(M.conf+mem);M.notes&&M.notes.push(`${mem>0?'+':''}${mem} because ${n} remembers how you treated them`)}}
  if(M.conf<35){x.st='pass';x.why='Partners passed after the meeting';log(`${n}'s partners passed.`,'bad');M={k:'evout',r:{t:`${n}'s partners passed. "Too early for us." Keep the other conversations going.`,fx:{}}};return}
@@ -2474,7 +2474,7 @@ const PROBLEMS=[
   learn:'Running out of stock in peak season loses sales and pushes customers to rivals. Founders forecast from past seasons, lock in factory capacity months ahead, and when demand still beats supply, take honest pre-orders with clear dates rather than overselling.'},
 
  /* people */
- {id:'p_vest',when:()=>S.flags&&S.flags.priya==='cofounder'&&S.mi>=5,title:()=>'You never signed a co-founder agreement',
+ {id:'p_vest',when:()=>S.flags&&S.flags.priya==='cofounder'&&S.mi>=5,cause:()=>'you and your co-founder started on a handshake, and investors want who-owns-what in writing',title:()=>'You never signed a co-founder agreement',
   lines:[['rohan','Before we invest: who owns what, and what happens if one of you leaves next month? Show me the vesting.'],['priya','We agreed on a handshake.']],
   text:'Investors will not wire money until ownership is in writing.',
   c:[{l:'Sign standard four-year vesting with a one-year cliff',fx:{morale:4,hype:4},t:'An awkward conversation, then relief. The round moves forward.'},
@@ -2750,7 +2750,7 @@ function inboxAdd(m: any){if(!S.clim)return;const box=(S.inbox=S.inbox||[]);cons
 function msgResolve(m: any,i: any,late: any){if(m.pid||m.rt||m.c.length>1)hbNudge('reply',late?0:1,late?.3:.12);const c=m.c[i],r=pick(c),p=(S.ppl||[]).find((y: any)=>y.id===m.pid);ap(ctxFx(r.fx||{}),m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}{const cb=r.cboost||c.cboost;if(cb)(S.cityBoost=S.cityBoost||{})[cb]={until:(S.mi||0)+2}}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach((a: any)=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);if(c.alumHire&&!late){const a=c.alumHire;{const d=deskFor(a.role);if(!d.ok){m.noDesk=1;S.alumni=[a,...(S.alumni||[])].slice(0,3)}else S.pend.push(d.at?{r:a.role,at:S.clock+30*PACE(),alum:a,c:d.at}:{r:a.role,at:S.clock+30*PACE(),alum:a})}}if(c.hire&&!late&&!hireRole(c.hire)){S.cash+=IN(c.fee||0,'hire','Hiring fee returned: no free desk');m.noDesk=1}{const rv=r.rv??c.rv;if(rv&&S.rival)S.rival.str=Math.max(0,Math.min(.95,Math.round(((S.rival.str||0)+rv)*100)/100))}{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(c.agendaYes&&(AGENDA as any)[c.agendaYes])(AGENDA as any)[c.agendaYes].fx();
  if(p)p.trust=clamp(p.trust+(r.trust??c.trust??0)-(late?5:0));/* a risky choice's outcome can carry its own trust change */if(p)personRemember(p,m,c,late);if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);if(c.refer)referHire(p);
  if(!late){stat('reply');albumAdd(m.learn,m.title)}m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');if(m.world&&!late)emit({t:'feed',k:'world',m:`${worldOfWeek(m.world).n}: chose "${c.l}"`});if(late)m.late=1;m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
-function inboxStep(){(S.inbox||[]).forEach((m: any)=>{if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp)msgResolve(m,m.c.length-1,true)})}
+function inboxStep(){(S.inbox||[]).forEach((m: any)=>{if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp){/* in the home office the inbox is easy to miss: an unopened message waits up to two more months before it decides for you */if(S.phase==='garage'&&!m.read&&(m.ext||0)<2){m.exp++;m.ext=(m.ext||0)+1;return}msgResolve(m,m.c.length-1,true)}})}
 function personJoin(r: any,al: any){if(!S.clim)return;const ppl=(S.ppl=S.ppl||[]);if(ppl.filter((p: any)=>p.role!=='cofounder').length>=6&&!al)return;const n=(S.pplN=(S.pplN||0)+1);
  ppl.push(al?{id:'p'+n,n:al.n,role:r,tr:TRAIT_KEYS.includes(al.tr)?al.tr:TRAIT_KEYS[0],trust:70,mi:S.mi||0,xp:al.xp||0,from:al.co||''}:{id:'p'+n,n:pickName(hh('pg',n)%2?'f':'m','ppl'+n),role:r,tr:TRAIT_KEYS[hh('tr',n)%TRAIT_KEYS.length],trust:50,mi:S.mi||0,xp:0})}
 /* Memory: people keep the last few things you did for (or to) them, and any promise you made. */
@@ -2978,7 +2978,7 @@ function climRoll(){const c=S.clim;if(c&&c.k==='winter'&&c.until-(S.mi||0)>18)c.
  if(k===c.k)return;c.k=k;delete S.ipoWinterOk;const C=CLIM[k];log(`Market news: ${C.t}. ${C.d}`,k==='winter'?'bad':k==='boom'?'good':'');toast(C.t);inboxAdd({title:`Market news: ${C.t}`,text:C.d,from:'The news'})}
 function futureMonth(){const y=yearNow();if(y<=Math.max(CUR_Y,2026))return;if(!S.futAt)S.futAt=S.mi+2+hh('fut0')%6;if(S.mi<S.futAt)return;
  const n=(S.futN||0);let t=FUT[(hh('fut',n)+n*7)%FUT.length];{const rec=S.futK||[];for(let j=1;j<FUT.length&&(rec.includes(t.k)||(t.k==='tariff'&&!goods()));j++)t=FUT[(hh('fut',n)+n*7+j)%FUT.length];S.futK=[...rec,t.k].slice(-Math.min(5,FUT.length-1))}S.futN=n+1;S.futAt=S.mi+18+hh('futgap',n)%14;S.macro={k:t.k,gm:t.gm,px:t.px||0,until:S.mi+t.mo};
- const sz=Math.max(200000,Math.round(arr()*.04));endQ({title:`${y}: ${t.title}`,text:t.text,c:t.c.map(c=>({...c,sz}))});log(`${y}: ${t.title}.`)}
+ const sz=Math.max(200000,Math.round(arr()*.04));endQ({title:t.title,text:t.text,c:t.c.map(c=>({...c,sz}))});log(`${y}: ${t.title}.`)}
 
 /* --- founder age, succession and retirement --- */
 function succOpts(){const age=founderAge(),cf=S.flags&&S.flags.priya==='cofounder'&&S.cast?S.cast.priya:pickName('f','coo');
