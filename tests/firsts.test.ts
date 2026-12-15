@@ -26,3 +26,16 @@ test('a first-building story names the building as the sector calls it', () => {
   assert.match(lab!.text, /^The Formulation Lab opens\./);
   for (const m of seen) assert.ok(!/Design Studio|Your own Factory/.test(m.text), `${m.title}: ${m.text}`);
 });
+
+test('an agritech company reads like a farm business, not a restaurant', () => {
+  // it borrows the food mechanics; before, it ran a "kitchen", hired a "food technologist", lost its "head chef" and launched "a new menu"
+  const texts: string[] = [];
+  const add = (...xs: any[]) => { for (const x of xs) if (x) texts.push(String(x)); };
+  play(349, 'diligent', 'agri', 'Ibadan', 2026, 'ng', undefined, { origin: 'heir', onStep: (s: any) => {
+    for (const m of (s.inbox || []).slice(0, 4)) add(m.title, m.text, ...(m.c || []).map((c: any) => c.l));
+    const p = s.pending; if (p?.k === 'event') add(p.e.title, p.e.text, ...(p.e.lines || []).map((l: any) => l[1]), ...p.e.c.map((c: any) => c.l));
+  } } as any);
+  assert.ok(texts.length > 100, `read ${texts.length} texts`);
+  const bad = [...new Set(texts.filter((t) => /kitchen|\bchef\b|\bmenu\b|\bmeals?\b|recipe|food technologist|production manager|corner shops/i.test(t)))];
+  assert.deepEqual(bad, []);
+});

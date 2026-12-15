@@ -2915,7 +2915,7 @@ function boardStep(){if(!S.clim||S.phase!=='hq')return;const mi=S.mi||0,pr=S.pro
    ops person, morale, and problems left unsolved (debt). Below 60 it costs customers. A problem
    arrives every real day you play (from its real cause), and more when health is poor. An ops lead
    handles the small ones. New games only. */
-const opsCfg=()=>OPS[ARCH()]||OPS.software;
+const opsCfg=()=>(OPS as Record<string, any>)[S.sector]||OPS[ARCH()]||OPS.software;
 function opsNow(){const mi=S.mi||0,se=S.clim?seasonNow().mul:1,c=Math.max(1,cap()),load=S.users*se/c,crewT=S.opsCrew&&S.opsCrew.until>mi?S.opsCrew.n:0;
  const crew=1+st('ops')*rw('ops')*1.5+sum('wh')*bw('wh')*.5+sum('hub')*.3+crewT,stretch=S.users*se/8000/crew,boost=S.opsBoost&&S.opsBoost.until>mi?S.opsBoost.v:0;
  const h=clamp(Math.round(100-Math.max(0,load-.7)*150-Math.max(0,stretch-1)*20-(S.morale<40?10:0)-(S.opsDebt||0)+boost));return{h,load,stretch,se}}

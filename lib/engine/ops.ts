@@ -15,6 +15,8 @@ export const OPS = {
   hardware: { metric: 'Defect rate', fmt: (h: any) => `${(0.5 + (100 - h) * 0.08).toFixed(1)}%`, good: 'under 2%', unit: 'unit', units: 'units', crew: 'line workers', site: 'assembly line', thing: 'production' },
   health: { metric: 'Wait for an appointment', fmt: (h: any) => `${(1 + (100 - h) * 0.15).toFixed(1)} days`, good: 'under 3 days', unit: 'appointment', units: 'appointments', crew: 'care coordinators', site: 'clinic', thing: 'care' },
   edu: { metric: 'Classes on time', fmt: (h: any) => `${Math.round(99 - (100 - h) * 0.45)}%`, good: 'above 93%', unit: 'class', units: 'classes', crew: 'teacher coordinators', site: 'studio', thing: 'teaching' },
+  // sectors that share a business type but not its operations: agritech borrows the food mechanics, but it buys from farms, it does not cook
+  agri: { metric: 'Orders on time', fmt: (h: any) => `${Math.round(98 - (100 - h) * 0.5)}%`, good: 'above 90%', unit: 'order', units: 'orders', crew: 'field staff', site: 'collection centres', thing: 'supply chain' },
   property: { metric: 'Days to fix a tenant issue', fmt: (h: any) => `${(1.5 + (100 - h) * 0.12).toFixed(1)} days`, good: 'under 3 days', unit: 'request', units: 'requests', crew: 'facility technicians', site: 'site office', thing: 'maintenance' },
 };
 

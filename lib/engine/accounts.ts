@@ -35,6 +35,7 @@ const KIND: Record<string, any> = {
   health: { w: 'partner', sfx: ['Hospital', 'Clinics', 'Diagnostics', 'Pharmacies', 'Insurance', 'Medical College', 'Care Homes', 'Labs'] },
   edu: { w: 'partner', sfx: ['School', 'College', 'Institute', 'Coaching Centre', 'University', 'Academy', 'Skills Council', 'Corporate Training'] },
   // sectors that share a business type but not its customers
+  agri: { w: 'buyer', sfx: ['Food Processors', 'Supermarkets', 'Wholesale Traders', 'Hotels', 'Flour Mills', 'Exporters', 'Restaurants', 'Caterers'] },
   pet: { w: 'retailer', sfx: ['Pet Stores', 'Vets', 'Kennels', 'Groomers', 'Pet Hotels', 'Pet Superstore', 'Dog Daycare', 'Rescue Centre'] },
   property: { w: 'developer', sfx: ['Developers', 'Builders', 'Realty', 'Estates', 'Homes', 'Housing', 'Infra', 'Properties'] },
 };
@@ -78,6 +79,13 @@ export const LAUNCHES: Record<string, any> = {
     { id: 'packaged', n: 'Packaged range for shops', m: 3, cost: 2, up: 10, vpu: 0, ask: 'a packaged range for their shelves' },
     { id: 'kitchen2', n: 'A second kitchen across town', m: 3, cost: 2.5, up: 12, vpu: 0, ask: 'delivery to their other office' },
     { id: 'healthy', n: 'A healthy range', m: 2, cost: 1, up: 5, vpu: 6, ask: 'healthier options for their people' },
+  ],
+  // agritech: the food launches' numbers and ids (so saved games keep working), with farm-business names
+  agri: [
+    { id: 'menu', n: 'Graded premium produce', m: 1, cost: .8, up: 7, vpu: 3, ask: 'graded produce they can sell at a premium' },
+    { id: 'packaged', n: 'Packaged range for shops', m: 3, cost: 2, up: 10, vpu: 0, ask: 'a packaged range for their shelves' },
+    { id: 'kitchen2', n: 'A second growing region', m: 3, cost: 2.5, up: 12, vpu: 0, ask: 'supply from a second growing region' },
+    { id: 'healthy', n: 'An organic range', m: 2, cost: 1, up: 5, vpu: 6, ask: 'certified organic produce' },
   ],
   pet: [
     { id: 'recipe', n: 'A new recipe', m: 1, cost: .8, up: 7, vpu: 3, ask: 'a grain-free recipe for their customers' },
