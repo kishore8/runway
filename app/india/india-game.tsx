@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import './india.css';
 import { newGame, play, view, SECTORS, SECTOR_IDS, ORIGINS, ORIGIN_IDS, CITIES, type GameState, type GameEvent, type Play } from '@/lib/india/api';
 import { read, advice, forecast } from '@/lib/india/systems/brain';
@@ -32,8 +32,29 @@ export default function IndiaGame() {
   const [replay, setReplay] = useState<Replay | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // online: saved to your account and played on the server; local: saved in this browser only (not signed in)
+  const [online, setOnline] = useState(false);
+  const ver = useRef(0);
 
-  useEffect(() => { setS(load()); setReady(true); }, []);
+  useEffect(() => {
+    let gone = false;
+    fetch('/api/india', { cache: 'no-store' }).then(async (r) => {
+      if (gone) return;
+      if (r.ok) { const j = await r.json(); setOnline(true); ver.current = j.version; setS(j.state ?? null); }
+      else setS(load());
+    }).catch(() => { if (!gone) setS(load()); }).finally(() => { if (!gone) setReady(true); });
+    return () => { gone = true; };
+  }, []);
+
+  async function send(body: object): Promise<{ state: GameState | null; version: number; events?: GameEvent[]; error?: string } | null> {
+    try {
+      const r = await fetch('/api/india', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (typeof j.version === 'number') ver.current = j.version;
+      if (j.error) setErr(j.error);
+      return j;
+    } catch { setErr('No connection. Your last move may not be saved.'); return null; }
+  }
   useEffect(() => { if (!err) return; const t = setTimeout(() => setErr(null), 3500); return () => clearTimeout(t); }, [err]);
 
   const v = useMemo(() => (s ? view(s) : null), [s]);
@@ -43,23 +64,35 @@ export default function IndiaGame() {
     if (!s) return false;
     const r = play(s, a);
     if (r.error) { setErr(r.error); return false; }
-    setS(r.state); save(r.state);
+    setS(r.state);
+    if (online) send({ action: a, version: ver.current }).then((j) => { if (j?.state !== undefined) setS(j.state); });
+    else save(r.state);
     return true;
   }
-  function endWeek() {
+  async function endWeek() {
     if (!s || busy) return;
     setBusy(true);
     const before = { week: s.week, cash: s.cash, customers: s.customers, energy: s.founder.energy };
-    const r = play(s, { t: 'endWeek' });
+    let next: GameState | null = null, events: GameEvent[] = [];
+    if (online) { const j = await send({ action: { t: 'endWeek' }, version: ver.current }); if (j?.state) { next = j.state; events = j.events ?? []; } }
+    else { const r = play(s, { t: 'endWeek' }); if (r.error) setErr(r.error); else { next = r.state; events = r.events; save(r.state); } }
     setBusy(false);
-    if (r.error) { setErr(r.error); return; }
-    setS(r.state); save(r.state);
-    setReplay({ ...before, events: r.events });
+    if (!next || next.week === s.week) { if (next) setS(next); return; }
+    setS(next);
+    setReplay({ ...before, events });
     setScreen('replay');
+  }
+  async function start(g: GameState, setup: { name: string; company: string; sector: SectorId; city: string; origin: OriginId }) {
+    if (online) { const j = await send({ start: setup }); if (j?.state) { setS(j.state); setScreen('home'); } return; }
+    setS(g); save(g); setScreen('home');
+  }
+  async function quit() {
+    if (online) await send({ abandon: true }); else save(null);
+    setS(null);
   }
 
   if (!ready) return <div className="ri"><div className="ri-app" /></div>;
-  if (!s || !v || !mind) return <Setup onStart={(g) => { setS(g); save(g); setScreen('home'); }} />;
+  if (!s || !v || !mind) return <Setup online={online} onStart={start} />;
 
   const waiting = v.inbox.filter((m) => !m.answered);
   const msg = open ? v.inbox.find((m) => m.id === open) : null;
@@ -69,7 +102,7 @@ export default function IndiaGame() {
       <div className="ri-app">
         <header className="ri-top">
           <div className="title">
-            <span className="mut small">Week {v.week + 1} · {v.date}</span>
+            <span className="mut small">Week {v.week + 1} · {v.date}{online ? '' : <> · <a href="/login?next=/india" style={{ color: 'var(--teal)' }}>sign in to save online</a></>}</span>
             <h1>{s.company.name}</h1>
           </div>
           <span className="ri-stat"><span>Cash</span><b className={v.cash < 0 ? 'c' : ''}>{rs(v.cash)}</b></span>
@@ -81,7 +114,7 @@ export default function IndiaGame() {
         <section className="ri-dock">
           {v.ended ? (
             <div className="ri-card"><h2 style={{ fontSize: 20 }}>{({ broke: 'The money ran out', ipo: 'You rang the bell', acquired: 'You sold the company', burnout: 'You burned out', shutdown: 'You closed the company' } as Record<string, string>)[v.ended.kind] ?? 'The company has ended'}</h2><p className="mut" style={{ margin: '6px 0 12px' }}>{v.ended.text}</p>
-              <button className="ri-main" onClick={() => { save(null); setS(null); }}>Start a new company</button></div>
+              <button className="ri-main" onClick={quit}>Start a new company</button></div>
           ) : (<>
             {waiting[0] ? (
               <button className="ri-card ri-msg" onClick={() => { setOpen(waiting[0].id); setScreen('msg'); }}>
@@ -115,7 +148,7 @@ export default function IndiaGame() {
         {screen === 'books' && <Books s={s} v={v} go={go} onBack={() => setScreen('home')} />}
         {screen === 'money' && <Money v={v} go={go} onBack={() => setScreen('home')} />}
         {screen === 'brain' && <Brain s={s} onBack={() => setScreen('home')} />}
-        {screen === 'company' && <Company s={s} v={v} go={go} onBack={() => setScreen('home')} onQuit={() => { if (confirmQuit()) { save(null); setS(null); } }} />}
+        {screen === 'company' && <Company s={s} v={v} go={go} onBack={() => setScreen('home')} onQuit={() => { if (confirmQuit()) quit(); }} />}
         {err && <div className="ri-toast" role="alert">{err}</div>}
       </div>
     </div>
@@ -400,7 +433,7 @@ const NAME_IDEAS: Record<SectorId, string[]> = {
   diag: ['Sehat Labs', 'Nabz', 'Test Ghar'], lend: ['Udhaar Capital', 'Khata Credit', 'Munim'], ev: ['Charge Adda', 'Bijli Hub', 'Volt Gali'],
   agri: ['Mandi Direct', 'Kheti Fresh', 'Haryali'], skin: ['Dhoop Care', 'Tvacha', 'Glow Ritual'], chip: ['Silicon Kaveri', 'Vajra Semi', 'Tejas Micro'],
 };
-function Setup({ onStart }: { onStart: (s: GameState) => void }) {
+function Setup({ online, onStart }: { online: boolean; onStart: (s: GameState, setup: { name: string; company: string; sector: SectorId; city: string; origin: OriginId }) => void }) {
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [sector, setSector] = useState<SectorId>('coffee');
@@ -412,6 +445,7 @@ function Setup({ onStart }: { onStart: (s: GameState) => void }) {
       <span className="mut small">Runway India · preview</span>
       <h1 style={{ fontSize: 34, lineHeight: 1.05 }}>Start a company in India</h1>
       <p className="mut">Every week you get 60 hours. Everything that happens after comes from what you do with them.</p>
+      {!online && <p className="mut small">Not signed in: this company is saved in this browser only. <a href="/login?next=/india" style={{ color: 'var(--teal)' }}>Sign in</a> to keep it in your account.</p>}
       <label className="ri-field">Your name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Kishore" maxLength={24} /></label>
       <h2 className="ri-sec">What will you build?</h2>
       <div className="ri-pick">{SECTOR_IDS.map((id) => <button key={id} className="ri-btn" aria-pressed={sector === id} onClick={() => setSector(id)}><span>{SECTORS[id].name}</span><span className="sub">{SECTORS[id].pitch}</span></button>)}</div>
@@ -420,7 +454,7 @@ function Setup({ onStart }: { onStart: (s: GameState) => void }) {
       <label className="ri-field">City<select value={city} onChange={(e) => setCity(e.target.value)}>{CITIES.map((c) => <option key={c}>{c}</option>)}</select></label>
       <h2 className="ri-sec">How did you get here?</h2>
       <div className="ri-pick" style={{ gridTemplateColumns: '1fr' }}>{ORIGIN_IDS.map((id) => <button key={id} className="ri-btn" aria-pressed={origin === id} onClick={() => setOrigin(id)}><span>{ORIGINS[id].name} · {rs(ORIGINS[id].cash)}</span><span className="sub">{ORIGINS[id].story}</span></button>)}</div>
-      <button className="ri-main" disabled={!ok} style={{ marginTop: 8 }} onClick={() => onStart(newGame({ name: name.trim(), company: company.trim(), sector, city, origin, seed: (Math.random() * 2 ** 32) >>> 0 }))}>{ok ? 'Start week 1' : 'Add your name and a company name'}</button>
+      <button className="ri-main" disabled={!ok} style={{ marginTop: 8 }} onClick={() => { const setup = { name: name.trim(), company: company.trim(), sector, city, origin }; onStart(newGame({ ...setup, seed: (Math.random() * 2 ** 32) >>> 0 }), setup); }}>{ok ? 'Start week 1' : 'Add your name and a company name'}</button>
     </div></div></div>
   );
 }

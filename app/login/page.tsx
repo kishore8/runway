@@ -35,7 +35,7 @@ export default function Login() {
       setMsg(/disabled|not enabled|anonymous/i.test(error.message) ? 'Guest play is not switched on yet. Please continue with Google.' : 'Could not start a guest game. Please try again.');
       return;
     }
-    window.location.href = '/play';
+    window.location.href = afterLogin();
   }
 
   async function google() {
@@ -45,6 +45,8 @@ export default function Login() {
     }
     setBusy(true);
     setMsg('');
+    // remember where to return in a short cookie, so the allowed redirect address stays the same
+    document.cookie = `after_login=${afterLogin() === '/india' ? 'india' : 'play'}; path=/; max-age=900; samesite=lax`;
     const redirectTo = `${window.location.origin}/auth/callback`;
     const { error } = await browserClient().auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
     if (error) {
@@ -85,4 +87,9 @@ export default function Login() {
       <SiteFooter />
       </>
   );
+}
+
+/** Where to go after signing in: only known pages, never an outside address. */
+function afterLogin() {
+  return new URLSearchParams(window.location.search).get('next') === '/india' ? '/india' : '/play';
 }

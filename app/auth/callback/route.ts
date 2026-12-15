@@ -14,5 +14,6 @@ export async function GET(req: Request) {
   const sb = await userClient();
   const { error } = await sb.auth.exchangeCodeForSession(code);
   if (error) return NextResponse.redirect(new URL('/login?e=expired', url.origin));
-  return NextResponse.redirect(new URL('/play', url.origin));
+  // only known pages, never an outside address
+  return NextResponse.redirect(new URL(/(?:^|;\s*)after_login=india(?:;|$)/.test(req.headers.get('cookie') || '') ? '/india' : '/play', url.origin));
 }
