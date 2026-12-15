@@ -1,0 +1,118 @@
+/*
+ * Runway (India): the only functions the app and the server call.
+ *   newGame(setup)        a fresh company
+ *   play(state, action)   one player action, or { t: 'endWeek' }; returns a new state, never changes the one passed in
+ *   view(state)           everything the screens show, computed from the state
+ */
+import { SECTORS, SECTOR_IDS, type SectorId } from './data/sectors.ts';
+import { ORIGINS, ORIGIN_IDS, CITIES, type OriginId } from './data/origins.ts';
+import { BUILDINGS } from './data/buildings.ts';
+import { ROLES, ROLE_IDS } from './data/roles.ts';
+import { FILINGS, FILING_IDS, MONTHLY } from './data/filings.ts';
+import { type GameState, type GameEvent, STATE_VERSION, WEEK_HOURS, dateOf, dateLabel, monthLabel, emptyMonth, active } from './state.ts';
+import { act, type Action, HOURS } from './systems/actions.ts';
+import { endWeek } from './systems/week.ts';
+import * as eco from './systems/economy.ts';
+
+export type Setup = { name: string; company: string; sector: SectorId; city: string; origin: OriginId; seed: number; now?: number };
+export type Result = { state: GameState; events: GameEvent[]; error?: string };
+
+export function newGame(o: Setup): GameState {
+  const sector = SECTOR_IDS.includes(o.sector) ? o.sector : 'saas';
+  const origin = ORIGIN_IDS.includes(o.origin) ? o.origin : 'quit';
+  const d = new Date(o.now ?? Date.now());
+  const s: GameState = {
+    v: STATE_VERSION, seed: o.seed >>> 0, rng: o.seed >>> 0,
+    founder: { name: (o.name || 'Founder').slice(0, 24), origin, energy: ORIGINS[origin].energy, longWeeks: 0 },
+    company: { name: (o.company || 'My company').slice(0, 28), sector, city: (CITIES as readonly string[]).includes(o.city) ? o.city : 'Bengaluru' },
+    start: { year: d.getUTCFullYear(), month: d.getUTCMonth(), day: d.getUTCDate() },
+    week: 0, hours: WEEK_HOURS, cash: ORIGINS[origin].cash, own: 100,
+    customers: 0, product: 8, brand: 2, launched: false, price: 1, marketing: 0,
+    team: [], campus: [{ id: 'b0', type: 'home', level: 1, readyWeek: 0 }], chain: {}, filings: {},
+    monthlyDone: false, lateMonths: 0, inbox: [], sent: {}, due: {}, lost: 0, trust: {}, decisions: [], mods: [], later: [], tags: {},
+    month: emptyMonth(''), books: [], unpaid: 0, ids: 1, log: [],
+  };
+  s.month.label = monthLabel(dateOf(s, 0));
+  s.inbox.push({
+    id: 'm0', key: 'welcome', from: 'You', title: 'Day one', week: 0, expiresWeek: 3,
+    text: `${ORIGINS[origin].story} You have ${money(s.cash)} and an idea: ${SECTORS[sector].pitch.toLowerCase()}. First, decide how you register the company.`,
+    choices: [
+      { label: 'Ask a CA to register it', hours: 1, cash: FILINGS.inc.fee + FILINGS.inc.caFee, effect: {}, result: 'A CA files the incorporation. About two weeks.' },
+      { label: 'Do the forms yourself', hours: FILINGS.inc.hours, cash: FILINGS.inc.fee, effect: {}, result: 'A long day on the MCA portal. Filed; about two weeks.' },
+    ],
+  });
+  return s;
+}
+
+const money = (v: number) => (v >= 1e7 ? `₹${(v / 1e7).toFixed(2)} crore` : v >= 1e5 ? `₹${(v / 1e5).toFixed(1)} lakh` : `₹${Math.round(v).toLocaleString('en-IN')}`);
+
+export type Play = Action | { t: 'endWeek' };
+
+export function play(state: GameState, a: Play): Result {
+  const s: GameState = structuredClone(state);
+  const events: GameEvent[] = [];
+  if (s.ended) return { state, events, error: 'This company has ended. Start a new one.' };
+  if (!a || typeof a !== 'object') return { state, events, error: 'Unknown action.' };
+  if (a.t === 'endWeek') { endWeek(s, events); return { state: s, events }; }
+  // the day-one message files the incorporation
+  if (a.t === 'reply' && a.id === 'm0') {
+    const err = act(s, { t: 'file', id: 'inc', via: a.choice === 0 ? 'ca' : 'self' }, events);
+    if (err) return { state, events, error: err };
+    const m = s.inbox.find((x) => x.id === 'm0'); if (m) m.answered = { choice: a.choice, result: m.choices[a.choice]?.result || '', late: false };
+    return { state: s, events };
+  }
+  const err = act(s, a as Action, events);
+  if (err) return { state, events, error: err };
+  return { state: s, events };
+}
+
+/** Everything the screens show. Computed, never stored. */
+export function view(s: GameState) {
+  const sec = eco.sectorOf(s);
+  const date = dateOf(s);
+  const last = s.books[s.books.length - 1];
+  const d = eco.demand(s);
+  return {
+    date: dateLabel(date), month: s.month.label, week: s.week,
+    hours: s.hours, weekHours: eco.weekHours(s), energy: Math.round(s.founder.energy),
+    cash: Math.round(s.cash), own: s.own,
+    customers: Math.round(s.customers), unit: sec.unit,
+    product: Math.floor(s.product), brand: Math.floor(s.brand),
+    launched: s.launched, blockers: eco.launchBlockers(s),
+    capacity: eco.capacity(s), support: eco.supportCap(s),
+    margin: eco.margin(s), cac: d.cac, newPerWeek: d.total, churnWeek: eco.churnWeek(s),
+    revenueMonth: Math.round(s.customers * sec.arpu * s.price),
+    fixedMonthly: eco.fixedMonthly(s), runway: eco.runway(s),
+    price: s.price, listPrice: sec.arpu, marketing: s.marketing,
+    desks: eco.desks(s), headcount: eco.headcount(s), payroll: eco.payroll(s), rent: eco.rent(s),
+    team: s.team.map((p) => ({ ...p, roleName: ROLES[p.role].name, joined: p.joinsWeek <= s.week, joinsIn: Math.max(0, p.joinsWeek - s.week) })),
+    roles: ROLE_IDS.map((r) => ROLES[r]),
+    campus: s.campus.map((b) => ({ ...b, name: BUILDINGS[b.type].name, building: b.readyWeek > s.week, readyIn: Math.max(0, b.readyWeek - s.week), built: eco.builtLevel(s, b) })),
+    buildable: Object.values(BUILDINGS).filter((b) => b.id !== 'home' && (!b.sectors || b.sectors.includes(s.company.sector))).map((b) => {
+      const cur = b.many ? undefined : s.campus.find((x) => x.type === b.id);
+      const next = cur ? cur.level + 1 : 1;
+      return { id: b.id, name: b.name, what: b.what, next, max: next > b.levels.length, busy: !!cur && cur.readyWeek > s.week, level: b.levels[Math.min(next, b.levels.length) - 1] };
+    }),
+    chain: eco.links(s).map((x) => ({
+      id: x.stage.id, name: x.stage.name, what: x.stage.what, live: x.live, readyIn: x.link ? Math.max(0, x.link.readyWeek - s.week) : null,
+      chosen: x.opt?.id ?? null, deal: x.link?.deal ?? 0, extra: x.link?.extra ?? 0,
+      canNegotiate: !!x.link && !x.opt?.building && (x.opt?.cut || 0) > 0 && s.week - (x.link?.triedWeek ?? -99) >= 8 && (x.link?.deal ?? 0) < 0.3,
+      options: x.stage.options.map((o) => ({ ...o, capacityNow: eco.stageCapacity(s, o) })),
+    })),
+    filings: FILING_IDS.map((id) => {
+      const f = FILINGS[id], st = s.filings[id];
+      const due = eco.filingsDue(s).find((x) => x.id === id);
+      return { ...f, status: st ? (st.status === 'done' && st.doneWeek <= s.week ? 'done' : 'filed') : due ? 'due' : 'optional', readyIn: st ? Math.max(0, st.doneWeek - s.week) : null, why: due?.why ?? null };
+    }).filter((f) => f.status !== 'optional' || ['dpiit', 'trademark'].includes(f.id) || SECTORS[s.company.sector].needs.includes(f.id)),
+    returns: { apply: eco.returnsApply(s), done: s.monthlyDone, covered: eco.returnsCovered(s), hours: eco.monthlyHours(s), caFee: MONTHLY.caRetainer, lateMonths: s.lateMonths },
+    inbox: s.inbox,
+    books: s.books, monthSoFar: s.month,
+    log: s.log.slice(-40),
+    hoursFor: HOURS,
+    ended: s.ended ?? null,
+    team_active: active(s).length,
+  };
+}
+
+export { SECTORS, SECTOR_IDS, ORIGINS, ORIGIN_IDS, CITIES, ROLES, BUILDINGS, FILINGS };
+export type { GameState, GameEvent, Action };
