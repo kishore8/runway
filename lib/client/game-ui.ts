@@ -1601,22 +1601,41 @@ const SYM: any={in:'₹',us:'$',uk:'£',sg:'S$',ae:'AED',ng:'₦'};
 const icoOf=(i: any)=>ICO[i.id]||ICO[i.base]||'💡';
 function pitchHTML(sc: any){return `<div class="pk-ico" aria-hidden="true">${icoOf(sc)}</div><div class="pk-body"><b class="lil">${esc(sc.name)}</b> <span class="tag">${esc(sc.tag)}</span><p class="pk-pitch">${esc(sc.pitch)}. <span class="muted">Like ${esc(sc.like)}.</span></p><p class="pk-story" id="storyt">${esc(sc.story)}</p></div>`}
 let INSTEP=1;
-const INSTEPS=[['Where','Country and city'],['What','Your idea'],['Who','You and your company']];
+const INSTEPS=[['Where','Country and city'],['You','Name and story'],['What','Your idea'],['Launch','Name it and go']];
 /* who the founder is: picked in step 3, decides chapter 1 and the starting money (origins.ts).
    A returning founder is offered "second-time founder" first. */
-let ORIG: any=null;const origNow=()=>ORIG||(ME&&ME.founder&&ME.founder.runs>0?'serial':'laidoff');
+let ORIG: any=null,IDEA_SET=false;/* the home page can open the set-up with a start already picked: /play?start=student */try{const q=typeof location!=='undefined'?new URLSearchParams(location.search).get('start'):null;if(q&&ORIGIN_KEYS.includes(q)&&q!=='serial')ORIG=q}catch(e){}const origNow=()=>ORIG||(ME&&ME.founder&&ME.founder.runs>0?'serial':null);
+/* nothing is assumed about the founder: a first company has no background until the player picks one, and the savings follow that pick */
+const startCash=(k: any)=>{const L=founderLvl();return Math.round((1e6*originFor(k,CTY).start.cash)/1e4)*1e4+(L>=2?5e5:0)+(L>=6?15e5:0)};
+const inVal=(id: any)=>String((($('#'+id) as any)||{}).value||'').trim();
+/* the choices so far, in the header: each one jumps back to its step */
+function sumHTML(){const c: any=COUNTRY_LIST.find((x: any)=>x.id===CTY)||{},city=inVal('ct'),o=origNow(),sc=SECTORS.find(x=>x.id===sel);
+ const pill=(st: any,t: any,on: any)=>`<button class="in-pill${on?'':' off'}" data-act="inStep" data-v="${st}">${t}</button>`;
+ return pill(1,`<!--nolt-->${c.flag||''} ${esc(city||c.name||'')}<!--/nolt-->`,1)+pill(2,o?`${esc(originFor(o,CTY).n)}, ${money(startCash(o))}`:'Your story',o)+pill(3,IDEA_SET&&sc?esc(sc.name):'Your idea',IDEA_SET)}
+/* the last look before starting: who, what, where, and the money it starts with */
+function recapHTML(){const c: any=COUNTRY_LIST.find((x: any)=>x.id===CTY)||{},o=origNow(),sc: any=SECTORS.find(x=>x.id===sel)||{},nm=inVal('nm'),co=inVal('co'),g=ME&&ME.founder&&ME.founder.engine;
+ const need=(st: any,t: any)=>`<button class="in-need" data-act="inStep" data-v="${st}">${t}</button>`;
+ return `<dl class="in-recap"><div><dt>Founder</dt><dd>${nm?esc(nm):need(2,'Add your name')}</dd></div><div><dt>Your story</dt><dd>${o?esc(originFor(o,CTY).n):need(2,'Pick how it starts')}</dd></div><div><dt>Idea</dt><dd>${esc(sc.name||'')}</dd></div><div><dt>Where</dt><dd><!--nolt-->${esc(inVal('ct'))}${c.name?', '+esc(c.name):''}<!--/nolt--></dd></div></dl>
+ <dl class="in-stats"><div><dt>You start with</dt><dd id="in-savings">${o?money(startCash(o)):'<small>Depends on your story</small>'}</dd></div><div><dt>First goal</dt><dd>${money(1e7)} <small>a year</small></dd></div><div><dt>The odds</dt><dd>${g&&g.ended>=20?`${Math.max(1,Math.round(g.listed/g.ended*100))}% <small>ever list</small>`:'Most fail'}</dd></div></dl>`}
+function inSync(){const a=$('#in-sum'),b=$('#in-recap');if(a)setHTML(a,sumHTML());if(b)setHTML(b,recapHTML())}
+/* what a step needs before moving on: says what is missing and marks it */
+function inCheck(st: any){const bad=(el: any,on: any)=>{if(el)el.classList.toggle('in-miss',!!on)};
+ if(st===2){const nm: any=$('#nm'),og=$('.in-origins'),noN=!inVal('nm'),noO=!origNow();bad(nm,noN);bad(og,noO);
+  if(noN||noO){if(INSTEP!==2)setInStep(2);const t: any=noN?nm:og;if(t){t.scrollIntoView({block:'center'});if(noN)t.focus()}toast(noN&&noO?'Add your name and pick how your story starts.':noN?'Type your name, or tap a suggestion.':'Pick how your story starts. It decides your savings and your first chapter.');return false}}
+ if(st===4){const co: any=$('#co'),no=!inVal('co');bad(co,no);if(no){if(INSTEP!==4)setInStep(4);if(co){co.scrollIntoView({block:'center'});co.focus()}toast('Name your company, or tap a suggestion, to start.');return false}}
+ return true}
 /* Names are needed to start, and they sit at the top of the last step with a few to pick from: one tap fills the box. */
 const NAME_SUG=()=>{const d=META[CTY]?META[CTY].nm:'Arjun',pool=CTY==='in'?['Arjun','Ananya','Kabir','Meera']:['Alex','Maya','Sam','Zara'];return [d,...pool.filter(x=>x!==d)].slice(0,4)};
 const CO_SUG=(sc: any)=>{const pool=['Northwind','Brightpath','Kestrel','Lumen','Meridian','Tandem','Willow','Zephyr'],k=(sc&&sc.id?sc.id.length*7+sc.id.charCodeAt(0):0);return [sc&&sc.co,pool[k%pool.length],pool[(k+3)%pool.length]].filter(Boolean)};
 const sugHTML=(id: any,L: any)=>`<div class="in-sug" data-for="${id}"><span>Or pick one:</span>${L.map((n: any)=>`<button type="button" class="in-chip" data-act="nmPick" data-v="${id}|${esc(n)}">${esc(n)}</button>`).join('')}</div>`;
-function originsHTML(){const cur=origNow();return `<h3 class="in-g">How does your story start?</h3><div class="in-origins" role="radiogroup" aria-label="Your background">${ORIGIN_KEYS.map(k=>{const o=originFor(k,CTY);return `<button class="in-origin" role="radio" data-act="origin" data-v="${k}" aria-checked="${k===cur}"><b>${esc(o.n)}</b><span>${esc(o.d)}</span></button>`}).join('')}</div>`}
+function originsHTML(){const cur=origNow();return `<h3 class="in-lbl in-olbl">How does your story start? <em>needed to start</em></h3><div class="in-origins" role="radiogroup" aria-label="How your story starts">${ORIGIN_KEYS.map(k=>{const o=originFor(k,CTY);return `<button class="in-origin" role="radio" data-act="origin" data-v="${k}" aria-checked="${k===cur}"><b>${esc(o.n)}</b><span>${esc(o.d)}</span><em>Savings ${money(startCash(k))}</em></button>`}).join('')}</div>`}
 function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].id;const ci=countryInfo(S),sc=SECTORS.find(x=>x.id===sel),yrs=[];for(let y=CUR_Y;y>=2017;y--)yrs.push(y);
- const L=founderLvl(),start=Math.round((1e6*originFor(origNow(),CTY).start.cash)/1e4)*1e4+(L>=2?5e5:0)+(L>=6?15e5:0);
+ const L=founderLvl();
  const h=`<div class="in-panel" data-step="${INSTEP}">
   <header class="in-top">
-   <div class="in-brand"><h1>Runway</h1><p>Every founder starts somewhere. Build a company from yours.</p>${SLOT==='season'?`<p class="in-slot">🏁 <b>Season run.</b> Everyone who starts this season shares one economy: the same booms and funding winters. Whoever grows their company's value the most by the end of the season wins. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>`:SLOT==='team'?`<p class="in-slot">🤝 <b>Team company.</b> You will be the CEO. After you start, invite up to two friends as CTO and COO; you run it together and vote on the big decisions. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>`:''}</div>
-   <dl class="in-stats"><div><dt>Savings</dt><dd id="in-savings">${money(start)}</dd></div><div><dt>First goal</dt><dd>${money(1e7)} <small>a year</small></dd></div><div><dt>The odds</dt><dd>${(()=>{const g=ME&&ME.founder&&ME.founder.engine;return g&&g.ended>=20?`${Math.max(1,Math.round(g.listed/g.ended*100))}% <small>ever list</small>`:'Most fail'})()}</dd></div></dl>
+   <div class="in-brand"><h1>Runway</h1><p>Every founder starts somewhere. Pick where yours begins.</p>${SLOT==='season'?`<p class="in-slot">🏁 <b>Season run.</b> Everyone who starts this season shares one economy: the same booms and funding winters. Whoever grows their company's value the most by the end of the season wins. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>`:SLOT==='team'?`<p class="in-slot">🤝 <b>Team company.</b> You will be the CEO. After you start, invite up to two friends as CTO and COO; you run it together and vote on the big decisions. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>`:''}</div>
    <nav class="in-steps" aria-label="Setup steps">${INSTEPS.map(([k,t],i)=>`<button data-act="inStep" data-v="${i+1}" ${INSTEP===i+1?'aria-current="step"':''}><i>${i+1}</i><span><b>${k}</b><small>${t}</small></span></button>`).join('')}</nav>
+   <div class="in-sum" id="in-sum" aria-label="Your choices so far"></div>
   </header>
   <section class="in-step" data-s="1">
    <h2 class="in-h">Where are you building?</h2>
@@ -1626,24 +1645,30 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
    <div class="story in-city" id="cityinfo"></div>
   </section>
   <section class="in-step" data-s="2">
+   <h2 class="in-h">Who are you?</h2>
+   <div class="in-form in-names">
+    <div><label class="in-lbl" for="nm">Your name <em>needed to start</em></label><input id="nm" type="text" maxlength="20" autocomplete="given-name" placeholder="Type your name">${sugHTML('nm',NAME_SUG())}</div>
+   </div>
+   ${originsHTML()}
+  </section>
+  <section class="in-step" data-s="3">
    <h2 class="in-h">What will you start?</h2>
    <div class="in-pitch" id="pitch">${pitchHTML(sc)}</div>
    ${GROUPS.map(([g,t])=>`<h3 class="in-g">${t}</h3><div class="ideas in-ideas">${SECTORS.filter(i=>i.grp===g&&!i.hidden).map(i=>`<button class="idea" data-act="idea" data-v="${i.id}" aria-pressed="${sel===i.id}"><span class="in-ico" aria-hidden="true">${icoOf(i)}</span><b>${esc(i.name)}</b></button>`).join('')}</div>`).join('')}
   </section>
-  <section class="in-step" data-s="3">
-   <h2 class="in-h">Who are you?</h2>
+  <section class="in-step" data-s="4">
+   <h2 class="in-h">Name it and start</h2>
    <div class="in-form in-names">
-    <div><label class="in-lbl" for="nm">Your name <em>needed to start</em></label><input id="nm" type="text" maxlength="20" autocomplete="given-name" placeholder="Type your name">${sugHTML('nm',NAME_SUG())}</div>
     <div><label class="in-lbl" for="co">Company name <em>needed to start</em></label><input id="co" type="text" maxlength="24" autocomplete="off" placeholder="Name your company">${sugHTML('co',CO_SUG(sc))}</div>
     ${SLOT==='season'?'':`<div><label class="in-lbl" for="yr">Founding year</label><select id="yr">${yrs.map(y=>`<option value="${y}">${y}${y===CUR_Y?' (today)':''}</option>`).join('')}</select><small class="muted">Earlier years replay real events</small></div>`}
    </div>
-   ${originsHTML()}
+   <div id="in-recap"></div>
    <div id="aiopt"></div>
    <div id="founderbox"></div>
   </section>
   <footer class="in-nav">
    <button class="btn alt in-back" data-act="inStep" data-v="prev">Back</button>
-   <button class="btn in-next" data-act="inStep" data-v="next"><span class="n1">Next: pick your idea</span><span class="n2">Next: about you</span></button>
+   <button class="btn in-next" data-act="inStep" data-v="next"><span class="n1">Next: about you</span><span class="n2">Next: pick your idea</span><span class="n3">Next: name your company</span></button>
    <button class="btn in-start" data-act="start">Start your company</button>
   </footer>
   <div class="in-extra">
@@ -1652,9 +1677,9 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
   </div>
  </div>`;
  return h.replace('@@CTYOPTS@@','<!--nolt-->'+COUNTRY_LIST.map(c=>`<button class="in-cty" data-act="ctyPick" data-v="${c.id}" title="${esc(c.name)}" role="radio" aria-checked="${c.id===CTY}"><span class="in-sym">${SYM[c.id]||'¤'}</span><span><i class="in-flag">${c.flag} </i>${({us:'USA',uk:'UK',ae:'UAE',sg:'Singapore'})[c.id]||c.name}</span></button>`).join('')+'<!--/nolt-->')}
-function setInStep(n: any){INSTEP=Math.max(1,Math.min(3,n));const p=$('.in-panel');if(!p)return;p.dataset.step=String(INSTEP);
+function setInStep(n: any){INSTEP=Math.max(1,Math.min(4,n));if(INSTEP>=3)IDEA_SET=true;const p=$('.in-panel');if(!p)return;p.dataset.step=String(INSTEP);
  p.querySelectorAll('.in-steps button').forEach((b: any,i: any)=>{if(i+1===INSTEP)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
- const box=$('#below');if(box)box.scrollTop=0;const f=p.querySelector(`.in-step[data-s="${INSTEP}"] h2`);if(f){f.setAttribute('tabindex','-1');try{f.focus({preventScroll:true})}catch(e){}}}
+ inSync();const box=$('#below');if(box)box.scrollTop=0;const f=p.querySelector(`.in-step[data-s="${INSTEP}"] h2`);if(f){f.setAttribute('tabindex','-1');try{f.focus({preventScroll:true})}catch(e){}}}
 // Full-screen stage: measure the floating pieces and publish their sizes as CSS variables,
 // so the HUD, coach button and panels stack without covering each other at any screen size.
 function layoutStage(){const de=document.documentElement.style,h=(q: any)=>{const e: any=$(q);if(!e||getComputedStyle(e).display==='none')return 0;return Math.round(e.getBoundingClientRect().height)};
@@ -1697,7 +1722,7 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;E.b
  if(W.on){try{sync3D()}catch(e){console.warn(e)}}else setHTML($('#hud2'),'<p class="no3d-msg">3D needs WebGL, which this browser does not offer. You can still play with the buttons and lists.</p>');
  setHTML($('#hud'),hudHTML());const st=nextStep(),cb=$('#coach');if(st){cb.hidden=false;if(cb.textContent!==st[0])cb.textContent=st[0];cb.dataset.v=st[1]}else cb.hidden=true;
  if(ph==='intro'){setHTML($('#sh'),'');setHTML($('#hud2'),'');setHTML($('#below'),introHTML());setHTML($('#side'),'');
-  {const ct=$('#ct');if(ct&&ct.selectedIndex<0)ct.selectedIndex=0;setHTML($('#cityinfo'),cityInfoHTML(ct?ct.value:'Bengaluru'))}setHTML($('#founderbox'),founderHTML());setHTML($('#aiopt'),aiAvailable?`<label class="toggle"><input type="checkbox" id="aion" checked> Turn on the AI game master: events react to your city and decisions, and you can play Wildcards (your own moves)</label>`:'');setHTML($('#hof'),hofHTML())}
+  {const ct=$('#ct');if(ct&&ct.selectedIndex<0)ct.selectedIndex=0;setHTML($('#cityinfo'),cityInfoHTML(ct?ct.value:'Bengaluru'))}setHTML($('#founderbox'),founderHTML());inSync();setHTML($('#aiopt'),aiAvailable?`<label class="toggle"><input type="checkbox" id="aion" checked> Turn on the AI game master: events react to your city and decisions, and you can play Wildcards (your own moves)</label>`:'');setHTML($('#hof'),hofHTML())}
  else if(ph==='garage'){setHTML($('#sh'),`<h2>${esc(S.co)}</h2><span class="muted">${esc(sec().name)} · ${esc(S.city)}, ${esc(cityP().st)} · founded ${esc(dstr(0))}</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`);
   setHTML($('#below'),cardPanel());
   setHTML($('#side'),`${progressHTML()}${checklist()}${finMini()}<h3 style="margin-top:16px">Road to ₹1 crore ARR</h3><div class="prog"><i style="width:${Math.round(clamp(mrr()/GOALS[0].at*100))}%"></i></div><p class="muted">${money(arr())} of ₹1Cr ARR · costs ${money(burn())} a month · team of ${S.team+1} · you own ${S.own}%</p>${spark()}
@@ -2237,10 +2262,10 @@ async function myMove(inputId: any){const inp=$('#'+inputId),txt=(inp&&inp.value
 /* ---------- actions ---------- */
 const SERVER_INFO=['need','unlock','goal','evout','pitchfail','dd','daily','qres','attack','city','scene','listed','raided','deck','yearend'];
 const A: any={
- origin:(v: any)=>{if(!ORIGIN_KEYS.includes(v))return;ORIG=v;document.querySelectorAll('.in-origin').forEach((b: any)=>b.setAttribute('aria-checked',String(b.dataset.v===v)));const L=founderLvl(),el=$('#in-savings');if(el)el.textContent=money(Math.round((1e6*originFor(v,CTY).start.cash)/1e4)*1e4+(L>=2?5e5:0)+(L>=6?15e5:0))},
- idea:(v: any)=>{sel=v;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach((b: any)=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));{const sg=document.querySelector('.in-sug[data-for="co"]');if(sg)sg.outerHTML=sugHTML('co',CO_SUG(sc))}const p=$('#pitch');if(p){p.innerHTML=LH(pitchHTML(sc));p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}},
+ origin:(v: any)=>{if(!ORIGIN_KEYS.includes(v))return;ORIG=v;document.querySelectorAll('.in-origin').forEach((b: any)=>b.setAttribute('aria-checked',String(b.dataset.v===v)));{const og=$('.in-origins');if(og)og.classList.remove('in-miss')}inSync()},
+ idea:(v: any)=>{sel=v;IDEA_SET=true;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach((b: any)=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));{const sg=document.querySelector('.in-sug[data-for="co"]');if(sg)sg.outerHTML=sugHTML('co',CO_SUG(sc))}const p=$('#pitch');if(p){p.innerHTML=LH(pitchHTML(sc));p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}inSync()},
  ctyPick:(v: any)=>{if(v===CTY)return;const nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())})},
- inStep:(v: any)=>setInStep(v==='next'?INSTEP+1:v==='prev'?INSTEP-1:+v),nmPick:(v: any)=>{const [id,...r]=String(v).split('|'),el: any=$('#'+id);if(el){el.value=r.join('|');el.classList.remove('in-miss')}},start:()=>startGame(false),demo:()=>startGame(true),
+ inStep:(v: any)=>{if(v==='next'&&INSTEP===2&&!inCheck(2))return;setInStep(v==='next'?INSTEP+1:v==='prev'?INSTEP-1:+v)},nmPick:(v: any)=>{const [id,...r]=String(v).split('|'),el: any=$('#'+id);if(el){el.value=r.join('|');el.classList.remove('in-miss')}inSync()},start:()=>startGame(false),demo:()=>startGame(true),
  choose:(v: any)=>send({type:'choose',i:+v}),next:()=>{months++;if(months%4===0)interstitial('next-month');send({type:'next'})},
  tile:(v: any)=>{const i=+v,b=S.b.find((x: any)=>x.i===i);LM=b?{k:'bld',i}:{k:'build',i};renderModal()},
  build:(v: any)=>{const i=LM&&LM.i;LM=null;send({type:'build',t:v,i})},upgrade:(v: any)=>send({type:'upgrade',i:+v}),collect:(v: any)=>{snd('coin');send({type:'collect',i:+v})},
@@ -2350,7 +2375,7 @@ const A: any={
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
-async function startGame(demo: any){if(inflight)return;if(!demo){/* a founder and a company both need a name: show which is missing instead of starting as "Arjun" */const miss=['nm','co'].map(id=>$('#'+id)).filter((el: any)=>el&&!String(el.value||'').trim());['nm','co'].forEach(id=>{const el: any=$('#'+id);if(el)el.classList.toggle('in-miss',miss.includes(el))});if(miss.length){setInStep(3);miss[0].scrollIntoView({block:'center'});miss[0].focus();toast(miss.length===2?'Give yourself and your company a name to start. Tap a suggestion or type your own.':miss[0].id==='nm'?'Type your name, or tap a suggestion, to start.':'Name your company, or tap a suggestion, to start.');return}}const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow(),name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
+async function startGame(demo: any){if(inflight)return;if(!demo){/* a founder needs a name and a story, a company needs a name: say which is missing instead of starting as a laid-off "Arjun" */if(!inCheck(2)||!inCheck(4))return}const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow()||undefined,name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
  inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){RETRY=false;setState(j.state);play(j.events);snd('ok');if(j.team){TEAMINFO=j.team;LM={k:'teamco'};loadTeam();renderModal()}}}finally{inflight=false;render()}}
 
 /* ---------- mount ---------- */
@@ -2358,12 +2383,12 @@ export function mountGame(root: any,opts: any={}){CFG=opts||{};MOUNTED=true;if(t
  root.innerHTML='<header class="bar" id="bar"></header><main class="wrap" id="app"></main><button class="note" id="note" data-act="noteOpen" aria-live="polite"></button><div class="modal" id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div><div class="toast" id="toast" role="status"></div>';
  setState(introS());
  const onClick=(e: any)=>{const gl=e.target.closest&&e.target.closest('[data-gl]');if(gl&&!gl.closest('[data-act]')){e.stopPropagation();snd('click');return A.gloss(gl.dataset.gl)}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.stopPropagation();const f=A[b.dataset.act];if(f){if(b.dataset.act!=='mute')snd('click');tapNote(b.dataset.act);f(b.dataset.v)}};
- const onChange=(e: any)=>{if(e.target.id==='cty'){const v=e.target.value,nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())});return}if(e.target.id==='ct'){setHTML($('#cityinfo'),cityInfoHTML(e.target.value));if(W.on)setLandmark(e.target.value)}};
+ const onChange=(e: any)=>{if(e.target.id==='cty'){const v=e.target.value,nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())});return}if(e.target.id==='ct'){setHTML($('#cityinfo'),cityInfoHTML(e.target.value));if(W.on)setLandmark(e.target.value);inSync()}};
  const onKey=(e: any)=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.gl){e.preventDefault();return A.gloss(e.target.dataset.gl)}if(e.key==='Enter'&&(e.target.id==='mv'||e.target.id==='emv')){e.preventDefault();myMove(e.target.id)}
   if(e.key==='Enter'&&(e.target.id==='lgcode'||e.target.id==='lgname')){e.preventDefault();A[e.target.id==='lgcode'?'lg_join':'lg_create']()}
   if(e.key==='Escape'){const P=S&&S.pending;if(!P&&LM){LM=null;renderModal()}}};
  root.addEventListener('click',onClick);document.addEventListener('change',onChange);
-  const onInput=(e: any)=>{const t=e.target;if(!t||!t.matches||!t.matches('[data-act=negSlide]')||!DJ)return;DJ.p=+t.value;const p=plInfo(),n=p&&p.neg;if(!n||!n.range)return;const amt=Math.round(n.range[0]+(n.range[1]-n.range[0])*DJ.p/100),a=document.getElementById('negAmt');if(a)a.textContent=money(amt);const b=document.querySelector('[data-act=negOffer]');if(b)b.textContent='Offer '+money(amt)};document.addEventListener('input',onInput);document.addEventListener('keydown',onKey);
+  const onInput=(e: any)=>{const t=e.target;if(t&&(t.id==='nm'||t.id==='co')){if(t.value.trim())t.classList.remove('in-miss');const b=$('#in-recap');if(b)setHTML(b,recapHTML());return}if(!t||!t.matches||!t.matches('[data-act=negSlide]')||!DJ)return;DJ.p=+t.value;const p=plInfo(),n=p&&p.neg;if(!n||!n.range)return;const amt=Math.round(n.range[0]+(n.range[1]-n.range[0])*DJ.p/100),a=document.getElementById('negAmt');if(a)a.textContent=money(amt);const b=document.querySelector('[data-act=negOffer]');if(b)b.textContent='Offer '+money(amt)};document.addEventListener('input',onInput);document.addEventListener('keydown',onKey);
  render();sync();loadHof();loadMe();setTimeout(pendingJoin,800);setTimeout(()=>loadOffers(true),2500);loadNews();
  let unsub=null;if(CFG.subscribeNews)try{unsub=CFG.subscribeNews((n: any)=>{NEWS=[n,...NEWS].slice(0,20);setHTML($('#ticker'),tickerHTML())})}catch(e){}
  /* a hidden tab skips the tick: predict, render and auto-collect wait, and visibilitychange syncs on return */

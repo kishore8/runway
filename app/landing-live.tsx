@@ -11,13 +11,14 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 
 type Row = { id: number; from: string; to: string; st: string };
+/* every kind of start, and no single one first in line */
 const POOL: [string, string][] = [
-  ['Laid off, Bengaluru', 'Series A'], ['Dropped out, Austin', 'First 100 users'], ['Family shop, Lagos', 'Listed on NGX'],
-  ['Quit a bank, London', 'Profitable'], ['New in town, Dubai', 'Acquired'], ['Second try, Singapore', 'IPO'],
-  ['Night shifts, Pune', 'First hire'], ['Fresh graduate, Leeds', 'Seed round'], ['Ex-teacher, Abuja', '10,000 users'],
-  ['Side project, Seattle', 'Series B'], ['Freelancer, Sharjah', 'Break-even'], ['Sold the car, Chennai', 'Listed on NSE'],
-  ['Third try, Manchester', 'Unicorn'], ['Borrowed laptop, Ibadan', 'First customer'], ['Left consulting, Singapore', 'Acquired'],
-  ['Garage, Hyderabad', 'Series C'],
+  ['Student, Pune', 'First 100 users'], ['Quit a bank, London', 'Profitable'], ['Family shop, Lagos', 'Listed on NGX'],
+  ['Laid off, Bengaluru', 'Series A'], ['New in town, Dubai', 'Acquired'], ['Second try, Singapore', 'IPO'],
+  ['Dropped out, Austin', 'Seed round'], ['Night shifts, Chennai', 'First hire'], ['Ex-teacher, Abuja', '10,000 users'],
+  ['Side project, Seattle', 'Series B'], ['Freelancer, Sharjah', 'Break-even'], ['Sold the car, Hyderabad', 'Listed on NSE'],
+  ['Third try, Manchester', 'Unicorn'], ['One laptop, Ibadan', 'First customer'], ['Consultant, Singapore', 'Acquired'],
+  ['Came home, Kochi', 'Series C'],
 ];
 const START = ['Boarding', 'On time', 'Delayed', 'Final call', 'Cancelled', 'Boarding'];
 const KIND: Record<string, string> = { Boarding: 'on', 'On time': 'on', Departed: 'on', Cancelled: 'gone' };
@@ -108,12 +109,21 @@ export function RunwayPath({ stops }: { stops: { icon: string; t: string; d: str
   );
 }
 
-/* One decision from month one. Figures in lakh of rupees. */
-const CALLS = [
-  { l: 'Take the money', cash: 13, own: 75, run: 10, say: 'Ten months of runway instead of six. But a quarter of the company is gone before your first customer, and every later investor will take more.' },
-  { l: 'Ask for 10% instead', cash: 13, own: 85, run: 10, say: 'They meet you at 15%. Same money, ten points more of your own company. Asking cost you nothing.' },
-  { l: 'Say no, stay lean', cash: 8, own: 100, run: 6, say: 'You own all of it. You also have six months to find a paying customer, and nobody to call when it gets hard.' },
+/* One decision from month one, for whichever start the visitor picks. Figures in lakh of rupees. */
+const STARTS = [
+  { k: 'student', l: 'Student', cash: 5, who: 'A senior from college', t: 'Placement week starts Monday and you are not going. You have ₹5 lakh and a side project people use.' },
+  { k: 'quit', l: 'Quit a good job', cash: 11, who: 'Your old manager', t: 'You turned down a promotion to do this. You have ₹11 lakh saved and one idea.' },
+  { k: 'laidoff', l: 'Laid off', cash: 8, who: 'Your old manager', t: 'You were laid off on Friday. You have ₹8 lakh of severance and one idea.' },
+  { k: 'heir', l: 'Family business', cash: 16, who: 'An uncle', t: 'Your father gave you ₹16 lakh and two years to prove you can build your own.' },
 ];
+const ANY = { k: '', l: '', cash: 8, who: 'Someone who believes in you', t: 'You have ₹8 lakh in savings and one idea.' };
+const months = (lakh: number) => Math.round(lakh / (8 / 6));
+const CALLS = [
+  { l: 'Take the money', add: 5, own: 75, say: (r0: number, r1: number) => `${r1} months of runway instead of ${r0}. But a quarter of the company is gone before your first customer, and every later investor will take more.` },
+  { l: 'Ask for 10% instead', add: 5, own: 85, say: () => 'They meet you at 15%. Same money, ten points more of your own company. Asking cost you nothing.' },
+  { l: 'Say no, stay lean', add: 0, own: 100, say: (r0: number) => `You own all of it. You also have ${r0} months to find a paying customer, and nobody to call when it gets hard.` },
+];
+
 function Roll({ v, f }: { v: number; f: (n: number) => string }) {
   const [shown, setShown] = useState(v);
   const from = useRef(v);
@@ -129,13 +139,22 @@ function Roll({ v, f }: { v: number; f: (n: number) => string }) {
 }
 export function FirstCall() {
   const [pick, setPick] = useState<number | null>(null);
-  const c = pick == null ? { cash: 8, own: 100, run: 6 } : CALLS[pick];
+  const [start, setStart] = useState<string>('');
+  const st = STARTS.find((x) => x.k === start) || ANY, r0 = months(st.cash);
+  const o = pick == null ? null : CALLS[pick];
+  const c = { cash: st.cash + (o ? o.add : 0), own: o ? o.own : 100, run: months(st.cash + (o ? o.add : 0)) };
   return (
     <section className="lpx-call" aria-labelledby="call-h">
       <h2 id="call-h">Make your first call</h2>
       <div className="lpx-card">
         <p className="lpx-when">Month 1</p>
-        <p className="lpx-story">You were laid off on Friday. You have ₹8 lakh in savings and one idea. Your old manager offers <b>₹5 lakh for 25%</b> of the company you have not started yet.</p>
+        <div className="lpx-starts" role="group" aria-label="Your start">
+          <span>Your start</span>
+          {STARTS.map((x) => (
+            <button key={x.k} type="button" className={`lpx-start${start === x.k ? ' on' : ''}`} aria-pressed={start === x.k} onClick={() => setStart(start === x.k ? '' : x.k)}>{x.l}</button>
+          ))}
+        </div>
+        <p className="lpx-story">{st.t} {st.who} offers <b>₹5 lakh for 25%</b> of the company you have not started yet.</p>
         <div className="lpx-stats" aria-live="polite">
           <span><small>Cash</small><Roll v={c.cash} f={(n) => `₹${n}L`} /></span>
           <span><small>You own</small><Roll v={c.own} f={(n) => `${n}%`} /></span>
@@ -148,8 +167,8 @@ export function FirstCall() {
         </div>
         {pick != null && (
           <div className="lpx-res" key={pick}>
-            <p>{CALLS[pick].say}</p>
-            <Link className="btn lp-go" href="/play">Play month 2</Link>
+            <p>{CALLS[pick].say(r0, c.run)}</p>
+            <Link className="btn lp-go" href={start ? `/play?start=${start}` : '/play'}>Play month 2</Link>
           </div>
         )}
       </div>

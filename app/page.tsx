@@ -2,6 +2,10 @@ import SiteHeader from '@/app/site-header';
 import SiteFooter from '@/app/site-footer';
 import Link from 'next/link';
 import { LiveBoard, RunwayPath, FirstCall } from '@/app/landing-live';
+import { ORIGINS } from '@/lib/engine/origins';
+
+/* every way in, with the same words the game uses; each one opens the set-up with that start picked */
+const STARTS = ['student', 'quit', 'laidoff', 'heir', 'returnee'].map((k) => ({ k, n: ORIGINS[k].n as string, d: ORIGINS[k].d as string }));
 
 const STOPS = [
   { icon: '📦', t: 'The start', d: 'Your savings, a laptop, one idea' },
@@ -41,7 +45,7 @@ export default function Home() {
       <section className="lp-hero">
         <div className="lp-copy">
           <h1>Every founder starts somewhere.</h1>
-          <p className="lp-sub">Pick who you were and where you build. Then run a company month by month: the registrations that country actually asks for, a budget that has to add up, and investors who remember what you promised. About one in ten make it to a listing.</p>
+          <p className="lp-sub">Student, salaried, laid off or expected to take over the family shop: pick your start and your country. Then run the company month by month, with real registrations, a budget that has to add up, and investors who remember what you promised. About one in ten make it to a listing.</p>
           <div className="row">
             <Link className="btn lp-go" href="/play">
               Start playing
@@ -54,6 +58,22 @@ export default function Home() {
         </div>
 
         <LiveBoard />
+      </section>
+
+      <section className="lp-starts" aria-labelledby="starts-h">
+        <h2 id="starts-h">Where does your story start?</h2>
+        <p className="lp-note2">Your start decides your savings, your first chapter and who doubts you. Pick one to begin there.</p>
+        <ul className="lp-startlist">
+          {STARTS.map((s) => (
+            <li key={s.k}>
+              <Link href={`/play?start=${s.k}`}>
+                <b>{s.n}</b>
+                <span>{s.d}</span>
+                <i>Start here</i>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="lp-run" aria-labelledby="run-h">
