@@ -174,7 +174,7 @@ export const SECTORS: Record<SectorId, Sector> = {
   },
   defence: {
     id: 'defence', name: 'Defence drones', pitch: 'Surveillance drones for the armed forces and police', b2b: true, unit: ['contract', 'contracts'],
-    arpu: 4500000, // an active order worth about ₹5-6 crore a year (iDEX and emergency-procurement orders, 2023-26)
+    arpu: 2500000, // an active order worth about ₹3 crore a year (iDEX and emergency-procurement orders, 2023-26)
     margin: 0.5,
     churn: 0.015, // orders run for years, with repeat orders
     cac: 9000000, // trials, demos and bid preparation per order won; advertising barely matters

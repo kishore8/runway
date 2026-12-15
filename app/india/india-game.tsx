@@ -8,7 +8,7 @@ import type { SectorId } from '@/lib/india/data/sectors';
 import type { OriginId } from '@/lib/india/data/origins';
 
 type View = ReturnType<typeof view>;
-type Screen = 'home' | 'inbox' | 'msg' | 'replay' | 'books' | 'brain' | 'company';
+type Screen = 'home' | 'inbox' | 'msg' | 'replay' | 'books' | 'brain' | 'company' | 'money';
 type Replay = { week: number; cash: number; customers: number; energy: number; events: GameEvent[] };
 
 const KEY = 'runway-india-v1';
@@ -80,7 +80,7 @@ export default function IndiaGame() {
 
         <section className="ri-dock">
           {v.ended ? (
-            <div className="ri-card"><h2 style={{ fontSize: 20 }}>{v.ended.kind === 'broke' ? 'The money ran out' : 'The company has ended'}</h2><p className="mut" style={{ margin: '6px 0 12px' }}>{v.ended.text}</p>
+            <div className="ri-card"><h2 style={{ fontSize: 20 }}>{({ broke: 'The money ran out', ipo: 'You rang the bell', acquired: 'You sold the company', burnout: 'You burned out', shutdown: 'You closed the company' } as Record<string, string>)[v.ended.kind] ?? 'The company has ended'}</h2><p className="mut" style={{ margin: '6px 0 12px' }}>{v.ended.text}</p>
               <button className="ri-main" onClick={() => { save(null); setS(null); }}>Start a new company</button></div>
           ) : (<>
             {waiting[0] ? (
@@ -101,7 +101,7 @@ export default function IndiaGame() {
               <button className="ri-btn mid" onClick={() => setScreen('company')}>More</button>
             </div>
             <nav className="ri-tabs" aria-label="Screens">
-              {([['inbox', `Inbox${waiting.length ? ` ${waiting.length}` : ''}`], ['books', 'Books'], ['brain', 'Brain'], ['company', 'Company']] as const).map(([k, l]) => (
+              {([['inbox', `Inbox${waiting.length ? ` ${waiting.length}` : ''}`], ['money', 'Money'], ['books', 'Books'], ['brain', 'Brain'], ['company', 'Company']] as const).map(([k, l]) => (
                 <button key={k} onClick={() => setScreen(k)} aria-current={screen === k ? 'page' : undefined}>{l}</button>
               ))}
             </nav>
@@ -113,6 +113,7 @@ export default function IndiaGame() {
         {screen === 'inbox' && <Inbox v={v} onBack={() => setScreen('home')} onOpen={(id) => { setOpen(id); setScreen('msg'); }} />}
         {screen === 'replay' && replay && <ReplaySheet r={replay} s={s} v={v} onDone={() => setScreen('home')} />}
         {screen === 'books' && <Books s={s} v={v} go={go} onBack={() => setScreen('home')} />}
+        {screen === 'money' && <Money v={v} go={go} onBack={() => setScreen('home')} />}
         {screen === 'brain' && <Brain s={s} onBack={() => setScreen('home')} />}
         {screen === 'company' && <Company s={s} v={v} go={go} onBack={() => setScreen('home')} onQuit={() => { if (confirmQuit()) { save(null); setS(null); } }} />}
         {err && <div className="ri-toast" role="alert">{err}</div>}
@@ -348,6 +349,45 @@ function Company({ s, v, go, onBack, onQuit }: { s: GameState; v: View; go: (a: 
         <button className="ri-back" aria-label="Spend more" onClick={() => go({ t: 'marketing', value: v.marketing + 25000 })}>+</button></span></div>
       <button className="ri-btn mid" disabled={v.hours <= 0} onClick={() => go({ t: 'rest', hours: v.hours })}>Rest for the rest of the week · {v.hours}h</button>
       <button className="ri-btn mid" style={{ marginTop: 16 }} onClick={onQuit}>Delete this company</button>
+    </Sheet>
+  );
+}
+
+function Money({ v, go, onBack }: { v: View; go: (a: Play) => boolean; onBack: () => void }) {
+  const m = v.money;
+  const ready = Math.min(1, m.next.readiness);
+  return (
+    <Sheet title="Money" sub={`You own ${m.own}%`} onBack={onBack}>
+      <div className="ri-card ri-big" style={{ gridTemplateColumns: '1fr 1fr' }}>
+        <div><span className="num">{rs(m.revenueMonth)}</span><span className="mut small">revenue a month</span></div>
+        <div><span className={`num ${m.growth >= 0 ? 'g' : 'c'}`}>{m.growth >= 0 ? '+' : ''}{Math.round(m.growth * 100)}%</span><span className="mut small">growth a month</span></div>
+      </div>
+      {m.raised.length > 0 && <><h2 className="ri-sec">Raised so far</h2>
+        {m.raised.map((r, i) => <div key={i} className="ri-row"><span>{r.name} · {r.investor}</span><b className="num">{rs(r.amount)} for {r.pct}%</b></div>)}</>}
+      <h2 className="ri-sec">{m.round ? `${m.round.name} round is open` : `Next: ${m.next.name}`}</h2>
+      {!m.round && <div className="ri-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <span className="mut small">How ready investors will think you are</span>
+        <div className="ri-bar"><i style={{ width: `${Math.round(ready * 100)}%`, background: ready >= 0.9 ? 'var(--green)' : 'var(--saffron)' }} /></div>
+        <span style={{ fontSize: 14 }}>{m.next.revenue ? `They expect about ${rs(m.next.revenue)} of revenue a month.` : `They expect a product past ${m.next.product}.`} Likely value: about {rs(m.next.valuation)}.</span>
+        <button className="ri-btn mid" disabled={v.hours < m.hours.raise} onClick={() => go({ t: 'raise' })}>Open the round · {m.hours.raise}h</button>
+      </div>}
+      {m.round && m.investors.map((i) => (
+        <button key={i.id} className="ri-btn" disabled={i.pitched || v.hours < m.hours.pitch} onClick={() => go({ t: 'pitch', investor: i.id })}>
+          <span>{i.name} <span className="mut small">· {i.firm}</span></span>
+          <span className="sub">{i.waiting ? 'Pitched: waiting for their answer' : i.pitched ? 'Pitched this round' : `${i.note}${i.focus ? '' : ' Not your sector.'} · ${m.hours.pitch}h`}</span>
+        </button>))}
+      {m.grants.length > 0 && <h2 className="ri-sec">Government grants</h2>}
+      {m.grants.map((g) => (
+        <button key={g.id} className="ri-btn" disabled={!!g.state || !!g.blocker} onClick={() => go({ t: 'grant', id: g.id })}>
+          <span>{g.name}{g.amount ? ` · ${rs(g.amount)}` : ''}</span>
+          <span className="sub">{g.state === 'applied' ? `Applied · decision in ${g.decideIn} wk` : g.state === 'won' ? 'Approved' : g.state === 'lost' ? 'Turned down' : g.blocker ?? `${g.what} · ${g.hours}h`}</span>
+        </button>))}
+      <h2 className="ri-sec">Listing on the stock exchange</h2>
+      {m.ipo ? <div className="ri-card">Your IPO is with SEBI. Listing in about <b className="t">{m.ipo.readyIn} weeks</b>, if revenue holds.</div> : (
+        <div className="ri-card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {m.ipoBlockers.map((b, i) => <span key={i} className="mut" style={{ fontSize: 14 }}>· {b}</span>)}
+          <button className="ri-main" disabled={m.ipoBlockers.length > 0} onClick={() => go({ t: 'ipo' })}>{m.ipoBlockers.length ? 'Not ready to list yet' : 'File for an IPO'}</button>
+        </div>)}
     </Sheet>
   );
 }

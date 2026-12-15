@@ -9,6 +9,7 @@ import { type GameState, type GameEvent, type Effect, active, isDone, clamp, new
 import { sectorOf, desks, headcount, monthlyHours, returnsApply, returnsCovered } from './economy.ts';
 import { remember } from './memory.ts';
 import { SECTORS } from '../data/sectors.ts';
+import { actMoney, applyMoneyEffect, type MoneyAction } from './money.ts';
 
 export type Action =
   | { t: 'sell' } | { t: 'build' } | { t: 'rest'; hours: number }
@@ -18,7 +19,8 @@ export type Action =
   | { t: 'file'; id: FilingId; via: 'self' | 'ca' } | { t: 'returns'; via: 'self' | 'ca' }
   | { t: 'price'; value: number } | { t: 'marketing'; value: number }
   | { t: 'reply'; id: string; choice: number }
-  | { t: 'shutdown' };
+  | { t: 'shutdown' }
+  | MoneyAction;
 
 /** Hours a founder action takes. */
 export const HOURS = { sell: 8, build: 8, hire: 4, fire: 1, construct: 2, sign: 5, negotiate: 5, ca: 1 };
@@ -43,6 +45,7 @@ export function applyEffect(s: GameState, e: Partial<Effect>, ev: GameEvent[], f
   if (e.raise) { const p = s.team.find((x) => x.id === e.raise![0]); if (p) { p.salary = Math.round(p.salary * (1 + e.raise[1]) / 1000) * 1000; p.morale = clamp(p.morale + 10); } }
   if (e.leave) { const i = s.team.findIndex((x) => x.id === e.leave); if (i >= 0) { const [p] = s.team.splice(i, 1); note(s, ev, 'bad', `${p.name} (${ROLES[p.role].name.toLowerCase()}) has left.`); } }
   if (e.cut) { const l = s.chain[e.cut[0]]; if (l) l.extra = Math.max(0, l.extra + e.cut[1]); }
+  if (e.equity || e.sell) applyMoneyEffect(s, e, ev);
 }
 
 export function act(s: GameState, a: Action, ev: GameEvent[]): string | null {
@@ -212,6 +215,8 @@ export function act(s: GameState, a: Action, ev: GameEvent[]): string | null {
       note(s, ev, 'end', s.ended.text);
       return null;
     }
+    case 'raise': case 'pitch': case 'grant': case 'ipo':
+      return actMoney(s, a, ev);
   }
   return 'Unknown action.';
 }

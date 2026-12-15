@@ -52,7 +52,7 @@
 .ri-main:disabled { opacity: .5; cursor: wait; }
 .ri :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 .ri-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.ri-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ri-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .ri-tabs button { background: none; border: 0; color: var(--mut); font: inherit; font-size: 13px; font-weight: 700; padding: 8px 0; border-radius: 10px; cursor: pointer; }
 .ri-tabs button[aria-current='page'] { color: var(--chalk); background: var(--surface); }
 

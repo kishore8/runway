@@ -77,6 +77,8 @@ export type Effect = {
   raise: [string, number]; // person id, pay rise as a share (0.15 = 15%)
   leave: string; // person id who leaves
   cut: [string, number]; // chain stage id, change to that partner's cut (a price rise is positive)
+  equity: { investor: string; stage: string; pct: number; amount: number }; // sell pct% of the company for amount
+  sell: number; // sell the whole company for this much
 };
 export type Message = {
   id: string;
@@ -133,6 +135,12 @@ export type GameState = {
   filings: Partial<Record<FilingId, FilingState>>;
   monthlyDone: boolean; // this month's returns (GST, TDS, PF) filed
   lateMonths: number; // months in a row the returns were late
+  /** Money raised: each closed round. */
+  raised: { stage: string; investor: string; amount: number; pct: number; week: number }[];
+  /** The round being raised now: who you pitched and who still owes you an answer. */
+  round?: { stage: string; week: number; pitched: string[]; waiting: { investor: string; week: number }[] };
+  grants: Record<string, { status: 'applied' | 'won' | 'lost'; week: number; decide: number }>;
+  ipo?: { start: number; ready: number };
   inbox: Message[];
   decisions: Decision[];
   mods: Mod[];

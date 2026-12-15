@@ -13,6 +13,7 @@ import { type GameState, type GameEvent, STATE_VERSION, WEEK_HOURS, dateOf, date
 import { act, type Action, HOURS } from './systems/actions.ts';
 import { endWeek } from './systems/week.ts';
 import * as eco from './systems/economy.ts';
+import { moneyView } from './systems/money.ts';
 
 export type Setup = { name: string; company: string; sector: SectorId; city: string; origin: OriginId; seed: number; now?: number };
 export type Result = { state: GameState; events: GameEvent[]; error?: string };
@@ -30,7 +31,7 @@ export function newGame(o: Setup): GameState {
     customers: 0, product: 8, brand: 2, launched: false, price: 1, marketing: 0,
     team: [], campus: [{ id: 'b0', type: 'home', level: 1, readyWeek: 0 }], chain: {}, filings: {},
     monthlyDone: false, lateMonths: 0, inbox: [], sent: {}, due: {}, lost: 0, trust: {}, decisions: [], mods: [], later: [], tags: {},
-    month: emptyMonth(''), books: [], unpaid: 0, ids: 1, log: [],
+    month: emptyMonth(''), books: [], unpaid: 0, ids: 1, log: [], raised: [], grants: {},
   };
   s.month.label = monthLabel(dateOf(s, 0));
   s.inbox.push({
@@ -50,6 +51,7 @@ export type Play = Action | { t: 'endWeek' };
 
 export function play(state: GameState, a: Play): Result {
   const s: GameState = structuredClone(state);
+  s.raised ??= []; s.grants ??= {}; // saves from before funding existed
   const events: GameEvent[] = [];
   if (s.ended) return { state, events, error: 'This company has ended. Start a new one.' };
   if (!a || typeof a !== 'object') return { state, events, error: 'Unknown action.' };
@@ -111,6 +113,7 @@ export function view(s: GameState) {
     hoursFor: HOURS,
     ended: s.ended ?? null,
     team_active: active(s).length,
+    money: moneyView({ ...s, raised: s.raised ?? [], grants: s.grants ?? {} }),
   };
 }
 

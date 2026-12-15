@@ -13,6 +13,7 @@ import {
   returnsApply, returnsCovered, payroll, rent, chainFixed, links, teamMorale,
 } from './economy.ts';
 import { applyEffect } from './actions.ts';
+import { weekMoney } from './money.ts';
 import { remember, weekMemory } from './memory.ts';
 import { signals, relevance } from './brain.ts';
 
@@ -85,7 +86,8 @@ export function endWeek(s: GameState, ev: GameEvent[]) {
   // 6. the month closes when the calendar turns
   if (now.getUTCMonth() !== before.getUTCMonth()) closeMonth(s, ev, monthLabel(before), monthLabel(now));
 
-  // 7. new messages
+  // 7. investors, grants, offers, the IPO; then new messages
+  if (!s.ended) weekMoney(s, ev);
   if (!s.ended) deliverMessages(s);
   s.hours = weekHours(s);
 }

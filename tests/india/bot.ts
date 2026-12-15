@@ -21,7 +21,7 @@ export function botGame(seed: number, style: Style, sector: SectorId, origin: Or
   while (!s.ended && s.week < maxWeeks) {
     if (style === 'lazy') lazyWeek(() => s, go);
     else smartWeek(() => s, go, style === 'reckless');
-    if (!go({ t: 'endWeek' }, false)) break;
+    if (s.ended || !go({ t: 'endWeek' }, false)) break;
     peak = Math.max(peak, s.customers);
   }
   return { state: s, weeks: s.week, errors, peakCustomers: Math.round(peak), profitableMonths: s.books.filter((b) => b.net > 0).length };
@@ -31,7 +31,9 @@ type Go = (a: Play, quiet?: boolean) => boolean;
 
 function answer(get: () => GameState, go: Go, pickFirst: boolean) {
   for (const m of get().inbox.slice()) if (!m.answered) {
-    const order = pickFirst ? m.choices.map((_, i) => i) : m.choices.map((_, i) => i).reverse();
+    let order = pickFirst ? m.choices.map((_, i) => i) : m.choices.map((_, i) => i).reverse();
+    if (m.key === 'buyout') order = (eco.runway(get()) ?? 99) < 3 ? [0] : [1]; // sell only when about to run out
+    if (m.key.startsWith('termsheet')) order = [0, 2];
     for (const i of order) if (go({ t: 'reply', id: m.id, choice: i })) break;
   }
 }
@@ -78,6 +80,15 @@ function smartWeek(get: () => GameState, go0: Go, reckless: boolean) {
   }
   // move to in-house once a building is up
   for (const st of v().chain) { const inh = st.options.find((o) => o.building); if (inh && st.chosen !== inh.id && eco.stageCapacity(s, inh) > (st.options.find((o) => o.id === st.chosen)?.capacity ?? 1e9)) go({ t: 'sign', stage: st.id, option: inh.id }); }
+  // money from outside: grants when eligible, a round when ready and needed, the IPO when allowed
+  {
+    const mv = view(get()).money;
+    for (const g of mv.grants) if (!g.state && !g.blocker) go({ t: 'grant', id: g.id });
+    const deep = ['defence', 'space', 'ai', 'chip'].includes(get().company.sector);
+    if (!mv.round && mv.next.readiness >= 0.9 && ((eco.runway(get()) ?? 99) < 12 || reckless || deep)) go({ t: 'raise' });
+    for (const i of view(get()).money.investors) if (!i.pitched && i.focus && get().hours >= 14) go({ t: 'pitch', investor: i.id });
+    if (!mv.ipoBlockers.length) go({ t: 'ipo' });
+  }
   // hiring to need
   const runway = eco.runway(s) ?? 99;
   const canHire = reckless ? s.cash > 300000 : runway > 9 && s.cash > eco.fixedMonthly(s) * 6;

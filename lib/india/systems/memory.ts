@@ -21,6 +21,8 @@ export function describe(e: Partial<Effect>, cash = 0, hours = 0): string[] {
   if (e.energy) out.push(`your energy ${e.energy > 0 ? '+' : ''}${e.energy}`);
   if (e.raise) out.push(`a ${Math.round(e.raise[1] * 100)}% pay rise`);
   if (e.leave) out.push('someone leaves');
+  if (e.equity) out.push(`sell ${e.equity.pct}% for ${rs(e.equity.amount)}`);
+  if (e.sell) out.push(`sell the company for ${rs(e.sell)}`);
   if (e.cut) out.push(`partner cost ${e.cut[1] > 0 ? '+' : ''}${(e.cut[1] * 100).toFixed(1)}% of revenue`);
   return out;
 }
