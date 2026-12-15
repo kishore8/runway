@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import './india.css';
+import City3D, { type CityModel } from './city3d';
 import { newGame, play, view, SECTORS, SECTOR_IDS, ORIGINS, ORIGIN_IDS, CITIES, type GameState, type GameEvent, type Play } from '@/lib/india/api';
 import { read, advice, forecast } from '@/lib/india/systems/brain';
 import { describe } from '@/lib/india/systems/memory';
@@ -186,25 +187,33 @@ function City({ s, v, rain }: { s: GameState; v: View; rain: boolean }) {
   const people = v.team.filter((p) => p.joined).length + 1;
   const vans = v.launched ? Math.min(5, Math.ceil(v.newPerWeek / 15) || (v.customers > 0 ? 1 : 0)) : 0;
   const tags: { x: number; y: number; text: string; col: string }[] = [];
+  const model: CityModel = { items: [], trees: SLOTS.slice(v.campus.length), vans, rain, tags: [] };
   const drawn = v.campus.map((b, i) => {
     const [gx, gy] = SLOTS[i % SLOTS.length];
     const [x, y] = iso(gx, gy);
     const h = (HEIGHT[b.type] ?? 40) + (b.level - 1) * 14;
     if (b.building) {
-      tags.push({ x, y: y - 70, text: `${b.name} · ${b.readyIn} wk${b.readyIn === 1 ? '' : 's'}`, col: 'var(--saffron)' });
+      const text = `${b.name} · ${b.readyIn} wk${b.readyIn === 1 ? '' : 's'}`;
+      tags.push({ x, y: y - 70, text, col: 'var(--saffron)' });
+      model.items.push({ id: b.id, gx, gy, h: 0, col: BODY.home, lit: 0, windows: 0, building: true });
+      model.tags.push({ gx, gy, h: 80, text, col: 'var(--saffron)' });
       return <g key={b.id}><polygon points={`${x - 30},${y} ${x},${y + 15} ${x + 30},${y} ${x},${y - 15}`} fill="none" stroke="#ffb020" strokeWidth="2" strokeDasharray="5 4" />
         <line x1={x} y1={y} x2={x} y2={y - 90} stroke="#ffb020" strokeWidth="3" /><line x1={x - 18} y1={y - 84} x2={x + 40} y2={y - 84} stroke="#ffb020" strokeWidth="3" /><line x1={x + 34} y1={y - 84} x2={x + 34} y2={y - 60} stroke="#ffb020" strokeWidth="1.5" /></g>;
     }
     const desks = b.type === 'home' ? 2 : b.type === 'cowork' || b.type === 'office' ? Math.max(4, Math.floor((h - 10) / 16) * 2) : 4;
     const lit = b.type === 'home' || b.type === 'cowork' || b.type === 'office' ? Math.min(desks, people) : v.launched ? desks : 0;
-    if (b.type !== 'home') tags.push({ x, y: y - h - 22, text: b.name, col: 'var(--lav)' });
+    if (b.type !== 'home') { tags.push({ x, y: y - h - 22, text: b.name, col: 'var(--lav)' }); model.tags.push({ gx, gy, h, text: b.name, col: 'var(--lav)' }); }
+    model.items.push({ id: b.id, gx, gy, h, col: BODY[b.type] ?? BODY.home, lit, windows: desks, building: false });
     return <Box key={b.id} gx={gx} gy={gy} h={h} col={BODY[b.type] ?? BODY.home} lit={lit} total={desks} />;
   });
   const used = v.campus.length;
   const trees = SLOTS.slice(used).map(([gx, gy], i) => { const [x, y] = iso(gx, gy); return <g key={i}><ellipse cx={x} cy={y + 4} rx="9" ry="4" fill="#0b1020" opacity=".4" /><circle cx={x} cy={y - 8} r="9" fill="#2f7a52" /><circle cx={x + 4} cy={y - 12} r="5" fill="#3ccb7f" opacity=".6" /></g>; });
   if (v.launched) tags.push({ x: 110, y: 340, text: `${v.customers.toLocaleString('en-IN')} ${v.unit[v.customers === 1 ? 0 : 1]}`, col: 'var(--green)' });
   else tags.push({ x: 195, y: 360, text: v.blockers.length ? `Not launched: ${v.blockers[0]}` : 'Ready to launch', col: 'var(--coral)' });
-  return (
+  const last = tags[tags.length - 1];
+  model.tags.push({ gx: v.launched ? 1.5 : 3.5, gy: 7.6, h: 0, text: last.text, col: last.col });
+  const label = `Your company: ${v.campus.length} buildings, ${people} people, ${v.customers} ${v.unit[1]}`;
+  return <City3D model={model} label={label} fallback={
     <section className={`ri-city${rain ? ' rain' : ''}`} aria-label={`Your company: ${v.campus.length} buildings, ${people} people, ${v.customers} ${v.unit[1]}`}>
       <svg viewBox="0 0 390 470" role="img" aria-hidden="true">
         <polygon points="195,45 405,150 195,255 -15,150" transform="translate(0 60)" fill="#1b2a22" />
@@ -220,8 +229,7 @@ function City({ s, v, rain }: { s: GameState; v: View; rain: boolean }) {
         {rain && Array.from({ length: 40 }, (_, i) => <line key={i} x1={(i * 37) % 390} y1={(i * 53) % 470} x2={(i * 37) % 390 - 4} y2={(i * 53) % 470 + 12} stroke="#7d8db3" strokeWidth="1" opacity=".4" />)}
       </svg>
       {tags.map((t, i) => <span key={i} className="ri-tag" style={{ left: `${(t.x / 390) * 100}%`, top: `${(t.y / 470) * 100}%`, color: t.col }}>{t.text}</span>)}
-    </section>
-  );
+    </section>} />;
 }
 
 /* ---------- Sheets ---------- */
