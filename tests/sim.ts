@@ -20,9 +20,10 @@ const QOK = new Set(['collect', 'collectAll', 'build', 'upgrade', 'hire', 'fire'
 const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]), (st.pend || []).map((p: any) => p.r), st.lev, st.staff, st.regs, st.loc]);
 
 /* a smart founder reads the chances the game shows: takes a risk only when it is likely to work, otherwise the safe choice */
+let CASH = 0;
 function smartPick(cs: any[], allowed: number[]): number {
   const X = E as any; let best = -1, bs = -9;
-  for (const j of allowed) { const c = cs[j]; if (!c || c.shut || c.sell || c.pe || c.loan) continue; const o = c.odds ? X.oddsNow(c) : null; const sc = o ? (o.p >= 0.6 ? 1 + o.p : o.p - 0.5) : 1.5; if (sc > bs) { bs = sc; best = j; } }
+  for (const j of allowed) { const c = cs[j]; if (!c || c.shut || c.sell || c.pe || c.loan) continue; const o = c.odds ? X.oddsNow(c) : null; let sc = o ? (o.p >= 0.6 ? 1 + o.p : o.p - 0.5) : 1.5; /* a careful founder also reads the price: a sure thing that costs more than 8% of the bank balance loses to a free safe choice */ if (process.env.BOT_COST !== '0' && !o && c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, CASH) * 0.08) sc = 1.2; if (sc > bs) { bs = sc; best = j; } }
   return best;
 }
 export function play(seed: number, style: Style, sector: string, city: string, year: number, country = 'in', sink?: (v: any) => void, opts: PlayOpts = {}) {
@@ -110,6 +111,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if (!card) { stuckAt = 'no card ' + state.card; break; }
       const open = card.c.map((c: any, i: number) => ({ c, i })).filter(({ c }: any) => !c.need || E.done(c.need));
       if (!open.length) { stuckAt = 'all choices locked on ' + card.id; break; }
+      CASH = state.cash;
       const sp = style === 'diligent' && process.env.SMART !== '0' ? smartPick(open.map((o: any) => o.c), open.map((_: any, j: number) => j)) : -1;
       const pick = sp >= 0 ? open[sp] : style === 'risky' ? open.find(({ c }: any) => c.odds) || open[0] : open[Math.floor(R() * open.length)];
       act({ type: 'choose', i: pick.i });

@@ -34,7 +34,7 @@ test('hand-written campus events cost a small company less and a big company mor
         const a = e.c[i], b = z.c[i];
         for (const [fa, fb] of [[a.fx, b.fx], [a.win && a.win.fx, b.win && b.win.fx], [a.lose && a.lose.fx, b.lose && b.lose.fx]]) {
           if (!fa || !fa.cash || Math.abs(fa.cash) < 10000) continue;
-          const r = fb.cash / fa.cash; assert.ok(r >= .19 && r <= 61, `${e.title}: scaled by ${r}`);
+          const r = fb.cash / fa.cash; assert.ok(r >= .24 && r <= 12.6, `${e.title}: scaled by ${r}`);
           assert.ok(k === 1 ? r < 1 : r > 1, `${e.title}: a ${k === 1 ? 'small' : 'big'} company (revenue ${Math.round(mrr)} a month) pays ${k === 1 ? 'less' : 'more'} (ratio ${r})`);
         }
         const am = amounts(b.l); // one amount in the label and a cash effect: they must agree

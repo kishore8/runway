@@ -20,7 +20,7 @@ export type PitchCtx = {
   need: { ev: string; why: string } | null; // the brain's top pressure: what the money should fix
   gap: { n: string; why: string } | null;   // something this business cannot run without, still missing
   topShare: number; topName: string;       // the biggest customer's share of revenue
-  cities: number; heads: number;
+  cities: number; heads: number; /** a co-founder works alongside the founder */ cof?: boolean;
   chain?: { unset: string[]; weak: { t: string; n: string; fails: number } | null; agents: number; sector: string } | null; // the business chain and AI agents
 };
 
@@ -81,7 +81,7 @@ export function pitchQs(x: PitchCtx): PQ[] {
   const fix = x.need ? FIX[x.need.ev] : null;
   if (fix) out.push({ k: 'use', w: 7, q: '"How will you use the money?"',
     a: [[fix, 14], ['A big brand campaign to get noticed', -6], ['Keep it in the bank to be safe', -2]] });
-  if (x.heads < 4) out.push({ k: 'team_small', w: 5, q: `"It is you and ${x.heads} other${x.heads === 1 ? '' : 's'}. Who builds the next stage?"`,
+  if (x.heads < 4) out.push({ k: 'team_small', w: 5, q: x.heads + (x.cof ? 1 : 0) === 0 ? '"It is just you. Who builds the next stage?"' : `"It is you and ${x.heads + (x.cof ? 1 : 0)} other${x.heads + (x.cof ? 1 : 0) === 1 ? '' : 's'}. Who builds the next stage?"`,
     a: [['Name the first three hires and why each one', 12], ['I will do it myself', -10], ['We will hire as we go', -3]] });
   // the business chain: who the company depends on, and who does the work
   const ch = x.chain;

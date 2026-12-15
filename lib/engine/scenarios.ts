@@ -28,7 +28,7 @@ export const G_MORE = [
   {id:'x_tds',cty:'in',title:'TDS was deducted',text:'Your first client paid you ₹90,000 instead of ₹1 lakh. They deducted 10% TDS and say you can claim it when you file your tax return.',c:[
    {l:'File properly and claim it next year',fx:{cash:-5000,morale:1},t:'An accountant sets up your books. Cash is tight for now, but the money is not lost.'},
    {l:'Argue with the client',fx:{morale:-4,users:-30},t:'They were right. The relationship cools.'}]},
-  {id:'x_poach',when:(S: any)=>(S.team||0)>=1,title:'A rival poaches your intern',text:'Your star intern got an offer from a funded rival at twice the stipend.',c:[
+  {id:'x_poach',when:(S: any)=>(S.team||0)>=2,/* a co-founder is not an intern: there has to be a hire */title:'A rival poaches your intern',text:'Your star intern got an offer from a funded rival at twice the stipend.',c:[
    {l:'Match it and offer a full-time role',fx:{cash:-60000,morale:6},t:'She stays, and tells her college friends about you.'},
    {l:'Wish her well',fx:{morale:-3},t:'She leaves with a good recommendation from you. You might hire her back one day.'}]},
   {id:'x_linkedin',title:'Your LinkedIn post blew up',text:'You wrote honestly about why you started up and what it has cost you. It has 2 lakh views, and your inbox is full.',c:[

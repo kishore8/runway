@@ -471,3 +471,12 @@ body:not(.has-tabs) .note{bottom:calc(16px + env(safe-area-inset-bottom))}
 @media (min-width:1381px) and (max-width:1899px){body.stage .bar .res small{display:none}body.stage .bar .res .meter{width:44px}}
 /* ...and the bar's buttons stay icon-only until then too: between 1500 and 1900px their words were taking the room the numbers need */
 @media (min-width:1501px) and (max-width:1899px){#bar .bbtns .bl{display:none}#bar .bbtns .btn.sm{padding:5px 9px}}
+/* with a sheet open, the result notice sits at the bottom right so it never covers the sheet's close button */
+@media (min-width:641px){body.sheet-open .note{top:auto!important;bottom:24px!important}}
+/* new game: names are asked first, with suggestions, and a missing one is marked */
+.in-names .in-lbl em{font-style:normal;font-size:12px;color:var(--acc);margin-left:6px}
+.in-sug{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.in-sug>span{font-size:13px;color:var(--mut)}
+.in-chip{background:transparent;border:1px solid var(--line2);color:var(--ink2);border-radius:999px;padding:6px 12px;font:500 13.5px var(--fb);min-height:34px;cursor:pointer}
+.in-chip:hover,.in-chip:focus-visible{border-color:var(--acc);color:var(--ink)}
+input.in-miss{border-color:var(--dn)!important;box-shadow:0 0 0 3px rgba(255,93,79,.2)}
+.in-names{margin-bottom:18px}

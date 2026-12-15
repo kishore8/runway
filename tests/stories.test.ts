@@ -63,7 +63,8 @@ test('the intern-poaching card needs someone on the team to poach', async () => 
   const c = (G_MORE as any[]).find((x) => x.id === 'x_poach');
   assert.equal(c.when({ team: 0 }), false, 'a founder with no hires has no intern');
   assert.equal(c.when({}), false);
-  assert.equal(c.when({ team: 1 }), true);
+  assert.equal(c.when({ team: 1 }), false, 'a co-founder alone is not an intern');
+  assert.equal(c.when({ team: 2 }), true);
   const notice = (G_MORE as any[]).find((x) => x.id === 'x_notice');
   assert.ok(!/alone/.test(JSON.stringify(notice)), 'the founder may have a co-founder');
 });
