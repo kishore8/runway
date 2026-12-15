@@ -13,6 +13,7 @@ const WANT: Record<string, (s: any) => boolean> = {
   g_report: (s) => s.phase === 'garage' && !!s.out && free(s) && s.mi >= 2,
   hq_early: (s) => s.phase === 'hq' && free(s) && (s.goal || 0) <= 1 && (s.mi - (s.miU || 0)) >= 2,
   hq_mid: (s) => s.phase === 'hq' && free(s) && s.goal === 3 && !s.fr,
+  hq_reach: (s) => s.phase === 'hq' && !!s.fr && !s.fr.dd && (s.fr.inv || []).some((x: any) => x && x.st === 'new') && free(s),
   hq_raise: (s) => s.phase === 'hq' && !!s.fr && (s.fr.sheets || []).length > 0 && free(s),
   hq_loan: (s) => s.phase === 'hq' && (s.loans || []).length > 0 && free(s),
   hq_cities: (s) => s.phase === 'hq' && (s.cities || []).length >= 3 && free(s),

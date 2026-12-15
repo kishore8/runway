@@ -1564,7 +1564,7 @@ function pitchCtx(){const T=(f: any,d: any)=>{try{const v=f();return v==null?d:v
   worst:wj?{when:dstr(wj.mi),quote:quoteOf(wj.t),mark:wj.mark}:null,fired12:(S.trail||[]).filter((t: any)=>t.k==='fire'&&mi-t.mi<=12).length,disc:L.disc||0,
   rival:r?{n:r.n,cheaper:(r.price||1)<L.price-.05,strong:(r.str||0)>.5,knows:((r.knows||[]).slice(-1)[0]||{}).t||''}:null,
   need:pr?{ev:pr.ev,why:pr.why}:null,gap:gap?{n:bname(gap.t),why:gap.why}:null,topShare:top?top.share:0,topName:top?top.n:'',cities:(S.cities||[]).length,heads:heads(),cof:!!(S.flags&&S.flags.priya==='cofounder'),chain:T(()=>{const L=chStages();if(!L)return null;const C=S.chain||{};let weak: any=null;for(const st of L){const c=C[st.id];if(c&&c.o!=null&&(c.fails||0)>0&&(!weak||c.fails>weak.fails))weak={t:st.t,n:CH.truth(st,c.o,S.seed).n,fails:c.fails}}return{unset:L.filter(st=>!C[st.id]||C[st.id].o==null).map(st=>st.t),weak,agents:Object.values(S.agents||{}).reduce((a: any,b: any)=>a+b,0),sector:sec().name}},null)}}
-function ownQs(generic: any){const n=Math.max(3,generic.length);let dyn: any=[];try{dyn=pitchQs(pitchCtx())}catch(e){dyn=[]}const last=S.pqLast||[];
+function ownQs(generic: any){const n=Math.max(3,generic.length);let dyn: any=[];try{dyn=pitchQs(pitchCtx())}catch(e){dyn=[]}const last=[...(S.pqLast||[]),...((S.fr&&S.fr.askedQ)||[])];/* in a round, each partner meeting asks what the earlier ones did not */
  const fresh=dyn.filter((q: any)=>!last.includes(q.k)),pickD=[...fresh,...dyn.filter((q: any)=>last.includes(q.k))].slice(0,n);S.pqLast=pickD.map(q=>q.k);
  const mix=pickD.map(q=>{const a=q.a.map((x: any,i: any)=>({x,k:hh('pqa'+q.k,i+(S.mi||0))})).sort((p: any,r: any)=>p.k-r.k).map((y: any)=>y.x);return{k:'own_'+q.k,q:q.q,a}});
  for(const q of generic){if(mix.length>=n)break;mix.push(q)}return mix.slice(0,n)}
@@ -1688,7 +1688,7 @@ function raiseDeck(i: any){const r=S.goal;capInit();const pool=INV.filter(x=>x.r
 function reach(k: any,warm: any){const f=S.fr,x=f&&f.inv[k];if(!x||x.st!=='new')return 'bad investor';
  if(warm){if(f.intros<=0){toast('No warm intros left. Send a cold email, or build hype to earn more.');return 'none'}f.intros--}
  x.st='asked';x.warm=warm?1:0;x.at=S.clock+(warm?15:30)+rnd(20);log(`${warm?'Warm intro to':'Cold email to'} ${invN(x.id)}.`)}
-function partnerPitch(x: any){x.pitched=1;const inv=INVD(x.id),qs=ownQs([...QS,...(LOC()?LOC().qs:[])].filter(indOK).sort(()=>rng()-.5).slice(0,3));
+function partnerPitch(x: any){x.pitched=1;const inv=INVD(x.id),asked=S.fr.askedQ||[],gen=[...QS,...(LOC()?LOC().qs:[])].filter(indOK),genF=gen.filter((q: any)=>!asked.includes(q.k)),qs=ownQs((genF.length>=3?genF:gen).sort(()=>rng()-.5).slice(0,3));S.fr.askedQ=[...asked,...qs.map((q: any)=>String(q.k).replace(/^own_/,''))].slice(-40);
  const hr=habitRep();return{k:'pitch',g:GOALS[S.fr.g],qs,step:0,inv:x.id,conf:Math.round(28+clim().cf+S.hype/5+Math.min(12,S.trophies/25)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)+(x.bonus||0)/2+(S.fr.lead===inv.likes?8:0)+hr.d),notes:[`Partner meeting at ${inv.n}`,...hr.notes]}}
 function makeSheet(id: any,conf: any){const inv: any=INVD(id),g=GOALS[S.fr.g],comp=S.fr.sheets.length;
  if(inv.t==='govt'){const amt=Math.min(5000000,Math.max(1000000,Math.round(arr()*.4)));return{id,govt:1,pre:0,amt,inst:'Convertible debenture',liq:0,part:0,ratchet:'none',board:0,esop:0,proRata:0,foreign:0}}
