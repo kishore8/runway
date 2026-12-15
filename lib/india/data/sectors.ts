@@ -9,7 +9,7 @@
 import type { BuildingId } from './buildings.ts';
 import type { FilingId } from './filings.ts';
 
-export type SectorId = 'qcom' | 'saas' | 'coffee' | 'upi' | 'edtech' | 'kitchen' | 'defence' | 'space' | 'ai';
+export type SectorId = 'qcom' | 'saas' | 'coffee' | 'upi' | 'edtech' | 'kitchen' | 'defence' | 'space' | 'ai' | 'diag' | 'lend' | 'ev' | 'agri' | 'skin' | 'chip';
 
 export type ChainOption = {
   id: string;
@@ -50,6 +50,8 @@ export type Sector = {
   gst: number; // GST rate on what you sell
   needs: FilingId[]; // filings that must be approved before you can sell
   stages: ChainStage[];
+  /** R&D that never stops once the chain is running: training runs, test ranges, launch campaigns. Rupees a month. */
+  trainingMonthly?: number;
 };
 
 const RAZORPAY: ChainOption = { id: 'razorpay', name: 'Razorpay', cut: 0.02, fixed: 0, setupWeeks: 1, note: 'Standard payment gateway fee: 2% per transaction.' };
@@ -80,7 +82,7 @@ export const SECTORS: Record<SectorId, Sector> = {
     id: 'saas', name: 'B2B SaaS', pitch: 'Billing and GST software for small businesses', b2b: true, unit: ['business', 'businesses'],
     arpu: 12000, // Indian SMB software plans run ₹5,000-25,000 a month
     margin: 0.9, // software gross margin before hosting
-    churn: 0.025, cac: 120000, founderSale: 0.5, repWeek: 0.6, organic: 0.01, market: 25000, // CAC: Indian SMB SaaS pays back in 12-18 months
+    churn: 0.03, cac: 120000, founderSale: 0.5, repWeek: 0.4, organic: 0.01, market: 25000, // CAC: Indian SMB SaaS pays back in 12-18 months
     launchProduct: 45, supportPer: 60, gst: 0.18, needs: ['inc', 'gst'],
     stages: [
       { id: 'cloud', name: 'Hosting', what: 'Where the software runs', options: [
@@ -136,7 +138,7 @@ export const SECTORS: Record<SectorId, Sector> = {
     id: 'edtech', name: 'Edtech', pitch: 'Live NEET and JEE classes in Hindi and Telugu', b2b: false, unit: ['student', 'students'],
     arpu: 1500, // a ₹18,000 yearly course, paid monthly or by EMI
     margin: 0.85,
-    churn: 0.07, cac: 6000, founderSale: 6, repWeek: 5, organic: 0.03, market: 300000, // CAC: paid courses cost ₹4,000-10,000 per enrolment
+    churn: 0.09, cac: 6000, founderSale: 6, repWeek: 4, organic: 0.02, market: 300000, // CAC: paid courses cost ₹4,000-10,000 per enrolment
     launchProduct: 40, supportPer: 1200, gst: 0.18, needs: ['inc', 'gst'],
     stages: [
       { id: 'faculty', name: 'Teachers', what: 'Who teaches', options: [
@@ -178,6 +180,7 @@ export const SECTORS: Record<SectorId, Sector> = {
     cac: 9000000, // trials, demos and bid preparation per order won; advertising barely matters
     founderSale: 0.04, repWeek: 0.02, organic: 0.004, market: 400,
     launchProduct: 60, supportPer: 8, gst: 0.18, needs: ['inc', 'gst', 'dgca'],
+    trainingMonthly: 800000, // test ranges, trials with the forces and the next prototype
     stages: [
       { id: 'parts', name: 'Components', what: 'Motors, cameras and flight controllers', options: [
         { id: 'imported', name: 'Imported components', cut: 0.18, fixed: 0, setupWeeks: 3, reach: 0.25, note: 'Cheap, but the Army bars drones with Chinese parts since 2024: most tenders are closed to you.' },
@@ -198,6 +201,7 @@ export const SECTORS: Record<SectorId, Sector> = {
     margin: 0.85,
     churn: 0.02, cac: 1500000, founderSale: 0.08, repWeek: 0.06, organic: 0.01, market: 2500,
     launchProduct: 55, supportPer: 30, gst: 0.18, needs: ['inc', 'gst', 'inspace'],
+    trainingMonthly: 1200000, // ground-station passes, payload tests and the next satellite's design
     stages: [
       { id: 'sats', name: 'Satellites', what: 'What takes the pictures', options: [
         { id: 'own', name: 'Your satellites', cut: 0, building: 'satellite', fixed: 0, setupWeeks: 0, note: 'Build and launch satellites from the campus: each one serves about 120 data clients.' },
@@ -217,6 +221,7 @@ export const SECTORS: Record<SectorId, Sector> = {
     margin: 0.75,
     churn: 0.03, cac: 900000, founderSale: 0.12, repWeek: 0.1, organic: 0.015, market: 4000,
     launchProduct: 60, supportPer: 25, gst: 0.18, needs: ['inc', 'gst', 'dpdp'],
+    trainingMonthly: 2500000, // new training runs and evaluation every month to stay ahead of open models
     stages: [
       { id: 'gpu', name: 'Compute', what: 'Where the models train and run', options: [
         { id: 'indiaai', name: 'IndiaAI Mission GPUs', cut: 0.12, capacity: 60, fixed: 500000, setupWeeks: 10, needs: ['dpiit'], note: 'Government-subsidised GPUs from empanelled Indian providers, at well under market rates. Limited allocation.' },
@@ -226,6 +231,117 @@ export const SECTORS: Record<SectorId, Sector> = {
       { id: 'data', name: 'Training data', what: 'What the models learn from', options: [
         { id: 'licensed', name: 'Licensed Indian-language data', cut: 0.03, fixed: 1000000, setupWeeks: 6, note: 'News archives, books and speech in 22 languages, licensed properly.' },
         { id: 'bhashini', name: 'Bhashini open datasets', cut: 0, fixed: 0, setupWeeks: 2, reach: 0.8, note: 'Free government datasets: a good start, thinner in some languages.' },
+      ] },
+    ],
+  },
+  diag: {
+    id: 'diag', name: 'Home diagnostics', pitch: 'Blood tests collected at home, reports on WhatsApp by evening', b2b: false, unit: ['patient', 'patients'],
+    arpu: 1100, // a ₹1,500-2,500 package every two months or so (Healthians, Redcliffe price points)
+    margin: 0.62, churn: 0.2, cac: 550, founderSale: 20, repWeek: 0, organic: 0.06, market: 500000,
+    launchProduct: 30, supportPer: 2000, gst: 0, needs: ['inc'], // health services are GST-exempt
+    stages: [
+      { id: 'collect', name: 'Sample collection', what: 'Who visits patients', options: [
+        { id: 'freelance', name: 'Freelance phlebotomists', cut: 0.1, capacity: 4000, fixed: 0, setupWeeks: 1, note: 'Paid per visit. Quick to start; no-shows hurt trust.' },
+        { id: 'staff', name: 'Your own phlebotomist team', cut: 0.05, fixed: 400000, setupWeeks: 4, note: 'Salaried and trained by you: reliable, a fixed cost every month.' },
+      ] },
+      { id: 'lab', name: 'Lab', what: 'Who runs the tests', options: [
+        { id: 'partner', name: 'Partner lab, B2B rates', cut: 0.3, capacity: 6000, fixed: 0, setupWeeks: 2, note: 'A NABL lab tests your samples at wholesale rates. You depend on their turnaround.' },
+        { id: 'own', name: 'Your own lab', cut: 0.08, building: 'lab', fixed: 0, setupWeeks: 0, needs: ['nabl'], note: 'Build a lab on the map and get it accredited: about 15,000 patients per level.' },
+      ] },
+    ],
+  },
+  lend: {
+    id: 'lend', name: 'Digital lending', pitch: 'Small business loans approved from GST and UPI data', b2b: false, unit: ['borrower', 'borrowers'],
+    arpu: 2200, // interest on a ₹1-1.5 lakh working-capital loan at about 22% a year
+    margin: 0.45, // after the cost of the money you lend, before defaults and partners
+    churn: 0.1, // loans are repaid; some borrow again
+    cac: 1800, founderSale: 6, repWeek: 5, organic: 0.03, market: 300000,
+    launchProduct: 40, supportPer: 1500, gst: 0, needs: ['inc', 'gst', 'dpdp'],
+    stages: [
+      { id: 'capital', name: 'Money to lend', what: 'Whose balance sheet the loans sit on', options: [
+        { id: 'colend', name: 'Co-lending with a partner NBFC', cut: 0.25, capacity: 5000, fixed: 0, setupWeeks: 6, note: 'You are the lending service provider under RBI rules; the NBFC lends and keeps most of the interest.' },
+        { id: 'own', name: 'Your own NBFC book', cut: 0.08, fixed: 300000, setupWeeks: 4, needs: ['nbfc'], note: 'Lend from your own licence: you keep the interest and carry the defaults. Needs ₹10 crore of your own funds.' },
+      ] },
+      { id: 'credit', name: 'Credit checks', what: 'How you decide who to lend to', options: [
+        { id: 'bureau', name: 'CIBIL and account aggregator', cut: 0.03, fixed: 50000, setupWeeks: 2, note: 'Bureau scores plus bank data shared with consent.' },
+        { id: 'model', name: 'Your own GST and UPI model', cut: 0.01, fixed: 400000, setupWeeks: 8, note: 'Underwrite from cash flows: fewer defaults if your data team is good.' },
+      ] },
+      { id: 'collect', name: 'Collections', what: 'Who follows up on missed payments', options: [
+        { id: 'agency', name: 'Collection agency', cut: 0.05, fixed: 0, setupWeeks: 1, note: 'Paid on recovery. Aggressive agencies bring RBI complaints.' },
+        { id: 'inhouse', name: 'In-house team with UPI autopay', cut: 0.02, fixed: 250000, setupWeeks: 4, note: 'eNACH and UPI autopay mandates, with your own calling team.' },
+      ] },
+    ],
+  },
+  ev: {
+    id: 'ev', name: 'EV charging', pitch: 'Fast charging hubs for delivery and cab fleets', b2b: true, unit: ['fleet vehicle', 'fleet vehicles'],
+    arpu: 9000, // about ₹300 a day of charging per commercial EV
+    margin: 0.75, churn: 0.04, cac: 3500, founderSale: 15, repWeek: 20, organic: 0.02, market: 60000,
+    launchProduct: 25, supportPer: 600, gst: 0.18, needs: ['inc', 'gst', 'discom'],
+    stages: [
+      { id: 'site', name: 'Sites', what: 'Where the chargers stand', options: [
+        { id: 'pump', name: 'Petrol pump forecourts', cut: 0.08, capacity: 300, fixed: 100000, setupWeeks: 6, note: 'Share revenue with fuel stations: good locations, cramped and capped.' },
+        { id: 'hub', name: 'Your own charging hubs', cut: 0.02, building: 'charger', fixed: 0, setupWeeks: 0, note: 'Lease land and build hubs on the map: about 150 vehicles each.' },
+      ] },
+      { id: 'power', name: 'Electricity', what: 'Where the power comes from', options: [
+        { id: 'grid', name: 'Grid, EV tariff', cut: 0.42, fixed: 0, setupWeeks: 1, note: 'BESCOM\'s EV tariff: cheap at night, dear at peak hours.' },
+        { id: 'solar', name: 'Open-access solar contract', cut: 0.3, fixed: 300000, setupWeeks: 12, note: 'Buy solar power from a park: lower cost per unit, a monthly minimum.' },
+      ] },
+    ],
+  },
+  agri: {
+    id: 'agri', name: 'Agritech', pitch: 'Fresh vegetables from farmer groups straight to restaurants and kiranas', b2b: true, unit: ['buyer', 'buyers'],
+    arpu: 55000, // a restaurant or kirana buying ₹1,500-2,000 of produce a day
+    margin: 0.2, churn: 0.06, cac: 6000, founderSale: 4, repWeek: 3, organic: 0.02, market: 60000,
+    launchProduct: 25, supportPer: 120, gst: 0, needs: ['inc', 'fssai'], // fresh vegetables carry no GST
+    stages: [
+      { id: 'source', name: 'Sourcing', what: 'Where the produce comes from', options: [
+        { id: 'mandi', name: 'Mandi commission agents', cut: 0.08, fixed: 0, setupWeeks: 1, needs: ['apmc'], note: 'Buy at the regulated market through agents: any quantity, mixed quality.' },
+        { id: 'fpo', name: 'Farmer producer organisations', cut: 0.04, fixed: 200000, setupWeeks: 6, note: 'Contracts with FPOs in Kolar and Chikkaballapur: better quality, you guarantee offtake.' },
+      ] },
+      { id: 'cold', name: 'Cold chain', what: 'How it stays fresh', options: [
+        { id: '3pl', name: 'Shared cold storage', cut: 0.06, capacity: 300, fixed: 50000, setupWeeks: 2, note: 'Rent space in a cold store: easy start, about 300 buyers at most.' },
+        { id: 'own', name: 'Your own packhouse', cut: 0.02, building: 'packhouse', fixed: 0, setupWeeks: 0, note: 'Build a packhouse on the map: grading and chilling in your control.' },
+      ] },
+      { id: 'deliver', name: 'Delivery', what: 'How it reaches buyers by 7 am', options: [
+        { id: 'tempo', name: 'Hired tempos', cut: 0.05, fixed: 0, setupWeeks: 1, note: 'Pay per trip. Drivers sometimes do not show up.' },
+        { id: 'ev', name: 'Leased electric trucks', cut: 0.03, fixed: 250000, setupWeeks: 4, note: 'Cheaper per trip, a fixed lease each month.' },
+      ] },
+    ],
+  },
+  skin: {
+    id: 'skin', name: 'D2C skincare', pitch: 'Sunscreens and serums made for Indian skin and Indian summers', b2b: false, unit: ['customer', 'customers'],
+    arpu: 600, // a ₹500-900 product every month or so (Minimalist, Dot & Key price points)
+    margin: 0.72, churn: 0.14, cac: 1000, founderSale: 20, repWeek: 0, organic: 0.03, market: 500000,
+    launchProduct: 35, supportPer: 3000, gst: 0.18, needs: ['inc', 'gst', 'cosmetics'],
+    stages: [
+      { id: 'make', name: 'Manufacturing', what: 'Who makes it', options: [
+        { id: 'contract', name: 'Contract manufacturer', cut: 0.18, capacity: 15000, fixed: 0, setupWeeks: 4, note: 'A licensed third-party plant: minimum batches, your formula.' },
+        { id: 'own', name: 'Your own plant', cut: 0.08, building: 'plant', fixed: 0, setupWeeks: 0, note: 'Build a formulation plant on the map: lower cost per unit, full control of quality.' },
+      ] },
+      { id: 'channel', name: 'Where you sell', what: 'How customers buy', options: [
+        { id: 'site', name: 'Your own website', cut: 0.12, fixed: 30000, setupWeeks: 1, reach: 1, note: 'You keep the customer and their data.' },
+        { id: 'nykaa', name: 'Nykaa and Amazon', cut: 0.3, fixed: 0, setupWeeks: 3, reach: 1.8, note: 'Marketplaces take about 30%, and bring most of the shoppers.' },
+      ] },
+    ],
+  },
+  chip: {
+    id: 'chip', name: 'Chip design', pitch: 'Power-management chips for Indian EVs and phones, designed in Bengaluru', b2b: true, unit: ['design win', 'design wins'],
+    arpu: 2500000, // a customer buying about ₹3 crore of chips a year
+    margin: 0.55, churn: 0.01, cac: 2500000, founderSale: 0.05, repWeek: 0.04, organic: 0.01, market: 1500,
+    launchProduct: 70, supportPer: 20, gst: 0.18, needs: ['inc', 'gst'],
+    trainingMonthly: 1500000, // the next chip's design and verification never stops
+    stages: [
+      { id: 'eda', name: 'Design tools', what: 'The software chips are designed in', options: [
+        { id: 'licence', name: 'Full EDA licences', cut: 0, fixed: 2500000, setupWeeks: 2, note: 'Cadence and Synopsys seats: about ₹3 crore a year.' },
+        { id: 'chipin', name: 'Government ChipIN centre', cut: 0, fixed: 200000, setupWeeks: 6, needs: ['dpiit'], note: 'Shared EDA access for startups under the India Semiconductor Mission. Queues at busy times.' },
+      ] },
+      { id: 'fab', name: 'Foundry', what: 'Who makes the wafers', options: [
+        { id: 'mpw', name: 'TSMC through an aggregator', cut: 0.3, capacity: 40, fixed: 0, setupWeeks: 20, note: 'Shared wafer runs, then volume orders: world-class, months of lead time.' },
+        { id: 'scl', name: 'SCL Mohali', cut: 0.22, capacity: 12, fixed: 0, setupWeeks: 16, note: 'India\'s government fab: older nodes, priority for strategic customers.' },
+      ] },
+      { id: 'osat', name: 'Packaging and test', what: 'Who packages and tests the chips', options: [
+        { id: 'india', name: 'Indian OSAT', cut: 0.06, fixed: 100000, setupWeeks: 8, note: 'A new assembly and test plant in Gujarat or Assam: closer, still ramping up.' },
+        { id: 'abroad', name: 'OSAT in Malaysia', cut: 0.08, fixed: 0, setupWeeks: 3, note: 'Proven lines, longer shipping and customs.' },
       ] },
     ],
   },

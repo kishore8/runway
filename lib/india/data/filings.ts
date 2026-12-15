@@ -3,7 +3,7 @@
  * charge, how long approval takes, and what happens if you are late. Sources: MCA (SPICe+), CBIC (GST),
  * EPFO, ESIC, DPIIT Startup India, FSSAI, NPCI, Karnataka Shops and Establishments Act, Trade Marks Registry.
  */
-export type FilingId = 'inc' | 'gst' | 'shops' | 'pt' | 'fssai' | 'dpiit' | 'epf' | 'esi' | 'trademark' | 'npci' | 'dgca' | 'inspace' | 'dpdp';
+export type FilingId = 'inc' | 'gst' | 'shops' | 'pt' | 'fssai' | 'dpiit' | 'epf' | 'esi' | 'trademark' | 'npci' | 'dgca' | 'inspace' | 'dpdp' | 'nbfc' | 'nabl' | 'cosmetics' | 'discom' | 'apmc';
 
 export type Filing = {
   id: FilingId;
@@ -47,6 +47,16 @@ export const FILINGS: Record<FilingId, Filing> = {
     fee: 100000, caFee: 300000, hours: 30, weeks: 20, needs: ['inc'], dueWhen: 'Before your satellite operates.', late: 'You cannot operate the satellite.', latePerMonth: 0 },
   dpdp: { id: 'dpdp', name: 'Data protection compliance', what: 'Consent, data-handling and breach rules under the Digital Personal Data Protection Act 2023 and its 2025 rules.',
     fee: 0, caFee: 300000, hours: 20, weeks: 6, needs: ['inc'], dueWhen: 'Before you process people\'s data for clients.', late: 'Penalties up to ₹250 crore; clients will not sign without it.', latePerMonth: 0 },
+  nbfc: { id: 'nbfc', name: 'NBFC licence (RBI)', what: 'Certificate of registration to lend from your own books. RBI asks for ₹10 crore of net owned funds and checks every director.',
+    fee: 0, caFee: 1500000, hours: 40, weeks: 40, needs: ['inc', 'gst'], dueWhen: 'Before you lend your own money. Until then, lend through a partner NBFC.', late: 'Lending without it is illegal.', latePerMonth: 0 },
+  nabl: { id: 'nabl', name: 'NABL lab accreditation', what: 'Quality accreditation for a pathology lab (ISO 15189). Doctors and insurers trust accredited labs.',
+    fee: 150000, caFee: 200000, hours: 30, weeks: 20, needs: ['inc'], dueWhen: 'Before your own lab reports results.', late: 'Hospitals and insurers will not take your reports.', latePerMonth: 0 },
+  cosmetics: { id: 'cosmetics', name: 'Cosmetics licence', what: 'Manufacturing or loan licence from the state drugs controller under the Cosmetics Rules 2020.',
+    fee: 10000, caFee: 40000, hours: 10, weeks: 8, needs: ['inc'], dueWhen: 'Before your first product is made for sale.', late: 'Stock can be seized and listings pulled.', latePerMonth: 0 },
+  discom: { id: 'discom', name: 'EV charging power connection', what: 'A separate high-tension connection on the EV tariff from the electricity board (BESCOM in Bengaluru).',
+    fee: 200000, caFee: 50000, hours: 12, weeks: 8, needs: ['inc'], dueWhen: 'Before a charging hub can switch on.', late: 'Hubs cannot open.', latePerMonth: 0 },
+  apmc: { id: 'apmc', name: 'APMC trader licence', what: 'Licence to buy produce in the state\'s regulated markets (mandis).',
+    fee: 25000, caFee: 15000, hours: 6, weeks: 3, needs: ['inc'], dueWhen: 'Before you buy in the mandi.', late: 'You can only buy from farmer groups directly.', latePerMonth: 0 },
 };
 export const FILING_IDS = Object.keys(FILINGS) as FilingId[];
 

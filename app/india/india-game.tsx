@@ -357,6 +357,8 @@ const NAME_IDEAS: Record<SectorId, string[]> = {
   qcom: ['Gully Mart', 'Dash Kirana', 'Sabzi Now'], saas: ['Ledgerly', 'Khata Cloud', 'Rota'], coffee: ['Malnad Roasters', 'Bean Kaapi', 'Estate Cup'],
   upi: ['PayNook', 'Chillr', 'Setu Pay'], edtech: ['Padhai', 'Class Ninety', 'Vidya Lab'], kitchen: ['Tiffin Tales', 'Dabba Co', 'Ghar Ka Khana'],
   defence: ['Kavach Systems', 'Trishul Dynamics', 'Sentinel Labs'], space: ['Akash Orbital', 'Garuda Space', 'Nakshatra'], ai: ['Bhasha AI', 'Sutra Labs', 'Vaani'],
+  diag: ['Sehat Labs', 'Nabz', 'Test Ghar'], lend: ['Udhaar Capital', 'Khata Credit', 'Munim'], ev: ['Charge Adda', 'Bijli Hub', 'Volt Gali'],
+  agri: ['Mandi Direct', 'Kheti Fresh', 'Haryali'], skin: ['Dhoop Care', 'Tvacha', 'Glow Ritual'], chip: ['Silicon Kaveri', 'Vajra Semi', 'Tejas Micro'],
 };
 function Setup({ onStart }: { onStart: (s: GameState) => void }) {
   const [name, setName] = useState('');

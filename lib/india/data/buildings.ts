@@ -4,7 +4,7 @@
  * Costs are Bengaluru 2025-26: coworking ₹8,000-12,000 a desk; office fit-out ₹3,500-5,000 a sq ft at about
  * 100 sq ft a seat; dark store set-up ₹30-50 lakh; a small commercial roaster and fit-out ₹40-60 lakh.
  */
-export type BuildingId = 'home' | 'cowork' | 'office' | 'darkstore' | 'roastery' | 'kitchen' | 'studio' | 'factory' | 'satellite' | 'gpu';
+export type BuildingId = 'home' | 'cowork' | 'office' | 'darkstore' | 'roastery' | 'kitchen' | 'studio' | 'factory' | 'satellite' | 'gpu' | 'lab' | 'charger' | 'packhouse' | 'plant';
 
 export type Level = { cost: number; weeks: number; monthly: number; desks?: number; capacity?: number; boost?: number };
 export type BuildingDef = {
@@ -62,4 +62,24 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
       { cost: 1200000, weeks: 4, monthly: 100000, boost: 0.6 },
       { cost: 3000000, weeks: 6, monthly: 250000, boost: 1.2 },
     ] },
+  lab: { id: 'lab', name: 'Pathology lab', what: 'Your own diagnostics lab with analysers and pathologists.', many: false, sectors: ['diag'],
+    // a mid-size automated lab: ₹2-4 crore of analysers and fit-out
+    levels: [
+      { cost: 25000000, weeks: 12, monthly: 1200000, capacity: 15000 },
+      { cost: 45000000, weeks: 14, monthly: 2200000, capacity: 40000 },
+    ] },
+  charger: { id: 'charger', name: 'Charging hub', what: 'Ten fast chargers on leased land, for fleet vehicles.', many: true, sectors: ['ev'],
+    // a 10-gun DC fast-charging hub: ₹50-80 lakh with transformer and civil work
+    levels: [{ cost: 6500000, weeks: 10, monthly: 180000, capacity: 150 }] },
+  packhouse: { id: 'packhouse', name: 'Packhouse and cold room', what: 'Sort, grade and chill produce near the farms.', many: false, sectors: ['agri'],
+    levels: [
+      { cost: 8000000, weeks: 10, monthly: 300000, capacity: 400 },
+      { cost: 16000000, weeks: 12, monthly: 600000, capacity: 1200 },
+    ] },
+  plant: { id: 'plant', name: 'Formulation plant', what: 'Your own skincare line in Baddi: mixing, filling and a QC lab.', many: false, sectors: ['skin'],
+    levels: [
+      { cost: 30000000, weeks: 16, monthly: 900000, capacity: 40000 },
+      { cost: 50000000, weeks: 18, monthly: 1600000, capacity: 120000 },
+    ] },
 };
+

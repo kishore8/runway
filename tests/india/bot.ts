@@ -60,6 +60,7 @@ function smartWeek(get: () => GameState, go0: Go, reckless: boolean) {
     if (st.chosen) continue;
     const opts = st.options.filter((o) => !o.building).sort((a, b) => a.cut + a.fixed / 2e6 - (b.cut + b.fixed / 2e6));
     const pickO = opts.find((o) => (o.capacity ?? 1e9) >= 2000 && o.fixed < s.cash / 10) || opts[0] || st.options[0];
+    for (const f of pickO.needs || []) if (!s.filings[f]) go({ t: 'file', id: f, via: 'ca' });
     go({ t: 'sign', stage: st.id, option: pickO.id });
   }
   // before launch: build the product

@@ -76,7 +76,9 @@ export function margin(s: GameState) {
 }
 /** Fixed chain costs a month: partner minimums and retainers. */
 export function chainFixed(s: GameState) {
-  return links(s).reduce((n, x) => n + (x.opt && x.link ? x.opt.fixed : 0), 0);
+  const l = links(s);
+  const rnd = l.some((x) => x.live) ? sectorOf(s).trainingMonthly ?? 0 : 0;
+  return l.reduce((n, x) => n + (x.opt && x.link ? x.opt.fixed : 0), rnd);
 }
 /** How much extra traffic the chain brings (an aggregator or marketplace). */
 export function reach(s: GameState) {
