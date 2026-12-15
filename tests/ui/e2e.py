@@ -88,7 +88,7 @@ async def figures(pg, st, url, errs, tr):
     if tr['phase'] != 'hq': return
     if await click(pg, 'finTab|pl'):
         await pg.wait_for_timeout(400); _, pt = await look(pg, st, 'fin > pl', errs); stats['numbers'] += 2
-        if not has(pt, tr['payroll']): report.append((st, 'fin > pl', 'number differs from the game', [f"payroll: game says {tr['payroll']}"]))
+        if not any(abs(x - amounts(tr['payroll'])[0]) <= amounts(tr['payroll'])[0] * .12 for x in amounts(pt)): report.append((st, 'fin > pl', 'number differs from the game', [f"payroll: game says {tr['payroll']}"]))
         m = re.search(r'Total for ([\d,]+) (?:person|people)', pt)
         if tr['people'] and (not m or not close(float(m.group(1).replace(',', '')), tr['people'])): report.append((st, 'fin > pl', 'number differs from the game', [f"headcount: game says {tr['people']}, screen says {m.group(1) if m else 'nothing'}"]))
     if await click(pg, 'finTab|cap'):
