@@ -75,7 +75,7 @@ test('signing a partner costs what it says, moves margin and growth, and an unre
   let s: any = JSON.parse(JSON.stringify(s1)), failed = false, t1 = T0;
   for (let k = 0; k < 4000 && !failed && s.phase === 'hq' && s.mi < s1.mi + 40; k++) {
     t1 += 10_000; s = E.advance(s, t1).state; s.cash = Math.max(s.cash, 3e8);
-    if (s.pending && s.pending.k === 'event' && /let you down/.test(s.pending.e.title)) { failed = true; assert.match(s.pending.e.text, /You signed/); const s2 = E.act(s, { type: 'ev', i: 2 }, t1).state; assert.equal(s2.chain[st.id].out, 1, 'you are free to switch'); break; }
+    if (s.pending && s.pending.k === 'event' && /let you down/.test(s.pending.e.title)) { failed = true; assert.match(s.pending.e.text, /You chose “/); const s2 = E.act(s, { type: 'ev', i: 2 }, t1).state; assert.equal(s2.chain[st.id].out, 1, 'you are free to switch'); break; }
     if (s.pending) s = E.act(s, s.pending.k === 'event' ? { type: 'ev', i: 0 } : s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, t1).state;
   }
   assert.ok(failed || t.r > .8, 'the cheap partner let the company down');
