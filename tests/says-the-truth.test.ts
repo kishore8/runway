@@ -1,0 +1,46 @@
+// Messages about the company's money and products match the company: found by reading three whole games.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { play } from './sim.ts';
+import * as E from '../lib/engine/core.ts';
+import { launchIn } from '../lib/engine/accounts.ts';
+
+type Seen = { kind: string; title: string; text: string; mi: number; months: number; listed: boolean; owes: boolean };
+const seen: Seen[] = [];
+const watch = (id: number) => (s: any) => {
+  E.bindView(s);
+  const ri = s.phase === 'hq' ? E.runwayInfo() : null, months = ri ? (ri.k === 'burn' ? ri.m : s.cash / Math.max(1, ri.costs)) : 99;
+  for (const m of (s.inbox || []).slice(0, 3)) if (m.mi === s.mi && !seen.some((x) => x.kind === id + m.id)) seen.push({ kind: id + m.id, title: m.title, text: String(m.text), mi: s.mi, months, listed: !!s.listed, owes: s.ap >= 1 });
+  const p = s.pending; if (p?.k === 'event') seen.push({ kind: 'ev', title: p.e.title, text: String(p.e.text), mi: s.mi, months, listed: !!s.listed, owes: s.ap >= 1 });
+};
+for (const [seed, sector, city, country, origin] of [[350, 'solar', 'Ibadan', 'ng', 'serial'], [3501, 'regtech', 'Jurong', 'sg', 'returnee'], [3502, 'modest', 'Sharjah', 'ae', 'quit']] as any)
+  play(seed, 'diligent', sector, city, 2026, country, undefined, { origin, onStep: watch(seed) } as any);
+const of = (re: RegExp) => seen.filter((x) => re.test(x.title));
+
+test('a rival only counts on your cash cushion when there is one', () => {
+  for (const x of of(/has studied you/)) if (/cash cushion/.test(x.text)) assert.ok(x.months >= 2.5, `month ${x.mi}: ${x.months.toFixed(1)} months of cash`);
+});
+
+test('"do we even need a round" never claims growing cash over a nearly empty account', () => {
+  const xs = of(/^Do we even need/);
+  assert.ok(xs.length > 2);
+  for (const x of xs) assert.ok(!/cash growing every month/.test(x.text), x.text);
+});
+
+test('the press does not ask about "your round" after the company has listed', () => {
+  for (const x of of(/wants the story of your round/)) assert.ok(!x.listed, `month ${x.mi}`);
+});
+
+test('a board that is owed an answer about unpaid salaries does not call it a great quarter', () => {
+  const xs = of(/^Quarterly board meeting/);
+  assert.ok(xs.length > 5);
+  for (const x of xs) if (x.owes) assert.ok(/We still owe/.test(x.text), x.text);
+  assert.ok(xs.some((x) => /is still profitable/.test(x.text)), 'a company that was already in profit is "still" profitable');
+});
+
+test('product names keep their capitals in the middle of a sentence', () => {
+  assert.equal(launchIn('AI assistant inside the product'), 'AI assistant inside the product');
+  assert.equal(launchIn('Enterprise security (SSO, audit logs)'), 'enterprise security (SSO, audit logs)');
+  assert.equal(launchIn('A new variant'), 'a new variant');
+  for (const x of of(/is asking for/)) assert.ok(!/\bai\b|\bsso\b/.test(x.title), x.title);
+});

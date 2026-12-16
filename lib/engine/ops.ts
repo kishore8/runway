@@ -7,6 +7,7 @@
  * day's problem in that business's language.
  */
 import { buildIt } from './business.ts';
+const isAre = (o: { metric: string }) => (/^(Products|Orders|Classes) /.test(o.metric) ? 'are at' : 'is');
 export const OPS = {
   marketplace: { metric: 'Average delivery time', fmt: (h: any) => `${Math.round(15 + (100 - h) * 0.4)} min`, good: 'under 25 min', unit: 'order', units: 'orders', crew: 'riders', site: 'dark store', thing: 'delivery' },
   software: { metric: 'Uptime this month', fmt: (h: any) => `${(99.99 - (100 - h) * 0.02).toFixed(2)}%`, good: 'above 99.9%', unit: 'request', units: 'requests', crew: 'on-call engineers', site: 'server cluster', thing: 'service' },
@@ -31,7 +32,7 @@ export const OPS = {
 export const OPS_PROBLEMS = {
   capacity: (x: any) => ({
     title: `${cap(x.o.thing)} is at ${x.util}% of capacity`,
-    text: `Demand has outgrown your ${x.o.site}. ${x.o.metric} is ${x.metric} (${x.o.good} is normal). Customers are starting to notice.`,
+    text: `Demand has outgrown your ${x.o.site}. ${x.o.metric} ${isAre(x.o)} ${x.metric} (${x.o.good} is normal). Customers are starting to notice.`,
     c: [
       { l: `Build more capacity (${x.build})`, build: true, ops: 6, t: 'Your team starts planning the expansion. It helps as soon as it is built.' },
       { l: 'Slow down marketing until capacity catches up', slow: 0.6, ops: 10, t: 'Fewer new customers for now, but the ones you have get a better service.' },
@@ -49,7 +50,7 @@ export const OPS_PROBLEMS = {
   }),
   spike: (x: any) => ({
     title: `${x.season} is hitting your ${x.o.thing}`,
-    text: `${x.o.units[0].toUpperCase() + x.o.units.slice(1)} are up sharply this month. ${x.o.metric} is ${x.metric}.`,
+    text: `${x.o.units[0].toUpperCase() + x.o.units.slice(1)} are up sharply this month. ${x.o.metric} ${isAre(x.o)} ${x.metric}.`,
     c: [
       { l: `Bring in extra ${x.o.crew} for the rush`, crew: 2, opsPct: 3, ops: 12, t: 'The rush gets handled. Customers barely notice.' },
       { l: 'Limit new orders during the peak', slow: 0.7, ops: 8, t: 'You turn some customers away, politely.' },

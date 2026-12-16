@@ -120,6 +120,8 @@ export const LAUNCHES: Record<string, any> = {
 };
 /** A launch name inside a sentence: "A new course" -> "new course", "Placement programme" -> "placement programme", "AI tutor" stays. */
 export const launchRef = (n: string) => { const x = String(n || '').replace(/^(a|an) /i, ''); return /^[A-Z][a-z]/.test(x) ? x[0].toLowerCase() + x.slice(1) : x; };
+/** The launch as it is, mid-sentence: "A new course" -> "a new course", "AI tutor" and "(SSO)" keep their capitals. */
+export const launchIn = (n: string) => (/^[A-Z](?=[a-z]| )/.test(n) ? n[0].toLowerCase() + n.slice(1) : n);
 /** The launch to put after "your": "Your own online store" -> "own online store", so headlines never say "your your own". */
 export const launchBare = (n: string) => launchRef(n).replace(/^your /i, '');
 export const launchesFor = (arch: any, sector?: any) => (sector && LAUNCHES[sector]) || LAUNCHES[arch] || LAUNCHES.software;
@@ -243,10 +245,10 @@ function ask(S: any, api: any, a: any, kind: any) {
   if (kind === 'want') {
     const L = launchesFor(api.arch, api.sector), x = L[api.hh('want', mi) % L.length];
     a.want = x.id;
-    return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is asking for ${x.n.toLowerCase()}`, learn: "A paying customer's request is a strong signal, not an order. Build it if many other customers need the same thing.", exp: mi + 2,
+    return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is asking for ${launchIn(x.n)}`, learn: "A paying customer's request is a strong signal, not an order. Build it if many other customers need the same thing.", exp: mi + 2,
       text: `${who}, loves working with you and wants ${x.ask}. If you build it, they will roll it out everywhere they operate.`,
       c: [
-        { l: `Put ${x.n.toLowerCase()} on the roadmap`, acct: { id: a.id, sat: 6 }, t: `You can start building it from the Company view. ${a.n} will be the first to use it.` },
+        { l: `Put ${launchIn(x.n)} on the roadmap`, acct: { id: a.id, sat: 6 }, t: `You can start building it from the Company view. ${a.n} will be the first to use it.` },
         { l: 'Not now, stay focused', acct: { id: a.id, sat: -4 }, t: 'They understand, mostly.' },
       ] });
   }

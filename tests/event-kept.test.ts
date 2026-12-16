@@ -7,9 +7,10 @@ import * as E from '../lib/engine/core.ts';
 import { play } from './sim.ts';
 test('board events reach the player even when a build or upgrade is refused the same tick', () => {
   E.setCountry('ae');
-  // three games, so the check doesn't hang on one company happening to stall (9034, 9029 and 9027 stall with today's stories)
+  // which companies stall shifts whenever a story changes, so keep playing (at least three games) until one does
   let raised = 0; const lost: string[] = [], errs: string[] = [];
-  for (const [seed, style] of [[9034, 'diligent'], [9029, 'diligent'], [9027, 'risky']] as const) {
+  for (let n = 0; n < 16 && (n < 3 || !raised); n++) {
+    const seed = 9034 - n, style = n % 3 === 2 ? 'risky' : 'diligent';
     let lastN = 0;
     const r: any = play(seed, style as any, 'coffee', 'Dubai Silicon Oasis', 2026, 'ae', undefined, { origin: 'heir', onStep: (s: any) => {
       if ((s.platN || 0) !== lastN) { lastN = s.platN || 0; if (s.pending?.k !== 'event') lost.push(`${seed}/${style} m${s.mi}: ${s.pending?.k}`); }

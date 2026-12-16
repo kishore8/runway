@@ -60,7 +60,7 @@ export function season(country: string | undefined, b2b: boolean, m: number, y: 
   }
   if (c === 'ng') {
     if (b2b) return m === 11 ? S(0.92, 'December holidays', 'Offices empty out for Christmas.') : NORMAL;
-    if (m === 11) return S(1.25, 'Detty December', 'Diaspora visitors, weddings and concerts: Lagos spends.');
+    if (m === 11) return S(1.25, 'Detty December', 'Diaspora visitors, weddings and concerts: the whole country spends.');
     if (m === 0) return S(0.88, 'January', 'Wallets are empty after December.');
     if (m === 3) return S(1.06, 'Easter', 'Easter shopping and travel.');
     return NORMAL;

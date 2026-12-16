@@ -105,7 +105,7 @@ export function storyHeart(G: any) {
         { l: 'Work late. There\'s a launch on Monday.', fx: { morale: -4 }, flag: { anniv1: 'work', rel: 'missed' }, t: 'You promise to make it up. The table is given to someone else.' }] },
     { id: 'h_year3', arc: ['Anniversaries', 2, 3], when: () => live() && mi() >= 36 && mi() <= 42 && !fl('anniv3'),
       build: () => ({ title: 'Three years',
-        text: `${G.fmt(people())} people now work at ${S().co}. ${fl('payrollNight') ? 'You still think of payroll night.' : ''} Someone finds the first logo, drawn on a napkin, and pins it to the wall.`,
+        text: `${G.fmt(people())} people now work at ${S().co}. ${fl('payrollNight') ? 'You still think of payroll night. ' : ''}Someone finds the first logo, drawn on a napkin, and pins it to the wall.`,
         lines: [['priya', 'Do you remember when we thought a hundred customers was a lot?'], ['you', `We have ${G.fmt(S().users)}.`]] }),
       c: [{ l: 'Give every person who joined in year one some extra shares', fx: { own: -1, morale: 12 }, flag: { anniv3: 'shares' }, t: 'Some of them cry. One says it is the first thing she has ever owned.' },
         { l: 'Throw a party for families, not just staff', fx: { cashPct: -1, morale: 10 }, flag: { anniv3: 'families' }, t: 'Children run between the desks. Parents finally see where the late nights went.' }] },

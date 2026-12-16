@@ -15,7 +15,7 @@ const OUTLET: Record<string, any> = {
   us: ['TechCrunch', 'The Information', 'Business Insider', 'Axios', 'Forbes'],
   uk: ['Sifted', 'City A.M.', 'The Times', 'UKTN', 'Financial Times'],
   sg: ['Tech in Asia', 'The Business Times', 'DealStreetAsia', 'e27', 'The Straits Times'],
-  ae: ['Wamda', 'Gulf News', 'Arabian Business', 'MAGNiTT', 'The National'],
+  ae: ['Wamda', 'Gulf News', 'Arabian Business', 'Khaleej Times', 'The National'],
   ng: ['TechCabal', 'Techpoint Africa', 'BusinessDay', 'Nairametrics', 'The Guardian Nigeria'],
 };
 
@@ -41,7 +41,7 @@ function pick(S: any, api: any, recent: any, out: any, co: any) {
   const has = (re: RegExp, k?: string) => recent.find((t: any) => (!k || t.k === k) && re.test(t.t));
   const M = api.money;
   const raise = recent.find((t: any) => t.k === 'term');
-  if (raise) return {
+  if (raise && !S.listed) return { // a listing is not a round
     title: `${out} wants the story of your round`, k: 'raise', learn: 'Announce a round when it helps you hire and sell. Share only numbers you are happy to see quoted forever.',
     text: `${out} heard about the round before your announcement went out. They want an interview this week, with numbers.`,
     c: [
