@@ -582,10 +582,10 @@ function init3D(el: any){
   W.sky=skyDome();sc.add(W.sky);
   try{const pm=new T.PMREMGenerator(r);sc.environment=pm.fromScene(new RoomEnvironment(),.04).texture;sc.environmentIntensity=.35}catch(e){}
   W.cam=new T.PerspectiveCamera(38,1,.1,600);
-  W.hemi=new T.HemisphereLight(0xdff1ff,0x4b6b3a,.9);sc.add(W.hemi);
-  const sun=new T.DirectionalLight(0xfff0d6,2.2);sun.position.set(18,30,12);sun.castShadow=true;sun.shadow.mapSize.set(LOWQ?1024:2048,LOWQ?1024:2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;Object.assign(sun.shadow.camera,{left:-30-OFS,right:30+OFS,top:30+OFS,bottom:-30-OFS,near:1,far:110});sc.add(sun);W.sun=sun;
+  W.hemi=new T.HemisphereLight(0xdfe9ff,0x6b5530,.7);sc.add(W.hemi);
+  const sun=new T.DirectionalLight(0xffe2b0,2.6);sun.position.set(18,30,12);sun.castShadow=true;sun.shadow.mapSize.set(LOWQ?1024:2048,LOWQ?1024:2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;Object.assign(sun.shadow.camera,{left:-30-OFS,right:30+OFS,top:30+OFS,bottom:-30-OFS,near:1,far:110});sc.add(sun);W.sun=sun;
   W.lampMat=new T.MeshStandardMaterial({color:0xfff3c4,emissive:0xffc76a,emissiveIntensity:0});
-  const gt=noiseTex('#5c9e45',['#4f8f3a','#6fb352','#79bd5a','#41813a'],5000,256,50);const gr=new T.Mesh(new T.PlaneGeometry(400,400),new T.MeshStandardMaterial({color:0xffffff,map:gt,roughness:1}));gr.rotation.x=-Math.PI/2;gr.receiveShadow=true;sc.add(gr);W.ground=gr;
+  const gt=noiseTex('#4e9a37',['#438c2f','#5cad42','#6dbd4c','#3a7e2c'],5000,256,50);const gr=new T.Mesh(new T.PlaneGeometry(400,400),new T.MeshStandardMaterial({color:0xffffff,map:gt,roughness:1}));gr.rotation.x=-Math.PI/2;gr.receiveShadow=true;sc.add(gr);W.ground=gr;
   const pv=noiseTex('#d7d0c2',['#cbc3b3','#e2dccf','#bfb7a6'],3000,256,6);W.plat=box(27+2*OFS,.18,27+2*OFS,new T.MeshStandardMaterial({color:0xffffff,map:pv,roughness:.95}),0,.09,0,false);sc.add(W.plat);
   const rt=roadTex();rt.wrapS=rt.wrapT=T.RepeatWrapping;
   const road=(w: any,d: any,x: any,z: any,rot: any)=>{const t=rt.clone();t.needsUpdate=true;t.repeat.set(1,Math.max(w,d)/4);const m=box(w,.05,d,new T.MeshStandardMaterial({map:t,roughness:.9}),x,.03,z,false);m.rotation.y=rot?Math.PI/2:0;sc.add(m)};
@@ -715,7 +715,7 @@ function loop3D(t: any){if(!W.on)return;if(W.surM&&W.surM.visible){W.surM.positi
  /* a calm, fixed late-afternoon light; night only for the night-themed skins and the ending */const ph=.17,a=ph*Math.PI*2;let d=Math.max(0,Math.min(1,Math.sin(a)*1.5+.55));if(W.skinP&&W.skinP.night)d=Math.min(d,.25);if(W.night)d=.12;
  const low=1-Math.min(1,Math.max(0,Math.sin(a)*2.2));
  W.sun.intensity=.15+2.1*d;W.sun.color.setHex(0xfff0d6).lerp(SUNSET3,low*.7);W.hemi.intensity=.06+.94*d;W.sc.environmentIntensity=.06+.3*d;W.sun.position.set(Math.cos(a)*30,8+Math.max(0,Math.sin(a))*26,14);
- const u=W.sky.userData.u;u.top.value.copy(W.skyN).lerp(W.skyD,d);u.bot.value.copy(W.horN).lerp(W.horD,d).lerp(DUSK3,low*d*.6);W.sc.fog.color.copy(u.bot.value);
+ const u=W.sky.userData.u;u.top.value.copy(W.skyN).lerp(W.skyD,d);u.bot.value.copy(W.horN).lerp(W.horD,d).lerp(DUSK3,low*d*.6);W.sc.fog.color.copy(u.bot.value);/* haze starts behind the city, wherever the camera is: the land you own stays crisp and saturated */if(W.dist){W.sc.fog.near=W.dist*1.3;W.sc.fog.far=W.dist*3.6}
  const nightK=1-d;W.winMats.forEach((m: any)=>m.emissiveIntensity=nightK*.55);W.signMats.forEach((m: any)=>m.emissiveIntensity=.2+nightK*.5);W.lampMat.emissiveIntensity=nightK>.45?1.2:0;if(W.bloom)W.bloom.strength=.08+nightK*.25;
  }}
  if(W.auto&&!W.drag&&!RM)W.yaw+=dt*.06;
