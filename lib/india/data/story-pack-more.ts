@@ -5,6 +5,58 @@
 import type { Story } from '../systems/stories.ts';
 
 export const MORE_STORIES: Story[] = [
+
+  // ---- the first weeks, before launch: so the gate is never empty ----
+  { key: 'friend-cofounder', every: 999, weight: 3, about: ['founder_led'], when: { launched: false, week: [0, 6] },
+    from: 'Aditya, your college friend', title: 'Can I join you?',
+    text: '"I have been following what you are doing. I can code on weekends. I don\'t need a salary yet, just some equity."',
+    choices: [
+      { label: 'Give him 10% and the weekends', effect: { product: 4 }, tags: ['people', 'risk'], lasting: [{ kind: 'product', value: 0.4, weeks: 12, label: 'Aditya codes on weekends' }], result: 'Saturday mornings are now loud and productive.' },
+      { label: 'Pay him as a freelancer instead', cash: 25000, effect: { product: 3 }, tags: ['careful'], result: 'Clean and simple. He ships a feature in a week.' },
+      { label: 'Keep it a solo project for now', effect: { trust: -5 }, result: 'He understands. He asks again in a month.' },
+    ] },
+  { key: 'first-maybe-customer', every: 999, weight: 3, about: ['first_customers'], when: { launched: false, week: [0, 8] },
+    from: 'A neighbour', title: '"Would I actually use this?"',
+    text: 'Your neighbour heard about {company} in the lift and has twenty questions, and a willingness to try it first.',
+    choices: [
+      { label: 'Sit with her for an hour and take notes', hours: 3, effect: { product: 3 }, tags: ['customer'], result: 'She finds three things you had never thought of.' },
+      { label: 'Give her the pitch', hours: 1, effect: { brand: 1 }, tags: ['growth'], result: 'She is polite. You learn nothing.' },
+    ] },
+  { key: 'ca-cold-call', every: 999, weight: 2, about: ['no_accountant', 'filings_overdue'], when: { week: [0, 10] },
+    from: 'CA Ramesh Iyer', title: 'A chartered accountant offers help',
+    text: '"Startups miss filings in the first year and pay penalties for three. ₹15,000 a month and I handle GST, TDS and the ROC."',
+    choices: [
+      { label: 'Take him on', effect: { trust: 10 }, tags: ['careful'], lasting: [{ kind: 'hours', value: 2, weeks: 26, label: 'CA Ramesh handles the paperwork' }], result: 'Two hours a week back, and someone to call when a notice comes.' },
+      { label: 'You will do it yourself', effect: {}, tags: ['frugal'], result: 'You bookmark the GST portal.' },
+    ] },
+  { key: 'parents-worry', every: 999, weight: 2, about: ['cash_low', 'runway'], when: { week: [2, 12] },
+    from: 'Appa', title: 'A long pause on the phone',
+    text: '"Your cousin got promoted at Infosys." Another pause. "Are you managing?"',
+    choices: [
+      { label: 'Tell him honestly how it is going', effect: { energy: 6 }, tags: ['honest'], result: 'He listens. At the end he says, "Do it properly, then."' },
+      { label: 'Say everything is great', effect: { energy: -3 }, result: 'He sounds relieved. You feel worse.' },
+    ] },
+  { key: 'intern-ask', every: 999, weight: 2, about: ['hiring', 'no_builders'], when: { week: [1, 14] },
+    from: 'Sneha, a final-year student', title: 'Looking for an internship',
+    text: '"I have built two apps for my college fest. I would work for ₹10,000 a month to learn how a startup really runs."',
+    choices: [
+      { label: 'Take her on for three months', cash: 30000, effect: { product: 2, morale: 3 }, tags: ['people'], lasting: [{ kind: 'product', value: 0.25, weeks: 12, label: 'Sneha the intern' }], result: 'She is fast, curious, and asks why about everything.' },
+      { label: 'Not yet', effect: {}, result: 'You keep her CV.' },
+    ] },
+  { key: 'landlord-visit', every: 999, weight: 1, about: ['setup_pending'], when: { week: [1, 10] },
+    from: 'Your landlord', title: 'About the courier boxes',
+    text: '"Beta, the building society is asking why there are so many deliveries to your flat. Is this a business?"',
+    choices: [
+      { label: 'Explain, and bring sweets to the secretary', cash: 1500, effect: { trust: 10 }, tags: ['fair'], result: 'The secretary now asks about your company in the lift.' },
+      { label: 'Say they are personal orders', effect: {}, tags: ['shortcut'], later: [{ weeks: 6, effect: { brand: -1 }, text: 'The building society found out it was a business' }], result: 'He does not look convinced.' },
+    ] },
+  { key: 'startup-meetup', every: 999, weight: 2, about: ['founder_led'], when: { week: [2, 16] },
+    from: 'Headstart Bengaluru', title: 'Founder meetup this Saturday',
+    text: 'Fifty founders, two angels and bad samosas at a coworking space in Koramangala.',
+    choices: [
+      { label: 'Go and talk to everyone', hours: 5, effect: { brand: 2, trust: 5 }, tags: ['growth'], result: 'An angel takes your card. A founder offers to share her supplier list.' },
+      { label: 'Skip it and work', hours: 0, effect: { product: 1 }, tags: ['careful'], result: 'A quiet Saturday of work.' },
+    ] },
   // ---- the founder's life, kept small ----
   {
     key: 'amma-calls', every: 26, weight: 1, about: ['tired', 'overworked'],

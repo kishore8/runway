@@ -222,3 +222,11 @@
   .ri-end { width: 84px; height: 84px; }
   .ri-bubble { bottom: calc(92px + env(safe-area-inset-bottom)); }
 }
+
+/* today's goals and the daily chest, top right under the resources */
+.ri-goals { position: absolute; z-index: 3; right: 14px; top: calc(118px + env(safe-area-inset-top)); width: clamp(150px, 30vw, 240px); text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; border-radius: 12px; border: 3px solid var(--ink); background: var(--surface); box-shadow: 0 4px 0 var(--ink); font: inherit; color: var(--chalk); cursor: pointer; }
+.ri-goals b { font-family: var(--display); font-weight: 400; font-size: 15px; color: var(--lav); }
+.ri-goals b.chest { color: #d17a00; animation: ri-pulse 1.4s ease-in-out infinite; }
+.ri-goals span { font-size: 12px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 520px) { .ri-goals { width: 44vw; } }
+.ri-collect { top: auto; bottom: calc(185px + env(safe-area-inset-bottom)); }

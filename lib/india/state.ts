@@ -127,6 +127,8 @@ export type GameState = {
   vault?: number; vaultWeek?: number;
   /** Size of your plot in squares (8 to start). */
   land?: number;
+  /** The director's memory: profile, mood, goals, XP, rival (systems/director.ts). */
+  brain?: any;
   cash: number;
   own: number; // founder's share, percent
   customers: number;

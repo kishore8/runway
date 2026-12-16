@@ -15,6 +15,8 @@ import { endWeek } from './systems/week.ts';
 import * as eco from './systems/economy.ts';
 import { moneyView } from './systems/money.ts';
 import { LAND, landStep, plots } from './data/land.ts';
+import { brainTick, brainView, openChest } from './systems/director.ts';
+import { deliverOne } from './systems/week.ts';
 import { settle, startTask, collect, builders, vaultCap } from './systems/clock.ts';
 
 /** Where the founder works from on day one: it is the first building in the town. */
@@ -57,7 +59,7 @@ export function newGame(o: Setup): GameState {
 
 const money = (v: number) => (v >= 1e7 ? `₹${(v / 1e7).toFixed(2)} crore` : v >= 1e5 ? `₹${(v / 1e5).toFixed(1)} lakh` : `₹${Math.round(v).toLocaleString('en-IN')}`);
 
-export type Play = Action | { t: 'endWeek' } | { t: 'tick' } | { t: 'collect' };
+export type Play = Action | { t: 'endWeek' } | { t: 'tick' } | { t: 'collect' } | { t: 'chest' };
 let INSTANT = false;
 /** For tests and bots: timed work finishes at once and takings are collected automatically. */
 export function setInstant(on: boolean) { INSTANT = on; }
@@ -68,24 +70,26 @@ export function play(state: GameState, a: Play, now: number = Date.now()): Resul
   const events: GameEvent[] = [];
   if (s.ended) return { state, events, error: 'This company has ended. Start a new one.' };
   if (!a || typeof a !== 'object') return { state, events, error: 'Unknown action.' };
+  const done = (did: string | null): Result => { if (!INSTANT) brainTick(s, events, now, did, deliverOne); return { state: s, events }; };
   settle(s, events, now);
-  if (a.t === 'tick') return { state: s, events };
-  if (a.t === 'collect') { const e = collect(s, events); return e ? { state, events, error: e } : { state: s, events }; }
-  if (a.t === 'endWeek') { endWeek(s, events); if (INSTANT) collect(s, []); return { state: s, events }; }
+  if (a.t === 'tick') return done(null);
+  if (a.t === 'collect') { const e = collect(s, events); return e ? { state, events, error: e } : done('collect'); }
+  if (a.t === 'chest') { const e = openChest(s, events, now); return e ? { state, events, error: e } : done('chest'); }
+  if (a.t === 'endWeek') { endWeek(s, events); if (INSTANT) collect(s, []); return done('endWeek'); }
   // the day-one message files the incorporation
   if (a.t === 'reply' && a.id === 'm0') {
     const err = act(s, { t: 'file', id: 'inc', via: a.choice === 0 ? 'ca' : 'self' }, events);
     if (err) return { state, events, error: err };
     const m = s.inbox.find((x) => x.id === 'm0'); if (m) m.answered = { choice: a.choice, result: m.choices[a.choice]?.result || '', late: false };
-    return { state: s, events };
+    return done('reply');
   }
   const err = INSTANT ? act(s, a as Action, events) : startTask(s, a as Action, events, now);
   if (err) return { state, events, error: err };
-  return { state: s, events };
+  return done(a.t);
 }
 
 /** Everything the screens show. Computed, never stored. */
-export function view(s: GameState) {
+export function view(s: GameState, now: number = Date.now()) {
   const sec = eco.sectorOf(s);
   const date = dateOf(s);
   const last = s.books[s.books.length - 1];
@@ -94,6 +98,7 @@ export function view(s: GameState) {
     date: dateLabel(date), month: s.month.label, week: s.week,
     hours: s.hours, weekHours: eco.weekHours(s), energy: Math.round(s.founder.energy),
     tasks: (s.tasks ?? []).map((t) => ({ id: t.id, kind: t.kind, label: t.label, start: t.start, until: t.until })),
+    brain: brainView(structuredClone(s), now),
     land: s.land ?? 8, plots: plots(s.land ?? 8), nextLand: LAND[landStep(s.land ?? 8) + 1] ?? null,
     builders: builders(s), vault: Math.round(s.vault ?? 0), vaultCap: Math.round(vaultCap(s)),
     cash: Math.round(s.cash), own: s.own,

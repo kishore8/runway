@@ -15,6 +15,7 @@ import {
 import { applyEffect } from './actions.ts';
 import { weekMoney } from './money.ts';
 import { bank } from './clock.ts';
+import { brainWeek, moodBias } from './director.ts';
 import { remember, weekMemory } from './memory.ts';
 import { signals, relevance } from './brain.ts';
 
@@ -87,8 +88,9 @@ export function endWeek(s: GameState, ev: GameEvent[]) {
   // 6. the month closes when the calendar turns
   if (now.getUTCMonth() !== before.getUTCMonth()) closeMonth(s, ev, monthLabel(before), monthLabel(now));
 
-  // 7. investors, grants, offers, the IPO; then new messages
+  // 7. investors, grants, offers, the IPO; the director learns and paces; then new messages
   if (!s.ended) weekMoney(s, ev);
+  if (!s.ended) brainWeek(s, ev);
   if (!s.ended) deliverMessages(s);
   s.hours = weekHours(s);
 }
@@ -147,14 +149,25 @@ let STORIES: Story[] = STORY_PACK;
 export function useStories(list: Story[]) { STORIES = list.length ? list : STORY_PACK; }
 
 /** Up to two new messages a week, from stories whose moment has come and that have not been sent lately. */
-function deliverMessages(s: GameState) {
+/** A story counts as help when the signals it answers are good ones (or it has none that are bad). */
+function helpful(t: Story, all: ReturnType<typeof signals>) {
+  const keys = t.about || [];
+  return keys.length > 0 && keys.every((k) => all.find((x) => x.key === k)?.good !== false);
+}
+/** One visitor at the gate now, chosen by the signals and the director's mood. Returns whether anyone came. */
+export function deliverOne(s: GameState) {
+  const before = s.inbox.length;
+  deliverMessages(s, 1);
+  return s.inbox.length > before;
+}
+function deliverMessages(s: GameState, force = 0) {
   const waiting = s.inbox.filter((m) => !m.answered).length;
   if (waiting >= 4) return;
   const all = signals(s);
-  // each message's chance: its base weight times how strongly the signals it answers are firing
-  const ready = STORIES.filter((t) => s.week - (s.sent[t.key] ?? -999) >= t.every && safeFits(t, s, all)).map((t) => ({ t, wgt: (t.weight || 1) * (0.25 + relevance(all, t.about)) }));
+  // each message's chance: its base weight times how strongly the signals it answers are firing, times the mood
+  const ready = STORIES.filter((t) => s.week - (s.sent[t.key] ?? -999) >= t.every && safeFits(t, s, all)).map((t) => ({ t, wgt: (t.weight || 1) * (0.25 + relevance(all, t.about)) * moodBias(s, t.about, helpful(t, all)) }));
   const pressure = Math.max(0, ...all.filter((x) => !x.good).map((x) => x.level));
-  const n = rand(s) < 0.45 + pressure * 0.3 ? 1 : rand(s) < 0.35 ? 2 : 0;
+  const n = force || (rand(s) < 0.45 + pressure * 0.3 ? 1 : rand(s) < 0.35 ? 2 : 0);
   for (let i = 0; i < n && ready.length && waiting + i < 4; i++) {
     const tot = ready.reduce((a, x) => a + x.wgt, 0);
     let r = rand(s) * tot, k = 0;

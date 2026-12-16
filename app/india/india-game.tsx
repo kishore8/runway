@@ -126,7 +126,7 @@ export default function IndiaGame() {
   const nowMs = Date.now();
   const fmt = (ms: number) => { const sec = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60; return h ? `${h}h ${m}m` : `${m}:${String(x).padStart(2, '0')}`; };
   const free = v.tasks.length < v.builders;
-  const level = Math.max(1, Math.min(99, 1 + (s.raised?.length ?? 0) * 2 + Math.floor(Math.log2(1 + v.customers)) + Math.floor(v.headcount / 3)));
+  const level = v.brain.level;
   return (
     <div className="ri ri-game">
       {/* the town is the whole screen; everything else floats on it */}
@@ -153,6 +153,9 @@ export default function IndiaGame() {
           return <span key={i} className="ri-slot"><i style={{ width: `${p * 100}%` }} /><b>{tk.label}</b><em>{fmt(tk.until - nowMs)}</em></span>;
         })}
       </div>}
+      {!v.ended && <button className="ri-goals" onClick={() => setScreen('brain')}>
+        {v.brain.chestReady ? <b className="chest">Chest ready!</b> : <b>Goals {v.brain.goals.filter((g) => g.done).length}/{v.brain.goals.length}</b>}
+        <span>{v.brain.goals.find((g) => !g.done)?.text ?? 'All done today'}</span></button>}
       {!v.ended && v.vault > 0 && <button className={`ri-collect${v.vault >= v.vaultCap * 0.9 ? ' full' : ''}`} onClick={() => go({ t: 'collect' })}>
         <span className="coin" aria-hidden="true" />Collect {rs(v.vault)}{v.vault >= v.vaultCap * 0.9 ? ' · full!' : ''}</button>}
       {!v.ended && (waiting[0] ? (
@@ -183,7 +186,7 @@ export default function IndiaGame() {
       {screen === 'replay' && replay && <ReplaySheet r={replay} s={s} v={v} onDone={close} />}
       {screen === 'books' && <Books s={s} v={v} go={go} onBack={close} />}
       {screen === 'money' && <Money v={v} go={go} onBack={close} />}
-      {screen === 'brain' && <Brain s={s} onBack={close} />}
+      {screen === 'brain' && <Brain s={s} v={v} go={go} onBack={close} />}
       {screen === 'company' && <Company s={s} v={v} go={go} onBack={close} onQuit={() => { if (confirmQuit()) quit(); }} />}
       {err && <div className="ri-toast" role="alert">{err}</div>}
     </div>
@@ -404,20 +407,48 @@ function Books({ s, v, go, onBack }: { s: GameState; v: View; go: (a: Play) => b
   );
 }
 
-function Brain({ s, onBack, inline }: { s: GameState; onBack: () => void; inline?: boolean }) {
-  const m = read(s), tips = advice(s);
-  const top = [...m.all].filter((x) => x.level >= 0.15).sort((a, b) => b.level - a.level).slice(0, 10);
+function Brain({ s, v, go, onBack }: { s: GameState; v: View; go: (a: Play) => boolean; onBack: () => void; inline?: boolean }) {
+  const b = v.brain, tips = advice(s);
+  const top = read(s).all.filter((x) => x.level >= 0.2).sort((x, y) => y.level - x.level).slice(0, 6);
   return (
-    <Sheet title="Pressure points" sub="What your company is feeling" onBack={onBack} inline={inline}>
-      {tips.length > 0 && <div className="ri-card" style={{ fontSize: 15, lineHeight: 1.5 }}><b className="s">This week. </b>{tips[0].text}<span className="mut small" style={{ display: 'block', marginTop: 4 }}>{tips[0].why}</span></div>}
-      <div>{top.map((x) => (
-        <div key={x.key} style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: '9px 0', borderBottom: '1px solid var(--rule)' }}>
+    <Sheet title="The brain" sub="What the game has learned about you" onBack={onBack}>
+      <div className="ri-card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b>Founder level {b.level}</b><span className="mut small">{b.xp - b.levelFrom} / {b.levelTo - b.levelFrom} XP</span></div>
+        <div className="ri-bar"><i style={{ width: `${((b.xp - b.levelFrom) / Math.max(1, b.levelTo - b.levelFrom)) * 100}%`, background: 'linear-gradient(#d6b4ff,#8a5cd6)' }} /></div>
+      </div>
+      <h2 className="ri-sec">Today</h2>
+      {b.chestReady && <button className="ri-btn mid" onClick={() => go({ t: 'chest' })}>Open today&apos;s chest</button>}
+      {b.goals.map((g) => (
+        <div key={g.id} className="ri-row"><span>{g.done ? '✓ ' : ''}{g.text}{g.skill && <span className="mut small"> · trains {g.skill}</span>}</span><b className={g.done ? 'g' : ''}>{g.have}/{g.need} · {g.xp} XP</b></div>
+      ))}
+      <h2 className="ri-sec">Mood: {({ calm: 'calm', buildup: 'building up', crisis: 'crisis', breather: 'breather' } as Record<string, string>)[b.mood]}</h2>
+      <div className="ri-card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <span style={{ fontSize: 14 }}>{b.moodText}</span>
+        <div className="ri-bar"><i style={{ width: `${Math.round(b.tension * 100)}%`, background: b.tension > 0.7 ? 'linear-gradient(#ff8a7a,#e5483b)' : b.tension > 0.45 ? 'linear-gradient(#ffe27a,#f5b400)' : 'linear-gradient(#b4f07e,#4cbb2e)' }} /></div>
+        <span className="mut small">Next visitor in about {Math.max(1, Math.round(b.nextVisitIn / 60000))} min, if you are here.</span>
+      </div>
+      <h2 className="ri-sec">Your founder profile</h2>
+      {b.profile.map((p) => (
+        <div key={p.key} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}><span>{p.name}{p.key === b.weakest ? ' · your weakest: today\'s goal trains it' : ''}</span><b>{p.value}</b></div>
+          <div className="ri-bar"><i style={{ width: `${p.value}%`, background: p.key === b.weakest ? 'linear-gradient(#ffb3a8,#e5483b)' : 'linear-gradient(#9fe0ff,#2f8fe0)' }} /></div>
+        </div>
+      ))}
+      <h2 className="ri-sec">Your rival: {b.rival.name}</h2>
+      <div className="ri-card" style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14 }}>
+        <span>They are watching {b.rival.habitText}, and will come for it. They have moved {b.rival.moves} time{b.rival.moves === 1 ? '' : 's'}.</span>
+        <div className="ri-bar"><i style={{ width: `${Math.round(b.rival.strength * 100)}%`, background: 'linear-gradient(#ff8a7a,#e5483b)' }} /></div>
+        <span className="mut small">Their strength grows with yours.</span>
+      </div>
+      {tips.length > 0 && <><h2 className="ri-sec">Advice</h2>{tips.slice(0, 3).map((x, i) => <div key={i} className="ri-card" style={{ fontSize: 14 }}><b>{x.text}</b><span className="mut small" style={{ display: 'block', marginTop: 4 }}>{x.why}</span></div>)}</>}
+      <h2 className="ri-sec">What it sees in your company</h2>
+      {top.map((x) => (
+        <div key={x.key} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span style={{ fontSize: 14 }}>{x.text}</span>
-          <div className="ri-bar"><i style={{ width: `${Math.round(x.level * 100)}%`, background: x.good ? 'var(--green)' : x.level > 0.7 ? 'var(--coral)' : 'var(--saffron)' }} /></div>
-        </div>))}
-        {top.length === 0 && <p className="mut">Nothing is pressing yet.</p>}</div>
-      {tips.slice(1).map((t, i) => <div key={i} className="ri-row"><span>{t.text}</span></div>)}
-      <p className="mut small">Each bar is worked out from your decisions and your books.</p>
+          <div className="ri-bar"><i style={{ width: `${Math.round(x.level * 100)}%`, background: x.good ? 'linear-gradient(#b4f07e,#4cbb2e)' : x.level > 0.7 ? 'linear-gradient(#ff8a7a,#e5483b)' : 'linear-gradient(#ffe27a,#f5b400)' }} /></div>
+        </div>
+      ))}
+      <p className="mut small">The brain is a set of clear rules and running averages, not a black box: every number here comes from your choices and your books.</p>
     </Sheet>
   );
 }
