@@ -1573,8 +1573,9 @@ const fnEmpty=(t: any)=>`<p class="fn-empty">${t}</p>`;
 function fnStmt(cols: any,rows: any){return `<div class="fn-stmt-wrap"><table class="fn-stmt">${cols.length>1?`<thead><tr><th></th>${cols.map((c: any)=>`<th>${c}</th>`).join('')}</tr></thead>`:''}<tbody>${rows.map(([k,vs,b,note]: any)=>`<tr class="${b===2?'tot':b===1?'sub':b===3?'open':''}"><th scope="row">${k}${note?`<small>${note}</small>`:''}</th>${vs.map((v: any)=>`<td class="${v<0?'neg':b===2&&v>0?'pos':''}">${v==null?'—':money(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
 /* the same runway the top bar shows: burning, profitable, or profitable with less than a month of costs in the bank */
 function fnRunway(){let ri=null;try{ri=E.runwayInfo()}catch(e){}if(!ri||!lastRec()&&S.phase!=='hq')return{t:'—',k:'',p:0,d:'Runway appears after your first month.'};
- if(ri.k==='profit')return{t:'Default alive',k:'good',p:100,d:'You earn more than you spend each month.'};
- if(ri.k==='thin')return{t:'Thin',k:'warn',p:25,d:`At today's rates you earn more than you spend, but cash covers less than one month of costs (${money(ri.costs)}).`};
+ /* last month can show a loss (one-off costs, a slow start) while this month's rates are already profitable: say which is which so the two numbers don't contradict */const lr=lastRec(),was=lr&&lr.net<0?`Last month ended ${money(Math.abs(lr.net))} down, but at this month's rates `:'';
+ if(ri.k==='profit')return{t:'Default alive',k:'good',p:100,d:was?`${was}you earn more than you spend.`:'You earn more than you spend each month.'};
+ if(ri.k==='thin')return{t:'Thin',k:'warn',p:25,d:`${was||"At this month's rates "}you earn more than you spend, but cash covers less than one month of costs (${money(ri.costs)}).`};
  const m=ri.m;return{t:m>=99?'99+ months':m.toFixed(1)+' months',k:m<3?'bad':m<6?'warn':'good',p:Math.min(100,m/24*100),d:m<3?`Under 3 months at a burn of ${money(E.netBurn())} a month. Act now.`:m<6?`Burning ${money(E.netBurn())} a month. Start raising.`:`At today's burn of ${money(E.netBurn())} a month.`}}
 const fnMet=(l: any,v: any,d='',c='')=>`<div class="fn-m ${c}"><span class="fn-lbl">${l}</span><b>${v}</b>${d}</div>`;
 function fnOverview(){const r=lastRec(),ms=S.fin.months,prev=ms[ms.length-2],rw=fnRunway(),loss=r&&r.net<0;
