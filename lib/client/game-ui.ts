@@ -49,7 +49,7 @@ const GEO={'Bengaluru':[12.97,77.59],'Mumbai':[19.08,72.88],'Delhi NCR':[28.61,7
 const LEFTL=['Ahmedabad','Mumbai','Bengaluru','Kochi'];
 const SKIN={classic:{sky:0xbfe3ff,ground:0x5cae47,plat:0xcfc6b0,t1:0x6cc24a,t2:0x62b847},monsoon:{sky:0x9fb1bf,ground:0x3f7d3a,plat:0x8f979c,t1:0x4f9a45,t2:0x47903e,rain:1},heritage:{sky:0xf3dcb8,ground:0x9fae5a,plat:0xe2c08f,t1:0xd8b884,t2:0xcfae7a},diwali:{sky:0x2a2350,ground:0x3f7d3a,plat:0xcfc6b0,t1:0x5fae45,t2:0x56a33f,night:1,lights:1},neon:{sky:0x141a30,ground:0x1c2433,plat:0x2c3550,t1:0x2b3a5c,t2:0x314266,night:1,lights:2}};
 let lastToast='',lastToastAt=0;
-const toast=(m: any)=>{const t=$('#toast');if(!t)return;if(m===lastToast&&Date.now()-lastToastAt<5000)return;lastToast=m;lastToastAt=Date.now();t.textContent=typeof m==='string'&&S&&countryInfo(S).id!=='in'?LT(m):m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2800)};
+const toast=(m: any)=>{const t=$('#toast');if(!t)return;/* never show an empty bar: a blank or translated-away message is dropped */{const s0=typeof m==='string'&&S&&countryInfo(S).id!=='in'?LT(m):m;if(s0==null||!String(s0).trim())return}if(m===lastToast&&Date.now()-lastToastAt<5000)return;lastToast=m;lastToastAt=Date.now();t.textContent=typeof m==='string'&&S&&countryInfo(S).id!=='in'?LT(m):m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2800)};
 const now=()=>Date.now()+skew;
 
 /* ---------- 3D world (three.js) ---------- */

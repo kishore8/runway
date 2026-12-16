@@ -613,3 +613,11 @@ body.stage .shell.ph-intro #below{background:rgba(12,16,22,.97)!important}
 .coach,.cd.hot b{animation:none!important}
 
 @media (prefers-reduced-motion:reduce){#below>.panel{animation:none}.btn,.choices .btn::after{transition:none}}
+
+/* an empty toast or hint never shows as a blank bar */
+.toast:empty,.coach:empty{display:none!important}
+/* The result note and the toast are hidden for real when they are off, not just see-through:
+   an empty, never-filled note used to flash as a blank bar on clicks. It still fades out because visibility waits for the fade. */
+.note:empty{display:none!important}
+.note:not(.on),.toast:not(.on){visibility:hidden;pointer-events:none!important;transition:opacity .2s,visibility 0s linear .2s!important}
+.note.on,.toast.on{visibility:visible;transition:opacity .2s!important}
