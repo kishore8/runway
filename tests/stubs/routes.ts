@@ -17,8 +17,9 @@ class Db {
   fail: ((q: Q) => string | null) | null = null;
   before: ((q: Q) => void) | null = null;
   rpcs: Record<string, (args: any) => unknown> = {};
+  users: Row[] = []; // accounts, for the admin API
   n = 0;
-  reset() { this.tables = {}; this.calls = []; this.fail = null; this.before = null; this.rpcs = {}; }
+  reset() { this.tables = {}; this.calls = []; this.fail = null; this.before = null; this.rpcs = {}; this.users = []; }
   rows(t: string) { return (this.tables[t] ||= []); }
   run(q: Q, one: boolean) {
     this.calls.push(q);
@@ -50,6 +51,10 @@ class Db {
         } });
         return b;
       },
+      auth: { admin: {
+        async listUsers() { return { data: { users: copy(self.users) }, error: null }; },
+        async deleteUser(id: string) { self.users = self.users.filter((u) => u.id !== id); return { error: null }; },
+      } },
       async rpc(name: string, args: any) { const f = self.rpcs[name]; return { data: f ? f(args) : null, error: null }; },
     };
   }
