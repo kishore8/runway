@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import './india.css';
 import City3D, { type CityModel } from './city3d';
-import { newGame, play, view, SECTORS, SECTOR_IDS, ORIGINS, ORIGIN_IDS, CITIES, type GameState, type GameEvent, type Play } from '@/lib/india/api';
+import { newGame, play, view, SECTORS, SECTOR_IDS, ORIGINS, ORIGIN_IDS, CITIES, BASES, type Base, type GameState, type GameEvent, type Play } from '@/lib/india/api';
 import { createOutbox } from '@/lib/india/outbox';
 import { read, advice, forecast } from '@/lib/india/systems/brain';
 import { describe } from '@/lib/india/systems/memory';
@@ -92,7 +92,7 @@ export default function IndiaGame() {
     setReplay({ ...before, events });
     setScreen('replay');
   }
-  async function start(g: GameState, setup: { name: string; company: string; sector: SectorId; city: string; origin: OriginId }) {
+  async function start(g: GameState, setup: { name: string; company: string; sector: SectorId; city: string; origin: OriginId; base: Base }) {
     if (online) { const j = await send({ start: setup }); if (j?.state) { setS(j.state); setScreen('home'); } return; }
     setS(g); save(g); setScreen('home');
   }
@@ -170,10 +170,10 @@ const confirmQuit = () => typeof window !== 'undefined' && window.confirm('Delet
 /* ---------- The city: every shape comes from the company's state ---------- */
 const iso = (gx: number, gy: number) => [195 + (gx - gy) * 30, 150 + (gx + gy) * 15] as const;
 const SLOTS: [number, number][] = [[2, 3], [4, 1], [5, 4], [1, 1], [3, 5], [6, 2], [0, 4], [5, 6], [6, 0]];
-const HEIGHT: Record<string, number> = { home: 34, cowork: 70, office: 96, darkstore: 40, roastery: 56, kitchen: 44, studio: 52, factory: 62, satellite: 58, gpu: 50, lab: 52, charger: 22, packhouse: 40, plant: 60 };
+const HEIGHT: Record<string, number> = { home: 34, cafe: 30, house: 46, cowork: 70, office: 96, darkstore: 40, roastery: 56, kitchen: 44, studio: 52, factory: 62, satellite: 58, gpu: 50, lab: 52, charger: 22, packhouse: 40, plant: 60 };
 // walls, shaded wall, roof: bright, one roof colour per kind of building
 const BODY: Record<string, [string, string, string]> = {
-  home: ['#fff1d6', '#e8d2a8', '#e5483b'], cowork: ['#d8ecff', '#b5d3f2', '#1e88e5'], office: ['#ece6ff', '#cbbff2', '#7e4fe0'],
+  home: ['#fff1d6', '#e8d2a8', '#e5483b'], cafe: ['#fff4e0', '#f0d6b0', '#2e9d3a'], house: ['#e8f6ff', '#c7e2f2', '#f08c00'], cowork: ['#d8ecff', '#b5d3f2', '#1e88e5'], office: ['#ece6ff', '#cbbff2', '#7e4fe0'],
   darkstore: ['#dff5d0', '#bfe0aa', '#2e9d3a'], roastery: ['#f5dfc4', '#ddbf98', '#8b4a1f'], kitchen: ['#ffe2cc', '#f0c3a0', '#ff7a1a'],
   studio: ['#ffe0f0', '#f2bcd8', '#e0438a'], factory: ['#e6e8ec', '#c6cad2', '#4a5568'], satellite: ['#e0f4ff', '#b8dcf0', '#00a3c4'],
   gpu: ['#e2f7f0', '#bde6d8', '#0f9d7a'], lab: ['#f2fbff', '#cfe7f2', '#16a2d8'], charger: ['#eaffe0', '#c8ecb4', '#6cc417'],
@@ -213,9 +213,10 @@ function City({ s, v, rain }: { s: GameState; v: View; rain: boolean }) {
       return <g key={b.id}><polygon points={`${x - 30},${y} ${x},${y + 15} ${x + 30},${y} ${x},${y - 15}`} fill="none" stroke="#ffb020" strokeWidth="2" strokeDasharray="5 4" />
         <line x1={x} y1={y} x2={x} y2={y - 90} stroke="#ffb020" strokeWidth="3" /><line x1={x - 18} y1={y - 84} x2={x + 40} y2={y - 84} stroke="#ffb020" strokeWidth="3" /><line x1={x + 34} y1={y - 84} x2={x + 34} y2={y - 60} stroke="#ffb020" strokeWidth="1.5" /></g>;
     }
-    const desks = b.type === 'home' ? 2 : b.type === 'cowork' || b.type === 'office' ? Math.max(4, Math.floor((h - 10) / 16) * 2) : 4;
-    const lit = b.type === 'home' || b.type === 'cowork' || b.type === 'office' ? Math.min(desks, people) : v.launched ? desks : 0;
-    if (b.type !== 'home') { tags.push({ x, y: y - h - 22, text: b.name, col: 'var(--lav)' }); model.tags.push({ gx, gy, h, text: b.name, col: 'var(--lav)' }); }
+    const work = ['home', 'cafe', 'house', 'cowork', 'office'].includes(b.type);
+    const desks = b.type === 'home' ? 2 : b.type === 'cafe' ? 2 : work ? Math.max(4, Math.floor((h - 10) / 16) * 2) : 4;
+    const lit = work ? Math.min(desks, people) : v.launched ? desks : 0;
+    { tags.push({ x, y: y - h - 22, text: b.name, col: 'var(--lav)' }); model.tags.push({ gx, gy, h, text: b.name, col: 'var(--lav)' }); }
     model.items.push({ id: b.id, gx, gy, h, col: BODY[b.type] ?? BODY.home, lit, windows: desks, building: false });
     return <Box key={b.id} gx={gx} gy={gy} h={h} col={BODY[b.type] ?? BODY.home} lit={lit} total={desks} />;
   });
@@ -454,12 +455,19 @@ const NAME_IDEAS: Record<SectorId, string[]> = {
   diag: ['Sehat Labs', 'Nabz', 'Test Ghar'], lend: ['Udhaar Capital', 'Khata Credit', 'Munim'], ev: ['Charge Adda', 'Bijli Hub', 'Volt Gali'],
   agri: ['Mandi Direct', 'Kheti Fresh', 'Haryali'], skin: ['Dhoop Care', 'Tvacha', 'Glow Ritual'], chip: ['Silicon Kaveri', 'Vajra Semi', 'Tejas Micro'],
 };
-function Setup({ online, onStart }: { online: boolean; onStart: (s: GameState, setup: { name: string; company: string; sector: SectorId; city: string; origin: OriginId }) => void }) {
+const BASE_INFO: Record<Base, { name: string; cost: string; note: string }> = {
+  home: { name: 'Your flat', cost: 'Free · 2 desks', note: 'The dining table. Hard to bring people in.' },
+  cafe: { name: 'A café table', cost: '₹6,000 a month in coffee · 1 desk', note: 'Noisy, cheap, and you meet people.' },
+  cowork: { name: 'Coworking desks', cost: '₹60,000 a month · 6 desks', note: 'Look serious from day one. Dear per desk.' },
+  house: { name: 'Rent a house', cost: '₹35,000 a month + ₹1.05L deposit · 5 desks', note: 'Room for a first team, and a door with your name on it.' },
+};
+function Setup({ online, onStart }: { online: boolean; onStart: (s: GameState, setup: { name: string; company: string; sector: SectorId; city: string; origin: OriginId; base: Base }) => void }) {
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [sector, setSector] = useState<SectorId>('coffee');
   const [city, setCity] = useState<string>('Bengaluru');
   const [origin, setOrigin] = useState<OriginId>('quit');
+  const [base, setBase] = useState<Base>('home');
   const ok = name.trim().length > 0 && company.trim().length > 0;
   return (
     <div className="ri"><div className="ri-app"><div className="ri-body" style={{ paddingTop: 24 }}>
@@ -475,7 +483,9 @@ function Setup({ online, onStart }: { online: boolean; onStart: (s: GameState, s
       <label className="ri-field">City<select value={city} onChange={(e) => setCity(e.target.value)}>{CITIES.map((c) => <option key={c}>{c}</option>)}</select></label>
       <h2 className="ri-sec">How did you get here?</h2>
       <div className="ri-pick" style={{ gridTemplateColumns: '1fr' }}>{ORIGIN_IDS.map((id) => <button key={id} className="ri-btn" aria-pressed={origin === id} onClick={() => setOrigin(id)}><span>{ORIGINS[id].name} · {rs(ORIGINS[id].cash)}</span><span className="sub">{ORIGINS[id].story}</span></button>)}</div>
-      <button className="ri-main" disabled={!ok} style={{ marginTop: 8 }} onClick={() => { const setup = { name: name.trim(), company: company.trim(), sector, city, origin }; onStart(newGame({ ...setup, seed: (Math.random() * 2 ** 32) >>> 0 }), setup); }}>{ok ? 'Start week 1' : 'Add your name and a company name'}</button>
+      <h2 className="ri-sec">Where will you work from?</h2>
+      <div className="ri-pick">{BASES.map((id) => { const b = BASE_INFO[id]; return <button key={id} className="ri-btn" aria-pressed={base === id} onClick={() => setBase(id)}><span>{b.name}</span><span className="sub">{b.cost}</span><span className="sub">{b.note}</span></button>; })}</div>
+      <button className="ri-main" disabled={!ok} style={{ marginTop: 8 }} onClick={() => { const setup = { name: name.trim(), company: company.trim(), sector, city, origin, base }; onStart(newGame({ ...setup, seed: (Math.random() * 2 ** 32) >>> 0 }), setup); }}>{ok ? 'Start week 1' : 'Add your name and a company name'}</button>
     </div></div></div>
   );
 }

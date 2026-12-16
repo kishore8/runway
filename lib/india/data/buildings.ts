@@ -4,7 +4,7 @@
  * Costs are Bengaluru 2025-26: coworking ₹8,000-12,000 a desk; office fit-out ₹3,500-5,000 a sq ft at about
  * 100 sq ft a seat; dark store set-up ₹30-50 lakh; a small commercial roaster and fit-out ₹40-60 lakh.
  */
-export type BuildingId = 'home' | 'cowork' | 'office' | 'darkstore' | 'roastery' | 'kitchen' | 'studio' | 'factory' | 'satellite' | 'gpu' | 'lab' | 'charger' | 'packhouse' | 'plant';
+export type BuildingId = 'home' | 'cafe' | 'house' | 'cowork' | 'office' | 'darkstore' | 'roastery' | 'kitchen' | 'studio' | 'factory' | 'satellite' | 'gpu' | 'lab' | 'charger' | 'packhouse' | 'plant';
 
 export type Level = { cost: number; weeks: number; monthly: number; desks?: number; capacity?: number; boost?: number };
 export type BuildingDef = {
@@ -20,6 +20,11 @@ export type BuildingDef = {
 export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   home: { id: 'home', name: 'Your flat', what: 'Where it starts: a laptop on the dining table.', many: false,
     levels: [{ cost: 0, weeks: 0, monthly: 0, desks: 2 }] },
+  cafe: { id: 'cafe', name: 'Café corner table', what: 'A laptop and endless filter coffee. Cheap, noisy, and you meet people.', many: false,
+    levels: [{ cost: 0, weeks: 0, monthly: 6000, desks: 1 }] },
+  house: { id: 'house', name: 'Rented house', what: 'A small independent house: three months\' deposit, room for a first team.', many: false,
+    // a 2BHK in HSR Layout or Koramangala: about ₹35,000 a month and a 3-month deposit
+    levels: [{ cost: 105000, weeks: 0, monthly: 35000, desks: 5 }] },
   cowork: { id: 'cowork', name: 'Coworking desks', what: 'Rent desks by the month. Quick, flexible, dear per desk.', many: false,
     levels: [
       { cost: 20000, weeks: 1, monthly: 60000, desks: 6 },

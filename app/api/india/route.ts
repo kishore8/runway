@@ -10,7 +10,7 @@ import { NextResponse } from 'next/server';
 import { randomInt } from 'node:crypto';
 import { requireUser, adminClient } from '@/lib/supabase/server';
 import { limited } from '@/lib/http/rate';
-import { newGame, play, SECTOR_IDS, ORIGIN_IDS, CITIES, type GameState } from '@/lib/india/api';
+import { newGame, play, SECTOR_IDS, ORIGIN_IDS, CITIES, BASES, type GameState } from '@/lib/india/api';
 import { parsePlay } from '@/lib/india/action-schema';
 import { loadStories } from '@/lib/india/content';
 import { track } from '@/lib/ops/track';
@@ -67,7 +67,7 @@ export async function POST(req: Request) {
     const st = body.start;
     if (typeof st.name !== 'string' || typeof st.company !== 'string' || !SECTOR_IDS.includes(st.sector) || !ORIGIN_IDS.includes(st.origin) || !(CITIES as readonly string[]).includes(st.city))
       return NextResponse.json({ error: 'Fill in every field.' }, { status: 400 });
-    const s = newGame({ name: st.name, company: st.company, sector: st.sector, city: st.city, origin: st.origin, seed: randomInt(2 ** 31) });
+    const s = newGame({ name: st.name, company: st.company, sector: st.sector, city: st.city, origin: st.origin, base: (BASES as readonly string[]).includes(st.base) ? st.base : 'home', seed: randomInt(2 ** 31) });
     // one active company at a time: end the old one first, and bring it back if the new one cannot be saved
     const { data: old, error: endErr } = await db.from('india_games').update({ status: 'ended', ended_at: new Date().toISOString(), ending: 'abandoned' }).eq('user_id', user.id).eq('status', 'active').select('id');
     if (endErr) return NextResponse.json({ error: 'Could not save. Try again.' }, { status: 503 });

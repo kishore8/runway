@@ -104,7 +104,7 @@ export function act(s: GameState, a: Action, ev: GameEvent[]): string | null {
       return null;
     }
     case 'construct': {
-      const def = BUILDINGS[a.type]; if (!def || a.type === 'home') return 'You cannot build that.';
+      const def = BUILDINGS[a.type]; if (!def || a.type === 'home' || a.type === 'cafe') return 'You cannot build that.';
       if (def.sectors && !def.sectors.includes(s.company.sector)) return `${def.name} is not part of a ${sec.name.toLowerCase()} business.`;
       if (a.type !== 'cowork' && !isDone(s, 'inc')) return 'Register the company first: landlords and contractors sign with a company.';
       const cur = def.many ? undefined : s.campus.find((b) => b.type === a.type);

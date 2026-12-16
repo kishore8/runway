@@ -15,7 +15,10 @@ import { endWeek } from './systems/week.ts';
 import * as eco from './systems/economy.ts';
 import { moneyView } from './systems/money.ts';
 
-export type Setup = { name: string; company: string; sector: SectorId; city: string; origin: OriginId; seed: number; now?: number };
+/** Where the founder works from on day one: it is the first building in the town. */
+export const BASES = ['home', 'cafe', 'cowork', 'house'] as const;
+export type Base = (typeof BASES)[number];
+export type Setup = { name: string; company: string; sector: SectorId; city: string; origin: OriginId; seed: number; now?: number; base?: Base };
 export type Result = { state: GameState; events: GameEvent[]; error?: string };
 
 export function newGame(o: Setup): GameState {
@@ -34,6 +37,11 @@ export function newGame(o: Setup): GameState {
     month: emptyMonth(''), books: [], unpaid: 0, ids: 1, log: [], raised: [], grants: {},
   };
   s.month.label = monthLabel(dateOf(s, 0));
+  // the first building: where you work from. Its deposit is paid now; its rent each month like any building.
+  const base: Base = o.base && (BASES as readonly string[]).includes(o.base) ? o.base : 'home';
+  s.campus = [{ id: 'b0', type: base, level: 1, readyWeek: 0 }];
+  const first = BUILDINGS[base].levels[0].cost;
+  if (first) { s.cash -= first; s.month.items.push({ label: `${BUILDINGS[base].name}: deposit`, amount: -first }); }
   s.inbox.push({
     id: 'm0', key: 'welcome', from: 'You', title: 'Day one', week: 0, expiresWeek: 3,
     text: `${ORIGINS[origin].story} You have ${money(s.cash)} and an idea: ${SECTORS[sector].pitch.toLowerCase()}. First, decide how you register the company.`,
@@ -90,7 +98,7 @@ export function view(s: GameState) {
     team: s.team.map((p) => ({ ...p, roleName: ROLES[p.role].name, joined: p.joinsWeek <= s.week, joinsIn: Math.max(0, p.joinsWeek - s.week) })),
     roles: ROLE_IDS.map((r) => ROLES[r]),
     campus: s.campus.map((b) => ({ ...b, name: BUILDINGS[b.type].name, building: b.readyWeek > s.week, readyIn: Math.max(0, b.readyWeek - s.week), built: eco.builtLevel(s, b) })),
-    buildable: Object.values(BUILDINGS).filter((b) => b.id !== 'home' && (!b.sectors || b.sectors.includes(s.company.sector))).map((b) => {
+    buildable: Object.values(BUILDINGS).filter((b) => b.id !== 'home' && b.id !== 'cafe' && (!b.sectors || b.sectors.includes(s.company.sector))).map((b) => {
       const cur = b.many ? undefined : s.campus.find((x) => x.type === b.id);
       const next = cur ? cur.level + 1 : 1;
       return { id: b.id, name: b.name, what: b.what, next, max: next > b.levels.length, busy: !!cur && cur.readyWeek > s.week, level: b.levels[Math.min(next, b.levels.length) - 1] };
