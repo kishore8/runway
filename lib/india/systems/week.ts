@@ -14,6 +14,7 @@ import {
 } from './economy.ts';
 import { applyEffect } from './actions.ts';
 import { weekMoney } from './money.ts';
+import { bank } from './clock.ts';
 import { remember, weekMemory } from './memory.ts';
 import { signals, relevance } from './brain.ts';
 
@@ -50,7 +51,7 @@ export function endWeek(s: GameState, ev: GameEvent[]) {
     s.customers = Math.max(0, Math.min(cap, s.customers + gained - left));
     const revenue = s.customers * arpuWeek(s);
     const cogs = revenue * (1 - margin(s));
-    s.cash += revenue - cogs;
+    bank(s, ev, revenue - cogs); // waits in the buildings until collected
     s.month.revenue += revenue;
     s.month.cogs += cogs;
     if (s.marketing) spend(s, s.marketing, 'marketing');

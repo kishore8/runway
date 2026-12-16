@@ -65,6 +65,20 @@ export default function IndiaGame() {
       return j;
     } catch { setErr('No connection. Your last move may not be saved.'); return null; }
   }
+  // a clock for the timers; when one runs out, settle it (on the server too, when signed in)
+  const [, setClock] = useState(0);
+  const ticking = useRef(0);
+  useEffect(() => {
+    const id = setInterval(() => {
+      setClock(Date.now());
+      const st = stateRef.current;
+      if (st?.tasks?.some((x) => x.until <= Date.now()) && Date.now() - ticking.current > 3000) { ticking.current = Date.now(); goRef.current?.({ t: 'tick' }); }
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
+  const stateRef = useRef<GameState | null>(null);
+  stateRef.current = s;
+  const goRef = useRef<((a: Play) => boolean) | null>(null);
   useEffect(() => { if (!err) return; const t = setTimeout(() => setErr(null), 3500); return () => clearTimeout(t); }, [err]);
 
   const v = useMemo(() => (s ? view(s) : null), [s]);
@@ -79,6 +93,7 @@ export default function IndiaGame() {
     else save(r.state);
     return true;
   }
+  goRef.current = go;
   async function endWeek() {
     if (!s || busy) return;
     setBusy(true);
@@ -108,6 +123,9 @@ export default function IndiaGame() {
   const msg = open ? v.inbox.find((m) => m.id === open) : null;
 
   const close = () => setScreen('home');
+  const nowMs = Date.now();
+  const fmt = (ms: number) => { const sec = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60; return h ? `${h}h ${m}m` : `${m}:${String(x).padStart(2, '0')}`; };
+  const free = v.tasks.length < v.builders;
   const level = Math.max(1, Math.min(99, 1 + (s.raised?.length ?? 0) * 2 + Math.floor(Math.log2(1 + v.customers)) + Math.floor(v.headcount / 3)));
   return (
     <div className="ri ri-game">
@@ -127,6 +145,16 @@ export default function IndiaGame() {
         </div>
       </header>
 
+      {!v.ended && <div className="ri-builders" aria-label={`Builders: ${v.tasks.length} of ${v.builders} busy`}>
+        {Array.from({ length: v.builders }, (_, i) => {
+          const tk = v.tasks[i];
+          if (!tk) return <span key={i} className="ri-slot free" title="Free builder">Free</span>;
+          const p = Math.min(1, (nowMs - tk.start) / Math.max(1, tk.until - tk.start));
+          return <span key={i} className="ri-slot"><i style={{ width: `${p * 100}%` }} /><b>{tk.label}</b><em>{fmt(tk.until - nowMs)}</em></span>;
+        })}
+      </div>}
+      {!v.ended && v.vault > 0 && <button className={`ri-collect${v.vault >= v.vaultCap * 0.9 ? ' full' : ''}`} onClick={() => go({ t: 'collect' })}>
+        <span className="coin" aria-hidden="true" />Collect {rs(v.vault)}{v.vault >= v.vaultCap * 0.9 ? ' · full!' : ''}</button>}
       {!v.ended && (waiting[0] ? (
         <button className="ri-bubble" onClick={() => { setOpen(waiting[0].id); setScreen('msg'); }}>
           <span className="ri-face" aria-hidden="true">{initials(waiting[0].from)}</span>
@@ -138,8 +166,8 @@ export default function IndiaGame() {
       ))}
 
       {!v.ended && <nav className="ri-hud-bottom" aria-label="Actions and screens">
-        <RoundBtn icon="sell" label={v.launched ? `Sell ${v.hoursFor.sell}h` : 'Sell'} disabled={v.hours < v.hoursFor.sell || !v.launched} tone="green" onClick={() => go({ t: 'sell' })} />
-        <RoundBtn icon="build" label={`Build ${v.hoursFor.build}h`} disabled={v.hours < v.hoursFor.build} tone="blue" onClick={() => go({ t: 'build' })} />
+        <RoundBtn icon="sell" label={v.launched ? 'Sell 5m' : 'Sell'} disabled={!free || !v.launched} tone="green" onClick={() => go({ t: 'sell' })} />
+        <RoundBtn icon="build" label="Build 15m" disabled={!free} tone="blue" onClick={() => go({ t: 'build' })} />
         <RoundBtn icon="inbox" label="Inbox" count={waiting.length} onClick={() => setScreen('inbox')} />
         <RoundBtn icon="money" label="Money" onClick={() => setScreen('money')} />
         <RoundBtn icon="books" label="Books" onClick={() => setScreen('books')} />
@@ -367,7 +395,7 @@ function Books({ s, v, go, onBack }: { s: GameState; v: View; go: (a: Play) => b
             <span className={`ri-chip ${f.status === 'done' ? 'g' : f.status === 'due' ? 'c' : f.status === 'filed' ? 't' : 'mut'}`}>{f.status === 'filed' ? `${f.readyIn} wk` : f.status === 'optional' ? 'optional' : f.status}</span></div>
           {f.why && <span className="mut small">{f.why}</span>}
           {(f.status === 'due' || f.status === 'optional') && <div className="ri-row3" style={{ gridTemplateColumns: '1fr 1fr' }}>
-            <button className="ri-btn mid" onClick={() => go({ t: 'file', id: f.id, via: 'self' })}>Myself · {f.hours}h</button>
+            <button className="ri-btn mid" onClick={() => go({ t: 'file', id: f.id, via: 'self' })}>Myself · 10 min</button>
             <button className="ri-btn mid" onClick={() => go({ t: 'file', id: f.id, via: 'ca' })}>CA · {rs(f.fee + f.caFee)}</button></div>}
         </div>
       ))}
@@ -395,6 +423,7 @@ function Brain({ s, onBack, inline }: { s: GameState; onBack: () => void; inline
 }
 
 function Company({ s, v, go, onBack, onQuit }: { s: GameState; v: View; go: (a: Play) => boolean; onBack: () => void; onQuit: () => void }) {
+  const free = v.tasks.length < v.builders;
   return (
     <Sheet title="Company" sub={`${SECTORS[s.company.sector].name} · ${s.company.city}`} onBack={onBack}>
       <h2 className="ri-sec">Your chain</h2>
@@ -403,16 +432,16 @@ function Company({ s, v, go, onBack, onQuit }: { s: GameState; v: View; go: (a: 
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span style={{ fontWeight: 700 }}>{c.name}</span>
             <span className={`ri-chip ${c.live ? 'g' : c.chosen ? 't' : 'c'}`}>{c.live ? 'live' : c.chosen ? `${c.readyIn} wk` : 'needed'}</span></div>
           <span className="mut small">{c.what}</span>
-          {!c.chosen && c.options.map((o) => <button key={o.id} className="ri-btn" disabled={v.hours < v.hoursFor.sign} onClick={() => go({ t: 'sign', stage: c.id, option: o.id })}><span>{o.name}</span><span className="sub">{o.note} · {o.cut ? `${Math.round(o.cut * 100)}% of revenue` : 'in-house'}{o.fixed ? ` · ${rs(o.fixed)}/month` : ''} · {o.setupWeeks} wk · {v.hoursFor.sign}h</span></button>)}
-          {c.canNegotiate && <button className="ri-btn mid" onClick={() => go({ t: 'negotiate', stage: c.id })}>Negotiate · {v.hoursFor.negotiate}h</button>}
+          {!c.chosen && c.options.map((o) => <button key={o.id} className="ri-btn" disabled={!free} onClick={() => go({ t: 'sign', stage: c.id, option: o.id })}><span>{o.name}</span><span className="sub">{o.note} · {o.cut ? `${Math.round(o.cut * 100)}% of revenue` : 'in-house'}{o.fixed ? ` · ${rs(o.fixed)}/month` : ''} · {o.setupWeeks} wk · 10 min</span></button>)}
+          {c.canNegotiate && <button className="ri-btn mid" onClick={() => go({ t: 'negotiate', stage: c.id })}>Negotiate · 10 min</button>}
         </div>
       ))}
       <h2 className="ri-sec">Team · {v.headcount} of {v.desks} desks</h2>
       {v.team.map((p) => <div key={p.id} className="ri-row"><span>{p.name} <span className="mut small">{p.roleName}{p.joined ? '' : ` · joins in ${p.joinsIn} wk`}</span></span><b className="num">{rs(p.salary)}/mo</b></div>)}
-      {v.roles.map((r) => <button key={r.id} className="ri-btn" disabled={v.hours < v.hoursFor.hire} onClick={() => go({ t: 'hire', role: r.id })}><span>Hire a {r.name.toLowerCase()} · {rs(r.salary)}/month</span><span className="sub">{r.does} · {r.noticeWeeks} wk notice · {v.hoursFor.hire}h</span></button>)}
+      {v.roles.map((r) => <button key={r.id} className="ri-btn" disabled={!free} onClick={() => go({ t: 'hire', role: r.id })}><span>Hire a {r.name.toLowerCase()} · {rs(r.salary)}/month</span><span className="sub">{r.does} · {r.noticeWeeks} wk notice · 20 min interviews</span></button>)}
       <h2 className="ri-sec">Build</h2>
-      {v.buildable.map((b) => <button key={b.id} className="ri-btn" disabled={b.max || b.busy || v.hours < v.hoursFor.construct} onClick={() => go({ t: 'construct', type: b.id })}>
-        <span>{b.name}{b.next > 1 ? ` level ${b.next}` : ''}</span><span className="sub">{b.max ? 'At the top level' : b.busy ? 'Already building' : `${b.what} · ${rs(b.level.cost)} · ${b.level.weeks} wk · ${rs(b.level.monthly)}/month`}</span></button>)}
+      {v.buildable.map((b) => <button key={b.id} className="ri-btn" disabled={b.max || b.busy || !free} onClick={() => go({ t: 'construct', type: b.id })}>
+        <span>{b.name}{b.next > 1 ? ` level ${b.next}` : ''}</span><span className="sub">{b.max ? 'At the top level' : b.busy ? 'Already building' : `${b.what} · ${rs(b.level.cost)} · ${Math.max(10, b.level.weeks * 30) >= 60 ? `${Math.max(10, b.level.weeks * 30) / 60} h` : `${Math.max(10, b.level.weeks * 30)} min`} · ${rs(b.level.monthly)}/month`}</span></button>)}
       <h2 className="ri-sec">Price and marketing</h2>
       <div className="ri-row"><span>Price · {rs(v.listPrice * v.price)} a month</span><span style={{ display: 'flex', gap: 6 }}>
         <button className="ri-back" aria-label="Lower price" onClick={() => go({ t: 'price', value: Math.round((v.price - 0.05) * 100) / 100 })}>−</button>
@@ -427,6 +456,7 @@ function Company({ s, v, go, onBack, onQuit }: { s: GameState; v: View; go: (a: 
 }
 
 function Money({ v, go, onBack }: { v: View; go: (a: Play) => boolean; onBack: () => void }) {
+  const free = v.tasks.length < v.builders;
   const m = v.money;
   const ready = Math.min(1, m.next.readiness);
   return (
@@ -445,9 +475,9 @@ function Money({ v, go, onBack }: { v: View; go: (a: Play) => boolean; onBack: (
         <button className="ri-btn mid" disabled={v.hours < m.hours.raise} onClick={() => go({ t: 'raise' })}>Open the round · {m.hours.raise}h</button>
       </div>}
       {m.round && m.investors.map((i) => (
-        <button key={i.id} className="ri-btn" disabled={i.pitched || v.hours < m.hours.pitch} onClick={() => go({ t: 'pitch', investor: i.id })}>
+        <button key={i.id} className="ri-btn" disabled={i.pitched || !free} onClick={() => go({ t: 'pitch', investor: i.id })}>
           <span>{i.name} <span className="mut small">· {i.firm}</span></span>
-          <span className="sub">{i.waiting ? 'Pitched: waiting for their answer' : i.pitched ? 'Pitched this round' : `${i.note}${i.focus ? '' : ' Not your sector.'} · ${m.hours.pitch}h`}</span>
+          <span className="sub">{i.waiting ? 'Pitched: waiting for their answer' : i.pitched ? 'Pitched this round' : `${i.note}${i.focus ? '' : ' Not your sector.'} · 20 min`}</span>
         </button>))}
       {m.grants.length > 0 && <h2 className="ri-sec">Government grants</h2>}
       {m.grants.map((g) => (

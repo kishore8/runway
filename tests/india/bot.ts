@@ -5,6 +5,8 @@
  *   reckless: hires and markets far ahead of revenue
  */
 import { newGame, play, view, type Play } from '../../lib/india/api.ts';
+import { setInstant } from '../../lib/india/api.ts';
+setInstant(true); // bots play without real-time waits
 import type { GameState } from '../../lib/india/state.ts';
 import type { SectorId } from '../../lib/india/data/sectors.ts';
 import type { OriginId } from '../../lib/india/data/origins.ts';

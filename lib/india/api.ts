@@ -14,6 +14,7 @@ import { act, type Action, HOURS } from './systems/actions.ts';
 import { endWeek } from './systems/week.ts';
 import * as eco from './systems/economy.ts';
 import { moneyView } from './systems/money.ts';
+import { settle, startTask, collect, builders, vaultCap } from './systems/clock.ts';
 
 /** Where the founder works from on day one: it is the first building in the town. */
 export const BASES = ['home', 'cafe', 'cowork', 'house'] as const;
@@ -55,15 +56,21 @@ export function newGame(o: Setup): GameState {
 
 const money = (v: number) => (v >= 1e7 ? `₹${(v / 1e7).toFixed(2)} crore` : v >= 1e5 ? `₹${(v / 1e5).toFixed(1)} lakh` : `₹${Math.round(v).toLocaleString('en-IN')}`);
 
-export type Play = Action | { t: 'endWeek' };
+export type Play = Action | { t: 'endWeek' } | { t: 'tick' } | { t: 'collect' };
+let INSTANT = false;
+/** For tests and bots: timed work finishes at once and takings are collected automatically. */
+export function setInstant(on: boolean) { INSTANT = on; }
 
-export function play(state: GameState, a: Play): Result {
+export function play(state: GameState, a: Play, now: number = Date.now()): Result {
   const s: GameState = structuredClone(state);
   s.raised ??= []; s.grants ??= {}; // saves from before funding existed
   const events: GameEvent[] = [];
   if (s.ended) return { state, events, error: 'This company has ended. Start a new one.' };
   if (!a || typeof a !== 'object') return { state, events, error: 'Unknown action.' };
-  if (a.t === 'endWeek') { endWeek(s, events); return { state: s, events }; }
+  settle(s, events, now);
+  if (a.t === 'tick') return { state: s, events };
+  if (a.t === 'collect') { const e = collect(s, events); return e ? { state, events, error: e } : { state: s, events }; }
+  if (a.t === 'endWeek') { endWeek(s, events); if (INSTANT) collect(s, []); return { state: s, events }; }
   // the day-one message files the incorporation
   if (a.t === 'reply' && a.id === 'm0') {
     const err = act(s, { t: 'file', id: 'inc', via: a.choice === 0 ? 'ca' : 'self' }, events);
@@ -71,7 +78,7 @@ export function play(state: GameState, a: Play): Result {
     const m = s.inbox.find((x) => x.id === 'm0'); if (m) m.answered = { choice: a.choice, result: m.choices[a.choice]?.result || '', late: false };
     return { state: s, events };
   }
-  const err = act(s, a as Action, events);
+  const err = INSTANT ? act(s, a as Action, events) : startTask(s, a as Action, events, now);
   if (err) return { state, events, error: err };
   return { state: s, events };
 }
@@ -85,6 +92,8 @@ export function view(s: GameState) {
   return {
     date: dateLabel(date), month: s.month.label, week: s.week,
     hours: s.hours, weekHours: eco.weekHours(s), energy: Math.round(s.founder.energy),
+    tasks: (s.tasks ?? []).map((t) => ({ id: t.id, kind: t.kind, label: t.label, start: t.start, until: t.until })),
+    builders: builders(s), vault: Math.round(s.vault ?? 0), vaultCap: Math.round(vaultCap(s)),
     cash: Math.round(s.cash), own: s.own,
     customers: Math.round(s.customers), unit: sec.unit,
     product: Math.floor(s.product), brand: Math.floor(s.brand),

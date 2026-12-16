@@ -121,6 +121,10 @@ export type GameState = {
   start: { year: number; month: number; day: number }; // real date of week 0 (month 0..11)
   week: number;
   hours: number; // founder hours left this week
+  /** Real-time work in progress, one per busy builder. */
+  tasks?: { id: string; kind: string; label: string; start: number; until: number; a: any; reserve: number }[];
+  /** Takings waiting to be collected, and a running estimate of a week's takings (for the storage cap). */
+  vault?: number; vaultWeek?: number;
   cash: number;
   own: number; // founder's share, percent
   customers: number;
