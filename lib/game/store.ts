@@ -21,24 +21,34 @@ export type GameRow = { id: string; user_id: string; state: GameState; version: 
 /* True when the database hasn't got migration 019 yet (no slot column): the code then behaves as before. */
 const noSlots = (e: any) => !!e && /slot|season|team_code|game_members/i.test(String(e.message || ''));
 
+/* Team companies come with migration 019 too: without the table there is simply no team company. */
+const noTeams = (e: any) => noSlots(e) || /does not exist|schema cache/i.test(String(e?.message || ''));
+const loadFailed = (e: any) => new Error('could not load the company: ' + String(e?.message || e).slice(0, 200));
+
 const db = () => adminClient();
 
+/** The player's running company, or null when there is none. A failed read throws: answering "no company" would send the
+ *  browser to the new-company screen, and starting one there retires the company that could not be read. */
 export async function loadActive(userId: string, slot: Slot = 'main'): Promise<GameRow | null> {
   let row: GameRow | null = null;
   if (slot === 'team') {
     // a team company belongs to whoever started it; the others are members
     const { data: ms, error } = await db().from('game_members').select('game_id,role').eq('user_id', userId);
-    if (error || !ms?.length) return null;
-    const { data } = await db().from('games').select('id,user_id,state,version,status,slot,season,team_code').in('id', ms.map((m: any) => m.game_id)).eq('status', 'active').eq('slot', 'team').limit(1).maybeSingle();
+    if (error) { if (noTeams(error)) return null; throw loadFailed(error); }
+    if (!ms?.length) return null;
+    const { data, error: e2 } = await db().from('games').select('id,user_id,state,version,status,slot,season,team_code').in('id', ms.map((m: any) => m.game_id)).eq('status', 'active').eq('slot', 'team').limit(1).maybeSingle();
+    if (e2) throw loadFailed(e2);
     row = (data as GameRow) || null;
     if (row) row.role = (ms.find((m: any) => m.game_id === row!.id) as any)?.role;
   } else {
     const r = await db().from('games').select('id,user_id,state,version,status,slot,season,team_code').eq('user_id', userId).eq('status', 'active').eq('slot', slot).maybeSingle();
     if (r.error && noSlots(r.error)) {
       if (slot !== 'main') return null;
-      const { data } = await db().from('games').select('id,user_id,state,version,status').eq('user_id', userId).eq('status', 'active').maybeSingle();
+      const { data, error } = await db().from('games').select('id,user_id,state,version,status').eq('user_id', userId).eq('status', 'active').maybeSingle();
+      if (error) throw loadFailed(error);
       row = (data as GameRow) || null;
-    } else row = (r.data as GameRow) || null;
+    } else if (r.error) throw loadFailed(r.error);
+    else row = (r.data as GameRow) || null;
     // a season company ends with its season: the table is final, and the next season starts fresh
     if (row && slot === 'season' && row.season && row.season !== seasonStartOf()) {
       await db().from('games').update({ status: 'ended', ending: 'season', ended_at: new Date().toISOString() }).eq('id', row.id);
@@ -54,15 +64,20 @@ export async function createGame(userId: string, state: GameState, slot: Slot = 
   await db().from('profiles').upsert({ id: userId, display_name: String(state.name).slice(0, 24) || 'Founder' }, { onConflict: 'id' });
   // One active company per slot: retire the previous one in this slot first.
   const end = { status: 'ended', ending: 'abandoned', ended_at: new Date().toISOString() };
-  const r0 = await db().from('games').update(end).eq('user_id', userId).eq('status', 'active').eq('slot', slot);
+  const r0 = await db().from('games').update(end).eq('user_id', userId).eq('status', 'active').eq('slot', slot).select('id');
+  let old = r0.data as { id: string }[] | null;
   if (r0.error && noSlots(r0.error)) {
     if (slot !== 'main') throw new Error('Season and team companies need the latest database update.');
-    await db().from('games').update(end).eq('user_id', userId).eq('status', 'active');
-  }
+    old = (await db().from('games').update(end).eq('user_id', userId).eq('status', 'active').select('id')).data;
+  } else if (r0.error) throw r0.error;
   const base = { user_id: userId, state, company: state.co, sector: state.sector, city: state.city };
   const ins = slot === 'main' && !r0.error ? { ...base, slot } : slot === 'main' ? base : { ...base, slot, ...extra };
   const { data, error } = await db().from('games').insert(ins).select('id,user_id,state,version,status').single();
-  if (error) throw error;
+  if (error) {
+    // the new company was not saved: the one it was meant to replace carries on
+    if (old?.length) await db().from('games').update({ status: 'active', ending: null, ended_at: null }).in('id', old.map((g) => g.id));
+    throw error;
+  }
   const row = data as GameRow;
   row.slot = slot;
   return row;

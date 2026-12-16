@@ -2265,8 +2265,10 @@ if(typeof window!=='undefined'&&!window.__runwayErr){window.__runwayErr=1;const 
  window.addEventListener('error',e=>rep(e.message,e.error&&e.error.stack));window.addEventListener('unhandledrejection',e=>{const r=e.reason;rep(r&&r.message||r,r&&r.stack)})}
 /* Send anything still queued when the tab is hidden or closed. */
 function flushNow(){if(!Q.length)return;const batch=Q.splice(0,25);clearTimeout(qT);try{fetch('/api/game/action',{method:'POST',headers:{'content-type':'application/json','x-runway-slot':SLOT},body:JSON.stringify(batch.length===1?batch[0]:{batch}),keepalive:true})}catch(e){}}
+/* which company slot the server has answered for: until it has, the set-up screen must not start a company over one it could not read */
+let LOADED='';
 async function sync(){if(inflight)return;if(Q.length||flushing)await flush();if(inflight)return;inflight=true;
- try{const j=await api('/api/game');if(j){aiAvailable=!!j.aiAvailable;if(j.team)TEAMINFO=j.team;if(j.state){setState(j.state);play(j.events)}else if(!S||S.phase!=='intro')setState(introS())}}finally{inflight=false;render()}}
+ try{const sl=SLOT,j=await api('/api/game');if(j){LOADED=sl;aiAvailable=!!j.aiAvailable;if(j.team)TEAMINFO=j.team;if(j.state){setState(j.state);play(j.events)}else if(!S||S.phase!=='intro')setState(introS())}}finally{inflight=false;render()}}
 async function loadMe(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return;ME=await r.json();if(TOURI>=0&&ME&&ME.founder&&ME.founder.runs>0)tourEnd();if(!DLM||DLM.day!==Math.floor((Date.now()+19800000)/864e5))loadDilemma();if(ME.season&&ME.season.reward&&!rewardShown){rewardShown=true;const w=ME.season.reward;toast(`Last week you finished #${w.rank} in ${w.city}!`);snd('win')}render()}catch(e){}}
 async function watchAd(kind: any){if(inflight)return;const t=await api('/api/ads/ticket',{kind});if(!t||!t.ticket)return;const t0=Date.now();
  const ok=await rewarded(kind);if(!ok){toast('No reward: the ad was skipped or unavailable');return}
@@ -2396,6 +2398,7 @@ const A: any={
  reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
 async function startGame(demo: any){if(inflight)return;if(!demo){/* a founder needs a name and a story, a company needs a name: say which is missing instead of starting as a laid-off "Arjun" */if(!inCheck(2)||!inCheck(4))return}const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow()||undefined,name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
+ if(LOADED!==SLOT){await sync();if(LOADED!==SLOT)return;if(S.phase!=='intro'){toast('You already have a company running. Here it is.');return}}
  inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){RETRY=false;setState(j.state);play(j.events);snd('ok');if(j.team){TEAMINFO=j.team;LM={k:'teamco'};loadTeam();renderModal()}}}finally{inflight=false;render()}}
 
 /* ---------- mount ---------- */
@@ -2412,7 +2415,7 @@ export function mountGame(root: any,opts: any={}){CFG=opts||{};MOUNTED=true;if(t
  testHook();render();sync();loadHof();loadMe();setTimeout(pendingJoin,800);setTimeout(()=>loadOffers(true),2500);loadNews();
  let unsub=null;if(CFG.subscribeNews)try{unsub=CFG.subscribeNews((n: any)=>{NEWS=[n,...NEWS].slice(0,20);setHTML($('#ticker'),tickerHTML())})}catch(e){}
  /* a hidden tab skips the tick: predict, render and auto-collect wait, and visibilitychange syncs on return */
- let n=0;const iv=setInterval(()=>{if(!S||inflight||document.hidden||!E.countryReady(S.country))return;n++;
+ let n=0;const iv=setInterval(()=>{if(!S||inflight||document.hidden||!E.countryReady(S.country))return;n++;if(LOADED!==SLOT&&S.phase==='intro'&&n%10===0)sync();
   if(S.phase==='hq'){setState(E.advance(S,now(),'predict').state);render()
    /* coins collect themselves: once enough is waiting, bank it (at most every 12 seconds, never over a decision) */
    stageToasts();

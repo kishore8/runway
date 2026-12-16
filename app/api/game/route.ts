@@ -15,6 +15,7 @@ import { claimDemo } from '@/lib/game/demo-day';
 import { postFeed } from '@/lib/game/feed';
 import { demoWin } from '@/lib/engine/core';
 import { alumniFor } from '@/lib/engine/crew';
+import { track } from '@/lib/ops/track';
 
 /* Real-time pacing for new games. Defaults to slow (4) only when rewarded ads can speed timers up;
    without ads, games stay instant so nobody waits with no way to skip. GAME_PACE overrides. */
@@ -28,7 +29,9 @@ export async function GET(req: Request) {
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
   if (await limited('game:' + user.id, 30, 60000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const slot = slotOf(req);
-  const row = await loadActive(user.id, slot);
+  // a failed read is not "no company": say so and let the browser try again, instead of offering a new game
+  const row = await loadActive(user.id, slot).catch((e) => { track('server_error', 'game/get', e?.message || String(e), user.id); return undefined; });
+  if (row === undefined) return NextResponse.json({ error: 'Your company could not be loaded. Trying again shortly.' }, { status: 503 });
   if (!row) return NextResponse.json({ state: null, slot, aiAvailable: aiEnabled() });
   if (slot === 'team') (row.state as any).crew = await teamCrew(row.id, user.id);
   let { state, events } = await refresh(user.id, row, Date.now());
