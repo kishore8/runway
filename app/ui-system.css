@@ -563,3 +563,11 @@ body.stage .shell.ph-intro #below{background:rgba(12,16,22,.97)!important}
 /* sheets rise without the overshoot bounce, which on a tall sheet reads as a jolt */
 .modal.on .sheet{animation:popin .26s cubic-bezier(.2,.8,.25,1)}
 @media (prefers-reduced-motion:reduce){.modal.on .sheet{animation:none}}
+
+/* Calm alarms: a filing that is due is something to do (sign yellow), not an emergency. Red, and any pulsing,
+   are kept for real trouble (money running out, a broken promise), so they still mean something. */
+.citem.due,#sheet .citem.due{background:rgba(255,198,41,.06)!important;border-color:rgba(255,198,41,.35)!important;border-left:3px solid var(--acc)!important;animation:none!important}
+.citem.due span,#sheet .citem.due span{background:rgba(255,198,41,.14)!important;color:var(--acc2)!important}
+
+/* Let the city breathe: with the company panel closed, the month's card stays a readable column and the city shows beside it. */
+@media (min-width:761px){.shell.side-off #below{max-width:540px!important}}
