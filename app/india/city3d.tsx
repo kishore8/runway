@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 export type CityItem = { id: string; gx: number; gy: number; h: number; col: [string, string, string]; lit: number; windows: number; building: boolean };
 export type CityTag = { gx: number; gy: number; h: number; text: string; col: string };
-export type CityModel = { items: CityItem[]; trees: [number, number][]; vans: number; rain: boolean; tags: CityTag[] };
+export type CityModel = { items: CityItem[]; trees: [number, number][]; vans: number; rain: boolean; tags: CityTag[]; land: number };
 
 const U = 2; // world units per grid square
 const SCALE = 1 / 24; // svg pixels of height to world units
@@ -47,7 +47,7 @@ export default function City3D({ model, label, fallback, onPick }: { model: City
 
       const scene = new THREE.Scene();
       const cam = new THREE.PerspectiveCamera(32, 1, 0.5, 400);
-      const centre = new THREE.Vector3(3.5 * U, 0, 3.5 * U);
+      const centre = new THREE.Vector3(8, 0, 8), home = centre.clone();
       const orbit = { yaw: Math.PI / 4, pitch: 0.82, dist: 34 };
       let moved = false;
 
@@ -76,61 +76,81 @@ export default function City3D({ model, label, fallback, onPick }: { model: City
       sun.shadow.bias = -0.0008;
       scene.add(sun, sun.target);
 
-      // the world around your block: a big lawn, a road, a fence, neighbours, trees
-      const R = seq(42), env = new THREE.Group(); scene.add(env);
-      const lawn = new THREE.Mesh(new THREE.CylinderGeometry(30, 30, 0.6, 48), toon('#7ccb4e')); lawn.position.set(centre.x, -0.32, centre.z); lawn.receiveShadow = true; env.add(lawn);
-      const block = new THREE.Mesh(new THREE.BoxGeometry(8 * U, 0.3, 8 * U), toon('#9bd96a')); block.position.set(centre.x, -0.12, centre.z); block.receiveShadow = true; env.add(block);
-      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) { const tile = new THREE.Mesh(new THREE.BoxGeometry(U, 0.02, U), toon('#8ed05e')); tile.position.set(i * U + U / 2, 0.04, j * U + U / 2); tile.receiveShadow = true; env.add(tile); }
-      const road = new THREE.Mesh(new THREE.BoxGeometry(60, 0.1, 2.2), toon('#6b7280')); road.position.set(centre.x, 0.02, 8 * U + 1.4); road.receiveShadow = true; env.add(road);
-      for (let x = -22; x < 36; x += 2) { const d = new THREE.Mesh(new THREE.BoxGeometry(1, 0.04, 0.16), glow('#ffffff')); d.position.set(x, 0.09, 8 * U + 1.4); env.add(d); }
-      const path = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 8 * U), toon('#e2c08a')); path.position.set(3.5 * U, 0.06, centre.z); path.receiveShadow = true; env.add(path);
-      // fence posts around the block, with a gate on the road side
-      for (let i = 0; i <= 16; i++) for (const [x, z] of [[i, 0], [i, 16], [0, i], [16, i]] as [number, number][]) {
-        if (z === 16 && Math.abs(x - 7) < 1.5) continue;
-        env.add(chunky(geo.box, toon('#c98a4b'), [0.14, 0.5, 0.14], [x, 0.25, z], 0.03));
-      }
-      // neighbours' houses beyond the fence, in soft colours so yours stand out
-      const roofs = ['#f08c7a', '#7fb3e8', '#f2c14e', '#a58fe0', '#78c99a'];
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2 + R() * 0.2, r = 19 + R() * 6;
-        const x = centre.x + Math.cos(a) * r, z = centre.z + Math.sin(a) * r;
-        if (z > 16 && z < 20) continue; // keep the road clear
-        const h = 1.2 + R() * 2.2, w = 1.6 + R() * 1.2;
-        env.add(chunky(geo.box, toon('#f7ead2'), [w, h, w], [x, h / 2, z]));
-        const roof = chunky(geo.cone, toon(roofs[i % roofs.length]), [w * 0.82, 1, w * 0.82], [x, h + 0.5, z]); roof.rotation.y = Math.PI / 4; env.add(roof);
-      }
-      for (let i = 0; i < 26; i++) {
-        const a = R() * Math.PI * 2, r = 17.5 + R() * 11, x = centre.x + Math.cos(a) * r, z = centre.z + Math.sin(a) * r;
-        if (z > 16 && z < 20) continue;
-        const s = 0.6 + R() * 0.5;
-        env.add(chunky(geo.cyl, toon('#8b5a2b'), [0.14, 0.7, 0.14], [x, 0.35, z], 0.03));
-        env.add(chunky(geo.ball, toon(R() > 0.3 ? '#3fae3a' : '#2e8b57'), [s, s, s], [x, 0.7 + s * 0.8, z]));
-      }
-      // clouds
+      // the world around your land: lawn, road, fence, neighbours and trees. Rebuilt when you buy more land.
+      const env = new THREE.Group(); scene.add(env);
       const clouds: THREE.Group[] = [];
-      for (let i = 0; i < 5; i++) {
-        const c = new THREE.Group();
-        for (let k = 0; k < 3; k++) { const p = new THREE.Mesh(geo.ball, glow('#ffffff')); const s = 1.2 + R(); p.scale.set(s * 1.4, s * 0.8, s); p.position.set(k * 1.6 - 1.6, R() * 0.4, R() - 0.5); c.add(p); }
-        c.position.set(centre.x - 20 + i * 9, 15 + R() * 4, centre.z - 14 + R() * 10); scene.add(c); clouds.push(c);
-      }
-      // people walking and rickshaws on the road: life whether or not you have launched
       const walkers: { g: THREE.Group; t: number; speed: number; route: THREE.Vector3[] }[] = [];
-      const shirts = ['#e5483b', '#1e88e5', '#ffb000', '#8a5cd6', '#2e9d3a', '#ff7aa8'];
-      for (let i = 0; i < 7; i++) {
-        const g = new THREE.Group();
-        const body = new THREE.Mesh(geo.cyl, toon(shirts[i % shirts.length])); body.scale.set(0.16, 0.36, 0.16); body.position.y = 0.32; body.castShadow = true; g.add(body);
-        const head = new THREE.Mesh(geo.ball, toon('#c68a5a')); head.scale.setScalar(0.13); head.position.y = 0.62; g.add(head);
-        const route = i < 4
-          ? [new THREE.Vector3(3.5 * U + (i % 2 ? 0.25 : -0.25), 0, 0.5), new THREE.Vector3(3.5 * U + (i % 2 ? 0.25 : -0.25), 0, 15.5)]
-          : [new THREE.Vector3(-14, 0, 17.1), new THREE.Vector3(30, 0, 17.1)];
-        walkers.push({ g, t: R() * 2, speed: 0.03 + R() * 0.03, route }); scene.add(g);
-      }
       const ricks: THREE.Group[] = [];
-      for (let i = 0; i < 2; i++) {
-        const g = new THREE.Group();
-        g.add(chunky(geo.box, toon('#ffd400'), [0.9, 0.5, 0.6], [0, 0.42, 0], 0.04));
-        g.add(chunky(geo.box, toon('#2e9d3a'), [0.7, 0.18, 0.64], [-0.05, 0.78, 0], 0.04));
-        g.position.set(0, 0, 18.6 - i * 0.9); g.userData.offset = i * 0.5; g.userData.dir = i ? -1 : 1; scene.add(g); ricks.push(g);
+      let land = 0, roadZ = 0;
+      const shirts = ['#e5483b', '#1e88e5', '#ffb000', '#8a5cd6', '#2e9d3a', '#ff7aa8'];
+      const roofs = ['#f08c7a', '#7fb3e8', '#f2c14e', '#a58fe0', '#78c99a'];
+      function buildEnv(size: number) {
+        if (size === land) return;
+        land = size;
+        for (const c of [...env.children]) env.remove(c);
+        walkers.length = 0; ricks.length = 0;
+        const L = size * U, R = seq(42 + size);
+        centre.set(L / 2, 0, L / 2); home.copy(centre);
+        roadZ = L + 1.4;
+        sun.position.set(centre.x - 16, 26 + size, centre.z + 12); sun.target.position.copy(centre);
+        const sh = Math.max(22, L * 0.9); Object.assign(sun.shadow.camera, { left: -sh, right: sh, top: sh, bottom: -sh }); sun.shadow.camera.updateProjectionMatrix();
+        const rim = L * 0.72 + 12;
+        const lawn = new THREE.Mesh(new THREE.CylinderGeometry(rim + 8, rim + 8, 0.6, 64), toon('#7ccb4e')); lawn.position.set(centre.x, -0.32, centre.z); lawn.receiveShadow = true; env.add(lawn);
+        const block = new THREE.Mesh(new THREE.BoxGeometry(L, 0.3, L), toon('#9bd96a')); block.position.set(centre.x, -0.12, centre.z); block.receiveShadow = true; env.add(block);
+        const tileGeo = new THREE.BoxGeometry(U, 0.02, U), tileMat = toon('#8ed05e');
+        const tiles = new THREE.InstancedMesh(tileGeo, tileMat, size * size); let n = 0; const m4 = new THREE.Matrix4();
+        for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) if ((i + j) % 2) { m4.makeTranslation(i * U + U / 2, 0.04, j * U + U / 2); tiles.setMatrixAt(n++, m4); }
+        tiles.count = n; tiles.receiveShadow = true; env.add(tiles);
+        const road = new THREE.Mesh(new THREE.BoxGeometry(rim * 2 + 20, 0.1, 2.2), toon('#6b7280')); road.position.set(centre.x, 0.02, roadZ); road.receiveShadow = true; env.add(road);
+        for (let x = centre.x - rim - 8; x < centre.x + rim + 8; x += 2) { const d = new THREE.Mesh(new THREE.BoxGeometry(1, 0.04, 0.16), glow('#ffffff')); d.position.set(x, 0.09, roadZ); env.add(d); }
+        const path = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, L), toon('#e2c08a')); path.position.set(centre.x, 0.06, centre.z); path.receiveShadow = true; env.add(path);
+        // fence posts, with a gate on the road side
+        const postGeo = new THREE.BoxGeometry(0.14, 0.5, 0.14), posts = new THREE.InstancedMesh(postGeo, toon('#c98a4b'), (L + 1) * 4); let k = 0;
+        for (let i = 0; i <= L; i++) for (const [x, z] of [[i, 0], [i, L], [0, i], [L, i]] as [number, number][]) {
+          if (z === L && Math.abs(x - L / 2) < 1.5) continue;
+          m4.makeTranslation(x, 0.25, z); posts.setMatrixAt(k++, m4);
+        }
+        posts.count = k; posts.castShadow = true; env.add(posts);
+        // neighbours' houses beyond the fence, in soft colours so yours stand out
+        const houses = Math.round(14 + size);
+        for (let i = 0; i < houses; i++) {
+          const a = (i / houses) * Math.PI * 2 + R() * 0.2, r = rim + R() * 6;
+          const x = centre.x + Math.cos(a) * r, z = centre.z + Math.sin(a) * r;
+          if (Math.abs(z - roadZ) < 2.5) continue;
+          const h = 1.2 + R() * 2.2, w = 1.6 + R() * 1.2;
+          env.add(chunky(geo.box, toon('#f7ead2'), [w, h, w], [x, h / 2, z]));
+          const roof = chunky(geo.cone, toon(roofs[i % roofs.length]), [w * 0.82, 1, w * 0.82], [x, h + 0.5, z]); roof.rotation.y = Math.PI / 4; env.add(roof);
+        }
+        for (let i = 0; i < 20 + size; i++) {
+          const a = R() * Math.PI * 2, r = rim - 2 + R() * 10, x = centre.x + Math.cos(a) * r, z = centre.z + Math.sin(a) * r;
+          if (Math.abs(z - roadZ) < 2.5) continue;
+          const s = 0.6 + R() * 0.5;
+          env.add(chunky(geo.cyl, toon('#8b5a2b'), [0.14, 0.7, 0.14], [x, 0.35, z], 0.03));
+          env.add(chunky(geo.ball, toon(R() > 0.3 ? '#3fae3a' : '#2e8b57'), [s, s, s], [x, 0.7 + s * 0.8, z]));
+        }
+        // people walking and rickshaws on the road: life whether or not you have launched
+        for (let i = 0; i < 6 + Math.floor(size / 3); i++) {
+          const g = new THREE.Group();
+          const body = new THREE.Mesh(geo.cyl, toon(shirts[i % shirts.length])); body.scale.set(0.16, 0.36, 0.16); body.position.y = 0.32; body.castShadow = true; g.add(body);
+          const head = new THREE.Mesh(geo.ball, toon('#c68a5a')); head.scale.setScalar(0.13); head.position.y = 0.62; g.add(head);
+          const onPath = i % 2 === 0;
+          const route = onPath
+            ? [new THREE.Vector3(centre.x + (i % 4 ? 0.25 : -0.25), 0, 0.5), new THREE.Vector3(centre.x + (i % 4 ? 0.25 : -0.25), 0, L - 0.5)]
+            : [new THREE.Vector3(centre.x - rim, 0, roadZ - 1.3), new THREE.Vector3(centre.x + rim, 0, roadZ - 1.3)];
+          walkers.push({ g, t: R() * 2, speed: (onPath ? 0.6 : 0.4) / Math.max(8, size), route }); env.add(g);
+        }
+        for (let i = 0; i < 2 + Math.floor(size / 8); i++) {
+          const g = new THREE.Group();
+          g.add(chunky(geo.box, toon('#ffd400'), [0.9, 0.5, 0.6], [0, 0.42, 0], 0.04));
+          g.add(chunky(geo.box, toon('#2e9d3a'), [0.7, 0.18, 0.64], [-0.05, 0.78, 0], 0.04));
+          g.position.set(0, 0, roadZ + (i % 2 ? -0.5 : 0.5)); g.userData.offset = i / 3; g.userData.dir = i % 2 ? -1 : 1; env.add(g); ricks.push(g);
+        }
+        if (!clouds.length) for (let i = 0; i < 6; i++) {
+          const c = new THREE.Group();
+          for (let q = 0; q < 3; q++) { const p = new THREE.Mesh(geo.ball, glow('#ffffff')); const s = 1.2 + R(); p.scale.set(s * 1.4, s * 0.8, s); p.position.set(q * 1.6 - 1.6, R() * 0.4, R() - 0.5); c.add(p); }
+          c.position.set(centre.x - 30 + i * 11, 16 + R() * 5, centre.z - 16 + R() * 12); scene.add(c); clouds.push(c);
+        }
+        if (!moved) size_();
       }
 
       const world = new THREE.Group(); scene.add(world);
@@ -141,6 +161,7 @@ export default function City3D({ model, label, fallback, onPick }: { model: City
       let rain: THREE.LineSegments | null = null;
 
       function build(m: CityModel) {
+        buildEnv(m.land || 8);
         for (const c of [...world.children]) world.remove(c);
         vans.length = 0; pops.length = 0;
         for (const it of m.items) {
@@ -181,7 +202,7 @@ export default function City3D({ model, label, fallback, onPick }: { model: City
           const v = new THREE.Group();
           v.add(chunky(geo.box, toon('#ffffff'), [0.95, 0.6, 0.6], [0, 0.42, 0], 0.04));
           v.add(chunky(geo.box, toon('#1e88e5'), [0.35, 0.45, 0.58], [0.62, 0.34, 0], 0.04));
-          v.position.set(0, 0, 8 * U + 0.9); v.userData.offset = i / Math.max(1, m.vans);
+          v.position.set(0, 0, roadZ - 0.5); v.userData.offset = i / Math.max(1, m.vans);
           world.add(v); vans.push(v);
         }
         if (rain) { scene.remove(rain); rain.geometry.dispose(); rain = null; }
@@ -205,15 +226,16 @@ export default function City3D({ model, label, fallback, onPick }: { model: City
       }
       const aim = () => {
         orbit.pitch = Math.min(1.3, Math.max(0.35, orbit.pitch));
-        orbit.dist = Math.min(70, Math.max(14, orbit.dist));
+        orbit.dist = Math.min(40 + land * 4, Math.max(14, orbit.dist));
         cam.position.set(centre.x + orbit.dist * Math.cos(orbit.pitch) * Math.sin(orbit.yaw), orbit.dist * Math.sin(orbit.pitch), centre.z + orbit.dist * Math.cos(orbit.pitch) * Math.cos(orbit.yaw));
         cam.lookAt(centre.x, 0, centre.z);
         placeTags();
       };
-      function size() {
+      function size_() {
         const w = el.clientWidth || 1, h = el.clientHeight || 1;
         cam.aspect = w / h;
-        if (!moved) orbit.dist = cam.aspect < 0.8 ? 40 : cam.aspect < 1.2 ? 32 : 27;
+        const f = Math.max(1, (land || 8) / 8);
+        if (!moved) orbit.dist = (cam.aspect < 0.8 ? 40 : cam.aspect < 1.2 ? 32 : 27) * (0.6 + 0.4 * f);
         cam.updateProjectionMatrix();
         renderer.setSize(w, h, false);
         aim();
@@ -222,7 +244,6 @@ export default function City3D({ model, label, fallback, onPick }: { model: City
       // drag to move around the town, pinch or scroll to zoom, tap a building to open it
       const pts = new Map<number, { x: number; y: number }>();
       let pinch = 0, travel = 0;
-      const home = centre.clone();
       const down = (e: PointerEvent) => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) travel = 0; };
       const move = (e: PointerEvent) => {
         const p = pts.get(e.pointerId); if (!p) return;
@@ -231,7 +252,7 @@ export default function City3D({ model, label, fallback, onPick }: { model: City
         if (pts.size === 1) {
           const k = orbit.dist * 0.0022, sy = Math.sin(orbit.yaw), cy = Math.cos(orbit.yaw);
           centre.x -= (dx * cy + dy * sy) * k; centre.z -= (-dx * sy + dy * cy) * k;
-          centre.x = Math.min(home.x + 14, Math.max(home.x - 14, centre.x)); centre.z = Math.min(home.z + 14, Math.max(home.z - 14, centre.z));
+          const lim = land + 6; centre.x = Math.min(home.x + lim, Math.max(home.x - lim, centre.x)); centre.z = Math.min(home.z + lim, Math.max(home.z - lim, centre.z));
         }
         p.x = e.clientX; p.y = e.clientY;
         if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) orbit.dist *= pinch / d; pinch = d; }
@@ -262,21 +283,21 @@ export default function City3D({ model, label, fallback, onPick }: { model: City
         for (const p of pops) { p.t = Math.min(1, p.t + dt * 2.2); p.g.scale.setScalar(still ? 1 : Math.max(0.01, back(p.t))); }
         if (!still) {
           t += dt;
-          for (const v of vans) v.position.x = -10 + ((t * 0.07 + v.userData.offset) % 1) * 36;
-          for (const r of ricks) { const p = (t * 0.05 + r.userData.offset) % 1; r.position.x = r.userData.dir > 0 ? -14 + p * 44 : 30 - p * 44; r.rotation.y = r.userData.dir > 0 ? 0 : Math.PI; r.position.y = Math.abs(Math.sin(t * 9 + r.userData.offset * 7)) * 0.04; }
+          for (const v of vans) v.position.x = centre.x - land * 1.6 - 8 + ((t * 0.07 + v.userData.offset) % 1) * (land * 3.2 + 16);
+          for (const r of ricks) { const p = (t * 0.05 + r.userData.offset) % 1, span = land * 3.2 + 24, x0 = centre.x - span / 2; r.position.x = r.userData.dir > 0 ? x0 + p * span : x0 + span - p * span; r.rotation.y = r.userData.dir > 0 ? 0 : Math.PI; r.position.y = Math.abs(Math.sin(t * 9 + r.userData.offset * 7)) * 0.04; }
           for (const w of walkers) {
             w.t = (w.t + dt * w.speed) % 2; const f = w.t < 1 ? w.t : 2 - w.t;
             w.g.position.lerpVectors(w.route[0], w.route[1], f); w.g.position.y = Math.abs(Math.sin(t * 8 + w.speed * 50)) * 0.06;
           }
-          for (const c of clouds) { c.position.x += dt * 0.5; if (c.position.x > centre.x + 26) c.position.x = centre.x - 26; }
+          for (const c of clouds) { c.position.x += dt * 0.5; if (c.position.x > centre.x + land * 2 + 16) c.position.x = centre.x - land * 2 - 16; }
           world.traverse((o) => { if (o.userData.spin) o.rotation.y = Math.sin(t * 0.4) * 0.6; });
           if (rain) { const a = rain.geometry.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * 16; if (y < 0) y += 16; a.setY(i, y); } a.needsUpdate = true; }
         } else { for (const p of pops) p.g.scale.setScalar(1); }
         renderer.render(scene, cam);
       };
-      const ro = new ResizeObserver(size); ro.observe(el);
+      const ro = new ResizeObserver(size_); ro.observe(el);
       api.current = { build };
-      size(); build(latest.current);
+      build(latest.current); size_();
       raf = requestAnimationFrame(frame);
       setOk(true);
       return () => {

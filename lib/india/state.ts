@@ -125,6 +125,8 @@ export type GameState = {
   tasks?: { id: string; kind: string; label: string; start: number; until: number; a: any; reserve: number }[];
   /** Takings waiting to be collected, and a running estimate of a week's takings (for the storage cap). */
   vault?: number; vaultWeek?: number;
+  /** Size of your plot in squares (8 to start). */
+  land?: number;
   cash: number;
   own: number; // founder's share, percent
   customers: number;

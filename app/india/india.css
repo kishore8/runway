@@ -196,3 +196,29 @@
 .ri-collect.full { background: linear-gradient(#ffb3a8, #ff6b5b 55%, #d62f22); }
 .ri-collect:active { transform: translateX(-50%) translateY(4px); box-shadow: inset 0 3px 0 rgba(255,255,255,.6), 0 1px 0 var(--ink); }
 @keyframes ri-coin { 50% { transform: translateX(-50%) translateY(-6px); } }
+
+/* ===== HUD fit: nothing touches or leaves the screen edge ===== */
+.ri-hud-top { padding: calc(12px + env(safe-area-inset-top)) 14px 0; }
+.ri-shield { width: 46px; height: 52px; font-size: 22px; }
+.ri-res { gap: 8px; }
+.ri-bar-res { margin-right: 0; padding: 0 10px 0 30px; justify-content: flex-end; width: clamp(150px, 30vw, 240px); }
+.ri-bar-res::after { right: auto; left: -12px; }
+.ri-bar-res b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ri-res { padding-left: 14px; }
+.ri-hud-bottom { bottom: calc(16px + env(safe-area-inset-bottom)); padding: 14px 6px 8px; }
+.ri-round { height: 70px; width: 66px; justify-content: flex-start; padding-top: 8px; }
+.ri-round svg { margin-top: 0; }
+.ri-round .lbl { bottom: 4px; left: 2px; right: 2px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.ri-end { bottom: calc(18px + env(safe-area-inset-bottom)); right: 16px; }
+.ri-bubble { bottom: calc(110px + env(safe-area-inset-bottom)); }
+.ri-builders { top: calc(80px + env(safe-area-inset-top)); left: 14px; }
+@media (max-width: 520px) {
+  .ri-round { width: 58px; height: 64px; }
+  .ri-bar-res { width: 44vw; }
+  .ri-badge-name .who b { font-size: 18px; max-width: 38vw; }
+}
+@media (max-height: 560px) {
+  .ri-round { width: 54px; height: 58px; } .ri-round svg { width: 22px; height: 22px; }
+  .ri-end { width: 84px; height: 84px; }
+  .ri-bubble { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}

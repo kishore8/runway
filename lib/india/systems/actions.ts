@@ -9,6 +9,7 @@ import { type GameState, type GameEvent, type Effect, active, isDone, clamp, new
 import { sectorOf, desks, headcount, monthlyHours, returnsApply, returnsCovered } from './economy.ts';
 import { remember } from './memory.ts';
 import { SECTORS } from '../data/sectors.ts';
+import { LAND, landStep, plots } from '../data/land.ts';
 import { actMoney, applyMoneyEffect, type MoneyAction } from './money.ts';
 
 export type Action =
@@ -20,6 +21,7 @@ export type Action =
   | { t: 'price'; value: number } | { t: 'marketing'; value: number }
   | { t: 'reply'; id: string; choice: number }
   | { t: 'shutdown' }
+  | { t: 'expand' }
   | MoneyAction;
 
 /** Hours a founder action takes. */
@@ -111,6 +113,7 @@ export function act(s: GameState, a: Action, ev: GameEvent[]): string | null {
       if (cur && cur.readyWeek > s.week) return `${def.name} is already being built. Ready in ${cur.readyWeek - s.week} weeks.`;
       const next = cur ? cur.level + 1 : 1;
       if (next > def.levels.length) return `${def.name} is at its highest level.`;
+      if (!cur && s.campus.length >= plots(s.land ?? 8).length) return 'No room left on your land. Buy the plot next door first.';
       const lv = def.levels[next - 1];
       const no = need(s, HOURS.construct, lv.cost); if (no) return no;
       s.hours -= HOURS.construct;
@@ -213,6 +216,17 @@ export function act(s: GameState, a: Action, ev: GameEvent[]): string | null {
       remember(s, ev, { kind: 'action', title: 'Closed the company', choice: 'Shut down', result: 'Returned what was left', cash: 0 });
       s.ended = { kind: 'shutdown', week: s.week, payout, text: `You closed ${s.company.name} after ${s.week} weeks and returned what was left.` };
       note(s, ev, 'end', s.ended.text);
+      return null;
+    }
+    case 'expand': {
+      const i = landStep(s.land ?? 8), nx = LAND[i + 1];
+      if (!nx) return 'Your land is as big as it gets.';
+      if (!isDone(s, 'inc')) return 'Register the company first: land is bought by a company.';
+      if (s.cash < nx.cost) return `The next plot costs ${rs(nx.cost)}; you have ${rs(Math.max(0, s.cash))}.`;
+      spend(s, nx.cost, 'fees', `Land: ${nx.size}×${nx.size}`);
+      s.land = nx.size;
+      remember(s, ev, { kind: 'action', title: 'Bought more land', choice: rs(nx.cost), result: `${nx.size}×${nx.size} plot`, cash: -nx.cost, effects: [`room for ${plots(nx.size).length} buildings`] });
+      note(s, ev, 'good', `Your land is now ${nx.size}×${nx.size}: room for ${plots(nx.size).length} buildings.`);
       return null;
     }
     case 'raise': case 'pitch': case 'grant': case 'ipo':

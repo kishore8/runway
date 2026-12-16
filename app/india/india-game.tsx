@@ -212,7 +212,6 @@ const confirmQuit = () => typeof window !== 'undefined' && window.confirm('Delet
 
 /* ---------- The city: every shape comes from the company's state ---------- */
 const iso = (gx: number, gy: number) => [195 + (gx - gy) * 30, 150 + (gx + gy) * 15] as const;
-const SLOTS: [number, number][] = [[2, 3], [4, 1], [5, 4], [1, 1], [3, 5], [6, 2], [0, 4], [5, 6], [6, 0]];
 const HEIGHT: Record<string, number> = { home: 34, cafe: 30, house: 46, cowork: 70, office: 96, darkstore: 40, roastery: 56, kitchen: 44, studio: 52, factory: 62, satellite: 58, gpu: 50, lab: 52, charger: 22, packhouse: 40, plant: 60 };
 // walls, shaded wall, roof: bright, one roof colour per kind of building
 const BODY: Record<string, [string, string, string]> = {
@@ -243,7 +242,8 @@ function City({ s, v, rain, onPick }: { s: GameState; v: View; rain: boolean; on
   const people = v.team.filter((p) => p.joined).length + 1;
   const vans = v.launched ? Math.min(5, Math.ceil(v.newPerWeek / 15) || (v.customers > 0 ? 1 : 0)) : 0;
   const tags: { x: number; y: number; text: string; col: string }[] = [];
-  const model: CityModel = { items: [], trees: SLOTS.slice(v.campus.length), vans, rain, tags: [] };
+  const SLOTS = v.plots;
+  const model: CityModel = { items: [], trees: SLOTS.slice(v.campus.length).filter((_, i) => i % 3 === 0), vans, rain, tags: [], land: v.land };
   const drawn = v.campus.map((b, i) => {
     const [gx, gy] = SLOTS[i % SLOTS.length];
     const [x, y] = iso(gx, gy);
@@ -264,7 +264,7 @@ function City({ s, v, rain, onPick }: { s: GameState; v: View; rain: boolean; on
     return <Box key={b.id} gx={gx} gy={gy} h={h} col={BODY[b.type] ?? BODY.home} lit={lit} total={desks} />;
   });
   const used = v.campus.length;
-  const trees = SLOTS.slice(used).map(([gx, gy], i) => { const [x, y] = iso(gx, gy); return <g key={i}><ellipse cx={x} cy={y + 4} rx="9" ry="4" fill="#0b1020" opacity=".4" /><circle cx={x} cy={y - 8} r="9" fill="#2f7a52" /><circle cx={x + 4} cy={y - 12} r="5" fill="#3ccb7f" opacity=".6" /></g>; });
+  const trees = SLOTS.slice(used, used + 6).map(([gx, gy], i) => { const [x, y] = iso(gx, gy); return <g key={i}><ellipse cx={x} cy={y + 4} rx="9" ry="4" fill="#0b1020" opacity=".4" /><circle cx={x} cy={y - 8} r="9" fill="#2f7a52" /><circle cx={x + 4} cy={y - 12} r="5" fill="#3ccb7f" opacity=".6" /></g>; });
   if (v.launched) tags.push({ x: 110, y: 340, text: `${v.customers.toLocaleString('en-IN')} ${v.unit[v.customers === 1 ? 0 : 1]}`, col: 'var(--green)' });
   else tags.push({ x: 195, y: 360, text: v.blockers.length ? 'Not launched yet' : 'Ready to launch', col: 'var(--coral)' });
   const last = tags[tags.length - 1];
@@ -439,7 +439,10 @@ function Company({ s, v, go, onBack, onQuit }: { s: GameState; v: View; go: (a: 
       <h2 className="ri-sec">Team · {v.headcount} of {v.desks} desks</h2>
       {v.team.map((p) => <div key={p.id} className="ri-row"><span>{p.name} <span className="mut small">{p.roleName}{p.joined ? '' : ` · joins in ${p.joinsIn} wk`}</span></span><b className="num">{rs(p.salary)}/mo</b></div>)}
       {v.roles.map((r) => <button key={r.id} className="ri-btn" disabled={!free} onClick={() => go({ t: 'hire', role: r.id })}><span>Hire a {r.name.toLowerCase()} · {rs(r.salary)}/month</span><span className="sub">{r.does} · {r.noticeWeeks} wk notice · 20 min interviews</span></button>)}
-      <h2 className="ri-sec">Build</h2>
+      <h2 className="ri-sec">Build · {v.campus.length} of {v.plots.length} spots used</h2>
+      {v.nextLand && <button className="ri-btn" disabled={!free || v.cash < v.nextLand.cost} onClick={() => go({ t: 'expand' })}>
+        <span>Buy the plot next door: {v.nextLand.size}×{v.nextLand.size}</span>
+        <span className="sub">{rs(v.nextLand.cost)} · {v.nextLand.minutes >= 60 ? `${v.nextLand.minutes / 60} h` : `${v.nextLand.minutes} min`} to clear · room for more buildings</span></button>}
       {v.buildable.map((b) => <button key={b.id} className="ri-btn" disabled={b.max || b.busy || !free} onClick={() => go({ t: 'construct', type: b.id })}>
         <span>{b.name}{b.next > 1 ? ` level ${b.next}` : ''}</span><span className="sub">{b.max ? 'At the top level' : b.busy ? 'Already building' : `${b.what} · ${rs(b.level.cost)} · ${Math.max(10, b.level.weeks * 30) >= 60 ? `${Math.max(10, b.level.weeks * 30) / 60} h` : `${Math.max(10, b.level.weeks * 30)} min`} · ${rs(b.level.monthly)}/month`}</span></button>)}
       <h2 className="ri-sec">Price and marketing</h2>

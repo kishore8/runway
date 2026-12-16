@@ -9,6 +9,7 @@ import type { GameState, GameEvent } from '../state.ts';
 import { note, active } from '../state.ts';
 import { act, type Action } from './actions.ts';
 import { BUILDINGS } from '../data/buildings.ts';
+import { LAND } from '../data/land.ts';
 
 const MIN = 60000;
 export type Task = { id: string; kind: string; label: string; start: number; until: number; a: Action; reserve: number };
@@ -23,6 +24,7 @@ export function duration(s: GameState, a: Action): number {
     case 'file': return a.via === 'self' ? 10 * MIN : 0; // a CA files at once, for a fee
     case 'pitch': return 20 * MIN;
     case 'grant': return 30 * MIN;
+    case 'expand': { const i = LAND.findIndex((l) => l.size === (s.land ?? 8)); return (LAND[i + 1]?.minutes ?? 0) * MIN; }
     case 'construct': {
       const def = BUILDINGS[a.type]; if (!def) return 0;
       const cur = def.many ? undefined : s.campus.find((b) => b.type === a.type);
@@ -32,7 +34,7 @@ export function duration(s: GameState, a: Action): number {
     default: return 0;
   }
 }
-const LABEL: Record<string, string> = { sell: 'Selling', build: 'Product sprint', hire: 'Interviewing', sign: 'Signing a partner', negotiate: 'Negotiating', file: 'Filing', pitch: 'Pitching', grant: 'Grant application', construct: 'Building' };
+const LABEL: Record<string, string> = { sell: 'Selling', build: 'Product sprint', hire: 'Interviewing', sign: 'Signing a partner', negotiate: 'Negotiating', file: 'Filing', pitch: 'Pitching', grant: 'Grant application', construct: 'Building', expand: 'Clearing land' };
 
 /** You and nights-and-weekends to start; one more for every three people who have joined, up to six. */
 export function builders(s: GameState) {

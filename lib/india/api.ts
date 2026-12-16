@@ -14,6 +14,7 @@ import { act, type Action, HOURS } from './systems/actions.ts';
 import { endWeek } from './systems/week.ts';
 import * as eco from './systems/economy.ts';
 import { moneyView } from './systems/money.ts';
+import { LAND, landStep, plots } from './data/land.ts';
 import { settle, startTask, collect, builders, vaultCap } from './systems/clock.ts';
 
 /** Where the founder works from on day one: it is the first building in the town. */
@@ -93,6 +94,7 @@ export function view(s: GameState) {
     date: dateLabel(date), month: s.month.label, week: s.week,
     hours: s.hours, weekHours: eco.weekHours(s), energy: Math.round(s.founder.energy),
     tasks: (s.tasks ?? []).map((t) => ({ id: t.id, kind: t.kind, label: t.label, start: t.start, until: t.until })),
+    land: s.land ?? 8, plots: plots(s.land ?? 8), nextLand: LAND[landStep(s.land ?? 8) + 1] ?? null,
     builders: builders(s), vault: Math.round(s.vault ?? 0), vaultCap: Math.round(vaultCap(s)),
     cash: Math.round(s.cash), own: s.own,
     customers: Math.round(s.customers), unit: sec.unit,
