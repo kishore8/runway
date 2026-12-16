@@ -55,8 +55,8 @@
 
 /* ---- tags and status ---- */
 #sheet .tag{display:inline-flex;align-items:center;font:600 11px/1 var(--fb);padding:4px 7px;border-radius:999px;background:var(--u-soft);color:var(--ink2);border:0!important;margin-left:6px;vertical-align:2px}
-#sheet .tag.need{background:rgb(from var(--acc) r g b / .14);color:var(--acc2)}
-#sheet .tag.key{background:rgb(from var(--up) r g b / .12);color:var(--up)}
+#sheet .tag.need{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc2)}
+#sheet .tag.key{background:color-mix(in srgb,var(--up) 12%,transparent);color:var(--up)}
 #sheet .dh{font:600 11px/1 var(--fb);padding:4px 8px;border-radius:999px;background:var(--u-soft);color:var(--ink2)}
 #sheet .good,#sheet b.good{color:var(--up)}#sheet .bad,#sheet b.bad{color:var(--dn)}
 
@@ -97,13 +97,13 @@
 #sheet .citem:last-child{border-bottom:0}
 #sheet .citem:hover{background:var(--u-hover)!important}
 #sheet .citem span{flex:none;font:600 11px/1 var(--fb);padding:5px 8px;border-radius:999px;background:var(--u-soft);color:var(--mut)}
-#sheet .citem.ok span{background:rgb(from var(--up) r g b / .12);color:var(--up)}
-#sheet .citem.due span,#sheet .citem.late span{background:rgb(from var(--dn) r g b / .12);color:var(--dn)}
+#sheet .citem.ok span{background:color-mix(in srgb,var(--up) 12%,transparent);color:var(--up)}
+#sheet .citem.due span,#sheet .citem.late span{background:color-mix(in srgb,var(--dn) 12%,transparent);color:var(--dn)}
 
 /* ---- Badges ---- */
 #sheet .badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 #sheet .badge{padding:14px!important;display:grid;gap:4px;opacity:.55}
-#sheet .badge.got{opacity:1;border-color:rgb(from var(--up) r g b / .45)!important}
+#sheet .badge.got{opacity:1;border-color:color-mix(in srgb,var(--up) 45%,transparent)!important}
 #sheet .badge.got b::before{content:'✓ ';color:var(--up)}
 #sheet .badge span{font-size:12px;color:var(--mut);line-height:1.4}
 
@@ -128,8 +128,8 @@
 
 /* ---- city profile chips ---- */
 #sheet .fx{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-#sheet .fx span{font:500 12px/1 var(--fb);padding:6px 9px;border-radius:999px;background:rgb(from var(--up) r g b / .1);color:var(--up);border:0}
-#sheet .fx span.neg{background:rgb(from var(--dn) r g b / .1);color:var(--dn)}
+#sheet .fx span{font:500 12px/1 var(--fb);padding:6px 9px;border-radius:999px;background:color-mix(in srgb,var(--up) 10%,transparent);color:var(--up);border:0}
+#sheet .fx span.neg{background:color-mix(in srgb,var(--dn) 10%,transparent);color:var(--dn)}
 
 /* ---- brand ---- */
 #sheet .brand-row{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 14px}
@@ -232,7 +232,7 @@
 #bar .resrow>.chip.res b,#bar .resrow>.chip.res strong{font-size:15px}}
 
 /* the next-step hint: a calm card with a yellow edge, not a yellow slab */
-body.stage .coach,.coach{background:rgb(from var(--bg) r g b / .92)!important;color:var(--ink)!important;border:1px solid var(--line2)!important;border-left:4px solid var(--acc)!important;border-radius:10px!important;box-shadow:0 6px 18px rgba(0,0,0,.35)!important;font-weight:600;text-align:left;padding:10px 12px!important}
+body.stage .coach,.coach{background:color-mix(in srgb,var(--bg) 92%,transparent)!important;color:var(--ink)!important;border:1px solid var(--line2)!important;border-left:4px solid var(--acc)!important;border-radius:10px!important;box-shadow:0 6px 18px rgba(0,0,0,.35)!important;font-weight:600;text-align:left;padding:10px 12px!important}
 .coach::after{content:'\203A';float:right;color:var(--acc);font-size:20px;line-height:1;margin-left:8px}
 
 /* places and team: one row of equal chips that scrolls sideways on a phone */
@@ -268,7 +268,7 @@ body.stage .coach,.coach{background:#161c23!important}
 #sheet .ww-av{flex:0 0 34px;height:34px;border-radius:50%;background:var(--panel2);border:1px solid var(--line2);display:grid;place-items:center;font-weight:700;color:var(--acc)}
 #sheet .ww-body{flex:1;min-width:0}#sheet .ww-from{margin:0 0 4px!important}
 #sheet .ww-bub{background:var(--panel2);border-radius:4px 12px 12px 12px;padding:9px 12px;max-width:92%;line-height:1.4;color:var(--ink)}
-#sheet .ww-bub.me{margin-left:auto;background:rgb(from var(--acc) r g b / .14);border-radius:12px 4px 12px 12px;text-align:right}
+#sheet .ww-bub.me{margin-left:auto;background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:12px 4px 12px 12px;text-align:right}
 #sheet .ww-reps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #sheet .ww-last{color:var(--ink2)}#sheet .ww-last.ok{color:var(--up);font-weight:600}
 #sheet .ww-dots{display:flex;gap:5px}#sheet .ww-dots i{width:12px;height:12px;border-radius:3px;background:var(--line2)}#sheet .ww-dots i.h2{background:var(--up)}#sheet .ww-dots i.h1{background:var(--acc)}
@@ -346,7 +346,7 @@ body.stage .coach,.coach{background:#161c23!important}
 @keyframes lpxPulse{50%{opacity:.25}}
 .lpx-path{--p:0;list-style:none;margin:0;position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;padding:56px 24px 24px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r2,14px)}
 .lpx-track{position:absolute;left:24px;right:24px;top:36px;height:3px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--line2) 0 18px,transparent 18px 30px)}
-.lpx-track i{position:absolute;inset:0;background:var(--acc);border-radius:2px;transform-origin:0 50%;transform:scaleX(var(--p));box-shadow:0 0 12px rgb(from var(--acc) r g b / .5)}
+.lpx-track i{position:absolute;inset:0;background:var(--acc);border-radius:2px;transform-origin:0 50%;transform:scaleX(var(--p));box-shadow:0 0 12px color-mix(in srgb,var(--acc) 50%,transparent)}
 .lpx-plane{position:absolute;top:21px;left:calc(24px + (100% - 48px)*var(--p));translate:-50% 0;transition:translate .6s var(--spring-soft),opacity .5s,rotate .6s;rotate:90deg;z-index:2}
 .lpx-plane svg{display:block;fill:var(--acc);filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
 .lpx-path.done .lpx-plane{translate:40% -46px;rotate:58deg;opacity:0}
@@ -375,7 +375,7 @@ body.stage .coach,.coach{background:#161c23!important}
 .lpx-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .lpx-opt{min-height:52px;padding:10px 12px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);font:600 var(--t2) var(--fb);cursor:pointer;transition:transform .5s var(--spring),border-color .15s,background-color .15s}
 .lpx-opt:hover,.lpx-opt:focus-visible{border-color:var(--acc)}.lpx-opt:active{transform:scale(.95);transition-duration:.08s}
-.lpx-opt.on{border-color:var(--acc);background:rgb(from var(--acc) r g b / .14)}
+.lpx-opt.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
 .lpx-res{margin-top:16px;animation:wwIn .45s var(--spring-soft) both}.lpx-res p{margin:0 0 14px;font-size:var(--t3);line-height:1.55;color:var(--ink2)}
 @media (max-width:560px){.lpx-opts{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.lpx-flap,.lpx-live,.lpx-res{animation:none}.lpx-stop,.lpx-coin,.lpx-ic,.lpx-plane,.lpx-opt{transition:none}.lpx-plane{display:none}}
@@ -385,8 +385,8 @@ body.stage .coach,.coach{background:#161c23!important}
  transition:opacity .2s,transform .5s var(--spring-soft)!important;z-index:60!important}
 .note.on{transform:none!important}
 .note.good{border-left-color:var(--up)!important}.note.bad{border-left-color:var(--dn)!important}
-.note .nt-ic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:rgb(from var(--acc) r g b / .16);color:var(--acc)}
-.note.good .nt-ic{background:rgb(from var(--up) r g b / .16);color:var(--up)}.note.bad .nt-ic{background:rgb(from var(--dn) r g b / .16);color:var(--dn)}
+.note .nt-ic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}
+.note.good .nt-ic{background:color-mix(in srgb,var(--up) 16%,transparent);color:var(--up)}.note.bad .nt-ic{background:color-mix(in srgb,var(--dn) 16%,transparent);color:var(--dn)}
 .note .nt-b{min-width:0;display:grid;gap:2px}.note .nt-b b{font-size:15px;line-height:1.3;color:var(--ink);margin:0}
 .note .nt-t{font-size:13.5px;line-height:1.4;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .note .nt-go{font-size:13px;font-weight:600;color:var(--acc);border:1px solid var(--line2);border-radius:999px;padding:6px 10px;white-space:nowrap}
@@ -465,7 +465,7 @@ body:not(.has-tabs) .note{bottom:calc(16px + env(safe-area-inset-bottom))}
 #tabbar details.more>summary .bn{right:calc(50% - 34px)}
 /* selling the company ends the game: the button does not look like Decline */
 .btn.sellb{background:transparent;border-color:var(--dn);color:var(--dn)}
-.btn.sellb:hover{background:rgb(from var(--dn) r g b / .12)}
+.btn.sellb:hover{background:color-mix(in srgb,var(--dn) 12%,transparent)}
 /* chips keep their compact form (no small label above the number) until the screen is wide enough to hold nearly all of them with labels */
 @media (min-width:1381px) and (max-width:1899px){body.stage .bar .res small{display:none}body.stage .bar .res .meter{width:44px}}
 /* ...and the bar's buttons stay icon-only until then too: between 1500 and 1900px their words were taking the room the numbers need */
@@ -477,7 +477,7 @@ body:not(.has-tabs) .note{bottom:calc(16px + env(safe-area-inset-bottom))}
 .in-sug{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.in-sug>span{font-size:13px;color:var(--mut)}
 .in-chip{background:transparent;border:1px solid var(--line2);color:var(--ink2);border-radius:999px;padding:6px 12px;font:500 13.5px var(--fb);min-height:34px;cursor:pointer}
 .in-chip:hover,.in-chip:focus-visible{border-color:var(--acc);color:var(--ink)}
-input.in-miss{border-color:var(--dn)!important;box-shadow:0 0 0 3px rgb(from var(--dn) r g b / .2)}
+input.in-miss{border-color:var(--dn)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--dn) 20%,transparent)}
 .in-names{margin-bottom:18px}
 
 /* ---------- Set-up: four short steps, a compact header, and nothing assumed about the founder ---------- */
@@ -501,7 +501,7 @@ input.in-miss{border-color:var(--dn)!important;box-shadow:0 0 0 3px rgb(from var
 .in-origin b{font:600 var(--t3)/1.15 var(--fd)}
 .in-origin em{font:600 13px var(--fb);font-style:normal;color:var(--acc);margin-top:4px;font-variant-numeric:tabular-nums}
 .in-origin[aria-checked="true"] b{color:#fff}
-.in-origins.in-miss{box-shadow:0 0 0 3px rgb(from var(--dn) r g b / .25);outline:1px solid var(--dn);outline-offset:4px}
+.in-origins.in-miss{box-shadow:0 0 0 3px color-mix(in srgb,var(--dn) 25%,transparent);outline:1px solid var(--dn);outline-offset:4px}
 .in-recap{margin:0 0 12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r2);overflow:hidden}
 .in-recap>div{background:var(--panel2);padding:10px 12px;display:grid;gap:2px;min-width:0}
 .in-recap dt{font:600 var(--t0) var(--fb);color:var(--mut)}
@@ -541,14 +541,14 @@ input.in-miss{border-color:var(--dn)!important;box-shadow:0 0 0 3px rgb(from var
 .lp-startlist b{font:600 var(--t5)/1.05 var(--fd);color:var(--ink)}
 .lp-startlist span{color:var(--ink2);font-size:var(--t2);line-height:1.5}
 .lp-startlist i{font:600 var(--t2) var(--fb);font-style:normal;color:var(--acc);white-space:nowrap}
-.lp-startlist a:hover,.lp-startlist a:focus-visible{background:rgb(from var(--acc) r g b / .07)}
+.lp-startlist a:hover,.lp-startlist a:focus-visible{background:color-mix(in srgb,var(--acc) 7%,transparent)}
 .lp-startlist a:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 @media(max-width:700px){.lp-startlist a{grid-template-columns:minmax(0,1fr) auto;padding:14px 16px}.lp-startlist span{grid-column:1/-1;grid-row:2}}
 .lpx-starts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 14px}
 .lpx-starts>span{font-size:var(--t1);color:var(--mut);margin-right:4px}
 .lpx-start{min-height:36px;padding:6px 14px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--ink2);font:500 var(--t1) var(--fb);cursor:pointer}
 .lpx-start:hover,.lpx-start:focus-visible{border-color:var(--acc);color:var(--ink)}
-.lpx-start.on{border-color:var(--acc);background:rgb(from var(--acc) r g b / .14);color:var(--ink);font-weight:600}
+.lpx-start.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--ink);font-weight:600}
 @media(max-width:560px){.lp-board.lpx-board table{font-size:14px}.lp-board.lpx-board td{padding-left:6px;padding-right:6px}}
 @media(max-width:380px){.lp-board.lpx-board table{font-size:13px}}
 
@@ -566,8 +566,8 @@ body.stage .shell.ph-intro #below{background:rgba(12,16,22,.97)!important}
 
 /* Calm alarms: a filing that is due is something to do (sign yellow), not an emergency. Red, and any pulsing,
    are kept for real trouble (money running out, a broken promise), so they still mean something. */
-.citem.due,#sheet .citem.due{background:rgb(from var(--acc) r g b / .06)!important;border-color:rgb(from var(--acc) r g b / .35)!important;border-left:3px solid var(--acc)!important;animation:none!important}
-.citem.due span,#sheet .citem.due span{background:rgb(from var(--acc) r g b / .14)!important;color:var(--acc2)!important}
+.citem.due,#sheet .citem.due{background:color-mix(in srgb,var(--acc) 6%,transparent)!important;border-color:color-mix(in srgb,var(--acc) 35%,transparent)!important;border-left:3px solid var(--acc)!important;animation:none!important}
+.citem.due span,#sheet .citem.due span{background:color-mix(in srgb,var(--acc) 14%,transparent)!important;color:var(--acc2)!important}
 
 /* Let the city breathe: with the company panel closed, the month's card stays a readable column and the city shows beside it. */
 @media (min-width:761px){.shell.side-off #below{max-width:540px!important}}
@@ -627,3 +627,9 @@ body.stage .shell.ph-intro #below{background:rgba(12,16,22,.97)!important}
 /* More menu group labels */
 #bar .menu .mgrp{padding:10px 12px 4px;font:600 var(--t0)/1.2 var(--fb);color:var(--mut);letter-spacing:.02em}
 #bar .menu .mgrp:first-child{padding-top:4px}
+
+/* Phones: an open company panel is solid, and the month panel underneath steps aside until it closes,
+   so the two 92%-opaque layers never blend into an unreadable mix. */
+@media (max-width:760px){
+ .shell:not(.side-off) #side{background:var(--panel)!important}
+ .shell:not(.side-off):not(.ph-intro) #below{visibility:hidden}}
