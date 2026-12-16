@@ -9,7 +9,7 @@
    A callback is only data here; core.ts schedules, picks and sends it. */
 
 export type CbKind = 'fan' | 'lost' | 'proud' | 'hurt' | 'gone';
-export type CbCtx = { quote: string; when: string; co: string; rival: string; offer: number; money: (n: number) => string; U: string };
+export type CbCtx = { quote: string; when: string; co: string; rival: string; offer: number; money: (n: number) => string; U: string; nth?: number }; // nth: how many of this kind this company has had before
 export type CbChoice = { l: string; fx?: Record<string, number | undefined>; odds?: number; win?: any; lose?: any; t?: string; rv?: number };
 export type CbDef = {
   ev: string;                 // the event kind the brain's director weighs it as
@@ -23,7 +23,12 @@ export const CALLBACKS: Record<CbKind, CbDef> = {
     ev: 'media', good: true, in: [4, 8],
     make: (x) => ({
       title: 'A customer you won is back, with a bigger company',
-      text: `Because you chose “${x.quote}” in ${x.when}, one of the ${x.U} who joined then became a fan. She now runs buying at a much bigger company and wants ${x.co} for all of it.`,
+      // a long game meets this several times: each time a different customer
+      text: [
+        `Because you chose “${x.quote}” in ${x.when}, one of the ${x.U} who joined then became a fan. She now runs buying at a much bigger company and wants ${x.co} for all of it.`,
+        `You chose “${x.quote}” in ${x.when}. One of the ${x.U} who came then has told everyone since, and she has just been made head of purchasing at a much larger firm. ${x.co} is the first call she made.`,
+        `Remember “${x.quote}”, back in ${x.when}? One of the ${x.U} it won you started a company of her own. It has grown fast, and she wants ${x.co} across every team.`,
+      ][(x.nth || 0) % 3],
       learn: 'Early customers you treat well become your best salespeople years later, often at bigger companies.',
       c: [
         { l: 'Take the meeting yourself', odds: 0.65, win: { fx: { usersPct: 6, cash: x.offer }, t: 'She signs. The deal pays for itself in a quarter.' }, lose: { fx: { morale: -2 }, t: 'Her procurement team stalls it for a year.' } },
@@ -83,20 +88,24 @@ export const CALLBACKS: Record<CbKind, CbDef> = {
 
 /** Which callback, if any, a decision should leave behind. `big` is how many customers count as a big swing. */
 const OWN = /^(A customer you won is back|The customers you lost|The team still talks|The team has not forgotten|Someone you let go)/;
+/* Decisions about the founder's own life: a loan in your name, your health, your home. */
+const PRIVATE = /^(Your doctor|The loan payment|A collections agent|The offer comes through|The college fees|Your uncle needs|Running on fumes|Founder burnout|The long walk home)/;
 export function cbFor(x: { k: string; t: string; du: number; dm: number }, big: number): CbKind | null {
   if (OWN.test(x.t)) return null; // a callback's own answer does not start another one
   if (x.k === 'fire') return 'gone';
   if (!['ev', 'msg', 'scene', 'choose'].includes(x.k)) return null;
   if (x.du >= big) return 'fan';
   if (x.du <= -big) return 'lost';
+  if (PRIVATE.test(x.t)) return null; // the team never heard about it, so it cannot still be talking about it
   if (x.dm >= 6) return 'proud';
   if (x.dm <= -6) return 'hurt';
   return null;
 }
 
-/** The choice itself, from a trail line like "A process keeps breaking: Fix it properly". */
-export function quoteOf(t: string): string {
+/** The choice itself, from a trail line like "A process keeps breaking: Fix it properly". `label` is the choice as the
+ *  player saw it, when known: it may hold a colon of its own ("Follow the plan: sleep, exercise, real meals"). */
+export function quoteOf(t: string, label = ''): string {
   const i = t.lastIndexOf(': ');
-  const q = (i >= 0 ? t.slice(i + 2) : t).trim();
+  const q = (label && t.endsWith(': ' + label) ? label : i >= 0 ? t.slice(i + 2) : t).trim();
   return q.length > 70 ? q.slice(0, 67) + '…' : q;
 }

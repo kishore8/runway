@@ -924,11 +924,12 @@ function ap(fx: any,why: any){const w=WHY;WHY=why||'';const c0=S.cash,u0=S.users
 /* ---------- the founder's trail: every decision, what it did to cash, customers and morale ---------- */
 let TRAP: any=null;
 const TRAIL_T={bootstrap:1,launch:1,choose:1,ev:1,scene:1,msg:1,build:1,upgrade:1,hire:1,fire:1,levers:1,term:1,expand:1,desk:1,acquire:1,venture:1,hostile:1,retire:1};
-function trailLabel(a: any){try{const i=a.i|0,T=(t: any)=>typeof t==='function'?t(sec()):t;
- if(a.type==='choose'){const c=cardById(S.card);return c&&c.c[i]?`${T(c.title)}: ${c.c[i].l}`:''}
- if(a.type==='ev'&&M&&M.e)return `${T(M.e.title)}: ${(M.e.c[i]||{}).l||''}`;
- if(a.type==='scene'&&M)return `${M.title||'A conversation'}: ${((M.choices||[])[i]||{}).l||''}`;
- if(a.type==='msg'){const m=(S.inbox||[]).find((x: any)=>x.id===a.id);return m&&m.c?`${m.title||'Message'}: ${(m.c[i]||{}).l||''}`:''}
+let TRQ='';/* the choice's own words, without the story's title */
+function trailLabel(a: any){TRQ='';try{const i=a.i|0,T=(t: any)=>typeof t==='function'?t(sec()):t;
+ if(a.type==='choose'){const c=cardById(S.card);return c&&c.c[i]?`${T(c.title)}: ${TRQ=c.c[i].l}`:''}
+ if(a.type==='ev'&&M&&M.e)return `${T(M.e.title)}: ${TRQ=(M.e.c[i]||{}).l||''}`;
+ if(a.type==='scene'&&M)return `${M.title||'A conversation'}: ${TRQ=((M.choices||[])[i]||{}).l||''}`;
+ if(a.type==='msg'){const m=(S.inbox||[]).find((x: any)=>x.id===a.id);return m&&m.c?`${m.title||'Message'}: ${TRQ=(m.c[i]||{}).l||''}`:''}
  if(a.type==='build')return B[a.t]?`Built a ${BN(a.t)}`:'';
  if(a.type==='upgrade'){const b=(S.b||[]).find((x: any)=>x.i===(a.i|0));return b&&B[b.t]?`Upgraded the ${BN(b.t)}`:''}
  if(a.type==='hire')return ROLES[a.r]?`Hired a ${rn(a.r).toLowerCase()}`:'';
@@ -2728,13 +2729,13 @@ function laterAdd(c: any,won: any){const L=c&&(LATER as any)[c.l];if(!L||!S.clim
    later the brain brings it back as a new decision that quotes it. Good news is likelier when the story is tense,
    a reckoning when it is calm; never more than one open at a time, and at most one every two months. */
 function cbNote(x: any){if(!S.clim||QUIET||S.phase==='over')return;const k=cbFor(x,Math.max(20,Math.round((S.users||0)*.02)));if(!k)return;const D=CALLBACKS[k],L=(S.cb=S.cb||[]);
- if(L.some((c: any)=>c.k===k&&Math.abs(c.mi-x.mi)<6))return;L.push({k,mi:x.mi,q:quoteOf(x.t),at:x.mi+D.in[0]+rnd(D.in[1]-D.in[0]+1)});if(L.length>8)L.shift()}
+ if(L.some((c: any)=>c.k===k&&Math.abs(c.mi-x.mi)<6))return;L.push({k,mi:x.mi,q:quoteOf(x.t,TRQ),at:x.mi+D.in[0]+rnd(D.in[1]-D.in[0]+1)});if(L.length>8)L.shift()}
 function cbStep(){const L=S.cb;if(!L||!L.length||S.phase!=='hq')return;const mi=S.mi||0;S.cb=L.filter((c: any)=>mi<=c.at+6);
  if((S.inbox||[]).some((m: any)=>m.cb&&!m.res)||mi-(S.cbLast??-99)<2)return;const due=S.cb.filter((c: any)=>c.at<=mi);if(!due.length)return;
  const F=B2.featuresOf(brainRaw()),lk=S.br&&S.br.lastK,W=(c: any)=>{const D=(CALLBACKS as any)[c.k];return B2.directorWeight(D.ev,F,lk)*(D.good?(F.tension>=50?1.5:1):(F.tension<=30?1.3:1))};
  const c=due.sort((a: any,b: any)=>W(b)-W(a))[0];if(rng()>Math.min(1,.8*W(c)))return;S.cb=S.cb.filter((x: any)=>x!==c);S.cbLast=mi;
  const m=Math.max(0,mrr()),offer=c.k==='fan'?Math.max(150000,Math.round(m*.8/1000)*1000):c.k==='lost'?Math.max(100000,Math.round(m*.3/1000)*1000):Math.max(50000,Math.round(payroll()*.1/1000)*1000);
- const e=(CALLBACKS as any)[c.k].make({quote:c.q,when:dstr(c.mi),co:S.co,rival:(S.rival&&S.rival.n)||'',offer,money,U:U()});
+ const e=(CALLBACKS as any)[c.k].make({quote:c.q,when:dstr(c.mi),co:S.co,rival:(S.rival&&S.rival.n)||'',offer,money,U:U(),nth:(S.cbN||0)});if(c.k==='fan')S.cbN=(S.cbN||0)+1;
  inboxAdd({cb:1,title:e.title,text:e.text,learn:e.learn,from:'Because you…',exp:mi+2,c:e.c})}
 function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();peopleStep();pledgeStep();habitMonth();cbStep();const due=(S.later||[]).findIndex((x: any)=>x.at<=(S.mi||0));
  if(due>=0){const x: any=S.later.splice(due,1)[0],L=(LATER as any)[x.k];if(L){const fx=L.fx(arr()),c0=S.cash,u0=S.users,m0=S.morale;ap(fx,L.title);trailPush('It came back: '+L.title,'later',S.cash-c0,S.users-u0,S.morale-m0);log(`${L.title}: ${L.text}`,fx.cash<0||fx.hype<0||fx.usersPct<0?'bad':'good');inboxAdd({title:'It came back: '+L.title,text:L.text,from:L.from||advisor(),fx,applied:1})}}

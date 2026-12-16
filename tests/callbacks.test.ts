@@ -18,6 +18,14 @@ test('which choices leave something behind', () => {
   assert.equal(quoteOf('A process keeps breaking: Fix it properly'), 'Fix it properly');
 });
 
+test('a quote keeps the whole choice, and the team never talks about your private life', () => {
+  // before: "People still mention the day you chose “sleep, exercise, real meals”"
+  assert.equal(quoteOf("A giant just added your product as a free feature: Go deeper: serve one industry better", 'Go deeper: serve one industry better'), 'Go deeper: serve one industry better');
+  assert.equal(cbFor({ k: 'ev', t: "Your doctor doesn't like your numbers: Follow the plan: sleep, exercise, real meals", du: 0, dm: 12 }, 50), null);
+  assert.equal(cbFor({ k: 'choose', t: 'The loan payment bounces: Pay it off early from company cash', du: 0, dm: 8 }, 50), null);
+  assert.equal(cbFor({ k: 'choose', t: 'The offer comes through: They take it; you do long distance', du: 0, dm: -8 }, 50), null);
+});
+
 test('every callback names the original choice and offers a real decision', () => {
   for (const [k, d] of Object.entries(CALLBACKS)) {
     const e = d.make({ quote: 'Fix it properly', when: 'Mar 2027', co: 'K', rival: 'Jaldi', offer: 200000, money: (n) => '₹' + n, U: 'customers' });
@@ -25,6 +33,12 @@ test('every callback names the original choice and offers a real decision', () =
     if (k !== 'gone') assert.ok(e.text.includes('Fix it properly'), `${k} quotes the choice`);
     assert.ok(e.c.length >= 2, `${k} is a decision`);
   }
+});
+
+test('the returning customer is a different one each time', () => {
+  const t = [0, 1, 2].map((nth) => CALLBACKS.fan.make({ quote: 'Fix it', when: 'Mar 2027', co: 'K', rival: '', offer: 1, money: String, U: 'users', nth }).text);
+  assert.equal(new Set(t).size, 3);
+  for (const x of t) assert.ok(x.includes('“Fix it”') && x.includes('Mar 2027'), x);
 });
 
 test('a remembered choice arrives in the inbox months later, quoting it', () => {
