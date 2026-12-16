@@ -54,7 +54,7 @@ function run(s: GameState, a: Action, ev: GameEvent[]) {
 /** Start timed work: check it would succeed, set the money aside, occupy a builder. */
 export function startTask(s: GameState, a: Action, ev: GameEvent[], now: number): string | null {
   const ms = duration(s, a);
-  if (!ms) return run(s, a, ev);
+  if (!ms) return act(s, a, ev); // instant actions keep their normal hour costs
   s.tasks ??= [];
   if (busy(s) >= builders(s)) return `All ${builders(s)} builders are busy. Wait for one to finish, or hire to get more.`;
   if (a.t === 'construct' && s.tasks.some((t) => t.a.t === 'construct' && (t.a as { type: string }).type === a.type && !BUILDINGS[a.type].many)) return 'That is already being built.';
