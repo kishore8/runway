@@ -670,7 +670,26 @@ function syncLand(campus: any){const c: any=vcity(),key=vci()+'|'+campus+'|'+JSO
 function syncSur(){if(!W.on)return;const T=THREE,sr=S.sur,show=!!sr&&S.phase==='hq'&&cityOf(sr.i)===vcity();
  if(!W.surM){const g: any=new T.Group();g.add(box(.8,.7,.8,0xe8504a,0,.35,0));g.add(box(.86,.14,.86,0xffc928,0,.72,0));g.add(box(.16,.7,.86,0xffc928,0,.35,0));g.add(box(.86,.7,.16,0xffc928,0,.35,0));g.add(box(.3,.2,.3,0xffc928,0,.95,0));g.userData.sur=1;g.visible=false;W.sc.add(g);W.surM=g}
  W.surM.visible=show;if(show){const[x,z]=tilePos(sr.i);W.surM.userData.bx=x;W.surM.userData.bz=z;W.surM.position.set(x,.25,z)}}
-function sync3D(){if(!W.on)return;syncSur();applyCityTheme(vcity());const T=THREE,ph=S.phase,campus=ph==='hq'||(ph==='over'&&S.b.length>0);
+/* Decisions leave a mark on the city: a store you leased, a billboard from a campaign, a partner's flag, a new crew.
+   Kept per company and city on this device (localStorage), at most 14, placed on free tiles of your land near HQ. */
+const PROPK='runway-props';
+const PROPRX: any[]=[['shop',/\b(lease|store|shop|outlet|kiosk|warehouse|branch|caf[eé]|restaurant|office|kitchen|space|premises|stall)\b/i],['board',/\b(ads?|campaign|billboard|marketing|influencer|brand|launch|promo|press|sponsor|festival|event)\b/i],['flag',/\b(partner|partnership|tie[- ]up|alliance|kirana|deal|contract|pilot|collab|distributor|franchise)\b/i],['crew',/\b(hire|hiring|recruit|intern|team|staff|engineer|salesperson|manager)\b/i]];
+function propsAll(){try{return JSON.parse(localStorage.getItem(PROPK)||'{}')||{}}catch(e){return {}}}
+function propsKey(c?: any){return (S.co||'')+'|'+(c||vcity())}
+function propsFor(c?: any){const a=propsAll()[propsKey(c)];return Array.isArray(a)?a:[]}
+function propKind(label: any){const s=String(label||'');for(const[k,rx] of PROPRX)if(rx.test(s))return k;return ''}
+function addProp(label: any){try{const k=propKind(label);if(!k||!S||(S.phase!=='garage'&&S.phase!=='hq'))return;const c=S.city,ci=Math.max(0,(S.cities||[]).indexOf(c)),cur=propsFor(c),used=new Set(cur.map((x: any)=>x.i)),taken=new Set((S.b||[]).filter((b: any)=>Math.floor(b.i/PLOT)===ci).map((b: any)=>b.i%PLOT));
+  const R=Math.max(2,landRing(c));const cand: any[]=[];for(let l=0;l<PLOT;l++){const r=Math.max(Math.abs(Math.floor(l/GW)-CEN),Math.abs(l%GW-CEN))-.5;if(r<1||r>R)continue;if(taken.has(l)||used.has(l))continue;let bk=0;try{bk=blockKind(ci*PLOT+l)}catch(e){}if(bk)continue;cand.push([r,(l*7919)%PLOT,l])}
+  if(!cand.length)return;cand.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const all=propsAll(),nx=[...cur,{k,i:cand[0][2]}].slice(-14);all[propsKey(c)]=nx;localStorage.setItem(PROPK,JSON.stringify(all))}catch(e){}}
+function propMesh(k: any){const T=THREE,g=new T.Group();
+ if(k==='shop'){g.add(box(1.7,.95,1.5,0xf4e3c3,0,.48,0));g.add(box(1.85,.08,.55,0xffb21c,0,1.02,.62));g.add(box(.42,.62,.05,0x6b4a2f,-.35,.32,.76,false));g.add(box(.6,.38,.05,0x9fc5e0,.38,.55,.76,false));g.add(box(1.75,.1,1.55,0xe0cfa8,0,1.0,0))}
+ else if(k==='board'){[-.8,.8].forEach(x=>g.add(cyl(.05,.05,2.1,0x6b6f78,x,1.05,0,8)));g.add(box(2.1,1.05,.12,0x1e2944,0,2.0,0));g.add(box(1.9,.86,.04,0xfff8ec,0,2.0,.08,false));g.add(box(1.9,.22,.05,0xffb21c,0,1.68,.09,false))}
+ else if(k==='flag'){g.add(cyl(.04,.05,2.5,0xd9d4c8,0,1.25,0,8));g.add(box(.9,.55,.03,0x3ddc84,.46,2.2,0));g.add(cyl(.3,.36,.12,0xcfc6b0,0,.06,0,14))}
+ else{[0xff8a3d,0x7aa7ff,0x3ddc84].forEach((c,j)=>{const x=(j-1)*.45;g.add(cyl(.13,.15,.55,c,x,.38,0,10));g.add(meshAt(new T.SphereGeometry(.13,12,10),mat(0xf1c9a0),x,.78,0))})}
+ return g}
+function syncProps(){if(!W.on||!W.sc)return;const list=S&&S.co?propsFor():[],key=vcity()+'|'+JSON.stringify(list);if(W.propsKey===key)return;const prev=new Set((W.propsList||[]).map((x: any)=>x.i));W.propsKey=key;W.propsList=list;if(W.propsG)drop(W.sc,W.propsG);const g=new THREE.Group();
+ list.forEach((p: any)=>{const m=propMesh(p.k),[x,z]=tilePos(p.i);m.position.set(x,.2,z);m.rotation.y=((p.i*37)%4)*Math.PI/2;g.add(m);if(W.synced&&!RM&&!prev.has(p.i))try{puff(x,z)}catch(e){}});W.propsG=g;W.sc.add(g)}
+function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityTheme(vcity());const T=THREE,ph=S.phase,campus=ph==='hq'||(ph==='over'&&S.b.length>0);
  applySkin(ME&&ME.wallet?ME.wallet.skin:'classic');syncLand(campus);
  W.home.visible=!campus;setLandmark(ph==='intro'?(($('#ct')||{}).value||CT0()):campus?vcity():S.city);
  const want=done('incorp')&&!campus&&ph!=='intro'?S.co:'';if(W.homeTxt!==want){if(W.homeSign){drop(W.home,W.homeSign);W.homeSign=null}if(want){W.homeSign=label(want,'#8a5a2b','#fff8e6',.45);W.homeSign.position.set(0,2.8,0);W.home.add(W.homeSign)}W.homeTxt=want}
@@ -2303,7 +2322,7 @@ const A: any={
  idea:(v: any)=>{sel=v;IDEA_SET=true;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach((b: any)=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));{const sg=document.querySelector('.in-sug[data-for="co"]');if(sg)sg.outerHTML=sugHTML('co',CO_SUG(sc))}const p=$('#pitch');if(p){p.innerHTML=LH(pitchHTML(sc));p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}inSync()},
  ctyPick:(v: any)=>{if(v===CTY)return;const nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())})},
  inStep:(v: any)=>{if(v==='next'&&INSTEP===2&&!inCheck(2))return;setInStep(v==='next'?INSTEP+1:v==='prev'?INSTEP-1:+v)},nmPick:(v: any)=>{const [id,...r]=String(v).split('|'),el: any=$('#'+id);if(el){el.value=r.join('|');el.classList.remove('in-miss')}inSync()},start:()=>startGame(false),demo:()=>startGame(true),
- choose:(v: any)=>send({type:'choose',i:+v}),next:()=>{months++;if(months%4===0)interstitial('next-month');send({type:'next'})},
+ choose:(v: any)=>{try{const cd=cardById(S.card),ch=cd&&cd.c&&cd.c[+v];if(ch)addProp(ch.l)}catch(e){}return send({type:'choose',i:+v})},next:()=>{months++;if(months%4===0)interstitial('next-month');send({type:'next'})},
  tile:(v: any)=>{const i=+v,b=S.b.find((x: any)=>x.i===i);LM=b?{k:'bld',i}:{k:'build',i};renderModal()},
  build:(v: any)=>{const i=LM&&LM.i;LM=null;send({type:'build',t:v,i})},upgrade:(v: any)=>send({type:'upgrade',i:+v}),collect:(v: any)=>{snd('coin');send({type:'collect',i:+v})},
  collectAll:()=>{snd('coin');send({type:'collectAll'})},
