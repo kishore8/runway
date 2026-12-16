@@ -786,7 +786,7 @@ body.stage .hud .pill.hud-tog{min-height:36px;min-width:44px;justify-content:cen
 
 /* Phones: one thing at a time. While a decision card is open, the side panel (dilemma, checklist) steps aside
    instead of floating over the card, where both texts overprinted each other. */
-@media (max-width:760px){body.sheet-open #side{display:none}}
+
 /* Country chips: the currency badge already says which country; dropping the flag gives "Singapore" room to fit */
 .in-cty .in-flag{display:none}
 /* Set-up: the last bit of each step stays reachable above the sticky button, with a little air */
