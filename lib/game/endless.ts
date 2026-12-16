@@ -71,16 +71,11 @@ export async function engineStats() {
 }
 
 export async function founder(userId: string) {
-  const { data } = await db().from('profiles').select('rep,runs,best_ending').eq('id', userId).maybeSingle();
-  // migration 015 columns, read separately so the game still works before it runs
-  const { data: x } = await db().from('profiles').select('lessons,best_goal').eq('id', userId).maybeSingle();
-  // migration 021 columns, also read separately
-  const { data: y } = await db().from('profiles').select('dna,pledge').eq('id', userId).maybeSingle();
-  // migration 025 column, also read separately
-  const { data: z } = await db().from('profiles').select('crew').eq('id', userId).maybeSingle();
-  // migration 027 columns, and badges for the career map
-  const { data: a } = await db().from('profiles').select('album,earned').eq('id', userId).maybeSingle();
-  const { data: bd } = await db().from('profiles').select('badges').eq('id', userId).maybeSingle();
+  // one read for the whole profile; only if a column is missing (a migration not run yet) read it group by group
+  const read = async (cols: string) => (await db().from('profiles').select(cols).eq('id', userId).maybeSingle()) as { data: any; error: unknown };
+  const groups = ['rep,runs,best_ending', 'lessons,best_goal', 'dna,pledge', 'crew', 'album,earned', 'badges'];
+  const all = await read(groups.join(','));
+  const [data, x, y, z, a, bd] = all.error ? (await Promise.all(groups.map(read))).map((r) => r.data) : groups.map(() => all.data);
   const rep = data?.rep || 0;
   const level = levelOf(rep);
   return {
