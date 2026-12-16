@@ -116,10 +116,10 @@ export default function IndiaGame() {
             <h1>{s.company.name}</h1>
           </div>
           <span className="ri-stat"><span>Cash</span><b className={v.cash < 0 ? 'c' : ''}>{rs(v.cash)}</b></span>
-          <span className="ri-stat"><span>Hours</span><b className="t">{v.hours}</b></span>
+          <span className="ri-stat hours"><span>Hours</span><b className="t">{v.hours}</b></span>
         </header>
 
-        <City s={s} v={v} rain={mind.mood === 'danger' || (v.runway != null && v.runway < 3)} />
+        <City s={s} v={v} rain={v.week > 6 && ((v.runway != null && v.runway < 2) || v.cash < 0)} />
 
         <section className="ri-dock">
           {v.ended ? (
@@ -170,11 +170,14 @@ const confirmQuit = () => typeof window !== 'undefined' && window.confirm('Delet
 /* ---------- The city: every shape comes from the company's state ---------- */
 const iso = (gx: number, gy: number) => [195 + (gx - gy) * 30, 150 + (gx + gy) * 15] as const;
 const SLOTS: [number, number][] = [[2, 3], [4, 1], [5, 4], [1, 1], [3, 5], [6, 2], [0, 4], [5, 6], [6, 0]];
-const HEIGHT: Record<string, number> = { home: 34, cowork: 70, office: 96, darkstore: 40, roastery: 56, kitchen: 44, studio: 52, factory: 62, satellite: 58, gpu: 50 };
+const HEIGHT: Record<string, number> = { home: 34, cowork: 70, office: 96, darkstore: 40, roastery: 56, kitchen: 44, studio: 52, factory: 62, satellite: 58, gpu: 50, lab: 52, charger: 22, packhouse: 40, plant: 60 };
+// walls, shaded wall, roof: bright, one roof colour per kind of building
 const BODY: Record<string, [string, string, string]> = {
-  home: ['#55617f', '#454f6b', '#6b7898'], cowork: ['#55617f', '#454f6b', '#6b7898'], office: ['#2c3e6e', '#22325a', '#3a5290'],
-  darkstore: ['#2f5a48', '#244839', '#3d735c'], roastery: ['#6e5530', '#5a4527', '#a68350'], kitchen: ['#6e4a30', '#5a3c27', '#a6704a'],
-  studio: ['#4a3f7a', '#3b3263', '#6457a6'], factory: ['#4d5563', '#3e4552', '#6b7587'], satellite: ['#3a4f6e', '#2e3f59', '#5170a0'], gpu: ['#2e4a52', '#243b42', '#3f6a75'],
+  home: ['#fff1d6', '#e8d2a8', '#e5483b'], cowork: ['#d8ecff', '#b5d3f2', '#1e88e5'], office: ['#ece6ff', '#cbbff2', '#7e4fe0'],
+  darkstore: ['#dff5d0', '#bfe0aa', '#2e9d3a'], roastery: ['#f5dfc4', '#ddbf98', '#8b4a1f'], kitchen: ['#ffe2cc', '#f0c3a0', '#ff7a1a'],
+  studio: ['#ffe0f0', '#f2bcd8', '#e0438a'], factory: ['#e6e8ec', '#c6cad2', '#4a5568'], satellite: ['#e0f4ff', '#b8dcf0', '#00a3c4'],
+  gpu: ['#e2f7f0', '#bde6d8', '#0f9d7a'], lab: ['#f2fbff', '#cfe7f2', '#16a2d8'], charger: ['#eaffe0', '#c8ecb4', '#6cc417'],
+  packhouse: ['#fff6d9', '#ecdcae', '#d9a400'], plant: ['#fbe9ff', '#e3c6ee', '#b040d0'],
 };
 
 function Box({ gx, gy, h, col, lit, total }: { gx: number; gy: number; h: number; col: [string, string, string]; lit: number; total: number }) {
@@ -219,7 +222,7 @@ function City({ s, v, rain }: { s: GameState; v: View; rain: boolean }) {
   const used = v.campus.length;
   const trees = SLOTS.slice(used).map(([gx, gy], i) => { const [x, y] = iso(gx, gy); return <g key={i}><ellipse cx={x} cy={y + 4} rx="9" ry="4" fill="#0b1020" opacity=".4" /><circle cx={x} cy={y - 8} r="9" fill="#2f7a52" /><circle cx={x + 4} cy={y - 12} r="5" fill="#3ccb7f" opacity=".6" /></g>; });
   if (v.launched) tags.push({ x: 110, y: 340, text: `${v.customers.toLocaleString('en-IN')} ${v.unit[v.customers === 1 ? 0 : 1]}`, col: 'var(--green)' });
-  else tags.push({ x: 195, y: 360, text: v.blockers.length ? `Not launched: ${v.blockers[0]}` : 'Ready to launch', col: 'var(--coral)' });
+  else tags.push({ x: 195, y: 360, text: v.blockers.length ? 'Not launched yet' : 'Ready to launch', col: 'var(--coral)' });
   const last = tags[tags.length - 1];
   model.tags.push({ gx: v.launched ? 1.5 : 3.5, gy: 7.6, h: 0, text: last.text, col: last.col });
   const label = `Your company: ${v.campus.length} buildings, ${people} people, ${v.customers} ${v.unit[1]}`;

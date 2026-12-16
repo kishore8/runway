@@ -1,8 +1,10 @@
 'use client';
 /*
- * The 3D city. Every object comes from the company's state: one building per campus entry (height by type and level),
- * a lit window per person at the desks, a crane over anything under construction, a van per batch of weekly orders,
- * rain when money is short. Falls back to the flat map when WebGL is not available.
+ * The 3D town, in a bright toy-town style. Every object that matters comes from the company's state:
+ * one building per campus entry (height by type and level, roof colour by kind), a lit window per person at the desks,
+ * scaffolding and a crane over anything under construction, a van per batch of weekly orders, rain only in real trouble.
+ * Around it, a living neighbourhood (trees, neighbours' houses, people walking, rickshaws, clouds) so it never feels empty.
+ * New buildings pop up with a bounce. Drag to turn, pinch or scroll to zoom. Falls back to the flat map without WebGL.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
@@ -12,15 +14,18 @@ export type CityTag = { gx: number; gy: number; h: number; text: string; col: st
 export type CityModel = { items: CityItem[]; trees: [number, number][]; vans: number; rain: boolean; tags: CityTag[] };
 
 const U = 2; // world units per grid square
-const SCALE = 1 / 26; // svg pixels of height to world units
+const SCALE = 1 / 24; // svg pixels of height to world units
+const INK = 0x2b1d0e;
 
 function webgl() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
 }
+// a fixed pseudo-random sequence, so the neighbourhood looks the same every visit
+function seq(seed: number) { let x = seed; return () => ((x = (x * 16807) % 2147483647) / 2147483647); }
 
 export default function City3D({ model, label, fallback }: { model: CityModel; label: string; fallback: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
-  const api = useRef<{ build: (m: CityModel) => void; tags: () => void } | null>(null);
+  const api = useRef<{ build: (m: CityModel) => void } | null>(null);
   const [ok, setOk] = useState<boolean | null>(null);
   const [tags, setTags] = useState<{ x: number; y: number; text: string; col: string }[]>([]);
   const latest = useRef(model);
@@ -31,169 +36,243 @@ export default function City3D({ model, label, fallback }: { model: CityModel; l
     const el = box.current;
     let renderer: THREE.WebGLRenderer;
     try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' }); } catch { setOk(false); return; }
-    try {
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     el.appendChild(renderer.domElement);
     renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    try {
+      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    const scene = new THREE.Scene();
-    // a real perspective camera that orbits the block: drag to turn, pinch or scroll to zoom
-    const cam = new THREE.PerspectiveCamera(35, 1, 0.5, 300);
-    const centre = new THREE.Vector3(3.5 * U, 0, 3.5 * U);
-    const orbit = { yaw: Math.PI / 4, pitch: 0.62, dist: 34 };
-    const aim = () => {
-      orbit.pitch = Math.min(1.35, Math.max(0.25, orbit.pitch));
-      orbit.dist = Math.min(60, Math.max(16, orbit.dist));
-      cam.position.set(centre.x + orbit.dist * Math.cos(orbit.pitch) * Math.sin(orbit.yaw), orbit.dist * Math.sin(orbit.pitch), centre.z + orbit.dist * Math.cos(orbit.pitch) * Math.cos(orbit.yaw));
-      cam.lookAt(centre);
-      placeTags();
-    };
+      const scene = new THREE.Scene();
+      const cam = new THREE.PerspectiveCamera(32, 1, 0.5, 400);
+      const centre = new THREE.Vector3(3.5 * U, 0, 3.5 * U);
+      const orbit = { yaw: Math.PI / 4, pitch: 0.72, dist: 36 };
+      let moved = false;
 
-    // dusk light, bright enough to read every building
-    scene.add(new THREE.HemisphereLight(0xc4d2f0, 0x2a3a30, 2.2));
-    scene.add(new THREE.AmbientLight(0xffffff, 0.5));
-    const sun = new THREE.DirectionalLight(0xffd2a0, 2.4);
-    sun.position.set(centre.x - 14, 22, centre.z + 8);
-    sun.target.position.copy(centre);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18 });
-    sun.shadow.camera.updateProjectionMatrix();
-    scene.add(sun, sun.target);
+      // toon shading: three flat bands of light, like a painted toy
+      const ramp = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 180, 180, 180, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
+      ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+      const mats = new Map<string, THREE.Material>();
+      const toon = (c: string | number) => { const k = 't' + c; let m = mats.get(k); if (!m) { m = new THREE.MeshToonMaterial({ color: c, gradientMap: ramp }); mats.set(k, m); } return m; };
+      const glow = (c: string) => { const k = 'g' + c; let m = mats.get(k); if (!m) { m = new THREE.MeshBasicMaterial({ color: c }); mats.set(k, m); } return m; };
+      const outlineMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+      const geo = { box: new THREE.BoxGeometry(1, 1, 1), win: new THREE.BoxGeometry(0.34, 0.42, 0.06), ball: new THREE.IcosahedronGeometry(1, 1), cone: new THREE.ConeGeometry(1, 1, 4), cyl: new THREE.CylinderGeometry(1, 1, 1, 10) };
+      /** A mesh with a dark outline drawn behind it, so it reads like a toy at any size. */
+      const chunky = (g: THREE.BufferGeometry, m: THREE.Material, s: [number, number, number], at: [number, number, number], line = 0.06) => {
+        const grp = new THREE.Group();
+        const body = new THREE.Mesh(g, m); body.scale.set(...s); body.castShadow = true; body.receiveShadow = true; grp.add(body);
+        const ol = new THREE.Mesh(g, outlineMat); ol.scale.set(s[0] + line * 2, s[1] + line * 2, s[2] + line * 2); grp.add(ol);
+        grp.position.set(...at); return grp;
+      };
 
-    // the block: grass, an edge, the road
-    const ground = new THREE.Mesh(new THREE.BoxGeometry(8 * U, 0.4, 8 * U), new THREE.MeshLambertMaterial({ color: 0x1f3327 }));
-    ground.position.set(centre.x, -0.2, centre.z); ground.receiveShadow = true; scene.add(ground);
-    const road = new THREE.Mesh(new THREE.BoxGeometry(8 * U, 0.05, 1.4), new THREE.MeshLambertMaterial({ color: 0x2a3350 }));
-    road.position.set(centre.x, 0.03, 7.2 * U); road.receiveShadow = true; scene.add(road);
-    for (let i = 0; i < 8; i++) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.08), new THREE.MeshBasicMaterial({ color: 0x3f4a6e })); d.position.set(i * U + 0.6, 0.05, 7.2 * U); scene.add(d); }
+      // bright afternoon sun
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x7cb342, 1.6));
+      const sun = new THREE.DirectionalLight(0xfff1d0, 3.2);
+      sun.position.set(centre.x - 16, 26, centre.z + 12); sun.target.position.copy(centre);
+      sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+      Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22 }); sun.shadow.camera.updateProjectionMatrix();
+      sun.shadow.bias = -0.0008;
+      scene.add(sun, sun.target);
 
-    const world = new THREE.Group(); scene.add(world);
-    const vans: THREE.Object3D[] = [];
-    let rain: THREE.LineSegments | null = null;
-    const mats = new Map<string, THREE.Material>();
-    const mat = (c: string, emissive = false) => {
-      const k = c + emissive; let m = mats.get(k);
-      if (!m) { m = emissive ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshLambertMaterial({ color: c }); mats.set(k, m); }
-      return m;
-    };
-    const geo = { box: new THREE.BoxGeometry(1, 1, 1), win: new THREE.BoxGeometry(0.34, 0.42, 0.04) };
+      // the world around your block: a big lawn, a road, a fence, neighbours, trees
+      const R = seq(42), env = new THREE.Group(); scene.add(env);
+      const lawn = new THREE.Mesh(new THREE.CylinderGeometry(30, 30, 0.6, 48), toon('#7ccb4e')); lawn.position.set(centre.x, -0.32, centre.z); lawn.receiveShadow = true; env.add(lawn);
+      const block = new THREE.Mesh(new THREE.BoxGeometry(8 * U, 0.3, 8 * U), toon('#9bd96a')); block.position.set(centre.x, -0.12, centre.z); block.receiveShadow = true; env.add(block);
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) { const tile = new THREE.Mesh(new THREE.BoxGeometry(U, 0.02, U), toon('#8ed05e')); tile.position.set(i * U + U / 2, 0.04, j * U + U / 2); tile.receiveShadow = true; env.add(tile); }
+      const road = new THREE.Mesh(new THREE.BoxGeometry(60, 0.1, 2.2), toon('#6b7280')); road.position.set(centre.x, 0.02, 8 * U + 1.4); road.receiveShadow = true; env.add(road);
+      for (let x = -22; x < 36; x += 2) { const d = new THREE.Mesh(new THREE.BoxGeometry(1, 0.04, 0.16), glow('#ffffff')); d.position.set(x, 0.09, 8 * U + 1.4); env.add(d); }
+      const path = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 8 * U), toon('#e2c08a')); path.position.set(3.5 * U, 0.06, centre.z); path.receiveShadow = true; env.add(path);
+      // fence posts around the block, with a gate on the road side
+      for (let i = 0; i <= 16; i++) for (const [x, z] of [[i, 0], [i, 16], [0, i], [16, i]] as [number, number][]) {
+        if (z === 16 && Math.abs(x - 7) < 1.5) continue;
+        env.add(chunky(geo.box, toon('#c98a4b'), [0.14, 0.5, 0.14], [x, 0.25, z], 0.03));
+      }
+      // neighbours' houses beyond the fence, in soft colours so yours stand out
+      const roofs = ['#f08c7a', '#7fb3e8', '#f2c14e', '#a58fe0', '#78c99a'];
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2 + R() * 0.2, r = 19 + R() * 6;
+        const x = centre.x + Math.cos(a) * r, z = centre.z + Math.sin(a) * r;
+        if (z > 16 && z < 20) continue; // keep the road clear
+        const h = 1.2 + R() * 2.2, w = 1.6 + R() * 1.2;
+        env.add(chunky(geo.box, toon('#f7ead2'), [w, h, w], [x, h / 2, z]));
+        const roof = chunky(geo.cone, toon(roofs[i % roofs.length]), [w * 0.82, 1, w * 0.82], [x, h + 0.5, z]); roof.rotation.y = Math.PI / 4; env.add(roof);
+      }
+      for (let i = 0; i < 26; i++) {
+        const a = R() * Math.PI * 2, r = 17.5 + R() * 11, x = centre.x + Math.cos(a) * r, z = centre.z + Math.sin(a) * r;
+        if (z > 16 && z < 20) continue;
+        const s = 0.6 + R() * 0.5;
+        env.add(chunky(geo.cyl, toon('#8b5a2b'), [0.14, 0.7, 0.14], [x, 0.35, z], 0.03));
+        env.add(chunky(geo.ball, toon(R() > 0.3 ? '#3fae3a' : '#2e8b57'), [s, s, s], [x, 0.7 + s * 0.8, z]));
+      }
+      // clouds
+      const clouds: THREE.Group[] = [];
+      for (let i = 0; i < 5; i++) {
+        const c = new THREE.Group();
+        for (let k = 0; k < 3; k++) { const p = new THREE.Mesh(geo.ball, glow('#ffffff')); const s = 1.2 + R(); p.scale.set(s * 1.4, s * 0.8, s); p.position.set(k * 1.6 - 1.6, R() * 0.4, R() - 0.5); c.add(p); }
+        c.position.set(centre.x - 20 + i * 9, 15 + R() * 4, centre.z - 14 + R() * 10); scene.add(c); clouds.push(c);
+      }
+      // people walking and rickshaws on the road: life whether or not you have launched
+      const walkers: { g: THREE.Group; t: number; speed: number; route: THREE.Vector3[] }[] = [];
+      const shirts = ['#e5483b', '#1e88e5', '#ffb000', '#8a5cd6', '#2e9d3a', '#ff7aa8'];
+      for (let i = 0; i < 7; i++) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(geo.cyl, toon(shirts[i % shirts.length])); body.scale.set(0.16, 0.36, 0.16); body.position.y = 0.32; body.castShadow = true; g.add(body);
+        const head = new THREE.Mesh(geo.ball, toon('#c68a5a')); head.scale.setScalar(0.13); head.position.y = 0.62; g.add(head);
+        const route = i < 4
+          ? [new THREE.Vector3(3.5 * U + (i % 2 ? 0.25 : -0.25), 0, 0.5), new THREE.Vector3(3.5 * U + (i % 2 ? 0.25 : -0.25), 0, 15.5)]
+          : [new THREE.Vector3(-14, 0, 17.1), new THREE.Vector3(30, 0, 17.1)];
+        walkers.push({ g, t: R() * 2, speed: 0.03 + R() * 0.03, route }); scene.add(g);
+      }
+      const ricks: THREE.Group[] = [];
+      for (let i = 0; i < 2; i++) {
+        const g = new THREE.Group();
+        g.add(chunky(geo.box, toon('#ffd400'), [0.9, 0.5, 0.6], [0, 0.42, 0], 0.04));
+        g.add(chunky(geo.box, toon('#2e9d3a'), [0.7, 0.18, 0.64], [-0.05, 0.78, 0], 0.04));
+        g.position.set(0, 0, 18.6 - i * 0.9); g.userData.offset = i * 0.5; g.userData.dir = i ? -1 : 1; scene.add(g); ricks.push(g);
+      }
 
-    function build(m: CityModel) {
-      for (const c of [...world.children]) world.remove(c);
-      vans.length = 0;
-      for (const it of m.items) {
-        const x = it.gx * U + U / 2, z = it.gy * U + U / 2;
-        if (it.building) {
-          // a dashed plot and a crane
-          const plot = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 1.5), mat('#ffb020'));
-          plot.position.set(x, 0.04, z); world.add(plot);
-          const mast = new THREE.Mesh(geo.box, mat('#ffb020')); mast.scale.set(0.12, 3.4, 0.12); mast.position.set(x - 0.5, 1.7, z - 0.5); world.add(mast);
-          const jib = new THREE.Mesh(geo.box, mat('#ffb020')); jib.scale.set(2.4, 0.1, 0.1); jib.position.set(x + 0.4, 3.35, z - 0.5); world.add(jib);
-          const hook = new THREE.Mesh(geo.box, mat('#c9d1e0')); hook.scale.set(0.03, 1, 0.03); hook.position.set(x + 1.3, 2.8, z - 0.5); world.add(hook);
-          continue;
+      const world = new THREE.Group(); scene.add(world);
+      const vans: THREE.Group[] = [];
+      const pops: { g: THREE.Object3D; t: number }[] = [];
+      const seen = new Set<string>();
+      let first = true;
+      let rain: THREE.LineSegments | null = null;
+
+      function build(m: CityModel) {
+        for (const c of [...world.children]) world.remove(c);
+        vans.length = 0; pops.length = 0;
+        for (const it of m.items) {
+          const x = it.gx * U + U / 2, z = it.gy * U + U / 2;
+          const g = new THREE.Group(); g.position.set(x, 0, z); world.add(g);
+          const k = it.id + (it.building ? 'b' : 'd');
+          // pop up anything new since the last week (not everything on first load)
+          if (!seen.has(k)) { seen.add(k); if (!first) { g.scale.setScalar(0.01); pops.push({ g, t: 0 }); } }
+          if (it.building) {
+            g.add(chunky(geo.box, toon('#d9a066'), [1.7, 0.1, 1.7], [0, 0.05, 0]));
+            for (const [sx, sz] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) g.add(chunky(geo.box, toon('#ffb000'), [0.08, 1.4, 0.08], [sx, 0.7, sz], 0.03));
+            g.add(chunky(geo.box, toon('#ffb000'), [1.5, 0.08, 0.08], [0, 1.4, -0.7], 0.03));
+            g.add(chunky(geo.box, toon('#f2c14e'), [0.16, 4, 0.16], [-0.9, 2, -0.9], 0.04));
+            const jib = chunky(geo.box, toon('#f2c14e'), [3, 0.14, 0.14], [0.4, 4, -0.9], 0.04); jib.userData.spin = true; g.add(jib);
+            g.add(chunky(geo.box, toon('#4a5568'), [0.4, 0.3, 0.4], [-0.9, 4.15, -0.9], 0.04));
+            continue;
+          }
+          const h = Math.max(1, it.h * SCALE);
+          g.add(chunky(geo.box, toon(it.col[0]), [1.6, h, 1.6], [0, h / 2, 0]));
+          const roof = chunky(geo.cone, toon(it.col[2]), [1.45, 0.9, 1.45], [0, h + 0.45, 0]); roof.rotation.y = Math.PI / 4; g.add(roof);
+          g.add(chunky(geo.box, toon('#8b5a2b'), [0.42, 0.62, 0.06], [0, 0.31, 0.81], 0.03));
+          const rows = Math.max(1, Math.floor((h - 0.7) / 0.62));
+          let n = 0;
+          for (let r = 0; r < rows && n < it.windows; r++) for (let c = 0; c < 2 && n < it.windows; c++, n++) {
+            const on = n < it.lit, colr = on ? '#ffe066' : '#9fc7e8', y = 0.95 + r * 0.62;
+            const a = new THREE.Mesh(geo.win, on ? glow(colr) : toon(colr)); a.position.set(-0.4 + c * 0.8, y, 0.81); g.add(a);
+            const b = new THREE.Mesh(geo.win, on ? glow(colr) : toon(colr)); b.rotation.y = Math.PI / 2; b.position.set(0.81, y, -0.4 + c * 0.8); g.add(b);
+          }
         }
-        const h = Math.max(0.8, it.h * SCALE);
-        const body = new THREE.Mesh(geo.box, mat(it.col[0]));
-        body.scale.set(1.5, h, 1.5); body.position.set(x, h / 2, z); body.castShadow = true; body.receiveShadow = true; world.add(body);
-        const roof = new THREE.Mesh(geo.box, mat(it.col[2])); roof.scale.set(1.56, 0.08, 1.56); roof.position.set(x, h + 0.04, z); world.add(roof);
-        // windows on the two faces the camera sees; lit ones glow
-        const rows = Math.max(1, Math.floor((h - 0.3) / 0.62)), per = 2;
-        let n = 0;
-        for (let r = 0; r < rows && n < it.windows; r++) for (let c = 0; c < per && n < it.windows; c++, n++) {
-          const on = n < it.lit, colr = on ? (n % 2 ? '#ffd27a' : '#ffb020') : it.col[1];
-          const y = 0.45 + r * 0.62;
-          const a = new THREE.Mesh(geo.win, mat(colr, on)); a.position.set(x - 0.35 + c * 0.7, y, z + 0.77); world.add(a);
-          const b = new THREE.Mesh(geo.win, mat(colr, on)); b.rotation.y = Math.PI / 2; b.position.set(x + 0.77, y, z - 0.35 + c * 0.7); world.add(b);
+        first = false;
+        for (const [gx, gy] of m.trees) {
+          const x = gx * U + U / 2, z = gy * U + U / 2, s = 0.55;
+          world.add(chunky(geo.cyl, toon('#8b5a2b'), [0.12, 0.6, 0.12], [x, 0.3, z], 0.03));
+          world.add(chunky(geo.ball, toon('#3fae3a'), [s, s, s], [x, 0.95, z]));
+          world.add(chunky(geo.ball, toon('#ff7aa8'), [0.08, 0.08, 0.08], [x + 0.35, 0.1, z + 0.4], 0.02));
         }
+        for (let i = 0; i < m.vans; i++) {
+          const v = new THREE.Group();
+          v.add(chunky(geo.box, toon('#ffffff'), [0.95, 0.6, 0.6], [0, 0.42, 0], 0.04));
+          v.add(chunky(geo.box, toon('#1e88e5'), [0.35, 0.45, 0.58], [0.62, 0.34, 0], 0.04));
+          v.position.set(0, 0, 8 * U + 0.9); v.userData.offset = i / Math.max(1, m.vans);
+          world.add(v); vans.push(v);
+        }
+        if (rain) { scene.remove(rain); rain.geometry.dispose(); rain = null; }
+        if (m.rain) {
+          const pts: number[] = [];
+          for (let i = 0; i < 500; i++) { const x = centre.x - 18 + Math.random() * 36, y = Math.random() * 16, z = centre.z - 18 + Math.random() * 36; pts.push(x, y, z, x - 0.05, y - 0.6, z); }
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+          rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xdfe8f5, transparent: true, opacity: 0.6 }));
+          scene.add(rain);
+        }
+        sun.intensity = m.rain ? 1.2 : 3.2;
+        placeTags();
       }
-      for (const [gx, gy] of m.trees) {
-        const x = gx * U + U / 2, z = gy * U + U / 2;
-        const trunk = new THREE.Mesh(geo.box, mat('#5a4527')); trunk.scale.set(0.12, 0.4, 0.12); trunk.position.set(x, 0.2, z); world.add(trunk);
-        const top = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), mat('#2f7a52')); top.position.set(x, 0.75, z); top.castShadow = true; world.add(top);
-      }
-      for (let i = 0; i < m.vans; i++) {
-        const v = new THREE.Group();
-        const b = new THREE.Mesh(geo.box, mat('#eef2f8')); b.scale.set(0.7, 0.4, 0.38); b.position.y = 0.26; b.castShadow = true; v.add(b);
-        const c = new THREE.Mesh(geo.box, mat('#34c6d3')); c.scale.set(0.24, 0.3, 0.36); c.position.set(0.42, 0.2, 0); v.add(c);
-        v.position.set(0, 0, 7.2 * U + (i % 2 ? 0.3 : -0.3)); v.userData.offset = i / Math.max(1, m.vans);
-        world.add(v); vans.push(v);
-      }
-      if (rain) { scene.remove(rain); rain.geometry.dispose(); rain = null; }
-      if (m.rain) {
-        const pts: number[] = [];
-        for (let i = 0; i < 400; i++) { const x = Math.random() * 8 * U, y = Math.random() * 12, z = Math.random() * 8 * U; pts.push(x, y, z, x - 0.05, y - 0.5, z); }
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-        rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x7d8db3, transparent: true, opacity: 0.45 }));
-        scene.add(rain);
-      }
-      sun.intensity = m.rain ? 0.6 : 1.6;
-      placeTags();
-    }
 
-    function size() {
-      const w = el.clientWidth || 1, h = el.clientHeight || 1;
-      cam.aspect = w / h;
-      // narrow phones need to stand further back to see the whole block
-      if (!moved) orbit.dist = cam.aspect < 0.8 ? 42 : cam.aspect < 1.2 ? 36 : 30;
-      cam.updateProjectionMatrix();
-      renderer.setSize(w, h, false);
-      aim();
-    }
-    let moved = false;
-    const pts = new Map<number, { x: number; y: number }>();
-    let pinch = 0;
-    const down = (e: PointerEvent) => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); };
-    const move = (e: PointerEvent) => {
-      const p = pts.get(e.pointerId); if (!p) return;
-      if (pts.size === 1) { orbit.yaw -= (e.clientX - p.x) * 0.008; orbit.pitch += (e.clientY - p.y) * 0.006; }
-      p.x = e.clientX; p.y = e.clientY;
-      if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) orbit.dist *= pinch / d; pinch = d; }
-      moved = true; aim();
-    };
-    const up = (e: PointerEvent) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
-    const wheel = (e: WheelEvent) => { e.preventDefault(); orbit.dist *= 1 + Math.sign(e.deltaY) * 0.08; moved = true; aim(); };
-    el.style.touchAction = 'none';
-    el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', wheel, { passive: false });
-    function placeTags() {
-      const w = el.clientWidth, h = el.clientHeight, v = new THREE.Vector3();
-      setTags(latest.current.tags.map((t) => {
-        v.set(t.gx * U + U / 2, Math.max(0.8, t.h * SCALE) + 0.9, t.gy * U + U / 2).project(cam);
-        return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, text: t.text, col: t.col };
-      }));
-    }
+      function placeTags() {
+        const w = el.clientWidth, h = el.clientHeight, v = new THREE.Vector3();
+        setTags(latest.current.tags.map((t) => {
+          v.set(t.gx * U + U / 2, Math.max(1, t.h * SCALE) + 1.5, t.gy * U + U / 2).project(cam);
+          return { x: Math.min(w - 60, Math.max(60, ((v.x + 1) / 2) * w)), y: Math.min(h - 16, Math.max(16, ((1 - v.y) / 2) * h)), text: t.text, col: t.col };
+        }));
+      }
+      const aim = () => {
+        orbit.pitch = Math.min(1.3, Math.max(0.35, orbit.pitch));
+        orbit.dist = Math.min(70, Math.max(14, orbit.dist));
+        cam.position.set(centre.x + orbit.dist * Math.cos(orbit.pitch) * Math.sin(orbit.yaw), orbit.dist * Math.sin(orbit.pitch), centre.z + orbit.dist * Math.cos(orbit.pitch) * Math.cos(orbit.yaw));
+        cam.lookAt(centre.x, 0, centre.z);
+        placeTags();
+      };
+      function size() {
+        const w = el.clientWidth || 1, h = el.clientHeight || 1;
+        cam.aspect = w / h;
+        if (!moved) orbit.dist = cam.aspect < 0.8 ? 46 : cam.aspect < 1.2 ? 38 : 32;
+        cam.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+        aim();
+      }
 
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let raf = 0, last = performance.now(), t = 0;
-    const frame = (now: number) => {
+      // drag to turn, pinch or scroll to zoom
+      const pts = new Map<number, { x: number; y: number }>();
+      let pinch = 0;
+      const down = (e: PointerEvent) => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); };
+      const move = (e: PointerEvent) => {
+        const p = pts.get(e.pointerId); if (!p) return;
+        if (pts.size === 1) { orbit.yaw -= (e.clientX - p.x) * 0.008; orbit.pitch += (e.clientY - p.y) * 0.006; }
+        p.x = e.clientX; p.y = e.clientY;
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) orbit.dist *= pinch / d; pinch = d; }
+        moved = true; aim();
+      };
+      const up = (e: PointerEvent) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
+      const wheel = (e: WheelEvent) => { e.preventDefault(); orbit.dist *= 1 + Math.sign(e.deltaY) * 0.08; moved = true; aim(); };
+      el.style.touchAction = 'none';
+      el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      el.addEventListener('wheel', wheel, { passive: false });
+
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const back = (x: number) => { const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); }; // overshoot, then settle
+      let raf = 0, last = performance.now(), t = 0;
+      const frame = (now: number) => {
+        raf = requestAnimationFrame(frame);
+        if (document.hidden) return;
+        const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        for (const p of pops) { p.t = Math.min(1, p.t + dt * 2.2); p.g.scale.setScalar(still ? 1 : Math.max(0.01, back(p.t))); }
+        if (!still) {
+          t += dt;
+          for (const v of vans) v.position.x = -10 + ((t * 0.07 + v.userData.offset) % 1) * 36;
+          for (const r of ricks) { const p = (t * 0.05 + r.userData.offset) % 1; r.position.x = r.userData.dir > 0 ? -14 + p * 44 : 30 - p * 44; r.rotation.y = r.userData.dir > 0 ? 0 : Math.PI; r.position.y = Math.abs(Math.sin(t * 9 + r.userData.offset * 7)) * 0.04; }
+          for (const w of walkers) {
+            w.t = (w.t + dt * w.speed) % 2; const f = w.t < 1 ? w.t : 2 - w.t;
+            w.g.position.lerpVectors(w.route[0], w.route[1], f); w.g.position.y = Math.abs(Math.sin(t * 8 + w.speed * 50)) * 0.06;
+          }
+          for (const c of clouds) { c.position.x += dt * 0.5; if (c.position.x > centre.x + 26) c.position.x = centre.x - 26; }
+          world.traverse((o) => { if (o.userData.spin) o.rotation.y = Math.sin(t * 0.4) * 0.6; });
+          if (rain) { const a = rain.geometry.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * 16; if (y < 0) y += 16; a.setY(i, y); } a.needsUpdate = true; }
+        } else { for (const p of pops) p.g.scale.setScalar(1); }
+        renderer.render(scene, cam);
+      };
+      const ro = new ResizeObserver(size); ro.observe(el);
+      api.current = { build };
+      size(); build(latest.current);
       raf = requestAnimationFrame(frame);
-      if (document.hidden) return;
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (!still) t += dt;
-      for (const v of vans) { const p = ((t * 0.08 + v.userData.offset) % 1); v.position.x = p * 8 * U; }
-      if (rain && !still) { const a = rain.geometry.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * 14; if (y < 0) y += 12; a.setY(i, y); } a.needsUpdate = true; }
-      renderer.render(scene, cam);
-    };
-    const ro = new ResizeObserver(size); ro.observe(el);
-    api.current = { build, tags: placeTags };
-    size(); build(latest.current);
-    raf = requestAnimationFrame(frame);
-    setOk(true);
-    return () => {
-      cancelAnimationFrame(raf); ro.disconnect(); api.current = null;
-      el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); el.removeEventListener('wheel', wheel);
-      scene.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) o.geometry.dispose(); });
-      mats.forEach((m) => m.dispose()); renderer.dispose(); renderer.domElement.remove();
-    };
+      setOk(true);
+      return () => {
+        cancelAnimationFrame(raf); ro.disconnect(); api.current = null;
+        el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move);
+        el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); el.removeEventListener('wheel', wheel);
+        scene.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) o.geometry.dispose(); });
+        mats.forEach((m) => m.dispose()); outlineMat.dispose(); ramp.dispose(); renderer.dispose(); renderer.domElement.remove();
+      };
     } catch (err) {
       // anything failing while the 3D starts: show the flat map instead of an empty box
-      console.error('[runway] 3D city failed, using the flat map', err);
-      renderer.dispose(); renderer.domElement.remove(); setOk(false); return;
+      console.error('[runway] 3D town failed, using the flat map', err);
+      renderer.dispose(); renderer.domElement.remove(); setOk(false);
     }
   }, []);
 
