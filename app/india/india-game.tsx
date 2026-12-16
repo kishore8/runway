@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode
 import './india.css';
 import City3D, { type CityModel } from './city3d';
 import { newGame, play, view, SECTORS, SECTOR_IDS, ORIGINS, ORIGIN_IDS, CITIES, type GameState, type GameEvent, type Play } from '@/lib/india/api';
+import { createOutbox } from '@/lib/india/outbox';
 import { read, advice, forecast } from '@/lib/india/systems/brain';
 import { describe } from '@/lib/india/systems/memory';
 import type { SectorId } from '@/lib/india/data/sectors';
@@ -36,6 +37,7 @@ export default function IndiaGame() {
   // online: saved to your account and played on the server; local: saved in this browser only (not signed in)
   const [online, setOnline] = useState(false);
   const ver = useRef(0);
+  const outbox = useRef(createOutbox()).current; // moves go out one at a time, so quick taps never collide
 
   useEffect(() => {
     let gone = false;
@@ -62,11 +64,11 @@ export default function IndiaGame() {
   const mind = useMemo(() => (s ? read(s) : null), [s]);
 
   function go(a: Play) {
-    if (!s) return false;
+    if (!s || (online && busy)) return false; // the week is turning on the server
     const r = play(s, a);
     if (r.error) { setErr(r.error); return false; }
     setS(r.state);
-    if (online) send({ action: a, version: ver.current }).then((j) => { if (j?.state !== undefined) setS(j.state); });
+    if (online) outbox.push(() => send({ action: a, version: ver.current })).then(({ res: j, last }) => { if (last && j?.state !== undefined) setS(j.state); });
     else save(r.state);
     return true;
   }
@@ -75,7 +77,7 @@ export default function IndiaGame() {
     setBusy(true);
     const before = { week: s.week, cash: s.cash, customers: s.customers, energy: s.founder.energy };
     let next: GameState | null = null, events: GameEvent[] = [];
-    if (online) { const j = await send({ action: { t: 'endWeek' }, version: ver.current }); if (j?.state) { next = j.state; events = j.events ?? []; } }
+    if (online) { const { res: j } = await outbox.push(() => send({ action: { t: 'endWeek' }, version: ver.current })); if (j?.state) { next = j.state; events = j.events ?? []; } }
     else { const r = play(s, { t: 'endWeek' }); if (r.error) setErr(r.error); else { next = r.state; events = r.events; save(r.state); } }
     setBusy(false);
     if (!next || next.week === s.week) { if (next) setS(next); return; }
@@ -88,7 +90,7 @@ export default function IndiaGame() {
     setS(g); save(g); setScreen('home');
   }
   async function quit() {
-    if (online) await send({ abandon: true }); else save(null);
+    if (online) await outbox.push(() => send({ abandon: true })); else save(null);
     setS(null);
   }
 
