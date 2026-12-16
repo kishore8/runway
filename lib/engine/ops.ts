@@ -6,6 +6,7 @@
  * company is; this file turns it into the number a real ops lead would watch, and describes the
  * day's problem in that business's language.
  */
+import { buildIt } from './business.ts';
 export const OPS = {
   marketplace: { metric: 'Average delivery time', fmt: (h: any) => `${Math.round(15 + (100 - h) * 0.4)} min`, good: 'under 25 min', unit: 'order', units: 'orders', crew: 'riders', site: 'dark store', thing: 'delivery' },
   software: { metric: 'Uptime this month', fmt: (h: any) => `${(99.99 - (100 - h) * 0.02).toFixed(2)}%`, good: 'above 99.9%', unit: 'request', units: 'requests', crew: 'on-call engineers', site: 'server cluster', thing: 'service' },
@@ -60,7 +61,7 @@ export const OPS_PROBLEMS = {
     text: `Your main supplier delivered late and short this week. Without a ${x.o.site} buffer, ${x.o.units} are going unfilled.`,
     c: [
       { l: 'Pay a backup supplier 15% more', opsPct: 2, ops: 10, t: 'The gap is filled. Margins are thinner this month.' },
-      { l: `Build a ${x.build} buffer`, build: true, ops: 4, t: 'Next time, you will have stock to fall back on.' },
+      { l: `${buildIt(x.build)} as a buffer`, build: true, ops: 4, t: 'Next time, you will have stock to fall back on.' },
       { l: 'Wait for the main supplier', fx: { usersPct: -2 }, ops: 0, t: 'Some customers try a rival while you wait.' },
     ],
   }),
