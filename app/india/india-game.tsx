@@ -107,62 +107,77 @@ export default function IndiaGame() {
   const waiting = v.inbox.filter((m) => !m.answered);
   const msg = open ? v.inbox.find((m) => m.id === open) : null;
 
+  const close = () => setScreen('home');
+  const level = Math.max(1, Math.min(99, 1 + (s.raised?.length ?? 0) * 2 + Math.floor(Math.log2(1 + v.customers)) + Math.floor(v.headcount / 3)));
   return (
-    <div className="ri">
-      <div className="ri-app wide">
-        <header className="ri-top">
-          <div className="title">
-            <span className="mut small">Week {v.week + 1} · {v.date}{online ? '' : <> · <a href="/login?next=/india" style={{ color: 'var(--teal)' }}>sign in to save online</a></>}</span>
-            <h1>{s.company.name}</h1>
-          </div>
-          <span className="ri-stat"><span>Cash</span><b className={v.cash < 0 ? 'c' : ''}>{rs(v.cash)}</b></span>
-          <span className="ri-stat hours"><span>Hours</span><b className="t">{v.hours}</b></span>
-        </header>
+    <div className="ri ri-game">
+      {/* the town is the whole screen; everything else floats on it */}
+      <City s={s} v={v} rain={v.week > 6 && ((v.runway != null && v.runway < 2) || v.cash < 0)} onPick={() => setScreen('company')} />
 
-        <City s={s} v={v} rain={v.week > 6 && ((v.runway != null && v.runway < 2) || v.cash < 0)} />
+      <header className="ri-hud-top">
+        <div className="ri-badge-name">
+          <span className="ri-shield" aria-label={`Level ${level}`}>{level}</span>
+          <span className="who"><b>{s.company.name}</b><span>Week {v.week + 1} · {v.date}</span>
+            {!online && <a href="/login?next=/india">Sign in to save online</a>}</span>
+        </div>
+        <div className="ri-res">
+          <span className="ri-bar-res gold"><i style={{ width: `${Math.max(4, Math.min(100, (v.cash / Math.max(1, v.cash + v.payroll * 3)) * 100))}%` }} /><b>{rs(v.cash)}</b></span>
+          <span className="ri-bar-res blue"><i style={{ width: `${(v.hours / 60) * 100}%` }} /><b>{v.hours} hrs</b></span>
+          <span className="ri-bar-res green"><i style={{ width: `${v.launched ? Math.min(100, 10 + Math.log10(1 + v.customers) * 25) : 4}%` }} /><b>{v.launched ? `${Math.round(v.customers).toLocaleString('en-IN')} ${v.unit[1]}` : 'Not launched'}</b></span>
+        </div>
+      </header>
 
-        <section className="ri-dock">
-          {v.ended ? (
-            <div className="ri-card"><h2 style={{ fontSize: 20 }}>{({ broke: 'The money ran out', ipo: 'You rang the bell', acquired: 'You sold the company', burnout: 'You burned out', shutdown: 'You closed the company' } as Record<string, string>)[v.ended.kind] ?? 'The company has ended'}</h2><p className="mut" style={{ margin: '6px 0 12px' }}>{v.ended.text}</p>
-              <button className="ri-main" onClick={quit}>Start a new company</button></div>
-          ) : (<>
-            {waiting[0] ? (
-              <button className="ri-card ri-msg" onClick={() => { setOpen(waiting[0].id); setScreen('msg'); }}>
-                <span className="ri-face" aria-hidden="true">{initials(waiting[0].from)}</span>
-                <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <span className="mut small">{waiting[0].from} · {waiting[0].expiresWeek - v.week <= 1 ? 'reply this week' : `${waiting[0].expiresWeek - v.week} weeks to reply`}</span>
-                  <span style={{ fontSize: 16, fontWeight: 700 }}>{waiting[0].title}</span>
-                </span>
-                {waiting.length > 1 && <span className="ri-badge">{waiting.length}</span>}
-              </button>
-            ) : (
-              <div className="ri-card mut" style={{ fontSize: 14 }}>{advice(s)[0]?.text ?? 'No messages waiting. Spend your hours, then end the week.'}</div>
-            )}
-            <div className="ri-row3">
-              <button className="ri-btn mid" disabled={v.hours < v.hoursFor.sell || !v.launched} onClick={() => go({ t: 'sell' })}>{v.launched ? `Sell · ${v.hoursFor.sell}h` : 'Sell · not launched'}</button>
-              <button className="ri-btn mid" disabled={v.hours < v.hoursFor.build} onClick={() => go({ t: 'build' })}>Build · {v.hoursFor.build}h</button>
-              <button className="ri-btn mid" onClick={() => setScreen('company')}>More</button>
-            </div>
-            <nav className="ri-tabs" aria-label="Screens">
-              {([['inbox', `Inbox${waiting.length ? ` ${waiting.length}` : ''}`], ['money', 'Money'], ['books', 'Books'], ['brain', 'Brain'], ['company', 'Company']] as const).map(([k, l]) => (
-                <button key={k} onClick={() => setScreen(k)} aria-current={screen === k ? 'page' : undefined}>{l}</button>
-              ))}
-            </nav>
-            <button className="ri-main" disabled={busy} onClick={endWeek}>End week {v.week + 1}</button>
-          </>)}
-        </section>
+      {!v.ended && (waiting[0] ? (
+        <button className="ri-bubble" onClick={() => { setOpen(waiting[0].id); setScreen('msg'); }}>
+          <span className="ri-face" aria-hidden="true">{initials(waiting[0].from)}</span>
+          <span className="txt"><span className="from">{waiting[0].from} · {waiting[0].expiresWeek - v.week <= 1 ? 'reply this week' : `${waiting[0].expiresWeek - v.week} weeks`}</span><b>{waiting[0].title}</b></span>
+          {waiting.length > 1 && <span className="ri-badge">{waiting.length}</span>}
+        </button>
+      ) : (
+        <div className="ri-bubble quiet"><span className="txt"><b>{advice(s)[0]?.text ?? 'Spend your hours, then end the week.'}</b></span></div>
+      ))}
 
-        {screen === 'home' && <aside className="ri-side" aria-label="What needs you"><Brain s={s} onBack={() => setScreen('brain')} inline /></aside>}
-        {screen === 'msg' && msg && <Message m={msg} week={v.week} hours={v.hours} onBack={() => setScreen(waiting.length > 1 ? 'inbox' : 'home')} onPick={(i) => { if (go({ t: 'reply', id: msg.id, choice: i })) setScreen('home'); }} />}
-        {screen === 'inbox' && <Inbox v={v} onBack={() => setScreen('home')} onOpen={(id) => { setOpen(id); setScreen('msg'); }} />}
-        {screen === 'replay' && replay && <ReplaySheet r={replay} s={s} v={v} onDone={() => setScreen('home')} />}
-        {screen === 'books' && <Books s={s} v={v} go={go} onBack={() => setScreen('home')} />}
-        {screen === 'money' && <Money v={v} go={go} onBack={() => setScreen('home')} />}
-        {screen === 'brain' && <Brain s={s} onBack={() => setScreen('home')} />}
-        {screen === 'company' && <Company s={s} v={v} go={go} onBack={() => setScreen('home')} onQuit={() => { if (confirmQuit()) quit(); }} />}
-        {err && <div className="ri-toast" role="alert">{err}</div>}
-      </div>
+      {!v.ended && <nav className="ri-hud-bottom" aria-label="Actions and screens">
+        <RoundBtn icon="sell" label={v.launched ? `Sell ${v.hoursFor.sell}h` : 'Sell'} disabled={v.hours < v.hoursFor.sell || !v.launched} tone="green" onClick={() => go({ t: 'sell' })} />
+        <RoundBtn icon="build" label={`Build ${v.hoursFor.build}h`} disabled={v.hours < v.hoursFor.build} tone="blue" onClick={() => go({ t: 'build' })} />
+        <RoundBtn icon="inbox" label="Inbox" count={waiting.length} onClick={() => setScreen('inbox')} />
+        <RoundBtn icon="money" label="Money" onClick={() => setScreen('money')} />
+        <RoundBtn icon="books" label="Books" onClick={() => setScreen('books')} />
+        <RoundBtn icon="brain" label="Brain" onClick={() => setScreen('brain')} />
+        <RoundBtn icon="company" label="Company" onClick={() => setScreen('company')} />
+      </nav>}
+      {!v.ended && <button className="ri-end" disabled={busy} onClick={endWeek}><span>End</span><b>week {v.week + 1}</b></button>}
+
+      {v.ended && <Sheet title={({ broke: 'The money ran out', ipo: 'You rang the bell!', acquired: 'You sold the company', burnout: 'You burned out', shutdown: 'You closed the company' } as Record<string, string>)[v.ended.kind] ?? 'The company has ended'} onBack={quit}>
+        <p>{v.ended.text}</p><button className="ri-main" onClick={quit}>Start a new company</button></Sheet>}
+      {screen === 'msg' && msg && <Message m={msg} week={v.week} hours={v.hours} onBack={() => setScreen(waiting.length > 1 ? 'inbox' : 'home')} onPick={(i) => { if (go({ t: 'reply', id: msg.id, choice: i })) setScreen('home'); }} />}
+      {screen === 'inbox' && <Inbox v={v} onBack={close} onOpen={(id) => { setOpen(id); setScreen('msg'); }} />}
+      {screen === 'replay' && replay && <ReplaySheet r={replay} s={s} v={v} onDone={close} />}
+      {screen === 'books' && <Books s={s} v={v} go={go} onBack={close} />}
+      {screen === 'money' && <Money v={v} go={go} onBack={close} />}
+      {screen === 'brain' && <Brain s={s} onBack={close} />}
+      {screen === 'company' && <Company s={s} v={v} go={go} onBack={close} onQuit={() => { if (confirmQuit()) quit(); }} />}
+      {err && <div className="ri-toast" role="alert">{err}</div>}
     </div>
+  );
+}
+
+const ICONS: Record<string, string> = {
+  sell: 'M3 10v4h3l5 4V6L6 10H3zm13.5 2a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z',
+  build: 'M22.7 19 13.6 9.9a6.4 6.4 0 0 0-1.5-6.9A6.6 6.6 0 0 0 4.7 1.7L9 6 6 9 1.6 4.7A6.6 6.6 0 0 0 2.9 12a6.4 6.4 0 0 0 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.3z',
+  inbox: 'M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z',
+  money: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm3.5 6H13c.4.4.7.9.8 1.5h1.7v1.5h-1.7A3.2 3.2 0 0 1 11 14l3.6 4h-2.1L9 14v-1.3h1.5c.9 0 1.6-.5 1.8-1.2H8.5V10h3.8c-.2-.7-.9-1.2-1.8-1.2h-2V7.3h7v.7z',
+  books: 'M18 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM8 6h8v2H8V6zm0 4h8v2H8v-2zm0 4h5v2H8v-2z',
+  brain: 'M9 21c0 .6.4 1 1 1h4c.6 0 1-.4 1-1v-1H9v1zm3-19a7 7 0 0 0-4 12.7V17c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-2.3A7 7 0 0 0 12 2z',
+  company: 'M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z',
+};
+function RoundBtn({ icon, label, onClick, disabled, count, tone }: { icon: string; label: string; onClick: () => void; disabled?: boolean; count?: number; tone?: 'green' | 'blue' }) {
+  return (
+    <button className={`ri-round${tone ? ` ${tone}` : ''}`} onClick={onClick} disabled={disabled} aria-label={label}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[icon]} /></svg>
+      <span className="lbl">{label}</span>
+      {!!count && <span className="ri-badge">{count}</span>}
+    </button>
   );
 }
 const confirmQuit = () => typeof window !== 'undefined' && window.confirm('Delete this company and start again? This cannot be undone.');
@@ -196,7 +211,7 @@ function Box({ gx, gy, h, col, lit, total }: { gx: number; gy: number; h: number
   return <g><polygon points={`${x - w},${y} ${x},${y + d} ${x + w},${y} ${x},${y - d}`} fill="#0b1020" opacity=".45" transform="translate(4 4)" /><polygon points={L} fill={col[0]} /><polygon points={R} fill={col[1]} /><polygon points={T} fill={col[2]} />{wins}</g>;
 }
 
-function City({ s, v, rain }: { s: GameState; v: View; rain: boolean }) {
+function City({ s, v, rain, onPick }: { s: GameState; v: View; rain: boolean; onPick: () => void }) {
   const people = v.team.filter((p) => p.joined).length + 1;
   const vans = v.launched ? Math.min(5, Math.ceil(v.newPerWeek / 15) || (v.customers > 0 ? 1 : 0)) : 0;
   const tags: { x: number; y: number; text: string; col: string }[] = [];
@@ -227,7 +242,7 @@ function City({ s, v, rain }: { s: GameState; v: View; rain: boolean }) {
   const last = tags[tags.length - 1];
   model.tags.push({ gx: v.launched ? 1.5 : 3.5, gy: 7.6, h: 0, text: last.text, col: last.col });
   const label = `Your company: ${v.campus.length} buildings, ${people} people, ${v.customers} ${v.unit[1]}`;
-  return <City3D model={model} label={label} fallback={
+  return <City3D model={model} label={label} onPick={onPick} fallback={
     <section className={`ri-city${rain ? ' rain' : ''}`} aria-label={`Your company: ${v.campus.length} buildings, ${people} people, ${v.customers} ${v.unit[1]}`}>
       <svg viewBox="0 0 390 470" role="img" aria-hidden="true">
         <polygon points="195,45 405,150 195,255 -15,150" transform="translate(0 60)" fill="#1b2a22" />
@@ -247,12 +262,15 @@ function City({ s, v, rain }: { s: GameState; v: View; rain: boolean }) {
 }
 
 /* ---------- Sheets ---------- */
-function Sheet({ title, sub, onBack, right, inline, children }: { title: string; sub?: string; onBack: () => void; right?: ReactNode; inline?: boolean; children: ReactNode }) {
+function Sheet({ title, sub, onBack, right, children }: { title: string; sub?: string; onBack: () => void; right?: ReactNode; inline?: boolean; children: ReactNode }) {
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onBack(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onBack]);
   return (
-    <div className="ri-sheet" role={inline ? 'region' : 'dialog'} aria-label={title} style={inline ? { animation: 'none' } : undefined}>
-      <div className="ri-top">{!inline && <button className="ri-back" onClick={onBack} aria-label="Back">‹</button>}
-        <div className="title">{sub && <span className="mut small">{sub}</span>}<h1>{title}</h1></div>{right}</div>
-      <div className="ri-body">{children}</div>
+    <div className="ri-shade" onClick={(e) => { if (e.target === e.currentTarget) onBack(); }}>
+      <div className="ri-sheet" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="ri-banner"><div className="title">{sub && <span className="sub">{sub}</span>}<h1>{title}</h1></div>{right}
+          <button className="ri-x" onClick={onBack} aria-label="Close">×</button></div>
+        <div className="ri-body">{children}</div>
+      </div>
     </div>
   );
 }

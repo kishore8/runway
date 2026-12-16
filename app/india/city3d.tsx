@@ -23,7 +23,9 @@ function webgl() {
 // a fixed pseudo-random sequence, so the neighbourhood looks the same every visit
 function seq(seed: number) { let x = seed; return () => ((x = (x * 16807) % 2147483647) / 2147483647); }
 
-export default function City3D({ model, label, fallback }: { model: CityModel; label: string; fallback: ReactNode }) {
+export default function City3D({ model, label, fallback, onPick }: { model: CityModel; label: string; fallback: ReactNode; onPick?: () => void }) {
+  const pick = useRef(onPick);
+  pick.current = onPick;
   const box = useRef<HTMLDivElement>(null);
   const api = useRef<{ build: (m: CityModel) => void } | null>(null);
   const [ok, setOk] = useState<boolean | null>(null);
@@ -46,7 +48,7 @@ export default function City3D({ model, label, fallback }: { model: CityModel; l
       const scene = new THREE.Scene();
       const cam = new THREE.PerspectiveCamera(32, 1, 0.5, 400);
       const centre = new THREE.Vector3(3.5 * U, 0, 3.5 * U);
-      const orbit = { yaw: Math.PI / 4, pitch: 0.72, dist: 36 };
+      const orbit = { yaw: Math.PI / 4, pitch: 0.82, dist: 34 };
       let moved = false;
 
       // toon shading: three flat bands of light, like a painted toy
@@ -143,7 +145,7 @@ export default function City3D({ model, label, fallback }: { model: CityModel; l
         vans.length = 0; pops.length = 0;
         for (const it of m.items) {
           const x = it.gx * U + U / 2, z = it.gy * U + U / 2;
-          const g = new THREE.Group(); g.position.set(x, 0, z); world.add(g);
+          const g = new THREE.Group(); g.position.set(x, 0, z); g.userData.pick = true; world.add(g);
           const k = it.id + (it.building ? 'b' : 'd');
           // pop up anything new since the last week (not everything on first load)
           if (!seen.has(k)) { seen.add(k); if (!first) { g.scale.setScalar(0.01); pops.push({ g, t: 0 }); } }
@@ -211,24 +213,39 @@ export default function City3D({ model, label, fallback }: { model: CityModel; l
       function size() {
         const w = el.clientWidth || 1, h = el.clientHeight || 1;
         cam.aspect = w / h;
-        if (!moved) orbit.dist = cam.aspect < 0.8 ? 46 : cam.aspect < 1.2 ? 38 : 32;
+        if (!moved) orbit.dist = cam.aspect < 0.8 ? 40 : cam.aspect < 1.2 ? 32 : 27;
         cam.updateProjectionMatrix();
         renderer.setSize(w, h, false);
         aim();
       }
 
-      // drag to turn, pinch or scroll to zoom
+      // drag to move around the town, pinch or scroll to zoom, tap a building to open it
       const pts = new Map<number, { x: number; y: number }>();
-      let pinch = 0;
-      const down = (e: PointerEvent) => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); };
+      let pinch = 0, travel = 0;
+      const home = centre.clone();
+      const down = (e: PointerEvent) => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) travel = 0; };
       const move = (e: PointerEvent) => {
         const p = pts.get(e.pointerId); if (!p) return;
-        if (pts.size === 1) { orbit.yaw -= (e.clientX - p.x) * 0.008; orbit.pitch += (e.clientY - p.y) * 0.006; }
+        const dx = e.clientX - p.x, dy = e.clientY - p.y;
+        travel += Math.abs(dx) + Math.abs(dy);
+        if (pts.size === 1) {
+          const k = orbit.dist * 0.0022, sy = Math.sin(orbit.yaw), cy = Math.cos(orbit.yaw);
+          centre.x -= (dx * cy + dy * sy) * k; centre.z -= (-dx * sy + dy * cy) * k;
+          centre.x = Math.min(home.x + 14, Math.max(home.x - 14, centre.x)); centre.z = Math.min(home.z + 14, Math.max(home.z - 14, centre.z));
+        }
         p.x = e.clientX; p.y = e.clientY;
         if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) orbit.dist *= pinch / d; pinch = d; }
         moved = true; aim();
       };
-      const up = (e: PointerEvent) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
+      const ray = new THREE.Raycaster();
+      const up = (e: PointerEvent) => {
+        const was = pts.size; pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
+        if (was === 1 && travel < 8 && pick.current) {
+          const r = el.getBoundingClientRect();
+          ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
+          for (const hit of ray.intersectObjects(world.children, true)) { let o: THREE.Object3D | null = hit.object; while (o && !o.userData.pick) o = o.parent; if (o) { pick.current(); break; } }
+        }
+      };
       const wheel = (e: WheelEvent) => { e.preventDefault(); orbit.dist *= 1 + Math.sign(e.deltaY) * 0.08; moved = true; aim(); };
       el.style.touchAction = 'none';
       el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
