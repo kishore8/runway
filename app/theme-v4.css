@@ -95,8 +95,6 @@ body.stage .shell.ph-intro #below{background:rgba(18,23,29,.97);border:1px solid
 .in-panel .in-ideas .idea[aria-pressed=true]{background:rgba(255,198,41,.08);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .in-panel .in-cty,.in-panel .in-ideas .idea,.in-panel .in-pitch{border-radius:var(--r2)}
 .in-nav{background:linear-gradient(180deg,rgba(18,23,29,0),rgba(18,23,29,.98) 30%)}
-.in-notif{background:rgba(18,23,29,.95);border-radius:var(--r2)}
-.in-notif time{font:600 var(--t1) var(--fm)}
 .in-origin{border-radius:var(--r2);background:var(--panel2);border:1px solid var(--line)}
 .in-origin b{font:600 var(--t4)/1.05 var(--fd)}
 
@@ -106,10 +104,6 @@ body.stage .shell.ph-intro #below{background:rgba(18,23,29,.97);border:1px solid
 .lp-sub{font:400 var(--t4)/1.55 var(--fb);color:var(--ink2);max-width:46ch}
 .lp-free{font:400 var(--t2) var(--fb);color:var(--mut)}
 .lp-go{font-size:var(--t3);padding:12px 22px}
-.lp-strip{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2)}
-.lp-strip .lp-coin,.lp-coin{border-radius:var(--r1)!important;border:1px solid var(--acc)!important;color:var(--acc)!important;font:700 var(--t2) var(--fd)!important}
-.lp-strip b{font:600 var(--t4) var(--fd)}
-.lp-plane svg{fill:var(--acc)}
 .lp-coins li{border-radius:var(--r2)}
 .lp-coins b{font:600 var(--t4) var(--fd)}
 
