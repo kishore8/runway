@@ -49,7 +49,14 @@ export default function IndiaGame() {
     return () => { gone = true; };
   }, []);
 
-  async function send(body: object): Promise<{ state: GameState | null; version: number; events?: GameEvent[]; error?: string } | null> {
+  // one request at a time, each carrying the version the previous one returned, so quick taps never collide
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  function send(body: object): Promise<{ state: GameState | null; version: number; events?: GameEvent[]; error?: string } | null> {
+    const run = queue.current.then(() => post({ ...body, ...('action' in body ? { version: ver.current } : {}) }));
+    queue.current = run.catch(() => null);
+    return run;
+  }
+  async function post(body: object): Promise<{ state: GameState | null; version: number; events?: GameEvent[]; error?: string } | null> {
     try {
       const r = await fetch('/api/india', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json();

@@ -31,7 +31,7 @@ export default function City3D({ model, label, fallback }: { model: CityModel; l
     const el = box.current;
     let renderer: THREE.WebGLRenderer;
     try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' }); } catch { setOk(false); return; }
-    setOk(true);
+    try {
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -39,14 +39,22 @@ export default function City3D({ model, label, fallback }: { model: CityModel; l
     renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
 
     const scene = new THREE.Scene();
-    const cam = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 200);
+    // a real perspective camera that orbits the block: drag to turn, pinch or scroll to zoom
+    const cam = new THREE.PerspectiveCamera(35, 1, 0.5, 300);
     const centre = new THREE.Vector3(3.5 * U, 0, 3.5 * U);
-    cam.position.set(centre.x + 22, 20, centre.z + 22);
-    cam.lookAt(centre);
+    const orbit = { yaw: Math.PI / 4, pitch: 0.62, dist: 34 };
+    const aim = () => {
+      orbit.pitch = Math.min(1.35, Math.max(0.25, orbit.pitch));
+      orbit.dist = Math.min(60, Math.max(16, orbit.dist));
+      cam.position.set(centre.x + orbit.dist * Math.cos(orbit.pitch) * Math.sin(orbit.yaw), orbit.dist * Math.sin(orbit.pitch), centre.z + orbit.dist * Math.cos(orbit.pitch) * Math.cos(orbit.yaw));
+      cam.lookAt(centre);
+      placeTags();
+    };
 
-    // dusk light: cool sky, warm low sun
-    scene.add(new THREE.HemisphereLight(0x8fa6d8, 0x1b2a22, 1.4));
-    const sun = new THREE.DirectionalLight(0xffc68a, 1.6);
+    // dusk light, bright enough to read every building
+    scene.add(new THREE.HemisphereLight(0xc4d2f0, 0x2a3a30, 2.2));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+    const sun = new THREE.DirectionalLight(0xffd2a0, 2.4);
     sun.position.set(centre.x - 14, 22, centre.z + 8);
     sun.target.position.copy(centre);
     sun.castShadow = true;
@@ -126,14 +134,31 @@ export default function City3D({ model, label, fallback }: { model: CityModel; l
     }
 
     function size() {
-      const w = el.clientWidth || 1, h = el.clientHeight || 1, view = 11;
-      const aspect = w / h;
-      Object.assign(cam, aspect > 1 ? { left: -view * aspect, right: view * aspect, top: view, bottom: -view } : { left: -view, right: view, top: view / aspect, bottom: -view / aspect });
-      cam.zoom = aspect > 1 ? 1.25 : 1.05;
+      const w = el.clientWidth || 1, h = el.clientHeight || 1;
+      cam.aspect = w / h;
+      // narrow phones need to stand further back to see the whole block
+      if (!moved) orbit.dist = cam.aspect < 0.8 ? 42 : cam.aspect < 1.2 ? 36 : 30;
       cam.updateProjectionMatrix();
       renderer.setSize(w, h, false);
-      placeTags();
+      aim();
     }
+    let moved = false;
+    const pts = new Map<number, { x: number; y: number }>();
+    let pinch = 0;
+    const down = (e: PointerEvent) => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); };
+    const move = (e: PointerEvent) => {
+      const p = pts.get(e.pointerId); if (!p) return;
+      if (pts.size === 1) { orbit.yaw -= (e.clientX - p.x) * 0.008; orbit.pitch += (e.clientY - p.y) * 0.006; }
+      p.x = e.clientX; p.y = e.clientY;
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) orbit.dist *= pinch / d; pinch = d; }
+      moved = true; aim();
+    };
+    const up = (e: PointerEvent) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
+    const wheel = (e: WheelEvent) => { e.preventDefault(); orbit.dist *= 1 + Math.sign(e.deltaY) * 0.08; moved = true; aim(); };
+    el.style.touchAction = 'none';
+    el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', wheel, { passive: false });
     function placeTags() {
       const w = el.clientWidth, h = el.clientHeight, v = new THREE.Vector3();
       setTags(latest.current.tags.map((t) => {
@@ -157,11 +182,19 @@ export default function City3D({ model, label, fallback }: { model: CityModel; l
     api.current = { build, tags: placeTags };
     size(); build(latest.current);
     raf = requestAnimationFrame(frame);
+    setOk(true);
     return () => {
       cancelAnimationFrame(raf); ro.disconnect(); api.current = null;
+      el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); el.removeEventListener('wheel', wheel);
       scene.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) o.geometry.dispose(); });
       mats.forEach((m) => m.dispose()); renderer.dispose(); renderer.domElement.remove();
     };
+    } catch (err) {
+      // anything failing while the 3D starts: show the flat map instead of an empty box
+      console.error('[runway] 3D city failed, using the flat map', err);
+      renderer.dispose(); renderer.domElement.remove(); setOk(false); return;
+    }
   }, []);
 
   const key = JSON.stringify(model);
