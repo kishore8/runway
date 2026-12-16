@@ -6,17 +6,17 @@
    Colour: asphalt #12171d · panel var(--panel) · sign yellow #ffc629 · gate green #2fbf71 · stop red #ff5d4f.
    One bold thing: the top bar is a split-flap board. Everything else stays quiet. */
 :root{
- /* Warm Indian night: indigo panels, marigold signs, a sunlit city between them. */
- --bg:#15122b;--panel:#211c42;--panel2:#2a2452;--line:#3b3468;--line2:#4b437f;
- --ink:#fff8ec;--ink2:#e3dcf3;--mut:#aaa2c9;--mut2:#aaa2c9;
+ /* Warm Indian night: deep navy panels, marigold signs, a sunlit city between them. */
+ --bg:#0f1524;--panel:#172036;--panel2:#1e2944;--line:#2b3858;--line2:#3a4970;
+ --ink:#fbf8f2;--ink2:#d9e0ef;--mut:#9ba8c4;--mut2:#9ba8c4;
  --acc:#ffb21c;--acc2:#ffca4a;--accd:#c97f00;--acc-ink:#2a1700;
  --up:#3ddc84;--dn:#ff4d5e;--warn:#ff8a3d;--info:#7aa7ff;
  --gold:var(--acc);--goldd:var(--accd);--amber:var(--acc);--amber2:var(--acc2);--amberglow:rgba(255,198,41,.3);
- --board:#100d22;--flap:#1c1839;
+ --board:#0b1020;--flap:#151d33;
  --fd:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;
  --fb:'Atkinson Hyperlegible Next','Atkinson Hyperlegible',system-ui,sans-serif;
  --fm:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;
- --glass:rgba(24,20,50,.92);--hair:var(--line);
+ --glass:rgba(15,21,36,.92);--hair:var(--line);
  --r1:6px;--r2:8px;--r3:12px;
  /* one type scale: dense label (top bar, tab bar only), caption, small, body, large, title, display */
  --t0:12px;--t1:13px;--t2:15px;--t3:16px;--t4:19px;--t5:24px;--t6:32px;
@@ -459,7 +459,7 @@ details.ct{padding:0}details.ct>summary{list-style:none;cursor:pointer;padding:1
    One system for every money screen: a quiet header, five underline tabs, cards with a single header style,
    statements that read like real accounts and tables whose first column stays put. Figures are tabular and
    right-aligned; colour is kept for meaning (green good, red bad, amber watch). */
-.fn{--fn-pad:20px;--fn-gap:16px;--fn-card:var(--panel);--fn-card2:#1b1738;--fn-rule:var(--line);--fn-soft:rgba(255,255,255,.035);display:block}
+.fn{--fn-pad:20px;--fn-gap:16px;--fn-card:var(--panel);--fn-card2:#141c30;--fn-rule:var(--line);--fn-soft:rgba(255,255,255,.035);display:block}
 .sheet:has(.fn){width:min(1000px,calc(100vw - 32px));max-width:none}
 .fn .fn-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 4px}
 .fn .fn-head h2{margin:0;font-size:var(--t6);line-height:1}

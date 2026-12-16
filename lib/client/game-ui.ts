@@ -301,7 +301,7 @@ for(let i=0;i<4;i++)g.add(box(.05,.22,.05,0xd9c49c,-.75+i*.5,1.82,.45));g.add(bo
  const line=new T.Group();line.add(box(.02,.5,.02,0x777,-.6,2,-.3));line.add(box(.02,.5,.02,0x777,.2,2,-.3));line.add(box(.8,.01,.01,0x777,-.2,2.2,-.3,false));[0xe8504a,0x4f8ff7,0xffc928].forEach((c,k)=>line.add(box(.14,.2,.01,c,-.45+k*.22,2.08,-.3,false)));g.add(line);
  const sc=new T.Group();sc.add(rbox(.55,.2,.18,0xe8504a,0,.32,0,.05));sc.add(box(.06,.3,.06,0x333,.24,.5,0));sc.add(box(.25,.05,.05,0x333,.24,.66,0));[-.2,.22].forEach(x=>sc.add(cyl(.1,.1,.06,0x222,x,.16,0,12).rotateX(Math.PI/2)));sc.position.set(1.25,0,.75);sc.rotation.y=-.4;g.add(sc);
  [[-1.2,.75],[-.95,.85]].forEach(([x,z])=>{g.add(cyl(.12,.09,.18,0xb5743f,x,.14,z,10));g.add(meshAt(new T.IcosahedronGeometry(.17,0),mat(0x3fa34a),x,.36,z))});
- const[x,z]=tilePos(44);g.position.set(x+1.3,.22,z+1.3);g.userData.land='home';return g}
+ /* the founder's first base sits on the HQ plot in the middle of the city (it was a fixed tile from the 14×14 grid, which lands in a far corner now) */const[x,z]=tilePos(E.HQI);g.position.set(x+1.3,.22,z+1.3);g.scale.setScalar(1.5);g.userData.land='home';return g}
 function mkLand(k: any){const T=THREE,L=LANDS[k],g=new T.Group();let top=3;
  if(k==='gov'){g.add(box(4,.3,3,0xd9cdb8,0,.15,0));g.add(box(3.4,2,2.2,facade(6,3,'#fbf6ea',0xe0d6c2),0,1.3,-.1));for(let i=0;i<6;i++)g.add(cyl(.12,.13,1.8,0xffffff,-1.4+i*.56,1.2,1.15,10));
   g.add(box(3.7,.25,2.5,0xe0d6c2,0,2.4,0));g.add(meshAt(new T.SphereGeometry(.8,20,12,0,Math.PI*2,0,Math.PI/2),mat(0xe9a23b),0,2.5,0));flag(g,1.4,2.5,0);top=4.6}
