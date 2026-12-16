@@ -77,3 +77,21 @@ test('former team members only rejoin a company in their own country', () => {
   assert.deepEqual(alumniFor(crew, 'ng').map((r) => r.n), ['Tunde']);
   assert.equal(alumniFor([{ n: 'Old', role: 'eng', tr: 'x', lvl: 2, xp: 9, co: 'A', at: 'x' }], 'in').length, 0, 'rows with no country are not guessed');
 });
+
+test('a returning colleague is not invited again and again (no desk used to loop the invitation)', () => {
+  let s: any = game({ alumni: [{ n: 'Meera', role: 'sup', tr: 'mentor', xp: 20, co: 'OldCo' }] }); s.cash = 5e8;
+  let now = T0; const seen = new Set<string>();
+  for (let k = 0; k < 2400; k++) {
+    now += 30_000; s = E.advance(s, now).state;
+    for (const x of (s.inbox || [])) if (x.alum) seen.add(String(x.id));
+    const m = (s.inbox || []).find((x: any) => x.alum && !x.res);
+    /* every desk is taken when she says yes: placeholder hires that never arrive */
+    if (m) { s.pend = [...(s.pend || []), ...Array.from({ length: 80 }, () => ({ r: 'sup', at: 9e15 }))]; s = E.act(s, { type: 'msg', id: m.id, i: 0 } as any, now).state; }
+    if (s.pending) s = E.act(s, s.pending.k === 'event' ? { type: 'ev', i: 0 } : s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, now).state;
+  }
+  assert.ok(seen.size >= 1 && seen.size <= 2, `Meera was invited ${seen.size} times`);
+  // and while she waits for a desk she is not re-invited
+  let w: any = game({ alumni: [] }); w.alumni = [{ n: 'Ravi', role: 'sup', tr: 'mentor', xp: 5, co: 'OldCo', after: 999 }]; w.cash = 5e8;
+  let t = T0; for (let k = 0; k < 600; k++) { t += 30_000; w = E.advance(w, t).state; if (w.pending) w = E.act(w, w.pending.k === 'event' ? { type: 'ev', i: 0 } : w.pending.k === 'scene' && w.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, t).state; }
+  assert.ok(!(w.inbox || []).some((x: any) => x.alum), 'not invited while waiting');
+});
