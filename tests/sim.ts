@@ -123,7 +123,10 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       // ---- how each style runs the company ----
       const X = E as any, m = E.mrr(), L = state.lev || { price: 1, disc: 0, budget: 0, mix: [40, 30, 30] };
       const rw = E.runwayM(), cost = E.payroll() + X._test.opsCost();
-      const plot = () => Array.from({ length: 100 }, (_, k) => k).find((k) => E.plotOpen(k) && !state.b.some((b: any) => b.i === k));
+      // the nearest free plot to the HQ (the whole home campus, not only the first rows)
+      const plot = () => { const X2 = E as any; let best: number | undefined, bd = 1e9; for (let k = 0; k < E.PLOT; k++) if (E.plotOpen(k) && !state.b.some((b: any) => b.i === k)) { const d = X2.ringOf(k); if (d < bd) { bd = d; best = k; } } return best; };
+      // a full plot: buy the cheapest ring of land next door (when the money is there)
+      if (style !== 'lazy' && plot() == null) { const X2 = E as any, ps = (X2.parcels(state.city) as string[]).filter((p) => !X2.landOwned(state.city).includes(p)).sort((a, b) => X2.landCost(state.city, a) - X2.landCost(state.city, b)); if (ps[0] && state.cash > X2.landCost(state.city, ps[0]) * 3) { act({ type: 'land', k: 0, id: ps[0] }); E.bindView(state); } }
       const tryBuild = (t: string, mult: number) => { if (E.count(t, state.city) < E.maxN(t, state.city) && state.cash > E.cost(t, 1) * mult && E.busy() < state.builders) { const i = plot(); if (i != null) { act({ type: 'build', t, i }); E.bindView(state); } } };
       // a careful founder whose IPO waits only on a record of profit stops expanding, hiring and upgrading until the books turn
       const gNow = E.GOALS[state.goal] as any, opNet = (x: any) => (x.net || 0) - (x.oneoff || 0), last12 = (state.fin?.months || []).slice(-12);
@@ -141,7 +144,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         // capacity only when it's needed, product quality and support first
         // a careful founder watches the team too: a break room, then wellness, when morale sags
         if (state.morale < 50) { tryBuild('cafe', 2); tryBuild('gym', 2); }
-        if (state.users > E.cap() * 0.8) tryBuild('farm', 2);
+        if (state.users > E.cap() * 0.8) { tryBuild('farm', 2); tryBuild('wh', 2); }
         if (X.mQual() < 1) tryBuild('lab', 3);
         if (!holdIPO) { tryBuild('sales', 3); tryBuild('shield', 4); }
         const hq = state.b.find((b: any) => b.t === 'hq' && b.i < E.PLOT);

@@ -17,7 +17,7 @@ export function why(id: string, f: Features, rivalName?: string): string {
     case 'security': return 'nobody looks after security yet';
     case 'rules': return `${f.due} filing${f.due === 1 ? ' is' : 's are'} overdue`;
     case 'rival': return `${rivalName || 'a rival'} is getting stronger`;
-    case 'ops': return `operations health is ${r(f.ops)}`;
+    case 'ops': return r(f.ops) < 40 ? `day-to-day operations are breaking down (${r(f.ops)} out of 100)` : `day-to-day operations are under strain (${r(f.ops)} out of 100)`;
     case 'morale_low': return `team morale is ${r(f.morale)}`;
     case 'stalled': return 'revenue has stopped growing';
     case 'buzz': return `buzz is high (${r(f.hype)})`;

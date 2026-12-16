@@ -8,7 +8,7 @@ const T0 = 1_800_000_000_000;
 function twoCities() {
   const s: any = E.newGame({ name: 'A', co: 'K', city: 'Pune', sector: 'saas', year: 2026, seed: 21, now: T0, demo: true } as any).state;
   s.wev = Math.floor((Math.floor((T0 + 19800000) / 864e5) + 3) / 7);
-  s.cities = ['Pune', 'Mumbai']; s.b.push({ t: 'hq', lvl: 2, i: 196 + 90, s: 0, up: 0 }); s.cash = 5e8; s.hype = 90; s.morale = 90;
+  s.cities = ['Pune', 'Mumbai']; s.b.push({ t: 'hq', lvl: 2, i: E.PLOT + E.HQI, s: 0, up: 0 }); s.cash = 5e8; s.hype = 90; s.morale = 90;
   return s;
 }
 const join = (s: any) => { for (const p of s.pend) p.at = 0; return E.advance(s, T0 + 60_000).state; };

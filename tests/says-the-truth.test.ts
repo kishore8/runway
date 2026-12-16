@@ -7,10 +7,12 @@ import { launchIn } from '../lib/engine/accounts.ts';
 
 type Seen = { kind: string; title: string; text: string; mi: number; months: number; listed: boolean; owes: boolean };
 const seen: Seen[] = [];
+const boardLog: string[] = [];
 const watch = (id: number) => (s: any) => {
   E.bindView(s);
   const ri = s.phase === 'hq' ? E.runwayInfo() : null, months = ri ? (ri.k === 'burn' ? ri.m : s.cash / Math.max(1, ri.costs)) : 99;
   for (const m of (s.inbox || []).slice(0, 3)) if (m.mi === s.mi && !seen.some((x) => x.kind === id + m.id)) seen.push({ kind: id + m.id, title: m.title, text: String(m.text), mi: s.mi, months, listed: !!s.listed, owes: s.ap >= 1 });
+  for (const l of (s.log || []).slice(0, 4)) { const m = String(l.m || ''); if (/^Board meeting:/.test(m) && !boardLog.includes(m)) boardLog.push(m); }
   const p = s.pending; if (p?.k === 'event') seen.push({ kind: 'ev', title: p.e.title, text: String(p.e.text), mi: s.mi, months, listed: !!s.listed, owes: s.ap >= 1 });
 };
 for (const [seed, sector, city, country, origin] of [[350, 'solar', 'Ibadan', 'ng', 'serial'], [3501, 'regtech', 'Jurong', 'sg', 'returnee'], [3502, 'modest', 'Sharjah', 'ae', 'quit']] as any)
@@ -32,10 +34,11 @@ test('the press does not ask about "your round" after the company has listed', (
 });
 
 test('a board that is owed an answer about unpaid salaries does not call it a great quarter', () => {
+  // the board now interrupts only when there is something to decide; quiet quarters go to the feed
   const xs = of(/^Quarterly board meeting/);
-  assert.ok(xs.length > 5);
   for (const x of xs) if (x.owes) assert.ok(/We still owe/.test(x.text), x.text);
-  assert.ok(xs.some((x) => /is still profitable/.test(x.text)), 'a company that was already in profit is "still" profitable');
+  assert.ok(boardLog.some((m) => /^Board meeting:/.test(m)), 'quiet quarters are minuted in the feed');
+  assert.ok([...xs.map((x) => x.text), ...boardLog].some((t) => /is still profitable/.test(t)), 'a company that was already in profit is "still" profitable');
 });
 
 test('product names keep their capitals in the middle of a sentence', () => {

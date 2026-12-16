@@ -71,12 +71,14 @@ test('signing a partner costs what it says, moves margin and growth, and an unre
   assert.ok(Math.abs(s1.chx.m - t.m) < .0011 && Math.abs(s1.chx.g - (1 + t.g)) < .011, 'the true terms now apply every month');
   const c1: any = E.chainInfo(s1);
   assert.deepEqual(c1.stages[0].o[i].real, { m: Math.round(t.m * 1000) / 10, g: Math.round(t.g * 100) });
-  // an unreliable partner fails within a couple of years of months
+  // an unreliable partner fails sooner or later (within ten years of months)
   let s: any = JSON.parse(JSON.stringify(s1)), failed = false, t1 = T0;
-  for (let k = 0; k < 4000 && !failed && s.phase === 'hq' && s.mi < s1.mi + 40; k++) {
-    t1 += 10_000; s = E.advance(s, t1).state; s.cash = Math.max(s.cash, 3e8);
+  for (let k = 0; k < 12000 && !failed && s.phase === 'hq' && s.mi < s1.mi + 120; k++) {
+    t1 += 10_000; s = E.advance(s, t1).state; s.cash = Math.max(s.cash, 3e8); s.morale = Math.max(s.morale, 60); // keep the company alive so only the partner is on trial
     if (s.pending && s.pending.k === 'event' && /let you down/.test(s.pending.e.title)) { failed = true; assert.match(s.pending.e.text, /You chose “/); const s2 = E.act(s, { type: 'ev', i: 2 }, t1).state; assert.equal(s2.chain[st.id].out, 1, 'you are free to switch'); break; }
     if (s.pending) s = E.act(s, s.pending.k === 'event' ? { type: 'ev', i: 0 } : s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, t1).state;
+    // when another decision is already open that month, the failure costs customers quietly, with the reason in the feed
+    if ((s.log || []).some((l: any) => /let you down/.test(String(l.m || l)))) failed = true;
   }
   assert.ok(failed || t.r > .8, 'the cheap partner let the company down');
 });

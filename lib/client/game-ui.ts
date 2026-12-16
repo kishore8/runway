@@ -25,7 +25,7 @@ import { META } from '@/lib/engine/countries/meta';
 const {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,TAXR,DISC,VERD,cast,nm:castText,castName,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
  bdesc,rdesc,bizInfo,mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy:busyB,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,
- str,CUR_Y,CUR_M,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,cityOf,parcelOf,plotOpen,parcels,landOwned,landCost,ringOf,PLOT,GW,HQI,CEN,blockKind,goalInfo,groupInfo,empireInfo}=E;
+ str,CUR_Y,CUR_M,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,cityOf,parcelOf,plotOpen,parcels,landOwned,landCost,landRing,ringOf,PLOT,GW,HQI,CEN,blockKind,goalInfo,groupInfo,empireInfo}=E;
 const busy=busyB;
 const {locText:LT,countryInfo,setCountry,COUNTRY_LIST}=E;
 let CTY='in';try{CTY=localStorage.getItem('runway_country')||'in';if(CTY!=='in'&&!META[CTY])CTY='in'}catch(e){}
@@ -53,9 +53,11 @@ const toast=(m: any)=>{const t=$('#toast');if(!t)return;if(m===lastToast&&Date.n
 const now=()=>Date.now()+skew;
 
 /* ---------- 3D world (three.js) ---------- */
-const SP=2.6,OFS=(GW-10)/2*SP,VIEWD=(24+OFS*1.15)*1.3,VIEWP=1.15/* the campus is seen from higher up (about 66°) and further out, so the whole campus fits and buildings are easy to read */,tilePos=(i: any)=>{const l=((i%PLOT)+PLOT)%PLOT;return[(l%GW-CEN)*SP,(Math.floor(l/GW)-CEN)*SP]};
+const SP=2.6,OFS=(GW-10)/2*SP,VIEWD0=(24+OFS*1.15)*1.3,VIEWP=1.15/* the campus is seen from higher up (about 66°) and further out, so the whole campus fits and buildings are easy to read */,tilePos=(i: any)=>{const l=((i%PLOT)+PLOT)%PLOT;return[(l%GW-CEN)*SP,(Math.floor(l/GW)-CEN)*SP]};
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LOWQ=matchMedia('(max-width: 700px)').matches;
+/* the camera frames the land you own plus the next ring you can buy, so a new campus starts close and the view pulls back as you expand */
+const viewD=()=>{try{const c=S&&S.cities?S.cities[vci()]:null,ring=c?landRing(c):2,size=Math.min(GW,2*(ring+2));return (24+Math.max(5.2,(size-10)/2*SP)*1.15)*1.3}catch(e){return VIEWD0}};
 const XG=Array.from({length:GW+1},(_,k)=>(k-GW/2)*SP),ZG=XG;
 const LMPOS={x:-25,z:-32};
 /* No landmark buildings around the campus: filings live in the Playbook, investors in the raise panel, new cities in the company panel. */
@@ -657,11 +659,12 @@ function applySkin(id: any){const k=(SKIN as any)[id]?id:'classic';if(W.skin===k
 function syncLand(campus: any){const c: any=vcity(),key=vci()+'|'+campus+'|'+JSON.stringify(S.land||{})+'|'+W.skin;if(W.tkey===key)return;W.tkey=key;const P=W.skinP||SKIN.classic,has=(S.cities||[]).length>0,T=THREE;
  while(W.wild.children.length)drop(W.wild,W.wild.children[0]);
  const bush=new T.MeshStandardMaterial({color:0x3f7d36,roughness:1,flatShading:true}),rock=new T.MeshStandardMaterial({color:0x9a9488,roughness:1,flatShading:true});
- W.tiles.forEach((t: any)=>{const k=t.userData.k,i=vci()*PLOT+k,bk=campus&&has?blockKind(i):0;if(bk){const[bx,bz]=tilePos(k);t.userData.i=i;t.userData.locked=true;t.userData.blocked=1;t.material.color.setHex(bk==='w'?((k+Math.floor(k/GW))%2?0x3f9fc4:0x3a93b8):0x8d8577);t.position.y=bk==='w'?.215:.3;t.scale.set(1.14,bk==='w'?1:2.2,1.14);if(bk==='r'){let s3=k*53+7;const q=()=>((s3=(s3*9301+49297)%233280)/233280);for(let j=0;j<3;j++)W.wild.add(meshAt(new T.IcosahedronGeometry(.35+q()*.3,0),rock,bx+(q()-.5)*1.5,.5,bz+(q()-.5)*1.5,true))}return}t.scale.set(1,1,1);t.userData.blocked=0;const open=campus?(has?plotOpen(i):ringOf(k)<=2):[HQI,HQI+1,HQI+GW,HQI+GW+1].includes(k);t.userData.i=i;t.userData.locked=!open;
+ const visR=(()=>{try{const c=S.cities[vci()];return c?landRing(c)+1:99}catch(e){return 99}})();
+ W.tiles.forEach((t: any)=>{const k=t.userData.k,i=vci()*PLOT+k,bk=campus&&has?blockKind(i):0;t.visible=!campus||ringOf(i)<=visR+.01;if(bk){const[bx,bz]=tilePos(k);t.userData.i=i;t.userData.locked=true;t.userData.blocked=1;t.material.color.setHex(bk==='w'?((k+Math.floor(k/GW))%2?0x3f9fc4:0x3a93b8):0x8d8577);t.position.y=bk==='w'?.215:.3;t.scale.set(1.14,bk==='w'?1:2.2,1.14);if(bk==='r'){let s3=k*53+7;const q=()=>((s3=(s3*9301+49297)%233280)/233280);for(let j=0;j<3;j++)W.wild.add(meshAt(new T.IcosahedronGeometry(.35+q()*.3,0),rock,bx+(q()-.5)*1.5,.5,bz+(q()-.5)*1.5,true))}return}t.scale.set(1,1,1);t.userData.blocked=0;const open=campus?(has?plotOpen(i):ringOf(k)<=2):[HQI,HQI+1,HQI+GW,HQI+GW+1].includes(k);t.userData.i=i;t.userData.locked=!open;
   t.material.color.setHex(open?((k+Math.floor(k/GW))%2?(W.skin==='classic'||!W.skin?mixc(0xd2cdc1,CTHF(c).t[0],.18):P.t1):(W.skin==='classic'||!W.skin?mixc(0xc9c4b7,CTHF(c).t[1],.18):P.t2)):mixc(0x857a5c,CTHF(c).t[0],.45+((k*7)%3)*.03));t.position.y=open?.2:.17;if(!open)t.scale.set(1.14,1,1.14);
   if(!open){let s=k*97+13;const r2=()=>((s=(s*9301+49297)%233280)/233280);const[x,z]=tilePos(k);for(let j=0;j<(r2()<.5?1:0);j++){const isR=r2()<.3;W.wild.add(meshAt(new T.IcosahedronGeometry(isR?.15+r2()*.12:.22+r2()*.2,0),isR?rock:bush,x+(r2()-.5)*1.7,.3,z+(r2()-.5)*1.7,true))}if(r2()<.12){const tr=mkTree(CTHF(c).tree||'neem',.55);tr.position.set(x+(r2()-.5),.22,z+(r2()-.5));W.wild.add(tr)}}});
  W.signs.forEach((s: any)=>drop(W.sc,s));W.signs=[];if(!campus)return;
- parcels(c).filter(p=>!landOwned(c).includes(p)).forEach(p=>{let x=0,z=0,n=0;for(let k=0;k<PLOT;k++){const i=vci()*PLOT+k;if(parcelOf(i)===p){const[a,b]=tilePos(k);x+=a;z+=b;n++}}if(!n)return;
+ parcels(c).filter(p=>!landOwned(c).includes(p)&&(parseInt(String(p),10)||0)<=landRing(c)+1).forEach(p=>{let x=0,z=0,n=0;for(let k=0;k<PLOT;k++){const i=vci()*PLOT+k;if(parcelOf(i)===p){const[a,b]=tilePos(k);x+=a;z+=b;n++}}if(!n)return;
   const g: any=new T.Group();g.add(box(.06,.9,.06,0x6b4a2f,-.35,.45,0));g.add(box(.06,.9,.06,0x6b4a2f,.35,.45,0));const sg=signBoard('FOR SALE','#ffffff','#e8504a',.95,.42);sg.position.set(0,.9,.04);g.add(sg);g.add(box(1,.46,.04,0x6b4a2f,0,.9,0));
   g.position.set(x/n,.2,z/n);g.rotation.y=Math.atan2(x,z);W.sc.add(g);W.signs.push(g)})}
 function syncSur(){if(!W.on)return;const T=THREE,sr=S.sur,show=!!sr&&S.phase==='hq'&&cityOf(sr.i)===vcity();
@@ -683,7 +686,7 @@ function sync3D(){if(!W.on)return;syncSur();applyCityTheme(vcity());const T=THRE
  const nc=ph==='intro'?5:5+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8));while(W.cars.length<nc){const c=mkCar(W.cars.length);W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
  const g: any=GOALS[S.goal];const mk: any={gov:(ph==='garage'||ph==='hq')&&dueList().length>0,vc:ph==='hq'&&!!g&&mrr()>=E.goalAt(g)&&(!g.hq||hqL()>=g.hq),rival:ph==='hq'&&S.clock>=S.cd,rail:ph==='hq'&&S.clock>=S.cd&&cityOpts().length>0};
  Object.keys(mk).forEach(k=>{const l=W.lands[k];if(l)l.userData.mark.visible=mk[k]});
- if(ph==='intro'&&!W.wasIntro){W.goalDist=(innerWidth<900?44:32)+OFS;W.goalPitch=innerWidth<900?.42:.3;W.goal={x:0,z:0}}else if(ph!=='intro'&&W.wasIntro){W.goalDist=VIEWD;W.goalPitch=VIEWP;W.vo=0}W.wasIntro=ph==='intro';W.night=ph==='over'&&(S.end==='broke'||S.end==='burnout');W.auto=ph==='intro'||ph==='over';W.celeb=ph==='over'&&(S.end==='ipo'||S.end==='acq');W.synced=true}
+ if(ph==='intro'&&!W.wasIntro){W.goalDist=(innerWidth<900?44:32)+OFS;W.goalPitch=innerWidth<900?.42:.3;W.goal={x:0,z:0}}else if(ph!=='intro'&&W.wasIntro){W.goalDist=viewD();W.goalPitch=VIEWP;W.vo=0}W.wasIntro=ph==='intro';W.night=ph==='over'&&(S.end==='broke'||S.end==='burnout');W.auto=ph==='intro'||ph==='over';W.celeb=ph==='over'&&(S.end==='ipo'||S.end==='acq');W.synced=true}
 function coinFace(){return W.tex.coinM||(W.tex.coinM=new THREE.MeshStandardMaterial({map:ctex(128,128,(x: any)=>{const g: any=x.createRadialGradient(64,64,10,64,64,64);g.addColorStop(0,'#ffe58a');g.addColorStop(1,'#d9a520');x.fillStyle=g;x.fillRect(0,0,128,128);x.strokeStyle='#b8860b';x.lineWidth=8;x.beginPath();x.arc(64,64,52,0,Math.PI*2);x.stroke();x.fillStyle='#8a5a00';x.font='bold 70px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('₹',64,70)}),metalness:.7,roughness:.3,emissive:0x664400,emissiveIntensity:.35}))}
 function confetti(x=0,z=0,n=110){if(!W.on||RM)return;const T=THREE,cols=[0xff9933,0xffffff,0x138808,0xffc928,0xff7ac0,0x4f8ff7],geo=new T.BoxGeometry(.14,.14,.03),ps: any=[];
  for(let i=0;i<n;i++){const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:cols[i%cols.length]}));m.position.set(x+(Math.random()-.5)*2,2+Math.random()*2,z+(Math.random()-.5)*2);m.userData.v=[(Math.random()-.5)*7,5+Math.random()*7,(Math.random()-.5)*7];W.sc.add(m);ps.push(m)}
@@ -716,7 +719,7 @@ function loop3D(t: any){if(!W.on)return;if(W.surM&&W.surM.visible){W.surM.positi
  const nightK=1-d;W.winMats.forEach((m: any)=>m.emissiveIntensity=nightK*.55);W.signMats.forEach((m: any)=>m.emissiveIntensity=.2+nightK*.5);W.lampMat.emissiveIntensity=nightK>.45?1.2:0;if(W.bloom)W.bloom.strength=.08+nightK*.25;
  }}
  if(W.auto&&!W.drag&&!RM)W.yaw+=dt*.06;
- W.dist+=(W.goalDist-W.dist)*ease(2.6);{/* building badges only when zoomed in: the wide view stays clean */const gv=W.dist<VIEWD*.8;if(gv!==W.glyphOn){W.glyphOn=gv;W.sc&&W.sc.traverse((o: any)=>{if(o.userData&&o.userData.glyph)o.visible=gv})}};if(!W.drag)W.pitch+=(W.goalPitch-W.pitch)*ease(2.6);
+ W.dist+=(W.goalDist-W.dist)*ease(2.6);{/* building badges only when zoomed in: the wide view stays clean */const gv=W.dist<viewD()*.8;if(gv!==W.glyphOn){W.glyphOn=gv;W.sc&&W.sc.traverse((o: any)=>{if(o.userData&&o.userData.glyph)o.visible=gv})}};if(!W.drag)W.pitch+=(W.goalPitch-W.pitch)*ease(2.6);
  {const e=ease(3.4);W.tgt.x+=(W.goal.x-W.tgt.x)*e;W.tgt.z+=(W.goal.z-W.tgt.z)*e}
  Object.values(W.bub).forEach(({m}: any)=>{m.position.y=m.userData.y+(RM?0:Math.sin(t/330+m.userData.collect)*.18);if(m.userData.coin)m.rotation.set(Math.PI/2,0,RM?0:t/300)});
  Object.values(W.blds).forEach(({g}: any)=>{const u2=g.userData;if(u2.pop!==undefined&&u2.pop<1){u2.pop=Math.min(1,u2.pop+dt*1.6);const p=u2.pop,s=1+2.7*Math.pow(p-1,3)+1.7*Math.pow(p-1,2);g.scale.set(1,Math.max(.05,s),1)}
@@ -2302,7 +2305,7 @@ const A: any={
  levers:()=>{const g=(id: any)=>+(($('#'+id)||{}).value||0);send({type:'levers',price:g('lv-price')/100,disc:g('lv-disc'),budget:g('lv-budget'),mix:[g('lv-m0'),g('lv-m1'),g('lv-m2')]});toast('New plan saved: watch next month\'s numbers')},finTab:(v: any)=>{FINTAB=v;LEDN=LEDP();renderModal()},ledF:(v: any)=>{LEDF=v;LEDN=LEDP();renderModal()},ledMore:()=>{LEDN+=PHONE()?30:100;renderModal()},pa:(v: any)=>send({type:'pa',i:+v}),term:(v: any)=>send({type:'term',p:+v}),walk:()=>send({type:'walk'}),
  team:()=>{LM={k:'team'};renderModal()},hire1:(v: any)=>send({type:'hire',r:v}),hireC:(v: any)=>{const [r,i]=String(v).split('|');send({type:'hire',r,i:+i})},cityLead:(v: any)=>{const [i,id]=String(v).split('|');send(id?{type:'cityLead',i:+i,id}:{type:'cityLead',i:+i})},fire:(v: any)=>send({type:'fire',r:v}),builder:()=>send({type:'builder'}),
  bldList:()=>{LM={k:'blist'};renderModal()},
- rot:(v: any)=>{if(W.on)W.yaw+=(+v)*Math.PI/4},zoom:(v: any)=>{if(W.on)W.goalDist=Math.min(70,Math.max(12,W.goalDist+(+v)*5))},view:()=>{if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD;W.goalPitch=VIEWP}},
+ rot:(v: any)=>{if(W.on)W.yaw+=(+v)*Math.PI/4},zoom:(v: any)=>{if(W.on)W.goalDist=Math.min(70,Math.max(12,W.goalDist+(+v)*5))},view:()=>{if(W.on){W.goal={x:0,z:0};W.goalDist=viewD();W.goalPitch=VIEWP}},
  ask:()=>{LM={k:'ask'};renderModal();loadMe().then(()=>{if(LM&&LM.k==='ask')renderModal()})},askWho:(v: any)=>{ASK.who=v;renderModal()},askGo:()=>askGo(),askSug:(v: any)=>askGo(v),watchAdAsk:()=>watchAd('ask').then(()=>renderModal()),
  featGuide:()=>{LM={k:'featGuide'};renderModal();renderBar()},
  guideGo:(v: any)=>{if(v==='side'){LM=null;renderModal();if(SIDEOFF&&A.sideTog)A.sideTog();toast('Raise from the button at the top of the side panel.');return}const [a,t]=String(v).split(':');if(a==='fin'){FINTAB=t||'dash';LM={k:'fin'};renderModal()}},
@@ -2332,7 +2335,7 @@ const A: any={
  askRetire:()=>{LM={k:'retire'};renderModal()},retire:()=>{LM=null;send({type:'retire'})},
  guide:(v: any)=>send({type:'guide',i:+v}),buyback:()=>send({type:'buyback'}),
  
- goCity:(v: any)=>{if(!S.cities.includes(v))return;const P=S.pending;VC=v;LM=null;if(P&&SERVER_INFO.includes(P.k))send({type:'dismiss'});if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD;W.tkey=''}toast(v===S.city?`Back at HQ in ${v}`:`Travelled to your ${v} branch`);render()},
+ goCity:(v: any)=>{if(!S.cities.includes(v))return;const P=S.pending;VC=v;LM=null;if(P&&SERVER_INFO.includes(P.k))send({type:'dismiss'});if(W.on){W.goal={x:0,z:0};W.goalDist=viewD();W.tkey=''}toast(v===S.city?`Back at HQ in ${v}`:`Travelled to your ${v} branch`);render()},
  world:()=>{LM={k:'world'};renderModal()},
  compete:()=>{LM={k:'compete'};renderModal();if(ME&&!ME.guest){loadLeagues();loadSeasonRun();loadTeam();loadOffers();loadDemo();loadFeed()}},
  feedReact:async (v: any)=>{const [id,r]=String(v).split(':');const j=await api('/api/feed',{id:+id,r});if(j&&j.ok){FEED=j;renderModal()}else if(j&&j.error)toast(j.error)},
@@ -2395,7 +2398,7 @@ const A: any={
  adviceGo:async (v: any)=>{const a=ADV[+v];if(!a||!a.act)return;const x=a.act,was=S.lev?S.lev.budget:0;await send(x);if(x.type==='levers'&&x.budget!=null){const now=S.lev?S.lev.budget:0;toast(now===was?`Marketing stays at ${money(now)} a month: that is the most you can spend.`:`Marketing is now ${money(now)} a month.`)}else toast(a.al)},advHire:async (v: any)=>{const [r,n]=String(v).split('|');const k=Math.max(1,Math.min(5,+n||1));for(let j=0;j<k;j++)await send({type:'hire',r});toast(k>1?`Offers sent to ${k} people.`:'Offer sent.');if(LM)renderModal()},
  desk:()=>{LM={k:'desk'};renderModal()},deskDo:(v: any)=>{const [id,i]=String(v).split('|');send({type:'desk',id,i:+i})},
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
- reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=VIEWD}},
+ reset:()=>{LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=viewD()}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
 async function startGame(demo: any){if(inflight)return;if(!demo){/* a founder needs a name and a story, a company needs a name: say which is missing instead of starting as a laid-off "Arjun" */if(!inCheck(2)||!inCheck(4))return}const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow()||undefined,name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
  if(LOADED!==SLOT){await sync();if(LOADED!==SLOT)return;if(S.phase!=='intro'){toast('You already have a company running. Here it is.');return}}

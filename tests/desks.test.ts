@@ -9,7 +9,7 @@ function fresh(seed = 21) {
   s.wev = Math.floor((Math.floor((T0 + 19800000) / 864e5) + 3) / 7);
   return s;
 }
-const freeTile = (s: any) => { const used = new Set(s.b.map((b: any) => b.i)); for (let i = 0; i < 196; i++) if (!used.has(i)) return i; return 0; };
+const freeTile = (s: any) => { const used = new Set(s.b.map((b: any) => b.i)); for (let i = 0; i < E.PLOT; i++) if (!used.has(i)) return i; return 0; };
 
 test('a work building adds a desk for its own role, and the desk view shows it as empty', () => {
   const s = fresh(); E.bindView(s); const before = E.seats();

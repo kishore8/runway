@@ -88,7 +88,7 @@ test('the campus runs in real time, closes months and handles actions', () => {
   const step = (a: any) => { now += 1000; const r = E.act(state, a, now); state = r.state; return r; };
   for (let k = 0; k < 5 && state.pending; k++) step(state.pending.k === 'scene' && state.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' });
   assert.equal(step({ type: 'build', t: 'shield', i: 0 }).error, 'locked', 'outer land starts locked');
-  assert.equal(step({ type: 'build', t: 'shield', i: 75 }).error, undefined);
+  assert.equal(step({ type: 'build', t: 'shield', i: E.HQI - E.GW - 1 }).error, undefined); // one diagonal in from the HQ
   step({ type: 'hire', r: 'eng' });
   step({ type: 'speed', v: 3 });
   // play 10 minutes of campus time, answering whatever comes up
@@ -155,7 +155,7 @@ test('land: the home city starts with a 6x6 plot, more land can be bought', () =
   let open = 0;
   for (let i = 0; i < E.PLOT; i++) if (E.plotOpen(i)) open++;
   assert.equal(open, 36);
-  assert.deepEqual(E.parcels('Hyderabad').length, 16);
+  assert.deepEqual(E.parcels('Hyderabad').length, 36); // rings 3 to 11, four sides each
   g.state.cash = 5e8;
   assert.equal(g.step({ type: 'land', k: 0, id: '3N' }).error, undefined);
   assert.equal(g.step({ type: 'land', k: 0, id: '3N' }).error, 'bad land', 'cannot buy twice');
@@ -190,8 +190,8 @@ test('launching a city opens a branch map with its own office and land', () => {
   let open = 0;
   for (let i = E.PLOT; i < 2 * E.PLOT; i++) if (E.plotOpen(i)) open++;
   assert.equal(open, 16, 'branches start with a 4x4 plot');
-  assert.equal(g.step({ type: 'build', t: 'sales', i: E.PLOT + 91 }).error, undefined);
-  assert.ok(g.state.b.some((b: any) => b.i === E.PLOT + 91));
+  assert.equal(g.step({ type: 'build', t: 'sales', i: E.PLOT + E.HQI + 1 }).error, undefined);
+  assert.ok(g.state.b.some((b: any) => b.i === E.PLOT + E.HQI + 1));
   assert.equal(g.step({ type: 'build', t: 'sales', i: E.PLOT }).error, 'locked');
   // a branch office can't outgrow the main HQ
   E.bindView(g.state);
@@ -205,8 +205,9 @@ test('old saves on the 6-column grid are moved onto the new map', () => {
   old.b = [{ t: 'hq', lvl: 2, i: 14, s: 0, up: 0 }, { t: 'sales', lvl: 1, i: 0, s: 0, up: 0 }, { t: 'shield', lvl: 1, i: 29, s: 0, up: 0 }];
   const r = E.advance(old, g.now + 1000);
   const ids = r.state.b.map((b: any) => b.i).sort((a: number, b: number) => a - b);
-  assert.deepEqual(ids, [60, 90, 121]);
-  assert.equal(r.state.gv, 3);
+  // 6-column → 10x10 → 14x14 → 24x24: each step keeps the old grid in the middle
+  assert.deepEqual(ids, [225, 275, 326]);
+  assert.equal(r.state.gv, 4);
   E.bindView(r.state);
   ids.forEach((i: number) => assert.ok(E.plotOpen(i)));
 });
