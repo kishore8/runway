@@ -664,3 +664,5 @@ body #below .cities .ctab,body #below .cities .ctab.on,body #below .cities>.btn{
 .dk .dk-o:hover{border-color:var(--acc)!important}
 .dk .dk-o:hover::after{transform:translateX(3px) rotate(45deg);opacity:1}
 .dk .dk-o:active{transform:translateY(2px);box-shadow:0 1px 0 #0a0f1c!important}
+/* short action buttons never wrap their label onto two lines */
+.btn.sm,.chain-card .btn,.sheet .row>.btn{white-space:nowrap}
