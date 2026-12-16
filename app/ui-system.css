@@ -633,3 +633,22 @@ body.stage .shell.ph-intro #below{background:rgba(12,16,22,.97)!important}
 @media (max-width:760px){
  .shell:not(.side-off) #side{background:var(--panel)!important}
  .shell:not(.side-off):not(.ph-intro) #below{visibility:hidden}}
+
+/* Desktop: toasts sit top-right under the bar (where the result note lives), never over the company chips. */
+@media (min-width:761px){
+ body:not(.has-tabs) .toast{left:auto!important;right:20px!important;top:72px!important;bottom:auto!important;transform:none!important;max-width:400px}
+ body:not(.has-tabs) .note.on~.toast{top:176px!important}}
+/* Status chips: one height, an even gap */
+.hud .hud-more{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:stretch}
+.hud .hud-more .pill{display:inline-flex;align-items:center;min-height:32px}
+
+/* Bottom panel: solid navy (92% over green grass read as grey), and its buttons share the 12px shape of every other button */
+#below{background:var(--panel)!important}
+.cities .ctab{margin:0!important}
+.cities{gap:8px}
+.cities .ctab,.cities .btn,#below .btn.sm,#below .row .btn{border-radius:12px!important}
+
+/* The sticky Next month button reads as a footer: content fades out behind it instead of showing through around it */
+body.stage #below [data-act=next]{box-shadow:0 -18px 16px var(--panel),0 3px 0 var(--accd),0 8px 18px rgba(0,0,0,.4)!important}
+/* focus ring on a yellow button is light, so it is not yellow-on-yellow */
+.btn:not(.alt):focus-visible{outline-color:var(--ink)}
