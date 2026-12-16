@@ -720,7 +720,7 @@ body.stage .shell.ph-intro #below{left:var(--gap);top:var(--gap);bottom:var(--ga
 .in-panel .toggle{margin-top:18px;font-weight:700;font-size:var(--t2);color:#cfd8e6;align-items:flex-start;line-height:1.4}
 .in-panel .toggle input{accent-color:var(--acc);margin-top:1px}
 .in-panel #founderbox .story{margin-top:16px;font-size:var(--t2)}
-.in-nav{position:sticky;bottom:0;display:flex;gap:10px;margin:auto -28px 0;padding:18px 28px 14px;background:linear-gradient(180deg,rgba(9,14,27,0),rgba(9,14,27,.96) 30%)}
+.in-nav{position:sticky;bottom:0;display:flex;gap:10px;margin:auto -28px 0;padding:18px 28px 14px;background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 0%,transparent),var(--panel) 30%)}
 .in-nav .btn{text-align:center;min-height:52px}
 .in-nav .in-next,.in-nav .in-start{flex:1}
 .in-panel[data-step="1"] .in-back{display:none}

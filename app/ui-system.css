@@ -558,7 +558,7 @@ input.in-miss{border-color:var(--dn)!important;box-shadow:0 0 0 3px color-mix(in
 body.stage .bar,body.stage .pill,body.stage .wctl .btn.alt,body.stage .sh,body.stage .side,body.stage #below,body.stage .in-notif,
 body.stage .shell.ph-intro #below,body.stage .modal,body.stage .hud,body.stage .note,body.stage .toast,body.stage .ticker{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 body.stage .modal{background:rgba(4,6,10,.8)!important}
-body.stage .shell.ph-intro #below{background:rgba(12,16,22,.97)!important}
+body.stage .shell.ph-intro #below{background:var(--panel)!important}
 .tour-ring{transition:top .25s ease,left .25s ease,width .25s ease,height .25s ease}
 /* sheets rise without the overshoot bounce, which on a tall sheet reads as a jolt */
 .modal.on .sheet{animation:popin .26s cubic-bezier(.2,.8,.25,1)}
@@ -666,3 +666,8 @@ body #below .cities .ctab,body #below .cities .ctab.on,body #below .cities>.btn{
 .dk .dk-o:active{transform:translateY(2px);box-shadow:0 1px 0 #0a0f1c!important}
 /* short action buttons never wrap their label onto two lines */
 .btn.sm,.chain-card .btn,.sheet .row>.btn{white-space:nowrap}
+
+/* Setup screens on the same navy as the game (an intro-only rule kept them near-black) */
+body .shell.ph-intro #below{background:var(--panel)!important}
+.in-panel .in-cty[aria-checked=true]{background:var(--panel2)!important}
+.in-panel .in-sym{width:auto!important;min-width:40px;padding:0 6px}
