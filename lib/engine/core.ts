@@ -3143,7 +3143,7 @@ function advanceNow(now: any,mode: any){NOWRT=now;alRefill(now);if(mode!=='predi
 function reachMigrate(){if(S.rs)return;S.rs=1;if(!CAMP())return;const g=RCH();S.gP=g;if(!(g>1.0001))return;S.users=Math.round((S.users||0)*g);if(S.pipeU)S.pipeU=Math.round(S.pipeU*g);
  const ms=(S.fin&&S.fin.months)||[],i0=Math.max(0,ms.findIndex((m: any)=>m&&m.pr)),n=ms.length-i0;for(let i=i0;i<ms.length;i++)if(ms[i]&&ms[i].users>0)ms[i].users=Math.round(ms[i].users*(1+(g-1)*(i-i0+1)/n));
  if(S.wg&&S.wg.b&&S.wg.b.users>0)S.wg.b.users=Math.round(S.wg.b.users*g)}
-function migrate(){reachMigrate();if(S.loans)for(const l of S.loans)if(l.k==='Expansion loan'){l.k='debt';l.left=Math.round((l.emi||0)*(l.left||0))}if(S.gv===4)return;if(!(S.gv>=3)){
+function migrate(){/* saves hit by the alumni invitation loop: keep one open invitation per person */if(Array.isArray(S.inbox)&&S.inbox.some((m: any)=>m&&m.alum)){const seen=new Set();S.inbox=S.inbox.filter((m: any)=>{if(!m||!m.alum||m.res)return true;const k=String(m.from||m.title);if(seen.has(k))return false;seen.add(k);return true})}reachMigrate();if(S.loans)for(const l of S.loans)if(l.k==='Expansion loan'){l.k='debt';l.left=Math.round((l.emi||0)*(l.left||0))}if(S.gv===4)return;if(!(S.gv>=3)){
  if(!(S.gv>=2)){(S.b||[]).forEach((b: any)=>{const r=Math.floor(b.i/6),c=b.i%6;b.i=(r+2)*10+c+2});S.land=S.land||{};S.style=S.style||{risk:0,safe:0};S.stats=S.stats||{};
   if(S.phase==='hq'||S.phase==='over')(S.cities||[]).slice(1).forEach((c: any,j: any)=>{S.land[c]=S.land[c]||[];if(!S.b.some((b: any)=>b.t==='hq'&&Math.floor(b.i/100)===j+1))S.b.push({t:'hq',lvl:1,i:(j+1)*100+44,s:0,up:0})});S.gv=2}
  /* v3: the campus grew from 10x10 to 14x14; the old grid sits in the middle. */
