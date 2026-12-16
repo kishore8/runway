@@ -25,7 +25,7 @@ export type Brain = {
   profile: Record<Skill, number>; tension: number; mood: Mood; calm: number;
   nextVisit: number; visits: number[];
   day: string; goals: Goal[]; chest: string; xp: number; counts: Record<string, number>;
-  rival: { name: string; strength: number; habit: string; next: number; moves: number };
+  rival: { name: string; strength: number; habit: string; next: number; moves: number; customers?: number; level?: number; raised?: number; alive?: boolean; news?: { week: number; text: string; good: boolean }[]; ahead?: number };
 };
 
 const RIVALS: Record<string, string[]> = {
@@ -75,8 +75,47 @@ export function brainWeek(s: GameState, ev: GameEvent[]) {
   b.calm = b.mood === 'calm' ? b.calm + 1 : 0;
   // 3. the rival studies your strongest habit, grows with your success, and moves every 8 to 12 weeks
   b.rival.habit = habit(s);
-  b.rival.strength = clamp(b.rival.strength + (s.customers > 0 ? 0.015 : 0.005) + (s.raised?.length ? 0.01 : 0), 0, 1);
-  if (s.launched && s.week >= b.rival.next && b.mood !== 'crisis') { rivalMove(s, b); b.rival.next = s.week + 8 + Math.floor(rand(s) * 5); }
+  // they get stronger slowly, faster when you raise money (they hear about it), and weaker while you lead your market
+  const yourShare = s.customers / Math.max(1, s.customers + (b.rival.customers ?? 0));
+  b.rival.strength = clamp(b.rival.strength + 0.004 + (s.customers > 0 ? 0.003 : 0) - (yourShare > 0.6 ? 0.012 : 0), 0.1, 0.95);
+  if (b.rival.alive !== false) {
+    rivalGrow(s, b, ev);
+    if (s.launched && s.week >= b.rival.next && b.mood !== 'crisis') { rivalMove(s, b); b.rival.next = s.week + 8 + Math.floor(rand(s) * 5); }
+  }
+}
+
+/** The rival is a real company: it wins customers from the same market, raises money and grows its building. */
+function rivalGrow(s: GameState, b: Brain, ev: GameEvent[]) {
+  const r = b.rival, sec = sectorOf(s);
+  r.customers ??= 0; r.level ??= 1; r.raised ??= 0; r.news ??= []; r.ahead ??= 0;
+  const headline = (text: string, good: boolean) => { r.news!.unshift({ week: s.week, text, good }); r.news = r.news!.slice(0, 12); note(s, ev, good ? 'good' : 'bad', text); };
+  if (s.week < 3) return; // they start a few weeks after you
+  // they grow faster when stronger, and slower when your product and brand beat theirs
+  const theirEdge = 0.4 + r.strength * 0.8, yourEdge = 0.4 + (s.product / 100) * 0.6 + (s.brand / 100) * 0.4;
+  // they chase a size close to yours (bigger when they are strong), and close the gap faster when their edge beats yours
+  const target = s.customers * (0.5 + r.strength * 0.9) + sec.market * 0.003 * r.strength + sec.founderSale * 2;
+  r.customers = Math.max(0, r.customers + (target - r.customers) * 0.07 * (theirEdge / yourEdge));
+  // money and size
+  const share = s.customers + r.customers > 0 ? s.customers / (s.customers + r.customers) : 0.5;
+  const lvl = 1 + Math.min(4, Math.floor(Math.log10(1 + r.customers * sec.arpu / 1e5)));
+  if (lvl > r.level) { r.level = lvl; headline(`${r.name} moved into a bigger office.`, false); }
+  if (rand(s) < 0.03 + r.strength * 0.04 && r.customers > 20) {
+    const amt = Math.round(Math.max(2e7, r.customers * sec.arpu * 12 * 3) / 1e7) * 1e7;
+    r.raised += amt; r.strength = clamp(r.strength + 0.05, 0.1, 0.95);
+    headline(`${r.name} raised ₹${(amt / 1e7).toFixed(0)} crore. Expect them to spend it against you.`, false);
+  }
+  // winning: hold a big lead for long enough and they give up, or offer to sell
+  r.ahead = share > 0.8 && s.customers > 50 ? r.ahead + 1 : 0;
+  if (r.ahead >= 8 && !s.inbox.some((m) => m.key === 'rival-sale' && !m.answered)) {
+    const price = Math.round(r.customers * sec.arpu * 12 / 1e5) * 1e5 + 500000;
+    s.inbox.unshift(msg(s, r.name, `${r.name} wants to sell to you`, `They are running out of money. Their founders offer you the company, with its ${Math.round(r.customers).toLocaleString('en-IN')} customers, for ₹${(price / 1e5).toFixed(1)} lakh.`,
+      'You held more than 80% of your market for two months.', [
+        { label: 'Buy them', cash: price, effect: { customers: Math.round(r.customers * 0.6) }, tags: ['growth'], result: `${r.name} is now part of ${s.company.name}. Most of their customers stayed.` },
+        { label: 'Let them close', effect: {}, tags: ['frugal'], result: `${r.name} shut down. Some of their customers will find you anyway.` },
+      ], 'rival-sale'));
+    r.alive = false;
+    headline(`${r.name} is giving up. You won your market.`, true);
+  } else if (share < 0.3 && s.customers > 0 && rand(s) < 0.15) headline(`${r.name} now has ${Math.round(r.customers).toLocaleString('en-IN')} customers to your ${Math.round(s.customers).toLocaleString('en-IN')}.`, false);
 }
 
 /** What you lean on most, as the rival sees it. */
@@ -128,8 +167,8 @@ function rivalMove(s: GameState, b: Brain) {
   };
   s.inbox.unshift((M[r.habit] ?? M.growth)());
 }
-function msg(s: GameState, from: string, title: string, text: string, why: string, choices: Message['choices']): Message {
-  return { id: newId(s, 'rv'), key: 'rival', from, title, text, why: `Your rival ${from} studies you. ${why}`, choices, week: s.week, expiresWeek: s.week + 2 };
+function msg(s: GameState, from: string, title: string, text: string, why: string, choices: Message['choices'], key = 'rival'): Message {
+  return { id: newId(s, 'rv'), key, from, title, text, why: `Your rival ${from} studies you. ${why}`, choices, week: s.week, expiresWeek: s.week + 2 };
 }
 
 /** How much the mood favours a story: in a crisis help, after a long calm a challenge. */
@@ -211,7 +250,8 @@ export function brainView(s: GameState, now: number) {
     goals: b.goals.map((g) => ({ ...g, have: Math.min(g.need, b.counts[g.count] ?? 0) })),
     chestReady: b.chest !== dayOf(now),
     xp: b.xp, level: lv, levelFrom: xpForLevel(lv), levelTo: xpForLevel(lv + 1),
-    rival: { ...b.rival, habitText: { price: 'your low prices', marketing: 'your marketing spend', product: 'your product', customers: 'your loyal customers', team: 'your team', growth: 'your growth' }[b.rival.habit || 'growth'] },
+    share: s.customers + (b.rival.alive === false ? 0 : b.rival.customers ?? 0) > 0 ? s.customers / (s.customers + (b.rival.alive === false ? 0 : b.rival.customers ?? 0)) : 0.5,
+    rival: { ...b.rival, customers: Math.round(b.rival.customers ?? 0), level: b.rival.level ?? 1, alive: b.rival.alive !== false, news: b.rival.news ?? [], habitText: { price: 'your low prices', marketing: 'your marketing spend', product: 'your product', customers: 'your loyal customers', team: 'your team', growth: 'your growth' }[b.rival.habit || 'growth'] },
     nextVisitIn: Math.max(0, b.nextVisit - now),
   };
 }

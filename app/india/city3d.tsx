@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 export type CityItem = { id: string; gx: number; gy: number; h: number; col: [string, string, string]; lit: number; windows: number; building: boolean };
 export type CityTag = { gx: number; gy: number; h: number; text: string; col: string };
-export type CityModel = { items: CityItem[]; trees: [number, number][]; vans: number; rain: boolean; tags: CityTag[]; land: number };
+export type CityModel = { items: CityItem[]; trees: [number, number][]; vans: number; rain: boolean; tags: CityTag[]; land: number; rival?: { name: string; level: number } | null };
 
 const U = 2; // world units per grid square
 const SCALE = 1 / 24; // svg pixels of height to world units
@@ -205,6 +205,17 @@ export default function City3D({ model, label, fallback, onPick }: { model: City
           v.position.set(0, 0, roadZ - 0.5); v.userData.offset = i / Math.max(1, m.vans);
           world.add(v); vans.push(v);
         }
+        // the rival's building across the road: grey and red, growing with them
+        if (m.rival) {
+          const rx = home.x + land * 0.55, rz = roadZ + 4.5, h = 1.4 + m.rival.level * 1.1;
+          const g = new THREE.Group(); g.position.set(rx, 0, rz); g.userData.rival = true; world.add(g);
+          g.add(chunky(geo.box, toon('#d9a066'), [3.4, 0.12, 3.4], [0, 0.06, 0]));
+          g.add(chunky(geo.box, toon('#5a6272'), [2.2, h, 2.2], [0, h / 2, 0]));
+          const roof = chunky(geo.cone, toon('#d62f22'), [1.9, 1.1, 1.9], [0, h + 0.55, 0]); roof.rotation.y = Math.PI / 4; g.add(roof);
+          for (let r = 0; r < Math.floor(h / 0.7); r++) for (let c = 0; c < 2; c++) { const w = new THREE.Mesh(geo.win, glow('#ff9a8a')); w.position.set(-0.45 + c * 0.9, 0.6 + r * 0.7, -1.11); w.rotation.y = Math.PI; g.add(w); }
+          g.add(chunky(geo.box, toon('#ffffff'), [0.06, 1.4, 0.06], [1.2, h + 0.7, 1.2], 0.02));
+          const flag = chunky(geo.box, toon('#d62f22'), [0.7, 0.4, 0.04], [1.55, h + 1.2, 1.2], 0.02); flag.userData.flag = true; g.add(flag);
+        }
         if (rain) { scene.remove(rain); rain.geometry.dispose(); rain = null; }
         if (m.rain) {
           const pts: number[] = [];
@@ -219,7 +230,9 @@ export default function City3D({ model, label, fallback, onPick }: { model: City
 
       function placeTags() {
         const w = el.clientWidth, h = el.clientHeight, v = new THREE.Vector3();
-        setTags(latest.current.tags.map((t) => {
+        const rv = latest.current.rival;
+        const extra = rv ? [{ gx: (home.x + land * 0.55) / U - 0.5, gy: (roadZ + 4.5) / U - 0.5, h: (1.4 + rv.level * 1.1) / SCALE, text: `Rival: ${rv.name}`, col: '#d62f22' }] : [];
+        setTags([...latest.current.tags, ...extra].map((t) => {
           v.set(t.gx * U + U / 2, Math.max(1, t.h * SCALE) + 1.5, t.gy * U + U / 2).project(cam);
           return { x: Math.min(w - 60, Math.max(60, ((v.x + 1) / 2) * w)), y: Math.min(h - 16, Math.max(16, ((1 - v.y) / 2) * h)), text: t.text, col: t.col };
         }));
@@ -290,7 +303,7 @@ export default function City3D({ model, label, fallback, onPick }: { model: City
             w.g.position.lerpVectors(w.route[0], w.route[1], f); w.g.position.y = Math.abs(Math.sin(t * 8 + w.speed * 50)) * 0.06;
           }
           for (const c of clouds) { c.position.x += dt * 0.5; if (c.position.x > centre.x + land * 2 + 16) c.position.x = centre.x - land * 2 - 16; }
-          world.traverse((o) => { if (o.userData.spin) o.rotation.y = Math.sin(t * 0.4) * 0.6; });
+          world.traverse((o) => { if (o.userData.spin) o.rotation.y = Math.sin(t * 0.4) * 0.6; if (o.userData.flag) o.rotation.y = Math.sin(t * 3) * 0.25; });
           if (rain) { const a = rain.geometry.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * 16; if (y < 0) y += 16; a.setY(i, y); } a.needsUpdate = true; }
         } else { for (const p of pops) p.g.scale.setScalar(1); }
         renderer.render(scene, cam);

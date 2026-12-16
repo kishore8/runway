@@ -142,7 +142,9 @@ export function demand(s: GameState) {
   if (!s.launched) return { paid: 0, organic: 0, sales: 0, total: 0, cac: 0 };
   const quality = 0.45 + s.product / 100 * 0.9; // 0.45 .. 1.35
   const fame = 0.75 + s.brand / 100 * 0.7;
-  const room = clamp(1 - s.customers / sec.market, 0.05, 1); // the city fills up
+  // the city fills up, and the rival's customers are customers you cannot win
+  const rivalCustomers = (s.brain?.rival?.alive !== false ? s.brain?.rival?.customers : 0) ?? 0;
+  const room = clamp(1 - (s.customers + rivalCustomers * 0.8) / sec.market, 0.05, 1);
   const priceEffect = Math.pow(s.price, -1.3);
   const growthCut = 1 - 0.1 * Math.min(3, countRole(s, 'growth'));
   const cac = (sec.cac * growthCut * modOf(s, 'cac').value) / (quality * fame * priceEffect * reach(s));

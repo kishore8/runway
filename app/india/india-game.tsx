@@ -142,6 +142,7 @@ export default function IndiaGame() {
           <span className="ri-bar-res gold"><i style={{ width: `${Math.max(4, Math.min(100, (v.cash / Math.max(1, v.cash + v.payroll * 3)) * 100))}%` }} /><b>{rs(v.cash)}</b></span>
           <span className="ri-bar-res blue"><i style={{ width: `${(v.hours / 60) * 100}%` }} /><b>{v.hours} hrs</b></span>
           <span className="ri-bar-res green"><i style={{ width: `${v.launched ? Math.min(100, 10 + Math.log10(1 + v.customers) * 25) : 4}%` }} /><b>{v.launched ? `${Math.round(v.customers).toLocaleString('en-IN')} ${v.unit[1]}` : 'Not launched'}</b></span>
+          {v.brain.rival.alive && v.launched && <span className="ri-bar-res purple" title={`Your share of the market against ${v.brain.rival.name}`}><i style={{ width: `${Math.round(v.brain.share * 100)}%` }} /><b>You {Math.round(v.brain.share * 100)}% · {v.brain.rival.name}</b></span>}
         </div>
       </header>
 
@@ -246,7 +247,7 @@ function City({ s, v, rain, onPick }: { s: GameState; v: View; rain: boolean; on
   const vans = v.launched ? Math.min(5, Math.ceil(v.newPerWeek / 15) || (v.customers > 0 ? 1 : 0)) : 0;
   const tags: { x: number; y: number; text: string; col: string }[] = [];
   const SLOTS = v.plots;
-  const model: CityModel = { items: [], trees: SLOTS.slice(v.campus.length).filter((_, i) => i % 3 === 0), vans, rain, tags: [], land: v.land };
+  const model: CityModel = { items: [], trees: SLOTS.slice(v.campus.length).filter((_, i) => i % 3 === 0), vans, rain, tags: [], land: v.land, rival: v.brain.rival.alive && v.week >= 3 ? { name: v.brain.rival.name, level: v.brain.rival.level } : null };
   const drawn = v.campus.map((b, i) => {
     const [gx, gy] = SLOTS[i % SLOTS.length];
     const [x, y] = iso(gx, gy);
@@ -435,11 +436,15 @@ function Brain({ s, v, go, onBack }: { s: GameState; v: View; go: (a: Play) => b
         </div>
       ))}
       <h2 className="ri-sec">Your rival: {b.rival.name}</h2>
-      <div className="ri-card" style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14 }}>
-        <span>They are watching {b.rival.habitText}, and will come for it. They have moved {b.rival.moves} time{b.rival.moves === 1 ? '' : 's'}.</span>
-        <div className="ri-bar"><i style={{ width: `${Math.round(b.rival.strength * 100)}%`, background: 'linear-gradient(#ff8a7a,#e5483b)' }} /></div>
-        <span className="mut small">Their strength grows with yours.</span>
+      <div className="ri-card" style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
+        {!b.rival.alive ? <b className="g">They gave up. You won your market.</b> : <>
+          <span>A real competitor in your market, with its building across the road. Every customer they win is one you cannot. They watch {b.rival.habitText} and will come for it.</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}><b>You: {v.customers.toLocaleString('en-IN')}</b><b className="c">{b.rival.name}: {b.rival.customers.toLocaleString('en-IN')}</b></div>
+          <div className="ri-bar"><i style={{ width: `${Math.round(b.share * 100)}%`, background: 'linear-gradient(#d6b4ff,#8a5cd6)' }} /></div>
+          <span className="mut small">Hold more than 80% of the market for two months and they give up, or offer to sell to you. Their strength: {Math.round(b.rival.strength * 100)}%.</span>
+        </>}
       </div>
+      {b.rival.news.length > 0 && b.rival.news.slice(0, 5).map((n, i) => <div key={i} className="ri-row"><span className={n.good ? 'g' : ''}>{n.text}</span><span className="mut small">wk {n.week + 1}</span></div>)}
       {tips.length > 0 && <><h2 className="ri-sec">Advice</h2>{tips.slice(0, 3).map((x, i) => <div key={i} className="ri-card" style={{ fontSize: 14 }}><b>{x.text}</b><span className="mut small" style={{ display: 'block', marginTop: 4 }}>{x.why}</span></div>)}</>}
       <h2 className="ri-sec">What it sees in your company</h2>
       {top.map((x) => (
