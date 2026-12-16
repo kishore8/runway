@@ -623,3 +623,7 @@ body.stage .shell.ph-intro #below{background:rgba(12,16,22,.97)!important}
 .note:empty{display:none!important}
 .note:not(.on),.toast:not(.on){visibility:hidden;pointer-events:none!important;transition:opacity .2s,visibility 0s linear .2s!important}
 .note.on,.toast.on{visibility:visible;transition:opacity .2s!important}
+
+/* More menu group labels */
+#bar .menu .mgrp{padding:10px 12px 4px;font:600 var(--t0)/1.2 var(--fb);color:var(--mut);letter-spacing:.02em}
+#bar .menu .mgrp:first-child{padding-top:4px}

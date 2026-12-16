@@ -839,17 +839,22 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
  /* right: a fixed set of main buttons, then everything else in a More menu */
  const B1=(act: any,ic: any,label: any,extra='',cls='alt')=>`<button class="btn ${cls} sm" data-act="${act}" title="${label}">${svgI(ic)}<span class="bl">${label}</span>${extra}</button>`;
  let main='',more='';const M1b=(act: any,ic: any,label: any,n: any)=>`<button role="menuitem" data-act="${act}">${svgI(ic)}<span>${label}</span>${n?`<span class="bn">${n}</span>`:''}</button>`;
- let sec2='';if(ph==='garage'||ph==='hq'){const d=dueList().length;{const nf=ph==='hq'&&(S.mi||0)>=4?featNew().length:0;sec2+=M1b('featGuide','🧭','Guide',nf)}if(S.clim){const u=inboxUnread();main+=B1('inbox','📬','Inbox',u?`<span class="bn">${u}</span>`:'',u?'':'alt')}{const di=E.deptInfo(),n=di?di.list.filter((d: any)=>d.h<45).length:0;main+=B1('depts','⚙️','Company',n?`<span class="bn">${n}</span>`:'',n?'':'alt')}{const dk=E.deskInfo(now()),n=dk?dk.list.filter((x: any)=>!x.done).length:0;if(dk)main+=B1('desk','🗂','Desk',n?`<span class="bn">${n}</span>`:'',n?'':'alt')}sec2+=M1b('playbook','📘','Playbook',d);main+=B1('fin','📊','Finances');featToast()}
+ const G: any={today:'',co:'',prog:'',help:'',set:''};if(ph==='garage'||ph==='hq'){const d=dueList().length;{const nf=ph==='hq'&&(S.mi||0)>=4?featNew().length:0;G.help+=M1b('featGuide','🧭','Guide',nf)}if(S.clim){const u=inboxUnread();main+=B1('inbox','📬','Inbox',u?`<span class="bn">${u}</span>`:'',u?'':'alt')}{const di=E.deptInfo(),n=di?di.list.filter((d: any)=>d.h<45).length:0;main+=B1('depts','⚙️','Company',n?`<span class="bn">${n}</span>`:'',n?'':'alt')}{const dk=E.deskInfo(now()),n=dk?dk.list.filter((x: any)=>!x.done).length:0;if(dk)main+=B1('desk','🗂','Desk',n?`<span class="bn">${n}</span>`:'',n?'':'alt')}G.co+=M1b('playbook','📘','Playbook',d);main+=B1('fin','📊','Finances');featToast()}
  if(ME&&ph!=='intro'){const cl=(ME.missions||[]).filter((m: any)=>m.done&&!m.claimed).length;
-  if(ph==='hq')sec2+=M1b('group','🏢','Group',0)+M1b('empire','🌍','Empire',0);
-  sec2+=M1b('missions','🎯','Missions',cl)}
+  if(ph==='hq')G.co+=M1b('group','🏢','Group',0)+M1b('empire','🌍','Empire',0);
+  G.today+=M1b('missions','🎯','Missions',cl)}
  const M1=(act: any,ic: any,label: any,attrs='')=>`<button role="menuitem" data-act="${act}" ${attrs}>${svgI(ic)}<span>${label}</span></button>`;
- if(ph==='garage'||ph==='hq'){more+=M1('compete','🏆','Compete with friends');if(ph==='garage'||ph==='hq')more+=M1('tourGo','🧭','How to play');if(ph==='hq')more+=M1('roadmap','🚀','Product roadmap');more+=M1('chain','🔗','Your business chain');more+=M1('caseOpen','🧠',"Today's founder case")+M1('dayOpen','📅','Runway Daily')}
- more+=sec2;
- if(ph==='garage'||ph==='hq')more+=M1('gloss','📖','Glossary of terms')+M1('badges','🏅',`Badges · ${(S.ach||[]).length}/${ACH.length}`);more+=M1('career','🗺️','Your career and life');
- if(ME&&ph!=='intro')more+=M1('shop','💎',`Gems · ${ME.wallet.gems}`);
- if(aiAvailable&&ph!=='intro')more+=M1('aitoggle','🤖',`AI game master: ${S.aiOn?'on':'off'}`,`aria-pressed="${!!S.aiOn}"`);
- more+=`<a role="menuitem" href="/account">${svgI('👤')}<span>Account</span></a>`+M1('mute',SND.on?'🔊':'🔇',`Sound: ${SND.on?'on':'off'}`,`aria-pressed="${SND.on}"`);
+ /* the More menu in five labelled groups, so 15 links read as a map instead of a pile */
+ if(ph==='garage'||ph==='hq'){G.today=M1('caseOpen','🧠',"Today's founder case")+M1('dayOpen','📅','Runway Daily')+G.today+M1('compete','🏆','Compete with friends');
+  G.co+=M1('chain','🔗','Your business chain')+(ph==='hq'?M1('roadmap','🚀','Product roadmap'):'');
+  G.help+=M1('tourGo','🧭','How to play')+M1('gloss','📖','Glossary of terms');
+  G.prog+=M1('badges','🏅',`Badges · ${(S.ach||[]).length}/${ACH.length}`)}
+ G.prog+=M1('career','🗺️','Your career and life');
+ if(ME&&ph!=='intro')G.prog+=M1('shop','💎',`Gems · ${ME.wallet.gems}`);
+ if(aiAvailable&&ph!=='intro')G.set+=M1('aitoggle','🤖',`AI game master: ${S.aiOn?'on':'off'}`,`aria-pressed="${!!S.aiOn}"`);
+ G.set+=M1('mute',SND.on?'🔊':'🔇',`Sound: ${SND.on?'on':'off'}`,`aria-pressed="${SND.on}"`)+`<a role="menuitem" href="/account">${svgI('👤')}<span>Account</span></a>`;
+ const sec2=G.today+G.co+G.prog+G.help;
+ ([['today','Today'],['co','Your company'],['prog','Progress'],['help','Help'],['set','Settings']] as any[]).forEach(([k,l])=>{if(G[k])more+=`<div class="mgrp" role="presentation">${l}</div>${G[k]}`});
  if(inGame)more+=`<hr>`+M1('askReset','🔄','Start a new game');
  const moreN=(sec2.match(/class="bn"/g)||[]).length;const bt=`${main}<details class="more"><summary class="btn alt sm" aria-label="More" title="More">${svgI('⋯')}<span class="bl">More</span>${moreN?`<span class="bn">${moreN}</span>`:''}</summary><div class="menu" role="menu">${more}</div></details>`;
  const bar=$('#bar');if(!bar)return;if(!bar.querySelector('.resrow'))bar.innerHTML='<span class="logo">Runway</span><span class="resrow" role="group" aria-label="Company stats"></span><span class="bbtns"></span>';
