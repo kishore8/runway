@@ -1,7 +1,7 @@
 /*
  * Lets tests run the real API routes and server code without Next.js or Supabase: it resolves the app's "@/..." imports
  * and swaps next/server, server-only, the Anthropic SDK and the Supabase clients for small stand-ins. The database is
- * an in-memory table store; set `db.fail` to make chosen queries fail, and `db.before` to run code just before one.
+ * an in-memory table store; set `globalThis.__ai` to answer AI calls, `db.fail` to make chosen queries fail, and `db.before` to run code just before one.
  */
 import { registerHooks } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -61,7 +61,7 @@ export const db = new Db();
 const STUB: Record<string, string> = {
   'server-only': 'export {};',
   'next/server': 'export const NextResponse = { json: (b, i = {}) => new Response(JSON.stringify(b), { status: i.status || 200, headers: { "content-type": "application/json" } }) }; export const after = (f) => { globalThis.__after = Promise.resolve().then(f); };',
-  '@anthropic-ai/sdk': 'export default class Anthropic { messages = { create: async () => { throw new Error("no AI in tests"); } }; }',
+  '@anthropic-ai/sdk': 'export default class Anthropic { messages = { create: async (x) => { if (globalThis.__ai) return globalThis.__ai(x); throw new Error("no AI in tests"); } }; }',
   '@/lib/supabase/server': 'const c = () => globalThis.__testDb.client(); export const adminClient = c, anonClient = c, userClient = async () => c(); export const requireUser = async () => globalThis.__testUser;',
 };
 const root = new URL('../../', import.meta.url);

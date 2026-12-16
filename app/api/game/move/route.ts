@@ -42,9 +42,24 @@ export async function POST(req: Request) {
     await refundWildcard(user.id);
     return NextResponse.json({ error: 'the game master could not judge that move, your wildcard was refunded' }, { status: 502 });
   }
-  const r = applyAiMove(state, body.data.text, result, now);
-  const ok = await saveGame(row, r.state);
-  if (!ok) return (track('save_conflict', 'game/move', '', user.id), NextResponse.json({ error: 'conflict, reload' }, { status: 409 }));
-  await logAction(row, 'move', { text: body.data.text, verdict: result.verdict });
+  let saveRow = row;
+  let r = applyAiMove(state, body.data.text, result, now);
+  let ok = await saveGame(saveRow, r.state);
+  if (!ok) {
+    // the judge takes seconds, and the page refreshes itself meanwhile: if the same story is still open on the
+    // fresh company, apply the verdict already paid for there instead of losing the move
+    const fresh = await loadActive(user.id, slotOf(req)).catch(() => null);
+    const again = fresh && advance(fresh.state, now).state, open = again && moveTarget(again);
+    if (fresh && again && open && open.title === target.title && open.text === target.text) {
+      saveRow = fresh;
+      r = applyAiMove(again, body.data.text, result, now);
+      ok = await saveGame(saveRow, r.state);
+    }
+  }
+  if (!ok) {
+    await refundWildcard(user.id);
+    return (track('save_conflict', 'game/move', '', user.id), NextResponse.json({ error: 'conflict, reload' }, { status: 409 }));
+  }
+  await logAction(saveRow, 'move', { text: body.data.text, verdict: result.verdict });
   return NextResponse.json({ state: forClient(r.state), events: r.events });
 }
