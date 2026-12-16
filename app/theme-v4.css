@@ -3,7 +3,7 @@
    Runway is an airport. Panels are night-time tarmac, every call to action is a yellow
    wayfinding sign, and the numbers that matter sit on a departures board.
    Type: Barlow Condensed (signage) for headings and figures, Atkinson Hyperlegible Next for reading.
-   Colour: asphalt #12171d · panel var(--panel) · sign yellow #ffc629 · gate green #2fbf71 · stop red #ff5d4f.
+   Colour: asphalt var(--bg) · panel var(--panel) · sign yellow #ffc629 · gate green #2fbf71 · stop red #ff5d4f.
    One bold thing: the top bar is a split-flap board. Everything else stays quiet. */
 :root{
  /* Warm Indian night: deep navy panels, marigold signs, a sunlit city between them. */
@@ -81,7 +81,7 @@ body.stage .sidetog{background:var(--glass);border:1px solid var(--line);font:60
 @media(max-width:600px){#celeb .cbn{width:92vw}#celeb .cbt{font-size:30px;white-space:normal}}
 
 /* title screen */
-body.stage .shell.ph-intro #below{background:rgba(18,23,29,.97);border:1px solid var(--line);border-radius:var(--r3)}
+body.stage .shell.ph-intro #below{background:rgb(from var(--bg) r g b / .97);border:1px solid var(--line);border-radius:var(--r3)}
 .in-brand h1{font:700 60px/.9 var(--fd);letter-spacing:.01em;color:#fff}
 .in-brand p{font:400 var(--t2) var(--fb)}
 .in-stats{background:var(--board);border:1px solid #000;border-radius:var(--r1)}
@@ -96,7 +96,7 @@ body.stage .shell.ph-intro #below{background:rgba(18,23,29,.97);border:1px solid
 .in-panel .pk-body b{font:600 var(--t5) var(--fd)}
 .in-panel .in-ideas .idea[aria-pressed=true]{background:rgb(from var(--acc) r g b / .08);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .in-panel .in-cty,.in-panel .in-ideas .idea,.in-panel .in-pitch{border-radius:var(--r2)}
-.in-nav{background:linear-gradient(180deg,rgba(18,23,29,0),rgba(18,23,29,.98) 30%)}
+.in-nav{background:linear-gradient(180deg,rgb(from var(--bg) r g b / 0),rgb(from var(--bg) r g b / .98) 30%)}
 .in-origin{border-radius:var(--r2);background:var(--panel2);border:1px solid var(--line)}
 .in-origin b{font:600 var(--t4)/1.05 var(--fd)}
 
@@ -280,7 +280,7 @@ body.stage #below [data-act=next]{position:sticky;bottom:10px;z-index:3;box-shad
  .peek .pk-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
  .peek .pk-tx b{font-size:var(--t2);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .peek .pk-tx small{font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .peek .pk-eta{flex:none;font:700 var(--t1)/1 var(--fb);font-variant-numeric:tabular-nums;color:var(--acc,var(--acc));background:rgba(255,197,61,.12);border-radius:999px;padding:6px 10px}
+ .peek .pk-eta{flex:none;font:700 var(--t1)/1 var(--fb);font-variant-numeric:tabular-nums;color:var(--acc,var(--acc));background:rgb(from var(--acc) r g b / .12);border-radius:999px;padding:6px 10px}
  .peek .pk-up{flex:none;color:var(--mut)}
  .peek:active{transform:scale(.985)}
  .peek:focus-visible{outline:2px solid var(--acc,var(--acc));outline-offset:2px}
@@ -291,8 +291,8 @@ body.stage #below [data-act=next]{position:sticky;bottom:10px;z-index:3;box-shad
 .cmp-row .row{flex:none;gap:6px}
 #sheet h3{margin:16px 0 6px;font-size:var(--t2)}
 /* Season and team companies: which company is on screen, and the team invite code */
-.in-slot{margin-top:10px;padding:10px 12px;border:1px solid rgba(255,197,61,.45);border-radius:12px;background:rgba(255,197,61,.08);font-size:var(--t2);line-height:1.45}
-.slot-pill{border-color:rgba(255,197,61,.6)!important;cursor:pointer}
+.in-slot{margin-top:10px;padding:10px 12px;border:1px solid rgb(from var(--acc) r g b / .45);border-radius:12px;background:rgb(from var(--acc) r g b / .08);font-size:var(--t2);line-height:1.45}
+.slot-pill{border-color:rgb(from var(--acc) r g b / .6)!important;cursor:pointer}
 .team-code{font:700 34px/1 var(--fb);letter-spacing:.18em;text-align:center;padding:14px;border:1px dashed var(--line);border-radius:12px;margin:10px 0}
 ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
 .lg-forms select{min-width:0}
@@ -308,7 +308,7 @@ ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
 /* With a panel open, notices go to the top so they never cover the panel's text */
 @media (max-width:640px){body.has-tabs.sheet-open .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top))}}
 .live-exp{color:var(--acc)}
-.live-row{border-color:rgba(255,197,61,.55)!important}
+.live-row{border-color:rgb(from var(--acc) r g b / .55)!important}
 
 .person .p-promise{display:block;color:var(--warn,#b8860b);margin-top:2px}
 .person .p-mem{display:block;opacity:.75;margin-top:2px;font-style:italic}
@@ -334,11 +334,11 @@ ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
 
 .feed{display:grid;gap:10px}
 .feed-it{padding:10px 12px;border-radius:12px;background:rgba(127,127,127,.08)}
-.feed-it.me{background:rgba(79,143,247,.10)}
+.feed-it.me{background:rgb(from var(--info) r g b / .10)}
 .feed-it p{margin:0 0 4px}
 .feed-rx{display:flex;gap:6px;flex-wrap:wrap}
 .feed-rx .rx{border:1px solid rgba(127,127,127,.3);background:transparent;color:inherit;border-radius:999px;padding:3px 10px;cursor:pointer;font-size:1em}
-.feed-rx .rx.on{background:rgba(79,143,247,.18);border-color:var(--accent,var(--info,#7aa7ff))}
+.feed-rx .rx.on{background:rgb(from var(--info) r g b / .18);border-color:var(--accent,var(--info,#7aa7ff))}
 
 .share-img{display:block;width:100%;max-width:360px;margin:8px auto;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.35)}
 .modal a.btn,#sheet a.btn{text-decoration:none}
@@ -354,7 +354,7 @@ ul.crew{margin:6px 0 10px;padding-left:18px;line-height:1.6}
 .explore{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .sp-it,.dr-c{display:flex;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal;gap:2px}
 .sp-it small,.dr-c small{font-weight:400;opacity:.8}
-.sp-it.on,.dr-c.on{outline:2px solid var(--accent,var(--info,#7aa7ff));background:rgba(79,143,247,.12)}
+.sp-it.on,.dr-c.on{outline:2px solid var(--accent,var(--info,#7aa7ff));background:rgb(from var(--info) r g b / .12)}
 .ex-p{display:flex;flex-direction:column;align-items:center;gap:4px;white-space:normal;text-align:center;min-height:84px}
 .ex-p span{font-size:1.6em}
 
