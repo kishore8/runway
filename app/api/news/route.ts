@@ -13,5 +13,8 @@ export async function GET(req: Request) {
   /* `revalidate` does nothing for a handler that reads the request, so every call used to cost two
      database round-trips (rate_hit + this query). The feed is the same for everyone in a city and
      no cookies are read or set here, so let the CDN share it for 30 s. Errors and 429s stay uncached. */
-  return NextResponse.json({ news: data || [] }, { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' } });
+  /* test and QA companies never reach the public ticker */
+  const TESTCO = /^(qa\b|test\b|testing\b|asdf|dummy\b)|\b(test co|qa test)\b/i;
+  const news = (data || []).filter((n: any) => !TESTCO.test(String(n.text || '')));
+  return NextResponse.json({ news }, { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' } });
 }
