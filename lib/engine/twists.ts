@@ -156,7 +156,7 @@ export function twistArcs(G: any) {
 
     { id: 'tw_cold1', arc: ['From zero', 1, 1], when: () => has('coldstart') && mi() >= 4 && mi() <= 24 && (S().users || 0) >= 200,
       title: 'Somebody noticed',
-      lines: [['friend', 'A well-known founder just shared your product, with no idea who you are. "Best tool I found this year."']],
+      lines: [['friend', 'A well-known founder just shared your product, with no idea who you are. "Best thing I found this year."']],
       c: [
         { l: 'Thank them publicly and ask to meet', fx: { hype: 9 }, t: 'Coffee turns into introductions. Your network finally exists.' },
         { l: 'Quietly turn it into a case study', fx: { usersPct: 12 }, t: 'Your landing page now has a quote people recognise.' }] },
