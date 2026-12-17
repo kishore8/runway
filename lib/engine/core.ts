@@ -634,7 +634,8 @@ const mrrMain=()=>Math.round(S.users*sec().vpu*PU()*cityMul('arpu')*(CAMP()?UP()
 const mrr=()=>mrrMain()+divRev();
 const arr=()=>mrr()*12;
 const cap=()=>Math.round((5000+sum('farm')*8000*bw('farm')+sum('wh')*5000*bw('wh'))*RCH());
-const salG=()=>Math.round(S.team*120000*cityMul('sal')*salCut()),opsG=()=>Math.round((90000+sec().extra)*cityMul('ops')*(S.opsAdj||1));
+const garagePay=(team:number)=>Math.round(team*120000*cityMul('sal')*salCut())
+const salG=()=>garagePay(S.team),opsG=()=>Math.round((90000+sec().extra)*cityMul('ops')*(S.opsAdj||1));
 const burn=()=>salG()+opsG()+lev().budget+cogs(mrr());
 const cost=(t: any,l: any)=>Math.round(B[t].base*2.3**(l-1));
 /* Pacing. New games get S.pace>1: big actions take real time and players come back later.
@@ -881,7 +882,8 @@ function plantHook(){if(!S.clim||S.hook||!['garage','hq'].includes(S.phase))retu
  const kind=top&&top.score>=.35?'threat':best?'opportunity':top?'threat':null;if(!kind)return;const x: any=kind==='threat'?top:best;
  S.hook={kind,ev:x.ev,at:(S.mi||0)+1,t:kind==='threat'?`Coming up: ${HOOK_T[x.ev]||'trouble is brewing'} (${x.why}).`:`Coming up: good news may come your way, because ${x.why}.`}}
 const upTime=(l: any)=>Math.round((4+l*l*5)*(PACE()>1?1+(PACE()-1)*l/2:1));
-const gateMs=()=>PACE()>1?(S.month<=3?30:S.month<=12?90:180)*1000*PACE()/4:0;
+// Let a founder see several monthly consequences before the first timed break.
+const gateMs=()=>PACE()>1&&S.month>4?(S.month<=12?90:180)*1000*PACE()/4:0;
 /* HQ goes to level 6; level 7, the Flagship HQ, opens after a Series B or a listing */
 const flagOK=()=>S.phase==='hq'&&(S.listed||S.wasListed||S.goal>=3);
 const flagship=()=>hqL()>=7;
@@ -1136,7 +1138,10 @@ function resolveMonth(){const i: any=sec();
 function choose(i: any){const card=cardById(S.card);if(!card)return;const ch=card.c[i];if(ch.need&&!done(ch.need))return toast(`First complete: ${RG(ch.need).name}`);S.notes=[];let r=pick(ch);
  if(card.id==='copycat'&&done('tm'))r={...r,fx:{...r.fx,hype:(r.fx.hype||0)+5},t:r.t+' Your trademark filing also let you send them a legal notice over their look-alike name.'};
  if(card.covid)r=covidFx(r);{const f2=r.flag||ch.flag;if(f2)setFlags(f2)}finishMonth(card,ch.l,r)}
-function finishMonth(card: any,pickL: any,r: any){const fx0=ap(r.fx||{},card.title);albumAdd(card.learn,card.title);const rep=resolveMonth();S.out={t:r.t,luck:r.luck||'',fx:fx0||{},rep,pick:pickL,learn:card.learn||''};
+function finishMonth(card: any,pickL: any,r: any){
+ if(card.pilotStep===1&&!S.flags.pilot)S.flags.pilotClosed='custom'
+ if(card.pilotStep===2&&!S.flags.pilotClosed)S.flags.pilotClosed='custom'
+ const fx0=ap(r.fx||{},card.title);albumAdd(card.learn,card.title);const rep=resolveMonth();S.out={t:r.t,luck:r.luck||'',fx:fx0||{},rep,pick:pickL,learn:card.learn||''};
  if(card.id!=='ai'&&card.id!=='arc')S.used.push(card.id);if(/Indian languages/.test(pickL))S.vern=1;if(card.y)S.eraSeen.push(card.id);remember(card.title,pickL,r.t);
  log(`${dstr(S.mi-1)}: ${card.title}. ${r.t}`,String(r.luck||'').startsWith('It did not pay off')||r.verdict==='bad'?'bad':'');snd(rep.pen.length?'bad':'click');save();render()}
 function scriptedCard(){const lossOK=(c: any)=>!(c.c||[]).some((o: any)=>[o.fx,o.win&&o.win.fx,o.lose&&o.lose.fx].some((f: any)=>f&&f.users<0&&-f.users>(S.users||0)*.6)),fits=(c: any)=>lossOK(c)&&(!c.when||c.when(S))&&(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp)&&(!c.need||done(c.need));let pool=[...G,...LCARDS()].filter(c=>indOK(c)&&fits(c)&&!S.used.includes(c.id));
@@ -1158,9 +1163,50 @@ function nextMonth0(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<
  if(mrr()>=GOALS[0].at){const n=unlockNeeds();if(!n.length)return unlockHQ();if(!S.gateMsg){S.gateMsg=1;log(`₹1 crore ARR! But investors\' due diligence found gaps: ${n.map((id: any)=>RG(id).name).join(', ')}. Complete them in the Playbook to unlock your campus.`,'bad');toast('Complete your setup checklist to unlock the campus')}}
  drawCard()}
 /* the month's card is drawn even when a cash rescue opens first, so last month's card never plays twice */
+// A founder's first contract comes back for renewal. Use the existing arc
+// payload so the client receives the exact options and prices the server resolves.
+function pilotDecision(){
+ const f=S.flags
+ if(!S.clim||!f?.pilotStart||f.pilotClosed||S.phase!=='garage')return null
+ const joined=f.priya==='cofounder'
+ const partner=joined?castName(S,'priya'):'you'
+ const district=S.city
+ const rival=S.rival?.n||castName(S,'kabir')
+ const contact=({student:'Your campus alumni group',heir:'A supplier your family trusts',
+  returnee:'A local business association',serial:'An old customer',quit:'A former colleague',
+  laidoff:'A former teammate'} as Record<string,string>)[S.origin]||'A customer'
+ const arc={name:'The first contract',step:1,of:2}
+ if(!f.pilot){
+  if(S.mi<2||S.mi>6)return null
+  const spend=Math.max(1000,Math.round(opsG()*.4/1000)*1000)
+  const count=Math.max(6,Math.round(S.users*.18))
+  return {id:'arc',pilotStep:1,arc,title:'Would you pay to win this deal?',
+   text:`${contact} introduces you to a buyer in ${district}. They want free onboarding. ${joined?partner+' can run a small pilot alongside development.':'You would have to handle support and development alone.'}`,
+   c:[
+    {l:`Cover onboarding for ${money(spend)}`,fx:{cash:-spend,users:count,hype:3},flag:{pilot:'paid'},
+     t:'They sign. The buyer circles “free onboarding” in the contract and asks if it also applies to the next group.'},
+    {l:'Run a smaller pilot yourself',fx:{users:Math.ceil(count/3),morale:joined?-2:-6},flag:{pilot:'small'},
+     t:joined?`${partner} takes support. You ship on time, but the buyer asks for a bigger rollout.`:'You answer every support call. The pilot works, but your own release slips.'}],
+   learn:'Paying to bring in customers uses cash now. Compare that cost with the profit those customers generate over time.'}
+ }
+ if(S.mi<f.pilotAt+2)return null
+ const paid=f.pilot==='paid',cost=Math.max(1000,Math.round(opsG()*.25/1000)*1000)
+ return {id:'arc',pilotStep:2,arc:{...arc,step:2},title:paid?'They want the discount again':'The pilot has a waiting list',
+  text:paid?`You covered onboarding in ${district}. Now the buyer wants the same deal for another group. ${rival} has offered to match it.`:
+   `The buyer remembers the hands-on pilot in ${district}. They want a full rollout before Friday. ${joined?partner+' says the team needs help.':'Your support queue is already full.'}`,
+  c:[{l:paid?`Renew the offer for ${money(cost)}`:`Bring in help for ${money(cost)}`,
+   fx:{cash:-cost,usersPct:paid?12:9,hype:2},flag:{pilotClosed:'expand'},
+   t:paid?'The second group signs at the same price. You still have to prove that customers will pay full price.':'With help on support, the rollout lands before Friday.'},
+   {l:paid?'Hold your price':'Roll out in stages',
+    fx:paid?{usersPct:-3,morale:3}:{usersPct:3,morale:4},flag:{pilotClosed:'protect'},
+    t:paid?`Some of the group switch to ${rival}. You keep your cash and stop subsidising new signups.`:'Only the first group goes live this week. The team clears the backlog.'}],
+  learn:paid?'A discount can become the price a buyer expects. Set an expiry date before you offer one.':'A slower rollout can protect service quality when hiring ahead of demand would stretch cash.'}
+}
 function drawCard(){S.cardWhy='';const era=eraDue();if(era){S.card=era.id;return save(),render()}
  /* queued cards (sector card, home-city card, live cards) still respect their own conditions: one that no longer fits is skipped */
  while(S.q.length){const id=S.q.shift(),c=id==='live'?null:cardById(id);if(c&&c.when&&!c.when(S))continue;S.card=id;return save(),render()}
+ const pilot=pilotDecision()
+ if(pilot){S.arcCard=pilot;S.card='arc';return save(),render()}
  if(aiReady()&&S.month>=3&&rng()<.6){S.card='ai_wait';emit({t:'need_ai',kind:'card'});return}
  {const ad=arcDue(),tw=ad.filter(e=>String(e.id).startsWith('tw_'));if(tw.length||(ad.length&&rng()<.35)){S.arcCard={...arcEvent(tw.length?tw[0]:ad[rnd(ad.length)]),id:'arc'};S.card='arc';return save(),render()}}
  S.card=scriptedCard();save();render()}
@@ -1477,9 +1523,42 @@ function evWeight0(e: any,F=B2.featuresOf(brainRaw())){return B2.baseWeight(evKi
 function wPick(list: any){if(!S.clim||list.length<2)return list[rnd(list.length)];const F=B2.featuresOf(brainRaw()),w=list.map((e: any)=>Math.max(.1,evWeight(e,F))*(e.follow?5:1)*(e.sec&&e.sec===S.sector?2:1))/* your own earlier choices coming back first, then your sector's own problems */,t=w.reduce((a: any,b: any)=>a+b,0);let x=rng()*t;for(let i=0;i<list.length;i++){x-=w[i];if(x<=0)return list[i]}return list[list.length-1]}
 /* every ordinary event that could happen to this company this month */
 function evPool(EX: any){return [...H.filter(e=>evNeed(e,EX)&&famOK(e)&&fits(e)&&indOK(e)&&(!e.acq||(S.goal>=2&&(!S.clim||(((mom()||0)>.03||(S.goal>=4&&profitRun(6)))&&runwayM()>=9&&(S.mi||0)-(S.acqOfferAt??-99)>=24))))&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.arch||e.arch.includes(ARCH()))&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...LEVENTS().filter((e: any)=>!e.grp||e.grp===sec().grp),...(S.listed?PUB.filter(indOK):[])]}
+// A garage customer can return on campus. No extra timer or modal queue.
+function campusContract(){
+ const f=S.flags
+ if(!f||!['expand','protect'].includes(f.pilotClosed)||f.contractEnd||S.listed||S.phase!=='hq'||S.cash<=0)return null
+ const delivery=['food','qcom','logistics'].includes(S.sector)
+ const promise=delivery?'a dedicated dispatch window':goods()?'priority production slots':'a dedicated support line'
+ const contact=f.pilot==='paid'?'the buyer whose onboarding you paid for':'the buyer from your small pilot'
+ const voice=f.priya==='cofounder'?'priya':'you'
+ const rival=S.rival?.n||castName(S,'kabir')
+ if(!f.contractTeam){
+  if(S.mi<(S.miU??0)+2)return null
+  const cost=Math.max(1,Math.round(mrr()*.12))
+  return {title:'The buyer asks for priority',arc:{name:'After the pilot',step:1,of:2},
+   text:`In ${S.city}, ${contact} wants ${promise}. ${f.pilotClosed==='expand'?'You expanded the last deal quickly. They expect another fast yes.':'You set limits last time. They want to know if those limits still hold.'}`,
+   lines:[[voice,'We can cover this launch. Who takes the night shift when the next one comes?']],
+   c:[{l:`Book extra cover for ${money(cost)}`,fx:{cash:-cost,morale:5,usersPct:5},flag:{contractTeam:'cover'},t:'The extra shift gets the launch out. The team logs every hour for the renewal.'},
+    {l:'Move the team onto nights',fx:{morale:-10,usersPct:7},flag:{contractTeam:'nights'},t:'Orders come in. The team asks for the next weekend off.'},
+    {l:'Keep the normal service window',fx:{hype:-3,morale:4},flag:{contractTeam:'limits'},t:'The buyer takes a smaller allocation. Your other customers keep their slots.'}],
+   learn:'A large sale can squeeze out other customers. Count the cost of serving the contract before promising priority.'}
+ }
+ if(S.mi<f.contractTeamAt+3)return null
+ const tired=f.contractTeam==='nights',limited=f.contractTeam==='limits'
+ return {title:tired?'The night shift wants an answer':'Renewal day in '+S.city,arc:{name:'After the pilot',step:2,of:2},
+  text:tired?`The team still remembers those nights. ${rival} is offering weekday shifts. Another rush order just arrived.`:
+   limited?`The buyer split the work with ${rival}. Your regular customers want to reserve those same slots for next quarter.`:
+   'The shift logs show how much priority service costs. The buyer wants to renew at the standard rate.',
+  lines:[[voice,tired?'We promised them a weekend. I put it on the calendar.':limited?'Whose order do we turn away if both call on Friday?':'Our last invoice never included the extra shift.']],
+  c:[{l:tired?'Give the team the weekend':limited?'Reserve the regular slots':'Quote a separate priority fee',fx:{usersPct:-2,morale:tired?14:6,hype:2},flag:{contractEnd:'team'},t:tired?'The rush order goes elsewhere. On Monday the whole shift comes back.':'The buyer trims the order. The team can now serve everyone on the schedule.'},
+   {l:tired?'Accept another rush order':'Guarantee priority at the old rate',fx:{usersPct:6,morale:tired?-14:-7},flag:{contractEnd:'volume'},t:'The buyer signs. The weekend roster fills up again.'}],
+  learn:'Measure a deal by the margin and capacity it leaves for the next one. Working extra hours can hide the true cost.'}
+}
 function hqEvent(){const dm=director(),beat=brainBeat();
  if(beat==='breather'&&rng()<.7){/* the brain gives the player room to act */S.nextEvent=S.clock+150+rnd(60);render();return}
  if(dm==='relief'&&rng()<.4&&(S.mi||0)-(S.relief||-99)>=6){S.relief=S.mi||0;const e=RELIEF[rnd(RELIEF.length)](arr(),CTRY);M={k:'event',e};S.nextEvent=S.clock+200+rnd(60);render();return}
+ const renewal=campusContract()
+ if(renewal){M={k:'event',e:renewal};S.nextEvent=S.clock+180;render();return}
  {const ad=arcDue(),tw=ad.filter(e=>String(e.id).startsWith('tw_'));if(tw.length||(ad.length&&rng()<.45)){/* a story already under way continues before a new one starts */const cont=ad.filter(e=>e.arc&&e.arc[1]>1);M={k:'event',e:brainTag(arcEvent(tw.length?tw[0]:cont.length&&rng()<.7?wPick(cont):wPick(ad)))};brainHit(M.e);S.nextEvent=S.clock+150+rnd(60);render();return}}
  if(aiReady()&&!S.aiBusy&&rng()<.5){S.aiBusy=1;S.nextEvent=S.clock+150+rnd(60);emit({t:'need_ai',kind:'event'});return}
  {const pe=plateauEvent();if(pe){M={k:'event',e:pe};brainHit(pe);S.nextEvent=S.clock+180+rnd(60);render();return}}
@@ -1497,6 +1576,26 @@ function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.lengt
    acqui-hire or a distressed private equity bid. Each offer can be countered once; leverage
    comes from runway, growth, hype and having more than one offer on the table. */
 const EXB: any={in:ACQ,us:['Atlas Holdings','Brightline Group','Crestview Corp','Meridian Industries'],uk:['Albion Holdings','Kingsway Group','Pennine Industries','Thameside plc'],sg:['Straits Holdings','Harbourfront Group','Merlion Industries','Orchard Capital Group'],ae:['Falcon Holdings','Gulf Crescent Group','Al Noor Industries','Desert Rose Group'],ng:['Eko Holdings','Lagoon Group','Zuma Industries','Ikoyi Capital Group']},EXPE: any={in:['Deccan Equity','Malabar Partners','Konkan Capital','Vindhya Investors'],us:['Northgate Capital','Summit Partners','Keystone Investors','Bluewater Equity'],uk:['Harbour Equity','Greystone Partners','Ashdown Capital','Fenwick Investors'],sg:['Pulau Capital','Sentosa Partners','Raffles Bay Equity','Tanjong Investors'],ae:['Oasis Equity','Dune Partners','Corniche Capital','Saffron Investors'],ng:['Niger Equity','Kainji Partners','Sapele Capital','Obudu Investors']};
+// A static comparison, never a simulated purchase. No clock, RNG or ledger changes.
+export function hiringPreview(role?:string){
+ const hq=S.phase==='hq'
+ if(!hq&&S.phase!=='garage')return null
+ if(hq&&(!role||!Object.hasOwn(ROLES,role)))return null
+ const fee=hq?hireCost(role):0
+ const salary=hq?Math.round(roleSal(role)*cityMul('sal')*salCut()*(S.infl||1)):garagePay(S.team+1)-salG()
+ let monthly=salary
+ if(hq&&role){
+  const active=S,current=payroll()
+  // Reuse payroll's staff estimate and AI costs on a temporary copy.
+  try{
+   S={...active,staff:{...active.staff,[role]:st(role)+1}}
+   monthly=payroll()-current
+  }finally{S=active}
+ }
+ const base=netBurn(),cash=S.cash-fee
+ const months=(balance:number,rate:number)=>balance<0?0:rate>0?balance/rate:null
+ return {fee,salary,monthly,cash,before:months(S.cash,base),after:months(cash,base+monthly)}
+}
 const netBurn=()=>(S.phase==='hq'?payroll()+opsCost():burn())-mrr();
 const runwayM=()=>{const b=netBurn();return b>0?Math.max(0,S.cash/b):99};
 /* What the Runway number should say: months left when losing money; when profitable, whether the cash could absorb one bad month (costs vs cash) */
@@ -3100,14 +3199,14 @@ function empireInfo(state: any){const sv=S;S=state;try{const listed=!!S.listed;r
 
 const ACTIONS={
  brand:(a: any)=>{const c=int(a.c,0,BRAND_C.length-1),e: any=int(a.e,0,BRAND_E.length-1);if(c==null||e==null)return 'bad brand';S.brand={c,e}},
- choose:(a: any)=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';if(M&&M.k==='evout')M=null;/* a result already shown never lingers past the next choice */const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder')S.flags.priya=i===0?'cofounder':'declined';return choose(i)},
+ choose:(a: any)=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';if(M&&M.k==='evout')M=null;/* a result already shown never lingers past the next choice */const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder'){S.flags.priya=i===0?'cofounder':'declined'}return choose(i)},
  launch:(a: any)=>{const r=launchStart(S,KAPI(),String(a.id||''));if(r==='cash')toast('Not enough cash to build that yet');else if(r==='busy')toast('Your team is already building something');return r},
  bootstrap:(a: any)=>bootstrap(),
  desk:(a: any)=>deskDo(String(a.id||""),int(a.i,0,3)??0,ACT_NOW),
  msg:(a: any)=>{const m=(S.inbox||[]).find((x: any)=>x.id===a.id);if(m&&m.c&&m.late)return toast('Too late: '+m.res);if(!m||m.res||!m.c||m.ans!=null)return 'bad message';const i=int(a.i,0,m.c.length-1);if(i==null)return 'bad choice';
   /* a real-time decision: your answer goes out now, their reply comes back in 30 to 90 minutes (never after their deadline) */if(m.rt&&NOWRT&&!QUIET){const w=Math.min(m.rt,NOWRT+(30+hh('reply',m.id)%61)*6e4);if(w>NOWRT+6e4){m.ans=i;m.wait=w;return}}msgResolve(m,i,false)},
  inboxRead:()=>{(S.inbox||[]).forEach((m: any)=>{if(!m.c)m.read=1})},
- next:()=>{if(S.phase!=='garage'||!S.out)return 'not now';if(!alOk()){toast('That is all for today. More months unlock tomorrow.');return 'wait'}if(S.gateAt&&(S.ts||0)<S.gateAt&&S.cash>=0&&S.morale>0){toast('The next month is not ready yet');return 'wait'}const r=nextMonth();if(PACE()>1&&S.phase==='garage')S.gateAt=(S.ts||0)+gateMs();return r},
+ next:(a:any)=>{if(S.phase!=='garage'||!S.out)return 'not now';if(!alOk()){toast('That is all for today. More months unlock tomorrow.');return 'wait'}if(S.gateAt&&(S.ts||0)<S.gateAt&&S.cash>=0&&S.morale>0){toast('The next month is not ready yet');return 'wait'}if(a?.pilot===true&&S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)S.flags.pilotStart=true;const r=nextMonth();if(PACE()>1&&S.phase==='garage')S.gateAt=(S.ts||0)+gateMs();return r},
  build:(a: any)=>{if(S.phase!=='hq')return 'not now';const i=int(a.i,0,PLOT*S.cities.length-1);if(i==null||S.b.some((b: any)=>b.i===i)||!B[a.t]||a.t==='hq')return 'bad plot';if(blockKind(i)){toast(blockKind(i)==='w'?'That is water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return 'blocked'}if(!plotOpen(i)){toast('Buy this land first');return 'locked'}M={k:'build',i};const nb=S.b.length,r=build(a.t);if(S.b.length>nb)cameo('build');if(M&&M.k==='build')M=null;return r},
  upgrade:(a: any)=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null||!S.b.some((b: any)=>b.i===i))return 'bad building';return upgrade(i)},
  buyRival:()=>buyRival(),
