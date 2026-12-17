@@ -133,7 +133,8 @@ const logit = (p: number) => Math.log(p / (1 - p));
 /** The log-odds move for a domain, from the company's features and the founder's track record there (-1..1), with reasons. */
 export function oddsShift(domain: string, f: Features, rec = 0): { shift: number; why: OddsWhy[] } {
   const O = (W as any).ODDS, terms = O.domains[domain] || O.domains.general;
-  const g: Features = { ...f, runwayC: Math.min(24, f.runway ?? 99) };
+  /* runway for a burning company; for a profitable one, how many months of costs the cash covers (runway alone reads 99) */
+  const g: Features = { ...f, runwayC: Math.min(24, f.runway ?? 99, (f as any).cushion ?? 99) };
   const why: OddsWhy[] = [];
   let shift = 0;
   for (const t of terms) {

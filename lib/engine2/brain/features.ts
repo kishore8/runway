@@ -9,6 +9,7 @@ export type Raw = {
   hq: boolean;        // on campus (most company systems exist only there)
   mi: number;         // game months played
   runway: number;     // months of cash left; 99 means profitable
+  cushion?: number;   // months of costs the cash covers (meaningful even when profitable)
   trend: number;      // months until cash runs out if the last months' trend continues (99 = never)
   tension: number;    // the story's tension 0..100 (the director keeps it playable)
   // the founder's recent decisions (the last 12 in the trail): what they did to cash, customers and the team
@@ -56,6 +57,7 @@ export function featuresOf(r: Partial<Raw>): Features {
     hq: r.hq ? 1 : 0,
     mi: num(r.mi, 0),
     runway: num(r.runway, 99),
+    cushion: num((r as any).cushion, 99), // months of costs covered by cash (runway reads 99 once profitable)
     trend: num(r.trend, 99),
     tension: num(r.tension, 30),
     dN: num(r.dN, 0),
