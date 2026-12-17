@@ -39,13 +39,14 @@ export default async function Leaderboard() {
   return (
     <>
       <SiteHeader />
-      <main className="site">
+      <main className="site noir-ranks">
+      <p className="noir-kicker">Runway · Founder rankings</p>
       <h1>Hall of fame</h1>
       <p className="muted">Ranked by the value of the founder&apos;s stake at the end, then by peak ARR.</p>
       {rows.length === 0 ? (
         <p>No finished companies yet. Yours could be the first.</p>
       ) : (
-        <div className="scroll">
+        <div className="scroll" role="region" tabIndex={0} aria-label="Completed companies">
           <table className="hof">
             <thead>
               <tr>
@@ -81,7 +82,7 @@ export default async function Leaderboard() {
       {live.length === 0 ? (
         <p>No companies ranked this season yet.</p>
       ) : (
-        <div className="scroll">
+        <div className="scroll" role="region" tabIndex={0} aria-label="Current season">
           <table className="hof">
             <thead>
               <tr>
