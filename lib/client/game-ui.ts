@@ -1129,7 +1129,8 @@ function finHTML(){const f=S.fin,ms=f.months.slice(-12).reverse(),r=S.phase==='h
 const LTC=new Map();let LTK='';function LH(h: any){if(!h||!S)return h;const inI=countryInfo(S).id==='in',ck=(S.country||'in')+'|'+(S.cast?S.cast.priya+S.cast.vikram:'');if(ck!==LTK){LTC.clear();LTK=ck}let r=LTC.get(h);if(r!=null)return r;r=h.split(/(<!--nolt-->[\s\S]*?<!--\/nolt-->)/).map((x: any)=>x.startsWith('<!--nolt-->')?x:castText(inI?x:LT(x))).join('');if(LTC.size>200)LTC.clear();LTC.set(h,r);return r}
 /* a missing value must never reach the screen as the word "undefined" or "NaN": text between tags only */
 const noUndef=(h: any)=>typeof h==='string'&&/undefined|NaN/.test(h)?h.replace(/>([^<]*)</g,(m,t)=>'>'+t.replace(/\s*\bundefined\b/g,'').replace(/\bNaN\b/g,'–')+'<'):h;
-function setHTML(el: any,h: any){h=noUndef(LH(h));{const ci=S?countryInfo(S):null,tt=S&&S.co&&S.phase!=='intro'?`${S.co} · Runway`:'Runway';if(tt&&document.title!==tt)document.title=tt}if(!el||el._h===h)return;const keep: any={};el.querySelectorAll('input[id],select[id]').forEach((i: any)=>keep[i.id]=i.value);const custom=el.querySelector('details.custom-move[open]')?.dataset.card;el.innerHTML=h;
+function setHTML(el: any,h: any){h=noUndef(LH(h));{const ci=S?countryInfo(S):null,tt=S&&S.co&&S.phase!=='intro'?`${S.co} · Runway`:'Runway';if(tt&&document.title!==tt)document.title=tt}if(!el||el._h===h)return;const keep: any={};el.querySelectorAll('input[id],select[id]').forEach((i: any)=>keep[i.id]=i.value);const expanded=el.id==='side'&&el.querySelector('details.hq-report[open]');const custom=el.querySelector('details.custom-move[open]')?.dataset.card;el.innerHTML=h;
+ if(expanded)el.querySelector('details.hq-report')?.setAttribute('open','');
  const drawer=el.querySelector('details.custom-move');if(drawer&&custom&&drawer.dataset.card===custom)drawer.open=true;el._h=h;if(el.id==='side'||el.id==='below'||el.id==='sheet'||el.id==='sh')linkify(el);for(const id in keep){const i=el.querySelector('#'+id);if(i&&keep[id]&&i.value!==keep[id])i.value=keep[id]}}
 const chip=(k: any,v: any,cls='')=>`<span class="chip ${cls}"><small>${k}</small><span class="v">${v}</span></span>`;
 const GLK: any={Cash:'cash',ARR:'arr',MoM:'mom',Users:'users',Customers:'users','Net profit':'netprofit','Cash flow':'cashflow'};
@@ -2169,7 +2170,20 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;if(
   $('#cdt').textContent=cd?Math.ceil(S.cd-S.clock)+'s':`${S.builders-busy()} / ${S.builders}`}
  else if(ph==='hq'){const g=GOALS[Math.min(S.goal,GOALS.length-1)],m=mrr(),pend=S.pend.length,ready=S.b.filter((b: any)=>b.lvl&&!b.up&&prod(b)&&b.s>=1).length,cd=S.clock<S.cd;
   const limit=cap(),target=(()=>{try{return E.goalAt(g)}catch{return g.at}})();
-  const load=limit>0?S.users/limit:0,percent=Math.round(clamp(m/Math.max(1,target)*100));
+  const load=limit>0?S.users/limit:0,percent=m>=target?100:Math.min(99,Math.floor(clamp(m/Math.max(1,target)*100)))
+  const mainHQ=S.b.find((b:any)=>b.t==='hq'&&b.i<PLOT)
+  const needHQ=g.hq&&hqL()<g.hq
+  const record=g.ipo&&S.clim?E.listingRecord(S.fin?.months||[]):null
+  const check=(label:string,value:string,met:boolean)=>`<div class="gate-row"><span>${label}</span><b class="${met?'met':''}">${met?'✓ ':''}${value}</b></div>`
+  const listing=record?`<div class="ipo-record">
+    ${check('Months on record',record.months+' / 12',record.months===12)}
+    ${check('Profitable months',record.profitable+' / 12 · need 9',record.profitable>=9)}
+    ${check('Last three profitable',record.recent+' / 3',record.recent===3)}
+    ${check('Operating margin',record.margin===null?'No revenue':(Math.floor(record.margin*1000)/10)+'% / 12%',record.marginMet)}
+    <small>Last 12 months, excluding one-off costs.</small></div>`:''
+  const nextStep=S.fr?`<button class="btn" data-act="raise">Fundraise · ${S.fr.dd?'Due diligence':S.fr.sheets.length?S.fr.sheets.length+' term sheet'+(S.fr.sheets.length>1?'s':''):'In progress'}</button>`:
+    m<target||needHQ?'':record&&!record.ready?`<button class="btn alt" data-act="fin">Review profitability →</button>`:
+    `<button class="btn" data-act="pitch">${g.ipo?'File for IPO':'Raise '+esc(g.n)}</button>`
   const bottleneck=load>=.98?`<section class="capacity"><strong>${load>=1?'At capacity':'Almost at capacity'} · ${Math.floor(load*100)}%</strong>
    <p>Build or upgrade a ${esc(bname('farm'))} or ${esc(bname('wh'))} to serve more ${U().toLowerCase()}.</p>
    <button class="btn sm" data-act="capacityList">Review capacity →</button></section>`:'';
@@ -2179,12 +2193,22 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;if(
   setHTML($('#side'),`${bottleneck}${progressHTML()}<section class="run-goal">
     <div class="goal-label">Next milestone <b>${percent}% revenue</b></div>
     <h3>${esc(g.n)}</h3><div class="run-count"><strong>${money(m)}</strong> / ${money(target)} per month</div>
-    <div class="prog"><i style="width:${percent}%"></i></div>
-    ${g.hq?`<div class="goal-label">HQ level ${hqL()} / ${g.hq} <b>${hqL()>=g.hq?'Ready':'Upgrade HQ'}</b></div>`:''}</section>
-   <p class="muted">You own ${S.own}%${S.val?' · last valued at '+money(S.val):''}${S.uni?' · unicorn':''} · payroll ${money(payroll())}/month · ${heads()} of ${seats()} desks filled${E.staffN()?` · ${(heads()+E.staffN()).toLocaleString('en-US')} people in all`:''}${pend?` · ${pend} serving notice`:''}</p>
-   <div class="row" style="margin-bottom:8px">${E.bootInfo()&&!S.fr?`<button class="btn alt" data-act="bootGo">Pass ${esc(E.bootInfo().n)} without raising</button>`:''}${S.fr?`<button class="btn" data-act="raise">Fundraise: ${S.fr.dd?'due diligence':S.fr.sheets.length?S.fr.sheets.length+' term sheet'+(S.fr.sheets.length>1?'s':''):'in progress'}</button>`:`<button class="btn" data-act="pitch" ${m<target||(g.hq&&hqL()<g.hq)?'disabled':''}>${g.ipo?'File for IPO':'Raise '+esc(g.n)}</button>`}<button class="btn alt" data-act="captable">Cap table</button><button class="btn alt" data-act="cityMenu" ${cd?'disabled':''}>New city</button>${S.builders<3?`<button class="btn alt" data-act="builder">Builder · ${money(S.builders===1?1600000:7200000)}</button>`:''}</div>
+    <div class="prog" role="progressbar" aria-label="Monthly revenue target" aria-valuenow="${percent}"><i style="width:${percent}%"></i></div>
+    ${g.hq?check('HQ level',hqL()+' / '+g.hq,!needHQ):''}
+    ${needHQ&&mainHQ?`<button class="btn alt sm hq-link" data-act="tile" data-v="${mainHQ.i}">${mainHQ.up?'View upgrade':'Upgrade main HQ'} →</button>`:''}
+    ${listing}
+    <div class="goal-action">${nextStep}${E.bootInfo()&&!S.fr?`<button class="btn alt" data-act="bootGo">Pass ${esc(E.bootInfo().n)} without raising</button>`:''}</div>
+   </section>
+   <div class="company-metrics">
+    <div>Ownership<b>${S.own}%</b></div><div>Payroll / mo<b>${money(payroll())}</b></div><div>Desks filled<b>${heads()} / ${seats()}</b></div>
+   </div>
+   <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="captable">Cap table</button><button class="btn alt" data-act="cityMenu" ${cd?'disabled':''}>New city</button>${S.builders<3?`<button class="btn alt" data-act="builder">Builder · ${money(S.builders===1?1600000:7200000)}</button>`:''}</div>
    <div class="stat2"><div><span class="muted">${cd?'Next big move':'Builders free'}</span><b id="cdt"></b></div></div>
-   <p class="muted small">Annual contracts count month by month.</p>${spark()}${finMini()}${checklist()}<h3>Company feed</h3>${feed()}`);
+   ${pend?`<p class="muted">${pend} serving notice</p>`:''}
+   <details class="hq-report"><summary>Company financials</summary>
+    ${S.val?check('Last valuation',money(S.val)+(S.uni?' · unicorn':''),false):''}
+    ${E.staffN()?check('Team size',fmt(heads()+E.staffN()),false):''}
+    <p class="muted small">Annual contracts count month by month.</p>${spark()}${finMini()}</details>${checklist()}<h3>Company feed</h3>${feed()}`);
   $('#cdt').textContent=cd?Math.ceil(S.cd-S.clock)+'s':`${S.builders-busy()} / ${S.builders}`}
  else{const k=S.end,mc=S.mcap||0,uni=mc>=UNICORN,T={broke:['Out of runway',`The bank balance hit zero in ${today()}. Most first startups end here, and most second ones are better for it.`],
   burnout:['Burned out','You ran yourself into the ground. The idea was good; the pace was not. Rest, then go again.'],
@@ -2475,7 +2499,7 @@ function noteShow(P: any){NOTE={r:P.r,learn:P.learn};const n=$('#note');if(!n)re
  n.className='note '+tone;n.innerHTML=`<span class="nt-ic" aria-hidden="true">${tone==='good'?'✓':tone==='bad'?'!':'•'}</span><span class="nt-b">${head?`<b>${esc(head)}</b>`:''}<span class="nt-t">${esc(rest.slice(0,150))}${rest.length>150?'…':''}</span></span><span class="nt-go">${P.learn?'Lesson':'Details'}</span><i class="nt-bar" aria-hidden="true"></i>`;void n.offsetWidth;n.classList.add('on');/* the city answers too: confetti over HQ when it went well, a dust puff when it went badly */try{if(W.on&&!RM){const[hx,hz]=tilePos(E.HQI);if(tone==='good')confetti(hx+1.3,hz+1.3,36);else if(tone==='bad')puff(hx+1.3,hz+1.3)}}catch(e){}NOTEUNTIL=Date.now()+6500;clearTimeout(noteT);noteT=setTimeout(()=>n.classList.remove('on'),6500)}
 /* the notice always leaves on time, even if its timer was held back (a tab in the background, a slow request) */
 function noteGuard(){if(NOTEUNTIL&&Date.now()>NOTEUNTIL+400){NOTEUNTIL=0;const n=$('#note');if(n)n.classList.remove('on')}}
-function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTimeout(()=>{try{const op=!!($('#sheet')&&$('#sheet').innerHTML.trim()&&!$('#sheet').hidden&&getComputedStyle($('#sheet')).display!=='none');document.body.classList.toggle('sheet-open',op);if(!op&&CELQ.length)setTimeout(()=>{if(!document.body.classList.contains('sheet-open')&&CELQ.length){celebrate(CELQ.shift());snd('win')}},400)}catch(e){}},0);{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){/* show each result once, even if a later server answer still carries it */const key='evout:'+(P.id?(S.co||'')+'#'+P.id:String(P.r.luck||'')+String(P.r.t||''));const again=NOTEDK===key||NOTESEEN.has(key);NOTED=P;NOTEDK=key;NOTESEEN.add(key);if(!again)noteShow(P);send({type:'dismiss'});return}
+function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTimeout(()=>{try{const op=!!($('#sheet')&&$('#sheet').innerHTML.trim()&&!$('#sheet').hidden&&getComputedStyle($('#sheet')).display!=='none');document.body.classList.toggle('sheet-open',op);if(op)pauseMilestone();else if(CELQ.length)setTimeout(showMilestone,400)}catch(e){}},0);{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){/* show each result once, even if a later server answer still carries it */const key='evout:'+(P.id?(S.co||'')+'#'+P.id:String(P.r.luck||'')+String(P.r.t||''));const again=NOTEDK===key||NOTESEEN.has(key);NOTED=P;NOTEDK=key;NOTESEEN.add(key);if(!again)noteShow(P);send({type:'dismiss'});return}
  /* the daily stand-up is good news, not a decision: a notice, not a popup */if(!LM&&P&&P.k==='daily'&&NOTED!==P){NOTED=P;const dk='daily:'+P.n;if(!NOTESEEN.has(dk)){NOTESEEN.add(dk);noteShow({r:{luck:'Daily stand-up.',t:`Day ${P.n} streak: morale +${P.mo||5}, hype +${P.hy||5}. Come back tomorrow to keep it going.`}})}send({type:'dismiss'});return}}const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!md||!sh||!MOUNTED)return;if(!M){md.classList.remove('on');sh._h='';return}md.classList.add('on');let h='';
  if(M.k==='gloss')h=glossHTML(M.t);
  else if(M.k==='months')h=monthsHTML();
@@ -2619,25 +2643,57 @@ function nextCameo(){const e=cmQ.shift();if(!e){cmBusy=false;return}cmBusy=true;
  const c=cast[e.who]||cast.you;el.innerHTML=`<div class="cm"><div class="cmf">${faceSVG(e.who,56)}</div><div><b>${esc(e.name||c.n)}</b> <span class="muted">${esc(c.r)}</span><p>${esc(e.line)}</p></div></div>`;
  el.classList.add('on');snd('click');clearTimeout(el._t);el._t=setTimeout(()=>{el.classList.remove('on');setTimeout(nextCameo,450)},5200)}
 /* a celebration waits until the open sheet is closed, so it never covers what you are reading */
-const CELQ: any[]=[];
-function celebrate(e: any){if(document.body.classList.contains('sheet-open')){if(CELQ.length<3)CELQ.push(e);return}let el=$('#celeb');if(!el){el=document.createElement('div');el.id='celeb';document.body.appendChild(el)}
- el.innerHTML=`<canvas></canvas><button class="skip-celeb" type="button">Continue</button><div class="cbn"><div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub||'')}</div></div>`;el.classList.add('on');
- const skip:any=el.querySelector('.skip-celeb')
- skip.onclick=()=>el.classList.remove('on')
- if(RM){setTimeout(()=>{if(skip.isConnected)el.classList.remove('on')},3500);return}
-
- const cv=el.querySelector('canvas'),w=cv.width=innerWidth,h=cv.height=innerHeight,g=cv.getContext('2d'),cols=['#ffc928','#ff6b6b','#4f8ff7','#3fbf8f','#b06cf0','#ff9f1a'];
- const P=Array.from({length:150},(_,i)=>({x:Math.random()*w,y:-20-Math.random()*h*.6,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,r:Math.random()*6,s:4+Math.random()*7,c:cols[i%cols.length],a:Math.random()*6}));
- let t0=performance.now();(function f(t){const el2=$('#celeb');if(!skip.isConnected||!el2?.classList.contains('on'))return;if(!el2||t-t0>3600){if(el2)el2.classList.remove('on');return}g.clearRect(0,0,w,h);P.forEach(p=>{p.x+=p.vx+Math.sin(p.a+=.06);p.y+=p.vy;p.r+=.12;g.save();g.translate(p.x,p.y);g.rotate(p.r);g.fillStyle=p.c;g.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);g.restore()});requestAnimationFrame(f)})(t0);
- setTimeout(()=>{const x=$('#celeb');if(x&&skip.isConnected)x.classList.remove('on')},3800)}
-function play(evs: any){(evs||[]).forEach((e: any)=>{
- if(e.t==='toast')toast(e.m);else if(e.t==='snd')snd(e.k);else if(e.t==='confetti'){if(!e.c||e.c===vcity())confetti(e.x,e.z,e.n)}else if(e.t==='raid'){if(!e.c||e.c===vcity())raidFx(e.ok,e.name)}
- else if(e.t==='goal')toast(e.m);else if(e.t==='cameo'){}/* character pop-ups at the bottom of the screen were retired: people speak through events and the inbox */else if(e.t==='celebrate'){
-  if(W.on&&!RM&&!W.drag&&S.phase==='hq'&&!document.body.classList.contains('sheet-open')){
+type Milestone = {k:string,title:string,sub?:string}
+const CELQ: Milestone[]=[]
+let activeMilestone:Milestone|null=null
+let awardTimer:ReturnType<typeof setTimeout>|undefined
+function awardArt(k:string){
+ const network=['abroad','global','venture'].includes(k)
+ const growth=['arr','users','team','goal','rank'].includes(k)
+ const deal=['acq','merge','exit','priv','spin','rebrand'].includes(k)
+ const label=network?'Expansion':growth?'Growth':deal?'Ownership':'Company milestone'
+ const mark=network?'M8 24H40 M24 8C12 14 12 34 24 40C36 34 36 14 24 8 M24 8A16 16 0 1 1 23.99 8':
+   growth?'M9 35L20 23L26 29L39 12M28 12H39V23':
+   deal?'M23 11H10V30H23 M25 37H38V18H25 M16 24H32 M28 20L32 24L28 28':
+   'M24 6L29 18L42 19L32 28L35 41L24 34L13 41L16 28L6 19L19 18Z'
+ return `<div class="award-mark"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6"><path pathLength="1" d="${mark}"/></svg>${label}</div>`
+}
+function pauseMilestone(){
+ if(!activeMilestone)return
+ clearTimeout(awardTimer)
+ CELQ.unshift(activeMilestone)
+ activeMilestone=null
+ $('#celeb')?.classList.remove('on')
+}
+function showMilestone(){
+ if(activeMilestone||!CELQ.length||document.body.classList.contains('sheet-open'))return
+ const e=CELQ.shift()!
+ activeMilestone=e
+ let el=$('#celeb')
+ if(!el){el=document.createElement('div');el.id='celeb';document.body.appendChild(el)}
+ el.innerHTML=`<div class="cbn"><div role="status">${awardArt(e.k)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub||'')}</div></div><button class="skip-celeb" type="button">Continue</button></div>`
+ el.classList.add('on')
+ const finish=()=>{
+   if(activeMilestone!==e)return
+   clearTimeout(awardTimer)
+   el.classList.remove('on')
+   activeMilestone=null
+   awardTimer=setTimeout(showMilestone,320)
+ }
+ el.querySelector('.skip-celeb').onclick=finish
+ awardTimer=setTimeout(finish,5200)
+ if(W.on&&!RM&&!W.drag&&S.phase==='hq'){
    const anchor=S.b.find((b:any)=>b.t==='hq'&&Math.floor(b.i/PLOT)===vci())
    if(anchor){const [x,z]=tilePos(anchor.i);focus(x,z);W.spotlight=2.5}
-  }
-  celebrate(e);snd('win')}else if(e.t==='badge'){toast(`Badge unlocked: ${e.n}`);snd('win');confetti(0,0,60)}else if(e.t==='chapter'){}
+ }
+}
+function celebrate(e:Milestone){
+ CELQ.push(e)
+ showMilestone()
+}
+function play(evs: any){(evs||[]).forEach((e: any)=>{
+ if(e.t==='toast')toast(e.m);else if(e.t==='snd')snd(e.k);else if(e.t==='confetti'){if(!e.c||e.c===vcity())confetti(e.x,e.z,e.n)}else if(e.t==='raid'){if(!e.c||e.c===vcity())raidFx(e.ok,e.name)}
+ else if(e.t==='goal')toast(e.m);else if(e.t==='cameo'){}/* character pop-ups at the bottom of the screen were retired: people speak through events and the inbox */else if(e.t==='celebrate'){celebrate(e)}else if(e.t==='badge'){toast(`Badge unlocked: ${e.n}`);snd('win');confetti(0,0,60)}else if(e.t==='chapter'){}
  else if(e.t==='vote'&&e.wait){if(TEAMINFO)TEAMINFO.voted=true}else if(e.t==='case'){toast(e.pass?`${e.score} of 3 right. Nicely done.`:`${e.score} of 3 right. See the answers; a new case comes tomorrow.`);if(LM&&LM.k==='case')renderModal()}else if(e.t==='away')toast(`While you were away: ${e.text||((e.cash>=0?'+':'')+money(e.cash))}`);else if(e.t==='ended'){snd(e.kind==='ipo'||e.kind==='acq'?'win':'bad');if(e.kind==='ipo'||e.kind==='acq')confetti(0,0,200)}})}
 /* Which company the player is playing: their own ('main'), this season's run ('season') or one run with friends ('team'). */
 let SLOT=(()=>{try{const v=localStorage.getItem('runway-slot');return v==='season'||v==='team'?v:'main'}catch(e){return 'main'}})();
@@ -2869,4 +2925,4 @@ export function mountGame(root: any,opts: any={}){CFG=opts||{};MOUNTED=true;if(t
    if(!S.pending&&!LM&&Date.now()-lastAuto>12000&&S.b.some((b: any)=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2)){lastAuto=Date.now();snd('coin');send({type:'collectAll'})}}
   if(n%20===0&&!document.hidden&&!Q.length&&(S.phase==='hq'||S.phase==='garage'))sync();if(n%60===0)loadMe();if(n%120===0&&!CFG.subscribeNews)loadNews()},1000);
  const vis=()=>{if(document.visibilityState==='visible')sync();else flushNow()};document.addEventListener('visibilitychange',vis);window.addEventListener('pagehide',flushNow);
- return()=>{MOUNTED=false;clearInterval(iv);root.removeEventListener('click',onClick);document.removeEventListener('change',onChange);document.removeEventListener('keydown',onKey);document.removeEventListener('input',onInput);document.removeEventListener('visibilitychange',vis);window.removeEventListener('pagehide',flushNow);flushNow();if(unsub)try{unsub()}catch(e){}dispose3D()}}
+ return()=>{MOUNTED=false;clearTimeout(awardTimer);activeMilestone=null;CELQ.length=0;$('#celeb')?.remove();clearInterval(iv);root.removeEventListener('click',onClick);document.removeEventListener('change',onChange);document.removeEventListener('keydown',onKey);document.removeEventListener('input',onInput);document.removeEventListener('visibilitychange',vis);window.removeEventListener('pagehide',flushNow);flushNow();if(unsub)try{unsub()}catch(e){}dispose3D()}}
