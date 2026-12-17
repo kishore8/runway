@@ -861,7 +861,7 @@ const chQ=(n: string)=>`“${n}”`;
 const agE=(r: any)=>{const A=S.agents,T=S.aiTools;if(!A&&!T)return 0;const q=CH.aiQuality(S.sector,baseOf(S.sector),sec().grp,r);return ((A&&A[r])||0)*q+((T&&T[r])?st(r)*.2:0)};
 const aiCost=()=>{const A=S.agents,T=S.aiTools;if(!A&&!T)return 0;let c=0;for(const r of CH.AI_ROLES)c+=((A&&A[r])||0)*roleSal(r)*.15+((T&&T[r])?st(r)*roleSal(r)*.06:0);return Math.round(c*cityMul('sal'))};
 function aiAct(a: any){if(!S.clim||S.phase!=='hq')return 'not now';const r=String(a.r||'');if(!(CH.AI_ROLES as readonly string[]).includes(r))return 'bad team';const v=int(a.v,1,2),q=CH.aiQuality(S.sector,baseOf(S.sector),sec().grp,r);
- if(v===1){const n=Math.floor(st(r)/2);if(n<1)return toast('You need at least two people in the team to replace half of it.')||'too few';for(let k=0;k<n;k++){const c=Object.keys(S.place||{}).find(k2=>S.place[k2][r]>0&&st(r)-placedR(r)<=0);if(c)S.place[c][r]--;S.staff[r]--}
+ if(v===1){const n=Math.floor(st(r)/2);if(n<1)return toast('You need at least two people in the team to replace half of it.')||'too few';for(let k=0;k<n;k++)removeStaff(r);
   const sev=2*n*roleSal(r);S.cash-=OUT(Math.min(sev,Math.max(0,S.cash)),'salary',`Severance: ${rn(r)} roles taken over by AI agents`);S.morale=clamp(S.morale-Math.min(14,5+2*n));hbNudge('automate',1,.4);hbNudge('care',0,.2);(S.agents=S.agents||{})[r]=(S.agents[r]||0)+n;if(r==='sup')S.aiSup=(S.aiSup||0)+Math.round(n*4000*q);
   log(`${n} ${n===1?'person':'people'} in ${rn(r)} let go; AI agents took over their work. Severance: ${money(sev)}. The rest of the team is watching how you handle it.`,'bad');emit({t:'toast',m:`AI agents now do the work of ${n} ${n===1?'person':'people'}.`});return}
  if(v===2){if(S.aiTools&&S.aiTools[r])return 'done';if(st(r)<1)return toast('There is nobody in this team yet.')||'too few';const cost=Math.round(st(r)*roleSal(r));if(S.cash<cost)return toast(`Training costs ${money(cost)}.`)||'no cash';S.cash-=OUT(cost,'event',`Training ${rn(r)} to work with AI tools`);(S.aiTools=S.aiTools||{})[r]=1;S.morale=clamp(S.morale+2);hbNudge('automate',.4,.2);hbNudge('care',1,.15);if(r==='sup')S.aiSup=(S.aiSup||0)+Math.round(st(r)*1000*q);
@@ -899,7 +899,7 @@ const prod=(b: any): any=>{const l=b.lvl;if(b.t==='sales'){const r=Math.max(3000
 const log=(m: any,k='')=>{S.log.unshift({m,k});S.log.length=Math.min(S.log.length,40)};
 const sgn=(v: any)=>(v>0?'+':'')+v;
 
-function layoff(pct=10){const f=pct/100;if(S.phase==='garage'){S.team=Math.max(0,Math.round((S.team||0)*(1-f)));S.morale=clamp(S.morale-10);return}const w0=staffN();S.staffAdj=Math.max(.4,(S.staffAdj||1)*(1-f));let n=Math.max(heads()?1:0,Math.round(heads()*f));const gone=n+Math.max(0,w0-staffN());log(`You let go ${gone} ${gone===1?'person':'people'}, about ${pct}% of the company. Payroll drops from next month.`,'bad');while(n-->0){const r=Object.keys(ROLES).sort((a,b)=>st(b)-st(a))[0];if(st(r))S.staff[r]--}S.morale=clamp(S.morale-10)}
+function layoff(pct=10){const f=pct/100;if(S.phase==='garage'){S.team=Math.max(0,Math.round((S.team||0)*(1-f)));S.morale=clamp(S.morale-10);return}const w0=staffN();S.staffAdj=Math.max(.4,(S.staffAdj||1)*(1-f));let n=Math.max(heads()?1:0,Math.round(heads()*f));const gone=n+Math.max(0,w0-staffN());log(`You let go ${gone} ${gone===1?'person':'people'}, about ${pct}% of the company. Payroll drops from next month.`,'bad');while(n-->0){const r=Object.keys(ROLES).sort((a,b)=>st(b)-st(a))[0];if(st(r))removeStaff(r)}S.morale=clamp(S.morale-10)}
 /* ---------- money ledger ----------
    Every change to cash is written here with what caused it and the balance after, so players and tests can trace
    each rupee. Income and costs that accrue continuously (sales, salaries, running costs) are grouped into one
@@ -1695,7 +1695,25 @@ function hire(r: any,cx: any){if(!rOK(r))return toast(`A ${sec().name.toLowerCas
   if(roll>p){cd[r]=S.clock+15;const why=S.hype<30?`had never heard of ${S.co}`:!(S.goal>0)&&senior?'wants a company that has raised money':S.morale<45?'heard the team is unhappy':boom?'took a bigger offer: everyone is hiring right now':raid?`went to ${rv.n}, who are hiring aggressively`:'chose another startup';
    log(`Your ${rn(r).toLowerCase()} candidate ${why}. No fee charged.`,'bad');toast(`The candidate said no: ${why}`);save();render();return}}
  const nt=S.clim?(CTRY==='in'?120:60):30;S.cash-=OUT(c,'hire',`Hiring fee: ${rn(r)}`);if(S.hireDisc)S.hireDisc=0;/* notice periods are real time in game months (a month in India, two weeks elsewhere), not stretched by the ad pace */const nl=S.clim?nt:nt*PACE();S.pend.push(at?{r,at:S.clock+nl,len:nl,c:at}:{r,at:S.clock+nl,len:nl});stat('hire');log(`Offer accepted by ${aRn(r)}${at?` for ${at}`:''} (${money(R2.sal)}/month). ${S.clim?(CTRY==='in'?'They join after a month\'s notice.':'They join in about two weeks.'):'Serving notice period.'}`,'good');toast(S.clim&&CTRY==='in'?'Offer accepted. They join after a month\'s notice':'Offer accepted. They join after their notice period');save();render()}
-function fire(r: any,cx: any){if(!st(r))return;if(cx&&S.place&&S.place[cx]&&S.place[cx][r]>0)S.place[cx][r]--;else if(st(r)-placedR(r)<=0){const c=Object.keys(S.place||{}).find(k=>S.place[k][r]>0);if(c)S.place[c][r]--}S.staff[r]--;S.morale=clamp(S.morale-6);hbNudge('care',0,.2);log(`Let ${aRn(r)} go. The team is shaken.`,'bad');save();render()}
+/* Most staff are anonymous. Only remove a named employee when they leave
+   explicitly or when the remaining headcount cannot include them all. */
+function detachPerson(p:any){
+ S.ppl=(S.ppl||[]).filter((x:any)=>x.id!==p.id)
+ for(const city in S.leads||{})if(S.leads[city]===p.id)delete S.leads[city]
+ for(const m of S.inbox||[])if(m.pid===p.id&&!m.res){
+  m.res=p.n+' has left the company.';m.read=1;delete m.wait;delete m.ans
+ }
+}
+function removeStaff(r:any,city?:string,person?:any){
+ if(person)detachPerson(person)
+ if(!st(r))return
+ const branch=city&&S.place?.[city]?.[r]>0?city:st(r)<=placedR(r)?Object.keys(S.place||{}).find(c=>S.place[c][r]>0):null
+ if(branch)S.place[branch][r]--
+ S.staff[r]--
+ const named=(S.ppl||[]).filter((p:any)=>p.role===r)
+ while(named.length>st(r))detachPerson(named.pop())
+}
+function fire(r: any,cx: any){if(!st(r))return;removeStaff(r,cx);S.morale=clamp(S.morale-6);hbNudge('care',0,.2);log(`Let ${aRn(r)} go. The team is shaken.`,'bad');save();render()}
 /** Revenue a round needs. The seed round can come a little before the campus milestone, so a company is not stranded right after moving in. */
 /* the IPO bar is Rs 1,000 Cr a year, or 35% of the home market for this business if that is smaller: a coffee chain lists smaller than a payments app, as in real life */
 export function goalAt(g=GOALS[S&&S.goal]){if(!g)return Infinity;let at=g.at*(S&&S.goal===0&&S.clim?.6:1);if(g.ipo&&S&&S.clim){const t=(()=>{try{return mktSize()*.5/12}catch(e){return 0}})();if(t>0)at=Math.min(at,t)}return Math.round(at)}
@@ -1897,8 +1915,8 @@ function tickRaise(){const f=S.fr;if(!f)return;frClean();if(M)return;/* the game
   M={k:'evout',r:{t:'Every investor passed on this round. Grow for a few minutes, then raise again. Tip: lead your deck with what each investor cares about, and spend your warm intros on the best fits.',fx:{}}}}}
 /* What the founder actually takes home in a sale, after investors' liquidation preferences. */
 function payout(sale: any){if(!S.cap)return Math.round(sale*S.own/100);let rem=sale;const inv=S.cap.filter((x: any)=>x.kind==='inv').slice().reverse(),me=S.cap.find((x: any)=>x.kind==='founder');
- inv.forEach((x: any)=>{const pref=x.amt*x.liq;x._in=0;if(x.part){const t=Math.min(rem,pref);rem-=t;x._in=1}else if(pref>sale*x.p/100){rem-=Math.min(rem,pref)}else x._in=1});
- const share=S.cap.filter((x: any)=>x.kind!=='inv'&&x.kind!=='note'||x._in).reduce((a: any,x: any)=>a+x.p,0)||100;return Math.max(0,Math.round(rem*me.p/share))}
+ const participating=new Set<any>();inv.forEach((x: any)=>{const pref=x.amt*x.liq;if(x.part){const t=Math.min(rem,pref);rem-=t;participating.add(x)}else if(pref>sale*x.p/100){rem-=Math.min(rem,pref)}else participating.add(x)});
+ const share=S.cap.filter((x: any)=>x.kind!=='inv'&&x.kind!=='note'||participating.has(x)).reduce((a: any,x: any)=>a+x.p,0)||100;return Math.max(0,Math.round(rem*me.p/share))}
 /* ---------- finance levers ---------- */
 const lev=()=>S.lev||(S.lev={price:1,disc:0,budget:0,mix:[40,30,30]});
 const priceMul=()=>lev().price*(1-lev().disc/100);
@@ -2994,7 +3012,7 @@ function cityStep(){const mi=S.mi||0;if(S.ctyMi===mi)return;S.ctyMi=mi;const at=
  const n=placedIn(c),d: any=cityDesks(c),lid=S.leads&&S.leads[c],lead=lid&&(S.ppl||[]).find((p: any)=>p.id===lid);
  inboxAdd({from:lead?lead.n:`${c} office`,title:`${c} is short of people`,text:`${n?`Only ${n} of ${d} desks in ${c} are filled`:`Nobody works from your ${c} office yet`}${lead?`, and ${lead.n} is covering for everyone`:''}. Customers there wait longer, and a city without its own team brings in about half the growth of a staffed one.`,learn:'Founders who expand put a local team and a city lead in place before the launch party. A city run from HQ by phone loses to the local rival who answers in person.',exp:mi+2,
   c:[{l:'Send two people from HQ for two months',fx:{morale:-3},cboost:c,t:`Two of your best fly to ${c}. HQ feels the gap, but ${c} steadies.`},{l:`Hire for ${c} from the team screen`,fx:{},t:`You open roles in ${c}. Hire sales, support, operations or marketing people there.`},{l:'Leave it for now',fx:{usersPct:-1.5},t:`${c} customers notice. Some leave for a local rival.`}]})}
-function personLeave(p: any){S.ppl=(S.ppl||[]).filter((y: any)=>y.id!==p.id);if(p.role==='cofounder')S.cofLeft=1;else if(st(p.role)>0)S.staff[p.role]--;log(`${p.n} has left ${S.co}.`,'bad')}
+function personLeave(p: any){if(p.role==='cofounder'){detachPerson(p);S.cofLeft=1}else removeStaff(p.role,undefined,p);log(`${p.n} has left ${S.co}.`,'bad')}
 function referHire(p: any){const r=p&&p.role!=='cofounder'&&ROLES[p.role]?p.role:Object.keys(ROLES)[0];if(heads()+S.pend.length>=seats()){log('No desk free for the referral. Add desks (an office upgrade or a work building) and ask again.','bad');return}S.pend.push({r,at:S.clock+30*PACE()})}
 /* People come to you when something in the company gives them a reason: you just raised money (raise
    asks), a rival is strong or their trust is low (poaching), morale is low (burnout), you are hiring
