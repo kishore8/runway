@@ -78,3 +78,41 @@ test('local investments transform vacant lots without taking away build sites',(
  const b=commonSpaces(lots,used,'Hyderabad',choices)
  assert.ok(b.sites.every(s=>!used.has(s.lot.k)&&s.lot!==b.stall&&!b.gardens.includes(s.lot)))
 })
+
+test('campaigns reserve overdue salaries and invoices, including when a menu was opened earlier',()=>{
+ for(const type of ['expand','attack']){
+  const s=start()
+  s.cash=1500000;s.ap=900000;s.cd=0
+  s.pending={k:type==='expand'?'city':'attack',rv:[{n:'Mumbai',p:1,diff:1,gain:10,cost:600001}]}
+  assert.equal(E.campaignCash(s),600000)
+  const blocked=E.act(s,{type,k:0},now).state
+  assert.equal(blocked.cash,s.cash)
+  assert.equal(blocked.ap,s.ap)
+  assert.equal(blocked.pending?.k,s.pending.k)
+  s.pending.rv[0].cost=600000
+  const allowed=E.act(s,{type,k:0},now).state
+  assert.equal(allowed.cash,900000)
+  assert.equal(allowed.pending?.k,'evout')
+ }
+})
+test('a creditor bridge pays arrears immediately and clears the ultimatum',()=>{
+ const s=start()
+ s.cash=0;s.ap=1000000;s.apM=3;s.ultAt=10;s.ultOpen=1
+ s.pending={k:'event',e:{title:'Creditors want their money',c:[{l:'Bridge',fx:{fund:1300000,own:-15,morale:5},set:'ultDone',t:'Paid'}]}}
+ const result=E.act(s,{type:'ev',i:0},now)
+ assert.ok(!result.error,String(result.error))
+ const a=result.state
+ assert.equal(a.ap,0)
+ assert.equal(a.ultAt,0)
+ assert.equal(a.apM,0)
+ assert.equal(a.cash,300000)
+ assert.ok(a.own<s.own)
+})
+test('raids on other founders respect the same reserve',()=>{
+ const s=start()
+ s.cash=200000;s.ap=100000;s.cd=0
+ const r=E.attackPlayer(s,{co:'Aster',name:'Anu',defense:5,cash:500000},now)
+ assert.match(String(r.error),/overdue bills/)
+ assert.equal(r.state.cash,s.cash)
+ assert.equal(r.state.ap,s.ap)
+})

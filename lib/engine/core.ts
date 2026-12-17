@@ -994,12 +994,16 @@ function fyOf(i: any){const t=(S.sm||0)+i,y=(S.sy||CUR_Y)+Math.floor(t/12),mo=((
 function wcStep(rev: any){if(S.phase!=='hq')return;const t=MK.workingCapital(ARCH(),rev,cogs(rev));if(S.wc==null){S.wc=t;return}const d=t-S.wc;S.wc=t;
  if(d>=1)S.cash-=OUT(d,'wc','More cash tied up: customers yet to pay and stock');else if(d<=-1)S.cash+=IN(-d,'wc','Cash released: customers paid and stock sold')}
 /* Overdue bills are paid first from any cash. Owing too much for too long ends the company. */
-function apStep(){if(!(S.ap>0))return;if(S.cash>0){const p=Math.min(S.ap,Math.round(S.cash));if(p>0){S.cash-=OUT(p,'ap','Paid overdue bills');S.ap-=p}}
+function settleBills(){if(!(S.ap>0))return;if(S.cash>0){const p=Math.min(S.ap,Math.round(S.cash));if(p>0){S.cash-=OUT(p,'ap','Paid overdue bills');S.ap-=p}}
  if(S.ap<1){S.ap=0;S.apM=0;S.ultAt=0;S.ultOpen=0;log('All overdue bills are paid. Suppliers and staff are relieved.','good');return}
+}
+function apStep(){
+ settleBills()
+ if(!(S.ap>0))return
  S.apM=(S.apM||0)+1;S.morale=clamp(S.morale-4*S.apM);const ds=mDist();
  if(ds.insolvent&&S.phase==='hq'){
   if(!S.ultAt){S.ultAt=S.mi;S.ultOpen=1;S.pendingEv={title:'Creditors want their money',text:`You owe ${money(S.ap)} in unpaid salaries and supplier bills. Two suppliers have stopped deliveries and staff are talking to lawyers. You have about two months to fix this before creditors take the company to court.`,c:[
-   {l:'Emergency bridge from your investors (give up 15%)',fx:{fund:Math.round(S.ap*1.3),own:-15,morale:5},set:'ultDone',t:'They wire the money, at a painful price. The overdue bills get paid at month end.'},
+   {l:'Emergency bridge from your investors (give up 15%)',fx:{fund:Math.round(S.ap*1.3),own:-15,morale:5},set:'ultDone',t:'They wire the money, at a painful price. The money goes to overdue bills first.'},
    {l:'Cut deep: lay off 30% and stop all marketing',fx:{layoff:30,budgetPct:-100,morale:-8},set:'ultDone',t:'Costs fall hard. It hurts, but the company might survive.'}]};log(`Creditors have given you an ultimatum: you owe ${money(S.ap)}.`,'bad')}
   else if(S.mi>=S.ultAt+(S.ultOpen?3:2)){S.ultOpen=0;S.insolv=1;log(`Insolvent: you still owe ${money(S.ap)} and can't pay. Creditors are taking the company to court.`,'bad')}}
  else log(`You still owe ${money(S.ap)} in overdue salaries and bills (month ${S.apM}). Suppliers are slowing down and staff are anxious. Raise money or cut costs now.`,'bad')}
@@ -1749,7 +1753,7 @@ function ctxFx(fx: any){if(!fx||!S||!S.clim||S.phase!=='hq')return fx;const o={.
  if(typeof o.usersPct==='number'&&o.usersPct){const v=o.usersPct>0?cl(T0(()=>mQual())??1,.8,1.2):cl(1.25-.4*(T0(()=>supCov())??.8),.85,1.25);o.usersPct=Math.round(o.usersPct*v*10)/10}
  return o}
 function evChoose(i: any){const pp=S.prep,hit=pp&&!pp.used&&pp.k!=='none'&&(S.mi||0)>=pp.at&&M&&M.e&&evKind(M.e)===pp.ev;const r=evChoose0(i);if(hit){pp.used=1;pp.res='ready';log(`You were ready for this: ${pp.l.toLowerCase()}.`,'good')}return r}
-function evChoose0(i: any){const c=M.e.c[i];if(c&&c.shut){M=null;return end('broke')}if(c.mergeEq){mergeEq({name:c.mergeEq});M=null;render();return}if(c.defend){defend(c.defend);M=null;render();return}if(c.sell){S.sold=c.sell;S.payout=payout(c.sell);M=null;return end('acq')}if(c.retire){M=null;return retireNow()}if(c.fight){M=null;if(rng()<.3){log('You win the board vote, narrowly. One more year to list or sell.','good');return}S.legacy=legacy();return end('ousted')}if(c.buyout){S.cash-=OUT(c.buyout,'buyback','Bought out the investors');S.cap=(S.cap||[]).filter((x: any)=>x.kind!=='inv');const me=(S.cap||[]).find((x: any)=>x.kind==='founder');if(me){const tot=S.cap.reduce((s: number,x: any)=>s+x.p,0);S.cap.forEach((x: any)=>x.p=x.p*100/Math.max(1,tot))}syncOwn();S.invDue=null;S.invAt=null;M=null;log('You bought out your investors. No more exit clock.','good');return}if(c.leader){M=null;S.legacy=legacy();return end('leader')}if(c.pe){S.exitKind='pe';S.sold=c.pe;S.payout=payout(c.pe);M=null;return end('acq')}if(c.set==='annualOk'){S.reg.annual={ok:1,at:S.clock};S.annualDue=0}if(c.set==='annualDue')S.annualDue=1;if(c.set==='ultDone'){S.ultOpen=0;S.ultAt=S.mi}let r=pick(c);if(M.e.covid)r=covidFx(r);r={...r};r.fx=ap(ctxFx(r.fx||{}),M.e.title);if(c.x||r.x){const w=WHY;WHY=M.e.title;endlessChoice({...c,x:r.x||c.x});WHY=w}
+function evChoose0(i: any){const c=M.e.c[i];if(c&&c.shut){M=null;return end('broke')}if(c.mergeEq){mergeEq({name:c.mergeEq});M=null;render();return}if(c.defend){defend(c.defend);M=null;render();return}if(c.sell){S.sold=c.sell;S.payout=payout(c.sell);M=null;return end('acq')}if(c.retire){M=null;return retireNow()}if(c.fight){M=null;if(rng()<.3){log('You win the board vote, narrowly. One more year to list or sell.','good');return}S.legacy=legacy();return end('ousted')}if(c.buyout){S.cash-=OUT(c.buyout,'buyback','Bought out the investors');S.cap=(S.cap||[]).filter((x: any)=>x.kind!=='inv');const me=(S.cap||[]).find((x: any)=>x.kind==='founder');if(me){const tot=S.cap.reduce((s: number,x: any)=>s+x.p,0);S.cap.forEach((x: any)=>x.p=x.p*100/Math.max(1,tot))}syncOwn();S.invDue=null;S.invAt=null;M=null;log('You bought out your investors. No more exit clock.','good');return}if(c.leader){M=null;S.legacy=legacy();return end('leader')}if(c.pe){S.exitKind='pe';S.sold=c.pe;S.payout=payout(c.pe);M=null;return end('acq')}if(c.set==='annualOk'){S.reg.annual={ok:1,at:S.clock};S.annualDue=0}if(c.set==='annualDue')S.annualDue=1;if(c.set==='ultDone'){S.ultOpen=0;S.ultAt=S.mi}let r=pick(c);if(M.e.covid)r=covidFx(r);r={...r};r.fx=ap(ctxFx(r.fx||{}),M.e.title);if(c.set==='ultDone'&&r.fx.fund>0)settleBills();if(c.x||r.x){const w=WHY;WHY=M.e.title;endlessChoice({...c,x:r.x||c.x});WHY=w}
  {const fl=r.flag||c.flag;if(fl){setFlags(fl);if(fl.conc===1)S.flags.concAt=S.mi+4}
   const fr=r.fr||c.fr;if(fr&&S.fr){const x=S.fr.inv.find((y: any)=>y.id===fr.id);if(x)x.bonus=(x.bonus||0)+fr.d}
   if(c.board)S.boardConf=clamp((S.boardConf||0)+c.board,-30,30);if(c.levB)lev().budget=Math.round(lev().budget*c.levB/1000)*1000;if(c.bp){const lr=lastM();S.bp={k:c.bp,mi:S.mi||0,b:lev().budget,burn:lr&&lr.net<0?-lr.net:0,rev:(S.hist||[]).slice(-1)[0]||0}}
@@ -1776,12 +1780,21 @@ function upgrade(i: any){const b=S.b.find((x: any)=>x.i===i),n=b.lvl+1,ci=cityOf
 function collect(i: any){const b=S.b.find((x: any)=>x.i===i);if(!b||!b.s)return;const p: any=prod(b);
  snd('coin');stat('collect');if(p.u==='₹'){S.cash+=IN(b.s,'collect',`Collected: ${bname(b.t)}`);S.fin.cur.rev+=b.s;toast('+'+money(b.s))}else{const add=Math.min(b.s,cap()-S.users);S.users+=add;S.hype=clamp(S.hype+1);toast(add<1?bname('farm')+'s are full: add capacity':'+'+fmt(add)+' '+U())}
  b.s=0;save();render()}
-function attack(k: any){const r=M.rv[k];if(S.cash<r.cost)return toast('Not enough cash');S.cash-=OUT(r.cost,'raid',`Marketing campaign against ${r.n}`);const a=attackP(),w=rng()<a/(a+r.p);S.cd=S.clock+25;
+// Unpaid payroll and supplier invoices are already committed, even between month closes.
+export function campaignCash(state:{cash:number,ap?:number}){
+ return Math.max(0,Math.floor(state.cash-Math.max(0,state.ap||0)))
+}
+function campaignBlocked(cost:number){
+ if(cost<=campaignCash(S))return false
+ toast(S.cash<cost?'Not enough cash':'Overdue bills come first. Check Finances before launching.')
+ return true
+}
+function attack(k: any){const r=M.rv[k];if(campaignBlocked(r.cost))return;S.cash-=OUT(r.cost,'raid',`Marketing campaign against ${r.n}`);const a=attackP(),w=rng()<a/(a+r.p);S.cd=S.clock+25;
  if(w){const gain=Math.max(0,Math.min(Math.round(r.p*12*RCH()+S.users*.02),cap()-S.users)),tr=10+rnd(10);S.users+=gain;S.trophies+=tr;S.hype=clamp(S.hype+5);snd('win');log(`Your campaign against ${r.n} won ${fmt(gain)} users and ${tr} trophies.`,'good');M={k:'evout',r:{t:`You beat ${r.n}! +${fmt(gain)} users, +${tr} trophies.`,fx:{}}}}
  else{S.morale=clamp(S.morale-6);log(`Your campaign against ${r.n} flopped.`,'bad');M={k:'evout',r:{t:`${r.n} out-marketed you. The campaign money is gone.`,fx:{}}}}
  save();render()}
 function cityOpts(){const n=S.cities.length;return CITIES.filter(c=>!S.cities.includes(c)).slice(0,4).map((c,j)=>{const p=CITYP[c]||{tier:2,size:.6},t1=p.tier===1,vern=S.vern&&!/^Hindi$/.test(p.lang||'');return{n:c,st:p.st,lang:p.lang,tier:p.tier,cost:Math.round(1500000*1.6**(n-1)*(t1?1:.6)),gain:Math.round(900*1.35**(n-1)*(p.size||.6)*(vern?1.2:1)),diff:Math.round((10+n*9)*(t1?1.15:.75)),vern}})}
-function expand(k: any){const r=M.rv[k];if(S.cash<r.cost)return toast('Not enough cash');S.cash-=OUT(r.cost,'raid',`Launch campaign in ${r.n}`);S.cd=S.clock+25;const a=attackP(),p=Math.min(.9,Math.max(.3,a/(a+r.diff)));
+function expand(k: any){const r=M.rv[k];if(campaignBlocked(r.cost))return;S.cash-=OUT(r.cost,'raid',`Launch campaign in ${r.n}`);S.cd=S.clock+25;const a=attackP(),p=Math.min(.9,Math.max(.3,a/(a+r.diff)));
  if(rng()<p){S.cities.push(r.n);S.land[r.n]=[];S.b.push({t:'hq',lvl:1,i:(S.cities.length-1)*PLOT+HQI,s:0,up:0});stat('city');news('city',`${S.co} launched in ${r.n}`);const gain=Math.max(0,Math.min(Math.round(r.gain*RCH()+S.users*.05),cap()-S.users));S.users+=gain;S.hype=clamp(S.hype+6);
   if(S.cities.length===2)recordPage('branch','First branch · '+r.n,`I had the keys to ${S.city}. Today I handed someone else the keys to ${r.n}.`)
   if(S.cities.length===5)recordPage('five','Five cities','I started the morning call by asking which of our rules made no sense outside the home office.')
@@ -3706,7 +3719,7 @@ export function injectLive(state:GameState,ev:{id:string;headline?:string;card:a
 /** Raid another player's campus. The server supplies the target's public numbers. */
 export function attackPlayer(state:GameState,t:{name:string;co:string;defense:number;cash:number},now:number){bind(clone(state));advanceNow(now,'live');
  if(S.phase!=='hq')return{...finish(now),error:'campus only'};if(S.clock<S.cd)return{...finish(now),error:`your team needs ${Math.ceil(S.cd-S.clock)}s`};if(M)return{...finish(now),error:'finish what is open first'};
- const def=Math.max(5,Math.floor(t.defense||0)),cost=Math.round(100000+def*4000);if(S.cash<cost)return{...finish(now),error:`a raid costs ${money(cost)}`};
+ const def=Math.max(5,Math.floor(t.defense||0)),cost=Math.round(100000+def*4000);if(campaignCash(S)<cost)return{...finish(now),error:S.ap>0?`A raid costs ${money(cost)}. Only ${money(campaignCash(S))} remains after overdue bills.`:`a raid costs ${money(cost)}`};
  S.cash-=OUT(cost,'raid','Raid on another founder');S.cd=S.clock+25;const a=attackP(),p=Math.max(.15,Math.min(.85,a/(a+def))),won=rng()<p,nm=str(t.co,24)||'a rival';let loot=0;
  if(won){loot=Math.max(0,Math.min(Math.round((t.cash||0)*.04),Math.max(200000,mrr()*1.5)));S.cash+=IN(loot,'raid','Raid winnings');const tr=12+rnd(8);S.trophies+=tr;S.hype=clamp(S.hype+4);stat('pvpWin');
   log(`Your cashback blitz on ${nm} worked: +${money(loot)} and ${tr} trophies.`,'good');snd('win');M={k:'evout',r:{t:`You beat ${nm}! +${money(loot)}, +${tr} trophies.`,fx:{}}}}
