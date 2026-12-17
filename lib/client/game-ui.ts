@@ -1410,7 +1410,25 @@ const LTC=new Map();let LTK='';function LH(h: any){if(!h||!S)return h;const inI=
 const noUndef=(h: any)=>typeof h==='string'&&/undefined|NaN/.test(h)?h.replace(/>([^<]*)</g,(m,t)=>'>'+t.replace(/\s*\bundefined\b/g,'').replace(/\bNaN\b/g,'–')+'<'):h;
 function setHTML(el: any,h: any){h=noUndef(LH(h));{const ci=S?countryInfo(S):null,tt=S&&S.co&&S.phase!=='intro'?`${S.co} · Runway`:'Runway';if(tt&&document.title!==tt)document.title=tt}if(!el||el._h===h)return;const keep: any={};el.querySelectorAll('input[id],select[id]').forEach((i: any)=>keep[i.id]=i.value);const expanded=el.id==='side'&&el.querySelector('details.hq-report[open]');const custom=el.querySelector('details.custom-move[open]')?.dataset.card
  const lessons=new Set(Array.from(el.querySelectorAll('details[data-lesson][open]'),(d:any)=>d.dataset.lesson))
+ // A live payroll or desk update must not collapse an office or swallow a tap.
+ const team=el.id==='sheet'&&el.dataset.room==='team'&&el.querySelector('.cteams')
+ if(team&&el.querySelector('.cteams :active'))return
+ const offices=new Set<string>()
+ const top=el.scrollTop
+ const active=document.activeElement instanceof HTMLElement&&team&&el.contains(document.activeElement)?document.activeElement:null
+ const focused=active?.closest<HTMLElement>('details[data-office]')?.dataset.office
+ if(team)el.querySelectorAll('details[data-office][open]').forEach((d:any)=>offices.add(d.dataset.office))
  el.innerHTML=h
+ if(team){
+  el.querySelectorAll('details[data-office]').forEach((d:HTMLDetailsElement)=>{
+   d.open=offices.has(d.dataset.office||'')
+   if(d.dataset.office!==focused)return
+   const target=active instanceof HTMLButtonElement?Array.from(d.querySelectorAll('button')).find(b=>b.dataset.act===active.dataset.act&&b.dataset.v===active.dataset.v&&!b.disabled):null
+   const control=target||d.querySelector('summary')
+   control?.focus({preventScroll:true})
+  })
+  el.scrollTop=top
+ }
  if(lessons.size)el.querySelectorAll('details[data-lesson]').forEach((d:any)=>{if(lessons.has(d.dataset.lesson))d.open=true})
  if(expanded)el.querySelector('details.hq-report')?.setAttribute('open','');
  const drawer=el.querySelector('details.custom-move');if(drawer&&custom&&drawer.dataset.card===custom)drawer.open=true;el._h=h;if(el.id==='side'||el.id==='below'||el.id==='sheet'||el.id==='sh')linkify(el);for(const id in keep){const i=el.querySelector('#'+id);if(i&&keep[id]&&i.value!==keep[id]){
@@ -2914,7 +2932,7 @@ function cityTeamsHTML(){const T=E.cityTeams&&E.cityTeams();if(!T||T.length<2)re
  return `<section class="cteams"><h3>HQ and city teams</h3><p class="muted">HQ holds the central team: product, engineering, finance and legal. Each city office seats its own sales, support, operations and marketing people. A city without its own team brings in about half the growth of a staffed one.</p>${T.map((t: any)=>{const [k,l]=hl(t.health),team=t.team.length?t.team.map((x: any)=>`${x.k} ${esc(lcN(x.n))}${x.k>1?'s':''}`).join(', '):'Nobody yet';
   if(t.home){const ov=t.used-t.desks;return `<div class="ct home"><div class="ct-h"><b>${esc(t.city)}</b><span class="tag key">HQ</span><span class="ct-d">${ov>0?`${t.used} people, ${t.desks} desks`:`${t.used} of ${t.desks} desks`}</span></div>${ov>0?`<p class="ct-hl mid">${ov} more ${ov===1?'person':'people'} than desks, from before city offices seated their own teams. No one new can join HQ until you add desks or someone leaves.</p>`:''}<p class="ct-team">Central team: ${team}</p></div>`}
   const free=t.desks-t.used,cand=ppl.filter((p: any)=>!leading.has(p.id)).slice(0,3);
-  return `<details class="ct"><summary class="ct-h"><b>${esc(t.city)}</b><span class="ct-pill ${k}">${t.lvl?l:'No office'}</span><span class="ct-d">${t.used} of ${t.desks} desks</span></summary><div class="ct-in"><p class="muted">${t.lvl?`Office level ${t.lvl}`:'No office yet'}</p>
+  return `<details class="ct" data-office="${esc(t.city)}"><summary class="ct-h"><b>${esc(t.city)}</b><span class="ct-pill ${k}">${t.lvl?l:'No office'}</span><span class="ct-d">${t.used} of ${t.desks} desks</span></summary><div class="ct-in"><p class="muted">${t.lvl?`Office level ${t.lvl}`:'No office yet'}</p>
    ${t.lvl?`<div class="ct-bar ${k}"><i style="width:${t.health}%"></i></div><p class="ct-hl ${k}">Brings in about ${50+Math.round(t.health/2)}% of a fully staffed city's growth</p>`:`<p class="muted">Build the ${esc(t.city)} office to give this city desks of its own.</p>`}
    <p class="ct-team">Team: ${team}</p>
    <p class="ct-lead">${t.lead?`City lead: <b>${esc(t.lead.n)}</b> (${esc(t.lead.role)}) <button class="btn alt sm" data-act="cityLead" data-v="${t.ix}|">Step down</button>`:cand.length?`No city lead. ${cand.map((p: any)=>`<button class="btn alt sm" data-act="cityLead" data-v="${t.ix}|${esc(p.id)}">Make ${esc(p.n)} lead</button>`).join(' ')}`:'No city lead yet. People you hire and keep can lead a city.'}</p>
@@ -3008,7 +3026,7 @@ function stageToasts(){waitItems().forEach((x: any)=>{if(x.key.startsWith('hire'
 
 /* ---------- glossary: unfamiliar words in the game text become tappable ---------- */
 function linkify(root: any){try{const seen=new Set(),nodes=[],w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n: any;
- while((n=w.nextNode())){const p=n.parentElement;if(!p||p.closest('button,a,[data-act],[data-gl],input,textarea,select,h1,h2,script,style,.dots,.tag,.stepper'))continue;if(n.nodeValue.trim().length<3)continue;nodes.push(n)}
+ while((n=w.nextNode())){const p=n.parentElement;if(!p||p.closest('button,a,summary.ct-h,[data-act],[data-gl],input,textarea,select,h1,h2,script,style,.dots,.tag,.stepper'))continue;if(n.nodeValue.trim().length<3)continue;nodes.push(n)}
  for(const t of nodes){const txt: any=t.nodeValue;GLOSS_RE.lastIndex=0;let m,last=0,out=null;
   while((m=GLOSS_RE.exec(txt))){const g=termFor(m[1]);if(!g||seen.has(g.k))continue;seen.add(g.k);out=out||document.createDocumentFragment();
    if(m.index>last)out.appendChild(document.createTextNode(txt.slice(last,m.index)));const sp=document.createElement('span');sp.className='gl';sp.dataset.gl=g.k;sp.tabIndex=0;sp.setAttribute('role','button');sp.title='Tap to learn what '+g.t.split(':')[0]+' means';sp.textContent=m[1];out.appendChild(sp);last=m.index+m[1].length}
