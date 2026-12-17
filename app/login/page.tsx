@@ -4,6 +4,7 @@ import SiteFooter from '@/app/site-footer';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { browserClient } from '@/lib/supabase/browser';
+import { afterLogin, loginCookie } from '@/lib/after-login';
 
 /*
  * Sign-in is Google only (Supabase Auth → Providers → Google). No emails are sent, so there is no
@@ -35,7 +36,7 @@ export default function Login() {
       setMsg(/disabled|not enabled|anonymous/i.test(error.message) ? 'Guest play is not switched on yet. Please continue with Google.' : 'Could not start a guest game. Please try again.');
       return;
     }
-    window.location.href = afterLogin();
+    window.location.href = afterLogin(window.location.search, document.cookie);
   }
 
   async function google() {
@@ -46,7 +47,7 @@ export default function Login() {
     setBusy(true);
     setMsg('');
     // remember where to return in a short cookie, so the allowed redirect address stays the same
-    document.cookie = `after_login=${afterLogin() === '/india' ? 'india' : 'play'}; path=/; max-age=900; samesite=lax`;
+    document.cookie = loginCookie(afterLogin(window.location.search, document.cookie));
     const redirectTo = `${window.location.origin}/auth/callback`;
     const { error } = await browserClient().auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
     if (error) {
@@ -88,9 +89,4 @@ export default function Login() {
       <SiteFooter />
       </>
   );
-}
-
-/** Where to go after signing in: only known pages, never an outside address. */
-function afterLogin() {
-  return new URLSearchParams(window.location.search).get('next') === '/india' ? '/india' : '/play';
 }

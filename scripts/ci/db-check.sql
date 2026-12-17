@@ -133,3 +133,33 @@ begin
   if n <> 100 then raise exception 'the first snapshot of a week must stay'; end if;
   insert into public.brain_samples (game, mi, v, kind) values (gen_random_uuid(), 3, '{1,2}', 'money');
 end $$;
+
+-- Friend sales and rate-limit clean-up (migration 030).
+do $$
+declare b uuid := '00000000-0000-0000-0000-00000000000d'; s uuid := '00000000-0000-0000-0000-00000000000e'; gb uuid; gs uuid; o uuid; o2 uuid; r text;
+begin
+  insert into auth.users (id, email) values (b, 'buyer@example.com'), (s, 'seller@example.com');
+  insert into public.games (user_id, state, company, sector, city) values (b, '{"cash": 100}', 'Buyer Co', 'saas', 'Pune') returning id into gb;
+  insert into public.games (user_id, state, company, sector, city) values (s, '{"cash": 5}', 'Seller Co', 'saas', 'Pune') returning id into gs;
+  insert into public.company_offers (from_user, from_game, to_user, to_game, price) values (b, gb, s, gs, 60) returning id into o;
+  insert into public.company_offers (from_user, from_game, to_user, to_game, price) values (s, gs, b, gb, 60) returning id into o2;
+  -- the buyer's company moved on: nothing at all may be saved
+  r := public.settle_offer(o, gb, 99, '{"state": {"cash": 40}}', gs, 1, '{"state": {}, "status": "ended", "ending": "acq", "worth": 60}');
+  if r <> 'changed' then raise exception 'a stale buyer should be refused, got %', r; end if;
+  if (select status from public.games where id = gs) <> 'active' or (select status from public.company_offers where id = o) <> 'open' then raise exception 'a refused sale changed something'; end if;
+  r := public.settle_offer(o, gb, 1, '{"state": {"cash": 40}}', gs, 1, '{"state": {}, "status": "ended", "ending": "acq", "worth": 60, "ended_at": "2026-12-17T00:00:00Z"}');
+  if r <> 'ok' then raise exception 'the sale should go through, got %', r; end if;
+  if not exists (select 1 from public.games where id = gb and status = 'active' and version = 2 and (state->>'cash')::int = 40) then raise exception 'the buyer did not pay'; end if;
+  if not exists (select 1 from public.games where id = gs and status = 'ended' and ending = 'acq' and worth = 60 and ended_at is not null) then raise exception 'the seller was not sold'; end if;
+  if (select status from public.company_offers where id = o2) <> 'expired' then raise exception 'other offers from the sold company should expire'; end if;
+  if public.settle_offer(o, gb, 2, '{"state": {}}', gs, 2, '{"state": {}}') <> 'closed' then raise exception 'an offer may be accepted once'; end if;
+  if has_function_privilege('authenticated', 'public.settle_offer(uuid,uuid,int,jsonb,uuid,int,jsonb)', 'execute') then raise exception 'players can call settle_offer'; end if;
+
+  -- old rows go whatever their window; the running one-day count stays
+  perform public.rate_hit('ci-old-10s', 10, 5);
+  update public.rate_hits set at = now() - interval '3 days' where key = 'ci-old-10s';
+  perform public.rate_hit('ci-day', 86400, 5);
+  perform public.cleanup_old(1000);
+  if exists (select 1 from public.rate_hits where key = 'ci-old-10s') then raise exception 'old 10-second rate rows are kept'; end if;
+  if not exists (select 1 from public.rate_hits where key = 'ci-day') then raise exception 'the running daily count was deleted'; end if;
+end $$;

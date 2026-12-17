@@ -83,9 +83,9 @@ export async function createGame(userId: string, state: GameState, slot: Slot = 
   return row;
 }
 
-/** Saves with an optimistic version check so two tabs can't overwrite each other. */
-export async function saveGame(row: GameRow, state: GameState): Promise<boolean> {
-  const patch: Record<string, unknown> = { state, version: row.version + 1, updated_at: new Date().toISOString() };
+/** What a save writes to the game's row, besides its version. */
+export function savePatch(state: GameState): Record<string, unknown> {
+  const patch: Record<string, unknown> = { state, updated_at: new Date().toISOString() };
   bindView(state);
   patch.peak_arr = Math.round((state.peak || 0) * 12);
   Object.assign(patch, raidColumns(state));
@@ -95,15 +95,25 @@ export async function saveGame(row: GameRow, state: GameState): Promise<boolean>
     patch.ended_at = new Date().toISOString();
     patch.worth = worthOf(state);
   }
+  return patch;
+}
+
+/** After a save that ended the company: the hall of fame, badges, lessons and reputation. */
+export async function afterEnd(userId: string, state: GameState) {
+  if (state.phase !== 'over') return;
+  await recordEnding(userId, state);
+  await addRep(userId, state);
+}
+
+/** Saves with an optimistic version check so two tabs can't overwrite each other. */
+export async function saveGame(row: GameRow, state: GameState): Promise<boolean> {
+  const patch = { ...savePatch(state), version: row.version + 1 };
   const { data, error } = await db().from('games').update(patch).eq('id', row.id).eq('version', row.version).select('id');
   if (error) console.error('saveGame failed', row.id, error.message);
   if (error || !data || data.length === 0) return false;
   row.version += 1;
   row.state = state;
-  if (state.phase === 'over') {
-    await recordEnding(row.user_id, state);
-    await addRep(row.user_id, state);
-  }
+  await afterEnd(row.user_id, state);
   return true;
 }
 

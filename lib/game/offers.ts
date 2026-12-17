@@ -1,15 +1,18 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { adminClient } from '@/lib/supabase/server';
-import { saveGame, type GameRow } from '@/lib/game/store';
+import { savePatch, afterEnd, type GameRow } from '@/lib/game/store';
+import { track } from '@/lib/ops/track';
 import { friendDeal, empireInfo, bindView, money, type GameState } from '@/lib/engine/core';
 
 /*
  * Buying a friend's company. League members in the same country, both on their own campus, can make
- * an offer for each other's company. Offers must be at least half the company's value and the buyer
- * must have the cash. When the owner accepts, the buyer pays and takes most of the customers, and the
+ * an offer for each other's company. Offers must be between half and three times the company's value
+ * (a sale counts for the hall of fame, so a friend can't pay any price they like) and the buyer must
+ * have the cash. When the owner accepts, the buyer pays and takes most of the customers, and the
  * seller's game ends with the sale (paid out through their cap table, like any acquisition).
  */
+const MIN_OFFER = 0.5, MAX_OFFER = 3;
 const db = () => adminClient();
 
 /** A league table row's handle for offers: lets a player point at a league mate without seeing their account id. */
@@ -24,7 +27,8 @@ async function leagueMates(userId: string): Promise<string[]> {
 }
 
 async function mainGame(userId: string): Promise<GameRow | null> {
-  const { data } = await db().from('games').select('id,user_id,state,version,status').eq('user_id', userId).eq('status', 'active').eq('slot', 'main').maybeSingle();
+  const { data, error } = await db().from('games').select('id,user_id,state,version,status').eq('user_id', userId).eq('status', 'active').eq('slot', 'main').maybeSingle();
+  if (error) throw new Error('could not load the company: ' + error.message); // not "no company": that would expire the offer
   return (data as GameRow) || null;
 }
 
@@ -40,7 +44,8 @@ export async function makeOffer(userId: string, key: string, price: number) {
   if (((buyer.state as any).country || 'in') !== ((seller.state as any).country || 'in')) return { error: 'You can only buy a company in your own country.' };
   bindView(seller.state);
   const val = valueOf(seller.state);
-  if (price < Math.round(val * 0.5)) return { error: `Offer at least half what the company is worth (${money(Math.round(val * 0.5))}).` };
+  if (price < Math.round(val * MIN_OFFER)) return { error: `Offer at least half what the company is worth (${money(Math.round(val * MIN_OFFER))}).` };
+  if (price > Math.round(val * MAX_OFFER)) return { error: `Offer at most three times what the company is worth (${money(Math.round(val * MAX_OFFER))}).` };
   if ((buyer.state.cash || 0) < price) return { error: 'You do not have that much cash.' };
   const { error } = await db().from('company_offers').insert({ from_user: userId, from_game: buyer.id, to_user: to, to_game: seller.id, price: Math.round(price) });
   if (error) return { error: /one_open/.test(error.message) ? 'You already have an open offer for this company.' : 'Offers are not available right now.' };
@@ -71,34 +76,38 @@ export async function decideOffer(userId: string, id: string, op: 'accept' | 'de
     await db().from('company_offers').update({ status: 'declined', decided_at: new Date().toISOString() }).eq('id', id).eq('status', 'open');
     return { ok: true };
   }
-  const [buyer, seller] = await Promise.all([mainGame(off.from_user), mainGame(off.to_user)]);
-  if (!buyer || !seller || buyer.id !== off.from_game || seller.id !== off.to_game || buyer.state.phase !== 'hq' || seller.state.phase !== 'hq') {
-    await db().from('company_offers').update({ status: 'expired', decided_at: new Date().toISOString() }).eq('id', id);
-    return { error: 'One of the companies has changed since the offer was made. The offer has expired.' };
-  }
+  const expire = async (error: string) => {
+    await db().from('company_offers').update({ status: 'expired', decided_at: new Date().toISOString() }).eq('id', id).eq('status', 'open');
+    return { error };
+  };
   const price = Number(off.price);
-  if ((buyer.state.cash || 0) < price) {
-    await db().from('company_offers').update({ status: 'expired', decided_at: new Date().toISOString() }).eq('id', id);
-    return { error: 'The buyer no longer has the cash. The offer has expired.' };
-  }
-  // claim the offer first, so it can only be accepted once
-  const { data: claimed } = await db().from('company_offers').update({ status: 'accepted', decided_at: new Date().toISOString() }).eq('id', id).eq('status', 'open').select('id');
-  if (!claimed || !claimed.length) return { error: 'That offer is no longer open.' };
-  const now = Date.now();
   const [bn, sn] = await Promise.all([nameOf(off.from_user), nameOf(off.to_user)]);
-  const sold = friendDeal(seller.state, { side: 'sell', other: (buyer.state as any).co, by: bn, price }, now).state;
-  const bought = friendDeal(buyer.state, { side: 'buy', other: (seller.state as any).co, by: sn, price, users: seller.state.users }, now).state;
-  const okS = await saveGame(seller, sold);
-  if (!okS) {
-    await db().from('company_offers').update({ status: 'open', decided_at: null }).eq('id', id);
-    return { error: 'Your company changed while you were deciding. Reload and try again.' };
+  // Either company can be saved while we work (both founders may be playing), so read them again and redo every check,
+  // the buyer's cash included, before each try. The database then saves both companies and closes the offer together.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const [buyer, seller] = await Promise.all([mainGame(off.from_user), mainGame(off.to_user)]);
+    if (!buyer || !seller || buyer.id !== off.from_game || seller.id !== off.to_game || buyer.state.phase !== 'hq' || seller.state.phase !== 'hq')
+      return expire('One of the companies has changed since the offer was made. The offer has expired.');
+    if ((buyer.state.cash || 0) < price) return expire('The buyer no longer has the cash. The offer has expired.');
+    bindView(seller.state);
+    if (price > Math.round(valueOf(seller.state) * MAX_OFFER)) return expire('This offer is now more than three times what your company is worth, so it has expired.');
+    const now = Date.now();
+    const sold = friendDeal(seller.state, { side: 'sell', other: (buyer.state as any).co, by: bn, price }, now).state;
+    const bought = friendDeal(buyer.state, { side: 'buy', other: (seller.state as any).co, by: sn, price, users: seller.state.users }, now).state;
+    const { data: res, error } = await db().rpc('settle_offer', {
+      p_offer: id, p_buyer: buyer.id, p_buyer_version: buyer.version, p_buyer_patch: savePatch(bought),
+      p_seller: seller.id, p_seller_version: seller.version, p_seller_patch: savePatch(sold),
+    });
+    if (error) {
+      track('server_error', 'offers/settle', error.message, userId);
+      return { error: 'The sale could not go through, so nothing has changed. Try again in a minute.' };
+    }
+    if (res === 'ok') {
+      // the sale is done: trouble with the hall of fame must not be reported as a failed sale
+      await afterEnd(off.to_user, sold).catch((e) => track('server_error', 'offers/ending', e?.message || String(e), off.to_user));
+      return { ok: true, state: sold };
+    }
+    if (res !== 'changed') return { error: 'That offer is no longer open.' };
   }
-  // the buyer's save retries once if they were playing at that moment
-  let okB = await saveGame(buyer, bought);
-  if (!okB) {
-    const fresh = await mainGame(off.from_user);
-    if (fresh) okB = await saveGame(fresh, friendDeal(fresh.state, { side: 'buy', other: (seller.state as any).co, by: sn, price, users: seller.state.users }, now).state);
-  }
-  await db().from('company_offers').update({ status: 'expired', decided_at: new Date().toISOString() }).eq('status', 'open').or(`to_game.eq.${seller.id},from_game.eq.${seller.id}`);
-  return { ok: true, state: sold };
+  return { error: 'One of the companies kept changing while you were deciding. Nothing has changed. Try again.' };
 }
