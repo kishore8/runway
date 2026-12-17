@@ -116,3 +116,16 @@ test('raids on other founders respect the same reserve',()=>{
  assert.equal(r.state.cash,s.cash)
  assert.equal(r.state.ap,s.ap)
 })
+
+test('large balances reconcile floating point noise and still flag missing cash',()=>{
+ const s=start()
+ s.cash=36784603785.87
+ s.led.bal=s.cash+.00003
+ s.led.acc={rev:0,sal:0,ops:0,un:0}
+ const a=E.advance(s,now).state
+ assert.equal(a.led.bal,a.cash)
+ assert.equal(a.led.u||0,0)
+ a.cash-=.02
+ const b=E.advance(a,now).state
+ assert.equal(b.led.u,1)
+})

@@ -921,7 +921,11 @@ function OUT(v: any,c: any,t: any){v=+v||0;if(v)ledPush(-v,c,t);return v}
 function SETC(v: any,c: any,t: any){const d=v-S.cash;if(Math.abs(d)>1e-9)ledPush(d,c,t);return v}
 function ACC(r: any,s: any,o: any){const L=ledInit();L.acc.rev+=r;L.acc.sal+=s;L.acc.ops+=o;return r-s-o}
 /* Safety net: anything that changed cash without going through the ledger is recorded as "unrecorded" (tests fail on it). */
-function ledCheck(){if(!S||S.cash==null)return;const L=ledInit(),x: any=L.acc,d=S.cash-(L.bal+x.rev-x.sal-x.ops+x.un);if(Math.abs(d)>.01){ledFlush();ledPush(d,'unrec','Unrecorded change');L.u=(L.u||0)+1}}
+function ledCheck(){if(!S||S.cash==null)return;const L=ledInit(),x: any=L.acc,d=S.cash-(L.bal+x.rev-x.sal-x.ops+x.un);if(Math.abs(d)>.01){ledFlush();ledPush(d,'unrec','Unrecorded change');L.u=(L.u||0)+1}
+ // Cash is updated per tick, while the ledger sums sales, payroll and costs separately.
+ // Reconcile only floating-point noise at the current magnitude before it accumulates.
+ else if(d&&Math.abs(d)<=16*Number.EPSILON*Math.max(Math.abs(S.cash),Math.abs(L.bal),x.rev,x.sal,x.ops))L.bal+=d
+}
 /* Realism: one decision can't multiply a tiny customer base. New customers from a single choice are capped at
    the larger of 60 or 80% of today's base (a 40-customer startup can't gain 900 overnight); big companies are unaffected.
    ap() returns the effects actually applied, so outcome screens show the real numbers. */
