@@ -2590,31 +2590,31 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;if(
     ${check('Operating margin',record.margin===null?'No revenue':(Math.floor(record.margin*1000)/10)+'% / 12%',record.marginMet)}
     <small>Last 12 months, excluding one-off costs.</small></div>`:''
   const nextStep=S.fr?`<button class="btn" data-act="raise">Fundraise · ${S.fr.dd?'Due diligence':S.fr.sheets.length?S.fr.sheets.length+' term sheet'+(S.fr.sheets.length>1?'s':''):'In progress'}</button>`:
-    m<target||needHQ?'':record&&!record.ready?`<button class="btn alt" data-act="fin">Review profitability →</button>`:
+    m<target||needHQ?'':record&&!record.ready?`<button class="btn alt" data-act="fin">Review profitability</button>`:
     `<button class="btn" data-act="pitch">${g.ipo?'File for IPO':'Raise '+esc(g.n)}</button>`
   const bottleneck=load>=.98?`<section class="capacity"><strong>${load>=1?'At capacity':'Almost at capacity'} · ${Math.floor(load*100)}%</strong>
    <p>Build or upgrade a ${esc(bname('farm'))} or ${esc(bname('wh'))} to serve more ${U().toLowerCase()}.</p>
-   <button class="btn sm" data-act="capacityList">Review capacity →</button></section>`:'';
+   <button class="btn sm" data-act="capacityList">Review capacity</button></section>`:'';
   setHTML($('#sh'),`<h2>${esc(S.co)} ${isBranch()?'branch':'HQ'}, ${esc(vcity())}</h2><span class="muted">${esc(sec().name)}, since ${esc(dstr(0))}</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`);
   setHTML($('#hud2'),`${lightButton()}<div class="speed" role="group" aria-label="Game speed">${[1,2,3].map(x=>`<button class="btn ${S.speed===x?'':'alt'} sm" data-act="speed" data-v="${x}" aria-pressed="${S.speed===x}">${x}×</button>`).join('')}</div>${adsOn()&&ME&&ME.wallet.ads.boost>0?`<button class="btn sm boost" data-act="ad" data-v="boost">5-min boost · ad</button>`:''}`);
-  setHTML($('#below'),`${offerBarHTML()}${calHTML()}${threatHTML()}<div class="city-dock">${load>=.98&&SIDEOFF?`<button class="btn sm capacity-link" data-act="capacityList">${load>=1?'At capacity':'Almost full'} · Expand →</button>`:''}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length===1?'city':'cities'}</span><span class="grow"></span>${ready?`<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>`:''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`);
+  setHTML($('#below'),`${offerBarHTML()}${calHTML()}${threatHTML()}<div class="city-dock">${load>=.98&&SIDEOFF?`<button class="btn sm capacity-link" data-act="capacityList">${load>=1?'At capacity':'Almost full'} · Expand</button>`:''}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length===1?'city':'cities'}</span><span class="grow"></span>${ready?`<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>`:''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`);
   setHTML($('#side'),`${bottleneck}${progressHTML()}<section class="run-goal">
     <div class="goal-label">Next milestone <b>${percent}% revenue</b></div>
     <h3>${esc(g.n)}</h3><div class="run-count"><strong>${money(m)}</strong> / ${money(target)} per month</div>
     <div class="prog" role="progressbar" aria-label="Monthly revenue target" aria-valuenow="${percent}"><i style="width:${percent}%"></i></div>
     ${g.hq?check('HQ level',hqL()+' / '+g.hq,!needHQ):''}
-    ${needHQ&&mainHQ?`<button class="btn alt sm hq-link" data-act="tile" data-v="${mainHQ.i}">${mainHQ.up?'View upgrade':'Upgrade main HQ'} →</button>`:''}
+    ${needHQ&&mainHQ?`<button class="btn alt sm hq-link" data-act="tile" data-v="${mainHQ.i}">${mainHQ.up?'View upgrade':'Upgrade main HQ'}</button>`:''}
     ${listing}
     <div class="goal-action">${nextStep}${E.bootInfo()&&!S.fr?`<button class="btn alt" data-act="bootGo">Pass ${esc(E.bootInfo().n)} without raising</button>`:''}</div>
    </section>
-   ${E.runwayM()<3?`<button class="runway-risk" data-act="fin">Under 3 months of cash · Review spending →</button>`:''}
+   ${E.runwayM()<3?`<button class="runway-risk" data-act="fin">Under 3 months of cash · Review spending</button>`:''}
    <div class="company-metrics">
     <div>Ownership<b>${S.own}%</b></div><div>Payroll / mo<b>${money(payroll())}</b></div><div>Desks filled<b>${heads()} / ${seats()}</b></div>
    </div>
    <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="captable">Cap table</button><button class="btn alt" data-act="cityMenu" ${cd?'disabled':''}>New city</button>${S.builders<3?`<button class="btn alt" data-act="builder">Builder · ${money(S.builders===1?1600000:7200000)}</button>`:''}</div>
    <div class="stat2"><div><span class="muted">${cd?'Next big move':'Builders free'}</span><b id="cdt"></b></div></div>
    ${pend?`<p class="muted">${pend} serving notice</p>`:''}
-   <details class="hq-report"><summary>Company financials</summary>
+   ${storyLink()}<details class="hq-report"><summary>Company financials</summary>
     ${S.val?check('Last valuation',money(S.val)+(S.uni?' · unicorn':''),false):''}
     ${E.staffN()?check('Team size',fmt(heads()+E.staffN()),false):''}
     <p class="muted small">Annual contracts count month by month.</p>${spark()}${finMini()}</details>${checklist()}<h3>Company feed</h3>${feed()}`);
@@ -2629,7 +2629,7 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;if(
   const eg=E.endGrade();setHTML($('#hud2'),'');setHTML($('#sh'),`<h1>${T[0]}</h1>${eg?`<p class="grade g-${eg.g}"><b>${eg.g}</b> ${esc(eg.n)}: ${esc(eg.d)}</p>`:''}`);
   setHTML($('#below'),`<div class="panel">${turningPoint(k)}<p style="font-size:17px;margin-top:0"><!--nolt-->${esc(S.name)}<!--/nolt-->: ${esc(T[1])}</p>${(S.epilogue||[]).length?`<div class="story"><b>Epilogue</b>${S.epilogue.map((l: any)=>`<p>${esc(l)}</p>`).join('')}</div>`:''}
    <div class="stat2">${S.legacy?`<div><span class="muted">Legacy score</span><b>${fmt(S.legacy.score)}</b></div>`:''}<div><span class="muted">Founded</span><b>${esc(dstr(0))}</b></div><div><span class="muted">Peak ARR</span><b>${money(S.peak*12)}</b></div><div><span class="muted">${goods()?'Customers':'Users'}</span><b>${fmt(S.users)}</b></div><div><span class="muted">Cities</span><b>${Math.max(1,S.cities.length)}</b></div><div><span class="muted">Your ownership</span><b>${S.own}%</b></div><div><span class="muted">Registrations done</span><b>${REGS.filter(r=>rel(r)&&done(r.id)).length} / ${REGS.filter(rel).length}</b></div><div><span class="muted">Playbook quiz</span><b>${(S.quiz||[0,0])[0]} / ${(S.quiz||[0,0])[1]}</b></div><div><span class="muted">Badges this run</span><b>${(S.ach||[]).length}</b></div></div>
-   ${contractMemory()}${nextRunHTML()}<div class="row"><button class="btn" data-act="reset">Start your next company</button>${S.clim?`<button class="btn alt" data-act="retry">Same market, try again</button>`:''}</div>${restartHTML()}
+   ${storyVoice('end')}${contractMemory()}${nextRunHTML()}<div class="row"><button class="btn" data-act="reset">Start your next company</button>${S.clim?`<button class="btn alt" data-act="retry">Same market, try again</button>`:''}</div>${storyLink()}${restartHTML()}
    ${ME&&ME.founder?`<div class="story"><b>Serial founder</b><p>You are a level ${ME.founder.level} founder with ${ME.founder.rep} reputation. Your next company starts stronger.${ME.founder.next?` ${ME.founder.next-ME.founder.rep} more reputation to reach level ${ME.founder.level+1}.`:''}</p></div>`:''}<div class="row"><button class="btn alt" data-act="playbook">Review the Playbook</button><button class="btn alt" data-act="fin">Finances</button><button class="btn alt" data-act="badges">Badges</button><button class="btn alt" data-act="frontPage">Share your front page</button></div></div>`);
   setHTML($('#side'),`<div id="hof">${hofHTML()}</div>`)}
  renderModal()}
@@ -2664,7 +2664,7 @@ let ADV: any=[];
 /* People you collect: levels, abilities and who will follow you to your next company. */
 const STARS=(l: any)=>'★'.repeat(l)+'☆'.repeat(5-l);
 function relationship(p:any){
- const status=p.pr?`Promised ${p.pr.what} · due ${dstr(p.pr.due)}`:p.career?.stage==='lead'?'Leads a project after your handover':
+ const status=p.pr?`Promised ${p.pr.what} · due ${dstr(p.pr.due)}`:p.career?.stage==='lead'?(p.career.mentored?'Trained a new hire · earned 2 XP':'Will mentor your next hire'):
   p.career?.stage==='asked'?'Waiting for your answer in the inbox':p.career?.stage==='waiting'?`You ${p.career.kept?'kept':'broke'} a promise in ${dstr(p.career.at)}`:''
  const recent=(p.memory||[]).slice().reverse()
  return `<div class="trust-track" aria-hidden="true"><i style="width:${p.trust}%"></i></div>
@@ -2704,6 +2704,42 @@ function launchHTML(full?: any){const L=E.launchInfo();if(!L)return '';
  return `<section class="trail rm">${full?'':'<b>Product roadmap</b>'}<p class="muted">${lab} Whether a launch lands depends on product quality, your engineers, buzz and timing, and goes up when a customer asked for it.</p>
  ${bld?`<h3>Building now</h3>${bld}`:''}${L.list.length?`<h3>${L.free?'What to build next':'Up next, when a slot frees up'}</h3>${next}`:'<p class="muted">You have built everything on the list.</p>'}${done}${flag}</section>`}
 /* Founder Wrapped: the run as a short swipeable story about you, plus a share card. */
+/* Keep the full story in Company. Major decisions get one line on their existing screen. */
+function storyVoice(id:string){
+ const pages=S.storyPages||[]
+ const index=pages.findIndex((p:any)=>p.id===id),page=pages[index]
+ if(!page)return ''
+ const prev=pages.slice(0,index).reverse().find((p:any)=>p.id==='campus'||p.id==='partner'||p.id.startsWith('stage-')||p.id==='ipo')
+ const compare=prev&&(['campus','ipo','end'].includes(id)||id.startsWith('stage-'))
+ const shift=compare?`<small>Since ${esc(dstr(prev.mi))} · ${esc(U())} ${fmt(prev.users)} to ${fmt(page.users)} · Stake ${prev.own}% to ${page.own}%</small>`:''
+ return `<div class="rw-voice">${pagePortrait(page)}<div><b><!--nolt-->${esc(page.name)}<!--/nolt--></b><p>“${esc(page.line)}”</p>${shift}</div></div>`
+}
+function pagePortrait(p:any){
+ const initials=String(p.name||'').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('')
+ return `<span class="rw-speaker" aria-hidden="true">${p.who==='opsl'?esc(initials):faceSVG(p.who,44,p.line)}</span>`
+}
+function companyStory(){
+ const pages=S.storyPages||[]
+ if(!pages.length)return ''
+ const next=S.phase==='over'||S.listed?null:E.milestoneInfo()
+ const target=next?`<div class="rw-next"><b>Next · ${esc(next.n)}</b>
+  <span>${next.left>0?money(next.left)+' more monthly revenue':next.n==='Campus'?'Revenue target met':next.d.startsWith('Revenue is there')?esc(next.d):'Revenue target met · Review eligibility'}</span>
+  <progress aria-label="Revenue progress" max="100" value="${next.left>0?Math.min(next.pct,99):100}"></progress></div>`:''
+ const rows=pages.map((p:any,i:number)=>{
+  const prev=pages[i-1],delta=prev?Math.round((p.own-prev.own)*10)/10:0
+  const own=delta?` · ${delta>0?'+':''}${delta} pts`:''
+  return `<li>${pagePortrait(p)}<div><small>${esc(dstr(p.mi))} · <!--nolt-->${esc(p.name)}<!--/nolt--></small>
+   <h3>${esc(p.title)}</h3><p>“${esc(p.line)}”</p>
+   <div class="rw-stats"><span>Cash <b>${money(p.cash)}</b></span><span>Stake <b>${Math.round(p.own*10)/10}%${own}</b></span><span>${esc(U())} <b>${fmt(p.users)}</b></span></div></div></li>`
+ })
+ return `<section class="rw-journey"><h2><!--nolt-->${esc(S.co)}<!--/nolt--> · The story so far</h2>${target}<ol>${rows.reverse().join('')}</ol></section>`
+}
+function storyLink(){
+ const pages=S.storyPages
+ if(!pages?.length)return ''
+ const p=pages[pages.length-1]
+ return `<button class="rw-story-link" data-act="wrstory">${pagePortrait(p)}<span><small>Company story · ${esc(dstr(p.mi))}</small><b>${esc(p.title)}</b></span><span>Read</span></button>`
+}
 function wrappedHTML(){let w;try{w=withFull(()=>E.wrappedInfo())}catch(e){return ''}if(!w)return '';const sl=[];
  sl.push(['You, as a founder',`<b class="wr-big">${esc(w.co)}</b><p>${w.months} month${w.months===1?'':'s'} in ${esc(w.city||'your city')}.${w.end?` ${esc(w.end)}.`:''}</p>`]);
  sl.push(['Your founder type',`<b class="wr-big">${esc(w.type.n)}</b><p>${esc(w.type.d)}</p>`]);
@@ -2774,7 +2810,7 @@ function deptsHTML(){const di=E.deptInfo();if(!di)return '<h2>Your company</h2><
   if(f[0]==='build')return `<button class="btn sm ${d.h<45?'':'alt'}" data-act="deptFix" data-v="build:${f[1]}">Build: ${esc(bname(f[1]))}</button>`;
   return `<button class="btn sm alt" data-act="deptFix" data-v="open:${f[1]}">Open ${({fin:'Finances',ops:'Operations',playbook:'Playbook',team:'Team',roadmap:'Product roadmap'})[f[1] as 'fin']||''}</button>`};
  const br=E.brainInfo();const brain=br&&(br.pressures.length||br.strengths.length)?`<section class="brainr"><b>What an investor would see</b>${br.pressures.length?`<ul>${br.pressures.map(p=>`<li><span class="bad">Under strain:</span> ${esc(p.why)}${p.next?`. Expect ${esc(p.next)} if nothing changes.`:'.'}</li>`).join('')}</ul>`:''}${br.strengths.length?`<ul>${br.strengths.map(x=>`<li><span class="good">Going well:</span> ${esc(x.why)}.</li>`).join('')}</ul>`:''}</section>`:'';
- return `<h2>Your company</h2>${chainCardHTML()}${adviceHTML(false)}${brain}${habitsHTML()}${accountsHTML()}${launchHTML()}<div class="row"><button class="btn alt" data-act="wrstory">📖 Your story so far</button></div>${skillsHTML()}${peopleHTML()}${trailHTML(true)}${reviewHTML(false)}${reportHTML(false)}<p class="muted">${di.hq?'Every department, who runs it, and what it needs from you.':S.flags&&S.flags.priya==='cofounder'?'Right now you and your co-founder are every department. As the company grows, you will hire people to run each one.':'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
+ return `<h2>Your company</h2>${storyLink()}${chainCardHTML()}${adviceHTML(false)}${brain}${habitsHTML()}${accountsHTML()}${launchHTML()}${S.storyPages?.length?'':'<button class="btn alt" data-act="wrstory">Your story so far</button>'}${skillsHTML()}${peopleHTML()}${trailHTML(true)}${reviewHTML(false)}${reportHTML(false)}<p class="muted">${di.hq?'Every department, who runs it, and what it needs from you.':S.flags&&S.flags.priya==='cofounder'?'Right now you and your co-founder are every department. As the company grows, you will hire people to run each one.':'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
  <div class="depts">${di.list.map((d: any)=>`<section class="dept ${col(d.h)}"><header><b>${esc(d.n)}</b><span class="dh">${lab(d.h)}</span></header>
   <p class="muted dw">${esc(d.what)}</p>
   <div class="dm"><span>${esc(d.metric)}</span><b>${esc(String(d.value))}</b></div><div class="meter"><i style="width:${d.h}%"></i></div>
@@ -2950,7 +2986,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  if(M.k==='gloss')h=glossHTML(M.t);
  else if(M.k==='months')h=monthsHTML();
  else if(M.k==='career')h=careerHTML();
- else if(M.k==='wrapped')h=`${wrappedHTML()||'<p>Your story starts after your first decisions.</p>'}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`;
+ else if(M.k==='wrapped')h=`${companyStory()}${wrappedHTML()||'<p>Your story starts after your first decisions.</p>'}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`;
  else if(M.k==='wait'){const m=E.monthsInfo(now());h=m.on&&!m.ok?waitHTML(m):monthsHTML()}
  else if(M.k==='brand'){const b: any=E.brandInfo(S);h=`<h2>Your brand</h2><p class="muted">Your colour and mark go on your HQ and on your company's front page.</p><div class="brand-prev" style="--bc:${b.color}"><span>${esc(b.mark)}</span><b>${esc(S.co)}</b></div><p><b>Colour</b></p><div class="brand-row">${b.colors.map((c: any,i: any)=>`<button class="sw ${i===b.c?'on':''}" style="background:${c}" data-act="brandSet" data-v="${i}.${b.e}" aria-label="Colour ${i+1}" aria-pressed="${i===b.c}"></button>`).join('')}</div><p><b>Mark</b></p><div class="brand-row">${b.marks.map((m: any,i: any)=>`<button class="mk ${i===b.e?'on':''}" data-act="brandSet" data-v="${b.c}.${i}" aria-pressed="${i===b.e}">${esc(m)}</button>`).join('')}</div><button class="btn" style="margin-top:12px" data-act="close">Done</button>`}
  else if(M.k==='case')h=caseHTML();
@@ -2960,14 +2996,14 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='offer')h=offerHTML(M);
  else if(M.k==='vote'){const v=S.vote;h=!v?`<h2>No open vote</h2><p>The founders have decided.</p><div class="row"><button class="btn" data-act="close">OK</button></div>`:`<h2>Founders' vote</h2><p><b>${esc(v.byName)}</b> proposes: <b>${esc(v.label)}</b>.</p><p class="muted">${(v.yes||[]).length} agree, ${(v.no||[]).length} disagree so far. A majority decides; if the founders are split, the CEO has the final say.</p>${TEAMINFO&&TEAMINFO.voted?'<p>You have voted. Waiting for the others.</p><div class="row"><button class="btn alt" data-act="close">Close</button></div>':`<div class="row"><button class="btn alt" data-act="teamVote" data-v="1">Agree</button><button class="btn alt" data-act="teamVote" data-v="0">Disagree</button></div>`}`}
  else if(M.k==='compete')h=ME&&!ME.guest?competeHTML():`<h2>Compete</h2><p>Race your friends: start a league, share the link, and see who grows their company fastest each season.</p><p class="muted">Save your progress with a free account to join leagues.</p><div class="row"><a class="btn" href="/login">Create a free account</a><button class="btn alt" data-act="close">Not now</button></div>`;
- else if(M.k==='unlock')h=`${ventureScene(false)}<h2>${esc(S.co)} has a campus</h2>
+ else if(M.k==='unlock')h=`${ventureScene(false)}<h2>${esc(S.co)} has a campus</h2>${storyVoice('campus')}
  <p>Start with capacity. Your team can only sell what your business can serve. Upgrade HQ when you need more desks or higher building levels.</p>
  <div class="row"><button class="btn" data-act="close">Explore campus</button><button class="btn alt" data-act="compete">Challenge friends</button></div>
  <details class="lesson"><summary>How to grow from here</summary>
  <p>Collect from sales and marketing buildings. Watch the capacity of ${esc(bname('farm'))} before spending more on growth.</p>
  <p>New hires serve notice before they join. Allow for their monthly payroll. Check the Playbook for filings.</p>
  <p>Investor rounds can fund new cities but reduce ownership. You can also build toward a sale, a profitable handover or market leadership.</p></details>`;
- else if(M.k==='goal')h=`${turningPoint('round',M.raise)}<h2>${esc(M.g.n)} closed!</h2><p>${M.inv?esc(M.inv)+' wired':'Investors wired'} ${money(M.raise)}${M.govt?' as a convertible debenture (it converts to shares at your next priced round)':` at a ${money(M.v)} post-money valuation`}. You now own ${S.own}%.</p>${M.down?'<p class="red">This was a down round. Anti-dilution clauses moved some of your shares to earlier investors.</p>':''}${S.cap?`<button class="btn alt sm" data-act="captable">See the cap table</button>`:''}${M.v>=UNICORN?'<p><b>You are officially a unicorn.</b></p>':''}<p class="muted">Spend it on people, cities, capacity and defence. Bigger rivals are coming.</p><div class="row"><button class="btn" data-act="close">Back to campus</button><button class="btn alt" data-act="compete">Challenge friends</button></div>`;
+ else if(M.k==='goal')h=`${turningPoint('round',M.raise)}<h2>${esc(M.g.n)} closed!</h2>${storyVoice('stage-'+S.goal)}<p>${M.inv?esc(M.inv)+' wired':'Investors wired'} ${money(M.raise)}${M.govt?' as a convertible debenture (it converts to shares at your next priced round)':` at a ${money(M.v)} post-money valuation`}. You now own ${S.own}%.</p>${M.down?'<p class="red">This was a down round. Anti-dilution clauses moved some of your shares to earlier investors.</p>':''}${S.cap?`<button class="btn alt sm" data-act="captable">See the cap table</button>`:''}${M.v>=UNICORN?'<p><b>You are officially a unicorn.</b></p>':''}<p class="muted">Spend it on people, cities, capacity and defence. Bigger rivals are coming.</p><div class="row"><button class="btn" data-act="close">Back to campus</button><button class="btn alt" data-act="compete">Challenge friends</button></div>`;
  else if(M.k==='pitch'){const q=M.qs[M.step];h=`<span class="muted">${M.g.ipo?'IPO: DRHP and roadshow':M.inv?`${esc(M.g.n)} · meeting ${(()=>{const L=Object.values((S.fr&&S.fr.inv)||{}).filter((x: any)=>x&&x.pitched).length;return L>1?L+' with ':'with '})()}${esc(invN(M.inv))}`:M.g.n+' pitch'} · question ${M.step+1} of ${M.qs.length}</span><h2>${esc(q.q)}</h2><p class="muted">${M.g.ipo?'Market':'Investor'} confidence</p><div class="prog"><i style="width:${M.conf}%"></i></div>${M.notes.length?`<p class="muted">${M.notes.join(' · ')}</p>`:''}
   <div class="choices">${q.a.map((a: any,i: any)=>`<button class="btn alt" data-act="pa" data-v="${i}">${esc(a[0])}${a[2]&&a[2]!=='team'&&a[2]!=='hype'?'<small>A gamble</small>':''}</button>`).join('')}</div>`}
  else if(M.k==='pitchfail')h=`<h2>No term sheet</h2><p>Confidence ended at ${M.conf}. They liked you, but "it's a bit early for us". Grow, then try again in a minute.</p><button class="btn" data-act="close">Back to work</button>`;
@@ -3035,7 +3071,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='deck')h=deckHTML(M);
  else if(M.k==='raise')h=raiseHTML();
  else if(M.k==='captable')h=capHTML()+'<button class="btn alt" data-act="close">Close</button>';
- else if(M.k==='listed')h=`${ventureScene(true)}<h2>${esc(S.co)} is listed on ${esc(countryInfo(S).exchange)}</h2>
+ else if(M.k==='listed')h=`${ventureScene(true)}<h2>${esc(S.co)} is listed on ${esc(countryInfo(S).exchange)}</h2>${storyVoice('ipo')}
  <div class="result-facts"><div>Issue price<b>${esc(countryInfo(S).sym)}${(S.ipoPx||0).toFixed(2)}</b></div><div>Day one<b>${S.pop>0?'+':''}${S.pop||0}%</b></div><div>Market cap<b>${money(S.mcap||0)}</b></div></div>
  <p>Your ${S.own}% stake is worth <b>${money((S.mcap||0)*S.own/100)}</b> on paper. That money is still in shares.</p>
  <button class="btn" data-act="close">Lead the public company</button>
