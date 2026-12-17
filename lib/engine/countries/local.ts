@@ -1,3 +1,4 @@
+import { RAMADAN } from '../economy.ts';
 /* Country-only content. Each country has its own garage cards (early decisions), campus events
    (later decisions), investor questions and IPO questions. India's content lives in core.ts and is
    tagged; nothing here is shown outside its own country.
@@ -203,7 +204,7 @@ const AE: Local = {
     { id: 'ae_gv', title: 'A golden visa', text: 'Founders of growing startups can apply for a ten-year golden visa.', c: [
       { l: 'Apply', fx: { cash: -150000, morale: 6 }, t: 'Ten years of certainty. Your family moves over.' },
       { l: 'Stay on your company visa', fx: {}, t: 'It works, for now.' }] },
-    { id: 'ae_ramadan', title: 'Ramadan hours', text: 'Ramadan starts next week. Working hours get shorter, and evenings get busier.', c: [
+    { id: 'ae_ramadan', /* only in the month before Ramadan or the month it starts (it moves ~11 days a year); it used to show months after Eid */ when: (S: any) => { const t = (S.sm || 0) + (S.month || 1) - 1, m = ((t % 12) + 12) % 12, y = (S.sy || 2026) + Math.floor(t / 12), r = RAMADAN[y], n = RAMADAN[y + 1]; return !!(r && (m === r[0] || m === r[0] - 1)) || !!(n && n[0] === 0 && m === 11) }, title: 'Ramadan hours', text: 'Ramadan starts next week. Working hours get shorter, and evenings get busier.', c: [
       { l: 'Shift to shorter days and evening launches', fx: { morale: 6, users: 300 }, t: 'Your iftar-time campaign does better than any other this year.' },
       { l: 'Keep business as usual', fx: { morale: -5 }, t: 'The team is tired and the campaign misses the mood.' }] },
     { id: 'ae_saudi', title: 'A Saudi customer', text: 'A large Saudi company wants to buy, but prefers suppliers with a presence in Riyadh.', c: [

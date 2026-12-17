@@ -8,7 +8,7 @@
  */
 
 // Ramadan's first day moves about 11 days earlier each year (approximate; actual dates depend on the moon).
-const RAMADAN: Record<number, [number, number]> = { 2017: [4, 27], 2018: [4, 16], 2019: [4, 6], 2020: [3, 24], 2021: [3, 13], 2022: [3, 2], 2023: [2, 23], 2024: [2, 11], 2025: [2, 1], 2026: [1, 18], 2027: [1, 8], 2028: [0, 28], 2029: [0, 16], 2030: [0, 5], 2031: [11, 15], 2032: [11, 4] };
+export const RAMADAN: Record<number, [number, number]> = { 2017: [4, 27], 2018: [4, 16], 2019: [4, 6], 2020: [3, 24], 2021: [3, 13], 2022: [3, 2], 2023: [2, 23], 2024: [2, 11], 2025: [2, 1], 2026: [1, 18], 2027: [1, 8], 2028: [0, 28], 2029: [0, 16], 2030: [0, 5], 2031: [11, 15], 2032: [11, 4] };
 // Chinese New Year falls in late January or February
 const CNY: Record<number, number> = { 2017: 0, 2018: 1, 2019: 1, 2020: 0, 2021: 1, 2022: 1, 2023: 0, 2024: 1, 2025: 0, 2026: 1, 2027: 1, 2028: 0, 2029: 1, 2030: 1, 2031: 0, 2032: 1 };
 // Diwali falls in October or November
