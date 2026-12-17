@@ -31,16 +31,47 @@ export function commonSpaces(lots:Lot[],occupied:Set<number>,city:string,active:
  const sites=active.slice(0,Math.min(active.length,Math.max(0,spaces.length-1))).map((type,i)=>({
   type,lot:spaces[Math.floor(i*spaces.length/active.length)]
  }))
- const gardens=free.filter(p=>p!==stall&&!sites.some(s=>s.lot===p)&&((p.k*37+city.length*5)%11<4))
- return {style,stall,gardens,sites}
+ // Assign a layout before removing occupied lots. Construction must not reshuffle nearby parks.
+ const seed=Array.from(city).reduce((a,c)=>(31*a+c.charCodeAt(0))>>>0,17)
+ const styles=['pool','pergola','court','orchard','stage','chess','sculpture','cafe','beds','reading']
+ const layout=new Map(lots.filter(p=>(p.k*37+city.length*5)%11<4)
+  .sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z)||a.k-b.k)
+  .map((p,i)=>[p.k,i<styles.length?styles[(i+seed%styles.length)%styles.length]:'grove-'+p.k]))
+ const gardens=free.filter(p=>p!==stall&&!sites.some(s=>s.lot===p)&&layout.has(p.k))
+ return {style,stall,gardens,sites,layout}
 }
 
 export function planting(T:any,plan:ReturnType<typeof commonSpaces>){
  const g=new T.Group(),blocks:number[][]=[],leaves:number[][]=[]
- const pool=plan.gardens.find(lot=>lot.k%3===1)?.k
+ const {awning,bloom}=plan.style,wood=0xb6784c,ink=0x334962,stone=0xe6ceb1
  for(const {x,z,k} of plan.gardens){
-  // Alternate tree squares with a stepped reflecting pool and flower beds.
-  if(k===pool){
+  const kind=plan.layout.get(k)
+  const b=(dx:number,y:number,dz:number,w:number,h:number,d:number,c:number)=>blocks.push([x+dx,y,z+dz,w,h,d,c])
+  const tree=(u:number,v:number,h:number,c:number)=>{
+   b(u,.3+h*.34,v,.09,h*.68,.09,wood)
+   leaves.push([x+u,.29+h*.78,z+v,h*.38,h*.42,h*.38,c],
+    [x+u-.12,.29+h*.98,z+v+.08,h*.23,h*.29,h*.22,c])
+  }
+  // Beyond the ten feature plots, vary the canopy, path, colour and seating by parcel.
+  if(kind?.startsWith('grove-')){
+   let seed=Math.imul(k+7,bloom)|0
+   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+   const paint=[0x8dab95,0xb4bea1,0x8ca69d,0x9fb4a0][Math.floor(random()*4)]
+   const n=1+Math.floor(random()*3),a=random()*Math.PI*2
+   b(0,.26,0,2.08,.055,2.08,paint)
+   for(let i=0;i<n;i++){
+    const angle=a+i*2*Math.PI/n,r=.31+.32*random()
+    tree(Math.sin(angle)*r,Math.cos(angle)*r,.55+random()*.73,[bloom,0x387872,0x47615a,0x62886f][Math.floor(random()*4)])
+   }
+   if(n===1){
+    for(let i=-2;i<=2;i++)b(i*.4,.31,.7-.14*Math.cos(i),.32,.035,.26,stone)
+   }else if(n===2){
+    b(.74,.42,0,.23,.24,.84,wood)
+    b(.85,.58,0,.06,.23,.84,wood)
+   }
+   continue
+  }
+  if(kind==='pool'){
    blocks.push([x,.255,z,2.18,.06,2.18,0xd3bc9c],[x,.32,z,1.55,.12,1.55,0x52687b],
     [x,.39,z,1.35,.04,1.35,0x4db5c6],[x,.5,z,.45,.24,.45,0xe7d7bf],
     [x,.65,z,.72,.08,.72,0x8dd7e2],[x,.81,z,.18,.27,.18,0xc2f3fd])
@@ -48,14 +79,55 @@ export function planting(T:any,plan:ReturnType<typeof commonSpaces>){
     leaves.push([x+dx,.42,z+dz,.24,.25,.24,plan.style.bloom])
    continue
   }
-  const side=k%2?1:-1,tx=x+.49*side,tz=z-.36
-  blocks.push([x,.245,z,2.18,.04,2.18,0xa8aca3],[x,.276,z,1.95,.04,1.95,0x8fada0],
-   [x,.308,z,.36,.026,2.12,0xe7d2b9],[x,.31,z+.42,2.15,.026,.3,0xe7d2b9],
-   [tx,.61,tz,.1,.66,.1,0x694839],[x-side*.57,.41,z-.28,.58,.15,.21,0x975838],
-   [x-side*.57,.52,z-.38,.58,.19,.05,0xce8953])
-  const shade=k%3===0?plan.style.bloom:0x397c73
-  leaves.push([tx,1,tz,.51,.55,.5,shade],[tx-.19,1.18,tz+.06,.38,.44,.38,shade],
-   [tx+.17,.98,tz+.14,.33,.32,.31,shade],[x-side*.68,.41,z+.77,.24,.19,.18,plan.style.bloom])
+  b(0,.26,0,2.14,.06,2.14,kind==='orchard'||kind==='beds'?0x85a999:0xd1bfa9)
+  if(kind==='pergola'){
+   for(const u of [-.76,.76])for(const v of [-.56,.56])b(u,.85,v,.09,1.14,.09,wood)
+   for(let i=-3;i<=3;i++)b(i*.28,1.45,0,.18,.09,1.51,wood)
+   b(0,.51,.29,1.27,.28,.38,ink)
+   tree(.72,.72,.62,bloom)
+  }else if(kind==='court'){
+   b(0,.31,0,1.9,.035,1.96,0xbb674c)
+   b(0,.34,-.52,.86,.025,.85,0x557493)
+   b(0,.86,-.9,.065,1.12,.065,ink)
+   b(0,1.42,-.88,.76,.48,.07,0xf7ecdb)
+   b(0,1.29,-.67,.32,.05,.37,0xe46733)
+   for(const u of [-.45,.45])b(u,.355,-.5,.03,.018,.9,stone)
+   leaves.push([x+.54,.45,z+.45,.14,.14,.14,0xee843e])
+  }else if(kind==='orchard'){
+   for(let i=0;i<5;i++)tree(Math.sin(i*2.4)*.62,Math.cos(i*2.4)*.62,.58+.14*i,[bloom,0x25635d,0x56837a,0x364e50,bloom][i])
+  }else if(kind==='stage'){
+   for(let i=0;i<3;i++)b(0,.37+i*.09,-.08-i*.34,1.36+i*.28,.15+i*.18,.31,wood)
+   b(0,.37,.65,1.22,.15,.52,ink)
+   for(const u of [-.75,.75])b(u,.48,.65,.22,.38,.26,ink)
+  }else if(kind==='chess'){
+   for(let u=0;u<4;u++)for(let v=0;v<4;v++)b((u-1.5)*.42,.32,(v-1.5)*.42,.42,.05,.42,(u+v)%2?ink:0xffedd2)
+   for(const [u,v,c] of [[.21,.63,ink],[-.63,-.21,stone],[.21,-.63,stone]]){
+    b(u,.52,v,.14,.37,.14,c)
+    leaves.push([x+u,.73,z+v,.14,.14,.14,c])
+   }
+  }else if(kind==='sculpture'){
+   b(0,.43,0,.98,.28,.98,ink)
+   for(let i=0;i<6;i++)b(Math.sin(i*1.3)*.22,.64+i*.16,Math.cos(i*1.3)*.22,.48,.16,.48,i%2?awning:0xf6c27c)
+   tree(-.73,.71,.56,0x447971)
+  }else if(kind==='cafe'){
+   for(const u of [-.5,.5]){
+    b(u,.74,0,.05,.9,.05,ink)
+    b(u,.62,0,.57,.08,.48,wood)
+    leaves.push([x+u,1.21,z,.54,.2,.54,u<0?awning:0xf8d999])
+    for(const v of [-.46,.46])b(u,.43,v,.27,.28,.27,ink)
+   }
+  }else if(kind==='beds'){
+   for(let i=-1;i<=1;i++){
+    b(.62*i,.38,0,.46,.16,1.68,wood)
+    for(let j=-2;j<=2;j++)leaves.push([x+.62*i,.54,z+j*.32,.21,.18,.19,i===0?bloom:0x3e785c])
+   }
+  }else{
+   tree(-.52,-.44,1.27,bloom)
+   b(.36,.53,.4,1.1,.17,.38,wood)
+   b(.36,.67,.57,1.1,.32,.06,wood)
+   b(.62,.76,-.53,.48,.92,.27,ink)
+   for(let i=-1;i<=1;i++)b(.62+i*.11,.94,-.37,.08,.29,.055,i===0?awning:stone)
+  }
  }
  // Temporary street scenes share the same two mesh batches as the gardens.
  for(const {lot:{x,z},type} of plan.sites){
