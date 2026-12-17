@@ -380,3 +380,63 @@ body:has(.noir-ranks){background:#080f1e}
  .rw-reserve b{font-size:15px}
  .rw-bids .rw-volume{margin:1px 0;height:3px}
 }
+
+/* Milestones share the normal dialog keyboard controls and scroll container. */
+#modal.on.rw-screen{padding:0;align-items:stretch;justify-content:stretch;background:#060c1e}
+#modal.rw-screen #sheet{isolation:isolate;width:100%;height:100%;max-height:none;max-width:none;flex:1;margin:0;padding:0;border:0;border-radius:0;background:#060c1e;transform:none;animation:none;overflow:auto}
+#modal.rw-screen #sheet>.xclose{position:fixed;top:max(16px,env(safe-area-inset-top));right:18px;z-index:5;border-radius:50%;background:#101c35cc}
+.rw-film{display:flex;align-items:center;min-height:100%;box-sizing:border-box;padding:clamp(90px,11vh,128px) 7vw max(32px,env(safe-area-inset-bottom));color:#faf5e9}
+#sheet .rw-film .venture-scene{position:fixed;inset:0;z-index:-1;pointer-events:none;margin:0;border-radius:0}
+#sheet .rw-film .venture-scene:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#050c20fa 0%,#071127da 32%,#09143522 74%),linear-gradient(0deg,#050a1bf2,transparent 48%)}
+#sheet .rw-film .city-art{width:100%;height:100%;animation:none}
+#sheet .rw-film .exchange-bell{inset:0 0 auto auto;width:52%;height:40%;background:none}
+#sheet .rw-film .rw-bursts{height:68%;top:0;left:8%;width:92%}
+.rw-film-top{position:absolute;inset:max(16px,env(safe-area-inset-top)) 80px auto 7vw;display:flex;align-items:center;gap:12px;justify-content:space-between;height:44px;font:600 14px var(--fb);color:#f3e3c5}
+.rw-film-top span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.rw-film-top i{margin:0 .6em}
+.rw-film-top button{flex:none;padding:10px 14px;border-radius:24px;background:#09142ccc;color:white;border:1px solid #8392a8;cursor:pointer}
+.rw-film-copy{width:min(520px,52vw);min-width:0;overflow-wrap:anywhere}
+.rw-chapter,.rw-caption{font:650 14px/1.4 var(--fb);letter-spacing:.13em;text-transform:uppercase;color:#ffd18c}
+.rw-chapter i{display:inline-block;width:32px;border-bottom:1px solid;margin:0 8px .32em}
+.rw-headline{font:750 clamp(46px,6.6vw,112px)/1 var(--fb);color:#fff5dc;letter-spacing:-.055em;margin:14px 0 8px;text-wrap:balance}
+.rw-caption{font-size:12px;color:#a6dcff}
+.rw-report{border-top:1px solid #b4c6ea55;margin-top:24px;padding-top:20px}
+#sheet .rw-report h2{margin:0 0 8px;font:650 clamp(20px,2vw,29px)/1.12 var(--fb);color:white}
+#sheet .rw-report p{font:500 16px/1.5 var(--fb);color:#dbe6fa;margin:10px 0 15px}
+#sheet .rw-report p.muted{font-size:14px;color:#bccde3}
+#sheet .rw-report .row{flex-wrap:wrap}
+#sheet .rw-report .btn{white-space:normal}
+@media(max-width:850px){
+ .rw-film{padding:clamp(185px,33vh,350px) 5vw 30px;align-items:flex-end}
+ .rw-film-copy{width:100%}
+ #sheet .rw-film .venture-scene:after{background:linear-gradient(#08102940,#08102911 15%,#070e23da 37%,#070e23fc 72%)}
+ #sheet .rw-film .city-art{height:60%;transform-origin:60% 40%}
+ #sheet .rw-film .rw-bursts{height:34%;width:100%;left:0}
+ #sheet .rw-film .exchange-bell{height:30%;width:100%}
+ .rw-film-top{left:5vw;right:70px;font-size:12px}
+ .rw-film-top button{padding:8px 10px;font-size:12px}
+ .rw-chapter{font-size:12px}
+ .rw-report{margin-top:14px;padding-top:14px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #modal.rw-screen:not(.rw-still) .rw-film .city-art{animation:rwEstablish 4s cubic-bezier(.16,.8,.3,1) both}
+ .rw-film .stage-train{animation:rwRail 5s linear both}
+ .rw-film .stage-rain{animation:rwShower .85s linear 5}
+ .rw-film .rw-headline{animation:rwReveal .85s .15s ease-out both}
+ .rw-film .rw-report{animation:rwReveal .55s .62s ease-out both}
+ .rw-film .rw-bursts{animation:rwFade 4s both}
+ .rw-film-top [data-act="filmSkip"]{animation:rwFade 4s both}
+ .rw-film-top [data-act="filmReplay"]{animation:rwReplay 4s both}
+ @keyframes rwReplay{0%,99%{visibility:hidden}100%{visibility:visible}}
+ @keyframes rwEstablish{from{transform:scale(1.23) translateX(-5%);filter:brightness(.55)}to{transform:scale(1);filter:brightness(1)}}
+ @keyframes rwRail{from{transform:translateX(-650px)}to{transform:translateX(950px)}}
+ @keyframes rwShower{from{transform:translate(12px,-38px)}to{transform:translate(-12px,38px)}}
+ @keyframes rwReveal{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
+ @keyframes rwFade{0%,90%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
+}
+#modal.rw-still .rw-film *{animation:none!important}
+.rw-still .rw-film-top [data-act="filmSkip"],.rw-still .rw-bursts{display:none}
+@media(prefers-reduced-motion:reduce){.rw-film-top button{display:none}.rw-film *{animation:none!important}}
+
+.rw-film-top{padding-right:132px}
+.rw-film-top button{position:absolute;right:0;top:50%;transform:translateY(-50%)}

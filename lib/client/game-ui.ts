@@ -1501,9 +1501,9 @@ function lightButton(){
  const next=lightLabels[(lightMode+1)%3]
  return `${toggle}<button class="btn alt sm light-switch" data-act="lightCycle" aria-label="Switch to ${next.toLowerCase()} lighting" title="Switch to ${next.toLowerCase()}"><i aria-hidden="true"></i>${lightLabels[lightMode]}</button>`
 }
-function ventureScene(listing:boolean){
+function ventureScene(listing:boolean,level=0){
  // Use the player's city illustration, with local SVG IDs so it can share the screen with the skyline.
- const city=cityArt(S.city,listing?2:1,listing?5:1,false,[]).replaceAll('rw-','stage-')
+ const city=cityArt(S.city,listing||level===2?2:1,listing?5:S.b?.find((b:any)=>b.t==='hq')?.lvl||1,false,[]).replaceAll('rw-','stage-')
  return `<figure class="venture-scene">${city}
  ${listing?`<svg class="exchange-bell" viewBox="0 0 640 210" aria-hidden="true">
  <defs><linearGradient id="brass-bell"><stop stop-color="#995420"/><stop offset=".24" stop-color="#ffe3a2"/><stop offset=".67" stop-color="#ffa53f"/><stop offset="1" stop-color="#8a4017"/></linearGradient></defs>
@@ -1511,12 +1511,27 @@ function ventureScene(listing:boolean){
  <g class="bell"><circle cx="320" cy="52" r="10" fill="none" stroke="#ffdc8b" stroke-width="6"/>
  <circle cx="320" cy="134" r="12" fill="#ffdb83"/><path fill="url(#brass-bell)" stroke="#fdd489" stroke-width="2" d="M273 132Q287 116 287 96Q288 60 320 60Q352 60 353 96Q353 116 367 132Z"/>
  <path d="M273 133H367" stroke="#ffdc90" stroke-width="6" stroke-linecap="round"/></g></svg>`:''}
- <figcaption>${esc(S.city)} · ${esc(today())} · ${listing?'Opening bell':'First campus'}</figcaption></figure>`
+ ${launchLights(listing?2:level)}</figure>`
+}
+// The scene occupies the existing focus trap. No new pause, timer or dismissal.
+function milestoneStage(m:any,content:string){
+ const listing=m.k==='listed',level=m.k==='goal'?(m.raise>=1e9?2:1):0
+ const chapter=listing?'Opening bell':level?m.g.n:'First campus'
+ const headline=listing?esc(countryInfo(S).exchange):level?money(m.raise):esc(S.city)
+ const sub=listing?'First day of trading':level?'Capital raised':'Headquarters open'
+ return `<div class="rw-film">
+   ${ventureScene(listing,level)}
+   <div class="rw-film-top"><span>${esc(S.co)} <i>·</i> ${esc(today())}</span><button type="button" data-act="filmSkip">Skip animation</button><button type="button" data-act="filmReplay">Replay scene</button></div>
+   <div class="rw-film-copy">
+    <div class="rw-chapter">${esc(chapter)}${listing||level?` <i></i> ${esc(S.city)}`: ''}</div>
+    <div class="rw-headline">${headline}</div><div class="rw-caption">${sub}</div>
+    <div class="rw-report">${content}</div>
+   </div></div>`
 }
 function launchLights(level:number){
  if(!level)return ''
  const bursts=level===2?[[76,30],[55,58],[92,69],[33,20]]:[[80,45]]
- return `<svg class="rw-bursts" aria-hidden="true" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice">${bursts.map(([x,y],i)=>
+ return `<svg class="rw-bursts" aria-hidden="true" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid meet">${bursts.map(([x,y],i)=>
   `<g transform="translate(${x*4} ${y*1.5})" stroke="${i%2?'#81e4ff':'#ffcf87'}"><g class="rw-star" style="animation-delay:${.15+i*.28}s">${Array.from({length:18},(_,k)=>`<path transform="rotate(${k*20})" d="M0 11V${k%2?24:37}" stroke-width="${k%2?1:2}" stroke-linecap="round"/>`).join('')}</g></g>`).join('')}</svg>`
 }
 function turningPoint(kind:string,amount=0){
@@ -3046,13 +3061,16 @@ function campaignButton(action:'expand'|'attack',i:number,cost:number){
 function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTimeout(()=>{try{const op=!!$('#modal.on');document.body.classList.toggle('sheet-open',op);if(op)pauseMilestone();else if(CELQ.length)setTimeout(showMilestone,400)}catch(e){}},0);{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){/* show each result once, even if a later server answer still carries it */const key='evout:'+(P.id?(S.co||'')+'#'+P.id:String(P.r.luck||'')+String(P.r.t||''));const again=NOTEDK===key||NOTESEEN.has(key);NOTED=P;NOTEDK=key;NOTESEEN.add(key);if(!again)noteShow(P);send({type:'dismiss'});return}
  /* the daily stand-up is good news, not a decision: a notice, not a popup */if(!LM&&P&&P.k==='daily'&&NOTED!==P){NOTED=P;const dk='daily:'+P.n;if(!NOTESEEN.has(dk)){NOTESEEN.add(dk);noteShow({r:{luck:'Daily stand-up.',t:`Day ${P.n} streak: morale +${P.mo||5}, hype +${P.hy||5}. Come back tomorrow to keep it going.`}})}send({type:'dismiss'});return}}const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!md||!sh||!MOUNTED)return;const wasOpen=md.classList.contains('on')
  if(!M){
-  md.classList.remove('on');sh._h=''
+  md.classList.remove('on','rw-screen','rw-still');sh._h=''
   if(wasOpen&&modalOpener?.isConnected)modalOpener.focus({preventScroll:true})
   modalOpener=null
   return
  }
  const entering=!wasOpen||sh.dataset.room!==M.k
  if(!wasOpen)modalOpener=document.activeElement instanceof HTMLElement?document.activeElement:null
+ const film=M.k==='listed'||M.k==='unlock'||(M.k==='goal'&&M.raise>=1e7)
+ md.classList.toggle('rw-screen',film)
+ if(entering||!film)md.classList.remove('rw-still')
  sh.dataset.room=M.k
  md.classList.add('on');let h='';
  if(M.k==='gloss')h=glossHTML(M.t);
@@ -3068,14 +3086,14 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='offer')h=offerHTML(M);
  else if(M.k==='vote'){const v=S.vote;h=!v?`<h2>No open vote</h2><p>The founders have decided.</p><div class="row"><button class="btn" data-act="close">OK</button></div>`:`<h2>Founders' vote</h2><p><b>${esc(v.byName)}</b> proposes: <b>${esc(v.label)}</b>.</p><p class="muted">${(v.yes||[]).length} agree, ${(v.no||[]).length} disagree so far. A majority decides; if the founders are split, the CEO has the final say.</p>${TEAMINFO&&TEAMINFO.voted?'<p>You have voted. Waiting for the others.</p><div class="row"><button class="btn alt" data-act="close">Close</button></div>':`<div class="row"><button class="btn alt" data-act="teamVote" data-v="1">Agree</button><button class="btn alt" data-act="teamVote" data-v="0">Disagree</button></div>`}`}
  else if(M.k==='compete')h=ME&&!ME.guest?competeHTML():`<h2>Compete</h2><p>Race your friends: start a league, share the link, and see who grows their company fastest each season.</p><p class="muted">Save your progress with a free account to join leagues.</p><div class="row"><a class="btn" href="/login">Create a free account</a><button class="btn alt" data-act="close">Not now</button></div>`;
- else if(M.k==='unlock')h=`${ventureScene(false)}<h2>${esc(S.co)} has a campus</h2>${storyVoice('campus')}
+ else if(M.k==='unlock')h=`<h2>${esc(S.co)} has a campus</h2>${storyVoice('campus')}
  <p>Start with capacity. Your team can only sell what your business can serve. Upgrade HQ when you need more desks or higher building levels.</p>
  <div class="row"><button class="btn" data-act="close">Explore campus</button><button class="btn alt" data-act="compete">Challenge friends</button></div>
  <details class="lesson"><summary>How to grow from here</summary>
  <p>Collect from sales and marketing buildings. Watch the capacity of ${esc(bname('farm'))} before spending more on growth.</p>
  <p>New hires serve notice before they join. Allow for their monthly payroll. Check the Playbook for filings.</p>
  <p>Investor rounds can fund new cities but reduce ownership. You can also build toward a sale, a profitable handover or market leadership.</p></details>`;
- else if(M.k==='goal')h=`${turningPoint('round',M.raise)}<h2>${esc(M.g.n)} closed!</h2>${storyVoice('stage-'+S.goal)}<p>${M.inv?esc(M.inv)+' wired':'Investors wired'} ${money(M.raise)}${M.govt?' as a convertible debenture (it converts to shares at your next priced round)':` at a ${money(M.v)} post-money valuation`}. You now own ${S.own}%.</p>${M.down?'<p class="red">This was a down round. Anti-dilution clauses moved some of your shares to earlier investors.</p>':''}${S.cap?`<button class="btn alt sm" data-act="captable">See the cap table</button>`:''}${M.v>=UNICORN?'<p><b>You are officially a unicorn.</b></p>':''}<p class="muted">Spend it on people, cities, capacity and defence. Bigger rivals are coming.</p><div class="row"><button class="btn" data-act="close">Back to campus</button><button class="btn alt" data-act="compete">Challenge friends</button></div>`;
+ else if(M.k==='goal')h=`${film?'':turningPoint('round',M.raise)}<h2>${esc(M.g.n)} closed!</h2>${storyVoice('stage-'+S.goal)}<p>${M.inv?esc(M.inv)+' wired':'Investors wired'} ${money(M.raise)}${M.govt?' as a convertible debenture (it converts to shares at your next priced round)':` at a ${money(M.v)} post-money valuation`}. You now own ${S.own}%.</p>${M.down?'<p class="red">This was a down round. Anti-dilution clauses moved some of your shares to earlier investors.</p>':''}${S.cap?`<button class="btn alt sm" data-act="captable">See the cap table</button>`:''}${M.v>=UNICORN?'<p><b>You are officially a unicorn.</b></p>':''}<p class="muted">Spend it on people, cities, capacity and defence. Bigger rivals are coming.</p><div class="row"><button class="btn" data-act="close">Back to campus</button><button class="btn alt" data-act="compete">Challenge friends</button></div>`;
  else if(M.k==='pitch'){const q=M.qs[M.step];h=`<span class="muted">${M.g.ipo?'IPO: DRHP and roadshow':M.inv?`${esc(M.g.n)} · meeting ${(()=>{const L=Object.values((S.fr&&S.fr.inv)||{}).filter((x: any)=>x&&x.pitched).length;return L>1?L+' with ':'with '})()}${esc(invN(M.inv))}`:M.g.n+' pitch'} · question ${M.step+1} of ${M.qs.length}</span><h2>${esc(q.q)}</h2><p class="muted">${M.g.ipo?'Market':'Investor'} confidence</p><div class="prog"><i style="width:${M.conf}%"></i></div>${M.notes.length?`<p class="muted">${M.notes.join(' · ')}</p>`:''}
   <div class="choices">${q.a.map((a: any,i: any)=>`<button class="btn alt" data-act="pa" data-v="${i}">${esc(a[0])}${a[2]&&a[2]!=='team'&&a[2]!=='hype'?'<small>A gamble</small>':''}</button>`).join('')}</div>`}
  else if(M.k==='pitchfail')h=`<h2>No term sheet</h2><p>Confidence ended at ${M.conf}. They liked you, but "it's a bit early for us". Grow, then try again in a minute.</p><button class="btn" data-act="close">Back to work</button>`;
@@ -3143,7 +3161,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='deck')h=deckHTML(M);
  else if(M.k==='raise')h=raiseHTML();
  else if(M.k==='captable')h=capHTML()+'<button class="btn alt" data-act="close">Close</button>';
- else if(M.k==='listed')h=`${ventureScene(true)}<h2>${esc(S.co)} is listed on ${esc(countryInfo(S).exchange)}</h2>${storyVoice('ipo')}
+ else if(M.k==='listed')h=`<h2>${esc(S.co)} is listed on ${esc(countryInfo(S).exchange)}</h2>${storyVoice('ipo')}
  <div class="result-facts"><div>Issue price<b>${esc(countryInfo(S).sym)}${(S.ipoPx||0).toFixed(2)}</b></div><div>Day one<b>${S.pop>0?'+':''}${S.pop||0}%</b></div><div>Market cap<b>${money(S.mcap||0)}</b></div></div>
  <p>Your ${S.own}% stake is worth <b>${money((S.mcap||0)*S.own/100)}</b> on paper. That money is still in shares.</p>
  <button class="btn" data-act="close">Lead the public company</button>
@@ -3157,6 +3175,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='roadmap')h=`<h2>Product roadmap</h2>${launchHTML(true)||'<p class="muted">Your roadmap opens once you move into your campus.</p>'}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`;else if(M.k==='missions')h=missionsHTML();else if(M.k==='group')h=groupHTML();else if(M.k==='empire')h=empireHTML(M.tab||'market');else if(M.k==='succ')h=succHTML(M);
  else if(M.k==='shop')h=shopHTML();
  else if(M.k==='reset')h=`<h2>Start over?</h2><p>This wipes your current company.</p><div class="row"><button class="btn red" data-act="reset">Yes, new game</button><button class="btn alt" data-act="close">Keep playing</button></div>`;
+ if(film)h=milestoneStage(M,h)
  if(M===LM||['need','evout','goal','unlock','pitchfail','dd','daily','listed','raided','attack','city','deck'].includes(M.k))h=`<button class="xclose" data-act="close" aria-label="Close">×</button>`+h;if(h.startsWith('<button class="xclose"'))h=h.replace(/<button class="btn alt" data-act="close"( style="margin-top:12px")?>Close<\/button>/g,'');
  setHTML(sh,h)
  md.setAttribute('aria-label',sh.querySelector('h2')?.textContent||roomLabels[M.k]||'Company decision')
@@ -3382,6 +3401,20 @@ const A: any={
  idea:(v: any)=>{sel=v;IDEA_SET=true;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach((b: any)=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));{const sg=document.querySelector('.in-sug[data-for="co"]');if(sg)sg.outerHTML=sugHTML('co',CO_SUG(sc))}const p=$('#pitch');if(p){p.innerHTML=LH(pitchHTML(sc));p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}inSync()},
  ctyPick:(v: any)=>{if(v===CTY)return;const nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())})},
  inStep:(v: any)=>{if(v==='next'&&INSTEP===2&&!inCheck(2))return;setInStep(v==='next'?INSTEP+1:v==='prev'?INSTEP-1:+v)},nmPick:(v: any)=>{const [id,...r]=String(v).split('|'),el: any=$('#'+id);if(el){el.value=r.join('|');el.classList.remove('in-miss')}inSync()},start:()=>startGame(false),demo:()=>startGame(true),
+ filmReplay:()=>{
+  const md=$('#modal')
+  if(!md?.classList.contains('rw-screen'))return
+  md.classList.add('rw-still')
+  void md.offsetWidth
+  md.classList.remove('rw-still')
+  md.querySelector('[data-act="filmSkip"]')?.focus({preventScroll:true})
+ },
+ filmSkip:()=>{
+  const md=$('#modal')
+  if(!md?.classList.contains('rw-screen'))return
+  md.classList.add('rw-still')
+  md.querySelector('.rw-report button')?.focus({preventScroll:true})
+ },
  bidPreview:(v:any)=>{
   const card=cardById(S.card)
   if(!card?.pilotStep||!card.c[+v])return
