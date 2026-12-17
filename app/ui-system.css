@@ -233,7 +233,6 @@
 
 /* the next-step hint: a calm card with a yellow edge, not a yellow slab */
 body.stage .coach,.coach{background:color-mix(in srgb,var(--bg) 92%,transparent)!important;color:var(--ink)!important;border:1px solid var(--line2)!important;border-left:4px solid var(--acc)!important;border-radius:10px!important;box-shadow:0 6px 18px rgba(0,0,0,.35)!important;font-weight:600;text-align:left;padding:10px 12px!important}
-.coach::after{content:'\203A';float:right;color:var(--acc);font-size:20px;line-height:1;margin-left:8px}
 
 /* places and team: one row of equal chips that scrolls sideways on a phone */
 #below .cities{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
