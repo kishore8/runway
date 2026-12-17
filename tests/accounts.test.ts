@@ -93,18 +93,37 @@ test('key customer names abroad never use the Indian word kirana', () => {
   for (const n of names) assert.doesNotMatch(n, /kirana/i, n);
 });
 
-test('a key customer who gives notice again is told apart from the first notice', () => {
-  const plain: Record<string, number> = {}; let repeats = 0; const seen = new Set<string>();
-  (E as any).setShockP(0); // this fixed game was picked for its repeat notice; outside shocks would change its course
-  try { play(343, 'diligent', 'logistics', 'Ibadan', 2026, 'ng', undefined, { origin: 'returnee', onStep: (s: any) => {
-    for (const m of s.inbox || []) {
-      if (!m.acct || seen.has(m.id ?? m.title + m.at)) continue; seen.add(m.id ?? m.title + m.at);
-      if (/ is leaving$/.test(m.title)) plain[m.acct] = (plain[m.acct] || 0) + 1;
-      if (/threatening to leave/.test(m.title)) repeats++;
-    }
-  } } as any); } finally { (E as any).setShockP(12); }
-  for (const [id, n] of Object.entries(plain)) assert.equal(n, 1, `${id} got "is leaving" ${n} times`);
-  assert.ok(repeats >= 1, 'this game has a customer who gives notice more than once');
+test('a retained key customer remembers earlier notices across saves and waits three months', () => {
+  let now = T0;
+  let s: any = E.newGame({ name: 'Ada', co: 'Parcel', city: 'Ibadan', country: 'ng',
+    sector: 'logistics', year: 2026, seed: 343, now, demo: true, origin: 'returnee' } as any).state;
+  s.accts = [{ id: 'a1', n: 'Kola Foods', sat: 0, care: 'support', share: 0.08, since: 0, asked: 0, warn: 1 }];
+  s.acctAddAt = s.mi;
+  s.inbox = [];
+  s.nextEvent = 1e8;
+  const titles = ['Kola Foods is leaving', 'Kola Foods is threatening to leave again',
+    'Kola Foods is threatening to leave for the third time'];
+  for (let month = 0; month <= 6; month++) {
+    // Keep support poor and cross one month boundary through the real campus engine.
+    s.accts.find((a: any) => a.id === 'a1').sat = 0;
+    s.pending = null;
+    s.clock = 119;
+    s.miU = s.mi;
+    s.ts = now;
+    s = E.advance(s, now += 2000).state;
+    const messages = s.inbox.filter((m: any) => m.acct === 'a1' && !m.res);
+    assert.equal(messages.length, month % 3 === 0 ? 1 : 0, 'notice cadence at month ' + month);
+    if (month % 3) continue;
+    const notice = messages[0];
+    assert.equal(notice.title, titles[month / 3]);
+    if (month === 6) break;
+    // Select the successful retention outcome so the same account can give notice again.
+    notice.c[0].odds = 1;
+    const result = E.act(s, { type: 'msg', id: notice.id, i: 0 }, now);
+    assert.ok(!result.error, String(result.error));
+    s = JSON.parse(JSON.stringify(result.state));
+    assert.ok(s.accts.some((a: any) => a.id === 'a1' && a.sat >= 25));
+  }
 });
 
 test('launch names read naturally inside a sentence', async () => {
