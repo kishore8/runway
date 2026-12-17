@@ -141,3 +141,27 @@ body:has(.noir-ranks){background:#080f1e}
  @keyframes panel-rise{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
 }
 @media(prefers-reduced-motion:reduce){#modal.on #sheet,#celeb{transition:none!important;animation:none!important}}
+
+/* Keep the decision and the cash consequences together. */
+#below .month-result .result-kicker{font-size:14px;color:#b7cbe3;line-height:1.4;margin-bottom:8px}
+#below .month-result h2{font:600 clamp(19px,1.5vw,23px)/1.35 var(--fb);text-wrap:pretty;margin:0 0 10px}
+.result-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:16px 0}
+.result-facts>div{font-size:13px;line-height:1.4;color:#c4d3ec;min-width:0}
+.result-facts b{display:block;font:650 clamp(16px,1.35vw,21px)/1.35 var(--fb);color:#fff4df;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.result-facts b.neg{color:#ffa996}
+#below .result-next>.btn{width:100%;min-height:46px;margin:4px 0 10px}
+#below .month-result .takeaway{border-inline-start:3px solid #eeb563;padding:4px 12px;color:#ffdb9c;font:500 15px/1.5 var(--fb)}
+:is(#below,#sheet) details.lesson{border-top:1px solid #93adce38;margin-top:8px}
+:is(#below,#sheet) details.lesson summary,.tour-link{background:none;color:#bedcff;min-height:44px;line-height:1.4;padding:11px 0;font-size:15px;font-weight:600;cursor:pointer}
+:is(#below,#sheet) details.lesson p{color:#ccdbef;font-size:15px;line-height:1.5;margin:6px 0 12px}
+:is(#below,#sheet) .lesson-ledger{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;margin:0 0 10px;padding:12px;border-radius:12px;background:#081326;font:500 14px/1.4 var(--fb);color:#c4d5ed}
+.lesson-ledger dd{margin:0;text-align:right;color:#fff5e3;font-weight:650;font-variant-numeric:tabular-nums;max-width:15ch}
+.lesson-ledger :is(dt,dd):last-of-type{border-top:1px solid #415675;padding-top:7px;color:#ffd08d}
+#below .filing-next,#sheet .filing-preview{display:block;width:100%;text-align:left;padding:12px 14px;background:#292739;color:#ffddae;border-radius:10px;border:1px solid #845f43;font:600 15px/1.4 var(--fb);margin:8px 0}
+.filing-next,.tour-link{cursor:pointer}
+.tour-link{border:0;font-family:var(--fb);text-decoration:underline;text-underline-offset:4px}
+#below :is(.tour-link,.filing-next,.lesson summary):focus-visible{outline:2px solid #ffbd69;outline-offset:2px}
+@media(max-width:380px){
+ .result-facts{grid-template-columns:1fr;gap:4px}
+ .result-facts>div{display:flex;align-items:center;justify-content:space-between}
+}
