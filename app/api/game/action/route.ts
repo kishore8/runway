@@ -27,6 +27,7 @@ const Action = z
     r: z.string().max(10).optional(),
     id: z.string().max(10).optional(),
     on: z.boolean().optional(),
+    pilot: z.boolean().optional(), // 'next' month: take the paid pilot contract (engine next action)
     // CFO levers: price multiplier, launch discount %, monthly marketing budget, channel mix %
     price: z.number().min(0.5).max(2).optional(),
     disc: z.number().int().min(0).max(50).optional(),
