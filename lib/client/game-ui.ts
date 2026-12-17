@@ -7,7 +7,7 @@
 import { founderMood, syncPortrait } from './character';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
 import { expressionArt } from './cast-motion';
-import { commonSpaces, planting } from './plazas';
+import { commonSpaces, planting, projects } from './plazas';
 import { cityArt } from './city-art';
 import { GLOSS, GLOSS_RE, termFor, termByKey } from './glossary';
 import * as THREE_ from 'three';
@@ -1121,19 +1121,34 @@ function syncLand(campus: any){const c: any=vcity(),key=c+'|'+vci()+'|'+S.phase+
   const g: any=new T.Group();g.add(box(.06,.9,.06,0x6b4a2f,-.35,.45,0));g.add(box(.06,.9,.06,0x6b4a2f,.35,.45,0));const sg=signBoard('FOR SALE','#ffffff','#e8504a',.95,.42);sg.position.set(0,.9,.04);g.add(sg);g.add(box(1,.46,.04,0x6b4a2f,0,.9,0));
   g.position.set(x/n,.2,z/n);g.rotation.y=Math.atan2(x,z);W.sc.add(g);W.signs.push(g)})}
 function syncCommons(campus:boolean){
- const slots=campus?S.b.filter((b:any)=>Math.floor(b.i/PLOT)===vci()).map((b:any)=>b.i):[]
- const key=[W.tkey,slots.join(','),!!W.weather].join('|')
+ const local=campus?S.b.filter((b:any)=>Math.floor(b.i/PLOT)===vci()):[]
+ const slots=local.map((b:any)=>b.i)
+ const active=projects(local,S.lev?.budget||0)
+ const key=[W.tkey,active.join(),slots.join(','),!!W.weather].join('|')
  if(W.commonsKey===key)return
  W.commonsKey=key
- if(W.commons)drop(W.sc,W.commons)
+ if(W.commons){
+  const old=new Set<any>()
+  W.commons.traverse((n:any)=>{if(n.material)old.add(n.material)})
+  W.signMats=W.signMats.filter((m:any)=>!old.has(m))
+  drop(W.sc,W.commons)
+ }
  W.commons=null
  if(!campus)return
  const free=W.tiles.filter((t:any)=>t.visible&&!t.userData.locked).map((t:any)=>{
   const k=t.userData.i,[x,z]=tilePos(k)
   return {x,z,k}
  })
- const plan=commonSpaces(free,new Set<number>(slots),vcity())
+ const plan=commonSpaces(free,new Set<number>(slots),vcity(),active)
  const g=planting(THREE,plan)
+ for(const {lot:{x,z},type} of plan.sites){
+  if(type==='market'){
+   const board=signBoard(S.co,'#192942','#ffda86',1.54,.3)
+   board.position.set(x,1.3,z+.36);g.add(board)
+  }
+  const person=mkWalker(type==='dispatch'?0xeb9956:plan.style.awning)
+  person.position.set(x+(type==='dispatch'?.72:.29),.31,z+(type==='market'?-.51:.74));g.add(person)
+ }
  if(plan.stall){
   const {x,z}=plan.stall,paint=plan.style.awning
   const hut=new THREE.Group()
@@ -1231,12 +1246,12 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  if(rk!==W.wkey){
   const same=W.previousCity===vcity()&&W.prevSpan===W.walkSpan&&W.hadRain===!!W.weather
   const pool=W.walkers.slice()
-  W.walkers=ro.map(role=>{
+  W.walkers=ro.map((role,idxInGroup)=>{
    const idx=same?pool.findIndex((w:any)=>w.userData.role===role):-1
    if(idx>=0)return pool.splice(idx,1)[0]
    const w=mkWalker(role==='visitor'?0xba795c:(ROLECOL as any)[role])
    if(W.weather&&role==='visitor'){
-    const canopy=cyl(.045,.36,.15,ro.indexOf(role)%2?0xf5ad61:0x698beb,0,.93,0,10)
+    const canopy=cyl(.045,.36,.15,idxInGroup%2?0xf5ad61:0x698beb,0,.93,0,10)
     w.add(canopy,cyl(.013,.013,.45,0x343943,.055,.7,.08,6))
    }
    w.userData.role=role
@@ -1498,23 +1513,31 @@ function ventureScene(listing:boolean){
  <path d="M273 133H367" stroke="#ffdc90" stroke-width="6" stroke-linecap="round"/></g></svg>`:''}
  <figcaption>${esc(S.city)} · ${esc(today())} · ${listing?'Opening bell':'First campus'}</figcaption></figure>`
 }
+function launchLights(level:number){
+ if(!level)return ''
+ const bursts=level===2?[[76,30],[55,58],[92,69],[33,20]]:[[80,45]]
+ return `<svg class="rw-bursts" aria-hidden="true" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice">${bursts.map(([x,y],i)=>
+  `<g transform="translate(${x*4} ${y*1.5})" stroke="${i%2?'#81e4ff':'#ffcf87'}"><g class="rw-star" style="animation-delay:${.15+i*.28}s">${Array.from({length:18},(_,k)=>`<path transform="rotate(${k*20})" d="M0 11V${k%2?24:37}" stroke-width="${k%2?1:2}" stroke-linecap="round"/>`).join('')}</g></g>`).join('')}</svg>`
+}
 function turningPoint(kind:string,amount=0){
  const captions:Record<string,string>={round:'Funds received',acq:'Sale agreed',broke:'Last day of operations',burnout:'Closing time',leader:'A year in the lead',retire:'Passing the keys',ousted:'The board decides',ipo:S.listed?'Final quarter':'Listed'}
  if(!captions[kind])return ''
  const dark=['broke','burnout','ousted'].includes(kind)||(kind==='acq'&&S.payout===0)
- const image=cityArt(S.city,dark?2:1,S.b?.find((b:any)=>b.t==='hq')?.lvl||0,dark,[]).replaceAll('rw-','turn-')
+ const scale=kind==='round'?(amount>=1e9?2:amount>=1e7?1:0):0
+ if(kind==='round')captions.round=['Funds received','Round closed','The city lights up'][scale]
+ const image=cityArt(S.city,scale===2||dark?2:1,S.b?.find((b:any)=>b.t==='hq')?.lvl||0,dark,[]).replaceAll('rw-','turn-')
  const metric=kind==='round'?money(amount):kind==='acq'?money(S.payout??(S.sold||0)*S.own/100):
   kind==='broke'?money(Math.abs(S.cash)):'Month '+fmt((S.mi||0)+1)
- return `<figure class="turning-point ${dark?'night':'dawn'}">${image}
+ return `<figure class="turning-point ${dark?'night':'dawn'} funding-${scale}">${image}${launchLights(scale)}
  <figcaption><span>${esc(S.city)} · ${esc(today())}</span><b>${esc(captions[kind])}</b>
  <strong>${esc(metric)}${kind==='acq'?' to you':kind==='broke'?(S.cash<0?' cash shortfall':' cash remaining'):''}</strong></figcaption></figure>`
 }
 function contractMemory(){
  const f=S.flags
  if(!f?.pilot)return ''
- const start=f.pilot==='paid'?'You paid for onboarding to win a larger first order.':'You took a smaller order and ran support yourself.'
+ const start=f.pilot==='split'?'You and the buyer split the onboarding bill.':f.pilot==='paid'?'You paid for onboarding to win a larger first order.':'You took a smaller order and ran support yourself.'
  const follow=f.contractTeam==='nights'?'Later, your team covered the night shift.':f.contractTeam==='cover'?'Later, you paid for extra cover.':f.contractTeam==='limits'?'You kept normal hours for your regular customers.':''
- const lesson=f.contractEnd==='volume'?'You took more orders at the cost of team morale. Try protecting the team next time.':f.contractEnd==='team'?'You gave up some volume to protect the team. Try prioritising orders next time.':f.pilot==='paid'?'On your next run, try the smaller pilot and compare your cash balance.':'Try paying for onboarding next time and compare how fast you grow.'
+ const lesson=f.contractEnd==='volume'?'You took more orders at the cost of team morale. Try protecting the team next time.':f.contractEnd==='team'?'You gave up some volume to protect the team. Try prioritising orders next time.':f.pilot==='split'?'Compare the cash you saved with the smaller first order.':f.pilot==='paid'?'On your next run, try the smaller pilot and compare your cash balance.':'Try paying for onboarding next time and compare how fast you grow.'
  return `<section class="story"><b>The first contract · ${esc(S.city)}</b><p>${start} ${follow}</p><p>${lesson}</p></section>`
 }
 function storyLead(){
@@ -1580,7 +1603,7 @@ function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;con
  {const lv=(S.inbox||[]).find((m: any)=>m.rt&&m.c&&!m.res&&m.ans==null);if(lv)return[`⏰ Decide by ${backAt({inMs:Math.max(0,lv.rt-now())})}: ${lv.title}`,'inbox']}
  if(SLOT==='team'&&S.vote)return[TEAMINFO&&TEAMINFO.voted?`Waiting for your co-founders to vote: ${S.vote.label}`:`Vote: ${S.vote.byName} proposes to ${S.vote.label.charAt(0).toLowerCase()+S.vote.label.slice(1)}`,'vote'];
  {const m=E.monthsInfo(now());if((ph==='hq'||(ph==='garage'&&S.out))&&m.on&&!m.ok){const W=wwInfo(),n=W?W.left:0;return n?[`Next month at ${backAt(m)}. ${W.prep&&W.prep.opts.length&&!W.prep.mine?'Get ready for what is coming':`${n} thing${n>1?'s':''} waiting: team chat and your call`}`,'dayOpen']:[`Next month at ${backAt(m)}. Meanwhile: today's founder case and inbox`,'wait']}}
- if(ph==='garage'){if(S.card==='ai_wait'||S.mv)return null;if(S.out)return null;if(due.length){const d0=due.find((r: any)=>!(r.req||[]).some((x: any)=>!done(x)));if(d0)return['File it: '+d0.name+' is due','reg:'+d0.id];const need=firstMissing(due[0].id),nr=RG(need);if(nr&&!pend(need)&&need!==due[0].id)return['File it: '+nr.name+' comes first','reg:'+need]}return null}
+ if(ph==='garage'){if(S.card==='ai_wait'||S.mv||S.card==='cofounder'||(S.card==='arc'&&S.arcCard?.pilotStep))return null;if(S.out)return null;if(due.length){const d0=due.find((r: any)=>!(r.req||[]).some((x: any)=>!done(x)));if(d0)return['File it: '+d0.name+' is due','reg:'+d0.id];const need=firstMissing(due[0].id),nr=RG(need);if(nr&&!pend(need)&&need!==due[0].id)return['File it: '+nr.name+' comes first','reg:'+need]}return null}
  const ready=S.b.filter((b: any)=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2).length;
  {const wait=(S.inbox||[]).filter((m: any)=>!m.res&&m.c&&m.c.length&&m.ans==null).sort(byExp)[0];if(wait)return['Next: answer “'+String(wait.title).slice(0,60)+'” in your inbox','inbox']}
  if(due.length)return['Next: '+due[0].name+' is due (tap to file it)','reg:'+due[0].id];
@@ -1807,8 +1830,9 @@ function monthResult(o:any,action:string){
   </div>
   ${o.rep.pen?.length?`<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p:any)=>`<p>${esc(p)}</p>`).join('')}</div>`:''}
   ${S.cash<0?'<p class="red">You are out of cash.</p>':S.morale<=0?'<p class="red">You have run out of energy.</p>':''}
+  ${S.mi===1?`<div class="result-next">${action}</div>`:''}
   ${task?`<button class="filing-next" data-act="reg" data-v="${esc(first)}">${pend(first)?'Awaiting approval':first===due.id?'Due now':'Required first'} · ${esc(task.name)}</button>`:''}
-  <div class="result-next">${action}</div>
+  ${S.mi!==1?`<div class="result-next">${action}</div>`:''}
   ${o.learn?`<p class="takeaway">${esc(o.learn)}</p>`:''}
   ${cashLesson(r)}
   <details class="lesson" data-lesson="growth-${S.mi}"><summary>Growth and decision effects</summary>
@@ -1825,13 +1849,34 @@ function betweenMonths(){
  <button class="btn alt sm" data-act="playbook">Review filings</button>
  <button class="btn alt sm" data-act="guideGo" data-v="fin:plan">Test a marketing budget</button></div>`
 }
+// Inspect terms without spending cash. Only the existing choose action signs.
+let draftDeal:{key:string,index:number}|null=null
+function dealKey(){return [S.co,S.mi,S.arcCard?.title,S.flags?.pilot].join('|')}
+function offerCard(card:any){
+ const selected=draftDeal?.key===dealKey()?draftDeal.index:-1
+ const bid=card.c[selected]
+ const labels:Record<string,string>={paid:'Cover it',small:'Go small',split:'Split costs'}
+ const pitch:Record<string,string>={paid:'“You cover onboarding and we’ll bring the whole group.”',small:'“We can start with a test group if you handle support.”',split:'“Half each? We can bring a smaller group and review the costs together.”'}
+ const quote=bid?pitch[bid.flag?.pilot]||(bid.flag?.pilotClosed==='expand'?'“We can move ahead with the larger rollout.”':'“We’ll revise the size of the order.”'):null
+ const terms=(c:any)=>{
+  const f=c.fx||{}
+  return [f.cash?money(f.cash):'No upfront cost',f.users?'+'+fmt(f.users)+' '+U():f.usersPct?(f.usersPct>0?'+':'')+f.usersPct+'% '+U():'',f.morale?(f.morale>0?'+':'')+f.morale+' morale':'',f.hype?'+'+f.hype+' hype':''].filter(Boolean).join(' · ')
+ }
+ return `<section class="rw-deal">
+  <header>${faceSVG('kabir',46)}<div><small>Buyer · ${esc(S.city)} · ${card.pilotStep} of 2</small><h2>${esc(card.title)}</h2></div></header>
+  <p aria-live="polite">${esc(quote||card.text)}</p>
+  <div class="rw-bids">${card.c.map((c:any,i:number)=>`<button type="button" data-act="bidPreview" data-v="${i}" aria-pressed="${selected===i}"><b>${esc(labels[c.flag?.pilot]||c.l)}</b><small>${esc(terms(c))}</small></button>`).join('')}</div>
+  ${bid?`<div class="rw-sign"><span>Cash after this offer, before monthly costs <b>${money(S.cash+(bid.fx?.cash||0))}</b></span><button class="btn" data-act="choose" data-v="${selected}">Confirm · ${esc(bid.l)}</button></div>`:'<small>Pick an offer to hear the buyer’s response. You can change it before signing.</small>'}
+ </section>`
+}
 function cardPanel(){const o=S.out;
  if(S.card==='ai_wait')return `<div class="panel"><span class="tag pend">The game master is writing</span><h2 style="margin-top:6px">Something is brewing…</h2><p class="muted">This month's event is being written from your company's situation, your city and your past decisions.</p><div class="dots"><i></i><i></i><i></i></div></div>`;
  if(S.mv)return `<div class="panel"><span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(S.mv)}"</p><div class="dots"><i></i><i></i><i></i></div></div>`;
- if(o)return monthResult(o,(()=>{const md=E.monthsInfo(now());if(md.on&&!md.ok&&S.cash>=0&&S.morale>0)return dayDoneHTML(md);const gl=(S.gateAt||0)-now();if(gl>0&&S.cash>=0&&S.morale>0)return `<div class="gate"><div><span class="muted">Next month opens in</span><b class="gate-t" data-at="${S.gateAt}">${fmtLeft(gl)}</b></div>${adsOn()&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad to skip</button>`:''}</div>${betweenMonths()}`;if(S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)return `<p>A buyer is taking introductions. Follow up to negotiate your first contract over the next few months.</p><div class="row"><button class="btn" data-act="next" data-v="pilot">Pursue a contract</button><button class="btn alt" data-act="next">Skip the lead</button></div>`;return `<button class="btn" data-act="next">${S.cash<0||S.morale<=0?'See what happened':mrr()>=GOALS[0].at&&!unlockNeeds().length?'Unlock your campus':'Next month'}</button>`})())
+ if(o)return monthResult(o,(()=>{const md=E.monthsInfo(now());if(md.on&&!md.ok&&S.cash>=0&&S.morale>0)return dayDoneHTML(md);const gl=(S.gateAt||0)-now();if(gl>0&&S.cash>=0&&S.morale>0)return `<div class="gate"><div><span class="muted">Next month opens in</span><b class="gate-t" data-at="${S.gateAt}">${fmtLeft(gl)}</b></div>${adsOn()&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad to skip</button>`:''}</div>${betweenMonths()}`;if(S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)return `<p>A buyer in ${esc(S.city)} wants a quote. Who pays for onboarding?</p><div class="row"><button class="btn" data-act="next" data-v="pilot">Pursue a contract</button><button class="btn alt" data-act="next">Skip the lead</button></div>`;return `<button class="btn" data-act="next">${S.cash<0||S.morale<=0?'See what happened':mrr()>=GOALS[0].at&&!unlockNeeds().length?'Unlock your campus':'Next month'}</button>`})())
  const card=cardById(S.card);if(!card)return '';
- return `<div class="panel decision-card">${storyLead()}${card.live?' <span class="tag live">Live this week</span>':card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}${card.live&&card.headline?`<p class="muted">In the news: ${esc(card.headline)}</p>`:''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${S.cardWhy&&!card.ai&&!card.live&&S.card!=='arc'?`<p class="why">${esc(S.cardWhy)}</p>`:''}
+ return `<div class="panel decision-card">${card.pilotStep?offerCard(card):`${storyLead()}${card.live?' <span class="tag live">Live this week</span>':card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}${card.live&&card.headline?`<p class="muted">In the news: ${esc(card.headline)}</p>`:''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${S.cardWhy&&!card.ai&&!card.live&&S.card!=='arc'?`<p class="why">${esc(S.cardWhy)}</p>`:''}
   <div class="choices">${shuf(card.c,(card.title||'')+'|'+(S&&S.mi||0)).map(([c,i]: any)=>{const lock=c.need&&!done(c.need),first=card.c.findIndex((x: any)=>!(x.need&&!done(x.need)));return lock?`<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`:`<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card==='cofounder'?`<small>${c.fx?.own<0?'Share '+Math.abs(c.fx.own)+'% equity · gain a teammate':'Keep your equity · work alone'}</small>`:''}</span>${lock?'':c.odds?oddsTag(c):''}${(()=>{/* the surest cost of this choice against the bank balance */const fs=c.odds&&c.win&&c.lose?[c.win.fx,c.lose.fx]:[c.fx],cost=Math.min(...fs.map((f: any)=>f&&f.cash<0?-f.cash:0)),short=cost-Math.max(0,S.cash);return cost>0&&short>0?`<small class="ev-short">More than you have in the bank: this would leave you ${money(short)} short.</small>`:''})()}</button>`}).join('')}</div>
+` }  ${S.card==='cofounder'?`<div class="rw-equity"><span>With a co-founder <b>60% yours</b></span><span>Solo <b>100% yours</b></span></div>`:''}
   ${S.card==='cofounder'?payPreview():''}
   ${S.mi===0?'<button class="tour-link" data-act="tourGo">Show me around</button>':''}
   ${notesHTML()}
@@ -2669,7 +2714,11 @@ function relationship(p:any){
  const status=p.pr?`Promised ${p.pr.what} · due ${dstr(p.pr.due)}`:p.career?.stage==='lead'?(p.career.mentored?'Trained a new hire · earned 2 XP':'Will mentor your next hire'):
   p.career?.stage==='asked'?'Waiting for your answer in the inbox':p.career?.stage==='waiting'?`You ${p.career.kept?'kept':'broke'} a promise in ${dstr(p.career.at)}`:''
  const recent=(p.memory||[]).slice().reverse()
+ const ambition=({ambitious:'Wants to lead a launch',loyal:'Wants to mentor new hires',perfectionist:'Wants to own quality reviews',restless:'Wants to try a new role',steady:'Wants a predictable schedule'} as any)[p.tr]
+ const bond=p.peer?(p.peer.kind==='allies'?'Works closely with ':'Competing for the lead with ')+p.peer.name:''
  return `<div class="trust-track" aria-hidden="true"><i style="width:${p.trust}%"></i></div>
+ ${ambition?`<small>${esc(ambition)}</small>`:''}
+ ${bond?`<p class="rw-bond ${p.peer.kind==='allies'?'':'rival'}">${esc(bond)}${p.peer.kind==='rivals'?'. Keep both at 65+ trust for reconciliation after three months.':''}</p>`:''}
  ${status?`<p class="crew-promise">${esc(status)}</p>`:''}
  ${recent.length?`<details data-lesson="mem-${esc(p.id)}"><summary>What ${esc(p.n)} remembers</summary>
  ${recent.map((e:any)=>`<p>${esc(dstr(e.mi))} · You ${esc(e.m)}</p>`).join('')}</details>`:''}`
@@ -2740,6 +2789,12 @@ function companyStory(){
    <div class="rw-stats"><span>Cash <b>${money(p.cash)}</b></span><span>Stake <b>${Math.round(p.own*10)/10}%${own}</b></span><span>${esc(U())} <b>${fmt(p.users)}</b></span></div></div></li>`
  })
  return `<section class="rw-journey"><h2><!--nolt-->${esc(S.co)}<!--/nolt--> · The story so far</h2>${target}<ol>${rows.reverse().join('')}</ol></section>`
+}
+function neighbourhoodHTML(){
+ if(S.phase!=='hq')return ''
+ const p=projects(S.b.filter((b:any)=>Math.floor(b.i/PLOT)===vci()),S.lev?.budget||0)
+ const rows=[['market','Street market','Fund marketing or build a Marketing Tower'],['dispatch','Delivery bay','Upgrade your operations building or build a warehouse'],['club','Recreation space','Build a café, gym or academy']]
+ return `<details class="lesson"><summary>${esc(vcity())} · Neighbourhood</summary><p>Temporary spaces use open plots. Building on one always takes priority.</p>${rows.map(([id,label,how])=>`<p><b>${label}</b> · ${p.some(k=>k===id)?'Active where space allows':how}</p>`).join('')}</details>`
 }
 function storyLink(){
  const pages=S.storyPages
@@ -2818,7 +2873,7 @@ function deptsHTML(){const di=E.deptInfo();if(!di)return '<h2>Your company</h2><
   if(f[1]==='roadmap')return '';
   return `<button class="btn sm alt" data-act="deptFix" data-v="open:${f[1]}">Open ${({fin:'Finances',ops:'Operations',playbook:'Playbook',team:'Team',roadmap:'Product roadmap'})[f[1] as 'fin']||''}</button>`};
  const br=E.brainInfo();const brain=br&&(br.pressures.length||br.strengths.length)?`<section class="brainr"><b>What an investor would see</b>${br.pressures.length?`<ul>${br.pressures.map(p=>`<li><span class="bad">Under strain:</span> ${esc(p.why)}${p.next?`. Expect ${esc(p.next)} if nothing changes.`:'.'}</li>`).join('')}</ul>`:''}${br.strengths.length?`<ul>${br.strengths.map(x=>`<li><span class="good">Going well:</span> ${esc(x.why)}.</li>`).join('')}</ul>`:''}</section>`:'';
- return `<h2>Your company</h2>${storyLink()}${adviceHTML(false)}${brain}${habitsHTML()}${accountsHTML()}${S.storyPages?.length?'':'<button class="btn alt" data-act="wrstory">Your story so far</button>'}${skillsHTML()}${peopleHTML()}${trailHTML(true)}${reviewHTML(false)}${reportHTML(false)}<p class="muted">${di.hq?'Every department, who runs it, and what it needs from you.':S.flags&&S.flags.priya==='cofounder'?'Right now you and your co-founder are every department. As the company grows, you will hire people to run each one.':'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
+ return `<h2>Your company</h2>${storyLink()}${neighbourhoodHTML()}${adviceHTML(false)}${brain}${habitsHTML()}${accountsHTML()}${S.storyPages?.length?'':'<button class="btn alt" data-act="wrstory">Your story so far</button>'}${skillsHTML()}${peopleHTML()}${trailHTML(true)}${reviewHTML(false)}${reportHTML(false)}<p class="muted">${di.hq?'Every department, who runs it, and what it needs from you.':S.flags&&S.flags.priya==='cofounder'?'Right now you and your co-founder are every department. As the company grows, you will hire people to run each one.':'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
  <div class="depts">${di.list.map((d: any)=>`<section class="dept ${col(d.h)}"><header><b>${esc(d.n)}</b><span class="dh">${lab(d.h)}</span></header>
   <p class="muted dw">${esc(d.what)}</p>
   <div class="dm"><span>${esc(d.metric)}</span><b>${esc(String(d.value))}</b></div><div class="meter"><i style="width:${d.h}%"></i></div>
@@ -3018,8 +3073,8 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='term'){const v=M.val;h=M.g.ipo?`<h2>The IPO price band is set.</h2><p>Confidence ${M.conf}. ${esc(S.co)} is valued at <b>${money(v)}</b> at the issue price.</p>${(()=>{const b=E.ipoBook&&E.ipoBook(M.conf);return b?`<p class="${b.cov>=1?'':'bad'}">Bankers expect the book to be <b>${b.cov.toFixed(2)} times covered</b>${b.why.length?`, because ${esc(b.why.slice(0,2).join(' and '))}`:''}. ${b.cov>=1.4?'That is a strong book. Demand on the day can still fall short of the estimate, but there is room to spare.':b.cov>=1?'It needs to be at least once covered on the day, and real demand can land below the estimate. A thin margin like this can still fail.':'It needs to be at least once covered: listing now will fail and cost fees. Wait, grow, and pitch better.'}</p>${b.cov<1.4?`<button class="btn ${b.cov<1?'':'alt'}" data-act="walk">Wait: try again in three months</button>`:''}`:''})()}<div class="choices">${[10,20].map(p=>`<button class="btn ${p===20?'alt':''}" data-act="term" data-v="${p}">Offer ${p}% to the public<small>Raises ${money(v*p/100)}</small></button>`).join('')}</div>`
   :`<h2>Term sheet: ${money(v)} valuation</h2><p>Confidence ${M.conf}. How much of the company will you sell?</p><div class="choices">${[12,20,30].map(p=>`<button class="btn ${p===12?'':'alt'}" data-act="term" data-v="${p}">Sell ${p}%<small>Raise ${money(v*p/(100-p))} · you keep ${Math.round(S.own*(1-p/100)*10)/10}%</small></button>`).join('')}</div><button class="btn alt" style="margin-top:10px" data-act="walk">Walk away</button>`}
  else if(M.k==='chain'){h=chainHTML()}
- else if(M.k==='team'){const room=deskRoom(),full=!room.hq&&!room.city;h=`<h2>Hire your team</h2>${full?`<div class="hire-full"><b>All ${seats()} desks are full.</b> Upgrade HQ or a city office, or open a work building, to hire anyone else.<button class="btn sm" data-act="bldList">See buildings</button></div>`:''}${seatsHTML()}<p class="hire-sum">${heads()} of ${seats()} desks filled${S.pend.length?`, ${S.pend.length} serving notice`:''} · payroll ${money(payroll())}/month</p><div class="fn">${(()=>{const bi=bizInfo();return fnFold('How hiring works',`${esc(bi.label)}: most founders hire ${esc(rn(bi.first[0]))} first`,`<p><b>${esc(bi.label)}:</b> most founders hire ${bi.first.map((r: any)=>esc(rn(r))).join(', ')} first.</p>${E.staffN()>0?`<p>Beyond these key hires, a company your size also employs about <b>${fmt(E.staffN())} more people</b> in operations, sales and support. Their pay, ${money(E.staffCost())} a month, is included in payroll automatically.</p>`:''}<p>The hiring fee covers the recruiter and a laptop. New hires join after a ${E.noticeSecs()>=60?Math.round(E.noticeSecs()/60)+'-minute':E.noticeSecs()+'-second'} notice period (about 90 days in real life).</p><p>HQ seats your central team; work buildings (a Dev Lab, Sales Office, Marketing Tower, Support Hub or Legal Cell) add a desk there for their own role. Each city office seats that city's own team.</p>`)})()}</div><div class="blist">${(()=>{const K=E.keyFor().r,N=E.needs().filter(x=>x.k==='r').map(x=>x.t);return Object.keys(ROLES).filter(r=>E.rOK(r)).sort((a,b)=>((N.includes(b)?2:0)+(K.includes(b)?1:0))-((N.includes(a)?2:0)+(K.includes(a)?1:0)))})().map(r=>{const R2=ROLES[r],c=hireCost(r),isKey=E.keyFor().r.includes(r),np=S.pend.filter((p: any)=>p.r===r).length,nd=R2.max&&st(r)+np>=R2.max?null:E.needs().find(x=>x.k==='r'&&x.t===r),noDesk=!room.hq&&!(CITYR.includes(r)&&room.city),dis=S.cash<c||noDesk||(R2.max&&st(r)+np>=R2.max);
-  const why=noDesk?'No free desk':R2.max&&st(r)+np>=R2.max?'At the limit':S.cash<c?`Need ${money(c-S.cash)} more`:'';
+ else if(M.k==='team'){const room=deskRoom(),full=!room.hq&&!room.city;h=`<h2>Hire your team</h2>${!room.hq&&!full?'<div class="hire-full">HQ is full. Branch desks are available for local roles only.<button class="btn sm" data-act="bldList">Add HQ capacity</button></div>':''}${full?`<div class="hire-full"><b>All ${seats()} desks are full.</b> Upgrade HQ or a city office, or open a work building, to hire anyone else.<button class="btn sm" data-act="bldList">See buildings</button></div>`:''}${seatsHTML()}<p class="hire-sum">${heads()} of ${seats()} desks filled${S.pend.length?`, ${S.pend.length} serving notice`:''} · payroll ${money(payroll())}/month</p><div class="fn">${(()=>{const bi=bizInfo();return fnFold('How hiring works',`${esc(bi.label)}: most founders hire ${esc(rn(bi.first[0]))} first`,`<p><b>${esc(bi.label)}:</b> most founders hire ${bi.first.map((r: any)=>esc(rn(r))).join(', ')} first.</p>${E.staffN()>0?`<p>Beyond these key hires, a company your size also employs about <b>${fmt(E.staffN())} more people</b> in operations, sales and support. Their pay, ${money(E.staffCost())} a month, is included in payroll automatically.</p>`:''}<p>The hiring fee covers the recruiter and a laptop. New hires join after a ${E.noticeSecs()>=60?Math.round(E.noticeSecs()/60)+'-minute':E.noticeSecs()+'-second'} notice period (about 90 days in real life).</p><p>HQ seats your central team; work buildings (a Dev Lab, Sales Office, Marketing Tower, Support Hub or Legal Cell) add a desk there for their own role. Each city office seats that city's own team.</p>`)})()}</div><div class="blist">${(()=>{const K=E.keyFor().r,N=E.needs().filter(x=>x.k==='r').map(x=>x.t);return Object.keys(ROLES).filter(r=>E.rOK(r)).sort((a,b)=>((N.includes(b)?2:0)+(K.includes(b)?1:0))-((N.includes(a)?2:0)+(K.includes(a)?1:0)))})().map(r=>{const R2=ROLES[r],c=hireCost(r),isKey=E.keyFor().r.includes(r),np=S.pend.filter((p: any)=>p.r===r).length,nd=R2.max&&st(r)+np>=R2.max?null:E.needs().find(x=>x.k==='r'&&x.t===r),noDesk=!room.hq&&!(CITYR.includes(r)&&room.city),dis=S.cash<c||noDesk||(R2.max&&st(r)+np>=R2.max);
+  const why=noDesk?(!CITYR.includes(r)?'Needs an HQ desk':'No free desk'):R2.max&&st(r)+np>=R2.max?'At the limit':S.cash<c?`Need ${money(c-S.cash)} more`:'';
   return `<div class="bitem hrow"><div class="hrow-i"><div class="hrow-t"><b class="lil">${rn(r)}</b>${nd?'<span class="tag need">Needed now</span>':''}${isKey?'<span class="tag key">Key hire</span>':''}</div><div class="hrow-m">${st(r)?`You have ${st(r)}`:'None yet'}${np?` (+${np} joining)`:''} · ${money(E.hiringPreview(r)?.salary??E.roleSal(r))} a month each</div>${nd?`<div class="need-why">${esc(nd.why)}</div>`:''}<div class="muted">${rdesc(r)}</div>${payPreview(r)}</div><div class="hrow-a">${st(r)?`<button class="btn alt" data-act="fire" data-v="${r}" aria-label="Let one ${rn(r)} go">Let one go</button>`:''}<button class="btn" data-act="hire1" data-v="${r}" ${dis?'disabled':''}><span>Hire · ${money(c)}</span>${why?`<small>${why}</small>`:''}</button></div></div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Done</button>`}
  else if(M.k==='event'&&(EVSEEN=EVSEEN&&EVSEEN.k===(M.e&&M.e.title)?EVSEEN:{k:M.e&&M.e.title,at:Date.now()},true))h=MV?`<span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(MV)}"</p><div class="dots"><i></i><i></i><i></i></div>`:`<span class="muted">${esc(today())}</span>${M.e.live?' <span class="tag live">Live this week</span>':M.e.ai?' <span class="tag pend">Written for your company</span>':M.e.y?' <span class="tag">Real event</span>':''}${M.e.live&&M.e.headline?`<p class="muted">In the news: ${esc(M.e.headline)}</p>`:''}<h2>${esc(M.e.title)}</h2>${M.e.why?`<p class="why">${esc(M.e.why)}</p>`:''}${M.dl?cdHTML(M):''}${arcHTML(M.e)}<p style="font-size:17px">${esc(M.e.text)}</p><div class="choices">${shuf(M.e.c,M.e.title+'|'+(S&&S.mi||0)).map(([c,i]: any)=>`<button class="btn alt" data-act="ev" data-v="${i}">${esc(c.l)}${c.odds?oddsTag(c):''}${c.fx&&c.fx.cash<0&&-c.fx.cash>Math.max(0,S.cash)?`<small class="ev-short">More than you have in the bank: this would put you ${money(-c.fx.cash-Math.max(0,S.cash))} into overdraft.</small>`:''}</button>`).join('')}</div>${(aiAvailable&&S.aiOn)&&!M.e.c.some((c: any)=>c.sell)?wildcardBox('emv','emove','What will you do?'):''}`;
  else if(M.k==='need')h=`<h2>${esc(M.t)}</h2><p style="font-size:17px">${esc(M.d)}</p><div class="choices">${(M.acts||[]).map((a: any,i: any)=>`<button class="btn alt" data-act="needGo" data-v="${i}">${esc(a.l)}</button>`).join('')}<button class="btn alt" data-act="close">Not now</button></div>`;
@@ -3318,7 +3373,14 @@ const A: any={
  idea:(v: any)=>{sel=v;IDEA_SET=true;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach((b: any)=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));{const sg=document.querySelector('.in-sug[data-for="co"]');if(sg)sg.outerHTML=sugHTML('co',CO_SUG(sc))}const p=$('#pitch');if(p){p.innerHTML=LH(pitchHTML(sc));p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}inSync()},
  ctyPick:(v: any)=>{if(v===CTY)return;const nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())})},
  inStep:(v: any)=>{if(v==='next'&&INSTEP===2&&!inCheck(2))return;setInStep(v==='next'?INSTEP+1:v==='prev'?INSTEP-1:+v)},nmPick:(v: any)=>{const [id,...r]=String(v).split('|'),el: any=$('#'+id);if(el){el.value=r.join('|');el.classList.remove('in-miss')}inSync()},start:()=>startGame(false),demo:()=>startGame(true),
- choose:(v: any)=>{try{const cd=cardById(S.card),ch=cd&&cd.c&&cd.c[+v];if(ch)addProp(ch.l)}catch(e){}return send({type:'choose',i:+v})},next:(v:any)=>{months++;if(months%4===0)interstitial('next-month');send({type:'next',pilot:v==='pilot'})},
+ bidPreview:(v:any)=>{
+  const card=cardById(S.card)
+  if(!card?.pilotStep||!card.c[+v])return
+  draftDeal={key:dealKey(),index:+v}
+  render()
+  document.querySelector<HTMLButtonElement>('.rw-bids [aria-pressed="true"]')?.focus({preventScroll:true})
+ },
+ choose:(v: any)=>{draftDeal=null;try{const cd=cardById(S.card),ch=cd&&cd.c&&cd.c[+v];if(ch)addProp(ch.l)}catch(e){}return send({type:'choose',i:+v})},next:(v:any)=>{months++;if(months%4===0)interstitial('next-month');send({type:'next',pilot:v==='pilot'})},
  tile:(v: any)=>{const i=+v,b=S.b.find((x: any)=>x.i===i);LM=b?{k:'bld',i}:{k:'build',i};renderModal()},
  build:(v: any)=>{const i=LM&&LM.i;LM=null;send({type:'build',t:v,i})},upgrade:(v: any)=>send({type:'upgrade',i:+v}),collect:(v: any)=>{snd('coin');send({type:'collect',i:+v})},
  collectAll:()=>{snd('coin');send({type:'collectAll'})},

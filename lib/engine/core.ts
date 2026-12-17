@@ -1209,7 +1209,7 @@ function pilotDecision(){
   laidoff:'A former teammate'} as Record<string,string>)[S.origin]||'A customer'
  const arc={name:'The first contract',step:1,of:2}
  if(!f.pilot){
-  if(S.mi<2||S.mi>6)return null
+  if(S.mi<1||S.mi>6)return null
   const spend=Math.max(1000,Math.round(opsG()*.4/1000)*1000)
   const count=Math.max(6,Math.round(S.users*.18))
   return {id:'arc',pilotStep:1,arc,title:'Would you pay to win this deal?',
@@ -1218,10 +1218,20 @@ function pilotDecision(){
     {l:`Cover onboarding for ${money(spend)}`,fx:{cash:-spend,users:count,hype:3},flag:{pilot:'paid'},
      t:'They sign. The buyer circles “free onboarding” in the contract and asks if it also applies to the next group.'},
     {l:'Run a smaller pilot yourself',fx:{users:Math.ceil(count/3),morale:joined?-2:-6},flag:{pilot:'small'},
-     t:joined?`${partner} takes support. You ship on time, but the buyer asks for a bigger rollout.`:'You answer every support call. The pilot works, but your own release slips.'}],
+     t:joined?`${partner} takes support. You ship on time, but the buyer asks for a bigger rollout.`:'You answer every support call. The pilot works, but your own release slips.'},
+    {l:'Split the onboarding bill',fx:{cash:-Math.round(spend/2),users:Math.ceil(count*.65),morale:-2},flag:{pilot:'split'},
+     t:'The buyer pays half and agrees to a smaller launch. They ask you to put a limit on future costs.'}],
    learn:'Paying to bring in customers uses cash now. Compare that cost with the profit those customers generate over time.'}
  }
  if(S.mi<f.pilotAt+2)return null
+ if(f.pilot==='split'){
+  const cap=Math.max(1000,Math.round(opsG()*.16/1000)*1000)
+  return {id:'arc',pilotStep:2,arc:{...arc,step:2},title:'Who pays for the next group?',
+   text:`The ${district} buyer brings twice the group you expected. They remember agreeing to split the bill. Will you put a cap on your share?`,
+   c:[{l:'Keep splitting every invoice',fx:{cash:-2*cap,usersPct:11,hype:2},flag:{pilotClosed:'expand'},t:'The whole group joins. Your share of the bill doubles with it.'},
+      {l:'Cap the subsidy',fx:{cash:-cap,usersPct:6,morale:3},flag:{pilotClosed:'protect'},t:'The buyer accepts a smaller rollout. Your team knows what it can spend.'}],
+   learn:'A percentage is an open-ended commitment. A cash cap limits what faster growth can cost.'}
+ }
  const paid=f.pilot==='paid',cost=Math.max(1000,Math.round(opsG()*.25/1000)*1000)
  return {id:'arc',pilotStep:2,arc:{...arc,step:2},title:paid?'They want the discount again':'The pilot has a waiting list',
   text:paid?`You covered onboarding in ${district}. Now the buyer wants the same deal for another group. ${rival} has offered to match it.`:
@@ -1234,7 +1244,13 @@ function pilotDecision(){
     t:paid?`Some of the group switch to ${rival}. You keep your cash and stop subsidising new signups.`:'Only the first group goes live this week. The team clears the backlog.'}],
   learn:paid?'A discount can become the price a buyer expects. Set an expiry date before you offer one.':'A slower rollout can protect service quality when hiring ahead of demand would stretch cash.'}
 }
-function drawCard(){S.cardWhy='';const era=eraDue();if(era){S.card=era.id;return save(),render()}
+function drawCard(){S.cardWhy=''
+ // Honour an explicit introduction before drawing the normal sector queue.
+ if(S.mi===1&&S.flags?.pilotStart&&!S.flags.pilot){
+  const deal=pilotDecision()
+  if(deal){S.arcCard=deal;S.card='arc';return save(),render()}
+ }
+ const era=eraDue();if(era){S.card=era.id;return save(),render()}
  /* queued cards (sector card, home-city card, live cards) still respect their own conditions: one that no longer fits is skipped */
  while(S.q.length){const id=S.q.shift(),c=id==='live'?null:cardById(id);if(c&&c.when&&!c.when(S))continue;S.card=id;return save(),render()}
  const pilot=pilotDecision()
@@ -1619,7 +1635,7 @@ function campusContract(){
  if(!f||!['expand','protect'].includes(f.pilotClosed)||f.contractEnd||S.listed||S.phase!=='hq'||S.cash<=0)return null
  const delivery=['food','qcom','logistics'].includes(S.sector)
  const promise=delivery?'a dedicated dispatch window':goods()?'priority production slots':'a dedicated support line'
- const contact=f.pilot==='paid'?'the buyer whose onboarding you paid for':'the buyer from your small pilot'
+ const contact=f.pilot==='split'?'the buyer who split the onboarding bill':f.pilot==='paid'?'the buyer whose onboarding you paid for':'the buyer from your small pilot'
  const voice=f.priya==='cofounder'?'priya':'you'
  const rival=S.rival?.n||castName(S,'kabir')
  if(!f.contractTeam){
@@ -1746,7 +1762,7 @@ function hqIdx(c: any){const h=S.b.find((b: any)=>b.t==='hq'&&cityOf(b.i)===(c||
 /* a decision that arrived this tick (the board's plan, a crisis) is never replaced by an 'upgrade needed' or
    'builders busy' notice: the event would be lost, and with it things like the fund-closing deadline */
 const evOpen=()=>!!(M&&M.k==='event');
-function needHQ(why: any,c?: any){if(evOpen())return toast('Answer the decision first');const i=hqIdx(c),h=i!=null&&S.b.find((b: any)=>b.i===i);const acts=[];if(h&&h.lvl+1<=maxL('hq',c||S.city))acts.push({l:`Upgrade ${c&&c!==S.city?`the ${c} office`:'HQ'} to level ${h.lvl+1} (${money(cost('hq',h.lvl+1))})`,act:{type:'upgrade',i}});M={k:'need',t:'Upgrade needed',d:why+(acts.length?'':' Your HQ is already at its highest level here.'),acts};save();render()}
+function needHQ(why: any,c?: any){if(evOpen())return toast('Answer the decision first');const i=hqIdx(c),h=i!=null&&S.b.find((b: any)=>b.i===i);const acts=[];if(h&&!h.up&&h.lvl+1<=maxL('hq',c||S.city))acts.push({l:`Upgrade ${c&&c!==S.city?`the ${c} office`:'HQ'} to level ${h.lvl+1} (${money(cost('hq',h.lvl+1))})`,act:{type:'upgrade',i}});M={k:'need',t:'Upgrade needed',d:why+(acts.length?'':h?.up?' An upgrade is already underway.':' Your HQ is already at its highest level here.'),acts};save();render()}
 function needBuilder(){if(evOpen())return toast('Answer the decision first');const free=S.b.filter((b: any)=>b.up>S.clock).map((b: any)=>b.up-S.clock).sort((a: any,b: any)=>a-b)[0];const acts=[];if(S.builders<3){const c=S.builders===1?1600000:7200000;acts.push({l:`Hire another builder (${money(c)})`,act:{type:'builder'}})}
  M={k:'need',t:'All builders are busy',d:`Each builder works on one building at a time.${free?` The next one is free in about ${Math.max(1,Math.ceil(free/120))} month${Math.ceil(free/120)===1?'':'s'} of play.`:''}${S.builders<3?' Another builder lets you build two things at once.':' You already have the most builders.'}`,acts};save();render()}
 /* Buildings and land are paid in cash on the day. Keep one month of salaries and running costs in the bank. */
@@ -1776,7 +1792,13 @@ function expand(k: any){const r=M.rv[k];if(S.cash<r.cost)return toast('Not enoug
 function buyLand(c: any,p: any){const cost=landCost(c,p);if(S.cash<cost){toast('Not enough cash');return 'cash'}if(!cashKeep(cost))return 'keep';S.cash-=OUT(cost,'land',`Land in ${c}`);hbNudge('capex',1,.25);(S.land[c]=S.land[c]||[]).push(p);stat('land');log(`Bought a new plot of land in ${c} for ${money(cost)}.`,'good');toast(`New land in ${c}: build on it now`);snd('build');save();render()}
 function hire(r: any,cx: any){if(!rOK(r))return toast(`A ${sec().name.toLowerCase()} company does not hire ${aRn(r)}.`);const R2=ROLES[r],all=st(r)+S.pend.filter((p: any)=>p.r===r).length;if(R2.max&&all>=R2.max)return toast('You already have one');const home=homeCity(),hd=deskMap()[home].desks,central=heads()-Object.keys(S.place||{}).reduce((a,c)=>a+placedIn(c),0)+S.pend.filter((p: any)=>!p.c).length;let at=cx&&cx!==home?cx:null;
  if(at){if(!S.cities.includes(at))return 'bad city';if(!CITYR.includes(r))return toast(`${rn(r)}s work from HQ, not from a city office.`)||'central role';if(placedIn(at)+pendIn(at)>=cityDesks(at))return toast(`Every desk in ${at} is taken. Upgrade the ${at} office for more.`)||'city full'}
- else if(central>=hd){if(CITYR.includes(r))at=S.cities.find((c: any)=>c!==home&&placedIn(c)+pendIn(c)<cityDesks(c))||null;if(!at)return needHQ(CITYR.includes(r)?`Every desk at HQ and in your city offices is taken. Upgrade HQ or a city office, or open a new city.`:`Every desk at HQ is taken (${hd} desks). ${rn(r)}s work from HQ: upgrade HQ, or build a Dev Lab, Sales Office, Marketing Tower, Support Hub or Legal Cell.`)}
+ else if(central>=hd){if(CITYR.includes(r))at=S.cities.find((c: any)=>c!==home&&placedIn(c)+pendIn(c)<cityDesks(c))||null;if(!at){
+ const key=[r,hd,hqL(),S.cities.length].join('|')
+ if(S.deskHint?.key===key&&(S.mi||0)-S.deskHint.mi<6){
+  return toast(CITYR.includes(r)?'No free desk. Add capacity in Buildings.':'This role needs a free HQ desk. Open Buildings for more space.')
+ }
+ if(!evOpen())S.deskHint={key,mi:S.mi||0}
+ return needHQ(CITYR.includes(r)?`Every desk at HQ and in your city offices is taken. Upgrade HQ or a city office, or open a new city.`:`Every desk at HQ is taken (${hd} desks). ${rn(r)}s work from HQ: upgrade HQ, or build a Dev Lab, Sales Office, Marketing Tower, Support Hub or Legal Cell.`)}}
  const c=hireCost(r);if(S.cash<c)return toast('Not enough cash');hbNudge('automate',0,.06);
  /* candidates decide too: a known, funded company with a happy team wins offers; in a hiring boom,
     or against a rival raiding talent, more say no. Senior roles are pickier. Old saves: always yes. */
@@ -1792,6 +1814,7 @@ function hire(r: any,cx: any){if(!rOK(r))return toast(`A ${sec().name.toLowerCas
    explicitly or when the remaining headcount cannot include them all. */
 function detachPerson(p:any){
  S.ppl=(S.ppl||[]).filter((x:any)=>x.id!==p.id)
+ for(const x of S.ppl)if(x.peer?.id===p.id)delete x.peer
  for(const city in S.leads||{})if(S.leads[city]===p.id)delete S.leads[city]
  for(const m of S.inbox||[])if(m.pid===p.id&&!m.res){
   m.res=p.n+' has left the company.';m.read=1;delete m.wait;delete m.ans
@@ -1800,6 +1823,7 @@ function detachPerson(p:any){
 function removeStaff(r:any,city?:string,person?:any){
  if(person)detachPerson(person)
  if(!st(r))return
+ delete S.deskHint
  const branch=city&&S.place?.[city]?.[r]>0?city:st(r)<=placedR(r)?Object.keys(S.place||{}).find(c=>S.place[c][r]>0):null
  if(branch)S.place[branch][r]--
  S.staff[r]--
@@ -3149,7 +3173,42 @@ function personReason(p: any){const mi=S.mi||0,r=S.rival,g=growth3(),h=S.hist||[
 function albumAdd(learn: any,title: any){if(!S.clim||QUIET||!learn)return;let ti: any=title;if(typeof ti==='function'){try{ti=ti(sec())}catch(e){ti=''}}const t: any=String(learn),id='L'+(hash(t)>>>0).toString(36);const A=(S.pbook=S.pbook||[]);if(A.some((x: any)=>x.id===id))return;
  A.push({id,t:t.slice(0,300),ti:String(ti||'').slice(0,80),a:areaOf('ev',String(ti||'')+' '+t)||'people',mi:S.mi||0});if(A.length>400)A.shift();log('New card for your playbook.','good')}
 export function albumOf(state?: any){if(state)bindView(state);return (S&&S.pbook)||[]}
+// One ongoing relationship per person. No hidden random roll or forced decision.
+function teamBonds(ppl:any[],mi:number){
+ for(const p of ppl)if(p.peer&&!ppl.some(q=>q.id===p.peer.id))delete p.peer
+ const eligible=ppl.filter(p=>p.role!=='cofounder'&&mi-(p.mi??mi)>=3)
+ for(const a of eligible){
+  if(a.peer){
+   if(a.peer.kind!=='rivals'||mi-a.peer.since<3)continue
+   const b=eligible.find(p=>p.id===a.peer.id)
+   if(!b||Math.min(a.trust??50,b.trust??50)<65)continue
+   pair(a,b,'allies',true)
+   return
+  }
+  const b=eligible.find(b=>b!==a&&!b.peer&&(
+    a.tr==='ambitious'&&b.tr==='ambitious'||Math.min(a.trust??50,b.trust??50)>=60))
+  if(!b)continue
+  pair(a,b,a.tr==='ambitious'&&b.tr==='ambitious'?'rivals':'allies',false)
+  return
+ }
+ function pair(a:any,b:any,kind:string,repaired:boolean){
+  const friends=kind==='allies'
+  a.peer={id:b.id,kind,since:mi};b.peer={id:a.id,kind,since:mi}
+  if(friends){
+   a.xp=(a.xp||0)+1;b.xp=(b.xp||0)+1
+  }else{
+   a.trust=clamp((a.trust??50)-3);b.trust=clamp((b.trust??50)-3)
+  }
+  const title=repaired?`${a.n} and ${b.n} made peace`:friends?`${a.n} and ${b.n} teamed up`:`${a.n} and ${b.n} both want the lead`
+  const line=repaired?`I asked ${b.n} to share the next review. I’m tired of finding out about good work after it’s shipped.`:
+   friends?`${b.n} stayed late to check my work. I took the morning shift so they could sleep in.`:
+   `${b.n} presented our work without me. Next time I want my name on it too.`
+  recordPage('pair-'+a.id+'-'+b.id+'-'+mi,title,line,'opsl',a.n)
+  log(title+(friends?' · +1 XP each.':' · Both lost 3 trust. Rebuild trust with both to resolve it.'),friends?'good':'bad')
+ }
+}
 function crewMonth(ppl: any){const mi=S.mi||0;if(S.crewAt===mi)return;S.crewAt=mi;
+ teamBonds(ppl,mi)
  for(const p of ppl){const l0=lvlOf(p.xp||0);p.xp=(p.xp||0)+monthXP(p.trust??50);const l1=lvlOf(p.xp);if(l1>l0){const A=ABIL[p.role];log(`${p.n} reached level ${l1}.`,'good');
   if(A)inboxAdd({title:`${p.n} reached level ${l1}`,from:p.n,text:`${p.n} has grown with ${S.co}. Their ability, ${A.n}, is stronger now: ${A.d(l1)} It recharges every ${abCd(p.role,l1)} months.`})}}}
 /* People from your last company who offer to join again: one invitation at a time, once you have an HQ. */
@@ -3164,7 +3223,8 @@ function useAbility(id: any){const p=(S.ppl||[]).find((x: any)=>x.id===id);if(!p
  if((A.k==='shield'||A.k==='audit')&&r)r.str=Math.max(0,Math.round((r.str-(A.k==='shield'?.02:.01)*l)*100)/100);
  ap(fx,`${p.n}: ${A.n}`);stat('ability');p.used=mi;p.xp=(p.xp||0)+1;p.trust=clamp((p.trust??50)+2);log(`${p.n} used ${A.n}. ${A.d(l)}`,'good');trailPush(`${p.n}: ${A.n}`,'ability',0,0,0);save();render()}
 export function peopleInfo(state?: any){if(state)bindView(state);if(!S||!S.ppl)return [];const mi=S.mi||0;return S.ppl.map((p: any)=>{const l=lvlOf(p.xp||0),A=ABIL[p.role],cd=abCd(p.role,l),wait=p.used==null?0:Math.max(0,cd-(mi-p.used));
- return{career:p.career,pr:p.pr,memory:p.mem?.slice(-2),id:p.id,n:p.n,role:p.role,roleName:p.role==='cofounder'?'Co-founder':rn(p.role),tr:p.tr,trust:Math.round(p.trust??50),lvl:l,xp:p.xp||0,next:nextAt(p.xp||0),from:p.from||'',ab:A?{n:A.n,d:A.d(l),cd,wait,ok:wait===0&&(p.trust??50)>=40}:null}})}
+ const peer=p.peer&&S.ppl.find((other:any)=>other.id===p.peer.id)
+ return{peer:peer?{name:peer.n,kind:p.peer.kind}:null,career:p.career,pr:p.pr,memory:p.mem?.slice(-2),id:p.id,n:p.n,role:p.role,roleName:p.role==='cofounder'?'Co-founder':rn(p.role),tr:p.tr,trust:Math.round(p.trust??50),lvl:l,xp:p.xp||0,next:nextAt(p.xp||0),from:p.from||'',ab:A?{n:A.n,d:A.d(l),cd,wait,ok:wait===0&&(p.trust??50)>=40}:null}})}
 export function crewOf(state?: any){if(state)bindView(state);if(!S)return [];return crewFrom(S.ppl||[],S.co,new Date().toISOString().slice(0,10))}
 function peopleStep(){if(S.phase!=='hq')return;const ppl=(S.ppl=S.ppl||[]);crewMonth(ppl);cityStep();if(alumniStep())return;
  if(S.flags&&S.flags.priya==='cofounder'&&!ppl.some((p: any)=>p.role==='cofounder')&&!S.cofLeft)ppl.unshift({id:'p0',n:castName(S,'priya'),role:'cofounder',tr:'cofounder',trust:60,mi:S.mi||0,cities:S.cities.length});
