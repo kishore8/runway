@@ -686,3 +686,8 @@ body .shell.ph-intro #below{background:var(--panel)!important}
 @media (prefers-reduced-motion:reduce){body.stage #below{transition:none}}
 /* card lowered: the painting fills the screen with the desktop crop (the face layer refits to match) */
 @media (max-width:760px){body.stage.see-city .world[data-noir=founder]{background-size:cover;background-position:70% 35%}}
+
+/* setup: choose your co-founder */
+.in-cof{margin-top:18px}
+.in-cof-row{display:flex;gap:8px;margin-top:6px}
+.in-cof-row .btn[aria-checked=true]{border-color:var(--acc)!important;background:var(--panel2)!important;box-shadow:0 0 0 1px var(--acc) inset,0 3px 0 rgba(0,0,0,.35)}

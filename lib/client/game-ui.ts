@@ -35,7 +35,7 @@ const {locText:LT,countryInfo,setCountry,COUNTRY_LIST}=E;
 let CTY='in';try{CTY=localStorage.getItem('runway_country')||'in';if(CTY!=='in'&&!META[CTY])CTY='in'}catch(e){}
 const introS=()=>({...E.introState(),country:CTY});
 const CT0=()=>CITIES[0];
-const ENDN={ipo:'Listed',acq:'Acquired',broke:'Ran out of cash',burnout:'Burned out',abandoned:'Restarted',ousted:'Ousted by the board'};
+const ENDN={ipo:'Listed',acq:'Acquired',leader:'Category leader',retire:'Handed over',broke:'Ran out of cash',burnout:'Burned out',abandoned:'Restarted',ousted:'Ousted by the board'};
 const $=(s: any)=>document.querySelector(s);
 const rnd=(n: any)=>Math.floor(Math.random()*n);
 
@@ -1203,7 +1203,7 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  const g: any=GOALS[S.goal];const mk: any={gov:(ph==='garage'||ph==='hq')&&dueList().length>0,vc:ph==='hq'&&!!g&&mrr()>=E.goalAt(g)&&(!g.hq||hqL()>=g.hq),rival:ph==='hq'&&S.clock>=S.cd,rail:ph==='hq'&&S.clock>=S.cd&&cityOpts().length>0};
  Object.keys(mk).forEach(k=>{const l=W.lands[k];if(l)l.userData.mark.visible=mk[k]});
  if(ph==='intro'&&!W.wasIntro){W.goalDist=(innerWidth<900?44:32)+OFS;W.goalPitch=innerWidth<900?.42:.3;W.goal={x:0,z:0}}else if(ph!=='intro'&&W.wasIntro){W.goalDist=viewD();W.goalPitch=VIEWP;W.vo=0}if(ph==='garage'&&W.previousPhase!=='garage'){W.goalDist=viewD();W.goalPitch=.57;W.yaw=.43;W.goal={x:1,z:0}}
- W.previousPhase=ph;W.previousCity=vcity();W.wasIntro=ph==='intro';W.night=ph==='over'&&(S.end==='broke'||S.end==='burnout');W.auto=ph==='intro'||ph==='over';W.celeb=ph==='over'&&(S.end==='ipo'||S.end==='acq');W.synced=true}
+ W.previousPhase=ph;W.previousCity=vcity();W.wasIntro=ph==='intro';W.night=ph==='over'&&(S.end==='broke'||S.end==='burnout');W.auto=ph==='intro'||ph==='over';W.celeb=ph==='over'&&E.endWin(S);W.synced=true}
 function coinFace(){return W.tex.coinM||(W.tex.coinM=new THREE.MeshStandardMaterial({map:ctex(128,128,(x: any)=>{const g: any=x.createRadialGradient(64,64,10,64,64,64);g.addColorStop(0,'#ffe58a');g.addColorStop(1,'#d9a520');x.fillStyle=g;x.fillRect(0,0,128,128);x.strokeStyle='#b8860b';x.lineWidth=8;x.beginPath();x.arc(64,64,52,0,Math.PI*2);x.stroke();x.fillStyle='#8a5a00';x.font='bold 70px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('₹',64,70)}),metalness:.7,roughness:.3,emissive:0x664400,emissiveIntensity:.35}))}
 function confetti(x=0,z=0,n=110){if(!W.on||RM)return;const T=THREE,cols=[0xff9933,0xffffff,0x138808,0xffc928,0xff7ac0,0x4f8ff7],geo=new T.BoxGeometry(.14,.14,.03),ps: any=[];
  for(let i=0;i<n;i++){const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:cols[i%cols.length]}));m.position.set(x+(Math.random()-.5)*2,2+Math.random()*2,z+(Math.random()-.5)*2);m.userData.v=[(Math.random()-.5)*7,5+Math.random()*7,(Math.random()-.5)*7];W.sc.add(m);ps.push(m)}
@@ -1401,10 +1401,11 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
  const bar=$('#bar');if(!bar)return;if(!bar.querySelector('.resrow'))bar.innerHTML='<span class="logo">Runway</span><span class="resrow" role="group" aria-label="Company stats"></span><span class="bbtns"></span>';
  setHTML(bar.querySelector('.resrow'),h);rollNums(bar);fitBar(bar);noteGuard();let tb=$('#tabbar');if(!tb){tb=document.createElement('nav');tb.id='tabbar';tb.setAttribute('aria-label','Main');/* inside the game root, where clicks are handled */(bar.parentElement||document.body).appendChild(tb)}const ph2=PHONE()&&inGame;document.body.classList.toggle('has-tabs',ph2);const bb=ph2?tb:bar.querySelector('.bbtns'),other=ph2?bar.querySelector('.bbtns'):tb;if(other.innerHTML)other.innerHTML='';const wasOpen=!!bb.querySelector('details.more[open]');setHTML(bb,bt);if(wasOpen){const d=bb.querySelector('details.more');if(d)d.setAttribute('open','')}}
 const feed=()=>`<ul class="feed">${S.log.map((l: any)=>`<li class="${l.k}">${esc(l.m)}</li>`).join('')||'<li>Your story starts here.</li>'}</ul>`;
+let COFG: 'f'|'m'|'n'=(()=>{try{const v=localStorage.getItem('runway-cofg');return v==='m'||v==='n'?v:'f'}catch(e){return 'f'}})()
 const lightLabels=['Day','Dusk','Night']
 let streetView=false
 function noirScene(){
- if(S.phase==='garage'&&S.city==='Bengaluru'&&S.card==='cofounder'&&!S.mv)return 'founder'
+ if(S.phase==='garage'&&S.city==='Bengaluru'&&S.card==='cofounder'&&!S.mv&&(!S.cofG||S.cofG==='f'))return 'founder'
  if(S.phase==='hq'&&vcity()==='Bengaluru'&&streetView)return 'campus'
  return ''
 }
@@ -2285,6 +2286,7 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
     <div><label class="in-lbl" for="nm">Your name <em>needed to start</em></label><input id="nm" type="text" maxlength="20" autocomplete="given-name" placeholder="Type your name">${sugHTML('nm',NAME_SUG())}</div>
    </div>
    ${originsHTML()}
+   <div class="in-cof"><span class="in-lbl" id="cof-l">Your co-founder, if you take one on</span><div class="in-cof-row" role="radiogroup" aria-labelledby="cof-l">${[['f','A woman'],['m','A man'],['n','Rather not say']].map(([v,l])=>`<button type="button" role="radio" class="btn alt sm" data-act="cofG" data-v="${v}" aria-checked="${COFG===v}">${l}</button>`).join('')}</div></div>
   </section>
   <section class="in-step" data-s="3">
    <h2 class="in-h">What will you start?</h2>
@@ -2867,7 +2869,7 @@ const LOOK: any={
  ng:{sk:['#a86b44','#8a5233','#764528','#5e3620','#4a2a18'],hr:['#0f0b08','#141010','#1a1410'],afro:.65},
 };
 function faceSVG(id: any,sz=48,text=''){const c=cast[id]||cast.you,nmv=id==='you'?(S&&S.name||'You'):castName(S,id),h=hsh(id+nmv),cc=CC(),L=LOOK[cc]||LOOK.in,
- sk=L.sk[h%L.sk.length],hr=L.hr[(h>>>3)%L.hr.length],fem=['priya','meera','lakshmi','amma','journalist','hr','intern','opsl'].includes(id),
+ sk=L.sk[h%L.sk.length],hr=L.hr[(h>>>3)%L.hr.length],fem=id==='priya'?!(S&&S.cofG==='m'||(S&&S.cofG==='n'&&hsh('cofg'+(S.co||''))%2)):['meera','lakshmi','amma','journalist','hr','intern','opsl'].includes(id),
  r1=((h>>>9)%100)/100,r2=((h>>>15)%100)/100,elder=id==='amma'||id==='lakshmi'||id==='vikram',hrc=elder&&cc!=='ng'?'#8a8a8a':hr,
  afro=r1<L.afro,gulf=cc==='ae'&&r2<(L.gulf||0)&&id!=='you'&&id!=='rider'&&id!=='intern',gele=cc==='ng'&&fem&&(id==='amma'||r2<.35);
  let back='',top='',head='';
@@ -3075,6 +3077,7 @@ const A: any={
  caseShare:()=>caseShare(),
  sideTog:()=>{SIDEOFF=!SIDEOFF;try{localStorage.setItem('pinkslip-side',SIDEOFF?'off':'on')}catch(e){}render()},
  seeCity:()=>{/* phones: slide the month's card down to a slim strip so the city or painting can be seen, and back */const on=!document.body.classList.contains('see-city');document.body.classList.toggle('see-city',on);const b=$('#seecity');if(b){b.textContent=on?'Show card':'Lower card';b.setAttribute('aria-pressed',String(on))}$('#world')?.dispatchEvent(new Event('runway:refit'))},
+  cofG:(v: any)=>{COFG=v==='m'||v==='n'?v:'f';try{localStorage.setItem('runway-cofg',COFG)}catch(e){}document.querySelectorAll('[data-act=cofG]').forEach((b: any)=>b.setAttribute('aria-checked',String(b.dataset.v===COFG)))},
   noir:()=>{streetView=!streetView;render()},
  lightCycle:()=>{lightMode=(lightMode+1)%3;try{localStorage.setItem('runway-light',String(lightMode))}catch{}render()},
  capacityList:()=>{LM={k:'blist',capacity:true};renderModal()},
@@ -3153,7 +3156,7 @@ const A: any={
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{streetView=false;LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=viewD()}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
-async function startGame(demo: any){if(inflight)return;if(!demo){/* a founder needs a name and a story, a company needs a name: say which is missing instead of starting as a laid-off "Arjun" */if(!inCheck(2)||!inCheck(4))return}const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow()||undefined,name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
+async function startGame(demo: any){if(inflight)return;if(!demo){/* a founder needs a name and a story, a company needs a name: say which is missing instead of starting as a laid-off "Arjun" */if(!inCheck(2)||!inCheck(4))return}const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow()||undefined,cofG:COFG,name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
  if(LOADED!==SLOT){await sync();if(LOADED!==SLOT)return;if(S.phase!=='intro'){toast('You already have a company running. Here it is.');return}}
  inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){RETRY=false;setState(j.state);play(j.events);snd('ok');if(j.team){TEAMINFO=j.team;LM={k:'teamco'};loadTeam();renderModal()}}}finally{inflight=false;render()}}
 

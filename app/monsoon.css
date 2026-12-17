@@ -141,3 +141,7 @@ body:has(.noir-ranks){background:#080f1e}
  @keyframes panel-rise{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
 }
 @media(prefers-reduced-motion:reduce){#modal.on #sheet,#celeb{transition:none!important;animation:none!important}}
+
+/* homepage hero: the painted Bengaluru campus at night (the founder portrait read as the player) */
+.noir-home .lp-city{position:absolute;inset:0;z-index:-2;pointer-events:none;background:url('/runway/campus.webp') right 38% / auto 122% no-repeat}
+@media(max-width:760px){.noir-home .lp-city{bottom:auto;height:clamp(280px,69vw,460px);background-position:56% 50%;background-size:cover}}

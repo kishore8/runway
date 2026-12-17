@@ -1,4 +1,3 @@
-import FounderScene from './founder-scene';
 import SiteHeader from '@/app/site-header';
 import SiteFooter from '@/app/site-footer';
 import Link from 'next/link';
@@ -12,7 +11,7 @@ const STOPS = [
   { icon: '📦', t: 'The start', d: 'Your savings, a laptop, one idea' },
   { icon: '🏠', t: 'The home office', d: 'First customer, first filing' },
   { icon: '🏗️', t: 'The campus', d: 'Build it, hire, keep customers happy' },
-  { icon: '🔔', t: 'The bell', d: 'Raise rounds, go public' },
+  { icon: '🏁', t: 'Your ending', d: 'List it, sell it, lead your market or run it for good' },
   { icon: '🌍', t: 'The empire', d: 'Go abroad, invest, pass it on' },
 ];
 
@@ -44,11 +43,12 @@ export default function Home() {
       <SiteHeader />
       <main className="lp noir-home">
       <section className="lp-hero">
-        <FounderScene />
+        {/* the city, not one face: players choose their own co-founder, so the hero should not look like the player */}
+        <div className="lp-city" aria-hidden="true" />
         <div className="lp-copy">
           <p className="noir-kicker">A startup strategy game</p>
           <h1>One idea.<br /><em>One runway.</em></h1>
-          <p className="lp-sub">Your first hire wants equity. Your biggest rival wants your team. Can you take your company public before the cash runs out?</p>
+          <p className="lp-sub">Your first hire wants equity. Your biggest rival wants your team. Build something that lasts before the cash runs out: list it, sell it for a fortune, lead your market, or run it for good.</p>
           <div className="row">
             <Link className="btn lp-go" href="/play">
               Play Runway
