@@ -28,8 +28,8 @@ test('story arcs appear in the campus, with dialogue, and later parts follow ear
 });
 
 test('story arcs read as local in other countries', () => {
-  // two runs, so the check does not hang on how many arcs one seed happens to draw
-  const seen = [...run('us', 'Austin', 1, 50, 9).seen, ...run('us', 'Austin', 1, 50, 1).seen];
+  // a few runs, so the check does not hang on how many arcs one seed happens to draw
+  const seen = [1, 2, 3, 9].flatMap((seed) => run('us', 'Austin', 1, 50, seed).seen);
   assert.ok(seen.length >= 4, `saw ${seen.length} arc events`);
   const txt = JSON.stringify(seen);
   assert.doesNotMatch(txt, /₹|lakh|crore|India/);

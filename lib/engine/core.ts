@@ -452,6 +452,9 @@ const mktReach=()=>Math.min(1,.35+.13*Math.max(0,((S.cities&&S.cities.length)||1
 const mktFull=()=>{const t=mktSize()*mktReach();return t>0?Math.max(0,mrrMain()*12/t):0};
 /** growth multiplier as the reachable market fills: gentle at first, stops when it is full */
 const mktRoom=()=>Math.max(0,1-Math.pow(Math.min(1.2,mktFull()),2));
+/** The bigger the company, the smaller the share each new month can add: full speed up to ₹2 crore a year, then slower for every tenfold after. */
+let SCALE_DRAG=1.6;export function setScaleDrag(v: number){SCALE_DRAG=v}
+const scaleDrag=(a=mrrMain()*12)=>1/(1+SCALE_DRAG*Math.max(0,Math.log10(Math.max(1,a/2e7))));
 const cityMul=(k: any)=>k==='sal'?(cityP().sal||1)*(PK&&PK.salx||1):k==='arpu'?(cityP().arpu||1)*(PK&&PK.arpx||1):cityP()[k]||1;
 const PROD=()=>{const s: any=sec()||{};return productFor(s.id,ARCH())},unitPrice=()=>Math.max(1,Math.round(PROD().price*priceMul()*cityMul('arpu'))),unitsOf=(v: any)=>Math.max(0,Math.round(v/unitPrice()));
 /* A one-off order: n units at today's price. Added to cash and to this month's revenue, so the books match. */
@@ -1036,7 +1039,7 @@ function seatStep(){if(!S.clim||S.phase!=='hq'||QUIET)return;const mi=S.mi||0;if
  else inboxAdd({seat:1,title:`Your ${b} is ready, but hold off on hiring`,from:'Your finance notes',text:`Your ${b} has ${n} empty ${ds} for ${aRn(r)}, but ${why}. A hire costs ${money(fee)} and then ${money(sal)} a month. Fill the ${ds} once revenue or a raise gives you at least ${B2.hireRules().after} months after the hire.`})}
 /* Twelve years in without a listing: the game offers a way to end well (hand over: 'Built to last' if the record holds)
    or keep going, and asks again every two years, so a game never runs on with no finish in sight. */
-let SHOCK_P=12;export function setShockP(v: number){SHOCK_P=v}
+let SHOCK_P=16;export function setShockP(v: number){SHOCK_P=v}
 function shockStep(){if(S.phase!=='hq'||M||(S.mi||0)<18)return;if((S.mi||0)<(S.shockAt||0))return;if(rnd(100)>=SHOCK_P)return;S.shockAt=(S.mi||0)+6;const r=Math.max(mrr(),1),R=(x: number)=>-Math.round(r*x/1000)*1000,k=['bust','reg','rival','slump'][rnd(4)];S.shocks=(S.shocks||0)+1;
  if(k==='bust'){apply({usersPct:-20,cash:R(3)});M={k:'event',e:{title:'Your biggest customer went bust',text:`They owed ${S.co} about three months of revenue, and their seats are gone with them. Nobody saw it coming, including their own board.`,c:[{l:'Chase the unpaid bills',odds:.35,win:{fx:{cash:-R(1)},t:'Their liquidator pays out half. Better than nothing.'},lose:{fx:{morale:-4},t:'Months of calls, nothing back.'}},{l:'Write it off and move on',fx:{morale:2},t:'The team respects the call. You move on.'}]}};return}
  if(k==='reg'){apply({opsPct:12});M={k:'event',e:{title:'A new rule for your sector',text:'The government adds a compliance requirement for companies like yours. Running costs go up for good.',c:[{l:'Comply properly',fx:{cash:R(1)},t:'Lawyers, audits and a new process. Done right.'},{l:'Do the minimum',odds:.5,win:{fx:{},t:'Nobody checks this year.'},lose:{fx:{cash:R(3),hype:-8},t:'An inspection finds gaps. A fine, and a story in the papers.'}}]}};return}
@@ -1340,7 +1343,7 @@ function tick(dt: any,mode: any){const offline=!!mode&&mode!=='live';if(S.phase!
  const m=mrr(),pr=payroll(),op=opsCost();S.cash+=ACC(m/120*dt,pr/120*dt,op/120*dt);S.peak=Math.max(S.peak,m);{const c=S.fin.cur;c.rev+=m/120*dt;c.sal+=pr/120*dt;c.ops+=op/120*dt;c.mk=(c.mk||0)+lev().budget/120*dt}
  if(S.cash<0){ledInit().acc.un+=-S.cash;S.ap=(S.ap||0)-S.cash;S.cash=0;S.morale=clamp(S.morale-.5*dt);if(!offline&&rng()<dt/20)toast('Salaries are late: morale is dropping')}
  const mv=mVal(),msh=mShare(),mds=mDist().level;S.users=Math.max(0,S.users-S.users*MK.churn({arch:ARCH(),value:mv,supportCover:supCov(),morale:S.morale,share:msh,distress:mds})*segChurn()/120*dt);
- const c=cap(),mf=S.morale<20?.35:1,cg=1+S.cities.reduce((a: any,c: any)=>{if(c===homeCity())return a;const o=officeOf(c);return a+(.08+.03*(o?o.lvl:0))*(.5+.5*cityHealth(c))},0);const room=(S.clim?mktRoom():1)*((S.chx&&S.chx.g)||1);if(S.users<c)S.users=Math.min(c,S.users+room*(S.users*MK.organicGrowth({arch:ARCH(),value:mv,hype:S.hype,share:msh,crowd:crowd(),macro:macroMul()*climDm(),fit:aff(),distress:mds})/120*mf*cg+lev().budget/cacV()/120*Math.min(1.5,Math.pow(Math.max(.3,mv),.6))*msh*climDm())*dt);
+ const c=cap(),mf=S.morale<20?.35:1,cg=1+S.cities.reduce((a: any,c: any)=>{if(c===homeCity())return a;const o=officeOf(c);return a+(.08+.03*(o?o.lvl:0))*(.5+.5*cityHealth(c))},0);const room=(S.clim?mktRoom()*scaleDrag():1)*((S.chx&&S.chx.g)||1);if(S.users<c)S.users=Math.min(c,S.users+room*(S.users*MK.organicGrowth({arch:ARCH(),value:mv,hype:S.hype,share:msh,crowd:crowd(),macro:macroMul()*climDm(),fit:aff(),distress:mds})/120*mf*cg+lev().budget/cacV()/120*Math.min(1.5,Math.pow(Math.max(.3,mv),.6))*msh*climDm())*dt);
  S.b.forEach((b: any)=>{if(!b.lvl||b.up)return;const p=prod(b);if(!p)return;const mf2=Math.min(1.3,Math.pow(Math.max(.3,mv),MK.archMarket(ARCH()).elastic))*msh*climDm();if(p.u==='₹'){const v=p.r*dt*Math.min(1.2,mf2);S.cash+=ACC(v,0,0);S.fin.cur.rev+=v;b.s=0}else b.s=Math.min(p.c,(b.s||0)+p.r*dt*mf2)});
  S.morale=clamp(S.morale+(sum('cafe')*.035+sum('gym')*.05+st('hr')*.02-.03)*dt);if(S.hype>15)S.hype=Math.max(15,S.hype-Math.max(0,.02-.004*sum('studio'))*dt);if(S.hype<60&&sum('studio'))S.hype=Math.min(60,S.hype+.006*sum('studio')*dt);
  if(offline){if(mode==='offline'){S.nextRaid=Math.max(S.nextRaid,S.clock+60);S.nextEvent=Math.max(S.nextEvent,S.clock+40);if(S.listed){S.qtrAt=Math.max(S.qtrAt||0,S.clock+20);S.nextMkt=Math.max(S.nextMkt||0,S.clock+20)}if(S.fr)tickRaise()}return}
@@ -3713,8 +3716,9 @@ export function grantBoost(state:GameState,secs:number,now:number){bind(clone(st
  const dc=Math.round(S.cash-c0);log(`Investor-day boost: ${Math.round(secs/60)} minutes of progress instantly (+${money(dc)}).`,'good');toast(`Boost: +${money(dc)}`);snd('coin');return finish(now)}
 
 /** A weekly live event written from real news. Shown once per company. */
-export function injectLive(state:GameState,ev:{id:string;headline?:string;card:any},now:number){bind(clone(state));const ts=S.ts;
- S.liveSeen=S.liveSeen||[];if(!ev||S.liveSeen.includes(ev.id)||(S.phase!=='garage'&&S.phase!=='hq')){const r=finish(now);S.ts=ts;return r}
+/** This week's real-news event, shown once. The news is from one country (India unless it says otherwise), so only companies there get it. */
+export function injectLive(state:GameState,ev:{id:string;headline?:string;card:any;country?:string},now:number){bind(clone(state));const ts=S.ts;
+ S.liveSeen=S.liveSeen||[];if(!ev||(ev.country||'in')!==(S.country||'in')||S.liveSeen.includes(ev.id)||(S.phase!=='garage'&&S.phase!=='hq')){const r=finish(now);S.ts=ts;return r}
  const c: any=cleanCard(ev.card);if(!c){const r=finish(now);S.ts=ts;return r}
  c.id='live';c.live=1;c.ai=0;c.headline=str(ev.headline,160);S.liveSeen.push(ev.id);if(S.liveSeen.length>20)S.liveSeen.shift();
  if(S.phase==='garage'){S.liveCard=c;S.q=['live',...S.q.filter((x: any)=>x!=='live')]}else{if(!M)M={k:'event',e:c};else S.pendingEv=c}
@@ -3748,6 +3752,8 @@ export function introState(){return fresh()}
 /** Read-only helpers for the client UI: call bindView(state) first. */
 export function bindView(state:GameState){applyPack(state.country||'in');S=state;M=state.pending||null;try{reachMigrate()}catch(e){}ensureCast()}
 export const nm=(t:string)=>{const o=nameMap(t);return S&&S.cofG&&S.cofG!=='f'&&typeof o==='string'?cofLines(o,S.cofG):o};
+/** What someone is to you, as a label under their name. The co-founder-to-be depends on how your story starts (a classmate, a colleague...). */
+export function castRole(state: any,id: any){if(id==='priya'&&state){if(state.flags&&state.flags.priya==='cofounder')return 'Your co-founder';return originFor(state.origin||'laidoff',state.country||'in').cofRole||CAST.priya.r}return (CAST[id]||CAST.you).r}
 export function castName(state: any,id: any){const c=state&&state.cast;if(!c||!c[id])return CAST[id]?CAST[id].n:id;return id==='lakshmi'&&!PK?c[id]+' Aunty':c[id]}
 /** the home market for the Finances screen: size, share your cities reach, and how full that is */
 export function marketInfo(){if(!S||!S.clim)return null;try{return{size:mktSize(),reach:mktReach(),full:mktFull(),cities:(S.cities||[]).length,abroad:(S.abroad||[]).length}}catch(e){return null}}
@@ -3934,4 +3940,4 @@ export {groupInfo,empireInfo,founderAge,succOpts,ladder,goalInfo,blockKind,HQI,C
  mrr,arr,cap,salG,opsG,burn,cost,upTime,maxL,maxN,defense,attackP,rivalP,busy,prod,fmt,money,clamp,esc,sgn,gstR,opsCost,fyOf,dstr,today,mom,yoy,pctS,cityOpts,cardById,chapter,epilogue,
  cleanCard,cleanFx,str,CUR_Y,CUR_M,eraIdx,CAST as cast};
 applyPack('in');
-export const _test={live:(st:any,now:number)=>{bind(clone(st));NOWRT=now;liveAdd();return finish(now).state},yearEnd:(st:any,name:string)=>{bind(st);M=null;yearEndCard(name,S.fin.fys[name]);const r=finish(ACT_NOW||0);return r.state},beat:(st:any)=>{bind(st);return brainBeat()},odds:(st:any,e:any,i:number)=>{bind(st);const m0=M;M={k:'event',e};try{return oddsNow(e.c[i])}finally{M=m0}},chal:()=>CHAL,apply:(st:any,fx:any)=>{bind(st);apply(fx);return S},opsCost:()=>opsCost(),netBurn:()=>netBurn(),exitQual:()=>exitQual(),pool:(st:any)=>{bind(st);return [...H,...LEVENTS(),...PUB]},sizeEv:(st:any,e:any)=>{bind(st);return sizeEv(e)},scale:(st:any)=>{bind(st);const hq=S.phase==='hq',u=Math.max(1,S.users||0),m=hq?mrrMain():0;return{hq,mi:S.mi||0,goal:S.goal||0,users:S.users||0,cap:hq?cap():0,mrr:m,per:m/u,list:sec().vpu*PU()*cityMul('arpu'),price:priceMul()*(S.vpuX||1),ps:PS(),up:CAMP()?UP():1,reach:RCH(),base:UB(),pipe:S.pipeU||0,sup:hq?supCov():1,cac:cacV(),heads:hq?heads():S.team||0,staff:hq?staffN():0,payroll:hq?payroll():0}}};
+export const _test={scaleDrag,live:(st:any,now:number)=>{bind(clone(st));NOWRT=now;liveAdd();return finish(now).state},yearEnd:(st:any,name:string)=>{bind(st);M=null;yearEndCard(name,S.fin.fys[name]);const r=finish(ACT_NOW||0);return r.state},beat:(st:any)=>{bind(st);return brainBeat()},odds:(st:any,e:any,i:number)=>{bind(st);const m0=M;M={k:'event',e};try{return oddsNow(e.c[i])}finally{M=m0}},chal:()=>CHAL,apply:(st:any,fx:any)=>{bind(st);apply(fx);return S},opsCost:()=>opsCost(),netBurn:()=>netBurn(),exitQual:()=>exitQual(),pool:(st:any)=>{bind(st);return [...H,...LEVENTS(),...PUB]},sizeEv:(st:any,e:any)=>{bind(st);return sizeEv(e)},scale:(st:any)=>{bind(st);const hq=S.phase==='hq',u=Math.max(1,S.users||0),m=hq?mrrMain():0;return{hq,mi:S.mi||0,goal:S.goal||0,users:S.users||0,cap:hq?cap():0,mrr:m,per:m/u,list:sec().vpu*PU()*cityMul('arpu'),price:priceMul()*(S.vpuX||1),ps:PS(),up:CAMP()?UP():1,reach:RCH(),base:UB(),pipe:S.pipeU||0,sup:hq?supCov():1,cac:cacV(),heads:hq?heads():S.team||0,staff:hq?staffN():0,payroll:hq?payroll():0}}};

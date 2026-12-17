@@ -50,6 +50,9 @@ events; declares its own actions and read models; ships with tests.
 3. **Real benchmarks**: growth rates, burn multiples, survival and time-to-round by stage and country,
    from public reports; the model is checked against them so the game's outcomes stay realistic
    (target: about 10% of games end in an IPO or a sale that pays the founder).
+   Two settings in core.ts hold today's engine near that target: `SCALE_DRAG` (growth slows as revenue grows) and
+   `SHOCK_P` (chance of an outside shock each month). Check a change with `npm run sim`. The other good endings,
+   leading the market and a company built to last, come on top of the 10%.
 
 ## Stages
 
