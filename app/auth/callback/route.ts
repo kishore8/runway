@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { userClient } from '@/lib/supabase/server';
+import { pathFromCookie } from '@/lib/after-login';
 
 /**
  * Finishes email-link and Google sign-in.
@@ -15,5 +16,5 @@ export async function GET(req: Request) {
   const { error } = await sb.auth.exchangeCodeForSession(code);
   if (error) return NextResponse.redirect(new URL('/login?e=expired', url.origin));
   // only known pages, never an outside address
-  return NextResponse.redirect(new URL(/(?:^|;\s*)after_login=india(?:;|$)/.test(req.headers.get('cookie') || '') ? '/india' : '/play', url.origin));
+  return NextResponse.redirect(new URL(pathFromCookie(req.headers.get('cookie')), url.origin));
 }
