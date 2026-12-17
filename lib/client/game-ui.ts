@@ -4,6 +4,7 @@
  * The browser never decides outcomes: between server syncs it only predicts the passage of time
  * (money ticking up, buildings finishing) using the engine's no-randomness "predict" mode.
  */
+import { founderMood, syncPortrait } from './character';
 import { cityArt } from './city-art';
 import { GLOSS, GLOSS_RE, termFor, termByKey } from './glossary';
 import * as THREE_ from 'three';
@@ -1193,7 +1194,7 @@ const feed=()=>`<ul class="feed">${S.log.map((l: any)=>`<li class="${l.k}">${esc
 const lightLabels=['Day','Dusk','Night']
 let streetView=false
 function noirScene(){
- if(S.phase==='garage'&&S.city==='Bengaluru'&&S.card==='cofounder'&&!S.out&&!S.mv)return 'founder'
+ if(S.phase==='garage'&&S.city==='Bengaluru'&&S.card==='cofounder'&&!S.mv)return 'founder'
  if(S.phase==='hq'&&vcity()==='Bengaluru'&&streetView)return 'campus'
  return ''
 }
@@ -1256,6 +1257,7 @@ function updateCityView(){
  if(!host)return
  const scene=noirScene()
  if(host.dataset.noir!==scene)host.dataset.noir=scene
+ syncPortrait(host,scene==='founder'?founderMood(S.out && S.flags?.priya):null,RM)
  if(W.on)W.noir=!!scene
  host.dataset.light=lightLabels[lightMode].toLowerCase()
  if(!W.on){fallbackWorld();return}
@@ -2610,7 +2612,7 @@ function faceSVG(id: any,sz=48){const c=cast[id]||cast.you,nmv=id==='you'?(S&&S.
  else if(afro){back=fem?`<circle cx="32" cy="26" r="20" fill="${hrc}"/>`:'';top=fem?`<path d="M16 30 Q16 12 32 12 Q48 12 48 30 Q42 22 32 22 Q22 22 16 30Z" fill="${hrc}"/>`:`<path d="M17 27 Q17 13 32 13 Q47 13 47 27 Q41 21 32 21 Q23 21 17 27Z" fill="${hrc}"/>`}
  else{back=fem?`<path d="M14 40 Q10 14 32 12 Q54 14 50 40 L50 52 L14 52Z" fill="${hrc}"/>`:'';top=fem?`<path d="M17 30 Q18 14 32 14 Q46 14 47 30 Q40 20 32 20 Q24 20 17 30Z" fill="${hrc}"/>`:`<path d="M17 28 Q17 12 32 12 Q47 12 47 28 Q42 19 32 19 Q22 19 17 28Z" fill="${hrc}"/>`}
  const extra=(cc==='in'&&(id==='amma'||id==='lakshmi'))?`<circle cx="32" cy="22" r="2.2" fill="#d94a3c"/>`:id==='rohan'||id==='meera'||id==='vikram'?`<g fill="none" stroke="#222" stroke-width="1.6"><rect x="21" y="29" width="9" height="7" rx="3"/><rect x="34" y="29" width="9" height="7" rx="3"/><path d="M30 32h4"/></g>`:id==='kabir'&&!gulf?`<path d="M24 45 Q32 50 40 45 Q32 47 24 45Z" fill="${hrc}"/>`:(id==='rider'||id==='intern')&&!gele?`<path d="M16 24 Q32 6 48 24 Z" fill="${c.c}"/>`:'';
- return `<svg class="face" width="${sz}" height="${sz}" viewBox="0 0 64 64"><rect width="64" height="64" fill="${c.c}"/>${back}<path d="M8 64 Q10 48 32 48 Q54 48 56 64Z" fill="rgba(0,0,0,.28)"/><rect x="28" y="42" width="8" height="8" fill="${sk}"/><ellipse cx="32" cy="32" rx="14" ry="16" fill="${sk}"/>${top}${head}<circle cx="26" cy="33" r="1.8" fill="#222"/><circle cx="38" cy="33" r="1.8" fill="#222"/><path d="M26 40 Q32 45 38 40" stroke="#7a2f2f" stroke-width="2" fill="none" stroke-linecap="round"/>${extra}</svg>`}
+ return `<svg class="face" width="${sz}" height="${sz}" viewBox="0 0 64 64"><rect width="64" height="64" fill="${c.c}"/>${back}<path d="M8 64 Q10 48 32 48 Q54 48 56 64Z" fill="rgba(0,0,0,.28)"/><rect x="28" y="42" width="8" height="8" fill="${sk}"/><ellipse cx="32" cy="32" rx="14" ry="16" fill="${sk}"/>${top}${head}<g class="cast-eyes"><circle cx="26" cy="33" r="1.8" fill="#222"/><circle cx="38" cy="33" r="1.8" fill="#222"/></g><path d="M26 40 Q32 45 38 40" stroke="#7a2f2f" stroke-width="2" fill="none" stroke-linecap="round"/>${extra}</svg>`}
 let cmQ: any=[],cmBusy=false;
 function showCameo(e: any){cmQ.push(e);if(!cmBusy)nextCameo()}
 function nextCameo(){const e=cmQ.shift();if(!e){cmBusy=false;return}cmBusy=true;let el=$('#cameo');if(!el){el=document.createElement('div');el.id='cameo';document.body.appendChild(el)}

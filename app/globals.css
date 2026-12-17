@@ -1474,3 +1474,10 @@ body.stage .shell.ph-garage:has([data-noir=founder]) #below:has(.decision-card){
  body.stage .ph-hq .hud2{justify-content:flex-end;max-width:calc(100% - 16px)}
  body.stage .ph-hq .hud2 .btn.sm{font-size:13px;min-height:36px;padding:5px 8px}
 }
+
+body.stage .world .priya-stage{position:absolute;pointer-events:none;max-width:none;overflow:hidden}
+body.stage .world[data-noir=founder]::after{background:linear-gradient(90deg,#060d1e88,transparent 60%)}
+@media (prefers-reduced-motion:no-preference){
+ .face .cast-eyes{transform-origin:32px 33px;animation:cast-blink 4.7s infinite}
+ @keyframes cast-blink{0%,65%,69%,100%{transform:scaleY(1)}67%{transform:scaleY(.1)}}
+}
