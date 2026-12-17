@@ -883,7 +883,7 @@ function plantHook(){if(!S.clim||S.hook||!['garage','hq'].includes(S.phase))retu
  S.hook={kind,ev:x.ev,at:(S.mi||0)+1,t:kind==='threat'?`Coming up: ${HOOK_T[x.ev]||'trouble is brewing'} (${x.why}).`:`Coming up: good news may come your way, because ${x.why}.`}}
 const upTime=(l: any)=>Math.round((4+l*l*5)*(PACE()>1?1+(PACE()-1)*l/2:1));
 // Let a founder see several monthly consequences before the first timed break.
-const gateMs=()=>PACE()>1&&S.month>4?(S.month<=12?90:180)*1000*PACE()/4:0;
+const gateMs=()=>PACE()>1&&S.month>4?(S.month<=12?45:75)*1000*PACE()/4:0;
 /* HQ goes to level 6; level 7, the Flagship HQ, opens after a Series B or a listing */
 const flagOK=()=>S.phase==='hq'&&(S.listed||S.wasListed||S.goal>=3);
 const flagship=()=>hqL()>=7;
@@ -2028,6 +2028,7 @@ function file(id: any,v: any){const r: any=RG(id);if(done(id)||pend(id))return;c
  const c=regCost(r);if(S.cash<c&&c>0)return toast('Not enough cash');S.cash-=OUT(c,'filing',`Filing: ${r.name}`);
  const hq=S.phase==='hq',wait=r.mo||0;S.reg[id]=wait?{ok:0,hq,at:hq?S.clock+wait*30:S.month+wait}:{ok:1,at:hq?S.clock:S.month};
  if(id==='annual')S.annualDue=0;
+ if(S.phase==='garage'&&S.gateAt>S.ts)S.gateAt=S.ts
  remember('Paperwork',r.name+(id==='incorp'?(S.llp?' as an LLP':' as a Pvt Ltd'):''),wait?'Filed':'Done');
  log(`${wait?'Filed':'Done'}: ${r.name}${id==='incorp'?(S.llp?' (LLP)':' (Pvt Ltd)'):''}${c?' for '+money(c):''}.`,'good');
  M={k:'quiz',id};save();render()}
@@ -2914,14 +2915,26 @@ function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and se
 function inboxAdd(m: any){if(!S.clim)return;const box=(S.inbox=S.inbox||[]);const x: any={...m,id:'m'+(S.inN=(S.inN||0)+1),mi:S.mi||0,read:0};box.unshift(x);
  while(box.length>25){const j=box.map((y: any)=>!!(y.res||!y.c)).lastIndexOf(true);box.splice(j>=0?j:box.length-1,1)}if(x.fx&&!x.c&&!x.applied)ap(x.fx,x.title);return x}
 function msgResolve(m: any,i: any,late: any){if(m.pid||m.rt||m.c.length>1)hbNudge('reply',late?0:1,late?.3:.12);const c=m.c[i],r=pick(c),p=(S.ppl||[]).find((y: any)=>y.id===m.pid);ap(ctxFx(r.fx||{}),m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}{const cb=r.cboost||c.cboost;if(cb)(S.cityBoost=S.cityBoost||{})[cb]={until:(S.mi||0)+2}}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach((a: any)=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);if(c.alumHire&&!late){const a=c.alumHire;{const d=deskFor(a.role);if(!d.ok){m.noDesk=1;/* they wait a few months for a desk instead of re-inviting at once (that looped the same invitation) */S.alumni=[{...a,after:(S.mi||0)+3},...(S.alumni||[]).filter((x: any)=>x.n!==a.n)].slice(0,3)}else S.pend.push(d.at?{r:a.role,at:S.clock+30*PACE(),alum:a,c:d.at}:{r:a.role,at:S.clock+30*PACE(),alum:a})}}if(c.hire&&!late&&!hireRole(c.hire)){S.cash+=IN(c.fee||0,'hire','Hiring fee returned: no free desk');m.noDesk=1}{const rv=r.rv??c.rv;if(rv&&S.rival)S.rival.str=Math.max(0,Math.min(.95,Math.round(((S.rival.str||0)+rv)*100)/100))}{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(c.agendaYes&&(AGENDA as any)[c.agendaYes])(AGENDA as any)[c.agendaYes].fx();
- if(p)p.trust=clamp(p.trust+(r.trust??c.trust??0)-(late?5:0));/* a risky choice's outcome can carry its own trust change */if(p)personRemember(p,m,c,late);if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);if(c.refer)referHire(p);
+ if(p)p.trust=clamp(p.trust+(r.trust??c.trust??0)-(late?5:0));/* a risky choice's outcome can carry its own trust change */if(p)personRemember(p,m,c,late);
+ if(p?.career&&m.career&&p.career.stage==='asked'){
+  p.career.stage=c.path
+  if(c.path==='lead')p.xp=(p.xp||0)+3
+  if(c.path==='rival'&&S.rival?.n===m.rival){
+   S.rival.str=Math.min(.95,(S.rival.str||0)+.04)
+   S.lastDefection={n:p.n,rival:m.rival,mi:S.mi}
+  }
+ }
+ if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);if(c.refer)referHire(p);
+ if(!late&&S.phase==='garage'&&S.gateAt>S.ts&&m.c.length>1)S.gateAt=S.ts
  if(!late){stat('reply');albumAdd(m.learn,m.title)}m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');if(m.world&&!late)emit({t:'feed',k:'world',m:`${worldOfWeek(m.world).n}: chose "${c.l}"`});if(late)m.late=1;m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
 function inboxStep(){(S.inbox||[]).forEach((m: any)=>{if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp){/* in the home office the inbox is easy to miss: an unopened message waits up to two more months before it decides for you */if(S.phase==='garage'&&!m.read&&(m.ext||0)<2){m.exp++;m.ext=(m.ext||0)+1;return}msgResolve(m,m.c.length-1,true)}})}
 function personJoin(r: any,al: any){if(!S.clim)return;const ppl=(S.ppl=S.ppl||[]);if(ppl.filter((p: any)=>p.role!=='cofounder').length>=6&&!al)return;const n=(S.pplN=(S.pplN||0)+1);
  ppl.push(al?{id:'p'+n,n:al.n,role:r,tr:TRAIT_KEYS.includes(al.tr)?al.tr:TRAIT_KEYS[0],trust:70,mi:S.mi||0,xp:al.xp||0,from:al.co||''}:{id:'p'+n,n:pickName(hh('pg',n)%2?'f':'m','ppl'+n),role:r,tr:TRAIT_KEYS[hh('tr',n)%TRAIT_KEYS.length],trust:50,mi:S.mi||0,xp:0})}
 /* Memory: people keep the last few things you did for (or to) them, and any promise you made. */
 function personRemember(p: any,m: any,c: any,late: any){const mi=S.mi||0;
- if(m.prDue&&p.pr){const d=(S.dna=S.dna||{});if(c.again&&!p.pr.again&&!late){p.pr.due=mi+c.again;p.pr.again=1}else{const kept=!late&&!c.again&&(c.trust||0)>0;hbNudge('promise',kept?1:0,.35);if(kept)d.kept=(d.kept||0)+1;else{d.broke=(d.broke||0)+1;if(c.again)p.trust=clamp(p.trust-20);if(S.pledge&&S.pledge.k==='promise'&&S.pledge.broke==null){S.pledge.broke=mi;S.pledge.why=`You broke a promise to ${p.n}.`;log(`Pledge broken: ${PLEDGES.promise.n}. ${S.pledge.why}`,'bad')}}p.pr=null}}
+ if(m.prDue&&p.pr){const d=(S.dna=S.dna||{});if(c.again&&!p.pr.again&&!late){p.pr.due=mi+c.again;p.pr.again=1}else{const kept=!late&&!c.again&&(c.trust||0)>0;hbNudge('promise',kept?1:0,.35);
+ if(!p.career&&p.role!=='cofounder')p.career={at:mi,kept,what:p.pr.what,stage:'waiting'}
+ if(kept)d.kept=(d.kept||0)+1;else{d.broke=(d.broke||0)+1;if(c.again)p.trust=clamp(p.trust-20);if(S.pledge&&S.pledge.k==='promise'&&S.pledge.broke==null){S.pledge.broke=mi;S.pledge.why=`You broke a promise to ${p.n}.`;log(`Pledge broken: ${PLEDGES.promise.n}. ${S.pledge.why}`,'bad')}}p.pr=null}}
  if(c.promise&&!p.pr)p.pr={at:mi,due:mi+c.promise.in,what:c.promise.what,cost:c.promise.cost||0};
  const t=late?'did not answer when I came to you':c.m;if(!t)return;p.mem=(p.mem||[]).concat({mi,m:t,d:late?-10:(c.trust||0)}).slice(-6)}
 /* Founder DNA: how you play, measured from what you actually did. A pledge carries into your next
@@ -2957,7 +2970,22 @@ export function wrappedInfo(state?:any){const sv=S;if(state)S=state;try{if(!S||!
 export function pledgeList(){return Object.keys(PLEDGES).map(k=>({k,...PLEDGES[k]}))}
 function rememberMsg(p: any){const mi=S.mi||0,x: any={sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),mi,rival:(S.rival&&S.rival.n)||''};
  if(p.pr&&mi>=p.pr.due)return {...REMEMBERS.due(p,p.pr,x),prDue:1};
- if(mi-(p.rmb||-99)<6)return null;
+ const arc=p.career
+ if(arc?.stage==='waiting'&&mi>=arc.at+3&& !p.pr){
+  const role=rn(p.role).toLowerCase(),rival=S.rival?.n
+  const goal=p.tr==='perfectionist'?'own the quality review':p.tr==='loyal'?'mentor our next hire':p.tr==='ambitious'?'run the next launch':'lead a small team'
+  const history=`In ${dstr(arc.at)} you ${arc.kept?'kept':'broke'} your promise of ${arc.what}.`
+  const backed=arc.kept||p.trust>=60||!rival
+  const cost=Math.max(0,Math.round(x.sal*.5))
+  arc.stage='asked';p.rmb=mi
+  return {career:true,rival,title:backed?`${p.n} wants to lead`:`${rival} wants ${p.n} to lead`,
+   text:`${history} “I joined as a ${role}. I want to ${goal}. ${backed?'Can I have a few days away from client work to get ready?':rival+' offered me that job. Can you give me a reason to stay?'}”`,
+   learn:'Making time for a new lead costs capacity today. Replacing someone can cost both capacity and customer knowledge.',
+   c:[{l:`Fund the handover · ${money(cost)}`,path:'lead',fx:{cash:-cost,morale:3},trust:14,m:'gave me a chance to lead',t:`${p.n} gets time to train a backup and earns 3 experience points. The team now has someone else to call.`},
+   ...(backed?[]:[{l:`Let them join ${rival}`,path:'rival',act:'leave',fx:{morale:-4},trust:-5,m:'let me go',t:`${p.n} joins ${rival} and takes their customer knowledge along. Your competitor gets stronger.`}]),
+   {l:'Keep the current role',path:'stay',fx:{morale:-2},trust:-8,m:'kept me in the same role',t:`${p.n} stays in the same job. They stop volunteering for extra shifts.`}]}
+ }
+ if(mi-(p.rmb??-99)<6)return null;
  const e: any=(p.mem||[]).filter((e: any)=>!e.cb&&!(p.cbm||[]).includes(e.m)&&mi-e.mi>=6&&Math.abs(e.d)>=10&&((e.d>0&&p.trust>=70)||(e.d<0&&p.trust<=45))).sort((a: any,b: any)=>Math.abs(b.d)-Math.abs(a.d))[0];if(!e)return null;
  e.cb=1;(p.cbm=p.cbm||[]).push(e.m);p.rmb=mi;x.when=dstr(e.mi);return e.d>0?REMEMBERS.good(p,e,x):REMEMBERS.bad(p,e,x)}
 /* a city office with too few people comes to you as a story: customers there wait, and the city's growth halves */
@@ -2989,7 +3017,7 @@ function albumAdd(learn: any,title: any){if(!S.clim||QUIET||!learn)return;let ti
  A.push({id,t:t.slice(0,300),ti:String(ti||'').slice(0,80),a:areaOf('ev',String(ti||'')+' '+t)||'people',mi:S.mi||0});if(A.length>400)A.shift();log('New card for your playbook.','good')}
 export function albumOf(state?: any){if(state)bindView(state);return (S&&S.pbook)||[]}
 function crewMonth(ppl: any){const mi=S.mi||0;if(S.crewAt===mi)return;S.crewAt=mi;
- for(const p of ppl){const l0=lvlOf(p.xp||0);p.xp=(p.xp||0)+monthXP(p.trust||50);const l1=lvlOf(p.xp);if(l1>l0){const A=ABIL[p.role];log(`${p.n} reached level ${l1}.`,'good');
+ for(const p of ppl){const l0=lvlOf(p.xp||0);p.xp=(p.xp||0)+monthXP(p.trust??50);const l1=lvlOf(p.xp);if(l1>l0){const A=ABIL[p.role];log(`${p.n} reached level ${l1}.`,'good');
   if(A)inboxAdd({title:`${p.n} reached level ${l1}`,from:p.n,text:`${p.n} has grown with ${S.co}. Their ability, ${A.n}, is stronger now: ${A.d(l1)} It recharges every ${abCd(p.role,l1)} months.`})}}}
 /* People from your last company who offer to join again: one invitation at a time, once you have an HQ. */
 function alumniStep(){const A=S.alumni;if(!A||!A.length||(S.inbox||[]).some((m: any)=>m.alum&&!m.res))return false;/* only invite once there is room: no desk, or still in their waiting months, means not yet */if((A[0].after||0)>(S.mi||0))return false;try{if(!deskFor(A[0].role).ok)return false}catch(e){}const a=A.shift(),Ab=ABIL[a.role];if(!Ab||!ROLES[a.role]||!rOK(a.role))return false;
@@ -2998,12 +3026,12 @@ function alumniStep(){const A=S.alumni;if(!A||!A.length||(S.inbox||[]).some((m: 
 /* Using a person's ability: ready every few months (sooner at higher levels), only if they trust you enough. */
 function useAbility(id: any){const p=(S.ppl||[]).find((x: any)=>x.id===id);if(!p)return 'nobody';const A=ABIL[p.role];if(!A)return 'no ability';const mi=S.mi||0,l=lvlOf(p.xp||0),cd=abCd(p.role,l);
  if(p.used!=null&&mi-p.used<cd)return toast(`${p.n} can do this again in ${cd-(mi-p.used)} month${cd-(mi-p.used)===1?'':'s'}.`)||'cooldown';
- if((p.trust||50)<40)return toast(`${p.n} is not in the mood to go the extra mile for you right now.`)||'trust';
+ if((p.trust??50)<40)return toast(`${p.n} is not in the mood to go the extra mile for you right now.`)||'trust';
  const m=Math.max(0,mrr()),oc=Math.max(0,opsCost()),r=S.rival,fx={build:{usersPct:l},deal:{cash:Math.round(m*.15*l)},viral:{hype:3*l},save:{usersPct:l},rally:{morale:4*l},polish:{hype:2*l,usersPct:Math.ceil(l/2)},focus:{morale:2*l,usersPct:Math.ceil(l/2)},books:{cash:Math.round(m*.08*l)},sweep:{cash:Math.round(oc*.1*l)},terms:{cash:Math.round(oc*.12*l)},night:{morale:3*l,hype:2*l},audit:{hype:l},shield:{}}[A.k]||{};
  if((A.k==='shield'||A.k==='audit')&&r)r.str=Math.max(0,Math.round((r.str-(A.k==='shield'?.02:.01)*l)*100)/100);
- ap(fx,`${p.n}: ${A.n}`);stat('ability');p.used=mi;p.xp=(p.xp||0)+1;p.trust=clamp((p.trust||50)+2);log(`${p.n} used ${A.n}. ${A.d(l)}`,'good');trailPush(`${p.n}: ${A.n}`,'ability',0,0,0);save();render()}
+ ap(fx,`${p.n}: ${A.n}`);stat('ability');p.used=mi;p.xp=(p.xp||0)+1;p.trust=clamp((p.trust??50)+2);log(`${p.n} used ${A.n}. ${A.d(l)}`,'good');trailPush(`${p.n}: ${A.n}`,'ability',0,0,0);save();render()}
 export function peopleInfo(state?: any){if(state)bindView(state);if(!S||!S.ppl)return [];const mi=S.mi||0;return S.ppl.map((p: any)=>{const l=lvlOf(p.xp||0),A=ABIL[p.role],cd=abCd(p.role,l),wait=p.used==null?0:Math.max(0,cd-(mi-p.used));
- return{id:p.id,n:p.n,role:p.role,roleName:p.role==='cofounder'?'Co-founder':rn(p.role),tr:p.tr,trust:Math.round(p.trust||50),lvl:l,xp:p.xp||0,next:nextAt(p.xp||0),from:p.from||'',ab:A?{n:A.n,d:A.d(l),cd,wait,ok:wait===0&&(p.trust||50)>=40}:null}})}
+ return{career:p.career,pr:p.pr,memory:p.mem?.slice(-2),id:p.id,n:p.n,role:p.role,roleName:p.role==='cofounder'?'Co-founder':rn(p.role),tr:p.tr,trust:Math.round(p.trust??50),lvl:l,xp:p.xp||0,next:nextAt(p.xp||0),from:p.from||'',ab:A?{n:A.n,d:A.d(l),cd,wait,ok:wait===0&&(p.trust??50)>=40}:null}})}
 export function crewOf(state?: any){if(state)bindView(state);if(!S)return [];return crewFrom(S.ppl||[],S.co,new Date().toISOString().slice(0,10))}
 function peopleStep(){if(S.phase!=='hq')return;const ppl=(S.ppl=S.ppl||[]);crewMonth(ppl);cityStep();if(alumniStep())return;
  if(S.flags&&S.flags.priya==='cofounder'&&!ppl.some((p: any)=>p.role==='cofounder')&&!S.cofLeft)ppl.unshift({id:'p0',n:castName(S,'priya'),role:'cofounder',tr:'cofounder',trust:60,mi:S.mi||0,cities:S.cities.length});
@@ -3235,7 +3263,7 @@ const ACTIONS={
  land:(a: any)=>{if(S.phase!=='hq')return 'not now';const c=S.cities[int(a.k,0,S.cities.length-1)??-1],p=String(a.id||'');if(!c||!parcels(c).includes(p)||landOwned(c).includes(p))return 'bad land';return buyLand(c,p)},
  hire:(a: any)=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';const e: any=hire(a.r,a.i!=null&&a.i>0?S.cities[int(a.i,1,99)]:null);cameo('hire');return e},
  fire:(a: any)=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';return fire(a.r,a.i!=null&&a.i>0?S.cities[int(a.i,1,99)]:null)},
- cityLead:(a: any)=>{if(S.phase!=='hq')return 'not now';const c=S.cities[int(a.i,1,99)??-1];if(!c||c===homeCity())return 'bad city';const L=(S.leads=S.leads||{});if(!a.id){delete L[c];return null}const p=(S.ppl||[]).find((x: any)=>x.id===a.id);if(!p)return 'bad person';for(const k in L)if(L[k]===p.id)delete L[k];L[c]=p.id;p.trust=Math.min(100,(p.trust||50)+5);log(`${p.n} now leads ${c}.`,'good');return null},
+ cityLead:(a: any)=>{if(S.phase!=='hq')return 'not now';const c=S.cities[int(a.i,1,99)??-1];if(!c||c===homeCity())return 'bad city';const L=(S.leads=S.leads||{});if(!a.id){delete L[c];return null}const p=(S.ppl||[]).find((x: any)=>x.id===a.id);if(!p)return 'bad person';for(const k in L)if(L[k]===p.id)delete L[k];L[c]=p.id;p.trust=Math.min(100,(p.trust??50)+5);log(`${p.n} now leads ${c}.`,'good');return null},
  builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=builderCost();if(S.cash<c){toast(`Not enough cash: another builder costs ${money(c)}`);return 'cash'}S.cash-=OUT(c,'hire','Another builder crew');S.builders++;log('You hired another builder.','good')},
  pitch:()=>{if(S.phase!=='hq'||M)return 'not now';const g=GOALS[S.goal];if(g&&g.ipo)return pitchStart();return raiseStart()},
  deck:(a: any)=>{if(!M||M.k!=='deck')return 'not now';const i=int(a.i,0,2);if(i==null)return 'bad choice';return raiseDeck(i)},
