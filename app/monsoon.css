@@ -360,3 +360,23 @@ body:has(.noir-ranks){background:#080f1e}
  .rw-bids button{padding:10px;gap:3px}
  .rw-sign button{width:100%;white-space:normal}
 }
+
+.rw-reserve{display:flex;flex-wrap:wrap;gap:10px 22px;background:#0d1a30;border-radius:12px;padding:13px 16px;margin:12px 0}
+.rw-reserve span,.rw-spend small{font:500 13px/1.5 var(--fb);color:#c0d2ee}
+.rw-reserve b{display:block;color:white;font-size:17px}
+.rw-reserve span:last-child b{color:#ffca80}
+.rw-spend{display:grid;gap:3px;text-align:center}
+.rw-spend button:disabled+small{color:#ffbaaf}
+.rw-bids button small{display:flex;gap:3px 10px;flex-wrap:wrap}
+.rw-bids button small span{white-space:nowrap}
+.rw-volume{height:5px;background:#495a74;overflow:hidden;border-radius:5px;margin:4px 0}
+.rw-volume i{display:block;height:100%;background:#86d6ed;border-radius:inherit}
+.rw-bids button[aria-pressed=true] .rw-volume i{background:#ffc072}
+.turning-point.funding-2 figcaption strong,.turning-point.funding-1 figcaption strong{font:750 clamp(32px,5vw,46px)/1.05 var(--fb);color:#ffce85;letter-spacing:-.04em;text-shadow:0 3px 18px #071229}
+.turning-point.funding-2 figcaption b,.turning-point.funding-1 figcaption b{font-size:18px;letter-spacing:0}
+.turning-point.funding-2::before{background:linear-gradient(65deg,#071227 2%,#071227d9 33%,transparent 78%)}
+@media(max-width:520px){
+ .rw-reserve{gap:6px 12px;padding:10px}
+ .rw-reserve b{font-size:15px}
+ .rw-bids .rw-volume{margin:1px 0;height:3px}
+}

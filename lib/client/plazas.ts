@@ -37,7 +37,17 @@ export function commonSpaces(lots:Lot[],occupied:Set<number>,city:string,active:
 
 export function planting(T:any,plan:ReturnType<typeof commonSpaces>){
  const g=new T.Group(),blocks:number[][]=[],leaves:number[][]=[]
+ const pool=plan.gardens.find(lot=>lot.k%3===1)?.k
  for(const {x,z,k} of plan.gardens){
+  // Alternate tree squares with a stepped reflecting pool and flower beds.
+  if(k===pool){
+   blocks.push([x,.255,z,2.18,.06,2.18,0xd3bc9c],[x,.32,z,1.55,.12,1.55,0x52687b],
+    [x,.39,z,1.35,.04,1.35,0x4db5c6],[x,.5,z,.45,.24,.45,0xe7d7bf],
+    [x,.65,z,.72,.08,.72,0x8dd7e2],[x,.81,z,.18,.27,.18,0xc2f3fd])
+   for(const dx of [-.84,.84])for(const dz of [-.84,.84])
+    leaves.push([x+dx,.42,z+dz,.24,.25,.24,plan.style.bloom])
+   continue
+  }
   const side=k%2?1:-1,tx=x+.49*side,tz=z-.36
   blocks.push([x,.245,z,2.18,.04,2.18,0xa8aca3],[x,.276,z,1.95,.04,1.95,0x8fada0],
    [x,.308,z,.36,.026,2.12,0xe7d2b9],[x,.31,z+.42,2.15,.026,.3,0xe7d2b9],
@@ -58,7 +68,10 @@ export function planting(T:any,plan:ReturnType<typeof commonSpaces>){
     b(.8*side,1.76,-.25,.06,.58,.06,ink)
     b(.8*side-.17,1.88,-.25,.32,.22,.04,paint)
    }
-   for(let i=-3;i<=3;i++)b(i*.28,1.53,-.2,.28,.16,1.08,i%2?paint:cream)
+   b(0,1.52,-.2,1.97,.14,1.08,ink)
+   b(0,1.61,-.2,1.76,.05,.88,paint)
+   b(0,1.67,-.2,1.22,.07,.58,ink)
+   for(let i=-1;i<=1;i++)b(i*.29,1.73,-.2,.15,.05,.2+i*.1,cream)
    b(0,.58,.09,1.55,.53,.42,ink)
    for(let i=-2;i<=2;i++)b(i*.25,.94,.09,.18,.21,.22,i%2?cream:paint)
   }else if(type==='dispatch'){

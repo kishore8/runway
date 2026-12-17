@@ -1858,6 +1858,7 @@ function offerCard(card:any){
  const labels:Record<string,string>={paid:'Cover it',small:'Go small',split:'Split costs'}
  const pitch:Record<string,string>={paid:'“You cover onboarding and we’ll bring the whole group.”',small:'“We can start with a test group if you handle support.”',split:'“Half each? We can bring a smaller group and review the costs together.”'}
  const quote=bid?pitch[bid.flag?.pilot]||(bid.flag?.pilotClosed==='expand'?'“We can move ahead with the larger rollout.”':'“We’ll revise the size of the order.”'):null
+ const largest=Math.max(1,...card.c.map((c:any)=>c.fx?.users||0))
  const terms=(c:any)=>{
   const f=c.fx||{}
   return [f.cash?money(f.cash):'No upfront cost',f.users?'+'+fmt(f.users)+' '+U():f.usersPct?(f.usersPct>0?'+':'')+f.usersPct+'% '+U():'',f.morale?(f.morale>0?'+':'')+f.morale+' morale':'',f.hype?'+'+f.hype+' hype':''].filter(Boolean).join(' · ')
@@ -1865,8 +1866,8 @@ function offerCard(card:any){
  return `<section class="rw-deal">
   <header>${faceSVG('kabir',46)}<div><small>Buyer · ${esc(S.city)} · ${card.pilotStep} of 2</small><h2>${esc(card.title)}</h2></div></header>
   <p aria-live="polite">${esc(quote||card.text)}</p>
-  <div class="rw-bids">${card.c.map((c:any,i:number)=>`<button type="button" data-act="bidPreview" data-v="${i}" aria-pressed="${selected===i}"><b>${esc(labels[c.flag?.pilot]||c.l)}</b><small>${esc(terms(c))}</small></button>`).join('')}</div>
-  ${bid?`<div class="rw-sign"><span>Cash after this offer, before monthly costs <b>${money(S.cash+(bid.fx?.cash||0))}</b></span><button class="btn" data-act="choose" data-v="${selected}">Confirm · ${esc(bid.l)}</button></div>`:'<small>Pick an offer to hear the buyer’s response. You can change it before signing.</small>'}
+  <div class="rw-bids">${card.c.map((c:any,i:number)=>`<button type="button" data-act="bidPreview" data-v="${i}" aria-pressed="${selected===i}"><b>${esc(labels[c.flag?.pilot]||c.l)}</b>${c.fx?.users?`<span class="rw-volume" aria-hidden="true"><i style="width:${100*c.fx.users/largest}%"></i></span>`:''}<small>${terms(c).split(' · ').map(part=>`<span>${esc(part)}</span>`).join('')}</small></button>`).join('')}</div>
+  ${bid?`<div class="rw-sign"><span>Cash after this offer, before monthly costs <b>${money(S.cash+(bid.fx?.cash||0))}</b></span><button class="btn" data-act="choose" data-v="${selected}">Confirm · ${esc(bid.l)}</button></div>`:`<small>Preview an offer before signing.${card.pilotStep===1?' Bars compare customer numbers.':''}</small>`}
  </section>`
 }
 function cardPanel(){const o=S.out;
@@ -3034,6 +3035,14 @@ function keepDialogFocus(event:KeyboardEvent){
   event.preventDefault();(event.shiftKey?last:first).focus()
  }
 }
+function campaignSummary(){
+ const available=E.campaignCash(S)
+ return `<div class="rw-reserve"><span>Cash <b>${money(S.cash)}</b></span>${S.ap>0?`<span>Overdue bills <b>${money(S.ap)}</b></span><span>Available <b>${money(available)}</b></span>`:''}</div>`
+}
+function campaignButton(action:'expand'|'attack',i:number,cost:number){
+ const left=E.campaignCash(S)-cost
+ return `<div class="rw-spend"><button class="btn" data-act="${action}" data-v="${i}" ${left<0?'disabled':''}>${money(cost)}</button><small>${left<0?money(-left)+' short':money(left)+' left'}</small></div>`
+}
 function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTimeout(()=>{try{const op=!!$('#modal.on');document.body.classList.toggle('sheet-open',op);if(op)pauseMilestone();else if(CELQ.length)setTimeout(showMilestone,400)}catch(e){}},0);{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){/* show each result once, even if a later server answer still carries it */const key='evout:'+(P.id?(S.co||'')+'#'+P.id:String(P.r.luck||'')+String(P.r.t||''));const again=NOTEDK===key||NOTESEEN.has(key);NOTED=P;NOTEDK=key;NOTESEEN.add(key);if(!again)noteShow(P);send({type:'dismiss'});return}
  /* the daily stand-up is good news, not a decision: a notice, not a popup */if(!LM&&P&&P.k==='daily'&&NOTED!==P){NOTED=P;const dk='daily:'+P.n;if(!NOTESEEN.has(dk)){NOTESEEN.add(dk);noteShow({r:{luck:'Daily stand-up.',t:`Day ${P.n} streak: morale +${P.mo||5}, hype +${P.hy||5}. Come back tomorrow to keep it going.`}})}send({type:'dismiss'});return}}const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!md||!sh||!MOUNTED)return;const wasOpen=md.classList.contains('on')
  if(!M){
@@ -3089,10 +3098,10 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
   <div class="row">${p?`<button class="btn" data-act="collect" data-v="${b.i}" ${b.s<1?'disabled':''}>Collect</button>`:''}
   ${b.up?'':`<button class="btn ${p?'alt':''}" data-act="upgrade" data-v="${b.i}" ${mx||S.cash<c?'disabled':''}>${mx?(br?'Upgrade main HQ first':b.t==='hq'?'Max level':bc!==S.city?'Upgrade the office first':'Upgrade HQ first'):`Upgrade · ${money(c)} · ${upTime(n)}s`}</button>`}
   <button class="btn alt" data-act="close">Close</button></div>`}
- else if(M.k==='attack')h=`<h2>Take on a rival brand</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p><div class="blist">${M.rv.map((r: any,i: any)=>{const pc=Math.round(attackP()/(attackP()+r.p)*100);
-  return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">Power ${r.p} · about ${pc}% to win</div></div><button class="btn" data-act="attack" data-v="${i}" ${S.cash<r.cost?'disabled':''}>${money(r.cost)}</button></div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
- else if(M.k==='city')h=`<h2>Launch in a new city</h2><p class="muted">Every new city adds users now and speeds up growth everywhere. Strong local rivals can make a launch flop. Your attack power: ${attackP()}.</p><div class="blist">${M.rv.length?M.rv.map((r: any,i: any)=>{const a=attackP(),pc=Math.round(Math.min(.9,Math.max(.3,a/(a+r.diff)))*100);
-  return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st||'')} · Tier ${r.tier||2} · ${esc(r.lang||'')}</div><div class="muted">About +${fmt(r.gain)} ${U()}${r.vern?' (your local-language support helps)':''} · ${E.oddsWord(pc)}</div></div><button class="btn" data-act="expand" data-v="${i}" ${S.cash<r.cost?'disabled':''}>${money(r.cost)}</button></div>`}).join(''):'<p>You are live everywhere on the map.</p>'}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
+ else if(M.k==='attack')h=`<h2>Take on a rival brand</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p>${campaignSummary()}<div class="blist">${M.rv.map((r: any,i: any)=>{const pc=Math.round(attackP()/(attackP()+r.p)*100);
+  return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">Power ${r.p} · about ${pc}% to win</div></div>${campaignButton('attack',i,r.cost)}</div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
+ else if(M.k==='city')h=`<h2>Launch in a new city</h2><p class="muted">You pay even if the launch fails. A win opens a branch and boosts growth across cities.</p>${campaignSummary()}<div class="blist">${M.rv.length?M.rv.map((r: any,i: any)=>{const a=attackP(),pc=Math.round(Math.min(.9,Math.max(.3,a/(a+r.diff)))*100);
+  return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st||'')} · Tier ${r.tier||2} · ${esc(r.lang||'')}</div><div class="muted">About +${fmt(r.gain)} ${U()}${r.vern?' (your local-language support helps)':''} · ${E.oddsWord(pc)}</div></div>${campaignButton('expand',i,r.cost)}</div>`}).join(''):'<p>You are live everywhere on the map.</p>'}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
  else if(M.k==='blist'){const ci=vci(),mine=S.b.filter((b: any)=>Math.floor(b.i/PLOT)===ci),free=Array.from({length:PLOT},(_,k)=>ci*PLOT+k).filter(i=>plotOpen(i)&&!S.b.some((b: any)=>b.i===i));
   const grp: any=[];mine.forEach((b: any)=>{const g=grp.find((x: any)=>x.t===b.t);if(g)g.l.push(b);else grp.push({t:b.t,l:[b]})});
    if(M.capacity){const rank=(g:any)=>['farm','wh'].includes(g.t)?0:1;grp.sort((a:any,b:any)=>rank(a)-rank(b))}
