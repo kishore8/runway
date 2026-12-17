@@ -1418,7 +1418,12 @@ function setHTML(el: any,h: any){h=noUndef(LH(h));{const ci=S?countryInfo(S):nul
  const active=document.activeElement instanceof HTMLElement&&team&&el.contains(document.activeElement)?document.activeElement:null
  const focused=active?.closest<HTMLElement>('details[data-office]')?.dataset.office
  if(team)el.querySelectorAll('details[data-office][open]').forEach((d:any)=>offices.add(d.dataset.office))
+ // Live updates redraw this panel every few seconds. Remember every section the player opened or closed,
+ // keyed by its heading (numbers removed, since they tick), and put it back after the redraw.
+ const detKey=(d: any,seen: Map<string,number>)=>{const s=(d.querySelector(':scope>summary')?.textContent||'').replace(/[\d.,₹$£%+−-]+/g,'#').replace(/\s+/g,' ').trim().slice(0,80),n=seen.get(s)||0;seen.set(s,n+1);return s+'|'+n}
+ const detState=new Map<string,boolean>();{const seen=new Map<string,number>();el.querySelectorAll('details').forEach((d: any)=>detState.set(detKey(d,seen),d.open))}
  el.innerHTML=h
+ if(detState.size){const seen=new Map<string,number>();el.querySelectorAll('details').forEach((d: any)=>{const k=detKey(d,seen);if(detState.has(k))d.open=detState.get(k)})}
  if(team){
   el.querySelectorAll('details[data-office]').forEach((d:HTMLDetailsElement)=>{
    d.open=offices.has(d.dataset.office||'')

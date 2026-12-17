@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 test('the client only sends action fields the server accepts', () => {
-  const route = fs.readFileSync(new URL('../app/api/game/action/route.ts', import.meta.url), 'utf8');
-  const body = route.slice(route.indexOf('const Action = z'), route.indexOf('.strict();'));
+  // the shape check lives in its own module, shared by the action route
+  const route = fs.readFileSync(new URL('../lib/game/action-schema.ts', import.meta.url), 'utf8');
+  const body = route.slice(route.indexOf('const Action = z'), route.indexOf('.strict()'));
   const allowed = new Set([...body.matchAll(/^\s{4}([a-zA-Z]+):/gm)].map((m) => m[1]));
   const ui = fs.readFileSync(new URL('../lib/client/game-ui.ts', import.meta.url), 'utf8');
   const sent = new Set<string>();
