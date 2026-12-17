@@ -83,10 +83,12 @@ export function syncPortrait(host: HTMLElement, mood: Mood | null, reduced: bool
   svg.innerHTML = portraitArt()
   host.prepend(svg)
   const resize = () => {
-    const frame = portraitFrame(host.clientWidth,host.clientHeight,matchMedia('(max-width: 760px)').matches)
+    /* phones use a top crop above the card; with the card lowered (body.see-city) the full-screen crop, same as the background */
+    const frame = portraitFrame(host.clientWidth,host.clientHeight,matchMedia('(max-width: 760px)').matches&&!document.body.classList.contains('see-city'))
     for (const [key,value] of Object.entries(frame)) svg.style.setProperty(key,value+'px')
   }
   resize()
+  host.addEventListener('runway:refit',resize)
   const observer = new ResizeObserver(resize)
   observer.observe(host)
   const layers = Array.from(svg.querySelectorAll<SVGElement>('[data-layer]'))

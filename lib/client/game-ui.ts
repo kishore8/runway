@@ -1438,9 +1438,10 @@ function illustratedCity(){
  const city=(S.phase==='intro'?($('#ct')?.value||CT0()):vcity()||S.city)||'Runway'
  const hq=S.phase==='hq',level=hq?hqL():0
  const failed=S.phase==='over'&&['broke','burnout'].includes(S.end)
- const key=[city,level,lightMode,failed].join('|')
+ const props=S&&S.co&&S.phase!=='intro'?propsFor(city).map((p: any)=>p.k):[]
+ const key=[city,level,lightMode,failed,props.join(',')].join('|')
  if(art.dataset.scene!==key){
-  art.innerHTML=cityArt(city,failed?2:lightMode,level,failed)
+  art.innerHTML=cityArt(city,failed?2:lightMode,level,failed,props)
   art.dataset.scene=key
  }
  let nav:any=host.querySelector('.sky-nav')
@@ -1473,7 +1474,7 @@ function updateCityView(){
  if(!W.on){fallbackWorld();return}
  try{sync3D()}catch(err){console.warn('Switching to illustrated view',err);dispose3D();fallbackWorld()}
 }
-function shell(){if($('#shell')||!$('#app'))return;$('#app').innerHTML=`<div class="ticker" id="ticker" aria-live="polite"></div><div id="shell" class="shell"><div class="main"><div id="sh" class="sh"></div><div class="world" id="world"><div class="hud" id="hud"></div><div class="hud2" id="hud2"></div><button class="coach" id="coach" data-act="coach" hidden></button></div><div id="below"></div></div><aside class="panel side" id="side"></aside><button class="sidetog" id="sidetog" data-act="sideTog" aria-controls="side" aria-label="Show or hide the overview panel">☰</button><button class="peek" id="peek" data-act="sideTog" hidden></button></div>`;
+function shell(){if($('#shell')||!$('#app'))return;$('#app').innerHTML=`<div class="ticker" id="ticker" aria-live="polite"></div><div id="shell" class="shell"><div class="main"><div id="sh" class="sh"></div><div class="world" id="world"><div class="hud" id="hud"></div><div class="hud2" id="hud2"></div><button class="coach" id="coach" data-act="coach" hidden></button><button class="seecity" id="seecity" data-act="seeCity" aria-pressed="false">Lower card</button></div><div id="below"></div></div><aside class="panel side" id="side"></aside><button class="sidetog" id="sidetog" data-act="sideTog" aria-controls="side" aria-label="Show or hide the overview panel">☰</button><button class="peek" id="peek" data-act="sideTog" hidden></button></div>`;
  if(!init3D($('#world')))$('#world').classList.add('no3d');
  {const sd=$('#side');if(sd)sd.addEventListener('click',(e: any)=>{if(SIDEOFF&&innerWidth<=760&&S&&S.phase==='hq'){e.preventDefault();e.stopPropagation();A.sideTog()}},true)}}
 /* soonest deadline first; messages with no deadline last. The banner's "Next: answer…" and the inbox use the same order */
@@ -3073,7 +3074,8 @@ const A: any={
  caseAns:async (v: any)=>{if(!LM||LM.k!=='case')return;CASEA.push(+v);if(CASEA.length<3){renderModal();return}renderModal();const ans=CASEA.slice(0,3);send({type:'fcase',ans})},
  caseShare:()=>caseShare(),
  sideTog:()=>{SIDEOFF=!SIDEOFF;try{localStorage.setItem('pinkslip-side',SIDEOFF?'off':'on')}catch(e){}render()},
- noir:()=>{streetView=!streetView;render()},
+ seeCity:()=>{/* phones: slide the month's card down to a slim strip so the city or painting can be seen, and back */const on=!document.body.classList.contains('see-city');document.body.classList.toggle('see-city',on);const b=$('#seecity');if(b){b.textContent=on?'Show card':'Lower card';b.setAttribute('aria-pressed',String(on))}$('#world')?.dispatchEvent(new Event('runway:refit'))},
+  noir:()=>{streetView=!streetView;render()},
  lightCycle:()=>{lightMode=(lightMode+1)%3;try{localStorage.setItem('runway-light',String(lightMode))}catch{}render()},
  capacityList:()=>{LM={k:'blist',capacity:true};renderModal()},
  mute:()=>{SND.on=!SND.on;try{localStorage.setItem('pinkslip-sound',SND.on?'on':'off')}catch(e){}renderBar();if(SND.on)snd('ok')},

@@ -671,3 +671,18 @@ body #below .cities .ctab,body #below .cities .ctab.on,body #below .cities>.btn{
 body .shell.ph-intro #below{background:var(--panel)!important}
 .in-panel .in-cty[aria-checked=true]{background:var(--panel2)!important}
 .in-panel .in-sym{width:auto!important;min-width:40px;padding:0 6px}
+
+/* the vector skyline's rain drifts; still for reduced motion */
+@media (prefers-reduced-motion:no-preference){.city-art .rw-rain{animation:rwRain 1.1s linear infinite}}
+@keyframes rwRain{from{transform:translate(0,0)}to{transform:translate(-9px,26px)}}
+
+/* Phones: lower the month's card to see the city (the art was mostly hidden under it) */
+.seecity{display:none}
+@media (max-width:760px){
+ body.stage .shell:not(.ph-intro) .seecity{display:inline-flex;position:absolute;right:10px;top:10px;z-index:6;align-items:center;min-height:36px;padding:0 12px;border-radius:12px;border:1px solid var(--line2);background:color-mix(in srgb,var(--panel) 92%,transparent);color:var(--ink);font:600 13px/1 var(--fb);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+ body.stage #below{transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+ body.stage.see-city #below{transform:translateY(calc(100% - 64px))}
+ body.stage.see-city .coach{display:none!important}}
+@media (prefers-reduced-motion:reduce){body.stage #below{transition:none}}
+/* card lowered: the painting fills the screen with the desktop crop (the face layer refits to match) */
+@media (max-width:760px){body.stage.see-city .world[data-noir=founder]{background-size:cover;background-position:70% 35%}}
