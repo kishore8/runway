@@ -674,7 +674,7 @@ body .shell.ph-intro #below{background:var(--panel)!important}
 /* Phones: lower the month's card to see the city (the art was mostly hidden under it) */
 .seecity{display:none}
 @media (max-width:760px){
- body.stage .shell:not(.ph-intro) .seecity{display:inline-flex;position:absolute;right:10px;top:10px;z-index:6;align-items:center;min-height:36px;padding:0 12px;border-radius:12px;border:1px solid var(--line2);background:color-mix(in srgb,var(--panel) 92%,transparent);color:var(--ink);font:600 13px/1 var(--fb);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+ body.stage .shell.ph-garage .seecity{display:inline-flex;position:absolute;right:10px;top:10px;z-index:6;align-items:center;min-height:36px;padding:0 12px;border-radius:12px;border:1px solid var(--line2);background:color-mix(in srgb,var(--panel) 92%,transparent);color:var(--ink);font:600 13px/1 var(--fb);box-shadow:0 2px 0 rgba(0,0,0,.35)}
  body.stage #below{transition:transform .32s cubic-bezier(.2,.8,.2,1)}
  body.stage.see-city #below{transform:translateY(calc(100% - 64px))}
  body.stage.see-city .coach{display:none!important}}
@@ -686,3 +686,8 @@ body .shell.ph-intro #below{background:var(--panel)!important}
 .in-cof{margin-top:18px}
 .in-cof-row{display:flex;gap:8px;margin-top:6px}
 .in-cof-row .btn[aria-checked=true]{border-color:var(--acc)!important;background:var(--panel2)!important;box-shadow:0 0 0 1px var(--acc) inset,0 3px 0 rgba(0,0,0,.35)}
+
+/* the lowered-card button only matters while the tall monthly card shows (garage); a long company name never runs under it */
+@media (max-width:760px){body.stage .shell.ph-garage .hud>:first-child{max-width:calc(100% - 128px)}}
+/* city dock: wrapped buttons start on the left (they hung right with a hole beside them) */
+body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:8px;margin-left:0!important}
