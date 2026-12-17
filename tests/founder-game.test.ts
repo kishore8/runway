@@ -32,7 +32,7 @@ for(const choice of [0,1])test('a '+(choice?'small':'subsidised')+' pilot return
  let s=start({origin:choice?'student':'quit'}),now=time
  const step=(type:string,i=0)=>{
   now+=1000
-  const r=E.act(s,{type,i},now)
+  const r=E.act(s,{type,i,pilot:type==='next'&&s.mi===1},now)
   assert.ok(!r.error,String(r.error))
   s=r.state
  }
@@ -52,4 +52,35 @@ for(const choice of [0,1])test('a '+(choice?'small':'subsidised')+' pilot return
   step('next')
  }
  assert.fail('renewal never arrived')
+})
+
+test('passing on the contract leaves the ordinary draw available',()=>{
+ const s=E.act(start(),{type:'choose',i:0},time+1).state
+ const r=E.act(s,{type:'next'},time+2)
+ assert.ok(!r.error)
+ assert.equal(r.state.flags.pilotStart,undefined)
+})
+
+test('campus support promises survive a reload and return only after three months',()=>{
+ let s=start({demo:true}),now=time
+ s.flags={...s.flags,pilot:'small',pilotClosed:'protect',priya:'cofounder'}
+ s.miU=0;s.mi=3;s.clock=360;s.nextEvent=361;s.cash=5e8
+ const event=()=>{
+  for(let i=0;i<36;i++){
+   if(s.pending?.k==='event'&&s.pending.e.arc?.name==='After the pilot')return s.pending.e
+   if(s.pending)s=E.act(s,s.pending.k==='event'?{type:'ev',i:0}:{type:'dismiss'},now).state
+   s.nextEvent=s.clock+1
+   s=E.advance(s,now+=5000).state
+  }
+  assert.fail('campus follow-up missing')
+ }
+ assert.match(event().text,/small pilot/)
+ s=JSON.parse(JSON.stringify(E.act(s,{type:'ev',i:1},now).state))
+ assert.equal(s.flags.contractTeam,'nights')
+ const mi=s.flags.contractTeamAt
+ s.clock+=360;s.mi+=3
+ assert.match(event().title,/night shift/)
+ assert.ok(s.mi>=mi+3)
+ s=E.act(s,{type:'ev',i:0},now).state
+ assert.equal(s.flags.contractEnd,'team')
 })

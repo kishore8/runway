@@ -165,3 +165,105 @@ body:has(.noir-ranks){background:#080f1e}
  .result-facts{grid-template-columns:1fr;gap:4px}
  .result-facts>div{display:flex;align-items:center;justify-content:space-between}
 }
+
+/* Finance sheet. Keep the live balance separate from closed statements. */
+#sheet .finance{--fn-gap:14px;--fn-rule:#304263;--fin-soft:#b1c4e1;--fin-blue:#84c9ff;--fin-gold:#ffbd65;color:#f5f6ff;font-variant-numeric:tabular-nums}
+#sheet .finance .fn-top{background:#0c172b;border-color:#2c3b56}
+#sheet .finance .fn-head{justify-content:space-between;align-items:center;gap:3px 16px}
+#sheet .finance .fn-head h2{font:650 23px/1.25 var(--fb);letter-spacing:-.6px;margin:0}
+#sheet .finance .fn-head p{color:var(--fin-soft);overflow-wrap:anywhere}
+#sheet .finance .fn-tabs{display:grid;grid-template-columns:1.4fr repeat(3,1fr) 1.2fr;gap:2px;mask-image:none;-webkit-mask-image:none;padding:0;margin:8px 0 0!important;overflow:visible}
+#sheet .finance .fn-tab{justify-content:center;margin:0;padding:0 2px!important;border:0;border-bottom:3px solid transparent;font:600 clamp(12px,2.6vw,15px)/1.2 var(--fb);min-width:0;white-space:normal;color:var(--fin-soft)}
+#sheet .finance .fn-tab.on{color:var(--fin-gold);background:linear-gradient(transparent,#ffbd6511);border-color:currentColor}
+#sheet .finance :is(button,summary):focus-visible{outline:2px solid #ffda95;outline-offset:-3px}
+#sheet .finance .fn-body{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:16px 0 24px}
+#sheet .finance .fn-body>*{min-width:0;margin-block:0}
+#sheet .finance :is(.fn-card,.fn-fold,.balance-history,.bank-now){box-sizing:border-box;background:#101e36;border:1px solid #304361;border-radius:15px;box-shadow:none;min-width:0}
+#sheet .finance :is(.fn-card,.bank-now,.balance-history){padding:clamp(14px,3vw,22px)}
+#sheet .finance .bank-now{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;background:radial-gradient(ellipse at 90% -10%,#284975,transparent 70%),linear-gradient(115deg,#182b47,#13233d);border-color:#465f83}
+#sheet .finance :is(.bank-now,.balance-history) span{font-size:13px;line-height:1.45;color:var(--fin-soft)}
+#sheet .finance :is(.bank-now,.balance-history) strong{display:block;margin-top:4px;font:650 clamp(19px,3.4vw,30px)/1.14 var(--fb);letter-spacing:-.035em;overflow-wrap:anywhere}
+#sheet .finance .bank-now>div:first-child strong{color:#ffcb80}
+#sheet .finance .bank-now>div:nth-child(2){text-align:right}
+#sheet .finance :is(.bank-now,.balance-history)>p{grid-column:1/-1;margin:0;color:#d5e2f7;font-size:14px;line-height:1.5}
+#sheet .finance .bank-pace,.balance-history header,.cash-axis{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#sheet .finance .bank-pace{grid-column:1/-1;padding-top:11px;border-top:1px solid #ffffff25}
+#sheet .finance .bank-pace b{color:#fff;margin-left:4px}
+#sheet .finance .fn-jump{background:#213755;border:1px solid #48648b;color:#dcedff;font:600 13px var(--fb);padding:8px 12px;min-height:44px;border-radius:10px;cursor:pointer}
+#sheet .finance .cash-bars{display:flex;position:relative;height:105px;margin-top:12px;background:linear-gradient(transparent 49.5%,#526988 49.5% 50.5%,transparent 50.5%)}
+#sheet .finance .cash-bars button{position:relative;cursor:pointer;flex:1;min-width:0;padding:0;border:0;background:transparent;border-radius:6px}
+#sheet .finance .cash-bars button:is(:hover,[aria-pressed=true]){background:#91c4ff1a}
+#sheet .finance .cash-bars button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #91c4ff80}
+.cash-bars i{position:absolute;left:50%;transform:translateX(-50%);bottom:50%;background:#84c9ff;width:min(60%,26px);border-radius:4px 4px 0 0}
+.cash-bars i.out{top:50%;bottom:auto;background:#ff907f;border-radius:0 0 4px 4px}
+.cash-bars i.flat{background:#c9d6ed}
+#sheet .finance .cash-axis span{font-size:11px;margin-top:5px}
+#sheet .finance .closing-figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:14px 0}
+#sheet .finance .closing-figures strong{font-size:clamp(15px,2.6vw,21px)}
+#sheet .finance .neg{color:#ff9e8f}
+#sheet .finance .pos{color:#89d6ff}
+#sheet .finance .lesson{background:none;padding:0;border:none;border-top:1px solid #324463;border-radius:0;margin:14px 0 0}
+#sheet .finance .lesson summary{padding:14px 0 0;color:#ffd18d;cursor:pointer}
+#sheet .finance .lesson[open] summary{padding-bottom:14px}
+#sheet .finance .fn-folds{display:grid;gap:9px}
+#sheet .finance .fn-fold>summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;cursor:pointer;padding:14px 16px;list-style:none}
+#sheet .finance .fn-fold>summary:before{display:none}
+#sheet .finance .fn-fold>summary:after{content:'+';margin-left:auto;position:static;transform:none;color:#ffcb80;border:0;font-size:18px}
+#sheet .finance .fn-fold[open]>summary:after{content:'−'}
+#sheet .finance .fn-fold .fn-fs{color:var(--fin-soft);font-size:13px}
+#sheet .finance .fn-card h3,#sheet .finance .cfo-tips h3{font:650 18px/1.3 var(--fb);letter-spacing:-.02em}
+#sheet .finance .fn-lever input{accent-color:#ffc574;min-height:32px;cursor:pointer}
+#sheet .finance .fn-table,#sheet .finance .fn-stmt-wrap{max-width:100%;overflow:auto}
+#sheet .finance :is(.fn-table,.fn-stmt) td{font-variant-numeric:tabular-nums;white-space:nowrap}
+#sheet .finance .fn-actions{padding:12px 0 0;background:none}
+@media(max-width:480px){
+ #sheet .finance .closing-figures span{font-size:11px}
+ #sheet .finance .fn-head p{font-size:12px}
+ #sheet .finance .fn-fold>summary{display:grid;grid-template-columns:1fr auto}
+ #sheet .finance .fn-fold>summary:after{grid-area:1/2}
+ #sheet .finance .fn-fs{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:no-preference){
+ #sheet .finance .cash-bars i{animation:cashRise .32s ease-out;transform-origin:bottom}
+ #sheet .finance .cash-bars i.out{transform-origin:top}
+ @keyframes cashRise{from{transform:translateX(-50%) scaleY(.05)}}
+}
+/* homepage hero: the painted Bengaluru campus at night (the founder portrait read as the player) */
+.noir-home .lp-city{position:absolute;inset:0;z-index:-2;pointer-events:none;background:url('/runway/campus.webp') right 38% / auto 122% no-repeat}
+@media(max-width:760px){.noir-home .lp-city{bottom:auto;height:clamp(280px,69vw,460px);background-position:56% 50%;background-size:cover}}
+#sheet .finance .overview-top{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+#sheet .finance .overview-top>*{min-width:0;margin:0}
+#sheet .finance .cfo-tips .tip.good{border-color:#87caff}
+#sheet .finance .cfo-tips h3 small{display:none}
+#sheet .finance .cfo-tips .tip p{font-size:14px;line-height:1.5}
+#sheet .finance .fn-body{container-type:inline-size}
+@container(min-width:700px){
+ #sheet .finance .overview-top{grid-template-columns:minmax(0,.95fr) minmax(0,1.2fr);grid-template-rows:auto 1fr}
+ #sheet .finance .overview-top .balance-history{grid-area:1/2/3/3}
+ #sheet .finance .overview-top .bank-now strong{font-size:24px}
+ #sheet .finance .overview-top .bank-now{padding:18px}
+ #sheet .finance .overview-top .cfo-tips{align-self:start}
+ #sheet .finance .cash-bars{height:122px}
+}
+.venture-scene{position:relative;overflow:hidden;background:#121f3d;border-radius:16px;margin:14px 0 18px;isolation:isolate}
+.venture-scene svg{display:block;width:100%;height:clamp(130px,23vh,220px);object-fit:cover}
+.venture-scene figcaption{position:absolute;bottom:0;padding:28px 16px 13px;background:linear-gradient(transparent,#030a1bf5);color:#ffda94;width:100%;font:650 13px/1.4 var(--fb);letter-spacing:.04em}
+.venture-scene .bell{transform-origin:320px 48px}
+@media(prefers-reduced-motion:no-preference){
+ .venture-scene .bell{animation:bellStrike 1.65s ease-out}
+ @keyframes bellStrike{0%{transform:rotate(-28deg)}25%{transform:rotate(23deg)}50%{transform:rotate(-14deg)}75%{transform:rotate(7deg)}}
+}
+.venture-scene .exchange-bell{position:absolute;inset:0;background:radial-gradient(ellipse at center,#0a102f88,transparent 68%)}
+.venture-scene>svg:first-child{position:relative;animation:sceneArrival .7s ease-out}
+@keyframes sceneArrival{from{opacity:.45;transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.venture-scene>svg:first-child{animation:none}}
+#sheet .finance :is(.fn-fold,details.fold)>summary:after{content:'+';width:auto;height:auto;transform:none;margin-top:0;border:0;color:#ffcb80;font:500 19px/1 var(--fb)}
+#sheet .finance :is(.fn-fold,details.fold)[open]>summary:after{content:'−';transform:none}
+
+#sheet .finance .lesson summary{list-style:none;display:flex;justify-content:space-between;gap:12px}
+#sheet .finance .lesson summary::-webkit-details-marker{display:none}
+#sheet .finance .lesson summary:after{content:'+'}
+#sheet .finance .lesson[open] summary:after{content:'−'}
+#sheet .finance .plan-preview{padding:12px 14px;color:#dbeaff;background:#1b3150;border-radius:10px;line-height:1.5;font-size:14px}
+#sheet .finance .fn-actions button{min-height:44px}
+@media(max-width:600px){#sheet .finance .overview-top .balance-history{grid-row:2}}

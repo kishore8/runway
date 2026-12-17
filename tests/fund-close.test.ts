@@ -12,5 +12,5 @@ for (const seed of [1009, 1057]) test(`careful coffee company (seed ${seed}) rea
     }
   } } as any);
   assert.notEqual(r.end, 'long', `still running at month ${r.gameMonths}`);
-  assert.ok(['acq', 'retire', 'ipo', 'broke', 'burnout', 'ousted'].includes(r.end), r.end);
+  assert.ok(['acq', 'retire', 'ipo', 'leader', 'broke', 'burnout', 'ousted'].includes(r.end), r.end);
 });

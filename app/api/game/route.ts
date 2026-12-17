@@ -63,6 +63,7 @@ const NewGame = z.object({
   aiOn: z.boolean().default(true),
   retry: z.boolean().default(false), // same market as the last finished company
   origin: z.enum(['laidoff', 'quit', 'student', 'heir', 'returnee', 'serial']).default('laidoff'), // who the founder is (lib/engine/origins.ts)
+  cofG: z.enum(['f', 'm', 'n']).default('f'), // the co-founder, if you take one on: a woman, a man, or rather not say (they/them) (lib/engine/cofounder.ts)
 });
 
 /** Start a new company (replaces any active one). */

@@ -585,17 +585,15 @@ body.stage .shell.ph-intro #below{background:var(--panel)!important}
 .btn.alt:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
 .btn:focus-visible{outline:2px solid var(--acc2);outline-offset:3px}
 
-/* Decision choices: playable cards. The chevron is pinned right so it never wraps under the text. */
+/* Decision choices: playable cards. */
 .choices{display:grid;gap:8px}
 .choices .btn{display:block;position:relative;width:100%;text-align:left;
  background:var(--panel2);color:var(--ink);border:1.5px solid var(--line2);
- border-radius:12px;padding:12px 40px 12px 14px;min-height:48px;font:600 var(--t2)/1.3 var(--fb);box-shadow:0 3px 0 #0a0f1c}
-.choices .btn::after{content:'';position:absolute;right:16px;top:50%;width:8px;height:8px;margin-top:-4px;border-right:2px solid var(--acc);border-top:2px solid var(--acc);transform:rotate(45deg);opacity:.65;transition:transform .2s var(--spring),opacity .2s}
+ border-radius:12px;padding:12px 14px;min-height:48px;font:600 var(--t2)/1.3 var(--fb);box-shadow:0 3px 0 #0a0f1c}
 .choices .btn:hover{border-color:var(--acc);background:#243152;box-shadow:0 4px 0 #0a0f1c}
-.choices .btn:hover::after{transform:translateX(3px) rotate(45deg);opacity:1}
 .choices .btn:active{box-shadow:0 1px 0 #0a0f1c}
 .choices .btn:focus:not(:focus-visible){border-color:var(--line2)}
-#side .choices .btn{padding:10px 36px 10px 12px;min-height:42px;font-size:var(--t1)}
+#side .choices .btn{padding:10px 12px;min-height:42px;font-size:var(--t1)}
 @media (min-width:761px){.choices{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
 
 /* The month's card lands instead of sliding: a short ease-out rise with a little settle. */
@@ -614,7 +612,7 @@ body.stage .shell.ph-intro #below{background:var(--panel)!important}
 /* Motion budget: nothing bobs or flashes forever. Only a short runway pulses, because that is real danger. */
 .coach,.cd.hot b{animation:none!important}
 
-@media (prefers-reduced-motion:reduce){#below>.panel{animation:none}.btn,.choices .btn::after{transition:none}}
+@media (prefers-reduced-motion:reduce){#below>.panel{animation:none}.btn{transition:none}}
 
 /* an empty toast or hint never shows as a blank bar */
 .toast:empty,.coach:empty{display:none!important}
@@ -658,11 +656,9 @@ body.stage #below [data-act=next]{box-shadow:0 -18px 16px var(--panel),0 3px 0 v
 /* city tab shares the 12px button shape (a more specific pill rule won before) */
 body #below .cities .ctab,body #below .cities .ctab.on,body #below .cities>.btn{border-radius:12px!important}
 
-/* Desk options are playable cards like decision choices: pressable edge, chevron, hover */
-.dk .dk-o{position:relative;display:block;width:100%;text-align:left;background:var(--panel2)!important;border:1.5px solid var(--line2)!important;border-radius:12px!important;padding:11px 40px 11px 14px!important;box-shadow:0 3px 0 #0a0f1c!important}
-.dk .dk-o::after{content:'';position:absolute;right:16px;top:50%;width:8px;height:8px;margin-top:-4px;border-right:2px solid var(--acc);border-top:2px solid var(--acc);transform:rotate(45deg);opacity:.65;transition:transform .2s var(--spring),opacity .2s}
+/* Desk options are playable cards like decision choices: pressable edge and hover */
+.dk .dk-o{position:relative;display:block;width:100%;text-align:left;background:var(--panel2)!important;border:1.5px solid var(--line2)!important;border-radius:12px!important;padding:11px 14px!important;box-shadow:0 3px 0 #0a0f1c!important}
 .dk .dk-o:hover{border-color:var(--acc)!important}
-.dk .dk-o:hover::after{transform:translateX(3px) rotate(45deg);opacity:1}
 .dk .dk-o:active{transform:translateY(2px);box-shadow:0 1px 0 #0a0f1c!important}
 /* short action buttons never wrap their label onto two lines */
 .btn.sm,.chain-card .btn,.sheet .row>.btn{white-space:nowrap}
@@ -686,3 +682,8 @@ body .shell.ph-intro #below{background:var(--panel)!important}
 @media (prefers-reduced-motion:reduce){body.stage #below{transition:none}}
 /* card lowered: the painting fills the screen with the desktop crop (the face layer refits to match) */
 @media (max-width:760px){body.stage.see-city .world[data-noir=founder]{background-size:cover;background-position:70% 35%}}
+
+/* setup: choose your co-founder */
+.in-cof{margin-top:18px}
+.in-cof-row{display:flex;gap:8px;margin-top:6px}
+.in-cof-row .btn[aria-checked=true]{border-color:var(--acc)!important;background:var(--panel2)!important;box-shadow:0 0 0 1px var(--acc) inset,0 3px 0 rgba(0,0,0,.35)}

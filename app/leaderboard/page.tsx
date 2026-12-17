@@ -8,7 +8,7 @@ import { PACKS, money as pmoney } from '@/lib/engine/countries';
 // and the CI build has no Supabase URL ("supabaseUrl is required"). The cached data comes from /api/leaderboard.
 export const dynamic = 'force-dynamic';
 
-const ENDN: Record<string, string> = { ipo: 'Listed', acq: 'Acquired', retire: 'Retired', ousted: 'Ousted by the board', broke: 'Ran out of cash', burnout: 'Burned out' };
+const ENDN: Record<string, string> = { ipo: 'Listed', acq: 'Acquired', leader: 'Category leader', retire: 'Handed over', ousted: 'Ousted by the board', broke: 'Ran out of cash', burnout: 'Burned out' };
 const FLAGS: Record<string, string> = { in: '🇮🇳', us: '🇺🇸', uk: '🇬🇧', sg: '🇸🇬', ae: '🇦🇪', ng: '🇳🇬' };
 const byCountry = (n: number, c: string) => ((PACKS as any)[c] ? pmoney((PACKS as any)[c], n) : inr(n));
 const season = () => { const d = new Date(); return `${d.getUTCFullYear()}-Q${Math.floor(d.getUTCMonth() / 3) + 1}`; };

@@ -4,7 +4,7 @@ import { adminClient } from '@/lib/supabase/server';
 import '@/lib/engine/content'; // story arcs: server only
 import { needsSave } from '@/lib/game/save-policy';
 import { trimForClient } from '@/lib/game/history';
-import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue, type GameState, type GameEvent } from '@/lib/engine/core';
+import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue, endWin, type GameState, type GameEvent } from '@/lib/engine/core';
 import { generateEvent, spendAi } from '@/lib/ai/gm';
 import { withContext, publishNews, istDay } from '@/lib/game/liveops';
 import { LESSON_FOR, founderDNA } from '@/lib/engine/core';
@@ -256,7 +256,7 @@ async function recordBrainSamples(s: GameState) {
     const rows = (s.bsm || []) as { mi: number; v: number[]; kind: string; wv: number }[];
     if (!rows.length) return;
     const game = crypto.randomUUID();
-    const won = s.end === 'ipo' || (s.end === 'acq' && (s.payout || 0) > 0);
+    const won = endWin(s);
     const last = s.mi || 0;
     await db().from('brain_samples').insert(rows.map((r) => ({
       game, mi: r.mi, v: r.v, kind: r.kind, wv: r.wv,
