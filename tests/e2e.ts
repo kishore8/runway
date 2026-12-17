@@ -7,6 +7,7 @@ import { play } from './sim.ts';
 import { indiaRe } from '../lib/engine/countries/base.ts';
 
 const PER = Number(process.argv[2] || 4);
+if (process.env.SHOCK_P) (E as any).setShockP(Number(process.env.SHOCK_P));
 const COUNTRIES = ['in', 'us', 'uk', 'sg', 'ae', 'ng'];
 const ORIGINS = ['laidoff', 'quit', 'student', 'heir', 'returnee', 'serial'];
 const STYLES = ['diligent', 'lazy', 'risky'] as const;

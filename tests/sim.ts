@@ -23,7 +23,7 @@ const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) =>
 let CASH = 0;
 function smartPick(cs: any[], allowed: number[]): number {
   const X = E as any; let best = -1, bs = -9;
-  for (const j of allowed) { const c = cs[j]; if (!c || c.shut || c.sell || c.pe || c.loan) continue; const o = c.odds ? X.oddsNow(c) : null; let sc = o ? (o.p >= 0.6 ? 1 + o.p : o.p - 0.5) : 1.5; /* a careful founder also reads the price: a sure thing that costs more than 8% of the bank balance loses to a free safe choice */ if (process.env.BOT_COST !== '0' && !o && c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, CASH) * 0.08) sc = 1.2; if (sc > bs) { bs = sc; best = j; } }
+  for (const j of allowed) { const c = cs[j]; if (!c || c.shut || c.sell || c.pe || c.loan) continue; const o0 = c.odds ? X.oddsNow(c) : null; /* players see only a rough label, so the bot reads the label too */ const o = o0 ? { p: ({ 'Very likely': .88, 'Likely': .7, 'Could go either way': .52, 'Long shot': .32, 'Very long shot': .12 } as any)[X.oddsWord(o0.p)] ?? o0.p } : null; let sc = o ? (o.p >= 0.6 ? 1 + o.p : o.p - 0.5) : 1.5; /* a careful founder also reads the price: a sure thing that costs more than 8% of the bank balance loses to a free safe choice */ if (process.env.BOT_COST !== '0' && !o && c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, CASH) * 0.08) sc = 1.2; if (sc > bs) { bs = sc; best = j; } }
   return best;
 }
 export function play(seed: number, style: Style, sector: string, city: string, year: number, country = 'in', sink?: (v: any) => void, opts: PlayOpts = {}) {
@@ -97,7 +97,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if (p.k === 'event') { const c = p.e.c; const sell = c.findIndex((x: any) => x.sell || x.pe); /* nobody picks 'close the company' at random: only a lazy founder gives up that way, and only sometimes */const open = c.map((x: any, j: number) => (x.shut && !(style === 'lazy' && R() < 0.3) ? -1 : j)).filter((j: number) => j >= 0); /* a careful founder whose company has stopped growing takes a fair strategic offer (one that pays them) */const fair = c.findIndex((x: any) => x.sell && !x.pe); const smart = style === 'diligent' && process.env.SMART !== '0' ? smartPick(c, open) : -1; const i = smart >= 0 && sell < 0 ? smart : sell >= 0 ? (style === 'risky' && R() < 0.3 ? sell : style === 'diligent' && fair >= 0 && (state.mi || 0) >= 60 && (() => { const ms = state.fin?.months || []; return ms.length > 3 && ms[ms.length - 1].rev < ms[ms.length - 4].rev * 1.06; })() ? fair : c.length - 1) : open.length ? open[Math.floor(R() * open.length)] : Math.floor(R() * c.length); act({ type: 'ev', i }); continue; }
       if (p.k === 'pitch') { act({ type: 'pa', i: style === 'risky' ? Math.floor(R() * p.qs[p.step].a.length) : 0 }); continue; }
       if (p.k === 'deck') { act({ type: 'deck', i: 0 }); continue; }
-      if (p.k === 'term' && style === 'diligent' && process.env.SMART !== '0' && p.g?.ipo && (E as any).ipoBook && (E as any).ipoBook(p.conf).cov < 1) { act({ type: 'walk' }); continue; }
+      if (p.k === 'term' && style === 'diligent' && process.env.SMART !== '0' && p.g?.ipo && (E as any).ipoBook && (E as any).ipoBook(p.conf).cov < 1.15) { act({ type: 'walk' }); continue; }
       if (p.k === 'term') { act({ type: 'term', p: p.g.ipo ? 10 : style === 'risky' ? 30 : 20 }); continue; }
       if (p.k === 'qtr') { act({ type: 'guide', i: style === 'risky' ? 2 : style === 'lazy' ? 1 : 0 }); continue; }
       act({ type: 'dismiss' });

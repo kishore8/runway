@@ -95,13 +95,14 @@ test('key customer names abroad never use the Indian word kirana', () => {
 
 test('a key customer who gives notice again is told apart from the first notice', () => {
   const plain: Record<string, number> = {}; let repeats = 0; const seen = new Set<string>();
-  play(343, 'diligent', 'logistics', 'Ibadan', 2026, 'ng', undefined, { origin: 'returnee', onStep: (s: any) => {
+  (E as any).setShockP(0); // this fixed game was picked for its repeat notice; outside shocks would change its course
+  try { play(343, 'diligent', 'logistics', 'Ibadan', 2026, 'ng', undefined, { origin: 'returnee', onStep: (s: any) => {
     for (const m of s.inbox || []) {
       if (!m.acct || seen.has(m.id ?? m.title + m.at)) continue; seen.add(m.id ?? m.title + m.at);
       if (/ is leaving$/.test(m.title)) plain[m.acct] = (plain[m.acct] || 0) + 1;
       if (/threatening to leave/.test(m.title)) repeats++;
     }
-  } } as any);
+  } } as any); } finally { (E as any).setShockP(12); }
   for (const [id, n] of Object.entries(plain)) assert.equal(n, 1, `${id} got "is leaving" ${n} times`);
   assert.ok(repeats >= 1, 'this game has a customer who gives notice more than once');
 });

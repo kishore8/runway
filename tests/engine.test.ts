@@ -376,7 +376,8 @@ test('an IPO lists only when the book is covered; a thin book is pulled, costing
     if (g.s.pending?.k !== 'term') continue;
     const cash0 = g.s.cash, cov = (E as any).ipoBook(g.s.pending.conf).cov;
     g.step({ type: 'term', p: 10 });
-    assert.equal(!!g.s.listed, cov >= 1, `seed ${seed}: cover ${cov}`);
+    if (cov < 1) assert.equal(!!g.s.listed, false, `seed ${seed}: a thin book (${cov}) never lists`); // a covered book is an estimate: demand on the day can still fall short
+    if (cov >= 1 / 0.72) assert.equal(!!g.s.listed, true, `seed ${seed}: a book this strong (${cov}) always lists`);
     if (!g.s.listed) { pulled++; assert.ok(g.s.cash < cash0, 'fees were paid'); assert.ok(g.s.pcd > g.s.clock, 'must wait before trying again'); }
   }
   assert.ok(pulled > 0, 'at least one thin book was pulled');
