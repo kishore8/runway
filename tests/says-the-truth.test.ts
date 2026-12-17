@@ -15,8 +15,10 @@ const watch = (id: number) => (s: any) => {
   for (const l of (s.log || []).slice(0, 4)) { const m = String(l.m || ''); if (/^Board meeting:/.test(m) && !boardLog.includes(m)) boardLog.push(m); }
   const p = s.pending; if (p?.k === 'event') seen.push({ kind: 'ev', title: p.e.title, text: String(p.e.text), mi: s.mi, months, listed: !!s.listed, owes: s.ap >= 1 });
 };
+(E as any).setShockP(0); // these games were picked for the messages they reach; outside shocks would change their course
 for (const [seed, sector, city, country, origin] of [[350, 'solar', 'Ibadan', 'ng', 'serial'], [3501, 'regtech', 'Jurong', 'sg', 'returnee'], [3502, 'modest', 'Sharjah', 'ae', 'quit']] as any)
   play(seed, 'diligent', sector, city, 2026, country, undefined, { origin, onStep: watch(seed) } as any);
+(E as any).setShockP(12);
 const of = (re: RegExp) => seen.filter((x) => re.test(x.title));
 
 test('a rival only counts on your cash cushion when there is one', () => {

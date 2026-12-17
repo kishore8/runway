@@ -120,9 +120,10 @@ test('launch names read naturally inside a sentence', async () => {
 test('a food-delivery key account complains about the meals, not about shoppers on a shelf', () => {
   const texts: string[] = [];
   // a few games, so the check doesn't hang on whether one game happens to upset a key account
-  for (const seed of [347, 348, 349, 350]) { play(seed, 'diligent', 'food', 'Lagos', 2026, 'ng', undefined, { origin: 'laidoff', onStep: (s: any) => {
+  (E as any).setShockP(0);
+  try { for (const seed of [347, 348, 349, 350]) { play(seed, 'diligent', 'food', 'Lagos', 2026, 'ng', undefined, { origin: 'laidoff', onStep: (s: any) => {
     for (const m of s.inbox || []) texts.push(String(m.text));
-  } } as any); if (texts.some((t) => /the meals are not what you promised/.test(t))) break; }
+  } } as any); if (texts.some((t) => /the meals are not what you promised/.test(t))) break; } } finally { (E as any).setShockP(12); }
   assert.ok(!texts.some((t) => /shoppers are not picking it up/.test(t)), 'shelf language for a delivery business');
   assert.ok(texts.some((t) => /the meals are not what you promised/.test(t)), 'the seed reaches an unhappy key account');
 });
