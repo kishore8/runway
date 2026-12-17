@@ -177,13 +177,13 @@ const G: any[]=[
   {l:'Pay it (₹1.2L)',fx:{cash:-120000},t:'Same desks, smaller bank balance.'},{l:'Move to Navi Mumbai',fx:{morale:-6,cash:40000},t:'Cheaper and bigger. The commute is not.'}]},
  {id:'c_mum2',city:'Mumbai',need:'incorp',title:'Coffee in Lower Parel',text:'A well-known angel agrees to a 20-minute coffee. You have one shot.',c:[
   {l:'Pitch for ₹20 lakh',odds:.55,win:{fx:{cash:2000000,own:-8,hype:8},t:'A cheque and a WhatsApp group of her founder friends.'},lose:{fx:{morale:-4},t:'"Come back when you have more traction."'}},{l:'Just ask for advice',fx:{hype:4,morale:4},t:'Two introductions and a better pricing page.'}]},
- {id:'c_del1',city:'Delhi NCR',title:'GRAP restrictions hit',text:'Winter air pollution triggers GRAP curbs on construction and some vehicles. Deliveries and site work slow down.',c:[
+ {id:'c_del1',city:'Delhi NCR',when:(S: any)=>{const m=(((S.sm||0)+(S.month||1)-1)%12+12)%12;return m===10||m===11||m===0},title:'GRAP restrictions hit',text:'Winter air pollution triggers GRAP curbs on construction and some vehicles. Deliveries and site work slow down.',c:[
   {l:'Switch to EV delivery partners (₹3L)',fx:{cash:-300000,hype:8},t:'Deliveries keep moving, and customers notice the green bikes.'},{l:'Wait it out',fx:{usersPct:-6},t:'A slow fortnight across the city.'}]},
  {id:'c_del2',city:'Delhi NCR',title:'Wedding season rush',text:'Wedding season fills every calendar in NCR, and spending spikes.',c:[
   {l:'Stock up and run offers (₹1.5L)',fx:{cash:-150000,users:700,hype:6},t:'Your best month in NCR yet.'},{l:'Business as usual',fx:{morale:3},t:'A steady month.'}]},
  {id:'c_pun1',city:'Pune',title:'Campus ambassadors',text:'Students from a dozen Pune colleges want to be your campus ambassadors.',c:[
   {l:'Recruit 50 ambassadors (₹60k)',fx:{cash:-60000,users:500,hype:6},t:'Your app is suddenly in every hostel group chat.'},{l:'Not now',fx:{},t:'Maybe next semester.'}]},
- {id:'c_che1',city:'Chennai',title:'Northeast monsoon warning',text:'Heavy rain is forecast for a week. Low-lying areas may flood.',c:[
+ {id:'c_che1',city:'Chennai',when:(S: any)=>{const m=(((S.sm||0)+(S.month||1)-1)%12+12)%12;return m>=9&&m<=11},title:'Northeast monsoon warning',text:'Heavy rain is forecast for a week. Low-lying areas may flood.',c:[
   {l:'Move servers and stock to safety (₹80k)',fx:{cash:-80000,morale:4},t:'The rain came, and you were ready.'},{l:'Risk it',odds:.5,win:{fx:{},t:'You got lucky this time.'},lose:{fx:{usersPct:-10,cash:-100000},t:'Water got in. A week of apologies to customers.'}}]},
  {id:'c_che2',city:'Chennai',need:'incorp',title:'StartupTN seed support',text:'StartupTN, the state\'s startup mission, is accepting applications for its TANSEED seed support.',c:[
   {l:'Apply',odds:.4,win:{fx:{cash:1000000,hype:10},t:'Selected! Seed support and a state-backed stamp of credibility.'},lose:{fx:{morale:-3},t:'Not this round.'}},{l:'Skip it',fx:{users:50},t:'Back to selling.'}]},
@@ -212,7 +212,7 @@ const G: any[]=[
  {id:'s_chips',sec:'chips',title:'A supermarket chain wants you',text:'A big chain will stock you in 400 stores, for a ₹5 lakh listing fee and 60-day payment terms.',c:[
   {l:'Pay for the shelf space',need:'gst',odds:.6,win:{fx:{cash:-500000,users:2000,hype:12},t:'Your packets fly off the shelves.'},lose:{fx:{cash:-500000,users:400},t:'You got the bottom shelf, near the floor. Slow sales.'}},
   {l:'Stick to kiranas and delivery apps',fx:{users:500},t:'Smaller, but you get paid faster.'}]},
- {id:'s_coffee',sec:'coffee',title:'A late monsoon hits the estate',text:'The rains came late and this year\'s harvest is down by a third.',c:[
+ {id:'s_coffee',sec:'coffee',when:(S: any)=>{const m=(((S.sm||0)+(S.month||1)-1)%12+12)%12;return m>=6&&m<=9},title:'A late monsoon hits the estate',text:'The rains came late and this year\'s harvest is down by a third.',c:[
   {l:'Buy beans from neighbouring estates',fx:{cash:-250000,morale:-3},t:'Quality holds. Margins dip for a season.'},
   {l:'Launch a limited "monsoon reserve"',odds:.6,win:{fx:{cash:200000,hype:15},t:'Scarcity sells. It was gone in two days.'},lose:{fx:{usersPct:-10},t:'Customers mostly saw "out of stock".'}}]},
  {id:'s_shoes',sec:'shoes',title:'A factory in Agra',text:'A family-run shoe factory offers to make your next batch, with a 2,000-pair minimum order.',c:[
