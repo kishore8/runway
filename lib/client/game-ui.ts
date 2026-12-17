@@ -1499,12 +1499,12 @@ function ventureScene(listing:boolean){
  <figcaption>${esc(S.city)} · ${esc(today())} · ${listing?'Opening bell':'First campus'}</figcaption></figure>`
 }
 function turningPoint(kind:string,amount=0){
- const captions:Record<string,string>={round:'Funds received',acq:'Sale agreed',broke:'Last day of operations',burnout:'Closing time',leader:'A year in the lead',retire:'Passing the keys',ousted:'The board decides',ipo:'Listed'}
+ const captions:Record<string,string>={round:'Funds received',acq:'Sale agreed',broke:'Last day of operations',burnout:'Closing time',leader:'A year in the lead',retire:'Passing the keys',ousted:'The board decides',ipo:S.listed?'Final quarter':'Listed'}
  if(!captions[kind])return ''
- const dark=['broke','burnout','ousted'].includes(kind)
+ const dark=['broke','burnout','ousted'].includes(kind)||(kind==='acq'&&S.payout===0)
  const image=cityArt(S.city,dark?2:1,S.b?.find((b:any)=>b.t==='hq')?.lvl||0,dark,[]).replaceAll('rw-','turn-')
  const metric=kind==='round'?money(amount):kind==='acq'?money(S.payout??(S.sold||0)*S.own/100):
-  kind==='broke'?money(Math.abs(S.cash)):fmt(S.mi||0)+' months'
+  kind==='broke'?money(Math.abs(S.cash)):'Month '+fmt((S.mi||0)+1)
  return `<figure class="turning-point ${dark?'night':'dawn'}">${image}
  <figcaption><span>${esc(S.city)} · ${esc(today())}</span><b>${esc(captions[kind])}</b>
  <strong>${esc(metric)}${kind==='acq'?' to you':kind==='broke'?(S.cash<0?' cash shortfall':' cash remaining'):''}</strong></figcaption></figure>`
@@ -1598,7 +1598,7 @@ function hudHTML(){const ph=S.phase;
  const chp=chapter(),vc=ph==='hq'?vcity():S.city,vp=CITYP[vc]||{};const gi=ph==='hq'?goalInfo(S):null,gpill=gi?`<span class="pill ${gi.done?'good':''}" title="Goal of the month: reward ${esc(money(gi.rw))}">${esc(gi.text)} · ${gi.done?'done':Math.round(gi.p*100)+'%'}</span>`:'';const extra=climPill()+gpill,nx=(extra.match(/class="pill/g)||[]).length;return `${SLOT!=='main'?`<span class="pill slot-pill" data-act="compete" role="button" tabindex="0" title="Tap: switch company">${SLOT==='season'?'🏁':'🤝'} ${(SLOT_NAME as any)[SLOT]}</span>`:''}${monthsPill()}${nx?`<span class="hud-more${HUDALL?' open':''}">${extra}</span><button class="pill hud-tog" data-act="hudAll" aria-expanded="${HUDALL}">${HUDALL?'Show less':`${nx} more status${nx===1?'':'es'}`}</button>`:''}`}
 let HUDALL=false;
 /** Small moments (first revenue, payday...) shown as messages above the month's decision, not as pop-ups. */
-function notesHTML(){const n=(S.notes||[]).slice(-2);if(!n.length)return '';return `<div class="notes">${n.map((x: any)=>`<div class="note"><span class="muted">${esc(x.title)}</span>${(x.lines||[]).map(([w,t]: any)=>`<p><b>${esc(w==='you'?(S.name||'You'):castName(S,w))}:</b> ${esc(t)}</p>`).join('')}</div>`).join('')}</div>`}
+function notesHTML(){const n=(S.notes||[]).slice(-2);if(!n.length)return '';return `<div class="notes">${n.map((x: any)=>`<div class="note"><span class="muted">${esc(x.title)}</span>${(x.lines||[]).map(([w,t]: any)=>`<p><b><!--nolt-->${esc(w==='you'?(S.name||'You'):castName(S,w))}<!--/nolt-->:</b> ${esc(t)}</p>`).join('')}</div>`).join('')}</div>`}
 /* Daily months (engine: AL). A pill in the header, and a "that's today" panel when they run out. */
 function climPill(){const c=E.climateInfo();if(!c||S.phase==='over')return '';return `${c.season?`<span class="pill" title="${esc(c.seasonNote)}">${esc(c.season)}</span>`:''}<span class="pill clim-${c.k}" title="${esc(c.text+' '+c.demand+' '+c.rivalText+(c.rivalType?` ${c.rivalName} is a ${c.rivalType}: ${c.rivalTypeText}`:''))}">${esc(c.title)}</span>`}
 /* when today's months come back, in the player's own clock */
@@ -2101,8 +2101,8 @@ function empireHTML(tab: any){const I=empireInfo(S),m=I.market,tabs=[['market','
    <h3 class="pbh">Retire</h3><p class="muted">End the run whenever you like. Your legacy score goes into the Hall of Fame and earns reputation for your next company.</p><button class="btn red sm" data-act="askRetire">Retire</button>`}
  else{b=`<p class="muted">How ${esc(S.co)} compares, by total value (company, foreign companies and group). Worth ${money(I.value)} today.</p><div class="blist">${I.ladder.map(r=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(r.n)}</b><div class="prog"><i style="width:${Math.min(100,Math.round(I.value/r.at*100))}%"></i></div><span class="muted">about ${money(r.at)}</span></div>${r.hit?'<span class="tag ok">Reached</span>':'<span></span>'}</div>`).join('')}</div><p class="muted">Thresholds are rough 2026 values of the companies at each spot.</p>`}
  return `<h2>Empire${I.macro?` <span class="tag">${esc(I.year)}</span>`:''}</h2><div class="row tabrow" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${tabs.map(([k,t])=>`<button class="btn ${k===tab?'':'alt'} sm" data-act="e_tab" data-v="${k}" aria-pressed="${k===tab}">${t}</button>`).join('')}</div><div class="emp-body">${b}</div><button class="btn alt" data-act="close" style="margin-top:12px">Close</button>`}
-function succHTML(M: any){return `<h2>${M.forced?'Time to hand over':'Choose a successor'}</h2><p class="muted">${M.forced?`${esc(S.name)} is past 70. The board needs a successor now.`:'Whoever you pick runs the company from now on, and you play as them.'}</p><div class="choices">${M.opts.map((o: any)=>`<button class="btn alt" data-act="succeed" data-v="${o.k}"><b>${esc(o.name)}</b>, ${o.age}<small>${esc(o.role)}. ${esc(o.d)}</small></button>`).join('')}</div>${M.forced?'':'<button class="btn alt" data-act="close" style="margin-top:8px">Not now</button>'}`}
-function lineHTML([w,t]: any){if(!t)return '';/* turned down (or lost) as co-founder: your head of operations speaks instead */if(w==='priya'&&S&&S.flags&&S.flags.priya&&S.flags.priya!=='cofounder')w='opsl';const c0=cast[w]||cast.you,c=w==='priya'&&S&&S.flags&&S.flags.priya==='cofounder'?{...c0,r:'Your co-founder'}:c0;return `<div class="line ${w==='you'?'me':''}"><span class="av">${faceSVG(w,40,t)}</span><div><b>${esc(w==='you'?(S.name||'You'):castName(S,w))}</b>${w==='you'?'':` <span class="muted">${esc(c.r)}</span>`}<p>${esc(t)}</p></div></div>`}
+function succHTML(M: any){return `<h2>${M.forced?'Time to hand over':'Choose a successor'}</h2><p class="muted">${M.forced?`<!--nolt-->${esc(S.name)}<!--/nolt--> is past 70. The board needs a successor now.`:'Whoever you pick runs the company from now on, and you play as them.'}</p><div class="choices">${M.opts.map((o: any)=>`<button class="btn alt" data-act="succeed" data-v="${o.k}"><b>${esc(o.name)}</b>, ${o.age}<small>${esc(o.role)}. ${esc(o.d)}</small></button>`).join('')}</div>${M.forced?'':'<button class="btn alt" data-act="close" style="margin-top:8px">Not now</button>'}`}
+function lineHTML([w,t]: any){if(!t)return '';/* turned down (or lost) as co-founder: your head of operations speaks instead */if(w==='priya'&&S&&S.flags&&S.flags.priya&&S.flags.priya!=='cofounder')w='opsl';const c0=cast[w]||cast.you,c=w==='priya'&&S&&S.flags&&S.flags.priya==='cofounder'?{...c0,r:'Your co-founder'}:c0;return `<div class="line ${w==='you'?'me':''}"><span class="av">${faceSVG(w,40,t)}</span><div><b><!--nolt-->${esc(w==='you'?(S.name||'You'):castName(S,w))}<!--/nolt--></b>${w==='you'?'':` <span class="muted">${esc(c.r)}</span>`}<p>${esc(t)}</p></div></div>`}
 function arcHTML(e: any){return `${e.arc?`<span class="tag arc">📖 ${esc(e.arc.name)}: part ${e.arc.step} of ${e.arc.of}</span>`:''}${e.lines&&e.lines.length?`<div class="dlg dlg-sm">${e.lines.map(lineHTML).join('')}</div>`:''}`}
 function missionsHTML(){if(!ME)return '<h2>Today\'s founder goals</h2><p>Loading…</p>';const ms=ME.missions||[];
  return `<h2>Today's founder goals</h2><p class="muted">Three goals a day, one picked to train your weakest founder skill. New goals at midnight IST. <b>Next reset in ${resetIn()}.</b> Gems buy extra Wildcards.</p><div class="blist">${ms.map((m: any)=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(m.label)}</b><div class="prog"><i style="width:${Math.round(m.progress/m.goal*100)}%"></i></div><span class="muted">${m.progress} / ${m.goal} · ${m.gems} gems${m.why?` · ${esc(m.why)}`:''}</span></div>${m.claimed?'<span class="tag ok">Claimed</span>':`<button class="btn" data-act="claim" data-v="${esc(m.id)}" ${m.done?'':'disabled'}>Claim</button>`}</div>`).join('')||'<p>Start a company to get goals.</p>'}</div>
@@ -2236,13 +2236,13 @@ async function askGo(q?: any){q=String(q||($('#askq')||{}).value||'').trim();if(
 const EXK: any={strategic:'Strategic buyer',pe:'Private equity',acqhire:'Acqui-hire'};
 function exitHTML(){const ex=S.exit||{offers:[]},L=E.exitLeverage(),rw=E.runwayM(),lv=L>.55?['Strong','up']:L>.35?['Fair','']:['Weak','down'];
  const liveN=ex.offers.filter((o: any)=>o.st==='open'||o.st==='raised').length;
- const why=[rw>=99?'you are not burning cash':`${rw.toFixed(1)} months of runway`,`growth ${pctS(mom())} a month`,`hype ${Math.round(S.hype||0)}`,liveN>1?`${liveN} live offers`:'one live offer'];
+ const why=[rw>=99?'you are not burning cash':`${rw.toFixed(1)} months of runway`,`growth ${pctS(mom())} a month`,`hype ${Math.round(S.hype||0)}`,liveN===1?'one live offer':`${liveN} live offers`];
  return `<h2>Offers for ${esc(S.co)}</h2><p class="muted">Bankers took your company to buyers. You can counter each offer once. Pushing harder gets more when you have leverage, and makes buyers walk away when you don't.</p>
-  <p class="exit-warn"><b>Accepting an offer ends this company's story.</b> Most founders who sell this early later wish they had kept going. Close this to keep building.</p>
+  <p class="exit-warn"><b>Accepting an offer ends this company's story.</b> Compare your own payout after investors are paid. You can also keep building.</p>
   <div class="exit-lev"><div><span class="muted">Your negotiating leverage</span> <b class="${lv[1]}">${lv[0]}</b></div><div class="meter"><i style="width:${Math.round(L*100)}%"></i></div><small class="muted">${why.map(esc).join(', ')}</small></div>
-  <div class="exit-list">${ex.offers.map((o: any,k: any)=>{const up=Math.round(o.val*(1-(o.earn||0))),eo=o.val-up,live=o.st==='open'||o.st==='raised';
+  <div class="exit-list">${ex.offers.map((o: any,k: any)=>{const up=Math.round(o.val*(1-(o.earn||0))),eo=o.val-up,live=o.st==='open'||o.st==='raised',floor=E.payout(up),best=E.payout(o.val);
    return `<div class="exit-o ${o.st}"><div class="exit-top"><div><span class="tag">${EXK[o.kind]||esc(o.kind)}</span> <b>${esc(o.buyer)}</b></div><b class="exit-val">${money(o.val)}</b></div>
-    ${o.d?`<p class="muted">${esc(o.d)}</p>`:''}<p class="exit-terms">${eo>0?`${money(up)} upfront, plus up to ${money(eo)} if you hit targets`:'All cash at closing'}. You keep about <b>${money(E.payout(o.val))}</b> after investors are paid.</p>
+    ${o.d?`<p class="muted">${esc(o.d)}</p>`:''}<p class="exit-terms">${eo>0?`${money(up)} upfront, plus up to ${money(eo)} if you hit targets`:'All cash at closing'}. ${best===0?`<b class="down">You receive ${money(0)}.</b> Investor preferences absorb the sale price.`:eo>0?`Your payout is <b class="${floor===0?'down':''}">${money(floor)}</b> if targets are missed or <b>${money(best)}</b> if met.`:`Your payout is <b>${money(best)}</b>.`}</p>
     <div class="row">${o.st==='open'?`<button class="btn alt sm" data-act="exitCounter" data-v="${k}|1">Counter +10%</button><button class="btn alt sm" data-act="exitCounter" data-v="${k}|2">Counter +25%</button>`:''}${live?`<button class="btn sm" data-act="exitAccept" data-v="${k}">Accept ${money(o.val)}</button>`:''}${o.st==='raised'?'<span class="tag pend">Final offer</span>':''}${o.st==='walked'?'<span class="tag bad">Walked away</span>':''}${o.st==='expired'?'<span class="tag">Expired</span>':''}</div></div>`}).join('')}</div>
   <div class="row" style="margin-top:14px"><button class="btn alt" data-act="close">Keep building</button></div><p class="muted" style="font-size:12px">Offers expire after about three months. You can test the market once every six months.</p>`}
 
@@ -2625,12 +2625,12 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;if(
   retire:['Retired',`${S.name} retired in ${today()} after ${Math.floor((S.mi||0)/12)} years with ${S.co}${(S.gen||1)>1?`, the ${S.gen} generations that ran it`:''}. Legacy score ${fmt((S.legacy||{}).score||0)}: net worth ${money((S.legacy||{}).worth||0)}, ${fmt((S.legacy||{}).jobs||0)} jobs and ${(S.legacy||{}).countries||1} countr${((S.legacy||{}).countries||1)===1?'y':'ies'}.`],
   ousted:['Ousted by the board',`After two bad quarters the board voted you out of ${S.co}. Your ${S.own}% stake is still worth ${money((S.mcap||0)*S.own/100)}. Founders come back from this.`],
   leader:['Market leader',`${S.co} held at least 35% of its reachable market for a year and met the profitability target. You reached the end without needing a sale or an IPO.`],
-  acq:['Acquired!',`You sold ${S.co} for ${money(S.sold||0)} in ${today()}. Your payout after the deal terms is ${money(S.payout??((S.sold||0)*S.own/100))}.`]}[k as 'broke'];
+  acq:[S.payout===0?'Sold without a founder payout':'Company sold',S.payout===0?`${S.co} sold for ${money(S.sold||0)}. Investors had the right to be paid first. Nothing remained for your ${S.own}% stake.`:`You sold ${S.co} for ${money(S.sold||0)} in ${today()}. Your payout after the deal terms is ${money(S.payout??((S.sold||0)*S.own/100))}.`]}[k as 'broke'];
   const eg=E.endGrade();setHTML($('#hud2'),'');setHTML($('#sh'),`<h1>${T[0]}</h1>${eg?`<p class="grade g-${eg.g}"><b>${eg.g}</b> ${esc(eg.n)}: ${esc(eg.d)}</p>`:''}`);
-  setHTML($('#below'),`<div class="panel">${turningPoint(k)}<p style="font-size:17px;margin-top:0">${esc(S.name)}: ${esc(T[1])}</p>${(S.epilogue||[]).length?`<div class="story"><b>Epilogue</b>${S.epilogue.map((l: any)=>`<p>${esc(l)}</p>`).join('')}</div>`:''}
+  setHTML($('#below'),`<div class="panel">${turningPoint(k)}<p style="font-size:17px;margin-top:0"><!--nolt-->${esc(S.name)}<!--/nolt-->: ${esc(T[1])}</p>${(S.epilogue||[]).length?`<div class="story"><b>Epilogue</b>${S.epilogue.map((l: any)=>`<p>${esc(l)}</p>`).join('')}</div>`:''}
    <div class="stat2">${S.legacy?`<div><span class="muted">Legacy score</span><b>${fmt(S.legacy.score)}</b></div>`:''}<div><span class="muted">Founded</span><b>${esc(dstr(0))}</b></div><div><span class="muted">Peak ARR</span><b>${money(S.peak*12)}</b></div><div><span class="muted">${goods()?'Customers':'Users'}</span><b>${fmt(S.users)}</b></div><div><span class="muted">Cities</span><b>${Math.max(1,S.cities.length)}</b></div><div><span class="muted">Your ownership</span><b>${S.own}%</b></div><div><span class="muted">Registrations done</span><b>${REGS.filter(r=>rel(r)&&done(r.id)).length} / ${REGS.filter(rel).length}</b></div><div><span class="muted">Playbook quiz</span><b>${(S.quiz||[0,0])[0]} / ${(S.quiz||[0,0])[1]}</b></div><div><span class="muted">Badges this run</span><b>${(S.ach||[]).length}</b></div></div>
-   ${contractMemory()}${nextRunHTML()}${restartHTML()}
-   ${ME&&ME.founder?`<div class="story"><b>Serial founder</b><p>You are a level ${ME.founder.level} founder with ${ME.founder.rep} reputation. Your next company starts stronger.${ME.founder.next?` ${ME.founder.next-ME.founder.rep} more reputation to reach level ${ME.founder.level+1}.`:''}</p></div>`:''}<div class="row"><button class="btn" data-act="reset">Start your next company</button>${S.clim?`<button class="btn alt" data-act="retry">Same market, try again</button>`:''}<button class="btn alt" data-act="playbook">Review the Playbook</button><button class="btn alt" data-act="fin">Finances</button><button class="btn alt" data-act="badges">Badges</button><button class="btn alt" data-act="frontPage">Share your front page</button></div></div>`);
+   ${contractMemory()}${nextRunHTML()}<div class="row"><button class="btn" data-act="reset">Start your next company</button>${S.clim?`<button class="btn alt" data-act="retry">Same market, try again</button>`:''}</div>${restartHTML()}
+   ${ME&&ME.founder?`<div class="story"><b>Serial founder</b><p>You are a level ${ME.founder.level} founder with ${ME.founder.rep} reputation. Your next company starts stronger.${ME.founder.next?` ${ME.founder.next-ME.founder.rep} more reputation to reach level ${ME.founder.level+1}.`:''}</p></div>`:''}<div class="row"><button class="btn alt" data-act="playbook">Review the Playbook</button><button class="btn alt" data-act="fin">Finances</button><button class="btn alt" data-act="badges">Badges</button><button class="btn alt" data-act="frontPage">Share your front page</button></div></div>`);
   setHTML($('#side'),`<div id="hof">${hofHTML()}</div>`)}
  renderModal()}
 
@@ -2652,7 +2652,7 @@ function nextRunHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.f
  const why=pm.bad&&pm.causes.length?`<div class="nr-why"><h3>Why it ended</h3><ol>${pm.causes.slice(0,3).map((t: any)=>`<li>${esc(t)}</li>`).join('')}</ol>${pm.noReturn?`<p class="muted small">Point of no return: ${esc(pm.noReturn)}, when cash fell under three months of losses and never recovered.</p>`:''}${pm.costliest?`<p class="muted small">Biggest single spend: ${esc(pm.costliest.t)} (${money(pm.costliest.amt)}) in ${esc(pm.costliest.m)}.</p>`:''}</div>`:'';
  if(!why&&!keep.length)return '';
  return `<section class="nextrun ${pm.bad?'bad':''}">${why}${keep.length?`<div class="nr-keep"><h3>What you take with you</h3><ul>${keep.join('')}</ul></div>`:''}
- <div class="row"><button class="btn" data-act="reset">Start your next company</button>${S.clim?`<button class="btn alt" data-act="retry">Same market, try again</button>`:''}</div></section>`}
+ </section>`}
 function restartHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.founder,had=pm.lesson&&F&&(F.lessons||[]).includes(pm.lesson.k),eng=F&&F.engine;
  const reach=pm.goal+(S.listed?1:0),best=Math.max(reach,(F&&F.bestGoal)||0);
  return `${wrappedHTML()}${reviewHTML(true)}${crewEndHTML()}${reportHTML(true)}${trailHTML(false)}
@@ -2672,7 +2672,7 @@ function relationship(p:any){
  ${recent.length?`<details data-lesson="mem-${esc(p.id)}"><summary>What ${esc(p.n)} remembers</summary>
  ${recent.map((e:any)=>`<p>${esc(dstr(e.mi))} · You ${esc(e.m)}</p>`).join('')}</details>`:''}`
 }
-function peopleHTML(){let P=[];try{P=E.peopleInfo()}catch(e){}if(!P.length)return '';
+function peopleHTML(){let P=[];try{P=E.peopleInfo()}catch(e){}if(!P.length&&!S.lastDefection)return '';
  return `<section class="trail crew"><b>Your people</b>${S.lastDefection?`<p class="crew-promise">${esc(S.lastDefection.n)} joined ${esc(S.lastDefection.rival)} in ${esc(dstr(S.lastDefection.mi))} after a broken promise.</p>`:''}<p class="muted">People grow with you: every month together is experience, more if they trust you. Higher levels make their ability stronger and ready sooner. The ones who trust you most can follow you to your next company.</p><div class="crew-list">${P.map((p: any)=>`<div class="crew-card"><div class="crew-top"><b>${esc(p.n)}</b><span class="crew-lvl" title="Level ${p.lvl} of 5">${STARS(p.lvl)}</span></div><span class="muted">${esc(p.roleName)} · ${esc(p.tr==='cofounder'?'co-founder':p.tr)} · trust ${p.trust}${p.from?` · was at ${esc(p.from)}`:''}</span>${relationship(p)}${p.next?`<div class="crew-xp" aria-label="Experience ${p.xp} of ${p.next}"><i style="width:${Math.round(p.xp/p.next*100)}%"></i></div>`:''}${p.ab?`<p class="crew-ab"><b>${esc(p.ab.n)}</b>: ${esc(p.ab.d)}</p><button class="btn sm ${p.ab.ok?'':'alt'}" data-act="pplUse" data-v="${esc(p.id)}" ${p.ab.ok?'':'disabled'}>${p.ab.wait?`Ready in ${p.ab.wait} month${p.ab.wait===1?'':'s'}`:p.trust<40?'Needs more trust':'Use'}</button>`:''}</div>`).join('')}</div></section>`}
 /* Founder skills: what the game has learned about you from how your decisions turn out. */
 function skillsHTML(){let k=null;try{k=E.skillsInfo()}catch(e){}if(!k)return '';const any=k.areas.some(a=>a.seen>=3);
@@ -3029,7 +3029,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='cityp'){const pc=S.phase==='hq'?vcity():S.city;h=`<h2>${esc(pc)} profile</h2>${S.phase==='hq'&&W.on&&W.lm&&landmarkNames[pc]?`<button class="btn landmark-tour" data-act="landmark">View ${esc(landmarkNames[pc])} in 3D →</button>`:''}${cityInfoHTML(pc)}<p class="muted">Simplified game multipliers based on each city's general reputation, not measured data.${pc!==S.city?' Your costs and customer spend follow your HQ city.':''}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='daily')h=`<h2>Daily stand-up</h2><p style="font-size:17px">Day ${M.n} streak. Ten minutes, everyone aligned on today's priorities: <b>morale +${M.mo||5}</b> and <b>hype +${M.hy||5}</b>.</p><p class="muted">Teams that meet every day stay sharper. Come back tomorrow to keep the streak; the boost grows for a week.</p><button class="btn" data-act="close">Let's go</button>`;
  else if(M.k==='badges')h=`<h2>Badges</h2><p class="muted">${(S.ach||[]).length} of ${ACH.length} earned this run.</p>${badgesHTML(true)}<button class="btn alt" style="margin-top:12px" data-act="close">Close</button>`;
- else if(M.k==='scene'){const ln=M.lines||[];h=`${M.title?`<span class="muted">${esc(M.title)}</span>`:''}<div class="dlg cast-scene">${ln.map(([w,t]: any)=>{const c0=cast[w]||cast.you,c=w==='priya'&&S&&S.flags&&S.flags.priya==='cofounder'?{...c0,r:'Your co-founder'}:c0;return `<div class="line ${w==='you'?'me':''}"><span class="av">${faceSVG(w,64,t)}</span><div><b>${esc(w==='you'?(S.name||'You'):castName(S,w))}</b>${w==='you'?'':` <span class="muted">${esc(c.r)}</span>`}<p>${esc(t)}</p></div></div>`}).join('')}</div>
+ else if(M.k==='scene'){const ln=M.lines||[];h=`${M.title?`<span class="muted">${esc(M.title)}</span>`:''}<div class="dlg cast-scene">${ln.map(([w,t]: any)=>{const c0=cast[w]||cast.you,c=w==='priya'&&S&&S.flags&&S.flags.priya==='cofounder'?{...c0,r:'Your co-founder'}:c0;return `<div class="line ${w==='you'?'me':''}"><span class="av">${faceSVG(w,64,t)}</span><div><b><!--nolt-->${esc(w==='you'?(S.name||'You'):castName(S,w))}<!--/nolt--></b>${w==='you'?'':` <span class="muted">${esc(c.r)}</span>`}<p>${esc(t)}</p></div></div>`}).join('')}</div>
   ${M.choices?`<div class="choices">${M.choices.map((c: any,i: any)=>`<button class="btn alt" data-act="scene" data-v="${i}">${esc(c.l)}</button>`).join('')}</div>`:`<button class="btn" data-act="close">Continue</button>`}`}
  else if(M.k==='land')h=landHTML();
  else if(M.k==='deck')h=deckHTML(M);
@@ -3171,7 +3171,7 @@ function celebrate(e:Milestone){
 function play(evs: any){(evs||[]).forEach((e: any)=>{
  if(e.t==='toast')toast(e.m);else if(e.t==='snd')snd(e.k);else if(e.t==='confetti'){if(!e.c||e.c===vcity())confetti(e.x,e.z,e.n)}else if(e.t==='raid'){if(!e.c||e.c===vcity())raidFx(e.ok,e.name)}
  else if(e.t==='goal')toast(e.m);else if(e.t==='cameo'){}/* character pop-ups at the bottom of the screen were retired: people speak through events and the inbox */else if(e.t==='celebrate'){celebrate(e)}else if(e.t==='badge'){toast(`Badge unlocked: ${e.n}`);snd('win');confetti(0,0,60)}else if(e.t==='chapter'){}
- else if(e.t==='vote'&&e.wait){if(TEAMINFO)TEAMINFO.voted=true}else if(e.t==='case'){toast(e.pass?`${e.score} of 3 right. Nicely done.`:`${e.score} of 3 right. See the answers; a new case comes tomorrow.`);if(LM&&LM.k==='case')renderModal()}else if(e.t==='away')toast(`While you were away: ${e.text||((e.cash>=0?'+':'')+money(e.cash))}`);else if(e.t==='ended'){snd(e.kind==='ipo'||e.kind==='acq'?'win':'bad');if(e.kind==='ipo'||e.kind==='acq')confetti(0,0,200)}})}
+ else if(e.t==='vote'&&e.wait){if(TEAMINFO)TEAMINFO.voted=true}else if(e.t==='case'){toast(e.pass?`${e.score} of 3 right. Nicely done.`:`${e.score} of 3 right. See the answers; a new case comes tomorrow.`);if(LM&&LM.k==='case')renderModal()}else if(e.t==='away')toast(`While you were away: ${e.text||((e.cash>=0?'+':'')+money(e.cash))}`);else if(e.t==='ended'){const won=E.endWin(S);snd(won?'win':e.kind==='acq'||e.kind==='retire'?'ok':'bad');if(won)confetti(0,0,200)}})}
 /* Which company the player is playing: their own ('main'), this season's run ('season') or one run with friends ('team'). */
 let SLOT=(()=>{try{const v=localStorage.getItem('runway-slot');return v==='season'||v==='team'?v:'main'}catch(e){return 'main'}})();
 let SRUN: any=null,TEAM: any=null,TEAMINFO: any=null,TMCODE='',TMLEAVE=0,OFFERS: any=null,DEMO: any=null,OFFACC='',CMPTAB=SLOT==='season'?'season':SLOT==='team'?'team':'friends';
@@ -3190,7 +3190,7 @@ async function api(path: any,body?: any){
   if(buildCheck(r))return null;
   if(r.status===401){location.href='/login';return null}
   const j=await r.json().catch(()=>({}));if(j.now)skew=j.now-Date.now();
-  if(r.status===409){await sync();toast('Your last move did not save. Try it again.');return null}
+  if(r.status===409){if(path!=='/api/game/action'&&path!=='/api/game')await sync();toast('Your last move did not save. Try it again.');return null}
   if(!r.ok){toast(j.error||'Something went wrong. Try again.');return null}
   return j}catch(e){toast('You seem to be offline. Retrying shortly.');return null}}
 /* ---------- actions: quick ones show instantly and are sent together; the rest go straight away ----------
@@ -3216,7 +3216,12 @@ async function flush(extra?: any){
  const body=batch.length===1?batch[0]:{batch};let out=null;
  flushing=(async()=>{const j=await api('/api/game/action',body);out=j;
   if(j&&j.state){setState(Q.length?guess(j.state,Q):j.state);play(j.events)}
-  else if(!j&&!extra){Q=[];await sync()}})();
+  else if(!j&&!extra){
+   // sync() waits for this flush. Read the authoritative save directly instead.
+   // A lost response may already have committed, so never replay the failed batch.
+   const fresh=await api('/api/game')
+   if(fresh?.state){setState(Q.length?guess(fresh.state,Q):fresh.state);play(fresh.events);render()}
+  }})();
  try{await flushing}finally{flushing=null;if(Q.length)queueTimer()}
  return out}
 /* the screen test (tests/ui/e2e.py) reaches what normally needs a tap on the 3D city; only inside the test page, which sets window.__h */
@@ -3229,13 +3234,18 @@ async function send(a: any){
  if(QOK.has(a.type)&&S&&(S.phase==='hq'||S.phase==='garage')&&!inflight){
   let p=null;try{p=E.predictAct(S,a,now())}catch(e){}
   if(p&&!p.error){(p.toasts||[]).forEach((m: any)=>toast(m));if(!p.changed){render();return}setState(p.state);Q.push(a);if(Q.length>=25)flush();else queueTimer();render();return}}
- /* wait for the request already on its way instead of dropping this click (up to 8 seconds) */
- /* a second tap on the same button while it waits is the same tap, not a second move */
- const wk=JSON.stringify(a);if(inflight&&WAITK.has(wk))return toast('Working on it…');WAITK.add(wk);
- try{for(let w=0;inflight&&w<240;w++)await new Promise(r=>setTimeout(r,50))}finally{WAITK.delete(wk)}
- if(inflight)return toast('Your last move is still saving. Tap again in a moment.');inflight=true;document.body.classList.add('busy');let out=null;
- try{out=await flush(a)}finally{inflight=false;document.body.classList.remove('busy');render()}
- if(!out)await sync()}
+ // Keep the key through the request, including the first tap.
+ const wk=JSON.stringify(a)
+ if(WAITK.has(wk))return toast('Working on it…')
+ WAITK.add(wk)
+ try{
+  for(let w=0;inflight&&w<240;w++)await new Promise(r=>setTimeout(r,50))
+  if(inflight)return toast('Your last move is still saving. Tap again in a moment.')
+  inflight=true;document.body.classList.add('busy');let out=null
+  try{out=await flush(a)}finally{inflight=false;document.body.classList.remove('busy');render()}
+  if(!out)await sync()
+ }finally{WAITK.delete(wk)}
+}
 /* Browser errors go to the health page (at most 5 different ones per visit). */
 if(typeof window!=='undefined'&&!window.__runwayErr){window.__runwayErr=1;const seen=new Set();const rep=(msg: any,stack: any)=>{msg=String(msg||'').slice(0,400);if(!msg||seen.has(msg)||seen.size>=5)return;seen.add(msg);try{fetch('/api/ops/client',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({msg,where:location.pathname,stack:String(stack||'').slice(0,1200)}),keepalive:true}).catch(()=>{})}catch(e){}};
  window.addEventListener('error',e=>rep(e.message,e.error&&e.error.stack));window.addEventListener('unhandledrejection',e=>{const r=e.reason;rep(r&&r.message||r,r&&r.stack)})}
@@ -3245,7 +3255,7 @@ function flushNow(){if(!Q.length)return;const batch=Q.splice(0,25);clearTimeout(
 let LOADED='';
 async function sync(){if(inflight)return;if(Q.length||flushing)await flush();if(inflight)return;inflight=true;
  try{const sl=SLOT,j=await api('/api/game');if(j){LOADED=sl;aiAvailable=!!j.aiAvailable;if(j.team)TEAMINFO=j.team;if(j.state){setState(j.state);play(j.events)}else if(!S||S.phase!=='intro')setState(introS())}}finally{inflight=false;render()}}
-async function loadMe(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return;ME=await r.json();if(TOURI>=0&&ME&&ME.founder&&ME.founder.runs>0)tourEnd();if(!DLM||DLM.day!==Math.floor((Date.now()+19800000)/864e5))loadDilemma();if(ME.season&&ME.season.reward&&!rewardShown){rewardShown=true;const w=ME.season.reward;toast(`Last week you finished #${w.rank} in ${w.city}!`);snd('win')}render()}catch(e){}}
+async function loadMe(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return;const profile=await r.json();if(!profile?.wallet)return;ME=profile;if(TOURI>=0&&ME&&ME.founder&&ME.founder.runs>0)tourEnd();if(!DLM||DLM.day!==Math.floor((Date.now()+19800000)/864e5))loadDilemma();if(ME.season&&ME.season.reward&&!rewardShown){rewardShown=true;const w=ME.season.reward;toast(`Last week you finished #${w.rank} in ${w.city}!`);snd('win')}render()}catch(e){}}
 async function watchAd(kind: any){if(inflight)return;const t=await api('/api/ads/ticket',{kind});if(!t||!t.ticket)return;const t0=Date.now();
  const ok=await rewarded(kind);if(!ok){toast('No reward: the ad was skipped or unavailable');return}
  const wait=10500-(Date.now()-t0);if(wait>0)await new Promise(r=>setTimeout(r,wait));

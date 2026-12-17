@@ -33,9 +33,11 @@ test('keeping a promise earns a leadership opportunity after a reload',()=>{
 test('a broken promise can cost a team member and strengthen the rival',()=>{
  const {s,m,t}=employee(false)
  assert.equal(m.c.at(-1).path,'stay')
+ s.cities.push('Mumbai');s.place={Mumbai:{eng:s.staff.eng}};s.leads={Mumbai:m.pid}
  const next=E.act(s,{type:'msg',id:m.id,i:m.c.findIndex((x:any)=>x.path==='rival')},t).state
  assert.ok(next.rival.str>s.rival.str)
  assert.equal(next.staff.eng,s.staff.eng-1)
+ assert.equal(next.place.Mumbai.eng,next.staff.eng);assert.equal(next.leads.Mumbai,undefined)
  assert.equal(next.lastDefection.n,'Uma')
  assert.ok(!next.ppl.some((x:any)=>x.id===m.pid))
 })
@@ -48,4 +50,29 @@ test('a real filing or decision unlocks the month, reading the inbox does not',(
  assert.equal(E.act(s,{type:'msg',id:'m99',i:1},now).state.gateAt,now)
  assert.equal(E.act(s,{type:'file',id:'dsc'},now).state.gateAt,now)
  assert.equal(E.act(s,{type:'file',id:'not-a-filing'},now).state.gateAt,s.gateAt)
+})
+
+test('a departure releases the desk and leadership and closes outstanding requests',()=>{
+ const s:any=E.newGame({name:'Asha',co:'Paper',sector:'saas',city:'Bengaluru',year:2026,seed:34,now,demo:true}).state
+ s.pending=null;s.cities.push('Mumbai');s.staff.eng=1;s.place={Mumbai:{eng:1}}
+ s.ppl=[{id:'p1',role:'eng',n:'Uma',tr:'ambitious',trust:50,mi:0}]
+ s.leads={Mumbai:'p1'}
+ s.inbox=[{id:'m101',pid:'p1',title:'A raise',c:[{l:'Yes',fx:{cash:-1000},t:'Paid'}]}]
+ const next=E.act(s,{type:'fire',r:'eng',i:1},now).state
+ assert.equal(next.staff.eng,0)
+ assert.equal(next.place.Mumbai.eng,0)
+ assert.equal(next.leads.Mumbai,undefined)
+ assert.equal(next.ppl.length,0)
+ assert.ok(next.inbox.find((m:any)=>m.id==='m101')?.res)
+ assert.ok(E.act(next,{type:'msg',id:'m101',i:0},now).error)
+})
+
+test('previewing exit outcomes leaves the cap table untouched',()=>{
+ const s:any=E.newGame({name:'Asha',co:'Paper',sector:'saas',city:'Bengaluru',year:2026,seed:34,now}).state
+ s.cap=[{kind:'founder',p:80},{kind:'inv',p:20,amt:90,liq:1,part:1}]
+ E.bindView(s)
+ const before=JSON.stringify(s.cap)
+ assert.equal(E.payout(80),0)
+ assert.equal(E.payout(100),8)
+ assert.equal(JSON.stringify(s.cap),before)
 })
