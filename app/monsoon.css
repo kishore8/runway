@@ -82,3 +82,62 @@ body.stage .shell.ph-intro #below:has(.in-panel){background:linear-gradient(150d
 .noir-home .scene-toggle:focus-visible{outline:3px solid #ffcd82}
 @media(max-width:760px){.noir-home .scene-toggle{bottom:auto;top:14px;right:14px}}
 @media(prefers-reduced-motion:reduce){.noir-home .scene-toggle{display:none}}
+
+#sheet .cast-scene .line{grid-template-columns:64px minmax(0,1fr);padding:14px;align-items:start;border-radius:14px;background:#122139;border:1px solid #344766}
+#sheet .cast-scene .line.me{background:#222539;border-color:#695342}
+#sheet .cast-scene .line .av{height:64px;width:64px;border-radius:14px}
+#sheet .cast-scene .face{border-radius:14px}
+#sheet .cast-scene .line .muted{font-size:13px;color:#bdcce1}
+#sheet .cast-scene .line p{font:500 17px/1.48 var(--fb);color:#f3f6fd}
+@media(max-width:520px){
+ #sheet .cast-scene .line{grid-template-columns:46px minmax(0,1fr);padding:10px;gap:10px}
+ #sheet .cast-scene .line .av{width:46px;height:46px}
+ #sheet .cast-scene .line .muted{display:block}
+}
+@media(prefers-reduced-motion:no-preference){
+ .face .cast-eyes{animation-delay:var(--beat)}
+ .cast-scene .cast-head{transform-origin:32px 47px;animation:cast-nod .62s ease-out both}
+ .cast-scene .cast-mouth{transform-origin:32px 41px;animation:cast-talk .25s ease-in-out 3}
+ .cast-scene .line:nth-child(2) :is(.cast-head,.cast-mouth){animation-delay:.55s}
+ .cast-scene .line:nth-child(n+3) :is(.cast-head,.cast-mouth){animation-delay:1.1s}
+ @keyframes cast-talk{50%{transform:scale(.83,1.55)}}
+ @keyframes cast-nod{40%{transform:translateY(1.25px) rotate(-4deg)}}
+}
+
+.ph-hq .runway-risk{display:block;width:100%;border:1px solid #e9907c66;border-radius:10px;background:#392031;color:#ffbca4;font:650 15px/1.4 var(--fb);padding:12px;margin:12px 0 0;cursor:pointer}
+#modal{background:#030917b8}
+#modal #sheet{
+ --panel:#0e1a30;--panel2:#1b2b44;--ink:#fff6e8;--ink2:#dce6f7;--mut:#b5c6dd;
+ --line:#344a68;--line2:#547095;--acc:#ffbc59;--u-card:#13233b;--u-card2:#1b2c49;
+ --u-rule:#304665;--u-hover:#203756;--u-r:14px;--u-r2:10px;
+ color:var(--ink);border-radius:20px;border:1px solid #425777;
+ background:linear-gradient(165deg,#182c49 0,#0d192c 210px);box-shadow:0 24px 90px #02071399;
+ overscroll-behavior:contain;scrollbar-color:#506686 transparent;scrollbar-width:thin;outline:0
+}
+#modal #sheet>h2:first-of-type{color:#fff5e4;font-size:clamp(26px,3.2vw,34px);letter-spacing:-.015em;overflow-wrap:anywhere}
+#modal #sheet .xclose{width:44px;height:44px;background:#1d304c;color:#f4f7ff}
+#modal #sheet .inbox-counts{font-variant-numeric:tabular-nums;color:#ffd390;margin-bottom:18px}
+#modal #sheet .msg.open{border-inline-start:3px solid #ffbc59!important}
+#modal #sheet .msg.new{border-inline-start:3px solid #8bcaff!important}
+#modal #sheet :is(.num,.stat2 b,.finmini b){font-variant-numeric:tabular-nums}
+#modal #sheet :is(.btn,select,input,textarea,summary,[tabindex]):focus-visible,.noir-ranks .scroll:focus-visible{outline:3px solid #9dd6ff;outline-offset:2px}
+body:has(.noir-ranks){background:#080f1e}
+.noir-ranks h1{color:#fff4e2}
+.noir-ranks .scroll{background:#101d33;border-color:#334665;border-radius:15px;overflow-x:auto}
+.noir-ranks .hof{margin:0;min-width:580px;font-variant-numeric:tabular-nums}
+.noir-ranks table.hof :is(td,th){padding:14px 12px;border-color:#2b3b53}
+.noir-ranks .hof th{background:#162942;color:#c6d6ef}
+.noir-ranks .hof tbody tr:nth-child(-n+3) td:first-child{color:#ffca75;font-weight:750}
+.noir-ranks .hof tbody tr:hover{background:#1d304b}
+@media(max-width:660px){
+ #modal.on{align-items:flex-end;padding:0}
+ #modal.on #sheet{max-height:91dvh;width:100%;max-width:none;border-radius:20px 20px 0 0;padding:20px 16px calc(18px + env(safe-area-inset-bottom))}
+ #modal #sheet .btn{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ #modal #sheet :is(input:not([type=checkbox]),select,textarea){font-size:16px}
+ #modal #sheet .choices{display:grid;grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:no-preference){
+ #modal.on #sheet{animation:panel-rise .24s cubic-bezier(.21,.7,.24,1) both}
+ @keyframes panel-rise{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){#modal.on #sheet,#celeb{transition:none!important;animation:none!important}}

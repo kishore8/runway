@@ -5,6 +5,8 @@
  * (money ticking up, buildings finishing) using the engine's no-randomness "predict" mode.
  */
 import { founderMood, syncPortrait } from './character';
+import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
+import { expressionArt } from './cast-motion';
 import { cityArt } from './city-art';
 import { GLOSS, GLOSS_RE, termFor, termByKey } from './glossary';
 import * as THREE_ from 'three';
@@ -286,7 +288,12 @@ function dispatchHub(g:any,warehouse:boolean,level:number){
 }
 function mkBld(b: any){const T=THREE,g=new T.Group(),[a0,dk0]=B[b.t].col,TH0=CTHF(cityOf(b.i)||S.city),a=mixc(a0,TH0.wall,b.t==='hq'||b.t==='sales'?.38:.2),dk=mixc(dk0,TH0.wall,.18),l: any=Math.max(1,b.lvl);
  g.add(rbox(2.15,.12,2.15,0xd8d2c4,0,.06,0,.04));
- if(!b.lvl){g.add(box(1.8,.12,1.8,0x9a8f80,0,.14,0));scaffold(g,1.7,1.1);g.add(crane(2.4));const dust=new T.Group();g.add(dust);g.userData.dust=dust}
+ if(!b.lvl){g.add(box(1.8,.12,1.8,0x9a8f80,0,.14,0));scaffold(g,1.7,1.1);g.add(crane(2.4));const floors=[]
+  for(let i=0;i<4;i++){
+   const deck=box(1.58,.22,1.58,i===3?0xe9c486:0x58718e,0,.33+i*.25,0)
+   floors.push(deck);g.add(deck)
+  }
+  g.userData.floors=floors}
  else if(S.sector==='qcom'&&(b.t==='farm'||b.t==='wh'))dispatchHub(g,b.t==='wh',l);
  else if(b.t!=='hq'&&(()=>{try{return archBld(g,b,a,dk,l)}catch(e){console.warn('building model',e);return false}})()){}
  else if(b.t==='hq'){const h=bh(b),br=b.i>=PLOT;g.add(rbox(1.95,.45,1.95,0xece6da,0,.33,0,.06));
@@ -296,7 +303,7 @@ function mkBld(b: any){const T=THREE,g=new T.Group(),[a0,dk0]=B[b.t].col,TH0=CTH
   for(const x of [-.72,.72])for(const z of [-.72,.72])g.add(box(.086,h,.086,0xe0bb85,x,.55+h/2,z));
   if(!br){
    const crown=mat(0xffc472,{emissive:0xff9c36,emissiveIntensity:.68,metalness:.18,roughness:.42})
-   g.add(box(1.64,.067,1.64,crown,0,.49+h,0))
+   g.userData.crown=crown;g.add(box(1.64,.067,1.64,crown,0,.49+h,0))
    for(const x of [-.77,.77])g.add(box(.05,h,.065,crown,x,.55+h/2,.76))
   }
   g.add(box(1.62,.08,1.62,C3(a).lerp(C3(0xffffff),.15),0,.55+h,0));if(!br){const bi=E.brandInfo(S);g.add(box(1.53,.1,1.53,C3(bi.color),0,.55+h-.12,0));const sg=signBoard((bi.mark+' '+String(S.co||'')).slice(0,14),bi.color,'#fff',1.2,.36);sg.position.set(0,.55+Math.min(h*.5,1.1),.77);g.add(sg)}g.add(rbox(1.1,.4,1.1,C3(a).lerp(C3(0x222222),.1),0,.75+h,0,.05));
@@ -344,7 +351,15 @@ function mkBld(b: any){const T=THREE,g=new T.Group(),[a0,dk0]=B[b.t].col,TH0=CTH
  if(b.lvl){const top=b.t==='hq'?bh(b)+1.35:b.t==='mkt'?bh(b)+1.8:b.t==='farm'?1.3:b.t==='cafe'?1.4:b.t==='lab'?bh(b)+1.3:bh(b)+1;
   const sp=new T.Sprite(new T.SpriteMaterial({map:glyphTex(bglyph(b.t),dk)}));sp.scale.set(.55,.55,1);sp.position.set(0,top,0);sp.userData.glyph=1;sp.visible=W.glyphOn!==false;g.add(sp);
   if(b.lvl>1){const lv=new T.Sprite(new T.SpriteMaterial({map:lvTex(b.lvl),depthTest:false,transparent:true}));lv.scale.set(.36,.36,1);lv.position.set(.32,top+.24,0);lv.renderOrder=11;g.add(lv)}}
- if(b.up&&b.lvl)g.add(crane(bh(b)+1.4));
+ if(b.up&&b.lvl)g.add(crane(bh(b)+1.4))
+ if(b.up){
+  const progress=new THREE.Group()
+  const y=b.lvl?bh(b)+1.95:2.7
+  progress.add(box(1.84,.13,.08,0x132036,0,0,0,false))
+  const bar=box(1.76,.087,.09,0xffc064,0,0,0,false)
+  progress.add(bar);progress.position.y=y;g.add(progress)
+  g.userData.progress={group:progress,bar}
+ }
  const[x,z]=tilePos(b.i);g.position.set(x,.22,z);g.userData.i=b.i;return g}
 function lvTex(n: any){return W.tex['lv'+n]||(W.tex['lv'+n]=ctex(64,64,(x: any)=>{x.fillStyle='#ffc928';x.beginPath();x.arc(32,32,29,0,Math.PI*2);x.fill();x.strokeStyle='#3b2600';x.lineWidth=4;x.stroke();x.fillStyle='#3b2600';x.font='38px "Atkinson Hyperlegible Next",Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(n),32,35)}))}
 function neighbourhood(city:string,R:number){
@@ -449,6 +464,10 @@ function district(c: string,ring: number){
    add(0,.23,sign*(R-1.19),2*R-1.9,.10,.46,stone);
    for(let j=-R+2;j<R-1;j+=1.34)add(j,.237,sign*R,.65,.014,.058,cream);
    for(const end of [-1,1])for(let j=-3;j<=3;j++)add(end*(R-1.52),.24,sign*R+j*.24,.56,.016,.115,0xe8dfcc);
+   for(let j=-R+2.4;j<R-2;j+=1.48){
+    add(j,.285,sign*(R-1.19),.028,.01,.45,0x727888)
+    add(j,.285,sign*(R+1.23),.028,.01,.54,0x727888)
+   }
    // Shaded promenades with flowering trees, spaced away from intersections.
    for(let j=-R+2;j<R-1;j+=2.7){
     const z=sign*(R+1.24),y=1.18+seed()*.32;
@@ -1061,7 +1080,22 @@ function applySkin(id: any){const k=(SKIN as any)[id]?id:'classic';if(W.skin===k
  W.ground.material.color.setHex(k==='classic'?0xffffff:P.ground).lerp(C3(0xffffff),k==='classic'?0:.5);W.plat.material.color.setHex(k==='classic'?0xffffff:P.plat);
  while(W.deco.children.length)drop(W.deco,W.deco.children[0]);
  if(P.lights){const cols=P.lights===2?[0x00e5ff,0xff3df2,0x7c4dff]:[0xffc928,0xff9933,0xff5e5e,0xfff3a0];for(let k2=0;k2<120;k2++){const a=k2/120*Math.PI*2,x=Math.max(-13.4-OFS,Math.min(13.4+OFS,Math.cos(a)*(19+OFS))),z=Math.max(-13.4-OFS,Math.min(13.4+OFS,Math.sin(a)*(19+OFS)));W.deco.add(meshAt(new THREE.SphereGeometry(.08,8,6),new THREE.MeshStandardMaterial({color:cols[k2%cols.length],emissive:cols[k2%cols.length],emissiveIntensity:2.5}),x,.5,z,false))}}
- if(P.rain){const g: any=new THREE.BufferGeometry(),n=1600,pos=new Float32Array(n*3);for(let i=0;i<n;i++){pos[i*3]=(Math.random()-.5)*70;pos[i*3+1]=Math.random()*30;pos[i*3+2]=(Math.random()-.5)*70}g.setAttribute('position',new THREE.BufferAttribute(pos,3));const pts=new THREE.Points(g,new THREE.PointsMaterial({color:0xcfe3ff,size:.1,transparent:true,opacity:.7}));pts.userData.rain=1;W.deco.add(pts)}}
+ W.weatherKey=''
+}
+function syncWeather(){
+ const wet=(S.phase==='garage'||S.phase==='hq')&&districtRain(vcity(),(S.sm||0)+(S.mi||0),W.skin)
+ const key=wet+'|'+W.roadRadius
+ if(W.weatherKey===key)return
+ W.weatherKey=key;W._lk=null
+ if(W.weather)drop(W.sc,W.weather)
+ W.weather=null;W.rain=null;W.pavement=null
+ if(!wet)return
+ W.weather=new THREE.Group()
+ W.pavement=wetBoulevard(THREE,W.roadRadius,W.roadRadius<14.9+OFS?.231:.042)
+ W.weather.add(W.pavement)
+ if(!RM){W.rain=shower(THREE,LOWQ);W.weather.add(W.rain)}
+ W.sc.add(W.weather)
+}
 function syncLand(campus: any){const c: any=vcity(),key=c+'|'+vci()+'|'+S.phase+'|'+campus+'|'+JSON.stringify(S.land||{})+'|'+W.skin;if(W.tkey===key)return;W.tkey=key;const P=W.skinP||SKIN.classic,has=(S.cities||[]).length>0,T=THREE;
  while(W.wild.children.length)drop(W.wild,W.wild.children[0]);
  const bush=new T.MeshStandardMaterial({color:0x3f7d36,roughness:1,flatShading:true}),rock=new T.MeshStandardMaterial({color:0x9a9488,roughness:1,flatShading:true});
@@ -1101,7 +1135,7 @@ function propMesh(k: any){const T=THREE,g=new T.Group();
 function syncProps(){if(!W.on||!W.sc)return;const list=S&&S.co?propsFor():[],key=vcity()+'|'+JSON.stringify(list);if(W.propsKey===key)return;const prev=new Set((W.propsList||[]).map((x: any)=>x.i));W.propsKey=key;W.propsList=list;if(W.propsG)drop(W.sc,W.propsG);const g=new THREE.Group();
  list.forEach((p: any)=>{const m=propMesh(p.k),[x,z]=tilePos(p.i);m.position.set(x,.2,z);m.rotation.y=((p.i*37)%4)*Math.PI/2;g.add(m);if(W.synced&&!RM&&!prev.has(p.i))try{puff(x,z)}catch(e){}});W.propsG=g;W.sc.add(g)}
 function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityTheme(vcity());const T=THREE,ph=S.phase,campus=ph==='hq'||(ph==='over'&&S.b.length>0);
- applySkin(ME&&ME.wallet?ME.wallet.skin:'classic');syncLand(campus);
+ applySkin(ME&&ME.wallet?ME.wallet.skin:'classic');syncLand(campus);syncWeather();
  W.home.visible=!campus;setLandmark(ph==='intro'?(($('#ct')||{}).value||CT0()):campus?vcity():S.city);
  if(ph==='garage'&&W.annexId!==S.sector){
   if(W.annex)drop(W.home,W.annex)
@@ -1124,6 +1158,18 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  const want=done('incorp')&&!campus&&ph!=='intro'?S.co:'';if(W.homeTxt!==want){if(W.homeSign){drop(W.home,W.homeSign);W.homeSign=null}if(want){W.homeSign=label(want,'#8a5a2b','#fff8e6',.45);W.homeSign.position.set(0,2.8,0);W.home.add(W.homeSign)}W.homeTxt=want}
  const seen: any={};(campus?S.b.filter((b: any)=>Math.floor(b.i/PLOT)===vci()):[]).forEach((b: any)=>{seen[b.i]=1;const key=b.t+'|'+b.lvl+'|'+(b.up?1:0)+'|'+goods()+'|'+(b.i>=PLOT)+(b.t==='hq'?'|'+brandKey():''),cur=W.blds[b.i];
   if(!cur||cur.key!==key){if(cur)drop(W.sc,cur.g);const g: any=mkBld(b);if(W.synced&&!RM&&W.previousCity===vcity()){g.userData.pop=0;g.userData.startScale=cur?.g?.userData?.level > 0 ? .82 : .05;g.scale.y=g.userData.startScale;const[x,z]=tilePos(b.i);puff(x,z)}g.userData.level=b.lvl;W.sc.add(g);W.blds[b.i]={g,key}}
+  const detail=W.blds[b.i].g.userData
+  if(detail.progress){
+   const f=workProgress(S.clock,b.up,upTime(b.lvl+1))
+   detail.progress.bar.scale.x=Math.max(.001,f)
+   detail.progress.bar.position.x=.88*(f-1)
+   detail.floors?.forEach((slab:any,i:number)=>{slab.visible=f>=(i+1)*.2})
+  }
+  if(detail.crown){
+   const risk=E.runwayM()<3
+   detail.crown.color.setHex(risk?0xff6454:0xffc472)
+   detail.crown.emissive.setHex(risk?0xe63636:0xff9c36)
+  }
   const p=ph==='hq'&&b.lvl&&!b.up?prod(b):null,full=p&&b.s>=p.c*.2,bb=W.bub[b.i];
   if(full&&!bb){let m;if(p.u==='₹'){m=meshAt(new T.CylinderGeometry(.5,.5,.12,28),[new T.MeshStandardMaterial({color:0xf5c542,metalness:.8,roughness:.25,emissive:0x664400,emissiveIntensity:.4}),coinFace(),coinFace()],0,0,0)}else{m=meshAt(new T.SphereGeometry(.4,18,14),new T.MeshStandardMaterial({color:0xff7ac0,emissive:0xcf2b78,emissiveIntensity:.6,roughness:.3}),0,0,0)}
    const[x,z]=tilePos(b.i),y=(b.t==='mkt'?bh(b)+2.4:b.t==='hq'?bh(b)+2:2.3);m.position.set(x,y,z);m.userData={collect:b.i,y,coin:p.u==='₹'};W.sc.add(m);W.bub[b.i]={m}}
@@ -1149,9 +1195,11 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
   })
   pool.forEach((w:any)=>drop(W.sc,w));W.prevSpan=W.walkSpan;W.wkey=rk
  }
+ W.dispatch=ph==='hq'&&DELIV.includes(S.sector)?deliveryPace(E.prodInfo().units):1
  const fleet=ph+'|'+S.sector+'|'+vcity()+'|'+W.roadRadius
  if(W.fleet!==fleet){while(W.cars.length)drop(W.sc,W.cars.pop());W.fleet=fleet}
- const nc=ph==='intro'?5:5+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8));while(W.cars.length<nc){const c=mkCar(W.cars.length);const [x,z,angle]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=angle;W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
+ const nc=ph==='intro'?5:5+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8));while(W.cars.length<nc){const c=mkCar(W.cars.length);c.userData.delivery=ph==='hq'&&DELIV.includes(S.sector)&&W.cars.length%3===1;const [x,z,angle]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=angle;W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
+ for(const car of W.cars)if(car.userData.delivery)car.visible=W.dispatch>0
  const g: any=GOALS[S.goal];const mk: any={gov:(ph==='garage'||ph==='hq')&&dueList().length>0,vc:ph==='hq'&&!!g&&mrr()>=E.goalAt(g)&&(!g.hq||hqL()>=g.hq),rival:ph==='hq'&&S.clock>=S.cd,rail:ph==='hq'&&S.clock>=S.cd&&cityOpts().length>0};
  Object.keys(mk).forEach(k=>{const l=W.lands[k];if(l)l.userData.mark.visible=mk[k]});
  if(ph==='intro'&&!W.wasIntro){W.goalDist=(innerWidth<900?44:32)+OFS;W.goalPitch=innerWidth<900?.42:.3;W.goal={x:0,z:0}}else if(ph!=='intro'&&W.wasIntro){W.goalDist=viewD();W.goalPitch=VIEWP;W.vo=0}if(ph==='garage'&&W.previousPhase!=='garage'){W.goalDist=viewD();W.goalPitch=.57;W.yaw=.43;W.goal={x:1,z:0}}
@@ -1182,7 +1230,7 @@ function loop3D(t: any){if(!W.on)return;if(!RM&&W.surM&&W.surM.visible){W.surM.p
  const raw=W.last?t-W.last:16,dt=Math.min(.1,raw/1000);W.last=t;qWatch(raw);
  /* easing that feels the same at 30, 60 or 120 frames a second */const ease=(k: any)=>1-Math.exp(-k*dt);
  {const mood=S.phase==='hq'||S.phase==='garage'?lightMode:0,lk=mood+'|'+(W.skinP&&W.skinP.night?1:0)+(W.night?2:0)+'|'+W.winMats.length+'|'+W.signMats.length;if(W._lk!==lk||W.blending){W._lk=lk;
- const moodTarget=W.night?.12:[.91,.64,.32][mood],angleTarget=[.17,.04,.015][mood]
+ const moodTarget=W.night?.12:[.91,.64,.32][mood]*(W.weather?.84:1),angleTarget=[.17,.04,.015][mood]
  const blend=RM||W.daylight==null?1:ease(5)
  W.daylight=blend===1?moodTarget:W.daylight+(moodTarget-W.daylight)*blend
  W.sunAngle=blend===1?angleTarget:W.sunAngle+(angleTarget-W.sunAngle)*blend
@@ -1207,17 +1255,18 @@ function loop3D(t: any){if(!W.on)return;if(!RM&&W.surM&&W.surM.visible){W.surM.p
  W.dist+=(W.goalDist-W.dist)*(RM?1:ease(5.4));{/* building badges only when zoomed in: the wide view stays clean */const gv=W.dist<viewD()*.8;if(gv!==W.glyphOn){W.glyphOn=gv;W.sc&&W.sc.traverse((o: any)=>{if(o.userData&&o.userData.glyph)o.visible=gv})}};if(!W.drag)W.pitch+=(W.goalPitch-W.pitch)*(RM?1:ease(5.4));
  {const e=RM?1:ease(6);W.tgt.x+=(W.goal.x-W.tgt.x)*e;W.tgt.z+=(W.goal.z-W.tgt.z)*e;W.tgt.y+=((W.goal.y||0)-W.tgt.y)*e}
  Object.values(W.bub).forEach(({m}: any)=>{m.position.y=m.userData.y+(RM?0:Math.sin(t/330+m.userData.collect)*.18);if(m.userData.coin)m.rotation.set(Math.PI/2,0,RM?0:t/300)});
- Object.values(W.blds).forEach(({g}: any)=>{const u2=g.userData;if(u2.pop!==undefined&&u2.pop<1){u2.pop=Math.min(1,u2.pop+dt*1.6);const p=u2.pop,start=u2.startScale||.05;g.scale.y=start+(1-start)*p*p*(3-2*p)}
+ Object.values(W.blds).forEach(({g}: any)=>{const u2=g.userData;if(u2.progress)u2.progress.group.quaternion.copy(W.cam.quaternion);if(u2.pop!==undefined&&u2.pop<1){u2.pop=Math.min(1,u2.pop+dt*1.6);const p=u2.pop,start=u2.startScale||.05;g.scale.y=start+(1-start)*p*p*(3-2*p)}
   if(!RM)for(const c of u2.anim||(u2.anim=animParts(g))){if(c.userData.belt!=null){
    const u=(t/3800+c.userData.belt)%1;
    c.position.x=1.52*(u-.5);c.position.z=.84-.45*Math.pow(2*u-1,8)
   }
   if(c.userData.spin)c.rotation.y=t/1250;if(c.userData.flag)c.rotation.y=Math.sin(t/450)*.25;if(c.userData.blink)c.visible=(t/600|0)%2===0;if(c.userData.steam){const q=(t/900+c.position.x*3)%1;c.scale.setScalar(.6+q);c.material.opacity=.4*(1-q)}}});
  Object.values(W.lands).forEach((g: any)=>{const mk=g.userData.mark;if(mk.visible)mk.position.y=mk.userData.by+(RM?0:Math.sin(t/250)*.25);if(g.userData.train&&!RM){const tr=g.userData.train;tr.position.x+=dt*4;if(tr.position.x>30)tr.position.x=-38}});
- if(!RM){W.walkers.forEach((w: any)=>stepWalker(w,dt));W.cars.forEach((c: any)=>{c.userData.p+=c.userData.v*dt;const[x,z,an]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=an});W.clouds.forEach((c: any)=>{c.position.x+=dt*.8;if(c.position.x>110)c.position.x=-110});W.geoW.forEach((m: any)=>{m.map.offset.x+=dt*.012;m.map.offset.y+=dt*.005});W.geoFx.forEach((f: any)=>{if(f.k==='b'){const o=f.o;o.position.y=.05+Math.sin(t/800+f.ph)*.035;o.rotation.z=Math.sin(t/900+f.ph)*.05;if(f.v){o.position[f.ax]+=dt*f.v;if(o.position[f.ax]>f.hi)o.position[f.ax]=f.lo;if(o.position[f.ax]<f.lo)o.position[f.ax]=f.hi}}else if(f.k==='vane')f.o.rotation.y=Math.sin(t/1800)*.55;else if(f.k==='wheel')f.o.rotation.z=t/9000})}
+ if(!RM){W.walkers.forEach((w: any)=>stepWalker(w,dt));W.cars.forEach((c: any)=>{c.userData.p+=c.userData.v*dt*(c.userData.delivery?W.dispatch:1);const[x,z,an]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=an});W.clouds.forEach((c: any)=>{c.position.x+=dt*.8;if(c.position.x>110)c.position.x=-110});W.geoW.forEach((m: any)=>{m.map.offset.x+=dt*.012;m.map.offset.y+=dt*.005});W.geoFx.forEach((f: any)=>{if(f.k==='b'){const o=f.o;o.position.y=.05+Math.sin(t/800+f.ph)*.035;o.rotation.z=Math.sin(t/900+f.ph)*.05;if(f.v){o.position[f.ax]+=dt*f.v;if(o.position[f.ax]>f.hi)o.position[f.ax]=f.lo;if(o.position[f.ax]<f.lo)o.position[f.ax]=f.hi}}else if(f.k==='vane')f.o.rotation.y=Math.sin(t/1800)*.55;else if(f.k==='wheel')f.o.rotation.z=t/9000})}
  if(W.celeb){W.celeb+=dt;if(W.celeb>3.5){W.celeb=1;confetti((Math.random()-.5)*8,(Math.random()-.5)*6,60)}}
  W.fx=W.fx.filter((f: any)=>f(dt));
- if(W.skinP&&W.skinP.rain&&!RM)W.deco.children.forEach((o: any)=>{if(o.userData.rain){const a2=o.geometry.attributes.position;for(let i=0;i<a2.count;i++){let y=a2.getY(i)-dt*22;if(y<0)y=30;a2.setY(i,y)}a2.needsUpdate=true}});
+ if(W.rain)stepRain(W.rain,dt)
+ if(W.pavement)W.pavement.material.uniforms.night.value=1-W.daylight
  {const vo=W.vo||0;if(W._vo!==vo){W._vo=vo;const w=W.el.clientWidth,h=W.el.clientHeight;if(vo&&w&&h)W.cam.setViewOffset(w,h,-vo,0,w,h);else W.cam.clearViewOffset()}}
  const sh=W.shake>0?(W.shake=Math.max(0,W.shake-dt*1.4),(Math.random()-.5)*W.shake):0;
  const range=W.dist*(1-(W.spotlight>0 ? .19*Math.sin(Math.PI*W.spotlight/2.5)**2:0))
@@ -1888,7 +1937,7 @@ function empireHTML(tab: any){const I=empireInfo(S),m=I.market,tabs=[['market','
  else{b=`<p class="muted">How ${esc(S.co)} compares, by total value (company, foreign companies and group). Worth ${money(I.value)} today.</p><div class="blist">${I.ladder.map(r=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(r.n)}</b><div class="prog"><i style="width:${Math.min(100,Math.round(I.value/r.at*100))}%"></i></div><span class="muted">about ${money(r.at)}</span></div>${r.hit?'<span class="tag ok">Reached</span>':'<span></span>'}</div>`).join('')}</div><p class="muted">Thresholds are rough 2026 values of the companies at each spot.</p>`}
  return `<h2>Empire${I.macro?` <span class="tag">${esc(I.year)}</span>`:''}</h2><div class="row tabrow" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${tabs.map(([k,t])=>`<button class="btn ${k===tab?'':'alt'} sm" data-act="e_tab" data-v="${k}" aria-pressed="${k===tab}">${t}</button>`).join('')}</div><div class="emp-body">${b}</div><button class="btn alt" data-act="close" style="margin-top:12px">Close</button>`}
 function succHTML(M: any){return `<h2>${M.forced?'Time to hand over':'Choose a successor'}</h2><p class="muted">${M.forced?`${esc(S.name)} is past 70. The board needs a successor now.`:'Whoever you pick runs the company from now on, and you play as them.'}</p><div class="choices">${M.opts.map((o: any)=>`<button class="btn alt" data-act="succeed" data-v="${o.k}"><b>${esc(o.name)}</b>, ${o.age}<small>${esc(o.role)}. ${esc(o.d)}</small></button>`).join('')}</div>${M.forced?'':'<button class="btn alt" data-act="close" style="margin-top:8px">Not now</button>'}`}
-function lineHTML([w,t]: any){if(!t)return '';/* turned down (or lost) as co-founder: your head of operations speaks instead */if(w==='priya'&&S&&S.flags&&S.flags.priya&&S.flags.priya!=='cofounder')w='opsl';const c0=cast[w]||cast.you,c=w==='priya'&&S&&S.flags&&S.flags.priya==='cofounder'?{...c0,r:'Your co-founder'}:c0;return `<div class="line ${w==='you'?'me':''}"><span class="av">${faceSVG(w,40)}</span><div><b>${esc(w==='you'?(S.name||'You'):castName(S,w))}</b>${w==='you'?'':` <span class="muted">${esc(c.r)}</span>`}<p>${esc(t)}</p></div></div>`}
+function lineHTML([w,t]: any){if(!t)return '';/* turned down (or lost) as co-founder: your head of operations speaks instead */if(w==='priya'&&S&&S.flags&&S.flags.priya&&S.flags.priya!=='cofounder')w='opsl';const c0=cast[w]||cast.you,c=w==='priya'&&S&&S.flags&&S.flags.priya==='cofounder'?{...c0,r:'Your co-founder'}:c0;return `<div class="line ${w==='you'?'me':''}"><span class="av">${faceSVG(w,40,t)}</span><div><b>${esc(w==='you'?(S.name||'You'):castName(S,w))}</b>${w==='you'?'':` <span class="muted">${esc(c.r)}</span>`}<p>${esc(t)}</p></div></div>`}
 function arcHTML(e: any){return `${e.arc?`<span class="tag arc">📖 ${esc(e.arc.name)}: part ${e.arc.step} of ${e.arc.of}</span>`:''}${e.lines&&e.lines.length?`<div class="dlg dlg-sm">${e.lines.map(lineHTML).join('')}</div>`:''}`}
 function missionsHTML(){if(!ME)return '<h2>Today\'s founder goals</h2><p>Loading…</p>';const ms=ME.missions||[];
  return `<h2>Today's founder goals</h2><p class="muted">Three goals a day, one picked to train your weakest founder skill. New goals at midnight IST. <b>Next reset in ${resetIn()}.</b> Gems buy extra Wildcards.</p><div class="blist">${ms.map((m: any)=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(m.label)}</b><div class="prog"><i style="width:${Math.round(m.progress/m.goal*100)}%"></i></div><span class="muted">${m.progress} / ${m.goal} · ${m.gems} gems${m.why?` · ${esc(m.why)}`:''}</span></div>${m.claimed?'<span class="tag ok">Claimed</span>':`<button class="btn" data-act="claim" data-v="${esc(m.id)}" ${m.done?'':'disabled'}>Claim</button>`}</div>`).join('')||'<p>Start a company to get goals.</p>'}</div>
@@ -2359,6 +2408,7 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;if(
     ${listing}
     <div class="goal-action">${nextStep}${E.bootInfo()&&!S.fr?`<button class="btn alt" data-act="bootGo">Pass ${esc(E.bootInfo().n)} without raising</button>`:''}</div>
    </section>
+   ${E.runwayM()<3?`<button class="runway-risk" data-act="fin">Under 3 months of cash · Review spending →</button>`:''}
    <div class="company-metrics">
     <div>Ownership<b>${S.own}%</b></div><div>Payroll / mo<b>${money(payroll())}</b></div><div>Desks filled<b>${heads()} / ${seats()}</b></div>
    </div>
@@ -2551,7 +2601,7 @@ function inboxHTML(){const box=S.inbox||[],open=box.filter((m: any)=>m.c&&!m.res
  const one=(m: any)=>{const left=m.exp!=null?m.exp-mi:null;return `<div class="msg ${m.c&&!m.res?'open':''} ${!m.read&&!m.c?'new':''}"><div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(m.from||'')}${m.mi!=null?' · '+esc(dstr(m.mi)):''}</span></div><p>${esc(m.text||'')}</p>${m.res&&m.learn?`<p class="why">What real founders do: ${esc(m.learn)}</p>`:''}
   ${m.c&&!m.res&&m.ans!=null?`<p class="msg-exp live-exp">📨 You answered: <b>${esc(m.c[m.ans].l)}</b>. Waiting for their reply, expected by <b>${esc(backAt({inMs:Math.max(0,(m.wait||0)-now())}))}</b>.</p>`:''}${m.c&&!m.res&&m.ans==null?`<div class="choices">${m.c.map((c: any,i: any)=>`<button class="btn alt sm" data-act="msg" data-v="${m.id}|${i}">${esc(c.l)}${c.odds?oddsTag(c):''}</button>`).join('')}</div>${m.rt?`<p class="msg-exp live-exp">⏰ Decide by <b>${esc(backAt({inMs:Math.max(0,m.rt-now())}))}</b> (in <b class="gate-t" data-at="${m.rt}">${fmtLeft(Math.max(0,m.rt-now()))}</b>). If you don't answer: "${esc(m.c[m.def!=null?m.def:m.c.length-1].l)}".</p>`:left!=null?`<p class="muted msg-exp">${left<=0?'Expires this month':`Expires in ${left} month${left===1?'':'s'}`}. If you don't answer: "${esc(m.c[m.c.length-1].l)}".</p>`:''}`:''}
   ${m.res?`<p class="msg-res">${m.pick?`<b>You chose:</b> ${esc(m.pick)}. `:''}${esc(m.res)}</p>`:''}</div>`};
- return `<h2>Inbox</h2>${ppl.length?`<details class="fold ppl-fold"${PHONE()?'':' open'}><summary><b>Your people</b><span>${ppl.length} ${ppl.length===1?'person':'people'}: trust, promises and what they remember</span></summary><div class="ppl">${ppl.map((p: any)=>`<span class="person" title="${esc((E.TRAITS as any)[p.tr]||'Your co-founder')}"><b>${esc(p.n)}</b><small>${esc(p.role==='cofounder'?'Co-founder':rn(p.role))}${p.tr==='cofounder'&&p.role==='cofounder'?'':' · '+esc(p.tr==='cofounder'?'co-founder':p.tr)} · trust ${Math.round(p.trust)}</small>${p.pr?`<small class="p-promise">You promised ${esc(p.pr.what)} by ${esc(E.monthLabel(p.pr.due))}</small>`:''}${(p.mem||[]).length?`<small class="p-mem">Remembers: you ${esc(p.mem[p.mem.length-1].m.replace(/\bme\b/g,'them').replace(/\bmy\b/g,'their').replace(/\bI\b/g,'they'))}</small>`:''}</span>`).join('')}</div></details>`:''}
+ return `<h2>Inbox</h2><p class="inbox-counts">${open.length} to answer · ${wait.length} awaiting a reply</p>${ppl.length?`<details class="fold ppl-fold"${PHONE()?'':' open'}><summary><b>Your people</b><span>${ppl.length} ${ppl.length===1?'person':'people'}: trust, promises and what they remember</span></summary><div class="ppl">${ppl.map((p: any)=>`<span class="person" title="${esc((E.TRAITS as any)[p.tr]||'Your co-founder')}"><b>${esc(p.n)}</b><small>${esc(p.role==='cofounder'?'Co-founder':rn(p.role))}${p.tr==='cofounder'&&p.role==='cofounder'?'':' · '+esc(p.tr==='cofounder'?'co-founder':p.tr)} · trust ${Math.round(p.trust)}</small>${p.pr?`<small class="p-promise">You promised ${esc(p.pr.what)} by ${esc(E.monthLabel(p.pr.due))}</small>`:''}${(p.mem||[]).length?`<small class="p-mem">Remembers: you ${esc(p.mem[p.mem.length-1].m.replace(/\bme\b/g,'them').replace(/\bmy\b/g,'their').replace(/\bI\b/g,'they'))}</small>`:''}</span>`).join('')}</div></details>`:''}
   ${((OFFERS&&OFFERS.incoming)||[]).length?offersHTML():''}
   ${open.length?`<h3>Waiting for you</h3>${open.map(one).join('')}`:'<p class="muted">Nothing needs an answer right now.</p>'}
   ${wait.length?`<h3>Waiting for their reply</h3>${wait.map(one).join('')}`:''}
@@ -2659,8 +2709,35 @@ function noteShow(P: any){NOTE={r:P.r,learn:P.learn};const n=$('#note');if(!n)re
  n.className='note '+tone;n.innerHTML=`<span class="nt-ic" aria-hidden="true">${tone==='good'?'✓':tone==='bad'?'!':'•'}</span><span class="nt-b">${head?`<b>${esc(head)}</b>`:''}<span class="nt-t">${esc(rest.slice(0,150))}${rest.length>150?'…':''}</span></span><span class="nt-go">${P.learn?'Lesson':'Details'}</span><i class="nt-bar" aria-hidden="true"></i>`;void n.offsetWidth;n.classList.add('on');/* the city answers too: confetti over HQ when it went well, a dust puff when it went badly */try{if(W.on&&!RM){const[hx,hz]=tilePos(E.HQI);if(tone==='good')confetti(hx+1.3,hz+1.3,36);else if(tone==='bad')puff(hx+1.3,hz+1.3)}}catch(e){}NOTEUNTIL=Date.now()+6500;clearTimeout(noteT);noteT=setTimeout(()=>n.classList.remove('on'),6500)}
 /* the notice always leaves on time, even if its timer was held back (a tab in the background, a slow request) */
 function noteGuard(){if(NOTEUNTIL&&Date.now()>NOTEUNTIL+400){NOTEUNTIL=0;const n=$('#note');if(n)n.classList.remove('on')}}
-function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTimeout(()=>{try{const op=!!($('#sheet')&&$('#sheet').innerHTML.trim()&&!$('#sheet').hidden&&getComputedStyle($('#sheet')).display!=='none');document.body.classList.toggle('sheet-open',op);if(op)pauseMilestone();else if(CELQ.length)setTimeout(showMilestone,400)}catch(e){}},0);{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){/* show each result once, even if a later server answer still carries it */const key='evout:'+(P.id?(S.co||'')+'#'+P.id:String(P.r.luck||'')+String(P.r.t||''));const again=NOTEDK===key||NOTESEEN.has(key);NOTED=P;NOTEDK=key;NOTESEEN.add(key);if(!again)noteShow(P);send({type:'dismiss'});return}
- /* the daily stand-up is good news, not a decision: a notice, not a popup */if(!LM&&P&&P.k==='daily'&&NOTED!==P){NOTED=P;const dk='daily:'+P.n;if(!NOTESEEN.has(dk)){NOTESEEN.add(dk);noteShow({r:{luck:'Daily stand-up.',t:`Day ${P.n} streak: morale +${P.mo||5}, hype +${P.hy||5}. Come back tomorrow to keep it going.`}})}send({type:'dismiss'});return}}const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!md||!sh||!MOUNTED)return;if(!M){md.classList.remove('on');sh._h='';return}md.classList.add('on');let h='';
+let modalOpener:HTMLElement|null=null
+const roomLabels:Record<string,string>={
+ inbox:'Inbox',team:'Hiring',teamco:'Team',bld:'Building',blist:'Buildings',fin:'Finances',raise:'Fundraising',
+ pitch:'Investor meeting',badges:'Achievements',career:'Founder profile',compete:'Competition',scene:'Conversation',
+ listed:'Listing day',cityp:'City profile',playbook:'Playbook',term:'Terms',shop:'Shop',desk:'Desk'
+}
+function keepDialogFocus(event:KeyboardEvent){
+ const panel=document.querySelector<HTMLElement>('#modal.on #sheet')
+ if(!panel||event.key!=='Tab')return
+ const items=Array.from(panel.querySelectorAll<HTMLElement>('a[href],button:enabled,input:enabled,select:enabled,textarea:enabled,[tabindex="0"]')).filter(el=>el.getClientRects().length>0)
+ const first=items[0],last=items[items.length-1]
+ if(!first){event.preventDefault();panel.focus();return}
+ const active=document.activeElement
+ if(active===panel||!panel.contains(active)||active===(event.shiftKey?first:last)){
+  event.preventDefault();(event.shiftKey?last:first).focus()
+ }
+}
+function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTimeout(()=>{try{const op=!!$('#modal.on');document.body.classList.toggle('sheet-open',op);if(op)pauseMilestone();else if(CELQ.length)setTimeout(showMilestone,400)}catch(e){}},0);{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){/* show each result once, even if a later server answer still carries it */const key='evout:'+(P.id?(S.co||'')+'#'+P.id:String(P.r.luck||'')+String(P.r.t||''));const again=NOTEDK===key||NOTESEEN.has(key);NOTED=P;NOTEDK=key;NOTESEEN.add(key);if(!again)noteShow(P);send({type:'dismiss'});return}
+ /* the daily stand-up is good news, not a decision: a notice, not a popup */if(!LM&&P&&P.k==='daily'&&NOTED!==P){NOTED=P;const dk='daily:'+P.n;if(!NOTESEEN.has(dk)){NOTESEEN.add(dk);noteShow({r:{luck:'Daily stand-up.',t:`Day ${P.n} streak: morale +${P.mo||5}, hype +${P.hy||5}. Come back tomorrow to keep it going.`}})}send({type:'dismiss'});return}}const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!md||!sh||!MOUNTED)return;const wasOpen=md.classList.contains('on')
+ if(!M){
+  md.classList.remove('on');sh._h=''
+  if(wasOpen&&modalOpener?.isConnected)modalOpener.focus({preventScroll:true})
+  modalOpener=null
+  return
+ }
+ const entering=!wasOpen||sh.dataset.room!==M.k
+ if(!wasOpen)modalOpener=document.activeElement instanceof HTMLElement?document.activeElement:null
+ sh.dataset.room=M.k
+ md.classList.add('on');let h='';
  if(M.k==='gloss')h=glossHTML(M.t);
  else if(M.k==='months')h=monthsHTML();
  else if(M.k==='career')h=careerHTML();
@@ -2736,7 +2813,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='cityp'){const pc=S.phase==='hq'?vcity():S.city;h=`<h2>${esc(pc)} profile</h2>${S.phase==='hq'&&W.on&&W.lm&&landmarkNames[pc]?`<button class="btn landmark-tour" data-act="landmark">View ${esc(landmarkNames[pc])} in 3D →</button>`:''}${cityInfoHTML(pc)}<p class="muted">Simplified game multipliers based on each city's general reputation, not measured data.${pc!==S.city?' Your costs and customer spend follow your HQ city.':''}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='daily')h=`<h2>Daily stand-up</h2><p style="font-size:17px">Day ${M.n} streak. Ten minutes, everyone aligned on today's priorities: <b>morale +${M.mo||5}</b> and <b>hype +${M.hy||5}</b>.</p><p class="muted">Teams that meet every day stay sharper. Come back tomorrow to keep the streak; the boost grows for a week.</p><button class="btn" data-act="close">Let's go</button>`;
  else if(M.k==='badges')h=`<h2>Badges</h2><p class="muted">${(S.ach||[]).length} of ${ACH.length} earned this run.</p>${badgesHTML(true)}<button class="btn alt" style="margin-top:12px" data-act="close">Close</button>`;
- else if(M.k==='scene'){const ln=M.lines||[];h=`${M.title?`<span class="muted">${esc(M.title)}</span>`:''}<div class="dlg">${ln.map(([w,t]: any)=>{const c0=cast[w]||cast.you,c=w==='priya'&&S&&S.flags&&S.flags.priya==='cofounder'?{...c0,r:'Your co-founder'}:c0;return `<div class="line ${w==='you'?'me':''}"><span class="av">${faceSVG(w,44)}</span><div><b>${esc(w==='you'?(S.name||'You'):castName(S,w))}</b>${w==='you'?'':` <span class="muted">${esc(c.r)}</span>`}<p>${esc(t)}</p></div></div>`}).join('')}</div>
+ else if(M.k==='scene'){const ln=M.lines||[];h=`${M.title?`<span class="muted">${esc(M.title)}</span>`:''}<div class="dlg cast-scene">${ln.map(([w,t]: any)=>{const c0=cast[w]||cast.you,c=w==='priya'&&S&&S.flags&&S.flags.priya==='cofounder'?{...c0,r:'Your co-founder'}:c0;return `<div class="line ${w==='you'?'me':''}"><span class="av">${faceSVG(w,64,t)}</span><div><b>${esc(w==='you'?(S.name||'You'):castName(S,w))}</b>${w==='you'?'':` <span class="muted">${esc(c.r)}</span>`}<p>${esc(t)}</p></div></div>`}).join('')}</div>
   ${M.choices?`<div class="choices">${M.choices.map((c: any,i: any)=>`<button class="btn alt" data-act="scene" data-v="${i}">${esc(c.l)}</button>`).join('')}</div>`:`<button class="btn" data-act="close">Continue</button>`}`}
  else if(M.k==='land')h=landHTML();
  else if(M.k==='deck')h=deckHTML(M);
@@ -2753,7 +2830,10 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='shop')h=shopHTML();
  else if(M.k==='reset')h=`<h2>Start over?</h2><p>This wipes your current company.</p><div class="row"><button class="btn red" data-act="reset">Yes, new game</button><button class="btn alt" data-act="close">Keep playing</button></div>`;
  if(M===LM||['need','evout','goal','unlock','pitchfail','dd','daily','listed','raided','attack','city','deck'].includes(M.k))h=`<button class="xclose" data-act="close" aria-label="Close">×</button>`+h;if(h.startsWith('<button class="xclose"'))h=h.replace(/<button class="btn alt" data-act="close"( style="margin-top:12px")?>Close<\/button>/g,'');
- setHTML(sh,h)}
+ setHTML(sh,h)
+ md.setAttribute('aria-label',sh.querySelector('h2')?.textContent||roomLabels[M.k]||'Company decision')
+ if(entering){sh.scrollTop=0;sh.tabIndex=-1;sh.focus({preventScroll:true})}
+}
 
 
 /* ---------- talking to the server ---------- */
@@ -2785,8 +2865,8 @@ const LOOK: any={
  ae:{sk:['#ecc49c','#e0ac82','#d29a6a','#c98c5e','#a86b44'],hr:['#141010','#1a1410','#2b1b12','#8a8a8a'],afro:0,gulf:.45},
  ng:{sk:['#a86b44','#8a5233','#764528','#5e3620','#4a2a18'],hr:['#0f0b08','#141010','#1a1410'],afro:.65},
 };
-function faceSVG(id: any,sz=48){const c=cast[id]||cast.you,nmv=id==='you'?(S&&S.name||'You'):castName(S,id),h=hsh(id+nmv),cc=CC(),L=LOOK[cc]||LOOK.in,
- sk=L.sk[h%L.sk.length],hr=L.hr[(h>>>3)%L.hr.length],fem=['priya','meera','lakshmi','amma','journalist','hr','intern'].includes(id),
+function faceSVG(id: any,sz=48,text=''){const c=cast[id]||cast.you,nmv=id==='you'?(S&&S.name||'You'):castName(S,id),h=hsh(id+nmv),cc=CC(),L=LOOK[cc]||LOOK.in,
+ sk=L.sk[h%L.sk.length],hr=L.hr[(h>>>3)%L.hr.length],fem=['priya','meera','lakshmi','amma','journalist','hr','intern','opsl'].includes(id),
  r1=((h>>>9)%100)/100,r2=((h>>>15)%100)/100,elder=id==='amma'||id==='lakshmi'||id==='vikram',hrc=elder&&cc!=='ng'?'#8a8a8a':hr,
  afro=r1<L.afro,gulf=cc==='ae'&&r2<(L.gulf||0)&&id!=='you'&&id!=='rider'&&id!=='intern',gele=cc==='ng'&&fem&&(id==='amma'||r2<.35);
  let back='',top='',head='';
@@ -2796,11 +2876,23 @@ function faceSVG(id: any,sz=48){const c=cast[id]||cast.you,nmv=id==='you'?(S&&S.
  else if(afro){back=fem?`<circle cx="32" cy="26" r="20" fill="${hrc}"/>`:'';top=fem?`<path d="M16 30 Q16 12 32 12 Q48 12 48 30 Q42 22 32 22 Q22 22 16 30Z" fill="${hrc}"/>`:`<path d="M17 27 Q17 13 32 13 Q47 13 47 27 Q41 21 32 21 Q23 21 17 27Z" fill="${hrc}"/>`}
  else{back=fem?`<path d="M14 40 Q10 14 32 12 Q54 14 50 40 L50 52 L14 52Z" fill="${hrc}"/>`:'';top=fem?`<path d="M17 30 Q18 14 32 14 Q46 14 47 30 Q40 20 32 20 Q24 20 17 30Z" fill="${hrc}"/>`:`<path d="M17 28 Q17 12 32 12 Q47 12 47 28 Q42 19 32 19 Q22 19 17 28Z" fill="${hrc}"/>`}
  const extra=(cc==='in'&&(id==='amma'||id==='lakshmi'))?`<circle cx="32" cy="22" r="2.2" fill="#d94a3c"/>`:id==='rohan'||id==='meera'||id==='vikram'?`<g fill="none" stroke="#222" stroke-width="1.6"><rect x="21" y="29" width="9" height="7" rx="3"/><rect x="34" y="29" width="9" height="7" rx="3"/><path d="M30 32h4"/></g>`:id==='kabir'&&!gulf?`<path d="M24 45 Q32 50 40 45 Q32 47 24 45Z" fill="${hrc}"/>`:(id==='rider'||id==='intern')&&!gele?`<path d="M16 24 Q32 6 48 24 Z" fill="${c.c}"/>`:'';
- return `<svg class="face" width="${sz}" height="${sz}" viewBox="0 0 64 64"><rect width="64" height="64" fill="${c.c}"/>${back}<path d="M8 64 Q10 48 32 48 Q54 48 56 64Z" fill="rgba(0,0,0,.28)"/><rect x="28" y="42" width="8" height="8" fill="${sk}"/><ellipse cx="32" cy="32" rx="14" ry="16" fill="${sk}"/>${top}${head}<g class="cast-eyes"><circle cx="26" cy="33" r="1.8" fill="#222"/><circle cx="38" cy="33" r="1.8" fill="#222"/></g><path d="M26 40 Q32 45 38 40" stroke="#7a2f2f" stroke-width="2" fill="none" stroke-linecap="round"/>${extra}</svg>`}
+ const accent=['#e7ae62','#a68be8','#76b7dd','#f19075','#81a4fb'][h%5]
+ const jacket=['rohan','vikram','meera','kabir'].includes(id)
+ const style=jacket?'<path d="M19 50L29 64H35L45 50L37 48L32 54L27 48Z" fill="#e4d9cb"/><path d="M16 51L24 48L30 64L17 56L20 54Z M48 51L40 48L34 64L47 56L44 54Z" fill="#44516a"/>':''
+ const hair= !head&&!afro&&id==='priya'?`<circle cx="38" cy="13" r="10" fill="${hrc}"/>`:''
+ return `<svg class="face" aria-hidden="true" width="${sz}" height="${sz}" viewBox="0 0 64 64" style="--beat:-${h%39/10}s">
+  <rect width="64" height="64" fill="#14233a"/><path fill="${accent}" opacity=".37" d="M0 0H46L0 60Z"/>
+  <path fill="${accent}" d="M0 0H26L0 28Z"/>
+  ${hair}${back}<path fill="#13182c" d="M2 64Q7 48 32 47Q57 48 62 64Z"/>
+  <path fill="${sk}" d="M27 42H37V51L32 56L27 51Z"/>${style}
+  <g class="cast-head"><path fill="${sk}" stroke="#211827" d="M17 29Q17 13 32 13Q47 13 47 29L45 39Q42 46 33 49H30Q21 46 19 39Z"/>
+  <path fill="#4c1b2a" opacity=".24" d="M36 17Q51 25 44 40Q41 46 32 49L38 41L40 34Z"/>
+  ${top}${head}${expressionArt(id,String(text))}${extra}</g>
+ </svg>`}
 let cmQ: any=[],cmBusy=false;
 function showCameo(e: any){cmQ.push(e);if(!cmBusy)nextCameo()}
 function nextCameo(){const e=cmQ.shift();if(!e){cmBusy=false;return}cmBusy=true;let el=$('#cameo');if(!el){el=document.createElement('div');el.id='cameo';document.body.appendChild(el)}
- const c=cast[e.who]||cast.you;el.innerHTML=`<div class="cm"><div class="cmf">${faceSVG(e.who,56)}</div><div><b>${esc(e.name||c.n)}</b> <span class="muted">${esc(c.r)}</span><p>${esc(e.line)}</p></div></div>`;
+ const c=cast[e.who]||cast.you;el.innerHTML=`<div class="cm"><div class="cmf">${faceSVG(e.who,56,e.line)}</div><div><b>${esc(e.name||c.n)}</b> <span class="muted">${esc(c.r)}</span><p>${esc(e.line)}</p></div></div>`;
  el.classList.add('on');snd('click');clearTimeout(el._t);el._t=setTimeout(()=>{el.classList.remove('on');setTimeout(nextCameo,450)},5200)}
 /* a celebration waits until the open sheet is closed, so it never covers what you are reading */
 type Milestone = {k:string,title:string,sub?:string}
@@ -3069,9 +3161,13 @@ export function mountGame(root: any,opts: any={}){CFG=opts||{};MOUNTED=true;if(t
  setState(introS());
  const onClick=(e: any)=>{const gl=e.target.closest&&e.target.closest('[data-gl]');if(gl&&!gl.closest('[data-act]')){e.stopPropagation();snd('click');return A.gloss(gl.dataset.gl)}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.stopPropagation();const f=A[b.dataset.act];if(f){if(b.dataset.act!=='mute')snd('click');tapNote(b.dataset.act);f(b.dataset.v)}};
  const onChange=(e: any)=>{if(e.target.id==='cty'){const v=e.target.value,nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())});return}if(e.target.id==='ct'){setHTML($('#cityinfo'),cityInfoHTML(e.target.value));if(W.on)setLandmark(e.target.value);inSync()}};
- const onKey=(e: any)=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.gl){e.preventDefault();return A.gloss(e.target.dataset.gl)}if(e.key==='Enter'&&(e.target.id==='mv'||e.target.id==='emv')){e.preventDefault();myMove(e.target.id)}
+ const onKey=(e: any)=>{if(e.key==='Tab')return keepDialogFocus(e);if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.gl){e.preventDefault();return A.gloss(e.target.dataset.gl)}if(e.key==='Enter'&&(e.target.id==='mv'||e.target.id==='emv')){e.preventDefault();myMove(e.target.id)}
   if(e.key==='Enter'&&(e.target.id==='lgcode'||e.target.id==='lgname')){e.preventDefault();A[e.target.id==='lgcode'?'lg_join':'lg_create']()}
-  if(e.key==='Escape'){const P=S&&S.pending;if(!P&&LM){LM=null;renderModal()}}};
+  if(e.key==='Escape'){
+   const close=document.querySelector<HTMLButtonElement>('#modal.on .xclose')
+   if(close)close.click()
+   else if(!S?.pending&&LM){LM=null;renderModal()}
+  }};
  root.addEventListener('click',onClick);document.addEventListener('change',onChange);
   const onInput=(e: any)=>{const t=e.target;if(t&&(t.id==='nm'||t.id==='co')){if(t.value.trim())t.classList.remove('in-miss');const b=$('#in-recap');if(b)setHTML(b,recapHTML());return}if(!t||!t.matches||!t.matches('[data-act=negSlide]')||!DJ)return;DJ.p=+t.value;const p=plInfo(),n=p&&p.neg;if(!n||!n.range)return;const amt=Math.round(n.range[0]+(n.range[1]-n.range[0])*DJ.p/100),a=document.getElementById('negAmt');if(a)a.textContent=money(amt);const b=document.querySelector('[data-act=negOffer]');if(b)b.textContent='Offer '+money(amt)};document.addEventListener('input',onInput);document.addEventListener('keydown',onKey);
  testHook();render();sync();loadHof();loadMe();setTimeout(pendingJoin,800);setTimeout(()=>loadOffers(true),2500);loadNews();
