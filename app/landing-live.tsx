@@ -147,7 +147,7 @@ export function FirstCall() {
     <section className="lpx-call" aria-labelledby="call-h">
       <h2 id="call-h">Make your first call</h2>
       <div className="lpx-card">
-        <p className="lpx-when">Month 1</p>
+        <p className="lpx-when">Practice decision · Month 1</p>
         <div className="lpx-starts" role="group" aria-label="Your start">
           <span>Your start</span>
           {STARTS.map((x) => (
@@ -168,7 +168,7 @@ export function FirstCall() {
         {pick != null && (
           <div className="lpx-res" key={pick}>
             <p>{CALLS[pick].say(r0, c.run)}</p>
-            <Link className="btn lp-go" href={start ? `/play?start=${start}` : '/play'}>Play month 2</Link>
+            <Link className="btn lp-go" href={start ? `/play?start=${start}` : '/play'}>Start your company</Link>
           </div>
         )}
       </div>

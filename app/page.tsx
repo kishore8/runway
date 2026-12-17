@@ -1,3 +1,4 @@
+import FounderScene from './founder-scene';
 import SiteHeader from '@/app/site-header';
 import SiteFooter from '@/app/site-footer';
 import Link from 'next/link';
@@ -41,23 +42,25 @@ export default function Home() {
   return (
     <>
       <SiteHeader />
-      <main className="lp">
+      <main className="lp noir-home">
       <section className="lp-hero">
+        <FounderScene />
         <div className="lp-copy">
-          <h1>Every founder starts somewhere.</h1>
-          <p className="lp-sub">Student, salaried, laid off or expected to take over the family shop: pick your start and your country. Then run the company month by month, with real registrations, a budget that has to add up, and investors who remember what you promised. About one in ten make it to a listing.</p>
+          <p className="noir-kicker">A startup strategy game</p>
+          <h1>One idea.<br /><em>One runway.</em></h1>
+          <p className="lp-sub">Your first hire wants equity. Your biggest rival wants your team. Can you take your company public before the cash runs out?</p>
           <div className="row">
             <Link className="btn lp-go" href="/play">
-              Start playing
+              Play Runway
             </Link>
-            <Link className="btn alt" href="/leaderboard">
-              Hall of fame
+            <Link className="btn alt" href="#call-h">
+              Try a decision
             </Link>
           </div>
-          <p className="lp-free">Free, in your browser. No download.</p>
+          <p className="lp-free">Free to play in your browser</p>
         </div>
 
-        <LiveBoard />
+
       </section>
 
       <section className="lp-starts" aria-labelledby="starts-h">
@@ -84,8 +87,8 @@ export default function Home() {
       <FirstCall />
 
       <section className="lp-where" aria-labelledby="where-h">
-        <h2 id="where-h">Pick where you build</h2>
-        <p className="lp-note2">Each country plays by its own rules: its own filings, taxes, investors and stock exchange.</p>
+        <h2 id="where-h">Choose your market</h2>
+        <p className="lp-note2">Each country has its own taxes, investors, filings and stock exchange.</p>
         <ul className="lp-coins">
           {COUNTRIES.map((c) => (
             <li key={c.name}>
@@ -99,6 +102,8 @@ export default function Home() {
         </ul>
       </section>
 
+      <div className="noir-briefing">
+      <LiveBoard />
       <section className="lp-do" aria-labelledby="do-h">
         <h2 id="do-h">What you&apos;ll do</h2>
         <ul className="lp-chips">
@@ -107,6 +112,8 @@ export default function Home() {
           ))}
         </ul>
       </section>
+
+      </div>
 
       <section className="lp-end">
         <h2>How long is your runway?</h2>
