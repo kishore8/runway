@@ -1,0 +1,84 @@
+/* Shared entry screens. Keep world and gameplay colours independent of site navigation. */
+body:has(.noir-home,.noir-login),.ph-intro .in-panel{
+  --bg:#080f1e;--panel:#101c30;--panel2:#192942;--ink:#fff7ea;--ink2:#dae5f6;
+  --mut:#abbdd5;--line:#2a405e;--line2:#465f7d;--acc:#ffbc59;--acc2:#ffdc9e
+}
+body:has(.noir-home,.noir-login){background:#080f1e;color:var(--ink)}
+body:has(.noir-home,.noir-login) .site-top{background:#080f1ef5;border-bottom:1px solid #253550}
+body:has(.noir-home,.noir-login) .site-logo::before{height:20px;transform:skew(-17deg);box-shadow:5px 0 #bb703a}
+.noir-kicker{font:700 12px/1.5 var(--fb);color:#ffc06b;letter-spacing:.16em;text-transform:uppercase;margin:0 0 16px}
+.noir-home{max-width:1440px;padding-top:0}
+.noir-home .lp-hero{display:flex;isolation:isolate;position:relative;overflow:hidden;min-height:clamp(490px,46vw,680px);
+  margin:0 calc(-1 * clamp(16px,4vw,48px)) 36px;padding:clamp(38px,5vw,84px);background:#080f1e}
+.founder-scene{position:absolute;inset:0;overflow:hidden;background:url('/runway/founder.webp') 70% 35% / cover no-repeat;z-index:-2;pointer-events:none}
+.founder-scene svg{position:absolute;max-width:none}
+.noir-home .lp-hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(90deg,#060d1df7 0%,#081226dd 30%,#08122655 50%,transparent 68%),linear-gradient(0deg,#080f1e,transparent 21%)}
+.noir-home .lp-copy{width:48%;max-width:590px}
+.lp.noir-home .lp-hero h1{color:#fff9ef;font:700 clamp(54px,6.3vw,96px)/.99 var(--fd);letter-spacing:-.025em;margin:0}
+.noir-home h1 em{font-style:normal;color:#ffc373}
+.noir-home .lp-sub{max-width:38ch;color:#ecf2ff;font:500 clamp(17px,1.4vw,20px)/1.5 var(--fb);margin:20px 0 26px}
+.noir-home .lp-free{color:#bccde5;font-size:14px}
+.noir-home .lp-hero .row{justify-content:flex-start}
+.noir-home .lp-hero a.btn{flex:none;min-height:48px;font-size:17px;border-radius:10px;padding:13px 20px}
+.noir-home .lp-go,.ph-intro .in-panel .in-start{background:#ffbc59;color:#20160e;border-color:#ffbc59;box-shadow:none}
+.noir-home .lp-hero a.alt,.noir-login .guest-btn{background:#0f1e34;color:#edf3ff;border:1px solid #7288a8}
+.noir-home .lp-go:hover{background:#ffcf80}
+.noir-home .lp-startlist,.noir-home .lpx-card,.noir-home .lp-end{background:linear-gradient(120deg,#132540,#10192c);border:1px solid #314766;border-radius:16px}
+.noir-home .lp-startlist a:hover{background:#203450}
+.noir-home #call-h{scroll-margin-top:96px}
+.noir-home .lpx-ic,.noir-home .lp-end::after{display:none}
+.noir-home .lp-sym{background:#182947;color:#ffcc84;box-shadow:none;border:1px solid #495673}
+.noir-briefing{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(28px,5vw,72px);margin-block:32px}
+.noir-briefing>*{min-width:0}
+.noir-home .lp-chips li{font-weight:500;border-radius:9px;padding:8px 12px}
+.site.noir-login{max-width:none;min-height:calc(100svh - 80px);display:grid;align-items:center;padding:clamp(28px,6vw,92px);
+  background:linear-gradient(90deg,#080f1efc,#080f1eb5 40%,#080f1e24 78%),url('/runway/campus.webp') center / cover}
+.noir-login .auth{margin:0;width:min(100%,458px);min-width:0;border-radius:18px;border:1px solid #435571;padding:clamp(20px,4vw,36px);background:#0c182bf7;box-shadow:0 24px 60px #03081673}
+.noir-login .auth h1{font:700 clamp(36px,4vw,54px)/1 var(--fd);color:#fff7ea}
+.noir-login .auth .noir-kicker{margin:0}
+.noir-login .auth .g-btn{background:#fff;color:#202124;border:1px solid #d5dbea}
+.noir-login .auth .age-ok{color:#e2ebfa}
+.noir-login .auth input{accent-color:#ffbc59}
+.noir-login .auth .btn{min-height:48px;border-radius:10px}
+.noir-login .auth .btn:disabled{opacity:.67}
+body.stage .shell.ph-intro #below:has(.in-panel){background:linear-gradient(150deg,#162946,#0a1426 48%)!important;
+  border:1px solid #394c69;border-radius:18px;box-shadow:0 24px 64px #04081766}
+.ph-intro .in-panel .in-brand h1{color:#fff6e6;letter-spacing:.02em}
+.ph-intro .in-panel .in-brand p{color:#c6d7ed;font-weight:500}
+.ph-intro .in-panel .in-steps [aria-current=step]{border-color:#ffbc59;color:#ffce88}
+.ph-intro .in-panel .in-steps [aria-current=step] i{background:#ffbc59;color:#191422}
+.ph-intro .in-panel :is(.in-cty[aria-checked=true],.idea[aria-pressed=true],.in-origin[aria-checked=true]){
+  outline:2px solid #ffbc59;outline-offset:-2px;background:#2b3141!important}
+.ph-intro .in-panel :is(button,input,select):focus-visible,.noir-login .auth :focus-visible{outline:3px solid #a2d7ff;outline-offset:2px}
+.ph-intro .in-panel .in-nav{background:linear-gradient(transparent,#0a1426 22%)}
+#sheet .landmark-tour{display:block;margin:14px 0 20px}
+@media(max-width:940px){
+  .noir-briefing{grid-template-columns:minmax(0,1fr)}
+  .noir-home .lp-copy{width:57%}
+  .noir-home .lp-hero a.btn{padding-inline:14px}
+}
+@media(max-width:760px){
+  .noir-home .lp-hero{display:block;min-height:0;padding:clamp(228px,56vw,365px) 22px 8px;margin-bottom:18px}
+  .noir-home .lp-copy{width:100%}
+  .noir-home .founder-scene{height:clamp(280px,69vw,460px);background-position:72% 0}
+  .noir-home .founder-scene svg{width:auto!important;height:100%!important;top:0!important;left:72%!important;transform:translateX(-72%);min-width:100%}
+  .noir-home .lp-hero::before{height:clamp(280px,69vw,460px);background:linear-gradient(0deg,#080f1e 1%,#080f1ee6 12%,transparent 46%)}
+  .lp.noir-home .lp-hero h1{font-size:clamp(43px,10vw,65px)}
+  .noir-home .noir-kicker{margin-bottom:9px}
+  .noir-home .lp-sub{margin:14px 0 18px}
+  .noir-home .lp-hero .row{gap:8px}
+  .noir-home .lp-hero .row a.btn{font-size:16px;padding-inline:12px}
+  .site.noir-login{padding:clamp(96px,30vw,180px) 16px 32px;background:linear-gradient(0deg,#080f1e 15%,#080f1e44),url('/runway/campus.webp') 64% 0 / auto 100%}
+  .noir-login .auth{margin:auto}
+}
+@media(prefers-reduced-motion:no-preference){
+  .noir-home .lp-copy,.noir-login .auth{animation:noir-enter .46s ease-out both}
+  .noir-home .lp-startlist a{transition:background-color .18s}
+  @keyframes noir-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+}
+
+.noir-home .scene-toggle{position:absolute;right:18px;bottom:20px;min-width:44px;min-height:44px;color:#fff5db;background:#09142bd9;border:1px solid #ffffff66;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.noir-home .scene-toggle:focus-visible{outline:3px solid #ffcd82}
+@media(max-width:760px){.noir-home .scene-toggle{bottom:auto;top:14px;right:14px}}
+@media(prefers-reduced-motion:reduce){.noir-home .scene-toggle{display:none}}

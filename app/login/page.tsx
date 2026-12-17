@@ -58,10 +58,11 @@ export default function Login() {
   return (
     <>
       <SiteHeader />
-      <main className="site">
+      <main className="site noir-login">
       <div className="panel auth">
-        <h1>Start playing</h1>
-        <p className="muted">Your company is saved to your account, so you can continue on any device.</p>
+        <p className="noir-kicker">Runway</p>
+        <h1>Enter the game</h1>
+        <p className="muted">Sign in with Google to save your company and play across devices.</p>
         <label className="age-ok">
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
           <span>
@@ -78,9 +79,9 @@ export default function Login() {
           {busy ? 'Opening Google…' : 'Continue with Google'}
         </button>
         <button className="btn alt guest-btn" onClick={guest} disabled={busy || !adult} aria-disabled={busy || !adult}>
-          Play as a guest first
+          Play as a guest
         </button>
-        <p className="muted guest-note">No account needed. Save your company to Google whenever you like; guest games that are never saved are deleted after 30 days without play.</p>
+        <p className="muted guest-note">You can link a guest game to Google later. Unsaved guest games expire after 30 days of inactivity.</p>
         {msg && <p role="status">{msg}</p>}
       </div>
     </main>

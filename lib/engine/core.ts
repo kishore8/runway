@@ -2729,7 +2729,18 @@ const FUT=[
 /** Profitable in at least half of the last n closed months (what listing bankers look for). */
 /** Bankers judge the operating record like a listing on the profit route: profit before one-off hits (a tax notice, a recall) in at least nine of the last twelve months, every one of the last three, and a twelve-month operating margin of at least 12%. */
 const opNet=(x: any)=>(x.net||0)-(x.oneoff||0);
-const ipoReady=()=>{const m=(S.fin&&S.fin.months||[]).slice(-12);if(m.length<12)return false;const rev=m.reduce((a: any,x: any)=>a+(x.rev||0),0),net=m.reduce((a: any,x: any)=>a+opNet(x),0);return m.filter((x: any)=>opNet(x)>0).length>=9&&m.slice(-3).every((x: any)=>opNet(x)>0)&&rev>0&&net>=rev*.12};
+export function listingRecord(months: readonly {rev?:number,net?:number,oneoff?:number}[] = []) {
+ const year=months.slice(-12)
+ const revenue=year.reduce((sum,m)=>sum+(m.rev||0),0)
+ const profit=year.reduce((sum,m)=>sum+opNet(m),0)
+ const profitable=year.filter(m=>opNet(m)>0).length
+ const recent=year.slice(-3).filter(m=>opNet(m)>0).length
+ const margin=revenue>0?profit/revenue:null
+ const marginMet=revenue>0&&profit>=revenue*.12
+ return {months:year.length,profitable,recent,margin,marginMet,
+   ready:year.length===12&&profitable>=9&&recent===3&&marginMet}
+}
+const ipoReady=()=>listingRecord(S.fin?.months||[]).ready
 const profitRun=(n: any)=>{const m=(S.fin&&S.fin.months||[]).slice(-n);return m.length>=n&&m.filter((x: any)=>(x.net||0)>0).length>=Math.ceil(n/2)};
 /* Lessons: each way of failing teaches the founder something that carries into the next company. */
 const LESSONS={cash:{n:'Watch the runway',d:'You get the low-cash warning when runway drops under 6 months, not 2.'},
