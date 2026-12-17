@@ -800,3 +800,16 @@ body.stage .hud .pill.hud-tog{min-height:36px;min-width:44px;justify-content:cen
 .in-cty .in-flag{display:none}
 /* Set-up: the last bit of each step stays reachable above the sticky button, with a little air */
 .in-panel .in-nav{margin-top:24px}
+/* Campus on a phone: the city first. One "Next" step, the speed, and buttons for what you do there; the map, city profile
+   and the looks are in More > City, and Compete in More > Today. Wider screens keep everything on the map. */
+@media(min-width:761px){.phone{display:none!important}}
+@media(max-width:760px){
+ body.stage .shell:is(.ph-hq,.ph-garage) :is(.sh [data-act=cityinfo],.hud2 .light-switch,.hud2 .noir-toggle[aria-pressed=false]){display:none!important}
+ body.stage .shell.ph-hq .hud2 .speed{display:none!important}
+ /* the speed sits beside the status pills, above the Next bar */
+ body.stage .shell.ph-hq .hud2{top:calc(var(--shh,0px) + 2*var(--gap));max-width:none}body.stage .shell.ph-hq .hud2 .btn.sm{min-height:44px;padding:5px 12px}
+ body.stage .shell.ph-hq .hud{right:calc(var(--gap) + 112px)}
+ body.stage .shell.ph-hq .maps :is([data-act=world],[data-act=compete],.ctab:first-child:not(:has(+.ctab))){display:none!important}
+ body.stage .shell.ph-hq .maps:not(:has(.ctab+.ctab)){display:none!important}
+ body.stage .shell.ph-hq .sky-nav .btn.alt{display:none!important}
+}

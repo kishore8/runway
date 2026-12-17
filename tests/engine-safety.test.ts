@@ -36,10 +36,15 @@ test('two games handled one after another never leak into each other', () => {
 
 test('an action that arrives as the game ends gets the ending, not an error', async () => {
   const { play } = await import('./sim.ts');
-  // risky EV founder in Delhi: went broke at month 18 while the bot's "upgrade" tap was on its way ("upgrade: bad building")
-  const r: any = play(1086, 'risky', 'ev', 'Delhi NCR', 2026);
-  assert.equal(r.state.phase, 'over');
-  assert.deepEqual(r.log, [], 'no action errors');
+  // a risky EV founder once went broke while the bot's "upgrade" tap was on its way ("upgrade: bad building"). Which seed goes
+  // broke on the campus changes with the balance, so play risky founders until one does, and allow no action errors in any.
+  let broke = 0;
+  for (let seed = 1080; seed < 1100 && !broke; seed++) {
+    const r: any = play(seed, 'risky', 'ev', 'Delhi NCR', 2026);
+    assert.deepEqual(r.log, [], `no action errors (seed ${seed})`);
+    if (r.state.end === 'broke' && r.ms.campus) broke++;
+  }
+  assert.ok(broke, 'a campus company ran out of cash');
 });
 
 test('a deep down round with anti-dilution never pushes anyone below zero ownership', async () => {

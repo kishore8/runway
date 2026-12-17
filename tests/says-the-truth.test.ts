@@ -18,7 +18,7 @@ const watch = (id: number) => (s: any) => {
 (E as any).setShockP(0); // these games were picked for the messages they reach; outside shocks would change their course
 for (const [seed, sector, city, country, origin] of [[350, 'solar', 'Ibadan', 'ng', 'serial'], [3501, 'regtech', 'Jurong', 'sg', 'returnee'], [3502, 'modest', 'Sharjah', 'ae', 'quit']] as any)
   play(seed, 'diligent', sector, city, 2026, country, undefined, { origin, onStep: watch(seed) } as any);
-(E as any).setShockP(12);
+(E as any).setShockP(16);
 const of = (re: RegExp) => seen.filter((x) => re.test(x.title));
 
 test('a rival only counts on your cash cushion when there is one', () => {
