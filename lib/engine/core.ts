@@ -1179,7 +1179,7 @@ function nextMonth0(){S.out=null;{const b=burn()-mrr();if(b>0&&S.cash>0&&S.cash<
   choices:[{l:'Break your fixed deposit (₹6 lakh)',fx:{fund:600000-S.cash,morale:-4},flag:{fd:1},t:(S.team||0)>0?'The last of your personal safety net goes into the company account. Salaries go out on Monday.':'The last of your personal safety net goes into the company account. The bills get paid on Monday.'},{l:'Freelance nights (₹4 lakh, exhausting)',fx:{fund:400000-S.cash,morale:-18},t:'Three months of 2 am code reviews for other people. The company survives.'},{l:'Shut it down',fx:{},shut:1,t:'You close the company.'}]};return drawCard()}
  if(S.cash<0&&S.clim&&!S.lastChance){S.lastChance=1;const b=Math.max(50000,Math.round(Math.max(burn()-mrr(),burn()*.5)*3/1000)*1000),amt=b-S.cash;
   M={k:'event',e:{title:'Last chance',text:`The account is ${money(-S.cash)} overdrawn and the family money is gone. You can borrow one more time, take outside work to keep the lights on, or close the company with your head held high.`,c:[
-   {l:`Emergency loan (${money(amt)}, about 30% a year)`,loan:{k:'debt',amt,emi:Math.round(amt*1.3/12),left:Math.round(amt*1.3)},fx:{morale:-6},t:'The money arrives in two days. So will the repayments, every month.'},
+   {l:`Emergency loan (${money(amt)}, about 30% a year)`,loan:{k:'debt',amt,...amort(amt,.3,12)},fx:{morale:-6},t:'The money arrives in two days. So will the repayments, every month.'},
    {l:'Take a consulting contract for three months',fx:{cash:amt,morale:-15,usersPct:-10,hype:-6},t:'You build someone else\'s product by day and yours at night. Some customers notice.'},
    {l:'Close the company',shut:1,fx:{},t:'You close the company.'}]}};return drawCard()}
  if(S.cash<0)return end('broke');if(S.morale<=0)return end('burnout');
@@ -2055,18 +2055,23 @@ function boardMeeting(){S.boardAt=S.clock+360;const h=S.hist,q=h.length>3?h[h.le
 /* Runway check: when cash will run out within three months, stop and lay out the real options
    (borrow, cut, charge more, ask for a bridge), with what each one costs. At most every six months. */
 function runwayCheck(){if(!S.clim||M||S.cash<=0)return false;const b=netBurn();if(!(b>0))return false;const rw=S.cash/b;if(rw>=3||(S.mi||0)-(S.rwAt??-99)<6)return false;S.rwAt=S.mi||0;
- const inc=done('incorp'),amt=Math.max(50000,Math.round(b*4/1000)*1000),r=inc?1.14:1.22,ch=[];
- ch.push({l:inc?`Take a small-business loan (${money(amt)}, about ${Math.round((r-1)*100)}% a year)`:`Take a personal loan (${money(amt)}, about ${Math.round((r-1)*100)}% a year)`,loan:{k:'debt',amt,emi:Math.round(amt*r/12),left:Math.round(amt*r)},t:inc?'The bank approves a working-capital loan. Repayments start next month, whatever happens.':'The loan is in your name, not the company\'s. Repayments start next month.'});
+ const inc=done('incorp'),amt=Math.max(50000,Math.round(b*4/1000)*1000),r=inc?1.14:1.22,ch=[],no=lenderNo();
+ if(!no)ch.push({l:inc?`Take a small-business loan (${money(amt)}, about ${Math.round((r-1)*100)}% a year)`:`Take a personal loan (${money(amt)}, about ${Math.round((r-1)*100)}% a year)`,loan:{k:'debt',amt,...amort(amt,r-1,12)},t:inc?'The bank approves a working-capital loan. Repayments start next month, whatever happens.':'The loan is in your name, not the company\'s. Repayments start next month.'});
  if(lev().budget>0)ch.push({l:'Cut costs: halve marketing, cancel unused tools',fx:{morale:-3,hype:-3},levB:.5,t:'Growth slows a little. The cash lasts a lot longer.'});
  if(mrr()>0)ch.push({l:'Raise prices for new customers by 15%',lev:{price:Math.round(Math.max(1,lev().price)*115)/100},fx:{usersPct:-4},t:'A few people complain. Most pay.'});
  ch.push({l:'Ask an angel for a small bridge',odds:Math.min(.7,.2+S.hype/160+(mrr()>0?.1:0)),win:{fx:{cash:Math.round(b*6),own:-5,morale:4},t:'An angel wires six months of runway for a slice of the company.'},lose:{fx:{morale:-5},t:'Three meetings, three polite nos. Nobody wants to fund a company that is about to run out of money.'}});
- M={k:'event',e:{title:`Runway check: about ${Math.max(1,Math.floor(rw))} month${rw<2?'':'s'} of cash left`,text:`You are spending ${money(b)} more than you earn each month. Most startups die from running out of cash, not from competitors. You can borrow, cut, charge more or ask for a bridge. Every option has a cost; doing nothing is the most expensive.`,c:ch}};return true}
+ M={k:'event',e:{title:`Runway check: about ${Math.max(1,Math.floor(rw))} month${rw<2?'':'s'} of cash left`,text:`You are spending ${money(b)} more than you earn each month. Most startups die from running out of cash, not from competitors. ${no?no+' You can still cut, charge more or ask for a bridge.':'You can borrow, cut, charge more or ask for a bridge.'} Every option has a cost; doing nothing is the most expensive.`,c:ch}};return true}
+/* loans are priced like real ones: an equal monthly instalment (EMI) that pays interest on what is still owed */
+function amort(P: number,rate: number,n: number){const r=rate/12,emi=Math.round(r>0?P*r/(1-Math.pow(1+r,-n)):P/n);return{emi,left:emi*n}}
+/* what the company already owes each month; lenders look at this before lending more */
+export function debtLoad(){return (S.loans||[]).reduce((s: number,l: any)=>s+(l.k==='rbf'?Math.round(mrr()*l.share):l.emi||0),0)}
+function lenderNo(){const n=(S.loans||[]).length,d=debtLoad(),m=mrr();if(n>=3)return `Lenders said no: ${S.co} is already repaying ${n} loans.`;if(d>0&&d>Math.max(m*.35,payroll()*.25))return `Lenders said no: you already repay ${money(d)} a month, too much for your revenue.`;return ''}
 function cashCrunch(){S.crunchAt=S.clock;const pr=payroll(),m=mrr(),ch=[];
  if(S.goal>=1)ch.push({l:`Bridge round from existing investors (${money(pr*6)})`,bridge:pr*6,t:'Your investors wire money as a convertible note. It will cost you a little equity at the next round.'});
- ch.push({l:`Venture debt (${money(pr*6)}, about 18% a year)`,loan:{k:'debt',amt:pr*6,emi:Math.round(pr*6*1.18/12),left:Math.round(pr*6*1.18)},t:'A venture debt fund lends against your revenue. Monthly repayments start next month.'});
- if(m>0)ch.push({l:`Revenue-based financing (${money(m*4)}, repay 8% of revenue)`,loan:{k:'rbf',amt:m*4,share:.08,left:Math.round(m*4*1.3)},t:'You get cash now and repay 8% of revenue each month until 1.3x is paid back.'});
+ const no=lenderNo();if(!no)ch.push({l:`Venture debt (${money(pr*6)}, about 18% a year over 2 years)`,loan:{k:'debt',amt:pr*6,...amort(pr*6,.18,24)},t:'A venture debt fund lends against your revenue. Monthly repayments start next month.'});
+ if(m>0&&!no&&!(S.loans||[]).some((l: any)=>l.k==='rbf'))ch.push({l:`Revenue-based financing (${money(m*4)}, repay 8% of revenue)`,loan:{k:'rbf',amt:m*4,share:.08,left:Math.round(m*4*1.3)},t:'You get cash now and repay 8% of revenue each month until 1.3x is paid back.'});
  ch.push({l:'Founders skip salary, delay vendors',fx:{morale:-12,cash:Math.round(pr)},t:'You buy a month. The team can tell things are tight.'});
- M={k:'event',e:{title:'Payroll is due and the account is nearly empty',text:`Salaries of ${money(pr)} go out on the 1st. You have ${money(S.cash)} in the bank.`,c:ch}}}
+ M={k:'event',e:{title:'Payroll is due and the account is nearly empty',text:`Salaries of ${money(pr)} go out on the 1st. You have ${money(S.cash)} in the bank.${no?' '+no:''}`,c:ch}}}
 function payLoans(rev: any){if(!S.loans||!S.loans.length)return 0;let tot=0;S.loans=S.loans.filter((l: any)=>{const pay=Math.max(0,Math.min(l.left,l.k==='debt'?l.emi:Math.round(rev*l.share)));S.cash-=OUT(pay,'debt',l.k==='debt'?'Venture debt repayment':l.k==='rbf'?'Revenue-based financing repayment':`${l.k} repayment`);l.left-=pay;tot+=pay;if(l.left<=0){log(`${l.k==='debt'?'Venture debt':'Revenue-based financing'} fully repaid.`,'good');return false}return true});return tot}
 /* ---------- challenges with lasting effects ---------- */
 const CHAL=[
@@ -3326,7 +3331,7 @@ function endlessChoice(c: any){const sz=c.sz||Math.max(200000,Math.round(arr()*.
  else if(typeof c.x==='string'&&c.x.startsWith('chdm:')){const cc=S.chain&&S.chain[c.x.slice(5)];if(cc){cc.dm=Math.max(-.02,Math.round(((cc.dm||0)-.005)*1000)/1000);cc.at=S.mi||0;cc.ren=0;chFx()}}
  else if(typeof c.x==='string'&&c.x.startsWith('chlk:')){const cc=S.chain&&S.chain[c.x.slice(5)];if(cc){cc.at=S.mi||0;cc.lk=12;cc.ren=0}}
  else if(c.x==='aiback'){S.aiSup=(S.aiSup||0)+2000;S.aiBack=1}
- else if(c.x==='loan'){(S.loans=S.loans||[]).push({k:'debt',emi:Math.round(sz*3/24),share:0,left:Math.round(sz*3/24)*24});S.cash+=IN(sz*3,'loan','Expansion loan received');if(S.fin&&S.fin.cur)S.fin.cur.raised+=sz*3}
+ else if(c.x==='loan'){(S.loans=S.loans||[]).push({k:'debt',...amort(sz*3,.1,24),share:0});S.cash+=IN(sz*3,'loan','Expansion loan received');if(S.fin&&S.fin.cur)S.fin.cur.raised+=sz*3}
  else if(c.x==='later')S.succAsk=0,S.succAt=S.mi+36;else if(c.x==='succ'){S.endSucc=1}}
 function empireInfo(state: any){const sv=S;S=state;try{const listed=!!S.listed;return{
  unlocked:unlockedEmpire(),value:empireValue(),coValue:coValue(),pcash:S.pcash||0,age:founderAge(),gen:S.gen||1,gens:S.gens||[],name:S.name,
