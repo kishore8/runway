@@ -1674,7 +1674,7 @@ let COFG: 'f'|'m'|'n'=(()=>{try{const v=localStorage.getItem('runway-cofg');retu
 const lightLabels=['Day','Dusk','Night']
 let streetView=false
 function noirScene(){
- if(settingUp())return ''
+ if(settingUp()||(E.workplaceInfo(S)?.opened&&S.workplace.lead&&!S.firstOrder))return ''
  if(S.phase==='garage'&&S.city==='Bengaluru'&&S.card==='cofounder'&&!S.mv&&(!S.cofG||S.cofG==='f'))return 'founder'
  if(S.phase==='hq'&&vcity()==='Bengaluru'&&streetView)return 'campus'
  return ''
@@ -2124,14 +2124,35 @@ function workplacePanel(info:any){
    <button class="btn" data-act="workplace" data-v="${start}" ${blocked?'disabled':''}>Build ${kind} · ${price(selected)}</button></div>`:'<small>Pick a location to preview your remaining cash.</small>'}
  </section>`
 }
+function orderPanel(offer:any){
+ const source=['A neighbour shared your number','The team in the courtyard sent someone over','Someone saw your sign on Market road'][S.workplace.site]
+ return `<section class="panel decision-card rw-deal">
+  <small>${esc(S.city)} · ${esc(source)}</small>
+  <h2>${esc(offer.buyer)} wants to buy</h2>
+  <p>“${esc(offer.request)}”</p>
+  <div class="rw-sign"><span>1 ${esc(offer.unit)}</span><b>${money(offer.price)}</b></div>
+  <div class="choices">
+   <button class="btn" data-act="firstOrder" data-v="0|${offer.price}" ${S.morale<=3?'disabled':''}><span>${esc(offer.personal)}<small>${S.morale<=3?'Too tired to help in person':'−3 morale · Get a referral for the next contract'}</small></span></button>
+   <button class="btn alt" data-act="firstOrder" data-v="1|${offer.price}"><span>${esc(offer.standard)}<small>Same payment · Save your energy</small></span></button>
+  </div></section>`
+}
+function firstReceipt(){
+ const r=S.firstOrder
+ if(!r||S.mi!==0)return ''
+ return `<div class="story" role="status"><small>RECEIPT #001 · ${esc(S.co)} · ${esc(r.city)}</small>
+  <p><b>${esc(r.buyer)} paid ${money(r.paid)}</b> · 1 ${esc(r.unit)}</p>
+  <p>“${esc(r.reply)}”</p></div>`
+}
 function cardPanel(){const o=S.out;
  const setup=settingUp()
  if(setup)return workplacePanel(setup)
+ const order=E.firstOrderInfo()
+ if(order)return orderPanel(order)
  if(S.card==='ai_wait')return `<div class="panel"><span class="tag pend">The game master is writing</span><h2 style="margin-top:6px">Something is brewing…</h2><p class="muted">This month's event is being written from your company's situation, your city and your past decisions.</p><div class="dots"><i></i><i></i><i></i></div></div>`;
  if(S.mv)return `<div class="panel"><span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(S.mv)}"</p><div class="dots"><i></i><i></i><i></i></div></div>`;
- if(o)return monthResult(o,(()=>{const md=E.monthsInfo(now());if(md.on&&!md.ok&&S.cash>=0&&S.morale>0)return dayDoneHTML(md);const gl=(S.gateAt||0)-now();if(gl>0&&S.cash>=0&&S.morale>0)return `<div class="gate"><div><span class="muted">Next month opens in</span><b class="gate-t" data-at="${S.gateAt}">${fmtLeft(gl)}</b></div>${adsOn()&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad to skip</button>`:''}</div>${betweenMonths()}`;if(S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)return `<p>A buyer in ${esc(S.city)} wants a quote. Who pays for onboarding?</p><div class="row"><button class="btn" data-act="next" data-v="pilot">Pursue a contract</button><button class="btn alt" data-act="next">Skip the lead</button></div>`;return `<button class="btn" data-act="next">${S.cash<0||S.morale<=0?'See what happened':mrr()>=GOALS[0].at&&!unlockNeeds().length?'Unlock your campus':'Next month'}</button>`})())
+ if(o)return monthResult(o,(()=>{const md=E.monthsInfo(now());if(md.on&&!md.ok&&S.cash>=0&&S.morale>0)return dayDoneHTML(md);const gl=(S.gateAt||0)-now();if(gl>0&&S.cash>=0&&S.morale>0)return `<div class="gate"><div><span class="muted">Next month opens in</span><b class="gate-t" data-at="${S.gateAt}">${fmtLeft(gl)}</b></div>${adsOn()&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad to skip</button>`:''}</div>${betweenMonths()}`;if(S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)return `<p>${S.firstOrder?.personal?esc(S.firstOrder.buyer)+' referred a buyer. Three extra people are interested.':'A buyer in '+esc(S.city)+' wants a quote.'} Who pays for onboarding?</p><div class="row"><button class="btn" data-act="next" data-v="pilot">Pursue a contract</button><button class="btn alt" data-act="next">Skip the lead</button></div>`;return `<button class="btn" data-act="next">${S.cash<0||S.morale<=0?'See what happened':mrr()>=GOALS[0].at&&!unlockNeeds().length?'Unlock your campus':'Next month'}</button>`})())
  const card=cardById(S.card);if(!card)return '';
- return `<div class="panel decision-card">${card.pilotStep?offerCard(card):`${storyLead()}${card.live?' <span class="tag live">Live this week</span>':card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}${card.live&&card.headline?`<p class="muted">In the news: ${esc(card.headline)}</p>`:''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${S.cardWhy&&!card.ai&&!card.live&&S.card!=='arc'?`<p class="why">${esc(S.cardWhy)}</p>`:''}
+ return `<div class="panel decision-card">${firstReceipt()}${card.pilotStep?offerCard(card):`${storyLead()}${card.live?' <span class="tag live">Live this week</span>':card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}${card.live&&card.headline?`<p class="muted">In the news: ${esc(card.headline)}</p>`:''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${S.cardWhy&&!card.ai&&!card.live&&S.card!=='arc'?`<p class="why">${esc(S.cardWhy)}</p>`:''}
   <div class="choices">${shuf(card.c,(card.title||'')+'|'+(S&&S.mi||0)).map(([c,i]: any)=>{const lock=c.need&&!done(c.need),first=card.c.findIndex((x: any)=>!(x.need&&!done(x.need)));return lock?`<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`:`<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card==='cofounder'?`<small>${c.fx?.own<0?'Share '+Math.abs(c.fx.own)+'% equity · gain a teammate':'Keep your equity · work alone'}</small>`:''}</span>${lock?'':c.odds?oddsTag(c):''}${(()=>{/* the surest cost of this choice against the bank balance */const fs=c.odds&&c.win&&c.lose?[c.win.fx,c.lose.fx]:[c.fx],cost=Math.min(...fs.map((f: any)=>f&&f.cash<0?-f.cash:0)),short=cost-Math.max(0,S.cash);return cost>0&&short>0?`<small class="ev-short">More than you have in the bank: this would leave you ${money(short)} short.</small>`:''})()}</button>`}).join('')}</div>
 ` }  ${S.card==='cofounder'?`<div class="rw-equity"><span>With a co-founder <b>60% yours</b></span><span>Solo <b>100% yours</b></span></div>`:''}
   ${S.card==='cofounder'?payPreview():''}
@@ -3585,7 +3606,7 @@ function fnOpen(){try{FN=FNL.load(localStorage.getItem(FNL.KEY))||FNL.fresh(Date
 function fnHit(k: FNL.Step){if(FN&&SLOT==='main'&&FNL.mark(FN,k,Date.now()))fnSend([k])}
 function fnObserve(){if(!FN||!S||SLOT!=='main'||!FNSEEN)return;try{let m=0;try{m=mrr()}catch(e){}const team=S.phase==='hq'?(S.ppl||[]).length:(S.team||0);fnSend(FNL.observe(FN,{phase:S.phase,mi:S.mi||0,mrr:m,team},Date.now()))}catch(e){}}
 function fnFirstLoad(){if(!FN||FNSEEN||SLOT!=='main'||!S)return;FNSEEN=true;FNL.firstLoad(FN,S.phase,(ME&&ME.founder&&ME.founder.runs)||0);fnSave();fnObserve()}
-const FN_DECIDE=new Set(['scene','workplace','choose','ev','msg','djob','hire','file','build','upgrade','term','levers','pilot','launch','expand','fire','negOffer','sprint','founderYear','operate']);
+const FN_DECIDE=new Set(['scene','workplace','firstOrder','choose','ev','msg','djob','hire','file','build','upgrade','term','levers','pilot','launch','expand','fire','negOffer','sprint','founderYear','operate']);
 function setState(x: any){S=x;const id=x&&x.country;if(id&&!E.countryReady(id)){const p=ensureCountry(id);if(p)p.then(()=>{if(S&&S.country===id){E.bindView(S);render();renderModal()}},()=>{if(S&&S.country===id&&$('#cload'))$('#cload').textContent='Could not load your company. Check your connection and reload.'})}E.bindView(S);fnObserve()}
 /* a company outside India waits for its country's content instead of showing Indian text for a moment */
 const countryWait=()=>{if(!S||E.countryReady(S.country))return false;if($('#app')&&!$('#cload'))$('#app').innerHTML='<p id="cload" class="muted" style="padding:40px 16px;text-align:center" role="status">Loading your company…</p>';return true};
@@ -3825,6 +3846,7 @@ const A: any={
  sitePreview:(v:any)=>{sitePreview={company:S.co,i:+v};setHTML($('#below'),cardPanel())},
  workplace:(v:any)=>send({type:'workplace',i:+v}),
  doors:()=>send({type:'doors'}),
+ firstOrder:(v:string)=>{const [choice,price]=v.split('|');return send({type:'firstOrder',i:+choice,t:price})},
  choose:(v: any)=>{draftDeal=null;try{const cd=cardById(S.card),ch=cd&&cd.c&&cd.c[+v];if(ch)addProp(ch.l)}catch(e){}return send({type:'choose',i:+v})},next:(v:any)=>{months++;if(months%4===0)interstitial('next-month');send({type:'next',pilot:v==='pilot'})},
  tile:(v: any)=>{const i=+v,b=S.b.find((x: any)=>x.i===i);LM=b?{k:'bld',i}:{k:'build',i};renderModal()},
  build:(v: any)=>{const i=LM&&LM.i;LM=null;send({type:'build',t:v,i,on:busy()>=S.builders})},upgrade:(v: any)=>send({type:'upgrade',i:+v,on:busy()>=S.builders}),collect:(v: any)=>{snd('coin');send({type:'collect',i:+v})},
