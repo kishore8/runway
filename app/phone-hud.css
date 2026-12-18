@@ -1,0 +1,26 @@
+/*
+ * Phones, on the campus: give the city the screen.
+ * Before this, the top had four rows over the city (live ticker, company name, "N more statuses" with the speed
+ * button, the next-step coach) and the bottom had a tall Overview bar and a two-line forecast, so the city got under
+ * half of the screen. Now the top is two rows (this month's goal beside the speed button, then the next step) and the
+ * bottom is tighter. The live ticker and the market pill stay on wider screens; the company name is on the campus
+ * signage and in Company. Loaded last (app/layout.tsx), so it wins over the older layers.
+ */
+@media (max-width:760px){
+ body.stage:not(.intro) .ticker{display:none!important}
+ body.stage .shell.ph-hq #sh{display:none!important}
+ /* this month's goal, shown directly (it was folded behind "N more statuses"); the market pill stays folded away */
+ body.stage .shell.ph-hq #hud{top:var(--gap)!important;left:var(--gap)!important;right:calc(var(--gap) + 96px)!important;flex-wrap:nowrap!important;overflow:hidden!important}
+ body.stage .shell.ph-hq #hud .hud-more{display:flex!important;gap:6px;min-width:0}
+ body.stage .shell.ph-hq #hud .hud-more .pill[class*="clim-"],body.stage .shell.ph-hq #hud .hud-tog{display:none!important}
+ body.stage .shell.ph-hq #hud .pill{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+ body.stage .shell.ph-hq #hud2{top:var(--gap)!important}
+ /* the next step sits right under that row (40px: the speed button's height when the goal row is empty) */
+ body.stage .shell.ph-hq .coach{top:calc(max(var(--hudh,0px),40px) + 2*var(--gap))!important;bottom:auto!important}
+ /* bottom: one-line Overview bar and forecast */
+ body.stage .shell.ph-hq.side-off .peek:not([hidden]){padding-top:6px!important;padding-bottom:6px!important;min-height:0!important}
+ body.stage .shell.ph-hq .peek .pk-tx small{display:none!important}
+ body.stage .shell.ph-hq .peek .pk-ic{width:28px!important;height:28px!important;font-size:var(--t2)!important}
+ body.stage .shell.ph-hq #below .fcast .fc-head{font-size:var(--t1)!important;padding-top:4px!important;padding-bottom:4px!important}
+ body.stage .shell.ph-hq #below .fcast .fc-head>span:first-child .muted{display:none!important}
+}
