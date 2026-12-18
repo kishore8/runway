@@ -8,6 +8,7 @@
  */
 import { cofounderLines, cofLines } from './cofounder.ts';
 import { G_MORE } from './scenarios.ts';
+import * as Campus from './campus.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
 import { pressStep } from './press.ts';
 import { reportCard } from './report.ts';
@@ -863,8 +864,8 @@ function chainStep(){const L=chStages();if(!L)return;const C=S.chain||{},mi=S.mi
    learn:'AI agents are cheap and tireless, and sometimes confidently wrong. Companies that do this well keep a person responsible for anything touching money, health or safety.'}}}}
 /* a chain choice is named like a plan ("Through farmer groups", "Two banks, split"), not a company, so sentences quote it */
 const chQ=(n: string)=>`“${n}”`;
-const agE=(r: any)=>{const A=S.agents,T=S.aiTools;if(!A&&!T)return 0;const q=CH.aiQuality(S.sector,baseOf(S.sector),sec().grp,r);return ((A&&A[r])||0)*q+((T&&T[r])?st(r)*.2:0)};
-const aiCost=()=>{const A=S.agents,T=S.aiTools;if(!A&&!T)return 0;let c=0;for(const r of CH.AI_ROLES)c+=((A&&A[r])||0)*roleSal(r)*.15+((T&&T[r])?st(r)*roleSal(r)*.06:0);return Math.round(c*cityMul('sal'))};
+const agE=(r: any)=>{const A=S.agents,T=S.aiTools;if(!A&&!T&&!deployed(r))return 0;const q=CH.aiQuality(S.sector,baseOf(S.sector),sec().grp,r);return (((A&&A[r])||0)+Number(deployed(r)))*q+((T&&T[r])?st(r)*.2:0)};
+const aiCost=()=>{const A=S.agents,T=S.aiTools;if(!A&&!T&&!S.campus)return 0;let c=0;for(const r of CH.AI_ROLES)c+=(((A&&A[r])||0)+Number(deployed(r)))*roleSal(r)*.15+((T&&T[r])?st(r)*roleSal(r)*.06:0);return Math.round(c*cityMul('sal'))};
 function aiAct(a: any){if(!S.clim||S.phase!=='hq')return 'not now';const r=String(a.r||'');if(!(CH.AI_ROLES as readonly string[]).includes(r))return 'bad team';const v=int(a.v,1,2),q=CH.aiQuality(S.sector,baseOf(S.sector),sec().grp,r);
  if(v===1){const n=Math.floor(st(r)/2);if(n<1)return toast('You need at least two people in the team to replace half of it.')||'too few';for(let k=0;k<n;k++)removeStaff(r);
   const sev=2*n*roleSal(r);S.cash-=OUT(Math.min(sev,Math.max(0,S.cash)),'salary',`Severance: ${rn(r)} roles taken over by AI agents`);S.morale=clamp(S.morale-Math.min(14,5+2*n));hbNudge('automate',1,.4);hbNudge('care',0,.2);(S.agents=S.agents||{})[r]=(S.agents[r]||0)+n;if(r==='sup')S.aiSup=(S.aiSup||0)+Math.round(n*4000*q);
@@ -987,7 +988,7 @@ const opsCut=()=>Math.max(.55,1-.03*st('ops')*rw('ops')-.02*sum('wh')*bw('wh'));
 /* Direct costs follow the business type's gross margin, plus about 6% overheads (rent, tools, admin). */
 const rMult=(g: any)=>(ROUND_MULT[Math.max(0,GOALS.indexOf(g))]||g.mult)*VM();
 const GMR=()=>ECON[ARCH()].gm,RPE=()=>ECON[ARCH()].rpe,VM=()=>ECON[ARCH()].vm;
-const cogs=(m: any)=>Math.round(m*(1-GMR()-((S&&S.chx&&S.chx.m)||0)));/* the business chain moves the margin */
+const cogs=(m: any)=>Math.round(m*(1-GMR()-((S&&S.chx&&S.chx.m)||0)-(S?.campus?.supply&&Campus.signed(S) ? .005*S.campus.supply:0)));/* the business chain moves the margin */
 /* Buildings cost money to run every month: about 1% of what the current level cost (power, upkeep, security),
    2% for data centres (power and cooling). */
 const upkRate=(t: any)=>t==='farm'?.02:.01;
@@ -1346,10 +1347,73 @@ function unlockHQ(){for(const id in S.reg)S.reg[id].ok=1;S.phase='hq';S.clock=0;
 /* ---------- campus, in real time ---------- */
 /* Waiting (buildings, notice periods, due diligence) is work in progress, not months: it keeps moving
    in real time even when today's months are used up or the founder is away, so nothing looks stuck. */
-function waitShrink(sec: any){if(!(sec>0)||S.phase!=='hq')return;(S.b||[]).forEach((b: any)=>{if(b.up&&b.up>S.clock)b.up=Math.max(S.clock,b.up-sec)});(S.pend||[]).forEach((p: any)=>{if(p.at>S.clock)p.at=Math.max(S.clock,p.at-sec)});if(S.fr&&S.fr.dd&&S.fr.dd.at>S.clock)S.fr.dd.at=Math.max(S.clock,S.fr.dd.at-sec);/* investors keep replying and meeting while game months wait */if(S.fr&&S.fr.inv)S.fr.inv.forEach((x: any)=>{if((x.st==='asked'||x.st==='meeting')&&x.at>S.clock)x.at=Math.max(S.clock,x.at-sec)})}
+function campusStep(credit:number,offline:boolean){
+ if(credit||S.b.some((b:any)=>b.queued||b.up&&b.up<=S.clock))Campus.work(S,credit,(b:any)=>{
+  if(b.lvl===1)firstMoment('b',b.t,offline);log(`${bname(b.t)} is now level ${b.lvl}.`,'good');if(!offline){toast(`${bname(b.t)} reached level ${b.lvl}`);snd('build');const[x,z]=tilePos(b.i);confetti(x,z,30,cityOf(b.i))}
+ })
+ const c=S.campus
+ if(!c?.jobs?.length)return
+ c.jobs=c.jobs.filter((j:any)=>{
+  j.at-=credit
+  if(j.at>S.clock)return true
+  let result=''
+  if(j.role){
+   c[j.id]=1
+   c.off=c.off||{}
+   c.off[j.role]=true
+   result='Training complete. Deploy from Campus projects when you are ready to pay the monthly fee.'
+  }else if(j.id==='academy'){
+   const p=S.ppl?.find((p:any)=>p.id===j.pid)||Campus.trainee(S)
+   if(p){p.xp=(p.xp||0)+6;p.trust=clamp((p.trust??50)+3);result=p.n+' earned 6 XP and 3 trust.'}
+   else{S.morale=clamp(S.morale+2);result='No trainee remained. Team morale rose instead.'}
+  }else if(j.id==='podcast'){
+   c.episodes=[...(c.episodes||[]),S.broadcast].slice(-6)
+   delete S.broadcast
+   S.nextEvent=Math.min(S.nextEvent??Infinity,S.clock+5)
+   result='The producer booked your next interview.'
+  }else if(j.id==='campaign'){
+   const n=Math.max(0,Math.min(Math.floor(cap()-S.users),Math.round((60+S.users*.012)*(1+S.hype/100)*(1+.2*j.level))))
+   S.users+=n;S.hype=clamp(S.hype+2)
+   result=n?fmt(n)+' new customers.':'No room for more customers. Increase capacity first.'
+  }else if(j.id==='break'){
+   S.morale=clamp(S.morale+6)
+   for(const p of S.ppl||[])p.trust=clamp((p.trust??50)+2)
+   result='The team returned refreshed.'
+  }else{c[j.id]=(c[j.id]||0)+1;result='Tier '+c[j.id]+' complete.'}
+  c.cool[j.id]=(S.mi||0)+1
+  c.last=j.title+' · '+result
+  log(c.last,'good');if(!offline)toast(c.last)
+  return false
+ })
+}
+const deployed=(r:string)=>!!(S?.campus?.['bot'+r]&&!S.campus.off?.[r]&&st(r)>0)
+export function campusOptions(){
+ return Campus.projectOptions(S).filter(p=>p.site.some(bOK)).map(p=>({...p,
+   fee:p.role?Math.round(roleSal(p.role)*.15*cityMul('sal')):0,
+   enabled:p.role&&p.rank&&!S.campus.off?.[p.role]}))
+}
+function campusAct(a:any){
+ if(S.phase!=='hq'||!S.clim)return 'not now'
+ const opt=campusOptions().find(p=>p.id===a.id)
+ if(!opt)return 'unknown project'
+ const c=S.campus||(S.campus={cool:{},jobs:[]})
+ if(opt.role&&opt.rank&&typeof a.on==='boolean'){
+  if(a.on&&(!st(opt.role)||S.cash<opt.fee))return 'needs supervisor and first month fee'
+  c.off[opt.role]=!a.on
+  log(opt.title+(a.on?' deployed.':' paused.'),'good')
+  return
+ }
+ if(opt.lock||a.on!=null)return 'project unavailable'
+ if(S.cash<opt.price||!cashKeep(opt.price))return 'insufficient cash'
+ S.cash-=OUT(opt.price,'event',opt.title)
+ c.jobs.push({id:opt.id,at:S.clock+opt.seconds,seconds:opt.seconds,title:opt.title,site:opt.name,role:opt.role,level:opt.level,pid:opt.target?.id})
+ log(opt.title+' started.','good')
+ toast(opt.title+' started.')
+}
+function waitShrink(sec: any){if(!(sec>0)||S.phase!=='hq')return;campusStep(sec,true);(S.pend||[]).forEach((p: any)=>{if(p.at>S.clock)p.at=Math.max(S.clock,p.at-sec)});if(S.fr&&S.fr.dd&&S.fr.dd.at>S.clock)S.fr.dd.at=Math.max(S.clock,S.fr.dd.at-sec);/* investors keep replying and meeting while game months wait */if(S.fr&&S.fr.inv)S.fr.inv.forEach((x: any)=>{if((x.st==='asked'||x.st==='meeting')&&x.at>S.clock)x.at=Math.max(S.clock,x.at-sec)})}
 function tick(dt: any,mode: any){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')return;if(!alOk()){const nb=((S.mi||0)-(S.miU||0)+1)*120;if(S.clock+dt>=nb){const ok=Math.max(0,nb-S.clock-.001);waitShrink(dt-ok);dt=ok}}S.clock+=dt;divTick(dt);reachSync();
  if(M&&M.k==='event'&&M.dl){if(mode==='offline')M.dl+=dt;else if(mode==='live'&&S.clock>=M.dl)evTimeout()}
- S.b.forEach((b: any)=>{if(b.up&&S.clock>=b.up){b.up=0;b.lvl++;if(b.lvl===1)firstMoment('b',b.t,offline);log(`${bname(b.t)} is now level ${b.lvl}.`,'good');if(!offline){toast(`${bname(b.t)} reached level ${b.lvl}`);snd('build');const[x,z]=tilePos(b.i);confetti(x,z,30,cityOf(b.i))}}});
+ if(S.b.some((b:any)=>b.up&&b.up<=S.clock)||S.campus?.jobs?.length)campusStep(0,offline);
  {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;alUse();/* the teaser planted when the months ran out happens early in this month */if(S.hook&&S.mi>=S.hook.at)S.nextEvent=Math.min(S.nextEvent==null?Infinity:S.nextEvent,S.clock+20);S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();investorStep();endlessMonth();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops);rivalStep();leaderStep();longStep();shockStep();seatStep();needStep();climStep();moraleStep();if(S.phase==='over')return;if(S.insolv&&S.phase==='hq'&&!offline){S.insolv=0;end('broke');return}}}
  S.pend=S.pend.filter((p: any)=>{if(S.clock<p.at)return true;S.staff[p.r]=st(p.r)+1;if(p.c&&S.cities.includes(p.c)){const pl=placeOf(p.c);pl[p.r]=(pl[p.r]||0)+1}const mentor=mentorJoin(p.r);const newbie=personJoin(p.r,p.alum);
  if(mentor&&newbie)newbie.xp=(newbie.xp||0)+1;log(`Your new ${rn(p.r).toLowerCase()} finished their notice period and joined.`,'good');firstMoment('r',p.r,offline);if(!offline)toast(`New ${rn(p.r).toLowerCase()} has joined`);return false});
@@ -1559,7 +1623,7 @@ function brainNew(e: any){const n=(S.seenN||{})[typeof e.title==='function'?'':e
 function seenCount(e: any){if(!e||typeof e.title!=='string')return;const N=S.seenN||(S.seenN={});N[e.title]=(N[e.title]||0)+1}
 /* A company that has stopped growing: the board asks for a plan. The second time, after ten years of investor money, it is not optional. */
 /* what key customers and launches need from the engine */
-function KAPI(){const T=(f: any,d: any)=>{try{const v=f();return v==null||Number.isNaN(v)?d:v}catch(e){return d}};return{slots:()=>flagship()?2:1,fast:()=>flagship()?.75:1,rnd:()=>(flagship()?.08:0)-.1*dda(),arch:ARCH(),sector:S.sector,ctry:CTRY,hh,rng,money,
+function KAPI(){const T=(f: any,d: any)=>{try{const v=f();return v==null||Number.isNaN(v)?d:v}catch(e){return d}};return{slots:()=>flagship()?2:1,fast:()=>flagship()?.75:1,rnd:()=>(flagship()?.08:0)-.1*dda()+.04*(S.campus?.research||0),arch:ARCH(),sector:S.sector,ctry:CTRY,hh,rng,money,
  mrr:()=>T(()=>mrr(),0),burn:()=>T(()=>burn(),0),eng:()=>T(()=>st('eng'),0)+(S.team||0),quality:()=>T(()=>mQual(),1),supCov:()=>T(()=>supCov(),1),
  opsHealth:()=>T(()=>{const o=opsInfo();return o?o.health:70},70),price:()=>T(()=>lev().price,1),outage:()=>T(()=>S.users/cap()>.97,false),
  season:()=>T(()=>seasonNow().mul,1),rival:()=>(S.rival&&S.rival.n)||'',log:(t: any,k: any)=>log(t,k),inboxAdd:(m: any)=>inboxAdd(m),
@@ -1687,9 +1751,24 @@ function campusContract(){
 function hqEvent(){const dm=director(),beat=brainBeat();
  if(beat==='breather'&&rng()<.7){/* the brain gives the player room to act */S.nextEvent=S.clock+150+rnd(60);render();return}
  if(dm==='relief'&&rng()<.4&&(S.mi||0)-(S.relief||-99)>=6){S.relief=S.mi||0;const e=RELIEF[rnd(RELIEF.length)](arr(),CTRY);M={k:'event',e};S.nextEvent=S.clock+200+rnd(60);render();return}
- if(dm!=='relief' && (S.broadcast?.stage==='booked'||!S.broadcast)){
+ // Deal with a severe service gap before bringing in a new audience.
+ if(beat==='threat'&&S.br?.top?.k==='support'&&S.br.top.score>=.8&&!S.supportShift&&supCov()<.65){
+  const fee=Math.max(1000,Math.round(roleSal('sup')*(S.infl||1)*cityMul('sal')))
+  const choices:any[]=[
+   {l:'Move the team onto support',fx:{morale:-4,hype:-1},x:'coverShift',t:'For two months the team can cover 2,000 more customers. They need a permanent solution.'},
+   {l:'Narrow the service window',fx:{usersPct:-2,morale:3},t:'Some customers leave. The team gets its evenings back.'}]
+  if(S.cash>fee)choices.unshift({l:'Book temporary help · '+money(fee),fx:{cash:-fee},x:'coverTemps',t:'For two months contractors cover 4,000 extra customers. Hire or automate before they leave.'})
+  S.supportShift={until:0,extra:0}
+  M={k:'event',e:{title:'The support queue is overflowing',why:'Why now: '+S.br.top.why+'.',
+   text:'Customers are posting unanswered tickets. '+(S.rival?.n||'A rival')+' is replying to them. Who takes the next shift?',fix:true,c:choices}}
+  S.nextEvent=S.clock+180;brainHit(M.e);render();return
+ }
+ const callback=S.broadcast?.stage==='booked'||S.broadcast?.stage==='closed'&&S.broadcast.served<S.broadcast.target
+ if(dm!=='relief' && (callback||(!S.broadcast&&beat!=='threat'&&S.br?.top?.k!=='support'))){
   const episode=onAir(S,cap(),bname)
-  if(episode){M={k:'event',e:episode};S.nextEvent=S.clock+180;render();return}
+  if(episode){
+   episode.why=S.broadcast?.stage==='closed'?'Your missed bookings are up for review.':callback?'The host is checking the promise you made on air.':S.campus?.episodes?.length?'Your studio booked this interview.':'The host wants to hear from a local founder with paying customers.'
+   M={k:'event',e:episode};S.nextEvent=S.clock+180;render();return}
  }
  const renewal=campusContract()
  if(renewal){M={k:'event',e:renewal};S.nextEvent=S.clock+180;render();return}
@@ -1795,12 +1874,12 @@ function needBuilder(){if(evOpen())return toast('Answer the decision first');con
  M={k:'need',t:'All builders are busy',d:`Each builder works on one building at a time.${free?` The next one is free in about ${Math.max(1,Math.ceil(free/120))} month${Math.ceil(free/120)===1?'':'s'} of play.`:''}${S.builders<3?' Another builder lets you build two things at once.':' You already have the most builders.'}`,acts};save();render()}
 /* Buildings and land are paid in cash on the day. Keep one month of salaries and running costs in the bank. */
 function cashKeep(c: any){if(!S.clim)return true;const keep=Math.round(Math.max(0,burn()));if(S.cash-c>=keep)return true;toast(`Not now: that would leave less than one month of salaries and costs (${money(keep)}) in the bank. Profit is not cash.`);return false}
-function build(t: any){const i=M.i,ci=cityOf(i);if(!bOK(t))return toast(`A ${sec().name.toLowerCase()} company does not need a ${bname(t)}.`);if(count(t,ci)>=maxN(t,ci))return needHQ(`You have as many ${bname(t)}s as ${ci===S.city?'your HQ':`your ${ci} office`} allows. A bigger HQ allows more of every building.`,ci);if(B[t].need&&hqL()<B[t].need)return needHQ(`A ${bname(t)} needs HQ level ${B[t].need}; yours is level ${hqL()}.`);const c=cost(t,1);
- if(S.cash<c)return toast('Not enough cash');if(!cashKeep(c))return 'keep';if(busy()>=S.builders)return needBuilder();
- S.cash-=OUT(c,'build',`Built: ${bname(t)}`);hbNudge('capex',1,.15);S.b.push({t,lvl:0,i,s:0,up:S.clock+upTime(1)});stat('build');M=null;save();render()}
-function upgrade(i: any){const b=S.b.find((x: any)=>x.i===i),n=b.lvl+1,ci=cityOf(i),br=ci!==S.city;if(n>maxL(b.t,ci))return b.t==='hq'?(br?needHQ(`The ${ci} office cannot be bigger than your main HQ.`):(hqL()>=6&&!flagOK()?needHQ('Your next office, the Flagship HQ, opens after your Series B or a listing. It adds desks and an R&D lab that builds two products at once.'):toast('HQ is at its highest level'))):needHQ(`${bname(b.t)} cannot go above ${br?`your ${ci} office`:'your HQ'}'s level. Upgrade ${br?'that office':'HQ'} first.`,ci);
- const c=cost(b.t,n);if(S.cash<c)return toast('Not enough cash');if(!cashKeep(c))return 'keep';if(busy()>=S.builders)return needBuilder();
- S.cash-=OUT(c,'build',`Upgrade: ${bname(b.t)} to level ${n}`);hbNudge('capex',1,.1);b.up=S.clock+upTime(n);stat('upgrade');save();render()}
+function build(t: any,i:number,order=false){const ci=cityOf(i);if(!bOK(t))return toast(`A ${sec().name.toLowerCase()} company does not need a ${bname(t)}.`);if(count(t,ci)>=maxN(t,ci))return needHQ(`You have as many ${bname(t)}s as ${ci===S.city?'your HQ':`your ${ci} office`} allows. A bigger HQ allows more of every building.`,ci);if(B[t].need&&hqL()<B[t].need)return needHQ(`A ${bname(t)} needs HQ level ${B[t].need}; yours is level ${hqL()}.`);const c=cost(t,1);
+ if(S.cash<c)return toast('Not enough cash');if(!cashKeep(c))return 'keep';if(busy()>=S.builders&&(!order||Campus.queue(S).length>=Campus.queueLimit))return needBuilder();
+ S.cash-=OUT(c,'build',`Built: ${bname(t)}`);hbNudge('capex',1,.15);const site={t,lvl:0,i,s:0,up:0};S.b.push(site);Campus.schedule(S,site,upTime(1));stat('build');save();render()}
+function upgrade(i: any,order=false){const b=S.b.find((x: any)=>x.i===i);if(!b||b.up||b.queued)return "already scheduled";const n=b.lvl+1,ci=cityOf(i),br=ci!==S.city;if(n>maxL(b.t,ci))return b.t==='hq'?(br?needHQ(`The ${ci} office cannot be bigger than your main HQ.`):(hqL()>=6&&!flagOK()?needHQ('Your next office, the Flagship HQ, opens after your Series B or a listing. It adds desks and an R&D lab that builds two products at once.'):toast('HQ is at its highest level'))):needHQ(`${bname(b.t)} cannot go above ${br?`your ${ci} office`:'your HQ'}'s level. Upgrade ${br?'that office':'HQ'} first.`,ci);
+ const c=cost(b.t,n);if(S.cash<c)return toast('Not enough cash');if(!cashKeep(c))return 'keep';if(busy()>=S.builders&&(!order||Campus.queue(S).length>=Campus.queueLimit))return needBuilder();
+ S.cash-=OUT(c,'build',`Upgrade: ${bname(b.t)} to level ${n}`);hbNudge('capex',1,.1);Campus.schedule(S,b,upTime(n));stat('upgrade');save();render()}
 function collect(i: any){const b=S.b.find((x: any)=>x.i===i);if(!b||!b.s)return;const p: any=prod(b);
  snd('coin');stat('collect');if(p.u==='₹'){S.cash+=IN(b.s,'collect',`Collected: ${bname(b.t)}`);S.fin.cur.rev+=b.s;toast('+'+money(b.s))}else{const add=Math.min(b.s,cap()-S.users);S.users+=add;S.hype=clamp(S.hype+1);toast(add<1?bname('farm')+'s are full: add capacity':'+'+fmt(add)+' '+U())}
  b.s=0;save();render()}
@@ -2081,7 +2160,7 @@ const cacV=()=>Math.round(sec().vpu*2.2*cityMul('ops')*(1+crowd()*.6)*(1+UB()/25
 /* ---------- the market (rules in market.ts) ---------- */
 /* founders answer customers themselves until the team takes over: about 1,500 customers each */
 const fndrs=()=>1+(S.flags&&S.flags.priya==='cofounder'?1:0);
-const supCov=()=>Math.min(1,(st('sup')*4000*rw('sup')+sum('hub')*2500*bw('hub')+(S.clim?fndrs()*1500:0)+(S.aiSup||0))/Math.max(1,UB())+deskB('sup'));
+const supCov=()=>Math.min(1,(st('sup')*4000*rw('sup')+sum('hub')*2500*bw('hub')+(S.clim?fndrs()*1500:0)+(S.aiSup||0)+(S.supportShift?.until>S.mi?S.supportShift.extra:0)+(deployed('sup')?4000*CH.aiQuality(S.sector,baseOf(S.sector),sec().grp,'sup'):0))/Math.max(1,UB())+deskB('sup'));
 const mQual=()=>MK.quality({builders:st('eng')*rw('eng')+st('pm')*rw('pm')+.5*st('des')*rw('des')+(S.clim?fndrs():0),labs:sum('lab')*bw('lab')+sum('ai')*bw('ai'),supportCover:supCov(),morale:S.morale,users:UB()});
 const mVal=()=>MK.value(mQual()*(1+deskB('val')),lev().price,lev().disc);
 const rivalS=()=>S.rival||{n:'',price:1,str:Math.round(Math.min(.9,(.25+.3*crowd())*(S.clim&&S.clim.rv||1))*100)/100,q:.9};
@@ -3440,6 +3519,7 @@ function rankMonth(){const v=empireValue();S.rankHit=S.rankHit||[];for(const r o
 
 function endlessMonth(){S.peakTeam=Math.max(S.peakTeam||0,heads()+(S.team||0));ageMonth();if(S.phase!=='hq')return;abroadMonth();portfolioMonth();futureMonth();rankMonth()}
 function endlessChoice(c: any){const sz=c.sz||Math.max(200000,Math.round(arr()*.04));
+ if(c.x==='coverShift'||c.x==='coverTemps'){S.supportShift={until:S.mi+2,extra:c.x==='coverShift'?2000:4000};return}
  if(c.x?.startsWith?.('air:'))return recordAir(S,c,cap());
  if(c.x==='seat')S.boardSeats=(S.boardSeats||0)+1;else if(c.x==='lose')S.boardSeats=(S.boardSeats||0)+2;else if(c.x==='plan'){S.cash=SETC(Math.max(0,S.cash-Math.round(S.cash*.08)),'legal','Succession planning (lawyers, trusts)')}
  else if(c.x==='save')S.cash+=IN(sz,'event',WHY||'Savings decision');else if(c.x==='spend')S.cash=SETC(Math.max(0,S.cash-sz),'event',WHY||'Spending decision');else if(c.x==='topup')S.cash+=IN(sz*4,'fund',WHY||'Founder top-up');
@@ -3467,8 +3547,8 @@ const ACTIONS={
   /* a real-time decision: your answer goes out now, their reply comes back in 30 to 90 minutes (never after their deadline) */if(m.rt&&NOWRT&&!QUIET){const w=Math.min(m.rt,NOWRT+(30+hh('reply',m.id)%61)*6e4);if(w>NOWRT+6e4){m.ans=i;m.wait=w;return}}msgResolve(m,i,false)},
  inboxRead:()=>{(S.inbox||[]).forEach((m: any)=>{if(!m.c)m.read=1})},
  next:(a:any)=>{if(S.phase!=='garage'||!S.out)return 'not now';if(!alOk()){toast('That is all for today. More months unlock tomorrow.');return 'wait'}if(S.gateAt&&(S.ts||0)<S.gateAt&&S.cash>=0&&S.morale>0){toast('The next month is not ready yet');return 'wait'}if(a?.pilot===true&&S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)S.flags.pilotStart=true;const r=nextMonth();if(PACE()>1&&S.phase==='garage')S.gateAt=(S.ts||0)+gateMs();return r},
- build:(a: any)=>{if(S.phase!=='hq')return 'not now';const i=int(a.i,0,PLOT*S.cities.length-1);if(i==null||S.b.some((b: any)=>b.i===i)||!B[a.t]||a.t==='hq')return 'bad plot';if(blockKind(i)){toast(blockKind(i)==='w'?'That is water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return 'blocked'}if(!plotOpen(i)){toast('Buy this land first');return 'locked'}M={k:'build',i};const nb=S.b.length,r=build(a.t);if(S.b.length>nb)cameo('build');if(M&&M.k==='build')M=null;return r},
- upgrade:(a: any)=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null||!S.b.some((b: any)=>b.i===i))return 'bad building';return upgrade(i)},
+ build:(a: any)=>{if(S.phase!=='hq')return 'not now';const i=int(a.i,0,PLOT*S.cities.length-1);if(i==null||S.b.some((b: any)=>b.i===i)||!B[a.t]||a.t==='hq')return 'bad plot';if(blockKind(i)){toast(blockKind(i)==='w'?'That is water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return 'blocked'}if(!plotOpen(i)){toast('Buy this land first');return 'locked'}const nb=S.b.length,r=build(a.t,i,a.on===true);if(S.b.length>nb)cameo('build');if(M&&M.k==='build')M=null;return r},
+ upgrade:(a: any)=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null||!S.b.some((b: any)=>b.i===i))return 'bad building';return upgrade(i,a.on===true)},
  buyRival:()=>buyRival(),
  taps:(a: any)=>{const tc=Array.isArray(a.tc)&&a.tc.length===8?a.tc.map((x: any)=>int(x,0,999)||0):null;if(!tc)return 'bad taps';if(S.tapsV!==2){S.taps=[0,0,0,0,0,0,0,0];S.tapsV=2}const t=S.taps;tc.forEach((x: any,i: any)=>t[i]+=x);
   /* what you look at feeds the brain's habits a little: watching money, the market, your people, and learning */
@@ -3498,7 +3578,8 @@ const ACTIONS={
  hire:(a: any)=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';const e: any=hire(a.r,a.i!=null&&a.i>0?S.cities[int(a.i,1,99)]:null);cameo('hire');return e},
  fire:(a: any)=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';return fire(a.r,a.i!=null&&a.i>0?S.cities[int(a.i,1,99)]:null)},
  cityLead:(a: any)=>{if(S.phase!=='hq')return 'not now';const c=S.cities[int(a.i,1,99)??-1];if(!c||c===homeCity())return 'bad city';const L=(S.leads=S.leads||{});if(!a.id){delete L[c];return null}const p=(S.ppl||[]).find((x: any)=>x.id===a.id);if(!p)return 'bad person';for(const k in L)if(L[k]===p.id)delete L[k];L[c]=p.id;p.trust=Math.min(100,(p.trust??50)+5);log(`${p.n} now leads ${c}.`,'good');return null},
- builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=builderCost();if(S.cash<c){toast(`Not enough cash: another builder costs ${money(c)}`);return 'cash'}S.cash-=OUT(c,'hire','Another builder crew');S.builders++;log('You hired another builder.','good')},
+ campus:campusAct,
+ builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=builderCost();if(S.cash<c){toast(`Not enough cash: another builder costs ${money(c)}`);return 'cash'}S.cash-=OUT(c,'hire','Another builder crew');S.builders++;campusStep(0,false);log('You hired another builder.','good')},
  pitch:()=>{if(S.phase!=='hq'||M)return 'not now';const g=GOALS[S.goal];if(g&&g.ipo)return pitchStart();return raiseStart()},
  deck:(a: any)=>{if(!M||M.k!=='deck')return 'not now';const i=int(a.i,0,2);if(i==null)return 'bad choice';return raiseDeck(i)},
  reach:(a: any)=>{if(S.phase!=='hq'||!S.fr||S.fr.dd)return 'not now';const k=int(a.k,0,9);if(k==null)return 'bad investor';return reach(k,!!a.on)},

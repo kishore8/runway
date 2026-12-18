@@ -5,6 +5,7 @@
  * (money ticking up, buildings finishing) using the engine's no-randomness "predict" mode.
  */
 import { founderMood, syncPortrait } from './character';
+import * as Campus from '@/lib/engine/campus';
 import { airReadiness } from '@/lib/engine/on-air';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
 import { expressionArt } from './cast-motion';
@@ -49,7 +50,7 @@ let FINTAB='dash',VC: any=null,ME: any=null,NEWS: any=[],CFG: any={},LEAGUE: any
 const vcity=()=>S&&S.cities&&S.cities.includes(VC)?VC:S.city;
 const vci=()=>Math.max(0,(S.cities||[]).indexOf(vcity()));
 const isBranch=()=>S.phase==='hq'&&vcity()!==S.city;
-const bn=(b: any)=>b.t==='hq'&&b.i>=PLOT?'Branch office':bname(b.t);
+const bn=(b: any)=>S.sector==='qcom'&&b.t==='farm'&&b.lvl?Campus.stages[b.lvl-1]||bname(b.t):b.t==='hq'&&b.i>=PLOT?'Branch office':bname(b.t);
 const wcLeft=()=>ME&&ME.wallet?ME.wallet.wildcards.left:0;
 const GEO={'Bengaluru':[12.97,77.59],'Mumbai':[19.08,72.88],'Delhi NCR':[28.61,77.21],'Hyderabad':[17.39,78.49],'Pune':[18.52,73.86],'Chennai':[13.08,80.27],'Kolkata':[22.57,88.36],'Ahmedabad':[23.02,72.57],'Jaipur':[26.91,75.79],'Lucknow':[26.85,80.95],'Kochi':[9.93,76.27],'Indore':[22.72,75.86],'Chandigarh':[30.73,76.78],'Coimbatore':[11.02,76.96],'Bhubaneswar':[20.3,85.82],'Nagpur':[21.15,79.09]};
 const LEFTL=['Ahmedabad','Mumbai','Bengaluru','Kochi'];
@@ -257,7 +258,43 @@ function decor(g: any,b: any){const v=plotHash(b.i),T=THREE;if(b.t==='hq'||b.t==
 
 const brandKey=()=>{try{const b: any=E.brandInfo(S);return b.c+'.'+b.e+'.'+S.co}catch(e){return ''}};
 // Quick commerce. A street-level loading bay and an open dispatch counter.
+function neighbourhoodShop(g:any){
+ g.add(box(1.52,.78,1.22,0xe6be87,0,.51,-.16))
+ g.add(box(1.64,.12,1.31,0x934936,0,.95,-.16))
+ g.add(box(1.31,.55,.05,0x25344a,0,.42,.46))
+ for(let i=0;i<7;i++)g.add(box(.225,.055,.57,i%2?0xffedc2:0xdc6544,(i-3)*.225,.78,.64).rotateX(.23))
+ for(let i=0;i<3;i++){
+  g.add(box(.29,.24,.28,0x9b643b,-.61+i*.32,.25,.73))
+  for(let j=0;j<3;j++)g.add(cyl(.047,.06,.09,[0xeeb444,0xe57050,0xa1b248][i],-.7+i*.32+j*.09,.4,.73,6))
+ }
+ scooter(g,.64,.75,0x58bccc,.22)
+}
+function roboticDock(g:any,h:number,level:number){
+ const arm=new THREE.Group()
+ arm.position.set(-.75,.35,.84)
+ arm.add(cyl(.08,.09,.34,0xff9b3d,0,.17,0),box(.44,.105,.105,0xffb656,.17,.34,0),
+   box(.1,.18,.12,0x466283,.36,.26,0),box(.17,.055,.14,0xffe6ba,.36,.16,0))
+ arm.userData.robot=true
+ g.add(arm)
+ if(level>=4){
+  g.add(box(1.62,.58,1.17,0x263953,0,h+.53,-.17),
+    box(1.66,.095,1.23,0xe2e8ee,0,h+.85,-.17))
+  for(let j=0;j<5;j++)g.add(box(.23,.24,.04,0x86d2e8,-.6+j*.3,h+.54,.425))
+ }
+ if(level>=5){
+  for(const x of [-.5,.5]){
+   g.add(cyl(.26,.28,.23,0x15243a,x,h+1,-.19))
+   const fan=new THREE.Group()
+   fan.position.set(x,h+1.13,-.19)
+   for(let j=0;j<3;j++)fan.add(box(.42,.035,.06,0x61d7ee).rotateY(j*Math.PI/3))
+   fan.userData.spin=true;g.add(fan)
+  }
+  g.add(box(1.92,.052,.04,0x55ddff,0,h+.18,.604))
+ }
+}
+
 function dispatchHub(g:any,warehouse:boolean,level:number){
+ if(!warehouse&&level===1){neighbourhoodShop(g);return}
  const h=(warehouse?.94:.64)+level*.11,steel=0x263953,trim=warehouse?0xd47853:0xffba54;
  g.add(box(1.94,h,1.42,steel,0,.12+h/2,-.17));
  g.add(box(2.02,.085,1.52,0xc7cbcc,0,h+.16,-.17));
@@ -276,14 +313,15 @@ function dispatchHub(g:any,warehouse:boolean,level:number){
  }else{
   const canopy=box(1.96,.064,.58,trim,0,h+.048,.64);canopy.rotation.x=.14;g.add(canopy)
   for(let j=0;j<4;j++)g.add(box(.17,.07,.55,0xffdfae,-.78+j*.48,h+.057,.64).rotateX(.14))
-  for(let j=0;j<2;j++)g.add(box(.48,.055,.85,0x446488,-.57+j*.58,h+.23,-.2))
-  g.add(cyl(.215,.215,.2,0x909ca4,.56,h+.295,-.4,12))
+  if(level<4)for(let j=0;j<2;j++)g.add(box(.48,.055,.85,0x446488,-.57+j*.58,h+.23,-.2))
+  if(level<4)g.add(cyl(.215,.215,.2,0x909ca4,.56,h+.295,-.4,12))
  }
- if(warehouse){
+ if(!warehouse&&level>=3)roboticDock(g,h,level)
+ if(warehouse||level>=3){
   g.add(box(1.8,.12,.38,0x687989,0,.19,.82));
   for(let j=0;j<2;j++){
    const parcel=box(.24,.21,.24,0xe7a96a,-.4+j*.8,.36,.83);
-   parcel.userData.belt=j*.5;g.add(parcel);
+   parcel.userData.belt=j*.5;parcel.userData.period=level>=5?1800:level>=3?2600:3800;g.add(parcel);
   }
  }else{
   g.add(box(1.76,.26,.14,trim,0,.26,.63));
@@ -292,7 +330,14 @@ function dispatchHub(g:any,warehouse:boolean,level:number){
 }
 function mkBld(b: any){const T=THREE,g=new T.Group(),[a0,dk0]=B[b.t].col,TH0=CTHF(cityOf(b.i)||S.city),a=mixc(a0,TH0.wall,b.t==='hq'||b.t==='sales'?.38:.2),dk=mixc(dk0,TH0.wall,.18),l: any=Math.max(1,b.lvl);
  g.add(rbox(2.15,.12,2.15,0xd8d2c4,0,.06,0,.04));
- if(!b.lvl){g.add(box(1.8,.12,1.8,0x9a8f80,0,.14,0));scaffold(g,1.7,1.1);g.add(crane(2.4));const floors=[]
+ if(b.queued&&!b.lvl){
+  for(const z of [-.72,.72]){
+   g.add(box(1.76,.14,.065,0xffbb4d,0,.32,z))
+   for(const x of [-.8,.8])g.add(box(.09,.42,.09,0x36435c,x,.29,z))
+  }
+  g.add(box(.7,.19,.55,0xad805a,0,.225,0))
+ }
+ else if(!b.lvl){g.add(box(1.8,.12,1.8,0x9a8f80,0,.14,0));scaffold(g,1.7,1.1);g.add(crane(2.4));const floors=[]
   for(let i=0;i<4;i++){
    const deck=box(1.58,.22,1.58,i===3?0xe9c486:0x58718e,0,.33+i*.25,0)
    floors.push(deck);g.add(deck)
@@ -355,9 +400,19 @@ function mkBld(b: any){const T=THREE,g=new T.Group(),[a0,dk0]=B[b.t].col,TH0=CTH
   [[.75,.55],[-.7,.6]].forEach(([x,z])=>{const t=mkTree('palm',.4);t.position.set(x,.2,z);g.add(t)});g.add(box(.5,.04,.2,0x5aa0ff,.2,.22,.8,false));const sg=signBoard('FIT',dk,'#fff',.5,.2);sg.position.set(0,.3,.62);g.add(sg)}
  else if(b.t==='studio'){const h=.7+l*.18;g.add(rbox(1.5,h,1.3,mat(a),0,.18+h/2,0,.08));g.add(box(1.6,.06,1.4,0xffffff,0,.2+h,0));const bb=signBoard('BRAND',dk,'#fff',1.4,.5);bb.position.set(0,.2+h+.55,.1);g.add(bb);g.add(box(.05,.5,.05,0x555,-.6,.2+h+.25,.1));g.add(box(.05,.5,.05,0x555,.6,.2+h+.25,.1));
   [-.55,.55].forEach(x=>{const sp=meshAt(new T.ConeGeometry(.18,.9,10,1,true),new T.MeshBasicMaterial({color:0xfff2b0,transparent:true,opacity:.18,side:T.DoubleSide}),x,.9,.9,false);sp.rotation.x=.5;g.add(sp);g.add(cyl(.05,.07,.12,0x222,x,.22,.9,8))});const sg=signBoard('STUDIO',a,'#fff',.8,.22);sg.position.set(0,.4,.67);g.add(sg)}
+ if(b.t==='ai'&&b.lvl){
+  // One status light per trained team. Amber means trained, cyan means serving.
+  for(const [j,role] of ['eng','rep','sup'].entries()){
+   if(!S.campus?.['bot'+role])continue
+   const active=!S.campus.off?.[role]&&st(role)>0
+   const col=active?0x6ae9ff:0xffc067
+   g.add(box(.32,.33,.18,0x162438,-.44+j*.44,.29,.87))
+   for(let n=0;n<3;n++)g.add(box(.23,.026,.03,col,-.44+j*.44,.21+n*.08,.967))
+  }
+ }
  if(b.lvl)try{decor(g,b)}catch(e){console.warn('decor',e)}
  if(b.lvl&&!b.up&&(b.t==='hq'||b.t==='sales'))cityTopper(g,b,a);
- if(b.lvl){const top=b.t==='hq'?bh(b)+1.35:b.t==='mkt'?bh(b)+1.8:b.t==='farm'?1.3:b.t==='cafe'?1.4:b.t==='lab'?bh(b)+1.3:bh(b)+1;
+ if(b.lvl){const top=b.t==='hq'?bh(b)+1.35:b.t==='mkt'?bh(b)+1.8:b.t==='farm'?(S.sector==='qcom'?1.38+l*.11+(l>=4?1.04:0):1.3):b.t==='cafe'?1.4:b.t==='lab'?bh(b)+1.3:bh(b)+1;
   const sp=new T.Sprite(new T.SpriteMaterial({map:glyphTex(bglyph(b.t),dk)}));sp.scale.set(.55,.55,1);sp.position.set(0,top,0);sp.userData.glyph=1;sp.visible=W.glyphOn!==false;g.add(sp);
   if(b.lvl>1){const lv=new T.Sprite(new T.SpriteMaterial({map:lvTex(b.lvl),depthTest:false,transparent:true}));lv.scale.set(.36,.36,1);lv.position.set(.32,top+.24,0);lv.renderOrder=11;g.add(lv)}}
  if(b.up&&b.lvl)g.add(crane(bh(b)+1.4))
@@ -951,7 +1006,15 @@ const DELIV=['qcom','food','logistics','pet','pharma','b2b'];
 function mkRider(k: any){const T=THREE,g: any=new T.Group();let col=0xff7a1a;try{col=C3(E.brandInfo(S).color).getHex()}catch(e){}
  g.add(rbox(.45,.16,.14,col,0,.24,0,.05));g.add(box(.06,.26,.06,0x333,.2,.4,0));g.add(meshAt(new T.CapsuleGeometry(.08,.14,4,8),mat(col),-.03,.5,0));g.add(meshAt(new T.SphereGeometry(.08,10,8),mat(0x222222),-.03,.7,0));
  g.add(rbox(.2,.2,.2,col,-.22,.5,0,.03));g.add(box(.21,.04,.21,0xffffff,-.22,.6,0,false));wheel(g,.18,0,.08);wheel(g,-.18,0,.08);g.userData.p=(k*.37)%1;g.userData.v=.011+(k%3)*.002;return g}
-function mkCar(k: any){if(S&&S.phase==='hq'&&DELIV.includes(S.sector)&&k%3===1)return mkRider(k);const T=THREE,g: any=new T.Group(),kind=k%5;
+function mkCar(k: any){
+ if(W.depotTier>=4&&k%6===4){
+  const van=new THREE.Group()
+  van.add(rbox(.84,.48,.48,0xe8edef,-.18,.37,0,.06),rbox(.36,.41,.46,0xffb34a,.42,.32,0,.05),
+   box(.32,.17,.465,0x273d5c,.435,.43,0),box(.78,.09,.49,0x386e93,-.18,.36,0))
+  for(const x of [-.4,.42])for(const z of [-.22,.22])wheel(van,x,z,.12)
+  van.userData={p:(k*.37)%1,v:.009};return van
+ }
+ if(S&&S.phase==='hq'&&DELIV.includes(S.sector)&&k%3===1)return mkRider(k);const T=THREE,g: any=new T.Group(),kind=k%5;
  if((kind===0||kind===3)&&CC()!=='in'){/* local taxi (or Lagos danfo bus) */const tc=TAXI[CC()]||TAXI.us;if(CC()==='ng'&&kind===3){g.add(rbox(1.1,.5,.48,tc[0],0,.42,0,.08));g.add(box(1.02,.16,.5,0x1b1d22,0,.52,0,false));g.add(box(1.12,.04,.5,0x1b1d22,0,.3,0,false));[-.34,.34].forEach(x=>{wheel(g,x,.2,.09);wheel(g,x,-.2,.09)})}else{g.add(rbox(.84,.3,.44,tc[0],0,.3,0,.08));g.add(rbox(.5,.24,.4,tc[1],-.04,.52,0,.06));g.add(box(.18,.07,.12,tc[2],-.04,.68,0,false));[-.27,.27].forEach(x=>{wheel(g,x,.2);wheel(g,x,-.2)})}}
  else if(kind===0||kind===3){/* auto-rickshaw */g.add(rbox(.62,.34,.4,0x1fa35c,0,.3,0,.08));g.add(rbox(.5,.3,.42,0xffd23f,-.04,.6,0,.1));g.add(box(.05,.2,.38,0x222,.25,.5,0,false));wheel(g,.24,0,.08);wheel(g,-.2,.17,.08);wheel(g,-.2,-.17,.08)}
  else if(kind===1){/* scooter */g.add(rbox(.45,.16,.14,[0xe8504a,0x4f8ff7,0xffffff][k%3],0,.24,0,.05));g.add(box(.06,.26,.06,0x333,.2,.4,0));g.add(meshAt(new T.CapsuleGeometry(.08,.14,4,8),mat(ROLECOL.eng),-.03,.5,0));g.add(meshAt(new T.SphereGeometry(.08,10,8),mat(0xe8504a),-.03,.7,0));wheel(g,.18,0,.08);wheel(g,-.18,0,.08)}
@@ -1221,7 +1284,7 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  }
  if(ph!=='hq')W.frameCity=null;
  const want=done('incorp')&&!campus&&ph!=='intro'?S.co:'';if(W.homeTxt!==want){if(W.homeSign){drop(W.home,W.homeSign);W.homeSign=null}if(want){W.homeSign=label(want,'#8a5a2b','#fff8e6',.45);W.homeSign.position.set(0,2.8,0);W.home.add(W.homeSign)}W.homeTxt=want}
- const seen: any={};(campus?S.b.filter((b: any)=>Math.floor(b.i/PLOT)===vci()):[]).forEach((b: any)=>{seen[b.i]=1;const key=b.t+'|'+b.lvl+'|'+(b.up?1:0)+'|'+goods()+'|'+(b.i>=PLOT)+(b.t==='hq'?'|'+brandKey()+'|'+Number(!!S.listed):''),cur=W.blds[b.i];
+ const seen: any={};(campus?S.b.filter((b: any)=>Math.floor(b.i/PLOT)===vci()):[]).forEach((b: any)=>{seen[b.i]=1;const key=b.t+'|'+b.lvl+'|'+(b.t==='ai'?['eng','rep','sup'].map(r=>!S.campus?.['bot'+r]?0:S.campus.off?.[r]||!st(r)?1:2).join(''):'')+'|'+(b.up?1:0)+'|'+goods()+'|'+(b.i>=PLOT)+(b.t==='hq'?'|'+brandKey()+'|'+Number(!!S.listed):''),cur=W.blds[b.i];
   if(!cur||cur.key!==key){if(cur)drop(W.sc,cur.g);const g: any=mkBld(b);if(W.synced&&!RM&&W.previousCity===vcity()){g.userData.pop=0;g.userData.startScale=cur?.g?.userData?.level > 0 ? .82 : .05;g.scale.y=g.userData.startScale;const[x,z]=tilePos(b.i);puff(x,z)}g.userData.level=b.lvl;W.sc.add(g);W.blds[b.i]={g,key}}
   const detail=W.blds[b.i].g.userData
   if(detail.progress){
@@ -1241,7 +1304,9 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
   else if(!full&&bb){drop(W.sc,bb.m);delete W.bub[b.i]}});
  Object.keys(W.blds).forEach(i=>{if(!seen[i]){drop(W.sc,W.blds[i].g);delete W.blds[i]}});
  Object.keys(W.bub).forEach(i=>{if(!seen[i]){drop(W.sc,W.bub[i].m);delete W.bub[i]}});
+ const localTier=ph==='hq'&&S.sector==='qcom'?S.b.reduce((n:number,b:any)=>b.t==='farm'&&cityOf(b.i)===vcity()?Math.max(n,b.lvl):n,0):0
  const ro=roster()
+ if(localTier)for(let i=0;i<Math.min(LOWQ?2:5,localTier);i++)ro.push('ops')
  if(ph==='hq')for(let i=0;i<(LOWQ?2:5);i++)ro.push('visitor')
  const rk=vcity()+'|'+W.walkSpan+'|'+!!W.weather+'|'+ro.join(',')
  if(rk!==W.wkey){
@@ -1269,9 +1334,10 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  W.dispatch=ph==='hq'&&DELIV.includes(S.sector)?deliveryPace(E.prodInfo().units):1
  const campaign=ph==='hq'&&S.broadcast?.city===vcity()&&S.broadcast.stage==='live'
  if(campaign && W.dispatch>0)W.dispatch*=1.25
- const fleet=ph+'|'+S.sector+'|'+vcity()+'|'+W.roadRadius
+ W.depotTier=localTier
+ const fleet=ph+'|'+localTier+'|'+S.sector+'|'+vcity()+'|'+W.roadRadius
  if(W.fleet!==fleet){while(W.cars.length)drop(W.sc,W.cars.pop());W.fleet=fleet}
- const nc=ph==='intro'?5:5+(campaign?3:0)+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8));while(W.cars.length<nc){const c=mkCar(W.cars.length);c.userData.delivery=ph==='hq'&&DELIV.includes(S.sector)&&W.cars.length%3===1;const [x,z,angle]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=angle;W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
+ const nc=ph==='intro'?5:5+(campaign?3:0)+Math.min(5,localTier)+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8));while(W.cars.length<nc){const c=mkCar(W.cars.length);c.userData.delivery=ph==='hq'&&DELIV.includes(S.sector)&&W.cars.length%3===1;const [x,z,angle]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=angle;W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
  for(const car of W.cars)if(car.userData.delivery)car.visible=W.dispatch>0
  const g: any=GOALS[S.goal];const mk: any={gov:(ph==='garage'||ph==='hq')&&dueList().length>0,vc:ph==='hq'&&!!g&&mrr()>=E.goalAt(g)&&(!g.hq||hqL()>=g.hq),rival:ph==='hq'&&S.clock>=S.cd,rail:ph==='hq'&&S.clock>=S.cd&&cityOpts().length>0};
  Object.keys(mk).forEach(k=>{const l=W.lands[k];if(l)l.userData.mark.visible=mk[k]});
@@ -1290,7 +1356,7 @@ function raidFx(ok: any,name: any){if(!W.on||RM)return;const T=THREE,g: any=new 
 /* fixed colours the frame loop blends towards: made once, not two new THREE.Color objects every frame */
 const SUNSET3=C3(0xffa65c),DUSK3=C3(0xffb27a);
 /* a building's moving parts (fans, flags, beacons, steam), found once: groups are rebuilt, never changed, when a building changes (sync3D), so the list stays right */
-const animParts=(g: any)=>{const a: any=[];g.traverse((c: any)=>{const d=c.userData;if(d.belt!=null||d.spin||d.flag||d.blink||d.steam)a.push(c)});return a};
+const animParts=(g: any)=>{const a: any=[];g.traverse((c: any)=>{const d=c.userData;if(d.robot||d.belt!=null||d.spin||d.flag||d.blink||d.steam)a.push(c)});return a};
 /* Smoothness first: the city starts sharp, and if frames take too long it steps down the sharpness (and drops the
    soft contact shadows) until it keeps up; after a long smooth stretch it steps back up, never above where it started. */
 const QSTEPS=()=>{const top=Math.min(LOWQ?1.5:2,devicePixelRatio||1);return [1,Math.min(1.25,top),Math.min(1.5,top),top].filter((v,i,a)=>a.indexOf(v)===i)};
@@ -1330,9 +1396,10 @@ function loop3D(t: any){if(!W.on)return;if(!RM&&W.surM&&W.surM.visible){W.surM.p
  Object.values(W.bub).forEach(({m}: any)=>{m.position.y=m.userData.y+(RM?0:Math.sin(t/330+m.userData.collect)*.18);if(m.userData.coin)m.rotation.set(Math.PI/2,0,RM?0:t/300)});
  Object.values(W.blds).forEach(({g}: any)=>{const u2=g.userData;if(u2.progress)u2.progress.group.quaternion.copy(W.cam.quaternion);if(u2.pop!==undefined&&u2.pop<1){u2.pop=Math.min(1,u2.pop+dt*1.6);const p=u2.pop,start=u2.startScale||.05;g.scale.y=start+(1-start)*p*p*(3-2*p)}
   if(!RM)for(const c of u2.anim||(u2.anim=animParts(g))){if(c.userData.belt!=null){
-   const u=(t/3800+c.userData.belt)%1;
+   const u=(t/(c.userData.period||3800)+c.userData.belt)%1;
    c.position.x=1.52*(u-.5);c.position.z=.84-.45*Math.pow(2*u-1,8)
   }
+  if(c.userData.robot)c.rotation.y=.75*Math.sin(t/520);
   if(c.userData.spin)c.rotation.y=t/1250;if(c.userData.flag)c.rotation.y=Math.sin(t/450)*.25;if(c.userData.blink)c.visible=(t/600|0)%2===0;if(c.userData.steam){const q=(t/900+c.position.x*3)%1;c.scale.setScalar(.6+q);c.material.opacity=.4*(1-q)}}});
  Object.values(W.lands).forEach((g: any)=>{const mk=g.userData.mark;if(mk.visible)mk.position.y=mk.userData.by+(RM?0:Math.sin(t/250)*.25);if(g.userData.train&&!RM){const tr=g.userData.train;tr.position.x+=dt*4;if(tr.position.x>30)tr.position.x=-38}});
  if(!RM){W.walkers.forEach((w: any)=>stepWalker(w,dt*(W.weather?1.19:1)));W.cars.forEach((c: any)=>{c.userData.p+=c.userData.v*dt*(W.weather?.78:1)*(c.userData.delivery?W.dispatch:1);const[x,z,an]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=an});W.clouds.forEach((c: any)=>{c.position.x+=dt*.8;if(c.position.x>110)c.position.x=-110});W.geoW.forEach((m: any)=>{m.map.offset.x+=dt*.012;m.map.offset.y+=dt*.005});W.geoFx.forEach((f: any)=>{if(f.k==='b'){const o=f.o;o.position.y=.05+Math.sin(t/800+f.ph)*.035;o.rotation.z=Math.sin(t/900+f.ph)*.05;if(f.v){o.position[f.ax]+=dt*f.v;if(o.position[f.ax]>f.hi)o.position[f.ax]=f.lo;if(o.position[f.ax]<f.lo)o.position[f.ax]=f.hi}}else if(f.k==='vane')f.o.rotation.y=Math.sin(t/1800)*.55;else if(f.k==='wheel')f.o.rotation.z=t/9000})}
@@ -3099,6 +3166,47 @@ function campaignButton(action:'expand'|'attack',i:number,cost:number){
  const left=E.campaignCash(S)-cost
  return `<div class="rw-spend"><button class="btn" data-act="${action}" data-v="${i}" ${left<0?'disabled':''}>${money(cost)}</button><small>${left<0?money(-left)+' short':money(left)+' left'}</small></div>`
 }
+const queueFull=()=>busy()>=S.builders&&Campus.queue(S).length>=Campus.queueLimit
+function queuePanel(){
+ const orders=Campus.queue(S)
+ if(!orders.length)return ''
+ return `<div class="hire-tip"><b>Construction queue · ${orders.length}/${Campus.queueLimit}</b>
+ ${orders.map((b:any,i:number)=>`<div style="margin-top:6px">${i+1}. ${esc(bname(b.t))} · L${b.lvl+1} · ${esc(cityOf(b.i))} · ${b.duration}s</div>`).join('')}
+ <small>Already paid. The next free crew starts automatically.</small></div>`
+}
+function campusLink(t?:string){
+ if(!S.clim)return ''
+ const jobs=S.campus?.jobs||[]
+ return `<button class="btn alt sm" style="min-height:44px;margin:6px 0" data-act="campusOpen" data-v="${t||''}">Campus projects${jobs.length?' · '+jobs.length+' running':''}</button>`
+}
+function campusPage(t?:string){
+ const all=E.campusOptions()
+ const items=all.filter(p=>!t||p.site.includes(t)).sort((a,b)=>Number(!!b.active)-Number(!!a.active)||Number(!!a.lock)-Number(!!b.lock))
+ const plan=airReadiness(S,cap())
+ const cards=items.map(p=>{
+  const done=p.role&&p.rank
+  const label=done?(p.enabled?'Pause':'Deploy'):(p.lock||'Start · '+money(p.price))
+  const missing=done&&!p.enabled&&!st(p.role)
+  const disabled=done?!p.enabled&&(missing||S.cash<p.fee):!!p.lock||S.cash<p.price
+  const remaining=p.active?Math.max(0,Math.ceil(p.active.at-S.clock)):0
+  const sites=p.site.filter(E.bOK).map(bname).join(' / ')
+  return `<section style="margin:10px 0;padding:14px;border:1px solid #839dc344;border-radius:14px;background:#829ac10b">
+    <small style="color:#ffc466">${esc(p.name)} · ${esc(sites)}${p.level?' L'+p.level:''}</small>
+    <div style="font-size:18px;font-weight:700;margin:6px 0">${esc(p.title)}${p.rank&&!p.role?' · Tier '+p.rank:''}</div>
+    <div class="muted">${esc(p.detail)}${p.role?' Needs a '+esc(rn(p.role))+'. '+money(p.fee)+'/month while active.':''}${p.target?' Next up · '+esc(p.target.n):''}</div>
+    ${p.active?`<progress style="width:100%;accent-color:#ffbc4f" value="${Math.max(0,p.active.seconds-remaining)}" max="${p.active.seconds}"></progress><small>${esc(clkLeft(remaining))} remaining</small>`:
+      `<div class="row" style="margin-top:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn ${disabled||p.enabled?'alt':''}" style="min-height:44px" data-act="campusStart" data-v="${p.id}" ${disabled?'disabled':''}>${esc(missing?'Hire a supervisor':label)}</button>
+      <small>${done?(p.enabled?(st(p.role)?'Active':'Waiting for supervisor'):'Trained'):p.lock?'':p.seconds+'s'}</small></div>`}
+   </section>`
+ }).join('')
+ return `<h2>Campus projects</h2><p class="muted">Teams work in parallel across your cities. Each facility type runs one project at a time.</p>
+ ${plan?`<div class="hire-tip">Podcast bookings · ${plan.served}/${plan.target} ready<br>Free capacity ${fmt(plan.free)} · Team limit ${fmt(plan.team)}<br>${esc(bname(S.broadcast.facility))} and ${esc(rn(S.broadcast.role))} hires improve coverage.</div>`:''}
+ ${S.campus?.last?`<p>${esc(S.campus.last)}</p>`:''}
+ <div class="row" style="flex-wrap:wrap">${t?campusLink():''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="campusRoad">Product roadmap</button>${E.chainInfo(S)?'<button class="btn alt sm" data-act="chain">Suppliers</button>':''}<button class="btn alt sm" data-act="cityMenu">New city</button></div>
+ ${cards}<button class="btn alt" data-act="close">Close</button>`
+}
+
 function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTimeout(()=>{try{const op=!!$('#modal.on');document.body.classList.toggle('sheet-open',op);if(op)pauseMilestone();else if(CELQ.length)setTimeout(showMilestone,400)}catch(e){}},0);{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){/* show each result once, even if a later server answer still carries it */const key='evout:'+(P.id?(S.co||'')+'#'+P.id:String(P.r.luck||'')+String(P.r.t||''));const again=NOTEDK===key||NOTESEEN.has(key);NOTED=P;NOTEDK=key;NOTESEEN.add(key);if(!again)noteShow(P);send({type:'dismiss'});return}
  /* the daily stand-up is good news, not a decision: a notice, not a popup */if(!LM&&P&&P.k==='daily'&&NOTED!==P){NOTED=P;const dk='daily:'+P.n;if(!NOTESEEN.has(dk)){NOTESEEN.add(dk);noteShow({r:{luck:'Daily stand-up.',t:`Day ${P.n} streak: morale +${P.mo||5}, hype +${P.hy||5}. Come back tomorrow to keep it going.`}})}send({type:'dismiss'});return}}const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!md||!sh||!MOUNTED)return;const wasOpen=md.classList.contains('on')
  if(!M){
@@ -3148,23 +3256,27 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='need')h=`<h2>${esc(M.t)}</h2><p style="font-size:17px">${esc(M.d)}</p><div class="choices">${(M.acts||[]).map((a: any,i: any)=>`<button class="btn alt" data-act="needGo" data-v="${i}">${esc(a.l)}</button>`).join('')}<button class="btn alt" data-act="close">Not now</button></div>`;
  else if(M.k==='note'){const R=NOTE||{r:{t:''}};h=`<p style="font-size:17px">${esc(R.r.luck?R.r.luck+' ':'')}${esc(R.r.t)}</p>${fxChips(R.r.fx||{},R.r.side)}${R.learn?`<div class="learn"><b>💡 In real life</b><p>${esc(R.learn)}</p></div>`:''}<div class="row"><button class="btn" data-act="close">OK</button></div>`}
  else if(M.k==='evout')h=`<p style="font-size:17px">${esc(M.r.luck?M.r.luck+' ':'')}${esc(M.r.t)}</p>${fxChips(M.r.fx||{},M.r.side)}${M.learn?`<div class="learn"><b>💡 In real life</b><p>${esc(M.learn)}</p></div>`:''}${othersHTML()}<div class="row">${M.r.raise?`<button class="btn" data-act="openRaise">Review the term sheet</button>`:''}${M.r.city?`<button class="btn" data-act="goCity" data-v="${esc(M.r.city)}">Travel to ${esc(M.r.city)}</button>`:''}<button class="btn ${M.r.city?'alt':''}" data-act="close">OK</button></div>`;
- else if(M.k==='build'){const bc=cityOf(M.i);h=`<h2>Build on this plot</h2><p class="muted">${esc(bc)} · builders free: ${S.builders-busy()} of ${S.builders}</p>${busy()>=S.builders?`<p class="hire-tip"><b>All builders are busy.</b> ${S.builders<3?`Wait for the current job, or hire another builder to build two things at once.</p><button class="btn" data-act="builder">Hire a builder · ${money(E.builderCost())}</button>`:'Wait for the current job to finish.</p>'}`:''}<p class="hire-tip"><b>${esc(bizInfo().label)}:</b> buildings marked Key do more for this kind of business.${(()=>{const k=E.kitInfo();const g=k&&k.gaps.filter(x=>!x.city||x.city===bc);return g&&g.length?` Still missing: ${g.map(x=>`<b>${esc(x.n)}</b>`).join(', ')}. ${esc(g[0].why)}`:''})()}</p><div class="blist">${(()=>{const K=E.keyFor().b,N=E.needs().filter(x=>x.k==='b').map(x=>x.t);return Object.keys(B).filter(t=>t!=='hq'&&E.bOK(t)).sort((a,b)=>((N.includes(b)?2:0)+(K.includes(b)?1:0))-((N.includes(a)?2:0)+(K.includes(a)?1:0)))})().map(t=>{const c=cost(t,1),need=B[t].need||0,lock=hqL()<need,ok=count(t,bc)<maxN(t,bc)&&!lock,isKey=E.keyFor().b.includes(t),nd=E.needs().find(x=>x.k==='b'&&x.t===t);
-  return `<div class="bitem">${sprite(t,1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd?' <span class="tag need">Needed now</span>':''}${isKey?' <span class="tag key">Key</span>':''}${nd?`<div class="need-why">${esc(nd.why)}</div>`:''} <span class="muted">${count(t,bc)}/${maxN(t,bc)}</span><div class="muted">${bdesc(t)}</div></div><button class="btn" data-act="build" data-v="${t}" ${!ok||S.cash<c?'disabled':''}>${lock?'HQ '+need:ok?money(c):'Max'}</button></div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Cancel</button>`}
+ else if(M.k==='build'){const bc=cityOf(M.i);h=`<h2>Build on this plot</h2>${queuePanel()}<p class="muted">${esc(bc)} · builders free: ${S.builders-busy()} of ${S.builders}</p>${busy()>=S.builders?`<p class="hire-tip"><b>All builders are busy.</b> ${S.builders<3?`Queue up to three jobs across your cities. Pay now to reserve a plot, or hire another crew.</p><button class="btn" data-act="builder">Hire a builder · ${money(E.builderCost())}</button>`:'Queue up to three paid jobs. They start in order.</p>'}`:''}<p class="hire-tip"><b>${esc(bizInfo().label)}:</b> buildings marked Key do more for this kind of business.${(()=>{const k=E.kitInfo();const g=k&&k.gaps.filter(x=>!x.city||x.city===bc);return g&&g.length?` Still missing: ${g.map(x=>`<b>${esc(x.n)}</b>`).join(', ')}. ${esc(g[0].why)}`:''})()}</p><div class="blist">${(()=>{const K=E.keyFor().b,N=E.needs().filter(x=>x.k==='b').map(x=>x.t);return Object.keys(B).filter(t=>t!=='hq'&&E.bOK(t)).sort((a,b)=>((N.includes(b)?2:0)+(K.includes(b)?1:0))-((N.includes(a)?2:0)+(K.includes(a)?1:0)))})().map(t=>{const c=cost(t,1),need=B[t].need||0,lock=hqL()<need,ok=count(t,bc)<maxN(t,bc)&&!lock,isKey=E.keyFor().b.includes(t),nd=E.needs().find(x=>x.k==='b'&&x.t===t);
+  return `<div class="bitem">${sprite(t,1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd?' <span class="tag need">Needed now</span>':''}${isKey?' <span class="tag key">Key</span>':''}${nd?`<div class="need-why">${esc(nd.why)}</div>`:''} <span class="muted">${count(t,bc)}/${maxN(t,bc)}</span><div class="muted">${bdesc(t)}</div></div><button class="btn" data-act="build" data-v="${t}" ${!ok||S.cash<c||queueFull()?'disabled':''}>${lock?'HQ '+need:ok?queueFull()?'Queue full':(busy()>=S.builders?'Queue · ':'')+money(c):'Max'}</button></div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Cancel</button>`}
  else if(M.k==='bld'){const b: any=S.b.find((x: any)=>x.i===M.i);if(!b){LM=null;return renderModal()}const bc=cityOf(b.i),br=b.t==='hq'&&bc!==S.city,n=b.lvl+1,c=cost(b.t,n),p=b.lvl&&!b.up?prod(b):null,mx=n>maxL(b.t,bc);
-  h=`<div class="bitem" style="border:0;padding:0">${sprite(b.t,b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t,bc)}</span></div><span></span></div><p>${br?'Your office in '+esc(bc)+'. Upgrade it to build more here. It can never be bigger than your main HQ.':B[b.t].d}</p>
+  h=`<div class="bitem" style="border:0;padding:0">${sprite(b.t,b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t,bc)}</span></div><span></span></div><p>${br?'Your office in '+esc(bc)+'. Upgrade it to build more here. It can never be bigger than your main HQ.':bdesc(b.t)}</p>
+  ${b.lvl?campusLink(Campus.projects.some(p=>p.site.includes(b.t))?b.t:''):''}
+  ${b.queued?queuePanel():!b.up&&!mx&&busy()>=S.builders?'<p class="muted">Pay now to queue. Work starts with the next free crew.</p>':''}
+  ${S.sector==='qcom'&&b.t==='farm'&&!mx?'<p>Next · '+Campus.stages[n-1]+'</p>':''}
   ${p?`<p class="muted">Holding ${p.u==='₹'?money(b.s):fmt(b.s)+' leads'} of ${p.u==='₹'?money(p.c):fmt(p.c)} · ${p.u==='₹'?money(p.r*60)+'/min':fmt(p.r*60)+' leads/min'}</p>`:''}
   ${b.up?`<p><b>${b.lvl?'Upgrading':'Building'}…</b> ready ${esc(clkLeft(b.up-S.clock))}</p>`:''}
   <div class="row">${p?`<button class="btn" data-act="collect" data-v="${b.i}" ${b.s<1?'disabled':''}>Collect</button>`:''}
-  ${b.up?'':`<button class="btn ${p?'alt':''}" data-act="upgrade" data-v="${b.i}" ${mx||S.cash<c?'disabled':''}>${mx?(br?'Upgrade main HQ first':b.t==='hq'?'Max level':bc!==S.city?'Upgrade the office first':'Upgrade HQ first'):`Upgrade · ${money(c)} · ${upTime(n)}s`}</button>`}
+  ${b.up||b.queued?'':`<button class="btn ${p?'alt':''}" data-act="upgrade" data-v="${b.i}" ${queueFull()||mx||S.cash<c?'disabled':''}>${queueFull()?'Queue full':mx?(br?'Upgrade main HQ first':b.t==='hq'?'Max level':bc!==S.city?'Upgrade the office first':'Upgrade HQ first'):`${busy()>=S.builders?'Queue upgrade':'Upgrade'} · ${money(c)} · ${upTime(n)}s`}</button>`}
   <button class="btn alt" data-act="close">Close</button></div>`}
  else if(M.k==='attack')h=`<h2>Take on a rival brand</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p>${campaignSummary()}<div class="blist">${M.rv.map((r: any,i: any)=>{const pc=Math.round(attackP()/(attackP()+r.p)*100);
   return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">Power ${r.p} · about ${pc}% to win</div></div>${campaignButton('attack',i,r.cost)}</div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
  else if(M.k==='city')h=`<h2>Launch in a new city</h2><p class="muted">You pay even if the launch fails. A win opens a branch and boosts growth across cities.</p>${campaignSummary()}<div class="blist">${M.rv.length?M.rv.map((r: any,i: any)=>{const a=attackP(),pc=Math.round(Math.min(.9,Math.max(.3,a/(a+r.diff)))*100);
   return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st||'')} · Tier ${r.tier||2} · ${esc(r.lang||'')}</div><div class="muted">About +${fmt(r.gain)} ${U()}${r.vern?' (your local-language support helps)':''} · ${E.oddsWord(pc)}</div></div>${campaignButton('expand',i,r.cost)}</div>`}).join(''):'<p>You are live everywhere on the map.</p>'}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
+ else if(M.k==='campus')h=campusPage(M.filter)
  else if(M.k==='blist'){const ci=vci(),mine=S.b.filter((b: any)=>Math.floor(b.i/PLOT)===ci),free=Array.from({length:PLOT},(_,k)=>ci*PLOT+k).filter(i=>plotOpen(i)&&!S.b.some((b: any)=>b.i===i));
   const grp: any=[];mine.forEach((b: any)=>{const g=grp.find((x: any)=>x.t===b.t);if(g)g.l.push(b);else grp.push({t:b.t,l:[b]})});
    if(M.capacity){const rank=(g:any)=>['farm','wh'].includes(g.t)?0:1;grp.sort((a:any,b:any)=>rank(a)-rank(b))}
-   h=`<h2>Your buildings in ${esc(vcity())}</h2><div class="blist">${grp.map((g: any)=>{const top=g.l.reduce((a: any,b: any)=>b.lvl>a.lvl?b:a,g.l[0]),n=g.l.length,st2=(b: any)=>b.lvl?'Level '+b.lvl:'Being built';return `<div class="bitem">${sprite(g.t,top.lvl)}<div><b class="lil" style="font-size:17px">${bn(top)}${n>1?` <span class="muted">×${n}</span>`:''}</b><div class="muted">${n>1?g.l.map(st2).join(', '):st2(top)}${g.l.some((b: any)=>b.up)?' · working…':''}</div></div>${n>1?`<div class="bcopies">${g.l.map((b: any,k: any)=>`<button class="btn alt sm" data-act="tile" data-v="${b.i}" title="${esc(bn(b))} ${k+1}: ${st2(b)}">#${k+1}</button>`).join('')}</div>`:`<button class="btn alt" data-act="tile" data-v="${top.i}">Open</button>`}</div>`}).join('')}</div>
+   h=`<h2>Your buildings in ${esc(vcity())}</h2>${campusLink()}${queuePanel()}<div class="blist">${grp.map((g: any)=>{const top=g.l.reduce((a: any,b: any)=>b.lvl>a.lvl?b:a,g.l[0]),n=g.l.length,st2=(b: any)=>b.queued?'Queued · L'+(b.lvl+1):b.lvl?'Level '+b.lvl:'Being built';return `<div class="bitem">${sprite(g.t,top.lvl)}<div><b class="lil" style="font-size:17px">${bn(top)}${n>1?` <span class="muted">×${n}</span>`:''}</b><div class="muted">${n>1?g.l.map(st2).join(', '):st2(top)}${g.l.some((b: any)=>b.up)?' · working…':''}</div></div>${n>1?`<div class="bcopies">${g.l.map((b: any,k: any)=>`<button class="btn alt sm" data-act="tile" data-v="${b.i}" title="${esc(bn(b))} ${k+1}: ${st2(b)}">#${k+1}</button>`).join('')}</div>`:`<button class="btn alt" data-act="tile" data-v="${top.i}">Open</button>`}</div>`}).join('')}</div>
   <p class="muted">Free plots here: ${free.length}. Buy land to get more.</p>${free.length?`<button class="btn" data-act="tile" data-v="${free[0]}">Build on a free plot</button>`:''} <button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='playbook'){const groups=[...new Set(REGS.map(r=>r.stage))];
   h=`<h2>The Founder's Playbook</h2><p>How to set up a ${esc(/^[A-Z]{2,}/.test(sec().name)?sec().name:sec().name.toLowerCase())} business in India, in the order most founders do it. Tap any step to see the portal, the documents and the cost.</p>
@@ -3465,7 +3577,7 @@ const A: any={
  },
  choose:(v: any)=>{draftDeal=null;try{const cd=cardById(S.card),ch=cd&&cd.c&&cd.c[+v];if(ch)addProp(ch.l)}catch(e){}return send({type:'choose',i:+v})},next:(v:any)=>{months++;if(months%4===0)interstitial('next-month');send({type:'next',pilot:v==='pilot'})},
  tile:(v: any)=>{const i=+v,b=S.b.find((x: any)=>x.i===i);LM=b?{k:'bld',i}:{k:'build',i};renderModal()},
- build:(v: any)=>{const i=LM&&LM.i;LM=null;send({type:'build',t:v,i})},upgrade:(v: any)=>send({type:'upgrade',i:+v}),collect:(v: any)=>{snd('coin');send({type:'collect',i:+v})},
+ build:(v: any)=>{const i=LM&&LM.i;LM=null;send({type:'build',t:v,i,on:busy()>=S.builders})},upgrade:(v: any)=>send({type:'upgrade',i:+v,on:busy()>=S.builders}),collect:(v: any)=>{snd('coin');send({type:'collect',i:+v})},
  collectAll:()=>{snd('coin');send({type:'collectAll'})},
  gloss:(v: any)=>{LM={k:'gloss',t:v||''};renderModal()},
  close:()=>{const P=S&&S.pending;if(P&&P.k==='exit'){send({type:'exitClose'});return}if(P&&((P.k==='succ'&&!P.forced)||(SERVER_INFO.includes(P.k)&&!(P.k==='scene'&&P.choices))))send({type:'dismiss'});else{LM=null;renderModal()}},
@@ -3484,6 +3596,9 @@ const A: any={
   const sheet=$('#sheet');if(sheet){sheet.scrollTop=0;sheet.querySelector('.fn-tab.on')?.focus({preventScroll:true})}
  },ledF:(v: any)=>{LEDF=v;LEDN=LEDP();renderModal()},ledMore:()=>{LEDN+=PHONE()?30:100;renderModal()},pa:(v: any)=>send({type:'pa',i:+v}),term:(v: any)=>send({type:'term',p:+v}),walk:()=>send({type:'walk'}),
  team:()=>{LM={k:'team'};renderModal()},hire1:(v: any)=>send({type:'hire',r:v}),hireC:(v: any)=>{const [r,i]=String(v).split('|');send({type:'hire',r,i:+i})},cityLead:(v: any)=>{const [i,id]=String(v).split('|');send(id?{type:'cityLead',i:+i,id}:{type:'cityLead',i:+i})},fire:(v: any)=>send({type:'fire',r:v}),builder:()=>send({type:'builder'}),
+ campusOpen:(v:any)=>{LM={k:'campus',filter:v||''};renderModal()},
+ campusRoad:()=>{LM={k:'roadmap'};renderModal()},
+ campusStart:(id:string)=>{const p=E.campusOptions().find(x=>x.id===id);if(p)send({type:'campus',id,...(p.role&&p.rank?{on:!p.enabled}:{})})},
  bldList:()=>{LM={k:'blist'};renderModal()},
  rot:(v: any)=>{if(W.on)W.turn=(W.turn??W.yaw)+(+v)*Math.PI/4},zoom:(v: any)=>{if(W.on)W.goalDist=Math.min(160,Math.max(12,W.goalDist+(+v)*5))},view:()=>{if(W.on){const home=S.phase==='garage';W.spotlight=0;W.turn=home?.43:.56;W.goal={x:home?1:0,z:0};W.goalDist=viewD();W.goalPitch=home?.57:VIEWP}},
  ask:()=>{LM={k:'ask'};renderModal();loadMe().then(()=>{if(LM&&LM.k==='ask')renderModal()})},askWho:(v: any)=>{ASK.who=v;renderModal()},askGo:()=>askGo(),askSug:(v: any)=>askGo(v),watchAdAsk:()=>watchAd('ask').then(()=>renderModal()),

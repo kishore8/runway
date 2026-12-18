@@ -9,12 +9,29 @@ const shows = {
 
 const slots=(s:any,capacity:number)=>Math.max(0,Math.floor(capacity-s.users))
 const facilities:Record<string,string>={qcom:'farm',food:'wh',upi:'shield',saas:'lab',edtech:'hub'}
+export function canBook(s:any){
+  return (s.country||'in')==='in' && Object.prototype.hasOwnProperty.call(shows,s.sector) && !s.listed && s.users>=100 &&
+    s.mi>=4 && s.morale>=35 && (!s.broadcast || ['passed','reviewed'].includes(s.broadcast.stage) ||
+      s.broadcast.stage==='closed'&&s.broadcast.served===s.broadcast.target) &&
+    (!s.broadcast || s.mi>=(s.broadcast.closed??s.broadcast.at??0)+6)
+}
+
 export function onAir(s:any, capacity:number, name=(t:string)=>t):any {
   const show=shows[s.sector as keyof typeof shows]
   if(!show || (s.country||'in')!=='in' || !s.clim || s.phase!=='hq' || s.listed) return
   const [host,pitch,role,team,unit]=show
   const p=s.broadcast, mi=s.mi||0
   const rival=s.rival?.n||'A competitor'
+  if(p?.stage==='closed'&&p.served<p.target&&mi>=p.closed+3){
+    const lost=p.target-p.served
+    const cover=airReadiness({...s,broadcast:{...p,stage:'live',target:lost}},capacity)!.served
+    const rider=s.sector==='qcom'||s.sector==='food'
+    const speaker=s.cap?.some((x:any)=>x.kind==='inv')?'Your investor':'Your team lead'
+    return {title:speaker+' kept the recording',fix:true,
+      text:`${rider?'Riders reported missed deliveries. ':''}“I’m still hearing about ${p.city}. You promised ${p.target} and covered ${p.served}. ${rival} wants those customers. What’s changed?” You can serve ${cover} of the missing ${lost} today.`,
+      c:[{l:'Reopen bookings for one month',x:'air:retry',target:lost,fx:{morale:-2},t:'One month to win them back. Expand capacity, add staff or deploy a supervised agent.'},
+        {l:'Withdraw the promise publicly',x:'air:withdraw',fx:{hype:-3,morale:4,boardConf:1},t:'The team takes down the offer. You trade reach for a more credible plan.'}]}
+  }
   if(!p){
     if(mi<4 || s.users<100 || s.morale<35) return
     const pilot=Math.ceil(s.users*.04)
@@ -47,7 +64,12 @@ export function challenge(s:any,target:number,capacity:number){
 
 export function recordAir(s:any,c:any,capacity:number){
   const mi=s.mi||0
-  if(c.x==='air:pass'){s.broadcast={stage:'passed'};return}
+  if(c.x==='air:pass'){s.broadcast={stage:'passed',at:mi};return}
+  if(c.x==='air:withdraw'){Object.assign(s.broadcast,{stage:'reviewed',resolution:'withdraw',closed:mi});return}
+  if(c.x==='air:retry'){
+    const p=s.broadcast
+    Object.assign(p,{originalTarget:p.target,originalServed:p.served,retry:true})
+  }
   if(!s.broadcast){
     const role=shows[s.sector as keyof typeof shows][2]
     const lead=s.ppl?.find((v:any)=>v.role===role)||s.ppl?.[0]
@@ -63,7 +85,9 @@ export function airReadiness(s:any,capacity:number){
   if(!p || !['live','booked'].includes(p.stage))return
   const lead=s.ppl?.find((v:any)=>v.id===p.pid)
   const staff=s.staff?.[p.role]||0
-  const ai=staff>0 && (s.aiTools?.[p.role]||s.agents?.[p.role]>0)
+  const agent=p.role==='ops'?'eng':p.role
+  const factory=s.campus?.['bot'+agent]&&!s.campus.off?.[agent]&&s.staff?.[agent]>0
+  const ai=factory || staff>0 && (s.aiTools?.[p.role]||s.agents?.[p.role]>0)
   const levels=(s.b||[]).reduce((n:number,b:any)=>n+(b.t===p.facility?b.lvl||0:0),0)
   // A larger promise needs more infrastructure. Keep the original pilot as the unit
   // so committing to triple volume never creates free capacity.
@@ -84,7 +108,8 @@ export function settleAir(s:any,capacity:number){
   if(lead)lead.trust=Math.max(0,Math.min(100,(lead.trust??50)+trust))
   if(missed && s.rival && s.rival.str<.9) s.rival.str=Math.min(.9,(s.rival.str||0)+.02*missed/p.target)
   const reason=missed?(free< p.target?'Capacity ran out.':'The team could not cover the workload.'):'Every booking was covered.'
-  const text=`${p.city} • ${served} of ${p.target} fulfilled. ${reason} ${missed&&s.rival?s.rival.n+' picked up the overflow. ':''}${lead?lead.n+'’s trust '+(trust>0?'+':'')+trust+'. ':''}${dodge?'Listeners shared the two conflicting clips.':''}`.trim()
-  Object.assign(p,{stage:'closed',served,closed:s.mi})
+  const text=`${p.retry?'Recovery · ':''}${p.city} • ${served} of ${p.target} fulfilled. ${reason} ${missed&&s.rival?s.rival.n+' picked up the overflow. ':''}${lead?lead.n+'’s trust '+(trust>0?'+':'')+trust+'. ':''}${dodge?'Listeners shared the two conflicting clips.':''}`.trim()
+  Object.assign(p,{stage:p.retry?'reviewed':'closed',served,closed:s.mi})
+  if(p.retry&& !missed && s.rival)s.rival.str=Math.max(.1,s.rival.str-.01)
   return {text,served,fx:{hype:(missed?-4:5)-(dodge?6:0),morale:missed?-2:2,boardConf:missed?-2:1}}
 }
