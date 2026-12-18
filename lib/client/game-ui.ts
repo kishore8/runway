@@ -1619,7 +1619,8 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
   G.today+=M1b('missions','🎯','Missions',cl)}
  const M1=(act: any,ic: any,label: any,attrs='')=>`<button role="menuitem" data-act="${act}" ${attrs}>${svgI(ic)}<span>${label}</span></button>`;
  /* the More menu in five labelled groups, so 15 links read as a map instead of a pile */
- if(ph==='garage'||ph==='hq'){G.today=M1('caseOpen','🧠',"Today's founder case")+G.today+M1('compete','🏆','Compete with friends');
+ if(ph==='garage'||ph==='hq'){const work=djInfo()
+  G.today=(work?M1b('dayOpen','💼','Founder work',work.jobs.filter((j:any)=>!j.done).length):'')+M1('caseOpen','🧠',"Today's founder case")+G.today+M1('compete','🏆','Compete with friends');
   
   G.help+=M1('tourGo','🧭','How to play')+M1('gloss','📖','Glossary of terms');
   G.prog+=M1('badges','🏅',`Badges · ${(S.ach||[]).length}/${ACH.length}`)}
@@ -1848,15 +1849,28 @@ function playHTML(v: any){/* Runway Daily is its own puzzle and needs none of th
   ${x.visits.length?`<div class="neg-log">${x.visits.map((vv: any)=>{const pl: any=x.places.find(q=>q.id===vv.id);return `<p>${pl.icon} <b>${esc(pl.n)}</b>: ${esc(vv.t)}</p>`}).join('')}</div>`:''}
   ${x.left?`<div class="explore">${x.places.filter(pl=>!x.visits.some((vv: any)=>vv.id===pl.id)).map(pl=>`<button class="btn alt ex-p" data-act="exGo" data-v="${x.places.indexOf(pl)}"><span>${pl.icon}</span><b>${esc(pl.n)}</b></button>`).join('')}</div>`:'<p>That is enough walking for now. New places in a few hours.</p>'}${back}`}
  return back}
-function dayHTML(){if(!DJ||(!DJ.v&&DJ.i==null))DJ={v:'rdaily',sel:[],p:50};const d=djInfo();if(!d&&!(DJ&&DJ.v==='rdaily'))return '<h2>While you wait</h2><p class="muted">Available once your company is running.</p><div class="row"><button class="btn alt" data-act="close">Close</button></div>';
- if(DJ&&DJ.i!=null){const j=d.jobs[DJ.i];if(!j)return '';
+function dayHTML(){
+ if(DJ?.v && DJ.v!=='rdaily')return playHTML(DJ.v)
+ const d=djInfo()
+ const close='<div class="row"><button class="btn alt" data-act="close">Close</button></div>'
+ if(!d)return '<h2>Founder work</h2><p>Founder work is unavailable for this company.</p>'+close
+ const j=DJ?.i!=null?d.jobs[DJ.i]:null
+ if(!j||DJ.w!==d.w||DJ.id!==j.id){
+  const left=d.jobs.filter((job:any)=>!job.done).length
+  const mins=Math.max(1,Math.ceil((d.ends-now())/60000))
+  const changed=DJ?.i!=null
+  return `<h2>Founder work</h2>
+   ${changed?'<p>The jobs changed. Choose a current job to start again.</p>':''}
+   <p class="muted">${left?left+' remaining · Two decisions per job':'All done · Review your decisions below'} · New jobs in ${mins} min</p>
+   <div class="choices">${d.jobs.map((job:any)=>`<button class="btn alt" data-act="dayGo" data-v="${job.i}"><span>${job.icon} ${esc(job.n)} · ${job.done?'Review':'Start'}<br>${esc(job.title)}</span></button>`).join('')}</div>${close}`
+ }
+ {
   if(j.done){const pts=j.qs.map((q: any)=>q.mine===q.b?'✅':q.mine===q.ok?'🟨':'❌');return `<h2>${j.icon} ${esc(j.title)}</h2><p class="muted">${esc(j.n)} · ${esc(j.who)}</p><p class="case-story"><b>${esc(j.res||'')}</b></p>
    ${j.qs.map((q: any,i: any)=>`<div class="case-q"><p><b>${pts[i]} ${esc(q.q)}</b></p><p>${q.mine===q.b?'':`You said: ${esc(q.a[q.mine])}<br>`}Best answer: <b>${esc(q.a[q.b])}</b></p><p class="muted">${esc(q.why)}</p></div>`).join('')}
    <div class="row"><button class="btn" data-act="dayOpen">Back to founder work</button><button class="btn alt" data-act="close">Close</button></div>`}
   const k=DJ.ans.length;if(k>=j.qs.length)return `<h2>${j.icon} ${esc(j.title)}</h2><p>…</p>`;const q=j.qs[k];
   return `<h2>${j.icon} ${esc(j.title)}</h2><p class="muted">${esc(j.n)} · ${esc(j.who)} · step ${k+1} of ${j.qs.length}</p><p class="case-story">${esc(j.setup)}</p><p><b>${esc(q.q)}</b></p><div class="choices">${q.a.map((t: any,i: any)=>`<button class="btn alt" data-act="dayAns" data-v="${i}">${esc(t)}</button>`).join('')}</div>`}
- if(DJ&&DJ.v)return playHTML(DJ.v);
- DJ={v:'rdaily',sel:[],p:50};return playHTML('rdaily')}
+}
 const cap1=(t: any)=>String(t||'').charAt(0).toUpperCase()+String(t||'').slice(1);
 
 function wwInfo(): any{return null}/* the waiting screen is gone with the daily month limit */
@@ -1934,7 +1948,7 @@ function tapsHTML(){const t=S&&S.tapsV===2&&S.taps;if(!t)return '';const n=t.red
  return `<div class="taps"><b>Where your attention goes</b><p class="muted small">From your last ${fmt(n)} taps. What you never look at, the game notices too.</p>${rows.map((x: any)=>`<div class="tap-r"><span>${esc(x.n)}</span><span class="tap-b"><i style="width:${x.p}%"></i></span><span>${x.p}%</span></div>`).join('')}</div>`}
 function waitHTML(m: any){const c=caseOn()?E.caseInfo(S,now()):null;
  return `<h2>Next month at ${esc(backAt(m))}</h2>${S.hook&&S.hook.t?`<p class="case-story">${esc(S.hook.t)}</p>`:''}<p>Your company waits for you: one new month arrives every ${m.everyH||3} hours, and up to ${m.max} save up. Meanwhile:</p>
- <div class="cmp-list">${(S.inbox||[]).filter((x: any)=>x.rt&&x.c&&!x.res).map((x: any)=>x.ans!=null?`<div class="cmp-row live-row"><div><b>📨 ${esc(x.title)}</b><br><span class="muted">You answered: ${esc(x.c[x.ans].l)}. Their reply comes by ${esc(backAt({inMs:Math.max(0,(x.wait||0)-now())}))}.</span></div></div>`:`<div class="cmp-row live-row"><div><b>⏰ ${esc(x.title)}</b><br><span class="muted">Decide by ${esc(backAt({inMs:Math.max(0,x.rt-now())}))}. If you don't answer: ${esc(x.c[x.def!=null?x.def:x.c.length-1].l)}.</span></div><button class="btn sm" data-act="inbox">Decide</button></div>`).join('')}${(()=>{const d=djInfo();return d&&d.left?`<div class="cmp-row"><div><b>📞 Founder work: ${d.left} waiting</b><br><span class="muted">Short sales, customer and investor calls. Each one brings your next month ${d.soonerMin} minutes sooner.</span></div><button class="btn sm" data-act="dayOpen">Start</button></div>`:''})()}${worldRowHTML()}${c&&!c.done?`<div class="cmp-row"><div><b>Today's founder case</b><br><span class="muted">${esc(c.topic)}: three quick questions. Pass for a little buzz.</span></div><button class="btn sm" data-act="caseOpen">Play</button></div>`:c?`<div class="cmp-row"><div><b>Founder case done</b><br><span class="muted">${c.score} of 3 right today. New case tomorrow.</span></div><button class="btn alt sm" data-act="caseOpen">Review</button></div>`:''}
+ <div class="cmp-list">${(S.inbox||[]).filter((x: any)=>x.rt&&x.c&&!x.res).map((x: any)=>x.ans!=null?`<div class="cmp-row live-row"><div><b>📨 ${esc(x.title)}</b><br><span class="muted">You answered: ${esc(x.c[x.ans].l)}. Their reply comes by ${esc(backAt({inMs:Math.max(0,(x.wait||0)-now())}))}.</span></div></div>`:`<div class="cmp-row live-row"><div><b>⏰ ${esc(x.title)}</b><br><span class="muted">Decide by ${esc(backAt({inMs:Math.max(0,x.rt-now())}))}. If you don't answer: ${esc(x.c[x.def!=null?x.def:x.c.length-1].l)}.</span></div><button class="btn sm" data-act="inbox">Decide</button></div>`).join('')}${(()=>{const d=djInfo();return d&&d.left?`<div class="cmp-row"><div><b>📞 Founder work: ${d.left} waiting</b><br><span class="muted">Pick a job and make two decisions for ${esc(S.co)}.</span></div><button class="btn sm" data-act="dayOpen">Start</button></div>`:''})()}${worldRowHTML()}${c&&!c.done?`<div class="cmp-row"><div><b>Today's founder case</b><br><span class="muted">${esc(c.topic)}: three quick questions. Pass for a little buzz.</span></div><button class="btn sm" data-act="caseOpen">Play</button></div>`:c?`<div class="cmp-row"><div><b>Founder case done</b><br><span class="muted">${c.score} of 3 right today. New case tomorrow.</span></div><button class="btn alt sm" data-act="caseOpen">Review</button></div>`:''}
  ${SLOT!=='season'?`<div class="cmp-row"><div><b>Season run</b><br><span class="muted">A second company with its own months, racing everyone this season.</span></div><button class="btn alt sm" data-act="slotGo" data-v="season">Open</button></div>`:''}
  ${SLOT!=='main'?`<div class="cmp-row"><div><b>Your own company</b><br><span class="muted">It has its own months.</span></div><button class="btn alt sm" data-act="slotGo" data-v="main">Open</button></div>`:''}
  <div class="cmp-row"><div><b>Demo day and leagues</b><br><span class="muted">Back other founders' companies, see your league table.</span></div><button class="btn alt sm" data-act="compete">Compete</button></div>
@@ -3512,7 +3526,7 @@ function fnOpen(){try{FN=FNL.load(localStorage.getItem(FNL.KEY))||FNL.fresh(Date
 function fnHit(k: FNL.Step){if(FN&&SLOT==='main'&&FNL.mark(FN,k,Date.now()))fnSend([k])}
 function fnObserve(){if(!FN||!S||SLOT!=='main'||!FNSEEN)return;try{let m=0;try{m=mrr()}catch(e){}const team=S.phase==='hq'?(S.ppl||[]).length:(S.team||0);fnSend(FNL.observe(FN,{phase:S.phase,mi:S.mi||0,mrr:m,team},Date.now()))}catch(e){}}
 function fnFirstLoad(){if(!FN||FNSEEN||SLOT!=='main'||!S)return;FNSEEN=true;FNL.firstLoad(FN,S.phase,(ME&&ME.founder&&ME.founder.runs)||0);fnSave();fnObserve()}
-const FN_DECIDE=new Set(['scene','choose','ev','msg','hire','file','build','upgrade','term','levers','pilot','launch','expand','fire','negOffer','sprint','founderYear','operate']);
+const FN_DECIDE=new Set(['scene','choose','ev','msg','djob','hire','file','build','upgrade','term','levers','pilot','launch','expand','fire','negOffer','sprint','founderYear','operate']);
 function setState(x: any){S=x;const id=x&&x.country;if(id&&!E.countryReady(id)){const p=ensureCountry(id);if(p)p.then(()=>{if(S&&S.country===id){E.bindView(S);render();renderModal()}},()=>{if(S&&S.country===id&&$('#cload'))$('#cload').textContent='Could not load your company. Check your connection and reload.'})}E.bindView(S);fnObserve()}
 /* a company outside India waits for its country's content instead of showing Indian text for a moment */
 const countryWait=()=>{if(!S||E.countryReady(S.country))return false;if($('#app')&&!$('#cload'))$('#app').innerHTML='<p id="cload" class="muted" style="padding:40px 16px;text-align:center" role="status">Loading your company…</p>';return true};
@@ -3829,8 +3843,26 @@ const A: any={
  negStart:async()=>{await send({type:'negStart'});if(LM&&LM.k==='day')renderModal()},negSlide:()=>{},negOffer:async()=>{await send({type:'negOffer',p:DJ&&DJ.p!=null?DJ.p:50});if(LM&&LM.k==='day')renderModal()},negAccept:async()=>{await send({type:'negAccept'});if(LM&&LM.k==='day')renderModal()},negWalk:async()=>{await send({type:'negWalk'});if(LM&&LM.k==='day')renderModal()},
  spTog:(v: any)=>{if(!DJ)return;const i=+v,s=DJ.sel||(DJ.sel=[]);DJ.sel=s.includes(i)?s.filter((x: any)=>x!==i):[...s,i];renderModal()},spGo:async()=>{if(!DJ)return;await send({type:'sprint',pick:DJ.sel});if(LM&&LM.k==='day')renderModal()},
  drTog:(v: any)=>{if(!DJ)return;const i=+v,s=DJ.sel||(DJ.sel=[]);DJ.sel=s.includes(i)?s.filter((x: any)=>x!==i):[...s,i].slice(-2);renderModal()},drGo:async()=>{if(!DJ||(DJ.sel||[]).length!==2)return;await send({type:'draft',pick:DJ.sel});if(LM&&LM.k==='day')renderModal()},
- exGo:async (v: any)=>{await send({type:'explore',i:+v});if(LM&&LM.k==='day')renderModal()},dayGo:(v: any)=>{DJ={i:+v,ans:[]};LM={k:'day'};renderModal()},
- dayAns:async (v: any)=>{if(!DJ||!LM||LM.k!=='day')return;const d=djInfo(),j=d&&d.jobs[DJ.i];if(!j||j.done)return;DJ.ans.push(+v);if(DJ.ans.length<j.qs.length){renderModal();return}renderModal();await send({type:'djob',i:DJ.i,ans:DJ.ans.slice(0,j.qs.length)});if(LM&&LM.k==='day')renderModal()},
+ exGo:async (v: any)=>{await send({type:'explore',i:+v});if(LM&&LM.k==='day')renderModal()},dayGo:(v: any)=>{const d=djInfo(),j=d?.jobs[+v];DJ=j?{i:j.i,id:j.id,w:d.w,ans:[]}:null;LM={k:'day'};renderModal()},
+ dayAns:async (v: any)=>{
+  const job=DJ
+  if(!job||LM?.k!=='day'||job.saving)return
+  const d=djInfo(),j=d?.jobs[job.i]
+  if(!j||j.done||job.w!==d.w||job.id!==j.id){renderModal();return}
+  job.ans.push(+v)
+  if(job.ans.length<j.qs.length){renderModal();return}
+  job.saving=true
+  renderModal()
+  try{await send({type:'djob',i:job.i,id:job.id,t:String(job.w),ans:job.ans.slice()})}
+  finally{
+   job.saving=false
+   if(DJ===job&&LM?.k==='day'){
+    const latest=djInfo()
+    if(latest?.w===job.w&&!latest.jobs[job.i]?.done){job.ans.pop();toast('Could not save this job. Try your last answer again.')}
+    renderModal()
+   }
+  }
+ },
  teamVote:async (v: any)=>{const j=await api('/api/team',{op:'vote',yes:v==='1'||v===1});if(j&&j.state){setState(j.state);play(j.events||[]);if(TEAMINFO)TEAMINFO.voted=!!(j.state.vote);LM=null;renderModal();const e=(j.events||[]).find((x: any)=>x.t==='vote');toast(j.error||(e&&e.result==='go'?'The founders agreed: '+e.label+'.':e&&e.result==='no'?'The founders said no: '+e.label+'.':'Vote recorded. Waiting for the others.'))}else if(j&&j.error)toast(j.error)},
  teamJoin:()=>{const c=(($('#tmcode')||{}).value||'').trim(),r=(($('#tmrole')||{}).value)||'cto';if(!c)return toast('Enter the company code your friend sent you.');teamJoin(c,r)},
  teamLeave:async()=>{if(Date.now()-TMLEAVE>6000){TMLEAVE=Date.now();toast('Tap Leave again to leave the team company. Your co-founders keep running it.');return}TMLEAVE=0;const j=await api('/api/team',{op:'leave'});if(j&&j.ok){TEAM=null;toast('You left the team company.');if(SLOT==='team')switchSlot('main');else renderModal()}},
