@@ -5,6 +5,7 @@
  * (money ticking up, buildings finishing) using the engine's no-randomness "predict" mode.
  */
 import { founderMood, syncPortrait } from './character';
+import { facility, siteName } from './facilities';
 import * as Campus from '@/lib/engine/campus';
 import { airReadiness } from '@/lib/engine/on-air';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
@@ -50,7 +51,8 @@ let FINTAB='dash',VC: any=null,ME: any=null,NEWS: any=[],CFG: any={},LEAGUE: any
 const vcity=()=>S&&S.cities&&S.cities.includes(VC)?VC:S.city;
 const vci=()=>Math.max(0,(S.cities||[]).indexOf(vcity()));
 const isBranch=()=>S.phase==='hq'&&vcity()!==S.city;
-const bn=(b: any)=>S.sector==='qcom'&&b.t==='farm'&&b.lvl?Campus.stages[b.lvl-1]||bname(b.t):b.t==='hq'&&b.i>=PLOT?'Branch office':bname(b.t);
+const stageName=(l:number)=>S.sector==='qcom'?Campus.stages[l-1]:siteName(S.sector,l)
+const bn=(b: any)=>b.t==='farm'&&b.lvl?stageName(b.lvl)||bname(b.t):b.t==='hq'&&b.i>=PLOT?'Branch office':bname(b.t);
 const wcLeft=()=>ME&&ME.wallet?ME.wallet.wildcards.left:0;
 const GEO={'Bengaluru':[12.97,77.59],'Mumbai':[19.08,72.88],'Delhi NCR':[28.61,77.21],'Hyderabad':[17.39,78.49],'Pune':[18.52,73.86],'Chennai':[13.08,80.27],'Kolkata':[22.57,88.36],'Ahmedabad':[23.02,72.57],'Jaipur':[26.91,75.79],'Lucknow':[26.85,80.95],'Kochi':[9.93,76.27],'Indore':[22.72,75.86],'Chandigarh':[30.73,76.78],'Coimbatore':[11.02,76.96],'Bhubaneswar':[20.3,85.82],'Nagpur':[21.15,79.09]};
 const LEFTL=['Ahmedabad','Mumbai','Bengaluru','Kochi'];
@@ -343,6 +345,7 @@ function mkBld(b: any){const T=THREE,g=new T.Group(),[a0,dk0]=B[b.t].col,TH0=CTH
    floors.push(deck);g.add(deck)
   }
   g.userData.floors=floors}
+ else if(b.t==='farm'&&facility(g,S.sector,l,{T,box,cyl,signBoard,scooter})){}
  else if(S.sector==='qcom'&&(b.t==='farm'||b.t==='wh'))dispatchHub(g,b.t==='wh',l);
  else if(b.t!=='hq'&&(()=>{try{return archBld(g,b,a,dk,l)}catch(e){console.warn('building model',e);return false}})()){}
  else if(b.t==='hq'){const h=bh(b),br=b.i>=PLOT;g.add(rbox(1.95,.45,1.95,0xece6da,0,.33,0,.06));
@@ -410,9 +413,9 @@ function mkBld(b: any){const T=THREE,g=new T.Group(),[a0,dk0]=B[b.t].col,TH0=CTH
    for(let n=0;n<3;n++)g.add(box(.23,.026,.03,col,-.44+j*.44,.21+n*.08,.967))
   }
  }
- if(b.lvl)try{decor(g,b)}catch(e){console.warn('decor',e)}
+ if(b.lvl&&!g.userData.roof)try{decor(g,b)}catch(e){console.warn('decor',e)}
  if(b.lvl&&!b.up&&(b.t==='hq'||b.t==='sales'))cityTopper(g,b,a);
- if(b.lvl){const top=b.t==='hq'?bh(b)+1.35:b.t==='mkt'?bh(b)+1.8:b.t==='farm'?(S.sector==='qcom'?1.38+l*.11+(l>=4?1.04:0):1.3):b.t==='cafe'?1.4:b.t==='lab'?bh(b)+1.3:bh(b)+1;
+ if(b.lvl){const top=b.t==='hq'?bh(b)+1.35:b.t==='mkt'?bh(b)+1.8:b.t==='farm'?g.userData.roof||(S.sector==='qcom'?1.38+l*.11+(l>=4?1.04:0):1.3):b.t==='cafe'?1.4:b.t==='lab'?bh(b)+1.3:bh(b)+1;
   const sp=new T.Sprite(new T.SpriteMaterial({map:glyphTex(bglyph(b.t),dk)}));sp.scale.set(.55,.55,1);sp.position.set(0,top,0);sp.userData.glyph=1;sp.visible=W.glyphOn!==false;g.add(sp);
   if(b.lvl>1){const lv=new T.Sprite(new T.SpriteMaterial({map:lvTex(b.lvl),depthTest:false,transparent:true}));lv.scale.set(.36,.36,1);lv.position.set(.32,top+.24,0);lv.renderOrder=11;g.add(lv)}}
  if(b.up&&b.lvl)g.add(crane(bh(b)+1.4))
@@ -1304,9 +1307,11 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
   else if(!full&&bb){drop(W.sc,bb.m);delete W.bub[b.i]}});
  Object.keys(W.blds).forEach(i=>{if(!seen[i]){drop(W.sc,W.blds[i].g);delete W.blds[i]}});
  Object.keys(W.bub).forEach(i=>{if(!seen[i]){drop(W.sc,W.bub[i].m);delete W.bub[i]}});
- const localTier=ph==='hq'&&S.sector==='qcom'?S.b.reduce((n:number,b:any)=>b.t==='farm'&&cityOf(b.i)===vcity()?Math.max(n,b.lvl):n,0):0
+ const localTier=ph==='hq'&&stageName(1)?S.b.reduce((n:number,b:any)=>b.t==='farm'&&cityOf(b.i)===vcity()?Math.max(n,b.lvl):n,0):0
  const ro=roster()
- if(localTier)for(let i=0;i<Math.min(LOWQ?2:5,localTier);i++)ro.push('ops')
+ if(ph==='hq'&&vcity()===S.city&&S.mi-S.founderYear?.open<3)
+  for(let i=0;i<(LOWQ?2:6);i++)ro.push('visitor')
+ if(localTier)for(let i=0;i<Math.min(LOWQ?2:5,localTier);i++)ro.push(({saas:'eng',upi:'sec',edtech:'des'} as Record<string,string>)[S.sector]||'ops')
  if(ph==='hq')for(let i=0;i<(LOWQ?2:5);i++)ro.push('visitor')
  const rk=vcity()+'|'+W.walkSpan+'|'+!!W.weather+'|'+ro.join(',')
  if(rk!==W.wkey){
@@ -1334,7 +1339,7 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  W.dispatch=ph==='hq'&&DELIV.includes(S.sector)?deliveryPace(E.prodInfo().units):1
  const campaign=ph==='hq'&&S.broadcast?.city===vcity()&&S.broadcast.stage==='live'
  if(campaign && W.dispatch>0)W.dispatch*=1.25
- W.depotTier=localTier
+ W.depotTier=['chips','food','qcom'].includes(S.sector)?localTier:0
  const fleet=ph+'|'+localTier+'|'+S.sector+'|'+vcity()+'|'+W.roadRadius
  if(W.fleet!==fleet){while(W.cars.length)drop(W.sc,W.cars.pop());W.fleet=fleet}
  const nc=ph==='intro'?5:5+(campaign?3:0)+Math.min(5,localTier)+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8));while(W.cars.length<nc){const c=mkCar(W.cars.length);c.userData.delivery=ph==='hq'&&DELIV.includes(S.sector)&&W.cars.length%3===1;const [x,z,angle]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=angle;W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
@@ -1344,6 +1349,35 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  if(ph==='intro'&&!W.wasIntro){W.goalDist=(innerWidth<900?44:32)+OFS;W.goalPitch=innerWidth<900?.42:.3;W.goal={x:0,z:0}}else if(ph!=='intro'&&W.wasIntro){W.goalDist=viewD();W.goalPitch=VIEWP;W.vo=0}if(ph==='garage'&&W.previousPhase!=='garage'){W.goalDist=viewD();W.goalPitch=.57;W.yaw=.43;W.goal={x:1,z:0}}
  W.previousPhase=ph;W.previousCity=vcity();W.wasIntro=ph==='intro';W.night=ph==='over'&&(S.end==='broke'||S.end==='burnout');W.auto=ph==='intro'||ph==='over';W.celeb=ph==='over'&&E.endWin(S);W.synced=true}
 function coinFace(){return W.tex.coinM||(W.tex.coinM=new THREE.MeshStandardMaterial({map:ctex(128,128,(x: any)=>{const g: any=x.createRadialGradient(64,64,10,64,64,64);g.addColorStop(0,'#ffe58a');g.addColorStop(1,'#d9a520');x.fillStyle=g;x.fillRect(0,0,128,128);x.strokeStyle='#b8860b';x.lineWidth=8;x.beginPath();x.arc(64,64,52,0,Math.PI*2);x.stroke();x.fillStyle='#8a5a00';x.font='bold 70px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('₹',64,70)}),metalness:.7,roughness:.3,emissive:0x664400,emissiveIntensity:.35}))}
+function skyShow(x:number,z:number){
+ if(!W.on||RM)return
+ const T=THREE,count=LOWQ?18:42
+ for(let j=0;j<(LOWQ?1:3);j++){
+  const geo=new T.BufferGeometry()
+  const pos=new T.BufferAttribute(new Float32Array(count*3),3)
+  geo.setAttribute('position',pos)
+  const mat=new T.PointsMaterial({color:[0xffc057,0x68d7ff,0xff7899][j],size:.16,transparent:true,depthWrite:false})
+  const stars=new T.Points(geo,mat)
+  stars.position.set(x+[0,-2,2][j],5+j*.4,z)
+  stars.frustumCulled=false
+  stars.visible=false
+  W.sc.add(stars)
+  let time=-j*.42
+  W.fx.push((dt:number)=>{
+   time+=dt
+   if(time<0)return true
+   if(time>=1.5){drop(W.sc,stars);return false}
+   stars.visible=true
+   mat.opacity=1-time/1.5
+   for(let i=0;i<count;i++){
+    const a=i*2.4,r=time*(1.5+i%4*.5)
+    pos.setXYZ(i,Math.cos(a)*r,Math.sin(a)*r+time*(2-2*time),r*Math.sin(i*1.7))
+   }
+   pos.needsUpdate=true
+   return true
+  })
+ }
+}
 function confetti(x=0,z=0,n=110){if(!W.on||RM)return;const T=THREE,cols=[0xff9933,0xffffff,0x138808,0xffc928,0xff7ac0,0x4f8ff7],geo=new T.BoxGeometry(.14,.14,.03),ps: any=[];
  for(let i=0;i<n;i++){const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:cols[i%cols.length]}));m.position.set(x+(Math.random()-.5)*2,2+Math.random()*2,z+(Math.random()-.5)*2);m.userData.v=[(Math.random()-.5)*7,5+Math.random()*7,(Math.random()-.5)*7];W.sc.add(m);ps.push(m)}
  let life=4.5;W.fx.push((dt: any)=>{life-=dt;ps.forEach((m: any)=>{const v: any=m.userData.v;v[1]-=9*dt;v[0]*=.99;v[2]*=.99;m.position.x+=v[0]*dt;m.position.y=Math.max(.25,m.position.y+v[1]*dt);m.position.z+=v[2]*dt;m.rotation.x+=dt*5;m.rotation.y+=dt*3});if(life<=0){ps.forEach((m: any)=>drop(W.sc,m));return false}return true})}
@@ -3004,6 +3038,32 @@ function deptsHTML(){const di=E.deptInfo();if(!di)return '<h2>Your company</h2><
   <p class="dn">${esc(d.note)}</p>
   <p class="muted dt">${di.hq?`${d.head?`Led by ${esc(d.head)}`:'No one leads this yet: you cover it'}${d.team?` · ${d.team} ${d.team===1?'person':'people'}`:''}${d.blds.length?` · ${d.built} of: ${d.blds.map((t: any)=>esc(bname(t))).join(', ')}`:''}`:'You'}</p>
   ${fixL(d)}</section>`).join('')}</div><div class="row"><button class="btn alt" data-act="close">Close</button></div>`}
+function yearHTML(){
+ const q=E.yearInfo(),y=S.founderYear
+ if(!q)return '<h2>Founder year</h2><p>Open your HQ to start a challenge.</p>'
+ const button=(id:string,label:string,v=0)=>`<button class="btn alt" style="min-height:46px;height:auto;white-space:normal;margin:4px 0;width:100%" data-act="yearPick" data-v="${id}|${S.mi}|${v}|${v*q.unit}">${esc(label)}</button>`
+ let h=`<h2>${esc(y?.name||'Founder year')}</h2><p class="muted">${esc(S.city)} · ${y?(y.done?'Final results':'Month '+(q.age+1)+' of 12'):'One move per month · optional'}</p>`
+ if(y){
+  h+=`<p>${esc(y.last)}</p>`
+  for(const [name,n,t] of y.results||q.goals){
+   const val=(x:number)=>name==='Revenue'?money(x):String(x)
+   h+=`<div style="margin:12px 0">${name} · <b>${val(n)} / ${val(t)}</b><progress style="width:100%;accent-color:#ffbc58;display:block" value="${Math.max(0,n)}" max="${t}"></progress></div>`
+  }
+ }
+ if(!y||y.done){
+  h+='<h3>Pick a challenge</h3><p>Local showcases open in months 4 and 9. Miss a booking and a rival takes 4 hype. In month 7 your lead may hear from a rival.</p>'
+  for(const track of q.tracks)if(!y?.success||y.id!==track.id)h+=button(track.id,track.name+' · '+track.goal)
+ }else if(y.used===S.mi)h+='<p>Next move opens next month.</p>'
+ else{
+  if(q.pitch){
+   h+=`<h3>${esc(q.place)} · local showcase</h3><p>Bid against ${esc(q.rival)} for +15 hype and three months of visitors. Your lead’s trust lowers the asking price. ${y.offer?'Final offer.':'One counteroffer allowed.'} Only accepted bids cost cash.</p>`
+   for(let i=(y.offer||0)+1;i<=3;i++)h+=button('bid','Guarantee '+money(q.unit*i),i)
+  }
+  h+='<h3>Where will you spend your time?</h3>'
+  for(const a of q.actions)h+=button(a.id,a.label+' · '+a.effect)
+ }
+ return h+'<button class="btn alt" data-act="bldList">Buildings</button>'
+}
 function industryHTML(){
  const data=E.industryInfo()
  if(!data)return ''
@@ -3248,10 +3308,20 @@ function campusPage(t?:string){
  ${cards}<button class="btn alt" data-act="close">Close</button>`
 }
 
+let pendingShow=0
 function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTimeout(()=>{try{const op=!!$('#modal.on');document.body.classList.toggle('sheet-open',op);if(op)pauseMilestone();else if(CELQ.length)setTimeout(showMilestone,400)}catch(e){}},0);{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){/* show each result once, even if a later server answer still carries it */const key='evout:'+(P.id?(S.co||'')+'#'+P.id:String(P.r.luck||'')+String(P.r.t||''));const again=NOTEDK===key||NOTESEEN.has(key);NOTED=P;NOTEDK=key;NOTESEEN.add(key);if(!again)noteShow(P);send({type:'dismiss'});return}
  /* the daily stand-up is good news, not a decision: a notice, not a popup */if(!LM&&P&&P.k==='daily'&&NOTED!==P){NOTED=P;const dk='daily:'+P.n;if(!NOTESEEN.has(dk)){NOTESEEN.add(dk);noteShow({r:{luck:'Daily stand-up.',t:`Day ${P.n} streak: morale +${P.mo||5}, hype +${P.hy||5}. Come back tomorrow to keep it going.`}})}send({type:'dismiss'});return}}const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!md||!sh||!MOUNTED)return;const wasOpen=md.classList.contains('on')
  if(!M){
   md.classList.remove('on','rw-screen','rw-still');sh._h=''
+  if(pendingShow){
+   const anchor=W.on&&!RM&&S?.phase==='hq'&&S.b.find((b:any)=>b.t==='hq'&&Math.floor(b.i/PLOT)===vci())
+   if(anchor){
+    const [x,z]=tilePos(anchor.i)
+    skyShow(x,z)
+    if(pendingShow===2&&!LOWQ){skyShow(x-4,z);skyShow(x+4,z)}
+   }
+   pendingShow=0
+  }
   if(wasOpen&&modalOpener?.isConnected)modalOpener.focus({preventScroll:true})
   modalOpener=null
   return
@@ -3303,7 +3373,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
   h=`<div class="bitem" style="border:0;padding:0">${sprite(b.t,b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t,bc)}</span></div><span></span></div><p>${br?'Your office in '+esc(bc)+'. Upgrade it to build more here. It can never be bigger than your main HQ.':bdesc(b.t)}</p>
   ${b.lvl?campusLink(Campus.projects.some(p=>p.site.includes(b.t))?b.t:''):''}
   ${b.queued?queuePanel():!b.up&&!mx&&busy()>=S.builders?'<p class="muted">Pay now to queue. Work starts with the next free crew.</p>':''}
-  ${S.sector==='qcom'&&b.t==='farm'&&!mx?'<p>Next · '+Campus.stages[n-1]+'</p>':''}
+  ${b.t==='farm'&&!mx&&stageName(n)?'<p>Next · '+stageName(n)+'</p>':''}
   ${p?`<p class="muted">Holding ${p.u==='₹'?money(b.s):fmt(b.s)+' leads'} of ${p.u==='₹'?money(p.c):fmt(p.c)} · ${p.u==='₹'?money(p.r*60)+'/min':fmt(p.r*60)+' leads/min'}</p>`:''}
   ${b.up?`<p><b>${b.lvl?'Upgrading':'Building'}…</b> ready ${esc(clkLeft(b.up-S.clock))}</p>`:''}
   <div class="row">${p?`<button class="btn" data-act="collect" data-v="${b.i}" ${b.s<1?'disabled':''}>Collect</button>`:''}
@@ -3317,7 +3387,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='blist'){const ci=vci(),mine=S.b.filter((b: any)=>Math.floor(b.i/PLOT)===ci),free=Array.from({length:PLOT},(_,k)=>ci*PLOT+k).filter(i=>plotOpen(i)&&!S.b.some((b: any)=>b.i===i));
   const grp: any=[];mine.forEach((b: any)=>{const g=grp.find((x: any)=>x.t===b.t);if(g)g.l.push(b);else grp.push({t:b.t,l:[b]})});
    if(M.capacity){const rank=(g:any)=>['farm','wh'].includes(g.t)?0:1;grp.sort((a:any,b:any)=>rank(a)-rank(b))}
-   h=`<h2>Your buildings in ${esc(vcity())}</h2>${campusLink()} ${E.industryInfo()?'<button class="btn alt sm" data-act="ops" style="min-height:44px">Operations</button>':''}${queuePanel()}<div class="blist">${grp.map((g: any)=>{const top=g.l.reduce((a: any,b: any)=>b.lvl>a.lvl?b:a,g.l[0]),n=g.l.length,st2=(b: any)=>b.queued?'Queued · L'+(b.lvl+1):b.lvl?'Level '+b.lvl:'Being built';return `<div class="bitem">${sprite(g.t,top.lvl)}<div><b class="lil" style="font-size:17px">${bn(top)}${n>1?` <span class="muted">×${n}</span>`:''}</b><div class="muted">${n>1?g.l.map(st2).join(', '):st2(top)}${g.l.some((b: any)=>b.up)?' · working…':''}</div></div>${n>1?`<div class="bcopies">${g.l.map((b: any,k: any)=>`<button class="btn alt sm" data-act="tile" data-v="${b.i}" title="${esc(bn(b))} ${k+1}: ${st2(b)}">#${k+1}</button>`).join('')}</div>`:`<button class="btn alt" data-act="tile" data-v="${top.i}">Open</button>`}</div>`}).join('')}</div>
+   h=`<h2>Your buildings in ${esc(vcity())}</h2>${campusLink()} ${S.clim?'<button class="btn alt sm" style="min-height:44px" data-act="yearOpen">Founder year</button>':''} ${E.industryInfo()?'<button class="btn alt sm" data-act="ops" style="min-height:44px">Operations</button>':''}${queuePanel()}<div class="blist">${grp.map((g: any)=>{const top=g.l.reduce((a: any,b: any)=>b.lvl>a.lvl?b:a,g.l[0]),n=g.l.length,st2=(b: any)=>b.queued?'Queued · L'+(b.lvl+1):b.lvl?'Level '+b.lvl:'Being built';return `<div class="bitem">${sprite(g.t,top.lvl)}<div><b class="lil" style="font-size:17px">${bn(top)}${n>1?` <span class="muted">×${n}</span>`:''}</b><div class="muted">${n>1?g.l.map(st2).join(', '):st2(top)}${g.l.some((b: any)=>b.up)?' · working…':''}</div></div>${n>1?`<div class="bcopies">${g.l.map((b: any,k: any)=>`<button class="btn alt sm" data-act="tile" data-v="${b.i}" title="${esc(bn(b))} ${k+1}: ${st2(b)}">#${k+1}</button>`).join('')}</div>`:`<button class="btn alt" data-act="tile" data-v="${top.i}">Open</button>`}</div>`}).join('')}</div>
   <p class="muted">Free plots here: ${free.length}. Buy land to get more.</p>${free.length?`<button class="btn" data-act="tile" data-v="${free[0]}">Build on a free plot</button>`:''} <button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='playbook'){const groups=[...new Set(REGS.map(r=>r.stage))];
   h=`<h2>The Founder's Playbook</h2><p>How to set up a ${esc(/^[A-Z]{2,}/.test(sec().name)?sec().name:sec().name.toLowerCase())} business in India, in the order most founders do it. Tap any step to see the portal, the documents and the cost.</p>
@@ -3342,6 +3412,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='featGuide')h=guideHTML();
  else if(M.k==='ask')h=askHTML();
  else if(M.k==='inbox')h=inboxHTML();
+ else if(M.k==='year')h=yearHTML();
  else if(M.k==='ops')h=opsHTML();
  else if(M.k==='depts')h=deptsHTML();
  else if(M.k==='desk')h=deskHTML();
@@ -3369,6 +3440,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='roadmap')h=`<h2>Product roadmap</h2>${launchHTML(true)||'<p class="muted">Your roadmap opens once you move into your campus.</p>'}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`;else if(M.k==='missions')h=missionsHTML();else if(M.k==='group')h=groupHTML();else if(M.k==='empire')h=empireHTML(M.tab||'market');else if(M.k==='succ')h=succHTML(M);
  else if(M.k==='shop')h=shopHTML();
  else if(M.k==='reset')h=`<h2>Start over?</h2><p>This wipes your current company.</p><div class="row"><button class="btn red" data-act="reset">Yes, new game</button><button class="btn alt" data-act="close">Keep playing</button></div>`;
+ if(film&&entering&&!RM&&M.k!=='unlock')pendingShow=M.k==='listed'||M.raise>=1e9?2:1
  if(film)h=milestoneStage(M,h)
  if(M===LM||['need','evout','goal','unlock','pitchfail','dd','daily','listed','raided','attack','city','deck'].includes(M.k))h=`<button class="xclose" data-act="close" aria-label="Close">×</button>`+h;if(h.startsWith('<button class="xclose"'))h=h.replace(/<button class="btn alt" data-act="close"( style="margin-top:12px")?>Close<\/button>/g,'');
  setHTML(sh,h)
@@ -3477,7 +3549,9 @@ function showMilestone(){
  awardTimer=setTimeout(finish,RM?2500:3600)
  if(W.on&&!RM&&!W.drag&&S.phase==='hq'){
    const anchor=S.b.find((b:any)=>b.t==='hq'&&Math.floor(b.i/PLOT)===vci())
-   if(anchor){const [x,z]=tilePos(anchor.i);focus(x,z);W.spotlight=2.5}
+   if(anchor){const [x,z]=tilePos(anchor.i);focus(x,z);W.spotlight=2.5
+    if(['goal','acq','merge','exit','unicorn','listed','round'].includes(e.k))skyShow(x,z)
+   }
  }
 }
 function celebrate(e:Milestone){
@@ -3727,6 +3801,8 @@ const A: any={
  forecast:()=>runForecast(),
  saveGoogle:()=>saveToGoogle(),
  gsLater:()=>{const w=LM&&LM.why;LM=null;if(w==='league')A.leagues();else renderModal()},
+ yearOpen:()=>{LM={k:'year'};renderModal()},
+ yearPick:(v:string)=>{const [id,i,level,fee]=v.split('|');send({type:'founderYear',id,i:+i,v:+level,budget:+fee})},
  operate:(v:string)=>{const [id,month,fee]=v.split('|');send({type:'operate',id,i:+month,budget:+fee})},
  ops:()=>{LM={k:'ops'};renderModal()},depts:()=>{LM={k:'depts'};renderModal()},
  deptFix:(v: any)=>{const[k,x]=String(v).split(':');if(k==='hire')return A.hire1(x);if(k==='build')return A.coach('build');if(A[x])return A[x]()},

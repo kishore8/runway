@@ -8,6 +8,7 @@
  */
 import { cofounderLines, cofLines } from './cofounder.ts';
 import { G_MORE } from './scenarios.ts';
+import * as Year from './founder-year.ts';
 import * as Industry from './industry.ts';
 import * as Track from './track-record.ts';
 import * as Campus from './campus.ts';
@@ -3508,6 +3509,29 @@ function boardStep(){if(!S.clim||S.phase!=='hq')return;const mi=S.mi||0,pr=S.pro
    ops person, morale, and problems left unsolved (debt). Below 60 it costs customers. A problem
    arrives every real day you play (from its real cause), and more when health is poor. An ops lead
    handles the small ones. New games only. */
+export function yearInfo(){
+ return S?.phase==='hq'&&S.clim?Year.view(S,mrr()):null
+}
+function yearAct(a:any){
+ if(S.phase!=='hq'||!S.clim)return 'challenge unavailable'
+ const err=Year.choose(S,a,mrr(),fee=>{
+  if(fee>S.cash||!cashKeep(fee))return false
+  S.cash-=OUT(fee,'op','Local showcase')
+  S.fin.cur.ops+=fee
+  return true
+ })
+ if(err)return no(err)
+ log(S.founderYear.last)
+}
+function yearStep(){
+ if(S.phase!=='hq'||!S.founderYear||S.founderYear.done)return
+ const note=Year.step(S,mrr())
+ if(note){
+  log(note)
+  if(S.founderYear.success)celebrate('goal',S.founderYear.name,note)
+  else toast(note)
+ }
+}
 function industryInputs():Industry.Inputs{
  const conditions=opsNow()
  return {sector:S.sector,mi:S.mi,users:S.users,revenue:S.hist?.[S.hist.length-1]??mrr(),season:conditions.se,health:conditions.h,
@@ -3572,7 +3596,7 @@ function opsApply(c: any,r: any,late: any){const mi=S.mi||0,v=(r.ops??c.ops);
  if(v>0)S.opsBoost={v:Math.max(v,(S.opsBoost&&S.opsBoost.until>mi?S.opsBoost.v:0)),until:mi+3};else if(v!=null)S.opsDebt=(S.opsDebt||0)+6-v;if(late)S.opsDebt=(S.opsDebt||0)+4;
  if(c.crew)S.opsCrew={n:c.crew,until:mi+3};if(c.opsPct)S.opsTemp={mul:1+c.opsPct/100,until:mi+3};
  const cut=r.opsCut||c.opsCut;if(cut)S.opsAdj=Math.max(.6,(S.opsAdj||1)*(1-cut/100));if(c.slow)lev().budget=Math.round(lev().budget*c.slow);if(c.hireOps)hireRole('ops')}
-function climStep(){pipeStep();laterStep();econStep();boardStep();opsStep();if(!QUIET&&S.clim){try{launchStep(S,KAPI());accountsStep(S,KAPI());pressStep(S,KAPI())}catch(e){}}climRoll()}
+function climStep(){pipeStep();laterStep();econStep();boardStep();opsStep();yearStep();if(!QUIET&&S.clim){try{launchStep(S,KAPI());accountsStep(S,KAPI());pressStep(S,KAPI())}catch(e){}}climRoll()}
 /* the funding climate turns: every 18-30 months, a winter for 12-18; a winter is always followed by a thaw */
 function climRoll(){const c=S.clim;if(c&&c.k==='winter'&&c.until-(S.mi||0)>18)c.until=(S.mi||0)+12+climH('gap',c.n||0)%7;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1;let k=climK(n);if(c.k==='winter'&&k==='winter')k=climH('thaw',n)%3?'normal':'boom';c.n=n;c.until=(S.mi||0)+(k==='winter'?12+climH('gap',n)%7:18+climH('gap',n)%13);
  if(k===c.k)return;c.k=k;delete S.ipoWinterOk;const C=CLIM[k];log(`Market news: ${C.t}. ${C.d}`,k==='winter'?'bad':k==='boom'?'good':'');toast(C.t);inboxAdd({title:`Market news: ${C.t}`,text:C.d,from:'The news'})}
@@ -3672,6 +3696,7 @@ const ACTIONS={
  hire:(a: any)=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';const e: any=hire(a.r,a.i!=null&&a.i>0?S.cities[int(a.i,1,99)]:null);cameo('hire');return e},
  fire:(a: any)=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';return fire(a.r,a.i!=null&&a.i>0?S.cities[int(a.i,1,99)]:null)},
  cityLead:(a: any)=>{if(S.phase!=='hq')return 'not now';const c=S.cities[int(a.i,1,99)??-1];if(!c||c===homeCity())return 'bad city';const L=(S.leads=S.leads||{});if(!a.id){delete L[c];return null}const p=(S.ppl||[]).find((x: any)=>x.id===a.id);if(!p)return 'bad person';for(const k in L)if(L[k]===p.id)delete L[k];L[c]=p.id;p.trust=Math.min(100,(p.trust??50)+5);log(`${p.n} now leads ${c}.`,'good');return null},
+ founderYear:yearAct,
  operate,
  campus:campusAct,
  builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=builderCost();if(S.cash<c){toast(`Not enough cash: another builder costs ${money(c)}`);return 'cash'}S.cash-=OUT(c,'hire','Another builder crew');S.builders++;campusStep(0,false);log('You hired another builder.','good')},
