@@ -1214,7 +1214,36 @@ function choose(i: any){const card=cardById(S.card);if(!card)return;const ch=car
 function finishMonth(card: any,pickL: any,r: any){
  if(card.pilotStep===1&&!S.flags.pilot)S.flags.pilotClosed='custom'
  if(card.pilotStep===2&&!S.flags.pilotClosed)S.flags.pilotClosed='custom'
+ // Only a signed, server-generated term sheet issues shares. Custom moves still advance the story.
+ if(card.beat==='rival'){
+  S.openingRevenue=mrr()
+  if(!S.flags.rivalMet)setFlags({rivalMet:'custom'})
+ }
+ if(card.beat==='crisis'){
+  if(!S.flags.crisisMet)setFlags({crisisMet:'custom'})
+  if(S.flags.pilot&&!S.flags.pilotClosed)setFlags({pilotClosed:'custom'})
+  const first=foundingEmployee()
+  if(first&&S.flags.crisisMet==='hands'){
+   first.trust=clamp(first.trust+5)
+   first.xp=(first.xp||0)+1
+   personRemember(first,{}, {m:'trusted me with the first customer crisis',trust:5},false)
+  }
+ }
+ if(card.beat==='angel'){
+  if(!S.flags.angelMet)setFlags({angelMet:'custom'})
+  if(r.stake>0&&r.fx?.fund>0){
+   const amount=r.fx.fund
+   capInit()
+   dilute(r.stake/100)
+   S.cap.push({n:'First angel',p:r.stake,kind:'inv',round:'Angel',amt:amount,liq:0,part:false,ratchet:'none',board:false,inst:'Equity',pre:Math.round(amount*100/r.stake)-amount})
+   syncOwn()
+  }
+ }
  const fx0=ap(r.fx||{},card.title);
+ if(card.beat&&['rival','crisis','angel'].includes(card.beat)){
+  recordPage('opening-'+card.beat,card.title,r.t)
+  if(card.beat==='angel'&&r.stake>0)celebrate('round','First investment · '+money(r.fx.fund),S.co+' · '+S.own+'% yours')
+ }
  if(card.id==='cofounder'&&S.flags.priya==='cofounder')recordPage('partner','Two founders','You trusted me with 40%. Tonight I’ll take the late calls.','priya',castName(S,'priya'))
  if(card.id==='cofounder'&&S.flags.priya==='declined')recordPage('partner','Going solo','I kept my shares. I kept the late calls, too.')
  albumAdd(card.learn,card.title);const rep=resolveMonth();S.out={t:r.t,luck:r.luck||'',fx:fx0||{},rep,pick:pickL,learn:card.learn||''};
@@ -1289,32 +1318,82 @@ function pilotDecision(){
     t:paid?`Some of the group switch to ${rival}. You keep your cash and stop subsidising new signups.`:'Only the first group goes live this week. The team clears the backlog.'}],
   learn:paid?'A discount can become the price a buyer expects. Set an expiry date before you offer one.':'A slower rollout can protect service quality when hiring ahead of demand would stretch cash.'}
 }
-/* The opening beats. A new founder meets a rival by their second garage month and a first investor by the third, so the first
-   session already holds a competitor and a funding decision, not only the later chapters. Garage only, new games only, each once. */
+// The first customer returns with a problem caused by the response to the rival.
+// A pilot renewal is resolved here too, so it never comes back as a second, unrelated crisis.
+function openingCrisis(){
+ const f=S.flags,buyer=S.firstOrder.buyer,rival=S.rival?.n||'the competition'
+ const pilot=f.pilot&&!f.pilotClosed?f.pilot:null
+ const person=foundingEmployee()
+ const price=f.rivalMet==='price',service=f.rivalMet==='service'
+ const help=person?.n||(f.priya==='cofounder'?castName(S,'priya'):'')
+ const problem=price?'The launch discount spread beyond the first group. Every new request now costs you money.':
+  service?'Your personal calls worked. Now everyone expects an immediate reply and the queue has doubled.':
+  f.rivalMet==='ignore'?rival+' is offering free setup. Customers who never heard back from you are asking to leave.':
+  rival+' just posted a lower price and your first customers are asking what happens next.'
+ const request=pilot==='paid'?'You covered setup last time. Does that still apply to the next group?':
+  pilot==='split'?'We agreed to split the bill. Can you still pay half if the group doubles?':
+  pilot==='small'?'Our whole group wants in by Friday. Can we still count on personal help?':
+  'My friends are about to switch. What should I tell them tonight?'
+ const cost=Math.max(1000,Math.round(opsG()*(pilot==='paid' ? .4 : pilot==='split' ? .2 : price ? .3 : .16)/1000)*1000)
+ const flag=(v:string)=>({crisisMet:v,...(pilot?{pilotClosed:v==='rescue'?'expand':'protect'}:{})})
+ const teamwork=person?.tr==='loyal'?2:help?4:8
+ return {id:'arc',beat:'crisis',title:buyer+' needs an answer tonight',
+  text:`${problem} “${request}”`,
+  c:[{l:`Cover the extra cost · ${money(cost)}`,fx:{cash:-cost,usersPct:12,hype:2},flag:flag('rescue'),
+      t:`${buyer} stays and brings the next group. You paid for the extra capacity.`},
+     {l:(help?'Split the backlog with '+help:'Work through the backlog yourself')+' · −'+teamwork+' morale',
+      fx:{morale:-teamwork,usersPct:person?.tr==='ambitious'?9:6},flag:flag('hands'),
+      t:(help?help+' takes the first shift. ':'You work past midnight. ')+buyer+' agrees to a smaller rollout and keeps the group together.'},
+     {l:'Set a firm limit and risk losing customers',fx:{usersPct:-6,morale:4},flag:flag('limit'),
+      t:`${buyer} appreciates the honest answer. Some of the group switch to ${rival}.`}],
+  learn:'Revenue can grow while cash runs out. A limit on what you promise each buyer protects the next payroll.'}
+}
+
+function angelMeeting(){
+ const f=S.flags,base=S.openingRevenue,latest=mrr()
+ const growth=base>0?Math.round((latest/base-1)*100):null
+ const growing=growth!=null&&growth>=15
+ const tight=netBurn()>0&&S.cash<2*netBurn()
+ const kept=f.crisisMet==='rescue'||f.crisisMet==='hands'
+ const pct=10+(tight?2:0)-(growing?1:0)-(kept?1:0)
+ const amt=Math.max(1000000,Math.round(burn()*6/100000)*100000)
+ const counterPct=pct-3
+ const counterAmt=Math.round(amt*(growing&&kept ? .8 : tight ? .5 : .65)/1000)*1000
+ const context=f.crisisMet==='hands'?'You cleared the backlog without buying extra capacity.':
+  f.crisisMet==='rescue'?'You paid to keep the customer group together.':
+  f.crisisMet==='limit'?'You protected cash but lost some of the group.':'I have been following your sales.'
+ const evidence=[growth==null?'No comparable revenue yet':`Monthly revenue ${growth>0?'+':''}${growth}% since the rival arrived`,
+  growing?'Growth earned 1 point less dilution':'15% growth earns 1 point less dilution',
+  ...(kept?['Keeping the group earned 1 point less dilution']:[]),...(tight?['Under two months of runway adds 2 points']:[])]
+ function terms(cash:number,stake:number,decision:string){
+  return {l:`${money(cash)} for ${stake}%`,stake,fx:{fund:cash},flag:{angelMet:decision},
+   t:`The angel wires ${money(cash)} to ${S.co} for ${stake}%. You retain ${Math.round(S.own*(100-stake)/10)/10}%.`}
+ }
+ return {id:'arc',beat:'angel',title:'Your first investment offer',evidence,
+  text:`“${context} I can put ${money(amt)} into ${S.co} for ${pct}%. I’ll take a smaller stake for a smaller cheque.”`,
+  c:[terms(amt,pct,'took'),terms(counterAmt,counterPct,'negotiated'),
+   {l:'Decline funding',stake:0,fx:{morale:3},flag:{angelMet:'declined'},t:'You decline the cheque. Everyone keeps their current stake.'}],
+  learn:'New shares dilute every existing shareholder. A smaller cheque preserves ownership but leaves less time to reach the next milestone.'}
+}
+
 function openingBeat(){
  const f=S.flags||(S.flags={})
- if(!S.clim||S.phase!=='garage')return null
- if(!f.rivalMet&&(S.mi||0)>=2){
+ if(!S.clim||S.phase!=='garage'||f.angelMet||S.goal)return null
+ const ready=S.firstOrder?S.mi>=1&&f.priya&&(!f.pilotStart||f.pilot||f.pilotClosed):S.mi>=2
+ if(!f.rivalMet&&ready){
   if(!S.rival)S.rival={...rivalS(),n:RIV()}
   const r=S.rival.n,spend=Math.max(10000,Math.round(burn()*.25/1000)*1000),u=Math.max(8,Math.round((S.users||0)*.12))
   const early=foundingEmployee(),loyal=early?.tr==='loyal',ambitious=early?.tr==='ambitious'
   return {id:'arc',beat:'rival',title:`${r} launches in ${S.city}`,
-   text:`${r} opened this week with the same idea, a funded team and a launch offer at a lower price. Two of your early ${U()} have already asked whether you will match it.`,
+   text:`${r} opened this week with the same idea, a funded team and a launch offer at a lower price. ${S.firstOrder?S.firstOrder.buyer+' forwarded the offer. “Can you match this?”':'Two early customers have asked whether you will match it.'}`,
    c:[{l:`Match their launch offer for a month (${money(spend)})`,fx:{cash:-spend,users:ambitious?u+5:u,hype:2},flag:{rivalMet:'price'},t:ambitious?`${early.n} wins extra sign-ups by explaining the offer in person.`:`Your ${U()} stay. ${r} notices you did not blink.`},
-      {l:'Call every early customer yourself',fx:{morale:-3,hype:4,users:Math.ceil(u/2)},flag:{rivalMet:'service'},t:`It takes two late nights. Three customers tell you ${r} never called them.`},
+      {l:loyal?'Split customer calls with '+early.n:'Call every early customer yourself',fx:{morale:loyal?0:-3,hype:4,users:Math.ceil(u/2)},flag:{rivalMet:'service'},t:loyal?`${early.n} takes half the calls. Nobody needs to work late.`:`It takes two late nights. Three customers tell you ${r} never called them.`},
       {l:'Ignore them and keep building',fx:{morale:2},flag:{rivalMet:'ignore'},t:`You ship your next feature. ${r} keeps running ads in your neighbourhood.`}],
    learn:'A competitor launching is proof the market is real. Matching on price is the easiest response and the hardest to stop.'}
  }
- if(f.rivalMet&&!f.angelMet&&(S.mi||0)>=3&&!S.goal){
-  const amt=Math.max(1000000,Math.round(burn()*6/100000)*100000),pct=10
-  return {id:'arc',beat:'angel',title:'Your first investor calls',
-   text:`An angel who backed two founders you admire has been watching ${S.co}. She offers ${money(amt)} for ${pct}% of the company, about six months of what you spend, and wants an answer this month.`,
-   c:[{l:`Take ${money(amt)} for ${pct}%`,fx:{cash:amt,own:-pct,hype:4},flag:{angelMet:'took'},t:`The money lands. So does a monthly update you now owe her.`},
-      {l:`Ask for the same money for ${pct-3}%`,odds:.5,win:{fx:{cash:amt,own:-(pct-3),hype:5},flag:{angelMet:'negotiated'},t:'She laughs, then agrees. You just set your first valuation.'},lose:{fx:{morale:-3},flag:{angelMet:'lost'},t:'She passes, politely. "Come back when you have more customers."'}},
-      {l:'Stay bootstrapped for now',fx:{morale:4},flag:{angelMet:'declined'},t:`You keep all of ${S.co}. The bank balance has to carry you a little longer.`}],
-   learn:'Early money buys time, and costs a share of everything the company becomes. The percentage you give now sets the price of the next round.'}
- }
- return null
+ if(!f.rivalMet)return null
+ if(S.firstOrder&&!f.crisisMet)return openingCrisis()
+ return angelMeeting()
 }
 function drawCard(){S.cardWhy=''
  // Honour an explicit introduction before drawing the normal sector queue.
@@ -1322,8 +1401,9 @@ function drawCard(){S.cardWhy=''
   const deal=pilotDecision()
   if(deal){S.arcCard=deal;S.card='arc';return save(),render()}
  }
- const era=eraDue();if(era){S.card=era.id;return save(),render()}
+ // Finish the connected opening without queuing a sector event between the customer's call and the answer.
  {const beat=openingBeat();if(beat){S.arcCard=beat;S.card='arc';return save(),render()}}
+ const era=eraDue();if(era){S.card=era.id;return save(),render()}
  /* queued cards (sector card, home-city card, live cards) still respect their own conditions: one that no longer fits is skipped */
  while(S.q.length){const id=S.q.shift(),c=id==='live'?null:cardById(id);if(c&&c.when&&!c.when(S))continue;S.card=id;return save(),render()}
  const pilot=pilotDecision()
@@ -2271,12 +2351,16 @@ function boardChoices(q: number,run: number,good: boolean,bad: boolean,brokeP: b
  return [profit,growth,extra[rnd(extra.length)]]}
 /* Runway check: when cash will run out within three months, stop and lay out the real options
    (borrow, cut, charge more, ask for a bridge), with what each one costs. At most every six months. */
-function runwayCheck(){if(!S.clim||M||S.cash<=0)return false;const b=netBurn();if(!(b>0))return false;const rw=S.cash/b;if(rw>=3||(S.mi||0)-(S.rwAt??-99)<6)return false;S.rwAt=S.mi||0;
+function runwayCheck(){if(!S.clim||M||S.cash<=0)return false;const b=netBurn();if(!(b>0))return false;const rw=S.cash/b;
+ const opening=S.phase==='garage'&&S.firstOrder&&!S.flags?.angelMet
+ if(opening&&(rw>=1.25||S.card==='arc'&&S.arcCard?.beat==='angel'))return false
+ if(rw>=3||(S.mi||0)-(S.rwAt??-99)<6)return false;S.rwAt=S.mi||0;
  const inc=done('incorp'),amt=Math.max(50000,Math.round(b*4/1000)*1000),r=inc?1.14:1.22,ch=[],no=lenderNo();
  if(!no)ch.push({l:inc?`Take a small-business loan (${money(amt)}, about ${Math.round((r-1)*100)}% a year)`:`Take a personal loan (${money(amt)}, about ${Math.round((r-1)*100)}% a year)`,loan:{k:'debt',amt,...amort(amt,r-1,12)},t:inc?'The bank approves a working-capital loan. Repayments start next month, whatever happens.':'The loan is in your name, not the company\'s. Repayments start next month.'});
  if(lev().budget>0)ch.push({l:'Cut costs: halve marketing, cancel unused tools',fx:{morale:-3,hype:-3},levB:.5,t:'Growth slows a little. The cash lasts a lot longer.'});
  if(mrr()>0)ch.push({l:'Raise prices for new customers by 15%',lev:{price:Math.round(Math.max(1,lev().price)*115)/100},fx:{usersPct:-4},t:'A few people complain. Most pay.'});
- ch.push({l:'Ask an angel for a small bridge',odds:Math.min(.7,.2+S.hype/160+(mrr()>0?.1:0)),win:{fx:{cash:Math.round(b*6),own:-5,morale:4},t:'An angel wires six months of runway for a slice of the company.'},lose:{fx:{morale:-5},t:'Three meetings, three polite nos. Nobody wants to fund a company that is about to run out of money.'}});
+ if(!opening)ch.push({l:'Ask an angel for a small bridge',odds:Math.min(.7,.2+S.hype/160+(mrr()>0?.1:0)),win:{fx:{cash:Math.round(b*6),own:-5,morale:4},t:'An angel wires six months of runway for a slice of the company.'},lose:{fx:{morale:-5},t:'Three meetings, three polite nos. Nobody wants to fund a company that is about to run out of money.'}});
+ if(!ch.length)return false
  M={k:'event',e:{title:`Runway check: about ${Math.max(1,Math.floor(rw))} month${rw<2?'':'s'} of cash left`,text:`You are spending ${money(b)} more than you earn each month. Most startups die from running out of cash, not from competitors. ${no?no+' You can still cut, charge more or ask for a bridge.':'You can borrow, cut, charge more or ask for a bridge.'} Every option has a cost; doing nothing is the most expensive.`,c:ch}};return true}
 /* loans are priced like real ones: an equal monthly instalment (EMI) that pays interest on what is still owed */
 function amort(P: number,rate: number,n: number){const r=rate/12,emi=Math.round(r>0?P*r/(1-Math.pow(1+r,-n)):P/n);return{emi,left:emi*n}}
