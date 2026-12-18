@@ -3694,7 +3694,40 @@ function empireInfo(state: any){const sv=S;S=state;try{const listed=!!S.listed;r
  abroad:abroadList(),deals:unlockedEmpire()?deals():[],port:(S.port||[]).map((p: any)=>({n:p.n,sec:p.sec,c:p.c,stage:STAGES[p.stage],val:p.val,own:p.own,cost:p.cost,st:p.st,note:p.note,stake:Math.round(p.val*p.own/100),canAdvise:p.st==='live'&&S.mi-p.adv>=6})),
  portValue:portfolioValue(),exits:S.exits||0,ladder:ladder().map(r=>({...r,hit:(S.rankHit||[]).includes(r.id)})),legacy:legacy(),macro:S.macro&&S.mi<S.macro.until?S.macro.k:'',year:yearNow()}}finally{S=sv}}
 
+// One setup decision before month one. Old saves, demos and team starts keep their original opening.
+export function workplaceInfo(s:GameState){
+ if(s?.phase!=='garage'||s.mi!==0||s.card!=='cofounder'||s.out||s.mv||!s.workplace)return null
+ const unit=s.workplace.unit
+ const sites=[
+  {name:'Home lane',cost:0,morale:0,hype:0,detail:'Use the spare room. Keep every rupee for your first order.'},
+  {name:'Shared courtyard',cost:unit,morale:8,hype:0,detail:'Share equipment and a lunch table with the team next door.'},
+  {name:'Market road',cost:2*unit,morale:0,hype:10,detail:'Put your name where customers walk past every morning.'}
+ ]
+ return {sites,site:s.workplace.site,opened:s.workplace.opened}
+}
+function workplaceAct(a:any){
+ const info=workplaceInfo(S)
+ if(!info||info.site!=null||!Number.isInteger(a.i)||!info.sites[a.i])return 'not now'
+ const site=info.sites[a.i]
+ if(site.cost && (S.cash<site.cost||!cashKeep(site.cost)))return 'insufficient runway'
+ if(site.cost){
+  S.cash-=OUT(site.cost,'op','First workplace · '+site.name)
+  S.fin.cur.ops+=site.cost
+ }
+ S.workplace.site=a.i
+ S.morale=clamp(S.morale+site.morale)
+ S.hype=clamp(S.hype+site.hype)
+ const line=`I put up the first ${S.co} sign on ${site.name} in ${S.city}.`
+ recordPage('workplace','Our first workplace',line)
+ log(line,'good')
+}
 const ACTIONS={
+ workplace:workplaceAct,
+ doors:()=>{
+  const info=workplaceInfo(S)
+  if(!info||info.site==null||info.opened)return 'not now'
+  S.workplace.opened=true
+ },
  brand:(a: any)=>{const c=int(a.c,0,BRAND_C.length-1),e: any=int(a.e,0,BRAND_E.length-1);if(c==null||e==null)return 'bad brand';S.brand={c,e}},
  choose:(a: any)=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';if(M&&M.k==='evout')M=null;/* a result already shown never lingers past the next choice */const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder'){S.flags.priya=i===0?'cofounder':'declined'}return choose(i)},
  launch:(a: any)=>{const r=launchStart(S,KAPI(),String(a.id||''));if(r==='cash')toast('Not enough cash to build that yet');else if(r==='busy')toast('Your team is already building something');return r},
@@ -3863,6 +3896,7 @@ export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
 if(S.clim){S.twists=pickTwists(o.seed,S.origin,CTRY);for(const k of S.twists){const t=TWISTS[k].start||{};if(t.cashPct)S.cash=Math.round(S.cash*(1+t.cashPct/100)/1000)*1000;if(t.users)S.users+=t.users;if(t.hype)S.hype=clamp(S.hype+t.hype);if(t.morale)S.morale=clamp(S.morale+t.morale)}} ledInit();if(lvl>=2)S.cash+=IN(500000,'bonus','Founder level bonus');if(lvl>=6)S.cash+=IN(1500000,'bonus','Veteran founder bonus');if(lvl>=4)S.hype=clamp(S.hype+15);
  S.q=[...(G.some(c=>c.id==='s_'+sc.id&&indOK(c))?['s_'+sc.id]:[]),...G.filter(c=>c.city===city&&!c.need&&indOK(c)).slice(0,1).map(c=>c.id)];S.hist=[mrr()];S.fin.cur.start=S.cash;
  /* a company founded with real friends has its co-founders already: no made-up co-founder to accept or turn down */
+ if(!o.demo&&!o.team)S.workplace={unit:Math.max(1000,Math.round(opsG()*.15/1000)*1000),site:null,opened:false}
  if(o.team){S.flags.priya='team';S.used.push('cofounder');S.card=S.q.length?S.q.shift():scriptedCard()}
  log(`${today()}: ${S.name} starts ${S.co} (${sc.name.toLowerCase()}) in ${city} with ${money(S.cash)} in the bank.${S.runs?` Founder level ${lvl}: this is company number ${S.runs+1}.`:''}`);
  if(!o.demo)recordPage('start','Day one in '+city,({student:'I closed the placement portal and opened my project.',serial:'I kept the notebook from my last company. The first page is a list of mistakes.',heir:'I want my first customer to be someone my family doesn’t know.',quit:'I handed back my badge. Tomorrow there’s no salary to fall back on.',returnee:'I came home with savings and a lot of assumptions to test.'} as any)[S.origin]||'The call took fifteen minutes. Tomorrow I start working for myself.')
