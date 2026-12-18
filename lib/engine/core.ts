@@ -30,7 +30,7 @@ import { LATER, RARE, RELIEF } from './consequences.ts';
 import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { ORIGINS, originFor } from './origins.ts';
-import { TRAITS, TRAIT_KEYS, ASKS, AWAY, REMEMBERS } from './people.ts';
+import { TRAITS, TRAIT_KEYS, ASKS, AWAY, REMEMBERS, PASSED } from './people.ts';
 import { WORLD, weekOfDay, worldOfWeek } from './world.ts';
 import { DAYJOBS, DAYJOB_KINDS, dayKinds } from './day.ts';
 import { NEG_KINDS, negGen, negRange, negAmount, negStep, negScore, sprintGen, sprintBest, demandLabel, draftGen, draftValue, draftBest, draftWorst, PLACES, explorePick } from './play.ts';
@@ -730,6 +730,10 @@ function djRun(a: any,now: any){if(!S.clim||!S.al||(S.phase!=='garage'&&S.phase!
  if(j.k==='sales'){if(tier==='great'){ap({usersPct:2,cash:Math.round(m*.06)},'Sales call');r='They signed. A new customer, and a little cash up front.'}else if(tier==='ok'){ap({usersPct:1},'Sales call');r='A smaller deal than you hoped, but a yes.'}else r='They went quiet after the call.'}
  else if(j.k==='customer'){if(tier==='great'){ap({morale:2,hype:2,usersPct:.5},'Customer call');r='They stay, and tell two friends about how you handled it.'}else if(tier==='ok'){ap({hype:1},'Customer call');r='They stay, for now.'}else{ap({hype:-1},'Customer call');r='They leave, and say why in a review.'}}
  else if(j.k==='interview'){if(tier==='great'){S.hireDisc=.3;ap({morale:1},'Interview');r='A strong candidate is ready to join: your next hire costs 30% less.'}else if(tier==='ok'){S.hireDisc=Math.max(S.hireDisc||0,.15);r='A decent candidate: your next hire costs 15% less.'}else r='You passed on them, and you are not sure it was right.'}
+ else if(j.k==='pricing'){if(tier==='great'){ap({usersPct:1.5,hype:1},'Rival research');r='You priced and explained it better than the rival. A few of their customers switch to you.'}else if(tier==='ok'){ap({usersPct:.5},'Rival research');r='You learned enough to keep your customers from shopping around.'}else{ap({usersPct:-.5},'Rival research');r='You matched the wrong thing, and a few customers still left.'}}
+ else if(j.k==='campaign'){if(tier==='great'){ap({usersPct:2,hype:3},'Campaign');r='The campaign reached the right people. New customers came in at a good price.'}else if(tier==='ok'){ap({hype:1,usersPct:.5},'Campaign');r='A few sign-ups. You know what to change next time.'}else{ap({cash:-Math.round(m*.03)},'Campaign');r='Lots of likes, almost no customers, and the money is gone.'}}
+ else if(j.k==='quality'){if(tier==='great'){ap({hype:2,morale:1,usersPct:1},'Product fix');r='The complaints stopped. Customers who were drifting away started using you again.'}else if(tier==='ok'){ap({hype:1},'Product fix');r='Better, though not every complaint went away.'}else{ap({morale:-1},'Product fix');r='The team was busy all week and customers did not notice.'}}
+ else if(j.k==='training'){const p=(S.ppl||[]).filter((q: any)=>q.role!=='cofounder').sort((a: any,b: any)=>(a.xp||0)-(b.xp||0))[0];if(tier==='great'){if(p){p.xp=(p.xp||0)+1;p.trust=clamp((p.trust||50)+5)}ap({morale:3},'Training');r=p?`${p.n} gets faster and more confident, and trusts you a little more.`:'The team works faster, and knows you invest in them.'}else if(tier==='ok'){ap({morale:1},'Training');r='It helped a bit.'}else{ap({morale:-1},'Training');r='Nobody felt it helped.'}}
  else{if(tier==='great'){S.warm=Math.min(2,(S.warm||0)+1);S.boardConf=clamp((S.boardConf||0)+2,-30,30);r='They offer to introduce you to two partners: +4 confidence in your next pitch.'}else if(tier==='ok'){S.boardConf=clamp((S.boardConf||0)+1,-30,30);r='A friendly chat. They will remember you.'}else r='Polite, but they will not remember you.'}
  S.dj.done[j.id]={s:sc,ans,r};hbNudge('craft',sc/4,.2);
  /* the work brings the next month closer */let sooner=false;if(S.al&&S.al.b<AL.max){alRefill(now);if(S.al.b<AL.max){S.al.t=(S.al.t==null?now:S.al.t)-DJ_SOON;sooner=true;alRefill(now)}}
@@ -1282,6 +1286,32 @@ function pilotDecision(){
     t:paid?`Some of the group switch to ${rival}. You keep your cash and stop subsidising new signups.`:'Only the first group goes live this week. The team clears the backlog.'}],
   learn:paid?'A discount can become the price a buyer expects. Set an expiry date before you offer one.':'A slower rollout can protect service quality when hiring ahead of demand would stretch cash.'}
 }
+/* The opening beats. A new founder meets a rival by their second garage month and a first investor by the third, so the first
+   session already holds a competitor and a funding decision, not only the later chapters. Garage only, new games only, each once. */
+function openingBeat(){
+ const f=S.flags||(S.flags={})
+ if(!S.clim||S.phase!=='garage')return null
+ if(!f.rivalMet&&(S.mi||0)>=2){
+  if(!S.rival)S.rival={...rivalS(),n:RIV()}
+  const r=S.rival.n,spend=Math.max(10000,Math.round(burn()*.25/1000)*1000),u=Math.max(8,Math.round((S.users||0)*.12))
+  return {id:'arc',beat:'rival',title:`${r} launches in ${S.city}`,
+   text:`${r} opened this week with the same idea, a funded team and a launch offer at a lower price. Two of your early ${U()} have already asked whether you will match it.`,
+   c:[{l:`Match their launch offer for a month (${money(spend)})`,fx:{cash:-spend,users:u,hype:2},flag:{rivalMet:'price'},t:`Your ${U()} stay. ${r} notices you did not blink.`},
+      {l:'Call every early customer yourself',fx:{morale:-3,hype:4,users:Math.ceil(u/2)},flag:{rivalMet:'service'},t:`It takes two late nights. Three customers tell you ${r} never called them.`},
+      {l:'Ignore them and keep building',fx:{morale:2},flag:{rivalMet:'ignore'},t:`You ship your next feature. ${r} keeps running ads in your neighbourhood.`}],
+   learn:'A competitor launching is proof the market is real. Matching on price is the easiest response and the hardest to stop.'}
+ }
+ if(f.rivalMet&&!f.angelMet&&(S.mi||0)>=3&&!S.goal){
+  const amt=Math.max(1000000,Math.round(burn()*6/100000)*100000),pct=10
+  return {id:'arc',beat:'angel',title:'Your first investor calls',
+   text:`An angel who backed two founders you admire has been watching ${S.co}. She offers ${money(amt)} for ${pct}% of the company, about six months of what you spend, and wants an answer this month.`,
+   c:[{l:`Take ${money(amt)} for ${pct}%`,fx:{cash:amt,own:-pct,hype:4},flag:{angelMet:'took'},t:`The money lands. So does a monthly update you now owe her.`},
+      {l:`Ask for the same money for ${pct-3}%`,odds:.5,win:{fx:{cash:amt,own:-(pct-3),hype:5},flag:{angelMet:'negotiated'},t:'She laughs, then agrees. You just set your first valuation.'},lose:{fx:{morale:-3},flag:{angelMet:'lost'},t:'She passes, politely. "Come back when you have more customers."'}},
+      {l:'Stay bootstrapped for now',fx:{morale:4},flag:{angelMet:'declined'},t:`You keep all of ${S.co}. The bank balance has to carry you a little longer.`}],
+   learn:'Early money buys time, and costs a share of everything the company becomes. The percentage you give now sets the price of the next round.'}
+ }
+ return null
+}
 function drawCard(){S.cardWhy=''
  // Honour an explicit introduction before drawing the normal sector queue.
  if(S.mi===1&&S.flags?.pilotStart&&!S.flags.pilot){
@@ -1289,6 +1319,7 @@ function drawCard(){S.cardWhy=''
   if(deal){S.arcCard=deal;S.card='arc';return save(),render()}
  }
  const era=eraDue();if(era){S.card=era.id;return save(),render()}
+ {const beat=openingBeat();if(beat){S.arcCard=beat;S.card='arc';return save(),render()}}
  /* queued cards (sector card, home-city card, live cards) still respect their own conditions: one that no longer fits is skipped */
  while(S.q.length){const id=S.q.shift(),c=id==='live'?null:cardById(id);if(c&&c.when&&!c.when(S))continue;S.card=id;return save(),render()}
  const pilot=pilotDecision()
@@ -1428,7 +1459,7 @@ function tick(dt: any,mode: any){const offline=!!mode&&mode!=='live';if(S.phase!
  if(M&&M.k==='event'&&M.dl){if(mode==='offline')M.dl+=dt;else if(mode==='live'&&S.clock>=M.dl)evTimeout()}
  if(S.b.some((b:any)=>b.up&&b.up<=S.clock)||S.campus?.jobs?.length)campusStep(0,offline);
  {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;alUse();/* the teaser planted when the months ran out happens early in this month */if(S.hook&&S.mi>=S.hook.at)S.nextEvent=Math.min(S.nextEvent==null?Infinity:S.nextEvent,S.clock+20);S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();investorStep();endlessMonth();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops);rivalStep();leaderStep();longStep();shockStep();seatStep();needStep();climStep();moraleStep();if(S.phase==='over')return;if(S.insolv&&S.phase==='hq'&&!offline){S.insolv=0;end('broke');return}}}
- S.pend=S.pend.filter((p: any)=>{if(S.clock<p.at)return true;S.staff[p.r]=st(p.r)+1;if(p.c&&S.cities.includes(p.c)){const pl=placeOf(p.c);pl[p.r]=(pl[p.r]||0)+1}const mentor=mentorJoin(p.r);const newbie=personJoin(p.r,p.alum);
+ S.pend=S.pend.filter((p: any)=>{if(S.clock<p.at)return true;S.staff[p.r]=st(p.r)+1;if(p.c&&S.cities.includes(p.c)){const pl=placeOf(p.c);pl[p.r]=(pl[p.r]||0)+1}const mentor=mentorJoin(p.r);const newbie=personJoin(p.r,p.alum);passedOver(newbie);
  if(mentor&&newbie)newbie.xp=(newbie.xp||0)+1;log(`Your new ${rn(p.r).toLowerCase()} finished their notice period and joined.`,'good');firstMoment('r',p.r,offline);if(!offline)toast(`New ${rn(p.r).toLowerCase()} has joined`);return false});
  const m=mrr(),pr=payroll(),op=opsCost();S.cash+=ACC(m/120*dt,pr/120*dt,op/120*dt);S.peak=Math.max(S.peak,m);{const c=S.fin.cur;c.rev+=m/120*dt;c.sal+=pr/120*dt;c.ops+=op/120*dt;c.mk=(c.mk||0)+lev().budget/120*dt}
  if(S.cash<0){ledInit().acc.un+=-S.cash;S.ap=(S.ap||0)-S.cash;S.cash=0;S.morale=clamp(S.morale-.5*dt);if(!offline&&rng()<dt/20)toast('Salaries are late: morale is dropping')}
@@ -3215,6 +3246,11 @@ function msgResolve(m: any,i: any,late: any){if(m.pid||m.rt||m.c.length>1)hbNudg
  if(!late&&S.phase==='garage'&&S.gateAt>S.ts&&m.c.length>1)S.gateAt=S.ts
  if(!late){stat('reply');albumAdd(m.learn,m.title)}m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');if(m.world&&!late)emit({t:'feed',k:'world',m:`${worldOfWeek(m.world).n}: chose "${c.l}"`});if(late)m.late=1;m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
 function inboxStep(){(S.inbox||[]).forEach((m: any)=>{/* news and notes with nothing to decide are filed after two months */if(!(m.c&&m.c.length)&&!m.read&&(S.mi||0)-(m.mi||0)>=2)m.read=1;if(m.c&&m.c.length&&!m.res&&m.exp==null)m.exp=(m.mi||0)+3;if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp){/* in the home office the inbox is easy to miss: an unopened message waits up to two more months before it decides for you */if(S.phase==='garage'&&!m.read&&(m.ext||0)<2){m.exp++;m.ext=(m.ext||0)+1;return}msgResolve(m,m.c.length-1,true)}})}
+/* An early hire in the same role, promised more or wanting more, asks who leads now (people.ts PASSED). Once per person. */
+function passedOver(nb: any){if(!S.clim||!nb||nb.role==='cofounder')return;const mi=S.mi||0;if((S.inbox||[]).some((m: any)=>m.pid&&!m.res))return;
+ const old=(S.ppl||[]).find((p: any)=>p!==nb&&p.role===nb.role&&mi-p.mi>=6&&p.passed==null&&(p.pr||p.career||p.tr==='ambitious'||p.tr==='loyal'));if(!old)return;old.passed=mi;
+ const promised=old.pr?old.pr.what:old.career&&!old.career.kept?old.career.what:'';
+ const e: any=PASSED(old,nb,{sal:ROLES[old.role]?roleSal(old.role):0,rival:(S.rival&&S.rival.n)||'',promised,role:rn(old.role).toLowerCase()});inboxAdd({...e,pid:old.id,from:old.n,exp:mi+2});log(`${old.n} wants to know who ${nb.n} reports to.`)}
 function personJoin(r: any,al: any){if(!S.clim)return;const ppl=(S.ppl=S.ppl||[]);if(ppl.filter((p: any)=>p.role!=='cofounder').length>=6&&!al)return;const n=(S.pplN=(S.pplN||0)+1);
  ppl.push(al?{id:'p'+n,n:al.n,role:r,tr:TRAIT_KEYS.includes(al.tr)?al.tr:TRAIT_KEYS[0],trust:70,mi:S.mi||0,xp:al.xp||0,from:al.co||''}:{id:'p'+n,n:pickName(hh('pg',n)%2?'f':'m','ppl'+n),role:r,tr:TRAIT_KEYS[hh('tr',n)%TRAIT_KEYS.length],trust:50,mi:S.mi||0,xp:0});return ppl[ppl.length-1]}
 /* Memory: people keep the last few things you did for (or to) them, and any promise you made. */
