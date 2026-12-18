@@ -15,7 +15,7 @@ test('a new player: open, start, then the steps they reach, each once', () => {
   assert.deepEqual(observe(r, snap({ phase: 'intro' }), T0), []);
   assert.deepEqual(observe(r, snap(), T0 + 60e3), ['started']);
   assert.deepEqual(observe(r, snap(), T0 + 61e3), []);
-  assert.deepEqual(observe(r, snap({ mi: 1, mrr: 4000, team: 1 }), T0 + 120e3), ['month1', 'revenue', 'hire']);
+  assert.deepEqual(observe(r, snap({ mi: 1, mrr: 4000, team: 1 }), T0 + 120e3), ['month1', 'hire']);
   assert.deepEqual(observe(r, snap({ phase: 'hq', mi: 4, mrr: 9000, team: 3 }), T0 + 400e3), ['month3', 'campus']);
   assert.equal(mark(r, 'move1', T0 + 401e3), true);
   assert.equal(mark(r, 'move1', T0 + 402e3), false);

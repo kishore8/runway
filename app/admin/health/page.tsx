@@ -53,7 +53,6 @@ const STEP_LABEL: Record<(typeof STEPS)[number], string> = {
   started: 'Started the company',
   move1: 'Made a first decision',
   month1: 'Finished month 1',
-  revenue: 'First revenue',
   hire: 'First hire',
   min5: '5 minutes of play',
   month3: 'Reached month 3',
@@ -171,7 +170,7 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
                 })}
               </tbody>
             </table>
-            <p className="muted" style={{ marginTop: 10 }}>Some steps can come in a different order (a first hire before first revenue), so a later row can be higher than the one above it.</p>
+            <p className="muted" style={{ marginTop: 10 }}>Some steps can come in a different order (month 3 before a first hire), so a later row can be higher than the one above it.</p>
           </>
         )}
         <h2 style={{ marginTop: 28 }}>Players coming back</h2>

@@ -3,7 +3,7 @@
  *
  * Kept in localStorage as one small record per browser. The id is random and only links the steps of
  * this browser's first game to each other, so the health page can show where new players stop
- * (opened the game → named a company → first month → first revenue → first hire → 5 minutes → ...).
+ * (opened the game → named a company → first month → first hire → 5 minutes → ...).
  * A browser that first opens the game on an existing company, or a founder who has finished runs
  * before, is not a new player: the record switches itself off and sends nothing.
  *
@@ -19,7 +19,6 @@ export const STEPS = [
   'started', // company created
   'move1', // first decision after starting
   'month1', // first game month finished
-  'revenue', // first paying customers (revenue above zero)
   'hire', // first teammate
   'min5', // 5 minutes of active play
   'month3',
@@ -94,7 +93,6 @@ export function observe(rec: Rec, s: Snap, now: number): Step[] {
   hit('started', live);
   if (!rec.done.includes('started')) return out; // nothing below counts for a company this record did not see start
   hit('month1', live && s.mi >= 1);
-  hit('revenue', live && s.mrr > 0);
   hit('hire', live && s.team > 0);
   hit('month3', live && s.mi >= 3);
   hit('campus', s.phase === 'hq');
