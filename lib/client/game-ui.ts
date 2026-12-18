@@ -355,7 +355,7 @@ function mkBld(b: any){const T=THREE,g=new T.Group(),[a0,dk0]=B[b.t].col,TH0=CTH
    g.userData.crown=crown;g.add(box(1.64,.067,1.64,crown,0,.49+h,0))
    for(const x of [-.77,.77])g.add(box(.05,h,.065,crown,x,.55+h/2,.76))
   }
-  g.add(box(1.62,.08,1.62,C3(a).lerp(C3(0xffffff),.15),0,.55+h,0));if(!br){const bi=E.brandInfo(S);g.add(box(1.53,.1,1.53,C3(bi.color),0,.55+h-.12,0));const sg=signBoard((bi.mark+' '+String(S.co||'')).slice(0,14),bi.color,'#fff',1.2,.36);sg.position.set(0,.55+Math.min(h*.5,1.1),.77);g.add(sg)}g.add(rbox(1.1,.4,1.1,C3(a).lerp(C3(0x222222),.1),0,.75+h,0,.05));
+  g.add(box(1.62,.08,1.62,C3(a).lerp(C3(0xffffff),.15),0,.55+h,0));if(!br){const bi=E.brandInfo(S);g.add(box(1.53,.1,1.53,C3(bi.color),0,.55+h-.12,0));const sg=signBoard(bi.sign,bi.color,'#fff',1.2,.36);sg.position.set(0,.55+Math.min(h*.5,1.1),.77);g.add(sg)}g.add(rbox(1.1,.4,1.1,C3(a).lerp(C3(0x222222),.1),0,.75+h,0,.05));
   g.add(box(.9,.39,.06,0x1c304a,0,.36,.99),box(1.26,.065,.4,0xeeb661,0,.58,1.04));
   for(const x of [-.37,0,.37])g.add(box(.027,.4,.04,0xffdb9a,x,.36,1.03));
   if(b.lvl>=4){const hp=cyl(.45,.45,.05,0x3b3f45,0,.98+h,0,24);g.add(hp);g.add(meshAt(new T.CircleGeometry(.3,20),new T.MeshStandardMaterial({map:signTex('H','#3b3f45','#ffd34d')}),0,1.01+h,0,false).rotateX(-Math.PI/2))}
@@ -3004,11 +3004,39 @@ function deptsHTML(){const di=E.deptInfo();if(!di)return '<h2>Your company</h2><
   <p class="dn">${esc(d.note)}</p>
   <p class="muted dt">${di.hq?`${d.head?`Led by ${esc(d.head)}`:'No one leads this yet: you cover it'}${d.team?` · ${d.team} ${d.team===1?'person':'people'}`:''}${d.blds.length?` · ${d.built} of: ${d.blds.map((t: any)=>esc(bname(t))).join(', ')}`:''}`:'You'}</p>
   ${fixL(d)}</section>`).join('')}</div><div class="row"><button class="btn alt" data-act="close">Close</button></div>`}
+function industryHTML(){
+ const data=E.industryInfo()
+ if(!data)return ''
+ const outcome=(v:any,fee:number)=>{
+  const net=v.sales-fee
+  return `<p style="margin:6px 0">${esc(v.summary)}</p><small class="muted">${net<0?'−':'+'}${money(Math.abs(net))} after fee · ${v.users>0?'+':''}${fmt(v.users)} customers</small>`
+ }
+ const last=data.last
+ const body=data.active?`<div class="hire-tip"><b>${esc(data.active.order.label)} · Booked</b>
+   <p>Paid ${money(data.active.order.fee)}. Forecast for month-end</p>
+   ${outcome(data.active.result,data.active.order.fee)}</div>`:
+  data.options.map(p=>`<section style="border:1px solid #8196b644;background:#8196b609;border-radius:14px;padding:14px;margin:10px 0">
+   <b>${esc(p.label)}</b><p class="muted" style="margin:6px 0">${esc(p.detail)}</p>
+   ${outcome(p.result,p.fee)}
+   <button style="width:100%;min-height:44px;margin-top:12px" class="btn alt" data-act="operate" data-v="${p.id}|${p.month}|${p.fee}" ${p.lock||S.cash<p.fee?'disabled':''}>
+   ${esc(p.lock||(p.fee?'Commit · '+money(p.fee):'Commit at no cost'))}</button></section>`).join('')
+ return `<section style="margin:18px 0"><h3>${esc(data.title)}</h3>
+  <b style="color:#ffca72">${esc(data.metric)} · ${fmt(data.opening.carry)} ${esc(data.unit)}</b>
+  <p class="muted">${esc(data.help)}</p>
+  ${data.active?.result.lesson||(!data.active&&last?.lesson)?`<p class="hire-tip"><b>${data.active?'Forecast':'Last result'}</b> · ${esc(data.active?.result.lesson||last.lesson)}</p>`:''}
+  ${last?`<details class="fold"><summary>Last result · ${esc(last.label)}</summary>${outcome(last,last.fee)}</details>`:''}
+  ${data.active?'':'<p>Choose up to one plan this month. Pay once now. Forecasts change with your team and capacity until month-end.</p>'}
+  ${body}
+  <div class="row"><button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div>
+ </section>`
+}
+
 function opsHTML(){const o=E.opsInfo();if(!o)return '<h2>Operations</h2><p class="muted">Operations opens on your campus.</p><button class="btn alt" data-act="close">Close</button>';
  const hc=o.health>=75?'good':o.health>=55?'':'red',msg=(m: any)=>{const left=m.exp!=null?m.exp-(S.mi||0):null;return `<div class="msg ${m.res?'':'open'}"><div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(dstr(m.mi))}</span></div><p>${esc(m.text||'')}</p>${!m.res?`<div class="choices">${shuf(m.c,m.id).map(([c,i]: any)=>`<button class="btn alt sm" data-act="msg" data-v="${m.id}|${i}">${esc(c.l)}${c.odds?oddsTag(c):''}</button>`).join('')}</div><p class="muted msg-exp">${left!=null&&left<=0?'Needs a decision this month':'Needs a decision soon'}. If nobody decides: "${esc(m.c[m.c.length-1].l)}".</p>`:`<p class="msg-res">${m.pick?`<b>${/^Your ops lead/.test(m.res)?'Handled':'You chose'}:</b> ${esc(m.pick)}. `:''}${esc(m.res)}</p>`}</div>`};
  return `<h2>Operations</h2><div class="stat2"><div><span class="muted">Health</span><b class="${hc}">${o.health} / 100</b></div><div><span class="muted">${esc(o.metric)}</span><b>${esc(o.value)}</b><small class="muted">Good is ${esc(o.good)}</small></div><div><span class="muted">Capacity used</span><b class="${o.load>85?'red':''}">${o.load}%</b></div><div><span class="muted">Work per person</span><b class="${o.stretch>1.2?'red':''}">${o.stretch}×</b></div></div>
   <p class="muted">${o.churnCost>0?`<b class="red">Weak operations are costing you customers: about ${o.churnCost}% more leave each month.</b> `:''}${o.season?`${esc(o.season)} is adding demand this month. `:''}${o.debt>0?`Unsolved problems are dragging health down by ${o.debt} points. `:''}${o.lead?`Your ops lead handles small problems and brings you the big ones.`:`You have no ops lead, so every problem comes to you. <button class="linkbtn" data-act="team">Hire one</button>.`}</p>
-  ${o.open.length?`<h3>Today</h3>${o.open.map(msg).join('')}`:'<p class="muted">Nothing needs you right now. A new day usually brings something.</p>'}
+  ${industryHTML()}
+  ${o.open.length?`<h3>Today</h3>${o.open.map(msg).join('')}`:'<p class="muted">No open operations issues.</p>'}
   ${o.recent.length?`<h3>Recently</h3>${o.recent.map(msg).join('')}`:''}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`}
 /* Inbox: messages from your people, the market and your past decisions. Answer now, or let them expire. */
 const inboxUnread=()=>(S.inbox||[]).filter((m: any)=>m.c?!m.res&&m.ans==null:!m.read).length+((OFFERS&&OFFERS.incoming)||[]).length;
@@ -3216,7 +3244,7 @@ function campusPage(t?:string){
  return `<h2>Campus projects</h2><p class="muted">Teams work in parallel across your cities. Each facility type runs one project at a time.</p>
  ${plan?`<div class="hire-tip">Podcast bookings · ${plan.served}/${plan.target} ready<br>Free capacity ${fmt(plan.free)} · Team limit ${fmt(plan.team)}<br>${esc(bname(S.broadcast.facility))} and ${esc(rn(S.broadcast.role))} hires improve coverage.</div>`:''}
  ${S.campus?.last?`<p>${esc(S.campus.last)}</p>`:''}
- <div class="row" style="flex-wrap:wrap">${t?campusLink():''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="campusRoad">Product roadmap</button>${E.chainInfo(S)?'<button class="btn alt sm" data-act="chain">Suppliers</button>':''}<button class="btn alt sm" data-act="cityMenu">New city</button></div>
+ <div class="row" style="flex-wrap:wrap">${t?campusLink():''}<button class="btn alt sm" data-act="bldList">Buildings</button>${E.industryInfo()?'<button class="btn alt sm" data-act="ops">Operations</button>':''}<button class="btn alt sm" data-act="campusRoad">Product roadmap</button>${E.chainInfo(S)?'<button class="btn alt sm" data-act="chain">Suppliers</button>':''}<button class="btn alt sm" data-act="cityMenu">New city</button></div>
  ${cards}<button class="btn alt" data-act="close">Close</button>`
 }
 
@@ -3289,7 +3317,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='blist'){const ci=vci(),mine=S.b.filter((b: any)=>Math.floor(b.i/PLOT)===ci),free=Array.from({length:PLOT},(_,k)=>ci*PLOT+k).filter(i=>plotOpen(i)&&!S.b.some((b: any)=>b.i===i));
   const grp: any=[];mine.forEach((b: any)=>{const g=grp.find((x: any)=>x.t===b.t);if(g)g.l.push(b);else grp.push({t:b.t,l:[b]})});
    if(M.capacity){const rank=(g:any)=>['farm','wh'].includes(g.t)?0:1;grp.sort((a:any,b:any)=>rank(a)-rank(b))}
-   h=`<h2>Your buildings in ${esc(vcity())}</h2>${campusLink()}${queuePanel()}<div class="blist">${grp.map((g: any)=>{const top=g.l.reduce((a: any,b: any)=>b.lvl>a.lvl?b:a,g.l[0]),n=g.l.length,st2=(b: any)=>b.queued?'Queued · L'+(b.lvl+1):b.lvl?'Level '+b.lvl:'Being built';return `<div class="bitem">${sprite(g.t,top.lvl)}<div><b class="lil" style="font-size:17px">${bn(top)}${n>1?` <span class="muted">×${n}</span>`:''}</b><div class="muted">${n>1?g.l.map(st2).join(', '):st2(top)}${g.l.some((b: any)=>b.up)?' · working…':''}</div></div>${n>1?`<div class="bcopies">${g.l.map((b: any,k: any)=>`<button class="btn alt sm" data-act="tile" data-v="${b.i}" title="${esc(bn(b))} ${k+1}: ${st2(b)}">#${k+1}</button>`).join('')}</div>`:`<button class="btn alt" data-act="tile" data-v="${top.i}">Open</button>`}</div>`}).join('')}</div>
+   h=`<h2>Your buildings in ${esc(vcity())}</h2>${campusLink()} ${E.industryInfo()?'<button class="btn alt sm" data-act="ops" style="min-height:44px">Operations</button>':''}${queuePanel()}<div class="blist">${grp.map((g: any)=>{const top=g.l.reduce((a: any,b: any)=>b.lvl>a.lvl?b:a,g.l[0]),n=g.l.length,st2=(b: any)=>b.queued?'Queued · L'+(b.lvl+1):b.lvl?'Level '+b.lvl:'Being built';return `<div class="bitem">${sprite(g.t,top.lvl)}<div><b class="lil" style="font-size:17px">${bn(top)}${n>1?` <span class="muted">×${n}</span>`:''}</b><div class="muted">${n>1?g.l.map(st2).join(', '):st2(top)}${g.l.some((b: any)=>b.up)?' · working…':''}</div></div>${n>1?`<div class="bcopies">${g.l.map((b: any,k: any)=>`<button class="btn alt sm" data-act="tile" data-v="${b.i}" title="${esc(bn(b))} ${k+1}: ${st2(b)}">#${k+1}</button>`).join('')}</div>`:`<button class="btn alt" data-act="tile" data-v="${top.i}">Open</button>`}</div>`}).join('')}</div>
   <p class="muted">Free plots here: ${free.length}. Buy land to get more.</p>${free.length?`<button class="btn" data-act="tile" data-v="${free[0]}">Build on a free plot</button>`:''} <button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='playbook'){const groups=[...new Set(REGS.map(r=>r.stage))];
   h=`<h2>The Founder's Playbook</h2><p>How to set up a ${esc(/^[A-Z]{2,}/.test(sec().name)?sec().name:sec().name.toLowerCase())} business in India, in the order most founders do it. Tap any step to see the portal, the documents and the cost.</p>
@@ -3699,6 +3727,7 @@ const A: any={
  forecast:()=>runForecast(),
  saveGoogle:()=>saveToGoogle(),
  gsLater:()=>{const w=LM&&LM.why;LM=null;if(w==='league')A.leagues();else renderModal()},
+ operate:(v:string)=>{const [id,month,fee]=v.split('|');send({type:'operate',id,i:+month,budget:+fee})},
  ops:()=>{LM={k:'ops'};renderModal()},depts:()=>{LM={k:'depts'};renderModal()},
  deptFix:(v: any)=>{const[k,x]=String(v).split(':');if(k==='hire')return A.hire1(x);if(k==='build')return A.coach('build');if(A[x])return A[x]()},
  inbox:()=>{LM={k:'inbox'};renderModal();if((S.inbox||[]).some((m: any)=>!m.c&&!m.read))send({type:'inboxRead'})},

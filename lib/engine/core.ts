@@ -8,6 +8,7 @@
  */
 import { cofounderLines, cofLines } from './cofounder.ts';
 import { G_MORE } from './scenarios.ts';
+import * as Industry from './industry.ts';
 import * as Track from './track-record.ts';
 import * as Campus from './campus.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
@@ -699,7 +700,14 @@ function worldStep(now: any){if(!S.clim||!now||(S.phase!=='garage'&&S.phase!=='h
 export function worldInfo(now:number){const wk=weekOfDay(alDay(now)),w=worldOfWeek(wk),m=S&&(S.inbox||[]).find((x: any)=>x.world===wk);
  const next=new Date((wk*7-3+7)*864e5-19800000);return{wk,id:w.id,n:w.n,title:w.make({co:(S&&S.co)||'your company',rival:''}).title,pick:m&&m.res?m.pick:null,mid:m&&!m.res?m.id:null,ends:next.getTime()}}
 const BRAND_C=['#e4572e','#2e86de','#20bf6b','#8854d0','#f7b731','#eb3b5a','#0fb9b1','#4b6584'],BRAND_E=['●','▲','■','◆','★','✚'];
-function brandOf(s: any){const b: any=s.brand||{},h=hh('brand',String(s.co||'')),c=b.c!=null?b.c:h%BRAND_C.length,e=b.e!=null?b.e:(h>>3)%BRAND_E.length;return{c,e,color:BRAND_C[c],mark:BRAND_E[e]}}
+function brandOf(s:any){
+ const b=s.brand||{},company=String(s.co||'')
+ const h=hash(`${s.name}|${s.co}|brand|${company}`)
+ const c=Number.isInteger(b.c)&&BRAND_C[b.c]?b.c:h%BRAND_C.length
+ const e=Number.isInteger(b.e)&&BRAND_E[b.e]?b.e:(h>>>3)%BRAND_E.length
+ const mark=BRAND_E[e]
+ return {c,e,color:BRAND_C[c],mark,sign:[mark,company.trim()||'HQ'].filter(Boolean).join(' ')}
+}
 export function brandInfo(state?:any){const s=state||S;return{...brandOf(s),colors:BRAND_C,marks:BRAND_E}}
 export function milestoneInfo(){if(!S||(S.phase!=='garage'&&S.phase!=='hq'))return null;const g: any=GOALS[S.goal];if(!g)return null;let at=goalAt(g),cur=mrr();
  if(S.phase==='garage'){const u=GOALS[0].at;return{n:'Campus',d:'Reach the revenue that moves you into a campus.',pct:Math.max(0,Math.min(100,Math.round(100*cur/Math.max(1,u)))),left:Math.max(0,u-cur)}}
@@ -1085,6 +1093,7 @@ function rivalStep(){if(S.phase!=='hq')return;if(!S.rival)S.rival={...rivalS(),n
  else if(mv.news==='weakened')log(`${n} is losing customers to you. Your better value is paying off.`,'good');
  else if(mv.news==='priceUp')log(`${n} raised its prices back toward normal.`)}
 function closeMonth(rev: any,sal: any,ops: any){
+ if(S.industry?.order)industryClose()
  if(S.broadcast?.stage==='live' && S.phase==='hq'){
   const result=settleAir(S,cap())
   if(result){
@@ -3499,6 +3508,51 @@ function boardStep(){if(!S.clim||S.phase!=='hq')return;const mi=S.mi||0,pr=S.pro
    ops person, morale, and problems left unsolved (debt). Below 60 it costs customers. A problem
    arrives every real day you play (from its real cause), and more when health is poor. An ops lead
    handles the small ones. New games only. */
+function industryInputs():Industry.Inputs{
+ const conditions=opsNow()
+ return {sector:S.sector,mi:S.mi,users:S.users,revenue:S.hist?.[S.hist.length-1]??mrr(),season:conditions.se,health:conditions.h,
+   free:cap()-S.users,staff:S.staff||{},sites:Object.fromEntries(['farm','wh','hub','shield','lab'].map(t=>[t,sum(t)]))}
+}
+export function industryInfo(){
+ if(!S?.clim||S.phase!=='hq')return null
+ const sector=Industry.config(S.sector)
+ if(!sector)return null
+ const x=industryInputs(),history=S.industry,order=history?.order
+ const opening=Industry.opening(x,history?.last)
+ return {...sector,opening,last:history?.last,active:order?{order,result:Industry.forecast(x,order,history.last)}:null,
+   options:order?[]:sector.choices.map(c=>{
+    const q=Industry.quote(x,c.id)!
+    return {...q,detail:c.detail,result:Industry.forecast(x,q,history?.last),lock:Industry.lock(x,c.id,history?.last)}
+   })}
+}
+function operate(a:any){
+ if(S.phase!=='hq'||!S.clim||S.industry?.order)return 'plan unavailable'
+ if(a.i!==S.mi)return no('The month changed. Review the new plan before booking.')
+ const x=industryInputs(),order=Industry.quote(x,a.id)
+ if(!order||Industry.lock(x,a.id,S.industry?.last))return 'invalid plan'
+ if(a.budget!==order.fee)return no('The quote changed. Check this month’s fee and try again.')
+ if(order.fee>S.cash||order.fee>0&&!cashKeep(order.fee))return no('Keep one month of expenses in reserve before booking.')
+ S.cash-=OUT(order.fee,'op',order.label)
+ S.fin.cur.ops+=order.fee
+ S.industry={...S.industry,order}
+ log(order.label+' · '+money(order.fee)+' committed.')
+ toast('Plan booked for this month.')
+}
+function industryClose(){
+ const history=S.industry,order=history?.order
+ if(!order||S.phase!=='hq'||order.month>=S.mi)return
+ const result=Industry.forecast(industryInputs(),order,history.last)
+ history.last={...result,fee:order.fee,label:order.label}
+ delete history.order
+ S.users+=result.users
+ S.opsDebt=Math.max(0,(S.opsDebt||0)+result.debt)
+ S.cash+=IN(result.sales,'sale',order.label)
+ S.fin.cur.sale=(S.fin.cur.sale||0)+result.sales
+ const change=(result.users>0?'+':'')+fmt(result.users)
+ log(order.label+' · '+result.summary+' · '+change+' customers',result.users<0?'bad':'good')
+ if(!QUIET)toast(order.label+' · '+change+' customers')
+}
+
 const opsCfg=()=>(OPS as Record<string, any>)[S.sector]||OPS[ARCH()]||OPS.software;
 function opsNow(){const mi=S.mi||0,se=S.clim?seasonNow().mul:1,c=Math.max(1,cap()),load=S.users*se/c,crewT=S.opsCrew&&S.opsCrew.until>mi?S.opsCrew.n:0;
  const crew=1+st('ops')*rw('ops')*1.5+sum('wh')*bw('wh')*.5+sum('hub')*.3+crewT,stretch=UB()*se/8000/crew,boost=S.opsBoost&&S.opsBoost.until>mi?S.opsBoost.v:0;
@@ -3618,6 +3672,7 @@ const ACTIONS={
  hire:(a: any)=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';const e: any=hire(a.r,a.i!=null&&a.i>0?S.cities[int(a.i,1,99)]:null);cameo('hire');return e},
  fire:(a: any)=>{if(S.phase!=='hq'||!ROLES[a.r])return 'bad role';return fire(a.r,a.i!=null&&a.i>0?S.cities[int(a.i,1,99)]:null)},
  cityLead:(a: any)=>{if(S.phase!=='hq')return 'not now';const c=S.cities[int(a.i,1,99)??-1];if(!c||c===homeCity())return 'bad city';const L=(S.leads=S.leads||{});if(!a.id){delete L[c];return null}const p=(S.ppl||[]).find((x: any)=>x.id===a.id);if(!p)return 'bad person';for(const k in L)if(L[k]===p.id)delete L[k];L[c]=p.id;p.trust=Math.min(100,(p.trust??50)+5);log(`${p.n} now leads ${c}.`,'good');return null},
+ operate,
  campus:campusAct,
  builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=builderCost();if(S.cash<c){toast(`Not enough cash: another builder costs ${money(c)}`);return 'cash'}S.cash-=OUT(c,'hire','Another builder crew');S.builders++;campusStep(0,false);log('You hired another builder.','good')},
  pitch:()=>{if(S.phase!=='hq'||M)return 'not now';const g=GOALS[S.goal];if(g&&g.ipo)return pitchStart();return raiseStart()},
