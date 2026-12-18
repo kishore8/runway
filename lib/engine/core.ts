@@ -147,7 +147,7 @@ const G: any[]=[
  {id:'burnout',title:'Running on fumes',text:'You have worked 41 days straight. Someone at home hid your laptop charger.',c:[
   {l:'Take a week off',fx:{morale:30,usersPct:-3},t:'You come back with three ideas and a working brain.'},
   {l:'Push through',fx:{morale:-20,users:120},t:'More features. Less of you.'}]},
- {id:'hire',when:(S: any)=>!(S.team>0),title:'Your first hire',text:'A sharp engineer from a tier-2 college wants ₹1.2 lakh a month and some ESOPs.',c:[
+ {id:'hire',when:(S: any)=>!S.firstOrder&&!(S.team>0),title:'Your first hire',text:'A sharp engineer from a tier-2 college wants ₹1.2 lakh a month and some ESOPs.',c:[
   {l:'Hire her, with ESOPs',fx:{team:1,morale:8,own:-2},t:'You ship twice as fast. Payroll stress doubles too.'},
   {l:'Not yet',fx:{morale:-4},t:'You keep doing everything yourself.'}]},
  {id:'accel',title:'Accelerator deadline',text:'A top accelerator closes applications tonight. Very few get in.',c:[
@@ -1297,9 +1297,10 @@ function openingBeat(){
  if(!f.rivalMet&&(S.mi||0)>=2){
   if(!S.rival)S.rival={...rivalS(),n:RIV()}
   const r=S.rival.n,spend=Math.max(10000,Math.round(burn()*.25/1000)*1000),u=Math.max(8,Math.round((S.users||0)*.12))
+  const early=foundingEmployee(),loyal=early?.tr==='loyal',ambitious=early?.tr==='ambitious'
   return {id:'arc',beat:'rival',title:`${r} launches in ${S.city}`,
    text:`${r} opened this week with the same idea, a funded team and a launch offer at a lower price. Two of your early ${U()} have already asked whether you will match it.`,
-   c:[{l:`Match their launch offer for a month (${money(spend)})`,fx:{cash:-spend,users:u,hype:2},flag:{rivalMet:'price'},t:`Your ${U()} stay. ${r} notices you did not blink.`},
+   c:[{l:`Match their launch offer for a month (${money(spend)})`,fx:{cash:-spend,users:ambitious?u+5:u,hype:2},flag:{rivalMet:'price'},t:ambitious?`${early.n} wins extra sign-ups by explaining the offer in person.`:`Your ${U()} stay. ${r} notices you did not blink.`},
       {l:'Call every early customer yourself',fx:{morale:-3,hype:4,users:Math.ceil(u/2)},flag:{rivalMet:'service'},t:`It takes two late nights. Three customers tell you ${r} never called them.`},
       {l:'Ignore them and keep building',fx:{morale:2},flag:{rivalMet:'ignore'},t:`You ship your next feature. ${r} keeps running ads in your neighbourhood.`}],
    learn:'A competitor launching is proof the market is real. Matching on price is the easiest response and the hardest to stop.'}
@@ -1389,6 +1390,12 @@ function mentorJoin(role:string){
 }
 function unlockHQ(){for(const id in S.reg)S.reg[id].ok=1;S.phase='hq';S.clock=0;S.nextRaid=100;S.nextEvent=50;S.cd=0;
  S.b=[{t:'hq',lvl:1,i:HQI,s:0,up:0},{t:'sales',lvl:1,i:HQI-1,s:0,up:0},{t:'farm',lvl:1,i:HQI+GW,s:0,up:0}];S.land=S.land||{};S.gP=1;
+ const early=foundingEmployee()
+ if(early){
+  S.team=Math.max(0,S.team-1)
+  S.staff[early.role]=st(early.role)+1
+  log(early.n+' moved from the garage into the first campus.','good')
+ }
  S.miU=S.mi;companyVoice('campus','First campus in '+S.city);if(perk(7))S.builders=Math.max(S.builders,2);S.users=Math.min(S.users,cap());log(`${S.co} crossed ₹1 crore ARR. Welcome to your campus in ${S.city}.`,'good');M={k:'unlock'};snd('win');save();render();confetti(-1.3,0,160)}
 
 /* ---------- campus, in real time ---------- */
@@ -3040,7 +3047,7 @@ const divsValue=()=>(S.divs||[]).reduce((a: any,d: any)=>a+divValue(d),0);
 const coValue=()=>S.listed?mcapNow():Math.max(S.val||0,Math.round(arr()*6));
 const empireValue=()=>coValue()+abroadValue()+divsValue();
 const endQ=(e: any)=>{(S.endQ=S.endQ||[]).push(e);if(S.endQ.length>4)S.endQ.shift()};
-const pickName=(g: any,tag: any)=>{const ks=Object.keys(POOL),h=hh(tag,S.mi),P=POOL[ks[h%ks.length]];return `${P[g][(h>>>4)%P[g].length]} ${P.l[(h>>>8)%P.l.length]}`};
+const pickName=(g: any,tag: any,month=S.mi)=>{const ks=Object.keys(POOL),h=hh(tag,month),P=POOL[ks[h%ks.length]];return `${P[g][(h>>>4)%P[g].length]} ${P.l[(h>>>8)%P.l.length]}`};
 const surname=()=>String(S.name||'').trim().split(/\s+/).slice(1).join(' ')||POOL[Object.keys(POOL)[0]].l[hh('sur')%8];
 const unlockedEmpire=()=>S.phase==='hq'&&(S.listed||S.wasListed||S.goal>=3);
 
@@ -3259,6 +3266,10 @@ function personJoin(r: any,al: any){if(!S.clim)return;const ppl=(S.ppl=S.ppl||[]
 /* Memory: people keep the last few things you did for (or to) them, and any promise you made. */
 function personRemember(p: any,m: any,c: any,late: any){const mi=S.mi||0;
  if(m.prDue&&p.pr){const d=(S.dna=S.dna||{});if(c.again&&!p.pr.again&&!late){p.pr.due=mi+c.again;p.pr.again=1}else{const kept=!late&&!c.again&&(c.trust||0)>0;hbNudge('promise',kept?1:0,.35);
+ if(kept&&p.id===S.firstHireId&&p.pr.what==='the lead on our next launch'){
+  p.xp=(p.xp||0)+3
+  recordPage('first-launch',p.n+' led the launch','I kept that receipt. You kept your word.','opsl',p.n)
+ }
  if(!p.career&&p.role!=='cofounder')p.career={at:mi,kept,what:p.pr.what,stage:'waiting'}
  Track.remember(S,'team',p.n+' · '+p.pr.what,kept)
  if(kept)d.kept=(d.kept||0)+1;else{d.broke=(d.broke||0)+1;if(c.again)p.trust=clamp(p.trust-20);if(S.pledge&&S.pledge.k==='promise'&&S.pledge.broke==null){S.pledge.broke=mi;S.pledge.why=`You broke a promise to ${p.n}.`;log(`Pledge broken: ${PLEDGES.promise.n}. ${S.pledge.why}`,'bad')}}p.pr=null}}
@@ -3296,7 +3307,15 @@ export function wrappedInfo(state?:any){const sv=S;if(state)S=state;try{if(!S||!
   peak:Math.round(S.peak||0),users:Math.round(S.users||0),own:Math.round(S.own??100),rival:S.rival&&S.rival.n||''}}catch(e){return null}finally{S=sv}}
 export function pledgeList(){return Object.keys(PLEDGES).map(k=>({k,...PLEDGES[k]}))}
 function rememberMsg(p: any){const mi=S.mi||0,x: any={sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),mi,rival:(S.rival&&S.rival.n)||''};
- if(p.pr&&mi>=p.pr.due)return {...REMEMBERS.due(p,p.pr,x),prDue:1};
+ if(p.pr&&mi>=p.pr.due){
+  const due=REMEMBERS.due(p,p.pr,x)
+  if(p.id===S.firstHireId&&p.pr.what==='the lead on our next launch'){
+   due.text=`“I still have the note on receipt #001 from ${S.firstOrder.buyer}. You said I could lead a launch. Is this one mine?”`
+   due.c[0].l='Hand over the launch'
+   due.c[0].t=p.n+' takes the lead and earns 3 experience points.'
+  }
+  return {...due,prDue:1}
+ }
  const arc=p.career
  if(arc?.stage==='waiting'&&mi>=arc.at+3&& !p.pr){
   const role=rn(p.role).toLowerCase(),rival=S.rival?.n
@@ -3321,7 +3340,7 @@ function cityStep(){const mi=S.mi||0;if(S.ctyMi===mi)return;S.ctyMi=mi;const at=
  const n=placedIn(c),d: any=cityDesks(c),lid=S.leads&&S.leads[c],lead=lid&&(S.ppl||[]).find((p: any)=>p.id===lid);
  inboxAdd({from:lead?lead.n:`${c} office`,title:`${c} is short of people`,text:`${n?`Only ${n} of ${d} desks in ${c} are filled`:`Nobody works from your ${c} office yet`}${lead?`, and ${lead.n} is covering for everyone`:''}. Customers there wait longer, and a city without its own team brings in about half the growth of a staffed one.`,learn:'Founders who expand put a local team and a city lead in place before the launch party. A city run from HQ by phone loses to the local rival who answers in person.',exp:mi+2,
   c:[{l:'Send two people from HQ for two months',fx:{morale:-3},cboost:c,t:`Two of your best fly to ${c}. HQ feels the gap, but ${c} steadies.`},{l:`Hire for ${c} from the team screen`,fx:{},t:`You open roles in ${c}. Hire sales, support, operations or marketing people there.`},{l:'Leave it for now',fx:{usersPct:-1.5},t:`${c} customers notice. Some leave for a local rival.`}]})}
-function personLeave(p: any){if(p.role==='cofounder'){detachPerson(p);S.cofLeft=1}else removeStaff(p.role,undefined,p);log(`${p.n} has left ${S.co}.`,'bad')}
+function personLeave(p: any){if(S.phase==='garage'&&p.id===S.firstHireId){detachPerson(p);S.team=Math.max(0,S.team-1)}else if(p.role==='cofounder'){detachPerson(p);S.cofLeft=1}else removeStaff(p.role,undefined,p);log(`${p.n} has left ${S.co}.`,'bad')}
 function referHire(p: any){const r=p&&p.role!=='cofounder'&&ROLES[p.role]?p.role:Object.keys(ROLES)[0];if(heads()+S.pend.length>=seats()){log('No desk free for the referral. Add desks (an office upgrade or a work building) and ask again.','bad');return}S.pend.push({r,at:S.clock+30*PACE()})}
 /* People come to you when something in the company gives them a reason: you just raised money (raise
    asks), a rival is strong or their trust is low (poaching), morale is low (burnout), you are hiring
@@ -3396,7 +3415,7 @@ export function peopleInfo(state?: any){if(state)bindView(state);if(!S||!S.ppl)r
  const peer=p.peer&&S.ppl.find((other:any)=>other.id===p.peer.id)
  return{peer:peer?{name:peer.n,kind:p.peer.kind}:null,career:p.career,pr:p.pr,memory:p.mem?.slice(-2),id:p.id,n:p.n,role:p.role,roleName:p.role==='cofounder'?'Co-founder':rn(p.role),tr:p.tr,trust:Math.round(p.trust??50),lvl:l,xp:p.xp||0,next:nextAt(p.xp||0),from:p.from||'',ab:A?{n:A.n,d:A.d(l),cd,wait,ok:wait===0&&(p.trust??50)>=40}:null}})}
 export function crewOf(state?: any){if(state)bindView(state);if(!S)return [];return crewFrom(S.ppl||[],S.co,new Date().toISOString().slice(0,10))}
-function peopleStep(){if(S.phase!=='hq')return;const ppl=(S.ppl=S.ppl||[]);crewMonth(ppl);cityStep();if(alumniStep())return;
+function peopleStep(){if(S.phase==='garage')return garageCareer();if(S.phase!=='hq')return;const ppl=(S.ppl=S.ppl||[]);crewMonth(ppl);cityStep();if(alumniStep())return;
  if(S.flags&&S.flags.priya==='cofounder'&&!ppl.some((p: any)=>p.role==='cofounder')&&!S.cofLeft)ppl.unshift({id:'p0',n:castName(S,'priya'),role:'cofounder',tr:'cofounder',trust:60,mi:S.mi||0,cities:S.cities.length});
  if((S.inbox||[]).some((m: any)=>m.pid&&!m.res))return;
  for(const p of ppl){const e: any=rememberMsg(p);if(e){inboxAdd({...e,pid:p.id,from:p.n,exp:(S.mi||0)+2});log(e.title.startsWith(p.n)?e.title:`${p.n}: ${e.title}`);return}}
@@ -3764,7 +3783,59 @@ function firstOrderAct(a:any){
  log(line,'good')
  celebrate('users','First payment · '+money(paid),buyer+' paid '+S.co+' in '+S.city)
 }
+// The first garage employee uses the same identity, memory and promise clock as campus staff.
+function foundingEmployee(){
+ return S.firstHireId?(S.ppl||[]).find((p:any)=>p.id===S.firstHireId):null
+}
+export function firstHireInfo(){
+ if(!S?.firstOrder||S.phase!=='garage'||!S.out||S.mi<1||S.cash<0||S.morale<=0||S.firstHireId)return null
+ if(S.team>(S.flags?.priya==='cofounder'?1:0))return null
+ const role=[...(SK().first||[]),'eng','rep'].find(r=>ROLES[r]&&rOK(r))
+ if(!role)return null
+ const pay=hiringPreview()
+ if(!pay)return null
+ const buyer=S.firstOrder.buyer
+ const choices=[
+  {n:pickName('f','firstAmbition',1),tr:'ambitious',label:'Ambitious',
+   quote:`I saw the receipt from ${buyer}. Give me a shot at leading a launch and I’ll find the next ten customers.`,
+   strength:'Wins more customers if you match a rival’s price.'},
+  {n:pickName('m','firstLoyalty',1),tr:'loyal',label:'Loyal',
+   quote:`You kept the first receipt. I like that. I want to be the person ${buyer} can call when something goes wrong.`,
+   strength:'Shares customer calls when a rival launches, saving morale.'}
+ ]
+ return {role,title:rn(role),pay,choices}
+}
+function firstHireAct(a:any){
+ const info=firstHireInfo()
+ if(!info||!(a.i===0||a.i===1)||typeof a.on!=='boolean'||a.t!==String(S.mi))return 'not now'
+ const candidate=info.choices[a.i]
+ if(info.pay.after!=null&&info.pay.after<1)return 'insufficient runway'
+ const p=personJoin(info.role,null)
+ if(!p)return 'not now'
+ p.n=candidate.n;p.tr=candidate.tr;p.trust=a.on?60:50
+ S.firstHireId=p.id
+ S.team++
+ const what='the lead on our next launch'
+ personRemember(p,{},a.on?{m:'promised me the next launch',trust:10,promise:{what,in:6}}:{m:'were honest about the role from day one'},false)
+ const line=a.on?`I wrote it on the back of receipt #001. In six months I get to lead a launch.`:`I know where I stand. My first job is to make sure ${S.firstOrder.buyer} comes back.`
+ recordPage('first-hire',p.n+' · Employee #001',line,'opsl',p.n)
+ log(`${p.n} joined as ${info.title} for ${money(info.pay.salary)} a month. ${line}`,'good')
+ snd('win')
+}
+function garageCareer(){
+ const p=foundingEmployee()
+ if(!p)return
+ if(S.team<=(S.flags?.priya==='cofounder'?1:0)){detachPerson(p);return}
+ if(p.lastGarageMonth===S.mi)return
+ p.lastGarageMonth=S.mi
+ p.xp=(p.xp||0)+monthXP(p.trust)
+ if((S.inbox||[]).some((m:any)=>m.pid===p.id&&!m.res))return
+ if(!(p.pr&&S.mi>=p.pr.due)&&!(p.career?.stage==='waiting'&&S.mi>=p.career.at+3))return
+ const e=rememberMsg(p)
+ if(e)inboxAdd({...e,pid:p.id,from:p.n,exp:S.mi+2})
+}
 const ACTIONS={
+ firstHire:firstHireAct,
  firstOrder:firstOrderAct,
  workplace:workplaceAct,
  doors:()=>{
