@@ -13,9 +13,8 @@
 /** In the order a new player meets them. The health page lists them in this order. */
 export const STEPS = [
   'open', // the game screen loaded
-  'intro2', // set-up: moved past the story step
-  'intro3', // set-up: picked a business
-  'intro4', // set-up: reached naming the company
+  'intro_idea', // set-up: past name and story, choosing a business
+  'intro_name', // set-up: reached naming the company and picking the city
   'started', // company created
   'move1', // first decision after starting
   'month1', // first game month finished

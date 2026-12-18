@@ -47,9 +47,8 @@ type Retention = { new_players?: number; days?: Record<string, { eligible: numbe
 /** What each first-session step means, in the order a new player meets them (lib/client/funnel.ts). */
 const STEP_LABEL: Record<(typeof STEPS)[number], string> = {
   open: 'Opened the game',
-  intro2: 'Set-up: past the story',
-  intro3: 'Set-up: picked a business',
-  intro4: 'Set-up: naming the company',
+  intro_idea: 'Set-up: choosing a business',
+  intro_name: 'Set-up: naming the company',
   started: 'Started the company',
   move1: 'Made a first decision',
   month1: 'Finished month 1',

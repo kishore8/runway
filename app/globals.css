@@ -690,7 +690,12 @@ body.stage .shell.ph-intro #below{left:var(--gap);top:var(--gap);bottom:var(--ga
 .in-steps button:hover{color:#fff}
 .in-steps button:focus-visible{outline:3px solid var(--acc2);outline-offset:2px;border-radius:8px}
 .in-step{display:none;padding-top:18px}
-.in-panel[data-step="1"] .in-step[data-s="1"],.in-panel[data-step="2"] .in-step[data-s="2"],.in-panel[data-step="3"] .in-step[data-s="3"],.in-panel[data-step="4"] .in-step[data-s="4"]{display:block}
+.in-panel[data-step="1"] .in-step[data-s="1"],.in-panel[data-step="2"] .in-step[data-s="2"],.in-panel[data-step="3"] .in-step[data-s="3"]{display:block}
+/* founding year and co-founder: tucked away on the last step */
+.in-more{margin:14px 0 4px;border-top:1px solid rgba(255,255,255,.08);padding-top:10px}
+.in-more summary{cursor:pointer;color:var(--mut);font:600 var(--t2) var(--fb);min-height:44px;display:flex;align-items:center}
+.in-more[open] summary{color:inherit}
+.in-more>div{margin-top:10px}
 @media (prefers-reduced-motion:no-preference){.in-step{animation:inStepIn .28s ease-out}}
 @keyframes inStepIn{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
 .in-panel .in-h{font-size:var(--t5);margin:0 0 14px;outline:none;color:#fff}
@@ -724,8 +729,8 @@ body.stage .shell.ph-intro #below{left:var(--gap);top:var(--gap);bottom:var(--ga
 .in-nav .btn{text-align:center;min-height:52px}
 .in-nav .in-next,.in-nav .in-start{flex:1}
 .in-panel[data-step="1"] .in-back{display:none}
-.in-panel[data-step="4"] .in-next,.in-panel:not([data-step="4"]) .in-start{display:none}
-.in-next span{display:none}.in-panel[data-step="1"] .in-next .n1,.in-panel[data-step="2"] .in-next .n2,.in-panel[data-step="3"] .in-next .n3{display:inline}
+.in-panel[data-step="3"] .in-next,.in-panel:not([data-step="3"]) .in-start{display:none}
+.in-next span{display:none}.in-panel[data-step="1"] .in-next .n1,.in-panel[data-step="2"] .in-next .n2{display:inline}
 .in-panel .in-start{font-size:var(--t4)}
 .in-extra{display:grid;gap:8px;padding-top:4px}
 .in-link{justify-self:start;background:none;border:0;padding:6px 0;color:var(--mut);font:700 var(--t2) var(--fb);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:36px}
