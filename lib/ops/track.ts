@@ -6,7 +6,7 @@ import { adminClient } from '@/lib/supabase/server';
  * third-party account to set up. Every call is fire-and-forget: tracking must never break a request.
  * The admin health page (/admin/health) summarises the last 24 hours.
  */
-export type OpsKind = 'server_error' | 'client_error' | 'save_conflict' | 'ai_call' | 'ai_fail' | 'slow' | 'visit';
+export type OpsKind = 'server_error' | 'client_error' | 'save_conflict' | 'ai_call' | 'ai_fail' | 'slow' | 'visit' | 'step';
 
 export function track(kind: OpsKind, route: string, msg = '', userId?: string | null, meta: Record<string, unknown> = {}): void {
   // also in the Vercel logs, as one JSON line, for live tailing
