@@ -1813,7 +1813,7 @@ function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;con
  {const lv=(S.inbox||[]).find((m: any)=>m.rt&&m.c&&!m.res&&m.ans==null);if(lv)return[`⏰ Decide by ${backAt({inMs:Math.max(0,lv.rt-now())})}: ${lv.title}`,'inbox']}
  if(SLOT==='team'&&S.vote)return[TEAMINFO&&TEAMINFO.voted?`Waiting for your co-founders to vote: ${S.vote.label}`:`Vote: ${S.vote.byName} proposes to ${S.vote.label.charAt(0).toLowerCase()+S.vote.label.slice(1)}`,'vote'];
  {const m=E.monthsInfo(now());if((ph==='hq'||(ph==='garage'&&S.out))&&m.on&&!m.ok){const W=wwInfo(),n=W?W.left:0;return n?[`Next month at ${backAt(m)}. ${W.prep&&W.prep.opts.length&&!W.prep.mine?'Get ready for what is coming':`${n} thing${n>1?'s':''} waiting: team chat and your call`}`,'dayOpen']:[`Next month at ${backAt(m)}. Meanwhile: today's founder case and inbox`,'wait']}}
- if(ph==='garage'){if(S.card==='ai_wait'||S.mv||S.card==='cofounder'||(S.card==='arc'&&S.arcCard?.pilotStep))return null;if(S.out)return null;if(due.length){const d0=due.find((r: any)=>!(r.req||[]).some((x: any)=>!done(x)));if(d0)return['File it: '+d0.name+' is due','reg:'+d0.id];const need=firstMissing(due[0].id),nr=RG(need);if(nr&&!pend(need)&&need!==due[0].id)return['File it: '+nr.name+' comes first','reg:'+need]}return null}
+ if(ph==='garage'){if(S.card==='ai_wait'||S.mv||S.card==='cofounder'||(S.card==='arc'&&(S.arcCard?.pilotStep||S.arcCard?.beat)))return null;if(S.out)return null;if(due.length){const d0=due.find((r: any)=>!(r.req||[]).some((x: any)=>!done(x)));if(d0)return['File it: '+d0.name+' is due','reg:'+d0.id];const need=firstMissing(due[0].id),nr=RG(need);if(nr&&!pend(need)&&need!==due[0].id)return['File it: '+nr.name+' comes first','reg:'+need]}return null}
  const ready=S.b.filter((b: any)=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2).length;
  {const wait=(S.inbox||[]).filter((m: any)=>!m.res&&m.c&&m.c.length&&m.ans==null).sort(byExp)[0];if(wait)return['Next: answer “'+String(wait.title).slice(0,60)+'” in your inbox','inbox']}
  if(due.length)return['Next: '+due[0].name+' is due (tap to file it)','reg:'+due[0].id];
@@ -2114,6 +2114,28 @@ function betweenMonths(){
 // Inspect terms without spending cash. Only the existing choose action signs.
 let draftDeal:{key:string,index:number}|null=null
 function dealKey(){return [S.co,S.mi,S.arcCard?.title,S.flags?.pilot].join('|')}
+function angelPanel(card:any){
+ const selected=draftDeal?.key===dealKey()?draftDeal.index:-1
+ const bid=card.c[selected]
+ const labels=['Original offer','Counter for less equity','Keep bootstrapping']
+ const cash=bid?.fx.fund||0
+ const rate=burn()-mrr()
+ const months=(balance:number)=>rate<=0?'Costs covered':(Math.max(0,balance)/rate).toFixed(1)+' mo'
+ const share=(stake:number)=>Math.round(S.own*(100-stake)/10)/10
+ return `<section class="rw-deal">
+  <header><div><small>Angel investor · ${esc(S.city)}</small><h2>${esc(card.title)}</h2></div></header>
+  <p>${esc(card.text)}</p>
+  <details class="lesson" data-lesson="angel-terms"><summary>How the investor priced this offer</summary>
+   <p>Starting stake · 10%</p>${card.evidence.map((s:string)=>`<p>${esc(s)}</p>`).join('')}
+  </details>
+  <div class="rw-bids">${card.c.map((c:any,i:number)=>`<button type="button" data-act="bidPreview" data-v="${i}" aria-pressed="${selected===i}"><b>${labels[i]}</b><small>${esc(c.l)}</small></button>`).join('')}</div>
+  ${bid?`<div role="status">
+    <p>${selected===1?'“I can do '+money(cash)+' for '+bid.stake+'%. Those are my revised terms.”':selected===2?'Your cash and ownership stay unchanged at signing.':'The funds arrive at signing.'}</p>
+    <div class="result-facts"><div>Your stake<b>${S.own}% → ${share(bid.stake)}%</b></div><div>Cash at signing<b>${money(S.cash+cash)}</b></div><div>Est. runway<b>${months(S.cash+cash)}</b></div></div>
+    <div class="rw-sign"><span>${cash?'Post-money value · '+money(Math.round(cash*100/bid.stake)):'No new shares'}</span><button class="btn" data-act="choose" data-v="${selected}">${cash?'Sign for '+money(cash):'Decline funding'}</button></div>
+   </div>`:'<small>Preview the terms before signing. Your original offer stays available.</small>'}
+ </section>`
+}
 function offerCard(card:any){
  const selected=draftDeal?.key===dealKey()?draftDeal.index:-1
  const bid=card.c[selected]
@@ -2182,9 +2204,9 @@ function cardPanel(){const o=S.out;
  if(order)return orderPanel(order)
  if(S.card==='ai_wait')return `<div class="panel"><span class="tag pend">The game master is writing</span><h2 style="margin-top:6px">Something is brewing…</h2><p class="muted">This month's event is being written from your company's situation, your city and your past decisions.</p><div class="dots"><i></i><i></i><i></i></div></div>`;
  if(S.mv)return `<div class="panel"><span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(S.mv)}"</p><div class="dots"><i></i><i></i><i></i></div></div>`;
- if(o)return monthResult(o,(()=>{const md=E.monthsInfo(now());if(md.on&&!md.ok&&S.cash>=0&&S.morale>0)return dayDoneHTML(md);const gl=(S.gateAt||0)-now();if(gl>0&&S.cash>=0&&S.morale>0)return `<div class="gate"><div><span class="muted">Next month opens in</span><b class="gate-t" data-at="${S.gateAt}">${fmtLeft(gl)}</b></div>${adsOn()&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad to skip</button>`:''}</div>${betweenMonths()}`;if(S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)return `<p>${S.firstOrder?.personal?esc(S.firstOrder.buyer)+' referred a buyer. Three extra people are interested.':'A buyer in '+esc(S.city)+' wants a quote.'} Who pays for onboarding?</p><div class="row"><button class="btn" data-act="next" data-v="pilot">Pursue a contract</button><button class="btn alt" data-act="next">Skip the lead</button></div>`;return `<button class="btn" data-act="next">${S.cash<0||S.morale<=0?'See what happened':mrr()>=GOALS[0].at&&!unlockNeeds().length?'Unlock your campus':'Next month'}</button>`})())
+ if(o)return monthResult(o,(()=>{const md=E.monthsInfo(now());if(md.on&&!md.ok&&S.cash>=0&&S.morale>0)return dayDoneHTML(md);const gl=(S.gateAt||0)-now();if(gl>0&&S.cash>=0&&S.morale>0)return `<div class="gate"><div><span class="muted">Next month opens in</span><b class="gate-t" data-at="${S.gateAt}">${fmtLeft(gl)}</b></div>${adsOn()&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad to skip</button>`:''}</div>${betweenMonths()}`;if(S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)return `<p>${S.firstOrder?.personal?esc(S.firstOrder.buyer)+' referred a buyer. Three extra people are interested.':'A buyer in '+esc(S.city)+' wants a quote.'} Who pays for onboarding?</p><div class="row"><button class="btn" data-act="next" data-v="pilot">Pursue a contract</button><button class="btn alt" data-act="next">Skip the lead</button></div>`;return `<button class="btn" data-act="next">${S.cash<0||S.morale<=0?'See what happened':mrr()>=GOALS[0].at&&!unlockNeeds().length?'Unlock your campus':S.card==='arc'&&S.arcCard?.beat==='rival'&&S.firstOrder?'Read '+esc(S.firstOrder.buyer)+'’s message':S.card==='arc'&&S.arcCard?.beat==='crisis'?'Meet the investor':'Next month'}</button>`})())
  const card=cardById(S.card);if(!card)return '';
- return `<div class="panel decision-card">${firstReceipt()}${card.pilotStep?offerCard(card):`${storyLead()}${card.live?' <span class="tag live">Live this week</span>':card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}${card.live&&card.headline?`<p class="muted">In the news: ${esc(card.headline)}</p>`:''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${S.cardWhy&&!card.ai&&!card.live&&S.card!=='arc'?`<p class="why">${esc(S.cardWhy)}</p>`:''}
+ return `<div class="panel decision-card">${firstReceipt()}${card.beat==='angel'&&card.evidence?angelPanel(card):card.pilotStep?offerCard(card):`${storyLead()}${card.live?' <span class="tag live">Live this week</span>':card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}${card.live&&card.headline?`<p class="muted">In the news: ${esc(card.headline)}</p>`:''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${S.cardWhy&&!card.ai&&!card.live&&S.card!=='arc'?`<p class="why">${esc(S.cardWhy)}</p>`:''}
   <div class="choices">${shuf(card.c,(card.title||'')+'|'+(S&&S.mi||0)).map(([c,i]: any)=>{const lock=c.need&&!done(c.need),first=card.c.findIndex((x: any)=>!(x.need&&!done(x.need)));return lock?`<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`:`<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card==='cofounder'?`<small>${c.fx?.own<0?'Share '+Math.abs(c.fx.own)+'% equity · gain a teammate':'Keep your equity · work alone'}</small>`:''}</span>${lock?'':c.odds?oddsTag(c):''}${(()=>{/* the surest cost of this choice against the bank balance */const fs=c.odds&&c.win&&c.lose?[c.win.fx,c.lose.fx]:[c.fx],cost=Math.min(...fs.map((f: any)=>f&&f.cash<0?-f.cash:0)),short=cost-Math.max(0,S.cash);return cost>0&&short>0?`<small class="ev-short">More than you have in the bank: this would leave you ${money(short)} short.</small>`:''})()}</button>`}).join('')}</div>
 ` }  ${S.card==='cofounder'?`<div class="rw-equity"><span>With a co-founder <b>60% yours</b></span><span>Solo <b>100% yours</b></span></div>`:''}
   ${S.card==='cofounder'?payPreview():''}
@@ -3877,7 +3899,7 @@ const A: any={
  },
  bidPreview:(v:any)=>{
   const card=cardById(S.card)
-  if(!card?.pilotStep||!card.c[+v])return
+  if((!card?.pilotStep&&card?.beat!=='angel')||!card?.c?.[+v])return
   draftDeal={key:dealKey(),index:+v}
   render()
   document.querySelector<HTMLButtonElement>('.rw-bids [aria-pressed="true"]')?.focus({preventScroll:true})
