@@ -722,9 +722,11 @@ function djJobs(phase: any,w: any){const ks=dayKinds(phase),out=[],used=new Set(
 export function dayInfo(state:GameState,now:number){const s=state||S;if(!s||!s.clim||!s.al||(s.phase!=='garage'&&s.phase!=='hq'))return null;const w=djWindow(now),dj=s.dj&&s.dj.w===w?s.dj:{w,done:{}};
  const x={co:s.co,city:s.city,U:'customers'};
  return{w,ends:(w+1)*AL.every,soonerMin:DJ_SOON/6e4,jobs:djJobs(s.phase,w).map((j,i)=>{const d=dj.done[j.id];return{i,id:j.id,k:j.k,n:(DAYJOB_KINDS as any)[j.k].n,icon:(DAYJOB_KINDS as any)[j.k].icon,title:j.title,who:j.who,setup:j.setup(x),done:!!d,score:d?d.s:null,res:d?d.r:null,
-  qs:j.qs.map((q,qi)=>({q:q.q,a:q.a,...(d?{b:q.b,ok:q.ok,why:q.why,mine:d.ans[qi]}:{})}))}}),left:3-Object.keys(dj.done).length}}
+  qs:j.qs.map((q,qi)=>({q:q.q,a:q.a,...(d?{b:q.b,ok:q.ok,why:q.why,mine:d.ans[qi]}:{})}))}}),left:djJobs(s.phase,w).filter(j=>!dj.done[j.id]).length}}
 function djRun(a: any,now: any){if(!S.clim||!S.al||(S.phase!=='garage'&&S.phase!=='hq'))return 'not now';const w=djWindow(now);if(!S.dj||S.dj.w!==w)S.dj={w,done:{}};
- const i=int(a.i,0,2);if(i==null)return 'bad job';const j=djJobs(S.phase,w)[i];if(S.dj.done[j.id])return toast('Done already. New founder work comes in the next few hours.')||'done';
+ const i=int(a.i,0,2);if(i==null)return 'bad job';const j=djJobs(S.phase,w)[i];
+ if((a.id!=null&&a.id!==j.id)||(a.t!=null&&a.t!==String(w)))return 'job changed';
+ if(S.dj.done[j.id])return toast('Done already. New founder work comes in the next few hours.')||'done';
  const ans=j.qs.map((q,qi)=>Math.max(0,Math.min(2,Math.floor(+((a.ans||[])[qi]))||0))),sc=ans.reduce((t,v,qi)=>t+(v===j.qs[qi].b?2:v===j.qs[qi].ok?1:0),0),tier=sc>=3?'great':sc===2?'ok':'poor';
  const m=Math.max(0,mrr()||0);let r='';
  if(j.k==='sales'){if(tier==='great'){ap({usersPct:2,cash:Math.round(m*.06)},'Sales call');r='They signed. A new customer, and a little cash up front.'}else if(tier==='ok'){ap({usersPct:1},'Sales call');r='A smaller deal than you hoped, but a yes.'}else r='They went quiet after the call.'}
