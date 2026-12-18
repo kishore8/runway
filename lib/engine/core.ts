@@ -711,8 +711,9 @@ function brandOf(s:any){
 }
 export function brandInfo(state?:any){const s=state||S;return{...brandOf(s),colors:BRAND_C,marks:BRAND_E}}
 export function milestoneInfo(){if(!S||(S.phase!=='garage'&&S.phase!=='hq'))return null;const g: any=GOALS[S.goal];if(!g)return null;let at=goalAt(g),cur=mrr();
- if(S.phase==='garage'){const u=GOALS[0].at;return{n:'Campus',d:'Reach the revenue that moves you into a campus.',pct:Math.max(0,Math.min(100,Math.round(100*cur/Math.max(1,u)))),left:Math.max(0,u-cur)}}
- return{n:g.n,d:g.hq&&hqL()<g.hq&&cur>=at?`Revenue is there. Now upgrade HQ to level ${g.hq} (yours is ${hqL()}) for the ${g.n}.`:`Monthly revenue needed for the ${g.n}${g.hq?`, with HQ level ${g.hq}`:''}.`,pct:Math.max(0,Math.min(100,Math.round(100*cur/Math.max(1,at)))),left:Math.max(0,at-cur)}}
+ /* the campus needs revenue and a finished setup checklist: say both, so 'Ready' never hides missing filings */
+ if(S.phase==='garage'){const u=GOALS[0].at,need=unlockNeeds(),fl=need.length,ok=cur>=u;return{n:'Campus',d:ok&&fl?`Revenue is there. Finish ${fl} filing${fl===1?'':'s'} in the Playbook (${need.map((id: any)=>RG(id).name).join(', ')}) to move into your campus.`:`Reach ${money(u*12)} a year in revenue to move out of the garage into your own campus${fl?`, and finish ${fl} filing${fl===1?'':'s'} in the Playbook`:''}.`,pct:Math.max(0,Math.min(ok&&fl?99:100,Math.round(100*cur/Math.max(1,u)))),left:Math.max(0,u-cur),filings:fl}}
+ return{n:g.n,d:g.hq&&hqL()<g.hq&&cur>=at?`Revenue is there. Now upgrade HQ to level ${g.hq} (yours is ${hqL()}) for the ${g.n}.`:`Monthly revenue needed for the ${g.n}${g.hq?`, with HQ level ${g.hq}`:''}.`,pct:Math.max(0,Math.min(g.hq&&hqL()<g.hq?99:100,Math.round(100*cur/Math.max(1,at)))),left:Math.max(0,at-cur),hq:g.hq&&hqL()<g.hq?g.hq:0}}
 /* Founder's day (lib/engine/day.ts): three short pieces of founder work in every three-hour window.
    Each one done brings the next month 25 minutes closer; done well, it has a small real result. */
 const DJ_SOON=25*6e4;
