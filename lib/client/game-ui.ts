@@ -5,6 +5,7 @@
  * (money ticking up, buildings finishing) using the engine's no-randomness "predict" mode.
  */
 import { founderMood, syncPortrait } from './character';
+import { crowd, traffic, frameCost } from './crowds';
 import { facility, siteName } from './facilities';
 import * as Campus from '@/lib/engine/campus';
 import { airReadiness } from '@/lib/engine/on-air';
@@ -1190,7 +1191,8 @@ function syncLand(campus: any){const c: any=vcity(),key=c+'|'+vci()+'|'+S.phase+
 function syncCommons(campus:boolean){
  const local=campus?S.b.filter((b:any)=>Math.floor(b.i/PLOT)===vci()):[]
  const slots=local.map((b:any)=>b.i)
- const active=projects(local,S.lev?.budget||0)
+ const showcase=campus&&S.phase==='hq'&&vcity()===S.city&&S.mi-S.founderYear?.open<3
+ const active=projects(local,S.lev?.budget||0,showcase)
  const key=[W.tkey,active.join(),slots.join(','),!!W.weather].join('|')
  if(W.commonsKey===key)return
  W.commonsKey=key
@@ -1209,12 +1211,17 @@ function syncCommons(campus:boolean){
  const plan=commonSpaces(free,new Set<number>(slots),vcity(),active)
  const g=planting(THREE,plan)
  for(const {lot:{x,z},type} of plan.sites){
+  if(type==='showcase'){
+   const board=signBoard(E.yearInfo()?.place||vcity(),'#172540','#ffdb83',1.68,.31)
+   board.position.set(x,1.4,z-.74);g.add(board)
+  }
   if(type==='market'){
    const board=signBoard(S.co,'#192942','#ffda86',1.54,.3)
    board.position.set(x,1.3,z+.36);g.add(board)
   }
   const person=mkWalker(type==='dispatch'?0xeb9956:plan.style.awning)
-  person.position.set(x+(type==='dispatch'?.72:.29),.31,z+(type==='market'?-.51:.74));g.add(person)
+  if(type==='showcase')person.position.set(x,.52,z-.19)
+  else person.position.set(x+(type==='dispatch'?.72:.29),.31,z+(type==='market'?-.51:.74));g.add(person)
  }
  if(plan.stall){
   const {x,z}=plan.stall,paint=plan.style.awning
@@ -1308,11 +1315,12 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  Object.keys(W.blds).forEach(i=>{if(!seen[i]){drop(W.sc,W.blds[i].g);delete W.blds[i]}});
  Object.keys(W.bub).forEach(i=>{if(!seen[i]){drop(W.sc,W.bub[i].m);delete W.bub[i]}});
  const localTier=ph==='hq'&&stageName(1)?S.b.reduce((n:number,b:any)=>b.t==='farm'&&cityOf(b.i)===vcity()?Math.max(n,b.lvl):n,0):0
- const ro=roster()
+ let ro=roster()
  if(ph==='hq'&&vcity()===S.city&&S.mi-S.founderYear?.open<3)
   for(let i=0;i<(LOWQ?2:6);i++)ro.push('visitor')
  if(localTier)for(let i=0;i<Math.min(LOWQ?2:5,localTier);i++)ro.push(({saas:'eng',upi:'sec',edtech:'des'} as Record<string,string>)[S.sector]||'ops')
  if(ph==='hq')for(let i=0;i<(LOWQ?2:5);i++)ro.push('visitor')
+ ro=crowd(ro,LOWQ,!!W.capped)
  const rk=vcity()+'|'+W.walkSpan+'|'+!!W.weather+'|'+ro.join(',')
  if(rk!==W.wkey){
   const same=W.previousCity===vcity()&&W.prevSpan===W.walkSpan&&W.hadRain===!!W.weather
@@ -1342,7 +1350,7 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  W.depotTier=['chips','food','qcom'].includes(S.sector)?localTier:0
  const fleet=ph+'|'+localTier+'|'+S.sector+'|'+vcity()+'|'+W.roadRadius
  if(W.fleet!==fleet){while(W.cars.length)drop(W.sc,W.cars.pop());W.fleet=fleet}
- const nc=ph==='intro'?5:5+(campaign?3:0)+Math.min(5,localTier)+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8));while(W.cars.length<nc){const c=mkCar(W.cars.length);c.userData.delivery=ph==='hq'&&DELIV.includes(S.sector)&&W.cars.length%3===1;const [x,z,angle]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=angle;W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
+ const nc=traffic(ph==='intro'?5:5+(campaign?3:0)+Math.min(5,localTier)+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8)),LOWQ,!!W.capped);while(W.cars.length<nc){const c=mkCar(W.cars.length);c.userData.delivery=ph==='hq'&&DELIV.includes(S.sector)&&W.cars.length%3===1;const [x,z,angle]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=angle;W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
  for(const car of W.cars)if(car.userData.delivery)car.visible=W.dispatch>0
  const g: any=GOALS[S.goal];const mk: any={gov:(ph==='garage'||ph==='hq')&&dueList().length>0,vc:ph==='hq'&&!!g&&mrr()>=E.goalAt(g)&&(!g.hq||hqL()>=g.hq),rival:ph==='hq'&&S.clock>=S.cd,rail:ph==='hq'&&S.clock>=S.cd&&cityOpts().length>0};
  Object.keys(mk).forEach(k=>{const l=W.lands[k];if(l)l.userData.mark.visible=mk[k]});
@@ -1395,9 +1403,21 @@ const animParts=(g: any)=>{const a: any=[];g.traverse((c: any)=>{const d=c.userD
    soft contact shadows) until it keeps up; after a long smooth stretch it steps back up, never above where it started. */
 const QSTEPS=()=>{const top=Math.min(LOWQ?1.5:2,devicePixelRatio||1);return [1,Math.min(1.25,top),Math.min(1.5,top),top].filter((v,i,a)=>a.indexOf(v)===i)};
 function applyQ(force?: any){const L=QSTEPS(),q=Math.max(0,Math.min(L.length-1,W.q));W.q=q;const p=L[q];if(force||W.r.getPixelRatio()!==p){W.r.setPixelRatio(p);const w=W.el.clientWidth,h=W.el.clientHeight;if(w&&h){W.r.setSize(w,h);if(W.cp){if(W.cp.setPixelRatio)W.cp.setPixelRatio(p);W.cp.setSize(w,h)}}}if(W.ao)W.ao.enabled=q===L.length-1&&!W.noAO}
-function qWatch(ms: any){if(W.q==null){W.q=QSTEPS().length-1;W.ft=16;W.qT=0;W.good=0}if(ms>250)return;/* a hitch from a tab switch is not the city's fault */W.ft=W.ft*.92+ms*.08;W.qT+=ms;if(W.qT<1500)return;W.qT=0;
+function qWatch(ms: any){if(W.q==null){W.q=QSTEPS().length-1;W.ft=16;W.qT=0;W.good=0}
+ W.hitches=ms>250&&!document.hidden?(W.hitches||0)+1:0
+ ms=frameCost(ms,W.hitches,document.hidden)
+ if(!ms)return
+ W.ft=W.ft*.92+ms*.08;W.qT+=ms;if(W.qT<1500)return;W.qT=0;
  if(W.ft>21&&W.q>0){W.q--;W.good=0;applyQ()}else if(W.ft<12.5){if(++W.good>=6&&W.q<QSTEPS().length-1&&!W.capped){W.q++;W.good=0;applyQ()}}else W.good=0;
- /* stepped down three times in a row: stay put rather than see-saw */if(W.ft>21)W.downs=(W.downs||0)+1;else W.downs=0;if(W.downs>=3)W.capped=1}
+ /* stepped down three times in a row: stay put rather than see-saw */if(W.ft>21)W.downs=(W.downs||0)+1;else W.downs=0;if(W.downs>=3&&!W.capped){
+  W.capped=1
+  if(LOWQ){
+   W.r.shadowMap.enabled=false
+   W.r.setPixelRatio(.85)
+   if(W.cp?.setPixelRatio)W.cp.setPixelRatio(.85)
+  }
+ }
+}
 function loop3D(t: any){if(!W.on)return;if(!RM&&W.surM&&W.surM.visible){W.surM.position.y=.45+Math.abs(Math.sin(t/260))*.45;W.surM.rotation.y=t/700}if(!W.el.isConnected){W.on=false;try{W.ro.disconnect();W.r.dispose()}catch(e){}return}requestAnimationFrame(loop3D);
  if(W.noir){W.last=t;return}
  const raw=W.last?t-W.last:16,dt=Math.min(.1,raw/1000);W.last=t;qWatch(raw);
@@ -3041,7 +3061,7 @@ function deptsHTML(){const di=E.deptInfo();if(!di)return '<h2>Your company</h2><
 function yearHTML(){
  const q=E.yearInfo(),y=S.founderYear
  if(!q)return '<h2>Founder year</h2><p>Open your HQ to start a challenge.</p>'
- const button=(id:string,label:string,v=0)=>`<button class="btn alt" style="min-height:46px;height:auto;white-space:normal;margin:4px 0;width:100%" data-act="yearPick" data-v="${id}|${S.mi}|${v}|${v*q.unit}">${esc(label)}</button>`
+ const button=(id:string,label:string,v=0)=>`<button class="btn alt" style="min-height:46px;height:auto;white-space:normal;margin:4px 0;width:100%" data-act="yearPick" data-v="${id}|${S.mi}|${v}|${v*q.unit}|${!y||y.done?'start':'move'}|${id==='promise'?esc(q.invitation?.pid):''}">${esc(label)}</button>`
  let h=`<h2>${esc(y?.name||'Founder year')}</h2><p class="muted">${esc(S.city)} · ${y?(y.done?'Final results':'Month '+(q.age+1)+' of 12'):'One move per month · optional'}</p>`
  if(y){
   h+=`<p>${esc(y.last)}</p>`
@@ -3049,6 +3069,26 @@ function yearHTML(){
    const val=(x:number)=>name==='Revenue'?money(x):String(x)
    h+=`<div style="margin:12px 0">${name} · <b>${val(n)} / ${val(t)}</b><progress style="width:100%;accent-color:#ffbc58;display:block" value="${Math.max(0,n)}" max="${t}"></progress></div>`
   }
+ }
+ if(y&&!y.done){
+  const invite=q.invitation,deal=y.deal
+  if(q.lead)h+=`<p class="muted">Lead · ${esc(q.lead)} · ${q.trust} trust</p>`
+  if(invite||deal){
+   const d=deal||invite
+   const move=({home:'Keep dinner plans',rush:'Work the weekend',coach:'Coach your lead'} as Record<string,string>)[d.move]
+   h+=`<section style="border-left:3px solid #ffbb55;padding:8px 14px;background:#15253a;border-radius:8px;margin:12px 0;overflow-wrap:anywhere">
+    <b>${esc(d.name)} · ${esc(d.trait)}</b><p>“${esc(d.line)}”</p>
+    <p>${move} · ${d.count||0}/${d.need} by the end of month 6</p>
+    ${d.result?'<b>Promise · '+esc(d.result)+'</b>':'<p class="muted">Keep your word for +10 trust and +8 XP. Breaking it costs 12 trust.</p>'}
+    ${invite?button('promise','Give your word · free action'):''}</section>`
+  }
+ }
+ if(y?.journal?.length){
+  h+='<details><summary style="padding:12px 0">This year’s decisions</summary>'+y.journal.slice().reverse().map((e:any)=>`<p>Month ${e.month} · ${esc(e.line)}</p>`).join('')+'</details>'
+ }
+ if(S.founderHistory){
+  const past=S.founderHistory
+  h+=`<details><summary style="padding:12px 0">Past years · ${past.wins}/${past.years} won</summary>${past.records.map((r:any)=>`<p>${esc(r.name)} · ${esc(r.city)} · ${r.success?'Won':'Missed'}${r.promise?' · Promise '+esc(r.promise):''}</p>`).join('')}</details>`
  }
  if(!y||y.done){
   h+='<h3>Pick a challenge</h3><p>Local showcases open in months 4 and 9. Miss a booking and a rival takes 4 hype. In month 7 your lead may hear from a rival.</p>'
@@ -3802,7 +3842,7 @@ const A: any={
  saveGoogle:()=>saveToGoogle(),
  gsLater:()=>{const w=LM&&LM.why;LM=null;if(w==='league')A.leagues();else renderModal()},
  yearOpen:()=>{LM={k:'year'};renderModal()},
- yearPick:(v:string)=>{const [id,i,level,fee]=v.split('|');send({type:'founderYear',id,i:+i,v:+level,budget:+fee})},
+ yearPick:(v:string)=>{const [id,i,level,fee,t,r]=v.split('|');send({type:'founderYear',id,t,r,i:+i,v:+level,budget:+fee})},
  operate:(v:string)=>{const [id,month,fee]=v.split('|');send({type:'operate',id,i:+month,budget:+fee})},
  ops:()=>{LM={k:'ops'};renderModal()},depts:()=>{LM={k:'depts'};renderModal()},
  deptFix:(v: any)=>{const[k,x]=String(v).split(':');if(k==='hire')return A.hire1(x);if(k==='build')return A.coach('build');if(A[x])return A[x]()},

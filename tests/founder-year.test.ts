@@ -62,3 +62,58 @@ test('a full founder year survives saves, stale moves and the monthly engine',()
  assert.ok(s.founderYear.done)
  assert.equal(s.founderYear.home,12)
 })
+for(const [tr,move,count] of [['ambitious','coach',2],['restless','rush',1],['steady','coach',1],['loyal','home',2],['perfectionist','coach',2]] as const){
+ test(tr+' commitments persist across reloads and affect the rival conversation',()=>{
+  let s=company()
+  s.ppl[0].tr=tr
+  const pick=(id:string,r='one')=>choose(s,{id,i:s.mi,r},100000,()=>false)
+  pick('crew')
+  s.mi=1
+  assert.ok(pick('promise','wrong'))
+  assert.equal(pick('promise'),undefined)
+  assert.ok(pick('promise'))
+  for(let i=1;i<=count;i++){
+   s.mi=i
+   assert.equal(pick(move),undefined)
+   s=JSON.parse(JSON.stringify(s))
+  }
+  s.mi=6
+  assert.match(step(s,100000)!,/\+10 trust/)
+  assert.equal(s.founderYear.deal.result,'kept')
+  const xp=s.ppl[0].xp
+  step(s,100000)
+  assert.equal(s.ppl[0].xp,xp)
+  s.mi=12
+  step(s,100000)
+  step(s,100000)
+  assert.equal(s.founderHistory.records.length,1)
+  assert.equal(s.founderHistory.records[0].promise,'kept')
+ })
+}
+test('a replacement lead inherits neither coaching nor a broken promise',()=>{
+ const s=company()
+ const act=(id:string)=>choose(s,{id,i:s.mi,r:'one'},100000,()=>false)
+ act('crew')
+ act('coach')
+ s.mi=1
+ act('promise')
+ s.ppl=[{id:'two',n:'Ram',trust:75}]
+ assert.equal(view(s,100000).goals[0][1],0)
+ s.mi=6
+ assert.match(step(s,100000)!,/Maya left/)
+ assert.equal(s.ppl[0].trust,75)
+ act('coach')
+ assert.equal(s.founderYear.coach,1)
+})
+test('broken promise costs trust and repeated taps on start cannot consume dinner',()=>{
+ const s=company()
+ const start={id:'home',i:0,t:'start'}
+ choose(s,start,100000,()=>false)
+ assert.ok(choose(s,start,100000,()=>false))
+ assert.equal(s.founderYear.home,0)
+ s.mi=1
+ choose(s,{id:'promise',i:1,r:'one'},100000,()=>false)
+ s.mi=6
+ assert.match(step(s,100000)!,/−12 trust/)
+ assert.equal(s.ppl[0].trust,26)
+})

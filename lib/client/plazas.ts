@@ -4,6 +4,10 @@ const districts:Record<string,[string,number,number]>={
  Mumbai:['VADA PAV',0xf17851,0xf4b34c], Chennai:['KAAPI',0xc76841,0xffc96c],
  Pune:['MISAL',0xcf573b,0xc18acc],Kolkata:['CHA',0xbc3749,0xeb9e61],
  'Delhi NCR':['CHAAT',0x9f5162,0xffc868],Kochi:['TEA',0x409fb7,0xe87c76],
+ Ahmedabad:['DHOKLA',0xf3ac35,0xd8777f],Jaipur:['KACHORI',0xe46a72,0xffc078],
+ Lucknow:['KULFI',0x9c79d1,0xf0bd6b],Indore:['POHA',0xdb8339,0xf494a8],
+ Chandigarh:['LASSI',0x497dbb,0xfac66c],Coimbatore:['KAALAN',0xc9784d,0xe999b4],
+ Bhubaneswar:['DAHI BARA',0xc4523b,0xf5b077],Nagpur:['ORANGE JUICE',0xf09237,0xf5ca71],
  London:['BAKERY',0xd34e51,0xaca268],'New York':['BAGELS',0xf5b638,0xd09555],
  Dubai:['KARAK',0x4aa6bc,0xe1b05c],Lagos:['SUYA',0xd86249,0xefa05c],
  'Marina Bay':['KOPI',0x55b5b3,0xd5766c]
@@ -13,11 +17,12 @@ export function districtStyle(city:string){
  return {shop,awning,bloom}
 }
 export type Lot={x:number,z:number,k:number}
-type Project='market'|'dispatch'|'club'
-export function projects(buildings:{t:string,lvl:number}[],budget:number){
+type Project='showcase'|'market'|'dispatch'|'club'
+export function projects(buildings:{t:string,lvl:number}[],budget:number,showcase=false){
  const active=(type:string,min=1)=>buildings.some(b=>b.t===type&&b.lvl>=min)
  const out:Project[]=[]
- if(active('mkt')||budget>0)out.push('market')
+ if(showcase)out.push('showcase')
+ else if(active('mkt')||budget>0)out.push('market')
  if(active('wh')||active('farm',2))out.push('dispatch')
  if(active('cafe')||active('gym')||active('acad'))out.push('club')
  return out
@@ -134,7 +139,22 @@ export function planting(T:any,plan:ReturnType<typeof commonSpaces>){
   const b=(dx:number,y:number,dz:number,w:number,h:number,d:number,c:number)=>blocks.push([x+dx,y,z+dz,w,h,d,c])
   const paint=plan.style.awning,cream=0xffedcb,ink=0x30445e
   b(0,.27,0,2.18,.07,2.18,type==='dispatch'?0x738795:0xd5c5b0)
-  if(type==='market'){
+  if(type==='showcase'){
+   // A temporary stage, built into the existing instanced batch.
+   b(0,.41,-.22,2,.22,1.3,ink)
+   b(0,.38,.55,1.24,.12,.27,paint)
+   b(0,1.12,-.81,1.87,1.2,.08,ink)
+   for(const side of [-1,1]){
+    b(side*.95,1.08,.32,.08,1.45,.08,paint)
+    b(side*.8,.72,.15,.24,.4,.25,ink)
+    b(side*.8,.72,.29,.14,.14,.04,cream)
+   }
+   for(let i=-5;i<=5;i++){
+    b(.18*i,1.82,-.23,.18,.09,1.34,i%2?paint:cream)
+    b(.18*i,1.69,.4,.08,.1,.08,0xffba36)
+    b(.145*i,.85,-.72,.085,.3+Math.sin(i*1.45)*.24,.04,paint)
+   }
+  }else if(type==='market'){
    for(const side of [-1,1]){
     b(.8*side,.91,-.25,.075,1.25,.075,ink)
     b(.8*side,1.76,-.25,.06,.58,.06,ink)

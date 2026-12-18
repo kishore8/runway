@@ -5,7 +5,8 @@
 -- Weekly rows include only players whose entire return day has elapsed.
 WITH decisions AS (
   SELECT ARRAY['scene','choose','ev','msg','hire','file','build','upgrade',
-               'term','levers','pilot','launch','expand','fire','negOffer','sprint']::text[] AS kinds
+               'term','levers','pilot','launch','expand','fire','negOffer','sprint',
+               'founderYear','operate']::text[] AS kinds
 ), active_days AS (
   SELECT DISTINCT a.user_id, (a.created_at AT TIME ZONE 'Asia/Kolkata')::date AS played
   FROM public.game_actions a

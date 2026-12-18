@@ -163,3 +163,36 @@ begin
   if exists (select 1 from public.rate_hits where key = 'ci-old-10s') then raise exception 'old 10-second rate rows are kept'; end if;
   if not exists (select 1 from public.rate_hits where key = 'ci-day') then raise exception 'the running daily count was deleted'; end if;
 end $$;
+
+-- Run the same read-only report against synthetic players in the disposable CI database.
+begin;
+insert into auth.users(id,email) values
+ ('11111111-1111-4111-8111-000000000001','cohort1@example.com'),
+ ('11111111-1111-4111-8111-000000000002','cohort2@example.com');
+insert into public.games(id,user_id,state,company,sector,city,slot)
+ select id,id,'{}','Test Co','saas','Pune','main' from auth.users
+ where id in ('11111111-1111-4111-8111-000000000001','11111111-1111-4111-8111-000000000002');
+insert into public.game_actions(game_id,user_id,created_at,type,payload)
+ select uid,uid,ts::timestamptz,kind,body::jsonb from (values
+ (1,'2020-01-06 18:29+00','build','{}'),
+ (2,'2020-01-06 18:29+00','build','{}'),
+ (1,'2020-01-06 18:31+00','founderYear','{}'),
+ (1,'2020-01-06 18:32+00','founderYear','{}'),
+ (2,'2020-01-07 10:00+00','sync','{}'),
+ (1,'2020-01-13 10:00+00','batch','{"batch":[{"type":"operate"}]}'),
+ (2,'2020-01-13 10:00+00','hire','{}'),
+ (2,'2020-02-06 10:00+00','upgrade','{}')
+ ) as events(n,ts,kind,body)
+ cross join lateral (select ('11111111-1111-4111-8111-00000000000'||events.n)::uuid as uid) ids;
+\set report_sql `sed '/^--/d;s/;$//' supabase/reports/retention.sql`
+create temporary table cohort_results as :report_sql;
+do $$
+begin
+ if (select count(*) from cohort_results where week_start='2020-01-06') <> 3
+ or exists (
+   select * from (values (1,2,1,50.0),(7,2,2,100.0),(30,2,0,0.0)) expected
+   except select return_day,eligible_players,returning_players,retention_pct
+          from cohort_results where week_start='2020-01-06'
+ ) then raise exception 'Wrong exact-day retention or duplicate action count'; end if;
+end $$;
+rollback;
