@@ -18,8 +18,10 @@ export function makeComposer(r: any, sc: any, cam: any, w: number, h: number, ao
   if (ao) {
     try {
       gtao = new GTAOPass(sc, cam, w || 800, h || 600);
-      gtao.blendIntensity = 0.85;
-      gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.2, thickness: 1.2, scale: 1, samples: 12 });
+      gtao.blendIntensity = 0.7;
+      gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.2, thickness: 1.2, scale: 1, samples: 16 });
+      /* stronger denoise: with too few samples the shading speckled ('grainy' on desktop) */
+      gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 8, radiusExponent: 1, rings: 2, samples: 16 });
       cp.addPass(gtao);
     } catch (e) { console.warn('ao', e); gtao = null; }
   }
