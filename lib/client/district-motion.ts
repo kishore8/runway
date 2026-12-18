@@ -17,7 +17,7 @@ export function shower(T:any,low:boolean){
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.BufferAttribute(p,3))
  const lines=new T.LineSegments(geometry,new T.LineBasicMaterial({
-  color:0xbad8ff,transparent:true,opacity:.33,depthWrite:false
+  color:0xbad8ff,transparent:true,opacity:low?.2:.3,depthWrite:false /* 1px lines on a small screen read as noise: fainter on phones */
  }))
  lines.frustumCulled=false
  return lines

@@ -1048,7 +1048,7 @@ function skyDome(){const T=THREE;const u={top:{value:C3(0x5aa9e6)},bot:{value:C3
  const s=new T.Mesh(new T.SphereGeometry(240,24,12),m);s.userData.u=u;return s}
 function init3D(el: any){
  try{const T=THREE;W={on:true,el,tex:{},blds:{},bub:{},lands:{},walkers:[],wkey:'',cars:[],fx:[],winMats:[],signMats:[],yaw:.78,pitch:1.05,dist:70,goalDist:30,goalPitch:1.08,shake:0,tgt:{x:0,y:0,z:0},goal:{x:0,z:0},last:0,celeb:0};
-  const r=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});r.setPixelRatio(Math.min(LOWQ?1.5:2,devicePixelRatio||1));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+  const r=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});r.setPixelRatio(Math.min(2,devicePixelRatio||1));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
   r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.05;r.outputColorSpace=T.SRGBColorSpace;el.appendChild(r.domElement);W.r=r;
   const sc=new T.Scene();W.sc=sc;W.skyD=C3(0x5aa9e6);W.skyN=C3(0x07090d);W.horD=C3(0xdff1ff);W.horN=C3(0x1a2130);sc.fog=new T.Fog(0xdff1ff,70,190);
   W.sky=skyDome();sc.add(W.sky);
@@ -1401,7 +1401,8 @@ const SUNSET3=C3(0xffa65c),DUSK3=C3(0xffb27a);
 const animParts=(g: any)=>{const a: any=[];g.traverse((c: any)=>{const d=c.userData;if(d.robot||d.belt!=null||d.spin||d.flag||d.blink||d.steam)a.push(c)});return a};
 /* Smoothness first: the city starts sharp, and if frames take too long it steps down the sharpness (and drops the
    soft contact shadows) until it keeps up; after a long smooth stretch it steps back up, never above where it started. */
-const QSTEPS=()=>{const top=Math.min(LOWQ?1.5:2,devicePixelRatio||1);return [1,Math.min(1.25,top),Math.min(1.5,top),top].filter((v,i,a)=>a.indexOf(v)===i)};
+/* phones used to top out at 1.5 (their screens are 2.5 to 3): the city looked soft and the roads shimmered */
+const QSTEPS=()=>{const top=Math.min(2,devicePixelRatio||1);return [1,Math.min(1.25,top),Math.min(1.5,top),top].filter((v,i,a)=>a.indexOf(v)===i)};
 function applyQ(force?: any){const L=QSTEPS(),q=Math.max(0,Math.min(L.length-1,W.q));W.q=q;const p=L[q];if(force||W.r.getPixelRatio()!==p){W.r.setPixelRatio(p);const w=W.el.clientWidth,h=W.el.clientHeight;if(w&&h){W.r.setSize(w,h);if(W.cp){if(W.cp.setPixelRatio)W.cp.setPixelRatio(p);W.cp.setSize(w,h)}}}if(W.ao)W.ao.enabled=q===L.length-1&&!W.noAO}
 function qWatch(ms: any){if(W.q==null){W.q=QSTEPS().length-1;W.ft=16;W.qT=0;W.good=0}
  W.hitches=ms>250&&!document.hidden?(W.hitches||0)+1:0
@@ -1411,11 +1412,8 @@ function qWatch(ms: any){if(W.q==null){W.q=QSTEPS().length-1;W.ft=16;W.qT=0;W.go
  if(W.ft>21&&W.q>0){W.q--;W.good=0;applyQ()}else if(W.ft<12.5){if(++W.good>=6&&W.q<QSTEPS().length-1&&!W.capped){W.q++;W.good=0;applyQ()}}else W.good=0;
  /* stepped down three times in a row: stay put rather than see-saw */if(W.ft>21)W.downs=(W.downs||0)+1;else W.downs=0;if(W.downs>=3&&!W.capped){
   W.capped=1
-  if(LOWQ){
-   W.r.shadowMap.enabled=false
-   W.r.setPixelRatio(.85)
-   if(W.cp?.setPixelRatio)W.cp.setPixelRatio(.85)
-  }
+  /* a slow phone drops shadows, not sharpness: below 1 pixel per screen pixel the city turns grainy */
+  if(LOWQ)W.r.shadowMap.enabled=false
  }
 }
 function loop3D(t: any){if(!W.on)return;if(!RM&&W.surM&&W.surM.visible){W.surM.position.y=.45+Math.abs(Math.sin(t/260))*.45;W.surM.rotation.y=t/700}if(!W.el.isConnected){W.on=false;try{W.ro.disconnect();W.r.dispose()}catch(e){}return}requestAnimationFrame(loop3D);
