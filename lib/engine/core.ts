@@ -8,6 +8,7 @@
  */
 import { cofounderLines, cofLines } from './cofounder.ts';
 import { G_MORE } from './scenarios.ts';
+import * as Track from './track-record.ts';
 import * as Campus from './campus.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
 import { pressStep } from './press.ts';
@@ -1089,6 +1090,7 @@ function closeMonth(rev: any,sal: any,ops: any){
   if(result){
    S.users+=result.served
    ap(result.fx,'Podcast bookings')
+   Track.remember(S,'customers',result.text,result.served===S.broadcast.target&&S.broadcast.answer!=='air:dodge')
    hbNudge('promise',result.served===S.broadcast.target && S.broadcast.answer!=='air:dodge'?1:0,.35)
    inboxAdd({title:'Your podcast results',from:'The producer',text:result.text})
    log(result.text,result.served===S.broadcast.target?'good':'bad')
@@ -2071,7 +2073,7 @@ function dilute(f: any){S.cap.forEach((x: any)=>x.p=x.p*(1-f))}
 function fitScore(x: any){const inv=INVD(x.id),g=mom()||0,bm=burnMult();let s=36+(S.fr.lead===inv.likes?18:0)+Math.max(-15,Math.min(25,g*100))+S.hype/5+(S.boardConf||0)/2-crowd()*10+(x.warm?15:0)+(st('cfo')?5:0)+(perk(8)?6:0)+(x.bonus||0);
  if(bm!=null)s-=Math.max(0,Math.min(15,(bm-2)*5));
  /* investors check unit economics, not just growth */
- if(S.phase==='hq'){const e=econ();if(e.ltvcac>0)s+=e.ltvcac<1?-15:e.ltvcac<2?-6:e.ltvcac>=3?6:0;if(e.churn>8)s-=8;if(mVal()<.9)s-=6;if(S.ap>0)s-=25}return s}
+ if(S.phase==='hq'){const e=econ();if(e.ltvcac>0)s+=e.ltvcac<1?-15:e.ltvcac<2?-6:e.ltvcac>=3?6:0;if(e.churn>8)s-=8;if(mVal()<.9)s-=6;if(S.ap>0)s-=25}return s+Track.record(S).score}
 function raiseStart(){const g=GOALS[S.goal];if(!g)return;if(S.fr)return;if(S.clim&&S.lastRoundAt!=null&&(S.mi||0)-S.lastRoundAt<9){const w=9-((S.mi||0)-S.lastRoundAt);return toast(`Investors want to see what you did with the last round first. Come back in about ${w} month${w===1?'':'s'}.`)}if(mrr()<goalAt(g))return toast(`Investors want ${money(goalAt(g)*12)} ARR first`);
  if(S.clock<(S.pcd||0))return toast('Investors are not taking your calls yet');
  {const n2=missingFor(['post']).filter((id: any)=>id==='post'||id==='gst'||isDue(RG(id)));if(n2.length){M={k:'dd',need:n2,g};return}}
@@ -3183,7 +3185,8 @@ function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and se
    last choice happens by default ("not deciding is also a decision"). New games only (S.clim). */
 function inboxAdd(m: any){if(!S.clim)return;const box=(S.inbox=S.inbox||[]);const x: any={...m,id:'m'+(S.inN=(S.inN||0)+1),mi:S.mi||0,read:0};/* every decision has a deadline (3 months unless it set its own), so the inbox cannot pile up */if(x.c&&x.c.length&&x.exp==null)x.exp=(S.mi||0)+3;box.unshift(x);
  while(box.length>25){const j=box.map((y: any)=>!!(y.res||!y.c)).lastIndexOf(true);box.splice(j>=0?j:box.length-1,1)}if(x.fx&&!x.c&&!x.applied)ap(x.fx,x.title);return x}
-function msgResolve(m: any,i: any,late: any){if(m.pid||m.rt||m.c.length>1)hbNudge('reply',late?0:1,late?.3:.12);const c=m.c[i],r=pick(c),p=(S.ppl||[]).find((y: any)=>y.id===m.pid);ap(ctxFx(r.fx||{}),m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}{const cb=r.cboost||c.cboost;if(cb)(S.cityBoost=S.cityBoost||{})[cb]={until:(S.mi||0)+2}}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach((a: any)=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);if(c.alumHire&&!late){const a=c.alumHire;{const d=deskFor(a.role);if(!d.ok){m.noDesk=1;/* they wait a few months for a desk instead of re-inviting at once (that looped the same invitation) */S.alumni=[{...a,after:(S.mi||0)+3},...(S.alumni||[]).filter((x: any)=>x.n!==a.n)].slice(0,3)}else S.pend.push(d.at?{r:a.role,at:S.clock+30*PACE(),alum:a,c:d.at}:{r:a.role,at:S.clock+30*PACE(),alum:a})}}if(c.hire&&!late&&!hireRole(c.hire)){S.cash+=IN(c.fee||0,'hire','Hiring fee returned: no free desk');m.noDesk=1}{const rv=r.rv??c.rv;if(rv&&S.rival)S.rival.str=Math.max(0,Math.min(.95,Math.round(((S.rival.str||0)+rv)*100)/100))}{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(c.agendaYes&&(AGENDA as any)[c.agendaYes])(AGENDA as any)[c.agendaYes].fx();
+function msgResolve(m: any,i: any,late: any){if(m.pid||m.rt||m.c.length>1)hbNudge('reply',late?0:1,late?.3:.12);const c=m.c[i],r=pick(c),p=(S.ppl||[]).find((y: any)=>y.id===m.pid);ap(ctxFx(r.fx||{}),m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}{const cb=r.cboost||c.cboost;if(cb)(S.cityBoost=S.cityBoost||{})[cb]={until:(S.mi||0)+2}}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach((a: any)=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);if(c.alumHire&&!late){const a=c.alumHire;{const d=deskFor(a.role);if(!d.ok){m.noDesk=1;/* they wait a few months for a desk instead of re-inviting at once (that looped the same invitation) */S.alumni=[{...a,after:(S.mi||0)+3},...(S.alumni||[]).filter((x: any)=>x.n!==a.n)].slice(0,3)}else S.pend.push(d.at?{r:a.role,at:S.clock+30*PACE(),alum:a,c:d.at}:{r:a.role,at:S.clock+30*PACE(),alum:a})}}if(c.hire&&!late&&!hireRole(c.hire)){S.cash+=IN(c.fee||0,'hire','Hiring fee returned: no free desk');m.noDesk=1}{const rv=r.rv??c.rv;if(rv&&S.rival)S.rival.str=Math.max(0,Math.min(.95,Math.round(((S.rival.str||0)+rv)*100)/100))}{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(m.agenda&&c.commitment&&!late)Track.commit(S,c.commitment)
+ if(c.agendaYes&&(AGENDA as any)[c.agendaYes])(AGENDA as any)[c.agendaYes].fx();
  if(p)p.trust=clamp(p.trust+(r.trust??c.trust??0)-(late?5:0));/* a risky choice's outcome can carry its own trust change */if(p)personRemember(p,m,c,late);
  if(p?.career&&m.career&&p.career.stage==='asked'){
   p.career.stage=c.path
@@ -3207,6 +3210,7 @@ function personJoin(r: any,al: any){if(!S.clim)return;const ppl=(S.ppl=S.ppl||[]
 function personRemember(p: any,m: any,c: any,late: any){const mi=S.mi||0;
  if(m.prDue&&p.pr){const d=(S.dna=S.dna||{});if(c.again&&!p.pr.again&&!late){p.pr.due=mi+c.again;p.pr.again=1}else{const kept=!late&&!c.again&&(c.trust||0)>0;hbNudge('promise',kept?1:0,.35);
  if(!p.career&&p.role!=='cofounder')p.career={at:mi,kept,what:p.pr.what,stage:'waiting'}
+ Track.remember(S,'team',p.n+' · '+p.pr.what,kept)
  if(kept)d.kept=(d.kept||0)+1;else{d.broke=(d.broke||0)+1;if(c.again)p.trust=clamp(p.trust-20);if(S.pledge&&S.pledge.k==='promise'&&S.pledge.broke==null){S.pledge.broke=mi;S.pledge.why=`You broke a promise to ${p.n}.`;log(`Pledge broken: ${PLEDGES.promise.n}. ${S.pledge.why}`,'bad')}}p.pr=null}}
  if(c.promise&&!p.pr)p.pr={at:mi,due:mi+c.promise.in,what:c.promise.what,cost:c.promise.cost||0};
  const t=late?'did not answer when I came to you':c.m;if(!t)return;p.mem=(p.mem||[]).concat({mi,m:t,d:late?-10:(c.trust||0)}).slice(-6)}
@@ -3447,13 +3451,49 @@ const AGENDA={
  growth:{t:'wants faster growth',d:'Growth has slowed and they want you to spend more of the money you raised.',yes:'Spend 50% more on marketing',fx:()=>{lev().budget=Math.round(Math.max(lev().budget,50000)*1.5)}},
  cfo:{t:'wants a finance lead',d:'They want proper monthly reporting before the next round, and someone senior to own it.',yes:'Hire a finance lead',fx:()=>{hireRole('fin')}},
  expand:{t:'wants a new city this year',d:'They think you have won your home city and should open a second one before rivals do.',yes:'Agree to expand this year',fx:()=>{}}};
+function companySnapshot():Track.Snapshot{
+ return {revenue:Math.round(mrr()),burn:Math.round(netBurn()),cities:S.cities.length,finance:st('fin')}
+}
+export function trackInfo(){
+ if(!S?.clim||S.phase!=='hq')return null
+ const r=Track.record(S),p=S.review
+ if(!p&&!r.rows.length)return null
+ return {...r,plan:p?{goal:Track.goalText(p,money),left:p.due-S.mi,
+  last:p.previous?Track.evidence(p,p.previous,money):null,
+  now:Track.evidence(p,companySnapshot(),money)}:null}
+}
 function boardStep(){if(!S.clim||S.phase!=='hq')return;const mi=S.mi||0,pr=S.promise;
- if(pr&&mi>=pr.at){S.promise=null;const hit=mrr()>=pr.need,mm=(S.imem=S.imem||{});mm[pr.inv]=(mm[pr.inv]||0)+(hit?10:-15);S.boardConf=clamp((S.boardConf||0)+(hit?6:-10),-30,30);
+ if(S.review){
+  const outcome=Track.check(S,companySnapshot(),money)
+  if(outcome){
+   const delta=outcome.met?6:-6
+   S.boardConf=clamp((S.boardConf||0)+delta,-30,30)
+   const title=(outcome.counter?'Your counterproposal':'The board plan')+(outcome.met?' worked':' fell short')
+   const text=outcome.detail+' Board confidence '+(delta>0?'+':'')+delta+'.'
+   inboxAdd({title,text,from:'Board review'})
+   log(title+'. '+text,outcome.met?'good':'bad')
+  }
+ }
+ if(pr&&mi>=pr.at){S.promise=null;const hit=mrr()>=pr.need,mm=(S.imem=S.imem||{});
+  Track.remember(S,'investor',pr.n+' · '+money(pr.need)+' promised, '+money(mrr())+' monthly revenue delivered',hit)
+  mm[pr.inv]=(mm[pr.inv]||0)+(hit?10:-15);S.boardConf=clamp((S.boardConf||0)+(hit?6:-10),-30,30);
   inboxAdd({title:hit?`${pr.n}: you hit the plan`:`${pr.n}: you missed the plan`,from:pr.n,text:hit?`A year ago you promised to double revenue. You did it (${money(pr.from)} to ${money(mrr())} a month). They will back you again.`:`A year ago you promised to double revenue to ${money(pr.need)} a month. You are at ${money(mrr())}. They are less sure about the next round.`})}
- if((S.boardSeats||0)<1||mi<(S.agendaAt||0)||(S.inbox||[]).some((m: any)=>m.agenda&&!m.res))return;S.agendaAt=mi+9+rnd(5);
+ if(S.review||(S.boardSeats||0)<1||mi<(S.agendaAt||0)||(S.inbox||[]).some((m: any)=>m.agenda&&!m.res))return;S.agendaAt=mi+9+rnd(5);
  const h=S.hist||[],g=h.length>3&&h[h.length-4]>0?Math.pow(h[h.length-1]/h[h.length-4],1/3)-1:0,rw=runwayM();
  const k=netBurn()>0&&rw<12?'profit':g<.04&&rw>18?'growth':!st('fin')?'cfo':S.cities.length<2?'expand':null;if(!k)return;const A=AGENDA[k],who=(pr&&pr.n)||'Your lead investor';
- inboxAdd({title:`${who} ${A.t}`,from:'Board meeting',agenda:k,text:A.d,exp:mi+2,c:[{l:A.yes,agendaYes:k,fx:{boardConf:8},t:'The board is pleased. You still own the result.'},{l:'Push back and explain your plan',fx:{boardConf:-8},t:'You hold your ground. They note it.'}]})}
+ const base=companySnapshot(),plan=Track.proposal(S,k,base),counter=Track.proposal(S,'alternative',base)
+ const context=Track.question(S,k)
+ const spend=k==='growth'?Math.round(Math.max(lev().budget,50000)*1.5):k==='profit'&&lev().budget?Math.round(lev().budget*.7):null
+ const label=spend!=null?'Set monthly marketing to '+money(spend):k==='cfo'?'Commit to hiring a finance lead':k==='profit'?'Commit to cutting burn':A.yes
+ const instruction=k==='cfo'?' Open Hiring to fill the role.':k==='expand'?' Open a new city before the final two months.':''
+ const accept={l:label,commitment:plan,fx:{},t:'The board will check the last two months of your plan.'+instruction,
+  ...(spend!=null?{lev:{budget:spend}}:{})}
+ const text=context+'Board target · '+Track.goalText(plan,money)+' within '+plan.months+' months. Your alternative · '+Track.goalText(counter,money)+' within '+counter.months+' months. Both final months must qualify. A pass adds 6 board confidence points. A miss costs 6.'
+ inboxAdd({title:`${who} ${A.t}`,from:'Board meeting',agenda:k,text,exp:mi+2,c:[
+  accept,
+  {l:'Counter with the cash plan',commitment:counter,fx:{},t:'You keep control of spending. The board will check revenue and cash burn.'},
+  {l:'Decline both targets',fx:{boardConf:-2},t:'The board wanted a commitment. No targets were set.'}
+ ]})}
 /* ---------- operations: the department that keeps your promise to customers ----------
    Health 0-100 from how stretched you are: demand against capacity (with the season), work per
    ops person, morale, and problems left unsolved (debt). Below 60 it costs customers. A problem
