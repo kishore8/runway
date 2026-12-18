@@ -3842,7 +3842,7 @@ export function workplaceInfo(s:GameState){
  if(s?.phase!=='garage'||s.mi!==0||s.card!=='cofounder'||s.out||s.mv||!s.workplace)return null
  const unit=s.workplace.unit
  const sites=[
-  {name:'Home lane',cost:0,morale:0,hype:0,detail:'Use the spare room. Keep every rupee for your first order.'},
+  {name:'Home lane',cost:0,morale:0,hype:0,detail:PK?'Use the spare room. Keep all your cash for your first order.':'Use the spare room. Keep every rupee for your first order.'},
   {name:'Shared courtyard',cost:unit,morale:8,hype:0,detail:'Share equipment and a lunch table with the team next door.'},
   {name:'Market road',cost:2*unit,morale:0,hype:10,detail:'Put your name where customers walk past every morning.'}
  ]
@@ -3883,9 +3883,23 @@ const firstRequests:Record<string,[string,string,string,string]>={
  prop:['I’m ready to close. Can you take me through the handover?','Meet at the property','Send the handover pack','I have the keys in my hand.'],
  solar:['The panels are up. How will I know how much power we make?','Explain the meter in person','Send the dashboard link','We watched the first units appear.']
 }
+// Outside India the same first orders, without the hostel gate and the payment speaker.
+const firstRequestsAbroad:Record<string,[string,string,string,string]>={
+ qcom:['Our front desk stops taking deliveries in ten minutes. Can you get milk and bread here?','Deliver it yourself','Send the rider','You made it just before the desk closed.'],
+ upi:['There’s a queue at my shop. How do I know the payment went through?','Check the first transfer together','Send the receipt link','The confirmation came up on my screen. It worked!']
+}
+// The first buyer has a local name, and never shares a first name with the co-founder or the two people you can interview first.
+function firstBuyer(){
+ const given=(g:string,tag:string)=>{const ks=Object.keys(POOL),h=hh(tag,0),P=POOL[ks[h%ks.length]];return P[g][(h>>>4)%P[g].length]}
+ const others=[S.cast?.priya,pickName('f','firstAmbition',1),pickName('m','firstLoyalty',1)].map(n=>String(n||'')+' ')
+ const names=PK?[0,1,2,3,4,5].map(i=>given(i%2?'m':'f','buyer'+i)):['Nisha','Arun','Farah','Dev','Kavya','Imran']
+ const start=hh('buyer',S.city)%names.length
+ for(let i=0;i<names.length;i++){const n=names[(start+i)%names.length];if(!others.some(o=>o.startsWith(n+' ')))return n}
+ return names[start]
+}
 export function firstOrderInfo(){
  if(!workplaceInfo(S)?.opened||S.firstOrder||!S.workplace.lead)return null
- const [request,personal,standard,reply]=firstRequests[S.sector]||['Can you help me get started today?','Help me personally','Send instructions','Everything is working now.']
+ const [request,personal,standard,reply]=(PK&&firstRequestsAbroad[S.sector])||firstRequests[S.sector]||['Can you help me get started today?','Help me personally','Send instructions','Everything is working now.']
  return {buyer:S.workplace.lead,request,personal,standard,reply,price:unitPrice(),unit:PROD().u}
 }
 function firstOrderAct(a:any){
@@ -3965,7 +3979,7 @@ const ACTIONS={
   const info=workplaceInfo(S)
   if(!info||info.site==null||info.opened)return 'not now'
   S.workplace.opened=true
-  S.workplace.lead=['Nisha','Arun','Farah','Dev','Kavya','Imran'][hh('buyer',S.city)%6]
+  S.workplace.lead=firstBuyer()
  },
  brand:(a: any)=>{const c=int(a.c,0,BRAND_C.length-1),e: any=int(a.e,0,BRAND_E.length-1);if(c==null||e==null)return 'bad brand';S.brand={c,e}},
  choose:(a: any)=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';if(M&&M.k==='evout')M=null;/* a result already shown never lingers past the next choice */const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder'){S.flags.priya=i===0?'cofounder':'declined'}return choose(i)},
