@@ -2658,7 +2658,10 @@ const SYM: any={in:'₹',us:'$',uk:'£',sg:'S$',ae:'AED',ng:'₦'};
 const icoOf=(i: any)=>ICO[i.id]||ICO[i.base]||'💡';
 function pitchHTML(sc: any){return `<div class="pk-ico" aria-hidden="true">${icoOf(sc)}</div><div class="pk-body"><b class="lil">${esc(sc.name)}</b> <span class="tag">${esc(sc.tag)}</span><p class="pk-pitch">${esc(sc.pitch)}. <span class="muted">Like ${esc(sc.like)}.</span></p><p class="pk-story" id="storyt">${esc(sc.story)}</p></div>`}
 let INSTEP=1;
-const INSTEPS=[['Where',INDIA_ONLY_STARTS?'Home city':'Country and city'],['You','Name and story'],['What','Your idea'],['Launch','Name it and go']];
+/* Three short steps, story first: who you are and how it starts, what you will build, then name it and pick the city.
+   Founding year and the co-founder question wait under "More options" on the last step. */
+const IN_YOU=1,IN_LAUNCH=3;
+const INSTEPS=[['You','Name and story'],['What','Your idea'],['Launch',INDIA_ONLY_STARTS?'Name and city':'Name and place']];
 /* who the founder is: picked in step 3, decides chapter 1 and the starting money (origins.ts).
    A returning founder is offered "second-time founder" first. */
 let ORIG: any=null,IDEA_SET=false;/* the home page can open the set-up with a start already picked: /play?start=student */try{const q=typeof location!=='undefined'?new URLSearchParams(location.search).get('start'):null;if(q&&ORIGIN_KEYS.includes(q)&&q!=='serial')ORIG=q}catch(e){}const origNow=()=>ORIG||(ME&&ME.founder&&ME.founder.runs>0?'serial':null);
@@ -2677,9 +2680,9 @@ function recapHTML(){const c: any=COUNTRY_LIST.find((x: any)=>x.id===CTY)||{},o=
 function inSync(){const a=$('#in-sum'),b=$('#in-recap');if(a)setHTML(a,sumHTML());if(b)setHTML(b,recapHTML())}
 /* what a step needs before moving on: says what is missing and marks it */
 function inCheck(st: any){const bad=(el: any,on: any)=>{if(el)el.classList.toggle('in-miss',!!on)};
- if(st===2){const nm: any=$('#nm'),og=$('.in-origins'),noN=!inVal('nm'),noO=!origNow();bad(nm,noN);bad(og,noO);
-  if(noN||noO){if(INSTEP!==2)setInStep(2);const t: any=noN?nm:og;if(t){t.scrollIntoView({block:'center'});if(noN)t.focus()}toast(noN&&noO?'Add your name and pick how your story starts.':noN?'Type your name, or tap a suggestion.':'Pick how your story starts. It decides your savings and your first chapter.');return false}}
- if(st===4){const co: any=$('#co'),no=!inVal('co');bad(co,no);if(no){if(INSTEP!==4)setInStep(4);if(co){co.scrollIntoView({block:'center'});co.focus()}toast('Name your company, or tap a suggestion, to start.');return false}}
+ if(st===IN_YOU){const nm: any=$('#nm'),og=$('.in-origins'),noN=!inVal('nm'),noO=!origNow();bad(nm,noN);bad(og,noO);
+  if(noN||noO){if(INSTEP!==IN_YOU)setInStep(IN_YOU);const t: any=noN?nm:og;if(t){t.scrollIntoView({block:'center'});if(noN)t.focus()}toast(noN&&noO?'Add your name and pick how your story starts.':noN?'Type your name, or tap a suggestion.':'Pick how your story starts. It decides your savings and your first chapter.');return false}}
+ if(st===IN_LAUNCH){const co: any=$('#co'),no=!inVal('co');bad(co,no);if(no){if(INSTEP!==IN_LAUNCH)setInStep(IN_LAUNCH);if(co){co.scrollIntoView({block:'center'});co.focus()}toast('Name your company, or tap a suggestion, to start.');return false}}
  return true}
 /* Names are needed to start, and they sit at the top of the last step with a few to pick from: one tap fills the box. */
 const NAME_SUG=()=>{const d=META[CTY]?META[CTY].nm:'Arjun',pool=CTY==='in'?['Arjun','Ananya','Kabir','Meera']:['Alex','Maya','Sam','Zara'];return [d,...pool.filter(x=>x!==d)].slice(0,4)};
@@ -2695,38 +2698,37 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
    <div class="in-sum" id="in-sum" aria-label="Your choices so far"></div>
   </header>
   <section class="in-step" data-s="1">
-   <h2 class="in-h">${INDIA_ONLY_STARTS?'Where in India will you start?':'Where are you building?'}</h2>
-   ${INDIA_ONLY_STARTS?'':'<div class="in-ctys" role="radiogroup" aria-label="Country">@@CTYOPTS@@</div>'}
-   <label class="in-lbl" for="ct">Home city</label>
-   <select id="ct">${CITIES.map((c,i)=>`<option ${i>=6&&L<3?'disabled':''}>${c}${i>=6&&L<3?' (founder level 3)':''}</option>`).join('')}</select>
-   <div class="story in-city" id="cityinfo"></div>
-  </section>
-  <section class="in-step" data-s="2">
    <h2 class="in-h">Who are you?</h2>
    <div class="in-form in-names">
     <div><label class="in-lbl" for="nm">Your name <em>needed to start</em></label><input id="nm" type="text" maxlength="20" autocomplete="given-name" placeholder="Type your name">${sugHTML('nm',NAME_SUG())}</div>
    </div>
    ${originsHTML()}
-   <div class="in-cof"><span class="in-lbl" id="cof-l">Your co-founder, if you take one on</span><div class="in-cof-row" role="radiogroup" aria-labelledby="cof-l">${[['f','A woman'],['m','A man'],['n','Rather not say']].map(([v,l])=>`<button type="button" role="radio" class="btn alt sm" data-act="cofG" data-v="${v}" aria-checked="${COFG===v}">${l}</button>`).join('')}</div></div>
   </section>
-  <section class="in-step" data-s="3">
+  <section class="in-step" data-s="2">
    <h2 class="in-h">What will you start?</h2>
    <div class="in-pitch" id="pitch">${pitchHTML(sc)}</div>
    ${GROUPS.map(([g,t])=>`<h3 class="in-g">${t}</h3><div class="ideas in-ideas">${SECTORS.filter(i=>i.grp===g&&!i.hidden).map(i=>`<button class="idea" data-act="idea" data-v="${i.id}" aria-pressed="${sel===i.id}"><span class="in-ico" aria-hidden="true">${icoOf(i)}</span><b>${esc(i.name)}</b></button>`).join('')}</div>`).join('')}
   </section>
-  <section class="in-step" data-s="4">
-   <h2 class="in-h">Name it and start</h2>
+  <section class="in-step" data-s="3">
+   <h2 class="in-h">Name it and pick your city</h2>
    <div class="in-form in-names">
     <div><label class="in-lbl" for="co">Company name <em>needed to start</em></label><input id="co" type="text" maxlength="24" autocomplete="off" placeholder="Name your company">${sugHTML('co',CO_SUG(sc))}</div>
-    ${SLOT==='season'?'':`<div><label class="in-lbl" for="yr">Founding year</label><select id="yr">${yrs.map(y=>`<option value="${y}">${y}${y===CUR_Y?' (today)':''}</option>`).join('')}</select><small class="muted">Earlier years replay real events</small></div>`}
    </div>
+   ${INDIA_ONLY_STARTS?'':'<div class="in-ctys" role="radiogroup" aria-label="Country">@@CTYOPTS@@</div>'}
+   <label class="in-lbl" for="ct">Home city</label>
+   <select id="ct">${CITIES.map((c,i)=>`<option ${i>=6&&L<3?'disabled':''}>${c}${i>=6&&L<3?' (founder level 3)':''}</option>`).join('')}</select>
+   <div class="story in-city" id="cityinfo"></div>
+   <details class="in-more"><summary>More options</summary>
+    ${SLOT==='season'?'':`<div><label class="in-lbl" for="yr">Founding year</label><select id="yr">${yrs.map(y=>`<option value="${y}">${y}${y===CUR_Y?' (today)':''}</option>`).join('')}</select><small class="muted">Earlier years replay real events</small></div>`}
+   <div class="in-cof"><span class="in-lbl" id="cof-l">Your co-founder, if you take one on</span><div class="in-cof-row" role="radiogroup" aria-labelledby="cof-l">${[['f','A woman'],['m','A man'],['n','Rather not say']].map(([v,l])=>`<button type="button" role="radio" class="btn alt sm" data-act="cofG" data-v="${v}" aria-checked="${COFG===v}">${l}</button>`).join('')}</div></div>
+   </details>
    <div id="in-recap"></div>
    <div id="aiopt"></div>
    <div id="founderbox"></div>
   </section>
   <footer class="in-nav">
    <button class="btn alt in-back" data-act="inStep" data-v="prev">Back</button>
-   <button class="btn in-next" data-act="inStep" data-v="next"><span class="n1">Next: about you</span><span class="n2">Next: pick your idea</span><span class="n3">Next: name your company</span></button>
+   <button class="btn in-next" data-act="inStep" data-v="next"><span class="n1">Next: pick your idea</span><span class="n2">Next: name it</span></button>
    <button class="btn in-start" data-act="start">Start your company</button>
   </footer>
   <div class="in-extra">
@@ -2736,7 +2738,7 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
  </div>`;
  if(INDIA_ONLY_STARTS)return h
  return h.replace('@@CTYOPTS@@','<!--nolt-->'+COUNTRY_LIST.map(c=>`<button class="in-cty" data-act="ctyPick" data-v="${c.id}" title="${esc(c.name)}" role="radio" aria-checked="${c.id===CTY}"><span class="in-sym">${SYM[c.id]||'¤'}</span><span><i class="in-flag">${c.flag} </i>${({us:'USA',uk:'UK',ae:'UAE',sg:'Singapore'})[c.id]||c.name}</span></button>`).join('')+'<!--/nolt-->')}
-function setInStep(n: any){INSTEP=Math.max(1,Math.min(4,n));if(INSTEP>=2)fnHit(('intro'+INSTEP) as FNL.Step);if(INSTEP>=3)IDEA_SET=true;const p=$('.in-panel');if(!p)return;p.dataset.step=String(INSTEP);
+function setInStep(n: any){INSTEP=Math.max(1,Math.min(INSTEPS.length,n));if(INSTEP===2)fnHit('intro_idea');if(INSTEP===IN_LAUNCH)fnHit('intro_name');if(INSTEP>=IN_LAUNCH)IDEA_SET=true;const p=$('.in-panel');if(!p)return;p.dataset.step=String(INSTEP);
  p.querySelectorAll('.in-steps button').forEach((b: any,i: any)=>{if(i+1===INSTEP)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
  inSync();const box=$('#below');if(box)box.scrollTop=0;const f=p.querySelector(`.in-step[data-s="${INSTEP}"] h2`);if(f){f.setAttribute('tabindex','-1');try{f.focus({preventScroll:true})}catch(e){}}}
 // Full-screen stage: measure the floating pieces and publish their sizes as CSS variables,
@@ -3720,7 +3722,7 @@ const A: any={
  origin:(v: any)=>{if(!ORIGIN_KEYS.includes(v))return;ORIG=v;document.querySelectorAll('.in-origin').forEach((b: any)=>b.setAttribute('aria-checked',String(b.dataset.v===v)));{const og=$('.in-origins');if(og)og.classList.remove('in-miss')}inSync()},
  idea:(v: any)=>{sel=v;IDEA_SET=true;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach((b: any)=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));{const sg=document.querySelector('.in-sug[data-for="co"]');if(sg)sg.outerHTML=sugHTML('co',CO_SUG(sc))}const p=$('#pitch');if(p){p.innerHTML=LH(pitchHTML(sc));p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}inSync()},
  ctyPick:(v: any)=>{if(INDIA_ONLY_STARTS||v===CTY)return;const nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())})},
- inStep:(v: any)=>{if(v==='next'&&INSTEP===2&&!inCheck(2))return;setInStep(v==='next'?INSTEP+1:v==='prev'?INSTEP-1:+v)},nmPick:(v: any)=>{const [id,...r]=String(v).split('|'),el: any=$('#'+id);if(el){el.value=r.join('|');el.classList.remove('in-miss')}inSync()},start:()=>startGame(false),demo:()=>startGame(true),
+ inStep:(v: any)=>{if(v==='next'&&INSTEP===IN_YOU&&!inCheck(IN_YOU))return;setInStep(v==='next'?INSTEP+1:v==='prev'?INSTEP-1:+v)},nmPick:(v: any)=>{const [id,...r]=String(v).split('|'),el: any=$('#'+id);if(el){el.value=r.join('|');el.classList.remove('in-miss')}inSync()},start:()=>startGame(false),demo:()=>startGame(true),
  filmReplay:()=>{
   const md=$('#modal')
   if(!md?.classList.contains('rw-screen'))return
@@ -3870,7 +3872,7 @@ const A: any={
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{streetView=false;LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=viewD()}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
-async function startGame(demo: any){if(inflight)return;if(!demo){/* a founder needs a name and a story, a company needs a name: say which is missing instead of starting as a laid-off "Arjun" */if(!inCheck(2)||!inCheck(4))return}const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow()||undefined,cofG:COFG,name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
+async function startGame(demo: any){if(inflight)return;if(!demo){/* a founder needs a name and a story, a company needs a name: say which is missing instead of starting as a laid-off "Arjun" */if(!inCheck(IN_YOU)||!inCheck(IN_LAUNCH))return}const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow()||undefined,cofG:COFG,name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
  if(LOADED!==SLOT){await sync();if(LOADED!==SLOT)return;if(S.phase!=='intro'){toast('You already have a company running. Here it is.');return}}
  inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){RETRY=false;setState(j.state);play(j.events);snd('ok');if(j.team){TEAMINFO=j.team;LM={k:'teamco'};loadTeam();renderModal()}}}finally{inflight=false;render()}}
 

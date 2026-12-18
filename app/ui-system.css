@@ -483,7 +483,7 @@ input.in-miss{border-color:var(--dn)!important;box-shadow:0 0 0 3px color-mix(in
 .in-panel .in-top{gap:12px;padding-bottom:14px}
 .in-panel .in-brand h1{font:700 clamp(30px,2.6vw,38px)/.95 var(--fd)}
 .in-panel .in-brand p{margin:6px 0 0;font:400 var(--t2)/1.4 var(--fb);color:var(--ink2)}
-.in-panel .in-steps{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.in-panel .in-steps{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .in-panel .in-steps button{gap:8px;padding:6px 2px 8px;min-height:44px}
 .in-panel .in-steps small{display:none}
 .in-panel .in-steps b{font:600 var(--t2) var(--fb)}
@@ -520,7 +520,7 @@ input.in-miss{border-color:var(--dn)!important;box-shadow:0 0 0 3px color-mix(in
 }
 @media(max-width:420px){.in-panel .in-origins{grid-template-columns:1fr}.in-panel .in-steps button{flex-direction:column;align-items:flex-start;gap:4px}}
 .in-panel:not([data-step="1"]) .in-brand p:not(.in-slot){display:none}
-.in-panel[data-step="4"] .in-sum{display:none}
+.in-panel[data-step="3"] .in-sum{display:none}
 @media(max-width:420px){.in-panel .in-steps button{flex-direction:row;align-items:center;gap:6px}.in-panel .in-steps b{font-size:14px}}
 
 /* ---------- Home page: two-line headline, a board that never cuts its rows, and every start on show ---------- */
