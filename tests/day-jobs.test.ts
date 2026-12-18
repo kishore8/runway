@@ -49,3 +49,22 @@ test('doing each new kind of founder work changes the company and is logged', as
   }
   assert.deepEqual([...seen].sort(), ['campaign', 'pricing', 'quality']);
 });
+
+test('a founder job can be reviewed once saved and stale choices cannot score a different job', async () => {
+  const E = await import('../lib/engine/core.ts');
+  const { Action } = await import('../lib/game/action-schema.ts');
+  const now = 1_800_000_000_000;
+  const state = E.newGame({ name: 'Asha', co: 'TestCo', city: 'Pune', sector: 'saas', year: 2026, seed: 9, now, country: 'in', origin: 'laidoff', daily: true } as any).state;
+  const d = E.dayInfo(state, now)!;
+  const job = d.jobs[0];
+  const action = Action.parse({ type: 'djob', i: job.i, id: job.id, t: String(d.w), ans: [0, 1] });
+  assert.equal(E.act(state, { ...action, id: 'different' }, now).error, 'job changed');
+  assert.equal(E.act(state, action, d.ends + 1).error, 'job changed');
+  const saved = E.act(state, action, now);
+  assert.ok(!saved.error);
+  const after = E.dayInfo(saved.state, now)!;
+  assert.equal(after.left, 2);
+  assert.equal(after.jobs[0].done, true);
+  assert.ok(after.jobs[0].res);
+  assert.equal(E.act(saved.state, action, now).error, 'done');
+});

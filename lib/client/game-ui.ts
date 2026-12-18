@@ -1264,10 +1264,28 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  applySkin(ME&&ME.wallet?ME.wallet.skin:'classic');syncLand(campus);syncWeather();syncCommons(campus);
  W.home.visible=!campus;setLandmark(ph==='intro'?(($('#ct')||{}).value||CT0()):campus?vcity():S.city);
  const studioStage=ph!=='garage'?0:S.flags?.pilotClosed==='expand'||S.flags?.pilotClosed==='protect'?2:mrr()>0?1:0
- if(ph==='garage'&&W.annexId!==S.sector+studioStage){
+ const site=S.workplace?.site
+ const plot=settingUp()&&site==null
+ const annexId=JSON.stringify([S.sector,S.co,studioStage,site,!!plot])
+ if(ph==='garage'&&W.annexId!==annexId){
+  const breakingGround=W.annex?.userData.plot&&site!=null&&!RM
   if(W.annex)drop(W.home,W.annex)
+  if(plot){
+   W.annex=new THREE.Group()
+   W.annex.position.x=1.84
+   W.annex.userData.plot=true
+   W.annex.add(box(1.88,.05,1.93,0x334662,0,.025,0))
+   for(const side of [-1,1]){
+    W.annex.add(box(.035,.025,1.82,0xffcb72,.88*side,.06,0),box(1.78,.025,.035,0xffcb72,0,.06,.9*side))
+   }
+  }else{
   W.annex=studioAnnex(S.sector)
-  if(studioStage>=1){
+  if(site===1){
+   W.annex.add(box(1.85,.08,.58,0x389893,0,1.25,.37))
+   for(const x of [-.83,.83])W.annex.add(box(.05,1.2,.05,0x277275,x,.64,.61))
+  }
+  if(site===2)for(let i=0;i<9;i++)W.annex.add(box(.21,.065,.58,i%2?0xffe6bd:0xcd5837,(i-4)*.21,1.26,.36))
+  if(studioStage>=1||site!=null){
    const sign=signBoard(String(S.co||'').slice(0,15),'#12213c','#ffcd77',1.57,.29)
    sign.position.set(0,1.5,.14);W.annex.add(sign)
   }
@@ -1278,7 +1296,13 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
    for(let j=-2;j<=2;j++)upper.add(box(.274,.36,.035,j%2?0x86b4db:0xffce89,j*.314,1.85,.025))
    W.annex.add(upper)
   }
-  W.home.add(W.annex);W.annexId=S.sector+studioStage
+  if(breakingGround){
+   W.annex.userData.elapsed=0
+   W.annex.children.forEach((part:any)=>{part.visible=false})
+   puff(1.84,0,16)
+  }
+  }
+  W.home.add(W.annex);W.annexId=annexId
  }
  if(W.annex)W.annex.visible=ph==='garage'
 
@@ -1294,7 +1318,7 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
   W.goalDist=viewD();W.goalPitch=VIEWP;if(W.frameStart!==vcity()){W.yaw=.56;W.turn=null}W.frameStart=vcity();W.goal={x:0,z:0}
  }
  if(ph!=='hq')W.frameCity=null;
- const want=done('incorp')&&!campus&&ph!=='intro'?S.co:'';if(W.homeTxt!==want){if(W.homeSign){drop(W.home,W.homeSign);W.homeSign=null}if(want){W.homeSign=label(want,'#8a5a2b','#fff8e6',.45);W.homeSign.position.set(0,2.8,0);W.home.add(W.homeSign)}W.homeTxt=want}
+ const want=(done('incorp')||site!=null)&&!campus&&ph!=='intro'?S.co:'';if(W.homeTxt!==want){if(W.homeSign){drop(W.home,W.homeSign);W.homeSign=null}if(want){W.homeSign=label(want,'#8a5a2b','#fff8e6',.45);W.homeSign.position.set(0,2.8,0);W.home.add(W.homeSign)}W.homeTxt=want}
  const seen: any={};(campus?S.b.filter((b: any)=>Math.floor(b.i/PLOT)===vci()):[]).forEach((b: any)=>{seen[b.i]=1;const key=b.t+'|'+b.lvl+'|'+(b.t==='ai'?['eng','rep','sup'].map(r=>!S.campus?.['bot'+r]?0:S.campus.off?.[r]||!st(r)?1:2).join(''):'')+'|'+(b.up?1:0)+'|'+goods()+'|'+(b.i>=PLOT)+(b.t==='hq'?'|'+brandKey()+'|'+Number(!!S.listed):''),cur=W.blds[b.i];
   if(!cur||cur.key!==key){if(cur)drop(W.sc,cur.g);const g: any=mkBld(b);if(W.synced&&!RM&&W.previousCity===vcity()){g.userData.pop=0;g.userData.startScale=cur?.g?.userData?.level > 0 ? .82 : .05;g.scale.y=g.userData.startScale;const[x,z]=tilePos(b.i);puff(x,z)}g.userData.level=b.lvl;W.sc.add(g);W.blds[b.i]={g,key}}
   const detail=W.blds[b.i].g.userData
@@ -1427,6 +1451,14 @@ function qWatch(ms: any){if(W.q==null){W.q=QSTEPS().length-1;W.ft=16;W.qT=0;W.go
 function loop3D(t: any){if(!W.on)return;if(!RM&&W.surM&&W.surM.visible){W.surM.position.y=.45+Math.abs(Math.sin(t/260))*.45;W.surM.rotation.y=t/700}if(!W.el.isConnected){W.on=false;try{W.ro.disconnect();W.r.dispose()}catch(e){}return}requestAnimationFrame(loop3D);
  if(W.noir){W.last=t;return}
  const raw=W.last?t-W.last:16,dt=Math.min(.1,raw/1000);W.last=t;qWatch(raw);
+ if(W.annex?.visible&&W.annex.userData.elapsed!=null){
+  const elapsed=W.annex.userData.elapsed+=dt
+  W.annex.children.forEach((part:any)=>{
+   const start=Math.max(0,part.position.y)*.55
+   part.visible=elapsed>=start
+  })
+  if(elapsed>=1.4){W.annex.children.forEach((part:any)=>{part.visible=true});delete W.annex.userData.elapsed}
+ }
  /* easing that feels the same at 30, 60 or 120 frames a second */const ease=(k: any)=>1-Math.exp(-k*dt);
  {const mood=S.phase==='hq'||S.phase==='garage'?lightMode:0,lk=mood+'|'+(W.skinP&&W.skinP.night?1:0)+(W.night?2:0)+'|'+W.winMats.length+'|'+W.signMats.length;if(W._lk!==lk||W.blending){W._lk=lk;
  const moodTarget=W.night?.12:[.91,.64,.32][mood]*(W.weather?.84:1),angleTarget=[.17,.04,.015][mood]
@@ -1619,7 +1651,8 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
   G.today+=M1b('missions','🎯','Missions',cl)}
  const M1=(act: any,ic: any,label: any,attrs='')=>`<button role="menuitem" data-act="${act}" ${attrs}>${svgI(ic)}<span>${label}</span></button>`;
  /* the More menu in five labelled groups, so 15 links read as a map instead of a pile */
- if(ph==='garage'||ph==='hq'){G.today=M1('caseOpen','🧠',"Today's founder case")+G.today+M1('compete','🏆','Compete with friends');
+ if(ph==='garage'||ph==='hq'){const work=djInfo()
+  G.today=(work?M1b('dayOpen','💼','Founder work',work.jobs.filter((j:any)=>!j.done).length):'')+M1('caseOpen','🧠',"Today's founder case")+G.today+M1('compete','🏆','Compete with friends');
   
   G.help+=M1('tourGo','🧭','How to play')+M1('gloss','📖','Glossary of terms');
   G.prog+=M1('badges','🏅',`Badges · ${(S.ach||[]).length}/${ACH.length}`)}
@@ -1641,6 +1674,7 @@ let COFG: 'f'|'m'|'n'=(()=>{try{const v=localStorage.getItem('runway-cofg');retu
 const lightLabels=['Day','Dusk','Night']
 let streetView=false
 function noirScene(){
+ if(settingUp()||(E.workplaceInfo(S)?.opened&&S.workplace.lead&&!S.firstOrder))return ''
  if(S.phase==='garage'&&S.city==='Bengaluru'&&S.card==='cofounder'&&!S.mv&&(!S.cofG||S.cofG==='f'))return 'founder'
  if(S.phase==='hq'&&vcity()==='Bengaluru'&&streetView)return 'campus'
  return ''
@@ -1779,7 +1813,7 @@ function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;con
  {const lv=(S.inbox||[]).find((m: any)=>m.rt&&m.c&&!m.res&&m.ans==null);if(lv)return[`⏰ Decide by ${backAt({inMs:Math.max(0,lv.rt-now())})}: ${lv.title}`,'inbox']}
  if(SLOT==='team'&&S.vote)return[TEAMINFO&&TEAMINFO.voted?`Waiting for your co-founders to vote: ${S.vote.label}`:`Vote: ${S.vote.byName} proposes to ${S.vote.label.charAt(0).toLowerCase()+S.vote.label.slice(1)}`,'vote'];
  {const m=E.monthsInfo(now());if((ph==='hq'||(ph==='garage'&&S.out))&&m.on&&!m.ok){const W=wwInfo(),n=W?W.left:0;return n?[`Next month at ${backAt(m)}. ${W.prep&&W.prep.opts.length&&!W.prep.mine?'Get ready for what is coming':`${n} thing${n>1?'s':''} waiting: team chat and your call`}`,'dayOpen']:[`Next month at ${backAt(m)}. Meanwhile: today's founder case and inbox`,'wait']}}
- if(ph==='garage'){if(S.card==='ai_wait'||S.mv||S.card==='cofounder'||(S.card==='arc'&&S.arcCard?.pilotStep))return null;if(S.out)return null;if(due.length){const d0=due.find((r: any)=>!(r.req||[]).some((x: any)=>!done(x)));if(d0)return['File it: '+d0.name+' is due','reg:'+d0.id];const need=firstMissing(due[0].id),nr=RG(need);if(nr&&!pend(need)&&need!==due[0].id)return['File it: '+nr.name+' comes first','reg:'+need]}return null}
+ if(ph==='garage'){if(S.card==='ai_wait'||S.mv||S.card==='cofounder'||(S.card==='arc'&&(S.arcCard?.pilotStep||S.arcCard?.beat)))return null;if(S.out)return null;if(due.length){const d0=due.find((r: any)=>!(r.req||[]).some((x: any)=>!done(x)));if(d0)return['File it: '+d0.name+' is due','reg:'+d0.id];const need=firstMissing(due[0].id),nr=RG(need);if(nr&&!pend(need)&&need!==due[0].id)return['File it: '+nr.name+' comes first','reg:'+need]}return null}
  const ready=S.b.filter((b: any)=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2).length;
  {const wait=(S.inbox||[]).filter((m: any)=>!m.res&&m.c&&m.c.length&&m.ans==null).sort(byExp)[0];if(wait)return['Next: answer “'+String(wait.title).slice(0,60)+'” in your inbox','inbox']}
  if(due.length)return['Next: '+due[0].name+' is due (tap to file it)','reg:'+due[0].id];
@@ -1848,15 +1882,28 @@ function playHTML(v: any){/* Runway Daily is its own puzzle and needs none of th
   ${x.visits.length?`<div class="neg-log">${x.visits.map((vv: any)=>{const pl: any=x.places.find(q=>q.id===vv.id);return `<p>${pl.icon} <b>${esc(pl.n)}</b>: ${esc(vv.t)}</p>`}).join('')}</div>`:''}
   ${x.left?`<div class="explore">${x.places.filter(pl=>!x.visits.some((vv: any)=>vv.id===pl.id)).map(pl=>`<button class="btn alt ex-p" data-act="exGo" data-v="${x.places.indexOf(pl)}"><span>${pl.icon}</span><b>${esc(pl.n)}</b></button>`).join('')}</div>`:'<p>That is enough walking for now. New places in a few hours.</p>'}${back}`}
  return back}
-function dayHTML(){if(!DJ||(!DJ.v&&DJ.i==null))DJ={v:'rdaily',sel:[],p:50};const d=djInfo();if(!d&&!(DJ&&DJ.v==='rdaily'))return '<h2>While you wait</h2><p class="muted">Available once your company is running.</p><div class="row"><button class="btn alt" data-act="close">Close</button></div>';
- if(DJ&&DJ.i!=null){const j=d.jobs[DJ.i];if(!j)return '';
+function dayHTML(){
+ if(DJ?.v && DJ.v!=='rdaily')return playHTML(DJ.v)
+ const d=djInfo()
+ const close='<div class="row"><button class="btn alt" data-act="close">Close</button></div>'
+ if(!d)return '<h2>Founder work</h2><p>Founder work is unavailable for this company.</p>'+close
+ const j=DJ?.i!=null?d.jobs[DJ.i]:null
+ if(!j||DJ.w!==d.w||DJ.id!==j.id){
+  const left=d.jobs.filter((job:any)=>!job.done).length
+  const mins=Math.max(1,Math.ceil((d.ends-now())/60000))
+  const changed=DJ?.i!=null
+  return `<h2>Founder work</h2>
+   ${changed?'<p>The jobs changed. Choose a current job to start again.</p>':''}
+   <p class="muted">${left?left+' remaining · Two decisions per job':'All done · Review your decisions below'} · New jobs in ${mins} min</p>
+   <div class="choices">${d.jobs.map((job:any)=>`<button class="btn alt" data-act="dayGo" data-v="${job.i}"><span>${job.icon} ${esc(job.n)} · ${job.done?'Review':'Start'}<br>${esc(job.title)}</span></button>`).join('')}</div>${close}`
+ }
+ {
   if(j.done){const pts=j.qs.map((q: any)=>q.mine===q.b?'✅':q.mine===q.ok?'🟨':'❌');return `<h2>${j.icon} ${esc(j.title)}</h2><p class="muted">${esc(j.n)} · ${esc(j.who)}</p><p class="case-story"><b>${esc(j.res||'')}</b></p>
    ${j.qs.map((q: any,i: any)=>`<div class="case-q"><p><b>${pts[i]} ${esc(q.q)}</b></p><p>${q.mine===q.b?'':`You said: ${esc(q.a[q.mine])}<br>`}Best answer: <b>${esc(q.a[q.b])}</b></p><p class="muted">${esc(q.why)}</p></div>`).join('')}
    <div class="row"><button class="btn" data-act="dayOpen">Back to founder work</button><button class="btn alt" data-act="close">Close</button></div>`}
   const k=DJ.ans.length;if(k>=j.qs.length)return `<h2>${j.icon} ${esc(j.title)}</h2><p>…</p>`;const q=j.qs[k];
   return `<h2>${j.icon} ${esc(j.title)}</h2><p class="muted">${esc(j.n)} · ${esc(j.who)} · step ${k+1} of ${j.qs.length}</p><p class="case-story">${esc(j.setup)}</p><p><b>${esc(q.q)}</b></p><div class="choices">${q.a.map((t: any,i: any)=>`<button class="btn alt" data-act="dayAns" data-v="${i}">${esc(t)}</button>`).join('')}</div>`}
- if(DJ&&DJ.v)return playHTML(DJ.v);
- DJ={v:'rdaily',sel:[],p:50};return playHTML('rdaily')}
+}
 const cap1=(t: any)=>String(t||'').charAt(0).toUpperCase()+String(t||'').slice(1);
 
 function wwInfo(): any{return null}/* the waiting screen is gone with the daily month limit */
@@ -1934,7 +1981,7 @@ function tapsHTML(){const t=S&&S.tapsV===2&&S.taps;if(!t)return '';const n=t.red
  return `<div class="taps"><b>Where your attention goes</b><p class="muted small">From your last ${fmt(n)} taps. What you never look at, the game notices too.</p>${rows.map((x: any)=>`<div class="tap-r"><span>${esc(x.n)}</span><span class="tap-b"><i style="width:${x.p}%"></i></span><span>${x.p}%</span></div>`).join('')}</div>`}
 function waitHTML(m: any){const c=caseOn()?E.caseInfo(S,now()):null;
  return `<h2>Next month at ${esc(backAt(m))}</h2>${S.hook&&S.hook.t?`<p class="case-story">${esc(S.hook.t)}</p>`:''}<p>Your company waits for you: one new month arrives every ${m.everyH||3} hours, and up to ${m.max} save up. Meanwhile:</p>
- <div class="cmp-list">${(S.inbox||[]).filter((x: any)=>x.rt&&x.c&&!x.res).map((x: any)=>x.ans!=null?`<div class="cmp-row live-row"><div><b>📨 ${esc(x.title)}</b><br><span class="muted">You answered: ${esc(x.c[x.ans].l)}. Their reply comes by ${esc(backAt({inMs:Math.max(0,(x.wait||0)-now())}))}.</span></div></div>`:`<div class="cmp-row live-row"><div><b>⏰ ${esc(x.title)}</b><br><span class="muted">Decide by ${esc(backAt({inMs:Math.max(0,x.rt-now())}))}. If you don't answer: ${esc(x.c[x.def!=null?x.def:x.c.length-1].l)}.</span></div><button class="btn sm" data-act="inbox">Decide</button></div>`).join('')}${(()=>{const d=djInfo();return d&&d.left?`<div class="cmp-row"><div><b>📞 Founder work: ${d.left} waiting</b><br><span class="muted">Short sales, customer and investor calls. Each one brings your next month ${d.soonerMin} minutes sooner.</span></div><button class="btn sm" data-act="dayOpen">Start</button></div>`:''})()}${worldRowHTML()}${c&&!c.done?`<div class="cmp-row"><div><b>Today's founder case</b><br><span class="muted">${esc(c.topic)}: three quick questions. Pass for a little buzz.</span></div><button class="btn sm" data-act="caseOpen">Play</button></div>`:c?`<div class="cmp-row"><div><b>Founder case done</b><br><span class="muted">${c.score} of 3 right today. New case tomorrow.</span></div><button class="btn alt sm" data-act="caseOpen">Review</button></div>`:''}
+ <div class="cmp-list">${(S.inbox||[]).filter((x: any)=>x.rt&&x.c&&!x.res).map((x: any)=>x.ans!=null?`<div class="cmp-row live-row"><div><b>📨 ${esc(x.title)}</b><br><span class="muted">You answered: ${esc(x.c[x.ans].l)}. Their reply comes by ${esc(backAt({inMs:Math.max(0,(x.wait||0)-now())}))}.</span></div></div>`:`<div class="cmp-row live-row"><div><b>⏰ ${esc(x.title)}</b><br><span class="muted">Decide by ${esc(backAt({inMs:Math.max(0,x.rt-now())}))}. If you don't answer: ${esc(x.c[x.def!=null?x.def:x.c.length-1].l)}.</span></div><button class="btn sm" data-act="inbox">Decide</button></div>`).join('')}${(()=>{const d=djInfo();return d&&d.left?`<div class="cmp-row"><div><b>📞 Founder work: ${d.left} waiting</b><br><span class="muted">Pick a job and make two decisions for ${esc(S.co)}.</span></div><button class="btn sm" data-act="dayOpen">Start</button></div>`:''})()}${worldRowHTML()}${c&&!c.done?`<div class="cmp-row"><div><b>Today's founder case</b><br><span class="muted">${esc(c.topic)}: three quick questions. Pass for a little buzz.</span></div><button class="btn sm" data-act="caseOpen">Play</button></div>`:c?`<div class="cmp-row"><div><b>Founder case done</b><br><span class="muted">${c.score} of 3 right today. New case tomorrow.</span></div><button class="btn alt sm" data-act="caseOpen">Review</button></div>`:''}
  ${SLOT!=='season'?`<div class="cmp-row"><div><b>Season run</b><br><span class="muted">A second company with its own months, racing everyone this season.</span></div><button class="btn alt sm" data-act="slotGo" data-v="season">Open</button></div>`:''}
  ${SLOT!=='main'?`<div class="cmp-row"><div><b>Your own company</b><br><span class="muted">It has its own months.</span></div><button class="btn alt sm" data-act="slotGo" data-v="main">Open</button></div>`:''}
  <div class="cmp-row"><div><b>Demo day and leagues</b><br><span class="muted">Back other founders' companies, see your league table.</span></div><button class="btn alt sm" data-act="compete">Compete</button></div>
@@ -1998,6 +2045,37 @@ function cashLesson(r:any){
   <p>${explain}</p><button class="btn alt sm" data-act="fin">Open finances</button>
  </details>`
 }
+function garageTeam(){
+ if(!S.firstOrder||S.phase!=='garage')return ''
+ const p=S.firstHireId&&(S.ppl||[]).find((x:any)=>x.id===S.firstHireId)
+ if(p){
+  const waiting=(S.inbox||[]).find((m:any)=>m.pid===p.id&&!m.res)
+  if(waiting)return `<button class="filing-next" data-act="inbox">${esc(p.n)} · ${esc(waiting.title)}</button>`
+  const memory=p.mem?.[p.mem.length-1]
+  const line=S.mi===p.mi?(p.pr?'“I wrote it on the back of receipt #001. In six months I get to lead a launch.”':'“Thanks for being straight with me. Let’s get that first customer back.”'):null
+  return `<details class="lesson" data-lesson="garage-employee" ${line?'open':''}>
+   <summary>${esc(p.n)} · Employee #001 · Trust ${p.trust}/100</summary>
+   ${line?'<p>'+esc(line)+'</p>':''}
+   <p>${esc(rn(p.role))} · ${esc(p.tr)} · ${p.xp||0} XP</p>
+   ${p.pr?`<p>Promised ${esc(p.pr.what)} · ${esc(dstr(p.pr.due))}</p>`:memory?`<p>“You ${esc(memory.m)}.”</p>`:''}
+  </details>`
+ }
+ const info=E.firstHireInfo()
+ if(!info)return ''
+ const runway=(n:number|null)=>n===null?'costs covered':(Math.floor(n*10)/10)+' mo'
+ const {pay}=info,blocked=pay.after!=null&&pay.after<1
+ return `<details class="lesson pay-preview" data-lesson="garage-interview">
+  <summary>Interview your first ${esc(info.title.toLowerCase())} · ${money(pay.salary)}/mo</summary>
+  <p>Garage runway ${runway(pay.before)} → ${runway(pay.after)}. Salary starts next month.</p>
+  ${blocked?'<p>Hiring would leave less than a month of runway. You can revisit this after the next sale.</p>':''}
+  ${info.choices.map((q:any,i:number)=>`<div class="story"><b>${esc(q.n)} · ${esc(q.label)}</b>
+    <p>“${esc(q.quote)}”</p><p class="muted">${esc(q.strength)}</p>
+    ${blocked?'':`<div class="choices">
+     <button class="btn" data-act="firstHire" data-v="${i}|1|${S.mi}">Hire · Promise a launch lead role in six months</button>
+     <button class="btn alt" data-act="firstHire" data-v="${i}|0|${S.mi}">Hire without a promise</button></div>`}
+  </div>`).join('')}
+ </details>`
+}
 function monthResult(o:any,action:string){
  const r=lastRec(),delta=r?r.end-r.start:null
  const due=dueList()[0],first=due?firstMissing(due.id):null
@@ -2013,6 +2091,7 @@ function monthResult(o:any,action:string){
   </div>
   ${o.rep.pen?.length?`<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p:any)=>`<p>${esc(p)}</p>`).join('')}</div>`:''}
   ${S.cash<0?'<p class="red">You are out of cash.</p>':S.morale<=0?'<p class="red">You have run out of energy.</p>':''}
+  ${garageTeam()}
   ${S.mi===1?`<div class="result-next">${action}</div>`:''}
   ${task?`<button class="filing-next" data-act="reg" data-v="${esc(first)}">${pend(first)?'Awaiting approval':first===due.id?'Due now':'Required first'} · ${esc(task.name)}</button>`:''}
   ${S.mi!==1?`<div class="result-next">${action}</div>`:''}
@@ -2035,6 +2114,28 @@ function betweenMonths(){
 // Inspect terms without spending cash. Only the existing choose action signs.
 let draftDeal:{key:string,index:number}|null=null
 function dealKey(){return [S.co,S.mi,S.arcCard?.title,S.flags?.pilot].join('|')}
+function angelPanel(card:any){
+ const selected=draftDeal?.key===dealKey()?draftDeal.index:-1
+ const bid=card.c[selected]
+ const labels=['Original offer','Counter for less equity','Keep bootstrapping']
+ const cash=bid?.fx.fund||0
+ const rate=burn()-mrr()
+ const months=(balance:number)=>rate<=0?'Costs covered':(Math.max(0,balance)/rate).toFixed(1)+' mo'
+ const share=(stake:number)=>Math.round(S.own*(100-stake)/10)/10
+ return `<section class="rw-deal">
+  <header><div><small>Angel investor · ${esc(S.city)}</small><h2>${esc(card.title)}</h2></div></header>
+  <p>${esc(card.text)}</p>
+  <details class="lesson" data-lesson="angel-terms"><summary>How the investor priced this offer</summary>
+   <p>Starting stake · 10%</p>${card.evidence.map((s:string)=>`<p>${esc(s)}</p>`).join('')}
+  </details>
+  <div class="rw-bids">${card.c.map((c:any,i:number)=>`<button type="button" data-act="bidPreview" data-v="${i}" aria-pressed="${selected===i}"><b>${labels[i]}</b><small>${esc(c.l)}</small></button>`).join('')}</div>
+  ${bid?`<div role="status">
+    <p>${selected===1?'“I can do '+money(cash)+' for '+bid.stake+'%. Those are my revised terms.”':selected===2?'Your cash and ownership stay unchanged at signing.':'The funds arrive at signing.'}</p>
+    <div class="result-facts"><div>Your stake<b>${S.own}% → ${share(bid.stake)}%</b></div><div>Cash at signing<b>${money(S.cash+cash)}</b></div><div>Est. runway<b>${months(S.cash+cash)}</b></div></div>
+    <div class="rw-sign"><span>${cash?'Post-money value · '+money(Math.round(cash*100/bid.stake)):'No new shares'}</span><button class="btn" data-act="choose" data-v="${selected}">${cash?'Sign for '+money(cash):'Decline funding'}</button></div>
+   </div>`:'<small>Preview the terms before signing. Your original offer stays available.</small>'}
+ </section>`
+}
 function offerCard(card:any){
  const selected=draftDeal?.key===dealKey()?draftDeal.index:-1
  const bid=card.c[selected]
@@ -2053,12 +2154,59 @@ function offerCard(card:any){
   ${bid?`<div class="rw-sign"><span>Cash after this offer, before monthly costs <b>${money(S.cash+(bid.fx?.cash||0))}</b></span><button class="btn" data-act="choose" data-v="${selected}">Confirm · ${esc(bid.l)}</button></div>`:`<small>Preview an offer before signing.${card.pilotStep===1?' Bars compare customer numbers.':''}</small>`}
  </section>`
 }
+let sitePreview:any=null
+function settingUp(){const info=E.workplaceInfo(S);return info&&!info.opened?info:null}
+function workplacePanel(info:any){
+ const {sites,site}=info
+ const kind=goods()?'workshop':'studio'
+ const start=sitePreview?.company===S.co?sitePreview.i:null
+ const selected=sites[start]
+ const price=(s:any)=>s.cost?money(s.cost):'Free'
+ const impact=(s:any)=>s.morale?'+'+Math.min(s.morale,100-S.morale)+' morale':s.hype?'+'+Math.min(s.hype,100-S.hype)+' hype':'Keep your cash'
+ const blocked=selected?.cost>0&&S.cash-selected.cost<Math.round(Math.max(0,burn()))
+ if(site!=null)return `<section class="panel decision-card rw-deal">
+  <small>${esc(S.city)} · ${sites[site].name}</small>
+  <h2>${esc(S.co)} is on the sign.</h2>
+  <p>${['The dining table is your first desk. You kept the rest of your savings.','The neighbours brought over two chairs and a flask of chai.','Someone stopped to read your sign before you even opened.'][site]}</p>
+  <div class="rw-sign"><span>Cash after setup <b>${money(S.cash)}</b></span>
+  <button class="btn" data-act="doors">Open the doors</button></div></section>`
+ return `<section class="panel decision-card rw-deal">
+  <small>${esc(S.city)} · Day one</small><h2>Where will ${esc(S.co)} start?</h2>
+  <p aria-live="polite">${selected?selected.detail:'Choose a spot for your first '+kind+'. Setup is a one-time cost.'}</p>
+  <div class="rw-bids">${sites.map((s:any,i:number)=>`<button type="button" data-act="sitePreview" data-v="${i}" aria-pressed="${start===i}"><b>${s.name}</b><span>${price(s)}</span><small>${impact(s)}</small></button>`).join('')}</div>
+  ${selected?`<div class="rw-sign"><span>${blocked?'Keep one month of costs in reserve. Try Home lane.':'Cash after setup <b>'+money(S.cash-selected.cost)+'</b>'}</span>
+   <button class="btn" data-act="workplace" data-v="${start}" ${blocked?'disabled':''}>Build ${kind} · ${price(selected)}</button></div>`:'<small>Pick a location to preview your remaining cash.</small>'}
+ </section>`
+}
+function orderPanel(offer:any){
+ const source=['A neighbour shared your number','The team in the courtyard sent someone over','Someone saw your sign on Market road'][S.workplace.site]
+ return `<section class="panel decision-card rw-deal">
+  <small>${esc(S.city)} · ${esc(source)}</small>
+  <h2>${esc(offer.buyer)} wants to buy</h2>
+  <p>“${esc(offer.request)}”</p>
+  <div class="rw-sign"><span>1 ${esc(offer.unit)}</span><b>${money(offer.price)}</b></div>
+  <div class="choices">
+   <button class="btn" data-act="firstOrder" data-v="0|${offer.price}" ${S.morale<=3?'disabled':''}><span>${esc(offer.personal)}<small>${S.morale<=3?'Too tired to help in person':'−3 morale · Get a referral for the next contract'}</small></span></button>
+   <button class="btn alt" data-act="firstOrder" data-v="1|${offer.price}"><span>${esc(offer.standard)}<small>Same payment · Save your energy</small></span></button>
+  </div></section>`
+}
+function firstReceipt(){
+ const r=S.firstOrder
+ if(!r||S.mi!==0)return ''
+ return `<div class="story" role="status"><small>RECEIPT #001 · ${esc(S.co)} · ${esc(r.city)}</small>
+  <p><b>${esc(r.buyer)} paid ${money(r.paid)}</b> · 1 ${esc(r.unit)}</p>
+  <p>“${esc(r.reply)}”</p></div>`
+}
 function cardPanel(){const o=S.out;
+ const setup=settingUp()
+ if(setup)return workplacePanel(setup)
+ const order=E.firstOrderInfo()
+ if(order)return orderPanel(order)
  if(S.card==='ai_wait')return `<div class="panel"><span class="tag pend">The game master is writing</span><h2 style="margin-top:6px">Something is brewing…</h2><p class="muted">This month's event is being written from your company's situation, your city and your past decisions.</p><div class="dots"><i></i><i></i><i></i></div></div>`;
  if(S.mv)return `<div class="panel"><span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(S.mv)}"</p><div class="dots"><i></i><i></i><i></i></div></div>`;
- if(o)return monthResult(o,(()=>{const md=E.monthsInfo(now());if(md.on&&!md.ok&&S.cash>=0&&S.morale>0)return dayDoneHTML(md);const gl=(S.gateAt||0)-now();if(gl>0&&S.cash>=0&&S.morale>0)return `<div class="gate"><div><span class="muted">Next month opens in</span><b class="gate-t" data-at="${S.gateAt}">${fmtLeft(gl)}</b></div>${adsOn()&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad to skip</button>`:''}</div>${betweenMonths()}`;if(S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)return `<p>A buyer in ${esc(S.city)} wants a quote. Who pays for onboarding?</p><div class="row"><button class="btn" data-act="next" data-v="pilot">Pursue a contract</button><button class="btn alt" data-act="next">Skip the lead</button></div>`;return `<button class="btn" data-act="next">${S.cash<0||S.morale<=0?'See what happened':mrr()>=GOALS[0].at&&!unlockNeeds().length?'Unlock your campus':'Next month'}</button>`})())
+ if(o)return monthResult(o,(()=>{const md=E.monthsInfo(now());if(md.on&&!md.ok&&S.cash>=0&&S.morale>0)return dayDoneHTML(md);const gl=(S.gateAt||0)-now();if(gl>0&&S.cash>=0&&S.morale>0)return `<div class="gate"><div><span class="muted">Next month opens in</span><b class="gate-t" data-at="${S.gateAt}">${fmtLeft(gl)}</b></div>${adsOn()&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad to skip</button>`:''}</div>${betweenMonths()}`;if(S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)return `<p>${S.firstOrder?.personal?esc(S.firstOrder.buyer)+' referred a buyer. Three extra people are interested.':'A buyer in '+esc(S.city)+' wants a quote.'} Who pays for onboarding?</p><div class="row"><button class="btn" data-act="next" data-v="pilot">Pursue a contract</button><button class="btn alt" data-act="next">Skip the lead</button></div>`;return `<button class="btn" data-act="next">${S.cash<0||S.morale<=0?'See what happened':mrr()>=GOALS[0].at&&!unlockNeeds().length?'Unlock your campus':S.card==='arc'&&S.arcCard?.beat==='rival'&&S.firstOrder?'Read '+esc(S.firstOrder.buyer)+'’s message':S.card==='arc'&&S.arcCard?.beat==='crisis'?'Meet the investor':'Next month'}</button>`})())
  const card=cardById(S.card);if(!card)return '';
- return `<div class="panel decision-card">${card.pilotStep?offerCard(card):`${storyLead()}${card.live?' <span class="tag live">Live this week</span>':card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}${card.live&&card.headline?`<p class="muted">In the news: ${esc(card.headline)}</p>`:''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${S.cardWhy&&!card.ai&&!card.live&&S.card!=='arc'?`<p class="why">${esc(S.cardWhy)}</p>`:''}
+ return `<div class="panel decision-card">${firstReceipt()}${card.beat==='angel'&&card.evidence?angelPanel(card):card.pilotStep?offerCard(card):`${storyLead()}${card.live?' <span class="tag live">Live this week</span>':card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}${card.live&&card.headline?`<p class="muted">In the news: ${esc(card.headline)}</p>`:''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${S.cardWhy&&!card.ai&&!card.live&&S.card!=='arc'?`<p class="why">${esc(S.cardWhy)}</p>`:''}
   <div class="choices">${shuf(card.c,(card.title||'')+'|'+(S&&S.mi||0)).map(([c,i]: any)=>{const lock=c.need&&!done(c.need),first=card.c.findIndex((x: any)=>!(x.need&&!done(x.need)));return lock?`<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`:`<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card==='cofounder'?`<small>${c.fx?.own<0?'Share '+Math.abs(c.fx.own)+'% equity · gain a teammate':'Keep your equity · work alone'}</small>`:''}</span>${lock?'':c.odds?oddsTag(c):''}${(()=>{/* the surest cost of this choice against the bank balance */const fs=c.odds&&c.win&&c.lose?[c.win.fx,c.lose.fx]:[c.fx],cost=Math.min(...fs.map((f: any)=>f&&f.cash<0?-f.cash:0)),short=cost-Math.max(0,S.cash);return cost>0&&short>0?`<small class="ev-short">More than you have in the bank: this would leave you ${money(short)} short.</small>`:''})()}</button>`}).join('')}</div>
 ` }  ${S.card==='cofounder'?`<div class="rw-equity"><span>With a co-founder <b>60% yours</b></span><span>Solo <b>100% yours</b></span></div>`:''}
   ${S.card==='cofounder'?payPreview():''}
@@ -3179,11 +3327,18 @@ function founderRecordHTML(){
  ${rows.length?`<details class="fold"><summary><b>Founder record · ${signal} investor fit</b></summary>
  <p class="muted">Investors weigh up to three years of results. Older decisions count less. Each category can move fit by four points, with an eight-point limit overall.</p>${history}</details>`:''}`
 }
+function inboxHiringStatus(m:any){
+ if(S.phase!=='hq')return ''
+ const pending=(S.pend||[]).find((x:any)=>x.inboxId===m.id)
+ if(pending)return `<p class="muted">Serving notice · ${Math.max(0,Math.ceil(pending.at-S.clock))}s of game time left</p><button class="btn sm alt" data-act="team">View team</button>`
+ if(m.hiring==='blocked'||m.hiring==='joined'||(m.agenda==='cfo'&&m.res&&m.pick===m.c?.[0]?.l))return '<button class="btn sm alt" data-act="team">Open hiring</button>'
+ return ''
+}
 function inboxHTML(){const box=S.inbox||[],open=box.filter((m: any)=>m.c&&!m.res&&m.ans==null).sort(byExp),wait=box.filter((m: any)=>m.c&&!m.res&&m.ans!=null),rest=box.filter((m: any)=>!(m.c&&!m.res)),mi=S.mi||0,ppl=S.ppl||[];
  const one=(m: any)=>{const left=m.exp!=null?m.exp-mi:null;return `<div class="msg ${m.c&&!m.res?'open':''} ${!m.read&&!m.c?'new':''}"><div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(m.from||'')}${m.mi!=null?' · '+esc(dstr(m.mi)):''}</span></div><p>${esc(m.text||'')}</p>${m.res&&m.learn?`<p class="why">What real founders do: ${esc(m.learn)}</p>`:''}
   ${m.c&&!m.res&&m.ans!=null?`<p class="msg-exp live-exp">📨 You answered: <b>${esc(m.c[m.ans].l)}</b>. Waiting for their reply, expected by <b>${esc(backAt({inMs:Math.max(0,(m.wait||0)-now())}))}</b>.</p>`:''}${m.c&&!m.res&&m.ans==null?`<div class="choices">${shuf(m.c,m.id).map(([c,i]: any)=>`<button class="btn alt sm" data-act="msg" data-v="${m.id}|${i}">${esc(c.l)}${c.odds?oddsTag(c):''}</button>`).join('')}</div>${m.rt?`<p class="msg-exp live-exp">⏰ Decide by <b>${esc(backAt({inMs:Math.max(0,m.rt-now())}))}</b> (in <b class="gate-t" data-at="${m.rt}">${fmtLeft(Math.max(0,m.rt-now()))}</b>). If you don't answer: "${esc(m.c[m.def!=null?m.def:m.c.length-1].l)}".</p>`:left!=null?`<p class="muted msg-exp">${left<=0?'Expires this month':`Expires in ${left} month${left===1?'':'s'}`}. If you don't answer: "${esc(m.c[m.c.length-1].l)}".</p>`:''}`:''}
-  ${m.res?`<p class="msg-res">${m.pick?`<b>You chose:</b> ${esc(m.pick)}. `:''}${esc(m.res)}</p>`:''}</div>`};
- return `<h2>Inbox</h2>${founderRecordHTML()}<p class="inbox-counts">${open.length} to answer · ${wait.length} awaiting a reply</p>${ppl.length?`<details class="fold ppl-fold"${PHONE()?'':' open'}><summary><b>Your people</b><span>${ppl.length} ${ppl.length===1?'person':'people'}: trust, promises and what they remember</span></summary><div class="ppl">${ppl.map((p: any)=>`<span class="person" title="${esc((E.TRAITS as any)[p.tr]||'Your co-founder')}"><b>${esc(p.n)}</b><small>${esc(p.role==='cofounder'?'Co-founder':rn(p.role))}${p.tr==='cofounder'&&p.role==='cofounder'?'':' · '+esc(p.tr==='cofounder'?'co-founder':p.tr)} · trust ${Math.round(p.trust)}</small>${p.pr?`<small class="p-promise">You promised ${esc(p.pr.what)} by ${esc(E.monthLabel(p.pr.due))}</small>`:''}${(p.mem||[]).length?`<small class="p-mem">Remembers: you ${esc(p.mem[p.mem.length-1].m.replace(/\bme\b/g,'them').replace(/\bmy\b/g,'their').replace(/\bI\b/g,'they'))}</small>`:''}</span>`).join('')}</div></details>`:''}
+  ${m.res?`<p class="msg-res">${m.pick?`<b>You chose:</b> ${esc(m.pick)}. `:''}${esc(m.res)}</p>${inboxHiringStatus(m)}`:''}</div>`};
+ return `<h2>Inbox</h2>${S.phase==='hq'?`<button class="btn alt sm" data-act="team">Team · ${heads()} active · ${S.pend.length} joining</button>`:''}${founderRecordHTML()}<p class="inbox-counts">${open.length} to answer · ${wait.length} awaiting a reply</p>${ppl.length?`<details class="fold ppl-fold"${PHONE()?'':' open'}><summary><b>Your people</b><span>${ppl.length} ${ppl.length===1?'person':'people'}: trust, promises and what they remember</span></summary><div class="ppl">${ppl.map((p: any)=>`<span class="person" title="${esc((E.TRAITS as any)[p.tr]||'Your co-founder')}"><b>${esc(p.n)}</b><small>${esc(p.role==='cofounder'?'Co-founder':rn(p.role))}${p.tr==='cofounder'&&p.role==='cofounder'?'':' · '+esc(p.tr==='cofounder'?'co-founder':p.tr)} · trust ${Math.round(p.trust)}</small>${p.pr?`<small class="p-promise">You promised ${esc(p.pr.what)} by ${esc(E.monthLabel(p.pr.due))}</small>`:''}${(p.mem||[]).length?`<small class="p-mem">Remembers: you ${esc(p.mem[p.mem.length-1].m.replace(/\bme\b/g,'them').replace(/\bmy\b/g,'their').replace(/\bI\b/g,'they'))}</small>`:''}</span>`).join('')}</div></details>`:''}
   ${((OFFERS&&OFFERS.incoming)||[]).length?offersHTML():''}
   ${open.length?`<h3>Waiting for you</h3>${open.map(one).join('')}`:'<p class="muted">Nothing needs an answer right now.</p>'}
   ${wait.length?`<h3>Waiting for their reply</h3>${wait.map(one).join('')}`:''}
@@ -3510,9 +3665,9 @@ function fnSave(){try{if(FN)localStorage.setItem(FNL.KEY,JSON.stringify(FN))}cat
 function fnSend(ks: FNL.Step[]){if(!FN||!ks.length)return;fnSave();const t=Date.now();ks.forEach(k=>{try{fetch('/api/ops/step',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(FNL.payload(FN!,k,t)),keepalive:true}).catch(()=>{})}catch(e){}})}
 function fnOpen(){try{FN=FNL.load(localStorage.getItem(FNL.KEY))||FNL.fresh(Date.now());fnSend(FNL.opened(FN,Date.now()));fnSave()}catch(e){FN=null}}
 function fnHit(k: FNL.Step){if(FN&&SLOT==='main'&&FNL.mark(FN,k,Date.now()))fnSend([k])}
-function fnObserve(){if(!FN||!S||SLOT!=='main'||!FNSEEN)return;try{let m=0;try{m=mrr()}catch(e){}const team=S.phase==='hq'?(S.ppl||[]).length:(S.team||0);fnSend(FNL.observe(FN,{phase:S.phase,mi:S.mi||0,mrr:m,team},Date.now()))}catch(e){}}
+function fnObserve(){if(!FN||!S||SLOT!=='main'||!FNSEEN)return;try{let m=0;try{m=mrr()}catch(e){}const team=S.phase==='hq'?Object.values(S.staff||{}).reduce<number>((n:any,v:any)=>n+(Number(v)||0),0):Math.max(0,(S.team||0)-(S.flags?.priya==='cofounder'?1:0));fnSend(FNL.observe(FN,{phase:S.phase,mi:S.mi||0,mrr:m,team},Date.now()))}catch(e){}}
 function fnFirstLoad(){if(!FN||FNSEEN||SLOT!=='main'||!S)return;FNSEEN=true;FNL.firstLoad(FN,S.phase,(ME&&ME.founder&&ME.founder.runs)||0);fnSave();fnObserve()}
-const FN_DECIDE=new Set(['scene','choose','ev','msg','hire','file','build','upgrade','term','levers','pilot','launch','expand','fire','negOffer','sprint','founderYear','operate']);
+const FN_DECIDE=new Set(['scene','workplace','firstOrder','firstHire','choose','ev','msg','djob','hire','file','build','upgrade','term','levers','pilot','launch','expand','fire','negOffer','sprint','founderYear','operate']);
 function setState(x: any){S=x;const id=x&&x.country;if(id&&!E.countryReady(id)){const p=ensureCountry(id);if(p)p.then(()=>{if(S&&S.country===id){E.bindView(S);render();renderModal()}},()=>{if(S&&S.country===id&&$('#cload'))$('#cload').textContent='Could not load your company. Check your connection and reload.'})}E.bindView(S);fnObserve()}
 /* a company outside India waits for its country's content instead of showing Indian text for a moment */
 const countryWait=()=>{if(!S||E.countryReady(S.country))return false;if($('#app')&&!$('#cload'))$('#app').innerHTML='<p id="cload" class="muted" style="padding:40px 16px;text-align:center" role="status">Loading your company…</p>';return true};
@@ -3744,11 +3899,16 @@ const A: any={
  },
  bidPreview:(v:any)=>{
   const card=cardById(S.card)
-  if(!card?.pilotStep||!card.c[+v])return
+  if((!card?.pilotStep&&card?.beat!=='angel')||!card?.c?.[+v])return
   draftDeal={key:dealKey(),index:+v}
   render()
   document.querySelector<HTMLButtonElement>('.rw-bids [aria-pressed="true"]')?.focus({preventScroll:true})
  },
+ sitePreview:(v:any)=>{sitePreview={company:S.co,i:+v};setHTML($('#below'),cardPanel())},
+ workplace:(v:any)=>send({type:'workplace',i:+v}),
+ doors:()=>send({type:'doors'}),
+ firstHire:(v:string)=>{const [i,promise,t]=v.split('|');return send({type:'firstHire',i:+i,on:promise==='1',t})},
+ firstOrder:(v:string)=>{const [choice,price]=v.split('|');return send({type:'firstOrder',i:+choice,t:price})},
  choose:(v: any)=>{draftDeal=null;try{const cd=cardById(S.card),ch=cd&&cd.c&&cd.c[+v];if(ch)addProp(ch.l)}catch(e){}return send({type:'choose',i:+v})},next:(v:any)=>{months++;if(months%4===0)interstitial('next-month');send({type:'next',pilot:v==='pilot'})},
  tile:(v: any)=>{const i=+v,b=S.b.find((x: any)=>x.i===i);LM=b?{k:'bld',i}:{k:'build',i};renderModal()},
  build:(v: any)=>{const i=LM&&LM.i;LM=null;send({type:'build',t:v,i,on:busy()>=S.builders})},upgrade:(v: any)=>send({type:'upgrade',i:+v,on:busy()>=S.builders}),collect:(v: any)=>{snd('coin');send({type:'collect',i:+v})},
@@ -3829,8 +3989,26 @@ const A: any={
  negStart:async()=>{await send({type:'negStart'});if(LM&&LM.k==='day')renderModal()},negSlide:()=>{},negOffer:async()=>{await send({type:'negOffer',p:DJ&&DJ.p!=null?DJ.p:50});if(LM&&LM.k==='day')renderModal()},negAccept:async()=>{await send({type:'negAccept'});if(LM&&LM.k==='day')renderModal()},negWalk:async()=>{await send({type:'negWalk'});if(LM&&LM.k==='day')renderModal()},
  spTog:(v: any)=>{if(!DJ)return;const i=+v,s=DJ.sel||(DJ.sel=[]);DJ.sel=s.includes(i)?s.filter((x: any)=>x!==i):[...s,i];renderModal()},spGo:async()=>{if(!DJ)return;await send({type:'sprint',pick:DJ.sel});if(LM&&LM.k==='day')renderModal()},
  drTog:(v: any)=>{if(!DJ)return;const i=+v,s=DJ.sel||(DJ.sel=[]);DJ.sel=s.includes(i)?s.filter((x: any)=>x!==i):[...s,i].slice(-2);renderModal()},drGo:async()=>{if(!DJ||(DJ.sel||[]).length!==2)return;await send({type:'draft',pick:DJ.sel});if(LM&&LM.k==='day')renderModal()},
- exGo:async (v: any)=>{await send({type:'explore',i:+v});if(LM&&LM.k==='day')renderModal()},dayGo:(v: any)=>{DJ={i:+v,ans:[]};LM={k:'day'};renderModal()},
- dayAns:async (v: any)=>{if(!DJ||!LM||LM.k!=='day')return;const d=djInfo(),j=d&&d.jobs[DJ.i];if(!j||j.done)return;DJ.ans.push(+v);if(DJ.ans.length<j.qs.length){renderModal();return}renderModal();await send({type:'djob',i:DJ.i,ans:DJ.ans.slice(0,j.qs.length)});if(LM&&LM.k==='day')renderModal()},
+ exGo:async (v: any)=>{await send({type:'explore',i:+v});if(LM&&LM.k==='day')renderModal()},dayGo:(v: any)=>{const d=djInfo(),j=d?.jobs[+v];DJ=j?{i:j.i,id:j.id,w:d.w,ans:[]}:null;LM={k:'day'};renderModal()},
+ dayAns:async (v: any)=>{
+  const job=DJ
+  if(!job||LM?.k!=='day'||job.saving)return
+  const d=djInfo(),j=d?.jobs[job.i]
+  if(!j||j.done||job.w!==d.w||job.id!==j.id){renderModal();return}
+  job.ans.push(+v)
+  if(job.ans.length<j.qs.length){renderModal();return}
+  job.saving=true
+  renderModal()
+  try{await send({type:'djob',i:job.i,id:job.id,t:String(job.w),ans:job.ans.slice()})}
+  finally{
+   job.saving=false
+   if(DJ===job&&LM?.k==='day'){
+    const latest=djInfo()
+    if(latest?.w===job.w&&!latest.jobs[job.i]?.done){job.ans.pop();toast('Could not save this job. Try your last answer again.')}
+    renderModal()
+   }
+  }
+ },
  teamVote:async (v: any)=>{const j=await api('/api/team',{op:'vote',yes:v==='1'||v===1});if(j&&j.state){setState(j.state);play(j.events||[]);if(TEAMINFO)TEAMINFO.voted=!!(j.state.vote);LM=null;renderModal();const e=(j.events||[]).find((x: any)=>x.t==='vote');toast(j.error||(e&&e.result==='go'?'The founders agreed: '+e.label+'.':e&&e.result==='no'?'The founders said no: '+e.label+'.':'Vote recorded. Waiting for the others.'))}else if(j&&j.error)toast(j.error)},
  teamJoin:()=>{const c=(($('#tmcode')||{}).value||'').trim(),r=(($('#tmrole')||{}).value)||'cto';if(!c)return toast('Enter the company code your friend sent you.');teamJoin(c,r)},
  teamLeave:async()=>{if(Date.now()-TMLEAVE>6000){TMLEAVE=Date.now();toast('Tap Leave again to leave the team company. Your co-founders keep running it.');return}TMLEAVE=0;const j=await api('/api/team',{op:'leave'});if(j&&j.ok){TEAM=null;toast('You left the team company.');if(SLOT==='team')switchSlot('main');else renderModal()}},
@@ -3877,7 +4055,7 @@ const A: any={
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{streetView=false;LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=viewD()}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
-async function startGame(demo: any){if(inflight)return;if(!demo){/* a founder needs a name and a story, a company needs a name: say which is missing instead of starting as a laid-off "Arjun" */if(!inCheck(IN_YOU)||!inCheck(IN_LAUNCH))return}const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow()||undefined,cofG:COFG,name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
+async function startGame(demo: any){if(inflight)return;sitePreview=null;if(!demo){/* a founder needs a name and a story, a company needs a name: say which is missing instead of starting as a laid-off "Arjun" */if(!inCheck(IN_YOU)||!inCheck(IN_LAUNCH))return}const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow()||undefined,cofG:COFG,name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
  if(LOADED!==SLOT){await sync();if(LOADED!==SLOT)return;if(S.phase!=='intro'){toast('You already have a company running. Here it is.');return}}
  inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){RETRY=false;setState(j.state);play(j.events);snd('ok');if(j.team){TEAMINFO=j.team;LM={k:'teamco'};loadTeam();renderModal()}}}finally{inflight=false;render()}}
 
