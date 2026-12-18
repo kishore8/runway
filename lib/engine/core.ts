@@ -463,7 +463,7 @@ const scaleDrag=(a=mrrMain()*12)=>1/(1+SCALE_DRAG*Math.max(0,Math.log10(Math.max
 const cityMul=(k: any)=>k==='sal'?(cityP().sal||1)*(PK&&PK.salx||1):k==='arpu'?(cityP().arpu||1)*(PK&&PK.arpx||1):cityP()[k]||1;
 const PROD=()=>{const s: any=sec()||{};return productFor(s.id,ARCH())},unitPrice=()=>Math.max(1,Math.round(PROD().price*priceMul()*cityMul('arpu'))),unitsOf=(v: any)=>Math.max(0,Math.round(v/unitPrice()));
 /* A one-off order: n units at today's price. Added to cash and to this month's revenue, so the books match. */
-function sell(n: any){n=Math.max(0,Math.round(n));if(!n)return 0;const amt=n*unitPrice();S.cash+=IN(amt,'sale',WHY?`${WHY}: order`:'Order');if(S.fin){S.fin.cur.sale=(S.fin.cur.sale||0)+amt;S.fin.cur.units=(S.fin.cur.units||0)+n}return amt}
+function sell(n: any,receipt?:string){n=Math.max(0,Math.round(n));if(!n)return 0;const amt=n*unitPrice();S.cash+=IN(amt,'sale',receipt||(WHY?`${WHY}: order`:'Order'));if(S.fin){S.fin.cur.sale=(S.fin.cur.sale||0)+amt;S.fin.cur.units=(S.fin.cur.units||0)+n}return amt}
 const ARCH=()=>{const s=sec()||{};return archFor(s.id,s.base)},SK0=()=>SKIN[ARCH()]||SKIN.software,BRK=()=>BREAK_ROOM[CTRY]||BREAK_ROOM.in;
 /* the business kit for this sector in this country (lib/engine/kits.ts), merged over the business-type skin:
    real names for every building and role, what this kind of company does not have, and what it cannot run without */
@@ -1206,8 +1206,8 @@ function resolveMonth(){const i: any=sec();
  if(isDue(RG('lm'))&&rng()<.25)fine(50000,`An inspector fined you for missing label declarations (${RG('lm').name}).`);
  if(isDue(RG('post'))&&S.month>=(S.reg.incorp.at||0)+6)fine(50000,`You missed the deadline for ${RG('post').name}. Penalties apply and you can't borrow until it is fixed.`);
  if(isDue(RG('se'))&&rng()<.2)fine(25000,`A labour inspector fined you for operating without this done: ${RG('se').name}.`);
- S.fin.cur.mk=lev().budget;closeMonth(rev,salG(),opsG()+cg+lev().budget);
- return{nu:nu+piped,churn,rev,bn,pen}}
+ const orders=Math.round(S.fin.cur.sale||0);S.fin.cur.mk=lev().budget;closeMonth(rev,salG(),opsG()+cg+lev().budget);
+ return{nu:nu+piped,churn,rev:rev+orders,bn,pen}}
 function choose(i: any){const card=cardById(S.card);if(!card)return;const ch=card.c[i];if(ch.need&&!done(ch.need))return toast(`First complete: ${RG(ch.need).name}`);S.notes=[];let r=pick(ch);
  if(card.id==='copycat'&&done('tm'))r={...r,fx:{...r.fx,hype:(r.fx.hype||0)+5},t:r.t+' Your trademark filing also let you send them a legal notice over their look-alike name.'};
  if(card.covid)r=covidFx(r);{const f2=r.flag||ch.flag;if(f2)setFlags(f2)}finishMonth(card,ch.l,r)}
@@ -1255,9 +1255,10 @@ function pilotDecision(){
  if(!f.pilot){
   if(S.mi<1||S.mi>6)return null
   const spend=Math.max(1000,Math.round(opsG()*.4/1000)*1000)
-  const count=Math.max(6,Math.round(S.users*.18))
+  const referral=S.firstOrder?.personal
+  const count=Math.max(6,Math.round(S.users*.18))+(referral?3:0)
   return {id:'arc',pilotStep:1,arc,title:'Would you pay to win this deal?',
-   text:`${contact} introduces you to a buyer in ${district}. They want free onboarding. ${joined?partner+' can run a small pilot alongside development.':'You would have to handle support and development alone.'}`,
+   text:`${referral?S.firstOrder.buyer+' introduces you to a buyer in '+district+'. Three more people want in after your personal help.':contact+' introduces you to a buyer in '+district+'.'} They want free onboarding. ${joined?partner+' can run a small pilot alongside development.':'You would have to handle support and development alone.'}`,
    c:[
     {l:`Cover onboarding for ${money(spend)}`,fx:{cash:-spend,users:count,hype:3},flag:{pilot:'paid'},
      t:'They sign. The buyer circles “free onboarding” in the contract and asks if it also applies to the next group.'},
@@ -2691,7 +2692,7 @@ function defend(kind: any){if(kind==='knight'){if(!S.val)return;const f=.15,c=Ma
  else if(kind==='pill'){const c=Math.min(S.cash,800000);S.cash-=OUT(c,'legal','Poison pill defence');S.hype=clamp(S.hype+6);S.morale=clamp(S.morale+4);log(`Poison pill adopted (${money(c)} in legal fees). The raider backed off.`,'good')}}
 function groupInfo(state: any){const sv=S;S=state;try{return{units:(S.divs||[]).map((d: any)=>({...d,rev:Math.round(d.users*divVpu(d)*(d.own/100)),value:divValue(d),cap:Math.round(divCap(d)),up:400000*(1+d.lvl),merge:Math.round(150000+d.users*20),sname:SECT(d.sector).name})),targets:targets().filter(o=>!(S.acqDone||[]).includes(o.id)).map(o=>({...o,sname:SECT(o.sector).name})),offers:offers().filter(o=>!(S.acqDone||[]).includes(o.id)).map(o=>({...o,sname:SECT(o.sector).name})),ventureCost:ventureCost(),syn:syn(),main:S.main||null,hold:S.hold||null,max:MAXDIV,rev:divRev(),total:mrr()}}finally{S=sv}}
 function cinema(){if(S.phase==='intro'||QUIET)return;S.msd=S.msd||{};monthGoal();goalCheck();surpriseTick();
- for(const[n,cm,t]of MS){const id='u'+n;if(S.users>=n&&!S.msd[id]){S.msd[id]=1;if(S.phase==='hq'||n>=100)celebrate('users',t,`${S.co} is growing`,cm)}}
+ for(const[n,cm,t]of MS){const id='u'+n;if(n===1&&S.workplace&&!S.firstOrder&&S.mi===0)continue;if(S.users>=n&&!S.msd[id]){S.msd[id]=1;if(S.phase==='hq'||n>=100)celebrate('users',t,`${S.co} is growing`,cm)}}
  const rv=arr();if(rv>=1e7&&!S.msd.a1c){S.msd.a1c=1;celebrate('arr','₹1 crore ARR!','You are a real business now','raise')}
  if(rv>=1e8&&!S.msd.a10c){S.msd.a10c=1;celebrate('arr','₹10 crore ARR!','Investors are calling')}
  if((S.team||0)>=10&&!S.msd.t10){S.msd.t10=1;celebrate('team','A team of 10!','Your first real office party')}
@@ -3721,12 +3722,56 @@ function workplaceAct(a:any){
  recordPage('workplace','Our first workplace',line)
  log(line,'good')
 }
+// A single order, separate from the recurring user base. Use the same product pricing and books as later orders.
+const firstRequests:Record<string,[string,string,string,string]>={
+ qcom:['Our hostel gate shuts in ten minutes. Can you get milk and bread here?','Deliver it yourself','Send the rider','You made it just before the guard locked up.'],
+ food:['I have a night shift. Can you get my dinner to the hospital gate?','Take it to the gate','Use the delivery desk','I got a hot dinner for once.'],
+ saas:['My first payroll run is tomorrow. Can we set up one account tonight?','Guide the first setup','Send the setup guide','I ran the preview. Every name is there.'],
+ upi:['There’s a queue at my shop. How do I know the payment went through?','Check the first transfer together','Send the receipt link','The speaker just announced it. I heard it!'],
+ health:['Can my father join his first video consultation from my phone?','Help them connect','Send joining instructions','He got to speak to the doctor from home.'],
+ edtech:['I missed the first lesson. Can I catch up before class?','Plan a catch-up session','Share the recording','I finished the lesson on the bus home.'],
+ ev:['I’m picking up my scooter. Can someone show me the charging port?','Do the handover yourself','Share the handover video','I plugged it in myself tonight.'],
+ skincare:['This is a birthday gift. Can you include a handwritten note?','Write the note','Include a printed card','She kept the card on her mirror.'],
+ chips:['I have a train to catch. Can I pick up a pack on the way?','Meet at the station entrance','Send the shop location','I got to my coach just as they blew the whistle.'],
+ coffee:['I only have a filter at home. Which grind should I take?','Grind a bag to order','Send the grind chart','My kitchen smells like the café downstairs.'],
+ shoes:['I’m between two sizes and my first race is on Sunday. Can I try both?','Bring both sizes','Share the size guide','The bigger pair fits perfectly.'],
+ razor:['I need a kit for a wedding tomorrow. Can I collect it tonight?','Stay late for pickup','Send the pickup code','I got the kit before the last bus home.'],
+ logistics:['These samples have to reach the buyer before closing. Can I track them?','Follow the parcel yourself','Send the tracking link','The buyer signed for it ten minutes ago.'],
+ agri:['Can I check the produce before I put it on the shop floor?','Unpack the crate together','Send the inspection sheet','The first batch is on display.'],
+ prop:['I’m ready to close. Can you take me through the handover?','Meet at the property','Send the handover pack','I have the keys in my hand.'],
+ solar:['The panels are up. How will I know how much power we make?','Explain the meter in person','Send the dashboard link','We watched the first units appear.']
+}
+export function firstOrderInfo(){
+ if(!workplaceInfo(S)?.opened||S.firstOrder||!S.workplace.lead)return null
+ const [request,personal,standard,reply]=firstRequests[S.sector]||['Can you help me get started today?','Help me personally','Send instructions','Everything is working now.']
+ return {buyer:S.workplace.lead,request,personal,standard,reply,price:unitPrice(),unit:PROD().u}
+}
+function firstOrderAct(a:any){
+ const offer=firstOrderInfo()
+ if(!offer||!(a.i===0||a.i===1))return 'not now'
+ if(a.t!==String(offer.price))return 'price changed'
+ const personal=a.i===0
+ if(personal&&S.morale<=3)return 'not enough energy'
+ const {buyer,unit}=offer
+ const paid=sell(1,'Receipt #001 · '+buyer)
+ if(personal)S.morale=clamp(S.morale-3)
+ const reply=personal?offer.reply+' I’ll introduce you to my group.':'Payment sent. Thanks for making that easy.'
+ S.firstOrder={buyer,unit,paid,personal,reply,city:S.city,mi:S.mi}
+ S.msd=S.msd||{}
+ S.msd.u1=1
+ const line=`${buyer} paid ${money(paid)} in ${S.city}. “${reply}”`
+ recordPage('receipt001','Receipt #001 · '+S.co,line)
+ log(line,'good')
+ celebrate('users','First payment · '+money(paid),buyer+' paid '+S.co+' in '+S.city)
+}
 const ACTIONS={
+ firstOrder:firstOrderAct,
  workplace:workplaceAct,
  doors:()=>{
   const info=workplaceInfo(S)
   if(!info||info.site==null||info.opened)return 'not now'
   S.workplace.opened=true
+  S.workplace.lead=['Nisha','Arun','Farah','Dev','Kavya','Imran'][hh('buyer',S.city)%6]
  },
  brand:(a: any)=>{const c=int(a.c,0,BRAND_C.length-1),e: any=int(a.e,0,BRAND_E.length-1);if(c==null||e==null)return 'bad brand';S.brand={c,e}},
  choose:(a: any)=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';if(M&&M.k==='evout')M=null;/* a result already shown never lingers past the next choice */const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder'){S.flags.priya=i===0?'cofounder':'declined'}return choose(i)},
