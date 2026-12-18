@@ -1,6 +1,7 @@
 /*
  * Founder's day: short pieces of real founder work to do between game months.
- * A sales call, a customer call, a job interview, a coffee with an investor. Each is two quick
+ * A sales call, a customer call, a job interview, a coffee with an investor, rival research, a campaign, a product fix,
+ * team training. Each is two quick
  * choices. Answer well and something small and real happens (a deal, a saved customer, a cheaper
  * hire, a warm intro), and the next month comes a little sooner.
  *
@@ -12,6 +13,10 @@ export const DAYJOB_KINDS = {
   customer: { n: 'Customer call', icon: '🎧' },
   interview: { n: 'Job interview', icon: '🤝' },
   investor: { n: 'Investor coffee', icon: '☕' },
+  pricing: { n: 'Rival research', icon: '🔍' },
+  campaign: { n: 'Campaign design', icon: '📣' },
+  quality: { n: 'Product fix', icon: '🛠️' },
+  training: { n: 'Team training', icon: '🎓' },
 };
 
 export const DAYJOBS = [
@@ -91,7 +96,60 @@ export const DAYJOBS = [
       { q: 'Your reply?', a: ['Accept: money in the bank', '"Thank you. That is more than we are giving for this amount. Could we talk about 5 to 8%?"', 'Walk out'], b: 1, ok: 2, why: 'Too much equity early makes the company hard to fund later. Stay polite and say what is normal.' },
       { q: 'They say others will invest if they do. You...', a: ['Ask who, and check with those people', 'Trust them', 'Ask for the money today'], b: 0, ok: 1, why: 'Check claims about other investors. A "lead" nobody follows is common.' },
     ] },
+  // ---------- rival research ----------
+  { k: 'pricing', id: 'p_cheaper', who: 'Your own research', title: 'Why is the rival cheaper?',
+    setup: (x: any) => `A rival in ${x.city} charges about 20% less than ${x.co}. You have an hour to find out how.`,
+    qs: [
+      { q: 'Where do you look first?', a: ['Their pricing page', 'Sign up as a customer and see what you actually get', 'Ask on social media'], b: 1, ok: 0, why: 'A price page shows the headline. Using the product shows the catches: limits, add-ons, slow support.' },
+      { q: 'Their cheap plan leaves out the part your best customers use most. You...', a: ['Cut your price to match', 'Keep the price and say clearly what is included', 'Add a stripped-down plan at their price'], b: 1, ok: 2, why: 'If your customers value what the rival leaves out, explain it. A cheaper plan can work too, but cutting your main price gives away margin for nothing.' },
+    ] },
+  { k: 'pricing', id: 'p_launch', who: 'Your own research', title: 'A rival launch offer',
+    setup: () => 'A rival is giving three months free to anyone who switches. Two of your customers forwarded you the email.',
+    qs: [
+      { q: 'What do you check first?', a: ['How many customers have actually left', 'How much a three-month offer costs them', 'Whether you can afford the same offer'], b: 0, ok: 1, why: 'Start with what it is doing to you. Most switching offers make noise and move few customers.' },
+      { q: 'Very few have left, but people are asking about it. You...', a: ['Match the offer for everyone', 'Thank the customers who asked, and give them something small for staying', 'Say nothing'], b: 1, ok: 2, why: 'Reward the people who told you. A blanket discount pays everyone who was never going to leave.' },
+    ] },
+  // ---------- campaign design ----------
+  { k: 'campaign', id: 'm_first', who: 'Your marketing plan', title: 'Your first campaign',
+    setup: (x: any) => `You have a small budget for one campaign in ${x.city}.`,
+    qs: [
+      { q: 'Who is it for?', a: ['Everyone in the city', 'One kind of customer who already loves you, and people like them', 'Whoever clicks cheapest'], b: 1, ok: 2, why: 'A small budget spread across everyone reaches no one. Aim at the people most like your best customers.' },
+      { q: 'What does the ad say?', a: ['Your company name, big', 'One problem it solves, in the words customers use', 'A list of every feature'], b: 1, ok: 0, why: 'People respond to their problem in their own words, not to your feature list.' },
+    ] },
+  { k: 'campaign', id: 'm_measure', who: 'Your marketing plan', title: 'Did the campaign work?',
+    setup: () => 'Last week\'s campaign got a lot of likes. The team wants to double the budget.',
+    qs: [
+      { q: 'What do you look at first?', a: ['Likes and shares', 'How many people paid, and what each one cost', 'Website visits'], b: 1, ok: 2, why: 'Likes are not customers. The cost of each paying customer decides whether a campaign is worth repeating.' },
+      { q: 'Each paying customer cost more than they pay you in a year. You...', a: ['Double the budget anyway', 'Change one thing and test it again with a small budget', 'Stop marketing'], b: 1, ok: 2, why: 'Test one change at a time on a small budget. Doubling a losing campaign doubles the loss.' },
+    ] },
+  // ---------- product fix ----------
+  { k: 'quality', id: 'q_bugs', who: 'Your product', title: 'Small bugs everywhere',
+    setup: (x: any) => `Support has a list of 40 small problems ${x.U} keep mentioning. You can fix a few this week.`,
+    qs: [
+      { q: 'Which do you fix first?', a: ['The easiest ones, to clear the list', 'The ones that stop people paying or finishing an order', 'The ones the loudest customer wants'], b: 1, ok: 0, why: 'Fix what blocks money and the main task first. Easy fixes feel productive but rarely move the numbers.' },
+      { q: 'How do you know the fix worked?', a: ['The team says it is done', 'You watch whether those complaints stop', 'You ask the loudest customer'], b: 1, ok: 2, why: 'The proof is the complaint going away for everyone, not the ticket being closed.' },
+    ] },
+  { k: 'quality', id: 'q_slow', who: 'Your product', title: '"It feels slow"',
+    setup: () => 'Several customers say your product feels slow, but nobody can say exactly where.',
+    qs: [
+      { q: 'First step?', a: ['Rewrite the slowest part you can think of', 'Measure where customers actually wait the longest', 'Buy bigger servers'], b: 1, ok: 2, why: 'Measure before you fix. The slow part is often not where the team expects.' },
+      { q: 'One screen takes 8 seconds and everything else is fast. You...', a: ['Fix that screen first', 'Fix everything a little', 'Add a loading animation'], b: 0, ok: 2, why: 'One big wait hurts more than many small ones. A loading animation helps a little; fixing the screen helps a lot.' },
+    ] },
+  // ---------- team training ----------
+  { k: 'training', id: 't_new', who: 'Your newest hire', title: 'A new hire keeps asking the same questions',
+    setup: () => 'Your newest hire is keen, but keeps asking the team the same questions and slowing them down.',
+    qs: [
+      { q: 'What do you do?', a: ['Tell them to figure it out', 'Sit with them for an hour and write the answers down for the next person too', 'Ask a senior person to answer everything'], b: 1, ok: 2, why: 'An hour now, written down, saves every future hire the same week of confusion.' },
+      { q: 'After a week they are still unsure about one task. You...', a: ['Take the task back', 'Pair them with someone on it twice, then let them do it alone', 'Give them a deadline'], b: 1, ok: 0, why: 'Show, then do it together, then let go. Taking the task back teaches them nothing.' },
+    ] },
+  { k: 'training', id: 't_mistake', who: 'Your team', title: 'The same mistake, twice',
+    setup: (x: any) => `The team made the same mistake with a ${x.U.replace(/s$/, '')} order twice this month.`,
+    qs: [
+      { q: 'First question?', a: ['"Who did it?"', '"What made this mistake easy to make?"', '"How do we stop it ever happening again?"'], b: 1, ok: 2, why: 'Blame makes people hide mistakes. Ask what made it easy, then change that.' },
+      { q: 'A checklist would have caught it. You...', a: ['Write it with the person who made the mistake', 'Write it yourself and send it round', 'Tell everyone to be more careful'], b: 0, ok: 1, why: 'The person closest to the mistake knows the steps best, and will actually use a checklist they helped write.' },
+    ] },
 ];
 
 /** The kinds available in a phase: no interviews before the campus, where there is no hiring yet. */
-export const dayKinds = (phase: any) => (phase === 'hq' ? ['sales', 'customer', 'interview', 'investor'] : ['sales', 'customer', 'investor']);
+/* Rival research, campaign design and product fixes from the garage on; team training once there is a team to train. */
+export const dayKinds = (phase: any) => (phase === 'hq' ? ['sales', 'customer', 'interview', 'investor', 'pricing', 'campaign', 'quality', 'training'] : ['sales', 'customer', 'investor', 'pricing', 'campaign', 'quality']);
