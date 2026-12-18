@@ -147,7 +147,7 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
           <>
             <p className="muted">
               Browsers that opened the game for the first time in this period ({first.opened || 0}), how many reached each step on their first day,
-              and the median play time it took. The biggest drop between two rows is the next thing to fix.
+              and the median play time it took. The biggest drop between two rows is the next thing to fix. Target: 70% of new players reach 15 minutes of play.
             </p>
             <table className="pl wide books">
               <thead><tr><th>Step</th><th className="num">Players</th><th className="num">Of those who opened</th><th className="num">Lost since the step before</th><th className="num">Median time</th></tr></thead>
@@ -183,13 +183,14 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
             </p>
             <div className="kpi-grid">
               {(['1', '7', '30'] as const).map((d) => {
+                const target = { '1': 30, '7': 15, '30': 7 }[d]; // the team's first targets (onboarding plan, Dec 2026)
                 const r = back.days?.[d];
                 const pct = r && r.eligible ? Math.round((r.returned / r.eligible) * 1000) / 10 : null;
                 return (
                   <div className="kpi" key={d}>
                     <span>Day {d}</span>
                     <b>{pct == null ? '—' : pct + '%'}</b>
-                    <small>{r ? `${r.returned} of ${r.eligible} players` : 'no players yet'}{r && r.eligible < 50 ? ' · too few to trust' : ''}</small>
+                    <small>{r ? `${r.returned} of ${r.eligible} players` : 'no players yet'} · target {target}%+{r && r.eligible < 50 ? ' · too few to trust' : ''}</small>
                   </div>
                 );
               })}
