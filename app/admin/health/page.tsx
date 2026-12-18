@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import SiteHeader from '@/app/site-header';
 import { requireUser, adminClient } from '@/lib/supabase/server';
+import { STEPS } from '@/lib/client/funnel';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Health · Runway', robots: { index: false } };
@@ -40,6 +41,29 @@ const FUNNEL: [keyof Funnel, string][] = [
   ['month12', 'Reached month 12'],
 ];
 
+type FirstSession = { opened?: number; steps?: Record<string, { n: number; median_s: number | null }> };
+type Retention = { new_players?: number; days?: Record<string, { eligible: number; returned: number }> };
+
+/** What each first-session step means, in the order a new player meets them (lib/client/funnel.ts). */
+const STEP_LABEL: Record<(typeof STEPS)[number], string> = {
+  open: 'Opened the game',
+  intro2: 'Set-up: past the story',
+  intro3: 'Set-up: picked a business',
+  intro4: 'Set-up: naming the company',
+  started: 'Started the company',
+  move1: 'Made a first decision',
+  month1: 'Finished month 1',
+  hire: 'First hire',
+  min5: '5 minutes of play',
+  month3: 'Reached month 3',
+  campus: 'Moved into the campus',
+  min15: '15 minutes of play',
+  month12: 'Reached month 12',
+  back: 'Came back on a later day',
+};
+
+const mins = (s: number | null | undefined) => (s == null ? '' : s < 60 ? `${s}s` : `${(s / 60).toFixed(1)} min`);
+
 const devs = (d?: Record<string, number>) => {
   const e = Object.entries(d || {});
   return e.length ? e.sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') : 'none yet';
@@ -60,7 +84,14 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
   const admins = (process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
   if (!user?.email || !admins.includes(user.email.toLowerCase())) notFound();
   const hours = Math.min(720, Math.max(1, Number((await searchParams).h) || 24));
-  const [{ data, error }, fun] = await Promise.all([adminClient().rpc('ops_summary', { p_hours: hours }), adminClient().rpc('funnel_summary', { p_hours: hours })]);
+  const [{ data, error }, fun, fs, ret] = await Promise.all([
+    adminClient().rpc('ops_summary', { p_hours: hours }),
+    adminClient().rpc('funnel_summary', { p_hours: hours }),
+    adminClient().rpc('first_session_summary', { p_hours: hours }),
+    adminClient().rpc('retention_summary', { p_days: 90 }),
+  ]);
+  const first = (fs.data || {}) as FirstSession;
+  const back = (ret.data || {}) as Retention;
   const f = (fun.data || {}) as Funnel;
   const s = (data || {}) as Summary;
   const t = s.ai_tokens || {};
@@ -108,6 +139,62 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
               Devices of visitors: {devs(f.visit_devices)}. Devices of new players: {devs(f.player_devices)}.
               {f.early_sales ? ` ${f.early_sales} compan${f.early_sales === 1 ? 'y was' : 'ies were'} sold before month 12.` : ''}
             </p>
+          </>
+        )}
+        <h2 style={{ marginTop: 28 }}>First session, step by step</h2>
+        {fs.error ? (
+          <p className="red">Could not load the first session: {fs.error.message}. Has migration 031 been run?</p>
+        ) : (
+          <>
+            <p className="muted">
+              Browsers that opened the game for the first time in this period ({first.opened || 0}), how many reached each step on their first day,
+              and the median play time it took. The biggest drop between two rows is the next thing to fix.
+            </p>
+            <table className="pl wide books">
+              <thead><tr><th>Step</th><th className="num">Players</th><th className="num">Of those who opened</th><th className="num">Lost since the step before</th><th className="num">Median time</th></tr></thead>
+              <tbody>
+                {STEPS.map((k, i) => {
+                  const row = first.steps?.[k];
+                  const n = row?.n || 0;
+                  const prev = i ? first.steps?.[STEPS[i - 1]]?.n || 0 : 0;
+                  const lost = i && prev ? Math.round(((prev - n) / prev) * 100) : null;
+                  return (
+                    <tr key={k}>
+                      <td>{STEP_LABEL[k]}</td>
+                      <td className="num">{n}</td>
+                      <td className="num muted">{first.opened ? Math.round((n / first.opened) * 100) + '%' : ''}</td>
+                      <td className={'num' + (lost != null && lost >= 30 ? ' red' : ' muted')}>{lost != null && lost > 0 ? `−${lost}%` : ''}</td>
+                      <td className="num muted">{k === 'back' ? '' : mins(row?.median_s)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="muted" style={{ marginTop: 10 }}>Some steps can come in a different order (month 3 before a first hire), so a later row can be higher than the one above it.</p>
+          </>
+        )}
+        <h2 style={{ marginTop: 28 }}>Players coming back</h2>
+        {ret.error ? (
+          <p className="red">Could not load retention: {ret.error.message}. Has migration 031 been run?</p>
+        ) : (
+          <>
+            <p className="muted">
+              Of the {back.new_players || 0} players who made their first decision in the last 90 days, how many made a decision again exactly 1, 7 and 30 days later
+              (India time). Only players whose return day has already ended are counted.
+            </p>
+            <div className="kpi-grid">
+              {(['1', '7', '30'] as const).map((d) => {
+                const r = back.days?.[d];
+                const pct = r && r.eligible ? Math.round((r.returned / r.eligible) * 1000) / 10 : null;
+                return (
+                  <div className="kpi" key={d}>
+                    <span>Day {d}</span>
+                    <b>{pct == null ? '—' : pct + '%'}</b>
+                    <small>{r ? `${r.returned} of ${r.eligible} players` : 'no players yet'}{r && r.eligible < 50 ? ' · too few to trust' : ''}</small>
+                  </div>
+                );
+              })}
+            </div>
           </>
         )}
         <h2 style={{ marginTop: 28 }}>Counts</h2>

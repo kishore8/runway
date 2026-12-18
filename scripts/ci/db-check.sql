@@ -8,6 +8,22 @@ insert into public.ops_events (kind, route, msg) values ('server_error', 'ci', '
 select public.ops_summary(24);
 insert into public.ops_events (kind, route, msg, meta) values ('visit', '/', '', '{"s":"abc12345","dev":"phone","w":400}');
 select public.funnel_summary(24);
+insert into public.ops_events (kind, route, msg, meta) values ('step', 'open', '', '{"f":"abc12345","t":0,"el":0}'), ('step', 'started', '', '{"f":"abc12345","t":95,"el":95}');
+select public.first_session_summary(24);
+-- a decision in a game marks the player active that day; collecting coins does not
+do $$
+declare g uuid; n int;
+begin
+  insert into public.games (user_id, state, company, sector, city) values ('00000000-0000-0000-0000-000000000001', '{}', 'CI Co', 'qcom', 'Bengaluru') returning id into g;
+  insert into public.game_actions (game_id, user_id, type, payload) values (g, '00000000-0000-0000-0000-000000000001', 'collectAll', '{}');
+  select count(*) into n from public.active_days;
+  if n <> 0 then raise exception 'collecting coins counted as an active day'; end if;
+  insert into public.game_actions (game_id, user_id, type, payload) values (g, '00000000-0000-0000-0000-000000000001', 'batch', '{"batch":[{"type":"hire","r":"eng"}]}');
+  select count(*) into n from public.active_days;
+  if n <> 1 then raise exception 'a hire in a batch did not count as an active day'; end if;
+  delete from public.games where id = g;
+end $$;
+select public.retention_summary(60);
 select public.engine_stats();
 insert into public.dilemma_votes (day, user_id, choice) values (20788, '00000000-0000-0000-0000-000000000001', 1);
 select public.dilemma_stats(20788, '00000000-0000-0000-0000-000000000001');

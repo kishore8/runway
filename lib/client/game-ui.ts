@@ -30,6 +30,7 @@ import { ORIGIN_KEYS, originFor } from '@/lib/engine/origins';
 import { initAds, adsOn, rewarded, interstitial } from '@/lib/client/ads';
 import { money as packMoney } from '@/lib/engine/countries/base';
 import { INDIA_ONLY_STARTS, META, startingMarket } from '@/lib/engine/countries/meta';
+import * as FNL from './funnel';
 
 const {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,TAXR,DISC,VERD,cast,nm:castText,castName,castRole,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
@@ -1711,9 +1712,10 @@ function contractMemory(){
 }
 function storyLead(){
  const founder=S.card==='cofounder',who=founder?'priya':'you'
- const by=founder?castName(S,who):S.name
+ /* your own moments are labelled "You", not your founder's name: a name there read like a stranger writing to you */
+ const by=founder?castName(S,who):'You'
  return `<div class="story-lead">${noirScene()==='founder'?'':`<div class="story-face" aria-hidden="true">${faceSVG(who,52)}</div>`}
-  <div><b>${esc(by||'Founder')}</b><span>${founder?'Co-founder proposal':esc(S.co)} · ${esc(today())}</span></div></div>`
+  <div><b>${esc(by||'You')}</b><span>${founder?'Co-founder proposal':esc(S.co)} · ${esc(today())}</span></div></div>`
 }
 // The same actions and server-owned building IDs are used by both renderers.
 function illustratedCity(){
@@ -2324,7 +2326,7 @@ function empireHTML(tab: any){const I=empireInfo(S),m=I.market,tabs=[['market','
  else{b=`<p class="muted">How ${esc(S.co)} compares, by total value (company, foreign companies and group). Worth ${money(I.value)} today.</p><div class="blist">${I.ladder.map(r=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(r.n)}</b><div class="prog"><i style="width:${Math.min(100,Math.round(I.value/r.at*100))}%"></i></div><span class="muted">about ${money(r.at)}</span></div>${r.hit?'<span class="tag ok">Reached</span>':'<span></span>'}</div>`).join('')}</div><p class="muted">Thresholds are rough 2026 values of the companies at each spot.</p>`}
  return `<h2>Empire${I.macro?` <span class="tag">${esc(I.year)}</span>`:''}</h2><div class="row tabrow" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${tabs.map(([k,t])=>`<button class="btn ${k===tab?'':'alt'} sm" data-act="e_tab" data-v="${k}" aria-pressed="${k===tab}">${t}</button>`).join('')}</div><div class="emp-body">${b}</div><button class="btn alt" data-act="close" style="margin-top:12px">Close</button>`}
 function succHTML(M: any){return `<h2>${M.forced?'Time to hand over':'Choose a successor'}</h2><p class="muted">${M.forced?`<!--nolt-->${esc(S.name)}<!--/nolt--> is past 70. The board needs a successor now.`:'Whoever you pick runs the company from now on, and you play as them.'}</p><div class="choices">${M.opts.map((o: any)=>`<button class="btn alt" data-act="succeed" data-v="${o.k}"><b>${esc(o.name)}</b>, ${o.age}<small>${esc(o.role)}. ${esc(o.d)}</small></button>`).join('')}</div>${M.forced?'':'<button class="btn alt" data-act="close" style="margin-top:8px">Not now</button>'}`}
-function lineHTML([w,t]: any){if(!t)return '';/* turned down (or lost) as co-founder: your head of operations speaks instead */if(w==='priya'&&S&&S.flags&&S.flags.priya&&S.flags.priya!=='cofounder')w='opsl';return `<div class="line ${w==='you'?'me':''}"><span class="av">${faceSVG(w,40,t)}</span><div><b><!--nolt-->${esc(w==='you'?(S.name||'You'):castName(S,w))}<!--/nolt--></b>${w==='you'?'':` <span class="muted">${esc(castRole(S,w))}</span>`}<p>${esc(t)}</p></div></div>`}
+function lineHTML([w,t]: any){if(!t)return '';/* turned down (or lost) as co-founder: your head of operations speaks instead */if(w==='priya'&&S&&S.flags&&S.flags.priya&&S.flags.priya!=='cofounder')w='opsl';return `<div class="line ${w==='you'?'me':''}"><span class="av">${faceSVG(w,40,t)}</span><div><b><!--nolt-->${esc(w==='you'?'You':castName(S,w))}<!--/nolt--></b>${w==='you'?'':` <span class="muted">${esc(castRole(S,w))}</span>`}<p>${esc(t)}</p></div></div>`}
 function arcHTML(e: any){return `${e.arc?`<span class="tag arc">📖 ${esc(e.arc.name)}: part ${e.arc.step} of ${e.arc.of}</span>`:''}${e.lines&&e.lines.length?`<div class="dlg dlg-sm">${e.lines.map(lineHTML).join('')}</div>`:''}`}
 function missionsHTML(){if(!ME)return '<h2>Today\'s founder goals</h2><p>Loading…</p>';const ms=ME.missions||[];
  return `<h2>Today's founder goals</h2><p class="muted">Three goals a day, one picked to train your weakest founder skill. New goals at midnight IST. <b>Next reset in ${resetIn()}.</b> Gems buy extra Wildcards.</p><div class="blist">${ms.map((m: any)=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(m.label)}</b><div class="prog"><i style="width:${Math.round(m.progress/m.goal*100)}%"></i></div><span class="muted">${m.progress} / ${m.goal} · ${m.gems} gems${m.why?` · ${esc(m.why)}`:''}</span></div>${m.claimed?'<span class="tag ok">Claimed</span>':`<button class="btn" data-act="claim" data-v="${esc(m.id)}" ${m.done?'':'disabled'}>Claim</button>`}</div>`).join('')||'<p>Start a company to get goals.</p>'}</div>
@@ -2734,7 +2736,7 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
  </div>`;
  if(INDIA_ONLY_STARTS)return h
  return h.replace('@@CTYOPTS@@','<!--nolt-->'+COUNTRY_LIST.map(c=>`<button class="in-cty" data-act="ctyPick" data-v="${c.id}" title="${esc(c.name)}" role="radio" aria-checked="${c.id===CTY}"><span class="in-sym">${SYM[c.id]||'¤'}</span><span><i class="in-flag">${c.flag} </i>${({us:'USA',uk:'UK',ae:'UAE',sg:'Singapore'})[c.id]||c.name}</span></button>`).join('')+'<!--/nolt-->')}
-function setInStep(n: any){INSTEP=Math.max(1,Math.min(4,n));if(INSTEP>=3)IDEA_SET=true;const p=$('.in-panel');if(!p)return;p.dataset.step=String(INSTEP);
+function setInStep(n: any){INSTEP=Math.max(1,Math.min(4,n));if(INSTEP>=2)fnHit(('intro'+INSTEP) as FNL.Step);if(INSTEP>=3)IDEA_SET=true;const p=$('.in-panel');if(!p)return;p.dataset.step=String(INSTEP);
  p.querySelectorAll('.in-steps button').forEach((b: any,i: any)=>{if(i+1===INSTEP)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
  inSync();const box=$('#below');if(box)box.scrollTop=0;const f=p.querySelector(`.in-step[data-s="${INSTEP}"] h2`);if(f){f.setAttribute('tabindex','-1');try{f.focus({preventScroll:true})}catch(e){}}}
 // Full-screen stage: measure the floating pieces and publish their sizes as CSS variables,
@@ -3460,7 +3462,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='cityp'){const pc=S.phase==='hq'?vcity():S.city;h=`<h2>${esc(pc)} profile</h2>${S.phase==='hq'&&W.on&&W.lm&&landmarkNames[pc]?`<button class="btn landmark-tour" data-act="landmark">View ${esc(landmarkNames[pc])} in 3D →</button>`:''}${cityInfoHTML(pc)}<p class="muted">Simplified game multipliers based on each city's general reputation, not measured data.${pc!==S.city?' Your costs and customer spend follow your HQ city.':''}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='daily')h=`<h2>Daily stand-up</h2><p style="font-size:17px">Day ${M.n} streak. Ten minutes, everyone aligned on today's priorities: <b>morale +${M.mo||5}</b> and <b>hype +${M.hy||5}</b>.</p><p class="muted">Teams that meet every day stay sharper. Come back tomorrow to keep the streak; the boost grows for a week.</p><button class="btn" data-act="close">Let's go</button>`;
  else if(M.k==='badges')h=`<h2>Badges</h2><p class="muted">${(S.ach||[]).length} of ${ACH.length} earned this run.</p>${badgesHTML(true)}<button class="btn alt" style="margin-top:12px" data-act="close">Close</button>`;
- else if(M.k==='scene'){const ln=M.lines||[];h=`${M.title?`<span class="muted">${esc(M.title)}</span>`:''}<div class="dlg cast-scene">${ln.map(([w,t]: any)=>{return `<div class="line ${w==='you'?'me':''}"><span class="av">${faceSVG(w,64,t)}</span><div><b><!--nolt-->${esc(w==='you'?(S.name||'You'):castName(S,w))}<!--/nolt--></b>${w==='you'?'':` <span class="muted">${esc(castRole(S,w))}</span>`}<p>${esc(t)}</p></div></div>`}).join('')}</div>
+ else if(M.k==='scene'){const ln=M.lines||[];h=`${M.title?`<span class="muted">${esc(M.title)}</span>`:''}<div class="dlg cast-scene">${ln.map(([w,t]: any)=>{return `<div class="line ${w==='you'?'me':''}"><span class="av">${faceSVG(w,64,t)}</span><div><b><!--nolt-->${esc(w==='you'?'You':castName(S,w))}<!--/nolt--></b>${w==='you'?'':` <span class="muted">${esc(castRole(S,w))}</span>`}<p>${esc(t)}</p></div></div>`}).join('')}</div>
   ${M.choices?`<div class="choices">${M.choices.map((c: any,i: any)=>`<button class="btn alt" data-act="scene" data-v="${i}">${esc(c.l)}</button>`).join('')}</div>`:`<button class="btn" data-act="close">Continue</button>`}`}
  else if(M.k==='land')h=landHTML();
  else if(M.k==='deck')h=deckHTML(M);
@@ -3495,7 +3497,16 @@ let CLOAD: any=null;
 function ensureCountry(id: any){if(E.countryReady(id))return null;if(!CLOAD)CLOAD=import('@/lib/engine/countries/foreign').then(m=>{E.registerCountries(m.FOREIGN)},e=>{CLOAD=null;throw e});return CLOAD}
 /* run fn once that country's content is in (right away if it already is); a failed load says so and keeps India */
 function withCountry(id: any,fn: any){const p=ensureCountry(id);if(!p)return fn();toast('Loading…');p.then(fn,()=>toast('Could not load that country. Check your connection and try again.'))}
-function setState(x: any){S=x;const id=x&&x.country;if(id&&!E.countryReady(id)){const p=ensureCountry(id);if(p)p.then(()=>{if(S&&S.country===id){E.bindView(S);render();renderModal()}},()=>{if(S&&S.country===id&&$('#cload'))$('#cload').textContent='Could not load your company. Check your connection and reload.'})}E.bindView(S)}
+/* First-session funnel (lib/client/funnel.ts): steps a brand-new player reaches, for /admin/health. Never throws. */
+let FN: FNL.Rec|null=null,FNSEEN=false;
+function fnSave(){try{if(FN)localStorage.setItem(FNL.KEY,JSON.stringify(FN))}catch(e){}}
+function fnSend(ks: FNL.Step[]){if(!FN||!ks.length)return;fnSave();const t=Date.now();ks.forEach(k=>{try{fetch('/api/ops/step',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(FNL.payload(FN!,k,t)),keepalive:true}).catch(()=>{})}catch(e){}})}
+function fnOpen(){try{FN=FNL.load(localStorage.getItem(FNL.KEY))||FNL.fresh(Date.now());fnSend(FNL.opened(FN,Date.now()));fnSave()}catch(e){FN=null}}
+function fnHit(k: FNL.Step){if(FN&&SLOT==='main'&&FNL.mark(FN,k,Date.now()))fnSend([k])}
+function fnObserve(){if(!FN||!S||SLOT!=='main'||!FNSEEN)return;try{let m=0;try{m=mrr()}catch(e){}const team=S.phase==='hq'?(S.ppl||[]).length:(S.team||0);fnSend(FNL.observe(FN,{phase:S.phase,mi:S.mi||0,mrr:m,team},Date.now()))}catch(e){}}
+function fnFirstLoad(){if(!FN||FNSEEN||SLOT!=='main'||!S)return;FNSEEN=true;FNL.firstLoad(FN,S.phase,(ME&&ME.founder&&ME.founder.runs)||0);fnSave();fnObserve()}
+const FN_DECIDE=new Set(['scene','choose','ev','msg','hire','file','build','upgrade','term','levers','pilot','launch','expand','fire','negOffer','sprint','founderYear','operate']);
+function setState(x: any){S=x;const id=x&&x.country;if(id&&!E.countryReady(id)){const p=ensureCountry(id);if(p)p.then(()=>{if(S&&S.country===id){E.bindView(S);render();renderModal()}},()=>{if(S&&S.country===id&&$('#cload'))$('#cload').textContent='Could not load your company. Check your connection and reload.'})}E.bindView(S);fnObserve()}
 /* a company outside India waits for its country's content instead of showing Indian text for a moment */
 const countryWait=()=>{if(!S||E.countryReady(S.country))return false;if($('#app')&&!$('#cload'))$('#app').innerHTML='<p id="cload" class="muted" style="padding:40px 16px;text-align:center" role="status">Loading your company…</p>';return true};
 /* Long histories (cash movements, decisions, review marks, playbook) arrive as a recent tail
@@ -3665,6 +3676,7 @@ function testHook(){if(typeof window==='undefined'||!(window as any).__h)return;
  H.tap=(i: any)=>{if(i==null||!S)return;if(!plotOpen(i)&&!S.b.some((b: any)=>b.i===i)){LM={k:'land',c:cityOf(i),p:parcelOf(i)};return renderModal()}A.tile(String(i))}}
 const WAITK=new Set<string>();
 async function send(a: any){
+ if(S&&(S.phase==='garage'||S.phase==='hq')&&FN_DECIDE.has(a&&a.type))fnHit('move1');
  if(a.type==='dismiss'&&!a.t&&S&&S.pending&&S.pending.k)a={...a,t:String(S.pending.k).slice(0,10)};
  if(QOK.has(a.type)&&S&&(S.phase==='hq'||S.phase==='garage')&&!inflight){
   let p=null;try{p=E.predictAct(S,a,now())}catch(e){}
@@ -3689,8 +3701,8 @@ function flushNow(){if(!Q.length)return;const batch=Q.splice(0,25);clearTimeout(
 /* which company slot the server has answered for: until it has, the set-up screen must not start a company over one it could not read */
 let LOADED='';
 async function sync(){if(inflight)return;if(Q.length||flushing)await flush();if(inflight)return;inflight=true;
- try{const sl=SLOT,j=await api('/api/game');if(j){LOADED=sl;aiAvailable=!!j.aiAvailable;if(j.team)TEAMINFO=j.team;if(j.state){setState(j.state);play(j.events)}else if(!S||S.phase!=='intro')setState(introS())}}finally{inflight=false;render()}}
-async function loadMe(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return;const profile=await r.json();if(!profile?.wallet)return;ME=profile;if(TOURI>=0&&ME&&ME.founder&&ME.founder.runs>0)tourEnd();if(!DLM||DLM.day!==Math.floor((Date.now()+19800000)/864e5))loadDilemma();if(ME.season&&ME.season.reward&&!rewardShown){rewardShown=true;const w=ME.season.reward;toast(`Last week you finished #${w.rank} in ${w.city}!`);snd('win')}render()}catch(e){}}
+ try{const sl=SLOT,j=await api('/api/game');if(j){LOADED=sl;aiAvailable=!!j.aiAvailable;if(j.team)TEAMINFO=j.team;if(j.state){setState(j.state);play(j.events)}else if(!S||S.phase!=='intro')setState(introS());fnFirstLoad()}}finally{inflight=false;render()}}
+async function loadMe(){try{const r=await fetch('/api/me',{cache:'no-store'});if(!r.ok)return;const profile=await r.json();if(!profile?.wallet)return;ME=profile;if(TOURI>=0&&ME&&ME.founder&&ME.founder.runs>0)tourEnd();if(FN&&ME.founder&&ME.founder.runs>0&&!FN.done.includes('started')){FN.on=false;fnSave()}if(!DLM||DLM.day!==Math.floor((Date.now()+19800000)/864e5))loadDilemma();if(ME.season&&ME.season.reward&&!rewardShown){rewardShown=true;const w=ME.season.reward;toast(`Last week you finished #${w.rank} in ${w.city}!`);snd('win')}render()}catch(e){}}
 async function watchAd(kind: any){if(inflight)return;const t=await api('/api/ads/ticket',{kind});if(!t||!t.ticket)return;const t0=Date.now();
  const ok=await rewarded(kind);if(!ok){toast('No reward: the ad was skipped or unavailable');return}
  const wait=10500-(Date.now()-t0);if(wait>0)await new Promise(r=>setTimeout(r,wait));
@@ -3865,7 +3877,7 @@ async function startGame(demo: any){if(inflight)return;if(!demo){/* a founder ne
 /* ---------- mount ---------- */
 export function mountGame(root: any,opts: any={}){CFG=opts||{};MOUNTED=true;if(typeof window!=='undefined'&&location.pathname.startsWith('/dev'))window.__rw={play,faceSVG};initAds(CFG.adsMode||'off',CFG.adClient);
  root.innerHTML='<header class="bar" id="bar"></header><main class="wrap" id="app"></main><button class="note" id="note" data-act="noteOpen" aria-live="polite"></button><div class="modal" id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div><div class="toast" id="toast" role="status"></div>';
- setState(introS());
+ setState(introS());fnOpen();
  const onClick=(e: any)=>{const gl=e.target.closest&&e.target.closest('[data-gl]');if(gl&&!gl.closest('[data-act]')){e.stopPropagation();snd('click');return A.gloss(gl.dataset.gl)}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.stopPropagation();const f=A[b.dataset.act];if(f){if(b.dataset.act!=='mute')snd('click');tapNote(b.dataset.act);f(b.dataset.v)}};
  const onChange=(e: any)=>{if(e.target.id==='cty'){if(INDIA_ONLY_STARTS)return;const v=e.target.value,nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())});return}if(e.target.id==='ct'){setHTML($('#cityinfo'),cityInfoHTML(e.target.value));if(W.on)setLandmark(e.target.value);inSync()}};
  const onKey=(e: any)=>{if(e.key==='Tab')return keepDialogFocus(e);if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.gl){e.preventDefault();return A.gloss(e.target.dataset.gl)}if(e.key==='Enter'&&(e.target.id==='mv'||e.target.id==='emv')){e.preventDefault();myMove(e.target.id)}
@@ -3886,7 +3898,7 @@ export function mountGame(root: any,opts: any={}){CFG=opts||{};MOUNTED=true;if(t
  testHook();render();sync();loadHof();loadMe();setTimeout(pendingJoin,800);setTimeout(()=>loadOffers(true),2500);loadNews();
  let unsub=null;if(CFG.subscribeNews)try{unsub=CFG.subscribeNews((n: any)=>{NEWS=[n,...NEWS].slice(0,20);setHTML($('#ticker'),tickerHTML())})}catch(e){}
  /* a hidden tab skips the tick: predict, render and auto-collect wait, and visibilitychange syncs on return */
- let n=0;const iv=setInterval(()=>{if(!S||inflight||document.hidden||!E.countryReady(S.country))return;n++;if(LOADED!==SLOT&&S.phase==='intro'&&n%10===0)sync();
+ let n=0;const iv=setInterval(()=>{if(FN&&!document.hidden&&SLOT==='main'){const ks=FNL.tick(FN,1,Date.now());if(ks.length)fnSend(ks);else if(n%15===0)fnSave()}if(!S||inflight||document.hidden||!E.countryReady(S.country))return;n++;if(LOADED!==SLOT&&S.phase==='intro'&&n%10===0)sync();
   if(S.phase==='hq'){setState(E.advance(S,now(),'predict').state);render()
    /* coins collect themselves: once enough is waiting, bank it (at most every 12 seconds, never over a decision) */
    stageToasts();
