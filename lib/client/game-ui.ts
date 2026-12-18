@@ -1298,6 +1298,13 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  const seen: any={};(campus?S.b.filter((b: any)=>Math.floor(b.i/PLOT)===vci()):[]).forEach((b: any)=>{seen[b.i]=1;const key=b.t+'|'+b.lvl+'|'+(b.t==='ai'?['eng','rep','sup'].map(r=>!S.campus?.['bot'+r]?0:S.campus.off?.[r]||!st(r)?1:2).join(''):'')+'|'+(b.up?1:0)+'|'+goods()+'|'+(b.i>=PLOT)+(b.t==='hq'?'|'+brandKey()+'|'+Number(!!S.listed):''),cur=W.blds[b.i];
   if(!cur||cur.key!==key){if(cur)drop(W.sc,cur.g);const g: any=mkBld(b);if(W.synced&&!RM&&W.previousCity===vcity()){g.userData.pop=0;g.userData.startScale=cur?.g?.userData?.level > 0 ? .82 : .05;g.scale.y=g.userData.startScale;const[x,z]=tilePos(b.i);puff(x,z)}g.userData.level=b.lvl;W.sc.add(g);W.blds[b.i]={g,key}}
   const detail=W.blds[b.i].g.userData
+  /* anticipation: above the core facility, what it becomes next and what that takes (a level of HQ, or cash) */
+  if(b.t==='farm'&&b.lvl&&ph==='hq'){
+   const nx=stageName(b.lvl+1),cap=maxL('farm',cityOf(b.i)||S.city),need=b.lvl+1>cap?`Needs HQ level ${b.lvl}`:`Upgrade · ${money(cost('farm',b.lvl+1))}`
+   const nk=b.up||!nx||nx===stageName(b.lvl)?'':`${nx}|${need}`
+   if(detail.nextKey!==nk){if(detail.nextSign){W.blds[b.i].g.remove(detail.nextSign);detail.nextSign=null}detail.nextKey=nk
+    if(nk){const sg=label(`🔒 ${nx}`.slice(0,30),'#14203acc','#ffd889',.34),sub=label(need,'#14203acc','#cfe0ff',.26),grp=new THREE.Group();sg.position.y=.36;grp.add(sg,sub);grp.position.y=bh(b)+1.9;grp.userData.nextSign=1;W.blds[b.i].g.add(grp);detail.nextSign=grp}}
+  }
   if(detail.progress){
    const f=workProgress(S.clock,b.up,upTime(b.lvl+1))
    detail.progress.bar.scale.x=Math.max(.001,f)

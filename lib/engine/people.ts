@@ -107,6 +107,25 @@ export const REMEMBERS = {
 };
 
 /*
+ * Passed over: an early hire who was promised more, or who wants more, sees someone new join in their own role and
+ * nobody has said who leads. The answer sets their trust, and trust decides what they do months later: turn down a
+ * rival's recruiter (REMEMBERS.good) or take the call (the rival poaches people whose trust is low).
+ * x: {sal, rival, promised (what you promised them, if anything), role}.
+ */
+export const PASSED = (p: any, nb: any, x: any) => ({
+  title: `${p.n}: "Who does ${nb.n} report to?"`,
+  text: x.promised
+    ? `"When we started, you promised me ${x.promised}. Now ${nb.n} has joined as a ${x.role}, and nobody has told me whether they report to me." ${p.n} joined in your first months and has been waiting for an answer.`
+    : `"I was the first ${x.role} here. ${nb.n} started today, and nobody has told me whether they report to me." ${p.n} wants to know where they stand.`,
+  c: [
+    { l: `Make ${p.n} the lead, with a raise`, m: 'made me the lead when the team grew', fx: { cash: -(x.sal || 0), morale: 3 }, trust: 25, t: `${p.n} takes ${nb.n} to lunch on their first day. The team sees that early people grow here.` },
+    { l: 'Offer more equity instead of the title', m: 'gave me equity instead of the title', fx: { own: -0.5 }, trust: 10, t: `${p.n} takes the options. They still ask, now and then, who decides.` },
+    { l: 'Explain they are not ready yet, and when they will be', m: 'told me I was not ready yet', promise: { in: 6, what: 'the lead role', cost: 1 }, trust: -5, t: `${p.n} listens. They will hold you to the date.` },
+    { l: 'Say nothing for now', m: 'said nothing when I asked who leads', fx: { morale: -2 }, trust: -20, t: `${p.n} stops asking. ${x.rival ? x.rival + "'s recruiters notice quiet people." : 'Quiet is not the same as happy.'}` },
+  ],
+});
+
+/*
  * While you were away: when a founder comes back after several hours, one thing has come up that
  * needs a decision soon. x: {sal, rival, co}. Expires after one game month.
  */
