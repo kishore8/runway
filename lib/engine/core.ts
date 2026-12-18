@@ -1469,7 +1469,11 @@ function tick(dt: any,mode: any){const offline=!!mode&&mode!=='live';if(S.phase!
  if(M&&M.k==='event'&&M.dl){if(mode==='offline')M.dl+=dt;else if(mode==='live'&&S.clock>=M.dl)evTimeout()}
  if(S.b.some((b:any)=>b.up&&b.up<=S.clock)||S.campus?.jobs?.length)campusStep(0,offline);
  {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;alUse();/* the teaser planted when the months ran out happens early in this month */if(S.hook&&S.mi>=S.hook.at)S.nextEvent=Math.min(S.nextEvent==null?Infinity:S.nextEvent,S.clock+20);S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();investorStep();endlessMonth();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops);rivalStep();leaderStep();longStep();shockStep();seatStep();needStep();climStep();moraleStep();if(S.phase==='over')return;if(S.insolv&&S.phase==='hq'&&!offline){S.insolv=0;end('broke');return}}}
- S.pend=S.pend.filter((p: any)=>{if(S.clock<p.at)return true;S.staff[p.r]=st(p.r)+1;if(p.c&&S.cities.includes(p.c)){const pl=placeOf(p.c);pl[p.r]=(pl[p.r]||0)+1}const mentor=mentorJoin(p.r);const newbie=personJoin(p.r,p.alum);passedOver(newbie);
+ S.pend=S.pend.filter((p: any)=>{if(S.clock<p.at)return true;S.staff[p.r]=st(p.r)+1;if(p.c&&S.cities.includes(p.c)){const pl=placeOf(p.c);pl[p.r]=(pl[p.r]||0)+1}if(p.inboxId){
+  const m=(S.inbox||[]).find((x:any)=>x.id===p.inboxId)
+  if(m){m.hiring='joined';m.res=rn(p.r)+' joined in '+(p.c||homeCity())+' in '+dstr(S.mi)+'.'}
+ }
+ const mentor=mentorJoin(p.r);const newbie=personJoin(p.r,p.alum);passedOver(newbie);
  if(mentor&&newbie)newbie.xp=(newbie.xp||0)+1;log(`Your new ${rn(p.r).toLowerCase()} finished their notice period and joined.`,'good');firstMoment('r',p.r,offline);if(!offline)toast(`New ${rn(p.r).toLowerCase()} has joined`);return false});
  const m=mrr(),pr=payroll(),op=opsCost();S.cash+=ACC(m/120*dt,pr/120*dt,op/120*dt);S.peak=Math.max(S.peak,m);{const c=S.fin.cur;c.rev+=m/120*dt;c.sal+=pr/120*dt;c.ops+=op/120*dt;c.mk=(c.mk||0)+lev().budget/120*dt}
  if(S.cash<0){ledInit().acc.un+=-S.cash;S.ap=(S.ap||0)-S.cash;S.cash=0;S.morale=clamp(S.morale-.5*dt);if(!offline&&rng()<dt/20)toast('Salaries are late: morale is dropping')}
@@ -3228,7 +3232,7 @@ function cbStep(){const L=S.cb;if(!L||!L.length||S.phase!=='hq')return;const mi=
  inboxAdd({cb:1,title:e.title,text:e.text,learn:e.learn,from:'Because you…',exp:mi+2,c:e.c})}
 function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();peopleStep();pledgeStep();habitMonth();cbStep();const due=(S.later||[]).findIndex((x: any)=>x.at<=(S.mi||0));
  if(due>=0){const x: any=S.later.splice(due,1)[0],L=(LATER as any)[x.k];if(L){const fx=L.fx(arr()),c0=S.cash,u0=S.users,m0=S.morale;ap(fx,L.title);trailPush('It came back: '+L.title,'later',S.cash-c0,S.users-u0,S.morale-m0);log(`${L.title}: ${L.text}`,fx.cash<0||fx.hype<0||fx.usersPct<0?'bad':'good');inboxAdd({title:'It came back: '+L.title,text:L.text,from:L.from||advisor(),fx,applied:1})}}
- if(S.phase==='hq'){const a=ARCH(),x: any={hype:S.hype,qual:mQual(),consumer:a!=='software',regulated:['fintech','marketplace','health','food'].includes(a),share:mShare(),mi:S.mi||0,heads:heads(),finLead:st('fin')>0,cash:S.cash,rivalStr:S.rival?S.rival.str:.5,winter:!!(S.clim&&S.clim.k==='winter'),goal:S.goal||0};
+ if(S.phase==='hq'){const a=ARCH(),x: any={hype:S.hype,qual:mQual(),consumer:a!=='software',regulated:['fintech','marketplace','health','food'].includes(a),share:mShare(),mi:S.mi||0,heads:heads(),finLead:st('fin')+st('cfo')>0,cash:S.cash,rivalStr:S.rival?S.rival.str:.5,winter:!!(S.clim&&S.clim.k==='winter'),goal:S.goal||0};
   const R=(S.rareSt=S.rareSt||{});let fired=false;
   for(const r of RARE){if(R[r.k]==='done')continue;let ok=false;try{ok=!!r.when(x)}catch(e){}R[r.k]=ok?(R[r.k]||0)+1:0;
    if(!fired&&R[r.k]>=2&&(S.mi||0)-(S.rareAt??-99)>=12&&famOK(r.make(arr()))){R[r.k]='done';S.rareAt=S.mi||0;fired=true;const e: any=r.make(arr());famMark(e);inboxAdd({...e,text:`${r.why} ${e.text}`,from:'Breaking',rare:1,exp:(S.mi||0)+2});if(r.k==='rivaldown'&&S.rival){const o=S.rival.n;let n=RIV();for(let j=0;j<6&&n===o;j++)n=RIV();S.rival={...rivalS(),n,str:.3}}log(`Something big: ${e.title}.`,'good')}}}}
@@ -3237,7 +3241,12 @@ function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and se
    last choice happens by default ("not deciding is also a decision"). New games only (S.clim). */
 function inboxAdd(m: any){if(!S.clim)return;const box=(S.inbox=S.inbox||[]);const x: any={...m,id:'m'+(S.inN=(S.inN||0)+1),mi:S.mi||0,read:0};/* every decision has a deadline (3 months unless it set its own), so the inbox cannot pile up */if(x.c&&x.c.length&&x.exp==null)x.exp=(S.mi||0)+3;box.unshift(x);
  while(box.length>25){const j=box.map((y: any)=>!!(y.res||!y.c)).lastIndexOf(true);box.splice(j>=0?j:box.length-1,1)}if(x.fx&&!x.c&&!x.applied)ap(x.fx,x.title);return x}
-function msgResolve(m: any,i: any,late: any){if(m.pid||m.rt||m.c.length>1)hbNudge('reply',late?0:1,late?.3:.12);const c=m.c[i],r=pick(c),p=(S.ppl||[]).find((y: any)=>y.id===m.pid);ap(ctxFx(r.fx||{}),m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}{const cb=r.cboost||c.cboost;if(cb)(S.cityBoost=S.cityBoost||{})[cb]={until:(S.mi||0)+2}}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach((a: any)=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);if(c.alumHire&&!late){const a=c.alumHire;{const d=deskFor(a.role);if(!d.ok){m.noDesk=1;/* they wait a few months for a desk instead of re-inviting at once (that looped the same invitation) */S.alumni=[{...a,after:(S.mi||0)+3},...(S.alumni||[]).filter((x: any)=>x.n!==a.n)].slice(0,3)}else S.pend.push(d.at?{r:a.role,at:S.clock+30*PACE(),alum:a,c:d.at}:{r:a.role,at:S.clock+30*PACE(),alum:a})}}if(c.hire&&!late&&!hireRole(c.hire)){S.cash+=IN(c.fee||0,'hire','Hiring fee returned: no free desk');m.noDesk=1}{const rv=r.rv??c.rv;if(rv&&S.rival)S.rival.str=Math.max(0,Math.min(.95,Math.round(((S.rival.str||0)+rv)*100)/100))}{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(m.agenda&&c.commitment&&!late)Track.commit(S,c.commitment)
+function msgResolve(m: any,i: any,late: any){if(m.pid||m.rt||m.c.length>1)hbNudge('reply',late?0:1,late?.3:.12);const c=m.c[i],r=pick(c),p=(S.ppl||[]).find((y: any)=>y.id===m.pid);
+ const hiring=inboxHire(m,c,p,late)
+ if(hiring?.failed)return
+ const effects={...(r.fx||{})}
+ if(hiring)delete effects.cash
+ ap(ctxFx(effects),m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}{const cb=r.cboost||c.cboost;if(cb)(S.cityBoost=S.cityBoost||{})[cb]={until:(S.mi||0)+2}}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach((a: any)=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);{const rv=r.rv??c.rv;if(rv&&S.rival)S.rival.str=Math.max(0,Math.min(.95,Math.round(((S.rival.str||0)+rv)*100)/100))}{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(m.agenda&&c.commitment&&!late)Track.commit(S,c.commitment)
  if(c.agendaYes&&(AGENDA as any)[c.agendaYes])(AGENDA as any)[c.agendaYes].fx();
  if(p)p.trust=clamp(p.trust+(r.trust??c.trust??0)-(late?5:0));/* a risky choice's outcome can carry its own trust change */if(p)personRemember(p,m,c,late);
  if(p?.career&&m.career&&p.career.stage==='asked'){
@@ -3252,9 +3261,9 @@ function msgResolve(m: any,i: any,late: any){if(m.pid||m.rt||m.c.length>1)hbNudg
    recordPage('left-'+p.id,p.n+' joined '+m.rival,`I waited for ${p.career.what}. At ${m.rival}, they put the offer in writing.`,'opsl',p.n)
   }
  }
- if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);if(c.refer)referHire(p);
+ if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);
  if(!late&&S.phase==='garage'&&S.gateAt>S.ts&&m.c.length>1)S.gateAt=S.ts
- if(!late){stat('reply');albumAdd(m.learn,m.title)}m.res=(late?'You did not reply in time. ':'')+(r.t||c.t||'');if(m.world&&!late)emit({t:'feed',k:'world',m:`${worldOfWeek(m.world).n}: chose "${c.l}"`});if(late)m.late=1;m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
+ if(!late){stat('reply');albumAdd(m.learn,m.title)}m.res=(late?'You did not reply in time. ':'')+(hiring?.note||r.t||c.t||'');if(m.world&&!late)emit({t:'feed',k:'world',m:`${worldOfWeek(m.world).n}: chose "${c.l}"`});if(late)m.late=1;m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
 function inboxStep(){(S.inbox||[]).forEach((m: any)=>{/* news and notes with nothing to decide are filed after two months */if(!(m.c&&m.c.length)&&!m.read&&(S.mi||0)-(m.mi||0)>=2)m.read=1;if(m.c&&m.c.length&&!m.res&&m.exp==null)m.exp=(m.mi||0)+3;if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp){/* in the home office the inbox is easy to miss: an unopened message waits up to two more months before it decides for you */if(S.phase==='garage'&&!m.read&&(m.ext||0)<2){m.exp++;m.ext=(m.ext||0)+1;return}msgResolve(m,m.c.length-1,true)}})}
 /* An early hire in the same role, promised more or wanting more, asks who leads now (people.ts PASSED). Once per person. */
 function passedOver(nb: any){if(!S.clim||!nb||nb.role==='cofounder')return;const mi=S.mi||0;if((S.inbox||[]).some((m: any)=>m.pid&&!m.res))return;
@@ -3341,7 +3350,6 @@ function cityStep(){const mi=S.mi||0;if(S.ctyMi===mi)return;S.ctyMi=mi;const at=
  inboxAdd({from:lead?lead.n:`${c} office`,title:`${c} is short of people`,text:`${n?`Only ${n} of ${d} desks in ${c} are filled`:`Nobody works from your ${c} office yet`}${lead?`, and ${lead.n} is covering for everyone`:''}. Customers there wait longer, and a city without its own team brings in about half the growth of a staffed one.`,learn:'Founders who expand put a local team and a city lead in place before the launch party. A city run from HQ by phone loses to the local rival who answers in person.',exp:mi+2,
   c:[{l:'Send two people from HQ for two months',fx:{morale:-3},cboost:c,t:`Two of your best fly to ${c}. HQ feels the gap, but ${c} steadies.`},{l:`Hire for ${c} from the team screen`,fx:{},t:`You open roles in ${c}. Hire sales, support, operations or marketing people there.`},{l:'Leave it for now',fx:{usersPct:-1.5},t:`${c} customers notice. Some leave for a local rival.`}]})}
 function personLeave(p: any){if(S.phase==='garage'&&p.id===S.firstHireId){detachPerson(p);S.team=Math.max(0,S.team-1)}else if(p.role==='cofounder'){detachPerson(p);S.cofLeft=1}else removeStaff(p.role,undefined,p);log(`${p.n} has left ${S.co}.`,'bad')}
-function referHire(p: any){const r=p&&p.role!=='cofounder'&&ROLES[p.role]?p.role:Object.keys(ROLES)[0];if(heads()+S.pend.length>=seats()){log('No desk free for the referral. Add desks (an office upgrade or a work building) and ask again.','bad');return}S.pend.push({r,at:S.clock+30*PACE()})}
 /* People come to you when something in the company gives them a reason: you just raised money (raise
    asks), a rival is strong or their trust is low (poaching), morale is low (burnout), you are hiring
    (referrals), a good month (credit), growth stalled or you expanded (co-founder pushback). */
@@ -3512,16 +3520,46 @@ function econStep(){if(!S.clim||S.phase==='over')return;const c=calNow(),se=seas
    with a free desk, and central roles (engineering, finance, legal, product) cannot join */
 function deskFor(r: any){const home=homeCity(),hd=deskMap()[home].desks,central=heads()-Object.keys(S.place||{}).reduce((a,c)=>a+placedIn(c),0)+S.pend.filter((p: any)=>!p.c).length;
  if(central<hd)return{ok:true,at:null};if(!CITYR.includes(r))return{ok:false};const at=S.cities.find((c: any)=>c!==home&&placedIn(c)+pendIn(c)<cityDesks(c));return at?{ok:true,at}:{ok:false}}
-function hireRole(r: any){if(!ROLES[r]||!rOK(r))return false;const d: any=S.phase==='hq'?deskFor(r):{ok:heads()+S.pend.length<seats(),at:null};
- if(!d.ok){log(`No desk free for a new ${lcN(rn(r))}. Add desks with an HQ or city office upgrade, or a work building.`,'bad');return false}
- S.pend.push(d.at?{r,at:S.clock+30*PACE(),c:d.at}:{r,at:S.clock+30*PACE()});return true}
+// Inbox recommendations reserve the same desks and count against the same role limits as direct offers.
+function inboxHire(m:any,c:any,p:any,late:boolean):{failed:boolean,note?:string}|null{
+ const role=c.hire||c.alumHire?.role||(c.hireOps?'ops':c.refer?(p&&p.role!=='cofounder'?p.role:'eng'):c.agendaYes==='cfo'?'fin':null)
+ if(!role)return null
+ const fail=(reason:string)=>{
+  if(c.alumHire&&!late)S.alumni=[{...c.alumHire,after:S.mi+3},...(S.alumni||[]).filter((x:any)=>x.n!==c.alumHire.n)].slice(0,3)
+  m.hiring='blocked'
+  m.res=reason+' No offer was sent and no fee was charged.'
+  m.read=1;m.pick=c.l
+  log(m.res,'bad')
+  if(!late)toast(m.res)
+  return {failed:true}
+ }
+ if(late||S.phase!=='hq'||!ROLES[role]||!rOK(role))return fail('This offer is unavailable.')
+ const count=st(role)+S.pend.filter((x:any)=>x.r===role).length
+ if(ROLES[role].max&&count>=ROLES[role].max)return fail('The role limit has been reached for '+rn(role)+'.')
+ const desk=deskFor(role)
+ if(!desk.ok){m.noDesk=1;return fail('No eligible desk is free for '+rn(role)+'.')}
+ const fee=c.hire||c.hireOps?(c.fee??hireCost(role)):0
+ if(fee>S.cash)return fail('You need '+money(fee)+' for the hiring fee.')
+ if(fee){
+  S.cash-=OUT(fee,'hire','Inbox hire · '+rn(role))
+  if(S.hireDisc)S.hireDisc=0
+ }
+ const len=30*PACE()
+ S.pend.push({r:role,at:S.clock+len,len,inboxId:m.id,...(desk.at?{c:desk.at}:{}),...(c.alumHire?{alum:c.alumHire}:{})})
+ stat('hire')
+ m.hiring='pending'
+ const city=desk.at||homeCity()
+ const note=rn(role)+' · '+city+' · Offer accepted. Team count and payroll update after notice.'
+ toast(note)
+ return {failed:false,note}
+}
 const AGENDA={
  profit:{t:'wants you to cut burn',d:'They think the next round will be hard and want 20% lower spending before then.',yes:'Cut marketing by 30%',fx:()=>{lev().budget=Math.round(lev().budget*.7)}},
  growth:{t:'wants faster growth',d:'Growth has slowed and they want you to spend more of the money you raised.',yes:'Spend 50% more on marketing',fx:()=>{lev().budget=Math.round(Math.max(lev().budget,50000)*1.5)}},
- cfo:{t:'wants a finance lead',d:'They want proper monthly reporting before the next round, and someone senior to own it.',yes:'Hire a finance lead',fx:()=>{hireRole('fin')}},
+ cfo:{t:'wants a finance lead',d:'They want proper monthly reporting before the next round, and someone senior to own it.',yes:'Hire a finance lead',fx:()=>{}},
  expand:{t:'wants a new city this year',d:'They think you have won your home city and should open a second one before rivals do.',yes:'Agree to expand this year',fx:()=>{}}};
 function companySnapshot():Track.Snapshot{
- return {revenue:Math.round(mrr()),burn:Math.round(netBurn()),cities:S.cities.length,finance:st('fin')}
+ return {revenue:Math.round(mrr()),burn:Math.round(netBurn()),cities:S.cities.length,finance:st('fin')+st('cfo')}
 }
 export function trackInfo(){
  if(!S?.clim||S.phase!=='hq')return null
@@ -3549,12 +3587,12 @@ function boardStep(){if(!S.clim||S.phase!=='hq')return;const mi=S.mi||0,pr=S.pro
   inboxAdd({title:hit?`${pr.n}: you hit the plan`:`${pr.n}: you missed the plan`,from:pr.n,text:hit?`A year ago you promised to double revenue. You did it (${money(pr.from)} to ${money(mrr())} a month). They will back you again.`:`A year ago you promised to double revenue to ${money(pr.need)} a month. You are at ${money(mrr())}. They are less sure about the next round.`})}
  if(S.review||(S.boardSeats||0)<1||mi<(S.agendaAt||0)||(S.inbox||[]).some((m: any)=>m.agenda&&!m.res))return;S.agendaAt=mi+9+rnd(5);
  const h=S.hist||[],g=h.length>3&&h[h.length-4]>0?Math.pow(h[h.length-1]/h[h.length-4],1/3)-1:0,rw=runwayM();
- const k=netBurn()>0&&rw<12?'profit':g<.04&&rw>18?'growth':!st('fin')?'cfo':S.cities.length<2?'expand':null;if(!k)return;const A=AGENDA[k],who=(pr&&pr.n)||'Your lead investor';
+ const k=netBurn()>0&&rw<12?'profit':g<.04&&rw>18?'growth':!st('fin')&&!st('cfo')?'cfo':S.cities.length<2?'expand':null;if(!k)return;const A=AGENDA[k],who=(pr&&pr.n)||'Your lead investor';
  const base=companySnapshot(),plan=Track.proposal(S,k,base),counter=Track.proposal(S,'alternative',base)
  const context=Track.question(S,k)
  const spend=k==='growth'?Math.round(Math.max(lev().budget,50000)*1.5):k==='profit'&&lev().budget?Math.round(lev().budget*.7):null
- const label=spend!=null?'Set monthly marketing to '+money(spend):k==='cfo'?'Commit to hiring a finance lead':k==='profit'?'Commit to cutting burn':A.yes
- const instruction=k==='cfo'?' Open Hiring to fill the role.':k==='expand'?' Open a new city before the final two months.':''
+ const label=spend!=null?'Set monthly marketing to '+money(spend):k==='cfo'?'Set a finance hiring target (hire separately)':k==='profit'?'Commit to cutting burn':A.yes
+ const instruction=k==='cfo'?' Hire a finance analyst or CFO in Team to meet this target.':k==='expand'?' Open a new city before the final two months.':''
  const accept={l:label,commitment:plan,fx:{},t:'The board will check the last two months of your plan.'+instruction,
   ...(spend!=null?{lev:{budget:spend}}:{})}
  const text=context+'Board target · '+Track.goalText(plan,money)+' within '+plan.months+' months. Your alternative · '+Track.goalText(counter,money)+' within '+counter.months+' months. Both final months must qualify. A pass adds 6 board confidence points. A miss costs 6.'
@@ -3647,6 +3685,7 @@ function opsRaise(why: any){if(!S.clim||S.phase!=='hq')return;if((S.inbox||[]).s
  /* the same warning (full capacity, a stretched team) at most once every three months */{const ka=(S.opsKAt=S.opsKAt||{});if((k==='capacity'||k==='stretch')&&mi-(ka[k]??-99)<3)return;ka[k]=mi}
  const nb=needs().find(x=>x.k==='b'),x: any={o,metric:o.fmt(N.h),util:Math.round(N.load*100),stretch:Math.round(N.stretch*10)/10,season:se.name||'The rush',costShare,money,co:S.co,hire:hireCost('ops'),build:nb?bname(nb.t):bname(bw('wh')>=bw('farm')?'wh':'farm')};
  const e: any=k==='minor'?OPS_PROBLEMS.minor[(S.opsN=(S.opsN||0)+1)%OPS_PROBLEMS.minor.length](x):OPS_PROBLEMS[k](x),minor=k==='minor'||k==='spike';
+ for(const choice of e.c||[])if(choice.hireOps)choice.fee=x.hire
  const m=inboxAdd({...e,from:'Operations',ops:k,exp:mi+1});
  if(m&&minor&&st('ops')>0){msgResolve(m,0,false);m.res=`Your ops lead handled it: ${m.res}`;m.read=0}}
 function opsStep(){if(!S.clim||S.phase!=='hq')return;S.opsDebt=Math.max(0,(S.opsDebt||0)-2);if(opsNow().h<45)opsRaise('health')}
@@ -3654,7 +3693,7 @@ function opsDaily(now: any){if(!S.clim||S.phase!=='hq'||!now||(S.mi||0)<1)return
 function opsApply(c: any,r: any,late: any){const mi=S.mi||0,v=(r.ops??c.ops);
  if(v>0)S.opsBoost={v:Math.max(v,(S.opsBoost&&S.opsBoost.until>mi?S.opsBoost.v:0)),until:mi+3};else if(v!=null)S.opsDebt=(S.opsDebt||0)+6-v;if(late)S.opsDebt=(S.opsDebt||0)+4;
  if(c.crew)S.opsCrew={n:c.crew,until:mi+3};if(c.opsPct)S.opsTemp={mul:1+c.opsPct/100,until:mi+3};
- const cut=r.opsCut||c.opsCut;if(cut)S.opsAdj=Math.max(.6,(S.opsAdj||1)*(1-cut/100));if(c.slow)lev().budget=Math.round(lev().budget*c.slow);if(c.hireOps)hireRole('ops')}
+ const cut=r.opsCut||c.opsCut;if(cut)S.opsAdj=Math.max(.6,(S.opsAdj||1)*(1-cut/100));if(c.slow)lev().budget=Math.round(lev().budget*c.slow);}
 function climStep(){pipeStep();laterStep();econStep();boardStep();opsStep();yearStep();if(!QUIET&&S.clim){try{launchStep(S,KAPI());accountsStep(S,KAPI());pressStep(S,KAPI())}catch(e){}}climRoll()}
 /* the funding climate turns: every 18-30 months, a winter for 12-18; a winter is always followed by a thaw */
 function climRoll(){const c=S.clim;if(c&&c.k==='winter'&&c.until-(S.mi||0)>18)c.until=(S.mi||0)+12+climH('gap',c.n||0)%7;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1;let k=climK(n);if(c.k==='winter'&&k==='winter')k=climH('thaw',n)%3?'normal':'boom';c.n=n;c.until=(S.mi||0)+(k==='winter'?12+climH('gap',n)%7:18+climH('gap',n)%13);
