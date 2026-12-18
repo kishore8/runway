@@ -15,7 +15,7 @@ function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 /* Options for the session checker: play through the browser's path (instant guesses for quick
    actions), save and reload the state like the database does, leave and come back, and report
    anything wrong instead of carrying on silently. */
-export type PlayOpts = { client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number };
+export type PlayOpts = { /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number };
 const QOK = new Set(['collect', 'collectAll', 'build', 'upgrade', 'hire', 'fire', 'levers', 'dismiss', 'file', 'land', 'builder', 'speed']);
 const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]), (st.pend || []).map((p: any) => p.r), st.lev, st.staff, st.regs, st.loc]);
 
@@ -31,6 +31,13 @@ export function play(seed: number, style: Style, sector: string, city: string, y
   const R = rnd(opts.botSeed ?? seed * 7 + 1); // the bot's own random picks (its choices), separate from the game's luck when botSeed is given
   let now = 1_800_000_000_000;
   let { state } = E.newGame({ name: 'Bot', co: 'BotCo', city, sector, year, seed, now, country, origin: opts.origin } as any);
+  if (opts.site != null) {
+    // the opening a new player sees: pick a workplace, open the doors, serve the first buyer
+    for (const a of [{ type: 'dismiss' }, { type: 'workplace', i: opts.site }, { type: 'doors' }]) { const r = E.act(state, a, now); if (!r.error) state = r.state; }
+    E.bindView(state);
+    const order: any = (E as any).firstOrderInfo();
+    if (order) { const r = E.act(state, { type: 'firstOrder', i: seed % 2, t: String(order.price) }, now); if (!r.error) state = r.state; }
+  }
   const log: string[] = [];
   let long = false;
   let errors = 0, steps = 0, lastSig = '', same = 0, stuckAt = '';
@@ -106,7 +113,10 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       continue;
     }
     if (state.phase === 'garage') {
-      if (state.out) { act({ type: 'next' }); continue; }
+      if (state.out) {
+        if (opts.hire != null && !state.firstHireId && (E as any).firstHireInfo()) { act({ type: 'firstHire', i: opts.hire, on: seed % 2 === 0, t: String(state.mi) }); if (state.firstHireId) ms.hired = state.mi; }
+        act({ type: 'next' }); continue;
+      }
       if (state.card === 'ai_wait') { state = E.applyAiCard(state, null, 'card', now).state; continue; }
       fileDue(style === 'diligent');
       const card = E.cardById(state.card);
