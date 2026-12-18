@@ -5,6 +5,7 @@
  * (money ticking up, buildings finishing) using the engine's no-randomness "predict" mode.
  */
 import { founderMood, syncPortrait } from './character';
+import { airReadiness } from '@/lib/engine/on-air';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
 import { expressionArt } from './cast-motion';
 import { commonSpaces, planting, projects } from './plazas';
@@ -25,7 +26,7 @@ import { AREAS as SK_AREAS } from '@/lib/engine/skills';
 import { ORIGIN_KEYS, originFor } from '@/lib/engine/origins';
 import { initAds, adsOn, rewarded, interstitial } from '@/lib/client/ads';
 import { money as packMoney } from '@/lib/engine/countries/base';
-import { META } from '@/lib/engine/countries/meta';
+import { INDIA_ONLY_STARTS, META, startingMarket } from '@/lib/engine/countries/meta';
 
 const {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,TAXR,DISC,VERD,cast,nm:castText,castName,castRole,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
@@ -33,8 +34,8 @@ const {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,C
  str,CUR_Y,CUR_M,INV,INVD,invN,LEADS,INVTYPE,econ,lev,cacV,burnMult,cityOf,parcelOf,plotOpen,parcels,landOwned,landCost,landRing,ringOf,PLOT,GW,HQI,CEN,blockKind,goalInfo,groupInfo,empireInfo}=E;
 const busy=busyB;
 const {locText:LT,countryInfo,setCountry,COUNTRY_LIST}=E;
-let CTY='in';try{CTY=localStorage.getItem('runway_country')||'in';if(CTY!=='in'&&!META[CTY])CTY='in'}catch(e){}
-const introS=()=>({...E.introState(),country:CTY});
+let CTY='in';try{CTY=startingMarket(localStorage.getItem('runway_country'))}catch(e){}
+const introS=()=>{setCountry(CTY);return {...E.introState(),country:CTY}};
 const CT0=()=>CITIES[0];
 const ENDN={ipo:'Listed',acq:'Acquired',leader:'Category leader',retire:'Handed over',broke:'Ran out of cash',burnout:'Burned out',abandoned:'Restarted',ousted:'Ousted by the board'};
 const $=(s: any)=>document.querySelector(s);
@@ -1266,9 +1267,11 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
   pool.forEach((w:any)=>drop(W.sc,w));W.hadRain=!!W.weather;W.prevSpan=W.walkSpan;W.wkey=rk
  }
  W.dispatch=ph==='hq'&&DELIV.includes(S.sector)?deliveryPace(E.prodInfo().units):1
+ const campaign=ph==='hq'&&S.broadcast?.city===vcity()&&S.broadcast.stage==='live'
+ if(campaign && W.dispatch>0)W.dispatch*=1.25
  const fleet=ph+'|'+S.sector+'|'+vcity()+'|'+W.roadRadius
  if(W.fleet!==fleet){while(W.cars.length)drop(W.sc,W.cars.pop());W.fleet=fleet}
- const nc=ph==='intro'?5:5+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8));while(W.cars.length<nc){const c=mkCar(W.cars.length);c.userData.delivery=ph==='hq'&&DELIV.includes(S.sector)&&W.cars.length%3===1;const [x,z,angle]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=angle;W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
+ const nc=ph==='intro'?5:5+(campaign?3:0)+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8));while(W.cars.length<nc){const c=mkCar(W.cars.length);c.userData.delivery=ph==='hq'&&DELIV.includes(S.sector)&&W.cars.length%3===1;const [x,z,angle]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=angle;W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
  for(const car of W.cars)if(car.userData.delivery)car.visible=W.dispatch>0
  const g: any=GOALS[S.goal];const mk: any={gov:(ph==='garage'||ph==='hq')&&dueList().length>0,vc:ph==='hq'&&!!g&&mrr()>=E.goalAt(g)&&(!g.hq||hqL()>=g.hq),rival:ph==='hq'&&S.clock>=S.cd,rail:ph==='hq'&&S.clock>=S.cd&&cityOpts().length>0};
  Object.keys(mk).forEach(k=>{const l=W.lands[k];if(l)l.userData.mark.visible=mk[k]});
@@ -1652,6 +1655,13 @@ function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;con
  const ready=S.b.filter((b: any)=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2).length;
  {const wait=(S.inbox||[]).filter((m: any)=>!m.res&&m.c&&m.c.length&&m.ans==null).sort(byExp)[0];if(wait)return['Next: answer “'+String(wait.title).slice(0,60)+'” in your inbox','inbox']}
  if(due.length)return['Next: '+due[0].name+' is due (tap to file it)','reg:'+due[0].id];
+ const airPlan=airReadiness(S,cap())
+ if(airPlan && airPlan.served<airPlan.target){
+  const progress='Podcast • '+airPlan.served+'/'+airPlan.target+' ready · '
+  if(airPlan.free<airPlan.target)return [progress+'Build or upgrade a '+bname('farm'),'build']
+  if(!st(S.broadcast.role))return [progress+'Hire a '+rn(S.broadcast.role),'team']
+  return [progress+'Upgrade '+bname(S.broadcast.facility),'build']
+ }
  if(heads()===0&&!S.pend.length)return['Next: build your team. Hire your first person','team'];
  const g=GOALS[S.goal];if(g&&!S.fr&&mrr()>=E.goalAt(g)&&(!g.hq||hqL()>=g.hq))return[E.bootInfo&&E.bootInfo()?'Next: '+g.n+' level reached. Raise, or pass it on your own profits':g.ipo?'Next: file for your IPO (tap here)':'Next: pitch investors for your '+g.n+' (tap here)',E.bootInfo&&E.bootInfo()?'depts':'pitch'];
  if(S.users>=cap()*.9)return['Next: almost full. Build or upgrade a '+bname('farm'),'build'];
@@ -2525,7 +2535,7 @@ const SYM: any={in:'₹',us:'$',uk:'£',sg:'S$',ae:'AED',ng:'₦'};
 const icoOf=(i: any)=>ICO[i.id]||ICO[i.base]||'💡';
 function pitchHTML(sc: any){return `<div class="pk-ico" aria-hidden="true">${icoOf(sc)}</div><div class="pk-body"><b class="lil">${esc(sc.name)}</b> <span class="tag">${esc(sc.tag)}</span><p class="pk-pitch">${esc(sc.pitch)}. <span class="muted">Like ${esc(sc.like)}.</span></p><p class="pk-story" id="storyt">${esc(sc.story)}</p></div>`}
 let INSTEP=1;
-const INSTEPS=[['Where','Country and city'],['You','Name and story'],['What','Your idea'],['Launch','Name it and go']];
+const INSTEPS=[['Where',INDIA_ONLY_STARTS?'Home city':'Country and city'],['You','Name and story'],['What','Your idea'],['Launch','Name it and go']];
 /* who the founder is: picked in step 3, decides chapter 1 and the starting money (origins.ts).
    A returning founder is offered "second-time founder" first. */
 let ORIG: any=null,IDEA_SET=false;/* the home page can open the set-up with a start already picked: /play?start=student */try{const q=typeof location!=='undefined'?new URLSearchParams(location.search).get('start'):null;if(q&&ORIGIN_KEYS.includes(q)&&q!=='serial')ORIG=q}catch(e){}const origNow=()=>ORIG||(ME&&ME.founder&&ME.founder.runs>0?'serial':null);
@@ -2562,8 +2572,8 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
    <div class="in-sum" id="in-sum" aria-label="Your choices so far"></div>
   </header>
   <section class="in-step" data-s="1">
-   <h2 class="in-h">Where are you building?</h2>
-   <div class="in-ctys" role="radiogroup" aria-label="Country">@@CTYOPTS@@</div>
+   <h2 class="in-h">${INDIA_ONLY_STARTS?'Where in India will you start?':'Where are you building?'}</h2>
+   ${INDIA_ONLY_STARTS?'':'<div class="in-ctys" role="radiogroup" aria-label="Country">@@CTYOPTS@@</div>'}
    <label class="in-lbl" for="ct">Home city</label>
    <select id="ct">${CITIES.map((c,i)=>`<option ${i>=6&&L<3?'disabled':''}>${c}${i>=6&&L<3?' (founder level 3)':''}</option>`).join('')}</select>
    <div class="story in-city" id="cityinfo"></div>
@@ -2601,6 +2611,7 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
    <details class="in-hof"><summary>Hall of fame</summary><div id="hof"></div></details>
   </div>
  </div>`;
+ if(INDIA_ONLY_STARTS)return h
  return h.replace('@@CTYOPTS@@','<!--nolt-->'+COUNTRY_LIST.map(c=>`<button class="in-cty" data-act="ctyPick" data-v="${c.id}" title="${esc(c.name)}" role="radio" aria-checked="${c.id===CTY}"><span class="in-sym">${SYM[c.id]||'¤'}</span><span><i class="in-flag">${c.flag} </i>${({us:'USA',uk:'UK',ae:'UAE',sg:'Singapore'})[c.id]||c.name}</span></button>`).join('')+'<!--/nolt-->')}
 function setInStep(n: any){INSTEP=Math.max(1,Math.min(4,n));if(INSTEP>=3)IDEA_SET=true;const p=$('.in-panel');if(!p)return;p.dataset.step=String(INSTEP);
  p.querySelectorAll('.in-steps button').forEach((b: any,i: any)=>{if(i+1===INSTEP)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
@@ -3429,7 +3440,7 @@ const SERVER_INFO=['need','unlock','goal','evout','pitchfail','dd','daily','qres
 const A: any={
  origin:(v: any)=>{if(!ORIGIN_KEYS.includes(v))return;ORIG=v;document.querySelectorAll('.in-origin').forEach((b: any)=>b.setAttribute('aria-checked',String(b.dataset.v===v)));{const og=$('.in-origins');if(og)og.classList.remove('in-miss')}inSync()},
  idea:(v: any)=>{sel=v;IDEA_SET=true;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach((b: any)=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));{const sg=document.querySelector('.in-sug[data-for="co"]');if(sg)sg.outerHTML=sugHTML('co',CO_SUG(sc))}const p=$('#pitch');if(p){p.innerHTML=LH(pitchHTML(sc));p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}inSync()},
- ctyPick:(v: any)=>{if(v===CTY)return;const nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())})},
+ ctyPick:(v: any)=>{if(INDIA_ONLY_STARTS||v===CTY)return;const nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())})},
  inStep:(v: any)=>{if(v==='next'&&INSTEP===2&&!inCheck(2))return;setInStep(v==='next'?INSTEP+1:v==='prev'?INSTEP-1:+v)},nmPick:(v: any)=>{const [id,...r]=String(v).split('|'),el: any=$('#'+id);if(el){el.value=r.join('|');el.classList.remove('in-miss')}inSync()},start:()=>startGame(false),demo:()=>startGame(true),
  filmReplay:()=>{
   const md=$('#modal')
@@ -3583,7 +3594,7 @@ export function mountGame(root: any,opts: any={}){CFG=opts||{};MOUNTED=true;if(t
  root.innerHTML='<header class="bar" id="bar"></header><main class="wrap" id="app"></main><button class="note" id="note" data-act="noteOpen" aria-live="polite"></button><div class="modal" id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div><div class="toast" id="toast" role="status"></div>';
  setState(introS());
  const onClick=(e: any)=>{const gl=e.target.closest&&e.target.closest('[data-gl]');if(gl&&!gl.closest('[data-act]')){e.stopPropagation();snd('click');return A.gloss(gl.dataset.gl)}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.stopPropagation();const f=A[b.dataset.act];if(f){if(b.dataset.act!=='mute')snd('click');tapNote(b.dataset.act);f(b.dataset.v)}};
- const onChange=(e: any)=>{if(e.target.id==='cty'){const v=e.target.value,nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())});return}if(e.target.id==='ct'){setHTML($('#cityinfo'),cityInfoHTML(e.target.value));if(W.on)setLandmark(e.target.value);inSync()}};
+ const onChange=(e: any)=>{if(e.target.id==='cty'){if(INDIA_ONLY_STARTS)return;const v=e.target.value,nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())});return}if(e.target.id==='ct'){setHTML($('#cityinfo'),cityInfoHTML(e.target.value));if(W.on)setLandmark(e.target.value);inSync()}};
  const onKey=(e: any)=>{if(e.key==='Tab')return keepDialogFocus(e);if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.gl){e.preventDefault();return A.gloss(e.target.dataset.gl)}if(e.key==='Enter'&&(e.target.id==='mv'||e.target.id==='emv')){e.preventDefault();myMove(e.target.id)}
   if(e.key==='Enter'&&(e.target.id==='lgcode'||e.target.id==='lgname')){e.preventDefault();A[e.target.id==='lgcode'?'lg_join':'lg_create']()}
   if(e.key==='Escape'){

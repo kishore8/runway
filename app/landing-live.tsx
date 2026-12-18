@@ -13,11 +13,11 @@ import Link from 'next/link';
 type Row = { id: number; from: string; to: string; st: string };
 /* every kind of start, and no single one first in line */
 const POOL: [string, string][] = [
-  ['Student, Pune', 'First 100 users'], ['Quit a bank, London', 'Profitable'], ['Family shop, Lagos', 'Listed on NGX'],
-  ['Laid off, Bengaluru', 'Series A'], ['New in town, Dubai', 'Acquired'], ['Second try, Singapore', 'IPO'],
-  ['Dropped out, Austin', 'Seed round'], ['Night shifts, Chennai', 'First hire'], ['Ex-teacher, Abuja', '10,000 users'],
-  ['Side project, Seattle', 'Series B'], ['Freelancer, Sharjah', 'Break-even'], ['Sold the car, Hyderabad', 'Listed on NSE'],
-  ['Third try, Manchester', 'Unicorn'], ['One laptop, Ibadan', 'First customer'], ['Consultant, Singapore', 'Acquired'],
+  ['Student, Pune', 'First 100 users'], ['Quit a bank, Mumbai', 'Profitable'], ['Family shop, Jaipur', 'Listed on BSE'],
+  ['Laid off, Bengaluru', 'Series A'], ['New in town, Pune', 'Acquired'], ['Second try, Delhi NCR', 'IPO'],
+  ['Dropped out, Bengaluru', 'Seed round'], ['Night shifts, Chennai', 'First hire'], ['Ex-teacher, Lucknow', '10,000 users'],
+  ['Side project, Indore', 'Series B'], ['Freelancer, Nagpur', 'Break-even'], ['Sold the car, Hyderabad', 'Listed on NSE'],
+  ['Third try, Chennai', 'Unicorn'], ['One laptop, Kolkata', 'First customer'], ['Consultant, Mumbai', 'Acquired'],
   ['Came home, Kochi', 'Series C'],
 ];
 const START = ['Boarding', 'On time', 'Delayed', 'Final call', 'Cancelled', 'Boarding'];

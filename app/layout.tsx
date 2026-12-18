@@ -1,3 +1,4 @@
+import { INDIA_ONLY_STARTS } from '@/lib/engine/countries/meta';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import './theme-v4.css';
@@ -15,8 +16,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   alternates: { canonical: '/' },
   title: 'Runway',
-  description:
-    'Every founder starts somewhere. Pick your background and build a startup in India, the US, the UK, Singapore, the UAE or Nigeria, from a home office to a stock market listing, and learn the real registrations, taxes and fundraising along the way.',
+  description: INDIA_ONLY_STARTS
+    ? 'Build an Indian startup, hire your team, negotiate with investors and take your company from a home office to an IPO on the NSE or BSE.'
+    : 'Every founder starts somewhere. Pick your background and build a startup in India, the US, the UK, Singapore, the UAE or Nigeria, from a home office to a stock market listing, and learn the real registrations, taxes and fundraising along the way.',
   openGraph: { title: 'Runway', description: 'Every founder starts somewhere. About one in ten make it.', url: '/', siteName: 'Runway', type: 'website' },
   twitter: { card: 'summary_large_image', title: 'Runway', description: 'Every founder starts somewhere.' },
   ...(ADSENSE ? { other: { 'google-adsense-account': ADSENSE } } : {}),

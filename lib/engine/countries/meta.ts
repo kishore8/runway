@@ -16,3 +16,9 @@ export const META: Record<string, Meta> = {
     cities: ["Lagos","Abuja","Port Harcourt","Ibadan","Kano","Enugu","Benin City","Kaduna","Abeokuta","Owerri","Calabar","Jos","Ilorin","Akure","Warri","Uyo"] },
 };
 export const COUNTRY_LIST = [{ id: 'in', name: 'India', flag: '🇮🇳' }, ...Object.values(META).map((p) => ({ id: p.id, name: p.name, flag: p.flag }))];
+
+// Only affects public onboarding. Existing companies still load their own country packs.
+export const INDIA_ONLY_STARTS = true;
+export function startingMarket(saved: string | null) {
+  return !INDIA_ONLY_STARTS && saved && COUNTRY_LIST.some(c => c.id === saved) ? saved : 'in';
+}
