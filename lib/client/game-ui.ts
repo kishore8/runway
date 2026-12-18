@@ -2045,6 +2045,37 @@ function cashLesson(r:any){
   <p>${explain}</p><button class="btn alt sm" data-act="fin">Open finances</button>
  </details>`
 }
+function garageTeam(){
+ if(!S.firstOrder||S.phase!=='garage')return ''
+ const p=S.firstHireId&&(S.ppl||[]).find((x:any)=>x.id===S.firstHireId)
+ if(p){
+  const waiting=(S.inbox||[]).find((m:any)=>m.pid===p.id&&!m.res)
+  if(waiting)return `<button class="filing-next" data-act="inbox">${esc(p.n)} · ${esc(waiting.title)}</button>`
+  const memory=p.mem?.[p.mem.length-1]
+  const line=S.mi===p.mi?(p.pr?'“I wrote it on the back of receipt #001. In six months I get to lead a launch.”':'“Thanks for being straight with me. Let’s get that first customer back.”'):null
+  return `<details class="lesson" data-lesson="garage-employee" ${line?'open':''}>
+   <summary>${esc(p.n)} · Employee #001 · Trust ${p.trust}/100</summary>
+   ${line?'<p>'+esc(line)+'</p>':''}
+   <p>${esc(rn(p.role))} · ${esc(p.tr)} · ${p.xp||0} XP</p>
+   ${p.pr?`<p>Promised ${esc(p.pr.what)} · ${esc(dstr(p.pr.due))}</p>`:memory?`<p>“You ${esc(memory.m)}.”</p>`:''}
+  </details>`
+ }
+ const info=E.firstHireInfo()
+ if(!info)return ''
+ const runway=(n:number|null)=>n===null?'costs covered':(Math.floor(n*10)/10)+' mo'
+ const {pay}=info,blocked=pay.after!=null&&pay.after<1
+ return `<details class="lesson pay-preview" data-lesson="garage-interview">
+  <summary>Interview your first ${esc(info.title.toLowerCase())} · ${money(pay.salary)}/mo</summary>
+  <p>Garage runway ${runway(pay.before)} → ${runway(pay.after)}. Salary starts next month.</p>
+  ${blocked?'<p>Hiring would leave less than a month of runway. You can revisit this after the next sale.</p>':''}
+  ${info.choices.map((q:any,i:number)=>`<div class="story"><b>${esc(q.n)} · ${esc(q.label)}</b>
+    <p>“${esc(q.quote)}”</p><p class="muted">${esc(q.strength)}</p>
+    ${blocked?'':`<div class="choices">
+     <button class="btn" data-act="firstHire" data-v="${i}|1|${S.mi}">Hire · Promise a launch lead role in six months</button>
+     <button class="btn alt" data-act="firstHire" data-v="${i}|0|${S.mi}">Hire without a promise</button></div>`}
+  </div>`).join('')}
+ </details>`
+}
 function monthResult(o:any,action:string){
  const r=lastRec(),delta=r?r.end-r.start:null
  const due=dueList()[0],first=due?firstMissing(due.id):null
@@ -2060,6 +2091,7 @@ function monthResult(o:any,action:string){
   </div>
   ${o.rep.pen?.length?`<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p:any)=>`<p>${esc(p)}</p>`).join('')}</div>`:''}
   ${S.cash<0?'<p class="red">You are out of cash.</p>':S.morale<=0?'<p class="red">You have run out of energy.</p>':''}
+  ${garageTeam()}
   ${S.mi===1?`<div class="result-next">${action}</div>`:''}
   ${task?`<button class="filing-next" data-act="reg" data-v="${esc(first)}">${pend(first)?'Awaiting approval':first===due.id?'Due now':'Required first'} · ${esc(task.name)}</button>`:''}
   ${S.mi!==1?`<div class="result-next">${action}</div>`:''}
@@ -3604,9 +3636,9 @@ function fnSave(){try{if(FN)localStorage.setItem(FNL.KEY,JSON.stringify(FN))}cat
 function fnSend(ks: FNL.Step[]){if(!FN||!ks.length)return;fnSave();const t=Date.now();ks.forEach(k=>{try{fetch('/api/ops/step',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(FNL.payload(FN!,k,t)),keepalive:true}).catch(()=>{})}catch(e){}})}
 function fnOpen(){try{FN=FNL.load(localStorage.getItem(FNL.KEY))||FNL.fresh(Date.now());fnSend(FNL.opened(FN,Date.now()));fnSave()}catch(e){FN=null}}
 function fnHit(k: FNL.Step){if(FN&&SLOT==='main'&&FNL.mark(FN,k,Date.now()))fnSend([k])}
-function fnObserve(){if(!FN||!S||SLOT!=='main'||!FNSEEN)return;try{let m=0;try{m=mrr()}catch(e){}const team=S.phase==='hq'?(S.ppl||[]).length:(S.team||0);fnSend(FNL.observe(FN,{phase:S.phase,mi:S.mi||0,mrr:m,team},Date.now()))}catch(e){}}
+function fnObserve(){if(!FN||!S||SLOT!=='main'||!FNSEEN)return;try{let m=0;try{m=mrr()}catch(e){}const team=S.phase==='hq'?Object.values(S.staff||{}).reduce<number>((n:any,v:any)=>n+(Number(v)||0),0):Math.max(0,(S.team||0)-(S.flags?.priya==='cofounder'?1:0));fnSend(FNL.observe(FN,{phase:S.phase,mi:S.mi||0,mrr:m,team},Date.now()))}catch(e){}}
 function fnFirstLoad(){if(!FN||FNSEEN||SLOT!=='main'||!S)return;FNSEEN=true;FNL.firstLoad(FN,S.phase,(ME&&ME.founder&&ME.founder.runs)||0);fnSave();fnObserve()}
-const FN_DECIDE=new Set(['scene','workplace','firstOrder','choose','ev','msg','djob','hire','file','build','upgrade','term','levers','pilot','launch','expand','fire','negOffer','sprint','founderYear','operate']);
+const FN_DECIDE=new Set(['scene','workplace','firstOrder','firstHire','choose','ev','msg','djob','hire','file','build','upgrade','term','levers','pilot','launch','expand','fire','negOffer','sprint','founderYear','operate']);
 function setState(x: any){S=x;const id=x&&x.country;if(id&&!E.countryReady(id)){const p=ensureCountry(id);if(p)p.then(()=>{if(S&&S.country===id){E.bindView(S);render();renderModal()}},()=>{if(S&&S.country===id&&$('#cload'))$('#cload').textContent='Could not load your company. Check your connection and reload.'})}E.bindView(S);fnObserve()}
 /* a company outside India waits for its country's content instead of showing Indian text for a moment */
 const countryWait=()=>{if(!S||E.countryReady(S.country))return false;if($('#app')&&!$('#cload'))$('#app').innerHTML='<p id="cload" class="muted" style="padding:40px 16px;text-align:center" role="status">Loading your company…</p>';return true};
@@ -3846,6 +3878,7 @@ const A: any={
  sitePreview:(v:any)=>{sitePreview={company:S.co,i:+v};setHTML($('#below'),cardPanel())},
  workplace:(v:any)=>send({type:'workplace',i:+v}),
  doors:()=>send({type:'doors'}),
+ firstHire:(v:string)=>{const [i,promise,t]=v.split('|');return send({type:'firstHire',i:+i,on:promise==='1',t})},
  firstOrder:(v:string)=>{const [choice,price]=v.split('|');return send({type:'firstOrder',i:+choice,t:price})},
  choose:(v: any)=>{draftDeal=null;try{const cd=cardById(S.card),ch=cd&&cd.c&&cd.c[+v];if(ch)addProp(ch.l)}catch(e){}return send({type:'choose',i:+v})},next:(v:any)=>{months++;if(months%4===0)interstitial('next-month');send({type:'next',pilot:v==='pilot'})},
  tile:(v: any)=>{const i=+v,b=S.b.find((x: any)=>x.i===i);LM=b?{k:'bld',i}:{k:'build',i};renderModal()},
