@@ -606,3 +606,29 @@ body.stage .shell.ph-intro #below:has(.rw-setup){background:#081526f7!important;
 .ph-intro .rw-setup .founder-sign span{display:block;padding:10px 12px;color:#d7e1eb;text-align:center;font-size:13px}
 @media(min-width:901px){body.stage .shell.ph-intro:has(.rw-setup){--inw:min(545px,47vw)}}
 @media(max-width:540px){.ph-intro .rw-setup .in-origin em{font-size:12px}.ph-intro .rw-setup .in-origin b{font-size:15px}.rw-workspace i{height:38px}}
+
+.rw-last-door{position:relative;z-index:1;width:min(36%,260px);margin:15px 15px 15px 0;order:2;flex:none;align-self:center;background:#101a29;border:1px solid #9db0c94d;box-shadow:0 10px 32px #0507149e}
+.rw-last-door .rw-fascia{padding:8px;gap:6px;min-height:44px;color:#ffdb99;font:700 18px/1.08 var(--fd);overflow-wrap:anywhere;text-align:center}
+.rw-last-door .rw-workspace{position:relative;overflow:hidden}
+.rw-last-door .rw-workspace i{height:62px}
+.rw-last-door .rw-door-label{color:#ffe6ba;font:600 12px/1.4 var(--fb);padding:6px;text-align:center;overflow-wrap:anywhere}
+.rw-shut .rw-workspace:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(#344053 0 4px,#526275 5px,#152137 7px);border-bottom:4px solid #162031}
+.rw-shut .rw-fascia{color:#96a4b4}
+.turning-point:has(.rw-last-door) figcaption{flex:1}
+@media(max-width:540px){.turning-point:has(.rw-last-door){flex-direction:column;align-items:stretch}.rw-last-door{order:0;width:66%;margin:16px auto 0}.turning-point:has(.rw-last-door) figcaption{max-width:100%;padding:14px}}
+@media(prefers-reduced-motion:no-preference){
+ .rw-shut .rw-workspace:after{animation:rwLockUp 1.7s .4s cubic-bezier(.42,.03,.6,1) backwards}
+ .rw-shut .rw-fascia{animation:rwGoDark 2.1s ease-in backwards}
+ .rw-handover .rw-door-label{animation:rwEnter .7s .65s backwards}
+ .rw-trading .rw-workspace i{animation:rwLightsOn 1s ease-out backwards}
+ .rw-trading .rw-workspace i:nth-child(2){animation-delay:.4s}
+ .rw-trading .rw-workspace i:nth-child(3){animation-delay:.8s}
+ @keyframes rwEnter{from{opacity:0;transform:translateY(8px)}}
+ @keyframes rwLockUp{from{transform:translateY(-100%)}}
+ @keyframes rwGoDark{0%,78%{color:#ffda8a;text-shadow:0 0 10px #ffa42c}}
+ @keyframes rwLightsOn{from{filter:brightness(.18)}}
+}
+.rw-film .rw-film-memory{max-width:42ch;margin:8px 0 12px;font:italic 16px/1.4 Georgia,serif;color:#ffe3b1}
+@media(prefers-reduced-motion:no-preference){
+ .rw-film .rw-film-memory{animation:rwEnter .5s .4s backwards}
+}

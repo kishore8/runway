@@ -12,7 +12,7 @@ import * as Year from './founder-year.ts';
 import * as Industry from './industry.ts';
 import * as Track from './track-record.ts';
 import * as Campus from './campus.ts';
-import {calendar,spendTime,homecoming} from './founder-time.ts';
+import {calendar,spendTime,homecoming,downtime,bookTime,finishTime} from './founder-time.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
 import { pressStep } from './press.ts';
 import { reportCard } from './report.ts';
@@ -3360,6 +3360,11 @@ function cbStep(){const L=S.cb;if(!L||!L.length||S.phase!=='hq')return;const mi=
  const m=Math.max(0,mrr()),offer=c.k==='fan'?Math.max(150000,Math.round(m*.8/1000)*1000):c.k==='lost'?Math.max(100000,Math.round(m*.3/1000)*1000):Math.max(50000,Math.round(payroll()*.1/1000)*1000);
  const e=(CALLBACKS as any)[c.k].make({quote:c.q,when:dstr(c.mi),co:S.co,rival:(S.rival&&S.rival.n)||'',offer,money,U:U(),nth:(S.cbN||0)});if(c.k==='fan')S.cbN=(S.cbN||0)+1;
  inboxAdd({cb:1,title:e.title,text:e.text,learn:e.learn,from:'Because you…',exp:mi+2,c:e.c})}
+export function downtimeInfo(){return downtime(S)}
+function planTime(a:any){
+ if(M||S.mv||S.cash<0||S.morale<=0)return 'not now'
+ return bookTime(S,a,NOWRT)
+}
 export function founderTimeInfo(){return calendar(S)}
 function founderTime(a:any){
  const info=calendar(S)
@@ -3367,12 +3372,13 @@ function founderTime(a:any){
  const error=spendTime(S,a)
  if(error)return error
  const choice=info.scene.choices[a.k]
+ if(info.person&&choice.trust)personRemember(info.person,{}, {m:({2:a.k?'rehearsed a pitch with me':'took a Sunday walk with me',3:'included me in the celebration',4:'made a weekend swap with me',5:a.k?'broke our weekend agreement':'honoured our weekend agreement',6:a.k?'took the interview alone':'shared the interview with me',7:a.k?'opened for another weekend':'protected our time off'} as Record<number,string>)[info.n],trust:choice.trust},false)
  recordPage('home-'+info.n,info.scene.title,choice.note)
  log(choice.note)
 }
 function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;
  const note=homecoming(S)
- if(note){recordPage('home-return','Six months later',note);log(note,'good');inboxAdd({title:'Six months later',from:'Your notebook',text:note})}
+ if(note){recordPage(S.personalTime.closing?'home-close':'home-return','Six months later',note);log(note,'good');inboxAdd({title:'Six months later',from:'Your notebook',text:note})}
  /* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();reviewFinanceOrder();peopleStep();delegateMonth();pledgeStep();habitMonth();cbStep();const due=(S.later||[]).findIndex((x: any)=>x.at<=(S.mi||0));
  if(due>=0){const x: any=S.later.splice(due,1)[0],L=(LATER as any)[x.k];if(L){const fx=L.fx(arr()),c0=S.cash,u0=S.users,m0=S.morale;ap(fx,L.title);trailPush('It came back: '+L.title,'later',S.cash-c0,S.users-u0,S.morale-m0);log(`${L.title}: ${L.text}`,fx.cash<0||fx.hype<0||fx.usersPct<0?'bad':'good');inboxAdd({title:'It came back: '+L.title,text:L.text,from:L.from||advisor(),fx,applied:1})}}
  if(S.phase==='hq'){const a=ARCH(),x: any={hype:S.hype,qual:mQual(),consumer:a!=='software',regulated:['fintech','marketplace','health','food'].includes(a),share:mShare(),mi:S.mi||0,heads:heads(),finLead:st('fin')+st('cfo')>0,cash:S.cash,rivalStr:S.rival?S.rival.str:.5,winter:!!(S.clim&&S.clim.k==='winter'),goal:S.goal||0};
@@ -3472,8 +3478,9 @@ function rememberMsg(p: any){const mi=S.mi||0,x: any={sal:p.role==='cofounder'||
  if(arc?.stage==='waiting'&&mi>=arc.at+3&& !p.pr){
   const role=rn(p.role).toLowerCase(),rival=S.rival?.n
   const goal=p.tr==='perfectionist'?'own the quality review':p.tr==='loyal'?'mentor our next hire':p.tr==='ambitious'?'run the next launch':'lead a small team'
-  const history=`In ${dstr(arc.at)} you ${arc.kept?'kept':'broke'} your promise of ${arc.what}.`
-  const backed=arc.kept||p.trust>=60||!rival
+  const recent=(p.mem||[]).slice().reverse().find((entry:any)=>['broke our weekend agreement','honoured our weekend agreement','made time to mentor me','shared the interview with me','took the interview alone'].includes(entry.m))
+  const history=`In ${dstr(arc.at)} you ${arc.kept?'kept':'broke'} your promise of ${arc.what}.`+(recent?' I remember when you '+recent.m+'.':'')
+  const backed=!rival||p.trust>=60||(arc.kept&&p.trust>=40)
   const cost=Math.max(0,Math.round(x.sal*.5))
   arc.stage='asked';p.rmb=mi
   return {career:true,rival,title:backed?`${p.n} wants to lead`:`${rival} wants ${p.n} to lead`,
@@ -4210,7 +4217,7 @@ const ACTIONS={
  cityLead:(a: any)=>{if(S.phase!=='hq')return 'not now';const c=S.cities[int(a.i,1,99)??-1];if(!c||c===homeCity())return 'bad city';const L=(S.leads=S.leads||{});if(!a.id){delete L[c];return null}const p=(S.ppl||[]).find((x: any)=>x.id===a.id);if(!p)return 'bad person';for(const k in L)if(L[k]===p.id)delete L[k];L[c]=p.id;p.trust=Math.min(100,(p.trust??50)+5);log(`${p.n} now leads ${c}.`,'good');return null},
  founderYear:yearAct,
  operate,
- financeRule,delegate,founderTime,shareCapacity,
+ financeRule,delegate,founderTime,planTime,shareCapacity,
  campus:campusAct,
  builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=builderCost();if(S.cash<c){toast(`Not enough cash: another builder costs ${money(c)}`);return 'cash'}S.cash-=OUT(c,'hire','Another builder crew');S.builders++;campusStep(0,false);log('You hired another builder.','good')},
  pitch:()=>{if(S.phase!=='hq'||M)return 'not now';const g=GOALS[S.goal];if(g&&g.ipo)return pitchStart();return raiseStart()},
@@ -4229,7 +4236,9 @@ const ACTIONS={
  dismiss:(a: any)=>{if(a&&a.t&&M&&String(M.k).slice(0,10)!==a.t)return;if(M&&((M.k==='succ'&&!M.forced)||INFO.includes(M.k)||(M.k==='scene'&&!M.choices)||M.k==='attack'||M.k==='city'))M=null},
  speed:(a: any)=>{const v=int(a.v,1,3);if(v)S.speed=v},
  ai:(a: any)=>{S.aiOn=!!a.on}};
-function advanceNow(now: any,mode: any){NOWRT=now;alRefill(now);if(mode!=='predict'){awayCheck(now);opsDaily(now);liveStep(now);worldStep(now);calStep(now)}if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
+function advanceNow(now: any,mode: any){NOWRT=now;alRefill(now);if(mode!=='predict'){awayCheck(now);opsDaily(now);liveStep(now);worldStep(now);calStep(now)}if(S.phase!=='hq'){S.ts=now;return}const completed=mode==='predict'?undefined:finishTime(S,now)
+ if(completed){log(completed);inboxAdd({title:'Time well spent',from:'Your notebook',text:completed})}
+ let el=(now-(S.ts||now))/1000;if(!(el>0))return;
  /* Only committed work progresses during long absences. No payroll or month deadlines. */
  const offline=el>90&&mode!=='predict';/* the campus waits while you are away: no months pass without you */let dt=offline?0:Math.min(el,90)*(S.speed||1);const pendingBuilds=offline?S.b.filter((b:any)=>b.up||b.queued).map((b:any)=>({i:b.i,lvl:b.lvl||0,t:b.t})):[]
  const pendingJobs=offline?[...(S.campus?.jobs||[])]:[]
@@ -4240,6 +4249,7 @@ function advanceNow(now: any,mode: any){NOWRT=now;alRefill(now);if(mode!=='predi
  const c0=S.cash;while(dt>0){const d: any=Math.min(1,dt);tick(d,m);dt-=d;if(S.phase!=='hq')break}S.ts=now;
  /* game months wait for you, so cash rarely moves while you are away: report what did happen (builds and hires that finished), and stay quiet when nothing did */
  if(offline&&el>=60){const dc=Math.round(S.cash-c0),built=pendingBuilds.filter((x:any)=>S.b.some((b:any)=>b.i===x.i&&b.lvl>x.lvl)).length,hired=Math.max(0,hq0-(S.pend||[]).length),bits=[];if(built)bits.push(`${built} building${built>1?'s':''} finished`);if(hired)bits.push(`${hired} hire${hired>1?'s':''} joined`);if(dc)bits.push(`${dc>0?'+':''}${money(dc)}`);
+  if(completed)bits.push(completed.replace(/\.$/,''))
   for(const j of pendingJobs)if(!S.campus.jobs.includes(j))bits.push(j.title+' finished')
   if(replies()<beforeReplies)bits.push('Investor updates ready')
   if(diligence&&!S.fr?.dd)bits.push('Due diligence completed')

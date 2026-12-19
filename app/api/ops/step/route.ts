@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireUser } from '@/lib/supabase/server';
-import { track } from '@/lib/ops/track';
+import { adminClient, requireUser } from '@/lib/supabase/server';
 import { limited, ipOf } from '@/lib/http/rate';
 import { sameOrigin } from '@/lib/http/origin';
 import { STEPS } from '@/lib/client/funnel';
@@ -24,6 +23,17 @@ export async function POST(req: Request) {
   const b = Body.safeParse(await req.json().catch(() => null));
   if (!b.success) return NextResponse.json({ ok: false }, { status: 400 });
   const user = await requireUser().catch(() => null);
-  track('step', b.data.k, '', user?.id, { f: b.data.f, t: b.data.t, el: b.data.el, sector: b.data.sector, build: process.env.NEXT_PUBLIC_BUILD });
-  return NextResponse.json({ ok: true });
+  // Only acknowledge a saved step. A rejected write may be retried by the client.
+  const {f,k,t,el,sector}=b.data;
+  try {
+    const { error } = await adminClient().from('ops_events').insert({
+      kind:'step',route:k,msg:'',user_id:user?.id || null,
+      meta:{f,t,el,sector,build:process.env.NEXT_PUBLIC_BUILD}
+    });
+    if (!error) return NextResponse.json({ok:true});
+    console.error('Opening step rejected', k, error.code);
+    return NextResponse.json({ok:false}, {status:503});
+  } catch {
+    return NextResponse.json({ok:false}, {status:502});
+  }
 }

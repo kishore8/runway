@@ -146,4 +146,24 @@ export function tick(rec: Rec, sec: number, now: number): Step[] {
 }
 
 /** What the browser sends for one step: the record id, the step, and seconds of play so far. */
-export const payload = (rec: Rec, k: Step, now: number) => ({ ...(rec.sector ? { sector: rec.sector } : {}), f: rec.id, k, t: Math.round(rec.act), el: Math.round((now - rec.t0) / 1000) });
+export const payload = (rec: Rec, k: Step, now: number) => ({ ...(rec.sector ? { sector: rec.sector } : {}), f: rec.id, k, t: Math.round(rec.act), el: Math.max(0, Math.round((now - rec.t0) / 1000)) });
+
+// Keep original play time during a short outage. Never resend an ambiguous write.
+export async function deliver(step:ReturnType<typeof payload>,
+ send:(body:string)=>Promise<{status:number}>,wait:(ms:number)=>Promise<void>){
+ const body=JSON.stringify(step)
+ for(let i=0;i<3;i++){
+  try{
+   const result=await send(body)
+   if(result.status===200)return true
+   if(result.status!==503&&result.status!==429)return false
+   if(i<2)await wait(result.status===429?610000:5000*(i+1))
+  }catch{return false}
+ }
+ return false
+}
+
+// Later steps with more players than the preceding step can signal missing events.
+export function gaps(rows:Record<string,{n:number}>={}){
+ return OPENING.slice(1).filter((step,i)=>(rows[step]?.n||0)>(rows[OPENING[i]]?.n||0))
+}
