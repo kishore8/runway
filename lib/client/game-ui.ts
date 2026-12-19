@@ -46,7 +46,8 @@ const ENDN={ipo:'Listed',acq:'Acquired',leader:'Category leader',retire:'Handed 
 const $=(s: any)=>document.querySelector(s);
 const rnd=(n: any)=>Math.floor(Math.random()*n);
 
-let lastAuto=0,lastExp=0,S: any=null,LM: any=null,MV: any=null,sel='qcom',toastT: any=0,inflight=false,aiAvailable=false,HOF: any=[],skew=0;
+const HOME_SETUP=(()=>{try{const q=new URLSearchParams(location.search);return{founder:q.get('founder')||'',company:q.get('company')||'',city:q.get('city')||'',sector:q.get('sector')||'',launch:q.get('launch')==='1'}}catch{return{founder:'',company:'',city:'',sector:'',launch:false}}})();
+let lastAuto=0,lastExp=0,S: any=null,LM: any=null,MV: any=null,sel=SECTORS.some((x:any)=>x.id===HOME_SETUP.sector&&!x.hidden)?HOME_SETUP.sector:'qcom',toastT: any=0,inflight=false,aiAvailable=false,HOF: any=[],skew=0;
 let LGS: any=null,LGTAB='week',LGOPEN=0,LGLEAVE: any=null;
 let DLM: any=null,DLMBUSY=false,RETRY=false;
 let PAYING=false,LEDF='all',LEDN=60;const PHONE=()=>typeof innerWidth!=='undefined'&&innerWidth<641,LEDP=()=>PHONE()?12:60;
@@ -2989,7 +2990,7 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
   <section class="in-step" data-s="1">
    <h2 class="in-h">Who’s starting this company?</h2>
    <div class="in-form in-names">
-    <div><label class="in-lbl" for="nm">Founder name</label><input id="nm" type="text" maxlength="20" autocomplete="given-name" placeholder="Type your name">${sugHTML('nm',NAME_SUG())}</div>
+    <div><label class="in-lbl" for="nm">Founder name</label><input id="nm" type="text" maxlength="20" autocomplete="given-name" value="${esc(HOME_SETUP.founder)}" placeholder="Type your name">${sugHTML('nm',NAME_SUG())}</div>
    </div>
    ${originsHTML()}
   </section>
@@ -3008,11 +3009,11 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
     <span data-lettering></span>
    </div>
    <div class="in-form in-names">
-    <div><label class="in-lbl" for="co">Company name</label><input id="co" type="text" maxlength="24" autocomplete="off" placeholder="Name your company">${sugHTML('co',CO_SUG(sc))}</div>
+    <div><label class="in-lbl" for="co">Company name</label><input id="co" type="text" maxlength="24" autocomplete="off" value="${esc(HOME_SETUP.company)}" placeholder="Name your company">${sugHTML('co',CO_SUG(sc))}</div>
    </div>
    ${INDIA_ONLY_STARTS?'':'<div class="in-ctys" role="radiogroup" aria-label="Country">@@CTYOPTS@@</div>'}
    <label class="in-lbl" for="ct">Home city</label>
-   <select id="ct">${CITIES.map((c,i)=>`<option ${i>=6&&L<3?'disabled':''}>${c}${i>=6&&L<3?' (founder level 3)':''}</option>`).join('')}</select>
+   <select id="ct">${CITIES.map((c,i)=>`<option ${c===HOME_SETUP.city?'selected ':''}${i>=6&&L<3?'disabled':''}>${c}${i>=6&&L<3?' (founder level 3)':''}</option>`).join('')}</select>
    <div class="story in-city" id="cityinfo"></div>
    <details class="in-more"><summary>More options</summary>
     ${SLOT==='season'?'':`<div><label class="in-lbl" for="yr">Founding year</label><select id="yr">${yrs.map(y=>`<option value="${y}">${y}${y===CUR_Y?' (today)':''}</option>`).join('')}</select><small class="muted">Earlier years replay real events</small></div>`}
@@ -4304,7 +4305,7 @@ export function mountGame(root: any,opts: any={}){CFG=opts||{};MOUNTED=true;if(t
     return
    }
    if(t&&(t.id==='nm'||t.id==='co')){if(t.value.trim())t.classList.remove('in-miss');syncSign();const b=$('#in-recap');if(b)setHTML(b,recapHTML());return}if(!t||!t.matches||!t.matches('[data-act=negSlide]')||!DJ)return;DJ.p=+t.value;const p=plInfo(),n=p&&p.neg;if(!n||!n.range)return;const amt=Math.round(n.range[0]+(n.range[1]-n.range[0])*DJ.p/100),a=document.getElementById('negAmt');if(a)a.textContent=money(amt);const b=document.querySelector('[data-act=negOffer]');if(b)b.textContent='Offer '+money(amt)};document.addEventListener('input',onInput);document.addEventListener('keydown',onKey);
- profileReady=false;initialPhase='';LOADED='';earlySetup.clear();testHook();render();sync();loadHof();loadMe().finally(()=>{profileReady=true;fnFirstLoad()});setTimeout(pendingJoin,800);setTimeout(()=>loadOffers(true),2500);loadNews();
+ profileReady=false;initialPhase='';LOADED='';earlySetup.clear();testHook();render();sync();loadHof();loadMe().finally(()=>{profileReady=true;fnFirstLoad()});if(HOME_SETUP.launch)setTimeout(()=>{if(!MOUNTED||!S||S.phase!=='intro')return;const n=$('#nm'),c=$('#co'),ct=$('#ct');if(n)n.value=HOME_SETUP.founder;if(c)c.value=HOME_SETUP.company;if(ct&&CITIES.includes(HOME_SETUP.city))ct.value=HOME_SETUP.city;inSync();startGame(false)},500);setTimeout(pendingJoin,800);setTimeout(()=>loadOffers(true),2500);loadNews();
  let unsub=null;if(CFG.subscribeNews)try{unsub=CFG.subscribeNews((n: any)=>{NEWS=[n,...NEWS].slice(0,20);setHTML($('#ticker'),tickerHTML())})}catch(e){}
  /* a hidden tab skips the tick: predict, render and auto-collect wait, and visibilitychange syncs on return */
  let n=0;const iv=setInterval(()=>{if(FN&&FNSEEN&&!document.hidden&&SLOT==='main'){const ks=FNL.tick(FN,1,Date.now());if(ks.length)fnSend(ks);else if(n%15===0)fnSave()}if(!S||inflight||document.hidden||!E.countryReady(S.country))return;n++;if(LOADED!==SLOT&&S.phase==='intro'&&n%10===0)sync();
