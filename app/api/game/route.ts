@@ -15,6 +15,7 @@ import { claimDemo } from '@/lib/game/demo-day';
 import { postFeed } from '@/lib/game/feed';
 import { demoWin } from '@/lib/engine/core';
 import { alumniFor } from '@/lib/engine/crew';
+import { INDIA_ONLY_STARTS } from '@/lib/engine/countries/meta';
 import { track } from '@/lib/ops/track';
 
 /* Real-time pacing for new games. Defaults to slow (4) only when rewarded ads can speed timers up;
@@ -74,7 +75,8 @@ export async function POST(req: Request) {
   const body = NewGame.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: 'invalid new game' }, { status: 400 });
   const now = Date.now();
-  const country = body.data.country === 'in' || (PACKS as any)[body.data.country] ? body.data.country : 'in';
+  // India only for now (INDIA_ONLY_STARTS): new companies start in India whatever the request says
+  const country = !INDIA_ONLY_STARTS && (PACKS as any)[body.data.country] ? body.data.country : 'in';
   setCountry(country);
   if (!SECTORS.some((s: any) => s.id === body.data.sector && !s.hidden)) return NextResponse.json({ error: 'unknown sector' }, { status: 400 });
   if (!CITIES.includes(body.data.city)) return NextResponse.json({ error: 'unknown city' }, { status: 400 });

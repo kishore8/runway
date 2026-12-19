@@ -77,7 +77,52 @@ test('delegation requires experience and trust and respects the founder limit',(
  const next:any=E.advance(a,now+1500).state;
  assert.equal(next.industry?.order?.id,'harden',next.mandate?.note);
  assert.ok(next.industry.order.fee<=cmd.budget);
- assert.ok(!move(a,{type:'delegate',id:'off'}).mandate);
+ assert.deepEqual(move(a,{type:'delegate',id:'off'}).mandates,{});
+});
+
+test('a CTO, a COO and a CPO hold seats at once, agree on one plan and stay inside the cash reserve',()=>{
+ const base=()=>{
+  const s=play('saas',{demo:true});
+  s.pending=null;s.staff.eng=2;s.staff.ops=1;s.staff.mkt=1;
+  s.ppl=[{id:'p1',tr:'loyal',n:'Dev',role:'eng',trust:80,xp:9,mi:0},{id:'p2',tr:'loyal',n:'Uma',role:'ops',trust:80,xp:9,mi:0},
+   {id:'p3',tr:'loyal',n:'Ravi',role:'mkt',trust:80,xp:9,mi:0},{id:'p4',tr:'loyal',n:'Isha',role:'eng',trust:80,xp:9,mi:0}];
+  s.clock=119;s.miU=s.mi;s.nextEvent=9999;s.nextRaid=9999;
+  return s;
+ };
+ let s=base();
+ const seat=(id:string,t:string)=>({type:'delegate',id,t,budget:1e8,i:s.mi});
+ s=move(s,seat('cto','p1'));s=move(s,seat('coo','p2'));s=move(s,seat('cpo','p3'));
+ assert.deepEqual(Object.keys(s.mandates).sort(),['coo','cpo','cto'],'assigning one seat no longer replaces another');
+ assert.equal(E.act(s,Action.parse(seat('cpo','p1')),now).error,'already leading','one person holds one seat');
+ E.bindView(s);
+ assert.ok(E.mandateInfo().every((m:any)=>m.active));
+ const next:any=E.advance(s,now+1500).state;
+ const order=next.industry?.order;
+ assert.ok(order,JSON.stringify(Object.values(next.mandates).map((d:any)=>d.note)));
+ const notes=Object.values(next.mandates).map((d:any)=>d.note);
+ assert.equal(new Set(notes).size,1,'every seat reports the same shared plan');
+ assert.match(notes[0] as string,/booked/);
+ // one seat stops, the others stay
+ const two=move(s,{type:'delegate',id:'off',t:'coo'});
+ assert.deepEqual(Object.keys(two.mandates).sort(),['cpo','cto']);
+ // the CFO reserve: with cash only just above a month of costs, nobody books anything
+ const poor=base();poor.cash=1;poor.led.bal=1;
+ let p=move(poor,{type:'delegate',id:'cto',t:'p1',budget:1e8,i:poor.mi});
+ p=move(p,{type:'delegate',id:'coo',t:'p2',budget:1e8,i:poor.mi});
+ const after:any=E.advance(p,now+1500).state;
+ assert.ok(!after.industry?.order||after.industry.order.fee===0,'no paid plan below the reserve');
+});
+
+test('a game saved with the older single acting lead keeps its seat',()=>{
+ const s=play('saas',{demo:true});
+ s.pending=null;s.staff.eng=1;
+ s.ppl=[{id:'p7',tr:'loyal',n:'Dev',role:'eng',trust:80,xp:8,mi:0}];
+ s.mandate={pid:'p7',key:'cto',budget:1e8,from:s.mi,name:'Dev'};
+ E.bindView(s);
+ assert.ok(E.mandateInfo().find((m:any)=>m.key==='cto')!.active);
+ const t=move(s,{type:'delegate',id:'off',t:'cto'});
+ assert.equal(t.mandate,undefined);
+ assert.deepEqual(t.mandates,{});
 });
 
 test('prior decisions affect only the returning founder and matching path',()=>{

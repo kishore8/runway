@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../lib/engine/core.ts';
+import { INDIA_ONLY_STARTS } from '../lib/engine/countries/meta.ts';
 
 const T0 = 1_800_000_000_000;
 const MONTH = 120; // campus seconds per game month
@@ -23,7 +24,7 @@ function list(g: any, px = 100) {
   g.edit((s: any) => { s.listed = 1; s.shares = 1e8; s.ipoPx = px; s.px = px; s.pxHist = [px]; s.qtrAt = s.clock + 360; s.qtrBase = 1; s.guide = .06; s.nextMkt = s.clock + 45; s.mood = 0; s.beats = 0; s.weak = 0; s.mcap = px * 1e8; s.own = 40; s.goal = 5; });
 }
 
-test('expanding abroad: locked early, then each filing takes time, then the country trades', () => {
+test('expanding abroad: locked early, then each filing takes time, then the country trades', { skip: INDIA_ONLY_STARTS && 'India only for now: no new countries abroad' }, () => {
   const g = game();
   g.edit(s => { s.goal = 1; });
   assert.notEqual(g.act({ type: 'abroad', id: 'uk' }).error, undefined);
@@ -43,7 +44,18 @@ test('expanding abroad: locked early, then each filing takes time, then the coun
   assert.ok(E.empireInfo(g.s).value > E.empireInfo(g.s).coValue, 'adds to empire value');
 });
 
-test('a company in every market', () => {
+test('India only for now: no new country can be opened, a subsidiary already open keeps trading', { skip: !INDIA_ONLY_STARTS }, () => {
+  const g = game(); g.edit(s => { s.goal = 3; });
+  assert.equal(E.empireInfo(g.s).abroad.length, 0, 'no country is offered');
+  for (const c of ['us', 'uk', 'sg', 'ae', 'ng']) assert.equal(g.act({ type: 'abroad', id: c }).error, 'not available');
+  assert.ok(E.empireInfo(g.s).deals.every((d: any) => !d.c || d.c === 'in'), 'startups to back are Indian');
+  g.edit(s => { s.abroad = [{ c: 'uk', at: s.mi, step: 0, due: 0, users: 0, rev: 0, live: 0, push: 0 }]; });
+  assert.deepEqual(E.empireInfo(g.s).abroad.map((x: any) => x.id), ['uk'], 'an existing subsidiary is still shown');
+  for (let i = 0; i < 4; i++) { assert.equal(g.act({ type: 'abFile', id: 'uk' }).error, undefined); g.months(5); }
+  assert.ok(E.empireInfo(g.s).abroad[0].live, 'and still finishes its filings');
+});
+
+test('a company in every market', { skip: INDIA_ONLY_STARTS && 'India only for now: no new countries abroad' }, () => {
   const g = game(); g.edit(s => { s.goal = 3; });
   for (const c of ['us', 'uk', 'sg', 'ae', 'ng']) assert.equal(g.act({ type: 'abroad', id: c }).error, undefined);
   for (let i = 0; i < 4; i++) { for (const c of ['us', 'uk', 'sg', 'ae', 'ng']) g.act({ type: 'abFile', id: c }); g.months(5); }
