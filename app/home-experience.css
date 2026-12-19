@@ -1,176 +1,42 @@
-/* The home page: one street at night in the rain, and a garage whose shutter carries the set-up.
-   It uses the game's own colours (its night blue, cream ink and amber) and the game's own two typefaces,
-   so the street outside and the campus inside are one place. */
-.rh-home{
-  --night:#080f1e;--dusk:#1b2360;--haze:#2c2670;--wall:#1a2352;--wall2:#232e68;--steel:#27325f;--steel2:#1f2950;--rail:#10173c;
-  --kerb:#0d1335;--road:#070b22;--amber:#ffbc59;--amber2:#ffdc9e;--cream:#fff7ea;--mist:#abbdd5;--metro:#7a5cf0;--warm:#ffc56b;
-  --print:var(--fd,'Barlow Condensed','Arial Narrow',system-ui,sans-serif);--text:var(--fb,'Atkinson Hyperlegible Next',system-ui,sans-serif);
-  position:relative;isolation:isolate;min-height:100svh;display:flex;flex-direction:column;overflow:clip;
-  color:var(--cream);font-family:var(--text);
-  background:radial-gradient(120% 60% at 78% 0%,rgba(74,63,160,.38),transparent 62%),linear-gradient(180deg,var(--night) 0%,var(--dusk) 78%,var(--haze) 100%);
+/* First night. The lettering and artwork share one coordinate system. */
+body:has(.first-night){background:#071321;color:#fff3db}
+.first-night{min-height:100vh;min-height:100svh;display:flex;align-items:center;justify-content:flex-end;isolation:isolate;position:relative;overflow:hidden;background:#06131e;color:#fff3db;--honey:#ffc16e}
+.first-night .lane-art{position:absolute;inset:0;display:flex;align-items:center;z-index:-1;pointer-events:none}
+.lane-art svg{display:block;flex:none;height:auto;max-width:none;width:min(108vw,212svh);font:inherit}
+.lane-art text{font-family:var(--fd),sans-serif;font-weight:700}
+@media(min-aspect-ratio:21/9) and (min-width:831px){.first-night .lane-art svg{margin-left:calc((67vw - 122svh)/2)}}
+.lane-art:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 48%,#06131e88 60%,#06131efa 96%),linear-gradient(0deg,#06131e,transparent 10%,transparent 92%,#06131e)}
+.lane-desk{width:clamp(345px,32vw,485px);margin:36px 6vw 36px 0;min-width:0;font:500 16px/1.35 var(--fb,sans-serif)}
+.lane-desk h1{width:min(70%,260px);line-height:0;margin:0 0 clamp(20px,3.6svh,42px);color:#fff1cd}
+.lane-desk h1 svg{width:100%;height:auto}
+.lane-desk form{display:grid;gap:clamp(10px,1.8svh,18px);grid-template-columns:minmax(0,1fr)}
+.lane-desk label{display:grid;min-width:0;gap:3px;font:600 14px/1.3 var(--fb,sans-serif);color:#dcc6a2}
+.lane-desk :is(input:not([type=checkbox]),select){box-sizing:border-box;border:0;border-radius:0;border-bottom:1px solid #798085;padding:7px 0 9px;width:100%;min-width:0;min-height:42px;font:500 18px/1.3 var(--fb,sans-serif);color:#fff8eb;background:transparent;color-scheme:dark}
+.lane-desk select option{background:#0a1927;color:#ffefd7}
+.lane-desk input::placeholder{color:#99a4ae}
+.lane-desk :is(input,select,button,a,summary):focus-visible{outline:2px solid var(--honey);outline-offset:4px}
+.lane-desk .lane-pair{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:20px}
+.lane-desk .lane-pair select{font-size:16px}
+.lane-desk .lane-story{font:italic 16px/1.38 Georgia,serif;color:#e7ddcb;margin:0;min-height:2.76em}
+.lane-desk a{color:inherit;text-underline-offset:3px}
+.lane-desk .lane-go{width:100%;background:var(--honey);color:#24190c;border:0;display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:10px 18px;border-radius:4px;font:700 18px/1.2 var(--fb,sans-serif);text-decoration:none;cursor:pointer}
+.lane-desk .lane-go:hover{background:#ffda95}
+.lane-desk button:disabled{opacity:.62;cursor:wait}
+.lane-desk>nav{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid #ffffff2b;padding-top:16px;margin-top:18px;color:#c0ced9;font-size:14px}
+.lane-desk [role=alert]{color:#ffba9b;margin:0}
+@media(min-width:831px) and (max-aspect-ratio:3/2){
+ .first-night .lane-art svg{width:118vw;margin-left:-9vw}
+ .lane-art:after{background:linear-gradient(90deg,transparent 38%,#06131eee 58%),linear-gradient(0deg,#06131e,transparent 22%,transparent 82%,#06131e)}
+ .lane-desk{margin-right:4vw;width:39vw}
 }
-.rh-home *,.rh-home *::before,.rh-home *::after{box-sizing:border-box}
-.rh-home a:focus-visible,.rh-home button:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:4px}
-
-/* ---- weather: rain over everything, and now and then lightning far off ---- */
-.rh-rain{position:absolute;z-index:3;inset:0;overflow:hidden;pointer-events:none;opacity:.42}
-.rh-rain::before,.rh-rain::after{content:"";position:absolute;inset:-420px -110px 0 0;will-change:transform}
-.rh-rain::before{background:repeating-linear-gradient(103deg,transparent 0 22px,rgba(186,205,255,.2) 22px 23px,transparent 23px 61px);animation:rh-rain .8s linear infinite}
-.rh-rain::after{background:repeating-linear-gradient(103deg,transparent 0 47px,rgba(186,205,255,.12) 47px 48px,transparent 48px 97px);animation:rh-rain2 1.25s linear infinite}
-/* each layer slides along its own streaks, so the loop has no seam and nothing is repainted */
-@keyframes rh-rain{to{transform:translate3d(-60px,260px,0)}}
-@keyframes rh-rain2{to{transform:translate3d(-95px,410px,0)}}
-.rh-flash{position:absolute;z-index:-1;inset:0 0 40%;pointer-events:none;opacity:0;background:radial-gradient(70% 90% at 70% 0%,rgba(190,200,255,.9),transparent 70%);animation:rh-flash 17s linear infinite 6s}
-@keyframes rh-flash{0%,91%,100%{opacity:0}91.6%{opacity:.34}92.2%{opacity:.05}92.9%{opacity:.24}94.5%{opacity:0}}
-
-/* ---- top ---- */
-.rh-top{position:relative;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px clamp(16px,4vw,56px) 0}
-.rh-wordmark{color:var(--cream);text-decoration:none;font:700 26px/1 var(--print);letter-spacing:.02em;text-transform:uppercase}
-.rh-wordmark::after{content:"";display:inline-block;width:26px;height:4px;margin-left:8px;vertical-align:7px;background:repeating-linear-gradient(90deg,var(--amber) 0 7px,transparent 7px 12px)}
-.rh-hof,.rh-road a{color:var(--mist);font-size:15px;text-decoration:underline;text-decoration-color:rgba(170,180,214,.4);text-underline-offset:4px}
-.rh-hof:hover,.rh-road a:hover{color:var(--amber2)}
-
-/* ---- the street. Phones: headline in the sky, the garage across the whole width. Its foot is the kerb. ---- */
-.rh-street{position:relative;z-index:1;flex:1;display:grid;grid-template-columns:minmax(0,1fr);align-content:end;padding:14px 0 0}
-/* phones: the city sits low behind the headline, just above the garage roof */
-.rh-skyline{grid-column:1;grid-row:1;align-self:end;z-index:0;display:block;width:100%;height:168px;opacity:.45}
-.rh-win{fill:var(--amber2);opacity:.5}.rh-win-1{opacity:.85}.rh-win-2{fill:#bfe6ff;opacity:.45}
-.rh-metro{animation:rh-metro 23s linear infinite}
-@keyframes rh-metro{0%{transform:translateX(-360px)}52%,100%{transform:translateX(1640px)}}
-.rh-lede{grid-column:1;grid-row:1;position:relative;z-index:1;padding:0 clamp(16px,4vw,56px) 16px}
-.rh-lede h1{margin:0;font-family:var(--print);font-weight:700;font-size:clamp(50px,14.6vw,112px);line-height:.86;letter-spacing:-.012em;text-wrap:balance;text-shadow:0 2px 18px rgba(8,13,40,.7)}
-/* the old life, struck out: the line draws itself across, and again each time the story changes */
-.rh-monday{position:relative;display:table;white-space:nowrap;color:var(--mist);font-weight:500;font-size:.44em;line-height:1.15;letter-spacing:0;margin-bottom:.16em;animation:rh-swap .32s ease-out both}
-.rh-monday::after{content:"";position:absolute;left:-3%;right:-3%;top:56%;height:.1em;border-radius:2px;background:#e8727d;transform-origin:left;animation:rh-strike .42s .3s cubic-bezier(.6,0,.2,1) both}
-@keyframes rh-strike{from{transform:scaleX(0)}}
-.rh-friday{display:block}
-@keyframes rh-swap{from{opacity:0;transform:translateY(-6px)}}
-.rh-pitch{max-width:33em;margin:14px 0 0;color:var(--mist);font-size:16px;line-height:1.5}
-.rh-lede .rh-pitch{display:none}
-.rh-kerb{display:none}
-.rh-hoarding{display:none}
-/* rain landing on the road */
-.rh-drop{position:absolute;z-index:0;width:26px;height:8px;border:1.5px solid rgba(190,205,255,.55);border-radius:50%;opacity:0;animation:rh-drop 2.6s ease-out infinite}
-.rh-drop:nth-of-type(1){left:14%;top:34px}.rh-drop:nth-of-type(2){left:63%;top:58px;animation-delay:.9s}.rh-drop:nth-of-type(3){left:86%;top:26px;animation-delay:1.7s}
-@keyframes rh-drop{0%{opacity:.8;transform:scale(.2)}60%,100%{opacity:0;transform:scale(1.5)}}
-
-/* ---- the garage ---- */
-.rh-shop{position:relative;z-index:2;margin:0 clamp(8px,2.4vw,20px);padding:12px 10px 0;background:linear-gradient(180deg,var(--wall2),var(--wall));border-radius:6px 6px 0 0;box-shadow:0 -1px 0 #33408a inset,0 0 0 1px #121a45;animation:rh-rise .55s cubic-bezier(.2,.8,.3,1) both}
-@keyframes rh-rise{from{opacity:0;transform:translateY(18px)}}
-/* the signboard: bare steel until the company has a name, then painted amber and lit by its two lamps */
-.rh-sign{position:relative;padding-top:12px}
-.rh-arm{position:absolute;top:0;width:34px;height:12px;border-radius:3px 3px 0 0;background:#0b1132}
-.rh-arm:nth-child(1){left:18%}.rh-arm:nth-child(2){right:18%}
-.rh-arm::after{content:"";position:absolute;left:50%;top:11px;width:170px;height:70px;transform:translateX(-50%);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);background:linear-gradient(180deg,rgba(255,250,228,.6),rgba(255,250,228,0));opacity:0;transition:opacity .6s;z-index:1;pointer-events:none}
-.rh-board{position:relative;display:grid;place-items:center;align-content:center;min-height:68px;padding:8px 12px 7px;border-radius:4px;text-align:center;background:#2a336b;box-shadow:0 0 0 2px #3b4686 inset,0 0 0 5px #2a336b inset,0 0 0 6px #3b4686 inset;transition:background .5s,box-shadow .5s}
-.rh-board b,.rh-board small{position:relative;z-index:2}
-.rh-board b{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:clip;color:#6f7bb8;font:700 calc(clamp(32px,9.6vw,46px)*var(--fit,1))/1 var(--print);letter-spacing:.005em;transition:color .5s}
-.rh-board small{display:block;margin-top:3px;color:#55629f;font-weight:600;font-size:12.5px;letter-spacing:.02em;transition:color .5s}
-.is-named .rh-board{background:var(--amber);box-shadow:0 0 0 2px #b9741a inset,0 0 0 5px var(--amber) inset,0 0 0 6px #b9741a inset,0 6px 40px rgba(255,182,72,.35)}
-.is-named .rh-board b{color:#1b1740}
-.is-named .rh-board small{color:#5c4a12}
-.is-named .rh-arm::after{opacity:1}
-/* the moment the name goes up, the sign's tube lights catch */
-.rh-board::after{content:"";position:absolute;z-index:3;inset:0;border-radius:4px;background:#1b2250;opacity:0;pointer-events:none}
-.is-named .rh-board::after{animation:rh-catch .7s steps(1) both}
-@keyframes rh-catch{0%{opacity:.6}12%{opacity:0}20%{opacity:.5}34%{opacity:0}42%{opacity:.25}56%,100%{opacity:0}}
-/* a string of bulbs over the door */
-.rh-bulbs{position:relative;display:block;height:20px;margin:6px 0 0;border-top:1.5px solid #0b1132}
-.rh-bulbs::before,.rh-bulbs::after{content:"";position:absolute;inset:1px 0 0;background-repeat:repeat-x;background-size:76px 18px;animation:rh-twinkle 2.9s ease-in-out infinite}
-.rh-bulbs::before{background-image:radial-gradient(circle 4.5px at 12px 8px,#ffcf6b 96%,transparent),radial-gradient(circle 4.5px at 50px 8px,#7fe3d0 96%,transparent);filter:drop-shadow(0 0 5px rgba(255,207,107,.8))}
-.rh-bulbs::after{background-image:radial-gradient(circle 4.5px at 31px 10px,#ff8fa8 96%,transparent),radial-gradient(circle 4.5px at 69px 10px,#fff3d6 96%,transparent);filter:drop-shadow(0 0 5px rgba(255,143,168,.7));animation-delay:1.45s}
-@keyframes rh-twinkle{0%,100%{opacity:1}50%{opacity:.35}}
-
-/* the door: the lit garage behind, the steel shutter in front, a hand's width of light under it */
-.rh-door{position:relative;overflow:hidden;padding-bottom:12px;border:solid var(--rail);border-width:0 8px;background:#b9692a}
-.rh-inside{position:absolute;inset:0;width:100%;height:100%}
-.rh-halo{transform-box:fill-box;transform-origin:center;animation:rh-breathe 5.5s ease-in-out infinite}
-@keyframes rh-breathe{50%{opacity:.78;transform:scale(.95)}}
-.rh-screen{animation:rh-screen 4.2s steps(1) infinite}
-@keyframes rh-screen{0%,100%{fill:#aee6ff}38%{fill:#c9f0ff}41%{fill:#9fdcf8}73%{fill:#d6f4ff}}
-.rh-steam{animation:rh-steam 3.4s ease-in-out infinite}
-.rh-inbulb{animation:rh-twinkle 2.9s ease-in-out infinite}
-.rh-in-day{fill:#1b1740;font:700 46px var(--print)}
-@keyframes rh-steam{0%,100%{opacity:.15;transform:translateY(2px)}50%{opacity:.7;transform:translateY(-3px)}}
-.rh-shutter{position:relative;z-index:1;padding:16px 16px 14px;color:var(--cream);
-  background:linear-gradient(90deg,rgba(255,255,255,.05),transparent 18%,transparent 82%,rgba(0,0,0,.16)),repeating-linear-gradient(180deg,var(--steel) 0 13px,var(--steel2) 13px 15px,#313e74 15px 16px);
-  border-bottom:10px solid #151d47;box-shadow:0 10px 26px 4px rgba(255,197,107,.55);transition:transform .9s cubic-bezier(.55,0,.2,1)}
-/* the handle on the bottom bar */
-.rh-shutter::after{content:"";position:absolute;left:50%;bottom:-8px;width:54px;height:6px;transform:translateX(-50%);border-radius:3px;background:#3a4788}
-.is-launching .rh-shutter{transform:translateY(calc(-100% + 16px));pointer-events:none}
-.is-launching .rh-halo{animation:none;transform:scale(1.15);transition:transform .9s}
-
-.rh-stories{min-width:0;margin:0;padding:0;border:0}
-.rh-stories legend{padding:0;margin:0 0 9px;font-weight:600;font-size:14px;color:var(--mist)}
-.rh-stories>div{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px 4px;scrollbar-width:none;scroll-snap-type:x proximity}
-.rh-stories>div::-webkit-scrollbar{display:none}
-.rh-story{flex:none;scroll-snap-align:start;min-height:40px;padding:6px 14px;border:1.5px solid rgba(255,243,214,.55);border-radius:999px;background:rgba(8,13,40,.28);color:var(--cream);font:600 15px/1.1 var(--text);cursor:pointer;transition:background .15s,color .15s,border-color .15s,transform .08s}
-.rh-story:hover{border-color:var(--amber2)}
-.rh-story:active{transform:translateY(1px)}
-.rh-story.is-on{background:var(--amber);border-color:var(--amber);color:#1b1740}
-.rh-start{margin:9px 0 0;font-size:14.5px;line-height:1.4;color:var(--mist)}
-
-/* the sentence, in sign-painter's cream on the steel */
-.rh-sentence{margin:12px 0 0;font:600 clamp(24px,6.6vw,31px)/1.72 var(--print);letter-spacing:.005em;color:var(--cream);text-shadow:0 1px 0 rgba(8,13,40,.55)}
-.rh-nb{white-space:nowrap}
-.rh-sentence input,.rh-sentence select{height:1.42em;margin:0 1px;padding:0 6px;border:0;border-bottom:2.5px solid var(--amber);border-radius:5px 5px 0 0;background:rgba(8,13,40,.42);color:var(--amber2);font:inherit;font-weight:700;line-height:1.3;vertical-align:baseline;max-width:100%}
-.rh-sentence input{width:4.6em}
-.rh-sentence input.rh-co{width:6.8em}
-/* the two lists keep the phone's own picker, with the page's own arrow */
-.rh-sentence select{-webkit-appearance:none;appearance:none;padding-right:.95em;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--amber) 50%),linear-gradient(135deg,var(--amber) 50%,transparent 50%);background-position:calc(100% - .5em) 56%,calc(100% - .5em + 6px) 56%;background-size:6px 6px;background-repeat:no-repeat}
-.rh-sentence select option{color:#10173c;background:#fff}
-.rh-sentence input::placeholder{color:rgba(255,243,214,.5);font-weight:500}
-.rh-sentence input:focus,.rh-sentence select:focus{outline:0;background:rgba(8,13,40,.7);border-bottom-color:#fff;box-shadow:0 0 0 3px rgba(255,182,72,.5)}
-.rh-error{margin:8px 0 0;padding:7px 10px;border-radius:6px;background:#3a1230;color:#ffc2cb;font-size:15px;line-height:1.35}
-.rh-launch{display:block;width:100%;min-height:54px;margin:14px 0 0;padding:12px 18px;border:0;border-radius:10px;background:var(--amber);color:#2a1800;font:700 25px/1 var(--print);letter-spacing:.01em;cursor:pointer;box-shadow:0 3px 0 #b9741a,0 10px 24px rgba(255,160,20,.3);transition:transform .08s,box-shadow .08s,background .15s}
-.rh-launch:hover{background:var(--amber2)}
-.rh-launch:active{transform:translateY(2px);box-shadow:0 1px 0 #b9741a,0 6px 14px rgba(255,160,20,.22)}
-.rh-launch:disabled{cursor:progress;background:var(--amber2)}
-/* both names are in: the button is ready, and shows it */
-.is-ready .rh-launch:not(:disabled){animation:rh-ready 2.2s ease-in-out infinite}
-@keyframes rh-ready{50%{box-shadow:0 3px 0 #b9741a,0 10px 34px rgba(255,188,89,.75),0 0 0 4px rgba(255,188,89,.22)}}
-.rh-footnote{margin:10px 0 0;font-size:13.5px;line-height:1.4;color:#9aa5cc}
-
-/* ---- the road: wet, with the garage's light lying on it ---- */
-.rh-road{position:relative;z-index:1;padding:26px clamp(16px,4vw,56px) 22px;background:linear-gradient(180deg,var(--kerb) 0 7px,var(--road) 7px)}
-.rh-road::before{content:"";position:absolute;left:50%;top:7px;width:min(92vw,560px);height:120px;transform:translateX(-50%);clip-path:polygon(8% 0,92% 0,100% 100%,0 100%);background:linear-gradient(180deg,rgba(255,197,107,.42),rgba(255,197,107,0));pointer-events:none}
-.rh-road::after{content:"";position:absolute;inset:7px 0 0;pointer-events:none;opacity:.6;background:radial-gradient(60px 90px at 12% 0,rgba(255,230,166,.35),transparent 70%),radial-gradient(90px 110px at 26% 0,rgba(255,197,107,.4),transparent 70%),radial-gradient(70px 80px at 47% 0,rgba(255,210,63,.22),transparent 70%),repeating-linear-gradient(90deg,transparent 0 90px,rgba(61,78,160,.5) 90px 170px,transparent 170px 330px) 40px 34px/100% 3px no-repeat,repeating-linear-gradient(90deg,transparent 0 210px,rgba(61,78,160,.4) 210px 300px,transparent 300px 470px) 0 72px/100% 3px no-repeat}
-.rh-road>*{position:relative;z-index:1}
-.rh-pitch-road{margin:0 auto 18px}
-.rh-road nav{display:flex;gap:22px;justify-content:center}
-
-/* ---- wide screens: headline in the sky on the left, a tea stall and an auto on the kerb, the garage on the right ---- */
-@media (min-width:980px){
-  .rh-street{grid-template-columns:minmax(0,1fr) minmax(430px,500px);grid-template-rows:1fr auto;column-gap:clamp(20px,3vw,48px);align-content:stretch;padding:clamp(14px,3vh,36px) clamp(24px,5vw,80px) 0 0}
-  .rh-lede{grid-column:1;grid-row:1;align-self:start;padding-bottom:0}
-  .rh-lede h1{font-size:clamp(76px,8.2vw,132px)}
-  .rh-lede .rh-pitch{display:block;font-size:18px;margin-top:18px}
-  .rh-pitch-road{display:none}
-  /* a lit hoarding over the street, with the odds on it */
-  .rh-hoarding{display:block;grid-column:1;grid-row:2;align-self:start;justify-self:end;position:relative;z-index:1;margin:clamp(0px,3svh,34px) 7% 0 0;padding:10px 18px 9px;border-radius:3px;background:#101a3c;box-shadow:0 0 0 2px #2c3a78,0 0 30px rgba(170,190,255,.18);color:var(--cream);font:600 27px/1 var(--print);letter-spacing:.02em;transform:rotate(-1.2deg)}
-  .rh-hoarding::before,.rh-hoarding::after{content:"";position:absolute;top:100%;width:5px;height:60px;background:#0c1230}
-  .rh-hoarding::before{left:22%}.rh-hoarding::after{right:22%}
-  .rh-skyline{position:absolute;z-index:-1;left:50%;bottom:0;grid-area:auto;width:max(100vw,1100px);height:min(52svh,420px);transform:translateX(-50%);opacity:.95}
-  .rh-kerb{display:block;grid-column:1;grid-row:2;align-self:end;justify-self:center;width:min(100%,860px);height:auto;max-height:54svh;margin-bottom:-2px}
-  .rh-k-chai{fill:var(--cream);font:700 24px var(--print);letter-spacing:.03em}
-  .rh-k-light{animation:rh-breathe 6.5s ease-in-out infinite;transform-box:fill-box;transform-origin:top}
-  .rh-tail{animation:rh-twinkle 1.6s steps(2) infinite}
-  .rh-shop{grid-column:2;grid-row:1/3;align-self:end;margin:0;padding:16px 14px 0}
-  /* the rest of the row: the neighbour's shutter is down for the night */
-  .rh-shop::after{content:"";position:absolute;bottom:0;left:calc(100% + 6px);width:50vw;height:66%;border-radius:5px 0 0 0;background:linear-gradient(180deg,#1d2757 0 34px,transparent 34px),repeating-linear-gradient(180deg,#19224e 0 13px,#141c43 13px 16px);box-shadow:0 0 0 1px #121a45,0 34px 0 #10173c inset;opacity:.92}
-  .rh-board{min-height:84px}
-  .rh-board b{font-size:calc(52px*var(--fit,1))}
-  .rh-board small{font-size:13px}
-  .rh-stories>div{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
-  .rh-shutter{padding:22px 22px 18px}
-  .rh-sentence{font-size:31px}
-  .rh-sentence input{width:5.6em}
-  .rh-sentence input.rh-co{width:7.4em}
-  .rh-road{padding-top:34px}
-  .rh-road::before{left:auto;right:clamp(24px,5vw,80px);width:500px;transform:none}
+@media(max-width:830px){
+ .first-night{display:block;overflow:visible;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+ .first-night .lane-art{position:relative;display:block;height:min(68vw,32svh,355px);overflow:hidden}
+ .first-night .lane-art svg{width:min(152%,78svh);margin:auto;transform:translate(-2%,-9%)}
+ .first-night .lane-art:after{background:linear-gradient(0deg,#06131e,transparent 29%)}
+ .lane-desk{width:min(88%,490px);margin:-20px auto 0}
+ .lane-desk h1{width:150px;margin-bottom:17px;filter:drop-shadow(0 2px 5px #101320)}
+ .lane-desk form{gap:8px}
+ .lane-desk .lane-pair{gap:12px}
 }
-@media (max-width:360px){.rh-sentence input{width:4.2em}.rh-sentence input.rh-co{width:6em}}
-@media (prefers-reduced-motion:reduce){
-  .rh-home *,.rh-home *::before,.rh-home *::after{animation:none!important;transition:none!important}
-  .rh-rain{opacity:.25}
-}
+@media(max-width:360px){.lane-desk .lane-pair{grid-template-columns:1fr}}
