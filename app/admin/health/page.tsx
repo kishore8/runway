@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import SiteHeader from '@/app/site-header';
 import { requireUser, adminClient } from '@/lib/supabase/server';
+import { readout } from '@/lib/client/retention';
 import { OPENING, STEPS } from '@/lib/client/funnel';
 
 export const dynamic = 'force-dynamic';
@@ -166,7 +167,7 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
         ) : (
           <>
             <h3>First offer resolved within 15 minutes of visible play</h3>
-            <p><strong>{cohort ? `${completed} / ${cohort} (${Math.round(100 * completed / cohort)}%)` : 'Waiting for new players'}</strong> · Target 70%</p>
+            <p><strong>{cohort ? `${completed} / ${cohort} (${Math.round(100 * completed / cohort)}%)` : 'Waiting for new players'}</strong> · Target 70%<br/><small>Provisional · {readout(completed,cohort,70)}</small></p>
             <p className="muted">New browsers on the updated opening, including setup. All offer responses count. Recent starts may still be playing. A decision is ready when the saved game reaches it.</p>
             <table className="pl wide books">
               <thead><tr><th>Opening</th><th>Players</th><th>Of cohort</th><th>Drop from previous</th><th>Median play time</th></tr></thead>
@@ -202,7 +203,7 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
           <>
             <p className="muted">
               Of the {back.new_players || 0} players who made their first decision in the last 90 days, how many made a decision again exactly 1, 7 and 30 days later
-              (India time). Only players whose return day has already ended are counted.
+              (India time). Only players whose return day has already ended are counted. With 50 or more eligible players, the dashboard compares the entire 95% Wilson interval with the target.
             </p>
             <div className="kpi-grid">
               {(['1', '7', '30'] as const).map((d) => {
@@ -213,7 +214,7 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
                   <div className="kpi" key={d}>
                     <span>Day {d}</span>
                     <b>{pct == null ? '—' : pct + '%'}</b>
-                    <small>{r ? `${r.returned} of ${r.eligible} players` : 'no players yet'} · target {target}%+{r && r.eligible < 50 ? ' · too few to trust' : ''}</small>
+                    <small>{r ? `${r.returned} of ${r.eligible} players` : 'no players yet'} · target {target}%+<br/>{readout(r?.returned ?? 0,r?.eligible ?? 0,target)}</small>
                   </div>
                 );
               })}

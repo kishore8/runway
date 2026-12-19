@@ -12,6 +12,7 @@ import * as Year from './founder-year.ts';
 import * as Industry from './industry.ts';
 import * as Track from './track-record.ts';
 import * as Campus from './campus.ts';
+import {calendar,spendTime,homecoming} from './founder-time.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
 import { pressStep } from './press.ts';
 import { reportCard } from './report.ts';
@@ -641,7 +642,32 @@ const fxR=(fx: any)=>{if(!fx||!fx.users)return fx;const g=RCH();return g===1?fx:
 const mrrMain=()=>Math.round(S.users*sec().vpu*PU()*cityMul('arpu')*(CAMP()?UP():PS())*priceMul()*(S.vpuX||1));
 const mrr=()=>mrrMain()+divRev();
 const arr=()=>mrr()*12;
-const cap=()=>Math.round((5000+sum('farm')*8000*bw('farm')+sum('wh')*5000*bw('wh'))*RCH());
+const grossCapacity=()=>Math.round((5000+sum('farm')*8000*bw('farm')+sum('wh')*5000*bw('wh'))*RCH());
+function assignedCapacity(){
+ if(!S.sharedUnit||S.phase!=='hq')return 0
+ const unit=divById(S.sharedUnit.id)
+ if(!unit||unit.users>=divCap(unit))return 0
+ // Never evict a customer or take more than the founder allocated.
+ return Math.max(0,Math.min(S.sharedUnit.slots,Math.floor(grossCapacity()-S.users)))
+}
+const cap=()=>grossCapacity()-assignedCapacity()
+export function capacityPlan(){
+ const gross=grossCapacity(),held=assignedCapacity()
+ const target=S.sharedUnit&&divById(S.sharedUnit.id)
+ return {gross,held,free:Math.max(0,Math.floor(gross-S.users)-held),
+  target:target?.name,limit:target?S.sharedUnit.slots:0,
+  options:[10,20].map(p=>({p,slots:Math.floor(gross*p/100)}))}
+}
+function shareCapacity(a:any){
+ if(S.phase!=='hq')return 'not now'
+ if(a.p===0){delete S.sharedUnit;return}
+ const d=divById(a.id)
+ const opt=capacityPlan().options.find(o=>o.p===a.p)
+ if(!d||!opt||d.users>=divCap(d)||opt.slots>grossCapacity()-S.users)return 'not enough spare capacity'
+ S.sharedUnit={id:d.id,slots:opt.slots}
+ log('Reserved '+fmt(opt.slots)+' customer slots for '+d.name+'.')
+}
+
 const garagePay=(team:number)=>Math.round(team*120000*cityMul('sal')*salCut())
 const salG=()=>garagePay(S.team),opsG=()=>Math.round((90000+sec().extra)*cityMul('ops')*(S.opsAdj||1));
 const burn=()=>salG()+opsG()+lev().budget+cogs(mrr());
@@ -2743,7 +2769,18 @@ const divVpu=(d: any)=>SECT(d.sector).vpu*(1+.08*d.lvl);
 const syn=()=>{const ids=new Set([S.sector,...(S.divs||[]).map((d: any)=>d.sector)]);return 1+.03*Math.max(0,ids.size-1)};
 function divRev(){return(S&&S.divs&&S.divs.length)?Math.round(S.divs.reduce((a: any,d: any)=>a+d.users*divVpu(d)*(d.own/100),0)*syn()):0}
 function divCost(){return(S&&S.divs&&S.divs.length)?Math.round(S.divs.reduce((a: any,d: any)=>a+30000+d.users*divVpu(d)*.4,0)):0}
-function divTick(dt: any){if(!S.divs||!S.divs.length)return;for(const d of S.divs){const g=.0007*(1+S.hype/150)*(1+.25*d.lvl)*(d.fit?1.3:1);d.users=Math.min(divCap(d),d.users+(d.users*g+.02)*dt)}}
+function divTick(dt:number){
+ if(!S.divs?.length||dt<=0)return
+ const held=assignedCapacity()
+ for(const d of S.divs){
+  const g=.0007*(1+S.hype/150)*(1+.25*d.lvl)*(d.fit?1.3:1)
+  const organic=Math.min(divCap(d),d.users+(d.users*g+.02)*dt)
+  // Up to one percent of committed slots convert each month. Related companies convert twice as many.
+  const linked=S.sharedUnit?.id===d.id?held*(d.fit ? .02 : .01)*dt/120:0
+  d.users=Math.min(divCap(d),organic+linked)
+  if(linked)d.sharedWins=(d.sharedWins||0)+(d.users-organic)
+ }
+}
 const divById=(id: any)=>(S.divs||[]).find((d: any)=>d.id===id);
 const divValue=(d: any)=>Math.round(d.users*divVpu(d)*12*(3.2+.5*d.lvl));
 function offers(){const q=Math.floor((S.mi||0)/3),n=[];for(let i=0;i<3;i++){const h=hh('acq',q*10+i),sc=LIVE()[h%LIVE().length],users=Math.round((600+(h>>>4)%4000)*(1+Math.min(6,mrr()/2e6))),lvl=0,fake={sector:sc.id,lvl,users},ask=Math.round(users*sc.vpu*12*(2.4+((h>>>9)%20)/10)/1000)*1000;
@@ -2774,7 +2811,7 @@ function acquire(a: any){const e: any=gReq();if(e)return e;if((S.divs||[]).lengt
  (S.acqDone=S.acqDone||[]).push(o.id);const d=newDiv({name:o.name,sector:o.sector,users:o.users,from:'acquired'});stat('acquire');S.hype=clamp(S.hype+6);
  log(`You acquired ${o.name} for ${money(price)}${pay==='stock'?' in stock':''}. +${fmt(o.users)} ${U()}.`,'good');celebrate('acq','Acquisition!',`${o.name} joins your group`,'raise');addAlbum('acq'+o.id,`Acquired ${o.name}`)}
 function mergeDiv(a: any){const e: any=gReq();if(e)return e;const d=divById(a.id);if(!d)return 'no unit';const c=Math.round(150000+d.users*20);if(S.cash<c)return toast(`Merging costs ${money(c)}`)||'cash';
- S.cash-=OUT(c,'venture','Merger costs');const add=Math.min(cap()-S.users,Math.round(d.users*.75*RCH()));S.users+=Math.max(0,add);S.hype=clamp(S.hype+4);S.morale=clamp(S.morale-4);S.divs=S.divs.filter((x: any)=>x!==d);stat('merge');
+ S.cash-=OUT(c,'venture','Merger costs');if(S.sharedUnit?.id===d.id)delete S.sharedUnit;const add=Math.min(cap()-S.users,Math.round(d.users*.75*RCH()));S.users+=Math.max(0,add);S.hype=clamp(S.hype+4);S.morale=clamp(S.morale-4);S.divs=S.divs.filter((x: any)=>x!==d);stat('merge');
  log(`${d.name} merged into ${S.co}. +${fmt(Math.max(0,add))} ${U()} after integration.`,'good');celebrate('merge','Merger complete!',`${d.name} is now part of ${S.co}`,'raise');addAlbum('merge'+d.id,`Merged ${d.name} into the core`)}
 function rebrand(a: any){const e: any=gReq();if(e)return e;if(!(S.divs||[]).length)return toast('Rebrand as a group once you own a second company')||'need unit';const nm2=String(a.name||'').trim().slice(0,24);if(nm2.length<3)return toast('Pick a name with at least 3 letters')||'bad name';
  if(nm2===S.co)return 'same';const c=500000;if(S.cash<c)return toast(`A rebrand costs ${money(c)}`)||'cash';S.cash-=OUT(c,'brand','Rebrand');S.main=S.main||S.co;S.co=nm2;S.hold=nm2;S.hype=clamp(S.hype+8);stat('rebrand');
@@ -2782,9 +2819,9 @@ function rebrand(a: any){const e: any=gReq();if(e)return e;if(!(S.divs||[]).leng
 function spinoff(a: any){const e: any=gReq();if(e)return e;const d=divById(a.id);if(!d)return 'no unit';if(d.users<4000)return toast('A unit needs 4,000 customers to list')||'small';if(d.own<=50)return toast('You already hold the minimum stake')||'min';
  const sold=25,gain=Math.round(divValue(d)*sold/100*1.1);d.own-=sold;d.listed=1;S.cash+=IN(gain,'assets','Spin-off: shares sold');S.fin.cur.raised+=gain;S.hype=clamp(S.hype+6);stat('spinoff');
  log(`${d.name} listed on the exchange. You sold ${sold}% for ${money(gain)} and keep ${d.own}%.`,'good');celebrate('spin',`${d.name} is listed!`,`You raised ${money(gain)} and keep ${d.own}%`,null)}
-function divest(a: any){const e: any=gReq();if(e)return e;const d=divById(a.id);if(!d)return 'no unit';const gain=Math.round(divValue(d)*d.own/100*.85);S.cash+=IN(gain,'assets','Business unit sold');S.fin.cur.raised+=gain;S.divs=S.divs.filter((x: any)=>x!==d);stat('divest');
+function divest(a: any){const e: any=gReq();if(e)return e;const d=divById(a.id);if(!d)return 'no unit';const gain=Math.round(divValue(d)*d.own/100*.85);S.cash+=IN(gain,'assets','Business unit sold');S.fin.cur.raised+=gain;S.divs=S.divs.filter((x: any)=>x!==d);if(S.sharedUnit?.id===d.id)delete S.sharedUnit;stat('divest');
  log(`You sold ${d.name} for ${money(gain)}.`,'good');toast(`Sold ${d.name}: +${money(gain)}`);snd('coin')}
-function closeDiv(a: any){const e: any=gReq();if(e)return e;const d=divById(a.id);if(!d)return 'no unit';S.divs=S.divs.filter((x: any)=>x!==d);S.morale=clamp(S.morale-2);log(`You shut down ${d.name}.`,'bad');toast(`${d.name} closed`)}
+function closeDiv(a: any){const e: any=gReq();if(e)return e;const d=divById(a.id);if(!d)return 'no unit';S.divs=S.divs.filter((x: any)=>x!==d);if(S.sharedUnit?.id===d.id)delete S.sharedUnit;S.morale=clamp(S.morale-2);log(`You shut down ${d.name}.`,'bad');toast(`${d.name} closed`)}
 function investDiv(a: any){const e: any=gReq();if(e)return e;const d=divById(a.id);if(!d)return 'no unit';if(d.lvl>=5)return toast('Already at the top level')||'max';const c=400000*(1+d.lvl);if(S.cash<c)return toast(`This costs ${money(c)}`)||'cash';S.cash-=OUT(c,'venture',`Invested in ${d.name}`);d.lvl++;log(`${d.name} upgraded to level ${d.lvl}.`,'good');toast(`${d.name} level ${d.lvl}`);snd('build')}
 function targets(){const q=Math.floor((S.mi||0)/3),n=[];for(let i=0;i<2;i++){const h=hh('hos',q*10+i),sc=LIVE()[h%LIVE().length],users=Math.round((3000+(h>>>4)%6000)*(1+Math.min(6,mrr()/3e6))),ask=Math.round(users*sc.vpu*12*(4.2+((h>>>9)%15)/10)/1000)*1000;
   n.push({k:i,id:'h'+q+'_'+i,name:BRANDS[(h>>>13)%BRANDS.length]+' Corp',sector:sc.id,users,ask,mi:q})}return n}
@@ -3346,7 +3383,20 @@ function cbStep(){const L=S.cb;if(!L||!L.length||S.phase!=='hq')return;const mi=
  const m=Math.max(0,mrr()),offer=c.k==='fan'?Math.max(150000,Math.round(m*.8/1000)*1000):c.k==='lost'?Math.max(100000,Math.round(m*.3/1000)*1000):Math.max(50000,Math.round(payroll()*.1/1000)*1000);
  const e=(CALLBACKS as any)[c.k].make({quote:c.q,when:dstr(c.mi),co:S.co,rival:(S.rival&&S.rival.n)||'',offer,money,U:U(),nth:(S.cbN||0)});if(c.k==='fan')S.cbN=(S.cbN||0)+1;
  inboxAdd({cb:1,title:e.title,text:e.text,learn:e.learn,from:'Because you…',exp:mi+2,c:e.c})}
-function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();reviewFinanceOrder();peopleStep();delegateMonth();pledgeStep();habitMonth();cbStep();const due=(S.later||[]).findIndex((x: any)=>x.at<=(S.mi||0));
+export function founderTimeInfo(){return calendar(S)}
+function founderTime(a:any){
+ const info=calendar(S)
+ if(!info?.scene||M||S.mv||S.morale<=0||S.cash<0)return 'not now'
+ const error=spendTime(S,a)
+ if(error)return error
+ const choice=info.scene.choices[a.k]
+ recordPage('home-'+info.n,info.scene.title,choice.note)
+ log(choice.note)
+}
+function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;
+ const note=homecoming(S)
+ if(note){recordPage('home-return','Six months later',note);log(note,'good');inboxAdd({title:'Six months later',from:'Your notebook',text:note})}
+ /* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();reviewFinanceOrder();peopleStep();delegateMonth();pledgeStep();habitMonth();cbStep();const due=(S.later||[]).findIndex((x: any)=>x.at<=(S.mi||0));
  if(due>=0){const x: any=S.later.splice(due,1)[0],L=(LATER as any)[x.k];if(L){const fx=L.fx(arr()),c0=S.cash,u0=S.users,m0=S.morale;ap(fx,L.title);trailPush('It came back: '+L.title,'later',S.cash-c0,S.users-u0,S.morale-m0);log(`${L.title}: ${L.text}`,fx.cash<0||fx.hype<0||fx.usersPct<0?'bad':'good');inboxAdd({title:'It came back: '+L.title,text:L.text,from:L.from||advisor(),fx,applied:1})}}
  if(S.phase==='hq'){const a=ARCH(),x: any={hype:S.hype,qual:mQual(),consumer:a!=='software',regulated:['fintech','marketplace','health','food'].includes(a),share:mShare(),mi:S.mi||0,heads:heads(),finLead:st('fin')+st('cfo')>0,cash:S.cash,rivalStr:S.rival?S.rival.str:.5,winter:!!(S.clim&&S.clim.k==='winter'),goal:S.goal||0};
   const R=(S.rareSt=S.rareSt||{});let fired=false;
@@ -3540,10 +3590,13 @@ export function peopleInfo(state?: any){if(state)bindView(state);if(!S||!S.ppl)r
  return{peer:peer?{name:peer.n,kind:p.peer.kind}:null,career:p.career,pr:p.pr,memory:p.mem?.slice(-2),id:p.id,n:p.n,role:p.role,roleName:p.role==='cofounder'?'Co-founder':rn(p.role),tr:p.tr,trust:Math.round(p.trust??50),lvl:l,xp:p.xp||0,next:nextAt(p.xp||0),from:p.from||'',ab:A?{n:A.n,d:A.d(l),cd,wait,ok:wait===0&&(p.trust??50)>=40}:null}})}
 export function crewOf(state?: any){if(state)bindView(state);if(!S)return [];return crewFrom(S.ppl||[],S.co,new Date().toISOString().slice(0,10))}
 function peopleStep(){if(S.phase==='garage')return garageCareer();if(S.phase!=='hq')return;const ppl=(S.ppl=S.ppl||[]);crewMonth(ppl);cityStep();if(alumniStep())return;
+ if(S.flags&&S.flags.priya==='cofounder'&&!ppl.some((p: any)=>p.role==='cofounder')&&!S.cofLeft)ppl.unshift({id:'p0',n:castName(S,'priya'),role:'cofounder',tr:'cofounder',trust:60,mi:S.mi||0,cities:S.cities.length});
+ if((S.inbox||[]).some((m: any)=>m.pid&&!m.res))return;
+ for(const p of ppl){const e: any=rememberMsg(p);if(e){inboxAdd({...e,pid:p.id,from:p.n,exp:(S.mi||0)+2});log(e.title.startsWith(p.n)?e.title:`${p.n}: ${e.title}`);return}}
  // Give the first few named hires a concrete ambition even if the founder never made a promise.
  const early=ppl.filter((p:any)=>p.role!=='cofounder').slice(0,4)
- if(!(S.inbox||[]).some((m:any)=>m.pid&&!m.res)&&S.mi-(S.lastAmbition??-9)>=3){
-  const p=early.find((p:any)=>!p.pr&&!p.career&&!p.ambitionAt&&S.mi-p.mi>=4)
+ if(!ppl.some((person:any)=>personReason(person))&&S.mi-(S.lastAmbition??-9)>=3){
+  const p=early.find((p:any)=>!p.pr&&!p.career&&!p.ambitionAt&&S.mi-p.mi>=4&&!p.gone)
   if(p){
    p.ambitionAt=S.mi;S.lastAmbition=S.mi
    const goal=p.tr==='loyal'?'mentoring our next hire':p.tr==='ambitious'?'leading the next launch':'running the quality review'
@@ -3554,9 +3607,6 @@ function peopleStep(){if(S.phase==='garage')return garageCareer();if(S.phase!=='
    return
   }
  }
- if(S.flags&&S.flags.priya==='cofounder'&&!ppl.some((p: any)=>p.role==='cofounder')&&!S.cofLeft)ppl.unshift({id:'p0',n:castName(S,'priya'),role:'cofounder',tr:'cofounder',trust:60,mi:S.mi||0,cities:S.cities.length});
- if((S.inbox||[]).some((m: any)=>m.pid&&!m.res))return;
- for(const p of ppl){const e: any=rememberMsg(p);if(e){inboxAdd({...e,pid:p.id,from:p.n,exp:(S.mi||0)+2});log(e.title.startsWith(p.n)?e.title:`${p.n}: ${e.title}`);return}}
  for(const p of ppl){const why=personReason(p);if(!why)continue;p.asked=S.mi||0;p.askN=(p.askN||0)+1;if(p.tr==='ambitious')p.raise=1;
   const e: any=(ASKS as any)[p.tr](p,{sal:p.role==='cofounder'||!ROLES[p.role]?0:roleSal(p.role),rival:(S.rival&&S.rival.n)||'',why});inboxAdd({...e,pid:p.id,from:p.n,exp:(S.mi||0)+2});return}}
 function awayCheck(now: any){if(!S.clim||!now||(S.phase!=='garage'&&S.phase!=='hq'))return;const last=S.ts||now;if(now-last<6*3600e3||(S.mi||0)<2)return;
@@ -4186,7 +4236,7 @@ const ACTIONS={
  cityLead:(a: any)=>{if(S.phase!=='hq')return 'not now';const c=S.cities[int(a.i,1,99)??-1];if(!c||c===homeCity())return 'bad city';const L=(S.leads=S.leads||{});if(!a.id){delete L[c];return null}const p=(S.ppl||[]).find((x: any)=>x.id===a.id);if(!p)return 'bad person';for(const k in L)if(L[k]===p.id)delete L[k];L[c]=p.id;p.trust=Math.min(100,(p.trust??50)+5);log(`${p.n} now leads ${c}.`,'good');return null},
  founderYear:yearAct,
  operate,
- financeRule,delegate,
+ financeRule,delegate,founderTime,shareCapacity,
  campus:campusAct,
  builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=builderCost();if(S.cash<c){toast(`Not enough cash: another builder costs ${money(c)}`);return 'cash'}S.cash-=OUT(c,'hire','Another builder crew');S.builders++;campusStep(0,false);log('You hired another builder.','good')},
  pitch:()=>{if(S.phase!=='hq'||M)return 'not now';const g=GOALS[S.goal];if(g&&g.ipo)return pitchStart();return raiseStart()},

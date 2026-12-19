@@ -1,5 +1,15 @@
 // Buildings use local plot coordinates. Geometry stays within the plot's 2.15-unit slab.
 const plans:Record<string,[number,string[],string]>={
+ health:[0x259ca6,['Consult room','Video clinic','Diagnostic centre','Specialist clinic','Care network HQ'],'CARE'],
+ ev:[0x2768cf,['Scooter bay','Battery workshop','Assembly line','EV factory','Electric mobility park'],'VOLT'],
+ skincare:[0xd47d96,['Sample bench','Formulation lab','Mixing room','Bottling plant','Cosmetics campus'],'LAB'],
+ coffee:[0x985635,['Tasting room','Micro roastery','Drum roastery','Blending hall','Coffee works'],'ROAST'],
+ shoes:[0xd56f34,['Fit studio','Pattern room','Stitching line','Footwear factory','Performance campus'],'SOLE'],
+ razor:[0x607f9d,['Blade shop','Tool room','Steel mill','Precision plant','Grooming works'],'EDGE'],
+ logistics:[0xff9c33,['Parcel counter','Courier depot','Sorting hall','Freight hub','Automated terminal'],'CARGO'],
+ agri:[0x849847,['Farm gate','Collection centre','Grading shed','Cold store','Produce exchange'],'HARVEST'],
+ prop:[0x9371be,['Listing office','Model suite','Sales gallery','Property centre','Realty exchange'],'HOMES'],
+ solar:[0x307ec5,['Panel store','Crew depot','Inverter workshop','Solar yard','Energy park'],'SOLAR'],
  food:[0xe36743,['Tiffin counter','Neighbourhood kitchen','Dispatch kitchen','Dining hall','City food exchange'],'TIFFIN'],
  chips:[0xe9a539,['Co-packer','Snack kitchen','Packing line','Regional factory','Automated snack plant'],'SNACKS'],
  saas:[0x4198e6,['Server room','Cloud cluster','Data centre','Cloud campus','Regional cloud hub'],'CLOUD'],
@@ -29,7 +39,64 @@ export function facility(g:any,sector:string,level:number,kit:any){
  }
  const sign=signBoard(label,tech?'#152540':'#733e32','#fff',.8,.19)
  sign.position.set(0,top-.065,.545);add(sign)
- if(sector==='chips'||sector==='food'){
+ if(sector==='health'){
+  slab(.12,.46,.08,accent,0,top+.27,0)
+  slab(.46,.12,.08,accent,0,top+.27,0)
+  if(n>=2)slab(w,.05,.39,0xc4eff5,0,.56,.7)
+  if(n>=3)scooter(g,.46,.88,accent,.1)
+  if(n>=4)for(const x of [-.57,.57])slab(.32,.32,.36,0xa5c7d6,x,top+.19,-.32)
+  if(n===5)slab(.1,.11,.1,0xff8459,.57,top+.4,-.32).userData.blink=true
+ }else if(sector==='ev'||sector==='solar'){
+  for(let i=0;i<n;i++){
+   const x=(i-(n-1)/2)*.35
+   slab(.05,.23,.05,night,x,top+.14,-.13)
+   for(let j=-1;j<=1;j++)slab(.32,.035,.26,0x174783,x,top+.25-j*.083,-.13+j*.26).rotateX(.32)
+  }
+  if(sector==='ev')scooter(g,.35,.83,accent,-.12)
+  for(const x of n>3?[-.72,-.42]:[-.45]){
+   slab(.15,.34,.16,night,x,.29,.82)
+   slab(.11,.09,.02,0x66ffee,x,.38,.91).userData.blink=true
+  }
+ }else if(sector==='coffee'||sector==='skincare'||sector==='agri'){
+  const farm=sector==='agri',roast=sector==='coffee'
+  for(let i=0;i<n;i++){
+   const x=(i-(n-1)/2)*.35
+   add(cyl(.15,.15,.36,roast?0xb97442:0xc6d5de,x,top+.21,-.33,12))
+   add(cyl(farm?.018:.085,.16,.13,accent,x,top+.45,-.33,12))
+   if(roast)add(cyl(.045,.045,.21,night,x,top+.6,-.33))
+   if(farm||roast){
+    slab(.27,.16,.24,0xc98a46,x,.2,.8)
+    slab(.23,.05,.2,farm?(i%2?0xe36743:0x8bab34):0x523228,x,.3,.8)
+   }else{
+    add(cyl(.072,.072,.19,accent,x,.22,.81))
+    slab(.07,.06,.07,stone,x,.345,.81)
+   }
+  }
+ }else if(sector==='prop'){
+  for(let i=0;i<n;i++){
+   const x=(i-(n-1)/2)*.34
+   slab(.31,.24,.38,stone,x,top+.16,-.14)
+   for(const side of [-1,1])slab(.23,.038,.42,accent,x+side*.08,top+.34,-.14).rotateZ(-side*.54)
+   slab(.085,.14,.02,night,x,top+.115,.06)
+  }
+ }else if(sector==='shoes'||sector==='razor'||sector==='logistics'){
+  slab(w,.085,.36,night,0,.2,.8)
+  for(let i=0;i<n;i++){
+   const x=(i-(n-1)/2)*.35
+   if(sector==='shoes'){
+    slab(.27,.06,.14,stone,x,.28,.8)
+    slab(.16,.09,.14,accent,x-.05,.35,.8)
+    add(cyl(.11,.11,.31,i%2?night:accent,x,top+.21,0))
+   }else if(sector==='razor'){
+    add(cyl(.15,.15,.04,0x869bac,x,top+.19,0,12).rotateX(Math.PI/2))
+    slab(.28,.04,.15,0xd2e7ec,x,.27,.8)
+   }else{
+    slab(.24,.18,.2,0xd19655,x,.34,.8)
+    slab(.05,.19,.21,stone,x,.34,.8)
+    slab(.24,.11,.72,0x6796ad,x,top+.085,-.18).rotateX(.12)
+   }
+  }
+ }else if(sector==='chips'||sector==='food'){
   if(sector==='food'){
    for(let i=0;i<7;i++)slab(w/7,.045,.4,i%2?stone:accent,(i-3)*w/7,top-.2,.69).rotateX(.16)
    scooter(g,-.52,.88,accent,.1)
@@ -77,3 +144,4 @@ export function facility(g:any,sector:string,level:number,kit:any){
  g.userData.roof=top+.98
  return true
 }
+
