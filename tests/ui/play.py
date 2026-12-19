@@ -52,7 +52,7 @@ ACTS = r"""() => { const top = document.querySelector('#modal.on') || null; retu
   .map(e => ({ a: e.dataset.act, v: e.dataset.v || '', t: (e.innerText || '').trim().slice(0, 30), modal: !!(top || e.closest('#sheet, .sheet')), tab: !!e.closest('#tabbar') })) }"""
 
 SKIP = {'mute', 'career', 'demo', 'logout', 'signin', 'login', 'share', 'copy', 'rdCopy', 'reset', 'newGame', 'restart', 'quit', 'del', 'delete', 'sellCo', 'retire', 'askRetire', 'ad', 'adWatch', 'buyGems', 'shop', 'skin'}
-STORY = ['ev', 'scene', 'sc', 'choose', 'pick', 'msg', 'reply', 'deskDo', 'skAns', 'rdPick']
+STORY = ['ev', 'scene', 'sc', 'choose', 'pick', 'msg', 'reply', 'skAns', 'rdPick']
 PROGRESS = ['dismiss', 'next', 'go', 'evNext', 'ok', 'cont', 'done', 'close', 'back']
 GROW = ['hire1', 'hireC', 'adv', 'advGo', 'build', 'upgrade', 'collect', 'collectAll', 'launchGo', 'expand', 'raise', 'pitch', 'pAns', 'termAccept', 'accept']
 
@@ -140,7 +140,7 @@ async def main():
             else:
                 # every so often, look round every tab and the More menu
                 if step % 12 == 5:
-                    for tab in ['inbox', 'depts', 'desk', 'fin']:
+                    for tab in ['inbox', 'depts', 'fin']:
                         if await tap(tab): await pg.wait_for_timeout(500); await check('tab-' + tab); await pg.keyboard.press('Escape'); await tap('close'); await pg.wait_for_timeout(250)
                     more = await pg.query_selector('#tabbar > :last-child')
                     if more:

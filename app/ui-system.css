@@ -80,6 +80,9 @@
 #sheet .hrow-a{display:flex;justify-content:flex-end}
 #sheet .hrow-a .btn{min-height:40px}
 #sheet .hire-tip{margin:0!important}
+/* Build sheet: the crew note, its button and the business note sit apart instead of touching */
+#sheet .hire-tip+.btn{display:block;margin:10px 0 12px}
+#sheet .hire-tip+.hire-tip{margin-top:10px!important}
 
 /* ---- Buildings ---- */
 #sheet .bitem:not(.hrow){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
@@ -656,10 +659,6 @@ body.stage #below [data-act=next]{box-shadow:0 -18px 16px var(--panel),0 3px 0 v
 /* city tab shares the 12px button shape (a more specific pill rule won before) */
 body #below .cities .ctab,body #below .cities .ctab.on,body #below .cities>.btn{border-radius:12px!important}
 
-/* Desk options are playable cards like decision choices: pressable edge and hover */
-.dk .dk-o{position:relative;display:block;width:100%;text-align:left;background:var(--panel2)!important;border:1.5px solid var(--line2)!important;border-radius:12px!important;padding:11px 14px!important;box-shadow:0 3px 0 #0a0f1c!important}
-.dk .dk-o:hover{border-color:var(--acc)!important}
-.dk .dk-o:active{transform:translateY(2px);box-shadow:0 1px 0 #0a0f1c!important}
 /* short action buttons never wrap their label onto two lines */
 .btn.sm,.chain-card .btn,.sheet .row>.btn{white-space:nowrap}
 

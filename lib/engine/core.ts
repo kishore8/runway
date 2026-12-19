@@ -17,7 +17,6 @@ import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
 import { pressStep } from './press.ts';
 import { reportCard } from './report.ts';
 import { reviewGame, judgeDecision } from './review.ts';
-import { caseOfDay, caseDayNumber } from './cases.ts';
 import { LIVE as LIVEDEC, LIVE_KINDS } from './live.ts';
 import { liveOn as calOn } from './calendar.ts';
 import { accountsStep, accountApply, launchInfo as launchInfo0, launchStart, launchStep } from './accounts.ts';
@@ -33,7 +32,6 @@ import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { ORIGINS, originFor } from './origins.ts';
 import { TRAITS, TRAIT_KEYS, ASKS, AWAY, REMEMBERS, PASSED } from './people.ts';
 import { WORLD, weekOfDay, worldOfWeek } from './world.ts';
-import { DAYJOBS, DAYJOB_KINDS, dayKinds } from './day.ts';
 import { NEG_KINDS, negGen, negRange, negAmount, negStep, negScore, sprintGen, sprintBest, demandLabel, draftGen, draftValue, draftBest, draftWorst, PLACES, explorePick } from './play.ts';
 import * as FIN from './finance.ts';
 import * as B2 from '../engine2/brain/index.ts';
@@ -686,20 +684,6 @@ const AL={freeMi:5,every:3*3600e3,max:10,day:8};
 const alDay=(now: any)=>Math.floor(((now||0)+19800000)/864e5);
 function alRefill(now: any){const a: any=S.al;if(!a||!now)return;a.d=alDay(now);if(a.t==null){a.t=now;return}
  if(a.b>=AL.max){a.t=now;return}const n=Math.floor((now-a.t)/AL.every);if(n>0){a.b=Math.min(AL.max,a.b+n);a.t=a.b>=AL.max?now:a.t+n*AL.every}}
-/** The daily founder case (lib/engine/cases.ts): the same short case for everyone each day. Two or three right
- *  answers earn a bonus month (or a little buzz in games without daily months). One go per day; a streak counts
- *  days in a row, and one missed day a week is forgiven. */
-export function caseInfo(state:GameState,now:number){const d=alDay(now),c=caseOfDay(d),f=(state&&state.fc)||{},done=f.d===d;
- /* the right answers and reasons only once the player has answered */
- return{day:d,no:caseDayNumber(d),id:c.id,title:c.title,topic:c.topic,story:c.story,qs:c.qs.map(q=>({q:q.q,a:q.a,...(done?{c:q.c,why:q.why}:{})})),done,score:done?f.s:null,answers:done?f.ans||null:null,streak:f.streak||0}}
-export function caseAnswer(state:GameState,answers:number[],now:number){bind(clone(state));const e=caseRun(answers,now);return{...finish(now),error:e||undefined}}
-function caseRun(answers: any,now: any){const d=alDay(now),c=caseOfDay(d),f=S.fc||(S.fc={});
- if(f.d===d)return 'You have done today\'s case. A new one comes tomorrow.';
- const ans=c.qs.map((q,i)=>Math.max(0,Math.min(2,Math.floor(+(answers||[])[i])||0))),score=ans.filter((a,i)=>a===c.qs[i].c).length;
- const wk=Math.floor((d+3)/7);f.streak=f.d===d-1?(f.streak||0)+1:f.d===d-2&&f.frz!==wk?((f.frz=wk),(f.streak||0)+1):1;f.d=d;f.s=score;f.ans=ans;
- const pass=score>=2;hbNudge('craft',score/3,.15);if(pass)S.hype=clamp(S.hype+3)
- log(`Founder case: ${c.title}. ${score} of 3 right.${pass?' Buzz +3.':' Read the answers and try again tomorrow.'}`,pass?'good':'');
- emit({t:'case',score,pass,streak:f.streak,correct:c.qs.map(q=>q.c),why:c.qs.map(q=>q.why)})}
 /** Bonus months for doing something useful between months (the daily founder case). They may go past the bank's limit. */
 export function grantMonths(state:GameState,n:number,why:string,now:number){bind(clone(state));if(S.al){alRefill(now);S.al.b+=Math.max(0,Math.min(3,Math.floor(n)||0));log(why,'good');emit({t:'months',n})}return finish(now)}
 /* The daily month limit is gone (Dec 2026): play as many months as you like. S.al stays on live games only as a marker. */
@@ -740,32 +724,7 @@ export function milestoneInfo(){if(!S||(S.phase!=='garage'&&S.phase!=='hq'))retu
  /* the campus needs revenue and a finished setup checklist: say both, so 'Ready' never hides missing filings */
  if(S.phase==='garage'){const u=GOALS[0].at,need=unlockNeeds(),fl=need.length,ok=cur>=u;return{n:'Campus',d:ok&&fl?`Revenue is there. Finish ${fl} filing${fl===1?'':'s'} in the Playbook (${need.map((id: any)=>RG(id).name).join(', ')}) to move into your campus.`:`Reach ${money(u*12)} a year in revenue to move out of the garage into your own campus${fl?`, and finish ${fl} filing${fl===1?'':'s'} in the Playbook`:''}.`,pct:Math.max(0,Math.min(ok&&fl?99:100,Math.round(100*cur/Math.max(1,u)))),left:Math.max(0,u-cur),filings:fl}}
  return{n:g.n,d:g.hq&&hqL()<g.hq&&cur>=at?`Revenue is there. Now upgrade HQ to level ${g.hq} (yours is ${hqL()}) for the ${g.n}.`:`Monthly revenue needed for the ${g.n}${g.hq?`, with HQ level ${g.hq}`:''}.`,pct:Math.max(0,Math.min(g.hq&&hqL()<g.hq?99:100,Math.round(100*cur/Math.max(1,at)))),left:Math.max(0,at-cur),hq:g.hq&&hqL()<g.hq?g.hq:0}}
-/* Founder's day (lib/engine/day.ts): three short pieces of founder work in every three-hour window.
-   Each one done brings the next month 25 minutes closer; done well, it has a small real result. */
-const DJ_SOON=25*6e4;
 function djWindow(now: any){return Math.floor((now||0)/AL.every)}
-function djJobs(phase: any,w: any){const ks=dayKinds(phase),out=[],used=new Set();for(let i=0;i<3;i++){const k=ks[(w+i)%ks.length],pool=DAYJOBS.filter(j=>j.k===k);let j=pool[hh('dj',w*3+i)%pool.length];for(let t=1;used.has(j.id)&&t<pool.length;t++)j=pool[(hh('dj',w*3+i)+t)%pool.length];used.add(j.id);out.push(j)}return out}
-export function dayInfo(state:GameState,now:number){const s=state||S;if(!s||!s.clim||!s.al||(s.phase!=='garage'&&s.phase!=='hq'))return null;const w=djWindow(now),dj=s.dj&&s.dj.w===w?s.dj:{w,done:{}};
- const x={co:s.co,city:s.city,U:'customers'};
- return{w,ends:(w+1)*AL.every,soonerMin:DJ_SOON/6e4,jobs:djJobs(s.phase,w).map((j,i)=>{const d=dj.done[j.id];return{i,id:j.id,k:j.k,n:(DAYJOB_KINDS as any)[j.k].n,icon:(DAYJOB_KINDS as any)[j.k].icon,title:j.title,who:j.who,setup:j.setup(x),done:!!d,score:d?d.s:null,res:d?d.r:null,
-  qs:j.qs.map((q,qi)=>({q:q.q,a:q.a,...(d?{b:q.b,ok:q.ok,why:q.why,mine:d.ans[qi]}:{})}))}}),left:djJobs(s.phase,w).filter(j=>!dj.done[j.id]).length}}
-function djRun(a: any,now: any){if(!S.clim||!S.al||(S.phase!=='garage'&&S.phase!=='hq'))return 'not now';const w=djWindow(now);if(!S.dj||S.dj.w!==w)S.dj={w,done:{}};
- const i=int(a.i,0,2);if(i==null)return 'bad job';const j=djJobs(S.phase,w)[i];
- if((a.id!=null&&a.id!==j.id)||(a.t!=null&&a.t!==String(w)))return 'job changed';
- if(S.dj.done[j.id])return toast('Done already. New founder work comes in the next few hours.')||'done';
- const ans=j.qs.map((q,qi)=>Math.max(0,Math.min(2,Math.floor(+((a.ans||[])[qi]))||0))),sc=ans.reduce((t,v,qi)=>t+(v===j.qs[qi].b?2:v===j.qs[qi].ok?1:0),0),tier=sc>=3?'great':sc===2?'ok':'poor';
- const m=Math.max(0,mrr()||0);let r='';
- if(j.k==='sales'){if(tier==='great'){ap({usersPct:2,cash:Math.round(m*.06)},'Sales call');r='They signed. A new customer, and a little cash up front.'}else if(tier==='ok'){ap({usersPct:1},'Sales call');r='A smaller deal than you hoped, but a yes.'}else r='They went quiet after the call.'}
- else if(j.k==='customer'){if(tier==='great'){ap({morale:2,hype:2,usersPct:.5},'Customer call');r='They stay, and tell two friends about how you handled it.'}else if(tier==='ok'){ap({hype:1},'Customer call');r='They stay, for now.'}else{ap({hype:-1},'Customer call');r='They leave, and say why in a review.'}}
- else if(j.k==='interview'){if(tier==='great'){S.hireDisc=.3;ap({morale:1},'Interview');r='A strong candidate is ready to join: your next hire costs 30% less.'}else if(tier==='ok'){S.hireDisc=Math.max(S.hireDisc||0,.15);r='A decent candidate: your next hire costs 15% less.'}else r='You passed on them, and you are not sure it was right.'}
- else if(j.k==='pricing'){if(tier==='great'){ap({usersPct:1.5,hype:1},'Rival research');r='You priced and explained it better than the rival. A few of their customers switch to you.'}else if(tier==='ok'){ap({usersPct:.5},'Rival research');r='You learned enough to keep your customers from shopping around.'}else{ap({usersPct:-.5},'Rival research');r='You matched the wrong thing, and a few customers still left.'}}
- else if(j.k==='campaign'){if(tier==='great'){ap({usersPct:2,hype:3},'Campaign');r='The campaign reached the right people. New customers came in at a good price.'}else if(tier==='ok'){ap({hype:1,usersPct:.5},'Campaign');r='A few sign-ups. You know what to change next time.'}else{ap({cash:-Math.round(m*.03)},'Campaign');r='Lots of likes, almost no customers, and the money is gone.'}}
- else if(j.k==='quality'){if(tier==='great'){ap({hype:2,morale:1,usersPct:1},'Product fix');r='The complaints stopped. Customers who were drifting away started using you again.'}else if(tier==='ok'){ap({hype:1},'Product fix');r='Better, though not every complaint went away.'}else{ap({morale:-1},'Product fix');r='The team was busy all week and customers did not notice.'}}
- else if(j.k==='training'){const p=(S.ppl||[]).filter((q: any)=>q.role!=='cofounder').sort((a: any,b: any)=>(a.xp||0)-(b.xp||0))[0];if(tier==='great'){if(p){p.xp=(p.xp||0)+1;p.trust=clamp((p.trust||50)+5)}ap({morale:3},'Training');r=p?`${p.n} gets faster and more confident, and trusts you a little more.`:'The team works faster, and knows you invest in them.'}else if(tier==='ok'){ap({morale:1},'Training');r='It helped a bit.'}else{ap({morale:-1},'Training');r='Nobody felt it helped.'}}
- else{if(tier==='great'){S.warm=Math.min(2,(S.warm||0)+1);S.boardConf=clamp((S.boardConf||0)+2,-30,30);r='They offer to introduce you to two partners: +4 confidence in your next pitch.'}else if(tier==='ok'){S.boardConf=clamp((S.boardConf||0)+1,-30,30);r='A friendly chat. They will remember you.'}else r='Polite, but they will not remember you.'}
- S.dj.done[j.id]={s:sc,ans,r};hbNudge('craft',sc/4,.2);
- /* the work brings the next month closer */let sooner=false;if(S.al&&S.al.b<AL.max){alRefill(now);if(S.al.b<AL.max){S.al.t=(S.al.t==null?now:S.al.t)-DJ_SOON;sooner=true;alRefill(now)}}
- log(`${(DAYJOB_KINDS as any)[j.k].n}: ${j.title}. ${r}${sooner?' Next month is 25 minutes closer.':''}`,tier==='poor'?'':'good');emit({t:'toast',m:`${r}${sooner?' Next month: 25 minutes sooner.':''}`});hbNudge('reply',1,.05)}
 /* ---------- while you wait: negotiation, sprint planning, hiring draft, exploring the city (lib/engine/play.ts) ----------
    Each is once per three-hour window and brings the next month 15 minutes closer. Results are small and real,
    and everything you do feeds the player model. */
@@ -984,7 +943,7 @@ function pipeStep(){reachSync();const p=S.pipeU||0;if(p<=0)return;const n=Math.m
 function ap(fx: any,why: any){const w=WHY;WHY=why||'';const c0=S.cash,u0=S.users,m0=S.morale;fx=realFx(fx);try{apply(fx)}finally{WHY=w;if(TRAP){TRAP.n++;TRAP.dc+=S.cash-c0;TRAP.du+=S.users-u0;TRAP.dm+=S.morale-m0}}return fx}
 /* ---------- the founder's trail: every decision, what it did to cash, customers and morale ---------- */
 let TRAP: any=null;
-const TRAIL_T={bootstrap:1,launch:1,choose:1,ev:1,scene:1,msg:1,build:1,upgrade:1,hire:1,fire:1,levers:1,term:1,expand:1,desk:1,acquire:1,venture:1,hostile:1,retire:1};
+const TRAIL_T={bootstrap:1,launch:1,choose:1,ev:1,scene:1,msg:1,build:1,upgrade:1,hire:1,fire:1,levers:1,term:1,expand:1,acquire:1,venture:1,hostile:1,retire:1};
 let TRQ='';/* the choice's own words, without the story's title */
 function trailLabel(a: any){TRQ='';try{const i=a.i|0,T=(t: any)=>typeof t==='function'?t(sec()):t;
  if(a.type==='choose'){const c=cardById(S.card);return c&&c.c[i]?`${T(c.title)}: ${TRQ=c.c[i].l}`:''}
@@ -998,7 +957,6 @@ function trailLabel(a: any){TRQ='';try{const i=a.i|0,T=(t: any)=>typeof t==='fun
  if(a.type==='levers'){const L=S.lev||{};const p=a.price!=null&&Math.abs(a.price-(L.price||1))>.01,d=a.disc!=null&&a.disc!==(L.disc||0),m=a.budget!=null&&a.budget!==(L.budget||0);return [p&&`price to ${Math.round(a.price*100)}%`,d&&`discount to ${a.disc}%`,m&&`marketing to ${money(a.budget)} a month`].filter(Boolean).length?'Set '+[p&&`price to ${Math.round(a.price*100)}%`,d&&`discount to ${a.disc}%`,m&&`marketing to ${money(a.budget)} a month`].filter(Boolean).join(', '):''}
  if(a.type==='term'&&M&&M.g)return `${M.g.n}: sold ${a.p}% of the company`;
  if(a.type==='expand')return 'Opened in a new city';
- if(a.type==='desk'){const d=deskInfo(ACT_NOW),x: any=d&&d.list.find((y: any)=>y.id===a.id);return x?`Desk: ${x.t}`:''}
  if(a.type==='retire')return 'Stepped down';
  if(a.type==='bootstrap'){const g: any=bootOK();return g?`Passed ${g.n} without raising`:''}
  if(a.type==='launch'){const L=launchInfo(),x: any=L&&L.list.find((y: any)=>y.id===a.id);return x?`Started building ${x.n}`:''}
@@ -2333,9 +2291,9 @@ const cacV=()=>Math.round(sec().vpu*2.2*cityMul('ops')*(1+crowd()*.6)*(1+UB()/25
 /* ---------- the market (rules in market.ts) ---------- */
 /* founders answer customers themselves until the team takes over: about 1,500 customers each */
 const fndrs=()=>1+(S.flags&&S.flags.priya==='cofounder'?1:0);
-const supCov=()=>Math.min(1,(st('sup')*4000*rw('sup')+sum('hub')*2500*bw('hub')+(S.clim?fndrs()*1500:0)+(S.aiSup||0)+(S.supportShift?.until>S.mi?S.supportShift.extra:0)+(deployed('sup')?4000*CH.aiQuality(S.sector,baseOf(S.sector),sec().grp,'sup'):0))/Math.max(1,UB())+deskB('sup'));
+const supCov=()=>Math.min(1,(st('sup')*4000*rw('sup')+sum('hub')*2500*bw('hub')+(S.clim?fndrs()*1500:0)+(S.aiSup||0)+(S.supportShift?.until>S.mi?S.supportShift.extra:0)+(deployed('sup')?4000*CH.aiQuality(S.sector,baseOf(S.sector),sec().grp,'sup'):0))/Math.max(1,UB()));
 const mQual=()=>MK.quality({builders:st('eng')*rw('eng')+st('pm')*rw('pm')+.5*st('des')*rw('des')+(S.clim?fndrs():0),labs:sum('lab')*bw('lab')+sum('ai')*bw('ai'),supportCover:supCov(),morale:S.morale,users:UB()});
-const mVal=()=>MK.value(mQual()*(1+deskB('val')),lev().price,lev().disc);
+const mVal=()=>MK.value(mQual(),lev().price,lev().disc);
 const rivalS=()=>S.rival||{n:'',price:1,str:Math.round(Math.min(.9,(.25+.3*crowd())*(S.clim&&S.clim.rv||1))*100)/100,q:.9};
 const mShare=()=>MK.rivalShare(mVal(),rivalS());
 const mDist=()=>MK.distress(S.ap||0,Math.max(1,payroll()+opsCost()),S.apM||0);
@@ -4198,7 +4156,6 @@ const ACTIONS={
  choose:(a: any)=>{if(S.phase!=='garage'||S.out||S.card==='ai_wait')return 'not now';if(M&&M.k==='evout')M=null;/* a result already shown never lingers past the next choice */const card=cardById(S.card),i=int(a.i,0,4);if(!card||i==null||!card.c[i])return 'bad choice';if(card.id==='cofounder'){S.flags.priya=i===0?'cofounder':'declined'}return choose(i)},
  launch:(a: any)=>{const r=launchStart(S,KAPI(),String(a.id||''));if(r==='cash')toast('Not enough cash to build that yet');else if(r==='busy')toast('Your team is already building something');return r},
  bootstrap:(a: any)=>bootstrap(),
- desk:(a: any)=>deskDo(String(a.id||""),int(a.i,0,3)??0,ACT_NOW),
  msg:(a: any)=>{const m=(S.inbox||[]).find((x: any)=>x.id===a.id);if(m&&m.c&&m.late)return toast('Too late: '+m.res);if(!m||m.res||!m.c||m.ans!=null)return 'bad message';const i=int(a.i,0,m.c.length-1);if(i==null)return 'bad choice';
   /* a real-time decision: your answer goes out now, their reply comes back in 30 to 90 minutes (never after their deadline) */if(m.rt&&NOWRT&&!QUIET){const w=Math.min(m.rt,NOWRT+(30+hh('reply',m.id)%61)*6e4);if(w>NOWRT+6e4){m.ans=i;m.wait=w;return}}msgResolve(m,i,false)},
  inboxRead:()=>{(S.inbox||[]).forEach((m: any)=>{if(!m.c)m.read=1})},
@@ -4212,8 +4169,6 @@ const ACTIONS={
  surprise:(a: any)=>{if(S.phase!=='hq')return 'not now';return takeSurprise()},
  collect:(a: any)=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null)return 'bad building';return collect(i)},
  collectAll:()=>{if(S.phase!=='hq')return 'not now';collectAll()},
- fcase:(a: any)=>caseRun(Array.isArray(a.ans)?a.ans:[],ACT_NOW),
- djob:(a: any)=>djRun(a,ACT_NOW),
  pplUse:(a: any)=>useAbility(String(a.id||'')),negStart:(a: any)=>wpAct(a,ACT_NOW),skStart:(a: any)=>wpAct(a,ACT_NOW),skAns:(a: any)=>wpAct(a,ACT_NOW),negOffer:(a: any)=>wpAct(a,ACT_NOW),negAccept:(a: any)=>wpAct(a,ACT_NOW),negWalk:(a: any)=>wpAct(a,ACT_NOW),sprint:(a: any)=>wpAct(a,ACT_NOW),draft:(a: any)=>wpAct(a,ACT_NOW),explore:(a: any)=>wpAct(a,ACT_NOW),prep:(a: any)=>wwAct(a,ACT_NOW),chainAsk:(a: any)=>chainAct(a),chainSign:(a: any)=>chainAct(a),chainBackup:(a: any)=>chainAct(a),aiTeam:(a: any)=>aiAct(a),
  ev:(a: any)=>{if(!M||M.k!=='event')return S.phase==='over'?'done':'no event';const i=int(a.i,0,4);if(i==null||!M.e.c[i])return 'bad choice';storyRead(M.e,a.rt);
  if(M.e.c[i].airChallenge){M={k:'event',e:challenge(S,M.e.c[i].target,cap())};render();return}
@@ -4590,82 +4545,7 @@ export function forecast(state:any,o:{months?:number,runs?:number,plans?:boolean
 export function opsInfo(){if(!S||!S.clim||S.phase!=='hq')return null;const o=opsCfg(),N=opsNow();
  return{health:N.h,metric:o.metric,value:o.fmt(N.h),good:o.good,load:Math.round(N.load*100),stretch:Math.round(N.stretch*10)/10,season:N.se>1.05?seasonNow().name:'',lead:st('ops')>0,crew:o.crew,debt:S.opsDebt||0,churnCost:Math.round((opsChurn()-1)*100),
   open:(S.inbox||[]).filter((m: any)=>m.ops&&!m.res),recent:(S.inbox||[]).filter((m: any)=>m.ops&&m.res).slice(0,5)}}
-/* ---- The founder's desk ----
-   Three small jobs a day that do not use game months: the things a founder does between the big moments.
-   Which three depends on the company's state (support stretched, cash short, morale low, buzz low...) and the
-   day, so there is always something useful to do while months are locked. Effects are small and last a month or two. */
-const deskB=(k: any)=>{const b=S&&S.deskB&&S.deskB[k];return b&&b.until>(S.mi||0)?b.v:0};
-const deskSet=(k: any,v: any,mo: any)=>{(S.deskB=S.deskB||{})[k]={v:Math.max(v,deskB(k)),until:(S.mi||0)+mo}};
-/* Each job is built from this company right now: a named customer drifting away, a named person whose trust
-   is slipping, the months of cash left, the rival by name. The brain ranks them by how urgent they are (with a
-   little day-to-day variety) and fixes the day's three, so they do not reshuffle as you work. Every option says
-   what it will do before you tap, and the result says what actually changed. */
 const T0=(f: any)=>{try{return f()}catch(e){return null}};
-const runCost=()=>T0(()=>S.phase==='hq'?opsCost():opsG())||0;
-const cutBy=(k: any)=>{const a=S.opsAdj||1,b=runCost();S.opsAdj=Math.max(.6,a*(1-k));const c=runCost();S.opsAdj=a;return Math.max(0,Math.round(b-c))};
-const fxSay=(fx: any)=>[fx.morale?`Morale ${fx.morale>0?'+':''}${fx.morale}`:'',fx.hype?`Hype ${fx.hype>0?'+':''}${fx.hype}`:'',fx.usersPct?`+${fx.usersPct}% ${S.phase==='hq'?'users':'customers'} (about ${fmt(Math.max(1,Math.round(S.users*fx.usersPct/100)))})`:''].filter(Boolean).join(', ');
-const pctOf=(v: any)=>Math.round(v*100);
-function deskJobs(){const J=[],mi=S.mi||0,rw=T0(()=>runwayM()),hq=S.phase==='hq';
- /* the customer who most needs a visit, or the happiest one to ask for a referral */
- const A=(S.accts||[]).slice();const low=A.filter((a: any)=>a.sat<70).sort((x: any,y: any)=>(x.sat-y.sat)-(x.share-y.share)*200)[0];
- if(low){const m=T0(()=>mrr())||0;J.push({id:'acct:'+low.id,k:'acct',w:(70-low.sat)/30+low.share*6,t:`Visit ${low.n}`,d:`Satisfaction ${low.sat} out of 100. They bring in about ${money(Math.round(m*low.share))} a month${low.want?`, and they want ${low.want}`:''}.`,
-  c:[{l:'Go in person with your best people',e:'Satisfaction +10, morale −1',fx:{morale:-1},run:()=>{const o=low.sat;accountApply(S,KAPI(),{id:low.id,sat:10});return `They walk you through what annoys them. Satisfaction ${o} → ${low.sat}.`}},
-     {l:'Ask what would make them stay',e:'Satisfaction +5, product value +2% for 2 months',run:()=>{const o=low.sat;accountApply(S,KAPI(),{id:low.id,sat:5});deskSet('val',.02,2);return `One clear ask, now on your list. Satisfaction ${o} → ${low.sat}.`}}]})}
- const fan=A.filter((a: any)=>a.sat>=80).sort((x: any,y: any)=>y.sat-x.sat)[0];
- if(fan&&!low)J.push({id:'fan:'+fan.id,k:'acct',w:.45,t:`Ask ${fan.n} for an introduction`,d:`They are your happiest customer (satisfaction ${fan.sat}). Happy customers know others like them.`,
-  c:[{l:'Ask for two introductions',e:fxSay({usersPct:2}),fx:{usersPct:2},run:()=>`${fan.n} sends two warm emails the same day.`},{l:'Ask for a quote for your website',e:'Hype +3',fx:{hype:3},run:()=>`Their quote goes on your front page.`}]});
- /* the person whose trust is slipping, or the one ready for more */
- const P=S.ppl||[];const shaky=P.filter((p: any)=>(p.trust??50)<55).sort((x: any,y: any)=>x.trust-y.trust)[0];
- if(shaky)J.push({id:'p:'+shaky.id,k:'ppl',w:(60-shaky.trust)/35,t:`One-to-one with ${shaky.n}`,d:`${shaky.n}'s trust in you is ${Math.round(shaky.trust)} out of 100. People who stop trusting you start taking recruiter calls.`,
-  c:[{l:'Ask what is getting in their way',e:'Their trust +12, morale +2',fx:{morale:2},run:()=>{const o=Math.round(shaky.trust);shaky.trust=Math.min(100,shaky.trust+12);return `They name two blockers and you fix one on the spot. Trust ${o} → ${Math.round(shaky.trust)}.`}},
-     {l:'Talk about where they want to grow',e:'Their trust +8, experience +3',run:()=>{const o=Math.round(shaky.trust);shaky.trust=Math.min(100,shaky.trust+8);shaky.xp=(shaky.xp||0)+3;return `You agree a stretch goal for the next quarter. Trust ${o} → ${Math.round(shaky.trust)}.`}}]});
- const star=!shaky&&P.filter((p: any)=>(p.trust??50)>=65).sort((x: any,y: any)=>(y.xp||0)-(x.xp||0))[0];
- if(star)J.push({id:'s:'+star.id,k:'ppl',w:.4,t:`Give ${star.n} a stretch project`,d:`${star.n} trusts you (${Math.round(star.trust)} out of 100) and is ready for more.`,
-  c:[{l:'Hand them a problem you have been avoiding',e:'Their experience +5, morale +1',fx:{morale:1},run:()=>{star.xp=(star.xp||0)+5;return `${star.n} takes it and runs.`}},{l:'Ask them to teach the team what they know',e:'Morale +3',fx:{morale:3},run:()=>`A packed lunch session. Two people ask for a repeat.`}]});
- if(!shaky&&!star&&(hq?heads()>0:(S.team||0)>0)&&S.morale<65)J.push({id:'team',k:'ppl',w:(65-S.morale)/40,t:'Take the team out for lunch',d:`Morale is ${Math.round(S.morale)} out of 100.`,
-  c:[{l:'Ask what is getting in their way',e:'Morale +4',fx:{morale:4},run:()=>`Three small blockers you can fix this week. Morale ${Math.round(S.morale-4)} → ${Math.round(S.morale)}.`},{l:'Share the plan for the next quarter',e:'Morale +2, hype +1',fx:{morale:2,hype:1},run:()=>`Everyone leaves knowing what matters most.`}]});
- /* cash */
- if(rw!=null&&rw<14){const a=cutBy(.015),b=cutBy(.03);J.push({id:'books',k:'cash',w:(14-rw)/10,t:'Go through the books',d:`Cash lasts about ${Math.max(1,Math.round(rw))} month${Math.round(rw)===1?'':'s'} at this rate.`,
-  c:[{l:'Cancel tools nobody uses',e:`Running costs −${money(a)} a month, for good`,run:()=>{const o=runCost();S.opsAdj=Math.max(.6,(S.opsAdj||1)*.985);return `Six subscriptions cancelled. Running costs ${money(o)} → ${money(runCost())} a month.`}},
-     {l:'Renegotiate your biggest supplier',e:`Could go either way: running costs −${money(b)} a month`,odds:.55,run:()=>{const o=runCost();S.opsAdj=Math.max(.6,(S.opsAdj||1)*.97);return `They agree. Running costs ${money(o)} → ${money(runCost())} a month.`},lr:'They say no, politely. Worth asking again next quarter.'}]})}
- /* support */
- const cov=hq&&S.users>300?T0(()=>supCov()):null;
- if(cov!=null&&cov<.95)J.push({id:'tickets',k:'sup',w:(1-cov)*2,t:'Answer support tickets yourself',d:`Only ${pctOf(cov)}% of customers get a quick answer. The rest are waiting.`,
-  c:[{l:'Spend the afternoon on tickets',e:`Coverage ${pctOf(cov)}% → ${Math.min(100,pctOf(cov+.08))}% this month, morale −1`,fx:{morale:-1},run:()=>{deskSet('sup',.08,1);return `Forty replies sent. Two bugs found that nobody had reported. Coverage ${pctOf(cov)}% → ${Math.min(100,pctOf(cov+.08))}% this month.`}},
-     {l:'Write help articles for the top questions',e:`Coverage ${pctOf(cov)}% → ${Math.min(100,pctOf(cov+.05))}% for 3 months`,run:()=>{deskSet('sup',.05,3);return `Fewer people need to ask. Coverage ${pctOf(cov)}% → ${Math.min(100,pctOf(cov+.05))}% for 3 months.`}}]});
- /* the rival, by name */
- const r=S.rival;if(hq&&r&&r.n)J.push({id:'rival',k:'rival',w:(r.str||.3)*.9,t:`Try ${r.n}'s latest launch`,d:`${r.n} is ${(r.str||0)>=.55?'growing fast':'still around'}${T0(()=>{const me=lev().price*(1-lev().disc/100);return r.price==null?'':r.price<me-.05?' and is cheaper than you':r.price>me+.05?' and charges more than you':' and charges about what you do'})||''}. Sign up, use it, read their reviews.`,
-  c:[{l:'Copy what customers like about it',e:'Product value +3% for 2 months',run:()=>{deskSet('val',.03,2);return `One good idea, built your way.`}},{l:'Find the customers they annoy',e:fxSay({usersPct:1.5}),fx:{usersPct:1.5},run:()=>`Their one-star reviews become your sales list.`}]});
- /* buzz */
- if(S.hype<70)J.push({id:'post',k:'buzz',w:(70-S.hype)/120,t:'Write about what you are building',d:`Hype is ${Math.round(S.hype)} out of 100. A post about the problem you solve, not the product.`,
-  c:[{l:'An honest post about a hard week',e:'Hype +3',fx:{hype:3},run:()=>`People share it. Some sign up.`},{l:'A bold prediction about your industry',e:'Could go either way: hype +6, otherwise −2',odds:.5,fx:{hype:6},lfx:{hype:-2},run:()=>`It takes off. Journalists start quoting you.`,lr:'A few experts pick it apart in public.'}]});
- /* investors, when the next round is getting close */
- if(GOALS[S.goal]&&!S.fr){const g=T0(()=>mrr()/goalAt())||0;if(g>=.4)J.push({id:'investor',k:'inv',w:.25+g*.4,t:'Coffee with an investor',d:g>=1?'You already have the revenue for your next round. Warm investors make it go faster.':`You are at ${pctOf(g)}% of the revenue for your next round. Keep them warm before you need them.`,
-  c:[{l:'Share honest numbers, good and bad',e:'Hype +2',fx:{hype:2},run:()=>`They say they like founders who send bad news early.`},{l:'Ask what would make them invest',e:'Morale +1',fx:{morale:1},run:()=>`You leave with a clear list of what to prove next.`}]})}
- /* customers in general, and learning: always available */
- if(S.users>=20)J.push({id:'calls',k:'calls',w:.3,t:'Call three customers',d:`You have ${fmt(S.users)} ${hq?'users':'customers'}. Ten minutes each.`,
-  c:[{l:'Ask what they would pay more for',e:'Product value +4% for 2 months',run:()=>{deskSet('val',.04,2);return `Two of them name the same missing feature. It goes to the top of the list.`}},{l:'Ask who else should be using it',e:fxSay({usersPct:2}),fx:{usersPct:2},run:()=>`Each of them sends you a name. Warm introductions convert.`}]});
- J.push({id:'learn',k:'learn',w:.1,t:'Learn something new',d:"An hour with the Founder's Playbook or a founder you admire.",
-  c:[{l:'Read about pricing',e:'Product value +2% for 2 months',run:()=>{deskSet('val',.02,2);return `You spot a pricing mistake you have been making.`}},{l:'Call a founder who is two years ahead',e:'Morale +2',fx:{morale:2},run:()=>`They tell you the thing they wish someone had told them.`}]});
- return J}
-const deskDay=(now: any)=>alDay(now);
-function deskDay0(d: any){if(S.desk&&S.desk.d===d&&S.desk.ids)return;const prev=S.desk&&S.desk.ids?{d:S.desk.d,n:S.desk.done.length,of:S.desk.ids.length}:null;
- const J=deskJobs(),h=hh('desk',d),yest=(prev&&S.deskPrevK)||[];
- const sc=J.map((x,i)=>({x,s:x.w+((h>>>(i%24))&7)/50-(yest.includes(x.k)?.2:0)})).sort((a,b)=>b.s-a.s);
- const pick=[],ks=new Set();for(const o of sc){if(pick.length>=3)break;if(ks.has(o.x.k))continue;ks.add(o.x.k);pick.push(o.x.id)}
- for(const o of sc)if(pick.length<3&&!pick.includes(o.x.id))pick.push(o.x.id);
- S.deskPrevK=pick.map(id=>(J.find(x=>x.id===id)||{}).k);S.desk={d,done:[],ids:pick,prev}}
-/** Today's three desk jobs, with what each option will do, which are done, yesterday and the streak. */
-export function deskInfo(now: any): any{if(!S||!S.clim||!['garage','hq'].includes(S.phase))return null;const d=deskDay(now||S.ts||0);deskDay0(d);
- const J=deskJobs(),st0=S.deskSt||{n:0,d:-9};
- const list=S.desk.ids.map((id: any)=>{const done=S.desk.done.find((z: any)=>z.id===id)||null,x=J.find(z=>z.id===id);if(!x&&!done)return null;return x?{id,k:x.k,t:x.t,d:x.d,c:x.c.map(c=>({l:c.l,e:c.e||''})),done}:{id,k:'',t:done.t||'',d:'',c:[],done}}).filter(Boolean);
- return{day:d,list,streak:st0.d>=d-1?st0.n:0,prev:S.desk.prev}}
-function deskDo(id: any,i: any,now: any){const info=deskInfo(now);if(!info)return 'not now';if(!info.list.some((z: any)=>z.id===id))return 'not today';if(S.desk.done.some((z: any)=>z.id===id))return 'done already';
- const x=deskJobs().find(z=>z.id===id);if(!x)return 'not today';const c: any=x.c[i];if(!c)return 'bad choice';
- const win=c.odds==null||hh('deskw',info.day*31+S.desk.ids.indexOf(id))%100<c.odds*100;
- const fx=win?c.fx:c.lfx;if(fx)ap(fx,x.t);let r=win?(c.run?c.run():''):(c.lr||'');if(!r)r=c.r||'Done.';S.desk.done.push({id,i,r,t:x.t});log(`${x.t}: ${r}`,win?'good':'');
- if(deskInfo(now).list.every((z: any)=>z.done)){const s=S.deskSt||{n:0,d:-9};s.n=s.d===info.day-1?s.n+1:s.d===info.day?s.n:1;s.d=info.day;S.deskSt=s;const b=Math.min(3,s.n);ap({hype:b},'Desk streak');S.desk.bonus=b;log(`All of today's desk jobs done. ${s.n}-day streak: hype +${b}.`,'good')}
- return null}
 /** Every department of the company at a glance: who leads it, how many people and buildings it has,
     one number its head would watch, how healthy it is (0-100), what is wrong right now and the one
     thing that would help. Before the campus, you are every department. */

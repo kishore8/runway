@@ -1,43 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../lib/engine/core.ts';
-import { CASES } from '../lib/engine/cases.ts';
 
 const T0 = Date.UTC(2026, 11, 6, 4, 30);
 const DAY = 864e5;
-
-test('every founder case is well formed: three questions, three options, a valid answer and a reason', () => {
-  const ids = new Set();
-  for (const c of CASES) {
-    assert.ok(!ids.has(c.id), 'unique id ' + c.id); ids.add(c.id);
-    assert.ok(c.story.length > 60 && c.title && c.topic);
-    assert.equal(c.qs.length, 3);
-    for (const q of c.qs) { assert.equal(q.a.length, 3); assert.ok([0, 1, 2].includes(q.c)); assert.ok(q.why.length > 20, c.id); }
-  }
-  assert.ok(CASES.length >= 14);
-});
-
-test('the founder case: same for everyone today, once a day, a little buzz for 2 of 3, a forgiving streak', () => {
-  let s: any = E.newGame({ name: 'A', co: 'X', country: 'in', city: 'Pune', sector: 'saas', year: 2026, seed: 3, now: T0, daily: true } as any).state;
-  const other: any = E.newGame({ name: 'B', co: 'Y', country: 'us', city: 'Austin', sector: 'saas', year: 2026, seed: 9, now: T0, daily: true } as any).state;
-  const c = E.caseInfo(s, T0);
-  assert.equal(E.caseInfo(other, T0).id, c.id, 'everyone gets the same case on the same day');
-  assert.equal((c.qs[0] as any).c, undefined, 'answers stay hidden until you have played');
-  const right = CASES.find((x) => x.id === c.id)!.qs.map((q) => q.c);
-  const hype0 = s.hype;
-  let r = E.act(s, { type: 'fcase', ans: right }, T0 + 1000);
-  assert.equal(r.error, undefined);
-  assert.ok(r.state.hype >= hype0, 'a little buzz');
-  assert.equal(E.act(r.state, { type: 'fcase', ans: right }, T0 + 2000).error?.startsWith('You have done'), true, 'once a day');
-  const done = E.caseInfo(r.state, T0 + 2000);
-  assert.equal(done.score, 3);
-  assert.equal(typeof (done.qs[0] as any).c, 'number', 'answers shown after playing');
-  // tomorrow +1, skip one day: still a streak (one miss a week is forgiven), skip again that week: reset
-  r = E.act(r.state, { type: 'fcase', ans: [0, 0, 0] }, T0 + DAY);
-  assert.equal(r.state.fc.streak, 2);
-  r = E.act(r.state, { type: 'fcase', ans: [0, 0, 0] }, T0 + 3 * DAY);
-  assert.equal(r.state.fc.streak, 3);
-});
 
 const clear = (s: any, t: number) => {
   for (let k = 0; k < 4 && s.pending; k++) s = E.act(s, s.pending.k === 'event' ? { type: 'ev', i: 0 } : s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, t).state;

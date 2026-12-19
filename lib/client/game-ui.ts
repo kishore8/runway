@@ -1715,14 +1715,14 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
  /* right: a fixed set of main buttons, then everything else in a More menu */
  const B1=(act: any,ic: any,label: any,extra='',cls='alt')=>`<button class="btn ${cls} sm" data-act="${act}" title="${label}">${svgI(ic)}<span class="bl">${label}</span>${extra}</button>`;
  let main='',more='';const M1b=(act: any,ic: any,label: any,n: any)=>`<button role="menuitem" data-act="${act}">${svgI(ic)}<span>${label}</span>${n?`<span class="bn">${n}</span>`:''}</button>`;
- const G: any={today:'',co:'',prog:'',help:'',set:''};if(ph==='garage'||ph==='hq'){const d=dueList().length;{const nf=ph==='hq'&&(S.mi||0)>=4?featNew().length:0;G.help+=M1b('featGuide','🧭','Guide',nf)}if(S.clim){const u=inboxUnread();main+=B1('inbox','📬','Inbox',u?`<span class="bn">${u}</span>`:'',u?'':'alt')}{const di=E.deptInfo(),n=di?di.list.filter((d: any)=>d.h<45).length:0;main+=B1('depts','⚙️','Company',n?`<span class="bn">${n}</span>`:'',n?'':'alt')}{const dk=E.deskInfo(now()),n=dk?dk.list.filter((x: any)=>!x.done).length:0;if(dk)main+=B1('desk','🗂','Desk',n?`<span class="bn">${n}</span>`:'',n?'':'alt')}G.co+=M1b('playbook','📘','Playbook',d);main+=B1('fin','📊','Finances');featToast()}
+ const G: any={today:'',co:'',prog:'',help:'',set:''};if(ph==='garage'||ph==='hq'){const d=dueList().length;{const nf=ph==='hq'&&(S.mi||0)>=4?featNew().length:0;G.help+=M1b('featGuide','🧭','Guide',nf)}if(S.clim){const u=inboxUnread();main+=B1('inbox','📬','Inbox',u?`<span class="bn">${u}</span>`:'',u?'':'alt')}{const di=E.deptInfo(),n=di?di.list.filter((d: any)=>d.h<45).length:0;main+=B1('depts','⚙️','Company',n?`<span class="bn">${n}</span>`:'',n?'':'alt')}G.co+=M1b('playbook','📘','Playbook',d);main+=B1('fin','📊','Finances');featToast()}
  if(ME&&ph!=='intro'){const cl=(ME.missions||[]).filter((m: any)=>m.done&&!m.claimed).length;
   if(ph==='hq')G.co+=M1b('group','🏢','Group',0)+M1b('empire','🌍','Empire',0);
   G.today+=M1b('missions','🎯','Missions',cl)}
  const M1=(act: any,ic: any,label: any,attrs='')=>`<button role="menuitem" data-act="${act}" ${attrs}>${svgI(ic)}<span>${label}</span></button>`;
  /* the More menu in five labelled groups, so 15 links read as a map instead of a pile */
- if(ph==='garage'||ph==='hq'){const work=djInfo()
-  G.today=(work?M1b('dayOpen','💼','Founder work',work.jobs.filter((j:any)=>!j.done).length):'')+M1('caseOpen','🧠',"Today's founder case")+G.today+M1('compete','🏆','Compete with friends');
+ if(ph==='garage'||ph==='hq'){
+  G.today=G.today+M1('compete','🏆','Compete with friends');
   
   G.help+=M1('tourGo','🧭','How to play')+M1('gloss','📖','Glossary of terms');
   G.prog+=M1('badges','🏅',`Badges · ${(S.ach||[]).length}/${ACH.length}`)}
@@ -1899,7 +1899,7 @@ const byExp=(a: any,b: any)=>(a.exp??Infinity)-(b.exp??Infinity);
 function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;const due=dueList();
  {const lv=(S.inbox||[]).find((m: any)=>m.rt&&m.c&&!m.res&&m.ans==null);if(lv)return[`⏰ Decide by ${backAt({inMs:Math.max(0,lv.rt-now())})}: ${lv.title}`,'inbox']}
  if(SLOT==='team'&&S.vote)return[TEAMINFO&&TEAMINFO.voted?`Waiting for your co-founders to vote: ${S.vote.label}`:`Vote: ${S.vote.byName} proposes to ${S.vote.label.charAt(0).toLowerCase()+S.vote.label.slice(1)}`,'vote'];
- {const m=E.monthsInfo(now());if((ph==='hq'||(ph==='garage'&&S.out))&&m.on&&!m.ok){const W=wwInfo(),n=W?W.left:0;return n?[`Next month at ${backAt(m)}. ${W.prep&&W.prep.opts.length&&!W.prep.mine?'Get ready for what is coming':`${n} thing${n>1?'s':''} waiting: team chat and your call`}`,'dayOpen']:[`Next month at ${backAt(m)}. Meanwhile: today's founder case and inbox`,'wait']}}
+ {const m=E.monthsInfo(now());if((ph==='hq'||(ph==='garage'&&S.out))&&m.on&&!m.ok){const W=wwInfo(),n=W?W.left:0;return n?[`Next month at ${backAt(m)}. ${W.prep&&W.prep.opts.length&&!W.prep.mine?'Get ready for what is coming':`${n} thing${n>1?'s':''} waiting: team chat and your call`}`,'dayOpen']:[`Next month at ${backAt(m)}. Meanwhile: your inbox`,'wait']}}
  if(ph==='garage'){if(S.card==='ai_wait'||S.mv||S.card==='cofounder'||(S.card==='arc'&&(S.arcCard?.pilotStep||S.arcCard?.beat)))return null;if(S.out)return null;if(due.length){const d0=due.find((r: any)=>!(r.req||[]).some((x: any)=>!done(x)));if(d0)return['File it: '+d0.name+' is due','reg:'+d0.id];const need=firstMissing(due[0].id),nr=RG(need);if(nr&&!pend(need)&&need!==due[0].id)return['File it: '+nr.name+' comes first','reg:'+need]}return null}
  const ready=S.b.filter((b: any)=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2).length;
  {const wait=(S.inbox||[]).filter((m: any)=>!m.res&&m.c&&m.c.length&&m.ans==null).sort(byExp)[0];if(wait)return['Next: answer “'+String(wait.title).slice(0,60)+'” in your inbox','inbox']}
@@ -1933,12 +1933,7 @@ const backAt=(m: any)=>{try{return new Date(now()+m.inMs).toLocaleTimeString([],
 function monthsPill(){const m=E.monthsInfo(now());if(!m.on||S.phase==='over')return '';const A=`data-act="monthsHelp" role="button" tabindex="0"`;
  if(m.free)return `<span class="pill" ${A} title="Tap: how game months work">🗓 ${m.freeLeft} starter month${m.freeLeft===1?'':'s'} left</span>`;
  return m.ok?`<span class="pill" ${A} title="Tap: how game months work">🗓 ${m.left} month${m.left===1?'':'s'} ready</span>`:`<span class="pill warn-pill" ${A} title="Tap: what to do while you wait">🗓 Next month at ${esc(backAt(m))}</span>`}
-/* The daily founder case: the same three questions for everyone today; pass it for a bonus month. */
-let CASEA: any=[];
-const caseOn=()=>S&&(S.phase==='garage'||S.phase==='hq');
-/* Founder's day: three short pieces of founder work per three-hour window. Each brings the next month closer. */
 let DJ: any=null,SKT: any=null,EVSEEN: any=null,CHO: any=null;
-function djInfo(): any{try{return E.dayInfo(S,now())}catch(e){return null}}
 function plInfo(){try{return E.playInfo(S,now())}catch(e){return null}}
 const INR=(v: any)=>money(v);
 function playHTML(v: any){/* Runway Daily is its own puzzle and needs none of the between-months data, which is retired */if(v==='rdaily')return '<h2>While you wait</h2><p class="muted">Nothing is waiting right now. Your next month arrives on its own.</p><div class="row"><button class="btn alt" data-act="close">Close</button></div>';const p=plInfo();if(!p)return '';const back='<div class="row sheet-foot"><button class="btn alt" data-act="dayOpen">Back</button><button class="btn alt" data-act="close">Close</button></div>';
@@ -1969,28 +1964,7 @@ function playHTML(v: any){/* Runway Daily is its own puzzle and needs none of th
   ${x.visits.length?`<div class="neg-log">${x.visits.map((vv: any)=>{const pl: any=x.places.find(q=>q.id===vv.id);return `<p>${pl.icon} <b>${esc(pl.n)}</b>: ${esc(vv.t)}</p>`}).join('')}</div>`:''}
   ${x.left?`<div class="explore">${x.places.filter(pl=>!x.visits.some((vv: any)=>vv.id===pl.id)).map(pl=>`<button class="btn alt ex-p" data-act="exGo" data-v="${x.places.indexOf(pl)}"><span>${pl.icon}</span><b>${esc(pl.n)}</b></button>`).join('')}</div>`:'<p>That is enough walking for now. New places in a few hours.</p>'}${back}`}
  return back}
-function dayHTML(){
- if(DJ?.v && DJ.v!=='rdaily')return playHTML(DJ.v)
- const d=djInfo()
- const close='<div class="row"><button class="btn alt" data-act="close">Close</button></div>'
- if(!d)return '<h2>Founder work</h2><p>Founder work is unavailable for this company.</p>'+close
- const j=DJ?.i!=null?d.jobs[DJ.i]:null
- if(!j||DJ.w!==d.w||DJ.id!==j.id){
-  const left=d.jobs.filter((job:any)=>!job.done).length
-  const mins=Math.max(1,Math.ceil((d.ends-now())/60000))
-  const changed=DJ?.i!=null
-  return `<h2>Founder work</h2>
-   ${changed?'<p>The jobs changed. Choose a current job to start again.</p>':''}
-   <p class="muted">${left?left+' remaining · Two decisions per job':'All done · Review your decisions below'} · New jobs in ${mins} min</p>
-   <div class="choices">${d.jobs.map((job:any)=>`<button class="btn alt" data-act="dayGo" data-v="${job.i}"><span>${job.icon} ${esc(job.n)} · ${job.done?'Review':'Start'}<br>${esc(job.title)}</span></button>`).join('')}</div>${close}`
- }
- {
-  if(j.done){const pts=j.qs.map((q: any)=>q.mine===q.b?'✅':q.mine===q.ok?'🟨':'❌');return `<h2>${j.icon} ${esc(j.title)}</h2><p class="muted">${esc(j.n)} · ${esc(j.who)}</p><p class="case-story"><b>${esc(j.res||'')}</b></p>
-   ${j.qs.map((q: any,i: any)=>`<div class="case-q"><p><b>${pts[i]} ${esc(q.q)}</b></p><p>${q.mine===q.b?'':`You said: ${esc(q.a[q.mine])}<br>`}Best answer: <b>${esc(q.a[q.b])}</b></p><p class="muted">${esc(q.why)}</p></div>`).join('')}
-   <div class="row"><button class="btn" data-act="dayOpen">Back to founder work</button><button class="btn alt" data-act="close">Close</button></div>`}
-  const k=DJ.ans.length;if(k>=j.qs.length)return `<h2>${j.icon} ${esc(j.title)}</h2><p>…</p>`;const q=j.qs[k];
-  return `<h2>${j.icon} ${esc(j.title)}</h2><p class="muted">${esc(j.n)} · ${esc(j.who)} · step ${k+1} of ${j.qs.length}</p><p class="case-story">${esc(j.setup)}</p><p><b>${esc(q.q)}</b></p><div class="choices">${q.a.map((t: any,i: any)=>`<button class="btn alt" data-act="dayAns" data-v="${i}">${esc(t)}</button>`).join('')}</div>`}
-}
+function dayHTML(){return playHTML(DJ?.v||'rdaily')}
 const cap1=(t: any)=>String(t||'').charAt(0).toUpperCase()+String(t||'').slice(1);
 
 function wwInfo(): any{return null}/* the waiting screen is gone with the daily month limit */
@@ -2027,15 +2001,6 @@ function chainHTML(){let c: any=null;try{c=E.chainInfo(S)}catch(e){}if(!c)return
  <ol class="ch-line">${c.stages.map((st: any,i: any)=>{const o=st.signed!=null?st.o[st.signed]:null;return `<li class="${o?'on':''}${st.fails?' warn':''}"><button data-act="chainSt" data-v="${st.id}"><span class="ch-n">${i+1}</span><span class="ch-b"><b>${esc(st.t)}</b><span>${o?esc(o.n):'Not set up: ad hoc deals'}</span>${o?`<small>${o.real?`margin ${pct(o.real.m)} · growth ${pct(o.real.g)}%`:''}${st.fails?` · let you down ${st.fails}×`:''}${st.bk?' · backup ready':''}${st.lock?` · ${st.lock} mo left on contract`:''}</small>`:`<small>${esc(st.q)}</small>`}</span><span class="ch-go" aria-hidden="true">›</span></button></li>`}).join('')}</ol>
  ${c.phase==='hq'?`<h3>People and AI agents</h3><p class="muted">AI agents can now do much of this work. Where they fit depends on your kind of business.${c.aiCost?` You pay ${money(c.aiCost)} a month for AI.`:''}</p>${ai}`:''}
  <div class="row sheet-foot"><button class="btn alt" data-act="close">Close</button></div>`}
-function caseHTML(){const c=E.caseInfo(S,now());
- if(c.done){const ok=c.qs.map((q,i)=>c.answers&&c.answers[i]===q.c);return `<h2>Founder case #${c.no}: ${esc(c.title)}</h2><p class="muted">${esc(c.topic)} · ${c.score} of 3 right${c.streak>1?` · ${c.streak} days in a row 🔥`:''}</p>
-  ${c.qs.map((q,i)=>`<div class="case-q"><p><b>${ok[i]?'✅':'❌'} ${esc(q.q)}</b></p><p>${ok[i]?'':`You said: ${esc(q.a[c.answers?c.answers[i]:0])}<br>`}Best answer: <b>${esc(q.a[q.c!])}</b></p><p class="muted">${esc(q.why)}</p></div>`).join('')}
-  <p class="muted">A new case comes tomorrow. ${c.score>=2?'Passed: a little buzz for your company.':'Pass with 2 of 3 for a little buzz.'}</p><div class="row"><button class="btn" data-act="caseShare">Share my result</button><button class="btn alt" data-act="close">Close</button></div>`}
- const i=CASEA.length;if(i>=3)return `<h2>Founder case #${c.no}</h2><p>Checking your answers…</p>`;const q=c.qs[i];
- return `<h2>Founder case #${c.no}: ${esc(c.title)}</h2><p class="muted">${esc(c.topic)} · question ${i+1} of 3 · the same case for every founder today</p><p class="case-story">${esc(c.story)}</p><p><b>${esc(q.q)}</b></p><div class="choices">${q.a.map((t,k)=>`<button class="btn alt" data-act="caseAns" data-v="${k}">${esc(t)}</button>`).join('')}</div>`}
-async function caseShare(){const c=E.caseInfo(S,now());if(!c.done)return;const sq=c.qs.map((q,i)=>c.answers&&c.answers[i]===q.c?'🟩':'🟥').join(''),text=`Runway founder case #${c.no} (${c.topic}) ${sq}${c.streak>1?` 🔥${c.streak}`:''}\nCan you do better?`,url=location.origin+'/play';
- try{if(navigator.share){await navigator.share({title:'Runway founder case',text,url});return}}catch(e: any){if(e&&e.name==='AbortError')return}
- try{await navigator.clipboard.writeText(`${text}\n${url}`);toast('Result copied. Paste it in a chat.')}catch(e){toast(text)}}
 /* While months refill: the useful things that still work, so a player is never stuck staring at a stopped game. */
 /* This week on Runway: the same event for everyone, until Monday. */
 function worldRowHTML(){let w;try{w=E.worldInfo(now())}catch(e){return ''}if(!w||(!w.pick&&!w.mid))return '';const d=Math.max(1,Math.ceil((w.ends-now())/864e5));
@@ -2066,13 +2031,13 @@ function habitsHTML(){let h;try{h=E.habitsInfo()}catch(e){return ''}if(!h||!h.le
 function tapsHTML(){const t=S&&S.tapsV===2&&S.taps;if(!t)return '';const n=t.reduce((a: any,b: any)=>a+b,0);if(n<20)return '';const L=['Money','Inbox','Team and people','Buildings','Market and rivals','Learning','Advice and desk','Stories and next month'];
  const rows=t.map((v: any,i: any)=>({n:L[i],p:Math.round(v/n*100)})).filter((x: any)=>x.p>0).sort((a: any,b: any)=>b.p-a.p);
  return `<div class="taps"><b>Where your attention goes</b><p class="muted small">From your last ${fmt(n)} taps. What you never look at, the game notices too.</p>${rows.map((x: any)=>`<div class="tap-r"><span>${esc(x.n)}</span><span class="tap-b"><i style="width:${x.p}%"></i></span><span>${x.p}%</span></div>`).join('')}</div>`}
-function waitHTML(m: any){const c=caseOn()?E.caseInfo(S,now()):null;
+function waitHTML(m: any){
  return `<h2>Next month at ${esc(backAt(m))}</h2>${S.hook&&S.hook.t?`<p class="case-story">${esc(S.hook.t)}</p>`:''}<p>Your company waits for you: one new month arrives every ${m.everyH||3} hours, and up to ${m.max} save up. Meanwhile:</p>
- <div class="cmp-list">${(S.inbox||[]).filter((x: any)=>x.rt&&x.c&&!x.res).map((x: any)=>x.ans!=null?`<div class="cmp-row live-row"><div><b>📨 ${esc(x.title)}</b><br><span class="muted">You answered: ${esc(x.c[x.ans].l)}. Their reply comes by ${esc(backAt({inMs:Math.max(0,(x.wait||0)-now())}))}.</span></div></div>`:`<div class="cmp-row live-row"><div><b>⏰ ${esc(x.title)}</b><br><span class="muted">Decide by ${esc(backAt({inMs:Math.max(0,x.rt-now())}))}. If you don't answer: ${esc(x.c[x.def!=null?x.def:x.c.length-1].l)}.</span></div><button class="btn sm" data-act="inbox">Decide</button></div>`).join('')}${(()=>{const d=djInfo();return d&&d.left?`<div class="cmp-row"><div><b>📞 Founder work: ${d.left} waiting</b><br><span class="muted">Pick a job and make two decisions for ${esc(S.co)}.</span></div><button class="btn sm" data-act="dayOpen">Start</button></div>`:''})()}${worldRowHTML()}${c&&!c.done?`<div class="cmp-row"><div><b>Today's founder case</b><br><span class="muted">${esc(c.topic)}: three quick questions. Pass for a little buzz.</span></div><button class="btn sm" data-act="caseOpen">Play</button></div>`:c?`<div class="cmp-row"><div><b>Founder case done</b><br><span class="muted">${c.score} of 3 right today. New case tomorrow.</span></div><button class="btn alt sm" data-act="caseOpen">Review</button></div>`:''}
+ <div class="cmp-list">${(S.inbox||[]).filter((x: any)=>x.rt&&x.c&&!x.res).map((x: any)=>x.ans!=null?`<div class="cmp-row live-row"><div><b>📨 ${esc(x.title)}</b><br><span class="muted">You answered: ${esc(x.c[x.ans].l)}. Their reply comes by ${esc(backAt({inMs:Math.max(0,(x.wait||0)-now())}))}.</span></div></div>`:`<div class="cmp-row live-row"><div><b>⏰ ${esc(x.title)}</b><br><span class="muted">Decide by ${esc(backAt({inMs:Math.max(0,x.rt-now())}))}. If you don't answer: ${esc(x.c[x.def!=null?x.def:x.c.length-1].l)}.</span></div><button class="btn sm" data-act="inbox">Decide</button></div>`).join('')}${worldRowHTML()}
  ${SLOT!=='season'?`<div class="cmp-row"><div><b>Season run</b><br><span class="muted">A second company with its own months, racing everyone this season.</span></div><button class="btn alt sm" data-act="slotGo" data-v="season">Open</button></div>`:''}
  ${SLOT!=='main'?`<div class="cmp-row"><div><b>Your own company</b><br><span class="muted">It has its own months.</span></div><button class="btn alt sm" data-act="slotGo" data-v="main">Open</button></div>`:''}
  <div class="cmp-row"><div><b>Demo day and leagues</b><br><span class="muted">Back other founders' companies, see your league table.</span></div><button class="btn alt sm" data-act="compete">Compete</button></div>
- <div class="cmp-row"><div><b>Inbox and Desk</b><br><span class="muted">Replies, filings and jobs don't need a new month. Building and hiring finish in real time.</span></div><button class="btn alt sm" data-act="close">OK</button></div></div>`}
+ <div class="cmp-row"><div><b>Inbox</b><br><span class="muted">Replies and filings don't need a new month. Building and hiring finish in real time.</span></div><button class="btn alt sm" data-act="close">OK</button></div></div>`}
 /* One clear explanation of the daily months, from the pill, the coach and the first time the day runs out. */
 function monthsHTML(){const m=E.monthsInfo(now());if(!m.on)return `<h2>Game months</h2><p>Play as many months as you like.</p><div class="row"><button class="btn" data-act="close">Got it</button></div>`;
  const now0=m.free?`You have <b>${m.freeLeft} starter month${m.freeLeft===1?'':'s'}</b> left, free of the daily count.`:m.ok?`You have <b>${m.left} month${m.left===1?'':'s'}</b> ready to play${m.inMs?`; the next arrives at ${esc(backAt(m))}`:''}.`:`<b>Your months are used up for now.</b> The next one arrives at <b>${esc(backAt(m))}</b> (in <b class="gate-t" data-at="${now()+m.inMs}">${fmtLeft(m.inMs)}</b>).`;
@@ -2084,10 +2049,9 @@ function monthsHTML(){const m=E.monthsInfo(now());if(!m.on)return `<h2>Game mont
 /* Things worth doing while the clock is paused: real work, not filler. */
 /* game time left, in words: the clock only runs while months are being played, so seconds would look frozen */
 function clkLeft(dt: any){if(!(dt>0))return 'any moment now';const m=E.monthsInfo(now()),locked=m&&m.on&&!m.ok;if(locked){/* waits keep running in real time while months are paused */const sec=Math.ceil(dt/(S.speed||1));return sec<90?`in about ${sec} seconds`:`in about ${Math.ceil(sec/60)} minutes`}const mo=Math.ceil(dt/120);return mo<=1?'within this month':`in about ${mo} months`}
-function waitDoHTML(){const o=E.opsInfo(),u=inboxUnread(),items=[];{const ad=E.adviceInfo()||[];if(ad.length)items.push(['depts',`💡 ${ad[0].who}: ${ad[0].t}`])}{const di=E.deskInfo(now()),n=di?di.list.filter((x: any)=>!x.done).length:0;if(n)items.push(['desk',`🗂 Founder's desk: ${n} job${n===1?'':'s'} for today`])}
+function waitDoHTML(){const o=E.opsInfo(),u=inboxUnread(),items=[];{const ad=E.adviceInfo()||[];if(ad.length)items.push(['depts',`💡 ${ad[0].who}: ${ad[0].t}`])}
  if(o&&o.open.length)items.push(['ops','⚙️ Solve today\'s operations problem']);if(u)items.push(['inbox',`📬 Answer ${u} message${u===1?'':'s'}`]);
  if(DLM&&DLM.dilemma&&DLM.mine==null)items.push(['dlmGo','🤔 Today\'s founder dilemma']);if(S.phase==='hq')items.push(['fin','📈 Run the forecast and plan next month']);
- {let c=null;try{c=E.caseInfo(S,now())}catch(e){}if(c&&!c.done)items.unshift(['caseOpen',"🧠 Today's founder case: 3 questions"])}
  {const W=wwInfo();if(W&&W.left)items.unshift(['dayOpen',W.prep&&W.prep.opts.length&&!W.prep.mine?'🔮 Get ready for what is coming next month':`💬 ${W.left} thing${W.left>1?'s':''} waiting for you: team chat and your next-month call`])}
  {let w=null;try{w=E.worldInfo(now())}catch(e){}if(w&&w.mid)items.unshift(['inbox',`🌍 This week: ${w.n}`])}
  if(S.phase==='hq')items.push(['team','🧑‍💼 Line up your next hires']);items.push(['compete','⚔️ Compete: friends, season run, team']);items.push(['playbook','📘 Founder\'s Playbook']);
@@ -3067,7 +3031,6 @@ const TOUR=[
  {sel:'[data-act=next]',t:'Time moves when you say so',d:()=>'Each press of Next month runs a month: revenue comes in, salaries go out, and something happens that needs you. Nothing moves while you think.'},
  {sel:'#tabbar [data-act=inbox]',t:'Inbox',d:()=>'Customers, staff and investors write to you here. Some messages expire, and if you do not answer, the default choice happens.'},
  {sel:'#tabbar [data-act=depts]',t:'Company',d:()=>'Your buildings, your team and every department, with advice on what is going well and what needs fixing.'},
- {sel:'#tabbar [data-act=desk]',t:'Founder\'s desk',d:()=>'Three small jobs a day, picked for your company: a customer to visit, a teammate to talk to. They do not use any months.'},
  {sel:'#tabbar [data-act=fin]',t:'Finances',d:()=>'Revenue, costs, how many months of cash you have left, and raising money from investors.'},
  {sel:'#tabbar > :last-child',t:'More',d:()=>'Your playbook of lessons, the product roadmap, competing with friends, your career and settings. This tour is here too, under How to play.'},
  {t:'The big moments are stories',d:()=>'Hiring your first person, a customer threatening to leave, an investor\'s offer: they come as stories with a few choices. There is no single right answer. Your choices shape the company, and people remember them.'}];
@@ -3342,14 +3305,6 @@ function trailHTML(full: any){const ti=withFull(()=>E.trailInfo());if(!ti||ti.se
  ${full?`<details><summary>Every decision, and what the other choices would have done (latest first)</summary><ul class="trail-list">${ti.trail.slice().reverse().slice(0,60).map((t: any)=>row(t).replace(/<\/li>$/,t.alt&&t.alt.length?`<br><span class="muted">Other options: ${t.alt.map((a: any)=>`${esc(a.l)} (${esc(a.e)})`).join('; ')}</span></li>`:'</li>')).join('')}</ul></details>`:''}</section>`}
 /* Operations: the number your ops lead would watch, what is stretching you, and today's problem. */
 /* The company, department by department: who runs it, how it is doing, and the one thing that would help. */
-/* Three small jobs a day that don't use months: always something useful to do between the big moments. */
-function deskHTML(){const di=E.deskInfo(now());if(!di)return '<h2>Founder\'s desk</h2><p class="muted">Nothing here yet.</p><button class="btn alt" data-act="close">Close</button>';
- const left=di.list.filter((x: any)=>!x.done).length,pv=di.prev;
- const top=left?`${left===di.list.length?`${left} jobs`:`${left} of ${di.list.length} jobs left`} picked for today from what is happening in ${esc(S.co||'your company')}. They don't use any months.`:`All done for today${S.desk&&S.desk.bonus?`: hype +${S.desk.bonus} for the streak`:''}. New jobs arrive tomorrow.`;
- const meta=[di.streak?`🔥 ${di.streak}-day streak${left?': finish all three for hype +'+Math.min(3,di.streak+1):''}`:left?'Finish all three to start a streak (hype +1 a day, up to +3)':'',pv?`Yesterday: ${pv.n} of ${pv.of} done`:''].filter(Boolean);
- return `<h2>Founder's desk</h2><p class="muted">${top}</p>${meta.length?`<p class="dk-meta">${meta.map(esc).join(' · ')}</p>`:''}
- <div class="desk">${di.list.map((x: any)=>`<section class="dk ${x.done?'done':''}"><b>${esc(x.t)}</b>${x.d?`<p class="muted">${esc(x.d)}</p>`:''}${x.done?`<p class="dk-r">✓ ${esc(x.done.r)}</p>`:`<div class="dk-c">${x.c.map((c: any,i: any)=>`<button class="btn sm alt dk-o" data-act="deskDo" data-v="${esc(x.id)}|${i}"><span>${esc(c.l)}</span>${c.e?`<small>${esc(c.e)}</small>`:''}</button>`).join('')}</div>`}</section>`).join('')}</div>
- <div class="row"><button class="btn alt" data-act="close">Close</button></div>`}
 function deptsHTML(){const di=E.deptInfo();if(!di)return '<h2>Your company</h2><button class="btn alt" data-act="close">Close</button>';
  const col=(h: any)=>h>=70?'good':h>=45?'mid':'bad',lab=(h: any)=>h>=70?'Healthy':h>=45?'Watch':'Needs you';
  const fixL=(d: any)=>{const f=d.fix;if(!f||(!di.hq&&f[0]!=='open'))return '';if(f[0]==='hire'){const full=heads()+S.pend.length>=seats();return `<button class="btn sm ${d.h<45?'':'alt'}" data-act="deptFix" data-v="hire:${f[1]}" ${full||S.cash<hireCost(f[1])?'disabled':''}>${esc(E.hireLabel(f[1]))}${full?'<small>No free desks: upgrade HQ</small>':S.cash<hireCost(f[1])?`<small>Need ${money(hireCost(f[1])-S.cash)} more</small>`:''}</button>`}
@@ -3619,7 +3574,7 @@ let modalOpener:HTMLElement|null=null
 const roomLabels:Record<string,string>={
  inbox:'Inbox',team:'Hiring',teamco:'Team',bld:'Building',blist:'Buildings',fin:'Finances',raise:'Fundraising',
  pitch:'Investor meeting',badges:'Achievements',career:'Founder profile',compete:'Competition',scene:'Conversation',
- listed:'Listing day',cityp:'City profile',playbook:'Playbook',term:'Terms',shop:'Shop',desk:'Desk'
+ listed:'Listing day',cityp:'City profile',playbook:'Playbook',term:'Terms',shop:'Shop'
 }
 function keepDialogFocus(event:KeyboardEvent){
  const panel=document.querySelector<HTMLElement>('#modal.on #sheet')
@@ -3718,7 +3673,6 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='wrapped')h=`${companyStory()}${wrappedHTML()||'<p>Your story starts after your first decisions.</p>'}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`;
  else if(M.k==='wait'){const m=E.monthsInfo(now());h=m.on&&!m.ok?waitHTML(m):monthsHTML()}
  else if(M.k==='brand'){const b: any=E.brandInfo(S);h=`<h2>Your brand</h2><p class="muted">Your colour and mark go on your HQ and on your company's front page.</p><div class="brand-prev" style="--bc:${b.color}"><span>${esc(b.mark)}</span><b>${esc(S.co)}</b></div><p><b>Colour</b></p><div class="brand-row">${b.colors.map((c: any,i: any)=>`<button class="sw ${i===b.c?'on':''}" style="background:${c}" data-act="brandSet" data-v="${i}.${b.e}" aria-label="Colour ${i+1}" aria-pressed="${i===b.c}"></button>`).join('')}</div><p><b>Mark</b></p><div class="brand-row">${b.marks.map((m: any,i: any)=>`<button class="mk ${i===b.e?'on':''}" data-act="brandSet" data-v="${b.c}.${i}" aria-pressed="${i===b.e}">${esc(m)}</button>`).join('')}</div><button class="btn" style="margin-top:12px" data-act="close">Done</button>`}
- else if(M.k==='case')h=caseHTML();
  else if(M.k==='teamco')h=teamModalHTML();
  else if(M.k==='shareimg')h=shareImgHTML();
  else if(M.k==='day')h=dayHTML();
@@ -3794,7 +3748,6 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='year')h=yearHTML();
  else if(M.k==='ops')h=opsHTML();
  else if(M.k==='depts')h=deptsHTML();
- else if(M.k==='desk')h=deskHTML();
  else if(M.k==='guestSave')h=guestSaveHTML(M.why);
  else if(M.k==='cityp'){const pc=S.phase==='hq'?vcity():S.city;h=`<h2>${esc(pc)} profile</h2>${S.phase==='hq'&&W.on&&W.lm&&landmarkNames[pc]?`<button class="btn landmark-tour" data-act="landmark">View ${esc(landmarkNames[pc])} in 3D →</button>`:''}${cityInfoHTML(pc)}<p class="muted">Simplified game multipliers based on each city's general reputation, not measured data.${pc!==S.city?' Your costs and customer spend follow your HQ city.':''}</p><button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='daily')h=`<h2>Daily stand-up</h2><p style="font-size:17px">Day ${M.n} streak. Ten minutes, everyone aligned on today's priorities: <b>morale +${M.mo||5}</b> and <b>hype +${M.hy||5}</b>.</p><p class="muted">Teams that meet every day stay sharper. Come back tomorrow to keep the streak; the boost grows for a week.</p><button class="btn" data-act="close">Let's go</button>`;
@@ -3853,7 +3806,7 @@ function fnFirstLoad(){
  fnSend(FNL.opened(FN,Date.now()))
  if(fresh)fnHit('opening_v2')
  earlySetup.forEach(fnHit);earlySetup.clear();fnSave();fnObserve()}
-const FN_DECIDE=new Set(['scene','workplace','firstOrder','firstHire','choose','ev','msg','djob','hire','file','build','upgrade','term','levers','pilot','launch','expand','fire','negOffer','sprint','founderYear','operate']);
+const FN_DECIDE=new Set(['scene','workplace','firstOrder','firstHire','choose','ev','msg','hire','file','build','upgrade','term','levers','pilot','launch','expand','fire','negOffer','sprint','founderYear','operate']);
 function setState(x: any,confirmed=true){S=x;const id=x&&x.country;if(id&&!E.countryReady(id)){const p=ensureCountry(id);if(p)p.then(()=>{if(S&&S.country===id){E.bindView(S);render();renderModal()}},()=>{if(S&&S.country===id&&$('#cload'))$('#cload').textContent='Could not load your company. Check your connection and reload.'})}E.bindView(S);if(confirmed)fnObserve()}
 /* a company outside India waits for its country's content instead of showing Indian text for a moment */
 const countryWait=()=>{if(!S||E.countryReady(S.country))return false;if($('#app')&&!$('#cload'))$('#app').innerHTML='<p id="cload" class="muted" style="padding:40px 16px;text-align:center" role="status">Loading your company…</p>';return true};
@@ -3967,7 +3920,7 @@ function celebrate(e:Milestone){
 function play(evs: any){(evs||[]).forEach((e: any)=>{
  if(e.t==='toast')toast(e.m);else if(e.t==='snd')snd(e.k);else if(e.t==='confetti'){if(!e.c||e.c===vcity())confetti(e.x,e.z,e.n)}else if(e.t==='raid'){if(!e.c||e.c===vcity())raidFx(e.ok,e.name)}
  else if(e.t==='goal')toast(e.m);else if(e.t==='cameo'){}/* character pop-ups at the bottom of the screen were retired: people speak through events and the inbox */else if(e.t==='celebrate'){celebrate(e)}else if(e.t==='badge'){toast(`Badge unlocked: ${e.n}`);snd('win');confetti(0,0,60)}else if(e.t==='chapter'){}
- else if(e.t==='vote'&&e.wait){if(TEAMINFO)TEAMINFO.voted=true}else if(e.t==='case'){toast(e.pass?`${e.score} of 3 right. Nicely done.`:`${e.score} of 3 right. See the answers; a new case comes tomorrow.`);if(LM&&LM.k==='case')renderModal()}else if(e.t==='away')toast(`While you were away: ${e.text||((e.cash>=0?'+':'')+money(e.cash))}`);else if(e.t==='ended'){const won=E.endWin(S);snd(won?'win':e.kind==='acq'||e.kind==='retire'?'ok':'bad');if(won)confetti(0,0,200)}})}
+ else if(e.t==='vote'&&e.wait){if(TEAMINFO)TEAMINFO.voted=true}else if(e.t==='away')toast(`While you were away: ${e.text||((e.cash>=0?'+':'')+money(e.cash))}`);else if(e.t==='ended'){const won=E.endWin(S);snd(won?'win':e.kind==='acq'||e.kind==='retire'?'ok':'bad');if(won)confetti(0,0,200)}})}
 /* Which company the player is playing: their own ('main'), this season's run ('season') or one run with friends ('team'). */
 let SLOT=(()=>{try{const v=localStorage.getItem('runway-slot');return v==='season'||v==='team'?v:'main'}catch(e){return 'main'}})();
 let SRUN: any=null,TEAM: any=null,TEAMINFO: any=null,TMCODE='',TMLEAVE=0,OFFERS: any=null,DEMO: any=null,OFFACC='',CMPTAB=SLOT==='season'?'season':SLOT==='team'?'team':'friends';
@@ -4139,9 +4092,6 @@ const A: any={
  monthsHelp:()=>{const m=E.monthsInfo(now());LM={k:m.on&&!m.ok?'wait':'months'};renderModal()},
  brandOpen:()=>{LM={k:'brand'};renderModal()},wrstory:()=>{LM={k:'wrapped'};renderModal()},duelSet:(v: any)=>{const k=String(v);let row=null;for(const l of (LGS&&LGS.leagues)||[])for(const r of [...(l.week||[]),...(l.season||[])])if(r.key===k)row=r;if(!row)return;const D=DUEL();if(D&&D.key===k)return toast(`${row.name} is already your rival.`);duelSave({key:k,name:row.name,company:row.company||'',since:weekId(),rec:{w:0,l:0,d:0}});toast(`${row.name} is your rival now. Beat their growth every week.`);renderModal()},pledgeWhy:()=>{let d=null;try{d=E.founderDNA().pledge}catch(e){}if(!d)return;toast(d.broke!=null?`Pledge broken in ${E.monthLabel(d.broke)}: "${d.n}". ${d.why||''} It no longer counts for a badge this company; you can make a new pledge for your next one.`:`Your pledge: "${d.n}". Keep it for a full year to earn the badge.`)},career:()=>{LM={k:'career'};renderModal()},ctab:(v: any)=>{CTAB=String(v);renderModal()},rdPick:(v: any)=>{if(!RD||RD.done)return;const k=String(v);RD.picks=RD.picks.includes(k)?RD.picks.filter((x: any)=>x!==k):[...RD.picks,k];renderModal()},rdGo:()=>{if(!RD||RD.done)return;const mp=RD.sc.plan[RD.s.m],r=RDm.simulate(RD.s,RD.picks,mp),hit=r.res.filter(x=>!x.ok&&!x.opp).length,won=r.res.filter(x=>x.ok&&x.opp).length;RD.s=r.s;RD.hist.push(RD.s.cash<0?'💀':hit?'🔥':won?'⭐':'🛡️');RD.log.unshift(`Month ${RD.s.m}: ${r.out.length?r.out.join(' '):'A clean month.'}`);RD.picks=[];if(RD.s.cash<0||RD.s.m>=RDm.MONTHS)RD.done=true;renderModal()},rdCopy:()=>{const t=(RD&&RD.share)||((rdSaved()||{}).share)||'';try{navigator.clipboard.writeText(t).then(()=>toast('Copied. Paste it anywhere.'),()=>toast('Select the text to copy it.'))}catch(e){toast('Select the text to copy it.')}},rdPractice:()=>{rdStart(true);renderModal()},pplUse:async (v: any)=>{await send({type:'pplUse',id:String(v)});if(LM)renderModal()},skStart:async()=>{SKT=null;await send({type:'skStart'});if(LM&&LM.k==='day')renderModal()},skAns:async (v: any)=>{const ms=SKT?Date.now()-SKT.at:0;SKT=null;await send({type:'skAns',i:+v,ms});if(LM&&LM.k==='day')renderModal()},fcTog:()=>{FCOPEN=!FCOPEN;render()},offHide:(v: any)=>{OFFHIDE=[...OFFHIDE,String(v)].slice(-20);try{localStorage.setItem('offhide',JSON.stringify(OFFHIDE))}catch(e){}render()},
  brandSet:async (v: any)=>{const [c,e]=String(v).split('.').map(Number);await send({type:'brand',c,e});if(LM&&LM.k==='brand')renderModal()},
- caseOpen:()=>{CASEA=[];LM={k:'case'};renderModal()},
- caseAns:async (v: any)=>{if(!LM||LM.k!=='case')return;CASEA.push(+v);if(CASEA.length<3){renderModal();return}renderModal();const ans=CASEA.slice(0,3);send({type:'fcase',ans})},
- caseShare:()=>caseShare(),
  sideTog:()=>{SIDEOFF=!SIDEOFF;try{localStorage.setItem('pinkslip-side',SIDEOFF?'off':'on')}catch(e){}render()},
  seeCity:()=>{/* phones: slide the month's card down to a slim strip so the city or painting can be seen, and back */const on=!document.body.classList.contains('see-city');document.body.classList.toggle('see-city',on);const b=$('#seecity');if(b){b.textContent=on?'Show card':'Lower card';b.setAttribute('aria-pressed',String(on))}$('#world')?.dispatchEvent(new Event('runway:refit'));setTimeout(()=>requestAnimationFrame(layoutStage),380)},
   cofG:(v: any)=>{COFG=v==='m'||v==='n'?v:'f';try{localStorage.setItem('runway-cofg',COFG)}catch(e){}document.querySelectorAll('[data-act=cofG]').forEach((b: any)=>b.setAttribute('aria-checked',String(b.dataset.v===COFG)))},
@@ -4178,26 +4128,7 @@ const A: any={
  negStart:async()=>{await send({type:'negStart'});if(LM&&LM.k==='day')renderModal()},negSlide:()=>{},negOffer:async()=>{await send({type:'negOffer',p:DJ&&DJ.p!=null?DJ.p:50});if(LM&&LM.k==='day')renderModal()},negAccept:async()=>{await send({type:'negAccept'});if(LM&&LM.k==='day')renderModal()},negWalk:async()=>{await send({type:'negWalk'});if(LM&&LM.k==='day')renderModal()},
  spTog:(v: any)=>{if(!DJ)return;const i=+v,s=DJ.sel||(DJ.sel=[]);DJ.sel=s.includes(i)?s.filter((x: any)=>x!==i):[...s,i];renderModal()},spGo:async()=>{if(!DJ)return;await send({type:'sprint',pick:DJ.sel});if(LM&&LM.k==='day')renderModal()},
  drTog:(v: any)=>{if(!DJ)return;const i=+v,s=DJ.sel||(DJ.sel=[]);DJ.sel=s.includes(i)?s.filter((x: any)=>x!==i):[...s,i].slice(-2);renderModal()},drGo:async()=>{if(!DJ||(DJ.sel||[]).length!==2)return;await send({type:'draft',pick:DJ.sel});if(LM&&LM.k==='day')renderModal()},
- exGo:async (v: any)=>{await send({type:'explore',i:+v});if(LM&&LM.k==='day')renderModal()},dayGo:(v: any)=>{const d=djInfo(),j=d?.jobs[+v];DJ=j?{i:j.i,id:j.id,w:d.w,ans:[]}:null;LM={k:'day'};renderModal()},
- dayAns:async (v: any)=>{
-  const job=DJ
-  if(!job||LM?.k!=='day'||job.saving)return
-  const d=djInfo(),j=d?.jobs[job.i]
-  if(!j||j.done||job.w!==d.w||job.id!==j.id){renderModal();return}
-  job.ans.push(+v)
-  if(job.ans.length<j.qs.length){renderModal();return}
-  job.saving=true
-  renderModal()
-  try{await send({type:'djob',i:job.i,id:job.id,t:String(job.w),ans:job.ans.slice()})}
-  finally{
-   job.saving=false
-   if(DJ===job&&LM?.k==='day'){
-    const latest=djInfo()
-    if(latest?.w===job.w&&!latest.jobs[job.i]?.done){job.ans.pop();toast('Could not save this job. Try your last answer again.')}
-    renderModal()
-   }
-  }
- },
+ exGo:async (v: any)=>{await send({type:'explore',i:+v});if(LM&&LM.k==='day')renderModal()},
  teamVote:async (v: any)=>{const j=await api('/api/team',{op:'vote',yes:v==='1'||v===1});if(j&&j.state){setState(j.state);play(j.events||[]);if(TEAMINFO)TEAMINFO.voted=!!(j.state.vote);LM=null;renderModal();const e=(j.events||[]).find((x: any)=>x.t==='vote');toast(j.error||(e&&e.result==='go'?'The founders agreed: '+e.label+'.':e&&e.result==='no'?'The founders said no: '+e.label+'.':'Vote recorded. Waiting for the others.'))}else if(j&&j.error)toast(j.error)},
  teamJoin:()=>{const c=(($('#tmcode')||{}).value||'').trim(),r=(($('#tmrole')||{}).value)||'cto';if(!c)return toast('Enter the company code your friend sent you.');teamJoin(c,r)},
  teamLeave:async()=>{if(Date.now()-TMLEAVE>6000){TMLEAVE=Date.now();toast('Tap Leave again to leave the team company. Your co-founders keep running it.');return}TMLEAVE=0;const j=await api('/api/team',{op:'leave'});if(j&&j.ok){TEAM=null;toast('You left the team company.');if(SLOT==='team')switchSlot('main');else renderModal()}},
@@ -4246,7 +4177,6 @@ const A: any={
   noteOpen:()=>{if(!NOTE)return;$('#note').classList.remove('on');LM={k:'note'};renderModal()},
   needGo:async (v: any)=>{const P=S.pending,a=P&&P.acts&&P.acts[+v];if(!a)return;await send({type:'dismiss'});send(a.act)},
  adviceGo:async (v: any)=>{const a=ADV[+v];if(!a||!a.act)return;const x=a.act,was=S.lev?S.lev.budget:0;await send(x);if(x.type==='levers'&&x.budget!=null){const now=S.lev?S.lev.budget:0;toast(now===was?`Marketing stays at ${money(now)} a month: that is the most you can spend.`:`Marketing is now ${money(now)} a month.`)}else toast(a.al)},advHire:async (v: any)=>{const [r,n]=String(v).split('|');const k=Math.max(1,Math.min(5,+n||1));for(let j=0;j<k;j++)await send({type:'hire',r});toast(k>1?`Offers sent to ${k} people.`:'Offer sent.');if(LM)renderModal()},
- desk:()=>{LM={k:'desk'};renderModal()},deskDo:(v: any)=>{const [id,i]=String(v).split('|');send({type:'desk',id,i:+i})},
  openingStats:()=>{fullOpeningStats=!fullOpeningStats;FITW=0;renderBar()},
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{INSTEP=IN_YOU;IDEA_SET=false;ORIG=SLOT==='main'&&S?.phase==='over'?'serial':null;sitePreview=null;streetView=false;LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=viewD()}},

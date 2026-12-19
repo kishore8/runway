@@ -43,9 +43,9 @@ def amounts(t): return [float(m.group(1).replace(',', '')) * UNIT.get(m.group(2)
 # the campus clock keeps running while the page is read, so a figure may be a second newer than the one on screen
 def close(a, b): return abs(a - b) <= max(abs(b) * .03, 1.5)
 def has(text, want): w = amounts(want); return bool(w) and any(close(x, w[0]) for x in amounts(text))
-CORE = ['fin', 'depts', 'inbox', 'desk', 'team', 'bldList', 'group', 'empire', 'chain', 'captable', 'playbook', 'compete', 'career', 'missions', 'badges', 'gloss', 'ops', 'roadmap', 'forecast']
+CORE = ['fin', 'depts', 'inbox', 'team', 'bldList', 'group', 'empire', 'chain', 'captable', 'playbook', 'compete', 'career', 'missions', 'badges', 'gloss', 'ops', 'roadmap', 'forecast']
 # screens with no button on the 2D page in some saves (opened from the city, the HUD or a notice); each is opened directly
-OPENS = ['ask', 'badges', 'blist', 'brand', 'captable', 'career', 'case', 'chain', 'cityp', 'compete', 'day', 'depts', 'desk', 'empire', 'featGuide', 'group', 'inbox', 'league', 'leagues', 'missions', 'months', 'ops', 'playbook', 'raise', 'roadmap', 'shop', 'team', 'world', 'wrapped', 'retire']
+OPENS = ['ask', 'badges', 'blist', 'brand', 'captable', 'career', 'chain', 'cityp', 'compete', 'day', 'depts', 'empire', 'featGuide', 'group', 'inbox', 'league', 'leagues', 'missions', 'months', 'ops', 'playbook', 'raise', 'roadmap', 'shop', 'team', 'world', 'wrapped', 'retire']
 # switched off with the monthly limit (wpOn() is false in core.ts): these can no longer appear, so they are listed apart
 RETIRED = set('dayAns dayGo negStart negOffer negAccept negWalk negSlide spGo spTog drGo drTog exGo skStart skAns playGo dlm dlmGo monthsHelp'.split())
 CAP = 2  # an action already pressed in this many saved companies is not pressed again (the core screens always are)
