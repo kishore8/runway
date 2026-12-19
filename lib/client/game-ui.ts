@@ -1005,13 +1005,39 @@ function greetVisitors(t:number,dt:number){
   arm.rotation.x=-.14-.22*lift
  }
 }
+// Visitors stay on the street grid. Stop at the nearest corner instead of crossing a building.
+function visitorStep(u:any,options:number[][]){
+ const stops=W.commons?.userData.stops
+ if(!stops?.length||u.role!=='visitor')return options[rnd(options.length)]
+ if(u.wander>0){u.wander--;return options[rnd(options.length)]}
+ const goal=stops[(u.stop||0)%stops.length]
+ const distance=([dx,dz]:number[])=>Math.hypot(XG[u.xi+dx]-goal.x,ZG[u.zi+dz]-goal.z)
+ const best=options.reduce((a,b)=>distance(a)<distance(b)?a:b)
+ if(distance(best)<distance([0,0])-.001)return best
+ u.stop=(u.stop||0)+1
+ u.pause=W.weather ? .7 : 1.6
+ u.look=Math.atan2(goal.x-XG[u.xi],goal.z-ZG[u.zi])
+ u.wander=2
+ return options[rnd(options.length)]
+}
 function stepWalker(w:any,dt:number){
- const u=w.userData;u.t+=dt*u.spd/SP;
+ const u=w.userData
+ if(u.pause>0){
+  u.pause-=dt
+  w.position.set(XG[u.xi],.25,ZG[u.zi])
+  w.rotation.y=u.look
+  for(let i=0;i<2;i++){
+   u.legs.children[i].rotation.x=u.legs.children[i].children[1].rotation.x=0
+   u.arms.children[i].rotation.x=i?-.9-.24*Math.sin(u.pause*6):-.1
+  }
+  return
+ }
+ u.t+=dt*u.spd/SP;
  if(u.t>=1){
   u.xi=u.nx;u.zi=u.nz;u.t-=1;
   const span=W.walkSpan||2;
   const options=[[1,0],[-1,0],[0,1],[0,-1]].filter(([x,z])=>Math.max(Math.abs(u.xi+x-GW/2),Math.abs(u.zi+z-GW/2))<=span);
-  const [dx,dz]=options[rnd(options.length)];
+  const [dx,dz]=visitorStep(u,options);
   u.nx=u.xi+dx;u.nz=u.zi+dz
  }
 
@@ -1299,6 +1325,7 @@ function syncCommons(campus:boolean){
   model.add(goal);model.scale.setScalar(.85)
   g.add(model);W.preview=model
  }
+ g.userData.stops=hosts.map(h=>({x:h.position.x,z:h.position.z}))
  g.userData.hosts=hosts
  W.commons=g;W.sc.add(g)
 }
@@ -1415,7 +1442,8 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  if(ph==='hq'&&vcity()===S.city&&S.mi-S.founderYear?.open<3)
   for(let i=0;i<(LOWQ?2:6);i++)ro.push('visitor')
  if(localTier)for(let i=0;i<Math.min(LOWQ?2:5,localTier);i++)ro.push(({saas:'eng',upi:'sec',edtech:'des'} as Record<string,string>)[S.sector]||'ops')
- if(ph==='hq')for(let i=0;i<(LOWQ?2:5);i++)ro.push('visitor')
+ const onAirHere=ph==='hq'&&S.broadcast?.city===vcity()&&S.broadcast.stage==='live'
+ if(ph==='hq')for(let i=0;i<(LOWQ?2:5)+(onAirHere?(LOWQ?1:4):0);i++)ro.push('visitor')
  ro=crowd(ro,LOWQ,!!W.capped)
  const rk=vcity()+'|'+W.walkSpan+'|'+!!W.weather+'|'+ro.join(',')
  if(rk!==W.wkey){
@@ -1429,7 +1457,7 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
     const canopy=cyl(.045,.36,.15,idxInGroup%2?0xf5ad61:0x698beb,0,.93,0,10)
     w.add(canopy,cyl(.013,.013,.45,0x343943,.055,.7,.08,6))
    }
-   w.userData.role=role
+   w.userData.role=role;w.userData.stop=idxInGroup
    if(same&&!RM&&role!=='visitor'){
     // New hires enter from the south gate and walk towards the centre.
     const xi=GW/2,zi=xi+W.walkSpan
@@ -1441,13 +1469,12 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
   pool.forEach((w:any)=>drop(W.sc,w));W.hadRain=!!W.weather;W.prevSpan=W.walkSpan;W.wkey=rk
  }
  W.dispatch=ph==='hq'&&DELIV.includes(S.sector)?deliveryPace(E.prodInfo().units):1
- const campaign=ph==='hq'&&S.broadcast?.city===vcity()&&S.broadcast.stage==='live'
- if(campaign && W.dispatch>0)W.dispatch*=1.25
+ if(onAirHere && W.dispatch>0)W.dispatch*=1.25
  W.depotTier=['chips','food','qcom'].includes(S.sector)?localTier:0
  const fleet=ph+'|'+localTier+'|'+S.sector+'|'+vcity()+'|'+W.roadRadius
  if(W.fleet!==fleet){while(W.cars.length)drop(W.sc,W.cars.pop());W.fleet=fleet}
  const rush=ph==='hq'&&S.city===vcity()&&S.industry?.order?.district?.k===1
- const nc=traffic(ph==='intro'?5:5+(rush?4:0)+(campaign?3:0)+Math.min(5,localTier)+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8)),LOWQ,!!W.capped);while(W.cars.length<nc){const c=mkCar(W.cars.length);c.userData.delivery=ph==='hq'&&DELIV.includes(S.sector)&&W.cars.length%3===1;const [x,z,angle]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=angle;W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
+ const nc=traffic(ph==='intro'?5:5+(rush?4:0)+(onAirHere?3:0)+Math.min(5,localTier)+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8)),LOWQ,!!W.capped);while(W.cars.length<nc){const c=mkCar(W.cars.length);c.userData.delivery=ph==='hq'&&DELIV.includes(S.sector)&&W.cars.length%3===1;const [x,z,angle]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=angle;W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
  for(const car of W.cars)if(car.userData.delivery)car.visible=W.dispatch>0
  const g: any=GOALS[S.goal];const mk: any={gov:(ph==='garage'||ph==='hq')&&dueList().length>0,vc:ph==='hq'&&!!g&&mrr()>=E.goalAt(g)&&(!g.hq||hqL()>=g.hq),rival:ph==='hq'&&S.clock>=S.cd,rail:ph==='hq'&&S.clock>=S.cd&&cityOpts().length>0};
  Object.keys(mk).forEach(k=>{const l=W.lands[k];if(l)l.userData.mark.visible=mk[k]});
@@ -1741,7 +1768,7 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
  /* phones keep the city clear: these sit on the map on wider screens, and here on a phone (class "phone", theme-v4.css) */
  if(ph==='garage'||ph==='hq'){const P='class="phone"';G.city=(ph==='hq'?M1('world','🗺️',`${esc(countryInfo(S).name)} map`,P):'')+M1('cityinfo','🏙️','City profile',P);
   if(noirScene()!=='founder'){if(noirScene()!=='campus')G.city+=M1('lightCycle','🌗',`Lighting: ${lightLabels[lightMode]}`,P);if(ph==='hq'&&vcity()==='Bengaluru')G.city+=M1('noir','🌧️',streetView?'Back to map':'Monsoon Noir view',P)}}
- if(S.clim&&(ph==='hq'||ph==='garage'&&S.firstOrder))G.today+=M1('personalOpen','🏠','Life outside work')
+ if(S.clim&&(ph==='hq'||ph==='garage'&&S.firstOrder))G.today+=M1('personalOpen','🏠',S.timePlan?'Activity in progress':'Life outside work')
  if(goal)G.co=M1('openingStats','📊',fullOpeningStats?'Show opening essentials':'Show all stats',`aria-pressed="${fullOpeningStats}"`)+G.co
  const sec2=G.today+G.co+G.prog+G.help;
  ([['today','Today'],['co','Your company'],['city','City'],['prog','Progress'],['help','Help'],['set','Settings']] as any[]).forEach(([k,l])=>{if(G[k])more+=`<div class="mgrp${k==='city'?' phone':''}" role="presentation">${l}</div>${G[k]}`});
@@ -1792,6 +1819,7 @@ function milestoneStage(m:any,content:string){
  const listing=m.k==='listed',level=m.k==='goal'?(m.raise>=1e9?2:1):0
  const chapter=listing?'Opening bell':level?m.g.n:'First campus'
  const headline=listing?esc(countryInfo(S).exchange):level?money(m.raise):esc(S.city)
+ const memory=chapterMemory()
  const sub=listing?'First day of trading':level?'Capital raised':'Headquarters open'
  return `<div class="rw-film">
    ${ventureScene(listing,level)}
@@ -1799,6 +1827,7 @@ function milestoneStage(m:any,content:string){
    <div class="rw-film-copy">
     <div class="rw-chapter">${esc(chapter)}${listing||level?` <i></i> ${esc(S.city)}`: ''}</div>
     <div class="rw-headline">${headline}</div><div class="rw-caption">${sub}</div>
+    ${memory?'<p class="rw-film-memory">'+esc(memory)+'</p>':''}
     <div class="rw-report">${content}</div>
    </div></div>`
 }
@@ -1812,16 +1841,27 @@ function founderKeepsake(){
  const entries=S.personalTime?.entries
  if(!entries?.length)return ''
  const entry=entries[entries.length-1]
- return `<aside class="rw-keepsake"><small>From my notebook · ${esc(dstr(entry.month))}</small><p>${esc(entry.note)}</p><b>— ${esc(S.name)}, ${esc(S.co)}</b></aside>`
+ return `<aside class="rw-keepsake"><small>From my notebook · ${esc(dstr(entry.month))}</small><p>${esc(S.personalTime.closing||entry.note)}</p><b>— ${esc(S.name)}, ${esc(S.co)}</b></aside>`
 }
 function chapterMemory(){
  const p=(S.ppl||[]).find((q:any)=>q.id===S.firstHireId)
  if(p?.career?.rescue)return p.n+' saved a difficult month after you gave them the lead.'
  if(S.lastDefection)return S.lastDefection.n+' left for '+S.lastDefection.rival+'.'
+ if(p&&S.personalTime?.coveredBy===p.id)return p.n+' ran the weekend shift. You got to go home.'
  if(p?.career?.kept)return 'You kept the promise you made to '+p.n+'.'
- if(p&&S.firstOrder)return p.n+' joined after '+S.firstOrder.buyer+' paid your first invoice.'
- if(S.firstOrder)return 'It began with '+S.firstOrder.buyer+' in '+S.firstOrder.city+'.'
+ if(p&&S.firstOrder?.buyer)return p.n+' joined after '+S.firstOrder.buyer+' paid your first invoice.'
+ if(S.firstOrder?.buyer)return 'It began with '+S.firstOrder.buyer+' in '+(S.firstOrder.city||S.city)+'.'
  return ''
+}
+// Echo the fascia from setup. A final shutter falls only when trading actually stops.
+function closingSign(kind:string){
+ if(!['broke','burnout','retire','acq','leader','ipo','ousted'].includes(kind))return ''
+ const closed=kind==='broke'||kind==='burnout'
+ const handover=['acq','retire','ousted'].includes(kind)
+ return `<div aria-hidden="true" class="rw-last-door ${closed?'rw-shut':handover?'rw-handover':'rw-trading'}">
+  <div class="rw-fascia"><strong>${esc(S.co)}</strong></div>
+  <div class="rw-workspace"><i></i><i></i><i></i></div>
+  <div class="rw-door-label">${closed?'Closed':handover?'Change of leadership':esc(S.city)}</div></div>`
 }
 function turningPoint(kind:string,amount=0){
  const captions:Record<string,string>={round:'Funds received',acq:'Sale agreed',broke:'Last day of operations',burnout:'Closing time',leader:'A year in the lead',retire:'Passing the keys',ousted:'The board decides',ipo:S.listed?'Final quarter':'Listed'}
@@ -1832,7 +1872,7 @@ function turningPoint(kind:string,amount=0){
  const image=cityArt(S.city,scale===2||dark?2:1,S.b?.find((b:any)=>b.t==='hq')?.lvl||0,dark,[]).replaceAll('rw-','turn-')
  const metric=kind==='round'?money(amount):kind==='acq'?money(S.payout??(S.sold||0)*S.own/100):
   kind==='broke'?money(Math.abs(S.cash)):'Month '+fmt((S.mi||0)+1)
- return `<figure class="turning-point ${dark?'night':'dawn'} funding-${scale}">${image}${launchLights(scale)}
+ return `<figure class="turning-point ${dark?'night':'dawn'} funding-${scale}">${image}${launchLights(scale)}${closingSign(kind)}
  <figcaption><span>${esc(S.city)} · ${esc(today())}</span><b>${esc(captions[kind])}</b>
  <strong>${esc(metric)}${kind==='acq'?' to you':kind==='broke'?(S.cash<0?' cash shortfall':' cash remaining'):''}</strong>${chapterMemory()?`<span class="chapter-memory">${esc(chapterMemory())}</span>`:''}</figcaption></figure>`
 }
@@ -2497,20 +2537,31 @@ async function shareCard(){try{const w=1080,h=1350,cv=document.createElement('ca
  const blob=await new Promise<any>(r=>cv.toBlob(r,'image/png')),f: any=new File([blob],'my-runway-company.png',{type:'image/png'});
  showShare(blob,f,'Your company card','My company on Runway',`${co} has ${fmt(S.users)} customers on Runway. Can you beat it? ${inv}`)}catch(e){toast('Could not make the card')}}
 
+function downtimeHTML(){
+ const d=E.downtimeInfo()
+ if(!d)return ''
+ const job=d.current
+ const left=job?Math.ceil((job.until-now())/60000):0
+ return `<section class="rw-journal"><h3>Between sessions</h3>
+ ${job?`<p role="status">${esc(job.label)} · ${left>0?left+' min left':'Finishing…'}</p>`:`<p>Pick one activity. Real time counts even when the game is closed.</p>
+ ${d.options.map(o=>`<button class="btn alt" data-act="planTime" data-v="${o.id}|${S.mi}|${o.id==='mentor'?esc(d.mentor?.id||''):''}" ${o.lock||S.pending||S.mv||S.cash<0?'disabled':''}>${esc(o.label)} · ${o.minutes} min<small>${esc(o.lock||o.detail)}</small></button>`).join('')}`}
+ ${d.last?`<p>${esc(d.last.note)}</p>`:''}</section>`
+}
 function calendarHTML(){
  const info=E.founderTimeInfo()
  if(!info)return '<h2>Life outside work</h2><button class="btn" data-act="close">Close</button>'
  const {life,n,wait,scene}=info
  const change=(x:number,label:string)=>x?(x>0?'+':'')+x+' '+label:''
  return `<h2>Life outside work</h2><section class="rw-journal">
- <small>YOUR NOTEBOOK · ${n} / 4</small>
- ${life.payoff?'<h3>Six months later</h3><p>'+esc(life.payoff)+'</p>':wait||!scene?'<p>'+(scene?'Next invitation':'A call back home')+' in '+wait+' game month'+(wait===1?'':'s')+'.</p>':
+ <small>YOUR NOTEBOOK · ${n} / ${info.total} · ${life.bond>=4?'Close to home':life.bond<0?'Drifting apart':'Finding time'}</small>
+ ${life.closing?'<h3>Six months later</h3><p>'+esc(life.closing)+'</p>':wait||!scene?'<p>'+(scene?'Next invitation':'A call back home')+' in '+wait+' game month'+(wait===1?'':'s')+'.</p>':
  `<h3>${esc(scene.title)}</h3><p>${esc(scene.text)}</p>
  ${scene.choices.map((c,k)=>{
  const reason=S.morale+c.energy<=0?'Needs more morale':S.hype+c.buzz<0?'Needs more hype':S.cash<0?'Recover your cash first':S.pending||S.mv?'Finish the current decision first':''
- return `<button class="btn alt" data-act="personalPick" data-v="${n}|${k}" ${reason?'disabled':''}>${esc(c.label)}<small>${reason||[change(c.energy,'morale'),change(c.buzz,'hype'),change(c.trust||0,'trust')].filter(Boolean).join(' · ')}</small></button>`}).join('')}`}
+ return `<button class="btn alt" data-act="personalPick" data-v="${n}|${k}" ${reason?'disabled':''}>${esc(c.label)}<small>${reason||[change(c.energy,'morale'),change(c.buzz,'hype'),change(c.trust||0,'trust'),change(c.bond,'connection')].filter(Boolean).join(' · ')}</small></button>`}).join('')}`}
+ ${life.payoff?'<p><small>SIX MONTHS LATER</small><br>'+esc(life.payoff)+'</p>':''}
  ${life.entries.slice().reverse().map(e=>`<p><small>MONTH ${e.month+1}</small><br>${esc(e.note)}</p>`).join('')}
- </section><button class="btn alt" data-act="close">Close</button>`
+ </section>${downtimeHTML()}<button class="btn alt" data-act="close">Close</button>`
 }
 function groupHTML(){const plan=E.capacityPlan();const G=groupInfo(S),sc=E.SECTORS||SECTORS;
  const unit=(u: any)=>`<div class="bitem" style="grid-template-columns:minmax(0,1fr)"><div><b>${esc(u.name)}</b> <span class="muted">${esc(u.sname)} · level ${u.lvl}${u.from==='acquired'?' · acquired':''}${u.listed?' · listed':''}</span><br><span class="muted">${fmt(u.users)} of ${fmt(u.cap)} ${U()} · ${money(u.rev)}/month · you own ${u.own}% · worth ${money(Math.round(u.value*u.own/100))}</span></div>
@@ -3798,7 +3849,17 @@ function withCountry(id: any,fn: any){const p=ensureCountry(id);if(!p)return fn(
 /* First-session funnel (lib/client/funnel.ts): steps a brand-new player reaches, for /admin/health. Never throws. */
 let FN: FNL.Rec|null=null,FNSEEN=false;
 function fnSave(){try{if(FN)localStorage.setItem(FNL.KEY,JSON.stringify(FN))}catch(e){}}
-function fnSend(ks: FNL.Step[]){if(!FN||!ks.length)return;fnSave();const t=Date.now();ks.forEach(k=>{try{fetch('/api/ops/step',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(FNL.payload(FN!,k,t)),keepalive:true}).catch(()=>{})}catch(e){}})}
+function fnSend(ks:FNL.Step[]){
+ if(!FN||!ks.length)return
+ fnSave()
+ const t=Date.now()
+ for(const k of ks){
+  const snapshot=FNL.payload(FN,k,t)
+  void FNL.deliver(snapshot,body=>navigator.onLine===false?Promise.resolve({status:503}):
+   fetch('/api/ops/step',{method:'POST',headers:{'content-type':'application/json'},body,keepalive:true}),
+   ms=>new Promise(resolve=>setTimeout(resolve,ms)))
+ }
+}
 function fnOpen(){try{FN=FNL.load(localStorage.getItem(FNL.KEY))||FNL.fresh(Date.now());FNSEEN=false;fnSave()}catch(e){FN=null}}
 const earlySetup=new Set<FNL.Step>()
 function fnHit(k: FNL.Step){if(!FNSEEN){if(SLOT==='main'&&k.startsWith('intro_'))earlySetup.add(k);return}if(FN&&SLOT==='main'&&FNL.mark(FN,k,Date.now()))fnSend([k])}
@@ -4153,7 +4214,7 @@ const A: any={
  lg_leave_no:()=>{LGLEAVE=null;renderModal()},
  lg_leave_yes:async()=>{const id=LGLEAVE;LGLEAVE=null;const j=await api('/api/leagues',{op:'leave',id});if(j&&j.ok){LGS=j;LGOPEN=0;toast('You left the league.')}renderModal()},
  league:async()=>{LM={k:'league'};renderModal();const c=vcity();try{const[r,q]=await Promise.all([fetch('/api/league/city?city='+encodeURIComponent(c)),fetch('/api/season?city='+encodeURIComponent(c))]);const j=await r.json(),k=await q.json();LEAGUE={city:c,rows:j.league||[]};SEASON={city:c,season:k.season,endsIn:k.endsIn||0,board:k.board||[]}}catch(e){LEAGUE={city:c,rows:[]};SEASON={city:c,season:'',endsIn:0,board:[]}}if(LM&&LM.k==='league')renderModal()},
- share:()=>shareCard(),wrshare:()=>wrappedCard(),wrnext:()=>{const d=document.querySelector('.wr-deck');if(d)d.scrollBy({left:d.clientWidth,behavior:'smooth'})},wrprev:()=>{const d=document.querySelector('.wr-deck');if(d)d.scrollBy({left:-d.clientWidth,behavior:'smooth'})},group:()=>{LM={k:'group'};renderModal()},empire:()=>{LM={k:'empire',tab:'market'};renderModal()},e_tab:(v: any)=>{LM={k:'empire',tab:v};renderModal()},e_priv:()=>send({type:'goPriv'}),e_relist:()=>{LM=null;send({type:'relist'})},e_cash:()=>send({type:'cashOut'}),e_open:(v: any)=>send({type:'abroad',id:v}),e_file:(v: any)=>send({type:'abFile',id:v}),e_push:(v: any)=>send({type:'abPush',id:v}),e_inv:(v: any)=>send({type:'invest',k:+v}),e_adv:(v: any)=>send({type:'advise',i:+v}),e_succ:()=>{LM=null;send({type:'succMenu'})},succeed:(v: any)=>send({type:'succeed',k:+v}),g_fit:(v: any)=>send({type:'venture',sector:String(v)}),g_venture:()=>send({type:'venture',sector:($('#vsec')||{}).value,name:($('#vnm')||{}).value||''}),g_buy:(v: any)=>{const[k,pay]=String(v).split('|');send({type:'acquire',k:+k,pay})},g_merge:(v: any)=>send({type:'mergeDiv',id:v}),g_spin:(v: any)=>send({type:'spinoff',id:v}),g_sell:(v: any)=>send({type:'divest',id:v}),g_close:(v: any)=>send({type:'closeDiv',id:v}),g_hostile:(v: any)=>send({type:'hostile',k:+v}),personalOpen:()=>{LM={k:'personal'};renderModal()},personalPick:async(v:string)=>{const [i,k]=v.split('|').map(Number);await send({type:'founderTime',i,k});renderModal()},groupShare:(v:string)=>{const [id,p]=v.split('|');return send({type:'shareCapacity',id,p:+p})},g_invest:(v: any)=>send({type:'investDiv',id:v}),g_rebrand:()=>send({type:'rebrand',name:($('#rbn')||{}).value||''}),missions:()=>{LM={k:'missions'};renderModal();loadMe()},
+ share:()=>shareCard(),wrshare:()=>wrappedCard(),wrnext:()=>{const d=document.querySelector('.wr-deck');if(d)d.scrollBy({left:d.clientWidth,behavior:'smooth'})},wrprev:()=>{const d=document.querySelector('.wr-deck');if(d)d.scrollBy({left:-d.clientWidth,behavior:'smooth'})},group:()=>{LM={k:'group'};renderModal()},empire:()=>{LM={k:'empire',tab:'market'};renderModal()},e_tab:(v: any)=>{LM={k:'empire',tab:v};renderModal()},e_priv:()=>send({type:'goPriv'}),e_relist:()=>{LM=null;send({type:'relist'})},e_cash:()=>send({type:'cashOut'}),e_open:(v: any)=>send({type:'abroad',id:v}),e_file:(v: any)=>send({type:'abFile',id:v}),e_push:(v: any)=>send({type:'abPush',id:v}),e_inv:(v: any)=>send({type:'invest',k:+v}),e_adv:(v: any)=>send({type:'advise',i:+v}),e_succ:()=>{LM=null;send({type:'succMenu'})},succeed:(v: any)=>send({type:'succeed',k:+v}),g_fit:(v: any)=>send({type:'venture',sector:String(v)}),g_venture:()=>send({type:'venture',sector:($('#vsec')||{}).value,name:($('#vnm')||{}).value||''}),g_buy:(v: any)=>{const[k,pay]=String(v).split('|');send({type:'acquire',k:+k,pay})},g_merge:(v: any)=>send({type:'mergeDiv',id:v}),g_spin:(v: any)=>send({type:'spinoff',id:v}),g_sell:(v: any)=>send({type:'divest',id:v}),g_close:(v: any)=>send({type:'closeDiv',id:v}),g_hostile:(v: any)=>send({type:'hostile',k:+v}),planTime:async(v:string)=>{const [id,i,t]=v.split('|');await send({type:'planTime',id,i:+i,...(t?{t}:{})});renderModal()},personalOpen:()=>{LM={k:'personal'};renderModal()},personalPick:async(v:string)=>{const [i,k]=v.split('|').map(Number);await send({type:'founderTime',i,k});renderModal()},groupShare:(v:string)=>{const [id,p]=v.split('|');return send({type:'shareCapacity',id,p:+p})},g_invest:(v: any)=>send({type:'investDiv',id:v}),g_rebrand:()=>send({type:'rebrand',name:($('#rbn')||{}).value||''}),missions:()=>{LM={k:'missions'};renderModal();loadMe()},
  shop:()=>{LM={k:'shop'};renderModal();loadMe()},
  claim:async (v: any)=>{const j=await api('/api/missions/claim',{id:v});if(j&&j.ok){toast('Mission complete: gems added');snd('coin')}await loadMe()},
  buySkin:async (v: any)=>{const j=await api('/api/shop',{op:'buySkin',id:v});if(j&&j.ok){toast('New campus skin unlocked');snd('win')}await loadMe()},

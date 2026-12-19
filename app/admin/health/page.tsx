@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import SiteHeader from '@/app/site-header';
 import { requireUser, adminClient } from '@/lib/supabase/server';
 import { readout } from '@/lib/client/retention';
-import { OPENING, STEPS } from '@/lib/client/funnel';
+import { gaps, OPENING, STEPS } from '@/lib/client/funnel';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Health · Runway', robots: { index: false } };
@@ -111,6 +111,7 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
   const first = (fs.data || {}) as FirstSession;
   const cohort = first.steps?.opening_v2?.n || 0;
   const completed = first.steps?.opening_15?.n || 0;
+  const missing = gaps(first.steps);
   const back = (ret.data || {}) as Retention;
   const f = (fun.data || {}) as Funnel;
   const s = (data || {}) as Summary;
@@ -167,6 +168,8 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
         ) : (
           <>
             <h3>First offer resolved within 15 minutes of visible play</h3>
+            {missing.length>0 && <p className="red">Check event delivery before interpreting drop-offs. Counts increased at {missing.map(k=>STEP_LABEL[k]).join(', ')}.</p>}
+            {completed>(first.steps?.offer_answer?.n||0) && <p className="red">More timed completions than recorded offers. Check ingestion.</p>}
             <p><strong>{cohort ? `${completed} / ${cohort} (${Math.round(100 * completed / cohort)}%)` : 'Waiting for new players'}</strong> · Target 70%<br/><small>Provisional · {readout(completed,cohort,70)}</small></p>
             <p className="muted">New browsers on the updated opening, including setup. All offer responses count. Recent starts may still be playing. A decision is ready when the saved game reaches it.</p>
             <table className="pl wide books">
