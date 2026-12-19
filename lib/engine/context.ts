@@ -27,6 +27,10 @@ export type Situation = {
   // team
   morale: number; // 0..100
   heads: number;
+  lead?: boolean;
+  launchWindow?: boolean;
+  inflation?: number;
+  satisfaction?: number;
   marketers: number;
   fired: number; // people let go in the last six months
   care: number; // 0..1: how much the founder has looked after the team so far (0.5 = not known yet)
@@ -117,9 +121,13 @@ export function read(kind: Kind, fx: Fx, s: Situation, u: number): Read {
     if (s.quality >= 1.05 && s.hype < 45) add('hidden-gem', 1.25, 'the product is good and few people had heard of it');
     else if (s.quality < 0.78) { add('weak-product', 0.8, 'the product lets new customers down'); echo('refunds', u < 0.5 ? 1 : 2); }
     if (s.support < 0.6 || s.full > 0.97) { add('stretched', 0.9, s.full > 0.97 ? 'you were already full' : 'support was already behind'); echo('strain', u < 0.5 ? 1 : 2); }
+    if (s.lead) add('lead', 1.1, 'an experienced marketer has the team’s trust');
+    if (s.launchWindow) { add('launch-window', 1.09, 'you can reach buyers before a rival copies your launch'); echo('firstmover', 2); }
+    if ((s.inflation ?? 1) > 1.01) add('prices', Math.max(.82,1/(s.inflation || 1)), 'higher prices reduce purchasing power');
+    if ((s.satisfaction ?? 70) < 45) add('complaints', .9, 'unhappy customers discourage referrals');
     // market
     if (s.rival >= 0.6) add('rival-strong', 0.85, `${s.rivalName || 'your rival'} answered with offers of its own`);
-    else if (s.rival > 0 && s.rival <= 0.25) { add('rival-slow', 1.12, `${s.rivalName || 'your rival'} was slow to answer`); echo('firstmover', 2); }
+    else if (s.rival > 0 && s.rival <= 0.25) { add('rival-slow', 1.12, `${s.rivalName || 'your rival'} was slow to answer`); if (!s.launchWindow) echo('firstmover', 2); }
     if (s.season >= 1.1) add('season-up', 1.12, s.seasonName ? `it ran in the ${lower(s.seasonName)}` : 'buyers were in a spending mood');
     else if (s.season <= 0.93) add('season-down', 0.9, s.seasonName ? `it ran in the ${lower(s.seasonName)}` : 'buyers were holding back');
     // team
@@ -220,8 +228,8 @@ export function settle(q: Queued, s: Situation, x: { when: string; U: string }):
         text: `${because} with very little cash in the bank. A vendor was paid late this month and word got round the office.` };
     case 'attrition':
       if (s.morale >= 55) return null;
-      return { title: 'People are leaving after the cuts', from: 'Your team', good: false, fx: { morale: -4, hype: -2 },
-        text: `${because} when the team was already tired. Two good people have taken other offers, and they are telling friends why.` };
+      return { title: 'Your team is considering other offers', from: 'Your team', good: false, fx: { morale: -4, hype: -2 },
+        text: `${because} when the team was already tired. People are asking about job security and looking elsewhere.` };
     case 'firstmover':
       if (s.rival > 0.45) return null;
       return { title: `You got there before ${s.rivalName || 'your rival'}`, from: 'Your sales team', good: true, fx: { usersPct: 2, hype: 2 },
