@@ -27,7 +27,6 @@ const BUSINESSES = [
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi NCR', 'Hyderabad', 'Pune', 'Chennai'];
 
-const FONTS = 'https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&display=swap';
 /** The address painted under the name, the way each city writes one. */
 const ADDRESS: Record<string, string> = {
   Bengaluru: '14, 3rd Cross, Bengaluru', Mumbai: 'Gala 14, Mumbai', 'Delhi NCR': 'Shop 14, Block C, Delhi NCR',
@@ -63,8 +62,7 @@ export default function HomeExperience() {
   const business = BUSINESSES.find(([id]) => id === sector)?.[1] ?? '';
   const named = company.trim();
   return (
-    <main className={'rh-home' + (launching ? ' is-launching' : '') + (named ? ' is-named' : '')}>
-      <link rel="stylesheet" href={FONTS} precedence="default" />
+    <main className={'rh-home' + (launching ? ' is-launching' : '') + (named ? ' is-named' : '') + (named && founder.trim() ? ' is-ready' : '')}>
       <i className="rh-flash" aria-hidden="true" />
       <header className="rh-top">
         <Link className="rh-wordmark" href="/" aria-label="Runway home">Runway</Link>
@@ -77,6 +75,7 @@ export default function HomeExperience() {
           <h1 id="rh-title"><span key={story.id} className="rh-monday">{story.monday}</span> <span className="rh-friday">Founder by Friday.</span></h1>
           <p className="rh-pitch">Build an Indian startup from a rented garage to the listing bell. Sixteen kinds of business, six cities, and every decision is yours.</p>
         </section>
+        <p className="rh-hoarding" aria-hidden="true"><span>About one in ten make it.</span></p>
         <Kerb />
 
         <div className="rh-shop">
@@ -133,6 +132,7 @@ export default function HomeExperience() {
 
       <footer className="rh-road">
         <p className="rh-pitch rh-pitch-road">Build an Indian startup from a rented garage to the listing bell. Sixteen kinds of business, six cities, and every decision is yours.</p>
+        <i className="rh-drop" aria-hidden="true" /><i className="rh-drop" aria-hidden="true" /><i className="rh-drop" aria-hidden="true" />
         <nav aria-label="About Runway"><Link href="/about">About</Link><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link></nav>
       </footer>
       <i className="rh-rain" aria-hidden="true" />
