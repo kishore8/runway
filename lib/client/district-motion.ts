@@ -1,11 +1,7 @@
 // Months are zero-based, in simulation time. These are art directions, not live weather.
-const seasons:Record<string,number[]>={
- Bengaluru:[4,5,6,7,8,9],Mumbai:[5,6,7,8],Hyderabad:[5,6,7,8],Chennai:[9,10,11],
- Kochi:[5,6,7,8,9],Kolkata:[5,6,7,8],Pune:[5,6,7,8],'Delhi NCR':[6,7],
- London:[0,1,9,10,11],Lagos:[4,5,6,8,9],'Marina Bay':[0,10,11],'New York':[3,4,9]
-}
+import { rainyMonth } from '../engine/district-weather.ts'
 export function districtRain(city:string,month:number,skin:string){
- return skin==='monsoon'||(skin==='classic'&&!!seasons[city]?.includes(month%12))
+ return skin==='monsoon'||(skin==='classic'&&rainyMonth(city,month))
 }
 
 export function shower(T:any,low:boolean){

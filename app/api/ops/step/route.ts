@@ -11,6 +11,7 @@ const Body = z
   .object({
     f: z.string().regex(/^[a-z0-9]{8,24}$/), // random id of this browser's first game (localStorage), not a person
     k: z.enum(STEPS),
+    sector: z.string().regex(/^[a-z0-9_-]{1,40}$/i).optional(),
     t: z.number().int().min(0).max(30 * 86400), // seconds of visible play so far
     el: z.number().int().min(0).max(30 * 86400), // seconds since the game first opened in this browser
   })
@@ -23,6 +24,6 @@ export async function POST(req: Request) {
   const b = Body.safeParse(await req.json().catch(() => null));
   if (!b.success) return NextResponse.json({ ok: false }, { status: 400 });
   const user = await requireUser().catch(() => null);
-  track('step', b.data.k, '', user?.id, { f: b.data.f, t: b.data.t, el: b.data.el });
+  track('step', b.data.k, '', user?.id, { f: b.data.f, t: b.data.t, el: b.data.el, sector: b.data.sector, build: process.env.NEXT_PUBLIC_BUILD });
   return NextResponse.json({ ok: true });
 }

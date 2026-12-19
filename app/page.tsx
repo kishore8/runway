@@ -47,9 +47,9 @@ export default function Home() {
         {/* the city, not one face: players choose their own co-founder, so the hero should not look like the player */}
         <div className="lp-city" aria-hidden="true" />
         <div className="lp-copy">
-          <p className="noir-kicker">A startup strategy game</p>
+          <p className="noir-kicker">{INDIA_ONLY_STARTS ? 'India · Startup strategy' : 'Startup strategy'}</p>
           <h1>One idea.<br /><em>One runway.</em></h1>
-          <p className="lp-sub">{INDIA_ONLY_STARTS && 'Build an Indian startup. '}Your first hire wants equity. Your biggest rival wants your team. Build something that lasts before the cash runs out: list it, sell it for a fortune, lead your market, or run it for good.</p>
+          <p className="lp-sub">Win your first customer. Hire someone who believes in you. Then decide how much of your company you’ll give up to keep it alive.</p>
           <div className="row">
             <Link className="btn lp-go" href="/play">
               Play Runway
@@ -58,7 +58,7 @@ export default function Home() {
               Try a decision
             </Link>
           </div>
-          <p className="lp-free">Free to play in your browser</p>
+          <p className="lp-free">Free to play · No download</p>
         </div>
 
 

@@ -1,8 +1,42 @@
+import { rainyMonth } from './district-weather.ts'
 // Monthly operating decisions. Lock the commercial terms on confirmation, then
 // resolve against the people and facilities actually in place at the close.
 type Choice={id:string,label:string,detail:string,rate:number}
 const option=(id:string,label:string,detail:string,rate:number):Choice=>({id,label,detail,rate})
 const sectors={
+ health:{title:'Clinic calendar',metric:'Follow-ups due',unit:'patients',
+  help:'Every new consultation creates follow-up work. Care coordinators and your doctor network clear the waiting list.',
+  choices:[option('walkin','Open walk-in slots','See more new patients today and add follow-ups.',.012),option('rounds','Reserve follow-up slots','Clear waiting patients before opening new slots.',.006),option('care','Build care teams','Train coordinators for future months.',.009)]},
+ ev:{title:'Assembly and warranty',metric:'Warranty queue',unit:'scooters',
+  help:'Assembly plants increase output. Engineers and service centres keep warranty costs down.',
+  choices:[option('rush','Take a fleet order','Build more scooters with a higher defect risk.',.019),option('inspect','Inspect each battery','Slow the line and improve future yield.',.013),option('repair','Run a service camp','Clear warranty claims and win back riders.',.006)]},
+ skincare:{title:'Product launch',metric:'Customers awaiting restock',unit:'buyers',
+  help:'Samples build a waitlist. Formulation quality determines how many buyers return.',
+  choices:[option('sample','Send samples','Build interest before the launch.',.007),option('batch','Release a batch','Convert the waitlist and sell to walk-ins.',.014),option('refine','Refine the formula','Improve conversion on future releases.',.009)]},
+ chips:{title:'Kirana distribution',metric:'Stock on shelves',unit:'packs',
+  help:'Distributors add shelf space. Unsold packs expire after the next selling season.',
+  choices:[option('fill','Fill the shelves','Supply a large batch to retailers.',.016),option('taste','Run tastings','Use existing stock and grow repeat demand.',.008),option('rotate','Rotate stock','Reclaim slower sellers at a discount.',.003)]},
+ coffee:{title:'Roast calendar',metric:'Green coffee reserve',unit:'kg',
+  help:'Source beans from estates, then choose between wholesale volume and a slower premium roast.',
+  choices:[option('source','Buy green beans','Secure two batches for later roasting.',.012),option('micro','Roast small lots','Use less coffee and build a quality premium.',.006),option('hotel','Supply hotels','Roast a large batch for immediate sales.',.009)]},
+ shoes:{title:'Sizing and returns',metric:'Pairs awaiting exchange',unit:'pairs',
+  help:'A broad size range raises orders and exchanges. Fit work reduces future returns.',
+  choices:[option('range','Expand the size range','Ship extra pairs and accept more returns.',.016),option('fit','Run fitting sessions','Improve size accuracy before the next run.',.01),option('swap','Exchange returned pairs','Recover buyers and reduce refunds.',.004)]},
+ razor:{title:'Blade subscription',metric:'Active refills',unit:'members',
+  help:'Starter kits create recurring refill demand. Skipping fulfilment costs subscribers.',
+  choices:[option('starter','Subsidise starter kits','Grow membership with low upfront revenue.',.01),option('refill','Ship refill packs','Collect renewals before members cancel.',.007),option('bundle','Sell annual bundles','Take cash now and remove prepaid buyers from monthly refills.',.009)]},
+ logistics:{title:'Dispatch routes',metric:'Parcels awaiting delivery',unit:'parcels',
+  help:'Sorting hubs and dispatch staff set throughput. Overflow routes clear a backlog at a cost.',
+  choices:[option('pickup','Accept bulk pickups','Add merchant volume to the sorting queue.',.012),option('route','Consolidate routes','Improve future route density and serve regular pickups.',.008),option('express','Charter extra vans','Clear more parcels with rented capacity.',.017)]},
+ agri:{title:'Harvest allocation',metric:'Chilled produce',unit:'crates',
+  help:'Cold storage protects harvests. Buyers pay more for consistent supply.',
+  choices:[option('harvest','Collect the harvest','Sell part now and chill the surplus.',.014),option('market','Supply the mandi','Clear inventory at the current seasonal price.',.004),option('contract','Supply grocers','Build repeat contracts if you fulfil the full order.',.006)]},
+ prop:{title:'Property pipeline',metric:'Verified listings',unit:'homes',
+  help:'Field teams verify stock. Advisors convert listings through tours or exclusive mandates.',
+  choices:[option('verify','Verify new listings','Prepare properties for future visits.',.008),option('tour','Arrange site visits','Show several homes and close a share of tours.',.008),option('mandate','Sign exclusive mandates','Trade fewer closings for higher fees and referrals.',.011)]},
+ solar:{title:'Rooftop installations',metric:'Signed installations',unit:'roofs',
+  help:'Survey rooftops before installation. Skilled crews reduce repeat visits.',
+  choices:[option('survey','Survey rooftops','Build a pipeline of approved roofs.',.006),option('install','Install panels','Complete booked projects and collect balances.',.011),option('train','Train installation crews','Improve throughput and reduce rework.',.008)]},
  qcom:{title:'Dark store replenishment',metric:'Stock carried forward',unit:'baskets',
   help:'Dark stores and dispatch staff raise throughput. A warehouse keeps more unsold stock fresh.',
   choices:[
@@ -36,23 +70,52 @@ const sectors={
 }
 type Sector=keyof typeof sectors
 export type Inputs={sector:string,mi:number,users:number,revenue:number,season:number,health:number,free:number,
- staff:Record<string,number>,sites:Record<string,number>}
+ city?:string,calendarMonth?:number,district?:number,lastDistrict?:number,staff:Record<string,number>,sites:Record<string,number>}
 export type History={carry:number,quality:number,month:number}
-export type Order={sector:string,id:string,label:string,fee:number,month:number,volume:number,value:number,season:number}
+export type Order={sector:string,id:string,label:string,fee:number,month:number,volume:number,value:number,season:number,district?:ReturnType<typeof marketFocus>,local?:ReturnType<typeof localMarket>}
 export function config(sector:string){
  return Object.prototype.hasOwnProperty.call(sectors,sector)?sectors[sector as Sector]:undefined
 }
 const limit=(n:number,min=0,max=100)=>Math.max(min,Math.min(max,n))
+const areas:Record<string,[string,string]>={
+ Bengaluru:['Whitefield','Jayanagar'],Hyderabad:['HITEC City','Kukatpally'],Mumbai:['BKC','Chembur'],
+ Chennai:['Guindy','Anna Nagar'],Pune:['Hinjawadi','Kothrud'],'Delhi NCR':['Cyber City','Dwarka'],
+ Kolkata:['Sector V','Ballygunge'],Kochi:['Infopark','Kakkanad']
+}
+// These are fictional customer segments. Forecasts and settlement share the booked terms.
+export function marketFocus(x:Inputs,k=x.district||0){
+ const names=areas[x.city||'']||['Business district','Residential district']
+ const repeated=k>0&&k===x.lastDistrict
+ if(k===1)return {k,name:names[0],receipts:repeated?3:12,reach:-20,repeated}
+ if(k===2)return {k,name:names[1],receipts:-10,reach:repeated?6:25,repeated}
+ return {k:0,name:'Citywide',receipts:0,reach:0,repeated:false}
+}
+// Weather follows the city calendar, independent of cosmetic skins.
+export function localMarket(x:Inputs){
+ if(!x.city||x.calendarMonth==null)return undefined
+ const wet=rainyMonth(x.city,x.calendarMonth)
+ const delivery=['food','qcom','logistics'].includes(x.sector)
+ const field=['prop','solar','agri'].includes(x.sector)
+ const cover=Math.min(3,(x.staff.ops||0)+(x.sites.hub||0)+(x.sites.wh||0))
+ if(wet&&(delivery||field)){
+  const drag=Math.max(0,(field?12:9)-cover*3)
+  return {city:x.city,title:field?'Rain delays field work':'Monsoon traffic',pct:-drag,
+    note:'Each operations hire, hub or warehouse level offsets 3 points, up to 9.'}
+ }
+ if(wet&&['coffee','chips','edtech'].includes(x.sector))
+  return {city:x.city,title:'Rainy days indoors',pct:6,note:'Local demand lifts this month’s receipts.'}
+ return {city:x.city,title:wet?'Rainy season':'Clear routes',pct:0,note:'No change to plan receipts.'}
+}
 export function quote(x:Inputs,id:string):Order|undefined{
  const choice=config(x.sector)?.choices.find(c=>c.id===id)
  if(!choice)return
- return {sector:x.sector,id,label:choice.label,month:x.mi,season:x.season,fee:Math.round(limit(x.revenue,30000,40e9)*choice.rate),
+ return {sector:x.sector,id,label:choice.label,month:x.mi,season:x.season,...(x.city?{local:localMarket(x),district:marketFocus(x)}:{}),fee:Math.round(limit(x.revenue,30000,40e9)*choice.rate),
    volume:Math.max(10,Math.round(x.users*.04)),value:Math.max(0,Math.round(Math.min(x.revenue,40e9)*.025))}
 }
 export function opening(x:Inputs,h?:History){
  if(!h)return {carry:x.sector==='food'?65:x.sector==='saas'?3:0,quality:0}
  // Food spoils even if the player skips the next order.
- return {carry:x.sector==='qcom'&&x.mi>h.month?0:h.carry,quality:h.quality}
+ return {carry:['qcom','agri','chips'].includes(x.sector)&&x.mi>h.month?0:h.carry,quality:h.quality}
 }
 export function forecast(x:Inputs,o:Order,h?:History){
  const {id,volume:n,value}=o
@@ -60,6 +123,130 @@ export function forecast(x:Inputs,o:Order,h?:History){
  let {carry,quality}=opening({...x,mi:o.month},h)
  let users=0,sales=0,debt=0,summary='',lesson=''
  switch(o.sector){
+ case 'health':{
+  const patients=Math.round(n*(id==='walkin'?1.35:id==='care'?.4:.25))
+  if(id==='care')quality=Math.min(5,quality+1)
+  const slots=Math.round(n*(.15+.12*staff('sup')+.1*site('farm')+.1*quality+(id==='rounds'?1:0)))
+  const seen=Math.min(slots,carry)
+  carry+=Math.ceil(patients*.45)-seen
+  users=patients*.52+seen*.3-carry*.22
+  sales=value*(patients*.75+seen*.6)/n
+  debt=carry>n*.5?3:-2
+  summary=`${patients} new visits · ${seen} follow-ups completed · ${carry} due`
+  if(debt>0)lesson='Reserve slots before the waiting list grows further.'
+  break
+ }
+ case 'ev':{
+  if(id==='inspect')quality=Math.min(6,quality+1)
+  const made=Math.round(n*Math.min(1.6,.7+.25*site('farm')+.14*staff('ops'))*(id==='rush'?1.3:id==='repair'?.2:.85))
+  const defects=Math.ceil(made*Math.max(.01,(id==='rush'?.18:.055)-.015*quality-.012*staff('eng')))
+  const fixed=Math.min(carry,Math.floor(n*(.03+.09*site('hub')+(id==='repair'?.9:0))))
+  carry+=defects-fixed
+  sales=value*Math.max(0,made-defects-.45*carry)/n
+  users=made*.42+fixed*.65-carry*.7
+  debt=carry>n*.15?4:-2
+  summary=`${made} assembled · ${defects} new claims · ${fixed} repaired · ${carry} open`
+  if(debt>0)lesson='Warranty work is eating the margin. Book a service camp or expand servicing.'
+  break
+ }
+ case 'skincare':{
+  if(id==='refine')quality=Math.min(6,quality+1)
+  const buyers=id==='batch'?Math.min(carry,Math.round(n*(.6+.2*site('farm')))):0
+  const converted=Math.round(buyers*limit(.45+.07*quality+.05*site('lab'),0,.95))
+  carry=Math.round((carry-buyers)*.9)+(id==='sample'?Math.round(n*(1+.1*staff('mkt'))):0)
+  sales=value*(id==='batch'?.55+converted/n:.12)
+  users=converted+(id==='sample'?.2:.08)*n
+  summary=`${converted} sample conversions · ${carry} waiting · formula ${quality}/6`
+  break
+ }
+ case 'chips':{
+  const supplied=Math.round(n*(id==='fill'?1.6:id==='taste'?.6:.2))
+  const demand=Math.round(n*(id==='rotate'?1.6:.7+.07*quality+.1*staff('rep'))*limit(o.season,.7,1.4))
+  if(id==='taste')quality=Math.min(6,quality+1)
+  const sold=Math.min(demand,supplied+carry),expired=Math.max(0,carry-sold)
+  carry+=supplied-sold-expired
+  sales=value* sold/n*(id==='rotate'?.58:1)
+  users=.45*sold-.3*expired
+  summary=`${sold} sold · ${expired} expired · ${carry} on shelves`
+  break
+ }
+ case 'coffee':{
+  if(id==='source')carry+=2*n
+  const kg=Math.min(carry,Math.round(n*(id==='source'?0:id==='micro'?.7:1.45)*(.9+.1*site('farm'))))
+  if(id==='micro')quality=Math.min(5,quality+1)
+  carry-=kg
+  sales=value*kg/n*(id==='micro'?1.2+.09*quality:1)
+  users=kg*(id==='micro'?.65:.29)
+  summary=`${kg} kg roasted · ${carry} kg in reserve · premium grade ${quality}/5`
+  break
+ }
+ case 'shoes':{
+  if(id==='fit')quality=Math.min(6,quality+1)
+  const shipped=Math.round(n*(id==='range'?1.3:id==='swap'?.3:.74))
+  const returns=Math.round(shipped*Math.max(.025,(id==='range'?.24:.12)-quality*.025-.015*site('lab')))
+  const swapped=Math.min(carry,Math.round(n*((id==='swap'?.95:.02)+.07*staff('sup'))))
+  carry+=returns-swapped
+  sales=value*Math.max(0,shipped+swapped*.45-returns-.35*carry)/n
+  users=shipped*.46+swapped*.6-carry*.5
+  summary=`${shipped} shipped · ${returns} new returns · ${swapped} exchanged · ${carry} waiting`
+  debt=carry>n*.25?3:-1
+  break
+ }
+ case 'razor':{
+  const joined=id==='starter'?Math.round(n*(1+.08*staff('rep'))):0
+  const packed=Math.min(carry,id==='starter'?0:Math.round(n*(.8+.2*site('farm'))))
+  const cancelled=Math.round((carry-packed)*.3)
+  carry+=joined-cancelled-(id==='bundle'?packed:Math.round(packed*.08))
+  sales=value*(joined*.25+packed*(id==='bundle'?1.65:1))/n
+  users=joined*.6-cancelled
+  summary=`${joined} new members · ${packed} supplied · ${cancelled} cancelled · ${carry} active`
+  break
+ }
+ case 'logistics':{
+  if(id==='route')quality=Math.min(6,quality+1)
+  const arriving=Math.round(n*(id==='pickup'?1.6:.65))
+  const served=Math.min(carry+arriving,Math.floor(n*(.55+.12*staff('ops')+.18*site('farm')+.08*quality+(id==='express'?1:0))))
+  carry+=arriving-served
+  sales=value*served/n
+  users=served*.46-carry*.28
+  debt=carry>n*.4?3:-2
+  summary=`${served} delivered · ${carry} delayed · route density ${quality}/6`
+  if(debt>0)lesson='Hire operations staff or rent vans before the next pickup.'
+  break
+ }
+ case 'agri':{
+  const crates=carry+(id==='harvest'?2*n:0)
+  const sold=Math.min(crates,Math.round(n*(id==='market'?2:id==='contract'?1:.75)))
+  if(id==='contract')quality=limit(quality+(sold>=n?1:-1),0,5)
+  carry=Math.floor((crates-sold)*Math.min(.98,.48+.2*site('wh')))
+  sales=value* sold/n*(id==='contract'?1.2+quality*.1:id==='market'?limit(o.season,.7,1.4):.85)
+  users=sold*.44
+  summary=`${sold} sold · ${crates-sold-carry} spoiled · ${carry} chilled · contracts ${quality}/5`
+  break
+ }
+ case 'prop':{
+  if(id==='verify')carry+=Math.round(n*(1.2+.18*site('wh')))
+  const visits=Math.min(carry,id==='verify'?0:Math.round(n*((id==='tour'?1:.5)+.1*staff('rep'))))
+  const deals=Math.round(visits*(.28+.025*quality+.02*Math.min(5,site('lab'))))
+  if(id==='mandate'&&deals)quality=Math.min(6,quality+1)
+  carry-=deals
+  sales=value*deals/n*(id==='mandate'?5:3)
+  users=deals*1.5
+  summary=`${visits} visits · ${deals} deals · ${carry} listings · referrals ${quality}/6`
+  break
+ }
+ case 'solar':{
+  if(id==='survey')carry+=Math.round(n*(1.4+.12*staff('rep')))
+  if(id==='train')quality=Math.min(5,quality+1)
+  const assigned=id==='install'?Math.min(carry,Math.round(n*(.6+.2*site('farm')+.1*quality))):0
+  const revisit=Math.round(assigned*Math.max(.02,.19-.03*quality-.02*staff('eng')))
+  carry-=assigned-revisit
+  sales=value*1.45*(assigned-revisit)/n
+  users=(assigned-revisit)*.7
+  debt=revisit>n*.1?2:-1
+  summary=`${assigned-revisit} roofs completed · ${revisit} revisits · ${carry} pending · skill ${quality}/5`
+  break
+ }
  case 'qcom':{
   const demand=Math.round(n*limit(o.season,.75,1.5))
   const stock=carry+Math.round(n*(id==='bulk'?1.25:id==='lean'? .65:0))
@@ -136,6 +323,11 @@ export function forecast(x:Inputs,o:Order,h?:History){
   break
  }
  }
+ if(o.local?.pct)sales*=1+o.local.pct/100
+ if(o.district){
+  sales*=1+o.district.receipts/100
+  if(users>0)users*=1+o.district.reach/100
+ }
  const overflow=Math.max(0,Math.round(users)-Math.floor(x.free))
  if(overflow)lesson=`Capacity blocked ${overflow} potential customers. Expand before the next push.`
  return {summary,lesson,carry,quality,month:o.month+1,sales:Math.round(sales),debt,
@@ -144,6 +336,9 @@ export function forecast(x:Inputs,o:Order,h?:History){
 
 export function lock(x:Inputs,id:string,h?:History){
  const {carry,quality}=opening(x,h)
+ if(!carry&&['micro','hotel','refill','bundle','market','contract','tour','mandate','install'].includes(id))return 'Build up '+config(x.sector)?.unit+' first'
+ if(!carry&&['rounds','repair','swap'].includes(id))return 'No backlog'
+ if(quality>=5&&['care','train'].includes(id)||quality>=6&&['refine','fit','route'].includes(id))return 'Fully upgraded'
  if(id==='clear'&&!carry)return 'No stock left'
  if(id==='audit'&&!carry)return 'No outstanding alerts'
  if(id==='trials'&&carry>=24)return 'Pipeline full'
