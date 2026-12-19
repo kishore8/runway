@@ -11,7 +11,14 @@
  */
 
 /** In the order a new player meets them. The health page lists them in this order. */
+export const OPENING = [
+  'opening_v2', 'site_prompt', 'site_chosen', 'doors_open', 'order_paid',
+  'rival_prompt', 'rival_answer', 'crisis_prompt', 'crisis_answer', 'offer_prompt', 'offer_answer',
+] as const;
+
 export const STEPS = [
+  ...OPENING,
+  'hire_prompt', 'first_employee', 'offer_taken', 'offer_counter', 'offer_pass', 'offer_custom', 'opening_15',
   'open', // the game screen loaded
   'intro_idea', // set-up: past name and story, choosing a business
   'intro_name', // set-up: reached naming the company and picking the city
@@ -34,8 +41,10 @@ const DAY = 864e5;
 const FIRST_DAY = DAY;
 const RETIRE = 8 * DAY;
 
-export type Rec = { id: string; t0: number; day: string; act: number; done: string[]; on: boolean };
-export type Snap = { phase: string; mi: number; mrr: number; team: number };
+export type Rec = { id: string; t0: number; day: string; act: number; done: string[]; on: boolean; runKey?: number; sector?: string };
+export type Snap = { phase: string; mi: number; mrr: number; team: number; runKey?: number; sector?: string; workplace?: { site: number | null; opened: boolean };
+  firstOrder?: unknown; firstHireId?: unknown; candidates?: boolean; beat?: string;
+  flags?: { rivalMet?: string; crisisMet?: string; angelMet?: string } };
 
 export const istDay = (ms: number) => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 10);
 
@@ -49,7 +58,7 @@ export function load(raw: string | null): Rec | null {
   try {
     const r = JSON.parse(raw);
     if (!r || typeof r.id !== 'string' || !/^[a-z0-9]{8,24}$/.test(r.id) || !Number.isFinite(r.t0)) return null;
-    return { id: r.id, t0: r.t0, day: String(r.day || istDay(r.t0)), act: Math.max(0, Number(r.act) || 0), done: Array.isArray(r.done) ? r.done.filter((k: unknown) => typeof k === 'string') : [], on: r.on !== false };
+    return { id: r.id, t0: r.t0, day: String(r.day || istDay(r.t0)), act: Math.max(0, Number(r.act) || 0), done: Array.isArray(r.done) ? r.done.filter((k: unknown) => typeof k === 'string') : [], on: r.on !== false, ...(Number.isInteger(r.runKey) ? { runKey: r.runKey, sector: r.sector } : {}) };
   } catch {
     return null;
   }
@@ -89,8 +98,35 @@ export function observe(rec: Rec, s: Snap, now: number): Step[] {
     if (ok && mark(rec, k, now)) out.push(k);
   };
   const live = s.phase === 'garage' || s.phase === 'hq';
+  if (live && s.runKey != null) {
+    if (rec.runKey != null && rec.runKey !== s.runKey) return [];
+    rec.runKey = s.runKey;
+    rec.sector = s.sector;
+  }
   hit('started', live);
   if (!rec.done.includes('started')) return out; // nothing below counts for a company this record did not see start
+  if (live && s.workplace && rec.done.includes('opening_v2')) {
+    const f = s.flags || {};
+    hit('site_prompt', true);
+    hit('site_chosen', s.workplace.site != null);
+    hit('doors_open', !!s.workplace.opened);
+    hit('order_paid', !!s.firstOrder);
+    hit('hire_prompt', !!s.candidates);
+    hit('first_employee', !!s.firstHireId);
+    hit('rival_prompt', s.beat === 'rival');
+    hit('rival_answer', !!f.rivalMet);
+    hit('crisis_prompt', s.beat === 'crisis');
+    hit('crisis_answer', !!f.crisisMet);
+    hit('offer_prompt', s.beat === 'angel');
+    if (f.angelMet && s.firstOrder && f.rivalMet && f.crisisMet && !rec.done.includes('offer_answer')) {
+      hit('offer_answer', true);
+      hit('offer_taken', f.angelMet === 'took');
+      hit('offer_counter', f.angelMet === 'negotiated');
+      hit('offer_pass', f.angelMet === 'declined');
+      hit('offer_custom', f.angelMet === 'custom');
+      hit('opening_15', rec.act <= 900);
+    }
+  }
   hit('month1', live && s.mi >= 1);
   hit('hire', live && s.team > 0);
   hit('month3', live && s.mi >= 3);
@@ -109,5 +145,5 @@ export function tick(rec: Rec, sec: number, now: number): Step[] {
   return out;
 }
 
-/** What the browser sends for one step: the record id, the step, and minutes of play so far. */
-export const payload = (rec: Rec, k: Step, now: number) => ({ f: rec.id, k, t: Math.round(rec.act), el: Math.round((now - rec.t0) / 1000) });
+/** What the browser sends for one step: the record id, the step, and seconds of play so far. */
+export const payload = (rec: Rec, k: Step, now: number) => ({ ...(rec.sector ? { sector: rec.sector } : {}), f: rec.id, k, t: Math.round(rec.act), el: Math.round((now - rec.t0) / 1000) });

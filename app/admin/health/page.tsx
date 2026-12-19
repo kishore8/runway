@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import SiteHeader from '@/app/site-header';
 import { requireUser, adminClient } from '@/lib/supabase/server';
-import { STEPS } from '@/lib/client/funnel';
+import { OPENING, STEPS } from '@/lib/client/funnel';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Health · Runway', robots: { index: false } };
@@ -46,6 +46,24 @@ type Retention = { new_players?: number; days?: Record<string, { eligible: numbe
 
 /** What each first-session step means, in the order a new player meets them (lib/client/funnel.ts). */
 const STEP_LABEL: Record<(typeof STEPS)[number], string> = {
+  opening_v2: 'New browser · current opening',
+  site_prompt: 'Workplace setup ready',
+  site_chosen: 'Chose a workplace',
+  doors_open: 'Opened for business',
+  order_paid: 'Received first payment',
+  hire_prompt: 'First candidates available',
+  first_employee: 'Hired a named employee',
+  rival_prompt: 'Rival decision ready',
+  rival_answer: 'Responded to rival',
+  crisis_prompt: 'Crisis decision ready',
+  crisis_answer: 'Resolved crisis',
+  offer_prompt: 'Investment offer ready',
+  offer_answer: 'Resolved investment offer',
+  offer_taken: 'Accepted original offer',
+  offer_counter: 'Accepted negotiated terms',
+  offer_pass: 'Declined investment',
+  offer_custom: 'Custom response',
+  opening_15: 'Resolved within 15 minutes',
   open: 'Opened the game',
   intro_idea: 'Set-up: choosing a business',
   intro_name: 'Set-up: naming the company',
@@ -90,6 +108,8 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
     adminClient().rpc('retention_summary', { p_days: 90 }),
   ]);
   const first = (fs.data || {}) as FirstSession;
+  const cohort = first.steps?.opening_v2?.n || 0;
+  const completed = first.steps?.opening_15?.n || 0;
   const back = (ret.data || {}) as Retention;
   const f = (fun.data || {}) as Funnel;
   const s = (data || {}) as Summary;
@@ -145,31 +165,34 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
           <p className="red">Could not load the first session: {fs.error.message}. Has migration 031 been run?</p>
         ) : (
           <>
-            <p className="muted">
-              Browsers that opened the game for the first time in this period ({first.opened || 0}), how many reached each step on their first day,
-              and the median play time it took. The biggest drop between two rows is the next thing to fix. Target: 70% of new players reach 15 minutes of play.
-            </p>
+            <h3>First offer resolved within 15 minutes of visible play</h3>
+            <p><strong>{cohort ? `${completed} / ${cohort} (${Math.round(100 * completed / cohort)}%)` : 'Waiting for new players'}</strong> · Target 70%</p>
+            <p className="muted">New browsers on the updated opening, including setup. All offer responses count. Recent starts may still be playing. A decision is ready when the saved game reaches it.</p>
             <table className="pl wide books">
-              <thead><tr><th>Step</th><th className="num">Players</th><th className="num">Of those who opened</th><th className="num">Lost since the step before</th><th className="num">Median time</th></tr></thead>
+              <thead><tr><th>Opening</th><th>Players</th><th>Of cohort</th><th>Drop from previous</th><th>Median play time</th></tr></thead>
               <tbody>
-                {STEPS.map((k, i) => {
+                {OPENING.map((k, i) => {
                   const row = first.steps?.[k];
                   const n = row?.n || 0;
-                  const prev = i ? first.steps?.[STEPS[i - 1]]?.n || 0 : 0;
-                  const lost = i && prev ? Math.round(((prev - n) / prev) * 100) : null;
-                  return (
-                    <tr key={k}>
-                      <td>{STEP_LABEL[k]}</td>
-                      <td className="num">{n}</td>
-                      <td className="num muted">{first.opened ? Math.round((n / first.opened) * 100) + '%' : ''}</td>
-                      <td className={'num' + (lost != null && lost >= 30 ? ' red' : ' muted')}>{lost != null && lost > 0 ? `−${lost}%` : ''}</td>
-                      <td className="num muted">{k === 'back' ? '' : mins(row?.median_s)}</td>
-                    </tr>
-                  );
+                  const prev = i ? first.steps?.[OPENING[i - 1]]?.n || 0 : 0;
+                  const lost = prev && n <= prev ? Math.round((prev - n) * 100 / prev) : null;
+                  return <tr key={k}>
+                    <td>{STEP_LABEL[k]}</td><td>{n}</td>
+                    <td>{cohort ? Math.round(n * 100 / cohort) + '%' : '—'}</td>
+                    <td className={lost != null && lost >= 30 ? 'red' : 'muted'}>{lost == null ? '—' : lost + '%'}</td>
+                    <td>{mins(row?.median_s)}</td>
+                  </tr>;
                 })}
               </tbody>
             </table>
-            <p className="muted" style={{ marginTop: 10 }}>Some steps can come in a different order (month 3 before a first hire), so a later row can be higher than the one above it.</p>
+            <h3>Other milestones and choices</h3>
+            <p className="muted">Independent totals for first-day play, including older versions where tracked. Hiring is optional. Return visits are counted separately after the first day.</p>
+            <table className="pl wide books">
+              <thead><tr><th>Milestone</th><th>Players</th><th>Median play time</th></tr></thead>
+              <tbody>{STEPS.filter(k => !OPENING.some(step => step === k)).map(k => (
+                <tr key={k}><td>{STEP_LABEL[k]}</td><td>{first.steps?.[k]?.n || 0}</td><td>{k === 'back' ? '' : mins(first.steps?.[k]?.median_s)}</td></tr>
+              ))}</tbody>
+            </table>
           </>
         )}
         <h2 style={{ marginTop: 28 }}>Players coming back</h2>

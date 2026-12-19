@@ -468,7 +468,7 @@ const ARCH=()=>{const s=sec()||{};return archFor(s.id,s.base)},SK0=()=>SKIN[ARCH
 /* the business kit for this sector in this country (lib/engine/kits.ts), merged over the business-type skin:
    real names for every building and role, what this kind of company does not have, and what it cannot run without */
 const KITC: any={};
-function KIT(){const s=sec()||{},id=s.id||S.sector,key=id+'|'+CTRY+'|'+ARCH();if(KITC[key])return KITC[key];const k: any=KITS[id]||KITS[s.base]||{},c=(k.c&&k.c[CTRY])||{},a: any=SK0();
+function KIT(s=sec()||{}){const id=s.id||S.sector,arch=archFor(s.id,s.base),key=id+'|'+CTRY+'|'+arch;if(KITC[key])return KITC[key];const k: any=KITS[id]||KITS[s.base]||{},c=(k.c&&k.c[CTRY])||{},a: any=SKIN[arch]||SKIN.software;
  const b: any={...a.b},r: any={...a.r};for(const src of [k.b||{},c.b||{}])for(const t in src){const x: any=src[t],prev=(a.b as any)[t]||{},mech=(prev.d||B[t]&&B[t].d||'');b[t]={n:x.n,g:x.g||prev.g,d:mech,w:x.w||''}}
  for(const src of [k.r||{},c.r||{}])for(const t in src){const x: any=src[t],prev=(a.r as any)[t]||{};r[t]={n:x.n,d:prev.d,w:x.w}}
  const no=[...new Set([...(k.no||[]),...(c.no||[])])].filter(t=>t!=='hq'&&t!=='cafe'&&t!=='farm'&&t!=='lab'),noR=[...new Set([...(k.noR||[]),...(c.noR||[])])].filter(x=>!['cfo','hr','fin'].includes(x));
@@ -1521,6 +1521,14 @@ function campusStep(credit:number,offline:boolean){
  })
 }
 const deployed=(r:string)=>!!(S?.campus?.['bot'+r]&&!S.campus.off?.[r]&&st(r)>0)
+/** Read the same HQ requirements used by build(). */
+export function upcomingSites(){
+ if(S.phase!=='hq')return []
+ const level=hqL()
+ return Object.keys(B).filter(t=>B[t].need>level&&bOK(t))
+  .map(t=>({t,name:bname(t),need:Number(B[t].need),left:B[t].need-level}))
+  .sort((a,b)=>a.need-b.need)
+}
 export function campusOptions(){
  return Campus.projectOptions(S).filter(p=>p.site.some(bOK)).map(p=>({...p,
    fee:p.role?Math.round(roleSal(p.role)*.15*cityMul('sal')):0,
@@ -2315,10 +2323,32 @@ const segChurn=()=>{if(!S.clim||S.phase!=='hq')return 1;const m=segMix(),r=S.riv
  return (m.budget*1.35*cheaper+m.main+m.premium*.75*qok+m.business*sup)*opsChurn()};
 function econ(){const u=Math.max(1,S.users),arpu=mrr()/u,vp=.1*cityMul('ops'),margin=arpu*(1-vp),ch=churnM(),cac=cacV();
  return{arpu:Math.round(arpu),margin:Math.round(margin),churn:Math.round(ch*1000)/10,cac,ltv:Math.round(margin/Math.max(.005,ch)),ltvcac:Math.round(margin/Math.max(.005,ch)/cac*10)/10,payback:Math.round(cac/Math.max(1,margin)*10)/10,bm:burnMult(),mktUsers:Math.round(lev().budget/cac),ps:Math.round(PS()*10)/10,up:Math.round((CAMP()?UP():1)*100)/100,reach:Math.round(RCH()*10)/10,list:Math.round(sec().vpu*PU()*cityMul('arpu'))}}
+/** The CFO may reduce marketing, never spend more or touch salaries. */
+export function financeOrder(){
+ const months=S.financeFloor||0, budget=lev().budget
+ const room=months?Math.floor((S.cash/months-(netBurn()-budget))/1000)*1000:budget
+ return {months,budget,limit:Math.max(0,Math.min(budget,room)),active:st('cfo')>0,short:room<0}
+}
+function reviewFinanceOrder(){
+ if(!S.financeFloor||!st('cfo')||S.phase!=='hq')return
+ const o=financeOrder()
+ if(o.limit>=o.budget)return
+ lev().budget=o.limit
+ S.financeNote='CFO reduced monthly marketing from '+money(o.budget)+' to '+money(o.limit)+' to protect '+o.months+' months of runway.'+(o.short?' Further savings are needed.':'')
+ log(S.financeNote)
+}
+function financeRule(a:any){
+ if(S.phase!=='hq'||![0,6,12,18].includes(a.p)||(!st('cfo')&&a.p!==0))return 'unavailable'
+ S.financeFloor=a.p
+ delete S.financeNote
+ reviewFinanceOrder()
+ toast(S.financeNote||(a.p?'CFO runway target updated.':'Manual spending restored.'))
+}
 function setLevers(a: any){const L=lev(),n=(v: any,lo: any,hi: any,d: any)=>{v=Number(v);return Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d};
  L.price=Math.round(n(a.price,.7,1.5,L.price)*100)/100;L.disc=Math.round(n(a.disc,0,40,L.disc));L.budget=Math.round(n(a.budget,0,BUDMAX,L.budget)/1000)*1000;
  if(Array.isArray(a.mix)&&a.mix.length===3){const m=a.mix.map((v: any)=>n(v,0,100,0)),t=m[0]+m[1]+m[2];if(t>0)L.mix=m.map((v: any)=>Math.round(v/t*100))}
  if(a.plan&&typeof a.plan==='object'){const mo=int(a.plan.months,1,4)??2,pb=Number(a.plan.budget),pd=Number(a.plan.disc);S.budgetPlan={...(Number.isFinite(pb)?{budget:Math.max(0,Math.round(pb/1000)*1000)}:{}),...(Number.isFinite(pd)?{disc:Math.max(0,Math.min(40,Math.round(pd)))}:{}),at:(S.mi||0)+mo}}
+ reviewFinanceOrder()
  log(`New plan: price ${Math.round(L.price*100)}% of list, ${L.disc}% discount, marketing ${money(L.budget)} a month.`)}
 /* ---------- board meetings, cash crunch, debt ---------- */
 /* months of cash left, as the board says it: never "1 months" or "0 months" */
@@ -3314,7 +3344,7 @@ function cbStep(){const L=S.cb;if(!L||!L.length||S.phase!=='hq')return;const mi=
  const m=Math.max(0,mrr()),offer=c.k==='fan'?Math.max(150000,Math.round(m*.8/1000)*1000):c.k==='lost'?Math.max(100000,Math.round(m*.3/1000)*1000):Math.max(50000,Math.round(payroll()*.1/1000)*1000);
  const e=(CALLBACKS as any)[c.k].make({quote:c.q,when:dstr(c.mi),co:S.co,rival:(S.rival&&S.rival.n)||'',offer,money,U:U(),nth:(S.cbN||0)});if(c.k==='fan')S.cbN=(S.cbN||0)+1;
  inboxAdd({cb:1,title:e.title,text:e.text,learn:e.learn,from:'Because you…',exp:mi+2,c:e.c})}
-function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();peopleStep();pledgeStep();habitMonth();cbStep();const due=(S.later||[]).findIndex((x: any)=>x.at<=(S.mi||0));
+function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;/* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();reviewFinanceOrder();peopleStep();pledgeStep();habitMonth();cbStep();const due=(S.later||[]).findIndex((x: any)=>x.at<=(S.mi||0));
  if(due>=0){const x: any=S.later.splice(due,1)[0],L=(LATER as any)[x.k];if(L){const fx=L.fx(arr()),c0=S.cash,u0=S.users,m0=S.morale;ap(fx,L.title);trailPush('It came back: '+L.title,'later',S.cash-c0,S.users-u0,S.morale-m0);log(`${L.title}: ${L.text}`,fx.cash<0||fx.hype<0||fx.usersPct<0?'bad':'good');inboxAdd({title:'It came back: '+L.title,text:L.text,from:L.from||advisor(),fx,applied:1})}}
  if(S.phase==='hq'){const a=ARCH(),x: any={hype:S.hype,qual:mQual(),consumer:a!=='software',regulated:['fintech','marketplace','health','food'].includes(a),share:mShare(),mi:S.mi||0,heads:heads(),finLead:st('fin')+st('cfo')>0,cash:S.cash,rivalStr:S.rival?S.rival.str:.5,winter:!!(S.clim&&S.clim.k==='winter'),goal:S.goal||0};
   const R=(S.rareSt=S.rareSt||{});let fired=false;
@@ -3897,6 +3927,19 @@ function firstBuyer(){
  for(let i=0;i<names.length;i++){const n=names[(start+i)%names.length];if(!others.some(o=>o.startsWith(n+' ')))return n}
  return names[start]
 }
+/** Preview a candidate business without replacing the active founder or consuming randomness. */
+export function sectorPreview(id:string){
+ const sc=SECTORS.find(x=>x.id===id&&!x.hidden)
+ if(!sc)return null
+ const kit=KIT(sc)
+ const site=kit.must.find((m:any)=>B[m.t])?.t||'farm'
+ const roles:string[]=(kit.first||[]).filter((r:string)=>ROLES[r]&&!kit.noR.includes(r))
+ return {
+  site:kit.b[site]?.n||B[site].n,
+  roles:roles.slice(0,2).map(r=>kit.r[r]?.n||ROLES[r].n),
+  request:((PK&&firstRequestsAbroad[id])||firstRequests[id])?.[0]
+ }
+}
 export function firstOrderInfo(){
  if(!workplaceInfo(S)?.opened||S.firstOrder||!S.workplace.lead)return null
  const [request,personal,standard,reply]=(PK&&firstRequestsAbroad[S.sector])||firstRequests[S.sector]||['Can you help me get started today?','Help me personally','Send instructions','Everything is working now.']
@@ -3932,6 +3975,7 @@ export function firstHireInfo(){
  const pay=hiringPreview()
  if(!pay)return null
  const buyer=S.firstOrder.buyer
+ const alum=(S.alumni||[]).find((x:any)=>x.role===role&&x.n&&x.n!==buyer&&!(x.after>S.mi))
  const choices=[
   {n:pickName('f','firstAmbition',1),tr:'ambitious',label:'Ambitious',
    quote:`I saw the receipt from ${buyer}. Give me a shot at leading a launch and I’ll find the next ten customers.`,
@@ -3940,16 +3984,24 @@ export function firstHireInfo(){
    quote:`You kept the first receipt. I like that. I want to be the person ${buyer} can call when something goes wrong.`,
    strength:'Shares customer calls when a rival launches, saving morale.'}
  ]
- return {role,title:rn(role),pay,choices}
+ if(alum&&!choices.some(q=>q.n===alum.n))choices.push({
+  n:alum.n,tr:alum.tr,label:'Former teammate',
+  quote:'I remember our days at '+(alum.co||'the last company')+'. Want to build this one together?',
+  strength:'Returns with '+alum.xp+' XP and a head start on trust.'
+ })
+ return {role,title:rn(role),pay,choices,alum}
 }
 function firstHireAct(a:any){
  const info=firstHireInfo()
- if(!info||!(a.i===0||a.i===1)||typeof a.on!=='boolean'||a.t!==String(S.mi))return 'not now'
+ if(!info||!Number.isInteger(a.i)||!info.choices[a.i]||typeof a.on!=='boolean'||a.t!==String(S.mi))return 'not now'
  const candidate=info.choices[a.i]
  if(info.pay.after!=null&&info.pay.after<1)return 'insufficient runway'
- const p=personJoin(info.role,null)
+ const returning=a.i===2?info.alum:null
+ const p=personJoin(info.role,returning)
  if(!p)return 'not now'
- p.n=candidate.n;p.tr=candidate.tr;p.trust=a.on?60:50
+ if(returning)S.alumni=S.alumni.filter((x:any)=>x!==returning)
+ else {p.n=candidate.n;p.tr=candidate.tr}
+ p.trust=returning?70:a.on?60:50
  S.firstHireId=p.id
  S.team++
  const what='the lead on our next launch'
@@ -4023,6 +4075,7 @@ const ACTIONS={
  cityLead:(a: any)=>{if(S.phase!=='hq')return 'not now';const c=S.cities[int(a.i,1,99)??-1];if(!c||c===homeCity())return 'bad city';const L=(S.leads=S.leads||{});if(!a.id){delete L[c];return null}const p=(S.ppl||[]).find((x: any)=>x.id===a.id);if(!p)return 'bad person';for(const k in L)if(L[k]===p.id)delete L[k];L[c]=p.id;p.trust=Math.min(100,(p.trust??50)+5);log(`${p.n} now leads ${c}.`,'good');return null},
  founderYear:yearAct,
  operate,
+ financeRule,
  campus:campusAct,
  builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=builderCost();if(S.cash<c){toast(`Not enough cash: another builder costs ${money(c)}`);return 'cash'}S.cash-=OUT(c,'hire','Another builder crew');S.builders++;campusStep(0,false);log('You hired another builder.','good')},
  pitch:()=>{if(S.phase!=='hq'||M)return 'not now';const g=GOALS[S.goal];if(g&&g.ipo)return pitchStart();return raiseStart()},
@@ -4042,12 +4095,20 @@ const ACTIONS={
  speed:(a: any)=>{const v=int(a.v,1,3);if(v)S.speed=v},
  ai:(a: any)=>{S.aiOn=!!a.on}};
 function advanceNow(now: any,mode: any){NOWRT=now;alRefill(now);if(mode!=='predict'){awayCheck(now);opsDaily(now);liveStep(now);worldStep(now);calStep(now)}if(S.phase!=='hq'){S.ts=now;return}let el=(now-(S.ts||now))/1000;if(!(el>0))return;
- /* Up to 90 seconds since the last save counts as live play (the server only saves a refresh when something changed);
-    longer gaps are an offline catch-up, capped at 10 minutes. */
- const offline=el>90&&mode!=='predict';/* the campus waits while you are away: no months pass without you */let dt=offline?0:Math.min(el,90)*(S.speed||1);const up0=S.b.filter((b: any)=>b.up).length,hq0=(S.pend||[]).length;if(offline){waitShrink(Math.min(el,3600));tick(0,'offline')}const m=mode==='predict'?'predict':offline?'offline':'live';
+ /* Only committed work progresses during long absences. No payroll or month deadlines. */
+ const offline=el>90&&mode!=='predict';/* the campus waits while you are away: no months pass without you */let dt=offline?0:Math.min(el,90)*(S.speed||1);const pendingBuilds=offline?S.b.filter((b:any)=>b.up||b.queued).map((b:any)=>({i:b.i,lvl:b.lvl||0,t:b.t})):[]
+ const pendingJobs=offline?[...(S.campus?.jobs||[])]:[]
+ const hq0=(S.pend||[]).length
+ const replies=()=> (S.fr?.inv||[]).filter((x:any)=>x.st==='asked'||x.st==='meeting').length
+ const beforeReplies=offline?replies():0, diligence=offline&&!!S.fr?.dd
+ if(offline){waitShrink(Math.min(el,8*3600));tick(0,'offline')}const m=mode==='predict'?'predict':offline?'offline':'live';
  const c0=S.cash;while(dt>0){const d: any=Math.min(1,dt);tick(d,m);dt-=d;if(S.phase!=='hq')break}S.ts=now;
  /* game months wait for you, so cash rarely moves while you are away: report what did happen (builds and hires that finished), and stay quiet when nothing did */
- if(offline&&el>=60){const dc=Math.round(S.cash-c0),built=Math.max(0,up0-S.b.filter((b: any)=>b.up).length),hired=Math.max(0,hq0-(S.pend||[]).length),bits=[];if(built)bits.push(`${built} building${built>1?'s':''} finished`);if(hired)bits.push(`${hired} hire${hired>1?'s':''} joined`);if(dc)bits.push(`${dc>0?'+':''}${money(dc)}`);
+ if(offline&&el>=60){const dc=Math.round(S.cash-c0),built=pendingBuilds.filter((x:any)=>S.b.some((b:any)=>b.i===x.i&&b.lvl>x.lvl)).length,hired=Math.max(0,hq0-(S.pend||[]).length),bits=[];if(built)bits.push(`${built} building${built>1?'s':''} finished`);if(hired)bits.push(`${hired} hire${hired>1?'s':''} joined`);if(dc)bits.push(`${dc>0?'+':''}${money(dc)}`);
+  for(const j of pendingJobs)if(!S.campus.jobs.includes(j))bits.push(j.title+' finished')
+  if(replies()<beforeReplies)bits.push('Investor updates ready')
+  if(diligence&&!S.fr?.dd)bits.push('Due diligence completed')
+  if(bits.length)S.returnReport={at:now,mins:Math.round(el/60),items:bits.slice(0,12)}
   if(bits.length){const t=bits.join(', ');log(`While you were away (${Math.round(el/60)} min): ${t}.`,'good');emit({t:'away',mins:Math.round(el/60),cash:dc,text:t})}}}
 /* The customer rescale (see PS above). Campus games saved before it count customers in the old, smaller units: bring them, and
    their customer history (ramped from the first campus month), to real customers. Revenue does not move. */

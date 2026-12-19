@@ -440,3 +440,37 @@ body:has(.noir-ranks){background:#080f1e}
 
 .rw-film-top{padding-right:132px}
 .rw-film-top button{position:absolute;right:0;top:50%;transform:translateY(-50%)}
+
+/* Keep the editorial column centred while the skyline fills wide displays. */
+.lp.noir-home{--gutter:max(4vw,16px,calc((100% - 1344px)/2));max-width:none;padding-inline:var(--gutter)}
+.lp.noir-home .lp-hero{margin-inline:calc(-1 * var(--gutter))}
+@media(min-width:761px){
+ .lp.noir-home .lp-hero{padding-inline:max(6vw,calc((100vw - 1260px)/2));min-height:clamp(510px,46vw,820px)}
+ .lp.noir-home .lp-city{background-size:cover;background-position:60% 42%}
+ .lp.noir-home .lp-hero::before{background:linear-gradient(90deg,#060e1ef5,#081224dc 29%,#08122429 63%,transparent),linear-gradient(0deg,#080f1e,transparent 19%)}
+ .lp.noir-home .lp-sub{max-width:34ch}
+}
+.ph-intro .in-panel .in-top{gap:10px;padding-bottom:10px}
+.ph-intro .in-panel .in-brand h1{font:700 18px/1.1 var(--fd);text-transform:uppercase;letter-spacing:.15em;color:#ffca80}
+.ph-intro .in-panel .in-brand h1::before{content:"";display:inline-block;width:6px;height:15px;background:#ffb951;box-shadow:9px 0 #ffda93;transform:skew(-24deg);margin-right:20px}
+.ph-intro .in-panel .in-h{font:700 clamp(29px,3vw,42px)/1.06 var(--fd);letter-spacing:-.015em;color:#fff7e9;margin:15px 0}
+.ph-intro .in-panel :is(#nm,#co,#ct){font-size:18px;min-height:48px;border:1px solid #516680;background:#09162b;color:#fff7e9;border-radius:9px}
+.ph-intro .in-panel .in-origin{text-align:left;align-content:start;background:#10223a;border:1px solid #354b68;border-radius:10px;padding:13px}
+.ph-intro .in-panel .in-origin em{font-style:normal;color:#ffcd87}
+.ph-intro .in-panel .in-origin[aria-checked=true],.ph-intro .in-panel .in-ideas .idea[aria-pressed=true]{border-color:#ffbe64;box-shadow:inset 3px 0 #ffbe64;background:#283044}
+.ph-intro .in-panel #pitch{display:block;border:1px solid #425875;border-radius:12px;background:linear-gradient(140deg,#192e4a,#0d1b32);padding:16px}
+.ph-intro #pitch .pk-pitch{margin:5px 0 10px}
+.ph-intro #pitch blockquote{margin:10px 0;padding-left:13px;border-left:2px solid #ffbb61;font:500 17px/1.32 var(--fb);color:#fff8eb}
+.ph-intro #pitch :is(small,dt){display:block;color:#ffce8c;font:700 11px/1.5 var(--fb);letter-spacing:.09em;text-transform:uppercase}
+.ph-intro .venture-preview{display:grid;grid-template-columns:2fr 3fr;gap:14px;margin:12px 0 0;border-top:1px solid #ffffff25;padding-top:10px}
+.ph-intro .venture-preview dd{margin:0;font-size:14px;line-height:1.3;color:#e4efff}
+.ph-intro .founder-sign{display:grid;gap:7px;padding:22px 18px;border-radius:12px;background:linear-gradient(90deg,#061428f7,#061428a6),url('/runway/campus.webp') center 48% / cover;color:#eff6ff;border:1px solid #4b5d76;overflow-wrap:anywhere;margin-bottom:15px}
+.ph-intro .founder-sign strong{font:700 clamp(28px,3vw,42px)/1 var(--fd);color:#ffd392}
+.ph-intro .founder-sign span{font-size:14px}
+@media(max-width:540px){
+ .ph-intro .in-panel .in-steps button{min-width:0;gap:4px;padding-inline:3px}
+ .ph-intro .in-panel .in-steps b{font-size:13px}
+ .ph-intro .in-panel .in-steps small{display:none}
+ .ph-intro .in-panel .in-origins{grid-template-columns:1fr}
+ .ph-intro .in-panel .in-ideas .idea{min-height:48px}
+}

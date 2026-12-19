@@ -31,6 +31,7 @@ import { initAds, adsOn, rewarded, interstitial } from '@/lib/client/ads';
 import { money as packMoney } from '@/lib/engine/countries/base';
 import { INDIA_ONLY_STARTS, META, startingMarket } from '@/lib/engine/countries/meta';
 import * as FNL from './funnel';
+import { openingGoal } from './opening-hud';
 
 const {SECTORS,GROUPS,GSTR,CITYP,CITIES,B,ROLES,GOALS,UNICORN,REGS,QS,ERAS,ACH,CHAPTERS,TAXR,DISC,VERD,cast,nm:castText,castName,castRole,
  RG,done,pend,rel,isDue,dueList,regCost,missingFor,unlockNeeds,sec,goods,cityP,aff,cityMul,U,bname,bglyph,rn,sum,count,hqL,st,heads,seats,payroll,hireCost,
@@ -1100,7 +1101,7 @@ function init3D(el: any){
 function dispose3D(){const w: any=W;w.on=false;try{if(w.ro)w.ro.disconnect()}catch(e){}try{if(w.cp&&w.cp.dispose)w.cp.dispose()}catch(e){}
  try{if(w.r){w.r.dispose();w.r.forceContextLoss();w.r.domElement.remove()}}catch(e){}}
 function pick3D(e: any){const rc=W.r.domElement.getBoundingClientRect();W.mouse.set((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);W.ray.setFromCamera(W.mouse,W.cam);
- const objs=[...Object.values(W.bub).map((b: any)=>b.m),...Object.values(W.blds).map((b: any)=>b.g),...Object.values(W.lands),...W.tiles.filter((t:any)=>t.visible)];if(W.home.visible)objs.push(W.home);if(W.surM&&W.surM.visible)objs.push(W.surM);
+ const objs=[...(W.preview?.parent===W.commons&&W.preview?[W.preview]:[]),...Object.values(W.bub).map((b: any)=>b.m),...Object.values(W.blds).map((b: any)=>b.g),...Object.values(W.lands),...W.tiles.filter((t:any)=>t.visible)];if(W.home.visible)objs.push(W.home);if(W.surM&&W.surM.visible)objs.push(W.surM);
  const hits=W.ray.intersectObjects(objs,true);for(const h of hits){let o=h.object;while(o&&o.userData.i===undefined&&o.userData.collect===undefined&&o.userData.land===undefined&&o.userData.sur===undefined)o=o.parent;if(o&&(o.visible!==false))return o.userData}return null}
 function hover3D(i: any){if(W.hov===i)return;W.hov=i;W.tiles.forEach((t: any)=>t.material.emissive.setHex(t.userData.i===i?(t.userData.locked?0x332200:0x2a4a10):0))}
 // Match the camera to the actual model, including its current campus scale.
@@ -1194,7 +1195,8 @@ function syncCommons(campus:boolean){
  const slots=local.map((b:any)=>b.i)
  const showcase=campus&&S.phase==='hq'&&vcity()===S.city&&S.mi-S.founderYear?.open<3
  const active=projects(local,S.lev?.budget||0,showcase)
- const key=[W.tkey,active.join(),slots.join(','),!!W.weather].join('|')
+ const upcoming=campus&&S.phase==='hq'?E.upcomingSites()[0]:null
+ const key=[W.tkey,active.join(),slots.join(','),!!W.weather,upcoming?.t,upcoming?.left,S.sector].join('|')
  if(W.commonsKey===key)return
  W.commonsKey=key
  if(W.commons){
@@ -1209,7 +1211,11 @@ function syncCommons(campus:boolean){
   const k=t.userData.i,[x,z]=tilePos(k)
   return {x,z,k}
  })
- const plan=commonSpaces(free,new Set<number>(slots),vcity(),active)
+ // Reserve no land. A ghost sits on an empty lot only until the player builds there.
+ const used=new Set<number>(slots)
+ const ghost=upcoming&&free.filter((p:any)=>!used.has(p.k)).sort((a:any,b:any)=>a.z-b.z||a.x-b.x)[0]
+ if(ghost)used.add(ghost.k)
+ const plan=commonSpaces(free,used,vcity(),active)
  const g=planting(THREE,plan)
  for(const {lot:{x,z},type} of plan.sites){
   if(type==='showcase'){
@@ -1235,6 +1241,25 @@ function syncCommons(campus:boolean){
   hut.add(cyl(.09,.09,.31,0xb5c5d0,.42,1.04,0,8),cyl(.055,.04,.11,0xffedd9,.19,.94,.18,8))
   hut.position.set(x,0,z);g.add(hut)
   const host=mkWalker(paint);host.position.set(x,.25,z-.55);g.add(host)
+ }
+ W.preview=null
+ if(upcoming&&ghost){
+  const model=mkBld({t:upcoming.t,i:ghost.k,lvl:1,s:0})
+  const glass=new THREE.MeshBasicMaterial({color:0x72c9fa,transparent:true,opacity:.16,depthWrite:false})
+  const wire=new THREE.LineBasicMaterial({color:0x9fdfff,transparent:true,opacity:.62,depthWrite:false})
+  const pieces:any[]=[]
+  model.traverse((part:any)=>{
+   if(part.isSprite||part.isLight)part.visible=false
+   if(part.isMesh)pieces.push(part)
+  })
+  for(const part of pieces){
+   part.material=glass
+   if(part.geometry.type==='BoxGeometry'||part===pieces[0])part.add(new THREE.LineSegments(new THREE.EdgesGeometry(part.geometry,30),wire))
+  }
+  const goal=label(upcoming.name+' · HQ '+upcoming.need,'#102840','#ffcf87',.5)
+  goal.position.y=bh({t:upcoming.t,lvl:1})+.65
+  model.add(goal);model.scale.setScalar(.85)
+  g.add(model);W.preview=model
  }
  W.commons=g;W.sc.add(g)
 }
@@ -1638,10 +1663,23 @@ let CU: any={};function countUp(bar: any){if(RM)return;for(const k of ['Cash','A
  if(!Number.isFinite(to))continue;const from=c.anim&&Number.isFinite(c.shown)?c.shown:c.v,d=to-from;if(Math.abs(d)<Math.max(Math.abs(from)*.03,k==='Cash'?20000:50000)){if(!c.anim)c.v=to;continue}
  c.v=to;c.anim=1;c.from=from;c.shown=from;c.t0=performance.now();const chip=el.closest('.chip');if(chip){chip.classList.remove('bump-up','bump-down');void chip.offsetWidth;chip.classList.add(d>0?'bump-up':'bump-down')}
  const step=(t: any)=>{const q=Math.min(1,(t-c.t0)/600),e: any=1-Math.pow(1-q,3);c.shown=c.from+(c.v-c.from)*e;const el2=document.querySelector(`#bar .v[data-k="${k}"]`);if(el2)el2.textContent=money(Math.round(c.shown));if(q<1)requestAnimationFrame(step);else c.anim=0};requestAnimationFrame(step)}}
+let fullOpeningStats=false
 function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='over';let h='';
  /* middle: stats. This zone scrolls sideways when it does not fit, so it never pushes into the buttons. */
  if(ph==='garage'||ph==='hq'){const mo=mom(),lr=lastRec();
   const rwm=(()=>{try{return E.runwayM()}catch(e){return 99}})();h+=`${res('💰','Cash',money(S.cash),S.cash<0?'down':'')}${(()=>{/* profitable is not the same as safe: with less cash than one month of costs, one bad month can sink you */const ri=(()=>{try{return E.runwayInfo()}catch(e){return{k:'burn',m:rwm}}})();return ri.k==='thin'?res('⏳','Runway','Thin','down'):ri.k==='profit'?res('⏳','Runway','<span class="dsk">Default a</span><span class="mob">A</span>live','up'):res('⏳','Runway',ri.m>=36?'3y+':Math.max(0,Math.floor(ri.m))+' mo',ri.m<6?'down':ri.m>=18?'up':'')})()}${(()=>{let mi;try{mi=E.milestoneInfo()}catch(e){}/* the next unlock, as what is left to do: "₹92L to go" reads as a goal, "8%" read as a score */if(!mi)return '';const v=mi.left>0?`${money(mi.left*12)} to go`:mi.filings?`${mi.filings} filing${mi.filings===1?'':'s'} to go`:mi.hq?`HQ level ${mi.hq}`:'Ready';return mi?`<span class="chip res ms-chip" title="${esc(mi.d)}${mi.left>0?` You need ${money(mi.left*12)} more a year in revenue (${money(mi.left)} a month).`:''}"><i class="ic" aria-hidden="true">${svgI('🎯')}</i><span class="lbl"><small>Next: ${esc(mi.n)}</small><span class="v ms-v">${v}</span><span class="meter"><i style="width:${mi.pct}%"></i></span></span></span>`:''})()}${S.pledge&&!S.pledge.no?(()=>{const d=E.founderDNA().pledge;return d?`<span class="chip res ${d.broke!=null?'down':'up'}" data-act="pledgeWhy" role="button" tabindex="0" title="${esc(d.broke!=null?`Pledge broken: ${d.n}. ${d.why||''}`:`Pledge: ${d.n}. Holding so far.`)}"><i class="ic" aria-hidden="true">${svgI('🤝')}</i><span class="lbl"><small>Pledge</small><span class="v">${d.broke!=null?'Broken':'Holding'}</span></span></span>`:''})():''}${res('📈','ARR',money(arr()))}${res('🚀','MoM',pctS(mo),mo==null?'':mo>=0?'up':'down')}${res(goods()?'🛒':'👥',goods()?'Customers':'Users',fmt(S.users)+(ph==='hq'?'<small> / '+fmt(cap())+'</small>':''))}${meterRes('❤️','Morale',S.morale)}${meterRes('🔥','Hype',S.hype)}${lr?(()=>{/* cash, not accounting profit, is what keeps you alive: buildings, land and loan repayments use cash but are not costs in profit */const ms=S.fin.months,pv=ms.length>1?ms[ms.length-2]:null,cf=pv&&lr.end!=null&&pv.end!=null?lr.end-pv.end:null;const tip=`Last month: net profit ${money(lr.net)}${cf!=null?`, cash ${cf>=0?'up':'down'} ${money(Math.abs(cf))}`:''}. Profit is not cash: buying buildings or land, repaying loans and tax are paid in cash but are not counted as costs in profit (buildings are spread over 5 years).`;return `<span class="cfwrap" title="${esc(tip)}">${cf!=null?res('🧾','Cash flow',(cf>=0?'+':'−')+money(Math.abs(cf)),cf>=0?'up':'down'):res('🧾','Net profit',money(lr.net),lr.net>=0?'up':'down')}</span>`})():''}${res('📅','Date',today())}${ME&&ME.founder?res('⭐','Founder','Lv '+ME.founder.level):''}${aiAvailable&&S.aiOn&&ME?res('🃏','Wildcards',wcLeft()):''}`}
+ // Keep the complete dashboard one click away throughout the opening.
+ const goal=openingGoal(S)
+ if(goal&&!fullOpeningStats){
+  h=res('💰','Cash',money(S.cash),S.cash<0?'down':'')+res('🎯','Next',goal)
+  if(S.firstOrder)h+=res('👥',goods()?'Customers':'Users',fmt(S.users))
+  if(S.mi>0||S.morale<=30)h+=meterRes('❤️','Morale',S.morale)
+  if(S.firstHireId||S.mi>1||S.cash<0){
+   const ri=E.runwayInfo()
+   h+=res('⏳','Runway',ri.k==='thin'?'Thin':ri.k==='profit'?'Profitable':Math.max(0,Math.floor(ri.m))+' mo',ri.k==='thin'?'down':'')
+  }
+  if(S.flags?.rivalMet)h+=res('📈','ARR',money(arr()))
+ }
  /* right: a fixed set of main buttons, then everything else in a More menu */
  const B1=(act: any,ic: any,label: any,extra='',cls='alt')=>`<button class="btn ${cls} sm" data-act="${act}" title="${label}">${svgI(ic)}<span class="bl">${label}</span>${extra}</button>`;
  let main='',more='';const M1b=(act: any,ic: any,label: any,n: any)=>`<button role="menuitem" data-act="${act}">${svgI(ic)}<span>${label}</span>${n?`<span class="bn">${n}</span>`:''}</button>`;
@@ -1663,6 +1701,7 @@ function renderBar(){const ph=S.phase,inGame=ph==='garage'||ph==='hq'||ph==='ove
  /* phones keep the city clear: these sit on the map on wider screens, and here on a phone (class "phone", theme-v4.css) */
  if(ph==='garage'||ph==='hq'){const P='class="phone"';G.city=(ph==='hq'?M1('world','🗺️',`${esc(countryInfo(S).name)} map`,P):'')+M1('cityinfo','🏙️','City profile',P);
   if(noirScene()!=='founder'){if(noirScene()!=='campus')G.city+=M1('lightCycle','🌗',`Lighting: ${lightLabels[lightMode]}`,P);if(ph==='hq'&&vcity()==='Bengaluru')G.city+=M1('noir','🌧️',streetView?'Back to map':'Monsoon Noir view',P)}}
+ if(goal)G.co=M1('openingStats','📊',fullOpeningStats?'Show opening essentials':'Show all stats',`aria-pressed="${fullOpeningStats}"`)+G.co
  const sec2=G.today+G.co+G.prog+G.help;
  ([['today','Today'],['co','Your company'],['city','City'],['prog','Progress'],['help','Help'],['set','Settings']] as any[]).forEach(([k,l])=>{if(G[k])more+=`<div class="mgrp${k==='city'?' phone':''}" role="presentation">${l}</div>${G[k]}`});
  if(inGame)more+=`<hr>`+M1('askReset','🔄','Start a new game');
@@ -2065,7 +2104,7 @@ function garageTeam(){
  const runway=(n:number|null)=>n===null?'costs covered':(Math.floor(n*10)/10)+' mo'
  const {pay}=info,blocked=pay.after!=null&&pay.after<1
  return `<details class="lesson pay-preview" data-lesson="garage-interview">
-  <summary>Interview your first ${esc(info.title.toLowerCase())} · ${money(pay.salary)}/mo</summary>
+  <summary>${info.choices.length>2?'A former teammate applied · ':''}Interview your first ${esc(info.title.toLowerCase())} · ${money(pay.salary)}/mo</summary>
   <p>Garage runway ${runway(pay.before)} → ${runway(pay.after)}. Salary starts next month.</p>
   ${blocked?'<p>Hiring would leave less than a month of runway. You can revisit this after the next sale.</p>':''}
   ${info.choices.map((q:any,i:number)=>`<div class="story"><b>${esc(q.n)} · ${esc(q.label)}</b>
@@ -2780,6 +2819,16 @@ function planPreview(amount:number){
  const effect=after<=0?'Current revenue covers this plan.':`Estimated runway is ${Math.max(0,S.cash/after).toFixed(1)} months.`
  return `${delta===0?'Current budget':money(Math.abs(delta))+(delta>0?' more per month':' less per month')}. ${effect} Assumes unchanged sales and other costs.`
 }
+function standingOrders(){
+ if(S.phase!=='hq')return ''
+ const rule=E.financeOrder()
+ if(!rule.active&&!rule.months)return '<p class="fn-note">Hire a CFO to delegate monthly marketing limits.</p>'
+ return fnCard('CFO standing order',`
+  <p class="fn-note">${rule.active?'Trim marketing now, on plan changes and each month if projected runway falls below your target. The CFO never increases spending.':'Paused until a CFO joins.'} Switching off leaves the current budget in place.</p>
+  <div class="fn-actions" style="flex-wrap:wrap">${[0,6,12,18].map(n=>`<button class="btn sm ${n===rule.months?'':'alt'}" data-act="financeRule" data-v="${n}" aria-pressed="${rule.months===n}" ${n&&!rule.active?'disabled':''}>${n?n+' months':'Off'}</button>`).join('')}</div>
+  ${rule.active&&rule.short?'<p class="red">Even zero marketing spend cannot meet this target.</p>':''}
+  ${S.financeNote?`<p class="fn-note">${esc(S.financeNote)}</p>`:''}`)
+}
 function fnGrowth(){const e: any=econ(),L=lev(),who=goods()?'customer':'user',hint=(t: any)=>`<small>${t}</small>`;
  const lever=(id: any,lbl: any,val: any,inp: any,h: any)=>`<div class="fn-lever"><label for="${id}"><span>${lbl}</span><b>${val}</b></label>${inp}${hint(h)}</div>`,upd="this.parentNode.querySelector('b').textContent";
  const levers=fnCard('Pricing and marketing',`<p class="fn-note">Try a budget before committing. Only saved changes affect your company.</p>
@@ -2792,7 +2841,7 @@ function fnGrowth(){const e: any=econ(),L=lev(),who=goods()?'customer':'user',hi
   <p class="fn-note">${sec().grp==='goods'?'Consumer brands usually get the most from creators and offline retail.':'Apps and software usually get the most from performance ads.'} Shares are normalised to 100%.</p>
   <div class="fn-actions"><button class="btn" data-act="levers">Save plan</button></div>`);
  const ue=`<section class="fn-metrics fn-m8">${fnMet(`Revenue per ${who} a month`,money(e.arpu))}${fnMet('Contribution margin',money(e.margin))}${fnMet('Monthly churn',e.churn+'%','',e.churn>8?'bad':'')}${fnMet('Cost to acquire (CAC)',money(e.cac))}${fnMet('Lifetime value (LTV)',money(e.ltv))}${fnMet('LTV : CAC',e.ltvcac+'x','',e.ltvcac>=3?'good':e.ltvcac<1?'bad':'')}${fnMet('CAC payback',e.payback+' months','',e.payback>18?'bad':'')}${fnMet('Burn multiple',e.bm==null?'—':e.bm===0?'Profitable':e.bm+'x','',e.bm>2?'bad':'')}</section>`;
- return `${levers}${fnCard('Unit economics',ue+`<p class="fn-note">Each new ${who} costs about ${money(e.cac)} to win and brings in ${money(e.margin)} a month after direct costs, so it takes about ${e.payback} months to earn the money back. Investors like LTV at least 3x CAC and a burn multiple under 2. Support agents reduce churn, and lower churn makes every ${who} worth more.</p>${e.ps>1?`<p class="fn-note">Product strength is ${e.ps}x, from your labs and the people who build the product. Each ${who} pays ${e.up}x the list price of ${money(e.list)} a month (a stronger product can take this to 2x, never more), and the same servers, support team and marketing money reach ${e.reach}x as many ${who}s.</p>`:''}`,{sub:'What each '+who+' costs and earns'})}`}
+ return `${standingOrders()}${levers}${fnCard('Unit economics',ue+`<p class="fn-note">Each new ${who} costs about ${money(e.cac)} to win and brings in ${money(e.margin)} a month after direct costs, so it takes about ${e.payback} months to earn the money back. Investors like LTV at least 3x CAC and a burn multiple under 2. Support agents reduce churn, and lower churn makes every ${who} worth more.</p>${e.ps>1?`<p class="fn-note">Product strength is ${e.ps}x, from your labs and the people who build the product. Each ${who} pays ${e.up}x the list price of ${money(e.list)} a month (a stronger product can take this to 2x, never more), and the same servers, support team and marketing money reach ${e.reach}x as many ${who}s.</p>`:''}`,{sub:'What each '+who+' costs and earns'})}`}
 function cfoHTML(){const tab=FN_ALIAS[FINTAB]||FINTAB;
  const tabs=`<nav class="fn-tabs" aria-label="Finance sections">${FN_TABS.map(([k,n])=>`<button class="fn-tab ${tab===k?'on':''}" aria-pressed="${tab===k}" data-act="finTab" data-v="${k}">${n}</button>`).join('')}</nav>`;
  const body=tab==='pl'?fnPL():tab==='money'?fnCash():tab==='plan'?fnGrowth():tab==='cap'?fnCard('Who owns '+esc(S.co),capHTML().replace(/<h2>Cap table<\/h2>/,'').replace(/<p class="muted">Who owns [^<]*<\/p>/,'').replace('<div class="scroll"><table class="pl wide">','<div class="fn-table"><table>'),{sub:'Issuing new shares can reduce your percentage even as the company grows.'}):fnOverview();
@@ -2809,12 +2858,20 @@ function serialHTML(f: any){if(!f||!f.runs)return '';const crew=(f.crew||[]).sli
 const ICO: any={qcom:'🛵',upi:'💳',saas:'🧾',edtech:'📚',food:'🍱',razor:'🪒',chips:'🥔',skincare:'🧴',coffee:'☕',shoes:'👟',health:'🩺',ev:'🛴',aiapp:'🤖',fintech:'💳',cyber:'🛡️',bev:'🥤',pet:'🐶',solar:'☀️',climate:'🌱',prop:'🏠',active:'🏋️',regtech:'📋',logistics:'📦',altprotein:'🌿',bnpl:'🛍️',scent:'🌹',modest:'👗',dates:'🌴',remit:'💸',mobility:'🏍️',b2b:'🏪',agri:'🌾',fashion:'👗'};
 const SYM: any={in:'₹',us:'$',uk:'£',sg:'S$',ae:'AED',ng:'₦'};
 const icoOf=(i: any)=>ICO[i.id]||ICO[i.base]||'💡';
-function pitchHTML(sc: any){return `<div class="pk-ico" aria-hidden="true">${icoOf(sc)}</div><div class="pk-body"><b class="lil">${esc(sc.name)}</b> <span class="tag">${esc(sc.tag)}</span><p class="pk-pitch">${esc(sc.pitch)}. <span class="muted">Like ${esc(sc.like)}.</span></p><p class="pk-story" id="storyt">${esc(sc.story)}</p></div>`}
+function pitchHTML(sc: any){
+ const preview=E.sectorPreview(sc.id)
+ return `<div class="pk-body">
+  <b class="lil">${esc(sc.name)}</b> <span class="tag">${esc(sc.tag)}</span>
+  <p class="pk-pitch">${esc(sc.pitch)}</p>
+  ${preview?.request && SLOT!=='team'?`<blockquote id="storyt"><small>First customer</small>“${esc(preview.request)}”</blockquote>`:`<p id="storyt">${esc(sc.story)}</p>`}
+  ${preview?`<dl class="venture-preview"><div><dt>Campus</dt><dd>${esc(preview.site)}</dd></div>${preview.roles.length?`<div><dt>Early hires</dt><dd>${esc(preview.roles.join(' · '))}</dd></div>`:''}</dl>`:''}
+ </div>`
+}
 let INSTEP=1;
 /* Three short steps, story first: who you are and how it starts, what you will build, then name it and pick the city.
    Founding year and the co-founder question wait under "More options" on the last step. */
 const IN_YOU=1,IN_LAUNCH=3;
-const INSTEPS=[['You','Name and story'],['What','Your idea'],['Launch',INDIA_ONLY_STARTS?'Name and city':'Name and place']];
+const INSTEPS=[['Founder','Name and story'],['Business','Your idea'],['Launch',INDIA_ONLY_STARTS?'Name and city':'Name and place']];
 /* who the founder is: picked in step 3, decides chapter 1 and the starting money (origins.ts).
    A returning founder is offered "second-time founder" first. */
 let ORIG: any=null,IDEA_SET=false;/* the home page can open the set-up with a start already picked: /play?start=student */try{const q=typeof location!=='undefined'?new URLSearchParams(location.search).get('start'):null;if(q&&ORIGIN_KEYS.includes(q)&&q!=='serial')ORIG=q}catch(e){}const origNow=()=>ORIG||(ME&&ME.founder&&ME.founder.runs>0?'serial':null);
@@ -2828,9 +2885,14 @@ function sumHTML(){const c: any=COUNTRY_LIST.find((x: any)=>x.id===CTY)||{},city
 /* the last look before starting: who, what, where, and the money it starts with */
 function recapHTML(){const c: any=COUNTRY_LIST.find((x: any)=>x.id===CTY)||{},o=origNow(),sc: any=SECTORS.find(x=>x.id===sel)||{},nm=inVal('nm'),co=inVal('co'),g=ME&&ME.founder&&ME.founder.engine;
  const need=(st: any,t: any)=>`<button class="in-need" data-act="inStep" data-v="${st}">${t}</button>`;
- return `<dl class="in-recap"><div><dt>Founder</dt><dd>${nm?esc(nm):need(2,'Add your name')}</dd></div><div><dt>Your story</dt><dd>${o?esc(originFor(o,CTY).n):need(2,'Pick how it starts')}</dd></div><div><dt>Idea</dt><dd>${esc(sc.name||'')}</dd></div><div><dt>Where</dt><dd><!--nolt-->${esc(inVal('ct'))}${c.name?', '+esc(c.name):''}<!--/nolt--></dd></div></dl>
+ return `<dl class="in-recap"><div><dt>Founder</dt><dd>${nm?esc(nm):need(IN_YOU,'Add your name')}</dd></div><div><dt>Your story</dt><dd>${o?esc(originFor(o,CTY).n):need(IN_YOU,'Pick how it starts')}</dd></div><div><dt>Idea</dt><dd>${esc(sc.name||'')}</dd></div><div><dt>Where</dt><dd><!--nolt-->${esc(inVal('ct'))}${c.name?', '+esc(c.name):''}<!--/nolt--></dd></div></dl>
  <dl class="in-stats"><div><dt>You start with</dt><dd id="in-savings">${o?money(startCash(o)):'<small>Depends on your story</small>'}</dd></div><div><dt>First goal</dt><dd>${money(1e7)} <small>a year</small></dd></div><div><dt>The odds</dt><dd>${g&&g.ended>=20?`${Math.max(1,Math.round(g.listed/g.ended*100))}% <small>ever list</small>`:'Most fail'}</dd></div></dl>`}
-function inSync(){const a=$('#in-sum'),b=$('#in-recap');if(a)setHTML(a,sumHTML());if(b)setHTML(b,recapHTML())}
+function signHTML(){
+ const sc=SECTORS.find(x=>x.id===sel)
+ return `<strong>${esc(inVal('co')||'Your company')}</strong><span>${[sc?.name,inVal('ct'),inVal('nm')?'Founded by '+inVal('nm'):''].filter(Boolean).map(x=>esc(x)).join(' · ')}</span>`
+}
+function syncSign(){const sign=$('#founder-sign');if(sign)setHTML(sign,signHTML())}
+function inSync(){syncSign();const a=$('#in-sum'),b=$('#in-recap');if(a)setHTML(a,sumHTML());if(b)setHTML(b,recapHTML())}
 /* what a step needs before moving on: says what is missing and marks it */
 function inCheck(st: any){const bad=(el: any,on: any)=>{if(el)el.classList.toggle('in-miss',!!on)};
  if(st===IN_YOU){const nm: any=$('#nm'),og=$('.in-origins'),noN=!inVal('nm'),noO=!origNow();bad(nm,noN);bad(og,noO);
@@ -2841,31 +2903,32 @@ function inCheck(st: any){const bad=(el: any,on: any)=>{if(el)el.classList.toggl
 const NAME_SUG=()=>{const d=META[CTY]?META[CTY].nm:'Arjun',pool=CTY==='in'?['Arjun','Ananya','Kabir','Meera']:['Alex','Maya','Sam','Zara'];return [d,...pool.filter(x=>x!==d)].slice(0,4)};
 const CO_SUG=(sc: any)=>{const pool=['Northwind','Brightpath','Kestrel','Lumen','Meridian','Tandem','Willow','Zephyr'],k=(sc&&sc.id?sc.id.length*7+sc.id.charCodeAt(0):0);return [sc&&sc.co,pool[k%pool.length],pool[(k+3)%pool.length]].filter(Boolean)};
 const sugHTML=(id: any,L: any)=>`<div class="in-sug" data-for="${id}"><span>Or pick one:</span>${L.map((n: any)=>`<button type="button" class="in-chip" data-act="nmPick" data-v="${id}|${esc(n)}">${esc(n)}</button>`).join('')}</div>`;
-function originsHTML(){const cur=origNow();return `<h3 class="in-lbl in-olbl">How does your story start? <em>needed to start</em></h3><div class="in-origins" role="radiogroup" aria-label="How your story starts">${ORIGIN_KEYS.map(k=>{const o=originFor(k,CTY);return `<button class="in-origin" role="radio" data-act="origin" data-v="${k}" aria-checked="${k===cur}"><b>${esc(o.n)}</b><span>${esc(o.d)}</span><em>Savings ${money(startCash(k))}</em></button>`}).join('')}</div>`}
+function originsHTML(){const cur=origNow();return `<h3 class="in-lbl in-olbl">Choose your starting savings and backstory</h3><div class="in-origins" role="radiogroup" aria-label="How your story starts">${ORIGIN_KEYS.map(k=>{const o=originFor(k,CTY);return `<button class="in-origin" role="radio" data-act="origin" data-v="${k}" aria-checked="${k===cur}"><b>${esc(o.n)}</b><span>${esc(o.d)}</span><em>Savings ${money(startCash(k))}</em></button>`}).join('')}</div>`}
 function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].id;const ci=countryInfo(S),sc=SECTORS.find(x=>x.id===sel),yrs=[];for(let y=CUR_Y;y>=2017;y--)yrs.push(y);
  const L=founderLvl();
  const h=`<div class="in-panel" data-step="${INSTEP}">
   <header class="in-top">
-   <div class="in-brand"><h1>Runway</h1><p>Every founder starts somewhere. Pick where yours begins.</p>${SLOT==='season'?`<p class="in-slot">🏁 <b>Season run.</b> Everyone who starts this season shares one economy: the same booms and funding winters. Whoever grows their company's value the most by the end of the season wins. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>`:SLOT==='team'?`<p class="in-slot">🤝 <b>Team company.</b> You will be the CEO. After you start, invite up to two friends as CTO and COO; you run it together and vote on the big decisions. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>`:''}</div>
+   <div class="in-brand"><h1>Runway</h1>${SLOT==='season'?`<p class="in-slot">🏁 <b>Season run.</b> Everyone who starts this season shares one economy: the same booms and funding winters. Whoever grows their company's value the most by the end of the season wins. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>`:SLOT==='team'?`<p class="in-slot">🤝 <b>Team company.</b> You will be the CEO. After you start, invite up to two friends as CTO and COO; you run it together and vote on the big decisions. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>`:''}</div>
    <nav class="in-steps" aria-label="Setup steps">${INSTEPS.map(([k,t],i)=>`<button data-act="inStep" data-v="${i+1}" ${INSTEP===i+1?'aria-current="step"':''}><i>${i+1}</i><span><b>${k}</b><small>${t}</small></span></button>`).join('')}</nav>
    <div class="in-sum" id="in-sum" aria-label="Your choices so far"></div>
   </header>
   <section class="in-step" data-s="1">
-   <h2 class="in-h">Who are you?</h2>
+   <h2 class="in-h">Where does your story begin?</h2>
    <div class="in-form in-names">
-    <div><label class="in-lbl" for="nm">Your name <em>needed to start</em></label><input id="nm" type="text" maxlength="20" autocomplete="given-name" placeholder="Type your name">${sugHTML('nm',NAME_SUG())}</div>
+    <div><label class="in-lbl" for="nm">Founder name</label><input id="nm" type="text" maxlength="20" autocomplete="given-name" placeholder="Type your name">${sugHTML('nm',NAME_SUG())}</div>
    </div>
    ${originsHTML()}
   </section>
   <section class="in-step" data-s="2">
-   <h2 class="in-h">What will you start?</h2>
-   <div class="in-pitch" id="pitch">${pitchHTML(sc)}</div>
+   <h2 class="in-h">What will you build?</h2>
+   <div class="in-pitch" id="pitch" aria-live="polite" aria-atomic="true">${pitchHTML(sc)}</div>
    ${GROUPS.map(([g,t])=>`<h3 class="in-g">${t}</h3><div class="ideas in-ideas">${SECTORS.filter(i=>i.grp===g&&!i.hidden).map(i=>`<button class="idea" data-act="idea" data-v="${i.id}" aria-pressed="${sel===i.id}"><span class="in-ico" aria-hidden="true">${icoOf(i)}</span><b>${esc(i.name)}</b></button>`).join('')}</div>`).join('')}
   </section>
   <section class="in-step" data-s="3">
-   <h2 class="in-h">Name it and pick your city</h2>
+   <h2 class="in-h">Make it yours</h2>
+   <div class="founder-sign" id="founder-sign"></div>
    <div class="in-form in-names">
-    <div><label class="in-lbl" for="co">Company name <em>needed to start</em></label><input id="co" type="text" maxlength="24" autocomplete="off" placeholder="Name your company">${sugHTML('co',CO_SUG(sc))}</div>
+    <div><label class="in-lbl" for="co">Company name</label><input id="co" type="text" maxlength="24" autocomplete="off" placeholder="Name your company">${sugHTML('co',CO_SUG(sc))}</div>
    </div>
    ${INDIA_ONLY_STARTS?'':'<div class="in-ctys" role="radiogroup" aria-label="Country">@@CTYOPTS@@</div>'}
    <label class="in-lbl" for="ct">Home city</label>
@@ -2881,7 +2944,7 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
   </section>
   <footer class="in-nav">
    <button class="btn alt in-back" data-act="inStep" data-v="prev">Back</button>
-   <button class="btn in-next" data-act="inStep" data-v="next"><span class="n1">Next: pick your idea</span><span class="n2">Next: name it</span></button>
+   <button class="btn in-next" data-act="inStep" data-v="next"><span class="n1">Choose a business</span><span class="n2">Name your company</span></button>
    <button class="btn in-start" data-act="start">Start your company</button>
   </footer>
   <div class="in-extra">
@@ -3484,6 +3547,12 @@ function campusLink(t?:string){
  const jobs=S.campus?.jobs||[]
  return `<button class="btn alt sm" style="min-height:44px;margin:6px 0" data-act="campusOpen" data-v="${t||''}">Campus projects${jobs.length?' · '+jobs.length+' running':''}</button>`
 }
+function campusOutlook(){
+ const sites=E.upcomingSites()
+ const report=S.returnReport
+ return (report?`<details class="lesson"><summary>Last time away · ${report.mins} min</summary><ul>${report.items.map((s:string)=>`<li>${esc(s)}</li>`).join('')}</ul><p>Company months paused. Your decisions are still yours.</p></details>`:'')+
+ (sites.length?`<section class="hire-tip"><b>Next on campus</b>${sites.map(site=>`<p>${esc(site.name)} · HQ ${site.need} · ${site.left} upgrade${site.left===1?'':'s'} to go</p>`).join('')}</section>`:'')
+}
 function campusPage(t?:string){
  const all=E.campusOptions()
  const items=all.filter(p=>!t||p.site.includes(t)).sort((a,b)=>Number(!!b.active)-Number(!!a.active)||Number(!!a.lock)-Number(!!b.lock))
@@ -3505,7 +3574,7 @@ function campusPage(t?:string){
       <small>${done?(p.enabled?(st(p.role)?'Active':'Waiting for supervisor'):'Trained'):p.lock?'':p.seconds+'s'}</small></div>`}
    </section>`
  }).join('')
- return `<h2>Campus projects</h2><p class="muted">Teams work in parallel across your cities. Each facility type runs one project at a time.</p>
+ return `<h2>Campus projects</h2>${campusOutlook()}<p class="muted">Teams work in parallel across your cities. Each facility type runs one project at a time.</p>
  ${plan?`<div class="hire-tip">Podcast bookings · ${plan.served}/${plan.target} ready<br>Free capacity ${fmt(plan.free)} · Team limit ${fmt(plan.team)}<br>${esc(bname(S.broadcast.facility))} and ${esc(rn(S.broadcast.role))} hires improve coverage.</div>`:''}
  ${S.campus?.last?`<p>${esc(S.campus.last)}</p>`:''}
  <div class="row" style="flex-wrap:wrap">${t?campusLink():''}<button class="btn alt sm" data-act="bldList">Buildings</button>${E.industryInfo()?'<button class="btn alt sm" data-act="ops">Operations</button>':''}<button class="btn alt sm" data-act="campusRoad">Product roadmap</button>${E.chainInfo(S)?'<button class="btn alt sm" data-act="chain">Suppliers</button>':''}<button class="btn alt sm" data-act="cityMenu">New city</button></div>
@@ -3571,7 +3640,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='need')h=`<h2>${esc(M.t)}</h2><p style="font-size:17px">${esc(M.d)}</p><div class="choices">${(M.acts||[]).map((a: any,i: any)=>`<button class="btn alt" data-act="needGo" data-v="${i}">${esc(a.l)}</button>`).join('')}<button class="btn alt" data-act="close">Not now</button></div>`;
  else if(M.k==='note'){const R=NOTE||{r:{t:''}};h=`<p style="font-size:17px">${esc(R.r.luck?R.r.luck+' ':'')}${esc(R.r.t)}</p>${fxChips(R.r.fx||{},R.r.side)}${R.learn?`<div class="learn"><b>💡 In real life</b><p>${esc(R.learn)}</p></div>`:''}<div class="row"><button class="btn" data-act="close">OK</button></div>`}
  else if(M.k==='evout')h=`<p style="font-size:17px">${esc(M.r.luck?M.r.luck+' ':'')}${esc(M.r.t)}</p>${fxChips(M.r.fx||{},M.r.side)}${M.learn?`<div class="learn"><b>💡 In real life</b><p>${esc(M.learn)}</p></div>`:''}${othersHTML()}<div class="row">${M.r.raise?`<button class="btn" data-act="openRaise">Review the term sheet</button>`:''}${M.r.city?`<button class="btn" data-act="goCity" data-v="${esc(M.r.city)}">Travel to ${esc(M.r.city)}</button>`:''}<button class="btn ${M.r.city?'alt':''}" data-act="close">OK</button></div>`;
- else if(M.k==='build'){const bc=cityOf(M.i);h=`<h2>Build on this plot</h2>${queuePanel()}<p class="muted">${esc(bc)} · builders free: ${S.builders-busy()} of ${S.builders}</p>${busy()>=S.builders?`<p class="hire-tip"><b>All builders are busy.</b> ${S.builders<3?`Queue up to three jobs across your cities. Pay now to reserve a plot, or hire another crew.</p><button class="btn" data-act="builder">Hire a builder · ${money(E.builderCost())}</button>`:'Queue up to three paid jobs. They start in order.</p>'}`:''}<p class="hire-tip"><b>${esc(bizInfo().label)}:</b> buildings marked Key do more for this kind of business.${(()=>{const k=E.kitInfo();const g=k&&k.gaps.filter(x=>!x.city||x.city===bc);return g&&g.length?` Still missing: ${g.map(x=>`<b>${esc(x.n)}</b>`).join(', ')}. ${esc(g[0].why)}`:''})()}</p><div class="blist">${(()=>{const K=E.keyFor().b,N=E.needs().filter(x=>x.k==='b').map(x=>x.t);return Object.keys(B).filter(t=>t!=='hq'&&E.bOK(t)).sort((a,b)=>((N.includes(b)?2:0)+(K.includes(b)?1:0))-((N.includes(a)?2:0)+(K.includes(a)?1:0)))})().map(t=>{const c=cost(t,1),need=B[t].need||0,lock=hqL()<need,ok=count(t,bc)<maxN(t,bc)&&!lock,isKey=E.keyFor().b.includes(t),nd=E.needs().find(x=>x.k==='b'&&x.t===t);
+ else if(M.k==='build'){const bc=cityOf(M.i);h=`<h2>Build on this plot</h2>${campusOutlook()}${queuePanel()}<p class="muted">${esc(bc)} · builders free: ${S.builders-busy()} of ${S.builders}</p>${busy()>=S.builders?`<p class="hire-tip"><b>All builders are busy.</b> ${S.builders<3?`Queue up to three jobs across your cities. Pay now to reserve a plot, or hire another crew.</p><button class="btn" data-act="builder">Hire a builder · ${money(E.builderCost())}</button>`:'Queue up to three paid jobs. They start in order.</p>'}`:''}<p class="hire-tip"><b>${esc(bizInfo().label)}:</b> buildings marked Key do more for this kind of business.${(()=>{const k=E.kitInfo();const g=k&&k.gaps.filter(x=>!x.city||x.city===bc);return g&&g.length?` Still missing: ${g.map(x=>`<b>${esc(x.n)}</b>`).join(', ')}. ${esc(g[0].why)}`:''})()}</p><div class="blist">${(()=>{const K=E.keyFor().b,N=E.needs().filter(x=>x.k==='b').map(x=>x.t);return Object.keys(B).filter(t=>t!=='hq'&&E.bOK(t)).sort((a,b)=>((N.includes(b)?2:0)+(K.includes(b)?1:0))-((N.includes(a)?2:0)+(K.includes(a)?1:0)))})().map(t=>{const c=cost(t,1),need=B[t].need||0,lock=hqL()<need,ok=count(t,bc)<maxN(t,bc)&&!lock,isKey=E.keyFor().b.includes(t),nd=E.needs().find(x=>x.k==='b'&&x.t===t);
   return `<div class="bitem">${sprite(t,1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd?' <span class="tag need">Needed now</span>':''}${isKey?' <span class="tag key">Key</span>':''}${nd?`<div class="need-why">${esc(nd.why)}</div>`:''} <span class="muted">${count(t,bc)}/${maxN(t,bc)}</span><div class="muted">${bdesc(t)}</div></div><button class="btn" data-act="build" data-v="${t}" ${!ok||S.cash<c||queueFull()?'disabled':''}>${lock?'HQ '+need:ok?queueFull()?'Queue full':(busy()>=S.builders?'Queue · ':'')+money(c):'Max'}</button></div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Cancel</button>`}
  else if(M.k==='bld'){const b: any=S.b.find((x: any)=>x.i===M.i);if(!b){LM=null;return renderModal()}const bc=cityOf(b.i),br=b.t==='hq'&&bc!==S.city,n=b.lvl+1,c=cost(b.t,n),p=b.lvl&&!b.up?prod(b):null,mx=n>maxL(b.t,bc);
   h=`<div class="bitem" style="border:0;padding:0">${sprite(b.t,b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t,bc)}</span></div><span></span></div><p>${br?'Your office in '+esc(bc)+'. Upgrade it to build more here. It can never be bigger than your main HQ.':bdesc(b.t)}</p>
@@ -3591,7 +3660,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='blist'){const ci=vci(),mine=S.b.filter((b: any)=>Math.floor(b.i/PLOT)===ci),free=Array.from({length:PLOT},(_,k)=>ci*PLOT+k).filter(i=>plotOpen(i)&&!S.b.some((b: any)=>b.i===i));
   const grp: any=[];mine.forEach((b: any)=>{const g=grp.find((x: any)=>x.t===b.t);if(g)g.l.push(b);else grp.push({t:b.t,l:[b]})});
    if(M.capacity){const rank=(g:any)=>['farm','wh'].includes(g.t)?0:1;grp.sort((a:any,b:any)=>rank(a)-rank(b))}
-   h=`<h2>Your buildings in ${esc(vcity())}</h2>${campusLink()} ${S.clim?'<button class="btn alt sm" style="min-height:44px" data-act="yearOpen">Founder year</button>':''} ${E.industryInfo()?'<button class="btn alt sm" data-act="ops" style="min-height:44px">Operations</button>':''}${queuePanel()}<div class="blist">${grp.map((g: any)=>{const top=g.l.reduce((a: any,b: any)=>b.lvl>a.lvl?b:a,g.l[0]),n=g.l.length,st2=(b: any)=>b.queued?'Queued · L'+(b.lvl+1):b.lvl?'Level '+b.lvl:'Being built';return `<div class="bitem">${sprite(g.t,top.lvl)}<div><b class="lil" style="font-size:17px">${bn(top)}${n>1?` <span class="muted">×${n}</span>`:''}</b><div class="muted">${n>1?g.l.map(st2).join(', '):st2(top)}${g.l.some((b: any)=>b.up)?' · working…':''}</div></div>${n>1?`<div class="bcopies">${g.l.map((b: any,k: any)=>`<button class="btn alt sm" data-act="tile" data-v="${b.i}" title="${esc(bn(b))} ${k+1}: ${st2(b)}">#${k+1}</button>`).join('')}</div>`:`<button class="btn alt" data-act="tile" data-v="${top.i}">Open</button>`}</div>`}).join('')}</div>
+   h=`<h2>Your buildings in ${esc(vcity())}</h2>${campusOutlook()}${campusLink()} ${S.clim?'<button class="btn alt sm" style="min-height:44px" data-act="yearOpen">Founder year</button>':''} ${E.industryInfo()?'<button class="btn alt sm" data-act="ops" style="min-height:44px">Operations</button>':''}${queuePanel()}<div class="blist">${grp.map((g: any)=>{const top=g.l.reduce((a: any,b: any)=>b.lvl>a.lvl?b:a,g.l[0]),n=g.l.length,st2=(b: any)=>b.queued?'Queued · L'+(b.lvl+1):b.lvl?'Level '+b.lvl:'Being built';return `<div class="bitem">${sprite(g.t,top.lvl)}<div><b class="lil" style="font-size:17px">${bn(top)}${n>1?` <span class="muted">×${n}</span>`:''}</b><div class="muted">${n>1?g.l.map(st2).join(', '):st2(top)}${g.l.some((b: any)=>b.up)?' · working…':''}</div></div>${n>1?`<div class="bcopies">${g.l.map((b: any,k: any)=>`<button class="btn alt sm" data-act="tile" data-v="${b.i}" title="${esc(bn(b))} ${k+1}: ${st2(b)}">#${k+1}</button>`).join('')}</div>`:`<button class="btn alt" data-act="tile" data-v="${top.i}">Open</button>`}</div>`}).join('')}</div>
   <p class="muted">Free plots here: ${free.length}. Buy land to get more.</p>${free.length?`<button class="btn" data-act="tile" data-v="${free[0]}">Build on a free plot</button>`:''} <button class="btn alt" data-act="close">Close</button>`}
  else if(M.k==='playbook'){const groups=[...new Set(REGS.map(r=>r.stage))];
   h=`<h2>The Founder's Playbook</h2><p>How to set up a ${esc(/^[A-Z]{2,}/.test(sec().name)?sec().name:sec().name.toLowerCase())} business in India, in the order most founders do it. Tap any step to see the portal, the documents and the cost.</p>
@@ -3663,12 +3732,23 @@ function withCountry(id: any,fn: any){const p=ensureCountry(id);if(!p)return fn(
 let FN: FNL.Rec|null=null,FNSEEN=false;
 function fnSave(){try{if(FN)localStorage.setItem(FNL.KEY,JSON.stringify(FN))}catch(e){}}
 function fnSend(ks: FNL.Step[]){if(!FN||!ks.length)return;fnSave();const t=Date.now();ks.forEach(k=>{try{fetch('/api/ops/step',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(FNL.payload(FN!,k,t)),keepalive:true}).catch(()=>{})}catch(e){}})}
-function fnOpen(){try{FN=FNL.load(localStorage.getItem(FNL.KEY))||FNL.fresh(Date.now());fnSend(FNL.opened(FN,Date.now()));fnSave()}catch(e){FN=null}}
-function fnHit(k: FNL.Step){if(FN&&SLOT==='main'&&FNL.mark(FN,k,Date.now()))fnSend([k])}
-function fnObserve(){if(!FN||!S||SLOT!=='main'||!FNSEEN)return;try{let m=0;try{m=mrr()}catch(e){}const team=S.phase==='hq'?Object.values(S.staff||{}).reduce<number>((n:any,v:any)=>n+(Number(v)||0),0):Math.max(0,(S.team||0)-(S.flags?.priya==='cofounder'?1:0));fnSend(FNL.observe(FN,{phase:S.phase,mi:S.mi||0,mrr:m,team},Date.now()))}catch(e){}}
-function fnFirstLoad(){if(!FN||FNSEEN||SLOT!=='main'||!S)return;FNSEEN=true;FNL.firstLoad(FN,S.phase,(ME&&ME.founder&&ME.founder.runs)||0);fnSave();fnObserve()}
+function fnOpen(){try{FN=FNL.load(localStorage.getItem(FNL.KEY))||FNL.fresh(Date.now());FNSEEN=false;fnSave()}catch(e){FN=null}}
+const earlySetup=new Set<FNL.Step>()
+function fnHit(k: FNL.Step){if(!FNSEEN){if(SLOT==='main'&&k.startsWith('intro_'))earlySetup.add(k);return}if(FN&&SLOT==='main'&&FNL.mark(FN,k,Date.now()))fnSend([k])}
+function fnObserve(){if(!FN||!S||SLOT!=='main'||!FNSEEN)return;try{let m=0;try{m=mrr()}catch(e){}const team=S.phase==='hq'?Object.values(S.staff||{}).reduce<number>((n:any,v:any)=>n+(Number(v)||0),0):Math.max(0,(S.team||0)-(S.flags?.priya==='cofounder'?1:0));fnSend(FNL.observe(FN,{phase:S.phase,mi:S.mi||0,mrr:m,team,runKey:S.climKey?hsh(S.climKey):undefined,sector:S.sector,
+ workplace:S.workplace,firstOrder:S.firstOrder,firstHireId:S.firstHireId,
+ candidates:!!S.out&&!!E.firstHireInfo(),beat:!S.out&&!S.pending&&!S.mv&&S.card==='arc'?S.arcCard?.beat:undefined,flags:S.flags},Date.now()))}catch(e){}}
+let profileReady=false,initialPhase=''
+function fnFirstLoad(){
+ if(LOADED!=='main'||SLOT!=='main'||!S)return
+ if(!initialPhase)initialPhase=S.phase
+ if(!profileReady)return;if(!FN||FNSEEN||SLOT!=='main'||!S)return;FNSEEN=true;FNL.firstLoad(FN,initialPhase,(ME&&ME.founder&&ME.founder.runs)||0);
+ const fresh=!FN.done.includes('open')
+ fnSend(FNL.opened(FN,Date.now()))
+ if(fresh)fnHit('opening_v2')
+ earlySetup.forEach(fnHit);earlySetup.clear();fnSave();fnObserve()}
 const FN_DECIDE=new Set(['scene','workplace','firstOrder','firstHire','choose','ev','msg','djob','hire','file','build','upgrade','term','levers','pilot','launch','expand','fire','negOffer','sprint','founderYear','operate']);
-function setState(x: any){S=x;const id=x&&x.country;if(id&&!E.countryReady(id)){const p=ensureCountry(id);if(p)p.then(()=>{if(S&&S.country===id){E.bindView(S);render();renderModal()}},()=>{if(S&&S.country===id&&$('#cload'))$('#cload').textContent='Could not load your company. Check your connection and reload.'})}E.bindView(S);fnObserve()}
+function setState(x: any,confirmed=true){S=x;const id=x&&x.country;if(id&&!E.countryReady(id)){const p=ensureCountry(id);if(p)p.then(()=>{if(S&&S.country===id){E.bindView(S);render();renderModal()}},()=>{if(S&&S.country===id&&$('#cload'))$('#cload').textContent='Could not load your company. Check your connection and reload.'})}E.bindView(S);if(confirmed)fnObserve()}
 /* a company outside India waits for its country's content instead of showing Indian text for a moment */
 const countryWait=()=>{if(!S||E.countryReady(S.country))return false;if($('#app')&&!$('#cload'))$('#app').innerHTML='<p id="cload" class="muted" style="padding:40px 16px;text-align:center" role="status">Loading your company…</p>';return true};
 /* Long histories (cash movements, decisions, review marks, playbook) arrive as a recent tail
@@ -3823,12 +3903,12 @@ async function flush(extra?: any){
  const batch=Q.splice(0,25);if(extra)batch.push(extra);
  const body=batch.length===1?batch[0]:{batch};let out=null;
  flushing=(async()=>{const j=await api('/api/game/action',body);out=j;
-  if(j&&j.state){setState(Q.length?guess(j.state,Q):j.state);play(j.events)}
+  if(j&&j.state){setState(j.state);if(!j.error&&batch.some((a:{type:string})=>FN_DECIDE.has(a.type)))fnHit('move1');if(Q.length)setState(guess(j.state,Q),false);play(j.events)}
   else if(!j&&!extra){
    // sync() waits for this flush. Read the authoritative save directly instead.
    // A lost response may already have committed, so never replay the failed batch.
    const fresh=await api('/api/game')
-   if(fresh?.state){setState(Q.length?guess(fresh.state,Q):fresh.state);play(fresh.events);render()}
+   if(fresh?.state){setState(fresh.state);if(Q.length)setState(guess(fresh.state,Q),false);play(fresh.events);render()}
   }})();
  try{await flushing}finally{flushing=null;if(Q.length)queueTimer()}
  return out}
@@ -3838,11 +3918,11 @@ function testHook(){if(typeof window==='undefined'||!(window as any).__h)return;
  H.tap=(i: any)=>{if(i==null||!S)return;if(!plotOpen(i)&&!S.b.some((b: any)=>b.i===i)){LM={k:'land',c:cityOf(i),p:parcelOf(i)};return renderModal()}A.tile(String(i))}}
 const WAITK=new Set<string>();
 async function send(a: any){
- if(S&&(S.phase==='garage'||S.phase==='hq')&&FN_DECIDE.has(a&&a.type))fnHit('move1');
+ 
  if(a.type==='dismiss'&&!a.t&&S&&S.pending&&S.pending.k)a={...a,t:String(S.pending.k).slice(0,10)};
  if(QOK.has(a.type)&&S&&(S.phase==='hq'||S.phase==='garage')&&!inflight){
   let p=null;try{p=E.predictAct(S,a,now())}catch(e){}
-  if(p&&!p.error){(p.toasts||[]).forEach((m: any)=>toast(m));if(!p.changed){render();return}setState(p.state);Q.push(a);if(Q.length>=25)flush();else queueTimer();render();return}}
+  if(p&&!p.error){(p.toasts||[]).forEach((m: any)=>toast(m));if(!p.changed){render();return}setState(p.state,false);Q.push(a);if(Q.length>=25)flush();else queueTimer();render();return}}
  // Keep the key through the request, including the first tap.
  const wk=JSON.stringify(a)
  if(WAITK.has(wk))return toast('Working on it…')
@@ -3880,7 +3960,7 @@ async function myMove(inputId: any){const inp=$('#'+inputId),txt=(inp&&inp.value
 const SERVER_INFO=['need','unlock','goal','evout','pitchfail','dd','daily','qres','attack','city','scene','listed','raided','deck','yearend'];
 const A: any={
  origin:(v: any)=>{if(!ORIGIN_KEYS.includes(v))return;ORIG=v;document.querySelectorAll('.in-origin').forEach((b: any)=>b.setAttribute('aria-checked',String(b.dataset.v===v)));{const og=$('.in-origins');if(og)og.classList.remove('in-miss')}inSync()},
- idea:(v: any)=>{sel=v;IDEA_SET=true;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach((b: any)=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));{const sg=document.querySelector('.in-sug[data-for="co"]');if(sg)sg.outerHTML=sugHTML('co',CO_SUG(sc))}const p=$('#pitch');if(p){p.innerHTML=LH(pitchHTML(sc));p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop')}inSync()},
+ idea:(v: any)=>{sel=v;IDEA_SET=true;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach((b: any)=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));{const sg=document.querySelector('.in-sug[data-for="co"]');if(sg)sg.outerHTML=sugHTML('co',CO_SUG(sc))}const p=$('#pitch');if(p){p.innerHTML=LH(pitchHTML(sc));p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop');if(p.getBoundingClientRect().bottom<0||p.getBoundingClientRect().top<($('#below')?.getBoundingClientRect().top||0))p.scrollIntoView({block:'nearest'})}inSync()},
  ctyPick:(v: any)=>{if(INDIA_ONLY_STARTS||v===CTY)return;const nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())})},
  inStep:(v: any)=>{if(v==='next'&&INSTEP===IN_YOU&&!inCheck(IN_YOU))return;setInStep(v==='next'?INSTEP+1:v==='prev'?INSTEP-1:+v)},nmPick:(v: any)=>{const [id,...r]=String(v).split('|'),el: any=$('#'+id);if(el){el.value=r.join('|');el.classList.remove('in-miss')}inSync()},start:()=>startGame(false),demo:()=>startGame(true),
  filmReplay:()=>{
@@ -3930,6 +4010,7 @@ const A: any={
   const sheet=$('#sheet');if(sheet){sheet.scrollTop=0;sheet.querySelector('.fn-tab.on')?.focus({preventScroll:true})}
  },ledF:(v: any)=>{LEDF=v;LEDN=LEDP();renderModal()},ledMore:()=>{LEDN+=PHONE()?30:100;renderModal()},pa:(v: any)=>send({type:'pa',i:+v}),term:(v: any)=>send({type:'term',p:+v}),walk:()=>send({type:'walk'}),
  team:()=>{LM={k:'team'};renderModal()},hire1:(v: any)=>send({type:'hire',r:v}),hireC:(v: any)=>{const [r,i]=String(v).split('|');send({type:'hire',r,i:+i})},cityLead:(v: any)=>{const [i,id]=String(v).split('|');send(id?{type:'cityLead',i:+i,id}:{type:'cityLead',i:+i})},fire:(v: any)=>send({type:'fire',r:v}),builder:()=>send({type:'builder'}),
+ financeRule:async(v:string)=>{await send({type:'financeRule',p:Number(v)});renderModal()},
  campusOpen:(v:any)=>{LM={k:'campus',filter:v||''};renderModal()},
  campusRoad:()=>{LM={k:'roadmap'};renderModal()},
  campusStart:(id:string)=>{const p=E.campusOptions().find(x=>x.id===id);if(p)send({type:'campus',id,...(p.role&&p.rank?{on:!p.enabled}:{})})},
@@ -4052,12 +4133,13 @@ const A: any={
   needGo:async (v: any)=>{const P=S.pending,a=P&&P.acts&&P.acts[+v];if(!a)return;await send({type:'dismiss'});send(a.act)},
  adviceGo:async (v: any)=>{const a=ADV[+v];if(!a||!a.act)return;const x=a.act,was=S.lev?S.lev.budget:0;await send(x);if(x.type==='levers'&&x.budget!=null){const now=S.lev?S.lev.budget:0;toast(now===was?`Marketing stays at ${money(now)} a month: that is the most you can spend.`:`Marketing is now ${money(now)} a month.`)}else toast(a.al)},advHire:async (v: any)=>{const [r,n]=String(v).split('|');const k=Math.max(1,Math.min(5,+n||1));for(let j=0;j<k;j++)await send({type:'hire',r});toast(k>1?`Offers sent to ${k} people.`:'Offer sent.');if(LM)renderModal()},
  desk:()=>{LM={k:'desk'};renderModal()},deskDo:(v: any)=>{const [id,i]=String(v).split('|');send({type:'desk',id,i:+i})},
+ openingStats:()=>{fullOpeningStats=!fullOpeningStats;FITW=0;renderBar()},
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{streetView=false;LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=viewD()}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
 async function startGame(demo: any){if(inflight)return;sitePreview=null;if(!demo){/* a founder needs a name and a story, a company needs a name: say which is missing instead of starting as a laid-off "Arjun" */if(!inCheck(IN_YOU)||!inCheck(IN_LAUNCH))return}const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow()||undefined,cofG:COFG,name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
  if(LOADED!==SLOT){await sync();if(LOADED!==SLOT)return;if(S.phase!=='intro'){toast('You already have a company running. Here it is.');return}}
- inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){RETRY=false;setState(j.state);play(j.events);snd('ok');if(j.team){TEAMINFO=j.team;LM={k:'teamco'};loadTeam();renderModal()}}}finally{inflight=false;render()}}
+ inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){fullOpeningStats=false;if(SLOT==='main'&&FN?.done.includes('started')){FN.on=false;fnSave()}RETRY=false;setState(j.state);play(j.events);snd('ok');if(j.team){TEAMINFO=j.team;LM={k:'teamco'};loadTeam();renderModal()}}}finally{inflight=false;render()}}
 
 /* ---------- mount ---------- */
 export function mountGame(root: any,opts: any={}){CFG=opts||{};MOUNTED=true;if(typeof window!=='undefined'&&location.pathname.startsWith('/dev'))window.__rw={play,faceSVG};initAds(CFG.adsMode||'off',CFG.adClient);
@@ -4079,16 +4161,16 @@ export function mountGame(root: any,opts: any={}){CFG=opts||{};MOUNTED=true;if(t
     if(preview)preview.textContent=planPreview(+t.value)
     return
    }
-   if(t&&(t.id==='nm'||t.id==='co')){if(t.value.trim())t.classList.remove('in-miss');const b=$('#in-recap');if(b)setHTML(b,recapHTML());return}if(!t||!t.matches||!t.matches('[data-act=negSlide]')||!DJ)return;DJ.p=+t.value;const p=plInfo(),n=p&&p.neg;if(!n||!n.range)return;const amt=Math.round(n.range[0]+(n.range[1]-n.range[0])*DJ.p/100),a=document.getElementById('negAmt');if(a)a.textContent=money(amt);const b=document.querySelector('[data-act=negOffer]');if(b)b.textContent='Offer '+money(amt)};document.addEventListener('input',onInput);document.addEventListener('keydown',onKey);
- testHook();render();sync();loadHof();loadMe();setTimeout(pendingJoin,800);setTimeout(()=>loadOffers(true),2500);loadNews();
+   if(t&&(t.id==='nm'||t.id==='co')){if(t.value.trim())t.classList.remove('in-miss');syncSign();const b=$('#in-recap');if(b)setHTML(b,recapHTML());return}if(!t||!t.matches||!t.matches('[data-act=negSlide]')||!DJ)return;DJ.p=+t.value;const p=plInfo(),n=p&&p.neg;if(!n||!n.range)return;const amt=Math.round(n.range[0]+(n.range[1]-n.range[0])*DJ.p/100),a=document.getElementById('negAmt');if(a)a.textContent=money(amt);const b=document.querySelector('[data-act=negOffer]');if(b)b.textContent='Offer '+money(amt)};document.addEventListener('input',onInput);document.addEventListener('keydown',onKey);
+ profileReady=false;initialPhase='';LOADED='';earlySetup.clear();testHook();render();sync();loadHof();loadMe().finally(()=>{profileReady=true;fnFirstLoad()});setTimeout(pendingJoin,800);setTimeout(()=>loadOffers(true),2500);loadNews();
  let unsub=null;if(CFG.subscribeNews)try{unsub=CFG.subscribeNews((n: any)=>{NEWS=[n,...NEWS].slice(0,20);setHTML($('#ticker'),tickerHTML())})}catch(e){}
  /* a hidden tab skips the tick: predict, render and auto-collect wait, and visibilitychange syncs on return */
- let n=0;const iv=setInterval(()=>{if(FN&&!document.hidden&&SLOT==='main'){const ks=FNL.tick(FN,1,Date.now());if(ks.length)fnSend(ks);else if(n%15===0)fnSave()}if(!S||inflight||document.hidden||!E.countryReady(S.country))return;n++;if(LOADED!==SLOT&&S.phase==='intro'&&n%10===0)sync();
-  if(S.phase==='hq'){setState(E.advance(S,now(),'predict').state);render()
+ let n=0;const iv=setInterval(()=>{if(FN&&FNSEEN&&!document.hidden&&SLOT==='main'){const ks=FNL.tick(FN,1,Date.now());if(ks.length)fnSend(ks);else if(n%15===0)fnSave()}if(!S||inflight||document.hidden||!E.countryReady(S.country))return;n++;if(LOADED!==SLOT&&S.phase==='intro'&&n%10===0)sync();
+  if(S.phase==='hq'){setState(E.advance(S,now(),'predict').state,false);render()
    /* coins collect themselves: once enough is waiting, bank it (at most every 12 seconds, never over a decision) */
    stageToasts();
    if(S.pending&&S.pending.dl&&S.clock>=S.pending.dl&&Date.now()-lastExp>4000){lastExp=Date.now();sync()}
    if(!S.pending&&!LM&&Date.now()-lastAuto>12000&&S.b.some((b: any)=>b.lvl&&!b.up&&prod(b)&&b.s>=prod(b).c*.2)){lastAuto=Date.now();snd('coin');send({type:'collectAll'})}}
   if(n%20===0&&!document.hidden&&!Q.length&&(S.phase==='hq'||S.phase==='garage'))sync();if(n%60===0)loadMe();if(n%120===0&&!CFG.subscribeNews)loadNews()},1000);
- const vis=()=>{if(document.visibilityState==='visible')sync();else flushNow()};document.addEventListener('visibilitychange',vis);window.addEventListener('pagehide',flushNow);
+ const vis=()=>{fnSave();if(document.visibilityState==='visible')sync();else flushNow()};document.addEventListener('visibilitychange',vis);window.addEventListener('pagehide',flushNow);
  return()=>{MOUNTED=false;clearTimeout(awardTimer);activeMilestone=null;CELQ.length=0;$('#celeb')?.remove();clearInterval(iv);root.removeEventListener('click',onClick);document.removeEventListener('change',onChange);document.removeEventListener('keydown',onKey);document.removeEventListener('input',onInput);document.removeEventListener('visibilitychange',vis);window.removeEventListener('pagehide',flushNow);flushNow();if(unsub)try{unsub()}catch(e){}dispose3D()}}
