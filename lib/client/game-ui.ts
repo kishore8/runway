@@ -46,7 +46,15 @@ const ENDN={ipo:'Listed',acq:'Acquired',leader:'Category leader',retire:'Handed 
 const $=(s: any)=>document.querySelector(s);
 const rnd=(n: any)=>Math.floor(Math.random()*n);
 
-const HOME_SETUP=(()=>{try{const q=new URLSearchParams(location.search);return{founder:q.get('founder')||'',company:q.get('company')||'',city:q.get('city')||'',sector:q.get('sector')||'',launch:q.get('launch')==='1'}}catch{return{founder:'',company:'',city:'',sector:'',launch:false}}})();
+/* The set-up a founder filled in on the home page. A signed-in player arrives with it in the address. A new visitor is
+   sent through sign-in first, and only `start` survives that trip, so the home page also leaves the set-up in the
+   browser for 30 minutes. It is read once here, so an old one can never start a company later. */
+const HOME_KEY='runway-home-setup';
+const HOME_SETUP=(()=>{const none={start:'',founder:'',company:'',city:'',sector:'',launch:false};try{const q=new URLSearchParams(location.search);let saved: any=null;try{saved=JSON.parse(localStorage.getItem(HOME_KEY)||'null');localStorage.removeItem(HOME_KEY)}catch{}
+ const fromAddress={start:q.get('start')||'',founder:q.get('founder')||'',company:q.get('company')||'',city:q.get('city')||'',sector:q.get('sector')||'',launch:q.get('launch')==='1'};if(fromAddress.launch)return fromAddress;
+ const text=(v: any,n: number)=>typeof v==='string'?v.slice(0,n):'';
+ if(saved&&typeof saved==='object'&&Date.now()-(+saved.at||0)<30*60e3&&text(saved.founder,20).trim()&&text(saved.company,24).trim())return{start:text(saved.start,12),founder:text(saved.founder,20),company:text(saved.company,24),city:text(saved.city,24),sector:text(saved.sector,16),launch:true};
+ return fromAddress}catch{return none}})();
 let lastAuto=0,lastExp=0,S: any=null,LM: any=null,MV: any=null,sel=SECTORS.some((x:any)=>x.id===HOME_SETUP.sector&&!x.hidden)?HOME_SETUP.sector:'qcom',toastT: any=0,inflight=false,aiAvailable=false,HOF: any=[],skew=0;
 let LGS: any=null,LGTAB='week',LGOPEN=0,LGLEAVE: any=null;
 let DLM: any=null,DLMBUSY=false,RETRY=false;
@@ -2903,7 +2911,7 @@ const IN_YOU=1,IN_LAUNCH=3;
 const INSTEPS=[['Founder','Name and story'],['Business','Your idea'],['Launch',INDIA_ONLY_STARTS?'Name and city':'Name and place']];
 /* who the founder is: picked in step 3, decides chapter 1 and the starting money (origins.ts).
    A returning founder is offered "second-time founder" first. */
-let ORIG: any=null,IDEA_SET=false;/* the home page can open the set-up with a start already picked: /play?start=student */try{const q=typeof location!=='undefined'?new URLSearchParams(location.search).get('start'):null;if(q&&ORIGIN_KEYS.includes(q)&&q!=='serial')ORIG=q}catch(e){}const origNow=()=>ORIG||(ME&&ME.founder&&ME.founder.runs>0?'serial':null);
+let ORIG: any=null,IDEA_SET=false;/* the home page can open the set-up with a start already picked: /play?start=student */try{const q=typeof location!=='undefined'?(new URLSearchParams(location.search).get('start')||HOME_SETUP.start):null;if(q&&ORIGIN_KEYS.includes(q)&&q!=='serial')ORIG=q}catch(e){}const origNow=()=>ORIG||(ME&&ME.founder&&ME.founder.runs>0?'serial':null);
 /* nothing is assumed about the founder: a first company has no background until the player picks one, and the savings follow that pick */
 const startCash=(k: any)=>{const L=founderLvl();return Math.round((1e6*originFor(k,CTY).start.cash)/1e4)*1e4+(L>=2?5e5:0)+(L>=6?15e5:0)};
 const inVal=(id: any)=>String((($('#'+id) as any)||{}).value||'').trim();
@@ -4181,6 +4189,16 @@ const A: any={
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
  reset:()=>{INSTEP=IN_YOU;IDEA_SET=false;ORIG=SLOT==='main'&&S?.phase==='over'?'serial':null;sitePreview=null;streetView=false;LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=viewD()}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
+/* The home page already asked for the story, business, city and names: start that company as soon as the saved game
+   has loaded and nothing else is being sent, and keep the set-up covered meanwhile so nobody is asked twice. If
+   something is missing, or the player already has a company, the cover lifts and the normal screen shows. */
+function homeLaunch(){const veil=document.createElement('div');veil.className='boot';veil.setAttribute('role','status');veil.innerHTML='<b>Runway</b><div class="boot-bar"><i></i></div><span>Opening your office…</span>';document.body.appendChild(veil);
+ let tries=0;const done=()=>veil.remove(),later=()=>{if(++tries>80)done();else setTimeout(go,250)};
+ const go=()=>{if(!MOUNTED)return done();if(!S||inflight)return later();if(S.phase!=='intro')return done();
+  const n: any=$('#nm'),c: any=$('#co'),ct: any=$('#ct');if(!n||!c||!ct)return later();
+  n.value=HOME_SETUP.founder;c.value=HOME_SETUP.company;if(CITIES.includes(HOME_SETUP.city))ct.value=HOME_SETUP.city;inSync();
+  Promise.resolve(startGame(false)).catch(()=>{}).finally(done)};
+ setTimeout(go,300)}
 async function startGame(demo: any){if(inflight)return;sitePreview=null;if(!demo){/* a founder needs a name and a story, a company needs a name: say which is missing instead of starting as a laid-off "Arjun" */if(!inCheck(IN_YOU)||!inCheck(IN_LAUNCH))return}const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow()||undefined,cofG:COFG,name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
  if(LOADED!==SLOT){await sync();if(LOADED!==SLOT)return;if(S.phase!=='intro'){toast('You already have a company running. Here it is.');return}}
  inflight=true;try{const j=await api('/api/game',body);if(j&&j.state){fullOpeningStats=false;if(SLOT==='main'&&FN?.done.includes('started')){FN.on=false;fnSave()}RETRY=false;setState(j.state);play(j.events);snd('ok');if(j.team){TEAMINFO=j.team;LM={k:'teamco'};loadTeam();renderModal()}}}finally{inflight=false;render()}}
@@ -4235,7 +4253,7 @@ export function mountGame(root: any,opts: any={}){CFG=opts||{};MOUNTED=true;if(t
     return
    }
    if(t&&(t.id==='nm'||t.id==='co')){if(t.value.trim())t.classList.remove('in-miss');syncSign();const b=$('#in-recap');if(b)setHTML(b,recapHTML());return}if(!t||!t.matches||!t.matches('[data-act=negSlide]')||!DJ)return;DJ.p=+t.value;const p=plInfo(),n=p&&p.neg;if(!n||!n.range)return;const amt=Math.round(n.range[0]+(n.range[1]-n.range[0])*DJ.p/100),a=document.getElementById('negAmt');if(a)a.textContent=money(amt);const b=document.querySelector('[data-act=negOffer]');if(b)b.textContent='Offer '+money(amt)};document.addEventListener('input',onInput);document.addEventListener('keydown',onKey);
- profileReady=false;initialPhase='';LOADED='';earlySetup.clear();testHook();render();sync();loadHof();loadMe().finally(()=>{profileReady=true;fnFirstLoad()});if(HOME_SETUP.launch)setTimeout(()=>{if(!MOUNTED||!S||S.phase!=='intro')return;const n=$('#nm'),c=$('#co'),ct=$('#ct');if(n)n.value=HOME_SETUP.founder;if(c)c.value=HOME_SETUP.company;if(ct&&CITIES.includes(HOME_SETUP.city))ct.value=HOME_SETUP.city;inSync();startGame(false)},500);setTimeout(pendingJoin,800);setTimeout(()=>loadOffers(true),2500);loadNews();
+ profileReady=false;initialPhase='';LOADED='';earlySetup.clear();testHook();render();sync();loadHof();loadMe().finally(()=>{profileReady=true;fnFirstLoad()});if(HOME_SETUP.launch)homeLaunch();setTimeout(pendingJoin,800);setTimeout(()=>loadOffers(true),2500);loadNews();
  let unsub=null;if(CFG.subscribeNews)try{unsub=CFG.subscribeNews((n: any)=>{NEWS=[n,...NEWS].slice(0,20);setHTML($('#ticker'),tickerHTML())})}catch(e){}
  /* a hidden tab skips the tick: predict, render and auto-collect wait, and visibilitychange syncs on return */
  let n=0;const iv=setInterval(()=>{if(FN&&FNSEEN&&!document.hidden&&SLOT==='main'){const ks=FNL.tick(FN,1,Date.now());if(ks.length)fnSend(ks);else if(n%15===0)fnSave()}if(!S||inflight||document.hidden||!E.countryReady(S.country))return;n++;if(LOADED!==SLOT&&S.phase==='intro'&&n%10===0)sync();

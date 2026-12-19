@@ -38,9 +38,11 @@ export default function HomeExperience() {
     if (!founder.trim() || !company.trim()) { setError('Add your name and give your company a name.'); return; }
     setError('');
     setLaunching(true);
-    const query = new URLSearchParams({
-      start: origin, sector, city, founder: founder.trim(), company: company.trim(), launch: '1',
-    });
+    const setup = { start: origin, sector, city, founder: founder.trim(), company: company.trim() };
+    // A new visitor signs in on the way to the game, and the address does not survive that trip:
+    // leave the set-up in the browser too, so the game does not ask for it a second time.
+    try { localStorage.setItem('runway-home-setup', JSON.stringify({ ...setup, at: Date.now() })); } catch { /* private mode: the address still carries it */ }
+    const query = new URLSearchParams({ ...setup, launch: '1' });
     window.location.assign('/play?' + query.toString());
   }
 
