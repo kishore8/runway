@@ -30,16 +30,18 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build:only
+        # Placeholder values so pages that create a Supabase client can still prerender. These sat on the
+        # download-sizes step (which never needed them) since 453b3aa, so `next build` here ran without them.
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder
       - name: Download sizes (20 largest browser files, gzipped)
         run: |
           # every chunk at any depth (bash's ** without globstar only went one folder deep), largest first
           for f in $(find .next/static/chunks -name '*.js' -printf '%s %p\n' | sort -rn | head -20 | cut -d' ' -f2); do
             printf "%7s KB gz  %7s KB  %s\n" $(( $(gzip -9 -c "$f" | wc -c) / 1024 )) $(( $(wc -c < "$f") / 1024 )) "$f"
           done
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
-          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder
 
   database:
     runs-on: ubuntu-latest
