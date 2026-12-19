@@ -508,3 +508,9 @@ body:has(.noir-ranks){background:#080f1e}
 .rw-district .btn{min-height:44px;margin:3px;white-space:normal}
 .rw-district .btn[aria-pressed=true]{color:#1e1408;background:#ffc36d;border-color:#ffd393}
 .rw-district p{margin:6px;color:#d6e5f8;font-size:14px}
+
+.rw-journal {margin:14px 0;padding:16px;border:1px solid #d59b534d;border-radius:16px;background:linear-gradient(130deg,#e9ad531a,transparent)}
+.rw-journal small {letter-spacing:.05em;opacity:.86}
+.rw-journal .btn {display:grid;gap:4px;margin-top:10px;width:100%;white-space:normal;text-align:left;justify-content:start}
+.rw-alloc {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rw-alloc .btn:disabled,.rw-journal .btn:disabled {opacity:.55;cursor:default}
