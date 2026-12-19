@@ -23,7 +23,7 @@ import { accountsStep, accountApply, launchInfo as launchInfo0, launchStart, lau
 import { LINEUP_IN } from './countries/lineup-in.ts';
 import { TWISTS, pickTwists, twistArcs } from './twists.ts';
 import { loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/base.ts';
-import { META, COUNTRY_LIST } from './countries/meta.ts';
+import { META, COUNTRY_LIST, INDIA_ONLY_STARTS } from './countries/meta.ts';
 import { BOOT } from './countries/boot.ts';
 import { MOMENTS } from './moments.ts';
 import { LATER, RARE, RELIEF } from './consequences.ts';
@@ -3203,10 +3203,11 @@ const abMul=(c: any)=>c==='in'?1:(META[c].m>1?1.6:c==='us'?6:c==='uk'||c==='sg'?
 const abFit=(c: any)=>(LINEUP[c]||[]).some(e=>(typeof e==='string'?e:e.id)===S.sector)?1.4:1;
 const abEntry=(c: any)=>Math.round(2500000*abMul(c));
 function abroadValue(){return (S.abroad||[]).reduce((a: any,x: any)=>a+(x.live?Math.round(x.rev*12*5):0),0)}
-function abroadList(){const home=homeC();return COUNTRY_LIST.filter(c=>c.id!==home).map(c=>{const x=(S.abroad||[]).find((y: any)=>y.c===c.id);
+/* India only for now: no new countries to open; a subsidiary a company already has keeps running */
+function abroadList(){const home=homeC();return COUNTRY_LIST.filter(c=>c.id!==home&&(!INDIA_ONLY_STARTS||(S.abroad||[]).some((y: any)=>y.c===c.id))).map(c=>{const x=(S.abroad||[]).find((y: any)=>y.c===c.id);
  return{id:c.id,name:abName(c.id),flag:c.flag,entry:abEntry(c.id),fit:abFit(c.id)>1,open:!!x,live:!!(x&&x.live),step:x?x.step:0,due:x?x.due:0,rev:x?Math.round(x.rev):0,users:x?Math.round(x.users):0,
   steps:AB_STEPS.map((id,i)=>{const r=abReg(c.id,id);return{id,name:r.name,cost:Math.round((r.cost||50000)*abMul(c.id)),done:x?i<x.step:false,busy:!!(x&&i===x.step&&x.due>S.mi)}})}})}
-function openAbroad(c: any){if(!unlockedEmpire())return no('Going abroad unlocks after your Series B or a listing');if(c===homeC()||!COUNTRY_LIST.some(x=>x.id===c))return 'bad country';
+function openAbroad(c: any){if(INDIA_ONLY_STARTS&&!(S.abroad||[]).some((y: any)=>y.c===c))return 'not available';if(!unlockedEmpire())return no('Going abroad unlocks after your Series B or a listing');if(c===homeC()||!COUNTRY_LIST.some(x=>x.id===c))return 'bad country';
  S.abroad=S.abroad||[];if(S.abroad.some((x: any)=>x.c===c))return 'already open';const e=abEntry(c);if(S.cash<e)return no(`Opening abroad costs ${money(e)}`);
  S.cash-=OUT(e,'intl',`Opening in ${abName(c)}`);S.abroad.push({c,at:S.mi,step:0,due:0,users:0,rev:0,live:0,push:0});const cn: any={...(COUNTRY_LIST.find(x=>x.id===c)||{}),name:abName(c)};log(`${S.co} is going to ${cn.name}. First: ${abReg(c,'incorp').name}.`,'good');save();render()}
 function abFile(c: any){const x=(S.abroad||[]).find((y: any)=>y.c===c);if(!x||x.live)return 'not now';if(x.due>S.mi)return no('That filing is still being processed');
@@ -3225,7 +3226,7 @@ function abroadMonth(){for(const x of S.abroad||[]){const c0=COUNTRY_LIST.find(y
 /* --- investing: back other founders with your own money --- */
 const GBRANDS=['Northwind','Brightpath','Cobalt','Harbor','Kestrel','Lumen','Meridian','Orbit','Pinecrest','Quill','Redwood','Summit','Tandem','Vela','Willow','Zephyr'];
 const STAGES=['Pre-seed','Seed','Series A','Series B','Series C','Pre-IPO'];
-function dealFlow(w: any){const out=[],home=homeC();for(let i=0;i<3;i++){const h=hh('deal',w*10+i),cs=h%3===0?COUNTRY_LIST[(h>>>3)%COUNTRY_LIST.length].id:home,L=(LINEUP[cs]||LINEUP.in).map(e=>typeof e==='string'?e:e),e=L[(h>>>6)%L.length];
+function dealFlow(w: any){const out=[],home=homeC();for(let i=0;i<3;i++){const h=hh('deal',w*10+i),cs=h%3===0&&!INDIA_ONLY_STARTS?COUNTRY_LIST[(h>>>3)%COUNTRY_LIST.length].id:home,L=(LINEUP[cs]||LINEUP.in).map(e=>typeof e==='string'?e:e),e=L[(h>>>6)%L.length];
   const sname=typeof e==='string'?(SECTORS.find(s=>s.id===e)||{}).name||e:e.name,stage=(h>>>10)%3,q=((h>>>13)%1000)/1000,val=Math.round([3e7,1.2e8,5e8][stage]*(.6+q*.8)*(cs===home?1:abMul(cs)/2)),ask=Math.round(val*[.1,.06,.03][stage]);
   const star=(v: any)=>Math.max(1,Math.min(5,Math.round(v*5+(((h>>>20)%7)-3)*.25)));
   const BR=PK?GBRANDS:BRANDS;out.push({n:BR[(hh('dealn',w)+i*5)%BR.length]+(i?' '+['Labs','Works','Co','HQ'][(h>>>18)%4]:''),sec:sname,c:cs,stage,val,ask,q,sig:{team:star(q),traction:star(q*.8+.1),market:star(.5+(q-.5)*.6)}})}return out}
@@ -3758,46 +3759,83 @@ function yearStep(){
   else toast(note)
  }
 }
-// One accountable lead per operating calendar. The player can always stop future bookings.
+// Acting executives: a CTO, a COO and a CPO can each hold a seat at once. They share one monthly plan,
+// chosen by all of them together, and never spend into the CFO's cash reserve. The player can stop any seat.
 const mandates=[
  {key:'cto',title:'CTO',goal:'Protect reliability',roles:['eng','sec'],score:(r:any)=>-r.debt*20+r.quality*3+r.users*.01},
  {key:'coo',title:'COO',goal:'Maximise net receipts',roles:['ops','sup','rep'],score:(r:any)=>r.sales-r.fee},
  {key:'cpo',title:'CPO',goal:'Grow the customer base',roles:['des','mkt','eng'],score:(r:any)=>r.users}
 ]
+/* the seats held now; games saved with the older single seat (S.mandate) read as one seat */
+const heldSeats=():Record<string,any>=>S.mandates||(S.mandate?{[S.mandate.key]:S.mandate}:{})
+function seatsForWrite(){if(!S.mandates){S.mandates=heldSeats();delete S.mandate}return S.mandates}
+const qualified=(p:any,m:any)=>m.roles.includes(p.role)&&st(p.role)>0&&p.trust>=60&&p.xp>=6&&!p.gone
 export function mandateInfo(){
  if(S.phase!=='hq'||!Industry.config(S.sector))return []
+ const held=heldSeats()
  return mandates.map(m=>{
-  const active=S.mandate?.key===m.key
-  const eligible=(S.ppl||[]).filter((p:any)=>m.roles.includes(p.role)&&st(p.role)>0&&p.trust>=60&&p.xp>=6&&!p.gone)
-  const lead=active?eligible.find((p:any)=>p.id===S.mandate.pid):eligible[0]
+  const seat=held[m.key],active=!!seat
+  // one person, one seat: someone already acting in another seat is not offered here
+  const busy=new Set(Object.entries(held).filter(([k])=>k!==m.key).map(([,v]:any)=>v.pid))
+  const eligible=(S.ppl||[]).filter((p:any)=>qualified(p,m)&&!busy.has(p.id))
+  const lead=active?eligible.find((p:any)=>p.id===seat.pid):eligible[0]
   return {key:m.key,title:m.title,goal:m.goal,active,pid:lead?.id,name:lead?.n,
+   budget:seat?.budget,note:seat?.note,
    roles:m.roles.filter(rOK).map(rn).join(' / ')}
  })
 }
 function delegate(a:any){
  if(S.phase!=='hq'||!S.clim)return 'not now'
- if(a.id==='off'){delete S.mandate;return}
+ if(a.id==='off'){
+  const held=seatsForWrite()
+  if(a.t){if(!held[a.t])return 'no such seat';delete held[a.t]}else S.mandates={}
+  return
+ }
  const m=mandates.find(x=>x.key===a.id)
  if(!m||!Number.isInteger(a.budget)||a.budget<1||a.budget>1e9||a.i!==S.mi)return 'invalid order'
- const p=(S.ppl||[]).find((p:any)=>p.id===a.t&&m.roles.includes(p.role)&&st(p.role)>0&&p.trust>=60&&p.xp>=6&&!p.gone)
+ const p=(S.ppl||[]).find((p:any)=>p.id===a.t&&qualified(p,m))
  if(!p)return 'lead unavailable'
- S.mandate={pid:p.id,key:m.key,budget:a.budget,from:S.mi+1,name:p.n}
- log(p.n+' will lead monthly operations as acting '+m.title+'.')
+ const held=seatsForWrite()
+ if(Object.entries(held).some(([k,v]:any)=>k!==m.key&&v.pid===p.id))return 'already leading'
+ held[m.key]={pid:p.id,key:m.key,budget:a.budget,from:S.mi+1,name:p.n}
+ log(p.n+' will act as '+m.title+' and help choose each month’s plan.')
 }
 function delegateMonth(){
- const d=S.mandate
- if(!d||S.phase!=='hq'||S.mi<d.from||S.industry?.order||d.checked===S.mi)return
- d.checked=S.mi
- const m=mandates.find(x=>x.key===d.key)
- if(!m||!mandateInfo().some(x=>x.active&&x.name)){d.note='On hold. Your lead is unavailable or trust fell below 60.';return}
+ const held=S.mandates||(S.mandate?seatsForWrite():null)
+ if(!held||S.phase!=='hq')return
+ const due=Object.values(held).filter((d:any)=>S.mi>=d.from&&d.checked!==S.mi)
+ if(!due.length||S.industry?.order)return
+ const info=mandateInfo()
+ const leads:any[]=[]
+ for(const d of due as any[]){
+  d.checked=S.mi
+  const m=mandates.find(x=>x.key===d.key),seat=info.find(x=>x.key===d.key)
+  if(!m||!seat?.name||seat.pid!==d.pid){d.note='On hold. Your lead is unavailable or trust fell below 60.';continue}
+  leads.push({d,m})
+ }
+ if(!leads.length)return
  const floor=Math.max(0,burn(),st('cfo')&&S.financeFloor?netBurn()*S.financeFloor:0)
- const available=Math.min(d.budget,S.cash-floor)
- const plan=industryInfo()?.options.filter(p=>!p.lock&&p.fee<=available)
-  .map(p=>({...p,score:m.score({...p.result,fee:p.fee})}))
-  .sort((a,b)=>b.score-a.score||a.fee-b.fee)[0]
- if(!plan||plan.score<=0){d.note='No positive forecast within the limit and reserves. You can still book manually.';return}
- const error=operate({id:plan.id,i:S.mi,budget:plan.fee})
- d.note=error?'Booking paused. Review this month’s plan.':d.name+' booked '+plan.label+' for '+money(plan.fee)+'.'
+ const reserve=S.cash-floor
+ const options=(industryInfo()?.options||[]).filter((p:any)=>!p.lock&&p.fee<=reserve)
+ // each lead ranks the plans within their own limit; the plan with the most support wins, the cheaper one on a tie
+ const votes=new Map<string,{plan:any,points:number,backers:string[]}>()
+ for(const {d,m} of leads){
+  const ranked=options.filter((p:any)=>p.fee<=d.budget).map((p:any)=>({p,score:m.score({...p.result,fee:p.fee})}))
+   .filter((x:any)=>x.score>0).sort((a:any,b:any)=>b.score-a.score||a.p.fee-b.p.fee)
+  if(!ranked.length){d.note='No plan within '+money(d.budget)+' and the cash reserve looks worth it this month.';continue}
+  ranked.slice(0,2).forEach((x:any,i:number)=>{
+   const v=votes.get(x.p.id)||{plan:x.p,points:0,backers:[]}
+   v.points+=i===0?2:1;if(i===0)v.backers.push(d.name+' ('+m.title+')')
+   votes.set(x.p.id,v)
+  })
+ }
+ const pick=[...votes.values()].sort((a,b)=>b.points-a.points||a.plan.fee-b.plan.fee)[0]
+ if(!pick){for(const {d} of leads)d.note=d.note||'No positive forecast within the limit and reserves. You can still book manually.';return}
+ const error=operate({id:pick.plan.id,i:S.mi,budget:pick.plan.fee})
+ const who=pick.backers.length?pick.backers.join(' and '):leads.map(({d,m})=>d.name+' ('+m.title+')').join(' and ')
+ const note=error?'Booking paused. Review this month’s plan.':who+' booked '+pick.plan.label+' for '+money(pick.plan.fee)+'.'
+ for(const {d} of leads)d.note=note
+ if(!error)log(note)
 }
 function industryInputs(district=0):Industry.Inputs{
  const conditions=opsNow()

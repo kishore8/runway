@@ -2501,7 +2501,7 @@ function groupHTML(){const G=groupInfo(S),sc=E.SECTORS||SECTORS;
  <button class="btn alt" data-act="close" style="margin-top:12px">Close</button>`}
 const STAR=(n: any)=>'★'.repeat(n)+'☆'.repeat(5-n);
 const FLAG=(c: any)=>(COUNTRY_LIST.find(x=>x.id===c)||{}).flag||'';
-function empireHTML(tab: any){const I=empireInfo(S),m=I.market,tabs=[['market','Stock market'],['abroad','Go abroad'],['invest','Invest'],['legacy','Legacy'],['ranks','Rankings']];
+function empireHTML(tab: any){const I=empireInfo(S),m=I.market,tabs=[['market','Stock market'],...(I.abroad.length?[['abroad','Go abroad']]:[]),['invest','Invest'],['legacy','Legacy'],['ranks','Rankings']];
  let b='';
  if(tab==='market'){
   b=m.listed?`<div class="stat2"><div><span class="muted">Share price</span><b>${money(m.px)}</b></div><div><span class="muted">vs IPO price</span><b class="${m.px>=m.ipoPx?'':'red'}">${m.px>=m.ipoPx?'+':''}${Math.round((m.px/m.ipoPx-1)*100)}%</b></div><div><span class="muted">Analysts say</span><b>${m.rating}</b></div><div><span class="muted">Board seats held by outsiders</span><b>${m.seats}</b></div></div>
@@ -2613,7 +2613,7 @@ function features(): any{const ph=S.phase,hq=ph==='hq',live=ph==='garage'||ph===
    {id:'city',n:'New city',d:'Open in another city with its own costs and customers.',act:'cityMenu',ok:hq,lock:campus},
    {id:'map',n:'Country map',d:'Every city, and where you are live.',act:'world',ok:hq,lock:campus},
    {id:'group',n:'Group and new businesses',d:'Start or buy more companies under one group.',act:'group',ok:hq&&me,lock:me?campus:'Sign in to unlock.'},
-   {id:'empire',n:'Empire',d:'Go abroad, invest in other startups, and see your rankings.',act:'empire',ok:hq&&me,lock:me?campus:'Sign in to unlock.'}]],
+   {id:'empire',n:'Empire',d:INDIA_ONLY_STARTS?'Invest in other startups and see your rankings.':'Go abroad, invest in other startups, and see your rankings.',act:'empire',ok:hq&&me,lock:me?campus:'Sign in to unlock.'}]],
   ['Compete and learn',[
    {id:'leagues',n:'Private leagues',d:'Start a league with friends or colleagues and see who grows their company fastest each week.',act:'leagues',ok:me,lock:'Sign in to unlock.'},
    {id:'league',n:'City league',d:'How you rank against other founders in your city.',act:'league',ok:hq&&me,lock:me?campus:'Sign in to unlock.'},
@@ -3347,15 +3347,16 @@ function yearHTML(){
 function operatingMandate(data:any){
  const roles=E.mandateInfo()
  if(!roles.length)return ''
- const d=S.mandate
+ const on=roles.filter((m:any)=>m.active)
  const fees=data.active?[data.active.order.fee]:data.options.map((x:any)=>x.fee)
  const ceiling=Math.min(1e9,Math.max(...fees,1))
- return `<details class="rw-mandate"><summary>${d?esc(d.name)+' · '+esc(d.key.toUpperCase())+' on duty':'Delegate monthly operations'}</summary>
- <p>One acting executive can book a citywide plan each month, starting next month. They need 6 XP and 60 trust. The CFO’s cash reserve takes priority.</p>
- ${d?`<p>Monthly limit ${money(d.budget)}. ${esc(d.note||'Starts next month.')}</p><button class="btn alt sm" data-act="delegate" data-v="off">Stop future bookings</button>`:''}
- ${roles.map(m=>`<div><strong>${m.title} · ${m.goal}</strong><br>
- ${m.pid?`<button class="btn alt sm" data-act="delegate" data-v="${m.key}|${m.pid}|${ceiling}|${S.mi}">Assign ${esc(m.name)} · up to ${money(ceiling)}/mo</button>`:`<small>${m.active?'Paused. ':''}Needs ${esc(m.roles||'a qualified teammate')}.</small>`}</div>`).join('')}
- <p>Assigning a new lead replaces the current one. Booked work stays in place.</p></details>`
+ return `<details class="rw-mandate"><summary>${on.length?on.map((m:any)=>esc(m.name||'?')+' · '+m.title).join(', ')+' on duty':'Delegate monthly operations'}</summary>
+ <p>A CTO, a COO and a CPO can act at the same time, starting next month. Each month they agree on one citywide plan: each backs the plans that fit their goal and their own limit, and the plan with the most support is booked. The CFO’s cash reserve always comes first. Each lead needs 6 XP and 60 trust, and one person can hold one seat.</p>
+ ${roles.map((m:any)=>`<div><strong>${m.title} · ${m.goal}</strong><br>
+ ${m.active?`<p>${esc(m.name||'Lead unavailable')} · up to ${money(m.budget||0)}/mo. ${esc(m.note||'Starts next month.')}</p><button class="btn alt sm" data-act="delegate" data-v="off|${m.key}">Stop ${m.title} bookings</button>`
+ :m.pid?`<button class="btn alt sm" data-act="delegate" data-v="${m.key}|${m.pid}|${ceiling}|${S.mi}">Assign ${esc(m.name)} · up to ${money(ceiling)}/mo</button>`:`<small>Needs ${esc(m.roles||'a qualified teammate')} who is not already in another seat.</small>`}</div>`).join('')}
+ ${on.length>1?'<button class="btn alt sm" data-act="delegate" data-v="off">Stop all delegated bookings</button>':''}
+ <p>Booked work stays in place when you stop a seat.</p></details>`
 }
 function industryHTML(){
  const district=LM?.district||0
@@ -4164,7 +4165,7 @@ const A: any={
  yearPick:(v:string)=>{const [id,i,level,fee,t,r]=v.split('|');send({type:'founderYear',id,t,r,i:+i,v:+level,budget:+fee})},
  delegate:async(v:string)=>{
   const [id,t,budget,i]=v.split('|')
-  await send(id==='off'?{type:'delegate',id}:{type:'delegate',id,t,budget:+budget,i:+i})
+  await send(id==='off'?(t?{type:'delegate',id,t}:{type:'delegate',id}):{type:'delegate',id,t,budget:+budget,i:+i})
   renderModal()
  },
  marketFocus:(v:string)=>{if(LM?.k==='ops'){LM.district=+v;renderModal()}},
