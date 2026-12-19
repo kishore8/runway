@@ -125,7 +125,8 @@ test('the yearly cost rise only mentions costs the company actually has', () => 
 test('people only come to you with a reason, and say what it is', () => {
   let s = campus(18);
   s.cash = 5e9; s.morale = 90; s.cofLeft = 1; // only Asha in this test
-  s.ppl = [{ id: 'p1', n: 'Asha', role: 'eng', tr: 'perfectionist', trust: 50, mi: (s.mi || 0) - 6 }];
+  // ambitionAt: her career talk (an early hire asks for a bigger role once) has already happened, so this test sees only burnout
+  s.ppl = [{ id: 'p1', n: 'Asha', role: 'eng', tr: 'perfectionist', trust: 50, mi: (s.mi || 0) - 6, ambitionAt: 1 }];
   s.staff = { ...(s.staff || {}), eng: 1 };
   s = run(s, 3);
   assert.ok(!(s.inbox || []).some((m: any) => m.pid === 'p1'), 'happy team: no burnout message');
@@ -253,7 +254,8 @@ test('operations: health falls when stretched, a problem arrives each day from i
 test('people remember: a promise comes due on its month, and an old kindness comes back months later', () => {
   let s = campus(21);
   s.cash = 5e9; s.morale = 40; s.cofLeft = 1;
-  s.ppl = [{ id: 'p1', n: 'Asha', role: 'eng', tr: 'ambitious', trust: 50, mi: (s.mi || 0) - 6 }];
+  // ambitionAt: her career talk has already happened, so the six-month promise below is the pay one
+  s.ppl = [{ id: 'p1', n: 'Asha', role: 'eng', tr: 'ambitious', trust: 50, mi: (s.mi || 0) - 6, ambitionAt: 1 }];
   s.staff = { ...(s.staff || {}), eng: 1 };
   let m: any = null;
   // Asha may bring other things first (a rival's offer, say); wait for the pay talk, whose promise falls due in six months

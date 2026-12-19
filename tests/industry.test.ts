@@ -94,6 +94,8 @@ test('capacity and staffing change the operating recommendation after a plan is 
  const full=I.forecast({...staffed,free:0},o)
  assert.equal(full.users,0)
  assert.match(full.lesson,/Capacity/)
- assert.equal(I.config('coffee'),undefined)
+ // every Indian business now has a monthly plan; an unknown business still has none
+ assert.ok(I.config('coffee'))
+ assert.equal(I.config('spaceships'),undefined)
  assert.equal(I.quote(company('food'),'audit'),undefined)
 })
