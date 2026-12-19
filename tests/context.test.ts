@@ -54,7 +54,7 @@ test('spend ₹5 lakh on marketing: six companies, six outcomes', () => {
   const thin = run(co({ support: 0.5 }));
   assert.ok(ids(thin.r).includes('stretched'));
   const late = US.map((u) => run(co({ support: 0.5 }), SPEND, u)).filter((a) => echoes(a.r).includes('strain'));
-  assert.ok(late.length > US.length / 3 && late.length < US.length); assert.match(late[0].note, /delays/);
+  assert.ok(late.length > US.length / 4 && late.length < US.length); assert.match(late[0].note, /delays/);
   // strong marketing people run it better; a big team with nobody on marketing runs it worse
   assert.ok(run(co({ marketers: 3 })).fx.usersPct > SPEND.usersPct);
   assert.ok(run(co({ marketers: 0, heads: 20 })).fx.usersPct < SPEND.usersPct);
@@ -105,7 +105,7 @@ test('what follows is judged when it is due: fix the cause in time and most of i
   // the kind of business decides how hard it bites
   const food = CX.settle(q('refunds'), co({ quality: 0.7, arch: 'food' }), x)!;
   assert.ok(food.fx!.usersPct < bad.fx!.usersPct); assert.match(food.text, /one bad order/);
-  const hw = CX.settle(q('strain'), co({ full: 0.95, arch: 'hardware' }), x)!, sw = CX.settle(q('strain'), co({ full: 0.95, arch: 'software' }), x)!;
+  const hw = CX.settle(q('strain'), co({ full: 0.99, arch: 'hardware' }), x)!, sw = CX.settle(q('strain'), co({ full: 0.99, arch: 'software' }), x)!;
   assert.ok(hw.fx!.morale < sw.fx!.morale, 'a full factory hurts a hardware company more');
   assert.equal(CX.settle(q('strain'), co({ support: 0.95, full: 0.6 }), x)!.good, true);
   // ones that no longer apply pass silently
@@ -137,9 +137,9 @@ test('the engine reads the real company, and leaves other effects and other phas
 test('a push on a stretched company comes back as a named message, once, and remembers the choice', () => {
   // far more customers than a founder can support, so support cover is low and the team is stretched
   const s = campus({ users: 60_000 });
-  assert.ok(X.contextNow().support < 0.7);
+  assert.ok(X.contextNow().support < 0.6);
   let planted = false;
-  for (let k = 0; k < 12 && !planted; k++) { X.contextApply(SPEND, { l: 'Spend ₹5 lakh on marketing' }, 'A marketing push'); planted = s.cx.q.some((q: any) => q.id === 'strain'); }
+  for (let k = 0; k < 20 && !planted; k++) { X.contextApply(SPEND, { l: 'Spend ₹5 lakh on marketing' }, 'A marketing push'); planted = s.cx.q.some((q: any) => q.id === 'strain'); }
   assert.ok(planted, 'the follow-up is planted');
   assert.equal(s.cx.q.filter((q: any) => q.id === 'strain').length, 1, 'never twice at once');
   assert.ok(s.cx.h.length >= 1 && s.cx.h.every((h: any) => h.k === 'push'));

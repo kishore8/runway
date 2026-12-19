@@ -97,7 +97,7 @@ const IND: Record<string, Ind> = {
 export const industryOf = (arch: string): Ind => IND[arch] || { q: 1, cap: 1, sup: 1, why: '' };
 
 /** How likely each follow-up is to be planted, so the same decision does not always come back. */
-const ECHO_P: Record<EchoId, number> = { refunds: 0.75, strain: 0.65, thin: 1, attrition: 0.65, firstmover: 0.5 };
+const ECHO_P: Record<EchoId, number> = { refunds: 0.75, strain: 0.5, thin: 1, attrition: 0.65, firstmover: 0.5 };
 const ECHO_SALT: Record<EchoId, number> = { refunds: 7.13, strain: 13.37, thin: 1, attrition: 17.71, firstmover: 23.29 };
 
 /**
@@ -116,7 +116,7 @@ export function read(kind: Kind, fx: Fx, s: Situation, u: number): Read {
     // product
     if (s.quality >= 1.05 && s.hype < 45) add('hidden-gem', 1.25, 'the product is good and few people had heard of it');
     else if (s.quality < 0.78) { add('weak-product', 0.8, 'the product lets new customers down'); echo('refunds', u < 0.5 ? 1 : 2); }
-    if (s.support < 0.7 || s.full > 0.9) { add('stretched', 0.9, s.full > 0.9 ? 'you were already close to full' : 'support was already behind'); echo('strain', u < 0.5 ? 1 : 2); }
+    if (s.support < 0.6 || s.full > 0.97) { add('stretched', 0.9, s.full > 0.97 ? 'you were already full' : 'support was already behind'); echo('strain', u < 0.5 ? 1 : 2); }
     // market
     if (s.rival >= 0.6) add('rival-strong', 0.85, `${s.rivalName || 'your rival'} answered with offers of its own`);
     else if (s.rival > 0 && s.rival <= 0.25) { add('rival-slow', 1.12, `${s.rivalName || 'your rival'} was slow to answer`); echo('firstmover', 2); }
@@ -208,10 +208,10 @@ export function settle(q: Queued, s: Situation, x: { when: string; U: string }):
         text: `${because} while the product was weak. The ${x.U} it brought in are now asking for refunds and leaving reviews. ${ind.q > 1 ? ind.why + ' ' : ''}A better product would have kept them.` };
     }
     case 'strain': {
-      if (s.support >= 0.85 && s.full < 0.85) return { title: 'You made room in time', from: 'Operations', good: true, fx: { morale: 1 },
+      if (s.support >= 0.8 && s.full < 0.9) return { title: 'You made room in time', from: 'Operations', good: true, fx: { morale: 1 },
         text: `${because} when the team was already stretched. You added capacity before the new ${x.U} arrived, and the team noticed.` };
-      const w = Math.max(s.full > 0.9 ? ind.cap : 1, s.support < 0.7 ? ind.sup : 1);
-      return { title: 'Delays and a tired team', from: 'Operations', good: false, fx: { morale: -n1(4 * w), usersPct: -n1(2 * w) },
+      const w = Math.max(s.full > 0.97 ? ind.cap : 1, s.support < 0.6 ? ind.sup : 1);
+      return { title: 'Delays and a tired team', from: 'Operations', good: false, fx: { morale: -n1(3 * w), usersPct: -n1(1.5 * w) },
         text: `${because} when the team was already stretched. Orders are late, replies are slow and people are working weekends. ${w > 1 ? ind.why + ' ' : ''}More capacity or support would have absorbed it.` };
     }
     case 'thin':
