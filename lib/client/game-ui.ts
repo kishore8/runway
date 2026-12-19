@@ -970,6 +970,32 @@ function mkWalker(c: any){
  g.add(legs,arms);g.userData={legs,arms};
  g.add(meshAt(new T.CapsuleGeometry(.11,.18,4,8),mat(c),0,.4,0));g.add(meshAt(new T.SphereGeometry(.095,10,8),mat(pickSkin()),0,.64,0));g.add(meshAt(new T.SphereGeometry(.1,10,6,0,Math.PI*2,0,Math.PI/2.2),mat(0x1b1b1b),0,.66,-.01));
  const span=W.walkSpan||2,xi=GW/2-span+rnd(2*span+1),zi=GW/2-span+rnd(2*span+1);g.userData={...g.userData,xi,zi,nx:xi,nz:zi,t:1,spd:.7+Math.random()*.6};g.position.set(XG[xi],.22,ZG[zi]);return g}
+// Stallholders and staff greet nearby walkers, then return to their work.
+function greetVisitors(t:number,dt:number){
+ const hosts=W.commons?.userData.hosts
+ if(!hosts?.length)return
+ for(const h of hosts){
+  const u=h.userData,arm=u.arms.children[1]
+  if(t>=(u.lookAtTime||0)){
+   u.lookAtTime=t+260
+   let near=3.24,angle=0
+   for(const w of W.walkers){
+    const dx=w.position.x-h.position.x,dz=w.position.z-h.position.z
+    const d=dx*dx+dz*dz
+    if(dz>0&&d<near){near=d;angle=Math.atan2(dx,dz)}
+   }
+   u.heading=angle
+   if(near<3.24&&t>=(u.nextWave||0)){
+    u.wave=t;u.nextWave=t+4600
+   }
+  }
+  const elapsed=t-(u.wave??-2000)
+  const lift=elapsed>=0&&elapsed<1300?Math.min(1,elapsed/260,(1300-elapsed)/260):0
+  h.rotation.y+=((u.heading||0)-h.rotation.y)*Math.min(1,dt*5)
+  arm.rotation.z=lift*(2.45+.27*Math.sin(elapsed*.014))
+  arm.rotation.x=-.14-.22*lift
+ }
+}
 function stepWalker(w:any,dt:number){
  const u=w.userData;u.t+=dt*u.spd/SP;
  if(u.t>=1){
@@ -1218,6 +1244,7 @@ function syncCommons(campus:boolean){
  if(ghost)used.add(ghost.k)
  const plan=commonSpaces(free,used,vcity(),active)
  const g=planting(THREE,plan)
+ const hosts:any[]=[]
  for(const {lot:{x,z},type} of plan.sites){
   if(type==='showcase'){
    const board=signBoard(E.yearInfo()?.place||vcity(),'#172540','#ffdb83',1.68,.31)
@@ -1230,6 +1257,7 @@ function syncCommons(campus:boolean){
   const person=mkWalker(type==='dispatch'?0xeb9956:plan.style.awning)
   if(type==='showcase')person.position.set(x,.52,z-.19)
   else person.position.set(x+(type==='dispatch'?.72:.29),.31,z+(type==='market'?-.51:.74));g.add(person)
+  hosts.push(person)
  }
  if(plan.stall){
   const {x,z}=plan.stall,paint=plan.style.awning
@@ -1241,7 +1269,7 @@ function syncCommons(campus:boolean){
   board.position.set(0,1.29,.52);hut.add(board)
   hut.add(cyl(.09,.09,.31,0xb5c5d0,.42,1.04,0,8),cyl(.055,.04,.11,0xffedd9,.19,.94,.18,8))
   hut.position.set(x,0,z);g.add(hut)
-  const host=mkWalker(paint);host.position.set(x,.25,z-.55);g.add(host)
+  const host=mkWalker(paint);host.position.set(x,.25,z-.55);g.add(host);hosts.push(host)
  }
  W.preview=null
  if(upcoming&&ghost){
@@ -1262,6 +1290,7 @@ function syncCommons(campus:boolean){
   model.add(goal);model.scale.setScalar(.85)
   g.add(model);W.preview=model
  }
+ g.userData.hosts=hosts
  W.commons=g;W.sc.add(g)
 }
 function syncSur(){if(!W.on)return;const T=THREE,sr=S.sur,show=!!sr&&S.phase==='hq'&&cityOf(sr.i)===vcity();
@@ -1521,7 +1550,7 @@ function loop3D(t: any){if(!W.on)return;if(!RM&&W.surM&&W.surM.visible){W.surM.p
   if(c.userData.robot)c.rotation.y=.75*Math.sin(t/520);
   if(c.userData.spin)c.rotation.y=t/1250;if(c.userData.flag)c.rotation.y=Math.sin(t/450)*.25;if(c.userData.blink)c.visible=(t/600|0)%2===0;if(c.userData.steam){const q=(t/900+c.position.x*3)%1;c.scale.setScalar(.6+q);c.material.opacity=.4*(1-q)}}});
  Object.values(W.lands).forEach((g: any)=>{const mk=g.userData.mark;if(mk.visible)mk.position.y=mk.userData.by+(RM?0:Math.sin(t/250)*.25);if(g.userData.train&&!RM){const tr=g.userData.train;tr.position.x+=dt*4;if(tr.position.x>30)tr.position.x=-38}});
- if(!RM){W.walkers.forEach((w: any)=>stepWalker(w,dt*(W.weather?1.19:1)));W.cars.forEach((c: any)=>{c.userData.p+=c.userData.v*dt*(W.weather?.78:1)*(c.userData.delivery?W.dispatch:1);const[x,z,an]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=an});W.clouds.forEach((c: any)=>{c.position.x+=dt*.8;if(c.position.x>110)c.position.x=-110});W.geoW.forEach((m: any)=>{m.map.offset.x+=dt*.012;m.map.offset.y+=dt*.005});W.geoFx.forEach((f: any)=>{if(f.k==='b'){const o=f.o;o.position.y=.05+Math.sin(t/800+f.ph)*.035;o.rotation.z=Math.sin(t/900+f.ph)*.05;if(f.v){o.position[f.ax]+=dt*f.v;if(o.position[f.ax]>f.hi)o.position[f.ax]=f.lo;if(o.position[f.ax]<f.lo)o.position[f.ax]=f.hi}}else if(f.k==='vane')f.o.rotation.y=Math.sin(t/1800)*.55;else if(f.k==='wheel')f.o.rotation.z=t/9000})}
+ if(!RM){greetVisitors(t,dt);W.walkers.forEach((w: any)=>stepWalker(w,dt*(W.weather?1.19:1)));W.cars.forEach((c: any)=>{c.userData.p+=c.userData.v*dt*(W.weather?.78:1)*(c.userData.delivery?W.dispatch:1);const[x,z,an]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=an});W.clouds.forEach((c: any)=>{c.position.x+=dt*.8;if(c.position.x>110)c.position.x=-110});W.geoW.forEach((m: any)=>{m.map.offset.x+=dt*.012;m.map.offset.y+=dt*.005});W.geoFx.forEach((f: any)=>{if(f.k==='b'){const o=f.o;o.position.y=.05+Math.sin(t/800+f.ph)*.035;o.rotation.z=Math.sin(t/900+f.ph)*.05;if(f.v){o.position[f.ax]+=dt*f.v;if(o.position[f.ax]>f.hi)o.position[f.ax]=f.lo;if(o.position[f.ax]<f.lo)o.position[f.ax]=f.hi}}else if(f.k==='vane')f.o.rotation.y=Math.sin(t/1800)*.55;else if(f.k==='wheel')f.o.rotation.z=t/9000})}
  if(W.celeb){W.celeb+=dt;if(W.celeb>3.5){W.celeb=1;confetti((Math.random()-.5)*8,(Math.random()-.5)*6,60)}}
  W.fx=W.fx.filter((f: any)=>f(dt));
  if(W.rain)stepRain(W.rain,dt)
@@ -1769,6 +1798,12 @@ function launchLights(level:number){
  const bursts=level===2?[[76,30],[55,58],[92,69],[33,20]]:[[80,45]]
  return `<svg class="rw-bursts" aria-hidden="true" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid meet">${bursts.map(([x,y],i)=>
   `<g transform="translate(${x*4} ${y*1.5})" stroke="${i%2?'#81e4ff':'#ffcf87'}"><g class="rw-star" style="animation-delay:${.15+i*.28}s">${Array.from({length:18},(_,k)=>`<path transform="rotate(${k*20})" d="M0 11V${k%2?24:37}" stroke-width="${k%2?1:2}" stroke-linecap="round"/>`).join('')}</g></g>`).join('')}</svg>`
+}
+function founderKeepsake(){
+ const entries=S.personalTime?.entries
+ if(!entries?.length)return ''
+ const entry=entries[entries.length-1]
+ return `<aside class="rw-keepsake"><small>From my notebook · ${esc(dstr(entry.month))}</small><p>${esc(entry.note)}</p><b>— ${esc(S.name)}, ${esc(S.co)}</b></aside>`
 }
 function chapterMemory(){
  const p=(S.ppl||[]).find((q:any)=>q.id===S.firstHireId)
@@ -2892,7 +2927,7 @@ function pitchHTML(sc: any){
  return `<div class="pk-body">
   <b class="lil">${esc(sc.name)}</b> <span class="tag">${esc(sc.tag)}</span>
   <p class="pk-pitch">${esc(sc.pitch)}</p>
-  ${preview?.request && SLOT!=='team'?`<blockquote id="storyt"><small>First customer</small>“${esc(preview.request)}”</blockquote>`:`<p id="storyt">${esc(sc.story)}</p>`}
+  ${preview?.request && SLOT!=='team'?`<blockquote id="storyt"><small>First customer enquiry</small>“${esc(preview.request)}”</blockquote>`:`<p id="storyt">${esc(sc.story)}</p>`}
   ${preview?`<dl class="venture-preview"><div><dt>Campus</dt><dd>${esc(preview.site)}</dd></div>${preview.roles.length?`<div><dt>Early hires</dt><dd>${esc(preview.roles.join(' · '))}</dd></div>`:''}</dl>`:''}
  </div>`
 }
@@ -2916,11 +2951,18 @@ function recapHTML(){const c: any=COUNTRY_LIST.find((x: any)=>x.id===CTY)||{},o=
  const need=(st: any,t: any)=>`<button class="in-need" data-act="inStep" data-v="${st}">${t}</button>`;
  return `<dl class="in-recap"><div><dt>Founder</dt><dd>${nm?esc(nm):need(IN_YOU,'Add your name')}</dd></div><div><dt>Your story</dt><dd>${o?esc(originFor(o,CTY).n):need(IN_YOU,'Pick how it starts')}</dd></div><div><dt>Idea</dt><dd>${esc(sc.name||'')}</dd></div><div><dt>Where</dt><dd><!--nolt-->${esc(inVal('ct'))}${c.name?', '+esc(c.name):''}<!--/nolt--></dd></div></dl>
  <dl class="in-stats"><div><dt>You start with</dt><dd id="in-savings">${o?money(startCash(o)):'<small>Depends on your story</small>'}</dd></div><div><dt>First goal</dt><dd>${money(1e7)} <small>a year</small></dd></div><div><dt>The odds</dt><dd>${g&&g.ended>=20?`${Math.max(1,Math.round(g.listed/g.ended*100))}% <small>ever list</small>`:'Most fail'}</dd></div></dl>`}
-function signHTML(){
- const sc=SECTORS.find(x=>x.id===sel)
- return `<strong>${esc(inVal('co')||'Your company')}</strong><span>${[sc?.name,inVal('ct'),inVal('nm')?'Founded by '+inVal('nm'):''].filter(Boolean).map(x=>esc(x)).join(' · ')}</span>`
+function syncSign(){
+ const sign=$('#founder-sign')
+ if(!sign)return
+ const sector=SECTORS.find(x=>x.id===sel)
+ const name=inVal('co'),founder=inVal('nm')
+ const fields=[name||'Your company',[inVal('ct'),sector?.name,founder?'Founded by '+founder:''].filter(Boolean).join('  /  ')]
+ sign.classList.toggle('unsigned',!name)
+ sign.classList.toggle('long-name',name.length>15)
+ sign.querySelectorAll('[data-lettering]').forEach((node:HTMLElement,i:number)=>{
+  if(node.textContent!==fields[i])node.textContent=fields[i]
+ })
 }
-function syncSign(){const sign=$('#founder-sign');if(sign)setHTML(sign,signHTML())}
 function inSync(){
  const caption=$('#venture-next')
  if(caption)caption.textContent=SECTORS.find(x=>x.id===sel)?.name||'Your idea'
@@ -2934,33 +2976,37 @@ function inCheck(st: any){const bad=(el: any,on: any)=>{if(el)el.classList.toggl
 /* Names are needed to start, and they sit at the top of the last step with a few to pick from: one tap fills the box. */
 const NAME_SUG=()=>{const d=META[CTY]?META[CTY].nm:'Arjun',pool=CTY==='in'?['Arjun','Ananya','Kabir','Meera']:['Alex','Maya','Sam','Zara'];return [d,...pool.filter(x=>x!==d)].slice(0,4)};
 const CO_SUG=(sc: any)=>{const pool=['Northwind','Brightpath','Kestrel','Lumen','Meridian','Tandem','Willow','Zephyr'],k=(sc&&sc.id?sc.id.length*7+sc.id.charCodeAt(0):0);return [sc&&sc.co,pool[k%pool.length],pool[(k+3)%pool.length]].filter(Boolean)};
-const sugHTML=(id: any,L: any)=>`<div class="in-sug" data-for="${id}"><span>Or pick one:</span>${L.map((n: any)=>`<button type="button" class="in-chip" data-act="nmPick" data-v="${id}|${esc(n)}">${esc(n)}</button>`).join('')}</div>`;
-function originsHTML(){const cur=origNow();return `<h3 class="in-lbl in-olbl">Choose your starting savings and backstory</h3><div class="in-origins" role="radiogroup" aria-label="How your story starts">${ORIGIN_KEYS.map(k=>{const o=originFor(k,CTY);return `<button class="in-origin" role="radio" data-act="origin" data-v="${k}" aria-checked="${k===cur}"><b>${esc(o.n)}</b><span>${esc(o.d)}</span><em>Savings ${money(startCash(k))}</em></button>`}).join('')}</div>`}
+const sugHTML=(id: any,L: any)=>`<div class="in-sug" data-for="${id}"><span>Suggestions</span>${L.map((n: any)=>`<button type="button" class="in-chip" data-act="nmPick" data-v="${id}|${esc(n)}">${esc(n)}</button>`).join('')}</div>`;
+function originsHTML(){const cur=origNow();return `<h3 class="in-lbl in-olbl">Your backstory and savings</h3><div class="in-origins" role="radiogroup" aria-label="How your story starts">${ORIGIN_KEYS.map(k=>{const o=originFor(k,CTY);return `<button class="in-origin" role="radio" data-act="origin" data-v="${k}" aria-checked="${k===cur}"><b>${esc(o.n)}</b><em>${money(startCash(k))}</em><span>${esc(o.d)}</span></button>`}).join('')}</div>`}
 function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].id;const ci=countryInfo(S),sc=SECTORS.find(x=>x.id===sel),yrs=[];for(let y=CUR_Y;y>=2017;y--)yrs.push(y);
  const L=founderLvl();
- const h=`<div class="in-panel" data-step="${INSTEP}">
+ const h=`<div class="in-panel rw-setup" data-step="${INSTEP}">
   <header class="in-top">
    <div class="in-brand"><h1>Runway</h1>${SLOT==='season'?`<p class="in-slot">🏁 <b>Season run.</b> Everyone who starts this season shares one economy: the same booms and funding winters. Whoever grows their company's value the most by the end of the season wins. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>`:SLOT==='team'?`<p class="in-slot">🤝 <b>Team company.</b> You will be the CEO. After you start, invite up to two friends as CTO and COO; you run it together and vote on the big decisions. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>`:''}</div>
    <nav class="in-steps" aria-label="Setup steps">${INSTEPS.map(([k,t],i)=>`<button data-act="inStep" data-v="${i+1}" ${INSTEP===i+1?'aria-current="step"':''}><i>${i+1}</i><span><b>${k}</b><small>${t}</small></span></button>`).join('')}</nav>
-   <div class="in-sum" id="in-sum" aria-label="Your choices so far"></div>
+   <details class="rw-choices"><summary>Your choices</summary><div class="in-sum" id="in-sum" aria-label="Your choices so far"></div></details>
   </header>
   <section class="in-step" data-s="1">
-   <h2 class="in-h">Where does your story begin?</h2>
+   <h2 class="in-h">Who’s starting this company?</h2>
    <div class="in-form in-names">
     <div><label class="in-lbl" for="nm">Founder name</label><input id="nm" type="text" maxlength="20" autocomplete="given-name" placeholder="Type your name">${sugHTML('nm',NAME_SUG())}</div>
    </div>
    ${originsHTML()}
   </section>
   <section class="in-step" data-s="2">
-   <h2 class="in-h">What will you build?</h2>
+   <h2 class="in-h">Pick your business</h2>
    <label class="venture-filter">Find a business<input id="venture-search" type="search" placeholder="Try scooters or coffee" autocomplete="off"></label>
    <small id="venture-count" role="status"></small>
    <div class="in-pitch" id="pitch" aria-live="polite" aria-atomic="true">${pitchHTML(sc)}</div>
-   ${GROUPS.map(([g,t])=>`<h3 class="in-g">${t}</h3><div class="ideas in-ideas">${SECTORS.filter(i=>i.grp===g&&!i.hidden).map(i=>`<button class="idea" data-act="idea" data-v="${i.id}" aria-pressed="${sel===i.id}"><span class="in-ico" aria-hidden="true">${icoOf(i)}</span><b>${esc(i.name)}</b></button>`).join('')}</div>`).join('')}
+   ${GROUPS.map(([g,t])=>`<h3 class="in-g">${t}</h3><div class="ideas in-ideas">${SECTORS.filter(i=>i.grp===g&&!i.hidden).map(i=>`<button class="idea" data-act="idea" data-v="${i.id}" aria-pressed="${sel===i.id}"><b>${esc(i.name)}</b></button>`).join('')}</div>`).join('')}
   </section>
   <section class="in-step" data-s="3">
-   <h2 class="in-h">Make it yours</h2>
-   <div class="founder-sign" id="founder-sign"></div>
+   <h2 class="in-h">What goes on the sign?</h2>
+   <div class="founder-sign unsigned" id="founder-sign">
+    <div class="rw-fascia"><strong data-lettering></strong></div>
+    <div class="rw-workspace" aria-hidden="true"><i></i><i></i><i></i></div>
+    <span data-lettering></span>
+   </div>
    <div class="in-form in-names">
     <div><label class="in-lbl" for="co">Company name</label><input id="co" type="text" maxlength="24" autocomplete="off" placeholder="Name your company">${sugHTML('co',CO_SUG(sc))}</div>
    </div>
@@ -3109,7 +3155,7 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;if(
   const eg=E.endGrade();setHTML($('#hud2'),'');setHTML($('#sh'),`<h1>${T[0]}</h1>${eg?`<p class="grade g-${eg.g}"><b>${eg.g}</b> ${esc(eg.n)}: ${esc(eg.d)}</p>`:''}`);
   setHTML($('#below'),`<div class="panel">${turningPoint(k)}<p style="font-size:17px;margin-top:0"><!--nolt-->${esc(S.name)}<!--/nolt-->: ${esc(T[1])}</p>${(S.epilogue||[]).length?`<div class="story"><b>Epilogue</b>${S.epilogue.map((l: any)=>`<p>${esc(l)}</p>`).join('')}</div>`:''}
    <div class="stat2">${S.legacy?`<div><span class="muted">Legacy score</span><b>${fmt(S.legacy.score)}</b></div>`:''}<div><span class="muted">Founded</span><b>${esc(dstr(0))}</b></div><div><span class="muted">Peak ARR</span><b>${money(S.peak*12)}</b></div><div><span class="muted">${goods()?'Customers':'Users'}</span><b>${fmt(S.users)}</b></div><div><span class="muted">Cities</span><b>${Math.max(1,S.cities.length)}</b></div><div><span class="muted">Your ownership</span><b>${S.own}%</b></div><div><span class="muted">Registrations done</span><b>${REGS.filter(r=>rel(r)&&done(r.id)).length} / ${REGS.filter(rel).length}</b></div><div><span class="muted">Playbook quiz</span><b>${(S.quiz||[0,0])[0]} / ${(S.quiz||[0,0])[1]}</b></div><div><span class="muted">Badges this run</span><b>${(S.ach||[]).length}</b></div></div>
-   ${storyVoice('end')}${contractMemory()}${nextRunHTML()}<div class="row"><button class="btn" data-act="reset">Start your next company</button>${S.clim?`<button class="btn alt" data-act="retry">Same market, try again</button>`:''}</div>${storyLink()}${restartHTML()}
+   ${storyVoice('end')}${founderKeepsake()}${contractMemory()}${nextRunHTML()}<div class="row"><button class="btn" data-act="reset">Start your next company</button>${S.clim?`<button class="btn alt" data-act="retry">Same market, try again</button>`:''}</div>${storyLink()}${restartHTML()}
    ${ME&&ME.founder?`<div class="story"><b>Serial founder</b><p>You are a level ${ME.founder.level} founder with ${ME.founder.rep} reputation. Your next company starts stronger.${ME.founder.next?` ${ME.founder.next-ME.founder.rep} more reputation to reach level ${ME.founder.level+1}.`:''}</p></div>`:''}<div class="row"><button class="btn alt" data-act="playbook">Review the Playbook</button><button class="btn alt" data-act="fin">Finances</button><button class="btn alt" data-act="badges">Badges</button><button class="btn alt" data-act="frontPage">Share your front page</button></div></div>`);
   setHTML($('#side'),`<div id="hof">${hofHTML()}</div>`)}
  renderModal()}
@@ -4214,7 +4260,17 @@ export function mountGame(root: any,opts: any={}){CFG=opts||{};MOUNTED=true;if(t
  setState(introS());fnOpen();
  const onClick=(e: any)=>{const gl=e.target.closest&&e.target.closest('[data-gl]');if(gl&&!gl.closest('[data-act]')){e.stopPropagation();snd('click');return A.gloss(gl.dataset.gl)}const b=e.target.closest('[data-act]');if(!b||b.disabled)return;e.stopPropagation();const f=A[b.dataset.act];if(f){if(b.dataset.act!=='mute')snd('click');tapNote(b.dataset.act);f(b.dataset.v)}};
  const onChange=(e: any)=>{if(e.target.id==='cty'){if(INDIA_ONLY_STARTS)return;const v=e.target.value,nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())});return}if(e.target.id==='ct'){setHTML($('#cityinfo'),cityInfoHTML(e.target.value));if(W.on)setLandmark(e.target.value);inSync()}};
- const onKey=(e: any)=>{if(e.key==='Tab')return keepDialogFocus(e);if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.gl){e.preventDefault();return A.gloss(e.target.dataset.gl)}if(e.key==='Enter'&&(e.target.id==='mv'||e.target.id==='emv')){e.preventDefault();myMove(e.target.id)}
+ const onKey=(e: any)=>{
+  if(e.target?.matches?.('.in-origin')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+   const rows=Array.from(document.querySelectorAll<HTMLButtonElement>('.in-origins .in-origin'))
+   if(rows.length){
+    e.preventDefault()
+    const next=rows[(rows.indexOf(e.target)+(e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1)+rows.length)%rows.length]
+    next.focus();next.click()
+   }
+   return
+  }
+  if(e.key==='Tab')return keepDialogFocus(e);if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.gl){e.preventDefault();return A.gloss(e.target.dataset.gl)}if(e.key==='Enter'&&(e.target.id==='mv'||e.target.id==='emv')){e.preventDefault();myMove(e.target.id)}
   if(e.key==='Enter'&&(e.target.id==='lgcode'||e.target.id==='lgname')){e.preventDefault();A[e.target.id==='lgcode'?'lg_join':'lg_create']()}
   if(e.key==='Escape'){
    const close=document.querySelector<HTMLButtonElement>('#modal.on .xclose')
