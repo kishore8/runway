@@ -1407,7 +1407,8 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  W.depotTier=['chips','food','qcom'].includes(S.sector)?localTier:0
  const fleet=ph+'|'+localTier+'|'+S.sector+'|'+vcity()+'|'+W.roadRadius
  if(W.fleet!==fleet){while(W.cars.length)drop(W.sc,W.cars.pop());W.fleet=fleet}
- const nc=traffic(ph==='intro'?5:5+(campaign?3:0)+Math.min(5,localTier)+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8)),LOWQ,!!W.capped);while(W.cars.length<nc){const c=mkCar(W.cars.length);c.userData.delivery=ph==='hq'&&DELIV.includes(S.sector)&&W.cars.length%3===1;const [x,z,angle]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=angle;W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
+ const rush=ph==='hq'&&S.city===vcity()&&S.industry?.order?.district?.k===1
+ const nc=traffic(ph==='intro'?5:5+(rush?4:0)+(campaign?3:0)+Math.min(5,localTier)+Math.min(14,Math.floor(Math.log10(S.users+1)*2.8)),LOWQ,!!W.capped);while(W.cars.length<nc){const c=mkCar(W.cars.length);c.userData.delivery=ph==='hq'&&DELIV.includes(S.sector)&&W.cars.length%3===1;const [x,z,angle]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=angle;W.sc.add(c);W.cars.push(c)}while(W.cars.length>nc)drop(W.sc,W.cars.pop());
  for(const car of W.cars)if(car.userData.delivery)car.visible=W.dispatch>0
  const g: any=GOALS[S.goal];const mk: any={gov:(ph==='garage'||ph==='hq')&&dueList().length>0,vc:ph==='hq'&&!!g&&mrr()>=E.goalAt(g)&&(!g.hq||hqL()>=g.hq),rival:ph==='hq'&&S.clock>=S.cd,rail:ph==='hq'&&S.clock>=S.cd&&cityOpts().length>0};
  Object.keys(mk).forEach(k=>{const l=W.lands[k];if(l)l.userData.mark.visible=mk[k]});
@@ -1767,6 +1768,15 @@ function launchLights(level:number){
  return `<svg class="rw-bursts" aria-hidden="true" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid meet">${bursts.map(([x,y],i)=>
   `<g transform="translate(${x*4} ${y*1.5})" stroke="${i%2?'#81e4ff':'#ffcf87'}"><g class="rw-star" style="animation-delay:${.15+i*.28}s">${Array.from({length:18},(_,k)=>`<path transform="rotate(${k*20})" d="M0 11V${k%2?24:37}" stroke-width="${k%2?1:2}" stroke-linecap="round"/>`).join('')}</g></g>`).join('')}</svg>`
 }
+function chapterMemory(){
+ const p=(S.ppl||[]).find((q:any)=>q.id===S.firstHireId)
+ if(p?.career?.rescue)return p.n+' saved a difficult month after you gave them the lead.'
+ if(S.lastDefection)return S.lastDefection.n+' left for '+S.lastDefection.rival+'.'
+ if(p?.career?.kept)return 'You kept the promise you made to '+p.n+'.'
+ if(p&&S.firstOrder)return p.n+' joined after '+S.firstOrder.buyer+' paid your first invoice.'
+ if(S.firstOrder)return 'It began with '+S.firstOrder.buyer+' in '+S.firstOrder.city+'.'
+ return ''
+}
 function turningPoint(kind:string,amount=0){
  const captions:Record<string,string>={round:'Funds received',acq:'Sale agreed',broke:'Last day of operations',burnout:'Closing time',leader:'A year in the lead',retire:'Passing the keys',ousted:'The board decides',ipo:S.listed?'Final quarter':'Listed'}
  if(!captions[kind])return ''
@@ -1778,7 +1788,7 @@ function turningPoint(kind:string,amount=0){
   kind==='broke'?money(Math.abs(S.cash)):'Month '+fmt((S.mi||0)+1)
  return `<figure class="turning-point ${dark?'night':'dawn'} funding-${scale}">${image}${launchLights(scale)}
  <figcaption><span>${esc(S.city)} · ${esc(today())}</span><b>${esc(captions[kind])}</b>
- <strong>${esc(metric)}${kind==='acq'?' to you':kind==='broke'?(S.cash<0?' cash shortfall':' cash remaining'):''}</strong></figcaption></figure>`
+ <strong>${esc(metric)}${kind==='acq'?' to you':kind==='broke'?(S.cash<0?' cash shortfall':' cash remaining'):''}</strong>${chapterMemory()?`<span class="chapter-memory">${esc(chapterMemory())}</span>`:''}</figcaption></figure>`
 }
 function contractMemory(){
  const f=S.flags
@@ -2225,7 +2235,7 @@ function orderPanel(offer:any){
   <p>“${esc(offer.request)}”</p>
   <div class="rw-sign"><span>1 ${esc(offer.unit)}</span><b>${money(offer.price)}</b></div>
   <div class="choices">
-   <button class="btn" data-act="firstOrder" data-v="0|${offer.price}" ${S.morale<=3?'disabled':''}><span>${esc(offer.personal)}<small>${S.morale<=3?'Too tired to help in person':'−3 morale · Get a referral for the next contract'}</small></span></button>
+   <button class="btn" data-act="firstOrder" data-v="0|${offer.price}" ${S.morale<=3&&S.priorChoice!=='bootstrap'?'disabled':''}><span>${esc(offer.personal)}<small>${S.priorChoice==='bootstrap'?'No morale cost · You learned this at '+esc(S.prevCo):S.morale<=3?'Too tired to help in person':'−3 morale · Get a referral for the next contract'}</small></span></button>
    <button class="btn alt" data-act="firstOrder" data-v="1|${offer.price}"><span>${esc(offer.standard)}<small>Same payment · Save your energy</small></span></button>
   </div></section>`
 }
@@ -2881,7 +2891,7 @@ const inVal=(id: any)=>String((($('#'+id) as any)||{}).value||'').trim();
 /* the choices so far, in the header: each one jumps back to its step */
 function sumHTML(){const c: any=COUNTRY_LIST.find((x: any)=>x.id===CTY)||{},city=inVal('ct'),o=origNow(),sc=SECTORS.find(x=>x.id===sel);
  const pill=(st: any,t: any,on: any)=>`<button class="in-pill${on?'':' off'}" data-act="inStep" data-v="${st}">${t}</button>`;
- return pill(1,`<!--nolt-->${c.flag||''} ${esc(city||c.name||'')}<!--/nolt-->`,1)+pill(2,o?`${esc(originFor(o,CTY).n)}, ${money(startCash(o))}`:'Your story',o)+pill(3,IDEA_SET&&sc?esc(sc.name):'Your idea',IDEA_SET)}
+ return pill(IN_LAUNCH,`<!--nolt-->${c.flag||''} ${esc(city||c.name||'')}<!--/nolt-->`,1)+pill(IN_YOU,o?`${esc(originFor(o,CTY).n)}, ${money(startCash(o))}`:'Your story',o)+pill(2,IDEA_SET&&sc?esc(sc.name):'Your idea',IDEA_SET)}
 /* the last look before starting: who, what, where, and the money it starts with */
 function recapHTML(){const c: any=COUNTRY_LIST.find((x: any)=>x.id===CTY)||{},o=origNow(),sc: any=SECTORS.find(x=>x.id===sel)||{},nm=inVal('nm'),co=inVal('co'),g=ME&&ME.founder&&ME.founder.engine;
  const need=(st: any,t: any)=>`<button class="in-need" data-act="inStep" data-v="${st}">${t}</button>`;
@@ -2892,7 +2902,10 @@ function signHTML(){
  return `<strong>${esc(inVal('co')||'Your company')}</strong><span>${[sc?.name,inVal('ct'),inVal('nm')?'Founded by '+inVal('nm'):''].filter(Boolean).map(x=>esc(x)).join(' · ')}</span>`
 }
 function syncSign(){const sign=$('#founder-sign');if(sign)setHTML(sign,signHTML())}
-function inSync(){syncSign();const a=$('#in-sum'),b=$('#in-recap');if(a)setHTML(a,sumHTML());if(b)setHTML(b,recapHTML())}
+function inSync(){
+ const caption=$('#venture-next')
+ if(caption)caption.textContent=SECTORS.find(x=>x.id===sel)?.name||'Your idea'
+ syncSign();const a=$('#in-sum'),b=$('#in-recap');if(a)setHTML(a,sumHTML());if(b)setHTML(b,recapHTML())}
 /* what a step needs before moving on: says what is missing and marks it */
 function inCheck(st: any){const bad=(el: any,on: any)=>{if(el)el.classList.toggle('in-miss',!!on)};
  if(st===IN_YOU){const nm: any=$('#nm'),og=$('.in-origins'),noN=!inVal('nm'),noO=!origNow();bad(nm,noN);bad(og,noO);
@@ -2921,6 +2934,8 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
   </section>
   <section class="in-step" data-s="2">
    <h2 class="in-h">What will you build?</h2>
+   <label class="venture-filter">Find a business<input id="venture-search" type="search" placeholder="Try scooters or coffee" autocomplete="off"></label>
+   <small id="venture-count" role="status"></small>
    <div class="in-pitch" id="pitch" aria-live="polite" aria-atomic="true">${pitchHTML(sc)}</div>
    ${GROUPS.map(([g,t])=>`<h3 class="in-g">${t}</h3><div class="ideas in-ideas">${SECTORS.filter(i=>i.grp===g&&!i.hidden).map(i=>`<button class="idea" data-act="idea" data-v="${i.id}" aria-pressed="${sel===i.id}"><span class="in-ico" aria-hidden="true">${icoOf(i)}</span><b>${esc(i.name)}</b></button>`).join('')}</div>`).join('')}
   </section>
@@ -2943,6 +2958,7 @@ function introHTML(){if(!SECTORS.some(x=>x.id===sel&&!x.hidden))sel=SECTORS[0].i
    <div id="founderbox"></div>
   </section>
   <footer class="in-nav">
+   <span id="venture-next" aria-live="polite"></span>
    <button class="btn alt in-back" data-act="inStep" data-v="prev">Back</button>
    <button class="btn in-next" data-act="inStep" data-v="next"><span class="n1">Choose a business</span><span class="n2">Name your company</span></button>
    <button class="btn in-start" data-act="start">Start your company</button>
@@ -3092,7 +3108,11 @@ function dnaHTML(){let d;try{d=E.founderDNA()}catch(e){return ''}if(!d)return ''
  ${cur?`<button class="btn sm ghost" data-act="pledge" data-v="none">No pledge</button>`:''}</div></section>`}
 /* First thing on the end screen: why this company ended, what you keep, and one tap into the next one. */
 function nextRunHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.founder,had=pm.lesson&&F&&(F.lessons||[]).includes(pm.lesson.k),runs=(F&&F.runs)||0;
- const keep=[];if(pm.lesson)keep.push(`<li><b>${had?'A lesson you already had':'A new lesson'}: ${esc(pm.lesson.n)}.</b> ${esc(pm.lesson.d)}</li>`);if(F)keep.push(`<li><b>Your reputation:</b> level ${F.level} founder with ${F.rep} reputation. Your next company starts stronger.</li>`);
+ const keep=[]
+ if(S.flags?.angelMet==='negotiated')keep.push('<li>Start as a serial founder and your next angel counteroffer costs one percentage point less equity.</li>')
+ else if(S.flags?.angelMet==='declined')keep.push('<li>Start as a serial founder and deliver your next first order without losing morale.</li>')
+ else if(S.flags?.rivalMet==='service')keep.push('<li>Start as a serial founder and your customer call routine reduces the next crisis workload.</li>')
+ if(pm.lesson)keep.push(`<li><b>${had?'A lesson you already had':'A new lesson'}: ${esc(pm.lesson.n)}.</b> ${esc(pm.lesson.d)}</li>`);if(F)keep.push(`<li><b>Your reputation:</b> level ${F.level} founder with ${F.rep} reputation. Your next company starts stronger.</li>`);
  {let n=0;try{n=(S.ppl||[]).filter((x: any)=>!x.gone).length}catch(e){}if(n)keep.push(`<li><b>Your people:</b> some of this team may join your next company in the same country.</li>`)}
  const why=pm.bad&&pm.causes.length?`<div class="nr-why"><h3>Why it ended</h3><ol>${pm.causes.slice(0,3).map((t: any)=>`<li>${esc(t)}</li>`).join('')}</ol>${pm.noReturn?`<p class="muted small">Point of no return: ${esc(pm.noReturn)}, when cash fell under three months of losses and never recovered.</p>`:''}${pm.costliest?`<p class="muted small">Biggest single spend: ${esc(pm.costliest.t)} (${money(pm.costliest.amt)}) in ${esc(pm.costliest.m)}.</p>`:''}</div>`:'';
  if(!why&&!keep.length)return '';
@@ -3324,25 +3344,44 @@ function yearHTML(){
  }
  return h+'<button class="btn alt" data-act="bldList">Buildings</button>'
 }
+function operatingMandate(data:any){
+ const roles=E.mandateInfo()
+ if(!roles.length)return ''
+ const d=S.mandate
+ const fees=data.active?[data.active.order.fee]:data.options.map((x:any)=>x.fee)
+ const ceiling=Math.min(1e9,Math.max(...fees,1))
+ return `<details class="rw-mandate"><summary>${d?esc(d.name)+' · '+esc(d.key.toUpperCase())+' on duty':'Delegate monthly operations'}</summary>
+ <p>One acting executive can book a citywide plan each month, starting next month. They need 6 XP and 60 trust. The CFO’s cash reserve takes priority.</p>
+ ${d?`<p>Monthly limit ${money(d.budget)}. ${esc(d.note||'Starts next month.')}</p><button class="btn alt sm" data-act="delegate" data-v="off">Stop future bookings</button>`:''}
+ ${roles.map(m=>`<div><strong>${m.title} · ${m.goal}</strong><br>
+ ${m.pid?`<button class="btn alt sm" data-act="delegate" data-v="${m.key}|${m.pid}|${ceiling}|${S.mi}">Assign ${esc(m.name)} · up to ${money(ceiling)}/mo</button>`:`<small>${m.active?'Paused. ':''}Needs ${esc(m.roles||'a qualified teammate')}.</small>`}</div>`).join('')}
+ <p>Assigning a new lead replaces the current one. Booked work stays in place.</p></details>`
+}
 function industryHTML(){
- const data=E.industryInfo()
+ const district=LM?.district||0
+ const data=E.industryInfo(district)
  if(!data)return ''
  const outcome=(v:any,fee:number)=>{
   const net=v.sales-fee
   return `<p style="margin:6px 0">${esc(v.summary)}</p><small class="muted">${net<0?'−':'+'}${money(Math.abs(net))} after fee · ${v.users>0?'+':''}${fmt(v.users)} customers</small>`
  }
  const last=data.last
- const body=data.active?`<div class="hire-tip"><b>${esc(data.active.order.label)} · Booked</b>
+ const body=data.active?`<div class="hire-tip"><b>${esc(data.active.order.label)} · ${esc(data.active.order.district?.name||'Citywide')} · Booked</b>
    <p>Paid ${money(data.active.order.fee)}. Forecast for month-end</p>
    ${outcome(data.active.result,data.active.order.fee)}</div>`:
   data.options.map(p=>`<section style="border:1px solid #8196b644;background:#8196b609;border-radius:14px;padding:14px;margin:10px 0">
    <b>${esc(p.label)}</b><p class="muted" style="margin:6px 0">${esc(p.detail)}</p>
    ${outcome(p.result,p.fee)}
-   <button style="width:100%;min-height:44px;margin-top:12px" class="btn alt" data-act="operate" data-v="${p.id}|${p.month}|${p.fee}" ${p.lock||S.cash<p.fee?'disabled':''}>
+   <button style="width:100%;min-height:44px;margin-top:12px" class="btn alt" data-act="operate" data-v="${p.id}|${p.month}|${p.fee}|${district}" ${p.lock||S.cash<p.fee?'disabled':''}>
    ${esc(p.lock||(p.fee?'Commit · '+money(p.fee):'Commit at no cost'))}</button></section>`).join('')
  return `<section style="margin:18px 0"><h3>${esc(data.title)}</h3>
   <b style="color:#ffca72">${esc(data.metric)} · ${fmt(data.opening.carry)} ${esc(data.unit)}</b>
   <p class="muted">${esc(data.help)}</p>
+  ${data.local?`<aside class="rw-weather"><b>${esc(data.local.city)} · ${esc(data.local.title)}</b><span>${data.local.pct>0?'+':''}${data.local.pct}% plan receipts</span><small>${esc(data.local.note)}</small></aside>`:''}
+  ${data.active?'':`<fieldset class="rw-district"><legend>Where to focus this month</legend>
+   ${data.districts.map(d=>`<button class="btn alt sm" data-act="marketFocus" data-v="${d.k}" aria-pressed="${d.k===district}">${esc(d.name)}</button>`).join('')}
+   <p aria-live="polite">${district===0?'Standard receipts and customer reach.':`${data.districts[district].receipts>0?'+':''}${data.districts[district].receipts}% receipts · ${data.districts[district].reach>0?'+':''}${data.districts[district].reach}% new customers. ${data.districts[district].repeated?'Repeat visits have a smaller effect this month.':'Targeting the same area next month reduces the benefit.'}`}</p></fieldset>`}
+  ${operatingMandate(data)}
   ${data.active?.result.lesson||(!data.active&&last?.lesson)?`<p class="hire-tip"><b>${data.active?'Forecast':'Last result'}</b> · ${esc(data.active?.result.lesson||last.lesson)}</p>`:''}
   ${last?`<details class="fold"><summary>Last result · ${esc(last.label)}</summary>${outcome(last,last.fee)}</details>`:''}
   ${data.active?'':'<p>Choose up to one plan this month. Pay once now. Forecasts change with your team and capacity until month-end.</p>'}
@@ -3829,7 +3868,9 @@ function showMilestone(){
  activeMilestone=e
  let el=$('#celeb')
  if(!el){el=document.createElement('div');el.id='celeb';document.body.appendChild(el)}
- el.innerHTML=`<div class="cbn"><div role="status">${awardArt(e.k)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub||'')}</div></div><button class="skip-celeb" type="button">Continue</button></div>`
+ const feature=['round','acq','merge','listed','unicorn'].includes(e.k)
+ el.classList.toggle('rw-feature',feature)
+ el.innerHTML=`<div class="cbn"><div role="status">${feature?`<div class="rw-award-city" aria-hidden="true">${cityArt(S.city,2,Math.max(1,S.b?.find((b:any)=>b.t==='hq')?.lvl||1),false,[]).replaceAll('rw-','award-city-')}${launchLights(2)}</div>`:''}${awardArt(e.k)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub||'')}</div></div><button class="skip-celeb" type="button">Continue</button></div>`
  el.classList.add('on')
  const finish=()=>{
    if(activeMilestone!==e)return
@@ -4121,7 +4162,13 @@ const A: any={
  gsLater:()=>{const w=LM&&LM.why;LM=null;if(w==='league')A.leagues();else renderModal()},
  yearOpen:()=>{LM={k:'year'};renderModal()},
  yearPick:(v:string)=>{const [id,i,level,fee,t,r]=v.split('|');send({type:'founderYear',id,t,r,i:+i,v:+level,budget:+fee})},
- operate:(v:string)=>{const [id,month,fee]=v.split('|');send({type:'operate',id,i:+month,budget:+fee})},
+ delegate:async(v:string)=>{
+  const [id,t,budget,i]=v.split('|')
+  await send(id==='off'?{type:'delegate',id}:{type:'delegate',id,t,budget:+budget,i:+i})
+  renderModal()
+ },
+ marketFocus:(v:string)=>{if(LM?.k==='ops'){LM.district=+v;renderModal()}},
+ operate:(v:string)=>{const [id,month,fee,district]=v.split('|');send({type:'operate',id,i:+month,budget:+fee,k:+district})},
  ops:()=>{LM={k:'ops'};renderModal()},depts:()=>{LM={k:'depts'};renderModal()},
  deptFix:(v: any)=>{const[k,x]=String(v).split(':');if(k==='hire')return A.hire1(x);if(k==='build')return A.coach('build');if(A[x])return A[x]()},
  inbox:()=>{LM={k:'inbox'};renderModal();if((S.inbox||[]).some((m: any)=>!m.c&&!m.read))send({type:'inboxRead'})},
@@ -4135,7 +4182,7 @@ const A: any={
  desk:()=>{LM={k:'desk'};renderModal()},deskDo:(v: any)=>{const [id,i]=String(v).split('|');send({type:'desk',id,i:+i})},
  openingStats:()=>{fullOpeningStats=!fullOpeningStats;FITW=0;renderBar()},
  retry:()=>{RETRY=true;toast('Same market as last time: same climate, same luck. Pick your company and prove you have learned.');A.reset()},
- reset:()=>{streetView=false;LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=viewD()}},
+ reset:()=>{INSTEP=IN_YOU;IDEA_SET=false;ORIG=SLOT==='main'&&S?.phase==='over'?'serial':null;sitePreview=null;streetView=false;LM=null;VC=null;setState(introS());render();loadHof();if(W.on){W.goal={x:0,z:0};W.goalDist=viewD()}},
  signout:async()=>{await fetch('/auth/signout',{method:'POST'});location.href='/'}};
 async function startGame(demo: any){if(inflight)return;sitePreview=null;if(!demo){/* a founder needs a name and a story, a company needs a name: say which is missing instead of starting as a laid-off "Arjun" */if(!inCheck(IN_YOU)||!inCheck(IN_LAUNCH))return}const yr=SLOT==='season'?CUR_Y:+(($('#yr')||{}).value)||CUR_Y,body={retry:RETRY&&!demo&&SLOT==='main',origin:origNow()||undefined,cofG:COFG,name:($('#nm').value||'').trim()||(META[CTY]?META[CTY].nm:'Arjun'),co:($('#co').value||'').trim(),city:$('#ct').value,country:CTY,sector:sel,year:yr,demo,aiOn:!!(($('#aion')||{checked:true}).checked)};
  if(LOADED!==SLOT){await sync();if(LOADED!==SLOT)return;if(S.phase!=='intro'){toast('You already have a company running. Here it is.');return}}
@@ -4156,6 +4203,25 @@ export function mountGame(root: any,opts: any={}){CFG=opts||{};MOUNTED=true;if(t
   }};
  root.addEventListener('click',onClick);document.addEventListener('change',onChange);
   const onInput=(e: any)=>{const t=e.target
+   if(t?.id==='venture-search'){
+    const phrase=t.value.trim().toLowerCase()
+    let count=0
+    document.querySelectorAll<HTMLElement>('.in-ideas').forEach(group=>{
+     let matches=0
+     group.querySelectorAll<HTMLElement>('.idea').forEach(b=>{
+      const sc=SECTORS.find(x=>x.id===b.dataset.v)
+      const show=!!sc&&[sc.name,sc.pitch,sc.like].join(' ').toLowerCase().includes(phrase)
+      b.hidden=!show
+      if(show)matches++
+     })
+     group.hidden=!matches
+     if(group.previousElementSibling?.classList.contains('in-g'))(group.previousElementSibling as HTMLElement).hidden=!matches
+     count+=matches
+    })
+    const result=$('#venture-count')
+    if(result)result.textContent=phrase?(count?count+' match'+(count===1?'':'es'):'No match. Try a product or clear your search.'):''
+    return
+   }
    if(t?.id==='lv-budget'){
     const preview=$('#budget-impact')
     if(preview)preview.textContent=planPreview(+t.value)

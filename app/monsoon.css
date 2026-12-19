@@ -474,3 +474,37 @@ body:has(.noir-ranks){background:#080f1e}
  .ph-intro .in-panel .in-origins{grid-template-columns:1fr}
  .ph-intro .in-panel .in-ideas .idea{min-height:48px}
 }
+
+.ph-intro .venture-filter{display:grid;gap:6px;color:#bbcee6;font-size:14px;margin:0 0 10px}
+.ph-intro #venture-search{width:100%;min-height:44px;padding:10px 14px;font-size:16px;border:1px solid #4c6681;color:#f5f8ff;background:#09192c;border-radius:10px}
+.ph-intro #venture-search::placeholder{color:#a9bbd0}
+.ph-intro .in-step :is(.in-g,.in-ideas,.idea)[hidden]{display:none!important}
+#venture-next{display:none}
+.in-panel[data-step="2"] #venture-next{display:block;align-self:center;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#ffce8b;font-weight:600}
+@media(max-width:540px){.in-panel[data-step="2"] #venture-next{display:none}}
+.rw-mandate,.rw-weather{background:#10223a;color:#eaf2ff;border:1px solid #415675;border-radius:12px;padding:14px;margin-block:12px}
+.rw-weather{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between}
+.rw-weather span,.rw-mandate strong{color:#ffcd8b}
+.rw-weather small{flex:1 0 100%}
+.rw-mandate summary{font-weight:700;cursor:pointer;padding-block:6px}
+.rw-mandate>div{border-top:1px solid #405575;padding-block:10px}
+.rw-mandate button{margin-top:6px;min-height:44px;white-space:normal}
+.rw-mandate p{font-size:14px;color:#c3d6ea}
+#celeb.rw-feature .cbn{overflow-x:hidden;background:#0c182a}
+.rw-award-city{height:clamp(86px,22vh,165px);margin:-22px -22px 12px;position:relative;isolation:isolate;overflow:hidden;mask-image:linear-gradient(#000 68%,transparent)}
+.rw-award-city svg{position:absolute;inset:0;height:100%;width:100%;object-fit:cover}
+.turning-point .chapter-memory{max-width:38ch;color:#fff6e5;font-size:15px}
+@media(prefers-reduced-motion:no-preference){
+ .rw-award-city .city-art{animation:awardArrival 3.6s ease-out both}
+ .turning-point.night .city-art{animation:officeClosing 2.4s ease-out both}
+ .turning-point .chapter-memory{animation:noteArrives 1s .35s ease-out both}
+}
+@keyframes awardArrival{from{transform:scale(1.23) translateY(4%);opacity:.35}to{transform:scale(1);opacity:1}}
+@keyframes officeClosing{from{filter:brightness(1.25);transform:scale(1.05)}to{filter:brightness(.56) saturate(.45);transform:scale(1)}}
+@keyframes noteArrives{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.rw-district{padding:10px 12px;border:1px solid #425977;min-width:0;border-radius:12px}
+.rw-district legend{padding-inline:6px;color:#ffd596;font-weight:700}
+.rw-district .btn{min-height:44px;margin:3px;white-space:normal}
+.rw-district .btn[aria-pressed=true]{color:#1e1408;background:#ffc36d;border-color:#ffd393}
+.rw-district p{margin:6px;color:#d6e5f8;font-size:14px}
