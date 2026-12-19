@@ -21,6 +21,7 @@ export type Raw = {
   dFire: number;      // people let go in the last six months
   growth: number;     // revenue growth last month (0.05 = 5%)
   supCov: number;     // share of customers support can handle
+  qual?: number;      // product quality, about 0.4 (poor) to 1.4 (excellent); 1 is solid
   full: number;       // users / capacity
   nearCap: boolean;   // users above 80% of capacity
   users: number;
@@ -68,6 +69,7 @@ export function featuresOf(r: Partial<Raw>): Features {
     dFire: num(r.dFire, 0),
     growth: num(r.growth, 0),
     supCov: num(r.supCov, 1),
+    qual: num(r.qual, 1),
     full: num(r.full, 0),
     nearCap: r.nearCap ? 1 : 0,
     users: num(r.users, 0),

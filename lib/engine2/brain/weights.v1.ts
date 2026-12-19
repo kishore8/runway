@@ -109,6 +109,7 @@ export const ODDS: { cap: number; min: number; max: number; rec: number; size: n
       { f: 'h_buffer', c: 0.5, s: 0.3, w: 0.25, up: 'you keep a cash cushion', down: 'you spend down to the wire' },
     ],
     product: [
+      { f: 'qual', c: 0.95, s: 0.3, w: 0.35, up: 'your product is good', down: 'your product is weak' },
       { f: 'engShort', c: 0, s: 1, w: -0.5, lo: 0, up: '', down: 'too few engineers for your users' },
       { f: 'noShip', c: 6, s: 12, w: -0.3, up: 'you ship often', down: 'nothing has shipped in a long time' },
       { f: 'ops', c: 70, s: 30, w: 0.3, up: 'operations run smoothly', down: 'operations are struggling' },
@@ -116,6 +117,8 @@ export const ODDS: { cap: number; min: number; max: number; rec: number; size: n
     ],
     market: [
       { f: 'hype', c: 40, s: 40, w: 0.4, up: 'people are talking about you', down: 'nobody has heard of you' },
+      { f: 'qual', c: 0.95, s: 0.3, w: 0.3, up: 'your product is good', down: 'your product is weak' },
+      { f: 'full', c: 0.9, s: 0.1, w: -0.25, lo: 0, up: '', down: 'you are close to full' },
       { f: 'rival', c: 0.3, s: 0.5, w: -0.3, up: 'your rival is weak', down: 'your rival is strong' },
       { f: 'growth', c: 0.02, s: 0.06, w: 0.3, up: 'customers keep coming', down: 'customers are leaving' },
       { f: 'supCov', c: 0.8, s: 0.3, w: 0.25, up: 'customers get help fast', down: 'support is overloaded' },
