@@ -51,6 +51,7 @@ import * as FM from './first-mistake.ts';
 import * as BD from './board.ts';
 import * as LP from './late-payment.ts';
 import * as SO from './standing.ts';
+import * as VO from './voices.ts';
 import * as CX from './context.ts';
 import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, FIRSTS_BY_SECTOR, productFor, marketSize, isPlace, buildIt } from './business.ts';
 /* Country content. India is built in; the other countries' packs, local cards and line-ups come from
@@ -1049,11 +1050,14 @@ function standingStep(){if(!S.clim||S.phase!=='hq'||QUIET||evOpen())return;const
    if(!SO.fits({cash:campaignCash(S),cost:c,burn:burnV,floor:O.build})){if(named)orderTell('buildCash',`Standing order waiting: upgrading the ${bname(b.t)} now would leave under ${O.build} months of cash.`)}
    else{const c0=S.cash;underOrder(()=>upgrade(b.i));if(S.cash<c0){stat('orderUp');log(`Standing order: ${!named?'nothing is outgrown, so the building furthest behind is brought up.':b.t==='hq'?'every desk is taken.':x.why} The ${bname(b.t)} is being upgraded to level ${b.lvl+1} (${money(c)}).`,'good')}}}
   else if(x&&!b&&!S.b.some((y: any)=>y.t===x.t&&y.lvl))orderTell('buildNew',`Standing order waiting: the company needs a ${bname(x.t)}, and a new building is yours to place.`)}}
+/* Named voices (voices.ts): the first buyer, the co-founder and the first hire speak later messages while they are still around. */
+export function castNow(): VO.Cast{const P=(S.ppl||[]).filter((p: any)=>!p.gone),co=P.find((p: any)=>p.role==='cofounder'),fh=S.firstHireId?P.find((p: any)=>p.id===S.firstHireId):null,inv=(S.cap||[]).some((x: any)=>x.kind==='inv'&&x.p>0),C=S.cast||{};
+ return{cofounder:co?co.n:(S.flags&&S.flags.priya==='cofounder'&&S.phase!=='hq'&&C.priya)||null,firstHire:fh?fh.n:null,buyer:(S.firstOrder&&S.firstOrder.buyer)||null,investor:inv?C.rohan||null:null,adviser:C.lakshmi||null}}
 /* The accountant runs the last six months forward and says when the cash ends, once, while there is still time to act (board.ts). */
 function outlookStep(){if(!S.clim||S.phase!=='hq'||QUIET||S.listed)return;const ms=(S.fin&&S.fin.months)||[],O=BD.outlook({mi:S.mi||0,cash:campaignCash(S),nets:ms.map((m: any)=>opNet(m)),lastAt:S.outAt,lastMonths:S.outM});if(!O)return;
  S.outAt=S.mi||0;S.outM=O.months;const title=`At this rate the cash lasts about ${O.months} month${O.months===1?'':'s'}`;
- const text=`Your accountant ran the last six months forward. ${S.co} is losing about ${money(O.loss)} a month${O.drift>0?`, and the loss is growing by about ${money(O.drift)} each month`:O.drift<0?`, and the loss is shrinking by about ${money(-O.drift)} each month`:''}. If nothing changes the bank account is empty in about ${O.months} month${O.months===1?'':'s'}. Three things move that date: your price, the marketing budget, and the size of the team. A raise moves it too, and takes about three months to close.`;
- log(`${title}. ${text}`,'bad');inboxAdd({title,from:'Your accountant',text,learn:'Founders who know the month the money runs out act a year early. The ones who find out from the bank act in the last eight weeks, when every option is expensive.'})}
+ const who=VO.accountant(castNow()),text=`${who.opens} ${S.co} is losing about ${money(O.loss)} a month${O.drift>0?`, and the loss is growing by about ${money(O.drift)} each month`:O.drift<0?`, and the loss is shrinking by about ${money(-O.drift)} each month`:''}. If nothing changes the bank account is empty in about ${O.months} month${O.months===1?'':'s'}. Three things move that date: your price, the marketing budget, and the size of the team. A raise moves it too, and takes about three months to close.`;
+ log(`${title}. ${text}`,'bad');inboxAdd({title,from:who.from,text,learn:'Founders who know the month the money runs out act a year early. The ones who find out from the bank act in the last eight weeks, when every option is expensive.'})}
 /* Nerve: what caution and lost bets cost. Rules in nerve.ts; this keeps the counters and applies the cost. */
 /* Results: the ones the founder could have read off the card go to the feed; the rest still stop the game. Rule in results.ts. */
 function resultFor(title: string,c: any,r: any,learn: string,cash0: number){const fx=r.fx||{},seen=(S.res&&S.res.n)||0;
@@ -1069,7 +1073,7 @@ function nerveTurn(fair: any,c: any,r: any,title: string){if(!fair||!c)return nu
  X.pass=t.nerve.pass;X.fail=t.nerve.fail;X.hits=t.nerve.hits;if(t.later&&(X.q=X.q||[]).length<3)X.q.push({...t.later,at:(S.mi||0)+1});
  if(!t.now)return null;const f=nerveCost(t.now,title),fx={...(r.fx||{})};for(const k in f)if(typeof f[k]==='number')fx[k]=(fx[k]||0)+f[k];stat('nerve');return{fx,text:t.now.text}}
 function nerveStep(){if(!S.clim||S.phase!=='hq'||QUIET)return;const X=S.nv;if(!X||!X.q||!X.q.length)return;const mi=S.mi||0,i=X.q.findIndex((q: any)=>q.at<=mi);if(i<0)return;const k=X.q.splice(i,1)[0];
- const c0=S.cash,u0=S.users,m0=S.morale,fx=nerveCost(k,k.title);trailPush(k.title,'later',S.cash-c0,S.users-u0,S.morale-m0);log(`${k.title}: ${k.text}`,'bad');inboxAdd({title:k.title,text:k.text,from:k.from,fx,applied:1})}
+ const c0=S.cash,u0=S.users,m0=S.morale,fx=nerveCost(k,k.title),v=VO.caution(k.id,castNow(),{from:k.from,text:k.text});trailPush(k.title,'later',S.cash-c0,S.users-u0,S.morale-m0);log(`${k.title}: ${v.text}`,'bad');inboxAdd({title:k.title,text:v.text,from:v.from,fx,applied:1})}
 function longStep(){if(S.phase!=='hq'||S.listed||M)return;const at=S.longAt??144;if((S.mi||0)<at)return;S.longAt=(S.mi||0)+24;const yrs=Math.floor((S.mi||0)/12),ok=builtToLast();
  M={k:'event',e:{title:`${yrs} years of ${S.co}`,text:ok?`${S.co} has run for ${yrs} years and makes a steady profit. You could hand it to a CEO and step back, a company built to last, or keep building towards a listing.`:`${S.co} has run for ${yrs} years. The profit record is not steady enough yet for a clean handover. You can step back anyway, or keep building.`,c:[{l:ok?'Hand it to a CEO and step back':'Step back anyway',retire:1},{l:'Keep building',fx:{morale:4},t:'Two more years. The team is in.'}]}}}
 /* Leading your market: at least 35% of what your reachable market spends, held for twelve months with a profitable record, four or more years in.

@@ -83,7 +83,7 @@ test('in the game, the accountant writes once with the month the cash ends', () 
   E.bindView(s);
   (E as any).outlookNow();
   const m = (s.inbox || []).find((x: any) => /cash lasts about/.test(x.title));
-  assert.ok(m, 'the message arrives'); assert.equal(m.from, 'Your accountant'); assert.match(m.text, /losing about/);
+  assert.ok(m, 'the message arrives'); assert.equal(m.from, s.cast?.lakshmi || 'Your accountant', 'from the finance adviser when there is no co-founder'); assert.match(m.text, /ran the last six months forward\. .*losing about/);
   const n = s.inbox.length; (E as any).outlookNow();
   assert.equal(s.inbox.length, n, 'and is not repeated the next month');
 });
