@@ -32,28 +32,46 @@ export default function HomeExperience() {
   const [error, setError] = useState('');
   const [launching, setLaunching] = useState(false);
   const story = STORIES.find((s) => s.id === origin) ?? STORIES[0];
-  // Signed-out visitors are sent to sign-in after this form, so say so before they press the button.
-  const [signedOut, setSignedOut] = useState(false);
+  // A new visitor starts straight away as a guest (Supabase anonymous sign-in) instead of stopping at the sign-in page;
+  // the game offers to save the company to Google later. Signed-in players skip the consent box.
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [adult, setAdult] = useState(false);
   useEffect(() => {
-    browserClient().auth.getSession().then(({ data }) => setSignedOut(!data.session)).catch(() => {});
+    browserClient().auth.getSession().then(({ data }) => setSignedIn(!!data.session)).catch(() => setSignedIn(false));
   }, []);
 
-  function begin(event: FormEvent<HTMLFormElement>) {
+  async function begin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (launching) return;
     if (!founder.trim() || !company.trim()) { setError('Type your name and a company name to start.'); return; }
+    if (signedIn === false && !adult) { setError('Tick the box to confirm you are 18 or older and agree to the terms.'); return; }
     setError('');
     setLaunching(true);
     const setup = { start: origin, sector, city, founder: founder.trim(), company: company.trim() };
-    // The game consumes this once after sign-in. Keep player names out of URLs.
+    // The game consumes this once on arrival. Keep player names out of URLs.
     try {
       localStorage.setItem('runway-home-setup', JSON.stringify({ ...setup, at: Date.now() }));
     } catch {
-      setError('Allow site storage to carry your choices through sign-in.');
+      setError('Allow site storage to carry your choices into the game.');
       setLaunching(false);
       return;
     }
-    window.location.assign('/play?start=' + encodeURIComponent(origin));
+    const play = '/play?start=' + encodeURIComponent(origin);
+    if (signedIn !== true) {
+      try {
+        const sb = browserClient();
+        const { data } = await sb.auth.getSession();
+        if (!data.session) {
+          const { error: guestError } = await sb.auth.signInAnonymously();
+          // Guest play switched off or unavailable: fall back to the sign-in page, which keeps the start.
+          if (guestError) { window.location.assign('/login?start=' + encodeURIComponent(origin)); return; }
+        }
+      } catch {
+        window.location.assign('/login?start=' + encodeURIComponent(origin));
+        return;
+      }
+    }
+    window.location.assign(play);
   }
 
   const sign = company.trim() || 'FOR RENT';
@@ -111,11 +129,17 @@ export default function HomeExperience() {
         </div>
         <p className="lane-story" id="origin-detail" aria-live="polite"><span key={origin}>{story.start}</span></p>
       </fieldset>
+      {signedIn === false && (
+        <label className="lane-ok">
+          <input type="checkbox" checked={adult} onChange={e => setAdult(e.target.checked)} />
+          <span>I am 18 or older and agree to the <Link href="/terms">terms</Link> and <Link href="/privacy">privacy policy</Link>.</span>
+        </label>
+      )}
       {error && <p role="alert">{error}</p>}
       <button className="lane-go" type="submit" disabled={launching}>
         {launching ? 'Opening…' : 'Start company'} <span aria-hidden="true">→</span>
       </button>
-      {signedOut && <p className="lane-next">Next, sign in with Google or play as a guest.</p>}
+      {signedIn === false && <p className="lane-next">You start as a guest. Save your company to Google any time in the game.</p>}
     </form>
     <nav aria-label="Runway">
       <Link href="/leaderboard">Hall of fame</Link>
