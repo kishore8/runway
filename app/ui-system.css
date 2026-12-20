@@ -698,3 +698,9 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
 /* the standing marketing plan: a share of revenue instead of a fixed amount */
 .lv-share{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 4px;font:600 14px/1.3 var(--fb)}
 .lv-share select{flex:1 1 180px;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:inherit;font:inherit}
+/* "Right now": up to two live problems under the campus, each one tap from its fix */
+.now-strip{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:8px 0 6px}
+.now-strip .now-h{flex:0 0 100%;font:600 12px/1.2 var(--fb);color:var(--mut)}
+.now-strip .now-item{flex:1 1 240px;min-height:44px;display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);border-left:4px solid var(--warn,#f5b83d);background:var(--panel2);color:inherit;font:400 13px/1.35 var(--fb);cursor:pointer}
+.now-strip .now-item b{font-weight:600;color:var(--acc)}
+.now-strip .now-item:focus-visible{outline:2px solid var(--acc);outline-offset:2px}

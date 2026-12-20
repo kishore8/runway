@@ -75,12 +75,19 @@ export default function HomeExperience() {
   }
 
   const sign = company.trim() || 'FOR RENT';
+  const named = !!company.trim();
+  const nameSize = Math.min(named ? 46 : 55, 338 / Math.max(1, Array.from(sign).length));
+  const trade = `${(BUSINESSES.find(b => b[0] === sector)?.[1] || '').replace(/^./, c => c.toUpperCase())}, ${city}`;
   return (
     <main className="first-night" id="start">
   <div className="lane-art" aria-hidden="true">
    <svg viewBox="0 0 1672 941" width="1672" height="941">
     <image href="/runway/first-night.webp" width="1672" height="941"/>
-    <text transform="translate(588 238) rotate(2.5)" textAnchor="middle" fill="#402215" fontSize={Math.min(55,338/Math.max(1,Array.from(sign).length))}>{sign}</text>
+    {/* The board answers the name; once there is a name, the line under it answers the business and the city, the way a real shop sign reads. */}
+    <g transform="translate(588 238) rotate(2.5)" textAnchor="middle" fill="#402215">
+     <text y={named ? -14 : 0} fontSize={nameSize}>{sign}</text>
+     {named && <text className="lane-trade" y={12} fontSize={Math.max(11, Math.min(19, 560 / Math.max(1, trade.length), nameSize * 0.62))}>{trade}</text>}
+    </g>
    </svg>
   </div>
   <section className="lane-desk">
