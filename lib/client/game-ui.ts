@@ -3738,9 +3738,9 @@ function dilemmaHTML(){if(!DLM||!DLM.dilemma||(S.phase!=='garage'&&S.phase!=='hq
  const tot: any=Object.values(DLM.counts||{}).reduce((a: any,b: any)=>a+(+b||0),0)||1,fr=DLM.friends||[];
  return `<div class="dlm done"><span class="muted">Today's dilemma</span><b>${esc(d.title)}</b>${d.c.map((c: any,i: any)=>{const n=+((DLM.counts||{})[i]||0),pc=Math.round(n/tot*100),who=fr.filter((f: any)=>f.choice===i).map((f: any)=>f.name);return `<div class="dlm-bar ${i===DLM.mine?'mine':''}"><i style="width:${pc}%"></i><span>${esc(c)}</span><b>${pc}%</b></div>${who.length?`<small class="muted">Your league: ${who.slice(0,5).map(esc).join(', ')}</small>`:''}`}).join('')}<p class="muted">${esc(d.note||'')}</p><small class="muted">${tot} founder${tot===1?'':'s'} answered. A new one tomorrow.</small></div>`}
 /* Guests: a reminder to save the company to Google (links this account, keeps everything). */
-/* Asking guests to save, at the moments it matters: the free months run out, they open leagues,
+/* Asking guests to save, at the moments it matters: two months into the campus, the free months run out, they open leagues,
    the company ends, or they come back on another day. Each once (remembered in this browser), never blocking. */
-const GS: any={free:['Keep your company','Your free months are used up and more unlock tomorrow. Right now this company lives only in this browser. Save it to Google so you can carry on from any device.'],
+const GS: any={campus:['Your company has an office now','You have built something worth keeping. Right now it lives only in this browser. Save it to Google so it is safe and you can play on any device.'],free:['Keep your company','Your free months are used up and more unlock tomorrow. Right now this company lives only in this browser. Save it to Google so you can carry on from any device.'],
  league:['Let your friends find you','Leagues show your name and company to friends. Save your company to Google first, so you keep your place if you switch devices.'],
  end:['Keep what you learned','Your lesson and your best-ever ladder carry into your next company, but only if this account is saved. Save it to Google to keep them.'],
  back:['Welcome back','You came back, so this company matters to you. Save it to Google so you never lose it.']};
@@ -3749,7 +3749,10 @@ const gsMark=(k: any)=>{try{localStorage.setItem('rw-gs-'+k,'1')}catch(e){}};
 function gsAsk(k: any){if(!ME||!ME.guest||gsSeen(k))return false;gsMark(k);LM={k:'guestSave',why:k};renderModal();return true}
 function guestNudge(){if(!ME||!ME.guest||LM||(S&&S.pending))return;
  if(S.phase==='over'&&E.postMortem())return void gsAsk('end');const m=E.monthsInfo(now());
- if(m.on&&!m.free&&!m.ok)return void gsAsk('free');if(ME.wallet&&ME.wallet.streak>=2)gsAsk('back')}
+ if(m.on&&!m.free&&!m.ok)return void gsAsk('free');
+ /* two months after moving into the campus (a month is 120 seconds of campus clock): the company is now worth losing */
+ if(S.phase==='hq'&&(S.clock||0)>=240&&gsAsk('campus'))return;
+ if(ME.wallet&&ME.wallet.streak>=2)gsAsk('back')}
 function guestSaveHTML(k: any){const g=GS[k]||GS.back;return `<h2>${esc(g[0])}</h2><p>${esc(g[1])}</p><p class="muted">Same account, same company: nothing is reset.</p><div class="row"><button class="btn" data-act="saveGoogle">Save with Google</button><button class="btn alt" data-act="gsLater">${k==='league'?'Continue to leagues':'Not now'}</button></div>`}
 async function saveToGoogle(){try{const {browserClient}=await import('@/lib/supabase/browser');const {error}=await browserClient().auth.linkIdentity({provider:'google',options:{redirectTo:location.origin+'/auth/callback'}});if(error)toast(/manual linking|disabled/i.test(error.message)?'Saving to Google is not switched on yet.':/already/i.test(error.message)?'That Google account already has a Runway account. Sign out and sign in with it instead.':'Could not open Google. Try again.')}catch(e){toast('Could not open Google. Try again.')}}
 const guestHTML=()=>ME&&ME.guest&&(S.phase==='garage'||S.phase==='hq'||S.phase==='over')?`<div class="story guest"><b>You're playing as a guest</b><p>Save your company to your Google account so you don't lose it and can play on any device. Guest games that are never saved are deleted after 30 days without play.</p><button class="btn sm" data-act="saveGoogle">Save with Google</button></div>`:'';
