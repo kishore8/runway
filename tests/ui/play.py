@@ -51,7 +51,7 @@ SCREEN = r"""() => { const m = document.querySelector('#sheet h2, .sheet h2, .mo
 ACTS = r"""() => { const top = document.querySelector('#modal.on') || null; return [...(top || document).querySelectorAll('[data-act]')].filter(e => { if (e.closest('details:not([open])') && !e.closest('summary')) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.disabled && getComputedStyle(e).visibility !== 'hidden'; })
   .map(e => ({ a: e.dataset.act, v: e.dataset.v || '', t: (e.innerText || '').trim().slice(0, 30), modal: !!(top || e.closest('#sheet, .sheet')), tab: !!e.closest('#tabbar') })) }"""
 
-SKIP = {'mute', 'career', 'demo', 'logout', 'signin', 'login', 'share', 'copy', 'rdCopy', 'reset', 'newGame', 'restart', 'quit', 'del', 'delete', 'sellCo', 'retire', 'askRetire', 'ad', 'adWatch', 'buyGems', 'shop', 'skin'}
+SKIP = {'mute', 'career', 'demo', 'logout', 'signin', 'login', 'share', 'copy', 'rdCopy', 'reset', 'newCompany', 'newGame', 'restart', 'quit', 'del', 'delete', 'sellCo', 'retire', 'askRetire', 'ad', 'adWatch', 'buyGems', 'shop', 'skin'}
 STORY = ['ev', 'scene', 'sc', 'choose', 'pick', 'msg', 'reply', 'skAns', 'rdPick']
 PROGRESS = ['dismiss', 'next', 'go', 'evNext', 'ok', 'cont', 'done', 'close', 'back']
 GROW = ['hire1', 'hireC', 'adv', 'advGo', 'build', 'upgrade', 'collect', 'collectAll', 'launchGo', 'expand', 'raise', 'pitch', 'pAns', 'termAccept', 'accept']
@@ -73,7 +73,7 @@ async def main():
         state = {'screen': 'start', 'step': 0}
         pg.on('pageerror', lambda e: note('err', 'PAGEERROR ' + str(e)[:200], state['screen'], state['step']))
         pg.on('console', lambda m: m.type == 'error' and '404' not in m.text and note('err', 'CONSOLE ' + m.text[:200], state['screen'], state['step']))
-        await pg.goto(BASE + '/index.html' + (f'?state={STATE}' if STATE else '')); await pg.wait_for_timeout(1500)
+        await pg.goto(BASE + '/index.html?intro=1' + (f'&state={STATE}' if STATE else ''));  # intro=1: keep the in-game set-up await pg.wait_for_timeout(1500)
 
         async def check(tag):
             nonlocal_screen = await pg.evaluate(SCREEN); state['screen'] = nonlocal_screen

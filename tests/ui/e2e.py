@@ -9,7 +9,7 @@ from playwright.async_api import async_playwright
 base = sys.argv[1]; W = int(sys.argv[2]); states = sys.argv[3].split(','); src = sys.argv[4] if len(sys.argv) > 4 else ''
 H = 844 if W < 700 else 800
 # never clicked: leaves the page, opens the system share sheet, or needs an account
-NEVER = re.compile(r'^(share|wrshare|caseShare|teamShare|shareImgGo|rdCopy|lg_share|saveGoogle|gsLater|signout|ad|watchAdAsk|buyPack|claim|buySkin|buyWc|reset|askReset|demo|slotGo|teamJoin|teamLeave|lg_joincode|lg_create|lg_join|lg_leave|lg_leave_yes|offerSend|pledge|demoEnter|feedReact|mute|speed|zoom|rot|view|coach|tourGo|frontPage)$')
+NEVER = re.compile(r'^(share|wrshare|caseShare|teamShare|shareImgGo|rdCopy|lg_share|saveGoogle|gsLater|signout|ad|watchAdAsk|buyPack|claim|buySkin|buyWc|reset|askReset|newCompany|demo|slotGo|teamJoin|teamLeave|lg_joincode|lg_create|lg_join|lg_leave|lg_leave_yes|offerSend|pledge|demoEnter|feedReact|mute|speed|zoom|rot|view|coach|tourGo|frontPage)$')
 BAD = re.compile(r'\bundefined\b|\bNaN\b|\[object |\bnull\b|Infinity|₹-|\$-|£-|\b0 months? of|\{\{')
 ACTS = """(sc)=>{const r=document.querySelector(sc);if(!r)return[];const seen=new Set(),out=[],per={};for(const el of r.querySelectorAll('[data-act]')){if(el.disabled||el.offsetParent===null)continue;if(el.closest('details:not([open])')&&!el.closest('summary'))continue;const a=el.dataset.act;per[a]=(per[a]||0)+1;if(per[a]>2)continue;const k=a+'|'+(el.dataset.v||'');if(seen.has(k))continue;seen.add(k);out.push(k)}return out}"""
 ALLACTS = """()=>[...new Set([...document.querySelectorAll('[data-act]')].map(e=>e.dataset.act))]"""
@@ -109,7 +109,8 @@ async def run(p, st):
     pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)[:200]))
     pg.on('console', lambda m: errs.append('console ' + m.text[:200]) if m.type == 'error' and '404' not in m.text and 'ERR_' not in m.text else None)
     pg.on('dialog', lambda d: asyncio.ensure_future(d.dismiss()))
-    url = f'{base}/index.html' + ('' if st == 'new' else f'?state={st}')  # 'new' is the set-up screens of a brand-new game
+    # intro=1 keeps the in-game set-up screens, which the live game now leaves to the home page
+    url = f'{base}/index.html?intro=1' + ('' if st == 'new' else f'&state={st}')  # 'new' is the set-up screens of a brand-new game
     await load(pg, url, errs)
     s, t = await look(pg, st, 'first screen', errs); tr = await numbers(pg, st, 'first screen', s)
     if tr and tr['phase'] in ('hq', 'garage') and not tr['pending']: await figures(pg, st, url, errs, tr)  # a pop-up waiting for an answer sits in front of Finances
