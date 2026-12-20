@@ -37,7 +37,7 @@ export async function POST(req: Request) {
 
   let result;
   try {
-    result = await judgeMove(state, target.title, target.text, body.data.text);
+    result = await judgeMove(state, target, body.data.text);
   } catch {
     await refundWildcard(user.id);
     return NextResponse.json({ error: 'the game master could not judge that move, your wildcard was refunded' }, { status: 502 });
