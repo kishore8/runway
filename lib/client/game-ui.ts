@@ -1372,6 +1372,16 @@ function flyCoins(n=6,emoji='🪙'){if(RM)return;const to: any=document.querySel
 function puff(x: any,z: any,n=26,col=0xd9cfbf){if(!W.on||RM)return;const T=THREE,ps: any=[],m=new T.MeshStandardMaterial({color:col,transparent:true,opacity:.8,roughness:1});
  for(let i=0;i<n;i++){const p=meshAt(new T.IcosahedronGeometry(.12+Math.random()*.12,0),m,x+(Math.random()-.5)*1.6,.3,z+(Math.random()-.5)*1.6,false);p.userData.v=[(Math.random()-.5)*2,1+Math.random()*1.5,(Math.random()-.5)*2];W.sc.add(p);ps.push(p)}
  let life=1.4;W.fx.push((dt: any)=>{life-=dt;m.opacity=Math.max(0,life/1.4*.8);ps.forEach((p: any)=>{const v: any=p.userData.v;p.position.x+=v[0]*dt;p.position.y+=v[1]*dt;p.position.z+=v[2]*dt;p.scale.multiplyScalar(1+dt*.8)});if(life<=0){ps.forEach((p: any)=>drop(W.sc,p));return false}return true})}
+/* Need pins: small buttons drawn over the canvas at the buildings a need belongs to, so they stay readable at any zoom
+   (labels inside the 3D scene shrink with the camera and could not be read from the default view). Tapping one opens the fix. */
+const PINV: any={v:null};
+function stepPins(){const el=W.el;if(!el||!W.cam)return;const pins: any[]=(S&&S.phase==='hq'&&W.pins)||[],key=pins.map((p: any)=>p.i+':'+p.label).join('|');
+ let host: any=el.querySelector('.need-pins');if(!host){if(!pins.length)return;host=document.createElement('div');host.className='need-pins';el.appendChild(host)}
+ if(host._k!==key){host._k=key;host.innerHTML=pins.map((p: any,n: number)=>`<button class="need-pin" data-act="needPin" data-v="${n}" title="${esc(p.why)}">${esc(p.label)}</button>`).join('')}
+ if(!pins.length)return;const v=PINV.v||(PINV.v=new THREE.Vector3()),w=el.clientWidth,h=el.clientHeight,stack: any={};
+ pins.forEach((p: any,n: number)=>{const b: any=host.children[n],g=W.blds[p.i]&&W.blds[p.i].g;if(!b)return;if(!g){b.hidden=true;return}
+  g.getWorldPosition(v);v.y+=2.4;v.project(W.cam);const off=v.z>1||v.x<-1.05||v.x>1.05||v.y<-1.05||v.y>1.05;b.hidden=off;if(off)return;
+  const k=stack[p.i]=(stack[p.i]||0)+1;b.style.transform=`translate(-50%,-100%) translate(${Math.round((v.x+1)/2*w)}px,${Math.round((1-v.y)/2*h-(k-1)*34)}px)`})}
 function onPick(d: any){if(!d)return;snd('click');
  if(d.collect!==undefined){const bb=W.bub[d.collect];flyCoins(bb&&bb.m.userData.coin?7:5,bb&&bb.m.userData.coin?'🪙':'👥');if(bb){const[x,z]=tilePos(d.collect);sparkle(x,bb.m.userData.y,z)}return A.collect(d.collect)}
  if(d.sur){send({type:'surprise'});return}
@@ -1586,6 +1596,9 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
  }
  if(ph!=='hq')W.frameCity=null;
  const want=(done('incorp')||site!=null)&&!campus&&ph!=='intro'?S.co:'';if(W.homeTxt!==want){if(W.homeSign){drop(W.home,W.homeSign);W.homeSign=null}if(want){W.homeSign=label(want,'#8a5a2b','#fff8e6',.45);W.homeSign.position.set(0,2.8,0);W.home.add(W.homeSign)}W.homeTxt=want}
+ /* what is wrong, on the building it is wrong at: the "Right now" needs as pins over the place that does that job (stepPins) */
+ let spots: any[]=[];if(campus&&ph==='hq'){try{spots=E.needSpots()||[]}catch(e){}}
+ W.pins=spots.filter((x: any)=>Math.floor(x.i/PLOT)===vci()).map((x: any)=>({...x,label:needSign(x)}));
  const seen: any={};(campus?S.b.filter((b: any)=>Math.floor(b.i/PLOT)===vci()):[]).forEach((b: any)=>{seen[b.i]=1;const key=b.t+'|'+b.lvl+'|'+(b.t==='ai'?['eng','rep','sup'].map(r=>!S.campus?.['bot'+r]?0:S.campus.off?.[r]||!st(r)?1:2).join(''):'')+'|'+(b.up?1:0)+'|'+goods()+'|'+(b.i>=PLOT)+(b.t==='hq'?'|'+brandKey()+'|'+Number(!!S.listed):''),cur=W.blds[b.i];
   if(!cur||cur.key!==key){if(cur)drop(W.sc,cur.g);const g: any=mkBld(b);if(W.synced&&!RM&&W.previousCity===vcity()){g.userData.pop=0;g.userData.startScale=cur?.g?.userData?.level > 0 ? .82 : .05;g.scale.y=g.userData.startScale;const[x,z]=tilePos(b.i);puff(x,z)}g.userData.level=b.lvl;W.sc.add(g);W.blds[b.i]={g,key}}
   const detail=W.blds[b.i].g.userData
@@ -1779,6 +1792,7 @@ function loop3D(t: any){if(!W.on)return;if(!RM&&W.surM&&W.surM.visible){W.surM.p
  W.cars.forEach((c: any)=>{if(!c.visible)return;const[x,z,an]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=an});W.clouds.forEach((c: any)=>{c.position.x+=dt*.8;if(c.position.x>110)c.position.x=-110});W.geoW.forEach((m: any)=>{m.map.offset.x+=dt*.012;m.map.offset.y+=dt*.005});W.geoFx.forEach((f: any)=>{if(f.k==='b'){const o=f.o;o.position.y=.05+Math.sin(t/800+f.ph)*.035;o.rotation.z=Math.sin(t/900+f.ph)*.05;if(f.v){o.position[f.ax]+=dt*f.v;if(o.position[f.ax]>f.hi)o.position[f.ax]=f.lo;if(o.position[f.ax]<f.lo)o.position[f.ax]=f.hi}}else if(f.k==='vane')f.o.rotation.y=Math.sin(t/1800)*.55;else if(f.k==='wheel')f.o.rotation.z=t/9000})}
  if(W.celeb){W.celeb+=dt;if(W.celeb>3.5){W.celeb=1;confetti((Math.random()-.5)*8,(Math.random()-.5)*6,60)}}
  W.fx=W.fx.filter((f: any)=>f(dt));
+ stepPins()
  if(W.rain)stepRain(W.rain,dt)
  if(W.pavement)W.pavement.material.uniforms.night.value=1-W.daylight
  {const vo=W.vo||0,vy=W.vy||0;if(W._vo!==vo||W._vy!==vy){W._vo=vo;W._vy=vy;const w=W.el.clientWidth,h=W.el.clientHeight;if((vo||vy)&&w&&h)W.cam.setViewOffset(w,h,-vo,vy,w,h);else W.cam.clearViewOffset()}}
@@ -2203,6 +2217,11 @@ function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;con
 
 /* What is wrong on the campus right now, in words, one tap from the fix. The company already knows what it is short of
    (E.needs()); it used to say so only inside the hiring and building sheets. At most two at a time, the most pressing first. */
+/* The few words a need gets on its sign in the city (the sign holds 30 characters). */
+function needSign(x: any){return ('⚠ '+(x.k==='r'?'Hire: '+rn(x.t):(x.here?'Upgrade: ':'Build: ')+bname(x.t))).slice(0,30)}
+/* The same needs at the top of the marked building's sheet, each one tap from its fix. */
+function needsHereHTML(i: number){let sp: any[]=[];try{sp=(E.needSpots()||[]).filter((x: any)=>x.i===i)}catch(e){}if(!sp.length)return '';
+ return `<div class="need-here" role="status">${sp.map((x: any)=>`<p><b>${esc(x.why)}</b>${x.k==='r'?`<button class="btn sm" data-act="team">Hire: ${esc(rn(x.t))}</button>`:x.here?'<span class="muted">Upgrading this building fixes it.</span>':`<button class="btn sm" data-act="bldList">Build ${esc(bname(x.t))}</button>`}</p>`).join('')}</div>`}
 function nowHTML(){if(!S||S.phase!=='hq')return '';let nd: any[]=[];try{nd=E.needs()||[]}catch(e){}if(!nd.length)return '';
  return `<div class="now-strip" role="status"><span class="now-h">Right now</span>${nd.slice(0,2).map((x: any)=>`<button class="now-item" data-act="${x.k==='r'?'team':'bldList'}"><span>${esc(x.why)}</span><b>${x.k==='r'?`Hire: ${esc(rn(x.t))}`:`${S.b.some((b: any)=>b.t===x.t&&b.lvl)?'Upgrade':'Build'} ${esc(bname(x.t))}`}</b></button>`).join('')}</div>`}
 function hudHTML(){const ph=S.phase;
@@ -4090,7 +4109,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='build'){const bc=cityOf(M.i);h=`<h2>Build on this plot</h2><p class="muted">${esc(bc)} · builders free: ${S.builders-busy()} of ${S.builders}</p>${buildNotices(bc)}<div class="blist">${(()=>{const K=E.keyFor().b,N=E.needs().filter(x=>x.k==='b').map(x=>x.t);return Object.keys(B).filter(t=>t!=='hq'&&E.bOK(t)).sort((a,b)=>((N.includes(b)?2:0)+(K.includes(b)?1:0))-((N.includes(a)?2:0)+(K.includes(a)?1:0)))})().map(t=>{const c=cost(t,1),need=B[t].need||0,lock=hqL()<need,ok=count(t,bc)<maxN(t,bc)&&!lock,isKey=E.keyFor().b.includes(t),nd=E.needs().find(x=>x.k==='b'&&x.t===t);
   return `<div class="bitem">${sprite(t,1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd?' <span class="tag need">Needed now</span>':''}${isKey?' <span class="tag key">Key</span>':''}${nd?`<div class="need-why">${esc(nd.why)}</div>`:''} <span class="muted">${count(t,bc)}/${maxN(t,bc)}</span><div class="muted">${bdesc(t)}</div></div><button class="btn" data-act="build" data-v="${t}" ${!ok||S.cash<c||queueFull()?'disabled':''}>${lock?'HQ '+need:ok?queueFull()?'Queue full':(busy()>=S.builders?'Queue · ':'')+money(c):'Max'}</button></div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Cancel</button>`}
  else if(M.k==='bld'){const b: any=S.b.find((x: any)=>x.i===M.i);if(!b){LM=null;return renderModal()}const bc=cityOf(b.i),br=b.t==='hq'&&bc!==S.city,n=b.lvl+1,c=cost(b.t,n),p=b.lvl&&!b.up?prod(b):null,mx=n>maxL(b.t,bc);
-  h=`<div class="bitem" style="border:0;padding:0">${sprite(b.t,b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t,bc)}</span></div><span></span></div><p>${br?'Your office in '+esc(bc)+'. Upgrade it to build more here. It can never be bigger than your main HQ.':bdesc(b.t)}</p>
+  h=`<div class="bitem" style="border:0;padding:0">${sprite(b.t,b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t,bc)}</span></div><span></span></div>${needsHereHTML(b.i)}<p>${br?'Your office in '+esc(bc)+'. Upgrade it to build more here. It can never be bigger than your main HQ.':bdesc(b.t)}</p>
   ${b.lvl?campusLink(Campus.projects.some(p=>p.site.includes(b.t))?b.t:''):''}
   ${b.queued?queuePanel():!b.up&&!mx&&busy()>=S.builders?'<p class="muted">Pay now to queue. Work starts with the next free crew.</p>':''}
   ${b.t==='farm'&&!mx&&stageName(n)?'<p>Next · '+stageName(n)+'</p>':''}
@@ -4459,6 +4478,8 @@ const A: any={
  firstOrder:(v:string)=>{const [choice,price]=v.split('|');return send({type:'firstOrder',i:+choice,t:price})},
  choose:(v: any)=>{draftDeal=null;try{const cd=cardById(S.card),ch=cd&&cd.c&&cd.c[+v];if(ch)addProp(ch.l)}catch(e){}return send({type:'choose',i:+v})},next:(v:any)=>{months++;if(months%4===0)interstitial('next-month');send({type:'next',pilot:v==='pilot'})},
  tile:(v: any)=>{const i=+v,b=S.b.find((x: any)=>x.i===i);LM=b?{k:'bld',i}:{k:'build',i};renderModal()},
+ /* a need pin in the city: a hiring need opens hiring, a building need opens that building (its sheet leads with the need) */
+ needPin:(v: any)=>{const p=(W.pins||[])[+v];if(!p)return;snd('click');if(p.k==='r')return A.team();return A.tile(String(p.i))},
  build:(v: any)=>{const i=LM&&LM.i;LM=null;send({type:'build',t:v,i,on:busy()>=S.builders})},upgrade:(v: any)=>send({type:'upgrade',i:+v,on:busy()>=S.builders}),collect:(v: any)=>{snd('coin');send({type:'collect',i:+v})},
  collectAll:()=>{snd('coin');send({type:'collectAll'})},
  gloss:(v: any)=>{LM={k:'gloss',t:v||''};renderModal()},
