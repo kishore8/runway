@@ -42,11 +42,14 @@ export default function HomeExperience() {
   // the game offers to save the company to Google later. Signed-in players skip the consent box.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [adult, setAdult] = useState(false);
+  // whether the signed-in player has a company waiting on /play; null until the server has answered
+  const [active, setActive] = useState<boolean | null>(null);
   useEffect(() => {
     browserClient().auth.getSession().then(({ data }) => {
       setSignedIn(!!data.session);
       if (!data.session) return;
       fetch('/api/me').then((r) => (r.ok ? r.json() : null)).then((me) => {
+        setActive(me ? me.active === true : null);
         const n = Number(me?.founder?.runs) || 0;
         if (n > 0) { setRuns(n); setOrigin('serial'); }
       }).catch(() => {});
@@ -169,7 +172,8 @@ export default function HomeExperience() {
       {signedIn === false && <p className="lane-next">You start as a guest. Save your company to Google any time in the game.</p>}
       {/* a returning player on a new device signs in to reach the company they saved; without this they could only start again as a guest */}
       {signedIn === false && <p className="lane-next lane-back">Already saved a company? <Link href="/login">Sign in with Google</Link></p>}
-      {signedIn === true && <p className="lane-next lane-back">Signed in. <Link href="/play">Continue your company</Link></p>}
+      {/* /play sends a player with no company straight back here, so the link is offered only when there is one to open */}
+      {signedIn === true && <p className="lane-next lane-back">Signed in.{active === true && <> <Link href="/play">Continue your company</Link></>}</p>}
     </form>
     <nav aria-label="Runway">
       <Link href="/leaderboard">Hall of fame</Link>

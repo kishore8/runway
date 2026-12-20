@@ -98,7 +98,9 @@
 
 /* Setup */
 .ri-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--mut); }
-.ri-field input, .ri-field select { min-height: 50px; border-radius: 14px; border: 3px solid var(--ink); background: var(--surface); color: var(--chalk); font: inherit; font-size: 16px; padding: 0 12px; }
+/* The app-wide input rule (globals.css) is more specific than a plain .ri-field input and painted these boxes dark navy
+   under dark brown text. The :not() chain matches its weight so the cream box and brown text win here. */
+.ri-field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]), .ri-field select { min-height: 50px; border-radius: 14px; border: 3px solid var(--ink); background: var(--surface); color: var(--chalk); font: inherit; font-size: 16px; padding: 0 12px; }
 .ri-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .ri-pick .ri-btn { background: linear-gradient(#fffdf6, #f3e7c9); color: var(--chalk); text-shadow: none; }
 .ri-pick .ri-btn .sub { color: var(--mut); }
