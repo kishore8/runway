@@ -44,13 +44,13 @@ export const CRISES = [
     {l:'Ignore it and hope it fades',odds:.4,win:{fx:{},t:'It fades. You got lucky.'},lose:{fx:{hype:-12,usersPct:-4},t:'It spreads for three days. Your inbox is full of cancellations.'}}],
    to:{fx:{hype:-10,usersPct:-3},t:'A day passed with no reply. The thread has 40,000 shares.'}},
 
-  {title:'The payment gateway holds your settlement',tl:40,need:(X: any)=>X.heads<=30,/* a fixed hold that threatens payroll, and salaries from your own savings: only a small company */text:'Your gateway put a KYC hold on ₹18 lakh of settlement and says it takes 7–10 working days. Payroll goes out in 3 days.',
+  {title:'The payment gateway holds your settlement',tl:40,need:(X: any)=>X.heads<=30,when:(S: any)=>!S.listed,/* a listed company has a finance team and a treasury *//* a fixed hold that threatens payroll, and salaries from your own savings: only a small company */text:'Your gateway put a KYC hold on ₹18 lakh of settlement and says it takes 7–10 working days. Payroll goes out in 3 days.',
    c:[{l:'Take a quick working-capital loan at 2.5% a month',fx:{cashPct:-2,morale:2},t:'Payroll is on time. The interest stings, and the money arrives right after.'},
     {l:'Ask the team to wait a few days for salary',fx:{morale:-14},t:'People understand once. A few start quietly updating their résumés.'},
     {l:'Pay this month\'s salaries from your own savings',fx:{morale:3,hype:-2},t:'Payroll is on time, from your own account. The company\'s money is untouched; your own safety net is thinner. Do not make this a habit.'}],
    to:{fx:{morale:-12,cashPct:-3},t:'Payroll was missed by a day. The Slack channel went quiet.'}},
 
-  {title:'A GST notice lands',tl:45,need:(X: any)=>X.heads<=30,/* a small notice and "your accountant is on leave": a company without a finance team */text:'The GST department sent a notice about ₹6 lakh of mismatched input credit. You have 7 days to reply, and your accountant is on leave.',
+  {title:'A GST notice lands',tl:45,need:(X: any)=>X.heads<=30,when:(S: any)=>!S.listed,/* a listed company has a finance team and a treasury *//* a small notice and "your accountant is on leave": a company without a finance team */text:'The GST department sent a notice about ₹6 lakh of mismatched input credit. You have 7 days to reply, and your accountant is on leave.',
    c:[{l:'Hire a GST consultant (₹50k)',fx:{cash:-50000},t:'They file a clean reply and the demand drops to ₹80,000.'},
     {l:'Reply yourself with your invoices',odds:.5,win:{fx:{},t:'Your records were clean. The notice is dropped.'},lose:{fx:{cash:-600000,morale:-3},t:'An error in your reply costs you the full demand plus interest.'}},
     {l:'Ignore it, it is probably nothing',fx:{cash:-900000,morale:-4},t:'The ignored notice became an order. Penalty and interest piled up.'}],

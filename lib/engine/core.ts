@@ -3250,7 +3250,7 @@ const PROBLEMS=[
   c:[{l:'Sign standard four-year vesting with a one-year cliff',fx:{morale:4,hype:4},t:'An awkward conversation, then relief. The round moves forward.'},
    {l:'Keep the handshake',fx:{hype:-8},t:'The investor passes. "Come back when it is in writing."'}],
   learn:'Most investors expect founder shares to vest over about four years, with a one-year cliff, so a founder who leaves early does not walk away with a big stake. Founders put this, plus who owns the code and brand, in writing before the first outside money comes in.'},
- {id:'p_bus',grp:'tech',when:()=>S.mi>=7&&heads()+(S.team||0)<=30,/* "our first engineer" holding every password: a young company, not one with an IT team */title:()=>'The only person with the passwords quit',
+ {id:'p_bus',grp:'tech',when:()=>S.mi>=7&&!S.listed&&heads()+(S.team||0)<=30,/* "our first engineer" holding every password: a young company, not one with an IT team */title:()=>'The only person with the passwords quit',
   lines:[['priya','Our first engineer left. He set up the servers, the domain and the payment account. On his own email.']],
   text:'Nobody else can log in to half of your company.',
   c:[{l:'Ask him nicely to hand everything over, and pay him for a day',odds:.8,win:{fx:{cashPct:-1},t:'He spends a day transferring it all. You move everything to company accounts.'},lose:{fx:{cashPct:-4,morale:-6},t:'He ignores you. Recovery takes three weeks and a lawyer.'}},
