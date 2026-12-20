@@ -112,3 +112,7 @@ body:has(.first-night){background:#071321;color:#fff3db}
 @media(max-width:700px){.rw-title .title-lockup>p span{display:block}}
 /* The links under the form sit together as one quiet row. */
 .lane-desk>nav{justify-content:flex-start;gap:8px 22px}
+/* Consent for a new visitor, right above the button that starts their guest game. */
+.lane-desk .lane-ok{display:flex;align-items:flex-start;gap:10px;font:400 14px/1.4 var(--fb,sans-serif);color:#c9d2da;cursor:pointer}
+.lane-desk .lane-ok input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--honey);cursor:pointer}
+.lane-desk .lane-ok a{color:#ffd596}
