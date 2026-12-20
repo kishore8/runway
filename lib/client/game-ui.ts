@@ -1852,7 +1852,7 @@ function finHTML(){const f=S.fin,ms=f.months.slice(-12).reverse(),r=S.phase==='h
 const LTC=new Map();let LTK='';function LH(h: any){if(!h||!S)return h;const inI=countryInfo(S).id==='in',ck=(S.country||'in')+'|'+(S.cast?S.cast.priya+S.cast.vikram:'');if(ck!==LTK){LTC.clear();LTK=ck}let r=LTC.get(h);if(r!=null)return r;r=h.split(/(<!--nolt-->[\s\S]*?<!--\/nolt-->)/).map((x: any)=>x.startsWith('<!--nolt-->')?x:castText(inI?x:LT(x))).join('');if(LTC.size>200)LTC.clear();LTC.set(h,r);return r}
 /* a missing value must never reach the screen as the word "undefined" or "NaN": text between tags only */
 const noUndef=(h: any)=>typeof h==='string'&&/undefined|NaN/.test(h)?h.replace(/>([^<]*)</g,(m,t)=>'>'+t.replace(/\s*\bundefined\b/g,'').replace(/\bNaN\b/g,'–')+'<'):h;
-function setHTML(el: any,h: any){h=noUndef(LH(h));{const ci=S?countryInfo(S):null,tt=S&&S.co&&S.phase!=='intro'?`${S.co} · Runway`:'Runway';if(tt&&document.title!==tt)document.title=tt}if(!el||el._h===h)return;const keep: any={};el.querySelectorAll('input[id],select[id]').forEach((i: any)=>keep[i.id]=i.value);const expanded=el.id==='side'&&el.querySelector('details.hq-report[open]');const custom=el.querySelector('details.custom-move[open]')?.dataset.card
+function setHTML(el: any,h: any){h=noUndef(LH(h));{const ci=S?countryInfo(S):null,tt=S&&S.co&&S.phase!=='intro'?`${S.co} · Runway`:'Runway';if(tt&&document.title!==tt)document.title=tt}if(!el||el._h===h)return;const keep: any={};el.querySelectorAll('input[id],select[id]').forEach((i: any)=>keep[i.id]=i.value);const expanded=el.id==='side'&&el.querySelector('details.hq-report[open]');const custom=el.querySelector('details.custom-move[open]')?.dataset.card,customShut=el.querySelector('details.custom-move:not([open])')?.dataset.card
  const lessons=new Set(Array.from(el.querySelectorAll('details[data-lesson][open]'),(d:any)=>d.dataset.lesson))
  // A live payroll or desk update must not collapse an office or swallow a tap.
  const team=el.id==='sheet'&&el.dataset.room==='team'&&el.querySelector('.cteams')
@@ -1880,7 +1880,7 @@ function setHTML(el: any,h: any){h=noUndef(LH(h));{const ci=S?countryInfo(S):nul
  }
  if(lessons.size)el.querySelectorAll('details[data-lesson]').forEach((d:any)=>{if(lessons.has(d.dataset.lesson))d.open=true})
  if(expanded)el.querySelector('details.hq-report')?.setAttribute('open','');
- const drawer=el.querySelector('details.custom-move');if(drawer&&custom&&drawer.dataset.card===custom)drawer.open=true;el._h=h;if(el.id==='side'||el.id==='below'||el.id==='sheet'||el.id==='sh')linkify(el);for(const id in keep){const i=el.querySelector('#'+id);if(i&&keep[id]&&i.value!==keep[id]){
+ const drawer=el.querySelector('details.custom-move');if(drawer&&custom&&drawer.dataset.card===custom)drawer.open=true;/* it starts open for a new founder: one they folded away stays folded on this card */if(drawer&&customShut&&drawer.dataset.card===customShut)drawer.open=false;el._h=h;if(el.id==='side'||el.id==='below'||el.id==='sheet'||el.id==='sh')linkify(el);for(const id in keep){const i=el.querySelector('#'+id);if(i&&keep[id]&&i.value!==keep[id]){
    i.value=keep[id]
    if(id.startsWith('lv-')){
     const amount=i.parentNode.querySelector('label b')
@@ -2545,9 +2545,10 @@ function cardPanel(){const o=S.out;
   <div class="choices">${shuf(card.c,(card.title||'')+'|'+(S&&S.mi||0)).map(([c,i]: any)=>{const lock=c.need&&!done(c.need),first=card.c.findIndex((x: any)=>!(x.need&&!done(x.need)));return lock?`<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`:`<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card==='cofounder'?`<small>${partnerTerms(c.fx?.own<0)}</small>`:''}</span>${lock?'':decisionTag(c)}${(()=>{/* the surest cost of this choice against the bank balance */const fs=c.odds&&c.win&&c.lose?[c.win.fx,c.lose.fx]:[c.fx],cost=Math.min(...fs.map((f: any)=>f&&f.cash<0?-f.cash:0)),short=cost-Math.max(0,S.cash);return cost>0&&short>0?`<small class="ev-short">More than you have in the bank: this would leave you ${money(short)} short.</small>`:''})()}</button>`}).join('')}</div>
 ` }  ${S.card==='cofounder'?'<small>Estimated runway at current sales and costs. Choosing closes the month.</small>':inspectionNotice()}
   ${S.card==='cofounder'?payPreview():''}
+  ${/* The founder's own move sits right under the offered choices, and starts open until they have written one: it is the
+        one thing here no other game has, and it was folded away at the bottom of the panel where new players never found it. */(aiAvailable&&S.aiOn)?`<details class="custom-move" data-card="${esc(String(S.card))}" ${!S.custom&&wcLeft()>0?'open':''}><summary>Or write your own move · ${wcLeft()} left</summary>${wildcardBox('mv','move',S.card==='cofounder'?'e.g. Offer 25%, earned over four years':wcExample())}</details>`:''}
   ${S.mi===0?'<button class="tour-link" data-act="tourGo">Show me around</button>':''}
-  ${notesHTML()}
-  ${(aiAvailable&&S.aiOn)?`<details class="custom-move" data-card="${esc(String(S.card))}"><summary>Write your own move · ${wcLeft()} left</summary>${wildcardBox('mv','move',wcExample())}</details>`:''}</div>`}
+  ${notesHTML()}</div>`}
 /* a different, country-neutral example each month, so the box reads as an invitation, not a fixed suggestion */
 function wcExample(){const X=['Ask our first 50 customers what they would pay','Run a referral week: a free month for each friend','Pitch a local chain for a one-month pilot','Freeze hiring for a quarter to stretch runway','Hire a part-time growth marketer on commission','Cut the smallest product line and double down'];if(countryInfo(S).id==='in')X.push('Partner with a college fest for free sampling');return 'e.g. '+X[(S.mi||0)%X.length]}
 function wildcardBox(id: any,act: any,ph: any){const n=wcLeft();

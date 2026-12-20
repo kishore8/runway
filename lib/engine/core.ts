@@ -1361,12 +1361,12 @@ function finishMonth(card: any,pickL: any,r: any){
  }
  if(card.id==='cofounder'&&S.sector==='coffee'&&r.fx?.team)
   r={...r,t:castName(S,'priya')+' takes the morning roast. You have time to visit buyers.'}
- const fx0=ap(r.fx||{},card.title);
+ const own0=S.own;const fx0=ap(r.fx||{},card.title);
  if(card.beat&&['rival','crisis','angel'].includes(card.beat)){
   recordPage('opening-'+card.beat,card.title,r.t)
   if(card.beat==='angel'&&r.stake>0)celebrate('round','First investment · '+money(r.fx.fund),S.co+' · '+S.own+'% yours')
  }
- if(card.id==='cofounder'&&S.flags.priya==='cofounder')recordPage('partner','Two founders','You trusted me with 40%. Tonight I’ll take the late calls.','priya',castName(S,'priya'))
+ if(card.id==='cofounder'&&S.flags.priya==='cofounder')recordPage('partner','Two founders','You trusted me with '+(Math.round(own0-S.own)||40)+'%. Tonight I’ll take the late calls.','priya',castName(S,'priya'))
  if(card.id==='cofounder'&&S.flags.priya==='declined')recordPage('partner','Going solo','I kept my shares. I kept the late calls, too.')
  albumAdd(card.learn,card.title);const rep=resolveMonth();S.out={t:r.t,luck:r.luck||'',fx:fx0||{},rep,pick:pickL,learn:card.learn||''};
  if(card.id!=='ai'&&card.id!=='arc')S.used.push(card.id);if(/Indian languages/.test(pickL))S.vern=1;if(card.y)S.eraSeen.push(card.id);remember(card.title,pickL,r.t);
@@ -4796,12 +4796,23 @@ export function applyAiCard(state:GameState,raw:any,kind:'card'|'event',now:numb
  return finish(now)}
 
 /** The situation a custom move responds to, or null if there is none. */
-export function moveTarget(state:GameState){bind(state);if(S.phase==='garage'&&!S.out&&S.card!=='ai_wait'){const c=cardById(S.card);return c?{where:'card',title:c.title,text:c.text}:null}
+export function moveTarget(state:GameState){bind(state);if(S.phase==='garage'&&!S.out&&S.card!=='ai_wait'){const c=cardById(S.card);return c?{where:'card',title:c.title,text:c.text,...(c.id==='cofounder'?{ask:'cofounder' as const,who:castName(S,'priya')}:{})}:null}
  if(S.phase==='hq'&&M&&M.k==='event'&&!M.e.c.some((x: any)=>x.sell))return{where:'event',title:M.e.title,text:M.e.text};return null}
 
 /** Apply Claude's judgement of a custom move. */
-export function applyAiMove(state:GameState,move:string,res:{t:string;fx:any;verdict:string},now:number){bind(clone(state));const fx=cleanFx(res.fx),verdict=(VERD as any)[res.verdict]?res.verdict:'mixed',t=str(res.t,260),mv=str(move,200);
- if(S.phase==='garage'&&!S.out){const card=cardById(S.card);if(card){if(card.id==='cofounder')S.flags.priya='declined';S.custom=(S.custom||0)+1;finishMonth(card,mv,{t,fx,luck:(VERD as any)[verdict],verdict})}}
+/* The judge's text, whole: a reply over the limit ends at its last full sentence instead of mid-word. */
+function wholeText(v: any,n: number){const all=str(v,n+400);if(all.length<=n)return all;const cut=all.slice(0,n),k=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('! '),cut.lastIndexOf('? '));return k>80?cut.slice(0,k+1):cut}
+/** The smallest and largest share a co-founder accepts when the founder writes their own offer (she asks for 40%). */
+export const COF_STAKE={min:15,max:40};
+/* A typed move on the co-founder card decides the same two things the buttons do: whether she joins, and for how much.
+   The judge says which (joins, stake); the game then does exactly that, so the story and the cap table agree.
+   Joining works like "Bring her on" with the agreed share; not joining gives away no equity at all. */
+function cofounderMove(card: any,fx: any,res: any){const joins=res.joins===true,o: any={...fx};delete o.own;delete o.team;
+ if(!joins){S.flags.priya='declined';return o}
+ const base=card.c[0].fx||{},stake=Math.max(COF_STAKE.min,Math.min(COF_STAKE.max,Math.round(Number(res.stake)||COF_STAKE.max)));S.flags.priya='cofounder';
+ return{...o,team:base.team||1,own:-stake,morale:Math.max(-25,Math.min(25,(base.morale||0)+(o.morale||0))),hype:Math.max(-20,Math.min(20,(base.hype||0)+(o.hype||0)))}}
+export function applyAiMove(state:GameState,move:string,res:{t:string;fx:any;verdict:string;joins?:boolean;stake?:number},now:number){bind(clone(state));let fx=cleanFx(res.fx);const verdict=(VERD as any)[res.verdict]?res.verdict:'mixed',t=wholeText(res.t,400),mv=str(move,200);
+ if(S.phase==='garage'&&!S.out){const card=cardById(S.card);if(card){if(card.id==='cofounder')fx=cofounderMove(card,fx,res);S.custom=(S.custom||0)+1;finishMonth(card,mv,{t,fx,luck:(VERD as any)[verdict],verdict})}}
  else if(S.phase==='hq'&&M&&M.k==='event'){const e=M.e;let r={t,fx,luck:(VERD as any)[verdict]};if(e.covid)r=covidFx(r);S.custom=(S.custom||0)+1;r.fx=ap(r.fx||{},`${e.title} (your move)`);remember(e.title,mv,r.t);log(`${e.title}: ${r.t}`,verdict==='bad'?'bad':'good');snd(verdict==='bad'?'bad':'ok');M={k:'evout',r}}
  storyCheck();checkAch();cinema();return finish(now)}
 
