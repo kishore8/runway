@@ -671,11 +671,11 @@ function mustGaps(){if(S.phase!=='hq')return[];const out=[],cs=S.cities&&S.citie
 /* How many of one role the company can hire now: each hire's fee and salary must still leave six months of cash
    (or keep the company profitable), and there must be a free desk and room under the role's limit. At most five. */
 export function hirePlan(r: any,state?: any){if(state)bindView(state);if(!S||S.phase!=='hq'||!ROLES[r]||!rOK(r))return null;const free=Math.max(0,seats()-heads()-(S.pend||[]).length),have=st(r)+(S.pend||[]).filter((p: any)=>p.r===r).length,roomR=ROLES[r].max?Math.max(0,ROLES[r].max-have):99;
- const sal=Math.round(roleSal(r)*cityMul('sal')*(S.infl||1)),nb0=netBurn();let cash=S.cash,n=0,rwAfter=runwayM();const lim=Math.min(5,free,roomR);
- for(let k=0;k<lim;k++){const fee=Math.round(hireCost(r)*(1+.15*k)/(1+.15*0)),c2=cash-fee,nb=nb0+sal*(k+1),rw=cashHorizon(c2,nb,mrr(),S.loans||[]).months??99;if(rw<6)break;cash=c2;n=k+1;rwAfter=rw}
+ const sal=Math.round(roleSal(r)*cityMul('sal')*(S.infl||1)),nb0=netBurn()+noticePayroll();let cash=S.cash,n=0,rwAfter=runwayM();const lim=Math.min(5,free,roomR);
+ for(let k=0;k<lim;k++){const fee=hireCost(r,k),c2=cash-fee,nb=nb0+sal*(k+1),rw=cashHorizon(c2,nb,mrr(),S.loans||[]).months??99;if(rw<6)break;cash=c2;n=k+1;rwAfter=rw}
  const why=!free?'every desk is taken':!roomR?'you have as many as this role allows':n===0?'even one would leave less than six months of cash':'';
  return{n,free,rwAfter:rwAfter>=99?99:Math.round(rwAfter),sal,fee:hireCost(r),why}}
-function hireRunway(r: any){const k=hireCost(r),sal=Math.round(roleSal(r)*cityMul('sal')*(S.infl||1)),nb=netBurn()+sal;return nb>0?Math.max(0,(S.cash-k)/nb):99}
+function hireRunway(r: any){return hiringPreview(r)?.after??99}
 function deskFeat(){if(S.phase!=='hq')return{};const g: any=deskGaps(),top=g[0];return{kitMiss:mustGaps().length,deskFree:Math.max(0,seats()-heads()-(S.pend||[]).length),roleGap:g.reduce((a: any,x: any)=>a+x.n,0),gapSal:top?roleSal(top.r):0,hireRw:top?Math.round(hireRunway(top.r)*10)/10:99}}
 export function kitInfo(state?: any){if(state)bindView(state);if(!S)return null;const k=SK();return{label:k.label,no:(k.no||[]).map((t: any)=>({t,n:B[t]?B[t].n:t})),noR:(k.noR||[]).map((r: any)=>({r,n:ROLES[r]?ROLES[r].n:r})),must:(k.must||[]).map((m: any)=>({t:m.t,n:bname(m.t),city:!!m.city,why:m.why})),gaps:mustGaps().map(g=>({t:g.t,n:bname(g.t),city:g.city,why:g.why}))}}
 export function seatInfo(state?: any){if(state)bindView(state);if(!S||S.phase!=='hq')return null;const m=deskMap(),home=homeCity();
@@ -692,7 +692,7 @@ const payroll=()=>Math.round((Object.keys(ROLES).reduce((a,r)=>a+st(r)*roleSal(r
 export function payrollInfo(state?: any){if(state)bindView(state);if(!S||S.phase!=='hq')return null;const k=cityMul('sal')*salCut()*(S.infl||1),rows=Object.keys(ROLES).filter(r=>st(r)>0).map(r=>({r,n:rn(r),k:st(r),amt:Math.round(st(r)*roleSal(r)*k)})),ai=aiCost(),total=payroll(),sn=staffN();
  return{rows,staff:{k:sn,amt:Math.max(0,total-ai-rows.reduce((a,x)=>a+x.amt,0))},ai,total,heads:heads(),people:heads()+sn}}
 const finM=()=>(st('cfo')?1.2:1)*(1+.025*st('fin'))*clim().fm;
-const hireCost=(r: any)=>Math.round(roleSal(r)*(S.infl||1)*cityMul('sal')*2*(1+.15*st(r))*(perk(5)?.9:1)*(1-Math.min(.3,S.hireDisc||0))*(1-Math.min(.24,.04*sum('acad')))*(S.cap&&S.cap.some((x: any)=>x.kind==='esop'&&x.p>=10)?.9:1));
+const hireCost=(r: any,extra=0)=>Math.round(roleSal(r)*(S.infl||1)*cityMul('sal')*2*(1+.15*(st(r)+(S.pend||[]).filter((p:any)=>p.r===r).length+extra))*(perk(5)?.9:1)*(1-Math.min(.3,extra?0:S.hireDisc||0))*(1-Math.min(.24,.04*sum('acad')))*(S.cap&&S.cap.some((x: any)=>x.kind==='esop'&&x.p>=10)?.9:1));
 /* Low-margin businesses charge more per sale (their direct costs are higher), so the same customers bring more gross revenue. */
 const PU=()=>.9/(GMR()-.06);
 const TN=(): any=>TUNE[ARCH()]||{b:{},r:{},sal:{},why:{b:{},r:{}}},bw=(k: any)=>TN().b[k]??1,rw=(k: any)=>TN().r[k]??1,roleSal=(r: any)=>Math.round(ROLES[r].sal*(TN().sal[r]??1));
@@ -1036,6 +1036,7 @@ function partnerNow(){
  return !S.cofLeft&&(S.ppl||[]).find((p:any)=>p.role==='cofounder'&&!p.gone)
 }
 function partnerMoment(p:any,kind:string,line:string){
+ if(kind==='broken')S.partnerBreach=S.mi
  const title=kind==='covered'?p.n+' took the night shift':kind==='broken'?'A broken agreement':'Six months later'
  const note=kind==='covered'?'Team morale +10.':kind==='broken'?'Trust −20.':kind==='earned'?'At 55+ trust I can cover one shift if morale falls to 25 or less in the next year.':''
  recordPage('partner-'+p.plan.review+'-'+kind,title,line,'priya',p.n)
@@ -2138,6 +2139,13 @@ export function fundingPreview(change=0,extraCost=0){
  const {months,debt}=cashHorizon(cash,burn,mrr(),S.loans||[])
  return {cash,months,debt,afterBills:cash-burn-debt}
 }
+/* ---------- payroll commitments during notice periods ---------- */
+function noticePayroll(){
+ if(S.phase!=='hq'||!S.pend?.length)return 0
+ const active=S,base=payroll(),staff={...S.staff}
+ for(const p of S.pend)if(ROLES[p.r])staff[p.r]=(staff[p.r]||0)+1
+ try{S={...active,staff};return Math.max(0,payroll()-base)}finally{S=active}
+}
 export function hiringPreview(role?:string){
  const hq=S.phase==='hq'
  if(!hq&&S.phase!=='garage')return null
@@ -2153,8 +2161,8 @@ export function hiringPreview(role?:string){
    monthly=payroll()-current
   }finally{S=active}
  }
- const before=fundingPreview(),after=fundingPreview(-fee,monthly)
- return {fee,salary,monthly,cash:after.cash,before:before.months,after:after.months}
+ const notice=noticePayroll(),before=fundingPreview(0,notice),after=fundingPreview(-fee,monthly+notice)
+ return {fee,salary,monthly,notice,cash:after.cash,before:before.months,after:after.months}
 }
 const netBurn=()=>(S.phase==='hq'?payroll()+opsCost():burn())-mrr();
 const runwayM=()=>{if(S.loans?.length)return fundingPreview().months??99;const b=netBurn();return b>0?Math.max(0,S.cash/b):99};
@@ -2266,7 +2274,9 @@ function campaignRoll(){
 export function campaignOutlook(r:any,city:boolean){
  const s=cxNow(), power=attackP(),opponent=city?r.diff:r.p
  const ready=Math.min(1.15,Math.max(.65,s.quality))*(s.morale<40?.85:1)
- const adjusted=power*(S.clim?ready:1)
+ const thin=S.clim&&city?S.cities.filter((name:string)=>name!==homeCity()&&cityHealth(name)<.5).length:0
+ const response=Growth.campaign(S.campaignHistory,S.mi,city?'launch':'attack',thin)
+ const adjusted=power*(S.clim?ready:1)*(1-response.penalty/100)
  const p=adjusted/Math.max(1,adjusted+opponent)
  const odds=city?Math.max(.3,Math.min(.9,p)):p
  const base=city?r.gain*RCH()+S.users*.05:r.p*12*RCH()+S.users*.02
@@ -2276,6 +2286,8 @@ export function campaignOutlook(r:any,city:boolean){
  const burn=netBurn()+debtLoad()
  const risks=[]
  if(burn>0&&(campaignCash(S)-r.cost)/burn<3)risks.push('Under three months of cash after launch')
+ if(response.counter)risks.push((S.rival?.n||'Rivals')+' anticipated this tactic · −'+response.counter+'% campaign power')
+ if(response.stretch)risks.push('Understaffed branches · −'+response.stretch+'% campaign power. Staff them before expanding')
  if(gain<demand)risks.push('Limited by customer capacity')
  if(S.clim&&read.factors.length)risks.push(read.factors[0].why)
  return {odds,gain,risks,snapshot:s}
@@ -2366,6 +2378,8 @@ function collect(i: any){const b=S.b.find((x: any)=>x.i===i);if(!b||!b.s)return;
  snd('coin');stat('collect');if(p.u==='₹'){S.cash+=IN(b.s,'collect',`Collected: ${bname(b.t)}`);S.fin.cur.rev+=b.s;toast('+'+money(b.s))}else{const add=Math.min(b.s,cap()-S.users);S.users+=add;S.hype=clamp(S.hype+1);toast(add<1?bname('farm')+'s are full: add capacity':'+'+fmt(add)+' '+U())}
  b.s=0;save();render()}
 // Unpaid payroll and supplier invoices are already committed, even between month closes.
+/* ---------- recent campaigns and investor memory ---------- */
+import * as Growth from './growth-pressure.ts'
 export function campaignCash(state:{cash:number,ap?:number}){
  return Math.max(0,Math.floor(state.cash-Math.max(0,state.ap||0)))
 }
@@ -2374,12 +2388,16 @@ function campaignBlocked(cost:number){
  toast(S.cash<cost?'Not enough cash':'Overdue bills come first. Check Finances before launching.')
  return true
 }
-function attack(k: any){const r=M.rv[k];if(campaignBlocked(r.cost))return;const plan=campaignOutlook(r,false);S.cash-=OUT(r.cost,'raid',`Marketing campaign against ${r.n}`);const w=rng()<plan.odds;S.cd=S.clock+25;
+function attack(k: any){const r=M.rv[k];if(campaignBlocked(r.cost))return;const plan=campaignOutlook(r,false)
+ if(!plan.gain)return no('No room for new customers. Expand capacity first.')
+ Growth.mark(S,'attack')
+ S.cash-=OUT(r.cost,'raid',`Marketing campaign against ${r.n}`);const w=rng()<plan.odds;S.cd=S.clock+25;
  if(w){const gain=plan.gain;wonCampaign(r,plan,false);const tr=10+rnd(10);S.users+=gain;S.trophies+=tr;S.hype=clamp(S.hype+5);snd('win');log(`Your campaign against ${r.n} won ${fmt(gain)} users and ${tr} trophies.`,'good');M={k:'evout',r:{t:`You beat ${r.n}! +${fmt(gain)} users, +${tr} trophies.`,fx:{}}}}
  else{S.morale=clamp(S.morale-6);log(`Your campaign against ${r.n} flopped.`,'bad');M={k:'evout',r:{t:`${r.n} out-marketed you. The campaign money is gone.`,fx:{}}}}
  save();render()}
 function cityOpts(){const n=S.cities.length;return CITIES.filter(c=>!S.cities.includes(c)).slice(0,4).map((c,j)=>{const p=CITYP[c]||{tier:2,size:.6},t1=p.tier===1,vern=S.vern&&!/^Hindi$/.test(p.lang||'');return{n:c,st:p.st,lang:p.lang,tier:p.tier,cost:Math.round(1500000*1.6**(n-1)*(t1?1:.6)),gain:Math.round(900*1.35**(n-1)*(p.size||.6)*(vern?1.2:1)),diff:Math.round((10+n*9)*(t1?1.15:.75)),vern}})}
 function expand(k: any){const r=M.rv[k];if(campaignBlocked(r.cost))return;const plan=campaignOutlook(r,true)
+ Growth.mark(S,'launch')
  const partner=partnerNow()
  if(partner&&expansionConflict(partner)){
   const line=breakFocus(partner,r.n)
@@ -2580,9 +2598,9 @@ function partnerPitch__(x: any){x.pitched=1;const inv=INVD(x.id),asked=S.fr.aske
  return{k:'pitch',g:GOALS[S.fr.g],qs,step:0,inv:x.id,conf:Math.round(28+clim().cf+S.hype/5+Math.min(12,S.trophies/25)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)+(x.bonus||0)/2+(S.fr.lead===inv.likes?8:0)+hr.d),notes:[`Partner meeting at ${inv.n}`,...hr.notes]}}
 function makeSheet__(id: any,conf: any){const inv: any=INVD(id),g=GOALS[S.fr.g],comp=S.fr.sheets.length;
  if(inv.t==='govt'){const amt=Math.min(5000000,Math.max(1000000,Math.round(arr()*.4)));return{id,govt:1,pre:0,amt,inst:'Convertible debenture',liq:0,part:0,ratchet:'none',board:0,esop:0,proRata:0,foreign:0}}
- const evidence=podcastEvidence(S.latestEpisode,S.mi)
- const h=rng(),pre=Math.round(arr()*rMult(g)*(.55+conf/100)*finM()*(evidence?1+evidence.pct/100:1)*(1+(S.boardConf||0)/200)*(1+comp*.08)*(.85+h*.4)),dil=inv.t==='angel'&&S.fr.g===0?.04+rng()*.05:.12+rng()*.12;
- return{id,pre,...(evidence?{episode:evidence.note}:{}),amt:Math.round(pre*dil/(1-dil)),inst:inv.t==='angel'&&S.fr.g===0?'iSAFE note (issued as CCPS)':'CCPS',liq:h>.85?2:1,part:h>.6?1:0,ratchet:h>.72?'full':'broad',board:inv.t==='angel'?0:1,esop:[5,10,15][Math.floor(rng()*3)],proRata:inv.t==='angel'?0:1,foreign:inv.foreign?1:0,countered:0}}
+ const evidence=podcastEvidence(S.latestEpisode,S.mi),history=Growth.commitment(S)
+ const h=rng(),pre=Math.round(arr()*rMult(g)*(.55+conf/100)*finM()*(1-(history?.cut||0)/100)*(evidence?1+evidence.pct/100:1)*(1+(S.boardConf||0)/200)*(1+comp*.08)*(.85+h*.4)),dil=inv.t==='angel'&&S.fr.g===0?.04+rng()*.05:.12+rng()*.12;
+ return{id,pre,...(history?{commitment:history.note}:{}),...(evidence?{episode:evidence.note}:{}),amt:Math.round(pre*dil/(1-dil)),inst:inv.t==='angel'&&S.fr.g===0?'iSAFE note (issued as CCPS)':'CCPS',liq:h>.85?2:1,part:h>.6?1:0,ratchet:h>.72?'full':'broad',board:inv.t==='angel'?0:1,esop:[5,10,15][Math.floor(rng()*3)],proRata:inv.t==='angel'?0:1,foreign:inv.foreign?1:0,countered:0}}
 function partnerDone(){const x=S.fr.inv.find((y: any)=>y.id===M.inv),n=invN(M.inv);{const mem=(S.imem&&S.imem[M.inv])||0;if(mem){M.conf=clamp(M.conf+mem);M.notes&&M.notes.push(`${mem>0?'+':''}${mem} because ${n} remembers how you treated them`)}}
  if(M.conf<35){x.st='pass';x.why='Partners passed after the meeting';log(`${n}'s partners passed.`,'bad');M={k:'evout',r:{t:`${n}'s partners passed. "Too early for us." Keep the other conversations going.`,fx:{}}};return}
  x.st='sheet';const sh=makeSheet(x.id,M.conf);S.fr.sheets.push(sh);log(`${n} sent a term sheet.`,'good');snd('win');
