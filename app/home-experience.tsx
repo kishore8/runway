@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { browserClient } from '@/lib/supabase/browser';
 import Link from 'next/link';
 import './home-experience.css';
 
@@ -31,6 +32,11 @@ export default function HomeExperience() {
   const [error, setError] = useState('');
   const [launching, setLaunching] = useState(false);
   const story = STORIES.find((s) => s.id === origin) ?? STORIES[0];
+  // Signed-out visitors are sent to sign-in after this form, so say so before they press the button.
+  const [signedOut, setSignedOut] = useState(false);
+  useEffect(() => {
+    browserClient().auth.getSession().then(({ data }) => setSignedOut(!data.session)).catch(() => {});
+  }, []);
 
   function begin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,9 +82,10 @@ export default function HomeExperience() {
       <label className="lane-field">Your name
         <input className="lane-in" autoComplete="given-name" placeholder="Founder name" maxLength={20} value={founder} onChange={e => setFounder(e.target.value)} required />
       </label>
-      {/* The company name is typed onto a signboard, and the sign over the shutter repeats it. */}
+      {/* The sign over the shutter repeats the company name as it is typed. */}
       <label className="lane-field">Company name
-        <input className="lane-in lane-sign" autoComplete="organization" placeholder="Name your company" maxLength={24} value={company} onChange={e => setCompany(e.target.value)} required />
+        <input className="lane-in" autoComplete="organization" placeholder="Name your company" maxLength={24} value={company} onChange={e => setCompany(e.target.value)} aria-describedby="sign-note" required />
+        <span className="lane-hint" id="sign-note">It goes up on the sign over the garage.</span>
       </label>
       <div className="lane-pair">
         <label className="lane-field">Industry
@@ -108,6 +115,7 @@ export default function HomeExperience() {
       <button className="lane-go" type="submit" disabled={launching}>
         {launching ? 'Opening…' : 'Start company'} <span aria-hidden="true">→</span>
       </button>
+      {signedOut && <p className="lane-next">Next, sign in with Google or play as a guest.</p>}
     </form>
     <nav aria-label="Runway">
       <Link href="/leaderboard">Hall of fame</Link>

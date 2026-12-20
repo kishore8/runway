@@ -22,12 +22,6 @@ body:has(.first-night){background:#071321;color:#fff3db}
 .first-night .lane-desk form select.lane-in:not([type=checkbox]):not([type=radio]){padding-right:24px;font-size:16px;cursor:pointer;text-overflow:ellipsis;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23dcc6a2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 3px center/12px 8px}
 .lane-desk select option{background:#0a1927;color:#ffefd7}
 .lane-desk input::placeholder{color:#99a4ae}
-/* The company name goes on a painted signboard, the same one that hangs over the shutter. */
-.first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]){margin-top:3px;min-height:52px;padding:7px 30px 8px;border:2px solid #5f3820;border-radius:5px;text-align:center;font:700 25px/1.15 var(--fd),sans-serif;letter-spacing:.02em;color:#402215;caret-color:#402215;color-scheme:light;background:radial-gradient(circle at 13px 50%,#6a4026 0 2.5px,#0000 3.2px),radial-gradient(circle at calc(100% - 13px) 50%,#6a4026 0 2.5px,#0000 3.2px),linear-gradient(#f7e5bb,#ecd09a);box-shadow:inset 0 0 0 1px #fff3cf,0 3px 0 #0a0f16}
-.first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]):hover{border-color:#5f3820}
-.first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]):focus{border-color:#5f3820;box-shadow:inset 0 0 0 1px #fff3cf,0 3px 0 #0a0f16;outline:2px solid var(--honey);outline-offset:3px}
-.first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]):autofill{-webkit-text-fill-color:#402215;box-shadow:0 0 0 60px #f1dbaa inset,0 3px 0 #0a0f16;caret-color:#402215}
-.lane-desk .lane-sign::placeholder{color:#7a5238;opacity:1}
 .lane-desk :is(input,select,button,a,summary):focus-visible{outline:2px solid var(--honey);outline-offset:4px}
 .lane-desk .lane-pair{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:20px}
 /* How it started: every story is on show, and the line under them answers the one picked. */
@@ -65,7 +59,6 @@ body:has(.first-night){background:#071321;color:#fff3db}
  .lane-desk .lane-tag{font-size:19px;margin-bottom:16px;padding-left:3px;text-shadow:0 1px 4px #101320}
  .lane-desk form{gap:12px}
  .lane-desk .lane-pair{gap:16px}
- .first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]){font-size:23px;padding-inline:26px}
  .lane-desk .lane-chip span{padding:6px 10px}
  .lane-desk .lane-story{margin-top:8px}
 }
@@ -78,11 +71,6 @@ body:has(.first-night){background:#071321;color:#fff3db}
 @media(prefers-reduced-motion:no-preference){html:has(.first-night){scroll-behavior:smooth}}
 /* The title screen above already carries the lettering, so the set-up starts with its own line. */
 .rw-title+.first-night .lane-desk h1{display:none}
-/* Title screen on the home page: the garage at night behind the lettering, mirrored so the lit garage sits
-   to the right of the title instead of under it (the sign in the painting is blank, so nothing reads backwards). */
-.rw-title:has(+.first-night){background:#06131e}
-.rw-title:has(+.first-night)::after{content:'';position:absolute;inset:0;z-index:-2;background:url('/runway/first-night.webp') 30% 60%/cover no-repeat;transform:scaleX(-1)}
-@media(max-width:700px){.rw-title:has(+.first-night)::after{background-position:22% 40%}}
 /* The title screen carries the line, so the set-up below doesn't repeat it. */
 .rw-title+.first-night .lane-desk .lane-tag{display:none}
 @media(max-width:830px){.rw-title+.first-night .lane-desk{margin-top:14px}}
@@ -96,9 +84,6 @@ body:has(.first-night){background:#071321;color:#fff3db}
 .first-night .lane-desk form .lane-in:not([type=checkbox]):not([type=radio]):hover{border-color:#4a6178}
 .first-night .lane-desk form .lane-in:not([type=checkbox]):not([type=radio]):focus{border-color:var(--honey);background-color:#112437;box-shadow:0 0 0 3px #ffc16e2e}
 .first-night .lane-desk form select.lane-in:not([type=checkbox]):not([type=radio]){padding-right:36px;font-size:16px;background-position:right 14px center}
-.first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]){min-height:56px;margin-top:0;border:2px solid #5f3820;border-radius:8px;padding:6px 30px 7px;font:700 25px/1.15 var(--fd),sans-serif;letter-spacing:.02em;color:#402215;background-color:transparent}
-.first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]):hover{border-color:#5f3820}
-.first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]):focus{box-shadow:inset 0 0 0 1px #fff3cf,0 0 0 3px #ffc16e55;outline:none}
 .lane-desk .lane-pair{gap:12px}
 /* The five starts sit in an even grid: three over two on wide screens, pairs on phones. */
 .lane-desk .lane-origin legend{margin-bottom:6px}
@@ -115,7 +100,14 @@ body:has(.first-night){background:#071321;color:#fff3db}
  .lane-desk .lane-chips{grid-template-columns:repeat(2,minmax(0,1fr))}
  .lane-desk .lane-chip,.lane-desk .lane-chip:nth-child(n+4){grid-column:span 1}
  .lane-desk .lane-chip:last-child{grid-column:1/-1}
- .first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]){font-size:23px}
  .lane-desk .lane-pair{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
  .first-night .lane-desk form select.lane-in:not([type=checkbox]):not([type=radio]){padding:0 30px 0 12px;background-position:right 10px center}
 }
+
+/* Small notes under a field and under the button. */
+.lane-desk .lane-hint{font:400 13px/1.35 var(--fb,sans-serif);color:#93a2b0}
+.lane-desk .lane-next{margin:-6px 0 0;text-align:center;font:400 13px/1.4 var(--fb,sans-serif);color:#93a2b0}
+/* What the game is, said once and quietly under the title's line. */
+.rw-title .title-lockup>p.title-what{margin:-6px 0 clamp(30px,6vh,80px);max-width:34ch;font:400 clamp(14px,1.05vw,17px)/1.45 var(--fb);color:#cfd6de;letter-spacing:0}
+.rw-title .title-lockup>p:has(+.title-what){margin-bottom:12px}
+@media(max-width:700px){.rw-title .title-lockup>p.title-what{margin:-2px 0 18px}}

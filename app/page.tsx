@@ -20,6 +20,7 @@ export default function Home() {
             </svg>
           </h1>
           <p>Every founder starts somewhere</p>
+          <p className="title-what">A startup game set in India. Build a company from a rented garage to a stock market listing.</p>
           <nav aria-label="Game menu">
             <a className="title-play" href="#start">Play <span aria-hidden="true">↓</span></a>
           </nav>
