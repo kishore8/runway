@@ -81,3 +81,10 @@ test('a long reply ends at a full sentence instead of being cut mid-word', () =>
   const s2: any = E.applyAiMove(atCofounder().state, 'Offer 25%', judge({ t: short, joins: true, stake: 25 }), now).state;
   assert.equal(s2.out.t, short);
 });
+
+test('the judge is asked for a short reply: it is shown as the headline of the month', () => {
+  const shape = replyShape({ title: 'A rival cuts prices', text: 'They undercut you by a fifth.' });
+  const asked = Number(/(\d+) words at most/.exec(shape)?.[1]);
+  assert.ok(asked > 0 && asked <= 35, 'a word limit, and a tight one');
+  assert.match(shape, /two short sentences/);
+});
