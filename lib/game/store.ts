@@ -211,7 +211,8 @@ export async function resolveAi(userId: string, state: GameState, events: GameEv
   return s;
 }
 
-/** Daily streak, tracked on the profile in Indian time. Returns the streak if today is a new day. */
+/** Days played, tracked on the profile in Indian time. Returns the count if today is a new day.
+ *  It grows when the player was also here yesterday. A day off pauses it; it never resets: a missed day is not punished. */
 export async function touchDaily(userId: string): Promise<number | null> {
   const today = istDay();
   const yesterday = istDay(new Date(Date.now() - 864e5));
@@ -221,7 +222,7 @@ export async function touchDaily(userId: string): Promise<number | null> {
     return 1;
   }
   if (p.last_play_date === today) return null;
-  const n = p.last_play_date === yesterday ? (p.streak || 0) + 1 : 1;
+  const n = p.last_play_date === yesterday ? (p.streak || 0) + 1 : Math.max(1, p.streak || 0);
   await db().from('profiles').update({ streak: n, last_play_date: today }).eq('id', userId);
   return n;
 }
