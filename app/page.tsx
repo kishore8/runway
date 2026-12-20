@@ -19,12 +19,11 @@ export default function Home() {
               </g>
             </svg>
           </h1>
-          <p><span>Build a startup from a rented garage.</span> <span>How it ends is up to you.</span></p>
+          <p><span>Build a startup in India.</span> <span>How it ends is up to you.</span></p>
           <nav aria-label="Game menu">
             <a className="title-play" href="#start">Play <span aria-hidden="true">↓</span></a>
           </nav>
         </div>
-        <footer><span /><span>Bengaluru &nbsp; / &nbsp; Karnataka</span></footer>
       </section>
       <HomeExperience />
     </>

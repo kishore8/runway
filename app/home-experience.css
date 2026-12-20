@@ -110,3 +110,5 @@ body:has(.first-night){background:#071321;color:#fff3db}
 /* The title line breaks evenly instead of leaving one word alone. */
 .rw-title .title-lockup>p{text-wrap:balance}
 @media(max-width:700px){.rw-title .title-lockup>p span{display:block}}
+/* The links under the form sit together as one quiet row. */
+.lane-desk>nav{justify-content:flex-start;gap:8px 22px}
