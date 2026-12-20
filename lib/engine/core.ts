@@ -1102,12 +1102,43 @@ function longStep(){if(S.phase!=='hq'||S.listed||M)return;const at=S.longAt??144
    Offered once as an ending you can take; you can also keep building towards a sale or a listing. */
 function leaderStep(){if(S.phase!=='hq'||S.listed||S.leadDone)return;let full=0;try{full=mktFull()}catch(e){}const ms=(S.fin&&S.fin.months)||[],last=ms[ms.length-1],rec=listingRecord(ms),ok=full>=.35&&!!last&&opNet(last)>0&&rec.profitable>=9;S.leadM=ok?(S.leadM||0)+1:0;if(S.leadM<12||(S.mi||0)<48||M)return;S.leadDone=1;
  M={k:'event',e:{title:'You lead your market',text:`${S.co} now takes about ${Math.round(full*100)}% of what customers in your market spend, and has held that lead for a year, profitably. You can end here as the category leader, or keep building towards a sale or a listing.`,c:[{l:'End here as the category leader',leader:1},{l:'Keep building',fx:{morale:6,hype:6},t:'The team wants the next mountain.'}]}}}
+import {handoverNote,reviewHandover,type Handover} from './customer-loyalty.ts'
+function startHandover(p:any,rival:string){
+ if(S.phase!=='hq'||S.handover||!rival||S.frRival||S.rival?.fr||!st(p.role)||S.users<50)return
+ const h:Handover={name:p.n,rival,role:p.role,job:rn(p.role).toLowerCase(),target:st(p.role),at:S.mi+3,stage:'open'}
+ S.handover=h
+}
+function handoverStep(){
+ const h:Handover|undefined=S.handover
+ if(!h)return
+ const event=reviewHandover(S,h)
+ if(!event)return
+ const {users,morale,lead}=event
+ if(users<0)S.users+=users
+ if(users>0){
+  const gain=Math.min(users,Math.max(0,Math.floor(cap()-S.users)))
+  S.users+=gain
+  if(gain<users)h.line=String(gain)+' customers came back. You had no spare capacity for the rest.'
+ }
+ S.morale=clamp(S.morale+morale)
+ if(lead){
+  const p=lead as any
+  p.xp=(p.xp||0)+2
+  p.mem=(p.mem||[]).concat({mi:S.mi,m:'trusted me with the customer handover',d:0}).slice(-6)
+ }
+ const title=h.stage==='lost'?'A customer group left':h.stage==='held'?'The customers stayed':h.stage==='recovered'?'The second chance':'The offer expired'
+ const line=h.line||''
+ log(line,users<0?'bad':morale?'good':'')
+ recordPage('handover-'+h.stage,title,line)
+ if(h.stage==='lost')inboxAdd({title,from:'Sales',text:line+' '+handoverNote(S,h)})
+}
 function rivalStep(){if(S.phase!=='hq')return;if(!S.rival)S.rival={...rivalS(),n:RIV()};rivalBrain();const r=S.rival,h=S.hist||[],g: any=h.length>1&&h[h.length-2]>0?h[h.length-1]/h[h.length-2]-1:0,pe=lev().price*(1-lev().disc/100);
  let mv: any=MK.rivalMonth(r,pe,g,mVal(),rng());
  /* friends as rivals: their real price and size replace the made-up rival's; a real price cut is news */
  {const f=S.frRival;if(f){const share=f.users/(f.users+Math.max(1,S.users)),was=r.fr&&r.n===f.n?r.price:null;mv={rival:{n:f.n,fr:f.by,price:f.price,str:Math.round(Math.min(.9,Math.max(.15,.15+share*.75))*100)/100},news:was!=null&&f.price<=was-.05?'priceCut':was!=null&&f.price>=was+.05?'priceUp':null}}
   else if(r.fr){const keep=S.rival;S.rival=null;const base=rivalS();S.rival=keep;mv={rival:{...base,n:RIV(),fr:undefined},news:null};log(`${r.n} is no longer competing with you in ${S.city}.`,'good')}}
  S.rival={...r,...mv.rival};const n=S.rival.fr?`${S.rival.fr}'s ${S.rival.n}`:r.n,np=S.rival;
+ handoverStep()
  if(mv.news==='priceUp')log(`${n} raised prices to ${Math.round(np.price*100)}% of normal. Some of their customers are shopping around.`,'good');
  if(mv.news==='priceCut'&&!S.pendingEv){
   if(S.cutPrompt?.name===n&&(S.mi||0)-S.cutPrompt.mi<9){
@@ -1472,6 +1503,10 @@ function companyVoice(id:string,title:string){
   return recordPage(id,title,S.flags?.priya==='declined'?'I used to answer every late call myself. Tonight I’m writing down how to do it, so someone else can take a shift.':'The first key is in my pocket. I keep checking it’s still there.')
  }
  if(id==='ipo'){
+  if(S.handover?.stage==='held'&&S.handover.lead){
+   const lead=S.ppl?.find((p:any)=>!p.gone&&p.id===S.handover.lead)
+   if(lead)return recordPage(id,title,'Remember the customers I called when '+S.handover.name+' left? One of them sent me a picture of the opening bell.','opsl',lead.n)
+  }
   if(led)return recordPage(id,title,'I brought the person I trained. We wanted to hear the bell together.','opsl',led.n)
   if(partner)return shared('I found our first agreement. Two signatures, a percentage and absolutely no idea how long this would take.')
   return recordPage(id,title,'My phone lit up with the opening price. I called the team before I checked what my shares were worth.')
@@ -3002,7 +3037,12 @@ function buyRival(){const b=buyRivalInfo();if(!b)return 'no rival';if(b.needRoun
  S.buyRivalAt=S.mi||0;const won=rng()<b.odds/100;
  if(won){S.cash-=OUT(b.ask,'acquire',`Bought ${b.name}`);S.users=Math.min(cap()*1.2,S.users*(1+b.gain/100));S.hype=clamp(S.hype+8);S.morale=clamp(S.morale-4);stat('hostile');
   log(`You bought ${b.name} for ${money(b.ask)}. About ${b.gain}% more customers move over.`,'good');celebrate('acq','Rival bought!',`${b.name} is part of ${S.co} now`,'raise');addAlbum('buyriv'+(S.mi||0),`Bought ${b.name}`);
-  const o=b.name;let n=RIV();for(let j=0;j<6&&n===o;j++)n=RIV();S.rival={...rivalS(),n,str:.2};
+  const o=b.name
+  if(S.handover?.rival===o&&['open','lost'].includes(S.handover.stage)){
+   S.handover.stage='cancelled'
+   S.handover.line='Buying '+o+' ended the fight for those customers.'
+  }
+  let n=RIV();for(let j=0;j<6&&n===o;j++)n=RIV();S.rival={...rivalS(),n,str:.2};
   inboxAdd({from:'Market news',title:`${n} wants to be the next ${o}`,text:`With ${o} gone, ${n} has raised money to take its place. They are small for now.`,learn:'Buying a rival removes one competitor, not competition. Someone always moves into the space you cleared.'})}
  else{const fee=b.fee;S.cash-=OUT(fee,'acquire',`Bankers' fees: failed bid for ${b.name}`);S.rival.str=Math.min(.95,(S.rival.str||.3)+.05);S.hype=clamp(S.hype-3);
   log(`${b.name}'s board turned you down. The ${money(fee)} in bankers' fees is gone, and they are warned.`,'bad');toast(`${b.name} said no`)}
@@ -3594,11 +3634,19 @@ function msgResolve(m: any,i: any,late: any){const c=m.c[i],r=pick(c);if(m.pid||
   }
   if(c.path==='rival'&&S.rival?.n===m.rival){
    S.rival.str=Math.min(.95,(S.rival.str||0)+.04)
-   S.lastDefection={n:p.n,rival:m.rival,mi:S.mi}
+   S.lastDefection={n:p.n,rival:m.rival,mi:S.mi,kept:p.career.kept}
+   startHandover(p,m.rival)
    recordPage('left-'+p.id,p.n+' joined '+m.rival,`I waited for ${p.career.what}. At ${m.rival}, they put the offer in writing.`,'opsl',p.n)
   }
  }
- if(p&&(r.act==='leave'||c.act==='leave'))personLeave(p);
+ if(p&&(r.act==='leave'||c.act==='leave')){
+  personLeave(p)
+  if(c.path==='rival'&&S.handover?.stage==='open'&&S.handover.name===p.n&&S.handover.at===S.mi+3){
+   const note=handoverNote(S,S.handover)+' Up to 2% of customers could leave, capped at 500.'
+   log(note)
+   inboxAdd({title:p.n+' has a list of customers to call',from:'Sales',text:note})
+  }
+ }
  if(!late&&S.phase==='garage'&&S.gateAt>S.ts&&m.c.length>1)S.gateAt=S.ts
  if(!late){stat('reply');albumAdd(m.learn,m.title)}m.res=(late?'You did not reply in time. ':'')+(hiring?.note||r.t||c.t||'')+(cx.note?' '+cx.note:'');if(m.world&&!late)emit({t:'feed',k:'world',m:`${worldOfWeek(m.world).n}: chose "${c.l}"`});if(late)m.late=1;m.pick=c.l;m.read=1;log(`${m.title}: ${m.res}`,late?'bad':'');if(S.nextMsg){const nx=S.nextMsg;S.nextMsg=null;inboxAdd({acct:m.acct,press:m.press,from:m.from,...nx})}}
 function inboxStep(){(S.inbox||[]).forEach((m: any)=>{/* news and notes with nothing to decide are filed after two months */if(!(m.c&&m.c.length)&&!m.read&&(S.mi||0)-(m.mi||0)>=2)m.read=1;if(m.c&&m.c.length&&!m.res&&m.exp==null)m.exp=(m.mi||0)+3;if(m.c&&!m.res&&m.exp!=null&&(S.mi||0)>=m.exp){/* in the home office the inbox is easy to miss: an unopened message waits up to two more months before it decides for you */if(S.phase==='garage'&&!m.read&&(m.ext||0)<2){m.exp++;m.ext=(m.ext||0)+1;return}msgResolve(m,m.c.length-1,true)}})}
