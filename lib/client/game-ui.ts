@@ -1375,7 +1375,7 @@ function puff(x: any,z: any,n=26,col=0xd9cfbf){if(!W.on||RM)return;const T=THREE
 /* Need pins: small buttons drawn over the canvas at the buildings a need belongs to, so they stay readable at any zoom
    (labels inside the 3D scene shrink with the camera and could not be read from the default view). Tapping one opens the fix. */
 const PINV: any={v:null};
-function stepPins(){const el=W.el;if(!el||!W.cam)return;const pins: any[]=(S&&S.phase==='hq'&&W.pins)||[],key=pins.map((p: any)=>p.i+':'+p.label).join('|');
+function stepPins(){const el=W.el;if(!el||!W.cam)return;const pins: any[]=(S&&S.phase==='hq'&&W.pins)||[],key=pins.map((p: any)=>p.i+':'+p.label+':'+p.why).join('|');
  let host: any=el.querySelector('.need-pins');if(!host){if(!pins.length)return;host=document.createElement('div');host.className='need-pins';el.appendChild(host)}
  if(host._k!==key){host._k=key;host.innerHTML=pins.map((p: any,n: number)=>`<button class="need-pin" data-act="needPin" data-v="${n}" title="${esc(p.why)}">${esc(p.label)}</button>`).join('')}
  if(!pins.length)return;const v=PINV.v||(PINV.v=new THREE.Vector3()),w=el.clientWidth,h=el.clientHeight,stack: any={};
@@ -2228,12 +2228,19 @@ function nextStep(){const ph=S.phase;if(ph!=='garage'&&ph!=='hq')return null;con
 /* What is wrong on the campus right now, in words, one tap from the fix. The company already knows what it is short of
    (E.needs()); it used to say so only inside the hiring and building sheets. At most two at a time, the most pressing first. */
 /* The few words a need gets on its sign in the city (the sign holds 30 characters). */
-function needSign(x: any){return ('⚠ '+(x.k==='r'?'Hire: '+rn(x.t):(x.here?'Upgrade: ':'Build: ')+bname(x.t))).slice(0,30)}
+/* ---------- actionable campus markers ---------- */
+function needAction(x:any){
+ if(x.k==='r')return 'Hire: '+rn(x.t)
+ if(!x.here)return 'Build: '+bname(x.t)
+ const b=S.b.find((b:any)=>b.i===x.i)
+ return bname(x.t)+' → L'+(b.lvl+1)
+}
+function needSign(x:any){return '⚠ '+needAction(x)}
 /* The same needs at the top of the marked building's sheet, each one tap from its fix. */
 function needsHereHTML(i: number){let sp: any[]=[];try{sp=(E.needSpots()||[]).filter((x: any)=>x.i===i)}catch(e){}if(!sp.length)return '';
- return `<div class="need-here" role="status">${sp.map((x: any)=>`<p><b>${esc(x.why)}</b>${x.k==='r'?`<button class="btn sm" data-act="team">Hire: ${esc(rn(x.t))}</button>`:x.here?'<span class="muted">Upgrading this building fixes it.</span>':`<button class="btn sm" data-act="bldList">Build ${esc(bname(x.t))}</button>`}</p>`).join('')}</div>`}
-function nowHTML(){if(!S||S.phase!=='hq')return '';let nd: any[]=[];try{nd=E.needs()||[]}catch(e){}if(!nd.length)return '';
- return `<div class="now-strip" role="status"><span class="now-h">Right now</span>${nd.slice(0,2).map((x: any)=>`<button class="now-item" data-act="${x.k==='r'?'team':'bldList'}"><span>${esc(x.why)}</span><b>${x.k==='r'?`Hire: ${esc(rn(x.t))}`:`${S.b.some((b: any)=>b.t===x.t&&b.lvl)?'Upgrade':'Build'} ${esc(bname(x.t))}`}</b></button>`).join('')}</div>`}
+ return `<div class="need-here" role="status">${sp.map((x: any)=>`<p><b>${esc(x.why)}</b>${x.k==='r'?`<button class="btn sm" data-act="team">Hire: ${esc(rn(x.t))}</button>`:x.here?'<span class="muted">An upgrade can help. Check the impact and cost below.</span>':`<button class="btn sm" data-act="bldList">Build ${esc(bname(x.t))}</button>`}</p>`).join('')}</div>`}
+function nowHTML(){if(!S||S.phase!=='hq')return '';let nd: any[]=[];try{nd=E.needSpots()||[]}catch(e){}if(!nd.length)return '';
+ return `<div class="now-strip" role="status"><span class="now-h">Right now</span>${nd.map((x:any)=>`<button class="now-item" data-act="${x.k==='r'?'team':x.here?'tile':'bldList'}" data-v="${x.i}"><span>${esc(x.why)}</span><b>${esc(needAction(x))}</b></button>`).join('')}</div>`}
 function hudHTML(){const ph=S.phase;
  if(ph==='intro')return '';/* every founder starts from their own background now (laid off, quit, student...), so the start screen does not assume a layoff */
  if(ph==='over')return '';
@@ -4511,7 +4518,7 @@ const A: any={
  choose:(v: any)=>{draftDeal=null;try{const cd=cardById(S.card),ch=cd&&cd.c&&cd.c[+v];if(ch)addProp(ch.l)}catch(e){}return send({type:'choose',i:+v})},next:(v:any)=>{months++;if(months%4===0)interstitial('next-month');send({type:'next',pilot:v==='pilot'})},
  tile:(v: any)=>{const i=+v,b=S.b.find((x: any)=>x.i===i);LM=b?{k:'bld',i}:{k:'build',i};renderModal()},
  /* a need pin in the city: a hiring need opens hiring, a building need opens that building (its sheet leads with the need) */
- needPin:(v: any)=>{const p=(W.pins||[])[+v];if(!p)return;snd('click');if(p.k==='r')return A.team();return A.tile(String(p.i))},
+ needPin:(v: any)=>{const p=(W.pins||[])[+v];if(!p)return;snd('click');if(p.k==='r')return A.team();if(!p.here)return A.bldList();return A.tile(String(p.i))},
  build:(v: any)=>{const i=LM&&LM.i;LM=null;send({type:'build',t:v,i,on:busy()>=S.builders})},upgrade:(v: any)=>send({type:'upgrade',i:+v,on:busy()>=S.builders}),collect:(v: any)=>{snd('coin');send({type:'collect',i:+v})},
  collectAll:()=>{snd('coin');send({type:'collectAll'})},
  gloss:(v: any)=>{LM={k:'gloss',t:v||''};renderModal()},

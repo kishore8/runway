@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../lib/engine/core.ts';
+import { work } from '../lib/engine/campus.ts';
 import { play } from './sim.ts';
 
 /** Company states along one bot game where the campus has needs. */
@@ -28,10 +29,10 @@ test('every pressing need has a building to stand on, and it is the right one', 
       assert.equal(sp.t, needs[n].t); assert.equal(sp.why, needs[n].why);
       const b = s.b.find((x: any) => x.i === sp.i);
       assert.ok(b && b.lvl > 0, 'the spot is a finished building on the campus');
-      if (sp.k === 'b' && s.b.some((x: any) => x.t === sp.t && x.lvl > 0)) {
+      if (sp.k === 'b' && sp.here) {
         assert.equal(b.t, sp.t, 'a building need sits on that kind of building when the company has one');
         assert.ok(sp.here, 'and says so, so the sheet can point at its own upgrade');
-        assert.ok(s.b.filter((x: any) => x.t === sp.t && x.lvl > 0).every((x: any) => x.lvl >= b.lvl), 'the least developed one');
+        assert.ok(s.b.filter((x: any) => x.t === sp.t && x.lvl > 0 && x.lvl < E.maxL(x.t,E.cityOf(x.i))).every((x: any) => x.lvl >= b.lvl), 'the least developed one');
         onOwn++;
       } else if (b.t === 'hq') { assert.equal(sp.here, false); onHq++; }
     });
@@ -44,3 +45,44 @@ test('outside the campus there is nothing to show', () => {
   E.bindView(state);
   assert.deepEqual(E.needSpots(), []);
 });
+
+test('health campus clears paid upgrades through queue, work, reload and completion',()=>{
+ const now=1_800_000_000_000
+ const s:any=E.newGame({name:'A',co:'Clinic',city:'Bengaluru',sector:'health',year:2026,seed:13,now,demo:true}).state
+ s.pending=null
+ s.users=100000
+ s.cash=1e9
+ s.builders=1
+ E.bindView(s)
+ const t=E.needs().find(x=>x.k==='b'&&x.why.includes('capacity'))!.t
+ s.b=s.b.filter((b:any)=>b.t==='hq')
+ const i=s.b[0].i===1?2:1
+ s.b.push({i,t,lvl:1,up:0})
+ function spot(state:any){
+   E.bindView(state)
+   return E.needSpots().find(x=>x.t===t)
+ }
+ assert.equal(spot(s)?.i,i)
+ for(const queued of [false,true]){
+   const copy=JSON.parse(JSON.stringify(s))
+   if(queued)copy.b[0].up=copy.clock+10
+   const result=E.act(copy,{type:'upgrade',i,on:true},now)
+   assert.ok(!result.error,result.error)
+   const saved=JSON.parse(JSON.stringify(result.state))
+   const b=saved.b.find((x:any)=>x.i===i)
+   assert.ok(queued?b.queued:b.up)
+   assert.equal(spot(saved),undefined)
+   work(saved,10000,()=>{})
+   assert.equal(b.lvl,2)
+   E.bindView(saved)
+   saved.users=E.cap()+100
+   assert.equal(spot(saved),undefined)
+   saved.clock+=120
+   assert.ok(spot(saved),JSON.stringify([saved.users,E.cap(),saved.clock,b,E.needs()]))
+   b.lvl=7
+   saved.users=1e8
+   assert.equal(spot(saved)?.here,false,'never point to a capped upgrade')
+   saved.users=1
+   assert.equal(spot(saved),undefined)
+ }
+})
