@@ -3,6 +3,7 @@
 // saved company had her down as declined, with 15% of the founder's shares gone and nobody on the team.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { moveText } from '../lib/engine/move-result.ts';
 import * as E from '../lib/engine/core.ts';
 import { askRule, replyShape, HONEST } from '../lib/ai/move-rules.ts';
 
@@ -71,16 +72,25 @@ test('the agreed share stays inside what she would accept', () => {
   }
 });
 
-test('a long reply ends at a full sentence instead of being cut mid-word', () => {
-  const { state, now } = atCofounder();
-  const long = 'She takes the term sheet home and reads it through the night. '.repeat(8) + 'In the morning she calls with one condition that the company now';
-  const s: any = E.applyAiMove(state, 'Offer 25%', judge({ t: long, joins: true, stake: 25 }), now).state;
-  assert.ok(s.out.t.length <= 400);
-  assert.match(s.out.t, /night\.$/, 'ends on the last whole sentence');
-  const short = 'She signs.';
-  const s2: any = E.applyAiMove(atCofounder().state, 'Offer 25%', judge({ t: short, joins: true, stake: 25 }), now).state;
-  assert.equal(s2.out.t, short);
-});
+test('long replies end at a full sentence, even after a short first line',()=>{
+  const long='She reads it through the night. '.repeat(22)
+  assert.ok(moveText(long,400).length<=400)
+  assert.match(moveText(long,400),/night\.$/)
+  assert.equal(moveText('She signs.',400),'She signs.')
+  assert.equal(moveText('Yes. '+'a'.repeat(500),400),'Yes.')
+})
+
+test('the offer result follows the saved deal even when the judge tells the opposite story',()=>{
+  const {state,now}=atCofounder()
+  const decline=E.applyAiMove(state,'Offer 20%',judge({joins:false,t:'Signed for 20%. You own 80%.',fx:{own:-15}}),now).state
+  assert.match(decline.out.t,/turns down/)
+  assert.ok(decline.out.t.includes(decline.own+'%'))
+  assert.doesNotMatch(decline.out.t,/20%|80%/)
+  const accept=E.applyAiMove(state,'Offer 25%',judge({joins:true,stake:25,t:'No deal.'}),now).state
+  assert.match(accept.out.t,/joins for 25%.*keep 75%/)
+  assert.equal(accept.own,75)
+  assert.equal(accept.team,1)
+})
 
 test('the judge is asked for a short reply: it is shown as the headline of the month', () => {
   const shape = replyShape({ title: 'A rival cuts prices', text: 'They undercut you by a fifth.' });

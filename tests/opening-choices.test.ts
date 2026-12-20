@@ -41,8 +41,14 @@ test('the question after a filing can be skipped, with no reward and no penalty'
   E.bindView(state);
   assert.ok(E.dueList().some((r: any) => r.id === 'dsc'), 'the first filing comes due');
   if (state.pending) state = E.act(state, { type: 'dismiss' }, ++now).state;
+  const quick:any = E.act(state, {type:'file', id:'dsc', on:false}, now+1).state
+  assert.notEqual(quick.pending?.k,'quiz')
   const filed: any = E.act(state, { type: 'file', id: 'dsc' }, ++now).state;
   assert.equal(filed.pending?.k, 'quiz', 'filing still offers the question');
+  assert.deepEqual(quick.reg.dsc,filed.reg.dsc)
+  assert.equal(quick.cash,filed.cash)
+  assert.equal(quick.hype,filed.hype)
+  assert.equal(quick.morale,filed.morale)
   const skipped: any = E.act(filed, { type: 'dismiss' }, ++now).state;
   assert.notEqual(skipped.pending?.k, 'quiz', 'closing it moves on');
   assert.equal(skipped.hype, filed.hype); assert.equal(skipped.morale, filed.morale);
