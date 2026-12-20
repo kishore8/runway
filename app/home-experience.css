@@ -107,7 +107,3 @@ body:has(.first-night){background:#071321;color:#fff3db}
 /* Small notes under a field and under the button. */
 .lane-desk .lane-hint{font:400 13px/1.35 var(--fb,sans-serif);color:#93a2b0}
 .lane-desk .lane-next{margin:-6px 0 0;text-align:center;font:400 13px/1.4 var(--fb,sans-serif);color:#93a2b0}
-/* What the game is, said once and quietly under the title's line. */
-.rw-title .title-lockup>p.title-what{margin:-6px 0 clamp(30px,6vh,80px);max-width:34ch;font:400 clamp(14px,1.05vw,17px)/1.45 var(--fb);color:#cfd6de;letter-spacing:0}
-.rw-title .title-lockup>p:has(+.title-what){margin-bottom:12px}
-@media(max-width:700px){.rw-title .title-lockup>p.title-what{margin:-2px 0 18px}}
