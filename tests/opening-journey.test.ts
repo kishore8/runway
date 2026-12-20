@@ -101,3 +101,39 @@ test('custom founder responses advance each beat and never mint angel shares',()
  assert.equal(s.own,100);
  assert.ok(s.card!=='arc'||!s.arcCard.beat);
 });
+
+test('student referral can reach funding on starting cash with the quoted loan payment',()=>{
+ for(const partner of [true,false])for(const seed of [13,19,24]){
+  let s=E.newGame({name:'Meera',co:'Kaapi Kaadu',city:'Bengaluru',sector:'coffee',
+   year:2026,seed,now,country:'in',origin:'student',daily:true} as any).state;
+  for(const a of [{type:'dismiss'},{type:'workplace',i:2},{type:'doors'}])s=move(s,a);
+  E.bindView(s);
+  s=move(s,{type:'firstOrder',i:0,t:String(E.firstOrderInfo()!.price)});
+  s=next(choose(s,partner?0:1),true);
+  let borrowed=false;
+  for(const beat of ['pilot','rival','crisis','angel']){
+   assert.equal(s.arcCard.pilotStep?'pilot':s.arcCard.beat,beat);
+   let payment=0;
+   if(s.pending?.e?.title.startsWith('Runway check')){
+    const e=s.pending.e;
+    assert.doesNotMatch(e.text,/bridge/);
+    const i=e.c.findIndex((c:any)=>c.loan);
+    const {loan,l}=e.c[i];
+    assert.match(l,/\/mo from next month/);
+    const before=s.cash;
+    s=move(JSON.parse(JSON.stringify(s)),{type:'ev',i});
+    borrowed=true;
+    assert.equal(s.cash,before+loan.amt);
+    payment=s.loans.at(-1).emi;
+    assert.equal(payment,Math.round(loan.emi*({boom:.9,normal:1,winter:1.25} as any)[s.clim.k]));
+   }
+   s=choose(s,beat==='angel'?0:1);
+   assert.equal(s.cash,s.led.bal);
+   if(payment)assert.equal(s.led.e.filter((e:any)=>e.c==='debt').at(-1).a,-payment);
+   if(beat!=='angel')s=next(s);
+  }
+  if(partner)assert.ok(borrowed);
+  assert.equal(s.flags.angelMet,'took');
+  assert.equal(s.cap.filter((c:any)=>c.round==='Angel').length,1);
+ }
+});

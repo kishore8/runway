@@ -149,6 +149,8 @@ body:has(.noir-ranks){background:#080f1e}
 .result-facts>div{font-size:13px;line-height:1.4;color:#c4d3ec;min-width:0}
 .result-facts b{display:block;font:650 clamp(16px,1.35vw,21px)/1.35 var(--fb);color:#fff4df;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .result-facts b.neg{color:#ffa996}
+#below .referral-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+#below .referral-actions .btn{flex:1 1 auto;min-height:46px;white-space:normal;margin:0;padding-inline:10px}
 #below .result-next>.btn{width:100%;min-height:46px;margin:4px 0 10px}
 #below .month-result .takeaway{border-inline-start:3px solid #eeb563;padding:4px 12px;color:#ffdb9c;font:500 15px/1.5 var(--fb)}
 :is(#below,#sheet) details.lesson{border-top:1px solid #93adce38;margin-top:8px}
