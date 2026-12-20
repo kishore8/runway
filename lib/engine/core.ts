@@ -4936,6 +4936,14 @@ export function applyAiCard(state:GameState,raw:any,kind:'card'|'event',now:numb
    exchanges whose reply comes back later (those keep their own flow). */
 function ownReplyMsg(id: any){const m=(S.inbox||[]).find((x: any)=>x.id===id);return m&&m.c&&m.c.length>1&&!m.res&&m.ans==null&&!m.late&&!m.rt?m:null}
 /** For a held company on its campus: how far the month has run, and whether it is waiting to be closed. null otherwise. */
+import * as NextMonth from './next-month.ts'
+/** What is already on its way this month (rules in next-month.ts): who joins, what opens, what must be answered. */
+export function comingInfo(){if(!S||S.phase!=='hq')return null;const mi=S.mi||0;
+ return{month:dstr(mi),items:NextMonth.coming({now:S.clock,monthEnd:monthEndsAt(),mi,
+  hires:(S.pend||[]).map((p: any)=>({role:rn(p.r),at:p.at})),
+  builds:(S.b||[]).filter((b: any)=>b.up).map((b: any)=>({name:bname(b.t),at:b.up,fresh:!b.lvl})),
+  decisions:(S.inbox||[]).filter((m: any)=>m.c&&m.c.length&&!m.res&&m.ans==null&&m.exp!=null).map((m: any)=>({title:String(m.title||''),exp:m.exp})),
+  boardAt:S.goal>=1&&!S.listed?S.boardAt:null,resultsAt:S.listed?S.qtrAt:null})}}
 export function holdInfo(){if(!S||S.phase!=='hq'||!S.hold)return null;const end=monthEndsAt(),left=Math.max(0,end-S.clock);
  return{ready:left<=.01,left:Math.round(left),pct:Math.max(0,Math.min(100,Math.round((120-left)/120*100))),month:dstr(S.mi||0),closed:S.closedMi==null?null:{mi:S.closedMi,label:dstr(S.closedMi)}}}
 export function moveTarget(state:GameState,msgId?:string){bind(state);
