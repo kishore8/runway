@@ -59,6 +59,8 @@ test('ambitious rivals reconcile when both trust the founder, without repeating 
  assert.equal(s.ppl.find((p:any)=>p.id==='p1').peer.kind,'rivals')
  assert.equal(s.ppl.find((p:any)=>p.id==='p2').peer.id,'p1')
  s=JSON.parse(JSON.stringify(s))
+ // the test jumps three months: a pay talk left unanswered would time out, and how that ends is the dice's call, not this test's
+ s.inbox=(s.inbox||[]).filter((m:any)=>!m.pid)
  s.clock=479;s.mi=16;s.pending=null
  for(const p of s.ppl)if(p.peer)p.trust=95
  s=E.advance(s,now+20000).state

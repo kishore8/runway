@@ -58,7 +58,16 @@ test('new roles: hiring each one works and has its stated effect', () => {
     assert.equal(E.st(role), 1, role + ' joined after the notice period');
     assert.equal(E.heads(), before.heads + 1);
     if (role === 'pm') assert.ok(E.mrr() > before.mrr * 0.99, 'product manager raises revenue');
-    if (role === 'ops') assert.ok(ratio() < before.ops, 'operations lead cuts running costs per rupee of revenue');
+    if (role === 'ops') {
+      // against the same six months without the hire: revenue can fall in a bad month whoever is hired
+      const opsWith = ratio();
+      let c = clear(demo(), T0), t2 = T0;
+      for (const b of c.b) if (b.t === 'hq' && b.i < E.PLOT) b.lvl = 6;
+      t2 += 1000; for (let k = 0; k < 6; k++) { t2 += 30_000; c = clear(E.advance(c, t2).state, t2); }
+      E.bindView(c); const opsWithout = ratio();
+      assert.ok(opsWith < opsWithout, `operations lead cuts running costs per rupee of revenue (${opsWith.toFixed(3)} vs ${opsWithout.toFixed(3)} without)`);
+      E.bindView(s);
+    }
     if (role === 'sec') assert.equal(E.defense() - before.def, 10 * W('r', 'sec'), 'security engineer adds 10 defence, weighted for a software company');
     assert.ok(Number.isFinite(s.cash));
   }
