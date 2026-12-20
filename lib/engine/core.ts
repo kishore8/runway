@@ -558,17 +558,19 @@ function firstMoment(kind: any,k: any,offline: any){const F: any=FIRSTS_BY_SECTO
 const prodInfo=()=>({...PROD(),price:unitPrice(),units:unitsOf(mrr())});
 /* What this company needs right now, from its own bottlenecks, using the building and role that do
    that job best for this kind of business. [{k:'b'|'r', t, why}] most urgent first. */
+/* ---------- campus guidance ---------- */
 function needs(){if(S.phase!=='hq')return [];const out=[],e=econ(),u=S.users,c=cap(),best=(ks: any,typ: any)=>ks.filter((k: any)=>typ==='b'?B[k]:ROLES[k]).sort((a: any,b: any)=>(typ==='b'?bw(b)-bw(a):rw(b)-rw(a)))[0];
  if(u>c*.85)out.push({k:'b',t:best(['farm','wh'],'b'),why:`You are at ${Math.round(u/c*100)}% of capacity. New ${U()} will be turned away.`,w:9});
  if(supCov()<.6&&u>2000)out.push({k:'r',t:'sup',why:`Support covers only ${Math.round(supCov()*100)}% of your ${U()}. Unanswered problems become cancellations.`,w:7});
- if(e.churn>5)out.push({k:'b',t:best(['hub','lab'],'b'),why:`${e.churn}% of ${U()} leave every month.`,w:6});
+ const retention=best(['hub','lab'],'b')
+ if(u>0&&e.churn>5&&(retention==='hub'?supCov()<1:mQual()<1))out.push({k:'b',t:retention,why:`${e.churn}% of ${U()} leave every month. ${retention==='hub'?'Support covers '+Math.floor(supCov()*100)+'% of them.':'Product quality is below expectations.'}`,w:6});
  if(mQual()<.95)out.push({k:'r',t:best(['eng','des','pm'],'r'),why:'Your product is weaker than what customers expect for the price.',w:5});
  if(!st('rep')&&mrr()>0&&(ARCH()==='software'||ARCH()==='food'||ARCH()==='brand'))out.push({k:'r',t:'rep',why:'Nobody is selling full-time. Deals are waiting.',w:4});
  if(bw('shield')>=1.4&&!sum('shield'))out.push({k:'b',t:'shield',why:'In this business, one failed inspection or audit can shut you down.',w:6});
  if(rw('law')>=1.4&&!st('law'))out.push({k:'r',t:'law',why:'Regulators decide whether you exist. You have no lawyer.',w:5});
  if(heads()>=15&&!st('fin')&&!st('cfo'))out.push({k:'r',t:'fin',why:'A team this size with nobody senior watching the money is how fraud and surprises happen.',w:4});
  if(heads()>=20&&!st('hr'))out.push({k:'r',t:'hr',why:'At this size, hiring and morale need someone full-time.',w:3});
- const seen=new Set();return out.filter(x=>x.t&&!seen.has(x.k+x.t)&&seen.add(x.k+x.t)).sort((a,b)=>b.w-a.w).slice(0,4)}
+ const seen=new Set();return out.filter(x=>x.t&&(x.k!=='b'||!Campus.responding(S,x.t))&&!seen.has(x.k+x.t)&&seen.add(x.k+x.t)).sort((a,b)=>b.w-a.w).slice(0,4)}
 const keyFor=()=>({b:Object.entries(TN().b).filter(([,w]: any)=>w>=1.3).map(([k])=>k),r:Object.entries(TN().r).filter(([,w]: any)=>w>=1.3).map(([k])=>k)});
 const bizKPI=()=>{try{const P=PROD(),r=lastM(),rev=r?r.rev:mrr(),pr=r&&r.price?r.price:unitPrice();/* the home office has nothing to build, so no capacity row */const keep=(R: [string,string,string][])=>S.phase==='garage'&&Array.isArray(R)?R.filter((x: any)=>!(Array.isArray(x)&&/^(Capacity used|Servers in use)$/.test(x[0]))):R;return keep(KPI[ARCH()]({users:S.users||0,mrr:rev,gm:GMR(),churn:churnM(),cap:cap(),heads:heads(),staff:staffN(),units:Math.round(rev/pr),price:pr,u:P.u,us:P.us,per:P.per,b:k=>sum(k),money,fmt}))}catch(e){return []}};
 const noticeSecs=()=>30*PACE();
@@ -633,7 +635,7 @@ const WROLE=()=>SK().desk||{lab:'eng',ai:'eng',sales:'rep',mkt:'mkt',hub:'sup',s
    sits on the building where that role works. Anything with no building yet sits on the HQ. The two most pressing only,
    like the "Right now" strip. [{k,t,why,i,here}]: i is the plot, here says the marked building is the one to act on. */
 function needSpots(){if(S.phase!=='hq')return [];const W: any=WROLE(),B0=(S.b||[]).filter((b: any)=>b.lvl>0),hq=B0.find((b: any)=>b.t==='hq'&&b.i<PLOT)||B0.find((b: any)=>b.t==='hq');
- return needs().slice(0,2).map((n: any)=>{const ts=n.k==='b'?[n.t]:Object.keys(W).filter(k=>W[k]===n.t),at=B0.filter((b: any)=>ts.includes(b.t)).sort((a: any,b: any)=>a.lvl-b.lvl||a.i-b.i)[0]||hq;/* the least developed one is the one to work on */
+ return needs().slice(0,2).map((n: any)=>{const ts=n.k==='b'?[n.t]:Object.keys(W).filter(k=>W[k]===n.t),at=B0.filter((b: any)=>ts.includes(b.t)&&(n.k!=='b'||b.lvl<maxL(b.t,cityOf(b.i)))).sort((a: any,b: any)=>a.lvl-b.lvl||a.i-b.i)[0]||hq;/* the least developed one is the one to work on */
   return at?{k:n.k,t:n.t,why:n.why,i:at.i,here:n.k==='b'&&at.t===n.t}:null}).filter(Boolean) as {k:string;t:string;why:string;i:number;here:boolean}[]}
 /* ---- HQ and city teams ----
    HQ seats the central team: 3 desks a level, plus one desk for each work building's role (together at most half

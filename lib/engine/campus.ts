@@ -5,6 +5,11 @@ export const queueLimit=3
 export function queue(s:any){
   return s.b.filter((b:any)=>b.queued).sort((a:any,b:any)=>a.queued-b.queued)
 }
+// Let a completed capacity or service change run for one game month before repeating it.
+export function responding(s:any,type:string){
+  return s.b.some((b:any)=>b.t===type&&(b.up||b.queued||
+    (typeof b.completedAt==='number'&&s.clock-b.completedAt<120)))
+}
 export function schedule(s:any,b:any,duration:number){
   if(s.b.filter((x:any)=>x.up).length<s.builders){b.up=s.clock+duration;return}
   s.orderSeq=(s.orderSeq||0)+1
@@ -30,6 +35,7 @@ export function work(s:any,credit:number,finish:(b:any)=>void){
     start=first.up
     first.up=0
     first.lvl++
+    first.completedAt=s.clock
     finish(first)
   }
   if(credit)for(const b of s.b)if(b.up)b.up-=credit
