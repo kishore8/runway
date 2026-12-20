@@ -1371,6 +1371,9 @@ function finishMonth(card: any,pickL: any,r: any){
  if(card.id==='cofounder'&&S.sector==='coffee'&&r.fx?.team)
   r={...r,t:castName(S,'priya')+' takes the morning roast. You have time to visit buyers.'}
  const own0=S.own;const fx0=ap(r.fx||{},card.title);
+ if(card.id==='cofounder'&&r.verdict){
+  r={...r,t:partnerResult(castName(S,'priya'),S.flags.priya==='cofounder',own0,S.own,S.sector==='coffee')}
+ }
  if(card.beat&&['rival','crisis','angel'].includes(card.beat)){
   recordPage('opening-'+card.beat,card.title,r.t)
   if(card.beat==='angel'&&r.stake>0)celebrate('round','First investment · '+money(r.fx.fund),S.co+' · '+S.own+'% yours')
@@ -2824,7 +2827,7 @@ const CHAL=[
   {l:'Hold your price, focus on quality',fx:{usersPct:-10,morale:3},t:'Some customers leave for the cheaper option. The loyal ones stay.'},
   {l:'Launch a premium tier instead',odds:.6,win:{fx:{hype:8,cash:-1000000},lev:{price:1.15},t:'The premium tier sells out. You move up-market. (Price set to 115%.)'},lose:{fx:{usersPct:-6,cash:-1000000},t:'The premium tier flops and the price war still bites.'}}]}}}];
 
-function file(id: any,v: any){const r: any=RG(id);if(done(id)||pend(id))return;const miss=(r.req||[]).filter((x: any)=>!done(x));if(miss.length)return toast(`First complete: ${RG(miss[0]).name}`);
+function file(id: any,v: any,quiz=true){const r: any=RG(id);if(done(id)||pend(id))return;const miss=(r.req||[]).filter((x: any)=>!done(x));if(miss.length)return toast(`First complete: ${RG(miss[0]).name}`);
  if(id==='incorp'&&v==='llp')S.llp=1;if(id==='incorp'&&v==='pvt')S.llp=0;
  const c=regCost(r);if(S.cash<c&&c>0)return toast('Not enough cash');S.cash-=OUT(c,'filing',`Filing: ${r.name}`);
  const hq=S.phase==='hq',wait=r.mo||0;S.reg[id]=wait?{ok:0,hq,at:hq?S.clock+wait*30:S.month+wait}:{ok:1,at:hq?S.clock:S.month};
@@ -2832,7 +2835,7 @@ function file(id: any,v: any){const r: any=RG(id);if(done(id)||pend(id))return;c
  if(S.phase==='garage'&&S.gateAt>S.ts)S.gateAt=S.ts
  remember('Paperwork',r.name+(id==='incorp'?(S.llp?' as an LLP':' as a Pvt Ltd'):''),wait?'Filed':'Done');
  log(`${wait?'Filed':'Done'}: ${r.name}${id==='incorp'?(S.llp?' (LLP)':' (Pvt Ltd)'):''}${c?' for '+money(c):''}.`,'good');
- M={k:'quiz',id};save();render()}
+ if(quiz)M={k:'quiz',id};else toast(`${r.name} ${wait?'filed':'complete'}`);save();render()}
 function answer(i: any){const r: any=RG(M.id),ok=i===r.q[2];S.quiz=S.quiz||[0,0];S.quiz[1]++;if(ok){S.quiz[0]++;S.hype=clamp(S.hype+3);S.morale=clamp(S.morale+4)}snd(ok?'ok':'bad');M={k:'qres',id:M.id,ok,pick:i};save();render()}
 /* Four ways to win (Dec 2026): a listing, a sale that changes your life (you personally take home at least ₹10 Cr,
    or the same in local money), a company you hand over after five or more years with a profitable record, or
@@ -4622,7 +4625,7 @@ const ACTIONS={
  pa:(a: any)=>{if(!M||M.k!=='pitch')return 'not now';const i=int(a.i,0,3);if(i==null||!M.qs[M.step].a[i])return 'bad answer';return pitchAns(i)},
  term:(a: any)=>{if(!M||M.k!=='term')return 'not now';const p=int(a.p,1,40);if(!(M.g.ipo?[10,20]:[12,20,30]).includes(p))return 'bad term';return takeTerm(p)},
  walk:()=>{if(M&&M.k==='term'&&!M.g.ipo)M=null;else if(M&&M.k==='term'&&M.g.ipo&&S.clim&&ipoBook(M.conf).cov<1.4){/* a weak book: the founder waits instead of listing into it */S.pcd=S.clock+360;log('You held the IPO back: the book was too thin. The bankers will try again in three months.');M=null}},
- file:(a: any)=>{const r=RG(a.id);if(!r||S.phase==='intro'||S.phase==='over')return 'bad filing';if(a.id==='incorp'&&!['pvt','llp'].includes(a.v))return 'pick a structure';return file(a.id,a.v)},
+ file:(a: any)=>{const r=RG(a.id);if(!r||S.phase==='intro'||S.phase==='over')return 'bad filing';if(a.id==='incorp'&&!['pvt','llp'].includes(a.v))return 'pick a structure';return file(a.id,a.v,a.on!==false)},
  ans:(a: any)=>{if(!M||M.k!=='quiz')return 'not now';const i=int(a.i,0,3);if(i==null)return 'bad answer';return answer(i)},
  scene:(a: any)=>{const i=int(a.i,0,3);if(i==null)return 'bad choice';return sceneChoose(i)},
  lastResult:()=>{if(M||!S.res||!S.res.r)return 'not now';M={k:'evout',r:S.res.r,learn:S.res.learn||''}},
@@ -4850,7 +4853,8 @@ export function moveTarget(state:GameState,msgId?:string){bind(state);
 
 /** Apply Claude's judgement of a custom move. */
 /* The judge's text, whole: a reply over the limit ends at its last full sentence instead of mid-word. */
-function wholeText(v: any,n: number){const all=str(v,n+400);if(all.length<=n)return all;const cut=all.slice(0,n),k=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('! '),cut.lastIndexOf('? '));return k>80?cut.slice(0,k+1):cut}
+/* ---------- typed move outcomes ---------- */
+import {partnerResult,moveText as wholeText} from './move-result.ts'
 /** The smallest and largest share a co-founder accepts when the founder writes their own offer (she asks for 40%). */
 export const COF_STAKE={min:15,max:40};
 /* A typed move on the co-founder card decides the same two things the buttons do: whether she joins, and for how much.
