@@ -704,3 +704,9 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
 .now-strip .now-item{flex:1 1 240px;min-height:44px;display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);border-left:4px solid var(--warn,#f5b83d);background:var(--panel2);color:inherit;font:400 13px/1.35 var(--fb);cursor:pointer}
 .now-strip .now-item b{font-weight:600;color:var(--acc)}
 .now-strip .now-item:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* inbox header: the team link, the board review and the counts each get room (sheet hint boxes otherwise have no margin) */
+#sheet .inbox-top{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+#sheet .hire-tip.inbox-plan{margin:0 0 14px!important;padding:12px 14px}
+#sheet .hire-tip.inbox-plan p{margin:6px 0 8px}
+#sheet .hire-tip.inbox-plan div{color:var(--ink2);line-height:1.5}
+#sheet .inbox-counts{margin-top:0}
