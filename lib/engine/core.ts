@@ -52,6 +52,7 @@ import * as PV from './preview.ts';
 import * as FM from './first-mistake.ts';
 import * as BD from './board.ts';
 import * as LP from './late-payment.ts';
+import * as SO from './standing.ts';
 import * as CX from './context.ts';
 import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, FIRSTS_BY_SECTOR, productFor, marketSize, isPlace, buildIt } from './business.ts';
 /* Country content. India is built in; the other countries' packs, local cards and line-ups come from
@@ -1094,6 +1095,31 @@ function smeStep(){if(!S.clim||S.phase!=='hq'||S.listed||S.wasListed||M||QUIET||
 /* a smaller listing that has grown into the main board's size moves up: no new shares, a better price */
 function mainBoard(){const g=GOALS[S.goal];if(!S.sme||!S.listed||!g||!g.ipo)return 'not now';if(mrr()<goalAt(g))return no(`The main board wants ${money(goalAt(g))} a month in revenue. You are at ${money(mrr())}.`);
  const from=S.sme;S.sme=0;S.goal++;S.px=Math.round(S.px*1.08*100)/100;S.mcap=mcapNow();S.peakMcap=Math.max(S.peakMcap||0,S.mcap);log(`${S.co} moved from ${from} to the ${exchName()}. Bigger funds can buy the shares now.`,'good');celebrate('main','Main board',`${S.co} has moved up from ${from}.`);save();render()}
+/* Standing orders for hiring and upgrades (standing.ts): the founder sets the rule once; each month at most one hire and one upgrade go through under it. */
+function underOrder(f: ()=>any){/* an order never opens a prompt or a toast: whatever it could not do waits for the founder */const m0=M,n=EV.length;try{return f()}finally{if(M!==m0)M=m0;EV.length=n}}
+function orderTell(key: string,text: string){const O=S.orders;if(!SO.shouldTell(O,key,S.mi||0))return;(O.told=O.told||{})[key]=S.mi||0;log(text)}
+function setOrders(a: any){if(S.phase!=='hq'||!S.clim)return 'not now';const f=SO.floorOf(a.p);if(f==null||(a.id!=='hire'&&a.id!=='build'))return 'bad order';const O=(S.orders=S.orders||{});O[a.id]=f;if(O.told)delete O.told[a.id];
+ log(a.id==='hire'?(f?`Standing order: hire what the company is short of, while ${f} months of cash remain afterwards.`:'Standing order for hiring switched off.'):(f?`Standing order: upgrade what the company has outgrown, then whatever is furthest behind, while ${f} months of cash remain afterwards.`:'Standing order for upgrades switched off.'))}
+export function ordersInfo(){const O=(S&&S.orders)||{};return{hire:O.hire||0,build:O.build||0,floors:[...SO.FLOORS]}}
+function standingStep(){if(!S.clim||S.phase!=='hq'||QUIET||evOpen())return;const O=S.orders;if(!O||(!O.hire&&!O.build))return;
+ const nd=needs(),burnV=Math.max(0,netBurn()+debtLoad());let desks=false;
+ if(O.hire){const x: any=nd.find((y: any)=>y.k==='r'&&rOK(y.t));
+  if(x){const c=hireCost(x.t),sal=ROLES[x.t].sal||0;
+   if(!SO.fits({cash:campaignCash(S),cost:c,burn:burnV,addBurn:sal,floor:O.hire}))orderTell('hireCash',`Standing order waiting: hiring ${aRn(x.t)} now would leave under ${O.hire} months of cash.`);
+   else if(heads()+S.pend.length>=seats()){desks=true;orderTell('hireDesk',`Standing order waiting: there is no free desk for ${aRn(x.t)}.`)}
+   else{const p0=S.pend.length,hint=S.deskHint;underOrder(()=>hire(x.t,null));S.deskHint=hint;
+    if(S.pend.length>p0){stat('orderHire');log(`Standing order: ${x.why} An offer has gone out to ${aRn(x.t)}.`,'good')}}}}
+ if(O.build){const x: any=nd.find((y: any)=>y.k==='b'),hqB=desks?S.b.find((b: any)=>b.t==='hq'&&b.i<PLOT):null;
+  /* what the company has outgrown: the building it named, at its lowest level; or the HQ, when a hire under orders found no desk.
+     With nothing outgrown, the building furthest behind is brought up, but only if it costs a quarter of the cash or less: keeping the campus level is upkeep, a big bet is not. */
+  const open=(y: any)=>y.lvl&&!y.up&&!y.queued&&y.lvl<maxL(y.t,cityOf(y.i)),full=S.users>cap()*.85;
+  const named: any=(x&&S.b.filter((y: any)=>y.t===x.t&&open(y)).sort((p: any,q: any)=>p.lvl-q.lvl)[0])||(hqB&&open(hqB)?hqB:null);
+  const behind: any=named?null:S.b.filter((y: any)=>y.t!=='hq'&&open(y)&&((y.t!=='farm'&&y.t!=='wh')||full)).sort((p: any,q: any)=>p.lvl-q.lvl)[0];
+  const b: any=named||(behind&&SO.modest(cost(behind.t,behind.lvl+1),campaignCash(S))?behind:null);
+  if(b&&busy()<S.builders){const c=cost(b.t,b.lvl+1);
+   if(!SO.fits({cash:campaignCash(S),cost:c,burn:burnV,floor:O.build})){if(named)orderTell('buildCash',`Standing order waiting: upgrading the ${bname(b.t)} now would leave under ${O.build} months of cash.`)}
+   else{const c0=S.cash;underOrder(()=>upgrade(b.i));if(S.cash<c0){stat('orderUp');log(`Standing order: ${!named?'nothing is outgrown, so the building furthest behind is brought up.':b.t==='hq'?'every desk is taken.':x.why} The ${bname(b.t)} is being upgraded to level ${b.lvl+1} (${money(c)}).`,'good')}}}
+  else if(x&&!b&&!S.b.some((y: any)=>y.t===x.t&&y.lvl))orderTell('buildNew',`Standing order waiting: the company needs a ${bname(x.t)}, and a new building is yours to place.`)}}
 /* The accountant runs the last six months forward and says when the cash ends, once, while there is still time to act (board.ts). */
 function outlookStep(){if(!S.clim||S.phase!=='hq'||QUIET||S.listed)return;const ms=(S.fin&&S.fin.months)||[],O=BD.outlook({mi:S.mi||0,cash:campaignCash(S),nets:ms.map((m: any)=>opNet(m)),lastAt:S.outAt,lastMonths:S.outM});if(!O)return;
  S.outAt=S.mi||0;S.outM=O.months;const title=`At this rate the cash lasts about ${O.months} month${O.months===1?'':'s'}`;
@@ -2540,7 +2566,7 @@ const shareBudget=()=>Math.max(0,Math.min(BUDMAX,Math.round(mrr()*(lev().share||
 /* each month the standing plan resets the budget from revenue. A season plan the founder set for a few months wins while it runs, and the CFO's runway rule still has the last word. */
 function standingBudget(){const L=lev();if(!L.share||S.phase!=='hq'||S.budgetPlan)return;const b=shareBudget(),was=L.budget;if(b===was)return;L.budget=b;if(S.adMonth)S.adMonth.refresh=0;reviewFinanceOrder();
  if(Math.abs(L.budget-was)>=Math.max(1000,was*.1))log(`Marketing follows revenue: ${money(L.budget)} this month (${L.share}% of revenue, was ${money(was)}).`)}
-export {standingBudget as standingNow,mrr as revenueNow};
+export {standingBudget as standingNow,mrr as revenueNow,standingStep as ordersNow};
 /* ---------- board meetings, cash crunch, debt ---------- */
 /* months of cash left, as the board says it: never "1 months" or "0 months" */
 export function runwayPhrase(run:number){if(!(run<99))return 'not needed (profitable)';const n=Math.round(run);return run<1?'under a month':n===1?'1 month':n+' months'}
@@ -4139,7 +4165,7 @@ function opsApply(c: any,r: any,late: any){const mi=S.mi||0,v=(r.ops??c.ops);
  if(v>0)S.opsBoost={v:Math.max(v,(S.opsBoost&&S.opsBoost.until>mi?S.opsBoost.v:0)),until:mi+3};else if(v!=null)S.opsDebt=(S.opsDebt||0)+6-v;if(late)S.opsDebt=(S.opsDebt||0)+4;
  if(c.crew)S.opsCrew={n:c.crew,until:mi+3};if(c.opsPct)S.opsTemp={mul:1+c.opsPct/100,until:mi+3};
  const cut=r.opsCut||c.opsCut;if(cut)S.opsAdj=Math.max(.6,(S.opsAdj||1)*(1-cut/100));if(c.slow)lev().budget=Math.round(lev().budget*c.slow);}
-function climStep(){paidMonth();standingBudget();pipeStep();laterStep();cxStep();nerveStep();smeStep();outlookStep();econStep();boardStep();opsStep();yearStep();if(!QUIET&&S.clim){try{launchStep(S,KAPI());accountsStep(S,KAPI());pressStep(S,KAPI())}catch(e){}}climRoll()}
+function climStep(){paidMonth();standingBudget();standingStep();pipeStep();laterStep();cxStep();nerveStep();smeStep();outlookStep();econStep();boardStep();opsStep();yearStep();if(!QUIET&&S.clim){try{launchStep(S,KAPI());accountsStep(S,KAPI());pressStep(S,KAPI())}catch(e){}}climRoll()}
 /* the funding climate turns: every 18-30 months, a winter for 12-18; a winter is always followed by a thaw */
 function climRoll(){const c=S.clim;if(c&&c.k==='winter'&&c.until-(S.mi||0)>18)c.until=(S.mi||0)+12+climH('gap',c.n||0)%7;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1;let k=climK(n);if(c.k==='winter'&&k==='winter')k=climH('thaw',n)%3?'normal':'boom';c.n=n;c.until=(S.mi||0)+(k==='winter'?12+climH('gap',n)%7:18+climH('gap',n)%13);
  if(k===c.k)return;c.k=k;delete S.ipoWinterOk;const C=CLIM[k];log(`Market news: ${C.t}. ${C.d}`,k==='winter'?'bad':k==='boom'?'good':'');toast(C.t);inboxAdd({title:`Market news: ${C.t}`,text:C.d,from:'The news'})}
@@ -4406,7 +4432,7 @@ const ACTIONS={
  cityLead:(a: any)=>{if(S.phase!=='hq')return 'not now';const c=S.cities[int(a.i,1,99)??-1];if(!c||c===homeCity())return 'bad city';const L=(S.leads=S.leads||{});if(!a.id){delete L[c];return null}const p=(S.ppl||[]).find((x: any)=>x.id===a.id);if(!p)return 'bad person';for(const k in L)if(L[k]===p.id)delete L[k];L[c]=p.id;p.trust=Math.min(100,(p.trust??50)+5);log(`${p.n} now leads ${c}.`,'good');return null},
  founderYear:yearAct,
  operate,
- financeRule,delegate,founderTime,planTime,shareCapacity,
+ financeRule,orders:setOrders,delegate,founderTime,planTime,shareCapacity,
  campus:campusAct,
  builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=builderCost();if(S.cash<c){toast(`Not enough cash: another builder costs ${money(c)}`);return 'cash'}S.cash-=OUT(c,'hire','Another builder crew');S.builders++;campusStep(0,false);log('You hired another builder.','good')},
  pitch:()=>{if(S.phase!=='hq'||M)return 'not now';const g=GOALS[S.goal];if(g&&g.ipo)return S.sme?mainBoard():pitchStart();return raiseStart()},

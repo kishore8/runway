@@ -2909,11 +2909,18 @@ function planPreview(amount:number){
  const last=S.lastAds?.mi===S.mi?' Last month: about '+fmt(S.lastAds.customers)+' customers from '+money(S.lastAds.spent)+' in ads.':''
  return (delta===0?'Current budget':money(Math.abs(delta))+(delta>0?' more per month':' less per month'))+'. '+runway+context+last
 }
+/* the founder's own standing orders for hiring and upgrades (lib/engine/standing.ts): decide the rule once, read what was done in the feed */
+function ownOrders(){
+ const o=E.ordersInfo(),row=(id:string,label:string,now:number,note:string)=>`<p class="fn-note"><b>${label}</b> ${note}</p><div class="fn-actions" style="flex-wrap:wrap">${o.floors.map((n:number)=>`<button class="btn sm ${n===now?'':'alt'}" data-act="orders" data-v="${id}:${n}" aria-pressed="${now===n}">${n?'Keep '+n+' months of cash':'Off'}</button>`).join('')}</div>`
+ return fnCard('Your standing orders',`<p class="fn-note">Decide the rule once. Each month one hire and one upgrade can go through under it, and the feed says what was done and why.</p>
+  ${row('hire','Hiring.',o.hire,'Fill the role the company says it is short of. Growth hires stay with you.')}
+  ${row('build','Upgrades.',o.build,'Upgrade what the company has outgrown, then whatever is furthest behind when that is a modest spend. New buildings stay with you.')}`)
+}
 function standingOrders(){
  if(S.phase!=='hq')return ''
- const rule=E.financeOrder()
- if(!rule.active&&!rule.months)return '<p class="fn-note">Hire a CFO to delegate monthly marketing limits.</p>'
- return fnCard('CFO standing order',`
+ const rule=E.financeOrder(),own=S.clim?ownOrders():''
+ if(!rule.active&&!rule.months)return own+'<p class="fn-note">Hire a CFO to delegate monthly marketing limits.</p>'
+ return own+fnCard('CFO standing order',`
   <p class="fn-note">${rule.active?'Trim marketing now, on plan changes and each month if projected runway falls below your target. The CFO never increases spending.':'Paused until a CFO joins.'} Switching off leaves the current budget in place.</p>
   <div class="fn-actions" style="flex-wrap:wrap">${[0,6,12,18].map(n=>`<button class="btn sm ${n===rule.months?'':'alt'}" data-act="financeRule" data-v="${n}" aria-pressed="${rule.months===n}" ${n&&!rule.active?'disabled':''}>${n?n+' months':'Off'}</button>`).join('')}</div>
   ${rule.active&&rule.short?'<p class="red">Even zero marketing spend cannot meet this target.</p>':''}
@@ -4172,6 +4179,7 @@ const A: any={
  },ledF:(v: any)=>{LEDF=v;LEDN=LEDP();renderModal()},ledMore:()=>{LEDN+=PHONE()?30:100;renderModal()},pa:(v: any)=>send({type:'pa',i:+v}),term:(v: any)=>send({type:'term',p:+v}),walk:()=>send({type:'walk'}),
  team:()=>{LM={k:'team'};renderModal()},hire1:(v: any)=>send({type:'hire',r:v}),hireC:(v: any)=>{const [r,i]=String(v).split('|');send({type:'hire',r,i:+i})},cityLead:(v: any)=>{const [i,id]=String(v).split('|');send(id?{type:'cityLead',i:+i,id}:{type:'cityLead',i:+i})},fire:(v: any)=>send({type:'fire',r:v}),builder:()=>send({type:'builder'}),
  financeRule:async(v:string)=>{await send({type:'financeRule',p:Number(v)});renderModal()},
+ orders:async(v:string)=>{const [id,n]=String(v).split(':');await send({type:'orders',id,p:Number(n)});renderModal()},
  campusOpen:(v:any)=>{LM={k:'campus',filter:v||''};renderModal()},
  campusRoad:()=>{LM={k:'roadmap'};renderModal()},
  campusStart:(id:string)=>{const p=E.campusOptions().find(x=>x.id===id);if(p)send({type:'campus',id,...(p.role&&p.rank?{on:!p.enabled}:{})})},

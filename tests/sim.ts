@@ -15,7 +15,7 @@ function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 /* Options for the session checker: play through the browser's path (instant guesses for quick
    actions), save and reload the state like the database does, leave and come back, and report
    anything wrong instead of carrying on silently. */
-export type PlayOpts = { /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number };
+export type PlayOpts = { /** run hiring and upgrades on standing orders (months of cash to keep) instead of by hand; new buildings are still placed by the bot */ orders?: number; /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number };
 const QOK = new Set(['collect', 'collectAll', 'build', 'upgrade', 'hire', 'fire', 'levers', 'dismiss', 'file', 'land', 'builder', 'speed']);
 const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]), (st.pend || []).map((p: any) => p.r), st.lev, st.staff, st.regs, st.loc]);
 
@@ -94,6 +94,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     const p = state.pending;
     if (state.phase === 'garage' && !ms.garage) ms.garage = state.month;
     if (state.phase === 'hq' && !ms.campus) ms.campus = state.month;
+    if (opts.orders && state.phase === 'hq' && !(state.orders && state.orders.hire)) { act({ type: 'orders', id: 'hire', p: opts.orders }); act({ type: 'orders', id: 'build', p: opts.orders }); }
     if (state.listed && !ms.ipo) ms.ipo = state.mi;
     const sig = `${state.phase}|${state.month}|${state.mi}|${p?.k}|${state.card}|${Math.round(state.clock || 0)}|${state.goal}`;
     if (sig === lastSig) { if (++same > 25) { stuckAt = sig + ' pending=' + JSON.stringify(p || null).slice(0, 160); break; } } else { same = 0; lastSig = sig; }
@@ -167,7 +168,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         E.bindView(state);
         const full = state.users > E.cap() * 0.85;
         const up = state.b.filter((b: any) => !b.up && b.lvl && b.t !== 'hq' && (b.t !== 'farm' || full) && b.lvl < E.maxL(b.t, E.cityOf(b.i))).sort((a: any, b: any) => (full ? (a.t === 'farm' ? -10 : 0) - (b.t === 'farm' ? -10 : 0) : 0) + a.lvl - b.lvl)[0];
-        if ((!holdIPO || (full && up && up.t === 'farm')) && up && E.busy() < state.builders && rw > 12 && state.cash > E.cost(up.t, up.lvl + 1) * 4 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
+        if (!opts.orders && (!holdIPO || (full && up && up.t === 'farm')) && up && E.busy() < state.builders && rw > 12 && state.cash > E.cost(up.t, up.lvl + 1) * 4 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
         E.bindView(state);
         // a careful founder reads the inbox: answers operations problems with the first (real) fix and other messages sensibly
         for (const msg of (state.inbox || []).filter((x: any) => x.c && !x.res).slice(0, 3)) { act({ type: 'msg', id: msg.id, i: 0 }); E.bindView(state); }
@@ -175,7 +176,8 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         const nd = (X.needs() || []).find((x: any) => x.k === 'r');
         const opsWeak = X.opsInfo && X.opsInfo() && X.opsInfo().health < 65 && !E.st?.('ops') && !(state.staff || {}).ops;
         const need = state.morale < 35 && !(state.staff || {}).hr ? 'hr' : opsWeak ? 'ops' : nd ? nd.t : X.mQual() < 1 ? 'eng' : X.supCov() < 0.7 ? 'sup' : ['rep', 'mkt', 'eng'][Math.floor(R() * 3)];
-        if (!holdIPO && E.heads() + state.pend.length < E.seats() && rw > 8 && state.cash > cost * 5) act({ type: 'hire', r: need });
+        /* on standing orders the company's named needs are filled for the founder; growth hires are still the founder's call */
+        if (!(opts.orders && (nd || opsWeak)) && !holdIPO && E.heads() + state.pend.length < E.seats() && rw > 8 && state.cash > cost * 5) act({ type: 'hire', r: need });
         E.bindView(state);
       } else if (style === 'risky') {
         // growth at any cost: deep discounts, big marketing, build and hire everything
