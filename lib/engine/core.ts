@@ -671,8 +671,8 @@ function mustGaps(){if(S.phase!=='hq')return[];const out=[],cs=S.cities&&S.citie
 /* How many of one role the company can hire now: each hire's fee and salary must still leave six months of cash
    (or keep the company profitable), and there must be a free desk and room under the role's limit. At most five. */
 export function hirePlan(r: any,state?: any){if(state)bindView(state);if(!S||S.phase!=='hq'||!ROLES[r]||!rOK(r))return null;const free=Math.max(0,seats()-heads()-(S.pend||[]).length),have=st(r)+(S.pend||[]).filter((p: any)=>p.r===r).length,roomR=ROLES[r].max?Math.max(0,ROLES[r].max-have):99;
- const sal=Math.round(roleSal(r)*cityMul('sal')*(S.infl||1)),nb0=netBurn();let cash=S.cash,n=0,rwAfter=nb0>0?S.cash/nb0:99;const lim=Math.min(5,free,roomR);
- for(let k=0;k<lim;k++){const fee=Math.round(hireCost(r)*(1+.15*k)/(1+.15*0)),c2=cash-fee,nb=nb0+sal*(k+1),rw=nb>0?c2/nb:99;if(rw<6)break;cash=c2;n=k+1;rwAfter=rw}
+ const sal=Math.round(roleSal(r)*cityMul('sal')*(S.infl||1)),nb0=netBurn();let cash=S.cash,n=0,rwAfter=runwayM();const lim=Math.min(5,free,roomR);
+ for(let k=0;k<lim;k++){const fee=Math.round(hireCost(r)*(1+.15*k)/(1+.15*0)),c2=cash-fee,nb=nb0+sal*(k+1),rw=cashHorizon(c2,nb,mrr(),S.loans||[]).months??99;if(rw<6)break;cash=c2;n=k+1;rwAfter=rw}
  const why=!free?'every desk is taken':!roomR?'you have as many as this role allows':n===0?'even one would leave less than six months of cash':'';
  return{n,free,rwAfter:rwAfter>=99?99:Math.round(rwAfter),sal,fee:hireCost(r),why}}
 function hireRunway(r: any){const k=hireCost(r),sal=Math.round(roleSal(r)*cityMul('sal')*(S.infl||1)),nb=netBurn()+sal;return nb>0?Math.max(0,(S.cash-k)/nb):99}
@@ -2128,6 +2128,13 @@ function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.lengt
    comes from runway, growth, hype and having more than one offer on the table. */
 const EXB: any={in:ACQ,us:['Atlas Holdings','Brightline Group','Crestview Corp','Meridian Industries'],uk:['Albion Holdings','Kingsway Group','Pennine Industries','Thameside plc'],sg:['Straits Holdings','Harbourfront Group','Merlion Industries','Orchard Capital Group'],ae:['Falcon Holdings','Gulf Crescent Group','Al Noor Industries','Desert Rose Group'],ng:['Eko Holdings','Lagoon Group','Zuma Industries','Ikoyi Capital Group']},EXPE: any={in:['Deccan Equity','Malabar Partners','Konkan Capital','Vindhya Investors'],us:['Northgate Capital','Summit Partners','Keystone Investors','Bluewater Equity'],uk:['Harbour Equity','Greystone Partners','Ashdown Capital','Fenwick Investors'],sg:['Pulau Capital','Sentosa Partners','Raffles Bay Equity','Tanjong Investors'],ae:['Oasis Equity','Dune Partners','Corniche Capital','Saffron Investors'],ng:['Niger Equity','Kainji Partners','Sapele Capital','Obudu Investors']};
 // A static comparison, never a simulated purchase. No clock, RNG or ledger changes.
+/* ---------- cash after scheduled repayments ---------- */
+import {cashHorizon,paymentDue} from './cash-horizon.ts'
+export function fundingPreview(change=0,extraCost=0){
+ const cash=S.cash+change,burn=netBurn()+extraCost
+ const {months,debt}=cashHorizon(cash,burn,mrr(),S.loans||[])
+ return {cash,months,debt,afterBills:cash-burn-debt}
+}
 export function hiringPreview(role?:string){
  const hq=S.phase==='hq'
  if(!hq&&S.phase!=='garage')return null
@@ -2143,14 +2150,17 @@ export function hiringPreview(role?:string){
    monthly=payroll()-current
   }finally{S=active}
  }
- const base=netBurn(),cash=S.cash-fee
- const months=(balance:number,rate:number)=>balance<0?0:rate>0?balance/rate:null
- return {fee,salary,monthly,cash,before:months(S.cash,base),after:months(cash,base+monthly)}
+ const before=fundingPreview(),after=fundingPreview(-fee,monthly)
+ return {fee,salary,monthly,cash:after.cash,before:before.months,after:after.months}
 }
 const netBurn=()=>(S.phase==='hq'?payroll()+opsCost():burn())-mrr();
-const runwayM=()=>{const b=netBurn();return b>0?Math.max(0,S.cash/b):99};
+const runwayM=()=>{if(S.loans?.length)return fundingPreview().months??99;const b=netBurn();return b>0?Math.max(0,S.cash/b):99};
 /* What the Runway number should say: months left when losing money; when profitable, whether the cash could absorb one bad month (costs vs cash) */
-function runwayInfo(){const b=netBurn(),costs=b+mrr();if(b>0)return{k:'burn',m:Math.max(0,S.cash/b),costs};return{k:S.cash<costs?'thin':'profit',m:99,costs}}
+function runwayInfo(){
+ const {months,debt}=fundingPreview(),costs=netBurn()+mrr()+debt
+ if(months!==null)return {k:'burn',m:months,costs,debt}
+ return {k:S.cash<costs?'thin':'profit',m:99,costs,debt}
+}
 function exitLeverage(){const live=(S.exit&&S.exit.offers||[]).filter((o: any)=>o.st==='open'||o.st==='raised').length;
  return FIN.exitLeverage({runwayMonths:runwayM(),momentum:mom(),liveOffers:live,hype:S.hype})}
 /** Buyers look at companies with a track record: on campus, from month 12, or earlier only when cash is running out. */
@@ -2725,7 +2735,7 @@ function boardChoices(q: number,run: number,good: boolean,bad: boolean,brokeP: b
 /* Runway check: when cash will run out within three months, stop and lay out the real options
    (borrow, cut, charge more, ask for a bridge), with what each one costs. At most every six months. */
 function loanPayment(emi:number){return S.clim?Math.round(emi*((LOAN_RATE as any)[S.clim.k]||1)):emi}
-function runwayCheck(){if(!S.clim||M||S.cash<=0)return false;const b=netBurn();if(!(b>0))return false;const rw=S.cash/b;
+function runwayCheck(){if(!S.clim||M||S.cash<=0)return false;const b=netBurn()+debtLoad();if(!(b>0))return false;const rw=runwayM();
  const opening=S.phase==='garage'&&S.firstOrder&&!S.flags?.angelMet
  if(opening&&(rw>=1.25||S.card==='arc'&&S.arcCard?.beat==='angel'))return false
  if(rw>=3||(S.mi||0)-(S.rwAt??-99)<6)return false;S.rwAt=S.mi||0;
@@ -2741,11 +2751,11 @@ function runwayCheck(){if(!S.clim||M||S.cash<=0)return false;const b=netBurn();i
  if(!opening)ch.push({l:'Ask an angel for a small bridge',odds:Math.min(.7,.2+S.hype/160+(mrr()>0?.1:0)),win:{fx:{cash:Math.round(b*6),own:-5,morale:4},t:'An angel wires six months of runway for a slice of the company.'},lose:{fx:{morale:-5},t:'Three meetings, three polite nos. Nobody wants to fund a company that is about to run out of money.'}});
  if(!ch.length)return false
  const time=rw<1?'under a month':`about ${Math.floor(rw)} month${rw<2?'':'s'}`
- M={k:'event',e:{title:`Runway check: ${time} of cash left`,text:`You spend ${money(b)} more than you earn each month. ${no?no+' ':''}${rw<1?'At this rate you cannot cover the next month. ':''}${opening?'You need to stay solvent to meet the investor. ':''}${mrr()>0?'A price rise affects future sales.':''}`,c:ch}};return true}
+ M={k:'event',e:{title:`Runway check: ${time} of cash left`,text:`At current sales, next month’s costs${debtLoad()?' including loan payments':''} exceed revenue by ${money(b)}. ${no?no+' ':''}${rw<1?'At this rate you cannot cover the next month. ':''}${opening?'You need to stay solvent to meet the investor. ':''}${mrr()>0?'A price rise affects future sales.':''}`,c:ch}};return true}
 /* loans are priced like real ones: an equal monthly instalment (EMI) that pays interest on what is still owed */
 function amort(P: number,rate: number,n: number){const r=rate/12,emi=Math.round(r>0?P*r/(1-Math.pow(1+r,-n)):P/n);return{emi,left:emi*n}}
 /* what the company already owes each month; lenders look at this before lending more */
-export function debtLoad(){return (S.loans||[]).reduce((s: number,l: any)=>s+(l.k==='rbf'?Math.round(mrr()*l.share):l.emi||0),0)}
+export function debtLoad(){return (S.loans||[]).reduce((s:number,l:any)=>s+paymentDue(l,mrr()),0)}
 function lenderNo(){const n=(S.loans||[]).length,d=debtLoad(),m=mrr();if(n>=3)return `Lenders said no: ${S.co} is already repaying ${n} loans.`;if(d>0&&d>Math.max(m*.35,payroll()*.25))return `Lenders said no: you already repay ${money(d)} a month, too much for your revenue.`;return ''}
 function cashCrunch(){S.crunchAt=S.clock;const pr=payroll(),m=mrr(),ch=[];
  if(S.goal>=1)ch.push({l:`Bridge round from existing investors (${money(pr*6)})`,bridge:pr*6,t:'Your investors wire money as a convertible note. It will cost you a little equity at the next round.'});
@@ -2753,7 +2763,7 @@ function cashCrunch(){S.crunchAt=S.clock;const pr=payroll(),m=mrr(),ch=[];
  if(m>0&&!no&&!(S.loans||[]).some((l: any)=>l.k==='rbf'))ch.push({l:`Revenue-based financing (${money(m*4)}, repay 8% of revenue)`,loan:{k:'rbf',amt:m*4,share:.08,left:Math.round(m*4*1.3)},t:'You get cash now and repay 8% of revenue each month until 1.3x is paid back.'});
  ch.push({l:'Founders skip salary, delay vendors',fx:{morale:-12,cash:Math.round(pr)},t:'You buy a month. The team can tell things are tight.'});
  M={k:'event',e:{title:'Payroll is due and the account is nearly empty',text:`Salaries of ${money(pr)} go out on the 1st. You have ${money(S.cash)} in the bank.${no?' '+no:''}`,c:ch}}}
-function payLoans(rev: any){if(!S.loans||!S.loans.length)return 0;let tot=0;S.loans=S.loans.filter((l: any)=>{const pay=Math.max(0,Math.min(l.left,l.k==='debt'?l.emi:Math.round(rev*l.share)));S.cash-=OUT(pay,'debt',l.k==='debt'?'Venture debt repayment':l.k==='rbf'?'Revenue-based financing repayment':`${l.k} repayment`);l.left-=pay;tot+=pay;if(l.left<=0){log(`${l.k==='debt'?'Venture debt':'Revenue-based financing'} fully repaid.`,'good');return false}return true});return tot}
+function payLoans(rev: any){if(!S.loans||!S.loans.length)return 0;let tot=0;S.loans=S.loans.filter((l: any)=>{const pay=paymentDue(l,rev);S.cash-=OUT(pay,'debt',l.k==='debt'?'Venture debt repayment':l.k==='rbf'?'Revenue-based financing repayment':`${l.k} repayment`);l.left-=pay;tot+=pay;if(l.left<=0){log(`${l.k==='debt'?'Venture debt':'Revenue-based financing'} fully repaid.`,'good');return false}return true});return tot}
 /* ---------- challenges with lasting effects ---------- */
 const CHAL=[
 /* Realistic money scenarios. Amounts come from the company's own numbers, so they always fit its size.
