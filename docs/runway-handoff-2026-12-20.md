@@ -10,6 +10,12 @@ Play the [opening](https://runwaygame.app/play) on a phone and desktop using a f
 - [ ] Confirm the first buyer arrives and leaves, the referral returns, filing warnings precede fines and a pending application is protected.
 - [ ] Play through the first investment. Record time to first sale, interruptions, idle stretches and places where the next action is unclear. Fix the worst blocker first.
 
+### Opening follow-up · 20 December
+
+- [x] Measured the existing Kaapi Kaadu save without advancing it. Referral buttons began at y=881 on 1280×720 and y=960 on 375×667, inside a scrollable panel. Moved the month-one action under the outcome headline and increased referral touch targets from 42 to 46 CSS pixels.
+- [x] Ran Meera with normal starting cash at seeds 13, 19 and 24, both solo and with a co-founder. Followed the referral, borrowed when offered, handled the rival and crisis personally and accepted one investment. Checked loan reload, payments and ledger balance. The loan preview now uses the same market adjustment as the posted instalment. The runway warning no longer advertises an unavailable bridge.
+- [ ] Verify the revised layout in a fresh browser slot on both sizes. Confirm interview and filing options remain easy to discover. Time the first sale, count interruptions and try the no-loan route. In a separate 32-seed co-founder simulation, skipping the cash intervention resulted in zero offers on this referral path. Borrowing reached 32. These are scripted choices, not player retention data.
+
 ## Implemented on main
 
 - [x] First-month filing grace, payroll previews and first-payment celebration.

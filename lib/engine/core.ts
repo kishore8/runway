@@ -2294,7 +2294,7 @@ function evChoose0(i: any){const c=M.e.c[i];if(c&&c.shut){M=null;return end('bro
   const fr=r.fr||c.fr;if(fr&&S.fr){const x=S.fr.inv.find((y: any)=>y.id===fr.id);if(x)x.bonus=(x.bonus||0)+fr.d}
   if(c.board)S.boardConf=clamp((S.boardConf||0)+c.board,-30,30);if(c.levB)lev().budget=Math.round(lev().budget*c.levB/1000)*1000;if(c.bp){const lr=lastM();S.bp={k:c.bp,mi:S.mi||0,b:lev().budget,burn:lr&&lr.net<0?-lr.net:0,rev:(S.hist||[]).slice(-1)[0]||0}}
   const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv);
-  {const ln=c.loan||(r&&r.loan);if(ln){(S.loans=S.loans||[]).push({k:ln.k,emi:S.clim?Math.round(ln.emi*((LOAN_RATE as any)[S.clim.k]||1)):ln.emi,share:ln.share,left:ln.left});S.cash+=IN(ln.amt,'loan',ln.k==='debt'?'Loan received':'Revenue-based financing received');S.fin.cur.raised+=ln.amt}}
+  {const ln=c.loan||(r&&r.loan);if(ln){(S.loans=S.loans||[]).push({k:ln.k,emi:loanPayment(ln.emi),share:ln.share,left:ln.left});S.cash+=IN(ln.amt,'loan',ln.k==='debt'?'Loan received':'Revenue-based financing received');S.fin.cur.raised+=ln.amt}}
   if(c.bridge){capInit();dilute(.04);S.cap.push({n:'Bridge note (existing investors)',p:4,kind:'common'});syncOwn();S.cash+=IN(c.bridge,'fund','Bridge note from existing investors');S.fin.cur.raised+=c.bridge}}{const side=[],fr2=r.fr||c.fr,lv2=r.lev||c.lev;if(fr2&&fr2.d)side.push([fr2.d>0?'Investor more interested':'Investor less interested',fr2.d<0]);if(c.board)side.push([c.board>0?'Board confidence up':'Board confidence down',c.board<0]);if(c.loan)side.push([`+${money(c.loan.amt)} loan`,0]);if(c.bridge)side.push([`+${money(c.bridge)} bridge note, 4% dilution`,0]);if(lv2||c.levB)side.push(['Your pricing or marketing plan changed',0]);if(side.length)r={...r,side}}
  remember(M.e.title,c.l,r.t);log(`${M.e.title}: ${r.t}`,String(r.luck||'').startsWith('It did not pay off')?'bad':'');snd(String(r.luck||'').startsWith('It did not pay off')?'bad':'ok');albumAdd(M.e.learn,M.e.title);M=resultFor(M.e.title,c,r,M.e.learn||'',cash0);/* Leave room to act. Urgent cash checks, board meetings, and scheduled follow-ups run independently. */if(S.clim&&S.phase==='hq')S.nextEvent=Math.max(S.nextEvent||0,S.clock+((S.mi||0)-(S.miU||0)<5?120:255));save();render()}
 /* When something is blocked, say what is missing and offer the fix, instead of a toast that vanishes. */
@@ -2683,17 +2683,24 @@ function boardChoices(q: number,run: number,good: boolean,bad: boolean,brokeP: b
  return [profit,growth,extra[rnd(extra.length)]]}
 /* Runway check: when cash will run out within three months, stop and lay out the real options
    (borrow, cut, charge more, ask for a bridge), with what each one costs. At most every six months. */
+function loanPayment(emi:number){return S.clim?Math.round(emi*((LOAN_RATE as any)[S.clim.k]||1)):emi}
 function runwayCheck(){if(!S.clim||M||S.cash<=0)return false;const b=netBurn();if(!(b>0))return false;const rw=S.cash/b;
  const opening=S.phase==='garage'&&S.firstOrder&&!S.flags?.angelMet
  if(opening&&(rw>=1.25||S.card==='arc'&&S.arcCard?.beat==='angel'))return false
  if(rw>=3||(S.mi||0)-(S.rwAt??-99)<6)return false;S.rwAt=S.mi||0;
  const inc=done('incorp'),amt=Math.max(50000,Math.round(b*4/1000)*1000),r=inc?1.14:1.22,ch=[],no=lenderNo();
- if(!no)ch.push({l:inc?`Take a small-business loan (${money(amt)}, about ${Math.round((r-1)*100)}% a year)`:`Take a personal loan (${money(amt)}, about ${Math.round((r-1)*100)}% a year)`,loan:{k:'debt',amt,...amort(amt,r-1,12)},t:inc?'The bank approves a working-capital loan. Repayments start next month, whatever happens.':'The loan is in your name, not the company\'s. Repayments start next month.'});
+ if(!no){
+  const loan={k:'debt',amt,...amort(amt,r-1,12)}
+  const payment=loanPayment(loan.emi)
+  ch.push({l:`Take a ${inc?'small-business':'personal'} loan of ${money(amt)} at ${Math.round((r-1)*100)}% a year · about ${money(payment)}/mo from next month · ${money(loan.left)} total repayment`,loan,
+   t:inc?'The bank approves a working-capital loan. Repayments start next month, whatever happens.':"The loan is in your name, not the company's. Repayments start next month."})
+ }
  if(lev().budget>0)ch.push({l:'Cut costs: halve marketing, cancel unused tools',fx:{morale:-3,hype:-3},levB:.5,t:'Growth slows a little. The cash lasts a lot longer.'});
  if(mrr()>0)ch.push({l:'Raise prices for new customers by 15%',lev:{price:Math.round(Math.max(1,lev().price)*115)/100},fx:{usersPct:-4},t:'A few people complain. Most pay.'});
  if(!opening)ch.push({l:'Ask an angel for a small bridge',odds:Math.min(.7,.2+S.hype/160+(mrr()>0?.1:0)),win:{fx:{cash:Math.round(b*6),own:-5,morale:4},t:'An angel wires six months of runway for a slice of the company.'},lose:{fx:{morale:-5},t:'Three meetings, three polite nos. Nobody wants to fund a company that is about to run out of money.'}});
  if(!ch.length)return false
- M={k:'event',e:{title:`Runway check: about ${Math.max(1,Math.floor(rw))} month${rw<2?'':'s'} of cash left`,text:`You are spending ${money(b)} more than you earn each month. Most startups die from running out of cash, not from competitors. ${no?no+' You can still cut, charge more or ask for a bridge.':'You can borrow, cut, charge more or ask for a bridge.'} Every option has a cost; doing nothing is the most expensive.`,c:ch}};return true}
+ const time=rw<1?'under a month':`about ${Math.floor(rw)} month${rw<2?'':'s'}`
+ M={k:'event',e:{title:`Runway check: ${time} of cash left`,text:`You spend ${money(b)} more than you earn each month. ${no?no+' ':''}${rw<1?'At this rate you cannot cover the next month. ':''}${opening?'You need to stay solvent to meet the investor. ':''}${mrr()>0?'A price rise affects future sales.':''}`,c:ch}};return true}
 /* loans are priced like real ones: an equal monthly instalment (EMI) that pays interest on what is still owed */
 function amort(P: number,rate: number,n: number){const r=rate/12,emi=Math.round(r>0?P*r/(1-Math.pow(1+r,-n)):P/n);return{emi,left:emi*n}}
 /* what the company already owes each month; lenders look at this before lending more */
