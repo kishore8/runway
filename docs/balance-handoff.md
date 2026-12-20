@@ -23,7 +23,7 @@ The three changes merge cleanly together and move the result the right way.
 
 ### Which endings the 23% is made of
 
-Per game, on the last row's code. "Win" here is the engine's own `endWin`.
+Per game, on the last row's code. "Win" here is the engine's own `endWin`, which gives 20; the simulator's 21 also counts one careful founder who was ousted after a full listing.
 
 | Route | Careful | Lazy | Reckless |
 |---|---|---|---|
@@ -38,7 +38,7 @@ Per game, on the last row's code. "Win" here is the engine's own `endWin`.
 What this says:
 
 - **The "careful bot lists in 21 of 30 games" figure counted the small-board listing.** The engine does not count that as a win until it is proven. Full, proven listings are 9 of 30 for careful play, 1 of 30 for lazy, 0 of 30 for reckless.
-- **Counting only a full listing or a sale that pays, the game is at 12 of 90 (13%)**, inside the 10 to 15% goal. The other ten points are the "built to last" handover.
+- **Counting only a full listing or a sale that pays, the game is at 12 of 90 (13%)**, inside the 10 to 15% goal. Most of the rest, eight games, is the "built to last" handover.
 - **Reckless play wins "built to last" three times as often as careful play (6 against 2).** Careful founders mostly go on to list instead, and nine of them are then ousted after a small-board listing. That is worth a look before any tuning: it may be the bot's habit, or the small board may be a worse deal than it reads.
 
 ### Tried and dropped
