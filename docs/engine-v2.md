@@ -68,3 +68,21 @@ events; declares its own actions and read models; ships with tests.
 | 7 | Trained weights from all players' games; benchmark calibration; remove the old engine | |
 
 Each stage ships on its own; the game never stops working.
+
+## Cross-game learning and growth benchmarks
+
+### Before public launch
+
+Keep LEARNED empty. Internal and incognito runs cannot establish player retention. The server can still collect development samples. Set RUNWAY_PUBLIC_LAUNCH_AT on the server before launch and use the same ISO 8601 timestamp with an explicit timezone for offline training. Do not backdate the release. With the cutoff set, the server skips games created before it and older saves without a start time. Use separate test projects after launch, since incognito testing in production cannot be identified reliably.
+
+### Reviewing a candidate
+
+Export only game, mi, wv, country, kind, won, v and created_at from brain_samples as a JSON array. Keep exports outside the repository. Run `node --experimental-strip-types scripts/brain-train.ts rows.json` in the environment with the launch timestamp. For a diagnostic simulation use `node --experimental-strip-types --import ./tests/setup.ts scripts/brain-train.ts --sim 10`. Simulation output never contains deployable weights.
+
+The trainer uses the earliest available observation per game and event category, from at most the last 60 recorded events per game. It requires the current vector length and weights version. Games are anonymous, so this split separates games and cannot establish distinct players. For Indian HQ games the three comparisons are founder judgement with media, marketing with competitors and replies with support. A held-out game never participates in fitting. Each category needs 160 training games and 40 validation games, at least 10 wins and losses in training and four of each in validation. The model must improve validation Brier score by at least 2% relative to a constant prediction. These cutoffs are provisional.
+
+This estimates associations among completed games. It cannot show whether sending more of an event helps a player. Review the candidate, compare identical seeds with and without it, and check win rate, event balance and pacing before introducing a versioned weights file. The learned multiplier stays between 0.9 and 1.1. Timed decisions, follow-ups, story arcs, board decisions and acquisitions bypass this adjustment.
+
+### First real-world comparison
+
+Private Indian B2B SaaS HQ pitches compare annual revenue growth with [SaaS Capital’s 2026 report, Figure 2](https://www.saas-capital.com/wp-content/uploads/2026/07/RB34WS1-2026-B2B-Benchmarking-Private-SaaS-Company-Growth-Rates.pdf). Annualised monthly revenue sets the size band using the existing in-game USD conversion. The survey is international and may not represent Indian founders. A top-quartile result adds two confidence points and a result below the lower quartile costs two. This is a game balance choice. Other sectors and companies missing a year of comparable history receive no adjustment.

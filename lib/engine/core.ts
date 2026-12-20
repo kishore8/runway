@@ -1912,7 +1912,7 @@ function dda(){if(!S||!S.runs)return 0;const L=S.lvl||1,b=S.bestG||0;return Math
 function cruise(){if(!S.clim||S.phase!=='hq'||(S.mi||0)<12)return 0;const rw=T0(()=>runwayM()),g=T0(()=>mom());return rw!=null&&(rw>=48||netBurn()<=0)&&g!=null&&g>.08?1:0}
 const TROUBLE=['money','outage','security','rival','reg','people','support'];
 function ddaW(e: any){const k=evKind(e);if(!TROUBLE.includes(k))return 1;return Math.max(.6,1+.6*dda())*(cruise()?1.12:1)}
-function evWeight(e: any,F=B2.featuresOf(brainRaw())){if(!S.clim)return 1;return ddaW(e)*evWeight0(e,F)*brainW(e)*brainNew(e)*habitW(e,F)*B2.learnedWeight(evKind(e),F)*B2.directorWeight(evKind(e),F,S.br&&S.br.lastK)*practiceW(e,F)*storyW(e)}
+function evWeight(e: any,F=B2.featuresOf(brainRaw())){if(!S.clim)return 1;return ddaW(e)*evWeight0(e,F)*brainW(e)*brainNew(e)*habitW(e,F)*(S.country!=='in'||S.phase!=='hq'||e.follow||e.arc||e.tl||e.board||e.acq?1:B2.learnedWeight(evKind(e),F))*B2.directorWeight(evKind(e),F,S.br&&S.br.lastK)*practiceW(e,F)*storyW(e)}
 /* the skill model: a little more practice in your weakest area, never while the story is already tense */
 function practiceW(e: any,F: any){const w=skExt(S.skl||{}).weak;if(!w)return 1;return B2.practiceWeight(evKind(e),KINDS_OF[w]||[],F)}
 /* the brain prefers what this founder has not lived through yet: each time an event has happened makes it less likely */
@@ -2523,8 +2523,12 @@ function raiseDeck__(i: any){const r=S.goal;capInit();const pool=INV.filter(x=>x
 function reach(k: any,warm: any){const f=S.fr,x=f&&f.inv[k];if(!x||x.st!=='new')return 'bad investor';
  if(warm){if(f.intros<=0){toast('No warm intros left. Send a cold email, or build hype to earn more.');return 'none'}f.intros--}
  x.st='asked';x.warm=warm?1:0;x.at=S.clock+(warm?15:30)+rnd(20);log(`${warm?'Warm intro to':'Cold email to'} ${invN(x.id)}.`)}
+import {growthBenchmark} from '../engine2/brain/benchmark.ts'
 function partnerPitch__(x: any){x.pitched=1;const inv=INVD(x.id),asked=S.fr.askedQ||[],gen=[...QS,...(LOC()?LOC().qs:[])].filter(indOK),genF=gen.filter((q: any)=>!asked.includes(q.k)),qs=ownQs((genF.length>=3?genF:gen).sort(()=>rng()-.5).slice(0,3));S.fr.askedQ=[...asked,...qs.map((q: any)=>String(q.k).replace(/^own_/,''))].slice(-40);
- const hr=habitRep();return{k:'pitch',g:GOALS[S.fr.g],qs,step:0,inv:x.id,conf:Math.round(28+clim().cf+S.hype/5+Math.min(12,S.trophies/25)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)+(x.bonus||0)/2+(S.fr.lead===inv.likes?8:0)+hr.d),notes:[`Partner meeting at ${inv.n}`,...hr.notes]}}
+ const hr=habitRep()
+ const benchmark=growthBenchmark(S,usd(1000000))
+ if(benchmark){hr.d+=benchmark.d;hr.notes.push(benchmark.note)}
+ return{k:'pitch',g:GOALS[S.fr.g],qs,step:0,inv:x.id,conf:Math.round(28+clim().cf+S.hype/5+Math.min(12,S.trophies/25)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)+(x.bonus||0)/2+(S.fr.lead===inv.likes?8:0)+hr.d),notes:[`Partner meeting at ${inv.n}`,...hr.notes]}}
 function makeSheet__(id: any,conf: any){const inv: any=INVD(id),g=GOALS[S.fr.g],comp=S.fr.sheets.length;
  if(inv.t==='govt'){const amt=Math.min(5000000,Math.max(1000000,Math.round(arr()*.4)));return{id,govt:1,pre:0,amt,inst:'Convertible debenture',liq:0,part:0,ratchet:'none',board:0,esop:0,proRata:0,foreign:0}}
  const h=rng(),pre=Math.round(arr()*rMult(g)*(.55+conf/100)*finM()*(1+(S.boardConf||0)/200)*(1+comp*.08)*(.85+h*.4)),dil=inv.t==='angel'&&S.fr.g===0?.04+rng()*.05:.12+rng()*.12;
@@ -4829,7 +4833,7 @@ export function applyRaids(state:GameState,raids:{id:string;name:string;co:strin
 
 /** Remove server secrets (the random seed) before sending state to the browser. */
 /* the seed and every position derived from it stay on the server: S.dice holds the named streams' positions, and with them the next board vote or listing day could be read in the browser */
-export function publicState(state:GameState){const {seed,bsm,dice,...rest}=state as any;return rest}
+export function publicState(state:GameState){const {seed,bsm,dice,brainStartedAt,...rest}=state as any;return rest}
 
 /** An empty state for the start screen. */
 export function introState(){return fresh()}

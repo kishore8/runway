@@ -69,9 +69,10 @@ export function habitCause(kind: string | null | undefined, f: Features): [strin
 export function learnedWeight(kind: string | null | undefined, f: Features): number {
   const L = kind ? W.LEARNED[kind] : null;
   if (!L) return 1;
-  let z = 0;
-  for (const k in L) z += L[k] * (f[k] ?? 0);
-  return Math.exp(Math.max(-2, Math.min(2, z)));
+  let z = L._center ?? 0;
+  for (const k in L) if (k !== '_center') z += L[k] * (f[k] ?? 0);
+  if (!Number.isFinite(z)) return 1;
+  return Math.max(0.9, Math.min(1.1, Math.exp(z)));
 }
 
 /** Everything that decides an event kind's weight, as named factors (for explaining and logging). */

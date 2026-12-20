@@ -1,4 +1,5 @@
 import 'server-only';
+import { publicRun } from '@/lib/engine2/train/launch';
 import { after } from 'next/server';
 import { adminClient } from '@/lib/supabase/server';
 import '@/lib/engine/content'; // story arcs: server only
@@ -70,6 +71,7 @@ export async function createGame(userId: string, state: GameState, slot: Slot = 
     if (slot !== 'main') throw new Error('Season and team companies need the latest database update.');
     old = (await db().from('games').update(end).eq('user_id', userId).eq('status', 'active').select('id')).data;
   } else if (r0.error) throw r0.error;
+  state.brainStartedAt = Date.now();
   const base = { user_id: userId, state, company: state.co, sector: state.sector, city: state.city };
   const ins = slot === 'main' && !r0.error ? { ...base, slot } : slot === 'main' ? base : { ...base, slot, ...extra };
   const { data, error } = await db().from('games').insert(ins).select('id,user_id,state,version,status').single();
@@ -264,6 +266,9 @@ export function forClient(state: GameState) {
  *  Anonymous: no user id, only a random game id. Never blocks the ending if the table is missing. */
 async function recordBrainSamples(s: GameState) {
   try {
+    // Once launched, never mix a prelaunch save finishing late into the public export.
+    const launch = process.env.RUNWAY_PUBLIC_LAUNCH_AT;
+    if (launch && !publicRun(s.brainStartedAt, launch)) return;
     const rows = (s.bsm || []) as { mi: number; v: number[]; kind: string; wv: number }[];
     if (!rows.length) return;
     const game = crypto.randomUUID();
