@@ -1,7 +1,6 @@
-import Link from 'next/link';
 import HomeExperience from './home-experience';
 
-/* The title screen, with the founder set-up right below it. Play scrolls down to the set-up. */
+/* The title screen, with the founder set-up right below it. Play, its one option, scrolls down to the set-up. */
 export default function Home() {
   return (
     <>
@@ -23,7 +22,6 @@ export default function Home() {
           <p>A startup strategy game set in India</p>
           <nav aria-label="Game menu">
             <a className="title-play" href="#start">Play <span aria-hidden="true">↓</span></a>
-            <Link href="/leaderboard">Hall of fame</Link>
           </nav>
         </div>
         <footer><span /><span>Bengaluru &nbsp; / &nbsp; Karnataka</span></footer>

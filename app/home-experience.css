@@ -82,3 +82,8 @@ body:has(.first-night){background:#071321;color:#fff3db}
 @media(prefers-reduced-motion:no-preference){html:has(.first-night){scroll-behavior:smooth}}
 /* The title screen above already carries the lettering, so the set-up starts with its own line. */
 .rw-title+.first-night .lane-desk h1{display:none}
+/* Title screen on the home page: the garage at night behind the lettering, mirrored so the lit garage sits
+   to the right of the title instead of under it (the sign in the painting is blank, so nothing reads backwards). */
+.rw-title:has(+.first-night){background:#06131e}
+.rw-title:has(+.first-night)::after{content:'';position:absolute;inset:0;z-index:-2;background:url('/runway/first-night.webp') 30% 60%/cover no-repeat;transform:scaleX(-1)}
+@media(max-width:700px){.rw-title:has(+.first-night)::after{background-position:22% 40%}}
