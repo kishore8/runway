@@ -65,7 +65,7 @@ export const db = new Db();
 
 const STUB: Record<string, string> = {
   'server-only': 'export {};',
-  'next/server': 'export const NextResponse = { json: (b, i = {}) => new Response(JSON.stringify(b), { status: i.status || 200, headers: { "content-type": "application/json" } }) }; export const after = (f) => { globalThis.__after = Promise.resolve().then(f); };',
+  'next/server': 'export const NextResponse = { json: (b, i = {}) => new Response(JSON.stringify(b), { status: i.status || 200, headers: { "content-type": "application/json", ...(i.headers || {}) } }) }; export const after = (f) => { globalThis.__after = Promise.resolve().then(f); };',
   '@anthropic-ai/sdk': 'export default class Anthropic { messages = { create: async (x) => { if (globalThis.__ai) return globalThis.__ai(x); throw new Error("no AI in tests"); } }; }',
   '@/lib/supabase/server': 'const c = () => globalThis.__testDb.client(); export const adminClient = c, anonClient = c, userClient = async () => c(); export const requireUser = async () => globalThis.__testUser;',
 };
