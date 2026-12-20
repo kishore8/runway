@@ -2378,7 +2378,7 @@ function garageTeam(){
  const p=S.firstHireId&&(S.ppl||[]).find((x:any)=>x.id===S.firstHireId)
  if(p){
   const waiting=(S.inbox||[]).find((m:any)=>m.pid===p.id&&!m.res)
-  if(waiting)return `<button class="filing-next" data-act="inbox">${esc(p.n)} · ${esc(waiting.title)}</button>`
+  if(waiting)return `<button class="filing-next" data-act="inbox">${String(waiting.title||"").startsWith(p.n)?"":esc(p.n)+" · "}${esc(waiting.title)}</button>` /* their own messages already open with their name */
   const memory=p.mem?.[p.mem.length-1]
   const line=S.mi===p.mi?(p.pr?'“I wrote it on the back of receipt #001. In six months I get to lead a launch.”':'“Thanks for being straight with me. Let’s get that first customer back.”'):null
   return `<details class="lesson" data-lesson="garage-employee" ${line?'open':''}>
@@ -3786,6 +3786,8 @@ function cityTeamsHTML(){const T=E.cityTeams&&E.cityTeams();if(!T||T.length<2)re
    <p class="ct-lead">${t.lead?`City lead: <b>${esc(t.lead.n)}</b> (${esc(t.lead.role)}) <button class="btn alt sm" data-act="cityLead" data-v="${t.ix}|">Step down</button>`:cand.length?`No city lead. ${cand.map((p: any)=>`<button class="btn alt sm" data-act="cityLead" data-v="${t.ix}|${esc(p.id)}">Make ${esc(p.n)} lead</button>`).join(' ')}`:'No city lead yet. People you hire and keep can lead a city.'}</p>
    ${t.lvl&&free>0?`<div class="ct-hire">${t.roles.map((r: any)=>{const c=hireCost(r),dis=S.cash<c;return `<button class="btn sm" data-act="hireC" data-v="${r}|${t.ix}" ${dis?'disabled':''}>Hire ${esc(lcN(rn(r)))} · ${money(c)}</button>`}).join('')}</div>`:t.lvl?`<p class="muted">Every desk in ${esc(t.city)} is filled. Upgrade the office for more.</p>`:''}</div></details>`}).join('')}</section>`}
 function seatsHTML(){const d=E.seatInfo();if(!d)return '';const cs=d.cities.filter(c=>c.desks>0);
+ /* one city and no empty desk: the box has nothing to say, so it is not drawn (it showed as an empty card) */
+ if(cs.length<2&&!d.gaps.length)return cityTeamsHTML();
  return `<div class="seats">${cs.length>1?`<div class="seat-cities">${cs.map(c=>`<span class="pill ${c.used>=c.desks?'':'good'}">${esc(c.city)} ${c.used>c.desks?`${c.used-c.desks} over`:`${c.used} of ${c.desks}`}</span>`).join('')}</div>`:''}${d.gaps.length?`<p class="hire-tip">Empty desks waiting for their person: ${d.gaps.map(g=>`<b>${esc(g.building)}</b> (${g.n} desk${g.n>1?'s':''}: ${esc(lcN(g.roleName))})`).join(', ')}.</p>`:''}</div>${cityTeamsHTML()}`}
 function founderRecordHTML(){
  const info=E.trackInfo()

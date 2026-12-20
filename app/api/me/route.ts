@@ -18,6 +18,8 @@ export async function GET() {
   return NextResponse.json({
     wallet: w, missions: m, skins: SKINS, prices: { wildcard: CONFIG.wildcardGemPrice },
     guest: !!(user as any).is_anonymous,
+    // a company to go back to on /play (the home page offers "Continue your company" only when there is one)
+    active: !!row && (row.state as any)?.phase !== 'intro',
     founder: f, season: { id: seasonId(), endsIn: seasonEndsIn(), rank, reward },
   });
 }

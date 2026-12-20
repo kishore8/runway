@@ -1422,6 +1422,8 @@ body.stage .ph-hq .city-dock .capacity-link{background:#ffd4bd;color:#521e13}
 @media(min-width:901px){
  body.stage .shell.ph-garage .wctl{right:var(--free-r);bottom:var(--gap)}
  body.stage .shell.ph-garage:not(.side-off) .wctl{bottom:calc(var(--belowh,0px) + 2 * var(--gap))}
+ /* panel closed at HQ: the Overview tab sits on the right edge at mid height, where the camera buttons also land; keep them clear of it */
+ body.stage .shell.side-off:not(.ph-garage) .wctl{right:calc(40px + var(--gap))}
  body.stage .shell:not(.side-off) .sky-nav{left:calc((100% - var(--sidew)) / 2);max-width:calc(100% - var(--sidew) - 40px)}
 }
 @media(max-width:760px){
