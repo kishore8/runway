@@ -31,7 +31,7 @@ test('play time counts only while visible, caps long gaps, and passes 5 and 15 m
   assert.deepEqual(got, ['min5']);
   assert.ok(r.act < 310);
   for (let i = 0; i < 700; i++) got.push(...tick(r, 1, T0 + 400e3 + i * 1000));
-  assert.deepEqual(got, ['min5', 'min15']);
+  assert.deepEqual(got, ['min5', 'min10', 'min15']);
 });
 
 test('an existing company or a founder with past runs is not a new player', () => {
@@ -85,4 +85,18 @@ test('every step has a label on the health page and the server accepts it', asyn
   const route = fs.readFileSync(new URL('../app/api/ops/step/route.ts', import.meta.url), 'utf8');
   for (const k of STEPS) assert.match(page, new RegExp(`\\b${k}: '`), `no label for step ${k}`);
   assert.match(route, /z\.enum\(STEPS\)/);
+});
+
+test('the different sheets a new player opens in their first ten minutes are counted once each and sent with the ten-minute step', async () => {
+  const F = await import('../lib/client/funnel.ts');
+  const r = F.fresh(T0); F.opened(r, T0);
+  assert.equal(F.sheet(r, 'build'), false, 'nothing counts before a company exists');
+  F.observe(r, { phase: 'garage', mi: 0, mrr: 0, team: 0 }, T0);
+  assert.equal(F.sheet(r, 'build'), true); assert.equal(F.sheet(r, 'build'), false, 'the same sheet twice is one sheet');
+  assert.equal(F.sheet(r, 'event'), true); assert.equal(F.sheet(r, ''), false);
+  for (let i = 0; i < 600; i++) F.tick(r, 1, T0 + i * 1000);
+  assert.equal(F.sheet(r, 'team'), false, 'after ten minutes of play the count is closed');
+  assert.equal(F.payload(r, 'min10', T0 + 700e3).n, 2);
+  assert.equal('n' in F.payload(r, 'min5', T0 + 700e3), false, 'only the ten-minute step carries it');
+  const back = F.load(JSON.stringify(r))!; assert.deepEqual(back.sheets, ['build', 'event'], 'it survives a reload');
 });

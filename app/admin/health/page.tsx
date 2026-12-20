@@ -75,6 +75,7 @@ const STEP_LABEL: Record<(typeof STEPS)[number], string> = {
   min5: '5 minutes of play',
   month3: 'Reached month 3',
   campus: 'Moved into the campus',
+  min10: '10 minutes of play',
   min15: '15 minutes of play',
   month12: 'Reached month 12',
   back: 'Came back on a later day',
@@ -102,12 +103,16 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
   const admins = (process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
   if (!user?.email || !admins.includes(user.email.toLowerCase())) notFound();
   const hours = Math.min(720, Math.max(1, Number((await searchParams).h) || 24));
-  const [{ data, error }, fun, fs, ret] = await Promise.all([
+  const [{ data, error }, fun, fs, ret, sheets] = await Promise.all([
     adminClient().rpc('ops_summary', { p_hours: hours }),
     adminClient().rpc('funnel_summary', { p_hours: hours }),
     adminClient().rpc('first_session_summary', { p_hours: hours }),
     adminClient().rpc('retention_summary', { p_days: 90 }),
+    // how many different sheets a new player opened in their first ten minutes of play (sent with the 'min10' step)
+    adminClient().from('ops_events').select('meta').eq('kind', 'step').eq('route', 'min10').gte('at', new Date(Date.now() - hours * 3600e3).toISOString()).limit(2000),
   ]);
+  const sheetCounts = ((sheets.data || []) as { meta: { n?: number } | null }[]).map((r) => r.meta?.n).filter((v): v is number => typeof v === 'number').sort((a, b) => a - b);
+  const sheetMedian = sheetCounts.length ? sheetCounts[Math.floor(sheetCounts.length / 2)] : null;
   const first = (fs.data || {}) as FirstSession;
   const cohort = first.steps?.opening_v2?.n || 0;
   const completed = first.steps?.opening_15?.n || 0;
@@ -189,6 +194,7 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
                 })}
               </tbody>
             </table>
+            <p className="muted">Different sheets opened in the first ten minutes of play: {sheetMedian == null ? 'no players have reached ten minutes in this window' : <><b>{sheetMedian}</b> (median of {sheetCounts.length} player{sheetCounts.length === 1 ? '' : 's'}). The target is to halve it.</>}</p>
             <h3>Other milestones and choices</h3>
             <p className="muted">Independent totals for first-day play, including older versions where tracked. Hiring is optional. Return visits are counted separately after the first day.</p>
             <table className="pl wide books">

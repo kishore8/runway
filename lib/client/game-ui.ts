@@ -3666,6 +3666,19 @@ function campaignButton(action:'expand'|'attack',i:number,cost:number){
  return `<div class="rw-spend"><button class="btn" data-act="${action}" data-v="${i}" ${left<0?'disabled':''}>${money(cost)}</button><small>${left<0?money(-left)+' short':money(left)+' left'}</small></div>`
 }
 const queueFull=()=>busy()>=S.builders&&Campus.queue(S).length>=Campus.queueLimit
+/* One message per sheet. The build sheet used to open with up to five notices stacked above the list of buildings.
+   It now shows the one that matters most right now (no free builder, then a key building this business is missing,
+   then the queue, then what is next on campus) and folds the rest away, one tap from view. */
+function buildNotices(bc: any){
+ const out:string[]=[],full=busy()>=S.builders,q=queuePanel(),k=E.kitInfo(),gaps=(k&&k.gaps.filter((x: any)=>!x.city||x.city===bc))||[]
+ if(full)out.push(`<p class="hire-tip"><b>All builders are busy.</b> ${S.builders<3?`Queue up to three jobs across your cities. Pay now to reserve a plot, or hire another crew.</p><button class="btn" data-act="builder">Hire a builder · ${money(E.builderCost())}</button>`:'Queue up to three paid jobs. They start in order.</p>'}${q}`)
+ if(gaps.length)out.push(`<p class="hire-tip"><b>${esc(bizInfo().label)}:</b> still missing ${gaps.map((x: any)=>`<b>${esc(x.n)}</b>`).join(', ')}. ${esc(gaps[0].why)}</p>`)
+ if(!full&&q)out.push(q)
+ const outlook=campusOutlook();if(outlook)out.push(outlook)
+ out.push(`<p class="hire-tip"><b>${esc(bizInfo().label)}:</b> buildings marked Key do more for this kind of business.</p>`)
+ const rest=out.slice(1)
+ return out[0]+(rest.length?`<details class="fold"><summary>More about this plot<span>${rest.length} more note${rest.length===1?'':'s'}</span></summary>${rest.join('')}</details>`:'')
+}
 function queuePanel(){
  const orders=Campus.queue(S)
  if(!orders.length)return ''
@@ -3714,7 +3727,7 @@ function campusPage(t?:string){
 
 let pendingShow=0
 function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTimeout(()=>{try{const op=!!$('#modal.on');document.body.classList.toggle('sheet-open',op);if(op)pauseMilestone();else if(CELQ.length)setTimeout(showMilestone,400)}catch(e){}},0);{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){/* show each result once, even if a later server answer still carries it */const key='evout:'+(P.id?(S.co||'')+'#'+P.id:String(P.r.luck||'')+String(P.r.t||''));const again=NOTEDK===key||NOTESEEN.has(key);NOTED=P;NOTEDK=key;NOTESEEN.add(key);if(!again)noteShow(P);send({type:'dismiss'});return}
- /* the daily stand-up is good news, not a decision: a notice, not a popup */if(!LM&&P&&P.k==='daily'&&NOTED!==P){NOTED=P;const dk='daily:'+P.n;if(!NOTESEEN.has(dk)){NOTESEEN.add(dk);noteShow({r:{luck:'Daily stand-up.',t:`Day ${P.n} streak: morale +${P.mo||5}, hype +${P.hy||5}. Come back tomorrow to keep it going.`}})}send({type:'dismiss'});return}}const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!md||!sh||!MOUNTED)return;const wasOpen=md.classList.contains('on')
+ /* the daily stand-up is good news, not a decision: a notice, not a popup */if(!LM&&P&&P.k==='daily'&&NOTED!==P){NOTED=P;const dk='daily:'+P.n;if(!NOTESEEN.has(dk)){NOTESEEN.add(dk);noteShow({r:{luck:'Daily stand-up.',t:`Day ${P.n} streak: morale +${P.mo||5}, hype +${P.hy||5}. Come back tomorrow to keep it going.`}})}send({type:'dismiss'});return}}const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!md||!sh||!MOUNTED)return;if(M)fnSheet(M.k);const wasOpen=md.classList.contains('on')
  if(!M){
   md.classList.remove('on','rw-screen','rw-still');sh._h=''
   if(pendingShow){
@@ -3770,7 +3783,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='need')h=`<h2>${esc(M.t)}</h2><p style="font-size:17px">${esc(M.d)}</p><div class="choices">${(M.acts||[]).map((a: any,i: any)=>`<button class="btn alt" data-act="needGo" data-v="${i}">${esc(a.l)}</button>`).join('')}<button class="btn alt" data-act="close">Not now</button></div>`;
  else if(M.k==='note'){const R=NOTE||{r:{t:''}};h=`<p style="font-size:17px">${esc(R.r.luck?R.r.luck+' ':'')}${esc(R.r.t)}</p>${fxChips(R.r.fx||{},R.r.side)}${R.learn?`<div class="learn"><b>💡 In real life</b><p>${esc(R.learn)}</p></div>`:''}<div class="row"><button class="btn" data-act="close">OK</button></div>`}
  else if(M.k==='evout')h=`<p style="font-size:17px">${esc(M.r.luck?M.r.luck+' ':'')}${esc(M.r.t)}</p>${fxChips(M.r.fx||{},M.r.side)}${M.learn?`<div class="learn"><b>💡 In real life</b><p>${esc(M.learn)}</p></div>`:''}${othersHTML()}<div class="row">${M.r.raise?`<button class="btn" data-act="openRaise">Review the term sheet</button>`:''}${M.r.city?`<button class="btn" data-act="goCity" data-v="${esc(M.r.city)}">Travel to ${esc(M.r.city)}</button>`:''}<button class="btn ${M.r.city?'alt':''}" data-act="close">OK</button></div>`;
- else if(M.k==='build'){const bc=cityOf(M.i);h=`<h2>Build on this plot</h2>${campusOutlook()}${queuePanel()}<p class="muted">${esc(bc)} · builders free: ${S.builders-busy()} of ${S.builders}</p>${busy()>=S.builders?`<p class="hire-tip"><b>All builders are busy.</b> ${S.builders<3?`Queue up to three jobs across your cities. Pay now to reserve a plot, or hire another crew.</p><button class="btn" data-act="builder">Hire a builder · ${money(E.builderCost())}</button>`:'Queue up to three paid jobs. They start in order.</p>'}`:''}<p class="hire-tip"><b>${esc(bizInfo().label)}:</b> buildings marked Key do more for this kind of business.${(()=>{const k=E.kitInfo();const g=k&&k.gaps.filter(x=>!x.city||x.city===bc);return g&&g.length?` Still missing: ${g.map(x=>`<b>${esc(x.n)}</b>`).join(', ')}. ${esc(g[0].why)}`:''})()}</p><div class="blist">${(()=>{const K=E.keyFor().b,N=E.needs().filter(x=>x.k==='b').map(x=>x.t);return Object.keys(B).filter(t=>t!=='hq'&&E.bOK(t)).sort((a,b)=>((N.includes(b)?2:0)+(K.includes(b)?1:0))-((N.includes(a)?2:0)+(K.includes(a)?1:0)))})().map(t=>{const c=cost(t,1),need=B[t].need||0,lock=hqL()<need,ok=count(t,bc)<maxN(t,bc)&&!lock,isKey=E.keyFor().b.includes(t),nd=E.needs().find(x=>x.k==='b'&&x.t===t);
+ else if(M.k==='build'){const bc=cityOf(M.i);h=`<h2>Build on this plot</h2><p class="muted">${esc(bc)} · builders free: ${S.builders-busy()} of ${S.builders}</p>${buildNotices(bc)}<div class="blist">${(()=>{const K=E.keyFor().b,N=E.needs().filter(x=>x.k==='b').map(x=>x.t);return Object.keys(B).filter(t=>t!=='hq'&&E.bOK(t)).sort((a,b)=>((N.includes(b)?2:0)+(K.includes(b)?1:0))-((N.includes(a)?2:0)+(K.includes(a)?1:0)))})().map(t=>{const c=cost(t,1),need=B[t].need||0,lock=hqL()<need,ok=count(t,bc)<maxN(t,bc)&&!lock,isKey=E.keyFor().b.includes(t),nd=E.needs().find(x=>x.k==='b'&&x.t===t);
   return `<div class="bitem">${sprite(t,1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd?' <span class="tag need">Needed now</span>':''}${isKey?' <span class="tag key">Key</span>':''}${nd?`<div class="need-why">${esc(nd.why)}</div>`:''} <span class="muted">${count(t,bc)}/${maxN(t,bc)}</span><div class="muted">${bdesc(t)}</div></div><button class="btn" data-act="build" data-v="${t}" ${!ok||S.cash<c||queueFull()?'disabled':''}>${lock?'HQ '+need:ok?queueFull()?'Queue full':(busy()>=S.builders?'Queue · ':'')+money(c):'Max'}</button></div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Cancel</button>`}
  else if(M.k==='bld'){const b: any=S.b.find((x: any)=>x.i===M.i);if(!b){LM=null;return renderModal()}const bc=cityOf(b.i),br=b.t==='hq'&&bc!==S.city,n=b.lvl+1,c=cost(b.t,n),p=b.lvl&&!b.up?prod(b):null,mx=n>maxL(b.t,bc);
   h=`<div class="bitem" style="border:0;padding:0">${sprite(b.t,b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t,bc)}</span></div><span></span></div><p>${br?'Your office in '+esc(bc)+'. Upgrade it to build more here. It can never be bigger than your main HQ.':bdesc(b.t)}</p>
@@ -3871,6 +3884,8 @@ function fnSend(ks:FNL.Step[]){
    ms=>new Promise(resolve=>setTimeout(resolve,ms)))
  }
 }
+/* each different kind of sheet a new player opens in their first ten minutes is counted once (funnel.ts) */
+function fnSheet(kind: any){try{if(FN&&FNSEEN&&SLOT==='main'&&kind&&FNL.sheet(FN,String(kind)))fnSave()}catch(e){}}
 function fnOpen(){try{FN=FNL.load(localStorage.getItem(FNL.KEY))||FNL.fresh(Date.now());FNSEEN=false;fnSave()}catch(e){FN=null}}
 const earlySetup=new Set<FNL.Step>()
 function fnHit(k: FNL.Step){if(!FNSEEN){if(SLOT==='main'&&k.startsWith('intro_'))earlySetup.add(k);return}if(FN&&SLOT==='main'&&FNL.mark(FN,k,Date.now()))fnSend([k])}

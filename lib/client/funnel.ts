@@ -29,6 +29,7 @@ export const STEPS = [
   'min5', // 5 minutes of active play
   'month3',
   'campus', // moved out of the garage into the campus
+  'min10', // 10 minutes of active play; carries how many different sheets the player had opened by then
   'min15', // 15 minutes of active play
   'month12',
   'back', // opened the game again on a later day (India time)
@@ -41,7 +42,7 @@ const DAY = 864e5;
 const FIRST_DAY = DAY;
 const RETIRE = 8 * DAY;
 
-export type Rec = { id: string; t0: number; day: string; act: number; done: string[]; on: boolean; runKey?: number; sector?: string };
+export type Rec = { id: string; t0: number; day: string; act: number; done: string[]; on: boolean; runKey?: number; sector?: string; /** kinds of sheet opened in the first ten minutes of play */ sheets?: string[] };
 export type Snap = { phase: string; mi: number; mrr: number; team: number; runKey?: number; sector?: string; workplace?: { site: number | null; opened: boolean };
   firstOrder?: unknown; firstHireId?: unknown; candidates?: boolean; beat?: string;
   flags?: { rivalMet?: string; crisisMet?: string; angelMet?: string } };
@@ -58,7 +59,7 @@ export function load(raw: string | null): Rec | null {
   try {
     const r = JSON.parse(raw);
     if (!r || typeof r.id !== 'string' || !/^[a-z0-9]{8,24}$/.test(r.id) || !Number.isFinite(r.t0)) return null;
-    return { id: r.id, t0: r.t0, day: String(r.day || istDay(r.t0)), act: Math.max(0, Number(r.act) || 0), done: Array.isArray(r.done) ? r.done.filter((k: unknown) => typeof k === 'string') : [], on: r.on !== false, ...(Number.isInteger(r.runKey) ? { runKey: r.runKey, sector: r.sector } : {}) };
+    return { id: r.id, t0: r.t0, day: String(r.day || istDay(r.t0)), act: Math.max(0, Number(r.act) || 0), done: Array.isArray(r.done) ? r.done.filter((k: unknown) => typeof k === 'string') : [], on: r.on !== false, ...(Number.isInteger(r.runKey) ? { runKey: r.runKey, sector: r.sector } : {}), ...(Array.isArray(r.sheets) ? { sheets: r.sheets.filter((k: unknown) => typeof k === 'string').slice(0, SHEET_CAP) } : {}) };
   } catch {
     return null;
   }
@@ -141,12 +142,25 @@ export function tick(rec: Rec, sec: number, now: number): Step[] {
   rec.act += Math.max(0, Math.min(sec, 5));
   const out: Step[] = [];
   if (rec.act >= 300 && mark(rec, 'min5', now)) out.push('min5');
+  if (rec.act >= SHEET_WINDOW && mark(rec, 'min10', now)) out.push('min10');
   if (rec.act >= 900 && mark(rec, 'min15', now)) out.push('min15');
   return out;
 }
 
 /** What the browser sends for one step: the record id, the step, and seconds of play so far. */
-export const payload = (rec: Rec, k: Step, now: number) => ({ ...(rec.sector ? { sector: rec.sector } : {}), f: rec.id, k, t: Math.round(rec.act), el: Math.max(0, Math.round((now - rec.t0) / 1000)) });
+export const payload = (rec: Rec, k: Step, now: number) => ({ ...(rec.sector ? { sector: rec.sector } : {}), ...(k === 'min10' ? { n: (rec.sheets || []).length } : {}), f: rec.id, k, t: Math.round(rec.act), el: Math.max(0, Math.round((now - rec.t0) / 1000)) });
+
+/* How much a new player has to learn: each different kind of sheet they open in their first ten minutes of play is
+   counted once, and the count travels with the 'min10' step. The target is to halve it. */
+export const SHEET_WINDOW = 600, SHEET_CAP = 80;
+/** Notes that a kind of sheet was opened. Returns true the first time, within the first ten minutes of play. */
+export function sheet(rec: Rec, kind: string): boolean {
+  if (!rec.on || !kind || rec.act >= SHEET_WINDOW || !rec.done.includes('started')) return false;
+  const s = (rec.sheets = rec.sheets || []);
+  if (s.includes(kind) || s.length >= SHEET_CAP) return false;
+  s.push(kind);
+  return true;
+}
 
 // Keep original play time during a short outage. Never resend an ambiguous write.
 export async function deliver(step:ReturnType<typeof payload>,

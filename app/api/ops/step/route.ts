@@ -13,6 +13,7 @@ const Body = z
     sector: z.string().regex(/^[a-z0-9_-]{1,40}$/i).optional(),
     t: z.number().int().min(0).max(30 * 86400), // seconds of visible play so far
     el: z.number().int().min(0).max(30 * 86400), // seconds since the game first opened in this browser
+    n: z.number().int().min(0).max(80).optional(), // with 'min10': different kinds of sheet opened in the first ten minutes
   })
   .strict();
 
@@ -24,11 +25,11 @@ export async function POST(req: Request) {
   if (!b.success) return NextResponse.json({ ok: false }, { status: 400 });
   const user = await requireUser().catch(() => null);
   // Only acknowledge a saved step. A rejected write may be retried by the client.
-  const {f,k,t,el,sector}=b.data;
+  const {f,k,t,el,sector,n}=b.data;
   try {
     const { error } = await adminClient().from('ops_events').insert({
       kind:'step',route:k,msg:'',user_id:user?.id || null,
-      meta:{f,t,el,sector,build:process.env.NEXT_PUBLIC_BUILD}
+      meta:{f,t,el,sector,...(n!=null?{n}:{}),build:process.env.NEXT_PUBLIC_BUILD}
     });
     if (!error) return NextResponse.json({ok:true});
     console.error('Opening step rejected', k, error.code);
