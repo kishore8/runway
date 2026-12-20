@@ -502,20 +502,74 @@ function studioAnnex(id:string){
   g.add(rake)
   for(const x of [.13,.36,.59])g.add(box(.17,.28,.13,0xd7a567,x,.73,.13),
    box(.12,.09,.016,steel,x,.73,.202),box(.17,.035,.05,0x92533a,x,.88,.13))
- }else if(['chips','agri','shoes','skincare','razor'].includes(id)){
+ }else if(id==='health'){
+  // Examination couch, a privacy screen, a vital-sign monitor and a lit cross.
+  g.add(box(.76,.9,.05,0xb9e0db,-.36,.59,-.57),box(.66,.22,.45,0x538a9a,-.37,.27,.1),
+   rbox(.8,.12,.48,0xe3f0eb,-.37,.43,.1,.035),rbox(.22,.115,.4,0x8bbecb,-.62,.53,.1,.035),
+   box(.15,.53,.04,0xef8867,-.35,.81,-.52),box(.53,.15,.04,0xef8867,-.35,.81,-.52),
+   box(.56,.46,.46,0xd4ece8,.44,.35,.06),box(.49,.35,.08,steel,.44,.78,.04))
+  for(let i=0;i<6;i++)g.add(box(.045,[.04,.09,.23,.13,.04,.05][i],.025,0x66f4c9,.27+i*.067,.78,.1))
+ }else if(id==='solar'){
+  const panel=new THREE.Group()
+  panel.add(box(1.4,.86,.07,0x9bbfda))
+  for(let y=-1;y<=1;y++)for(let x=-2;x<=2;x++)panel.add(box(.246,.247,.026,0x244782,x*.27,y*.27,.05))
+  panel.position.set(0,.76,-.08);panel.rotation.x=-.51
+  g.add(panel,box(.18,.51,.18,steel,0,.35,-.17),box(1.19,.09,.59,brass,0,.17,-.06))
+  for(const x of [-.55,.55])g.add(box(.25,.27,.22,0xe8e6d5,x,.26,.51),box(.14,.065,.03,0x39bcac,x,.32,.63))
+ }else if(id==='prop'){
+  // Architectural maquette, landscaped paths and a model tower under construction.
+  g.add(box(1.44,.3,.62,steel,0,.27,.04),box(1.55,.08,.79,0x94ad85,0,.46,.04),
+   box(1.52,.02,.085,0xf9ddba,0,.51,.26))
+  for(let i=0;i<4;i++){
+   const x=(i-1.5)*.35,h=[.32,.63,.48,.22][i]
+   g.add(box(.27,h,.31,0xf3e6cf,x,.5+h/2,-.032),box(.29,.04,.34,brass,x,.5+h,-.032))
+   for(let y=.58;y<.48+h;y+=.12)g.add(box(.21,.05,.024,0x437692,x,y,.129))
+  }
+ }else if(id==='edtech'){
+  g.add(box(1.42,.72,.07,brass,0,.81,-.49),box(1.34,.65,.05,0x1c4851,0,.81,-.44))
+  for(let i=0;i<4;i++)g.add(box(.46-i*.06,.024,.018,0xeadfc1,-.3,.98-i*.095,-.4),
+   box(.084,.08+i*.08,.02,0xffc768,.14+i*.125,.6+i*.04,-.4))
+  for(const x of [-.41,.41])g.add(box(.5,.3,.31,steel,x,.27,.09),
+   box(.59,.07,.36,brass,x,.45,.1),box(.27,.032,.18,0xfff5da,x,.51,.12),box(.32,.22,.25,0x568aa1,x,.23,.51))
+ }else if(id==='agri'){
+  for(let j=0;j<2;j++)for(let i=0;i<3;i++){
+   const x=(i-1)*.48,z=.35-j*.43,y=.24+j*.22
+   g.add(box(.45,.23+j*.44,.39,0xaa703e,x,y,z),box(.46,.046,.4,0xd4a06a,x,.34+j*.44,z))
+   for(let k=-1;k<=1;k++)g.add(cyl(.061,.09,.13,[0xd95738,0x81bd60,0xffcb52][(i+j)%3],x+k*.118,.41+j*.44,z,6))
+  }
+ }else if(['chips','shoes','skincare','razor'].includes(id)){
   g.add(box(1.56,.38,.55,0x805438,0,.31,.04))
   for(const y of [.53,.9]){
    g.add(box(1.55,.065,.55,brass,0,y,.04))
    for(let i=0;i<5;i++){
     const x=(i-2)*.29,color=[0xfbcd75,0x9cd4cd,0xe57453][i%3]
-    if(id==='skincare'||id==='razor')g.add(cyl(.07,.08,.18,color,x,y+.13,.13),cyl(.04,.04,.05,steel,x,y+.245,.13))
-    else g.add(box(.245,id==='shoes'?.12:.23,.22,color,x,y+(id==='shoes'?.095:.15),.13))
+    if(id==='shoes')g.add(rbox(.246,.083,.14,color,x,y+.1,.12,.028),box(.24,.027,.144,0xfff3e1,x,y+.057,.12),
+     box(.104,.08,.138,color,x-.065,y+.16,.12))
+    else if(id==='razor')g.add(box(.048,.18,.055,steel,x,y+.13,.13),box(.16,.06,.069,0xc9dfef,x,y+.23,.13))
+    else if(id==='skincare')g.add(cyl(.07,.08,.18,color,x,y+.13,.13),cyl(.04,.04,.05,steel,x,y+.245,.13))
+    else g.add(box(.214,.23,.16,color,x,y+.15,.13).rotateZ(i%2?.08:-.08),box(.128,.068,.026,0xffefc3,x,y+.145,.217))
    }
   }
  }else if(id==='ev'||id==='qcom'||id==='food'||id==='logistics'){
   g.add(box(1.45,.31,.42,steel,0,.27,-.29),box(1.53,.06,.45,brass,0,.45,-.29))
-  for(let j=0;j<3;j++)g.add(box(.31,.24,.32,0xdfb26b,j*.43-.43,.59,-.28))
+  for(let j=0;j<3;j++){
+   const x=j*.43-.43
+   if(id==='ev')g.add(box(.3,.55,.25,0x455978,x,.76,-.28),box(.19,.088,.025,0x84efc8,x,.93,-.145),
+    box(.19,.24,.03,0x273a4f,x,.68,-.145))
+   else if(id==='food')g.add(cyl(.175,.155,.18,0xe5dbbe,x,.58,-.22),cyl(.105,.18,.075,0xb5c6cc,x,.71,-.22),
+    cyl(.043,.043,.05,steel,x,.77,-.22))
+   else if(id==='qcom')g.add(box(.33,.34,.32,[0xffc452,0x46a5a5,0xe07145][j],x,.66,-.24),
+    box(.18,.045,.026,steel,x,.74,-.07))
+   else g.add(box(.31,.24,.32,0xdfb26b,x,.6,-.28),box(.082,.25,.33,0xf3d5a5,x,.6,-.28))
+  }
   scooter(g,-.43,.55,brass,.18);scooter(g,.27,.51,0xd75f42,.18)
+ }else if(id==='upi'){
+  g.add(box(1.39,.42,.48,0x476689,0,.33,.04),box(1.54,.07,.56,brass,0,.57,.04))
+  for(const x of [-.42,.42]){
+   g.add(box(.33,.52,.085,steel,x,.878,.03),box(.27,.39,.02,0xd7f3f3,x,.91,.08),
+    box(.175,.043,.014,0x339b95,x,.83,.1),box(.049,.15,.014,0x339b95,x,.89,.1))
+  }
+  g.add(cyl(.14,.15,.22,0xe1eaea,0,.723,.1),cyl(.128,.128,.044,0x26a6a8,0,.854,.1))
  }else{
   g.add(box(1.48,.1,.55,brass,0,.55,-.14))
   for(const x of [-.42,.42])g.add(box(.08,.44,.4,steel,x,.33,-.16),
@@ -1052,6 +1106,56 @@ function visitorStep(u:any,options:number[][]){
  u.wander=2
  return options[rnd(options.length)]
 }
+// The first buyer waits at the counter, receives their order and walks away.
+// Attach to the house, so rebuilding the annex doesn't restart the visit.
+function syncBuyer(){
+ const home=W.home,u=home.userData
+ const open=S.phase==='garage'&&S.workplace?.opened&&S.workplace.lead
+ const key=JSON.stringify([S.co,S.city,S.sector,S.name])
+ if(u.buyer&&(!open||u.visitKey!==key||S.mi>0||S.firstOrder&&RM)){
+  drop(home,u.buyer)
+  u.buyer=null
+ }
+ if(!open||S.mi>0)return
+ if(S.firstOrder){
+  if(u.buyer&&u.paidAt==null)u.paidAt=0
+  return
+ }
+ if(u.buyer)return
+ const guest=mkWalker(0x267b82)
+ guest.position.set(2.22,.12,1.04)
+ guest.rotation.y=Math.PI
+ const goodsOrder=goods()
+ const item=goodsOrder?box(.17,.2,.12,0xe4aa65):box(.09,.15,.024,0x24364a)
+ item.position.set(0,-.21,.035)
+ item.add(box(goodsOrder?.11:.07,goodsOrder?.07:.115,.008,goodsOrder?0xfff1ca:0x9ae7f0,0,0,goodsOrder?.063:.014,false))
+ item.visible=!goodsOrder
+ guest.userData.arms.children[1].add(item)
+ guest.userData.item=item
+ guest.userData.arms.children[1].rotation.x=-1
+ home.add(guest)
+ u.visitKey=key;u.buyer=guest;u.paidAt=null
+}
+function animateBuyer(dt:number){
+ const home=W.home,u=home.userData,g=u.buyer
+ if(!g||u.paidAt==null||!home.visible)return
+ const t=u.paidAt+=dt
+ if(t>=3.1){drop(home,g);u.buyer=null;return}
+ const {arms,legs,item}=g.userData
+ item.visible=true
+ const turn=Math.min(1,Math.max(0,(t-.42)/.58))
+ const walk=Math.max(0,t-1)
+ g.rotation.y=Math.PI-(Math.PI*.62)*turn*turn*(3-2*turn)
+ const swing=Math.sin(walk*10)
+ g.position.set(2.22+walk*.82,.12+Math.abs(swing)*.022,1.04+walk*.32)
+ for(let i=0;i<2;i++){
+  const step=swing*(i?1:-1)
+  legs.children[i].rotation.x=step*.47
+  legs.children[i].children[1].rotation.x=Math.max(0,-step)*.48
+  arms.children[i].rotation.x=i?-1+turn*.78-step*.12:-step*.38
+ }
+ g.scale.setScalar(1-Math.max(0,t-2.8)/.3)
+}
 function stepWalker(w:any,dt:number){
  const u=w.userData
  if(u.pause>0){
@@ -1428,6 +1532,7 @@ function sync3D(){if(!W.on)return;syncSur();try{syncProps()}catch(e){}applyCityT
   W.home.add(W.annex);W.annexId=annexId
  }
  if(W.annex)W.annex.visible=ph==='garage'
+ syncBuyer()
 
  if(W.lm){
   const [x,y,z,s,r]=W.lm.userData.origin;
@@ -1575,6 +1680,7 @@ function qWatch(ms: any){if(W.q==null){W.q=QSTEPS().length-1;W.ft=16;W.qT=0;W.go
 function loop3D(t: any){if(!W.on)return;if(!RM&&W.surM&&W.surM.visible){W.surM.position.y=.45+Math.abs(Math.sin(t/260))*.45;W.surM.rotation.y=t/700}if(!W.el.isConnected){W.on=false;try{W.ro.disconnect();W.r.dispose()}catch(e){}return}requestAnimationFrame(loop3D);
  if(W.noir){W.last=t;return}
  const raw=W.last?t-W.last:16,dt=Math.min(.1,raw/1000);W.last=t;qWatch(raw);
+ if(!RM&&W.home?.userData.buyer)animateBuyer(dt)
  if(!RM&&W.annex?.visible&&W.annex.userData.rake)W.annex.userData.rake.rotation.y=t/820
  if(W.annex?.visible&&W.annex.userData.elapsed!=null){
   const elapsed=W.annex.userData.elapsed+=dt
@@ -1852,7 +1958,9 @@ function milestoneStage(m:any,content:string){
  const listing=m.k==='listed',level=m.k==='goal'?(m.raise>=1e9?2:1):0
  const chapter=listing?'Opening bell':level?m.g.n:'First campus'
  const headline=listing?esc(S.sme||countryInfo(S).exchange):level?money(m.raise):esc(S.city)
- const memory=chapterMemory()
+ const receipt=S.firstOrder
+ const memory=receipt?.paid&&listing?'Receipt #001 · '+receipt.buyer+' paid '+money(receipt.paid)+' in '+receipt.city+'. Today the company opens for trading.':
+  receipt?.paid&&level&&m.raise>=receipt.paid?'From '+money(receipt.paid)+' on receipt #001 to a round worth '+fmt(Math.round(m.raise/receipt.paid))+' first orders.':chapterMemory()
  const sub=listing?'First day of trading':level?'Capital raised':'Headquarters open'
  return `<div class="rw-film">
    ${ventureScene(listing,level)}
@@ -1879,6 +1987,7 @@ function founderKeepsake(){
 function chapterMemory(){
  const p=(S.ppl||[]).find((q:any)=>q.id===S.firstHireId)
  if(p?.career?.rescue)return p.n+' saved a difficult month after you gave them the lead.'
+ if(S.handover?.stage==='held'||S.handover?.stage==='recovered')return S.handover.line
  if(S.lastDefection)return S.lastDefection.n+' left for '+S.lastDefection.rival+'.'
  if(p&&S.personalTime?.coveredBy===p.id)return p.n+' ran the weekend shift. You got to go home.'
  if(p?.career?.kept)return 'You kept the promise you made to '+p.n+'.'
@@ -1903,12 +2012,13 @@ function turningPoint(kind:string,amount=0){
  const dark=['broke','burnout','ousted'].includes(kind)||(kind==='acq'&&S.payout===0)
  const scale=kind==='round'?(amount>=1e9?2:amount>=1e7?1:0):0
  if(kind==='round')captions.round=['Funds received','Round closed','The city lights up'][scale]
+ const memory=dark&&S.handover?.stage==='closed'&&S.handover.lost?S.handover.name+' took '+fmt(S.handover.lost)+' customers to '+S.handover.rival+'.':chapterMemory()
  const image=cityArt(S.city,scale===2||dark?2:1,S.b?.find((b:any)=>b.t==='hq')?.lvl||0,dark,[]).replaceAll('rw-','turn-')
  const metric=kind==='round'?money(amount):kind==='acq'?money(S.payout??(S.sold||0)*S.own/100):
   kind==='broke'?money(Math.abs(S.cash)):'Month '+fmt((S.mi||0)+1)
  return `<figure class="turning-point ${dark?'night':'dawn'} funding-${scale}">${image}${launchLights(scale)}${closingSign(kind)}
  <figcaption><span>${esc(S.city)} · ${esc(today())}</span><b>${esc(captions[kind])}</b>
- <strong>${esc(metric)}${kind==='acq'?' to you':kind==='broke'?(S.cash<0?' cash shortfall':' cash remaining'):''}</strong>${chapterMemory()?`<span class="chapter-memory">${esc(chapterMemory())}</span>`:''}</figcaption></figure>`
+ <strong>${esc(metric)}${kind==='acq'?' to you':kind==='broke'?(S.cash<0?' cash shortfall':' cash remaining'):''}</strong>${memory?`<span class="chapter-memory">${esc(memory)}</span>`:''}</figcaption></figure>`
 }
 function contractMemory(){
  const f=S.flags
@@ -2459,8 +2569,16 @@ function demoHTML(){const D=DEMO;if(!D)return '<h3>Demo day</h3><p class="muted"
  ${t.length?`<div class="cmp-list">${t.slice(0,10).map((r: any)=>`<div class="cmp-row"><div><b>${esc(str(r.company,24))}</b>${r.me?' <span class="tag">You</span>':''}<br><span class="muted">${esc(r.name)} · ${esc(str(r.city,16))} · ${esc(demoLine(r.pitch,r.country))}</span><br><span class="muted">${r.backing} points from ${r.backers} founder${r.backers===1?'':'s'}${r.mine?` · you: ${r.mine}`:''}</span></div>${r.me?'':`<div class="row">${[10,25,50].map(a=>`<button class="btn alt sm" data-act="demoBack" data-v="${esc(r.key)}:${a}" ${a>D.left+(r.mine||0)?'disabled':''}>+${a}</button>`).join('')}</div>`}</div>`).join('')}</div>`:'<p class="muted">No companies yet this week. Be the first to put yours up.</p>'}`}
 function demoLine(p: any,c: any){if(!p)return '';const m=(x: any)=>META[c]?packMoney(META[c],x):money(x);return `${p.stage||''} · ${m(p.arr||0)} a year · ${(p.growth||0)>=0?'+':''}${Math.round((p.growth||0)*100)}% a month · ${fmt(p.users||0)} customers`}
 /* Compete: one place for racing friends (leagues), the city's weekly board, and inviting people. */
+import {handoverNote} from '../engine/customer-loyalty.ts'
+function handoverHTML(){
+ const h=S.handover
+ if(!h||S.phase!=='hq')return ''
+ const active=h.stage==='open'||h.stage==='lost'
+ const title=h.stage==='open'?'Customer handover':h.stage==='lost'?'Win them back':'How the handover ended'
+ return `<div class="crew-promise"><b>${title}</b><p>${esc(handoverNote(S,h))}</p>${active?'<small>'+esc(dstr(h.at))+' · '+(h.stage==='open'?'Up to 2% of customers at risk, capped at 500.':'Recover up to '+Math.ceil(h.lost/2)+' with spare capacity.')+'</small>':''}</div>`
+}
 function rivalKnowsHTML(){const c=E.climateInfo();if(!c||!c.rivalName)return '';const k=c.rivalKnows||[];
- return `<div class="rvknow"><h3>What ${esc(c.rivalName)} knows about you</h3>${c.rivalType?`<p class="muted">${esc(c.rivalName)} is a ${esc(c.rivalType)}. ${esc(c.rivalTypeText)}</p>`:''}${k.length?`<ul>${k.map((x: any)=>`<li>${esc(x.t)} <span class="muted">(learned in month ${x.mi+1})</span></li>`).join('')}</ul><p class="muted">Rivals study your habits about twice a year. Change the habit and the counter stops working.</p>`:`<p class="muted">Nothing yet. About twice a year they study how you play and plan around your strongest habit.</p>`}</div>${buyRivalHTML()}`}
+ return `<div class="rvknow">${handoverHTML()}<h3>What ${esc(c.rivalName)} knows about you</h3>${c.rivalType?`<p class="muted">${esc(c.rivalName)} is a ${esc(c.rivalType)}. ${esc(c.rivalTypeText)}</p>`:''}${k.length?`<ul>${k.map((x: any)=>`<li>${esc(x.t)} <span class="muted">(learned in month ${x.mi+1})</span></li>`).join('')}</ul><p class="muted">Rivals study your habits about twice a year. Change the habit and the counter stops working.</p>`:`<p class="muted">Nothing yet. About twice a year they study how you play and plan around your strongest habit.</p>`}</div>${buyRivalHTML()}`}
 function buyRivalHTML(){const b=E.buyRivalInfo&&E.buyRivalInfo();if(!b)return '';
  return `<div class="rvbuy"><h3>Buy ${esc(b.name)}</h3><p>Price <b>${money(b.ask)}</b> in cash · their board saying yes: <b>${E.oddsWord(b.odds)}</b>.</p><p class="muted">If it works, about ${b.gain}% more customers move over and the buzz is yours, but the merger tires the team and a new, smaller rival turns up. If their board says no, you lose ${money(b.fee)} in bankers' fees and ${esc(b.name)} gets a little stronger. One offer a year.</p>
  <button class="btn" data-act="buyRival" ${b.ok?'':'disabled'}>Make an offer${b.needRound?'<small>Raise your Series A first</small>':b.wait?`<small>Their board will listen again in ${b.wait} month${b.wait===1?'':'s'}</small>`:S.cash<b.ask?`<small>Need ${money(b.ask-S.cash)} more</small>`:''}</button></div>`}
@@ -3257,6 +3375,21 @@ function restartHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.f
 let ADV: any=[];
 /* People you collect: levels, abilities and who will follow you to your next company. */
 const STARS=(l: any)=>'★'.repeat(l)+'☆'.repeat(5-l);
+import {expansionConflict} from '../engine/partner-plan.ts'
+function partnerTermsHTML(p:any){
+ const a=p?.plan
+ if(!a||p.gone||S.cofLeft)return ''
+ const review=esc(dstr(a.review))
+ const note=a.stage==='active'?(a.choice==='focus'?'No new city campaigns until '+review+'. Launch early and lose 20 trust.':
+  'By '+review+' · Monthly sales '+money(mrr())+' / '+money(a.target)+' · Morale '+Math.round(S.morale)+' / 50 or higher.'):
+  a.stage==='earned'?'Through '+esc(dstr(a.until))+' · At 55+ trust, will cover one shift if morale drops to 25 or below.':
+  a.stage==='expired'?'The year passed without using the extra shift.':esc(a.line||'')
+ return '<p class="crew-promise">'+note+'</p>'
+}
+function partnerWarning(){
+ const p=S.ppl?.find((x:any)=>x.role==='cofounder')
+ return expansionConflict(p)&&!S.cofLeft?'<div class="story warn"><b>Agreement with '+esc(p.n)+'</b>'+partnerTermsHTML(p)+'The campaign counts even if it fails.</div>':''
+}
 function relationship(p:any){
  const status=p.pr?`Promised ${p.pr.what} · due ${dstr(p.pr.due)}`:p.career?.stage==='lead'?(p.career.mentored?'Trained a new hire · earned 2 XP':'Will mentor your next hire'):
   p.career?.stage==='asked'?'Waiting for your answer in the inbox':p.career?.stage==='waiting'?`You ${p.career.kept?'kept':'broke'} a promise in ${dstr(p.career.at)}`:''
@@ -3264,14 +3397,14 @@ function relationship(p:any){
  const ambition=({ambitious:'Wants to lead a launch',loyal:'Wants to mentor new hires',perfectionist:'Wants to own quality reviews',restless:'Wants to try a new role',steady:'Wants a predictable schedule'} as any)[p.tr]
  const bond=p.peer?(p.peer.kind==='allies'?'Works closely with ':'Competing for the lead with ')+p.peer.name:''
  return `<div class="trust-track" aria-hidden="true"><i style="width:${p.trust}%"></i></div>
- ${ambition?`<small>${esc(ambition)}</small>`:''}
+ ${partnerTermsHTML(p)}${ambition?`<small>${esc(ambition)}</small>`:''}
  ${bond?`<p class="rw-bond ${p.peer.kind==='allies'?'':'rival'}">${esc(bond)}${p.peer.kind==='rivals'?'. Keep both at 65+ trust for reconciliation after three months.':''}</p>`:''}
  ${status?`<p class="crew-promise">${esc(status)}</p>`:''}
  ${recent.length?`<details data-lesson="mem-${esc(p.id)}"><summary>What ${esc(p.n)} remembers</summary>
  ${recent.map((e:any)=>`<p>${esc(dstr(e.mi))} · You ${esc(e.m)}</p>`).join('')}</details>`:''}`
 }
 function peopleHTML(){let P=[];try{P=E.peopleInfo()}catch(e){}if(!P.length&&!S.lastDefection)return '';
- return `<section class="trail crew"><b>Your people</b>${S.lastDefection?`<p class="crew-promise">${esc(S.lastDefection.n)} joined ${esc(S.lastDefection.rival)} in ${esc(dstr(S.lastDefection.mi))} after a broken promise.</p>`:''}<p class="muted">People grow with you: every month together is experience, more if they trust you. Higher levels make their ability stronger and ready sooner. The ones who trust you most can follow you to your next company.</p><div class="crew-list">${P.map((p: any)=>`<div class="crew-card"><div class="crew-top"><b>${esc(p.n)}</b><span class="crew-lvl" title="Level ${p.lvl} of 5">${STARS(p.lvl)}</span></div><span class="muted">${esc(p.roleName)} · ${esc(p.tr==='cofounder'?'co-founder':p.tr)} · trust ${p.trust}${p.from?` · was at ${esc(p.from)}`:''}</span>${relationship(p)}${p.next?`<div class="crew-xp" aria-label="Experience ${p.xp} of ${p.next}"><i style="width:${Math.round(p.xp/p.next*100)}%"></i></div>`:''}${p.ab?`<p class="crew-ab"><b>${esc(p.ab.n)}</b>: ${esc(p.ab.d)}</p><button class="btn sm ${p.ab.ok?'':'alt'}" data-act="pplUse" data-v="${esc(p.id)}" ${p.ab.ok?'':'disabled'}>${p.ab.wait?`Ready in ${p.ab.wait} month${p.ab.wait===1?'':'s'}`:p.trust<40?'Needs more trust':'Use'}</button>`:''}</div>`).join('')}</div></section>`}
+ return `<section class="trail crew"><b>Your people</b>${S.lastDefection?`<p class="crew-promise">${esc(S.lastDefection.n)} joined ${esc(S.lastDefection.rival)} in ${esc(dstr(S.lastDefection.mi))}${S.lastDefection.kept===false?' after a broken promise':''}.</p>`:''}${handoverHTML()}<p class="muted">People grow with you: every month together is experience, more if they trust you. Higher levels make their ability stronger and ready sooner. The ones who trust you most can follow you to your next company.</p><div class="crew-list">${P.map((p: any)=>`<div class="crew-card"><div class="crew-top"><b>${esc(p.n)}</b><span class="crew-lvl" title="Level ${p.lvl} of 5">${STARS(p.lvl)}</span></div><span class="muted">${esc(p.roleName)} · ${esc(p.tr==='cofounder'?'co-founder':p.tr)} · trust ${p.trust}${p.from?` · was at ${esc(p.from)}`:''}</span>${relationship(p)}${p.next?`<div class="crew-xp" aria-label="Experience ${p.xp} of ${p.next}"><i style="width:${Math.round(p.xp/p.next*100)}%"></i></div>`:''}${p.ab?`<p class="crew-ab"><b>${esc(p.ab.n)}</b>: ${esc(p.ab.d)}</p><button class="btn sm ${p.ab.ok?'':'alt'}" data-act="pplUse" data-v="${esc(p.id)}" ${p.ab.ok?'':'disabled'}>${p.ab.wait?`Ready in ${p.ab.wait} month${p.ab.wait===1?'':'s'}`:p.trust<40?'Needs more trust':'Use'}</button>`:''}</div>`).join('')}</div></section>`}
 /* Founder skills: what the game has learned about you from how your decisions turn out. */
 function skillsHTML(){let k=null;try{k=E.skillsInfo()}catch(e){}if(!k)return '';const any=k.areas.some(a=>a.seen>=3);
  return `<section class="trail skills"><b>Your founder skills</b><p class="muted">Learned from how your decisions turn out. ${k.weak?`Your weakest area is <b>${esc(k.weakN)}</b>: the game gives you a bit more practice there.`:any?'No clear weak spot yet.':'Make a few more decisions and the picture fills in.'}</p>
@@ -3860,7 +3993,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
   <button class="btn alt" data-act="close">Close</button></div>`}
  else if(M.k==='attack')h=`<h2>Take on a rival brand</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p>${campaignSummary()}<div class="blist">${M.rv.map((r: any,i: any)=>{const outlook=E.campaignOutlook(r,false),pc=Math.round(outlook.odds*100);
   return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">Power ${r.p} · about ${pc}% to win · +${fmt(outlook.gain)} ${U()} on a win</div>${campaignRisks(outlook)}</div>${campaignButton('attack',i,r.cost)}</div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
- else if(M.k==='city')h=`<h2>Launch in a new city</h2><p class="muted">You pay even if the launch fails. A win opens a branch and boosts growth across cities.</p>${campaignSummary()}<div class="blist">${M.rv.length?M.rv.map((r: any,i: any)=>{const outlook=E.campaignOutlook(r,true),pc=Math.round(outlook.odds*100);
+ else if(M.k==='city')h=`<h2>Launch in a new city</h2>${partnerWarning()}<p class="muted">You pay even if the launch fails. A win opens a branch and boosts growth across cities.</p>${campaignSummary()}<div class="blist">${M.rv.length?M.rv.map((r: any,i: any)=>{const outlook=E.campaignOutlook(r,true),pc=Math.round(outlook.odds*100);
   return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st||'')} · Tier ${r.tier||2} · ${esc(r.lang||'')}</div><div class="muted">About +${fmt(outlook.gain)} ${U()}${r.vern?' (your local-language support helps)':''} · ${E.oddsWord(pc)} (${pc}%)</div>${campaignRisks(outlook)}</div>${campaignButton('expand',i,r.cost)}</div>`}).join(''):'<p>You are live everywhere on the map.</p>'}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
  else if(M.k==='campus')h=campusPage(M.filter)
  else if(M.k==='blist'){const ci=vci(),mine=S.b.filter((b: any)=>Math.floor(b.i/PLOT)===ci),free=Array.from({length:PLOT},(_,k)=>ci*PLOT+k).filter(i=>plotOpen(i)&&!S.b.some((b: any)=>b.i===i));
