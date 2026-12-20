@@ -1864,14 +1864,24 @@ function brainWhy(e: any){const br=S.br;if(!br||!br.beat)return '';let ti=e.titl
 /** The brain's read of the company, for the Company view. */
 /* Threat forecast: the same pool and weights the game uses to pick the next ordinary event, summed by kind.
    Shown as odds, never as certainty, so it stays honest: the forecast is the real chance, not a guess. */
+import {eventWeight,eventMix,timedChance} from '../engine2/brain/event-mix.ts'
+function ordinaryPool(EX:any){
+ const luckOK=(S.mi||0)-(S.luckAt??-99)>=9
+ const pool=evPool(EX).filter((e:any)=>topicWhy(e)!==null&&(luckOK||!isLuck(e)))
+ const fresh=pool.filter(e=>!(S.seenH||[]).includes(e.title))
+ return {events:fresh.length?fresh:pool,reset:!fresh.length}
+}
 export function forecastInfo(){if(!S||!S.clim||S.phase!=='hq'||(S.mi||0)<3)return null;try{
- const EX=evX(),pool=evPool(EX).filter(e=>!(S.seenH||[]).includes(e.title));if(pool.length<4)return null;const F=B2.featuresOf(brainRaw(true)),by: any={};let tot=0;
- for(const e of pool){const w=Math.max(.1,evWeight(e,F)),k=evKind(e)||'other';by[k]=(by[k]||0)+w;tot+=w}
+ const {events}=ordinaryPool(evX())
+ if(!events.length)return null
+ const F=B2.featuresOf(brainRaw(true))
+ const by=eventMix(events.map(e=>({kind:evKind(e)||'other',timed:!!e.tl,
+  weight:eventWeight(evWeight(e,F),e,S.sector)})),director(false)==='pressure')
  const r=brainRead(),why=(k: any)=>{const p=r.pressures.find(x=>x.ev===k);return p?p.why:''};
  const B_: any={outage:'farm',support:'hub',security:'shield',reg:'shield',money:'hq',rival:'sales',people:'cafe',media:'mkt'};
  const what: any={outage:'an outage when demand peaks',support:'complaints and customers leaving',security:'a security scare',reg:'a notice from a regulator',money:'a cash squeeze',rival:'a rival going after your customers',people:'someone on the team wanting to leave',media:'press interest'};
  const prep: any={outage:(t: any)=>`Add capacity: build or upgrade a ${bname('farm')}.`,support:(t: any)=>`Hire support, or upgrade your ${bname('hub')}.`,security:(t: any)=>`Hire a ${rn('sec').toLowerCase()} or build a ${bname('shield')}.`,reg:(t: any)=>`File what is due and keep a ${bname('shield')}.`,money:(t: any)=>'Keep six months of costs in the bank before you spend.',rival:(t: any)=>'Hold your price and look after your best customers.',people:(t: any)=>'Recognise people and keep the raises you promised.',media:(t: any)=>'Have a story ready: good press is coming your way.'};
- const list=Object.keys(by).filter(k=>what[k]).map(k=>({k,pct:Math.round(by[k]/tot*100),what:what[k],why:why(k),b:B_[k],bn:B_[k]?bname(B_[k]):'',prep:prep[k](),good:k==='media'})).filter(x=>x.pct>=15).sort((a,b)=>b.pct-a.pct).slice(0,2);
+ const list=Object.keys(by).filter(k=>what[k]).map(k=>({k,pct:Math.round(by[k]*100),what:what[k],why:why(k),b:B_[k],bn:B_[k]?bname(B_[k]):'',prep:prep[k](),good:k==='media'})).filter(x=>x.pct>=15).sort((a,b)=>b.pct-a.pct).slice(0,2);
  return list.length?{list}:null}catch(e){return null}}
 export function brainInfo(){if(!S||!S.clim||!['garage','hq'].includes(S.phase))return null;const r=brainRead(),br=S.br||{};
  const next: any={money:'money trouble: suppliers chasing payment, payroll scares',support:'complaints, refunds and customers leaving',outage:'outages when traffic peaks',security:'a data breach',reg:'notices and fines',rival:'a rival attacking your customers',people:'resignations',media:'press and influencer interest'};
@@ -1879,11 +1889,11 @@ export function brainInfo(){if(!S||!S.clim||!['garage','hq'].includes(S.phase))r
 /* The director adjusts the pace to the company AND the founder playing it (dynamic difficulty):
    a first-time founder gets help a little sooner and no extra pressure in their first year; a founder who has
    already sold or listed a company is pushed sooner; a run of bad months in a row eases off. */
-function director(){if(!S.clim)return '';const rw=runwayM(),h=S.hist||[],g=h.length>2&&h[h.length-3]>0?h[h.length-1]/h[h.length-3]-1:0;
+function director(commit=true){if(!S.clim)return '';const rw=runwayM(),h=S.hist||[],g=h.length>2&&h[h.length-3]>0?h[h.length-1]/h[h.length-3]-1:0;
  const pl=S.pl||{runs:0,best:null},rookie=(pl.runs||0)<1,vet=(pl.runs||0)>=3&&['ipo','acq'].includes(pl.best||''),mi=S.mi||0;
  const bad=(S.trail||[]).slice(-3),slump=bad.length===3&&bad.every((t: any)=>(t.dc||0)<0&&(t.du||0)<=0);
  const reliefAt=rookie?6:4,pressAt=vet?12:24;
- const mode=rw<reliefAt||S.cash<0||(slump&&rw<9)?'relief':(rw>=pressAt||!(netBurn()>0))&&g>-.02&&S.morale>55&&!(rookie&&mi<12)?'pressure':'';S.dir=mode;return mode}
+ const mode=rw<reliefAt||S.cash<0||(slump&&rw<9)?'relief':(rw>=pressAt||!(netBurn()>0))&&g>-.02&&S.morale>55&&!(rookie&&mi<12)?'pressure':'';if(commit)S.dir=mode;return mode}
 /* Which campus event comes next depends on the company: outages when you are near capacity with few
    engineers, breaches when security was skipped, complaints when support is thin, press when buzz is
    high, rival attacks when the rival is strong, inspectors when filings or licences are missing,
@@ -2001,7 +2011,7 @@ function plateauEvent(){if(!S.clim||S.listed||S.phase!=='hq'||(S.goal||0)<2||!st
  if(!forced)c.push({l:'Not yet. Keep going as we are',fx:{morale:-3,hype:-4},t:'The board minutes say "noted". Nobody looks happy.'});
  return{title:final?'Your investors\' fund is closing':forced?'Your investors want their money back':'The board wants a plan',text:final?`The fund that backed you has used its extension and must return its money this year. ${why} The board will not fund another growth push: sell the company or hand it to a CEO.`:forced?`It has been eight years since investors put money in, and their fund has to return it soon. ${why} Pick a way forward: grow again, sell, or hand over.`:`${why} Your investors ask the question every stalled company hears: how does this get bigger, or how do we get out?`,why:`Why now: ${why.charAt(0).toLowerCase()+why.slice(1,-1)}.`,c}}
 function evWeight0(e: any,F=B2.featuresOf(brainRaw())){return B2.baseWeight(evKind(e),F)}
-function wPick(list: any){if(!S.clim||list.length<2)return list[rnd(list.length)];const F=B2.featuresOf(brainRaw()),w=list.map((e: any)=>Math.max(.1,evWeight(e,F))*(e.follow?5:1)*(e.sec&&e.sec===S.sector?2:1))/* your own earlier choices coming back first, then your sector's own problems */,t=w.reduce((a: any,b: any)=>a+b,0);let x=rng()*t;for(let i=0;i<list.length;i++){x-=w[i];if(x<=0)return list[i]}return list[list.length-1]}
+function wPick(list: any){if(!S.clim||list.length<2)return list[rnd(list.length)];const F=B2.featuresOf(brainRaw()),w=list.map((e: any)=>eventWeight(evWeight(e,F),e,S.sector))/* your own earlier choices coming back first, then your sector's own problems */,t=w.reduce((a: any,b: any)=>a+b,0);let x=rng()*t;for(let i=0;i<list.length;i++){x-=w[i];if(x<=0)return list[i]}return list[list.length-1]}
 /* every ordinary event that could happen to this company this month */
 function evPool(EX: any){return [...H.filter(e=>evNeed(e,EX)&&famOK(e)&&fits(e)&&indOK(e)&&(!e.acq||(S.goal>=2&&(!S.clim||(((mom()||0)>.03||(S.goal>=4&&profitRun(6)))&&runwayM()>=9&&(S.mi||0)-(S.acqOfferAt??-99)>=24))))&&(!e.min||S.goal>=e.min)&&(!e.when||e.when(S))&&(!e.sec||e.sec===S.sector)&&(!e.grp||e.grp===sec().grp)&&(!e.arch||e.arch.includes(ARCH()))&&(!e.city||e.city===S.city)&&!(e.acq&&S.listed)),...(PK?PK.events:[]),...LEVENTS().filter((e: any)=>!e.grp||e.grp===sec().grp),...(S.listed?PUB.filter(indOK):[])]}
 // A garage customer can return on campus. No extra timer or modal queue.
@@ -2065,7 +2075,12 @@ function hqEvent__(){const dm=director(),beat=brainBeat();
  const CA=S.chalAt||(S.chalAt={}),chal=CHAL.filter((x,ix)=>{if((S.mi||0)-(CA[ix]??-99)<24)return false;try{return x.when()}catch(e){return false}});if(chal.length&&rng()<.35){const pk=chal[rnd(chal.length)];CA[CHAL.indexOf(pk)]=S.mi||0;const ev=pk.make();if(!famOK(ev)){render();return}famMark(ev);M={k:'event',e:brainTag(ev)};brainHit(ev);S.nextEvent=S.clock+150+rnd(60);render();return}
  /* every pop-up must follow from something: the company's state, a habit, an earlier choice, the kind of business or the country.
     Pure luck still happens, but at most once in nine months, so the game never feels like random noise. */
- const EX=evX(),mi0=S.mi||0,luckOK=mi0-(S.luckAt??-99)>=9,pool=evPool(EX).filter((x: any)=>topicWhy(x)!==null&&(luckOK||!isLuck(x)));if(!pool.length){S.nextEvent=S.clock+150+rnd(60);render();return}S.seenH=S.seenH||[];let fresh=pool.filter(x=>!S.seenH.includes(x.title));if(!fresh.length){S.seenH=[];fresh=pool}const cr=fresh.filter(x=>x.tl);const e=cr.length&&rng()<(dm==='pressure'?.7:.45)?wPick(cr):wPick(fresh);if(isLuck(e))S.luckAt=mi0;famMark(e);brainLog(e);seenCount(e);S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();/* about one decision every two months (a month is 120 seconds): every six weeks or so under pressure, three months after relief. Fewer, better pop-ups. */S.nextEvent=S.clock+(dm==='pressure'?170+rnd(50):dm==='relief'?320+rnd(60):230+rnd(70));
+ const EX=evX(),mi0=S.mi||0,{events:fresh,reset}=ordinaryPool(EX)
+ if(!fresh.length){S.nextEvent=S.clock+150+rnd(60);render();return}
+ if(reset||!S.seenH)S.seenH=[]
+ const cr=fresh.filter(x=>x.tl)
+ const e=cr.length&&rng()<timedChance(dm==='pressure')?wPick(cr):wPick(fresh)
+ if(isLuck(e))S.luckAt=mi0;famMark(e);brainLog(e);seenCount(e);S.seenH.push(e.title);if(S.seenH.length>60)S.seenH.shift();/* about one decision every two months (a month is 120 seconds): every six weeks or so under pressure, three months after relief. Fewer, better pop-ups. */S.nextEvent=S.clock+(dm==='pressure'?170+rnd(50):dm==='relief'?320+rnd(60):230+rnd(70));
  if(e.acq){S.acqOfferAt=S.mi||0;const eq=S.clim?exitQual():{m:1,up:[],down:[]};/* only growing companies with cash in the bank get a strategic offer, at most one every two years; priced like the bankers' offers: revenue × a multiple for your stage, more for fast growth, less in a winter */const gi=Math.min(S.goal,GOALS.length-1),g=mom()||0,val=S.clim?Math.round(Math.max(arr(),mrr()*12)*Math.min(5,rMult(GOALS[gi])*.32)*eq.m*clim().fm*(.95+rng()*.1)):Math.round(arr()*(6+rnd(8))),r=ACQ[rnd(ACQ.length)];M={k:'event',e:{title:'Acquisition offer',text:`${r} offers ${money(val)} to buy ${S.co} outright.${qualTxt(eq)}`,c:[{l:`Sell for ${money(val)}`,sell:val},{l:'Decline, keep building',fx:{hype:10,morale:8},t:'The team cheers. You are in this for the long run.'}]}}}
  else M={k:'event',e:brainTag(sizeEv(evDyn(e,EX)))};if(M&&M.e){brainHit(M.e);if(M.e.tl)M.dl=S.clock+M.e.tl}render()}
 function evTimeout(){const e=M.e,c=e.to?{fx:e.to.fx,t:e.to.t}:pick(e.c[e.c.length-1]);const cx=cxFx(c.fx||{},e.to||e.c[e.c.length-1],e.title),fx1=ap(cx.fx,e.title);const r={...c,fx:fx1,t:'Time ran out. '+c.t,luck:cx.note||'Not deciding is also a decision.'};remember(e.title,'No decision in time',r.t);log(`${e.title}: ${r.t}`,'bad');snd('bad');toast('Time ran out!');M={k:'evout',r};save();render()}
