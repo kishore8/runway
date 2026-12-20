@@ -109,3 +109,4 @@ body:has(.first-night){background:#071321;color:#fff3db}
 .lane-desk .lane-next{margin:-6px 0 0;text-align:center;font:400 13px/1.4 var(--fb,sans-serif);color:#93a2b0}
 /* The title line breaks evenly instead of leaving one word alone. */
 .rw-title .title-lockup>p{text-wrap:balance}
+@media(max-width:700px){.rw-title .title-lockup>p span{display:block}}

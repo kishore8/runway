@@ -19,7 +19,7 @@ export default function Home() {
               </g>
             </svg>
           </h1>
-          <p>Start in a rented garage. How it ends is up to you.</p>
+          <p><span>Build a startup from a rented garage.</span> <span>How it ends is up to you.</span></p>
           <nav aria-label="Game menu">
             <a className="title-play" href="#start">Play <span aria-hidden="true">↓</span></a>
           </nav>
