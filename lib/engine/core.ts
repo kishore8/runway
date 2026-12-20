@@ -3797,7 +3797,8 @@ const RIVP={cutter:{n:'price-cutter',d:'They win on price and will cut again if 
 /* The rival learns you: pick the habit you lean on hardest (seen at least three times) that it has not
    countered in the last 18 months, and answer it with a move aimed at that habit. */
 /* a real cushion today: nine months of cash, or four months of costs for a company in profit (three was thin enough that one tax month left a rival remarking on a cushion of barely two) */
-function cushion(){const ri=runwayInfo();return ri.k==='burn'?ri.m>=9:S.cash>=4*ri.costs}
+function cushion(){const ri=runwayInfo();/* measured against costs, not only the net loss: a company whose revenue nearly covers its costs burns little, so a month of cash used to look like a year of cushion */
+ return S.cash>=4*(ri.costs||0)&&(ri.k!=='burn'||ri.m>=9)}
 function rivalCounter(r: any,mi: any){const N=S.hbN||{},L=r.learned||{},inv=Math.max(150000,Math.round(mrr()*.25/10000)*10000),Lv=lev();
  const C=[];const ok=(k: any)=>(N[k]||0)>=3&&mi-(L[k]??-99)>=18;
  if(ok('buffer')&&hv('buffer')>.68&&cushion())C.push({k:'buffer',w:hv('buffer')-.5,know:'You sit on a big cash cushion and rarely spend it fast',text:`${r.n} worked out that you keep cash in the bank instead of spending it. They doubled their ad budget, betting you will not answer.`,c:[
