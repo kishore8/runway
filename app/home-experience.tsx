@@ -147,6 +147,9 @@ export default function HomeExperience() {
         {launching ? 'Opening…' : 'Start company'} <span aria-hidden="true">→</span>
       </button>
       {signedIn === false && <p className="lane-next">You start as a guest. Save your company to Google any time in the game.</p>}
+      {/* a returning player on a new device signs in to reach the company they saved; without this they could only start again as a guest */}
+      {signedIn === false && <p className="lane-next lane-back">Already saved a company? <Link href="/login">Sign in with Google</Link></p>}
+      {signedIn === true && <p className="lane-next lane-back">Signed in. <Link href="/play">Continue your company</Link></p>}
     </form>
     <nav aria-label="Runway">
       <Link href="/leaderboard">Hall of fame</Link>

@@ -119,3 +119,8 @@ body:has(.first-night){background:#071321;color:#fff3db}
 
 /* The second line of the shop sign: the business and the city, lettered smaller under the company's name. */
 .lane-art text.lane-trade{font-family:var(--fb,sans-serif);font-weight:600;letter-spacing:.06em;opacity:.82}
+
+/* the way back for a returning player: sign in, or continue */
+.lane-desk .lane-back{margin-top:6px}
+.lane-desk .lane-back a{color:#ffcf7a;font-weight:600;text-underline-offset:3px}
+.lane-desk .lane-back a:focus-visible{outline:2px solid #ffcf7a;outline-offset:3px;border-radius:3px}

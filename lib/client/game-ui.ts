@@ -50,7 +50,10 @@ const rnd=(n: any)=>Math.floor(Math.random()*n);
    sent through sign-in first, and only `start` survives that trip, so the home page also leaves the set-up in the
    browser for 30 minutes. It is read once here, so an old one can never start a company later. */
 const HOME_KEY='runway-home-setup';
-const HOME_SETUP=(()=>{const none={start:'',founder:'',company:'',city:'',sector:'',launch:false};try{const q=new URLSearchParams(location.search);let saved: any=null;try{saved=JSON.parse(localStorage.getItem(HOME_KEY)||'null');localStorage.removeItem(HOME_KEY)}catch{}
+/* Once read, the start details leave the address. The game reloads itself after each new release, and a reload kept
+   /play?start=quit in the address bar, which looked like being sent somewhere. Only the 3D quality switch (ao) stays. */
+function tidyAddress(){try{const q=new URLSearchParams(location.search),keep=new URLSearchParams();if(q.has('ao'))keep.set('ao',q.get('ao')||'');if(['start','launch','founder','company','city','sector'].some(k=>q.has(k)))history.replaceState(history.state,'',location.pathname+(keep.toString()?'?'+keep:'')+location.hash)}catch{}}
+const HOME_SETUP=(()=>{const none={start:'',founder:'',company:'',city:'',sector:'',launch:false};try{const q=new URLSearchParams(location.search);tidyAddress();let saved: any=null;try{saved=JSON.parse(localStorage.getItem(HOME_KEY)||'null');localStorage.removeItem(HOME_KEY)}catch{}
  const fromAddress={start:q.get('start')||'',founder:q.get('founder')||'',company:q.get('company')||'',city:q.get('city')||'',sector:q.get('sector')||'',launch:q.get('launch')==='1'};if(fromAddress.launch)return fromAddress;
  const text=(v: any,n: number)=>typeof v==='string'?v.slice(0,n):'';
  if(saved&&typeof saved==='object'&&Date.now()-(+saved.at||0)<30*60e3&&text(saved.founder,20).trim()&&text(saved.company,24).trim())return{start:text(saved.start,12),founder:text(saved.founder,20),company:text(saved.company,24),city:text(saved.city,24),sector:text(saved.sector,16),launch:true};
@@ -3000,7 +3003,7 @@ const IN_YOU=1,IN_LAUNCH=3;
 const INSTEPS=[['Founder','Name and story'],['Business','Your idea'],['Launch',INDIA_ONLY_STARTS?'Name and city':'Name and place']];
 /* who the founder is: picked in step 3, decides chapter 1 and the starting money (origins.ts).
    A returning founder is offered "second-time founder" first. */
-let ORIG: any=null,IDEA_SET=false;/* the home page can open the set-up with a start already picked: /play?start=student */try{const q=typeof location!=='undefined'?(new URLSearchParams(location.search).get('start')||HOME_SETUP.start):null;if(q&&ORIGIN_KEYS.includes(q)&&q!=='serial')ORIG=q}catch(e){}const origNow=()=>ORIG||(ME&&ME.founder&&ME.founder.runs>0?'serial':null);
+let ORIG: any=null,IDEA_SET=false;/* the home page can open the set-up with a start already picked: /play?start=student (read into HOME_SETUP, then cleared from the address) */try{const q=HOME_SETUP.start||null;if(q&&ORIGIN_KEYS.includes(q)&&q!=='serial')ORIG=q}catch(e){}const origNow=()=>ORIG||(ME&&ME.founder&&ME.founder.runs>0?'serial':null);
 /* nothing is assumed about the founder: a first company has no background until the player picks one, and the savings follow that pick */
 const startCash=(k: any)=>{const L=founderLvl();return Math.round((1e6*originFor(k,CTY).start.cash)/1e4)*1e4+(L>=2?5e5:0)+(L>=6?15e5:0)};
 const inVal=(id: any)=>String((($('#'+id) as any)||{}).value||'').trim();
