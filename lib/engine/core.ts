@@ -1060,10 +1060,12 @@ function resultFor(title: string,c: any,r: any,learn: string,cash0: number){cons
  /* the card showed its own price and effects (preview.ts), so only what it did not show can be a surprise */const shown=(c&&c.fx)||{},told=(shown.cash<0?shown.cash:0)+(shown.cashPct<0?cash0*shown.cashPct/100:0);
  const stop=QUIET||RS.interrupts({bet:!!(c&&c.odds),next:!!(r.raise||r.city),side:!!(c&&(c.loan||c.bridge))||!!r.loan,seen,cash:Math.min(0,S.cash-cash0-told),cashBefore:cash0,morale:Math.min(0,(fx.morale||0)-Math.min(0,shown.morale||0)),own:shown.own<0?0:(fx.own||0)});
  S.res={n:seen+1,title,pick:(c&&c.l)||'',r,learn,mi:S.mi||0,shown:stop?1:0};return stop?{k:'evout',r,learn}:null}
-function nerveFair(cs: any[],c: any){if(!S||!S.clim||S.phase!=='hq'||QUIET)return null;return{offered:(cs||[]).some((x: any)=>{if(!x||!x.odds||x===c)return false;let p=x.odds;try{const o=oddsNow(x);if(o)p=o.p}catch(e){}return p>=NV.FAIR})}}
+/* a switch for balance runs and tests, like setShockP: with it off, caution and lost bets cost nothing extra */
+let NERVE_ON=true;export function setNerve(v: boolean){NERVE_ON=!!v}
+function nerveFair(cs: any[],c: any){if(!NERVE_ON||!S||!S.clim||S.phase!=='hq'||QUIET)return null;return{offered:(cs||[]).some((x: any)=>{if(!x||!x.odds||x===c)return false;let p=x.odds;try{const o=oddsNow(x);if(o)p=o.p}catch(e){}return p>=NV.FAIR})}}
 function nerveCost(k: NV.Cost,why: string){const f=ap(k.fx,why);if(k.board)S.boardConf=clamp((S.boardConf||0)+k.board,-30,30);if(k.clock){if(S.invDue!=null)S.invDue-=k.clock;else if(S.invAt!=null)S.invAt-=k.clock}return f}
 function nerveTurn(fair: any,c: any,r: any,title: string){if(!fair||!c)return null;const X=(S.nv=S.nv||{pass:0,fail:0,hits:0,q:[]}),bet=!!c.odds,inv=(S.cap||[]).some((x: any)=>x.kind==='inv'&&x.p>0);
- const t=NV.turn(X,{offered:fair.offered,bet,won:bet&&String(r.luck||'').startsWith('It paid off'),months:availableMonths()},{rival:S.rival&&S.rival.name,investors:inv});
+ const t=NV.turn(X,{offered:fair.offered,bet,won:bet&&String(r.luck||'').startsWith('It paid off'),months:availableMonths()},{rival:S.rival&&S.rival.n,investors:inv});
  X.pass=t.nerve.pass;X.fail=t.nerve.fail;X.hits=t.nerve.hits;if(t.later&&(X.q=X.q||[]).length<3)X.q.push({...t.later,at:(S.mi||0)+1});
  if(!t.now)return null;const f=nerveCost(t.now,title),fx={...(r.fx||{})};for(const k in f)if(typeof f[k]==='number')fx[k]=(fx[k]||0)+f[k];stat('nerve');return{fx,text:t.now.text}}
 function nerveStep(){if(!S.clim||S.phase!=='hq'||QUIET)return;const X=S.nv;if(!X||!X.q||!X.q.length)return;const mi=S.mi||0,i=X.q.findIndex((q: any)=>q.at<=mi);if(i<0)return;const k=X.q.splice(i,1)[0];
@@ -2503,7 +2505,7 @@ const shareBudget=()=>Math.max(0,Math.min(BUDMAX,Math.round(mrr()*(lev().share||
 /* each month the standing plan resets the budget from revenue. A season plan the founder set for a few months wins while it runs, and the CFO's runway rule still has the last word. */
 function standingBudget(){const L=lev();if(!L.share||S.phase!=='hq'||S.budgetPlan)return;const b=shareBudget(),was=L.budget;if(b===was)return;L.budget=b;if(S.adMonth)S.adMonth.refresh=0;reviewFinanceOrder();
  if(Math.abs(L.budget-was)>=Math.max(1000,was*.1))log(`Marketing follows revenue: ${money(L.budget)} this month (${L.share}% of revenue, was ${money(was)}).`)}
-export {brainRaw as brainFacts};
+export {brainRaw as brainFacts,nerveStep as nerveNow};
 export {standingBudget as standingNow,mrr as revenueNow,standingStep as ordersNow};
 /* ---------- board meetings, cash crunch, debt ---------- */
 /* months of cash left, as the board says it: never "1 months" or "0 months" */

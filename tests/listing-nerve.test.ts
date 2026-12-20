@@ -141,3 +141,40 @@ test('the same company lists at the same price every time: its dice are its own'
   b.fin.months = year(5e6); E.bindView(b); E.smeList();
   assert.equal(a.pop, b.pop); assert.equal(a.mcap, b.mcap);
 });
+
+/* ---- nerve, through the engine ---- */
+const fairCard = () => ({ k: 'event', e: { title: 'A partner offers a joint launch', c: [
+  { l: 'Take the launch', odds: 0.9, win: { fx: { hype: 5 }, t: 'It lands.' }, lose: { fx: { hype: -3 }, t: 'It flops.' } },
+  { l: 'Pass', fx: {}, t: 'You pass.' }] } });
+const passOn = (s: any, n: number) => { for (let k = 0; k < n; k++) { s.pending = fairCard(); s = E.act(s, { type: 'ev', i: 1 }, T0 + 1000 * (k + 1)).state; } return s; };
+
+test('in the game, three passes on a fair bet bring a message the next month, with its cost applied once', () => {
+  let s = campus({ res: { n: 9 } });
+  s = passOn(s, 2);
+  assert.equal(s.nv.pass, 2); assert.equal((s.nv.q || []).length, 0);
+  s = passOn(s, 1);
+  assert.equal(s.nv.q.length, 1); assert.equal(s.nv.q[0].id, 'rival');
+  E.bindView(s); const users0 = s.users, inbox0 = (s.inbox || []).length;
+  E.nerveNow(); assert.equal((s.inbox || []).length, inbox0, 'not in the same month');
+  s.mi = (s.mi || 0) + 1; E.nerveNow();
+  const m = s.inbox.find((x: any) => /took the bet you passed on/.test(x.title));
+  assert.ok(m, 'the message arrives'); assert.ok(s.users < users0, `and some customers went with it (${users0} -> ${s.users})`);
+  E.nerveNow(); assert.equal(s.inbox.filter((x: any) => /took the bet you passed on/.test(x.title)).length, 1, 'once');
+});
+
+test('taking the bet clears the count, and the switch for balance runs turns the whole rule off', () => {
+  let s = campus({ res: { n: 9 } });
+  s = passOn(s, 2);
+  s.pending = fairCard(); s = E.act(s, { type: 'ev', i: 0 }, T0 + 9000).state;
+  assert.equal(s.nv.pass, 0);
+  E.setNerve(false);
+  try { let q = campus({ res: { n: 9 } }); q = passOn(q, 3); assert.equal(q.nv, undefined, 'nothing is counted with the switch off'); }
+  finally { E.setNerve(true); }
+});
+
+test('the message names the rival the company actually has', () => {
+  // only the name is read here: a made-up rival is not a full one, so nothing else about this company is checked
+  let s = campus({ res: { n: 9 }, rival: { n: 'Zipto', str: 0.4, p: 'copycat' } });
+  s = passOn(s, 3);
+  assert.match(s.nv.q[0].title, /^Zipto took the bet you passed on$/);
+});
