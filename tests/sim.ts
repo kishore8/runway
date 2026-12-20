@@ -15,7 +15,7 @@ function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 /* Options for the session checker: play through the browser's path (instant guesses for quick
    actions), save and reload the state like the database does, leave and come back, and report
    anything wrong instead of carrying on silently. */
-export type PlayOpts = { /** run hiring and upgrades on standing orders (months of cash to keep) instead of by hand; new buildings are still placed by the bot */ orders?: number; /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number };
+export type PlayOpts = { /** a held company: the campus month ends when the bot ends it (SIM_HOLD=1 does the same for a whole sim run) */ hold?: boolean; /** run hiring and upgrades on standing orders (months of cash to keep) instead of by hand; new buildings are still placed by the bot */ orders?: number; /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number };
 const QOK = new Set(['collect', 'collectAll', 'build', 'upgrade', 'hire', 'fire', 'levers', 'dismiss', 'file', 'land', 'builder', 'speed']);
 const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]), (st.pend || []).map((p: any) => p.r), st.lev, st.staff, st.regs, st.loc]);
 
@@ -30,7 +30,8 @@ export function play(seed: number, style: Style, sector: string, city: string, y
   const J = rnd((opts.botSeed ?? seed * 7 + 1) ^ 0x5bd1e995); // timing jitter, kept apart from the bot's choices
   const R = rnd(opts.botSeed ?? seed * 7 + 1); // the bot's own random picks (its choices), separate from the game's luck when botSeed is given
   let now = 1_800_000_000_000;
-  let { state } = E.newGame({ name: 'Bot', co: 'BotCo', city, sector, year, seed, now, country, origin: opts.origin } as any);
+  const HOLD = opts.hold ?? process.env.SIM_HOLD === '1';
+  let { state } = E.newGame({ name: 'Bot', co: 'BotCo', city, sector, year, seed, now, country, origin: opts.origin, hold: HOLD } as any);
   if (opts.site != null) {
     // the opening a new player sees: pick a workplace, open the doors, serve the first buyer
     for (const a of [{ type: 'dismiss' }, { type: 'workplace', i: opts.site }, { type: 'doors' }]) { const r = E.act(state, a, now); if (!r.error) state = r.state; }
@@ -40,7 +41,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
   }
   const log: string[] = [];
   let long = false;
-  let errors = 0, steps = 0, lastSig = '', same = 0, stuckAt = '';
+  let errors = 0, steps = 0, lastSig = '', same = 0, stuckAt = '', readyLooks = 0;
   const ms: Record<string, number> = {};
   const report = opts.report || (() => {});
   const act = (a: any) => {
@@ -132,6 +133,9 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       continue;
     }
     if (state.phase === 'hq') {
+      // a held month waits at its end: the bot gets one more look at the company with the month waiting, then closes it,
+      // as a player would (some of its moves below try again every pass and would otherwise keep it from ever closing)
+      if (state.hold) { const h: any = (E as any).holdInfo(); if (h && h.ready) { if (readyLooks++ >= 1) { readyLooks = 0; act({ type: 'endMonth' }); steps++; continue; } } else readyLooks = 0; }
       fileDue(true);
       act({ type: 'collectAll' });
       // ---- how each style runs the company ----
