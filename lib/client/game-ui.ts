@@ -2439,6 +2439,19 @@ function garageTeam(){
   </div>`).join('')}
  </details>`
 }
+/* ---------- first garage filings ---------- */
+function garageFiling(task:any,id:string,due:string){
+ const waiting=pend(id)
+ const label=waiting?'Awaiting approval':id===due?'Due now':'Required first'
+ if(!waiting&&S.country==='in'&&(id==='dsc'||id==='name')&&!task.mo&&S.cash>=regCost(task)){
+  const cost=regCost(task)
+  return `<div class="story"><b>${id==='dsc'?'Digital signature':'Company name approval'}</b>
+   <p>${esc(task.game)} Cash after filing · ${money(S.cash-cost)}</p>
+   <div class="row"><button class="btn sm" data-act="file" data-v="${id}">File · ${money(cost)}</button>
+   <button class="btn alt sm" data-act="reg" data-v="${id}">Details &amp; quiz</button></div></div>`
+ }
+ return `<button class="filing-next" data-act="reg" data-v="${esc(id)}">${label} · ${esc(task.name)}</button>`
+}
 function monthResult(o:any,action:string){
  const r=lastRec(),delta=r?r.end-r.start:null
  const due=dueList()[0],first=due?firstMissing(due.id):null
@@ -2458,7 +2471,7 @@ function monthResult(o:any,action:string){
   ${S.cash<0?'<p class="red">You are out of cash.</p>':S.morale<=0?'<p class="red">You have run out of energy.</p>':''}
   ${inspectionNotice()}
   ${garageTeam()}
-  ${task&&!E.garageInspections().some(r=>firstMissing(r.id)===first)?`<button class="filing-next" data-act="reg" data-v="${esc(first)}">${pend(first)?'Awaiting approval':first===due.id?'Due now':'Required first'} · ${esc(task.name)}</button>`:''}
+  ${task&&!E.garageInspections().some(r=>firstMissing(r.id)===first)?garageFiling(task,first,due.id):''}
   ${S.mi!==1?`<div class="result-next">${action}</div>`:''}
   ${o.learn?`<p class="takeaway">${esc(o.learn)}</p>`:''}
   ${cashLesson(r)}
@@ -2574,9 +2587,9 @@ function cardPanel(){const o=S.out;
  return `<div class="panel decision-card ${S.card==='cofounder'?'rw-partner':''}">${firstReceipt()}${card.beat==='angel'&&card.evidence?angelPanel(card):card.pilotStep?offerCard(card):`${storyLead()}${card.live?' <span class="tag live">Live this week</span>':card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}${card.live&&card.headline?`<p class="muted">In the news: ${esc(card.headline)}</p>`:''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${S.cardWhy&&!card.ai&&!card.live&&S.card!=='arc'?`<p class="why">${esc(S.cardWhy)}</p>`:''}
   <div class="choices">${shuf(card.c,(card.title||'')+'|'+(S&&S.mi||0)).map(([c,i]: any)=>{const lock=c.need&&!done(c.need),first=card.c.findIndex((x: any)=>!(x.need&&!done(x.need)));return lock?`<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`:`<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card==='cofounder'?`<small>${partnerTerms(c.fx?.own<0)}</small>`:''}</span>${lock?'':decisionTag(c)}${(()=>{/* the surest cost of this choice against the bank balance */const fs=c.odds&&c.win&&c.lose?[c.win.fx,c.lose.fx]:[c.fx],cost=Math.min(...fs.map((f: any)=>f&&f.cash<0?-f.cash:0)),short=cost-Math.max(0,S.cash);return cost>0&&short>0?`<small class="ev-short">More than you have in the bank: this would leave you ${money(short)} short.</small>`:''})()}</button>`}).join('')}</div>
 ` }  ${S.card==='cofounder'?'<small>Estimated runway at current sales and costs. Choosing closes the month.</small>':inspectionNotice()}
-  ${S.card==='cofounder'?payPreview():''}
   ${/* The founder's own move sits right under the offered choices, and starts open until they have written one: it is the
-        one thing here no other game has, and it was folded away at the bottom of the panel where new players never found it. */(aiAvailable&&S.aiOn)?`<details class="custom-move" data-card="${esc(String(S.card))}" ${!S.custom&&wcLeft()>0?'open':''}><summary>Or write your own move · ${wcLeft()} left</summary>${wildcardBox('mv','move',S.card==='cofounder'?'e.g. Offer 25%, earned over four years':wcExample())}</details>`:''}
+        one thing here no other game has, and it was folded away at the bottom of the panel where new players never found it. */(aiAvailable&&S.aiOn)?`<details class="custom-move" data-card="${esc(String(S.card))}" ${!S.custom&&wcLeft()>0?'open':''}><summary>${S.card==='cofounder'?'Make a counteroffer':'Write your own move'} · ${wcLeft()} left</summary>${wildcardBox('mv','move',S.card==='cofounder'?'Offer 25% and split customer calls':wcExample())}</details>`:''}
+  ${S.card==='cofounder'?payPreview():''}
   ${S.mi===0?'<button class="tour-link" data-act="tourGo">Show me around</button>':''}
   ${notesHTML()}</div>`}
 /* a different, country-neutral example each month, so the box reads as an invitation, not a fixed suggestion */
@@ -2590,7 +2603,7 @@ function ownReplyBox(m: any){if(!(aiAvailable&&S.aiOn)||m.rt||!m.c||m.c.length<2
   <p class="muted">Your reply is read as the closest option above, and that option happens in full. Well-chosen words land a little better.</p></details>`}
 function wildcardBox(id: any,act: any,ph: any){const n=wcLeft();
  if(ME&&n<=0)return `<div class="mymove"><b>Wildcards</b><p class="muted">You've played all your Wildcards today. They refill tomorrow.</p><div class="row">${adsOn()&&ME.wallet.ads.wildcard>0?`<button class="btn alt" data-act="ad" data-v="wildcard">Watch an ad for a Wildcard</button>`:''}${ME.wallet.gems>=ME.prices.wildcard?`<button class="btn alt" data-act="buyWc">Buy one · ${ME.prices.wildcard} gems</button>`:''}</div></div>`;
- return `<div class="mymove"><label for="${id}">Your proposal${ME?` <span class="tag pend">${n} left today</span>`:''}</label><div class="row"><input id="${id}" type="text" maxlength="200" placeholder="${esc(ph)}"><button class="btn alt" data-act="${act}">Play Wildcard</button></div><p class="muted">AI weighs your company, city and previous decisions.</p></div>`}
+ return `<div class="mymove"><label for="${id}">Your proposal${ME?` <span class="tag pend">${n} left today</span>`:''}</label><div class="row"><input id="${id}" type="text" maxlength="200" placeholder="${esc(ph)}"><button class="btn alt" data-act="${act}">${id==='mv'&&S.card==='cofounder'?'Send offer':'Play move'}</button></div><p class="muted">${id==='mv'&&S.card==='cofounder'?'Negotiate '+E.COF_STAKE.min+'–'+E.COF_STAKE.max+'% equity. Pay stays fixed. A rejected offer means going solo.':'AI weighs your company, city and previous decisions.'}</p></div>`}
 function tickerHTML(){if(S?.phase==='garage'||S?.phase==='intro')return '';const seen: any={},co=(t: any)=>String(t||'').split(/ (?:launched|listed|raised|crossed|was|is|has|opened|hit|\()/)[0].trim();const mine=NEWS.filter((n: any)=>CITIES.includes(n.city)&&!/^(qa\b|test\b|testing\b|asdf|dummy\b)|\b(test co|qa test)\b/i.test(String(n.text||''))).filter((n: any)=>{const k=co(n.text);if(seen[k])return false;seen[k]=1;return true});if(!mine.length)return '';return `<b>Live</b>${mine.slice(0,6).map((n: any)=>`<span>${esc(n.text)}</span>`).join('')}`}
 function cityTabs(){const cs=S.cities||[];return `<div class="cities maps" role="tablist" aria-label="Your city maps">${cs.map((c: any)=>`<button class="ctab ${c===vcity()?'on':''}" role="tab" aria-selected="${c===vcity()}" data-act="goCity" data-v="${esc(c)}">${esc(c)}${c===S.city?' · HQ':''}</button>`).join('')}<button class="btn alt sm" data-act="world">${esc(countryInfo(S).name)} map</button>${`<button class="btn alt sm" data-act="compete">Compete</button>`}</div>`}
 function worldHTML(){const ci=countryInfo(S),bb=ci.bbox,GE=ci.geo||GEO,W2=360,H2=400,pt=(c: any)=>{const g=GE[c]||[(bb[0]+bb[1])/2,(bb[2]+bb[3])/2];return[30+(g[1]-bb[2])/(bb[3]-bb[2])*(W2-60),20+(bb[1]-g[0])/(bb[1]-bb[0])*(H2-40)]},hq=pt(S.city),live=S.cities||[];
@@ -4160,8 +4173,11 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='reg'){const r=RG(M.id),[t,c]=regStatus(r),miss=(r.req||[]).filter((x: any)=>!done(x)),cost=regCost(r),inc=r.id==='incorp';
   h=`<span class="tag ${c}">${esc(t)}</span><h2 style="margin-top:6px">${esc(r.name)}</h2>
   ${!done(r.id)&&!pend(r.id)&&!inc&&!miss.length?`<div class="filing-preview">Game fee <b>${money(cost)}</b> · ${S.cash>=cost?'Cash after filing <b>'+money(S.cash-cost)+'</b>':'Short by <b>'+money(cost-S.cash)+'</b>'}</div>`:''}
+  <dl class="reg"><dt>In the game</dt><dd>${esc(r.game)}</dd>${(()=>{let o: string[]=[];try{o=E.regOpens(r.id)}catch(e){}return o.length?`<dt>${done(r.id)?'What it opened':'What it opens for you'}</dt><dd><ul>${o.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></dd>`:''})()}</dl>
+  <details class="lesson" data-lesson="filing-${esc(r.id)}"><summary>Documents, eligibility and real-world costs</summary>
   <dl class="reg"><dt>What it is</dt><dd>${esc(r.what)}</dd><dt>When you need it</dt><dd>${esc(r.when)}</dd><dt>Where to apply</dt><dd>${esc(r.where)}</dd>
-  <dt>What to submit</dt><dd><ul>${r.docs.map((d: any)=>`<li>${esc(d)}</li>`).join('')}</ul></dd><dt>Real-world cost and time</dt><dd>${esc(r.real)}</dd><dt>In the game</dt><dd>${esc(r.game)}</dd>${(()=>{let o: string[]=[];try{o=E.regOpens(r.id)}catch(e){}return o.length?`<dt>${done(r.id)?'What it opened':'What it opens for you'}</dt><dd><ul>${o.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></dd>`:''})()}</dl>
+  <dt>What to submit</dt><dd><ul>${r.docs.map((d: any)=>`<li>${esc(d)}</li>`).join('')}</ul></dd><dt>Real-world cost and time</dt><dd>${esc(r.real)}</dd></dl></details>
+  ${!done(r.id)&&!pend(r.id)&&!miss.length?'<label class="row"><input type="checkbox" id="filingQuiz"> Try the optional quiz after filing</label>':''}
   <div class="row">${done(r.id)||pend(r.id)?'':miss.length?`<button class="btn" data-act="reg" data-v="${esc(firstMissing(r.id))}">Do this first: ${esc(RG(firstMissing(r.id)).name)} →</button>`:
    inc?`<button class="btn" data-act="file" data-v="incorp|pvt" ${S.cash<15000?'disabled':''}>${E.legalNames().pvt==='Pvt Ltd'?'Private limited':E.legalNames().pvt} · ${money(15000)}</button><button class="btn alt" data-act="file" data-v="incorp|llp" ${S.cash<8000?'disabled':''}>${E.legalNames().llp} · ${money(8000)}</button>`
    :`<button class="btn" data-act="file" data-v="${r.id}" ${S.cash<cost?'disabled':''}>${r.mo?'Apply':'Complete'}${cost?' · '+money(cost):' · free'}</button>`}
@@ -4546,7 +4562,7 @@ const A: any={
   const nm2={budget:'Marketing budget',price:'Price',disc:'Discount'}[k]||k,val=k==='budget'?money(+x)+' a month':k==='price'?Math.round(+x*100)+'% of list':x+'%';
   toast(`${nm2} is now ${val}.${k==='budget'&&saved>0?` You spend ${money(saved)} less a month${rw0<99?`; runway goes from ${rw0.toFixed(1)} to ${rw1>=99?'99+':rw1.toFixed(1)} months`:''}.`:k==='budget'&&saved<0?` You spend ${money(-saved)} more a month.`:' It shows in revenue from next month.'}`)},
  playbook:()=>{const P=S&&S.pending;LM={k:'playbook'};if(P&&SERVER_INFO.includes(P.k)&&!(P.k==='scene'&&P.choices))send({type:'dismiss'});renderModal()},reg:(v: any)=>{LM={k:'reg',id:v};renderModal()},
- file:(v: any)=>{const[a,b]=String(v).split('|');LM=null;send({type:'file',id:a,...(b?{v:b}:{})})},ans:(v: any)=>send({type:'ans',i:+v}),
+ file:(v: any)=>{const[a,b]=String(v).split('|');const quiz=!!document.querySelector('#filingQuiz:checked');LM=null;send({type:'file',id:a,on:quiz,...(b?{v:b}:{})})},ans:(v: any)=>send({type:'ans',i:+v}),
  scene:(v: any)=>send({type:'scene',i:+v}),
  endMonth:()=>send({type:'endMonth'}),move:()=>myMove('mv'),emove:()=>myMove('emv'),moveMsg:(v: any)=>myMove('mm-'+String(v),String(v)),speed:(v: any)=>send({type:'speed',v:+v}),
  badges:()=>{LM={k:'badges'};renderModal()},fin:()=>{financeMonth=null;FINTAB='dash';LM={k:'fin'};renderModal()},landmark:tourLandmark,cityinfo:()=>{LM={k:'cityp'};renderModal()},
