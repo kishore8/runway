@@ -2479,13 +2479,17 @@ function betweenMonths(){
 // Inspect terms without spending cash. Only the existing choose action signs.
 let draftDeal:{key:string,index:number}|null=null
 function dealKey(){return [S.co,S.mi,S.arcCard?.title,S.flags?.pilot].join('|')}
+/* ---------- next month cash preview ---------- */
+function nextClose(change:number){
+ const {afterBills,debt}=E.fundingPreview(change)
+ return `<small role="status">At current rates, estimated ${afterBills<0?'shortfall':'cash left'} after one month <b>${money(Math.abs(afterBills))}</b>${debt?' including '+money(debt)+' in repayments':''}.</small>`
+}
 function angelPanel(card:any){
  const selected=draftDeal?.key===dealKey()?draftDeal.index:-1
  const bid=card.c[selected]
  const labels=['Original offer','Counter for less equity','Keep bootstrapping']
  const cash=bid?.fx.fund||0
- const rate=burn()-mrr()
- const months=(balance:number)=>rate<=0?'Costs covered':(Math.max(0,balance)/rate).toFixed(1)+' mo'
+ const {months}=E.fundingPreview(cash)
  const share=(stake:number)=>Math.round(S.own*(100-stake)/10)/10
  return `<section class="rw-deal">
   <header><div><small>Angel investor · ${esc(S.city)}</small><h2>${esc(card.title)}</h2></div></header>
@@ -2496,7 +2500,8 @@ function angelPanel(card:any){
   <div class="rw-bids">${card.c.map((c:any,i:number)=>`<button type="button" data-act="bidPreview" data-v="${i}" aria-pressed="${selected===i}"><b>${labels[i]}</b><small>${esc(c.l)}</small></button>`).join('')}</div>
   ${bid?`<div role="status">
     <p>${selected===1?'“I can do '+money(cash)+' for '+bid.stake+'%. Those are my revised terms.”':selected===2?'Your cash and ownership stay unchanged at signing.':'The funds arrive at signing.'}</p>
-    <div class="result-facts"><div>Your stake<b>${S.own}% → ${share(bid.stake)}%</b></div><div>Cash at signing<b>${money(S.cash+cash)}</b></div><div>Est. runway<b>${months(S.cash+cash)}</b></div></div>
+    <div class="result-facts"><div>Your stake<b>${S.own}% → ${share(bid.stake)}%</b></div><div>Cash at signing<b>${money(S.cash+cash)}</b></div><div>Est. runway<b>${months===null?'Costs covered':months.toFixed(1)+' mo'}</b></div></div>
+    ${nextClose(cash)}
     <div class="rw-sign"><span>${cash?'Post-money value · '+money(Math.round(cash*100/bid.stake)):'No new shares'}</span><button class="btn" data-act="choose" data-v="${selected}">${cash?'Sign for '+money(cash):'Decline funding'}</button></div>
    </div>`:'<small>Preview the terms before signing. Your original offer stays available.</small>'}
  </section>`
@@ -2516,7 +2521,7 @@ function offerCard(card:any){
   <header>${faceSVG('kabir',46)}<div><small>Buyer · ${esc(S.city)} · ${card.pilotStep} of 2</small><h2>${esc(card.title)}</h2></div></header>
   <p aria-live="polite">${esc(quote||card.text)}</p>
   <div class="rw-bids">${card.c.map((c:any,i:number)=>`<button type="button" data-act="bidPreview" data-v="${i}" aria-pressed="${selected===i}"><b>${esc(labels[c.flag?.pilot]||c.l)}</b>${c.fx?.users?`<span class="rw-volume" aria-hidden="true"><i style="width:${100*c.fx.users/largest}%"></i></span>`:''}<small>${terms(c).split(' · ').map(part=>`<span>${esc(part)}</span>`).join('')}</small></button>`).join('')}</div>
-  ${bid?`<div class="rw-sign"><span>Cash after this offer, before monthly costs <b>${money(S.cash+(bid.fx?.cash||0))}</b></span><button class="btn" data-act="choose" data-v="${selected}">Confirm · ${esc(bid.l)}</button></div>`:`<small>Preview an offer before signing.${card.pilotStep===1?' Bars compare customer numbers.':''}</small>`}
+  ${bid?`${nextClose(bid.fx?.cash||0)}<div class="rw-sign"><span>Cash after this offer, before monthly costs <b>${money(S.cash+(bid.fx?.cash||0))}</b></span><button class="btn" data-act="choose" data-v="${selected}">Confirm · ${esc(bid.l)}</button></div>`:`<small>Preview an offer before signing.${card.pilotStep===1?' Bars compare customer numbers.':''}</small>`}
  </section>`
 }
 let sitePreview:any=null
@@ -3123,7 +3128,9 @@ function fnRunway(){let ri=null;try{ri=E.runwayInfo()}catch(e){}if(!ri||!lastRec
  /* last month can show a loss (one-off costs, a slow start) while this month's rates are already profitable: say which is which so the two numbers don't contradict */const lr=lastRec(),was=lr&&lr.net<0?`Last month ended ${money(Math.abs(lr.net))} down, but at this month's rates `:'';
  if(ri.k==='profit')return{t:'Costs covered',k:'good',p:100,d:was?`${was}you earn more than you spend.`:'You earn more than you spend each month.'};
  if(ri.k==='thin')return{t:'Low buffer',k:'warn',p:25,d:`${was||"At this month's rates "}you earn more than you spend, but cash covers less than one month of costs (${money(ri.costs)}).`};
- const m=ri.m;return{t:m>=99?'99+ months':m.toFixed(1)+' months',k:m<3?'bad':m<6?'warn':'good',p:Math.min(100,m/24*100),d:m<3?`Under 3 months at a burn of ${money(E.netBurn())} a month. Act now.`:m<6?`Burning ${money(E.netBurn())} a month. Start raising.`:`At today's burn of ${money(E.netBurn())} a month.`}}
+ const m=ri.m
+ if(ri.debt>0)return {t:m>=99?'99+ months':m.toFixed(1)+' months',k:m<3?'bad':m<6?'warn':'good',p:Math.min(100,m/24*100),d:`Includes ${money(ri.debt)} due next month. Payments fall as loans are repaid.`}
+ return{t:m>=99?'99+ months':m.toFixed(1)+' months',k:m<3?'bad':m<6?'warn':'good',p:Math.min(100,m/24*100),d:m<3?`Under 3 months at a burn of ${money(E.netBurn())} a month. Act now.`:m<6?`Burning ${money(E.netBurn())} a month. Start raising.`:`At today's burn of ${money(E.netBurn())} a month.`}}
 const fnMet=(l: any,v: any,d='',c='')=>`<div class="fn-m ${c}"><span class="fn-lbl">${l}</span><b>${v}</b>${d}</div>`;
 // Keep the selection on a closed month while the live game clock advances.
 let financeMonth:{company:string,month:string}|null=null
