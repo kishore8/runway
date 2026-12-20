@@ -2,7 +2,8 @@ import { track } from '@/lib/ops/track';
 import { NextResponse, after } from 'next/server';
 import { Action, Batch } from '@/lib/game/action-schema';
 import { requireUser } from '@/lib/supabase/server';
-import { loadActive, saveGame, logAction, resolveAi, forClient } from '@/lib/game/store';
+import { loadActive, saveGame, logAction, resolveAi, forClient, type GameRow } from '@/lib/game/store';
+import { stopwatch } from '@/lib/http/timing';
 import { act, type GameState } from '@/lib/engine/core';
 import { publishNews } from '@/lib/game/liveops';
 import { postFeed } from '@/lib/game/feed';
@@ -33,7 +34,15 @@ export async function POST(req: Request) {
   const actions = isBatch ? pb!.data!.batch : [parsed!.data!];
   // the rate-limit check and the load run together instead of one after the other
   const slot = slotOf(req);
-  const [tooMany, row] = await Promise.all([limited('act:' + user.id, 40, 10_000), loadActive(user.id, slot)]);
+  const sw = stopwatch(req.headers.get('x-runway-auth-ms'));
+  let tooMany: boolean, row: GameRow | null;
+  try {
+    [tooMany, row] = await sw.span('load', Promise.all([limited('act:' + user.id, 40, 10_000), loadActive(user.id, slot)]));
+  } catch (e: any) {
+    // the save could not be read (the database stalled or failed): nothing was changed, so say so and let the player retry
+    track('server_error', 'game/action', e?.message || String(e), user.id);
+    return NextResponse.json({ error: 'The game could not reach your save, so that move was not made. Try again in a moment.' }, { status: 503 });
+  }
   if (tooMany) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   if (!row) return NextResponse.json({ error: 'no active company' }, { status: 404 });
 
@@ -66,23 +75,27 @@ export async function POST(req: Request) {
     return { state: cur, events, error };
   };
   const cards = { cards: [] as unknown[] };
+  const rulesStart = performance.now();
   let r = applyAll(row.state);
+  sw.add('rules', performance.now() - rulesStart);
   let saveRow = row;
-  let state = await resolveAi(user.id, r.state, r.events, now, cards);
-  let ok = await saveGame(saveRow, state);
+  let state = await sw.span('ai', resolveAi(user.id, r.state, r.events, now, cards));
+  let ok = await sw.span('save', saveGame(saveRow, state));
   if (!ok) {
     // usually a background refresh saved first (the AI call above can take seconds): apply the same
     // actions once more on the fresh row, reusing the AI cards already paid for, instead of losing the tap
-    const fresh = await loadActive(user.id, slot);
+    const fresh = await sw.span('load', loadActive(user.id, slot)).catch(() => null);
     if (fresh) {
       saveRow = fresh;
       r = applyAll(fresh.state);
-      state = await resolveAi(user.id, r.state, r.events, now, { cards: cards.cards, replay: true });
-      ok = await saveGame(saveRow, state);
+      state = await sw.span('ai', resolveAi(user.id, r.state, r.events, now, { cards: cards.cards, replay: true }));
+      ok = await sw.span('save', saveGame(saveRow, state));
     }
   }
   if (!ok) return (track('save_conflict', 'game/action', '', user.id), NextResponse.json({ error: 'conflict, reload' }, { status: 409 }));
+  // a move that took seconds is worth knowing about: the line says which part was slow
+  if (sw.total() > 4000) track('slow', 'game/action', sw.header(), user.id);
   // bookkeeping runs after the response is sent, so the player does not wait for it
   after(() => Promise.allSettled([logAction(saveRow, actions.map((a) => a.type).join(',').slice(0, 60), isBatch ? { batch: actions } : actions[0]), publishNews(r.events), postFeed(user.id, state, r.events, slot), recordChoices(r.events, slot), recordPoints(user.id, state, r.events), recordCompany(saveRow.user_id, saveRow.id, state, slot)]));
-  return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai' && e.t !== 'news' && e.t !== 'pts'), error: r.error });
+  return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai' && e.t !== 'news' && e.t !== 'pts'), error: r.error }, { headers: { 'server-timing': sw.header() } });
 }

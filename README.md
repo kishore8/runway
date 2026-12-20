@@ -109,6 +109,8 @@ Run the engine tests any time with `npm test`.
 
 ## Launch checklist
 
+How the live system holds up under load and failure, what gives way first, and the decisions still open: [docs/system-design.md](docs/system-design.md).
+
 **Security**
 - [ ] Service role and Anthropic keys only in server env vars; rotate them if they ever leak.
 - [ ] RLS is on for every table (the migration does this). Check in Supabase → Table editor that no table shows "RLS disabled".

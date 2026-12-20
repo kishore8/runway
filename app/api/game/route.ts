@@ -7,6 +7,7 @@ import { newGame, grantDaily, SECTORS, CITIES, CUR_Y, setCountry, PACKS } from '
 import { aiEnabled } from '@/lib/ai/gm';
 import { founder } from '@/lib/game/endless';
 import { limited, ipOf } from '@/lib/http/rate';
+import { stopwatch } from '@/lib/http/timing';
 import { ADS_ENABLED } from '@/lib/ads-config';
 import { slotOf } from '@/lib/game/slot';
 import { seasonStartOf } from '@/lib/game/league-rank';
@@ -32,15 +33,16 @@ export async function GET(req: Request) {
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
   if (await limited('game:' + user.id, 30, 60000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   const slot = slotOf(req);
+  const sw = stopwatch(req.headers.get('x-runway-auth-ms'));
   // a failed read is not "no company": say so and let the browser try again, instead of offering a new game
-  const row = await loadActive(user.id, slot).catch((e) => { track('server_error', 'game/get', e?.message || String(e), user.id); return undefined; });
+  const row = await sw.span('load', loadActive(user.id, slot).catch((e) => { track('server_error', 'game/get', e?.message || String(e), user.id); return undefined; }));
   if (row === undefined) return NextResponse.json({ error: 'Your company could not be loaded. Trying again shortly.' }, { status: 503 });
   if (!row) return NextResponse.json({ state: null, slot, aiAvailable: aiEnabled() });
   if (slot === 'team') (row.state as any).crew = await teamCrew(row.id, user.id);
-  let { state, events } = await refresh(user.id, row, Date.now());
+  let { state, events } = await sw.span('refresh', refresh(user.id, row, Date.now()));
   // last week's demo day: the top three get their boost the next time they open their own company
   if (slot === 'main' && (state.phase === 'hq' || state.phase === 'garage')) {
-    const rank = await claimDemo(user.id).catch(() => null);
+    const rank = await sw.span('demo', claimDemo(user.id).catch(() => null));
     if (rank) {
       const w = demoWin(state, rank, Date.now());
       if (await saveGame(row, w.state)) {
@@ -50,7 +52,7 @@ export async function GET(req: Request) {
     }
   }
   { const s0 = state, ev0 = events; after(() => postFeed(user.id, s0, ev0, slot).catch(() => {})); }
-  return NextResponse.json({ state: forClient(state), events, slot, team: slot === 'team' ? { code: row.team_code, role: row.role, voted: voted((state as any).vote, user.id) } : undefined, aiAvailable: aiEnabled() });
+  return NextResponse.json({ state: forClient(state), events, slot, team: slot === 'team' ? { code: row.team_code, role: row.role, voted: voted((state as any).vote, user.id) } : undefined, aiAvailable: aiEnabled() }, { headers: { 'server-timing': sw.header() } });
 }
 
 const voted = (v: any, uid: string) => !!v && ((v.yes || []).includes(uid) || (v.no || []).includes(uid));

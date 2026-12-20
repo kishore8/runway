@@ -2,11 +2,13 @@ import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
+import { DB_DEADLINE_MS, withDeadline } from '@/lib/http/deadline';
 
 /** Supabase client acting as the signed-in player (respects Row Level Security). */
 export async function userClient() {
   const store = await cookies();
   return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    global: { fetch: withDeadline(DB_DEADLINE_MS) },
     cookies: {
       getAll: () => store.getAll(),
       setAll: (list: { name: string; value: string; options?: any }[]) => {
@@ -23,13 +25,16 @@ export async function userClient() {
 /** Anonymous client for public reads: no cookies, no session, still under Row Level Security (only rows anyone may read). */
 export function anonClient() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    global: { fetch: withDeadline(DB_DEADLINE_MS) },
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
 
-/** Service-role client for the game server. Bypasses RLS: never import this in client code. */
-export function adminClient() {
+/** Service-role client for the game server. Bypasses RLS: never import this in client code.
+ *  Every call it makes gives up after `timeoutMs` (lib/http/deadline.ts); only a job that is slow by design passes a longer one. */
+export function adminClient(timeoutMs: number = DB_DEADLINE_MS) {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    global: { fetch: withDeadline(timeoutMs) },
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

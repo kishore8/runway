@@ -28,6 +28,7 @@ export async function middleware(req: NextRequest) {
     const h = new Headers(req.headers);
     h.delete('x-runway-uid');
     h.delete('x-runway-email');
+    h.delete('x-runway-auth-ms');
     return NextResponse.next({ request: { headers: h } });
   }
   let res = NextResponse.next({ request: req });
@@ -41,7 +42,9 @@ export async function middleware(req: NextRequest) {
       },
     },
   });
+  const authStart = Date.now();
   const { data } = await sb.auth.getUser();
+  const authMs = Date.now() - authStart;
   if (!data.user && (req.nextUrl.pathname.startsWith('/play') || req.nextUrl.pathname.startsWith('/account'))) {
     const url = req.nextUrl.clone();
     url.pathname = '/login';
@@ -52,6 +55,8 @@ export async function middleware(req: NextRequest) {
   const h = new Headers(req.headers);
   h.delete('x-runway-uid');
   h.delete('x-runway-email');
+  // how long the sign-in check took, so the route can report it (lib/http/timing.ts)
+  h.set('x-runway-auth-ms', String(authMs));
   if (data.user) {
     h.set('x-runway-uid', data.user.id);
     h.set('x-runway-email', data.user.email || '');

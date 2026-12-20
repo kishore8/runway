@@ -4378,14 +4378,21 @@ async function loadTeam(){try{const r=await fetch('/api/team',{cache:'no-store'}
    live while the tab was open), the page reloads once: an old screen talking to a new server shows things out of step. */
 const BUILD=(()=>{try{return process.env.NEXT_PUBLIC_BUILD||''}catch(e){return ''}})();
 function buildCheck(r: any){try{const b=r.headers.get('x-runway-build');if(!b||!BUILD||b===BUILD||b==='dev')return false;if(sessionStorage.getItem('rw_reloaded')===b)return false;sessionStorage.setItem('rw_reloaded',b);toast('Runway was updated. Reloading…');setTimeout(()=>location.reload(),600);return true}catch(e){return false}}
+/* Every request gets a time limit. On a phone a request can stall without ever failing, and with no limit the game
+   waited on it for minutes with every button dead. A request that sends something gets longer, because the server may
+   be waiting on the AI; a read is quick or it is stuck. Past the limit it counts as lost, like being offline: the
+   caller reloads the save (see flush), and never sends the same move twice. */
+const NET_LIMIT={send:45e3,read:20e3};
 async function api(path: any,body?: any){
- try{const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-runway-slot':SLOT},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+ const ctl=typeof AbortController!=='undefined'?new AbortController():null,tm=ctl?setTimeout(()=>ctl.abort(),body?NET_LIMIT.send:NET_LIMIT.read):0;
+ try{const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-runway-slot':SLOT},body:body?JSON.stringify(body):undefined,cache:'no-store',signal:ctl?ctl.signal:undefined});
   if(buildCheck(r))return null;
   if(r.status===401){location.href='/login';return null}
   const j=await r.json().catch(()=>({}));if(j.now)skew=j.now-Date.now();
   if(r.status===409){if(path!=='/api/game/action'&&path!=='/api/game')await sync();toast('Your last move did not save. Try it again.');return null}
   if(!r.ok){toast(j.error||'Something went wrong. Try again.');return null}
-  return j}catch(e){toast('You seem to be offline. Retrying shortly.');return null}}
+  return j}catch(e){toast(ctl&&ctl.signal.aborted?'That took too long. Try again in a moment.':'You seem to be offline. Retrying shortly.');return null}
+ finally{clearTimeout(tm)}}
 /* ---------- actions: quick ones show instantly and are sent together; the rest go straight away ----------
    Quick actions (collect, build, upgrade, hire...) are applied on screen at once with a local guess,
    queued, and sent in one request about a second after the last click. The server replays them with
