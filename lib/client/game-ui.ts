@@ -1818,7 +1818,7 @@ function ventureScene(listing:boolean,level=0){
 function milestoneStage(m:any,content:string){
  const listing=m.k==='listed',level=m.k==='goal'?(m.raise>=1e9?2:1):0
  const chapter=listing?'Opening bell':level?m.g.n:'First campus'
- const headline=listing?esc(countryInfo(S).exchange):level?money(m.raise):esc(S.city)
+ const headline=listing?esc(S.sme||countryInfo(S).exchange):level?money(m.raise):esc(S.city)
  const memory=chapterMemory()
  const sub=listing?'First day of trading':level?'Capital raised':'Headquarters open'
  return `<div class="rw-film">
@@ -3118,7 +3118,7 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;if(
   setHTML($('#side'),`${progressHTML()}${checklist()}${finMini()}<h3 style="margin-top:16px">First revenue milestone</h3><div class="prog"><i style="width:${Math.round(clamp(mrr()/GOALS[0].at*100))}%"></i></div><p class="muted">${money(arr())} of ${money(GOALS[0].at*12)} ARR · costs ${money(burn())} a month · team of ${S.team+1} · you own ${S.own}%</p>${spark()}
    <div class="story" style="margin-top:12px"><b>Why you started</b><p>${esc(sec().story)}</p></div><h3 style="margin-top:14px">Founder's journal</h3>${feed()}`)}
  else if(ph==='hq'&&S.listed){const cd=S.clock<S.cd,ready=S.b.filter((b: any)=>b.lvl&&!b.up&&prod(b)&&b.s>=1).length,chg=S.ipoPx?(S.px/S.ipoPx-1):0,qin=Math.max(0,Math.ceil((S.qtrAt||0)-S.clock));
-  setHTML($('#sh'),`<h2>${esc(S.co)} ${isBranch()?'branch':'HQ'}, ${esc(vcity())}</h2><span class="muted">Listed on the ${esc(countryInfo(S).exchange)} · ${esc(sec().name)} · founded ${esc(dstr(0))}</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`);
+  setHTML($('#sh'),`<h2>${esc(S.co)} ${isBranch()?'branch':'HQ'}, ${esc(vcity())}</h2><span class="muted">Listed on ${esc(S.sme||'the '+countryInfo(S).exchange)} · ${esc(sec().name)} · founded ${esc(dstr(0))}</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`);
   setHTML($('#hud2'),`${lightButton()}${speedHTML()}${adsOn()&&ME&&ME.wallet.ads.skip>0&&((S.b||[]).some((b: any)=>b.up&&b.up-S.clock>60)||(S.pend||[]).some((p: any)=>p.at-S.clock>60)||(S.fr&&S.fr.dd&&S.fr.dd.at-S.clock>60))?`<button class="btn sm boost" data-act="ad" data-v="skip" title="Moves every build, hire and due-diligence timer forward 15 minutes">Speed up 15 min · ad</button>`:adsOn()&&ME&&ME.wallet.ads.boost>0?`<button class="btn sm alt boost" data-act="ad" data-v="boost">5-min boost · ad</button>`:''}`);
   setHTML($('#below'),`${offerBarHTML()}${calHTML()}${threatHTML()}<div class="city-dock">${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length===1?'city':'cities'}</span><span class="grow"></span>${ready?`<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>`:''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`);
   setHTML($('#side'),`<h3>${esc(S.co)} on the stock exchange</h3><div class="stat2"><div><span class="muted">Share price</span><b>${esc(countryInfo(S).sym)}${(S.px||0).toFixed(2)}</b></div><div><span class="muted">Since IPO</span><b class="${chg<0?'neg':''}">${chg>=0?'+':''}${Math.round(chg*100)}%</b></div><div><span class="muted">Market cap</span><b>${money(S.mcap||0)}</b></div><div><span class="muted">Your stake</span><b>${money((S.mcap||0)*S.own/100)}</b></div></div>
@@ -3172,7 +3172,7 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;if(
   $('#cdt').textContent=cd?Math.ceil(S.cd-S.clock)+'s':`${S.builders-busy()} / ${S.builders}`}
  else{const k=S.end,mc=S.mcap||0,uni=mc>=UNICORN,T={broke:['Out of runway',`The bank balance hit zero in ${today()}. Most first startups end here, and most second ones are better for it.`],
   burnout:['Burned out','You ran yourself into the ground. The idea was good; the pace was not. Rest, then go again.'],
-  ipo:[S.listed?'Retired as a listed CEO':`Listed on ${esc(countryInfo(S).exchange)}`,S.listed?`You stepped down in ${today()} after ${S.qn||0} quarter${S.qn===1?'':'s'} as a public company. Market cap: ${money(mc)}${uni?', a unicorn':''}. Your ${S.own}% stake is worth ${money(mc*S.own/100)}.`:`${S.co} listed at a ${S.pop>=0?S.pop+'% premium':(-S.pop)+'% discount'} in ${today()}. Market cap: ${money(mc)}${uni?', a unicorn':''}. Your ${S.own}% stake is worth ${money(mc*S.own/100)}.`],
+  ipo:[S.listed?'Retired as a listed CEO':`Listed on ${esc(S.sme||countryInfo(S).exchange)}`,S.listed?`You stepped down in ${today()} after ${S.qn||0} quarter${S.qn===1?'':'s'} as a public company. Market cap: ${money(mc)}${uni?', a unicorn':''}. Your ${S.own}% stake is worth ${money(mc*S.own/100)}.${S.sme&&!((S.qn||0)>=4&&S.px>=S.ipoPx)?((S.qn||0)<4?` You left before ${S.co} had reported four quarters on ${esc(S.sme)}, so the listing was never proved.`:` The shares were below the listing price when you left, so the market never called it a success.`):''}`:`${S.co} listed at a ${S.pop>=0?S.pop+'% premium':(-S.pop)+'% discount'} in ${today()}. Market cap: ${money(mc)}${uni?', a unicorn':''}. Your ${S.own}% stake is worth ${money(mc*S.own/100)}.`],
   retire:['Retired',`${S.name} retired in ${today()} after ${Math.floor((S.mi||0)/12)} years with ${S.co}${(S.gen||1)>1?`, the ${S.gen} generations that ran it`:''}. Legacy score ${fmt((S.legacy||{}).score||0)}: net worth ${money((S.legacy||{}).worth||0)}, ${fmt((S.legacy||{}).jobs||0)} jobs and ${(S.legacy||{}).countries||1} countr${((S.legacy||{}).countries||1)===1?'y':'ies'}.`],
   ousted:['Ousted by the board',`After two bad quarters the board voted you out of ${S.co}. Your ${S.own}% stake is still worth ${money((S.mcap||0)*S.own/100)}. Founders come back from this.`],
   leader:['Market leader',`${S.co} held at least 35% of its reachable market for a year and met the profitability target. You reached the end without needing a sale or an IPO.`],
@@ -3832,7 +3832,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='deck')h=deckHTML(M);
  else if(M.k==='raise')h=raiseHTML();
  else if(M.k==='captable')h=capHTML()+'<button class="btn alt" data-act="close">Close</button>';
- else if(M.k==='listed')h=`<h2>${esc(S.co)} is listed on ${esc(countryInfo(S).exchange)}</h2>${storyVoice('ipo')}
+ else if(M.k==='listed')h=`<h2>${esc(S.co)} is listed on ${esc(S.sme||countryInfo(S).exchange)}</h2>${storyVoice('ipo')}
  <div class="result-facts"><div>Issue price<b>${esc(countryInfo(S).sym)}${(S.ipoPx||0).toFixed(2)}</b></div><div>Day one<b>${S.pop>0?'+':''}${S.pop||0}%</b></div><div>Market cap<b>${money(S.mcap||0)}</b></div></div>
  <p>Your ${S.own}% stake is worth <b>${money((S.mcap||0)*S.own/100)}</b> on paper. That money is still in shares.</p>
  <button class="btn" data-act="close">Lead the public company</button>

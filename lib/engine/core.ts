@@ -45,6 +45,8 @@ import * as CH from './chain.ts';
 import { AREAS, MARK_SCORE, areaOf, learn as skLearn, extremes as skExt, GAME_FOR, AREA_OF_GAME, KINDS_OF } from './skills.ts';
 import * as MK from './market.ts';
 import {negotiation} from './negotiation.ts';
+import * as LS from './listing.ts';
+import * as NV from './nerve.ts';
 import * as CX from './context.ts';
 import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, FIRSTS_BY_SECTOR, productFor, marketSize, isPlace, buildIt } from './business.ts';
 /* Country content. India is built in; the other countries' packs, local cards and line-ups come from
@@ -1055,11 +1057,42 @@ function shockStep(){if(S.phase!=='hq'||M||(S.mi||0)<18)return;if((S.mi||0)<(S.s
    A year before that, they warn you; at the deadline, if you have not listed, the board pushes for a sale. */
 let INV_YEARS=6;export function setInvYears(v: number){INV_YEARS=v}
 function investorStep(){if(S.phase!=='hq'||S.listed||M)return;const has=(S.cap||[]).some((x: any)=>x.kind==='inv'&&x.p>0);if(!has)return;const mi=S.mi||0;if(S.invAt==null)S.invAt=mi;const due=S.invDue??(S.invAt+INV_YEARS*12);
- if(!S.invWarn&&mi>=due-12){S.invWarn=1;M={k:'event',e:{title:'Your investors want an exit',text:`The fund that backed ${S.co} has to return money to its own backers in about a year. They want you listed or sold by then. If not, the board will push for a sale.`,c:[{l:'Aim to list within the year',fx:{morale:-2},t:'The clock is on the whiteboard now.'},{l:'Start quiet talks with buyers',fx:{hype:-2},t:'A banker starts making calls. Word gets around a little.'}]}};return}
+ if(!S.invWarn&&mi>=due-12){S.invWarn=1;M={k:'event',e:{title:'Your investors want an exit',text:`The fund that backed ${S.co} has to return money to its own backers in about a year. They want you listed or sold by then. If not, the board will push for a sale.`,c:[{l:'Aim to list within the year',fx:{morale:-2},t:'The clock is on the whiteboard now.'},{l:'Start quiet talks with buyers',fx:{hype:-2},t:'A banker starts making calls. Word gets around a little.'}]}};{const o=smeOffer(),e=M.e;e.text+=o.ok?` You already qualify for ${smeBoard()}: sell ${LS.SME.float}% to the public and your investors can sell their shares in the market.`:` A smaller listing on ${smeBoard()} would also satisfy them. ${LS.missing(o.why,money(smeMin()))}`;if(o.ok)e.c.push(smeChoice(o))}return}
  if(mi<due)return;S.invDue=mi+12;const gi=Math.min(S.goal,GOALS.length-1),val=Math.max(1,Math.round(Math.max(arr(),mrr()*12)*Math.min(5,rMult(GOALS[gi])*.32)*.6)),invP=(S.cap||[]).filter((x: any)=>x.kind==='inv').reduce((s: number,x: any)=>s+x.p,0),buy=Math.round(val*invP/100),ch: any[]=[{l:`Sell the company (${money(val)})`,sell:val}];
  if(S.cash>=buy)ch.unshift({l:`Buy out your investors (${money(buy)})`,buyout:buy,t:'You write the biggest cheque of your life. The company is yours again.'});
- ch.unshift({l:'Refuse and fight the board',fight:1});
- M={k:'event',e:{title:'The board wants a sale',text:`Your investors' time is up. ${S.co} has not listed, and they hold ${Math.round(invP)}% of it. The board has found a buyer at ${money(val)}, a discount for a forced sale.`,c:ch}}}
+ ch.unshift({l:'Refuse and fight the board',fight:1});const so=smeOffer();if(so.ok)ch.unshift(smeChoice(so));
+ M={k:'event',e:{title:'The board wants a sale',text:`Your investors' time is up. ${S.co} has not listed, and they hold ${Math.round(invP)}% of it. The board has found a buyer at ${money(val)}, a discount for a forced sale.`+(so.ok?` Your profit record is good enough for ${smeBoard()}: list ${LS.SME.float}% of the company there and the investors can sell in the market instead.`:` A listing on ${smeBoard()} is not open to you. ${LS.missing(so.why,money(smeMin()))}`),c:ch}}}
+/* The founder's own listing: a quarter of the company on the exchange's board for smaller companies. Rules in listing.ts. */
+const SME_BOARD: any={in:'NSE Emerge',us:'the Nasdaq Capital Market',uk:'AIM',sg:'Catalist',ae:'the ADX Growth Market',ng:'the NGX Growth Board'};
+const smeBoard=()=>SME_BOARD[homeC()]||'the board for smaller companies';
+const smeMin=()=>toUnits(homeC(),LS.SME.minArr);
+function smeOffer(){const r=listingRecord((S.fin&&S.fin.months)||[]),gi=Math.min(S.goal||0,GOALS.length-1);return LS.offer({arr:arr(),mult:Math.min(5,rMult(GOALS[gi])*.32)*.8,months:r.months,profitable:r.profitable,recent:r.recent,minArr:smeMin()})}
+const smeKeep=()=>Math.round((S.own||0)*(1-LS.SME.float/100)*10)/10;
+function smeChoice(o: LS.Offer){return{l:`List on ${smeBoard()} (sell ${LS.SME.float}%, raise ${money(o.raise-o.fee)})`,sme:1}}
+function smeList(){if(S.phase!=='hq'||S.listed)return 'not now';const o=smeOffer();if(!o.ok)return no(`${smeBoard()} will not take ${S.co} yet. ${LS.missing(o.why,money(smeMin()))}`);const p=LS.SME.float;
+ S.cash+=IN(o.raise,'fund','Listing: new shares sold');if(S.fin&&S.fin.cur)S.fin.cur.raised+=o.raise;S.cash-=OUT(o.fee,'legal','Listing: bankers and exchange fees');
+ if(S.cap){dilute(p/100);S.cap.forEach((x: any)=>{if(x.kind==='inv')x.liq=0});S.cap.push({n:'Public shareholders',p,kind:'public'});syncOwn()}else S.own=Math.round(S.own*(1-p/100)*10)/10;
+ /* listing-day move: its own dice, so it never shifts the rest of the game's luck */
+ S.pop=LS.pop((hh('sme',(S.mi||0)*61+7)%1000)/1000);S.mcap=Math.round(o.value*(1+S.pop/100));S.sme=smeBoard();S.smeAt=S.mi||0;S.invDue=null;S.invAt=null;
+ goPublic();log(`You sold ${p}% of ${S.co} on ${S.sme} and raised ${money(o.raise-o.fee)} after ${money(o.fee)} in fees. You own ${S.own}%. Report ${LS.SME.provenQuarters} quarters and hold the listing price, and this counts as a company that made it.`,'good')}
+const smeProven=()=>!S.sme||LS.proven(S.qn||0,S.px||0,S.ipoPx||0);
+/* once: when the record first qualifies, the bankers say so. Listing is the founder's choice, not a milestone. */
+function smeStep(){if(!S.clim||S.phase!=='hq'||S.listed||S.wasListed||M||QUIET||S.smeAsked||(S.mi||0)<48)return;const o=smeOffer();if(!o.ok)return;S.smeAsked=1;
+ const r=listingRecord((S.fin&&S.fin.months)||[]),inv=(S.cap||[]).some((x: any)=>x.kind==='inv'&&x.p>0);
+ M={k:'event',e:{title:'The bankers say you could list',text:`${S.co} made a profit in ${r.profitable} of the last 12 months on ${money(arr())} of yearly revenue. That is enough for ${smeBoard()}. You would sell ${LS.SME.float}% to the public, raise about ${money(o.raise-o.fee)} after fees, and keep ${smeKeep()}%.${inv?' Your investors could sell in the market, so their deadline would stop.':''} From then on every quarter is reported in the open, and a share price that keeps falling can cost you the company.`,
+  c:[smeChoice(o),{l:'Not yet. Keep building for the main board',fx:{morale:2},t:'You tell the bankers to call back. The team likes the ambition.'}]}}}
+/* a smaller listing that has grown into the main board's size moves up: no new shares, a better price */
+function mainBoard(){const g=GOALS[S.goal];if(!S.sme||!S.listed||!g||!g.ipo)return 'not now';if(mrr()<goalAt(g))return no(`The main board wants ${money(goalAt(g))} a month in revenue. You are at ${money(mrr())}.`);
+ const from=S.sme;S.sme=0;S.goal++;S.px=Math.round(S.px*1.08*100)/100;S.mcap=mcapNow();S.peakMcap=Math.max(S.peakMcap||0,S.mcap);log(`${S.co} moved from ${from} to the ${exchName()}. Bigger funds can buy the shares now.`,'good');celebrate('main','Main board',`${S.co} has moved up from ${from}.`);save();render()}
+/* Nerve: what caution and lost bets cost. Rules in nerve.ts; this keeps the counters and applies the cost. */
+function nerveFair(cs: any[],c: any){if(!S||!S.clim||S.phase!=='hq'||QUIET)return null;return{offered:(cs||[]).some((x: any)=>{if(!x||!x.odds||x===c)return false;let p=x.odds;try{const o=oddsNow(x);if(o)p=o.p}catch(e){}return p>=NV.FAIR})}}
+function nerveCost(k: NV.Cost,why: string){const f=ap(k.fx,why);if(k.board)S.boardConf=clamp((S.boardConf||0)+k.board,-30,30);if(k.clock){if(S.invDue!=null)S.invDue-=k.clock;else if(S.invAt!=null)S.invAt-=k.clock}return f}
+function nerveTurn(fair: any,c: any,r: any,title: string){if(!fair||!c)return null;const X=(S.nv=S.nv||{pass:0,fail:0,hits:0,q:[]}),bet=!!c.odds,inv=(S.cap||[]).some((x: any)=>x.kind==='inv'&&x.p>0);
+ const t=NV.turn(X,{offered:fair.offered,bet,won:bet&&String(r.luck||'').startsWith('It paid off'),months:availableMonths()},{rival:S.rival&&S.rival.name,investors:inv});
+ X.pass=t.nerve.pass;X.fail=t.nerve.fail;X.hits=t.nerve.hits;if(t.later&&(X.q=X.q||[]).length<3)X.q.push({...t.later,at:(S.mi||0)+1});
+ if(!t.now)return null;const f=nerveCost(t.now,title),fx={...(r.fx||{})};for(const k in f)if(typeof f[k]==='number')fx[k]=(fx[k]||0)+f[k];stat('nerve');return{fx,text:t.now.text}}
+function nerveStep(){if(!S.clim||S.phase!=='hq'||QUIET)return;const X=S.nv;if(!X||!X.q||!X.q.length)return;const mi=S.mi||0,i=X.q.findIndex((q: any)=>q.at<=mi);if(i<0)return;const k=X.q.splice(i,1)[0];
+ const c0=S.cash,u0=S.users,m0=S.morale,fx=nerveCost(k,k.title);trailPush(k.title,'later',S.cash-c0,S.users-u0,S.morale-m0);log(`${k.title}: ${k.text}`,'bad');inboxAdd({title:k.title,text:k.text,from:k.from,fx,applied:1})}
 function longStep(){if(S.phase!=='hq'||S.listed||M)return;const at=S.longAt??144;if((S.mi||0)<at)return;S.longAt=(S.mi||0)+24;const yrs=Math.floor((S.mi||0)/12),ok=builtToLast();
  M={k:'event',e:{title:`${yrs} years of ${S.co}`,text:ok?`${S.co} has run for ${yrs} years and makes a steady profit. You could hand it to a CEO and step back, a company built to last, or keep building towards a listing.`:`${S.co} has run for ${yrs} years. The profit record is not steady enough yet for a clean handover. You can step back anyway, or keep building.`,c:[{l:ok?'Hand it to a CEO and step back':'Step back anyway',retire:1},{l:'Keep building',fx:{morale:4},t:'Two more years. The team is in.'}]}}}
 /* Leading your market: at least 35% of what your reachable market spends, held for twelve months with a profitable record, four or more years in.
@@ -2027,6 +2060,7 @@ function situationKind(fx:any,c:any){
 export function decisionAdvice(c:any){
  if(!S?.clim||S.phase!=='hq'||!c||c.odds)return ''
  if(c.fight){const d=dealOutlook();return d.board+'% chance to keep control'+(d.reason?' · '+d.reason:'')}
+ if(c.sme)return 'You keep '+smeKeep()+'% and report every quarter in public'
  if(!c.fx||c.act==='hire'||c.loan||c.sell||c.shut)return ''
  const cost=CX.costOf(c.fx,S.cash),after=campaignCash(S)-cost,burn=netBurn()+debtLoad()
  if(cost>0&&after<0)return 'Exceeds cash available after overdue bills.'
@@ -2117,7 +2151,7 @@ function cxStep(){if(!S.clim||S.phase!=='hq'||QUIET)return;const X=S.cx;if(!X||!
 /** For the screens and tests: how this company's situation would move a choice's effect right now, without changing anything. */
 export function contextRead(fx: any){if(!fx||!S||!S.clim||S.phase!=='hq')return null;const kind=CX.kindOf(fx);if(!kind)return null;const R=CX.read(kind,fx,cxNow(),.5);return{kind,mult:R.mult,factors:R.factors,echoes:R.echoes.map(e=>e.id),fx:CX.applyTo(ctxFx(fx),R),note:CX.say(R)}}
 function evChoose(i: any){const pp=S.prep,hit=pp&&!pp.used&&pp.k!=='none'&&(S.mi||0)>=pp.at&&M&&M.e&&evKind(M.e)===pp.ev;const r=evChoose0(i);if(hit){pp.used=1;pp.res='ready';log(`You were ready for this: ${pp.l.toLowerCase()}.`,'good')}return r}
-function evChoose0(i: any){const c=M.e.c[i];if(c&&c.shut){M=null;return end('broke')}if(c.mergeEq){mergeEq({name:c.mergeEq});M=null;render();return}if(c.defend){defend(c.defend);M=null;render();return}if(c.sell){S.sold=c.sell;S.payout=payout(c.sell);M=null;return end('acq')}if(c.retire){M=null;return retireNow()}if(c.fight){const odds=dealOutlook().board;M=null;if(rng()<odds/100){log('You win the board vote, narrowly. One more year to list or sell.','good');return}S.legacy=legacy();return end('ousted')}if(c.buyout){S.cash-=OUT(c.buyout,'buyback','Bought out the investors');S.cap=(S.cap||[]).filter((x: any)=>x.kind!=='inv');const me=(S.cap||[]).find((x: any)=>x.kind==='founder');if(me){const tot=S.cap.reduce((s: number,x: any)=>s+x.p,0);S.cap.forEach((x: any)=>x.p=x.p*100/Math.max(1,tot))}syncOwn();S.invDue=null;S.invAt=null;M=null;log('You bought out your investors. No more exit clock.','good');return}if(c.leader){M=null;S.legacy=legacy();return end('leader')}if(c.pe){S.exitKind='pe';S.sold=c.pe;S.payout=payout(c.pe);M=null;return end('acq')}if(c.set==='annualOk'){S.reg.annual={ok:1,at:S.clock};S.annualDue=0}if(c.set==='annualDue')S.annualDue=1;if(c.set==='ultDone'){S.ultOpen=0;S.ultAt=S.mi}let r=pick(c);if(M.e.covid)r=covidFx(r);r={...r};{const cx=cxFx(r.fx||{},c,M.e.title);r.fx=ap(cx.fx,M.e.title);if(cx.note)r.luck=((r.luck||'')+' '+cx.note).trim()}if(c.set==='ultDone'&&r.fx.fund>0)settleBills();if(c.x||r.x){const w=WHY;WHY=M.e.title;endlessChoice({...c,x:r.x||c.x});WHY=w}
+function evChoose0(i: any){const c=M.e.c[i];if(c&&c.shut){M=null;return end('broke')}if(c.mergeEq){mergeEq({name:c.mergeEq});M=null;render();return}if(c.defend){defend(c.defend);M=null;render();return}if(c.sell){S.sold=c.sell;S.payout=payout(c.sell);M=null;return end('acq')}if(c.retire){M=null;return retireNow()}if(c.fight){const odds=dealOutlook().board;M=null;if(rng()<odds/100){log('You win the board vote, narrowly. One more year to list or sell.','good');return}S.legacy=legacy();return end('ousted')}if(c.buyout){S.cash-=OUT(c.buyout,'buyback','Bought out the investors');S.cap=(S.cap||[]).filter((x: any)=>x.kind!=='inv');const me=(S.cap||[]).find((x: any)=>x.kind==='founder');if(me){const tot=S.cap.reduce((s: number,x: any)=>s+x.p,0);S.cap.forEach((x: any)=>x.p=x.p*100/Math.max(1,tot))}syncOwn();S.invDue=null;S.invAt=null;M=null;log('You bought out your investors. No more exit clock.','good');return}if(c.leader){M=null;S.legacy=legacy();return end('leader')}if(c.sme){M=null;return smeList()}if(c.pe){S.exitKind='pe';S.sold=c.pe;S.payout=payout(c.pe);M=null;return end('acq')}if(c.set==='annualOk'){S.reg.annual={ok:1,at:S.clock};S.annualDue=0}if(c.set==='annualDue')S.annualDue=1;if(c.set==='ultDone'){S.ultOpen=0;S.ultAt=S.mi}const fair=nerveFair(M.e.c,c);let r=pick(c);if(M.e.covid)r=covidFx(r);r={...r};{const cx=cxFx(r.fx||{},c,M.e.title);r.fx=ap(cx.fx,M.e.title);if(cx.note)r.luck=((r.luck||'')+' '+cx.note).trim()}{const nv=nerveTurn(fair,c,r,M.e.title);if(nv){r.fx=nv.fx;r.luck=((r.luck||'')+' '+nv.text).trim()}}if(c.set==='ultDone'&&r.fx.fund>0)settleBills();if(c.x||r.x){const w=WHY;WHY=M.e.title;endlessChoice({...c,x:r.x||c.x});WHY=w}
  {const fl=r.flag||c.flag;if(fl){setFlags(fl);if(fl.conc===1)S.flags.concAt=S.mi+4}
   const fr=r.fr||c.fr;if(fr&&S.fr){const x=S.fr.inv.find((y: any)=>y.id===fr.id);if(x)x.bonus=(x.bonus||0)+fr.d}
   if(c.board)S.boardConf=clamp((S.boardConf||0)+c.board,-30,30);if(c.levB)lev().budget=Math.round(lev().budget*c.levB/1000)*1000;if(c.bp){const lr=lastM();S.bp={k:c.bp,mi:S.mi||0,b:lev().budget,burn:lr&&lr.net<0?-lr.net:0,rev:(S.hist||[]).slice(-1)[0]||0}}
@@ -2282,7 +2316,7 @@ const perk=(l: any)=>(S.lvl||1)>=l;
 const SHARES=1e8;
 function goPublic(){S.listed=1;S.shares=SHARES;S.ipoPx=Math.round(S.mcap/SHARES*100)/100;S.px=S.ipoPx;S.pxHist=[S.px];S.peakMcap=S.mcap;S.beats=0;S.weak=0;S.guide=.06;
  S.qtrAt=S.clock+360;S.qtrBase=mrr();S.nextMkt=S.clock+45;S.mood=0;stat('ipo');companyVoice('ipo','Listing day');
- news('ipo',`${S.co} listed on the ${exchName()} at a ${money(S.mcap)} market cap`);
+ news('ipo',`${S.co} listed on ${S.sme||'the '+exchName()} at a ${money(S.mcap)} market cap`);
  log(`${S.co} listed at ${S.pop>=0?'a '+S.pop+'% premium':'a '+(-S.pop)+'% discount'}. Market cap ${money(S.mcap)}. You are now a public company.`,'good');
  M={k:'listed'};snd('win');confetti(0,0,200)}
 const mcapNow=()=>S.listed?Math.round(S.px*S.shares):0;
@@ -2595,7 +2629,7 @@ function answer(i: any){const r: any=RG(M.id),ok=i===r.q[2];S.quiz=S.quiz||[0,0]
    leading your market. Every other ending is a loss, however graceful. */
 const LIFE_PAYOUT=()=>{try{return toUnits(homeC(),1e8)}catch(e){return 1e8}};
 function builtToLast(){const r=listingRecord((S.fin&&S.fin.months)||[]);return (S.mi||0)>=60&&r.months===12&&r.profitable>=9&&r.recent>=2}
-function winKind(kind: any){if(kind==='ipo'||kind==='leader')return kind;if(kind==='acq')return (S.payout||0)>=LIFE_PAYOUT()?'acq':'';if(kind==='retire')return S.listed?'ipo':S.lastWin?'retire':'';return ''}
+function winKind(kind: any){if(kind==='ipo')return smeProven()?kind:'';if(kind==='leader')return kind;if(kind==='acq')return (S.payout||0)>=LIFE_PAYOUT()?'acq':'';if(kind==='retire')return S.listed?(smeProven()?'ipo':''):S.lastWin?'retire':'';return ''}
 export function endWin(state?:any){const sv=S;if(state)S=state;try{return !!(S&&S.phase==='over'&&winKind(S.end))}finally{S=sv}}
 function end(kind: any){if(kind==='retire')S.lastWin=builtToLast()?1:0;S.phase='over';S.end=kind;companyVoice('end',({broke:'The last payroll',burnout:'Time away',ousted:'The board vote',acq:'The sale',ipo:'The final quarter',leader:'Market leader'} as any)[kind]||'Handing over');M=null;emit({t:'ended',kind});if(kind==='ipo')news('ipo',`${S.co} listed on the stock exchange at ${money(S.mcap||0)}`);if(kind==='acq')news('acq',`${S.co} was acquired for ${money(S.sold||0)}`);if(kind==='leader')news('leader',`${S.co} now leads ${sec().name.toLowerCase()} in ${S.city}`);const win=!!winKind(kind);/* a sale that pays the founder nothing is not a win */snd(win?'win':'bad');save();render();if(win)confetti(0,0,200)}
 
@@ -3307,7 +3341,7 @@ function afterQuarter(beat: any){S.rating=analystRating();
 function takePrivateCost(){return Math.round(mcapNow()*1.25*(100-S.own)/100)}
 function goPrivate(){if(!S.listed)return 'not listed';const cost=takePrivateCost(),mine=Math.round(cost*.25);if(S.cash<mine)return no(`You need ${money(mine)} in cash, a quarter of the ${money(cost)} buyout. A private equity partner funds the rest.`);
  S.cash-=OUT(mine,'buyback','Taking the company private');const pe=Math.round((cost-mine)/(mcapNow()*1.25)*1000)/10;S.cap=null;S.own=Math.round((100-pe)*10)/10;S.val=Math.round(mcapNow()*1.25);
- S.listed=0;S.wasListed=1;S.privAt=S.mi;S.boardSeats=2;S.weak=0;S.beats=0;S.rating='';S.cap=null;
+ S.listed=0;S.sme=0;S.wasListed=1;S.privAt=S.mi;S.boardSeats=2;S.weak=0;S.beats=0;S.rating='';S.cap=null;
  log(`${S.co} is private again. You paid ${money(mine)} and a private equity partner funded the rest for ${pe}% of the company. You own ${S.own}%.`,'good');
  celebrate('priv','Taken private',`You bought out the public shareholders. You own ${S.own}%.`);save();render()}
 function relist(){if(S.listed||!S.wasListed)return 'not now';if(S.mi-(S.privAt||0)<12)return no('Investors want at least a year of private results before a second listing');
@@ -4062,7 +4096,7 @@ function opsApply(c: any,r: any,late: any){const mi=S.mi||0,v=(r.ops??c.ops);
  if(v>0)S.opsBoost={v:Math.max(v,(S.opsBoost&&S.opsBoost.until>mi?S.opsBoost.v:0)),until:mi+3};else if(v!=null)S.opsDebt=(S.opsDebt||0)+6-v;if(late)S.opsDebt=(S.opsDebt||0)+4;
  if(c.crew)S.opsCrew={n:c.crew,until:mi+3};if(c.opsPct)S.opsTemp={mul:1+c.opsPct/100,until:mi+3};
  const cut=r.opsCut||c.opsCut;if(cut)S.opsAdj=Math.max(.6,(S.opsAdj||1)*(1-cut/100));if(c.slow)lev().budget=Math.round(lev().budget*c.slow);}
-function climStep(){paidMonth();pipeStep();laterStep();cxStep();econStep();boardStep();opsStep();yearStep();if(!QUIET&&S.clim){try{launchStep(S,KAPI());accountsStep(S,KAPI());pressStep(S,KAPI())}catch(e){}}climRoll()}
+function climStep(){paidMonth();pipeStep();laterStep();cxStep();nerveStep();smeStep();econStep();boardStep();opsStep();yearStep();if(!QUIET&&S.clim){try{launchStep(S,KAPI());accountsStep(S,KAPI());pressStep(S,KAPI())}catch(e){}}climRoll()}
 /* the funding climate turns: every 18-30 months, a winter for 12-18; a winter is always followed by a thaw */
 function climRoll(){const c=S.clim;if(c&&c.k==='winter'&&c.until-(S.mi||0)>18)c.until=(S.mi||0)+12+climH('gap',c.n||0)%7;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1;let k=climK(n);if(c.k==='winter'&&k==='winter')k=climH('thaw',n)%3?'normal':'boom';c.n=n;c.until=(S.mi||0)+(k==='winter'?12+climH('gap',n)%7:18+climH('gap',n)%13);
  if(k===c.k)return;c.k=k;delete S.ipoWinterOk;const C=CLIM[k];log(`Market news: ${C.t}. ${C.d}`,k==='winter'?'bad':k==='boom'?'good':'');toast(C.t);inboxAdd({title:`Market news: ${C.t}`,text:C.d,from:'The news'})}
@@ -4332,7 +4366,7 @@ const ACTIONS={
  financeRule,delegate,founderTime,planTime,shareCapacity,
  campus:campusAct,
  builder:()=>{if(S.phase!=='hq'||S.builders>=3)return 'not now';const c=builderCost();if(S.cash<c){toast(`Not enough cash: another builder costs ${money(c)}`);return 'cash'}S.cash-=OUT(c,'hire','Another builder crew');S.builders++;campusStep(0,false);log('You hired another builder.','good')},
- pitch:()=>{if(S.phase!=='hq'||M)return 'not now';const g=GOALS[S.goal];if(g&&g.ipo)return pitchStart();return raiseStart()},
+ pitch:()=>{if(S.phase!=='hq'||M)return 'not now';const g=GOALS[S.goal];if(g&&g.ipo)return S.sme?mainBoard():pitchStart();return raiseStart()},
  deck:(a: any)=>{if(!M||M.k!=='deck')return 'not now';const i=int(a.i,0,2);if(i==null)return 'bad choice';return raiseDeck(i)},
  reach:(a: any)=>{if(S.phase!=='hq'||!S.fr||S.fr.dd)return 'not now';const k=int(a.k,0,9);if(k==null)return 'bad investor';return reach(k,!!a.on)},
  counter:(a: any)=>{if(S.phase!=='hq'||!S.fr||S.fr.dd)return 'not now';const k=int(a.k,0,9),v=int(a.v,0,1);if(k==null||v==null)return 'bad sheet';return counter(k,v)},
@@ -4625,6 +4659,7 @@ export function castName(state: any,id: any){const c=state&&state.cast;if(!c||!c
 /** the home market for the Finances screen: size, share your cities reach, and how full that is */
 export function marketInfo(){if(!S||!S.clim)return null;try{return{size:mktSize(),reach:mktReach(),full:mktFull(),cities:(S.cities||[]).length,abroad:(S.abroad||[]).length}}catch(e){return null}}
 export {dda as ddaLevel,ctxFx,cxNow as contextNow,cxFx as contextApply,cxStep as contextStep,climRoll as climTickForTest,oddsNow,choiceDomain,ipoBook};
+export {smeOffer as listingOffer,smeList,smeBoard,smeProven,mainBoard};
 export {explainMonth,CATN,mQual,mVal,mShare,supCov,mDist,rivalS,ARCH,RCH as reachNow,rN as roundN};
 export {needs,evKind,evWeight,opsNow,opsRaise,prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,runwayInfo,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};
 /** Why the company failed, in the player's own numbers: up to three causes (worst first), the month it
