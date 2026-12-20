@@ -1,0 +1,150 @@
+# How Runway is put together
+
+Read this before changing anything. It takes five minutes and says where each kind of problem lives.
+Every file and folder named here is checked by `tests/architecture.test.ts`, so a rename that leaves this
+page behind fails the tests.
+
+Two commands go with it:
+
+```
+npm run map                  the sections of the two big files, with line numbers and sizes
+npm run find -- hireCost     every place a name is used: file, line, section, nearest function, a short excerpt
+npm run find -- hireCost --def     only where it is defined
+```
+
+Use them instead of a plain search. Half the game sits in two files with very long lines, and a plain
+search prints thousands of characters per hit.
+
+## The one-minute version
+
+- **The browser draws and asks.** `lib/client/game-ui.ts` draws the 3D city and every screen from one
+  state object, and sends the player's actions to the server. It never decides an outcome.
+- **The server decides.** A route in `app/api` checks who is asking, loads their saved company, hands the
+  action to the engine, saves the result and sends it back.
+- **The engine is the rules.** `lib/engine/core.ts` and the smaller files beside it turn
+  (state, action, time) into (new state, events). It has no network and no database, so the same code runs
+  on the server, in the browser (to predict time passing) and in the tests.
+- **Supabase keeps everything.** Saved companies, profiles, leagues, seasons, the feed, purchases.
+- **The AI writes and judges.** `lib/ai/gm.ts` asks the Anthropic API for some decision cards and judges a
+  player's own typed move. The engine clamps whatever comes back.
+
+One tap, end to end:
+
+```
+tap on a button with data-act="hire"
+  → the handler A.hire in lib/client/game-ui.ts
+  → send({type:'hire', ...})
+       quick actions (the QOK list) are worked out in the browser first with predictAct, then sent in a batch
+  → POST app/api/game/action/route.ts
+       requireUser → loadActive (the row in `games`) → act(state, action, now) in the engine
+       → resolveAi (only if the engine asked for a written card) → saveGame (refused if another tab saved first)
+  ← the new state, minus the dice (publicState)
+  → setState → render() redraws the page, sync3D() redraws the city
+```
+
+## Where things live
+
+| Folder | What is in it | Start with |
+|---|---|---|
+| `app/` | Pages and server routes (Next.js) | `app/play/page.tsx` mounts the game |
+| `app/api/game/` | The game's own routes: load or start, one action, a typed move, history | `app/api/game/action/route.ts` |
+| `app/api/` (the rest) | Leagues, seasons, feed, shop, ads, payments, team companies, cron jobs | one folder per feature |
+| `lib/engine/` | The rules. `core.ts` plus about fifty small rule and content files | `npm run map` |
+| `lib/engine/countries/` | What changes by country: money, taxes, filings, sectors | `lib/engine/countries/index.ts` |
+| `lib/engine2/` | The rebuild in progress: its own dice, the learning "brain". Only the brain is in use | `docs/engine-v2.md` |
+| `lib/client/` | The browser: `game-ui.ts` plus helpers for the 3D city (crowds, traffic, plazas, weather) | `npm run map` |
+| `lib/game/` | Server-side features around the engine: saving, leagues, seasons, feed, offers, votes | `lib/game/store.ts` |
+| `lib/ai/` | Prompts, the checks on what the AI returns, the daily budget | `lib/ai/gm.ts` |
+| `lib/india/`, `app/india/` | A separate, smaller game with its own state and rules. Shares nothing with the engine | `lib/india/state.ts` |
+| `lib/supabase/`, `middleware.ts` | Sign-in, the session cookie, blocking writes from other sites | `middleware.ts` |
+| `supabase/migrations/` | The database, one numbered file per change. CI applies all of them in order | the newest file |
+| `tests/` | One file per behaviour, plus the simulator. Files starting with `_` are one-off probes, not tests | `tests/engine.test.ts` |
+| `app/globals.css` | All the game's styling, in one file | search for the class name |
+
+## The engine in five ideas
+
+1. **One state object.** A company is one plain object, saved as JSON. Inside `core.ts` it is the global
+   `S`. `S.phase` says where the player is: `intro` (set-up) → `garage` (the early months, one month per
+   decision) → `hq` (the campus, in real time) → `over`.
+2. **One thing can be waiting.** `M` (saved as `state.pending`) is the pop-up that needs an answer: an
+   event, a term sheet, a quiz, an exit offer. `M.k` is its kind. The screen shows a pop-up for whatever
+   is there.
+3. **Everything the player does is an action.** The `ACTIONS` table in `core.ts` has one entry per action
+   type. `act(state, action, now)` runs one. The shape an action may have is checked in
+   `lib/game/action-schema.ts`. A new action needs three things: an entry in `ACTIONS`, its fields in that
+   schema, and a handler in `A` in `game-ui.ts`.
+4. **Time.** In the garage a month passes per decision. On the campus `tick` moves `S.clock` in seconds and
+   120 of them make a month. `advance(state, now)` brings a save up to the present. Its `'predict'` mode
+   uses no randomness, which is what lets the browser show money ticking between visits to the server.
+5. **Dice.** Randomness is seeded and stored in the save, and stripped from what the browser gets. Most
+   of the engine shares one stream, so adding a random draw in one place shifts later outcomes everywhere.
+   If a seeded test changes after an unrelated edit, this is usually why. Separate streams, one per
+   system, are ready in `lib/engine2/kernel/rng.ts`.
+
+One trap: `S`, `M` and a few other values are globals inside `core.ts`. Every exported function sets them
+from the state it is given before doing anything. Inside the engine, never keep `S` across an `await`, and
+never call an exported function from the middle of another without knowing it rebinds them.
+
+## The screen in five ideas
+
+1. **`S` is the last state the server sent**, plus what the browser predicted since. `LM` is a pop-up the
+   browser opened on its own; `S.pending` is one the server is waiting on.
+2. **Screens are strings.** `render()` builds the page as HTML text for the current phase and `setHTML`
+   puts it on the page. `renderModal()` does the same for pop-ups. Nothing is kept in the page itself.
+3. **Buttons name their action.** `data-act="hire" data-v="..."` calls `A.hire(v)`. To find what a button
+   does: `npm run find -- hire --def`.
+4. **`send(action)` talks to the server.** Quick actions are shown at once and sent together; the rest
+   wait for the answer.
+5. **The city is one object, `W`.** `init3D` builds it, `sync3D` matches it to the state, and the helpers
+   in `lib/client/` move people, traffic and weather each frame.
+
+## Where to look, by problem
+
+| The problem | Look here | Tests that cover it |
+|---|---|---|
+| A number is wrong (cash, revenue, burn, tax) | `core.ts` sections "money ledger" and "why the numbers changed"; `lib/engine/finance.ts`, `lib/engine/accounts.ts` | `tests/books.test.ts`, `tests/finance.test.ts` |
+| A decision card's words or effects | `lib/engine/content.ts`, `lib/engine/events.ts`, `lib/engine/stories.ts`, `lib/engine/scenarios.ts`; how a card bends to the company: `lib/engine/context.ts` | `tests/content.test.ts`, `tests/stories.test.ts` |
+| The early months | `core.ts` section "the early months"; in `game-ui.ts`, the section of the same name | `tests/opening-choices.test.ts` |
+| Hiring, desks, people, the inbox | `core.ts` sections "HQ and city teams" and "inbox and people"; `lib/engine/people.ts` | `tests/desks.test.ts`, `tests/cityteams.test.ts`, `tests/crew.test.ts` |
+| Buildings, the campus, waiting | `core.ts` section "campus, in real time"; `lib/engine/campus.ts`, `lib/engine/waitwork.ts` | `tests/waitwork.test.ts`, `tests/later.test.ts`, `tests/pace.test.ts` |
+| Raising money, selling the company | `core.ts` sections "fundraising: a real journey" and "selling the company"; `lib/engine/negotiation.ts` | `tests/exit.test.ts` |
+| A screen looks wrong | `render` or `renderModal` in `game-ui.ts`, then `app/globals.css` | by eye |
+| The 3D city | `game-ui.ts` from the section "3D world" to "trees, lamps, wild land"; `lib/client/` | by eye: `app/dev/world/page.tsx` |
+| "Write your own move", AI cards | `lib/ai/gm.ts`, `lib/ai/move-rules.ts`, `app/api/game/move/route.ts` | `tests/own-move.test.ts`, `tests/own-reply.test.ts` |
+| A save was lost or overwritten | `lib/game/store.ts`, `app/api/game/action/route.ts` | `tests/move-conflict.test.ts`, `tests/load-failed.test.ts` |
+| Sign-in, being sent to the wrong page | `middleware.ts`, `lib/supabase/server.ts`, `app/auth/` | |
+| Leagues, seasons, feed, team companies | `lib/game/`, and the matching folder in `app/api/` | `tests/leagues.test.ts`, `tests/team.test.ts` |
+| Something differs by country | `lib/engine/countries/` | |
+| The game is too easy or too hard | `SCALE_DRAG` and `SHOCK_P` in `core.ts`; measure with `npm run sim` | `tests/sim.ts` |
+| Gems, ads, payments | `lib/game/liveops.ts`, `lib/client/ads.ts`, `lib/payments/` | `tests/payments.test.ts` |
+
+## Checking a change
+
+```
+node --experimental-strip-types --import ./tests/setup.ts --no-warnings --test tests/pace.test.ts    one file
+npm run test:quick     the core set
+npm test               everything, as CI runs it
+npm run sim            90 whole games played by bots; prints how many succeed and any that got stuck
+npx tsc --noEmit       types
+```
+
+Three things that have cost time before:
+
+- **Imports need the `.ts` ending in anything the tests load.** Write `'./move-rules.ts'`, not
+  `'./move-rules'`. The build accepts both; the test run does not.
+- **Add CSS beside the rules it belongs with**, not at the end of `app/globals.css`. Two pull requests that
+  both add to the end always conflict.
+- **A refactor should not move the simulator.** The same seeds give the same games, so if `npm run sim`
+  prints different numbers after a change that was meant to be tidy-only, something changed.
+
+## What is still untidy, and the rule until it is fixed
+
+- `lib/engine/core.ts` and `lib/client/game-ui.ts` hold about half the code between them. Every section of
+  `core.ts` reads the global `S`, so none of them can simply be lifted into its own file.
+- The plan to take the engine apart is `docs/engine-v2.md`. Its foundations and the brain exist in
+  `lib/engine2/`; the engine's own systems have not moved yet.
+- Until they do: **put new rules in their own file under `lib/engine/` and have `core.ts` call them**, the
+  way `lib/engine/market.ts` and `lib/engine/context.ts` work. A new file takes plain values and returns
+  plain values, so it can be tested alone. Add to `core.ts` only the line that calls it.
+- When you add a block to either big file, give it a banner comment in the style already there
+  (`/* ---------- what this is ---------- */`). `npm run map` is built from those.

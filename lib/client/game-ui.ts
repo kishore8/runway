@@ -2187,6 +2187,7 @@ function updateCityView(){
  if(!W.on){fallbackWorld();return}
  try{sync3D()}catch(err){console.warn('Switching to illustrated view',err);dispose3D();fallbackWorld()}
 }
+/* ---------- the frame of the page: shell, next step, needs, the bar over the city ---------- */
 function shell(){if($('#shell')||!$('#app'))return;$('#app').innerHTML=`<div class="ticker" id="ticker" aria-live="polite"></div><div id="shell" class="shell"><div class="main"><div id="sh" class="sh"></div><div class="world" id="world"><div class="hud" id="hud"></div><div class="hud2" id="hud2"></div><button class="coach" id="coach" data-act="coach" hidden></button><button class="seecity" id="seecity" data-act="seeCity" aria-pressed="false">Lower card</button></div><div id="below"></div></div><aside class="panel side" id="side"></aside><button class="sidetog" id="sidetog" data-act="sideTog" aria-controls="side" aria-label="Show or hide the overview panel">☰</button><button class="peek" id="peek" data-act="sideTog" hidden></button></div>`;
  if(!init3D($('#world')))$('#world').classList.add('no3d');
  {const sd=$('#side');if(sd)sd.addEventListener('click',(e: any)=>{if(SIDEOFF&&innerWidth<=760&&S&&S.phase==='hq'){e.preventDefault();e.stopPropagation();A.sideTog()}},true)}}
@@ -2338,6 +2339,7 @@ function dayDoneHTML(m: any){return `<div class="gate day-done"><div><span class
 ${waitDoHTML()}
  <p class="muted gate-note">Real companies don't move a year in an evening. ${m.day} new months unlock every day, and days you miss are saved (up to ${m.max} months). Meanwhile, check your Finances or the Playbook.</p>
  <div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button><button class="btn alt sm" data-act="playbook">Founder's Playbook</button></div>`}
+/* ---------- the early months: co-founder terms, month result, decision card, your own move ---------- */
 import {launchCost} from '../engine/launch-cost.ts'
 function partnerTerms(join:boolean){
  const p=E.hiringPreview()
@@ -2588,6 +2590,7 @@ function worldHTML(){const ci=countryInfo(S),bb=ci.bbox,GE=ci.geo||GEO,W2=360,H2
  ${live.filter((c: any)=>c!==S.city).map((c: any)=>{const[x,y]=pt(c);return `<path d="M${hq[0]} ${hq[1]} Q ${(hq[0]+x)/2} ${Math.min(hq[1],y)-30} ${x} ${y}" stroke="#e8504a" stroke-width="2" stroke-dasharray="5 4" fill="none"/>`}).join('')}
  ${CITIES.map(c=>{const[x,y]=pt(c),on=live.includes(c),me=c===S.city;return `<g ${on?`data-act="goCity" data-v="${esc(c)}" role="button" tabindex="0" aria-label="Go to ${esc(c)}" style="cursor:pointer"`:''}><circle cx="${x}" cy="${y}" r="${me?10:on?8:5}" fill="${me?'#ffc928':on?'#e8504a':'#b9c6b1'}" stroke="#2f2a26" stroke-width="${on?2:1}"/><text x="${LEFTL.includes(c)?x-12:x+12}" y="${y+4}" text-anchor="${LEFTL.includes(c)?'end':'start'}" font-size="${on?13:11}" font-weight="${on?800:500}" fill="${on?'#2f2a26':'#6b7a66'}">${esc(c)}${me?' (HQ)':''}</text></g>`}).join('')}</svg>
  <p class="muted">Positions are approximate. Each city you launch gets its own map, office and land to build on.</p><button class="btn alt" data-act="close">Close</button>`}
+/* ---------- seasons, gem packs, leagues, team companies, the daily run, careers, offers, rivals, the feed, duels ---------- */
 function seasonHTML(){const c=vcity(),b=SEASON&&SEASON.city===c?SEASON:null;if(!b)return '<p>Loading this week\'s season…</p>';const hrs=Math.floor(b.endsIn/3600),d=Math.floor(hrs/24);
  const me=ME&&ME.season&&ME.season.rank&&ME.season.rank.city===c?ME.season.rank:null;
  return `<h2>${esc(c)} season · ${esc(b.season)}</h2><p class="muted">Ends in ${d?d+'d ':''}${hrs%24}h. Points come from months played, rounds, city launches and quarterly beats. The board resets every Monday.</p>${me?`<p><b>You: #${me.rank} with ${me.points} points</b></p>`:''}
@@ -3388,6 +3391,7 @@ function tourShow(){let o=document.getElementById('tour');if(!o){o=document.crea
  const below=r&&r.top+r.height/2<innerHeight/2,pos=r?(below?`top:${Math.min(innerHeight-220,r.bottom+14)}px`:`bottom:${Math.min(innerHeight-220,innerHeight-r.top+14)}px`):/* centred: the inline transform replaces the card's translateX(-50%), so it must carry both */'top:50%;transform:translate(-50%,-50%)';
  o.innerHTML=`${ring}<div class="tour-card" role="dialog" aria-live="polite" style="${pos}"><p class="tour-n">${TOURI+1} of ${TOUR.length}</p><h3>${esc(st.t)}</h3><p>${esc(st.d())}</p><div class="tour-b"><button class="btn alt sm" data-tour="skip">${last?'Close':'Skip the tour'}</button>${TOURI>0?'<button class="btn alt sm" data-tour="back">Back</button>':''}<button class="btn sm" data-tour="next">${last?'Start playing':TOURI===0?'Show me':'Next'}</button></div></div>`;
  const nb: any=o.querySelector('[data-tour=next]');if(nb)nb.focus()}
+/* ---------- render: draws the whole page for the current phase (start here for any screen) ---------- */
 let LASTMI: any=null;
 let SENT_HOME=false;
 function render(){if(!S||!MOUNTED||!$('#app'))return;
@@ -3469,6 +3473,7 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;
   setHTML($('#side'),`<div id="hof">${hofHTML()}</div>`)}
  renderModal()}
 
+/* ---------- pages: end screen, people, advice, company story, review, report, trail, departments, year, industry, operations ---------- */
 /* End screen: why it failed (in your own numbers), the lesson you keep, and how rare a win is. */
 const STAGES=['Seed','Series A','Series B','Series C','IPO'];
 /* Founder DNA: how you played this company, your founder type, and one pledge for the next. */
@@ -3800,6 +3805,7 @@ function opsHTML(){const o=E.opsInfo();if(!o)return '<h2>Operations</h2><p class
   ${industryHTML()}
   ${o.open.length?`<h3>Today</h3>${o.open.map(msg).join('')}`:'<p class="muted">No open operations issues.</p>'}
   ${o.recent.length?`<h3>Recently</h3>${o.recent.map(msg).join('')}`:''}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`}
+/* ---------- inbox, city teams and desks ---------- */
 /* Inbox: messages from your people, the market and your past decisions. Answer now, or let them expire. */
 const inboxUnread=()=>(S.inbox||[]).filter((m: any)=>m.c?!m.res&&m.ans==null:!m.read).length+((OFFERS&&OFFERS.incoming)||[]).length;
 /* desks by city, and work buildings waiting for their first person */
@@ -3853,6 +3859,7 @@ function inboxHTML(){const box=S.inbox||[],open=box.filter((m: any)=>m.c&&!m.res
   ${rest.length?`<h3>Earlier</h3>${rest.slice(0,15).map(one).join('')}`:''}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`}
 /* Today's dilemma: the same founder decision for everyone, then how others (and your league) chose. */
 /* the dilemma that fits where the company is: no revenue yet, growing, scaling with investors, or listed */
+/* ---------- dilemma of the day, saving a guest's company, the filing checklist ---------- */
 /* 'grow' dilemmas talk about a team, an office and customers: before the campus (and its first hires) you are at the start */
 const dlmStage=()=>!S?'start':S.listed||(S.goal||0)>=4?'public':(S.goal||0)>=2?'scale':S.phase!=='hq'||!(mrr()>0)?'start':'grow';
 async function loadDilemma(){const asked=dlmStage();try{const r=await fetch('/api/dilemma?stage='+asked,{cache:'no-store'});const j=await r.json().catch(()=>null);DLM=r.ok&&j&&j.dilemma?{...j,day:j.dilemma.day,asked}:null}catch(e){DLM=null}render()}
@@ -4054,6 +4061,7 @@ function campusPage(t?:string){
  ${cards}<button class="btn alt" data-act="close">Close</button>`
 }
 
+/* ---------- modals: every pop-up, by kind (the server's in S.pending, local ones in LM) ---------- */
 let pendingShow=0
 function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTimeout(()=>{try{const op=!!$('#modal.on');document.body.classList.toggle('sheet-open',op);if(op)pauseMilestone();else if(CELQ.length)setTimeout(showMilestone,400)}catch(e){}},0);{const P=S&&S.pending;if(!LM&&P&&P.k==='evout'&&P.r&&!P.r.raise&&!P.r.city&&NOTED!==P){/* show each result once, even if a later server answer still carries it */const key='evout:'+(P.id?(S.co||'')+'#'+P.id:String(P.r.luck||'')+String(P.r.t||''));const again=NOTEDK===key||NOTESEEN.has(key);NOTED=P;NOTEDK=key;NOTESEEN.add(key);if(!again)noteShow(P);send({type:'dismiss'});return}
  /* the daily stand-up is good news, not a decision: a notice, not a popup */if(!LM&&P&&P.k==='daily'&&NOTED!==P){NOTED=P;const dk='daily:'+P.n;if(!NOTESEEN.has(dk)){NOTESEEN.add(dk);noteShow({r:{luck:'Daily stand-up.',t:`Day ${P.n}: morale +${P.mo||5}, hype +${P.hy||5}.`}})}send({type:'dismiss'});return}}const md=$('#modal'),sh=$('#sheet'),M=(S&&S.pending)||LM;if(!md||!sh||!MOUNTED)return;if(M)fnSheet(M.k);const wasOpen=md.classList.contains('on')

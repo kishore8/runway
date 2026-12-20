@@ -15,7 +15,9 @@
     "sim": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/sim.ts 90",
     "balance": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/balance-scale.ts",
     "e2e": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/e2e.ts",
-    "audit": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/audit.ts 18"
+    "audit": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/audit.ts 18",
+    "map": "node scripts/find.mjs",
+    "find": "node scripts/find.mjs"
   },
   "engines": {
     "node": "22.x"

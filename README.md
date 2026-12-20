@@ -77,37 +77,12 @@ Set `NEXT_PUBLIC_ADS_MODE`:
 
 ## Project structure
 
+[ARCHITECTURE.md](ARCHITECTURE.md) is the map: how a tap travels from the browser to the save and back, what
+lives in each folder, and where to look for each kind of problem. Two commands go with it:
+
 ```
-app/
-  page.tsx                 landing page
-  login/                   Email magic-link sign-in
-  play/                    the game (mounts lib/client/game-ui.ts)
-  leaderboard/             public hall of fame
-  privacy/, terms/         TEMPLATES: review before launch
-  api/game/route.ts        GET current game (advanced to now) · POST new game
-  api/game/action/route.ts POST one action
-  api/game/move/route.ts   POST a Wildcard (the AI judges a typed move)
-  api/leaderboard/route.ts GET top scores
-  api/league/city          GET live league for one city
-  api/me                   GET wallet, Wildcards, ad caps, missions, skins
-  api/missions/claim       POST claim a finished mission
-  api/ads/ticket, redeem   rewarded ads with server-side caps
-  api/shop                 POST buy or equip a skin, buy a Wildcard
-  api/news                 GET latest headlines (Realtime pushes new ones)
-  api/payments/order       gem packs, off until PAYMENTS_ENABLED=true
-  auth/callback, signout   Supabase auth helpers
-lib/
-  engine/core.ts           game rules, content, story campaign (shared by server and browser)
-  client/game-ui.ts        3D world, city maps, HUD, modals, story scenes, shop, missions
-  client/ads.ts            H5 Games Ads wrapper (rewarded + interstitial, demo mode)
-  ai/gm.ts                 AI game master: prompts, schema validation, daily budget
-  game/store.ts            load/save, action log, leaderboard, daily streak
-  game/liveops.ts          Wildcards, missions, ads, gems, skins, news, city markets
-  http/rate.ts             per-instance rate limiter
-  supabase/                server, admin and browser clients
-supabase/migrations/001_init.sql   tables, indexes, Row Level Security
-supabase/migrations/002_live_ops.sql wallet, missions, ads, purchases, news (Realtime), city markets
-tests/engine.test.ts       plays whole games through the engine API
+npm run map                the sections of the two big files, with line numbers and sizes
+npm run find -- hireCost   every place a name is used, readable even inside the very long lines
 ```
 
 ## Run it locally
@@ -179,4 +154,4 @@ Next step: generate events in bulk into `event_library` (approved by you or an a
 
 ## Notes for contributors
 
-`lib/engine/core.ts` was ported from the single-file prototype and is loosely typed (`// @ts-nocheck`). The exported API at the bottom of the file is typed. Splitting it into typed modules (data, finance, compliance, story) is a good first refactor; `npm test` will catch regressions.
+`lib/engine/core.ts` and `lib/client/game-ui.ts` grew out of a single-file prototype and hold about half the code. New rules go in their own file under `lib/engine/` and `core.ts` calls them; see "What is still untidy" in [ARCHITECTURE.md](ARCHITECTURE.md) and the staged rebuild in `docs/engine-v2.md`. `npm test` will catch regressions.
