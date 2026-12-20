@@ -134,13 +134,15 @@ test('the student story uses local words outside India', () => {
 test('a queued card that no longer fits is skipped', () => {
   let now = Date.UTC(2026, 0, 5);
   let s: any = E.newGame({ name: 'A', co: 'Alpha', city: 'Kallang', sector: 'edtech', year: 2026, seed: 7, now, country: 'sg', origin: 'student' } as any).state;
+  const queued = s.q[0]; // whatever the opening queues first for this industry
   s.q = ['sg_ep', ...s.q]; // the EntrePass card needs a co-founder
   s = E.act(s, { type: 'choose', i: 1 }, (now += 60000)).state; // "Go solo for now"
   for (let k = 0; k < 5 && s.pending; k++) s = E.act(s, { type: 'dismiss', t: String(s.pending.k).slice(0, 10) }, (now += 60000)).state;
   s = E.act(s, { type: 'next' }, (now += 3600000 * 24)).state;
   assert.equal(s.flags.priya === 'cofounder', false);
   assert.notEqual(s.card, 'sg_ep');
-  assert.equal(s.card, 's_edtech', 'the next queued card plays instead');
+  assert.ok(queued, 'the opening queues a card');
+  assert.equal(s.card, queued, 'the next queued card plays instead');
   assert.ok(!s.q.includes('sg_ep'));
   E.setCountry('in');
 });
