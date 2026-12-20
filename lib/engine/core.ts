@@ -985,6 +985,25 @@ function apStep(){
    {l:'Cut deep: lay off 30% and stop all marketing',fx:{layoff:30,budgetPct:-100,morale:-8},set:'ultDone',t:'Costs fall hard. It hurts, but the company might survive.'}]};log(`Creditors have given you an ultimatum: you owe ${money(S.ap)}.`,'bad')}
   else if(S.mi>=S.ultAt+(S.ultOpen?3:2)){S.ultOpen=0;S.insolv=1;log(`Insolvent: you still owe ${money(S.ap)} and can't pay. Creditors are taking the company to court.`,'bad')}}
  else log(`You still owe ${money(S.ap)} in overdue salaries and bills (month ${S.apM}). Suppliers are slowing down and staff are anxious. Raise money or cut costs now.`,'bad')}
+import {agree,breakFocus,reviewPlan,expansionConflict} from './partner-plan.ts'
+function partnerNow(){
+ return !S.cofLeft&&(S.ppl||[]).find((p:any)=>p.role==='cofounder'&&!p.gone)
+}
+function partnerMoment(p:any,kind:string,line:string){
+ const title=kind==='covered'?p.n+' took the night shift':kind==='broken'?'A broken agreement':'Six months later'
+ const note=kind==='covered'?'Team morale +10.':kind==='broken'?'Trust −20.':kind==='earned'?'At 55+ trust I can cover one shift if morale falls to 25 or less in the next year.':''
+ recordPage('partner-'+p.plan.review+'-'+kind,title,line,'priya',p.n)
+ log(p.n+' · '+line+' '+note,kind==='broken'||kind==='missed'?'bad':'good')
+ inboxAdd({from:p.n,title,text:line+' '+note})
+}
+function partnerMonth(){
+ const p=partnerNow()
+ if(!p?.plan)return
+ const result=reviewPlan(p,S.mi,mrr(),S.morale)
+ if(!result)return
+ S.morale=clamp(S.morale+result.morale)
+ partnerMoment(p,result.kind,result.line)
+}
 function moraleStep(){if(!S.clim||S.phase!=='hq')return;if(S.morale>12){S.lowM=0;return}S.lowM=(S.lowM||0)+1;
  if(S.lowM===3){layoff(12);S.hype=clamp(S.hype-8);inboxAdd({title:'People are quitting',from:'Your team',text:'Morale has been at rock bottom for three months. About one in eight people resigned this month, and the rest are updating their CVs. Rest, raises, an HR lead or a break room would help.'});log('Morale at rock bottom: about one in eight people resigned.','bad')}
  else if(S.lowM===6)inboxAdd({title:'You are running on empty',from:S.flags&&S.flags.priya==='cofounder'?'Your co-founder':'Your closest colleague',text:'Six months at rock bottom. You are not sleeping and the team can tell. If nothing changes, this ends with you, not the company.'});
@@ -1139,6 +1158,7 @@ function rivalStep(){if(S.phase!=='hq')return;if(!S.rival)S.rival={...rivalS(),n
   else if(r.fr){const keep=S.rival;S.rival=null;const base=rivalS();S.rival=keep;mv={rival:{...base,n:RIV(),fr:undefined},news:null};log(`${r.n} is no longer competing with you in ${S.city}.`,'good')}}
  S.rival={...r,...mv.rival};const n=S.rival.fr?`${S.rival.fr}'s ${S.rival.n}`:r.n,np=S.rival;
  handoverStep()
+ partnerMonth()
  if(mv.news==='priceUp')log(`${n} raised prices to ${Math.round(np.price*100)}% of normal. Some of their customers are shopping around.`,'good');
  if(mv.news==='priceCut'&&!S.pendingEv){
   if(S.cutPrompt?.name===n&&(S.mi||0)-S.cutPrompt.mi<9){
@@ -1512,6 +1532,8 @@ function companyVoice(id:string,title:string){
   return recordPage(id,title,'My phone lit up with the opening price. I called the team before I checked what my shares were worth.')
  }
  if(id==='end'){
+  if(partner&&partnerNow()?.plan?.stage==='covered'&&S.end==='burnout')
+   return shared('I could cover one night. I wish I’d asked how long you’d been taking every other shift.')
   if(S.end==='broke'||S.end==='burnout'){
    if(partner)return shared(S.end==='burnout'?'Give me the keys. You’re going home tonight. I’ll take the calls.':'I was here for the first call. You don’t have to make the last one alone.')
    return recordPage(id,title,S.end==='burnout'?'For once I let the phone ring.':'I wrote the message to the team three times. In the end I just told them what happened.')
@@ -2260,7 +2282,13 @@ function attack(k: any){const r=M.rv[k];if(campaignBlocked(r.cost))return;const 
  else{S.morale=clamp(S.morale-6);log(`Your campaign against ${r.n} flopped.`,'bad');M={k:'evout',r:{t:`${r.n} out-marketed you. The campaign money is gone.`,fx:{}}}}
  save();render()}
 function cityOpts(){const n=S.cities.length;return CITIES.filter(c=>!S.cities.includes(c)).slice(0,4).map((c,j)=>{const p=CITYP[c]||{tier:2,size:.6},t1=p.tier===1,vern=S.vern&&!/^Hindi$/.test(p.lang||'');return{n:c,st:p.st,lang:p.lang,tier:p.tier,cost:Math.round(1500000*1.6**(n-1)*(t1?1:.6)),gain:Math.round(900*1.35**(n-1)*(p.size||.6)*(vern?1.2:1)),diff:Math.round((10+n*9)*(t1?1.15:.75)),vern}})}
-function expand(k: any){const r=M.rv[k];if(campaignBlocked(r.cost))return;const plan=campaignOutlook(r,true);S.cash-=OUT(r.cost,'raid',`Launch campaign in ${r.n}`);S.cd=S.clock+25;const p=plan.odds;
+function expand(k: any){const r=M.rv[k];if(campaignBlocked(r.cost))return;const plan=campaignOutlook(r,true)
+ const partner=partnerNow()
+ if(partner&&expansionConflict(partner)){
+  const line=breakFocus(partner,r.n)
+  if(line)partnerMoment(partner,'broken',line)
+ }
+ S.cash-=OUT(r.cost,'raid',`Launch campaign in ${r.n}`);S.cd=S.clock+25;const p=plan.odds;
  if(rng()<p){S.cities.push(r.n);S.land[r.n]=[];S.b.push({t:'hq',lvl:1,i:(S.cities.length-1)*PLOT+HQI,s:0,up:0});stat('city');news('city',`${S.co} launched in ${r.n}`);const gain=plan.gain;wonCampaign(r,plan,true);S.users+=gain;S.hype=clamp(S.hype+6);
   if(S.cities.length===2)recordPage('branch','First branch · '+r.n,`I had the keys to ${S.city}. Today I handed someone else the keys to ${r.n}.`)
   if(S.cities.length===5)recordPage('five','Five cities','I started the morning call by asking which of our rules made no sense outside the home office.')
@@ -3626,6 +3654,7 @@ function msgResolve(m: any,i: any,late: any){const c=m.c[i],r=pick(c);if(m.pid||
  const cx=cxFx(effects,c,m.title);ap(cx.fx,m.title);{const ac=r.acct||c.acct;if(ac)accountApply(S,KAPI(),ac)}{const cb=r.cboost||c.cboost;if(cb)(S.cityBoost=S.cityBoost||{})[cb]={until:(S.mi||0)+2}}if(c.boot&&bootOK())bootstrap();if(c.acctAll)(S.accts||[]).forEach((a: any)=>{a.sat=Math.min(100,a.sat+c.acctAll)});if(c.rivalHeat&&S.rival)S.rival.str=Math.min(1,(S.rival.str||0)+.05);{const rv=r.rv??c.rv;if(rv&&S.rival)S.rival.str=Math.max(0,Math.min(.95,Math.round(((S.rival.str||0)+rv)*100)/100))}{const nx=r.next||c.next;if(nx)S.nextMsg={...nx,exp:(S.mi||0)+2}}{const fl=r.flag||c.flag;if(fl)setFlags(fl)}if(m.ops)opsApply(c,r,late);{const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv)}{const pl=r.plan||c.plan;if(pl)S.budgetPlan={...pl,at:(S.mi||0)+(pl.months||2)}}if(m.agenda&&c.commitment&&!late)Track.commit(S,c.commitment)
  if(c.agendaYes&&(AGENDA as any)[c.agendaYes])(AGENDA as any)[c.agendaYes].fx();
  if(p)p.trust=clamp(p.trust+(r.trust??c.trust??0)-(late?5:0));/* a risky choice's outcome can carry its own trust change */if(p)personRemember(p,m,c,late);
+ if(!late&&p?.role==='cofounder'&&c.partnerPlan)agree(p,c.partnerPlan,S.mi,mrr())
  if(p?.career&&m.career&&p.career.stage==='asked'){
   p.career.stage=c.path
   if(c.path==='lead'){
@@ -3749,7 +3778,7 @@ function personReason(p: any){const mi=S.mi||0,r=S.rival,g=growth3(),h=S.hist||[
   case 'perfectionist':if(S.morale<55)return `Team morale is ${Math.round(S.morale)} out of 100.`;if(heads()>0&&UB()/heads()>20000)return 'Each person is supporting far more customers than a year ago.';return null;
   case 'loyal':if((S.pend||[]).length||heads()<seats()-1)return 'You have open desks to fill.';return null;
   case 'steady':if(g1>.06)return `Revenue grew ${Math.round(g1*100)}% last month.`;return null;
-  case 'cofounder':if(S.cities.length>(p.cities||1)){p.cities=S.cities.length;return `You just opened in ${S.cities[S.cities.length-1]}.`}if(g!=null&&g<.02&&mi>=12)return 'Growth has been flat for three months.';return null}
+  case 'cofounder':if(p.plan?.stage==='active'||p.plan?.stage==='earned'||p.pr)return null;if(S.cities.length>(p.cities||1)){p.cities=S.cities.length;return `You just opened in ${S.cities[S.cities.length-1]}.`}if(g!=null&&g<.02&&mi>=12)return 'Growth has been flat for three months.';return null}
  return null}
 /* People you collect (crew.ts): a month with you is experience; levels make each person's ability stronger. */
 /* The founder's playbook album: every "what real founders do" lesson you meet becomes a card, filed by the
@@ -3808,7 +3837,7 @@ function useAbility(id: any){const p=(S.ppl||[]).find((x: any)=>x.id===id);if(!p
  ap(fx,`${p.n}: ${A.n}`);stat('ability');p.used=mi;p.xp=(p.xp||0)+1;p.trust=clamp((p.trust??50)+2);log(`${p.n} used ${A.n}. ${A.d(l)}`,'good');trailPush(`${p.n}: ${A.n}`,'ability',0,0,0);save();render()}
 export function peopleInfo(state?: any){if(state)bindView(state);if(!S||!S.ppl)return [];const mi=S.mi||0;return S.ppl.map((p: any)=>{const l=lvlOf(p.xp||0),A=ABIL[p.role],cd=abCd(p.role,l),wait=p.used==null?0:Math.max(0,cd-(mi-p.used));
  const peer=p.peer&&S.ppl.find((other:any)=>other.id===p.peer.id)
- return{peer:peer?{name:peer.n,kind:p.peer.kind}:null,career:p.career,pr:p.pr,memory:p.mem?.slice(-2),id:p.id,n:p.n,role:p.role,roleName:p.role==='cofounder'?'Co-founder':rn(p.role),tr:p.tr,trust:Math.round(p.trust??50),lvl:l,xp:p.xp||0,next:nextAt(p.xp||0),from:p.from||'',ab:A?{n:A.n,d:A.d(l),cd,wait,ok:wait===0&&(p.trust??50)>=40}:null}})}
+ return{peer:peer?{name:peer.n,kind:p.peer.kind}:null,plan:p.plan,career:p.career,pr:p.pr,memory:p.mem?.slice(-2),id:p.id,n:p.n,role:p.role,roleName:p.role==='cofounder'?'Co-founder':rn(p.role),tr:p.tr,trust:Math.round(p.trust??50),lvl:l,xp:p.xp||0,next:nextAt(p.xp||0),from:p.from||'',ab:A?{n:A.n,d:A.d(l),cd,wait,ok:wait===0&&(p.trust??50)>=40}:null}})}
 export function crewOf(state?: any){if(state)bindView(state);if(!S)return [];return crewFrom(S.ppl||[],S.co,new Date().toISOString().slice(0,10))}
 function peopleStep(){if(S.phase==='garage')return garageCareer();if(S.phase!=='hq')return;const ppl=(S.ppl=S.ppl||[]);crewMonth(ppl);cityStep();if(alumniStep())return;
  if(S.flags&&S.flags.priya==='cofounder'&&!ppl.some((p: any)=>p.role==='cofounder')&&!S.cofLeft)ppl.unshift({id:'p0',n:castName(S,'priya'),role:'cofounder',tr:'cofounder',trust:60,mi:S.mi||0,cities:S.cities.length});

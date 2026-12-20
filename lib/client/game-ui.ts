@@ -499,20 +499,74 @@ function studioAnnex(id:string){
   g.add(rake)
   for(const x of [.13,.36,.59])g.add(box(.17,.28,.13,0xd7a567,x,.73,.13),
    box(.12,.09,.016,steel,x,.73,.202),box(.17,.035,.05,0x92533a,x,.88,.13))
- }else if(['chips','agri','shoes','skincare','razor'].includes(id)){
+ }else if(id==='health'){
+  // Examination couch, a privacy screen, a vital-sign monitor and a lit cross.
+  g.add(box(.76,.9,.05,0xb9e0db,-.36,.59,-.57),box(.66,.22,.45,0x538a9a,-.37,.27,.1),
+   rbox(.8,.12,.48,0xe3f0eb,-.37,.43,.1,.035),rbox(.22,.115,.4,0x8bbecb,-.62,.53,.1,.035),
+   box(.15,.53,.04,0xef8867,-.35,.81,-.52),box(.53,.15,.04,0xef8867,-.35,.81,-.52),
+   box(.56,.46,.46,0xd4ece8,.44,.35,.06),box(.49,.35,.08,steel,.44,.78,.04))
+  for(let i=0;i<6;i++)g.add(box(.045,[.04,.09,.23,.13,.04,.05][i],.025,0x66f4c9,.27+i*.067,.78,.1))
+ }else if(id==='solar'){
+  const panel=new THREE.Group()
+  panel.add(box(1.4,.86,.07,0x9bbfda))
+  for(let y=-1;y<=1;y++)for(let x=-2;x<=2;x++)panel.add(box(.246,.247,.026,0x244782,x*.27,y*.27,.05))
+  panel.position.set(0,.76,-.08);panel.rotation.x=-.51
+  g.add(panel,box(.18,.51,.18,steel,0,.35,-.17),box(1.19,.09,.59,brass,0,.17,-.06))
+  for(const x of [-.55,.55])g.add(box(.25,.27,.22,0xe8e6d5,x,.26,.51),box(.14,.065,.03,0x39bcac,x,.32,.63))
+ }else if(id==='prop'){
+  // Architectural maquette, landscaped paths and a model tower under construction.
+  g.add(box(1.44,.3,.62,steel,0,.27,.04),box(1.55,.08,.79,0x94ad85,0,.46,.04),
+   box(1.52,.02,.085,0xf9ddba,0,.51,.26))
+  for(let i=0;i<4;i++){
+   const x=(i-1.5)*.35,h=[.32,.63,.48,.22][i]
+   g.add(box(.27,h,.31,0xf3e6cf,x,.5+h/2,-.032),box(.29,.04,.34,brass,x,.5+h,-.032))
+   for(let y=.58;y<.48+h;y+=.12)g.add(box(.21,.05,.024,0x437692,x,y,.129))
+  }
+ }else if(id==='edtech'){
+  g.add(box(1.42,.72,.07,brass,0,.81,-.49),box(1.34,.65,.05,0x1c4851,0,.81,-.44))
+  for(let i=0;i<4;i++)g.add(box(.46-i*.06,.024,.018,0xeadfc1,-.3,.98-i*.095,-.4),
+   box(.084,.08+i*.08,.02,0xffc768,.14+i*.125,.6+i*.04,-.4))
+  for(const x of [-.41,.41])g.add(box(.5,.3,.31,steel,x,.27,.09),
+   box(.59,.07,.36,brass,x,.45,.1),box(.27,.032,.18,0xfff5da,x,.51,.12),box(.32,.22,.25,0x568aa1,x,.23,.51))
+ }else if(id==='agri'){
+  for(let j=0;j<2;j++)for(let i=0;i<3;i++){
+   const x=(i-1)*.48,z=.35-j*.43,y=.24+j*.22
+   g.add(box(.45,.23+j*.44,.39,0xaa703e,x,y,z),box(.46,.046,.4,0xd4a06a,x,.34+j*.44,z))
+   for(let k=-1;k<=1;k++)g.add(cyl(.061,.09,.13,[0xd95738,0x81bd60,0xffcb52][(i+j)%3],x+k*.118,.41+j*.44,z,6))
+  }
+ }else if(['chips','shoes','skincare','razor'].includes(id)){
   g.add(box(1.56,.38,.55,0x805438,0,.31,.04))
   for(const y of [.53,.9]){
    g.add(box(1.55,.065,.55,brass,0,y,.04))
    for(let i=0;i<5;i++){
     const x=(i-2)*.29,color=[0xfbcd75,0x9cd4cd,0xe57453][i%3]
-    if(id==='skincare'||id==='razor')g.add(cyl(.07,.08,.18,color,x,y+.13,.13),cyl(.04,.04,.05,steel,x,y+.245,.13))
-    else g.add(box(.245,id==='shoes'?.12:.23,.22,color,x,y+(id==='shoes'?.095:.15),.13))
+    if(id==='shoes')g.add(rbox(.246,.083,.14,color,x,y+.1,.12,.028),box(.24,.027,.144,0xfff3e1,x,y+.057,.12),
+     box(.104,.08,.138,color,x-.065,y+.16,.12))
+    else if(id==='razor')g.add(box(.048,.18,.055,steel,x,y+.13,.13),box(.16,.06,.069,0xc9dfef,x,y+.23,.13))
+    else if(id==='skincare')g.add(cyl(.07,.08,.18,color,x,y+.13,.13),cyl(.04,.04,.05,steel,x,y+.245,.13))
+    else g.add(box(.214,.23,.16,color,x,y+.15,.13).rotateZ(i%2?.08:-.08),box(.128,.068,.026,0xffefc3,x,y+.145,.217))
    }
   }
  }else if(id==='ev'||id==='qcom'||id==='food'||id==='logistics'){
   g.add(box(1.45,.31,.42,steel,0,.27,-.29),box(1.53,.06,.45,brass,0,.45,-.29))
-  for(let j=0;j<3;j++)g.add(box(.31,.24,.32,0xdfb26b,j*.43-.43,.59,-.28))
+  for(let j=0;j<3;j++){
+   const x=j*.43-.43
+   if(id==='ev')g.add(box(.3,.55,.25,0x455978,x,.76,-.28),box(.19,.088,.025,0x84efc8,x,.93,-.145),
+    box(.19,.24,.03,0x273a4f,x,.68,-.145))
+   else if(id==='food')g.add(cyl(.175,.155,.18,0xe5dbbe,x,.58,-.22),cyl(.105,.18,.075,0xb5c6cc,x,.71,-.22),
+    cyl(.043,.043,.05,steel,x,.77,-.22))
+   else if(id==='qcom')g.add(box(.33,.34,.32,[0xffc452,0x46a5a5,0xe07145][j],x,.66,-.24),
+    box(.18,.045,.026,steel,x,.74,-.07))
+   else g.add(box(.31,.24,.32,0xdfb26b,x,.6,-.28),box(.082,.25,.33,0xf3d5a5,x,.6,-.28))
+  }
   scooter(g,-.43,.55,brass,.18);scooter(g,.27,.51,0xd75f42,.18)
+ }else if(id==='upi'){
+  g.add(box(1.39,.42,.48,0x476689,0,.33,.04),box(1.54,.07,.56,brass,0,.57,.04))
+  for(const x of [-.42,.42]){
+   g.add(box(.33,.52,.085,steel,x,.878,.03),box(.27,.39,.02,0xd7f3f3,x,.91,.08),
+    box(.175,.043,.014,0x339b95,x,.83,.1),box(.049,.15,.014,0x339b95,x,.89,.1))
+  }
+  g.add(cyl(.14,.15,.22,0xe1eaea,0,.723,.1),cyl(.128,.128,.044,0x26a6a8,0,.854,.1))
  }else{
   g.add(box(1.48,.1,.55,brass,0,.55,-.14))
   for(const x of [-.42,.42])g.add(box(.08,.44,.4,steel,x,.33,-.16),
@@ -3318,6 +3372,21 @@ function restartHTML(){const pm=E.postMortem();if(!pm)return '';const F=ME&&ME.f
 let ADV: any=[];
 /* People you collect: levels, abilities and who will follow you to your next company. */
 const STARS=(l: any)=>'★'.repeat(l)+'☆'.repeat(5-l);
+import {expansionConflict} from '../engine/partner-plan.ts'
+function partnerTermsHTML(p:any){
+ const a=p?.plan
+ if(!a||p.gone||S.cofLeft)return ''
+ const review=esc(dstr(a.review))
+ const note=a.stage==='active'?(a.choice==='focus'?'No new city campaigns until '+review+'. Launch early and lose 20 trust.':
+  'By '+review+' · Monthly sales '+money(mrr())+' / '+money(a.target)+' · Morale '+Math.round(S.morale)+' / 50 or higher.'):
+  a.stage==='earned'?'Through '+esc(dstr(a.until))+' · At 55+ trust, will cover one shift if morale drops to 25 or below.':
+  a.stage==='expired'?'The year passed without using the extra shift.':esc(a.line||'')
+ return '<p class="crew-promise">'+note+'</p>'
+}
+function partnerWarning(){
+ const p=S.ppl?.find((x:any)=>x.role==='cofounder')
+ return expansionConflict(p)&&!S.cofLeft?'<div class="story warn"><b>Agreement with '+esc(p.n)+'</b>'+partnerTermsHTML(p)+'The campaign counts even if it fails.</div>':''
+}
 function relationship(p:any){
  const status=p.pr?`Promised ${p.pr.what} · due ${dstr(p.pr.due)}`:p.career?.stage==='lead'?(p.career.mentored?'Trained a new hire · earned 2 XP':'Will mentor your next hire'):
   p.career?.stage==='asked'?'Waiting for your answer in the inbox':p.career?.stage==='waiting'?`You ${p.career.kept?'kept':'broke'} a promise in ${dstr(p.career.at)}`:''
@@ -3325,7 +3394,7 @@ function relationship(p:any){
  const ambition=({ambitious:'Wants to lead a launch',loyal:'Wants to mentor new hires',perfectionist:'Wants to own quality reviews',restless:'Wants to try a new role',steady:'Wants a predictable schedule'} as any)[p.tr]
  const bond=p.peer?(p.peer.kind==='allies'?'Works closely with ':'Competing for the lead with ')+p.peer.name:''
  return `<div class="trust-track" aria-hidden="true"><i style="width:${p.trust}%"></i></div>
- ${ambition?`<small>${esc(ambition)}</small>`:''}
+ ${partnerTermsHTML(p)}${ambition?`<small>${esc(ambition)}</small>`:''}
  ${bond?`<p class="rw-bond ${p.peer.kind==='allies'?'':'rival'}">${esc(bond)}${p.peer.kind==='rivals'?'. Keep both at 65+ trust for reconciliation after three months.':''}</p>`:''}
  ${status?`<p class="crew-promise">${esc(status)}</p>`:''}
  ${recent.length?`<details data-lesson="mem-${esc(p.id)}"><summary>What ${esc(p.n)} remembers</summary>
@@ -3921,7 +3990,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
   <button class="btn alt" data-act="close">Close</button></div>`}
  else if(M.k==='attack')h=`<h2>Take on a rival brand</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p>${campaignSummary()}<div class="blist">${M.rv.map((r: any,i: any)=>{const outlook=E.campaignOutlook(r,false),pc=Math.round(outlook.odds*100);
   return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">Power ${r.p} · about ${pc}% to win · +${fmt(outlook.gain)} ${U()} on a win</div>${campaignRisks(outlook)}</div>${campaignButton('attack',i,r.cost)}</div>`}).join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
- else if(M.k==='city')h=`<h2>Launch in a new city</h2><p class="muted">You pay even if the launch fails. A win opens a branch and boosts growth across cities.</p>${campaignSummary()}<div class="blist">${M.rv.length?M.rv.map((r: any,i: any)=>{const outlook=E.campaignOutlook(r,true),pc=Math.round(outlook.odds*100);
+ else if(M.k==='city')h=`<h2>Launch in a new city</h2>${partnerWarning()}<p class="muted">You pay even if the launch fails. A win opens a branch and boosts growth across cities.</p>${campaignSummary()}<div class="blist">${M.rv.length?M.rv.map((r: any,i: any)=>{const outlook=E.campaignOutlook(r,true),pc=Math.round(outlook.odds*100);
   return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st||'')} · Tier ${r.tier||2} · ${esc(r.lang||'')}</div><div class="muted">About +${fmt(outlook.gain)} ${U()}${r.vern?' (your local-language support helps)':''} · ${E.oddsWord(pc)} (${pc}%)</div>${campaignRisks(outlook)}</div>${campaignButton('expand',i,r.cost)}</div>`}).join(''):'<p>You are live everywhere on the map.</p>'}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
  else if(M.k==='campus')h=campusPage(M.filter)
  else if(M.k==='blist'){const ci=vci(),mine=S.b.filter((b: any)=>Math.floor(b.i/PLOT)===ci),free=Array.from({length:PLOT},(_,k)=>ci*PLOT+k).filter(i=>plotOpen(i)&&!S.b.some((b: any)=>b.i===i));

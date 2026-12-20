@@ -62,10 +62,10 @@ export const ASKS = {
   }),
   cofounder: (p: any, x: { why?: string } = {}) => ({
     title: `${p.n} disagrees with your plan`,
-    text: `${x.why ? x.why + ' ' : ''}${p.n} thinks you are spreading the company too thin and wants to focus on one market for the next six months.`,
+    text: `${x.why ? x.why + ' ' : ''}${p.n} thinks you are spreading the company too thin and wants to pause new city launches for six months. You can make the case for growth instead.`,
     c: [
-      { l: 'Back their plan', m: 'backed my plan over yours', fx: { morale: 3, hype: -2 }, trust: 15, t: 'You focus. Growth slows, quality goes up.' },
-      { l: 'Stick to your plan', m: 'overruled me on focus', fx: { hype: 3 }, trust: -15, t: `You win the argument. ${p.n} goes quiet in meetings.` },
+      { l: 'Pause city launches for six months', partnerPlan:'focus', m: 'backed my plan over yours', fx: { morale: 3, hype: -2 }, trust: 15, t: 'You promised six months without a new city campaign. Launching early costs 20 trust, even if the campaign fails.' },
+      { l: 'Keep expanding · aim for 10% sales growth and 50+ morale in six months', partnerPlan:'grow', m: 'overruled me on focus', fx: { hype: 3 }, trust: -15, t: `${p.n} will check monthly sales and team morale in six months. Hit both targets to earn back 15 trust.` },
       { l: 'Agree to test both, and review it together in three months', m: 'agreed we would review the plan together', promise: { in: 3, what: 'a proper review of the plan together', cost: 0 }, fx: { morale: 1 }, trust: 5, t: 'A compromise. Nobody is fully happy, but you are still talking.' },
     ],
   }),
