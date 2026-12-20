@@ -1716,6 +1716,7 @@ let HOLD_GO=false;
 const monthEndsAt=()=>((S.mi||0)-(S.miU||0)+1)*120;
 function tick(dt: any,mode: any){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')return;if(!alOk()){const nb=((S.mi||0)-(S.miU||0)+1)*120;if(S.clock+dt>=nb){const ok=Math.max(0,nb-S.clock-.001);waitShrink(dt-ok);dt=ok}}
  if(S.hold&&!HOLD_GO){const nb=monthEndsAt();if(S.clock+dt>=nb){const ok=Math.max(0,nb-S.clock-.001);waitShrink(dt-ok);dt=ok}}S.clock+=dt;divTick(dt);reachSync();
+ if(S.referrals?.owner&&(S.miU||0)+Math.floor(S.clock/120)>S.mi)referralClose()
  if(M&&M.k==='event'&&M.dl){if(mode==='offline')M.dl+=dt;else if(mode==='live'&&S.clock>=M.dl)evTimeout()}
  if(S.b.some((b:any)=>b.up&&b.up<=S.clock)||S.campus?.jobs?.length)campusStep(0,offline);
  {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;alUse();/* the teaser planted when the months ran out happens early in this month */if(S.hook&&S.mi>=S.hook.at)S.nextEvent=Math.min(S.nextEvent==null?Infinity:S.nextEvent,S.clock+20);S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();investorStep();endlessMonth();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops);rivalStep();leaderStep();longStep();shockStep();seatStep();needStep();climStep();moraleStep();if(S.phase==='over')return;if(S.insolv&&S.phase==='hq'&&!offline){S.insolv=0;end('broke');return}}}
@@ -2417,6 +2418,11 @@ function hire(r: any,cx: any){if(!rOK(r))return toast(`A ${sec().name.toLowerCas
 /* Most staff are anonymous. Only remove a named employee when they leave
    explicitly or when the remaining headcount cannot include them all. */
 function detachPerson(p:any){
+ const transfer=Referrals.handover(S,p)
+ if(transfer){
+  log(transfer,'bad')
+  recordPage('referral-left-'+p.id, 'An introduction on hold',transfer)
+ }
  S.ppl=(S.ppl||[]).filter((x:any)=>x.id!==p.id)
  for(const x of S.ppl)if(x.peer?.id===p.id)delete x.peer
  for(const city in S.leads||{})if(S.leads[city]===p.id)delete S.leads[city]
@@ -4499,6 +4505,28 @@ function firstOrderAct(a:any){
  celebrate('users','First payment · '+money(paid),buyer+' paid '+S.co+' in '+S.city)
 }
 // The first garage employee uses the same identity, memory and promise clock as campus staff.
+/* ---------- receipt 001: the customer's introductions ---------- */
+import * as Referrals from './first-referrals.ts'
+export function referralInfo(){
+ if(!S?.firstOrder||S.phase!=='hq')return null
+ return Referrals.plan(S,opsNow().h,cap())
+}
+function startReferral(a:any){
+ const q=referralInfo()
+ if(!q||q.done||a.t!==String(S.mi)||a.k!==q.stage||a.budget!==q.target||!Referrals.assign(S,q,a.id))
+  return no('The referral plan changed. Check HQ for the current terms.')
+ log(S.referrals.name+' is looking after '+q.buyer+' for '+q.title+'.','good')
+ toast('Introductions started · first review at month close')
+}
+function referralClose(){
+ if(!S.referrals?.owner)return
+ const result=Referrals.settle(S,opsNow().h,cap())
+ if(!result)return
+ if(result.lead)personRemember(result.lead,{}, {trust:5,m:'trusted me to lead introductions for '+S.firstOrder.buyer},false)
+ recordPage('referral-'+result.stage,result.title,result.line,result.lead?'opsl':'you',result.name)
+ log(S.referrals.note,'good')
+ celebrate('users',result.title,result.name+' · +'+fmt(result.users)+' '+U().toLowerCase())
+}
 function foundingEmployee(){
  return S.firstHireId?(S.ppl||[]).find((p:any)=>p.id===S.firstHireId):null
 }
@@ -4562,6 +4590,7 @@ const ACTIONS={
  firstHire:firstHireAct,
  firstOrder:firstOrderAct,
  workplace:workplaceAct,
+ startReferral,
  doors:()=>{
   const info=workplaceInfo(S)
   if(!info||info.site==null||info.opened)return 'not now'

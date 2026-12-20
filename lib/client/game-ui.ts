@@ -276,7 +276,7 @@ function decor(g: any,b: any){const v=plotHash(b.i),T=THREE;if(b.t==='hq'||b.t==
  else if(k===4){const tr=mkTree(v%2?'gulmohar':'palm',.45);tr.position.set(-.9,.12,.9);g.add(tr)}
  else{g.add(box(.6,.02,.6,0x5a626b,-.6,.13,-.9,false));g.add(box(.18,.25,.18,0x3d8bff,-.6,.25,-.9))}}
 
-const brandKey=()=>{try{const b: any=E.brandInfo(S);return b.c+'.'+b.e+'.'+S.co}catch(e){return ''}};
+const brandKey=()=>{try{const b: any=E.brandInfo(S);return b.c+'.'+b.e+'.'+S.co+'|'+(S.referrals?.stage||0)}catch(e){return ''}};
 // Quick commerce. A street-level loading bay and an open dispatch counter.
 function neighbourhoodShop(g:any){
  g.add(box(1.52,.78,1.22,0xe6be87,0,.51,-.16))
@@ -381,6 +381,14 @@ function mkBld(b: any){const T=THREE,g=new T.Group(),[a0,dk0]=B[b.t].col,TH0=CTH
   for(const x of [-.37,0,.37])g.add(box(.027,.4,.04,0xffdb9a,x,.36,1.03));
   if(b.lvl>=4){const hp=cyl(.45,.45,.05,0x3b3f45,0,.98+h,0,24);g.add(hp);g.add(meshAt(new T.CircleGeometry(.3,20),new T.MeshStandardMaterial({map:signTex('H','#3b3f45','#ffd34d')}),0,1.01+h,0,false).rotateX(-Math.PI/2))}
   else{waterTank(g,-.3,.95+h,.25);acUnit(g,.3,.95+h,-.2)}
+  // Each successful introduction leaves a permanent enamel banner on the HQ facade.
+  if(!br)for(let n=0;n<Math.min(3,S.referrals?.stage||0);n++){
+   const x=(n-1)*.45,y=h+.025
+   const enamel=[0x38bdea,0xd16ca7,0xffb340][n]
+   g.add(box(.34,.74,.065,enamel,x,y,.79),box(.39,.05,.085,0xffde9e,x,y+.38,.79))
+   const star=box(.155,.155,.04,0xffefc1,x,y,.84)
+   star.rotation.z=Math.PI/4;g.add(star)
+  }
   if(!br&&S.listed){
    const gold=mat(0xffca78,{emissive:0xff9024,emissiveIntensity:.8})
    for(const x of [-.67,.67])g.add(cyl(.015,.035,1.04,gold,x,h+1.08,-.63,8))
@@ -2424,8 +2432,9 @@ function garageTeam(){
   const memory=p.mem?.[p.mem.length-1]
   const line=S.mi===p.mi?(p.pr?'“I wrote it on the back of receipt #001. In six months I get to lead a launch.”':'“Thanks for being straight with me. Let’s get that first customer back.”'):null
   return `<details class="lesson" data-lesson="garage-employee" ${line?'open':''}>
-   <summary>${esc(p.n)} · Employee #001 · Trust ${p.trust}/100</summary>
+   <summary>${esc(p.n)} · Employee #001 · Trust ${p.trust}/100${p.pr?' · '+(p.pr.due>S.mi?'Promise due in '+(p.pr.due-S.mi)+' mo':'Promise due'):''}</summary>
    ${line?'<p>'+esc(line)+'</p>':''}
+   <p>At 55 trust, ${esc(p.n)} can lead introductions from ${esc(S.firstOrder.buyer)} when HQ opens.</p>
    <p>${esc(rn(p.role))} · ${esc(p.tr)} · ${p.xp||0} XP</p>
    ${p.pr?`<p>Promised ${esc(p.pr.what)} · ${esc(dstr(p.pr.due))}</p>`:memory?`<p>“You ${esc(memory.m)}.”</p>`:''}
   </details>`
@@ -3482,6 +3491,7 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;
     ${listing}
     <div class="goal-action">${nextStep}${E.bootInfo()&&!S.fr?`<button class="btn alt" data-act="bootGo">Pass ${esc(E.bootInfo().n)} without raising</button>`:''}</div>
    </section>
+   ${referralCard(true)}
    ${E.runwayM()<3?`<button class="runway-risk" data-act="fin">Under 3 months of cash · Review spending</button>`:''}
    <div class="company-metrics">
     <div>Ownership<b>${S.own}%</b></div><div>Payroll / mo<b>${money(payroll())}</b></div><div>Desks filled<b>${heads()} / ${seats()}</b></div>
@@ -4058,6 +4068,33 @@ function queuePanel(){
  ${orders.map((b:any,i:number)=>`<div style="margin-top:6px">${i+1}. ${esc(bname(b.t))} · L${b.lvl+1} · ${esc(cityOf(b.i))} · ${b.duration}s</div>`).join('')}
  <small>Already paid. The next free crew starts automatically.</small></div>`
 }
+/* ---------- first customer, from the garage to the main office ---------- */
+function referralCard(compact=false){
+ const q=E.referralInfo()
+ if(!q)return ''
+ const title=q.done?'Three cities connected':q.title
+ const marks=[0,1,2].map(i=>`<i class="${i<q.stage?'earned':''}"></i>`).join('')
+ const heading=`<span class="rw-chain-title">Receipt #001 · ${esc(q.buyer)}<span aria-label="${q.stage} of 3 introductions completed">${marks}</span></span>`
+ if(compact){
+  const hint=q.done?fmt(q.total)+' customers referred':!q.ready?'Open city '+q.cities:q.active?
+   q.good+'/'+q.months+' good months · '+(q.reason||'On track'):S.referrals?.target?'Choose a new lead':'Choose a lead'
+  return `<button class="rw-chain" data-act="referralHQ">${heading}<b>${esc(title)}</b><small>${esc(hint)} →</small></button>`
+ }
+ const note=q.note?`<p>${esc(q.note)}</p>`:''
+ if(q.done)return `<section class="rw-chain">${heading}<b>${title}</b>${note}<p>${fmt(q.total)} customers started with one introduction. All three HQ banners are up.</p></section>`
+ const lead=q.lead,key=q.stage+'|'+S.mi+'|'+q.target+'|'
+ const action=!q.ready?`<button class="btn alt sm" data-act="world">Expand to ${q.cities} cities</button>`:q.active?
+  `<small>${esc(q.name)} leads · ${q.good}/${q.months} good months · Next review at close</small>`:
+  `<div class="rw-chain-actions">
+  ${lead?`<button class="btn sm" data-act="referralStart" data-v="${esc(key+lead.id)}" ${lead.trust<55?'disabled':''}>${esc(lead.name)} · ${lead.trust<55?'Needs 55 trust ('+lead.trust+'/55)':'Lead for +5 trust and +2 XP on success'}</button>`:''}
+  <button class="btn alt sm" data-act="referralStart" data-v="${key}founder" ${S.morale<=5?'disabled':''}>Lead it yourself · −5 morale now</button></div>`
+ return `<section class="rw-chain">${heading}<b>${esc(title)} · ${fmt(q.target)} new customers</b>
+  <p>Keep service at ${q.minHealth}+ for ${q.months} monthly closes and leave ${fmt(q.target)} places free. Miss a month and progress pauses.</p>
+  <p>Service ${q.health}/100 · ${fmt(q.free)} places free · Banner ${q.stage+1} of 3</p>
+  ${note}${action}
+  ${q.ready&&q.reason?`<button class="btn alt sm" data-act="${q.free<q.target?'bldList':'ops'}">${q.free<q.target?'Make room for referrals':'Improve service'}</button>`:''}
+ </section>`
+}
 function campusLink(t?:string){
  if(!S.clim)return ''
  const jobs=S.campus?.jobs||[]
@@ -4162,6 +4199,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='bld'){const b: any=S.b.find((x: any)=>x.i===M.i);if(!b){LM=null;return renderModal()}const bc=cityOf(b.i),br=b.t==='hq'&&bc!==S.city,n=b.lvl+1,c=cost(b.t,n),p=b.lvl&&!b.up?prod(b):null,mx=n>maxL(b.t,bc);
   h=`<div class="bitem" style="border:0;padding:0">${sprite(b.t,b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t,bc)}</span></div><span></span></div>${needsHereHTML(b.i)}<p>${br?'Your office in '+esc(bc)+'. Upgrade it to build more here. It can never be bigger than your main HQ.':bdesc(b.t)}</p>
   ${b.lvl?campusLink(Campus.projects.some(p=>p.site.includes(b.t))?b.t:''):''}
+  ${b.t==='hq'&&!br?referralCard():''}
   ${b.queued?queuePanel():!b.up&&!mx&&busy()>=S.builders?'<p class="muted">Pay now to queue. Work starts with the next free crew.</p>':''}
   ${b.t==='farm'&&!mx&&stageName(n)?'<p>Next · '+stageName(n)+'</p>':''}
   ${p?`<p class="muted">Holding ${p.u==='₹'?money(b.s):fmt(b.s)+' leads'} of ${p.u==='₹'?money(p.c):fmt(p.c)} · ${p.u==='₹'?money(p.r*60)+'/min':fmt(p.r*60)+' leads/min'}</p>`:''}
@@ -4654,6 +4692,17 @@ const A: any={
   renderModal()
  },
  marketFocus:(v:string)=>{if(LM?.k==='ops'){LM.district=+v;renderModal()}},
+ /* ---------- introductions at HQ ---------- */
+ referralHQ:()=>{
+  const b=S.b.find((x:any)=>x.t==='hq'&&x.i<PLOT)
+  if(!b)return
+  streetView=false;VC=S.city;render()
+  const [x,z]=tilePos(b.i);focus(x,z);A.tile(String(b.i))
+ },
+ referralStart:(v:string)=>{
+  const [stage,month,target,id]=v.split('|')
+  return send({type:'startReferral',id,k:+stage,t:month,budget:+target})
+ },
  operate:(v:string)=>{const [id,month,fee,district]=v.split('|');send({type:'operate',id,i:+month,budget:+fee,k:+district})},
  ops:()=>{LM={k:'ops'};renderModal()},depts:()=>{LM={k:'depts'};renderModal()},
  deptFix:(v: any)=>{const[k,x]=String(v).split(':');if(k==='hire')return A.hire1(x);if(k==='build')return A.coach('build');if(A[x])return A[x]()},
