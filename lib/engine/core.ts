@@ -1691,10 +1691,10 @@ function raid(){const p=Math.round(rivalP()*(.7+rng()*.6)),r=RIV();
 function newSignals(){const o: any={};if(S.phase==='hq'){const cs=S.cities.filter((c: any)=>c!==homeCity()&&officeOf(c)&&officeOf(c).lvl>0);o.cityHealth=cs.length?Math.min(...cs.map(cityHealth)):1;
  o.building=(S.launch?1:0)+(S.launchB?1:0);const last=(S.launched||[]).reduce((a: any,d: any)=>Math.max(a,d.mi||0),-1);o.noShip=o.building?0:Math.max(0,(S.mi||0)-(last<0?0:last))}
  const t=S.taps,n=t?t.reduce((a: any,b: any)=>a+b,0):0;o.watchMoney=n>=40?t[0]/n:-1;return o}
-function brainRaw(forRead=false){const hq=S.phase==='hq',T=(f: any,d: any)=>{try{const v=f();return v==null?d:v}catch(e){return d}},u=S.users,habits: any={};for(const k of B2.HABIT_KEYS)habits[k]=hv(k);
- return{hq,mi:S.mi||0,runway:T(()=>runwayM(),99),/* months of costs the bank balance covers: a profitable company with half a month in the bank is not 'plenty of cash' */cushion:T(()=>{const c=netBurn()+mrr();return c>0?Math.max(0,S.cash)/c:99},99),trend:T(()=>cashTrend(),99),tension:S.br?S.br.tension:30,...decFeat(),growth:T(()=>mom(),0),supCov:T(()=>supCov(),1),qual:hq?T(()=>mQual(),1):1,full:T(()=>S.users/cap(),0),nearCap:T(()=>u>cap()*.8,false),users:T(()=>UB(),u),
+function brainRaw(forRead=false){const hq=S.phase==='hq',T=(f: any,d: any)=>{try{const v=f();return v==null?d:v}catch(e){return d}},u=S.users,habits: any={},C=companyNow();for(const k of B2.HABIT_KEYS)habits[k]=hv(k);
+ return{hq,mi:C.mi,runway:C.runway,/* months of costs the bank balance covers: a profitable company with half a month in the bank is not 'plenty of cash' */cushion:T(()=>{const c=netBurn()+mrr();return c>0?Math.max(0,S.cash)/c:99},99),trend:T(()=>cashTrend(),99),tension:S.br?S.br.tension:30,...decFeat(),growth:T(()=>mom(),0),supCov:C.support,qual:hq?C.quality:1,full:C.full,nearCap:T(()=>u>cap()*.8,false),users:T(()=>UB(),u),
   noSec:!sum('shield')&&!st('sec'),engShort:T(()=>st('eng')+st('ops')<Math.max(1,UB()/40000),false),due:T(()=>dueList().length,0)||0,regMiss:Object.values(S.reg||{}).filter((x: any)=>!x.ok).length,
-  lawGap:T(()=>rw('law')>=1.4&&!st('law'),false),rival:S.rival?S.rival.str:0,ops:hq?T(()=>opsNow().h,100):100,morale:S.morale,hype:S.hype,...T(()=>deskFeat(),{}),stress:T(()=>stressNow(),0),...T(()=>newSignals(),{}),habits}}
+  lawGap:T(()=>rw('law')>=1.4&&!st('law'),false),rival:C.rival,ops:hq?T(()=>opsNow().h,100):100,morale:C.morale,hype:C.hype,...T(()=>deskFeat(),{}),stress:T(()=>stressNow(),0),...T(()=>newSignals(),{}),habits}}
 /* the founder's last 12 decisions from the trail, as the brain sees them (a pattern needs at least 6) */
 function decFeat(){const tr=(S.trail||[]).slice(-12),n=tr.length,mi=S.mi||0;if(n<6)return{dN:n,dFire:0};const sh=(f: any)=>tr.filter(f).length/n;
  return{dN:n,dSpend:sh((t: any)=>t.dc<0),dWin:sh((t: any)=>t.du>0),dLose:sh((t: any)=>t.du<0),dTeam:tr.reduce((a: any,t: any)=>a+(t.dm||0),0),dFire:(S.trail||[]).filter((t: any)=>t.k==='fire'&&t.mi>=mi-6).length}}
@@ -2190,12 +2190,20 @@ function paidMonth(){
  rememberDecision(s,read,'Paid acquisition','Spend '+money(month.spent)+' on ads',Math.min(month.spent,month.customers*unitPrice()))
 }
 
-function cxNow(): any{const T=(f: any,d: any)=>{try{const v=f();return v==null||Number.isNaN(v)?d:v}catch(e){return d}},mi=S.mi||0,recent: any={};((S.cx&&S.cx.h)||[]).forEach((x: any)=>{if(mi-x.mi<4)recent[x.k]=(recent[x.k]||0)+1});const se: any=T(()=>seasonNow(),{mul:1,name:''});
+/* One picture of the company. The brain (odds and sizes of choices), the context rules (how an outcome lands) and the board's plan each used to
+   read the company for themselves, so the same fact could be computed three ways. They now read these facts from here, and a test holds them equal.
+   Runway is two numbers on purpose, and named so: `runway` is what the top bar shows (cash over the monthly loss); `runwayAfterDues` takes overdue
+   bills out of the cash and adds loan repayments to the loss, which is what a new spend actually has to survive. */
+export function companyNow(){const T=(f: any,d: any)=>{try{const v=f();return v==null||Number.isNaN(v)?d:v}catch(e){return d}};
+ return{mi:S.mi||0,cash:S.cash,cashFree:campaignCash(S),runway:T(()=>runwayM(),99),runwayAfterDues:T(()=>availableMonths(),99),
+  morale:S.morale,hype:S.hype,heads:T(()=>heads(),0),quality:T(()=>mQual(),1),full:T(()=>S.users/Math.max(1,cap()),0),support:T(()=>supCov(),1),
+  rival:S.rival?S.rival.str||0:0,rivalName:(S.rival&&S.rival.n)||'',revenue:T(()=>Math.round(mrr()),0),burn:T(()=>Math.round(netBurn()),0),cities:(S.cities||[]).length,finance:st('fin')+st('cfo')}}
+function cxNow(): any{const T=(f: any,d: any)=>{try{const v=f();return v==null||Number.isNaN(v)?d:v}catch(e){return d}},mi=S.mi||0,recent: any={},C=companyNow();((S.cx&&S.cx.h)||[]).forEach((x: any)=>{if(mi-x.mi<4)recent[x.k]=(recent[x.k]||0)+1});const se: any=T(()=>seasonNow(),{mul:1,name:''});
  const accounts=(S.accts||[]).filter((a:any)=>Number.isFinite(a.sat))
  const lead=st('mkt')>0&&(S.ppl||[]).some((p:any)=>p.role==='mkt'&&!p.gone&&p.trust>=65&&p.xp>=6)
- return{mi,cash:campaignCash(S),runway:T(()=>availableMonths(),99),lead,
+ return{mi,cash:C.cashFree,runway:C.runwayAfterDues,lead,
   launchWindow:!!S.rival&&S.rivalCopy?.at===mi+1,inflation:S.infl||1,
-  satisfaction:accounts.length?accounts.reduce((v:number,a:any)=>v+a.sat,0)/accounts.length:undefined,morale:S.morale,heads:T(()=>heads(),0),marketers:st('mkt'),fired:T(()=>decFeat().dFire,0)||0,care:hv('care'),quality:T(()=>mQual(),1),full:T(()=>S.users/Math.max(1,cap()),0),support:T(()=>supCov(),1),hype:S.hype,rival:S.rival?S.rival.str||0:0,rivalName:(S.rival&&S.rival.n)||'',season:se.mul||1,seasonName:se.name||'',promise:hv('promise'),recent,arch:ARCH()}}
+  satisfaction:accounts.length?accounts.reduce((v:number,a:any)=>v+a.sat,0)/accounts.length:undefined,morale:C.morale,heads:C.heads,marketers:st('mkt'),fired:T(()=>decFeat().dFire,0)||0,care:hv('care'),quality:C.quality,full:C.full,support:C.support,hype:C.hype,rival:C.rival,rivalName:C.rivalName,season:se.mul||1,seasonName:se.name||'',promise:hv('promise'),recent,arch:ARCH()}}
 function cxFx(fx: any,c: any,title: any){const out=ctxFx(fx);if(!fx||!S||!S.clim||S.phase!=='hq')return{fx:out,note:''};const kind=situationKind(fx,c);if(!kind)return{fx:out,note:''}
  const s=cxNow(),R=CX.read(kind,fx,s,campaignRoll())
  rememberDecision(s,R,title,c?.l,CX.costOf(fx,s.cash))
@@ -2566,6 +2574,7 @@ const shareBudget=()=>Math.max(0,Math.min(BUDMAX,Math.round(mrr()*(lev().share||
 /* each month the standing plan resets the budget from revenue. A season plan the founder set for a few months wins while it runs, and the CFO's runway rule still has the last word. */
 function standingBudget(){const L=lev();if(!L.share||S.phase!=='hq'||S.budgetPlan)return;const b=shareBudget(),was=L.budget;if(b===was)return;L.budget=b;if(S.adMonth)S.adMonth.refresh=0;reviewFinanceOrder();
  if(Math.abs(L.budget-was)>=Math.max(1000,was*.1))log(`Marketing follows revenue: ${money(L.budget)} this month (${L.share}% of revenue, was ${money(was)}).`)}
+export {brainRaw as brainFacts};
 export {standingBudget as standingNow,mrr as revenueNow,standingStep as ordersNow};
 /* ---------- board meetings, cash crunch, debt ---------- */
 /* months of cash left, as the board says it: never "1 months" or "0 months" */
@@ -3938,7 +3947,8 @@ const AGENDA={
  cfo:{t:'wants a finance lead',d:'They want proper monthly reporting before the next round, and someone senior to own it.',yes:'Hire a finance lead',fx:()=>{}},
  expand:{t:'wants a new city this year',d:'They think you have won your home city and should open a second one before rivals do.',yes:'Agree to expand this year',fx:()=>{}}};
 function companySnapshot():Track.Snapshot{
- return {revenue:Math.round(mrr()),burn:Math.round(netBurn()),cities:S.cities.length,finance:st('fin')+st('cfo')}
+ const C=companyNow()
+ return {revenue:C.revenue,burn:C.burn,cities:C.cities,finance:C.finance}
 }
 export function trackInfo(){
  if(!S?.clim||S.phase!=='hq')return null
