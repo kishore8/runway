@@ -10,6 +10,25 @@
  *
  * start: cash multiplier on normal savings, hype and morale changes, flags.
  */
+export const campusPitch: Record<string,string> = {
+  "coffee": "The whole floor smells like coffee. Three hostels want a bag of our next roast.",
+  "chips": "The canteen sold out of our samples before lunch. They want a price for fifty packs.",
+  "skincare": "Everyone who tried our face wash wants a refill. We have six bottles left.",
+  "shoes": "The running club wore our shoes for ten kilometres. Now they want every size.",
+  "razor": "The barber near the gate kept our sample razor. He wants a box by Friday.",
+  "ev": "Our prototype made it up the hill with two riders. The delivery guys want a test ride.",
+  "solar": "The hostel warden gave us the electricity bill and the keys to the roof.",
+  "upi": "The tea stall owner asked if our payment alert can speak louder than the kettle.",
+  "health": "The campus clinic wants to try our video consultations during exam week.",
+  "edtech": "Forty juniors came to our revision class. Now their friends want a second batch.",
+  "food": "The mess shuts at nine. Last night we delivered thirty dinners after ten.",
+  "qcom": "We timed a grocery run to the hostel gate. Eight minutes, even with the queue.",
+  "logistics": "Three shops near campus asked if we can collect their parcels on the same trip.",
+  "agri": "The mess will take tomatoes straight from the farm if we can deliver before breakfast.",
+  "prop": "I found rooms for twelve classmates. This morning two landlords called me.",
+  "saas": "Our agent matched a month of invoices in one night. The accountant wants a demo."
+}
+
 export const ORIGINS: Record<string, any> = {
   laidoff: {
     n: 'Laid off', d: 'Six years at a big company, then a fifteen-minute call. Severance in the bank and a point to prove.',
@@ -35,7 +54,7 @@ export const ORIGINS: Record<string, any> = {
     n: 'Student founder', d: 'Final year, placement season, and a side project people actually use. Little money, lots of energy, and parents counting on that job offer.',
     start: { cash: 0.6, hype: 8, morale: 10 },
     ch1: 'The Hostel Room',
-    scene: (x: any) => [['friend', 'Placement interviews start Monday. Are you even going to show up?'], ['you', 'Our project has a few dozen people using it every day. Nobody is paying us. Yet.'], ['dad', 'We took a loan for your fees. A company job first, then do what you like.'], ['priya', 'I am skipping placements too. Let us do this properly, not as a side project.'], ['you', `${x.co} is not a side project any more.`]],
+    scene: (x: any) => [['friend', 'Placement interviews start Monday. Are you even going to show up?'], ['you', campusPitch[x.sector] || 'We have people waiting for our first order. I want to see if they will pay.'], ['dad', 'We took a loan for your fees. A company job first, then do what you like.'], ['priya', 'I am skipping placements too. Let us do this properly, not as a side project.'], ['you', `${x.co} is not a side project any more.`]],
     cofRole: 'Your classmate',
     story: 'skipping campus placements to build a startup from a hostel room', pitch: 'Show how you got users before graduating',
     year1: 'A year ago you skipped placement week.', winter: 'We started with nothing in a hostel room. We can survive on less again.',

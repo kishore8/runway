@@ -132,6 +132,7 @@ const CITYP: any={
 const CITIES=['Bengaluru','Mumbai','Delhi NCR','Hyderabad','Pune','Chennai','Kolkata','Ahmedabad','Jaipur','Lucknow','Kochi','Indore','Chandigarh','Coimbatore','Bhubaneswar','Nagpur'];
 const IN_CITIES=[...CITIES];
 
+import {launchCost} from './launch-cost.ts'
 const G: any[]=[
  {id:'cofounder',title:'The co-founder question',get text(){const o=S&&S.origin;return (o==='student'?'Priya, who built the project with you in college,':o==='heir'?'Priya, a friend who knows your family\'s trade,':o==='returnee'?(CTRY&&CTRY!=='in'?'Priya, a local founder you met in your first week,':'Priya, an old friend who never left,'):o==='serial'?'Priya, who stayed with you to the end last time,':o==='quit'?'Priya, your old tech lead, heard you resigned. She':'Priya, your old tech lead, got the same email. She')+(o==='quit'||o==='laidoff'||!o?'':' says she')+' wants in, for 40% of the company.'},set text(v){Object.defineProperty(this,'text',{value:v,writable:true,enumerable:true,configurable:true})},c:[
   {l:'Bring her on',fx:{team:1,morale:15,hype:5,own:-40},t:'Two founders, one whiteboard. Costs go up, and so does your speed.'},
@@ -452,6 +453,23 @@ const done=(id: any)=>!!(S.reg&&S.reg[id]&&S.reg[id].ok);
 const pend=(id: any)=>!!(S.reg&&S.reg[id]&&!S.reg[id].ok);
 const rel=(r: any)=>!r.rel||r.rel();
 const isDue=(r: any)=>rel(r)&&!done(r.id)&&!!(r.due&&r.due());
+// Inspect only after a full decision window. Incorporation takes one close.
+// A pending filing is protected, but ignoring the prerequisite cannot defer risk forever.
+const inspections = [
+ {id:'fssai',amount:100000,chance:.35},
+ {id:'lm',amount:50000,chance:.25},
+ {id:'se',amount:25000,chance:.2},
+]
+export function garageInspections(){
+ if(!S||S.phase!=='garage')return []
+ return inspections.flatMap(({id,amount,chance})=>{
+  const r=RG(id)
+  if(!r||!isDue(r)||pend(id))return []
+  const ready=(r.req||[]).every(done)
+  const active=S.month>=3&&(ready||S.month>=4&&!pend('incorp'))
+  return [{id,name:r.name,amount,chance,active}]
+ })
+}
 const dueList=()=>REGS.filter(r=>isDue(r)&&!pend(r.id));
 const regCost=(r: any)=>r.id==='tm'&&(done('udyam')||done('dpiit'))?4500:r.id==='incorp'&&S.llp?8000:r.cost;
 const missingFor=(list: any)=>list.filter((id: any)=>{const r=RG(id);return rel(r)&&!done(id)});
@@ -1190,11 +1208,16 @@ function pick0(c: any){const quote=c.odds?oddsNow(c):null,prior=S.clim?recOf(cho
  if(S.clim){/* the track record: careful choices in an area make later risks there go better; gambles make them worse */const d=choiceDomain(c),R=(S.rec=S.rec||{});R[d]=Math.max(-1,Math.min(1,Math.round(((R[d]||0)*.85+(c.odds?-.12:.15))*100)/100))}
  if(c.odds){const o=quote,p=o?o.p:c.odds,w=rng()<p;laterAdd(c,w);const help=o&&o.why.filter(x=>w?x.s>0:x.s<0);return{...(w?c.win:c.lose),luck:(w?'It paid off.':'It did not pay off.')+(help&&help.length?` ${w?'It helped that':'It hurt that'} ${whyTxt(help)}.`:'')}}laterAdd(c,true);
  /* a safe choice lands bigger or smaller depending on the company (costs stay as agreed) */
- if(S.clim&&c.fx&&!(S.phase==='hq'&&situationKind(c.fx,c))){const T=(f: any,d: any)=>{try{return f()}catch(e){return d}};const F=T(()=>B2.featuresOf(brainRaw()),null),d=choiceDomain(c);if(F){const z=B2.sizeFor(d,F,prior,rng()),f=Math.round(z.m*100)/100;if(Math.abs(f-1)>=.12){const fx={...c.fx};let ch=0;for(const k of ['hype','morale','users','usersPct','mrrPct'])if(fx[k]>0){const v=Math.max(1,Math.round(fx[k]*f));if(v!==fx[k]){fx[k]=v;ch=1}}if(ch){const help=z.why.filter(x=>f<1?x.s<0:x.s>0);return{...c,fx,luck:(f<1?'It worked, but less than you hoped.':'It went better than expected.')+(help.length?` ${f<1?'It hurt that':'It helped that'} ${whyTxt(help)}.`:'')}}}}}
+ if(S.clim&&c.fx&&!(S.phase==='hq'&&situationKind(c.fx,c))){const T=(f: any,d: any)=>{try{return f()}catch(e){return d}};const F=T(()=>B2.featuresOf(brainRaw()),null),d=choiceDomain(c);if(F){const z=B2.sizeFor(d,F,prior,rng()),f=Math.round(z.m*100)/100;if(Math.abs(f-1)>=.12){const fx={...c.fx};let ch=0;for(const k of ['hype','morale','users','usersPct','mrrPct'])if(fx[k]>0){const v=Math.max(1,Math.round(fx[k]*f));if(v!==fx[k]){fx[k]=v;ch=1}}if(ch){const help=z.why.filter(x=>(f<1?x.s<0:x.s>0)&&(mom()!=null||!/^revenue is (falling|growing)$/i.test(x.t)));return{...c,fx,luck:(f<1?'It worked, but less than you hoped.':'It went better than expected.')+(help.length?` ${f<1?'It hurt that':'It helped that'} ${whyTxt(help)}.`:'')}}}}}
  return c}
 
 /* ---------- the early months ---------- */
 function resolveMonth(){const i: any=sec();
+ const exposed=garageInspections().filter(r=>r.active)
+ function inspect(id:string){
+  const rule=exposed.find(r=>r.id===id)
+  return rule&&!S.reg[id]&&rng()<rule.chance?rule.amount:0
+ }
  const gr=.11*(S.hype/50+.15)*i.g*(1+aff())*(S.morale<30?.4:1)*(1-.2*crowd())*growthMul()*((S.chx&&S.chx.g)||1);
  const nu=Math.round(S.users*gr+10+S.team*14+lev().budget/cacV());const churn=S.morale<30?Math.round(S.users*.06):0;
  S.users=Math.max(0,S.users+nu-churn);const rev=mrr(),bn=burn(),cg=cogs(rev);S.cash+=ACC(rev,salG(),bn-salG());
@@ -1202,10 +1225,10 @@ function resolveMonth(){const i: any=sec();
  const pen: any=[];for(const id in S.reg){const g: any=S.reg[id];if(!g.ok&&!g.hq&&S.month>=g.at){g.ok=1;log(`Approved: ${RG(id).name}.`,'good')}}
  const fine=(amt: any,msg: any)=>{S.cash-=OUT(amt,'fine',msg);pen.push(msg+` (−${money(amt)})`);log(msg,'bad')};
  if(isDue(RG('gst')))S.gstDue=S.gstDue||S.month;/* three months from crossing the limit to apply, and nothing is charged while the application is with the department */if(isDue(RG('gst'))&&!S.reg.gst&&S.month-S.gstDue>=3)fine(Math.max(10000,Math.round(rev*.18)),`You crossed the sales-tax limit without registering (${RG('gst').name}). Tax, interest and a late-registration penalty are piling up.`);
- if(isDue(RG('fssai'))&&rng()<.35){fine(100000,`A food safety officer found you selling without this done: ${RG('fssai').name}.`);S.users=Math.round(S.users*.9)}
- if(isDue(RG('lm'))&&rng()<.25)fine(50000,`An inspector fined you for missing label declarations (${RG('lm').name}).`);
+ const foodFine=inspect('fssai');if(foodFine){fine(foodFine,`A food safety officer found you selling without this done: ${RG('fssai').name}.`);S.users=Math.round(S.users*.9)}
+ const labelFine=inspect('lm');if(labelFine)fine(labelFine,`An inspector fined you for missing label declarations (${RG('lm').name}).`);
  if(isDue(RG('post'))&&S.month>=(S.reg.incorp.at||0)+6)fine(50000,`You missed the deadline for ${RG('post').name}. Penalties apply and you can't borrow until it is fixed.`);
- if(isDue(RG('se'))&&rng()<.2)fine(25000,`A labour inspector fined you for operating without this done: ${RG('se').name}.`);
+ const shopFine=inspect('se');if(shopFine)fine(shopFine,`A labour inspector fined you for operating without this done: ${RG('se').name}.`);
  const orders=Math.round(S.fin.cur.sale||0);S.fin.cur.mk=lev().budget;closeMonth(rev,salG(),opsG()+cg+lev().budget);
  return{nu:nu+piped,churn,rev:rev+orders,bn,pen}}
 function choose(i: any){const card=cardById(S.card);if(!card)return;const ch=card.c[i];if(ch.need&&!done(ch.need))return toast(`First complete: ${RG(ch.need).name}`);S.notes=[];let r=pick(ch);
@@ -1239,6 +1262,8 @@ function finishMonth(card: any,pickL: any,r: any){
    syncOwn()
   }
  }
+ if(card.id==='cofounder'&&S.sector==='coffee'&&r.fx?.team)
+  r={...r,t:castName(S,'priya')+' takes the morning roast. You have time to visit buyers.'}
  const fx0=ap(r.fx||{},card.title);
  if(card.beat&&['rival','crisis','angel'].includes(card.beat)){
   recordPage('opening-'+card.beat,card.title,r.t)
@@ -1280,6 +1305,7 @@ function pilotDecision(){
  const contact=({student:'Your campus alumni group',heir:'A supplier your family trusts',
   returnee:'A local business association',serial:'An old customer',quit:'A former colleague',
   laidoff:'A former teammate'} as Record<string,string>)[S.origin]||'A customer'
+ const costName=launchCost(S.sector)
  const arc={name:'The first contract',step:1,of:2}
  if(!f.pilot){
   if(S.mi<1||S.mi>6)return null
@@ -1287,13 +1313,13 @@ function pilotDecision(){
   const referral=S.firstOrder?.personal
   const count=Math.max(6,Math.round(S.users*.18))+(referral?3:0)
   return {id:'arc',pilotStep:1,arc,title:'Would you pay to win this deal?',
-   text:`${referral?S.firstOrder.buyer+' introduces you to a buyer in '+district+'. Three more people want in after your personal help.':contact+' introduces you to a buyer in '+district+'.'} They want free onboarding. ${joined?partner+' can run a small pilot alongside development.':'You would have to handle support and development alone.'}`,
+   text:`${referral?S.firstOrder.buyer+' introduces you to a buyer in '+district+'. Three more people want in after your personal help.':contact+' introduces you to a buyer in '+district+'.'} They want free ${costName}. ${joined?partner+' can handle a small trial while you run the business.':'You would have to handle every request alone.'}`,
    c:[
-    {l:`Cover onboarding for ${money(spend)}`,fx:{cash:-spend,users:count,hype:3},flag:{pilot:'paid'},
-     t:'They sign. The buyer circles “free onboarding” in the contract and asks if it also applies to the next group.'},
+    {l:`Cover ${costName} for ${money(spend)}`,fx:{cash:-spend,users:count,hype:3},flag:{pilot:'paid'},
+     t:`They sign. The buyer circles “free ${costName}” and asks if it also applies to the next group.`},
     {l:'Run a smaller pilot yourself',fx:{users:Math.ceil(count/3),morale:joined?-2:-6},flag:{pilot:'small'},
-     t:joined?`${partner} takes support. You ship on time, but the buyer asks for a bigger rollout.`:'You answer every support call. The pilot works, but your own release slips.'},
-    {l:'Split the onboarding bill',fx:{cash:-Math.round(spend/2),users:Math.ceil(count*.65),morale:-2},flag:{pilot:'split'},
+     t:joined?`${partner} takes support. You ship on time, but the buyer asks for a bigger rollout.`:'You handle every call. The trial works, but other orders have to wait.'},
+    {l:`Split the cost of ${costName}`,fx:{cash:-Math.round(spend/2),users:Math.ceil(count*.65),morale:-2},flag:{pilot:'split'},
      t:'The buyer pays half and agrees to a smaller launch. They ask you to put a limit on future costs.'}],
    learn:'Paying to bring in customers uses cash now. Compare that cost with the profit those customers generate over time.'}
  }
@@ -1308,7 +1334,7 @@ function pilotDecision(){
  }
  const paid=f.pilot==='paid',cost=Math.max(1000,Math.round(opsG()*.25/1000)*1000)
  return {id:'arc',pilotStep:2,arc:{...arc,step:2},title:paid?'They want the discount again':'The pilot has a waiting list',
-  text:paid?`You covered onboarding in ${district}. Now the buyer wants the same deal for another group. ${rival} has offered to match it.`:
+  text:paid?`You covered ${costName} in ${district}. Now the buyer wants the same deal for another group. ${rival} has offered to match it.`:
    `The buyer remembers the hands-on pilot in ${district}. They want a full rollout before Friday. ${joined?partner+' says the team needs help.':'Your support queue is already full.'}`,
   c:[{l:paid?`Renew the offer for ${money(cost)}`:`Bring in help for ${money(cost)}`,
    fx:{cash:-cost,usersPct:paid?12:9,hype:2},flag:{pilotClosed:'expand'},
@@ -2707,7 +2733,7 @@ const VERD={great:'Brilliant move.',good:'Good call.',mixed:'Mixed results.',bad
 
 const ACH=[
  {id:'pvt',n:'Incorporated',d:'Register your company',chk:()=>done('incorp')},
- {id:'hire1',n:'First hire',d:'Grow your team beyond yourself',chk:()=>heads()+S.team>0},
+ {id:'hire1',n:'First hire',d:'Grow your team beyond yourself',chk:()=>heads()+S.team>(S.phase==='garage'&&S.flags?.priya==='cofounder'?1:0)},
  {id:'quiz5',n:'Quiz whiz',d:'Answer 5 Playbook questions correctly',chk:()=>(S.quiz||[0])[0]>=5},
  {id:'mine',n:'My own way',d:'Make a move in your own words',chk:()=>(S.custom||0)>0},
  {id:'rocket',n:'Rocket month',d:'Grow revenue 20% in a month',chk:()=>(mom()||0)>=.2&&S.hist.length>2},

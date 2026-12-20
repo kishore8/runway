@@ -1523,3 +1523,23 @@ body.stage .world[data-noir=founder]::after{background:linear-gradient(90deg,#06
  @keyframes award-trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
  @keyframes award-time{to{transform:scaleX(0)}}
 }
+
+/* Make both paths visible together even when the receipt is long. */
+body.stage .shell.ph-garage #below:has(.rw-partner){max-height:min(78dvh,calc(100% - 24px))!important}
+body.stage .shell.ph-garage #below .rw-partner .choices{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+body.stage .shell.ph-garage #below .rw-partner .choices .btn{min-width:0;min-height:44px;padding:10px!important;white-space:normal}
+#below .rw-partner .story-copy{font-size:15px;margin:6px 0 10px}
+#below .rw-partner .rw-receipt{padding:8px 12px;margin:0 0 10px;border-left:3px solid #ffc372}
+#below .rw-receipt p{font-size:14px;margin:3px 0}
+.rw-inspections{display:grid;gap:6px;margin:10px 0}
+.rw-inspections .filing-next{display:grid;white-space:normal;text-align:left;gap:3px;margin:0}
+.rw-inspections small{color:#ffd28c;font-size:13px}
+.rw-inspections span{font-size:13px}
+.rw-paid-mark{display:inline-block;padding:5px 13px;border:2px solid currentColor;color:#ffcf83;font-weight:800;letter-spacing:.12em;text-transform:uppercase;transform:rotate(-5deg);margin:6px auto 15px}
+.rw-buyer-quote{max-width:32ch;margin:12px auto 0;line-height:1.4;color:#f8e5c5}
+@media(prefers-reduced-motion:no-preference){
+ #celeb.on .rw-paid-mark{animation:receipt-stamp .48s ease-out both}
+ #celeb.on .rw-buyer-quote{animation:receipt-voice .38s .32s both}
+ @keyframes receipt-stamp{0%{opacity:0;transform:scale(1.65) rotate(-15deg)}70%{transform:scale(.94) rotate(-5deg)}}
+ @keyframes receipt-voice{from{opacity:0;transform:translateY(6px)}}
+}

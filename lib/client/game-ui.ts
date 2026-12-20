@@ -480,7 +480,36 @@ function studioAnnex(id:string){
     box(.08,1.1,.78,0xae6e52,side*.85,.66,-.44))
  }
  for(let j=0;j<5;j++)g.add(box(.24,.03,.78,0x486586,-.64+.32*j,1.43,-.4))
- if(id==='ev'||id==='qcom'||id==='food'||id==='logistics'){
+ // Keep the equipment below the awning and clear of the upstairs expansion.
+ const light=box(1.46,.045,.09,0xffdfa6,0,1.245,-.12,false)
+ light.material=light.material.clone()
+ light.material.emissive.setHex(0xffb85a)
+ light.material.emissiveIntensity=.65
+ g.add(light)
+ if(id==='coffee'){
+  // Copper drum with a rotating cooling tray and bagged beans at the counter.
+  const copper=0xb96536
+  g.add(box(1.52,.4,.44,0x68432d,0,.32,.06),box(1.6,.07,.5,0xeab879,0,.55,.06),
+   cyl(.23,.23,.42,copper,-.38,.84,-.18).rotateX(Math.PI/2),
+   cyl(.175,.175,.055,steel,-.38,.84,.05).rotateX(Math.PI/2),
+   cyl(.16,.066,.17,brass,-.38,1.13,-.18),
+   cyl(.20,.18,.08,copper,-.38,.63,.27),cyl(.17,.17,.015,0x472519,-.38,.676,.27))
+  const rake=box(.32,.026,.04,0xffdb95,-.38,.7,.27)
+  g.userData.rake=rake
+  g.add(rake)
+  for(const x of [.13,.36,.59])g.add(box(.17,.28,.13,0xd7a567,x,.73,.13),
+   box(.12,.09,.016,steel,x,.73,.202),box(.17,.035,.05,0x92533a,x,.88,.13))
+ }else if(['chips','agri','shoes','skincare','razor'].includes(id)){
+  g.add(box(1.56,.38,.55,0x805438,0,.31,.04))
+  for(const y of [.53,.9]){
+   g.add(box(1.55,.065,.55,brass,0,y,.04))
+   for(let i=0;i<5;i++){
+    const x=(i-2)*.29,color=[0xfbcd75,0x9cd4cd,0xe57453][i%3]
+    if(id==='skincare'||id==='razor')g.add(cyl(.07,.08,.18,color,x,y+.13,.13),cyl(.04,.04,.05,steel,x,y+.245,.13))
+    else g.add(box(.245,id==='shoes'?.12:.23,.22,color,x,y+(id==='shoes'?.095:.15),.13))
+   }
+  }
+ }else if(id==='ev'||id==='qcom'||id==='food'||id==='logistics'){
   g.add(box(1.45,.31,.42,steel,0,.27,-.29),box(1.53,.06,.45,brass,0,.45,-.29))
   for(let j=0;j<3;j++)g.add(box(.31,.24,.32,0xdfb26b,j*.43-.43,.59,-.28))
   scooter(g,-.43,.55,brass,.18);scooter(g,.27,.51,0xd75f42,.18)
@@ -1543,6 +1572,7 @@ function qWatch(ms: any){if(W.q==null){W.q=QSTEPS().length-1;W.ft=16;W.qT=0;W.go
 function loop3D(t: any){if(!W.on)return;if(!RM&&W.surM&&W.surM.visible){W.surM.position.y=.45+Math.abs(Math.sin(t/260))*.45;W.surM.rotation.y=t/700}if(!W.el.isConnected){W.on=false;try{W.ro.disconnect();W.r.dispose()}catch(e){}return}requestAnimationFrame(loop3D);
  if(W.noir){W.last=t;return}
  const raw=W.last?t-W.last:16,dt=Math.min(.1,raw/1000);W.last=t;qWatch(raw);
+ if(!RM&&W.annex?.visible&&W.annex.userData.rake)W.annex.userData.rake.rotation.y=t/820
  if(W.annex?.visible&&W.annex.userData.elapsed!=null){
   const elapsed=W.annex.userData.elapsed+=dt
   W.annex.children.forEach((part:any)=>{
@@ -1850,6 +1880,7 @@ function chapterMemory(){
  if(p&&S.personalTime?.coveredBy===p.id)return p.n+' ran the weekend shift. You got to go home.'
  if(p?.career?.kept)return 'You kept the promise you made to '+p.n+'.'
  if(p&&S.firstOrder?.buyer)return p.n+' joined after '+S.firstOrder.buyer+' paid your first invoice.'
+ if(S.firstOrder?.buyer&&S.firstOrder.paid)return S.firstOrder.buyer+' paid '+money(S.firstOrder.paid)+' for the first '+S.firstOrder.unit+' in '+(S.firstOrder.city||S.city)+'.'
  if(S.firstOrder?.buyer)return 'It began with '+S.firstOrder.buyer+' in '+(S.firstOrder.city||S.city)+'.'
  return ''
 }
@@ -1879,9 +1910,9 @@ function turningPoint(kind:string,amount=0){
 function contractMemory(){
  const f=S.flags
  if(!f?.pilot)return ''
- const start=f.pilot==='split'?'You and the buyer split the onboarding bill.':f.pilot==='paid'?'You paid for onboarding to win a larger first order.':'You took a smaller order and ran support yourself.'
+ const start=f.pilot==='split'?`You and the buyer split the cost of ${launchCost(S.sector)}.`:f.pilot==='paid'?`You paid for ${launchCost(S.sector)} to win a larger first order.`:'You took a smaller order and ran support yourself.'
  const follow=f.contractTeam==='nights'?'Later, your team covered the night shift.':f.contractTeam==='cover'?'Later, you paid for extra cover.':f.contractTeam==='limits'?'You kept normal hours for your regular customers.':''
- const lesson=f.contractEnd==='volume'?'You took more orders at the cost of team morale. Try protecting the team next time.':f.contractEnd==='team'?'You gave up some volume to protect the team. Try prioritising orders next time.':f.pilot==='split'?'Compare the cash you saved with the smaller first order.':f.pilot==='paid'?'On your next run, try the smaller pilot and compare your cash balance.':'Try paying for onboarding next time and compare how fast you grow.'
+ const lesson=f.contractEnd==='volume'?'You took more orders at the cost of team morale. Try protecting the team next time.':f.contractEnd==='team'?'You gave up some volume to protect the team. Try prioritising orders next time.':f.pilot==='split'?'Compare the cash you saved with the smaller first order.':f.pilot==='paid'?'On your next run, try the smaller pilot and compare your cash balance.':`Try paying for ${launchCost(S.sector)} next time and compare how fast you grow.`
  return `<section class="story"><b>The first contract · ${esc(S.city)}</b><p>${start} ${follow}</p><p>${lesson}</p></section>`
 }
 function storyLead(){
@@ -2085,6 +2116,24 @@ function dayDoneHTML(m: any){return `<div class="gate day-done"><div><span class
 ${waitDoHTML()}
  <p class="muted gate-note">Real companies don't move a year in an evening. ${m.day} new months unlock every day, and days you miss are saved (up to ${m.max} months). Meanwhile, check your Finances or the Playbook.</p>
  <div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button><button class="btn alt sm" data-act="playbook">Founder's Playbook</button></div>`}
+import {launchCost} from '../engine/launch-cost.ts'
+function partnerTerms(join:boolean){
+ const p=E.hiringPreview()
+ if(!p)return join?'Give up 40% equity':'Keep all equity'
+ const time=join?p.after:p.before
+ const runway=time===null?'Costs covered':time<1?'Under a month left':(Math.floor(time*10)/10)+' mo left'
+ return (join?'60% yours · +'+money(p.monthly)+'/mo':'100% yours · no new pay')+'<br>~ '+runway
+}
+function inspectionNotice(){
+ const list=E.garageInspections()
+ if(!list.length)return ''
+ return '<div class="rw-inspections">'+list.map(r=>{
+  const id=firstMissing(r.id),waiting=pend(id)
+  return `<button class="filing-next" data-act="reg" data-v="${esc(id)}"><b>${esc(r.name)}</b>
+   <small>${r.active?'Risk this close':'No fine this close'} · ${money(r.amount)} possible fine</small>
+   <span>${waiting?'Waiting for ': 'Next step · '}${esc(RG(id).name)}${waiting?'':' · '+money(regCost(RG(id)))}</span></button>`
+ }).join('')+'</div>'
+}
 function payPreview(role?:string){
  const x=E.hiringPreview(role)
  if(!x)return ''
@@ -2167,9 +2216,10 @@ function monthResult(o:any,action:string){
   </div>
   ${o.rep.pen?.length?`<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p:any)=>`<p>${esc(p)}</p>`).join('')}</div>`:''}
   ${S.cash<0?'<p class="red">You are out of cash.</p>':S.morale<=0?'<p class="red">You have run out of energy.</p>':''}
+  ${inspectionNotice()}
   ${garageTeam()}
   ${S.mi===1?`<div class="result-next">${action}</div>`:''}
-  ${task?`<button class="filing-next" data-act="reg" data-v="${esc(first)}">${pend(first)?'Awaiting approval':first===due.id?'Due now':'Required first'} · ${esc(task.name)}</button>`:''}
+  ${task&&!E.garageInspections().some(r=>firstMissing(r.id)===first)?`<button class="filing-next" data-act="reg" data-v="${esc(first)}">${pend(first)?'Awaiting approval':first===due.id?'Due now':'Required first'} · ${esc(task.name)}</button>`:''}
   ${S.mi!==1?`<div class="result-next">${action}</div>`:''}
   ${o.learn?`<p class="takeaway">${esc(o.learn)}</p>`:''}
   ${cashLesson(r)}
@@ -2216,7 +2266,7 @@ function offerCard(card:any){
  const selected=draftDeal?.key===dealKey()?draftDeal.index:-1
  const bid=card.c[selected]
  const labels:Record<string,string>={paid:'Cover it',small:'Go small',split:'Split costs'}
- const pitch:Record<string,string>={paid:'“You cover onboarding and we’ll bring the whole group.”',small:'“We can start with a test group if you handle support.”',split:'“Half each? We can bring a smaller group and review the costs together.”'}
+ const pitch:Record<string,string>={paid:`“You cover ${launchCost(S.sector)} and we’ll bring the whole group.”`,small:'“We can start with a test group if you handle support.”',split:'“Half each? We can bring a smaller group and review the costs together.”'}
  const quote=bid?pitch[bid.flag?.pilot]||(bid.flag?.pilotClosed==='expand'?'“We can move ahead with the larger rollout.”':'“We’ll revise the size of the order.”'):null
  const largest=Math.max(1,...card.c.map((c:any)=>c.fx?.users||0))
  const terms=(c:any)=>{
@@ -2269,7 +2319,7 @@ function orderPanel(offer:any){
 function firstReceipt(){
  const r=S.firstOrder
  if(!r||S.mi!==0)return ''
- return `<div class="story" role="status"><small>RECEIPT #001 · ${esc(S.co)} · ${esc(r.city)}</small>
+ return `<div class="story rw-receipt" role="status"><small>RECEIPT #001 · ${esc(S.co)} · ${esc(r.city)}</small>
   <p><b>${esc(r.buyer)} paid ${money(r.paid)}</b> · 1 ${esc(r.unit)}</p>
   <p>“${esc(r.reply)}”</p></div>`
 }
@@ -2280,11 +2330,11 @@ function cardPanel(){const o=S.out;
  if(order)return orderPanel(order)
  if(S.card==='ai_wait')return `<div class="panel"><span class="tag pend">The game master is writing</span><h2 style="margin-top:6px">Something is brewing…</h2><p class="muted">This month's event is being written from your company's situation, your city and your past decisions.</p><div class="dots"><i></i><i></i><i></i></div></div>`;
  if(S.mv)return `<div class="panel"><span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(S.mv)}"</p><div class="dots"><i></i><i></i><i></i></div></div>`;
- if(o)return monthResult(o,(()=>{const md=E.monthsInfo(now());if(md.on&&!md.ok&&S.cash>=0&&S.morale>0)return dayDoneHTML(md);const gl=(S.gateAt||0)-now();if(gl>0&&S.cash>=0&&S.morale>0)return `<div class="gate"><div><span class="muted">Next month opens in</span><b class="gate-t" data-at="${S.gateAt}">${fmtLeft(gl)}</b></div>${adsOn()&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad to skip</button>`:''}</div>${betweenMonths()}`;if(S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)return `<p>${S.firstOrder?.personal?esc(S.firstOrder.buyer)+' referred a buyer. Three extra people are interested.':'A buyer in '+esc(S.city)+' wants a quote.'} Who pays for onboarding?</p><div class="row"><button class="btn" data-act="next" data-v="pilot">Pursue a contract</button><button class="btn alt" data-act="next">Skip the lead</button></div>`;return `<button class="btn" data-act="next">${S.cash<0||S.morale<=0?'See what happened':mrr()>=GOALS[0].at&&!unlockNeeds().length?'Unlock your campus':S.card==='arc'&&S.arcCard?.beat==='rival'&&S.firstOrder?'Read '+esc(S.firstOrder.buyer)+'’s message':S.card==='arc'&&S.arcCard?.beat==='crisis'?'Meet the investor':'Next month'}</button>`})())
+ if(o)return monthResult(o,(()=>{const md=E.monthsInfo(now());if(md.on&&!md.ok&&S.cash>=0&&S.morale>0)return dayDoneHTML(md);const gl=(S.gateAt||0)-now();if(gl>0&&S.cash>=0&&S.morale>0)return `<div class="gate"><div><span class="muted">Next month opens in</span><b class="gate-t" data-at="${S.gateAt}">${fmtLeft(gl)}</b></div>${adsOn()&&ME&&ME.wallet&&ME.wallet.ads&&ME.wallet.ads.skip>0?`<button class="btn alt" data-act="ad" data-v="skip">Watch an ad to skip</button>`:''}</div>${betweenMonths()}`;if(S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)return `<p>${S.firstOrder?.personal?esc(S.firstOrder.buyer)+' referred a buyer. Three extra people are interested.':'A buyer in '+esc(S.city)+' wants a quote.'} Who pays for ${esc(launchCost(S.sector))}?</p><div class="row"><button class="btn" data-act="next" data-v="pilot">Pursue a contract</button><button class="btn alt" data-act="next">Skip the lead</button></div>`;return `<button class="btn" data-act="next">${S.cash<0||S.morale<=0?'See what happened':mrr()>=GOALS[0].at&&!unlockNeeds().length?'Unlock your campus':S.card==='arc'&&S.arcCard?.beat==='rival'&&S.firstOrder?'Read '+esc(S.firstOrder.buyer)+'’s message':S.card==='arc'&&S.arcCard?.beat==='crisis'?'Meet the investor':'Next month'}</button>`})())
  const card=cardById(S.card);if(!card)return '';
- return `<div class="panel decision-card">${firstReceipt()}${card.beat==='angel'&&card.evidence?angelPanel(card):card.pilotStep?offerCard(card):`${storyLead()}${card.live?' <span class="tag live">Live this week</span>':card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}${card.live&&card.headline?`<p class="muted">In the news: ${esc(card.headline)}</p>`:''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${S.cardWhy&&!card.ai&&!card.live&&S.card!=='arc'?`<p class="why">${esc(S.cardWhy)}</p>`:''}
-  <div class="choices">${shuf(card.c,(card.title||'')+'|'+(S&&S.mi||0)).map(([c,i]: any)=>{const lock=c.need&&!done(c.need),first=card.c.findIndex((x: any)=>!(x.need&&!done(x.need)));return lock?`<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`:`<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card==='cofounder'?`<small>${c.fx?.own<0?'Share '+Math.abs(c.fx.own)+'% equity · gain a teammate':'Keep your equity · work alone'}</small>`:''}</span>${lock?'':decisionTag(c)}${(()=>{/* the surest cost of this choice against the bank balance */const fs=c.odds&&c.win&&c.lose?[c.win.fx,c.lose.fx]:[c.fx],cost=Math.min(...fs.map((f: any)=>f&&f.cash<0?-f.cash:0)),short=cost-Math.max(0,S.cash);return cost>0&&short>0?`<small class="ev-short">More than you have in the bank: this would leave you ${money(short)} short.</small>`:''})()}</button>`}).join('')}</div>
-` }  ${S.card==='cofounder'?`<div class="rw-equity"><span>With a co-founder <b>60% yours</b></span><span>Solo <b>100% yours</b></span></div>`:''}
+ return `<div class="panel decision-card ${S.card==='cofounder'?'rw-partner':''}">${firstReceipt()}${card.beat==='angel'&&card.evidence?angelPanel(card):card.pilotStep?offerCard(card):`${storyLead()}${card.live?' <span class="tag live">Live this week</span>':card.ai?' <span class="tag pend">Written for your company</span>':card.y?' <span class="tag">Real event</span>':''}${card.live&&card.headline?`<p class="muted">In the news: ${esc(card.headline)}</p>`:''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${S.cardWhy&&!card.ai&&!card.live&&S.card!=='arc'?`<p class="why">${esc(S.cardWhy)}</p>`:''}
+  <div class="choices">${shuf(card.c,(card.title||'')+'|'+(S&&S.mi||0)).map(([c,i]: any)=>{const lock=c.need&&!done(c.need),first=card.c.findIndex((x: any)=>!(x.need&&!done(x.need)));return lock?`<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`:`<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card==='cofounder'?`<small>${partnerTerms(c.fx?.own<0)}</small>`:''}</span>${lock?'':decisionTag(c)}${(()=>{/* the surest cost of this choice against the bank balance */const fs=c.odds&&c.win&&c.lose?[c.win.fx,c.lose.fx]:[c.fx],cost=Math.min(...fs.map((f: any)=>f&&f.cash<0?-f.cash:0)),short=cost-Math.max(0,S.cash);return cost>0&&short>0?`<small class="ev-short">More than you have in the bank: this would leave you ${money(short)} short.</small>`:''})()}</button>`}).join('')}</div>
+` }  ${S.card==='cofounder'?'<small>Estimated runway at current sales and costs. Choosing closes the month.</small>':inspectionNotice()}
   ${S.card==='cofounder'?payPreview():''}
   ${S.mi===0?'<button class="tour-link" data-act="tourGo">Show me around</button>':''}
   ${notesHTML()}
@@ -3993,9 +4043,11 @@ function showMilestone(){
  activeMilestone=e
  let el=$('#celeb')
  if(!el){el=document.createElement('div');el.id='celeb';document.body.appendChild(el)}
+ const firstSale=e.k==='users'&&e.title.startsWith('First payment')&&S.firstOrder
+ el.classList.toggle('rw-paid',!!firstSale)
  const feature=['round','acq','merge','listed','unicorn'].includes(e.k)
  el.classList.toggle('rw-feature',feature)
- el.innerHTML=`<div class="cbn"><div role="status">${feature?`<div class="rw-award-city" aria-hidden="true">${cityArt(S.city,2,Math.max(1,S.b?.find((b:any)=>b.t==='hq')?.lvl||1),false,[]).replaceAll('rw-','award-city-')}${launchLights(2)}</div>`:''}${awardArt(e.k)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub||'')}</div></div><button class="skip-celeb" type="button">Continue</button></div>`
+ el.innerHTML=`<div class="cbn"><div role="status">${feature?`<div class="rw-award-city" aria-hidden="true">${cityArt(S.city,2,Math.max(1,S.b?.find((b:any)=>b.t==='hq')?.lvl||1),false,[]).replaceAll('rw-','award-city-')}${launchLights(2)}</div>`:''}${firstSale?'<div class="rw-paid-mark">Paid · 001</div>':awardArt(e.k)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub||'')}</div>${firstSale?'<div class="rw-buyer-quote">“'+esc(S.firstOrder.reply)+'”</div>':feature&&chapterMemory()?'<div class="rw-buyer-quote">'+esc(chapterMemory())+'</div>':''}</div><button class="skip-celeb" type="button">Continue</button></div>`
  el.classList.add('on')
  const finish=()=>{
    if(activeMilestone!==e)return
