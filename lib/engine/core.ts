@@ -32,17 +32,15 @@ import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { ORIGINS, originFor } from './origins.ts';
 import { TRAITS, TRAIT_KEYS, ASKS, AWAY, REMEMBERS, PASSED } from './people.ts';
 import { WORLD, weekOfDay, worldOfWeek } from './world.ts';
-import { NEG_KINDS, negGen, negRange, negAmount, negStep, negScore, sprintGen, sprintBest, demandLabel, draftGen, draftValue, draftBest, draftWorst, PLACES, explorePick } from './play.ts';
 import * as FIN from './finance.ts';
 import * as B2 from '../engine2/brain/index.ts';
 import { KITS, DESK as KDESK } from './kits.ts';
 import { CALLBACKS, cbFor, quoteOf } from './callbacks.ts';
-import { skillRounds, skillScore, SKILL_NAMES, SKILL_ORDER, SECS as SK_SECS } from './skillgames.ts';
 import { ABIL, lvlOf, nextAt, cooldown as abCd, monthXP, crewFrom } from './crew.ts';
 import { pitchQs } from './pitchq.ts';
 import * as WW from './waitwork.ts';
 import * as CH from './chain.ts';
-import { AREAS, MARK_SCORE, areaOf, learn as skLearn, extremes as skExt, GAME_FOR, AREA_OF_GAME, KINDS_OF } from './skills.ts';
+import { AREAS, MARK_SCORE, areaOf, learn as skLearn, extremes as skExt, KINDS_OF } from './skills.ts';
 import * as MK from './market.ts';
 import {negotiation} from './negotiation.ts';
 import * as LS from './listing.ts';
@@ -740,52 +738,6 @@ export function milestoneInfo(){if(!S||(S.phase!=='garage'&&S.phase!=='hq'))retu
  if(S.phase==='garage'){const u=GOALS[0].at,need=unlockNeeds(),fl=need.length,ok=cur>=u;return{n:'Campus',d:ok&&fl?`Revenue is there. Finish ${fl} filing${fl===1?'':'s'} in the Playbook (${need.map((id: any)=>RG(id).name).join(', ')}) to move into your campus.`:`Reach ${money(u*12)} a year in revenue to move out of the garage into your own campus${fl?`, and finish ${fl} filing${fl===1?'':'s'} in the Playbook`:''}.`,pct:Math.max(0,Math.min(ok&&fl?99:100,Math.round(100*cur/Math.max(1,u)))),left:Math.max(0,u-cur),filings:fl}}
  return{n:g.n,d:g.hq&&hqL()<g.hq&&cur>=at?`Revenue is there. Now upgrade HQ to level ${g.hq} (yours is ${hqL()}) for the ${g.n}.`:`Monthly revenue needed for the ${g.n}${g.hq?`, with HQ level ${g.hq}`:''}.`,pct:Math.max(0,Math.min(g.hq&&hqL()<g.hq?99:100,Math.round(100*cur/Math.max(1,at)))),left:Math.max(0,at-cur),hq:g.hq&&hqL()<g.hq?g.hq:0}}
 function djWindow(now: any){return Math.floor((now||0)/AL.every)}
-/* ---------- while you wait: negotiation, sprint planning, hiring draft, exploring the city (lib/engine/play.ts) ----------
-   Each is once per three-hour window and brings the next month 15 minutes closer. Results are small and real,
-   and everything you do feeds the player model. */
-const WP_SOON=15*6e4;
-function wpState(now: any){const w=djWindow(now);if(!S.wp||S.wp.w!==w)S.wp={w,neg:null,negDone:null,spr:null,dra:null,exp:[],sk:null};return S.wp}
-const wpR=(w: any)=>(n: any)=>(hh('wp',w*1000+n)%100000)/100000;
-function wpOn(){return false}/* the waiting screen is gone with the month limit */
-function wpSoon(now: any){if(!S.al||S.al.b>=AL.max)return false;alRefill(now);if(S.al.b>=AL.max)return false;S.al.t=(S.al.t==null?now:S.al.t)-WP_SOON;alRefill(now);return true}
-function wpFx(fx: any,why: any){const o: any={};for(const k of ['usersPct','hype','morale','cash'])if(fx[k])o[k]=fx[k];if(fx.cashM)o.cash=(o.cash||0)+Math.round(Math.max(0,mrr()||0)*fx.cashM);if(Object.keys(o).length)ap(o,why);
- if(fx.warm)S.warm=Math.min(2,(S.warm||0)+fx.warm);if(fx.hireDisc)S.hireDisc=Math.max(S.hireDisc||0,fx.hireDisc);if(fx.rival&&S.rival)S.rival.str=Math.max(0,Math.min(1,(S.rival.str||0)+fx.rival));if(fx.opsCut)ap({opsPct:-fx.opsCut},why)}
-function wpDone(now: any,msg: any,good: any){const soon=wpSoon(now);log(msg+(soon?' Next month is 15 minutes closer.':''),good?'good':'');emit({t:'toast',m:msg+(soon?' Next month: 15 minutes sooner.':'')})}
-function negBase(){return Math.max(300000,Math.round((mrr()||0)*3/1000)*1000)}
-function negFinish(now: any,n: any,P: any,walked: any){const st=wpState(now),K: any=NEG_KINDS.find(x=>x.k===n.k),sc=P==null?0:negScore(n,P);st.negDone={k:n.k,P,sc:Math.round(sc*100),walked:!!walked,lim:n.lim,start:n.start,log:n.log};st.neg=null;
- hbNudge('craft',P==null?.2:sc,.2);if(walked)hbNudge('gamble',1,.2);else if(P!=null&&sc<.3)hbNudge('gamble',0,.15);
- if(P==null){wpDone(now,walked?`${K.n}: they walked away. Pushing too hard has a price.`:`${K.n}: no deal.`,false);return}
- if(n.k==='customer'){ap({cash:Math.round(P*.25),usersPct:1},'Negotiation: customer contract');wpDone(now,`${K.n}: signed at ${money(P)} a year (you got ${Math.round(sc*100)}% of what was possible). A quarter is paid up front.`,true)}
- else{const cut=Math.max(0,Math.round(sc*4*10)/10);if(cut)ap({opsPct:-cut},'Negotiation: supplier price');wpDone(now,`${K.n}: agreed at ${money(P)} (you got ${Math.round(sc*100)}% of what was possible). Running costs down ${cut}%.`,sc>.3)}}
-function wpAct(a: any,now: any){if(!wpOn())return 'not now';const st=wpState(now),w=st.w,R=wpR(w);
- if(a.type==='negStart'){if(st.negDone)return toast('You have negotiated this window. Another deal comes in a few hours.')||'done';if(!st.neg)st.neg=negGen(R,negBase());return}
- if(a.type==='negOffer'||a.type==='negAccept'||a.type==='negWalk'){const n=st.neg;if(!n)return 'no deal';
-  if(a.type==='negWalk'){n.log.push({you:'walk'});return negFinish(now,n,null,false)}
-  if(a.type==='negAccept'){n.log.push({you:'accept',v:n.cur});return negFinish(now,n,n.cur,false)}
-  if(n.final)return 'final';const P=negAmount(n,int(a.p,0,100)??50),r=negStep(n,P);n.log.push({you:P,cue:r.cue,them:r.deal!=null||r.walk?null:n.cur});
-  if(r.deal!=null)return negFinish(now,n,r.deal,false);if(r.walk)return negFinish(now,n,null,true);if(r.final)n.final=1;return}
- if(a.type==='sprint'){if(st.spr)return toast('This sprint is planned. A new backlog comes in a few hours.')||'done';const sp=sprintGen(R,wpCap(),wpPress()),pk: any=[...new Set((a.pick||[]).map((x: any)=>int(x,0,5)).filter((x: any)=>x!=null))];
-  const pts: any=pk.reduce((t: any,i: any)=>t+sp.items[i].pts,0);if(!pk.length)return 'pick something';if(pts>sp.cap)return toast(`That is ${pts} points; your team can do ${sp.cap}.`)||'cap';
-  const v: any=pk.reduce((t: any,i: any)=>t+sp.items[i].v,0),best=sprintBest(sp),sc=best?v/best:0,fx: any={};pk.forEach((i: any)=>{for(const [k,x] of Object.entries(sp.items[i].fx))fx[k]=(fx[k]||0)+x});wpFx(fx,'Sprint shipped');
-  const tags=pk.map((i: any)=>sp.items[i].tag);hbNudge('craft',sc,.15);hbNudge('market',tags.filter((t: any)=>t==='growth').length/pk.length,.1);if(tags.some((t: any)=>t==='quality'||t==='reliability'))hbNudge('care',.8,.08);
-  st.spr={pick:pk,sc:Math.round(sc*100),best};wpDone(now,`Sprint shipped: ${pk.map((i: any)=>sp.items[i].n).join(', ')}. ${sc>=.95?'The best plan possible.':sc>=.75?'A strong plan.':'Some higher-value work was left out.'}`,sc>=.75);return}
- if(a.type==='draft'){if(st.dra)return toast('You have picked this project\'s team. A new one comes in a few hours.')||'done';const d=wpDraft(w),pk: any=[...new Set((a.pick||[]).map((x: any)=>int(x,0,4)).filter((x: any)=>x!=null))];if(pk.length!==2)return 'pick two';
-  const v=draftValue(d.p,d.cands[pk[0]],d.cands[pk[1]]),best=draftBest(d),worst=draftWorst(d),sc=Math.max(0,Math.min(1,(v-worst)/Math.max(1,best-worst)));
-  const tr=pk.map((i: any)=>d.cands[i].trait.k);hbNudge('craft',sc,.15);hbNudge('care',tr.some((t: any)=>t==='mentor'||t==='calm')?.8:tr.every((t: any)=>t==='lone')?.1:.5,.08);
-  let msg;if(sc>=.8){wpFx(d.p.fx,'Project team');S.hireDisc=Math.max(S.hireDisc||0,.2);msg=`${d.p.n}: done, and done well. ${d.cands[pk[0]].n} wants to stay on: your next hire costs 20% less.`}else if(sc>=.5){const h: any={};for(const [k,x] of Object.entries(d.p.fx))h[k]=typeof x==='number'?x/2:x;wpFx(h,'Project team');msg=`${d.p.n}: finished, a little late.`}else{ap({morale:-2},'Project team');msg=`${d.p.n}: the pair did not gel. It slipped, and the team is grumpy.`}
-  st.dra={pick:pk,sc:Math.round(sc*100)};wpDone(now,msg,sc>=.5);return}
- if(a.type==='explore'){const i=int(a.i,0,PLACES.length-1);if(i==null)return 'bad place';if(st.exp.length>=2)return toast('You have been out twice this window. More places to visit in a few hours.')||'done';if(st.exp.some((x: any)=>x.id===PLACES[i].id))return 'been there';
-  const pl=PLACES[i],o: any=explorePick(pl,R(200+i));wpFx(o.fx,`Visit: ${pl.n}`);hbNudge('curious',1,.25);if(pl.id==='rival')hbNudge('market',.8,.08);st.exp.push({id:pl.id,t:o.t});wpDone(now,`${pl.icon} ${pl.n}: ${o.t}`,Object.keys(o.fx).length>0);return}
- if(a.type==='skStart'){if(st.sk)return st.sk.done?(toast('You have played this one. A new challenge comes in a few hours.')||'done'):undefined;const kind=skKind(w);st.sk={kind,q:skillRounds(kind,n=>R(900+n),skCtx() as any),got:[],done:0,t0:now};return}
- if(a.type==='skAns'){const g: any=st.sk;if(!g||g.done)return 'no game';const k=g.got.length,q=g.q[k];if(!q)return 'over';const i=int(a.i,-1,q.o.length-1),ms=Math.max(0,Math.min(120000,+a.ms||0));const ok=i===q.a&&ms<=SK_SECS*1000;g.got.push({i,ok,ms:Math.round(ms)});
-  if(g.got.length<g.q.length)return;g.done=1;stat('skill');const sc=skillScore(g.got,g.q.length);g.sc=Math.round(sc*100);S.skl=skLearn(S.skl||{},AREA_OF_GAME[g.kind],sc);hbNudge('craft',sc,.15);const tier=sc>=.8?2:sc>=.5?1:0,N=(SKILL_NAMES as any)[g.kind];
-  const FX={pitch:[{hype:-2},{hype:2},{hype:4}],sales:[{},{cashM:.1},{cashM:.3,usersPct:2}],hire:[{},{morale:1},{morale:2}],outage:[{usersPct:-1},{},{hype:2,usersPct:1}]}[g.kind as 'pitch'][tier];wpFx(FX,N.n);
-  if(g.kind==='pitch'&&tier===2)S.warm=Math.min(2,(S.warm||0)+1);if(g.kind==='hire'&&tier===2)S.hireDisc=Math.max(S.hireDisc||0,.15);
-  const res={pitch:['The investor checks her phone halfway through.','A decent meeting. She wants to see next quarter\'s numbers.','She asks to meet your co-investors. A warm intro for your next round.'],sales:['They go quiet and stop replying.','They sign a small trial.','They sign, and ask about your bigger plan.'],hire:['You almost hired the wrong person.','A solid choice.','Great judgement: your next hire costs 15% less to land, and the team is relieved.'],outage:['Customers noticed before you fixed it.','Fixed, with a few angry messages.','Fixed before most customers noticed. The team calls it a clean save.']}[g.kind as 'pitch'][tier];
-  g.res=res;wpDone(now,`${N.icon} ${N.n}: ${g.got.filter((x: any)=>x.ok).length} of ${g.q.length} right. ${res}`,tier>0);return}
- return 'unknown'}
-/* what the skill games know about your company (all real numbers, so knowing your company is the skill) */
-/* the window's skill game trains your weakest area when the model knows it, otherwise the games take turns */
 /* Stories you care about (inspired by TikTok's For You): how long you spend on each kind of story, against
    how long it takes to read, tells the brain which kinds you enjoy. Only the time is used; nothing else. */
 function storyRead(e: any,rt: any){rt=+rt;if(!S.clim||QUIET||!(rt>0)||rt>600000)return;try{const k=evKind(e)||'other';let ti=e.title;if(typeof ti==='function')ti=ti(sec());
@@ -794,33 +746,10 @@ function storyRead(e: any,rt: any){rt=+rt;if(!S.clim||QUIET||!(rt>0)||rt>600000)
 function storyW(e: any){const G=S.eng;if(!G)return 1;return B2.storyWeight(evKind(e)||'other',G)}
 export function storiesInfo(state?: any){if(state)bindView(state);if(!S||!S.eng)return null;const N: any={money:'money troubles',support:'customer problems',outage:'outages',security:'security scares',reg:'rules and regulators',rival:'rivals',people:'team drama',media:'press and fame',other:'everything else'};
  const xs=Object.entries(S.eng).filter(([,g]: any)=>g.n>=3).sort((a: any,b: any)=>b[1].v-a[1].v);if(xs.length<2)return null;return{likes:xs.slice(0,2).map(([k])=>N[k]||k),skims:xs.slice(-1).filter(([,g]: any)=>g.v<.5).map(([k])=>N[k]||k)}}
-function skKind(w: any){const wk=skExt(S.skl||{}).weak;return (wk&&GAME_FOR[wk])||SKILL_ORDER[w%SKILL_ORDER.length]}
-function g0kind(st: any,w: any){return st.sk?st.sk.kind:skKind(w)}
 export function skillsInfo(state?: any){if(state)bindView(state);if(!S)return null;const sk=S.skl||{},x: any=skExt(sk),lab=(v: any)=>v>=70?'Strong':v>=55?'Solid':v>=40?'Getting there':'Needs work';
  return{areas:AREAS.map(a=>{const s=sk[a.k];return{k:a.k,n:a.n,d:a.d,v:s?Math.round(s.v):null,seen:s?s.n:0,label:s&&s.n>=3?lab(s.v):'Not enough yet'}}),weak:x.weak,strong:x.strong,
-  weakN:x.weak?AREAS.find(a=>a.k===x.weak)!.n:'',strongN:x.strong?AREAS.find(a=>a.k===x.strong)!.n:'',game:x.weak&&(GAME_FOR as any)[x.weak]?(SKILL_NAMES as any)[(GAME_FOR as any)[x.weak]].n:''}}
-function skCtx(){const T=(f: any,d: any)=>{try{const v=f();return v==null?d:v}catch(e){return d}};const r=T(()=>brainRead(),{pressures:[]}),p=r.pressures[0];
- const cap=(t: any)=>t.charAt(0).toUpperCase()+t.slice(1);const risk=p?cap(p.why):'Nothing urgent: cash, customers and the team are all in good shape';
- const fluff=['Honestly, we do not have any real risks','A big company might copy us one day','The economy, I suppose','Finding enough time in the day'];
- const roles=['eng','rep','mkt','sup','ops','des','pm'].filter(x=>rOK(x)).map(x=>({r:x,n:rn(x)}));
- const bl=[...new Set((S.b||[]).filter((b: any)=>b.lvl>0&&b.t!=='cafe'&&b.t!=='gym'&&cityOf(b.i)===S.city).map((b: any)=>b.t))].map(t=>({t,n:bname(t)}));
- return{mrr:Math.max(0,mrr()),runway:T(()=>runwayM(),99),users:Math.round(S.users||0),growth:T(()=>mom(),0)||0,own:S.own??100,U:U(),risk,riskAlt:fluff.filter(f=>f!==risk).slice(hh('skr',S.mi||0)%2,hh('skr',S.mi||0)%2+2),money,fmt,roles,bldg:bl,co:S.co}}
-function wpCap(){return S.phase==='hq'?8+Math.min(8,(st('eng')||0)+(st('pm')||0)):6+(S.team?Math.min(4,S.team):0)}
-function wpPress(){try{return brainRead().pressures.filter(p=>p.score>=.2).map(p=>p.k)}catch(e){return []}}
-function wpDraft(w: any){const R=wpR(w),names=[0,1,2,3,4,5,6,7].map(i=>pickName(i%2?'m':'f','draft'+w+'_'+i).split(' ')[0]);return draftGen(R,names)}
-/** Everything the waiting screen needs (hidden limits stay hidden). */
-export function playInfo(state:GameState,now:number){if(state&&state!==S)bindView(state);if(!S)return null;{if(!wpOn())return null;const w=djWindow(now),st=S.wp&&S.wp.w===w?S.wp:{w,neg:null,negDone:null,spr:null,dra:null,exp:[],sk:null},R=wpR(w);
- const n=st.neg,K: any=n?NEG_KINDS.find(x=>x.k===n.k):null,nd=st.negDone,KD: any=nd?NEG_KINDS.find(x=>x.k===nd.k):null;
- const neg=n?{state:'on',k:n.k,n:K.n,who:K.who,unit:K.unit,open:K.open,dir:n.dir,cur:n.cur,range:negRange(n),round:n.round,final:!!n.final,pat:n.pat,log:n.log}:nd?{state:'done',n:KD.n,P:nd.P,sc:nd.sc,walked:nd.walked,lim:nd.lim,dir:KD.dir,log:nd.log}:{state:'new'};
- const sp=sprintGen(R,wpCap(),wpPress()),spr={cap:sp.cap,items:sp.items.map(x=>({n:x.n,pts:x.pts,tag:x.tag,demand:demandLabel(x.v),fx:x.fx})),done:st.spr||null,best:st.spr?sprintBest(sp):null};
- const d=wpDraft(w),dra={p:{n:d.p.n,need:d.p.need},cands:d.cands,done:st.dra||null};
- const exp={places:PLACES.map(p=>({id:p.id,n:p.n,icon:p.icon})),visits:st.exp,left:2-st.exp.length};
- const kind=g0kind(st,w),N=(SKILL_NAMES as any)[kind],g: any=st.sk,last=g&&g.got.length?g.got[g.got.length-1]:null,lq=last?g.q[g.got.length-1]:null;
- const skill={kind,n:N.n,icon:N.icon,d:N.d,who:N.who,secs:SK_SECS,state:!g?'new':g.done?'done':'on',i:g?g.got.length:0,total:g?g.q.length:0,
-  round:g&&!g.done?{p:g.q[g.got.length].p,o:g.q[g.got.length].o}:null,last:last&&!g.done?{ok:last.ok,late:last.i===lq.a&&!last.ok,best:lq.o[lq.a],why:lq.why}:null,
-  done:g&&g.done?{sc:g.sc,res:g.res,right:g.got.filter((x: any)=>x.ok).length,qs:g.q.map((q: any,k: any)=>({p:q.p,best:q.o[q.a],mine:g.got[k]&&g.got[k].i>=0?q.o[g.got[k].i]:'',ok:g.got[k]&&g.got[k].ok,why:q.why}))}:null};
- return{w,ends:(w+1)*AL.every,soonMin:WP_SOON/6e4,neg,sprint:spr,draft:dra,explore:exp,skill,left:(st.negDone?0:1)+(st.spr?0:1)+(st.dra?0:1)+(2-st.exp.length>0?1:0)+(g&&g.done?0:1)}}}
-/* While you wait, about your own company: prepare for next month, team chat, call your numbers (see waitwork.ts). */
+  weakN:x.weak?AREAS.find(a=>a.k===x.weak)!.n:'',strongN:x.strong?AREAS.find(a=>a.k===x.strong)!.n:''}}
+/* Preparing for what the year-end card warns about (see waitwork.ts). The between-months mini-games that used to live above this were switched off with the month limit and have been removed. */
 function wwFx(fx: any,why: any){if(!fx)return;const o: any={};for(const [k,v] of Object.entries(fx) as any){if(!v)continue;if(k==='cashF')o.cash=(o.cash||0)+Math.round(Math.max(20000,burn()||0)*v);else if(k==='cashM')o.cash=(o.cash||0)+Math.round(Math.max(0,mrr()||0)*v);else o[k]=v}if(Object.keys(o).length)ap(o,why)}
 function wwCost(c: any){const o: any={};if(c.cashF)o.cash=Math.round(Math.max(20000,burn()||0)*c.cashF);if(c.morale)o.morale=c.morale;return o}
 function prepNow(){const h=S.hook;if(!h)return null;/* saves from before the hook kept its kind */if(!h.ev&&h.kind==='threat'){const k=Object.keys(HOOK_T).find(k=>String(h.t||'').includes(HOOK_T[k]));if(k)h.ev=k}if(!h.ev||!WW.PREP[h.ev])return null;return h}
@@ -4420,7 +4349,7 @@ const ACTIONS={
  surprise:(a: any)=>{if(S.phase!=='hq')return 'not now';return takeSurprise()},
  collect:(a: any)=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null)return 'bad building';return collect(i)},
  collectAll:()=>{if(S.phase!=='hq')return 'not now';collectAll()},
- pplUse:(a: any)=>useAbility(String(a.id||'')),negStart:(a: any)=>wpAct(a,ACT_NOW),skStart:(a: any)=>wpAct(a,ACT_NOW),skAns:(a: any)=>wpAct(a,ACT_NOW),negOffer:(a: any)=>wpAct(a,ACT_NOW),negAccept:(a: any)=>wpAct(a,ACT_NOW),negWalk:(a: any)=>wpAct(a,ACT_NOW),sprint:(a: any)=>wpAct(a,ACT_NOW),draft:(a: any)=>wpAct(a,ACT_NOW),explore:(a: any)=>wpAct(a,ACT_NOW),prep:(a: any)=>wwAct(a,ACT_NOW),chainAsk:(a: any)=>chainAct(a),chainSign:(a: any)=>chainAct(a),chainBackup:(a: any)=>chainAct(a),aiTeam:(a: any)=>aiAct(a),
+ pplUse:(a: any)=>useAbility(String(a.id||'')),prep:(a: any)=>wwAct(a,ACT_NOW),chainAsk:(a: any)=>chainAct(a),chainSign:(a: any)=>chainAct(a),chainBackup:(a: any)=>chainAct(a),aiTeam:(a: any)=>aiAct(a),
  ev:(a: any)=>{if(!M||M.k!=='event')return S.phase==='over'?'done':'no event';const i=int(a.i,0,4);if(i==null||!M.e.c[i])return 'bad choice';storyRead(M.e,a.rt);
  if(M.e.c[i].airChallenge){M={k:'event',e:challenge(S,M.e.c[i].target,cap())};render();return}
  return evChoose(i)},
