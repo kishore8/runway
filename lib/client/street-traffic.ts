@@ -41,3 +41,19 @@ export function driveLane(cars:LaneCar[],radius:number,dt:number,rain:boolean,di
  }
  for(const car of cars)car.p=(car.p+(car.step||0))%1
 }
+
+// One queue per platform. Keep the commuter out of the lane until the bus has stopped.
+export type Platform={boarding:number;wait:number;walk:number}
+export function platformStep(s:Platform,paused:boolean,dt:number){
+ if(paused){
+  s.boarding=Math.min(1,s.boarding+dt/1.45)
+  s.wait=2
+  s.walk=0
+ }else if(s.wait>0){
+  s.wait=Math.max(0,s.wait-dt)
+  s.boarding=1
+ }else{
+  s.boarding=0
+  s.walk=Math.min(1,s.walk+dt/2.1)
+ }
+}

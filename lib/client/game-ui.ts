@@ -6,7 +6,7 @@
  */
 import { founderMood, syncPortrait } from './character';
 import { crowd, traffic, frameCost } from './crowds';
-import {arrangeLane,driveLane} from './street-traffic.ts'
+import {arrangeLane,driveLane,platformStep} from './street-traffic.ts'
 import { facility, siteName } from './facilities';
 import * as Campus from '@/lib/engine/campus';
 import { airReadiness } from '@/lib/engine/on-air';
@@ -643,6 +643,13 @@ function district(c: string,ring: number){
     add(0,.48,z,1.34,.12,.31,0xd9904a)
     for(const x of [-.81,.81])add(x,.72,z,.06,.92,.06,0x29415b)
     add(0,1.09,z-sign*.27,1.67,.11,.05,0xffce75)
+    if(!RM&&!LOWQ&&!W.capped){
+     const rider=mkWalker(sign>0?0xf0b750:0x75bcec)
+     rider.position.set(.46*sign,.28,sign*(R+.99))
+     rider.scale.setScalar(.9)
+     W.wild.add(rider)
+     W.platforms.push({rider,sign,boarding:0,wait:0,walk:1})
+    }
    }
    // Shaded promenades with flowering trees, spaced away from intersections.
    for(let j=-R+2;j<R-1;j+=2.7){
@@ -1236,6 +1243,25 @@ function mkCar(k: any){
  else if(kind===2){g.userData.bus=true;/* city bus */g.add(rbox(1.6,.6,.5,0xd9473c,0,.45,0,.08));g.add(box(1.5,.18,.52,0x2a3440,0,.55,0,false));[-.5,.5].forEach(x=>{wheel(g,x,.22,.1);wheel(g,x,-.22,.1)})}
  else{/* hatchback */g.add(rbox(.8,.3,.44,[0xffffff,0xc0c4c9,0x2f80ed,0xe8504a][k%4],0,.3,0,.08));g.add(rbox(.48,.24,.4,0x2a3440,-.06,.52,0,.06));[-.26,.26].forEach(x=>{wheel(g,x,.2);wheel(g,x,-.2)})}
  g.userData.p=Math.random();g.userData.v=.008+Math.random()*.006;return g}
+function platformMotion(dt:number){
+ for(const platform of W.platforms||[]){
+  const {rider,sign}=platform
+  // The first straight faces +z and its opposite faces -z.
+  const bus=W.lane?.some((car:any)=>car.bus&&car.pause>0&&(car.p<.5?1:-1)===sign)
+  platformStep(platform,!!bus,dt)
+  const {walk,boarding}=platform
+  rider.visible=boarding<1&&walk>0
+  if(!rider.visible)continue
+  rider.position.set(sign*(.46-1.65*(1-walk)),.28+boarding*.08,sign*(W.roadRadius+.99-.42*boarding))
+  rider.rotation.y=walk<1?sign*Math.PI/2:sign>0?Math.PI:0
+  rider.scale.setScalar(.9*Math.min(1,walk*6,(1-boarding)*4))
+  const stride=Math.sin((walk+boarding)*Math.PI*6)*.48
+  for(let i=0;i<2;i++){
+   rider.userData.legs.children[i].rotation.x=i?stride:-stride
+   rider.userData.arms.children[i].rotation.x=i?-stride:stride
+  }
+ }
+}
 function roadPt(p:number){
  const R=(W.roadRadius||14.9+OFS)+.4,r=1.05,len=2*(R-r),arc=Math.PI*r/2;
  const q=((p%1)+1)%1*4,k=Math.floor(q),d=(q-k)*(len+arc);
@@ -1390,6 +1416,7 @@ function syncLand(campus: any){const c: any=vcity(),key=c+'|'+vci()+'|'+S.phase+
  W.roadRadius=14.9+OFS;
  W.walkSpan=campus?Math.min(GW/2,visR):1;
  W.localTrain=null
+ W.platforms=[]
  if(campus&&has){district(c,visR-1);neighbourhood(c,W.roadRadius)}
  else if(S.phase==='garage'){district(c,0);neighbourhood(c,W.roadRadius)}
  W.tiles.forEach((t: any)=>{const k=t.userData.k,i=vci()*PLOT+k,bk=campus&&has?blockKind(i):0;t.visible=campus?ringOf(i)<=visR+.01:S.phase!=='garage'||ringOf(k)<=1;if(!t.visible)return;if(bk){const[bx,bz]=tilePos(k);t.userData.i=i;t.userData.locked=true;t.userData.blocked=1;t.material.color.setHex(bk==='w'?((k+Math.floor(k/GW))%2?0x3f9fc4:0x3a93b8):0x8d8577);t.position.y=bk==='w'?.215:.3;t.scale.set(1.14,bk==='w'?1:2.2,1.14);if(bk==='r'){let s3=k*53+7;const q=()=>((s3=(s3*9301+49297)%233280)/233280);for(let j=0;j<3;j++)W.wild.add(meshAt(new T.IcosahedronGeometry(.35+q()*.3,0),rock,bx+(q()-.5)*1.5,.5,bz+(q()-.5)*1.5,true))}return}t.scale.set(1,1,1);t.userData.blocked=0;const open=campus?(has?plotOpen(i):ringOf(k)<=2):[HQI,HQI+1,HQI+GW,HQI+GW+1].includes(k);t.userData.i=i;t.userData.locked=!open;
@@ -1748,6 +1775,7 @@ function loop3D(t: any){if(!W.on)return;if(!RM&&W.surM&&W.surM.visible){W.surM.p
   if(c.userData.spin)c.rotation.y=t/1250;if(c.userData.flag)c.rotation.y=Math.sin(t/450)*.25;if(c.userData.blink)c.visible=(t/600|0)%2===0;if(c.userData.steam){const q=(t/900+c.position.x*3)%1;c.scale.setScalar(.6+q);c.material.opacity=.4*(1-q)}}});
  Object.values(W.lands).forEach((g: any)=>{const mk=g.userData.mark;if(mk.visible)mk.position.y=mk.userData.by+(RM?0:Math.sin(t/250)*.25);if(g.userData.train&&!RM){const tr=g.userData.train;tr.position.x+=dt*4;if(tr.position.x>30)tr.position.x=-38}});
  if(!RM){greetVisitors(t,dt);W.walkers.forEach((w: any)=>stepWalker(w,dt*(W.weather?1.19:1)));driveLane(W.lane||[],W.roadRadius||14.9+OFS,dt,!!W.weather,W.dispatch)
+ platformMotion(dt)
  W.cars.forEach((c: any)=>{if(!c.visible)return;const[x,z,an]=roadPt(c.userData.p);c.position.set(x,W.roadRadius<14.9+OFS?.24:.05,z);c.rotation.y=an});W.clouds.forEach((c: any)=>{c.position.x+=dt*.8;if(c.position.x>110)c.position.x=-110});W.geoW.forEach((m: any)=>{m.map.offset.x+=dt*.012;m.map.offset.y+=dt*.005});W.geoFx.forEach((f: any)=>{if(f.k==='b'){const o=f.o;o.position.y=.05+Math.sin(t/800+f.ph)*.035;o.rotation.z=Math.sin(t/900+f.ph)*.05;if(f.v){o.position[f.ax]+=dt*f.v;if(o.position[f.ax]>f.hi)o.position[f.ax]=f.lo;if(o.position[f.ax]<f.lo)o.position[f.ax]=f.hi}}else if(f.k==='vane')f.o.rotation.y=Math.sin(t/1800)*.55;else if(f.k==='wheel')f.o.rotation.z=t/9000})}
  if(W.celeb){W.celeb+=dt;if(W.celeb>3.5){W.celeb=1;confetti((Math.random()-.5)*8,(Math.random()-.5)*6,60)}}
  W.fx=W.fx.filter((f: any)=>f(dt));
@@ -1772,7 +1800,7 @@ function sprite(t: any,l: any){const[a,b]=B[t].col,h=t==='hq'?44+l*4:26+Math.min
 
 /* ---------- sound ---------- */
 const SND: any={on:true,ctx:null};try{SND.on=localStorage.getItem('pinkslip-sound')!=='off'}catch(e){}
-function snd(kind: any){if(!SND.on)return;try{SND.ctx=SND.ctx||new(window.AudioContext||window.webkitAudioContext)();const c: any=SND.ctx,seq={click:[[660,.04]],coin:[[988,.07],[1319,.12]],build:[[523,.08],[659,.08],[784,.14]],bad:[[220,.16],[165,.22]],raid:[[330,.12],[247,.12],[330,.12],[247,.2]],win:[[523,.1],[659,.1],[784,.1],[1047,.3]],ok:[[784,.08],[1047,.12]]}[kind as 'click']||[];
+function snd(kind: any){if(!SND.on)return;try{SND.ctx=SND.ctx||new(window.AudioContext||window.webkitAudioContext)();const c: any=SND.ctx,seq={openingBell:[[1047,.16],[1568,.32],[2093,.52]],wired:[[392,.09],[587,.12],[784,.28]],handover:[[523,.15],[659,.16],[587,.32]],lightsOut:[[294,.18],[220,.22],[147,.48]],click:[[660,.04]],coin:[[988,.07],[1319,.12]],build:[[523,.08],[659,.08],[784,.14]],bad:[[220,.16],[165,.22]],raid:[[330,.12],[247,.12],[330,.12],[247,.2]],win:[[523,.1],[659,.1],[784,.1],[1047,.3]],ok:[[784,.08],[1047,.12]]}[kind as 'click']||[];
  let t=c.currentTime;seq.forEach(([f,d]: any)=>{const o=c.createOscillator(),g=c.createGain();o.type=kind==='raid'||kind==='bad'?'sawtooth':'triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(kind==='click'?.05:.12,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.02);t+=d*.9})}catch(e){}}
 
 
@@ -2001,13 +2029,16 @@ function launchLights(level:number){
  return `<svg class="rw-bursts" aria-hidden="true" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid meet">${bursts.map(([x,y],i)=>
   `<g transform="translate(${x*4} ${y*1.5})" stroke="${i%2?'#81e4ff':'#ffcf87'}"><g class="rw-star" style="animation-delay:${.15+i*.28}s">${Array.from({length:18},(_,k)=>`<path transform="rotate(${k*20})" d="M0 11V${k%2?24:37}" stroke-width="${k%2?1:2}" stroke-linecap="round"/>`).join('')}</g></g>`).join('')}</svg>`
 }
-import {highlights} from './founder-film.ts'
+import {highlights,memoryFacts,cue,streetScene} from './founder-film.ts'
 function filmLink(){
  return highlights(S.storyPages||[]).length?'<button type="button" class="btn alt rw-recap-link" data-act="recapStart">Replay your story</button>':''
 }
 function stepMemory(delta:number){
  if(LM?.k!=='recap')return
- LM.i=Math.max(0,Math.min(highlights(S.storyPages||[]).length-1,LM.i+delta))
+ const pages=highlights(S.storyPages||[])
+ LM.i=Math.max(0,Math.min(pages.length-1,LM.i+delta))
+ const tone=pages[LM.i]&&cue(pages[LM.i])
+ if(tone)snd(tone)
  renderModal()
  const sheet=$('#sheet')
  if(sheet){
@@ -2020,16 +2051,21 @@ function memoryFilmHTML(index:number){
  const n=Math.max(0,Math.min(index,pages.length-1)),p=pages[n]
  if(!p)return '<button class="btn" data-act="close">Close</button>'
  const last=n===pages.length-1
- const night=last&&['broke','burnout','ousted'].includes(S.end)||/^(left-|handover-lost)/.test(p.id)
- const sky=cityArt(S.city,night?2:1,p.id==='receipt001'?0:Math.min(5,n+1),night,[]).replaceAll('rw-','recap-city-')
+ const ending=p.id==='end'?(p.scene?.kind||S.end):''
+ const night=cue(p)==='lightsOut'||['broke','burnout','ousted'].includes(ending)||/^(left-|handover-lost)/.test(p.id)
+ const place=p.city||S.city, facts=memoryFacts(p,money)
+ const sky=cityArt(place,night?2:1,p.level??(p.id==='receipt001'?0:Math.min(5,n+1)),night,[]).replaceAll('rw-','recap-city-')
+ const festive=p.id==='ipo'||cue(p)==='wired'||cue(p)==='handover'
  return `<section class="rw-recap" aria-label="Company memories">
- <header><b>${esc(S.co)}</b><span>${n+1} / ${pages.length}</span></header>
+ <header><b>${esc(p.company||S.co)}</b><span>${n+1} / ${pages.length}</span></header>
  <div class="rw-frames" aria-hidden="true">${pages.map((_,i)=>'<i class="'+(i<=n?'lit':'')+'"></i>').join('')}</div>
- <div class="rw-recap-art" aria-hidden="true">${sky}${last?closingSign(S.end):p.id==='ipo'?launchLights(2):''}</div>
- <div aria-live="polite" aria-atomic="true"><small>${esc(S.city)} · ${esc(dstr(p.mi))}</small><h2>${esc(p.title)}</h2>
+ <div class="rw-recap-art ${night?'rw-evening':''}" aria-hidden="true">${sky}${festive?launchLights(p.id==='ipo'?2:1):''}${streetScene(night,festive)}</div>
+ <div aria-live="polite" aria-atomic="true"><small>${esc(place)} · ${esc(dstr(p.mi))}</small><h2>${esc(p.title)}</h2>
+ ${facts.length?'<div class="rw-memory-facts">'+facts.map(t=>'<b>'+esc(t)+'</b>').join('')+'</div>':''}
  <div class="rw-voice">${pagePortrait(p)}<div><b>${esc(p.name)}</b><p>“${esc(p.line)}”</p></div></div>
  <p class="muted">${fmt(p.users)} ${esc(U())} · ${money(p.cash)} cash · ${Math.round(p.own*10)/10}% yours</p></div>
  <footer><button type="button" class="btn alt" data-act="${n?'recapPrev':'close'}">${n?'Back':'Close'}</button>
+ ${last?'<button type="button" class="btn alt" data-act="recapRestart">Restart</button>':''}
  <button type="button" class="btn" data-act="${last?'close':'recapNext'}">${last?'Finish':'Next memory'}</button></footer></section>`
 }
 function founderKeepsake(){
@@ -2829,7 +2865,7 @@ function raiseHTML(){const f: any=S.fr;if(!f)return `<h2>No fundraise running</h
  const invRow=(x: any,k: any)=>{const d: any=INVD(x.id),[t,c]=ST[x.st]||['',''];return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:17px">${esc(d.n)}</b> <span class="tag">${(INVTYPE as any)[d.t]||''}</span>${d.likes===f.lead?' <span class="tag ok">likes your deck</span>':''}<div class="muted">${esc(d.d)} Cares most about ${esc(d.likes)}.</div><div><span class="tag ${c}">${x.st==='pass'?'Passed: '+esc(x.why||''):t}</span>${x.warm?' <span class="muted">warm intro</span>':''}</div></div>
   <div class="row" style="flex-direction:column;gap:6px">${x.st==='new'&&!f.dd?`<button class="btn sm" data-act="reach" data-v="${k}|1" ${f.intros?'':'disabled'}>Warm intro</button><button class="btn alt sm" data-act="reach" data-v="${k}|0">Cold email</button>`:''}</div></div>`};
  const terms=f.sheets.length?`<h3 style="margin-top:14px">Term sheets</h3><div class="scroll"><table class="pl wide terms"><thead><tr><th></th>${f.sheets.map((sh: any)=>`<th>${esc(invN(sh.id))}</th>`).join('')}</tr></thead><tbody>
-  ${[['Instrument',(sh: any)=>esc(sh.inst)],['Pre-money valuation',(sh: any)=>sh.govt?'—':money(sh.pre)],['Amount',(sh: any)=>money(sh.amt)],['Your dilution',(sh: any)=>sh.govt?'none now':Math.round(sh.amt/(sh.pre+sh.amt)*1000)/10+'% + ESOP top-up'],
+  ${[['Instrument',(sh: any)=>esc(sh.inst)],...(f.sheets.some((sh:any)=>sh.episode)?[['Podcast',(sh:any)=>esc(sh.episode||'—')]]:[]),['Pre-money valuation',(sh: any)=>sh.govt?'—':money(sh.pre)],['Amount',(sh: any)=>money(sh.amt)],['Your dilution',(sh: any)=>sh.govt?'none now':Math.round(sh.amt/(sh.pre+sh.amt)*1000)/10+'% + ESOP top-up'],
     ['Liquidation preference',(sh: any)=>sh.govt?'—':`<span class="${sh.liq>1||sh.part?'neg':''}">${sh.liq}x ${sh.part?'participating':'non-participating'}</span>`],['Anti-dilution',(sh: any)=>sh.govt?'—':`<span class="${sh.ratchet==='full'?'neg':''}">${sh.ratchet==='full'?'Full ratchet':'Broad-based weighted average'}</span>`],
     ['Board seat',(sh: any)=>sh.board?'Yes, 1':'No'],['ESOP pool (pre-money)',(sh: any)=>sh.esop?sh.esop+'%':'—'],['Pro-rata rights',(sh: any)=>sh.proRata?'Yes':'No'],['Foreign money (FEMA)',(sh: any)=>sh.foreign?(countryInfo(S).id==='in'?'Yes: valuation report + FC-GPR':'Yes: valuation report and filings'):'No']]
    .map(([k,fn]: any)=>`<tr><td>${k}</td>${f.sheets.map((sh: any)=>`<td>${fn(sh)}</td>`).join('')}</tr>`).join('')}
@@ -4382,11 +4418,14 @@ const A: any={
  ctyPick:(v: any)=>{if(INDIA_ONLY_STARTS||v===CTY)return;const nm=($('#nm')||{}).value||'',co=($('#co')||{}).value||'';CTY=v;try{localStorage.setItem('runway_country',v)}catch(x){}withCountry(v,()=>{if(CTY!==v)return;setCountry(v);sel=SECTORS.some(x=>x.id===sel&&!x.hidden)?sel:SECTORS[0].id;setState(introS());render();const n2=$('#nm'),c2=$('#co');if(n2)n2.value=nm;if(c2)c2.value=co;if(W.on)setLandmark(CT0())})},
  inStep:(v: any)=>{if(v==='next'&&INSTEP===IN_YOU&&!inCheck(IN_YOU))return;setInStep(v==='next'?INSTEP+1:v==='prev'?INSTEP-1:+v)},nmPick:(v: any)=>{const [id,...r]=String(v).split('|'),el: any=$('#'+id);if(el){el.value=r.join('|');el.classList.remove('in-miss')}inSync()},start:()=>startGame(false),demo:()=>startGame(true),
  recapStart:()=>{LM={k:'recap',i:0};renderModal()},
+ recapRestart:()=>stepMemory(-Infinity),
  recapNext:()=>stepMemory(1),
  recapPrev:()=>stepMemory(-1),
  filmReplay:()=>{
   const md=$('#modal')
   if(!md?.classList.contains('rw-screen'))return
+  if(S.pending?.k==='listed')snd('openingBell')
+  else if(S.pending?.k==='goal')snd('wired')
   md.classList.add('rw-still')
   void md.offsetWidth
   md.classList.remove('rw-still')

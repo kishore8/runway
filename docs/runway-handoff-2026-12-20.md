@@ -33,6 +33,13 @@ The latest local run passed 157 targeted tests. Separate checks covered 12 buyer
 - [x] Checked save/reload, duplicate answers, legacy saves without a helper record, and neutral treatment of friends. The rules use local history only.
 - [ ] Playtest the explanations and measure how often the tactics appear in ordinary games. Check whether the 5% adjustment and 30-month window feel fair before tuning. Cross-player learning and real-world calibration remain separate work.
 
+## Company replay, commuter and podcast work
+
+- [x] Retain funding, listing and sale figures when they happen, including a zero founder payout. Replay uses saved company and city details, with fallbacks for old saves. The final frame offers a restart.
+- [x] Recent podcast bookings affect private initial term sheets for six game months. Meeting the target earns 3%, missing it or dodging the question costs 3%, and a successful retry earns 1%. Government terms stay fixed.
+- [x] Platform riders board during a bus stop. Local Three.js checks exercised both platforms at simulated 24, 60 and 120 FPS with and without rain. Lower quality and reduced motion skip these extra walkers.
+- [ ] Check replay layout, sound, mute and animation on desktop and small phones. Measure frame times with both shelters on screen. Compare the suggested valuation adjustments in real play.
+
 ## Remaining work in priority order
 
 | Priority | Work | Completion check |
