@@ -2325,7 +2325,11 @@ function partnerTerms(join:boolean){
  if(!p)return join?'Give up 40% equity':'Keep all equity'
  const time=join?p.after:p.before
  const runway=time===null?'Costs covered':time<1?'Under a month left':(Math.floor(time*10)/10)+' mo left'
- return (join?'60% yours · +'+money(p.monthly)+'/mo':'100% yours · no new pay')+'<br>~ '+runway
+ /* Each option names what it gives as well as what it costs. The card used to show only the price of a co-founder
+    (40%, a salary, months of runway) and nothing she brings, so going solo looked like the only sane answer. */
+ const g=E.partnerBrings(),sg=(n:number)=>(n>0?'+':'−')+Math.abs(n)
+ const gives=join?'+'+g.users+' '+esc(U().toLowerCase())+' a month · '+sg(g.morale)+' morale':g.soloMorale?'You carry it alone · '+sg(g.soloMorale)+' morale':''
+ return (join?'60% yours · +'+money(p.monthly)+'/mo':'100% yours · no new pay')+'<br>~ '+runway+(gives?'<br>'+gives:'')
 }
 function inspectionNotice(){
  const list=E.garageInspections()
@@ -2342,13 +2346,14 @@ function payPreview(role?:string){
  if(!x)return ''
  const months=(n:number|null)=>n===null?'Cash covers costs':n<1?'Under 1 month':(Math.floor(n*10)/10)+' months'
  return `<details class="lesson pay-preview" data-lesson="pay-${role||'founder'}">
-  <summary>${role?'What changes if they join?':'What would a co-founder cost?'}</summary>
+  <summary>${role?'What changes if they join?':'What does a co-founder cost, and bring?'}</summary>
   <dl class="lesson-ledger">
    ${role?`<dt>One-time fee if accepted</dt><dd>${money(x.fee)}</dd>`:''}
    <dt>Change in payroll / month</dt><dd>${money(x.monthly)}</dd>
    <dt>Runway now</dt><dd>${months(x.before)}</dd>
    <dt>Runway with hire</dt><dd>${x.cash<0?'Fee exceeds cash':months(x.after)}</dd>
   </dl>
+  ${role?'':(()=>{const g=E.partnerBrings();return `<p>A second founder sells and builds while you do the other: about <b>${g.users} more ${esc(U().toLowerCase())} every month</b>, on top of your own growth. The team starts with more energy (+${g.morale} morale) and a little more attention (+${g.hype} hype).</p>`})()}
   ${Math.abs(x.salary-x.monthly)>1?'<p>Total payroll also reflects changes in support staffing and tool costs.</p>':''}
   <p>${role?'Pay starts after notice. The estimate deducts the fee and uses a full month of payroll at today’s rates.':'Equity changes your ownership. Salary changes how long your cash lasts.'} Revenue and other costs stay fixed in this estimate.</p>
  </details>`
@@ -4115,7 +4120,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
    inc?`<button class="btn" data-act="file" data-v="incorp|pvt" ${S.cash<15000?'disabled':''}>${E.legalNames().pvt==='Pvt Ltd'?'Private limited':E.legalNames().pvt} · ${money(15000)}</button><button class="btn alt" data-act="file" data-v="incorp|llp" ${S.cash<8000?'disabled':''}>${E.legalNames().llp} · ${money(8000)}</button>`
    :`<button class="btn" data-act="file" data-v="${r.id}" ${S.cash<cost?'disabled':''}>${r.mo?'Apply':'Complete'}${cost?' · '+money(cost):' · free'}</button>`}
   <button class="btn alt" data-act="playbook">Back to Playbook</button><button class="btn alt" data-act="close">Close</button></div><p class="muted">${DISC}</p>`}
- else if(M.k==='quiz'){const r=RG(M.id);h=`<span class="tag ok">${pend(r.id)?'Filed':'Done'}</span><h2 style="margin-top:6px">Quick check</h2><p style="font-size:17px">${esc(r.q[0])}</p><div class="choices">${r.q[1].map((o: any,i: any)=>`<button class="btn alt" data-act="ans" data-v="${i}">${esc(o)}</button>`).join('')}</div><p class="muted">Get it right for +3 hype and +4 morale.</p>`}
+ else if(M.k==='quiz'){const r=RG(M.id);h=`<span class="tag ok">${pend(r.id)?'Filed':'Done'}</span><h2 style="margin-top:6px">Quick check</h2><p style="font-size:17px">${esc(r.q[0])}</p><div class="choices">${r.q[1].map((o: any,i: any)=>`<button class="btn alt" data-act="ans" data-v="${i}">${esc(o)}</button>`).join('')}</div><p class="muted">Get it right for +3 hype and +4 morale.</p><div class="row"><button class="btn alt" data-act="close">Skip the question</button></div>`}
  else if(M.k==='yearend'){h=yearEndHTML(M)}
  else if(M.k==='qres'){const r=RG(M.id);h=`<h2>${M.ok?'Correct!':'Not quite.'}</h2><p style="font-size:17px">The answer is <b>${esc(r.q[1][r.q[2]])}</b>.</p><p>${esc(r.when)}</p>${pend(r.id)?`<p class="muted">Your application is processing.</p>`:''}<div class="row"><button class="btn" data-act="playbook">Back to Playbook</button><button class="btn alt" data-act="close">Back to work</button></div>`}
  else if(M.k==='dd')h=`<h2>Investors' due diligence</h2><p>${M.g.ipo?'Before SEBI and the bankers will take your IPO forward':'Before investors will send a term sheet'}, they check your paperwork. These items are missing:</p><div class="clist">${M.need.map((id: any)=>`<button class="citem due" data-act="reg" data-v="${id}"><b>${esc(RG(id).name)}</b><span>Missing</span></button>`).join('')}</div><button class="btn alt" style="margin-top:10px" data-act="close">Back to work</button>`;
@@ -4411,7 +4416,7 @@ async function myMove(inputId: any){const inp=$('#'+inputId),txt=(inp&&inp.value
  try{const j=await api('/api/game/move',{text:txt});if(j&&j.state){setState(j.state);play(j.events)}}finally{inflight=false;MV=null;if(S)S.mv=null;render();loadMe()}}
 
 /* ---------- actions ---------- */
-const SERVER_INFO=['need','unlock','goal','evout','pitchfail','dd','daily','qres','attack','city','scene','listed','raided','deck','yearend'];
+const SERVER_INFO=['need','unlock','goal','evout','pitchfail','dd','daily','qres','attack','city','scene','listed','raided','deck','yearend','quiz'];
 const A: any={
  origin:(v: any)=>{if(!ORIGIN_KEYS.includes(v))return;ORIG=v;document.querySelectorAll('.in-origin').forEach((b: any)=>b.setAttribute('aria-checked',String(b.dataset.v===v)));{const og=$('.in-origins');if(og)og.classList.remove('in-miss')}inSync()},
  idea:(v: any)=>{sel=v;IDEA_SET=true;const sc=SECTORS.find(x=>x.id===v);document.querySelectorAll('.idea').forEach((b: any)=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));{const sg=document.querySelector('.in-sug[data-for="co"]');if(sg)sg.outerHTML=sugHTML('co',CO_SUG(sc))}const p=$('#pitch');if(p){p.innerHTML=LH(pitchHTML(sc));p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop');if(p.getBoundingClientRect().bottom<0||p.getBoundingClientRect().top<($('#below')?.getBoundingClientRect().top||0))p.scrollIntoView({block:'nearest'})}inSync()},
