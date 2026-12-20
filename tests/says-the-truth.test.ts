@@ -38,7 +38,14 @@ test('the press does not ask about "your round" after the company has listed', (
 test('a board that is owed an answer about unpaid salaries does not call it a great quarter', () => {
   // the board now interrupts only when there is something to decide; quiet quarters go to the feed
   const xs = of(/^Quarterly board meeting/);
-  for (const x of xs) if (x.owes) assert.ok(/We still owe/.test(x.text), x.text);
+  // A meeting called over unpaid bills says what is owed. The card is written when the board meets, so the test goes by
+  // what the meeting was called for, not by what the company owes when the card is read: a bill that falls due while the
+  // card waits for an answer (the founder took another decision first) is not on it, and that is not a wrong card.
+  const overBills = xs.filter((x) => /unpaid bills/.test(x.title));
+  assert.ok(overBills.length > 0, 'these games reach a meeting about unpaid bills');
+  for (const x of overBills) assert.ok(/We still owe/.test(x.text), x.text);
+  // and whatever the card was written for, one that is read while salaries are overdue never praises the quarter
+  for (const x of xs) if (x.owes) assert.ok(!/makes the next round easy|Solid\. Now show us/.test(x.text), x.text);
   assert.ok(boardLog.some((m) => /^Board meeting:/.test(m)), 'quiet quarters are minuted in the feed');
 });
 
