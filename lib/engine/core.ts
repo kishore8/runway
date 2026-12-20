@@ -50,6 +50,7 @@ import * as NV from './nerve.ts';
 import * as RS from './results.ts';
 import * as PV from './preview.ts';
 import * as FM from './first-mistake.ts';
+import * as BD from './board.ts';
 import * as CX from './context.ts';
 import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, FIRSTS_BY_SECTOR, productFor, marketSize, isPlace, buildIt } from './business.ts';
 /* Country content. India is built in; the other countries' packs, local cards and line-ups come from
@@ -1092,6 +1093,11 @@ function smeStep(){if(!S.clim||S.phase!=='hq'||S.listed||S.wasListed||M||QUIET||
 /* a smaller listing that has grown into the main board's size moves up: no new shares, a better price */
 function mainBoard(){const g=GOALS[S.goal];if(!S.sme||!S.listed||!g||!g.ipo)return 'not now';if(mrr()<goalAt(g))return no(`The main board wants ${money(goalAt(g))} a month in revenue. You are at ${money(mrr())}.`);
  const from=S.sme;S.sme=0;S.goal++;S.px=Math.round(S.px*1.08*100)/100;S.mcap=mcapNow();S.peakMcap=Math.max(S.peakMcap||0,S.mcap);log(`${S.co} moved from ${from} to the ${exchName()}. Bigger funds can buy the shares now.`,'good');celebrate('main','Main board',`${S.co} has moved up from ${from}.`);save();render()}
+/* The accountant runs the last six months forward and says when the cash ends, once, while there is still time to act (board.ts). */
+function outlookStep(){if(!S.clim||S.phase!=='hq'||QUIET||S.listed)return;const ms=(S.fin&&S.fin.months)||[],O=BD.outlook({mi:S.mi||0,cash:campaignCash(S),nets:ms.map((m: any)=>opNet(m)),lastAt:S.outAt,lastMonths:S.outM});if(!O)return;
+ S.outAt=S.mi||0;S.outM=O.months;const title=`At this rate the cash lasts about ${O.months} month${O.months===1?'':'s'}`;
+ const text=`Your accountant ran the last six months forward. ${S.co} is losing about ${money(O.loss)} a month${O.drift>0?`, and the loss is growing by about ${money(O.drift)} each month`:O.drift<0?`, and the loss is shrinking by about ${money(-O.drift)} each month`:''}. If nothing changes the bank account is empty in about ${O.months} month${O.months===1?'':'s'}. Three things move that date: your price, the marketing budget, and the size of the team. A raise moves it too, and takes about three months to close.`;
+ log(`${title}. ${text}`,'bad');inboxAdd({title,from:'Your accountant',text,learn:'Founders who know the month the money runs out act a year early. The ones who find out from the bank act in the last eight weeks, when every option is expensive.'})}
 /* Nerve: what caution and lost bets cost. Rules in nerve.ts; this keeps the counters and applies the cost. */
 /* Results: the ones the founder could have read off the card go to the feed; the rest still stop the game. Rule in results.ts. */
 function resultFor(title: string,c: any,r: any,learn: string,cash0: number){const fx=r.fx||{},seen=(S.res&&S.res.n)||0;
@@ -2536,10 +2542,10 @@ function boardMeeting(){S.boardAt=S.clock+360;const h=S.hist,q=h.length>3?h[h.le
   if(kept!=null){brokeP=!kept;hbNudge('promise',kept?1:0,.35);S.boardConf=clamp((S.boardConf||0)+(kept?5:-8),-30,30);S.bpKept=(S.bpKept||0)+(kept?1:0);S.bpBroke=(S.bpBroke||0)+(kept?0:1);
    said=kept?`Last quarter you told us you would ${p.k==='growth'?'push for growth':'get to profitability'}, and ${how}. ${who}: "You do what you say. That is rare." `:`Last quarter you told us you would ${p.k==='growth'?'push for growth':'get to profitability'}, but ${how}. ${who}: "We need to be able to trust what you tell us." `}}}
  /* the board meets every quarter, but only interrupts you when there is something to decide: a bad quarter, a broken promise, unpaid bills. Otherwise the minutes go in the log. */
- const flat=bad&&!burnV&&q>=0&&!brokeP&&!(S.ap>=1)
- const repeatFlat=flat&&(S.mi||0)-(S.flatBoardAt??-99)<9
- if(flat&&!repeatFlat)S.flatBoardAt=S.mi||0
- if(repeatFlat||(!bad&&!brokeP&&!(S.ap>=1))){log(`Board meeting: revenue ${q>=0?'up':'down'} ${Math.abs(Math.round(q*100))}% this quarter, runway ${(burnV&&run>=99?'over 8 years':runwayPhrase(run))}. ${said?said.replace(/\s+$/,'')+' ':''}${good?'A strong quarter; nothing to decide.':'Nothing to decide this time.'}`,good?'good':'');return}
+ /* and "something to decide" means something has changed since the board last called you in: a new kind of trouble, a broken promise, the same trouble clearly worse, or long enough that it is fair to ask again (board.ts) */
+ const Q={mi:S.mi||0,growth:q,runway:run,overdue:S.ap>=1,brokePromise:brokeP},why=BD.reason(Q),stop=BD.convene(Q,S.boardLast)
+ if(stop)S.boardLast={why,mi:Q.mi,growth:q,runway:run}
+ if(!stop){log(`Board meeting: revenue ${q>=0?'up':'down'} ${Math.abs(Math.round(q*100))}% this quarter, runway ${(burnV&&run>=99?'over 8 years':runwayPhrase(run))}. ${said?said.replace(/\s+$/,'')+' ':''}${good?'A strong quarter; nothing to decide.':why?'Nothing has changed since the board last raised this; the minutes are in the log.':'Nothing to decide this time.'}`,good?'good':'');return}
  M={k:'event',e:{board:1,title:'Quarterly board meeting',text:`${said}This quarter: revenue ${q>=0?'up':'down'} ${Math.abs(Math.round(q*100))}%, runway ${(burnV&&run>=99?'over 8 years':runwayPhrase(run))}${bm!=null&&bm>0?`, burn multiple ${bm}`:''}. ${who}: "${S.ap>=1?`We still owe ${money(S.ap)} in overdue salaries and bills. Clear that before anything else.`:good?'This is the kind of quarter that makes the next round easy.':bad?(run<4&&q>=.1?`Growth is strong, but we have ${Math.max(1,Math.round(run))} month${Math.round(run)>1?'s':''} of cash. Either we raise now or the burn comes down, this month.`:run<4?'We are running out of cash and growth has stalled. I need a plan this month.':'I need a plan. Either growth comes back or the burn comes down.'):'Solid. Now show us the next gear.'}"`,c:boardChoices(q,run,good,bad,brokeP,who)}}}
 /* what the board can decide depends on the quarter: unpaid bills, a cash cliff, a broken promise or a stall each get their own options */
 function boardChoices(q: number,run: number,good: boolean,bad: boolean,brokeP: boolean,who: string){const pr=payroll(),P=[];
@@ -3780,8 +3786,8 @@ const RIVP={cutter:{n:'price-cutter',d:'They win on price and will cut again if 
  poacher:{n:'talent raider',d:'They grow by hiring away other companies\' best people.'}};
 /* The rival learns you: pick the habit you lean on hardest (seen at least three times) that it has not
    countered in the last 18 months, and answer it with a move aimed at that habit. */
-/* a real cushion today: nine months of cash, or three months of costs for a company in profit */
-function cushion(){const ri=runwayInfo();return ri.k==='burn'?ri.m>=9:S.cash>=3*ri.costs}
+/* a real cushion today: nine months of cash, or four months of costs for a company in profit (three was thin enough that one tax month left a rival remarking on a cushion of barely two) */
+function cushion(){const ri=runwayInfo();return ri.k==='burn'?ri.m>=9:S.cash>=4*ri.costs}
 function rivalCounter(r: any,mi: any){const N=S.hbN||{},L=r.learned||{},inv=Math.max(150000,Math.round(mrr()*.25/10000)*10000),Lv=lev();
  const C=[];const ok=(k: any)=>(N[k]||0)>=3&&mi-(L[k]??-99)>=18;
  if(ok('buffer')&&hv('buffer')>.68&&cushion())C.push({k:'buffer',w:hv('buffer')-.5,know:'You sit on a big cash cushion and rarely spend it fast',text:`${r.n} worked out that you keep cash in the bank instead of spending it. They doubled their ad budget, betting you will not answer.`,c:[
@@ -4123,7 +4129,7 @@ function opsApply(c: any,r: any,late: any){const mi=S.mi||0,v=(r.ops??c.ops);
  if(v>0)S.opsBoost={v:Math.max(v,(S.opsBoost&&S.opsBoost.until>mi?S.opsBoost.v:0)),until:mi+3};else if(v!=null)S.opsDebt=(S.opsDebt||0)+6-v;if(late)S.opsDebt=(S.opsDebt||0)+4;
  if(c.crew)S.opsCrew={n:c.crew,until:mi+3};if(c.opsPct)S.opsTemp={mul:1+c.opsPct/100,until:mi+3};
  const cut=r.opsCut||c.opsCut;if(cut)S.opsAdj=Math.max(.6,(S.opsAdj||1)*(1-cut/100));if(c.slow)lev().budget=Math.round(lev().budget*c.slow);}
-function climStep(){paidMonth();pipeStep();laterStep();cxStep();nerveStep();smeStep();econStep();boardStep();opsStep();yearStep();if(!QUIET&&S.clim){try{launchStep(S,KAPI());accountsStep(S,KAPI());pressStep(S,KAPI())}catch(e){}}climRoll()}
+function climStep(){paidMonth();pipeStep();laterStep();cxStep();nerveStep();smeStep();outlookStep();econStep();boardStep();opsStep();yearStep();if(!QUIET&&S.clim){try{launchStep(S,KAPI());accountsStep(S,KAPI());pressStep(S,KAPI())}catch(e){}}climRoll()}
 /* the funding climate turns: every 18-30 months, a winter for 12-18; a winter is always followed by a thaw */
 function climRoll(){const c=S.clim;if(c&&c.k==='winter'&&c.until-(S.mi||0)>18)c.until=(S.mi||0)+12+climH('gap',c.n||0)%7;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1;let k=climK(n);if(c.k==='winter'&&k==='winter')k=climH('thaw',n)%3?'normal':'boom';c.n=n;c.until=(S.mi||0)+(k==='winter'?12+climH('gap',n)%7:18+climH('gap',n)%13);
  if(k===c.k)return;c.k=k;delete S.ipoWinterOk;const C=CLIM[k];log(`Market news: ${C.t}. ${C.d}`,k==='winter'?'bad':k==='boom'?'good':'');toast(C.t);inboxAdd({title:`Market news: ${C.t}`,text:C.d,from:'The news'})}
@@ -4687,6 +4693,7 @@ export function castName(state: any,id: any){const c=state&&state.cast;if(!c||!c
 /** the home market for the Finances screen: size, share your cities reach, and how full that is */
 export function marketInfo(){if(!S||!S.clim)return null;try{return{size:mktSize(),reach:mktReach(),full:mktFull(),cities:(S.cities||[]).length,abroad:(S.abroad||[]).length}}catch(e){return null}}
 export {dda as ddaLevel,ctxFx,cxNow as contextNow,cxFx as contextApply,cxStep as contextStep,climRoll as climTickForTest,oddsNow,choiceDomain,ipoBook};
+export {outlookStep as outlookNow};
 export {smeOffer as listingOffer,smeList,smeBoard,smeProven,mainBoard};
 export {explainMonth,CATN,mQual,mVal,mShare,supCov,mDist,rivalS,ARCH,RCH as reachNow,rN as roundN};
 export {needs,evKind,evWeight,opsNow,opsRaise,prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,runwayInfo,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};
