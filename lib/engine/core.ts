@@ -628,6 +628,13 @@ const heads=()=>Object.keys(ROLES).reduce((a,r)=>a+st(r),0);
    work buildings are capped at half the HQ's own count, so a named team stays a team of key people, not hundreds.
    People are one team; the desk view fills the HQ city first, then the other cities in the order you opened them. */
 const WROLE=()=>SK().desk||{lab:'eng',ai:'eng',sales:'rep',mkt:'mkt',hub:'sup',shield:'law'};
+/* Where on the campus each current need shows, so the city itself says what is wrong (the 3D view draws a sign there and
+   the building's sheet leads with the fix). A building need sits on that building when the company has one; a hiring need
+   sits on the building where that role works. Anything with no building yet sits on the HQ. The two most pressing only,
+   like the "Right now" strip. [{k,t,why,i,here}]: i is the plot, here says the marked building is the one to act on. */
+function needSpots(){if(S.phase!=='hq')return [];const W: any=WROLE(),B0=(S.b||[]).filter((b: any)=>b.lvl>0),hq=B0.find((b: any)=>b.t==='hq'&&b.i<PLOT)||B0.find((b: any)=>b.t==='hq');
+ return needs().slice(0,2).map((n: any)=>{const ts=n.k==='b'?[n.t]:Object.keys(W).filter(k=>W[k]===n.t),at=B0.filter((b: any)=>ts.includes(b.t)).sort((a: any,b: any)=>a.lvl-b.lvl||a.i-b.i)[0]||hq;/* the least developed one is the one to work on */
+  return at?{k:n.k,t:n.t,why:n.why,i:at.i,here:n.k==='b'&&at.t===n.t}:null}).filter(Boolean) as {k:string;t:string;why:string;i:number;here:boolean}[]}
 /* ---- HQ and city teams ----
    HQ seats the central team: 3 desks a level, plus one desk for each work building's role (together at most half
    of HQ's own desks). Every other city's office seats that city's own team: 2 desks, +2 a level, for the people
@@ -4881,7 +4888,7 @@ export {dda as ddaLevel,ctxFx,cxNow as contextNow,cxFx as contextApply,cxStep as
 export {outlookStep as outlookNow,boardMeeting as boardNow};
 export {smeOffer as listingOffer,smeList,smeBoard,smeProven,mainBoard};
 export {explainMonth,CATN,mQual,mVal,mShare,supCov,mDist,rivalS,ARCH,RCH as reachNow,rN as roundN};
-export {needs,evKind,evWeight,opsNow,opsRaise,prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,runwayInfo,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};
+export {needs,needSpots,evKind,evWeight,opsNow,opsRaise,prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,runwayInfo,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};
 /** Why the company failed, in the player's own numbers: up to three causes (worst first), the month it
     became unrecoverable, the single biggest spend, and the lesson this ending teaches. */
 /** The founder's trail for the "What happened" chart: cash month by month, every decision on it, and the turning points. */

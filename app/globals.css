@@ -1585,3 +1585,16 @@ body.stage .shell.ph-garage #below .rw-partner .choices .btn{min-width:0;min-hei
  @keyframes rw-platform{to{transform:translateX(4px)}}
  @keyframes rw-waving{to{transform:rotate(-55deg)}}
 }
+/* a company need shown on the building it belongs to (the building's sheet leads with it; the city draws the sign) */
+.need-here{margin:10px 0;padding:12px 14px;border-left:4px solid #ff8f8f;border-radius:10px;background:#3a1620;color:#ffe9e9}
+.need-here p{margin:0 0 8px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.need-here p:last-child{margin-bottom:0}
+.need-here b{flex:1 1 220px;font-weight:650}
+/* need pins over the city: readable at any zoom, one tap from the fix */
+.need-pins{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.need-pin{position:absolute;left:0;top:0;pointer-events:auto;white-space:nowrap;border:1px solid #ffb3b3;border-radius:999px;padding:5px 11px;min-height:30px;background:#7a1f2bf2;color:#fff1f1;font:650 13px/1.2 var(--fb);cursor:pointer;box-shadow:0 4px 12px #0008}
+.need-pin::after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;background:#7a1f2b;border-right:1px solid #ffb3b3;border-bottom:1px solid #ffb3b3;transform:translateX(-50%) rotate(45deg)}
+.need-pin:hover,.need-pin:focus-visible{background:#96283a;outline:2px solid #ffd6d6;outline-offset:2px}
+/* on a phone the city is a short strip under the status banners, with the same needs listed right below it: no pins there */
+@media(max-width:640px){.need-pins{display:none}}
+body.stage .world:is([data-noir=founder],[data-noir=campus]) .need-pins{display:none}
