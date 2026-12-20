@@ -4796,7 +4796,13 @@ export function applyAiCard(state:GameState,raw:any,kind:'card'|'event',now:numb
  return finish(now)}
 
 /** The situation a custom move responds to, or null if there is none. */
-export function moveTarget(state:GameState){bind(state);if(S.phase==='garage'&&!S.out&&S.card!=='ai_wait'){const c=cardById(S.card);return c?{where:'card',title:c.title,text:c.text,...(c.id==='cofounder'?{ask:'cofounder' as const,who:castName(S,'priya')}:{})}:null}
+/* An inbox decision the founder may answer in their own words: open, with real options, and not one of the timed
+   exchanges whose reply comes back later (those keep their own flow). */
+function ownReplyMsg(id: any){const m=(S.inbox||[]).find((x: any)=>x.id===id);return m&&m.c&&m.c.length>1&&!m.res&&m.ans==null&&!m.late&&!m.rt?m:null}
+export function moveTarget(state:GameState,msgId?:string){bind(state);
+ /* an inbox message: the typed reply is read as the closest offered option, which the game then carries out in full */
+ if(msgId){const m=ownReplyMsg(msgId);return m?{where:'msg',id:String(m.id),title:String(m.title||''),text:String(m.text||''),ask:'reply' as const,options:m.c.map((c: any)=>String(c.l||''))}:null}
+ if(S.phase==='garage'&&!S.out&&S.card!=='ai_wait'){const c=cardById(S.card);return c?{where:'card',title:c.title,text:c.text,...(c.id==='cofounder'?{ask:'cofounder' as const,who:castName(S,'priya')}:{})}:null}
  if(S.phase==='hq'&&M&&M.k==='event'&&!M.e.c.some((x: any)=>x.sell))return{where:'event',title:M.e.title,text:M.e.text};return null}
 
 /** Apply Claude's judgement of a custom move. */
@@ -4811,7 +4817,22 @@ function cofounderMove(card: any,fx: any,res: any){const joins=res.joins===true,
  if(!joins){S.flags.priya='declined';return o}
  const base=card.c[0].fx||{},stake=Math.max(COF_STAKE.min,Math.min(COF_STAKE.max,Math.round(Number(res.stake)||COF_STAKE.max)));S.flags.priya='cofounder';
  return{...o,team:base.team||1,own:-stake,morale:Math.max(-25,Math.min(25,(base.morale||0)+(o.morale||0))),hype:Math.max(-20,Math.min(20,(base.hype||0)+(o.hype||0)))}}
-export function applyAiMove(state:GameState,move:string,res:{t:string;fx:any;verdict:string;joins?:boolean;stake?:number},now:number){bind(clone(state));let fx=cleanFx(res.fx);const verdict=(VERD as any)[res.verdict]?res.verdict:'mixed',t=wholeText(res.t,400),mv=str(move,200);
+/* A reply typed in the inbox. Every inbox decision carries consequences a free-form outcome would skip (hires, promises,
+   customer accounts, follow-up messages), so the typed words never invent an outcome: the judge names the offered option
+   they come closest to, and that option is played through act() exactly as a tap on it would be (trail and all). What
+   the wording adds comes after, and is small and soft: how it landed (a line of text) and at most 3 points of morale
+   and hype either way. A choice the judge could not place, or a message that can no longer be answered, changes nothing. */
+function ownReply(state:GameState,msgId:string,mv:string,res: any,verdict:string,now:number){bind(state);const m0=ownReplyMsg(msgId),i=m0?int(res.choice,0,m0.c.length-1):null;
+ if(!m0||i==null){bind(clone(state));return finish(now)}
+ const tap=act(state,{type:'msg',id:msgId,i},now);if(tap.error)return tap;
+ bind(clone(tap.state));const m=(S.inbox||[]).find((x: any)=>x.id===msgId);
+ if(m){m.own=mv;S.custom=(S.custom||0)+1;
+  if(m.hiring!=='blocked'){const n=(v: any)=>{v=Math.round(Number(v));return isFinite(v)?Math.max(-3,Math.min(3,v)):0},soft: any={},raw=res.fx||{};if(n(raw.morale))soft.morale=n(raw.morale);if(n(raw.hype))soft.hype=n(raw.hype);
+   if(Object.keys(soft).length)ap(soft,`${m.title} (your words)`);const note=wholeText(res.t,160);if(note&&m.res)m.res=m.res+' '+note;snd(verdict==='bad'?'bad':'ok')}}
+ storyCheck();checkAch();const f=finish(now);return{...f,events:[...(tap.events||[]),...(f.events||[])]}}
+export function applyAiMove(state:GameState,move:string,res:{t:string;fx:any;verdict:string;joins?:boolean;stake?:number;choice?:number},now:number,msgId?:string){
+ if(msgId)return ownReply(state,msgId,str(move,200),res,(VERD as any)[res.verdict]?res.verdict:'mixed',now);
+ bind(clone(state));let fx=cleanFx(res.fx);const verdict=(VERD as any)[res.verdict]?res.verdict:'mixed',t=wholeText(res.t,400),mv=str(move,200);
  if(S.phase==='garage'&&!S.out){const card=cardById(S.card);if(card){if(card.id==='cofounder')fx=cofounderMove(card,fx,res);S.custom=(S.custom||0)+1;finishMonth(card,mv,{t,fx,luck:(VERD as any)[verdict],verdict})}}
  else if(S.phase==='hq'&&M&&M.k==='event'){const e=M.e;let r={t,fx,luck:(VERD as any)[verdict]};if(e.covid)r=covidFx(r);S.custom=(S.custom||0)+1;r.fx=ap(r.fx||{},`${e.title} (your move)`);remember(e.title,mv,r.t);log(`${e.title}: ${r.t}`,verdict==='bad'?'bad':'good');snd(verdict==='bad'?'bad':'ok');M={k:'evout',r}}
  storyCheck();checkAch();cinema();return finish(now)}

@@ -12,7 +12,8 @@ import { limited } from '@/lib/http/rate';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
-const Body = z.object({ text: z.string().trim().min(3).max(200) });
+// id: an inbox message to answer in the founder's own words (ids are 'm' and a number); without it, the open story card or event
+const Body = z.object({ text: z.string().trim().min(3).max(200), id: z.string().regex(/^m\d{1,9}$/).optional() });
 
 /** Wildcard: the AI game master judges a move the player typed in their own words. */
 export async function POST(req: Request) {
@@ -27,7 +28,8 @@ export async function POST(req: Request) {
   const now = Date.now();
   let state = advance(row.state, now).state;
   if (!state.aiOn) return NextResponse.json({ error: 'the AI game master is off' }, { status: 400 });
-  const target = moveTarget(state);
+  const msgId = body.data.id;
+  const target = moveTarget(state, msgId);
   if (!target) return NextResponse.json({ error: 'nothing to respond to right now' }, { status: 400 });
   if (!(await spendWildcard(user.id))) return NextResponse.json({ error: 'no wildcards left today', code: 'no_wildcards' }, { status: 429 });
   if (!(await spendAi(user.id))) {
@@ -43,16 +45,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'the game master could not judge that move, your wildcard was refunded' }, { status: 502 });
   }
   let saveRow = row;
-  let r = applyAiMove(state, body.data.text, result, now);
+  let r = applyAiMove(state, body.data.text, result, now, msgId);
   let ok = await saveGame(saveRow, r.state);
   if (!ok) {
     // the judge takes seconds, and the page refreshes itself meanwhile: if the same story is still open on the
     // fresh company, apply the verdict already paid for there instead of losing the move
     const fresh = await loadActive(user.id, slotOf(req)).catch(() => null);
-    const again = fresh && advance(fresh.state, now).state, open = again && moveTarget(again);
+    const again = fresh && advance(fresh.state, now).state, open = again && moveTarget(again, msgId);
     if (fresh && again && open && open.title === target.title && open.text === target.text) {
       saveRow = fresh;
-      r = applyAiMove(again, body.data.text, result, now);
+      r = applyAiMove(again, body.data.text, result, now, msgId);
       ok = await saveGame(saveRow, r.state);
     }
   }
@@ -60,6 +62,6 @@ export async function POST(req: Request) {
     await refundWildcard(user.id);
     return (track('save_conflict', 'game/move', '', user.id), NextResponse.json({ error: 'conflict, reload' }, { status: 409 }));
   }
-  await logAction(saveRow, 'move', { text: body.data.text, verdict: result.verdict });
+  await logAction(saveRow, 'move', { text: body.data.text, verdict: result.verdict, ...(msgId ? { id: msgId } : {}) });
   return NextResponse.json({ state: forClient(r.state), events: r.events });
 }

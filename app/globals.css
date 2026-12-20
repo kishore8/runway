@@ -1585,3 +1585,7 @@ body.stage .shell.ph-garage #below .rw-partner .choices .btn{min-width:0;min-hei
  @keyframes rw-platform{to{transform:translateX(4px)}}
  @keyframes rw-waving{to{transform:rotate(-55deg)}}
 }
+/* an inbox decision answered in the founder's own words */
+.own-reply{margin:10px 0 0}.own-reply summary{cursor:pointer;font:600 14px/1.4 var(--fb);color:#a9cdff}
+.own-reply .row{display:flex!important;flex-wrap:nowrap!important;align-items:center;margin-top:10px;gap:8px}.own-reply .row input{flex:1 1 0;width:auto;min-width:0;max-width:none}.own-reply .row .btn{flex:none}
+.own-reply .muted{margin:8px 0 0;font-size:13px}
