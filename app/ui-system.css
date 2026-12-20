@@ -691,3 +691,7 @@ body .shell.ph-intro #below{background:var(--panel)!important}
 @media (max-width:760px){body.stage .shell.ph-garage .hud>:first-child{max-width:calc(100% - 128px)}}
 /* city dock: wrapped buttons start on the left (they hung right with a hole beside them) */
 body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:8px;margin-left:0!important}
+/* what a choice shows before it is taken: spend, cash after bills, what it is for, what could go wrong */
+.choices .btn small.pv{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:5px;font-weight:500;opacity:1}
+.choices .btn small.pv .pv-up{color:#58c98b}
+.choices .btn small.pv .pv-dn{color:var(--warn,#f5b83d)}

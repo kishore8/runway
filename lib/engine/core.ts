@@ -47,6 +47,8 @@ import * as MK from './market.ts';
 import {negotiation} from './negotiation.ts';
 import * as LS from './listing.ts';
 import * as NV from './nerve.ts';
+import * as RS from './results.ts';
+import * as PV from './preview.ts';
 import * as CX from './context.ts';
 import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, FIRSTS_BY_SECTOR, productFor, marketSize, isPlace, buildIt } from './business.ts';
 /* Country content. India is built in; the other countries' packs, local cards and line-ups come from
@@ -1085,6 +1087,11 @@ function smeStep(){if(!S.clim||S.phase!=='hq'||S.listed||S.wasListed||M||QUIET||
 function mainBoard(){const g=GOALS[S.goal];if(!S.sme||!S.listed||!g||!g.ipo)return 'not now';if(mrr()<goalAt(g))return no(`The main board wants ${money(goalAt(g))} a month in revenue. You are at ${money(mrr())}.`);
  const from=S.sme;S.sme=0;S.goal++;S.px=Math.round(S.px*1.08*100)/100;S.mcap=mcapNow();S.peakMcap=Math.max(S.peakMcap||0,S.mcap);log(`${S.co} moved from ${from} to the ${exchName()}. Bigger funds can buy the shares now.`,'good');celebrate('main','Main board',`${S.co} has moved up from ${from}.`);save();render()}
 /* Nerve: what caution and lost bets cost. Rules in nerve.ts; this keeps the counters and applies the cost. */
+/* Results: the ones the founder could have read off the card go to the feed; the rest still stop the game. Rule in results.ts. */
+function resultFor(title: string,c: any,r: any,learn: string,cash0: number){const fx=r.fx||{},seen=(S.res&&S.res.n)||0;
+ /* the card showed its own price and effects (preview.ts), so only what it did not show can be a surprise */const shown=(c&&c.fx)||{},told=(shown.cash<0?shown.cash:0)+(shown.cashPct<0?cash0*shown.cashPct/100:0);
+ const stop=QUIET||RS.interrupts({bet:!!(c&&c.odds),next:!!(r.raise||r.city),side:!!(c&&(c.loan||c.bridge))||!!r.loan,seen,cash:Math.min(0,S.cash-cash0-told),cashBefore:cash0,morale:Math.min(0,(fx.morale||0)-Math.min(0,shown.morale||0)),own:shown.own<0?0:(fx.own||0)});
+ S.res={n:seen+1,title,pick:(c&&c.l)||'',r,learn,mi:S.mi||0,shown:stop?1:0};return stop?{k:'evout',r,learn}:null}
 function nerveFair(cs: any[],c: any){if(!S||!S.clim||S.phase!=='hq'||QUIET)return null;return{offered:(cs||[]).some((x: any)=>{if(!x||!x.odds||x===c)return false;let p=x.odds;try{const o=oddsNow(x);if(o)p=o.p}catch(e){}return p>=NV.FAIR})}}
 function nerveCost(k: NV.Cost,why: string){const f=ap(k.fx,why);if(k.board)S.boardConf=clamp((S.boardConf||0)+k.board,-30,30);if(k.clock){if(S.invDue!=null)S.invDue-=k.clock;else if(S.invAt!=null)S.invAt-=k.clock}return f}
 function nerveTurn(fair: any,c: any,r: any,title: string){if(!fair||!c)return null;const X=(S.nv=S.nv||{pass:0,fail:0,hits:0,q:[]}),bet=!!c.odds,inv=(S.cap||[]).some((x: any)=>x.kind==='inv'&&x.p>0);
@@ -2070,6 +2077,18 @@ export function decisionAdvice(c:any){
  const read=CX.read(kind,c.fx,cxNow(),.5)
  return read.factors.sort((a,b)=>Math.abs(b.m-1)-Math.abs(a.m-1))[0]?.why||''
 }
+/** What a choice shows before it is taken: spend, cash after bills, what it is for, and what could go wrong. Rule in preview.ts. */
+export function choicePreview(c:any){
+ if(!S||!c||c.shut||c.sell||c.pe||c.retire||c.leader||c.fight||c.buyout||c.sme||c.mergeEq||c.defend||c.act==='hire')return null
+ const W={money,users:U()},hq=!!S.clim&&S.phase==='hq',cashNow=hq?campaignCash(S):Math.max(0,S.cash||0)
+ let burn=0;try{burn=hq?Math.max(0,netBurn()+debtLoad()):0}catch(e){}
+ if(c.odds){if(!c.win&&!c.lose)return null;const p=PV.preview({win:fxR((c.win&&c.win.fx)||{}),lose:fxR((c.lose&&c.lose.fx)||{}),cashNow,burn},W);return{...p,text:PV.line(p,W)}}
+ if(!c.fx)return null
+ let fx=ctxFx(c.fx),read:any=null
+ if(hq){const kind=situationKind(c.fx,c);if(kind){read=CX.read(kind,c.fx,cxNow(),.5);fx=CX.applyTo(fx,read)}}
+ const p=PV.preview({fx:fxR(fx),cashNow,burn,read},W)
+ return p.spend||p.up||p.down?{...p,text:PV.line(p,W)}:null
+}
 function rememberDecision(s:CX.Situation,read:CX.Read,title:string,pick:string,exposure:number){
  const X=(S.cx=S.cx||{h:[],q:[],n:0})
  X.h.push({k:read.kind,mi:s.mi})
@@ -2151,14 +2170,14 @@ function cxStep(){if(!S.clim||S.phase!=='hq'||QUIET)return;const X=S.cx;if(!X||!
 /** For the screens and tests: how this company's situation would move a choice's effect right now, without changing anything. */
 export function contextRead(fx: any){if(!fx||!S||!S.clim||S.phase!=='hq')return null;const kind=CX.kindOf(fx);if(!kind)return null;const R=CX.read(kind,fx,cxNow(),.5);return{kind,mult:R.mult,factors:R.factors,echoes:R.echoes.map(e=>e.id),fx:CX.applyTo(ctxFx(fx),R),note:CX.say(R)}}
 function evChoose(i: any){const pp=S.prep,hit=pp&&!pp.used&&pp.k!=='none'&&(S.mi||0)>=pp.at&&M&&M.e&&evKind(M.e)===pp.ev;const r=evChoose0(i);if(hit){pp.used=1;pp.res='ready';log(`You were ready for this: ${pp.l.toLowerCase()}.`,'good')}return r}
-function evChoose0(i: any){const c=M.e.c[i];if(c&&c.shut){M=null;return end('broke')}if(c.mergeEq){mergeEq({name:c.mergeEq});M=null;render();return}if(c.defend){defend(c.defend);M=null;render();return}if(c.sell){S.sold=c.sell;S.payout=payout(c.sell);M=null;return end('acq')}if(c.retire){M=null;return retireNow()}if(c.fight){const odds=dealOutlook().board;M=null;if(rng()<odds/100){log('You win the board vote, narrowly. One more year to list or sell.','good');return}S.legacy=legacy();return end('ousted')}if(c.buyout){S.cash-=OUT(c.buyout,'buyback','Bought out the investors');S.cap=(S.cap||[]).filter((x: any)=>x.kind!=='inv');const me=(S.cap||[]).find((x: any)=>x.kind==='founder');if(me){const tot=S.cap.reduce((s: number,x: any)=>s+x.p,0);S.cap.forEach((x: any)=>x.p=x.p*100/Math.max(1,tot))}syncOwn();S.invDue=null;S.invAt=null;M=null;log('You bought out your investors. No more exit clock.','good');return}if(c.leader){M=null;S.legacy=legacy();return end('leader')}if(c.sme){M=null;return smeList()}if(c.pe){S.exitKind='pe';S.sold=c.pe;S.payout=payout(c.pe);M=null;return end('acq')}if(c.set==='annualOk'){S.reg.annual={ok:1,at:S.clock};S.annualDue=0}if(c.set==='annualDue')S.annualDue=1;if(c.set==='ultDone'){S.ultOpen=0;S.ultAt=S.mi}const fair=nerveFair(M.e.c,c);let r=pick(c);if(M.e.covid)r=covidFx(r);r={...r};{const cx=cxFx(r.fx||{},c,M.e.title);r.fx=ap(cx.fx,M.e.title);if(cx.note)r.luck=((r.luck||'')+' '+cx.note).trim()}{const nv=nerveTurn(fair,c,r,M.e.title);if(nv){r.fx=nv.fx;r.luck=((r.luck||'')+' '+nv.text).trim()}}if(c.set==='ultDone'&&r.fx.fund>0)settleBills();if(c.x||r.x){const w=WHY;WHY=M.e.title;endlessChoice({...c,x:r.x||c.x});WHY=w}
+function evChoose0(i: any){const c=M.e.c[i];if(c&&c.shut){M=null;return end('broke')}if(c.mergeEq){mergeEq({name:c.mergeEq});M=null;render();return}if(c.defend){defend(c.defend);M=null;render();return}if(c.sell){S.sold=c.sell;S.payout=payout(c.sell);M=null;return end('acq')}if(c.retire){M=null;return retireNow()}if(c.fight){const odds=dealOutlook().board;M=null;if(rng()<odds/100){log('You win the board vote, narrowly. One more year to list or sell.','good');return}S.legacy=legacy();return end('ousted')}if(c.buyout){S.cash-=OUT(c.buyout,'buyback','Bought out the investors');S.cap=(S.cap||[]).filter((x: any)=>x.kind!=='inv');const me=(S.cap||[]).find((x: any)=>x.kind==='founder');if(me){const tot=S.cap.reduce((s: number,x: any)=>s+x.p,0);S.cap.forEach((x: any)=>x.p=x.p*100/Math.max(1,tot))}syncOwn();S.invDue=null;S.invAt=null;M=null;log('You bought out your investors. No more exit clock.','good');return}if(c.leader){M=null;S.legacy=legacy();return end('leader')}if(c.sme){M=null;return smeList()}if(c.pe){S.exitKind='pe';S.sold=c.pe;S.payout=payout(c.pe);M=null;return end('acq')}if(c.set==='annualOk'){S.reg.annual={ok:1,at:S.clock};S.annualDue=0}if(c.set==='annualDue')S.annualDue=1;if(c.set==='ultDone'){S.ultOpen=0;S.ultAt=S.mi}const fair=nerveFair(M.e.c,c),cash0=S.cash;let r=pick(c);if(M.e.covid)r=covidFx(r);r={...r};{const cx=cxFx(r.fx||{},c,M.e.title);r.fx=ap(cx.fx,M.e.title);if(cx.note)r.luck=((r.luck||'')+' '+cx.note).trim()}{const nv=nerveTurn(fair,c,r,M.e.title);if(nv){r.fx=nv.fx;r.luck=((r.luck||'')+' '+nv.text).trim()}}if(c.set==='ultDone'&&r.fx.fund>0)settleBills();if(c.x||r.x){const w=WHY;WHY=M.e.title;endlessChoice({...c,x:r.x||c.x});WHY=w}
  {const fl=r.flag||c.flag;if(fl){setFlags(fl);if(fl.conc===1)S.flags.concAt=S.mi+4}
   const fr=r.fr||c.fr;if(fr&&S.fr){const x=S.fr.inv.find((y: any)=>y.id===fr.id);if(x)x.bonus=(x.bonus||0)+fr.d}
   if(c.board)S.boardConf=clamp((S.boardConf||0)+c.board,-30,30);if(c.levB)lev().budget=Math.round(lev().budget*c.levB/1000)*1000;if(c.bp){const lr=lastM();S.bp={k:c.bp,mi:S.mi||0,b:lev().budget,burn:lr&&lr.net<0?-lr.net:0,rev:(S.hist||[]).slice(-1)[0]||0}}
   const lv=r.lev||c.lev;if(lv)Object.assign(lev(),lv);
   {const ln=c.loan||(r&&r.loan);if(ln){(S.loans=S.loans||[]).push({k:ln.k,emi:S.clim?Math.round(ln.emi*((LOAN_RATE as any)[S.clim.k]||1)):ln.emi,share:ln.share,left:ln.left});S.cash+=IN(ln.amt,'loan',ln.k==='debt'?'Loan received':'Revenue-based financing received');S.fin.cur.raised+=ln.amt}}
   if(c.bridge){capInit();dilute(.04);S.cap.push({n:'Bridge note (existing investors)',p:4,kind:'common'});syncOwn();S.cash+=IN(c.bridge,'fund','Bridge note from existing investors');S.fin.cur.raised+=c.bridge}}{const side=[],fr2=r.fr||c.fr,lv2=r.lev||c.lev;if(fr2&&fr2.d)side.push([fr2.d>0?'Investor more interested':'Investor less interested',fr2.d<0]);if(c.board)side.push([c.board>0?'Board confidence up':'Board confidence down',c.board<0]);if(c.loan)side.push([`+${money(c.loan.amt)} loan`,0]);if(c.bridge)side.push([`+${money(c.bridge)} bridge note, 4% dilution`,0]);if(lv2||c.levB)side.push(['Your pricing or marketing plan changed',0]);if(side.length)r={...r,side}}
- remember(M.e.title,c.l,r.t);log(`${M.e.title}: ${r.t}`,String(r.luck||'').startsWith('It did not pay off')?'bad':'');snd(String(r.luck||'').startsWith('It did not pay off')?'bad':'ok');albumAdd(M.e.learn,M.e.title);M={k:'evout',r,learn:M.e.learn||''};/* Leave room to act. Urgent cash checks, board meetings, and scheduled follow-ups run independently. */if(S.clim&&S.phase==='hq')S.nextEvent=Math.max(S.nextEvent||0,S.clock+((S.mi||0)-(S.miU||0)<5?120:255));save();render()}
+ remember(M.e.title,c.l,r.t);log(`${M.e.title}: ${r.t}`,String(r.luck||'').startsWith('It did not pay off')?'bad':'');snd(String(r.luck||'').startsWith('It did not pay off')?'bad':'ok');albumAdd(M.e.learn,M.e.title);M=resultFor(M.e.title,c,r,M.e.learn||'',cash0);/* Leave room to act. Urgent cash checks, board meetings, and scheduled follow-ups run independently. */if(S.clim&&S.phase==='hq')S.nextEvent=Math.max(S.nextEvent||0,S.clock+((S.mi||0)-(S.miU||0)<5?120:255));save();render()}
 /* When something is blocked, say what is missing and offer the fix, instead of a toast that vanishes. */
 function hqIdx(c: any){const h=S.b.find((b: any)=>b.t==='hq'&&cityOf(b.i)===(c||S.city));return h?h.i:null}
 /* a decision that arrived this tick (the board's plan, a crisis) is never replaced by an 'upgrade needed' or
@@ -2790,7 +2809,7 @@ function chapterMsg(sc: any,title: any){if(!S.clim)return queueScene(sc,title);c
 function nextScene(){if(!M&&S.sceneQ&&S.sceneQ.length)M=S.sceneQ.shift()}
 function sceneChoose(i: any){if(!M||M.k!=='scene'||!M.choices)return 'no scene';const c=M.choices[i];if(!c)return 'bad choice';
  if(c.shut){M=null;return end('broke')}
- const cx=cxFx(c.fx||{},c,M.title),fx2=ap(cx.fx,M.title||'Story');Object.assign(S.flags,c.flag||{});remember(M.title||'Story',c.l,c.t);log(`${M.title||'Story'}: ${c.t}`,'good');M={k:'evout',r:{t:c.t,fx:fx2||{},luck:cx.note}}}
+ const cx=cxFx(c.fx||{},c,M.title),fx2=ap(cx.fx,M.title||'Story');Object.assign(S.flags,c.flag||{});remember(M.title||'Story',c.l,c.t);log(`${M.title||'Story'}: ${c.t}`,'good');M=resultFor(M.title||'Story',c,{t:c.t,fx:fx2||{},luck:cx.note},'',S.cash-((fx2&&fx2.cash)||0))}
 function epilogue(){const f=S.flags||{},L=[];
  if(S.end==='ipo'){L.push(S.listed?`${S.name} retires after ${S.qn||0} quarter${S.qn===1?'':'s'} as a listed CEO. The bell-ringing photo still hangs in the lobby.`:`${S.name} rings the bell. The whole first team is in the front row.`)}
  else if(S.end==='ousted')L.push(`The board voted ${S.name} out after two bad quarters. The next idea is already brewing.`);
@@ -4379,6 +4398,7 @@ const ACTIONS={
  file:(a: any)=>{const r=RG(a.id);if(!r||S.phase==='intro'||S.phase==='over')return 'bad filing';if(a.id==='incorp'&&!['pvt','llp'].includes(a.v))return 'pick a structure';return file(a.id,a.v)},
  ans:(a: any)=>{if(!M||M.k!=='quiz')return 'not now';const i=int(a.i,0,3);if(i==null)return 'bad answer';return answer(i)},
  scene:(a: any)=>{const i=int(a.i,0,3);if(i==null)return 'bad choice';return sceneChoose(i)},
+ lastResult:()=>{if(M||!S.res||!S.res.r)return 'not now';M={k:'evout',r:S.res.r,learn:S.res.learn||''}},
  dismiss:(a: any)=>{if(a&&a.t&&M&&String(M.k).slice(0,10)!==a.t)return;if(M&&((M.k==='succ'&&!M.forced)||INFO.includes(M.k)||(M.k==='scene'&&!M.choices)||M.k==='attack'||M.k==='city'))M=null},
  speed:(a: any)=>{const v=int(a.v,1,3);if(v)S.speed=v},
  ai:(a: any)=>{S.aiOn=!!a.on}};
