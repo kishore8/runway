@@ -1715,7 +1715,7 @@ function tick(dt: any,mode: any){const offline=!!mode&&mode!=='live';if(S.phase!
  if(S.hold&&!HOLD_GO){const nb=monthEndsAt();if(S.clock+dt>=nb){const ok=Math.max(0,nb-S.clock-.001);waitShrink(dt-ok);dt=ok}}S.clock+=dt;divTick(dt);reachSync();
  if(M&&M.k==='event'&&M.dl){if(mode==='offline')M.dl+=dt;else if(mode==='live'&&S.clock>=M.dl)evTimeout()}
  if(S.b.some((b:any)=>b.up&&b.up<=S.clock)||S.campus?.jobs?.length)campusStep(0,offline);
- {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;alUse();/* the teaser planted when the months ran out happens early in this month */if(S.hook&&S.mi>=S.hook.at)S.nextEvent=Math.min(S.nextEvent==null?Infinity:S.nextEvent,S.clock+20);S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();investorStep();endlessMonth();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops);rivalStep();leaderStep();longStep();shockStep();seatStep();needStep();climStep();moraleStep();if(S.phase==='over')return;if(S.insolv&&S.phase==='hq'&&!offline){S.insolv=0;end('broke');return}}}
+ {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){serviceClose();S.mi=mi;alUse();/* the teaser planted when the months ran out happens early in this month */if(S.hook&&S.mi>=S.hook.at)S.nextEvent=Math.min(S.nextEvent==null?Infinity:S.nextEvent,S.clock+20);S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();investorStep();endlessMonth();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops);rivalStep();leaderStep();longStep();shockStep();seatStep();needStep();climStep();moraleStep();if(S.phase==='over')return;if(S.insolv&&S.phase==='hq'&&!offline){S.insolv=0;end('broke');return}}}
  S.pend=S.pend.filter((p: any)=>{if(S.clock<p.at)return true;S.staff[p.r]=st(p.r)+1;if(p.c&&S.cities.includes(p.c)){const pl=placeOf(p.c);pl[p.r]=(pl[p.r]||0)+1}if(p.inboxId){
   const m=(S.inbox||[]).find((x:any)=>x.id===p.inboxId)
   if(m){m.hiring='joined';m.res=rn(p.r)+' joined in '+(p.c||homeCity())+' in '+dstr(S.mi)+'.'}
@@ -2447,7 +2447,9 @@ function ipoBook(conf: any){const k=S.clim?S.clim.k:'normal',h=S.hist||[],n=h.le
  const c=((conf||50)-50)/100;d+=c;if(c<=-.1)why.push('the roadshow went badly');else if(c>=.15)why.push('the roadshow went well');
  if(g6>.1){d+=.1;why.push('revenue is still growing')}else if(g6<0){d-=.1;why.push('revenue is shrinking')}
  d+=Math.min(.15,(S.hype||0)/500);if((S.hype||0)<20)why.push('few people have heard of you');
- const cov=Math.round(d/IPOBAR*100)/100;return{cov,why:cov>=1?why.filter(w=>!/winter|badly|shrinking|heard/.test(w)):why.filter(w=>/winter|badly|shrinking|heard/.test(w))}}
+ const drag=Service.pressure(S.service).bookDiscount
+ if(drag){d-=drag/100;why.push('service has been unreliable')}
+ const cov=Math.round(d/IPOBAR*100)/100;return{cov,why:cov>=1?why.filter(w=>!/winter|badly|shrinking|heard|unreliable/.test(w)):why.filter(w=>/winter|badly|shrinking|heard|unreliable/.test(w))}}
 function pitchStart(){const g=GOALS[S.goal];if(!g)return;if(mrr()<goalAt(g))return toast(`Investors want ${money(goalAt(g)*12)} ARR first`);if(g.hq&&hqL()<g.hq)return toast(`Bankers want HQ level ${g.hq} first`);
  if(S.clock<(S.pcd||0))return toast('Investors are not taking your calls yet');
  if(g.ipo&&S.clim&&S.clim.k==='winter'&&!S.ipoWinterOk){S.ipoWinterOk=1;return toast('A funding winter: public investors will pay far less for your shares now. Tap again to list anyway, or wait for the market to turn.')}
@@ -4308,10 +4310,53 @@ function industryClose(){
 }
 
 const opsCfg=()=>(OPS as Record<string, any>)[S.sector]||OPS[ARCH()]||OPS.software;
+/* ---------- campus service and shift cover ---------- */
+import * as Service from './service-recovery.ts'
+export function serviceInfo(){
+ if(!S?.clim||S.phase!=='hq')return null
+ const health=opsNow().h
+ const offer=health<60?Service.coverage(S,health,PLOT,S.hist?.at(-1)??mrr()):null
+ const shift=S.service?.shift?.month===S.mi?S.service.shift:null
+ const outcome=S.service?.outcome?.month===S.mi-1?S.service.outcome:null
+ const risk=Service.pressure(S.service)
+ if(!offer&&!shift&&!outcome&&!risk.extraChurn)return null
+ return {offer,shift,outcome,health,...risk,misses:S.service?.misses||0}
+}
+function coverService(a:any){
+ const q=serviceInfo()?.offer
+ if(!q||a.t!==String(q.month)||a.i!==q.plot||a.name!==(q.who||'')||typeof a.on!=='boolean')
+  return no('The shift has changed. Review the building again.')
+ const paid=a.on,fee=paid?q.fee:0
+ if(a.budget!==fee)return no('The fee changed. Review the shift again.')
+ if(!paid&&!q.canAsk)return no('This teammate needs a break.')
+ if(paid&&(fee>S.cash||!cashKeep(fee)))return no('Keep a month of costs in reserve.')
+ if(paid){S.cash-=OUT(fee,'op','Service cover');S.fin.cur.ops+=fee}
+ const person=q.who&&S.ppl.find((p:any)=>p.id===q.who)
+ if(person){
+  const trust=paid?3:-6
+  person.trust=clamp((person.trust??50)+trust)
+  if(!paid)person.restUntil=S.mi+3
+  personRemember(person,{}, {m:paid?'paid for backup so I could finish on time':'asked me to cover a late shift',trust},false)
+ }
+ const record=S.service||(S.service={})
+ record.shift={month:q.month,plot:q.plot,who:q.who,name:q.name,paid,fee}
+ const line=paid?'Backup booked for '+money(fee):q.name+' took the late shift'
+ log(line+' · service +18 until month end.','good')
+ toast(line)
+ snd('ok')
+}
+function serviceClose(){
+ if(!S.clim||S.phase!=='hq')return
+ const result=Service.closeService(S,opsNow().h)
+ if(!result)return
+ const title=result.recovered?'Service recovered':'Still stretched'
+ log(title+' · '+result.line,result.recovered?'good':'bad')
+ if(result.name)recordPage('shift-'+S.mi,title,result.line,'opsl',result.name)
+}
 function opsNow(){const mi=S.mi||0,se=S.clim?seasonNow().mul:1,c=Math.max(1,cap()),load=S.users*se/c,crewT=S.opsCrew&&S.opsCrew.until>mi?S.opsCrew.n:0;
  const crew=1+st('ops')*rw('ops')*1.5+sum('wh')*bw('wh')*.5+sum('hub')*.3+crewT,stretch=UB()*se/8000/crew,boost=S.opsBoost&&S.opsBoost.until>mi?S.opsBoost.v:0;
- const h=clamp(Math.round(100-Math.max(0,load-.7)*150-Math.max(0,stretch-1)*20-(S.morale<40?10:0)-(S.opsDebt||0)+boost));return{h,load,stretch,se}}
-const opsChurn=()=>{if(!S.clim||S.phase!=='hq')return 1;const h=opsNow().h;return h<60?1+(60-h)/60*.6:1};
+ const h=clamp(Math.round(100-Math.max(0,load-.7)*150-Math.max(0,stretch-1)*20-(S.morale<40?10:0)-(S.opsDebt||0)+boost+Service.lift(S.service,mi)));return{h,load,stretch,se}}
+const opsChurn=()=>{if(!S.clim||S.phase!=='hq')return 1;const h=opsNow().h;return 1+Math.max(0,60-h)/60*.6+Service.pressure(S.service).extraChurn/100};
 function opsRaise__(why: any){if(!S.clim||S.phase!=='hq')return;if((S.inbox||[]).some((m: any)=>m.ops&&!m.res))return;const mi=S.mi||0,o=opsCfg(),N=opsNow(),se=seasonNow();
  const costShare=mrr()>0?Math.round(opsCost()/mrr()*100):0,goods=['marketplace','food','brand','hardware'].includes(ARCH());
  const k=N.load>.85?'capacity':N.stretch>1.2?'stretch':se.mul>1.1?'spike':goods&&!sum('wh')&&S.users>3000&&rng()<.5?'supply':costShare>60?'cost':'minor';
@@ -4546,6 +4591,7 @@ function garageCareer(){
  if(e)inboxAdd({...e,pid:p.id,from:p.n,exp:S.mi+2})
 }
 const ACTIONS={
+ coverService,
  firstHire:firstHireAct,
  firstOrder:firstOrderAct,
  workplace:workplaceAct,
