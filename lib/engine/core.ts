@@ -4660,7 +4660,8 @@ export function applyRaids(state:GameState,raids:{id:string;name:string;co:strin
  const m={k:'raided',list,lost:lostCash};cameo('crisis');if(!M)M=m;else (S.sceneQ=S.sceneQ||[]).push(m);const r=finish(now);S.ts=ts;return r}
 
 /** Remove server secrets (the random seed) before sending state to the browser. */
-export function publicState(state:GameState){const {seed,bsm,...rest}=state;return rest}
+/* the seed and every position derived from it stay on the server: S.dice holds the named streams' positions, and with them the next board vote or listing day could be read in the browser */
+export function publicState(state:GameState){const {seed,bsm,dice,...rest}=state as any;return rest}
 
 /** An empty state for the start screen. */
 export function introState(){return fresh()}

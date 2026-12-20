@@ -32,3 +32,11 @@ test('the position of each stream is saved with the game', () => {
   const copy = JSON.parse(JSON.stringify(s)); const next = X.diceRoll('board');
   E.bindView(copy); assert.equal(X.diceRoll('board'), next, 'a reloaded game continues the stream where it left off');
 });
+
+test('the streams never reach the browser, any more than the seed does', () => {
+  const s = game(); X.diceRoll('board'); X.diceRoll('listing');
+  assert.ok(s.dice, 'the server keeps their positions');
+  const pub: any = E.publicState(s);
+  assert.equal(pub.seed, undefined); assert.equal(pub.dice, undefined);
+  assert.equal(JSON.stringify(pub).includes(String(s.dice.board)), false);
+});
