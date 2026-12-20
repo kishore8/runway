@@ -52,12 +52,14 @@ const rnd=(n: any)=>Math.floor(Math.random()*n);
    browser for 30 minutes. It is read once here, so an old one can never start a company later. */
 const HOME_KEY='runway-home-setup';
 /* Once read, the start details leave the address. The game reloads itself after each new release, and a reload kept
-   /play?start=quit in the address bar, which looked like being sent somewhere. Only the 3D quality switch (ao) stays. */
-function tidyAddress(){try{const q=new URLSearchParams(location.search),keep=new URLSearchParams();if(q.has('ao'))keep.set('ao',q.get('ao')||'');if(['start','launch','founder','company','city','sector'].some(k=>q.has(k)))history.replaceState(history.state,'',location.pathname+(keep.toString()?'?'+keep:'')+location.hash)}catch{}}
-const HOME_SETUP=(()=>{const none={start:'',founder:'',company:'',city:'',sector:'',launch:false};try{const q=new URLSearchParams(location.search);tidyAddress();let saved: any=null;try{saved=JSON.parse(localStorage.getItem(HOME_KEY)||'null');localStorage.removeItem(HOME_KEY)}catch{}
- const fromAddress={start:q.get('start')||'',founder:q.get('founder')||'',company:q.get('company')||'',city:q.get('city')||'',sector:q.get('sector')||'',launch:q.get('launch')==='1'};if(fromAddress.launch)return fromAddress;
+   /play?start=quit in the address bar, which looked like being sent somewhere. Anything else in the address stays. */
+function tidyAddress(){try{const q=new URLSearchParams(location.search),ks=['start','launch','founder','company','city','sector'];if(!ks.some(k=>q.has(k)))return;ks.forEach(k=>q.delete(k));const rest=q.toString();history.replaceState(history.state,'',location.pathname+(rest?'?'+rest:'')+location.hash)}catch{}}
+/* /play?intro=1 keeps the in-game set-up (for testing); everyone else sets up a company on the home page */
+const KEEP_INTRO=(()=>{try{return /[?&]intro=1\b/.test(location.search)}catch{return false}})();
+const HOME_SETUP=(()=>{const none={start:'',founder:'',company:'',city:'',sector:'',launch:false,again:false,retry:false};try{const q=new URLSearchParams(location.search);tidyAddress();let saved: any=null;try{saved=JSON.parse(localStorage.getItem(HOME_KEY)||'null');localStorage.removeItem(HOME_KEY)}catch{}
+ const fromAddress={start:q.get('start')||'',founder:q.get('founder')||'',company:q.get('company')||'',city:q.get('city')||'',sector:q.get('sector')||'',launch:q.get('launch')==='1',again:false,retry:false};if(fromAddress.launch)return fromAddress;
  const text=(v: any,n: number)=>typeof v==='string'?v.slice(0,n):'';
- if(saved&&typeof saved==='object'&&Date.now()-(+saved.at||0)<30*60e3&&text(saved.founder,20).trim()&&text(saved.company,24).trim())return{start:text(saved.start,12),founder:text(saved.founder,20),company:text(saved.company,24),city:text(saved.city,24),sector:text(saved.sector,16),launch:true};
+ if(saved&&typeof saved==='object'&&Date.now()-(+saved.at||0)<30*60e3&&text(saved.founder,20).trim()&&text(saved.company,24).trim())return{start:text(saved.start,12),founder:text(saved.founder,20),company:text(saved.company,24),city:text(saved.city,24),sector:text(saved.sector,16),launch:true,again:saved.again===true,retry:saved.retry===true};
  return fromAddress}catch{return none}})();
 let lastAuto=0,lastExp=0,S: any=null,LM: any=null,MV: any=null,sel=SECTORS.some((x:any)=>x.id===HOME_SETUP.sector&&!x.hidden)?HOME_SETUP.sector:'qcom',toastT: any=0,inflight=false,aiAvailable=false,HOF: any=[],skew=0;
 let LGS: any=null,LGTAB='week',LGOPEN=0,LGLEAVE: any=null;
@@ -3318,7 +3320,10 @@ function tourShow(){let o=document.getElementById('tour');if(!o){o=document.crea
  o.innerHTML=`${ring}<div class="tour-card" role="dialog" aria-live="polite" style="${pos}"><p class="tour-n">${TOURI+1} of ${TOUR.length}</p><h3>${esc(st.t)}</h3><p>${esc(st.d())}</p><div class="tour-b"><button class="btn alt sm" data-tour="skip">${last?'Close':'Skip the tour'}</button>${TOURI>0?'<button class="btn alt sm" data-tour="back">Back</button>':''}<button class="btn sm" data-tour="next">${last?'Start playing':TOURI===0?'Show me':'Next'}</button></div></div>`;
  const nb: any=o.querySelector('[data-tour=next]');if(nb)nb.focus()}
 let LASTMI: any=null;
-function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;if(S.phase==='garage'&&LASTMI!==S.mi){LASTMI=S.mi;requestAnimationFrame(()=>{const b=$('#below');if(b)b.scrollTop=0})}E.bindView(S);guestNudge();resultNote();if(RESN>=0&&!S.pending)awayNote();renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph+(SIDEOFF?' side-off':'');{/* the first time a player runs out of months, explain it once instead of leaving them wondering */const md=E.monthsInfo(now());if(md.on&&!md.ok&&(ph==='hq'||ph==='garage')&&!LM&&!(S.pending)){let seen: any='1';try{seen=localStorage.getItem('runway-months-seen')||''}catch(e){}if(!seen){try{localStorage.setItem('runway-months-seen','1')}catch(e){}LM={k:'wait'};setTimeout(renderModal,0)}}}{const pk=$('#peek');if(pk){const on=SIDEOFF&&ph==='hq'&&innerWidth<=760;pk.hidden=!on;if(on){const h=peekHTML();if(pk.innerHTML!==h)pk.innerHTML=h}}}requestAnimationFrame(layoutStage);document.body.classList.toggle('stage',ph==='hq'||ph==='garage'||ph==='intro');document.body.classList.toggle('intro',ph==='intro');{const t=$('#sidetog');if(t){t.textContent=SIDEOFF?'Overview':'✕';t.setAttribute('aria-expanded',SIDEOFF?'false':'true')}}setHTML($('#ticker'),tickerHTML());
+let SENT_HOME=false;
+function render(){if(!S||!MOUNTED||!$('#app'))return;
+ /* no company yet and nothing handed over from the home page: the home page is where a company is set up */
+ if(!SENT_HOME&&SLOT==='main'&&LOADED==='main'&&S.phase==='intro'&&!HOME_SETUP.launch&&!KEEP_INTRO){SENT_HOME=true;location.replace('/');return}if(countryWait())return;if(S.phase==='garage'&&LASTMI!==S.mi){LASTMI=S.mi;requestAnimationFrame(()=>{const b=$('#below');if(b)b.scrollTop=0})}E.bindView(S);guestNudge();resultNote();if(RESN>=0&&!S.pending)awayNote();renderBar();shell();const ph=S.phase;$('#shell').className='shell ph-'+ph+(SIDEOFF?' side-off':'');{/* the first time a player runs out of months, explain it once instead of leaving them wondering */const md=E.monthsInfo(now());if(md.on&&!md.ok&&(ph==='hq'||ph==='garage')&&!LM&&!(S.pending)){let seen: any='1';try{seen=localStorage.getItem('runway-months-seen')||''}catch(e){}if(!seen){try{localStorage.setItem('runway-months-seen','1')}catch(e){}LM={k:'wait'};setTimeout(renderModal,0)}}}{const pk=$('#peek');if(pk){const on=SIDEOFF&&ph==='hq'&&innerWidth<=760;pk.hidden=!on;if(on){const h=peekHTML();if(pk.innerHTML!==h)pk.innerHTML=h}}}requestAnimationFrame(layoutStage);document.body.classList.toggle('stage',ph==='hq'||ph==='garage'||ph==='intro');document.body.classList.toggle('intro',ph==='intro');{const t=$('#sidetog');if(t){t.textContent=SIDEOFF?'Overview':'✕';t.setAttribute('aria-expanded',SIDEOFF?'false':'true')}}setHTML($('#ticker'),tickerHTML());
  updateCityView();
  setHTML($('#hud'),hudHTML());const st=nextStep(),cb=$('#coach');if(st){cb.hidden=false;if(cb.textContent!==st[0])cb.textContent=st[0];cb.dataset.v=st[1]}else cb.hidden=true;
  if(ph==='intro'){setHTML($('#sh'),'');setHTML($('#hud2'),'');setHTML($('#below'),introHTML());setHTML($('#side'),'');
@@ -3390,7 +3395,7 @@ function render(){if(!S||!MOUNTED||!$('#app'))return;if(countryWait())return;if(
   const eg=E.endGrade();setHTML($('#hud2'),'');setHTML($('#sh'),`<h1>${T[0]}</h1>${eg?`<p class="grade g-${eg.g}"><b>${eg.g}</b> ${esc(eg.n)}: ${esc(eg.d)}</p>`:''}`);
   setHTML($('#below'),`<div class="panel">${turningPoint(k)}${filmLink()}<p style="font-size:17px;margin-top:0"><!--nolt-->${esc(S.name)}<!--/nolt-->: ${esc(T[1])}</p>${(S.epilogue||[]).length?`<div class="story"><b>Epilogue</b>${S.epilogue.map((l: any)=>`<p>${esc(l)}</p>`).join('')}</div>`:''}
    <div class="stat2">${S.legacy?`<div><span class="muted">Legacy score</span><b>${fmt(S.legacy.score)}</b></div>`:''}<div><span class="muted">Founded</span><b>${esc(dstr(0))}</b></div><div><span class="muted">Peak ARR</span><b>${money(S.peak*12)}</b></div><div><span class="muted">${goods()?'Customers':'Users'}</span><b>${fmt(S.users)}</b></div><div><span class="muted">Cities</span><b>${Math.max(1,S.cities.length)}</b></div><div><span class="muted">Your ownership</span><b>${S.own}%</b></div><div><span class="muted">Registrations done</span><b>${REGS.filter(r=>rel(r)&&done(r.id)).length} / ${REGS.filter(rel).length}</b></div><div><span class="muted">Playbook quiz</span><b>${(S.quiz||[0,0])[0]} / ${(S.quiz||[0,0])[1]}</b></div><div><span class="muted">Badges this run</span><b>${(S.ach||[]).length}</b></div></div>
-   ${storyVoice('end')}${founderKeepsake()}${contractMemory()}${nextRunHTML()}<div class="row"><button class="btn" data-act="reset">Start your next company</button>${S.clim?`<button class="btn alt" data-act="retry">Same market, try again</button>`:''}</div>${storyLink()}${restartHTML()}
+   ${storyVoice('end')}${founderKeepsake()}${contractMemory()}${nextRunHTML()}<div class="row"><button class="btn" data-act="${SLOT==='main'?'newCompany':'reset'}">Start your next company</button>${S.clim?`<button class="btn alt" data-act="${SLOT==='main'?'newCompany':'retry'}" data-v="retry">Same market, try again</button>`:''}</div>${storyLink()}${restartHTML()}
    ${ME&&ME.founder?`<div class="story"><b>Serial founder</b><p>You are a level ${ME.founder.level} founder with ${ME.founder.rep} reputation. Your next company starts stronger.${ME.founder.next?` ${ME.founder.next-ME.founder.rep} more reputation to reach level ${ME.founder.level+1}.`:''}</p></div>`:''}<div class="row"><button class="btn alt" data-act="playbook">Review the Playbook</button><button class="btn alt" data-act="fin">Finances</button><button class="btn alt" data-act="badges">Badges</button><button class="btn alt" data-act="frontPage">Share your front page</button></div></div>`);
   setHTML($('#side'),`<div id="hof">${hofHTML()}</div>`)}
  renderModal()}
@@ -4107,7 +4112,7 @@ function renderModal(){noteGuard();if(S&&!E.countryReady(S.country))return;setTi
  else if(M.k==='leagues')h=leaguesHTML();
  else if(M.k==='roadmap')h=`<h2>Product roadmap</h2>${launchHTML(true)||'<p class="muted">Your roadmap opens once you move into your campus.</p>'}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`;else if(M.k==='missions')h=missionsHTML();else if(M.k==='personal')h=calendarHTML();else if(M.k==='group')h=groupHTML();else if(M.k==='empire')h=empireHTML(M.tab||'market');else if(M.k==='succ')h=succHTML(M);
  else if(M.k==='shop')h=shopHTML();
- else if(M.k==='reset')h=`<h2>Start over?</h2><p>This wipes your current company.</p><div class="row"><button class="btn red" data-act="reset">Yes, new game</button><button class="btn alt" data-act="close">Keep playing</button></div>`;
+ else if(M.k==='reset')h=`<h2>Start over?</h2><p>${SLOT==='main'?'You set up the new company on the home page. Your current company is replaced only when you start the new one.':'This wipes your current company.'}</p><div class="row"><button class="btn red" data-act="${SLOT==='main'?'newCompany':'reset'}">Yes, new game</button><button class="btn alt" data-act="close">Keep playing</button></div>`;
  if(film&&entering&&!RM&&M.k!=='unlock')pendingShow=M.k==='listed'||M.raise>=1e9?2:1
  if(film)h=milestoneStage(M,h)
  if(M===LM||['need','evout','goal','unlock','pitchfail','dd','daily','listed','raided','attack','city','deck'].includes(M.k))h=`<button class="xclose" data-act="close" aria-label="Close">×</button>`+h;if(h.startsWith('<button class="xclose"'))h=h.replace(/<button class="btn alt" data-act="close"( style="margin-top:12px")?>Close<\/button>/g,'');
@@ -4458,6 +4463,7 @@ const A: any={
   if(v.startsWith('reg:'))return A.reg(v.slice(4));if(v==='build'){const i=Array.from({length:PLOT},(_,k)=>vci()*PLOT+k).find(k=>plotOpen(k)&&!S.b.some((b: any)=>b.i===k));if(i!=null){LM={k:'build',i};renderModal()}return}
   if(v==='hqup'){const h=S.b.find((b: any)=>b.t==='hq'&&b.i<PLOT);if(h){LM={k:'bld',i:h.i};renderModal()}return}if(A[v])A[v]()},
  askReset:()=>{LM={k:'reset'};renderModal()},
+ newCompany:(v: any)=>{try{sessionStorage.setItem('rw-again',JSON.stringify({retry:v==='retry',at:Date.now()}))}catch(e){}location.assign('/?again=1')},
  openRaise:async()=>{await send({type:'dismiss'});LM={k:'raise'};renderModal()},
  askRetire:()=>{LM={k:'retire'};renderModal()},retire:()=>{LM=null;send({type:'retire'})},
  guide:(v: any)=>send({type:'guide',i:+v}),buyback:()=>send({type:'buyback'}),
@@ -4536,7 +4542,10 @@ const A: any={
    something is missing, or the player already has a company, the cover lifts and the normal screen shows. */
 function homeLaunch(){const veil=document.createElement('div');veil.className='boot';veil.setAttribute('role','status');veil.innerHTML='<b>Runway</b><div class="boot-bar"><i></i></div><span>Opening your office…</span>';document.body.appendChild(veil);
  let tries=0;const done=()=>veil.remove(),later=()=>{if(++tries>80)done();else setTimeout(go,250)};
- const go=()=>{if(!MOUNTED)return done();if(!S||inflight)return later();if(S.phase!=='intro')return done();
+ const go=()=>{if(!MOUNTED)return done();if(!S||inflight)return later();
+  /* "Start your next company" and "Start a new game" send the player to the home page; the company there replaces this one */
+  if(S.phase!=='intro'){if(!HOME_SETUP.again||SLOT!=='main')return done();HOME_SETUP.again=false;RETRY=HOME_SETUP.retry;A.reset();
+   const st=HOME_SETUP.start;if(st&&st!=='serial'&&ORIGIN_KEYS.includes(st))ORIG=st;return later()}
   const n: any=$('#nm'),c: any=$('#co'),ct: any=$('#ct');if(!n||!c||!ct)return later();
   n.value=HOME_SETUP.founder;c.value=HOME_SETUP.company;if(CITIES.includes(HOME_SETUP.city))ct.value=HOME_SETUP.city;inSync();
   Promise.resolve(startGame(false)).catch(()=>{}).finally(done)};

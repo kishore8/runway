@@ -124,3 +124,4 @@ body:has(.first-night){background:#071321;color:#fff3db}
 .lane-desk .lane-back{margin-top:6px}
 .lane-desk .lane-back a{color:#ffcf7a;font-weight:600;text-underline-offset:3px}
 .lane-desk .lane-back a:focus-visible{outline:2px solid #ffcf7a;outline-offset:3px;border-radius:3px}
+.lane-desk .lane-retry{margin:0 0 14px;text-align:left;color:#ffcf7a}

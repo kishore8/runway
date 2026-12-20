@@ -12,6 +12,8 @@ const STORIES = [
   { id: 'heir', name: 'Family business', start: 'You start with family backing and an idea of your own.' },
   { id: 'returnee', name: 'Coming home', start: 'You start with savings from abroad and a market to relearn.' },
 ] as const;
+/* offered only to a founder who has finished a run; the game gives a second-timer this story when the start is left to it */
+const SECOND = { id: 'serial', name: 'Second-time founder', start: 'Your first startup did not make it. You know the mistakes now, and some investors remember you.' } as const;
 
 const BUSINESSES = [
   ['qcom', 'quick commerce'], ['upi', 'fintech'], ['saas', 'AI software'], ['health', 'healthtech'],
@@ -31,13 +33,29 @@ export default function HomeExperience() {
   const [company, setCompany] = useState('');
   const [error, setError] = useState('');
   const [launching, setLaunching] = useState(false);
-  const story = STORIES.find((s) => s.id === origin) ?? STORIES[0];
+  // a founder who has finished a run starts their next company here too, as a second-time founder by default
+  const [runs, setRuns] = useState(0);
+  const [again, setAgain] = useState<{ retry: boolean } | null>(null);
+  const stories = runs > 0 ? [SECOND, ...STORIES] : [...STORIES];
+  const story = stories.find((s) => s.id === origin) ?? stories[0];
   // A new visitor starts straight away as a guest (Supabase anonymous sign-in) instead of stopping at the sign-in page;
   // the game offers to save the company to Google later. Signed-in players skip the consent box.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [adult, setAdult] = useState(false);
   useEffect(() => {
-    browserClient().auth.getSession().then(({ data }) => setSignedIn(!!data.session)).catch(() => setSignedIn(false));
+    browserClient().auth.getSession().then(({ data }) => {
+      setSignedIn(!!data.session);
+      if (!data.session) return;
+      fetch('/api/me').then((r) => (r.ok ? r.json() : null)).then((me) => {
+        const n = Number(me?.founder?.runs) || 0;
+        if (n > 0) { setRuns(n); setOrigin('serial'); }
+      }).catch(() => {});
+    }).catch(() => setSignedIn(false));
+    // sent here by "Start your next company" or "Start a new game" in the game
+    try {
+      const a = JSON.parse(sessionStorage.getItem('rw-again') || 'null');
+      if (a && Date.now() - (+a.at || 0) < 30 * 60e3) setAgain({ retry: a.retry === true });
+    } catch { /* no hand-off */ }
   }, []);
 
   async function begin(event: FormEvent<HTMLFormElement>) {
@@ -47,10 +65,11 @@ export default function HomeExperience() {
     if (signedIn === false && !adult) { setError('Tick the box to confirm you are 18 or older and agree to the terms.'); return; }
     setError('');
     setLaunching(true);
-    const setup = { start: origin, sector, city, founder: founder.trim(), company: company.trim() };
+    const setup = { start: origin, sector, city, founder: founder.trim(), company: company.trim(), ...(again ? { again: true, retry: again.retry } : {}) };
     // The game consumes this once on arrival. Keep player names out of URLs.
     try {
       localStorage.setItem('runway-home-setup', JSON.stringify({ ...setup, at: Date.now() }));
+      sessionStorage.removeItem('rw-again');
     } catch {
       setError('Allow site storage to carry your choices into the game.');
       setLaunching(false);
@@ -102,6 +121,7 @@ export default function HomeExperience() {
               </g>
             </svg></h1>
    <p className="lane-tag">Every founder starts somewhere</p>
+   {again?.retry && <p className="lane-next lane-retry">Same market as last time: same climate, same luck. Pick your company and prove you have learned.</p>}
    {/* what the game is, in one line, before anything is asked of the visitor */}
     <form onSubmit={begin}>
       <label className="lane-field">Your name
@@ -127,7 +147,7 @@ export default function HomeExperience() {
       <fieldset className="lane-origin" aria-describedby="origin-detail">
         <legend>How it started</legend>
         <div className="lane-chips">
-          {STORIES.map(item => (
+          {stories.map(item => (
             <label key={item.id} className="lane-chip">
               <input type="radio" name="origin" value={item.id} checked={origin === item.id} onChange={() => setOrigin(item.id)} />
               <span>{item.name}</span>
