@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../lib/engine/core.ts';
 import { play } from './sim.ts';
+import * as A from '../lib/engine/accounts.ts';
 const T0 = Date.UTC(2026, 0, 5);
 
 test('key customers appear with names that fit the business, and launches come from the business type', () => {
@@ -137,12 +138,17 @@ test('launch names read naturally inside a sentence', async () => {
 });
 
 test('a food-delivery key account complains about the meals, not about shoppers on a shelf', () => {
-  const texts: string[] = [];
-  // a few games, so the check doesn't hang on whether one game happens to upset a key account
-  (E as any).setShockP(0); (E as any).setScaleDrag(0); // these games were picked for the message they reach; the balance settings would change their course
-  try { for (const seed of [351, 352, 353, 354]) { play(seed, 'diligent', 'food', 'Lagos', 2026, 'ng', undefined, { origin: 'laidoff', onStep: (s: any) => {
-    for (const m of s.inbox || []) texts.push(String(m.text));
-  } } as any); if (texts.some((t) => /the meals are not what you promised/.test(t))) break; } } finally { (E as any).setShockP(16); (E as any).setScaleDrag(1.6); }
-  assert.ok(!texts.some((t) => /shoppers are not picking it up/.test(t)), 'shelf language for a delivery business');
-  assert.ok(texts.some((t) => /the meals are not what you promised/.test(t)), 'the seed reaches an unhappy key account');
+  // Built directly, not from a seeded game: whether a seed reaches an unhappy key account changes with every balance
+  // tweak (this check broke on main twice, on Dec 19 and Dec 20), and the wording is what is under test here.
+  const say = (sector: string, arch: string) => {
+    const S: any = { clim: 1, phase: 'hq', mi: 12, acctAddAt: 12, inbox: [], accts: [{ id: 'a1', n: 'Harbour Kitchens', share: 0.1, sat: 10, since: 0, asked: -99, warn: 0, care: 'quality' }] };
+    const api: any = { sector, arch, ctry: 'ng', mrr: () => 1000000, quality: () => 0.8, supCov: () => 1, opsHealth: () => 80, price: () => 1, outage: () => false,
+      hh: () => 0, money: (v: number) => String(v), rival: () => '', log: () => {}, inboxAdd: (m: any) => S.inbox.push(m) };
+    A.accountsStep(S, api);
+    return S.inbox.map((m: any) => String(m.text)).join(' ');
+  };
+  const food = say('food', 'food');
+  assert.match(food, /the meals are not what you promised/, 'an unhappy food-delivery key account names the meals');
+  assert.doesNotMatch(food, /shoppers are not picking it up/, 'shelf language for a delivery business');
+  assert.match(say('chips', 'brand'), /shoppers are not picking it up/, 'a packaged-goods business still hears about the shelf');
 });
