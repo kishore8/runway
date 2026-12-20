@@ -1216,7 +1216,11 @@ function closeMonth(rev: any,sal: any,ops: any){
    ap(result.fx,'Podcast bookings')
    Track.remember(S,'customers',result.text,result.served===S.broadcast.target&&S.broadcast.answer!=='air:dodge')
    hbNudge('promise',result.served===S.broadcast.target && S.broadcast.answer!=='air:dodge'?1:0,.35)
-   inboxAdd({title:'Your podcast results',from:'The producer',text:result.text})
+   const {stage,served,target,closed,answer,retry}=S.broadcast
+   S.latestEpisode={stage,served,target,closed,answer,retry}
+   const terms=podcastEvidence(S.latestEpisode,S.mi)
+   recordPage('broadcast-'+S.mi,'After the interview',result.text)
+   inboxAdd({title:'Your podcast results',from:'The producer',text:result.text+(terms?' For six months, private investors will factor this into new offers. '+terms.note:'')})
    log(result.text,result.served===S.broadcast.target?'good':'bad')
   }
  }
@@ -1536,7 +1540,8 @@ function drawCard__(){S.cardWhy=''
  {const ad=arcDue(),tw=ad.filter(e=>String(e.id).startsWith('tw_'));if(tw.length||(ad.length&&rng()<.35)){S.arcCard={...arcEvent(tw.length?tw[0]:ad[rnd(ad.length)]),id:'arc'};S.card='arc';return save(),render()}}
  S.card=scriptedCard();save();render()}
 /* Saved at the decision, never reconstructed from current stats. */
-function recordPage(id:string,title:string,line:string,who='you',name=S.name){
+import {snapshot,podcastEvidence,type Moment} from './milestone-memory.ts'
+function recordPage(id:string,title:string,line:string,who='you',name=S.name,moment?:Moment){
  if(!S.clim)return
  const pages=S.storyPages||(S.storyPages=[])
  if(pages.some((p:any)=>p.id===id))return
@@ -1544,14 +1549,16 @@ function recordPage(id:string,title:string,line:string,who='you',name=S.name){
   const at=pages.findIndex((p:any)=>/^(lead|left|mentor)-/.test(p.id))
   pages.splice(at<0?2:at,1)
  }
- pages.push({id,mi:S.mi||0,title,line,who,name,own:S.own,cash:Math.round(S.cash),users:S.users||0})
+ const scene=moment||snapshot(S,id)
+ pages.push({id,mi:S.mi||0,title,line,who,name,own:S.own,cash:Math.round(S.cash),users:S.users||0,
+  city:S.city,company:S.co,level:S.b?.find((b:any)=>b.t==='hq')?.lvl||0,...(scene?{scene}:{})})
 }
 function roundPage(round:string){
  const line=S.goal===1?'I watched the bank balance change. Then I opened the hiring plan we’d put on hold.':
   S.goal===2?'The first question was about growth. The next one was about what we’d do if it stopped.':
   S.goal===3?'I used to know every person we hired. Today I asked who would be teaching them.':
   'I left the meeting with a date to aim for and a set of accounts to defend.'
- recordPage('stage-'+S.goal,round+' closed',line)
+ recordPage('stage-'+S.goal,round+' closed',line,'you',S.name,{kind:'round',amount:S.lastRaiseAmt})
 }
 function companyVoice(id:string,title:string){
  const partner=S.flags?.priya==='cofounder'&&!S.cofLeft
@@ -2538,12 +2545,13 @@ function partnerPitch__(x: any){x.pitched=1;const inv=INVD(x.id),asked=S.fr.aske
  return{k:'pitch',g:GOALS[S.fr.g],qs,step:0,inv:x.id,conf:Math.round(28+clim().cf+S.hype/5+Math.min(12,S.trophies/25)+(done('dpiit')?6:0)+(cityP().pitch||0)+(perk(8)?6:0)+(x.bonus||0)/2+(S.fr.lead===inv.likes?8:0)+hr.d),notes:[`Partner meeting at ${inv.n}`,...hr.notes]}}
 function makeSheet__(id: any,conf: any){const inv: any=INVD(id),g=GOALS[S.fr.g],comp=S.fr.sheets.length;
  if(inv.t==='govt'){const amt=Math.min(5000000,Math.max(1000000,Math.round(arr()*.4)));return{id,govt:1,pre:0,amt,inst:'Convertible debenture',liq:0,part:0,ratchet:'none',board:0,esop:0,proRata:0,foreign:0}}
- const h=rng(),pre=Math.round(arr()*rMult(g)*(.55+conf/100)*finM()*(1+(S.boardConf||0)/200)*(1+comp*.08)*(.85+h*.4)),dil=inv.t==='angel'&&S.fr.g===0?.04+rng()*.05:.12+rng()*.12;
- return{id,pre,amt:Math.round(pre*dil/(1-dil)),inst:inv.t==='angel'&&S.fr.g===0?'iSAFE note (issued as CCPS)':'CCPS',liq:h>.85?2:1,part:h>.6?1:0,ratchet:h>.72?'full':'broad',board:inv.t==='angel'?0:1,esop:[5,10,15][Math.floor(rng()*3)],proRata:inv.t==='angel'?0:1,foreign:inv.foreign?1:0,countered:0}}
+ const evidence=podcastEvidence(S.latestEpisode,S.mi)
+ const h=rng(),pre=Math.round(arr()*rMult(g)*(.55+conf/100)*finM()*(evidence?1+evidence.pct/100:1)*(1+(S.boardConf||0)/200)*(1+comp*.08)*(.85+h*.4)),dil=inv.t==='angel'&&S.fr.g===0?.04+rng()*.05:.12+rng()*.12;
+ return{id,pre,...(evidence?{episode:evidence.note}:{}),amt:Math.round(pre*dil/(1-dil)),inst:inv.t==='angel'&&S.fr.g===0?'iSAFE note (issued as CCPS)':'CCPS',liq:h>.85?2:1,part:h>.6?1:0,ratchet:h>.72?'full':'broad',board:inv.t==='angel'?0:1,esop:[5,10,15][Math.floor(rng()*3)],proRata:inv.t==='angel'?0:1,foreign:inv.foreign?1:0,countered:0}}
 function partnerDone(){const x=S.fr.inv.find((y: any)=>y.id===M.inv),n=invN(M.inv);{const mem=(S.imem&&S.imem[M.inv])||0;if(mem){M.conf=clamp(M.conf+mem);M.notes&&M.notes.push(`${mem>0?'+':''}${mem} because ${n} remembers how you treated them`)}}
  if(M.conf<35){x.st='pass';x.why='Partners passed after the meeting';log(`${n}'s partners passed.`,'bad');M={k:'evout',r:{t:`${n}'s partners passed. "Too early for us." Keep the other conversations going.`,fx:{}}};return}
  x.st='sheet';const sh=makeSheet(x.id,M.conf);S.fr.sheets.push(sh);log(`${n} sent a term sheet.`,'good');snd('win');
- M={k:'evout',r:{t:sh.govt?`${n} approved ${money(sh.amt)} as a convertible debenture. Open your fundraise to review it.`:`${n} sent a term sheet: ${money(sh.pre)} pre-money for ${money(sh.amt)}. Read the terms before you sign.`,fx:{},raise:1}}}
+ M={k:'evout',r:{t:sh.govt?`${n} approved ${money(sh.amt)} as a convertible debenture. Open your fundraise to review it.`:`${n} sent a term sheet: ${money(sh.pre)} pre-money for ${money(sh.amt)}. ${sh.episode||'Read the terms before you sign.'}`,fx:{},raise:1}}}
 function counter(k: any,v: any){const f=S.fr,sh=f&&f.sheets[k];if(!sh||sh.countered||sh.govt)return 'bad';const terms=dealOutlook(sh.id),roll=rng()*100
  sh.countered=1;const n=invN(sh.id)
  if(roll<terms.accept){if(v===0){sh.pre=Math.round(sh.pre*1.12);sh.amt=Math.round(sh.amt*1.12);log(`${n} agreed to a 12% higher valuation.`,'good');toast(`${n} raised their offer`)}

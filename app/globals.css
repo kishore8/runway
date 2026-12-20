@@ -1566,3 +1566,20 @@ body.stage .shell.ph-garage #below .rw-partner .choices .btn{min-width:0;min-hei
  @keyframes rw-memory-pan{from{transform:scale(1.12) translateX(-2%)}to{transform:scale(1.025)}}
  @keyframes rw-memory-enter{from{opacity:.2;transform:translateY(8px)}}
 }
+
+.rw-recap .rw-last-mile{position:absolute;bottom:0;left:0;width:100%;height:auto;pointer-events:none}
+.rw-memory-facts{display:flex;flex-wrap:wrap;gap:6px 18px;padding:10px 0;margin:4px 0 14px;color:#ffda9d;border-block:1px solid #adc8ed33;font-variant-numeric:tabular-nums}
+.rw-recap .rw-evening>svg:first-child{filter:saturate(.6) brightness(.7)}
+.rw-recap footer .btn{min-width:0;padding-inline:6px;white-space:normal}
+@media(prefers-reduced-motion:no-preference){
+ .rw-last-mile .rw-city-bus{animation:rw-last-route 9s cubic-bezier(.35,0,.25,1) both}
+ .rw-last-mile .rw-commuter{animation:rw-platform 5s ease-in-out infinite alternate}
+ .rw-last-mile .rw-salute{transform-origin:4px 20px;animation:rw-waving 1s ease-in-out 4 alternate}
+ @keyframes rw-last-route{
+  0%{transform:translateX(-355px)}
+  32%,57%{transform:translateX(-175px)}
+  100%{transform:translateX(210px)}
+ }
+ @keyframes rw-platform{to{transform:translateX(4px)}}
+ @keyframes rw-waving{to{transform:rotate(-55deg)}}
+}
