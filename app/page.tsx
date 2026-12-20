@@ -19,7 +19,6 @@ export default function Home() {
               </g>
             </svg>
           </h1>
-          <p>A startup strategy game set in India</p>
           <nav aria-label="Game menu">
             <a className="title-play" href="#start">Play <span aria-hidden="true">↓</span></a>
           </nav>
