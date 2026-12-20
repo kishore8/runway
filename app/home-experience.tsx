@@ -72,7 +72,6 @@ export default function HomeExperience() {
             </svg></h1>
    <p className="lane-tag">Every founder starts somewhere</p>
    {/* what the game is, in one line, before anything is asked of the visitor */}
-   <p className="lane-pitch">Build a startup from a rented garage to the stock exchange, one hard choice at a time.</p>
     <form onSubmit={begin}>
       <label className="lane-field">Your name
         <input className="lane-in" autoComplete="given-name" placeholder="Founder name" maxLength={20} value={founder} onChange={e => setFounder(e.target.value)} required />
