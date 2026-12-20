@@ -731,6 +731,10 @@ function shareCapacity(a:any){
  log('Reserved '+fmt(opt.slots)+' customer slots for '+d.name+'.')
 }
 
+/** New customers each garage teammate (the co-founder included) brings in every month. */
+const GARAGE_TEAM_NU=14;
+/** What saying yes to the co-founder brings, from the card's own numbers: the co-founder card shows it beside what she costs. */
+export function partnerBrings(){const c=G.find((x: any)=>x.id==='cofounder'),f=(c&&c.c[0].fx)||{},solo=(c&&c.c[1].fx)||{};return{users:GARAGE_TEAM_NU*(f.team||1),morale:f.morale||0,hype:f.hype||0,soloMorale:solo.morale||0}}
 const garagePay=(team:number)=>Math.round(team*120000*cityMul('sal')*salCut())
 const salG=()=>garagePay(S.team),opsG=()=>Math.round((90000+sec().extra)*cityMul('ops')*(S.opsAdj||1));
 const burn=()=>salG()+opsG()+lev().budget+cogs(mrr());
@@ -1312,7 +1316,7 @@ function resolveMonth__(){const i: any=sec();
   return rule&&!S.reg[id]&&rng()<rule.chance?rule.amount:0
  }
  const gr=.11*(S.hype/50+.15)*i.g*(1+aff())*(S.morale<30?.4:1)*(1-.2*crowd())*growthMul()*((S.chx&&S.chx.g)||1);
- const nu=Math.round(S.users*gr+10+S.team*14+lev().budget/cacV());const churn=S.morale<30?Math.round(S.users*.06):0;
+ const nu=Math.round(S.users*gr+10+S.team*GARAGE_TEAM_NU+lev().budget/cacV());const churn=S.morale<30?Math.round(S.users*.06):0;
  S.users=Math.max(0,S.users+nu-churn);const rev=mrr(),bn=burn(),cg=cogs(rev);S.cash+=ACC(rev,salG(),bn-salG());
  S.hype=Math.round(S.hype*.88+3);S.morale=clamp(S.morale-3);S.month++;stat('month');S.mi=S.month-1;alUse();const pipe0=S.pipeU||0;climStep();const piped=Math.max(0,pipe0-(S.pipeU||0));ageMonth();S.hist.push(rev);S.peak=Math.max(S.peak,rev);
  const pen: any=[];for(const id in S.reg){const g: any=S.reg[id];if(!g.ok&&!g.hq&&S.month>=g.at){g.ok=1;log(`Approved: ${RG(id).name}.`,'good')}}
@@ -3174,7 +3178,8 @@ function cinema(){if(S.phase==='intro'||QUIET)return;S.msd=S.msd||{};monthGoal()
  if(S.ch!=null&&S.ch>0)for(let i=1;i<=S.ch&&i<CHAPTERS.length;i++)add('ch'+i,'Chapter '+(i)+': '+CHAPTERS[i-1].title)}
 const streakN=()=>S.streak||0;
 const int=(v: any,lo: any,hi: any): any=>{const n=Math.floor(Number(v));return Number.isFinite(n)&&n>=lo&&n<=hi?n:null};
-const INFO=['need','unlock','goal','evout','pitchfail','dd','daily','qres','listed','raided','deck','yearend'];
+/* 'quiz': the Playbook question after a filing is an offer, not a gate. Closing it skips the question (no reward, no penalty). */
+const INFO=['need','unlock','goal','evout','pitchfail','dd','daily','qres','listed','raided','deck','yearend','quiz'];
 function collectAll(){let c=0,u=0;S.b.forEach((b: any)=>{if(!b.lvl||b.up||!b.s)return;const p=prod(b);if(!p)return;if(p.u==='₹'){c+=b.s;S.cash+=IN(b.s,'collect','Collected from buildings');S.fin.cur.rev+=b.s}else{const add=Math.max(0,Math.min(b.s,cap()-S.users));S.users+=add;u+=add}b.s=0});if(c||u){stat('collect');snd('coin');toast(`Collected ${money(c)}${u?' and '+fmt(u)+' '+U():''}`)}}
 /* ---------- story arcs: multi-part scenarios that remember what you chose ----------
    Each step is an event with an arc label, a few lines of dialogue from the cast, and choices that set a flag.
