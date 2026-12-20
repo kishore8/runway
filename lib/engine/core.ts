@@ -3628,13 +3628,18 @@ function founderTime(a:any){
  const error=spendTime(S,a)
  if(error)return error
  const choice=info.scene.choices[a.k]
- if(info.person&&choice.trust)personRemember(info.person,{}, {m:({2:a.k?'rehearsed a pitch with me':'took a Sunday walk with me',3:'included me in the celebration',4:'made a weekend swap with me',5:a.k?'broke our weekend agreement':'honoured our weekend agreement',6:a.k?'took the interview alone':'shared the interview with me',7:a.k?'opened for another weekend':'protected our time off'} as Record<number,string>)[info.n],trust:choice.trust},false)
+ if(info.person&&choice.trust)personRemember(info.person,{}, {m:({2:a.k?'rehearsed a pitch with me':'took a Sunday walk with me',3:'included me in the celebration',4:'made a weekend swap with me',5:a.k?'broke our weekend agreement':'honoured our weekend agreement',6:a.k?'took the interview alone':'shared the interview with me',7:a.k?'opened for another weekend':'protected our time off',8:'trusted me with the evening calls',9:a.k?'kept the customer meeting to yourself':'let me run the customer meeting'} as Record<number,string>)[info.n],trust:choice.trust},false)
  recordPage('home-'+info.n,info.scene.title,choice.note)
  log(choice.note)
 }
 function laterStep(){if(!S.clim||S.phase==='over'||QUIET)return;
  const note=homecoming(S)
- if(note){recordPage(S.personalTime.closing?'home-close':'home-return','Six months later',note);log(note,'good');inboxAdd({title:'Six months later',from:'Your notebook',text:note})}
+ if(note){
+  const year=!!S.personalTime.legacy,title=year?'One year later':'Six months later'
+  recordPage(year?'home-legacy':S.personalTime.closing?'home-close':'home-return',title,note)
+  log(note,'good')
+  if(!year)inboxAdd({title,from:'Your notebook',text:note})
+ }
  /* random and server-only: the browser's guess skips it, the server's answer brings it */inboxStep();reviewFinanceOrder();peopleStep();delegateMonth();pledgeStep();habitMonth();cbStep();const due=(S.later||[]).findIndex((x: any)=>x.at<=(S.mi||0));
  if(due>=0){const x: any=S.later.splice(due,1)[0],L=(LATER as any)[x.k];if(L){const fx=L.fx(arr()),c0=S.cash,u0=S.users,m0=S.morale;ap(fx,L.title);trailPush('It came back: '+L.title,'later',S.cash-c0,S.users-u0,S.morale-m0);log(`${L.title}: ${L.text}`,fx.cash<0||fx.hype<0||fx.usersPct<0?'bad':'good');inboxAdd({title:'It came back: '+L.title,text:L.text,from:L.from||advisor(),fx,applied:1})}}
  if(S.phase==='hq'){const a=ARCH(),x: any={hype:S.hype,qual:mQual(),consumer:a!=='software',regulated:['fintech','marketplace','health','food'].includes(a),share:mShare(),mi:S.mi||0,heads:heads(),finLead:st('fin')+st('cfo')>0,cash:S.cash,rivalStr:S.rival?S.rival.str:.5,winter:!!(S.clim&&S.clim.k==='winter'),goal:S.goal||0};

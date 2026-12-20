@@ -1543,3 +1543,26 @@ body.stage .shell.ph-garage #below .rw-partner .choices .btn{min-width:0;min-hei
  @keyframes receipt-stamp{0%{opacity:0;transform:scale(1.65) rotate(-15deg)}70%{transform:scale(.94) rotate(-5deg)}}
  @keyframes receipt-voice{from{opacity:0;transform:translateY(6px)}}
 }
+
+/* A player controls the pace of the final memories. */
+.rw-recap-link{width:100%;min-height:46px;margin:6px 0 14px}
+.rw-recap{position:relative;isolation:isolate;overflow-wrap:anywhere}
+.rw-recap header,.rw-recap footer,.rw-frames{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rw-recap header{padding-right:40px}
+.rw-recap header span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.rw-frames{gap:4px;margin:12px 0}
+.rw-frames i{height:3px;border-radius:4px;flex:1;background:#526076}
+.rw-frames .lit{background:#ffbf67}
+.rw-recap-art{position:relative;overflow:hidden;isolation:isolate;aspect-ratio:8/3;max-height:26dvh;border-radius:14px;margin-bottom:15px;background:#142039}
+.rw-recap-art>svg:first-child{display:block;width:100%;height:100%;object-fit:cover}
+.rw-recap small{color:#ffc579;letter-spacing:.05em;font-weight:650}
+.rw-recap footer{position:sticky;bottom:0;padding:10px 0 max(10px,env(safe-area-inset-bottom));background:var(--panel,#172136);z-index:2}
+.rw-recap footer button{min-height:46px;flex:1;touch-action:manipulation}
+.rw-recap .rw-voice p{line-height:1.5}
+.rw-journal [data-act=personalPick],.rw-journal [data-act=planTime]{white-space:normal;min-height:48px}
+@media(prefers-reduced-motion:no-preference){
+ .rw-recap-art>svg:first-child{animation:rw-memory-pan 8s ease-out both}
+ .rw-recap [aria-live]{animation:rw-memory-enter .35s ease-out both}
+ @keyframes rw-memory-pan{from{transform:scale(1.12) translateX(-2%)}to{transform:scale(1.025)}}
+ @keyframes rw-memory-enter{from{opacity:.2;transform:translateY(8px)}}
+}

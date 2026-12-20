@@ -2,7 +2,7 @@
 type Decision = {label:string, note:string, energy:number, buzz:number, bond:number, trust?:number}
 type Moment = {title:string, text:string, choices:Decision[]}
 type Entry = {month:number, pick:number, note:string}
-type Life = {bond:number, entries:Entry[], due:number, payoff?:string,partnerId?:string,partnerName?:string,closing?:string,coveredBy?:string}
+type Life = {bond:number, entries:Entry[], due:number, payoff?:string,partnerId?:string,partnerName?:string,closing?:string,coveredBy?:string,reader?:string,readerName?:string,legacy?:string}
 const choice=(label:string,note:string,energy:number,buzz:number,bond:number,trust=0):Decision=>
  ({label,note,energy,buzz,bond,trust})
 
@@ -21,6 +21,10 @@ export function calendar(s:any){
  const trusted=!!colleague&&colleague.trust>=60
  const touring=life.entries[5]?.pick===1
  const opening=({student:'A classmate sends a photo of the desk where you started.',serial:'You find an old calendar from your last company. Every Sunday is full.',heir:'Someone has left the family shop keys on your desk.',returnee:'A friend from abroad asks if the move was worth it.',quit:'An old colleague asks if you miss having weekends.',laidoff:'You find your old office pass at the bottom of a drawer.'} as Record<string,string>)[s.origin]||'You find the first receipt from '+s.co+'.'
+ const reader=n===8?colleague:(s.ppl||[]).find((p:any)=>p.id===life.reader&&!p.gone)
+ const firstNight=life.entries[0]?.pick===0
+ const invite=life.entries[8]?.pick===0
+ const delegated=life.entries[9]?.pick===0
  const scenes:Moment[]=[
   {title:'One chair left',text:'Dinner is on the table. '+buyer+' has offered to introduce you to a buyer tonight. Someone at home asks whether to keep your plate warm.',
    choices:[choice('Put the phone away','I ate with everyone. The buyer had already left.',6,-2,2),
@@ -45,14 +49,23 @@ export function calendar(s:any){
     choice('Take the interview alone','Only my name was in the headline.',-2,backed?8:5,-1,partner?-6:0)]},
   {title:'The spare set of keys',text:(agreed&&touring?'Someone has circled the Sunday you missed. ':life.bond>=4?'Your place at the table is set. ':'Nobody expects you before midnight. ')+(partner?partner.n+' asks whether the rota still means anything.':'The team is waiting for your decision about weekend hours.'),
    choices:[choice(agreed&&touring?'Apologise and cover the next shift':'Keep the weekend free','I locked the door and put the keys away.',stressed?9:4,-3,3,partner?6:0),
-    choice('Open for one more weekend','I turned the sign back to open.',-5,6,-2,partner?-5:0)]}
+    choice('Open for one more weekend','I turned the sign back to open.',-5,6,-2,partner?-5:0)]},
+  {title:'The photo in the family chat',text:opening+' '+(firstNight?'There is a second photo of you at dinner, phone face down.':'Someone zooms in on your empty chair at that first dinner.')+' Everyone wants to meet there again. '+(reader?reader.n+' offers to hold the phone for the evening.':'The booking and your last customer call overlap.'),
+   choices:[choice(reader?'Leave the phone with '+reader.n:'Move the last call to tomorrow','We took the photo again. This time I was in it.',6,-3,3,reader?4:0),
+    choice('Keep the call and join by video','Someone propped a screen against the water jug so I could see everyone.',-2,5,-1)]},
+  {title:'A name under mine',text:(invite?'The photo is pinned above my desk. ':'I still have the screenshot of dinner. ')+(reader?reader.n+' asks to run the next customer meeting.':life.readerName?life.readerName+' has left. The team asks for a handover.':'Every customer question still lands on my phone.'),
+   choices:[choice(reader?'Let '+reader.n+' chair the meeting':'Write the handover together','I left the room before the first question. Nobody called me back in.',3,-2,2,reader?6:0),
+    choice('Keep every decision with me','The buyer got an answer in minutes. My phone rang through dinner.',-4,6,-2,reader?-4:0)]},
+  {title:'The last train home',text:(delegated?'The handover has had a few months to settle. ':'My number is still the first one people call. ')+(s.handover?.stage==='lost'?'A customer who left wants to talk. ':buyer+' wants to talk about next year. ')+(life.bond>=4?'Someone is waiting at the station.':'Nobody knows what time I am coming home.'),
+   choices:[choice('Take the train and call tomorrow','For the length of the journey my phone stayed in my bag.',5,-2,2),
+    choice('Stay for the conversation','We drew the next year on a paper napkin. I missed the last train.',-3,6,-1)]}
  ]
- const scene=scenes[n]||null
+ const scene=n===8&&(!life.closing||wait)?null:scenes[n]||null
  if(scene)for(const c of scene.choices){
   c.buzz=Math.max(-Math.floor(s.hype),Math.min(100-s.hype,c.buzz))
   c.energy=Math.min(100-s.morale,c.energy)
  }
- const person=n>=5?partner||undefined:colleague
+ const person=n>=8?reader:n>=5?partner||undefined:colleague
  return {life,n,wait,friend,person,scene:n===4&&!life.payoff?null:scene,total:scenes.length}
 }
 
@@ -67,9 +80,10 @@ export function spendTime(s:any,a:any){
  if(info.person&&pick.trust)info.person.trust=clamp((info.person.trust??50)+pick.trust)
  const life=info.life
  if(info.n===4&&info.person&&pick.trust&&a.k===0){life.partnerId=info.person.id;life.partnerName=info.person.n}
+ if(info.n===8&&info.person){life.reader=info.person.id;life.readerName=info.person.n}
  life.entries.push({month:s.mi,pick:a.k,note:pick.note})
  life.bond+=pick.bond
- life.due=s.mi+(info.n===3||info.n===7?6:3)
+ life.due=s.mi+(info.n===10?12:info.n===3||info.n===7?6:3)
  s.personalTime=life
  return null
 }
@@ -86,7 +100,23 @@ export function homecoming(s:any){
   if(backed){partner.xp=(partner.xp||0)+2;life.coveredBy=partner.id}
   const line=backed?partner.n+' ran the shift without calling me. They gained 2 XP.':life.partnerName&&!partner?'I took '+life.partnerName+' off the old rota. I wish we had talked sooner.':life.bond>=4?'This time nobody asked whether I was staying for dinner.':'I came home to a covered plate. Tomorrow I will try again.'
   life.closing=line+' Morale +'+Math.round(s.morale-before)+'.'
+  life.due=s.mi+3
   return life.closing
+ }
+ if(life.entries.length===11&&!life.legacy){
+  const reader=life.reader&&(s.ppl||[]).find((p:any)=>p.id===life.reader&&!p.gone)
+  const shared=life.entries[9].pick===0
+  const home=life.entries[10].pick===0
+  const trusted=shared&&reader&&reader.trust>=65
+  if(trusted){reader.xp=(reader.xp||0)+4;reader.trust=Math.min(100,reader.trust+4)}
+  const before=s.morale,buzz=s.hype
+  s.morale=Math.min(100,before+(home&&life.bond>=4?8:home?4:0)+(trusted?4:0))
+  s.hype=Math.min(100,buzz+(home?0:6))
+  const line=trusted?reader.n+' ran the annual meeting. I took a seat in the audience. +4 XP.':
+   shared?'The handover survived a year. Customers now ask for the team by name.':'A year later, I am still the only person who can sign off a deal.'
+  life.legacy=line+(home?' There is a place for me in the new family photo.':' I kept the napkin. The figures are fading.')+
+   (s.morale>before?' Morale +'+Math.round(s.morale-before)+'.':'')+(s.hype>buzz?' Hype +'+Math.round(s.hype-buzz)+'.':'')
+  return life.legacy
  }
  if(life.entries.length!==4||life.payoff)return
  if(life.bond>=4){
