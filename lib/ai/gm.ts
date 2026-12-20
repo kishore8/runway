@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { adminClient } from '@/lib/supabase/server';
 import { limited } from '@/lib/http/rate';
 import { aiContext, type GameState } from '@/lib/engine/core';
-import { HONEST, askRule, replyShape, type MoveTarget } from './move-rules';
+import { HONEST, askRule, replyShape, type MoveTarget } from './move-rules.ts';
 import { track } from '@/lib/ops/track';
 
 /* The SDK default is a 10-minute timeout with 2 retries, far past the routes' 30-second limit
