@@ -20,12 +20,19 @@ Play the [opening](https://runwaygame.app/play) on a phone and desktop using a f
 
 The latest local run passed 157 targeted tests. Separate checks covered 12 buyer animation paths and model construction for 16 industries. Live visual quality, device performance and retention remain unverified.
 
+## Adaptive decisions · local verification
+
+- [x] Compared identical seed and finances with different customer decisions. Repeated subsidies or solo delivery reduce the smaller angel cheque by 5% of the original amount. Sharing a repeated service workload adds 5%. The investor explains the change. The original cheque, both stakes and the option to decline are unchanged.
+- [x] Simulated rivals remember two explicit responses to price cuts across the inbox and event cards. Only different months within 30 months count. An opposite reply breaks the pattern. Existing prompts gain a comparison or customer outreach option. No additional event is scheduled.
+- [x] Checked save/reload, duplicate answers, legacy saves without a helper record, and neutral treatment of friends. The rules use local history only.
+- [ ] Playtest the explanations and measure how often the tactics appear in ordinary games. Check whether the 5% adjustment and 30-month window feel fair before tuning. Cross-player learning and real-world calibration remain separate work.
+
 ## Remaining work in priority order
 
 | Priority | Work | Completion check |
 | --- | --- | --- |
 | P0 | Mobile UX and performance | Test small and large phones, touch, reduced motion and slow devices. Recheck hiring dropdowns, city controls, HQ builds, save/resume and WebGL recovery. Record frame times before and after fixes. |
-| P1 | Learning engine v2 | Audit existing signals and samples. Start with one player habit and compare identical seeded runs. Show why the response changed, preserve critical events and verify save/reload determinism. Treat cross-player learning and real startup benchmarks as separate unverified work. |
+| P1 | Learning engine v2 | Audit training samples and extend paired tests to later funding rounds, employee promises and critical events. Treat cross-player learning and real startup benchmarks as separate unverified work. |
 | P1 | Continuous play and replayability | Check whether a founder can do useful work while waiting. Make one activity affect a later negotiation. Compare a second company with the first for repeated stories and inconsistent callbacks. |
 | P1 | Cinematic outcomes | Play through funding, acquisition, bankruptcy and IPO. Show actual stakes, payout, people and consequences. Verify skip, replay, reduced motion and no duplicate rewards. |
 | P2 | Living cities | Compare Bengaluru, Hyderabad and Mumbai at the same campus level. Improve local landmarks, employee routes and visible construction stages within the measured phone performance budget. |

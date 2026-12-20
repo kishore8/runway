@@ -1184,12 +1184,13 @@ function handoverStep(){
  recordPage('handover-'+h.stage,title,line)
  if(h.stage==='lost')inboxAdd({title,from:'Sales',text:line+' '+handoverNote(S,h)})
 }
+import {priceResponse,rememberPrice} from '../engine2/brain/price-response.ts'
 function rivalStep__(){if(S.phase!=='hq')return;if(!S.rival)S.rival={...rivalS(),n:RIV()};rivalBrain();const r=S.rival,h=S.hist||[],g: any=h.length>1&&h[h.length-2]>0?h[h.length-1]/h[h.length-2]-1:0,pe=lev().price*(1-lev().disc/100);
  let mv: any=MK.rivalMonth(r,pe,g,mVal(),rng());
  /* friends as rivals: their real price and size replace the made-up rival's; a real price cut is news */
  {const f=S.frRival;if(f){const share=f.users/(f.users+Math.max(1,S.users)),was=r.fr&&r.n===f.n?r.price:null;mv={rival:{n:f.n,fr:f.by,price:f.price,str:Math.round(Math.min(.9,Math.max(.15,.15+share*.75))*100)/100},news:was!=null&&f.price<=was-.05?'priceCut':was!=null&&f.price>=was+.05?'priceUp':null}}
   else if(r.fr){const keep=S.rival;S.rival=null;const base=rivalS();S.rival=keep;mv={rival:{...base,n:RIV(),fr:undefined},news:null};log(`${r.n} is no longer competing with you in ${S.city}.`,'good')}}
- S.rival={...r,...mv.rival};const n=S.rival.fr?`${S.rival.fr}'s ${S.rival.n}`:r.n,np=S.rival;
+ S.rival={...r,...mv.rival};if(S.rival.fr||r.fr||r.n!==S.rival.n)delete S.rival.priceReplies;const n=S.rival.fr?`${S.rival.fr}'s ${S.rival.n}`:r.n,np=S.rival;
  handoverStep()
  partnerMonth()
  if(mv.news==='priceUp')log(`${n} raised prices to ${Math.round(np.price*100)}% of normal. Some of their customers are shopping around.`,'good');
@@ -1199,10 +1200,10 @@ function rivalStep__(){if(S.phase!=='hq')return;if(!S.rival)S.rival={...rivalS()
    return
   }
   S.cutPrompt={name:n,mi:S.mi||0};const cut=Math.round((1-np.price)*100),nl=Math.max(.7,Math.round((lev().price-.1)*100)/100),inv=Math.max(150000,Math.round(mrr()*.15));
-  S.pendingEv={title:`${n} cuts prices to ${cut}% below normal`,text:`Your rival ${n} has noticed you undercutting them and is fighting back. Price-sensitive customers will compare. You charge ${Math.round(lev().price*100)}% of the normal price${lev().disc?` with a ${lev().disc}% discount`:''}.`,c:[
-   {l:`Match them (price to ${Math.round(nl*100)}%)`,lev:{price:nl},t:'You keep your customers. Every sale now earns less.'},
+  S.pendingEv=priceResponse(np,S.mi,lev().price,{title:`${n} cuts prices to ${cut}% below normal`,text:`Your rival ${n} has noticed you undercutting them and is fighting back. Price-sensitive customers will compare. You charge ${Math.round(lev().price*100)}% of the normal price${lev().disc?` with a ${lev().disc}% discount`:''}.`,c:[
+   {l:`Lower your price to ${Math.round(nl*100)}%`,lev:{price:nl},t:'You keep your customers. Every sale now earns less.'},
    {l:`Keep your price, improve the product (${money(inv)})`,fx:{cash:-inv,hype:4,morale:3},t:'Customers who care about quality stay. Some bargain hunters leave.'},
-   {l:'Keep your price and wait',fx:{},t:'Some customers try them. If your product is better, many come back.'}]}}
+   {l:'Keep your price and wait',fx:{},t:'Some customers try them. If your product is better, many come back.'}]})}
  else if(mv.news==='raised')log(`${n} raised a new round to fight you for customers. Competition just got tougher.`,'bad');
  else if(mv.news==='weakened')log(`${n} is losing customers to you. Your better value is paying off.`,'good');
  else if(mv.news==='priceUp')log(`${n} raised its prices back toward normal.`)}
@@ -1439,7 +1440,7 @@ function openingCrisis(){
  const pilot=f.pilot&&!f.pilotClosed?f.pilot:null
  const person=foundingEmployee()
  const price=f.rivalMet==='price',service=f.rivalMet==='service'
- const help=person?.n||(f.priya==='cofounder'?castName(S,'priya'):'')
+ const help=person?.n||(f.priya==='cofounder'&&!S.cofLeft?castName(S,'priya'):'')
  const problem=price?'The launch discount spread beyond the first group. Every new request now costs you money.':
   service?'Your personal calls worked. Now everyone expects an immediate reply and the queue has doubled.':
   f.rivalMet==='ignore'?rival+' is offering free setup. Customers who never heard back from you are asking to leave.':
@@ -1457,12 +1458,14 @@ function openingCrisis(){
   c:[{l:`Cover the extra cost · ${money(cost)}`,fx:{cash:-cost,usersPct:12,hype:2},flag:flag('rescue'),
       t:`${buyer} stays and brings the next group. You paid for the extra capacity.`},
      {l:(help?'Split the backlog with '+help:'Work through the backlog yourself')+' · −'+teamwork+' morale',
-      fx:{morale:-teamwork,usersPct:person?.tr==='ambitious'?9:6},flag:flag('hands'),
+      fx:{morale:-teamwork,usersPct:person?.tr==='ambitious'?9:6},flag:{...flag('hands'),backlogHelper:help},
       t:(help?help+' takes the first shift. ':'You work past midnight. ')+buyer+' agrees to a smaller rollout and keeps the group together.'},
      {l:'Set a firm limit and risk losing customers',fx:{usersPct:-6,morale:4},flag:flag('limit'),
       t:`${buyer} appreciates the honest answer. Some of the group switch to ${rival}.`}],
   learn:'Revenue can grow while cash runs out. A limit on what you promise each buyer protects the next payroll.'}
 }
+
+import {angelResponse} from '../engine2/brain/angel.ts'
 
 function angelMeeting(){
  const f=S.flags,base=S.openingRevenue,latest=mrr()
@@ -1473,11 +1476,14 @@ function angelMeeting(){
  const pct=10+(tight?2:0)-(growing?1:0)-(kept?1:0)
  const amt=Math.max(1000000,Math.round(burn()*6/100000)*100000)
  const counterPct=pct-3-(S.priorChoice==='counter'?1:0)
- const counterAmt=Math.round(amt*(growing&&kept ? .8 : tight ? .5 : .65)/1000)*1000
+ const standard=Math.round(amt*(growing&&kept ? .8 : tight ? .5 : .65)/1000)*1000
+ const response=S.firstOrder?angelResponse(f,f.backlogHelper):null
+ const change=response?Math.round((amt*response.points/100)/1000)*1000:0
+ const counterAmt=standard+change
  const context=f.crisisMet==='hands'?'You cleared the backlog without buying extra capacity.':
   f.crisisMet==='rescue'?'You paid to keep the customer group together.':
   f.crisisMet==='limit'?'You protected cash but lost some of the group.':'I have been following your sales.'
- const evidence=[...(S.priorChoice==='counter'?['Your negotiation at '+S.prevCo+' saves another point on the counteroffer']:[]),growth==null?'No comparable revenue yet':`Monthly revenue ${growth>0?'+':''}${growth}% since the rival arrived`,
+ const evidence=[...(response?[`Smaller cheque: ${money(standard)} ${change>0?'+':'−'} ${money(Math.abs(change))} = ${money(counterAmt)} at the same ${counterPct}% stake. ${response.reason}`]:[]),...(S.priorChoice==='counter'?['Your negotiation at '+S.prevCo+' saves another point on the counteroffer']:[]),growth==null?'No comparable revenue yet':`Monthly revenue ${growth>0?'+':''}${growth}% since the rival arrived`,
   growing?'Growth earned 1 point less dilution':'15% growth earns 1 point less dilution',
   ...(kept?['Keeping the group earned 1 point less dilution']:[]),...(tight?['Under two months of runway adds 2 points']:[])]
  function terms(cash:number,stake:number,decision:string){
@@ -1485,7 +1491,8 @@ function angelMeeting(){
    t:`The angel wires ${money(cash)} to ${S.co} for ${stake}%. You retain ${Math.round(S.own*(100-stake)/10)/10}%.`}
  }
  return {id:'arc',beat:'angel',title:'Your first investment offer',evidence,
-  text:`“${context} I can put ${money(amt)} into ${S.co} for ${pct}%. I’ll take a smaller stake for a smaller cheque.”`,
+  text:response?`“${response.reason} For ${counterPct}%, I’ll offer ${money(counterAmt)}. That’s ${money(Math.abs(change))} ${change>0?'more':'less'} than I planned.”`:
+   `“${context} I can put ${money(amt)} into ${S.co} for ${pct}%. I’ll take a smaller stake for a smaller cheque.”`,
   c:[terms(amt,pct,'took'),terms(counterAmt,counterPct,'negotiated'),
    {l:'Decline funding',stake:0,fx:{morale:3},flag:{angelMet:'declined'},t:'You decline the cheque. Everyone keeps their current stake.'}],
   learn:'New shares dilute every existing shareholder. A smaller cheque preserves ownership but leaves less time to reach the next milestone.'}
@@ -3972,10 +3979,10 @@ function rivalBrain__(){const r=S.rival;if(!S.clim||!r||S.phase!=='hq'||QUIET)re
   inboxAdd({title:`${r.n} raised a big round`,from:'Market news',text:`${r.n} raised money at a high valuation. Expect bigger ad budgets and better offers for your customers this year.`});r.acted=mi}
  // the price-cutter strikes first when you grow fast
  const h=S.hist||[],g=h.length>1&&h[h.length-2]>0?h[h.length-1]/h[h.length-2]-1:0;
- if(r.p==='cutter'&&g>.06&&mi-(r.cut||0)>=6&&rng()<.4&&!S.pendingEv){r.cut=mi;r.price=Math.max(.65,Math.round((r.price-.1)*100)/100);
-  inboxAdd({title:`${r.n} cut prices to win back customers`,from:r.n,text:`You grew ${Math.round(g*100)}% last month and ${r.n} noticed. They now charge ${Math.round(r.price*100)}% of the normal price.`,exp:mi+2,c:[
-   {l:'Match them for three months',lev:{price:Math.max(.7,Math.round((lev().price-.1)*100)/100)},t:'You hold your customers. Margins get thinner.'},
-   {l:'Hold your price and lean on quality',fx:{hype:2},t:'Bargain hunters try them. Many come back.'}]})}
+ if(r.p==='cutter'&&g>.06&&mi-(r.cut||0)>=6&&rng()<.4&&!S.pendingEv&&!S.frRival&&!r.fr&&r.price>.65){r.cut=mi;r.price=Math.max(.65,Math.round((r.price-.1)*100)/100);
+  inboxAdd(priceResponse(r,mi,lev().price,{title:`${r.n} cut prices to win back customers`,from:r.n,text:`You grew ${Math.round(g*100)}% last month and ${r.n} noticed. They now charge ${Math.round(r.price*100)}% of the normal price.`,exp:mi+2,c:[
+   {l:`Lower your price to ${Math.round(Math.max(.7,lev().price-.1)*100)}%`,lev:{price:Math.max(.7,Math.round((lev().price-.1)*100)/100)},t:'You hold your customers. Margins get thinner.'},
+   {l:'Hold your price and lean on quality',fx:{hype:2},t:'Bargain hunters try them. Many come back.'}]}))}
  // twice a year or so the rival studies how you play and counters your strongest habit
  if(mi>=8&&mi-(r.learnAt??-99)>=6&&!S.pendingEv&&rng()<.35){const c=rivalCounter(r,mi);if(c){r.learnAt=mi;(r.learned=r.learned||{})[c.k]=mi;const K=(r.knows=r.knows||[]);K.push({mi,k:c.k,t:c.know});if(K.length>6)K.shift();
   inboxAdd({title:`${r.n} has studied you`,from:'Market news',text:`${c.text} What they learned about you: ${c.know.charAt(0).toLowerCase()+c.know.slice(1)}.`,exp:mi+2,learn:'Predictable founders are easy to compete with. A habit that works is still a habit a rival can plan around.',c:c.c});r.acted=mi}}
@@ -4504,7 +4511,7 @@ const ACTIONS={
  launch:(a: any)=>{const r=launchStart(S,KAPI(),String(a.id||''));if(r==='cash')toast('Not enough cash to build that yet');else if(r==='busy')toast('Your team is already building something');return r},
  bootstrap:(a: any)=>bootstrap(),
  msg:(a: any)=>{const m=(S.inbox||[]).find((x: any)=>x.id===a.id);if(m&&m.c&&m.late)return toast('Too late: '+m.res);if(!m||m.res||!m.c||m.ans!=null)return 'bad message';const i=int(a.i,0,m.c.length-1);if(i==null)return 'bad choice';
-  /* a real-time decision: your answer goes out now, their reply comes back in 30 to 90 minutes (never after their deadline) */if(m.rt&&NOWRT&&!QUIET){const w=Math.min(m.rt,NOWRT+(30+hh('reply',m.id)%61)*6e4);if(w>NOWRT+6e4){m.ans=i;m.wait=w;return}}msgResolve(m,i,false)},
+  /* a real-time decision: your answer goes out now, their reply comes back in 30 to 90 minutes (never after their deadline) */if(m.rt&&NOWRT&&!QUIET){const w=Math.min(m.rt,NOWRT+(30+hh('reply',m.id)%61)*6e4);if(w>NOWRT+6e4){m.ans=i;m.wait=w;return}}rememberPrice(S.rival,S.mi,m,m.c[i]);msgResolve(m,i,false)},
  inboxRead:()=>{(S.inbox||[]).forEach((m: any)=>{if(!m.c)m.read=1})},
  next:(a:any)=>{if(S.phase!=='garage'||!S.out)return 'not now';if(!alOk()){toast('That is all for today. More months unlock tomorrow.');return 'wait'}if(S.gateAt&&(S.ts||0)<S.gateAt&&S.cash>=0&&S.morale>0){toast('The next month is not ready yet');return 'wait'}if(a?.pilot===true&&S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)S.flags.pilotStart=true;const r=nextMonth();if(PACE()>1&&S.phase==='garage')S.gateAt=(S.ts||0)+gateMs();return r},
  build:(a: any)=>{if(S.phase!=='hq')return 'not now';const i=int(a.i,0,PLOT*S.cities.length-1);if(i==null||S.b.some((b: any)=>b.i===i)||!B[a.t]||a.t==='hq')return 'bad plot';if(blockKind(i)){toast(blockKind(i)==='w'?'That is water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return 'blocked'}if(!plotOpen(i)){toast('Buy this land first');return 'locked'}const nb=S.b.length,r=build(a.t,i,a.on===true);if(S.b.length>nb)cameo('build');if(M&&M.k==='build')M=null;return r},
@@ -4519,7 +4526,7 @@ const ACTIONS={
  pplUse:(a: any)=>useAbility(String(a.id||'')),prep:(a: any)=>wwAct(a,ACT_NOW),chainAsk:(a: any)=>chainAct(a),chainSign:(a: any)=>chainAct(a),chainBackup:(a: any)=>chainAct(a),aiTeam:(a: any)=>aiAct(a),
  ev:(a: any)=>{if(!M||M.k!=='event')return S.phase==='over'?'done':'no event';const i=int(a.i,0,4);if(i==null||!M.e.c[i])return 'bad choice';storyRead(M.e,a.rt);
  if(M.e.c[i].airChallenge){M={k:'event',e:challenge(S,M.e.c[i].target,cap())};render();return}
- return evChoose(i)},
+ rememberPrice(S.rival,S.mi,M.e,M.e.c[i]);return evChoose(i)},
  attackMenu:()=>'not now',attackMenu0:()=>{if(S.phase!=='hq'||S.clock<S.cd||M)return 'not now';const base=rivalP();M={k:'attack',rv:[.6,1,1.5].map(f=>{const p=Math.round(base*f*(.85+rng()*.3));return{n:RIV(),p,cost:Math.round(p*7200)}})}},
  attack:(a: any)=>{if(!M||M.k!=='attack')return 'not now';const k=int(a.k,0,2);if(k==null||!M.rv?.[k])return 'bad choice';return attack(k)},
  cityMenu:()=>{if(S.phase!=='hq'||S.clock<S.cd||M)return 'not now';M={k:'city',rv:cityOpts()}},
