@@ -19,6 +19,7 @@ export default function Home() {
               </g>
             </svg>
           </h1>
+          <p>Every founder starts somewhere</p>
           <nav aria-label="Game menu">
             <a className="title-play" href="#start">Play <span aria-hidden="true">↓</span></a>
           </nav>
