@@ -852,7 +852,11 @@ const HOOK_T: any={money:'money gets tight: a supplier or a payment may not wait
 function plantHook(){if(!S.clim||S.hook||!['garage','hq'].includes(S.phase))return;const r=brainRead(),top=r.pressures[0],best=r.strengths[0];
  const kind=top&&top.score>=.35?'threat':best?'opportunity':top?'threat':null;if(!kind)return;const x: any=kind==='threat'?top:best;
  S.hook={kind,ev:x.ev,at:(S.mi||0)+1,t:kind==='threat'?`Coming up: ${HOOK_T[x.ev]||'trouble is brewing'} (${x.why}).`:`Coming up: good news may come your way, because ${x.why}.`}}
-const upTime=(l: any)=>Math.round((4+l*l*5)*(PACE()>1?1+(PACE()-1)*l/2:1));
+/* No build takes longer than a month (120 clock seconds). Levels 5 to 7 used to take one to two months, which was waiting, not a decision.
+   A slower pace setting still stretches it, as the player chose. */
+const BUILD_MAX=120;
+const upTime=(l: any)=>Math.round(Math.min(BUILD_MAX,4+l*l*5)*(PACE()>1?1+(PACE()-1)*l/2:1));
+export {upTime as buildTime};
 // Let a founder see several monthly consequences before the first timed break.
 const gateMs=()=>PACE()>1&&S.month>4?(S.month<=12?45:75)*1000*PACE()/4:0;
 /* HQ goes to level 6; level 7, the Flagship HQ, opens after a Series B or a listing */
