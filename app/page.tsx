@@ -19,7 +19,7 @@ export default function Home() {
               </g>
             </svg>
           </h1>
-          <p><span>Build a startup in India.</span> <span>How it ends is up to you.</span></p>
+          <p><span>Found a startup in India.</span> <span>How it ends is your call.</span></p>
           <nav aria-label="Game menu">
             <a className="title-play" href="#start">Play <span aria-hidden="true">↓</span></a>
           </nav>
