@@ -2926,6 +2926,8 @@ function fnGrowth(){const e: any=econ(),L=lev(),who=goods()?'customer':'user',hi
   ${lever('lv-disc','Discount',`${L.disc}%`,`<input type="range" id="lv-disc" min="0" max="40" step="5" value="${L.disc}" oninput="${upd}=this.value+'%'">`,'Discounts speed up growth and cut revenue on every order.')}
   ${lever('lv-budget','Marketing budget a month',money(L.budget),`<input type="range" id="lv-budget" min="0" max="${Math.min(1e9,Math.max(2000000,Math.round(mrr()*.8/100000)*100000))}" step="${L.budget%50000===0?50000:L.budget%5000===0?5000:1000}" value="${L.budget}" oninput="${upd}=window.__money(+this.value)">`,`At about ${money(cacV())} per new ${who}, your saved plan brings in about ${fmt(e.mktUsers)} a month.`)}
   <p class="plan-preview" id="budget-impact" aria-live="polite">${esc(planPreview(L.budget))}</p>
+  <label class="lv-share">Keep marketing at <select id="lv-share">${[0,5,10,15,20,25,30].map(v=>`<option value="${v}"${(L.share||0)===v?' selected':''}>${v?v+'% of last month’s revenue':'a fixed amount'}</option>`).join('')}</select></label>
+  <p class="fn-note">${L.share?`A standing plan: the budget is reset from revenue each month, so it is ${money(L.budget)} now.`:'With a share of revenue, the budget grows with the company and you do not need to come back to raise it.'} A season plan or your CFO’s runway target still comes first.</p>
   <h4 class="fn-h4">Channel mix</h4>
   ${[['Instagram and Google ads',0],['Influencers and creators',1],['Offline: posters, events, local shop tie-ups',2]].map(([n,i])=>lever('lv-m'+i,n,`${L.mix[i]}%`,`<input type="range" id="lv-m${i}" min="0" max="100" step="5" value="${L.mix[i]}" oninput="${upd}=this.value+'%'">`,'')).join('')}
   <p class="fn-note">${sec().grp==='goods'?'Consumer brands usually get the most from creators and offline retail.':'Apps and software usually get the most from performance ads.'} Shares are normalised to 100%.</p>
@@ -4159,7 +4161,7 @@ const A: any={
  pitch:async()=>{await send({type:'pitch'});},raise:()=>{LM={k:'raise'};renderModal()},captable:()=>{LM={k:'captable'};renderModal()},
  deck:async (v: any)=>{await send({type:'deck',i:+v});if(S.fr){LM={k:'raise'};renderModal()}},reach:(v: any)=>{const[k,w]=String(v).split('|');send({type:'reach',k:+k,on:w==='1'})},
  counter:(v: any)=>{const[k,w]=String(v).split('|');send({type:'counter',k:+k,v:+w})},sign:(v: any)=>{LM=null;send({type:'sign',k:+v})},
- levers:()=>{const g=(id: any)=>+(($('#'+id)||{}).value||0);send({type:'levers',price:g('lv-price')/100,disc:g('lv-disc'),budget:g('lv-budget'),mix:[g('lv-m0'),g('lv-m1'),g('lv-m2')]});toast('New plan saved: watch next month\'s numbers')},financeMonth:(v:any)=>{
+ levers:()=>{const g=(id: any)=>+(($('#'+id)||{}).value||0);send({type:'levers',price:g('lv-price')/100,disc:g('lv-disc'),budget:g('lv-budget'),mix:[g('lv-m0'),g('lv-m1'),g('lv-m2')],share:g('lv-share')});toast('New plan saved: watch next month\'s numbers')},financeMonth:(v:any)=>{
   const row=S.fin.months.slice(-12)[Number(v)]
   if(!row)return
   financeMonth={company:S.co,month:row.m}

@@ -51,6 +51,7 @@ import * as RS from './results.ts';
 import * as PV from './preview.ts';
 import * as FM from './first-mistake.ts';
 import * as BD from './board.ts';
+import * as LP from './late-payment.ts';
 import * as CX from './context.ts';
 import { archFor, SKIN, BREAK_ROOM, ECON, ROUND_MULT, TUNE, KPI, FIRSTS, FIRSTS_BY_SECTOR, productFor, marketSize, isPlace, buildIt } from './business.ts';
 /* Country content. India is built in; the other countries' packs, local cards and line-ups come from
@@ -1443,6 +1444,8 @@ function drawCard(){S.cardWhy=''
  // Finish the connected opening without queuing a sector event between the customer's call and the answer.
  {const beat=openingBeat();if(beat){S.arcCard=beat;S.card='arc';return save(),render()}}
  const era=eraDue();if(era){S.card=era.id;return save(),render()}
+ /* the garage's one scare: the month the biggest customer pays late (late-payment.ts) */
+ if(LP.due({phase:S.phase,month:S.month||0,cash:S.cash,used:S.used||[]})&&indOK(cardById(LP.ID))){S.card=LP.ID;return save(),render()}
  /* queued cards (sector card, home-city card, live cards) still respect their own conditions: one that no longer fits is skipped */
  while(S.q.length){const id=S.q.shift(),c=id==='live'?null:cardById(id);if(c&&c.when&&!c.when(S))continue;S.card=id;return save(),render()}
  const pilot=pilotDecision()
@@ -2529,8 +2532,15 @@ function setLevers(a: any){if(S.adMonth)S.adMonth.refresh=0;const L=lev(),n=(v: 
  L.price=Math.round(n(a.price,.7,1.5,L.price)*100)/100;L.disc=Math.round(n(a.disc,0,40,L.disc));L.budget=Math.round(n(a.budget,0,BUDMAX,L.budget)/1000)*1000;
  if(Array.isArray(a.mix)&&a.mix.length===3){const m=a.mix.map((v: any)=>n(v,0,100,0)),t=m[0]+m[1]+m[2];if(t>0)L.mix=m.map((v: any)=>Math.round(v/t*100))}
  if(a.plan&&typeof a.plan==='object'){const mo=int(a.plan.months,1,4)??2,pb=Number(a.plan.budget),pd=Number(a.plan.disc);S.budgetPlan={...(Number.isFinite(pb)?{budget:Math.max(0,Math.round(pb/1000)*1000)}:{}),...(Number.isFinite(pd)?{disc:Math.max(0,Math.min(40,Math.round(pd)))}:{}),at:(S.mi||0)+mo}}
+ /* a standing plan: marketing as a share of last month's revenue, so the budget grows with the company and the founder does not have to come back each month to raise it */
+ if(a.share!=null){const sh=int(a.share,0,30)??0;L.share=sh>0?sh:0;if(L.share)L.budget=shareBudget()}
  reviewFinanceOrder()
- log(`New plan: price ${Math.round(L.price*100)}% of list, ${L.disc}% discount, marketing ${money(L.budget)} a month.`)}
+ log(`New plan: price ${Math.round(L.price*100)}% of list, ${L.disc}% discount, marketing ${L.share?`${L.share}% of revenue (${money(L.budget)} this month)`:`${money(L.budget)} a month`}.`)}
+const shareBudget=()=>Math.max(0,Math.min(BUDMAX,Math.round(mrr()*(lev().share||0)/100/1000)*1000));
+/* each month the standing plan resets the budget from revenue. A season plan the founder set for a few months wins while it runs, and the CFO's runway rule still has the last word. */
+function standingBudget(){const L=lev();if(!L.share||S.phase!=='hq'||S.budgetPlan)return;const b=shareBudget(),was=L.budget;if(b===was)return;L.budget=b;if(S.adMonth)S.adMonth.refresh=0;reviewFinanceOrder();
+ if(Math.abs(L.budget-was)>=Math.max(1000,was*.1))log(`Marketing follows revenue: ${money(L.budget)} this month (${L.share}% of revenue, was ${money(was)}).`)}
+export {standingBudget as standingNow,mrr as revenueNow};
 /* ---------- board meetings, cash crunch, debt ---------- */
 /* months of cash left, as the board says it: never "1 months" or "0 months" */
 export function runwayPhrase(run:number){if(!(run<99))return 'not needed (profitable)';const n=Math.round(run);return run<1?'under a month':n===1?'1 month':n+' months'}
@@ -2546,7 +2556,7 @@ function boardMeeting(){S.boardAt=S.clock+360;const h=S.hist,q=h.length>3?h[h.le
  const Q={mi:S.mi||0,growth:q,runway:run,overdue:S.ap>=1,brokePromise:brokeP},why=BD.reason(Q),stop=BD.convene(Q,S.boardLast)
  if(stop)S.boardLast={why,mi:Q.mi,growth:q,runway:run}
  if(!stop){log(`Board meeting: revenue ${q>=0?'up':'down'} ${Math.abs(Math.round(q*100))}% this quarter, runway ${(burnV&&run>=99?'over 8 years':runwayPhrase(run))}. ${said?said.replace(/\s+$/,'')+' ':''}${good?'A strong quarter; nothing to decide.':why?'Nothing has changed since the board last raised this; the minutes are in the log.':'Nothing to decide this time.'}`,good?'good':'');return}
- M={k:'event',e:{board:1,title:'Quarterly board meeting',text:`${said}This quarter: revenue ${q>=0?'up':'down'} ${Math.abs(Math.round(q*100))}%, runway ${(burnV&&run>=99?'over 8 years':runwayPhrase(run))}${bm!=null&&bm>0?`, burn multiple ${bm}`:''}. ${who}: "${S.ap>=1?`We still owe ${money(S.ap)} in overdue salaries and bills. Clear that before anything else.`:good?'This is the kind of quarter that makes the next round easy.':bad?(run<4&&q>=.1?`Growth is strong, but we have ${Math.max(1,Math.round(run))} month${Math.round(run)>1?'s':''} of cash. Either we raise now or the burn comes down, this month.`:run<4?'We are running out of cash and growth has stalled. I need a plan this month.':'I need a plan. Either growth comes back or the burn comes down.'):'Solid. Now show us the next gear.'}"`,c:boardChoices(q,run,good,bad,brokeP,who)}}}
+ M={k:'event',e:{board:1,/* the title says what this meeting is about, so two meetings in a year do not read as the same card */title:'Quarterly board meeting: '+({bills:'unpaid bills',promise:'a broken promise',cash:'cash',stall:'growth'} as any)[why],text:`${said}This quarter: revenue ${q>=0?'up':'down'} ${Math.abs(Math.round(q*100))}%, runway ${(burnV&&run>=99?'over 8 years':runwayPhrase(run))}${bm!=null&&bm>0?`, burn multiple ${bm}`:''}. ${who}: "${S.ap>=1?`We still owe ${money(S.ap)} in overdue salaries and bills. Clear that before anything else.`:good?'This is the kind of quarter that makes the next round easy.':bad?(run<4&&q>=.1?`Growth is strong, but we have ${Math.max(1,Math.round(run))} month${Math.round(run)>1?'s':''} of cash. Either we raise now or the burn comes down, this month.`:run<4?'We are running out of cash and growth has stalled. I need a plan this month.':'I need a plan. Either growth comes back or the burn comes down.'):'Solid. Now show us the next gear.'}"`,c:boardChoices(q,run,good,bad,brokeP,who)}}}
 /* what the board can decide depends on the quarter: unpaid bills, a cash cliff, a broken promise or a stall each get their own options */
 function boardChoices(q: number,run: number,good: boolean,bad: boolean,brokeP: boolean,who: string){const pr=payroll(),P=[];
  const profit={l:'Commit to a profitability plan',fx:{hype:-3,morale:-2},board:6,levB:.6,bp:'profit',t:'The board likes the discipline. Marketing gets trimmed by 40%.'},
@@ -2696,7 +2706,7 @@ const ERAS=[
 const eraIdx=(e: any)=>(e.y-S.sy)*12+e.m-S.sm;
 const eraDue=()=>ERAS.find(e=>indOK(e)&&!S.eraSeen.includes(e.id)&&eraIdx(e)>=0&&eraIdx(e)<=S.mi);
 const LOC=()=>LOCAL[CTRY]||null;const RIV=()=>{const R=LOC()?LOC().rivals:RIVALS;return R[rnd(R.length)]};const LCARDS=()=>(LOC()?LOC().cards:[]),LEVENTS=()=>(LOC()?LOC().events:[]);
-G.push(...FM.CARDS);
+G.push(...FM.CARDS,{...LP.CARD,when:(x: any)=>LP.due({phase:x.phase,month:x.month||0,cash:x.cash,used:x.used||[]})});
 const cardById=(id: any)=>id==='arc'?S.arcCard:id==='ai'?S.aiCard:id==='live'?S.liveCard:G.find(c=>c.id===id)||LCARDS().find((c: any)=>c.id===id)||ERAS.find(e=>e.id===id);
 function covidFx(r: any){const v=COVID[S.sector]??COVID[baseOf(S.sector)]??0;return{...r,fx:{...r.fx,usersPct:v},t:r.t+(v>=0?` Lockdown habits push demand for ${sec().name.toLowerCase()} up.`:` Lockdown hits demand for ${sec().name.toLowerCase()} hard.`)}}
 function remember(event: any,choice: any,outcome: any){(S.dec=S.dec||[]).push({when:today(),event,choice,outcome});if(S.dec.length>12)S.dec.shift()}
@@ -4129,7 +4139,7 @@ function opsApply(c: any,r: any,late: any){const mi=S.mi||0,v=(r.ops??c.ops);
  if(v>0)S.opsBoost={v:Math.max(v,(S.opsBoost&&S.opsBoost.until>mi?S.opsBoost.v:0)),until:mi+3};else if(v!=null)S.opsDebt=(S.opsDebt||0)+6-v;if(late)S.opsDebt=(S.opsDebt||0)+4;
  if(c.crew)S.opsCrew={n:c.crew,until:mi+3};if(c.opsPct)S.opsTemp={mul:1+c.opsPct/100,until:mi+3};
  const cut=r.opsCut||c.opsCut;if(cut)S.opsAdj=Math.max(.6,(S.opsAdj||1)*(1-cut/100));if(c.slow)lev().budget=Math.round(lev().budget*c.slow);}
-function climStep(){paidMonth();pipeStep();laterStep();cxStep();nerveStep();smeStep();outlookStep();econStep();boardStep();opsStep();yearStep();if(!QUIET&&S.clim){try{launchStep(S,KAPI());accountsStep(S,KAPI());pressStep(S,KAPI())}catch(e){}}climRoll()}
+function climStep(){paidMonth();standingBudget();pipeStep();laterStep();cxStep();nerveStep();smeStep();outlookStep();econStep();boardStep();opsStep();yearStep();if(!QUIET&&S.clim){try{launchStep(S,KAPI());accountsStep(S,KAPI());pressStep(S,KAPI())}catch(e){}}climRoll()}
 /* the funding climate turns: every 18-30 months, a winter for 12-18; a winter is always followed by a thaw */
 function climRoll(){const c=S.clim;if(c&&c.k==='winter'&&c.until-(S.mi||0)>18)c.until=(S.mi||0)+12+climH('gap',c.n||0)%7;if(!c||(S.mi||0)<c.until)return;const n=(c.n||0)+1;let k=climK(n);if(c.k==='winter'&&k==='winter')k=climH('thaw',n)%3?'normal':'boom';c.n=n;c.until=(S.mi||0)+(k==='winter'?12+climH('gap',n)%7:18+climH('gap',n)%13);
  if(k===c.k)return;c.k=k;delete S.ipoWinterOk;const C=CLIM[k];log(`Market news: ${C.t}. ${C.d}`,k==='winter'?'bad':k==='boom'?'good':'');toast(C.t);inboxAdd({title:`Market news: ${C.t}`,text:C.d,from:'The news'})}
