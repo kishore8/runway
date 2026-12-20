@@ -70,3 +70,8 @@ body:has(.first-night){background:#071321;color:#fff3db}
  .lane-desk .lane-story{margin-top:8px}
 }
 @media(max-width:339px){.lane-desk .lane-pair{grid-template-columns:1fr}}
+
+/* One line of pitch under the tag: what the game is, before the form asks for anything. */
+.lane-desk .lane-tag:has(+.lane-pitch){margin-bottom:8px}
+.lane-desk .lane-pitch{margin:0 0 clamp(16px,2.8svh,30px);padding-left:5px;max-width:40ch;font:400 15px/1.45 var(--fb,sans-serif);color:#dcc6a2;text-wrap:pretty}
+@media(max-width:830px){.lane-desk .lane-pitch{font-size:14px;margin-bottom:14px;text-shadow:0 1px 4px #101320}}
