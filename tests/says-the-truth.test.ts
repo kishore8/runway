@@ -40,7 +40,20 @@ test('a board that is owed an answer about unpaid salaries does not call it a gr
   const xs = of(/^Quarterly board meeting/);
   for (const x of xs) if (x.owes) assert.ok(/We still owe/.test(x.text), x.text);
   assert.ok(boardLog.some((m) => /^Board meeting:/.test(m)), 'quiet quarters are minuted in the feed');
-  assert.ok([...xs.map((x) => x.text), ...boardLog].some((t) => /is still profitable/.test(t)), 'a company that was already in profit is "still" profitable');
+});
+
+test('a company that promised to stay in profit, and did, is "still" profitable; one that was losing money "now makes a profit"', () => {
+  // checked directly: three sampled games may or may not reach this board meeting, depending on the dice
+  const T0 = 1_800_000_000_000;
+  for (const [burnBefore, said] of [[0, /the company is still profitable/], [400_000, /the company now makes a profit/]] as const) {
+    const s: any = E.newGame({ name: 'A', co: 'K', city: 'Pune', sector: 'saas', year: 2026, seed: 9, now: T0, demo: true } as any).state;
+    s.phase = 'hq'; s.pending = null; s.mi = 12; s.users = 40_000; s.cash = 900_000_000;
+    s.hist = [9e6, 9.5e6, 10e6, 10.5e6]; s.fin.months = Array.from({ length: 6 }, (_, i) => ({ m: i, rev: 10e6, net: 2e6, ebitda: 2e6, pbt: 2e6, oneoff: 0 }));
+    s.bp = { k: 'profit', mi: 9, burn: burnBefore, rev: 10e6 };
+    E.bindView(s); (E as any).boardNow();
+    const text = [...(s.log || []).map((l: any) => String(l.m)), String(s.pending?.e?.text || '')].join(' ');
+    assert.match(text, said, text.slice(0, 300));
+  }
 });
 
 test('product names keep their capitals in the middle of a sentence', () => {

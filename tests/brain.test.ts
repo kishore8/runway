@@ -129,10 +129,15 @@ test('people only come to you with a reason, and say what it is', () => {
   s.ppl = [{ id: 'p1', n: 'Asha', role: 'eng', tr: 'perfectionist', trust: 50, mi: (s.mi || 0) - 6, ambitionAt: 1 }];
   s.staff = { ...(s.staff || {}), eng: 1 };
   s = run(s, 3);
-  assert.ok(!(s.inbox || []).some((m: any) => m.pid === 'p1'), 'happy team: no burnout message');
+  // a rival may still try to poach her (that has its own reason); what must not come is a burnout message
+  assert.ok(!(s.inbox || []).some((m: any) => m.pid === 'p1' && !/poaching/i.test(m.title)), 'happy team: no burnout message');
+  // story cards in the first phase can take her away, or use up her one conversation for six months (both are the rules);
+  // this phase checks burnout alone, so she is back at her desk with nothing said yet
+  s.ppl = [{ id: 'p1', n: 'Asha', role: 'eng', tr: 'perfectionist', trust: 50, mi: (s.mi || 0) - 6, ambitionAt: 1 }];
+  s.staff = { ...(s.staff || {}), eng: Math.max(1, s.staff?.eng || 0) };
   s.morale = 40;
   s = run(s, 2);
-  const m = (s.inbox || []).find((x: any) => x.pid === 'p1');
+  const m = (s.inbox || []).find((x: any) => x.pid === 'p1' && !/poaching/i.test(x.title));
   assert.ok(m && /morale is \d+ out of 100|supporting far more customers/i.test(m.text), 'burnout message names its reason');
 });
 

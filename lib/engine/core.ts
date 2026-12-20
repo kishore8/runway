@@ -4816,7 +4816,7 @@ export function castName(state: any,id: any){const c=state&&state.cast;if(!c||!c
 /** the home market for the Finances screen: size, share your cities reach, and how full that is */
 export function marketInfo(){if(!S||!S.clim)return null;try{return{size:mktSize(),reach:mktReach(),full:mktFull(),cities:(S.cities||[]).length,abroad:(S.abroad||[]).length}}catch(e){return null}}
 export {dda as ddaLevel,ctxFx,cxNow as contextNow,cxFx as contextApply,cxStep as contextStep,climRoll as climTickForTest,oddsNow,choiceDomain,ipoBook};
-export {outlookStep as outlookNow};
+export {outlookStep as outlookNow,boardMeeting as boardNow};
 export {smeOffer as listingOffer,smeList,smeBoard,smeProven,mainBoard};
 export {explainMonth,CATN,mQual,mVal,mShare,supCov,mDist,rivalS,ARCH,RCH as reachNow,rN as roundN};
 export {needs,evKind,evWeight,opsNow,opsRaise,prodInfo,unitPrice,keyFor,bizKPI,roleSal,bdesc,rdesc,bizInfo,noticeSecs,staffN,staffCost,exitLeverage,runwayM,runwayInfo,netBurn,sellOpen,SELL_FROM,LESSONS,LESSON_FOR,TRAITS,director,advisor};
