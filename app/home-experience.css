@@ -75,3 +75,10 @@ body:has(.first-night){background:#071321;color:#fff3db}
 .lane-desk .lane-tag:has(+.lane-pitch){margin-bottom:8px}
 .lane-desk .lane-pitch{margin:0 0 clamp(16px,2.8svh,30px);padding-left:5px;max-width:40ch;font:400 15px/1.45 var(--fb,sans-serif);color:#dcc6a2;text-wrap:pretty}
 @media(max-width:830px){.lane-desk .lane-pitch{font-size:14px;margin-bottom:14px;text-shadow:0 1px 4px #101320}}
+
+/* Below the title screen: Play scrolls here. The title's down arrow sits upright, and the jump is smooth unless motion is reduced. */
+.rw-title .title-play span{transform:none}
+.first-night{scroll-margin-top:0}
+@media(prefers-reduced-motion:no-preference){html:has(.first-night){scroll-behavior:smooth}}
+/* The title screen above already carries the lettering, so the set-up starts with its own line. */
+.rw-title+.first-night .lane-desk h1{display:none}

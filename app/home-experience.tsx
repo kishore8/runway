@@ -52,7 +52,7 @@ export default function HomeExperience() {
 
   const sign = company.trim() || 'FOR RENT';
   return (
-    <main className="first-night">
+    <main className="first-night" id="start">
   <div className="lane-art" aria-hidden="true">
    <svg viewBox="0 0 1672 941" width="1672" height="941">
     <image href="/runway/first-night.webp" width="1672" height="941"/>
