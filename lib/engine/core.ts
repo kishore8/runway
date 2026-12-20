@@ -2848,6 +2848,13 @@ const eraIdx=(e: any)=>(e.y-S.sy)*12+e.m-S.sm;
 const eraDue=()=>ERAS.find(e=>indOK(e)&&!S.eraSeen.includes(e.id)&&eraIdx(e)>=0&&eraIdx(e)<=S.mi);
 const LOC=()=>LOCAL[CTRY]||null;const RIV=()=>{const R=LOC()?LOC().rivals:RIVALS;return R[rnd(R.length)]};const LCARDS=()=>(LOC()?LOC().cards:[]),LEVENTS=()=>(LOC()?LOC().events:[]);
 G.push(...FM.CARDS,{...LP.CARD,when:(x: any)=>LP.due({phase:x.phase,month:x.month||0,cash:x.cash,used:x.used||[]})});
+/* What a filing opens in this company's own story: the decisions it unlocks (options a card keeps locked until then,
+   schemes that only call registered companies) and the investors who need it. The filing's page lists them, so a filing
+   reads as a choice with something at stake and not only as a fee. This sector and city only; at most four. */
+export function regOpens(id:string):string[]{const out:string[]=[],T=(t: any)=>String(typeof t==='function'?t(sec()):t||''),fits=(c: any)=>indOK(c)&&(!c.city||c.city===S.city)&&(!c.sec||c.sec===S.sector)&&(!c.grp||c.grp===sec().grp);
+ for(const c of [...G,...LCARDS()]){if(!c||!fits(c))continue;if(c.need===id&&c.id!==id)out.push(T(c.title));for(const o of c.c||[])if(o&&o.need===id)out.push(`${T(c.title)}: ${T(o.l)}`)}
+ for(const v of INV as any[])if(v.need===id)out.push(v.n);
+ return [...new Set(out.filter(Boolean))].slice(0,4)}
 const cardById=(id: any)=>id==='arc'?S.arcCard:id==='ai'?S.aiCard:id==='live'?S.liveCard:G.find(c=>c.id===id)||LCARDS().find((c: any)=>c.id===id)||ERAS.find(e=>e.id===id);
 function covidFx(r: any){const v=COVID[S.sector]??COVID[baseOf(S.sector)]??0;return{...r,fx:{...r.fx,usersPct:v},t:r.t+(v>=0?` Lockdown habits push demand for ${sec().name.toLowerCase()} up.`:` Lockdown hits demand for ${sec().name.toLowerCase()} hard.`)}}
 function remember(event: any,choice: any,outcome: any){(S.dec=S.dec||[]).push({when:today(),event,choice,outcome});if(S.dec.length>12)S.dec.shift()}
