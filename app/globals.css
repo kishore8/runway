@@ -1412,6 +1412,16 @@ body.stage .ph-garage #below .decision-card{
 .custom-move summary{cursor:pointer;font:600 14px/1.4 var(--fb);padding:13px 1px 0;color:#a9cdff}
 .custom-move .mymove{border:0;margin:0;padding-top:12px}
 .custom-move input{min-width:0}
+/* held month: the button that ends the campus month, and the line that says how the last one went */
+body.stage .month-end{position:relative;overflow:hidden;white-space:nowrap}
+body.stage .month-end.alt::before{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--p,0%);background:var(--acc2,#ffb547);transition:width .4s}
+body.stage .month-end.ready{background:var(--gold,#ffb547);color:#2a1a00;border-color:transparent;font-weight:700;animation:monthReady 1.6s ease-in-out infinite}
+@keyframes monthReady{50%{box-shadow:0 0 0 5px #ffb54755}}
+@media(prefers-reduced-motion:reduce){body.stage .month-end.ready{animation:none}}
+/* on a phone the month button takes the speed button's place: ending a month early already gives builds the rest of it */
+@media(max-width:760px){body.stage #hud2:has(.month-end) .speed-one{display:none}body.stage .month-end .yr{display:none}}
+.month-closed{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 10px;padding:10px 14px;border-radius:12px;border-left:4px solid var(--acc2,#ffb547);background:#16233a;font:500 14px/1.4 var(--fb);color:#c9d6e8}
+.month-closed>b{color:#fff5e3;margin-right:4px}.month-closed span b{color:#fff}.month-closed .neg{color:#ff9d9d}.month-closed .btn{margin-left:auto}
 /* an inbox decision answered in the founder's own words */
 .own-reply{margin:10px 0 0}.own-reply summary{cursor:pointer;font:600 14px/1.4 var(--fb);color:#a9cdff}
 .own-reply .row{display:flex!important;flex-wrap:nowrap!important;align-items:center;margin-top:10px;gap:8px}.own-reply .row input{flex:1 1 0;width:auto;min-width:0;max-width:none}.own-reply .row .btn{flex:none}

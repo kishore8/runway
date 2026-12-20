@@ -1701,7 +1701,16 @@ function campusAct(a:any){
  toast(opt.title+' started.')
 }
 function waitShrink(sec: any){if(!(sec>0)||S.phase!=='hq')return;campusStep(sec,true);(S.pend||[]).forEach((p: any)=>{if(p.at>S.clock)p.at=Math.max(S.clock,p.at-sec)});if(S.fr&&S.fr.dd&&S.fr.dd.at>S.clock)S.fr.dd.at=Math.max(S.clock,S.fr.dd.at-sec);/* investors keep replying and meeting while game months wait */if(S.fr&&S.fr.inv)S.fr.inv.forEach((x: any)=>{if((x.st==='asked'||x.st==='meeting')&&x.at>S.clock)x.at=Math.max(S.clock,x.at-sec)})}
-function tick(dt: any,mode: any){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')return;if(!alOk()){const nb=((S.mi||0)-(S.miU||0)+1)*120;if(S.clock+dt>=nb){const ok=Math.max(0,nb-S.clock-.001);waitShrink(dt-ok);dt=ok}}S.clock+=dt;divTick(dt);reachSync();
+/* HOLD: one rhythm for the whole game. In the garage a month ends when the founder decides; on the campus it used to end
+   every 120 seconds on its own. A held company (S.hold, set for new companies) keeps the campus clock for everything
+   inside a month (builds, notice periods, production), but the clock stops a hair short of the month's end and waits
+   there. What time passes while it waits goes to the things that are waiting, as under the old daily month limit
+   (waitShrink), so a founder who is thinking is never also stuck behind a timer. The endMonth action lets the clock
+   through, once. Old saves, tests and simulations without the flag run exactly as before. */
+let HOLD_GO=false;
+const monthEndsAt=()=>((S.mi||0)-(S.miU||0)+1)*120;
+function tick(dt: any,mode: any){const offline=!!mode&&mode!=='live';if(S.phase!=='hq')return;if(!alOk()){const nb=((S.mi||0)-(S.miU||0)+1)*120;if(S.clock+dt>=nb){const ok=Math.max(0,nb-S.clock-.001);waitShrink(dt-ok);dt=ok}}
+ if(S.hold&&!HOLD_GO){const nb=monthEndsAt();if(S.clock+dt>=nb){const ok=Math.max(0,nb-S.clock-.001);waitShrink(dt-ok);dt=ok}}S.clock+=dt;divTick(dt);reachSync();
  if(M&&M.k==='event'&&M.dl){if(mode==='offline')M.dl+=dt;else if(mode==='live'&&S.clock>=M.dl)evTimeout()}
  if(S.b.some((b:any)=>b.up&&b.up<=S.clock)||S.campus?.jobs?.length)campusStep(0,offline);
  {const mi=(S.miU||0)+Math.floor(S.clock/120);if(mi>S.mi){S.mi=mi;alUse();/* the teaser planted when the months ran out happens early in this month */if(S.hook&&S.mi>=S.hook.at)S.nextEvent=Math.min(S.nextEvent==null?Infinity:S.nextEvent,S.clock+20);S.hist.push(mrr());if(S.hist.length>150)S.hist.shift();investorStep();endlessMonth();const c=S.fin.cur;closeMonth(c.rev,c.sal,c.ops);rivalStep();leaderStep();longStep();shockStep();seatStep();needStep();climStep();moraleStep();if(S.phase==='over')return;if(S.insolv&&S.phase==='hq'&&!offline){S.insolv=0;end('broke');return}}}
@@ -4551,6 +4560,11 @@ const ACTIONS={
  msg:(a: any)=>{const m=(S.inbox||[]).find((x: any)=>x.id===a.id);if(m&&m.c&&m.late)return toast('Too late: '+m.res);if(!m||m.res||!m.c||m.ans!=null)return 'bad message';const i=int(a.i,0,m.c.length-1);if(i==null)return 'bad choice';
   /* a real-time decision: your answer goes out now, their reply comes back in 30 to 90 minutes (never after their deadline) */if(m.rt&&NOWRT&&!QUIET){const w=Math.min(m.rt,NOWRT+(30+hh('reply',m.id)%61)*6e4);if(w>NOWRT+6e4){m.ans=i;m.wait=w;return}}rememberPrice(S.rival,S.mi,m,m.c[i]);msgResolve(m,i,false)},
  inboxRead:()=>{(S.inbox||[]).forEach((m: any)=>{if(!m.c)m.read=1})},
+ /* End this campus month now (held companies). The rest of the month plays out at once, second by second like any
+    other stretch of time, so builds and notice periods get every second they were due; then the month closes. */
+ endMonth:()=>{if(S.phase!=='hq'||!S.hold)return 'not now';const mi0=S.mi||0;let rest=monthEndsAt()-S.clock+.001;HOLD_GO=true;
+  try{while(rest>0&&S.phase==='hq'&&(S.mi||0)===mi0){const d=Math.min(1,rest);tick(d,'live');rest-=d}}finally{HOLD_GO=false}
+  if((S.mi||0)>mi0)S.closedMi=mi0},
  next:(a:any)=>{if(S.phase!=='garage'||!S.out)return 'not now';if(!alOk()){toast('That is all for today. More months unlock tomorrow.');return 'wait'}if(S.gateAt&&(S.ts||0)<S.gateAt&&S.cash>=0&&S.morale>0){toast('The next month is not ready yet');return 'wait'}if(a?.pilot===true&&S.mi===1&&S.flags?.priya&&S.cash>=0&&S.morale>0)S.flags.pilotStart=true;const r=nextMonth();if(PACE()>1&&S.phase==='garage')S.gateAt=(S.ts||0)+gateMs();return r},
  build:(a: any)=>{if(S.phase!=='hq')return 'not now';const i=int(a.i,0,PLOT*S.cities.length-1);if(i==null||S.b.some((b: any)=>b.i===i)||!B[a.t]||a.t==='hq')return 'bad plot';if(blockKind(i)){toast(blockKind(i)==='w'?'That is water. Nothing can be built here.':'Bare rock. Nothing can be built here.');return 'blocked'}if(!plotOpen(i)){toast('Buy this land first');return 'locked'}const nb=S.b.length,r=build(a.t,i,a.on===true);if(S.b.length>nb)cameo('build');if(M&&M.k==='build')M=null;return r},
  upgrade:(a: any)=>{const i=int(a.i,0,PLOT*S.cities.length-1);if(S.phase!=='hq'||i==null||!S.b.some((b: any)=>b.i===i))return 'bad building';return upgrade(i,a.on===true)},
@@ -4708,13 +4722,13 @@ const clone=(o: any)=>JSON.parse(JSON.stringify(o));
 
 export type GameState=any;
 export type GameEvent={t:string;[k:string]:any};
-export type NewGameOptions={best?:number;name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string;pace?:number;daily?:boolean;lessons?:string[];climKey?:string;origin?:string;prevCo?:string;priorChoice?:'counter'|'bootstrap'|'service';team?:boolean;pledge?:string;alumni?:any[];cofG?:string};
+export type NewGameOptions={best?:number;name:string;co:string;city:string;sector:string;year:number;demo?:boolean;aiOn?:boolean;seed:number;now:number;lvl?:number;runs?:number;country?:string;pace?:number;daily?:boolean;/** the campus month ends when the founder ends it, not on the clock (see HOLD) */hold?:boolean;lessons?:string[];climKey?:string;origin?:string;prevCo?:string;priorChoice?:'counter'|'bootstrap'|'service';team?:boolean;pledge?:string;alumni?:any[];cofG?:string};
 
 /** Start a new company. */
 export function newGame(o:NewGameOptions){S=fresh();M=null;EV=[];QUIET=false;
  applyPack(PACKS[o.country!]?o.country:'in');const sc=SECTORS.find(x=>x.id===o.sector)||SECTORS[0],lvl=Math.max(1,Math.min(8,Math.floor(o.lvl||1)));S.country=CTRY;const city=CITIES.slice(0,lvl>=3?CITIES.length:6).includes(o.city)?o.city:CITIES[0];
  const yr=Math.min(CUR_Y,Math.max(2017,Math.floor(o.year)||CUR_Y));
- Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:new Date((o.now||Date.now())+19800000).getUTCMonth(),aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),bestG:Math.max(0,Math.min(6,Math.floor(Number(o.best)||0))),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.max,d:alDay(o.now),t:o.now};S.climKey=str(o.climKey||'',60)||`${S.seed}|${S.co}`;
+ Object.assign(S,{seed:o.seed>>>0||1,name:str(o.name,20)||(PK?PK.pools.s.m[0]:'Arjun'),co:str(o.co,24)||sc.co,city,cities:[city],sector:sc.id,phase:'garage',sy:yr,sm:new Date((o.now||Date.now())+19800000).getUTCMonth(),aiOn:o.aiOn!==false,ch:0,flags:{},ts:o.now,lvl,runs:Math.max(0,Math.floor(o.runs||0)),bestG:Math.max(0,Math.min(6,Math.floor(Number(o.best)||0))),pace:Math.max(1,Math.min(10,Number(o.pace)||1))});if(o.daily)S.al={b:AL.max,d:alDay(o.now),t:o.now};if(o.hold)S.hold=1;S.climKey=str(o.climKey||'',60)||`${S.seed}|${S.co}`;
  /* who the founder is (origins.ts): decides chapter 1, starting money and buzz, and every line that looks back */
  S.origin=ORIGINS[o.origin!]?o.origin:'laidoff';S.cofG=o.cofG==='m'||o.cofG==='n'?o.cofG:'f';S.prevCo=str(o.prevCo||'',24);
  if(o.priorChoice&&S.prevCo&&S.origin==='serial')S.priorChoice=o.priorChoice;{const st=ORG().start;S.cash=Math.round(S.cash*st.cash/1000)*1000;S.hype=clamp(S.hype+st.hype);S.morale=clamp(S.morale+st.morale)}
@@ -4813,6 +4827,9 @@ export function applyAiCard(state:GameState,raw:any,kind:'card'|'event',now:numb
 /* An inbox decision the founder may answer in their own words: open, with real options, and not one of the timed
    exchanges whose reply comes back later (those keep their own flow). */
 function ownReplyMsg(id: any){const m=(S.inbox||[]).find((x: any)=>x.id===id);return m&&m.c&&m.c.length>1&&!m.res&&m.ans==null&&!m.late&&!m.rt?m:null}
+/** For a held company on its campus: how far the month has run, and whether it is waiting to be closed. null otherwise. */
+export function holdInfo(){if(!S||S.phase!=='hq'||!S.hold)return null;const end=monthEndsAt(),left=Math.max(0,end-S.clock);
+ return{ready:left<=.01,left:Math.round(left),pct:Math.max(0,Math.min(100,Math.round((120-left)/120*100))),month:dstr(S.mi||0),closed:S.closedMi==null?null:{mi:S.closedMi,label:dstr(S.closedMi)}}}
 export function moveTarget(state:GameState,msgId?:string){bind(state);
  /* an inbox message: the typed reply is read as the closest offered option, which the game then carries out in full */
  if(msgId){const m=ownReplyMsg(msgId);return m?{where:'msg',id:String(m.id),title:String(m.title||''),text:String(m.text||''),ask:'reply' as const,options:m.c.map((c: any)=>String(c.l||''))}:null}
