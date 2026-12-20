@@ -70,31 +70,39 @@ export default function HomeExperience() {
                 <path d="M343 0H367L378 34L389 0H412L389 56V90H367V56Z"/>
               </g>
             </svg></h1>
+   <p className="lane-tag">Every founder starts somewhere</p>
     <form onSubmit={begin}>
-      <label>Your name
-        <input autoComplete="given-name" placeholder="Founder name" maxLength={20} value={founder} onChange={e => setFounder(e.target.value)} required />
+      <label className="lane-field">Your name
+        <input className="lane-in" autoComplete="given-name" placeholder="Founder name" maxLength={20} value={founder} onChange={e => setFounder(e.target.value)} required />
       </label>
-      <label>Company name
-        <input autoComplete="organization" placeholder="Name your company" maxLength={24} value={company} onChange={e => setCompany(e.target.value)} required />
+      {/* The company name is typed onto a signboard, and the sign over the shutter repeats it. */}
+      <label className="lane-field">Company name
+        <input className="lane-in lane-sign" autoComplete="organization" placeholder="Name your company" maxLength={24} value={company} onChange={e => setCompany(e.target.value)} required />
       </label>
       <div className="lane-pair">
-        <label>Industry
-          <select value={sector} onChange={e => setSector(e.target.value)}>
+        <label className="lane-field">Industry
+          <select className="lane-in" value={sector} onChange={e => setSector(e.target.value)}>
             {BUSINESSES.map(([id, label]) => <option key={id} value={id}>{label[0].toUpperCase() + label.slice(1)}</option>)}
           </select>
         </label>
-        <label>City
-          <select value={city} onChange={e => setCity(e.target.value)}>
+        <label className="lane-field">City
+          <select className="lane-in" value={city} onChange={e => setCity(e.target.value)}>
             {CITIES.map(name => <option key={name}>{name}</option>)}
           </select>
         </label>
       </div>
-      <label>How it started
-        <select value={origin} onChange={e => setOrigin(e.target.value)} aria-describedby="origin-detail">
-          {STORIES.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      </label>
-      <p className="lane-story" id="origin-detail" aria-live="polite">{story.start}</p>
+      <fieldset className="lane-origin" aria-describedby="origin-detail">
+        <legend>How it started</legend>
+        <div className="lane-chips">
+          {STORIES.map(item => (
+            <label key={item.id} className="lane-chip">
+              <input type="radio" name="origin" value={item.id} checked={origin === item.id} onChange={() => setOrigin(item.id)} />
+              <span>{item.name}</span>
+            </label>
+          ))}
+        </div>
+        <p className="lane-story" id="origin-detail" aria-live="polite"><span key={origin}>{story.start}</span></p>
+      </fieldset>
       {error && <p role="alert">{error}</p>}
       <button className="lane-go" type="submit" disabled={launching}>
         {launching ? 'Opening…' : 'Start company'} <span aria-hidden="true">→</span>

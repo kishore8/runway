@@ -7,17 +7,43 @@ body:has(.first-night){background:#071321;color:#fff3db}
 @media(min-aspect-ratio:21/9) and (min-width:831px){.first-night .lane-art svg{margin-left:calc((67vw - 122svh)/2)}}
 .lane-art:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 48%,#06131e88 60%,#06131efa 96%),linear-gradient(0deg,#06131e,transparent 10%,transparent 92%,#06131e)}
 .lane-desk{width:clamp(345px,32vw,485px);margin:36px 6vw 36px 0;min-width:0;font:500 16px/1.35 var(--fb,sans-serif)}
-.lane-desk h1{width:min(70%,260px);line-height:0;margin:0 0 clamp(20px,3.6svh,42px);color:#fff1cd}
+.lane-desk h1{width:min(70%,260px);line-height:0;margin:0 0 9px;color:#fff1cd}
 .lane-desk h1 svg{width:100%;height:auto}
-.lane-desk form{display:grid;gap:clamp(10px,1.8svh,18px);grid-template-columns:minmax(0,1fr)}
-.lane-desk label{display:grid;min-width:0;gap:3px;font:600 14px/1.3 var(--fb,sans-serif);color:#dcc6a2}
-.lane-desk :is(input:not([type=checkbox]),select){box-sizing:border-box;border:0;border-radius:0;border-bottom:1px solid #798085;padding:7px 0 9px;width:100%;min-width:0;min-height:42px;font:500 18px/1.3 var(--fb,sans-serif);color:#fff8eb;background:transparent;color-scheme:dark}
+/* Leans with the lettering above it. */
+.lane-desk .lane-tag{margin:0 0 clamp(18px,3.2svh,36px);padding-left:5px;font:600 23px/1.1 var(--fd),sans-serif;letter-spacing:.03em;color:var(--honey);transform:skewX(-10deg);transform-origin:0 100%;text-wrap:balance}
+.lane-desk form{display:grid;gap:clamp(12px,2svh,20px);grid-template-columns:minmax(0,1fr)}
+.lane-desk :is(.lane-field,legend){font:600 14px/1.3 var(--fb,sans-serif);color:#dcc6a2}
+.lane-desk .lane-field{display:grid;min-width:0;gap:3px}
+/* The site-wide input rule is four :not()s strong, so these name the form and both exclusions to win over it. */
+.first-night .lane-desk form .lane-in:not([type=checkbox]):not([type=radio]){box-sizing:border-box;appearance:none;-webkit-appearance:none;border:0;border-radius:0;border-bottom:1px solid #7d858b;padding:7px 0 9px;width:100%;min-width:0;min-height:44px;font:500 18px/1.3 var(--fb,sans-serif);color:#fff8eb;background:transparent;box-shadow:none;color-scheme:dark;transition:border-color .15s,box-shadow .15s}
+.first-night .lane-desk form .lane-in:not([type=checkbox]):not([type=radio]):hover{border-bottom-color:#dcc6a2}
+.first-night .lane-desk form .lane-in:not([type=checkbox]):not([type=radio]):focus{outline:none;border-bottom-color:var(--honey);box-shadow:0 1px 0 var(--honey)}
+.first-night .lane-desk form .lane-in:not([type=checkbox]):not([type=radio]):autofill{-webkit-text-fill-color:#fff8eb;box-shadow:0 0 0 60px #0a1927 inset;caret-color:#fff8eb}
+.first-night .lane-desk form select.lane-in:not([type=checkbox]):not([type=radio]){padding-right:24px;font-size:16px;cursor:pointer;text-overflow:ellipsis;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23dcc6a2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 3px center/12px 8px}
 .lane-desk select option{background:#0a1927;color:#ffefd7}
 .lane-desk input::placeholder{color:#99a4ae}
+/* The company name goes on a painted signboard, the same one that hangs over the shutter. */
+.first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]){margin-top:3px;min-height:52px;padding:7px 30px 8px;border:2px solid #5f3820;border-radius:5px;text-align:center;font:700 25px/1.15 var(--fd),sans-serif;letter-spacing:.02em;color:#402215;caret-color:#402215;color-scheme:light;background:radial-gradient(circle at 13px 50%,#6a4026 0 2.5px,#0000 3.2px),radial-gradient(circle at calc(100% - 13px) 50%,#6a4026 0 2.5px,#0000 3.2px),linear-gradient(#f7e5bb,#ecd09a);box-shadow:inset 0 0 0 1px #fff3cf,0 3px 0 #0a0f16}
+.first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]):hover{border-color:#5f3820}
+.first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]):focus{border-color:#5f3820;box-shadow:inset 0 0 0 1px #fff3cf,0 3px 0 #0a0f16;outline:2px solid var(--honey);outline-offset:3px}
+.first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]):autofill{-webkit-text-fill-color:#402215;box-shadow:0 0 0 60px #f1dbaa inset,0 3px 0 #0a0f16;caret-color:#402215}
+.lane-desk .lane-sign::placeholder{color:#7a5238;opacity:1}
 .lane-desk :is(input,select,button,a,summary):focus-visible{outline:2px solid var(--honey);outline-offset:4px}
 .lane-desk .lane-pair{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:20px}
-.lane-desk .lane-pair select{font-size:16px}
-.lane-desk .lane-story{font:italic 16px/1.38 Georgia,serif;color:#e7ddcb;margin:0;min-height:2.76em}
+/* How it started: every story is on show, and the line under them answers the one picked. */
+.lane-desk .lane-origin{border:0;margin:0;padding:0;min-width:0}
+.lane-desk .lane-origin legend{padding:0;margin-bottom:8px}
+.lane-desk .lane-chips{display:flex;flex-wrap:wrap;gap:8px}
+.lane-desk .lane-chip{position:relative;flex:1 1 auto;display:block}
+.lane-desk .lane-chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.lane-desk .lane-chip span{display:flex;align-items:center;justify-content:center;min-height:40px;padding:6px 12px;border:1px solid #6d7880;border-radius:4px;font:600 15px/1.2 var(--fb,sans-serif);color:#f3e6cd;white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s}
+.lane-desk .lane-chip:hover span{border-color:#dcc6a2}
+.lane-desk .lane-chip input:checked+span{border-color:var(--honey);background:#ffc16e26;color:#ffd596;box-shadow:inset 0 0 0 1px var(--honey)}
+.lane-desk .lane-chip input:focus-visible+span{outline:2px solid var(--honey);outline-offset:3px}
+.lane-desk .lane-story{font:italic 16px/1.38 Georgia,serif;color:#e7ddcb;margin:10px 0 0;min-height:2.76em}
+.lane-desk .lane-story span{display:block}
+@media(prefers-reduced-motion:no-preference){.lane-desk .lane-story span{animation:lane-story .28s ease-out}}
+@keyframes lane-story{from{opacity:0;transform:translateY(4px)}}
 .lane-desk a{color:inherit;text-underline-offset:3px}
 .lane-desk .lane-go{width:100%;background:var(--honey);color:#24190c;border:0;display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:10px 18px;border-radius:4px;font:700 18px/1.2 var(--fb,sans-serif);text-decoration:none;cursor:pointer}
 .lane-desk .lane-go:hover{background:#ffda95}
@@ -35,8 +61,12 @@ body:has(.first-night){background:#071321;color:#fff3db}
  .first-night .lane-art svg{width:min(152%,78svh);margin:auto;transform:translate(-2%,-9%)}
  .first-night .lane-art:after{background:linear-gradient(0deg,#06131e,transparent 29%)}
  .lane-desk{width:min(88%,490px);margin:-20px auto 0}
- .lane-desk h1{width:150px;margin-bottom:17px;filter:drop-shadow(0 2px 5px #101320)}
- .lane-desk form{gap:8px}
- .lane-desk .lane-pair{gap:12px}
+ .lane-desk h1{width:150px;margin-bottom:6px;filter:drop-shadow(0 2px 5px #101320)}
+ .lane-desk .lane-tag{font-size:19px;margin-bottom:16px;padding-left:3px;text-shadow:0 1px 4px #101320}
+ .lane-desk form{gap:12px}
+ .lane-desk .lane-pair{gap:16px}
+ .first-night .lane-desk form .lane-sign:not([type=checkbox]):not([type=radio]){font-size:23px;padding-inline:26px}
+ .lane-desk .lane-chip span{padding:6px 10px}
+ .lane-desk .lane-story{margin-top:8px}
 }
-@media(max-width:360px){.lane-desk .lane-pair{grid-template-columns:1fr}}
+@media(max-width:339px){.lane-desk .lane-pair{grid-template-columns:1fr}}
