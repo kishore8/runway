@@ -35,7 +35,7 @@ export const CARDS: Card[] = [
       { l: 'Ship the new feature first, tickets after', odds: 0.4, win: { fx: { hype: 6 }, t: 'The feature lands well and the queue waits for you.' }, lose: { fx: { usersPct: -10, hype: -5 }, t: 'The large customer exports their data and leaves.' } }]),
   card('aiglobal', 'Your agent promised a refund', 'Your AI agent told forty customers of a US store that they would get a full refund. The store never offered refunds, and the owner wants to know who pays.',
     'An AI agent speaks for your customer\'s brand. Companies that last cap what the agent may promise before they scale it, and own the mistakes it makes.', [
-      { l: 'Pay the forty refunds yourself and lock what the agent may promise ($2,000)', fx: { cash: -170000, hype: 5, morale: -2 }, t: 'Expensive in dollars. The owner tells two other stores how you handled it.' },
+      { l: 'Pay the forty refunds yourself and lock what the agent may promise ($1,700)', fx: { cash: -145000, hype: 5, morale: -2 }, t: 'Expensive in dollars. The owner tells two other stores how you handled it.' },
       { l: 'Apologise, fix the agent, let the store decide on refunds', fx: { usersPct: -4 }, t: 'The store keeps you, but cancels its second brand.' },
       { l: 'Point to the terms: the store approved the agent\'s answers', odds: 0.4, win: { fx: { hype: -1 }, t: 'The owner grumbles and accepts it.' }, lose: { fx: { usersPct: -8, hype: -6 }, t: 'The owner posts the chat on a founders\' forum. Three stores pause their trials.' } }]),
   card('insure', 'The claim that was rejected', 'A customer\'s hospital claim was rejected by your partner insurer over a form your app filled in wrong. Her husband is in hospital now.',
@@ -50,7 +50,7 @@ export const CARDS: Card[] = [
       { l: 'Upload the episode and move on', fx: { usersPct: -6, hype: -4 }, t: 'Most come back. The ones who paid the most do not.' }]),
   card('deeptech', 'The drone that drifted', 'During a police demo, your drone drifted in the wind and landed in a field. The inspector says the tender committee will hear about it.',
     'Defence and police buyers remember the demo that went wrong more than the ten that went right. Companies that publish what failed and how they fixed it win the next trial.', [
-      { l: 'Ground the fleet, fix the wind controls and ask for a second demo', fx: { cash: -250000, usersPct: -3, hype: 3 }, t: 'Three weeks of work. The second demo is flown in stronger wind, perfectly.' },
+      { l: 'Ground the fleet, fix the wind controls and ask for a second demo (₹1.4 lakh)', fx: { cash: -140000, usersPct: -3, hype: 3 }, t: 'Three weeks of work. The second demo is flown in stronger wind, perfectly.' },
       { l: 'Send a written report on the cause and the fix', fx: { cash: -40000, hype: -2 }, t: 'Professional. The committee notes it and moves you down the list for now.' },
       { l: 'Blame the weather and keep selling', odds: 0.4, win: { fx: { hype: 1 }, t: 'Nobody pushes back. The tender goes ahead.' }, lose: { fx: { hype: -8, usersPct: -5 }, t: 'A video of the drone in the field reaches the committee before you do.' } }]),
   card('health', 'The doctor did not show up', 'A doctor on your platform missed four booked video consultations in one evening. One patient had taken leave from work to attend.',

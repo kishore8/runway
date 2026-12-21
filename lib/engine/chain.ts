@@ -272,6 +272,10 @@ export const CHAINS: Record<string, Stage[]> = {
       ['Coins to unlock episodes', 'Players pay for what they love. Many never pay at all.', .02, .02, .85, 0, .1],
       ['Ads in every episode', 'Free for everyone. Annoying, and ad prices swing.', -.04, .1, .7, 0, .1],
       ['A monthly subscription', 'Steady income. Fewer people sign up.', .04, -.03, .9, 0, .2]),
+    S('safety', 'Keeping it safe', 'Who checks what players see and say?', 'a story with a slur went out and the app store sent a warning',
+      ['Your own trust and safety team', 'Every episode and comment checked in every language. Slow and costly.', -.03, .02, .92, 12, .6],
+      ['An outside moderation service', 'Cheap and fast. They miss things in smaller languages.', -.01, .05, .72, 6, .2],
+      ['Players report, you react', 'Nearly free. One bad story can get you pulled from the store.', .02, .08, .55, 0, .05]),
   ],
   deeptech: [
     S('parts', 'Parts', 'Where do sensors, motors and chips come from?', 'a shipment of imported cameras was held at customs for a month',
@@ -286,6 +290,10 @@ export const CHAINS: Record<string, Stage[]> = {
       ['A full certification team', 'Approvals in months, not years. Expensive people.', -.03, .1, .92, 12, .8],
       ['A consultant who knows the process', 'Faster than doing it alone. You depend on one person.', -.01, .06, .75, 6, .3],
       ['File it yourselves', 'Cheap. Every mistake costs another round of waiting.', .02, -.04, .6, 0, .05]),
+    S('sell', 'Selling', 'How do you win orders?', 'a tender was cancelled after you had built the drones for it',
+      ['Bid on government tenders yourselves', 'The biggest orders and the longest waits. Payment takes months.', .03, .06, .7, 0, .3],
+      ['Partner with a large defence company', 'They bring the contracts and take a big share. You build to their plan.', -.05, .12, .85, 24, .2],
+      ['Sell to farms and companies first', 'Faster deals and faster payment. Smaller orders and lower prices.', -.02, .04, .88, 6, .2]),
   ],
   ev: [
     S('battery', 'Batteries', 'Where do the battery packs come from?', 'a batch of battery packs was recalled for overheating',
