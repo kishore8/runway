@@ -26,4 +26,5 @@ If you are asked to "push to main" or "ship it", open a pull request and say it 
 
 - Read `ARCHITECTURE.md` first. It says what lives where and where to look for each kind of problem.
 - `npm run map` lists the sections of the two big files. `npm run find -- <name>` finds a name in them and prints short, readable excerpts.
+- After editing `lib/engine/core.ts` or `lib/client/game-ui.ts`, run `npm run format:big`. CI checks that both are formatted.
 - Put new engine rules in their own file under `lib/engine/` and call them from `core.ts`. Give any new block in the two big files a banner comment, so the map stays true.

@@ -78,8 +78,10 @@ test('the notice-period buyout card is not dealt in the US, where jobs are at wi
 
 test('the cash-on-delivery returns card is dealt only where cash on delivery is common', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../lib/engine/core.ts', import.meta.url), 'utf8');
-  const m = src.match(/\{id:'p_returns'[^\n]*?cty:\[([^\]]*)\]/);
+  // read with the spaces taken out, so the check does not depend on how the file is laid out; the card ends where the next one starts
+  const src = readFileSync(new URL('../lib/engine/core.ts', import.meta.url), 'utf8').replace(/\s+/g, '');
+  const at = src.indexOf("{id:'p_returns'"), next = src.indexOf("{id:'", at + 5);
+  const m = at < 0 ? null : src.slice(at, next < 0 ? at + 6000 : next).match(/cty:\[([^\]]*)\]/);
   assert.ok(m, 'p_returns carries a country list');
   const list = m![1].replace(/'/g, '').split(',');
   for (const k of ['us', 'uk', 'sg']) assert.ok(!list.includes(k), `no COD returns card in ${k}`);

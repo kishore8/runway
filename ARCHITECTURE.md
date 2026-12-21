@@ -12,8 +12,8 @@ npm run find -- hireCost     every place a name is used: file, line, section, ne
 npm run find -- hireCost --def     only where it is defined
 ```
 
-Use them instead of a plain search. Half the game sits in two files with very long lines, and a plain
-search prints thousands of characters per hit.
+Half the game sits in two very large files. The map says where each part of them starts, and the finder
+says which section and function every hit is in.
 
 ## The one-minute version
 
@@ -148,3 +148,6 @@ Three things that have cost time before:
   plain values, so it can be tested alone. Add to `core.ts` only the line that calls it.
 - When you add a block to either big file, give it a banner comment in the style already there
   (`/* ---------- what this is ---------- */`). `npm run map` is built from those.
+- Both big files are laid out by Prettier (`.prettierrc.json`). After editing either, run `npm run format:big`;
+  CI fails if they are not formatted. A branch started before the reformat: run `npm run format:big` on it and
+  commit, then merge `main`, and the two will line up.
