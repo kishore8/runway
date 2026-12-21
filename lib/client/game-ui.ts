@@ -13199,8 +13199,20 @@ function peopleHTML() {
   try {
     P = E.peopleInfo();
   } catch (e) {}
-  if (!P.length && !S.lastDefection) return '';
-  return `<section class="trail crew"><b>Your people</b>${S.lastDefection ? `<p class="crew-promise">${esc(S.lastDefection.n)} joined ${esc(S.lastDefection.rival)} in ${esc(dstr(S.lastDefection.mi))}${S.lastDefection.kept === false ? ' after a broken promise' : ''}.</p>` : ''}${handoverHTML()}<p class="muted">People grow with you: every month together is experience, more if they trust you. Higher levels make their ability stronger and ready sooner. The ones who trust you most can follow you to your next company.</p><div class="crew-list">${P.map((p: any) => `<div class="crew-card"><div class="crew-top"><b>${esc(p.n)}</b><span class="crew-lvl" title="Level ${p.lvl} of 5">${STARS(p.lvl)}</span></div><span class="muted">${esc(p.roleName)} · ${esc(p.tr === 'cofounder' ? 'co-founder' : p.tr)} · trust ${p.trust}${p.from ? ` · was at ${esc(p.from)}` : ''}</span>${relationship(p)}${p.next ? `<div class="crew-xp" aria-label="Experience ${p.xp} of ${p.next}"><i style="width:${Math.round((p.xp / p.next) * 100)}%"></i></div>` : ''}${p.ab ? `<p class="crew-ab"><b>${esc(p.ab.n)}</b>: ${esc(p.ab.d)}</p><button class="btn sm ${p.ab.ok ? '' : 'alt'}" data-act="pplUse" data-v="${esc(p.id)}" ${p.ab.ok ? '' : 'disabled'}>${p.ab.wait ? `Ready in ${p.ab.wait} month${p.ab.wait === 1 ? '' : 's'}` : p.trust < 40 ? 'Needs more trust' : 'Use'}</button>` : ''}</div>`).join('')}</div></section>`;
+  const gone = S.gone || [];
+  if (!P.length && !S.lastDefection && !gone.length) return '';
+  /* the people who left stay on the page: name, role, when, after how long, and where they went */
+  const goneHTML = gone.length
+    ? `<div class="crew-gone"><b>Who left</b>${gone
+        .slice()
+        .reverse()
+        .map(
+          (g: any) =>
+            `<span>${esc(g.n)}, ${esc(g.role)} · ${esc(dstr(g.mi))}, after ${esc(g.after)}${g.to ? ` · joined ${esc(g.to)}` : ''}</span>`,
+        )
+        .join('')}</div>`
+    : '';
+  return `<section class="trail crew"><b>Your people</b>${goneHTML}${S.lastDefection && !gone.length ? `<p class="crew-promise">${esc(S.lastDefection.n)} joined ${esc(S.lastDefection.rival)} in ${esc(dstr(S.lastDefection.mi))}${S.lastDefection.kept === false ? ' after a broken promise' : ''}.</p>` : ''}${handoverHTML()}<p class="muted">People grow with you: every month together is experience, more if they trust you. Higher levels make their ability stronger and ready sooner. The ones who trust you most can follow you to your next company.</p><div class="crew-list">${P.map((p: any) => `<div class="crew-card"><div class="crew-top"><b>${esc(p.n)}</b><span class="crew-lvl" title="Level ${p.lvl} of 5">${STARS(p.lvl)}</span></div><span class="muted">${esc(p.roleName)} · ${esc(p.tr === 'cofounder' ? 'co-founder' : p.tr)} · trust ${p.trust}${p.from ? ` · was at ${esc(p.from)}` : ''}</span>${relationship(p)}${p.next ? `<div class="crew-xp" aria-label="Experience ${p.xp} of ${p.next}"><i style="width:${Math.round((p.xp / p.next) * 100)}%"></i></div>` : ''}${p.ab ? `<p class="crew-ab"><b>${esc(p.ab.n)}</b>: ${esc(p.ab.d)}</p><button class="btn sm ${p.ab.ok ? '' : 'alt'}" data-act="pplUse" data-v="${esc(p.id)}" ${p.ab.ok ? '' : 'disabled'}>${p.ab.wait ? `Ready in ${p.ab.wait} month${p.ab.wait === 1 ? '' : 's'}` : p.trust < 40 ? 'Needs more trust' : 'Use'}</button>` : ''}</div>`).join('')}</div></section>`;
 }
 /* Founder skills: what the game has learned about you from how your decisions turn out. */
 function skillsHTML() {
