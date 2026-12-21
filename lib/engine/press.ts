@@ -54,8 +54,8 @@ function pick(S: any, api: any, recent: any, out: any, co: any) {
     title: `${out} is asking about your layoffs`, k: 'layoff', learn: 'Be honest, fast and generous with the people you let go. People remember how a layoff was handled longer than the layoff itself.',
     text: `A reporter at ${out} has messages from people you let go and wants a comment before the story runs tomorrow.`,
     c: [
-      { l: 'Give an honest statement: what happened and what you did for them', fx: { hype: -2, morale: 4 }, t: 'The story is fair. Your team reads it and feels you stood up for them.' },
-      { l: 'No comment', fx: { hype: -6, morale: -2 }, t: 'The story runs with only their side. It is not kind.' },
+      { l: 'Give an honest statement: what happened and what you did for them', fx: { hype: -4, morale: 4 }, t: 'The story is fair. Your team reads it and feels you stood up for them.' },
+      { l: 'No comment', fx: { hype: -3, morale: -4 }, t: 'The story is short, because there is nothing to quote. Your team notices you said nothing for them.' },
       { l: 'Call it a "restructuring for growth"', odds: 0.4, win: { fx: { hype: -1 }, t: 'It lands as a routine business story.' }, lose: { fx: { hype: -10, morale: -8 }, t: 'Former employees post screenshots that contradict you. The internet enjoys it.' } },
     ],
   };
@@ -73,8 +73,8 @@ function pick(S: any, api: any, recent: any, out: any, co: any) {
     title: `${out} called ${n} "a misfire"`, k: 'flop', learn: 'Answer criticism in public with specifics: what you learned and what changes. Silence lets the review speak for you.',
     text: `${out} published a harsh review of ${n}. It is the top post in two founder groups.`,
     c: [
-      { l: 'Reply publicly: what you learned and what you will fix', fx: { hype: 2, morale: 2 }, t: 'Founders share your reply more than the review. Owning it works.' },
-      { l: 'Ignore it', fx: { hype: -5 }, t: 'The review becomes the first result when people search for you.' },
+      { l: 'Reply publicly: what you learned and what you will fix', odds: 0.65, win: { fx: { hype: 3, morale: 2 }, t: 'Founders share your reply more than the review. Owning it works.' }, lose: { fx: { hype: -6 }, t: 'Your reply reads as defensive, and now it is the story.' } },
+      { l: 'Ignore it', fx: { hype: -4, morale: 1 }, t: 'The team keeps building. The review becomes the first result when people search for you.' },
     ],
   }; }
   if ((S.acctLost || 0) > (S.pressLost || 0)) {
@@ -83,7 +83,7 @@ function pick(S: any, api: any, recent: any, out: any, co: any) {
       title: `${out} reports that a big customer dropped ${co}`, k: 'lost', learn: 'Be candid with the press about bad news. Reporters and customers both forgive a straight answer faster than spin.',
       text: `${out} learned that one of your key customers left. They ask whether others are leaving too.`,
       c: [
-        { l: 'Share what went wrong and what changed since', fx: { hype: -2 }, t: 'A short, fair item. Other customers appreciate the candour.' },
+        { l: 'Share what went wrong and what changed since', fx: { hype: -2, usersPct: -1 }, t: 'A short, fair item. Two customers ask whether it could happen to them too.' },
         { l: 'Point to your newest customers instead', fx: { hype: -4 }, t: 'The reporter notices you did not answer the question.' },
       ],
     };
@@ -101,8 +101,8 @@ function pick(S: any, api: any, recent: any, out: any, co: any) {
     title: `${out} wants to profile you`, k: 'profile', learn: 'Credit the team in public. Founders who make it only about themselves pay for it in hiring and morale.',
     text: `Revenue is up ${Math.round((h[h.length - 1] / h[h.length - 4] - 1) * 100)}% in three months, and ${out} noticed. They want a founder profile with photos at the office.`,
     c: [
-      { l: 'Do it, and bring the team into the photos', fx: { hype: 10, morale: 5 }, t: 'Your team shares it everywhere. Recruiting gets easier for months.' },
-      { l: 'Do it alone, as the face of the company', fx: { hype: 12, morale: -3 }, t: 'A great piece about you. The team notices it is only about you.' },
+      { l: 'Do it, and bring the team into the photos', fx: { hype: 10, morale: 5, usersPct: -1 }, t: 'A week of interviews and photos. Your team shares it everywhere, and recruiting gets easier for months.' },
+      { l: 'Do it alone, as the face of the company', fx: { hype: 12, morale: -3 }, t: 'A great piece about you, done in an afternoon. The team notices it is only about you.' },
       { l: 'Decline: heads down', fx: { morale: 2 }, t: 'Your rival takes the slot the next month.' },
     ],
   };

@@ -6255,7 +6255,7 @@ function nextMonth0() {
       choices: [
         {
           l: 'Break your fixed deposit (₹6 lakh)',
-          fx: { fund: 600000 - S.cash, morale: -4 },
+          fx: { fund: 600000 - S.cash, morale: -8 },
           flag: { fd: 1 },
           t:
             (S.team || 0) > 0
@@ -6264,8 +6264,8 @@ function nextMonth0() {
         },
         {
           l: 'Freelance nights (₹4 lakh, exhausting)',
-          fx: { fund: 400000 - S.cash, morale: -18 },
-          t: 'Three months of 2 am code reviews for other people. The company survives.',
+          fx: { fund: 400000 - S.cash, morale: -12, hype: 3 },
+          t: 'Three months of 2 am work for other people. Your personal savings stay untouched, and two clients later ask about your product.',
         },
         { l: 'Shut it down', fx: {}, shut: 1, t: 'You close the company.' },
       ],
@@ -9634,15 +9634,17 @@ export function choicePreview(c: any) {
   try {
     burn = hq ? Math.max(0, netBurn() + debtLoad()) : 0;
   } catch (e) {}
+  /* a choice that can come back later says so, without saying how */
+  const later = !!(c.later || (LATER as any)[c.l]);
   if (c.odds) {
     if (!c.win && !c.lose) return null;
     const p = PV.preview(
       { win: fxR((c.win && c.win.fx) || {}), lose: fxR((c.lose && c.lose.fx) || {}), cashNow, burn },
       W,
     );
-    return { ...p, text: PV.line(p, W) };
+    return { ...p, later, text: PV.line(p, W) };
   }
-  if (!c.fx) return null;
+  if (!c.fx) return later ? { ...PV.preview({ fx: {}, cashNow, burn }, W), later, text: '' } : null;
   let fx = ctxFx(c.fx),
     read: any = null;
   if (hq) {
@@ -9653,7 +9655,7 @@ export function choicePreview(c: any) {
     }
   }
   const p = PV.preview({ fx: fxR(fx), cashNow, burn, read }, W);
-  return p.spend || p.up || p.down ? { ...p, text: PV.line(p, W) } : null;
+  return p.spend || p.up || p.down || later ? { ...p, later, text: PV.line(p, W) } : null;
 }
 function rememberDecision(s: CX.Situation, read: CX.Read, title: string, pick: string, exposure: number) {
   const X = (S.cx = S.cx || { h: [], q: [], n: 0 });
@@ -12214,7 +12216,12 @@ const CHAL = [
           flag: { conc: 2 },
           t: 'A smaller win with much less risk.',
         },
-        { l: 'Walk away', fx: { hype: -2 }, flag: { conc: 3 }, t: 'You stay diversified.' },
+        {
+          l: 'Walk away',
+          fx: { hype: -2, morale: 2 },
+          flag: { conc: 3 },
+          t: 'You stay diversified, and nobody has to chase 90-day invoices.',
+        },
       ],
     }),
   },
@@ -14874,9 +14881,9 @@ export const ARCS = [
       },
       {
         l: 'Stay quiet until it is fixed',
-        fx: { hype: -10 },
-        flag: { outage: 'quiet' },
-        t: 'People fill the silence with the worst guesses.',
+        odds: 0.4,
+        win: { fx: { hype: -1 }, flag: { outage: 'quiet' }, t: 'It is fixed before most people notice.' },
+        lose: { fx: { hype: -10 }, flag: { outage: 'quiet' }, t: 'People fill the silence with the worst guesses.' },
       },
     ],
   },
@@ -16373,9 +16380,9 @@ function cityStep() {
         t: `Two of your best fly to ${c}. HQ feels the gap, but ${c} steadies.`,
       },
       {
-        l: `Hire for ${c} from the team screen`,
-        fx: {},
-        t: `You open roles in ${c}. Hire sales, support, operations or marketing people there.`,
+        l: `Pay a recruiter to fill ${c}'s desks (${money(Math.round(120000 * cityMul('sal')))})`,
+        fx: { cash: -Math.round(120000 * cityMul('sal')) },
+        t: `A recruiter starts on roles in ${c}. Hire the sales, support, operations or marketing people they find from the team screen.`,
       },
       { l: 'Leave it for now', fx: { usersPct: -1.5 }, t: `${c} customers notice. Some leave for a local rival.` },
     ],

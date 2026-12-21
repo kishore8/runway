@@ -11,6 +11,20 @@ Every decision card should make the player stop and think. If everyone picks the
 5. **Let the game state decide.** Odds and costs should read the company: runway, morale, growth, how much depends on one customer, and the other person's temperament. The same card should have different right answers for different players.
 6. **Remember choices out loud.** A delayed consequence names the choice that caused it ("Because you chose…").
 
+## Cards built while you play
+
+Some decisions are built at runtime: inbox messages (press, people, cities), arc cards (angel, pilot, buyer), founder problems and supply-chain crises. `npm run dominance` can't see all of them. `npm run audit:shown` plays 40 simulated games, collects every decision actually shown, and lists the ones with an option that is at least as good on every stat. Run it before a pull request that adds or changes generated cards. It takes a few minutes.
+
+## Every option shows its pros and cons
+
+Every decision screen (events, inbox, garage story cards, scenes) uses the same preview (`choiceTag` in `game-ui.ts`, `preview.ts`). It shows:
+- what the option spends, in weeks of runway
+- every effect it helps and every effect it hurts, as arrows
+- for a gamble, "If it works" and "If not"
+- "This can come back later" when the option has a delayed consequence
+
+Never render a decision's options without it.
+
 ## Lesson cards
 
 Some cards teach (tax, bribes, POSH, filings). Keep the right answer right, but make the wrong one tempting: cheaper or easier now, with the cost arriving later through `later`. Never make the wrong answer obviously bad on the card itself.
