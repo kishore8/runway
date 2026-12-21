@@ -18168,6 +18168,20 @@ function migrate() {
     });
   }
   reachMigrate();
+  /* an angel offer dealt before counteroffers could fail still had a free counter: deal it again with today's terms */
+  if (
+    S.card === 'arc' &&
+    S.arcCard?.beat === 'angel' &&
+    Array.isArray(S.arcCard.c) &&
+    S.arcCard.c[1] &&
+    S.arcCard.c[1].odds == null &&
+    !S.flags?.angelMet
+  ) {
+    try {
+      const fresh = angelMeeting();
+      if (fresh) S.arcCard = fresh;
+    } catch (e) {}
+  }
   if (S.loans)
     for (const l of S.loans)
       if (l.k === 'Expansion loan') {
