@@ -7,6 +7,8 @@
 import { founderMood, syncPortrait } from './character';
 import { crowd, traffic, frameCost } from './crowds';
 import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
+import { campusKeys } from './campus-keys.ts';
+import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
 import { facility, siteName } from './facilities';
 import * as Campus from '@/lib/engine/campus';
 import { airReadiness } from '@/lib/engine/on-air';
@@ -8573,6 +8575,8 @@ function chapterMemory() {
   const shift = S.service?.outcome;
   if (shift?.name && S.mi - shift.month <= 4) return shift.name + ' · “' + shift.line + '”';
   const p = (S.ppl || []).find((q: any) => q.id === S.firstHireId);
+  const reply = S.storyPages?.find((entry: any) => entry.id === 'rival-playbook');
+  if (reply && (S.phase === 'over' || S.mi - reply.mi < 4)) return reply.line;
   if (p?.career?.rescue) return p.n + ' saved a difficult month after you gave them the lead.';
   if (S.handover?.stage === 'held' || S.handover?.stage === 'recovered') return S.handover.line;
   if (S.lastDefection) return S.lastDefection.n + ' left for ' + S.lastDefection.rival + '.';
@@ -8672,7 +8676,15 @@ function contractMemory() {
             : `Try paying for ${launchCost(S.sector)} next time and compare how fast you grow.`;
   return `<section class="story"><b>The first contract · ${esc(S.city)}</b><p>${start} ${follow}</p><p>${lesson}</p></section>`;
 }
+/* The founder on the launch offer stays with that company, never a league friend. */
+function rivalSpeaker(quote: boolean) {
+  const founder = originalRival(S);
+  if (!founder) return '';
+  return `<div class="story-lead rival-speaker"><div class="story-face" aria-hidden="true">${faceSVG(founder.face, 48, founder.quote, '', founder.name)}</div>
+    <div><b>${esc(founder.name)} · ${esc(founder.company)}</b><span>${quote ? '“' + esc(founder.quote) + '”' : 'Rival founder'}</span></div></div>`;
+}
 function storyLead() {
+  if (S.card === 'arc' && S.arcCard?.beat === 'rival' && originalRival(S)) return rivalSpeaker(true);
   const founder = S.card === 'cofounder',
     who = founder ? 'priya' : 'you';
   /* your own moments are labelled "You", not your founder's name: a name there read like a stranger writing to you */
@@ -10244,7 +10256,7 @@ function rivalKnowsHTML() {
   const c = E.climateInfo();
   if (!c || !c.rivalName) return '';
   const k = c.rivalKnows || [];
-  return `<div class="rvknow">${handoverHTML()}<h3>What ${esc(c.rivalName)} knows about you</h3>${c.rivalType ? `<p class="muted">${esc(c.rivalName)} is a ${esc(c.rivalType)}. ${esc(c.rivalTypeText)}</p>` : ''}${k.length ? `<ul>${k.map((x: any) => `<li>${esc(x.t)} <span class="muted">(learned in month ${x.mi + 1})</span></li>`).join('')}</ul><p class="muted">Rivals study your habits about twice a year. Change the habit and the counter stops working.</p>` : `<p class="muted">Nothing yet. About twice a year they study how you play and plan around your strongest habit.</p>`}</div>${buyRivalHTML()}`;
+  return `<div class="rvknow">${handoverHTML()}${rivalSpeaker(false)}<h3>What ${esc(c.rivalName)} knows about you</h3>${c.rivalType ? `<p class="muted">${esc(c.rivalName)} is a ${esc(c.rivalType)}. ${esc(c.rivalTypeText)}</p>` : ''}${k.length ? `<ul>${k.map((x: any) => `<li>${esc(x.t)} <span class="muted">(learned in month ${x.mi + 1})</span></li>`).join('')}</ul><p class="muted">Rivals study your habits about twice a year. Change the habit and the counter stops working.</p>` : `<p class="muted">Nothing yet. About twice a year they study how you play and plan around your strongest habit.</p>`}</div>${buyRivalHTML()}`;
 }
 function buyRivalHTML() {
   const b = E.buyRivalInfo && E.buyRivalInfo();
@@ -13997,6 +14009,7 @@ function opsHTML() {
       return `<div class="msg ${m.res ? '' : 'open'}"><div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(dstr(m.mi))}</span></div><p>${esc(m.text || '')}</p>${
         !m.res
           ? `<div class="choices">${shuf(m.c, m.id)
+              .filter(([c]: any) => validRivalChoice(S, c))
               .map(
                 ([c, i]: any) =>
                   `<button class="btn alt sm" data-act="msg" data-v="${m.id}|${i}">${esc(c.l)}${choiceTag(c)}</button>`,
@@ -14126,6 +14139,7 @@ function inboxHTML() {
   ${m.c && !m.res && m.ans != null ? `<p class="msg-exp live-exp">📨 You answered: <b>${esc(m.c[m.ans].l)}</b>. Waiting for their reply, expected by <b>${esc(backAt({ inMs: Math.max(0, (m.wait || 0) - now()) }))}</b>.</p>` : ''}${
     m.c && !m.res && m.ans == null
       ? `<div class="choices">${shuf(m.c, m.id)
+          .filter(([c]: any) => validRivalChoice(S, c))
           .map(
             ([c, i]: any) =>
               `<button class="btn alt sm" data-act="msg" data-v="${m.id}|${i}">${esc(c.l)}${choiceTag(c)}</button>`,
@@ -15079,7 +15093,7 @@ function renderModal() {
         ? competeHTML()
         : `<h2>Compete</h2><p>Race your friends: start a league, share the link, and see who grows their company fastest each season.</p><p class="muted">Save your progress with a free account to join leagues.</p><div class="row"><a class="btn" href="/login">Create a free account</a><button class="btn alt" data-act="close">Not now</button></div>`;
   else if (M.k === 'unlock')
-    h = `<h2>${esc(S.co)} has a campus</h2>${storyVoice('campus')}
+    h = `<h2>${esc(S.co)} has a campus</h2>${campusKeys(S, esc, money)}${storyVoice('campus')}
  <p>Start with capacity. Your team can only sell what your business can serve. Upgrade HQ when you need more desks or higher building levels.</p>
  <div class="row"><button class="btn" data-act="close">Explore campus</button></div>
  <details class="lesson"><summary>How to grow from here</summary>
@@ -15705,9 +15719,9 @@ const LOOK: any = {
     afro: 0.65,
   },
 };
-function faceSVG(id: any, sz = 48, text = '', partnerName = '') {
+function faceSVG(id: any, sz = 48, text = '', partnerName = '', persona = '') {
   const c = cast[id] || cast.you,
-    nmv = partnerName || (id === 'you' ? (S && S.name) || 'You' : castName(S, id)),
+    nmv = persona || partnerName || (id === 'you' ? (S && S.name) || 'You' : castName(S, id)),
     h = hsh(id + nmv),
     cc = CC(),
     L = LOOK[cc] || LOOK.in,
