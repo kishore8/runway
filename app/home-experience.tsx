@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { browserClient } from '@/lib/supabase/browser';
-import { loginCookie } from '@/lib/after-login';
+import { groups, markets } from '@/lib/founding';
+import { loginCookie, startOf } from '@/lib/after-login';
 import { originFor } from '@/lib/engine/origins';
 import Link from 'next/link';
 import './home-experience.css';
@@ -29,21 +30,14 @@ const STORIES = [
 /* offered only to a founder who has finished a run; the game gives a second-timer this story when the start is left to it */
 const SECOND = { id: 'serial', name: 'Second-time founder', start: 'You know the mistakes now, and some investors remember you.' } as const;
 
-const BUSINESSES = [
-  ['qcom', 'quick commerce'], ['upi', 'fintech'], ['saas', 'AI software'], ['health', 'healthtech'],
-  ['edtech', 'edtech'], ['food', 'food delivery'], ['ev', 'electric scooter'], ['skincare', 'skincare'],
-  ['chips', 'snacks'], ['coffee', 'specialty coffee'], ['shoes', 'footwear'],
-  ['razor', 'grooming'], ['logistics', 'logistics'], ['agri', 'agritech'],
-  ['prop', 'proptech'], ['solar', 'rooftop solar'],
-] as const;
-
-const CITIES = ['Bengaluru', 'Mumbai', 'Delhi NCR', 'Hyderabad', 'Pune', 'Chennai'];
+const BUSINESSES = groups.flatMap(group => group.ideas.map(idea => idea));
+const CITIES = Object.keys(markets);
 
 const HOME_KEY = 'runway-home-setup'; // read once by the game on /play, which starts this company
 const DRAFT_KEY = 'rw-start-draft'; // answers kept across a sign-in, or sent back by /play with the reason it could not start
 const AGAIN_KEY = 'rw-again'; // "Start a new game" inside the game
 
-/* the same sum the game uses for a founder's savings: the story's share of ₹10 lakh, plus what founder levels add */
+/* base savings before opening twists: the story's share of ₹10 lakh, plus what founder levels add */
 const savings = (story: string, level: number) => {
   const n = Math.round((1e6 * originFor(story, 'in').start.cash) / 1e4) * 1e4 + (level >= 2 ? 5e5 : 0) + (level >= 6 ? 15e5 : 0);
   return '₹' + (n / 1e5).toFixed(n % 1e5 ? 1 : 0) + 'L';
@@ -76,7 +70,7 @@ const Logo = () => (
 type Session = { guest: boolean } | false | null; // null until the browser has said whether anyone is signed in
 
 export default function HomeExperience() {
-  const [origin, setOrigin] = useState<string>('laidoff');
+  const [origin, setOrigin] = useState<string>('');
   const [sector, setSector] = useState('qcom');
   const [city, setCity] = useState('Bengaluru');
   const [founder, setFounder] = useState('');
@@ -86,18 +80,26 @@ export default function HomeExperience() {
   const [adult, setAdult] = useState(false);
   const [session, setSession] = useState<Session>(null);
   // what the server knows about a signed-in player: a company to go back to, and how far they have come as a founder
-  const [mine, setMine] = useState<{ active: boolean; name: string } | null>(null);
+  const [mine, setMine] = useState<{ active: boolean; name: string; id: string | null } | null>(null);
   const [runs, setRuns] = useState(0);
   const [level, setLevel] = useState(1);
-  // a signed-in player is first asked whether a company is waiting; `asked` turns true when the server has answered
-  // (or failed to), so the set-up is not shown and then swapped for "welcome back" a second later
-  const [asked, setAsked] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // sent here by "Start your next company" or "Start a new game" in the game
   const [again, setAgain] = useState<{ retry: boolean } | null>(null);
   // "Start a new company" under the way back
   const [fresh, setFresh] = useState(false);
 
   useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const restart = query.get('again') === '1';
+    const requested = startOf(query.get('start'));
+    if (requested) setOrigin(requested);
+    // An interrupted sign-in can restore answers, never a pending launch.
+    try {
+      sessionStorage.removeItem(HOME_KEY);
+      sessionStorage.removeItem('rw-main-once');
+    } catch {}
     // answers kept across a sign-in, or handed back by /play when the company could not be started
     try {
       const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
@@ -110,43 +112,84 @@ export default function HomeExperience() {
         if (CITIES.includes(d.city)) setCity(d.city);
         if ([SECOND, ...STORIES].some((s) => s.id === d.start)) setOrigin(d.start);
         if (text(d.error, 200)) setError(text(d.error, 200));
-        if (d.again === true) setAgain({ retry: d.retry === true });
+        if (restart && d.again === true) setAgain({ retry: d.retry === true });
       }
     } catch { /* nothing kept */ }
     try {
       const a = JSON.parse(sessionStorage.getItem(AGAIN_KEY) || 'null');
-      if (a && Date.now() - (+a.at || 0) < 30 * 60e3) setAgain({ retry: a.retry === true });
+      sessionStorage.removeItem(AGAIN_KEY);
+      if (restart && a && Date.now() - (+a.at || 0) < 30 * 60e3) setAgain({ retry: a.retry === true });
     } catch { /* no hand-off */ }
     // a sign-in that did not finish comes back here (app/auth/callback)
-    const e = new URLSearchParams(window.location.search).get('e');
+    const e = query.get('e');
     if (e === 'expired') setError('That sign-in took too long or was already used. Try again.');
     else if (e === 'link') setError('The sign-in did not finish. Try again.');
 
-    browserClient().auth.getSession().then(({ data }) => {
-      const s = data.session;
-      setSession(s ? { guest: !!(s.user as { is_anonymous?: boolean })?.is_anonymous } : false);
-      if (!s) return;
-      // never keep a player waiting on this: after four seconds the screen shows whatever the server has or has not said
-      setTimeout(() => setAsked(true), 4000);
-      fetch('/api/me').then((r) => (r.ok ? r.json() : null)).then((me) => {
-        if (!me) return;
-        setMine({ active: me.active === true, name: typeof me.company?.name === 'string' ? me.company.name : '' });
-        setLevel(Number(me.founder?.level) || 1);
-        const n = Number(me.founder?.runs) || 0;
-        if (n > 0) { setRuns(n); setOrigin((o) => (o === 'laidoff' ? 'serial' : o)); }
-      }).catch(() => {}).finally(() => setAsked(true));
-    }).catch(() => setSession(false));
+    // Restoring this page from browser history must recheck the account and clear busy buttons.
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) window.location.reload(); };
+    window.addEventListener('pageshow', restore);
+    return () => window.removeEventListener('pageshow', restore);
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(() => { controller.abort(); setFailed(true); }, 8000);
+    async function check() {
+      try {
+        const { data, error } = await browserClient().auth.getSession();
+        if (signal.aborted) return;
+        if (error) throw error;
+        if (!data.session) return setSession(false);
+        const r = await fetch('/api/me', { signal, cache: 'no-store' });
+        if (r.status === 401) { if (!signal.aborted) setSession(false); return; }
+        if (!r.ok) throw new Error('Profile unavailable');
+        const me = await r.json();
+        if (signal.aborted) return;
+        if (typeof me?.active !== 'boolean' || (me.active && !me.companyId)) throw new Error('Incomplete profile');
+        setMine({ active: me.active, name: me.company?.name || '', id: me.companyId ?? null });
+        setLevel(Number(me.founder?.level) || 1);
+        setRuns(Number(me.founder?.runs) || 0);
+        setSession({ guest: !!me.guest });
+      } catch {
+        if (!signal.aborted) setFailed(true);
+      } finally { clearTimeout(timer); }
+    }
+    void check();
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [attempt]);
 
   const stories = runs > 0 ? [SECOND, ...STORIES] : [...STORIES];
   const story = stories.find((s) => s.id === origin) ?? stories[0];
   const named = founder.trim() && company.trim();
-  const setup = () => ({ start: story.id, sector, city, founder: founder.trim(), company: company.trim(), ...(again ? { again: true, retry: again.retry } : {}) });
+  const market = markets[city];
+  const costs = Math.round((market.ops - 1) * 100);
+  const idea = BUSINESSES.find(b => b[0] === sector)!;
+  const signedIn = !!session;
+  const has = mine?.active === true;
+  const theirs = mine?.name || 'your company';
+  // A returning player with a company is shown the way back to it, not the set-up. The set-up is one tap away, and it
+  // is what a player sees who was sent here by "Start a new game" inside the game.
+  const back = signedIn && has && !again && !fresh;
+  const checking = session === null;
+  const replacing = signedIn && has && !back;
+  const guestChoice = !!session && session.guest && !has;
+
+  const setup = () => ({
+    start: story.id, sector, city, founder: founder.trim(), company: company.trim(),
+    again: replacing || (!!session && !!again?.retry),
+    retry: !!session && !!again?.retry,
+    expectedCompany: replacing ? mine?.id : null,
+  });
+
+  function mainCompany() {
+    try { sessionStorage.setItem('rw-main-once', '1'); } catch {}
+  }
 
   /** Leave the answers for the game, which starts this company as soon as /play opens. */
   function handOver() {
     try {
-      localStorage.setItem(HOME_KEY, JSON.stringify({ ...setup(), at: Date.now() }));
+      sessionStorage.setItem(HOME_KEY, JSON.stringify({ ...setup(), at: Date.now() }));
       sessionStorage.removeItem(AGAIN_KEY);
       return true;
     } catch {
@@ -176,21 +219,25 @@ export default function HomeExperience() {
 
   /** Google first. With the set-up filled in, the company starts as soon as the sign-in comes back; with it empty,
       this is a plain sign-in, which is how a returning player on a new device gets back to their company. */
-  async function google() {
-    if (busy || needConsent()) return;
+  async function google(link = false) {
+    if (busy || (!session && needConsent())) return;
     setError('');
     setBusy('google');
     try {
-      if (named) {
-        if (!handOver()) return setBusy('');
-      } else sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...setup(), at: Date.now() }));
-    } catch { /* a half-filled form is only a convenience */ }
-    // where to land after Google, in a short cookie, so the allowed redirect address stays the same
-    document.cookie = loginCookie('/play');
-    const { error: failed } = await browserClient().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/auth/callback` } });
-    if (failed) {
+      if (!link) {
+        sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...setup(), start: origin, at: Date.now() }));
+        if (named && !handOver()) return setBusy('');
+      }
+      mainCompany();
+      document.cookie = loginCookie('/play');
+      const auth = browserClient().auth;
+      const options = { provider: 'google' as const, options: { redirectTo: window.location.origin + '/auth/callback' } };
+      const result = link ? await auth.linkIdentity(options) : await auth.signInWithOAuth(options);
+      if (result.error) throw result.error;
+    } catch {
+      try { sessionStorage.removeItem(HOME_KEY); sessionStorage.removeItem('rw-main-once'); } catch {}
       setBusy('');
-      setError(/not enabled|provider/i.test(failed.message) ? 'Google sign-in is not switched on yet. Play as a guest for now.' : 'Could not open Google sign-in. Try again.');
+      setError(link ? 'Could not connect Google. Your guest company is still here.' : 'Could not open Google sign-in. Try again.');
     }
   }
 
@@ -202,17 +249,19 @@ export default function HomeExperience() {
     if (!handOver()) return setBusy('');
     try {
       const sb = browserClient();
-      const { data } = await sb.auth.getSession();
+      const { data, error } = await sb.auth.getSession();
+      if (error) throw error;
       if (!data.session) {
         const { error: failed } = await sb.auth.signInAnonymously();
         if (failed) {
-          localStorage.removeItem(HOME_KEY);
+          sessionStorage.removeItem(HOME_KEY);
           setBusy('');
           setError(/disabled|not enabled|anonymous/i.test(failed.message) ? 'Guest play is not switched on yet. Continue with Google.' : 'Could not start a guest company. Try again.');
           return;
         }
       }
     } catch {
+      try { sessionStorage.removeItem(HOME_KEY); } catch {}
       setBusy('');
       setError('Could not start a guest company. Check your connection and try again.');
       return;
@@ -220,30 +269,16 @@ export default function HomeExperience() {
     window.location.assign('/play');
   }
 
-  /** A guest with no company here who has one saved to Google: sign in to it (they agreed to the terms when the guest game began). */
-  async function googleSignIn() {
-    if (busy) return;
-    setError('');
-    setBusy('google');
-    document.cookie = loginCookie('/play');
-    const { error: failed } = await browserClient().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/auth/callback` } });
-    if (failed) { setBusy(''); setError('Could not open Google sign-in. Try again.'); }
-  }
-
   async function signOut() {
     setBusy('start');
-    await fetch('/auth/signout', { method: 'POST' }).catch(() => {});
+    const response = await fetch('/auth/signout', { method: 'POST' }).catch(() => null);
+    if (!response?.ok) {
+      setBusy('');
+      setError('Could not sign out. Try again.');
+      return;
+    }
     window.location.assign('/');
   }
-
-  const signedIn = !!session;
-  const has = mine?.active === true;
-  const theirs = mine?.name || 'your company';
-  // A returning player with a company is shown the way back to it, not the set-up. The set-up is one tap away, and it
-  // is what a player sees who was sent here by "Start a new game" inside the game.
-  const back = signedIn && has && !again && !fresh;
-  const checking = signedIn && !asked && !again;
-  const replacing = signedIn && has && !back;
 
   // the sign: a returning player's company, or the name being typed, or the empty garage
   const board = back ? mine?.name || '' : company.trim();
@@ -270,25 +305,33 @@ export default function HomeExperience() {
           <h1 id="st-title" aria-label="Runway"><Logo /></h1>
           <p className="st-tag">Found a startup in India. How it ends is your call.</p>
           {/* on a phone the way in is below the set-up, so a returning player gets a shortcut to it */}
-          {session === false && <a className="st-jump" href="#enter">Have a company? Sign in</a>}
+          {(session === false || guestChoice) && <a className="st-jump" href="#enter"><GoogleMark />Google sign-in</a>}
         </header>
 
-        {checking && <p className="st-wait" role="status">Looking for your company…</p>}
+        {failed && <div className="st-return">
+          <p role="alert" className="st-error">We couldn’t check for a saved company. Your progress is safe.</p>
+          <button className="st-btn st-primary" onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>Try again</button>
+        </div>}
+        {checking && !failed && <p className="st-wait" role="status">Looking for your company…</p>}
 
         {back && (
           <div className="st-return">
             <p className="st-welcome">Welcome back. {mine?.name ? `${mine.name} is` : 'Your company is'} where you left it.</p>
-            <Link className="st-btn st-primary" href="/play">Continue {mine?.name || 'your company'}</Link>
-            <button type="button" className="st-btn st-quiet" onClick={() => setFresh(true)}>Start a new company</button>
+            <a className="st-btn st-primary" onClick={mainCompany} href="/play">Continue {mine?.name || 'your company'}</a>
+            {error && <p className="st-error" role="alert">{error}</p>}
+            {session && session.guest && <button type="button" className="st-btn st-quiet" disabled={!!busy} onClick={() => void google(true)}>
+              <GoogleMark />{busy === 'google' ? 'Opening Google…' : 'Save company to Google'}
+            </button>}
+            <button type="button" className="st-btn st-quiet" disabled={!!busy} onClick={() => setFresh(true)}>Start a new company</button>
           </div>
         )}
 
         {!back && !checking && (
-          <form className="st-form" onSubmit={(e) => { e.preventDefault(); if (signedIn) start(); else void google(); }} noValidate>
+          <form className="st-form" onSubmit={(e) => { e.preventDefault(); if (signedIn && !guestChoice) start(); else void google(); }} noValidate>
             {again?.retry && <p className="st-note st-retry">Same market as last time: same climate, same luck. Pick your company and prove you have learned.</p>}
             {replacing && (
               <p className="st-note st-replace">
-                This replaces {theirs}, and only when you press Start company. <Link href="/play">Back to {theirs}</Link>
+                Starting a new company ends {theirs}. <a onClick={mainCompany} href="/play">Back to {theirs}</a>
               </p>
             )}
             <div className="st-pair st-names">
@@ -303,7 +346,9 @@ export default function HomeExperience() {
             <div className="st-pair">
               <label className="st-field">Industry
                 <select className="st-in" value={sector} onChange={(e) => setSector(e.target.value)}>
-                  {BUSINESSES.map(([id, label]) => <option key={id} value={id}>{label[0].toUpperCase() + label.slice(1)}</option>)}
+                  {groups.map(group => <optgroup key={group.label} label={group.label}>
+                    {group.ideas.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                  </optgroup>)}
                 </select>
               </label>
               <label className="st-field">City
@@ -312,13 +357,17 @@ export default function HomeExperience() {
                 </select>
               </label>
             </div>
+            <p className="st-market" aria-live="polite">
+              {idea[2]}
+              <strong>{Math.abs(costs)}% {costs > 0 ? 'higher' : 'lower'} operating costs · {market.fit[sector] ? '+' + market.fit[sector] + '% organic growth' : 'No local growth bonus'}</strong>
+            </p>
             <fieldset className="st-origin" aria-describedby="origin-detail">
               <legend>How it started</legend>
               <div className="st-chips">
                 {stories.map((item) => (
                   <label key={item.id} className="st-chip">
                     <input type="radio" name="origin" value={item.id} checked={story.id === item.id} onChange={() => setOrigin(item.id)} />
-                    <span><b>{item.name}</b><i>{savings(item.id, level)} saved</i></span>
+                    <span><b>{item.name}</b><i>{savings(item.id, level)} base</i></span>
                   </label>
                 ))}
               </div>
@@ -327,26 +376,26 @@ export default function HomeExperience() {
 
             <div className="st-enter" id="enter">
               {error && <p className="st-error" role="alert">{error}</p>}
-              {session === false && (
+              {(session === false || guestChoice) && (
                 <>
-                  <label className="st-ok">
+                  {!guestChoice && <label className="st-ok">
                     <input type="checkbox" checked={adult} onChange={(e) => { setAdult(e.target.checked); if (e.target.checked) setError(''); }} />
                     <span>I am 18 or older and agree to the <Link href="/terms">terms</Link> and <Link href="/privacy">privacy policy</Link>.</span>
-                  </label>
+                  </label>}
                   <button type="submit" className="st-btn st-primary st-google" disabled={!!busy}>
                     <GoogleMark />{busy === 'google' ? 'Opening Google…' : 'Continue with Google'}
                   </button>
-                  <button type="button" className="st-btn st-quiet" onClick={() => void guest()} disabled={!!busy}>
-                    {busy === 'guest' ? 'Opening…' : 'Play as a guest'}
+                  <button type="button" className="st-btn st-quiet" onClick={guestChoice ? start : () => void guest()} disabled={!!busy}>
+                    {busy === 'guest' || busy === 'start' ? 'Opening…' : 'Play as a guest'}
                   </button>
-                  <p className="st-small">Google keeps your company on any device and brings back one you already have. A guest company stays in this browser until you save it to Google.</p>
+                  <p className="st-small">Google restores your company on any device. Guest progress stays in this browser.</p>
                 </>
               )}
-              {signedIn && (
+              {signedIn && !guestChoice && (
                 <>
-                  <button type="submit" className="st-btn st-primary" disabled={!!busy}>{busy === 'start' ? 'Opening…' : 'Start company'}</button>
+                  <button type="submit" className="st-btn st-primary" disabled={!!busy}>{busy === 'start' ? 'Opening…' : replacing ? 'End ' + theirs + ' and start over' : 'Start company'}</button>
                   {session && session.guest
-                    ? <p className="st-small">You are playing as a guest. Save your company to Google any time in the game.{!has && <> <button type="button" className="st-link" onClick={() => void googleSignIn()}>Sign in with Google instead</button></>}</p>
+                    ? <p className="st-small">You are playing as a guest. Save your company to Google any time in the game.</p>
                     : <p className="st-small">Signed in with Google. <button type="button" className="st-link" onClick={() => void signOut()}>Sign out</button></p>}
                 </>
               )}
@@ -356,7 +405,7 @@ export default function HomeExperience() {
 
         {back && (
           <p className="st-small st-who">
-            {session && session.guest ? 'You are playing as a guest. Save your company to Google any time in the game.' : <>Signed in with Google. <button type="button" className="st-link" onClick={() => void signOut()}>Sign out</button></>}
+            {session && session.guest ? 'Guest save on this browser. Connect Google to keep playing on other devices.' : <>Signed in with Google. <button type="button" className="st-link" onClick={() => void signOut()}>Sign out</button></>}
           </p>
         )}
 

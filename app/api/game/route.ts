@@ -58,6 +58,7 @@ export async function GET(req: Request) {
 const voted = (v: any, uid: string) => !!v && ((v.yes || []).includes(uid) || (v.no || []).includes(uid));
 
 const NewGame = z.object({
+  expectedCompany: z.string().min(1).max(80).nullable().optional(), // null for first launch, absent for legacy clients
   name: z.string().trim().min(1).max(20),
   co: z.string().trim().max(24).default(''),
   country: z.string().max(4).default('in'),
@@ -109,6 +110,16 @@ export async function POST(req: Request) {
     if (ls?.co) prevCo = String(ls.co).slice(0, 24); // a second-time founder's story names their first company
   }
   const slot = slotOf(req);
+  // Recheck the exact save shown at confirmation, including a first launch after OAuth.
+  const expected = body.data.expectedCompany;
+  if (expected !== undefined) {
+    if (slot !== 'main') return NextResponse.json({ error: 'Return to your own company first.' }, { status: 412 });
+    const current = await loadActive(user.id, slot).catch(() => undefined);
+    if (current === undefined) return NextResponse.json({ error: 'Could not check your saved company. Try again.' }, { status: 503 });
+    if ((current?.id ?? null) !== expected) {
+      return NextResponse.json({ error: 'Your saved company changed. Check it before starting over.' }, { status: 412 });
+    }
+  }
   // a season company shares the season's economy (booms and funding winters arrive at the same time for everyone)
   const season = slot === 'season' ? seasonStartOf() : undefined;
   if (season) climKey = 'season:' + season;
@@ -116,7 +127,7 @@ export async function POST(req: Request) {
   if (slot !== 'main') Object.assign(state as any, { run: slot, seasonId: season });
   let row;
   try {
-    row = slot === 'team' ? await newTeam(user.id, state) : await createGame(user.id, state, slot, season ? { season } : {});
+    row = slot === 'team' ? await newTeam(user.id, state) : await createGame(user.id, state, slot, season ? { season } : { expectedCompany: expected });
   } catch (e: any) {
     return NextResponse.json({ error: String(e?.message || 'Could not start the company').slice(0, 120) }, { status: 503 });
   }

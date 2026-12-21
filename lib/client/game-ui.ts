@@ -184,9 +184,7 @@ const ENDN = {
 const $ = (s: any) => document.querySelector(s);
 const rnd = (n: any) => Math.floor(Math.random() * n);
 
-/* The set-up a founder filled in on the home page. A signed-in player arrives with it in the address. A new visitor is
-   sent through sign-in first, and only `start` survives that trip, so the home page also leaves the set-up in the
-   browser for 30 minutes. It is read once here, so an old one can never start a company later. */
+/* The start screen hands a launch to this tab once, across sign-in if needed. */
 const HOME_KEY = 'runway-home-setup';
 /* Once read, the start details leave the address. The game reloads itself after each new release, and a reload kept
    /play?start=quit in the address bar, which looked like being sent somewhere. Anything else in the address stays. */
@@ -209,14 +207,25 @@ const KEEP_INTRO = (() => {
   }
 })();
 const HOME_SETUP = (() => {
-  const none = { start: '', founder: '', company: '', city: '', sector: '', launch: false, again: false, retry: false };
+  const none = {
+    start: '',
+    founder: '',
+    company: '',
+    city: '',
+    sector: '',
+    launch: false,
+    again: false,
+    retry: false,
+    expectedCompany: null as string | null,
+  };
   try {
     const q = new URLSearchParams(location.search);
     tidyAddress();
     let saved: any = null;
     try {
-      saved = JSON.parse(localStorage.getItem(HOME_KEY) || 'null');
-      localStorage.removeItem(HOME_KEY);
+      saved = JSON.parse(sessionStorage.getItem(HOME_KEY) || 'null');
+      sessionStorage.removeItem(HOME_KEY);
+      if (saved) sessionStorage.removeItem('rw-start-draft');
     } catch {}
     const fromAddress = {
       start: q.get('start') || '',
@@ -225,6 +234,7 @@ const HOME_SETUP = (() => {
       city: q.get('city') || '',
       sector: q.get('sector') || '',
       launch: q.get('launch') === '1',
+      expectedCompany: null,
       again: false,
       retry: false,
     };
@@ -246,6 +256,8 @@ const HOME_SETUP = (() => {
         launch: true,
         again: saved.again === true,
         retry: saved.retry === true,
+        expectedCompany:
+          saved.again === true && typeof saved.expectedCompany === 'string' ? saved.expectedCompany : null,
       };
     return fromAddress;
   } catch {
@@ -15896,6 +15908,12 @@ function play(evs: any) {
 /* Which company the player is playing: their own ('main'), this season's run ('season') or one run with friends ('team'). */
 let SLOT = (() => {
   try {
+    const fromHome = sessionStorage.getItem('rw-main-once');
+    sessionStorage.removeItem('rw-main-once');
+    if (fromHome || HOME_SETUP.launch) {
+      localStorage.setItem('runway-slot', 'main');
+      return 'main';
+    }
     const v = localStorage.getItem('runway-slot');
     return v === 'season' || v === 'team' ? v : 'main';
   } catch (e) {
@@ -17703,7 +17721,8 @@ function homeLaunch() {
     if (!MOUNTED) return;
     /* never before the server has answered for this player: a failed read is not "no company" (tests/load-failed.test.ts) */
     if (!S || inflight || LOADED !== SLOT || !profileReady) return later();
-    const again = HOME_SETUP.again && SLOT === 'main';
+    if (SLOT !== 'main') return backToStart('Return to your own company to start over.');
+    const again = HOME_SETUP.again && (S.phase === 'intro' || !!HOME_SETUP.expectedCompany);
     if (S.phase !== 'intro' && !again) {
       /* signed in to an account that already has a company: it is never replaced without being asked */
       LAUNCHING = false;
@@ -17716,6 +17735,7 @@ function homeLaunch() {
       second = !!(ME && ME.founder && ME.founder.runs > 0);
     const body = {
       retry: again && HOME_SETUP.retry,
+      expectedCompany: HOME_SETUP.expectedCompany,
       origin: ORIGIN_KEYS.includes(st) && (st !== 'serial' || second) ? st : second ? 'serial' : 'laidoff',
       cofG: COFG,
       name: HOME_SETUP.founder.trim(),

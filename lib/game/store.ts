@@ -61,19 +61,28 @@ export async function loadActive(userId: string, slot: Slot = 'main'): Promise<G
   return row;
 }
 
-export async function createGame(userId: string, state: GameState, slot: Slot = 'main', extra: { season?: string; team_code?: string } = {}) {
+export async function createGame(userId: string, state: GameState, slot: Slot = 'main', extra: { season?: string; team_code?: string; expectedCompany?: string | null } = {}) {
+  const { expectedCompany, ...metadata } = extra;
   await db().from('profiles').upsert({ id: userId, display_name: String(state.name).slice(0, 24) || 'Founder' }, { onConflict: 'id' });
   // One active company per slot: retire the previous one in this slot first.
   const end = { status: 'ended', ending: 'abandoned', ended_at: new Date().toISOString() };
-  const r0 = await db().from('games').update(end).eq('user_id', userId).eq('status', 'active').eq('slot', slot).select('id');
+  // A newer company may have appeared since the profile check. Only retire the confirmed row.
+  const retire = (bySlot: boolean) => {
+    let query = db().from('games').update(end).eq('user_id', userId).eq('status', 'active');
+    if (bySlot) query = query.eq('slot', slot);
+    if (expectedCompany) query = query.eq('id', expectedCompany);
+    return query.select('id');
+  };
+  const r0 = expectedCompany === null ? { data: [], error: null } : await retire(true);
   let old = r0.data as { id: string }[] | null;
   if (r0.error && noSlots(r0.error)) {
     if (slot !== 'main') throw new Error('Season and team companies need the latest database update.');
-    old = (await db().from('games').update(end).eq('user_id', userId).eq('status', 'active').select('id')).data;
+    old = (await retire(false)).data;
   } else if (r0.error) throw r0.error;
+  if (expectedCompany && !old?.length) throw new Error('Your saved company changed. Check it before starting over.');
   state.brainStartedAt = Date.now();
   const base = { user_id: userId, state, company: state.co, sector: state.sector, city: state.city };
-  const ins = slot === 'main' && !r0.error ? { ...base, slot } : slot === 'main' ? base : { ...base, slot, ...extra };
+  const ins = slot === 'main' && !r0.error ? { ...base, slot } : slot === 'main' ? base : { ...base, slot, ...metadata };
   const { data, error } = await db().from('games').insert(ins).select('id,user_id,state,version,status').single();
   if (error) {
     // the new company was not saved: the one it was meant to replace carries on

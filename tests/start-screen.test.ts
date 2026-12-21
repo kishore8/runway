@@ -80,3 +80,46 @@ test('/api/me names the company to go back to, and only when there is one', asyn
   assert.equal(me.active, true);
   assert.deepEqual(me.company, { name: 'Kite Labs' });
 });
+
+test('a new company only replaces the main save confirmed on the start screen', async () => {
+  const { GET } = await import('../app/api/me/route.ts');
+  const game = await import('../app/api/game/route.ts');
+  db.reset();
+  const start = (co: string, expectedCompany: string | null) =>
+    game.POST(post({ name: 'Asha', co, city: 'Pune', sector: 'saas', year: 2026, expectedCompany }));
+  assert.equal((await start('First', null)).status, 200);
+  const first = (await json(await GET())).body.companyId;
+  assert.ok(first);
+  assert.equal((await start('Unconfirmed', null)).status, 412);
+  assert.equal((await start('Second', first)).status, 200);
+  assert.equal((await start('Stale tab', first)).status, 412);
+  assert.equal((await json(await GET())).body.company.name, 'Second');
+});
+
+test('the handoff is tab-scoped and both restart paths carry confirmation into the game', () => {
+  const home = tight(read('app/home-experience.tsx'));
+  assert.ok(home.includes('sessionStorage.setItem(HOME_KEY,') && ui.includes('sessionStorage.getItem(HOME_KEY)'));
+  assert.ok(home.includes('again:replacing||') && home.includes('expectedCompany:replacing?mine?.id:null'));
+  assert.ok(ui.includes('expectedCompany:HOME_SETUP.expectedCompany'));
+  assert.ok(ui.includes("if(fromHome||HOME_SETUP.launch){localStorage.setItem('runway-slot','main')"));
+});
+
+test('a save changed between the read and the retire operation survives', async t => {
+  const user = (globalThis as any).__testUser;
+  (globalThis as any).__testUser = { id: 'restart-race' };
+  t.after(() => { (globalThis as any).__testUser = user; db.reset(); });
+  const game = await import('../app/api/game/route.ts');
+  db.reset();
+  const setup = { name: 'Asha', co: 'First', city: 'Pune', sector: 'saas', year: 2026 };
+  await game.POST(post(setup));
+  const expectedCompany = db.rows('games')[0].id;
+  db.before = q => {
+    if (q.table === 'games' && q.op === 'update' && q.body.status === 'ended') {
+      db.rows('games')[0].id = 'another-save';
+      db.before = null;
+    }
+  };
+  const response = await game.POST(post({ ...setup, co: 'Stale', expectedCompany }));
+  assert.equal(response.status, 503);
+  assert.deepEqual(db.rows('games').map(r => [r.id, r.status]), [['another-save', 'active']]);
+});
