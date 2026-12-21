@@ -22,15 +22,16 @@ export const H_MORE: HqEvent[] = [
    {l:'Run a mid-year correction (₹45L)',fx:{cash:-4500000,morale:14},t:'Most resignations are withdrawn. The finance team is not happy.'},
    {l:'Hold the line, hire replacements',fx:{morale:-12,cashPct:-3},t:'Hiring and onboarding costs more than the raises would have.'}]},
   {title:'Moonlighting discovered',text:'Three engineers are found working secretly for another company at night. One of them uses your code.',c:[
-   {l:'Fire all three and lock down access',fx:{morale:-4,hype:-2},t:'Harsh, but the code is safe.'},
-   {l:'Write a clear side-gig policy, fire only the one who used code',fx:{morale:4},t:'People appreciate a fair rule written down.'}]},
+   {l:'Fire all three and lock down access',fx:{morale:-4,hype:-2,usersPct:-2},t:'Harsh, but the code is safe. Three empty desks slow the next release.'},
+   {l:'Write a clear side-gig policy, fire only the one who used code',fx:{morale:4},later:'moonlightLeave',t:'People appreciate a fair rule written down.'},
+   {l:'Keep all three, but make them sign an IP agreement',odds:.6,win:{fx:{morale:2},t:'They sign, stay and stop the side work. Nobody outside hears about it.'},lose:{fx:{hype:-6,morale:-4},t:'The story gets out: your engineers work for another company, and you let them.'}}]},
   {title:'Toxic star manager',fix:1,text:'Your best-performing sales head is accused of bullying by several juniors. HR asks what to do.',c:[
-   {l:'Start a proper inquiry (POSH and HR)',fx:{cash:-300000,morale:8,usersPct:-2},t:'The inquiry confirms it. He leaves. Sales dip, then recover.'},
-   {l:'Quietly move the juniors to other teams',fx:{morale:-15,hype:-4},t:'Glassdoor reviews start mentioning him by name.'}]},
+   {l:'Start a proper inquiry (POSH and HR)',fx:{cash:-300000,morale:8,usersPct:-5},later:'toxicPoach',t:'The inquiry confirms it. He leaves, and his biggest deals stall without him.'},
+   {l:'Quietly move the juniors to other teams',fx:{morale:-6},later:'toxicLeak',t:'He keeps closing deals. The juniors stop talking to HR.'}]},
   {title:'Work from office mandate',need:X=>X.heads>=8,dyn:(X,e)=>({...e,c:[{...e.c[0],fx:{...e.c[0].fx,cash:-L(X.heads*40000)}},{...e.c[1],fx:{...e.c[1].fx,cash:L(X.heads*15000)}}]}),text:'Your managers want everyone back in office five days a week. Half the team moved back to their hometowns during remote work.',c:[
    {l:'Three days in office, with relocation help',fx:{cash:-2000000,morale:4},t:'A compromise most people can live with.'},
    {l:'Five days, no exceptions',fx:{morale:-14,cash:600000},t:'You save on remote allowances. You lose some good people.'},
-   {l:'Stay remote-first',fx:{morale:8,hype:3},t:'You hire from all over India now.'}]},
+   {l:'Stay remote-first',fx:{morale:8,hype:3,usersPct:-3},t:'You hire from all over India now. Shipping slows while the managers learn to run a remote team.'}]},
   {title:'ESOP buyback request',text:'Early employees ask to sell some of their ESOPs. They have been waiting years for real money.',c:[
    {l:'Run a ₹2 crore ESOP buyback',fx:{cash:-20000000,morale:18,hype:6},t:'News of the buyback helps hiring for a year.'},
    {l:'Not until the next round',fx:{morale:-8},t:'People understand. Some quietly update their résumés.'}]},
@@ -40,7 +41,7 @@ export const H_MORE: HqEvent[] = [
 
   // ---- customers and growth ----
   {title:'A big customer goes bankrupt',need:X=>X.mrr>=500000,dyn:(X,e)=>{const a=L(X.mrr*.4);return{...e,text:`A customer that owed you ${X.money(a)} has filed for insolvency. You are now an unsecured creditor.`,c:[{...e.c[0],fx:{morale:-4}},{...e.c[1],fx:{cash:L(a*.2)}}]}},text:'A customer that owed you ₹1.2 crore has filed for insolvency. You are now an unsecured creditor.',c:[
-   {l:'File your claim and write it off',fx:{cashPct:-4,morale:-4},t:'You may get 10 paise on the rupee in two years.'},
+   {l:'File your claim and write it off',fx:{cashPct:-4,morale:-4},later:'claimRecovered',t:'You may get 10 paise on the rupee in two years.'},
    {l:'Sell the receivable to a recovery firm',fx:{cash:2500000,cashPct:-4},t:'Some money now, beats more money maybe.'}]},
   {title:'Festive sale season',text:'Big Billion Days and Great Indian Festival are coming. Ad prices double; demand triples.',c:[
    {l:'Go big: ₹1.5 crore on festive ads',fx:{cash:-15000000,usersPct:14,hype:10},t:'Your best month ever. January will be quiet.'},
@@ -56,8 +57,9 @@ export const H_MORE: HqEvent[] = [
    {l:'Focus on loyal customers and profitability',fx:{usersPct:-6,morale:3},t:'You lose deal-hunters. The ones who stay are profitable.'},
    {l:'Go to a city they ignore',fx:{cash:-8000000,usersPct:3,hype:4},t:'Tier 2 cities welcome you.'}]},
   {title:'Tier 2 surprise',text:'Your data shows Indore, Lucknow and Coimbatore growing faster than Mumbai, with half the acquisition cost.',c:[
-   {l:'Shift 30% of marketing to Tier 2',fx:{usersPct:6,hype:3},t:'The new users are loyal and cheaper to win.'},
-   {l:'Stay metro-focused',fx:{},t:'Metro customers pay more per order.'}]},
+   {l:'Shift 30% of marketing to Tier 2 now',odds:.6,win:{fx:{usersPct:9,hype:3},t:'The new users are loyal and cheaper to win.'},lose:{fx:{usersPct:-4,hype:-3},t:'Tier 2 grows slowly, and your rival takes the metro customers you stopped courting.'}},
+   {l:'Test one city for two months',fx:{cash:-1500000,usersPct:2},t:'Indore works. It is small, but now you know.'},
+   {l:'Stay metro-focused',fx:{cashPct:3},t:'Metro customers pay more per order. The Tier 2 cities are still open, for now.'}]},
   {title:'Vernacular launch',text:'Your product team proposes Hindi, Tamil, Telugu and Marathi versions.',c:[
    {l:'Launch all four (₹80L)',fx:{cash:-8000000,usersPct:9,hype:5},t:'The next 100 million users do not browse in English.'},
    {l:'Start with Hindi only',fx:{cash:-2000000,usersPct:3},t:'A careful start.'}]},
@@ -77,7 +79,7 @@ export const H_MORE: HqEvent[] = [
    {l:'Update systems, keep the benefit',fx:{cash:1000000,hype:-5},t:'More margin. Some angry tweets.'}]},
   {title:'Consumer court notice',fix:1,text:'A customer took you to consumer court over a refund of ₹4,999. A lawyer would charge more than that.',c:[
    {l:'Settle and fix the refund process',fx:{cash:-200000,hype:2},t:'Fixed for thousands of others too.'},
-   {l:'Fight on principle',fx:{cash:-600000,hype:-4},t:'You win after two years. The story online was about you bullying a customer.'}]},
+   {l:'Fight on principle',odds:.5,win:{fx:{cash:-300000,hype:1},t:'You win quickly, and fewer customers file claims they cannot back up.'},lose:{fx:{cash:-600000,hype:-4},t:'You win after two years. The story online was about you bullying a customer.'}}]},
   {title:'Dark patterns guidelines',cty:'in',text:'The consumer affairs ministry lists "dark patterns" like fake countdowns and hidden charges. Your checkout has two of them.',c:[
    {l:'Remove them now',fx:{usersPct:-3,hype:5},t:'Conversion dips a little. Trust goes up.'},
    {l:'Wait for enforcement',odds:.5,win:{fx:{},t:'Nothing happens this year.'},lose:{fx:{cash:-5000000,hype:-10},t:'You are named in an official notice.'}}]},
@@ -94,7 +96,7 @@ export const H_MORE: HqEvent[] = [
    {l:'Argue the accounting',odds:.3,win:{fx:{},t:'The auditor lets it go, this year.'},lose:{fx:{hype:-18,cashPct:-5},t:'A qualified audit report. Investors ask hard questions.'}}]},
   {title:'Foreign investor paperwork',text:'Your foreign investor\'s money arrived, but the bank needs the FC-GPR filing within 30 days or you pay late fees.',min:1,c:[
    {l:'File it properly with a CA',fx:{cash:-300000},t:'Clean FEMA paperwork. Due diligence for the next round will be easy.'},
-   {l:'File it later',fx:{cash:-1500000,hype:-2},t:'A compounding fee from the RBI, and a red flag in your next due diligence.'}]},
+   {l:'File it later',fx:{hype:-1},t:'You save the CA fee for now. The forms wait in a folder.'}]},
   {title:'Fake GST invoices from a vendor',text:'Your vendor\'s GST registration was cancelled for fake invoices. Your input tax credit of ₹70 lakh is blocked.',c:[
    {l:'Reverse the credit and change vendors',fx:{cash:-7000000,morale:-3},t:'Painful but clean.'},
    {l:'Fight it in appeal',odds:.5,win:{fx:{cash:-1000000},t:'You prove you paid genuinely. Most credit restored.'},lose:{fx:{cash:-9000000},t:'Credit blocked plus interest.'}}]},

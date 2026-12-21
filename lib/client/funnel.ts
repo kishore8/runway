@@ -18,7 +18,7 @@ export const OPENING = [
 
 export const STEPS = [
   ...OPENING,
-  'hire_prompt', 'first_employee', 'offer_taken', 'offer_counter', 'offer_pass', 'offer_custom', 'opening_15',
+  'hire_prompt', 'first_employee', 'offer_taken', 'offer_counter', 'offer_pass', 'offer_walked', 'offer_custom', 'opening_15',
   'open', // the game screen loaded
   'intro_idea', // set-up: past name and story, choosing a business
   'intro_name', // set-up: reached naming the company and picking the city
@@ -124,6 +124,7 @@ export function observe(rec: Rec, s: Snap, now: number): Step[] {
       hit('offer_taken', f.angelMet === 'took');
       hit('offer_counter', f.angelMet === 'negotiated');
       hit('offer_pass', f.angelMet === 'declined');
+      hit('offer_walked', f.angelMet === 'walked');
       hit('offer_custom', f.angelMet === 'custom');
       hit('opening_15', rec.act <= 900);
     }

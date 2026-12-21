@@ -125,9 +125,9 @@ export function twistArcs(G: any) {
       title: 'Your mentor offers to invest',
       lines: [['vikram', 'You called. She listened for an hour, then offered a small cheque and a seat on your board.']],
       c: [
-        { l: 'Take the money and the board seat', fx: { cashPct: 20, own: -4, morale: 3 }, t: 'Money, and someone who has done this before, at every board meeting.' },
-        { l: 'Take the money, keep her as an adviser', fx: { cashPct: 15, own: -4 }, t: 'Advice when you ask, nothing when you don\'t.' },
-        { l: 'Keep it a friendship', fx: { morale: 4 }, t: 'She still picks up when you call.' }] },
+        { l: 'Take the money and the board seat', fx: { cashPct: 20, own: -4 }, later: 'mentorBoardVeto', t: 'Money, and someone who has done this before, at every board meeting. She will also vote.' },
+        { l: 'Take the money, keep her as an adviser', fx: { cashPct: 12, own: -4 }, t: 'A smaller cheque for the same stake, but she has no vote.' },
+        { l: 'Keep it a friendship', fx: { morale: 4 }, later: 'mentorIntro', t: 'No money, and she still picks up when you call.' }] },
 
     { id: 'tw_prize1', arc: ['The prize', 1, 1], when: () => has('prize') && mi() >= 2 && mi() <= 10,
       title: 'The incubator\'s terms',

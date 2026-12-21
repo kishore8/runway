@@ -77,6 +77,69 @@ export const LATER = {
     text: 'In due diligence, an investor asked about the incident. Your clean paper trail turned a red flag into a reason to trust you.',
     fx: () => ({ hype: 6, boardConf: 5 }),
   },
+
+  /* Keyed by id (a choice says later: 'id'), so the card's wording can change without breaking the link.
+     p can be a function of the game state: a rested team shrugs off a hard month that breaks a tired one. */
+  nightsBurnout: {
+    p: (S: any) => ((S && S.morale) >= 70 ? 0.3 : 0.6), in: [2, 4], title: 'The night shifts catch up', from: 'Your engineering lead',
+    text: 'One of your senior engineers resigned. They said the nights for the big buyer were the last straw, and two others are now looking around.',
+    fx: () => ({ morale: -12, usersPct: -3 }),
+  },
+  mentorBoardVeto: {
+    p: 0.5, in: [6, 12], title: 'Your mentor votes against you', from: 'Your board',
+    text: 'At the board meeting, your mentor blocked the change you wanted to make. She thinks it is too early. The team saw the vote and is unsure who is in charge.',
+    fx: () => ({ morale: -6, hype: -3 }),
+  },
+  mentorIntro: {
+    p: 0.4, in: [4, 10], title: 'Your mentor makes an introduction', from: 'Your mentor',
+    text: 'You kept it a friendship, so she has no stake to protect. She introduced you to an investor she trusts, and he already likes what he has heard.',
+    fx: () => ({ hype: 8 }),
+  },
+  moonlightLeave: {
+    p: 0.3, in: [3, 8], title: 'One of them left anyway', from: 'Your engineering lead',
+    text: 'One of the two engineers you kept left to join the company they were moonlighting for. They know your roadmap well.',
+    fx: () => ({ morale: -5, usersPct: -2, hype: -2 }),
+  },
+  toxicPoach: {
+    p: 0.5, in: [3, 8], title: 'Your old sales head joins a rival', from: 'Your sales team',
+    text: 'The sales head who left after the inquiry joined a rival, and two of the clients he brought in went with him.',
+    fx: (a: any) => ({ usersPct: -3, cash: -big(a, 0.004, 200000) }),
+  },
+  bribeReturns: {
+    p: 0.8, in: [1, 3], title: 'The inspector comes back', from: 'Your operations lead',
+    text: 'The inspector you paid is back, asking for more. He knows you cannot report him. When a staff member refused, he filed the notice anyway.',
+    fx: (a: any) => ({ cash: -big(a, 0.002, 100000), hype: -10, morale: -8 }),
+  },
+  lateClientPays: {
+    p: 0.75, in: [1, 3], title: 'The late client pays in full', from: 'Your accountant',
+    text: 'The client you waited for paid the whole invoice, with no factoring fee, and their CEO sent a thank-you note for your patience.',
+    fx: (a: any) => ({ cash: big(a, 0.01, 1500000), hype: 2 }),
+  },
+  foundersUnpaid: {
+    p: 0.5, in: [1, 3], title: 'Two months without pay', from: 'Your co-founder',
+    text: 'Your co-founder took weekend consulting work to cover rent. The team has noticed that she is distracted and tired.',
+    fx: () => ({ morale: -6, usersPct: -1 }),
+  },
+  taxUnready: {
+    p: 0.5, in: [3, 9], title: 'The tax return you were not ready for', from: 'Your accountant',
+    text: 'The first corporate tax return is due and your structure was never reviewed. The accountant needs a rush job and finds tax you could have avoided.',
+    fx: (a: any) => ({ cash: -big(a, 0.003, 150000), morale: -3 }),
+  },
+  latePenalty: {
+    p: 0.8, in: [2, 6], title: 'A late-registration penalty', from: 'Your accountant',
+    text: 'The registration you put off caught up with you: a penalty, back payments and a week of paperwork.',
+    fx: (a: any) => ({ cash: -big(a, 0.002, 250000), morale: -3 }),
+  },
+  claimRecovered: {
+    p: 0.5, in: [12, 24], title: 'The insolvency claim pays out', from: 'Your accountant',
+    text: 'The insolvency case closed. Because you filed your claim, you get a share of what was recovered, far more than the recovery firm offered.',
+    fx: (a: any) => ({ cash: big(a, 0.01, 500000) }),
+  },
+  toxicLeak: {
+    p: 0.7, in: [2, 6], title: 'The bullying story comes out', from: 'The news',
+    text: 'A former junior posted about the sales head and how the company moved the people who complained instead of him. It spread fast.',
+    fx: () => ({ hype: -12, morale: -10 }),
+  },
 };
 
 export const RARE = [

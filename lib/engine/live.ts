@@ -57,7 +57,7 @@ export const LIVE: Record<string, (x: LiveCtx) => LiveMsg | null> = {
         { w: 70, fx: { hype: 8, users: Math.max(10, Math.round(x.users / (x.reach || 1) * 0.03)) }, t: 'The story made you look like the one to watch.' },
         { w: 30, fx: { hype: 2 }, t: 'They used one line, out of context. Still, your name was in it.' },
       ] },
-      { l: 'Send a short written statement', fx: { hype: 3 }, t: 'A safe quote made the story.' },
+      { l: 'Send a short written statement', t: 'You sent a statement.', r: [{ w: 80, fx: { hype: 3 }, t: 'A safe quote made the story.' }, { w: 20, fx: { hype: -2 }, t: 'They printed one line of it, out of context.' }] },
       { l: 'No comment', fx: {}, t: 'The story ran without you. Your rival was quoted instead.' },
     ],
   }),

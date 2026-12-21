@@ -22,6 +22,10 @@ If you are asked to "push to main" or "ship it", open a pull request and say it 
 - CI (the `app` check) must pass before the pull request can be merged.
 - Say in the pull request what changed, why, and what you did not check.
 
+## Writing decision cards
+
+Read `docs/hard-choices.md` before adding or changing a decision card. `npm run dominance` must report 0 cards.
+
 ## Finding your way
 
 - Read `ARCHITECTURE.md` first. It says what lives where and where to look for each kind of problem.

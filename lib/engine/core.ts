@@ -6537,7 +6537,12 @@ function angelMeeting() {
       : `“${context} I can put ${money(amt)} into ${S.co} for ${pct}%. I’ll take a smaller stake for a smaller cheque.”`,
     c: [
       terms(amt, pct, 'took'),
-      terms(counterAmt, counterPct, 'negotiated'),
+      counterBid(terms(counterAmt, counterPct, 'negotiated'), {
+        growing,
+        kept,
+        tight,
+        angel: !PK ? Partners.firstAngel(S, hash) : undefined,
+      }),
       {
         l: 'Decline funding',
         stake: 0,
@@ -6551,6 +6556,38 @@ function angelMeeting() {
   };
 }
 
+/* ---------- the angel counteroffer is a gamble ----------
+   Asking for less equity used to be free: she always agreed. Now she can walk away. Leverage sets the odds: growth and a
+   kept customer group help, being nearly out of cash hurts (she knows you need the money). Walking away leaves you with
+   no cheque and no angel, so the counter only makes sense when you can live without it. */
+function counterBid(term: any, x: { growing: boolean; kept: boolean; tight: boolean; angel?: any }) {
+  const who = x.angel?.name || 'The angel';
+  const p = Math.max(
+    0.25,
+    Math.min(
+      0.85,
+      0.6 +
+        (x.growing ? 0.15 : 0) +
+        (x.kept ? 0.1 : 0) -
+        (x.tight ? 0.25 : 0) +
+        (S.priorChoice === 'counter' ? 0.05 : 0) +
+        (x.angel?.temper?.d || 0),
+    ),
+  );
+  return {
+    ...term,
+    odds: Math.round(p * 100) / 100,
+    hint: x.angel?.temper?.hint || '',
+    win: { ...term, t: term.t + ` ${who} agrees, and will remember that you pushed.` },
+    lose: {
+      l: term.l,
+      stake: 0,
+      fx: {},
+      flag: { angelMet: 'walked' },
+      t: `${who} walks away. “I gave you a fair number.” There is no cheque, and no second offer.`,
+    },
+  };
+}
 import { challenger, validRivalChoice } from './systems/first-rival.ts';
 function openingBeat() {
   const f = S.flags || (S.flags = {});
@@ -8896,7 +8933,8 @@ function campusContract() {
   const rival = S.rival?.n || castName(S, 'kabir');
   if (!f.contractTeam) {
     if (S.mi < (S.miU ?? 0) + 2) return null;
-    const cost = Math.max(1, Math.round(mrr() * 0.12));
+    /* priced in runway: about three weeks of spending, so cover is a real cost at every company size */
+    const cost = Math.max(1, Math.round(mrr() * 0.12), Math.round((Math.max(0, burn()) * 0.7) / 1000) * 1000);
     return {
       title: 'The buyer asks for priority',
       arc: { name: 'After the pilot', step: 1, of: 2 },
@@ -8905,21 +8943,36 @@ function campusContract() {
       c: [
         {
           l: `Book extra cover for ${money(cost)}`,
-          fx: { cash: -cost, morale: 5, usersPct: 5 },
+          fx: { cash: -cost, usersPct: 5 },
           flag: { contractTeam: 'cover' },
-          t: 'The extra shift gets the launch out. The team logs every hour for the renewal.',
+          t: 'The extra shift gets the launch out. The buyer now expects you to pay for the next launch too.',
         },
         {
           l: 'Move the team onto nights',
           fx: { morale: -10, usersPct: 7 },
           flag: { contractTeam: 'nights' },
+          later: 'nightsBurnout',
           t: 'Orders come in. The team asks for the next weekend off.',
         },
         {
           l: 'Keep the normal service window',
-          fx: { hype: -3, morale: 4 },
+          fx: { hype: -3, morale: 4, usersPct: -2 },
           flag: { contractTeam: 'limits' },
-          t: 'The buyer takes a smaller allocation. Your other customers keep their slots.',
+          t: `The buyer takes a smaller allocation and starts talking to ${rival}. Your other customers keep their slots.`,
+        },
+        {
+          l: 'Offer priority as a paid plan',
+          odds: 0.5,
+          win: {
+            fx: { cash: Math.max(1, Math.round(mrr() * 0.15)), usersPct: 2, hype: 2 },
+            flag: { contractTeam: 'cover' },
+            t: 'They sign for the paid plan. Priority is now something you sell, not something you give away.',
+          },
+          lose: {
+            fx: { hype: -4, usersPct: -3 },
+            flag: { contractTeam: 'limits' },
+            t: `They feel squeezed in the middle of a pilot and move part of the work to ${rival}.`,
+          },
         },
       ],
       learn:
@@ -9850,6 +9903,15 @@ function evChoose0(i: any) {
   }
   if (c.sme) {
     setM(null);
+    /* the offer was made when the company qualified; if the numbers changed before the answer, say so instead of
+       refusing a card that is already closed (the decision used to vanish with an error) */
+    if (S.phase === 'hq' && !S.listed && !smeOffer().ok) {
+      toast(
+        `${smeBoard()} will no longer take ${S.co}: the numbers changed since the offer. Your investors still want an exit.`,
+      );
+      log(`The ${smeBoard()} listing fell through before you could accept it.`, 'bad');
+      return;
+    }
     return smeList();
   }
   if (c.pe) {
@@ -15552,11 +15614,22 @@ export const seasonNow = () => {
 };
 const climDm = () => clim().dm * (S.clim ? S.clim.tw * seasonNow().mul : 1);
 /* Choices that come back later (consequences.ts), and rare surprises. Only for new games (S.clim). */
+/* A choice names its consequence with an id (later: 'id'), so rewording its label no longer cuts the link; older cards
+   still match by their exact label. The chance (p) can read the company (a function of the state). The label is kept so
+   the consequence can say which choice it came from. */
 function laterAdd__(c: any, won: any) {
-  const L = c && (LATER as any)[c.l];
+  const k = c && (c.later || c.l),
+    L = k && (LATER as any)[k];
   if (!L || !S.clim || S.phase === 'over' || (L.win && !won)) return;
-  if (rng() >= L.p) return;
-  (S.later = S.later || []).push({ k: c.l, at: (S.mi || 0) + L.in[0] + rnd(L.in[1] - L.in[0] + 1) });
+  let p = L.p;
+  if (typeof p === 'function')
+    try {
+      p = p(S);
+    } catch (e) {
+      p = 0;
+    }
+  if (rng() >= p) return;
+  (S.later = S.later || []).push({ k, l: c.l, at: (S.mi || 0) + L.in[0] + rnd(L.in[1] - L.in[0] + 1) });
   if (S.later.length > 12) S.later.shift();
 }
 /* "Because you…" (callbacks.ts): a decision that clearly moved customers or the team is remembered, and months
@@ -15676,10 +15749,11 @@ function laterStep() {
         c0 = S.cash,
         u0 = S.users,
         m0 = S.morale;
+      const text = `Because you chose "${x.l || x.k}": ` + L.text;
       ap(fx, L.title);
       trailPush('It came back: ' + L.title, 'later', S.cash - c0, S.users - u0, S.morale - m0);
-      log(`${L.title}: ${L.text}`, fx.cash < 0 || fx.hype < 0 || fx.usersPct < 0 ? 'bad' : 'good');
-      inboxAdd({ title: 'It came back: ' + L.title, text: L.text, from: L.from || advisor(), fx, applied: 1 });
+      log(`${L.title}: ${text}`, fx.cash < 0 || fx.hype < 0 || fx.usersPct < 0 ? 'bad' : 'good');
+      inboxAdd({ title: 'It came back: ' + L.title, text, from: L.from || advisor(), fx, applied: 1 });
     }
   }
   if (S.phase === 'hq') {
