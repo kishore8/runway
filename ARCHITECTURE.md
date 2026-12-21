@@ -117,7 +117,7 @@ knowing it rebinds them.
 | Sign-in, being sent to the wrong page | `middleware.ts`, `lib/supabase/server.ts`, `app/auth/` | |
 | Leagues, seasons, feed, team companies | `lib/game/`, and the matching folder in `app/api/` | `tests/leagues.test.ts`, `tests/team.test.ts` |
 | Something differs by country | `lib/engine/countries/` | |
-| The game is too easy or too hard | `SCALE_DRAG` and `SHOCK_P` in `core.ts`; measure with `npm run sim` | `tests/sim.ts` |
+| The game is too easy or too hard | `SCALE_DRAG` and `SHOCK_P` in `lib/engine/state.ts` (set with `setScaleDrag`, `setShockP`); measure with `npm run sim` | `tests/sim.ts` |
 | Gems, ads, payments | `lib/game/liveops.ts`, `lib/client/ads.ts`, `lib/payments/` | `tests/payments.test.ts` |
 
 ## Checking a change

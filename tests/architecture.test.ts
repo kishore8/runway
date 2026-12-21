@@ -9,7 +9,7 @@ import { find, sections, BIG } from '../scripts/find.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const doc = fs.readFileSync(path.join(ROOT, 'ARCHITECTURE.md'), 'utf8');
-const short: Record<string, string> = { 'core.ts': 'lib/engine/core.ts', 'game-ui.ts': 'lib/client/game-ui.ts' };
+const short: Record<string, string> = { 'core.ts': 'lib/engine/core.ts', 'game-ui.ts': 'lib/client/game-ui.ts', 'state.ts': 'lib/engine/state.ts' };
 
 test('every file and folder the architecture page names exists', () => {
   const named = [...doc.matchAll(/`([^`\s]+)`/g)].map(m => m[1])
@@ -31,7 +31,7 @@ test('the names the page uses as landmarks are still defined', () => {
   for (const [name, file] of [['act', 'lib/engine/core.ts'], ['advance', 'lib/engine/core.ts'], ['tick', 'lib/engine/core.ts'], ['ACTIONS', 'lib/engine/core.ts'],
     ['render', 'lib/client/game-ui.ts'], ['renderModal', 'lib/client/game-ui.ts'], ['setHTML', 'lib/client/game-ui.ts'], ['send', 'lib/client/game-ui.ts'],
     ['QOK', 'lib/client/game-ui.ts'], ['init3D', 'lib/client/game-ui.ts'], ['sync3D', 'lib/client/game-ui.ts'],
-    ['loadActive', 'lib/game/store.ts'], ['saveGame', 'lib/game/store.ts'], ['resolveAi', 'lib/game/store.ts'], ['SCALE_DRAG', 'lib/engine/core.ts'], ['SHOCK_P', 'lib/engine/core.ts']]) {
+    ['loadActive', 'lib/game/store.ts'], ['saveGame', 'lib/game/store.ts'], ['resolveAi', 'lib/game/store.ts'], ['SCALE_DRAG', 'lib/engine/state.ts'], ['SHOCK_P', 'lib/engine/state.ts'], ['S', 'lib/engine/state.ts'], ['setScaleDrag', 'lib/engine/core.ts']]) {
     const defs = find(name, { def: true }).filter((h: any) => h.file === file);
     assert.ok(defs.length >= 1, `${name} should be defined in ${file}`);
   }
