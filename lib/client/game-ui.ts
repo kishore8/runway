@@ -34,6 +34,8 @@ const THREE: any = THREE_,
   RoundedBoxGeometry: any = RoundedBoxGeometry_,
   RoomEnvironment: any = RoomEnvironment_;
 import * as E from '@/lib/engine/core';
+import { room, partnerColor, partnerLook, officeDirection } from './partner-room';
+import { brief, partner, connection } from '@/lib/engine/partners';
 import { withHistory } from '@/lib/game/history';
 import * as RDm from '@/lib/engine/daily-run';
 import { careerMap, homeOf } from '@/lib/engine/career';
@@ -5050,7 +5052,7 @@ const pickSkin = () => {
   const a = SKINS_BY[CC()] || SKINS_BY.in;
   return a[Math.floor(Math.random() * a.length)];
 };
-function mkWalker(c: any) {
+function mkWalker(c: any, skin?: string, hair?: string) {
   const T = THREE,
     g = new T.Group(),
     legs = new T.Group(),
@@ -5071,8 +5073,10 @@ function mkWalker(c: any) {
   g.add(legs, arms);
   g.userData = { legs, arms };
   g.add(meshAt(new T.CapsuleGeometry(0.11, 0.18, 4, 8), mat(c), 0, 0.4, 0));
-  g.add(meshAt(new T.SphereGeometry(0.095, 10, 8), mat(pickSkin()), 0, 0.64, 0));
-  g.add(meshAt(new T.SphereGeometry(0.1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.2), mat(0x1b1b1b), 0, 0.66, -0.01));
+  g.add(meshAt(new T.SphereGeometry(0.095, 10, 8), mat(skin || pickSkin()), 0, 0.64, 0));
+  g.add(
+    meshAt(new T.SphereGeometry(0.1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.2), mat(hair || 0x1b1b1b), 0, 0.66, -0.01),
+  );
   const span = W.walkSpan || 2,
     xi = GW / 2 - span + rnd(2 * span + 1),
     zi = GW / 2 - span + rnd(2 * span + 1);
@@ -5116,6 +5120,15 @@ function greetVisitors(t: number, dt: number) {
 // Visitors stay on the street grid. Stop at the nearest corner instead of crossing a building.
 function visitorStep(u: any, options: number[][]) {
   const stops = W.commons?.userData.stops;
+  if (u.partner) {
+    const next = officeDirection(u.xi - GW / 2, u.zi - GW / 2);
+    if (!next[0] && !next[1]) {
+      u.arrived = true;
+      u.pause = 3.2;
+      u.look = (-3 * Math.PI) / 4;
+    }
+    return next;
+  }
   if (!stops?.length || u.role !== 'visitor') return options[rnd(options.length)];
   if (u.wander > 0) {
     u.wander--;
@@ -5203,13 +5216,18 @@ function animateBuyer(dt: number) {
 }
 function stepWalker(w: any, dt: number) {
   const u = w.userData;
-  if (u.pause > 0) {
-    u.pause -= dt;
+  if (u.pause > 0 || u.arrived) {
+    u.pause = Math.max(0, u.pause - dt);
     w.position.set(XG[u.xi], 0.25, ZG[u.zi]);
     w.rotation.y = u.look;
     for (let i = 0; i < 2; i++) {
       u.legs.children[i].rotation.x = u.legs.children[i].children[1].rotation.x = 0;
       u.arms.children[i].rotation.x = i ? -0.9 - 0.24 * Math.sin(u.pause * 6) : -0.1;
+      if (u.partner && i === 1) {
+        const wave = Math.min(1, u.pause, 3.2 - u.pause);
+        u.arms.children[i].rotation.z = wave * (2.3 + 0.22 * Math.sin(u.pause * 7));
+        u.arms.children[i].rotation.x = -0.12 - 0.15 * wave;
+      }
     }
     return;
   }
@@ -6900,6 +6918,14 @@ function sync3D() {
   const onAirHere = ph === 'hq' && S.broadcast?.city === vcity() && S.broadcast.stage === 'live';
   if (ph === 'hq') for (let i = 0; i < (LOWQ ? 2 : 5) + (onAirHere ? (LOWQ ? 1 : 4) : 0); i++) ro.push('visitor');
   ro = crowd(ro, LOWQ, !!W.capped);
+  // A scheduled partner takes one visitor slot, including on lower-end phones.
+  const visit =
+    ph === 'hq' &&
+    CC() === 'in' &&
+    vcity() === S.city &&
+    !S.fr?.dd &&
+    S.fr?.inv?.find((x: any) => ['meeting', 'partner'].includes(x.st) && partner(x.id));
+  if (visit && ro.includes('visitor')) ro[ro.indexOf('visitor')] = 'partner-' + visit.id;
   const rk = vcity() + '|' + W.walkSpan + '|' + !!W.weather + '|' + ro.join(',');
   if (rk !== W.wkey) {
     const same = W.previousCity === vcity() && W.prevSpan === W.walkSpan && W.hadRain === !!W.weather;
@@ -6907,14 +6933,31 @@ function sync3D() {
     W.walkers = ro.map((role, idxInGroup) => {
       const idx = same ? pool.findIndex((w: any) => w.userData.role === role) : -1;
       if (idx >= 0) return pool.splice(idx, 1)[0];
-      const w = mkWalker(role === 'visitor' ? 0xba795c : (ROLECOL as any)[role]);
-      if (W.weather && role === 'visitor') {
+      const visiting = role.startsWith('partner-');
+      const visitor = visiting ? partner(visit.id) : null;
+      const key = visitor ? hsh(role + (visit.id === 'neel' ? castName(S, 'rohan') : visitor.name)) : 0;
+      const skin = LOOK.in.sk[key % LOOK.in.sk.length],
+        hair = LOOK.in.hr[(key >>> 3) % LOOK.in.hr.length];
+      const w = visitor
+        ? mkWalker(partnerLook(visit.id, key, hair).coat, skin, hair)
+        : mkWalker(role === 'visitor' ? 0xba795c : (ROLECOL as any)[role]);
+      if (visiting) {
+        w.userData.partner = true;
+        if (RM) {
+          w.position.set(0, 0.25, 0);
+          w.rotation.y = (-3 * Math.PI) / 4;
+        }
+        const caseArm = w.userData.arms.children[0];
+        caseArm.add(box(0.075, 0.14, 0.24, 0x9d592f, 0, -0.28, 0), box(0.08, 0.023, 0.06, 0xffcf76, 0, -0.25, 0.02));
+        w.add(box(0.07, 0.14, 0.022, 0xffcc7d, 0, 0.44, 0.11));
+      }
+      if (W.weather && (role === 'visitor' || visiting)) {
         const canopy = cyl(0.045, 0.36, 0.15, idxInGroup % 2 ? 0xf5ad61 : 0x698beb, 0, 0.93, 0, 10);
         w.add(canopy, cyl(0.013, 0.013, 0.45, 0x343943, 0.055, 0.7, 0.08, 6));
       }
       w.userData.role = role;
       w.userData.stop = idxInGroup;
-      if (same && !RM && role !== 'visitor') {
+      if ((same || visiting) && !RM && role !== 'visitor') {
         // New hires enter from the south gate and walk towards the centre.
         const xi = GW / 2,
           zi = xi + W.walkSpan;
@@ -7606,6 +7649,18 @@ function fxChips(fx: any, side?: any) {
   );
 }
 
+/* --- What stepping down now would mean --- */
+function retirementNote() {
+  const view = E.retirementPreview();
+  const price = (n: number) => esc(countryInfo(S).sym) + n.toFixed(2);
+  const target = S.sme ? ` · Q${S.qn || 0} · ${price(S.px || 0)} vs ${price(S.ipoPx || 0)} at listing` : '';
+  const steps = [
+    view.reason,
+    view.left ? `Report ${view.left} more quarter${view.left === 1 ? '' : 's'}.` : '',
+    S.sme && S.px < S.ipoPx ? 'Bring the share price back to the listing price.' : '',
+  ];
+  return `<p class="muted"><b>${view.win ? 'Retiring now counts as a win.' : 'Retiring now ends without a win.'}</b>${target} ${view.win ? '' : esc(steps.filter(Boolean).join(' '))}</p>`;
+}
 function pxChart() {
   const h = (S.pxHist || []).slice(-60);
   if (h.length < 2) return '';
@@ -10849,7 +10904,7 @@ function shopHTML() {
 const ST: any = {
   new: ['Not contacted', ''],
   asked: ['Waiting for a reply…', 'pend'],
-  meeting: ['First meeting done · partner meeting next…', 'pend'],
+  meeting: ['First meeting scheduled', 'pend'],
   partner: ['Partner meeting', 'pend'],
   sheet: ['Term sheet', 'ok'],
   pass: ['Passed', 'due'],
@@ -10861,6 +10916,41 @@ function deckHTML(M: any) {
  <div class="choices">${LEADS.map((l, i) => `<button class="btn alt" data-act="deck" data-v="${i}">${esc(l[1])}<small>${esc(l[2])}${i === 0 && (mom() || 0) < 0.05 ? ' Your growth is flat right now, so this is a harder story.' : ''}</small></button>`).join('')}</div>
  <p class="muted" style="margin-top:10px">Then you'll reach out to investors, take meetings, pitch partners, compare term sheets, and close after due diligence.</p>`;
 }
+/* --- Partner introductions and live feedback --- */
+function partnerCard(id: string, meeting?: any, snapshot?: any) {
+  if (CC() !== 'in' || (meeting && !meeting.partner)) return '';
+  const p = meeting?.partner || snapshot || brief(S, id);
+  if (!p) return '';
+  const change = meeting?.notes?.at(-1) || '';
+  const reaction = meeting?.step
+    ? change.startsWith('-')
+      ? 'worried'
+      : change.startsWith('+0 ')
+        ? ''
+        : 'great'
+    : p.line;
+  const name = id === 'neel' ? castName(S, 'rohan') : p.name;
+  const focus = (
+    { customers: 'Customer loyalty', margin: 'Profitability', team: 'Team morale', growth: 'Growth' } as Record<
+      string,
+      string
+    >
+  )[p.focus];
+  const points = p.points && !meeting?.step ? `${p.points > 0 ? '+' : ''}${p.points} confidence` : '';
+  const color = partnerColor[p.focus as keyof typeof partnerColor];
+  const delivery = S.partnerResults?.[id];
+  const evidence =
+    delivery?.need && S.promise?.inv !== id
+      ? ` ${money(delivery.actual)} a month against ${money(delivery.need)} promised.`
+      : '';
+  const memory = !meeting?.step && p.memory ? `<div class="partner-memory">${esc(p.memory + evidence)}</div>` : '';
+  const link = !meeting && connection(S, id);
+  const subtitle = [focus, link || '', points].filter(Boolean).join(' · ');
+  return `<div class="partner-head${meeting ? ' partner-room' : ''}" style="--partner:${color}">
+    ${meeting ? room(S.city) : ''}${faceSVG('partner-' + id, meeting ? 124 : 53, reaction, name)}
+    <span><strong>${esc(name)}</strong><small>${esc(invN(id))}</small><em>${esc(subtitle)}</em></span>
+  </div>${memory}${!meeting && !snapshot ? `<div class="partner-quote">“${esc(p.line)}”</div>` : ''}`;
+}
 function raiseHTML() {
   const f: any = S.fr;
   if (!f) return `<h2>No fundraise running</h2><button class="btn alt" data-act="close">Close</button>`;
@@ -10869,11 +10959,22 @@ function raiseHTML() {
   const invRow = (x: any, k: any) => {
     const d: any = INVD(x.id),
       [t, c] = ST[x.st] || ['', ''];
-    return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:17px">${esc(d.n)}</b> <span class="tag">${(INVTYPE as any)[d.t] || ''}</span>${d.likes === f.lead ? ' <span class="tag ok">likes your deck</span>' : ''}<div class="muted">${esc(d.d)} Cares most about ${esc(d.likes)}.</div><div><span class="tag ${c}">${x.st === 'pass' ? 'Passed: ' + esc(x.why || '') : t}</span>${x.warm ? ' <span class="muted">warm intro</span>' : ''}</div></div>
-  <div class="row" style="flex-direction:column;gap:6px">${x.st === 'new' && !f.dd ? `<button class="btn sm" data-act="reach" data-v="${k}|1" ${f.intros ? '' : 'disabled'}>Warm intro</button><button class="btn alt sm" data-act="reach" data-v="${k}|0">Cold email</button>` : ''}</div></div>`;
+    const card = x.st === 'pass' ? '' : partnerCard(x.id, undefined, x.met);
+    const status =
+      x.st === 'new'
+        ? ''
+        : `<div><span class="tag ${c}">${x.st === 'pass' ? 'Passed · ' + esc(x.why || '') : t}</span>${x.warm ? ' <span class="muted">warm intro</span>' : ''}</div>`;
+    const actions =
+      x.st === 'new' && !f.dd
+        ? `<div class="partner-outreach">${f.intros ? `<button class="btn sm" data-act="reach" data-v="${k}|1">Warm intro</button>` : ''}<button class="btn alt sm" data-act="reach" data-v="${k}|0">Cold email</button></div>`
+        : '';
+    return `<div class="bitem" style="grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere">
+    ${card || `<div><b class="lil">${esc(d.n)}</b> · ${esc((INVTYPE as any)[d.t] || '')}</div>`}
+    ${card ? `<details class="partner-info"><summary class="muted">${esc((INVTYPE as any)[d.t] || '')} · ${d.likes === f.lead ? 'Deck matches' : 'Prefers ' + esc(d.likes)}</summary>${esc(d.d)}</details>` : x.st === 'pass' ? '' : `<div class="muted">${esc(d.d)} Prefers ${esc(d.likes)}.</div>`}
+    ${status}${actions}</div>`;
   };
   const terms = f.sheets.length
-    ? `<h3 style="margin-top:14px">Term sheets</h3><div class="scroll"><table class="pl wide terms"><thead><tr><th></th>${f.sheets.map((sh: any) => `<th>${esc(invN(sh.id))}</th>`).join('')}</tr></thead><tbody>
+    ? `<h3 style="margin-top:14px">Term sheets</h3><div class="scroll"><table class="pl wide terms"><thead><tr><th></th>${f.sheets.map((sh: any) => `<th>${esc(invN(sh.id))}${CC() === 'in' && partner(sh.id) ? `<br><small>${esc(sh.id === 'neel' ? castName(S, 'rohan') : partner(sh.id)?.name)}</small>` : ''}</th>`).join('')}</tr></thead><tbody>
   ${[
     ['Instrument', (sh: any) => esc(sh.inst)],
     ...(f.sheets.some((sh: any) => sh.commitment) ? [['Commitments', (sh: any) => esc(sh.commitment || '—')]] : []),
@@ -10924,21 +11025,17 @@ function raiseHTML() {
   const dd = f.dd
     ? `<div class="story"><b>Due diligence with ${esc(invN(f.dd.sheet.id))}</b><p>Lawyers are checking your filings, contracts and cap table. Closes ${esc(clkLeft(f.dd.at - S.clock))}.</p><div class="prog"><i style="width:${Math.round(clamp(100 - ((f.dd.at - S.clock) / (f.dd.len || 45)) * 100))}%"></i></div></div>`
     : '';
-  return `<span class="muted">${esc(g.n)} · deck leads with ${esc(lead ? lead[0] : '')} · ${f.intros} warm intro${f.intros === 1 ? '' : 's'} left</span><h2>Your ${esc(g.n)}</h2>${dd}
+  return `<span class="muted">Deck leads with ${esc(lead ? lead[0] : '')} · ${f.intros} warm intro${f.intros === 1 ? '' : 's'} left</span><h2>Your ${esc(g.n)}</h2>${dd}
   ${(() => {
-    const cur = f.dd
-        ? 5
-        : f.sheets.length
-          ? 4
-          : f.inv.some((x: any) => x.st === 'partner' || x.st === 'sheet')
-            ? 3
-            : f.inv.some((x: any) => x.st !== 'new')
-              ? 2
-              : 1,
+    const cur = f.dd ? 5 : f.sheets.length ? 4 : f.inv.some((x: any) => x.st === 'partner' || x.st === 'sheet') ? 3 : 2,
       L = ['Deck', 'Outreach', 'Partner meetings', 'Term sheets', 'Due diligence'],
       nx = [
         'Reach out to investors below',
-        'Wait for replies, then pitch partners',
+        f.inv.some((x: any) => x.st === 'new')
+          ? f.intros
+            ? 'Choose who gets a warm intro'
+            : 'Send cold emails to reach more investors'
+          : 'Wait for replies, then pitch partners',
         'Win a partner meeting to get a term sheet',
         'Compare, counter or sign a term sheet',
         'Lawyers are checking everything',
@@ -12892,7 +12989,7 @@ function render() {
     setHTML(
       $('#side'),
       `<h3>${esc(S.co)} on the stock exchange</h3><div class="stat2"><div><span class="muted">Share price</span><b>${esc(countryInfo(S).sym)}${(S.px || 0).toFixed(2)}</b></div><div><span class="muted">Since IPO</span><b class="${chg < 0 ? 'neg' : ''}">${chg >= 0 ? '+' : ''}${Math.round(chg * 100)}%</b></div><div><span class="muted">Market cap</span><b>${money(S.mcap || 0)}</b></div><div><span class="muted">Your stake</span><b>${money(((S.mcap || 0) * S.own) / 100)}</b></div></div>
-   ${pxChart()}<p class="muted">Q${(S.qn || 0) + 1} results in ${qin}s · guidance ${Math.round((S.guide || 0) * 100)}% growth · ${S.beats || 0} beat${S.beats === 1 ? '' : 's'} in a row${S.weak ? ' · <b style="color:var(--red)">the board is worried</b>' : ''}</p>
+   ${pxChart()}${S.sme ? retirementNote() : ''}<p class="muted">Q${(S.qn || 0) + 1} results in ${qin}s · guidance ${Math.round((S.guide || 0) * 100)}% growth · ${S.beats || 0} beat${S.beats === 1 ? '' : 's'} in a row${S.weak ? ' · <b style="color:var(--red)">the board is worried</b>' : ''}</p>
    <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="buyback">Buy back shares</button><button class="btn alt" data-act="cityMenu" ${cd ? 'disabled' : ''}>New city</button><button class="btn alt" data-act="askRetire">Retire</button></div>
    <div class="stat2"><div><span class="muted">${cd ? 'Next big move' : 'Builders free'}</span><b id="cdt"></b></div></div>
    ${spark()}${finMini()}<h3>Company feed</h3>${feed()}`,
@@ -14336,7 +14433,12 @@ function waitItems() {
               key: 'inv:' + x.id + x.st,
               icon: '💼',
               name: invN(x.id),
-              stage: x.st === 'asked' ? 'Your intro email is waiting for a reply' : 'First meeting scheduled',
+              stage:
+                x.st === 'asked'
+                  ? 'Your intro email is waiting for a reply'
+                  : CC() === 'in' && partner(x.id)
+                    ? `Meeting with ${x.id === 'neel' ? castName(S, 'rohan') : partner(x.id)?.name} at HQ`
+                    : 'First meeting scheduled',
               p: null,
               eta: left + 's',
               tip:
@@ -14740,7 +14842,7 @@ function servicePanel(plot?: number) {
     last = s.outcome;
   if (plot != null && plot !== (q?.plot ?? shift?.plot)) return '';
   const risk = s.extraChurn
-    ? `Repeated strain adds ${s.extraChurn}% of base churn and cuts IPO demand by ${s.bookDiscount} points. Close at 60 or higher to recover.`
+    ? `Repeated strain adds ${s.extraChurn}% of base churn and cuts IPO demand by ${s.bookDiscount} points.${s.backlog ? ' Buyers are cutting their bids and a handover cannot win. Close once at 60+ service to clear the backlog.' : ' Close at 60 or higher to recover.'}`
     : s.misses
       ? 'Another close under 60 will raise churn and reduce IPO demand.'
       : 'Two closes under 60 raise churn and reduce IPO demand.';
@@ -14931,16 +15033,20 @@ function renderModal() {
     h = `${film ? '' : turningPoint('round', M.raise)}<h2>${esc(M.g.n)} closed!</h2>${storyVoice('stage-' + S.goal)}<p>${M.inv ? esc(M.inv) + ' wired' : 'Investors wired'} ${money(M.raise)}${M.govt ? ' as a convertible debenture (it converts to shares at your next priced round)' : ` at a ${money(M.v)} post-money valuation`}. You now own ${S.own}%.</p>${M.down ? '<p class="red">This was a down round. Anti-dilution clauses moved some of your shares to earlier investors.</p>' : ''}${S.cap ? `<button class="btn alt sm" data-act="captable">See the cap table</button>` : ''}${M.v >= UNICORN ? '<p><b>You are officially a unicorn.</b></p>' : ''}<p class="muted">Spend it on people, cities, capacity and defence. Bigger rivals are coming.</p><div class="row"><button class="btn" data-act="close">Back to campus</button></div>`;
   else if (M.k === 'pitch') {
     const q = M.qs[M.step];
+    const speaker = M.inv ? partnerCard(M.inv, M) : '';
+    const notes = speaker ? M.notes.filter((n: string) => !n.startsWith('Partner meeting at ')) : M.notes;
     h = `<span class="muted">${
       M.g.ipo
         ? 'IPO: DRHP and roadshow'
-        : M.inv
-          ? `${esc(M.g.n)} · meeting ${(() => {
-              const L = Object.values((S.fr && S.fr.inv) || {}).filter((x: any) => x && x.pitched).length;
-              return L > 1 ? L + ' with ' : 'with ';
-            })()}${esc(invN(M.inv))}`
-          : M.g.n + ' pitch'
-    } · question ${M.step + 1} of ${M.qs.length}</span><h2>${esc(q.q)}</h2><p class="muted">${M.g.ipo ? 'Market' : 'Investor'} confidence</p><div class="prog"><i style="width:${M.conf}%"></i></div>${M.notes.length ? `<p class="muted">${M.notes.join(' · ')}</p>` : ''}
+        : speaker
+          ? esc(M.g.n)
+          : M.inv
+            ? `${esc(M.g.n)} · meeting ${(() => {
+                const L = Object.values((S.fr && S.fr.inv) || {}).filter((x: any) => x && x.pitched).length;
+                return L > 1 ? L + ' with ' : 'with ';
+              })()}${esc(invN(M.inv))}`
+            : M.g.n + ' pitch'
+    } · question ${M.step + 1} of ${M.qs.length}</span>${speaker}<h2>${esc(q.q)}</h2><div class="partner-status"><span>${M.g.ipo ? 'Market' : 'Investor'} confidence</span><b>${Math.round(M.conf)}</b></div><div class="prog"><i style="width:${Math.max(0, Math.min(100, M.conf))}%"></i></div>${notes.length ? `<p class="muted">${notes.map((n: string) => esc(n)).join(' · ')}</p>` : ''}
   <div class="choices">${q.a.map((a: any, i: any) => `<button class="btn alt" data-act="pa" data-v="${i}">${esc(a[0])}${a[2] && a[2] !== 'team' && a[2] !== 'hype' ? '<small>A gamble</small>' : ''}</button>`).join('')}</div>`;
   } else if (M.k === 'pitchfail')
     h = `<h2>No term sheet</h2><p>Confidence ended at ${M.conf}. They liked you, but "it's a bit early for us". Grow, then try again in a minute.</p><button class="btn" data-act="close">Back to work</button>`;
@@ -15223,12 +15329,12 @@ function renderModal() {
  <div class="result-facts"><div>Issue price<b>${esc(countryInfo(S).sym)}${(S.ipoPx || 0).toFixed(2)}</b></div><div>Day one<b>${S.pop > 0 ? '+' : ''}${S.pop || 0}%</b></div><div>Market cap<b>${money(S.mcap || 0)}</b></div></div>
  <p>Your ${S.own}% stake is worth <b>${money(((S.mcap || 0) * S.own) / 100)}</b> on paper. That money is still in shares.</p>
  <button class="btn" data-act="close">Lead the public company</button>
- <p class="muted">Report every three months. If you miss twice and the price falls far below the issue price, the board can vote you out. You can also retire and record your result.</p>`;
+ <p class="muted">Report every three months. Two consecutive quarters below 45% of the listing price cost you control if you own under 26% or investors hold at least three seats.</p>`;
   else if (M.k === 'qtr')
-    h = `<span class="muted">Quarterly results · Q${S.qn}</span><h2>${M.beat ? 'You beat expectations' : 'You missed expectations'}</h2><p style="font-size:17px">Revenue ${M.g >= 0 ? 'grew' : 'fell'} ${Math.abs(Math.round(M.g * 100))}% against the ${Math.round(M.guide * 100)}% you promised. The stock ${M.move >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(M.move * 100))}% to ${money(S.px || 0)}.${M.rating ? ` Analysts now say <b>${M.rating}</b>.` : ''}</p>${M.warn ? '<p class="red">The share price is far below your IPO price. One more bad quarter and the board may replace you.</p>' : ''}<h3>What growth will you promise for next quarter?</h3><div class="choices"><button class="btn alt" data-act="guide" data-v="0">Play it safe: 3%<small>Easy to beat, the market yawns</small></button><button class="btn" data-act="guide" data-v="1">Steady: 6%</button><button class="btn alt" data-act="guide" data-v="2">Ambitious: 10%<small>+hype now, painful if you miss</small></button></div>`;
+    h = `<span class="muted">Quarterly results · Q${S.qn}</span><h2>${M.beat ? 'You beat expectations' : 'You missed expectations'}</h2><p style="font-size:17px">Revenue ${M.g >= 0 ? 'grew' : 'fell'} ${Math.abs(Math.round(M.g * 100))}% against the ${Math.round(M.guide * 100)}% you promised. The stock ${M.move >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(M.move * 100))}% to ${money(S.px || 0)}.${M.rating ? ` Analysts now say <b>${M.rating}</b>.` : ''}</p>${M.warn && (S.own < 26 || S.boardSeats >= 3) ? '<p class="red">Close below 45% of the listing price again next quarter and the board will replace you.</p>' : ''}${S.sme ? retirementNote() : ''}<h3>What growth will you promise for next quarter?</h3><div class="choices"><button class="btn alt" data-act="guide" data-v="0">Play it safe: 3%<small>Easy to beat, the market yawns</small></button><button class="btn" data-act="guide" data-v="1">Steady: 6%</button><button class="btn alt" data-act="guide" data-v="2">Ambitious: 10%<small>+hype now, painful if you miss</small></button></div>`;
   else if (M.k === 'retire') {
     const L = empireInfo(S).legacy;
-    h = `<h2>Retire?</h2><p>This ends your run with ${esc(S.co)}. Your legacy score is <b>${fmt(L.score)}</b>: net worth ${money(L.worth)}, ${fmt(L.jobs)} jobs, ${L.countries} countr${L.countries === 1 ? 'y' : 'ies'} and ${L.years} years. It goes into the Hall of Fame and earns reputation for your next company.</p><div class="row"><button class="btn red" data-act="retire">Yes, retire</button><button class="btn alt" data-act="close">Keep going</button></div>`;
+    h = `<h2>Retire?</h2>${retirementNote()}<p>This ends your run with ${esc(S.co)}. Your legacy score is <b>${fmt(L.score)}</b>: net worth ${money(L.worth)}, ${fmt(L.jobs)} jobs, ${L.countries} countr${L.countries === 1 ? 'y' : 'ies'} and ${L.years} years. It goes into the Hall of Fame and earns reputation for your next company.</p><div class="row"><button class="btn red" data-act="retire">Yes, retire</button><button class="btn alt" data-act="close">Keep going</button></div>`;
   } else if (M.k === 'raided')
     h = `<h2>Your campus was raided</h2><p>${M.lost ? `You lost ${money(M.lost)} while you were away.` : 'Your defences held every time.'}</p><div class="blist">${M.list.map((x: any) => `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${esc(x.co)}</b> <span class="muted">${esc(x.name)}</span><div class="muted">${x.won ? 'Got through · took ' + money(x.loot) : 'Blocked · +5 trophies for you'}</div></div>${x.won ? `<button class="btn" data-act="revenge" data-v="${esc(x.id)}">Revenge</button>` : '<span></span>'}</div>`).join('')}</div><p class="muted">Legal Cells in each city raise your defence. Revenge is open for 24 hours.</p><button class="btn alt" data-act="close">OK</button>`;
   else if (M.k === 'world') h = worldHTML();
@@ -15542,9 +15648,9 @@ const LOOK: any = {
     afro: 0.65,
   },
 };
-function faceSVG(id: any, sz = 48, text = '') {
+function faceSVG(id: any, sz = 48, text = '', partnerName = '') {
   const c = cast[id] || cast.you,
-    nmv = id === 'you' ? (S && S.name) || 'You' : castName(S, id),
+    nmv = partnerName || (id === 'you' ? (S && S.name) || 'You' : castName(S, id)),
     h = hsh(id + nmv),
     cc = CC(),
     L = LOOK[cc] || LOOK.in,
@@ -15564,7 +15670,11 @@ function faceSVG(id: any, sz = 48, text = '') {
   let back = '',
     top = '',
     head = '';
-  if (gulf && !fem)
+  const look = partnerName ? partnerLook(id.slice(8), h, hrc) : null;
+  if (look) {
+    top = look.top;
+    back = look.back;
+  } else if (gulf && !fem)
     head = `<path d="M13 44 Q12 12 32 10 Q52 12 51 44 L46 52 Q46 26 32 24 Q18 26 18 52Z" fill="#f4f4f2"/><path d="M17 22 Q32 14 47 22" stroke="#222" stroke-width="2.6" fill="none"/>`;
   else if (gulf && fem)
     head = `<path d="M12 56 Q10 12 32 10 Q54 12 52 56 L46 56 Q47 24 32 22 Q17 24 18 56Z" fill="#1d1f24"/>`;
@@ -15581,8 +15691,9 @@ function faceSVG(id: any, sz = 48, text = '') {
       ? `<path d="M17 30 Q18 14 32 14 Q46 14 47 30 Q40 20 32 20 Q24 20 17 30Z" fill="${hrc}"/>`
       : `<path d="M17 28 Q17 12 32 12 Q47 12 47 28 Q42 19 32 19 Q22 19 17 28Z" fill="${hrc}"/>`;
   }
-  const extra =
-    cc === 'in' && (id === 'amma' || id === 'lakshmi')
+  const extra = look
+    ? look.extra
+    : cc === 'in' && (id === 'amma' || id === 'lakshmi')
       ? `<circle cx="32" cy="22" r="2.2" fill="#d94a3c"/>`
       : id === 'rohan' || id === 'meera' || id === 'vikram'
         ? `<g fill="none" stroke="#222" stroke-width="1.6"><rect x="21" y="29" width="9" height="7" rx="3"/><rect x="34" y="29" width="9" height="7" rx="3"/><path d="M30 32h4"/></g>`
@@ -15592,7 +15703,7 @@ function faceSVG(id: any, sz = 48, text = '') {
             ? `<path d="M16 24 Q32 6 48 24 Z" fill="${c.c}"/>`
             : '';
   const accent = ['#e7ae62', '#a68be8', '#76b7dd', '#f19075', '#81a4fb'][h % 5];
-  const jacket = ['rohan', 'vikram', 'meera', 'kabir'].includes(id);
+  const jacket = !!partnerName || ['rohan', 'vikram', 'meera', 'kabir'].includes(id);
   const style = jacket
     ? '<path d="M19 50L29 64H35L45 50L37 48L32 54L27 48Z" fill="#e4d9cb"/><path d="M16 51L24 48L30 64L17 56L20 54Z M48 51L40 48L34 64L47 56L44 54Z" fill="#44516a"/>'
     : '';
@@ -15600,7 +15711,7 @@ function faceSVG(id: any, sz = 48, text = '') {
   return `<svg class="face" aria-hidden="true" width="${sz}" height="${sz}" viewBox="0 0 64 64" style="--beat:-${(h % 39) / 10}s">
   <rect width="64" height="64" fill="#14233a"/><path fill="${accent}" opacity=".37" d="M0 0H46L0 60Z"/>
   <path fill="${accent}" d="M0 0H26L0 28Z"/>
-  ${hair}${back}<path fill="#13182c" d="M2 64Q7 48 32 47Q57 48 62 64Z"/>
+  ${hair}${back}<path fill="${look?.coat || '#13182c'}" d="M2 64Q7 48 32 47Q57 48 62 64Z"/>
   <path fill="${sk}" d="M27 42H37V51L32 56L27 51Z"/>${style}
   <g class="cast-head"><path fill="${sk}" stroke="#211827" d="M17 29Q17 13 32 13Q47 13 47 29L45 39Q42 46 33 49H30Q21 46 19 39Z"/>
   <path fill="#4c1b2a" opacity=".24" d="M36 17Q51 25 44 40Q41 46 32 49L38 41L40 34Z"/>

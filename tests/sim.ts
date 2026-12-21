@@ -69,6 +69,8 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         if (a.type === 'dismiss' && g.pending && JSON.stringify(g.pending) === JSON.stringify(state.pending) && JSON.stringify(v.pending) !== JSON.stringify(state.pending)) report('guess differs', `closing ${state.pending.k} left it open in the guess, but the server closed it`);
       }
     }
+    if (a.type === 'expand') ms.expansionAttempts = (ms.expansionAttempts || 0) + 1;
+    if (a.type === 'hire') ms.hireAttempts = (ms.hireAttempts || 0) + 1;
     const r = E.act(state, a, now);
     if (r.error && !['cash', 'keep', 'not now', 'locked'].includes(r.error)) { errors++; if (log.length < 8) log.push(`${a.type}: ${r.error}`); }
     state = r.state; steps++;
@@ -247,9 +249,23 @@ export function play(seed: number, style: Style, sector: string, city: string, y
 if (process.argv[1] && process.argv[1].endsWith('sim.ts')) {
 const styles: Style[] = ['diligent', 'lazy', 'risky'];
 const out: any[] = [];
+const start = Number(process.env.SIM_SEED ?? 1000);
+const matched = process.env.SIM_MATCHED === '1';
+if (!Number.isSafeInteger(N) || N < 1) throw new Error('Invalid number of games');
+if (!Number.isSafeInteger(start) || start < 0 || start + N > 2 ** 32) throw new Error('Invalid SIM_SEED');
+if (matched && N % 3) throw new Error('Matched runs require groups of three');
 for (let n = 0; n < N; n++) {
   if (process.env.SIM_STYLE && styles[n % 3] !== process.env.SIM_STYLE) continue; // one kind of founder only, for quick balance checks
-  const r = play(1000 + n, styles[n % 3], SECT[n % SECT.length], CITIES6[n % 6], n % 4 === 0 ? 2019 : 2026);
+  // In matched mode the same company is played three ways. Default runs preserve historical seeds.
+  const i = matched ? Math.floor(n / 3) : n;
+  const r = play(start + i, styles[n % 3], SECT[i % SECT.length], CITIES6[i % 6], i % 4 === 0 ? 2019 : 2026);
+  if (process.env.SIM_ROWS === '1') {
+    const {seed, style, sector, city, year, end, gameMonths, listed, qn, errors, ms, state} = r;
+    console.log('ROW', JSON.stringify({seed, style, sector, city, year, end, gameMonths, listed, qn, errors, ms,
+      win: E.endWin(state), sme: !!state.sme, kind: state.exitKind, staff: Object.values(state.staff || {}).reduce<number>((sum, v) => sum + Number(v), 0),
+      cities: state.cities?.length, acceptedHires: state.stats?.hire || 0, successfulExpansions: state.stats?.city || 0, offerRolls: state.hireN || 0, serviceMisses: state.service?.misses || 0,
+      record: E.listingRecord(state.fin?.months || []), priceRatio: state.ipoPx ? state.px / state.ipoPx : null }));
+  }
   out.push(r);
 }
 const by = (k: string) => out.reduce((a: any, r: any) => ((a[r[k]] = (a[r[k]] || 0) + 1), a), {});
@@ -257,14 +273,14 @@ console.log('games', out.length);
 console.log('endings', by('end'));
 for (const s of styles) console.log(s, out.filter((r) => r.style === s).reduce((a: any, r: any) => ((a[r.end] = (a[r.end] || 0) + 1), a), {}));
 console.log('reached campus', out.filter((r) => r.ms.campus).length, 'avg month', Math.round(out.filter((r) => r.ms.campus).reduce((a, r) => a + r.ms.campus, 0) / Math.max(1, out.filter((r) => r.ms.campus).length)));
-// a real success is a listing, or a sale that pays the founder something (a £0 buyout is not a win)
-const win = (r: any) => (r.listed && !r.state.sme) || E.endWin(r.state);
-console.log('real success (IPO, or a sale that paid the founder)', out.filter(win).length, 'of', out.length, '=', Math.round((out.filter(win).length * 100) / Math.max(1, out.length)) + '%', '| private equity buyouts', out.filter((r) => r.state.exitKind === 'pe').length, '| paid founder 0', out.filter((r) => r.end === 'acq' && !(r.state.payout > 0)).length);
+// Exactly the verdict used by the end screen. A founder who was ousted after listing lost.
+const win = (r: any) => E.endWin(r.state);
+console.log('real success (all winning endings)', out.filter(win).length, 'of', out.length, '=', Math.round((out.filter(win).length * 100) / Math.max(1, out.length)) + '%', '| private equity buyouts', out.filter((r) => r.state.exitKind === 'pe').length, '| paid founder 0', out.filter((r) => r.end === 'acq' && !(r.state.payout > 0)).length);
 for (const st of styles) { const g = out.filter((r) => r.style === st); console.log(`real success ${st}`, g.filter(win).length, 'of', g.length); }
 console.log('listed', out.filter((r) => r.listed).length, 'avg quarters as public co', (out.filter((r) => r.listed).reduce((a, r) => a + r.qn, 0) / Math.max(1, out.filter((r) => r.listed).length)).toFixed(1));
-console.log('by sector', SECT.map((s: string) => `${s}:${out.filter((r) => r.sector === s && (r.listed || r.end === 'acq')).length}/${out.filter((r) => r.sector === s).length}`).join(' '));
+console.log('by sector', SECT.map((s: string) => `${s}:${out.filter((r) => r.sector === s && win(r)).length}/${out.filter((r) => r.sector === s).length}`).join(' '));
 const bad = out.filter((r) => r.end === 'STUCK' || r.end === 'timeout' || r.errors);
-console.log('problems', bad.length);
+console.log('problems', bad.length, '| still playing at month cap', out.filter((r) => r.end === 'long').length);
 bad.slice(0, 12).forEach((r) => console.log(' ', r.seed, r.style, r.sector, r.city, r.end, r.stuckAt, r.log.join(' | ')));
-console.log('broke runs (month, chapter, style):', out.filter((r) => r.end === 'broke').map((r) => `${r.months}/${r.ch}/${r.style}/${r.sector}`).join(' '));
+console.log('broke runs (month, chapter, style):', out.filter((r) => r.end === 'broke').map((r) => `${r.gameMonths}/${r.ch}/${r.style}/${r.sector}`).join(' '));
 }

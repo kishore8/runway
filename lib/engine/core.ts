@@ -5219,9 +5219,11 @@ function longStep() {
       title: `${yrs} years of ${S.co}`,
       text: ok
         ? `${S.co} has run for ${yrs} years and makes a steady profit. You could hand it to a CEO and step back, a company built to last, or keep building towards a listing.`
-        : ho.record
-          ? `${S.co} has run for ${yrs} years and makes a steady profit. But after your investors' terms your own stake is worth ${money(ho.stake)}, short of the ${money(ho.need)} that would make stepping back a win. You can step back anyway, or keep building.`
-          : `${S.co} has run for ${yrs} years. Profit is not yet steady enough for a clean handover: it takes nine profitable months of the last twelve and a year's profit of at least 12% of revenue. You can step back anyway, or keep building.`,
+        : ho.backlog
+          ? 'The team would inherit a service backlog. Close a month at 60 service or better before handing over, and check profit and ownership again.'
+          : ho.record
+            ? `${S.co} has run for ${yrs} years and makes a steady profit. But after your investors' terms your own stake is worth ${money(ho.stake)}, short of the ${money(ho.need)} that would make stepping back a win. You can step back anyway, or keep building.`
+            : `${S.co} has run for ${yrs} years. Profit is not yet steady enough for a clean handover: it takes nine profitable months of the last twelve and a year's profit of at least 12% of revenue. You can step back anyway, or keep building.`,
       c: [
         { l: ok ? 'Hand it to a CEO and step back' : 'Step back anyway', retire: 1 },
         { l: 'Keep building', fx: { morale: 4 }, t: 'Two more years. The team is in.' },
@@ -8737,9 +8739,9 @@ function plateauEvent() {
   S.platN = (S.platN || 0) + 1;
   const a = Math.max(arr(), mrr() * 12),
     prof = ((S.fin && S.fin.months) || []).slice(-6).filter((x: any) => opNet(x) > 0).length >= 4,
-    pe = Math.round((a * (prof ? 1.75 : 0.6) * (clim().fm || 1)) / 1e5) * 1e5,
+    pe = Math.max(1, Math.round((a * Service.buyerMultiple(prof, S.service) * (clim().fm || 1)) / 1e5)) * 1e5,
     peMe = payout(pe),
-    why = `Revenue has grown less than 12% in a year${prof ? ' while the company makes a profit' : ''}.`;
+    why = `Revenue has grown less than 12% in a year${prof ? ' while the company makes a profit' : ''}.${Service.backlog(S.service) ? ' The buyer cut its offer for the service backlog. A month closing at 60+ service clears it for future bids.' : ''}`;
   const grow: any[] = [
     {
       l: 'Open a new market (about a fifth of your cash)',
@@ -8771,9 +8773,11 @@ function plateauEvent() {
         const ho = handover();
         return ho.ok
           ? ' (a win: a company built to last)'
-          : ho.record
-            ? ` (not a win: after investor terms your stake is worth ${money(ho.stake)})`
-            : ' (not a win: profit is not yet a steady 12% of revenue)';
+          : ho.backlog
+            ? ' (not a win: clear the backlog with one close at 60+ service)'
+            : ho.record
+              ? ` (not a win: after investor terms your stake is worth ${money(ho.stake)})`
+              : ' (not a win: profit is not yet a steady 12% of revenue)';
       })()}`,
       retire: 1,
       t: '',
@@ -10454,11 +10458,11 @@ function pitchCtx() {
     }, null),
   };
 }
-function ownQs(generic: any) {
+function ownQs(generic: any, focus?: Parameters<typeof Partners.prioritise>[1]) {
   const n = Math.max(3, generic.length);
   let dyn: any = [];
   try {
-    dyn = pitchQs(pitchCtx());
+    dyn = Partners.prioritise(pitchQs(pitchCtx()), focus);
   } catch (e) {
     dyn = [];
   }
@@ -10466,8 +10470,8 @@ function ownQs(generic: any) {
     ...(S.pqLast || []),
     ...((S.fr && S.fr.askedQ) || []),
   ]; /* in a round, each partner meeting asks what the earlier ones did not */
-  const fresh = dyn.filter((q: any) => !last.includes(q.k)),
-    pickD = [...fresh, ...dyn.filter((q: any) => last.includes(q.k))].slice(0, n);
+  const fresh: any[] = dyn.filter((q: any) => !last.includes(q.k)),
+    pickD = focus ? fresh.slice(0, n) : [...fresh, ...dyn.filter((q: any) => last.includes(q.k))].slice(0, n);
   S.pqLast = pickD.map((q) => q.k);
   const mix = pickD.map((q) => {
     const a = q.a
@@ -10858,6 +10862,8 @@ function takeTerm(p: any) {
   confetti(0, 0, 160);
 }
 /* ---------- fundraising: a real journey ---------- */
+/* --- Investors and partner meetings --- */
+import * as Partners from './partners.ts';
 const INV = [
   {
     id: 'kaveri',
@@ -10950,7 +10956,8 @@ const LEADS = [
   ['team', 'Lead with the team', 'Why you and your team are the ones who win.'],
 ];
 const INVTYPE = { angel: 'Angels', vc: 'Indian VC', govt: 'Government', aif: 'AIF', foreign: 'Foreign VC' };
-const INVD = (id: any) => INV.find((x) => x.id === id) || { n: id, t: 'vc', likes: 'traction' };
+const INVD = (id: any) =>
+  INV.find((x) => x.id === id) || Partners.fund(id, INV) || { n: id, t: 'vc', likes: 'traction' };
 const invN = (id: any) => INVD(id).n;
 export const lastM = () => S.fin.months[S.fin.months.length - 1];
 /* Net burn divided by net new ARR, last month. Lower is better; above 2 worries investors. */
@@ -11038,11 +11045,14 @@ function raiseDeck__(i: any) {
   capInit();
   const pool = INV.filter((x) => x.r.includes(r) && (!x.need || done(x.need)));
   const pick = [...pool].sort(() => rng() - 0.5).slice(0, Math.min(6, pool.length));
+  const slots = pick.map((x) => x.id);
+  const ids = PK ? slots : Partners.shortlist(S, slots, hash);
+  if (!PK) S.lastShortlist = ids;
   S.fr = {
     g: r,
     lead: LEADS[i][0],
     intros: 1 + Math.floor(S.hype / 35) + (S.flags.meera === 'investor' ? 1 : 0) + (st('cfo') ? 1 : 0),
-    inv: pick.map((x) => ({ id: x.id, st: 'new', at: 0, warm: 0 })),
+    inv: ids.map((id) => ({ id, st: 'new', at: 0, warm: 0 })),
     sheets: [],
     dd: null,
     start: S.clock,
@@ -11069,11 +11079,12 @@ function reach(k: any, warm: any) {
 import { growthBenchmark } from '../engine2/brain/benchmark.ts';
 function partnerPitch__(x: any) {
   x.pitched = 1;
+  const partner = PK ? null : Partners.brief(S, x.id);
   const inv = INVD(x.id),
     asked = S.fr.askedQ || [],
     gen = [...QS, ...(LOC() ? LOC().qs : [])].filter(indOK),
     genF = gen.filter((q: any) => !asked.includes(q.k)),
-    qs = ownQs((genF.length >= 3 ? genF : gen).sort(() => rng() - 0.5).slice(0, 3));
+    qs = ownQs((genF.length >= 3 ? genF : gen).sort(() => rng() - 0.5).slice(0, 3), partner?.focus);
   S.fr.askedQ = [...asked, ...qs.map((q: any) => String(q.k).replace(/^own_/, ''))].slice(-40);
   const hr = habitRep();
   const benchmark = growthBenchmark(S, usd(1000000));
@@ -11087,6 +11098,7 @@ function partnerPitch__(x: any) {
     qs,
     step: 0,
     inv: x.id,
+    ...(partner ? { partner } : {}),
     conf: Math.round(
       28 +
         clim().cf +
@@ -11096,6 +11108,7 @@ function partnerPitch__(x: any) {
         (cityP().pitch || 0) +
         (perk(8) ? 6 : 0) +
         (x.bonus || 0) / 2 +
+        (partner?.points || 0) +
         (S.fr.lead === inv.likes ? 8 : 0) +
         hr.d,
     ),
@@ -11167,16 +11180,17 @@ function partnerDone() {
   }
   if (M.conf < 35) {
     x.st = 'pass';
-    x.why = 'Partners passed after the meeting';
+    x.why = Partners.feedback(M.partner, M.conf) || 'Partners passed after the meeting';
     log(`${n}'s partners passed.`, 'bad');
     setM({
       k: 'evout',
-      r: { t: `${n}'s partners passed. "Too early for us." Keep the other conversations going.`, fx: {} },
+      r: { t: `${n} passed. ${x.why} Keep the other conversations going.`, fx: {} },
     });
     return;
   }
   x.st = 'sheet';
   const sh = makeSheet(x.id, M.conf);
+  if (M.partner) x.met = M.partner;
   S.fr.sheets.push(sh);
   log(`${n} sent a term sheet.`, 'good');
   snd('win');
@@ -12277,7 +12291,26 @@ function handover() {
     stake = payout(coValue());
   } catch (e) {}
   const need = LIFE_PAYOUT();
-  return { record, stake, need, ok: record && stake >= need };
+  const backlog = Service.backlog(S.service);
+  return { record, stake, need, backlog, ok: record && stake >= need && !backlog };
+}
+export function retirementPreview() {
+  if (S.listed)
+    return { win: smeProven(), left: S.sme ? Math.max(0, LS.SME.provenQuarters - (S.qn || 0)) : 0, reason: '' };
+  const ho = handover();
+  return {
+    win: ho.ok,
+    left: 0,
+    reason: ho.backlog
+      ? 'Close a month at 60+ service to clear the backlog.'
+      : (S.mi || 0) < 60
+        ? 'Run the company for five years.'
+        : !ho.record
+          ? 'Earn a 12% annual margin with 9 profitable months in 12, including 2 of the last 3.'
+          : ho.stake < ho.need
+            ? `Your stake after investor terms must reach ${money(ho.need)}.`
+            : '',
+  };
 }
 function builtToLast() {
   return handover().ok;
@@ -12302,7 +12335,9 @@ function end(kind: any) {
   if (kind === 'retire') {
     const ho = handover();
     S.lastWin = ho.ok ? 1 : 0;
-    if (!ho.ok && ho.record) S.lastShort = 1;
+    if (ho.backlog) S.lastBacklog = 1;
+    else delete S.lastBacklog;
+    if (!ho.ok && ho.record && !ho.backlog) S.lastShort = 1;
     else delete S.lastShort;
   }
   S.phase = 'over';
@@ -16626,7 +16661,15 @@ export function serviceInfo() {
   const outcome = S.service?.outcome?.month === S.mi - 1 ? S.service.outcome : null;
   const risk = Service.pressure(S.service);
   if (!offer && !shift && !outcome && !risk.extraChurn) return null;
-  return { offer, shift, outcome, health, ...risk, misses: S.service?.misses || 0 };
+  return {
+    offer,
+    shift,
+    outcome,
+    health,
+    ...risk,
+    backlog: Service.backlog(S.service),
+    misses: S.service?.misses || 0,
+  };
 }
 function coverService(a: any) {
   const q = serviceInfo()?.offer;
@@ -19913,7 +19956,16 @@ export function endGrade() {
     g = S.goal || 0,
     sold = S.sold || 0;
   if (e === 'ipo' || (e === 'retire' && S.listed))
-    return { g: 'S', n: 'Listed company', d: 'Very few founders get here.' };
+    return smeProven()
+      ? { g: 'S', n: 'Listed company', d: 'Very few founders get here.' }
+      : {
+          g: 'B',
+          n: 'Listed, still unproven',
+          d:
+            (S.qn || 0) < LS.SME.provenQuarters
+              ? 'You stepped down before reporting four quarters.'
+              : 'The shares closed below the listing price.',
+        };
   if (e === 'leader')
     return {
       g: 'A',
@@ -19923,13 +19975,19 @@ export function endGrade() {
   if (e === 'retire')
     return S.lastWin
       ? { g: 'A', n: 'Built to last', d: 'You ran it for years, kept it profitable and handed it on.' }
-      : S.lastShort
+      : S.lastBacklog
         ? {
             g: 'C',
-            n: 'Handed over',
-            d: "The company runs at a profit, but after your investors' terms your own stake was not worth enough to change your life.",
+            n: 'Unfinished handover',
+            d: 'Your successor inherited a service backlog. One month closing at 60 service or above would have cleared that hurdle.',
           }
-        : { g: 'C', n: 'Stepped down early', d: 'You handed over before the company could stand on its own record.' };
+        : S.lastShort
+          ? {
+              g: 'C',
+              n: 'Handed over',
+              d: "The company runs at a profit, but after your investors' terms your own stake was not worth enough to change your life.",
+            }
+          : { g: 'C', n: 'Stepped down early', d: 'You handed over before the company could stand on its own record.' };
   if (e === 'ousted' && S.listed)
     return { g: 'B', n: 'Founder of a listed company', d: 'You took it public. The board took it from there.' };
   if (e === 'acq' && (S.payout || 0) < LIFE_PAYOUT())

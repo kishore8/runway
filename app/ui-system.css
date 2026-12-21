@@ -710,3 +710,27 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
 #sheet .hire-tip.inbox-plan p{margin:6px 0 8px}
 #sheet .hire-tip.inbox-plan div{color:var(--ink2);line-height:1.5}
 #sheet .inbox-counts{margin-top:0}
+
+/* Partner meetings and the outreach list */
+#sheet .partner-head{display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
+#sheet .partner-head .face{flex:none;width:53px;height:53px;border-radius:16px}
+#sheet .partner-head strong{display:block;font:600 23px/1.12 var(--fd);color:var(--ink)}
+#sheet .partner-head small{display:block;color:var(--mut);line-height:1.35;font-size:13px}
+#sheet .partner-head em{font-weight:600;font-size:12px;line-height:1.45;display:block;margin-top:3px;font-style:normal;color:var(--partner)}
+#sheet .partner-head span{min-width:0}
+#sheet .partner-room{position:relative;isolation:isolate;overflow:hidden;border:1px solid #445478;border-radius:16px;background:linear-gradient(160deg,#151f40 15%,#444774 55%,#cb776e);margin:12px 0 18px;min-height:118px;gap:0}
+#sheet .partner-room .face{align-self:flex-end;width:35%;height:auto;max-width:140px;border-radius:0;background:none}
+#sheet .partner-room .face>rect,#sheet .partner-room .face>path:nth-child(-n+3){display:none}
+#sheet .partner-room span{padding:16px 12px 16px 2px}
+#sheet .partner-room strong{font-size:clamp(23px,6vw,30px);margin:2px 0}
+#sheet .partner-room small{color:#d6dff1}
+#sheet .partner-window{position:absolute;inset:0;z-index:-1;display:flex;align-items:flex-end}
+#sheet .partner-window i{flex:1;background:repeating-linear-gradient(90deg,#152442 0 5px,transparent 5px 8px),repeating-linear-gradient(0deg,#152442 0 6px,#f5bf80 6px 8px)}
+#sheet .partner-window:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#121c3500,#101b33ed 38%,#101b33e0)}
+#sheet .partner-outreach{display:flex;gap:8px;flex-wrap:wrap}
+#sheet .partner-outreach button{flex:1;min-height:44px}
+#sheet .partner-outreach button:only-child{flex:none;width:100%}
+#sheet .partner-info summary{font-size:13px;cursor:pointer;line-height:1.6}
+#sheet .partner-quote{font-size:15px;line-height:1.45;color:var(--ink2)}
+#sheet .partner-memory{border-left:2px solid var(--gold,#ffbc72);padding-left:10px;margin:6px 0 12px;font-size:14px;color:var(--ink2)}
+#sheet .partner-status{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--mut);gap:10px}

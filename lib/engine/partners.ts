@@ -1,0 +1,159 @@
+// Each private seat keeps its round, instrument and regulatory requirements.
+// A firm has one stable identity across saves, cap tables, meetings and promises.
+type Focus = 'margin' | 'customers' | 'team' | 'growth';
+type Profile = [string, string, string, Focus, string, string, string];
+const profiles: Profile[] = [
+  ['kaveri', 'courtyard', 'Courtyard Angels', 'team', 'Leela Rao', 'Bengaluru', 'saas'],
+  ['kaveri', 'pebble', 'Pebble Syndicate', 'customers', 'Farah Mir', 'Mumbai', 'skincare'],
+  ['deccan', 'saddle', 'Saddle Road Ventures', 'margin', 'Kiran Dutt', 'Hyderabad', 'qcom'],
+  ['deccan', 'sparkline', 'Sparkline Seed', 'growth', 'Amrita Guha', 'Kolkata', 'upi'],
+  ['neel', 'switchyard', 'Switchyard Capital', 'customers', 'Varun Das', 'Pune', 'logistics'],
+  ['neel', 'daybreak', 'Daybreak Ventures', 'margin', 'Nitya Basu', 'Chennai', 'health'],
+  ['banyan', 'plains', 'Plains Capital', 'growth', 'Joseph Mathew', 'Delhi NCR', 'ev'],
+  ['banyan', 'delta', 'River Delta Ventures', 'customers', 'Devika Iyer', 'Chennai', 'coffee'],
+  ['monsoon', 'marigold', 'Marigold Partners', 'team', 'Sameer Bedi', 'Mumbai', 'edtech'],
+  ['monsoon', 'kiln', 'Kiln Ventures', 'margin', 'Rhea Bose', 'Pune', 'solar'],
+  ['bharat', 'dharini', 'Dharini Growth AIF', 'margin', 'Maya Sen', 'Kolkata', 'health'],
+  ['bharat', 'viaduct', 'Viaduct AIF', 'growth', 'Arjun Shah', 'Ahmedabad', 'logistics'],
+  ['pacific', 'strait', 'Strait Partners (Singapore)', 'customers', 'June Tan', 'Bengaluru', 'saas'],
+  ['pacific', 'tanjong', 'Tanjong Fund (Singapore)', 'growth', 'Alicia Lim', 'Hyderabad', 'upi'],
+  ['harbor', 'granite', 'Granite Hill (US)', 'margin', 'Alex Chen', 'Mumbai', 'ev'],
+  ['harbor', 'northpier', 'North Pier (US)', 'growth', 'Eli Morgan', 'Delhi NCR', 'saas'],
+  ['saffron', 'arcade', 'Arcade Crossover', 'customers', 'Sahil Karnik', 'Mumbai', 'qcom'],
+  ['saffron', 'passage', 'Passage Capital', 'margin', 'Tara Rai', 'Delhi NCR', 'solar'],
+  ['indus', 'orchard', 'Orchard Family Office', 'team', 'Isha Gill', 'Chennai', 'skincare'],
+  ['indus', 'loom', 'Loom House', 'customers', 'Ravi Menon', 'Hyderabad', 'coffee'],
+];
+const originals: Record<string, [string, Focus]> = {
+  kaveri: ['Uma Nair', 'team'],
+  deccan: ['Aditi Roy', 'customers'],
+  neel: ['Rohan', 'margin'],
+  banyan: ['Ira Joshi', 'growth'],
+  monsoon: ['Nikhil Jain', 'team'],
+  bharat: ['Salma Khan', 'margin'],
+  pacific: ['Sam Ho', 'growth'],
+  harbor: ['Theo Park', 'margin'],
+  saffron: ['Neha Paul', 'growth'],
+  indus: ['Anil Rao', 'team'],
+};
+export function partner(id: string) {
+  const p = profiles.find((x) => x[1] === id);
+  const pair: [string, Focus] | undefined = p ? [p[4], p[3]] : Object.hasOwn(originals, id) ? originals[id] : undefined;
+  return pair ? { name: pair[0], focus: pair[1] } : null;
+}
+export function fund(id: string, funds: any[]) {
+  const p = profiles.find((row) => row[1] === id);
+  if (!p) return undefined;
+  const [base, , n, focus] = p;
+  const slot = funds.find((x) => x.id === base);
+  if (!slot) return undefined;
+  const likes = focus === 'growth' ? 'market' : focus === 'team' ? 'team' : 'traction';
+  return {
+    ...slot,
+    id,
+    n,
+    likes,
+    d: slot.foreign
+      ? 'Overseas investment requires extra filings.'
+      : slot.t === 'angel'
+        ? 'No board seat.'
+        : 'Takes a board seat.',
+  };
+}
+export function shortlist(s: any, slots: string[], hash: (key: string) => number) {
+  const last: string[] = s.lastShortlist || [];
+  // Keep one actual backer when eligible. Everyone else rotates on a retry.
+  const anchor = slots
+    .flatMap((base) => [base, ...profiles.filter((p) => p[0] === base).map((p) => p[1])])
+    .find((id) => s.promise?.inv === id || s.partnerResults?.[id]);
+  return slots.map((base) => {
+    const options = profiles.filter((p) => p[0] === base);
+    if (!options.length) return base;
+    const ids = [base, ...options.map((p) => p[1])];
+    if (anchor && ids.includes(anchor)) return anchor;
+    const score = (id: string) => {
+      const p = options.find((row) => row[1] === id);
+      return (
+        hash([s.seed, s.goal, s.city, s.sector, id].join('|')) / 2 ** 32 +
+        (p?.[5] === s.city ? 0.35 : 0) +
+        (p?.[6] === s.sector ? 0.55 : 0) -
+        (last.includes(id) ? 3 : 0)
+      );
+    };
+    return ids.sort((a, b) => score(b) - score(a))[0];
+  });
+}
+const topics: Record<Focus, string[]> = {
+  margin: ['burn', 'unit_bad', 'unit_good', 'profitable', 'late'],
+  customers: ['churn_hi', 'concentration', 'discount', 'rival', 'rival_knows'],
+  team: ['layoffs', 'team_small', 'gap', 'decision', 'blunder', 'ai_agents'],
+  growth: ['last_round', 'slowing', 'why_now', 'use', 'chain_unset', 'chain_weak'],
+};
+export function prioritise(questions: any[], focus?: Focus) {
+  if (!focus) return questions;
+  const rank = (q: any) => Number(topics[focus].includes(q.k));
+  return [...questions].sort((a, b) => rank(b) - rank(a));
+}
+export function brief(s: any, id: string) {
+  const p = partner(id);
+  if (!p) return null;
+  const months = s.fin?.months || [],
+    m = months.at(-1),
+    prev = months.at(-2);
+  const misses = s.service?.misses || 0;
+  const team = s.morale ?? 50;
+  const delta = prev?.rev > 0 && m ? Math.round(100 * (m.rev / prev.rev - 1)) : null;
+  const result = s.partnerResults?.[id];
+  const memory =
+    s.promise?.inv === id
+      ? 'I backed your last round. We still have a revenue target to hit.'
+      : result
+        ? result.hit
+          ? 'You delivered the revenue you promised me.'
+          : 'You missed the revenue target we agreed on.'
+        : s.imem?.[id] < 0
+          ? 'Our last conversation left me with doubts.'
+          : '';
+  const signal: Record<Focus, [string, number]> = {
+    margin: !m
+      ? ['Show me how you’ll turn a profit.', 0]
+      : m.net - (m.oneoff || 0) > 0
+        ? ['You made an operating profit last month. Can it last?', 4]
+        : ['You didn’t turn an operating profit last month. Where would you cut first?', -5],
+    customers:
+      misses >= 2
+        ? ['Service is slipping. Who wins those customers back?', -8]
+        : ['Show me why customers stay.', misses === 0 && s.mi > 1 ? 3 : 0],
+    team: [`Team morale is ${Math.round(team)}/100. Who can take over from you?`, team >= 70 ? 4 : team < 45 ? -6 : 0],
+    growth:
+      delta === null
+        ? ['Where will your next customers come from?', 0]
+        : [
+            `Revenue moved ${delta > 0 ? '+' : ''}${delta}% last month. What happens next?`,
+            delta >= 5 ? 4 : delta < 0 ? -6 : 0,
+          ],
+  };
+  const [line, points] = signal[p.focus];
+  return { ...p, line, points, memory };
+}
+
+// Context at the time of the introduction. The pitch stores its own snapshot.
+export function connection(s: any, id: string) {
+  const profile = profiles.find((row) => row[1] === id);
+  if (!profile) return '';
+  if (profile[5] === s.city && profile[6] === s.sector) return 'Local sector specialist';
+  if (profile[6] === s.sector) return 'Knows your sector';
+  if (profile[5] === s.city) return 'Local network';
+  return '';
+}
+
+export function feedback(p: ReturnType<typeof brief>, conf: number) {
+  if (!p) return '';
+  const reason = {
+    margin: 'Bring the monthly numbers and show me what you keep after costs.',
+    customers: 'Show me how you’ll keep customers when orders double.',
+    team: 'I want to know who runs the company when you’re away.',
+    growth: 'Show me which channel will bring in the next hundred customers.',
+  }[p.focus];
+  return `“${reason}” Confidence was ${conf}. We need 35.`;
+}
