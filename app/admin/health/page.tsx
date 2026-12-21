@@ -63,6 +63,7 @@ const STEP_LABEL: Record<(typeof STEPS)[number], string> = {
   offer_taken: 'Accepted original offer',
   offer_counter: 'Accepted negotiated terms',
   offer_pass: 'Declined investment',
+  offer_walked: 'Countered and the angel walked away',
   offer_custom: 'Custom response',
   opening_15: 'Resolved within 15 minutes',
   open: 'Opened the game',

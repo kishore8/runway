@@ -11,7 +11,7 @@ import { RAMADAN } from '../economy.ts';
    hard-coded amounts so it reads right in every currency. */
 
 type Fx = Record<string, number>;
-type Choice = { l: string; fx?: Fx; t?: string; odds?: number; win?: { fx: Fx; t: string }; lose?: { fx: Fx; t: string } };
+type Choice = { l: string; fx?: Fx; t?: string; odds?: number; win?: { fx: Fx; t: string }; lose?: { fx: Fx; t: string }; later?: string };
 export type Ev = { id: string; title: string; text: string; grp?: 'tech' | 'goods'; when?: (S: any) => boolean; city?: string; c: Choice[] };
 export type Q = { q: string; a: any[] };
 export type Local = { cards: Ev[]; events: Ev[]; qs: Q[]; qsIpo: Q[]; stall: string; rivals: string[] };
