@@ -1,0 +1,295 @@
+/*
+ * operations: the department that keeps your promise to customers
+ *
+ * A part of the engine that used to be a section of core.ts. It reads the shared state from ../state.ts and calls the
+ * rest of the engine through ../core.ts; core.ts imports what it needs back. Nothing here runs when the file loads.
+ */
+import { S, QUIET } from '../state.ts';
+import * as Year from '../founder-year.ts';
+import * as Industry from '../industry.ts';
+import { OPS } from '../ops.ts';
+import {
+  ARCH,
+  IN,
+  OUT,
+  burn,
+  cap,
+  cashKeep,
+  celebrate,
+  fmt,
+  inboxAdd,
+  log,
+  money,
+  mrr,
+  netBurn,
+  no,
+  opsNow,
+  rOK,
+  recordPage,
+  rn,
+  st,
+  sum,
+  toast,
+} from '../core.ts';
+
+/*
+   Health 0-100 from how stretched you are: demand against capacity (with the season), work per
+   ops person, morale, and problems left unsolved (debt). Below 60 it costs customers. A problem
+   arrives every real day you play (from its real cause), and more when health is poor. An ops lead
+   handles the small ones. New games only. */
+export function yearInfo() {
+  return S?.phase === 'hq' && S.clim ? Year.view(S, mrr()) : null;
+}
+export function yearAct(a: any) {
+  if (S.phase !== 'hq' || !S.clim) return 'challenge unavailable';
+  const err = Year.choose(S, a, mrr(), (fee) => {
+    if (fee > S.cash || !cashKeep(fee)) return false;
+    S.cash -= OUT(fee, 'op', 'Local showcase');
+    S.fin.cur.ops += fee;
+    return true;
+  });
+  if (err) return no(err);
+  log(S.founderYear.last);
+}
+export function yearStep() {
+  if (S.phase !== 'hq' || !S.founderYear || S.founderYear.done) return;
+  const note = Year.step(S, mrr());
+  if (note) {
+    log(note);
+    if (S.founderYear.success) celebrate('goal', S.founderYear.name, note);
+    else toast(note);
+  }
+}
+// Acting executives: a CTO, a COO and a CPO can each hold a seat at once. They share one monthly plan,
+// chosen by all of them together, and never spend into the CFO's cash reserve. The player can stop any seat.
+const mandates = [
+  {
+    key: 'cto',
+    title: 'CTO',
+    goal: 'Protect reliability',
+    roles: ['eng', 'sec'],
+    score: (r: any) => -r.debt * 20 + r.quality * 3 + r.users * 0.01,
+  },
+  {
+    key: 'coo',
+    title: 'COO',
+    goal: 'Maximise net receipts',
+    roles: ['ops', 'sup', 'rep'],
+    score: (r: any) => r.sales - r.fee,
+  },
+  {
+    key: 'cpo',
+    title: 'CPO',
+    goal: 'Grow the customer base',
+    roles: ['des', 'mkt', 'eng'],
+    score: (r: any) => r.users,
+  },
+];
+/* the seats held now; games saved with the older single seat (S.mandate) read as one seat */
+const heldSeats = (): Record<string, any> => S.mandates || (S.mandate ? { [S.mandate.key]: S.mandate } : {});
+function seatsForWrite() {
+  if (!S.mandates) {
+    S.mandates = heldSeats();
+    delete S.mandate;
+  }
+  return S.mandates;
+}
+const qualified = (p: any, m: any) =>
+  m.roles.includes(p.role) && st(p.role) > 0 && p.trust >= 60 && p.xp >= 6 && !p.gone;
+export function mandateInfo() {
+  if (S.phase !== 'hq' || !Industry.config(S.sector)) return [];
+  const held = heldSeats();
+  return mandates.map((m) => {
+    const seat = held[m.key],
+      active = !!seat;
+    // one person, one seat: someone already acting in another seat is not offered here
+    const busy = new Set(
+      Object.entries(held)
+        .filter(([k]) => k !== m.key)
+        .map(([, v]: any) => v.pid),
+    );
+    const eligible = (S.ppl || []).filter((p: any) => qualified(p, m) && !busy.has(p.id));
+    const lead = active ? eligible.find((p: any) => p.id === seat.pid) : eligible[0];
+    return {
+      key: m.key,
+      title: m.title,
+      goal: m.goal,
+      active,
+      pid: lead?.id,
+      name: lead?.n,
+      budget: seat?.budget,
+      note: seat?.note,
+      roles: m.roles.filter(rOK).map(rn).join(' / '),
+    };
+  });
+}
+export function delegate(a: any) {
+  if (S.phase !== 'hq' || !S.clim) return 'not now';
+  if (a.id === 'off') {
+    const held = seatsForWrite();
+    if (a.t) {
+      if (!held[a.t]) return 'no such seat';
+      delete held[a.t];
+    } else S.mandates = {};
+    return;
+  }
+  const m = mandates.find((x) => x.key === a.id);
+  if (!m || !Number.isInteger(a.budget) || a.budget < 1 || a.budget > 1e9 || a.i !== S.mi) return 'invalid order';
+  const p = (S.ppl || []).find((p: any) => p.id === a.t && qualified(p, m));
+  if (!p) return 'lead unavailable';
+  const held = seatsForWrite();
+  if (Object.entries(held).some(([k, v]: any) => k !== m.key && v.pid === p.id)) return 'already leading';
+  held[m.key] = { pid: p.id, key: m.key, budget: a.budget, from: S.mi + 1, name: p.n };
+  log(p.n + ' will act as ' + m.title + ' and help choose each month’s plan.');
+}
+export function delegateMonth() {
+  const held = S.mandates || (S.mandate ? seatsForWrite() : null);
+  if (!held || S.phase !== 'hq') return;
+  const due = Object.values(held).filter((d: any) => S.mi >= d.from && d.checked !== S.mi);
+  if (!due.length || S.industry?.order) return;
+  const info = mandateInfo();
+  const leads: any[] = [];
+  for (const d of due as any[]) {
+    d.checked = S.mi;
+    const m = mandates.find((x) => x.key === d.key),
+      seat = info.find((x) => x.key === d.key);
+    if (!m || !seat?.name || seat.pid !== d.pid) {
+      d.note = 'On hold. Your lead is unavailable or trust fell below 60.';
+      continue;
+    }
+    leads.push({ d, m });
+  }
+  if (!leads.length) return;
+  const floor = Math.max(0, burn(), st('cfo') && S.financeFloor ? netBurn() * S.financeFloor : 0);
+  const reserve = S.cash - floor;
+  const options = (industryInfo()?.options || []).filter((p: any) => !p.lock && p.fee <= reserve);
+  // each lead ranks the plans within their own limit; the plan with the most support wins, the cheaper one on a tie
+  const votes = new Map<string, { plan: any; points: number; backers: string[] }>();
+  for (const { d, m } of leads) {
+    const ranked = options
+      .filter((p: any) => p.fee <= d.budget)
+      .map((p: any) => ({ p, score: m.score({ ...p.result, fee: p.fee }) }))
+      .filter((x: any) => x.score > 0)
+      .sort((a: any, b: any) => b.score - a.score || a.p.fee - b.p.fee);
+    if (!ranked.length) {
+      d.note = 'No plan within ' + money(d.budget) + ' and the cash reserve looks worth it this month.';
+      continue;
+    }
+    ranked.slice(0, 2).forEach((x: any, i: number) => {
+      const v = votes.get(x.p.id) || { plan: x.p, points: 0, backers: [] };
+      v.points += i === 0 ? 2 : 1;
+      if (i === 0) v.backers.push(d.name + ' (' + m.title + ')');
+      votes.set(x.p.id, v);
+    });
+  }
+  const pick = [...votes.values()].sort((a, b) => b.points - a.points || a.plan.fee - b.plan.fee)[0];
+  if (!pick) {
+    for (const { d } of leads)
+      d.note = d.note || 'No positive forecast within the limit and reserves. You can still book manually.';
+    return;
+  }
+  const error = operate({ id: pick.plan.id, i: S.mi, budget: pick.plan.fee });
+  const who = pick.backers.length
+    ? pick.backers.join(' and ')
+    : leads.map(({ d, m }) => d.name + ' (' + m.title + ')').join(' and ');
+  const note = error
+    ? 'Booking paused. Review this month’s plan.'
+    : who + ' booked ' + pick.plan.label + ' for ' + money(pick.plan.fee) + '.';
+  for (const { d } of leads) d.note = note;
+  if (!error) log(note);
+}
+function industryInputs(district = 0): Industry.Inputs {
+  const conditions = opsNow();
+  return {
+    sector: S.sector,
+    city: S.city,
+    district,
+    lastDistrict: S.industry?.last?.month === S.mi ? S.industry.last.district?.k : undefined,
+    calendarMonth: (S.sm || 0) + S.mi,
+    mi: S.mi,
+    users: S.users,
+    revenue: S.hist?.[S.hist.length - 1] ?? mrr(),
+    season: conditions.se,
+    health: conditions.h,
+    free: cap() - S.users,
+    staff: S.staff || {},
+    sites: Object.fromEntries(['farm', 'wh', 'hub', 'shield', 'lab'].map((t) => [t, sum(t)])),
+  };
+}
+export function industryInfo(district = 0) {
+  if (!S?.clim || S.phase !== 'hq') return null;
+  const sector = Industry.config(S.sector);
+  if (!sector) return null;
+  const x = industryInputs(district),
+    history = S.industry,
+    order = history?.order;
+  const opening = Industry.opening(x, history?.last);
+  return {
+    ...sector,
+    opening,
+    districts: [0, 1, 2].map((k) => Industry.marketFocus(x, k)),
+    local: order?.local || Industry.localMarket(x),
+    last: history?.last,
+    active: order ? { order, result: Industry.forecast(x, order, history.last) } : null,
+    options: order
+      ? []
+      : sector.choices.map((c) => {
+          const q = Industry.quote(x, c.id)!;
+          return {
+            ...q,
+            detail: c.detail,
+            result: Industry.forecast(x, q, history?.last),
+            lock: Industry.lock(x, c.id, history?.last),
+          };
+        }),
+  };
+}
+export function operate(a: any) {
+  if (S.phase !== 'hq' || !S.clim || S.industry?.order) return 'plan unavailable';
+  if (a.i !== S.mi) return no('The month changed. Review the new plan before booking.');
+  if (a.k != null && ![0, 1, 2].includes(a.k)) return 'invalid district';
+  const x = industryInputs(a.k),
+    order = Industry.quote(x, a.id);
+  if (!order || Industry.lock(x, a.id, S.industry?.last)) return 'invalid plan';
+  if (a.budget !== order.fee) return no('The quote changed. Check this month’s fee and try again.');
+  if (order.fee > S.cash || (order.fee > 0 && !cashKeep(order.fee)))
+    return no('Keep one month of expenses in reserve before booking.');
+  S.cash -= OUT(order.fee, 'op', order.label);
+  S.fin.cur.ops += order.fee;
+  S.industry = { ...S.industry, order };
+  log(order.label + ' · ' + money(order.fee) + ' committed.');
+  toast('Plan booked for this month.');
+}
+export function industryClose() {
+  const history = S.industry,
+    order = history?.order;
+  if (!order || S.phase !== 'hq' || order.month >= S.mi) return;
+  const result = Industry.forecast(industryInputs(), order, history.last);
+  // Six months after a career decision, a trusted lead can rescue one troubled delivery.
+  const lead = (S.ppl || []).find(
+    (p: any) => p.career?.stage === 'lead' && p.trust >= 70 && !p.career.rescue && S.mi >= p.career.at + 6,
+  );
+  if (lead && (result.debt > 0 || result.users < 0)) {
+    const saved = Math.min(2, Math.max(0, result.debt));
+    const retained = Math.max(0, -result.users);
+    lead.career.rescue = S.mi;
+    result.debt -= saved;
+    result.users += retained;
+    result.summary +=
+      ' · ' + lead.n + ' prevented ' + saved + ' operations debt and retained ' + retained + ' customers';
+    const memory = 'You gave me the time to train a backup. Today we needed one.';
+    recordPage('rescue-' + lead.id, lead.n + ' stepped in', memory, 'opsl', lead.n);
+    inboxAdd({ from: lead.n, title: 'We covered the gap', text: memory + ' ' + result.summary });
+  }
+  history.last = { ...result, fee: order.fee, label: order.label, local: order.local, district: order.district };
+  delete history.order;
+  S.users += result.users;
+  S.opsDebt = Math.max(0, (S.opsDebt || 0) + result.debt);
+  S.cash += IN(result.sales, 'sale', order.label);
+  S.fin.cur.sale = (S.fin.cur.sale || 0) + result.sales;
+  const change = (result.users > 0 ? '+' : '') + fmt(result.users);
+  log(order.label + ' · ' + result.summary + ' · ' + change + ' customers', result.users < 0 ? 'bad' : 'good');
+  if (!QUIET) toast(order.label + ' · ' + change + ' customers');
+}
+
+export const opsCfg = () => (OPS as Record<string, any>)[S.sector] || OPS[ARCH()] || OPS.software;

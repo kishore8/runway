@@ -77,9 +77,12 @@ test('the notice-period buyout card is not dealt in the US, where jobs are at wi
 });
 
 test('the cash-on-delivery returns card is dealt only where cash on delivery is common', async () => {
-  const { readFileSync } = await import('node:fs');
-  // read with the spaces taken out, so the check does not depend on how the file is laid out; the card ends where the next one starts
-  const src = readFileSync(new URL('../lib/engine/core.ts', import.meta.url), 'utf8').replace(/\s+/g, '');
+  const { readFileSync, readdirSync } = await import('node:fs');
+  // the card lives in the engine: core.ts or one of the files split out of it (lib/engine/systems)
+  const dir = new URL('../lib/engine/systems/', import.meta.url);
+  const files = [new URL('../lib/engine/core.ts', import.meta.url), ...readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => new URL(f, dir))];
+  // read with the spaces taken out, so the check does not depend on how the files are laid out; the card ends where the next one starts
+  const src = files.map((f) => readFileSync(f, 'utf8')).join('\n').replace(/\s+/g, '');
   const at = src.indexOf("{id:'p_returns'"), next = src.indexOf("{id:'", at + 5);
   const m = at < 0 ? null : src.slice(at, next < 0 ? at + 6000 : next).match(/cty:\[([^\]]*)\]/);
   assert.ok(m, 'p_returns carries a country list');

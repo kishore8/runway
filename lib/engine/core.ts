@@ -132,11 +132,11 @@ export function registerCountries(f: any) {
 export const countryReady = (id?: string) => !id || id === 'in' || !!PACKS[id];
 registerCountries(BOOT);
 
-const emit = (e: any) => {
+export const emit = (e: any) => {
   if (!QUIET) EV.push(e);
 };
-const toast = (m: any): any => emit({ t: 'toast', m });
-const snd = (k: any) => emit({ t: 'snd', k });
+export const toast = (m: any): any => emit({ t: 'toast', m });
+export const snd = (k: any) => emit({ t: 'snd', k });
 const confetti = (x = 0, z = 0, n = 110, c?: any) => emit({ t: 'confetti', x, z, n, c });
 const raidFx = (ok: any, name: any, c: any) => emit({ t: 'raid', ok, name, c });
 const news = (k: any, m: any) => emit({ t: 'news', k, m, city: S.city, sector: S.sector });
@@ -167,7 +167,7 @@ function inStream<T>(k: string, f: () => T): T {
     setSTREAM(o);
   }
 }
-function rng() {
+export function rng() {
   if (STREAM) return dice(STREAM);
   S.seed = (S.seed + 0x6d2b79f5) | 0;
   let t = S.seed;
@@ -303,7 +303,7 @@ const fmt = (n: any) => (PK ? fmtI(n) : fmtIn(n));
 const BUDMAX = 1e9;
 const money = (n: any) => (PK ? moneyP(PK, n) : (n < 0 ? '−₹' : '₹') + fmtIn(Math.abs(n)));
 const clamp = (v: any, a = 0, b = 100) => Math.max(a, Math.min(b, v));
-const rnd = (n: any) => Math.floor(rng() * n);
+export const rnd = (n: any) => Math.floor(rng() * n);
 const K = 'pinkslip-india-v1';
 
 const SECTORS: any[] = [
@@ -2692,7 +2692,7 @@ const PTS: any = {
   pvpWin: 12,
   chapter: 10,
 };
-const stat = (k: any, n = 1) => {
+export const stat = (k: any, n = 1) => {
   S.stats = S.stats || {};
   S.stats[k] = (S.stats[k] || 0) + n;
   if (PTS[k]) emit({ t: 'pts', n: PTS[k] * n, why: k });
@@ -2730,16 +2730,16 @@ function needSpots() {
    HQ seats the central team: 3 desks a level, plus one desk for each work building's role (together at most half
    of HQ's own desks). Every other city's office seats that city's own team: 2 desks, +2 a level, for the people
    who work in a city (sales, support, operations and marketing). Engineers, finance, legal and product stay central. */
-const CITYR = ['rep', 'sup', 'ops', 'mkt'];
-const homeCity = () => (S.cities && S.cities[0]) || S.city;
+export const CITYR = ['rep', 'sup', 'ops', 'mkt'];
+export const homeCity = () => (S.cities && S.cities[0]) || S.city;
 const officeOf = (c: any) => (S.b || []).find((b: any) => b.t === 'hq' && cityOf(b.i) === c);
-const cityDesks = (c: any) => {
+export const cityDesks = (c: any) => {
   if (c === homeCity()) return 0;
   const o: any = officeOf(c);
   return o && o.lvl > 0 ? 2 + 2 * o.lvl : 0;
 };
 const placeOf = (c: any) => ((S.place = S.place || {})[c] = S.place[c] || {});
-const placedIn = (c: any) => {
+export const placedIn = (c: any) => {
   const p = (S.place || {})[c] || {};
   let n = 0;
   for (const r in p) n += p[r] || 0;
@@ -2750,7 +2750,7 @@ const placedR = (r: any) => {
   for (const c in S.place || {}) n += S.place[c][r] || 0;
   return n;
 };
-const pendIn = (c: any) => (S.pend || []).filter((p: any) => p.c === c).length;
+export const pendIn = (c: any) => (S.pend || []).filter((p: any) => p.c === c).length;
 function placeFix() {
   /* HQ over its desks (people hired before city offices seated their own teams): city roles move to a city with room */
   if (S.cities && S.cities.length > 1) {
@@ -2790,7 +2790,7 @@ function placeFix() {
   for (const c in S.leads || {})
     if (!S.cities.includes(c) || !(S.ppl || []).some((x: any) => x.id === S.leads[c])) delete S.leads[c];
 }
-function deskMap() {
+export function deskMap() {
   const m: any = {},
     cs = S.cities && S.cities.length ? S.cities : [S.city];
   for (const c of cs) m[c] = { c, desks: 0 };
@@ -3129,7 +3129,7 @@ const baseCost = (t: any, l: any) => B[t].base * 2.3 ** (l - 1);
 const cost = (t: any, l: any) => Math.round(baseCost(t, l) * (S?.infl || 1));
 /* Pacing. New games get S.pace>1: big actions take real time and players come back later.
    Old saves and tests keep pace 1. */
-const PACE = () => S.pace || 1;
+export const PACE = () => S.pace || 1;
 /* Daily months: the first 6 months are free (get hooked first), then 3 game months unlock per real
    day (India time), saved up to 21 so a missed day doesn't hurt but nobody finishes in one night.
    Games without S.al (older saves, tests, simulations) are unlimited. */
@@ -3969,7 +3969,7 @@ const prod = (b: any): any => {
   }
   return null;
 };
-const log = (m: any, k = '') => {
+export const log = (m: any, k = '') => {
   S.log.unshift({ m, k });
   S.log.length = Math.min(S.log.length, 40);
 };
@@ -4058,12 +4058,12 @@ function ledFlush(mo?: number) {
 }
 /* Money in, money out, or a new balance; each returns the amount so the caller still changes S.cash itself.
    Day-to-day sales and costs build up in L.acc and are written as one Operations line when the month closes. */
-function IN(v: any, c: any, t: any) {
+export function IN(v: any, c: any, t: any) {
   v = +v || 0;
   if (v) ledPush(v, c, t);
   return v;
 }
-function OUT(v: any, c: any, t: any) {
+export function OUT(v: any, c: any, t: any) {
   v = +v || 0;
   if (v) ledPush(-v, c, t);
   return v;
@@ -4468,7 +4468,7 @@ const cogs = (m: any) =>
 /* Buildings cost money to run every month: about 1% of what the current level cost (power, upkeep, security),
    2% for data centres (power and cooling). */
 const upkRate = (t: any) => (t === 'farm' ? 0.02 : 0.01);
-const bldUpkeep = () =>
+export const bldUpkeep = () =>
   S.phase === 'hq' && S.b
     ? Math.round(
         S.b.reduce((a: any, b: any) => a + (b.lvl ? Math.round(baseCost(b.t, b.lvl)) * upkRate(b.t) : 0), 0) *
@@ -6656,7 +6656,7 @@ function drawCard__() {
 }
 /* Saved at the decision, never reconstructed from current stats. */
 import { snapshot, podcastEvidence, type Moment } from './milestone-memory.ts';
-function recordPage(id: string, title: string, line: string, who = 'you', name = S.name, moment?: Moment) {
+export function recordPage(id: string, title: string, line: string, who = 'you', name = S.name, moment?: Moment) {
   if (!S.clim) return;
   const pages = S.storyPages || (S.storyPages = []);
   if (pages.some((p: any) => p.id === id)) return;
@@ -7764,13 +7764,13 @@ const HABITS: any = {
   },
 };
 const hb = () => S.hb || (S.hb = {});
-function hbNudge(k: any, v: any, w = 0.2) {
+export function hbNudge(k: any, v: any, w = 0.2) {
   if (!S || !S.clim || QUIET) return;
   const h = hb();
   h[k] = Math.round((h[k] == null ? 0.5 * (1 - w) + v * w : h[k] * (1 - w) + v * w) * 1000) / 1000;
   (S.hbN = S.hbN || {})[k] = ((S.hbN || {})[k] || 0) + 1;
 }
-const hv = (k: any) => {
+export const hv = (k: any) => {
   const h = S.hb || {},
     n = (S.hbN || {})[k] || 0;
   return n >= 2 && h[k] != null ? h[k] : 0.5;
@@ -8196,7 +8196,7 @@ export function accountsInfo() {
 /* ---------- the team's advice: what a founder would do next, with one tap ----------
    Every suggestion comes from the company's numbers and the calendar, says who is suggesting it and
    why, and carries the action itself. The brain ranks them by how much they matter right now. */
-function seasonAhead(k: any) {
+export function seasonAhead(k: any) {
   const c = calNow(),
     m = (c.m + k) % 12,
     y = c.y + Math.floor((c.m + k) / 12);
@@ -8206,7 +8206,7 @@ function seasonAhead(k: any) {
     return { mul: 1 };
   }
 }
-function whoMkt() {
+export function whoMkt() {
   return st('mkt')
     ? `Your ${rn('mkt').toLowerCase()}`
     : S.flags && S.flags.priya === 'cofounder'
@@ -9989,7 +9989,7 @@ function needBuilder() {
   render();
 }
 /* Buildings and land are paid in cash on the day. Keep one month of salaries and running costs in the bank. */
-function cashKeep(c: any) {
+export function cashKeep(c: any) {
   if (!S.clim) return true;
   const keep = Math.round(Math.max(0, burn()));
   if (S.cash - c >= keep) return true;
@@ -10952,7 +10952,7 @@ const LEADS = [
 const INVTYPE = { angel: 'Angels', vc: 'Indian VC', govt: 'Government', aif: 'AIF', foreign: 'Foreign VC' };
 const INVD = (id: any) => INV.find((x) => x.id === id) || { n: id, t: 'vc', likes: 'traction' };
 const invN = (id: any) => INVD(id).n;
-const lastM = () => S.fin.months[S.fin.months.length - 1];
+export const lastM = () => S.fin.months[S.fin.months.length - 1];
 /* Net burn divided by net new ARR, last month. Lower is better; above 2 worries investors. */
 function burnMult() {
   const r = lastM();
@@ -11268,7 +11268,7 @@ function signSheet(k: any) {
    Eligible when revenue has reached the next round's level, the last three months made an operating
    profit, and there is a year and a half of cash (or no burn at all). The stage advances, no shares
    are sold, no cash comes in. */
-function bootOK() {
+export function bootOK() {
   if (S.phase !== 'hq' || S.fr || S.listed) return null;
   const g = GOALS[S.goal];
   if (!g || g.ipo) return null;
@@ -11734,371 +11734,17 @@ function standingBudget() {
 }
 export { brainRaw as brainFacts, nerveStep as nerveNow };
 export { standingBudget as standingNow, mrr as revenueNow, standingStep as ordersNow };
-/* ---------- board meetings, cash crunch, debt ---------- */
-/* months of cash left, as the board says it: never "1 months" or "0 months" */
-export function runwayPhrase(run: number) {
-  if (!(run < 99)) return 'not needed (profitable)';
-  const n = Math.round(run);
-  return run < 1 ? 'under a month' : n === 1 ? '1 month' : n + ' months';
-}
-function boardMeeting() {
-  S.boardAt = S.clock + 360;
-  const h = S.hist,
-    q = h.length > 3 ? h[h.length - 1] / Math.max(1, h[h.length - 4]) - 1 : 0,
-    r = lastM(),
-    burnV = Math.round(Math.max(r && r.net < 0 ? -r.net : 0, netBurn() > mrr() * 0.05 ? netBurn() : 0)),
-    run = burnV ? S.cash / burnV : 99,
-    bm =
-      burnMult(); /* the same burn the top bar shows: last month's loss, or this month's if costs have since jumped */
-  const good = q > 0.15 && run > 9,
-    bad = q < 0.03 || run < 4;
-  S.boardConf = clamp((S.boardConf || 0) + (good ? 8 : bad ? -10 : 0), -30, 30);
-  const who = S.flags.meera === 'investor' ? 'Meera' : 'Rohan';
-  /* boards remember what you told them last quarter, and check */ let said = '',
-    brokeP = false;
-  {
-    const p = S.bp;
-    S.bp = null;
-    if (p && (S.mi || 0) > p.mi) {
-      const rev = h.length ? h[h.length - 1] : 0,
-        gr = p.rev > 0 ? rev / p.rev - 1 : 0,
-        bud = lev().budget;
-      let kept = null,
-        how = '';
-      if (p.k === 'growth') {
-        kept = gr >= 0.05 && bud >= p.b * 0.8;
-        how = kept
-          ? `revenue is up ${Math.round(gr * 100)}% since then`
-          : bud < p.b * 0.8
-            ? 'then marketing was cut'
-            : Math.round(gr * 100) < 0
-              ? `revenue fell ${-Math.round(gr * 100)}%`
-              : Math.round(gr * 100) === 0
-                ? 'revenue did not move'
-                : `revenue moved only ${Math.round(gr * 100)}%`;
-      } else if (p.k === 'profit') {
-        kept = !burnV || burnV <= p.burn * 0.85;
-        how = kept
-          ? burnV
-            ? `burn is down ${Math.round((1 - burnV / Math.max(1, p.burn)) * 100)}%`
-            : p.burn > 0
-              ? 'the company now makes a profit'
-              : 'the company is still profitable'
-          : `burn is ${burnV >= p.burn ? 'higher' : 'about the same'}`;
-      }
-      if (kept != null) {
-        brokeP = !kept;
-        hbNudge('promise', kept ? 1 : 0, 0.35);
-        S.boardConf = clamp((S.boardConf || 0) + (kept ? 5 : -8), -30, 30);
-        S.bpKept = (S.bpKept || 0) + (kept ? 1 : 0);
-        S.bpBroke = (S.bpBroke || 0) + (kept ? 0 : 1);
-        said = kept
-          ? `Last quarter you told us you would ${p.k === 'growth' ? 'push for growth' : 'get to profitability'}, and ${how}. ${who}: "You do what you say. That is rare." `
-          : `Last quarter you told us you would ${p.k === 'growth' ? 'push for growth' : 'get to profitability'}, but ${how}. ${who}: "We need to be able to trust what you tell us." `;
-      }
-    }
-  }
-  /* the board meets every quarter, but only interrupts you when there is something to decide: a bad quarter, a broken promise, unpaid bills. Otherwise the minutes go in the log. */
-  /* and "something to decide" means something has changed since the board last called you in: a new kind of trouble, a broken promise, the same trouble clearly worse, or long enough that it is fair to ask again (board.ts) */
-  const Q = { mi: S.mi || 0, growth: q, runway: run, overdue: S.ap >= 1, brokePromise: brokeP },
-    why = BD.reason(Q),
-    stop = BD.convene(Q, S.boardLast);
-  if (stop) S.boardLast = { why, mi: Q.mi, growth: q, runway: run };
-  if (!stop) {
-    log(
-      `Board meeting: revenue ${q >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(q * 100))}% this quarter, runway ${burnV && run >= 99 ? 'over 8 years' : runwayPhrase(run)}. ${said ? said.replace(/\s+$/, '') + ' ' : ''}${good ? 'A strong quarter; nothing to decide.' : why ? 'Nothing has changed since the board last raised this; the minutes are in the log.' : 'Nothing to decide this time.'}`,
-      good ? 'good' : '',
-    );
-    return;
-  }
-  setM({
-    k: 'event',
-    e: {
-      board: 1,
-      /* the title says what this meeting is about, so two meetings in a year do not read as the same card */ title:
-        'Quarterly board meeting: ' +
-        ({ bills: 'unpaid bills', promise: 'a broken promise', cash: 'cash', stall: 'growth' } as any)[why],
-      text: `${said}This quarter: revenue ${q >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(q * 100))}%, runway ${burnV && run >= 99 ? 'over 8 years' : runwayPhrase(run)}${bm != null && bm > 0 ? `, burn multiple ${bm}` : ''}. ${who}: "${S.ap >= 1 ? `We still owe ${money(S.ap)} in overdue salaries and bills. Clear that before anything else.` : good ? 'This is the kind of quarter that makes the next round easy.' : bad ? (run < 4 && q >= 0.1 ? `Growth is strong, but we have ${Math.max(1, Math.round(run))} month${Math.round(run) > 1 ? 's' : ''} of cash. Either we raise now or the burn comes down, this month.` : run < 4 ? 'We are running out of cash and growth has stalled. I need a plan this month.' : 'I need a plan. Either growth comes back or the burn comes down.') : 'Solid. Now show us the next gear.'}"`,
-      c: boardChoices(q, run, good, bad, brokeP, who),
-    },
-  });
-}
-/* what the board can decide depends on the quarter: unpaid bills, a cash cliff, a broken promise or a stall each get their own options */
-function boardChoices(q: number, run: number, good: boolean, bad: boolean, brokeP: boolean, who: string) {
-  const pr = payroll(),
-    P = [];
-  const profit = {
-      l: 'Commit to a profitability plan',
-      fx: { hype: -3, morale: -2 },
-      board: 6,
-      levB: 0.6,
-      bp: 'profit',
-      t: 'The board likes the discipline. Marketing gets trimmed by 40%.',
-    },
-    growth = {
-      l: 'Push for growth and raise sooner',
-      fx: { hype: 5 },
-      board: -3,
-      bp: 'growth',
-      t: 'The board backs you, with a few nervous looks.',
-    },
-    intros = {
-      l: 'Ask the board for customer intros',
-      fx: { usersPct: 3 },
-      board: 2,
-      t: 'Two board members open their contacts. New customers trickle in.',
-    };
-  if (S.ap >= 1) {
-    P.push(profit);
-    P.push({
-      l: `Pay the overdue bills first (${money(S.ap)})`,
-      fx: { cash: -Math.min(S.ap, Math.max(0, S.cash)), morale: 3 },
-      board: 5,
-      bp: 'profit',
-      t: 'Vendors and staff are paid. The board relaxes a little.',
-    });
-    if (S.goal >= 1)
-      P.push({
-        l: `Ask for a small bridge note (${money(pr * 3)})`,
-        bridge: pr * 3,
-        board: -2,
-        t: `${who} agrees, and reminds you it costs equity.`,
-      });
-    return P;
-  }
-  if (run < 4) {
-    if (q >= 0.1)
-      P.push({
-        l: 'Start raising this month, while growth is strong',
-        fx: { hype: 4 },
-        board: 1,
-        bp: 'growth',
-        t: 'The board lines up investor meetings for you.',
-      });
-    P.push({
-      l: 'Freeze hiring and cut marketing hard',
-      fx: { morale: -6, hype: -4 },
-      board: 5,
-      levB: 0.4,
-      bp: 'profit',
-      t: 'Painful, but the runway stretches.',
-    });
-    if (S.goal >= 1)
-      P.push({
-        l: `Ask existing investors for a bridge (${money(pr * 4)})`,
-        bridge: pr * 4,
-        board: -3,
-        t: 'They wire it, with a little equity attached.',
-      });
-    else P.push(intros);
-    return P.slice(0, 3);
-  }
-  if (brokeP) {
-    P.push(
-      {
-        l: 'Own the miss and commit to profitability',
-        fx: { morale: 2 },
-        board: 4,
-        levB: 0.7,
-        bp: 'profit',
-        t: `${who}: "Thank you for not spinning it."`,
-      },
-      { l: 'Blame the market', fx: {}, board: -5, t: 'Nobody at the table believes it.' },
-      rnd(2) ? profit : growth,
-    );
-    return P;
-  }
-  if (good)
-    return [
-      {
-        l: 'Raise now, from strength',
-        fx: { hype: 6 },
-        board: 2,
-        bp: 'growth',
-        t: 'Term sheets get easier when the numbers speak.',
-      },
-      {
-        l: 'Bank the cash and keep compounding',
-        fx: { morale: 3 },
-        board: 3,
-        bp: 'profit',
-        t: 'Quiet confidence. The board likes it.',
-      },
-      intros,
-    ];
-  const extra = [
-    {
-      l: 'Bring in an experienced operator as adviser (1% equity)',
-      fx: { own: -1, morale: 2 },
-      board: 4,
-      t: 'A former COO joins as adviser. Meetings get shorter and sharper.',
-    },
-    {
-      l: 'Cut one product line and focus',
-      fx: { morale: -2, usersPct: -3, opsPct: -6 },
-      board: 3,
-      t: 'Less to run, clearer story.',
-    },
-    {
-      l: 'Raise prices for new customers',
-      fx: { usersPct: -2 },
-      board: 2,
-      lev: { price: Math.round(Math.max(1, lev().price) * 110) / 100 },
-      t: 'A few drop off. Margins improve.',
-    },
-  ];
-  return [profit, growth, extra[rnd(extra.length)]];
-}
-/* Runway check: when cash will run out within three months, stop and lay out the real options
-   (borrow, cut, charge more, ask for a bridge), with what each one costs. At most every six months. */
-function loanPayment(emi: number) {
-  return S.clim ? Math.round(emi * ((LOAN_RATE as any)[S.clim.k] || 1)) : emi;
-}
-function runwayCheck() {
-  if (!S.clim || M || S.cash <= 0) return false;
-  const b = netBurn() + debtLoad();
-  if (!(b > 0)) return false;
-  const rw = runwayM();
-  const opening = S.phase === 'garage' && S.firstOrder && !S.flags?.angelMet;
-  if (opening && (rw >= 1.25 || (S.card === 'arc' && S.arcCard?.beat === 'angel'))) return false;
-  if (rw >= 3 || (S.mi || 0) - (S.rwAt ?? -99) < 6) return false;
-  S.rwAt = S.mi || 0;
-  const inc = done('incorp'),
-    amt = Math.max(50000, Math.round((b * 4) / 1000) * 1000),
-    r = inc ? 1.14 : 1.22,
-    ch = [],
-    no = lenderNo();
-  if (!no) {
-    const loan = { k: 'debt', amt, ...amort(amt, r - 1, 12) };
-    const payment = loanPayment(loan.emi);
-    ch.push({
-      l: `Take a ${inc ? 'small-business' : 'personal'} loan of ${money(amt)} at ${Math.round((r - 1) * 100)}% a year · about ${money(payment)}/mo from next month · ${money(loan.left)} total repayment`,
-      loan,
-      t: inc
-        ? 'The bank approves a working-capital loan. Repayments start next month, whatever happens.'
-        : "The loan is in your name, not the company's. Repayments start next month.",
-    });
-  }
-  if (lev().budget > 0)
-    ch.push({
-      l: 'Cut costs: halve marketing, cancel unused tools',
-      fx: { morale: -3, hype: -3 },
-      levB: 0.5,
-      t: 'Growth slows a little. The cash lasts a lot longer.',
-    });
-  if (mrr() > 0)
-    ch.push({
-      l: 'Raise prices for new customers by 15%',
-      lev: { price: Math.round(Math.max(1, lev().price) * 115) / 100 },
-      fx: { usersPct: -4 },
-      t: 'A few people complain. Most pay.',
-    });
-  if (!opening)
-    ch.push({
-      l: 'Ask an angel for a small bridge',
-      odds: Math.min(0.7, 0.2 + S.hype / 160 + (mrr() > 0 ? 0.1 : 0)),
-      win: {
-        fx: { cash: Math.round(b * 6), own: -5, morale: 4 },
-        t: 'An angel wires six months of runway for a slice of the company.',
-      },
-      lose: {
-        fx: { morale: -5 },
-        t: 'Three meetings, three polite nos. Nobody wants to fund a company that is about to run out of money.',
-      },
-    });
-  if (!ch.length) return false;
-  const time = rw < 1 ? 'under a month' : `about ${Math.floor(rw)} month${rw < 2 ? '' : 's'}`;
-  setM({
-    k: 'event',
-    e: {
-      title: `Runway check: ${time} of cash left`,
-      text: `At current sales, next month’s costs${debtLoad() ? ' including loan payments' : ''} exceed revenue by ${money(b)}. ${no ? no + ' ' : ''}${rw < 1 ? 'At this rate you cannot cover the next month. ' : ''}${opening ? 'You need to stay solvent to meet the investor. ' : ''}${mrr() > 0 ? 'A price rise affects future sales.' : ''}`,
-      c: ch,
-    },
-  });
-  return true;
-}
-/* loans are priced like real ones: an equal monthly instalment (EMI) that pays interest on what is still owed */
-function amort(P: number, rate: number, n: number) {
-  const r = rate / 12,
-    emi = Math.round(r > 0 ? (P * r) / (1 - Math.pow(1 + r, -n)) : P / n);
-  return { emi, left: emi * n };
-}
-/* what the company already owes each month; lenders look at this before lending more */
-export function debtLoad() {
-  return (S.loans || []).reduce((s: number, l: any) => s + paymentDue(l, mrr()), 0);
-}
-function lenderNo() {
-  const n = (S.loans || []).length,
-    d = debtLoad(),
-    m = mrr();
-  if (n >= 3) return `Lenders said no: ${S.co} is already repaying ${n} loans.`;
-  if (d > 0 && d > Math.max(m * 0.35, payroll() * 0.25))
-    return `Lenders said no: you already repay ${money(d)} a month, too much for your revenue.`;
-  return '';
-}
-function cashCrunch() {
-  S.crunchAt = S.clock;
-  const pr = payroll(),
-    m = mrr(),
-    ch = [];
-  if (S.goal >= 1)
-    ch.push({
-      l: `Bridge round from existing investors (${money(pr * 6)})`,
-      bridge: pr * 6,
-      t: 'Your investors wire money as a convertible note. It will cost you a little equity at the next round.',
-    });
-  const no = lenderNo();
-  if (!no)
-    ch.push({
-      l: `Venture debt (${money(pr * 6)}, about 18% a year over 2 years)`,
-      loan: { k: 'debt', amt: pr * 6, ...amort(pr * 6, 0.18, 24) },
-      t: 'A venture debt fund lends against your revenue. Monthly repayments start next month.',
-    });
-  if (m > 0 && !no && !(S.loans || []).some((l: any) => l.k === 'rbf'))
-    ch.push({
-      l: `Revenue-based financing (${money(m * 4)}, repay 8% of revenue)`,
-      loan: { k: 'rbf', amt: m * 4, share: 0.08, left: Math.round(m * 4 * 1.3) },
-      t: 'You get cash now and repay 8% of revenue each month until 1.3x is paid back.',
-    });
-  ch.push({
-    l: 'Founders skip salary, delay vendors',
-    fx: { morale: -12, cash: Math.round(pr) },
-    t: 'You buy a month. The team can tell things are tight.',
-  });
-  setM({
-    k: 'event',
-    e: {
-      title: 'Payroll is due and the account is nearly empty',
-      text: `Salaries of ${money(pr)} go out on the 1st. You have ${money(S.cash)} in the bank.${no ? ' ' + no : ''}`,
-      c: ch,
-    },
-  });
-}
-function payLoans(rev: any) {
-  if (!S.loans || !S.loans.length) return 0;
-  let tot = 0;
-  S.loans = S.loans.filter((l: any) => {
-    const pay = paymentDue(l, rev);
-    S.cash -= OUT(
-      pay,
-      'debt',
-      l.k === 'debt'
-        ? 'Venture debt repayment'
-        : l.k === 'rbf'
-          ? 'Revenue-based financing repayment'
-          : `${l.k} repayment`,
-    );
-    l.left -= pay;
-    tot += pay;
-    if (l.left <= 0) {
-      log(`${l.k === 'debt' ? 'Venture debt' : 'Revenue-based financing'} fully repaid.`, 'good');
-      return false;
-    }
-    return true;
-  });
-  return tot;
-}
+/* ---------- board meetings, cash crunch, debt: now in systems/board-and-debt.ts ---------- */
+import {
+  amort,
+  boardMeeting,
+  cashCrunch,
+  debtLoad,
+  loanPayment,
+  payLoans,
+  runwayCheck,
+} from './systems/board-and-debt.ts';
+export { debtLoad, runwayPhrase } from './systems/board-and-debt.ts';
 /* ---------- challenges with lasting effects ---------- */
 const CHAL = [
   /* Realistic money scenarios. Amounts come from the company's own numbers, so they always fit its size.
@@ -12820,7 +12466,7 @@ const ERAS = [
 ];
 const eraIdx = (e: any) => (e.y - S.sy) * 12 + e.m - S.sm;
 const eraDue = () => ERAS.find((e) => indOK(e) && !S.eraSeen.includes(e.id) && eraIdx(e) >= 0 && eraIdx(e) <= S.mi);
-const LOC = () => LOCAL[CTRY] || null;
+export const LOC = () => LOCAL[CTRY] || null;
 const RIV = () => {
   const R = LOC() ? LOC().rivals : RIVALS;
   return R[rnd(R.length)];
@@ -13607,262 +13253,21 @@ function checkAch() {
     }
   });
 }
-/* ---------- per-game cast, cameos and celebrations ---------- */
-const POOL: any = {
-  s: {
-    f: ['Ananya', 'Kavya', 'Divya', 'Lavanya', 'Meenakshi', 'Swathi', 'Anjali', 'Revathi'],
-    m: ['Arjun', 'Karthik', 'Vignesh', 'Harish', 'Sudhir', 'Naveen', 'Pranav', 'Ashwin'],
-    l: ['Nair', 'Iyer', 'Menon', 'Reddy', 'Rao', 'Pillai', 'Krishnan', 'Shetty'],
-  },
-  n: {
-    f: ['Simran', 'Harleen', 'Ishita', 'Tanya', 'Aarushi', 'Muskan', 'Nisha', 'Riya'],
-    m: ['Aman', 'Gurpreet', 'Vikrant', 'Mohit', 'Karan', 'Tarun', 'Yash', 'Shubham'],
-    l: ['Sharma', 'Gill', 'Kapoor', 'Khanna', 'Singh', 'Verma', 'Chopra', 'Tandon'],
-  },
-  w: {
-    f: ['Pooja', 'Shruti', 'Mansi', 'Aditi', 'Neha', 'Dhara', 'Kruti', 'Sakshi'],
-    m: ['Rahul', 'Jay', 'Siddharth', 'Chirag', 'Nikhil', 'Hardik', 'Omkar', 'Rushabh'],
-    l: ['Patel', 'Joshi', 'Desai', 'Kulkarni', 'Shah', 'Mehta', 'Deshmukh', 'Naik'],
-  },
-  e: {
-    f: ['Tanushree', 'Rituparna', 'Sreya', 'Mitali', 'Debjani', 'Anwesha', 'Sohini', 'Ipsita'],
-    m: ['Soumya', 'Arnab', 'Debashish', 'Subhajit', 'Anirban', 'Rajib', 'Sayan', 'Tuhin'],
-    l: ['Das', 'Bose', 'Sen', 'Banerjee', 'Mukherjee', 'Ghosh', 'Dutta', 'Mishra'],
-  },
-};
-const REGION: any = {
-  Bengaluru: 's',
-  Chennai: 's',
-  Hyderabad: 's',
-  Kochi: 's',
-  Coimbatore: 's',
-  'Delhi NCR': 'n',
-  Delhi: 'n',
-  Gurugram: 'n',
-  Chandigarh: 'n',
-  Lucknow: 'n',
-  Noida: 'n',
-  Jaipur: 'n',
-  Mumbai: 'w',
-  Pune: 'w',
-  Ahmedabad: 'w',
-  Indore: 'w',
-  Nagpur: 'w',
-  Kolkata: 'e',
-  Bhubaneswar: 'e',
-};
-const hash = (s: any) => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-};
-function makeCast() {
-  const h0 = hash(`${S.name}|${S.co}|${S.city}`),
-    reg = REGION[S.city] || 's',
-    keys = ['s', 'n', 'w', 'e'];
-  let k = 0;
-  const used: any = {};
-  const pick = (g: any, id: any) => {
-    const h = hash(id + h0),
-      r = h % 10 < 7 ? reg : keys[(h >>> 4) % 4],
-      P = POOL[r],
-      P2 = PK ? P : POOL[keys[(h >>> 8) % 4]];
-    /* abroad the pools are communities, so first and last names come from the same one (no "Divya Brown"); India's regional mix stays */ let f =
-        P[g][(h >>> 12) % 8],
-      n = 0;
-    while (used[f] && n++ < 20) f = P[g][((h >>> 12) + n) % 8];
-    used[f] = 1;
-    let ln = P2.l[(h >>> 16) % 8],
-      m = 0;
-    while (used['L' + ln] && m++ < 8) ln = P2.l[((h >>> 16) + m) % 8];
-    used['L' + ln] = 1;
-    return `${f} ${ln}`;
-  };
-  return {
-    priya: pick(S.cofG === 'm' || (S.cofG === 'n' && hash('cofg' + h0) % 2) ? 'm' : 'f', 'priya'),
-    meera: pick('f', 'meera'),
-    kabir: pick('m', 'kabir'),
-    rohan: pick('m', 'rohan'),
-    vikram: pick('m', 'vikram'),
-    lakshmi: pick('f', 'lakshmi').split(' ')[0],
-    amma: (PK ? PK.mother : { s: 'Amma', n: 'Mummy', w: 'Aai', e: 'Maa' })[reg] || (PK ? 'Mom' : 'Amma'),
-    dad: (PK && PK.father ? PK.father : { s: 'Appa', n: 'Papa', w: 'Baba', e: 'Baba' })[reg] || (PK ? 'Dad' : 'Papa'),
-    partner: pick(h0 % 2 ? 'f' : 'm', 'partner').split(' ')[0],
-    friend: pick(h0 % 2 ? 'm' : 'f', 'friend').split(' ')[0],
-    doc: 'Dr. ' + pick(h0 % 3 ? 'f' : 'm', 'doc').split(' ')[1],
-    opsl: pick('f', 'opsl').split(' ')[0],
-    salesl: pick('m', 'salesl').split(' ')[0],
-    supl: pick(h0 % 2 ? 'm' : 'f', 'supl').split(' ')[0],
-    ...(PK
-      ? {
-          intern: pick('f', 'intern').split(' ')[0],
-          rider: pick('m', 'rider').split(' ')[0],
-          hr: pick('f', 'hr').split(' ')[0],
-        }
-      : {}),
-  };
-}
-function ensureCast() {
-  if (!S.name) return;
-  if (!S.cast) {
-    S.cast = makeCast();
-    return;
-  }
-  if (!S.cast.vikram && S.country && S.country !== 'in') S.cast.vikram = makeCast().vikram;
-  if (!S.cast.partner || !S.cast.opsl) {
-    const m: any = makeCast();
-    for (const k of ['partner', 'friend', 'doc', 'dad', 'opsl', 'salesl', 'supl']) if (!S.cast[k]) S.cast[k] = m[k];
-  }
-  if (PK && !S.cast.intern) {
-    const m: any = makeCast();
-    for (const k of ['intern', 'rider', 'hr']) if (!S.cast[k]) S.cast[k] = m[k];
-  }
-}
-const reEsc = (s: any) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-function nameMap(str: any) {
-  if (typeof str !== 'string' || !S.cast) return str;
-  const c = S.cast;
-  let o = str;
-  const sw = (a: any, b: any) => {
-    if (a !== b) o = o.replace(new RegExp('\\b' + reEsc(a) + '\\b', 'g'), b);
-  };
-  sw('Priya Nair', c.priya);
-  sw('Meera Iyer', c.meera);
-  sw('Kabir Malhotra', c.kabir);
-  sw('Rohan Bhatia', c.rohan);
-  sw('Priya', c.priya.split(' ')[0]);
-  sw('Meera', c.meera.split(' ')[0]);
-  sw('Kabir', c.kabir.split(' ')[0]);
-  sw('Rohan', c.rohan.split(' ')[0]);
-  if (c.vikram) sw('Vikram', c.vikram.split(' ')[0]);
-  sw('Lakshmi Aunty', PK ? c.lakshmi : c.lakshmi + ' Aunty');
-  sw('Lakshmi', c.lakshmi);
-  sw('Amma', c.amma);
-  if (PK) {
-    const nv = INV.find((x) => x.id === 'neel');
-    if (nv) sw('Neelgiri Capital', nv.n);
-    if (LOC()) sw('Fatafat', LOC().rivals[0]);
-  }
-  return o;
-}
-function deepNames(v: any, d = 0) {
-  if (d > 6 || v == null) return v;
-  if (typeof v === 'string') return nameMap(PK ? locP(PK, tok(v)) : tok(v));
-  if (Array.isArray(v)) {
-    for (let i = 0; i < v.length; i++) v[i] = deepNames(v[i], d + 1);
-    return v;
-  }
-  if (typeof v === 'object') {
-    for (const k in v) if (k !== 'who' && k !== 'id') v[k] = deepNames(v[k], d + 1);
-    return v;
-  }
-  return v;
-}
-const nameOf = (id: any) => {
-  const c = S.cast;
-  return c && c[id] ? (id === 'lakshmi' && !PK ? c[id] + ' Aunty' : c[id]) : CAST[id] ? CAST[id].n : id;
-};
-/* Cameos: a face pops up with one line. Never touches the seeded rng, so outcomes stay identical. */
-const CAMEO: any = {
-  first: [
-    ['lakshmi', 'First revenue! Keep the invoice. Your CA will want it.'],
-    ['rider', 'Sir, the first order has gone out. The whole hub is cheering.'],
-  ],
-  hundred: [
-    ['intern', 'Boss, 100 customers! I made a banner. It is slightly crooked.'],
-    ['customer', 'Honestly? I came for the offer and stayed for the product.'],
-  ],
-  thousand: [
-    ['journalist', 'A short piece on you is going out tomorrow. Smile for the photo.'],
-    ['rohan', '1,000 customers is the number I look for. Send me your numbers.'],
-    ['priya', '1,000! Remember when we could name every user?'],
-  ],
-  tenk: [
-    ['kabir', 'Ten thousand customers. Fine. I noticed. Do not let it go to your head.'],
-    ['meera', 'You are no longer a hobby. Time to think about your next round.'],
-    ['journalist', 'Founder, can I get a quote for our Startup Spotlight issue?'],
-  ],
-  lakh: [
-    ['rohan', 'A lakh customers. My partners are asking about you.'],
-    ['kabir', 'I never thought I would say this, but well played.'],
-  ],
-  hire: [
-    ['hr', 'Welcome email sent. The new joiner has already asked about the Wi-Fi password.'],
-    ['intern', 'New teammate! I will show them where the good chai is.'],
-  ],
-  build: [
-    ['rider', 'New building! The street looks different already.'],
-    ['lakshmi', 'Another asset on the books. Depreciation, beta. Remember depreciation.'],
-  ],
-  raise: [
-    ['meera', 'Congratulations on the round. Now do not burn it all on desks.'],
-    ['rohan', 'The cheque has cleared. Make me look smart.'],
-  ],
-  crisis: [
-    ['priya', 'Breathe. We have been through worse. What do you need first?'],
-    ['lakshmi', 'Stay calm, keep records, call me before you reply to anyone.'],
-  ],
-  city: [
-    ['journalist', 'A new city! The local paper wants to know your story.'],
-    ['rider', 'Riders here are already asking when we start.'],
-  ],
-  profit: [
-    ['lakshmi', 'A profitable month! Do you know how rare that is? Frame the statement.'],
-    ['meera', 'Profit is the best answer to every investor question.'],
-  ],
-  group: [
-    ['rohan', 'A group of companies. That is how the big ones are built.'],
-    ['meera', 'Diversify, but do not lose focus on the core.'],
-    ['lakshmi', 'More companies, more compliance. I will handle the paperwork.'],
-  ],
-  album: [['lakshmi', 'That one goes in the company album.']],
-};
-const FACES = [
-  'you',
-  'vikram',
-  'priya',
-  'amma',
-  'lakshmi',
-  'meera',
-  'kabir',
-  'rohan',
-  'rider',
-  'intern',
-  'journalist',
-  'customer',
-  'hr',
-];
-function cameo(k: any, force?: any) {
-  if (S.phase === 'intro' || QUIET) return;
-  let L = CAMEO[k];
-  if (!L) return;
-  if (S.flags.priya === 'declined' || !S.flags.priya) L = L.filter((x: any) => x[0] !== 'priya');
-  if (!L.length) return;
-  if (!force && S.cmAt != null && S.mi - S.cmAt < 1 && S.clock - (S.cmClk || 0) < 60) return;
-  S.cmN = (S.cmN || 0) + 1;
-  const p = L[hash(k + S.cmN + (S.name || '')) % L.length],
-    who = p[0];
-  S.cmAt = S.mi;
-  S.cmClk = S.clock;
-  emit({ t: 'cameo', who, name: nameOf(who), line: nameMap(p[1]), k });
-}
-const MS: any[] = [
-  [1, 'first', 'Your first customer!'],
-  [100, 'hundred', '100 customers!'],
-  [1000, 'thousand', '1,000 customers!'],
-  [10000, 'tenk', '10,000 customers!'],
-  [100000, 'lakh', '1 lakh customers!'],
-  [1000000, 'lakh', '10 lakh customers!'],
-];
-function celebrate(k: any, title: any, sub: any, cm?: any) {
-  emit({ t: 'celebrate', k, title, sub: sub || '' });
-  if (cm) cameo(cm, true);
-  snd('win');
-}
-
+/* ---------- per-game cast, cameos and celebrations: now in systems/cast.ts ---------- */
+import {
+  MS,
+  POOL,
+  REGION,
+  cameo,
+  celebrate,
+  deepNames,
+  ensureCast,
+  hash,
+  nameMap,
+  nameOf,
+  reEsc,
+} from './systems/cast.ts';
+export { celebrate } from './systems/cast.ts';
 /* ---------- goal of the month and map surprises (no seeded rng used) ---------- */
 const GOALS_M = [
   {
@@ -14686,8 +14091,8 @@ export function registerContent(make: any) {
   setSTORY_EPI(r.epilogues || []);
 }
 const ago = (k: any) => (S.mi || 0) - ((S.flags && S.flags[k + 'At']) ?? -999);
-const TWA = twistArcs(GX);
-const ARCS = [
+export const TWA = twistArcs(GX);
+export const ARCS = [
   /* 1. The whale customer: a pilot, procurement, then the contract */
   {
     id: 'wh1',
@@ -15332,732 +14737,10 @@ const ARCS = [
     ],
   },
 ];
-/* ---------- real problems founders hit, and what they actually do about them ----------
-   One-off scenarios. The choices are real fixes; "learn" is shown after you decide. */
-const PROBLEMS = [
-  /* cash */
-  {
-    id: 'p_late',
-    grp: '',
-    when: () => S.mi >= 5,
-    title: () => 'Your biggest customer has not paid in 90 days',
-    lines: [
-      ['you', 'We delivered everything three months ago. Their accounts team keeps saying "next week".'],
-      ['meera', 'Payroll does not care about "next week". What can you do today?'],
-    ],
-    text: "They owe you about a fifth of a year's revenue. Salaries are due in nine days.",
-    c: [
-      {
-        l: 'Sell the invoice to a finance company for 85% now',
-        fx: { cashPct: 6, hype: -1 },
-        t: 'The money lands in 48 hours. You gave up 15% of it, and the finance company now chases them for you.',
-      },
-      {
-        l: 'Call their finance head, offer 2% off to pay this week',
-        odds: 0.65,
-        win: { fx: { cashPct: 7 }, t: 'Paid in four days. Their finance head even apologised.' },
-        lose: { fx: { morale: -4 }, t: 'Polite noises, no money. You cover payroll from your own savings.' },
-      },
-      {
-        l: 'Stop all work until they pay',
-        odds: 0.5,
-        win: { fx: { cashPct: 8, hype: -2 }, t: 'Paid the next morning. Funny how that works.' },
-        lose: { fx: { usersPct: -4, hype: -4 }, t: 'They pay, then quietly start looking for a new vendor.' },
-      },
-    ],
-    learn:
-      'Late payment is one of the most common reasons small companies run short of cash. Founders put payment terms and late fees in the contract up front, invoice the day work is done, offer a small early-payment discount, and as a last resort sell or borrow against the invoice (invoice factoring or invoice financing), which usually advances 70 to 90% of its value.',
-  },
-  {
-    id: 'p_freeze',
-    when: () => S.mi >= 6,
-    title: () => 'Your payment provider froze your money',
-    lines: [
-      [
-        'priya',
-        'The payment gateway put our account "under review". They are holding every payment from the last two weeks.',
-      ],
-      ['you', 'Why?'],
-      ['priya', 'We had a sudden spike in sales after the promo, and a few chargebacks. Their system flagged us.'],
-    ],
-    text: 'You cannot take card payments, and two weeks of revenue is stuck.',
-    c: [
-      {
-        l: 'Send them every invoice, delivery proof and explanation today',
-        odds: 0.7,
-        win: { fx: { cashPct: 4 }, t: 'Five days later the hold lifts, with a 10% rolling reserve for three months.' },
-        lose: {
-          fx: { cashPct: -6, hype: -4 },
-          t: 'They keep a reserve for six months. You switch customers to bank transfers in the meantime.',
-        },
-      },
-      {
-        l: 'Open a new account under another company name',
-        fx: { hype: -10, cashPct: -8 },
-        t: 'They find the link within a week and close both accounts. Now nobody wants to take you on.',
-      },
-      {
-        l: 'Switch on a second, backup payment provider and contest each chargeback',
-        fx: { cashPct: -1, morale: 2 },
-        t: 'Payments flow again within a day, and you win most of the disputes.',
-      },
-    ],
-    learn:
-      'Payment providers hold money as a risk decision, usually after sudden spikes, refunds or chargebacks. Held funds are frozen, not lost, and are often kept for up to 180 days. Founders respond fast with documents, warn the provider before big promotions, keep a backup provider, and never open a second account under another name.',
-  },
-  {
-    id: 'p_payroll',
-    when: () => S.mi >= 4 && S.goal < 3 && (!S.clim || runwayM() < 6),
-    title: () => 'Payroll is in three days and you are short',
-    lines: [
-      ['you', 'A customer payment slipped. We are short by about a month of salaries.'],
-      ['amma', 'Do not do anything foolish. People have families.'],
-    ],
-    text: 'Eight people are expecting to be paid on Friday.',
-    c: [
-      {
-        l: 'Tell the team the truth and pay in two parts',
-        fx: { morale: -4 },
-        t: 'Nobody quits. Two people offer to wait longer. Trust is a balance you just drew from.',
-      },
-      {
-        l: 'Take a short-term loan against your company card',
-        fx: { cashPct: 5, morale: 2 },
-        flag: { debt: 1 },
-        t: 'Salaries go out on time. The interest is ugly.',
-      },
-      {
-        l: 'Delay the tax payment instead',
-        odds: 0.4,
-        win: { fx: { morale: 2 }, t: 'You catch up next month. Nobody noticed.' },
-        lose: {
-          fx: { cashPct: -6, hype: -3 },
-          t: 'Interest and a penalty notice arrive. Tax departments always notice.',
-        },
-      },
-    ],
-    learn:
-      'Missing payroll is one of the fastest ways to lose a team. Founders keep at least a month of salaries untouched, warn people early when it is tight, and never borrow from money owed to the government: unpaid taxes and employee deductions bring penalties and, in many countries, personal liability for directors.',
-  },
-  {
-    id: 'p_cloud',
-    grp: 'tech',
-    when: () => S.mi >= 6,
-    title: () => "This month's cloud bill is four times normal",
-    lines: [
-      ['priya', 'Someone left a test cluster running for three weeks. And our database is on the most expensive plan.'],
-    ],
-    text: 'The bill is bigger than your rent.',
-    c: [
-      {
-        l: 'Ask the cloud provider for a one-time credit and set budget alerts',
-        odds: 0.6,
-        win: { fx: { cashPct: 2 }, t: 'They refund half and you set alerts on every account.' },
-        lose: { fx: { cashPct: -3 }, t: 'No refund this time. The alerts are set, though.' },
-      },
-      {
-        l: 'Spend a week cutting costs: right-size servers, commit for a year',
-        fx: { opsPct: -10, morale: -2 },
-        t: 'Your server bill drops by 40% for good, about a tenth of your running costs.',
-      },
-      { l: 'Pay it and move on', fx: { cashPct: -4 }, t: 'Next month it happens again.' },
-    ],
-    learn:
-      'Cloud costs are a classic early surprise. Founders set budget alerts from day one, tag every resource with an owner, shut down unused test machines automatically, and once usage is stable, commit to one- or three-year plans that cost far less. Startup credit programmes from the big cloud providers also help in the first year or two.',
-  },
-  {
-    id: 'p_cac',
-    when: () => S.mi >= 8,
-    title: () => 'Ads stopped working',
-    lines: [
-      [
-        'priya',
-        'Our cost to win a customer through ads has doubled in two months. Everyone is bidding on the same keywords.',
-      ],
-      ['kabir', 'Ads are a tax. We pay it gladly. Do you?'],
-    ],
-    text: 'You spend more on ads to win a customer than they spend with you in their first year.',
-    c: [
-      {
-        l: 'Cut ads by half and start a referral programme',
-        fx: { hype: -4, usersPct: 4, budgetPct: -50 },
-        t: 'Growth slows for a month, then customers start bringing friends.',
-      },
-      {
-        l: 'Keep spending, growth matters most',
-        fx: { cashPct: -6, usersPct: 5 },
-        t: 'The chart looks great. The bank balance does not.',
-      },
-      {
-        l: 'Start writing useful guides and posting every day',
-        fx: { morale: -2, hype: 4 },
-        t: 'Slow, free and it compounds. Three months later, search brings a steady stream.',
-      },
-    ],
-    learn:
-      'Founders watch customer acquisition cost against how much a customer is worth over time. When paid ads get expensive, they shift to channels that compound: referrals, content and search, partnerships and community, and keep paid ads for what is still profitable.',
-  },
-
-  /* suppliers and operations (physical products) */
-  {
-    id: 'p_moq',
-    grp: 'goods',
-    when: () => S.mi >= 3,
-    title: () => 'The factory wants an order ten times bigger',
-    lines: [
-      ['you', 'We need 1,000 units. They will not start a run under 10,000.'],
-      ['meera', 'Ask them why. Usually it is one part that sets the minimum, not the whole product.'],
-    ],
-    text: 'A 10,000-unit order would take most of your cash and sit in a warehouse for a year.',
-    c: [
-      {
-        l: 'Ask which part sets the minimum and swap it for a stock part',
-        odds: 0.65,
-        win: {
-          fx: { cashPct: -2 },
-          t: 'The custom bottle was the problem. A standard bottle with your label drops the minimum to 2,000.',
-        },
-        lose: { fx: { cashPct: -5 }, t: 'No luck. You pay a premium for a smaller run.' },
-      },
-      {
-        l: 'Pay 20% more per unit for a small run',
-        fx: { cashPct: -3 },
-        t: 'Thinner margins, but you are not stuck with a mountain of stock.',
-      },
-      {
-        l: 'Order the full 10,000',
-        fx: { cashPct: -14, morale: -2 },
-        flag: { overstock: 1 },
-        t: 'Unit cost is great. Your warehouse is full and your bank account is not.',
-      },
-    ],
-    learn:
-      'Minimum order quantities (MOQs) are usually set by one bottleneck part or material. Founders ask which part sets the minimum, use stock components, launch with fewer variants, pay a little more per unit for small first runs, or share a production run with other small brands.',
-  },
-  {
-    id: 'p_single',
-    grp: 'goods',
-    when: () => S.mi >= 7,
-    title: () => 'Your only supplier just shut down',
-    lines: [
-      ['priya', 'The factory that makes everything for us closed. Owner had health problems. No warning.'],
-      ['you', 'How much stock do we have?'],
-      ['priya', 'Five weeks.'],
-    ],
-    text: 'Every product you sell comes from one place, and that place is gone.',
-    c: [
-      {
-        l: 'Fly out, visit three factories this week, pick one with samples',
-        fx: { cashPct: -4, morale: -2 },
-        flag: { dual: 1 },
-        t: 'Exhausting, but you find a good one, and a backup.',
-      },
-      {
-        l: 'Use a sourcing agent to find a replacement',
-        fx: { cashPct: -3 },
-        t: 'Faster than doing it yourself. The first batch has small quality issues.',
-      },
-      {
-        l: 'Pause sales until you find someone',
-        fx: { usersPct: -8, hype: -6 },
-        t: 'Customers move to rivals while you search.',
-      },
-    ],
-    learn:
-      'Relying on one supplier is one of the biggest risks for product companies. Founders qualify a second supplier early (even if they give it only a small share of orders), keep a few weeks of safety stock, and put notice periods and transition help in supplier contracts.',
-  },
-  {
-    id: 'p_recipe',
-    grp: 'goods',
-    when: () => S.mi >= 9,
-    title: () => 'Your manufacturer is selling your product under another name',
-    lines: [
-      ['kabir', 'Funny thing: our new private label product tastes exactly like yours. Same factory, I think.'],
-      ['you', 'That is our formula.'],
-    ],
-    text: 'Your contract never said who owns the recipe or the moulds.',
-    c: [
-      {
-        l: 'Get a lawyer, demand they stop, and fix the contract',
-        odds: 0.55,
-        win: { fx: { cashPct: -3, hype: 4 }, t: 'They stop, and sign a new contract that says you own the formula.' },
-        lose: {
-          fx: { cashPct: -5, hype: -4 },
-          t: 'Without a clause that says you own it, there is little you can do. You switch factories.',
-        },
-      },
-      {
-        l: 'Move production and tweak the formula',
-        fx: { cashPct: -5, morale: -2 },
-        t: 'A painful move. This time the contract has an ownership and no-compete clause.',
-      },
-    ],
-    learn:
-      'Founders sign non-disclosure and manufacturing agreements before sharing a recipe or design, stating that the formula, moulds and tooling belong to the brand and cannot be sold to others. Splitting production of key ingredients across suppliers also makes copying harder.',
-  },
-  {
-    id: 'p_port',
-    grp: 'goods',
-    when: () => S.mi >= 8,
-    title: () => 'Your shipment is stuck at the port',
-    lines: [
-      ['you', 'Customs is holding our container. They say the product code on the paperwork is wrong.'],
-      ['priya', 'Every day it sits there, we pay storage fees. And the big sale starts in ten days.'],
-    ],
-    text: 'A wrong code on one form has frozen three months of stock.',
-    c: [
-      {
-        l: 'Hire a licensed customs broker today',
-        fx: { cashPct: -2 },
-        t: 'They fix the paperwork in four days. You use them for every shipment now.',
-      },
-      {
-        l: 'Fix the forms yourself',
-        odds: 0.45,
-        win: { fx: { morale: 2 }, t: 'It takes a week, but it clears.' },
-        lose: { fx: { cashPct: -5, usersPct: -4 }, t: 'Two more rejections. You miss the sale.' },
-      },
-      {
-        l: 'Air-freight a small emergency batch',
-        fx: { cashPct: -6, hype: 2 },
-        t: 'Expensive, but you have stock for the sale.',
-      },
-    ],
-    learn:
-      'Imports get held for small paperwork mistakes: the wrong product classification code, a missing certificate, or a value that does not match the invoice. Most growing brands use a licensed customs broker, check product codes before shipping, and keep buffer stock ahead of big sales.',
-  },
-  /* cash on delivery is a big share of online orders in India, the UAE and Nigeria; in the US, UK and Singapore almost everyone pays up front */
-  {
-    id: 'p_returns',
-    grp: 'goods',
-    cty: ['in', 'ae', 'ng'],
-    when: () => S.mi >= 6,
-    title: () => 'A third of orders are coming back',
-    lines: [
-      [
-        'priya',
-        'Cash-on-delivery orders are coming back unopened. People order on impulse and refuse at the door. We pay shipping both ways.',
-      ],
-    ],
-    text: 'Returns are eating your whole margin on delivery orders.',
-    c: [
-      {
-        l: 'Confirm every cash order by phone or message first',
-        fx: { usersPct: -2, cashPct: 2 },
-        t: 'Returns drop by half. A few impulse buyers never confirm.',
-      },
-      {
-        l: 'Offer a small discount for paying online up front',
-        fx: { cashPct: 3 },
-        t: 'Most customers switch to prepaid. Returns fall sharply.',
-      },
-      { l: 'Stop offering cash on delivery', fx: { usersPct: -6 }, t: 'Returns vanish, along with some customers.' },
-    ],
-    learn:
-      'Rejected deliveries and returns quietly destroy margins for online brands. Founders confirm orders before shipping, nudge people to pay up front with small discounts, block repeat refusers, and make product pages and sizing clear so fewer people change their mind.',
-  },
-  {
-    id: 'p_peak',
-    grp: 'goods',
-    when: () => S.mi >= 10,
-    title: () => 'You will sell out before the big sale',
-    lines: [['priya', 'Pre-orders are three times what we planned. We will run out in the first week of the season.']],
-    text: 'The factory needs six weeks for a new batch. The season lasts five.',
-    c: [
-      {
-        l: 'Pay the factory extra to jump the queue',
-        fx: { cashPct: -6, usersPct: 8 },
-        t: 'Stock arrives just in time. A very good season.',
-      },
-      {
-        l: 'Take pre-orders with a clear ship date',
-        fx: { hype: 4, usersPct: 4 },
-        t: 'Most customers happily wait. A few cancel.',
-      },
-      { l: 'Raise prices to slow demand', fx: { cashPct: 4, hype: -4 }, t: 'Margins up, some goodwill down.' },
-    ],
-    learn:
-      'Running out of stock in peak season loses sales and pushes customers to rivals. Founders forecast from past seasons, lock in factory capacity months ahead, and when demand still beats supply, take honest pre-orders with clear dates rather than overselling.',
-  },
-
-  /* people */
-  {
-    id: 'p_vest',
-    when: () => S.flags && S.flags.priya === 'cofounder' && S.mi >= 5,
-    cause: () => 'you and your co-founder started on a handshake, and investors want who-owns-what in writing',
-    title: () => 'You never signed a co-founder agreement',
-    lines: [
-      [
-        'rohan',
-        'Before we invest: who owns what, and what happens if one of you leaves next month? Show me the vesting.',
-      ],
-      ['priya', 'We agreed on a handshake.'],
-    ],
-    text: 'Investors will not wire money until ownership is in writing.',
-    c: [
-      {
-        l: 'Sign standard four-year vesting with a one-year cliff',
-        fx: { morale: 4, hype: 4 },
-        t: 'An awkward conversation, then relief. The round moves forward.',
-      },
-      { l: 'Keep the handshake', fx: { hype: -8 }, t: 'The investor passes. "Come back when it is in writing."' },
-    ],
-    learn:
-      'Most investors expect founder shares to vest over about four years, with a one-year cliff, so a founder who leaves early does not walk away with a big stake. Founders put this, plus who owns the code and brand, in writing before the first outside money comes in.',
-  },
-  {
-    id: 'p_bus',
-    grp: 'tech',
-    when: () => S.mi >= 7 && !S.listed && heads() + (S.team || 0) <= 30,
-    /* "our first engineer" holding every password: a young company, not one with an IT team */ title: () =>
-      'The only person with the passwords quit',
-    lines: [
-      [
-        'priya',
-        'Our first engineer left. He set up the servers, the domain and the payment account. On his own email.',
-      ],
-    ],
-    text: 'Nobody else can log in to half of your company.',
-    c: [
-      {
-        l: 'Ask him nicely to hand everything over, and pay him for a day',
-        odds: 0.8,
-        win: {
-          fx: { cashPct: -1 },
-          t: 'He spends a day transferring it all. You move everything to company accounts.',
-        },
-        lose: { fx: { cashPct: -4, morale: -6 }, t: 'He ignores you. Recovery takes three weeks and a lawyer.' },
-      },
-      {
-        l: 'Recover every account through the providers yourself',
-        fx: { morale: -6, hype: -2 },
-        t: 'Two weeks of support tickets and ID checks. Lesson learned.',
-      },
-    ],
-    learn:
-      'A "bus factor" of one is common in young startups. Founders keep every account in company-owned email, use a shared password manager, turn on two-factor login, and write down how the servers, domain and payments are set up.',
-  },
-  {
-    id: 'p_misclass',
-    when: () => S.mi >= 9 && heads() >= 6,
-    /* only once there are enough people for the question to come up */ title: () =>
-      'Your "freelancers" are really employees',
-    lines: [
-      [
-        'meera',
-        'You have six people working full-time for you, on your laptops, on your hours, and they are all on freelance contracts. Regulators call that an employee.',
-      ],
-    ],
-    text: 'A former contractor has filed a complaint asking for benefits.',
-    c: [
-      {
-        l: 'Convert them to proper employees',
-        fx: { cashPct: -5, morale: 10 },
-        t: 'Payroll costs rise. People feel like they belong.',
-      },
-      {
-        l: 'Settle this one case and keep the rest',
-        odds: 0.5,
-        win: { fx: { cashPct: -2 }, t: 'It goes quiet.' },
-        lose: { fx: { cashPct: -8, hype: -6 }, t: 'An inspection finds the rest. Back pay, penalties and a bad week.' },
-      },
-    ],
-    learn:
-      'Treating full-time workers as freelancers to save on taxes and benefits is a common and costly mistake. If someone works set hours, with your equipment and under your direction, most countries treat them as an employee. Founders get this right early, because back pay and penalties grow over time.',
-  },
-  {
-    id: 'p_fraud',
-    when: () => S.mi >= 12,
-    title: () => 'Money is missing from the accounts',
-    lines: [
-      ['priya', 'Our accountant noticed small payments to a vendor nobody has heard of. Every month for a year.'],
-    ],
-    text: 'One person approved and paid their own invoices.',
-    c: [
-      {
-        l: 'Investigate quietly, then report it and change controls',
-        fx: { cashPct: -3, morale: -4 },
-        t: 'You recover part of it. From now on, nobody approves and pays the same bill.',
-      },
-      {
-        l: 'Confront the person and let them resign',
-        fx: { cashPct: -5 },
-        t: 'Quick and quiet. You never find out how much was taken.',
-      },
-    ],
-    learn:
-      'Small companies are most exposed to internal fraud because one person often does everything. Founders split duties (the person who approves a payment is not the one who makes it), set approval limits, review the bank statement every month, and get an outside accountant to check the books.',
-  },
-
-  /* legal and brand */
-  {
-    id: 'p_tm',
-    when: () => S.mi >= 8,
-    title: () => 'Someone else owns your brand name',
-    lines: [
-      [
-        'rohan',
-        'A company in another city registered your name as a trademark years ago. They have sent a notice: stop using it in 30 days.',
-      ],
-    ],
-    text: 'Your logo, domain and packaging all carry the name.',
-    c: [
-      {
-        l: 'Offer to buy the trademark from them',
-        odds: 0.55,
-        win: { fx: { cashPct: -4 }, t: 'They sell. The name is finally yours.' },
-        lose: { fx: { cashPct: -2, hype: -4 }, t: 'They refuse. You plan a rebrand.' },
-      },
-      {
-        l: 'Rebrand now, while you are still small',
-        fx: { cashPct: -4, hype: -6, morale: -2 },
-        t: 'A painful month. The new name is yours from day one.',
-      },
-      {
-        l: 'Ignore the notice',
-        fx: { cashPct: -8, hype: -8 },
-        t: 'A court order arrives. You rebrand anyway, in a hurry.',
-      },
-    ],
-    learn:
-      'Founders search trademark databases before picking a name and file their own trademark early, in every class they sell in. A company that simply uses a name first may lose to one that registered it, so checking before spending on branding saves a painful rebrand.',
-  },
-  {
-    id: 'p_lease',
-    when: () => S.goal >= 1 && S.mi >= 10,
-    title: () => 'Your landlord wants you out',
-    lines: [
-      ['you', 'The landlord found a tenant who will pay 40% more. He says we have 30 days.'],
-      ['priya', 'Did we ever sign a real lease?'],
-    ],
-    text: 'Your whole team works from this office.',
-    c: [
-      {
-        l: 'Check the lease, then negotiate notice and moving costs',
-        odds: 0.6,
-        win: { fx: { cashPct: 2 }, t: "The lease gives you three months' notice. He pays part of your moving costs." },
-        lose: { fx: { cashPct: -3, morale: -4 }, t: 'The lease was weak. You move in a rush.' },
-      },
-      {
-        l: 'Move to a flexible co-working space',
-        fx: { cashPct: -2, morale: 2 },
-        t: 'Slightly pricier, but no more landlord surprises.',
-      },
-      { l: 'Go remote for a while', fx: { cashPct: 3, morale: -6 }, t: 'Cheaper. The team misses the whiteboard.' },
-    ],
-    learn:
-      'Startups often sign weak office agreements. Founders read the notice period, lock-in, rent escalation and deposit terms before signing, register the lease where the law requires it, and keep co-working as a flexible option until headcount is stable.',
-  },
-  {
-    id: 'p_review',
-    when: () => S.mi >= 8,
-    title: () => 'A wave of one-star reviews overnight',
-    lines: [
-      ['priya', 'Forty one-star reviews in two hours. Same wording, new accounts. Looks coordinated.'],
-      ['kabir', 'Reviews are brutal these days. Not that I would know.'],
-    ],
-    text: 'Your rating dropped from 4.6 to 3.9 in one night.',
-    c: [
-      {
-        l: 'Report them to the platform with evidence',
-        odds: 0.7,
-        win: { fx: { hype: 2 }, t: 'The platform removes them within a week.' },
-        lose: { fx: { hype: -4 }, t: 'Only half are removed.' },
-      },
-      {
-        l: 'Ask happy customers to post honest reviews',
-        fx: { hype: 4, morale: 2 },
-        t: 'Real reviews flood in. Your rating recovers.',
-      },
-      {
-        l: 'Post fake five-star reviews to balance it',
-        fx: { hype: -14 },
-        t: 'The platform catches it and labels your page. Far worse than before.',
-      },
-    ],
-    learn:
-      'Coordinated fake reviews happen. Founders collect evidence (timestamps, repeated wording, new accounts) and report them to the platform, respond calmly in public, and ask real customers for reviews. Posting fake reviews yourself can get you delisted and, in many countries, fined.',
-  },
-
-  /* growth and dependence */
-  {
-    id: 'p_platform',
-    when: () => S.mi >= 9,
-    title: () => 'A big platform changed its rules overnight',
-    build: () =>
-      sec().grp === 'goods'
-        ? {
-            title: 'The marketplace suspended your listings',
-            lines: [
-              [
-                'priya',
-                'The marketplace suspended our listings for a "policy issue". Sixty percent of our sales come from there.',
-              ],
-            ],
-            text: 'No clear reason, no human to call.',
-          }
-        : {
-            title: 'The app store rejected your update',
-            lines: [
-              [
-                'priya',
-                'The app store rejected our update and gave us 14 days to change how we take payments. Their cut would be 30%.',
-              ],
-            ],
-            text: 'Most of your customers use the app.',
-          },
-    c: [
-      {
-        l: 'Appeal with a clear, documented response',
-        odds: 0.65,
-        win: { fx: { hype: 2 }, t: 'Reinstated in eight days. You read every policy update now.' },
-        lose: { fx: { usersPct: -8, cashPct: -3 }, t: 'Three weeks offline. A hard lesson in dependence.' },
-      },
-      {
-        l: 'Push customers to your own website and app',
-        fx: { usersPct: -3, morale: 2 },
-        flag: { direct: 1 },
-        t: 'Slow at first. Within months, a third of sales are yours, with no middleman.',
-      },
-      { l: 'Accept their terms', fx: { cashPct: -4 }, t: 'Back online quickly. Your margins shrink for good.' },
-    ],
-    learn:
-      'When most of your sales come through one platform, its rules are your rules. Founders build a direct channel (their own site, app, email list), keep records ready for appeals, and spread sales across several channels so one decision cannot shut them down.',
-  },
-  {
-    id: 'p_distrib',
-    grp: 'goods',
-    when: () => S.mi >= 11,
-    title: () => 'A big distributor wants a bigger cut',
-    lines: [
-      [
-        'you',
-        'Our distributor covers 400 stores. He wants 8% more margin, 60-day credit, and to be our only distributor in the region.',
-      ],
-    ],
-    text: 'Saying no means losing those stores. Saying yes means every sale earns less.',
-    c: [
-      {
-        l: 'Agree for one year, with sales targets he must hit',
-        odds: 0.6,
-        win: { fx: { usersPct: 8 }, t: 'He hits the targets. Both of you win.' },
-        lose: { fx: { cashPct: -4 }, t: 'He misses them and you are locked in for a year.' },
-      },
-      {
-        l: 'Sign a second distributor for half the region',
-        fx: { morale: -2, usersPct: 4 },
-        t: 'He is annoyed, then competes harder.',
-      },
-      {
-        l: 'Sell direct to the top 50 stores yourself',
-        fx: { cashPct: -3, morale: -4, usersPct: 3 },
-        t: 'More work, better margins, and you learn your customers.',
-      },
-    ],
-    learn:
-      'Distributors bring reach but take margin and control. Founders tie exclusivity to clear targets and time limits, avoid giving one partner all their access to customers, and know exactly how much margin they can give before the product stops making money.',
-  },
-];
-
-/* An event fits the company's size: no choice may cost more than the company could plausibly find
-   (half of its cash plus three months of revenue), so a two-person startup never faces a ₹45 lakh bill. */
-const fits = (e: any) => {
-  if (!S.clim) return true;
-  const room = Math.max(200000, Math.max(0, S.cash) * 0.5 + mrr() * 3);
-  const cost = (c: any) => {
-    const f = c && (c.fx || (c.lose && c.lose.fx) || {});
-    return Math.max(0, -(f.cash || 0));
-  };
-  return !(e.c || []).some((c: any) => cost(c) > room);
-};
-/* Families of similar events (breaches, late payers, poaching, landlords, tax letters): one per family every ten months. */
-const FAM: any[] = [
-  ['batch', /\b(bad|faulty|defective) batch|batch (shipped|went out) with a defect|batch records/i],
-  ['moq', /minimum order|order ten times bigger/i],
-  ['fraud', /money is missing/i],
-  ['breach', /breach|data is exposed|customer data|public bucket|leak/i],
-  ['latepay', /paying late|late paying|not paid in|days overdue|days late/i],
-  ['poach', /poach|triple pay|more salary|bigger title/i],
-  ['lease', /lease is up|landlord/i],
-  ['taxq', /tax office|GST notice|tax survey|income tax/i],
-];
-const famOf = (e: any) => {
-  let ti = e.title;
-  if (typeof ti === 'function') {
-    try {
-      ti = ti(sec());
-    } catch (x) {
-      ti = '';
-    }
-  }
-  const t = `${ti || ''} ${typeof e.text === 'string' ? e.text : ''} ${Array.isArray(e.lines) ? e.lines.map((l: any) => l[1]).join(' ') : ''}`;
-  const f = FAM.find((x) => x[1].test(t));
-  return f ? f[0] : '';
-};
-/* most families need 10 months between them; a few stories feel repetitive even then */
-const FAMGAP: any = { batch: 48, moq: 48, fraud: 60 };
-const famOK = (e: any) => {
-  const f = famOf(e);
-  return !f || !S.famAt || (S.mi || 0) - (S.famAt[f] ?? -99) >= (FAMGAP[f] || 10);
-};
-const famMark = (e: any) => {
-  const f = famOf(e);
-  if (f) (S.famAt = S.famAt || {})[f] = S.mi || 0;
-};
-/* Family scenes are off: players found parents and home life a distraction from running the company. Arcs named for
-   family never start, and a parent's line is dropped from any other scene. */
-const FAM_ARCS = ['Family', 'Home'],
-  FAM_WHO = ['amma', 'dad'];
-const noFam = (L: any) => (Array.isArray(L) ? L.filter((l: any) => !FAM_WHO.includes(l && l[0])) : L);
-function arcDue() {
-  const seen = S.arcSeen || [],
-    ar = ARCH();
-  return (ARCS as any[]).concat(PROBLEMS, STORY, TWA).filter((e) => {
-    if (seen.includes(e.id)) return false;
-    if (e.arc && FAM_ARCS.includes(e.arc[0])) return false;
-    if ((!e.arc || e.arc[1] === 1) && !famOK(e)) return false;
-    if (!indOK(e)) return false;
-    if (e.grp && e.grp !== sec().grp) return false;
-    if (e.arch && (Array.isArray(e.arch) ? !e.arch.includes(ar) : e.arch !== ar)) return false;
-    try {
-      return e.when();
-    } catch (x) {
-      return false;
-    }
-  });
-}
-function arcEvent(e: any) {
-  (S.arcSeen = S.arcSeen || []).push(e.id);
-  famMark(e);
-  const b = e.build ? e.build() : {};
-  const val = (v: any) => (typeof v === 'function' ? v() : v);
-  const c = (b.c || e.c).map((ch: any) => ({ ...ch, l: val(ch.l), odds: val(ch.odds) }));
-  return {
-    title: b.title || (typeof e.title === 'function' ? e.title(sec()) : e.title),
-    text: b.text ?? e.text,
-    lines: noFam(b.lines || e.lines),
-    arc: e.arc ? { name: e.arc[0], step: e.arc[1], of: e.arc[2] } : null,
-    learn: e.learn || '',
-    c,
-  };
-}
-function arcInfo(state: any) {
-  const sv = S;
-  setS(state);
-  try {
-    return (S.arcSeen || []).length;
-  } finally {
-    setS(sv);
-  }
-}
-
-function setFlags(f: any) {
-  S.flags = S.flags || {};
-  Object.assign(S.flags, f);
-  for (const k in f) S.flags[k + 'At'] = S.mi || 0;
-}
+/* ---------- real problems founders hit, and what they actually do about them: now in systems/founder-problems.ts ---------- */
+import { FAM_WHO, arcDue, arcEvent, famMark, famOK, fits, noFam, setFlags } from './systems/founder-problems.ts';
 /* ---------- endless play: public markets, going abroad, investing, future eras, succession, legacy and rankings ---------- */
-const no = (msg: any, c = 'no') => {
+export const no = (msg: any, c = 'no') => {
   toast(msg);
   return c;
 };
@@ -16752,7 +15435,7 @@ const TOKS: any = {
         ? 'Thousands of people who want to start something write to you.'
         : 'Thousands of laid-off engineers write to you.',
 };
-const tok = (v: any) =>
+export const tok = (v: any) =>
   typeof v === 'string' && v.includes('{{') ? v.replace(/\{\{(\w+)\}\}/g, (m, k) => (TOKS[k] ? TOKS[k]() : m)) : v;
 /** The founder's origin as it reads in this country. */
 const ORG = () => originFor((S && S.origin) || 'laidoff', CTRY);
@@ -16776,18 +15459,18 @@ const CLIM: any = {
     d: 'VCs have slowed right down. Rounds take longer, valuations are lower, and customers are cutting budgets.',
   },
 };
-const climH = (a: any, n = 0) => hash(`${S.climKey || S.seed + '|' + S.co}|clim|${a}|${n}`);
+export const climH = (a: any, n = 0) => hash(`${S.climKey || S.seed + '|' + S.co}|clim|${a}|${n}`);
 const climK = (n: any) => {
   const r = climH('k', n) % 100;
   return r < 20 ? 'boom' : r < 62 ? 'normal' : 'winter';
 };
 const clim = () => CLIM[S.clim ? S.clim.k : 'normal'] || CLIM.normal;
 /* The country's season right now (economy.ts): festive peaks, year-end budgets, monsoon, Ramadan... */
-const calNow = () => {
+export const calNow = () => {
   const t = (S.sm || 0) + (S.mi || 0);
   return { m: ((t % 12) + 12) % 12, y: (S.sy || CUR_Y) + Math.floor(t / 12) };
 };
-const seasonNow = () => {
+export const seasonNow = () => {
   const c = calNow();
   return season(CTRY, ARCH() === 'software', c.m, c.y);
 };
@@ -16969,7 +15652,7 @@ function laterStep() {
 /* ---------- inbox and people ----------
    Messages that don't need an answer right now. Ones with choices expire after a while; then the
    last choice happens by default ("not deciding is also a decision"). New games only (S.clim). */
-function inboxAdd(m: any) {
+export function inboxAdd(m: any) {
   if (!S.clim) return;
   const box = (S.inbox = S.inbox || []);
   const x: any = { ...m, id: 'm' + (S.inN = (S.inN || 0) + 1), mi: S.mi || 0, read: 0 };
@@ -17925,964 +16608,14 @@ function awayCheck(now: any) {
   inboxAdd({ ...e, from: 'While you were away', away: 1, exp: (S.mi || 0) + 1 });
   log(`While you were away: ${e.title}.`);
 }
-/* ---------- rivals that fight back ----------
-   Each company's main rival has a personality and watches you: it copies what works for you, follows
-   you into new cities, raises money when the market is hot, and tries to poach your people. New games only. */
-const RIVP = {
-  cutter: { n: 'price-cutter', d: 'They win on price and will cut again if you take their customers.' },
-  copycat: { n: 'copycat', d: 'They wait to see what works for you, then copy it.' },
-  deep: { n: 'deep-pocketed', d: 'Big investors behind them. They raise money whenever the market is hot.' },
-  poacher: { n: 'talent raider', d: "They grow by hiring away other companies' best people." },
-};
-/* The rival learns you: pick the habit you lean on hardest (seen at least three times) that it has not
-   countered in the last 18 months, and answer it with a move aimed at that habit. */
-/* a real cushion today: nine months of cash, or four months of costs for a company in profit (three was thin enough that one tax month left a rival remarking on a cushion of barely two) */
-function cushion() {
-  const ri =
-    runwayInfo(); /* measured against costs, not only the net loss: a company whose revenue nearly covers its costs burns little, so a month of cash used to look like a year of cushion */
-  return S.cash >= 4 * (ri.costs || 0) && (ri.k !== 'burn' || ri.m >= 9);
-}
-function rivalCounter(r: any, mi: any) {
-  const N = S.hbN || {},
-    L = r.learned || {},
-    inv = Math.max(150000, Math.round((mrr() * 0.25) / 10000) * 10000),
-    Lv = lev();
-  const C = [];
-  const ok = (k: any) => (N[k] || 0) >= 3 && mi - (L[k] ?? -99) >= 18;
-  if (ok('buffer') && hv('buffer') > 0.68 && cushion())
-    C.push({
-      k: 'buffer',
-      w: hv('buffer') - 0.5,
-      know: 'You sit on a big cash cushion and rarely spend it fast',
-      text: `${r.n} worked out that you keep cash in the bank instead of spending it. They doubled their ad budget, betting you will not answer.`,
-      c: [
-        {
-          l: `Answer them: spend ${money(inv)} on a counter-campaign`,
-          fx: { cash: -inv, hype: 5, rival: -0.04 },
-          t: 'You spend when they least expect it. Their campaign loses its punch.',
-        },
-        {
-          l: 'Stay disciplined and let them burn money',
-          fx: { usersPct: -2, rival: 0.02 },
-          t: 'Some new customers go to them this month. Your cushion stays intact.',
-        },
-      ],
-    });
-  if (ok('gamble') && hv('gamble') > 0.68)
-    C.push({
-      k: 'gamble',
-      w: hv('gamble') - 0.5,
-      know: 'You take big swings, and announce them loudly',
-      text: `${r.n} noticed you take big swings in public. They now wait for your launches and copy whatever works within weeks.`,
-      c: [
-        {
-          l: 'Launch the next thing quietly to a few customers first',
-          fx: { hype: -2, rival: -0.04 },
-          t: 'Less buzz, but they have nothing to copy until it is too late.',
-        },
-        {
-          l: 'Launch loud anyway and out-run them',
-          odds: 0.5,
-          win: { fx: { hype: 6 }, t: 'You ship faster than they can copy. The press notices.' },
-          lose: {
-            fx: { usersPct: -3, hype: -2 },
-            t: 'They ship a cheaper copy a month later and take some of your customers.',
-          },
-        },
-      ],
-    });
-  if (ok('reply') && hv('reply') < 0.35)
-    C.push({
-      k: 'reply',
-      w: 0.5 - hv('reply'),
-      know: 'Your customers often wait a long time for answers',
-      text: `${r.n} has found out that your messages wait. Their sales team is calling your customers who are still waiting for a reply.`,
-      c: [
-        {
-          l: 'Call every waiting customer this week',
-          fx: { morale: -3, hype: 2, rival: -0.03 },
-          t: 'A long week. Most of them stay, a few say no one ever called before.',
-        },
-        {
-          l: 'Let them try; your product is better',
-          fx: { usersPct: -3 },
-          t: 'Some of the customers who were waiting leave for the company that called.',
-        },
-      ],
-    });
-  if (ok('market') && hv('market') < 0.35)
-    C.push({
-      k: 'market',
-      w: 0.5 - hv('market'),
-      know: 'You cut marketing as soon as money gets tight',
-      text: `${r.n} saw that you go quiet whenever money is tight. They bought the ads and the conference stage you just gave up.`,
-      c: [
-        {
-          l: `Take the slot back for ${money(inv)}`,
-          fx: { cash: -inv, hype: 5, rival: -0.03 },
-          t: 'You are back in front of customers, and they paid for a stage they no longer have.',
-        },
-        {
-          l: 'Let them have the conversation for now',
-          fx: { hype: -5, rival: 0.03 },
-          t: 'For a while, people hear about them first.',
-        },
-      ],
-    });
-  if (ok('care') && hv('care') < 0.35) {
-    const b = Math.max(100000, Math.round((heads() * 30000) / 10000) * 10000);
-    C.push({
-      k: 'care',
-      w: 0.5 - hv('care'),
-      know: 'Your team does not feel looked after',
-      text: `${r.n} heard your team is unhappy. Their recruiters are messaging your people with better offers.`,
-      c: [
-        {
-          l: `Pay retention bonuses (${money(b)}) and talk to everyone`,
-          fx: { cash: -b, morale: 8 },
-          t: 'People notice you noticed. The offers get politely declined.',
-        },
-        {
-          l: 'Trust your team to stay',
-          fx: { morale: -6, rival: 0.03 },
-          t: "Nobody leaves yet, but the offers are now in everyone's inbox.",
-        },
-      ],
-    });
-  }
-  if (ok('craft') && hv('craft') > 0.68)
-    C.push({
-      k: 'craft',
-      w: hv('craft') - 0.5,
-      know: 'You win customers and investors one great conversation at a time',
-      text: `${r.n} cannot win the conversations, so they stopped having them: a cheaper self-serve plan, no sales calls needed.`,
-      c: [
-        {
-          l: 'Add a self-serve plan too',
-          lev: { price: Math.max(0.7, Math.round((Lv.price - 0.08) * 100) / 100) },
-          fx: { rival: -0.03 },
-          t: 'Small customers stay with you. Margins get a little thinner.',
-        },
-        {
-          l: 'Stay premium; your conversations are the product',
-          fx: { hype: 2, usersPct: -2 },
-          t: 'The bargain hunters go. The customers who value you stay.',
-        },
-      ],
-    });
-  if ((N.market || 0) >= 3 && mi - (L.disc ?? -99) >= 18 && (Lv.disc >= 10 || Lv.price <= 0.85))
-    C.push({
-      k: 'disc',
-      w: 0.25,
-      know: 'You compete on price',
-      text: `${r.n} went the other way: higher prices and a campaign telling customers that cheap means corners were cut.`,
-      c: [
-        {
-          l: 'End the discount and talk about quality',
-          lev: { disc: 0, price: Math.max(Lv.price, 1) },
-          fx: { hype: 2 },
-          t: 'A few bargain hunters leave. The rest pay more, and trust you more.',
-        },
-        {
-          l: 'Keep the price low; that is your edge',
-          fx: { hype: -2 },
-          t: 'You stay the cheap option. Some customers now wonder why.',
-        },
-      ],
-    });
-  if (!C.length) return null;
-  C.sort((a, b) => b.w - a.w);
-  const mv = (o: any) => {
-    if (o && o.fx && o.fx.rival != null) {
-      o.rv = o.fx.rival;
-      delete o.fx.rival;
-    }
-  };
-  for (const ch of C[0].c) {
-    mv(ch);
-    mv(ch.win);
-    mv(ch.lose);
-  }
-  return C[0];
-}
-function rivalBrain__() {
-  const r = S.rival;
-  if (!S.clim || !r || S.phase !== 'hq' || QUIET) return;
-  const mi = S.mi || 0;
-  if (!r.p) {
-    const ks = Object.keys(RIVP);
-    r.p = ks[climH('rp') % ks.length];
-    r.seen = (S.b || []).map((b: any) => b.t).filter((t: any, i: any, a: any) => a.indexOf(t) === i);
-    r.cities = S.cities.length;
-    r.acted = 0;
-  }
-  const W = (r.watch = r.watch || []);
-  // something new of yours to copy
-  for (const t of (S.b || []).map((b: any) => b.t))
-    if (!r.seen.includes(t)) {
-      r.seen.push(t);
-      if (!['hq', 'cafe', 'gym', 'shield', 'acad'].includes(t))
-        W.push({ k: 'copy', t, at: mi + (r.p === 'copycat' ? 2 : 4) + rnd(3) });
-    }
-  if (S.cities.length > (r.cities || 1)) {
-    const c = S.cities[S.cities.length - 1];
-    r.cities = S.cities.length;
-    W.push({ k: 'follow', c, at: mi + 2 + rnd(3) });
-  }
-  const due = W.findIndex((x: any) => x.at <= mi);
-  if (due >= 0) {
-    const x: any = W.splice(due, 1)[0];
-    if (x.k === 'copy' && (r.p === 'copycat' || rng() < 0.5)) {
-      r.q = Math.min(1.3, Math.round((r.q + 0.06) * 1000) / 1000);
-      const inv = Math.max(200000, Math.round(mrr() * 0.2));
-      inboxAdd({
-        title: `${r.n} copied your ${bname(x.t).toLowerCase()}`,
-        from: r.n,
-        text: `${r.n} launched their own version of what made your ${bname(x.t).toLowerCase()} work. Customers can now get something similar from them.`,
-        exp: mi + 2,
-        c: [
-          {
-            l: `Stay ahead: invest ${money(inv)} in making it better`,
-            fx: { cash: -inv, hype: 5 },
-            t: 'Your version gets noticeably better. Theirs looks like a copy again.',
-          },
-          {
-            l: 'Send a legal notice',
-            odds: 0.35,
-            win: { fx: { hype: 4 }, t: 'They quietly withdraw their version.' },
-            lose: { fx: { cash: -Math.round(inv / 3) }, t: 'Ideas cannot be owned. The law firm sends its bill.' },
-          },
-          { l: 'Ignore it and keep building', fx: {}, t: 'You let your product do the talking.' },
-        ],
-      });
-      r.acted = mi;
-    } else if (x.k === 'follow') {
-      r.str = Math.min(0.95, Math.round((r.str + 0.04) * 100) / 100);
-      inboxAdd({
-        title: `${r.n} followed you into ${x.c}`,
-        from: 'Market news',
-        text: `Two months after you opened in ${x.c}, ${r.n} launched there with a discount for your customers.`,
-      });
-      r.acted = mi;
-    }
-  }
-  // raise when the market is hot (deep pockets almost always, others sometimes)
-  if (S.clim.k === 'boom' && r.boom !== S.clim.n && rng() < (r.p === 'deep' ? 0.5 : 0.15)) {
-    r.boom = S.clim.n;
-    r.str = Math.min(0.95, Math.round((r.str + 0.08) * 100) / 100);
-    r.q = Math.min(1.3, Math.round((r.q + 0.03) * 1000) / 1000);
-    inboxAdd({
-      title: `${r.n} raised a big round`,
-      from: 'Market news',
-      text: `${r.n} raised money at a high valuation. Expect bigger ad budgets and better offers for your customers this year.`,
-    });
-    r.acted = mi;
-  }
-  // the price-cutter strikes first when you grow fast
-  const h = S.hist || [],
-    g = h.length > 1 && h[h.length - 2] > 0 ? h[h.length - 1] / h[h.length - 2] - 1 : 0;
-  if (
-    r.p === 'cutter' &&
-    g > 0.06 &&
-    mi - (r.cut || 0) >= 6 &&
-    rng() < 0.4 &&
-    !S.pendingEv &&
-    !S.frRival &&
-    !r.fr &&
-    r.price > 0.65
-  ) {
-    r.cut = mi;
-    r.price = Math.max(0.65, Math.round((r.price - 0.1) * 100) / 100);
-    inboxAdd(
-      priceResponse(r, mi, lev().price, {
-        title: `${r.n} cut prices to win back customers`,
-        from: r.n,
-        text: `You grew ${Math.round(g * 100)}% last month and ${r.n} noticed. They now charge ${Math.round(r.price * 100)}% of the normal price.`,
-        exp: mi + 2,
-        c: [
-          {
-            l: `Lower your price to ${Math.round(Math.max(0.7, lev().price - 0.1) * 100)}%`,
-            lev: { price: Math.max(0.7, Math.round((lev().price - 0.1) * 100) / 100) },
-            t: 'You hold your customers. Margins get thinner.',
-          },
-          { l: 'Hold your price and lean on quality', fx: { hype: 2 }, t: 'Bargain hunters try them. Many come back.' },
-        ],
-      }),
-    );
-  }
-  // twice a year or so the rival studies how you play and counters your strongest habit
-  if (mi >= 8 && mi - (r.learnAt ?? -99) >= 6 && !S.pendingEv && rng() < 0.35) {
-    const c = rivalCounter(r, mi);
-    if (c) {
-      r.learnAt = mi;
-      (r.learned = r.learned || {})[c.k] = mi;
-      const K = (r.knows = r.knows || []);
-      K.push({ mi, k: c.k, t: c.know });
-      if (K.length > 6) K.shift();
-      inboxAdd({
-        title: `${r.n} has studied you`,
-        from: 'Market news',
-        text: `${c.text} What they learned about you: ${c.know.charAt(0).toLowerCase() + c.know.slice(1)}.`,
-        exp: mi + 2,
-        learn:
-          'Predictable founders are easy to compete with. A habit that works is still a habit a rival can plan around.',
-        c: c.c,
-      });
-      r.acted = mi;
-    }
-  }
-  // poach one of your people who doesn't trust you much
-  if ((r.p === 'poacher' ? 0.25 : 0.06) > rng() && mi - (r.poach || 0) >= 8) {
-    const at = (S.ppl || []).filter((p: any) => p.role !== 'cofounder' && p.trust < 65 && mi - p.mi >= 3);
-    if (at.length && !(S.inbox || []).some((m: any) => m.pid && !m.res)) {
-      const p = at[rnd(at.length)];
-      r.poach = mi;
-      const e: any = ASKS.restless(p, { sal: ROLES[p.role] ? roleSal(p.role) : 0, rival: r.n });
-      inboxAdd({ ...e, pid: p.id, from: p.n, exp: mi + 2 });
-    }
-  }
-}
-/* Only tell the player what touches their company: a season only once they have customers; the
-   yearly pay rise only names the costs they actually have (no "payroll ₹0" before the first hire). */
-function econStep() {
-  if (!S.clim || S.phase === 'over') return;
-  const c = calNow(),
-    se = seasonNow();
-  if (se.name && S.seasonN !== se.name + c.y) {
-    S.seasonN = se.name + c.y;
-    if (S.users > 0 && mrr() > 0)
-      inboxAdd({
-        title: `${se.name}${se.mul > 1 ? ': demand is up' : se.mul < 1 ? ': demand is down' : ''}`,
-        from: 'Market news',
-        text: `${se.note} Expect about ${Math.abs(Math.round((se.mul - 1) * 100))}% ${se.mul > 1 ? 'more' : 'fewer'} new ${U()} than usual this month.`,
-      });
-  } else if (!se.name) S.seasonN = '';
-  {
-    let nx: any = seasonAhead(1),
-      run: any = 0;
-    for (let k = 1; k <= 3; k++) {
-      const z: any = seasonAhead(k);
-      if (z.name && z.mul > 1.08) {
-        run++;
-        if (z.mul > nx.mul || !(nx.mul > 1.08)) nx = z;
-      } else break;
-    }
-    const key = 'prep' + (S.mi || 0);
-    if (
-      run &&
-      nx.name &&
-      nx.mul > 1.08 &&
-      !S.budgetPlan &&
-      (S.mi || 0) - (S.seasonPrepAt ?? -99) > run + 1 &&
-      S.phase === 'hq' &&
-      mrr() > 0
-    ) {
-      S.seasonPrep = key;
-      S.seasonPrepAt = S.mi || 0;
-      const L = lev(),
-        b = Math.round(Math.max(L.budget * 1.6, L.budget + mrr() * 0.05, 50000) / 1000) * 1000;
-      const nb = netBurn(),
-        afford = (nb + (b - L.budget) * 2 > 0 ? S.cash / (nb + (b - L.budget) * 2) : 99) >= 6;
-      inboxAdd({
-        title: `${nx.name} is coming: demand up to ${Math.round((nx.mul - 1) * 100)}%${run > 1 ? ` over ${run} months` : ' next month'}`,
-        from: whoMkt(),
-        exp: (S.mi || 0) + 1,
-        learn:
-          'Founders plan for the peak a month ahead: offers, stock, staff and ad spend ready before demand arrives, then back to normal after.',
-        text: `${nx.note} ${afford ? 'If ads and offers go live now, they are working when buyers arrive.' : 'Cash is short, so a bigger ad budget would leave under six months of runway: an offer that costs nothing upfront is the safer play.'} ${L.budget > 0 ? `Marketing is ${money(L.budget)} a month today` : 'You spend nothing on marketing today'}${S.users / cap() > 0.75 ? `, and you are at ${Math.round((S.users / cap()) * 100)}% of capacity, so add capacity too` : ''}.`,
-        c: [
-          ...(afford
-            ? [
-                {
-                  l: `Raise marketing to ${money(b)} for ${nx.name}, then back to ${L.budget > 0 ? money(L.budget) : 'nothing'}`,
-                  lev: { budget: b },
-                  plan: { budget: L.budget, months: run + 1 },
-                  t: `Ads go live this week. The budget returns to ${L.budget > 0 ? money(L.budget) : 'nothing'} after ${nx.name}.`,
-                },
-              ]
-            : []),
-          {
-            l: 'Run a season offer: 10% off',
-            lev: { disc: Math.max(L.disc, 10) },
-            plan: { disc: L.disc, months: run + 1 },
-            t: 'The offer is live. It ends automatically after the season.',
-          },
-          { l: 'Keep everything as it is', t: 'You let the season come to you.' },
-        ],
-      });
-    }
-  }
-  {
-    const g = S.phase === 'hq' ? bootOK() : null;
-    if (g && S.bootAsk !== S.goal) {
-      S.bootAsk = S.goal;
-      const nb = netBurn(),
-        rw = nb > 0 ? Math.round(S.cash / nb) : 0;
-      inboxAdd({
-        title: `Do we even need a ${g.n}?`,
-        from: S.flags && S.flags.priya === 'cofounder' ? 'Your co-founder' : advisor(),
-        exp: (S.mi || 0) + 3,
-        learn:
-          'Raise when outside money buys growth you cannot fund yourself: a land grab, a long build, a market that rewards speed. If profits already fund growth, every round costs ownership and control.',
-        text: `Revenue has reached ${g.n} level and the last three months made a profit${nb > 0 ? ` with ${rw} months of cash` : runwayInfo().k === 'thin' ? ', though there is less than a month of costs in the bank' : ''}. Investors would give you a bigger budget to grow faster, for about a fifth of the company and a seat on your board. Or the company can keep funding itself.`,
-        c: [
-          { l: 'Stay bootstrapped: grow on our own profits', boot: 1, t: 'Decided. No round this time.' },
-          {
-            l: 'Raise anyway: speed matters in our market',
-            t: 'Start fundraising from the funding panel when you are ready.',
-          },
-          {
-            l: 'Decide later',
-            t: 'The question stays open. You can pass the milestone without raising from the Company view.',
-          },
-        ],
-      });
-    }
-  }
-  if (S.budgetPlan && (S.mi || 0) >= S.budgetPlan.at) {
-    const P = S.budgetPlan,
-      L = lev();
-    S.budgetPlan = null;
-    if (P.budget != null) L.budget = P.budget;
-    if (P.disc != null) L.disc = P.disc;
-    log(
-      `The season plan ended: marketing back to ${L.budget > 0 ? money(L.budget) + ' a month' : 'nothing'}${P.disc != null ? `, discount back to ${L.disc}%` : ''}.`,
-    );
-  }
-  const I = (INFLATION as any)[CTRY] || INFLATION.in;
-  if (c.m === I.month && S.inflY !== c.y && (S.mi || 0) > 0) {
-    S.inflY = c.y;
-    const p0 = payroll(),
-      r0 = bldUpkeep();
-    S.infl = Math.round((S.infl || 1) * (1 + I.rate) * 1000) / 1000;
-    const p1 = payroll(),
-      r1 = bldUpkeep(),
-      pct = Math.round(I.rate * 100);
-    const parts = [
-      p0 > 0 ? `payroll from ${money(p0)} to ${money(p1)} a month` : '',
-      r0 > 0 ? `upkeep on your buildings from ${money(r0)} to ${money(r1)}` : '',
-    ].filter(Boolean);
-    parts.push('new construction, upgrades and hiring fees up ' + pct + '%');
-    if (parts.length)
-      inboxAdd({
-        title: 'Costs went up for the new year',
-        from: advisor(),
-        text: `${I.note} For ${S.co} that means ${parts.join(', and ')}.`,
-      });
-    else if (S.phase === 'hq')
-      log(
-        `New financial year: salaries in ${S.city} are about ${pct}% higher. Your first hires will cost a little more.`,
-      );
-  }
-}
-/* ---------- investors with memory, and a board with opinions ----------
-   Investors remember: turning down their term sheet costs goodwill, taking their money earns it, and
-   the plan you agreed at the round (double revenue in a year) is checked. Board members push agendas. */
-/* where a new person would sit: HQ for everyone while it has room; once it is full, city roles go to a city office
-   with a free desk, and central roles (engineering, finance, legal, product) cannot join */
-function deskFor(r: any) {
-  const home = homeCity(),
-    hd = deskMap()[home].desks,
-    central =
-      heads() -
-      Object.keys(S.place || {}).reduce((a, c) => a + placedIn(c), 0) +
-      S.pend.filter((p: any) => !p.c).length;
-  if (central < hd) return { ok: true, at: null };
-  if (!CITYR.includes(r)) return { ok: false };
-  const at = S.cities.find((c: any) => c !== home && placedIn(c) + pendIn(c) < cityDesks(c));
-  return at ? { ok: true, at } : { ok: false };
-}
-// Inbox recommendations reserve the same desks and count against the same role limits as direct offers.
-function inboxHire(m: any, c: any, p: any, late: boolean): { failed: boolean; note?: string } | null {
-  const role =
-    c.hire ||
-    c.alumHire?.role ||
-    (c.hireOps
-      ? 'ops'
-      : c.refer
-        ? p && p.role !== 'cofounder'
-          ? p.role
-          : 'eng'
-        : c.agendaYes === 'cfo'
-          ? 'fin'
-          : null);
-  if (!role) return null;
-  const fail = (reason: string) => {
-    if (c.alumHire && !late)
-      S.alumni = [
-        { ...c.alumHire, after: S.mi + 3 },
-        ...(S.alumni || []).filter((x: any) => x.n !== c.alumHire.n),
-      ].slice(0, 3);
-    m.hiring = 'blocked';
-    m.res = reason + ' No offer was sent and no fee was charged.';
-    m.read = 1;
-    m.pick = c.l;
-    log(m.res, 'bad');
-    if (!late) toast(m.res);
-    return { failed: true };
-  };
-  if (late || S.phase !== 'hq' || !ROLES[role] || !rOK(role)) return fail('This offer is unavailable.');
-  const count = st(role) + S.pend.filter((x: any) => x.r === role).length;
-  if (ROLES[role].max && count >= ROLES[role].max) return fail('The role limit has been reached for ' + rn(role) + '.');
-  const desk = deskFor(role);
-  if (!desk.ok) {
-    m.noDesk = 1;
-    return fail('No eligible desk is free for ' + rn(role) + '.');
-  }
-  const fee = c.hire || c.hireOps ? (c.fee ?? hireCost(role)) : 0;
-  if (fee > S.cash) return fail('You need ' + money(fee) + ' for the hiring fee.');
-  if (fee) {
-    S.cash -= OUT(fee, 'hire', 'Inbox hire · ' + rn(role));
-    if (S.hireDisc) S.hireDisc = 0;
-  }
-  const len = 30 * PACE();
-  S.pend.push({
-    r: role,
-    at: S.clock + len,
-    len,
-    inboxId: m.id,
-    ...(desk.at ? { c: desk.at } : {}),
-    ...(c.alumHire ? { alum: c.alumHire } : {}),
-  });
-  stat('hire');
-  m.hiring = 'pending';
-  const city = desk.at || homeCity();
-  const note = rn(role) + ' · ' + city + ' · Offer accepted. Team count and payroll update after notice.';
-  toast(note);
-  return { failed: false, note };
-}
-const AGENDA = {
-  profit: {
-    t: 'wants you to cut burn',
-    d: 'They think the next round will be hard and want 20% lower spending before then.',
-    yes: 'Cut marketing by 30%',
-    fx: () => {
-      lev().budget = Math.round(lev().budget * 0.7);
-    },
-  },
-  growth: {
-    t: 'wants faster growth',
-    d: 'Growth has slowed and they want you to spend more of the money you raised.',
-    yes: 'Spend 50% more on marketing',
-    fx: () => {
-      lev().budget = Math.round(Math.max(lev().budget, 50000) * 1.5);
-    },
-  },
-  cfo: {
-    t: 'wants a finance lead',
-    d: 'They want proper monthly reporting before the next round, and someone senior to own it.',
-    yes: 'Hire a finance lead',
-    fx: () => {},
-  },
-  expand: {
-    t: 'wants a new city this year',
-    d: 'They think you have won your home city and should open a second one before rivals do.',
-    yes: 'Agree to expand this year',
-    fx: () => {},
-  },
-};
-function companySnapshot(): Track.Snapshot {
-  const C = companyNow();
-  return { revenue: C.revenue, burn: C.burn, cities: C.cities, finance: C.finance };
-}
-export function trackInfo() {
-  if (!S?.clim || S.phase !== 'hq') return null;
-  const r = Track.record(S),
-    p = S.review;
-  if (!p && !r.rows.length) return null;
-  return {
-    ...r,
-    plan: p
-      ? {
-          goal: Track.goalText(p, money),
-          left: p.due - S.mi,
-          last: p.previous ? Track.evidence(p, p.previous, money) : null,
-          now: Track.evidence(p, companySnapshot(), money),
-        }
-      : null,
-  };
-}
-function boardStep__() {
-  if (!S.clim || S.phase !== 'hq') return;
-  const mi = S.mi || 0,
-    pr = S.promise;
-  if (S.review) {
-    const outcome = Track.check(S, companySnapshot(), money);
-    if (outcome) {
-      const delta = outcome.met ? 6 : -6;
-      S.boardConf = clamp((S.boardConf || 0) + delta, -30, 30);
-      const title =
-        (outcome.counter ? 'Your counterproposal' : 'The board plan') + (outcome.met ? ' worked' : ' fell short');
-      const text = outcome.detail + ' Board confidence ' + (delta > 0 ? '+' : '') + delta + '.';
-      inboxAdd({ title, text, from: 'Board review' });
-      log(title + '. ' + text, outcome.met ? 'good' : 'bad');
-    }
-  }
-  if (pr && mi >= pr.at) {
-    S.promise = null;
-    const hit = mrr() >= pr.need,
-      mm = (S.imem = S.imem || {});
-    Track.remember(
-      S,
-      'investor',
-      pr.n + ' · ' + money(pr.need) + ' promised, ' + money(mrr()) + ' monthly revenue delivered',
-      hit,
-    );
-    mm[pr.inv] = (mm[pr.inv] || 0) + (hit ? 10 : -15);
-    S.boardConf = clamp((S.boardConf || 0) + (hit ? 6 : -10), -30, 30);
-    inboxAdd({
-      title: hit ? `${pr.n}: you hit the plan` : `${pr.n}: you missed the plan`,
-      from: pr.n,
-      text: hit
-        ? `A year ago you promised to double revenue. You did it (${money(pr.from)} to ${money(mrr())} a month). They will back you again.`
-        : `A year ago you promised to double revenue to ${money(pr.need)} a month. You are at ${money(mrr())}. They are less sure about the next round.`,
-    });
-  }
-  if (
-    S.review ||
-    (S.boardSeats || 0) < 1 ||
-    mi < (S.agendaAt || 0) ||
-    (S.inbox || []).some((m: any) => m.agenda && !m.res)
-  )
-    return;
-  S.agendaAt = mi + 9 + rnd(5);
-  const h = S.hist || [],
-    g = h.length > 3 && h[h.length - 4] > 0 ? Math.pow(h[h.length - 1] / h[h.length - 4], 1 / 3) - 1 : 0,
-    rw = runwayM();
-  const k =
-    netBurn() > 0 && rw < 12
-      ? 'profit'
-      : g < 0.04 && rw > 18
-        ? 'growth'
-        : !st('fin') && !st('cfo')
-          ? 'cfo'
-          : S.cities.length < 2
-            ? 'expand'
-            : null;
-  if (!k) return;
-  const A = AGENDA[k],
-    who = (pr && pr.n) || 'Your lead investor';
-  const base = companySnapshot(),
-    plan = Track.proposal(S, k, base),
-    counter = Track.proposal(S, 'alternative', base);
-  const context = Track.question(S, k);
-  const spend =
-    k === 'growth'
-      ? Math.round(Math.max(lev().budget, 50000) * 1.5)
-      : k === 'profit' && lev().budget
-        ? Math.round(lev().budget * 0.7)
-        : null;
-  const label =
-    spend != null
-      ? 'Set monthly marketing to ' + money(spend)
-      : k === 'cfo'
-        ? 'Set a finance hiring target (hire separately)'
-        : k === 'profit'
-          ? 'Commit to cutting burn'
-          : A.yes;
-  const instruction =
-    k === 'cfo'
-      ? ' Hire a finance analyst or CFO in Team to meet this target.'
-      : k === 'expand'
-        ? ' Open a new city before the final two months.'
-        : '';
-  const accept = {
-    l: label,
-    commitment: plan,
-    fx: {},
-    t: 'The board will check the last two months of your plan.' + instruction,
-    ...(spend != null ? { lev: { budget: spend } } : {}),
-  };
-  const text =
-    context +
-    'Board target · ' +
-    Track.goalText(plan, money) +
-    ' within ' +
-    plan.months +
-    ' months. Your alternative · ' +
-    Track.goalText(counter, money) +
-    ' within ' +
-    counter.months +
-    ' months. Both final months must qualify. A pass adds 6 board confidence points. A miss costs 6.';
-  inboxAdd({
-    title: `${who} ${A.t}`,
-    from: 'Board meeting',
-    agenda: k,
-    text,
-    exp: mi + 2,
-    c: [
-      accept,
-      {
-        l: 'Counter with the cash plan',
-        commitment: counter,
-        fx: {},
-        t: 'You keep control of spending. The board will check revenue and cash burn.',
-      },
-      { l: 'Decline both targets', fx: { boardConf: -2 }, t: 'The board wanted a commitment. No targets were set.' },
-    ],
-  });
-}
-/* ---------- operations: the department that keeps your promise to customers ----------
-   Health 0-100 from how stretched you are: demand against capacity (with the season), work per
-   ops person, morale, and problems left unsolved (debt). Below 60 it costs customers. A problem
-   arrives every real day you play (from its real cause), and more when health is poor. An ops lead
-   handles the small ones. New games only. */
-export function yearInfo() {
-  return S?.phase === 'hq' && S.clim ? Year.view(S, mrr()) : null;
-}
-function yearAct(a: any) {
-  if (S.phase !== 'hq' || !S.clim) return 'challenge unavailable';
-  const err = Year.choose(S, a, mrr(), (fee) => {
-    if (fee > S.cash || !cashKeep(fee)) return false;
-    S.cash -= OUT(fee, 'op', 'Local showcase');
-    S.fin.cur.ops += fee;
-    return true;
-  });
-  if (err) return no(err);
-  log(S.founderYear.last);
-}
-function yearStep() {
-  if (S.phase !== 'hq' || !S.founderYear || S.founderYear.done) return;
-  const note = Year.step(S, mrr());
-  if (note) {
-    log(note);
-    if (S.founderYear.success) celebrate('goal', S.founderYear.name, note);
-    else toast(note);
-  }
-}
-// Acting executives: a CTO, a COO and a CPO can each hold a seat at once. They share one monthly plan,
-// chosen by all of them together, and never spend into the CFO's cash reserve. The player can stop any seat.
-const mandates = [
-  {
-    key: 'cto',
-    title: 'CTO',
-    goal: 'Protect reliability',
-    roles: ['eng', 'sec'],
-    score: (r: any) => -r.debt * 20 + r.quality * 3 + r.users * 0.01,
-  },
-  {
-    key: 'coo',
-    title: 'COO',
-    goal: 'Maximise net receipts',
-    roles: ['ops', 'sup', 'rep'],
-    score: (r: any) => r.sales - r.fee,
-  },
-  {
-    key: 'cpo',
-    title: 'CPO',
-    goal: 'Grow the customer base',
-    roles: ['des', 'mkt', 'eng'],
-    score: (r: any) => r.users,
-  },
-];
-/* the seats held now; games saved with the older single seat (S.mandate) read as one seat */
-const heldSeats = (): Record<string, any> => S.mandates || (S.mandate ? { [S.mandate.key]: S.mandate } : {});
-function seatsForWrite() {
-  if (!S.mandates) {
-    S.mandates = heldSeats();
-    delete S.mandate;
-  }
-  return S.mandates;
-}
-const qualified = (p: any, m: any) =>
-  m.roles.includes(p.role) && st(p.role) > 0 && p.trust >= 60 && p.xp >= 6 && !p.gone;
-export function mandateInfo() {
-  if (S.phase !== 'hq' || !Industry.config(S.sector)) return [];
-  const held = heldSeats();
-  return mandates.map((m) => {
-    const seat = held[m.key],
-      active = !!seat;
-    // one person, one seat: someone already acting in another seat is not offered here
-    const busy = new Set(
-      Object.entries(held)
-        .filter(([k]) => k !== m.key)
-        .map(([, v]: any) => v.pid),
-    );
-    const eligible = (S.ppl || []).filter((p: any) => qualified(p, m) && !busy.has(p.id));
-    const lead = active ? eligible.find((p: any) => p.id === seat.pid) : eligible[0];
-    return {
-      key: m.key,
-      title: m.title,
-      goal: m.goal,
-      active,
-      pid: lead?.id,
-      name: lead?.n,
-      budget: seat?.budget,
-      note: seat?.note,
-      roles: m.roles.filter(rOK).map(rn).join(' / '),
-    };
-  });
-}
-function delegate(a: any) {
-  if (S.phase !== 'hq' || !S.clim) return 'not now';
-  if (a.id === 'off') {
-    const held = seatsForWrite();
-    if (a.t) {
-      if (!held[a.t]) return 'no such seat';
-      delete held[a.t];
-    } else S.mandates = {};
-    return;
-  }
-  const m = mandates.find((x) => x.key === a.id);
-  if (!m || !Number.isInteger(a.budget) || a.budget < 1 || a.budget > 1e9 || a.i !== S.mi) return 'invalid order';
-  const p = (S.ppl || []).find((p: any) => p.id === a.t && qualified(p, m));
-  if (!p) return 'lead unavailable';
-  const held = seatsForWrite();
-  if (Object.entries(held).some(([k, v]: any) => k !== m.key && v.pid === p.id)) return 'already leading';
-  held[m.key] = { pid: p.id, key: m.key, budget: a.budget, from: S.mi + 1, name: p.n };
-  log(p.n + ' will act as ' + m.title + ' and help choose each month’s plan.');
-}
-function delegateMonth() {
-  const held = S.mandates || (S.mandate ? seatsForWrite() : null);
-  if (!held || S.phase !== 'hq') return;
-  const due = Object.values(held).filter((d: any) => S.mi >= d.from && d.checked !== S.mi);
-  if (!due.length || S.industry?.order) return;
-  const info = mandateInfo();
-  const leads: any[] = [];
-  for (const d of due as any[]) {
-    d.checked = S.mi;
-    const m = mandates.find((x) => x.key === d.key),
-      seat = info.find((x) => x.key === d.key);
-    if (!m || !seat?.name || seat.pid !== d.pid) {
-      d.note = 'On hold. Your lead is unavailable or trust fell below 60.';
-      continue;
-    }
-    leads.push({ d, m });
-  }
-  if (!leads.length) return;
-  const floor = Math.max(0, burn(), st('cfo') && S.financeFloor ? netBurn() * S.financeFloor : 0);
-  const reserve = S.cash - floor;
-  const options = (industryInfo()?.options || []).filter((p: any) => !p.lock && p.fee <= reserve);
-  // each lead ranks the plans within their own limit; the plan with the most support wins, the cheaper one on a tie
-  const votes = new Map<string, { plan: any; points: number; backers: string[] }>();
-  for (const { d, m } of leads) {
-    const ranked = options
-      .filter((p: any) => p.fee <= d.budget)
-      .map((p: any) => ({ p, score: m.score({ ...p.result, fee: p.fee }) }))
-      .filter((x: any) => x.score > 0)
-      .sort((a: any, b: any) => b.score - a.score || a.p.fee - b.p.fee);
-    if (!ranked.length) {
-      d.note = 'No plan within ' + money(d.budget) + ' and the cash reserve looks worth it this month.';
-      continue;
-    }
-    ranked.slice(0, 2).forEach((x: any, i: number) => {
-      const v = votes.get(x.p.id) || { plan: x.p, points: 0, backers: [] };
-      v.points += i === 0 ? 2 : 1;
-      if (i === 0) v.backers.push(d.name + ' (' + m.title + ')');
-      votes.set(x.p.id, v);
-    });
-  }
-  const pick = [...votes.values()].sort((a, b) => b.points - a.points || a.plan.fee - b.plan.fee)[0];
-  if (!pick) {
-    for (const { d } of leads)
-      d.note = d.note || 'No positive forecast within the limit and reserves. You can still book manually.';
-    return;
-  }
-  const error = operate({ id: pick.plan.id, i: S.mi, budget: pick.plan.fee });
-  const who = pick.backers.length
-    ? pick.backers.join(' and ')
-    : leads.map(({ d, m }) => d.name + ' (' + m.title + ')').join(' and ');
-  const note = error
-    ? 'Booking paused. Review this month’s plan.'
-    : who + ' booked ' + pick.plan.label + ' for ' + money(pick.plan.fee) + '.';
-  for (const { d } of leads) d.note = note;
-  if (!error) log(note);
-}
-function industryInputs(district = 0): Industry.Inputs {
-  const conditions = opsNow();
-  return {
-    sector: S.sector,
-    city: S.city,
-    district,
-    lastDistrict: S.industry?.last?.month === S.mi ? S.industry.last.district?.k : undefined,
-    calendarMonth: (S.sm || 0) + S.mi,
-    mi: S.mi,
-    users: S.users,
-    revenue: S.hist?.[S.hist.length - 1] ?? mrr(),
-    season: conditions.se,
-    health: conditions.h,
-    free: cap() - S.users,
-    staff: S.staff || {},
-    sites: Object.fromEntries(['farm', 'wh', 'hub', 'shield', 'lab'].map((t) => [t, sum(t)])),
-  };
-}
-export function industryInfo(district = 0) {
-  if (!S?.clim || S.phase !== 'hq') return null;
-  const sector = Industry.config(S.sector);
-  if (!sector) return null;
-  const x = industryInputs(district),
-    history = S.industry,
-    order = history?.order;
-  const opening = Industry.opening(x, history?.last);
-  return {
-    ...sector,
-    opening,
-    districts: [0, 1, 2].map((k) => Industry.marketFocus(x, k)),
-    local: order?.local || Industry.localMarket(x),
-    last: history?.last,
-    active: order ? { order, result: Industry.forecast(x, order, history.last) } : null,
-    options: order
-      ? []
-      : sector.choices.map((c) => {
-          const q = Industry.quote(x, c.id)!;
-          return {
-            ...q,
-            detail: c.detail,
-            result: Industry.forecast(x, q, history?.last),
-            lock: Industry.lock(x, c.id, history?.last),
-          };
-        }),
-  };
-}
-function operate(a: any) {
-  if (S.phase !== 'hq' || !S.clim || S.industry?.order) return 'plan unavailable';
-  if (a.i !== S.mi) return no('The month changed. Review the new plan before booking.');
-  if (a.k != null && ![0, 1, 2].includes(a.k)) return 'invalid district';
-  const x = industryInputs(a.k),
-    order = Industry.quote(x, a.id);
-  if (!order || Industry.lock(x, a.id, S.industry?.last)) return 'invalid plan';
-  if (a.budget !== order.fee) return no('The quote changed. Check this month’s fee and try again.');
-  if (order.fee > S.cash || (order.fee > 0 && !cashKeep(order.fee)))
-    return no('Keep one month of expenses in reserve before booking.');
-  S.cash -= OUT(order.fee, 'op', order.label);
-  S.fin.cur.ops += order.fee;
-  S.industry = { ...S.industry, order };
-  log(order.label + ' · ' + money(order.fee) + ' committed.');
-  toast('Plan booked for this month.');
-}
-function industryClose() {
-  const history = S.industry,
-    order = history?.order;
-  if (!order || S.phase !== 'hq' || order.month >= S.mi) return;
-  const result = Industry.forecast(industryInputs(), order, history.last);
-  // Six months after a career decision, a trusted lead can rescue one troubled delivery.
-  const lead = (S.ppl || []).find(
-    (p: any) => p.career?.stage === 'lead' && p.trust >= 70 && !p.career.rescue && S.mi >= p.career.at + 6,
-  );
-  if (lead && (result.debt > 0 || result.users < 0)) {
-    const saved = Math.min(2, Math.max(0, result.debt));
-    const retained = Math.max(0, -result.users);
-    lead.career.rescue = S.mi;
-    result.debt -= saved;
-    result.users += retained;
-    result.summary +=
-      ' · ' + lead.n + ' prevented ' + saved + ' operations debt and retained ' + retained + ' customers';
-    const memory = 'You gave me the time to train a backup. Today we needed one.';
-    recordPage('rescue-' + lead.id, lead.n + ' stepped in', memory, 'opsl', lead.n);
-    inboxAdd({ from: lead.n, title: 'We covered the gap', text: memory + ' ' + result.summary });
-  }
-  history.last = { ...result, fee: order.fee, label: order.label, local: order.local, district: order.district };
-  delete history.order;
-  S.users += result.users;
-  S.opsDebt = Math.max(0, (S.opsDebt || 0) + result.debt);
-  S.cash += IN(result.sales, 'sale', order.label);
-  S.fin.cur.sale = (S.fin.cur.sale || 0) + result.sales;
-  const change = (result.users > 0 ? '+' : '') + fmt(result.users);
-  log(order.label + ' · ' + result.summary + ' · ' + change + ' customers', result.users < 0 ? 'bad' : 'good');
-  if (!QUIET) toast(order.label + ' · ' + change + ' customers');
-}
-
-const opsCfg = () => (OPS as Record<string, any>)[S.sector] || OPS[ARCH()] || OPS.software;
+/* ---------- rivals that fight back: now in systems/rivals.ts ---------- */
+import { RIVP, econStep, rivalBrain__ } from './systems/rivals.ts';
+/* ---------- investors with memory, and a board with opinions: now in systems/investor-memory.ts ---------- */
+import { AGENDA, boardStep__, deskFor, inboxHire } from './systems/investor-memory.ts';
+export { trackInfo } from './systems/investor-memory.ts';
+/* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
+import { delegate, delegateMonth, industryClose, operate, opsCfg, yearAct, yearStep } from './systems/operations.ts';
+export { industryInfo, mandateInfo, yearInfo } from './systems/operations.ts';
 /* ---------- campus service and shift cover ---------- */
 import * as Service from './service-recovery.ts';
 export function serviceInfo() {
@@ -20318,7 +18051,7 @@ function migrate() {
 
 /* ---------- country packs: swap the game's data tables in place ---------- */
 const BASEC: any = {};
-function indOK(e: any) {
+export function indOK(e: any) {
   if (e && e.cty) return (Array.isArray(e.cty) ? e.cty : [e.cty]).includes(CTRY);
   if (!PK) return true;
   let m = indC.get(e);
