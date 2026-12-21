@@ -44,15 +44,22 @@ export default function HomeExperience() {
   const [adult, setAdult] = useState(false);
   // whether the signed-in player has a company waiting on /play; null until the server has answered
   const [active, setActive] = useState<boolean | null>(null);
+  // a signed-in player is first asked whether a company is waiting; `asked` turns true when the server has answered
+  // (or failed to), so the set-up form is not shown and then swapped for "welcome back" a second later
+  const [asked, setAsked] = useState(false);
+  // "Start a new company instead" on the welcome-back panel
+  const [fresh, setFresh] = useState(false);
   useEffect(() => {
     browserClient().auth.getSession().then(({ data }) => {
       setSignedIn(!!data.session);
       if (!data.session) return;
+      // never keep a player waiting on this: after four seconds the form shows whatever the server has or has not said
+      setTimeout(() => setAsked(true), 4000);
       fetch('/api/me').then((r) => (r.ok ? r.json() : null)).then((me) => {
         setActive(me ? me.active === true : null);
         const n = Number(me?.founder?.runs) || 0;
         if (n > 0) { setRuns(n); setOrigin('serial'); }
-      }).catch(() => {});
+      }).catch(() => {}).finally(() => setAsked(true));
     }).catch(() => setSignedIn(false));
     // sent here by "Start your next company" or "Start a new game" in the game
     try {
@@ -96,6 +103,10 @@ export default function HomeExperience() {
     window.location.assign(play);
   }
 
+  // A returning player with a company is shown the way back to it, not the set-up form. The form is still one tap
+  // away, and it is what a player sees who was sent here by "Start a new game" inside the game.
+  const back = signedIn === true && active === true && !again && !fresh;
+  const checking = signedIn === true && !asked && !again;
   const sign = company.trim() || 'FOR RENT';
   const named = !!company.trim();
   const nameSize = Math.min(named ? 46 : 55, 338 / Math.max(1, Array.from(sign).length));
@@ -125,8 +136,16 @@ export default function HomeExperience() {
             </svg></h1>
    <p className="lane-tag">Every founder starts somewhere</p>
    {again?.retry && <p className="lane-next lane-retry">Same market as last time: same climate, same luck. Pick your company and prove you have learned.</p>}
+   {checking && <p className="lane-next lane-wait" role="status">Looking for your company…</p>}
+   {back && (
+     <div className="lane-return">
+       <p className="lane-welcome">Welcome back. Your company is where you left it.</p>
+       <Link className="lane-go" href="/play">Continue your company <span aria-hidden="true">→</span></Link>
+       <p className="lane-next lane-back"><button type="button" className="lane-link" onClick={() => setFresh(true)}>Start a new company instead</button></p>
+     </div>
+   )}
    {/* what the game is, in one line, before anything is asked of the visitor */}
-    <form onSubmit={begin}>
+    <form onSubmit={begin} hidden={back || checking}>
       <label className="lane-field">Your name
         <input className="lane-in" autoComplete="given-name" placeholder="Founder name" maxLength={20} value={founder} onChange={e => setFounder(e.target.value)} required />
       </label>
