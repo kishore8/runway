@@ -17466,7 +17466,32 @@ function personLeave(p: any) {
     S.cofLeft = 1;
   } else removeStaff(p.role, undefined, p);
   log(`${p.n} has left ${S.co}.`, 'bad');
+  sayGoodbye(p);
 }
+/* Someone with a name leaving is a letter in the inbox, a page in the company story and a line that stays on the people
+   page (rules in farewell.ts). It is written from what the save holds about them: their months here, what they
+   remember, the promise kept or broken, the rival they joined. */
+function sayGoodbye(p: any) {
+  if (!S.clim || !p || !p.n) return;
+  const mi = S.mi || 0,
+    left = S.lastDefection && S.lastDefection.n === p.n && S.lastDefection.mi === mi ? S.lastDefection.rival : null;
+  const f = Farewell.farewell({
+    name: p.n,
+    roleName: p.role === 'cofounder' ? 'Co-founder' : rn(p.role),
+    company: S.co,
+    joinedMi: p.mi ?? mi,
+    nowMi: mi,
+    trust: p.trust ?? 50,
+    memories: p.mem || [],
+    promise: p.career && p.career.what && p.career.kept != null ? { what: p.career.what, kept: !!p.career.kept } : null,
+    rival: left,
+    when: dstr,
+  });
+  inboxAdd({ title: f.title, from: p.n, text: f.text, pid: null, bye: 1 });
+  recordPage('bye-' + p.id, p.n + ' left', f.text, 'opsl', p.n);
+  S.gone = (S.gone || []).concat(f.gone).slice(-6);
+}
+import * as Farewell from './farewell.ts';
 /* People come to you when something in the company gives them a reason: you just raised money (raise
    asks), a rival is strong or their trust is low (poaching), morale is low (burnout), you are hiring
    (referrals), a good month (credit), growth stalled or you expanded (co-founder pushback). */

@@ -285,6 +285,8 @@ body:has(.noir-ranks){background:#080f1e}
 .crew-card summary{cursor:pointer;color:#d6e7ff;font-size:14px;padding:8px 0}
 .crew-card details p,.crew .crew-promise{font-size:14px;line-height:1.45;color:#d1def2}
 .crew .crew-promise{color:#ffcd89}
+/* the people who left stay listed: name, role, when, after how long */
+.crew .crew-gone{display:grid;gap:4px;margin:8px 0 12px;font-size:14px;line-height:1.45;color:#b9c7dc}.crew .crew-gone b{color:#ffcd89;font-weight:600}
 @media(prefers-reduced-motion:no-preference){
  .turning-point.dawn .city-art{animation:rwDawn 1.6s ease-out}
  .turning-point.night .city-art{animation:rwClosing 1.75s ease-out}
