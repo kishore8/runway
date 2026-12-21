@@ -1411,7 +1411,11 @@ body.stage .ph-garage #below .decision-card{
 #below .decision-card .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:9px}
 #below .decision-card .choices .btn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;justify-content:center;gap:4px;min-height:62px;height:auto;padding:12px;font-size:16px;white-space:normal;overflow-wrap:anywhere}
 #below .decision-card .choices .btn:after{display:none}
-#below .decision-card .choices .btn:hover{border-color:#ffbd66;background:#303c51}
+/* Override the transparent #below .btn.alt surface without inverting labels or preview text. */
+#below .decision-card .choices .btn:not(:disabled):is(:hover,:focus-visible){
+ background:#21344c!important;border-color:#ffbd66!important;color:#fff5de
+}
+#below .decision-card .choices .btn:focus-visible{outline:2px solid #ffbd66;outline-offset:2px}
 #below .decision-card .choices small{display:block;margin:6px 0 0;font:400 13px/1.35 var(--fb);color:#c9d6e8}
 .custom-move{margin:14px 0 0;border-top:1px solid #ffffff26}
 .custom-move summary{cursor:pointer;font:600 14px/1.4 var(--fb);padding:13px 1px 0;color:#a9cdff}
@@ -1496,10 +1500,6 @@ body.stage .shell.ph-garage:has([data-noir=founder]) #below:has(.decision-card){
  }
  body.stage .ph-garage:has([data-noir=founder]) .decision-card .choices{grid-template-columns:1fr!important}
  body.stage .ph-garage:has([data-noir=founder]) .decision-card .choices .btn{padding:14px 18px!important;border-color:#acbdd7}
- body.stage .ph-garage:has([data-noir=founder]) .decision-card .choices .btn:is(:hover,:focus-visible){
-  background:#ffb547!important;color:#101826!important;border-color:#ffb547!important
- }
- .ph-garage:has([data-noir=founder]) .decision-card .choices .btn:is(:hover,:focus-visible) small{color:#202b3d!important}
 }
 @media(max-width:760px){
  body.stage .world[data-noir=founder]{background-size:auto 68%;background-position:72% 0}
