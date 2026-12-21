@@ -20,6 +20,8 @@ export async function GET() {
     guest: !!(user as any).is_anonymous,
     // a company to go back to on /play (the home page offers "Continue your company" only when there is one)
     active: !!row && (row.state as any)?.phase !== 'intro',
+    // its name, for the "Continue" button and the sign over the garage on the start screen
+    company: row && (row.state as any)?.phase !== 'intro' ? { name: String((row.state as any)?.co || '').slice(0, 24) } : null,
     founder: f, season: { id: seasonId(), endsIn: seasonEndsIn(), rank, reward },
   });
 }
