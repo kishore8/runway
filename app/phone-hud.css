@@ -23,4 +23,34 @@
  body.stage .shell.ph-hq .peek .pk-ic{width:28px!important;height:28px!important;font-size:var(--t2)!important}
  body.stage .shell.ph-hq #below .fcast .fc-head{font-size:var(--t1)!important;padding-top:4px!important;padding-bottom:4px!important}
  body.stage .shell.ph-hq #below .fcast .fc-head>span:first-child .muted{display:none!important}
+
+ /* Spacing. One 40px row at the top: the status pills and the speed button are the same row, centred on each other
+    (the button was 44px beside 28px pills, so it hung 16px lower and sat 4px from the next step). A long goal ends in
+    "…" before the button instead of running under it. */
+ body.stage .shell.ph-hq #hud{height:40px!important;align-items:center!important;-webkit-mask-image:none!important;mask-image:none!important}
+ body.stage .shell.ph-hq #hud .hud-more{flex:1 1 0!important;flex-wrap:nowrap!important;align-items:center;min-width:0;max-width:none!important}
+ body.stage .shell.ph-hq #hud .hud-more>.pill{display:block;flex:0 1 auto;min-width:0;box-sizing:border-box;height:32px;min-height:0;padding:6px 10px!important;line-height:20px}
+ body.stage .shell.ph-hq #hud .hud-more>.pill:not([class*="clim-"]):not(:last-child){flex:none}
+ body.stage .shell.ph-hq #hud2 .speed-one.phone{box-sizing:border-box;height:40px!important;min-height:40px!important}
+ /* The four numbers at the top: the next milestone has the longest text, so it gets the widest box. */
+ #bar .resrow:has(>.ms-chip){grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.3fr)!important}
+ /* The panel under the city: the same 8px between every row, whatever rows are showing. Before, each row brought its
+    own margin: the service prompt had none (so "Almost full" touched it) and the last row had 14px. */
+ body.stage .shell.ph-hq #below>*{margin-top:0!important;margin-bottom:0!important}
+ body.stage .shell.ph-hq #below>*+*{margin-top:8px!important}
+ body.stage .shell.ph-hq #below .city-dock{flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:8px!important}
+ body.stage .shell.ph-hq #below .city-dock .cities{margin:0!important;padding-bottom:0!important}
+ body.stage .shell.ph-hq #below .city-dock .capacity-link{align-self:flex-start;box-sizing:border-box;min-height:40px;padding:8px 14px!important;border-radius:12px!important}
+ /* the service prompt is as wide as the rows around it, and its two halves break evenly instead of orphaning the arrow */
+ body.stage .shell.ph-hq #below .rw-visit{box-sizing:border-box;width:100%}
+ body.stage .shell.ph-hq #below .rw-visit b{text-wrap:balance}
 }
+/* the narrowest phones: the four numbers step down a size so a long one (₹1,361Cr, "₹8.24Cr to go") is not cut */
+@media (max-width:380px){
+ #bar .resrow>.chip.res .v{font-size:14px!important}
+ #bar .resrow{gap:4px!important}
+ #bar .resrow>.chip.res{padding-left:4px!important;padding-right:4px!important}
+ #bar .resrow:has(>.ms-chip){grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.5fr)!important}
+}
+/* every width: the service prompt never sits flush against the row under it */
+body.stage .shell.ph-hq #below>.rw-visit+.city-dock{margin-top:8px}
