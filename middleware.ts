@@ -46,8 +46,10 @@ export async function middleware(req: NextRequest) {
   const { data } = await sb.auth.getUser();
   const authMs = Date.now() - authStart;
   if (!data.user && (req.nextUrl.pathname.startsWith('/play') || req.nextUrl.pathname.startsWith('/account'))) {
+    // the game's way in is the start screen (sign in or play as a guest, on one screen); the account page keeps the sign-in page
     const url = req.nextUrl.clone();
-    url.pathname = '/login';
+    url.pathname = req.nextUrl.pathname.startsWith('/play') ? '/' : '/login';
+    if (url.pathname === '/') url.search = '';
     return NextResponse.redirect(url);
   }
   // Hand the verified user to the route handler so it does not call Supabase Auth a second time (saves a slow round trip).

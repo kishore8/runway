@@ -1,135 +1,119 @@
-/* First night. The lettering and artwork share one coordinate system. */
+/* The start screen: one screen, the painting on the left, everything the player does on the right.
+   The lettering on the shop sign and the artwork share one coordinate system (the svg's viewBox). */
 body:has(.first-night){background:#071321;color:#fff3db}
-.first-night{min-height:100vh;min-height:100svh;display:flex;align-items:center;justify-content:flex-end;isolation:isolate;position:relative;overflow:hidden;background:#06131e;color:#fff3db;--honey:#ffc16e}
+.first-night{min-height:100vh;min-height:100svh;display:flex;align-items:center;justify-content:flex-end;isolation:isolate;position:relative;overflow:hidden;background:#06131e;color:#fff3db;--honey:#ffc16e;--field:#0e1f30;--edge:#2d4155;--quiet:#93a2b0}
 .first-night .lane-art{position:absolute;inset:0;display:flex;align-items:center;z-index:-1;pointer-events:none}
 .lane-art svg{display:block;flex:none;height:auto;max-width:none;width:min(108vw,212svh);font:inherit}
 .lane-art text{font-family:var(--fd),sans-serif;font-weight:700}
-@media(min-aspect-ratio:21/9) and (min-width:831px){.first-night .lane-art svg{margin-left:calc((67vw - 122svh)/2)}}
-.lane-art:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 48%,#06131e88 60%,#06131efa 96%),linear-gradient(0deg,#06131e,transparent 10%,transparent 92%,#06131e)}
-.lane-desk{width:clamp(345px,32vw,485px);margin:36px 6vw 36px 0;min-width:0;font:500 16px/1.35 var(--fb,sans-serif)}
-.lane-desk h1{width:min(70%,260px);line-height:0;margin:0 0 9px;color:#fff1cd}
-.lane-desk h1 svg{width:100%;height:auto}
-/* Leans with the lettering above it. */
-.lane-desk .lane-tag{margin:0 0 clamp(18px,3.2svh,36px);padding-left:5px;font:600 23px/1.1 var(--fd),sans-serif;letter-spacing:.03em;color:var(--honey);transform:skewX(-10deg);transform-origin:0 100%;text-wrap:balance}
-.lane-desk form{display:grid;gap:clamp(12px,2svh,20px);grid-template-columns:minmax(0,1fr)}
-.lane-desk :is(.lane-field,legend){font:600 14px/1.3 var(--fb,sans-serif);color:#dcc6a2}
-.lane-desk .lane-field{display:grid;min-width:0;gap:3px}
-/* The site-wide input rule is four :not()s strong, so these name the form and both exclusions to win over it. */
-.first-night .lane-desk form .lane-in:not([type=checkbox]):not([type=radio]){box-sizing:border-box;appearance:none;-webkit-appearance:none;border:0;border-radius:0;border-bottom:1px solid #7d858b;padding:7px 0 9px;width:100%;min-width:0;min-height:44px;font:500 18px/1.3 var(--fb,sans-serif);color:#fff8eb;background:transparent;box-shadow:none;color-scheme:dark;transition:border-color .15s,box-shadow .15s}
-.first-night .lane-desk form .lane-in:not([type=checkbox]):not([type=radio]):hover{border-bottom-color:#dcc6a2}
-.first-night .lane-desk form .lane-in:not([type=checkbox]):not([type=radio]):focus{outline:none;border-bottom-color:var(--honey);box-shadow:0 1px 0 var(--honey)}
-.first-night .lane-desk form .lane-in:not([type=checkbox]):not([type=radio]):autofill{-webkit-text-fill-color:#fff8eb;box-shadow:0 0 0 60px #0a1927 inset;caret-color:#fff8eb}
-.first-night .lane-desk form select.lane-in:not([type=checkbox]):not([type=radio]){padding-right:24px;font-size:16px;cursor:pointer;text-overflow:ellipsis;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23dcc6a2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 3px center/12px 8px}
-.lane-desk select option{background:#0a1927;color:#ffefd7}
-.lane-desk input::placeholder{color:#99a4ae}
-.lane-desk :is(input,select,button,a,summary):focus-visible{outline:2px solid var(--honey);outline-offset:4px}
-.lane-desk .lane-pair{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:20px}
-/* How it started: every story is on show, and the line under them answers the one picked. */
-.lane-desk .lane-origin{border:0;margin:0;padding:0;min-width:0}
-.lane-desk .lane-origin legend{padding:0;margin-bottom:8px}
-.lane-desk .lane-chips{display:flex;flex-wrap:wrap;gap:8px}
-.lane-desk .lane-chip{position:relative;flex:1 1 auto;display:block}
-.lane-desk .lane-chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.lane-desk .lane-chip span{display:flex;align-items:center;justify-content:center;min-height:40px;padding:6px 12px;border:1px solid #6d7880;border-radius:4px;font:600 15px/1.2 var(--fb,sans-serif);color:#f3e6cd;white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s}
-.lane-desk .lane-chip:hover span{border-color:#dcc6a2}
-.lane-desk .lane-chip input:checked+span{border-color:var(--honey);background:#ffc16e26;color:#ffd596;box-shadow:inset 0 0 0 1px var(--honey)}
-.lane-desk .lane-chip input:focus-visible+span{outline:2px solid var(--honey);outline-offset:3px}
-.lane-desk .lane-story{font:italic 16px/1.38 Georgia,serif;color:#e7ddcb;margin:10px 0 0;min-height:2.76em}
-.lane-desk .lane-story span{display:block}
-@media(prefers-reduced-motion:no-preference){.lane-desk .lane-story span{animation:lane-story .28s ease-out}}
-@keyframes lane-story{from{opacity:0;transform:translateY(4px)}}
-.lane-desk a{color:inherit;text-underline-offset:3px}
-.lane-desk .lane-go{width:100%;background:var(--honey);color:#24190c;border:0;display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:10px 18px;border-radius:4px;font:700 18px/1.2 var(--fb,sans-serif);text-decoration:none;cursor:pointer}
-.lane-desk .lane-go:hover{background:#ffda95}
-.lane-desk button:disabled{opacity:.62;cursor:wait}
-.lane-desk>nav{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid #ffffff2b;padding-top:16px;margin-top:18px;color:#c0ced9;font-size:14px}
-.lane-desk [role=alert]{color:#ffba9b;margin:0}
-@media(min-width:831px) and (max-aspect-ratio:3/2){
- .first-night .lane-art svg{width:118vw;margin-left:-9vw}
- .lane-art:after{background:linear-gradient(90deg,transparent 38%,#06131eee 58%),linear-gradient(0deg,#06131e,transparent 22%,transparent 82%,#06131e)}
- .lane-desk{margin-right:4vw;width:39vw}
-}
-@media(max-width:830px){
- .first-night{display:block;overflow:visible;padding-bottom:max(20px,env(safe-area-inset-bottom))}
- .first-night .lane-art{position:relative;display:block;height:min(68vw,32svh,355px);overflow:hidden}
- .first-night .lane-art svg{width:min(152%,78svh);margin:auto;transform:translate(-2%,-9%)}
- .first-night .lane-art:after{background:linear-gradient(0deg,#06131e,transparent 29%)}
- .lane-desk{width:min(88%,490px);margin:-20px auto 0}
- .lane-desk h1{width:150px;margin-bottom:6px;filter:drop-shadow(0 2px 5px #101320)}
- .lane-desk .lane-tag{font-size:19px;margin-bottom:16px;padding-left:3px;text-shadow:0 1px 4px #101320}
- .lane-desk form{gap:12px}
- .lane-desk .lane-pair{gap:16px}
- .lane-desk .lane-chip span{padding:6px 10px}
- .lane-desk .lane-story{margin-top:8px}
-}
-@media(max-width:339px){.lane-desk .lane-pair{grid-template-columns:1fr}}
-
-
-/* Below the title screen: Play scrolls here. The title's down arrow sits upright, and the jump is smooth unless motion is reduced. */
-.rw-title .title-play span{transform:none}
-.first-night{scroll-margin-top:0}
-@media(prefers-reduced-motion:no-preference){html:has(.first-night){scroll-behavior:smooth}}
-/* The title screen above already carries the lettering, so the set-up starts with its own line. */
-.rw-title+.first-night .lane-desk h1{display:none}
-/* The title screen carries the line, so the set-up below doesn't repeat it. */
-.rw-title+.first-night .lane-desk .lane-tag{display:none}
-@media(max-width:830px){.rw-title+.first-night .lane-desk{margin-top:14px}}
-
-/* One look for every field: a dark filled box with a soft border, the same height and corners, so the
-   form reads as one piece. The signboard stays the one painted thing, matched to the same size. */
-.lane-desk form{gap:16px}
-.lane-desk :is(.lane-field,legend){font:600 13px/1.3 var(--fb,sans-serif);color:#c9b89b;letter-spacing:.01em}
-.lane-desk .lane-field{gap:6px}
-.first-night .lane-desk form .lane-in:not([type=checkbox]):not([type=radio]){min-height:50px;padding:0 14px;border:1px solid #2d4155;border-radius:8px;background-color:#0e1f30;font:500 17px/1.3 var(--fb,sans-serif);color:#fff8eb;transition:border-color .15s,background-color .15s}
-.first-night .lane-desk form .lane-in:not([type=checkbox]):not([type=radio]):hover{border-color:#4a6178}
-.first-night .lane-desk form .lane-in:not([type=checkbox]):not([type=radio]):focus{border-color:var(--honey);background-color:#112437;box-shadow:0 0 0 3px #ffc16e2e}
-.first-night .lane-desk form select.lane-in:not([type=checkbox]):not([type=radio]){padding-right:36px;font-size:16px;background-position:right 14px center}
-.lane-desk .lane-pair{gap:12px}
-/* The five starts sit in an even grid: three over two on wide screens, pairs on phones. */
-.lane-desk .lane-origin legend{margin-bottom:6px}
-.lane-desk .lane-chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.lane-desk .lane-chip{grid-column:span 2}
-.lane-desk .lane-chip:nth-child(n+4){grid-column:span 3}
-.lane-desk .lane-chip span{min-height:46px;padding:6px 10px;border:1px solid #2d4155;border-radius:8px;background:#0e1f30;font:600 15px/1.2 var(--fb,sans-serif);color:#e9e0cf;white-space:normal;text-align:center}
-.lane-desk .lane-chip:hover span{border-color:#4a6178}
-.lane-desk .lane-chip input:checked+span{border-color:var(--honey);background:#2a2416;color:#ffd596;box-shadow:inset 0 0 0 1px var(--honey)}
-/* The line about the picked start is a plain note, in the form's own type. */
-.lane-desk .lane-story{margin:10px 2px 0;min-height:2.8em;font:400 14px/1.4 var(--fb,sans-serif);color:#a9b6c2}
-.lane-desk .lane-go{min-height:54px;border-radius:8px;margin-top:4px}
-@media(max-width:830px){
- .lane-desk .lane-chips{grid-template-columns:repeat(2,minmax(0,1fr))}
- .lane-desk .lane-chip,.lane-desk .lane-chip:nth-child(n+4){grid-column:span 1}
- .lane-desk .lane-chip:last-child{grid-column:1/-1}
- .lane-desk .lane-pair{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
- .first-night .lane-desk form select.lane-in:not([type=checkbox]):not([type=radio]){padding:0 30px 0 12px;background-position:right 10px center}
-}
-
-/* Small notes under a field and under the button. */
-.lane-desk .lane-hint{font:400 13px/1.35 var(--fb,sans-serif);color:#93a2b0}
-.lane-desk .lane-next{margin:-6px 0 0;text-align:center;font:400 13px/1.4 var(--fb,sans-serif);color:#93a2b0}
-/* The title line breaks evenly instead of leaving one word alone. */
-.rw-title .title-lockup>p{text-wrap:balance}
-@media(max-width:700px){.rw-title .title-lockup>p span{display:block}}
-/* The links under the form sit together as one quiet row. */
-.lane-desk>nav{justify-content:flex-start;gap:8px 22px}
-/* Consent for a new visitor, right above the button that starts their guest game. */
-.lane-desk .lane-ok{display:flex;align-items:flex-start;gap:10px;font:400 14px/1.4 var(--fb,sans-serif);color:#c9d2da;cursor:pointer}
-.lane-desk .lane-ok input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--honey);cursor:pointer}
-.lane-desk .lane-ok a{color:#ffd596}
-
 /* The second line of the shop sign: the business and the city, lettered smaller under the company's name. */
 .lane-art text.lane-trade{font-family:var(--fb,sans-serif);font-weight:600;letter-spacing:.06em;opacity:.82}
+@media(min-aspect-ratio:21/9) and (min-width:831px){.first-night .lane-art svg{margin-left:calc((67vw - 122svh)/2)}}
+.lane-art:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 46%,#06131e99 58%,#06131efa 90%),linear-gradient(0deg,#06131e,transparent 10%,transparent 92%,#06131e)}
 
-/* the way back for a returning player: sign in, or continue */
-.lane-desk .lane-back{margin-top:6px}
-/* a returning player: the way back to their company, in place of the set-up form */
-.lane-desk form[hidden]{display:none}
-.lane-desk .lane-return{display:grid;gap:14px;margin-top:6px}
-.lane-desk .lane-welcome{margin:0;font:500 17px/1.45 var(--fb,sans-serif);color:#f4ead8}
-.lane-desk a.lane-go{text-decoration:none;box-sizing:border-box}
-.lane-desk .lane-wait{margin:18px 0}
-.lane-desk .lane-link{background:none;border:0;padding:0;font:inherit;color:#ffcf7a;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.lane-desk .lane-link:focus-visible{outline:2px solid #ffcf7a;outline-offset:3px;border-radius:3px}
-.lane-desk .lane-back a{color:#ffcf7a;font-weight:600;text-underline-offset:3px}
-.lane-desk .lane-back a:focus-visible{outline:2px solid #ffcf7a;outline-offset:3px;border-radius:3px}
-.lane-desk .lane-retry{margin:0 0 14px;text-align:left;color:#ffcf7a}
+/* The desk: title, set-up and the way in, in one column that fits a laptop screen without scrolling. */
+.st{box-sizing:border-box;width:clamp(372px,33vw,476px);margin:clamp(14px,3svh,36px) 5vw clamp(14px,3svh,36px) 0;min-width:0;display:grid;gap:clamp(12px,2.1svh,20px);font:500 16px/1.35 var(--fb,sans-serif)}
+.st-head h1{width:min(58%,224px);line-height:0;margin:0 0 8px;color:#fff1cd}
+.st-head h1 svg{width:100%;height:auto;display:block}
+.st-tag{margin:0;font:600 15px/1.35 var(--fb,sans-serif);color:var(--honey);text-wrap:balance}
+.st-jump{display:none}
+.st-form{display:grid;gap:clamp(10px,1.7svh,16px);grid-template-columns:minmax(0,1fr);margin:0}
+.st-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.st :is(.st-field,legend){font:600 13px/1.3 var(--fb,sans-serif);color:#c9b89b;letter-spacing:.01em}
+.st-field{display:grid;gap:6px;min-width:0}
+/* The site-wide input rule is four :not()s strong, so these name the form and both exclusions to win over it. */
+.first-night .st form .st-in:not([type=checkbox]):not([type=radio]){box-sizing:border-box;appearance:none;-webkit-appearance:none;width:100%;min-width:0;min-height:46px;padding:0 13px;border:1px solid var(--edge);border-radius:8px;background-color:var(--field);box-shadow:none;font:500 16px/1.3 var(--fb,sans-serif);color:#fff8eb;color-scheme:dark;transition:border-color .15s,background-color .15s}
+.first-night .st form .st-in:not([type=checkbox]):not([type=radio]):hover{border-color:#4a6178}
+.first-night .st form .st-in:not([type=checkbox]):not([type=radio]):focus{outline:none;border-color:var(--honey);background-color:#112437;box-shadow:0 0 0 3px #ffc16e2e}
+.first-night .st form .st-in:not([type=checkbox]):not([type=radio]):autofill{-webkit-text-fill-color:#fff8eb;box-shadow:0 0 0 60px #0e1f30 inset;caret-color:#fff8eb}
+.first-night .st form select.st-in:not([type=checkbox]):not([type=radio]){padding-right:34px;cursor:pointer;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23dcc6a2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;background-size:12px 8px}
+.st select option{background:#0a1927;color:#ffefd7}
+.st input::placeholder{color:#7f8d9a}
+
+/* How it started: every story is on show with what it leaves in the bank, and the line under them answers the one picked. */
+.st-origin{border:0;margin:0;padding:0;min-width:0}
+.st-origin legend{padding:0;margin-bottom:6px}
+.st-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.st-chip{position:relative;display:block;min-width:0}
+.st-chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.st-chip span{box-sizing:border-box;display:grid;align-content:center;gap:1px;height:100%;min-height:52px;padding:6px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--field);transition:background-color .15s,border-color .15s}
+.st-chip b{font:600 14px/1.2 var(--fb,sans-serif);color:#f0e7d6;text-wrap:balance}
+.st-chip i{font:400 12.5px/1.25 var(--fb,sans-serif);color:var(--quiet);font-variant-numeric:tabular-nums}
+.st-chip:hover span{border-color:#4a6178}
+.st-chip input:checked+span{border-color:var(--honey);background:#2a2416;box-shadow:inset 0 0 0 1px var(--honey)}
+.st-chip input:checked+span b{color:#ffd596}
+.st-chip input:checked+span i{color:#e3c48b}
+.st-chip input:focus-visible+span{outline:2px solid var(--honey);outline-offset:3px}
+/* five stories: the last two share the bottom row evenly */
+.st-chips:has(.st-chip:nth-child(5):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
+.st-chips:has(.st-chip:nth-child(5):last-child) .st-chip{grid-column:span 2}
+.st-chips:has(.st-chip:nth-child(5):last-child) .st-chip:nth-child(n+4){grid-column:span 3}
+.st-story{margin:8px 1px 0;min-height:1.4em;font:400 14px/1.4 var(--fb,sans-serif);color:#b4c0cb}
+
+/* The way in. One filled button, the one the game would rather you used; the other way is an outline under it. */
+.st-enter{display:grid;gap:10px}
+.st-btn{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;padding:8px 16px;border:1px solid transparent;border-radius:10px;font:700 17px/1.2 var(--fb,sans-serif);text-decoration:none;text-align:center;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s}
+.st-btn.st-primary{background:var(--honey);color:#24190c}
+.st-btn.st-primary:hover{background:#ffd898}
+.st-btn.st-quiet{min-height:46px;background:transparent;border-color:#4a6178;color:#f3e6cd;font-weight:600;font-size:16px}
+.st-btn.st-quiet:hover{border-color:var(--honey);color:#ffd596}
+.st-btn:disabled{opacity:.6;cursor:wait}
+.st-g{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:7px;background:#fff}
+.st-ok{display:flex;align-items:flex-start;gap:10px;font:400 14px/1.4 var(--fb,sans-serif);color:#c9d2da;cursor:pointer}
+.st-ok input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--honey);cursor:pointer}
+.st a{color:#ffd596;text-underline-offset:3px}
+.st-small{margin:0;font:400 13px/1.45 var(--fb,sans-serif);color:var(--quiet)}
+.st-link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:#ffcf7a;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.st-error{margin:0;font:500 14px/1.4 var(--fb,sans-serif);color:#ffba9b}
+.st-note{margin:0;font:400 14px/1.45 var(--fb,sans-serif);color:#f1e6d2}
+.st-note.st-replace{padding:1px 0 1px 11px;border-left:3px solid var(--honey)}
+.st-note.st-retry{color:#ffcf7a}
+
+/* A returning player: the way back to the company, with a new one under it. */
+.st-return{display:grid;gap:12px}
+.st-welcome{margin:0 0 2px;font:500 17px/1.45 var(--fb,sans-serif);color:#f4ead8}
+.st-wait{margin:6px 0;font:400 15px/1.4 var(--fb,sans-serif);color:var(--quiet)}
+.st-nav{display:flex;flex-wrap:wrap;gap:6px 22px;border-top:1px solid #ffffff24;padding-top:14px;font-size:14px}
+.st-nav a{color:#c0ced9}
+.st :is(input,select,button,a):focus-visible{outline:2px solid var(--honey);outline-offset:3px;border-radius:4px}
+.st .st-btn:focus-visible{border-radius:10px}
+
+/* Narrower laptops and tablets held upright: the painting slides left so the garage stays in view. */
+@media(min-width:831px) and (max-aspect-ratio:3/2){
+ .first-night .lane-art svg{width:118vw;margin-left:-9vw}
+ .lane-art:after{background:linear-gradient(90deg,transparent 36%,#06131eee 56%),linear-gradient(0deg,#06131e,transparent 22%,transparent 82%,#06131e)}
+ .st{margin-right:4vw;width:40vw}
+}
+/* Short, wide screens: the title sits beside nothing it needs, so the column tightens instead of scrolling. */
+@media(min-width:831px) and (max-height:780px){
+ .st{gap:12px;margin-block:12px}
+ .st-form{gap:10px}
+ .st-head h1{width:168px;margin-bottom:5px}
+ .first-night .st form .st-in:not([type=checkbox]):not([type=radio]){min-height:42px}
+ .st-chip span{min-height:46px;padding-block:4px}
+ .st-story{margin-top:6px}
+ .st-enter{gap:8px}
+ .st-btn{min-height:48px}
+ .st-btn.st-quiet{min-height:42px}
+ .st-nav{padding-top:10px}
+}
+/* Phones: the painting becomes a strip across the top and the desk takes the width. Still one page. */
+@media(max-width:830px){
+ .first-night{display:block;overflow:visible;padding-bottom:max(22px,env(safe-area-inset-bottom))}
+ .first-night .lane-art{position:relative;display:block;height:min(56vw,25svh,300px);overflow:hidden}
+ .first-night .lane-art svg{width:min(152%,78svh);margin:auto;transform:translate(-2%,-9%)}
+ .first-night .lane-art:after{background:linear-gradient(0deg,#06131e,transparent 34%)}
+ .st{width:min(100% - 36px,490px);margin:-22px auto 0;gap:16px}
+ .st-head h1{width:146px;margin-bottom:6px;filter:drop-shadow(0 2px 5px #101320)}
+ .st-tag{text-shadow:0 1px 4px #101320}
+ .st-head{position:relative}
+ .st .st-jump{display:block;position:absolute;right:0;top:6px;padding:8px 0 8px 12px;font:600 14px/1.3 var(--fb,sans-serif);text-shadow:0 1px 4px #101320}
+ .st-enter{scroll-margin-top:16px}
+ .st-form{gap:14px}
+ .st-pair.st-names{grid-template-columns:minmax(0,1fr)}
+ .st-pair{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px}
+ .st-chips,.st-chips:has(.st-chip:nth-child(5):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .st-chips:has(.st-chip:nth-child(5):last-child) .st-chip,.st-chips:has(.st-chip:nth-child(5):last-child) .st-chip:nth-child(n+4){grid-column:span 1}
+ .st-chips:has(.st-chip:nth-child(5):last-child) .st-chip:last-child{grid-column:1/-1}
+ .st-enter{gap:12px}
+}
+@media(max-width:339px){.st-pair{grid-template-columns:minmax(0,1fr)}}

@@ -12866,10 +12866,46 @@ function tourShow() {
 /* ---------- render: draws the whole page for the current phase (start here for any screen) ---------- */
 let LASTMI: any = null;
 let SENT_HOME = false;
+/* A company is set up on the start screen (the home page), never here. Until the saved company has loaded, and while
+   a company handed over from the start screen is being opened, /play shows a plain cover that says what is happening.
+   Without it the old three-step set-up drew itself for as long as the load took, and stayed if the load failed. */
+let COVER: any = null,
+  COVER_AT = 0,
+  LAUNCHING = false;
+function cover(on: boolean) {
+  /* what is under the cover is not read out or tabbed into either */
+  document.body.classList.toggle('covered', on);
+  if (!on) {
+    if (COVER) COVER.remove();
+    COVER = null;
+    return;
+  }
+  if (!COVER) {
+    COVER = document.createElement('div');
+    COVER.className = 'boot';
+    COVER.setAttribute('role', 'status');
+    COVER_AT = Date.now();
+    document.body.appendChild(COVER);
+    /* a slow or failed load says so and offers a way out, instead of a bar that slides forever */
+    setTimeout(() => COVER && cover(true), 9000);
+  }
+  const late = Date.now() - COVER_AT >= 9000,
+    h = late
+      ? '<b>Runway</b><span>Still trying to reach your company. Check your connection.</span><button type="button" class="btn" data-cover="reload">Try again</button><a class="boot-out" href="/">Back to the start screen</a>'
+      : '<b>Runway</b><div class="boot-bar"><i></i></div><span>Opening your office…</span>';
+  if (COVER.dataset.late !== String(late)) {
+    COVER.dataset.late = String(late);
+    COVER.innerHTML = h;
+    const b = COVER.querySelector('[data-cover=reload]');
+    if (b) b.addEventListener('click', () => location.reload());
+  }
+}
 function render() {
   if (!S || !MOUNTED || !$('#app')) return;
-  /* no company yet and nothing handed over from the home page: the home page is where a company is set up */
-  if (!SENT_HOME && SLOT === 'main' && LOADED === 'main' && S.phase === 'intro' && !HOME_SETUP.launch && !KEEP_INTRO) {
+  const noCompany = SLOT === 'main' && S.phase === 'intro' && !KEEP_INTRO;
+  cover(noCompany || LAUNCHING);
+  /* no company and nothing handed over from the start screen: that is where a company is set up */
+  if (!SENT_HOME && noCompany && LOADED === 'main' && !HOME_SETUP.launch) {
     SENT_HOME = true;
     location.replace('/');
     return;
@@ -15949,7 +15985,7 @@ function buildCheck(r: any) {
    be waiting on the AI; a read is quick or it is stuck. Past the limit it counts as lost, like being offline: the
    caller reloads the save (see flush), and never sends the same move twice. */
 const NET_LIMIT = { send: 45e3, read: 20e3 };
-async function api(path: any, body?: any) {
+async function api(path: any, body?: any, said?: (m: string) => void) {
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null,
     tm = ctl ? setTimeout(() => ctl.abort(), body ? NET_LIMIT.send : NET_LIMIT.read) : 0;
   try {
@@ -15962,7 +15998,7 @@ async function api(path: any, body?: any) {
     });
     if (buildCheck(r)) return null;
     if (r.status === 401) {
-      location.href = '/login';
+      location.href = '/';
       return null;
     }
     const j = await r.json().catch(() => ({}));
@@ -15973,12 +16009,12 @@ async function api(path: any, body?: any) {
       return null;
     }
     if (!r.ok) {
-      toast(j.error || 'Something went wrong. Try again.');
+      (said || toast)(j.error || 'Something went wrong. Try again.');
       return null;
     }
     return j;
   } catch (e) {
-    toast(
+    (said || toast)(
       ctl && ctl.signal.aborted
         ? 'That took too long. Try again in a moment.'
         : 'You seem to be offline. Retrying shortly.',
@@ -17619,45 +17655,89 @@ const A: any = {
     location.href = '/';
   },
 };
-/* The home page already asked for the story, business, city and names: start that company as soon as the saved game
-   has loaded and nothing else is being sent, and keep the set-up covered meanwhile so nobody is asked twice. If
-   something is missing, or the player already has a company, the cover lifts and the normal screen shows. */
+/* The start screen already asked for the names, business, city and story. Once the server has said whether a company
+   is running, the new one is started straight from those answers. Nothing here goes through the old in-game set-up:
+   if the company cannot be started, the player is taken back to the start screen with their answers and the reason. */
+const START_DRAFT = 'rw-start-draft';
+function backToStart(why: string) {
+  try {
+    sessionStorage.setItem(
+      START_DRAFT,
+      JSON.stringify({
+        start: HOME_SETUP.start,
+        sector: HOME_SETUP.sector,
+        city: HOME_SETUP.city,
+        founder: HOME_SETUP.founder,
+        company: HOME_SETUP.company,
+        again: HOME_SETUP.again,
+        retry: HOME_SETUP.retry,
+        error: /slow down/i.test(why)
+          ? 'You have started several companies in the last few minutes. Wait a few minutes, then start this one.'
+          : why,
+        at: Date.now(),
+      }),
+    );
+  } catch {}
+  location.replace(HOME_SETUP.again ? '/?again=1' : '/');
+}
 function homeLaunch() {
-  const veil = document.createElement('div');
-  veil.className = 'boot';
-  veil.setAttribute('role', 'status');
-  veil.innerHTML = '<b>Runway</b><div class="boot-bar"><i></i></div><span>Opening your office…</span>';
-  document.body.appendChild(veil);
+  LAUNCHING = true;
+  render();
   let tries = 0;
-  const done = () => veil.remove(),
-    later = () => {
-      if (++tries > 80) done();
-      else setTimeout(go, 250);
-    };
-  const go = () => {
-    if (!MOUNTED) return done();
-    if (!S || inflight) return later();
-    /* "Start your next company" and "Start a new game" send the player to the home page; the company there replaces this one */
-    if (S.phase !== 'intro') {
-      if (!HOME_SETUP.again || SLOT !== 'main') return done();
-      HOME_SETUP.again = false;
-      RETRY = HOME_SETUP.retry;
-      A.reset();
-      const st = HOME_SETUP.start;
-      if (st && st !== 'serial' && ORIGIN_KEYS.includes(st)) ORIG = st;
-      return later();
+  const later = () => {
+    if (++tries > 160) backToStart('The game took too long to answer. Try again.');
+    else setTimeout(go, 250);
+  };
+  const go = async () => {
+    if (!MOUNTED) return;
+    /* never before the server has answered for this player: a failed read is not "no company" (tests/load-failed.test.ts) */
+    if (!S || inflight || LOADED !== SLOT || !profileReady) return later();
+    const again = HOME_SETUP.again && SLOT === 'main';
+    if (S.phase !== 'intro' && !again) {
+      /* signed in to an account that already has a company: it is never replaced without being asked */
+      LAUNCHING = false;
+      HOME_SETUP.launch = false;
+      render();
+      toast('You already have a company. Here it is.');
+      return;
     }
-    const n: any = $('#nm'),
-      c: any = $('#co'),
-      ct: any = $('#ct');
-    if (!n || !c || !ct) return later();
-    n.value = HOME_SETUP.founder;
-    c.value = HOME_SETUP.company;
-    if (CITIES.includes(HOME_SETUP.city)) ct.value = HOME_SETUP.city;
-    inSync();
-    Promise.resolve(startGame(false))
-      .catch(() => {})
-      .finally(done);
+    const st = HOME_SETUP.start,
+      second = !!(ME && ME.founder && ME.founder.runs > 0);
+    const body = {
+      retry: again && HOME_SETUP.retry,
+      origin: ORIGIN_KEYS.includes(st) && (st !== 'serial' || second) ? st : second ? 'serial' : 'laidoff',
+      cofG: COFG,
+      name: HOME_SETUP.founder.trim(),
+      co: HOME_SETUP.company.trim(),
+      city: CITIES.includes(HOME_SETUP.city) ? HOME_SETUP.city : CITIES[0],
+      country: CTY,
+      sector: sel,
+      year: CUR_Y,
+      demo: false,
+      aiOn: true,
+    };
+    let why = '';
+    inflight = true;
+    try {
+      const j = await api('/api/game', body, (m) => (why = m));
+      if (j && j.state) {
+        fullOpeningStats = false;
+        if (FN?.done.includes('started')) {
+          FN.on = false;
+          fnSave();
+        }
+        RETRY = false;
+        HOME_SETUP.launch = false;
+        HOME_SETUP.again = false;
+        LAUNCHING = false;
+        setState(j.state);
+        play(j.events);
+        snd('ok');
+      } else if (MOUNTED) return backToStart(why || 'The company could not be started. Try again.');
+    } finally {
+      inflight = false;
+      render();
+    }
   };
   setTimeout(go, 300);
 }
@@ -17925,6 +18005,8 @@ export function mountGame(root: any, opts: any = {}) {
   window.addEventListener('pagehide', flushNow);
   return () => {
     MOUNTED = false;
+    LAUNCHING = false;
+    cover(false);
     clearTimeout(awardTimer);
     activeMilestone = null;
     CELQ.length = 0;
