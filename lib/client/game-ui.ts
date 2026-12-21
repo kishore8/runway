@@ -9497,6 +9497,12 @@ function nextClose(change: number) {
   const { afterBills, debt } = E.fundingPreview(change);
   return `<small role="status">At current rates, estimated ${afterBills < 0 ? 'shortfall' : 'cash left'} after one month <b>${money(Math.abs(afterBills))}</b>${debt ? ' including ' + money(debt) + ' in repayments' : ''}.</small>`;
 }
+/* the catch of each answer, on the card itself: a counter that can fail must not look free before it is tapped */
+function bidCatch(c: any, who = 'The investor') {
+  if (c.odds) return `Chance of a yes: ${E.oddsWord(c.odds).toLowerCase()}. ${who} may walk away.`;
+  if (c.fx?.fund > 0) return 'Certain. The money arrives at signing.';
+  return 'Keep everything. No cheque.';
+}
 function angelPanel(card: any) {
   const selected = draftDeal?.key === dealKey() ? draftDeal.index : -1;
   const bid = card.c[selected];
@@ -9511,7 +9517,7 @@ function angelPanel(card: any) {
   <details class="lesson" data-lesson="angel-terms"><summary>How the investor priced this offer</summary>
    <p>Starting stake · 10%</p>${card.evidence.map((s: string) => `<p>${esc(s)}</p>`).join('')}
   </details>
-  <div class="rw-bids">${card.c.map((c: any, i: number) => `<button type="button" data-act="bidPreview" data-v="${i}" aria-pressed="${selected === i}"><b>${labels[i]}</b><small>${esc(c.l)}</small></button>`).join('')}</div>
+  <div class="rw-bids">${card.c.map((c: any, i: number) => `<button type="button" data-act="bidPreview" data-v="${i}" aria-pressed="${selected === i}"><b>${labels[i]}</b><small>${esc(c.l)}</small><small class="${c.odds ? 'pv-dn' : 'muted'}">${esc(bidCatch(c, card.angel?.name?.split(' ')[0]))}</small></button>`).join('')}</div>
   ${
     bid
       ? `<div role="status">
