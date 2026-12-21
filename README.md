@@ -82,7 +82,7 @@ lives in each folder, and where to look for each kind of problem. Two commands g
 
 ```
 npm run map                the sections of the two big files, with line numbers and sizes
-npm run find -- hireCost   every place a name is used, readable even inside the very long lines
+npm run find -- hireCost   every place a name is used, with its section and function
 ```
 
 ## Run it locally

@@ -26,6 +26,8 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Type check
         run: npx tsc --noEmit
+      - name: Layout of the two big files (npm run format:big fixes it)
+        run: npm run format:check
       - name: All tests (including full-game sessions)
         run: npm test
       - name: Production build

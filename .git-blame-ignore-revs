@@ -1,0 +1,6 @@
+# Layout-only commits. `git blame` skips them with:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# (GitHub's blame view reads this file by itself.)
+
+# Format core.ts and game-ui.ts with Prettier
+5ff51a2c6cb5e9555bc56b510e50a4e5dde2e135

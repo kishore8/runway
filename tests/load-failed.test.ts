@@ -37,7 +37,9 @@ test('a new company that cannot be saved brings the old one back', async () => {
 
 test('the set-up screen asks the server for a running company before starting a new one', () => {
   // the client cannot run here, so this reads the source (like middleware.test.ts)
-  const src = fs.readFileSync(new URL('../lib/client/game-ui.ts', import.meta.url), 'utf8');
-  const body = src.slice(src.indexOf('async function startGame('), src.indexOf("api('/api/game',body)"));
-  assert.match(body, /if\(LOADED!==SLOT\)\{await sync\(\);if\(LOADED!==SLOT\)return/);
+  // read with the spaces taken out, so the check does not depend on how the file is laid out
+  const src = fs.readFileSync(new URL('../lib/client/game-ui.ts', import.meta.url), 'utf8').replace(/\s+/g, '');
+  const from = src.indexOf('asyncfunctionstartGame('), to = src.indexOf("api('/api/game',body)", from);
+  assert.ok(from >= 0 && to > from, 'startGame is there and posts to /api/game');
+  assert.match(src.slice(from, to), /if\(LOADED!==SLOT\)\{awaitsync\(\);if\(LOADED!==SLOT\)return/);
 });

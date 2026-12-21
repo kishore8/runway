@@ -17,7 +17,9 @@
     "e2e": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/e2e.ts",
     "audit": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/audit.ts 18",
     "map": "node scripts/find.mjs",
-    "find": "node scripts/find.mjs"
+    "find": "node scripts/find.mjs",
+    "format:big": "npx --yes prettier@3.8.1 --write lib/engine/core.ts lib/client/game-ui.ts",
+    "format:check": "npx --yes prettier@3.8.1 --check lib/engine/core.ts lib/client/game-ui.ts"
   },
   "engines": {
     "node": "22.x"
