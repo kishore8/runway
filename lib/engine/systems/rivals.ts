@@ -6,6 +6,7 @@
  */
 import { S, QUIET, CTRY } from '../state.ts';
 import { priceResponse } from '../../engine2/brain/price-response.ts';
+import { answerRival, styles } from './first-rival.ts';
 import { ASKS } from '../people.ts';
 import { INFLATION } from '../economy.ts';
 import {
@@ -221,7 +222,7 @@ export function rivalBrain__() {
   if (!S.clim || !r || S.phase !== 'hq' || QUIET) return;
   const mi = S.mi || 0;
   if (!r.p) {
-    const ks = Object.keys(RIVP);
+    const ks = styles;
     r.p = ks[climH('rp') % ks.length];
     r.seen = (S.b || []).map((b: any) => b.t).filter((t: any, i: any, a: any) => a.indexOf(t) === i);
     r.cities = S.cities.length;
@@ -328,23 +329,25 @@ export function rivalBrain__() {
       r.learnAt = mi;
       (r.learned = r.learned || {})[c.k] = mi;
       const K = (r.knows = r.knows || []);
+      const response = answerRival(S, c);
+      const personal = !K.length || response?.c.some((ch: any) => ch.playbook) ? response : undefined;
       K.push({ mi, k: c.k, t: c.know });
       if (K.length > 6) K.shift();
       inboxAdd({
         title: `${r.n} has studied you`,
-        from: 'Market news',
-        text: `${c.text} What they learned about you: ${c.know.charAt(0).toLowerCase() + c.know.slice(1)}.`,
+        from: personal?.from || 'Market news',
+        text: personal?.text || `${c.text} What they learned about you: ${c.know.charAt(0).toLowerCase() + c.know.slice(1)}.`,
         exp: mi + 2,
         learn:
           'Predictable founders are easy to compete with. A habit that works is still a habit a rival can plan around.',
-        c: c.c,
+        c: personal?.c || c.c,
       });
       r.acted = mi;
     }
   }
   // poach one of your people who doesn't trust you much
   if ((r.p === 'poacher' ? 0.25 : 0.06) > rng() && mi - (r.poach || 0) >= 8) {
-    const at = (S.ppl || []).filter((p: any) => p.role !== 'cofounder' && p.trust < 65 && mi - p.mi >= 3);
+    const at = (S.ppl || []).filter((p: any) => !p.gone && p.role !== 'cofounder' && p.trust < 65 && mi - p.mi >= 3);
     if (at.length && !(S.inbox || []).some((m: any) => m.pid && !m.res)) {
       const p = at[rnd(at.length)];
       r.poach = mi;

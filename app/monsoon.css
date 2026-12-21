@@ -1,3 +1,15 @@
+/* First receipt to first campus */
+.campus-keys{display:flex;align-items:center;margin:12px 0;overflow:hidden;border-radius:14px;background:linear-gradient(110deg,#4f3141,#172840 54%,#101d31);color:#fff2da}
+.campus-keys svg{width:44%;flex:none;align-self:flex-end}
+.campus-keys figcaption{display:grid;gap:4px;padding:12px;overflow-wrap:anywhere;font:600 15px/1.3 var(--fb,sans-serif)}
+.campus-keys figcaption small{font-size:12px;color:#ffcd86}
+.story-lead.rival-speaker span{white-space:normal;font-size:14px;line-height:1.4;color:var(--ink2,#dae5f6)}
+.story-lead.rival-speaker b{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){
+ .campus-keys rect{animation:campus-dawn .42s ease-out backwards}
+ @keyframes campus-dawn{from{opacity:.08}to{opacity:1}}
+}
+
 /* Shared entry screens. Keep world and gameplay colours independent of site navigation. */
 body:has(.noir-home,.noir-login),.ph-intro .in-panel{
   --bg:#080f1e;--panel:#101c30;--panel2:#192942;--ink:#fff7ea;--ink2:#dae5f6;

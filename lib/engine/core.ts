@@ -6545,12 +6545,14 @@ function angelMeeting() {
   };
 }
 
+import { challenger, validRivalChoice } from './systems/first-rival.ts';
 function openingBeat() {
   const f = S.flags || (S.flags = {});
   if (!S.clim || S.phase !== 'garage' || f.angelMet || S.goal) return null;
   const ready = S.firstOrder ? S.mi >= 1 && f.priya && (!f.pilotStart || f.pilot || f.pilotClosed) : S.mi >= 2;
   if (!f.rivalMet && ready) {
     if (!S.rival) S.rival = { ...rivalS(), n: RIV() };
+    S.rival.opening = challenger(S, climH);
     const r = S.rival.n,
       spend = Math.max(10000, Math.round((burn() * 0.25) / 1000) * 1000),
       u = Math.max(8, Math.round((S.users || 0) * 0.12));
@@ -6700,6 +6702,15 @@ function companyVoice(id: string, title: string) {
   const last = S.lastDefection;
   const shared = (line: string) => recordPage(id, title, line, 'priya', castName(S, 'priya'));
   if (id === 'campus') {
+    const first = foundingEmployee();
+    if (first && !first.gone && S.flags?.crisisMet === 'hands' && S.flags.backlogHelper === first.n)
+      return recordPage(
+        id,
+        title,
+        'That first night we split the calls. I kept my half of the list. Can I put it up by my desk?',
+        'opsl',
+        first.n,
+      );
     if (partner)
       return shared(
         S.origin === 'serial'
@@ -15751,6 +15762,14 @@ function msgResolve(m: any, i: any, late: any) {
     const pl = r.plan || c.plan;
     if (pl) S.budgetPlan = { ...pl, at: (S.mi || 0) + (pl.months || 2) };
   }
+  if (!late && c.playbook) {
+    const { name, rival, plan } = c.playbook;
+    recordPage(
+      'rival-playbook',
+      'The answer to ' + rival,
+      name + ' wrote down our ' + plan + '. We used it against ' + rival + '.',
+    );
+  }
   if (m.agenda && c.commitment && !late) Track.commit(S, c.commitment);
   if (c.agendaYes && (AGENDA as any)[c.agendaYes]) (AGENDA as any)[c.agendaYes].fx();
   if (p) p.trust = clamp(p.trust + (r.trust ?? c.trust ?? 0) - (late ? 5 : 0));
@@ -17549,6 +17568,7 @@ const ACTIONS = {
         return;
       }
     }
+    if (!validRivalChoice(S, m.c[i])) return 'rival changed';
     rememberPrice(S.rival, S.mi, m, m.c[i]);
     msgResolve(m, i, false);
   },
