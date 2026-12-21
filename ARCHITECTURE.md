@@ -81,9 +81,11 @@ tap on a button with data-act="hire"
    If a seeded test changes after an unrelated edit, this is usually why. Separate streams, one per
    system, are ready in `lib/engine2/kernel/rng.ts`.
 
-One trap: `S`, `M` and a few other values are globals inside `core.ts`. Every exported function sets them
-from the state it is given before doing anything. Inside the engine, never keep `S` across an `await`, and
-never call an exported function from the middle of another without knowing it rebinds them.
+One trap: `S`, `M` and a few other values are shared by the whole engine. They live in `lib/engine/state.ts`,
+and every exported function sets them from the state it is given before doing anything. Any engine file
+reads them by importing them; only their setters (`setS`, `setM`, …) can change them. Inside the engine,
+never keep `S` across an `await`, and never call an exported function from the middle of another without
+knowing it rebinds them.
 
 ## The screen in five ideas
 
@@ -115,7 +117,7 @@ never call an exported function from the middle of another without knowing it re
 | Sign-in, being sent to the wrong page | `middleware.ts`, `lib/supabase/server.ts`, `app/auth/` | |
 | Leagues, seasons, feed, team companies | `lib/game/`, and the matching folder in `app/api/` | `tests/leagues.test.ts`, `tests/team.test.ts` |
 | Something differs by country | `lib/engine/countries/` | |
-| The game is too easy or too hard | `SCALE_DRAG` and `SHOCK_P` in `core.ts`; measure with `npm run sim` | `tests/sim.ts` |
+| The game is too easy or too hard | `SCALE_DRAG` and `SHOCK_P` in `lib/engine/state.ts` (set with `setScaleDrag`, `setShockP`); measure with `npm run sim` | `tests/sim.ts` |
 | Gems, ads, payments | `lib/game/liveops.ts`, `lib/client/ads.ts`, `lib/payments/` | `tests/payments.test.ts` |
 
 ## Checking a change
@@ -139,8 +141,10 @@ Three things that have cost time before:
 
 ## What is still untidy, and the rule until it is fixed
 
-- `lib/engine/core.ts` and `lib/client/game-ui.ts` hold about half the code between them. Every section of
-  `core.ts` reads the global `S`, so none of them can simply be lifted into its own file.
+- `lib/engine/core.ts` and `lib/client/game-ui.ts` hold about half the code between them. The engine's shared
+  state is in `lib/engine/state.ts`, so a section of `core.ts` can now be moved into a file of its own: it
+  imports what it reads from `state.ts` and what it calls from `core.ts`. `core.ts` may not declare a
+  module-level `let` again (`tests/state-module.test.ts`).
 - The plan to take the engine apart is `docs/engine-v2.md`. Its foundations and the brain exist in
   `lib/engine2/`; the engine's own systems have not moved yet.
 - Until they do: **put new rules in their own file under `lib/engine/` and have `core.ts` call them**, the

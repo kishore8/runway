@@ -71,6 +71,54 @@ import {
 /* Country content. India is built in; the other countries' packs, local cards and line-ups come from
    boot.ts: all of them on the server and in tests, none in the browser, which loads them on demand
    (foreign.ts, registerCountries) before it shows a company outside India. */
+import {
+  EV,
+  QUIET,
+  STREAM,
+  PK,
+  CTRY,
+  TAXR,
+  S,
+  M,
+  SCALE_DRAG,
+  NOWRT,
+  WHY,
+  TRAP,
+  TRQ,
+  TRME,
+  TRSC,
+  TRALT,
+  SHOCK_P,
+  INV_YEARS,
+  NERVE_ON,
+  HOLD_GO,
+  STORY,
+  STORY_EPI,
+  ACT_NOW,
+  setEV,
+  setQUIET,
+  setSTREAM,
+  setPK,
+  setCTRY,
+  setTAXR,
+  setS,
+  setM,
+  setSCALE_DRAG,
+  setNOWRT,
+  setWHY,
+  setTRAP,
+  setTRQ,
+  setTRME,
+  setTRSC,
+  setTRALT,
+  setSHOCK_P,
+  setINV_YEARS,
+  setNERVE_ON,
+  setHOLD_GO,
+  setSTORY,
+  setSTORY_EPI,
+  setACT_NOW,
+} from './state.ts';
 const PACKS: Record<string, any> = {},
   LOCAL: Record<string, any> = {},
   LINEUP: Record<string, any[]> = { in: LINEUP_IN };
@@ -83,8 +131,7 @@ export function registerCountries(f: any) {
 /** Is this country's full content loaded? (India always is.) */
 export const countryReady = (id?: string) => !id || id === 'in' || !!PACKS[id];
 registerCountries(BOOT);
-let EV: any = [],
-  QUIET = false;
+
 const emit = (e: any) => {
   if (!QUIET) EV.push(e);
 };
@@ -110,14 +157,14 @@ const tilePos = (i: any) => {
 /* While a system is running, its draws come from its own stream: story cards, the rival, fundraising and exits, and the
    month's market and fines each have one. A new draw inside one of them no longer shifts the luck of the others. inStream
    is set by thin wrappers around each system's entry points (listed after dice() below); draws outside them use the shared stream. */
-let STREAM = '';
+
 function inStream<T>(k: string, f: () => T): T {
   const o = STREAM;
-  STREAM = k;
+  setSTREAM(k);
   try {
     return f();
   } finally {
-    STREAM = o;
+    setSTREAM(o);
   }
 }
 function rng() {
@@ -235,8 +282,7 @@ const esc = (s: any) =>
     /[&<>"']/g,
     (c: any) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c as '&'],
   );
-let PK: any = null,
-  CTRY = 'in';
+
 const fmtIn = (n: any) => {
   n = Math.round(n);
   const a = Math.abs(n),
@@ -418,7 +464,7 @@ const GSTR = {
   coffee: [5, 'Coffee moved to 5% under GST 2.0.'],
   shoes: [5, 'Footwear up to ₹2,500 a pair is taxed at 5%; pricier pairs at 18%.'],
 };
-let TAXR = 0.25168;
+
 const CITYP: any = {
   Bengaluru: {
     st: 'Karnataka',
@@ -2159,8 +2205,6 @@ const missingFor = (list: any) =>
   });
 const unlockNeeds = () => missingFor(['incorp', 'bank', 'gst', 'fssai', 'lm']);
 
-let S: any,
-  M: any = null;
 const fresh = () => ({
   seed: 1,
   flags: {},
@@ -2229,9 +2273,9 @@ const mktFull = () => {
 /** growth multiplier as the reachable market fills: gentle at first, stops when it is full */
 const mktRoom = () => Math.max(0, 1 - Math.pow(Math.min(1.2, mktFull()), 2));
 /** The bigger the company, the smaller the share each new month can add: full speed up to ₹2 crore a year, then slower for every tenfold after. */
-let SCALE_DRAG = 1.6;
+
 export function setScaleDrag(v: number) {
-  SCALE_DRAG = v;
+  setSCALE_DRAG(v);
 }
 const scaleDrag = (a = mrrMain() * 12) => 1 / (1 + SCALE_DRAG * Math.max(0, Math.log10(Math.max(1, a / 2e7))));
 const cityMul = (k: any) =>
@@ -2426,7 +2470,7 @@ function firstMoment(kind: any, k: any, offline: any) {
     inboxAdd({ title, text: t, from: 'Your team' });
     return;
   }
-  if (!M && !offline) M = { k: 'evout', r: { t, fx: {} }, e: { title } };
+  if (!M && !offline) setM({ k: 'evout', r: { t, fx: {} }, e: { title } });
 }
 const prodInfo = () => ({ ...PROD(), price: unitPrice(), units: unitsOf(mrr()) });
 /* What this company needs right now, from its own bottlenecks, using the building and role that do
@@ -3130,7 +3174,7 @@ function alUse__() {
 }
 /* Real-time decisions (lib/engine/live.ts): a moment with a real deadline in hours. Answer before it, or the
    last option happens. One open at a time; they arrive when the months run out, and now and then in play. */
-let NOWRT = 0;
+
 function liveAdd__(hours?: any) {
   if (!S.clim || !['garage', 'hq'].includes(S.phase) || !NOWRT) return;
   if ((S.inbox || []).some((m: any) => m.rt && !m.res)) return;
@@ -3453,7 +3497,7 @@ function yearEndCard(fyName: any, fy: any) {
         }
       : null,
   };
-  if (!M) M = m;
+  if (!M) setM(m);
   else (S.sceneQ = S.sceneQ || []).push(m);
 }
 /* The business chain and AI agents (lib/engine/chain.ts): who this kind of company depends on, and who does the work. */
@@ -3970,7 +4014,7 @@ const LEDMAX = 400,
     tax: 'tax',
     open: 'open',
   };
-let WHY = '';
+
 const r2 = (v: any) => Math.round(v * 100) / 100;
 function ledInit() {
   if (S.led && S.led.e) return S.led;
@@ -4079,7 +4123,7 @@ function pipeStep() {
 }
 function ap(fx: any, why: any) {
   const w = WHY;
-  WHY = why || '';
+  setWHY(why || '');
   const c0 = S.cash,
     u0 = S.users,
     m0 = S.morale;
@@ -4087,7 +4131,7 @@ function ap(fx: any, why: any) {
   try {
     apply(fx);
   } finally {
-    WHY = w;
+    setWHY(w);
     if (TRAP) {
       TRAP.n++;
       TRAP.dc += S.cash - c0;
@@ -4098,7 +4142,7 @@ function ap(fx: any, why: any) {
   return fx;
 }
 /* ---------- the founder's trail: every decision, what it did to cash, customers and morale ---------- */
-let TRAP: any = null;
+
 const TRAIL_T = {
   bootstrap: 1,
   launch: 1,
@@ -4118,22 +4162,22 @@ const TRAIL_T = {
   hostile: 1,
   retire: 1,
 };
-let TRQ = ''; /* the choice's own words, without the story's title */
+
 function trailLabel(a: any) {
-  TRQ = '';
+  setTRQ('');
   try {
     const i = a.i | 0,
       T = (t: any) => (typeof t === 'function' ? t(sec()) : t);
     if (a.type === 'choose') {
       const c = cardById(S.card);
-      return c && c.c[i] ? `${T(c.title)}: ${(TRQ = c.c[i].l)}` : '';
+      return c && c.c[i] ? `${T(c.title)}: ${setTRQ(c.c[i].l)}` : '';
     }
-    if (a.type === 'ev' && M && M.e) return `${T(M.e.title)}: ${(TRQ = (M.e.c[i] || {}).l || '')}`;
+    if (a.type === 'ev' && M && M.e) return `${T(M.e.title)}: ${setTRQ((M.e.c[i] || {}).l || '')}`;
     if (a.type === 'scene' && M)
-      return `${M.title || 'A conversation'}: ${(TRQ = ((M.choices || [])[i] || {}).l || '')}`;
+      return `${M.title || 'A conversation'}: ${setTRQ(((M.choices || [])[i] || {}).l || '')}`;
     if (a.type === 'msg') {
       const m = (S.inbox || []).find((x: any) => x.id === a.id);
-      return m && m.c ? `${m.title || 'Message'}: ${(TRQ = (m.c[i] || {}).l || '')}` : '';
+      return m && m.c ? `${m.title || 'Message'}: ${setTRQ((m.c[i] || {}).l || '')}` : '';
     }
     if (a.type === 'build') return B[a.t] ? `Built a ${BN(a.t)}` : '';
     if (a.type === 'upgrade') {
@@ -4260,11 +4304,10 @@ function trailScale() {
     return null;
   }
 }
-let TRME: any = null,
-  TRSC: any = null;
+
 function trailAlts(a: any) {
-  TRME = null;
-  TRSC = trailScale();
+  setTRME(null);
+  setTRSC(trailScale());
   try {
     const i = a.i | 0;
     let L = null;
@@ -4278,7 +4321,7 @@ function trailAlts(a: any) {
       L = m && m.c;
     }
     if (!L || L.length < 2) return null;
-    TRME = estOpt(L[i]);
+    setTRME(estOpt(L[i]));
     return L.map((c: any, j: any) =>
       j === i ? null : { l: String(c.l).slice(0, 90), e: choiceSum(c).slice(0, 120), v: estOpt(c) },
     )
@@ -4288,7 +4331,7 @@ function trailAlts(a: any) {
     return null;
   }
 }
-let TRALT: any = null;
+
 function trailPush(t: any, k: any, dc: any, du: any, dm: any) {
   if (!t || !S.clim) return;
   const tr = S.trail || (S.trail = []);
@@ -4303,7 +4346,7 @@ function trailPush(t: any, k: any, dc: any, du: any, dm: any) {
   };
   if (TRALT) {
     x.alt = TRALT;
-    TRALT = null;
+    setTRALT(null);
   }
   if (TRSC) {
     x.rw = TRSC.rw;
@@ -4312,8 +4355,8 @@ function trailPush(t: any, k: any, dc: any, du: any, dm: any) {
       x.sc = TRSC;
     }
   }
-  TRME = null;
-  TRSC = null;
+  setTRME(null);
+  setTRSC(null);
   x.id = S.trN = (S.trN || 0) + 1;
   /* a number per entry, so two identical moments are never confused when histories are joined */ tr.push(x);
   try {
@@ -4663,9 +4706,9 @@ function seatStep__() {
 }
 /* Twelve years in without a listing: the game offers a way to end well (hand over: 'Built to last' if the record holds)
    or keep going, and asks again every two years, so a game never runs on with no finish in sight. */
-let SHOCK_P = 16;
+
 export function setShockP(v: number) {
-  SHOCK_P = v;
+  setSHOCK_P(v);
 }
 function shockStep__() {
   if (S.phase !== 'hq' || M || (S.mi || 0) < 18) return;
@@ -4678,7 +4721,7 @@ function shockStep__() {
   S.shocks = (S.shocks || 0) + 1;
   if (k === 'bust') {
     apply({ usersPct: -20, cash: R(3) });
-    M = {
+    setM({
       k: 'event',
       e: {
         title: 'Your biggest customer went bust',
@@ -4693,12 +4736,12 @@ function shockStep__() {
           { l: 'Write it off and move on', fx: { morale: 2 }, t: 'The team respects the call. You move on.' },
         ],
       },
-    };
+    });
     return;
   }
   if (k === 'reg') {
     apply({ opsPct: 12 });
-    M = {
+    setM({
       k: 'event',
       e: {
         title: 'A new rule for your sector',
@@ -4713,12 +4756,12 @@ function shockStep__() {
           },
         ],
       },
-    };
+    });
     return;
   }
   if (k === 'rival') {
     apply({ usersPct: -16, hype: -8 });
-    M = {
+    setM({
       k: 'event',
       e: {
         title: 'A rival just raised a huge round',
@@ -4732,11 +4775,11 @@ function shockStep__() {
           { l: 'Hold your price', fx: { usersPct: -5 }, t: 'Price-hunters leave. The loyal ones stay.' },
         ],
       },
-    };
+    });
     return;
   }
   apply({ usersPct: -14 });
-  M = {
+  setM({
     k: 'event',
     e: {
       title: 'Customers are cutting budgets',
@@ -4746,13 +4789,13 @@ function shockStep__() {
         { l: 'Ride it out', fx: { morale: 2 }, t: 'You keep the team whole and wait.' },
       ],
     },
-  };
+  });
 }
 /* investors need their money back: a fund wants its money back about 6 years after investing to its own backers.
    A year before that, they warn you; at the deadline, if you have not listed, the board pushes for a sale. */
-let INV_YEARS = 6;
+
 export function setInvYears(v: number) {
-  INV_YEARS = v;
+  setINV_YEARS(v);
 }
 function investorStep() {
   if (S.phase !== 'hq' || S.listed || M) return;
@@ -4763,7 +4806,7 @@ function investorStep() {
   const due = S.invDue ?? S.invAt + INV_YEARS * 12;
   if (!S.invWarn && mi >= due - 12) {
     S.invWarn = 1;
-    M = {
+    setM({
       k: 'event',
       e: {
         title: 'Your investors want an exit',
@@ -4777,7 +4820,7 @@ function investorStep() {
           },
         ],
       },
-    };
+    });
     {
       const o = smeOffer(),
         e = M.e;
@@ -4804,7 +4847,7 @@ function investorStep() {
   ch.unshift({ l: 'Refuse and fight the board', fight: 1 });
   const so = smeOffer();
   if (so.ok) ch.unshift(smeChoice(so));
-  M = {
+  setM({
     k: 'event',
     e: {
       title: 'The board wants a sale',
@@ -4815,7 +4858,7 @@ function investorStep() {
           : ` A listing on ${smeBoard()} is not open to you. ${LS.missing(so.why, money(smeMin()))}`),
       c: ch,
     },
-  };
+  });
 }
 /* The founder's own listing: a quarter of the company on the exchange's board for smaller companies. Rules in listing.ts. */
 const SME_BOARD: any = {
@@ -4882,7 +4925,7 @@ function smeStep() {
   S.smeAsked = 1;
   const r = listingRecord((S.fin && S.fin.months) || []),
     inv = (S.cap || []).some((x: any) => x.kind === 'inv' && x.p > 0);
-  M = {
+  setM({
     k: 'event',
     e: {
       title: 'The bankers say you could list',
@@ -4896,7 +4939,7 @@ function smeStep() {
         },
       ],
     },
-  };
+  });
 }
 /* a smaller listing that has grown into the main board's size moves up: no new shares, a better price */
 function mainBoard() {
@@ -4922,7 +4965,7 @@ function underOrder(f: () => any) {
   try {
     return f();
   } finally {
-    if (M !== m0) M = m0;
+    if (M !== m0) setM(m0);
     EV.length = n;
   }
 }
@@ -5092,9 +5135,9 @@ function resultFor(title: string, c: any, r: any, learn: string, cash0: number) 
   return stop ? { k: 'evout', r, learn } : null;
 }
 /* a switch for balance runs and tests, like setShockP: with it off, caution and lost bets cost nothing extra */
-let NERVE_ON = true;
+
 export function setNerve(v: boolean) {
-  NERVE_ON = !!v;
+  setNERVE_ON(!!v);
 }
 function nerveFair(cs: any[], c: any) {
   if (!NERVE_ON || !S || !S.clim || S.phase !== 'hq' || QUIET) return null;
@@ -5170,7 +5213,7 @@ function longStep() {
   const yrs = Math.floor((S.mi || 0) / 12),
     ho = handover(),
     ok = ho.ok;
-  M = {
+  setM({
     k: 'event',
     e: {
       title: `${yrs} years of ${S.co}`,
@@ -5184,7 +5227,7 @@ function longStep() {
         { l: 'Keep building', fx: { morale: 4 }, t: 'Two more years. The team is in.' },
       ],
     },
-  };
+  });
 }
 /* Leading your market: at least 35% of what your reachable market spends, held for twelve months with a profitable record, four or more years in.
    Offered once as an ending you can take; you can also keep building towards a sale or a listing. */
@@ -5201,7 +5244,7 @@ function leaderStep() {
   S.leadM = ok ? (S.leadM || 0) + 1 : 0;
   if (S.leadM < 12 || (S.mi || 0) < 48 || M) return;
   S.leadDone = 1;
-  M = {
+  setM({
     k: 'event',
     e: {
       title: 'You lead your market',
@@ -5211,7 +5254,7 @@ function leaderStep() {
         { l: 'Keep building', fx: { morale: 6, hype: 6 }, t: 'The team wants the next mountain.' },
       ],
     },
-  };
+  });
 }
 import { handoverNote, reviewHandover, type Handover } from './customer-loyalty.ts';
 function startHandover(p: any, rival: string) {
@@ -6150,7 +6193,7 @@ function nextMonth0() {
   }
   if (S.cash < 0 && !S.rescued && S.month <= 24) {
     S.rescued = 1;
-    M = {
+    setM({
       k: 'scene',
       title: 'The bank balance is red',
       lines: [
@@ -6187,14 +6230,14 @@ function nextMonth0() {
         },
         { l: 'Shut it down', fx: {}, shut: 1, t: 'You close the company.' },
       ],
-    };
+    });
     return drawCard();
   }
   if (S.cash < 0 && S.clim && !S.lastChance) {
     S.lastChance = 1;
     const b = Math.max(50000, Math.round((Math.max(burn() - mrr(), burn() * 0.5) * 3) / 1000) * 1000),
       amt = b - S.cash;
-    M = {
+    setM({
       k: 'event',
       e: {
         title: 'Last chance',
@@ -6214,7 +6257,7 @@ function nextMonth0() {
           { l: 'Close the company', shut: 1, fx: {}, t: 'You close the company.' },
         ],
       },
-    };
+    });
     return drawCard();
   }
   if (S.cash < 0) return end('broke');
@@ -6790,7 +6833,7 @@ function unlockHQ() {
   if (perk(7)) S.builders = Math.max(S.builders, 2);
   S.users = Math.min(S.users, cap());
   log(`${S.co} crossed ₹1 crore ARR. Welcome to your campus in ${S.city}.`, 'good');
-  M = { k: 'unlock' };
+  setM({ k: 'unlock' });
   snd('win');
   save();
   render();
@@ -6928,7 +6971,7 @@ function waitShrink(sec: any) {
    there. What time passes while it waits goes to the things that are waiting, as under the old daily month limit
    (waitShrink), so a founder who is thinking is never also stuck behind a timer. The endMonth action lets the clock
    through, once. Old saves, tests and simulations without the flag run exactly as before. */
-let HOLD_GO = false;
+
 const monthEndsAt = () => ((S.mi || 0) - (S.miU || 0) + 1) * 120;
 function tick(dt: any, mode: any) {
   const offline = !!mode && mode !== 'live';
@@ -7173,12 +7216,12 @@ function tick(dt: any, mode: any) {
   /* rival raids were removed: rivals compete through prices, hiring, copying launches and events */
   if (!M && S.endSucc) {
     S.endSucc = 0;
-    M = { k: 'succ', opts: succOpts() };
+    setM({ k: 'succ', opts: succOpts() });
     render();
     return;
   }
   if (!M && S.endQ && S.endQ.length) {
-    M = { k: 'event', e: S.endQ.shift() };
+    setM({ k: 'event', e: S.endQ.shift() });
     render();
     return;
   }
@@ -7186,12 +7229,12 @@ function tick(dt: any, mode: any) {
     const e: any = eraDue();
     if (e) {
       S.eraSeen.push(e.id);
-      M = { k: 'event', e };
+      setM({ k: 'event', e });
       render();
       return;
     }
     if (S.pendingEv) {
-      M = { k: 'event', e: S.pendingEv };
+      setM({ k: 'event', e: S.pendingEv });
       S.pendingEv = null;
       render();
       return;
@@ -8916,7 +8959,7 @@ function hqEvent__() {
   if (dm === 'relief' && rng() < 0.4 && (S.mi || 0) - (S.relief || -99) >= 6) {
     S.relief = S.mi || 0;
     const e = RELIEF[rnd(RELIEF.length)](arr(), CTRY);
-    M = { k: 'event', e };
+    setM({ k: 'event', e });
     S.nextEvent = S.clock + 200 + rnd(60);
     render();
     return;
@@ -8945,7 +8988,7 @@ function hqEvent__() {
         t: 'For two months contractors cover 4,000 extra customers. Hire or automate before they leave.',
       });
     S.supportShift = { until: 0, extra: 0 };
-    M = {
+    setM({
       k: 'event',
       e: {
         title: 'The support queue is overflowing',
@@ -8957,7 +9000,7 @@ function hqEvent__() {
         fix: true,
         c: choices,
       },
-    };
+    });
     S.nextEvent = S.clock + 180;
     brainHit(M.e);
     render();
@@ -8976,7 +9019,7 @@ function hqEvent__() {
             : S.campus?.episodes?.length
               ? 'Your studio booked this interview.'
               : 'The host wants to hear from a local founder with paying customers.';
-      M = { k: 'event', e: episode };
+      setM({ k: 'event', e: episode });
       S.nextEvent = S.clock + 180;
       render();
       return;
@@ -8984,7 +9027,7 @@ function hqEvent__() {
   }
   const renewal = campusContract();
   if (renewal) {
-    M = { k: 'event', e: renewal };
+    setM({ k: 'event', e: renewal });
     S.nextEvent = S.clock + 180;
     render();
     return;
@@ -8996,10 +9039,10 @@ function hqEvent__() {
       /* a story already under way continues before a new one starts */ const cont = ad.filter(
         (e) => e.arc && e.arc[1] > 1,
       );
-      M = {
+      setM({
         k: 'event',
         e: brainTag(arcEvent(tw.length ? tw[0] : cont.length && rng() < 0.7 ? wPick(cont) : wPick(ad))),
-      };
+      });
       brainHit(M.e);
       S.nextEvent = S.clock + 150 + rnd(60);
       render();
@@ -9015,7 +9058,7 @@ function hqEvent__() {
   {
     const pe = plateauEvent();
     if (pe) {
-      M = { k: 'event', e: pe };
+      setM({ k: 'event', e: pe });
       brainHit(pe);
       S.nextEvent = S.clock + 180 + rnd(60);
       render();
@@ -9040,7 +9083,7 @@ function hqEvent__() {
       return;
     }
     famMark(ev);
-    M = { k: 'event', e: brainTag(ev) };
+    setM({ k: 'event', e: brainTag(ev) });
     brainHit(ev);
     S.nextEvent = S.clock + 150 + rnd(60);
     render();
@@ -9083,7 +9126,7 @@ function hqEvent__() {
           )
         : Math.round(arr() * (6 + rnd(8))),
       r = ACQ[rnd(ACQ.length)];
-    M = {
+    setM({
       k: 'event',
       e: {
         title: 'Acquisition offer',
@@ -9097,8 +9140,8 @@ function hqEvent__() {
           },
         ],
       },
-    };
-  } else M = { k: 'event', e: brainTag(sizeEv(evDyn(e, EX))) };
+    });
+  } else setM({ k: 'event', e: brainTag(sizeEv(evDyn(e, EX))) });
   if (M && M.e) {
     brainHit(M.e);
     if (M.e.tl) M.dl = S.clock + M.e.tl;
@@ -9115,7 +9158,7 @@ function evTimeout() {
   log(`${e.title}: ${r.t}`, 'bad');
   snd('bad');
   toast('Time ran out!');
-  M = { k: 'evout', r };
+  setM({ k: 'evout', r });
   save();
   render();
 }
@@ -9158,10 +9201,10 @@ function noticePayroll() {
     staff = { ...S.staff };
   for (const p of S.pend) if (ROLES[p.r]) staff[p.r] = (staff[p.r] || 0) + 1;
   try {
-    S = { ...active, staff };
+    setS({ ...active, staff });
     return Math.max(0, payroll() - base);
   } finally {
-    S = active;
+    setS(active);
   }
 }
 export function hiringPreview(role?: string) {
@@ -9178,10 +9221,10 @@ export function hiringPreview(role?: string) {
       current = payroll();
     // Reuse payroll's staff estimate and AI costs on a temporary copy.
     try {
-      S = { ...active, staff: { ...active.staff, [role]: st(role) + 1 } };
+      setS({ ...active, staff: { ...active.staff, [role]: st(role) + 1 } });
       monthly = payroll() - current;
     } finally {
-      S = active;
+      setS(active);
     }
   }
   const notice = noticePayroll(),
@@ -9277,7 +9320,7 @@ function exitOpen__() {
       `Buyers want a track record first. You can explore a sale from month ${SELL_FROM}, or sooner if cash runs low.`,
     );
   if (S.exit && S.exit.offers.some((o: any) => o.st === 'open' || o.st === 'raised') && S.mi - S.exit.at < 3) {
-    M = { k: 'exit' };
+    setM({ k: 'exit' });
     return;
   }
   if (S.exit)
@@ -9329,7 +9372,7 @@ function exitOpen__() {
   log(
     `Bankers took ${S.co} to buyers. ${offers.length} offer${offers.length > 1 ? 's' : ''} came in. The team heard rumours.`,
   );
-  M = { k: 'exit' };
+  setM({ k: 'exit' });
 }
 function exitCounter__(k: any, lvl: any) {
   const o = S.exit && S.exit.offers[k];
@@ -9360,7 +9403,7 @@ function exitAccept__(k: any) {
     S.exit.offers.forEach((x: any) => {
       if (x.st === 'open' || x.st === 'raised') x.st = 'expired';
     });
-    M = null;
+    setM(null);
     return no('These offers have expired. Buyers moved on.');
   }
   const { upfront: up, earnout: eo } = FIN.earnoutSplit(o.val, o.earn),
@@ -9377,7 +9420,7 @@ function exitAccept__(k: any) {
         : `Sold to ${o.buyer} for ${money(sale)}.`,
     'good',
   );
-  M = null;
+  setM(null);
   return end('acq');
 }
 /* ---- what a choice does depends on where you stand ----
@@ -9727,34 +9770,34 @@ function evChoose(i: any) {
 function evChoose0(i: any) {
   const c = M.e.c[i];
   if (c && c.shut) {
-    M = null;
+    setM(null);
     return end('broke');
   }
   if (c.mergeEq) {
     mergeEq({ name: c.mergeEq });
-    M = null;
+    setM(null);
     render();
     return;
   }
   if (c.defend) {
     defend(c.defend);
-    M = null;
+    setM(null);
     render();
     return;
   }
   if (c.sell) {
     S.sold = c.sell;
     S.payout = payout(c.sell);
-    M = null;
+    setM(null);
     return end('acq');
   }
   if (c.retire) {
-    M = null;
+    setM(null);
     return retireNow();
   }
   if (c.fight) {
     const odds = dealOutlook().board;
-    M = null;
+    setM(null);
     if (dice('board') < odds / 100) {
       log('You win the board vote, narrowly. One more year to list or sell.', 'good');
       return;
@@ -9773,24 +9816,24 @@ function evChoose0(i: any) {
     syncOwn();
     S.invDue = null;
     S.invAt = null;
-    M = null;
+    setM(null);
     log('You bought out your investors. No more exit clock.', 'good');
     return;
   }
   if (c.leader) {
-    M = null;
+    setM(null);
     S.legacy = legacy();
     return end('leader');
   }
   if (c.sme) {
-    M = null;
+    setM(null);
     return smeList();
   }
   if (c.pe) {
     S.exitKind = 'pe';
     S.sold = c.pe;
     S.payout = payout(c.pe);
-    M = null;
+    setM(null);
     return end('acq');
   }
   if (c.set === 'annualOk') {
@@ -9822,9 +9865,9 @@ function evChoose0(i: any) {
   if (c.set === 'ultDone' && r.fx.fund > 0) settleBills();
   if (c.x || r.x) {
     const w = WHY;
-    WHY = M.e.title;
+    setWHY(M.e.title);
     endlessChoice({ ...c, x: r.x || c.x });
-    WHY = w;
+    setWHY(w);
   }
   {
     const fl = r.flag || c.flag;
@@ -9883,7 +9926,7 @@ function evChoose0(i: any) {
   log(`${M.e.title}: ${r.t}`, String(r.luck || '').startsWith('It did not pay off') ? 'bad' : '');
   snd(String(r.luck || '').startsWith('It did not pay off') ? 'bad' : 'ok');
   albumAdd(M.e.learn, M.e.title);
-  M = resultFor(M.e.title, c, r, M.e.learn || '', cash0);
+  setM(resultFor(M.e.title, c, r, M.e.learn || '', cash0));
   /* Leave room to act. Urgent cash checks, board meetings, and scheduled follow-ups run independently. */ if (
     S.clim &&
     S.phase === 'hq'
@@ -9910,7 +9953,7 @@ function needHQ(why: any, c?: any) {
       l: `Upgrade ${c && c !== S.city ? `the ${c} office` : 'HQ'} to level ${h.lvl + 1} (${money(cost('hq', h.lvl + 1))})`,
       act: { type: 'upgrade', i },
     });
-  M = {
+  setM({
     k: 'need',
     t: 'Upgrade needed',
     d:
@@ -9921,7 +9964,7 @@ function needHQ(why: any, c?: any) {
           ? ' An upgrade is already underway.'
           : ' Your HQ is already at its highest level here.'),
     acts,
-  };
+  });
   save();
   render();
 }
@@ -9936,12 +9979,12 @@ function needBuilder() {
     const c = S.builders === 1 ? 1600000 : 7200000;
     acts.push({ l: `Hire another builder (${money(c)})`, act: { type: 'builder' } });
   }
-  M = {
+  setM({
     k: 'need',
     t: 'All builders are busy',
     d: `Each builder works on one building at a time.${free ? ` The next one is free in about ${Math.max(1, Math.ceil(free / 120))} month${Math.ceil(free / 120) === 1 ? '' : 's'} of play.` : ''}${S.builders < 3 ? ' Another builder lets you build two things at once.' : ' You already have the most builders.'}`,
     acts,
-  };
+  });
   save();
   render();
 }
@@ -10057,11 +10100,11 @@ function attack(k: any) {
     S.hype = clamp(S.hype + 5);
     snd('win');
     log(`Your campaign against ${r.n} won ${fmt(gain)} users and ${tr} trophies.`, 'good');
-    M = { k: 'evout', r: { t: `You beat ${r.n}! +${fmt(gain)} users, +${tr} trophies.`, fx: {} } };
+    setM({ k: 'evout', r: { t: `You beat ${r.n}! +${fmt(gain)} users, +${tr} trophies.`, fx: {} } });
   } else {
     S.morale = clamp(S.morale - 6);
     log(`Your campaign against ${r.n} flopped.`, 'bad');
-    M = { k: 'evout', r: { t: `${r.n} out-marketed you. The campaign money is gone.`, fx: {} } };
+    setM({ k: 'evout', r: { t: `${r.n} out-marketed you. The campaign money is gone.`, fx: {} } });
   }
   save();
   render();
@@ -10131,18 +10174,21 @@ function expand(k: any) {
     snd('win');
     confetti(0, 0, 80);
     log(`${S.co} is now live in ${r.n}. +${fmt(gain)} ${U()}. A branch office opened there.`, 'good');
-    M = {
+    setM({
       k: 'evout',
       r: {
         t: `Launched in ${r.n}! +${fmt(gain)} ${U()}. Your branch office there is ready: travel to it from the city map to build it out.`,
         fx: {},
         city: r.n,
       },
-    };
+    });
   } else {
     S.morale = clamp(S.morale - 6);
     log(`The ${r.n} launch flopped. Local rivals were stronger.`, 'bad');
-    M = { k: 'evout', r: { t: `The ${r.n} launch flopped. More marketers and Marketing Towers would help.`, fx: {} } };
+    setM({
+      k: 'evout',
+      r: { t: `The ${r.n} launch flopped. More marketers and Marketing Towers would help.`, fx: {} },
+    });
   }
   save();
   render();
@@ -10500,7 +10546,7 @@ function pitchStart() {
       return id === 'tm' || id === 'post' || id === 'gst' || isDue(r) || (id === 'annual' && g.ipo && !done('annual'));
     });
     if (n2.length) {
-      M = { k: 'dd', need: n2, g };
+      setM({ k: 'dd', need: n2, g });
       return renderModal();
     }
   }
@@ -10513,7 +10559,7 @@ function pitchStart() {
   }
   const all = [...(g.ipo ? QS_IPO : QS), ...(LOC() ? (g.ipo ? LOC().qsIpo : LOC().qs) : [])].filter(indOK),
     qs = g.ipo ? pickQs(all) : ownQs(pickQs(all));
-  M = {
+  setM({
     k: 'pitch',
     g,
     qs,
@@ -10532,7 +10578,7 @@ function pitchStart() {
       ...(done('dpiit') ? ['+6 for DPIIT recognition'] : []),
       ...(cityP().pitch ? [`+${cityP().pitch} for ${S.city}'s investor network`] : []),
     ],
-  };
+  });
   renderModal();
 }
 /* Investors probe what looks weakest in your numbers (high churn, heavy burn, slow growth, thin
@@ -10664,7 +10710,7 @@ function goPublic() {
     `${S.co} listed at ${S.pop >= 0 ? 'a ' + S.pop + '% premium' : 'a ' + -S.pop + '% discount'}. Market cap ${money(S.mcap)}. You are now a public company.`,
     'good',
   );
-  M = { k: 'listed' };
+  setM({ k: 'listed' });
   snd('win');
   confetti(0, 0, 200);
 }
@@ -10716,7 +10762,7 @@ function quarter() {
     return end('ousted');
   }
   afterQuarter(beat);
-  M = { k: 'qtr', g, beat, move, guide: S.guide, warn: S.weak >= 1, rating: S.rating };
+  setM({ k: 'qtr', g, beat, move, guide: S.guide, warn: S.weak >= 1, rating: S.rating });
   snd(beat ? 'win' : 'bad');
 }
 function setGuide(i: any) {
@@ -10724,7 +10770,7 @@ function setGuide(i: any) {
   S.guide = opts[i];
   S.hype = clamp(S.hype + [-2, 0, 4][i]);
   log(`New guidance: ${Math.round(S.guide * 100)}% revenue growth next quarter.`);
-  M = null;
+  setM(null);
 }
 function buyback() {
   const c = Math.round(S.cash * 0.1);
@@ -10755,7 +10801,7 @@ function takeTerm(p: any) {
       S.cash -= OUT(fee, 'legal', 'IPO pulled: bankers and listing costs');
       S.pcd = S.clock + 2160;
       S.ipoPulled = (S.ipoPulled || 0) + 1;
-      M = null;
+      setM(null);
       S.hype = clamp(S.hype - 15);
       S.morale = clamp(S.morale - 10);
       log(
@@ -10805,7 +10851,7 @@ function takeTerm(p: any) {
     news('unicorn', `${S.co} from ${S.city} is now a unicorn`);
   }
   cameo('raise');
-  M = { k: 'goal', g, raise, v };
+  setM({ k: 'goal', g, raise, v });
   snd('win');
   save();
   render();
@@ -10975,7 +11021,7 @@ function raiseStart() {
   {
     const n2 = missingFor(['post']).filter((id: any) => id === 'post' || id === 'gst' || isDue(RG(id)));
     if (n2.length) {
-      M = { k: 'dd', need: n2, g };
+      setM({ k: 'dd', need: n2, g });
       return;
     }
   }
@@ -10985,7 +11031,7 @@ function raiseStart() {
     S.llp = 0;
     log('Converted the LLP to a Pvt Ltd for ₹1.5L so investors can come in.');
   }
-  M = { k: 'deck', g: S.goal };
+  setM({ k: 'deck', g: S.goal });
 }
 function raiseDeck__(i: any) {
   const r = S.goal;
@@ -11002,7 +11048,7 @@ function raiseDeck__(i: any) {
     start: S.clock,
   };
   log(`Started raising your ${GOALS[r].n}. The deck leads with ${LEADS[i][0]}.`, 'good');
-  M = null;
+  setM(null);
 }
 function reach(k: any, warm: any) {
   const f = S.fr,
@@ -11123,10 +11169,10 @@ function partnerDone() {
     x.st = 'pass';
     x.why = 'Partners passed after the meeting';
     log(`${n}'s partners passed.`, 'bad');
-    M = {
+    setM({
       k: 'evout',
       r: { t: `${n}'s partners passed. "Too early for us." Keep the other conversations going.`, fx: {} },
-    };
+    });
     return;
   }
   x.st = 'sheet';
@@ -11134,7 +11180,7 @@ function partnerDone() {
   S.fr.sheets.push(sh);
   log(`${n} sent a term sheet.`, 'good');
   snd('win');
-  M = {
+  setM({
     k: 'evout',
     r: {
       t: sh.govt
@@ -11143,7 +11189,7 @@ function partnerDone() {
       fx: {},
       raise: 1,
     },
-  };
+  });
 }
 function counter(k: any, v: any) {
   const f = S.fr,
@@ -11210,13 +11256,13 @@ function signSheet(k: any) {
     );
   }
   log(`Signed the term sheet with ${invN(sh.id)}. Due diligence has started.`, 'good');
-  M = {
+  setM({
     k: 'evout',
     r: {
       t: `Due diligence has started with ${invN(sh.id)}. Their lawyers are checking your contracts, filings and cap table${sh.foreign ? ', and the FEMA paperwork for foreign money' : ''}. It takes a little while.`,
       fx: {},
     },
-  };
+  });
 }
 /* ---------- bootstrapping: a profitable company can pass a funding milestone without raising ----------
    Eligible when revenue has reached the next round's level, the last three months made an operating
@@ -11247,7 +11293,7 @@ function bootstrap() {
     'good',
   );
   snd('ok');
-  M = {
+  setM({
     k: 'evout',
     r: {
       t: `${g.n} level reached on your own profits. No investors, no dilution, no board seats. Growth may be slower than with a big round, but every decision stays yours.`,
@@ -11255,7 +11301,7 @@ function bootstrap() {
     },
     learn:
       'Many good companies never raise, or raise late. If customers pay for growth, outside money is a choice, not a need: take it only when it buys growth you could not get otherwise.',
-  };
+  });
   save();
   render();
 }
@@ -11285,13 +11331,13 @@ function closeRound__() {
       apply({ morale: -6 });
       log(`${n} pulled out during due diligence.`, 'bad');
       snd('bad');
-      M = {
+      setM({
         k: 'evout',
         r: {
           t: `${n} pulled out after signing: ${checks.checks ? 'the committee flagged ' + checks.checks : 'the investment committee declined'}.${f.sheets.length ? ' You still have another term sheet.' : ' Keep working the other investors.'}`,
           fx: { morale: -6 },
         },
-      };
+      });
       return;
     }
   }
@@ -11386,7 +11432,7 @@ function closeRound__() {
     S.uni = 2;
     news('unicorn', `${S.co} from ${S.city} is now a unicorn`);
   }
-  M = { k: 'goal', g, raise: amt, v: S.val, inv: n, down, govt: !!sh.govt };
+  setM({ k: 'goal', g, raise: amt, v: S.val, inv: n, down, govt: !!sh.govt });
   snd('win');
   confetti(0, 0, 160);
 }
@@ -11402,7 +11448,7 @@ function tickRaise__() {
   for (const x of f.inv) {
     if (M) return;
     if (x.st === 'partner') {
-      M = partnerPitch(x);
+      setM(partnerPitch(x));
       return;
     }
     if ((x.st === 'asked' || x.st === 'meeting') && S.clock >= x.at) {
@@ -11423,7 +11469,7 @@ function tickRaise__() {
         x.calls = 1;
         S.fr.callsN = 1;
         x.at = S.clock + 8;
-        M = {
+        setM({
           k: 'event',
           e: {
             title: `${inv.n} wants customer calls`,
@@ -11449,11 +11495,11 @@ function tickRaise__() {
               },
             ],
           },
-        };
+        });
         return;
       } else if (rng() * 100 < s) {
         x.st = 'partner';
-        M = partnerPitch(x);
+        setM(partnerPitch(x));
         return;
       } else {
         x.st = 'pass';
@@ -11466,13 +11512,13 @@ function tickRaise__() {
     S.fr = null;
     S.pcd = S.clock + 90;
     log(`The ${GOALS[f.g].n} did not come together this time.`, 'bad');
-    M = {
+    setM({
       k: 'evout',
       r: {
         t: 'Every investor passed on this round. Grow for a few minutes, then raise again. Tip: lead your deck with what each investor cares about, and spend your warm intros on the best fits.',
         fx: {},
       },
-    };
+    });
   }
 }
 /* What the founder actually takes home in a sale, after investors' liquidation preferences. */
@@ -11765,7 +11811,7 @@ function boardMeeting() {
     );
     return;
   }
-  M = {
+  setM({
     k: 'event',
     e: {
       board: 1,
@@ -11775,7 +11821,7 @@ function boardMeeting() {
       text: `${said}This quarter: revenue ${q >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(q * 100))}%, runway ${burnV && run >= 99 ? 'over 8 years' : runwayPhrase(run)}${bm != null && bm > 0 ? `, burn multiple ${bm}` : ''}. ${who}: "${S.ap >= 1 ? `We still owe ${money(S.ap)} in overdue salaries and bills. Clear that before anything else.` : good ? 'This is the kind of quarter that makes the next round easy.' : bad ? (run < 4 && q >= 0.1 ? `Growth is strong, but we have ${Math.max(1, Math.round(run))} month${Math.round(run) > 1 ? 's' : ''} of cash. Either we raise now or the burn comes down, this month.` : run < 4 ? 'We are running out of cash and growth has stalled. I need a plan this month.' : 'I need a plan. Either growth comes back or the burn comes down.') : 'Solid. Now show us the next gear.'}"`,
       c: boardChoices(q, run, good, bad, brokeP, who),
     },
-  };
+  });
 }
 /* what the board can decide depends on the quarter: unpaid bills, a cash cliff, a broken promise or a stall each get their own options */
 function boardChoices(q: number, run: number, good: boolean, bad: boolean, brokeP: boolean, who: string) {
@@ -11962,14 +12008,14 @@ function runwayCheck() {
     });
   if (!ch.length) return false;
   const time = rw < 1 ? 'under a month' : `about ${Math.floor(rw)} month${rw < 2 ? '' : 's'}`;
-  M = {
+  setM({
     k: 'event',
     e: {
       title: `Runway check: ${time} of cash left`,
       text: `At current sales, next month’s costs${debtLoad() ? ' including loan payments' : ''} exceed revenue by ${money(b)}. ${no ? no + ' ' : ''}${rw < 1 ? 'At this rate you cannot cover the next month. ' : ''}${opening ? 'You need to stay solvent to meet the investor. ' : ''}${mrr() > 0 ? 'A price rise affects future sales.' : ''}`,
       c: ch,
     },
-  };
+  });
   return true;
 }
 /* loans are priced like real ones: an equal monthly instalment (EMI) that pays interest on what is still owed */
@@ -12020,14 +12066,14 @@ function cashCrunch() {
     fx: { morale: -12, cash: Math.round(pr) },
     t: 'You buy a month. The team can tell things are tight.',
   });
-  M = {
+  setM({
     k: 'event',
     e: {
       title: 'Payroll is due and the account is nearly empty',
       text: `Salaries of ${money(pr)} go out on the 1st. You have ${money(S.cash)} in the bank.${no ? ' ' + no : ''}`,
       c: ch,
     },
-  };
+  });
 }
 function payLoans(rev: any) {
   if (!S.loans || !S.loans.length) return 0;
@@ -12542,7 +12588,7 @@ function file(id: any, v: any, quiz = true) {
     `${wait ? 'Filed' : 'Done'}: ${r.name}${id === 'incorp' ? (S.llp ? ' (LLP)' : ' (Pvt Ltd)') : ''}${c ? ' for ' + money(c) : ''}.`,
     'good',
   );
-  if (quiz) M = { k: 'quiz', id };
+  if (quiz) setM({ k: 'quiz', id });
   else toast(`${r.name} ${wait ? 'filed' : 'complete'}`);
   save();
   render();
@@ -12558,7 +12604,7 @@ function answer(i: any) {
     S.morale = clamp(S.morale + 4);
   }
   snd(ok ? 'ok' : 'bad');
-  M = { k: 'qres', id: M.id, ok, pick: i };
+  setM({ k: 'qres', id: M.id, ok, pick: i });
   save();
   render();
 }
@@ -12599,11 +12645,11 @@ function winKind(kind: any) {
 }
 export function endWin(state?: any) {
   const sv = S;
-  if (state) S = state;
+  if (state) setS(state);
   try {
     return !!(S && S.phase === 'over' && winKind(S.end));
   } finally {
-    S = sv;
+    setS(sv);
   }
 }
 function end(kind: any) {
@@ -12628,7 +12674,7 @@ function end(kind: any) {
       } as any
     )[kind] || 'Handing over',
   );
-  M = null;
+  setM(null);
   emit({ t: 'ended', kind });
   if (kind === 'ipo') news('ipo', `${S.co} listed on the stock exchange at ${money(S.mcap || 0)}`);
   if (kind === 'acq') news('acq', `${S.co} was acquired for ${money(S.sold || 0)}`);
@@ -13419,7 +13465,7 @@ const CHAPTERS = [
 const chapter = () => CHAPTERS[S.ch || 0];
 function queueScene(sc: any, title: any) {
   const m = { k: 'scene', title, ...sc };
-  if (!M) M = m;
+  if (!M) setM(m);
   else (S.sceneQ = S.sceneQ || []).push(m);
 }
 function storyCheck() {
@@ -13462,14 +13508,14 @@ function chapterMsg(sc: any, title: any) {
   toast(`${title}. It is in your inbox.`);
 }
 function nextScene() {
-  if (!M && S.sceneQ && S.sceneQ.length) M = S.sceneQ.shift();
+  if (!M && S.sceneQ && S.sceneQ.length) setM(S.sceneQ.shift());
 }
 function sceneChoose(i: any) {
   if (!M || M.k !== 'scene' || !M.choices) return 'no scene';
   const c = M.choices[i];
   if (!c) return 'bad choice';
   if (c.shut) {
-    M = null;
+    setM(null);
     return end('broke');
   }
   const cx = cxFx(c.fx || {}, c, M.title),
@@ -13477,7 +13523,9 @@ function sceneChoose(i: any) {
   Object.assign(S.flags, c.flag || {});
   remember(M.title || 'Story', c.l, c.t);
   log(`${M.title || 'Story'}: ${c.t}`, 'good');
-  M = resultFor(M.title || 'Story', c, { t: c.t, fx: fx2 || {}, luck: cx.note }, '', S.cash - ((fx2 && fx2.cash) || 0));
+  setM(
+    resultFor(M.title || 'Story', c, { t: c.t, fx: fx2 || {}, luck: cx.note }, '', S.cash - ((fx2 && fx2.cash) || 0)),
+  );
 }
 function epilogue() {
   const f = S.flags || {},
@@ -13876,7 +13924,7 @@ function monthGoal() {
 }
 function goalInfo(state: any) {
   const sv = S;
-  S = state;
+  setS(state);
   try {
     const w = S.wg;
     if (!w) return null;
@@ -13884,7 +13932,7 @@ function goalInfo(state: any) {
     if (!g) return null;
     return { text: g.t(w.b), p: w.done ? 1 : g.p(w.b), done: !!w.done, rw: w.rw };
   } finally {
-    S = sv;
+    setS(sv);
   }
 }
 function goalCheck() {
@@ -14470,7 +14518,7 @@ function defend(kind: any) {
 }
 function groupInfo(state: any) {
   const sv = S;
-  S = state;
+  setS(state);
   try {
     return {
       units: (S.divs || []).map((d: any) => ({
@@ -14497,7 +14545,7 @@ function groupInfo(state: any) {
       total: mrr(),
     };
   } finally {
-    S = sv;
+    setS(sv);
   }
 }
 function cinema() {
@@ -14625,8 +14673,7 @@ const GX = {
 };
 /* Story arcs and their epilogue lines live in separate files that only the server loads (content.ts
    registers them), so the browser doesn't download the whole story. */
-let STORY: any = [],
-  STORY_EPI: any = [];
+
 /** Server-side content (content.ts): HQ events the browser never draws. Added once, after the built-in ones. */
 export function registerEvents(list: any) {
   if ((H as any).__more) return;
@@ -14635,8 +14682,8 @@ export function registerEvents(list: any) {
 }
 export function registerContent(make: any) {
   const r = make(GX);
-  STORY = r.arcs || [];
-  STORY_EPI = r.epilogues || [];
+  setSTORY(r.arcs || []);
+  setSTORY_EPI(r.epilogues || []);
 }
 const ago = (k: any) => (S.mi || 0) - ((S.flags && S.flags[k + 'At']) ?? -999);
 const TWA = twistArcs(GX);
@@ -15996,11 +16043,11 @@ function arcEvent(e: any) {
 }
 function arcInfo(state: any) {
   const sv = S;
-  S = state;
+  setS(state);
   try {
     return (S.arcSeen || []).length;
   } finally {
-    S = sv;
+    setS(sv);
   }
 }
 
@@ -17261,7 +17308,7 @@ const END_LINE: any = {
 };
 export function wrappedInfo(state?: any) {
   const sv = S;
-  if (state) S = state;
+  if (state) setS(state);
   try {
     if (!S || !S.clim) return null;
     const dna = dnaOf(S),
@@ -17303,7 +17350,7 @@ export function wrappedInfo(state?: any) {
   } catch (e) {
     return null;
   } finally {
-    S = sv;
+    setS(sv);
   }
 }
 export function pledgeList() {
@@ -19113,7 +19160,7 @@ function succeed(k: any) {
     'good',
   );
   celebrate('succ', `Chapter ${S.gen}: ${o.name}`, `${prev} hands over ${S.co}.`);
-  M = null;
+  setM(null);
   save();
   render();
 }
@@ -19136,7 +19183,7 @@ function ageMonth() {
   }
   if (a >= 72 && !M && S.phase === 'hq' && !S.succForced) {
     S.succForced = 1;
-    M = { k: 'succ', forced: 1, opts: succOpts() };
+    setM({ k: 'succ', forced: 1, opts: succOpts() });
   }
 }
 function legacy() {
@@ -19274,7 +19321,7 @@ function endlessChoice(c: any) {
 }
 function empireInfo(state: any) {
   const sv = S;
-  S = state;
+  setS(state);
   try {
     const listed = !!S.listed;
     return {
@@ -19323,7 +19370,7 @@ function empireInfo(state: any) {
       year: yearNow(),
     };
   } finally {
-    S = sv;
+    setS(sv);
   }
 }
 
@@ -19692,7 +19739,7 @@ const ACTIONS = {
   },
   choose: (a: any) => {
     if (S.phase !== 'garage' || S.out || S.card === 'ai_wait') return 'not now';
-    if (M && M.k === 'evout') M = null;
+    if (M && M.k === 'evout') setM(null);
     /* a result already shown never lingers past the next choice */ const card = cardById(S.card),
       i = int(a.i, 0, 4);
     if (!card || i == null || !card.c[i]) return 'bad choice';
@@ -19740,7 +19787,7 @@ const ACTIONS = {
     if (S.phase !== 'hq' || !S.hold) return 'not now';
     const mi0 = S.mi || 0;
     let rest = monthEndsAt() - S.clock + 0.001;
-    HOLD_GO = true;
+    setHOLD_GO(true);
     try {
       while (rest > 0 && S.phase === 'hq' && (S.mi || 0) === mi0) {
         const d = Math.min(1, rest);
@@ -19748,7 +19795,7 @@ const ACTIONS = {
         rest -= d;
       }
     } finally {
-      HOLD_GO = false;
+      setHOLD_GO(false);
     }
     if ((S.mi || 0) > mi0) S.closedMi = mi0;
   },
@@ -19784,7 +19831,7 @@ const ACTIONS = {
     const nb = S.b.length,
       r = build(a.t, i, a.on === true);
     if (S.b.length > nb) cameo('build');
-    if (M && M.k === 'build') M = null;
+    if (M && M.k === 'build') setM(null);
     return r;
   },
   upgrade: (a: any) => {
@@ -19848,7 +19895,7 @@ const ACTIONS = {
     if (i == null || !M.e.c[i]) return 'bad choice';
     storyRead(M.e, a.rt);
     if (M.e.c[i].airChallenge) {
-      M = { k: 'event', e: challenge(S, M.e.c[i].target, cap()) };
+      setM({ k: 'event', e: challenge(S, M.e.c[i].target, cap()) });
       render();
       return;
     }
@@ -19859,13 +19906,13 @@ const ACTIONS = {
   attackMenu0: () => {
     if (S.phase !== 'hq' || S.clock < S.cd || M) return 'not now';
     const base = rivalP();
-    M = {
+    setM({
       k: 'attack',
       rv: [0.6, 1, 1.5].map((f) => {
         const p = Math.round(base * f * (0.85 + rng() * 0.3));
         return { n: RIV(), p, cost: Math.round(p * 7200) };
       }),
-    };
+    });
   },
   attack: (a: any) => {
     if (!M || M.k !== 'attack') return 'not now';
@@ -19875,7 +19922,7 @@ const ACTIONS = {
   },
   cityMenu: () => {
     if (S.phase !== 'hq' || S.clock < S.cd || M) return 'not now';
-    M = { k: 'city', rv: cityOpts() };
+    setM({ k: 'city', rv: cityOpts() });
   },
   expand: (a: any) => {
     if (!M || M.k !== 'city') return 'not now';
@@ -19931,7 +19978,7 @@ const ACTIONS = {
     if (S.phase !== 'hq' || M) return 'not now';
     if (founderAge() < 45 && (S.mi || 0) < 120)
       return no('Succession opens once you are 45 or have run the company for ten years');
-    M = { k: 'succ', opts: succOpts() };
+    setM({ k: 'succ', opts: succOpts() });
   },
   succeed: (a: any) => {
     if (!M || M.k !== 'succ') return 'not now';
@@ -20024,10 +20071,10 @@ const ACTIONS = {
     /* a tap on Sign is never lost to a pop-up that opened in the same moment: a notice closes, another investor's meeting is dropped, a decision without a deadline waits its turn */ if (
       M
     ) {
-      if (M.k === 'pitch' || INFO.includes(M.k)) M = null;
+      if (M.k === 'pitch' || INFO.includes(M.k)) setM(null);
       else if (M.k === 'event' && M.e && !S.pendingEv && !M.dl) {
         S.pendingEv = M.e;
-        M = null;
+        setM(null);
       } else return toast('Answer what is on screen first, then sign.') || 'not now';
     }
     const k = int(a.k, 0, 9);
@@ -20049,7 +20096,7 @@ const ACTIONS = {
     return exitAccept(k);
   },
   exitClose: () => {
-    if (M && M.k === 'exit') M = null;
+    if (M && M.k === 'exit') setM(null);
   },
   levers: (a: any) => {
     if (S.phase !== 'hq' && S.phase !== 'garage') return 'not now';
@@ -20068,11 +20115,11 @@ const ACTIONS = {
     return takeTerm(p);
   },
   walk: () => {
-    if (M && M.k === 'term' && !M.g.ipo) M = null;
+    if (M && M.k === 'term' && !M.g.ipo) setM(null);
     else if (M && M.k === 'term' && M.g.ipo && S.clim && ipoBook(M.conf).cov < 1.4) {
       /* a weak book: the founder waits instead of listing into it */ S.pcd = S.clock + 360;
       log('You held the IPO back: the book was too thin. The bankers will try again in three months.');
-      M = null;
+      setM(null);
     }
   },
   file: (a: any) => {
@@ -20094,7 +20141,7 @@ const ACTIONS = {
   },
   lastResult: () => {
     if (M || !S.res || !S.res.r) return 'not now';
-    M = { k: 'evout', r: S.res.r, learn: S.res.learn || '' };
+    setM({ k: 'evout', r: S.res.r, learn: S.res.learn || '' });
   },
   dismiss: (a: any) => {
     if (a && a.t && M && String(M.k).slice(0, 10) !== a.t) return;
@@ -20106,7 +20153,7 @@ const ACTIONS = {
         M.k === 'attack' ||
         M.k === 'city')
     )
-      M = null;
+      setM(null);
   },
   speed: (a: any) => {
     const v = int(a.v, 1, 3);
@@ -20117,7 +20164,7 @@ const ACTIONS = {
   },
 };
 function advanceNow(now: any, mode: any) {
-  NOWRT = now;
+  setNOWRT(now);
   alRefill(now);
   if (mode !== 'predict') {
     awayCheck(now);
@@ -20377,16 +20424,16 @@ function applyPack(id: any) {
   for (const k of Object.keys(INVTYPE)) delete (INVTYPE as any)[k];
   Object.assign(INVTYPE, BASEC.invtype);
   ACQ.splice(0, ACQ.length, ...BASEC.acq);
-  TAXR = BASEC.taxr;
+  setTAXR(BASEC.taxr);
   const P = PACKS[id];
   if (!P) {
-    PK = null;
-    CTRY = 'in';
+    setPK(null);
+    setCTRY('in');
     setLineup('in', null);
     return;
   }
-  PK = P;
-  CTRY = id;
+  setPK(P);
+  setCTRY(id);
   CITIES.splice(0, CITIES.length, ...P.cities);
   for (const k of Object.keys(CITYP)) delete CITYP[k];
   Object.assign(CITYP, P.cityp);
@@ -20397,7 +20444,7 @@ function applyPack(id: any) {
   for (const k of Object.keys(INVTYPE)) delete (INVTYPE as any)[k];
   Object.assign(INVTYPE, P.invtype);
   ACQ.splice(0, ACQ.length, ...P.acq);
-  TAXR = P.tax;
+  setTAXR(P.tax);
   for (const k of Object.keys(GSTR)) (GSTR as any)[k] = [k === 'food' ? P.vat.food : P.vat.def, P.vat.note];
   setLineup(id, P);
   REGS.forEach((x, i) => {
@@ -20493,11 +20540,11 @@ export { COUNTRY_LIST, PACKS };
 /* the trail's per-decision context (TRSC/TRME/TRALT) belongs to one call: never carry it into the next state, or another player's game */
 function bind(state: any) {
   applyPack(state.country || 'in');
-  S = state;
-  M = S.pending || null;
-  EV = [];
-  QUIET = false;
-  TRSC = TRME = TRALT = null;
+  setS(state);
+  setM(S.pending || null);
+  setEV([]);
+  setQUIET(false);
+  setTRSC(setTRME(setTRALT(null)));
   migrate();
   ensureCast();
 }
@@ -20572,10 +20619,10 @@ function finish(now: any) {
     reachSync();
     if (S.users > cap()) S.users = cap();
   }
-  if (M && (M.k === 'event' || M.k === 'scene')) M = soloNames(M);
+  if (M && (M.k === 'event' || M.k === 'scene')) setM(soloNames(M));
   if (M && M.k === 'scene' && Array.isArray(M.lines) && M.lines.some((l: any) => l && FAM_WHO.includes(l[0]))) {
     const L = noFam(M.lines);
-    if (L.length || M.text) M = { ...M, lines: L };
+    if (L.length || M.text) setM({ ...M, lines: L });
   }
   if (!M) nextScene();
   if (M && M.k === 'event' && M.e && !M.e.why) M.e = whyAll(M.e);
@@ -20593,7 +20640,7 @@ function finish(now: any) {
     if (S.log) for (let i = Math.max(0, S.log.length - 12); i < S.log.length; i++) deepNames(S.log[i]);
     /* a man as co-founder uses he/him/his; 'rather not say' uses they/them */ if (S.cofG === 'm' || S.cofG === 'n') {
       const nm = castName(S, 'priya');
-      M = cofounderLines(M, S.cofG, nm);
+      setM(cofounderLines(M, S.cofG, nm));
       if (S.out) S.out = cofounderLines(S.out, S.cofG, nm);
       if (S.log)
         for (let i = Math.max(0, S.log.length - 12); i < S.log.length; i++)
@@ -20639,10 +20686,10 @@ export type NewGameOptions = {
 
 /** Start a new company. */
 export function newGame(o: NewGameOptions) {
-  S = fresh();
-  M = null;
-  EV = [];
-  QUIET = false;
+  setS(fresh());
+  setM(null);
+  setEV([]);
+  setQUIET(false);
   applyPack(PACKS[o.country!] ? o.country : 'in');
   const sc = SECTORS.find((x) => x.id === o.sector) || SECTORS[0],
     lvl = Math.max(1, Math.min(8, Math.floor(o.lvl || 1)));
@@ -20774,12 +20821,12 @@ export function newGame(o: NewGameOptions) {
 }
 
 /** Apply one player action. Server-authoritative: always call this on the server with the stored state. */
-let ACT_NOW = 0;
+
 /* owned: the caller passes a state that act() itself just returned and nobody else holds (the next
    action of a batch), so it is changed in place instead of deep-cloned again */
 export function act(state: GameState, action: { type: string; [k: string]: any }, now: number, owned = false) {
   if (!(ACTIONS as any)[action.type]) return { error: 'unknown action', state, events: [] };
-  ACT_NOW = now;
+  setACT_NOW(now);
   bind(owned ? state : clone(state));
   advanceNow(now, 'live');
   /* the game ended while time caught up (broke, burnout...): the ending is the answer, not "bad building" for the tap that arrived with it */
@@ -20788,7 +20835,7 @@ export function act(state: GameState, action: { type: string; [k: string]: any }
     return { ...r, error: undefined };
   }
   /* a plain result has been on screen by the time you do anything else: never let it come back with the next answer */
-  if (M && M.k === 'evout' && M.r && !M.r.raise && !M.r.city && action.type !== 'dismiss') M = null;
+  if (M && M.k === 'evout' && M.r && !M.r.raise && !M.r.city && action.type !== 'dismiss') setM(null);
   const f = (ACTIONS as any)[action.type];
   if (!f) return { error: 'unknown action', state, events: [] };
   const tk = (TRAIL_T as any)[action.type] && S.clim ? trailLabel(action) : '',
@@ -20798,22 +20845,22 @@ export function act(state: GameState, action: { type: string; [k: string]: any }
     c0 = S.cash,
     u0 = S.users,
     m0 = S.morale;
-  TRSC = TRME = null;
-  TRAP = { n: 0, dc: 0, du: 0, dm: 0 };
+  setTRSC(setTRME(null));
+  setTRAP({ n: 0, dc: 0, du: 0, dm: 0 });
   let err;
   try {
     err = f(action);
   } finally {
     const tp = TRAP;
-    TRAP = null;
-    TRALT = _alt;
-    TRSC = _sc;
-    TRME = _me;
+    setTRAP(null);
+    setTRALT(_alt);
+    setTRSC(_sc);
+    setTRME(_me);
     if (tk && !(typeof err === 'string' && err)) {
       /* a choice's own effects when it had any; otherwise what the action itself cost */ const own = tp.n > 0;
       trailPush(tk, action.type, own ? tp.dc : S.cash - c0, own ? tp.du : S.users - u0, own ? tp.dm : S.morale - m0);
     }
-    TRALT = null;
+    setTRALT(null);
   }
   if (typeof err === 'string' && err && !['cash'].includes(err)) {
   }
@@ -20828,29 +20875,29 @@ export function act(state: GameState, action: { type: string; [k: string]: any }
     No random events, raids or story: the server's answer replaces this guess when it arrives. */
 export function predictAct(state: GameState, action: { type: string; [k: string]: any }, now: number) {
   bind(clone(state));
-  QUIET = true;
+  setQUIET(true);
   try {
     advanceNow(now, 'predict');
     const f = (ACTIONS as any)[action.type];
     if (!f) return { state, error: 'unknown action', toasts: [] };
-    EV = [];
+    setEV([]);
     const before = JSON.stringify([S, M]);
-    QUIET = false;
+    setQUIET(false);
     const err = f(action);
-    QUIET = true;
+    setQUIET(true);
     const changed = JSON.stringify([S, M]) !== before;
     const toasts = EV.filter((e: any) => e.t === 'toast').map((e: any) => e.m);
     const r = finish(now);
     return { state: r.state, error: typeof err === 'string' ? err : undefined, toasts, changed };
   } finally {
-    QUIET = false;
+    setQUIET(false);
   }
 }
 
 /** Advance real time (campus phase). mode 'predict' is for client-side display only: no raids, events or randomness. */
 export function advance(state: GameState, now: number, mode: 'live' | 'predict' = 'live', mutate = false) {
   bind(mutate ? state : clone(state));
-  if (mode === 'predict') QUIET = true;
+  if (mode === 'predict') setQUIET(true);
   /* a plain result belongs to the answer of the action that caused it: reopening or re-syncing never shows it again */ if (
     mode !== 'predict' &&
     M &&
@@ -20859,7 +20906,7 @@ export function advance(state: GameState, now: number, mode: 'live' | 'predict' 
     !M.r.raise &&
     !M.r.city
   )
-    M = null;
+    setM(null);
   advanceNow(now, mode);
   if (mode !== 'predict') {
     storyCheck();
@@ -20867,7 +20914,7 @@ export function advance(state: GameState, now: number, mode: 'live' | 'predict' 
     cinema();
   }
   const r = finish(now);
-  QUIET = false;
+  setQUIET(false);
   return r;
 }
 
@@ -20929,7 +20976,7 @@ export function grantDaily(state: GameState, n: number, now: number) {
   S.morale = clamp(S.morale + mo);
   S.hype = clamp(S.hype + hy);
   log(`Daily stand-up, day ${n}: the team is aligned. Morale +${mo}, hype +${hy}.`, 'good');
-  if (!M) M = { k: 'daily', n, bonus: 0, mo, hy };
+  if (!M) setM({ k: 'daily', n, bonus: 0, mo, hy });
   return finish(now);
 }
 
@@ -21103,7 +21150,7 @@ export function applyAiCard(state: GameState, raw: any, kind: 'card' | 'event', 
   } else {
     S.aiBusy = 0;
     if (c && S.phase === 'hq') {
-      if (!M) M = { k: 'event', e: c };
+      if (!M) setM({ k: 'event', e: c });
       else S.pendingEv = c;
     }
   }
@@ -21282,7 +21329,7 @@ export function applyAiMove(
     remember(e.title, mv, r.t);
     log(`${e.title}: ${r.t}`, verdict === 'bad' ? 'bad' : 'good');
     snd(verdict === 'bad' ? 'bad' : 'ok');
-    M = { k: 'evout', r };
+    setM({ k: 'evout', r });
   }
   storyCheck();
   checkAch();
@@ -21372,13 +21419,13 @@ export function grantBoost(state: GameState, secs: number, now: number) {
   if (S.phase !== 'hq') return { ...finish(now), error: 'campus only' };
   const c0 = S.cash;
   let dt = Math.max(0, Math.min(600, secs));
-  QUIET = true;
+  setQUIET(true);
   while (dt > 0) {
     const d = Math.min(1, dt);
     tick(d, 'offline');
     dt -= d;
   }
-  QUIET = false;
+  setQUIET(false);
   const dc = Math.round(S.cash - c0);
   log(`Investor-day boost: ${Math.round(secs / 60)} minutes of progress instantly (+${money(dc)}).`, 'good');
   toast(`Boost: +${money(dc)}`);
@@ -21422,7 +21469,7 @@ export function injectLive(
     S.liveCard = c;
     S.q = ['live', ...S.q.filter((x: any) => x !== 'live')];
   } else {
-    if (!M) M = { k: 'event', e: c };
+    if (!M) setM({ k: 'event', e: c });
     else S.pendingEv = c;
   }
   const r = finish(now);
@@ -21463,13 +21510,13 @@ function attackPlayer__(state: GameState, t: { name: string; co: string; defense
     stat('pvpWin');
     log(`Your cashback blitz on ${nm} worked: +${money(loot)} and ${tr} trophies.`, 'good');
     snd('win');
-    M = { k: 'evout', r: { t: `You beat ${nm}! +${money(loot)}, +${tr} trophies.`, fx: {} } };
+    setM({ k: 'evout', r: { t: `You beat ${nm}! +${money(loot)}, +${tr} trophies.`, fx: {} } });
   } else {
     S.morale = clamp(S.morale - 5);
     S.trophies = Math.max(0, S.trophies - 4);
     log(`${nm} held their ground. Your raid cost ${money(cost)}.`, 'bad');
     snd('bad');
-    M = { k: 'evout', r: { t: `${nm}'s defences held. The ${money(cost)} campaign is gone.`, fx: {} } };
+    setM({ k: 'evout', r: { t: `${nm}'s defences held. The ${money(cost)} campaign is gone.`, fx: {} } });
   }
   S.lastPvp = { won, loot };
   return finish(now);
@@ -21511,7 +21558,7 @@ export function applyRaids(
   );
   const m = { k: 'raided', list, lost: lostCash };
   cameo('crisis');
-  if (!M) M = m;
+  if (!M) setM(m);
   else (S.sceneQ = S.sceneQ || []).push(m);
   const r = finish(now);
   S.ts = ts;
@@ -21533,8 +21580,8 @@ export function introState() {
 /** Read-only helpers for the client UI: call bindView(state) first. */
 export function bindView(state: GameState) {
   applyPack(state.country || 'in');
-  S = state;
-  M = state.pending || null;
+  setS(state);
+  setM(state.pending || null);
   try {
     reachMigrate();
   } catch (e) {}
@@ -21621,7 +21668,7 @@ export {
 /** The founder's trail for the "What happened" chart: cash month by month, every decision on it, and the turning points. */
 export function trailInfo(state?: any) {
   const sv = S;
-  if (state) S = state;
+  if (state) setS(state);
   try {
     if (!S || !S.clim) return null;
     const tr = S.trail || [],
@@ -21647,21 +21694,21 @@ export function trailInfo(state?: any) {
       },
     };
   } finally {
-    S = sv;
+    setS(sv);
   }
 }
 /** The founder's report card: this run's decisions next to what experienced founders do, and the real first steps. */
 /** Company review: the run's key decisions marked brilliant to blunder, with what the better option was. */
 export function reviewInfo(state?: any) {
   const sv = S;
-  if (state) S = state;
+  if (state) setS(state);
   try {
     if (!S || !S.clim) return null;
     return reviewGame(S.revj || []);
   } catch (e) {
     return null;
   } finally {
-    S = sv;
+    setS(sv);
   }
 }
 export function reportInfo() {
@@ -21809,14 +21856,14 @@ export function forecast(state: any, o: { months?: number; runs?: number; plans?
         st.pending = null;
         st.lev = { ...base, ...sc.lev };
         bind(st);
-        QUIET = true;
-        M = null;
+        setQUIET(true);
+        setM(null);
         const m0 = S.mi || 0,
           target = m0 + months;
         let g = 0,
           brokeAt = null;
         while ((S.mi || 0) < target && S.phase === 'hq' && g++ < months * 140) {
-          M = null;
+          setM(null);
           S.pending = null;
           tick(1, 'live');
           if (brokeAt == null && S.cash <= 0) brokeAt = Math.max(1, (S.mi || 0) - m0 + 1);
@@ -21847,9 +21894,9 @@ export function forecast(state: any, o: { months?: number; runs?: number; plans?
       });
     }
   } finally {
-    S = prevS;
-    M = prevM;
-    QUIET = prevQ;
+    setS(prevS);
+    setM(prevM);
+    setQUIET(prevQ);
   }
   return res;
 }
@@ -22339,13 +22386,13 @@ export const _test = {
   scaleDrag,
   live: (st: any, now: number) => {
     bind(clone(st));
-    NOWRT = now;
+    setNOWRT(now);
     liveAdd();
     return finish(now).state;
   },
   yearEnd: (st: any, name: string) => {
     bind(st);
-    M = null;
+    setM(null);
     yearEndCard(name, S.fin.fys[name]);
     const r = finish(ACT_NOW || 0);
     return r.state;
@@ -22357,11 +22404,11 @@ export const _test = {
   odds: (st: any, e: any, i: number) => {
     bind(st);
     const m0 = M;
-    M = { k: 'event', e };
+    setM({ k: 'event', e });
     try {
       return oddsNow(e.c[i]);
     } finally {
-      M = m0;
+      setM(m0);
     }
   },
   chal: () => CHAL,
