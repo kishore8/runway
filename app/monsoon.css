@@ -520,6 +520,9 @@ button.rw-chain:hover,button.rw-chain:focus-visible{border-color:#ffce88;outline
 .ph-intro #pitch :is(small,dt){display:block;color:#ffce8c;font:700 11px/1.5 var(--fb);letter-spacing:.09em;text-transform:uppercase}
 .ph-intro .venture-preview{display:grid;grid-template-columns:2fr 3fr;gap:14px;margin:12px 0 0;border-top:1px solid #ffffff25;padding-top:10px}
 .ph-intro .venture-preview dd{margin:0;font-size:14px;line-height:1.3;color:#e4efff}
+/* the business in numbers: who pays, currency, market, margin, growth, sales time, risks */
+.ph-intro .sector-profile{grid-template-columns:1fr 1fr;row-gap:8px}
+.ph-intro .sector-profile div:last-child{grid-column:1/-1}
 .ph-intro .founder-sign{display:grid;gap:7px;padding:22px 18px;border-radius:12px;background:linear-gradient(90deg,#061428f7,#061428a6),url('/runway/campus.webp') center 48% / cover;color:#eff6ff;border:1px solid #4b5d76;overflow-wrap:anywhere;margin-bottom:15px}
 .ph-intro .founder-sign strong{font:700 clamp(28px,3vw,42px)/1 var(--fd);color:#ffd392}
 .ph-intro .founder-sign span{font-size:14px}

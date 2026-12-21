@@ -35,6 +35,10 @@ const KIND: Record<string, any> = {
   health: { w: 'partner', sfx: ['Hospital', 'Clinics', 'Diagnostics', 'Pharmacies', 'Insurance', 'Medical College', 'Care Homes', 'Labs'] },
   edu: { w: 'partner', sfx: ['School', 'College', 'Institute', 'Coaching Centre', 'University', 'Academy', 'Skills Council', 'Corporate Training'] },
   // sectors that share a business type but not its customers
+  aiglobal: { w: 'client', sfx: ['Outfitters', 'Supply Co.', 'Home Goods', 'Candle Co.', 'Coffee Roasters', 'Pet Supply', 'Skincare Co.', 'Bike Shop'] },
+  insure: { w: 'partner', sfx: ['Life Insurance', 'General Insurance', 'Mutual Fund', 'Bank', 'Health Insurance', 'Co-operative Bank', 'Payroll Services', 'Employers'] },
+  gaming: { w: 'partner', sfx: ['Studios', 'Media', 'Telecom', 'Brands', 'Audio', 'Entertainment', 'Records', 'Publishing'] },
+  deeptech: { w: 'buyer', sfx: ['Police', 'Disaster Response Force', 'Army Command', 'Forest Department', 'Border Force', 'Coast Guard', 'Power Grid', 'Mining Corporation'] },
   agri: { w: 'buyer', sfx: ['Food Processors', 'Supermarkets', 'Wholesale Traders', 'Hotels', 'Flour Mills', 'Exporters', 'Restaurants', 'Caterers'] },
   pet: { w: 'retailer', sfx: ['Pet Stores', 'Vets', 'Kennels', 'Groomers', 'Pet Hotels', 'Pet Superstore', 'Dog Daycare', 'Rescue Centre'] },
   property: { w: 'developer', sfx: ['Developers', 'Builders', 'Realty', 'Estates', 'Homes', 'Housing', 'Infra', 'Properties'] },

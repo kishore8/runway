@@ -15,8 +15,12 @@
  * countries see them converted. Effects: cash, cashPct, users, usersPct, hype, morale, own, opsPct, salPct.
  */
 import type { HqEvent } from './events.ts';
+import { profileOf } from './sector-profile.ts';
 
 const F = (S: any, k: string) => S.flags && S.flags[k];
+/* earns enough in dollars for the exchange rate to matter: the business itself, or a branch abroad that is trading */
+const dollarBiz = (S: any) => profileOf(S.sector).usd >= 0.3 || (S.abroad || []).some((x: any) => x.live);
+const locked = (S: any) => typeof F(S, 'fxLock') === 'number' && (S.mi || 0) - (F(S, 'fxLockAt') ?? -99) < 12;
 const risky = (S: any) => { const s = S.style || {}; return (s.risk || 0) >= 6 && (s.risk || 0) > (s.safe || 0) * 1.2; };
 const careful = (S: any) => { const s = S.style || {}; return (s.safe || 0) >= 10 && (s.risk || 0) * 3 < (s.safe || 0); };
 const cities = (S: any) => (S.cities || []).length;
@@ -250,4 +254,93 @@ export const H_EXTRA: HqEvent[] = [
     text: 'The minimum salary for foreign professionals has gone up. Three of your people fall below it.', c: [
       { l: 'Raise their pay', fx: { salPct: 3, morale: 4 }, t: 'Everyone stays.' },
       { l: 'Hire locally instead', fx: { morale: -6, usersPct: -1 }, t: 'Slower hiring for a quarter.' }] },
+
+  // ---- money in dollars (sector-profile.ts): businesses that earn abroad, or have a branch abroad ----
+  { title: 'Your bank offers to lock the dollar rate', when: (S) => ctry(S) === 'in' && dollarBiz(S) && !locked(S),
+    need: (X) => X.usdRev > 0,
+    dyn: (X, e) => { const fee = Math.max(20000, Math.round(X.usdRev * 12 * X.fx * 0.01 / 1000) * 1000);
+      return { ...e, text: `The rupee is at ₹${X.fx} to the dollar. You invoice about $${Math.round(X.usdRev).toLocaleString('en-IN')} a month. Your bank can fix the rate for the next twelve months for a fee of ${X.money(fee)}.`,
+        c: [{ ...e.c[0], l: `Lock ₹${X.fx} for a year (${X.money(fee)})`, fx: { cash: -fee }, flag: { fxLock: X.fx } }, e.c[1]] }; },
+    text: 'Your bank can fix your dollar rate for the next twelve months, for a fee.', c: [
+      { l: 'Lock the rate for a year', fx: { cash: -100000 }, flag: { fxLock: 85 }, t: 'Whatever the rupee does now, your dollar invoices are worth the same in rupees for a year.' },
+      { l: 'Stay exposed to the rupee', odds: .5, win: { fx: { cashPct: 1 }, flag: { fxShock: 0.04 }, t: 'The rupee weakens. Every dollar invoice is now worth more in rupees.' },
+        lose: { fx: { cashPct: -1 }, flag: { fxShock: -0.05 }, t: 'The rupee strengthens. Every dollar invoice is now worth less in rupees.' } }] },
+  { title: 'The rupee jumps against the dollar', when: (S) => ctry(S) === 'in' && dollarBiz(S) && !locked(S),
+    text: 'The rupee gained 6% in a fortnight after a wave of foreign investment. Your sales abroad are suddenly worth less in rupees, and your costs at home have not moved.', c: [
+      { l: 'Raise dollar prices for new customers', fx: { usersPct: -3, hype: -1 }, flag: { fxShock: -0.06 }, t: 'Existing customers keep their price. Fewer new stores sign up.' },
+      { l: 'Move dollar costs to Indian suppliers', fx: { morale: -5, cashPct: 1 }, flag: { fxShock: -0.06 }, t: 'Cheaper in rupees. The switch takes the team\'s attention for a month.' },
+      { l: 'Absorb it and wait for the rupee to turn', fx: { cashPct: -2 }, flag: { fxShock: -0.06 }, t: 'Margins are thinner for a few months. Nothing changes for customers.' }] },
+
+  // ---- AI for global customers ----
+  { title: 'Your AI bill doubled', sec: 'aiglobal',
+    text: 'Your model provider raised prices, and US stores are sending more questions than ever. Your AI bill, paid in dollars, has doubled in three months.', c: [
+      { l: 'Switch to a cheaper open model', odds: .6, win: { fx: { cashPct: 3 }, t: 'Answers stay just as good. The bill halves.' }, lose: { fx: { usersPct: -4, hype: -3 }, t: 'The answers get noticeably worse. Two stores pause.' } },
+      { l: 'Charge heavy users more', fx: { usersPct: -3, cashPct: 2 }, t: 'The biggest stores pay more. A few small ones leave.' },
+      { l: 'Absorb it to keep growing', fx: { cashPct: -4, usersPct: 2 }, t: 'Customers notice nothing. Your margin does.' }] },
+  { title: 'A big platform shipped your feature for free', sec: 'aiglobal',
+    text: 'The store platform most of your customers use just launched its own AI support agent, free for every store. Your sales calls now start with "why should we pay you?"', c: [
+      { l: 'Move up to bigger stores with harder problems', fx: { usersPct: -6, hype: 3, cashPct: 2 }, t: 'Fewer customers, bigger contracts, and a product the free tool cannot match.' },
+      { l: 'Cut your price', fx: { cashPct: -3, usersPct: 2 }, t: 'You keep most stores. Each one is worth less.' },
+      { l: 'Specialise in one kind of store', odds: .55, win: { fx: { usersPct: 5, hype: 5 }, t: 'Pet stores love an agent that knows every breed. Word spreads in their forums.' }, lose: { fx: { usersPct: -5 }, t: 'The niche is too small to make up for the stores you lost.' } }] },
+  { title: 'A European chain wants security proof', sec: 'aiglobal',
+    text: 'A chain of forty stores in Germany wants to sign, but only after a SOC 2 audit and proof that you follow GDPR. The audit takes months and costs about $30,000.', c: [
+      { l: 'Do the audit now (about $30,000)', fx: { cash: -2500000, hype: 4, usersPct: 3 }, t: 'Four months of paperwork. The chain signs, and the audit opens other doors.' },
+      { l: 'Promise the audit next year', odds: .5, win: { fx: { usersPct: 2 }, t: 'They sign on your promise, with a clause to leave if you miss it.' }, lose: { fx: { usersPct: -2, hype: -2 }, t: 'Their security team says no. They tell their partners why.' } },
+      { l: 'Stay out of Europe for now', fx: { morale: 3, usersPct: -1 }, t: 'The team stays focused on the US. One big logo goes to a rival.' }] },
+  { title: 'US hours are wearing the team down', sec: 'aiglobal',
+    text: 'Your best stores are in California, so your support team works until 4 a.m. India time. Two people have asked to move to day shifts.', c: [
+      { l: 'Hire a small team in the US', fx: { cash: -1800000, morale: 6 }, t: 'Expensive, and paid in dollars. Nights in Bengaluru are quiet again.' },
+      { l: 'Rotate night shifts with extra pay', fx: { morale: -3, cashPct: -1, usersPct: 1 }, t: 'Fair, and tiring. Customers get answers at any hour.' },
+      { l: 'Let the AI handle nights, people check in the morning', odds: .6, win: { fx: { morale: 5 }, t: 'Nobody notices the difference.' }, lose: { fx: { usersPct: -4, hype: -3 }, t: 'One bad night answer goes viral among store owners.' } }] },
+
+  // ---- insurtech and wealth ----
+  { title: 'The regulator flags your sales screen', sec: 'insure',
+    text: 'IRDAI says your "Buy in 2 minutes" screen hides the exclusions. You have thirty days to respond.', c: [
+      { l: 'Redesign it so every exclusion is on screen', fx: { usersPct: -4, hype: 3 }, t: 'Fewer people buy on impulse. Complaints fall almost to zero.' },
+      { l: 'Argue that the exclusions are one tap away', odds: .4, win: { fx: { hype: 1 }, t: 'The regulator accepts a small change.' }, lose: { fx: { cash: -1500000, hype: -6 }, t: 'A penalty, and a news story about hidden exclusions.' } },
+      { l: 'Pause sales on that screen while you fix it', fx: { usersPct: -2, cashPct: -2, morale: 2 }, t: 'A quiet month. The team rebuilds it properly.' }] },
+  { title: 'A big bank wants to sell your policies', sec: 'insure',
+    text: 'A national bank wants to offer your policies to its customers at every branch. It wants 30% of every premium and its own branding on the app.', c: [
+      { l: 'Sign the bank deal', fx: { usersPct: 9, cashPct: -3, hype: -2 }, t: 'Policies sell across the country. Customers think they bought from the bank.' },
+      { l: 'Offer it only for one product', fx: { usersPct: 4, cashPct: -1 }, t: 'A smaller deal you can learn from.' },
+      { l: 'Keep selling only under your name', fx: { morale: 3, hype: 2 }, t: 'Slower, and every customer knows who you are.' }] },
+  { title: 'Markets fall 15% in a month', sec: 'insure',
+    text: 'Your first-time savers are watching their mutual fund balances drop. Many have never seen a market fall before, and the withdrawal button is getting a lot of taps.', c: [
+      { l: 'Call every saver yourselves', fx: { morale: -4, hype: 4, usersPct: -1 }, t: 'Exhausting. Most stay, and some invest more.' },
+      { l: 'Send one calm email with the long-term chart', fx: { usersPct: -4 }, t: 'Cheap and sensible. A lot of people withdraw anyway.' },
+      { l: 'Pause new fund sales until markets settle', fx: { usersPct: -2, hype: -2, cashPct: 1 }, t: 'Nobody new loses money with you this month. Growth stops.' }] },
+
+  // ---- games and creators ----
+  { title: 'A partner wants to add cash contests', sec: 'gaming',
+    text: 'A sponsor offers big money to add contests where players pay to enter and win cash. Real-money games are banned in India, but he says calling them "rewards" is fine.', c: [
+      { l: 'Say no', fx: { morale: 2 }, t: 'You lose the sponsor. The team is relieved.' },
+      { l: 'Run free contests with sponsored prizes instead', fx: { cash: -800000, usersPct: 4 }, t: 'Legal, popular and expensive.' },
+      { l: 'Add the "rewards" quietly', odds: .3, win: { fx: { usersPct: 10, cashPct: 3 }, t: 'Nobody notices, for now.' }, lose: { fx: { hype: -15, usersPct: -10 }, t: 'The app is pulled from the store while the ministry investigates.' } }] },
+  { title: 'Your hit series is ending', sec: 'gaming',
+    text: 'Your most popular story has three episodes left. Half your paying listeners came for it.', c: [
+      { l: 'Make a spin-off with the same characters', fx: { cash: -1200000, usersPct: 3 }, t: 'Fans follow the characters. Fewer than you hoped.' },
+      { l: 'Bet on a brand-new title', odds: .4, win: { fx: { usersPct: 12, hype: 8 }, t: 'A new hit. The studio has proved it is more than one story.' }, lose: { fx: { usersPct: -6 }, t: 'The new title never takes off. Listeners drift away.' } },
+      { l: 'Stretch the season with extra episodes', fx: { usersPct: 2, hype: -4 }, t: 'Coins keep coming. Reviews say the story has lost its way.' }] },
+  { title: 'A big creator wants a share of every coin', sec: 'gaming',
+    text: 'A creator with ten million followers will promote you for a month in exchange for 30% of the coins her fans spend.', c: [
+      { l: 'Give her the 30%', fx: { usersPct: 8, cashPct: -2 }, t: 'A flood of new listeners, and a large share going to her.' },
+      { l: 'Offer a fixed fee instead', fx: { cash: -1500000, usersPct: 4 }, t: 'She agrees to a shorter campaign.' },
+      { l: 'Grow without her', fx: { morale: 1 }, t: 'Slower, and every coin is yours.' }] },
+
+  // ---- drones and defence tech ----
+  { title: 'A tender wants the lowest price', sec: 'deeptech',
+    text: 'A state police force wants 40 drones. The tender goes to the lowest price that passes the trial.', c: [
+      { l: 'Bid low to win the volume', odds: .6, win: { fx: { usersPct: 10, cashPct: -3 }, t: 'You win, at a margin that hurts. Forty drones in service is a reference every buyer asks for.' }, lose: { fx: { cashPct: -1, hype: -2 }, t: 'A rival bids even lower.' } },
+      { l: 'Bid on quality and longer warranty', odds: .3, win: { fx: { usersPct: 8, hype: 6 }, t: 'The committee writes a quality clause in. You win at a healthy price.' }, lose: { fx: { morale: -3 }, t: 'The lowest price wins, as the rules said it would.' } },
+      { l: 'Skip it and wait for a better tender', fx: { morale: 2, hype: -1 }, t: 'The team keeps working on the next model.' }] },
+  { title: 'An export enquiry from abroad', sec: 'deeptech',
+    text: 'A disaster agency in Southeast Asia wants twenty drones, paid in dollars. You need an export licence first, and the order is half your yearly revenue.', c: [
+      { l: 'Apply for the licence and take the order', odds: .7, win: { fx: { cash: -800000, usersPct: 6, hype: 6 }, t: 'The licence comes through. Your first dollar order flies out.' }, lose: { fx: { cash: -800000, morale: -3 }, t: 'The licence takes too long. They buy elsewhere.' } },
+      { l: 'Decline and focus on Indian tenders', fx: { morale: 2 }, t: 'One less thing to manage. The dollars go to someone else.' },
+      { l: 'Sell through an exporter who holds a licence', fx: { usersPct: 3, cashPct: -1 }, t: 'Fast and simple. The exporter keeps a big share.' }] },
+  { title: 'The ministry has not paid for nine months', sec: 'deeptech',
+    text: 'You delivered thirty drones to a ministry last year. The payment is still "under process". Salaries are due.', c: [
+      { l: 'Borrow against the order', fx: { cashPct: 5 }, later: 'ministryInterest', t: 'The bank lends against the government order. Interest starts now.' },
+      { l: 'Wait and cut costs', fx: { cashPct: -2, morale: -4 }, later: 'lateClientPays', t: 'A tight few months. The money will come, eventually.' },
+      { l: 'Pause production until you are paid', fx: { usersPct: -4, morale: -2, cashPct: 1 }, t: 'Cash holds. Other buyers hear that you paused.' }] },
 ];

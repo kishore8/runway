@@ -19,6 +19,9 @@ export const COUNTRY_LIST = [{ id: 'in', name: 'India', flag: '🇮🇳' }, ...O
 
 // Only affects public onboarding. Existing companies still load their own country packs.
 export const INDIA_ONLY_STARTS = true;
+// Separate from where companies start: an Indian company can still open a branch abroad later (after Series B or a
+// listing). Turning this off closes expansion; branches already open keep trading.
+export const ABROAD_EXPANSION = true;
 export function startingMarket(saved: string | null) {
   return !INDIA_ONLY_STARTS && saved && COUNTRY_LIST.some(c => c.id === saved) ? saved : 'in';
 }

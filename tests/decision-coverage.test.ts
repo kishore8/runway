@@ -16,7 +16,7 @@ function move(s:any,a:any){
  return r.state as any
 }
 test('marketing, campaign and finance quotes stay finite across Indian sectors without creating follow-ups',()=>{
- assert.equal(LINEUP_IN.length,16)
+ assert.equal(LINEUP_IN.length,20)
  for(const entry of LINEUP_IN){
   const sector=typeof entry==='string'?entry:entry.id
   const s=start({sector})

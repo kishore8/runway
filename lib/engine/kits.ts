@@ -428,6 +428,47 @@ export const KITS: Record<string, Kit> = {
     r: { eng: L('Software engineer'), rep: L('Account executive'), mkt: L('Content marketer'), sup: L('Customer success manager'), pm: L('Product manager'), ops: L('DevOps engineer'), sec: L('Security engineer'), law: L('Legal and contracts') },
     no: B2B_NO, first: ['eng', 'pm', 'rep', 'sup'],
   },
+  aiglobal: {
+    b: {
+      farm: L('Cloud and GPUs', 'Runs the agent for every store, billed in dollars.', 'GPU'), lab: L('Agent Engineering', 'Builds the agent and its integrations.', '</>'),
+      sales: L('US Sales Desk', 'Account executives working US hours.'), mkt: L('Global Marketing', 'App store listings, partner marketplaces and search ads abroad.', 'AD'),
+      hub: L('Customer Success (US hours)', 'Night shifts that keep US stores happy.', 'CS'), shield: L('Security and Privacy', 'SOC 2 audits and GDPR for European stores.', '§'),
+      ai: L('Model Lab', 'Evaluates models and cuts the cost of every answer.', 'AI'),
+    },
+    r: { eng: L('AI engineer'), rep: L('US account executive'), mkt: L('Growth marketer'), sup: L('Customer success (night shift)'), pm: L('Product manager'), ops: L('ML infrastructure engineer'), sec: L('Security and compliance lead'), law: L('Contracts and data counsel') },
+    no: B2B_NO, first: ['eng', 'rep', 'sup', 'pm'],
+  },
+  insure: {
+    b: {
+      farm: L('Policy Platform', 'Quotes, KYC and payments for every policy.', 'DB'), lab: L('Product Lab', 'Plain-language policies and the app.', '</>'),
+      sales: L('Advisor Desk', 'Licensed advisors who explain policies on a call.'), mkt: L('Trust Marketing', 'Explainers, reviews and referrals.', 'AD'),
+      hub: L('Claims Help Desk', 'Helps families file claims and chases insurers.', 'HELP'), shield: L('Compliance Office', 'IRDAI and SEBI licences, audits and complaint handling.', '§'),
+      ai: L('Risk AI', 'Spots fraud and prices risk.', 'AI'), acad: L('Advisor Training', 'Licences and training so advisors never mis-sell.', 'EDU'),
+    },
+    r: { eng: L('Platform engineer'), rep: L('Licensed advisor'), mkt: L('Growth marketer'), sup: L('Claims support'), pm: L('Insurance product manager'), ops: L('Policy operations'), sec: L('Fraud and risk analyst'), law: L('Compliance officer') },
+    no: ['wh', 'studio', 'gym'], first: ['law', 'eng', 'rep', 'sup'],
+  },
+  gaming: {
+    b: {
+      farm: L('Game Servers', 'Streams episodes and runs games for every player.', 'DB'), lab: L('Story and Game Studio', 'Writers, voice artists and game designers.', '</>'),
+      sales: L('Brand Partnerships', 'Sponsors and in-story brand deals.'), mkt: L('Player Marketing', 'Creators, trailers and app store ads.', 'AD'),
+      hub: L('Community Team', 'Answers players and runs fan events.', 'HELP'), shield: L('Trust and Safety', 'Content rules, age checks and gaming law.', '§'),
+      ai: L('Recommendation AI', 'Picks the next story each player will love.', 'AI'), studio: L('Voice Studio', 'Records episodes in a dozen languages.', 'BRAND'),
+    },
+    r: { eng: L('Game engineer'), rep: L('Partnerships manager'), mkt: L('Player growth marketer'), sup: L('Community manager'), pm: L('Live-ops producer'), ops: L('Server operations'), sec: L('Trust and safety lead'), law: L('Legal counsel') },
+    no: SOFT_NO, first: ['eng', 'pm', 'mkt', 'sup'],
+  },
+  deeptech: {
+    b: {
+      farm: L('Assembly Line', 'Builds airframes, motors and payloads into drones.', 'MAKE'), wh: L('Parts Store', 'Imported sensors and chips, kept in stock for tenders.', 'STOCK'),
+      lab: L('Flight R&D', 'Airframes, autopilot and camera payloads.', 'R&D'), sales: L('Government Sales', 'Tenders, trials and paperwork with forces and states.'),
+      mkt: L('Demos and Expos', 'Field demos and defence expos.', 'AD'), hub: L('Field Service', 'Repairs drones where they fly.', 'FIX'),
+      shield: L('Certification Office', 'Type certificates and approvals before any drone flies.', '§'), ai: L('Autonomy Lab', 'Navigation, tracking and target recognition.', 'AI'),
+      acad: L('Pilot Training School', 'Trains the operators who fly your drones.', 'EDU'),
+    },
+    r: { eng: L('Aerospace engineer'), rep: L('Government sales lead'), mkt: L('Defence marketing'), sup: L('Field technician'), des: L('Airframe designer'), pm: L('Programme manager'), ops: L('Production manager'), sec: L('Security clearance officer'), law: L('Tender and contracts lead') },
+    no: ['studio', 'gym'], first: ['eng', 'des', 'rep', 'law'],
+  },
   aiapp: {
     b: {
       farm: L('GPU Capacity', 'Rented GPUs that run the models: more GPUs, more users at once.', 'GPU'), lab: L('Product Engineering', 'The app people use.', '</>'),

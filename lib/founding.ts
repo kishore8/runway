@@ -20,6 +20,9 @@ export const groups = [
     ['upi', 'Fintech', 'Get shops to switch. Each payment earns you very little.'],
     ['health', 'Healthtech', 'Earn patients’ trust while meeting strict standards.'],
     ['edtech', 'Edtech', 'Turn a first lesson into a reason to keep learning.'],
+    ['aiglobal', 'AI for global customers', 'Sell to stores abroad in dollars while your AI bills grow too.'],
+    ['insure', 'Insurtech and wealth', 'Win first-time savers who have never trusted an app with money.'],
+    ['gaming', 'Games and creators', 'Find a hit, then keep players coming back.'],
   ] },
   { label: 'Brands', ideas: [
     ['skincare', 'Skincare', 'Build a following before ad costs eat your margin.'],
@@ -32,5 +35,6 @@ export const groups = [
     ['solar', 'Rooftop solar', 'Turn enquiries into completed installations.'],
     ['shoes', 'Footwear', 'Make enough on each pair to wait for repeat orders.'],
     ['prop', 'Proptech', 'Win trust before closing high-value property deals.'],
+    ['deeptech', 'Drones and defence', 'Survive long government tenders until the big orders land.'],
   ] },
 ] as const;

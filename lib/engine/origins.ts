@@ -26,7 +26,11 @@ export const campusPitch: Record<string,string> = {
   "logistics": "Three shops near campus asked if we can collect their parcels on the same trip.",
   "agri": "The mess will take tomatoes straight from the farm if we can deliver before breakfast.",
   "prop": "I found rooms for twelve classmates. This morning two landlords called me.",
-  "saas": "Our agent matched a month of invoices in one night. The accountant wants a demo."
+  "saas": "Our agent matched a month of invoices in one night. The accountant wants a demo.",
+  "aiglobal": "Our agent answered a US store's tickets overnight while they slept. They asked for an invoice in dollars.",
+  "insure": "Six hostel staff asked us which term plan to buy. We explained it on one page and they all signed up.",
+  "gaming": "Our horror story in Telugu has two thousand listeners on the hostel group. They want episode five tonight.",
+  "deeptech": "Our drone found a lost dog in the campus forest in ten minutes. The college security office wants one."
 }
 
 export const ORIGINS: Record<string, any> = {
