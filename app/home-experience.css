@@ -122,6 +122,14 @@ body:has(.first-night){background:#071321;color:#fff3db}
 
 /* the way back for a returning player: sign in, or continue */
 .lane-desk .lane-back{margin-top:6px}
+/* a returning player: the way back to their company, in place of the set-up form */
+.lane-desk form[hidden]{display:none}
+.lane-desk .lane-return{display:grid;gap:14px;margin-top:6px}
+.lane-desk .lane-welcome{margin:0;font:500 17px/1.45 var(--fb,sans-serif);color:#f4ead8}
+.lane-desk a.lane-go{text-decoration:none;box-sizing:border-box}
+.lane-desk .lane-wait{margin:18px 0}
+.lane-desk .lane-link{background:none;border:0;padding:0;font:inherit;color:#ffcf7a;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.lane-desk .lane-link:focus-visible{outline:2px solid #ffcf7a;outline-offset:3px;border-radius:3px}
 .lane-desk .lane-back a{color:#ffcf7a;font-weight:600;text-underline-offset:3px}
 .lane-desk .lane-back a:focus-visible{outline:2px solid #ffcf7a;outline-offset:3px;border-radius:3px}
 .lane-desk .lane-retry{margin:0 0 14px;text-align:left;color:#ffcf7a}
