@@ -6,6 +6,7 @@
  * Randomness comes from a seeded generator stored in the state, and the seed never leaves the server.
  * Typing is loose here on purpose (ported from the prototype); the exported API is typed below.
  */
+import { runwayLabel } from './runway-label.ts';
 import { cofounderLines, cofLines } from './cofounder.ts';
 import { G_MORE } from './scenarios.ts';
 import * as Year from './founder-year.ts';
@@ -659,8 +660,7 @@ const G: any[] = [
   {
     id: 'freelance',
     when: (S: any) => runwayM() < 6,
-    cause: (S: any) =>
-      `only about ${Math.max(1, Math.round(runwayM()))} months of cash left, and word got around that you take side work`,
+    cause: (S: any) => `only about ${runwayLabel(runwayM())} of cash left, and word got around that you take side work`,
     title: 'A freelance lifeline',
     text: 'An old client wants a website built in three weeks, for ₹4.5 lakh.',
     c: [
@@ -4885,7 +4885,10 @@ function smeOffer() {
 }
 const smeKeep = () => Math.round((S.own || 0) * (1 - LS.SME.float / 100) * 10) / 10;
 function smeChoice(o: LS.Offer) {
-  return { l: `List on ${smeBoard()} (sell ${LS.SME.float}%, raise ${money(o.raise - o.fee)})`, sme: 1 };
+  return {
+    l: `List on ${smeBoard()} (sell ${LS.SME.float}%, raise ${money(o.raise - o.fee)}) · 4 quarters and 2× price to prove it`,
+    sme: 1,
+  };
 }
 function smeList() {
   if (S.phase !== 'hq' || S.listed) return 'not now';
@@ -4911,12 +4914,13 @@ function smeList() {
   S.invDue = null;
   S.invAt = null;
   goPublic();
+  S.smeTarget = Math.round(S.ipoPx * SMALL_BOARD_MULTIPLE * 100) / 100;
   log(
-    `You sold ${p}% of ${S.co} on ${S.sme} and raised ${money(o.raise - o.fee)} after ${money(o.fee)} in fees. You own ${S.own}%. Report ${LS.SME.provenQuarters} quarters and hold the listing price, and this counts as a company that made it.`,
+    `You sold ${p}% of ${S.co} on ${S.sme} and raised ${money(o.raise - o.fee)} after ${money(o.fee)} in fees. You own ${S.own}%. Report ${LS.SME.provenQuarters} quarters, double the listing price and step down with stable service and a listing-quality profit record.`,
     'good',
   );
 }
-const smeProven = () => !S.sme || LS.proven(S.qn || 0, S.px || 0, S.ipoPx || 0);
+const smeProven = () => !S.sme || LS.proven(S.qn || 0, S.px || 0, S.smeTarget ?? S.ipoPx ?? 0);
 /* once: when the record first qualifies, the bankers say so. Listing is the founder's choice, not a milestone. */
 function smeStep() {
   if (!S.clim || S.phase !== 'hq' || S.listed || S.wasListed || M || QUIET || S.smeAsked || (S.mi || 0) < 48) return;
@@ -6072,13 +6076,14 @@ function finishMonth(card: any, pickL: any, r: any) {
     }
   }
   if (card.beat === 'angel') {
+    if (card.angel) S.firstAngelId = card.angel.id;
     if (!S.flags.angelMet) setFlags({ angelMet: 'custom' });
     if (r.stake > 0 && r.fx?.fund > 0) {
       const amount = r.fx.fund;
       capInit();
       dilute(r.stake / 100);
       S.cap.push({
-        n: 'First angel',
+        n: card.angel?.name || 'First angel',
         p: r.stake,
         kind: 'inv',
         round: 'Angel',
@@ -6524,6 +6529,7 @@ function angelMeeting() {
   return {
     id: 'arc',
     beat: 'angel',
+    ...(!PK ? { angel: Partners.firstAngel(S, hash) } : {}),
     title: 'Your first investment offer',
     evidence,
     text: response
@@ -8332,7 +8338,7 @@ export function adviceInfo() {
     add(
       10,
       advisor(),
-      `Only about ${Math.max(1, Math.round(rw))} months of cash left`,
+      `Only about ${runwayLabel(rw)} of cash left`,
       `${seasonOn ? 'The season push has to end early. ' : ''}Cut marketing to ${money(b)} now, chase every unpaid invoice, and start talking to investors or a lender this week. Survival first, growth second.`,
       lv({ budget: b }),
       `Cut marketing to ${money(b)}`,
@@ -8741,6 +8747,7 @@ function plateauEvent() {
     prof = ((S.fin && S.fin.months) || []).slice(-6).filter((x: any) => opNet(x) > 0).length >= 4,
     pe = Math.max(1, Math.round((a * Service.buyerMultiple(prof, S.service) * (clim().fm || 1)) / 1e5)) * 1e5,
     peMe = payout(pe),
+    rescue = exitReview('pe', listingRecord(S.fin?.months || []), S.service?.misses) === 'rescue',
     why = `Revenue has grown less than 12% in a year${prof ? ' while the company makes a profit' : ''}.${Service.backlog(S.service) ? ' The buyer cut its offer for the service backlog. A month closing at 60+ service clears it for future bids.' : ''}`;
   const grow: any[] = [
     {
@@ -8764,8 +8771,9 @@ function plateauEvent() {
   const c: any[] = [
     ...(final ? [] : grow),
     {
-      l: `Sell to a private equity firm for ${money(pe)} (${peMe > 0 ? `you get ${money(peMe)}` : 'investors are paid first: you get nothing'})`,
+      l: `Sell to a private equity firm for ${money(pe)} (${peMe > 0 ? `you get ${money(peMe)}` : 'investors are paid first: you get nothing'})${rescue ? ' · Rescue sale. You keep the payout but the backlog and weak earnings rule out a win.' : peMe >= LIFE_PAYOUT() ? ' · Winning sale' : ` · Below the ${money(LIFE_PAYOUT())} win target`}`,
       pe,
+      rescue,
       t: '',
     },
     {
@@ -9490,7 +9498,7 @@ export function decisionAdvice(c: any) {
     const d = dealOutlook();
     return d.board + '% chance to keep control' + (d.reason ? ' · ' + d.reason : '');
   }
-  if (c.sme) return 'You keep ' + smeKeep() + '% and report every quarter in public';
+  if (c.sme) return 'You keep ' + smeKeep() + '% and need 4 quarters and 2× the listing price to prove the listing';
   if (!c.fx || c.act === 'hire' || c.loan || c.sell || c.shut) return '';
   const cost = CX.costOf(c.fx, S.cash),
     after = campaignCash(S) - cost,
@@ -9837,6 +9845,8 @@ function evChoose0(i: any) {
     S.exitKind = 'pe';
     S.sold = c.pe;
     S.payout = payout(c.pe);
+    if (c.rescue) S.exitConcern = 'rescue';
+    else delete S.exitConcern;
     setM(null);
     return end('acq');
   }
@@ -10140,7 +10150,7 @@ function expand(k: any) {
   Growth.mark(S, 'launch');
   const partner = partnerNow();
   if (partner && expansionConflict(partner)) {
-    const line = breakFocus(partner, r.n);
+    const line = breakFocus(partner, r.n, S.mi);
     if (line) partnerMoment(partner, 'broken', line);
   }
   S.cash -= OUT(r.cost, 'raid', `Launch campaign in ${r.n}`);
@@ -10864,6 +10874,7 @@ function takeTerm(p: any) {
 /* ---------- fundraising: a real journey ---------- */
 /* --- Investors and partner meetings --- */
 import * as Partners from './partners.ts';
+import { SMALL_BOARD_MULTIPLE, exitReview, recovery } from './exit-review.ts';
 const INV = [
   {
     id: 'kaveri',
@@ -11047,7 +11058,11 @@ function raiseDeck__(i: any) {
   const pick = [...pool].sort(() => rng() - 0.5).slice(0, Math.min(6, pool.length));
   const slots = pick.map((x) => x.id);
   const ids = PK ? slots : Partners.shortlist(S, slots, hash);
-  if (!PK) S.lastShortlist = ids;
+  if (!PK) {
+    S.firstShortlist ??= ids;
+    S.previousShortlist = S.lastShortlist || [];
+    S.lastShortlist = ids;
+  }
   S.fr = {
     g: r,
     lead: LEADS[i][0],
@@ -11085,6 +11100,7 @@ function partnerPitch__(x: any) {
     gen = [...QS, ...(LOC() ? LOC().qs : [])].filter(indOK),
     genF = gen.filter((q: any) => !asked.includes(q.k)),
     qs = ownQs((genF.length >= 3 ? genF : gen).sort(() => rng() - 0.5).slice(0, 3), partner?.focus);
+  if (partner) for (const q of qs) if (q.k === 'own_use') q.q = Partners.spendingQuestion(partner, S, money);
   S.fr.askedQ = [...asked, ...qs.map((q: any) => String(q.k).replace(/^own_/, ''))].slice(-40);
   const hr = habitRep();
   const benchmark = growthBenchmark(S, usd(1000000));
@@ -12268,7 +12284,7 @@ function answer(i: any) {
   save();
   render();
 }
-/* Four ways to win (Dec 2026): a listing, a sale that changes your life (you personally take home at least ₹10 Cr,
+/* Four ways to win (Dec 2026): a healthy listed company, a non-rescue sale that changes your life (you personally take home at least ₹10 Cr,
    or the same in local money), a company you hand over after five or more years with a profitable record and a
    stake that is worth that same sum to you, or leading your market. Every other ending is a loss, however graceful. */
 const LIFE_PAYOUT = () => {
@@ -12295,8 +12311,15 @@ function handover() {
   return { record, stake, need, backlog, ok: record && stake >= need && !backlog };
 }
 export function retirementPreview() {
-  if (S.listed)
-    return { win: smeProven(), left: S.sme ? Math.max(0, LS.SME.provenQuarters - (S.qn || 0)) : 0, reason: '' };
+  if (S.listed) {
+    const record = listingRecord(S.fin?.months || []);
+    const reason = recovery(record, S.service?.misses);
+    return {
+      win: smeProven() && !exitReview('public', record, S.service?.misses),
+      left: S.sme ? Math.max(0, LS.SME.provenQuarters - (S.qn || 0)) : 0,
+      reason,
+    };
+  }
   const ho = handover();
   return {
     win: ho.ok,
@@ -12316,6 +12339,7 @@ function builtToLast() {
   return handover().ok;
 }
 function winKind(kind: any) {
+  if (S.exitConcern && (kind === 'ipo' || kind === 'acq' || kind === 'retire')) return '';
   if (kind === 'ipo') return smeProven() ? kind : '';
   if (kind === 'leader') return kind;
   if (kind === 'acq') return (S.payout || 0) >= LIFE_PAYOUT() ? 'acq' : '';
@@ -12332,6 +12356,12 @@ export function endWin(state?: any) {
   }
 }
 function end(kind: any) {
+  // Never re-grade an already completed save from its trimmed financial history.
+  if (kind === 'ipo' || (kind === 'retire' && S.listed)) {
+    const risk = exitReview('public', listingRecord(S.fin?.months || []), S.service?.misses);
+    if (risk) S.exitConcern = risk;
+    else delete S.exitConcern;
+  }
   if (kind === 'retire') {
     const ho = handover();
     S.lastWin = ho.ok ? 1 : 0;
@@ -15899,6 +15929,7 @@ function personRemember(p: any, m: any, c: any, late: any) {
         p.xp = (p.xp || 0) + 3;
         recordPage('first-launch', p.n + ' led the launch', 'I kept that receipt. You kept your word.', 'opsl', p.n);
       }
+      p.pledgeReview = { at: mi, kept, what: p.pr.what };
       if (!p.career && p.role !== 'cofounder') p.career = { at: mi, kept, what: p.pr.what, stage: 'waiting' };
       Track.remember(S, 'team', p.n + ' · ' + p.pr.what, kept);
       if (kept) d.kept = (d.kept || 0) + 1;
@@ -18453,6 +18484,8 @@ export type NewGameOptions = {
   climKey?: string;
   origin?: string;
   prevCo?: string;
+  priorAngel?: string;
+  priorFunds?: string[];
   priorChoice?: 'counter' | 'bootstrap' | 'service';
   team?: boolean;
   pledge?: string;
@@ -18498,6 +18531,8 @@ export function newGame(o: NewGameOptions) {
   S.origin = ORIGINS[o.origin!] ? o.origin : 'laidoff';
   S.cofG = o.cofG === 'm' || o.cofG === 'n' ? o.cofG : 'f';
   S.prevCo = str(o.prevCo || '', 24);
+  if (o.priorAngel) S.priorAngel = o.priorAngel;
+  if (o.priorFunds?.length) S.lastShortlist = o.priorFunds.slice(0, 6);
   if (o.priorChoice && S.prevCo && S.origin === 'serial') S.priorChoice = o.priorChoice;
   {
     const st = ORG().start;
@@ -18795,7 +18830,7 @@ function advFacts() {
     units_sold_last_month: fmt(unitsOf(rev)),
     monthly_burn: money(Math.max(0, netBurn())),
     profit_or_loss_per_month: money(-netBurn()),
-    runway: rw >= 99 ? 'profitable, no runway limit' : rw.toFixed(1) + ' months',
+    runway: rw >= 99 ? 'profitable, no runway limit' : runwayLabel(rw),
     growth_per_month: Math.round(mo * 1000) / 10 + '%',
     customers: fmt(Math.round(S.users || 0)),
     team: S.phase === 'hq' ? heads() + staffN() : (S.team || 0) + 1,
@@ -19760,7 +19795,8 @@ export function deptInfo() {
     ec = hq ? T(() => econ()) : null,
     ltv = (ec && ec.ltvcac) || 0,
     cov = hq ? T(() => supCov()) : null,
-    rw = T(() => runwayM()) ?? 99,
+    horizon = T(() => runwayInfo()),
+    rw = horizon?.m ?? 99,
     due = T(() => dueList().length) || 0,
     oi = T(() => opsInfo());
   add(
@@ -19857,7 +19893,7 @@ export function deptInfo() {
     [],
     rw >= 99 ? 100 : rw * 7,
     'Runway',
-    rw >= 99 ? 'Default alive' : `${Math.round(rw)} months`,
+    horizon?.k === 'thin' ? 'Low buffer' : horizon?.k === 'profit' ? 'Costs covered' : horizon ? runwayLabel(rw) : '—',
     rw < 6
       ? 'Cash runs out soon. See the options in Finances.'
       : rw >= 99
@@ -19955,6 +19991,21 @@ export function endGrade() {
   const e = S.end,
     g = S.goal || 0,
     sold = S.sold || 0;
+  if (e === 'acq' && S.exitConcern === 'rescue')
+    return {
+      g: 'C',
+      n: 'Rescue sale',
+      d: 'You kept your payout. The buyer took on both a service backlog and an unsteady profit record.',
+    };
+  if ((e === 'ipo' || (e === 'retire' && S.listed)) && S.exitConcern)
+    return {
+      g: 'B',
+      n: 'Listed, still rebuilding',
+      d:
+        S.exitConcern === 'service'
+          ? 'Service was still hurting demand when you stepped down.'
+          : 'Your profit record had fallen below the listing standard.',
+    };
   if (e === 'ipo' || (e === 'retire' && S.listed))
     return smeProven()
       ? { g: 'S', n: 'Listed company', d: 'Very few founders get here.' }
@@ -19964,7 +20015,7 @@ export function endGrade() {
           d:
             (S.qn || 0) < LS.SME.provenQuarters
               ? 'You stepped down before reporting four quarters.'
-              : 'The shares closed below the listing price.',
+              : 'The shares closed below the target price.',
         };
   if (e === 'leader')
     return {

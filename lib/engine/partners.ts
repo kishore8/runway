@@ -63,9 +63,10 @@ export function fund(id: string, funds: any[]) {
 export function shortlist(s: any, slots: string[], hash: (key: string) => number) {
   const last: string[] = s.lastShortlist || [];
   // Keep one actual backer when eligible. Everyone else rotates on a retry.
-  const anchor = slots
-    .flatMap((base) => [base, ...profiles.filter((p) => p[0] === base).map((p) => p[1])])
-    .find((id) => s.promise?.inv === id || s.partnerResults?.[id]);
+  const eligible = slots.flatMap((base) => [base, ...profiles.filter((p) => p[0] === base).map((p) => p[1])]);
+  const anchor =
+    eligible.find((id) => s.promise?.inv === id) ||
+    eligible.find((id) => s.partnerResults?.[id] && !(s.previousShortlist || []).includes(id));
   return slots.map((base) => {
     const options = profiles.filter((p) => p[0] === base);
     if (!options.length) return base;
@@ -77,7 +78,7 @@ export function shortlist(s: any, slots: string[], hash: (key: string) => number
         hash([s.seed, s.goal, s.city, s.sector, id].join('|')) / 2 ** 32 +
         (p?.[5] === s.city ? 0.35 : 0) +
         (p?.[6] === s.sector ? 0.55 : 0) -
-        (last.includes(id) ? 3 : 0)
+        (last.includes(id) ? 6 : s.previousShortlist?.includes(id) ? 3 : 0)
       );
     };
     return ids.sort((a, b) => score(b) - score(a))[0];
@@ -104,6 +105,16 @@ export function brief(s: any, id: string) {
   const team = s.morale ?? 50;
   const delta = prev?.rev > 0 && m ? Math.round(100 * (m.rev / prev.rev - 1)) : null;
   const result = s.partnerResults?.[id];
+  const first =
+    s.firstAngelId === id
+      ? (
+          {
+            took: 'I wrote your first cheque. This time my fund is looking at the numbers.',
+            negotiated: 'You took less money to keep more equity. Was it enough?',
+            declined: 'You turned down my first cheque. What changed?',
+          } as Record<string, string>
+        )[s.flags?.angelMet]
+      : '';
   const memory =
     s.promise?.inv === id
       ? 'I backed your last round. We still have a revenue target to hit.'
@@ -113,7 +124,7 @@ export function brief(s: any, id: string) {
           : 'You missed the revenue target we agreed on.'
         : s.imem?.[id] < 0
           ? 'Our last conversation left me with doubts.'
-          : '';
+          : first || '';
   const signal: Record<Focus, [string, number]> = {
     margin: !m
       ? ['Show me how you’ll turn a profit.', 0]
@@ -134,7 +145,13 @@ export function brief(s: any, id: string) {
           ],
   };
   const [line, points] = signal[p.focus];
-  return { ...p, line, points, memory };
+  const ref = p.focus === 'team' ? teamReference(s) : undefined;
+  if (!ref) return { ...p, id, line, points, memory };
+  return {
+    ...p, id, line,
+    points: points + ref.points,
+    memory: [memory, ref.name + ' told me, “' + ref.line + '”'].filter(Boolean).join(' '),
+  };
 }
 
 // Context at the time of the introduction. The pitch stores its own snapshot.
@@ -156,4 +173,87 @@ export function feedback(p: ReturnType<typeof brief>, conf: number) {
     growth: 'Show me which channel will bring in the next hundred customers.',
   }[p.focus];
   return `“${reason}” Confidence was ${conf}. We need 35.`;
+}
+
+// Reword only the use-of-funds prompt. Its answers and scoring still come from
+// the company's current pressure, so a persuasive story cannot override the books.
+export function spendingQuestion(p: NonNullable<ReturnType<typeof brief>>, s: any, money: (n: number) => string) {
+  const delivery = s.partnerResults?.[p.id];
+  if (delivery?.need && s.promise?.inv !== p.id) {
+    return delivery.hit
+      ? `You delivered ${money(delivery.actual)} a month. Where would you put my next cheque?`
+      : `You promised ${money(delivery.need)} a month and delivered ${money(delivery.actual)}. What would you fund differently?`;
+  }
+  const m = s.fin?.months?.at(-1);
+  switch (p.focus) {
+    case 'customers':
+      return (s.service?.misses || 0) >= 2
+        ? 'Service is slipping. Which investment will earn customers’ trust back?'
+        : `If we invest in ${s.co}, what will customers notice first?`;
+    case 'team':
+      return `Your team has to deliver this plan. Where would you spend the money first?`;
+    case 'margin':
+      return m
+        ? `Last month you booked ${money(m.rev || 0)} in revenue. What would you spend our money on first?`
+        : 'Which investment would bring you closer to profit?';
+    case 'growth':
+      return `You started in ${s.city}. What should we fund to get you to the next milestone?`;
+  }
+}
+
+// Only commitments a current colleague can substantiate count as references.
+// The most recent review replaces the old one. Several employees cannot stack bonuses.
+export function teamReference(s: any) {
+  const reports: { id: string; name: string; at: number; points: number; line: string }[] = [];
+  for (const p of s.ppl || []) {
+    if (p.gone || !p.n) continue;
+    const a = p.plan;
+    if (p.role === 'cofounder' && a && ['earned', 'covered', 'broken', 'missed'].includes(a.stage)) {
+      const broken = a.stage === 'broken';
+      const missed = a.stage === 'missed';
+      reports.push({
+        id: p.id,
+        name: p.n,
+        at: broken ? (a.brokenAt ?? a.review - 6) : a.review,
+        points: broken ? -5 : missed ? -2 : 4,
+        line: broken
+          ? 'We agreed to pause expansion. The next launch went ahead anyway.'
+          : missed
+            ? 'We missed our growth agreement. Ask what changed for the team.'
+            : a.choice === 'focus'
+              ? 'I asked for six months without a launch. I got all six.'
+              : 'We grew sales without wearing out the team.',
+      });
+    } else if (p.pledgeReview || p.career) {
+      const review = p.pledgeReview || p.career;
+      if (typeof review.kept !== 'boolean' || !review.what) continue;
+      reports.push({
+        id: p.id,
+        name: p.n,
+        at: review.at,
+        points: review.kept ? 3 : -4,
+        line: 'I was promised ' + review.what + (review.kept ? '. They followed through.' : '. I’m still waiting.'),
+      });
+    }
+  }
+  return reports.filter((r) => s.mi >= r.at && s.mi - r.at < 12).sort((a, b) => b.at - a.at)[0];
+}
+
+// The first cheque is personal. The same partner can meet you on behalf of a fund later.
+export function firstAngel(s: any, hash: (key: string) => number) {
+  const ids = ['kaveri', 'courtyard', 'pebble', 'indus', 'orchard', 'loom'].filter((id) => id !== s.priorAngel);
+  const id = ids[hash([s.seed, s.sector, s.city, 'first-cheque'].join('|')) % ids.length];
+  const person = partner(id)!;
+  const prompt = {
+    kaveri:
+      s.flags?.priya === 'cofounder'
+        ? 'How will the two of you split the work?'
+        : 'Who takes over if you need a day off?',
+    courtyard: 'I backed a team that grew too quickly. Who would you hire first?',
+    pebble: 'I want to know why your first buyer would order again.',
+    indus: 'Before you take the full cheque, look at what you’ll still own.',
+    orchard: 'What would you stop doing yourself if I invested?',
+    loom: 'I care about referrals. Which customer would introduce us to the next one?',
+  }[id];
+  return { id, name: person.name, prompt };
 }

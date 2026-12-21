@@ -4,7 +4,7 @@ type Partner={id:string;n:string;trust:number;gone?:boolean;role:string}
 type Agreement={
  choice:Choice; review:number; startRevenue:number; target:number
  stage:'active'|'broken'|'missed'|'earned'|'covered'|'expired'
- line?:string; until?:number
+ brokenAt?:number; line?:string; until?:number
 }
 type Founder=Partner & {plan?:Agreement}
 export function agree(p:Founder,choice:Choice,mi:number,revenue:number){
@@ -14,10 +14,11 @@ export function agree(p:Founder,choice:Choice,mi:number,revenue:number){
 export function expansionConflict(p?:Founder){
  return p?.plan?.stage==='active'&&p.plan.choice==='focus'&&!p.gone
 }
-export function breakFocus(p:Founder,city:string){
+export function breakFocus(p:Founder,city:string,month?:number){
  if(!expansionConflict(p))return
  const a=p.plan!
  a.stage='broken'
+ a.brokenAt=month
  a.line='We agreed to pause launches. I found out about '+city+' when I saw the campaign bill.'
  p.trust=Math.max(0,p.trust-20)
  return a.line
