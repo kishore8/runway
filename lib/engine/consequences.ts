@@ -140,6 +140,11 @@ export const LATER = {
     text: 'The ministry still has not paid, and the bank loan against the order is charging interest every month until it does.',
     fx: (a: any) => ({ cash: -big(a, 0.003, 150000) }),
   },
+  cardLoanInterest: {
+    p: 0.9, in: [1, 3], title: 'The card loan comes due', from: 'Your accountant',
+    text: 'The short-term loan you took to make payroll is due, with interest at more than 3% a month.',
+    fx: (a: any) => ({ cash: -big(a, 0.002, 60000), morale: -2 }),
+  },
   toxicLeak: {
     p: 0.7, in: [2, 6], title: 'The bullying story comes out', from: 'The news',
     text: 'A former junior posted about the sales head and how the company moved the people who complained instead of him. It spread fast.',
@@ -218,8 +223,8 @@ export const RELIEF = [
     title: 'Your grant application came through',
     text: `The application you almost forgot about was approved: ${GRANT[c] || 'a government innovation grant'}, with reporting rules attached.`,
     c: [
-      { l: 'Accept the grant and the paperwork', fx: { cash: big(a, 0.05, 500000), morale: 2 }, t: 'Non-dilutive money. Your CA starts a new folder.' },
-      { l: 'Decline: too many strings', fx: {}, t: 'You keep your time, not the money.' },
+      { l: 'Accept the grant and the paperwork', fx: { cash: big(a, 0.05, 500000), morale: -3 }, t: 'Non-dilutive money. The quarterly reports eat a week of every quarter.' },
+      { l: 'Decline: too many strings', fx: { morale: 1 }, t: 'You keep your time and your focus, not the money.' },
     ],
   }),
   (a: any) => ({

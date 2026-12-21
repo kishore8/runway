@@ -21,6 +21,10 @@ export type Preview = {
   weeks: number | null;
   /** the one thing it is for, and the one thing that could go wrong */
   up: string; down: string;
+  /** every effect, good and bad, in the order a founder would name them (for a bet: what winning brings, what losing takes) */
+  ups: string[]; downs: string[];
+  /** true for a bet: ups are "if it works", downs are "if not" */
+  bet: boolean;
   /** why the upside is bigger than usual today, when it is */
   because: string;
   /** true when the downside can be headed off before choosing */
@@ -64,6 +68,16 @@ export function best(fx: Fx | null | undefined, w: Words): string {
   if (neg(fx.opsPct)) return 'running costs ↓';
   return '';
 }
+/** Every effect of a choice, split into what it helps and what it hurts, most important first. */
+export function effects(fx: Fx | null | undefined, w: Words): { ups: string[]; downs: string[] } {
+  const ups: string[] = [], downs: string[] = [];
+  if (!fx) return { ups, downs };
+  for (const [k, say] of UPS) if (pos(fx[k])) ups.push(say(fx[k], w));
+  if (neg(fx.opsPct)) ups.push('running costs ↓');
+  for (const [k, say] of DOWNS) if (k === 'layoff' ? !!fx[k] : neg(fx[k])) downs.push(say(fx[k], w));
+  if (pos(fx.opsPct)) downs.push('running costs ↑');
+  return { ups, downs };
+}
 export function worst(fx: Fx | null | undefined, w: Words): string {
   if (!fx) return '';
   for (const [k, say] of DOWNS) if (k === 'layoff' ? !!fx[k] : neg(fx[k])) return say(fx[k], w);
@@ -99,7 +113,11 @@ export function preview(x: { fx?: Fx | null; win?: Fx | null; lose?: Fx | null; 
     }
   }
   const lift = bet ? undefined : (x.read?.factors || []).filter((f) => f.m > 1).sort((p, q) => q.m - p.m)[0];
-  return { spend, upTo, after, months, weeks, up, down, preventable, because: up && lift ? lift.why : '' };
+  const e = bet ? { ups: effects(x.win, w).ups, downs: effects(x.lose, w).downs } : effects(x.fx, w);
+  /* cash spent is the spend line, not a downside; a drag or a delayed risk read from the company leads the downsides */
+  const ups = e.ups, downs = [...e.downs];
+  if (down && !downs.includes(down)) downs.unshift(down);
+  return { spend, upTo, after, months, weeks, up, down, ups, downs, bet, preventable, because: up && lift ? lift.why : '' };
 }
 
 /** One line of plain words, for screens without room for labels and for tests. */

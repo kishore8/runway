@@ -90,16 +90,16 @@ export const REMEMBERS = {
     title: `${p.n} brings up ${x.when} again`,
     text: `In a one-on-one, ${p.n} says they still think about ${x.when}, when you ${e.m.replace(/\bme\b/g, 'them').replace(/\bmy\b/g, 'their').replace(/\bI\b/g, 'they')}. They are polite about it, but they have stopped volunteering ideas.`,
     c: [
-      { l: 'Make it right with a bonus', m: 'made it right', fx: { cash: -2 * (x.sal || 0), morale: 2 }, trust: 20, t: `${p.n} did not expect that. Something thaws.` },
+      { l: 'Make it right with a bonus', m: 'made it right', fx: { cash: -Math.max(20000, 2 * (x.sal || 0)), morale: 2 }, trust: 20, t: `${p.n} did not expect that. Something thaws.` },
       { l: 'Say sorry, and mean it', m: 'apologised', fx: {}, trust: 10, t: 'An honest apology costs nothing and buys some goodwill back.' },
-      { l: 'Tell them to move on', m: 'told me to move on', fx: { morale: -2 }, trust: -15, t: `${p.n} says "sure". The team notices.` },
+      { l: 'Tell them to move on', m: 'told me to move on', fx: { morale: -2, usersPct: 1 }, trust: -15, t: `${p.n} says "sure". The matter is closed and the week goes back to work. The team notices how.` },
     ],
   }),
   due: (p: any, pr: any, x: any) => ({
     title: `${p.n}: "You promised me ${pr.what}"`,
     text: `You promised ${p.n} ${pr.what} by now, and the date has come. They are waiting to see if your word means anything.`,
     c: [
-      { l: 'Keep your promise', m: `kept the promise of ${pr.what}`, fx: { cash: -(pr.cost || 0) * (x.sal || 0), morale: 3 }, trust: 25, t: `You keep your word. ${p.n} tells everyone.` },
+      { l: 'Keep your promise', m: `kept the promise of ${pr.what}`, fx: pr.cost ? { cash: -Math.max(20000, pr.cost * (x.sal || 0)), morale: 3 } : { morale: 3, usersPct: -1 }, trust: 25, t: `You keep your word. ${p.n} tells everyone.` },
       { l: 'Ask for three more months', m: 'asked for more time on a promise', fx: { morale: -1 }, trust: -8, again: 3, t: `${p.n} agrees, without smiling.` },
       { l: 'Explain it is not happening', m: 'broke a promise to me', fx: { morale: -5 }, trust: -30, t: `${p.n} goes quiet. Others heard about it too.` },
     ],

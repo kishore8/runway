@@ -9670,7 +9670,7 @@ function cardPanel() {
         first = card.c.findIndex((x: any) => !(x.need && !done(x.need)));
       return lock
         ? `<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`
-        : `<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card === 'cofounder' ? `<small>${partnerTerms(c.fx?.own < 0)}</small>` : ''}</span>${lock ? '' : decisionTag(c)}${(() => {
+        : `<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card === 'cofounder' ? `<small>${partnerTerms(c.fx?.own < 0)}</small>` : ''}</span>${lock ? '' : choiceTag(c)}${(() => {
             /* the surest cost of this choice against the bank balance */ const fs =
                 c.odds && c.win && c.lose ? [c.win.fx, c.lose.fx] : [c.fx],
               cost = Math.min(...fs.map((f: any) => (f && f.cash < 0 ? -f.cash : 0))),
@@ -13478,8 +13478,16 @@ function choiceTag(c: any) {
         ? `<span class="pv-dn">${money(-p.after)} more than you have after bills</span>`
         : `<span class="${p.months != null && p.months < 3 ? 'pv-dn' : ''}">${money(p.after)} left after bills${p.months != null ? ` (${p.months} months)` : ''}</span>`,
     );
-  if (p.up) bits.push(`<span class="pv-up">For: ${esc(p.up)}${p.because ? ` (${esc(p.because)})` : ''}</span>`);
-  if (p.down) bits.push(`<span class="pv-dn">Risk: ${esc(p.down)}</span>`);
+  /* every effect, not just the biggest: what it helps and what it costs (for a bet, what winning brings and what losing takes) */
+  const ups = p.ups || (p.up ? [p.up] : []),
+    downs = p.downs || (p.down ? [p.down] : []);
+  if (ups.length)
+    bits.push(
+      `<span class="pv-up">${p.bet ? 'If it works' : 'For'}: ${esc(ups.join(', '))}${p.because ? ` (${esc(p.because)})` : ''}</span>`,
+    );
+  if (downs.length) bits.push(`<span class="pv-dn">${p.bet ? 'If not' : 'Against'}: ${esc(downs.join(', '))}</span>`);
+  if (p.later) bits.push('<span class="pv-dn">This can come back later</span>');
+  if (!bits.length && !c.odds) bits.push('<span class="muted">Nothing changes right away</span>');
   return (
     (c.odds ? oddsTag(c) : '') +
     (bits.length ? `<small class="pv">${bits.join('')}</small>` : c.odds ? '' : decisionTag(c))

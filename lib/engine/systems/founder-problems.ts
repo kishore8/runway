@@ -68,8 +68,9 @@ const PROBLEMS = [
       },
       {
         l: 'Open a new account under another company name',
-        fx: { hype: -10, cashPct: -8 },
-        t: 'They find the link within a week and close both accounts. Now nobody wants to take you on.',
+        odds: 0.3,
+        win: { fx: { cashPct: 2 }, t: 'Payments flow again the same day. You hope nobody connects the two.' },
+        lose: { fx: { hype: -10, cashPct: -8 }, t: 'They find the link within a week and close both accounts. Now nobody wants to take you on.' },
       },
       {
         l: 'Switch on a second, backup payment provider and contest each chargeback',
@@ -99,6 +100,7 @@ const PROBLEMS = [
         l: 'Take a short-term loan against your company card',
         fx: { cashPct: 5, morale: 2 },
         flag: { debt: 1 },
+        later: 'cardLoanInterest',
         t: 'Salaries go out on time. The interest is ugly.',
       },
       {
@@ -196,12 +198,12 @@ const PROBLEMS = [
       },
       {
         l: 'Pay 20% more per unit for a small run',
-        fx: { cashPct: -3 },
+        fx: { cashPct: -3, usersPct: -1 },
         t: 'Thinner margins, but you are not stuck with a mountain of stock.',
       },
       {
         l: 'Order the full 10,000',
-        fx: { cashPct: -14, morale: -2 },
+        fx: { cashPct: -14, morale: -2, usersPct: 4 },
         flag: { overstock: 1 },
         t: 'Unit cost is great. Your warehouse is full and your bank account is not.',
       },
@@ -229,7 +231,7 @@ const PROBLEMS = [
       },
       {
         l: 'Use a sourcing agent to find a replacement',
-        fx: { cashPct: -3 },
+        fx: { cashPct: -3, usersPct: -2 },
         t: 'Faster than doing it yourself. The first batch has small quality issues.',
       },
       {
@@ -323,10 +325,10 @@ const PROBLEMS = [
       },
       {
         l: 'Offer a small discount for paying online up front',
-        fx: { cashPct: 3 },
+        fx: { cashPct: 1, usersPct: -1 },
         t: 'Most customers switch to prepaid. Returns fall sharply.',
       },
-      { l: 'Stop offering cash on delivery', fx: { usersPct: -6 }, t: 'Returns vanish, along with some customers.' },
+      { l: 'Stop offering cash on delivery', fx: { usersPct: -6, cashPct: 4 }, t: 'Returns vanish, along with some customers.' },
     ],
     learn:
       'Rejected deliveries and returns quietly destroy margins for online brands. Founders confirm orders before shipping, nudge people to pay up front with small discounts, block repeat refusers, and make product pages and sizing clear so fewer people change their mind.',
@@ -372,10 +374,10 @@ const PROBLEMS = [
     c: [
       {
         l: 'Sign standard four-year vesting with a one-year cliff',
-        fx: { morale: 4, hype: 4 },
-        t: 'An awkward conversation, then relief. The round moves forward.',
+        fx: { morale: -3, hype: 4 },
+        t: 'An awkward conversation. Your co-founder wonders why you need it in writing. The round moves forward.',
       },
-      { l: 'Keep the handshake', fx: { hype: -8 }, t: 'The investor passes. "Come back when it is in writing."' },
+      { l: 'Keep the handshake', fx: { hype: -8, morale: 2 }, t: 'Your co-founder is glad you trust them. The investor passes: "Come back when it is in writing."' },
     ],
     learn:
       'Most investors expect founder shares to vest over about four years, with a one-year cliff, so a founder who leaves early does not walk away with a big stake. Founders put this, plus who owns the code and brand, in writing before the first outside money comes in.',
@@ -546,8 +548,9 @@ const PROBLEMS = [
       },
       {
         l: 'Post fake five-star reviews to balance it',
-        fx: { hype: -14 },
-        t: 'The platform catches it and labels your page. Far worse than before.',
+        odds: 0.4,
+        win: { fx: { hype: 6 }, t: 'Your rating jumps back overnight. Nobody notices, this time.' },
+        lose: { fx: { hype: -14 }, t: 'The platform catches it and labels your page. Far worse than before.' },
       },
     ],
     learn:
@@ -625,7 +628,7 @@ const PROBLEMS = [
       },
       {
         l: 'Sell direct to the top 50 stores yourself',
-        fx: { cashPct: -3, morale: -4, usersPct: 3 },
+        fx: { cashPct: -3, morale: -4, usersPct: 6 },
         t: 'More work, better margins, and you learn your customers.',
       },
     ],
