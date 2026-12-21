@@ -128,8 +128,10 @@ test('listing sells a quarter, pays the bankers, stops the investors’ clock an
   s.phase = 'over'; s.end = 'ipo';
   assert.equal(E.endWin(s), false, 'an unproven smaller listing is not a win');
   s.qn = 4; s.px = s.ipoPx;
-  assert.equal(E.endWin(s), true, 'four quarters at the listing price is');
-  s.px = s.ipoPx * 0.9;
+  assert.equal(E.endWin(s), false, 'four quarters at the issue price is no longer enough');
+  s.px = s.smeTarget;
+  assert.equal(E.endWin(s), true, 'four quarters at twice the issue price is');
+  s.px = s.smeTarget * 0.9;
   assert.equal(E.endWin(s), false);
   s.sme = 0;
   assert.equal(E.endWin(s), true, 'a main-board listing always counts');
