@@ -50,6 +50,7 @@ tap on a button with data-act="hire"
 | `app/api/game/` | The game's own routes: load or start, one action, a typed move, history | `app/api/game/action/route.ts` |
 | `app/api/` (the rest) | Leagues, seasons, feed, shop, ads, payments, team companies, cron jobs | one folder per feature |
 | `lib/engine/` | The rules. `core.ts` plus about fifty small rule and content files | `npm run map` |
+| `lib/engine/systems/` | Parts of the engine that were sections of `core.ts` and now have a file each (rivals, the board and debt, operations, …) | `lib/engine/systems/rivals.ts` |
 | `lib/engine/countries/` | What changes by country: money, taxes, filings, sectors | `lib/engine/countries/index.ts` |
 | `lib/engine2/` | The rebuild in progress: its own dice, the learning "brain". Only the brain is in use | `docs/engine-v2.md` |
 | `lib/client/` | The browser: `game-ui.ts` plus helpers for the 3D city (crowds, traffic, plazas, weather) | `npm run map` |
@@ -145,6 +146,10 @@ Three things that have cost time before:
   state is in `lib/engine/state.ts`, so a section of `core.ts` can now be moved into a file of its own: it
   imports what it reads from `state.ts` and what it calls from `core.ts`. `core.ts` may not declare a
   module-level `let` again (`tests/state-module.test.ts`).
+- Six sections have moved to `lib/engine/systems/` so far. To move the next one:
+  `node scripts/move-section.mjs "<start of its title>" <file-name>`, then `npm run format:big`, then check
+  that `npm run sim` prints the same games as before. A section that runs code while the file loads cannot
+  move this way; the script's header says what to do.
 - The plan to take the engine apart is `docs/engine-v2.md`. Its foundations and the brain exist in
   `lib/engine2/`; the engine's own systems have not moved yet.
 - Until they do: **put new rules in their own file under `lib/engine/` and have `core.ts` call them**, the
