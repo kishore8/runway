@@ -636,3 +636,17 @@ body.stage .shell.ph-intro #below:has(.rw-setup){background:#081526f7!important;
 @media(prefers-reduced-motion:no-preference){
  .rw-film .rw-film-memory{animation:rwEnter .5s .4s backwards}
 }
+
+/* Financing, sale and listing illustrations share the original scene controls. */
+.deal-seal{color:#ffce82;display:block;flex:none;max-width:100%;margin:3px 0;overflow:visible}
+.rw-film-copy .deal-seal{margin-block:6px}
+.rw-award-city+.deal-seal{margin:auto}
+@media(prefers-reduced-motion:no-preference){
+ .wire-coin{animation:wireTransfer 1.85s cubic-bezier(.15,.73,.26,1) both}
+ .join-left{animation:closeDeal 1.1s ease-out both;--distance:-17px}
+ .join-right{animation:closeDeal 1.1s ease-out both;--distance:17px}
+ .seal-flare{transform-origin:60px 26px;animation:sealPulse 1s .8s ease-out backwards}
+ @keyframes wireTransfer{0%{opacity:0;transform:translate(-37px,-6px)}45%{opacity:1;transform:translate(0,-7px)}80%{transform:translate(32px,0);opacity:0}81%{transform:translate(0,0);opacity:0}100%{opacity:1}}
+ @keyframes closeDeal{0%{transform:translateX(var(--distance));opacity:0}80%{transform:translateX(0);opacity:1}}
+ @keyframes sealPulse{0%{opacity:0;transform:scale(.65)}60%{opacity:1;transform:scale(1.13)}}
+}

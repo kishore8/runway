@@ -1,3 +1,4 @@
+import { runwayLabel } from '../../engine/runway-label.ts';
 // Plain-language reasons for what the brain sees. Kept apart from the numbers so wording can change freely.
 import type { Features } from './features.ts';
 
@@ -5,7 +6,7 @@ const r = Math.round;
 /** Why a signal fired, in the founder's words. `rivalName` is the rival company's name, if any. */
 export function why(id: string, f: Features, rivalName?: string): string {
   switch (id) {
-    case 'cash_low': return r(f.runway) < 1 ? 'less than a month of cash left' : r(f.runway) < 6 ? `only about ${r(f.runway)} month${r(f.runway) === 1 ? '' : 's'} of cash left` : `about ${r(f.runway)} months of cash left, the tightest thing in the company right now`;
+    case 'cash_low': return (f.runway < 6 ? 'only about ' : 'about ') + runwayLabel(f.runway) + ' of cash left' + (f.runway < 6 ? '' : ', the tightest thing in the company right now');
     case 'd_spend': return `${r(f.dSpend * f.dN)} of your last ${r(f.dN)} decisions cost money`;
     case 'd_team': return `your recent decisions cost the team ${r(-f.dTeam)} points of morale`;
     case 'd_lose': return `${r(f.dLose * f.dN)} of your last ${r(f.dN)} decisions lost customers`;

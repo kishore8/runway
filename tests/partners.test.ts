@@ -105,6 +105,7 @@ test('a small board listing earns the winning grade only when both conditions ho
     [4, 100, true],
   ] as const) {
     const s = Object.assign(company(), { listed: 1, sme: 'NSE Emerge', qn, px, ipoPx: 100 });
+    s.fin.months = Array.from({ length: 12 }, () => ({ rev: 100, net: 16 }));
     E.bindView(s);
     assert.equal(E.retirementPreview().win, win);
     const over = { ...s, phase: 'over', end: 'ipo' };
@@ -165,4 +166,121 @@ test('the board stores a missed target against the investor who set it', () => {
   assert.equal(s.promise, null);
   assert.match(P.brief(JSON.parse(JSON.stringify(s)), 'daybreak')!.memory, /missed/);
   assert.equal(P.brief(s, 'kiln')!.memory, '');
+});
+
+import { exitReview, recovery } from '../lib/engine/exit-review.ts';
+test('the sale remains a win route with either healthy service or proven earnings', () => {
+  const good = E.listingRecord(Array.from({ length: 12 }, () => ({ rev: 100, net: 15 })));
+  const bad = E.listingRecord([]);
+  assert.equal(exitReview('pe', good, 4), '');
+  assert.equal(exitReview('pe', bad, 2), '');
+  assert.equal(exitReview('pe', bad, 3), 'rescue');
+  assert.equal(exitReview('public', good, 2), 'service');
+  assert.equal(exitReview('public', bad, 0), 'earnings');
+  assert.match(recovery(good, 4), /two months/);
+  assert.equal(recovery(good, 1), '');
+});
+test('public retirement preview agrees with the ending and old saves keep their verdict', () => {
+  for (const [misses, net, win] of [
+    [0, 15, true],
+    [1, 12, true],
+    [2, 15, false],
+    [0, 11, false],
+  ] as const) {
+    const s = Object.assign(company(), { listed: 1, shares: 1e8, qn: 5, ipoPx: 100, px: 105, service: { misses } });
+    s.fin.months = Array.from({ length: 12 }, () => ({ rev: 100, net }));
+    E.bindView(s);
+    assert.equal(E.retirementPreview().win, win);
+    const over: any = E.act(s, { type: 'retire' }, now).state;
+    assert.equal(over.end, 'ipo');
+    assert.equal(E.endWin(over), win);
+    E.bindView(over);
+    assert.equal(E.endGrade()?.g === 'S', win);
+    delete over.exitConcern;
+    assert.equal(E.endWin(over), true);
+  }
+});
+test('a quoted rescue preserves the payout, a legacy offer preserves its terms', () => {
+  for (const rescue of [true, undefined]) {
+    const s = company();
+    delete s.cap;
+    s.own = 50;
+    s.pending = { k: 'event', e: { title: 'Offer', text: 'Sale', c: [{ l: 'Sell', pe: 5e8, rescue, t: '' }] } };
+    const over: any = E.act(s, { type: 'ev', i: 0 }, now).state;
+    assert.equal(over.payout, 2.5e8);
+    assert.equal(E.endWin(over), !rescue);
+  }
+});
+
+test('a returning partner quotes only their own actual deal', () => {
+  const s = { co: 'Relay', partnerResults: { pebble: { hit: false, need: 700, actual: 450 } } };
+  const q = (id: string) => P.spendingQuestion(P.brief(s, id)!, s, String);
+  assert.match(q('pebble'), /700.*450/);
+  assert.doesNotMatch(q('switchyard'), /700|450/);
+});
+
+test('a new small-board price target requires four quarters, older listings keep their price', () => {
+  const s = Object.assign(company(), { sme: 'SME', qn: 3, ipoPx: 75, px: 150, smeTarget: 150 });
+  E.bindView(s);
+  assert.equal(E.smeProven(), false);
+  s.qn = 4;
+  assert.equal(E.smeProven(), true);
+  s.px = 149.99;
+  assert.equal(E.smeProven(), false);
+  delete s.smeTarget;
+  s.px = 75;
+  assert.equal(E.smeProven(), true);
+});
+
+test('three consecutive decks cycle every eligible private firm before repeating', () => {
+  let s = company();
+  s.goal = 0;
+  const seen = new Set<string>();
+  for (let i = 0; i < 3; i++) {
+    s = deck(JSON.parse(JSON.stringify(s)));
+    for (const id of ids(s)) {
+      if (!P.partner(id)) continue;
+      assert.ok(!seen.has(id), id);
+      seen.add(id);
+    }
+    s.fr = null;
+  }
+  assert.equal(seen.size, 9);
+});
+
+test('the person who negotiated in the garage stays on the cap table and remembers the counteroffer', () => {
+  const s: any = E.newGame({
+    name: 'A',
+    co: 'Dash',
+    sector: 'qcom',
+    city: 'Bengaluru',
+    year: 2026,
+    country: 'in',
+    seed: 12,
+    now,
+  }).state;
+  Object.assign(s, { mi: 4, out: {}, cash: 750000, card: null });
+  Object.assign(s.flags, { priya: 'declined', rivalMet: 'price', crisisMet: 'rescue' });
+  const next: any = E.act(s, { type: 'next' }, now).state;
+  const angel = next.arcCard.angel;
+  assert.ok(angel.name && angel.prompt);
+  const signed: any = E.act(JSON.parse(JSON.stringify(next)), { type: 'choose', i: 1 }, now).state;
+  assert.equal(signed.firstAngelId, angel.id);
+  assert.equal(signed.cap.at(-1).n, angel.name);
+  assert.match(P.brief(signed, angel.id)!.memory, /less money/);
+  assert.notEqual(P.firstAngel({ ...signed, priorAngel: angel.id }, () => 5).id, angel.id);
+});
+
+test('references come from the latest active colleague and age out without stacking', () => {
+  const employee = { id: 'a', n: 'Rani', role: 'eng', pledgeReview: { at: 7, kept: true, what: 'a raise' } };
+  const co = { id: 'b', n: 'Raj', role: 'cofounder', plan: { stage: 'broken', brokenAt: 10, review: 13 } };
+  const s = { mi: 12, ppl: [employee, co], morale: 55 };
+  assert.equal(P.brief(s, 'courtyard')!.points, -5);
+  assert.match(P.brief(s, 'courtyard')!.memory, /Raj/);
+  assert.equal(P.brief(s, 'pebble')!.memory, '');
+  Object.assign(co, { gone: true });
+  assert.equal(P.brief(s, 'courtyard')!.points, 3);
+  assert.match(P.brief(s, 'courtyard')!.memory, /Rani/);
+  s.mi = 19;
+  assert.equal(P.teamReference(s), undefined);
 });

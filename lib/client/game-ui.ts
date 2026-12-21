@@ -35,7 +35,9 @@ const THREE: any = THREE_,
   RoomEnvironment: any = RoomEnvironment_;
 import * as E from '@/lib/engine/core';
 import { room, partnerColor, partnerLook, officeDirection } from './partner-room';
-import { brief, partner, connection } from '@/lib/engine/partners';
+import { milestoneSeal, witness } from './milestone-seal';
+import { runwayLabel } from '@/lib/engine/runway-label';
+import { brief, partner, connection, teamReference } from '@/lib/engine/partners';
 import { withHistory } from '@/lib/game/history';
 import * as RDm from '@/lib/engine/daily-run';
 import { careerMap, homeOf } from '@/lib/engine/career';
@@ -7653,11 +7655,11 @@ function fxChips(fx: any, side?: any) {
 function retirementNote() {
   const view = E.retirementPreview();
   const price = (n: number) => esc(countryInfo(S).sym) + n.toFixed(2);
-  const target = S.sme ? ` · Q${S.qn || 0} · ${price(S.px || 0)} vs ${price(S.ipoPx || 0)} at listing` : '';
+  const target = S.sme ? ` · Q${S.qn || 0} · ${price(S.px || 0)} vs ${price(S.smeTarget ?? S.ipoPx ?? 0)} target` : '';
   const steps = [
     view.reason,
     view.left ? `Report ${view.left} more quarter${view.left === 1 ? '' : 's'}.` : '',
-    S.sme && S.px < S.ipoPx ? 'Bring the share price back to the listing price.' : '',
+    S.sme && S.px < (S.smeTarget ?? S.ipoPx) ? 'Reach the share price target.' : '',
   ];
   return `<p class="muted"><b>${view.win ? 'Retiring now counts as a win.' : 'Retiring now ends without a win.'}</b>${target} ${view.win ? '' : esc(steps.filter(Boolean).join(' '))}</p>`;
 }
@@ -7787,14 +7789,14 @@ function finHTML() {
     last = lastRec(),
     [gr, gn] = (GSTR as any)[S.sector] || [18, ''],
     burn = last && last.net < 0 ? -last.net : 0,
-    run = burn ? S.cash / burn : null,
+    run = fnRunway().t,
     fys = Object.keys(f.fys).sort().reverse(),
     curFy = fyOf(S.mi),
     fyc = f.fys[curFy] || { rev: 0, pbt: 0, gst: 0 },
     inputCr = Math.round((fyc.gst || 0) * 0.35);
   return `<h2>Finances</h2><p class="muted">${esc(S.co)} · founded ${esc(dstr(0))}${countryInfo(S).id === 'in' ? " · India's financial year runs April to March." : ''}</p>
  <div class="stat2"><div><span class="muted">Cash in bank</span><b>${money(S.cash)}</b></div><div><span class="muted">${burn ? 'Monthly burn' : 'Last month'}</span><b class="${burn ? 'neg' : ''}">${burn ? money(burn) : last ? money(last.net) + ' profit' : '—'}</b></div>
-  <div><span class="muted">Runway</span><b>${run == null ? (last ? 'Default alive (no burn)' : '—') : run >= 99 ? '99+ months' : run.toFixed(1) + ' months'}</b></div><div><span class="muted">Losses carried forward</span><b>${money(f.loss)}</b></div></div>
+  <div><span class="muted">Runway</span><b>${esc(run)}</b></div><div><span class="muted">Losses carried forward</span><b>${money(f.loss)}</b></div></div>
  ${r ? plTable(r) : '<p>Your first month is still running. The P&amp;L appears after month one.</p>'}${cashFlowHTML(last)}
  ${ms.length ? `<h3 style="margin-top:14px">Last ${ms.length} months</h3><div class="scroll"><table class="pl wide books mtab"><thead><tr><th>Month</th><th class="num" title="Units sold that month. Units × price = revenue">${esc((E.prodInfo().us || 'units').replace(/^./, (c) => c.toUpperCase()))} sold</th><th class="num">Revenue</th><th class="num">Running costs</th><th class="num" title="Events, hiring fees, filings and fines, plus depreciation of buildings and land. Buying a building is spread over 5 years, not counted all at once.">One-offs</th><th class="num">Tax</th><th class="num">Net profit</th><th class="num">Margin</th><th class="num" title="Money raised or borrowed, minus loan repayments. Not profit.">Funding</th><th class="num">Cash at end</th></tr></thead><tbody>${ms.map((x: any) => `<tr><td>${esc(x.m)}</td><td class="num">${x.units != null ? fmt(x.units) : '—'}</td><td class="num">${money(x.rev)}</td><td class="num">${money(x.sal + x.ops)}</td><td class="num">${(x.oneoff != null ? x.oneoff - (x.dep || 0) : x.other) ? nm(x.oneoff != null ? x.oneoff - (x.dep || 0) : x.other) : '—'}</td><td class="num">${x.tax ? money(x.tax) : '—'}</td><td class="num">${nm(x.net)}</td><td class="num">${x.rev > 0 ? Math.round((x.net / x.rev) * 100) + '%' : '—'}</td><td class="num">${(x.fund || 0) - (x.debt || 0) ? nm((x.fund || 0) - (x.debt || 0)) : '—'}</td><td class="num">${x.end != null ? money(x.end) : '—'}</td></tr>`).join('')}</tbody></table></div><p class="muted small">Net profit is revenue minus running costs, one-offs, depreciation and tax. Buildings and land are assets: their cost is spread over 5 years in profit, but the cash leaves when you buy them. Funding is money raised or borrowed, minus loan repayments. It adds to cash but is not profit.</p>` : ''}
  ${
@@ -8161,12 +8163,7 @@ function renderBar() {
         ? res('⏳', 'Runway', 'Thin', 'down')
         : ri.k === 'profit'
           ? res('⏳', 'Runway', '<span class="dsk">Default a</span><span class="mob">A</span>live', 'up')
-          : res(
-              '⏳',
-              'Runway',
-              ri.m >= 36 ? '3y+' : Math.max(0, Math.floor(ri.m)) + ' mo',
-              ri.m < 6 ? 'down' : ri.m >= 18 ? 'up' : '',
-            );
+          : res('⏳', 'Runway', runwayLabel(ri.m, true), ri.m < 6 ? 'down' : ri.m >= 18 ? 'up' : '');
     })()}${(() => {
       let mi;
       try {
@@ -8218,7 +8215,7 @@ function renderBar() {
       h += res(
         '⏳',
         'Runway',
-        ri.k === 'thin' ? 'Thin' : ri.k === 'profit' ? 'Profitable' : Math.max(0, Math.floor(ri.m)) + ' mo',
+        ri.k === 'thin' ? 'Thin' : ri.k === 'profit' ? 'Profitable' : runwayLabel(ri.m, true),
         ri.k === 'thin' ? 'down' : '',
       );
     }
@@ -8456,7 +8453,8 @@ function milestoneStage(m: any, content: string) {
   const headline = listing ? esc(S.sme || countryInfo(S).exchange) : level ? money(m.raise) : esc(S.city);
   const receipt = S.firstOrder;
   const memory =
-    receipt?.paid && listing
+    (listing || level ? witness(S, listing ? 'listing' : 'funding') : '') ||
+    (receipt?.paid && listing
       ? 'Receipt #001 · ' +
         receipt.buyer +
         ' paid ' +
@@ -8470,13 +8468,14 @@ function milestoneStage(m: any, content: string) {
           ' on receipt #001 to a round worth ' +
           fmt(Math.round(m.raise / receipt.paid)) +
           ' first orders.'
-        : chapterMemory();
+        : chapterMemory());
   const sub = listing ? 'First day of trading' : level ? 'Capital raised' : 'Headquarters open';
   return `<div class="rw-film">
    ${ventureScene(listing, level)}
    <div class="rw-film-top"><span>${esc(S.co)} <i>·</i> ${esc(today())}</span><button type="button" data-act="filmSkip">Skip animation</button><button type="button" data-act="filmReplay">Replay scene</button></div>
    <div class="rw-film-copy">
     <div class="rw-chapter">${esc(chapter)}${listing || level ? ` <i></i> ${esc(S.city)}` : ''}</div>
+    ${listing || level ? milestoneSeal(listing ? 'listing' : 'funding') : ''}
     <div class="rw-headline">${headline}</div><div class="rw-caption">${sub}</div>
     ${memory ? '<p class="rw-film-memory">' + esc(memory) + '</p>' : ''}
     ${founderReel()}<div class="rw-report">${content}</div>
@@ -8604,13 +8603,15 @@ function turningPoint(kind: string, amount = 0) {
     ipo: S.listed ? 'Final quarter' : 'Listed',
   };
   if (!captions[kind]) return '';
+  const sale = kind === 'acq' && E.endWin(S);
+  const seal = sale ? milestoneSeal('acquisition') : kind === 'round' ? milestoneSeal('funding') : '';
   const dark = ['broke', 'burnout', 'ousted'].includes(kind) || (kind === 'acq' && S.payout === 0);
   const scale = kind === 'round' ? (amount >= 1e9 ? 2 : amount >= 1e7 ? 1 : 0) : 0;
   if (kind === 'round') captions.round = ['Funds received', 'Round closed', 'The city lights up'][scale];
   const memory =
     dark && S.handover?.stage === 'closed' && S.handover.lost
       ? S.handover.name + ' took ' + fmt(S.handover.lost) + ' customers to ' + S.handover.rival + '.'
-      : chapterMemory();
+      : (sale ? witness(S, 'acquisition') : '') || chapterMemory();
   const image = cityArt(
     S.city,
     scale === 2 || dark ? 2 : 1,
@@ -8627,7 +8628,7 @@ function turningPoint(kind: string, amount = 0) {
           ? money(Math.abs(S.cash))
           : 'Month ' + fmt((S.mi || 0) + 1);
   return `<figure class="turning-point ${dark ? 'night' : 'dawn'} funding-${scale}">${image}${launchLights(scale)}${closingSign(kind)}
- <figcaption><span>${esc(S.city)} · ${esc(today())}</span><b>${esc(captions[kind])}</b>
+ <figcaption>${seal}<span>${esc(S.city)} · ${esc(today())}</span><b>${esc(captions[kind])}</b>
  <strong>${esc(metric)}${kind === 'acq' ? ' to you' : kind === 'broke' ? (S.cash < 0 ? ' cash shortfall' : ' cash remaining') : ''}</strong>${memory ? `<span class="chapter-memory">${esc(memory)}</span>` : ''}</figcaption></figure>${kind === 'round' ? '' : founderReel()}`;
 }
 function contractMemory() {
@@ -8992,7 +8993,7 @@ function yearEndHTML(M: any) {
               : `<p class="muted small">How do you get ready?</p><div class="ww-opts">${H.opts.map((o: any) => `<button class="ww-opt" data-act="prepGo" data-v="${o.id}"><b>${esc(o.l)}</b><small>${esc(o.d)} · ${wwCost(o.cost)}</small></button>`).join('')}</div>`
       }</section>`;
   return `<h2>${esc(M.fy)} in review</h2><p class="muted">${M.months >= 12 ? 'A full year' : `${M.months} months`} of ${esc(S.co)}. Your company is saved, so this is a good place to stop for today, or keep going.</p>
- <div class="stat2 ye-stats">${row('Revenue', money(M.rev), '', g != null ? `${g >= 0 ? 'up' : 'down'} ${Math.abs(g)}% on last year` : '')}${row(M.pbt >= 0 ? 'Profit' : 'Loss', money(Math.abs(M.pbt)), M.pbt >= 0 ? 'pos' : 'neg', M.tax ? `income tax ${money(M.tax)}` : '')}${row('Cash in bank', money(M.cash), M.cash < 0 ? 'neg' : '', M.runway >= 99 ? 'paying for itself' : `${Math.max(0, Math.floor(M.runway))} months of runway`)}${row(goods() ? 'Customers' : 'Users', fmt(M.users), '', `${du >= 0 ? '+' : '−'}${fmt(Math.abs(du))} this year`)}${row('Team', fmt(M.heads))}${M.best ? row('Best month', money(M.best.rev), '', esc(M.best.m)) : ''}</div>
+ <div class="stat2 ye-stats">${row('Revenue', money(M.rev), '', g != null ? `${g >= 0 ? 'up' : 'down'} ${Math.abs(g)}% on last year` : '')}${row(M.pbt >= 0 ? 'Profit' : 'Loss', money(Math.abs(M.pbt)), M.pbt >= 0 ? 'pos' : 'neg', M.tax ? `income tax ${money(M.tax)}` : '')}${row('Cash in bank', money(M.cash), M.cash < 0 ? 'neg' : '', M.runway >= 99 ? 'paying for itself' : `${runwayLabel(M.runway)} of runway`)}${row(goods() ? 'Customers' : 'Users', fmt(M.users), '', `${du >= 0 ? '+' : '−'}${fmt(Math.abs(du))} this year`)}${row('Team', fmt(M.heads))}${M.best ? row('Best month', money(M.best.rev), '', esc(M.best.m)) : ''}</div>
  ${hook}<div class="row"><button class="btn" data-act="close">Start the next year</button><button class="btn alt" data-act="fin">Open Finances</button></div>`;
 }
 /* The business chain (lib/engine/chain.ts): every kind of company has its own. Tap a stage, question the partners, sign one. */
@@ -9270,8 +9271,7 @@ function partnerTerms(join: boolean) {
   const p = E.hiringPreview();
   if (!p) return join ? 'Give up 40% equity' : 'Keep all equity';
   const time = join ? p.after : p.before;
-  const runway =
-    time === null ? 'Costs covered' : time < 1 ? 'Under a month left' : Math.floor(time * 10) / 10 + ' mo left';
+  const runway = time === null ? 'Costs covered' : time < 1 ? 'Under a month left' : runwayLabel(time, true) + ' left';
   /* Each option names what it gives as well as what it costs. The card used to show only the price of a co-founder
     (40%, a salary, months of runway) and nothing she brings, so going solo looked like the only sane answer. */
   const g = E.partnerBrings(),
@@ -9308,8 +9308,7 @@ function inspectionNotice() {
 function payPreview(role?: string) {
   const x = E.hiringPreview(role);
   if (!x) return '';
-  const months = (n: number | null) =>
-    n === null ? 'Cash covers costs' : n < 1 ? 'Under 1 month' : Math.floor(n * 10) / 10 + ' months';
+  const months = (n: number | null) => (n === null ? 'Cash covers costs' : n < 1 ? 'Under 1 month' : runwayLabel(n));
   return `<details class="lesson pay-preview" data-lesson="pay-${role || 'founder'}">
   <summary>${role ? 'What changes if they join?' : 'What does a co-founder cost, and bring?'}</summary>
   <dl class="lesson-ledger">
@@ -9382,7 +9381,7 @@ function garageTeam() {
   }
   const info = E.firstHireInfo();
   if (!info) return '';
-  const runway = (n: number | null) => (n === null ? 'costs covered' : Math.floor(n * 10) / 10 + ' mo');
+  const runway = (n: number | null) => (n === null ? 'costs covered' : runwayLabel(n, true));
   const { pay } = info,
     blocked = pay.after != null && pay.after < 1;
   return `<details class="lesson pay-preview" data-lesson="garage-interview">
@@ -9475,7 +9474,8 @@ function angelPanel(card: any) {
   const { months } = E.fundingPreview(cash);
   const share = (stake: number) => Math.round((S.own * (100 - stake)) / 10) / 10;
   return `<section class="rw-deal">
-  <header><div><small>Angel investor · ${esc(S.city)}</small><h2>${esc(card.title)}</h2></div></header>
+  <header>${card.angel ? faceSVG('partner-' + card.angel.id, 60, '', card.angel.name) : ''}<div><small>${card.angel ? esc(card.angel.name) + ' · Angel investor' : 'Angel investor · ' + esc(S.city)}</small><h2>${esc(card.title)}</h2></div></header>
+  ${card.angel?.prompt ? '<p class="partner-quote">“' + esc(card.angel.prompt) + '”</p>' : ''}
   <p>${esc(card.text)}</p>
   <details class="lesson" data-lesson="angel-terms"><summary>How the investor priced this offer</summary>
    <p>Starting stake · 10%</p>${card.evidence.map((s: string) => `<p>${esc(s)}</p>`).join('')}
@@ -9485,7 +9485,7 @@ function angelPanel(card: any) {
     bid
       ? `<div role="status">
     <p>${selected === 1 ? '“I can do ' + money(cash) + ' for ' + bid.stake + '%. Those are my revised terms.”' : selected === 2 ? 'Your cash and ownership stay unchanged at signing.' : 'The funds arrive at signing.'}</p>
-    <div class="result-facts"><div>Your stake<b>${S.own}% → ${share(bid.stake)}%</b></div><div>Cash at signing<b>${money(S.cash + cash)}</b></div><div>Est. runway<b>${months === null ? 'Costs covered' : months.toFixed(1) + ' mo'}</b></div></div>
+    <div class="result-facts"><div>Your stake<b>${S.own}% → ${share(bid.stake)}%</b></div><div>Cash at signing<b>${money(S.cash + cash)}</b></div><div>Est. runway<b>${months === null ? 'Costs covered' : runwayLabel(months, true)}</b></div></div>
     ${nextClose(cash)}
     <div class="rw-sign"><span>${cash ? 'Post-money value · ' + money(Math.round((cash * 100) / bid.stake)) : 'No new shares'}</span><button class="btn" data-act="choose" data-v="${selected}">${cash ? 'Sign for ' + money(cash) : 'Decline funding'}</button></div>
    </div>`
@@ -11393,7 +11393,7 @@ function nudgeHTML() {
     mo = mom() || 0,
     m = mrr();
   if (rw < 6)
-    return `<div class="story warn"><b>${rw < 3 ? 'Under 3 months of cash left' : 'About ' + Math.round(rw) + ' months of cash left'}</b><p>${esc(E.advisor())} has suggestions in Finances: cut spending, change prices, raise money, or see what a buyer would pay.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${m > 0 && E.sellOpen() ? '<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>' : ''}</div></div>`;
+    return `<div class="story warn"><b>${rw < 3 ? 'Under 3 months of cash left' : runwayLabel(rw) + ' of cash left'}</b><p>${esc(E.advisor())} has suggestions in Finances: cut spending, change prices, raise money, or see what a buyer would pay.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${m > 0 && E.sellOpen() ? '<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>' : ''}</div></div>`;
   if (rw < 12 && m > 0 && mo < 0.01 && (S.mi || 0) > 6)
     return `<div class="story"><b>Growth has stalled</b><p>${esc(E.advisor())} has ideas in Finances. If it doesn't turn around, selling while you still have cash gets a better price.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${E.sellOpen() ? '<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>' : ''}</div></div>`;
   return '';
@@ -11486,7 +11486,7 @@ function exitHTML() {
     lv = L > 0.55 ? ['Strong', 'up'] : L > 0.35 ? ['Fair', ''] : ['Weak', 'down'];
   const liveN = ex.offers.filter((o: any) => o.st === 'open' || o.st === 'raised').length;
   const why = [
-    rw >= 99 ? 'you are not burning cash' : `${rw.toFixed(1)} months of runway`,
+    rw >= 99 ? 'you are not burning cash' : `${runwayLabel(rw)} of runway`,
     `growth ${pctS(mom())} a month`,
     `hype ${Math.round(S.hype || 0)}`,
     liveN === 1 ? 'one live offer' : `${liveN} live offers`,
@@ -11712,7 +11712,7 @@ function cfoTips() {
     tips.push([
       'good',
       'Your numbers look healthy',
-      `Runway ${rw >= 99 ? 'is not a worry' : rw.toFixed(1) + ' months'}, burn multiple ${e.bm == null ? 'not applicable' : e.bm}, customer value ${e.ltvcac}x its cost. Watch churn and payback as you grow.`,
+      `Runway ${rw >= 99 ? 'is not a worry' : runwayLabel(rw)}, burn multiple ${e.bm == null ? 'not applicable' : e.bm}, customer value ${e.ltvcac}x its cost. Watch churn and payback as you grow.`,
       '',
     ]);
   return `<section class="cfo-sec cfo-tips"><h3>${esc(E.advisor())}'s advice <small>based on your latest numbers</small></h3>${(() => {
@@ -11983,8 +11983,7 @@ function fnRunway() {
   try {
     ri = E.runwayInfo();
   } catch (e) {}
-  if (!ri || (!lastRec() && S.phase !== 'hq'))
-    return { t: '—', k: '', p: 0, d: 'Runway appears after your first month.' };
+  if (!ri) return { t: '—', k: '', p: 0, d: 'Runway is unavailable.' };
   /* last month can show a loss (one-off costs, a slow start) while this month's rates are already profitable: say which is which so the two numbers don't contradict */ const lr =
       lastRec(),
     was = lr && lr.net < 0 ? `Last month ended ${money(Math.abs(lr.net))} down, but at this month's rates ` : '';
@@ -12005,13 +12004,13 @@ function fnRunway() {
   const m = ri.m;
   if (ri.debt > 0)
     return {
-      t: m >= 99 ? '99+ months' : m.toFixed(1) + ' months',
+      t: runwayLabel(m),
       k: m < 3 ? 'bad' : m < 6 ? 'warn' : 'good',
       p: Math.min(100, (m / 24) * 100),
       d: `Includes ${money(ri.debt)} due next month. Payments fall as loans are repaid.`,
     };
   return {
-    t: m >= 99 ? '99+ months' : m.toFixed(1) + ' months',
+    t: runwayLabel(m),
     k: m < 3 ? 'bad' : m < 6 ? 'warn' : 'good',
     p: Math.min(100, (m / 24) * 100),
     d:
@@ -12069,7 +12068,7 @@ function fnOverview() {
     burn = E.netBurn();
   const hero = `<section class="bank-now"><div><span>Cash available</span><strong>${money(S.cash)}</strong></div>
  <div><span>Runway</span><strong class="${rw.k === 'bad' ? 'neg' : ''}">${rw.t}</strong></div>
- <p>${esc(rw.d)}</p>
+ <p>${!ms.length && S.phase === 'garage' && rw.t !== '—' ? 'Estimate before the first close. ' : ''}${esc(rw.d)}</p>
  ${rw.t === '—' ? '' : `<div class="bank-pace"><span>${burn > 0 ? 'Monthly burn' : 'Monthly surplus'} <b>${money(Math.abs(burn))}</b></span><span>ARR <b>${money(arr())}</b></span></div>`}
  </section>`;
   const more = [explainHTML()];
@@ -12237,7 +12236,7 @@ function planPreview(amount: number) {
   const runway =
     plan.months == null
       ? 'Sales cover costs and debt payments.'
-      : 'Estimated runway ' + plan.months.toFixed(1) + ' months after bills and debt payments.';
+      : 'Estimated runway ' + runwayLabel(plan.months) + ' after bills and debt payments.';
   const context =
     amount > 0
       ? ' Paid reach ' +
@@ -13025,7 +13024,7 @@ function render() {
     setHTML(
       $('#side'),
       `<h3>${esc(S.co)} on the stock exchange</h3><div class="stat2"><div><span class="muted">Share price</span><b>${esc(countryInfo(S).sym)}${(S.px || 0).toFixed(2)}</b></div><div><span class="muted">Since IPO</span><b class="${chg < 0 ? 'neg' : ''}">${chg >= 0 ? '+' : ''}${Math.round(chg * 100)}%</b></div><div><span class="muted">Market cap</span><b>${money(S.mcap || 0)}</b></div><div><span class="muted">Your stake</span><b>${money(((S.mcap || 0) * S.own) / 100)}</b></div></div>
-   ${pxChart()}${S.sme ? retirementNote() : ''}<p class="muted">Q${(S.qn || 0) + 1} results in ${qin}s · guidance ${Math.round((S.guide || 0) * 100)}% growth · ${S.beats || 0} beat${S.beats === 1 ? '' : 's'} in a row${S.weak ? ' · <b style="color:var(--red)">the board is worried</b>' : ''}</p>
+   ${pxChart()}${retirementNote()}<p class="muted">Q${(S.qn || 0) + 1} results in ${qin}s · guidance ${Math.round((S.guide || 0) * 100)}% growth · ${S.beats || 0} beat${S.beats === 1 ? '' : 's'} in a row${S.weak ? ' · <b style="color:var(--red)">the board is worried</b>' : ''}</p>
    <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="buyback">Buy back shares</button><button class="btn alt" data-act="cityMenu" ${cd ? 'disabled' : ''}>New city</button><button class="btn alt" data-act="askRetire">Retire</button></div>
    <div class="stat2"><div><span class="muted">${cd ? 'Next big move' : 'Builders free'}</span><b id="cdt"></b></div></div>
    ${spark()}${finMini()}<h3>Company feed</h3>${feed()}`,
@@ -13126,7 +13125,7 @@ function render() {
         ipo: [
           S.listed ? 'Retired as a listed CEO' : `Listed on ${esc(S.sme || countryInfo(S).exchange)}`,
           S.listed
-            ? `You stepped down in ${today()} after ${S.qn || 0} quarter${S.qn === 1 ? '' : 's'} as a public company. Market cap: ${money(mc)}${uni ? ', a unicorn' : ''}. Your ${S.own}% stake is worth ${money((mc * S.own) / 100)}.${S.sme && !((S.qn || 0) >= 4 && S.px >= S.ipoPx) ? ((S.qn || 0) < 4 ? ` You left before ${S.co} had reported four quarters on ${esc(S.sme)}, so the listing was never proved.` : ` The shares were below the listing price when you left, so the market never called it a success.`) : ''}`
+            ? `You stepped down in ${today()} after ${S.qn || 0} quarter${S.qn === 1 ? '' : 's'} as a public company. Market cap: ${money(mc)}${uni ? ', a unicorn' : ''}. Your ${S.own}% stake is worth ${money((mc * S.own) / 100)}.${S.sme && !((S.qn || 0) >= 4 && S.px >= (S.smeTarget ?? S.ipoPx)) ? ((S.qn || 0) < 4 ? ` You left before ${S.co} had reported four quarters on ${esc(S.sme)}, so the listing was never proved.` : ` The shares were below the target price when you left, so the market never called it a success.`) : ''}`
             : `${S.co} listed at a ${S.pop >= 0 ? S.pop + '% premium' : -S.pop + '% discount'} in ${today()}. Market cap: ${money(mc)}${uni ? ', a unicorn' : ''}. Your ${S.own}% stake is worth ${money((mc * S.own) / 100)}.`,
         ],
         retire: [
@@ -13292,6 +13291,18 @@ function partnerWarning() {
     : '';
 }
 function relationship(p: any) {
+  const ref = teamReference(S);
+  const reference =
+    CC() === 'in' && ref && ref.id === p.id
+      ? '<p class="crew-promise">Team investors · ' +
+        (ref.points > 0 ? '+' : '') +
+        ref.points +
+        ' confidence until ' +
+        esc(dstr(ref.at + 12)) +
+        ' · “' +
+        esc(ref.line) +
+        '”</p>'
+      : '';
   const status = p.pr
     ? `Promised ${p.pr.what} · due ${dstr(p.pr.due)}`
     : p.career?.stage === 'lead'
@@ -13317,7 +13328,7 @@ function relationship(p: any) {
     ? (p.peer.kind === 'allies' ? 'Works closely with ' : 'Competing for the lead with ') + p.peer.name
     : '';
   return `<div class="trust-track" aria-hidden="true"><i style="width:${p.trust}%"></i></div>
- ${partnerTermsHTML(p)}${ambition ? `<small>${esc(ambition)}</small>` : ''}
+ ${partnerTermsHTML(p)}${reference}${ambition ? `<small>${esc(ambition)}</small>` : ''}
  ${bond ? `<p class="rw-bond ${p.peer.kind === 'allies' ? '' : 'rival'}">${esc(bond)}${p.peer.kind === 'rivals' ? '. Keep both at 65+ trust for reconciliation after three months.' : ''}</p>` : ''}
  ${status ? `<p class="crew-promise">${esc(status)}</p>` : ''}
  ${
@@ -14589,10 +14600,8 @@ const GLIVE: any = {
       : 'Your first month has not closed yet.';
   },
   runway: () => {
-    const r = lastRec();
-    return r && r.net < 0
-      ? `You have ${money(S.cash)}, so about ${(S.cash / -r.net).toFixed(1)} months at the current burn.`
-      : `You have ${money(S.cash)} in the bank.`;
+    const rw = fnRunway();
+    return `You have ${money(S.cash)} in the bank. ${rw.t} · ${rw.d}`;
   },
   cash: () => `You have ${money(S.cash)} in the bank right now.`,
   churn: () => `Your monthly churn is about ${econ().churn}%.`,
@@ -14878,7 +14887,7 @@ function servicePanel(plot?: number) {
     last = s.outcome;
   if (plot != null && plot !== (q?.plot ?? shift?.plot)) return '';
   const risk = s.extraChurn
-    ? `Repeated strain adds ${s.extraChurn}% of base churn and cuts IPO demand by ${s.bookDiscount} points.${s.backlog ? ' Buyers are cutting their bids and a handover cannot win. Close once at 60+ service to clear the backlog.' : ' Close at 60 or higher to recover.'}`
+    ? `Repeated strain adds ${s.extraChurn}% of base churn and cuts IPO demand by ${s.bookDiscount} points.${s.backlog ? ' The backlog blocks a winning handover. Without a listing-quality profit record, private equity offers a rescue sale only. Close once at 60+ service to clear the backlog.' : ' Close at 60 or higher to recover.'}`
     : s.misses
       ? 'Another close under 60 will raise churn and reduce IPO demand.'
       : 'Two closes under 60 raise churn and reduce IPO demand.';
@@ -15364,10 +15373,10 @@ function renderModal() {
     h = `<h2>${esc(S.co)} is listed on ${esc(S.sme || countryInfo(S).exchange)}</h2>${storyVoice('ipo')}
  <div class="result-facts"><div>Issue price<b>${esc(countryInfo(S).sym)}${(S.ipoPx || 0).toFixed(2)}</b></div><div>Day one<b>${S.pop > 0 ? '+' : ''}${S.pop || 0}%</b></div><div>Market cap<b>${money(S.mcap || 0)}</b></div></div>
  <p>Your ${S.own}% stake is worth <b>${money(((S.mcap || 0) * S.own) / 100)}</b> on paper. That money is still in shares.</p>
- <button class="btn" data-act="close">Lead the public company</button>
- <p class="muted">Report every three months. Two consecutive quarters below 45% of the listing price cost you control if you own under 26% or investors hold at least three seats.</p>`;
+ ${retirementNote()}<button class="btn" data-act="close">Lead the public company</button>
+ <p class="muted">To win at retirement, keep service out of trouble and maintain the main board profit record. Report every three months. Two consecutive quarters below 45% of the listing price cost you control if you own under 26% or investors hold at least three seats.</p>`;
   else if (M.k === 'qtr')
-    h = `<span class="muted">Quarterly results · Q${S.qn}</span><h2>${M.beat ? 'You beat expectations' : 'You missed expectations'}</h2><p style="font-size:17px">Revenue ${M.g >= 0 ? 'grew' : 'fell'} ${Math.abs(Math.round(M.g * 100))}% against the ${Math.round(M.guide * 100)}% you promised. The stock ${M.move >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(M.move * 100))}% to ${money(S.px || 0)}.${M.rating ? ` Analysts now say <b>${M.rating}</b>.` : ''}</p>${M.warn && (S.own < 26 || S.boardSeats >= 3) ? '<p class="red">Close below 45% of the listing price again next quarter and the board will replace you.</p>' : ''}${S.sme ? retirementNote() : ''}<h3>What growth will you promise for next quarter?</h3><div class="choices"><button class="btn alt" data-act="guide" data-v="0">Play it safe: 3%<small>Easy to beat, the market yawns</small></button><button class="btn" data-act="guide" data-v="1">Steady: 6%</button><button class="btn alt" data-act="guide" data-v="2">Ambitious: 10%<small>+hype now, painful if you miss</small></button></div>`;
+    h = `<span class="muted">Quarterly results · Q${S.qn}</span><h2>${M.beat ? 'You beat expectations' : 'You missed expectations'}</h2><p style="font-size:17px">Revenue ${M.g >= 0 ? 'grew' : 'fell'} ${Math.abs(Math.round(M.g * 100))}% against the ${Math.round(M.guide * 100)}% you promised. The stock ${M.move >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(M.move * 100))}% to ${money(S.px || 0)}.${M.rating ? ` Analysts now say <b>${M.rating}</b>.` : ''}</p>${M.warn && (S.own < 26 || S.boardSeats >= 3) ? '<p class="red">Close below 45% of the listing price again next quarter and the board will replace you.</p>' : ''}${retirementNote()}<h3>What growth will you promise for next quarter?</h3><div class="choices"><button class="btn alt" data-act="guide" data-v="0">Play it safe: 3%<small>Easy to beat, the market yawns</small></button><button class="btn" data-act="guide" data-v="1">Steady: 6%</button><button class="btn alt" data-act="guide" data-v="2">Ambitious: 10%<small>+hype now, painful if you miss</small></button></div>`;
   else if (M.k === 'retire') {
     const L = empireInfo(S).legacy;
     h = `<h2>Retire?</h2>${retirementNote()}<p>This ends your run with ${esc(S.co)}. Your legacy score is <b>${fmt(L.score)}</b>: net worth ${money(L.worth)}, ${fmt(L.jobs)} jobs, ${L.countries} countr${L.countries === 1 ? 'y' : 'ies'} and ${L.years} years. It goes into the Hall of Fame and earns reputation for your next company.</p><div class="row"><button class="btn red" data-act="retire">Yes, retire</button><button class="btn alt" data-act="close">Keep going</button></div>`;
@@ -15823,7 +15832,9 @@ function showMilestone() {
   el.classList.toggle('rw-paid', !!firstSale);
   const feature = ['round', 'acq', 'merge', 'listed', 'unicorn'].includes(e.k);
   el.classList.toggle('rw-feature', feature);
-  el.innerHTML = `<div class="cbn"><div role="status">${feature ? `<div class="rw-award-city" aria-hidden="true">${cityArt(S.city, 2, Math.max(1, S.b?.find((b: any) => b.t === 'hq')?.lvl || 1), false, []).replaceAll('rw-', 'award-city-')}${launchLights(2)}</div>` : ''}${firstSale ? '<div class="rw-paid-mark">Paid · 001</div>' : awardArt(e.k)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub || '')}</div>${firstSale ? '<div class="rw-buyer-quote">“' + esc(S.firstOrder.reply) + '”</div>' : feature && chapterMemory() ? '<div class="rw-buyer-quote">' + esc(chapterMemory()) + '</div>' : ''}</div><button class="skip-celeb" type="button">Continue</button></div>`;
+  const seal =
+    e.k === 'round' ? milestoneSeal('funding') : e.k === 'acq' || e.k === 'merge' ? milestoneSeal('acquisition') : '';
+  el.innerHTML = `<div class="cbn"><div role="status">${feature ? `<div class="rw-award-city" aria-hidden="true">${cityArt(S.city, 2, Math.max(1, S.b?.find((b: any) => b.t === 'hq')?.lvl || 1), false, []).replaceAll('rw-', 'award-city-')}${launchLights(2)}</div>` : ''}${firstSale ? '<div class="rw-paid-mark">Paid · 001</div>' : seal || awardArt(e.k)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub || '')}</div>${firstSale ? '<div class="rw-buyer-quote">“' + esc(S.firstOrder.reply) + '”</div>' : feature && chapterMemory() ? '<div class="rw-buyer-quote">' + esc(chapterMemory()) + '</div>' : ''}</div><button class="skip-celeb" type="button">Continue</button></div>`;
   el.classList.add('on');
   const finish = () => {
     if (activeMilestone !== e) return;
@@ -16761,7 +16772,7 @@ const A: any = {
     const nm2 = { budget: 'Marketing budget', price: 'Price', disc: 'Discount' }[k] || k,
       val = k === 'budget' ? money(+x) + ' a month' : k === 'price' ? Math.round(+x * 100) + '% of list' : x + '%';
     toast(
-      `${nm2} is now ${val}.${k === 'budget' && saved > 0 ? ` You spend ${money(saved)} less a month${rw0 < 99 ? `; runway goes from ${rw0.toFixed(1)} to ${rw1 >= 99 ? '99+' : rw1.toFixed(1)} months` : ''}.` : k === 'budget' && saved < 0 ? ` You spend ${money(-saved)} more a month.` : ' It shows in revenue from next month.'}`,
+      `${nm2} is now ${val}.${k === 'budget' && saved > 0 ? ` You spend ${money(saved)} less a month${rw0 < 99 ? `; runway goes from ${runwayLabel(rw0)} to ${runwayLabel(rw1)}` : ''}.` : k === 'budget' && saved < 0 ? ` You spend ${money(-saved)} more a month.` : ' It shows in revenue from next month.'}`,
     );
   },
   playbook: () => {

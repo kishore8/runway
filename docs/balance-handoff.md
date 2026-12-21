@@ -1,5 +1,42 @@
 # Runway balance handoff
 
+## 21 December 2026 · partner rotation and exit checks
+
+The goal is 10–15% overall including qualified handovers. Score completed runs with `endWin`. An ouster after listing loses. Results are for scripted players.
+
+| Simulation | Overall | Careful | Passive | Risky |
+|---|---|---|---|---|
+| Before #76 · 3c941f0 | 25/90 (27.8%) | 15/30 | 0/30 | 10/30 |
+| After #76 · 5ec78bb | 26/90 (28.9%) | 14/30 | 1/30 | 11/30 |
+| Through #83 · standard | 17/90 (18.9%) | 11/30 | 1/30 | 5/30 |
+| Partner pricing and service changes · standard | 19/90 (21.1%) | 14/30 | 1/30 | 4/30 |
+| Exit checks and rotation · standard, before team reference scoring | 12/90 (13.3%) | 8/30 | 1/30 | 3/30 |
+| Partner pricing and service changes · matched | 19/90 (21.1%) | 14/30 | 0/30 | 5/30 |
+| Exit checks and rotation · matched, before team reference scoring | 11/90 (12.2%) | 8/30 | 0/30 | 3/30 |
+| With team references · matched | 10/90 (11.1%) | 7/30 | 0/30 | 3/30 |
+
+Standard runs start at seed 1000 and assign a different start to each bot. Matched runs give the same city, sector, year and seed to each style for 30 starts from seed 6000. The earlier partner and pricing results were saved before the architecture port. The new results are full engine replays against the same inputs. No stuck games, timeouts, month caps or action errors occurred in either new set. The final matched run supersedes the preliminary result. Each win moves the total by 1.1 percentage points.
+
+### Reproduce
+
+```sh
+SIM_ROWS=1 SIM_SEED=1000 npm run sim
+SIM_ROWS=1 SIM_SEED=6000 SIM_MATCHED=1 npm run sim
+```
+
+The first command on this branch includes team references. Only the matched set was replayed after wiring the confidence adjustment. The default bots see supplier information a player must discover. They do not exercise all active service interventions. This is a balance check, not a retention estimate.
+
+### How players can influence the result
+
+- A recent team promise or co-founder agreement can affect confidence with team investors for 12 months. Only the latest reference counts. An active backer can return while the other seats rotate.
+- Listing is a milestone. To retire with a public win, keep service misses below two and maintain the main-board operating record. That means 9 profitable months in 12, including the latest 3, and a 12% margin. Each close with service at least 60 removes two misses.
+- New small-board listings also need four reported quarters and a share price of at least twice the issue price. Previously listed firms keep their original price target. Completed games retain their verdict.
+- Private equity sales with at least three service misses and a failed earnings test are rescues. The quoted payout is preserved. A qualified handover still counts as a win.
+
+Next, check whether players can explain the retirement target and find the recovery actions without a hint. Verify that the same founder notices new people on a repeat run.
+
+## Archived measurements and decisions
+
 ## What changed
 
 - Hiring fees count people already serving notice in the same role. Hiring previews include their projected payroll. Actual salaries still start when they join. A one-use hiring discount applies only to the next offer in a multi-hire estimate.
@@ -45,15 +82,3 @@ What this says:
 
 - **A growth test in the listing check** (last twelve months' revenue 25%, then 40%, above the year before). Not one of the 90 games ended differently: a company that reaches the listing is already growing faster than that.
 - **`SCALE_DRAG` at 2.6 and 4.0** (on 20 December, before #71): 23% and 30% against 34% at 1.6. Not monotonic, so not a usable dial on one seed set.
-
-### Still to decide
-
-Whether "built to last" counts toward the 10 to 15% goal. If it does not, the goal is met on this seed set. If it does, the lever is that ending's bar (60 months, nine profitable months of twelve), not the listing.
-
-## Next session
-
-1. Check which of #74 (service recovery) and #75 (first customer introductions) have landed before comparing results. Keep the same features and seeds on each side of the comparison.
-2. Run `npm run sim` at the parent and with this change. Compare IPO, sale, failure and other endings separately by strategy. Record early failure months, hiring counts and expansion attempts. Check that bots actually use the changed paths.
-3. The prior reported careful-bot IPO rate was 21/30. The provisional goal of 10–15% overall success is a different metric. Agree which endings count, then run multiple seed sets and compare by industry before tuning. Check that thoughtful play still beats reckless play.
-4. When playtesting resumes, check whether players can explain why an offer fell or a campaign weakened and what to do next. Watch five new players first. Exclude internal and incognito runs from retention estimates.
-5. Still unverified: real-device layouts, player retention, learned-weight quality, and the combined effect of the balance changes on full runs. No production data or CI changes are needed for the local simulations.
