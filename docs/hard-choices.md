@@ -1,0 +1,36 @@
+# Hard choices
+
+Every decision card should make the player stop and think. If everyone picks the same option, the card is not a decision.
+
+## Rules for every card
+
+1. **No option is best for everyone.** You must be able to name a player who should pick each option. An option that is at least as good as another on every stat makes the other pointless. `tests/dominance.test.ts` fails the build when that happens; `npm run dominance` lists the cards.
+2. **Options are actions, not results.** "Counter for less equity", not "Get 6% for ₹6.5L". If the result is uncertain, use `odds` with `win` and `lose`.
+3. **Every option costs something real.** Doing the right thing should cost something now: time, cash, users, morale or hype. The preview shows each spend in weeks of runway.
+4. **Show direction, hide size.** The preview shows arrows (↑, ↑↑, ↑↑↑ and ↓, ↓↓, ↓↓↓), never exact numbers. Money coming in and equity given up stay exact, because those are the terms of a deal.
+5. **Let the game state decide.** Odds and costs should read the company: runway, morale, growth, how much depends on one customer, and the other person's temperament. The same card should have different right answers for different players.
+6. **Remember choices out loud.** A delayed consequence names the choice that caused it ("Because you chose…").
+
+## Lesson cards
+
+Some cards teach (tax, bribes, POSH, filings). Keep the right answer right, but make the wrong one tempting: cheaper or easier now, with the cost arriving later through `later`. Never make the wrong answer obviously bad on the card itself.
+
+## Tools
+
+- **Delayed consequences:** put `later: 'someId'` on a choice and add `someId` to `LATER` in `lib/engine/consequences.ts`. `p` can be a number or a function of the state, such as a tired team breaking more often. Old cards still match by exact label.
+- **Gambles:** `odds`, `win`, `lose`. The engine already adjusts odds by the company's track record (`oddsNow`).
+- **Follow-ups:** `flag` plus a second card that reads it (see *After the pilot* in `core.ts`).
+- **Character temperament:** first angels have a `temper` (`angelTemper` in `partners.ts`) that moves the counteroffer odds and gives the player a hint.
+
+## Checking with real players
+
+The server counts every story choice in `choice_stats`. `npm run obvious` lists cards where one option takes 70% or more of at least 30 picks. Rework those first.
+
+## Checklist before opening a pull request with new cards
+
+- [ ] `npm run dominance` reports 0 cards.
+- [ ] Each option is an action, not a promised result.
+- [ ] Every option costs something.
+- [ ] At least one option uses `odds`, `later` or a `flag`.
+- [ ] You can name a player who should pick each option.
+- [ ] Lesson cards make the wrong answer tempting now and costly later.

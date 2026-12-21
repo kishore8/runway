@@ -7,8 +7,8 @@ const W: PV.Words = { money: (n) => '₹' + Math.round(n).toLocaleString('en-IN'
 test('a spend shows its price, the cash left after bills, and what it is for', () => {
   const p = PV.preview({ fx: { cash: -500_000, usersPct: 8, hype: 6 }, cashNow: 4_000_000, burn: 200_000 }, W);
   assert.equal(p.spend, 500_000); assert.equal(p.after, 3_500_000); assert.equal(p.months, null);
-  assert.equal(p.up, '+8% customers'); assert.equal(p.down, '');
-  assert.equal(PV.line(p, W), 'Spend ₹5,00,000 · ₹35,00,000 left after bills · For: +8% customers');
+  assert.equal(p.up, 'customers ↑↑'); assert.equal(p.down, ''); assert.equal(p.weeks, 11);
+  assert.equal(PV.line(p, W), 'Spend ₹5,00,000 (11 weeks of runway) · ₹35,00,000 left after bills · For: customers ↑↑');
 });
 
 test('under six months of cash, the months are shown', () => {
@@ -33,21 +33,27 @@ test('with no follow-up planted, the risk is the thing dragging the result down 
   const p = PV.preview({ fx: { cash: -500_000, usersPct: 6 }, cashNow: 4_000_000, read: { factors: [{ id: 'rival-strong', m: 0.85, why: 'Zipto answered with offers of its own' }, { id: 'season-up', m: 1.12, why: 'it ran in the festive season' }], echoes: [] } }, W);
   assert.equal(p.down, 'Zipto answered with offers of its own'); assert.equal(p.preventable, false);
   assert.equal(p.because, 'it ran in the festive season');
-  assert.match(PV.line(p, W), /For: \+6% customers \(it ran in the festive season\)/);
+  assert.match(PV.line(p, W), /For: customers ↑↑ \(it ran in the festive season\)/);
 });
 
 test('a bet shows the most it can cost, what winning brings and what losing takes', () => {
   const p = PV.preview({ win: { cash: -200_000, usersPct: 15 }, lose: { cash: -600_000, morale: -6 }, cashNow: 3_000_000 }, W);
   assert.equal(p.spend, 600_000); assert.equal(p.upTo, true);
-  assert.equal(p.up, '+15% customers'); assert.equal(p.down, '-6 morale');
+  assert.equal(p.up, 'customers ↑↑↑'); assert.equal(p.down, 'morale ↓↓');
   assert.match(PV.line(p, W), /^Up to ₹6,00,000/);
 });
 
 test('the first thing named is the one a founder would name: equity before morale, revenue before hype', () => {
   assert.equal(PV.worst({ own: -5, morale: -3 }, W), 'you give up 5% of your stake');
-  assert.equal(PV.best({ hype: 9, mrrPct: 3 }, W), '+3% revenue');
+  assert.equal(PV.best({ hype: 9, mrrPct: 3 }, W), 'revenue ↑');
   assert.equal(PV.worst({ layoff: 1 }, W), 'people lose their jobs');
   assert.equal(PV.best({}, W), ''); assert.equal(PV.worst(null, W), '');
+});
+
+test('the preview shows direction and rough size, never the exact number', () => {
+  assert.equal(PV.arrows('morale', -3), '↓'); assert.equal(PV.arrows('morale', -10), '↓↓'); assert.equal(PV.arrows('morale', 20), '↑↑↑');
+  const p = PV.preview({ fx: { usersPct: 7, morale: -10 }, cashNow: 1_000_000 }, W);
+  assert.doesNotMatch(PV.line(p, W), /\d+%|\+\d|-\d/);
 });
 
 test('a free choice with nothing to show has an empty line', () => {

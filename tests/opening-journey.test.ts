@@ -62,9 +62,11 @@ test('terms survive a reload and issue the exact stake once across every Indian 
   assert.equal(offer.ppl[0].trust,65);
   const [base,counter]=offer.arcCard.c;
   assert.ok(counter.stake<base.stake&&counter.fx.fund<base.fx.fund);
+  assert.ok(counter.odds>=0.25&&counter.odds<=0.85,'the counteroffer can fail');
   for(const i of [0,1]){
    const term=offer.arcCard.c[i];
    const s=choose(JSON.parse(JSON.stringify(offer)),i);
+   if(s.flags.angelMet==='walked'){assert.equal(i,1);assert.ok(!s.cap||!s.cap.some((x:any)=>x.round==='Angel'));continue}
    assert.equal(s.flags.angelMet,i?'negotiated':'took');
    assert.equal(s.fin.months.at(-1).fund,term.fx.fund);
    assert.equal(s.led.e.filter((e:any)=>e.c==='fund'&&e.a===term.fx.fund).length,1);

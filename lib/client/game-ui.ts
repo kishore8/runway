@@ -9508,10 +9508,10 @@ function angelPanel(card: any) {
   ${
     bid
       ? `<div role="status">
-    <p>${selected === 1 ? '“I can do ' + money(cash) + ' for ' + bid.stake + '%. Those are my revised terms.”' : selected === 2 ? 'Your cash and ownership stay unchanged at signing.' : 'The funds arrive at signing.'}</p>
+    <p>${selected === 1 ? 'You ask for ' + money(cash) + ' for ' + bid.stake + '%. ' + (bid.odds ? (bid.hint ? bid.hint + ' ' : '') + 'Chance they agree: ' + E.oddsWord(bid.odds).toLowerCase() + '. If not, they walk away and there is no cheque.' : '“Those are my revised terms.”') : selected === 2 ? 'Your cash and ownership stay unchanged at signing.' : 'The funds arrive at signing.'}</p>
     <div class="result-facts"><div>Your stake<b>${S.own}% → ${share(bid.stake)}%</b></div><div>Cash at signing<b>${money(S.cash + cash)}</b></div><div>Est. runway<b>${months === null ? 'Costs covered' : runwayLabel(months, true)}</b></div></div>
     ${nextClose(cash)}
-    <div class="rw-sign"><span>${cash ? 'Post-money value · ' + money(Math.round((cash * 100) / bid.stake)) : 'No new shares'}</span><button class="btn" data-act="choose" data-v="${selected}">${cash ? 'Sign for ' + money(cash) : 'Decline funding'}</button></div>
+    <div class="rw-sign"><span>${cash ? 'Post-money value · ' + money(Math.round((cash * 100) / bid.stake)) : 'No new shares'}</span><button class="btn" data-act="choose" data-v="${selected}">${bid.odds ? 'Send the counteroffer' : cash ? 'Sign for ' + money(cash) : 'Decline funding'}</button></div>
    </div>`
       : '<small>Preview the terms before signing. Your original offer stays available.</small>'
   }
@@ -13451,7 +13451,10 @@ function choiceTag(c: any) {
   if (!p) return decisionTag(c);
   const bits: string[] = [],
     over = c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash);
-  if (p.spend > 0) bits.push(`<span>${p.upTo ? 'Up to ' : 'Spend '}${money(p.spend)}</span>`);
+  if (p.spend > 0)
+    bits.push(
+      `<span>${p.upTo ? 'Up to ' : 'Spend '}${money(p.spend)}${p.weeks != null ? ` (${p.weeks} ${p.weeks === 1 ? 'week' : 'weeks'} of runway)` : ''}</span>`,
+    );
   if (p.after != null && !over)
     bits.push(
       p.after < 0

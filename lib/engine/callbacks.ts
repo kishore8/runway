@@ -55,8 +55,8 @@ export const CALLBACKS: Record<CbKind, CbDef> = {
       text: `People still mention the day you chose “${x.quote}” in ${x.when}. One of your team has a friend, one of the best in the city, who wants to work for a founder like that.`,
       learn: 'How you treat people in hard moments becomes the story candidates hear before they ever meet you.',
       c: [
-        { l: 'Meet the friend this week', fx: { morale: 4, hype: 3 }, t: 'A great hire says yes, and tells everyone why.' },
-        { l: 'Thank the team, but no new hires now', fx: { morale: 2 }, t: 'The team is glad you noticed.' },
+        { l: 'Meet the friend this week', fx: { cash: -x.offer, morale: 2, hype: 3 }, t: 'A great hire says yes, and tells everyone why. Their salary starts next month.' },
+        { l: 'Thank the team, but no new hires now', fx: { morale: 4 }, t: 'The team is glad you noticed, and that you are careful with money.' },
       ],
     }),
   },

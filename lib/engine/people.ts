@@ -56,8 +56,8 @@ export const ASKS = {
     title: `${p.n} fixed something nobody noticed`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} quietly rebuilt a process that was costing the team hours every week, and did not mention it until you asked.`,
     c: [
-      { l: 'Thank them in front of the team', m: 'thanked me in front of everyone', fx: { morale: 4 }, trust: 10, t: 'The team sees what you value.' },
-      { l: 'Say thanks in private', fx: { morale: 1 }, trust: 5, t: `${p.n} appreciates it.` },
+      { l: 'Thank them in front of the team', m: 'thanked me in front of everyone', fx: { morale: 4 }, trust: 4, t: `The team sees what you value. ${p.n} looks a little embarrassed by the attention.` },
+      { l: 'Say thanks in private', fx: { morale: 1 }, trust: 10, t: `${p.n} appreciates that you noticed, and that you did it quietly.` },
     ],
   }),
   cofounder: (p: any, x: { why?: string } = {}) => ({
@@ -151,7 +151,7 @@ export const AWAY = [
     text: `A business reporter is writing about your industry and asks how ${x.co} plans to beat ${x.rival || 'the bigger players'}. The deadline is tonight.`,
     c: [
       { l: 'Give a bold quote', odds: 0.55, win: { fx: { hype: 8 }, t: 'Your quote leads the story. Investors share it.' }, lose: { fx: { hype: -4 }, t: 'The headline twists your words.' } },
-      { l: 'Say something safe', fx: { hype: 2 }, t: 'You are in the story, quietly.' },
+      { l: 'Say something safe', odds: 0.8, win: { fx: { hype: 2 }, t: 'You are in the story, quietly.' }, lose: { fx: { hype: -3 }, t: 'They quote your one dull line next to a rival\'s bold one.' } },
       { l: 'Decline', fx: {}, t: 'The story runs without you.' },
     ],
   }) },
@@ -167,7 +167,7 @@ export const AWAY = [
     title: 'An investor wants a call today',
     text: `Your revenue grew ${Math.round(x.growth * 100)}% last month, and an investor who passed on you before noticed. They want a call before their partner meeting tomorrow.`,
     c: [
-      { l: 'Take the call and share your numbers', fx: { hype: 4, boardConf: 2 }, t: 'Good call. They ask to stay in touch before your next round.' },
+      { l: 'Take the call and share your numbers', odds: 0.65, win: { fx: { hype: 4, boardConf: 2 }, t: 'Good call. They ask to stay in touch before your next round.' }, lose: { fx: { hype: -3 }, t: 'Your numbers are thinner than they hoped. They pass, and investors talk to each other.' } },
       { l: 'Ask them to wait until you raise', fx: {}, t: 'They say they will. Maybe.' },
     ],
   }) },

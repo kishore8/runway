@@ -17,6 +17,8 @@ export type Preview = {
   after: number | null;
   /** months of cash left afterwards, when under six; otherwise null */
   months: number | null;
+  /** what the spend costs in weeks of runway, when the company burns cash; otherwise null */
+  weeks: number | null;
   /** the one thing it is for, and the one thing that could go wrong */
   up: string; down: string;
   /** why the upside is bigger than usual today, when it is */
@@ -30,28 +32,42 @@ const neg = (v: any): v is number => typeof v === 'number' && v < 0;
 const sg = (v: number) => (v > 0 ? '+' : '') + v;
 const cost = (fx: Fx | null | undefined, cash: number) => (!fx ? 0 : Math.max(0, neg(fx.cash) ? -fx.cash : 0) + (neg(fx.cashPct) ? (-fx.cashPct / 100) * Math.max(0, cash) : 0));
 
+/*
+ * Direction, not size. An exact number before the choice turns every card into arithmetic, so the preview says
+ * which way a thing moves and roughly how hard (one to three arrows). The exact numbers arrive with the result.
+ * Money coming in and equity given up stay exact: those are the terms of a deal, and a founder knows them.
+ */
+const STEPS: Record<string, [number, number]> = {
+  usersPct: [4, 10], mrrPct: [4, 10], cashPct: [5, 15], budgetPct: [10, 30], users: [50, 500], morale: [6, 12], hype: [6, 12],
+};
+export function arrows(k: string, v: number): string {
+  const [a, b] = STEPS[k] || [Infinity, Infinity], m = Math.abs(v), n = m >= b ? 3 : m >= a ? 2 : 1;
+  return (v > 0 ? '↑' : '↓').repeat(n);
+}
+const mv = (k: string, name: string) => (v: number) => `${name} ${arrows(k, v)}`;
+
 /** The effect a founder would name first, in each direction. Order is importance, not size. */
 const UPS: [string, (v: number, w: Words) => string][] = [
-  ['fund', (v, w) => `${w.money(v)} comes in`], ['cash', (v, w) => `${w.money(v)} comes in`], ['cashPct', (v) => `${sg(v)}% cash`],
-  ['mrrPct', (v) => `${sg(v)}% revenue`], ['usersPct', (v, w) => `${sg(v)}% ${w.users}`], ['users', (v, w) => `${sg(Math.round(v))} ${w.users}`],
-  ['sale', (v) => `${v} sold`], ['morale', (v) => `${sg(v)} morale`], ['hype', (v) => `${sg(v)} hype`], ['boardConf', () => 'the board trusts you more'],
-  ['budgetPct', (v) => `marketing budget ${sg(v)}%`],
+  ['fund', (v, w) => `${w.money(v)} comes in`], ['cash', (v, w) => `${w.money(v)} comes in`], ['cashPct', mv('cashPct', 'cash')],
+  ['mrrPct', mv('mrrPct', 'revenue')], ['usersPct', (v, w) => mv('usersPct', w.users)(v)], ['users', (v, w) => mv('users', w.users)(v)],
+  ['sale', (v) => `${v} sold`], ['morale', mv('morale', 'morale')], ['hype', mv('hype', 'hype')], ['boardConf', () => 'the board trusts you more'],
+  ['budgetPct', mv('budgetPct', 'marketing budget')],
 ];
 const DOWNS: [string, (v: number, w: Words) => string][] = [
-  ['own', (v) => `you give up ${-v}% of your stake`], ['layoff', () => 'people lose their jobs'], ['usersPct', (v, w) => `${v}% ${w.users}`], ['users', (v, w) => `${Math.round(v)} ${w.users}`],
-  ['mrrPct', (v) => `${v}% revenue`], ['salPct', (v) => `pay cut ${-v}% for six months`], ['morale', (v) => `${v} morale`], ['hype', (v) => `${v} hype`],
-  ['budgetPct', (v) => `marketing budget ${v}%`], ['boardConf', () => 'the board trusts you less'],
+  ['own', (v) => `you give up ${-v}% of your stake`], ['layoff', () => 'people lose their jobs'], ['usersPct', (v, w) => mv('usersPct', w.users)(v)], ['users', (v, w) => mv('users', w.users)(v)],
+  ['mrrPct', mv('mrrPct', 'revenue')], ['salPct', () => 'a pay cut for six months'], ['morale', mv('morale', 'morale')], ['hype', mv('hype', 'hype')],
+  ['budgetPct', mv('budgetPct', 'marketing budget')], ['boardConf', () => 'the board trusts you less'],
 ];
 export function best(fx: Fx | null | undefined, w: Words): string {
   if (!fx) return '';
   for (const [k, say] of UPS) if (pos(fx[k])) return say(fx[k], w);
-  if (neg(fx.opsPct)) return `running costs ${fx.opsPct}%`;
+  if (neg(fx.opsPct)) return 'running costs ↓';
   return '';
 }
 export function worst(fx: Fx | null | undefined, w: Words): string {
   if (!fx) return '';
   for (const [k, say] of DOWNS) if (k === 'layoff' ? !!fx[k] : neg(fx[k])) return say(fx[k], w);
-  if (pos(fx.opsPct)) return `running costs +${fx.opsPct}%`;
+  if (pos(fx.opsPct)) return 'running costs ↑';
   return '';
 }
 
@@ -70,6 +86,7 @@ export function preview(x: { fx?: Fx | null; win?: Fx | null; lose?: Fx | null; 
   const after = spend > 0 ? Math.round(x.cashNow - spend) : null;
   const burn = x.burn || 0, m = after != null && burn > 0 ? Math.max(0, after) / burn : null;
   const months = m != null && m < 6 ? Math.round(m * 10) / 10 : null;
+  const weeks = spend > 0 && burn > 0 ? Math.max(1, Math.round((spend / burn) * 4.33)) : null;
   const up = best(bet ? x.win : x.fx, w);
   let down = '', preventable = false;
   if (bet) down = worst(x.lose, w);
@@ -82,13 +99,13 @@ export function preview(x: { fx?: Fx | null; win?: Fx | null; lose?: Fx | null; 
     }
   }
   const lift = bet ? undefined : (x.read?.factors || []).filter((f) => f.m > 1).sort((p, q) => q.m - p.m)[0];
-  return { spend, upTo, after, months, up, down, preventable, because: up && lift ? lift.why : '' };
+  return { spend, upTo, after, months, weeks, up, down, preventable, because: up && lift ? lift.why : '' };
 }
 
 /** One line of plain words, for screens without room for labels and for tests. */
 export function line(p: Preview, w: Words): string {
   const out: string[] = [];
-  if (p.spend > 0) out.push(`${p.upTo ? 'Up to ' : 'Spend '}${w.money(p.spend)}`);
+  if (p.spend > 0) out.push(`${p.upTo ? 'Up to ' : 'Spend '}${w.money(p.spend)}${p.weeks != null ? ` (${p.weeks} ${p.weeks === 1 ? 'week' : 'weeks'} of runway)` : ''}`);
   if (p.after != null) out.push(p.after < 0 ? `${w.money(-p.after)} more than you have after bills` : `${w.money(p.after)} left after bills${p.months != null ? ` (${p.months} months)` : ''}`);
   if (p.up) out.push(`For: ${p.up}${p.because ? ` (${p.because})` : ''}`);
   if (p.down) out.push(`Risk: ${p.down}`);

@@ -53,13 +53,13 @@ export const CRISES = [
   {title:'A GST notice lands',tl:45,need:(X: any)=>X.heads<=30,when:(S: any)=>!S.listed,/* a listed company has a finance team and a treasury *//* a small notice and "your accountant is on leave": a company without a finance team */text:'The GST department sent a notice about ₹6 lakh of mismatched input credit. You have 7 days to reply, and your accountant is on leave.',
    c:[{l:'Hire a GST consultant (₹50k)',fx:{cash:-50000},t:'They file a clean reply and the demand drops to ₹80,000.'},
     {l:'Reply yourself with your invoices',odds:.5,win:{fx:{},t:'Your records were clean. The notice is dropped.'},lose:{fx:{cash:-600000,morale:-3},t:'An error in your reply costs you the full demand plus interest.'}},
-    {l:'Ignore it, it is probably nothing',fx:{cash:-900000,morale:-4},t:'The ignored notice became an order. Penalty and interest piled up.'}],
+    {l:'Ignore it, it is probably nothing',fx:{},later:'Ignore it for now',t:'You put the notice in a drawer. Nothing happens this month.'}],
    to:{fx:{cash:-900000,morale:-4},t:'The seven days passed. An ex-parte order arrived with interest.'}},
 
   {title:'A rival cuts prices by 40%',tl:45,text:'A funded competitor just cut prices by 40% and launched a ₹200 cashback campaign. Your users are asking if you will match it.',
-   c:[{l:'Match the price cut',fx:{cashPct:-10,usersPct:2},t:'You keep your users and lose your margin. The rival has more cash than you.'},
+   c:[{l:'Match the price cut',fx:{cashPct:-10,usersPct:5},t:'You keep your users and lose your margin. The rival has more cash than you.'},
     {l:'Hold your price and double down on service',odds:.55,win:{fx:{hype:6,usersPct:3},t:'The loyal users stay. Some come back from the rival after a bad experience.'},lose:{fx:{usersPct:-9,hype:-4},t:'The price-sensitive users leave in a week.'}},
-    {l:'Launch a cheaper plan for the price-sensitive',fx:{cashPct:-3,usersPct:4,hype:2},t:'A smart middle path: your main plan keeps its price.'}],
+    {l:'Launch a cheaper plan for the price-sensitive',fx:{cashPct:-3,usersPct:3,morale:-4},t:'Your main plan keeps its price. The team spends a month building and supporting a second plan.'}],
    to:{fx:{usersPct:-8,hype:-3},t:'You hesitated, and your users noticed the other app first.'}},
 
   {title:'A rival offers triple pay to your top 3 engineers',fix:1,tl:40,text:'Three of your best engineers got offers from a rival at 3× pay. They told you before deciding, which is a good sign. Your core product depends on them.',
@@ -75,9 +75,9 @@ export const CRISES = [
    to:{fx:{morale:-8,cashPct:-2},t:'The board decided for you, with a bigger cut than you wanted.'}},
 
   {title:'A journalist is about to publish a rumour',tl:35,text:'A reporter emails you: "Sources say you are shutting down and investors are pulling out. Comment by 6 PM." It is not true, but your team has seen the email.',
-   c:[{l:'Reply with the facts and your numbers',fx:{hype:3,morale:3},t:'The story is changed to "Startup denies rumours". Calm returns.'},
+   c:[{l:'Reply with the facts and your numbers',fx:{hype:2,morale:2},t:'The story is changed to "Startup denies rumours". Calm returns.'},
     {l:'Decline to comment',odds:.5,win:{fx:{},t:'The story is dropped.'},lose:{fx:{hype:-10,morale:-6},t:'The story runs with "did not respond to requests for comment".'}},
-    {l:'Call the editor and push back',fx:{hype:-2},t:'An awkward call. The story still runs, with a small correction.'}],
+    {l:'Call the editor and push back',odds:.35,win:{fx:{hype:5},t:'The editor checks again and drops the story. Nobody ever sees it.'},lose:{fx:{hype:-6},t:'The story runs, with a new line: the company tried to stop it.'}}],
    to:{fx:{hype:-10,morale:-6},t:'The deadline passed with no comment. The story ran as written.'}},
 
   {title:'A batch shipped with a defect',tl:45,grp:'goods',text:'Quality control found that 4,000 units from last week\'s batch have a faulty seal. Nobody has complained yet. Some are already at customers.',
@@ -88,7 +88,7 @@ export const CRISES = [
 
   {title:'The food inspector arrives with a hint',fix:1,tl:40,sec:'food',text:'An inspector arrives unannounced at your kitchen. He finds a minor labelling issue and says, quietly, that it can be "settled" right now without paperwork.',
    c:[{l:'Refuse politely and take the formal notice',fx:{cash:-60000,morale:4,hype:2},t:'You pay a small fine and fix the labels. Your team sees what kind of company this is.'},
-    {l:'Pay him quietly',fx:{cash:-100000,hype:-10,morale:-8},t:'Bribery is illegal. He returns every month and you now have a problem you cannot report.'},
+    {l:'Pay him quietly',fx:{cash:-20000},later:'bribeReturns',t:'He leaves with an envelope and a smile. It was cheaper than the fine.'},
     {l:'Call a lawyer and keep him waiting politely',fx:{cash:-30000,hype:1},t:'The lawyer arrives, the notice is formal, and everyone behaves.'}],
    to:{fx:{cash:-120000,hype:-6,morale:-5},t:'You stalled. He closed the visit with a harsher notice and a heavier fine.'}},
 
@@ -105,9 +105,9 @@ export const CRISES = [
    to:{fx:{hype:-3},t:'No reply came in time. The investor moved the money to another company.'}},
 
   {title:'A big client is 90 days late paying',tl:50,need:(X: any)=>X.mrr>=300000,dyn:(X: any,e: any)=>{const a=L(X.mrr*.25);return{...e,text:`Your biggest client owes ${X.money(a)} and says "payment is in process" for the third time. Your own bills are due on the 1st.`,c:[{...e.c[0],fx:{...e.c[0].fx,cash:Math.round(a*.97)}},{...e.c[1],win:{...e.c[1].win,fx:{...e.c[1].win.fx,cash:a}}},e.c[2]]}},text:'Your enterprise client owes ₹25 lakh and says "payment is in process" for the third time. Your own bills are due on the 1st.',
-   c:[{l:'Sell the invoice to a factoring company (3% fee)',fx:{cash:2400000,hype:1},t:'You pay the fee and get the cash today. The client pays the factor later.'},
+   c:[{l:'Sell the invoice to a factoring company (3% fee)',fx:{cash:2400000,hype:-2},t:'You pay the fee and get the cash today. The client is annoyed when a collection agent calls them.'},
     {l:'Escalate to their CEO',odds:.55,win:{fx:{cash:2500000,hype:2},t:'The payment arrives within a week, and the relationship survives.'},lose:{fx:{usersPct:-5,morale:-3},t:'They pay, and then they leave. You were right and you lost the customer.'}},
-    {l:'Wait politely',fx:{cashPct:-4,morale:-2},t:'Another month of waiting. You skip two vendor payments.'}],
+    {l:'Wait politely',fx:{cashPct:-4,morale:-2},later:'lateClientPays',t:'Another month of waiting. You skip two vendor payments.'}],
    to:{fx:{cashPct:-5,morale:-4},t:'No action was taken. The invoice drifted to day 120.'}},
 
   {title:'A complaint under the POSH Act',fix:1,cty:'in',tl:60,text:'An employee filed a formal complaint against a senior manager under the Prevention of Sexual Harassment Act. Your company has no Internal Committee yet. The manager is an important hire.',
@@ -149,12 +149,12 @@ export const CRISES = [
   {title:'A bigger brand says your name is too close to theirs',tl:45,text:'A legal notice says your name is "deceptively similar" to a larger company\'s trademark. They want you to stop using it in 14 days.',
    c:[{l:'Rebrand now before it escalates (₹10L)',fx:{cash:-1000000,hype:-5,morale:-2},t:'Painful, but done. The new name is yours alone.'},
     {l:'Fight it, your registration is older',need:'tm',odds:.7,win:{fx:{cash:-150000,hype:5},t:'Your trademark filing is earlier. They withdraw.'},lose:{fx:{cash:-400000,morale:-4},t:'A long, expensive fight that you eventually settle.'}},
-    {l:'Negotiate a coexistence deal',fx:{cash:-300000},t:'You agree on categories and logos. Everyone gets back to work.'}],
+    {l:'Negotiate a coexistence deal',odds:.6,win:{fx:{cash:-300000},t:'You agree on categories and logos. Everyone gets back to work.'},lose:{fx:{cash:-700000,hype:-3},t:'Talks fail after two months. You pay their lawyers and change your logo anyway.'}}],
    to:{fx:{cash:-500000,hype:-5},t:'The 14 days expired and they filed for an injunction.'}},
 
   {title:'Payroll is short by ₹14 lakh in 2 days',tl:50,need:(X: any)=>X.cash<X.burn*4,text:'A customer payment slipped by two weeks, and payroll goes out in two days. The bank balance is ₹14 lakh short.',
    c:[{l:'Draw a one-month overdraft at 14%',fx:{cashPct:-1,morale:2},t:'Payroll goes out on time. A small interest charge.'},
-    {l:'Founders defer their own salaries',fx:{morale:6},t:'The team sees you putting yourselves last. It earns real loyalty.'},
+    {l:'Founders defer their own salaries',fx:{morale:6},later:'foundersUnpaid',t:'The team sees you putting yourselves last. It earns real loyalty.'},
     {l:'Pay half now, the rest next week',fx:{morale:-12,hype:-2},t:'Some people have EMIs. Some do not forget.'}],
    to:{fx:{morale:-14},t:'No plan, so payroll was late. The best people started looking.'}},
 
@@ -171,8 +171,8 @@ export const CRISES = [
    to:{fx:{cashPct:-5,hype:-3},t:'The next invoice was paid without review.'}},
 
   {title:'An anonymous review claims toxic work culture',tl:35,/* only where it could be true: a tired team, a founder who snapped and let it pass, or a cold layoff */when:(S: any)=>(S.morale||100)<50||(S.flags&&(S.flags.snapped==='ignored'||S.flags.winter==='cold'||S.flags.leaveEnd==='none')),text:'An anonymous review on a jobs site says "founders shout and nobody gets leave". It is partly exaggerated, partly true, and your team knows who wrote it.',
-   c:[{l:'Reply publicly and change one thing visibly',fx:{morale:5,hype:2},t:'Acknowledging the truth builds trust. People notice the changes.'},
-    {l:'Find out who wrote it',fx:{morale:-12,hype:-4},t:'Even a rumour of a witch-hunt is worse than the review.'},
+   c:[{l:'Reply publicly and change one thing visibly',fx:{cash:-500000,morale:5,hype:2},t:'Acknowledging the truth builds trust. People notice the changes.'},
+    {l:'Find out who wrote it',odds:.4,win:{fx:{morale:-2},t:'It points to one manager. He leaves, and the complaints stop.'},lose:{fx:{morale:-12,hype:-4},t:'Even a rumour of a witch-hunt is worse than the review.'}},
     {l:'Ignore it',fx:{morale:-3},t:'The review stays at the top of your company page for months.'}],
    to:{fx:{morale:-5,hype:-3},t:'The review sat unanswered. Candidates started asking about it.'}},
 ];

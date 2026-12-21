@@ -112,6 +112,7 @@ export function brief(s: any, id: string) {
             took: 'I wrote your first cheque. This time my fund is looking at the numbers.',
             negotiated: 'You took less money to keep more equity. Was it enough?',
             declined: 'You turned down my first cheque. What changed?',
+            walked: 'You pushed too hard on my first offer, and I walked. Convince me this time is different.',
           } as Record<string, string>
         )[s.flags?.angelMet]
       : '';
@@ -255,5 +256,21 @@ export function firstAngel(s: any, hash: (key: string) => number) {
     orchard: 'What would you stop doing yourself if I invested?',
     loom: 'I care about referrals. Which customer would introduce us to the next one?',
   }[id];
-  return { id, name: person.name, prompt };
+  return { id, name: person.name, prompt, temper: angelTemper(id, s) };
+}
+
+/* How each first angel takes a counteroffer. Their focus decides it, so the same counter is smart with one investor
+   and a mistake with another. d moves the chance she agrees; hint is what a founder could pick up from the meeting. */
+export function angelTemper(id: string, s: any): { d: number; hint: string } {
+  const kept = s.flags?.crisisMet === 'rescue' || s.flags?.crisisMet === 'hands';
+  const base = s.openingRevenue, now = s.fin?.months?.at?.(-1)?.rev;
+  const growing = base > 0 && now > 0 && now / base >= 1.15;
+  switch (id) {
+    case 'indus': return { d: 0.15, hint: 'This investor talks a lot about what founders keep, and respects a founder who negotiates.' };
+    case 'loom': return { d: -0.1, hint: 'This investor builds on relationships and dislikes haggling over a first cheque.' };
+    case 'courtyard': return { d: -0.05, hint: 'This investor is careful, and a push on price makes them more careful.' };
+    case 'pebble': return growing ? { d: 0.1, hint: 'This investor follows the numbers, and yours are growing.' } : { d: -0.1, hint: 'This investor follows the numbers, and yours are flat.' };
+    case 'kaveri': return kept ? { d: 0.1, hint: 'This investor cares about the team, and saw you keep your customers together.' } : { d: -0.05, hint: 'This investor cares about the team, and saw you lose part of your customer group.' };
+    default: return { d: 0, hint: '' };
+  }
 }

@@ -11,7 +11,7 @@ import { RAMADAN } from '../economy.ts';
    hard-coded amounts so it reads right in every currency. */
 
 type Fx = Record<string, number>;
-type Choice = { l: string; fx?: Fx; t?: string; odds?: number; win?: { fx: Fx; t: string }; lose?: { fx: Fx; t: string } };
+type Choice = { l: string; fx?: Fx; t?: string; odds?: number; win?: { fx: Fx; t: string }; lose?: { fx: Fx; t: string }; later?: string };
 export type Ev = { id: string; title: string; text: string; grp?: 'tech' | 'goods'; when?: (S: any) => boolean; city?: string; c: Choice[] };
 export type Q = { q: string; a: any[] };
 export type Local = { cards: Ev[]; events: Ev[]; qs: Q[]; qsIpo: Q[]; stall: string; rivals: string[] };
@@ -47,7 +47,7 @@ const US: Local = {
   ],
   events: [
     { id: 'us_franchise', title: 'A scary Delaware tax bill', text: 'Delaware says you owe a franchise tax in the tens of thousands of dollars. Founders on forums say to recalculate.', c: [
-      { l: 'Recalculate with the assumed par value method', fx: { cash: -40000, morale: 2 }, t: 'The real bill is a few hundred dollars. Classic Delaware.' },
+      { l: 'Recalculate with the assumed par value method', odds: 0.8, win: { fx: { cash: -40000, morale: 2 }, t: 'The real bill is a few hundred dollars. Classic Delaware.' }, lose: { fx: { cash: -950000, morale: -3 }, t: 'A number was missing from your filing. You pay the full bill plus a late fee.' } },
       { l: 'Just pay it', fx: { cash: -900000, morale: -5 }, t: 'Your accountant later tells you it should have been a few hundred.' }] },
     { id: 'us_rd', title: 'The R&D tax credit', text: 'Your engineering salaries qualify for the federal R&D credit, which startups can set against payroll taxes.', c: [
       { l: 'Claim it with a specialist firm', fx: { cash: 600000 }, t: 'A real refund against payroll taxes, minus the firm\'s fee.' },
@@ -104,7 +104,7 @@ const UK: Local = {
       { l: 'Hire locally', fx: { morale: 1 }, t: 'A good hire, though you think about the one that got away.' }] },
     { id: 'uk_strike', when: (S: any) => (S.team || 0) >= 2, title: 'Rail strike day', text: 'There is a rail strike tomorrow and half the team commutes by train.', c: [
       { l: 'Make it a remote day', fx: { morale: 4 }, t: 'Quiet focus. More gets done than usual.' },
-      { l: 'Ask everyone to come in anyway', fx: { morale: -6 }, t: 'Two people spend four hours on replacement buses.' }] },
+      { l: 'Ask everyone to come in anyway', fx: { morale: -6, usersPct: 2 }, t: 'Two people spend four hours on replacement buses.' }] },
   ],
   events: [
     { id: 'uk_ni', title: 'Employer National Insurance goes up', text: 'The Budget raises the employer National Insurance rate. Every salary you pay just got more expensive.', c: [
@@ -152,7 +152,7 @@ const SG: Local = {
       { l: 'Set up payroll properly', fx: { cash: -150000, morale: 5 }, t: 'Payslips, CPF and leave, all automatic.' },
       { l: 'Pay them as freelancers', odds: .5, win: { fx: {}, t: 'For now, nobody asks.' }, lose: { fx: { cash: -500000, hype: -4 }, t: 'An employee complains. You owe back contributions and a fine.' } }] },
     { id: 'sg_hawker', grp: 'goods', title: 'The hawker centre test', text: 'A hawker stall owner offers to sell your product at his stall for a month.', c: [
-      { l: 'Try it', fx: { users: 300, hype: 4 }, t: 'Aunties and office workers become your first fans.' },
+      { l: 'Try it', fx: { users: 300, hype: 4, cash: -200000, morale: -2 }, t: 'Aunties and office workers become your first fans.' },
       { l: 'Stick to online sales', fx: { users: 100 }, t: 'Cleaner numbers, fewer stories.' }] },
     { id: 'sg_asean', title: 'Jakarta is calling', text: 'A big Indonesian distributor wants to take you to Jakarta, a market many times bigger than Singapore.', c: [
       { l: 'Go with them', odds: .5, win: { fx: { users: 1500, hype: 8 }, t: 'Indonesia takes off. Your team learns Bahasa phrases.' }, lose: { fx: { cash: -800000, morale: -4 }, t: 'Licences and partners take longer than promised.' } },
@@ -166,7 +166,7 @@ const SG: Local = {
       { l: 'Join the sandbox', fx: { cash: -300000, hype: 8, users: 300 }, t: 'You test safely with real customers.' },
       { l: 'Launch without it', odds: .5, win: { fx: { users: 500 }, t: 'It works.' }, lose: { fx: { hype: -8 }, t: 'A regulator asks you to pause.' } }] },
     { id: 'sg_edg', title: 'An Enterprise Development Grant', text: 'Enterprise Singapore can fund a large share of a qualifying growth project.', c: [
-      { l: 'Apply for a regional expansion project', fx: { cash: 1500000, hype: 3 }, t: 'Approved. It pays for most of your expansion costs.' },
+      { l: 'Apply for a regional expansion project', fx: { cash: 1500000, hype: 3, morale: -4 }, t: 'Approved. It pays for most of your expansion costs.' },
       { l: 'Not worth the reporting', fx: {}, t: 'You keep things simple.' }] },
     { id: 'sg_ep2', title: 'Hiring from abroad gets harder', text: 'The Employment Pass points test now weighs salary, qualifications and how diverse your team is.', c: [
       { l: 'Hire more locally', fx: { cash: -500000, morale: 4 }, t: 'Local talent costs more, but no visa risk.' },
@@ -200,19 +200,19 @@ const AE: Local = {
       { l: 'Mainland licence', fx: { cash: -500000, users: 300 }, t: 'More paperwork, but you can sell to anyone.' }] },
     { id: 'ae_ct', title: 'Corporate tax registration', text: 'The country now has a 9% corporate tax on profits above a threshold, and every company must register.', c: [
       { l: 'Register on time', fx: { cash: -30000, morale: 1 }, t: 'Registered. Small businesses can claim relief.' },
-      { l: 'Miss the deadline', fx: { cash: -250000, morale: -3 }, t: 'A late-registration penalty arrives.' }] },
+      { l: 'Miss the deadline', fx: {}, later: 'latePenalty', t: 'You keep building. Nobody has asked yet.' }] },
     { id: 'ae_gv', title: 'A golden visa', text: 'Founders of growing startups can apply for a ten-year golden visa.', c: [
       { l: 'Apply', fx: { cash: -150000, morale: 6 }, t: 'Ten years of certainty. Your family moves over.' },
       { l: 'Stay on your company visa', fx: {}, t: 'It works, for now.' }] },
     { id: 'ae_ramadan', /* only in the month before Ramadan or the month it starts (it moves ~11 days a year); it used to show months after Eid */ when: (S: any) => { const t = (S.sm || 0) + (S.month || 1) - 1, m = ((t % 12) + 12) % 12, y = (S.sy || 2026) + Math.floor(t / 12), r = RAMADAN[y], n = RAMADAN[y + 1]; return !!(r && (m === r[0] || m === r[0] - 1)) || !!(n && n[0] === 0 && m === 11) }, title: 'Ramadan hours', text: 'Ramadan starts next week. Working hours get shorter, and evenings get busier.', c: [
       { l: 'Shift to shorter days and evening launches', fx: { morale: 6, users: 300 }, t: 'Your iftar-time campaign does better than any other this year.' },
-      { l: 'Keep business as usual', fx: { morale: -5 }, t: 'The team is tired and the campaign misses the mood.' }] },
+      { l: 'Keep business as usual', fx: { morale: -5, usersPct: 2 }, t: 'The team is tired and the campaign misses the mood.' }] },
     { id: 'ae_saudi', title: 'A Saudi customer', text: 'A large Saudi company wants to buy, but prefers suppliers with a presence in Riyadh.', c: [
       { l: 'Open a small Riyadh office', fx: { cash: -1500000, users: 800, hype: 6 }, t: 'A big market opens up.' },
       { l: 'Serve them from the UAE', odds: .4, win: { fx: { users: 300 }, t: 'They sign anyway.' }, lose: { fx: { hype: -3 }, t: 'They pick a rival with a Riyadh office.' } }] },
     { id: 'ae_vat', grp: 'goods', title: 'VAT registration', text: 'Your sales passed the VAT threshold. You need to register and charge 5% VAT.', c: [
       { l: 'Register now', fx: { cash: -30000, cashPct: 2 }, t: 'Small price change. Done properly.' },
-      { l: 'Delay it', fx: { cash: -300000 }, t: 'A penalty for late registration.' }] },
+      { l: 'Delay it', fx: {}, later: 'latePenalty', t: 'Your prices stay lower for now.' }] },
   ],
   events: [
     { id: 'ae_gitex', title: 'GITEX week', text: 'The region\'s biggest tech show is in town. Every investor and buyer is here for a week.', c: [
@@ -257,7 +257,7 @@ const NG: Local = {
       { l: 'Raise prices', fx: { cashPct: 5, usersPct: -6 }, t: 'Customers grumble, then accept it.' }] },
     { id: 'ng_traffic', city: 'Lagos', when: (S: any) => (S.team || 0) >= 2, title: 'Lagos traffic', text: 'Your team spends four hours a day in Lagos traffic.', c: [
       { l: 'Go hybrid: three days at home', fx: { morale: 8 }, t: 'Happier team, same output.' },
-      { l: 'Everyone in, every day', fx: { morale: -7 }, t: 'Two people start looking for remote jobs.' }] },
+      { l: 'Everyone in, every day', fx: { morale: -7, usersPct: 2 }, t: 'Two people start looking for remote jobs.' }] },
     { id: 'ng_ndpa', grp: 'tech', title: 'The data protection law', text: 'The Nigeria Data Protection Act applies to you. You need a compliance audit and a data officer.', c: [
       { l: 'Get compliant', fx: { cash: -300000, hype: 4 }, t: 'Banks and enterprises can now buy from you.' },
       { l: 'Not yet', odds: .6, win: { fx: {}, t: 'Nothing happens, yet.' }, lose: { fx: { cash: -800000, hype: -5 }, t: 'The data commission opens an investigation.' } }] },
@@ -273,7 +273,7 @@ const NG: Local = {
       { l: 'Switch your delivery fleet to electric bikes', fx: { cash: -1200000, hype: 6 }, t: 'An upfront cost, then much cheaper runs.' },
       { l: 'Pass the cost on', fx: { cashPct: 4, usersPct: -5 }, t: 'Customers understand. Mostly.' }] },
     { id: 'ng_cash', title: 'A cash shortage', text: 'Banks are short of naira notes. Customers who pay in cash cannot buy.', c: [
-      { l: 'Push transfers and POS payments', fx: { users: 500, hype: 5 }, t: 'Customers switch to transfers. Many never go back.' },
+      { l: 'Push transfers and POS payments', fx: { users: 500, hype: 5, cashPct: -2 }, t: 'Customers switch to transfers. Many never go back.' },
       { l: 'Wait it out', fx: { usersPct: -8 }, t: 'Sales dip for a month.' }] },
     { id: 'ng_cable', grp: 'tech', title: 'An undersea cable is cut', text: 'Internet across West Africa slows to a crawl after an undersea cable is damaged.', c: [
       { l: 'Add a second provider and a local cache', fx: { cash: -400000, morale: 3 }, t: 'Slower, but still up. Rivals go dark.' },

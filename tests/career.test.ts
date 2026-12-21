@@ -26,7 +26,8 @@ test('where you live follows what you take home', () => {
 });
 
 test('lessons you meet become playbook cards, once each', () => {
-  let s: any = E.newGame({ name: 'A', co: 'K', city: 'Pune', sector: 'saas', year: 2026, seed: 6, now: T0, demo: true } as any).state;
+  // seed 3 survives long enough to meet two lessons when the bot always picks the first option
+  let s: any = E.newGame({ name: 'A', co: 'K', city: 'Pune', sector: 'saas', year: 2026, seed: 3, now: T0, demo: true } as any).state;
   s.wev = Math.floor((Math.floor((T0 + 19800000) / 864e5) + 3) / 7);
   let now = T0;
   for (let k = 0; k < 2500 && (s.pbook || []).length < 2; k++) {

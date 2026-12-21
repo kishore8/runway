@@ -27,7 +27,7 @@ export const WORLD = [
     title: 'This week: a major cloud provider goes down',
     text: `Half the internet was down for six hours, including parts of ${x.co}. Customers want to know what happened.`,
     c: [
-      { l: 'Write an honest public post-mortem', fx: { hype: 3, morale: 1 }, t: 'Customers appreciate the honesty. A few even share it.' },
+      { l: 'Write an honest public post-mortem', fx: { hype: 3, morale: -2 }, t: 'Customers appreciate the honesty. A few even share it.' },
       { l: 'Pay for a backup provider', fx: { opsPct: 2, morale: 1 }, t: 'Next time, you will stay up.' },
       { l: 'Say nothing, it was not your fault', fx: { usersPct: -1 }, t: 'Some customers quietly leave.' },
     ],
@@ -46,7 +46,7 @@ export const WORLD = [
     text: 'Consumer spending jumps for a few weeks. Ad prices jump with it.',
     c: [
       { l: 'Run a short, focused campaign', fx: { cashPct: -2, usersPct: 4 }, t: 'Expensive clicks, but real customers.' },
-      { l: 'Offer a festive discount', fx: { usersPct: 3, hype: 1 }, t: 'New customers, at a lower price.' },
+      { l: 'Offer a festive discount', fx: { usersPct: 3, hype: 1, cashPct: -2 }, t: 'New customers, at a lower price.' },
       { l: 'Sit this one out', fx: {}, t: 'You save your money for a quieter month.' },
     ],
   }) },
@@ -72,7 +72,7 @@ export const WORLD = [
     text: 'A founder wrote openly about almost running out of money. Thousands shared it. Everyone is talking about honesty in startups.',
     c: [
       { l: 'Share your own real story', odds: 0.6, win: { fx: { hype: 7 }, t: 'It resonates. People want to work with you.' }, lose: { fx: { hype: -2 }, t: 'It gets a few likes and a few rude replies.' } },
-      { l: 'Invite them for a talk with your team', fx: { morale: 4 }, t: 'Your team leaves inspired.' },
+      { l: 'Invite them for a talk with your team', fx: { morale: 4, cash: -50000 }, t: 'Your team leaves inspired.' },
       { l: 'Keep your head down', fx: {}, t: 'You get back to work.' },
     ],
   }) },

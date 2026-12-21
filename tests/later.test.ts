@@ -32,7 +32,8 @@ function run(s: any, months: number) {
 
 test('every delayed consequence and rare event is well formed', () => {
   for (const [label, L] of Object.entries(LATER) as any) {
-    assert.ok(L.p > 0 && L.p <= 1 && L.in[0] >= 1 && L.in[1] >= L.in[0], label);
+    for (const p of typeof L.p === 'function' ? [L.p({ morale: 20 }), L.p({ morale: 90 })] : [L.p])
+      assert.ok(p > 0 && p <= 1 && L.in[0] >= 1 && L.in[1] >= L.in[0], label);
     assert.ok(L.title && L.text.length > 40, label);
     const fx = L.fx(1e8);
     for (const v of Object.values(fx)) assert.ok(Number.isFinite(v as number), label);
@@ -147,4 +148,18 @@ test('a delayed consequence comes from someone who would send it', () => {
   for (const k of ['Promise it', 'Fix it quietly and pay the researcher to stay quiet', 'Founders skip salary, delay vendors', 'Chase volume and worry later', 'Upgrade your security now'])
     assert.ok((LATER as any)[k].from, k);
   assert.equal((LATER as any)['File it later'].from, undefined);
+});
+
+test('a consequence keyed by id comes back and names the choice that caused it', () => {
+  let s: any = campus();
+  s.later = [{ k: 'nightsBurnout', l: 'Move the team onto nights', at: s.mi + 1 }];
+  const r = run(s, 2);
+  const m = (r.s.inbox || []).find((x: any) => /night shifts catch up/.test(x.title));
+  assert.ok(m, 'the consequence came back');
+  assert.match(m.text, /^Because you chose "Move the team onto nights": /);
+});
+
+test('a tired team is likelier to break after night shifts than a rested one', () => {
+  const L: any = (LATER as any).nightsBurnout;
+  assert.ok(L.p({ morale: 40 }) > L.p({ morale: 85 }));
 });
