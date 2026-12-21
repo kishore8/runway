@@ -4,7 +4,8 @@
  * A part of the engine that used to be a section of core.ts. It reads the shared state from ../state.ts and calls the
  * rest of the engine through ../core.ts; core.ts imports what it needs back. Nothing here runs when the file loads.
  */
-import { S } from '../state.ts';
+import { S, PK } from '../state.ts';
+import { partner } from '../partners.ts';
 import * as Track from '../track-record.ts';
 import {
   CITYR,
@@ -188,6 +189,7 @@ export function boardStep__() {
       pr.n + ' · ' + money(pr.need) + ' promised, ' + money(mrr()) + ' monthly revenue delivered',
       hit,
     );
+    if (!PK && partner(pr.inv)) (S.partnerResults ||= {})[pr.inv] = { hit, need: pr.need, actual: mrr() };
     mm[pr.inv] = (mm[pr.inv] || 0) + (hit ? 10 : -15);
     S.boardConf = clamp((S.boardConf || 0) + (hit ? 6 : -10), -30, 30);
     inboxAdd({

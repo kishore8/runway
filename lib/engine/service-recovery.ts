@@ -43,3 +43,11 @@ export function closeService(s:any,health:number){
   record.outcome={month:s.mi,name:person?.n,line,recovered}
   return record.outcome
 }
+
+// After three weak closes, a healthy close clears enough backlog for a handover.
+// A buyer prices the extra work into a new bid. Signed quotes stay fixed.
+export const backlog = (record?: Service) => (record?.misses || 0) >= 3
+export function buyerMultiple(profitable:boolean, record?:Service){
+  if(backlog(record)) return profitable ? .6 : .2
+  return profitable ? 1.75 : .6
+}
