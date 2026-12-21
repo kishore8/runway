@@ -38,7 +38,7 @@ test('every Indian sector offers three bookable plans with persistent outcomes',
    }
   }
  }
- assert.equal(titles.size,16);
+ assert.equal(titles.size,20);
 });
 
 test('rain is priced at commitment and operations capacity reduces the hit',()=>{

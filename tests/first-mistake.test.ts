@@ -34,7 +34,7 @@ test('each one can be put right from a new company’s bank balance, and every a
 });
 
 test('a founder could name the industry from the card alone: no card borrows another’s words', () => {
-  const words: Record<string, RegExp> = { qcom: /dark store/, upi: /payments? failed/, saas: /support tickets/, health: /doctor/, edtech: /mock test/, food: /lunch/, ev: /scooters?/, skincare: /serum/, chips: /cartons/, coffee: /roast/, shoes: /size 8/, razor: /blades/, logistics: /parcels/, agri: /tomatoes/, prop: /flat/, solar: /roof/ };
+  const words: Record<string, RegExp> = { qcom: /dark store/, upi: /payments? failed/, saas: /support tickets/, health: /doctor/, edtech: /mock test/, food: /lunch/, ev: /scooters?/, skincare: /serum/, chips: /cartons/, coffee: /roast/, shoes: /size 8/, razor: /blades/, logistics: /parcels/, agri: /tomatoes/, prop: /flat/, solar: /roof/, aiglobal: /AI agent/, insure: /claim/, gaming: /[Ee]pisode/, deeptech: /drone/ };
   for (const c of FM.CARDS) {
     assert.match(c.title + ' ' + c.text, words[c.sec], c.id + ' names its own trade');
     for (const [sec, re] of Object.entries(words)) if (sec !== c.sec) assert.doesNotMatch(c.title + ' ' + c.text, re, `${c.id} reads like ${sec}`);

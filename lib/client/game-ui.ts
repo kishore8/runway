@@ -47,7 +47,7 @@ import { AREAS as SK_AREAS } from '@/lib/engine/skills';
 import { ORIGIN_KEYS, originFor } from '@/lib/engine/origins';
 import { initAds, adsOn, rewarded, interstitial } from '@/lib/client/ads';
 import { money as packMoney } from '@/lib/engine/countries/base';
-import { INDIA_ONLY_STARTS, META, startingMarket } from '@/lib/engine/countries/meta';
+import { INDIA_ONLY_STARTS, ABROAD_EXPANSION, META, startingMarket } from '@/lib/engine/countries/meta';
 import * as FNL from './funnel';
 import { openingGoal } from './opening-hud';
 
@@ -8393,7 +8393,7 @@ function closedHTML() {
   const r = lastRec();
   if (!r) return '';
   const d = r.end - r.start;
-  return `<div class="month-closed" role="status"><b>${esc(h.closed.label)} closed</b><span>Revenue <b>${money(r.rev)}</b></span><span>Net <b class="${r.net < 0 ? 'neg' : ''}">${money(r.net)}</b></span><span>Cash <b class="${d < 0 ? 'neg' : ''}">${d > 0 ? '+' : ''}${money(d)}</b></span><button class="btn alt sm" data-act="fin">Open finances</button>${S.service?.outcome?.month === S.mi - 1 ? `<button class="btn alt sm" data-act="ops">${S.service.outcome.recovered ? 'Service recovered' : 'Service still strained'} · Read report</button>` : ''}</div>${comingHTML()}`;
+  return `<div class="month-closed" role="status"><b>${esc(h.closed.label)} closed</b><span>Revenue <b>${money(r.rev)}</b>${r.usd ? ` <small class="muted">($${fmt(r.usd)} at ₹${r.fx})</small>` : ''}</span><span>Net <b class="${r.net < 0 ? 'neg' : ''}">${money(r.net)}</b></span><span>Cash <b class="${d < 0 ? 'neg' : ''}">${d > 0 ? '+' : ''}${money(d)}</b></span><button class="btn alt sm" data-act="fin">Open finances</button>${S.service?.outcome?.month === S.mi - 1 ? `<button class="btn alt sm" data-act="ops">${S.service.outcome.recovered ? 'Service recovered' : 'Service still strained'} · Read report</button>` : ''}</div>${comingHTML()}`;
 }
 /* Under the closed month: what the month now running already holds (engine: next-month.ts). A decision that lapses
    is a button to the inbox; the rest is read, not tapped. */
@@ -9441,6 +9441,12 @@ function garageFiling(task: any, id: string, due: string) {
   }
   return `<button class="filing-next" data-act="reg" data-v="${esc(id)}">${label} · ${esc(task.name)}</button>`;
 }
+/* a dollar business's month: how much was invoiced in dollars and at what rate (sector-profile.ts) */
+function fxNote(r: any) {
+  if (!r || !r.usd || !r.fx) return '';
+  const d = Math.round((r.fx / 85 - 1) * 1000) / 10;
+  return `Of which $${fmt(r.usd)} at ₹${r.fx} to the dollar${Math.abs(d) >= 0.5 ? ` (rupee ${d > 0 ? 'weaker' : 'stronger'} than ₹85: ${d > 0 ? '+' : ''}${d}% on dollar sales)` : ''}`;
+}
 function monthResult(o: any, action: string) {
   const r = lastRec(),
     delta = r ? r.end - r.start : null;
@@ -9458,6 +9464,7 @@ function monthResult(o: any, action: string) {
    <div>Net profit<b class="${r?.net < 0 ? 'neg' : ''}">${r ? money(r.net) : '—'}</b></div>
    <div>Cash change<b class="${delta != null && delta < 0 ? 'neg' : ''}">${delta == null ? '—' : (delta > 0 ? '+' : '') + money(delta)}</b></div>
   </div>
+  ${fxNote(r) ? `<p class="muted small">${esc(fxNote(r))}</p>` : ''}
   ${o.rep.pen?.length ? `<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p: any) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
   ${S.cash < 0 ? '<p class="red">You are out of cash.</p>' : S.morale <= 0 ? '<p class="red">You have run out of energy.</p>' : ''}
   ${inspectionNotice()}
@@ -11315,7 +11322,7 @@ function features(): any {
         {
           id: 'empire',
           n: 'Empire',
-          d: INDIA_ONLY_STARTS
+          d: !ABROAD_EXPANSION
             ? 'Invest in other startups and see your rankings.'
             : 'Go abroad, invest in other startups, and see your rankings.',
           act: 'empire',
@@ -12435,9 +12442,18 @@ const ICO: any = {
   b2b: '🏪',
   agri: '🌾',
   fashion: '👗',
+  aiglobal: '🌍',
+  insure: '🛡️',
+  gaming: '🎮',
+  deeptech: '🛸',
 };
 const SYM: any = { in: '₹', us: '$', uk: '£', sg: 'S$', ae: 'AED', ng: '₦' };
 const icoOf = (i: any) => ICO[i.id] || ICO[i.base] || '💡';
+/* the business in numbers before you pick it: who pays and where, the currency, market size, margin, growth, sales time, risks */
+function profileHTML(p: any) {
+  const row = (k: string, v: string) => (v ? `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>` : '');
+  return `<dl class="venture-preview sector-profile">${row('Customers', p.buyers + ' · ' + p.where)}${row('Paid in', p.currency)}${row('Costs abroad', p.costs)}${row('Market', p.market)}${row('Margin', p.margin)}${row('Growth', p.growth)}${row('First sale takes', p.cycle)}${row('Watch out for', p.risks.join(' · '))}</dl>`;
+}
 function pitchHTML(sc: any) {
   const preview = E.sectorPreview(sc.id);
   return `<div class="pk-body">
@@ -12445,6 +12461,7 @@ function pitchHTML(sc: any) {
   <p class="pk-pitch">${esc(sc.pitch)}</p>
   ${preview?.request && SLOT !== 'team' ? `<blockquote id="storyt"><small>First customer enquiry</small>“${esc(preview.request)}”</blockquote>` : `<p id="storyt">${esc(sc.story)}</p>`}
   ${preview ? `<dl class="venture-preview"><div><dt>Campus</dt><dd>${esc(preview.site)}</dd></div>${preview.roles.length ? `<div><dt>Early hires</dt><dd>${esc(preview.roles.join(' · '))}</dd></div>` : ''}</dl>` : ''}
+  ${preview?.profile ? profileHTML(preview.profile) : ''}
  </div>`;
 }
 let INSTEP = 1;

@@ -61,6 +61,31 @@ const sectors={
    option('fast','Approve low-friction signups','Reach more merchants quickly. Unreviewed cases accumulate.',.01),
    option('verify','Verify before activation','Screen applicants and work through outstanding alerts. Fewer merchants activate today.',.012),
    option('audit','Pause signups for an audit','Investigate older cases, reduce losses and rebuild merchant trust.',.006)]},
+ // newer sectors run on an older sector's mechanics (KIND below): same choice ids, their own words
+ aiglobal:{title:'Global pipeline',metric:'Stores on trial',unit:'stores',
+  help:'Account executives in US hours bring stores onto trials. Engineers and cloud capacity keep the agent up when they switch it on.',
+  choices:[
+   option('trials','Run free trials for US stores','Add stores on trial. Trials bring in little money until they convert.',.009),
+   option('migrate','Switch trial stores to paid','Convert trials into dollar subscriptions. Downtime loses them.',.013),
+   option('harden','Harden the agent','Cut wrong answers and outages before the next wave of stores.',.012)]},
+ insure:{title:'Policy approvals',metric:'Applications awaiting checks',unit:'applications',
+  help:'Underwriters and compliance staff check every application. Policies sold without checks come back as rejected claims.',
+  choices:[
+   option('fast','Approve applications instantly','Sell more policies today. Unchecked applications pile up.',.01),
+   option('verify','Check before issuing','Verify income and health first. Fewer policies go out this month.',.012),
+   option('audit','Pause sales for a claims audit','Review older policies, cut bad claims and rebuild trust.',.006)]},
+ gaming:{title:'Release calendar',metric:'Player reports to fix',unit:'reports',
+  help:'Writers and producers make new episodes. Community staff answer players, and answered players keep paying.',
+  choices:[
+   option('cohort','Launch a new season','Bring in a wave of players. Each one needs answers when something breaks.',.012),
+   option('mentor','Run community events','Answer players, fix reports and win back lapsed listeners.',.009),
+   option('course','Build a new title','Make the next hit. The team has less time for players this month.',.015)]},
+ deeptech:{title:'Production and trials',metric:'Drones awaiting repair',unit:'drones',
+  help:'The assembly line builds drones for orders. Engineers and field technicians keep delivered drones flying.',
+  choices:[
+   option('rush','Rush an order for the tender','Build more drones fast, with a higher defect risk.',.019),
+   option('inspect','Flight-test every drone','Slow the line and raise reliability for future orders.',.013),
+   option('repair','Run a field repair camp','Fix drones in service and win back the units that use them.',.006)]},
  edtech:{title:'Teaching schedule',metric:'Assignments awaiting review',unit:'assignments',
   help:'Learning designers and content studios improve lessons. Student success staff give feedback that earns renewals.',
   choices:[
@@ -69,6 +94,9 @@ const sectors={
    option('course','Develop a new course','Build lasting course quality. The teaching team has less time for feedback this month.',.015)]}
 }
 type Sector=keyof typeof sectors
+/* which older sector's mechanics a newer sector runs on */
+const KIND:Record<string,string>={aiglobal:'saas',insure:'upi',gaming:'edtech',deeptech:'ev'}
+const kind=(s:string)=>KIND[s]||s
 export type Inputs={sector:string,mi:number,users:number,revenue:number,season:number,health:number,free:number,
  city?:string,calendarMonth?:number,district?:number,lastDistrict?:number,staff:Record<string,number>,sites:Record<string,number>}
 export type History={carry:number,quality:number,month:number}
@@ -95,7 +123,7 @@ export function localMarket(x:Inputs){
  if(!x.city||x.calendarMonth==null)return undefined
  const wet=rainyMonth(x.city,x.calendarMonth)
  const delivery=['food','qcom','logistics'].includes(x.sector)
- const field=['prop','solar','agri'].includes(x.sector)
+ const field=['prop','solar','agri','deeptech'].includes(x.sector)
  const cover=Math.min(3,(x.staff.ops||0)+(x.sites.hub||0)+(x.sites.wh||0))
  if(wet&&(delivery||field)){
   const drag=Math.max(0,(field?12:9)-cover*3)
@@ -113,16 +141,16 @@ export function quote(x:Inputs,id:string):Order|undefined{
    volume:Math.max(10,Math.round(x.users*.04)),value:Math.max(0,Math.round(Math.min(x.revenue,40e9)*.025))}
 }
 export function opening(x:Inputs,h?:History){
- if(!h)return {carry:x.sector==='food'?65:x.sector==='saas'?3:0,quality:0}
+ if(!h)return {carry:x.sector==='food'?65:kind(x.sector)==='saas'?3:0,quality:0}
  // Food spoils even if the player skips the next order.
- return {carry:['qcom','agri','chips'].includes(x.sector)&&x.mi>h.month?0:h.carry,quality:h.quality}
+ return {carry:['qcom','agri','chips'].includes(kind(x.sector))&&x.mi>h.month?0:h.carry,quality:h.quality}
 }
 export function forecast(x:Inputs,o:Order,h?:History){
  const {id,volume:n,value}=o
  const staff=(r:string)=>x.staff[r]||0,site=(t:string)=>x.sites[t]||0
  let {carry,quality}=opening({...x,mi:o.month},h)
  let users=0,sales=0,debt=0,summary='',lesson=''
- switch(o.sector){
+ switch(kind(o.sector)){
  case 'health':{
   const patients=Math.round(n*(id==='walkin'?1.35:id==='care'?.4:.25))
   if(id==='care')quality=Math.min(5,quality+1)

@@ -22,9 +22,10 @@ import { LIVE as LIVEDEC, LIVE_KINDS } from './live.ts';
 import { liveOn as calOn } from './calendar.ts';
 import { accountsStep, accountApply, launchInfo as launchInfo0, launchStart, launchStep } from './accounts.ts';
 import { LINEUP_IN } from './countries/lineup-in.ts';
+import * as SP from './sector-profile.ts';
 import { TWISTS, pickTwists, twistArcs } from './twists.ts';
 import { loc as locP, money as moneyP, fmtI, INDIA_RE, indiaRe } from './countries/base.ts';
-import { META, COUNTRY_LIST, INDIA_ONLY_STARTS } from './countries/meta.ts';
+import { META, COUNTRY_LIST, INDIA_ONLY_STARTS, ABROAD_EXPANSION } from './countries/meta.ts';
 import { BOOT } from './countries/boot.ts';
 import { MOMENTS } from './moments.ts';
 import { LATER, RARE, RELIEF } from './consequences.ts';
@@ -3068,8 +3069,31 @@ const fxR = (fx: any) => {
   const g = RCH();
   return g === 1 ? fx : { ...fx, users: Math.round(fx.users * g) };
 };
+/* ---------- money in two currencies (sector-profile.ts) ----------
+   The books are in rupees. The dollar share of revenue and of running costs is converted at this month's rate.
+   Games that started abroad (country packs) keep their own currency and skip this. */
+const PRF = () => SP.profileOf(S.sector, sec()?.base);
+const fxRate = () => (PK ? SP.BASE_RATE : SP.rateFor(S));
+const fxRev = () => (PK ? 1 : SP.revenueMul(PRF(), fxRate()));
+const fxCost = () => (PK ? 1 : SP.costMul(PRF(), fxRate()));
+export function moneyMix() {
+  if (!S) return null;
+  const p = PRF(),
+    r = fxRate(),
+    f = S.flags || {},
+    locked = typeof f.fxLock === 'number' && (S.mi || 0) - (f.fxLockAt ?? -99) < 12;
+  return {
+    ...p,
+    rate: r,
+    locked,
+    lockLeft: locked ? 12 - ((S.mi || 0) - f.fxLockAt) : 0,
+    dollars: SP.dollarsOf(p, mrr(), r),
+  };
+}
 const mrrMain = () =>
-  Math.round(S.users * sec().vpu * PU() * cityMul('arpu') * (CAMP() ? UP() : PS()) * priceMul() * (S.vpuX || 1));
+  Math.round(
+    S.users * sec().vpu * PU() * cityMul('arpu') * (CAMP() ? UP() : PS()) * priceMul() * (S.vpuX || 1) * fxRev(),
+  );
 const mrr = () => mrrMain() + divRev();
 const arr = () => mrr() * 12;
 const grossCapacity = () => Math.round((5000 + sum('farm') * 8000 * bw('farm') + sum('wh') * 5000 * bw('wh')) * RCH());
@@ -3123,7 +3147,7 @@ export function partnerBrings() {
 }
 const garagePay = (team: number) => Math.round(team * 120000 * cityMul('sal') * salCut());
 const salG = () => garagePay(S.team),
-  opsG = () => Math.round((90000 + sec().extra) * cityMul('ops') * (S.opsAdj || 1));
+  opsG = () => Math.round((90000 + sec().extra) * cityMul('ops') * (S.opsAdj || 1) * fxCost());
 const burn = () => salG() + opsG() + lev().budget + cogs(mrr());
 const baseCost = (t: any, l: any) => B[t].base * 2.3 ** (l - 1);
 const cost = (t: any, l: any) => Math.round(baseCost(t, l) * (S?.infl || 1));
@@ -5480,6 +5504,14 @@ function closeMonth(rev: any, sal: any, ops: any) {
       units: unitsOf(rev),
       price: unitPrice(),
     };
+  /* dollar businesses: the rate this month and how many dollars were invoiced; exports pay no GST (zero-rated) */
+  if (!PK && (PRF().usd || PRF().usdCost)) {
+    rec.fx = fxRate();
+    if (PRF().usd) {
+      rec.usd = SP.dollarsOf(PRF(), rev, rec.fx);
+      rec.gst = Math.round(rec.gst * (1 - PRF().usd));
+    }
+  }
   {
     const L = ledInit(),
       it: any = {};
@@ -8690,6 +8722,8 @@ function evX() {
     ),
     cash: S.cash,
     runway: T(() => runwayM()) ?? 99,
+    fx: T(() => fxRate()) || SP.BASE_RATE,
+    usdRev: T(() => SP.dollarsOf(PRF(), mrr(), fxRate())),
     heads: T(() => heads()) + (S.team || 0),
     val: S.val || 0,
     money,
@@ -15048,11 +15082,11 @@ const abEntry = (c: any) => Math.round(2500000 * abMul(c));
 function abroadValue() {
   return (S.abroad || []).reduce((a: any, x: any) => a + (x.live ? Math.round(x.rev * 12 * 5) : 0), 0);
 }
-/* India only for now: no new countries to open; a subsidiary a company already has keeps running */
+/* Starts are India only, but a grown company can open branches abroad (ABROAD_EXPANSION); with it off, a subsidiary a company already has keeps running */
 function abroadList() {
   const home = homeC();
   return COUNTRY_LIST.filter(
-    (c) => c.id !== home && (!INDIA_ONLY_STARTS || (S.abroad || []).some((y: any) => y.c === c.id)),
+    (c) => c.id !== home && (ABROAD_EXPANSION || (S.abroad || []).some((y: any) => y.c === c.id)),
   ).map((c) => {
     const x = (S.abroad || []).find((y: any) => y.c === c.id);
     return {
@@ -15081,7 +15115,7 @@ function abroadList() {
   });
 }
 function openAbroad(c: any) {
-  if (INDIA_ONLY_STARTS && !(S.abroad || []).some((y: any) => y.c === c)) return 'not available';
+  if (!ABROAD_EXPANSION && !(S.abroad || []).some((y: any) => y.c === c)) return 'not available';
   if (!unlockedEmpire()) return no('Going abroad unlocks after your Series B or a listing');
   if (c === homeC() || !COUNTRY_LIST.some((x) => x.id === c)) return 'bad country';
   S.abroad = S.abroad || [];
@@ -15153,7 +15187,8 @@ function abroadMonth() {
     if (x.push > 0) x.push--;
     x.users = Math.min(cap, x.users * (1 + g) + 40);
     const vpu = sec().vpu || 300;
-    x.rev = x.users * vpu * 0.7 * Math.min(2, abMul(x.c) / 2);
+    /* a branch abroad earns in its own currency; converted at this month's rate (every branch currency moves with the dollar for now) */
+    x.rev = x.users * vpu * 0.7 * Math.min(2, abMul(x.c) / 2) * (PK ? 1 : SP.rateFor(S) / SP.BASE_RATE);
     const net = x.rev * 0.35 - Math.round(60000 * abMul(x.c));
     S.cash += IN(net, 'abroad', `${cn.name}: sales ${money(x.rev)} minus local costs`);
     if (S.fin && S.fin.cur) {
@@ -17323,6 +17358,30 @@ function workplaceAct(a: any) {
 }
 // A single order, separate from the recurring user base. Use the same product pricing and books as later orders.
 const firstRequests: Record<string, [string, string, string, string]> = {
+  aiglobal: [
+    'Our support inbox has three hundred unread emails before Black Friday. Can your agent start tonight?',
+    'Set it up yourself overnight',
+    'Send the setup guide',
+    'By morning in Ohio, the inbox was empty.',
+  ],
+  insure: [
+    'My wife and I have never had insurance. Can someone explain which policy we actually need?',
+    'Call them yourself',
+    'Send the comparison page',
+    'They bought a term plan and asked for a savings plan for their daughter next.',
+  ],
+  gaming: [
+    'My whole family listens to your story every night. Can you release the next episode early?',
+    'Record it tonight',
+    'Keep the schedule',
+    'The episode came out at 9 p.m. and the family group chat went quiet for twenty minutes.',
+  ],
+  deeptech: [
+    'The river is rising near our villages. Can your drone help us map who is cut off before nightfall?',
+    'Fly it yourself',
+    'Send a pilot from your team',
+    'By evening the district team had a map of every flooded lane.',
+  ],
   qcom: [
     'Our hostel gate shuts in ten minutes. Can you get milk and bread here?',
     'Deliver it yourself',
@@ -17463,10 +17522,35 @@ export function sectorPreview(id: string) {
   const kit = KIT(sc);
   const site = kit.must.find((m: any) => B[m.t])?.t || 'farm';
   const roles: string[] = (kit.first || []).filter((r: string) => ROLES[r] && !kit.noR.includes(r));
+  /* the business in numbers before you start it (sector-profile.ts): who pays, in what currency, how big the market is */
+  const p = SP.profileOf(sc.id, sc.base),
+    mk = marketSize(sc.id, CTRY, PK ? PK.m : 1),
+    g = sc.g || 1;
+  const profile = {
+    buyers: p.buyers,
+    where: p.where,
+    currency: PK
+      ? 'Local currency'
+      : p.usd >= 0.5
+        ? `Mostly dollars (${Math.round(p.usd * 100)}%), converted to rupees each month`
+        : p.usd > 0
+          ? `Rupees, with ${Math.round(p.usd * 100)}% in dollars`
+          : 'Rupees',
+    costs:
+      !PK && p.usdCost >= 0.1
+        ? `${Math.round(p.usdCost * 100)}% of running costs in dollars (${p.usdWhy || 'imports'})`
+        : '',
+    market: money(mk) + ' a year',
+    margin: Math.round(ECON[archFor(sc.id, sc.base)].gm * 100) + '% of each sale kept',
+    growth: g >= 1.4 ? 'Fast' : g >= 1.05 ? 'Steady' : 'Slow',
+    cycle: p.cycle,
+    risks: p.risks.slice(0, 3),
+  };
   return {
     site: kit.b[site]?.n || B[site].n,
     roles: roles.slice(0, 2).map((r) => kit.r[r]?.n || ROLES[r].n),
     request: ((PK && firstRequestsAbroad[id]) || firstRequests[id])?.[0],
+    profile,
   };
 }
 export function firstOrderInfo() {

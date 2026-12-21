@@ -135,6 +135,11 @@ export const LATER = {
     text: 'The insolvency case closed. Because you filed your claim, you get a share of what was recovered, far more than the recovery firm offered.',
     fx: (a: any) => ({ cash: big(a, 0.01, 500000) }),
   },
+  ministryInterest: {
+    p: 0.9, in: [2, 4], title: 'The interest on the order loan', from: 'Your accountant',
+    text: 'The ministry still has not paid, and the bank loan against the order is charging interest every month until it does.',
+    fx: (a: any) => ({ cash: -big(a, 0.003, 150000) }),
+  },
   toxicLeak: {
     p: 0.7, in: [2, 6], title: 'The bullying story comes out', from: 'The news',
     text: 'A former junior posted about the sales head and how the company moved the people who complained instead of him. It spread fast.',

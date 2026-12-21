@@ -28,6 +28,7 @@ export const ARCH_BY_SECTOR: Record<string, Arch> = {
   dates: 'food', scent: 'brand', modest: 'brand', active: 'brand', aiapp: 'software', cyber: 'software',
   climate: 'software', regtech: 'software', fintech: 'fintech', bnpl: 'fintech', remit: 'fintech',
   fashion: 'brand', logistics2: 'marketplace',
+  aiglobal: 'software', insure: 'fintech', gaming: 'software', deeptech: 'hardware',
 };
 
 export function archFor(sectorId: string, baseId?: string): Arch {
@@ -378,6 +379,8 @@ export const PRODUCT_BY_SECTOR: Record<string, Product> = {
   food: { u: 'meal', us: 'meals', price: 350 }, chips: { u: 'pack', us: 'packs', price: 40 }, coffee: { u: 'bag of coffee', us: 'bags of coffee', price: 600 },
   bev: { u: 'bottle', us: 'bottles', price: 60 }, dates: { u: 'box of dates', us: 'boxes of dates', price: 800 }, pet: { u: 'bag of pet food', us: 'bags of pet food', price: 900 },
   agri: { u: 'crate', us: 'crates', price: 1500 }, altprotein: { u: 'pack', us: 'packs', price: 300 },
+  aiglobal: { u: 'subscription', us: 'subscriptions', price: 8500, per: 'a month' }, insure: { u: 'policy', us: 'policies', price: 900, per: 'a month' },
+  gaming: { u: 'coin pack', us: 'coin packs', price: 99 }, deeptech: { u: 'drone', us: 'drones', price: 1200000 },
   health: { u: 'consultation', us: 'consultations', price: 600 }, edtech: { u: 'course subscription', us: 'course subscriptions', price: 1500, per: 'a month' },
   prop: { u: 'deal', us: 'deals', price: 60000 },
 };
@@ -396,10 +399,13 @@ export function productFor(sectorId: string, arch: Arch): Product {
 export const MARKET_IN: Record<string, number> = { // ₹ crore a year
   qcom: 8000, upi: 12000, saas: 9000, health: 6000, edtech: 5000, food: 16000, ev: 7500, skincare: 4000,
   chips: 6000, coffee: 1500, shoes: 4500, razor: 2500, logistics: 12000, agri: 3500, prop: 3000, solar: 12000,
+  // aiglobal: the market an Indian team can sell to abroad, in rupees; insure: retail term and savings; deeptech: drones and defence electronics
+  aiglobal: 40000, insure: 15000, gaming: 4000, deeptech: 5000,
 };
 export const MARKET_US: Record<string, number> = { // US$ billion a year
   qcom: 5, upi: 6, saas: 8, health: 4, edtech: 1.5, food: 15, ev: 8, skincare: 2,
   chips: 1.5, coffee: 2, shoes: 3, razor: 0.8, logistics: 4, agri: 0.8, prop: 3, solar: 3,
+  aiglobal: 6, insure: 10, gaming: 3, deeptech: 6,
 };
 /** Market size in game money (rupee units) for a sector in a country; m is the country pack's display factor. */
 export function marketSize(sector: string, country: string, m: number): number {

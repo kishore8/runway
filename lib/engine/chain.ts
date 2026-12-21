@@ -259,6 +259,42 @@ export const CHAINS: Record<string, Stage[]> = {
       ['Retail chains and delivery apps', 'Daily orders, high standards, late payment.', -.02, .12, .74, 6, .3],
       ['Wholesale markets', 'Everything sells the same day at whatever the price is.', -.03, .02, .85, 0, 0]),
   ],
+  gaming: [
+    S('make', 'Making the content', 'Who writes and voices your stories and games?', 'the new season came out late and half-finished',
+      ['Your own writers and voice artists', 'Your own voice and quality. A big monthly payroll before any hit.', -.03, .06, .9, 12, 1.1],
+      ['Freelance writers per episode', 'Cheap and flexible. Quality and deadlines vary.', .02, .03, .7, 3, .2],
+      ['Licensed stories from publishers', 'Known titles from day one. Publishers take a cut of every coin.', -.05, .1, .85, 24, .4]),
+    S('store', 'Reaching players', 'How do players find you?', 'the app store took your game off the charts for a week',
+      ['App stores and their ads', 'Millions of players. The stores take up to 30% and change rules often.', -.06, .12, .8, 0, .2],
+      ['Telecom and phone-maker bundles', 'Preloaded on millions of phones. Slow deals and small fees.', .01, .1, .75, 24, .3],
+      ['Creators and your own community', 'Loyal fans and no store fee on the web. Slow to build.', .03, .05, .9, 6, .3]),
+    S('money', 'Earning', 'How do players pay?', 'a payment change cut coin sales for a month',
+      ['Coins to unlock episodes', 'Players pay for what they love. Many never pay at all.', .02, .02, .85, 0, .1],
+      ['Ads in every episode', 'Free for everyone. Annoying, and ad prices swing.', -.04, .1, .7, 0, .1],
+      ['A monthly subscription', 'Steady income. Fewer people sign up.', .04, -.03, .9, 0, .2]),
+    S('safety', 'Keeping it safe', 'Who checks what players see and say?', 'a story with a slur went out and the app store sent a warning',
+      ['Your own trust and safety team', 'Every episode and comment checked in every language. Slow and costly.', -.03, .02, .92, 12, .6],
+      ['An outside moderation service', 'Cheap and fast. They miss things in smaller languages.', -.01, .05, .72, 6, .2],
+      ['Players report, you react', 'Nearly free. One bad story can get you pulled from the store.', .02, .08, .55, 0, .05]),
+  ],
+  deeptech: [
+    S('parts', 'Parts', 'Where do sensors, motors and chips come from?', 'a shipment of imported cameras was held at customs for a month',
+      ['Imported parts from trusted makers', 'The best sensors, priced in dollars, and tenders that ask where they came from.', -.04, .06, .8, 12, .4],
+      ['Indian suppliers', 'Counts for "Made in India" tenders. Fewer choices and slower deliveries.', -.02, .1, .78, 12, .5],
+      ['Cheap parts from any source', 'Lower cost. A security review can disqualify the whole drone.', .06, -.02, .55, 0, .1]),
+    S('build', 'Building', 'Who builds the drones?', 'the assembly line stopped for two weeks waiting on one part',
+      ['Your own assembly line', 'Full control and security clearance. A large cheque.', .02, .06, .88, 24, 1.4],
+      ['A contract manufacturer', 'Producing in months. They also build for your rivals.', -.02, .08, .8, 12, .4],
+      ['Hand-built in your lab', 'Perfect for trials. Impossible at tender volumes.', -.04, -.04, .9, 0, .1]),
+    S('certify', 'Approvals', 'How do you get flight and defence approvals?', 'a certification audit found missing paperwork',
+      ['A full certification team', 'Approvals in months, not years. Expensive people.', -.03, .1, .92, 12, .8],
+      ['A consultant who knows the process', 'Faster than doing it alone. You depend on one person.', -.01, .06, .75, 6, .3],
+      ['File it yourselves', 'Cheap. Every mistake costs another round of waiting.', .02, -.04, .6, 0, .05]),
+    S('sell', 'Selling', 'How do you win orders?', 'a tender was cancelled after you had built the drones for it',
+      ['Bid on government tenders yourselves', 'The biggest orders and the longest waits. Payment takes months.', .03, .06, .7, 0, .3],
+      ['Partner with a large defence company', 'They bring the contracts and take a big share. You build to their plan.', -.05, .12, .85, 24, .2],
+      ['Sell to farms and companies first', 'Faster deals and faster payment. Smaller orders and lower prices.', -.02, .04, .88, 6, .2]),
+  ],
   ev: [
     S('battery', 'Batteries', 'Where do the battery packs come from?', 'a batch of battery packs was recalled for overheating',
       ['A top cell maker, packs built by you', 'The safest cells and your own pack design. Capital heavy.', -.03, .08, .93, 24, 1.4],
@@ -568,7 +604,7 @@ export const CHAINS: Record<string, Stage[]> = {
 };
 
 /** Kinds of business that share a chain with a close relative. */
-export const ALIAS: Record<string, string> = { fashion: 'apparel', active: 'apparel', modest: 'apparel', mobility: 'rides', logistics2: 'rides', regtech: 'regsoft', climate: 'regsoft', fintech: 'bank' };
+export const ALIAS: Record<string, string> = { fashion: 'apparel', active: 'apparel', modest: 'apparel', mobility: 'rides', logistics2: 'rides', regtech: 'regsoft', climate: 'regsoft', fintech: 'bank', aiglobal: 'aiapp', insure: 'bank' };
 export const chainKey = (sector: string, base?: string): string | null => (CHAINS[sector] ? sector : CHAINS[ALIAS[sector]] ? ALIAS[sector] : base && CHAINS[base] ? base : null);
 
 /* How you sign: the same partner on three kinds of deal. */
@@ -597,6 +633,8 @@ export const STORIES: Record<string, Story> = {
   food: ['kitchens', 'Restaurants demand a lower commission', 'A group of your busiest kitchens threatens to leave together.', [['Cut it for everyone', { cashPct: -4, usersPct: 2 }, 'Kitchens stay and new ones join.'], ['Cut it for the top kitchens only', { cashPct: -2 }, 'The leaders stay. Smaller kitchens grumble.'], ['Refuse', { usersPct: -4 }, 'Several favourites vanish from your app.']]],
   logistics: ['clients', 'Festival volumes triple', 'Every client wants three times the parcels moved in the same week.', [['Hire extra capacity at peak rates', { cashPct: -5, usersPct: 3 }, 'Expensive, and everything arrives.'], ['Cap what you accept', { usersPct: -1, hype: 1 }, 'Some volume goes elsewhere. What you take arrives on time.'], ['Accept everything', { usersPct: -4, hype: -4, morale: -4 }, 'Parcels pile up. Clients remember in January.']]],
   agri: ['farmers', 'The rains fail', 'Your farmers face a poor crop and loans they cannot repay.', [['Advance them money against next season', { cashPct: -5, hype: 3, morale: 2 }, 'They will sell to you for years.'], ['Buy from another region this year', { cashPct: -3, usersPct: -1 }, 'Supply holds. Your farmers feel dropped.'], ['Hold them to the contracts', { usersPct: -3, hype: -4 }, 'You are in the right, and in the newspaper.']]],
+  gaming: ['store', 'The app store changes its rules', 'The app store now takes a bigger cut of every coin sold and wants all payments to go through it.', [['Move paying players to your website', { usersPct: -4, cashPct: 1 }, 'Fewer players make the switch. The ones who do earn you more.'], ['Raise coin prices to cover the fee', { usersPct: -2, hype: -3 }, 'Players notice. Reviews mention the price.'], ['Absorb the fee for now', { cashPct: -3, morale: 1 }, 'Nothing changes for players. Your margin does.']]],
+  deeptech: ['parts', 'Imported cameras are held at customs', 'A new rule needs approval for every imported camera module. Your next tender delivery is due in six weeks.', [['Pay for air-freighted Indian cameras', { cashPct: -4, hype: 3 }, 'Costly, and the tender committee likes "Made in India" on the label.'], ['Ask the buyer for a delay', { hype: -4, morale: -2 }, 'They agree, and note it in your file.'], ['Wait for customs to clear them', { usersPct: -4, hype: -2 }, 'They clear in seven weeks. You miss the date.']]],
   ev: ['battery', 'A scooter fire on video', 'One of your scooters caught fire while charging. Nobody was hurt. Everyone has seen the clip.', [['Recall and inspect every pack', { cashPct: -6, hype: 3 }, 'Painful and thorough. Sales recover.'], ['Limit charging speed with a software update', { cashPct: -1, usersPct: -2 }, 'Safer, slower to charge, and owners complain.'], ['Blame the charger the owner used', { hype: -7, usersPct: -3 }, 'A second video appears.']]],
   solar: ['grid', 'The subsidy rules change', 'Forms you filed last month are no longer valid.', [['Redo every pending application', { cashPct: -3, morale: -3 }, 'Weeks of paperwork. Customers get their money.'], ['Pause sales until the rules are clear', { usersPct: -4 }, 'Rivals keep selling.'], ['Keep selling and cover any shortfall', { usersPct: 2, cashPct: -5 }, 'Customers are grateful. You pay the difference.']]],
   prop: ['listings', 'A buyer paid a deposit on a fake listing', 'The "owner" has vanished with the money.', [['Refund them and verify every listing', { cashPct: -4, hype: 2 }, 'Listings drop by a third. The rest are real.'], ['Refund this one quietly', { cashPct: -1, hype: -2 }, 'It will happen again.'], ['Say you are only a platform', { hype: -6, usersPct: -3 }, 'Legally sound. Buyers stop trusting you.']]],
@@ -646,6 +684,7 @@ const AIQ: Record<string, Record<string, number>> = {
   saas: { sup: 1.05, eng: .95, rep: .8 }, upi: { sup: .7, eng: .85, rep: .75 }, edtech: { sup: .9, eng: .9, rep: .85 }, health: { sup: .55, eng: .8, rep: .7 },
   qcom: { sup: .9, eng: .9, rep: .7 }, food: { sup: .85, eng: .9, rep: .7 }, logistics: { sup: .85, eng: .85, rep: .65 }, agri: { sup: .6, eng: .85, rep: .5 },
   prop: { sup: .8, eng: .9, rep: .6 }, goods: { sup: .9, eng: .7, rep: .6 },
+  aiglobal: { sup: 1.1, eng: 1, rep: .75 }, insure: { sup: .65, eng: .85, rep: .6 }, gaming: { sup: .95, eng: .85, rep: .8 }, deeptech: { sup: .6, eng: .75, rep: .5 },
 };
 export const AI_ROLES = ['sup', 'rep', 'eng'] as const;
 export function aiQuality(sector: string, base: string, grp: string, role: string): number { const t = AIQ[sector] || AIQ[base] || (grp === 'goods' ? AIQ.goods : AIQ.saas); return t[role] ?? .85; }
