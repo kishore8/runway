@@ -73,8 +73,8 @@ export function twistArcs(G: any) {
       lines: [['you', 'The bank says this month\'s loan payment did not go through. A late fee, and a polite warning.']],
       c: [
         { l: 'Pay it off early from company cash', fx: { cashPct: -12, morale: 6 }, flag: { loanpaid: 1 }, t: 'Gone. Your runway is shorter, but you sleep through the night again.' },
-        { l: 'Refinance over a longer term', fx: { cashPct: -3, morale: -2 }, flag: { loanlong: 1 }, t: 'Smaller payments for longer. The interest adds up, but cash stays in the business.' },
-        { l: 'Skip it for now and hope for revenue', fx: { morale: -6 }, pro: ['the cash stays with you this month'], flag: { loanlate: 1 }, t: 'You put the letter in a drawer.' }] },
+        { l: 'Refinance over a longer term', fx: { cashPct: -3, morale: -2 }, pro: ['smaller payments from now on'], flag: { loanlong: 1 }, t: 'Smaller payments for longer. The interest adds up, but cash stays in the business.' },
+        { l: 'Skip it for now and hope for revenue', fx: { morale: -6 }, pro: ['the cash stays with you this month'], con: ['the bank will be back'], flag: { loanlate: 1 }, t: 'You put the letter in a drawer.' }] },
     { id: 'tw_loan2', arc: ['The loan', 2, 2], when: () => has('loan') && fl('loanlate') && G.ago('loanlate') >= 3,
       title: 'A collections agent calls',
       lines: [['you', 'Three missed payments. The agent knows where you work, and that you are raising money.'], ['friend', 'If an investor runs a credit check, this comes up. Fix it before your next pitch.']],

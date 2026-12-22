@@ -167,7 +167,7 @@ function boardChoices(q: number, run: number, good: boolean, bad: boolean, broke
       });
     P.push({
       l: 'Freeze hiring and cut marketing hard',
-      fx: { morale: -6, hype: -4 },
+      fx: { morale: -6, hype: -4, opsPct: -4 },
       board: 5,
       levB: 0.4,
       bp: 'profit',

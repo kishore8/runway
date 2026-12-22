@@ -32,7 +32,7 @@ export const CALLBACKS: Record<CbKind, CbDef> = {
       learn: 'Early customers you treat well become your best salespeople years later, often at bigger companies.',
       c: [
         { l: 'Take the meeting yourself', odds: 0.65, win: { fx: { usersPct: 6, cash: x.offer }, t: 'She signs. The deal pays for itself in a quarter.' }, lose: { fx: { morale: -2 }, t: 'Her procurement team stalls it for a year.' } },
-        { l: 'Send the sales team', fx: { usersPct: 2 }, t: 'A smaller deal than she hoped for, but a deal.' },
+        { l: 'Send someone from the team', fx: { usersPct: 2 }, t: 'A smaller deal than she hoped for, but a deal.' },
       ],
     }),
   },

@@ -630,7 +630,7 @@ const PROBLEMS = [
       },
       {
         l: 'Sell direct to the top 50 stores yourself',
-        fx: { cashPct: -3, morale: -4, usersPct: 11 },
+        fx: { cashPct: -3, morale: -4, usersPct: 15 },
         t: 'More work, better margins, and you learn your customers.',
       },
     ],

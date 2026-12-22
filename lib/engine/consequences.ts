@@ -1,3 +1,4 @@
+import { missChance } from './pitch-stance.ts';
 /*
  * Delayed consequences and rare surprises.
  *
@@ -15,6 +16,21 @@
 const big = (a: any, pct: any, min: any) => Math.max(min, Math.round((a * pct) / 1000) * 1000);
 
 export const LATER = {
+  recordsFound: {
+    p: 0.8, in: [2, 5], title: 'The inspector found the batch records', from: 'Your lawyer',
+    text: 'You told the food inspector the batch records were incomplete. A former supervisor had copies. The fine is much bigger than it would have been, and it is in the news.',
+    fx: (a: any) => ({ cash: -big(a, 0.02, 400000), hype: -14, usersPct: -4 }),
+  },
+  /* a target promised to an investor in a pitch: the chance follows the company's sales and team that day */
+  pitchPromise: {
+    p: (S: any) => {
+      const h = S.hist || [], n = h.length;
+      return missChance({ growth: n >= 2 && h[n - 2] > 0 ? h[n - 1] / h[n - 2] - 1 : null, morale: S.morale ?? 60 });
+    },
+    in: [5, 9], title: 'The target you promised investors', from: 'Your lead investor',
+    text: 'In the pitch you promised a target, and it has not happened. The investors are polite about it, which is worse. The team worked weekends to get close.',
+    fx: () => ({ morale: -4, hype: -3, boardConf: -5 }),
+  },
   nameCourt: {
     p: 0.85, in: [2, 6], title: 'A court orders you to drop the name', from: 'Your lawyer',
     text: 'The owner of the trademark went to court, and you had ignored the notice. You must rebrand in thirty days and pay costs: new packaging, a new domain and a lot of explaining.',

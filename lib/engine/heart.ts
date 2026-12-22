@@ -121,7 +121,7 @@ export function storyHeart(G: any) {
         text: `In a meeting, in front of everyone, you told ${G.cname('intern')} the work was useless. It wasn't. You were tired, and it was the nearest target.`,
         lines: [['hr', 'They\'re in the stairwell. They\'ve been there twenty minutes.']] }),
       c: [{ l: 'Go to the stairwell and apologise properly', fx: { morale: 4, hype: -1 }, flag: { snapped: 'sorry' }, t: 'It is awkward and it matters. They come back to the meeting.' },
-        { l: 'Apologise in front of the same people', fx: { morale: 7, hype: -3 }, flag: { snapped: 'public' }, t: 'The room is quiet. Later, three people tell you they trust you more for it.' },
+        { l: 'Apologise in front of the same people', fx: { morale: 7, hype: -7 }, flag: { snapped: 'public' }, t: 'The room is quiet. Later, three people tell you they trust you more for it.' },
         { l: 'Let it pass. Everyone has bad days.', fx: { morale: -8 }, flag: { snapped: 'ignored' }, t: 'They stop speaking in meetings. Two months later they leave.' }] },
     { id: 'h_letter', arc: ['The people', 3, 4], when: () => (S().users || 0) > 5000 && mi() >= 8 && !fl('letter'),
       build: () => { const [who, story] = LETTER[S().sector] || LETTER[G.arch()] || LETTER.software; return { title: `A letter from ${who}`,

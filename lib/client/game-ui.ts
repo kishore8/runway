@@ -13505,6 +13505,16 @@ function choiceTag(c: any, m?: any) {
   if (p.later) bits.push('<span class="pv-dn">This can come back later</span>');
   return `<small class="pv">${bits.join('')}</small>`;
 }
+/* an answer to an investor: what it does to their confidence, and what it costs (lib/engine/pitch-stance.ts) */
+function pitchTag(a: any, i: number) {
+  const o = E.pitchOutlook && E.pitchOutlook(i);
+  if (!o) return a[2] && a[2] !== 'team' && a[2] !== 'hype' ? '<small>A gamble</small>' : '';
+  const ar = (v: number) => (v > 0 ? '↑' : '↓').repeat(Math.abs(v) >= 14 ? 3 : Math.abs(v) >= 8 ? 2 : 1),
+    why = o.why ? ` (${esc(o.why)})` : '';
+  if (o.odds < 1)
+    return `<small class="pv"><span>${E.oddsWord(o.odds)}${why}</span><span class="pv-up">If it works: confidence ${ar(o.win)}</span><span class="pv-dn">If not: confidence ${ar(o.lose)}</span></small>`;
+  return `<small class="pv"><span class="pv-up">For: confidence ${ar(o.win)}</span><span class="pv-dn">Against: ${o.morale ? `morale ↓${why}, and it comes back if you miss it` : `a lower price${why}`}</span></small>`;
+}
 function dealTag(sh: any) {
   const d = E.dealOutlook(sh.id);
   return (
@@ -15161,7 +15171,7 @@ function renderModal() {
               })()}${esc(invN(M.inv))}`
             : M.g.n + ' pitch'
     } · question ${M.step + 1} of ${M.qs.length}</span>${speaker}<h2>${esc(q.q)}</h2><div class="partner-status"><span>${M.g.ipo ? 'Market' : 'Investor'} confidence</span><b>${Math.round(M.conf)}</b></div><div class="prog"><i style="width:${Math.max(0, Math.min(100, M.conf))}%"></i></div>${notes.length ? `<p class="muted">${notes.map((n: string) => esc(n)).join(' · ')}</p>` : ''}
-  <div class="choices">${q.a.map((a: any, i: any) => `<button class="btn alt" data-act="pa" data-v="${i}">${esc(a[0])}${a[2] && a[2] !== 'team' && a[2] !== 'hype' ? '<small>A gamble</small>' : ''}</button>`).join('')}</div>`;
+  <div class="choices">${q.a.map((a: any, i: any) => `<button class="btn alt" data-act="pa" data-v="${i}"><span>${esc(a[0])}</span>${pitchTag(a, i)}</button>`).join('')}</div>`;
   } else if (M.k === 'pitchfail')
     h = `<h2>No term sheet</h2><p>Confidence ended at ${M.conf}. They liked you, but "it's a bit early for us". Grow, then try again in a minute.</p><button class="btn" data-act="close">Back to work</button>`;
   else if (M.k === 'term') {

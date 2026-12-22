@@ -50,6 +50,8 @@ import * as NV from './nerve.ts';
 import * as RS from './results.ts';
 import * as PV from './preview.ts';
 import * as TO from './tradeoffs.ts';
+import * as STANCE from './pitch-stance.ts';
+import * as GarageFit from './garage-fit.ts';
 import * as FM from './first-mistake.ts';
 import * as BD from './board.ts';
 import * as LP from './late-payment.ts';
@@ -1521,7 +1523,7 @@ const H: any[] = [
     title: 'T-Hub demo day',
     text: 'You are invited to present at a T-Hub demo day in front of investors and corporates.',
     c: [
-      { l: 'Present', fx: { hype: 15, usersPct: 3, morale: -4 }, t: 'Three investor meetings and a corporate pilot.' },
+      { l: 'Present', fx: { hype: 15, usersPct: 3, morale: -7 }, t: 'Three investor meetings and a corporate pilot.' },
       { l: 'Send a deck instead', fx: { hype: 3 }, t: 'A polite reply or two.' },
     ],
   },
@@ -1716,80 +1718,87 @@ const QS = [
     k: 'churn',
     q: '"What does your churn look like?"',
     a: [
-      ['Give the honest number and the plan to fix it', 18, 'churn'],
-      ['Say you do not really track it', -15],
-      ['Claim it is basically zero', 0, 'churnLie'],
+      ['Give the honest number and what drives it', 0, 'plan'],
+      ['Promise to halve it within six months', 0, 'promise'],
+      ['Say customers who leave come back, and show three who did', 0, 'bold'],
     ],
   },
   {
     k: 'comp',
     q: '"Who is your competition?"',
     a: [
-      ['Show the market map and why you win', 20, 'comp'],
-      ['"Honestly, nobody does what we do"', -18],
+      ['Show the market map, including where you lose', 0, 'plan'],
+      ['Promise to pass the nearest rival within a year', 0, 'promise'],
+      ['Say you are making a new market, and they are in the old one', 0, 'bold'],
     ],
   },
   {
     q: '"How will you use the money?"',
     a: [
-      ['Hire engineers and expand to new cities', 16],
-      ['A celebrity brand campaign', -8],
-      ['Keep it in the bank, play safe', 5],
+      ['Show a plain budget: people, product and a reserve', 0, 'plan'],
+      ['Promise a sales target for every part of the money', 0, 'promise'],
+      ['Put it all into new cities before anyone else gets there', 0, 'bold'],
     ],
   },
   {
     q: '"What if a big conglomerate enters with deep pockets?"',
     a: [
-      ['Talk about your data and customer love', 15],
-      ['"They would never bother"', -12],
-      ['Admit it would hurt, then show your speed', 10],
+      ['Admit it would hurt, and show which customers would stay', 0, 'plan'],
+      ['Promise to sign your top customers to yearly contracts first', 0, 'promise'],
+      ['Say they will have to buy you', 0, 'bold'],
     ],
   },
   {
     k: 'team',
     q: '"Tell me about the team."',
     a: [
-      ['Walk through your org chart', null, 'team'],
-      ['"It is mostly me, but I work very hard"', -6],
+      ['Walk through the org chart, and the seats still empty', 0, 'plan'],
+      ['Promise two senior hires within a quarter', 0, 'promise'],
+      ['Say this team beats companies ten times its size', 0, 'bold'],
     ],
   },
   {
     k: 'growth',
     q: '"Show me the numbers."',
     a: [
-      ['Open the live dashboard', null, 'growth'],
-      ['Send the deck later', -5],
+      ['Open the live dashboard, bad weeks included', 0, 'plan'],
+      ['Promise next quarter’s number, and put it in writing', 0, 'promise'],
+      ['Show the best month, and draw the line forward', 0, 'bold'],
     ],
   },
   {
     cty: 'in',
     q: '"Is this for India 1, or for Bharat?"',
     a: [
-      ['Both: metros first, then tier-2 in local languages', 16],
-      ['Only the top 1% in the metros', -4],
+      ['Say metros first, and be clear about what Bharat will cost', 0, 'plan'],
+      ['Promise a tier-2 launch within a year', 0, 'promise'],
+      ['Say both at once: whoever waits loses Bharat', 0, 'bold'],
     ],
   },
   {
     k: 'unit',
     q: '"What are your unit economics?"',
     a: [
-      ['Show contribution margin city by city', 18, 'unit'],
-      ['"We will fix margins at scale"', -12],
+      ['Show the margin city by city, including the weak ones', 0, 'plan'],
+      ['Promise every city will make money within a year', 0, 'promise'],
+      ['Say margins arrive with scale, and scale is coming', 0, 'bold'],
     ],
   },
   {
     k: 'burn',
     q: '"How long does the money last?"',
     a: [
-      ['Show runway month by month, and the cuts you would make', 16, 'burn'],
-      ['"We will raise again before it runs out"', -10],
+      ['Show the runway month by month, and the cuts you would make', 0, 'plan'],
+      ['Promise this is the last round before profit', 0, 'promise'],
+      ['Say you will raise again long before it runs out, at twice the price', 0, 'bold'],
     ],
   },
   {
     q: '"Why are you the founder for this?"',
     a: [
-      ['{{pitch}}', 14],
-      ['List your old job titles', 2],
+      ['{{pitch}}', 0, 'plan'],
+      ['Promise to stay full time until the company is listed', 0, 'promise'],
+      ['Say nobody else could have got this far this fast', 0, 'bold'],
     ],
   },
 ];
@@ -1798,29 +1807,33 @@ const QS_IPO = [
     cty: 'in',
     q: 'SEBI asks about the losses in your DRHP.',
     a: [
-      ['Disclose everything, with a clear path to profit', 20],
-      ['Tuck it into the risk factors', -15],
+      ['Disclose every loss, with the reason for each', 0, 'plan'],
+      ['Commit to a date for a full year of profit', 0, 'promise'],
+      ['Say the losses were an investment, and show what they built', 0, 'bold'],
     ],
   },
   {
     q: 'Anchor investors ask about pricing.',
     a: [
-      ['Leave something on the table for retail investors', 15],
-      ['Price at the very top of the band', 0, 0.5, 25, -20],
+      ['Leave something on the table for retail investors', 0, 'plan'],
+      ['Promise no founder shares will be sold for two years', 0, 'promise'],
+      ['Price at the very top of the band', 0, 'bold'],
     ],
   },
   {
     q: 'A business channel asks if you are overvalued.',
     a: [
-      ['Talk about profit, not just growth', 15],
-      ['"We will be bigger than the tech giants"', -10],
+      ['Talk about profit, and what could go wrong', 0, 'plan'],
+      ['Give a profit number for next year, on air', 0, 'promise'],
+      ['Say that in five years this price will look cheap', 0, 'bold'],
     ],
   },
   {
     q: 'Retail investors want to know your plans.',
     a: [
-      ['Explain the next three years plainly', 12],
-      ['Promise dividends soon', -6],
+      ['Explain the next three years plainly, risks included', 0, 'plan'],
+      ['Promise a first dividend within two years', 0, 'promise'],
+      ['Say you will be bigger than the companies they already own', 0, 'bold'],
     ],
   },
 ];
@@ -6179,6 +6192,33 @@ function finishMonth(card: any, pickL: any, r: any) {
   save();
   render();
 }
+/* where the founder stands today, for the garage cards' fit rules (garage-fit.ts) */
+function garagePos(): GarageFit.Pos {
+  const T = (f: any, d: any) => {
+    try {
+      const v = f();
+      return v == null || Number.isNaN(v) ? d : v;
+    } catch (e) {
+      return d;
+    }
+  };
+  return {
+    mi: S.mi || 0,
+    users: S.users || 0,
+    U: U(),
+    cash: S.cash,
+    money,
+    runway: T(() => runwayM(), 99),
+    hype: S.hype,
+    morale: S.morale,
+    team: S.team || 0,
+    cof: S.flags?.priya === 'cofounder',
+    office: !!S.flags?.office || (S.workplace?.site || 0) > 0,
+    investors: !!S.listed || (S.cap || []).some((x: any) => x.kind === 'inv'),
+    month: ((((S.sm || 0) + (S.month || 1) - 1) % 12) + 12) % 12,
+    city: S.city,
+  };
+}
 function scriptedCard() {
   const lossOK = (c: any) =>
       !(c.c || []).some((o: any) =>
@@ -6193,10 +6233,20 @@ function scriptedCard() {
       (!c.sec || c.sec === S.sector) &&
       (!c.grp || c.grp === sec().grp) &&
       (!c.need || done(c.need));
-  let pool = [...G, ...LCARDS()].filter((c) => indOK(c) && fits(c) && !S.used.includes(c.id));
+  const pos = garagePos(),
+    /* asked only when it fits the founder's position, with two answers within reach */
+    fitsNow = (c: any) => GarageFit.reason(c.id, pos) !== null && GarageFit.affordable(c, S.cash),
+    all = [...G, ...LCARDS()].filter((c) => indOK(c) && fits(c));
+  let pool = all.filter((c) => fitsNow(c) && !S.used.includes(c.id));
   if (!pool.length) {
-    S.used = [];
-    pool = [...G, ...LCARDS()].filter((c) => indOK(c) && fits(c) && c.id !== S.card);
+    /* nothing new fits: a card from long ago that fits today comes before a new one that does not */
+    const recent = S.used.slice(-6);
+    pool = all.filter((c) => fitsNow(c) && c.id !== S.card && !recent.includes(c.id));
+    if (!pool.length) pool = all.filter((c) => !S.used.includes(c.id));
+    if (!pool.length) {
+      S.used = [];
+      pool = all.filter((c) => c.id !== S.card);
+    }
   }
   /* the brain aims the garage too: a card about the company's weakest spot (or its best strength) is likelier */
   if (S.clim && pool.length > 1) {
@@ -6218,7 +6268,9 @@ function scriptedCard() {
 }
 function cardCause(c: any) {
   try {
-    return c && c.cause ? `Why now: ${c.cause(S)}.` : '';
+    if (c && c.cause) return `Why now: ${c.cause(S)}.`;
+    const why = c && GarageFit.reason(c.id, garagePos());
+    return why ? `Why now: ${why}.` : '';
   } catch (e) {
     return '';
   }
@@ -6708,15 +6760,28 @@ function drawCard__() {
   /* the garage's one scare: the month the biggest customer pays late (late-payment.ts) */
   if (LP.due({ phase: S.phase, month: S.month || 0, cash: S.cash, used: S.used || [] }) && indOK(cardById(LP.ID))) {
     S.card = LP.ID;
+    S.cardWhy = cardCause(cardById(LP.ID));
     return (save(), render());
   }
-  /* queued cards (sector card, home-city card, live cards) still respect their own conditions: one that no longer fits is skipped */
-  while (S.q.length) {
-    const id = S.q.shift(),
-      c = id === 'live' ? null : cardById(id);
-    if (c && c.when && !c.when(S)) continue;
-    S.card = id;
-    return (save(), render());
+  /* queued cards (sector card, home-city card, live cards): one whose own condition has gone is dropped, one that does not
+     fit the founder's position yet (garage-fit.ts) waits in the queue */
+  {
+    S.q = S.q.filter((id: any) => {
+      const c = id === 'live' ? null : cardById(id);
+      return id === 'live' || (c && (!c.when || c.when(S)));
+    });
+    const pos = garagePos(),
+      at = S.q.findIndex((id: any) => {
+        if (id === 'live') return true;
+        const c = cardById(id);
+        return GarageFit.reason(id, pos) !== null && GarageFit.affordable(c, S.cash);
+      });
+    if (at >= 0) {
+      const id = S.q.splice(at, 1)[0];
+      if (id !== 'live') S.cardWhy = cardCause(cardById(id));
+      S.card = id;
+      return (save(), render());
+    }
   }
   const pilot = pilotDecision();
   if (pilot) {
@@ -10758,7 +10823,7 @@ function ownQs(generic: any, focus?: Parameters<typeof Partners.prioritise>[1]) 
       .map((x: any, i: any) => ({ x, k: hh('pqa' + q.k, i + (S.mi || 0)) }))
       .sort((p: any, r: any) => p.k - r.k)
       .map((y: any) => y.x);
-    return { k: 'own_' + q.k, q: q.q, a };
+    return { k: 'own_' + q.k, q: q.q, a, s: q.s };
   });
   for (const q of generic) {
     if (mix.length >= n) break;
@@ -10883,6 +10948,40 @@ function weakSpots() {
   if (r && r.str > 0.5) w.push(['comp', r.str * 10]);
   return w.sort((a: any, b: any) => b[1] - a[1]).map((x) => x[0]);
 }
+/* the answers come in a different order each month, so the first one is never 'the right one' */
+function mixAnswers(q: any) {
+  const a = q.a
+    .map((x: any, i: number) => ({ x, k: hh('pqm' + (q.k || q.q), i + (S.mi || 0) * 7) }))
+    .sort((p: any, r: any) => p.k - r.k)
+    .map((y: any) => y.x);
+  return { ...q, a };
+}
+/* how strong the company really is on this question, 0..1 (investor questions built from the company bring their own) */
+function pitchStrength(q: any) {
+  if (typeof q.s === 'number') return q.s;
+  const T = (f: any) => {
+    try {
+      const v = f();
+      return Number.isFinite(v) ? v : 0.5;
+    } catch (e) {
+      return 0.5;
+    }
+  };
+  if (['churn', 'unit', 'burn', 'comp', 'team', 'growth'].includes(q.k)) return T(() => judge(q.k) / 20);
+  return T(() => 0.3 + S.hype / 250 + Math.max(-0.1, Math.min(0.3, (mom() || 0) * 2)));
+}
+/** What each answer to the open investor question would do, for the screen and for the engine. */
+export function pitchOutlook(i: number): STANCE.Outlook | null {
+  if (!M || M.k !== 'pitch') return null;
+  const q = M.qs[M.step],
+    k = q && q.a[i] && q.a[i][2];
+  if (k !== 'plan' && k !== 'promise' && k !== 'bold') return null;
+  return STANCE.outlook(k, { s: pitchStrength(q), focus: M.partner?.focus, word: hv('promise'), morale: S.morale });
+}
+/* the meeting worked: promises made in it are remembered, and the weak spots you admitted are in the price */
+function pitchClosed() {
+  for (const l of M.vows || []) laterAdd({ l, later: 'pitchPromise' }, true);
+}
 function pickQs(all: any) {
   all = all.map((q: any) =>
     q.a.some((a: any) => a[0] === '{{pitch}}')
@@ -10897,7 +10996,7 @@ function pickQs(all: any) {
   }
   const rest = all.filter((x: any) => !out.includes(x)).sort(() => rng() - 0.5);
   while (out.length < 3 && rest.length) out.push(rest.shift());
-  return out;
+  return out.map(mixAnswers);
 }
 function judge(tag: any) {
   const e = econ(),
@@ -10925,8 +11024,22 @@ function judge(tag: any) {
 function pitchAns__(i: any) {
   const q = M.qs[M.step],
     a = q.a[i];
-  let d = a[1];
-  if (a[2] === 'team') d = judge('team');
+  let d = a[1],
+    extra = '';
+  const o = pitchOutlook(i);
+  if (o) {
+    const won = o.odds >= 1 || rng() < o.odds;
+    d = won ? o.win : o.lose;
+    if (o.cut) {
+      M.cut = (M.cut || 0) + o.cut;
+      extra = `, ${o.cut}% off the price`;
+    }
+    if (o.morale) {
+      S.morale = clamp(S.morale + o.morale);
+      extra = `, ${o.morale} morale`;
+    }
+    if (a[2] === 'promise') (M.vows = M.vows || []).push(a[0]);
+  } else if (a[2] === 'team') d = judge('team');
   else if (a[2] === 'hype') d = S.clim ? judge('growth') : Math.round(S.hype / 4) - 5;
   else if (typeof a[2] === 'string') {
     d = S.clim || a[2] === 'growth' ? judge(a[2]) : (a[1] ?? 0);
@@ -10934,12 +11047,13 @@ function pitchAns__(i: any) {
     d = rng() < a[2] ? a[3] : a[4];
   }
   M.conf = clamp(M.conf + d);
-  M.notes.push(`${d >= 0 ? '+' : ''}${d} confidence`);
+  M.notes.push(`${d >= 0 ? '+' : ''}${d} confidence${extra}`);
   M.step++;
   if (M.step >= M.qs.length && M.inv) return partnerDone();
   if (M.step >= M.qs.length) {
-    M.val = Math.round(arr() * rMult(M.g) * (0.6 + M.conf / 100) * finM());
+    M.val = Math.round(arr() * rMult(M.g) * (0.6 + M.conf / 100) * finM() * (1 - (M.cut || 0) / 100));
     M.k = M.conf < 35 ? 'pitchfail' : 'term';
+    if (M.k === 'term') pitchClosed();
     if (M.k === 'pitchfail') {
       S.pcd = S.clock + 60;
       log(`${M.g.n} pitch: no term sheet.`, 'bad');
@@ -11475,7 +11589,12 @@ function partnerDone() {
     return;
   }
   x.st = 'sheet';
+  pitchClosed();
   const sh = makeSheet(x.id, M.conf);
+  if (M.cut && sh.pre) {
+    sh.pre = Math.round(sh.pre * (1 - M.cut / 100));
+    sh.amt = Math.round(sh.amt * (1 - M.cut / 100));
+  }
   if (M.partner) x.met = M.partner;
   S.fr.sheets.push(sh);
   log(`${n} sent a term sheet.`, 'good');
@@ -12280,7 +12399,7 @@ const CHAL = [
             title: 'Your office lease is up for renewal',
             text: `The landlord wants 25% more: about ${money(x)} more a month, locked in for three years.`,
             c: [
-              { l: 'Sign it', fx: { opsPct: 2 }, t: 'Same desks, higher rent.' },
+              { l: 'Sign it', fx: { opsPct: 2, morale: 2 }, t: 'Same desks, higher rent.' },
               {
                 l: `Move to a cheaper building (${money(r0(x * 3))} to move)`,
                 fx: { cash: -r0(x * 3), hype: 2, opsPct: -3 },
@@ -15007,8 +15126,10 @@ export const ARCS = [
               },
               {
                 l: 'Say the records are incomplete',
-                fx: { cashPct: -16, hype: -16 },
-                t: 'A much bigger fine, and a news story.',
+                fx: { morale: -4 },
+                pro: ['no fine today'],
+                later: 'recordsFound',
+                t: 'The inspector writes that down, slowly. Your factory team will not meet your eye.',
               },
             ],
           },

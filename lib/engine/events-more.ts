@@ -157,7 +157,7 @@ export const H_EXTRA: HqEvent[] = [
   { title: 'Customers complain nobody answers', when: (S) => ((S.staff || {}).sup || 0) < 2 && (S.users || 0) > 2000,
     text: 'Your support inbox has 900 unanswered tickets. Customers are posting screenshots of their waiting time.', c: [
       { l: 'Hire two support people this week', fx: { opsPct: 2, usersPct: 2, hype: 2 }, t: 'The queue is gone in a fortnight.' },
-      { l: 'Put engineers on the tickets for a month', fx: { morale: -6, usersPct: 4 }, t: 'Customers are happier. Your engineers are not, and nothing ships.' }] },
+      { l: 'Put engineers on the tickets for a month', fx: { morale: -6, usersPct: 6 }, t: 'Customers are happier. Your engineers are not, and nothing ships.' }] },
   { title: 'A refund request goes viral', when: (S) => (S.users || 0) > 5000,
     text: 'A customer posted a thread about chasing a refund for six weeks. It has two lakh likes.', c: [
       { l: 'Refund them publicly and fix the process', fx: { cashPct: -1, hype: 4 }, t: 'People notice when a company owns a mistake.' },

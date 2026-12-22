@@ -20,7 +20,7 @@ export const H_MORE: HqEvent[] = [
   // ---- people ----
   {title:'Mass resignation after appraisals',when:S=>Object.values<any>(S.staff||{}).reduce((a:number,b:any)=>a+(+b||0),0)>=15,text:'Appraisal letters went out. Twelve people resigned the same week, saying raises of 6% are below the market.',c:[
    {l:'Run a mid-year correction (₹45L)',fx:{cash:-4500000,morale:14},t:'Most resignations are withdrawn. The finance team is not happy.'},
-   {l:'Hold the line, hire replacements',fx:{morale:-12,cashPct:-1},t:'Hiring and onboarding costs more than the raises would have.'}]},
+   {l:'Hold the line, hire replacements',fx:{morale:-12},pro:['no pay rise for everyone'],t:'Hiring and onboarding costs more than the raises would have.'}]},
   {title:'Moonlighting discovered',text:'Three engineers are found working secretly for another company at night. One of them uses your code.',c:[
    {l:'Fire all three and lock down access',fx:{morale:-4,hype:-2,usersPct:-2},t:'Harsh, but the code is safe. Three empty desks slow the next release.'},
    {l:'Write a clear side-gig policy, fire only the one who used code',fx:{morale:4},later:'moonlightLeave',t:'People appreciate a fair rule written down.'},
@@ -53,7 +53,7 @@ export const H_MORE: HqEvent[] = [
    {l:'Roll back for existing customers only',fx:{hype:4,usersPct:-2},t:'Grandfathering calms the loudest people.'},
    {l:'Explain the costs publicly and hold',odds:.5,win:{fx:{hype:-3},t:'The trend dies in two days. Revenue is up.'},lose:{fx:{hype:-12,usersPct:-8},t:'A rival runs ads mocking your hike.'}}]},
   {title:'A competitor raises ₹800 crore',text:'Your biggest rival just raised a huge round and is giving 60% discounts in your cities.',c:[
-   {l:'Match their discounts',fx:{cashPct:-15,usersPct:4},t:'You hold share. Your runway shrinks by months.'},
+   {l:'Match their discounts',fx:{cashPct:-15,usersPct:12},t:'You hold share. Your runway shrinks by months.'},
    {l:'Focus on loyal customers and profitability',fx:{usersPct:-6,morale:3},t:'You lose deal-hunters. The ones who stay are profitable.'},
    {l:'Go to a city they ignore',fx:{cash:-8000000,usersPct:3,hype:4},t:'Tier 2 cities welcome you.'}]},
   {title:'Tier 2 surprise',text:'Your data shows Indore, Lucknow and Coimbatore growing faster than Mumbai, with half the acquisition cost.',c:[
