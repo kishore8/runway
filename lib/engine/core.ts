@@ -2525,7 +2525,7 @@ function oneMore(f: () => number) {
 }
 /* What would really keep more customers: try one more of each on the company as it is now and measure how many would still
    leave. The advice used to name a lab whenever quality was low, and labs hardly move quality, so it never went away
-   however many were built. Nothing that helps by less than 1% is worth calling needed. */
+   however many were built. Nothing that helps by less than 1%, or costs more than it brings in, is called needed. */
 function keepers() {
   if (S.phase !== 'hq' || !(S.users > 0)) return null;
   const now = churnM();
@@ -2547,7 +2547,14 @@ function keepers() {
       }
     }
   for (const x of oneMore(churnM)) tries.push({ k: 'r', ...x });
-  const top = tries.sort((a, b) => a.v - b.v)[0];
+  /* it must also earn its keep: customers who stay longer bring in more every month than the person costs, and pay a
+     building back within a year */
+  const worth = mrr() * GMR(),
+    pays = (x: { k: 'b' | 'r'; t: string; v: number }) => {
+      const gain = worth * (now / Math.max(0.005, x.v) - 1);
+      return x.k === 'r' ? gain > roleSal(x.t) * (S.infl || 1) * cityMul('sal') : gain * 12 > cost(x.t, 1);
+    };
+  const top = tries.filter(pays).sort((a, b) => a.v - b.v)[0];
   if (!top || top.v > now * 0.99 || Math.round(top.v * 1000) >= Math.round(now * 1000)) return null;
   return { k: top.k, t: top.t, to: Math.round(top.v * 1000) / 10 };
 }
