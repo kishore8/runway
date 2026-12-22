@@ -30,6 +30,10 @@ test('fitting the plan makes a gain bigger, going against it costs morale, and n
   assert.deepEqual(Plan.applyPlan({ hype: 10 }, -1), { hype: 10, morale: -2 });
   assert.deepEqual(Plan.applyPlan({ hype: 10 }, 0), { hype: 10 });
 });
+test('a choice that only hurts is counted against the plan, but not charged twice', () => {
+  assert.deepEqual(Plan.applyPlan({ usersPct: -3 }, -1, Plan.tempting({ fx: { usersPct: -3 } })), { usersPct: -3 });
+  assert.equal(Plan.tempting({ fx: { cash: 900, usersPct: -3 } }), true);
+});
 test('the yearly review judges what was done, and quotes the latest exception', () => {
   const good = Plan.review({ k: 'team', at: 0, fit: 6, against: 1, last: 'Work the weekend' }, { co: 'Kite' });
   const bad = Plan.review({ k: 'team', at: 0, fit: 1, against: 4, last: 'Work the weekend' }, { co: 'Kite' });
@@ -47,6 +51,7 @@ test('what the card shows about the plan is what happens, and the plan keeps cou
   assert.equal(b.strat.against, 1);
   assert.equal(b.strat.last, 'Skip it');
   assert.match(b.pending.r.luck, /against your plan/);
+  assert.equal(b.pending.r.fx.morale, undefined, "it only hurt, so the plan adds nothing");
 });
 
 /* ---- two problems ---- */

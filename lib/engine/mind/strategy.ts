@@ -30,11 +30,13 @@ export function align(k: Kind, c: any, month: number): -1 | 0 | 1 {
   if (k === 'customers') { good = sat > 0 || n(c.ops) >= 5; bad = sat < 0 || !!c.acct?.leave || (c.ops != null && c.ops <= 0) || users <= -1.5; }
   return good === bad ? 0 : good ? 1 : -1;
 }
-/** What the plan does to a choice's effects: gains land a fifth bigger when it fits; going against it costs morale. */
-export function applyPlan(fx: Fx, a: -1 | 0 | 1): Fx {
+/** Whether a choice offers something worth breaking the plan for. One that only hurts already has its price. */
+export const tempting = (c: any): boolean => ['cash', 'cashPct', 'users', 'usersPct', 'hype', 'morale'].some((k) => n(c?.fx?.[k]) > 0) || n(c?.fx?.opsPct) < 0 || n(c?.ops) > 0 || n(c?.acct?.sat) > 0 || n(c?.opsCut) > 0;
+/** What the plan does to a choice's effects: gains land a fifth bigger when it fits; giving in to a temptation against it costs morale. */
+export function applyPlan(fx: Fx, a: -1 | 0 | 1, tempted = true): Fx {
   if (!a) return fx;
   const o = { ...fx };
-  if (a < 0) { o.morale = n(o.morale) - 2; return o; }
+  if (a < 0) { if (tempted) o.morale = n(o.morale) - 2; return o; }
   for (const k of ['morale', 'hype', 'usersPct', 'cash']) if (n(o[k]) > 0) o[k] = k === 'usersPct' ? Math.round(o[k] * 12) / 10 : Math.max(o[k] + (k === 'cash' ? 0 : 1), Math.round(o[k] * 1.2));
   return o;
 }

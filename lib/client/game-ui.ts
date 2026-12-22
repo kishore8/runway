@@ -13505,10 +13505,7 @@ function choiceTag(c: any, m?: any) {
   if (p.later) bits.push('<span class="pv-dn">This can come back later</span>');
   if (p.plan > 0)
     bits.push(`<span class="pv-plan">Fits your plan (${esc(p.planN.toLowerCase())}): works better</span>`);
-  if (p.plan < 0)
-    bits.push(
-      `<span class="pv-plan off">Goes against your plan (${esc(p.planN.toLowerCase())}): people will notice</span>`,
-    );
+  if (p.plan < 0) bits.push(`<span class="pv-plan off">Goes against your plan (${esc(p.planN.toLowerCase())})</span>`);
   return `<small class="pv">${bits.join('')}</small>`;
 }
 /* an answer to an investor: what it does to their confidence, and what it costs (lib/engine/pitch-stance.ts) */

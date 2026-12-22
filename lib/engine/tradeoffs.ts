@@ -117,12 +117,12 @@ export function sides(e: Extra, money: (v: number) => string): { ups: string[]; 
     if (a.leave) downs.push(`${a.n} leaves${a.part ? `, about ${Math.max(1, Math.round(a.part * 100))}% of revenue` : ''}`);
     if (n(a.share) > 0) { ups.push(`${a.n} pays you more`); downs.push(`you depend more on ${a.n}`); }
     if (n(a.share) < 0) downs.push(`${a.n} pays you less`);
-    if (n(a.sat) > 0) ups.push(`${a.n} is happier`);
+    if (n(a.sat) > 0) ups.push(`${a.n} is ${n(a.sat) >= 12 ? 'much ' : ''}happier`);
     if (n(a.sat) < 0) downs.push(`${a.n} is less happy`);
   }
   if (n(e.allCustomers) > 0) ups.push('your key customers are happier');
   if (e.build) { ups.push('room to grow'); downs.push('you pay for the building'); }
-  if (e.ops != null) { if (e.ops > 0) ups.push('operations improve'); else if (!e.build && !e.slow) downs.push('the problem gets worse underneath'); }
+  if (e.ops != null) { if (e.ops > 0) ups.push(e.ops >= 8 ? 'operations improve a lot' : 'operations improve'); else if (!e.build && !e.slow) downs.push('the problem gets worse underneath'); }
   if (n(e.opsCut) > 0) ups.push('running costs ↓');
   if (n(e.opsPct) > 0) downs.push('running costs ↑ for three months');
   if (e.hire) { ups.push(`${e.hire} joins`); downs.push(e.salary ? `${money(e.salary)} a month in salary` : 'another salary every month'); }
