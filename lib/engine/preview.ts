@@ -76,12 +76,14 @@ export function effects(fx: Fx | null | undefined, w: Words): { ups: string[]; d
   if (neg(fx.opsPct)) ups.push('running costs ↓');
   for (const [k, say] of DOWNS) if (k === 'layoff' ? !!fx[k] : neg(fx[k])) downs.push(say(fx[k], w));
   if (pos(fx.opsPct)) downs.push('running costs ↑');
+  if (pos(fx.salPct)) downs.push('you pay more in salaries for six months');
   return { ups, downs };
 }
 export function worst(fx: Fx | null | undefined, w: Words): string {
   if (!fx) return '';
   for (const [k, say] of DOWNS) if (k === 'layoff' ? !!fx[k] : neg(fx[k])) return say(fx[k], w);
   if (pos(fx.opsPct)) return 'running costs ↑';
+  if (pos(fx.salPct)) return 'you pay more in salaries for six months';
   return '';
 }
 
@@ -124,7 +126,7 @@ export function preview(x: { fx?: Fx | null; win?: Fx | null; lose?: Fx | null; 
 export function line(p: Preview, w: Words): string {
   const out: string[] = [];
   if (p.spend > 0) out.push(`${p.upTo ? 'Up to ' : 'Spend '}${w.money(p.spend)}${p.weeks != null ? ` (${p.weeks} ${p.weeks === 1 ? 'week' : 'weeks'} of runway)` : ''}`);
-  if (p.after != null) out.push(p.after < 0 ? `${w.money(-p.after)} more than you have after bills` : `${w.money(p.after)} left after bills${p.months != null ? ` (${p.months} months)` : ''}`);
+  if (p.after != null) out.push(p.after < 0 ? `${w.money(-p.after)} more than you have after bills` : `${w.money(p.after)} left${p.months != null ? ` (${p.months} months)` : ''}`);
   if (p.up) out.push(`For: ${p.up}${p.because ? ` (${p.because})` : ''}`);
   if (p.down) out.push(`Risk: ${p.down}`);
   return out.join(' · ');

@@ -38,7 +38,7 @@ const MONEY = ['fund', 'cash', 'cashPct', 'sale'], REACH = ['users', 'usersPct',
 export function free(fx: Fx | null | undefined): boolean {
   if (!fx || !(GAINS.some((k) => n(fx[k]) > 0) || n(fx.opsPct) < 0)) return false;
   /* any other effect (a layoff, a pay cut, more running costs, a smaller budget) already is a cost */
-  return !Object.keys(fx).some((k) => (k === 'opsPct' ? n(fx[k]) > 0 : n(fx[k]) < 0) || k === 'layoff');
+  return !Object.keys(fx).some((k) => (k === 'salPct' ? n(fx[k]) !== 0 : k === 'opsPct' ? n(fx[k]) > 0 : n(fx[k]) < 0) || k === 'layoff');
 }
 
 const crowded = (w: Where) => w.hq && (w.support < 0.7 || w.full > 0.95);

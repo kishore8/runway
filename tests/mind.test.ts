@@ -209,3 +209,23 @@ test('what the campus calls needed really keeps more customers, and names no bui
   }
   assert.ok(asked > 5);
 });
+
+/* ---- found by playing the live game ---- */
+import { WORLD } from '../lib/engine/world.ts';
+import * as TR from '../lib/engine/tradeoffs.ts';
+import * as Prev from '../lib/engine/preview.ts';
+test('a garage message never loses people the founder does not have', () => {
+  const w = WORLD.find((x: any) => /hiring again/.test(x.make({ co: 'Kite' }).title))!;
+  for (const mate of ['Swathi Mehta', '']) {
+    const m: any = w.make({ co: 'Kite', small: true, mate }), all = JSON.stringify(m);
+    assert.equal(m.c.length, 3);
+    assert.doesNotMatch(all, /your team|good people|all-hands|payroll/i);
+    if (mate) assert.match(all, /Swathi Mehta/); else assert.match(m.text, /wrote to you/);
+  }
+  assert.match(JSON.stringify(w.make({ co: 'Kite' })), /all-hands/, 'a campus keeps its own version');
+});
+test('a raise shows that salaries go up, and is not charged a second, made-up cost', () => {
+  const fx = { salPct: 3, morale: 5 };
+  assert.equal(TR.free(fx), false);
+  assert.match(Prev.effects(fx, { money: String, users: 'customers' }).downs.join(), /salaries/);
+});
