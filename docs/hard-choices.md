@@ -47,7 +47,7 @@ Every pitch question has the same three kinds of answer (`lib/engine/pitch-stanc
 
 - **Plan** (`strategy.ts`): the founder declares what the company puts first. `align()` decides from an option's effects whether it fits, so every new card takes part without extra work. The preview, the result and the yearly review use the same answer.
 - **Tension** (`tension.ts`): the two worst live problems become one question. The one left alone is checked three months later. Add a problem by giving it an entry in `FIRES`, a score in `firesNow()`, a fix in `relieve()` and a cost in `toll()`.
-- **Repeats** (`habitual.ts`): a message whose title matches a family counts its returns. From the third time it offers a standing rule and a cure. Give a new recurring message a family.
+- **Repeats** (`habitual.ts`): a message whose title matches a family counts its returns. When it returns it offers a standing rule and a cure. Give a new recurring message a family.
 - **Rival** (`plot.ts`): the plan is picked from the company's real weak spots and shown through two true signs and one that means nothing. Every sign must point to one plan only. Never let the plan reach the browser before it happens (`publicState`).
 
 ## Lesson cards

@@ -251,7 +251,7 @@ export function mindBefore(m: any): any {
       text: `${m.text || ''} Your rule stopped to ask: this one is ${c ? 'too expensive to do without you' : 'not like the others'}.`,
     };
   }
-  if (!seen || mi - seen.mi > 18) return { ...m, fam: f, n0 };
+  if (!seen || mi - seen.mi > 18 || Repeat.FAMILIES[f].nap) return { ...m, fam: f, n0 };
   return { ...Repeat.dress(m, f, seen, costOf(Repeat.FAMILIES[f].share), money), fam: f, n0 };
 }
 /** Called once a filed message has its id: a standing rule answers it on the spot. */
@@ -290,7 +290,9 @@ export function mindChose(c: any, m?: any, late = false) {
     }
   }
   if (m?.fam) {
-    if (c.cure && !late) cure(c.cure);
+    const nap = Repeat.FAMILIES[m.fam as Repeat.Family]?.nap;
+    if (nap) (S.quiet = S.quiet || {})[m.fam] = mi + nap;
+    else if (c.cure && !late) cure(c.cure);
     else {
       const at = m.c.indexOf(c),
         i = c.rule ? c.rule.i : at === m.c.length - 1 ? (m.n0 || m.c.length) - 1 : at,

@@ -77,13 +77,12 @@ function monthEnd(s: any) {
 
 /* ---- repeats ---- */
 const city = (n: number) => ({ title: `Nagpur${n} is short of people`, text: 'Only 1 of 6 desks is filled.', from: 'x', exp: 40, c: [{ l: 'Send two people from HQ', fx: { morale: -3 }, t: 'a' }, { l: 'Pay a recruiter', fx: { cash: -100000 }, t: 'b' }, { l: 'Leave it for now', fx: { usersPct: -1.5 }, t: 'c' }] });
-test('the third time, a problem offers a rule and a cure; a rule then answers for you until you end it', () => {
+test('when a problem returns it offers a rule and a cure; a rule then answers for you until you end it', () => {
   let s = campus({ stratNo: 1 });
   const file = (n: number) => { E.bindView(s); return E.inboxAdd(city(n)); };
   const pick = (m: any, i: number) => { const r = E.act(s, { type: 'msg', id: m.id, i }, NOW); assert.ok(!r.error, r.error); s = r.state; };
   let m = file(1); assert.equal(m.c.length, 3); pick(m, 0);
-  m = file(2); assert.match(m.text, /2nd time.*Send two people from HQ/); assert.equal(m.c.length, 3); pick(m, 0);
-  m = file(3); assert.equal(m.c.length, 5); assert.equal(m.c[4].l, 'Leave it for now', 'doing nothing is still the default');
+  m = file(2); assert.match(m.text, /2nd time.*Send two people from HQ/); assert.equal(m.c.length, 5); assert.equal(m.c[4].l, 'Leave it for now', 'doing nothing is still the default');
   const rule = m.c.findIndex((c: any) => c.rule), cure = m.c.findIndex((c: any) => c.cure);
   assert.ok(rule > 0 && cure > 0);
   const before = clone(s);
