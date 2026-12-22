@@ -41,6 +41,15 @@ A question must follow from something true about the company today. On the campu
 
 Every pitch question has the same three kinds of answer (`lib/engine/pitch-stance.ts`): straight (certain, lowers the price a little), a promise (convinces more, the team pays, can come back) and a bold claim (a gamble on how strong the company really is there). Write all three so a sensible founder could pick any of them, and set `s`, the real strength on that topic, from the company's numbers.
 
+## The mind: plan, tension, repeats and the rival
+
+`lib/engine/mind/` holds the pure rules and `lib/engine/systems/mind.ts` connects them. They make decisions add up instead of standing alone.
+
+- **Plan** (`strategy.ts`): the founder declares what the company puts first. `align()` decides from an option's effects whether it fits, so every new card takes part without extra work. The preview, the result and the yearly review use the same answer.
+- **Tension** (`tension.ts`): the two worst live problems become one question. The one left alone is checked three months later. Add a problem by giving it an entry in `FIRES`, a score in `firesNow()`, a fix in `relieve()` and a cost in `toll()`.
+- **Repeats** (`habitual.ts`): a message whose title matches a family counts its returns. When it returns it offers a standing rule and a cure. Give a new recurring message a family.
+- **Rival** (`plot.ts`): the plan is picked from the company's real weak spots and shown through two true signs and one that means nothing. Every sign must point to one plan only. Never let the plan reach the browser before it happens (`publicState`).
+
 ## Lesson cards
 
 Some cards teach (tax, bribes, POSH, filings). Keep the right answer right, but make the wrong one tempting: cheaper or easier now, with the cost arriving later through `later`. Never make the wrong answer obviously bad on the card itself.

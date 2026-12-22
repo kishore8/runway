@@ -13503,6 +13503,12 @@ function choiceTag(c: any, m?: any) {
     );
   if (p.either && p.either.length) bits.push(`<span>Either way: ${esc(p.either.join(', '))}</span>`);
   if (p.later) bits.push('<span class="pv-dn">This can come back later</span>');
+  if (p.plan > 0)
+    bits.push(`<span class="pv-plan">Fits your plan (${esc(p.planN.toLowerCase())}): works better</span>`);
+  if (p.plan < 0)
+    bits.push(
+      `<span class="pv-plan off">Goes against your plan (${esc(p.planN.toLowerCase())}): people will notice</span>`,
+    );
   return `<small class="pv">${bits.join('')}</small>`;
 }
 /* an answer to an investor: what it does to their confidence, and what it costs (lib/engine/pitch-stance.ts) */
@@ -14179,6 +14185,28 @@ function inboxHiringStatus(m: any) {
     return '<button class="btn sm alt" data-act="team">Open hiring</button>';
   return '';
 }
+/* the plan you declared and the rules that answer for you (lib/engine/systems/mind.ts) */
+function mindHTML() {
+  const p = E.planInfo(),
+    rules = E.rulesInfo(),
+    r = S.reads;
+  if (!p && !rules.length && !r) return '';
+  const times = (n: number) => (n === 1 ? 'once' : n + ' times');
+  return `<div class="mind">${
+    p
+      ? `<p><b>Your plan: ${esc(p.n.toLowerCase())}</b><small>Followed ${times(p.fit)}, broken ${times(p.against)}. Judged in ${p.left} ${p.left === 1 ? 'month' : 'months'}.</small></p>`
+      : ''
+  }${r ? `<p><b>Reading ${esc(S.rival?.n || 'your rival')}</b><small>Right ${r.ok} of ${times(r.n).replace('once', '1 time')}.</small></p>` : ''}${
+    rules.length
+      ? `<details class="fold"><summary><b>Your rules</b><span>${rules.length} answering for you</span></summary>${rules
+          .map(
+            (x: any) =>
+              `<div class="mind-rule"><p><b>${esc(x.n)}</b><small>${esc(x.l)} · since ${esc(x.since)} · used ${times(x.used).replace('0 times', 'not yet')}</small></p><button class="btn alt sm" data-act="ruleStop" data-v="${esc(x.id)}">End rule</button></div>`,
+          )
+          .join('')}</details>`
+      : ''
+  }</div>`;
+}
 function inboxHTML() {
   const box = S.inbox || [],
     open = box.filter((m: any) => m.c && !m.res && m.ans == null).sort(byExp),
@@ -14205,7 +14233,7 @@ function inboxHTML() {
   ${m.res ? `<p class="msg-res">${m.own ? `<b>You wrote:</b> “${esc(m.own)}” ` : ''}${m.pick ? `<b>${m.own ? 'Read as' : 'You chose'}:</b> ${esc(m.pick)}. ` : ''}${esc(m.res)}</p>${inboxHiringStatus(m)}` : ''}</div>`;
   };
   /* 'Life outside work' lives in the menu under Today; the inbox only links to the team its messages are about */
-  return `<h2>Inbox</h2>${S.phase === 'hq' ? `<div class="inbox-top"><button class="btn alt sm" data-act="team">Team · ${heads()} active · ${S.pend.length} joining</button></div>` : ''}${founderRecordHTML()}<p class="inbox-counts">${open.length} to answer · ${wait.length} awaiting a reply</p>${
+  return `<h2>Inbox</h2>${S.phase === 'hq' ? `<div class="inbox-top"><button class="btn alt sm" data-act="team">Team · ${heads()} active · ${S.pend.length} joining</button></div>` : ''}${founderRecordHTML()}${mindHTML()}<p class="inbox-counts">${open.length} to answer · ${wait.length} awaiting a reply</p>${
     ppl.length
       ? `<details class="fold ppl-fold"${PHONE() ? '' : ' open'}><summary><b>Your people</b><span>${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}: trust, promises and what they remember</span></summary><div class="ppl">${ppl
           .map(
@@ -16736,6 +16764,7 @@ const A: any = {
     renderModal();
   },
   pa: (v: any) => send({ type: 'pa', i: +v }),
+  ruleStop: (v: any) => send({ type: 'rule', id: String(v) }),
   term: (v: any) => send({ type: 'term', p: +v }),
   walk: () => send({ type: 'walk' }),
   team: () => {

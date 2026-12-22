@@ -177,7 +177,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         if (!opts.orders && (!holdIPO || (full && up && up.t === 'farm')) && up && E.busy() < state.builders && rw > 12 && state.cash > E.cost(up.t, up.lvl + 1) * 4 && up.lvl < E.maxL(up.t, E.cityOf(up.i))) act({ type: 'upgrade', i: up.i });
         E.bindView(state);
         // a careful founder reads the inbox: answers operations problems with the first (real) fix and other messages sensibly
-        for (const msg of (state.inbox || []).filter((x: any) => x.c && !x.res).slice(0, 3)) { act({ type: 'msg', id: msg.id, i: 0 }); E.bindView(state); }
+        for (const msg of (state.inbox || []).filter((x: any) => x.c && !x.res).slice(0, 3)) { act({ type: 'msg', id: msg.id, i: Math.max(0, msg.c.findIndex((x: any) => x.cure && -x.fx.cash < state.cash * 0.05), msg.c.findIndex((x: any) => x.rule)) }); E.bindView(state); }
         // and hires what the company says it needs, starting with an ops lead once operations wobble
         const nd = (X.needs() || []).find((x: any) => x.k === 'r');
         const opsWeak = X.opsInfo && X.opsInfo() && X.opsInfo().health < 65 && !E.st?.('ops') && !(state.staff || {}).ops;
