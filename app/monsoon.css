@@ -731,3 +731,14 @@ body.stage .month-end .yr{margin-inline-start:.3em}
  #bar .resrow>.chip.res.ms-chip:nth-child(n){padding-inline:4px}
  #bar .resrow>.chip.res.ms-chip .v{font-size:13.5px;white-space:nowrap;max-width:none}
 }
+
+/* Found by playing on a phone. */
+/* a tall card: Overview would land on "Lower card" and the status chip would show from behind the card */
+@media(max-width:900px){body.stage .shell.tall:not(.ph-hq).side-off .sidetog,body.stage .shell.tall:not(.ph-hq) #hud .hud-tog{display:none}}
+/* the lead's two buttons are in the text, not at the foot of the card: no fade, or it greys out the question above them */
+body.stage #below .referral-actions [data-act=next]{position:static;box-shadow:0 3px 0 var(--accd)!important}
+/* the last line of a conversation and the button under it need air */
+.modal .sheet>.btn:last-child{margin-top:14px;overflow:visible}
+.modal .sheet>.btn:last-child::before{content:'';position:absolute;inset:-34px -4px 100%;background:linear-gradient(#13213800,#132138);pointer-events:none}
+/* clear of the close button */
+#sheet h2+.mind{margin-top:20px}

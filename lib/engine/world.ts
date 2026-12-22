@@ -4,6 +4,22 @@
  * Built from things that really move startups: rates, hype waves, outages, talent wars, rules.
  * make(x) gets {co, rival, campus, users}. Choices use the same effects as every other message.
  */
+/* the garage version of "big tech is hiring again": one person, by name, or only you */
+const hiringAgain = (x: any) => ({
+  title: 'This week: big tech is hiring again',
+  text: `Large companies reopened hiring with big offers. ${x.mate ? `A recruiter wrote to ${x.mate} twice this week.` : 'A recruiter wrote to you twice this week.'}`,
+  c: x.mate
+    ? [
+        { l: `Pay ${x.mate} a little more`, fx: { salPct: 3, morale: 5 }, t: `${x.mate} deletes the email. Your monthly costs go up a little.` },
+        { l: `Ask ${x.mate} what would make them stay`, odds: 0.65, win: { fx: { morale: 3 }, t: `It was never about money. ${x.mate} wants to see this work.` }, lose: { fx: { morale: -4 }, t: `${x.mate} stays, but keeps the recruiter’s number.` } },
+        { l: 'Say nothing about it', fx: { morale: -3 }, t: `${x.mate} notices that you did not ask.` },
+      ]
+    : [
+        { l: 'Take one call, to know what you are worth', odds: 0.5, win: { fx: { morale: 4 }, t: 'The offer is good. You turn it down, and it feels good.' }, lose: { fx: { morale: -4 }, t: 'The offer is very good. You think about it all week.' } },
+        { l: 'Tell investors what you turned down', fx: { hype: 3, morale: -2 }, t: 'It makes a good story. It is harder to tell on a slow day.' },
+        { l: 'Delete the email', fx: {}, t: 'You get back to work.' },
+      ],
+});
 export const WORLD = [
   { id: 'rates', n: 'Interest rates go up', make: (x: any) => ({
     title: 'This week: the central bank raises rates',
@@ -32,7 +48,7 @@ export const WORLD = [
       { l: 'Say nothing, it was not your fault', fx: { usersPct: -1 }, t: 'Some customers quietly leave.' },
     ],
   }) },
-  { id: 'talent', n: 'A talent war', make: (x: any) => ({
+  { id: 'talent', n: 'A talent war', make: (x: any) => (x.small ? hiringAgain(x) : {
     title: 'This week: big tech is hiring again',
     text: `Large companies reopened hiring with big offers. ${x.rival || 'Your rivals'} are losing people. Your team is getting recruiter messages too.`,
     c: [

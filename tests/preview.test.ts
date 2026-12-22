@@ -8,13 +8,13 @@ test('a spend shows its price, the cash left after bills, and what it is for', (
   const p = PV.preview({ fx: { cash: -500_000, usersPct: 8, hype: 6 }, cashNow: 4_000_000, burn: 200_000 }, W);
   assert.equal(p.spend, 500_000); assert.equal(p.after, 3_500_000); assert.equal(p.months, null);
   assert.equal(p.up, 'customers ↑↑'); assert.equal(p.down, ''); assert.equal(p.weeks, 11);
-  assert.equal(PV.line(p, W), 'Spend ₹5,00,000 (11 weeks of runway) · ₹35,00,000 left after bills · For: customers ↑↑');
+  assert.equal(PV.line(p, W), 'Spend ₹5,00,000 (11 weeks of runway) · ₹35,00,000 left · For: customers ↑↑');
 });
 
 test('under six months of cash, the months are shown', () => {
   const p = PV.preview({ fx: { cash: -500_000, hype: 4 }, cashNow: 1_000_000, burn: 250_000 }, W);
   assert.equal(p.months, 2);
-  assert.match(PV.line(p, W), /left after bills \(2 months\)/);
+  assert.match(PV.line(p, W), /left \(2 months\)/);
 });
 
 test('a choice that costs more than there is says by how much', () => {

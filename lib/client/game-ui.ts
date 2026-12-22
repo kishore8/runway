@@ -8683,10 +8683,23 @@ function rivalSpeaker(quote: boolean) {
   return `<div class="story-lead rival-speaker"><div class="story-face" aria-hidden="true">${faceSVG(founder.face, 48, founder.quote, '', founder.name)}</div>
     <div><b>${esc(founder.name)} · ${esc(founder.company)}</b><span>${quote ? '“' + esc(founder.quote) + '”' : 'Rival founder'}</span></div></div>`;
 }
+/* after a preview, bring the button that confirms it into view: on a phone it used to sit below the fold */
+function showNext(q: string) {
+  requestAnimationFrame(() => {
+    const box = $('#below'),
+      b: HTMLElement | null = box?.querySelector(q) || null;
+    if (!box || !b) return;
+    const over = b.getBoundingClientRect().bottom + 14 - box.getBoundingClientRect().bottom;
+    if (over > 0) box.scrollBy({ top: over, behavior: RM ? 'auto' : 'smooth' });
+  });
+}
 function storyLead() {
   if (S.card === 'arc' && S.arcCard?.beat === 'rival' && originalRival(S)) return rivalSpeaker(true);
   const founder = S.card === 'cofounder',
     who = founder ? 'priya' : 'you';
+  /* the customer who writes tonight is the one speaking, not you */
+  if (S.card === 'arc' && S.arcCard?.beat === 'crisis' && S.firstOrder?.buyer)
+    return `<div class="story-lead"><div class="story-face" aria-hidden="true">${faceSVG('kabir', 52)}</div><div><b>${esc(S.firstOrder.buyer)}</b><span>Your first customer · ${esc(today())}</span></div></div>`;
   /* your own moments are labelled "You", not your founder's name: a name there read like a stranger writing to you */
   const by = founder ? castName(S, who) : 'You';
   return `<div class="story-lead">${noirScene() === 'founder' ? '' : `<div class="story-face" aria-hidden="true">${faceSVG(who, 52)}</div>`}
@@ -9306,7 +9319,7 @@ function partnerTerms(join: boolean) {
       ? 'You carry it alone · ' + sg(g.soloMorale) + ' morale'
       : '';
   return (
-    (join ? '60% yours · +' + money(p.monthly) + '/mo' : '100% yours · no new pay') +
+    (join ? '60% yours · you pay ' + money(p.monthly) + '/mo' : '100% yours · no new pay') +
     '<br>~ ' +
     runway +
     (gives ? '<br>' + gives : '')
@@ -9527,7 +9540,7 @@ function angelPanel(card: any) {
     ${nextClose(cash)}
     <div class="rw-sign"><span>${cash ? 'Post-money value · ' + money(Math.round((cash * 100) / bid.stake)) : 'No new shares'}</span><button class="btn" data-act="choose" data-v="${selected}">${bid.odds ? 'Send the counteroffer' : cash ? 'Sign for ' + money(cash) : 'Decline funding'}</button></div>
    </div>`
-      : '<small>Preview the terms before signing. Your original offer stays available.</small>'
+      : '<small>Tap an offer to see its terms. Nothing is final until you sign.</small>'
   }
  </section>`;
 }
@@ -11588,7 +11601,7 @@ function explainHTML() {
   const one =
     x.dNet == null
       ? `Net ${x.net < 0 ? 'loss' : 'profit'} ${money(Math.abs(x.net))}`
-      : `Net ${x.net < 0 ? 'loss' : 'profit'} ${money(Math.abs(x.net))}, ${x.dNet >= 0 ? 'up' : 'down'} ${money(Math.abs(x.dNet))}${top[0] ? `: mostly ${esc(top[0].t.charAt(0).toLowerCase() + top[0].t.slice(1))}` : ''}`;
+      : `Net ${x.net < 0 ? 'loss' : 'profit'} ${money(Math.abs(x.net))}, ${x.dNet === 0 ? 'the same as' : money(Math.abs(x.dNet)) + (x.dNet > 0 ? ' better than' : ' worse than')} ${x.prev}${top[0] ? `: mostly ${esc(top[0].t.charAt(0).toLowerCase() + top[0].t.slice(1))}` : ''}`;
   return `<details class="fold" data-lesson="change-${esc(x.m)}"><summary><b>What changed in ${esc(x.m)}</b><span>${one}${x.warn.length ? ` · ${x.warn.length} warning${x.warn.length > 1 ? 's' : ''}` : ''}</span></summary>${head}${bars}${cash}${warn ? `<div class="cfo-tips">${warn}</div>` : ''}</details>`;
 }
 function groupsHTML() {
@@ -12737,6 +12750,12 @@ function layoutStage() {
   de.setProperty('--barh', h('#bar') + 'px');
   const t = $('#ticker');
   de.setProperty('--tickh', (t && t.innerHTML.trim() ? h('#ticker') : 0) + 'px');
+  {
+    /* phones: a tall card leaves no room for the Overview button, which then sat on top of "Lower card" */
+    const card = $('#below'),
+      low = $('#seecity')?.getBoundingClientRect().bottom || 0;
+    $('#shell')?.classList.toggle('tall', innerWidth <= 900 && !!card && card.getBoundingClientRect().top - low < 64);
+  }
   if (W.on) {
     const b: any = $('#below');
     const side = $('#side');
@@ -12958,8 +12977,10 @@ function render() {
     return;
   }
   if (countryWait()) return;
-  if (S.phase === 'garage' && LASTMI !== S.mi) {
-    LASTMI = S.mi;
+  /* a new card, and its result, start at the top */
+  const at = `${S.mi}|${S.card || ''}|${S.arcCard?.title || ''}|${S.out?.t || ''}`;
+  if (S.phase === 'garage' && LASTMI !== at) {
+    LASTMI = at;
     requestAnimationFrame(() => {
       const b = $('#below');
       if (b) b.scrollTop = 0;
@@ -13487,13 +13508,22 @@ function choiceTag(c: any, m?: any) {
           ? ''
           : p.after < 0
             ? `${money(-p.after)} more than you have after bills`
-            : `${money(p.after)} left after bills${p.months != null ? ` (${p.months} months)` : ''}`,
+            : `${money(p.after)} left${p.months != null ? ` (${p.months} months)` : ''}`,
       thin = p.after != null && (p.after < 0 || (p.months != null && p.months < 3));
     bits.push(`<span class="${thin ? 'pv-dn' : ''}">${cost}${left ? ' · ' + left : ''}</span>`);
   }
   /* every effect, not just the biggest (for a bet, what winning brings and what losing takes) */
   const ups = p.ups || (p.up ? [p.up] : []),
     downs = p.downs || (p.down ? [p.down] : []);
+  /* an option that only hurts is tempting because it is free today: say so */
+  if (
+    !p.bet &&
+    !(p.spend > 0) &&
+    !ups.length &&
+    downs.length &&
+    !/cost|salar|pay|repay|give up|month/i.test(downs.join(' '))
+  )
+    bits.push('<span>Costs nothing today</span>');
   if (ups.length)
     bits.push(
       `<span class="pv-up">${p.bet ? 'If it works' : 'For'}: ${esc(ups.join(', '))}${p.because ? ` (${esc(p.because)})` : ''}</span>`,
@@ -16626,10 +16656,12 @@ const A: any = {
     draftDeal = { key: dealKey(), index: +v };
     render();
     document.querySelector<HTMLButtonElement>('.rw-bids [aria-pressed="true"]')?.focus({ preventScroll: true });
+    showNext('.rw-sign .btn');
   },
   sitePreview: (v: any) => {
     sitePreview = { company: S.co, i: +v };
     setHTML($('#below'), cardPanel());
+    showNext('[data-act=workplace]');
   },
   workplace: (v: any) => send({ type: 'workplace', i: +v }),
   doors: () => send({ type: 'doors' }),

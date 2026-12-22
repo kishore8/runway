@@ -3355,7 +3355,15 @@ function worldStep(now: any) {
   if (S.wev === wk) return;
   S.wev = wk;
   const w = worldOfWeek(wk),
-    e = w.make({ co: S.co, rival: (S.rival && S.rival.n) || '', campus: S.phase === 'hq', users: S.users });
+    e = w.make({
+      co: S.co,
+      rival: (S.rival && S.rival.n) || '',
+      campus: S.phase === 'hq',
+      users: S.users,
+      /* a garage is you, a co-founder perhaps, and sometimes a first hire: a message must not lose people you never had */
+      small: S.phase === 'garage',
+      mate: foundingEmployee()?.n || (S.flags?.priya === 'cofounder' && !S.cofLeft ? castName(S, 'priya') : ''),
+    });
   inboxAdd({ ...e, from: 'Every founder this week', world: wk, wid: w.id, exp: (S.mi || 0) + 2 });
   log(`This week on Runway: ${w.n}.`);
 }
@@ -6369,7 +6377,7 @@ function nextMonth0() {
     if (b > 0 && S.cash > 0 && S.cash < b * (les('cash') ? 6 : 2) && !S.lowWarn) {
       S.lowWarn = 1;
       toast(
-        `Careful: only about ${Math.max(1, Math.floor(S.cash / b))} month(s) of cash left. Pick cheaper options or grow revenue.`,
+        `Careful: only about ${Math.max(1, Math.floor(S.cash / b))} ${Math.floor(S.cash / b) > 1 ? 'months' : 'month'} of cash left. Pick cheaper options or grow revenue.`,
       );
     }
   }
@@ -6821,7 +6829,7 @@ function openingBeat() {
           flag: { rivalMet: 'service' },
           t: loyal
             ? `${early.n} takes half the calls. Nobody needs to work late.`
-            : `It takes two late nights. Three customers tell you ${r} never called them.`,
+            : `It takes two late nights. Customers remember who picked up the phone first.`,
         },
         {
           l: 'Leave the offer alone and bring your next launch forward',

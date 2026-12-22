@@ -481,7 +481,8 @@ export function econStep() {
       r0 > 0 ? `upkeep on your buildings from ${money(r0)} to ${money(r1)}` : '',
     ].filter(Boolean);
     parts.push('new construction, upgrades and hiring fees up ' + pct + '%');
-    if (parts.length)
+    /* nothing in a garage costs more yet, so there is nothing to announce there */
+    if (S.phase === 'hq')
       inboxAdd({
         title: 'Costs went up for the new year',
         from: advisor(),
