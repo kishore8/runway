@@ -59,7 +59,7 @@ export const CRISES = [
   {title:'A rival cuts prices by 40%',tl:45,text:'A funded competitor just cut prices by 40% and launched a ₹200 cashback campaign. Your users are asking if you will match it.',
    c:[{l:'Match the price cut',fx:{cashPct:-10,usersPct:5},t:'You keep your users and lose your margin. The rival has more cash than you.'},
     {l:'Hold your price and double down on service',odds:.55,win:{fx:{hype:6,usersPct:3},t:'The loyal users stay. Some come back from the rival after a bad experience.'},lose:{fx:{usersPct:-9,hype:-4},t:'The price-sensitive users leave in a week.'}},
-    {l:'Launch a cheaper plan for the price-sensitive',fx:{cashPct:-3,usersPct:3,morale:-4},t:'Your main plan keeps its price. The team spends a month building and supporting a second plan.'}],
+    {l:'Launch a cheaper plan for the price-sensitive',fx:{cashPct:-1,usersPct:6,morale:-4},t:'Your main plan keeps its price. The team spends a month building and supporting a second plan.'}],
    to:{fx:{usersPct:-8,hype:-3},t:'You hesitated, and your users noticed the other app first.'}},
 
   {title:'A rival offers triple pay to your top 3 engineers',fix:1,tl:40,text:'Three of your best engineers got offers from a rival at 3× pay. They told you before deciding, which is a good sign. Your core product depends on them.',
@@ -70,7 +70,7 @@ export const CRISES = [
 
   {title:'Runway is 4 months and the board wants cuts',tl:60,min:1,need:(X: any)=>X.runway<6&&X.heads>=5,dyn:(X: any,e: any)=>{const a=L(X.burn*6);return{...e,title:`Runway is ${Math.max(1,Math.round(X.runway))} month${Math.round(X.runway)===1?'':'s'} and the board wants cuts`,c:[e.c[0],e.c[1],{...e.c[2],l:`No cuts: take a ${X.money(a)} bridge from existing investors`,fx:{...e.c[2].fx,cash:a}}]}},text:'Your investors say the next round is not guaranteed. They suggest cutting 20% of the team now to extend runway.',
    c:[{l:'Cut 20% now, clearly and kindly',fx:{layoff:20,cashPct:-2,morale:-10},t:'It hurts. Runway extends and the people who stay know where they stand.'},
-    {l:'Cut deeper, 35%, and reset',fx:{layoff:35,cashPct:-3,morale:-20,hype:-3},t:'You may have cut too deep. The team is stretched and scared.'},
+    {l:'Cut deeper, 35%, and reset',fx:{layoff:35,cashPct:-1,opsPct:-6,morale:-20,hype:-3},t:'You may have cut too deep. The team is stretched and scared.'},
     {l:'No cuts: take a bridge from existing investors',fx:{cash:2500000,own:-4,morale:2},t:'It buys time. You are now on the clock for a good quarter.'}],
    to:{fx:{morale:-8,cashPct:-2},t:'The board decided for you, with a bigger cut than you wanted.'}},
 
@@ -113,7 +113,7 @@ export const CRISES = [
   {title:'A complaint under the POSH Act',fix:1,cty:'in',tl:60,text:'An employee filed a formal complaint against a senior manager under the Prevention of Sexual Harassment Act. Your company has no Internal Committee yet. The manager is an important hire.',
    c:[{l:'Form an Internal Committee and investigate impartially',fx:{cash:-150000,morale:5,hype:2},t:'A proper process protects everyone, including the accused. The result is fair and the team trusts you more.'},
     {l:'Settle quietly and move the manager',odds:.3,win:{fx:{},t:'The matter fades.'},lose:{fx:{morale:-16,hype:-10,cashPct:-5},t:'It was not quiet. The complainant went public and a legal case followed.'}},
-    {l:'Dismiss the complaint to protect the company',fx:{morale:-20,hype:-12,cashPct:-5},t:'Half the team stops trusting you. The law is not optional.'}],
+    {l:'Dismiss the complaint to protect the company',fx:{morale:-6},pro:['no cost and no headlines today'],later:'posh',t:'The office goes quiet. Half the team stops trusting you, and the law is not optional.'}],
    to:{fx:{morale:-12,hype:-6},t:'A delay was read as indifference. The complainant went to the Local Committee.'}},
 
   {title:'Your app is suspended on the Play Store',tl:40,grp:'tech',text:'Google Play suspended your app for a policy violation in an ad SDK. 60% of your signups come from it. The appeal takes 3–7 days.',
@@ -137,7 +137,7 @@ export const CRISES = [
   {title:'You have not slept in four days',fix:1,tl:45,/* only when things are hard: low morale, or more gambles than safe choices */when:(S: any)=>(S.morale||100)<55||((S.style||{}).risk||0)>((S.style||{}).safe||0),text:'You have slept about four hours a night for weeks. Your closest colleague says you are making worse calls, and you almost sent an angry email to a customer this morning.',
    c:[{l:'Take 3 days off and delegate',fx:{morale:12,cashPct:-1},t:'You return clearer. Your team surprised you by handling it all.'},
     {l:'Push through until launch',odds:.45,win:{fx:{hype:5},t:'Launch is a success. You collapse after it.'},lose:{fx:{morale:-14,hype:-5},t:'You make a costly mistake, and then burn out anyway.'}},
-    {l:'Hire a COO to take over operations (₹2L a month)',fx:{cash:-200000,morale:6},t:'Costly, but it frees you to do the work only you can do.'}],
+    {l:'Hire a COO to take over operations (₹2L a month)',fx:{cash:-200000,morale:9,hype:2},t:'Costly, but it frees you to do the work only you can do.'}],
    to:{fx:{morale:-8,hype:-2},t:'You told yourself you would rest later. The mistakes kept piling up.'}},
 
   {title:'New regulation: 30 days to comply',tl:45,sec:'upi',text:'A new regulator circular says fintech apps need a licensed partner bank for every wallet balance, effective in 30 days. Your current setup does not qualify.',

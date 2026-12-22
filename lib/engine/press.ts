@@ -55,7 +55,7 @@ function pick(S: any, api: any, recent: any, out: any, co: any) {
     text: `A reporter at ${out} has messages from people you let go and wants a comment before the story runs tomorrow.`,
     c: [
       { l: 'Give an honest statement: what happened and what you did for them', fx: { hype: -4, morale: 4 }, t: 'The story is fair. Your team reads it and feels you stood up for them.' },
-      { l: 'No comment', fx: { hype: -3, morale: -4 }, t: 'The story is short, because there is nothing to quote. Your team notices you said nothing for them.' },
+      { l: 'No comment', fx: { morale: -4 }, t: 'The story is short, because there is nothing to quote. Your team notices you said nothing for them.' },
       { l: 'Call it a "restructuring for growth"', odds: 0.4, win: { fx: { hype: -1 }, t: 'It lands as a routine business story.' }, lose: { fx: { hype: -10, morale: -8 }, t: 'Former employees post screenshots that contradict you. The internet enjoys it.' } },
     ],
   };
@@ -64,7 +64,7 @@ function pick(S: any, api: any, recent: any, out: any, co: any) {
     title: `${out} reviewed ${n}`, k: 'review', learn: 'Good press comes from good product. Use the moment to recruit and sell, not to celebrate.',
     text: `${out} tried ${n} and liked it. They want a quote from you for the piece.`,
     c: [
-      { l: 'Credit the team by name', fx: { hype: 6, morale: 5, usersPct: 2 }, t: 'A good review, and a team that reads its own names in print.' },
+      { l: 'Credit the team by name', fx: { hype: 2, morale: 6 }, t: 'A good review, and a team that reads its own names in print.' },
       { l: 'Talk about what is coming next', fx: { hype: 8, usersPct: 2 }, t: 'The review ends with your roadmap. Customers start asking when.' },
     ],
   }; }
@@ -83,7 +83,7 @@ function pick(S: any, api: any, recent: any, out: any, co: any) {
       title: `${out} reports that a big customer dropped ${co}`, k: 'lost', learn: 'Be candid with the press about bad news. Reporters and customers both forgive a straight answer faster than spin.',
       text: `${out} learned that one of your key customers left. They ask whether others are leaving too.`,
       c: [
-        { l: 'Share what went wrong and what changed since', fx: { hype: -2, usersPct: -1 }, t: 'A short, fair item. Two customers ask whether it could happen to them too.' },
+        { l: 'Share what went wrong and what changed since', fx: { morale: 3, usersPct: -1 }, t: 'A short, fair item. Two customers ask whether it could happen to them too.' },
         { l: 'Point to your newest customers instead', fx: { hype: -4 }, t: 'The reporter notices you did not answer the question.' },
       ],
     };

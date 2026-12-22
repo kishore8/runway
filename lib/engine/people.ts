@@ -100,8 +100,8 @@ export const REMEMBERS = {
     text: `You promised ${p.n} ${pr.what} by now, and the date has come. They are waiting to see if your word means anything.`,
     c: [
       { l: 'Keep your promise', m: `kept the promise of ${pr.what}`, fx: pr.cost ? { cash: -Math.max(20000, pr.cost * (x.sal || 0)), morale: 3 } : { morale: 3, usersPct: -1 }, trust: 25, t: `You keep your word. ${p.n} tells everyone.` },
-      { l: 'Ask for three more months', m: 'asked for more time on a promise', fx: { morale: -1 }, trust: -8, again: 3, t: `${p.n} agrees, without smiling.` },
-      { l: 'Explain it is not happening', m: 'broke a promise to me', fx: { morale: -5 }, trust: -30, t: `${p.n} goes quiet. Others heard about it too.` },
+      { l: 'Ask for three more months', m: 'asked for more time on a promise', fx: { morale: -1 }, trust: -8, again: 3, pro: ['three months to still keep your word'], t: `${p.n} agrees, without smiling.` },
+      { l: 'Explain it is not happening', pro: ['the promise is off your list'], m: 'broke a promise to me', fx: { morale: -5 }, trust: -30, t: `${p.n} goes quiet. Others heard about it too.` },
     ],
   }),
 };

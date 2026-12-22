@@ -252,8 +252,8 @@ function ask(S: any, api: any, a: any, kind: any) {
     return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} is asking for ${launchIn(x.n)}`, learn: "A paying customer's request is a strong signal, not an order. Build it if many other customers need the same thing.", exp: mi + 2,
       text: `${who}, loves working with you and wants ${x.ask}. If you build it, they will roll it out everywhere they operate.`,
       c: [
-        { l: `Put ${launchIn(x.n)} on the roadmap`, acct: { id: a.id, sat: 6 }, t: `You can start building it from the Company view. ${a.n} will be the first to use it.` },
-        { l: 'Not now, stay focused', acct: { id: a.id, sat: -4 }, t: 'They understand, mostly.' },
+        { l: `Put ${launchIn(x.n)} on the roadmap`, fx: { morale: -2 }, con: ['your team drops what it planned'], acct: { id: a.id, sat: 6 }, t: `You can start building it from the Company view. ${a.n} will be the first to use it.` },
+        { l: 'Not now, stay focused', fx: { morale: 1 }, acct: { id: a.id, sat: -4 }, t: 'They understand, mostly.' },
       ] });
   }
   // grow

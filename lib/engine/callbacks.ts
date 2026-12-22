@@ -32,7 +32,7 @@ export const CALLBACKS: Record<CbKind, CbDef> = {
       learn: 'Early customers you treat well become your best salespeople years later, often at bigger companies.',
       c: [
         { l: 'Take the meeting yourself', odds: 0.65, win: { fx: { usersPct: 6, cash: x.offer }, t: 'She signs. The deal pays for itself in a quarter.' }, lose: { fx: { morale: -2 }, t: 'Her procurement team stalls it for a year.' } },
-        { l: 'Send the sales team', fx: { usersPct: 2 }, t: 'A smaller deal than she hoped for, but a deal.' },
+        { l: 'Send someone from the team', fx: { usersPct: 2 }, t: 'A smaller deal than she hoped for, but a deal.' },
       ],
     }),
   },
@@ -44,7 +44,7 @@ export const CALLBACKS: Record<CbKind, CbDef> = {
       learn: 'Winning back a customer who left usually costs less than finding a new one, if you fix what made them leave.',
       c: [
         { l: `Win them back: a welcome-back offer (${x.money(x.offer)})`, fx: { cash: -x.offer, usersPct: 4 }, t: 'Many come back. A few tell you exactly why they left.' },
-        { l: 'Let them go and focus on new customers', fx: {}, rv: 0.02, t: 'They stay gone.' },
+        { l: 'Let them go and focus on new customers', fx: {}, rv: 0.02, pro: ['no money spent'], t: 'They stay gone.' },
       ],
     }),
   },

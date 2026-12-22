@@ -25,6 +25,22 @@ Every decision screen (events, inbox, garage story cards, scenes) uses the same 
 
 Never render a decision's options without it.
 
+## Free options get a price
+
+An option that helps and costs nothing is not a decision. `lib/engine/tradeoffs.ts` gives every such option a small cost, taken from what the company is weakest at that day: little cash, support behind, a tired team, slow sales or a strong rival. The card shows the cost and the reason, and the same cost is charged when the option is picked. A gamble with nothing at stake costs the team's time when it fails.
+
+This is a safety net. A hand-written cost that fits the story is better, so give each option its own when you write a card. An option that already has any downside is left alone.
+
+Effects outside `fx` (a price change, contract terms, trust, a promise, a hire, a loan, operations) are put into words by `sides()` in the same file. If you add a new kind of effect, add its words there. Use `pro: [...]` and `con: [...]` on an option for a true effect the engine cannot see.
+
+## Ask only what fits the founder's position
+
+A question must follow from something true about the company today. On the campus the topic rules in `core.ts` (`TOPICS`) decide that. In the garage every card has a rule in `lib/engine/garage-fit.ts`: it returns the fact that brings the card up (shown as "Why now"), or null when the card does not fit yet. At least two answers must be affordable. `tests/garage-fit.test.ts` fails when a card has no rule. Never mention a team, an office, investors or a loan the company may not have.
+
+## Investor questions
+
+Every pitch question has the same three kinds of answer (`lib/engine/pitch-stance.ts`): straight (certain, lowers the price a little), a promise (convinces more, the team pays, can come back) and a bold claim (a gamble on how strong the company really is there). Write all three so a sensible founder could pick any of them, and set `s`, the real strength on that topic, from the company's numbers.
+
 ## Lesson cards
 
 Some cards teach (tax, bribes, POSH, filings). Keep the right answer right, but make the wrong one tempting: cheaper or easier now, with the cost arriving later through `later`. Never make the wrong answer obviously bad on the card itself.

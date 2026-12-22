@@ -416,12 +416,12 @@ export function econStep() {
               ]
             : []),
           {
-            l: 'Run a season offer: 10% off',
-            lev: { disc: Math.max(L.disc, 10) },
+            l: `Run a season offer: ${Math.min(40, (L.disc || 0) + 10)}% off`,
+            lev: { disc: Math.min(40, (L.disc || 0) + 10) },
             plan: { disc: L.disc, months: run + 1 },
             t: 'The offer is live. It ends automatically after the season.',
           },
-          { l: 'Keep everything as it is', t: 'You let the season come to you.' },
+          { l: 'Keep everything as it is', pro: ['no extra spend, full price'], con: ['most of the extra demand goes to others'], t: 'You let the season come to you.' },
         ],
       });
     }
@@ -443,10 +443,14 @@ export function econStep() {
           { l: 'Stay bootstrapped: grow on our own profits', boot: 1, t: 'Decided. No round this time.' },
           {
             l: 'Raise anyway: speed matters in our market',
+            pro: ['money to grow faster'],
+            con: ['about a fifth of the company and a board seat, if a round closes'],
             t: 'Start fundraising from the funding panel when you are ready.',
           },
           {
             l: 'Decide later',
+            pro: ['both doors stay open'],
+            con: ['growth waits until you choose'],
             t: 'The question stays open. You can pass the milestone without raising from the Company view.',
           },
         ],

@@ -10,7 +10,7 @@ const { LINEUP_IN } = await import(R + '/lib/engine/countries/lineup-in.ts');
 const { LATER } = await import(R + '/lib/engine/consequences.ts');
 
 const HIGHER = new Set(['cash', 'cashPct', 'users', 'usersPct', 'hype', 'morale', 'own', 'boardConf', 'fund', 'ops', 'opsCut', 'trust']);
-const PLAIN = new Set(['l', 't', 'fx', 'ops', 'opsCut', 'trust', 'm', 'need', 'id', 'flag', 'stake', 'hint', 'arc']);
+const PLAIN = new Set(['l', 't', 'fx', 'ops', 'opsCut', 'trust', 'm', 'need', 'id', 'flag', 'stake', 'hint', 'arc', 'pro', 'con']);
 const vec = (c: any) => {
   if (!c || typeof c.l !== 'string' || c.odds || c.r || c.later || LATER[c.l]) return null;
   if (Object.keys(c).some((k) => !PLAIN.has(k))) return null;

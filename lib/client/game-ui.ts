@@ -13466,38 +13466,54 @@ function decisionTag(c: any) {
   return note ? '<small>' + esc(note) + '</small>' : '';
 }
 /* before the choice: what it spends, what is left after bills, what it is for and what could go wrong (lib/engine/preview.ts) */
-function choiceTag(c: any) {
+function choiceTag(c: any, m?: any) {
   let p: any = null;
   try {
-    p = E.choicePreview && E.choicePreview(c);
+    p = E.choicePreview && E.choicePreview(c, m);
   } catch (e) {}
-  if (!p) return decisionTag(c);
+  if (!p)
+    return c.odds
+      ? decisionTag(c)
+      : decisionTag(c) || '<small class="pv"><span class="muted">No cost now, and nothing improves</span></small>';
+  /* one line each, always in the same order: chance, cost, what it helps, what it hurts */
   const bits: string[] = [],
     over = c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash);
-  if (p.spend > 0)
-    bits.push(
-      `<span>${p.upTo ? 'Up to ' : 'Spend '}${money(p.spend)}${p.weeks != null ? ` (${p.weeks} ${p.weeks === 1 ? 'week' : 'weeks'} of runway)` : ''}</span>`,
-    );
-  if (p.after != null && !over)
-    bits.push(
-      p.after < 0
-        ? `<span class="pv-dn">${money(-p.after)} more than you have after bills</span>`
-        : `<span class="${p.months != null && p.months < 3 ? 'pv-dn' : ''}">${money(p.after)} left after bills${p.months != null ? ` (${p.months} months)` : ''}</span>`,
-    );
-  /* every effect, not just the biggest: what it helps and what it costs (for a bet, what winning brings and what losing takes) */
+  if (c.odds) bits.push(`<span>${oddsText(c)}</span>`);
+  if (p.spend > 0) {
+    const cost = `${p.upTo ? 'Up to ' : 'Spend '}${money(p.spend)}${p.weeks != null ? ` (${p.weeks} ${p.weeks === 1 ? 'week' : 'weeks'} of runway)` : ''}`,
+      left =
+        p.after == null || over
+          ? ''
+          : p.after < 0
+            ? `${money(-p.after)} more than you have after bills`
+            : `${money(p.after)} left after bills${p.months != null ? ` (${p.months} months)` : ''}`,
+      thin = p.after != null && (p.after < 0 || (p.months != null && p.months < 3));
+    bits.push(`<span class="${thin ? 'pv-dn' : ''}">${cost}${left ? ' · ' + left : ''}</span>`);
+  }
+  /* every effect, not just the biggest (for a bet, what winning brings and what losing takes) */
   const ups = p.ups || (p.up ? [p.up] : []),
     downs = p.downs || (p.down ? [p.down] : []);
   if (ups.length)
     bits.push(
       `<span class="pv-up">${p.bet ? 'If it works' : 'For'}: ${esc(ups.join(', '))}${p.because ? ` (${esc(p.because)})` : ''}</span>`,
     );
-  if (downs.length) bits.push(`<span class="pv-dn">${p.bet ? 'If not' : 'Against'}: ${esc(downs.join(', '))}</span>`);
+  if (downs.length)
+    bits.push(
+      `<span class="pv-dn">${p.bet ? 'If not' : 'Against'}: ${esc(downs.join(', '))}${p.price ? ` (${esc(p.price)})` : ''}</span>`,
+    );
+  if (p.either && p.either.length) bits.push(`<span>Either way: ${esc(p.either.join(', '))}</span>`);
   if (p.later) bits.push('<span class="pv-dn">This can come back later</span>');
-  if (!bits.length && !c.odds) bits.push('<span class="muted">Nothing changes right away</span>');
-  return (
-    (c.odds ? oddsTag(c) : '') +
-    (bits.length ? `<small class="pv">${bits.join('')}</small>` : c.odds ? '' : decisionTag(c))
-  );
+  return `<small class="pv">${bits.join('')}</small>`;
+}
+/* an answer to an investor: what it does to their confidence, and what it costs (lib/engine/pitch-stance.ts) */
+function pitchTag(a: any, i: number) {
+  const o = E.pitchOutlook && E.pitchOutlook(i);
+  if (!o) return a[2] && a[2] !== 'team' && a[2] !== 'hype' ? '<small>A gamble</small>' : '';
+  const ar = (v: number) => (v > 0 ? '↑' : '↓').repeat(Math.abs(v) >= 14 ? 3 : Math.abs(v) >= 8 ? 2 : 1),
+    why = o.why ? ` (${esc(o.why)})` : '';
+  if (o.odds < 1)
+    return `<small class="pv"><span>${E.oddsWord(o.odds)}${why}</span><span class="pv-up">If it works: confidence ${ar(o.win)}</span><span class="pv-dn">If not: confidence ${ar(o.lose)}</span></small>`;
+  return `<small class="pv"><span class="pv-up">For: confidence ${ar(o.win)}</span><span class="pv-dn">Against: ${o.morale ? `morale ↓${why}, and it comes back if you miss it` : `a lower price${why}`}</span></small>`;
 }
 function dealTag(sh: any) {
   const d = E.dealOutlook(sh.id);
@@ -13520,11 +13536,14 @@ function dealTag(sh: any) {
   );
 }
 function oddsTag(c: any) {
+  return `<small>${oddsText(c)}</small>`;
+}
+function oddsText(c: any) {
   const o = (E.oddsNow && E.oddsNow(c)) || { p: c.odds, base: c.odds, why: [] },
     p = Math.round(o.p * 100),
     b = Math.round(o.base * 100),
     w = o.why && o.why[0];
-  return `<small>${E.oddsWord(o.p)}${Math.abs(p - b) >= 3 && w ? ` (${p > b ? 'better' : 'worse'} than usual: ${esc(w.t)})` : ''}</small>`;
+  return `${E.oddsWord(o.p)}${Math.abs(p - b) >= 3 && w ? ` (${p > b ? 'better' : 'worse'} than usual: ${esc(w.t)})` : ''}`;
 }
 function advHireHTML(a: any, i: any) {
   const r = a.act && a.act.type === 'hire' ? a.act.r : null,
@@ -14046,7 +14065,7 @@ function opsHTML() {
               .filter(([c]: any) => validRivalChoice(S, c))
               .map(
                 ([c, i]: any) =>
-                  `<button class="btn alt sm" data-act="msg" data-v="${m.id}|${i}">${esc(c.l)}${choiceTag(c)}</button>`,
+                  `<button class="btn alt sm" data-act="msg" data-v="${m.id}|${i}"><span>${esc(c.l)}</span>${choiceTag(c, m)}</button>`,
               )
               .join(
                 '',
@@ -14176,7 +14195,7 @@ function inboxHTML() {
           .filter(([c]: any) => validRivalChoice(S, c))
           .map(
             ([c, i]: any) =>
-              `<button class="btn alt sm" data-act="msg" data-v="${m.id}|${i}">${esc(c.l)}${choiceTag(c)}</button>`,
+              `<button class="btn alt sm" data-act="msg" data-v="${m.id}|${i}"><span>${esc(c.l)}</span>${choiceTag(c, m)}</button>`,
           )
           .join(
             '',
@@ -15152,7 +15171,7 @@ function renderModal() {
               })()}${esc(invN(M.inv))}`
             : M.g.n + ' pitch'
     } · question ${M.step + 1} of ${M.qs.length}</span>${speaker}<h2>${esc(q.q)}</h2><div class="partner-status"><span>${M.g.ipo ? 'Market' : 'Investor'} confidence</span><b>${Math.round(M.conf)}</b></div><div class="prog"><i style="width:${Math.max(0, Math.min(100, M.conf))}%"></i></div>${notes.length ? `<p class="muted">${notes.map((n: string) => esc(n)).join(' · ')}</p>` : ''}
-  <div class="choices">${q.a.map((a: any, i: any) => `<button class="btn alt" data-act="pa" data-v="${i}">${esc(a[0])}${a[2] && a[2] !== 'team' && a[2] !== 'hype' ? '<small>A gamble</small>' : ''}</button>`).join('')}</div>`;
+  <div class="choices">${q.a.map((a: any, i: any) => `<button class="btn alt" data-act="pa" data-v="${i}"><span>${esc(a[0])}</span>${pitchTag(a, i)}</button>`).join('')}</div>`;
   } else if (M.k === 'pitchfail')
     h = `<h2>No term sheet</h2><p>Confidence ended at ${M.conf}. They liked you, but "it's a bit early for us". Grow, then try again in a minute.</p><button class="btn" data-act="close">Back to work</button>`;
   else if (M.k === 'term') {
@@ -15163,8 +15182,8 @@ function renderModal() {
           return b
             ? `<p class="${b.cov >= 1 ? '' : 'bad'}">Bankers expect the book to be <b>${b.cov.toFixed(2)} times covered</b>${b.why.length ? `, because ${esc(b.why.slice(0, 2).join(' and '))}` : ''}. ${b.cov >= 1.4 ? 'That is a strong book. Demand on the day can still fall short of the estimate, but there is room to spare.' : b.cov >= 1 ? 'It needs to be at least once covered on the day, and real demand can land below the estimate. A thin margin like this can still fail.' : 'It needs to be at least once covered: listing now will fail and cost fees. Wait, grow, and pitch better.'}</p>${b.cov < 1.4 ? `<button class="btn ${b.cov < 1 ? '' : 'alt'}" data-act="walk">Wait: try again in three months</button>` : ''}`
             : '';
-        })()}<div class="choices">${[10, 20].map((p) => `<button class="btn ${p === 20 ? 'alt' : ''}" data-act="term" data-v="${p}">Offer ${p}% to the public<small>Raises ${money((v * p) / 100)}</small></button>`).join('')}</div>`
-      : `<h2>Term sheet: ${money(v)} valuation</h2><p>Confidence ${M.conf}. How much of the company will you sell?</p><div class="choices">${[12, 20, 30].map((p) => `<button class="btn ${p === 12 ? '' : 'alt'}" data-act="term" data-v="${p}">Sell ${p}%<small>Raise ${money((v * p) / (100 - p))} · you keep ${Math.round(S.own * (1 - p / 100) * 10) / 10}%</small></button>`).join('')}</div><button class="btn alt" style="margin-top:10px" data-act="walk">Walk away</button>`;
+        })()}<div class="choices">${[10, 20].map((p) => `<button class="btn alt" data-act="term" data-v="${p}">Offer ${p}% to the public<small>Raises ${money((v * p) / 100)}</small></button>`).join('')}</div>`
+      : `<h2>Term sheet: ${money(v)} valuation</h2><p>Confidence ${M.conf}. How much of the company will you sell?</p><div class="choices">${[12, 20, 30].map((p) => `<button class="btn alt" data-act="term" data-v="${p}">Sell ${p}%<small>Raise ${money((v * p) / (100 - p))} · you keep ${Math.round(S.own * (1 - p / 100) * 10) / 10}%</small></button>`).join('')}</div><button class="btn alt" style="margin-top:10px" data-act="walk">Walk away</button>`;
   } else if (M.k === 'chain') {
     h = chainHTML();
   } else if (M.k === 'team') {
@@ -15221,7 +15240,7 @@ function renderModal() {
         )
           .map(
             ([c, i]: any) =>
-              `<button class="btn alt" data-act="ev" data-v="${i}">${esc(c.l)}${choiceTag(c)}${c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash) ? `<small class="ev-short">More than you have in the bank: this would put you ${money(-c.fx.cash - Math.max(0, S.cash))} into overdraft.</small>` : ''}</button>`,
+              `<button class="btn alt" data-act="ev" data-v="${i}"><span>${esc(c.l)}</span>${choiceTag(c)}${c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash) ? `<small class="ev-short">More than you have in the bank: this would put you ${money(-c.fx.cash - Math.max(0, S.cash))} into overdraft.</small>` : ''}</button>`,
           )
           .join(
             '',
@@ -15424,7 +15443,7 @@ function renderModal() {
         return `<div class="line ${w === 'you' ? 'me' : ''}"><span class="av">${faceSVG(w, 64, t)}</span><div><b><!--nolt-->${esc(w === 'you' ? 'You' : castName(S, w))}<!--/nolt--></b>${w === 'you' ? '' : ` <span class="muted">${esc(castRole(S, w))}</span>`}<p>${esc(t)}</p></div></div>`;
       })
       .join('')}</div>
-  ${M.choices ? `<div class="choices">${M.choices.map((c: any, i: any) => `<button class="btn alt" data-act="scene" data-v="${i}">${esc(c.l)}${choiceTag(c)}</button>`).join('')}</div>` : `<button class="btn" data-act="close">Continue</button>`}`;
+  ${M.choices ? `<div class="choices">${M.choices.map((c: any, i: any) => `<button class="btn alt" data-act="scene" data-v="${i}"><span>${esc(c.l)}</span>${choiceTag(c)}</button>`).join('')}</div>` : `<button class="btn" data-act="close">Continue</button>`}`;
   } else if (M.k === 'land') h = landHTML();
   else if (M.k === 'deck') h = deckHTML(M);
   else if (M.k === 'raise') h = raiseHTML();

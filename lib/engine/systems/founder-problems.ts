@@ -328,7 +328,7 @@ const PROBLEMS = [
         fx: { cashPct: 1, usersPct: -1 },
         t: 'Most customers switch to prepaid. Returns fall sharply.',
       },
-      { l: 'Stop offering cash on delivery', fx: { usersPct: -6, cashPct: 4 }, t: 'Returns vanish, along with some customers.' },
+      { l: 'Stop offering cash on delivery', fx: { usersPct: -6, cashPct: 6 }, t: 'Returns vanish, along with some customers.' },
     ],
     learn:
       'Rejected deliveries and returns quietly destroy margins for online brands. Founders confirm orders before shipping, nudge people to pay up front with small discounts, block repeat refusers, and make product pages and sizing clear so fewer people change their mind.',
@@ -492,8 +492,10 @@ const PROBLEMS = [
       },
       {
         l: 'Ignore the notice',
-        fx: { cashPct: -8, hype: -8 },
-        t: 'A court order arrives. You rebrand anyway, in a hurry.',
+        fx: { morale: -1 },
+        pro: ['nothing changes this month'],
+        later: 'nameCourt',
+        t: 'The letter goes into a drawer. The name stays on the door for now.',
       },
     ],
     learn:
@@ -628,7 +630,7 @@ const PROBLEMS = [
       },
       {
         l: 'Sell direct to the top 50 stores yourself',
-        fx: { cashPct: -3, morale: -4, usersPct: 6 },
+        fx: { cashPct: -3, morale: -4, usersPct: 15 },
         t: 'More work, better margins, and you learn your customers.',
       },
     ],

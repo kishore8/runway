@@ -73,8 +73,8 @@ export function twistArcs(G: any) {
       lines: [['you', 'The bank says this month\'s loan payment did not go through. A late fee, and a polite warning.']],
       c: [
         { l: 'Pay it off early from company cash', fx: { cashPct: -12, morale: 6 }, flag: { loanpaid: 1 }, t: 'Gone. Your runway is shorter, but you sleep through the night again.' },
-        { l: 'Refinance over a longer term', fx: { cashPct: -3, morale: -2 }, flag: { loanlong: 1 }, t: 'Smaller payments for longer. The interest adds up, but cash stays in the business.' },
-        { l: 'Skip it for now and hope for revenue', fx: { morale: -6 }, flag: { loanlate: 1 }, t: 'You put the letter in a drawer.' }] },
+        { l: 'Refinance over a longer term', fx: { cashPct: -3, morale: -2 }, pro: ['smaller payments from now on'], flag: { loanlong: 1 }, t: 'Smaller payments for longer. The interest adds up, but cash stays in the business.' },
+        { l: 'Skip it for now and hope for revenue', fx: { morale: -6 }, pro: ['the cash stays with you this month'], con: ['the bank will be back'], flag: { loanlate: 1 }, t: 'You put the letter in a drawer.' }] },
     { id: 'tw_loan2', arc: ['The loan', 2, 2], when: () => has('loan') && fl('loanlate') && G.ago('loanlate') >= 3,
       title: 'A collections agent calls',
       lines: [['you', 'Three missed payments. The agent knows where you work, and that you are raising money.'], ['friend', 'If an investor runs a credit check, this comes up. Fix it before your next pitch.']],
@@ -86,7 +86,7 @@ export function twistArcs(G: any) {
       title: 'Your old teammate launches',
       lines: [['friend', 'They launched today, with a slick video and a waitlist. Same customers as you.'], ['you', 'We sat next to each other for years.']],
       c: [
-        { l: 'Call them and compare notes', fx: { morale: 3 }, flag: { rivalcall: 1 }, t: 'An awkward, honest hour. You are not really chasing the same customer after all. Yet.' },
+        { l: 'Call them and compare notes', fx: { morale: 3, users: 40 }, flag: { rivalcall: 1 }, t: 'An awkward, honest hour. You are not really chasing the same customer after all. Yet.' },
         { l: 'Race them: ship faster and louder', fx: { hype: 7, morale: -4, cashPct: -5 }, flag: { rivalrace: 1 }, t: 'A launch week of your own. The team is tired, but you are in the conversation.' },
         { l: 'Ignore them and keep building', fx: { morale: 1, usersPct: 2 }, t: 'Head down. You ship two features while they make noise. Some customers ask if you are the same product.' }] },
     { id: 'tw_rival2', arc: ['The old teammate', 2, 2], when: () => has('rivalmate') && (fl('rivalcall') || fl('rivalrace')) && mi() >= 10 && mi() <= 24,
@@ -151,8 +151,8 @@ export function twistArcs(G: any) {
       text: 'Your uncle is renting out the room above his shop. He says sorry. You have until the end of the month.',
       c: [
         { l: 'Rent a real office', fx: { cashPct: -6, morale: 5, hype: 2 }, flag: { office: 'rented' }, t: 'A door with your company\'s name on it.' },
-        { l: 'Go fully remote', fx: { morale: -3 }, t: 'Cheaper. The team misses arguing at the whiteboard.' },
-        { l: 'Offer to pay him rent', fx: { cashPct: -3, morale: 1 }, t: 'Family rates. He throws in free tea.' }] },
+        { l: 'Go fully remote', fx: { morale: -3, cashPct: 2 }, t: 'Cheaper. The team misses arguing at the whiteboard.' },
+        { l: 'Offer to pay him rent', fx: { cashPct: -3, morale: 1, hype: -1 }, t: 'Family rates. He throws in free tea.' }] },
 
     { id: 'tw_cold1', arc: ['From zero', 1, 1], when: () => has('coldstart') && mi() >= 4 && mi() <= 24 && (S().users || 0) >= 200,
       title: 'Somebody noticed',
