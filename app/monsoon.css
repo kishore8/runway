@@ -694,3 +694,33 @@ body.stage .shell #below .rw-inspections .filing-next>*{display:block}
 #sheet .mind .fold{margin:0}
 #sheet .mind-rule{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0 0}
 #sheet .mind-rule .btn{flex:none;margin:0}
+
+/* A button with a second line keeps the two apart and stays inside its card. .choices and .hrow-a set their own layout. */
+.btn.btn:where(:has(>small)):where(:not(.choices>*,.hrow-a *)){display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;height:auto;white-space:normal;text-align:start}
+.btn.btn:where(:has(>small)):where(:not(.choices>*,.hrow-a *))>small{font-size:12px;line-height:1.35;font-weight:500;opacity:.85}
+#sheet .btn{max-width:100%}
+#sheet .dept .btn{white-space:normal}
+#sheet section.dept .dt+.btn{margin-top:10px}
+body.stage .month-end .yr{margin-inline-start:.3em}
+
+/* Content scrolls under a solid strip, so the close button never sits on top of a card. Finances has its own header. */
+#modal #sheet:has(>.xclose)::before{content:'';position:sticky;display:block;width:auto;top:-28px;height:60px;margin:-28px -28px -32px;background:linear-gradient(#172740 82%,#17274000);border-radius:20px 20px 0 0;z-index:4;pointer-events:none;opacity:0;transition:opacity .15s}
+#modal #sheet.scrolled:has(>.xclose)::before{opacity:1}
+#modal.rw-screen #sheet::before,#modal #sheet:has(.fn-top)::before{display:none!important}
+@media(max-width:660px){#modal #sheet:has(>.xclose)::before{top:-20px;height:56px;margin:-20px -16px -36px}}
+
+/* What the founder noticed about the first rival, and a month later what it meant. */
+.signs{margin:14px 0;padding:12px 14px;border:1px solid #344a68;border-inline-start:3px solid #9cc7ff;border-radius:12px;background:#13233b;color:#dce6f7;font:400 14px/1.5 var(--fb)}
+.signs b{display:block;color:#fff6e8;font-weight:600}
+.signs ul{margin:6px 0 0;padding-inline-start:18px;display:grid;gap:4px}
+.signs p{margin:4px 0 0}
+.signs.ok{border-inline-start-color:#58c98b}
+.signs.miss{border-inline-start-color:#ffbc59}
+
+/* The build list: the count on its own line; on a phone the text gets the full width and the price sits under it. */
+.bitem .bhave{margin:2px 0 6px;color:#dce6f7}
+@media(max-width:660px){
+ #sheet .bitem:has(>.btn[data-act=build]){grid-template-columns:44px minmax(0,1fr);align-items:start}
+ #sheet .bitem:has(>.btn[data-act=build])>.btn{grid-column:2;justify-self:start;margin-top:4px}
+ #sheet .bitem:has(>.btn[data-act=build])>:first-child{width:44px;height:auto}
+}

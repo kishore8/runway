@@ -73,3 +73,16 @@ The server counts every story choice in `choice_stats`. `npm run obvious` lists 
 - [ ] At least one option uses `odds`, `later` or a `flag`.
 - [ ] You can name a player who should pick each option.
 - [ ] Lesson cards make the wrong answer tempting now and costly later.
+
+## The first rival (garage)
+
+The first rival's launch card can be read (`lib/engine/mind/first-read.ts`). It shows three things the founder noticed: two
+are signs of what the rival is really after (price, customers or product) and one means nothing. The rival founder's quote
+fits the plan too. Each of the three answers protects one of them, and a month later the result says what the plan was.
+When you add a sign, it must not name the plan, and it must point to one plan only.
+
+## "Needed now"
+
+Advice on the campus must be true. `keepers()` in `core.ts` tries one more of each building and job on the company as it is
+and names the one that keeps the most customers, with the number. Never tie advice to a building because it sounds right:
+labs were advised for low quality, hardly moved it, and the advice never went away.
