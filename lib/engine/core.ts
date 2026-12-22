@@ -52,6 +52,7 @@ import * as PV from './preview.ts';
 import * as TO from './tradeoffs.ts';
 import * as STANCE from './pitch-stance.ts';
 import * as GarageFit from './garage-fit.ts';
+import * as FirstRead from './mind/first-read.ts';
 import {
   mindBefore,
   mindChose,
@@ -2506,6 +2507,50 @@ const prodInfo = () => ({ ...PROD(), price: unitPrice(), units: unitsOf(mrr()) }
 /* What this company needs right now, from its own bottlenecks, using the building and role that do
    that job best for this kind of business. [{k:'b'|'r', t, why}] most urgent first. */
 /* ---------- campus guidance ---------- */
+/* one more person in each job that shapes the product, and what `f` would then be */
+function oneMore(f: () => number) {
+  const out: { t: string; v: number }[] = [];
+  for (const t of ['sup', 'eng', 'pm', 'des'])
+    if (ROLES[t] && rOK(t) && !(ROLES[t].max && st(t) >= ROLES[t].max)) {
+      const had = S.staff[t];
+      S.staff[t] = (had || 0) + 1;
+      try {
+        out.push({ t, v: f() });
+      } finally {
+        if (had == null) delete S.staff[t];
+        else S.staff[t] = had;
+      }
+    }
+  return out;
+}
+/* What would really keep more customers: try one more of each on the company as it is now and measure how many would still
+   leave. The advice used to name a lab whenever quality was low, and labs hardly move quality, so it never went away
+   however many were built. Nothing that helps by less than 1% is worth calling needed. */
+function keepers() {
+  if (S.phase !== 'hq' || !(S.users > 0)) return null;
+  const now = churnM();
+  if (now * 100 <= 5) return null;
+  const room = (t: any) =>
+    (S.cities || []).some(
+      (c: any) =>
+        count(t, c) < maxN(t, c) || S.b.some((b: any) => b.t === t && !b.up && inCity(b, c) && b.lvl < maxL(t, c)),
+    );
+  const tries: { k: 'b' | 'r'; t: string; v: number }[] = [];
+  for (const t of ['hub', 'lab', 'ai'])
+    if (B[t] && bOK(t) && hqL() >= (B[t].need || 0) && room(t)) {
+      const x: any = { t, i: 0, lvl: 1 };
+      S.b.push(x);
+      try {
+        tries.push({ k: 'b', t, v: churnM() });
+      } finally {
+        S.b.splice(S.b.indexOf(x), 1);
+      }
+    }
+  for (const x of oneMore(churnM)) tries.push({ k: 'r', ...x });
+  const top = tries.sort((a, b) => a.v - b.v)[0];
+  if (!top || top.v > now * 0.99 || Math.round(top.v * 1000) >= Math.round(now * 1000)) return null;
+  return { k: top.k, t: top.t, to: Math.round(top.v * 1000) / 10 };
+}
 function needs() {
   if (S.phase !== 'hq') return [];
   const out = [],
@@ -2530,21 +2575,27 @@ function needs() {
       why: `Support covers only ${Math.round(supCov() * 100)}% of your ${U()}. Unanswered problems become cancellations.`,
       w: 7,
     });
-  const retention = best(['hub', 'lab'], 'b');
-  if (u > 0 && e.churn > 5 && (retention === 'hub' ? supCov() < 1 : mQual() < 1))
+  const keep = keepers();
+  if (keep)
     out.push({
-      k: 'b',
-      t: retention,
-      why: `${e.churn}% of ${U()} leave every month. ${retention === 'hub' ? 'Support covers ' + Math.floor(supCov() * 100) + '% of them.' : 'Product quality is below expectations.'}`,
+      k: keep.k,
+      t: keep.t,
+      why: `${e.churn}% of ${U()} leave every month. ${keep.k === 'b' ? 'One more level' : 'One more person in this job'} would bring that to about ${keep.to}%.`,
       w: 6,
     });
-  if (mQual() < 0.95)
-    out.push({
-      k: 'r',
-      t: best(['eng', 'des', 'pm'], 'r'),
-      why: 'Your product is weaker than what customers expect for the price.',
-      w: 5,
-    });
+  if (mQual() < 0.95) {
+    const who = oneMore(mQual).sort((a, b) => b.v - a.v)[0];
+    if (who)
+      out.push({
+        k: 'r',
+        t: who.t,
+        why:
+          who.t === 'sup'
+            ? 'Customers wait too long for answers, and it makes the whole product feel weak.'
+            : 'Your product is weaker than what customers expect for the price.',
+        w: 5,
+      });
+  }
   if (!st('rep') && mrr() > 0 && (ARCH() === 'software' || ARCH() === 'food' || ARCH() === 'brand'))
     out.push({ k: 'r', t: 'rep', why: 'Nobody is selling full-time. Deals are waiting.', w: 4 });
   if (bw('shield') >= 1.4 && !sum('shield'))
@@ -6193,8 +6244,17 @@ function finishMonth(card: any, pickL: any, r: any) {
   if (card.id === 'cofounder' && S.flags.priya === 'declined')
     recordPage('partner', 'Going solo', 'I kept my shares. I kept the late calls, too.');
   albumAdd(card.learn, card.title);
-  const rep = resolveMonth();
-  S.out = { t: r.t, luck: r.luck || '', fx: fx0 || {}, rep, pick: pickL, learn: card.learn || '' };
+  const rep = resolveMonth(),
+    read = firstRead();
+  S.out = {
+    t: r.t,
+    luck: r.luck || '',
+    fx: fx0 || {},
+    rep,
+    pick: pickL,
+    learn: card.learn || '',
+    ...(read ? { read } : {}),
+  };
   if (card.id !== 'ai' && card.id !== 'arc') S.used.push(card.id);
   if (/Indian languages/.test(pickL)) S.vern = 1;
   if (card.y) S.eraSeen.push(card.id);
@@ -6697,6 +6757,26 @@ function counterBid(term: any, x: { growing: boolean; kept: boolean; tight: bool
   };
 }
 import { challenger, validRivalChoice } from './systems/first-rival.ts';
+const rivalAim = () => FirstRead.aim(S.rival?.opening?.style, climH('aim'));
+/* a month after the first rival opened, its plan happens: once, and only if the founder was shown the signs */
+function firstRead() {
+  const q = S.read1;
+  if (!q || q.done || S.phase !== 'garage' || !S.flags?.rivalMet) return null;
+  /* the answer to the rival closes the first month, the next decision the second */
+  q.k = (q.k || 0) + 1;
+  if (q.k < 2) return null;
+  q.done = 1;
+  if (!S.rival || S.rival.fr || S.rival.n !== q.n || S.cash < 0) return null;
+  const v = FirstRead.outcome(rivalAim(), S.flags.rivalMet, q.n),
+    fx = ap(v.fx, v.title) || {};
+  if (S.flags.rivalMet !== 'custom') {
+    const R = (S.reads = S.reads || { n: 0, ok: 0 });
+    R.n++;
+    if (v.ok) R.ok++;
+  }
+  log(`${v.title}. ${v.text}`, v.ok ? 'good' : '');
+  return { ok: v.ok ? 1 : 0, title: v.title, text: v.text, fx };
+}
 function openingBeat() {
   const f = S.flags || (S.flags = {});
   if (!S.clim || S.phase !== 'garage' || f.angelMet || S.goal) return null;
@@ -6707,6 +6787,9 @@ function openingBeat() {
     const r = S.rival.n,
       spend = Math.max(10000, Math.round((burn() * 0.25) / 1000) * 1000),
       u = Math.max(8, Math.round((S.users || 0) * 0.12));
+    /* what the rival is really after can be worked out from three things on the card (mind/first-read.ts) */
+    const signs = FirstRead.signs(rivalAim(), r, (k) => climH('read' + k));
+    S.read1 = { n: r };
     const early = foundingEmployee(),
       loyal = early?.tr === 'loyal',
       ambitious = early?.tr === 'ambitious';
@@ -6714,7 +6797,8 @@ function openingBeat() {
       id: 'arc',
       beat: 'rival',
       title: `${r} launches in ${S.city}`,
-      text: `${r} opened this week with the same idea, a funded team and a launch offer at a lower price. ${S.firstOrder ? S.firstOrder.buyer + ' forwarded the offer. “Can you match this?”' : 'Two early customers have asked whether you will match it.'}`,
+      text: `${r} opened this week with the same idea, a funded team and a launch offer at a lower price. ${S.firstOrder ? S.firstOrder.buyer + ' forwarded the offer. “Can you match this?”' : 'Two early customers have asked whether you will match it.'} That offer is what everyone can see. It may not be the plan.`,
+      signs,
       c: [
         {
           l: `Match their launch offer for a month (${money(spend)})`,
@@ -6733,14 +6817,14 @@ function openingBeat() {
             : `It takes two late nights. Three customers tell you ${r} never called them.`,
         },
         {
-          l: 'Ignore them and keep building',
+          l: 'Leave the offer alone and bring your next launch forward',
           fx: { morale: 2 },
           flag: { rivalMet: 'ignore' },
           t: `You ship your next feature. ${r} keeps running ads in your neighbourhood.`,
         },
       ],
       learn:
-        'A competitor launching is proof the market is real. Matching on price is the easiest response and the hardest to stop.',
+        'The loudest part of a launch is often not the plan. Ask what each thing a rival does would be for, then protect that.',
     };
   }
   if (!f.rivalMet) return null;
@@ -20429,14 +20513,16 @@ export function deptInfo() {
     'Keeps the money, the books and the next round in order.',
     ['cfo', 'fin'],
     [],
-    rw >= 99 ? 100 : rw * 7,
+    horizon?.k === 'thin' ? 50 : rw >= 99 ? 100 : rw * 7,
     'Runway',
     horizon?.k === 'thin' ? 'Low buffer' : horizon?.k === 'profit' ? 'Costs covered' : horizon ? runwayLabel(rw) : '—',
     rw < 6
       ? 'Cash runs out soon. See the options in Finances.'
-      : rw >= 99
-        ? 'You earn more than you spend.'
-        : 'Enough cash for now.',
+      : horizon?.k === 'thin'
+        ? 'You earn more than you spend, but the bank holds less than one month of costs.'
+        : rw >= 99
+          ? 'You earn more than you spend.'
+          : 'Enough cash for now.',
     ['open', 'fin'],
   );
   add(

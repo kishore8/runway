@@ -9459,6 +9459,7 @@ function monthResult(o: any, action: string) {
   <h2>${esc(o.t)}</h2>
   ${S.mi === 1 ? `<div class="result-next">${action}</div>` : ''}
   ${o.luck ? `<p>${esc(o.luck)}</p>` : ''}
+  ${o.read ? `<section class="signs ${o.read.ok ? 'ok' : 'miss'}"><b>${esc(o.read.title)}</b><p>${esc(o.read.text)}</p>${fxChips(o.read.fx)}</section>` : ''}
   <div class="result-facts">
    <div>Revenue<b>${money(o.rep.rev)}</b></div>
    <div>Net profit<b class="${r?.net < 0 ? 'neg' : ''}">${r ? money(r.net) : '—'}</b></div>
@@ -9669,7 +9670,7 @@ function cardPanel() {
       ? angelPanel(card)
       : card.pilotStep
         ? offerCard(card)
-        : `${storyLead()}${card.live ? ' <span class="tag live">Live this week</span>' : card.ai ? ' <span class="tag pend">Written for your company</span>' : card.y ? ' <span class="tag">Real event</span>' : ''}${card.live && card.headline ? `<p class="muted">In the news: ${esc(card.headline)}</p>` : ''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${S.cardWhy && !card.ai && !card.live && S.card !== 'arc' ? `<p class="why">${esc(S.cardWhy)}</p>` : ''}
+        : `${storyLead()}${card.live ? ' <span class="tag live">Live this week</span>' : card.ai ? ' <span class="tag pend">Written for your company</span>' : card.y ? ' <span class="tag">Real event</span>' : ''}${card.live && card.headline ? `<p class="muted">In the news: ${esc(card.headline)}</p>` : ''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${card.signs?.length ? `<div class="signs"><b>Three things you noticed. One means nothing.</b><ul>${card.signs.map((x: string) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}${S.cardWhy && !card.ai && !card.live && S.card !== 'arc' ? `<p class="why">${esc(S.cardWhy)}</p>` : ''}
   <div class="choices">${shuf(card.c, (card.title || '') + '|' + ((S && S.mi) || 0))
     .map(([c, i]: any) => {
       const lock = c.need && !done(c.need),
@@ -13892,6 +13893,15 @@ function trailHTML(full: any) {
 }
 /* Operations: the number your ops lead would watch, what is stretching you, and today's problem. */
 /* The company, department by department: who runs it, how it is doing, and the one thing that would help. */
+/* which of a department's buildings you have: "Chai Corner ×2, Wellness Hub", or what is missing */
+function builtLine(types: string[]) {
+  const have = types
+    .map((t) => [bname(t), S.b.filter((b: any) => b.t === t).length] as [string, number])
+    .filter((x) => x[1] > 0);
+  return have.length
+    ? `Buildings: ${have.map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(', ')}`
+    : `Not built yet: ${types.map((t) => bname(t)).join(', ')}`;
+}
 function deptsHTML() {
   const di = E.deptInfo();
   if (!di) return '<h2>Your company</h2><button class="btn alt" data-act="close">Close</button>';
@@ -13902,7 +13912,10 @@ function deptsHTML() {
     if (!f || (!di.hq && f[0] !== 'open')) return '';
     if (f[0] === 'hire') {
       const full = heads() + S.pend.length >= seats();
-      return `<button class="btn sm ${d.h < 45 ? '' : 'alt'}" data-act="deptFix" data-v="hire:${f[1]}" ${full || S.cash < hireCost(f[1]) ? 'disabled' : ''}>${esc(E.hireLabel(f[1]))}${full ? '<small>No free desks: upgrade HQ</small>' : S.cash < hireCost(f[1]) ? `<small>Need ${money(hireCost(f[1]) - S.cash)} more</small>` : ''}</button>`;
+      /* no desk to put them at: the button goes to what is in the way instead of being a dead end */
+      if (full)
+        return `<p class="muted dt">${esc(E.hireLabel(f[1]))}: every desk is taken.</p><button class="btn sm ${d.h < 45 ? '' : 'alt'}" data-act="deptFix" data-v="desks:${f[1]}">Get more desks</button>`;
+      return `<button class="btn sm ${d.h < 45 ? '' : 'alt'}" data-act="deptFix" data-v="hire:${f[1]}" ${S.cash < hireCost(f[1]) ? 'disabled' : ''}>${esc(E.hireLabel(f[1]))}${S.cash < hireCost(f[1]) ? `<small>Need ${money(hireCost(f[1]) - S.cash)} more</small>` : ''}</button>`;
     }
     if (f[0] === 'build')
       return `<button class="btn sm ${d.h < 45 ? '' : 'alt'}" data-act="deptFix" data-v="build:${f[1]}">Build: ${esc(bname(f[1]))}</button>`;
@@ -13923,7 +13936,7 @@ function deptsHTML() {
   <p class="muted dw">${esc(d.what)}</p>
   <div class="dm"><span>${esc(d.metric)}</span><b>${esc(String(d.value))}</b></div><div class="meter"><i style="width:${d.h}%"></i></div>
   <p class="dn">${esc(d.note)}</p>
-  <p class="muted dt">${di.hq ? `${d.head ? `Led by ${esc(d.head)}` : 'No one leads this yet: you cover it'}${d.team ? ` · ${d.team} ${d.team === 1 ? 'person' : 'people'}` : ''}${d.blds.length ? ` · ${d.built} of: ${d.blds.map((t: any) => esc(bname(t))).join(', ')}` : ''}` : 'You'}</p>
+  <p class="muted dt">${di.hq ? `${d.head ? `Led by ${esc(d.head)}` : 'No one leads this yet: you cover it'}${d.team ? ` · ${d.team} ${d.team === 1 ? 'person' : 'people'}` : ''}` : 'You'}</p>${di.hq && d.blds.length ? `<p class="muted dt">${esc(builtLine(d.blds))}</p>` : ''}
   ${fixL(d)}</section>`,
    )
    .join('')}</div><div class="row"><button class="btn alt" data-act="close">Close</button></div>`;
@@ -15297,8 +15310,11 @@ function renderModal() {
           lock = hqL() < need,
           ok = count(t, bc) < maxN(t, bc) && !lock,
           isKey = E.keyFor().b.includes(t),
-          nd = E.needs().find((x) => x.k === 'b' && x.t === t);
-        return `<div class="bitem">${sprite(t, 1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd ? ' <span class="tag need">Needed now</span>' : ''}${isKey ? ' <span class="tag key">Key</span>' : ''}${nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''} <span class="muted">${count(t, bc)}/${maxN(t, bc)}</span><div class="muted">${bdesc(t)}</div></div><button class="btn" data-act="build" data-v="${t}" ${!ok || S.cash < c || queueFull() ? 'disabled' : ''}>${lock ? 'HQ ' + need : ok ? (queueFull() ? 'Queue full' : (busy() >= S.builders ? 'Queue · ' : '') + money(c)) : 'Max'}</button></div>`;
+          nd = ok ? E.needs().find((x) => x.k === 'b' && x.t === t) : null,
+          here = count(t, bc),
+          all = count(t),
+          have = `${here} of ${maxN(t, bc)} in ${bc}${all > here ? ` · ${all} across all your cities` : ''}${!ok && !lock ? `. ${bc === S.city ? 'Upgrade your HQ' : 'Upgrade the office here'} to build more.` : ''}`;
+        return `<div class="bitem">${sprite(t, 1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd ? ' <span class="tag need">Needed now</span>' : ''}${isKey ? ' <span class="tag key">Key</span>' : ''}${nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted bhave">${esc(have)}</div><div class="muted">${bdesc(t)}</div></div><button class="btn" data-act="build" data-v="${t}" ${!ok || S.cash < c || queueFull() ? 'disabled' : ''}>${lock ? 'HQ ' + need : ok ? (queueFull() ? 'Queue full' : (busy() >= S.builders ? 'Queue · ' : '') + money(c)) : 'Max'}</button></div>`;
       })
       .join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Cancel</button>`;
   } else if (M.k === 'bld') {
@@ -15523,6 +15539,8 @@ function renderModal() {
     h = h.replace(/<button class="btn alt" data-act="close"( style="margin-top:12px")?>Close<\/button>/g, '');
   setHTML(sh, h);
   md.setAttribute('aria-label', sh.querySelector('h2')?.textContent || roomLabels[M.k] || 'Company decision');
+  /* once the sheet scrolls, a solid strip sits behind the close button, so it never covers a card (monsoon.css) */
+  sh.onscroll = () => sh.classList.toggle('scrolled', sh.scrollTop > 24);
   if (entering) {
     sh.scrollTop = 0;
     sh.tabIndex = -1;
@@ -17678,6 +17696,7 @@ const A: any = {
     const [k, x] = String(v).split(':');
     if (k === 'hire') return A.hire1(x);
     if (k === 'build') return A.coach('build');
+    if (k === 'desks') return A.coach('hqup');
     if (A[x]) return A[x]();
   },
   inbox: () => {

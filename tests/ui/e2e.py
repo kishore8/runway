@@ -81,9 +81,10 @@ async def load(pg, url, errs):
     await pg.goto(url); await pg.wait_for_timeout(1200); errs.clear()
     await pg.evaluate("()=>{const t=document.querySelector('#tour [data-tour=skip]');if(t)t.click()}")
 async def figures(pg, st, url, errs, tr):
+    # customers are not on the overview: they are folded under Sales and spending
     await inject(pg, 'fin'); await pg.wait_for_timeout(650)
     _, ft = await look(pg, st, 'fin', errs)
-    for k, v in [('cash in bank', tr['cash']), ('ARR', tr['arr'])] + ([('customers', tr['users'])] if tr['phase'] == 'hq' else []):
+    for k, v in [('cash in bank', tr['cash']), ('ARR', tr['arr'])]:
         if not v: continue
         stats['numbers'] += 1
         if not has(ft, v): report.append((st, 'fin', 'number differs from the game', [f"{k}: game says {v}, not on the Finances overview"]))

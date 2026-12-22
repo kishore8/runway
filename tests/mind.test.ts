@@ -141,3 +141,71 @@ test('the browser never learns the plan before it happens', () => {
   assert.equal((E.publicState(s) as any).plot.k, undefined);
   assert.equal((E.publicState({ ...s, plot: { ...s.plot, done: 1 } }) as any).plot.k, 'people');
 });
+
+/* ---- the first rival, in the garage ---- */
+import * as First from '../lib/engine/mind/first-read.ts';
+function garage(seed: number, i: number) {
+  let s: any = E.newGame({ name: 'Uma', co: 'Rain' + seed * 97, city: 'Pune', sector: 'saas', year: 2026, seed, country: 'in', now: NOW } as any).state;
+  Object.assign(s, { mi: 3, out: {}, card: null, pending: null, cash: 4e6 });
+  s.flags = { priya: 'declined' };
+  const go = (a: any) => { const r = E.act(s, a, NOW); assert.ok(!r.error, a.type + ' ' + r.error); s = r.state; };
+  go({ type: 'next' });
+  assert.equal(s.arcCard.beat, 'rival');
+  const card = clone(s.arcCard), pub = clone(E.publicState(s)), style = s.rival.opening.style;
+  go({ type: 'choose', i });
+  assert.equal(s.out.read, undefined, 'nothing is given away the month you answer');
+  go({ type: 'next' });
+  if (s.pending) go({ type: 'dismiss' });
+  go({ type: 'choose', i: 2 });
+  return { s, card, pub, style };
+}
+test('the first rival shows two signs of its plan and one that means nothing, and the quote fits the plan', () => {
+  for (let k = 0; k < 40; k++) for (const a of First.AIMS) {
+    const L = First.signs(a, 'Kite', (x) => k * 7 + x.length + x.charCodeAt(0));
+    const real = First.READ[a].signs.map((x) => x.replace('{r}', 'Kite'));
+    assert.equal(new Set(L).size, 3);
+    assert.equal(L.filter((x) => real.includes(x)).length, 2);
+  }
+  assert.deepEqual(['cutter', 'copycat', 'poacher'].map((x) => First.aim(x, 1)), ['price', 'product', 'customers']);
+});
+test('a month later exactly one of the three answers was right, and it pays', () => {
+  const seen = new Set<string>();
+  for (const seed of [22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]) {
+    const runs = [0, 1, 2].map((i) => garage(seed, i)), right = runs.filter((r) => r.s.out.read.ok);
+    assert.equal(runs[0].card.signs.length, 3);
+    assert.equal(right.length, 1, 'one answer fits');
+    assert.ok(right[0].s.out.read.fx.usersPct > 0);
+    for (const r of runs) {
+      assert.equal(r.s.reads.n, 1);
+      assert.ok(!('aim' in r.pub.read1), 'the plan is not in what the browser gets');
+      if (!r.s.out.read.ok) assert.ok(r.s.out.read.fx.usersPct < 0);
+    }
+    seen.add(String(runs.findIndex((r) => r.s.out.read.ok)));
+  }
+  assert.ok(seen.size >= 2, 'the right answer is not always the same');
+});
+test('a game that met its first rival before the signs existed is not judged on them', () => {
+  const { s } = garage(22, 0);
+  delete s.read1; delete s.out; s.out = {};
+  const r = E.act(s, { type: 'next' }, NOW).state;
+  assert.equal(r.out?.read, undefined);
+});
+
+/* ---- "Needed now" ---- */
+test('what the campus calls needed really keeps more customers, and names no building that hardly helps', () => {
+  let asked = 0;
+  for (const sector of ['agri', 'saas', 'qcom', 'food', 'upi', 'edtech']) for (const labs of [0, 1, 4, 9]) for (const sup of [0, 2, 8]) {
+    const s = campus({ sector, users: 40000, staff: { eng: 3, sup } });
+    for (let i = 0; i < labs; i++) s.b.push({ t: 'lab', i: 30 + i, lvl: 2 });
+    E.bindView(s);
+    const before = E.econ().churn, x = E.needs().find((y: any) => / leave every month/.test(y.why));
+    assert.equal(s.b.length, E.bindView(s) || s.b.length, 'asking changes nothing');
+    if (!x) continue;
+    asked++;
+    if (x.k === 'b') s.b.push({ t: x.t, i: 60, lvl: 1 }); else s.staff[x.t] = (s.staff[x.t] || 0) + 1;
+    const after = E.econ().churn;
+    assert.ok(after < before, `${sector}: ${x.t} takes ${before}% to ${after}%`);
+    assert.match(x.why, new RegExp(`about ${after}%`.replace('.', '\\.')));
+  }
+  assert.ok(asked > 5);
+});
