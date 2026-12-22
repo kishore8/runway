@@ -52,7 +52,7 @@ export function planFit(c: any): -1 | 0 | 1 {
   if (!on() || !S.strat || !Plan.isKind(S.strat.k) || !c || c.odds || c.mind || c.need) return 0;
   return Plan.align(S.strat.k, c, safe(monthCosts, 0));
 }
-export const planFx = (fx: any, c: any) => Plan.applyPlan(fx, planFit(c));
+export const planFx = (fx: any, c: any) => Plan.applyPlan(fx, planFit(c), Plan.tempting(c));
 export function planInfo() {
   if (!S?.strat || !Plan.isKind(S.strat.k)) return null;
   const P = Plan.PLANS[S.strat.k as Plan.Kind];

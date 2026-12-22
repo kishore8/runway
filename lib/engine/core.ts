@@ -10081,11 +10081,7 @@ function cxFx(fx: any, c: any, title: any) {
     note = [
       r.note,
       price ? `It had a price: ${price.why}.` : '',
-      plan > 0
-        ? 'It fitted your plan, so it worked better.'
-        : plan < 0
-          ? 'It went against your plan, and people noticed.'
-          : '',
+      plan > 0 ? 'It fitted your plan, so it worked better.' : plan < 0 ? 'It went against your plan.' : '',
     ]
       .filter(Boolean)
       .join(' ');
