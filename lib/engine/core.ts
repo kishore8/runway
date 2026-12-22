@@ -52,6 +52,21 @@ import * as PV from './preview.ts';
 import * as TO from './tradeoffs.ts';
 import * as STANCE from './pitch-stance.ts';
 import * as GarageFit from './garage-fit.ts';
+import {
+  mindBefore,
+  mindChose,
+  mindEvent,
+  mindFiled,
+  mindStep,
+  planFit,
+  planFx,
+  planInfo,
+  plotPublic,
+  ruleStop,
+  rulesInfo,
+} from './systems/mind.ts';
+export { firesNow, planInfo, rulesInfo } from './systems/mind.ts';
+export { ap, cityHealth, msgResolve };
 import * as FM from './first-mistake.ts';
 import * as BD from './board.ts';
 import * as LP from './late-payment.ts';
@@ -9148,6 +9163,14 @@ function hqEvent__() {
     render();
     return;
   }
+  /* the founder's plan, its yearly review, or a choice between the two worst problems (systems/mind.ts) */
+  const thought = dm === 'relief' ? null : mindEvent();
+  if (thought) {
+    setM({ k: 'event', e: thought });
+    S.nextEvent = S.clock + 200 + rnd(40);
+    render();
+    return;
+  }
   // Deal with a severe service gap before bringing in a new audience.
   if (beat === 'threat' && S.br?.top?.k === 'support' && S.br.top.score >= 0.8 && !S.supportShift && supCov() < 0.65) {
     const fee = Math.max(1000, Math.round(roleSal('sup') * (S.infl || 1) * cityMul('sal')));
@@ -9639,6 +9662,8 @@ function ctxFx(fx: any) {
    ctxFx above sizes an effect by how high morale and buzz already are. This reads the whole company: money, team,
    product, market, what the founder did before and the kind of business. It moves the size, plants what follows a
    month or two later, and says why. Only decisions that spend money for customers or the team, or that cut, are read. */
+/* what a normal month costs, before sales: the size every bill in systems/mind.ts is measured in */
+export const monthCosts = () => Math.max(50000, netBurn() + mrr());
 function availableMonths() {
   const burn = netBurn() + debtLoad();
   return burn > 0 ? campaignCash(S) / burn : 99;
@@ -9732,13 +9757,25 @@ export function choicePreview(c: any, m?: any) {
       fx = CX.applyTo(fx, read);
     }
   }
-  const price = priceNow(c.fx, c);
+  const price = priceNow(c.fx, c),
+    plan = planFit(c);
   if (price) fx = { ...fx, ...price.fx };
+  if (plan) fx = planFx(fx, c);
   const p = PV.preview({ fx: fxR(fx), cashNow, burn, read }, W);
   const ups = add(p.ups, side.ups),
     downs = add(p.downs, side.downs);
   return p.spend || ups.length || downs.length || later
-    ? { ...p, ups, downs, later, price: price ? price.why : '', either: [] as string[], text: PV.line(p, W) }
+    ? {
+        ...p,
+        ups,
+        downs,
+        later,
+        price: price ? price.why : '',
+        plan,
+        planN: plan ? planInfo()?.n || '' : '',
+        either: [] as string[],
+        text: PV.line(p, W),
+      }
     : null;
 }
 /* ---- no free options (rules in tradeoffs.ts): what an option that only helps costs this company today, and the effects an option carries outside its fx ---- */
@@ -10040,8 +10077,20 @@ function cxNow(): any {
 function cxFx(fx: any, c: any, title: any) {
   const price = priceNow(fx, c),
     r = cxFx0(fx, c, title);
-  if (!price) return r;
-  return { fx: { ...r.fx, ...price.fx }, note: `${r.note ? r.note + ' ' : ''}It had a price: ${price.why}.` };
+  const plan = planFit(c),
+    note = [
+      r.note,
+      price ? `It had a price: ${price.why}.` : '',
+      plan > 0
+        ? 'It fitted your plan, so it worked better.'
+        : plan < 0
+          ? 'It went against your plan, and people noticed.'
+          : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  if (!price && !plan) return r;
+  return { fx: planFx({ ...r.fx, ...(price ? price.fx : {}) }, c), note };
 }
 function cxFx0(fx: any, c: any, title: any) {
   const out = ctxFx(fx);
@@ -10197,6 +10246,7 @@ function evChoose0(i: any) {
   const fair = nerveFair(M.e.c, c),
     cash0 = S.cash;
   let r = pick(c);
+  mindChose(c);
   if (M.e.covid) r = covidFx(r);
   r = { ...r };
   {
@@ -16126,8 +16176,11 @@ function laterStep() {
 /* ---------- inbox and people ----------
    Messages that don't need an answer right now. Ones with choices expire after a while; then the
    last choice happens by default ("not deciding is also a decision"). New games only (S.clim). */
-export function inboxAdd(m: any) {
+export function inboxAdd(m0: any) {
   if (!S.clim) return;
+  /* a problem whose cause was fixed stays away; one that keeps coming back says so (systems/mind.ts) */
+  const m = mindBefore(m0);
+  if (!m) return;
   const box = (S.inbox = S.inbox || []);
   const x: any = { ...m, id: 'm' + (S.inN = (S.inN || 0) + 1), mi: S.mi || 0, read: 0 };
   /* every decision has a deadline (3 months unless it set its own), so the inbox cannot pile up */ if (
@@ -16142,6 +16195,7 @@ export function inboxAdd(m: any) {
     box.splice(j >= 0 ? j : box.length - 1, 1);
   }
   if (x.fx && !x.c && !x.applied) ap(x.fx, x.title);
+  mindFiled(x);
   return x;
 }
 function msgResolve(m: any, i: any, late: any) {
@@ -16155,6 +16209,7 @@ function msgResolve(m: any, i: any, late: any) {
   if (hiring) delete effects.cash;
   const cx = cxFx(effects, c, m.title);
   ap(cx.fx, m.title);
+  mindChose(c, m, !!late);
   {
     const ac = r.acct || c.acct;
     if (ac) accountApply(S, KAPI(), ac);
@@ -17273,6 +17328,7 @@ function climStep() {
   laterStep();
   cxStep();
   nerveStep();
+  mindStep();
   smeStep();
   outlookStep();
   econStep();
@@ -18375,6 +18431,7 @@ const ACTIONS = {
   exitClose: () => {
     if (M && M.k === 'exit') setM(null);
   },
+  rule: (a: any) => ruleStop(a.id),
   levers: (a: any) => {
     if (S.phase !== 'hq' && S.phase !== 'garage') return 'not now';
     return setLevers(a);
@@ -19864,6 +19921,7 @@ export function applyRaids(
 /* the seed and every position derived from it stay on the server: S.dice holds the named streams' positions, and with them the next board vote or listing day could be read in the browser */
 export function publicState(state: GameState) {
   const { seed, bsm, dice, brainStartedAt, ...rest } = state as any;
+  if (rest.plot) rest.plot = plotPublic(rest.plot);
   return rest;
 }
 
