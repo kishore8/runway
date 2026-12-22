@@ -724,3 +724,10 @@ body.stage .month-end .yr{margin-inline-start:.3em}
  #sheet .bitem:has(>.btn[data-act=build])>.btn{grid-column:2;justify-self:start;margin-top:4px}
  #sheet .bitem:has(>.btn[data-act=build])>:first-child{width:44px;height:auto}
 }
+
+/* The goal in the phone's top bar ("₹24.3Cr to go") is longer than the other figures: it gets more room, so it is never cut off. */
+@media(max-width:640px){
+ #bar .resrow:has(>.ms-chip){grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr)!important;align-items:stretch}
+ #bar .resrow>.chip.res.ms-chip:nth-child(n){padding-inline:4px}
+ #bar .resrow>.chip.res.ms-chip .v{font-size:13.5px;white-space:nowrap;max-width:none}
+}
