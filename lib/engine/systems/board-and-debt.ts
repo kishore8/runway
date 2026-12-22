@@ -193,7 +193,7 @@ function boardChoices(q: number, run: number, good: boolean, bad: boolean, broke
         bp: 'profit',
         t: `${who}: "Thank you for not spinning it."`,
       },
-      { l: 'Blame the market', fx: {}, board: -5, t: 'Nobody at the table believes it.' },
+      { l: 'Blame the market', fx: {}, board: -5, pro: ['no cuts and no new target'], t: 'Nobody at the table believes it.' },
       rnd(2) ? profit : growth,
     );
     return P;

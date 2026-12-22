@@ -25,6 +25,14 @@ Every decision screen (events, inbox, garage story cards, scenes) uses the same 
 
 Never render a decision's options without it.
 
+## Free options get a price
+
+An option that helps and costs nothing is not a decision. `lib/engine/tradeoffs.ts` gives every such option a small cost, taken from what the company is weakest at that day: little cash, support behind, a tired team, slow sales or a strong rival. The card shows the cost and the reason, and the same cost is charged when the option is picked. A gamble with nothing at stake costs the team's time when it fails.
+
+This is a safety net. A hand-written cost that fits the story is better, so give each option its own when you write a card. An option that already has any downside is left alone.
+
+Effects outside `fx` (a price change, contract terms, trust, a promise, a hire, a loan, operations) are put into words by `sides()` in the same file. If you add a new kind of effect, add its words there. Use `pro: [...]` and `con: [...]` on an option for a true effect the engine cannot see.
+
 ## Lesson cards
 
 Some cards teach (tax, bribes, POSH, filings). Keep the right answer right, but make the wrong one tempting: cheaper or easier now, with the cost arriving later through `later`. Never make the wrong answer obviously bad on the card itself.

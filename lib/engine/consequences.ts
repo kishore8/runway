@@ -15,6 +15,16 @@
 const big = (a: any, pct: any, min: any) => Math.max(min, Math.round((a * pct) / 1000) * 1000);
 
 export const LATER = {
+  nameCourt: {
+    p: 0.85, in: [2, 6], title: 'A court orders you to drop the name', from: 'Your lawyer',
+    text: 'The owner of the trademark went to court, and you had ignored the notice. You must rebrand in thirty days and pay costs: new packaging, a new domain and a lot of explaining.',
+    fx: (a: any) => ({ cash: -big(a, 0.015, 250000), hype: -9, usersPct: -2 }),
+  },
+  posh: {
+    p: 0.85, in: [2, 6], title: 'The complaint you dismissed is in court', from: 'Your lawyer',
+    text: 'The complaint you dismissed went to the district officer and then to the newspapers. The law requires an Internal Committee, and you never formed one. There is a penalty, and good people are leaving.',
+    fx: (a: any) => ({ cash: -big(a, 0.01, 300000), morale: -14, hype: -12 }),
+  },
   // only when the gamble paid off: if the client walked away, there is no deal to come back
   'Promise it': {
     p: 0.6, win: true, in: [3, 8], title: 'The features you promised', from: 'The retail chain',

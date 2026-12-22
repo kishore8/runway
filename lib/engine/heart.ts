@@ -48,7 +48,7 @@ export function storyHeart(G: any) {
       build: () => ({ title: 'Someone you have never met just paid you',
         text: `Not a friend. Not family. A stranger chose ${S().co} and paid for ${P().u === 'order' ? 'an order' : 'a ' + P().u}. You read the notification four times.`,
         lines: [['you', 'Who is it?'], ['priya', `${G.cname('customer')}. No idea how they found us.`]] }),
-      c: [{ l: 'Call them to say thank you, yourself', fx: { morale: 5 }, flag: { firstCust: 'called' }, t: 'They are surprised a founder called. They tell you exactly what almost stopped them buying. You fix it that night.' },
+      c: [{ l: 'Call them to say thank you, yourself', fx: { morale: 5, usersPct: 2 }, flag: { firstCust: 'called' }, t: 'They are surprised a founder called. They tell you exactly what almost stopped them buying. You fix it that night.' },
         { l: 'Write a handwritten note and post it', fx: { morale: 3, hype: 2 }, flag: { firstCust: 'note' }, t: 'They post a photo of the note. Three of their friends sign up.' },
         { l: 'Screenshot it for the team chat and get back to work', fx: { morale: 3, usersPct: 1 }, flag: { firstCust: 'quiet' }, t: 'The team chat fills with celebration. You never learn why they bought.' }],
       learn: 'Early founders often talk to every customer personally. The first hundred tell you what the next hundred thousand will want.' },
@@ -56,7 +56,7 @@ export function storyHeart(G: any) {
       build: () => ({ title: `${G.cname('customer')} is still here`,
         text: `You now have ${G.fmt(S().users)} customers. A message comes in from the very first one. ${fl('firstCust') === 'called' ? 'They still remember your call.' : fl('firstCust') === 'note' ? 'They still have your note on their fridge.' : 'They wonder if anyone there remembers them.'}`,
         lines: [['customer', `I was your first. I just wanted to say: you got so much better. Also, can I invest?`]] }),
-      c: [{ l: 'Invite them to the office and introduce them to the team', fx: { morale: 8, hype: 1 }, flag: { firstBack: 'visit' }, t: 'The team gives a standing ovation to a confused, delighted stranger. People talk about it for months.' },
+      c: [{ l: 'Invite them to the office and introduce them to the team', fx: { morale: 8 }, flag: { firstBack: 'visit' }, t: 'The team gives a standing ovation to a confused, delighted stranger. People talk about it for months.' },
         { l: 'Give them a lifetime free account', fx: { morale: 3, hype: 4 }, flag: { firstBack: 'free' }, t: 'A tiny cost. They tell everyone they know.' }] },
 
     /* ---------- the weight of a payroll ---------- */
@@ -64,7 +64,7 @@ export function storyHeart(G: any) {
       build: () => ({ title: `Tomorrow you pay ${G.fmt(people())} people`,
         text: `Payroll is ${G.money(G.payroll())} this month. You do the arithmetic you never did before: that's ${G.fmt(people())} rents, school fees and parents' medicines that depend on ${S().co} not making a mistake.`,
         lines: [['lakshmi', 'It all clears at nine. You can go home.'], ['you', 'In a minute.']] }),
-      c: [{ l: 'Walk the empty office and look at every desk', fx: { morale: 6 }, flag: { payrollNight: 'walk' }, t: 'A child\'s drawing taped to a monitor. A pair of slippers under a chair. You go home very quiet.' },
+      c: [{ l: 'Walk the empty office and look at every desk', fx: { morale: 6, usersPct: 1 }, flag: { payrollNight: 'walk' }, t: 'A child\'s drawing taped to a monitor. A pair of slippers under a chair. You go home very quiet.' },
         { l: 'Write a short thank-you to everyone before it clears', fx: { morale: 5, hype: 1 }, flag: { payrollNight: 'note' }, t: 'Two people reply that it is the first time a boss has ever thanked them for anything.' },
         { l: 'Go home and sleep. It\'s just another month.', fx: { morale: 3, usersPct: 1 }, flag: { payrollNight: 'sleep' }, t: 'You sleep badly anyway, but you are sharp at the morning standup.' }] },
 
@@ -107,7 +107,7 @@ export function storyHeart(G: any) {
       build: () => ({ title: 'Three years',
         text: `${G.fmt(people())} people now work at ${S().co}. ${fl('payrollNight') ? 'You still think of payroll night. ' : ''}Someone finds the first logo, drawn on a napkin, and pins it to the wall.`,
         lines: [['priya', 'Do you remember when we thought a hundred customers was a lot?'], ['you', `We have ${G.fmt(S().users)}.`]] }),
-      c: [{ l: 'Give every person who joined in year one some extra shares', fx: { own: -1, morale: 12 }, flag: { anniv3: 'shares' }, t: 'Some of them cry. One says it is the first thing she has ever owned.' },
+      c: [{ l: 'Give every person who joined in year one some extra shares', fx: { own: -1, morale: 14, hype: 2 }, flag: { anniv3: 'shares' }, t: 'Some of them cry. One says it is the first thing she has ever owned.' },
         { l: 'Throw a party for families, not just staff', fx: { cashPct: -1, morale: 10 }, flag: { anniv3: 'families' }, t: 'Children run between the desks. Parents finally see where the late nights went.' }] },
 
     /* ---------- the people behind the numbers ---------- */
@@ -120,8 +120,8 @@ export function storyHeart(G: any) {
       build: () => ({ title: 'You snapped at someone',
         text: `In a meeting, in front of everyone, you told ${G.cname('intern')} the work was useless. It wasn't. You were tired, and it was the nearest target.`,
         lines: [['hr', 'They\'re in the stairwell. They\'ve been there twenty minutes.']] }),
-      c: [{ l: 'Go to the stairwell and apologise properly', fx: { morale: 4 }, flag: { snapped: 'sorry' }, t: 'It is awkward and it matters. They come back to the meeting.' },
-        { l: 'Apologise in front of the same people', fx: { morale: 7, hype: -1 }, flag: { snapped: 'public' }, t: 'The room is quiet. Later, three people tell you they trust you more for it.' },
+      c: [{ l: 'Go to the stairwell and apologise properly', fx: { morale: 4, hype: -1 }, flag: { snapped: 'sorry' }, t: 'It is awkward and it matters. They come back to the meeting.' },
+        { l: 'Apologise in front of the same people', fx: { morale: 7, hype: -3 }, flag: { snapped: 'public' }, t: 'The room is quiet. Later, three people tell you they trust you more for it.' },
         { l: 'Let it pass. Everyone has bad days.', fx: { morale: -8 }, flag: { snapped: 'ignored' }, t: 'They stop speaking in meetings. Two months later they leave.' }] },
     { id: 'h_letter', arc: ['The people', 3, 4], when: () => (S().users || 0) > 5000 && mi() >= 8 && !fl('letter'),
       build: () => { const [who, story] = LETTER[S().sector] || LETTER[G.arch()] || LETTER.software; return { title: `A letter from ${who}`,

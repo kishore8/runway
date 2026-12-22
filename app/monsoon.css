@@ -665,3 +665,23 @@ body.stage .shell.ph-intro #below:has(.rw-setup){background:#081526f7!important;
  @keyframes closeDeal{0%{transform:translateX(var(--distance));opacity:0}80%{transform:translateX(0);opacity:1}}
  @keyframes sealPulse{0%{opacity:0;transform:scale(.65)}60%{opacity:1;transform:scale(1.13)}}
 }
+
+/* ---- decision options: one layout on every screen (popups, inbox, scenes, garage cards) ----
+   The label sits on top, then one line each for cost, what it helps and what it hurts. Options stack in one column so
+   the same line of each option can be compared, and every option has the same padding on all four sides. */
+#sheet .choices,body.stage .ph-garage #below .decision-card .choices{display:grid;grid-template-columns:minmax(0,1fr)!important;gap:10px;margin:14px 0 0}
+#sheet .choices>.btn,body.stage .shell #below .decision-card .choices>.btn{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;
+ width:100%;height:auto;min-height:48px!important;margin:0;padding:13px 16px!important;border-radius:12px!important;text-align:left;white-space:normal;overflow-wrap:anywhere;
+ font:600 15px/1.35 var(--fb)!important}
+#sheet .choices>.btn small,body.stage #below .decision-card .choices>.btn small{display:block;margin:0;font:400 13px/1.45 var(--fb);color:#c9d6e8;opacity:1}
+#sheet .choices>.btn small.pv,body.stage #below .decision-card .choices>.btn small.pv{display:grid;gap:3px}
+#sheet .choices>.btn small.ev-short,body.stage #below .decision-card .choices>.btn small.ev-short{color:#ff9d94}
+body.stage .shell.ph-garage #below .rw-partner .choices{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+body.stage .shell.ph-garage #below .rw-partner .choices>.btn{padding:12px!important}
+@media(max-width:760px){
+ #sheet .choices>.btn,body.stage .shell #below .decision-card .choices>.btn{padding:12px 14px!important}
+ body.stage .shell.ph-garage #below .rw-partner .choices>.btn{padding:12px 10px!important}
+}
+/* the filing reminder under the options: name, risk and next step on their own lines, like the options above it */
+body.stage .shell #below .rw-inspections .filing-next{display:grid;gap:3px;padding:12px 16px;text-align:left}
+body.stage .shell #below .rw-inspections .filing-next>*{display:block}

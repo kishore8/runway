@@ -13,7 +13,7 @@ import { LATER } from '../lib/engine/consequences.ts';
 import { readdirSync } from 'node:fs';
 
 const HIGHER = new Set(['cash', 'cashPct', 'users', 'usersPct', 'hype', 'morale', 'own', 'boardConf', 'fund', 'ops', 'opsCut', 'trust']);
-const PLAIN = new Set(['l', 't', 'fx', 'ops', 'opsCut', 'trust', 'm', 'need', 'id']);
+const PLAIN = new Set(['l', 't', 'fx', 'ops', 'opsCut', 'trust', 'm', 'need', 'id', 'pro', 'con']);
 const hidden = (c: any) => !!(c.odds || c.r || c.later || (LATER as any)[c.l] || c.flag || c.set || c.arc || c.act || c.x || c.next);
 /* an option's effects: its fx plus the operations score some cards keep beside it (ops, opsCut); no fx means nothing */
 const vec = (c: any) => {

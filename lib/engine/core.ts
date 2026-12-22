@@ -49,6 +49,7 @@ import * as LS from './listing.ts';
 import * as NV from './nerve.ts';
 import * as RS from './results.ts';
 import * as PV from './preview.ts';
+import * as TO from './tradeoffs.ts';
 import * as FM from './first-mistake.ts';
 import * as BD from './board.ts';
 import * as LP from './late-payment.ts';
@@ -1478,8 +1479,8 @@ const H: any[] = [
     title: 'A business paper wants your story',
     text: 'A reporter wants your founder story for the weekend edition.',
     c: [
-      { l: 'Tell your founder story', fx: { hype: 25, usersPct: 6 }, t: '{{tellReply}}' },
-      { l: 'Keep it about the product', fx: { hype: 10, usersPct: 3 }, t: 'Solid coverage.' },
+      { l: 'Tell your founder story', fx: { hype: 25, usersPct: 3, morale: -4 }, t: '{{tellReply}}' },
+      { l: 'Keep it about the product', fx: { hype: 6, usersPct: 5 }, t: 'Solid coverage.' },
     ],
   },
   {
@@ -1520,7 +1521,7 @@ const H: any[] = [
     title: 'T-Hub demo day',
     text: 'You are invited to present at a T-Hub demo day in front of investors and corporates.',
     c: [
-      { l: 'Present', fx: { hype: 15, usersPct: 3 }, t: 'Three investor meetings and a corporate pilot.' },
+      { l: 'Present', fx: { hype: 15, usersPct: 3, morale: -4 }, t: 'Three investor meetings and a corporate pilot.' },
       { l: 'Send a deck instead', fx: { hype: 3 }, t: 'A polite reply or two.' },
     ],
   },
@@ -4716,6 +4717,8 @@ function seatStep__() {
         {
           l: 'Leave the desks empty for now',
           fx: {},
+          pro: ['no new salary'],
+          con: [`the ${b} keeps working below its best`],
           t: 'The desks stay empty. You can hire from the Team screen any time.',
         },
       ],
@@ -5940,8 +5943,10 @@ function pick0(c: any) {
       w = rng() < p;
     laterAdd(c, w);
     const help = o && o.why.filter((x) => (w ? x.s > 0 : x.s < 0));
+    const price = w ? null : betPrice(c);
     return {
       ...(w ? c.win : c.lose),
+      ...(price ? { fx: { ...((c.lose && c.lose.fx) || {}), ...price.fx } } : {}),
       luck:
         (w ? 'It paid off.' : 'It did not pay off.') +
         (help && help.length ? ` ${w ? 'It helped that' : 'It hurt that'} ${whyTxt(help)}.` : ''),
@@ -6076,6 +6081,10 @@ function choose(i: any) {
   if (ch.need && !done(ch.need)) return toast(`First complete: ${RG(ch.need).name}`);
   S.notes = [];
   let r = pick(ch);
+  {
+    const price = priceNow(r.fx, ch);
+    if (price) r = { ...r, fx: { ...r.fx, ...price.fx }, t: `${r.t} It had a price: ${price.why}.` };
+  }
   if (card.id === 'copycat' && done('tm'))
     r = {
       ...r,
@@ -9591,6 +9600,11 @@ function situationKind(fx: any, c: any) {
   return kind === 'push' && ['legal', 'people'].includes(choiceDomain(c)) ? null : kind;
 }
 export function decisionAdvice(c: any) {
+  if (!S || !c) return '';
+  if (c.shut) return 'The company closes and this game ends.';
+  if (c.sell || c.pe) return `You walk away with ${money(payout(c.sell || c.pe))}, and this game ends.`;
+  if (c.retire || c.leader) return 'You step back, and this game ends.';
+  if (c.buyout) return `Costs ${money(c.buyout)}. You own the company again.`;
   if (!S?.clim || S.phase !== 'hq' || !c || c.odds) return '';
   if (c.fight) {
     const d = dealOutlook();
@@ -9610,23 +9624,8 @@ export function decisionAdvice(c: any) {
   return read.factors.sort((a, b) => Math.abs(b.m - 1) - Math.abs(a.m - 1))[0]?.why || '';
 }
 /** What a choice shows before it is taken: spend, cash after bills, what it is for, and what could go wrong. Rule in preview.ts. */
-export function choicePreview(c: any) {
-  if (
-    !S ||
-    !c ||
-    c.shut ||
-    c.sell ||
-    c.pe ||
-    c.retire ||
-    c.leader ||
-    c.fight ||
-    c.buyout ||
-    c.sme ||
-    c.mergeEq ||
-    c.defend ||
-    c.act === 'hire'
-  )
-    return null;
+export function choicePreview(c: any, m?: any) {
+  if (!S || !c || SPECIAL.some((k) => c[k]) || c.act === 'hire') return null;
   const W = { money, users: U() },
     hq = !!S.clim && S.phase === 'hq',
     cashNow = hq ? campaignCash(S) : Math.max(0, S.cash || 0);
@@ -9635,17 +9634,31 @@ export function choicePreview(c: any) {
     burn = hq ? Math.max(0, netBurn() + debtLoad()) : 0;
   } catch (e) {}
   /* a choice that can come back later says so, without saying how */
-  const later = !!(c.later || (LATER as any)[c.l]);
+  const later = !!(c.later || (LATER as any)[c.l]),
+    side = sidesOf(c, m),
+    add = (a: string[], b: string[]) => [...new Set([...a, ...b])];
   if (c.odds) {
-    if (!c.win && !c.lose) return null;
-    const p = PV.preview(
-      { win: fxR((c.win && c.win.fx) || {}), lose: fxR((c.lose && c.lose.fx) || {}), cashNow, burn },
-      W,
-    );
-    return { ...p, later, text: PV.line(p, W) };
+    const wfx = fxR((c.win && c.win.fx) || {}),
+      lost = betPrice(c),
+      lfx = fxR({ ...((c.lose && c.lose.fx) || {}), ...(lost ? lost.fx : {}) }),
+      ws = sidesOf(c.win || {}, m),
+      ls = sidesOf({ ...(c.lose || {}) }, m);
+    const p = PV.preview({ win: wfx, lose: lfx, cashNow, burn }, W);
+    /* what winning still costs, and what losing still brings, are part of the bet */
+    const ups = add(add(p.ups, ws.ups), [...PV.effects(wfx, W).downs, ...ws.downs]),
+      downs = add(add(p.downs, ls.downs), [...PV.effects(lfx, W).ups, ...ls.ups]);
+    return {
+      ...p,
+      ups,
+      downs,
+      later,
+      price: lost ? lost.why : '',
+      either: add(side.ups, side.downs),
+      text: PV.line(p, W),
+    };
   }
-  if (!c.fx) return later ? { ...PV.preview({ fx: {}, cashNow, burn }, W), later, text: '' } : null;
-  let fx = ctxFx(c.fx),
+  if (!c.fx && !later && !side.ups.length && !side.downs.length) return null;
+  let fx = ctxFx(c.fx || {}),
     read: any = null;
   if (hq) {
     const kind = situationKind(c.fx, c);
@@ -9654,8 +9667,150 @@ export function choicePreview(c: any) {
       fx = CX.applyTo(fx, read);
     }
   }
+  const price = priceNow(c.fx, c);
+  if (price) fx = { ...fx, ...price.fx };
   const p = PV.preview({ fx: fxR(fx), cashNow, burn, read }, W);
-  return p.spend || p.up || p.down || later ? { ...p, later, text: PV.line(p, W) } : null;
+  const ups = add(p.ups, side.ups),
+    downs = add(p.downs, side.downs);
+  return p.spend || ups.length || downs.length || later
+    ? { ...p, ups, downs, later, price: price ? price.why : '', either: [] as string[], text: PV.line(p, W) }
+    : null;
+}
+/* ---- no free options (rules in tradeoffs.ts): what an option that only helps costs this company today, and the effects an option carries outside its fx ---- */
+const SPECIAL = ['shut', 'sell', 'pe', 'retire', 'leader', 'fight', 'buyout', 'sme', 'mergeEq', 'defend'];
+function sidesOf(c: any, m?: any) {
+  const T = (f: any, d: any) => {
+      try {
+        const v = f();
+        return v == null || Number.isNaN(v) ? d : v;
+      } catch (e) {
+        return d;
+      }
+    },
+    e: TO.Extra = { pro: [...(c.pro || [])], con: [...(c.con || [])] },
+    L: any = S.lev || {},
+    hq = S.phase === 'hq',
+    who = m && m.pid ? (S.ppl || []).find((p: any) => p.id === m.pid) : null;
+  if (c.lev) {
+    if (c.lev.price != null) e.price = [L.price ?? 1, c.lev.price];
+    if (c.lev.disc != null) e.disc = [L.disc || 0, c.lev.disc];
+    if (c.lev.budget != null) e.budget = [L.budget || 0, c.lev.budget];
+  }
+  if (c.levB && L.budget) e.budget = [L.budget, Math.round(L.budget * c.levB)];
+  if (c.plan) e.months = c.plan.months || 2;
+  if (c.acct) {
+    const a = (S.accts || []).find((x: any) => x.id === c.acct.id);
+    if (a) e.acct = { n: a.n, sat: c.acct.sat, share: c.acct.share, leave: !!c.acct.leave, part: a.share };
+  }
+  e.allCustomers = c.acctAll;
+  if (!m || m.ops) e.ops = c.ops;
+  e.opsCut = c.opsCut;
+  e.opsPct = c.opsPct;
+  e.slow = c.slow;
+  e.build = !!c.build;
+  const role =
+    c.hire ||
+    c.alumHire?.role ||
+    (c.hireOps ? 'ops' : c.refer ? (who && who.role !== 'cofounder' ? who.role : 'eng') : '');
+  if (hq && role && ROLES[role]) {
+    e.hire = T(() => aRn(role), 'a new hire');
+    e.salary = T(() => hiringPreview(role)?.salary, 0);
+  }
+  if (who || c.trust) e.trust = c.trust;
+  e.person = who?.n;
+  if (c.promise) e.promise = c.promise.what;
+  e.leaves = c.act === 'leave';
+  e.check = !!(c.commitment || c.partnerPlan);
+  e.board = c.board;
+  if (c.loan) e.loan = [c.loan.amt, c.loan.emi || 0];
+  e.bridge = c.bridge;
+  e.stake = c.stake;
+  if (typeof c.cboost === 'string') e.city = c.cboost;
+  if (S.rival) {
+    e.rival = c.rv || (c.rivalHeat ? 0.05 : 0);
+    e.rivalName = S.rival.n;
+  }
+  if (c.fr && S.fr) e.investor = c.fr.d;
+  if (c.boot) {
+    e.pro!.push('you keep your shares and your say');
+    e.con!.push('growth is limited to what profits can fund');
+  }
+  if (c.again) e.con!.push('you cannot ask for more time again');
+  if (typeof c.x === 'string') {
+    const sz = c.sz || Math.max(200000, Math.round(T(() => arr(), 0) * 0.04));
+    if (c.x === 'spend') e.spend = Math.min(sz, Math.max(0, S.cash));
+    else if (c.x === 'plan') e.spend = Math.round(Math.max(0, S.cash) * 0.08);
+    else if (c.x === 'reskill') e.spend = Math.min(Math.round((T(() => heads(), 1) || 1) * 40000), Math.max(0, S.cash));
+    else if (c.x === 'save') e.save = sz;
+    else if (c.x === 'topup') e.save = sz * 4;
+    else if (c.x === 'loan') e.loan = [sz * 3, amort(sz * 3, 0.1, 24).emi];
+    else if (c.x === 'seat' || c.x === 'lose') e.seats = 1;
+    else if (c.x === 'automate') e.people = st('sup') * 0.5 >= 1 || st('ops') * 0.25 >= 1;
+    else if (c.x.startsWith('chdm:')) e.con!.push('you earn less on every sale');
+    else if (c.x.startsWith('chlk:')) {
+      e.pro!.push('the price is fixed for a year');
+      e.con!.push('you cannot switch partner for a year');
+    } else if (c.x.startsWith('chout:')) e.con!.push('you must find another partner');
+    if (c.x === 'automate' || c.x === 'reskill') e.pro!.push('support can handle more customers');
+  }
+  e.target = c.target;
+  return TO.sides(e, money);
+}
+/* the cost of an option that would otherwise be free, read from the company as it is now; shown before and charged after */
+function priceNow(fx: any, c: any) {
+  if (!S || !S.clim || !c || !fx || (S.phase !== 'hq' && S.phase !== 'garage')) return null;
+  if (c.odds || c.need || c.later || (LATER as any)[c.l] || SPECIAL.some((k) => c[k])) return null;
+  /* the angel and pilot cards compare their terms side by side on a screen of their own */
+  if (c.stake != null || c.flag?.pilot || c.flag?.pilotClosed || c.flag?.angelMet) return null;
+  /* a share of an empty bank account costs nothing, so it does not count as a cost */
+  if (fx.cashPct < 0 && S.cash <= 0) {
+    fx = { ...fx };
+    delete fx.cashPct;
+  }
+  if (!TO.free(fx) || sidesOf(c).downs.length) return null;
+  return TO.priceOf(fx, whereNow());
+}
+/* a bet that costs nothing to try and nothing to lose is not a bet: losing it costs the team's time */
+function betPrice(c: any) {
+  if (!S || !S.clim || !c || !c.odds || c.need || c.later || (LATER as any)[c.l] || SPECIAL.some((k) => c[k]))
+    return null;
+  if (c.stake != null || c.flag?.angelMet || (S.phase !== 'hq' && S.phase !== 'garage')) return null;
+  const hurts = (x: any) => {
+    const fx = (x && x.fx) || {};
+    return (
+      !!x &&
+      (Object.keys(fx).some((k) => (k === 'opsPct' ? fx[k] > 0 : fx[k] < 0) || k === 'layoff') ||
+        !!x.next ||
+        !!x.act ||
+        sidesOf(x).downs.length > 0)
+    );
+  };
+  if (hurts(c.win) || hurts(c.lose) || sidesOf({ ...c, odds: 0, win: 0, lose: 0 }).downs.length) return null;
+  return TO.lostBet(whereNow());
+}
+function whereNow(): TO.Where {
+  const T = (f: any, d: any) => {
+      try {
+        const v = f();
+        return v == null || Number.isNaN(v) ? d : v;
+      } catch (e) {
+        return d;
+      }
+    },
+    hq = S.phase === 'hq',
+    burning = hq ? T(() => netBurn() + debtLoad(), 0) : T(() => burn() - mrr(), 0);
+  return {
+    hq,
+    users: S.users || 0,
+    runway: burning > 0 ? Math.max(0, S.cash) / burning : 99,
+    morale: S.morale,
+    hype: S.hype,
+    growth: T(() => (mom() ?? NaN) * 100, null),
+    support: hq ? T(() => supCov(), 1) : 1,
+    full: hq ? T(() => S.users / Math.max(1, cap()), 0) : 0,
+    rival: S.rival ? S.rival.str || 0 : 0,
+    rivalName: (S.rival && S.rival.n) || '',
+  };
 }
 function rememberDecision(s: CX.Situation, read: CX.Read, title: string, pick: string, exposure: number) {
   const X = (S.cx = S.cx || { h: [], q: [], n: 0 });
@@ -9818,6 +9973,12 @@ function cxNow(): any {
   };
 }
 function cxFx(fx: any, c: any, title: any) {
+  const price = priceNow(fx, c),
+    r = cxFx0(fx, c, title);
+  if (!price) return r;
+  return { fx: { ...r.fx, ...price.fx }, note: `${r.note ? r.note + ' ' : ''}It had a price: ${price.why}.` };
+}
+function cxFx0(fx: any, c: any, title: any) {
   const out = ctxFx(fx);
   if (!fx || !S || !S.clim || S.phase !== 'hq') return { fx: out, note: '' };
   const kind = situationKind(fx, c);
@@ -12075,7 +12236,7 @@ const CHAL = [
             c: [
               {
                 l: 'Spend a week cleaning it up',
-                fx: { cash: -x, opsPct: -3, morale: -2 },
+                fx: { cash: -Math.round(x / 2), opsPct: -3, morale: -2 },
                 t: 'You pay this bill, and running costs fall for good.',
               },
               { l: 'Pay it and move on', fx: { cash: -x }, t: 'Paid. It will probably happen again.' },
@@ -12122,7 +12283,7 @@ const CHAL = [
               { l: 'Sign it', fx: { opsPct: 2 }, t: 'Same desks, higher rent.' },
               {
                 l: `Move to a cheaper building (${money(r0(x * 3))} to move)`,
-                fx: { cash: -r0(x * 3), morale: -5, opsPct: -1 },
+                fx: { cash: -r0(x * 3), hype: 2, opsPct: -3 },
                 t: 'A week of boxes and lost productivity. Rent is lower now.',
               },
               {
@@ -16309,6 +16470,8 @@ function rememberMsg(p: any) {
               {
                 l: `Let them join ${rival}`,
                 path: 'rival',
+                pro: ['one salary less'],
+                con: [`${rival} gets someone who knows your customers`],
                 act: 'leave',
                 fx: { morale: -4 },
                 trust: -5,
@@ -16319,6 +16482,7 @@ function rememberMsg(p: any) {
         {
           l: 'Keep the current role',
           path: 'stay',
+          pro: ['they stay for now'],
           fx: { morale: -2 },
           trust: -8,
           m: 'kept me in the same role',

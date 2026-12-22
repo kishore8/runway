@@ -20,7 +20,7 @@ export const H_MORE: HqEvent[] = [
   // ---- people ----
   {title:'Mass resignation after appraisals',when:S=>Object.values<any>(S.staff||{}).reduce((a:number,b:any)=>a+(+b||0),0)>=15,text:'Appraisal letters went out. Twelve people resigned the same week, saying raises of 6% are below the market.',c:[
    {l:'Run a mid-year correction (₹45L)',fx:{cash:-4500000,morale:14},t:'Most resignations are withdrawn. The finance team is not happy.'},
-   {l:'Hold the line, hire replacements',fx:{morale:-12,cashPct:-3},t:'Hiring and onboarding costs more than the raises would have.'}]},
+   {l:'Hold the line, hire replacements',fx:{morale:-12,cashPct:-1},t:'Hiring and onboarding costs more than the raises would have.'}]},
   {title:'Moonlighting discovered',text:'Three engineers are found working secretly for another company at night. One of them uses your code.',c:[
    {l:'Fire all three and lock down access',fx:{morale:-4,hype:-2,usersPct:-2},t:'Harsh, but the code is safe. Three empty desks slow the next release.'},
    {l:'Write a clear side-gig policy, fire only the one who used code',fx:{morale:4},later:'moonlightLeave',t:'People appreciate a fair rule written down.'},
