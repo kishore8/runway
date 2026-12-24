@@ -115,6 +115,13 @@ Measure repeats with `npm run repeats [companies] [from]`, and judgement with `n
 
 Hiring, building and upgrading say on the button what they leave in the bank ("leaves 7 months of cash"). A spend that would leave under three months of cash, or less than one month of costs, asks for a second tap in place; safe spends stay one tap. A hire still serving notice can be withdrawn for half the fee, work under way stopped for 80% (half once it is past halfway), and an order that has not started cancelled in full. Rules: `lib/engine/spend.ts`.
 
+## A building is called by a place
+
+Kits name buildings after the work done in them ("RBI Compliance", "Customer Care"). `lib/engine/place-names.ts` adds
+the word for the place wherever the name has none: Office (legal, sales, marketing), Centre (support, training), Lab
+(product, AI). Names that already hold a place word, and capacity buildings, are left alone. Write kit names as the
+work; the place word is added for you.
+
 ## A need opens the thing it asks for
 
 A "Right now" card, a need sign in the city and the note on a building's sheet all say what to do ("Build: Payments Lab").

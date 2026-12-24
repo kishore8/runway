@@ -44,12 +44,14 @@ test('building names read right inside a sentence', () => {
   assert.equal(buildIt('Dev Lab'), 'Build a Dev Lab');
   assert.equal(buildIt('Agronomy Lab'), 'Build an Agronomy Lab');
   assert.equal(buildIt('Standards and Import'), 'Set up Standards and Import');
+  assert.equal(buildIt('Standards and Import Office'), 'Build a Standards and Import Office');
   const texts: string[] = [];
   const read = (s: any) => { for (const m of (s.inbox || []).slice(0, 4)) texts.push(`${m.title}. ${m.text}`); };
   play(3501, 'diligent', 'regtech', 'Jurong', 2026, 'sg', undefined, { origin: 'returnee', onStep: read } as any);
   play(350, 'diligent', 'solar', 'Ibadan', 2026, 'ng', undefined, { origin: 'serial', onStep: read } as any);
   // before: "The Engineering opens.", "The Cloud Infrastructure goes live.", "Build a Standards and Import"
-  const bad = texts.filter((t) => /\bThe (Engineering|Cloud Infrastructure|Standards and Import|Design and Engineering) |\b(Build|build) an? [A-Z][\w ]* and |drop test|Retailers can finally stock/.test(t));
+  // since buildings are named as places (place-names.ts), "The Engineering Lab opens." and "Build a Standards and Import Office" are right
+  const bad = texts.filter((t) => /\bThe (Engineering|Cloud Infrastructure|Standards and Import|Design and Engineering) (opens|goes|is)\b|\b(Build|build) an? [A-Z][\w ]* and (?![\w ]*\b(Office|Centre|Lab)\b)|drop test|Retailers can finally stock/.test(t));
   assert.deepEqual([...new Set(bad)], []);
   assert.ok(texts.some((t) => Object.values(FIRSTS_BY_SECTOR.solar.r).some((x) => t.includes(x as string))), 'solar tells its own stories');
 });
