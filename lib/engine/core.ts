@@ -9893,6 +9893,7 @@ export function choicePreview(c: any, m?: any) {
       later,
       price: lost ? lost.why : '',
       either: add(side.ups, side.downs),
+      moves: { up: wfx, down: lfx },
       text: PV.line(p, W),
     };
   }
@@ -9913,7 +9914,8 @@ export function choicePreview(c: any, m?: any) {
   /* morale and hype stop at 100: a gain with no room left is not shown as one */
   fx = { ...fx };
   for (const k of ['morale', 'hype']) if (fx[k] > 0 && 100 - (S[k] || 0) < 1) delete fx[k];
-  const p = PV.preview({ fx: fxR(fx), cashNow, burn, read }, W);
+  const fin = fxR(fx),
+    p = PV.preview({ fx: fin, cashNow, burn, read }, W);
   const ups = add(p.ups, side.ups),
     downs = add(p.downs, side.downs);
   return p.spend || ups.length || downs.length || later
@@ -9926,6 +9928,7 @@ export function choicePreview(c: any, m?: any) {
         plan,
         planN: plan ? planInfo()?.n || '' : '',
         either: [] as string[],
+        moves: { up: fin, down: fin },
         text: PV.line(p, W),
       }
     : null;

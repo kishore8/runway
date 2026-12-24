@@ -88,3 +88,11 @@ When you add a sign, it must not name the plan, and it must point to one plan on
 Advice on the campus must be true. `keepers()` in `core.ts` tries one more of each building and job on the company as it is
 and names the one that keeps the most customers, with the number. Never tie advice to a building because it sounds right:
 labs were advised for low quality, hardly moved it, and the advice never went away.
+
+## The biggest gain is not free
+
+When one option clearly out-gains everything beside it, the difference costs something, taken from what the company is weakest at that day: a tired team, thin cash, or being unknown (`lib/engine/standout.ts`). The card shows the cost first and exactly that is charged. Close calls, bets and "least bad" options are left alone, and a gain with no room left (morale already at 100) counts for nothing.
+
+## How effects are shown
+
+No arrows on screen. Morale and hype are a small meter with words: where you stand and where the choice leaves you ("tired → steady"). Everything else is said in words (`lib/engine/effect-words.ts`). `preview.ts` still writes the arrow form, which tests and audits read. Gains are not green and losses are not red, so there is no colour to chase.

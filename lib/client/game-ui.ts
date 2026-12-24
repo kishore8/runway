@@ -9341,6 +9341,7 @@ ${waitDoHTML()}
 }
 /* ---------- the early months: co-founder terms, month result, decision card, your own move ---------- */
 import { launchCost } from '../engine/launch-cost.ts';
+import * as EW from '../engine/effect-words.ts';
 function partnerTerms(join: boolean) {
   const p = E.hiringPreview();
   if (!p) return join ? 'Give up 40% equity' : 'Keep all equity';
@@ -13564,6 +13565,25 @@ function decisionTag(c: any) {
   const note = E.decisionAdvice(c);
   return note ? '<small>' + esc(note) + '</small>' : '';
 }
+/* one effect on a choice: morale and hype as a small meter from where you stand to where it leaves you, the rest in words */
+function effectHTML(t: string, fx: any): string {
+  const m = EW.move(t);
+  if (!m) return esc(EW.plain(t));
+  const [name, n] = m;
+  if ((name === 'morale' || name === 'hype') && fx && Math.sign(fx[name] || 0) === Math.sign(n)) {
+    const x = EW.meter(name, S[name], fx[name]),
+      lo = Math.min(x.from, x.to),
+      hi = Math.max(x.from, x.to);
+    return `<span class="mt ${x.to < x.from ? 'less' : ''}" role="img" aria-label="${EW.LEVEL_NAME[name]}: ${esc(x.words)}"><b>${EW.LEVEL_NAME[name]}</b><i class="mt-bar"><i style="width:${lo.toFixed(0)}%"></i><u style="left:${lo.toFixed(0)}%;width:${Math.max(4, hi - lo).toFixed(0)}%"></u></i><em>${esc(x.words)}</em></span>`;
+  }
+  return esc(EW.said(name, n));
+}
+/* the words of a side, and its meters (a meter says its own direction, so it needs no For or Against) */
+function effectParts(list: string[], fx: any): { words: string; meters: string } {
+  const parts = list.map((t) => effectHTML(t, fx)),
+    isMeter = (h: string) => h.startsWith('<span class="mt');
+  return { words: parts.filter((h) => !isMeter(h)).join(', '), meters: parts.filter(isMeter).join('') };
+}
 /* before the choice: what it spends, what is left after bills, what it is for and what could go wrong (lib/engine/preview.ts) */
 function choiceTag(c: any, m?: any, all?: any[]) {
   let p: any = null,
@@ -13571,8 +13591,8 @@ function choiceTag(c: any, m?: any, all?: any[]) {
   try {
     side = E.choiceSides(c, all || m?.c, m);
   } catch (e) {}
-  const pro = side.pro ? `<span class="pv-up"><b class="pv-side">For</b> ${esc(side.pro)}</span>` : '',
-    con = side.con ? `<span class="pv-dn"><b class="pv-side">Against</b> ${esc(side.con)}</span>` : '';
+  const pro = side.pro ? `<span class="pv-up"><b class="pv-side">For</b> ${esc(EW.plain(side.pro))}</span>` : '',
+    con = side.con ? `<span class="pv-dn"><b class="pv-side">Against</b> ${esc(EW.plain(side.con))}</span>` : '';
   try {
     p = E.choicePreview && E.choicePreview(c, m);
   } catch (e) {}
@@ -13584,7 +13604,8 @@ function choiceTag(c: any, m?: any, all?: any[]) {
           ? ''
           : '<small class="pv"><span class="muted">No cost now, and nothing improves</span></small>'
     }`;
-  /* one line each, always in the same order: chance, cost, what it helps, what it hurts */
+  let meters = '';
+  /* one line each, always in the same order: chance, cost, what it helps, what it hurts, where it leaves morale and hype */
   const bits: string[] = [],
     over = c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash);
   if (c.odds) bits.push(`<span>${oddsText(c)}</span>`);
@@ -13616,32 +13637,49 @@ function choiceTag(c: any, m?: any, all?: any[]) {
     !/cost|salar|pay|repay|give up|month/i.test(downs.join(' '))
   )
     bits.push('<span>Costs nothing today</span>');
-  if (ups.length)
-    bits.push(
-      `<span class="pv-up"><b class="pv-side">${p.bet ? 'If it works' : 'For'}</b> ${esc(ups.join(', '))}${p.because ? ` (${esc(p.because)})` : ''}</span>`,
-    );
-  if (pro) bits.push(pro);
-  if (downs.length)
-    bits.push(
-      `<span class="pv-dn"><b class="pv-side">${p.bet ? 'If not' : 'Against'}</b> ${esc(downs.join(', '))}${p.price ? ` (${esc(p.price)})` : ''}</span>`,
-    );
+  const good = effectParts(ups, p.moves?.up),
+    bad = effectParts(downs, p.moves?.down),
+    because = p.because ? esc(p.because) : '';
+  if (p.bet) {
+    /* a bet has two outcomes, so each keeps its meters under its own name */
+    if (ups.length)
+      bits.push(
+        `<span class="pv-up"><b class="pv-side">If it works</b> ${good.words}${because ? ` (${because})` : ''}${good.meters}</span>`,
+      );
+    if (pro) bits.push(pro);
+    if (downs.length)
+      bits.push(
+        `<span class="pv-dn"><b class="pv-side">If not</b> ${bad.words}${p.price ? ` (${esc(p.price)})` : ''}${bad.meters}</span>`,
+      );
+  } else {
+    if (good.words || because)
+      bits.push(
+        `<span class="pv-up"><b class="pv-side">For</b> ${good.words && because ? `${good.words} (${because})` : good.words || because}</span>`,
+      );
+    if (pro) bits.push(pro);
+    if (bad.words || p.price)
+      bits.push(
+        `<span class="pv-dn"><b class="pv-side">Against</b> ${bad.words && p.price ? `${bad.words} (${esc(p.price)})` : bad.words || esc(p.price)}</span>`,
+      );
+    if (good.meters || bad.meters) meters = `<span class="pv-meters">${good.meters}${bad.meters}</span>`;
+  }
   if (con) bits.push(con);
-  if (p.either && p.either.length) bits.push(`<span>Either way: ${esc(p.either.join(', '))}</span>`);
+  if (p.either && p.either.length) bits.push(`<span>Either way: ${esc(EW.plain(p.either.join(', ')))}</span>`);
   if (p.later) bits.push('<span class="pv-dn">This can come back later</span>');
   if (p.plan > 0)
     bits.push(`<span class="pv-plan">Fits your plan (${esc(p.planN.toLowerCase())}): works better</span>`);
   if (p.plan < 0) bits.push(`<span class="pv-plan off">Goes against your plan (${esc(p.planN.toLowerCase())})</span>`);
+  if (meters) bits.push(meters);
   return `<small class="pv">${bits.join('')}</small>`;
 }
 /* an answer to an investor: what it does to their confidence, and what it costs (lib/engine/pitch-stance.ts) */
 function pitchTag(a: any, i: number) {
   const o = E.pitchOutlook && E.pitchOutlook(i);
   if (!o) return a[2] && a[2] !== 'team' && a[2] !== 'hype' ? '<small>A gamble</small>' : '';
-  const ar = (v: number) => (v > 0 ? '↑' : '↓').repeat(Math.abs(v) >= 14 ? 3 : Math.abs(v) >= 8 ? 2 : 1),
-    why = o.why ? ` (${esc(o.why)})` : '';
+  const why = o.why ? ` (${esc(o.why)})` : '';
   if (o.odds < 1)
-    return `<small class="pv"><span>${E.oddsWord(o.odds)}${why}</span><span class="pv-up"><b class="pv-side">If it works</b> confidence ${ar(o.win)}</span><span class="pv-dn"><b class="pv-side">If not</b> confidence ${ar(o.lose)}</span></small>`;
-  return `<small class="pv"><span class="pv-up"><b class="pv-side">For</b> confidence ${ar(o.win)}</span><span class="pv-dn"><b class="pv-side">Against</b> ${o.morale ? `morale ↓${why}, and it comes back if you miss it` : `a lower price${why}`}</span></small>`;
+    return `<small class="pv"><span>${E.oddsWord(o.odds)}${why}</span><span class="pv-up"><b class="pv-side">If it works</b> ${EW.warmth(o.win)}</span><span class="pv-dn"><b class="pv-side">If not</b> ${EW.warmth(o.lose)}</span></small>`;
+  return `<small class="pv"><span class="pv-up"><b class="pv-side">For</b> ${EW.warmth(o.win)}</span><span class="pv-dn"><b class="pv-side">Against</b> ${o.morale ? `the team worries${why}, and it comes back if you miss it` : `a lower price${why}`}</span></small>`;
 }
 function dealTag(sh: any) {
   const d = E.dealOutlook(sh.id);
