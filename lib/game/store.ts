@@ -12,7 +12,7 @@ import { LESSON_FOR, founderDNA } from '@/lib/engine/core';
 import { recordPoints, raidColumns, addRep, currentLiveEvent } from '@/lib/game/endless';
 import { injectLive, injectShock } from '@/lib/engine/core';
 import { activeShocks } from '@/lib/game/shocks';
-import { concerns } from '@/lib/engine/shock';
+import { concerns, reaches } from '@/lib/engine/shock';
 import { ADS_ENABLED } from '@/lib/ads-config';
 
 import type { Slot } from '@/lib/game/slot';
@@ -255,7 +255,7 @@ export async function refresh(userId: string, row: GameRow, now: number) {
   let state = await resolveAi(userId, adv.state, events, now);
   if (live) state = injectLive(state, { id: live.id, headline: live.headline, card: live.card }, now).state;
   // market news from the admin page: one at a time, and only when nothing else is open
-  const next = shocks.find((x) => !((state as any).tradeSeen || []).includes(x.id) && concerns(x, String((state as any).sector)));
+  const next = shocks.find((x) => !((state as any).tradeSeen || []).includes(x.key || x.id) && concerns(x, String((state as any).sector)) && reaches(x, state.phase));
   if (next) state = injectShock(state, next, now).state;
   if (streak) state = grantDaily(state, streak, now).state;
   // A refresh only writes when something happened, or once a minute so time keeps moving on the

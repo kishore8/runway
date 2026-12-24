@@ -7,8 +7,9 @@
  *
  * Pure rules: core.ts reads the company, adds the card and keeps the effect (S.shock) in the running costs.
  */
-export type ShockKind = 'cost_up' | 'cost_down' | 'demand_up' | 'demand_down';
-export type Shock = { id: string; kind: ShockKind; title: string; text: string; /** 5..40: how far prices or demand move */ pct: number; /** 2..12 months */ months: number; sectors: string[] };
+import { storyChoices, type Every, type StoryCard } from './story-news.ts';
+export type ShockKind = 'cost_up' | 'cost_down' | 'demand_up' | 'demand_down' | 'story';
+export type Shock = { id: string; kind: ShockKind; title: string; text: string; /** 5..40: how far prices or demand move */ pct: number; /** 2..12 months */ months: number; sectors: string[]; /** a written scenario: its choices */ card?: StoryCard | null; every?: Every; stage?: 'campus' | 'garage' | 'all'; /** which week or month this is, for one that repeats; the id otherwise */ key?: string };
 export type Standing = {
   co: string; users: string; cash: number; /** one month of the costs that move */ costs: number; runway: number; profitable: boolean;
   heads: number; price: number; rival: string; rivalStr: number; money: (n: number) => string;
@@ -28,6 +29,7 @@ export function hand(w: Standing): number {
 export function shockCard(s: Shock, w: Standing): any {
   const pct = cl(Math.round(s.pct), 5, 40), months = cl(Math.round(s.months), 2, 12), tight = !w.profitable && w.runway < TIGHT;
   const base = { title: s.title, text: s.text, shock: s.id, nomore: 1 };
+  if (s.kind === 'story') return { ...base, c: storyChoices(s.card || { c: [] }, w.costs) };
   if (s.kind === 'cost_up') {
     const ahead = Math.round((w.costs * months * 0.55) / 1000) * 1000, passed = Math.round(cl(w.price * (1 + (pct * 0.5) / 100), 0.5, 2) * 100) / 100;
     const c: any[] = [
@@ -64,5 +66,7 @@ export function shockCard(s: Shock, w: Standing): any {
 
 /** Sectors this news is for: an empty list means every trade. */
 export const concerns = (s: Pick<Shock, 'sectors'>, sector: string) => !s.sectors?.length || s.sectors.includes(sector);
+/** Written scenarios can reach the garage; news about costs and demand needs a campus. */
+export const reaches = (s: Pick<Shock, 'kind' | 'stage'>, phase: string) => (phase === 'hq' ? s.stage !== 'garage' : phase === 'garage' ? s.kind === 'story' && (s.stage === 'garage' || s.stage === 'all') : false);
 /** How the running costs move this month. */
 export const costMul = (h: { pct: number; until: number }[] | null | undefined, mi: number) => (h || []).reduce((m, x) => (x.until > mi ? m * (1 + x.pct / 100) : m), 1);

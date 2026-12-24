@@ -35,3 +35,15 @@ test('play goes on when the table is not there yet', async () => {
   db.fail = (q) => (q.table === 'market_shocks' ? 'relation does not exist' : null);
   assert.deepEqual(await activeShocks(), []);
 });
+
+test('a written scenario is sent with its choices, and a lopsided one is refused', async () => {
+  const c = [{ l: 'Tell everyone', t: 'Nobody leaves.', fx: { morale: 6, hype: -4 } }, { l: 'Say nothing', t: 'It shows.', fx: { morale: -5, usersPct: 3 } }];
+  const story = { ...news, kind: 'story', sectors: [], every: 'week', stage: 'all', card: { c } };
+  assert.equal((await call(story)).status, 200);
+  const [x] = await activeShocks();
+  assert.equal(x.card!.c.length, 2);
+  assert.match(x.key!, /:w\d+$/);
+  const free = await call({ ...story, card: { c: [{ ...c[0], fx: { morale: 6 } }, { ...c[1], fx: { morale: 1 } }] } });
+  assert.equal(free.status, 400);
+  assert.match((await free.json()).error, /nobody would pick/);
+});

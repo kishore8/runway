@@ -14,8 +14,8 @@ export default async function Market() {
     <>
       <SiteHeader />
       <main className="wrap" style={{ maxWidth: 760, margin: '0 auto', padding: 16 }}>
-        <h1>Market news</h1>
-        <p className="muted">Every campus company in the trades you pick meets this once, as a decision. What they can do about it depends on their cash, size and runway.</p>
+        <h1>Send to players</h1>
+        <p className="muted">Send market news, or write any scenario of your own. Players meet it as a decision the next time they open the game.</p>
         <MarketDesk sectors={SECTORS.filter((s: any) => !s.hidden).map((s: any) => ({ id: s.id, name: s.name }))} />
       </main>
     </>
