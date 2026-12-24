@@ -47,6 +47,7 @@ import * as MK from './market.ts';
 import { negotiation } from './negotiation.ts';
 import * as LS from './listing.ts';
 import * as Worth from './share-value.ts';
+import * as Tower from './tower.ts';
 import { concerns, costMul, shockCard, type Shock } from './shock.ts';
 import { placesFor } from './first-place.ts';
 import { leads as deckLeads, type Lead } from './deck-lead.ts';
@@ -2896,7 +2897,7 @@ export function deskMap() {
   for (const b of S.b || []) {
     if (b.t !== 'hq' && WROLE()[b.t] && b.lvl > 0 && cityOf(b.i) != null) work++;
   }
-  const hqD = 3 + hqL() * 3 + (flagship() ? 6 : 0);
+  const hqD = 3 + hqL() * 3 + (flagship() ? 6 : 0) + Math.round(8 * Tower.worth(S.tower, 'desks'));
   m[home].desks = hqD + Math.min(work, Math.ceil(hqD / 2));
   for (const c of cs) if (c !== home) m[c].desks = cityDesks(c);
   return m;
@@ -3192,7 +3193,12 @@ const mrrMain = () =>
   );
 const mrr = () => mrrMain() + divRev();
 const arr = () => mrr() * 12;
-const grossCapacity = () => Math.round((5000 + sum('farm') * 8000 * bw('farm') + sum('wh') * 5000 * bw('wh')) * RCH());
+const grossCapacity = () =>
+  Math.round(
+    (5000 + sum('farm') * 8000 * bw('farm') + sum('wh') * 5000 * bw('wh')) *
+      (1 + 0.06 * Tower.worth(S.tower, 'line')) *
+      RCH(),
+  );
 function assignedCapacity() {
   if (!S.sharedUnit || S.phase !== 'hq') return 0;
   const unit = divById(S.sharedUnit.id);
@@ -4048,7 +4054,13 @@ const flagOK = () => S.phase === 'hq' && (S.listed || S.wasListed || S.goal >= 3
 const flagship = () => hqL() >= 7;
 const maxL = (t: any, c: any) => {
   const br = c != null && c !== S.city;
-  return t === 'hq' ? (br ? hqL() : flagOK() ? 7 : 6) : Math.min(7, cityL(c) + 1);
+  return t === 'hq'
+    ? br
+      ? hqL()
+      : flagOK()
+        ? 7
+        : 6
+    : Math.min(7, cityL(c) + 1) + (br || cityL(c) < 7 ? 0 : Tower.lift(S.tower));
 };
 const maxN = (t: any, c: any) => (t === 'hq' ? 1 : !bOK(t) ? 0 : cityL(c) + (t === 'farm' ? 1 : 0));
 const defense = (c: any) => {
@@ -4608,6 +4620,7 @@ export const bldUpkeep = () =>
     : 0;
 const opsCost = () =>
   (flagship() ? Math.max(1e6, Math.round(mrr() * 0.015)) : 0) +
+  Math.round(mrr() * Tower.keep(S.tower)) +
   Math.round(
     mrr() *
       ((1 - GMR()) * (1 + (cityMul('ops') - 1) * 0.25) + 0.06 * cityMul('ops')) *
@@ -10596,7 +10609,7 @@ function upgrade(i: any, order = false) {
           ? needHQ(
               'Your next office, the Flagship HQ, opens after your Series B or a listing. It adds desks and an R&D lab that builds two products at once.',
             )
-          : toast('HQ is at its highest level')
+          : toast('Your HQ is complete. From here it grows by the floor.')
       : needHQ(
           `${bname(b.t)} cannot go above ${br ? `your ${ci} office` : 'your HQ'}'s level. Upgrade ${br ? 'that office' : 'HQ'} first.`,
           ci,
@@ -10611,6 +10624,61 @@ function upgrade(i: any, order = false) {
   stat('upgrade');
   save();
   render();
+}
+/* ---------- the tower: floors on top of the flagship (rules in tower.ts) ---------- */
+export function towerInfo() {
+  if (!S || S.phase !== 'hq' || !flagship()) return null;
+  const n = Tower.floorsOf(S.tower),
+    price = Math.round(Tower.floorCost(baseCost('hq', 7), n) * (S.infl || 1)),
+    wait = Math.max(0, (S.tower?.at || 0) - (S.mi || 0));
+  const plans = Tower.plans(S.tower, hash(`${S.name}|${S.co}|tower`)).map((k) => {
+    const have = (S.tower?.f || []).filter((x: any) => x === k).length;
+    return { id: k, ...Tower.FLOORS[k], have };
+  });
+  return {
+    n,
+    price,
+    wait,
+    plans,
+    lift: Tower.lift(S.tower),
+    toLift: Tower.LIFT - (n % Tower.LIFT),
+    can: S.cash >= price,
+  };
+}
+function addFloor(id: any) {
+  const t = towerInfo();
+  if (!t) return 'not now';
+  if (t.wait) return no(`The builders finish the last floor in ${t.wait} month${t.wait === 1 ? '' : 's'}.`);
+  const p = t.plans.find((x) => x.id === id);
+  if (!p) return 'bad floor';
+  if (S.cash < t.price) return toast('Not enough cash');
+  if (!cashKeep(t.price)) return 'keep';
+  S.cash -= OUT(t.price, 'build', `Tower: ${p.n.toLowerCase()}`);
+  hbNudge('capex', 1, 0.1);
+  const lifted = Tower.lift(S.tower);
+  S.tower = { f: [...(S.tower?.f || []), p.id], at: (S.mi || 0) + Tower.GAP };
+  ap(p.now, p.n);
+  stat('upgrade');
+  const n = Tower.floorsOf(S.tower),
+    title = Tower.TITLES[n];
+  log(`Floor ${n} of the ${S.co} tower: ${p.n.toLowerCase()}. ${p.t}`, 'good');
+  if (Tower.lift(S.tower) > lifted)
+    log(`Every other building on your home campus can now go to level ${7 + Tower.lift(S.tower)}.`, 'good');
+  if (title) {
+    S.hype = clamp(S.hype + 6);
+    celebrate('tower', `${n} floors`, `The ${S.co} tower is ${title}.`);
+    news('hq', `The ${S.co} tower in ${S.city} reached ${n} floors above its headquarters`);
+  }
+  save();
+  render();
+}
+/* what the floors do every month: the school lifts a team that is not already happy, the deck keeps the name in the air */
+function towerStep() {
+  if (!S.tower) return;
+  const s = Tower.worth(S.tower, 'school'),
+    d = Tower.worth(S.tower, 'deck');
+  if (s && S.morale < 75) S.morale = clamp(S.morale + Math.min(3, s));
+  if (d && S.hype < 65) S.hype = clamp(S.hype + Math.min(3, d));
 }
 function collect(i: any) {
   const b = S.b.find((x: any) => x.i === i);
@@ -12250,6 +12318,7 @@ const supCov = () =>
       sum('hub') * 2500 * bw('hub') +
       (S.clim ? fndrs() * 1500 : 0) +
       (S.aiSup || 0) +
+      6000 * Tower.worth(S.tower, 'care') +
       (S.supportShift?.until > S.mi ? S.supportShift.extra : 0) +
       (deployed('sup') ? 4000 * CH.aiQuality(S.sector, baseOf(S.sector), sec().grp, 'sup') : 0)) /
       Math.max(1, UB()),
@@ -12257,7 +12326,7 @@ const supCov = () =>
 const mQual = () =>
   MK.quality({
     builders: st('eng') * rw('eng') + st('pm') * rw('pm') + 0.5 * st('des') * rw('des') + (S.clim ? fndrs() : 0),
-    labs: sum('lab') * bw('lab') + sum('ai') * bw('ai'),
+    labs: sum('lab') * bw('lab') + sum('ai') * bw('ai') + 1.5 * Tower.worth(S.tower, 'lab'),
     supportCover: supCov(),
     morale: S.morale,
     users: UB(),
@@ -17541,6 +17610,7 @@ function opsApply(c: any, r: any, late: any) {
 }
 function climStep() {
   paidMonth();
+  towerStep();
   standingBudget();
   standingStep();
   pipeStep();
@@ -18374,6 +18444,7 @@ const ACTIONS = {
     if (S.phase !== 'hq' || i == null || !S.b.some((b: any) => b.i === i)) return 'bad building';
     return upgrade(i, a.on === true);
   },
+  floor: (a: any) => addFloor(a.id),
   buyRival: () => buyRival(),
   taps: (a: any) => {
     const tc = Array.isArray(a.tc) && a.tc.length === 8 ? a.tc.map((x: any) => int(x, 0, 999) || 0) : null;
