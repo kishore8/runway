@@ -48,7 +48,7 @@ import { negotiation } from './negotiation.ts';
 import * as LS from './listing.ts';
 import * as Worth from './share-value.ts';
 import * as Tower from './tower.ts';
-import { concerns, costMul, shockCard, type Shock } from './shock.ts';
+import { concerns, costMul, reaches, shockCard, type Shock } from './shock.ts';
 import { placesFor } from './first-place.ts';
 import { leads as deckLeads, type Lead } from './deck-lead.ts';
 import { missingSides, type Seen as OptionSeen } from './opportunity.ts';
@@ -3249,7 +3249,8 @@ export function partnerBrings() {
 }
 const garagePay = (team: number) => Math.round(team * 120000 * cityMul('sal') * salCut());
 const salG = () => garagePay(S.team),
-  opsG = () => Math.round((90000 + sec().extra) * cityMul('ops') * (S.opsAdj || 1) * fxCost());
+  opsG = () =>
+    Math.round((90000 + sec().extra) * cityMul('ops') * (S.opsAdj || 1) * fxCost() * costMul(S.tradeHits, S.mi || 0));
 const burn = () => salG() + opsG() + lev().budget + cogs(mrr());
 const baseCost = (t: any, l: any) => B[t].base * 2.3 ** (l - 1);
 const cost = (t: any, l: any) => Math.round(baseCost(t, l) * (S?.infl || 1));
@@ -6217,6 +6218,7 @@ function choose(i: any) {
     const f2 = r.flag || ch.flag;
     if (f2) setFlags(f2);
   }
+  tradeHit(card.title, r.shock || ch.shock);
   finishMonth(card, ch.l, r);
 }
 function finishMonth(card: any, pickL: any, r: any) {
@@ -10444,17 +10446,7 @@ function evChoose0(i: any) {
     if (c.levB) lev().budget = Math.round((lev().budget * c.levB) / 1000) * 1000;
     {
       /* news that hit the whole trade: the running costs move for some months (shock.ts) */
-      const h = r.shock || c.shock;
-      if (h) {
-        S.tradeHits = [
-          ...(S.tradeHits || []).filter((x: any) => x.until > (S.mi || 0)),
-          { n: M.e.title, pct: h.pct, until: (S.mi || 0) + h.months },
-        ];
-        log(
-          `Running costs ${h.pct > 0 ? 'up' : 'down'} ${Math.abs(h.pct)}% for ${h.months} months: ${M.e.title}.`,
-          h.pct > 0 ? 'bad' : 'good',
-        );
-      }
+      tradeHit(M.e.title, r.shock || c.shock);
     }
     if (c.bp) {
       const lr = lastM();
@@ -20063,6 +20055,18 @@ export function grantBoost(state: GameState, secs: number, now: number) {
   return finish(now);
 }
 
+/* running costs move by a percentage for some months, because of news or a scenario */
+function tradeHit(n: string, h: { pct: number; months: number } | undefined) {
+  if (!h) return;
+  S.tradeHits = [
+    ...(S.tradeHits || []).filter((x: any) => x.until > (S.mi || 0)),
+    { n, pct: h.pct, until: (S.mi || 0) + h.months },
+  ];
+  log(
+    `Running costs ${h.pct > 0 ? 'up' : 'down'} ${Math.abs(h.pct)}% for ${h.months} month${h.months === 1 ? '' : 's'}: ${n}.`,
+    h.pct > 0 ? 'bad' : 'good',
+  );
+}
 /** News for a whole trade, sent from the admin page: each campus company it concerns meets it once, as a decision. */
 export function injectShock(state: GameState, sh: Shock, now: number) {
   bind(clone(state));
@@ -20073,30 +20077,43 @@ export function injectShock(state: GameState, sh: Shock, now: number) {
     S.ts = ts;
     return r;
   };
+  const key = sh.key || sh.id,
+    campus = S.phase === 'hq';
   /* wait for a quiet moment instead of replacing a decision that is already open */
-  if (S.phase !== 'hq' || !S.clim || seen.includes(sh.id) || !concerns(sh, S.sector) || M || S.pendingEv) return done();
-  seen.push(sh.id);
-  if (seen.length > 40) seen.shift();
-  const L = lev();
-  setM({
-    k: 'event',
-    e: {
+  if (!S.clim || seen.includes(key) || !concerns(sh, S.sector) || !reaches(sh, S.phase) || M || S.pendingEv)
+    return done();
+  /* a new founder gets their first months in peace */
+  if (!campus && ((S.mi || 0) < 6 || S.q?.includes('live'))) return done();
+  const L = lev(),
+    e = {
       ...shockCard(sh, {
         co: S.co,
         users: U().toLowerCase(),
-        cash: campaignCash(S),
-        costs: Math.max(20000, opsCost() - L.budget),
+        cash: campus ? campaignCash(S) : Math.max(0, S.cash),
+        costs: Math.max(20000, campus ? (sh.kind === 'story' ? monthCosts() : opsCost() - L.budget) : burn()),
         runway: runwayM(),
         profitable: !(netBurn() > 0),
-        heads: heads(),
+        heads: campus ? heads() : S.team || 1,
         price: L.price || 1,
         rival: S.rival?.n || '',
         rivalStr: S.rival?.str || 0,
         money,
       }),
-      why: `Why now: this is hitting every ${sec().name.toLowerCase()} company this week.`,
-    },
-  });
+      why:
+        sh.kind === 'story'
+          ? sh.sectors?.length
+            ? `Why now: this is happening to ${lcN(sec().name)} companies everywhere.`
+            : 'Why now: every founder is facing this today.'
+          : `Why now: this is hitting every ${lcN(sec().name)} company this week.`,
+    };
+  if (e.c.length < 2) return done();
+  seen.push(key);
+  if (seen.length > 60) seen.shift();
+  if (campus) setM({ k: 'event', e });
+  else {
+    S.liveCard = { ...e, id: 'live', live: 1, ai: 0 };
+    S.q = ['live', ...(S.q || []).filter((x: any) => x !== 'live')];
+  }
   return done();
 }
 /** What is moving the running costs from outside, for the Finances screen. */
