@@ -22,6 +22,7 @@ import {
   heads,
   hv,
   inboxAdd,
+  lcN,
   lev,
   log,
   money,
@@ -248,9 +249,9 @@ export function rivalBrain__() {
       r.q = Math.min(1.3, Math.round((r.q + 0.06) * 1000) / 1000);
       const inv = Math.max(200000, Math.round(mrr() * 0.2));
       inboxAdd({
-        title: `${r.n} copied your ${bname(x.t).toLowerCase()}`,
+        title: `${r.n} copied your ${lcN(bname(x.t))}`,
         from: r.n,
-        text: `${r.n} launched their own version of what made your ${bname(x.t).toLowerCase()} work. Customers can now get something similar from them.`,
+        text: `${r.n} launched their own version of what made your ${lcN(bname(x.t))} work. Customers can now get something similar from them.`,
         exp: mi + 2,
         c: [
           {
@@ -317,7 +318,7 @@ export function rivalBrain__() {
             lev: { price: Math.max(0.7, Math.round((lev().price - 0.1) * 100) / 100) },
             t: 'You hold your customers. Margins get thinner.',
           },
-          { l: 'Hold your price and lean on quality', fx: { hype: 2 }, t: 'Bargain hunters try them. Many come back.' },
+          { l: 'Hold your price and lean on quality', fx: { hype: 4, usersPct: -2 }, t: 'Bargain hunters try them. Many come back.' },
         ],
       }),
     );
