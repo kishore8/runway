@@ -54,7 +54,7 @@ function does(k: Focus, fx: Fx, o: Option, cash: number): number {
   const won = n(f.usersPct) + (n(f.users) / 200);
   return k === 'cash' ? money * 100
     : k === 'team' ? n(f.morale)
-    : k === 'service' ? n(o.ops) * 0.8 + (/^(capacity|stretched|supply|cost|unhappy|wants)$/.test(o.cure || '') ? 5 : 0) + (o.crew ? 4 : 0) + n(f.morale) * 0.35 - Math.max(0, won) * 0.8 + Math.min(0, won) * 0.3
+    : k === 'service' ? n(o.ops) * 0.8 + (/^(capacity|stretched|supply|cost|unhappy|wants)$/.test(o.cure || '') ? 5 : 0) + (o.crew ? 4 : 0) + n(f.morale) * 0.15 - Math.max(0, won) * 1.2 + Math.min(0, won) * 0.3
     : k === 'room' ? money * 60 - Math.max(0, won) * 0.5
     : k === 'name' ? n(f.hype)
     : won + n(f.mrrPct) + n(f.hype) * 0.25;
@@ -79,6 +79,6 @@ export const learn = (form: number, s: number) => clamp(form + 0.2 * (s - form),
 /** Form fades when nothing is decided. */
 export const fade = (form: number) => form * 0.97;
 /** Growth and lost customers, multiplied by these. */
-export const pace = (form: number) => 1 + (form < 0 ? 0.55 : 0.8) * clamp(form, -1, 1);
-export const keep = (form: number) => 1 - 0.35 * clamp(form, -1, 1);
+export const pace = (form: number) => 1 + (form < 0 ? 0.6 : 1.1) * clamp(form, -1, 1);
+export const keep = (form: number) => 1 - 0.45 * clamp(form, -1, 1);
 export const word = (form: number): string => (form >= 0.45 ? 'sharp' : form >= 0.15 ? 'good' : form > -0.15 ? 'steady' : form > -0.45 ? 'slipping' : 'off the point');
