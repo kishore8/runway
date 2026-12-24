@@ -8098,6 +8098,11 @@ function setHTML(el: any, h: any) {
   )
     drawer.open = false;
   el._h = h;
+  if (el.id === 'sheet' || el.id === 'below') {
+    fit(el);
+    /* the room under the top bar is only known after the stage is laid out */
+    if (el.querySelector('.decide')) requestAnimationFrame(() => requestAnimationFrame(() => fit(el)));
+  }
   if (el.id === 'side' || el.id === 'below' || el.id === 'sheet' || el.id === 'sh') linkify(el);
   for (const id in keep) {
     const i = el.querySelector('#' + id);
@@ -9494,6 +9499,7 @@ ${waitDoHTML()}
 /* ---------- the early months: co-founder terms, month result, decision card, your own move ---------- */
 import { launchCost } from '../engine/launch-cost.ts';
 import * as EW from '../engine/effect-words.ts';
+import { fit, readAll } from './decide-fit.ts';
 function partnerTerms(join: boolean) {
   const p = E.hiringPreview();
   if (!p) return join ? 'Give up 40% equity' : 'Keep all equity';
@@ -9873,25 +9879,27 @@ function cardPanel() {
       ? angelPanel(card)
       : card.pilotStep
         ? offerCard(card)
-        : `${storyLead()}${card.live ? ' <span class="tag live">Live this week</span>' : card.ai ? ' <span class="tag pend">Written for your company</span>' : card.y ? ' <span class="tag">Real event</span>' : ''}${card.live && card.headline ? `<p class="muted">In the news: ${esc(card.headline)}</p>` : ''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${card.signs?.length ? `<div class="signs"><b>Three things you noticed. One means nothing.</b><ul>${card.signs.map((x: string) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}${S.cardWhy && !card.ai && !card.live && S.card !== 'arc' ? `<p class="why">${esc(S.cardWhy)}</p>` : ''}
-  <div class="choices">${shuf(card.c, (card.title || '') + '|' + ((S && S.mi) || 0))
-    .map(([c, i]: any) => {
-      const lock = c.need && !done(c.need),
-        first = card.c.findIndex((x: any) => !(x.need && !done(x.need)));
-      return lock
-        ? `<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`
-        : `<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card === 'cofounder' ? `<small>${partnerTerms(c.fx?.own < 0)}</small>` : ''}</span>${lock ? '' : choiceTag(c, undefined, card.c)}${(() => {
-            /* the surest cost of this choice against the bank balance */ const fs =
-                c.odds && c.win && c.lose ? [c.win.fx, c.lose.fx] : [c.fx],
-              cost = Math.min(...fs.map((f: any) => (f && f.cash < 0 ? -f.cash : 0))),
-              short = cost - Math.max(0, S.cash);
-            return cost > 0 && short > 0
-              ? `<small class="ev-short">More than you have in the bank: this would leave you ${money(short)} short.</small>`
-              : '';
-          })()}</button>`;
-    })
-    .join('')}</div>
-`
+        : decide(
+            (card.title || '') + '|' + ((S && S.mi) || 0),
+            `${storyLead()}${card.live ? ' <span class="tag live">Live this week</span>' : card.ai ? ' <span class="tag pend">Written for your company</span>' : card.y ? ' <span class="tag">Real event</span>' : ''}${card.live && card.headline ? `<p class="muted">In the news: ${esc(card.headline)}</p>` : ''}<h2>${esc(card.title)}</h2>${arcHTML(card)}<p class="story-copy">${esc(card.text)}</p>${card.signs?.length ? `<div class="signs"><b>Three things you noticed. One means nothing.</b><ul>${card.signs.map((x: string) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}${S.cardWhy && !card.ai && !card.live && S.card !== 'arc' ? `<p class="why">${esc(S.cardWhy)}</p>` : ''}`,
+            `<div class="choices">${shuf(card.c, (card.title || '') + '|' + ((S && S.mi) || 0))
+              .map(([c, i]: any) => {
+                const lock = c.need && !done(c.need),
+                  first = card.c.findIndex((x: any) => !(x.need && !done(x.need)));
+                return lock
+                  ? `<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`
+                  : `<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card === 'cofounder' ? `<small>${partnerTerms(c.fx?.own < 0)}</small>` : ''}</span>${gist(c, card.c)}${lock ? '' : choiceTag(c, undefined, card.c)}${(() => {
+                      /* the surest cost of this choice against the bank balance */ const fs =
+                          c.odds && c.win && c.lose ? [c.win.fx, c.lose.fx] : [c.fx],
+                        cost = Math.min(...fs.map((f: any) => (f && f.cash < 0 ? -f.cash : 0))),
+                        short = cost - Math.max(0, S.cash);
+                      return cost > 0 && short > 0
+                        ? `<small class="ev-short">More than you have in the bank: this would leave you ${money(short)} short.</small>`
+                        : '';
+                    })()}</button>`;
+              })
+              .join('')}</div>`,
+          )
   }  ${S.card === 'cofounder' ? '<small>Estimated runway at current sales and costs. Choosing closes the month.</small>' : inspectionNotice()}
   ${
     /* The founder's own move sits right under the offered choices, and starts open until they have written one: it is the
@@ -13056,7 +13064,13 @@ function layoutStage() {
   de.setProperty('--hudh', h('#hud') + 'px');
 }
 if (typeof window !== 'undefined') {
-  addEventListener('resize', () => requestAnimationFrame(layoutStage));
+  addEventListener('resize', () =>
+    requestAnimationFrame(() => {
+      layoutStage();
+      fit($('#sheet'));
+      fit($('#below'));
+    }),
+  );
   if (typeof ResizeObserver !== 'undefined')
     setTimeout(() => {
       const ro = new ResizeObserver(() => layoutStage());
@@ -13780,6 +13794,45 @@ function effectParts(list: string[], fx: any): { words: string; meters: string }
   return { words: parts.filter((h) => !isMeter(h)).join(', '), meters: parts.filter(isMeter).join('') };
 }
 /* before the choice: what it spends, what is left after bills, what it is for and what could go wrong (lib/engine/preview.ts) */
+/* the whole option in two short lines, for a phone: chance and price, then what it gives and what it takes. Nothing is
+   left for a second tap: every option can be compared where it stands (app/decide.css shows this instead of the long form) */
+function gist(c: any, all?: any[]): string {
+  let p: any,
+    side: any = {};
+  try {
+    p = E.choicePreview(c);
+    side = E.choiceSides(c, all) || {};
+  } catch (e) {}
+  const say = (l: string[] = [], more?: string) =>
+      [
+        ...l.map((t) => {
+          const m = EW.move(t);
+          return m ? EW.said(m[0], m[1]) : EW.plain(t);
+        }),
+        more ? EW.plain(more) : '',
+      ]
+        .filter(Boolean)
+        .join(', '),
+    up = say(p?.ups, side.pro),
+    dn = say(p?.downs, side.con) || (p?.later ? 'this can come back later' : ''),
+    first: string[] = [];
+  if (c.odds) {
+    try {
+      first.push(E.oddsWord(E.oddsNow(c)!.p));
+    } catch (e) {}
+  }
+  if (p?.spend > 0)
+    first.push(
+      `${p.upTo ? 'up to ' : 'costs '}${money(p.spend)}${p.after == null ? '' : p.after < 0 ? ', more than you have' : `, leaves ${money(p.after)}`}`,
+    );
+  else if (!c.odds) first.push('no cost today');
+  if (p?.plan) first.push(p.plan > 0 ? 'fits your plan' : 'against your plan');
+  const t = first.join(' · ');
+  return `<small class="pv-gist"><span>${esc(t.charAt(0).toUpperCase() + t.slice(1))}</span>${up ? `<span><b class="pv-side">${p?.bet ? 'If it works' : 'For'}</b> ${esc(up)}</span>` : ''}${dn ? `<span><b class="pv-side">${p?.bet ? 'If not' : 'Against'}</b> ${esc(dn)}</span>` : ''}</small>`;
+}
+/* a decision in two parts: the story, and the options, all on screen at once (lib/client/decide-fit.ts) */
+const decide = (key: any, story: string, pick: string) =>
+  `<div class="decide" data-card="${esc(String(key))}"><div class="dc-story">${story}<button type="button" class="dc-more">Read it all</button></div><div class="dc-pick">${pick}</div></div>`;
 function choiceTag(c: any, m?: any, all?: any[]) {
   let p: any = null,
     side = { pro: '', con: '' };
@@ -15662,17 +15715,18 @@ function renderModal() {
   )
     h = MV
       ? `<span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(MV)}"</p><div class="dots"><i></i><i></i><i></i></div>`
-      : `<span class="muted">${esc(today())}</span>${M.e.live ? ' <span class="tag live">Live this week</span>' : M.e.ai ? ' <span class="tag pend">Written for your company</span>' : M.e.y ? ' <span class="tag">Real event</span>' : ''}${M.e.live && M.e.headline ? `<p class="muted">In the news: ${esc(M.e.headline)}</p>` : ''}<h2>${esc(M.e.title)}</h2>${M.e.why ? `<p class="why">${esc(M.e.why)}</p>` : ''}${M.dl ? cdHTML(M) : ''}${arcHTML(M.e)}<p style="font-size:17px">${esc(M.e.text)}</p><div class="choices">${shuf(
-          M.e.c,
+      : decide(
           M.e.title + '|' + ((S && S.mi) || 0),
-        )
-          .map(
-            ([c, i]: any) =>
-              `<button class="btn alt" data-act="ev" data-v="${i}"><span>${esc(c.l)}</span>${choiceTag(c, undefined, M.e.c)}${c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash) ? `<small class="ev-short">More than you have in the bank: this would put you ${money(-c.fx.cash - Math.max(0, S.cash))} into overdraft.</small>` : ''}</button>`,
-          )
-          .join(
-            '',
-          )}</div>${aiAvailable && S.aiOn && !M.e.c.some((c: any) => c.sell) ? wildcardBox('emv', 'emove', 'What will you do?') : ''}`;
+          `<span class="muted">${esc(today())}</span>${M.e.live ? ' <span class="tag live">Live this week</span>' : M.e.ai ? ' <span class="tag pend">Written for your company</span>' : M.e.y ? ' <span class="tag">Real event</span>' : ''}${M.e.live && M.e.headline ? `<p class="muted">In the news: ${esc(M.e.headline)}</p>` : ''}<h2>${esc(M.e.title)}</h2>${M.e.why ? `<p class="why">${esc(M.e.why)}</p>` : ''}${M.dl ? cdHTML(M) : ''}${arcHTML(M.e)}<p class="dc-text" style="font-size:17px">${esc(M.e.text)}</p>`,
+          `<div class="choices">${shuf(M.e.c, M.e.title + '|' + ((S && S.mi) || 0))
+            .map(
+              ([c, i]: any) =>
+                `<button class="btn alt" data-act="ev" data-v="${i}"><span>${esc(c.l)}</span>${gist(c, M.e.c)}${choiceTag(c, undefined, M.e.c)}${c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash) ? `<small class="ev-short">More than you have in the bank: this would put you ${money(-c.fx.cash - Math.max(0, S.cash))} into overdraft.</small>` : ''}</button>`,
+            )
+            .join(
+              '',
+            )}</div>${aiAvailable && S.aiOn && !M.e.c.some((c: any) => c.sell) ? wildcardBox('emv', 'emove', 'What will you do?') : ''}`,
+        );
   else if (M.k === 'need')
     h = `<h2>${esc(M.t)}</h2><p style="font-size:17px">${esc(M.d)}</p><div class="choices">${(M.acts || []).map((a: any, i: any) => `<button class="btn alt" data-act="needGo" data-v="${i}">${esc(a.l)}</button>`).join('')}<button class="btn alt" data-act="close">Not now</button></div>`;
   else if (M.k === 'note') {
@@ -15869,12 +15923,18 @@ function renderModal() {
     h = `<h2>Badges</h2><p class="muted">${(S.ach || []).length} of ${ACH.length} earned this run.</p>${badgesHTML(true)}<button class="btn alt" style="margin-top:12px" data-act="close">Close</button>`;
   else if (M.k === 'scene') {
     const ln = M.lines || [];
-    h = `${M.title ? `<span class="muted">${esc(M.title)}</span>` : ''}<div class="dlg cast-scene">${ln
+    const talk = `${M.title ? `<span class="muted">${esc(M.title)}</span>` : ''}<div class="dlg cast-scene">${ln
       .map(([w, t]: any) => {
         return `<div class="line ${w === 'you' ? 'me' : ''}"><span class="av">${faceSVG(w, 64, t)}</span><div><b><!--nolt-->${esc(w === 'you' ? 'You' : castName(S, w))}<!--/nolt--></b>${w === 'you' ? '' : ` <span class="muted">${esc(castRole(S, w))}</span>`}<p>${esc(t)}</p></div></div>`;
       })
-      .join('')}</div>
-  ${M.choices ? `<div class="choices">${M.choices.map((c: any, i: any) => `<button class="btn alt" data-act="scene" data-v="${i}"><span>${esc(c.l)}</span>${choiceTag(c, undefined, M.choices)}</button>`).join('')}</div>` : `<button class="btn" data-act="close">Continue</button>`}`;
+      .join('')}</div>`;
+    h = M.choices
+      ? decide(
+          (M.title || '') + '|' + ((S && S.mi) || 0),
+          talk,
+          `<div class="choices">${M.choices.map((c: any, i: any) => `<button class="btn alt" data-act="scene" data-v="${i}"><span>${esc(c.l)}</span>${gist(c, M.choices)}${choiceTag(c, undefined, M.choices)}</button>`).join('')}</div>`,
+        )
+      : `${talk}<button class="btn" data-act="close">Continue</button>`;
   } else if (M.k === 'land') h = landHTML();
   else if (M.k === 'deck') h = deckHTML(M);
   else if (M.k === 'raise') h = raiseHTML();
@@ -18377,6 +18437,7 @@ export function mountGame(root: any, opts: any = {}) {
       snd('click');
       return A.gloss(gl.dataset.gl);
     }
+    if (readAll(e.target)) return e.stopPropagation();
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     e.stopPropagation();
