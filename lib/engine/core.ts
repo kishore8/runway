@@ -31,6 +31,7 @@ import { MOMENTS } from './moments.ts';
 import { LATER, RARE, RELIEF } from './consequences.ts';
 import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
+import { standout } from './standout.ts';
 import { ORIGINS, originFor } from './origins.ts';
 import { TRAITS, TRAIT_KEYS, ASKS, AWAY, REMEMBERS, PASSED } from './people.ts';
 import { WORLD, weekOfDay, worldOfWeek } from './world.ts';
@@ -9909,6 +9910,9 @@ export function choicePreview(c: any, m?: any) {
     plan = planFit(c);
   if (price) fx = { ...fx, ...price.fx };
   if (plan) fx = planFx(fx, c);
+  /* morale and hype stop at 100: a gain with no room left is not shown as one */
+  fx = { ...fx };
+  for (const k of ['morale', 'hype']) if (fx[k] > 0 && 100 - (S[k] || 0) < 1) delete fx[k];
   const p = PV.preview({ fx: fxR(fx), cashNow, burn, read }, W);
   const ups = add(p.ups, side.ups),
     downs = add(p.downs, side.downs);
@@ -10035,9 +10039,44 @@ function priceNow(fx: any, c: any) {
     fx = { ...fx };
     delete fx.cashPct;
   }
-  if (!TO.free(fx) || sidesOf(c).downs.length) return null;
-  return TO.priceOf(fx, whereNow());
+  const base = TO.free(fx) && !sidesOf(c).downs.length ? TO.priceOf(fx, whereNow()) : null;
+  /* the option that clearly out-gains the others on its card pays for the difference (standout.ts) */
+  const all = besideIt(c),
+    i = all.findIndex((x: any) => x === c || x.l === c.l);
+  const more =
+    i < 0
+      ? null
+      : standout(
+          i,
+          all.map((x: any) => ({
+            ...(x === all[i] && base ? { ...x, fx: { ...fx, ...base.fx } } : x),
+            odds: x.odds ? orElse(() => oddsNow(x)?.p, x.odds) : 0,
+          })),
+          { ...whereNow(), cash: Math.max(0, S.cash || 0) },
+        );
+  if (!more) return base;
+  return base ? { fx: { ...base.fx, ...more.fx }, why: more.why } : more;
 }
+const orElse = (f: any, d: any) => {
+  try {
+    return f() ?? d;
+  } catch (e) {
+    return d;
+  }
+};
+/* the options on the card this one is part of: an event on the campus, or the month's card in the garage */
+function besideIt(c: any): any[] {
+  const has = (list: any) => Array.isArray(list) && list.some((x: any) => x === c || (x && x.l === c.l));
+  if (CARDC && has(CARDC)) return CARDC;
+  if (M && M.k === 'event' && has(M.e?.c)) return M.e.c;
+  if (S.phase === 'garage') {
+    const card = orElse(() => cardById(S.card), null);
+    if (card && has(card.c)) return card.c;
+  }
+  return [];
+}
+/* the card being answered, kept while its choice is applied (the pop-up is already closed by then) */
+let CARDC: any[] | null = null;
 /* a bet that costs nothing to try and nothing to lose is not a bet: losing it costs the team's time */
 function betPrice(c: any) {
   if (!S || !S.clim || !c || !c.odds || c.need || c.later || (LATER as any)[c.l] || SPECIAL.some((k) => c[k]))
@@ -10323,6 +10362,14 @@ function evChoose(i: any) {
   return r;
 }
 function evChoose0(i: any) {
+  CARDC = M.e.c;
+  try {
+    return evChoose1(i);
+  } finally {
+    CARDC = null;
+  }
+}
+function evChoose1(i: any) {
   const c = M.e.c[i];
   if (c && c.shut) {
     setM(null);
