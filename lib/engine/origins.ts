@@ -93,7 +93,8 @@ export const ORIGINS: Record<string, any> = {
     n: 'Second-time founder', d: 'Your first startup did not make it. You know the mistakes now, and some investors remember you. Others remember how it ended.',
     start: { cash: 0.8, hype: 6, morale: -2 },
     ch1: 'The Second Act',
-    scene: (x: any) => [['you', `${x.prevCo || 'My first company'} closed. I wrote down every mistake.`], ['dad', 'You lost money and still want to do it again? Most people would take a job.'], ['amma', 'I watched you build the first one. Promise me you will sleep this time.'], ['priya', 'I was there when the first one ended. I know what you would do differently. I want in.'], ['you', `${x.co} gets everything I learned.`]],
+    /* the last company may have been a success: the story has to know */
+    scene: (x: any) => x.prevWon ? [['you', `${x.prevCo || 'My first company'} does not need me any more. I kept the first receipt.`], ['dad', 'You could rest now. You have earned it.'], ['amma', 'He will not rest. Look at him. He has already bought a notebook.'], ['priya', 'I was there from the early days of the last one. Whatever this is, I want in.'], ['you', `${x.co} starts from zero. So do I.`]] : [['you', `${x.prevCo || 'My first company'} closed. I wrote down every mistake.`], ['dad', 'You lost money and still want to do it again? Most people would take a job.'], ['amma', 'I watched you build the first one. Promise me you will sleep this time.'], ['priya', 'I was there when the first one ended. I know what you would do differently. I want in.'], ['you', `${x.co} gets everything I learned.`]],
     cofRole: 'A colleague from your first company',
     story: 'failing once and starting again', pitch: 'Explain what your first startup taught you',
     year1: 'A year ago you started over.', winter: 'I lived through my last company running out of money. Not again.',

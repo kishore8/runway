@@ -237,3 +237,26 @@ export function settle(q: Queued, s: Situation, x: { when: string; U: string }):
   }
   return null;
 }
+
+const nth = (n: number) => (n === 2 ? 'second' : n === 3 ? 'third' : n === 4 ? 'fourth' : n === 5 ? 'fifth' : `${n}th`);
+/* what each follow-up is called when it keeps landing, and the number behind it today */
+const AGAIN: Partial<Record<EchoId, (s: Situation) => { t: string; now: string }>> = {
+  strain: (s) => ({
+    t: 'Customers are waiting again',
+    now: s.full > 0.97
+      ? `You are at ${Math.min(100, Math.round(s.full * 100))}% of capacity, so every campaign now makes this worse. Add room before the next one.`
+      : s.support < 0.8
+        ? `Support can only answer ${Math.round(s.support * 100)}% of customers. The next campaign will do this again unless you hire there first.`
+        : `You are at ${Math.round(s.full * 100)}% of capacity. Add room before the next campaign.`,
+  }),
+  refunds: (s) => ({ t: 'Refunds, again', now: `The product still scores ${Math.round(s.quality * 100)} out of 100. New customers will keep leaving until that moves.` }),
+  attrition: (s) => ({ t: 'More people are taking calls from recruiters', now: `Morale is ${Math.round(s.morale)}. Another cut now will cost you people you want to keep.` }),
+};
+/** The same follow-up landing again within a year: its own headline, how often it has happened, and what is short today. */
+export function again(r: Landed, n: number, id: EchoId, s: Situation): Pick<Landed, 'title' | 'text'> {
+  const a = AGAIN[id]?.(s);
+  if (!a) return { title: r.title, text: r.text };
+  /* the first sentence names the choice; the choice's own words may contain full stops */
+  const because = r.text.match(/^In [^”]*”[^.]*/)?.[0] || r.title;
+  return { title: a.t, text: `${because}. This is the ${nth(n)} time in a year this has followed a choice like that. ${a.now}` };
+}

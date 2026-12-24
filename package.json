@@ -18,6 +18,7 @@
     "audit": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/audit.ts 18",
     "dominance": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/dominance.ts",
     "obvious": "node --experimental-strip-types --no-warnings scripts/obvious-cards.ts",
+    "audit:pros": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/pros-cons-audit.ts 1 36",
     "audit:shown": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/shown-audit.ts 1",
     "map": "node scripts/find.mjs",
     "find": "node scripts/find.mjs",

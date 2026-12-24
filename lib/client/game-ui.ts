@@ -354,7 +354,7 @@ const now = () => Date.now() + skew;
 const SP = 2.6,
   OFS = ((GW - 10) / 2) * SP,
   VIEWD0 = (24 + OFS * 1.15) * 1.3,
-  VIEWP = 0.83,
+  VIEWP0 = 0.83,
   tilePos = (i: any) => {
     const l = ((i % PLOT) + PLOT) % PLOT;
     return [((l % GW) - CEN) * SP, (Math.floor(l / GW) - CEN) * SP];
@@ -370,11 +370,23 @@ const viewD = () => {
     const aspect = Math.max(0.3, ((W.width || innerWidth) - 2 * Math.abs(W.vo || 0)) / (W.height || innerHeight));
     // Leave the outside boulevard in frame on phones, tighten the first desktop campus.
     const density = innerWidth > 900 && ring <= 3 ? 0.87 : 1;
+    /* on a phone the whole of the land you own leaves two small buildings lost in a field: frame what is built, and
+       pull back as it grows */
+    if (innerWidth <= 760) {
+      const built = Math.max(
+        1,
+        ...(S.b || []).filter((b: any) => cityOf(b.i) === vcity()).map((b: any) => ringOf(b.i)),
+      );
+      return Math.min(160, (Math.min(ring, built) + 1.15) * SP * Math.max(3.1, 3.1 / aspect));
+    }
     return Math.min(160, (ring + 2) * SP * Math.max(3.62, 4.08 / aspect) * density);
   } catch {
     return VIEWD0;
   }
 };
+/* a lower angle on phones shows fronts and people instead of roofs; it rises as the campus fills */
+const viewP = () =>
+  innerWidth <= 760 && S?.phase === 'hq' ? Math.min(VIEWP0, 0.56 + (S.b || []).length * 0.012) : VIEWP0;
 let lightMode = 1;
 try {
   const stored = localStorage.getItem('runway-light');
@@ -5970,7 +5982,7 @@ function focus(x: any, z: any) {
   if (W.on) {
     if (W.goal.tour) {
       W.goalDist = viewD();
-      W.goalPitch = VIEWP;
+      W.goalPitch = viewP();
       W.turn = 0.56;
     }
     W.spotlight = 0;
@@ -6743,7 +6755,7 @@ function sync3D() {
     W.frameSpan = W.walkSpan;
     W.frameRadius = W.roadRadius;
     W.goalDist = viewD();
-    W.goalPitch = VIEWP;
+    W.goalPitch = viewP();
     if (W.frameStart !== vcity()) {
       W.yaw = 0.56;
       W.turn = null;
@@ -7048,7 +7060,7 @@ function sync3D() {
     W.goal = { x: 0, z: 0 };
   } else if (ph !== 'intro' && W.wasIntro) {
     W.goalDist = viewD();
-    W.goalPitch = VIEWP;
+    W.goalPitch = viewP();
     W.vo = 0;
   }
   if (ph === 'garage' && W.previousPhase !== 'garage') {
@@ -8192,7 +8204,9 @@ function renderBar() {
             ? `${mi.filings} filing${mi.filings === 1 ? '' : 's'} to go`
             : mi.hq
               ? `HQ level ${mi.hq}`
-              : 'Ready';
+              : mi.wait
+                ? `in ${mi.wait} month${mi.wait === 1 ? '' : 's'}`
+                : 'Ready';
       return mi
         ? `<span class="chip res ms-chip" title="${esc(mi.d)}${mi.left > 0 ? ` You need ${money(mi.left * 12)} more a year in revenue (${money(mi.left)} a month).` : ''}"><i class="ic" aria-hidden="true">${svgI('🎯')}</i><span class="lbl"><small>Next: ${esc(mi.n)}</small><span class="v ms-v">${v}</span><span class="meter"><i style="width:${mi.pct}%"></i></span></span></span>`
         : '';
@@ -8348,8 +8362,16 @@ function renderBar() {
     if (d) d.setAttribute('open', '');
   }
 }
-const feed = () =>
-  `<ul class="feed">${S.log.map((l: any) => `<li class="${l.k}">${esc(l.m)}</li>`).join('') || '<li>Your story starts here.</li>'}</ul>`;
+/* the same line several times in a row (eight people joining on one day) is one line with a count */
+const feed = () => {
+  const rows: any[] = [];
+  for (const l of S.log) {
+    const p = rows[rows.length - 1];
+    if (p && p.m === l.m && p.k === l.k) p.n++;
+    else rows.push({ m: l.m, k: l.k, n: 1 });
+  }
+  return `<ul class="feed">${rows.map((l) => `<li class="${l.k}">${esc(l.m)}${l.n > 1 ? ` <b>× ${l.n}</b>` : ''}</li>`).join('') || '<li>Your story starts here.</li>'}</ul>`;
+};
 let COFG: 'f' | 'm' | 'n' = (() => {
   try {
     const v = localStorage.getItem('runway-cofg');
@@ -9000,6 +9022,14 @@ const cap1 = (t: any) =>
 function wwInfo(): any {
   return null;
 } /* the waiting screen is gone with the daily month limit */
+/* getting ready: what it protects you from, and what it takes */
+function prepSides(o: any) {
+  const side = (t: string, v: string) => `<b class="pv-side">${t}</b> ${v}`;
+  if (o.id === 'none')
+    return `${side('For', 'you keep the money and the energy')}<br>${side('Against', 'nothing protects you if it comes')}`;
+  const c = wwCost(o.cost);
+  return `${side('For', o.dodge >= 0.45 ? 'a good chance it never comes' : 'a small chance it never comes, and better odds if it does')}<br>${side('Against', c === 'Free' ? esc(o.d) : `${esc(o.d)} · ${c}`)}`;
+}
 function wwCost(c: any) {
   const p = [];
   if (c.cash) p.push(`Costs ${INR(-c.cash)}`);
@@ -9027,7 +9057,7 @@ function yearEndHTML(M: any) {
             ? `<p class="ww-done">✓ Prepared: ${esc((H.opts.find((o: any) => o.id === mine) || {}).l || '')}</p><p class="muted small">${bad ? 'It may not come at all now. If it does, ' : 'When it comes, '}your risky calls in it are likelier to work.</p>`
             : mine === 'none'
               ? `<p class="muted small">You chose to wait and see.</p>`
-              : `<p class="muted small">How do you get ready?</p><div class="ww-opts">${H.opts.map((o: any) => `<button class="ww-opt" data-act="prepGo" data-v="${o.id}"><b>${esc(o.l)}</b><small>${esc(o.d)} · ${wwCost(o.cost)}</small></button>`).join('')}</div>`
+              : `<p class="muted small">How do you get ready?</p><div class="ww-opts">${H.opts.map((o: any) => `<button class="ww-opt" data-act="prepGo" data-v="${o.id}"><b>${esc(o.l)}</b><small>${prepSides(o)}</small></button>`).join('')}</div>`
       }</section>`;
   return `<h2>${esc(M.fy)} in review</h2><p class="muted">${M.months >= 12 ? 'A full year' : `${M.months} months`} of ${esc(S.co)}. Your company is saved, so this is a good place to stop for today, or keep going.</p>
  <div class="stat2 ye-stats">${row('Revenue', money(M.rev), '', g != null ? `${g >= 0 ? 'up' : 'down'} ${Math.abs(g)}% on last year` : '')}${row(M.pbt >= 0 ? 'Profit' : 'Loss', money(Math.abs(M.pbt)), M.pbt >= 0 ? 'pos' : 'neg', M.tax ? `income tax ${money(M.tax)}` : '')}${row('Cash in bank', money(M.cash), M.cash < 0 ? 'neg' : '', M.runway >= 99 ? 'paying for itself' : `${runwayLabel(M.runway)} of runway`)}${row(goods() ? 'Customers' : 'Users', fmt(M.users), '', `${du >= 0 ? '+' : '−'}${fmt(Math.abs(du))} this year`)}${row('Team', fmt(M.heads))}${M.best ? row('Best month', money(M.best.rev), '', esc(M.best.m)) : ''}</div>
@@ -9603,18 +9633,21 @@ function workplacePanel(info: any) {
   const start = sitePreview?.company === S.co ? sitePreview.i : null;
   const selected = sites[start];
   const price = (s: any) => (s.cost ? money(s.cost) : 'Free');
+  const sg = (n: number) => (n > 0 ? '+' : '−') + Math.abs(n);
   const impact = (s: any) =>
-    s.morale
-      ? '+' + Math.min(s.morale, 100 - S.morale) + ' morale'
-      : s.hype
-        ? '+' + Math.min(s.hype, 100 - S.hype) + ' hype'
-        : 'Keep your cash';
+    [
+      s.users ? sg(s.users) + ' ' + E.U().toLowerCase() : '',
+      s.hype ? sg(Math.min(s.hype, 100 - S.hype)) + ' hype' : '',
+      s.morale ? sg(Math.min(s.morale, 100 - S.morale)) + ' morale' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ') || 'Keep your cash, but nobody finds you by chance';
   const blocked = selected?.cost > 0 && S.cash - selected.cost < Math.round(Math.max(0, burn()));
   if (site != null)
     return `<section class="panel decision-card rw-deal">
   <small>${esc(S.city)} · ${sites[site].name}</small>
   <h2>${esc(S.co)} is on the sign.</h2>
-  <p>${['The dining table is your first desk. You kept the rest of your savings.', 'The neighbours brought over two chairs and a flask of chai.', 'Someone stopped to read your sign before you even opened.'][site]}</p>
+  <p>${esc(sites[site].opened)}</p>
   <div class="rw-sign"><span>Cash after setup <b>${money(S.cash)}</b></span>
   <button class="btn" data-act="doors">Open the doors</button></div></section>`;
   return `<section class="panel decision-card rw-deal">
@@ -9623,18 +9656,14 @@ function workplacePanel(info: any) {
   <div class="rw-bids">${sites.map((s: any, i: number) => `<button type="button" data-act="sitePreview" data-v="${i}" aria-pressed="${start === i}"><b>${s.name}</b><span>${price(s)}</span><small>${impact(s)}</small></button>`).join('')}</div>
   ${
     selected
-      ? `<div class="rw-sign"><span>${blocked ? 'Keep one month of costs in reserve. Try Home lane.' : 'Cash after setup <b>' + money(S.cash - selected.cost) + '</b>'}</span>
-   <button class="btn" data-act="workplace" data-v="${start}" ${blocked ? 'disabled' : ''}>Build ${kind} · ${price(selected)}</button></div>`
+      ? `<div class="rw-sign"><span>${blocked ? 'Keep one month of costs in reserve. Try the free one.' : 'Cash after setup <b>' + money(S.cash - selected.cost) + '</b>'}</span>
+   <button class="btn" data-act="workplace" data-v="${start}" ${blocked ? 'disabled' : ''}>Open here · ${price(selected)}</button></div>`
       : '<small>Pick a location to preview your remaining cash.</small>'
   }
  </section>`;
 }
 function orderPanel(offer: any) {
-  const source = [
-    'A neighbour shared your number',
-    'The team in the courtyard sent someone over',
-    'Someone saw your sign on Market road',
-  ][S.workplace.site];
+  const source = E.workplaceInfo(S)?.sites[S.workplace.site]?.source || 'A neighbour shared your number';
   return `<section class="panel decision-card rw-deal">
   <small>${esc(S.city)} · ${esc(source)}</small>
   <h2>${esc(offer.buyer)} wants to buy</h2>
@@ -9642,7 +9671,7 @@ function orderPanel(offer: any) {
   <div class="rw-sign"><span>1 ${esc(offer.unit)}</span><b>${money(offer.price)}</b></div>
   <div class="choices">
    <button class="btn" data-act="firstOrder" data-v="0|${offer.price}" ${S.morale <= 3 && S.priorChoice !== 'bootstrap' ? 'disabled' : ''}><span>${esc(offer.personal)}<small>${S.priorChoice === 'bootstrap' ? 'No morale cost · You learned this at ' + esc(S.prevCo) : S.morale <= 3 ? 'Too tired to help in person' : '−3 morale · Get a referral for the next contract'}</small></span></button>
-   <button class="btn alt" data-act="firstOrder" data-v="1|${offer.price}"><span>${esc(offer.standard)}<small>Same payment · Save your energy</small></span></button>
+   <button class="btn alt" data-act="firstOrder" data-v="1|${offer.price}"><span>${esc(offer.standard)}<small>Same payment · Save your energy, but no referral</small></span></button>
   </div></section>`;
 }
 function firstReceipt() {
@@ -9690,7 +9719,7 @@ function cardPanel() {
         first = card.c.findIndex((x: any) => !(x.need && !done(x.need)));
       return lock
         ? `<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`
-        : `<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card === 'cofounder' ? `<small>${partnerTerms(c.fx?.own < 0)}</small>` : ''}</span>${lock ? '' : choiceTag(c)}${(() => {
+        : `<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card === 'cofounder' ? `<small>${partnerTerms(c.fx?.own < 0)}</small>` : ''}</span>${lock ? '' : choiceTag(c, undefined, card.c)}${(() => {
             /* the surest cost of this choice against the bank balance */ const fs =
                 c.odds && c.win && c.lose ? [c.win.fx, c.lose.fx] : [c.fx],
               cost = Math.min(...fs.map((f: any) => (f && f.cash < 0 ? -f.cash : 0))),
@@ -10963,8 +10992,13 @@ const ST: any = {
 const LIQ = (v: any) => (v ? `${v}x ${''}` : 'none');
 function deckHTML(M: any) {
   const g = GOALS[M.g];
-  return `<span class="muted">${esc(g.n)} · step 1 of 5</span><h2>Build your pitch deck</h2><p>Every investor reads slide 2 first. What do you lead with? Investors who care about the same thing will lean in; the others need more convincing.</p>
- <div class="choices">${LEADS.map((l, i) => `<button class="btn alt" data-act="deck" data-v="${i}">${esc(l[1])}<small>${esc(l[2])}${i === 0 && (mom() || 0) < 0.05 ? ' Your growth is flat right now, so this is a harder story.' : ''}</small></button>`).join('')}</div>
+  return `<span class="muted">${esc(g.n)} · step 1 of 5</span><h2>Build your pitch deck</h2><p>Every investor reads slide 2 first. These three are true for ${esc(S.co)} today. Investors who care about the same thing lean in, and a weak story costs you with everyone.</p>
+ <div class="choices">${E.deckInfo()
+   .map(
+     (l, i) =>
+       `<button class="btn alt" data-act="deck" data-v="${i}"><span>${esc(l.l)}</span><small class="pv"><span>${esc(l.d)}</span><span class="pv-up"><b class="pv-side">For</b> ${esc(l.pro)}</span><span class="pv-dn"><b class="pv-side">Against</b> ${esc(l.con)}</span></small></button>`,
+   )
+   .join('')}</div>
  <p class="muted" style="margin-top:10px">Then you'll reach out to investors, take meetings, pitch partners, compare term sheets, and close after due diligence.</p>`;
 }
 /* --- Partner introductions and live feedback --- */
@@ -11443,8 +11477,10 @@ function nudgeHTML() {
   const rw = E.runwayM(),
     mo = mom() || 0,
     m = mrr();
+  /* a company in its first months has nothing to sell yet: talk about the cash, not about a buyer */
+  const buyer = m > 0 && E.sellOpen() && !(S.phase === 'garage' && (S.mi || 0) < 6);
   if (rw < 6)
-    return `<div class="story warn"><b>${rw < 3 ? 'Under 3 months of cash left' : runwayLabel(rw) + ' of cash left'}</b><p>${esc(E.advisor())} has suggestions in Finances: cut spending, change prices, raise money, or see what a buyer would pay.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${m > 0 && E.sellOpen() ? '<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>' : ''}</div></div>`;
+    return `<div class="story warn"><b>${rw < 3 ? 'Under 3 months of cash left' : runwayLabel(rw) + ' of cash left'}</b><p>${esc(E.advisor())} has suggestions in Finances: cut spending, change prices${buyer ? ', raise money, or see what a buyer would pay' : ' or raise money'}.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${buyer ? '<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>' : ''}</div></div>`;
   if (rw < 12 && m > 0 && mo < 0.01 && (S.mi || 0) > 6)
     return `<div class="story"><b>Growth has stalled</b><p>${esc(E.advisor())} has ideas in Finances. If it doesn't turn around, selling while you still have cash gets a better price.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${E.sellOpen() ? '<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>' : ''}</div></div>`;
   return '';
@@ -13224,9 +13260,11 @@ function render() {
     );
     setHTML(
       $('#below'),
-      `<div class="panel">${turningPoint(k)}${filmLink()}<p style="font-size:17px;margin-top:0"><!--nolt-->${esc(S.name)}<!--/nolt-->: ${esc(T[1])}</p>${(S.epilogue || []).length ? `<div class="story"><b>Epilogue</b>${S.epilogue.map((l: any) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}
+      `<div class="panel">${turningPoint(k)}<div class="row end-share">${E.wrappedInfo() ? '<button class="btn" data-act="wrshare">Share my run</button>' : ''}${filmLink()}</div><p style="font-size:17px;margin-top:0"><!--nolt-->${esc(S.name)}<!--/nolt-->: ${esc(T[1])}</p>${(S.epilogue || []).length ? `<div class="story"><b>Epilogue</b>${S.epilogue.map((l: any) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}
+   ${nextRunHTML()}<div class="row"><button class="btn" data-act="${SLOT === 'main' ? 'newCompany' : 'reset'}">Start your next company</button>${S.clim ? `<button class="btn alt" data-act="${SLOT === 'main' ? 'newCompany' : 'retry'}" data-v="retry">Same market, try again</button>` : ''}</div>${wrappedHTML()}
+   ${storyVoice('end')}${founderKeepsake()}${contractMemory()}
    <div class="stat2">${S.legacy ? `<div><span class="muted">Legacy score</span><b>${fmt(S.legacy.score)}</b></div>` : ''}<div><span class="muted">Founded</span><b>${esc(dstr(0))}</b></div><div><span class="muted">Peak ARR</span><b>${money(S.peak * 12)}</b></div><div><span class="muted">${goods() ? 'Customers' : 'Users'}</span><b>${fmt(S.users)}</b></div><div><span class="muted">Cities</span><b>${Math.max(1, S.cities.length)}</b></div><div><span class="muted">Your ownership</span><b>${S.own}%</b></div><div><span class="muted">Registrations done</span><b>${REGS.filter((r) => rel(r) && done(r.id)).length} / ${REGS.filter(rel).length}</b></div><div><span class="muted">Playbook quiz</span><b>${(S.quiz || [0, 0])[0]} / ${(S.quiz || [0, 0])[1]}</b></div><div><span class="muted">Badges this run</span><b>${(S.ach || []).length}</b></div></div>
-   ${storyVoice('end')}${founderKeepsake()}${contractMemory()}${nextRunHTML()}<div class="row"><button class="btn" data-act="${SLOT === 'main' ? 'newCompany' : 'reset'}">Start your next company</button>${S.clim ? `<button class="btn alt" data-act="${SLOT === 'main' ? 'newCompany' : 'retry'}" data-v="retry">Same market, try again</button>` : ''}</div>${storyLink()}${restartHTML()}
+   ${storyLink()}${restartHTML()}
    ${ME && ME.founder ? `<div class="story"><b>Serial founder</b><p>You are a level ${ME.founder.level} founder with ${ME.founder.rep} reputation. Your next company starts stronger.${ME.founder.next ? ` ${ME.founder.next - ME.founder.rep} more reputation to reach level ${ME.founder.level + 1}.` : ''}</p></div>` : ''}<div class="row"><button class="btn alt" data-act="playbook">Review the Playbook</button><button class="btn alt" data-act="fin">Finances</button><button class="btn alt" data-act="badges">Badges</button><button class="btn alt" data-act="frontPage">Share your front page</button></div></div>`,
     );
     setHTML($('#side'), `<div id="hof">${hofHTML()}</div>`);
@@ -13307,6 +13345,11 @@ function nextRunHTML() {
   return `<section class="nextrun ${pm.bad ? 'bad' : ''}">${why}${keep.length ? `<div class="nr-keep"><h3>What you take with you</h3><ul>${keep.join('')}</ul></div>` : ''}
  </section>`;
 }
+/* One closed section of the end screen. It stays open across redraws (setHTML keeps data-lesson sections). */
+const endFold = (title: string, sub: string, body: string) =>
+  body
+    ? `<details class="end-fold" data-lesson="end-${esc(title)}"><summary><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</summary>${body}</details>`
+    : '';
 function restartHTML() {
   const pm = E.postMortem();
   if (!pm) return '';
@@ -13315,8 +13358,14 @@ function restartHTML() {
     eng = F && F.engine;
   const reach = pm.goal + (S.listed ? 1 : 0),
     best = Math.max(reach, (F && F.bestGoal) || 0);
-  return `${wrappedHTML()}${reviewHTML(true)}${crewEndHTML()}${reportHTML(true)}${trailHTML(false)}
- ${dnaHTML()}
+  const rv = withFull(() => E.reviewInfo()),
+    rp = withFull(() => E.reportInfo());
+  return `<div class="end-more"><h2>Look back at this company</h2>
+ ${endFold('Your decisions, reviewed', rv ? `${rv.accuracy}% accuracy` : '', reviewHTML(true))}
+ ${endFold("Founder's report card", rp ? `Overall ${rp.overall}` : '', reportHTML(true))}
+ ${endFold('Where the money went', 'Cash, month by month', trailHTML(false))}
+ ${endFold('Your crew', 'Who will follow you', crewEndHTML())}
+ ${endFold('Your founder DNA', 'Make a pledge for your next company', dnaHTML())}</div>
  <div class="ladder" aria-label="Funding stages reached">${STAGES.map((n, i) => `<span class="${i < reach ? 'hit' : ''} ${i < best && i >= reach ? 'best' : ''}">${n}</span>`).join('')}</div>
  <p class="muted ladder-note">This run: ${reach ? STAGES[reach - 1] : 'no round raised'}. Your best ever: ${best ? STAGES[best - 1] : 'none yet'}.${eng && eng.ended >= 20 ? ` Only ${Math.round((eng.listed / eng.ended) * 100)}% of ${fmt(eng.ended)} companies on Runway ever listed, and ${Math.round((eng.acquired / eng.ended) * 100)}% were acquired. Beat the engine.` : ' Most companies never make it to IPO. Beat the engine.'}</p>`;
 }
@@ -13488,15 +13537,25 @@ function decisionTag(c: any) {
   return note ? '<small>' + esc(note) + '</small>' : '';
 }
 /* before the choice: what it spends, what is left after bills, what it is for and what could go wrong (lib/engine/preview.ts) */
-function choiceTag(c: any, m?: any) {
-  let p: any = null;
+function choiceTag(c: any, m?: any, all?: any[]) {
+  let p: any = null,
+    side = { pro: '', con: '' };
+  try {
+    side = E.choiceSides(c, all || m?.c, m);
+  } catch (e) {}
+  const pro = side.pro ? `<span class="pv-up"><b class="pv-side">For</b> ${esc(side.pro)}</span>` : '',
+    con = side.con ? `<span class="pv-dn"><b class="pv-side">Against</b> ${esc(side.con)}</span>` : '';
   try {
     p = E.choicePreview && E.choicePreview(c, m);
   } catch (e) {}
   if (!p)
-    return c.odds
-      ? decisionTag(c)
-      : decisionTag(c) || '<small class="pv"><span class="muted">No cost now, and nothing improves</span></small>';
+    return `${decisionTag(c)}${
+      pro || con
+        ? `<small class="pv">${pro}${con}</small>`
+        : c.odds || decisionTag(c)
+          ? ''
+          : '<small class="pv"><span class="muted">No cost now, and nothing improves</span></small>'
+    }`;
   /* one line each, always in the same order: chance, cost, what it helps, what it hurts */
   const bits: string[] = [],
     over = c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash);
@@ -13510,7 +13569,11 @@ function choiceTag(c: any, m?: any) {
             ? `${money(-p.after)} more than you have after bills`
             : `${money(p.after)} left${p.months != null ? ` (${p.months} months)` : ''}`,
       thin = p.after != null && (p.after < 0 || (p.months != null && p.months < 3));
-    bits.push(`<span class="${thin ? 'pv-dn' : ''}">${cost}${left ? ' · ' + left : ''}</span>`);
+    /* when the money is the only thing against it, the line says so */
+    const only = !(p.downs || []).length && !side.con && !p.later;
+    bits.push(
+      `<span class="${thin || only ? 'pv-dn' : ''}">${only ? '<b class="pv-side">Against</b> ' + cost.replace(/^Spend /, 'costs ').replace(/^Up to /, 'costs up to ') : cost}${left ? ' · ' + left : ''}</span>`,
+    );
   }
   /* every effect, not just the biggest (for a bet, what winning brings and what losing takes) */
   const ups = p.ups || (p.up ? [p.up] : []),
@@ -13520,18 +13583,21 @@ function choiceTag(c: any, m?: any) {
     !p.bet &&
     !(p.spend > 0) &&
     !ups.length &&
+    !pro &&
     downs.length &&
     !/cost|salar|pay|repay|give up|month/i.test(downs.join(' '))
   )
     bits.push('<span>Costs nothing today</span>');
   if (ups.length)
     bits.push(
-      `<span class="pv-up">${p.bet ? 'If it works' : 'For'}: ${esc(ups.join(', '))}${p.because ? ` (${esc(p.because)})` : ''}</span>`,
+      `<span class="pv-up"><b class="pv-side">${p.bet ? 'If it works' : 'For'}</b> ${esc(ups.join(', '))}${p.because ? ` (${esc(p.because)})` : ''}</span>`,
     );
+  if (pro) bits.push(pro);
   if (downs.length)
     bits.push(
-      `<span class="pv-dn">${p.bet ? 'If not' : 'Against'}: ${esc(downs.join(', '))}${p.price ? ` (${esc(p.price)})` : ''}</span>`,
+      `<span class="pv-dn"><b class="pv-side">${p.bet ? 'If not' : 'Against'}</b> ${esc(downs.join(', '))}${p.price ? ` (${esc(p.price)})` : ''}</span>`,
     );
+  if (con) bits.push(con);
   if (p.either && p.either.length) bits.push(`<span>Either way: ${esc(p.either.join(', '))}</span>`);
   if (p.later) bits.push('<span class="pv-dn">This can come back later</span>');
   if (p.plan > 0)
@@ -13546,8 +13612,8 @@ function pitchTag(a: any, i: number) {
   const ar = (v: number) => (v > 0 ? '↑' : '↓').repeat(Math.abs(v) >= 14 ? 3 : Math.abs(v) >= 8 ? 2 : 1),
     why = o.why ? ` (${esc(o.why)})` : '';
   if (o.odds < 1)
-    return `<small class="pv"><span>${E.oddsWord(o.odds)}${why}</span><span class="pv-up">If it works: confidence ${ar(o.win)}</span><span class="pv-dn">If not: confidence ${ar(o.lose)}</span></small>`;
-  return `<small class="pv"><span class="pv-up">For: confidence ${ar(o.win)}</span><span class="pv-dn">Against: ${o.morale ? `morale ↓${why}, and it comes back if you miss it` : `a lower price${why}`}</span></small>`;
+    return `<small class="pv"><span>${E.oddsWord(o.odds)}${why}</span><span class="pv-up"><b class="pv-side">If it works</b> confidence ${ar(o.win)}</span><span class="pv-dn"><b class="pv-side">If not</b> confidence ${ar(o.lose)}</span></small>`;
+  return `<small class="pv"><span class="pv-up"><b class="pv-side">For</b> confidence ${ar(o.win)}</span><span class="pv-dn"><b class="pv-side">Against</b> ${o.morale ? `morale ↓${why}, and it comes back if you miss it` : `a lower price${why}`}</span></small>`;
 }
 function dealTag(sh: any) {
   const d = E.dealOutlook(sh.id);
@@ -13587,7 +13653,7 @@ function advHireHTML(a: any, i: any) {
   const nm = lcN(rn(r));
   if (!p.n)
     return `<p class="muted adv-plan">Not now: ${esc(p.why)}. Each ${esc(nm)} costs ${money(p.fee)} to hire and ${money(p.sal)} a month.</p>`;
-  return `<p class="adv-plan">You can afford <b>${p.n} ${esc(nm)}${p.n > 1 ? 's' : ''}</b>: after ${p.n > 1 ? 'them' : 'the hire'} you would still have ${p.rwAfter >= 99 ? 'a profitable company' : `about <b>${p.rwAfter} months</b> of cash`}. Each costs ${money(p.fee)} to hire and ${money(p.sal)} a month.</p><div class="row"><button class="btn sm" data-act="advHire" data-v="${r}|1">Hire 1</button>${p.n > 1 ? `<button class="btn sm alt" data-act="advHire" data-v="${r}|${p.n}">Hire ${p.n}</button>` : ''}</div>`;
+  return `<p class="adv-plan">You can afford <b>${p.n} ${esc(nm)} hire${p.n > 1 ? 's' : ''}</b>: after ${p.n > 1 ? 'them' : 'the hire'} you would still have ${p.rwAfter >= 99 ? 'a profitable company' : `about <b>${p.rwAfter} months</b> of cash`}. Each costs ${money(p.fee)} to hire and ${money(p.sal)} a month.</p><div class="row"><button class="btn sm" data-act="advHire" data-v="${r}|1">Hire 1</button>${p.n > 1 ? `<button class="btn sm alt" data-act="advHire" data-v="${r}|${p.n}">Hire ${p.n}</button>` : ''}</div>`;
 }
 /* Key customers and what to build next: both come from the business type and how the company is doing. */
 function accountsHTML() {
@@ -14668,12 +14734,19 @@ function peekHTML() {
   return `<span class="pk-ic" aria-hidden="true">${ic}</span><span class="pk-tx"><b>${esc(t)}</b><small>${esc(d)}</small></span>${r ? `<span class="pk-eta">${esc(r)}</span>` : ''}<svg class="pk-up" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 function progressHTML() {
-  const w = waitItems();
-  if (!w.length) return '';
+  const all = waitItems();
+  if (!all.length) return '';
+  /* five people joining on the same day are one line, not five cards */
+  const w: any[] = [];
+  for (const x of all) {
+    const same = x.key.startsWith('hire:') && w.find((y) => y.name0 === x.name && y.eta === x.eta);
+    if (same) same.name = `${++same.n} × ${x.name}`;
+    else w.push({ ...x, name0: x.name, n: 1 });
+  }
   /* the campus clock stops at the end of the month once today's months are used: say so, instead of timers that look stuck */
   const md = E.monthsInfo(now()),
     paused = S.phase === 'hq' && md.on && !md.ok;
-  return `<div class="wait"><h3>⏳ Building and hiring <small class="muted">${w.length} on the way</small></h3>${paused ? `<p class="paused">You have played today's months. Building, hiring and due diligence keep going in real time.</p>${waitDoHTML()}` : ''}${w.map((x: any) => `<div class="wi"><div class="wh"><span>${x.icon} <b>${esc(x.name)}</b></span><span class="eta" >${esc(x.eta)}</span></div>${x.p != null ? `<div class="prog"><i style="width:${Math.round(clamp(x.p * 100))}%"></i></div>` : '<div class="dots"><i></i><i></i><i></i></div>'}<div class="ws">${esc(x.stage)}</div><div class="muted wt">${esc(x.tip)}</div></div>`).join('')}</div>`;
+  return `<div class="wait"><h3>⏳ Building and hiring <small class="muted">${all.length} on the way</small></h3>${paused ? `<p class="paused">You have played today's months. Building, hiring and due diligence keep going in real time.</p>${waitDoHTML()}` : ''}${w.map((x: any) => `<div class="wi"><div class="wh"><span>${x.icon} <b>${esc(x.name)}</b></span><span class="eta" >${esc(x.eta)}</span></div>${x.p != null ? `<div class="prog"><i style="width:${Math.round(clamp(x.p * 100))}%"></i></div>` : '<div class="dots"><i></i><i></i><i></i></div>'}<div class="ws">${esc(x.stage)}</div><div class="muted wt">${esc(x.tip)}</div></div>`).join('')}</div>`;
 }
 const STGSEEN: any = {};
 function stageToasts() {
@@ -14871,7 +14944,7 @@ function resultNote() {
   }
   if (r.n === RESN) return;
   RESN = r.n;
-  if (r.shown || S.pending) return;
+  if (r.shown || S.pending || S.phase === 'over') return; // on the end screen the ending is the news
   noteShow({
     r: { ...r.r, luck: r.r.luck || (r.title ? String(r.title).replace(/[.!?]+$/, '') + '.' : '') },
     learn: r.learn,
@@ -15127,7 +15200,7 @@ function renderModal() {
       NOTED = P;
       NOTEDK = key;
       NOTESEEN.add(key);
-      if (!again) noteShow(P);
+      if (!again && S.phase !== 'over') noteShow(P);
       send({ type: 'dismiss' });
       return;
     }
@@ -15308,7 +15381,7 @@ function renderModal() {
         )
           .map(
             ([c, i]: any) =>
-              `<button class="btn alt" data-act="ev" data-v="${i}"><span>${esc(c.l)}</span>${choiceTag(c)}${c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash) ? `<small class="ev-short">More than you have in the bank: this would put you ${money(-c.fx.cash - Math.max(0, S.cash))} into overdraft.</small>` : ''}</button>`,
+              `<button class="btn alt" data-act="ev" data-v="${i}"><span>${esc(c.l)}</span>${choiceTag(c, undefined, M.e.c)}${c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash) ? `<small class="ev-short">More than you have in the bank: this would put you ${money(-c.fx.cash - Math.max(0, S.cash))} into overdraft.</small>` : ''}</button>`,
           )
           .join(
             '',
@@ -15514,7 +15587,7 @@ function renderModal() {
         return `<div class="line ${w === 'you' ? 'me' : ''}"><span class="av">${faceSVG(w, 64, t)}</span><div><b><!--nolt-->${esc(w === 'you' ? 'You' : castName(S, w))}<!--/nolt--></b>${w === 'you' ? '' : ` <span class="muted">${esc(castRole(S, w))}</span>`}<p>${esc(t)}</p></div></div>`;
       })
       .join('')}</div>
-  ${M.choices ? `<div class="choices">${M.choices.map((c: any, i: any) => `<button class="btn alt" data-act="scene" data-v="${i}"><span>${esc(c.l)}</span>${choiceTag(c)}</button>`).join('')}</div>` : `<button class="btn" data-act="close">Continue</button>`}`;
+  ${M.choices ? `<div class="choices">${M.choices.map((c: any, i: any) => `<button class="btn alt" data-act="scene" data-v="${i}"><span>${esc(c.l)}</span>${choiceTag(c, undefined, M.choices)}</button>`).join('')}</div>` : `<button class="btn" data-act="close">Continue</button>`}`;
   } else if (M.k === 'land') h = landHTML();
   else if (M.k === 'deck') h = deckHTML(M);
   else if (M.k === 'raise') h = raiseHTML();
@@ -15526,7 +15599,7 @@ function renderModal() {
  ${retirementNote()}<button class="btn" data-act="close">Lead the public company</button>
  <p class="muted">To win at retirement, keep service out of trouble and maintain the main board profit record. Report every three months. Two consecutive quarters below 45% of the listing price cost you control if you own under 26% or investors hold at least three seats.</p>`;
   else if (M.k === 'qtr')
-    h = `<span class="muted">Quarterly results · Q${S.qn}</span><h2>${M.beat ? 'You beat expectations' : 'You missed expectations'}</h2><p style="font-size:17px">Revenue ${M.g >= 0 ? 'grew' : 'fell'} ${Math.abs(Math.round(M.g * 100))}% against the ${Math.round(M.guide * 100)}% you promised. The stock ${M.move >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(M.move * 100))}% to ${money(S.px || 0)}.${M.rating ? ` Analysts now say <b>${M.rating}</b>.` : ''}</p>${M.warn && (S.own < 26 || S.boardSeats >= 3) ? '<p class="red">Close below 45% of the listing price again next quarter and the board will replace you.</p>' : ''}${retirementNote()}<h3>What growth will you promise for next quarter?</h3><div class="choices"><button class="btn alt" data-act="guide" data-v="0">Play it safe: 3%<small>Easy to beat, the market yawns</small></button><button class="btn" data-act="guide" data-v="1">Steady: 6%</button><button class="btn alt" data-act="guide" data-v="2">Ambitious: 10%<small>+hype now, painful if you miss</small></button></div>`;
+    h = `<span class="muted">Quarterly results · Q${S.qn}</span><h2>${M.beat ? 'You beat expectations' : 'You missed expectations'}</h2><p style="font-size:17px">Revenue ${M.g >= 0 ? 'grew' : 'fell'} ${Math.abs(Math.round(M.g * 100))}% against the ${Math.round(M.guide * 100)}% you promised. The stock ${M.move >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(M.move * 100))}% to ${money(S.px || 0)}.${M.rating ? ` Analysts now say <b>${M.rating}</b>.` : ''}</p>${M.value ? `<p>Buyers stepped in and lifted the price ${Math.max(1, Math.round(M.value * 100))}%. ${esc(S.co)} was worth less on the market than the cash and profits behind it.</p>` : ''}${M.warn && (S.own < 26 || S.boardSeats >= 3) ? '<p class="red">Close below 45% of the listing price again next quarter and the board will replace you.</p>' : ''}${retirementNote()}<h3>What growth will you promise for next quarter?</h3><div class="choices"><button class="btn alt" data-act="guide" data-v="0">Play it safe: 3%<small>Easy to beat, but hype falls today</small></button><button class="btn" data-act="guide" data-v="1">Steady: 6%<small>Nobody is surprised either way</small></button><button class="btn alt" data-act="guide" data-v="2">Ambitious: 10%<small>Hype rises today, but harder to beat and a miss costs you the price</small></button></div>`;
   else if (M.k === 'retire') {
     const L = empireInfo(S).legacy;
     h = `<h2>Retire?</h2>${retirementNote()}<p>This ends your run with ${esc(S.co)}. Your legacy score is <b>${fmt(L.score)}</b>: net worth ${money(L.worth)}, ${fmt(L.jobs)} jobs, ${L.countries} countr${L.countries === 1 ? 'y' : 'ies'} and ${L.years} years. It goes into the Hall of Fame and earns reputation for your next company.</p><div class="row"><button class="btn red" data-act="retire">Yes, retire</button><button class="btn alt" data-act="close">Keep going</button></div>`;
@@ -16867,7 +16940,7 @@ const A: any = {
       W.turn = home ? 0.43 : 0.56;
       W.goal = { x: home ? 1 : 0, z: 0 };
       W.goalDist = viewD();
-      W.goalPitch = home ? 0.57 : VIEWP;
+      W.goalPitch = home ? 0.57 : viewP();
     }
   },
   ask: () => {
@@ -17229,7 +17302,7 @@ const A: any = {
     if (W.on) {
       W.goal = { x: 0, z: 0 };
       W.goalDist = viewD();
-      W.goalPitch = VIEWP;
+      W.goalPitch = viewP();
       W.tkey = '';
     }
     toast(v === S.city ? `Back at HQ in ${v}` : `Travelled to your ${v} branch`);
@@ -17698,7 +17771,7 @@ const A: any = {
     if (W.on) {
       W.tkey = '';
       W.goalDist = viewD();
-      W.goalPitch = VIEWP;
+      W.goalPitch = viewP();
     }
     render();
     const [x, z] = tilePos(q.plot);

@@ -88,7 +88,7 @@ export function twistArcs(G: any) {
       c: [
         { l: 'Call them and compare notes', fx: { morale: 3, users: 40 }, flag: { rivalcall: 1 }, t: 'An awkward, honest hour. You are not really chasing the same customer after all. Yet.' },
         { l: 'Race them: ship faster and louder', fx: { hype: 7, morale: -4, cashPct: -5 }, flag: { rivalrace: 1 }, t: 'A launch week of your own. The team is tired, but you are in the conversation.' },
-        { l: 'Ignore them and keep building', fx: { morale: 1, usersPct: 2 }, t: 'Head down. You ship two features while they make noise. Some customers ask if you are the same product.' }] },
+        { l: 'Ignore them and keep building', fx: { usersPct: 4, hype: -5 }, t: 'Head down. You ship two features while they make noise. Some customers ask if you are the same product.' }] },
     { id: 'tw_rival2', arc: ['The old teammate', 2, 2], when: () => has('rivalmate') && (fl('rivalcall') || fl('rivalrace')) && mi() >= 10 && mi() <= 24,
       title: 'They want to talk',
       lines: [['friend', 'Your old teammate is struggling to raise. They are asking if you would consider merging.']],
