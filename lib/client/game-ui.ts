@@ -370,18 +370,43 @@ const viewD = () => {
     const aspect = Math.max(0.3, ((W.width || innerWidth) - 2 * Math.abs(W.vo || 0)) / (W.height || innerHeight));
     // Leave the outside boulevard in frame on phones, tighten the first desktop campus.
     const density = innerWidth > 900 && ring <= 3 ? 0.87 : 1;
-    /* on a phone the whole of the land you own leaves two small buildings lost in a field: frame what is built, and
-       pull back as it grows */
+    /* on a phone, fit what is built into the strip of scene the bars and panels leave clear */
     if (innerWidth <= 760) {
-      const built = Math.max(
-        1,
-        ...(S.b || []).filter((b: any) => cityOf(b.i) === vcity()).map((b: any) => ringOf(b.i)),
-      );
-      return Math.min(160, (Math.min(ring, built) + 1.15) * SP * Math.max(3.1, 3.1 / aspect));
+      const g = builtBox(),
+        half = (Math.max(g.w, g.d) * 1.2 * 0.56 + g.h * 0.83) / 2,
+        strip = Math.max(0.24, (W.visH || innerHeight * 0.45) / (W.height || innerHeight));
+      return Math.min(160, Math.max(15, Math.max((half * 0.95) / strip, (Math.max(g.w, g.d) * 0.62) / aspect) / 0.344));
     }
     return Math.min(160, (ring + 2) * SP * Math.max(3.62, 4.08 / aspect) * density);
   } catch {
     return VIEWD0;
+  }
+};
+/* the block your buildings stand on in the city on screen, and how tall it is */
+const builtBox = () => {
+  const list = (S.b || []).filter((b: any) => cityOf(b.i) === vcity());
+  if (!list.length) return { x: 0, z: 0, w: SP * 2, d: SP * 2, h: 2 };
+  const at = list.map((b: any) => tilePos(b.i)),
+    xs = at.map((p: any) => p[0]),
+    zs = at.map((p: any) => p[1]),
+    lo = (a: any) => Math.min(...a) - SP / 2,
+    hi = (a: any) => Math.max(...a) + SP / 2;
+  return {
+    x: (lo(xs) + hi(xs)) / 2,
+    z: (lo(zs) + hi(zs)) / 2,
+    w: hi(xs) - lo(xs),
+    d: hi(zs) - lo(zs),
+    h: Math.min(14, Math.max(...list.map((b: any) => bh(b)))),
+  };
+};
+/* where the camera rests: the middle of the land, or on a phone the middle of what stands on it */
+const homeView = (): any => {
+  if (S?.phase !== 'hq' || innerWidth > 760) return { x: 0, z: 0 };
+  try {
+    const g = builtBox();
+    return { x: g.x, y: g.h * 0.42, z: g.z };
+  } catch (e) {
+    return { x: 0, z: 0 };
   }
 };
 /* a lower angle on phones shows fronts and people instead of roofs; it rises as the campus fills */
@@ -6767,7 +6792,7 @@ function sync3D() {
       W.turn = null;
     }
     W.frameStart = vcity();
-    W.goal = { x: 0, z: 0 };
+    W.goal = homeView();
   }
   if (ph !== 'hq') W.frameCity = null;
   const want = (done('incorp') || site != null) && !campus && ph !== 'intro' ? S.co : '';
@@ -7400,7 +7425,7 @@ function loop3D(t: any) {
   if (W.auto && !W.drag && !RM) W.yaw += dt * 0.06;
   if (W.spotlight > 0) {
     W.spotlight = Math.max(0, W.spotlight - dt);
-    if (!W.spotlight && !W.drag) W.goal = { x: 0, z: 0 };
+    if (!W.spotlight && !W.drag) W.goal = homeView();
   }
   if (W.turn != null && !W.drag) {
     W.yaw += (W.turn - W.yaw) * (RM ? 1 : ease(9));
@@ -12850,6 +12875,28 @@ function layoutStage() {
         top = Math.max(0, tb - er.top),
         bot = Math.min(er.height, br.top - er.top);
       if (bot - top > 120) W.vy = Math.round(Math.max(0, er.height / 2 - (top + bot) / 2) * 0.85);
+      if (S?.phase === 'hq' && innerWidth <= 760) {
+        /* the campus: the notes under the bar and the Overview panel (or its folded button) cover the scene too */
+        const seen = (q: string) =>
+          [...document.querySelectorAll(q)]
+            .filter((e: any) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed')
+            .map((e: any) => e.getBoundingClientRect())
+            .filter((r) => r.width > 60 && r.height > 8);
+        const notes = seen('#sh, #ticker, [data-act="coach"], [data-act="speed"]')
+            .filter((r) => r.top < er.top + er.height * 0.35)
+            .map((r) => r.bottom - er.top),
+          panels = seen('#side, #below, [data-act="sideTog"]')
+            .filter((r) => r.top > er.top + er.height * 0.2)
+            .map((r) => r.top - er.top);
+        const t2 = Math.max(top, ...notes.filter((v) => v < er.height * 0.4)),
+          b2 = Math.min(er.height, ...panels);
+        if (b2 - t2 > 90) {
+          const was = W.visH || 0;
+          W.vy = Math.round(er.height / 2 - (t2 + b2) / 2);
+          W.visH = b2 - t2;
+          if (Math.abs(was - W.visH) > 24 && !W.goal.tour) W.goalDist = viewD();
+        }
+      }
     }
     if (S?.phase === 'hq' && (W.frameWidth !== innerWidth || W.frameHeight !== innerHeight || oldOffset !== W.vo)) {
       W.frameWidth = innerWidth;
@@ -12866,7 +12913,7 @@ if (typeof window !== 'undefined') {
   if (typeof ResizeObserver !== 'undefined')
     setTimeout(() => {
       const ro = new ResizeObserver(() => layoutStage());
-      ['#bar', '#sh', '#below', '#ticker', '#hud'].forEach((q) => {
+      ['#bar', '#sh', '#below', '#ticker', '#hud', '#side'].forEach((q) => {
         const e: any = document.querySelector(q);
         if (e) ro.observe(e);
       });
@@ -12920,7 +12967,8 @@ const TOUR = [
   {
     sel: '#tabbar [data-act=depts]',
     t: 'Company',
-    d: () => 'Your buildings, your team and every department, with advice on what is going well and what needs fixing.',
+    d: () =>
+      'How your company is doing: your next goal, how much you own, your team, and every department with what needs fixing.',
   },
   {
     sel: '#tabbar [data-act=fin]',
@@ -13058,7 +13106,7 @@ function render() {
   renderBar();
   shell();
   const ph = S.phase;
-  $('#shell').className = 'shell ph-' + ph + (SIDEOFF ? ' side-off' : '');
+  $('#shell').className = 'shell ph-' + ph + (SIDEOFF || PHONE() ? ' side-off' : '');
   {
     /* the first time a player runs out of months, explain it once instead of leaving them wondering */ const md =
       E.monthsInfo(now());
@@ -13079,7 +13127,7 @@ function render() {
   {
     const pk = $('#peek');
     if (pk) {
-      const on = SIDEOFF && ph === 'hq' && innerWidth <= 760;
+      const on = SIDEOFF && ph === 'hq' && innerWidth <= 760 && !PHONE();
       pk.hidden = !on;
       if (on) {
         const h = peekHTML();
@@ -14063,6 +14111,19 @@ function builtLine(types: string[]) {
   return have.length
     ? `Buildings: ${have.map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(', ')}`
     : `Not built yet: ${types.map((t) => bname(t)).join(', ')}`;
+}
+/* On a phone the Company tab is the one door to the company: how it is doing first, the departments beside it. The first page
+   is the panel that stands at the side of a wide screen (it used to hide behind a strip called "Overview"). */
+let COTAB: 'now' | 'depts' = 'now';
+function companyHTML() {
+  if (!PHONE() || !$('#side')?.innerHTML) return deptsHTML();
+  const di = E.deptInfo(),
+    weak = di ? di.list.filter((d: any) => d.h < 45).length : 0;
+  const tab = (k: string, l: string, n = 0) =>
+    `<button role="tab" data-act="coTab" data-v="${k}" aria-selected="${COTAB === k}">${l}${n ? `<span class="bn">${n}</span>` : ''}</button>`;
+  const tabs = `<div class="co-tabs" role="tablist" aria-label="Your company">${tab('now', 'How it’s going')}${tab('depts', 'Departments', weak)}</div>`;
+  if (COTAB === 'depts') return deptsHTML().replace(/<h2>[^<]*<\/h2>/, (h) => h + tabs);
+  return `<h2>${esc(S.co)}</h2>${tabs}<div class="co-now">${$('#side').innerHTML.replace(/ id="[^"]*"/g, '')}</div>`;
 }
 function deptsHTML() {
   const di = E.deptInfo();
@@ -15246,6 +15307,17 @@ function campusPage(t?: string) {
 
 /* ---------- modals: every pop-up, by kind (the server's in S.pending, local ones in LM) ---------- */
 let pendingShow = 0;
+/* Inbox, Company and Finances stay open to you while a decision is waiting (they used to do nothing) */
+const LOOKABLE = new Set(['inbox', 'depts', 'fin']);
+let CHECKING = false;
+const lookFirst = () => {
+  CHECKING = !!(S && S.pending);
+};
+const backToDecision = () => {
+  const P = S?.pending,
+    t = typeof P?.e?.title === 'string' ? P.e.title : '';
+  return `<button class="btn look-back" data-act="close"><span>Back to your decision</span>${t ? `<small>${esc(t)}</small>` : ''}</button>`;
+};
 function renderModal() {
   noteGuard();
   if (S && !E.countryReady(S.country)) return;
@@ -15288,7 +15360,9 @@ function renderModal() {
   }
   const md = $('#modal'),
     sh = $('#sheet'),
-    M = (S && S.pending) || LM;
+    /* your own pages can be opened over a decision, to check the numbers before answering it */
+    looking = !!(CHECKING && S && S.pending && LM && LOOKABLE.has(LM.k)),
+    M = looking ? LM : (S && S.pending) || LM;
   if (!md || !sh || !MOUNTED) return;
   if (M) fnSheet(M.k);
   const wasOpen = md.classList.contains('on');
@@ -15355,7 +15429,7 @@ function renderModal() {
   else if (M.k === 'unlock')
     h = `<h2>${esc(S.co)} has a campus</h2>${campusKeys(S, esc, money)}${storyVoice('campus')}
  <p>Start with capacity. Your team can only sell what your business can serve. Upgrade HQ when you need more desks or higher building levels.</p>
- <div class="row"><button class="btn" data-act="close">Explore campus</button></div>
+ <div class="row sheet-go"><button class="btn" data-act="close">Explore campus</button></div>
  <details class="lesson"><summary>How to grow from here</summary>
  <p>Collect from sales and marketing buildings. Watch the capacity of ${esc(bname('farm'))} before spending more on growth.</p>
  <p>New hires serve notice before they join. Allow for their monthly payroll. Check the Playbook for filings.</p>
@@ -15637,7 +15711,7 @@ function renderModal() {
   else if (M.k === 'inbox') h = inboxHTML();
   else if (M.k === 'year') h = yearHTML();
   else if (M.k === 'ops') h = opsHTML();
-  else if (M.k === 'depts') h = deptsHTML();
+  else if (M.k === 'depts') h = companyHTML();
   else if (M.k === 'guestSave') h = guestSaveHTML(M.why);
   else if (M.k === 'cityp') {
     const pc = S.phase === 'hq' ? vcity() : S.city;
@@ -15706,6 +15780,7 @@ function renderModal() {
     h = `<button class="xclose" data-act="close" aria-label="Close">×</button>` + h;
   if (h.startsWith('<button class="xclose"'))
     h = h.replace(/<button class="btn alt" data-act="close"( style="margin-top:12px")?>Close<\/button>/g, '');
+  if (looking) h = backToDecision() + h;
   setHTML(sh, h);
   md.setAttribute('aria-label', sh.querySelector('h2')?.textContent || roomLabels[M.k] || 'Company decision');
   /* once the sheet scrolls, a solid strip sits behind the close button, so it never covers a card (monsoon.css) */
@@ -16861,6 +16936,13 @@ const A: any = {
   },
   close: () => {
     const P = S && S.pending;
+    if (CHECKING && P && LM && LOOKABLE.has(LM.k)) {
+      CHECKING = false;
+      LM = null;
+      renderModal();
+      return;
+    }
+    CHECKING = false;
     if (P && P.k === 'exit') {
       send({ type: 'exitClose' });
       return;
@@ -17005,7 +17087,7 @@ const A: any = {
       const home = S.phase === 'garage';
       W.spotlight = 0;
       W.turn = home ? 0.43 : 0.56;
-      W.goal = { x: home ? 1 : 0, z: 0 };
+      W.goal = home ? { x: 1, z: 0 } : homeView();
       W.goalDist = viewD();
       W.goalPitch = home ? 0.57 : viewP();
     }
@@ -17104,6 +17186,7 @@ const A: any = {
     renderModal();
   },
   fin: () => {
+    lookFirst();
     financeMonth = null;
     FINTAB = 'dash';
     LM = { k: 'fin' };
@@ -17213,7 +17296,17 @@ const A: any = {
     await send({ type: 'brand', c, e });
     if (LM && LM.k === 'brand') renderModal();
   },
+  coTab: (v: any) => {
+    COTAB = v === 'depts' ? 'depts' : 'now';
+    renderModal();
+    const sh = $('#sheet');
+    if (sh) sh.scrollTop = 0;
+  },
   sideTog: () => {
+    if (PHONE()) {
+      COTAB = 'now';
+      return A.depts();
+    }
     SIDEOFF = !SIDEOFF;
     try {
       localStorage.setItem('pinkslip-side', SIDEOFF ? 'off' : 'on');
@@ -17367,7 +17460,7 @@ const A: any = {
     LM = null;
     if (P && SERVER_INFO.includes(P.k)) send({ type: 'dismiss' });
     if (W.on) {
-      W.goal = { x: 0, z: 0 };
+      W.goal = homeView();
       W.goalDist = viewD();
       W.goalPitch = viewP();
       W.tkey = '';
@@ -17861,6 +17954,7 @@ const A: any = {
     renderModal();
   },
   depts: () => {
+    lookFirst();
     LM = { k: 'depts' };
     renderModal();
   },
@@ -17872,6 +17966,7 @@ const A: any = {
     if (A[x]) return A[x]();
   },
   inbox: () => {
+    lookFirst();
     LM = { k: 'inbox' };
     renderModal();
     if ((S.inbox || []).some((m: any) => !m.c && !m.read)) send({ type: 'inboxRead' });

@@ -1,0 +1,28 @@
+// On a phone there is one door to the company, and a waiting decision does not lock the player out of their own numbers.
+// The browser code cannot run here, so this reads the source with the spaces taken out (like start-screen.test.ts).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const read = (p: string) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const ui = read('lib/client/game-ui.ts').replace(/\s+/g, '');
+const css = read('app/ui-system.css');
+
+test('the Company tab opens how it is going and the departments; the Overview strip is gone on phones', () => {
+  assert.ok(ui.includes("elseif(M.k==='depts')h=companyHTML();"));
+  assert.ok(ui.includes("tab('now','How it’sgoing')".replace(/\s/g, '')) && ui.includes("tab('depts','Departments',weak)"));
+  assert.ok(ui.includes("sideTog:()=>{if(PHONE()){COTAB='now';returnA.depts();}"), 'old links to the panel open the page');
+  assert.match(css, /\.sidetog,\.peek\{display:none!important\}/);
+});
+
+test('Inbox, Company and Finances open over a decision, with a way back to it', () => {
+  assert.ok(ui.includes("constLOOKABLE=newSet(['inbox','depts','fin'])"));
+  for (const k of ['depts', 'inbox', 'fin']) assert.ok(ui.includes(`${k}:()=>{lookFirst();`), k);
+  assert.ok(ui.includes('if(looking)h=backToDecision()+h;'));
+  const close = ui.slice(ui.indexOf('close:()=>{constP=S&&S.pending;'), ui.indexOf('close:()=>{constP=S&&S.pending;') + 260);
+  assert.ok(close.indexOf('CHECKING=false;LM=null;renderModal();return;') > 0, 'closing the page goes back to the decision, and never dismisses it');
+});
+
+test('the phone camera rests on what is built, inside the part of the screen that is clear', () => {
+  assert.ok(ui.includes('consthomeView=') && ui.includes('W.visH=b2-t2;'));
+});
