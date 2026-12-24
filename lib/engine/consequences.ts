@@ -176,6 +176,17 @@ export const LATER = {
     text: 'A former junior posted about the sales head and how the company moved the people who complained instead of him. It spread fast.',
     fx: () => ({ hype: -12, morale: -10 }),
   },
+  /* scale-stories.ts: the cheaper labour contractor, and the stage shared with a minister */
+  gateAgency: {
+    p: 0.65, in: [5, 10], title: 'A video from your gate', from: 'The news',
+    text: 'The cheaper agency paid the guards and cleaners even less of what it owed them. One of them said so to a reporter, standing in front of your sign. In law the company whose gate it is must make good what its contractor does not pay, so the dues are yours, with interest.',
+    fx: (a: any) => ({ cash: -big(a, 0.004, 300000), hype: -9, morale: -6 }),
+  },
+  ministerPhoto: {
+    p: 0.5, in: [9, 18], title: 'The government changed, and the photograph did not', from: 'The news',
+    text: 'The other side won the election. Your face is on their opponent’s old posters, and the new minister’s office has seen them. Permissions that used to take a week now take a season.',
+    fx: () => ({ hype: -7, usersPct: -4 }),
+  },
 };
 
 export const RARE = [
