@@ -10,6 +10,7 @@ import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
 import { facility, siteName } from './facilities';
+import { buildingIcon, mix } from './building-icon';
 import * as Campus from '@/lib/engine/campus';
 import { airReadiness } from '@/lib/engine/on-air';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
@@ -7687,27 +7688,35 @@ function loop3D(t: any) {
 }
 
 /* ---------- drawing ---------- */
+/* The small picture of a building in lists and sheets. It is drawn from the same parts as the 3D model
+   (lib/client/building-icon.ts), so the icon in the list looks like the building in the city. */
 function sprite(t: any, l: any) {
-  const [a, b] = B[t].col,
-    h = t === 'hq' ? 44 + l * 4 : 26 + Math.min(l, 7) * 5,
-    top = 80 - h,
-    lt = Math.max(l, 1);
-  let w = '';
-  for (let r = 0; r < Math.min(lt, 5); r++) {
-    const y = top + 6 + r * 7;
-    if (y > 70) break;
-    w += `<rect x="24" y="${y}" width="8" height="4" rx="1" fill="#fff" opacity=".55"/><rect x="48" y="${y}" width="8" height="4" rx="1" fill="#fff" opacity=".55"/>`;
-  }
-  const flag =
-    t === 'hq' ? `<path d="M40 ${top - 8}v-20" stroke="#5a3a1a" stroke-width="2"/>${svgFlag(40, top - 28)}` : '';
-  return `<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="52" cy="84" rx="38" ry="9" fill="#000" opacity=".2"/>${
-    l === 0
+  let art = '';
+  if (l > 0)
+    try {
+      const [a0, dk0] = B[t].col,
+        wall = CTHF(vcity()).wall,
+        bi: any = t === 'hq' ? E.brandInfo(S) : null;
+      art = buildingIcon({
+        t,
+        lvl: l,
+        a: mix(a0, wall, t === 'hq' || t === 'sales' ? 0.38 : 0.2),
+        dk: mix(dk0, wall, 0.18),
+        arch: ARC(),
+        sector: S.sector,
+        goods: !!goods(),
+        brand: bi ? bi.color : undefined,
+        sign: SGN,
+        stall: (STALL as any)[CC()] || 'CAFE',
+      });
+    } catch (e) {
+      art = '';
+    }
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="91" rx="38" ry="7" fill="#000" opacity=".22"/>${
+    art ||
+    (l === 0
       ? '<path d="M20 80h60M26 80V50M74 80V50M20 56h60" stroke="#c98a3e" stroke-width="4" fill="none"/>'
-      : `
- <path d="M62 ${top}L80 ${top - 8}V72L62 80Z" fill="${b}"/><rect x="18" y="${top}" width="44" height="${h}" rx="2" fill="${a}"/>
- <path d="M18 ${top}L36 ${top - 8}H80L62 ${top}Z" fill="${a}"/><path d="M18 ${top}L36 ${top - 8}H80L62 ${top}Z" fill="#fff" opacity=".35"/>
- <rect x="18" y="${top}" width="44" height="2" fill="#fff" opacity=".5"/>${w}<rect x="34" y="68" width="12" height="12" rx="2" fill="#000" opacity=".3"/>
- <circle cx="71" cy="${top + 14}" r="8" fill="#fff" opacity=".9"/><text x="71" y="${top + 17.5}" font-family="Atkinson Hyperlegible Next,sans-serif" font-size="${bglyph(t).length > 2 ? 6 : 10}" text-anchor="middle" fill="${b}">${esc(bglyph(t))}</text>${flag}`
+      : `<path d="M62 44L80 36V72L62 80Z" fill="${B[t].col[1]}"/><rect x="18" y="44" width="44" height="36" rx="2" fill="${B[t].col[0]}"/><path d="M18 44L36 36H80L62 44Z" fill="${B[t].col[0]}"/>`)
   }</svg>`;
 }
 
@@ -9095,9 +9104,9 @@ function nextStep() {
 /* ---------- actionable campus markers ---------- */
 function needAction(x: any) {
   if (x.k === 'r') return 'Hire: ' + rn(x.t);
-  if (!x.here) return 'Build: ' + bname(x.t);
+  if (!x.here) return 'Build: ' + (S.b.some((b: any) => b.t === x.t) ? bname(x.t) : bn({ t: x.t, lvl: 1, i: 0 }));
   const b = S.b.find((b: any) => b.i === x.i);
-  return bname(x.t) + ' → L' + (b.lvl + 1);
+  return bn(b) + ' → L' + (b.lvl + 1);
 }
 function needSign(x: any) {
   return '⚠ ' + needAction(x);
@@ -9110,6 +9119,149 @@ function needsHereHTML(i: number) {
   } catch (e) {}
   if (!sp.length) return '';
   return `<div class="need-here" role="status">${sp.map((x: any) => `<p><b>${esc(x.why)}</b>${x.k === 'r' ? `<button class="btn sm" data-act="team">Hire: ${esc(rn(x.t))}</button>` : x.here ? '<span class="muted">An upgrade can help. Check the impact and cost below.</span>' : `<button class="btn sm" data-act="needBuild" data-v="${x.t}">Build ${esc(bname(x.t))}</button>`}</p>`).join('')}</div>`;
+}
+/* ================================================================================================================
+   THE BUILDINGS SCREEN
+   It used to be one card per building with "Open", under four unrelated boxes, and a company with three sales
+   offices got buttons called #1 #2 #3. Nothing said what a building does, which one to work on, or what was
+   still to build.
+
+   Now it answers three questions in order: what needs you, what you have, what you can add.
+   - One row for each KIND of building, never one per building, so the list is as long with sixty buildings as with
+     six. Copies of a kind are chips that show their level (the least developed first), not a running number.
+   - Each row says what the building does, how far its levels can go right now, and carries the one useful next
+     step with its price: upgrade the least developed one, build another, or what is holding it back.
+   - "Show in city" closes the sheet and moves the camera to that building.
+   - Kinds you do not have yet are listed with their price, or with the HQ level that opens them.
+   - A company in several cities switches city at the top; each tab carries its count.
+   ================================================================================================================ */
+function bldShort(t: string) {
+  const d = String(bdesc(t) || ''),
+    m = d.match(/^.*?[.!?](?=\s|$)/);
+  return m ? m[0] : d;
+}
+function buildingsHTML(M: any) {
+  const c = vcity(),
+    ci = vci(),
+    mine = S.b.filter((b: any) => Math.floor(b.i / PLOT) === ci),
+    free = Array.from({ length: PLOT }, (_, k) => ci * PLOT + k).filter(
+      (i) => plotOpen(i) && !S.b.some((b: any) => b.i === i),
+    ).length,
+    office = c === S.city ? 'HQ' : 'office',
+    crews = Math.max(0, S.builders - busy());
+  let nd: any[] = [];
+  try {
+    nd = (E.needSpots() || []).filter((x: any) => x.k === 'b');
+  } catch (e) {}
+  const kinds = Object.keys(B).filter((t) => t === 'hq' || E.bOK(t)),
+    order = (t: string) =>
+      (t === 'hq' ? -4 : 0) +
+      (M.capacity && ['farm', 'wh'].includes(t) ? -2 : 0) +
+      (nd.some((x) => x.t === t) ? -1 : 0),
+    have = kinds.filter((t) => mine.some((b: any) => b.t === t)).sort((a, b) => order(a) - order(b)),
+    lack = kinds.filter((t) => t !== 'hq' && !mine.some((b: any) => b.t === t));
+  const lvlWord = (b: any) => (b.lvl ? 'L' + b.lvl : 'New');
+  /* the name on the building itself: a capacity building is called by the stage it has reached */
+  const nameOf = (t: string, b?: any) => bn(b && b.lvl ? b : { t, lvl: 1, i: ci * PLOT });
+  /* how far the bank is from a spend: not enough cash, or enough but it would eat the month of costs the game keeps */
+  let reserve = -1;
+  const shortOf = (kind: 'build' | 'upgrade', id: any, price: number) => {
+    if (S.cash < price) return `${money(price - S.cash)} short`;
+    const x: any = spendOf(kind, id);
+    if (!x?.blocked) return '';
+    reserve = Math.max(0, Math.round(x.blocked + S.cash - price)); /* said once, at the top */
+    return `${money(x.blocked)} short`;
+  };
+  const shortHTML = (t: string) => (t ? `<small class="bk-short">${esc(t)}</small>` : '');
+  const row = (t: string) => {
+    const l = mine.filter((b: any) => b.t === t).sort((a: any, b: any) => a.lvl - b.lvl || a.i - b.i),
+      n = l.length,
+      cap = maxL(t, c),
+      top = l[n - 1],
+      work = l.filter((b: any) => b.up || b.queued),
+      next = l.find((b: any) => !b.up && !b.queued && b.lvl > 0 && b.lvl < cap),
+      more = t !== 'hq' && count(t, c) < maxN(t, c),
+      need = nd.find((x) => x.t === t),
+      price = next ? cost(t, next.lvl + 1) : more ? cost(t, 1) : 0,
+      full = queueFull();
+    /* the one next step for this kind */
+    let step = '';
+    if (next) {
+      const k = 'upgrade:' + next.i,
+        can = !full && S.cash >= price,
+        sp = can ? spendOf('upgrade', next.i) : null,
+        go = can && !sp?.blocked;
+      step = `<button class="btn sm bk-go${need ? '' : ' alt'}${go ? spendCls(k, sp) : ''}" data-act="upgrade" data-v="${next.i}" ${go ? '' : 'disabled'}>${full ? 'Queue full' : go ? spendLabel(k, `${crews ? 'Upgrade' : 'Queue'} to L${next.lvl + 1} · ${money(price)}`, sp, 'Upgrade') : `Upgrade to L${next.lvl + 1} · ${money(price)}`}</button>${full ? '' : shortHTML(shortOf('upgrade', next.i, price))}`;
+    } else if (more)
+      step = `<button class="btn sm bk-go${need ? '' : ' alt'}" data-act="needBuild" data-v="${t}" ${!full && !shortOf('build', t, price) ? '' : 'disabled'}>Build another · ${money(price)}</button>${full ? '' : shortHTML(shortOf('build', t, price))}`;
+    const held = work.length
+      ? `${work.length === n ? (n > 1 ? 'All' : top.lvl ? 'Upgrade' : 'Building') : work.length} ${work.every((b: any) => b.queued) ? 'waiting for a crew' : 'in progress'}`
+      : !next && !more
+        ? t === 'hq'
+          ? c === S.city
+            ? 'As high as it goes for now'
+            : 'As high as your main HQ allows'
+          : `At the limit for this ${office}. Upgrade the ${office} to go further.`
+        : '';
+    /* copies of one kind: a chip for each level they stand at, with how many, the least developed first. Seven
+       offices at level 7 are one chip, not seven. */
+    const sets: any[] = [];
+    l.forEach((b: any) => {
+      const key = b.lvl + (b.up ? 'u' : b.queued ? 'q' : ''),
+        g = sets.find((x) => x.key === key);
+      if (g) g.n++;
+      else sets.push({ key, b, n: 1 });
+    });
+    const map = `<button class="bk-map" data-act="locate" data-v="${(next || top).i}">Show in city</button>`;
+    const lv =
+      n > 1
+        ? `<div class="bk-copies" role="group" aria-label="${esc(nameOf(t, top))}: ${n} buildings">${sets
+            .map(
+              ({ b, n: k }: any) =>
+                `<button class="bk-chip${b.up || b.queued ? ' busy' : b.lvl >= cap ? ' top' : ''}" data-act="tile" data-v="${b.i}" aria-label="${k} at ${b.lvl ? 'level ' + b.lvl : 'the start'}${b.up ? ', work in progress' : b.queued ? ', waiting for a crew' : ''}. Open one">${k > 1 ? k + ' at ' : ''}${lvlWord(b)}${b.up || b.queued ? ' ↑' : ''}</button>`,
+            )
+            .join(
+              '',
+            )}${l.some((b: any) => b.lvl < cap) ? `<span class="muted">can go to L${cap}</span>` : ''}${map}</div>`
+        : `<div class="bk-lvl"><span class="bk-bar" aria-hidden="true"><i style="width:${Math.round((Math.min(top.lvl, cap) / Math.max(1, cap)) * 100)}%"></i></span><span>${top.lvl ? `Level ${top.lvl} of ${cap}` : 'Being built'}</span>${map}</div>`;
+    return `<div class="bk${need ? ' need' : ''}"><button class="bk-main" data-act="tile" data-v="${(next || top).i}" aria-label="Open ${esc(nameOf(t, top))}">${sprite(t, top.lvl)}<span class="bk-txt"><b>${esc(nameOf(t, top))}${n > 1 ? ` <span class="bk-n">×${n}</span>` : ''}</b>${need ? `<span class="bk-why">${esc(need.why)}</span>` : `<span class="muted">${esc(bldShort(t))}</span>`}</span></button>${lv}${step || held ? `<div class="bk-foot">${step || ''}${held ? `<span class="muted bk-held">${esc(held)}</span>` : ''}</div>` : ''}</div>`;
+  };
+  const todo = (t: string) => {
+    const need = B[t].need || 0,
+      lock = hqL() < need,
+      room = count(t, c) < maxN(t, c),
+      price = cost(t, 1),
+      wanted = nd.find((x) => x.t === t);
+    const can = !lock && room && !!free && !shortOf('build', t, price) && !queueFull();
+    return `<div class="bk new${wanted ? ' need' : ''}">${sprite(t, 1)}<span class="bk-txt"><b>${esc(nameOf(t))}</b>${wanted ? `<span class="bk-why">${esc(wanted.why)}</span>` : `<span class="muted">${esc(bldShort(t))}</span>`}</span><span class="bk-act">${lock ? `<span class="muted bk-held">HQ level ${need}</span>` : !room ? `<span class="muted bk-held">Upgrade the ${office} first</span>` : `<button class="btn sm bk-go${wanted ? '' : ' alt'}" data-act="needBuild" data-v="${t}" ${can ? '' : 'disabled'}>Build · ${money(price)}</button>${shortHTML(shortOf('build', t, price))}`}</span></div>`;
+  };
+  const tabs =
+    (S.cities || []).length > 1
+      ? `<div class="bk-tabs" role="tablist" aria-label="Your cities">${S.cities
+          .map((x: any) => {
+            const k = S.cities.indexOf(x),
+              n = S.b.filter((b: any) => Math.floor(b.i / PLOT) === k).length;
+            return `<button class="ctab ${x === c ? 'on' : ''}" role="tab" aria-selected="${x === c}" data-act="bldCity" data-v="${esc(x)}">${esc(x)} · ${n}</button>`;
+          })
+          .join('')}</div>`
+      : '';
+  const lot = !free ? parcels(c).filter((p: any) => !landOwned(c).includes(p))[0] : null,
+    open = lack.filter((t) => hqL() >= (B[t].need || 0) && !nd.some((x) => x.t === t)),
+    later = lack.filter((t) => hqL() < (B[t].need || 0)),
+    report = S.returnReport,
+    urgent = [...have, ...lack].filter((t) => nd.some((x) => x.t === t));
+  const body = `${M.want && B[M.want] ? stuckHTML(M.want, M.stuck, free) : ''}${queuePanel()}
+  ${urgent.length ? `<h3 class="bk-h hot">Needs you now</h3><div class="bks">${urgent.map((t) => (have.includes(t) ? row(t) : todo(t))).join('')}</div>` : ''}
+  <h3 class="bk-h">What you have</h3><div class="bks">${have
+    .filter((t) => !urgent.includes(t))
+    .map(row)
+    .join('')}</div>
+  ${open.length ? `<h3 class="bk-h">Not built yet</h3>${!free ? `<p class="muted">No free plot in ${esc(c)}.${lot ? ` <button class="btn sm" data-act="landFor" data-v="${esc(lot)}">Buy land · ${money(landCost(c, lot))}</button>` : ''}</p>` : ''}<div class="bks">${open.map(todo).join('')}</div>` : ''}
+  ${later.length ? `<h3 class="bk-h">Opens later</h3><div class="bks">${later.map(todo).join('')}</div>` : ''}
+  <div class="bk-more">${campusLink()}${E.industryInfo() ? '<button class="btn alt sm" data-act="ops" style="min-height:44px">Operations</button>' : ''}${S.clim ? '<button class="btn alt sm" style="min-height:44px" data-act="yearOpen">Founder year</button>' : ''}</div>
+  ${report ? `<details class="lesson"><summary>Last time away · ${report.mins} min</summary><ul>${report.items.map((x: string) => `<li>${esc(x)}</li>`).join('')}</ul><p>Company months paused. Your decisions are still yours.</p></details>` : ''}
+  <button class="btn alt" data-act="close">Close</button>`;
+  return `<h2>Buildings</h2><p class="muted bk-sum">${esc(c)} · ${mine.length} built · ${free} free plot${free === 1 ? '' : 's'} · ${crews} of ${S.builders} crew${S.builders === 1 ? '' : 's'} free</p>${tabs}${reserve >= 0 ? `<p class="bk-note">${money(Math.max(0, S.cash - reserve))} is free to build with. One month of costs (${money(reserve)}) always stays in the bank.</p>` : ''}${body}`;
 }
 /* A needed building with nowhere to go: say what is in the way and offer the way out. */
 function stuckHTML(t: string, why: string, free: number) {
@@ -15937,30 +16089,7 @@ function renderModal() {
     }</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
   else if (M.k === 'campus') h = campusPage(M.filter);
   else if (M.k === 'blist') {
-    const ci = vci(),
-      mine = S.b.filter((b: any) => Math.floor(b.i / PLOT) === ci),
-      free = Array.from({ length: PLOT }, (_, k) => ci * PLOT + k).filter(
-        (i) => plotOpen(i) && !S.b.some((b: any) => b.i === i),
-      );
-    const grp: any = [];
-    mine.forEach((b: any) => {
-      const g = grp.find((x: any) => x.t === b.t);
-      if (g) g.l.push(b);
-      else grp.push({ t: b.t, l: [b] });
-    });
-    if (M.capacity) {
-      const rank = (g: any) => (['farm', 'wh'].includes(g.t) ? 0 : 1);
-      grp.sort((a: any, b: any) => rank(a) - rank(b));
-    }
-    h = `<h2>Your buildings in ${esc(vcity())}</h2>${M.want && B[M.want] ? stuckHTML(M.want, M.stuck, free.length) : ''}${campusOutlook()}${campusLink()} ${S.clim ? '<button class="btn alt sm" style="min-height:44px" data-act="yearOpen">Founder year</button>' : ''} ${E.industryInfo() ? '<button class="btn alt sm" data-act="ops" style="min-height:44px">Operations</button>' : ''}${queuePanel()}<div class="blist">${grp
-      .map((g: any) => {
-        const top = g.l.reduce((a: any, b: any) => (b.lvl > a.lvl ? b : a), g.l[0]),
-          n = g.l.length,
-          st2 = (b: any) => (b.queued ? 'Queued · L' + (b.lvl + 1) : b.lvl ? 'Level ' + b.lvl : 'Being built');
-        return `<div class="bitem">${sprite(g.t, top.lvl)}<div><b class="lil" style="font-size:17px">${bn(top)}${n > 1 ? ` <span class="muted">×${n}</span>` : ''}</b><div class="muted">${n > 1 ? g.l.map(st2).join(', ') : st2(top)}${g.l.some((b: any) => b.up) ? ' · working…' : ''}</div></div>${n > 1 ? `<div class="bcopies">${g.l.map((b: any, k: any) => `<button class="btn alt sm" data-act="tile" data-v="${b.i}" title="${esc(bn(b))} ${k + 1}: ${st2(b)}">#${k + 1}</button>`).join('')}</div>` : `<button class="btn alt" data-act="tile" data-v="${top.i}">Open</button>`}</div>`;
-      })
-      .join('')}</div>
-  <p class="muted">Free plots here: ${free.length}. Buy land to get more.</p>${free.length ? `<button class="btn" data-act="tile" data-v="${free[0]}">Build on a free plot</button>` : ''} <button class="btn alt" data-act="close">Close</button>`;
+    h = buildingsHTML(M);
   } else if (M.k === 'playbook') {
     const groups = [...new Set(REGS.map((r) => r.stage))];
     h = `<h2>The Founder's Playbook</h2><p>How to set up a ${esc(/^[A-Z]{2,}/.test(sec().name) ? sec().name : sec().name.toLowerCase())} business in India, in the order most founders do it. Tap any step to see the portal, the documents and the cost.</p>
@@ -17440,6 +17569,27 @@ const A: any = {
   campusStart: (id: string) => {
     const p = E.campusOptions().find((x) => x.id === id);
     if (p) send({ type: 'campus', id, ...(p.role && p.rank ? { on: !p.enabled } : {}) });
+  },
+  /* the buildings screen: switch city without leaving it */
+  bldCity: (v: any) => {
+    if (!S.cities.includes(v)) return;
+    const keep = LM && LM.k === 'blist' ? LM : { k: 'blist' };
+    if (v !== vcity()) A.goCity(v);
+    LM = { k: 'blist', capacity: keep.capacity };
+    renderModal();
+  },
+  /* "Show in city": close the sheet and bring the camera to that building */
+  locate: (v: any) => {
+    const b = S.b.find((x: any) => x.i === +v);
+    LM = null;
+    renderModal();
+    if (!b || !W.on) return;
+    try {
+      const [x, z] = tilePos(b.i);
+      focus(x, z);
+      W.spotlight = 2.5;
+    } catch (e) {}
+    toast(bn(b) + (b.lvl ? ' · level ' + b.lvl : ''));
   },
   landFor: (v: any) => {
     LM = { k: 'land', c: vcity(), p: String(v) };
