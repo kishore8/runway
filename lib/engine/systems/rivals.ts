@@ -9,6 +9,7 @@ import { priceResponse } from '../../engine2/brain/price-response.ts';
 import { answerRival, styles } from './first-rival.ts';
 import { ASKS } from '../people.ts';
 import { INFLATION } from '../economy.ts';
+import { roundCash } from '../story-words.ts';
 import {
   ROLES,
   U,
@@ -439,7 +440,7 @@ export function econStep() {
         exp: (S.mi || 0) + 3,
         learn:
           'Raise when outside money buys growth you cannot fund yourself: a land grab, a long build, a market that rewards speed. If profits already fund growth, every round costs ownership and control.',
-        text: `Revenue has reached ${g.n} level and the last three months made a profit${nb > 0 ? ` with ${rw} months of cash` : runwayInfo().k === 'thin' ? ', though there is less than a month of costs in the bank' : ''}. Investors would give you a bigger budget to grow faster, for about a fifth of the company and a seat on your board. Or the company can keep funding itself.`,
+        text: `Revenue has reached ${g.n} level and the last three months made a profit${nb > 0 ? roundCash(rw) : runwayInfo().k === 'thin' ? ', though there is less than a month of costs in the bank' : ''}. Investors would give you a bigger budget to grow faster, for about a fifth of the company and a seat on your board. Or the company can keep funding itself.`,
         c: [
           { l: 'Stay bootstrapped: grow on our own profits', boot: 1, t: 'Decided. No round this time.' },
           {

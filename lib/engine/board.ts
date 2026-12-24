@@ -67,6 +67,7 @@ export function monthsToZero(cash: number, nets: number[], horizon = 36): number
 
 /* Twelve months, not eighteen: most funded companies sit at eighteen months of cash by design, and a warning nearly everyone gets is not a warning. */
 export const WARN_WITHIN = 12, WARN_FROM = 24, WARN_AGAIN = 12;
+export const DRIFT_WORTH_SAYING = 0.05;
 export type Outlook = { months: number; loss: number; drift: number };
 /** Whether the accountant speaks up this month, and what they have to say. */
 export function outlook(x: { mi: number; cash: number; nets: number[]; lastAt?: number | null; lastMonths?: number | null }): Outlook | null {
@@ -83,5 +84,7 @@ export function outlook(x: { mi: number; cash: number; nets: number[]; lastAt?: 
   /* a save that was told "0 months" before this rule was never given a date, so it does not hold the next warning back */
   const spoke = x.lastAt != null && x.lastMonths !== 0;
   if (spoke && (x.mi - x.lastAt! < WARN_AGAIN || (x.lastMonths != null && m >= x.lastMonths))) return null;
-  return { months: m, loss, drift: Math.round((early - late) / (n.length - half)) };
+  /* a change of under a twentieth of the loss each month is noise, not a trend worth a sentence ("growing by about ₹479 each month") */
+  const drift = Math.round((early - late) / (n.length - half));
+  return { months: m, loss, drift: Math.abs(drift) < loss * DRIFT_WORTH_SAYING ? 0 : drift };
 }
