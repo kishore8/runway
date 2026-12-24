@@ -9104,9 +9104,9 @@ function nextStep() {
 /* ---------- actionable campus markers ---------- */
 function needAction(x: any) {
   if (x.k === 'r') return 'Hire: ' + rn(x.t);
-  if (!x.here) return 'Build: ' + bname(x.t);
+  if (!x.here) return 'Build: ' + (S.b.some((b: any) => b.t === x.t) ? bname(x.t) : bn({ t: x.t, lvl: 1, i: 0 }));
   const b = S.b.find((b: any) => b.i === x.i);
-  return bname(x.t) + ' → L' + (b.lvl + 1);
+  return bn(b) + ' → L' + (b.lvl + 1);
 }
 function needSign(x: any) {
   return '⚠ ' + needAction(x);
@@ -9161,6 +9161,8 @@ function buildingsHTML(M: any) {
     have = kinds.filter((t) => mine.some((b: any) => b.t === t)).sort((a, b) => order(a) - order(b)),
     lack = kinds.filter((t) => t !== 'hq' && !mine.some((b: any) => b.t === t));
   const lvlWord = (b: any) => (b.lvl ? 'L' + b.lvl : 'New');
+  /* the name on the building itself: a capacity building is called by the stage it has reached */
+  const nameOf = (t: string, b?: any) => bn(b && b.lvl ? b : { t, lvl: 1, i: ci * PLOT });
   /* how far the bank is from a spend: not enough cash, or enough but it would eat the month of costs the game keeps */
   let reserve = -1;
   const shortOf = (kind: 'build' | 'upgrade', id: any, price: number) => {
@@ -9213,7 +9215,7 @@ function buildingsHTML(M: any) {
     const map = `<button class="bk-map" data-act="locate" data-v="${(next || top).i}">Show in city</button>`;
     const lv =
       n > 1
-        ? `<div class="bk-copies" role="group" aria-label="${esc(bname(t))}: ${n} buildings">${sets
+        ? `<div class="bk-copies" role="group" aria-label="${esc(nameOf(t, top))}: ${n} buildings">${sets
             .map(
               ({ b, n: k }: any) =>
                 `<button class="bk-chip${b.up || b.queued ? ' busy' : b.lvl >= cap ? ' top' : ''}" data-act="tile" data-v="${b.i}" aria-label="${k} at ${b.lvl ? 'level ' + b.lvl : 'the start'}${b.up ? ', work in progress' : b.queued ? ', waiting for a crew' : ''}. Open one">${k > 1 ? k + ' at ' : ''}${lvlWord(b)}${b.up || b.queued ? ' ↑' : ''}</button>`,
@@ -9222,7 +9224,7 @@ function buildingsHTML(M: any) {
               '',
             )}${l.some((b: any) => b.lvl < cap) ? `<span class="muted">can go to L${cap}</span>` : ''}${map}</div>`
         : `<div class="bk-lvl"><span class="bk-bar" aria-hidden="true"><i style="width:${Math.round((Math.min(top.lvl, cap) / Math.max(1, cap)) * 100)}%"></i></span><span>${top.lvl ? `Level ${top.lvl} of ${cap}` : 'Being built'}</span>${map}</div>`;
-    return `<div class="bk${need ? ' need' : ''}"><button class="bk-main" data-act="tile" data-v="${(next || top).i}" aria-label="Open ${esc(bname(t))}">${sprite(t, top.lvl)}<span class="bk-txt"><b>${esc(bname(t))}${n > 1 ? ` <span class="bk-n">×${n}</span>` : ''}</b>${need ? `<span class="bk-why">${esc(need.why)}</span>` : `<span class="muted">${esc(bldShort(t))}</span>`}</span></button>${lv}${step || held ? `<div class="bk-foot">${step || ''}${held ? `<span class="muted bk-held">${esc(held)}</span>` : ''}</div>` : ''}</div>`;
+    return `<div class="bk${need ? ' need' : ''}"><button class="bk-main" data-act="tile" data-v="${(next || top).i}" aria-label="Open ${esc(nameOf(t, top))}">${sprite(t, top.lvl)}<span class="bk-txt"><b>${esc(nameOf(t, top))}${n > 1 ? ` <span class="bk-n">×${n}</span>` : ''}</b>${need ? `<span class="bk-why">${esc(need.why)}</span>` : `<span class="muted">${esc(bldShort(t))}</span>`}</span></button>${lv}${step || held ? `<div class="bk-foot">${step || ''}${held ? `<span class="muted bk-held">${esc(held)}</span>` : ''}</div>` : ''}</div>`;
   };
   const todo = (t: string) => {
     const need = B[t].need || 0,
@@ -9231,7 +9233,7 @@ function buildingsHTML(M: any) {
       price = cost(t, 1),
       wanted = nd.find((x) => x.t === t);
     const can = !lock && room && !!free && !shortOf('build', t, price) && !queueFull();
-    return `<div class="bk new${wanted ? ' need' : ''}">${sprite(t, 1)}<span class="bk-txt"><b>${esc(bname(t))}</b>${wanted ? `<span class="bk-why">${esc(wanted.why)}</span>` : `<span class="muted">${esc(bldShort(t))}</span>`}</span><span class="bk-act">${lock ? `<span class="muted bk-held">HQ level ${need}</span>` : !room ? `<span class="muted bk-held">Upgrade the ${office} first</span>` : `<button class="btn sm bk-go${wanted ? '' : ' alt'}" data-act="needBuild" data-v="${t}" ${can ? '' : 'disabled'}>Build · ${money(price)}</button>${shortHTML(shortOf('build', t, price))}`}</span></div>`;
+    return `<div class="bk new${wanted ? ' need' : ''}">${sprite(t, 1)}<span class="bk-txt"><b>${esc(nameOf(t))}</b>${wanted ? `<span class="bk-why">${esc(wanted.why)}</span>` : `<span class="muted">${esc(bldShort(t))}</span>`}</span><span class="bk-act">${lock ? `<span class="muted bk-held">HQ level ${need}</span>` : !room ? `<span class="muted bk-held">Upgrade the ${office} first</span>` : `<button class="btn sm bk-go${wanted ? '' : ' alt'}" data-act="needBuild" data-v="${t}" ${can ? '' : 'disabled'}>Build · ${money(price)}</button>${shortHTML(shortOf('build', t, price))}`}</span></div>`;
   };
   const tabs =
     (S.cities || []).length > 1
