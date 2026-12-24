@@ -8350,9 +8350,9 @@ function renderBar() {
           }
         })();
       return ri.k === 'thin'
-        ? res('⏳', 'Runway', 'Thin', 'down')
+        ? res('⏳', 'Runway', '<span class="dsk">Under 1 month</span><span class="mob">&lt; 1 mo</span>', 'down')
         : ri.k === 'profit'
-          ? res('⏳', 'Runway', '<span class="dsk">Default a</span><span class="mob">A</span>live', 'up')
+          ? res('⏳', 'Runway', '<span class="dsk">Profitable</span><span class="mob">In profit</span>', 'up')
           : res('⏳', 'Runway', runwayLabel(ri.m, true), ri.m < 6 ? 'down' : ri.m >= 18 ? 'up' : '');
     })()}${(() => {
       let mi;
@@ -8407,7 +8407,7 @@ function renderBar() {
       h += res(
         '⏳',
         'Runway',
-        ri.k === 'thin' ? 'Thin' : ri.k === 'profit' ? 'Profitable' : runwayLabel(ri.m, true),
+        ri.k === 'thin' ? 'Under 1 month' : ri.k === 'profit' ? 'Profitable' : runwayLabel(ri.m, true),
         ri.k === 'thin' ? 'down' : '',
       );
     }
@@ -8589,7 +8589,7 @@ function comingHTML() {
     c = E.comingInfo();
   } catch (e) {}
   if (!c || !c.items.length) return '';
-  return `<div class="month-coming"><b>Coming in ${esc(c.month.split(' ')[0])}</b>${c.items.map((x: any) => (x.k === 'decide' ? `<button class="btn alt sm" data-act="inbox">${esc(x.t)}</button>` : `<span class="mc-${x.k}">${esc(x.t)}</span>`)).join('')}</div>`;
+  return `<div class="month-coming" tabindex="0"><b>Coming in ${esc(c.month.split(' ')[0])}</b>${c.items.map((x: any) => (x.k === 'decide' ? `<button class="btn alt sm" data-act="inbox">${esc(x.t)}</button>` : `<span class="mc-${x.k}">${esc(x.t)}</span>`)).join('')}</div>`;
 }
 function speedHTML() {
   const n = ((S.speed || 1) % 3) + 1;
@@ -9223,7 +9223,7 @@ function yearEndHTML(M: any) {
               ? `<p class="muted small">You chose to wait and see.</p>`
               : `<p class="muted small">How do you get ready?</p><div class="ww-opts">${H.opts.map((o: any) => `<button class="ww-opt" data-act="prepGo" data-v="${o.id}"><b>${esc(o.l)}</b><small>${prepSides(o)}</small></button>`).join('')}</div>`
       }</section>`;
-  return `<h2>${esc(M.fy)} in review</h2><p class="muted">${M.months >= 12 ? 'A full year' : `${M.months} months`} of ${esc(S.co)}. Your company is saved, so this is a good place to stop for today, or keep going.</p>
+  return `<h2>${esc(String(M.fy).replace('-', '\u2011'))} in review</h2><p class="muted">${M.months >= 12 ? 'A full year' : `${M.months} months`} of ${esc(S.co)}. Your company is saved, so this is a good place to stop for today, or keep going.</p>
  <div class="stat2 ye-stats">${row('Revenue', money(M.rev), '', g != null ? `${g >= 0 ? 'up' : 'down'} ${Math.abs(g)}% on last year` : '')}${row(M.pbt >= 0 ? 'Profit' : 'Loss', money(Math.abs(M.pbt)), M.pbt >= 0 ? 'pos' : 'neg', M.tax ? `income tax ${money(M.tax)}` : '')}${row('Cash in bank', money(M.cash), M.cash < 0 ? 'neg' : '', M.runway >= 99 ? 'paying for itself' : `${runwayLabel(M.runway)} of runway`)}${row(goods() ? 'Customers' : 'Users', fmt(M.users), '', `${du >= 0 ? '+' : '−'}${fmt(Math.abs(du))} this year`)}${row('Team', fmt(M.heads))}${M.best ? row('Best month', money(M.best.rev), '', esc(M.best.m)) : ''}</div>
  ${hook}<div class="row"><button class="btn" data-act="close">Start the next year</button><button class="btn alt" data-act="fin">Open Finances</button></div>`;
 }
@@ -9504,7 +9504,7 @@ function partnerTerms(join: boolean) {
   const p = E.hiringPreview();
   if (!p) return join ? 'Give up 40% equity' : 'Keep all equity';
   const time = join ? p.after : p.before;
-  const runway = time === null ? 'Costs covered' : time < 1 ? 'Under a month left' : runwayLabel(time, true) + ' left';
+  const runway = time === null ? 'Profitable' : time < 1 ? 'Under 1 month left' : runwayLabel(time, true) + ' left';
   /* Each option names what it gives as well as what it costs. The card used to show only the price of a co-founder
     (40%, a salary, months of runway) and nothing she brings, so going solo looked like the only sane answer. */
   const g = E.partnerBrings(),
@@ -12285,14 +12285,14 @@ function fnRunway() {
     was = lr && lr.net < 0 ? `Last month ended ${money(Math.abs(lr.net))} down, but at this month's rates ` : '';
   if (ri.k === 'profit')
     return {
-      t: 'Costs covered',
+      t: 'Profitable',
       k: 'good',
       p: 100,
       d: was ? `${was}you earn more than you spend.` : 'You earn more than you spend each month.',
     };
   if (ri.k === 'thin')
     return {
-      t: 'Low buffer',
+      t: 'Under 1 month',
       k: 'warn',
       p: 25,
       d: `${was || "At this month's rates "}you earn more than you spend, but cash covers less than one month of costs (${money(ri.costs)}).`,
@@ -13443,7 +13443,7 @@ function render() {
    <div class="company-metrics">
     <div>Ownership<b>${S.own}%</b></div><div>Payroll / mo<b>${money(payroll())}</b></div><div>Desks filled<b>${heads()} / ${seats()}</b></div>
    </div>
-   <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="captable">Cap table</button><button class="btn alt" data-act="cityMenu" ${cd ? 'disabled' : ''}>New city</button>${S.builders < 3 ? `<button class="btn alt" data-act="builder">Builder · ${money(S.builders === 1 ? 1600000 : 7200000)}</button>` : ''}</div>
+   <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="captable">Cap table</button><button class="btn alt" data-act="cityMenu" ${cd ? 'disabled' : ''}>New city</button>${S.builders < 3 ? `<button class="btn alt" data-act="builder">Add a builder · ${money(S.builders === 1 ? 1600000 : 7200000)}</button>` : ''}</div>
    <div class="stat2"><div><span class="muted">${cd ? 'Next big move' : 'Builders free'}</span><b id="cdt"></b></div></div>
    ${pend ? `<p class="muted">${pend} serving notice</p>` : ''}
    ${keepsHTML()}${storyLink()}<details class="hq-report"><summary>Company financials</summary>
@@ -14520,8 +14520,9 @@ function opsHTML() {
 }
 /* ---------- inbox, city teams and desks ---------- */
 /* Inbox: messages from your people, the market and your past decisions. Answer now, or let them expire. */
+/* the number on the Inbox button is the number of answers it wants: news you have not read is not a task */
 const inboxUnread = () =>
-  (S.inbox || []).filter((m: any) => (m.c ? !m.res && m.ans == null : !m.read)).length +
+  (S.inbox || []).filter((m: any) => m.c && !m.res && m.ans == null).length +
   ((OFFERS && OFFERS.incoming) || []).length;
 /* desks by city, and work buildings waiting for their first person */
 const CITYR = ['rep', 'sup', 'ops', 'mkt'];
@@ -14666,7 +14667,11 @@ function inboxHTML() {
   ${m.res ? `<p class="msg-res">${m.own ? `<b>You wrote:</b> “${esc(m.own)}” ` : ''}${m.pick ? `<b>${m.own ? 'Read as' : 'You chose'}:</b> ${esc(m.pick)}. ` : ''}${esc(m.res)}</p>${inboxHiringStatus(m)}` : ''}</div>`;
   };
   /* 'Life outside work' lives in the menu under Today; the inbox only links to the team its messages are about */
-  return `<h2>Inbox</h2>${S.phase === 'hq' ? `<div class="inbox-top"><button class="btn alt sm" data-act="team">Team · ${heads()} active · ${S.pend.length} joining</button></div>` : ''}${founderRecordHTML()}${mindHTML()}<p class="inbox-counts">${open.length} to answer · ${wait.length} awaiting a reply</p>${
+  return `<h2>Inbox</h2><p class="inbox-counts">${open.length + ((OFFERS && OFFERS.incoming) || []).length} to answer${wait.length ? ` · ${wait.length} awaiting a reply` : ''}</p>
+  ${((OFFERS && OFFERS.incoming) || []).length ? offersHTML() : ''}
+  ${open.length ? open.map(one).join('') : '<p class="muted">Nothing needs an answer right now.</p>'}
+  ${wait.length ? `<h3>Waiting for their reply</h3>${wait.map(one).join('')}` : ''}
+  <h3>Your people and your word</h3>${
     ppl.length
       ? `<details class="fold ppl-fold"${PHONE() ? '' : ' open'}><summary><b>Your people</b><span>${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}: trust, promises and what they remember</span></summary><div class="ppl">${ppl
           .map(
@@ -14684,10 +14689,7 @@ function inboxHTML() {
           )
           .join('')}</div></details>`
       : ''
-  }
-  ${((OFFERS && OFFERS.incoming) || []).length ? offersHTML() : ''}
-  ${open.length ? `<h3>Waiting for you</h3>${open.map(one).join('')}` : '<p class="muted">Nothing needs an answer right now.</p>'}
-  ${wait.length ? `<h3>Waiting for their reply</h3>${wait.map(one).join('')}` : ''}
+  }${mindHTML()}${founderRecordHTML()}${S.phase === 'hq' ? `<div class="inbox-top"><button class="btn alt sm" data-act="team">Team · ${heads()} active · ${S.pend.length} joining</button></div>` : ''}
   ${rest.length ? `<h3>Earlier</h3>${rest.slice(0, 15).map(one).join('')}` : ''}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`;
 }
 /* Today's dilemma: the same founder decision for everyone, then how others (and your league) chose. */
@@ -15640,19 +15642,22 @@ function renderModal() {
     const q = M.qs[M.step];
     const speaker = M.inv ? partnerCard(M.inv, M) : '';
     const notes = speaker ? M.notes.filter((n: string) => !n.startsWith('Partner meeting at ')) : M.notes;
-    h = `<span class="muted">${
-      M.g.ipo
-        ? 'IPO: DRHP and roadshow'
-        : speaker
-          ? esc(M.g.n)
-          : M.inv
-            ? `${esc(M.g.n)} · meeting ${(() => {
-                const L = Object.values((S.fr && S.fr.inv) || {}).filter((x: any) => x && x.pitched).length;
-                return L > 1 ? L + ' with ' : 'with ';
-              })()}${esc(invN(M.inv))}`
-            : M.g.n + ' pitch'
-    } · question ${M.step + 1} of ${M.qs.length}</span>${speaker}<h2>${esc(q.q)}</h2><div class="partner-status"><span>${M.g.ipo ? 'Market' : 'Investor'} confidence</span><b>${Math.round(M.conf)}</b></div><div class="prog"><i style="width:${Math.max(0, Math.min(100, M.conf))}%"></i></div>${notes.length ? `<p class="muted">${notes.map((n: string) => esc(n)).join(' · ')}</p>` : ''}
-  <div class="choices">${q.a.map((a: any, i: any) => `<button class="btn alt" data-act="pa" data-v="${i}"><span>${esc(a[0])}</span>${pitchTag(a, i)}</button>`).join('')}</div>`;
+    h = decide(
+      'pitch' + M.step,
+      `<span class="muted">${
+        M.g.ipo
+          ? 'IPO: DRHP and roadshow'
+          : speaker
+            ? esc(M.g.n)
+            : M.inv
+              ? `${esc(M.g.n)} · meeting ${(() => {
+                  const L = Object.values((S.fr && S.fr.inv) || {}).filter((x: any) => x && x.pitched).length;
+                  return L > 1 ? L + ' with ' : 'with ';
+                })()}${esc(invN(M.inv))}`
+              : M.g.n + ' pitch'
+      } · question ${M.step + 1} of ${M.qs.length}</span>${speaker}<h2>${esc(q.q)}</h2><div class="partner-status"><span>${M.g.ipo ? 'Market' : 'Investor'} confidence</span><b>${Math.round(M.conf)}</b></div><div class="prog"><i style="width:${Math.max(0, Math.min(100, M.conf))}%"></i></div>${notes.length ? `<p class="muted">${notes.map((n: string) => esc(n)).join(' · ')}</p>` : ''}`,
+      `<div class="choices">${q.a.map((a: any, i: any) => `<button class="btn alt" data-act="pa" data-v="${i}"><span>${esc(a[0])}</span>${pitchTag(a, i)}</button>`).join('')}</div>`,
+    );
   } else if (M.k === 'pitchfail')
     h = `<h2>No term sheet</h2><p>Confidence ended at ${M.conf}. They liked you, but "it's a bit early for us". Grow, then try again in a minute.</p><button class="btn" data-act="close">Back to work</button>`;
   else if (M.k === 'term') {
@@ -16431,9 +16436,22 @@ function showMilestone() {
 function celebrate(e: Milestone) {
   // Keep simultaneous wins together rather than repeatedly taking over the screen.
   if (activeMilestone?.title === e.title || CELQ.some((m) => m.title === e.title)) return;
-  if (CELQ.length) {
-    const first = CELQ[0];
-    first.sub = [first.sub, e.title].filter(Boolean).join(' · ');
+  /* 100, 1,000 and 10,000 customers in one month is one win, the biggest: the steps on the way say nothing more */
+  const ladder = e.k === 'users' || e.k === 'arr',
+    same = ladder ? CELQ.find((m) => m.k === e.k) : null;
+  if (ladder && activeMilestone?.k === e.k && !S.firstOrder) {
+    activeMilestone.title = e.title;
+    const t = $('#celeb .cbt');
+    if (t) t.textContent = e.title;
+    return;
+  }
+  if (same) {
+    same.title = e.title;
+    same.sub = e.sub;
+  } else if (CELQ.length) {
+    const first = CELQ[0],
+      more = (first.sub || '').split(' · ').filter(Boolean);
+    if (more.length < 2) first.sub = [...more, e.title].join(' · ');
   } else CELQ.push({ ...e });
   showMilestone();
 }
