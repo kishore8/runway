@@ -18,7 +18,7 @@ export const TWISTS: Record<string, any> = {
     line: () => [['friend', 'Did you hear? Your old teammate is starting something too. Same space, apparently.']],
   },
   firstclient: {
-    n: 'A first customer waiting', start: { users: 40, hype: 2 }, not: ['student'],
+    n: 'A first customer waiting', start: { users: 40, hype: 2 }, not: ['student', 'sidehustle'], // your boss does not know yet
     line: () => [['vikram', 'Off the record: one of our clients liked working with you. If you build something, they will try it.']],
   },
   viralpost: {

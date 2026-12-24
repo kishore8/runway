@@ -20,7 +20,7 @@ export function calendar(s:any){
  const agreed=life.entries[4]?.pick===0
  const trusted=!!colleague&&colleague.trust>=60
  const touring=life.entries[5]?.pick===1
- const opening=({student:'A classmate sends a photo of the desk where you started.',serial:'You find an old calendar from your last company. Every Sunday is full.',heir:'Someone has left the family shop keys on your desk.',returnee:'A friend from abroad asks if the move was worth it.',quit:'An old colleague asks if you miss having weekends.',laidoff:'You find your old office pass at the bottom of a drawer.'} as Record<string,string>)[s.origin]||'You find the first receipt from '+s.co+'.'
+ const opening=({student:'A classmate sends a photo of the desk where you started.',serial:'You find an old calendar from your last company. Every Sunday is full.',heir:'Someone has left the family shop keys on your desk.',returnee:'A friend from abroad asks if the move was worth it.',quit:'An old colleague asks if you miss having weekends.',sidehustle:'Your old alarm goes off at 9 pm. It used to mean the second job was starting.',laidoff:'You find your old office pass at the bottom of a drawer.'} as Record<string,string>)[s.origin]||'You find the first receipt from '+s.co+'.'
  const reader=n===8?colleague:(s.ppl||[]).find((p:any)=>p.id===life.reader&&!p.gone)
  const firstNight=life.entries[0]?.pick===0
  const invite=life.entries[8]?.pick===0
