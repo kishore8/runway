@@ -9,7 +9,9 @@
  *
  * The accountant. Bankruptcies came late, around month 50 to 70, after a slow slide nobody named. The last six
  * months of profit and loss, run forward, say when the cash ends. If that is within a year, from the third year on, the
- * founder is told once, with the date, and told again only if the date has moved closer a year later.
+ * founder is told once, with the date, and told again only if the date has moved closer a year later. The founder is
+ * told only while the company is losing money and there is at least a month left: half the simulated companies used to
+ * get "losing about ₹0 a month" or "empty in about 0 months", and after a "0 months" the accountant never wrote again.
  *
  * Pure rules: no game state, no random numbers.
  */
@@ -71,8 +73,15 @@ export function outlook(x: { mi: number; cash: number; nets: number[]; lastAt?: 
   if (x.mi < WARN_FROM) return null;
   const m = monthsToZero(x.cash, x.nets);
   if (m == null || m > WARN_WITHIN) return null;
-  if (x.lastAt != null && (x.mi - x.lastAt < WARN_AGAIN || (x.lastMonths != null && m >= x.lastMonths))) return null;
   const n = x.nets.slice(-6), half = Math.floor(n.length / 2), avg = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
-  const late = avg(n.slice(-half)), early = avg(n.slice(0, half));
-  return { months: m, loss: Math.max(0, Math.round(-late)), drift: Math.round((early - late) / (n.length - half)) };
+  const late = avg(n.slice(-half)), early = avg(n.slice(0, half)), loss = Math.round(-late);
+  /* The message says "losing about X a month, empty in about N months", so it is sent only when both are true.
+     No loss in the recent months: a profit that dipped, or one very good month earlier, is not money running out.
+     No month left: the cash is already gone and there is no date to give; unpaid bills and payroll speak for that.
+     Neither counts as having spoken, so the real warning can still come. */
+  if (loss <= 0 || m < 1) return null;
+  /* a save that was told "0 months" before this rule was never given a date, so it does not hold the next warning back */
+  const spoke = x.lastAt != null && x.lastMonths !== 0;
+  if (spoke && (x.mi - x.lastAt! < WARN_AGAIN || (x.lastMonths != null && m >= x.lastMonths))) return null;
+  return { months: m, loss, drift: Math.round((early - late) / (n.length - half)) };
 }
