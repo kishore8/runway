@@ -4,23 +4,30 @@ import { useEffect, useRef } from 'react';
 /* The shots. Each returns where the camera is at k (0 to 1 through the shot), given the campus it is filming:
    hq = the head office, mid = the middle of the campus, D = the game's own "whole campus" distance, y0 = the yaw the
    game opened at. yaw turns the camera round the target, pitch is its height angle (0.3 low, 1.3 overhead). */
-const io = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 const out = (k: number) => 1 - Math.pow(1 - k, 3);
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 type Ctx = { hq: { x: number; z: number }; mid: { x: number; z: number }; D: number; y0: number; R: number };
-const SHOTS: Record<string, { secs: number; light: number; cam: (k: number, c: Ctx) => any }> = {
-  /* 1. start close and low on the head office, then rise and pull back until the whole campus is in view */
-  reveal: { secs: 6, light: 1, cam: (k, c) => ({ x: mix(c.hq.x, c.mid.x, io(k)), z: mix(c.hq.z, c.mid.z, io(k)), yaw: c.y0 - 0.9 + 0.9 * io(k), pitch: mix(0.34, 0.66, io(k)), dist: c.D * mix(0.3, 0.95, io(k)) }) },
-  /* 2. a slow turn round the campus */
-  orbit: { secs: 7, light: 0, cam: (k, c) => ({ x: c.mid.x, z: c.mid.z, yaw: c.y0 + 2.3 * k, pitch: 0.56, dist: c.D * mix(0.82, 0.72, k) }) },
-  /* 3. low along the street, past the buildings */
-  street: { secs: 5, light: 1, cam: (k, c) => ({ x: c.mid.x + mix(-c.R, c.R, k) * Math.cos(c.y0), z: c.mid.z - mix(-c.R, c.R, k) * Math.sin(c.y0), yaw: c.y0 + 0.35, pitch: 0.36, dist: c.D * 0.3 }) },
-  /* 4. from straight overhead, tilting down and backing off to show the city around it */
-  top: { secs: 5, light: 0, cam: (k, c) => ({ x: c.mid.x, z: c.mid.z, yaw: c.y0 + 0.5 * k, pitch: mix(1.3, 0.8, io(k)), dist: c.D * mix(0.7, 1.5, io(k)) }) },
-  /* 5. a fast push in to the head office */
-  push: { secs: 3, light: 2, cam: (k, c) => ({ x: c.hq.x, z: c.hq.z, yaw: c.y0 + 0.6 - 0.5 * out(k), pitch: mix(0.75, 0.4, out(k)), dist: c.D * mix(1.25, 0.26, out(k)) }) },
-  /* 6. the same turn at night, lights on */
-  night: { secs: 6, light: 2, cam: (k, c) => ({ x: c.mid.x, z: c.mid.z, yaw: c.y0 + 1.2 - 1.6 * k, pitch: mix(0.5, 0.42, k), dist: c.D * mix(0.6, 0.48, k) }) },
+const sm = (k: number) => k * k * (3 - 2 * k);
+/* n = how many frames the shot lasts at 30 a second; clean: false keeps the level badges and signs in the picture */
+const SHOTS: Record<string, { n: number; light: number; clean?: boolean; cam: (k: number, c: Ctx) => any }> = {
+  /* start close under the head office, then rise and pull back until the whole campus is in view */
+  open: { n: 180, light: 1, cam: (k, c) => { const e = out(k); return { x: mix(c.hq.x, c.mid.x, e), z: mix(c.hq.z, c.mid.z, e), y: mix(4.5, 0, e), yaw: c.y0 - 1.1 + 1.1 * e, pitch: mix(0.1, 0.5, e), dist: mix(12, 42, e) }; } },
+  /* low along the street, past the buildings */
+  street: { n: 150, light: 0, cam: (k, c) => { const s = mix(-7, 7, k); return { x: c.mid.x + s * Math.cos(c.y0), z: c.mid.z - s * Math.sin(c.y0), y: 2.2, yaw: c.y0, pitch: 0.17, dist: 24 }; } },
+  /* from straight overhead, turning and backing off */
+  top: { n: 120, light: 0, cam: (k, c) => ({ x: c.mid.x, z: c.mid.z, yaw: c.y0 + 0.9 * k, pitch: 1.38, dist: mix(26, 52, sm(k)) }) },
+  /* a slow turn round the campus */
+  orbit: { n: 180, light: 0, cam: (k, c) => ({ x: c.mid.x, z: c.mid.z, yaw: c.y0 + 0.4 + 1.8 * k, pitch: 0.5, dist: mix(44, 40, k) }) },
+  /* close round the head office tower */
+  tower: { n: 120, light: 1, cam: (k, c) => ({ x: c.hq.x, z: c.hq.z, y: mix(2.5, 5, k), yaw: c.y0 - 0.6 + 1.3 * k, pitch: mix(0.24, 0.4, k), dist: mix(15, 18, k) }) },
+  /* the same streets with the game's badges showing */
+  badges: { n: 90, light: 0, clean: false, cam: (k, c) => ({ x: mix(c.mid.x - 3, c.mid.x + 3, k), z: c.mid.z + 1, y: 1, yaw: c.y0 + 0.1, pitch: 0.42, dist: mix(20, 17, k) }) },
+  /* the turn at night, lights on */
+  night: { n: 180, light: 2, cam: (k, c) => ({ x: c.mid.x, z: c.mid.z, yaw: c.y0 + 1.3 - 1.5 * k, pitch: 0.42, dist: mix(40, 34, k) }) },
+  /* a fast push in to the head office */
+  push: { n: 90, light: 2, cam: (k, c) => { const e = out(k); return { x: c.hq.x, z: c.hq.z, y: mix(0, 3.2, e), yaw: c.y0 + 0.9 - 0.8 * e, pitch: mix(0.62, 0.26, e), dist: mix(62, 10, e) }; } },
+  /* a low, close turn at dusk */
+  orbit2: { n: 150, light: 1, cam: (k, c) => ({ x: c.mid.x, z: c.mid.z, y: 1.5, yaw: c.y0 - 0.9 + 1.5 * k, pitch: 0.3, dist: mix(30, 26, k) }) },
 };
 
 export default function FilmClient() {
@@ -83,61 +90,94 @@ export default function FilmClient() {
       film.ctx = ctx;
       film.size = size;
       /* hold one moment of a shot: for looking at framing without recording */
-      film.pose = (name: string, k = 0.5) => {
-        const s = SHOTS[name], c = ctx();
+      const set = (name: string) => {
+        const s = SHOTS[name];
         kit().light(s.light);
+        kit().clean(s.clean !== false);
+        return s;
+      };
+      film.pose = (name: string, k = 0.5) => {
+        const s = set(name), c = ctx();
         kit().cam(() => s.cam(k, c));
         return s.cam(k, c);
       };
-      /* play a shot in real time; with rec, record the canvas and save a .webm */
-      film.run = async (name: string, rec = false, fps = 30, mbps = 24) => {
-        const s = SHOTS[name], c = ctx();
-        kit().light(s.light);
-        kit().cam(() => s.cam(0, c));
-        await wait(900);
-        let mr: MediaRecorder | null = null;
-        const chunks: Blob[] = [];
-        if (rec) {
-          const cv: HTMLCanvasElement = kit().canvas();
-          const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
-          mr = new MediaRecorder(cv.captureStream(fps), { mimeType: type, videoBitsPerSecond: mbps * 1e6 });
-          mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-          mr.start();
-          await wait(250);
-        }
+      /* play a shot on screen in real time, to look at it */
+      film.run = async (name: string) => {
+        const s = set(name), c = ctx();
         let t0 = 0;
         await new Promise<void>((done) => {
           kit().cam((ms: number) => {
             if (!t0) t0 = ms;
-            const k = Math.min(1, (ms - t0) / (s.secs * 1000));
+            const k = Math.min(1, (ms - t0) / ((s.n / 30) * 1000));
             if (k >= 1) setTimeout(done, 0);
             return s.cam(k, c);
           });
         });
         kit().cam(() => s.cam(1, c));
-        let bytes = 0;
-        if (mr) {
-          await wait(250);
-          const stopped = new Promise((r) => (mr!.onstop = r));
-          mr.stop();
-          await stopped;
-          const blob = new Blob(chunks, { type: 'video/webm' });
-          bytes = blob.size;
-          film.last = blob;
+        return { name, frames: s.n };
+      };
+      /* Record shots frame by frame: the game's clock is stepped 1/30 s at a time and every frame goes to an H.264
+         encoder, so nothing is dropped however slow the computer is. Saves one runway-film.h264 holding the shots
+         end to end (wrap it with: ffmpeg -framerate 30 -i runway-film.h264 -c copy film.mp4) and returns each
+         shot's frame count. */
+      film.record = async (names: string[] = Object.keys(SHOTS), mbps = 24, save = true) => {
+        const VE = (window as any).VideoEncoder, VF = (window as any).VideoFrame;
+        if (!VE || !VF) throw new Error('this browser cannot encode video');
+        const cv: HTMLCanvasElement = kit().canvas();
+        const realRAF = window.requestAnimationFrame.bind(window);
+        let Q: FrameRequestCallback[] = [], vt = performance.now();
+        window.requestAnimationFrame = ((cb: FrameRequestCallback) => (Q.push(cb), 1e6 + Q.length)) as any;
+        const tick = () => {
+          vt += 1000 / 30;
+          const q = Q;
+          Q = [];
+          q.forEach((cb) => cb(vt));
+        };
+        const yld = () => new Promise<void>((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });
+        const parts: Uint8Array[] = [], list: any[] = [];
+        film.state = 'recording';
+        try {
+          for (let i = 0; i < 200 && !Q.length; i++) await wait(20);
+          if (!Q.length) throw new Error('the city is not drawing: keep this tab in view');
+          for (const name of names) {
+            const s = set(name), c = ctx();
+            let k = 0, bytes = 0, bad: any = null;
+            kit().cam(() => s.cam(k, c));
+            /* let the light settle on this shot's time of day before the first frame is kept */
+            for (let i = 0; i < 75; i++) { tick(); if (i % 5 === 0) await yld(); }
+            const enc = new VE({ output: (chunk: any) => { const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); parts.push(b); bytes += b.length; }, error: (e: any) => (bad = e) });
+            enc.configure({ codec: 'avc1.640033', width: cv.width, height: cv.height, bitrate: mbps * 1e6, framerate: 30, latencyMode: 'quality', avc: { format: 'annexb' } });
+            for (let i = 0; i < s.n; i++) {
+              k = s.n > 1 ? i / (s.n - 1) : 0;
+              tick();
+              const vf = new VF(cv, { timestamp: Math.round((i * 1e6) / 30), duration: 33333 });
+              enc.encode(vf, { keyFrame: i % 30 === 0 });
+              vf.close();
+              await yld();
+              for (let g = 0; enc.encodeQueueSize > 2 && g < 2000; g++) await wait(2);
+            }
+            await enc.flush();
+            enc.close();
+            if (bad) throw bad;
+            list.push({ name, frames: s.n, bytes });
+            film.log.push(`${name}: ${s.n} frames, ${(bytes / 1e6).toFixed(1)} MB`);
+          }
+        } finally {
+          window.requestAnimationFrame = realRAF;
+          Q.forEach((cb) => realRAF(cb));
+          film.state = 'ready';
+        }
+        const blob = new Blob(parts as any, { type: 'application/octet-stream' });
+        film.last = blob;
+        if (save) {
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob);
-          a.download = `runway-film-${name}.webm`;
+          a.download = 'runway-film.h264';
           document.body.appendChild(a);
           a.click();
           a.remove();
         }
-        film.log.push(`${name}: ${s.secs}s${rec ? `, saved ${(bytes / 1e6).toFixed(1)} MB` : ''}`);
-        return { name, secs: s.secs, bytes };
-      };
-      film.all = async () => {
-        const out = [];
-        for (const n of Object.keys(SHOTS)) out.push(await film.run(n, true));
-        return out;
+        return { bytes: blob.size, shots: list };
       };
       /* a small panel for a person: preview or record each shot */
       const bar = document.createElement('div');
@@ -150,7 +190,7 @@ export default function FilmClient() {
         bar.appendChild(b);
       };
       Object.keys(SHOTS).forEach((n) => btn(`▶ ${n}`, () => film.run(n)));
-      btn('● Record all six', () => film.all());
+      btn('● Record all', () => film.record());
       btn('Hide this panel', () => bar.remove());
       document.body.appendChild(bar);
       film.state = 'ready';
