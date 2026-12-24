@@ -34,6 +34,8 @@ body:has(.first-night){background:#071321;color:#fff3db}
 .st-origin{position:relative;min-width:0}
 .st-origin h2{margin:0 0 13px;font:700 21px/1.15 var(--fd,sans-serif);color:#fff1d6}
 .st-deal{position:absolute;right:0;top:-5px;display:flex;align-items:center;gap:7px;min-height:32px;padding:0 2px;border:0;background:none;color:var(--honey);font:600 14px/1 var(--fb,sans-serif);cursor:pointer}
+/* drawn 32px tall beside the heading; its tap area is 44px */
+.st-deal::after{content:"";position:absolute;inset:-6px -8px}
 .st-deal svg{transition:transform .45s cubic-bezier(.2,1.6,.4,1)}
 .st-deal:hover{color:#ffe0ad}
 .st-deal:hover svg{transform:rotate(90deg)}

@@ -7832,7 +7832,10 @@ function fxChips(fx: any, side?: any) {
 function retirementNote() {
   const view = E.retirementPreview();
   const price = (n: number) => esc(countryInfo(S).sym) + n.toFixed(2);
-  const target = S.sme ? ` · Q${S.qn || 0} · ${price(S.px || 0)} vs ${price(S.smeTarget ?? S.ipoPx ?? 0)} target` : '';
+  /* full sentences: this read "…without a win. · Q1 · ₹15.68 vs ₹33.87 target Report 3 more quarters." */
+  const target = S.sme
+    ? ` Q${S.qn || 0}: the share is at ${price(S.px || 0)}, the target is ${price(S.smeTarget ?? S.ipoPx ?? 0)}.`
+    : '';
   const steps = [
     view.reason,
     view.left ? `Report ${view.left} more quarter${view.left === 1 ? '' : 's'}.` : '',
@@ -9188,7 +9191,8 @@ function wwInfo(): any {
 } /* the waiting screen is gone with the daily month limit */
 /* getting ready: what it protects you from, and what it takes */
 function prepSides(o: any) {
-  const side = (t: string, v: string) => `<b class="pv-side">${t}</b> ${v}`;
+  const side = (t: string, v: string) =>
+    `<span class="${t === 'For' ? 'pv-up' : 'pv-dn'}"><b class="pv-side">${t}</b> ${v}</span>`;
   if (o.id === 'none')
     return `${side('For', 'you keep the money and the energy')}<br>${side('Against', 'nothing protects you if it comes')}`;
   const c = wwCost(o.cost);
@@ -11374,7 +11378,7 @@ function capHTML() {
     ],
     parts = cap.filter((x: any) => x.p > 0);
   return `<h2>Cap table</h2><p class="muted">Who owns ${esc(S.co)}. Every round dilutes everyone a little.</p><div class="capwrap">${donut(parts)}</div>
- <div class="scroll"><table class="pl wide"><thead><tr><th>Holder</th><th class="num">Stake</th><th>Instrument and terms</th></tr></thead><tbody>${cap.map((x: any) => `<tr><td><b>${esc(x.n)}</b>${x.round ? `<br><span class="muted">${esc(x.round)}</span>` : ''}</td><td class="num">${x.kind === 'note' ? 'converts later' : x.p.toFixed(2) + '%'}</td><td class="muted">${x.kind === 'inv' ? `${esc(x.inst || '')} · invested ${money(x.amt)} · ${x.liq ? x.liq + 'x ' + (x.part ? 'participating' : 'non-participating') : 'converted'}${x.ratchet === 'full' ? ' · full ratchet' : ''}${x.board ? ' · board seat' : ''}` : x.kind === 'note' ? `${esc(x.inst || '')} · ${money(x.amt)}` : x.kind === 'esop' ? 'Reserved for employees' : x.kind === 'public' ? 'Listed shares' : x.kind === 'founder' ? 'Common shares' : 'Common shares'}</td></tr>`).join('')}</tbody></table></div>
+ <div class="scroll"><table class="pl wide own"><thead><tr><th>Holder</th><th class="num">Stake</th><th>Instrument and terms</th></tr></thead><tbody>${cap.map((x: any) => `<tr><td><b>${esc(x.n)}</b>${x.round ? `<br><span class="muted">${esc(x.round)}</span>` : ''}</td><td class="num">${x.kind === 'note' ? 'converts later' : x.p.toFixed(2) + '%'}</td><td class="muted">${x.kind === 'inv' ? `${esc(x.inst || '')} · invested ${money(x.amt)} · ${x.liq ? x.liq + 'x ' + (x.part ? 'participating' : 'non-participating') : 'converted'}${x.ratchet === 'full' ? ' · full ratchet' : ''}${x.board ? ' · board seat' : ''}` : x.kind === 'note' ? `${esc(x.inst || '')} · ${money(x.amt)}` : x.kind === 'esop' ? 'Reserved for employees' : x.kind === 'public' ? 'Listed shares' : x.kind === 'founder' ? 'Common shares' : 'Common shares'}</td></tr>`).join('')}</tbody></table></div>
  ${S.boardSeats ? `<p class="muted">Investors hold ${S.boardSeats} board seat${S.boardSeats > 1 ? 's' : ''}. With 3 or more, the board can replace you as CEO.</p>` : ''}`;
 }
 function bars() {
@@ -12637,7 +12641,10 @@ function cfoHTML() {
                 capHTML()
                   .replace(/<h2>Cap table<\/h2>/, '')
                   .replace(/<p class="muted">Who owns [^<]*<\/p>/, '')
-                  .replace('<div class="scroll"><table class="pl wide">', '<div class="fn-table"><table>'),
+                  .replace(
+                    '<div class="scroll"><table class="pl wide own">',
+                    '<div class="fn-table fn-own"><table class="own">',
+                  ),
                 { sub: 'Issuing new shares can reduce your percentage even as the company grows.' },
               )
             : fnOverview();
