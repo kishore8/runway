@@ -13781,9 +13781,24 @@ function effectHTML(t: string, fx: any): string {
   const [name, n] = m;
   if ((name === 'morale' || name === 'hype') && fx && Math.sign(fx[name] || 0) === Math.sign(n)) {
     const x = EW.meter(name, S[name], fx[name]),
-      lo = Math.min(x.from, x.to),
-      hi = Math.max(x.from, x.to);
-    return `<span class="mt ${x.to < x.from ? 'less' : ''}" role="img" aria-label="${EW.LEVEL_NAME[name]}: ${esc(x.words)}"><b>${EW.LEVEL_NAME[name]}</b><i class="mt-bar"><i style="width:${lo.toFixed(0)}%"></i><u style="left:${lo.toFixed(0)}%;width:${Math.max(4, hi - lo).toFixed(0)}%"></u></i><em>${esc(x.words)}</em></span>`;
+      st = EW.steps(name, S[name], fx[name]),
+      pc = (v: number) => (v * 100).toFixed(0),
+      /* the level it leaves you at, or how it shifts within the level, is the part in colour */
+      cut = x.words.includes(' → ')
+        ? x.words.lastIndexOf(' → ') + 3
+        : x.words.includes(', ')
+          ? x.words.indexOf(', ') + 2
+          : 0,
+      words = `${esc(x.words.slice(0, cut))}<strong>${esc(x.words.slice(cut))}</strong>`,
+      blocks = st.segs
+        .map((g) => {
+          /* a small move still has to be seen: never thinner than an eighth of its block */
+          const w = g.move > 0 ? Math.max(0.13, g.move) : 0,
+            at = Math.min(g.fill, 1 - w);
+          return `<i><u style="width:${pc(g.move > 0 ? at : g.fill)}%"></u>${w ? `<u class="mv" style="left:${pc(at)}%;width:${pc(w)}%"></u>` : ''}</i>`;
+        })
+        .join('');
+    return `<span class="mt ${st.up ? 'up' : 'down'}" role="img" aria-label="${EW.LEVEL_NAME[name]}: ${esc(x.words)}"><b>${EW.LEVEL_NAME[name]}</b><i class="mt-steps">${blocks}</i><em>${words}</em></span>`;
   }
   return esc(EW.said(name, n));
 }
@@ -13828,7 +13843,7 @@ function gist(c: any, all?: any[]): string {
   else if (!c.odds) first.push('no cost today');
   if (p?.plan) first.push(p.plan > 0 ? 'fits your plan' : 'against your plan');
   const t = first.join(' · ');
-  return `<small class="pv-gist"><span>${esc(t.charAt(0).toUpperCase() + t.slice(1))}</span>${up ? `<span><b class="pv-side">${p?.bet ? 'If it works' : 'For'}</b> ${esc(up)}</span>` : ''}${dn ? `<span><b class="pv-side">${p?.bet ? 'If not' : 'Against'}</b> ${esc(dn)}</span>` : ''}</small>`;
+  return `<small class="pv-gist"><span>${esc(t.charAt(0).toUpperCase() + t.slice(1))}</span>${up ? `<span class="pv-up"><b class="pv-side">${p?.bet ? 'If it works' : 'For'}</b> ${esc(up)}</span>` : ''}${dn ? `<span class="pv-dn"><b class="pv-side">${p?.bet ? 'If not' : 'Against'}</b> ${esc(dn)}</span>` : ''}</small>`;
 }
 /* what matters most to the company today, on every campus decision (lib/engine/focus.ts). It never says which option helps. */
 function focusLine() {

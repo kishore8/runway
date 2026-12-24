@@ -95,3 +95,27 @@ body.stage .shell.ph-hq #below>.rw-visit+.city-dock{margin-top:8px}
 @media (max-width:760px){#sheet .ye-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}#sheet .ye-stats>*{padding:8px 9px!important}#sheet .ye-stats b{font-size:15px}}
 /* a full-width button says its word in the middle */
 #sheet>.btn:not(:has(>small,.choices)),#sheet>.row>.btn:not(:has(>small)){justify-content:center;text-align:center}
+
+/* The Company page: one rhythm. Every block is 14px from the next, buttons in a group are 8px apart and as wide as the page,
+   and the close button lines up with the right edge of everything under it. Before, each block brought its own margin: the
+   two round buttons touched, and the gaps ran from 0 to 32px. */
+#sheet .co-now{display:flex;flex-direction:column;gap:14px}
+#sheet .co-now>*{margin-top:0!important;margin-bottom:0!important}
+#sheet .co-now>:empty{display:none}
+#sheet .co-now .run-goal{padding:0 0 16px}
+#sheet .co-now .run-goal .prog{margin:12px 0 0}
+#sheet .co-now .goal-action:not(:empty){display:grid;gap:8px;margin-top:14px}
+#sheet .co-now .goal-action>.btn{width:100%;margin:0;justify-content:center;text-align:center}
+#sheet .co-now .company-metrics{padding:2px 0}
+#sheet .co-now>.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#sheet .co-now>.row>.btn{width:100%;margin:0}
+#sheet .co-now>.row>.btn:only-child{grid-column:1/-1}
+/* a fact, not a button: it no longer wears a button's box */
+#sheet .co-now>.row+.stat2{display:block;padding:0 2px;border:0;background:none}
+#sheet .co-now>.row+.stat2>div{display:flex;align-items:baseline;justify-content:space-between;padding:0!important;border:0!important;background:none!important}
+#sheet .co-now>.row+.stat2 b{font-size:15px}
+#sheet:has(>.co-tabs)>.xclose{margin:0 0 0 8px}
+#sheet:has(>.co-tabs)>.co-tabs{margin:8px 0 16px}
+
+/* phones: the close button lines up with the right edge of the page under it, on every page (it hung 10px further out) */
+@media (max-width:660px){#modal #sheet>.xclose{margin-right:0}}

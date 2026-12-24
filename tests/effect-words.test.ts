@@ -46,3 +46,15 @@ test('played for real: no arrow is left in anything a choice can say', () => {
   const ui = fs.readFileSync(new URL('../lib/client/game-ui.ts', import.meta.url), 'utf8');
   assert.ok(!/confidence \$\{ar\(/.test(ui));
 });
+
+test('the meter drawn in levels: a move fills the right blocks', async () => {
+  const { steps } = await import('../lib/engine/effect-words.ts');
+  const up = steps('morale', 17, 6); // 17 → 23: the end of the first level and the start of the second
+  assert.equal(up.up, true); assert.equal(up.segs.length, 6);
+  assert.ok(up.segs[0].fill > 0.8 && up.segs[0].move > 0 && up.segs[1].move > 0 && up.segs[2].move === 0);
+  const down = steps('hype', 38, -12); // 38 → 26
+  assert.equal(down.up, false); assert.equal(down.segs.length, 5);
+  assert.ok(down.segs[1].move > 0 && down.segs[2].move > 0 && down.segs[3].move === 0);
+  const total = (s: any) => s.segs.reduce((a: number, g: any) => a + g.fill + g.move, 0);
+  assert.ok(Math.abs(total(steps('morale', 100, 5)) - 6) < 1e-9, 'full stays full');
+});

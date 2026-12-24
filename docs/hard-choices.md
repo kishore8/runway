@@ -95,7 +95,7 @@ When one option clearly out-gains everything beside it, the difference costs som
 
 ## How effects are shown
 
-No arrows on screen. Morale and hype are a small meter with words: where you stand and where the choice leaves you ("tired → steady"). Everything else is said in words (`lib/engine/effect-words.ts`). `preview.ts` still writes the arrow form, which tests and audits read. Gains are not green and losses are not red, so there is no colour to chase.
+No arrows on screen. Morale and hype are a small meter with words: where you stand and where the choice leaves you ("tired → steady"). Everything else is said in words (`lib/engine/effect-words.ts`). `preview.ts` still writes the arrow form, which tests and audits read. The labels are coloured ("For" and "If it works" green, "Against" and "If not" red) so the two sides are found at a glance; the effects after them stay plain, so there is still nothing to count.
 
 ## Where the options sit
 

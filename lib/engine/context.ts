@@ -125,7 +125,7 @@ export function read(kind: Kind, fx: Fx, s: Situation, u: number): Read {
     if (s.support < 0.6 || s.full > 0.97) { add('stretched', 0.9, s.full > 0.97 ? 'you were already full' : 'support was already behind'); echo('strain', u < 0.5 ? 1 : 2); }
     if (s.lead) add('lead', 1.1, 'an experienced marketer has the team’s trust');
     if (s.launchWindow) { add('launch-window', 1.09, 'you can reach buyers before a rival copies your launch'); echo('firstmover', 2); }
-    if ((s.inflation ?? 1) > 1.01) add('prices', Math.max(.82,1/(s.inflation || 1)), 'higher prices reduce purchasing power');
+    if ((s.inflation ?? 1) > 1.01) add('prices', Math.max(.82,1/(s.inflation || 1)), 'prices are rising, so buyers have less to spend');
     if ((s.satisfaction ?? 70) < 45) add('complaints', .9, 'unhappy customers discourage referrals');
     // market
     if (s.rival >= 0.6) add('rival-strong', 0.85, `${s.rivalName || 'your rival'} answered with offers of its own`);
