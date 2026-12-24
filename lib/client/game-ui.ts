@@ -7679,6 +7679,11 @@ function loop3D(t: any) {
       W.spotlight = 0;
       W.shake = 0;
       W.vo = W.vy = 0;
+      /* the haze is normally reset only when the light changes: a film camera moves far in one shot, so reset it here */
+      if (W.sc.fog) {
+        W.sc.fog.near = c.dist * 1.3 * (FILM.haze || 1);
+        W.sc.fog.far = c.dist * 3.6 * (FILM.haze || 1);
+      }
     }
   }
   {
@@ -7702,6 +7707,14 @@ function loop3D(t: any) {
   );
   W.cam.lookAt(W.tgt.x, W.tgt.y, W.tgt.z);
   if (!FILM.cam && innerWidth <= 760 && document.body.classList.contains('sheet-open') && (W.half = !W.half)) return;
+  /* film mode, clean picture: no badges, name signs or markers over the buildings */
+  if (FILM.clean)
+    W.sc.traverse((o: any) => {
+      if (o.isSprite && o.visible) {
+        o.userData.filmHid = 1;
+        o.visible = false;
+      }
+    });
   if (W.cp) W.cp.render();
   else W.r.render(W.sc, W.cam);
 }
@@ -18783,7 +18796,7 @@ async function startGame(demo: any) {
    out on /dev pages (see mountGame). While it is on: the picture keeps the size it was given (no resize, no automatic
    sharpness steps), and the camera goes exactly where the page says (no easing, no nudge for open sheets).
    ================================================================================================================ */
-const FILM: any = { size: null, cam: null };
+const FILM: any = { size: null, cam: null, clean: false, haze: 1 };
 const filmKit = {
   ready: () => !!(W.on && W.r && W.cam && S && S.phase === 'hq' && W.tgt),
   /** Fix the picture at w x h pixels, whatever the window is. Returns the canvas. */
@@ -18804,6 +18817,21 @@ const filmKit = {
   cam(fn: any) {
     FILM.cam = fn;
     W.auto = false;
+  },
+  /** true hides every badge, name sign and marker drawn over the buildings; false brings them back */
+  clean(on: boolean) {
+    FILM.clean = !!on;
+    if (!on)
+      W.sc.traverse((o: any) => {
+        if (o.userData && o.userData.filmHid) {
+          o.visible = true;
+          delete o.userData.filmHid;
+        }
+      });
+  },
+  /** how far the haze sits: 1 is the game's own, 2 pushes it twice as far back */
+  haze(k: number) {
+    FILM.haze = k > 0 ? k : 1;
   },
   /** 0 day, 1 dusk, 2 night */
   light(m: number) {
