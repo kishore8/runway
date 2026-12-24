@@ -22,7 +22,7 @@ export const FAMILIES: Record<Family, Def> = {
   supply: { re: /^A supplier let you down$/, n: 'Supplier trouble', fix: 'Sign a second supplier before you need one', share: 0.3, t: 'The next late truck is someone else’s problem.', quiet: 18, heal: 'ops' },
   cost: { re: / is costing too much$/, n: 'Rising unit costs', fix: 'Give one person the job of watching unit costs', share: 0.2, t: 'Waste now has someone who takes it personally.', quiet: 15, heal: 'ops' },
   poach: { re: / is poaching /, n: 'Rivals calling your people', fix: 'Pay your key people at the top of the market', share: 0.4, t: 'The next recruiter who calls hears a very short answer.', quiet: 20, heal: 'morale' },
-  fan: { re: /^A customer you won is back/, n: 'Returning customers', fix: 'Keep in touch with every early customer', share: 0.1, t: 'A letter goes out twice a year.', quiet: 24, nap: 24 },
+  fan: { re: /^A customer you won (with .+ )?is back/, n: 'Returning customers', fix: 'Keep in touch with every early customer', share: 0.1, t: 'A letter goes out twice a year.', quiet: 24, nap: 24 },
 };
 export function familyOf(title: any): Family | null {
   const t = String(title || '');

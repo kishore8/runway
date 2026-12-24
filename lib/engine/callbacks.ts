@@ -18,11 +18,15 @@ export type CbDef = {
   make: (x: CbCtx) => { title: string; text: string; c: CbChoice[]; learn: string };
 };
 
+/* The title names the choice that is coming back. All four used to arrive under the same few words every time ("The team still
+   talks about it"), so in a long game the inbox looked like the same letter again, though each was about a different day. */
+export const short = (s: any): string => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > 38 ? t.slice(0, 36).trimEnd() + '…' : t; };
+
 export const CALLBACKS: Record<CbKind, CbDef> = {
   fan: {
     ev: 'media', good: true, in: [4, 8],
     make: (x) => ({
-      title: 'A customer you won is back, with a bigger company',
+      title: `A customer you won with “${short(x.quote)}” is back`,
       // a long game meets this several times: each time a different customer
       text: [
         `Because you chose “${x.quote}” in ${x.when}, one of the ${x.U} who joined then became a fan. She now runs buying at a much bigger company and wants ${x.co} for all of it.`,
@@ -39,7 +43,7 @@ export const CALLBACKS: Record<CbKind, CbDef> = {
   lost: {
     ev: 'support', good: false, in: [4, 9],
     make: (x) => ({
-      title: 'The customers you lost are still out there',
+      title: `You lost customers over “${short(x.quote)}”. They are still out there`,
       text: `When you chose “${x.quote}” in ${x.when}, some ${x.U} left. A survey says many of them would come back for the right offer${x.rival ? `, before ${x.rival} locks them in` : ''}.`,
       learn: 'Winning back a customer who left usually costs less than finding a new one, if you fix what made them leave.',
       c: [
@@ -51,7 +55,7 @@ export const CALLBACKS: Record<CbKind, CbDef> = {
   proud: {
     ev: 'media', good: true, in: [4, 8],
     make: (x) => ({
-      title: 'The team still talks about it',
+      title: `The team still talks about “${short(x.quote)}”`,
       text: `People still mention the day you chose “${x.quote}” in ${x.when}. One of your team has a friend, one of the best in the city, who wants to work for a founder like that.`,
       learn: 'How you treat people in hard moments becomes the story candidates hear before they ever meet you.',
       c: [
@@ -63,7 +67,7 @@ export const CALLBACKS: Record<CbKind, CbDef> = {
   hurt: {
     ev: 'people', good: false, in: [3, 6],
     make: (x) => ({
-      title: 'The team has not forgotten',
+      title: `The team has not forgotten “${short(x.quote)}”`,
       text: `Since you chose “${x.quote}” in ${x.when}, the team has been quieter in meetings. Someone finally says it out loud at the all-hands.`,
       learn: 'Teams forgive hard decisions faster when the founder names them, explains them and makes amends where they can.',
       c: [
@@ -87,7 +91,7 @@ export const CALLBACKS: Record<CbKind, CbDef> = {
 };
 
 /** Which callback, if any, a decision should leave behind. `big` is how many customers count as a big swing. */
-const OWN = /^(A customer you won is back|The customers you lost|The team still talks|The team has not forgotten|Someone you let go)/;
+const OWN = /^(A customer you won |The customers you lost|You lost customers over |The team still talks|The team has not forgotten|Someone you let go)/;
 /* Decisions about the founder's own life: a loan in your name, your health, your home. */
 const PRIVATE = /^(Your doctor|The loan payment|A collections agent|The offer comes through|The college fees|Your uncle needs|Running on fumes|Founder burnout|The long walk home)/;
 export function cbFor(x: { k: string; t: string; du: number; dm: number }, big: number): CbKind | null {
