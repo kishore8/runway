@@ -80,7 +80,7 @@ import {
   ruleStop,
   rulesInfo,
 } from './systems/mind.ts';
-export { firesNow, focusInfo, planInfo, rulesInfo } from './systems/mind.ts';
+export { firesNow, focusInfo, formPace, planInfo, rulesInfo } from './systems/mind.ts';
 export { ap, cityHealth, msgResolve, runwayLabel };
 import * as FM from './first-mistake.ts';
 import * as BD from './board.ts';
@@ -21337,30 +21337,3 @@ export const _test = {
     };
   },
 };
-export const __flow = () => ({
-  full: +mktFull().toFixed(2),
-  room: +mktRoom().toFixed(2),
-  drag: +scaleDrag().toFixed(2),
-  churn: +(churnM() * 100).toFixed(1),
-  org: +(
-    100 *
-    mktRoom() *
-    scaleDrag() *
-    MK.organicGrowth({
-      arch: ARCH(),
-      value: mVal(),
-      hype: Pulse.hypeThatWorks(S.hype, hypeEarned()),
-      share: mShare(),
-      crowd: crowd(),
-      macro: macroMul() * climDm(),
-      fit: aff(),
-      distress: mDist().level,
-    })
-  ).toFixed(1),
-  q: +mQual().toFixed(2),
-  val: +mVal().toFixed(2),
-  share: +mShare().toFixed(2),
-  bud: lev().budget,
-  seg: +segChurn().toFixed(2),
-  hype: Math.round(S.hype),
-});
