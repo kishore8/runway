@@ -21,3 +21,16 @@ test('the middleware skips auth only on public paths, and still strips forged us
   assert.match(early, /h\.delete\('x-runway-email'\)/);
   assert.ok(src.indexOf('bad origin') < src.indexOf('PUBLIC.has('), 'the cross-site write check still runs first');
 });
+
+test('a guest stays a guest across the hand-off from the middleware to a route', () => {
+  const mw = fs.readFileSync(new URL('../middleware.ts', import.meta.url), 'utf8');
+  const server = fs.readFileSync(new URL('../lib/supabase/server.ts', import.meta.url), 'utf8');
+  assert.equal(mw.split("h.delete('x-runway-anon')").length - 1, 2, 'a client-sent copy is dropped on both paths');
+  assert.match(mw, /if \(data\.user\.is_anonymous\) h\.set\('x-runway-anon', '1'\)/);
+  assert.match(server, /is_anonymous: h\.get\('x-runway-anon'\) === '1'/, 'requireUser passes it on');
+  for (const route of ['me', 'payments/order']) {
+    const code = fs.readFileSync(new URL(`../app/api/${route}/route.ts`, import.meta.url), 'utf8');
+    assert.match(code, /user\.is_anonymous/);
+    assert.ok(!/\(user as any\)\.is_anonymous/.test(code), `${route} reads a typed field, not a guess`);
+  }
+});
