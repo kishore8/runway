@@ -38,7 +38,7 @@ test('with cash to spare, the brain suggests hiring for the empty desk, and sayi
     s.cash = Math.max(s.cash, 5e8);
   }
   assert.ok(m, 'an empty-desk message arrived');
-  assert.match(m.title, /Sales Team has 1 empty desk/);
+  assert.match(m.title, /Sales Office has 1 empty desk/); // a team is named by its place (place-names.ts)
   assert.match(m.text, /months of cash|profitable/);
   const pend0 = (s.pend || []).length;
   s = E.act(s, { type: 'msg', id: m.id, i: 0 } as any, now).state;

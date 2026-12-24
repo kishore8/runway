@@ -35,6 +35,7 @@ import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { standout } from './standout.ts';
 import * as Pulse from './pulse.ts';
 import * as Spend from './spend.ts';
+import * as PlaceNames from './place-names.ts';
 import { shape as shapeOf } from './mind/usual.ts';
 import { keepsakes, putUp } from './keepsakes.ts';
 import { ORIGINS, originFor } from './origins.ts';
@@ -2426,7 +2427,8 @@ const SK = () => {
 const bOK = (t: any) => t === 'hq' || !(SK().no || []).includes(t),
   rOK = (r: any) => !(SK().noR || []).includes(r);
 const U = () => SK().unit || (goods() ? 'customers' : 'users');
-const bname = (t: any) => (t === 'cafe' ? BRK().n : (SK().b[t] && SK().b[t].n) || B[t].n);
+/* the kit's name for the building, said as a place (place-names.ts): "RBI Compliance" is the "RBI Compliance Office" */
+const bname = (t: any) => (t === 'cafe' ? BRK().n : PlaceNames.place(t, (SK().b[t] && SK().b[t].n) || B[t].n));
 const bglyph = (t: any) =>
   t === 'cafe' ? BRK().g : t === 'sales' ? (PK ? PK.sym.trim() : '₹') : (SK().b[t] && SK().b[t].g) || B[t].g;
 const r1 = (v: any) => Math.round(v * 10) / 10,
@@ -8591,7 +8593,7 @@ function whoTech() {
 function whoOps() {
   return st('ops') ? `Your ${rn('ops').toLowerCase()}` : 'Your operations adviser';
 }
-const BN = (t: any) => (SK().b && SK().b[t] && SK().b[t].n) || (B[t] && B[t].n) || t;
+const BN = (t: any) => PlaceNames.place(t, (SK().b && SK().b[t] && SK().b[t].n) || (B[t] && B[t].n) || t);
 function freePlot() {
   for (let k = 0; k < PLOT * S.cities.length; k++) if (plotOpen(k) && !S.b.some((b: any) => b.i === k)) return k;
   return null;
@@ -18396,7 +18398,7 @@ export function sectorPreview(id: string) {
     risks: p.risks.slice(0, 3),
   };
   return {
-    site: kit.b[site]?.n || B[site].n,
+    site: PlaceNames.place(site, kit.b[site]?.n || B[site].n),
     roles: roles.slice(0, 2).map((r) => kit.r[r]?.n || ROLES[r].n),
     request: ((PK && firstRequestsAbroad[id]) || firstRequests[id])?.[0],
     profile,
