@@ -54,6 +54,16 @@ export const ORIGINS: Record<string, any> = {
     year1: 'A year ago you turned down the biggest raise of your life.', winter: 'I turned down a safe job once. I can make a hard call now.',
     mom: 'A year ago you told me you were leaving that good job. I did not sleep for a week.',
   },
+  sidehustle: {
+    n: 'Side hustle', d: 'You still have the job. You build after dinner, and the salary keeps coming. So does the work, and one day your manager will find the website.',
+    start: { cash: 0.9, hype: 0, morale: -2 },
+    ch1: 'The Night Shift',
+    scene: (x: any) => [['vikram', 'Quick one before you go. Can you stay on for the release tonight? You look tired these days.'], ['you', 'I am fine. Long day, that is all.'], ['amma', 'You finish one job at seven and start another at nine. When do you sleep?'], ['priya', 'I saw when you save your files. Two in the morning, every night. Let me take some of those nights.'], ['you', `By day I work for them. By night I build ${x.co}.`]],
+    cofRole: 'A teammate from your day job',
+    story: 'building a company at night, after a day job', pitch: 'Show what you built in the evenings, with a full-time job',
+    year1: 'A year ago you built this after dinner, with a job to be at by nine.', winter: 'I built this on four hours of sleep. I can live through a slow market.',
+    mom: 'A year ago you had two jobs, and you told me you were sleeping well.',
+  },
   student: {
     n: 'Student founder', d: 'Final year, placement season, and a side project people actually use. Little money, lots of energy, and parents counting on that job offer.',
     start: { cash: 0.6, hype: 8, morale: 10 },

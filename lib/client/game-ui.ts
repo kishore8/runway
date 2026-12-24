@@ -10546,6 +10546,7 @@ function shareLine() {
     {
       laidoff: 'a pink slip',
       quit: 'a resignation letter',
+      sidehustle: 'the hours after a day job',
       student: 'a hostel room',
       heir: 'outside the family business',
       returnee: CTY === 'in' ? 'a flight home' : 'a one-way ticket',

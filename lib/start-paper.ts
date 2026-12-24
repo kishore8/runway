@@ -11,8 +11,9 @@ type Paper = { title: string; from: string; line: string; bank: string };
 export const PAPERS: Record<string, Paper> = {
   laidoff: { title: 'Notice of separation', from: 'Human Resources, 9:02 am', line: 'Your role has been impacted. Your access ends at 9:17.', bank: 'Severance' },
   quit: { title: 'Letter of resignation', from: 'To my manager', line: 'No to the promotion. No to the 40% raise. I am leaving.', bank: 'Savings' },
+  sidehustle: { title: 'Payslip', from: 'Your day job, this month', line: 'Your salary keeps coming. You build in the evenings.', bank: 'Savings' },
   student: { title: 'Student identity card', from: 'Final year, hostel Block C', line: 'Placements start Monday. My side project has real users.', bank: 'Savings' },
-  heir: { title: 'Family account book', from: 'Page 1, a new ledger', line: 'Here is some money. If it fails, you come back and run the shop.', bank: 'From family' },
+  heir: { title: 'Family ledger', from: 'Page 1, in your father’s hand', line: 'Here is some money. If it fails, you come back and run the shop.', bank: 'From family' },
   returnee: { title: 'Boarding pass', from: 'One way, after eight years abroad', line: 'Everything here is faster than you remember.', bank: 'Savings' },
   serial: { title: 'Share certificate', from: 'Last company, cancelled', line: 'You know the mistakes now. So do the investors who remember you.', bank: 'Savings' },
 };

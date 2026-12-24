@@ -42,10 +42,7 @@ body:has(.first-night){background:#071321;color:#fff3db}
 .st-card{position:relative;display:grid;justify-items:center;align-content:start;gap:7px;min-width:0;text-align:center}
 .st-card input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
 .st-card b{font:600 13px/1.15 var(--fb,sans-serif);color:#a9b7c4;text-wrap:balance;transition:color .15s}
-.sc-paper{box-sizing:border-box;width:46px;height:34px;padding:7px 7px;border-radius:2px;display:grid;align-content:start;gap:4px;background:var(--paper);opacity:.62;transform:rotate(var(--tilt,-3deg));box-shadow:0 2px 5px #0008;transition:transform .22s cubic-bezier(.2,1.5,.4,1),opacity .15s,box-shadow .2s}
-.sc-paper i{display:block;height:2px;border-radius:1px;background:var(--ink);opacity:.55}
-.sc-paper i:first-child{width:60%;height:4px;opacity:.9}
-.sc-paper i:last-child{width:78%}
+.sc-paper{box-sizing:border-box;width:50px;height:42px;border-radius:3px;display:grid;place-items:center;color:var(--ink);background:var(--paper);opacity:.6;transform:rotate(var(--tilt,-3deg));box-shadow:0 2px 5px #0008;transition:transform .22s cubic-bezier(.2,1.5,.4,1),opacity .15s,box-shadow .2s}
 .st-card:nth-child(even){--tilt:2.5deg}
 .st-card:hover .sc-paper{opacity:.95;transform:translateY(-2px) rotate(var(--tilt,-3deg))}
 .st-card:hover b{color:#f0e7d6}
@@ -53,13 +50,16 @@ body:has(.first-night){background:#071321;color:#fff3db}
 .st-card input:checked~b{color:#ffe0ad}
 .st-card input:focus-visible~.sc-paper{box-shadow:0 0 0 3px #06131e,0 0 0 6px #fff1cd}
 
-/* The six papers. --paper and --ink also colour the small sheets above. */
-.sc-laidoff,.fp-laidoff{--paper:#f5b3bd;--ink:#43121f;--pen:#1d2f86}
-.sc-quit,.fp-quit{--paper:#f6ecd2;--ink:#2f2a1f;--pen:#19337f}
-.sc-student,.fp-student{--paper:#e6eef2;--ink:#12324a;--pen:#1b2f7d}
-.sc-heir,.fp-heir{--paper:#a5241f;--ink:#ffe3a6;--pen:#fff4d8}
-.sc-returnee,.fp-returnee{--paper:#c9e4dc;--ink:#0d3b3a;--pen:#122e74}
-.sc-serial,.fp-serial{--paper:#cfdcb4;--ink:#24381c;--pen:#1c2f6e}
+/* One paper, cut from the same honey as the sign over the garage and lettered in the same brown. The stories differ by shape and
+   by age, not by hue: nothing here is a colour the painting does not already have. */
+.st{--ink:#2f1a0c;--rust:#8c3510;--night:#17324b}
+.sc-laidoff,.fp-laidoff{--paper:#f2bd7c}
+.sc-quit,.fp-quit{--paper:#f5dcab}
+.sc-sidehustle,.fp-sidehustle{--paper:#eccb92}
+.sc-student,.fp-student{--paper:#f5dcab}
+.sc-heir,.fp-heir{--paper:#dfa566}
+.sc-returnee,.fp-returnee{--paper:#f4d29b}
+.sc-serial,.fp-serial{--paper:#dfbf8e}
 
 .fp{position:relative;box-sizing:border-box;padding:18px 20px 16px;color:var(--ink);background:var(--paper);border-radius:3px;transform:rotate(-.7deg);transform-origin:50% 0;box-shadow:0 1px 0 #ffffff59 inset,0 18px 34px #0009,0 3px 7px #0007;animation:slap .42s cubic-bezier(.2,1.35,.35,1) both}
 @keyframes slap{from{opacity:0;transform:translateY(-26px) rotate(-6deg) scale(1.07)}}
@@ -74,10 +74,10 @@ body:has(.first-night){background:#071321;color:#fff3db}
 .fp .fp-from{margin-top:5px;font:400 14px/1.3 var(--fb,sans-serif);opacity:.82}
 .fp .fp-line{margin-top:9px;font:500 15px/1.4 var(--fb,sans-serif);min-height:1.4em}
 /* the money, stamped */
-.fp .fp-stamp{flex:none;display:grid;justify-items:center;padding:4px 10px 5px;border:2px solid currentColor;border-radius:5px;color:#a3182c;transform:rotate(5deg);animation:stamp .3s .22s cubic-bezier(.2,1.5,.4,1) both}
+.fp .fp-stamp{flex:none;display:grid;justify-items:center;padding:4px 10px 5px;border:2px solid currentColor;border-radius:5px;color:var(--rust);transform:rotate(5deg);animation:stamp .3s .22s cubic-bezier(.2,1.5,.4,1) both}
 .fp-stamp span{font:600 12px/1.1 var(--fb,sans-serif)}
 .fp-stamp b{font:700 27px/1 var(--fd,sans-serif)}
-@keyframes stamp{from{opacity:0;transform:rotate(-7deg) scale(1.9)}}
+@keyframes stamp{from{opacity:0;transform:rotate(-7deg) scale(1.5)}}
 .fp-fill{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:10px 16px;margin-top:12px}
 .fp-fill>*{grid-column:span 5}
 .fp-fill>:nth-child(3){grid-column:span 6}
@@ -85,28 +85,28 @@ body:has(.first-night){background:#071321;color:#fff3db}
 .fp-field{display:block;min-width:0;text-align:left}
 .fp-field>span{display:block;font:600 13px/1.2 var(--fb,sans-serif);opacity:.82}
 /* The site-wide input rule is four :not()s strong, so this names the form and both exclusions to win over it. */
-.first-night .st form .fp-in:not([type=checkbox]):not([type=radio]),.fp-pick em{box-sizing:border-box;display:block;appearance:none;width:100%;max-width:none;min-width:0;height:38px;min-height:38px;padding:5px 2px 0;border:0;border-bottom:1.5px solid color-mix(in srgb,var(--ink) 55%,transparent);border-radius:0;background:none;box-shadow:none;font:700 21px/33px Kalam,var(--fb,sans-serif);color:var(--pen);transition:border-color .15s,background-color .15s}
+.first-night .st form .fp-in:not([type=checkbox]):not([type=radio]),.fp-pick em{box-sizing:border-box;display:block;appearance:none;width:100%;max-width:none;min-width:0;height:38px;min-height:38px;padding:5px 2px 0;border:0;border-bottom:1.5px solid color-mix(in srgb,var(--ink) 55%,transparent);border-radius:0;background:none;box-shadow:none;font:700 25px/33px var(--fd,sans-serif);letter-spacing:.005em;color:var(--ink);transition:border-color .15s,background-color .15s}
 .first-night .st form .fp-in:not([type=checkbox]):not([type=radio]):focus{outline:none;border-bottom-color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent);box-shadow:0 1.5px 0 var(--ink)}
-.first-night .st form .fp-in:not([type=checkbox]):not([type=radio]):autofill{-webkit-text-fill-color:var(--pen);transition:background-color 9999s}
-.first-night .st form .fp-in::placeholder{color:var(--ink);opacity:.55;font-weight:400}
+.first-night .st form .fp-in:not([type=checkbox]):not([type=radio]):autofill{-webkit-text-fill-color:var(--ink);transition:background-color 9999s}
+.first-night .st form .fp-in::placeholder{color:var(--ink);opacity:.5;font-weight:600}
 .fp-pick{padding:0;border:0;background:none;color:inherit;cursor:pointer}
 .fp-pick em{display:flex;align-items:center;gap:8px;font-style:normal;white-space:nowrap;overflow:hidden}
 .fp-chev{flex:none;margin:-4px 3px 0 auto;color:var(--ink);transition:transform .2s}
 .fp-pick:hover em{background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .fp-pick:hover .fp-chev{transform:translateY(2px)}
 .st .fp-pick:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-/* what each sheet is made of */
-.fp-laidoff{background:repeating-linear-gradient(0deg,transparent 0 27px,#43121f12 27px 28px),var(--paper)}
+/* what each sheet is: a memo on ruled paper, a letterhead, a tear-off payslip, a card, a ledger, a boarding pass, a certificate */
+.fp-laidoff{background:repeating-linear-gradient(0deg,transparent 0 27px,#2f1a0c12 27px 28px),var(--paper)}
 .fp-quit{background:linear-gradient(var(--ink),var(--ink)) 0 0/100% 5px no-repeat,var(--paper)}
-.fp-student{border-radius:12px;background:linear-gradient(#1d5c86,#1d5c86) 0 0/100% 66px no-repeat,var(--paper)}
-.fp-student .fp-head{color:#fff;min-height:52px;margin-top:-5px}
+.fp-sidehustle{border-radius:3px 3px 0 0;-webkit-mask:conic-gradient(from -45deg at 50% 100%,#0000 90deg,#000 0) 50% 100%/12px 6px repeat-x,linear-gradient(#000 0 0) 0 0/100% calc(100% - 5.5px) no-repeat,linear-gradient(#000 0 0) 50% -12px/60px 13px no-repeat;padding-bottom:22px;background:linear-gradient(90deg,transparent 0 18px,#2f1a0c30 18px 19px,transparent 19px),var(--paper)}
+.fp-student{border-radius:12px;background:linear-gradient(var(--night),var(--night)) 0 0/100% 66px no-repeat,var(--paper)}
+.fp-student .fp-head{color:#fff1d6;min-height:52px;margin-top:-5px}
 .fp-student .fp-from{opacity:.95}
-.fp-student .fp-stamp{color:#ffe08a}
-.fp-heir{background:repeating-linear-gradient(90deg,transparent 0 6px,#0000000f 6px 7px),var(--paper);box-shadow:0 0 0 1.5px #ffcf7a inset,0 0 0 5px #a5241f inset,0 0 0 6px #ffcf7a99 inset,0 18px 34px #0009}
-.fp-heir .fp-stamp{color:#ffd884}
+.fp-student .fp-stamp{color:#ffc16e}
+.fp-heir{background:linear-gradient(90deg,transparent 0 63%,#2f1a0c22 63% calc(63% + 1px),transparent 0),repeating-linear-gradient(0deg,transparent 0 27px,#2f1a0c17 27px 28px),var(--paper);box-shadow:0 0 0 2px #2f1a0c66 inset,0 0 0 5px var(--paper) inset,0 0 0 6px #2f1a0c40 inset,0 18px 34px #0009}
 .fp-returnee{border-radius:12px;background:radial-gradient(circle at 0 64%,#0a1722 0 9px,transparent 9.5px),radial-gradient(circle at 100% 64%,#0a1722 0 9px,transparent 9.5px),var(--paper)}
-.fp .fp-code{font:700 44px/.9 var(--fd,sans-serif);letter-spacing:.02em}
-.fp-serial{background:repeating-radial-gradient(circle at 50% 120%,transparent 0 9px,#24381c14 9px 10px),var(--paper);box-shadow:0 0 0 2px #24381c66 inset,0 0 0 5px var(--paper) inset,0 0 0 6px #24381c55 inset,0 18px 34px #0009}
+.fp .fp-code{font:700 44px/.9 var(--fd,sans-serif);letter-spacing:.02em;color:var(--night)}
+.fp-serial{background:repeating-radial-gradient(circle at 50% 120%,transparent 0 9px,#2f1a0c12 9px 10px),var(--paper);box-shadow:0 0 0 2px #2f1a0c66 inset,0 0 0 5px var(--paper) inset,0 0 0 6px #2f1a0c40 inset,0 18px 34px #0009}
 
 /* What that business in that city is like. */
 .fo dl{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:4px 14px;margin:0}
@@ -194,7 +194,7 @@ body:has(.first-night){background:#071321;color:#fff3db}
 }
 /* Phones: the painting becomes a strip across the top and the paper takes the width. Still one page. */
 @media(max-width:830px){
- .first-night{display:block;overflow:visible;padding-bottom:max(22px,env(safe-area-inset-bottom))}
+ .first-night{display:block;overflow:clip visible;padding-bottom:max(22px,env(safe-area-inset-bottom))}
  .first-night .lane-art{position:relative;display:block;height:min(56vw,25svh,300px);overflow:hidden}
  .first-night .lane-art svg{width:min(152%,78svh);margin:auto;transform:translate(-2%,-9%)}
  .first-night.opening .lane-art svg{transform:translate(-2%,-9%) scale(1.6)}
@@ -206,13 +206,15 @@ body:has(.first-night){background:#071321;color:#fff3db}
  .st .st-jump{display:flex;align-items:center;gap:6px;position:absolute;right:0;top:-6px;padding:8px 0;font:600 14px/1.3 var(--fb,sans-serif);text-shadow:0 1px 4px #101320}
  .st-enter{scroll-margin-top:16px;gap:12px}
  .st-form{gap:16px}
- .st-stories{gap:4px}
+ .st-stories{gap:4px;row-gap:12px}
+ .st-stories:has(>:nth-child(7)){grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}
  .st-card b{font-size:12.5px}
  .fp{padding:18px 16px 16px}
  .fp-student{padding-top:18px}
  .fp-fill{gap:12px 6px}
- .fp-pick em{font-size:19px;gap:4px}
- .fp-pick em.long{font-size:15.5px}
+ .first-night .st form .fp-in:not([type=checkbox]):not([type=radio]),.fp-pick em{font-size:22px}
+ .fp-pick em{gap:4px}
+ .fp-pick em.long{font-size:18px}
  .st-ways{grid-template-columns:minmax(0,1fr);gap:16px}
  .fb,.fb.fb-city{width:100%;max-height:86svh;margin:auto 0 0;border-radius:16px 16px 0 0}
  .fb-in{padding:16px 16px max(20px,env(safe-area-inset-bottom))}

@@ -28,12 +28,24 @@ import './home-experience.css';
 const STORIES = [
   { id: 'laidoff', name: 'Laid off', start: 'Severance in the bank and a point to prove.' },
   { id: 'quit', name: 'Quit a good job', start: 'More savings, and a promotion you walked away from.' },
+  { id: 'sidehustle', name: 'Side hustle', start: 'You keep the job and its salary, and build at night.' },
   { id: 'student', name: 'Student founder', start: 'Little money, and a side project with real users.' },
   { id: 'heir', name: 'Family business', start: 'Family backing, and an idea of your own.' },
   { id: 'returnee', name: 'Coming home', start: 'Savings from abroad, and a market to relearn.' },
 ] as const;
 /* offered only to a founder who has finished a run; the game gives a second-timer this story when the start is left to it */
 const SECOND = { id: 'serial', name: 'Second-time founder', start: 'You know the mistakes now, and some investors remember you.' } as const;
+
+/* the mark on each story's sheet: a box, a letter, the moon, a cap, a shop, a paper plane, another go */
+const MARK: Record<string, string> = {
+  laidoff: 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9',
+  quit: 'M3 6h18v13H3zM3 7l9 7 9-7',
+  sidehustle: 'M19.5 14.5A8 8 0 1 1 10 4.6a6.6 6.6 0 0 0 9.5 9.9z',
+  student: 'M2 9.5 12 5l10 4.5L12 14zM6.5 11.8V16c3 2.4 8 2.4 11 0v-4.2',
+  heir: 'M4.5 10v9.5h15V10M3 10l2.2-5h13.6L21 10zM10 19.5V14h4v5.5',
+  returnee: 'M21 4 3 11l6.2 2.6L12 20zM9.2 13.6 21 4',
+  serial: 'M5 12.5a7 7 0 1 0 2.4-5.3M7 3v4.4h4.4',
+};
 
 const BUSINESSES = groups.flatMap(group => group.ideas.map(idea => idea));
 const CITIES = Object.keys(markets);
@@ -292,8 +304,6 @@ export default function HomeExperience() {
 
   return (
     <main className={'first-night' + (busy ? ' opening' : '') + (onSign ? ' lit' : '')} id="start">
-      {/* the founder's handwriting; only this page uses it */}
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap" precedence="default" />
       <div className="lane-art" aria-hidden="true">
         <svg viewBox="0 0 1672 941" width="1672" height="941">
           <image href="/runway/first-night.webp" width="1672" height="941" />
@@ -353,7 +363,7 @@ export default function HomeExperience() {
                 {stories.map((item) => (
                   <label key={item.id} className={`st-card sc-${item.id}`} title={item.start}>
                     <input type="radio" name="origin" value={item.id} checked={story.id === item.id} onChange={() => setOrigin(item.id)} />
-                    <span aria-hidden="true" className="sc-paper"><i /><i /><i /></span>
+                    <span aria-hidden="true" className="sc-paper"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round"><path d={MARK[item.id]} /></svg></span>
                     <b>{item.name}</b>
                   </label>
                 ))}

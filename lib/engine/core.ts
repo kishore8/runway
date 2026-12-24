@@ -32,6 +32,7 @@ import { LATER, RARE, RELIEF } from './consequences.ts';
 import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { ORIGINS, originFor } from './origins.ts';
+import { eveningsOnly, jobArcs, jobSalary, startingSalary } from './day-job.ts';
 import { TRAITS, TRAIT_KEYS, ASKS, AWAY, REMEMBERS, PASSED } from './people.ts';
 import { WORLD, weekOfDay, worldOfWeek } from './world.ts';
 import * as FIN from './finance.ts';
@@ -626,9 +627,11 @@ const G: any[] = [
                 : 'Priya, an old friend who never left,'
               : o === 'serial'
                 ? 'Priya, who stayed with you to the end last time,'
-                : o === 'quit'
-                  ? 'Priya, your old tech lead, heard you resigned. She'
-                  : 'Priya, your old tech lead, got the same email. She') +
+                : o === 'sidehustle'
+                  ? 'Priya, who sits next to you at your day job and knows what you do at night,'
+                  : o === 'quit'
+                    ? 'Priya, your old tech lead, heard you resigned. She'
+                    : 'Priya, your old tech lead, got the same email. She') +
         (o === 'quit' || o === 'laidoff' || !o ? '' : ' says she') +
         ' wants in, for 40% of the company.'
       );
@@ -6106,6 +6109,7 @@ function resolveMonth__() {
     (S.morale < 30 ? 0.4 : 1) *
     (1 - 0.2 * crowd()) *
     growthMul() *
+    eveningsOnly(S) *
     ((S.chx && S.chx.g) || 1);
   const nu = Math.round(S.users * gr + 10 + S.team * GARAGE_TEAM_NU + lev().budget / cacV());
   const churn = S.morale < 30 ? Math.round(S.users * 0.06) : 0;
@@ -6114,6 +6118,7 @@ function resolveMonth__() {
     bn = burn(),
     cg = cogs(rev);
   S.cash += ACC(rev, salG(), bn - salG());
+  S.cash += IN(jobSalary(S), 'bonus', 'Salary from your day job');
   S.hype = Math.round(S.hype * 0.88 + 3);
   S.morale = clamp(S.morale - 3);
   S.month++;
@@ -6485,6 +6490,7 @@ function pilotDecision() {
         serial: 'An old customer',
         quit: 'A former colleague',
         laidoff: 'A former teammate',
+        sidehustle: 'A friend outside work',
       } as Record<string, string>
     )[S.origin] || 'A customer';
   const costName = launchCost(S.sector);
@@ -6871,6 +6877,15 @@ function drawCard__() {
     S.card = era.id;
     return (save(), render());
   }
+  /* a founder with a day job hears from the manager, then from HR, before any other story gets its turn (day-job.ts) */
+  {
+    const job = jobSalary(S) ? arcDue().find((e) => String(e.id).startsWith('tw_job')) : null;
+    if (job) {
+      S.arcCard = { ...arcEvent(job), id: 'arc' };
+      S.card = 'arc';
+      return (save(), render());
+    }
+  }
   /* the garage's one scare: the month the biggest customer pays late (late-payment.ts) */
   if (LP.due({ phase: S.phase, month: S.month || 0, cash: S.cash, used: S.used || [] }) && indOK(cardById(LP.ID))) {
     S.card = LP.ID;
@@ -7085,6 +7100,10 @@ function mentorJoin(role: string) {
   return lead;
 }
 function unlockHQ() {
+  if (jobSalary(S)) {
+    log('You handed in your notice at your day job. The company needs your days now.');
+    setFlags({ job: 'quit' });
+  }
   for (const id in S.reg) S.reg[id].ok = 1;
   S.phase = 'hq';
   S.clock = 0;
@@ -9538,7 +9557,7 @@ export function hiringPreview(role?: string) {
     after = fundingPreview(-fee, monthly + notice);
   return { fee, salary, monthly, notice, cash: after.cash, before: before.months, after: after.months };
 }
-const netBurn = () => (S.phase === 'hq' ? payroll() + opsCost() : burn()) - mrr();
+const netBurn = () => (S.phase === 'hq' ? payroll() + opsCost() : burn() - jobSalary(S)) - mrr();
 const runwayM = () => {
   if (S.loans?.length) return fundingPreview().months ?? 99;
   const b = netBurn();
@@ -13833,7 +13852,9 @@ function epilogue() {
           ? 'Your father still advises you every Sunday. The family business sells through your platform now.'
           : o === 'quit'
             ? 'Vikram, the manager who tried to keep you, now runs your enterprise sales.'
-            : 'Vikram, once your boss, now runs your enterprise sales. He still apologises for that call.',
+            : o === 'sidehustle'
+              ? 'Vikram, the manager who found your website, now runs your enterprise sales. He still leaves at six on the dot.'
+              : 'Vikram, once your boss, now runs your enterprise sales. He still apologises for that call.',
     );
   }
   STORY_EPI.forEach((fn: any) => L.push(...fn(f, S.end)));
@@ -14695,7 +14716,7 @@ export function registerContent(make: any) {
   setSTORY_EPI(r.epilogues || []);
 }
 const ago = (k: any) => (S.mi || 0) - ((S.flags && S.flags[k + 'At']) ?? -999);
-export const TWA = twistArcs(GX);
+export const TWA = [...twistArcs(GX), ...jobArcs(GX)];
 export const ARCS = [
   /* 1. The whale customer: a pilot, procurement, then the contract */
   {
@@ -19225,6 +19246,7 @@ export function newGame(o: NewGameOptions) {
   /* a company founded with real friends has its co-founders already: no made-up co-founder to accept or turn down */
   if (!o.demo && !o.team)
     S.workplace = { unit: Math.max(1000, Math.round((opsG() * 0.15) / 1000) * 1000), site: null, opened: false };
+  if (S.origin === 'sidehustle') S.jobPay = startingSalary(opsG());
   if (o.team) {
     S.flags.priya = 'team';
     S.used.push('cofounder');
@@ -19243,6 +19265,7 @@ export function newGame(o: NewGameOptions) {
           serial: 'I kept the notebook from my last company. The first page is a list of mistakes.',
           heir: 'I want my first customer to be someone my family doesn’t know.',
           quit: 'I handed back my badge. Tomorrow there’s no salary to fall back on.',
+          sidehustle: 'I logged off at six and opened the other laptop. Nobody at work knows.',
           returnee: 'I came home with savings and a lot of assumptions to test.',
         } as any
       )[S.origin] || 'The call took fifteen minutes. Tomorrow I start working for myself.',

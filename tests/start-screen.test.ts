@@ -67,6 +67,8 @@ test('every story has its paper, every business a name to deal, and a dealt comp
   assert.deepEqual(Object.keys(PAPERS).sort(), [...ORIGIN_KEYS].sort());
   const css = read('app/home-experience.css');
   for (const k of ORIGIN_KEYS) assert.ok(css.includes(`.sc-${k},.fp-${k}{--paper:`), `${k} has its own sheet`);
+  const home = read('app/home-experience.tsx'), marks = home.slice(home.indexOf('const MARK'), home.indexOf('const BUSINESSES'));
+  for (const k of ORIGIN_KEYS) assert.ok(marks.includes(`  ${k}: '`), `${k} has its own mark`);
   const ids = groups.flatMap((g) => g.ideas.map((i) => i[0] as string)), seen = new Set<string>();
   let last = { sector: ids[0], city: Object.keys(markets)[0], story: 'laidoff' };
   for (let i = 0; i < 1500; i++) {
