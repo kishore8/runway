@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { browserClient } from '@/lib/supabase/browser';
 import { ADS_ENABLED } from '@/lib/ads-config';
+import BrandMark from '../brand-mark';
 
 type News = { id: number; city: string; sector: string; kind: string; text: string; created_at: string };
 
@@ -48,7 +49,10 @@ export default function Play() {
     <>
       {!ready && (
         <div className="boot" role="status" aria-live="polite">
-          <b>Runway</b>
+          <b>
+            <BrandMark />
+            Runway
+          </b>
           {failed ? (
             <>
               <span>Couldn't load the game. Check your connection and try again.</span>

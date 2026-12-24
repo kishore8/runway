@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { browserClient } from '@/lib/supabase/browser';
 import { afterLogin, loginCookie } from '@/lib/after-login';
+import BrandMark from '../brand-mark';
 
 /*
  * Sign-in is Google only (Supabase Auth → Providers → Google). No emails are sent, so there is no
@@ -61,7 +62,10 @@ export default function Login() {
       <SiteHeader />
       <main className="site noir-login">
       <div className="panel auth">
-        <p className="noir-kicker">Runway</p>
+        <p className="noir-kicker">
+          <BrandMark />
+          Runway
+        </p>
         <h1>Enter the game</h1>
         <p className="muted">Sign in with Google to save your company and play across devices.</p>
         <label className="age-ok">

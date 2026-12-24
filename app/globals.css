@@ -785,7 +785,7 @@ body{font-family:var(--fb);font-weight:500;-webkit-font-smoothing:antialiased;-m
 h1,h2,h3,.lil{font-family:var(--fd);font-weight:700;letter-spacing:.005em;text-shadow:none}
 .bar .logo,.in-brand h1{font-family:var(--fd);font-weight:700;letter-spacing:.02em}
 .bar .logo{color:#fff;font-size:var(--t5)}
-.bar .logo::before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--amber);margin-right:9px;vertical-align:middle;transform:translateY(-2px) rotate(45deg);box-shadow:0 0 12px color-mix(in srgb,var(--acc) 80%,transparent)}
+
 /* buttons */
 .btn{font-family:var(--fd);font-weight:600;font-size:var(--t4);letter-spacing:.02em;background:var(--amber);color:#1c1300;border:0;border-bottom:0;border-radius:10px;box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 8px 20px rgba(255,160,0,.18);text-shadow:none;transition:background .15s,transform .08s,box-shadow .15s}
 .btn:hover{background:var(--amber2);filter:none}
@@ -862,7 +862,7 @@ a{color:var(--acc2)}
 /* top bar: a data strip */
 .bar{background:#07090b;border-bottom:1px solid var(--line);box-shadow:none;padding-top:6px;padding-bottom:6px}
 .bar .logo{font:600 var(--t3) var(--fd);letter-spacing:.06em;color:var(--ink);text-transform:uppercase}
-.bar .logo::before{width:8px;height:14px;border-radius:1px;transform:translateY(1px);box-shadow:none;background:var(--acc)}
+
 .chip.res{background:none;border:0;border-left:1px solid var(--line);border-radius:0;padding:1px 14px 1px 12px;box-shadow:none;gap:9px}
 .res .ic{width:16px;height:16px;border-radius:0;background:none;color:var(--mut)}
 .res .ic svg{width:16px;height:16px}
@@ -950,7 +950,12 @@ body.stage .shell.ph-intro #below{background:color-mix(in srgb,var(--bg) 96%,tra
 /* site header (pages outside the game) */
 .site-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;padding:12px max(4vw,16px);background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .site-logo{font:600 var(--t3) var(--fd);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:10px;margin-right:auto}
-.site-logo::before{content:'';width:8px;height:14px;border-radius:1px;background:var(--acc)}
+/* the Runway mark: two slanted bars (lib/brand-mark.ts), sized by the text beside it */
+.rw-mark{width:1.15em;height:1.15em;flex:none;display:inline-block;vertical-align:-.2em;margin-right:.34em}
+.site-logo .rw-mark{margin-right:0;width:1.3em;height:1.3em}
+.boot>b{display:inline-flex;align-items:center}
+.in-brand h1{display:flex;align-items:center}
+.in-brand h1 .rw-mark,.boot>b .rw-mark{margin-right:.3em;vertical-align:0}
 .site-nav{display:flex;align-items:center;gap:18px}
 .site-nav a:not(.btn){color:var(--ink2);text-decoration:none;font:500 var(--t2) var(--fb)}
 .site-nav a:not(.btn):hover{color:#fff}
