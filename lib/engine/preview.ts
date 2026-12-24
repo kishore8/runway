@@ -9,7 +9,7 @@
  */
 export type Fx = Record<string, number>;
 export type Words = { money: (n: number) => string; users: string };
-export type Reading = { factors: { id: string; m: number; why: string }[]; echoes: { id: string }[] } | null;
+export type Reading = { kind?: string; factors: { id: string; m: number; why: string }[]; echoes: { id: string }[] } | null;
 export type Preview = {
   /** cash the choice takes; for a bet, the most it can take */
   spend: number; upTo: boolean;
