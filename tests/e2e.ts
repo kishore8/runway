@@ -10,7 +10,7 @@ const PER = Number(process.argv[2] || 4);
 if (process.env.INV_YEARS) (E as any).setInvYears(Number(process.env.INV_YEARS));
 if (process.env.SHOCK_P) (E as any).setShockP(Number(process.env.SHOCK_P));
 const COUNTRIES = ['in', 'us', 'uk', 'sg', 'ae', 'ng'];
-const ORIGINS = ['laidoff', 'quit', 'student', 'heir', 'returnee', 'serial'];
+const ORIGINS = ['laidoff', 'quit', 'sidehustle', 'student', 'heir', 'returnee', 'serial'];
 const STYLES = ['diligent', 'lazy', 'risky'] as const;
 const BAD = /\bundefined\b|\bNaN\b|\[object Object\]|\{\{\w+\}\}/;
 const problems: string[] = [];

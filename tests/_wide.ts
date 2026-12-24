@@ -1,7 +1,7 @@
 import * as E from '../lib/engine/core.ts';
 import { play } from './sim.ts';
 import { PACKS } from '../lib/engine/countries/index.ts';
-const OR = ['laidoff', 'quit', 'student', 'heir', 'returnee', 'serial'];
+const OR = ['laidoff', 'quit', 'sidehustle', 'student', 'heir', 'returnee', 'serial'];
 const styles: any[] = ['diligent', 'lazy', 'risky'];
 const out: any[] = []; let n = 0;
 const C = (process.argv[2] || 'in,us,uk,sg,ae,ng').split(',');
