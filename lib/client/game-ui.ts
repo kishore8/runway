@@ -5710,6 +5710,8 @@ function init3D(el: any) {
     const r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     r.shadowMap.enabled = true;
+    /* loop3D says when the shadows are drawn again (every other frame) */
+    r.shadowMap.autoUpdate = false;
     r.shadowMap.type = T.PCFSoftShadowMap;
     r.toneMapping = T.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.05;
@@ -7786,6 +7788,10 @@ function loop3D(t: any) {
         o.visible = false;
       }
     });
+  /* Shadows are drawn again every other frame. Almost everything that casts one stands still, people and traffic
+     move slowly, and the shadow pass is about two fifths of the work in a frame (measured on a grown campus). While
+     the light is changing, and in film mode, they are drawn every frame. */
+  W.r.shadowMap.needsUpdate = !!(W.blending || FILM.cam) || (W.shadowTurn = !W.shadowTurn);
   if (W.cp) W.cp.render();
   else W.r.render(W.sc, W.cam);
 }
