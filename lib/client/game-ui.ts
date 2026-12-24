@@ -9109,7 +9109,26 @@ function needsHereHTML(i: number) {
     sp = (E.needSpots() || []).filter((x: any) => x.i === i);
   } catch (e) {}
   if (!sp.length) return '';
-  return `<div class="need-here" role="status">${sp.map((x: any) => `<p><b>${esc(x.why)}</b>${x.k === 'r' ? `<button class="btn sm" data-act="team">Hire: ${esc(rn(x.t))}</button>` : x.here ? '<span class="muted">An upgrade can help. Check the impact and cost below.</span>' : `<button class="btn sm" data-act="bldList">Build ${esc(bname(x.t))}</button>`}</p>`).join('')}</div>`;
+  return `<div class="need-here" role="status">${sp.map((x: any) => `<p><b>${esc(x.why)}</b>${x.k === 'r' ? `<button class="btn sm" data-act="team">Hire: ${esc(rn(x.t))}</button>` : x.here ? '<span class="muted">An upgrade can help. Check the impact and cost below.</span>' : `<button class="btn sm" data-act="needBuild" data-v="${x.t}">Build ${esc(bname(x.t))}</button>`}</p>`).join('')}</div>`;
+}
+/* A needed building with nowhere to go: say what is in the way and offer the way out. */
+function stuckHTML(t: string, why: string, free: number) {
+  const c = vcity(),
+    lot = why === 'land' && !free ? parcels(c).filter((p: any) => !landOwned(c).includes(p))[0] : null,
+    hq = S.b.find((b: any) => b.t === 'hq' && cityOf(b.i) === c);
+  return `<div class="need-here" role="status"><p><b>${
+    why === 'land'
+      ? `There is no free plot in ${esc(c)} for a ${esc(bname(t))}.`
+      : `${esc(c)} already has as many ${esc(bname(t))} buildings as its ${c === S.city ? 'HQ' : 'office'} allows.`
+  }</b>${
+    why === 'land'
+      ? lot
+        ? `<button class="btn sm" data-act="landFor" data-v="${esc(lot)}">Buy land · ${money(landCost(c, lot))}</button>`
+        : '<span class="muted">All the land here is yours and built on. Upgrade what you have.</span>'
+      : hq
+        ? `<button class="btn sm" data-act="tile" data-v="${hq.i}">Open the ${c === S.city ? 'HQ' : 'office'}</button>`
+        : ''
+  }</p></div>`;
 }
 function nowHTML() {
   if (!S || S.phase !== 'hq') return '';
@@ -9118,7 +9137,7 @@ function nowHTML() {
     nd = E.needSpots() || [];
   } catch (e) {}
   if (!nd.length) return '';
-  return `<div class="now-strip" role="status"><span class="now-h">Right now</span>${nd.map((x: any) => `<button class="now-item" data-act="${x.k === 'r' ? 'team' : x.here ? 'tile' : 'bldList'}" data-v="${x.i}"><span>${esc(x.why)}</span><b>${esc(needAction(x))}</b></button>`).join('')}</div>`;
+  return `<div class="now-strip" role="status"><span class="now-h">Right now</span>${nd.map((x: any) => `<button class="now-item" data-act="${x.k === 'r' ? 'team' : x.here ? 'tile' : 'needBuild'}" data-v="${x.here || x.k === 'r' ? x.i : x.t}"><span>${esc(x.why)}</span><b>${esc(needAction(x))}</b></button>`).join('')}</div>`;
 }
 function hudHTML() {
   const ph = S.phase;
@@ -15786,7 +15805,10 @@ function renderModal() {
         .filter((r) => E.rOK(r))
         .sort(
           (a, b) =>
-            (N.includes(b) ? 2 : 0) + (K.includes(b) ? 1 : 0) - ((N.includes(a) ? 2 : 0) + (K.includes(a) ? 1 : 0)),
+            (b === M.want ? 4 : 0) +
+            (N.includes(b) ? 2 : 0) +
+            (K.includes(b) ? 1 : 0) -
+            ((a === M.want ? 4 : 0) + (N.includes(a) ? 2 : 0) + (K.includes(a) ? 1 : 0)),
         );
     })()
       .map((r) => {
@@ -15841,7 +15863,7 @@ function renderModal() {
     h = `<p style="font-size:17px">${esc(M.r.luck ? M.r.luck + ' ' : '')}${esc(M.r.t)}</p>${fxChips(M.r.fx || {}, M.r.side)}${M.learn ? `<div class="learn"><b>💡 In real life</b><p>${esc(M.learn)}</p></div>` : ''}${othersHTML()}<div class="row">${M.r.raise ? `<button class="btn" data-act="openRaise">Review the term sheet</button>` : ''}${M.r.city ? `<button class="btn" data-act="goCity" data-v="${esc(M.r.city)}">Travel to ${esc(M.r.city)}</button>` : ''}<button class="btn ${M.r.city ? 'alt' : ''}" data-act="close">OK</button></div>`;
   else if (M.k === 'build') {
     const bc = cityOf(M.i);
-    h = `<h2>Build on this plot</h2><p class="muted">${esc(bc)} · builders free: ${S.builders - busy()} of ${S.builders}</p>${buildNotices(bc)}<div class="blist">${(() => {
+    h = `<h2>${M.want && B[M.want] ? 'Build: ' + bname(M.want) : 'Build on this plot'}</h2><p class="muted">${esc(bc)}${M.want && B[M.want] ? ' · on a free plot' : ''} · builders free: ${S.builders - busy()} of ${S.builders}</p>${buildNotices(bc)}<div class="blist">${(() => {
       const K = E.keyFor().b,
         N = E.needs()
           .filter((x) => x.k === 'b')
@@ -15865,9 +15887,11 @@ function renderModal() {
           here = count(t, bc),
           all = count(t),
           have = `${here} of ${maxN(t, bc)} in ${bc}${all > here ? ` · ${all} across all your cities` : ''}${!ok && !lock ? `. ${bc === S.city ? 'Upgrade your HQ' : 'Upgrade the office here'} to build more.` : ''}`;
-        return `<div class="bitem">${sprite(t, 1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd ? ' <span class="tag need">Needed now</span>' : ''}${isKey ? ' <span class="tag key">Key</span>' : ''}${nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted bhave">${esc(have)}</div><div class="muted">${bdesc(t)}</div></div><button class="btn${can ? spendCls('build:' + t, sp) : ''}" data-act="build" data-v="${t}" ${can ? '' : 'disabled'}>${can ? spendLabel('build:' + t, (busy() >= S.builders ? 'Queue · ' : '') + money(c), sp, 'Build') : lock ? 'HQ ' + need : ok ? (queueFull() ? 'Queue full' : money(c)) : 'Max'}</button></div>`;
+        return `<div class="bitem${t === M.want ? ' wanted' : ''}">${sprite(t, 1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd ? ' <span class="tag need">Needed now</span>' : ''}${isKey ? ' <span class="tag key">Key</span>' : ''}${nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted bhave">${esc(have)}</div><div class="muted">${bdesc(t)}</div></div><button class="btn${can ? spendCls('build:' + t, sp) : ''}" data-act="build" data-v="${t}" ${can ? '' : 'disabled'}>${can ? spendLabel('build:' + t, (busy() >= S.builders ? 'Queue · ' : '') + money(c), sp, 'Build') : lock ? 'HQ ' + need : ok ? (queueFull() ? 'Queue full' : money(c)) : 'Max'}</button></div>`;
       })
-      .join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Cancel</button>`;
+      .join(
+        '',
+      )}</div>${M.want ? '<p class="muted want-more">Everything else you can build here is listed below it.</p>' : ''}<button class="btn alt" style="margin-top:12px" data-act="close">Cancel</button>`;
   } else if (M.k === 'bld') {
     const b: any = S.b.find((x: any) => x.i === M.i);
     if (!b) {
@@ -15927,7 +15951,7 @@ function renderModal() {
       const rank = (g: any) => (['farm', 'wh'].includes(g.t) ? 0 : 1);
       grp.sort((a: any, b: any) => rank(a) - rank(b));
     }
-    h = `<h2>Your buildings in ${esc(vcity())}</h2>${campusOutlook()}${campusLink()} ${S.clim ? '<button class="btn alt sm" style="min-height:44px" data-act="yearOpen">Founder year</button>' : ''} ${E.industryInfo() ? '<button class="btn alt sm" data-act="ops" style="min-height:44px">Operations</button>' : ''}${queuePanel()}<div class="blist">${grp
+    h = `<h2>Your buildings in ${esc(vcity())}</h2>${M.want && B[M.want] ? stuckHTML(M.want, M.stuck, free.length) : ''}${campusOutlook()}${campusLink()} ${S.clim ? '<button class="btn alt sm" style="min-height:44px" data-act="yearOpen">Founder year</button>' : ''} ${E.industryInfo() ? '<button class="btn alt sm" data-act="ops" style="min-height:44px">Operations</button>' : ''}${queuePanel()}<div class="blist">${grp
       .map((g: any) => {
         const top = g.l.reduce((a: any, b: any) => (b.lvl > a.lvl ? b : a), g.l[0]),
           n = g.l.length,
@@ -17240,7 +17264,7 @@ const A: any = {
     if (!p) return;
     snd('click');
     if (p.k === 'r') return A.team();
-    if (!p.here) return A.bldList();
+    if (!p.here) return A.needBuild(p.t);
     return A.tile(String(p.i));
   },
   build: (v: any) => {
@@ -17416,8 +17440,27 @@ const A: any = {
     const p = E.campusOptions().find((x) => x.id === id);
     if (p) send({ type: 'campus', id, ...(p.role && p.rank ? { on: !p.enabled } : {}) });
   },
+  landFor: (v: any) => {
+    LM = { k: 'land', c: vcity(), p: String(v) };
+    renderModal();
+  },
   bldList: () => {
     LM = { k: 'blist' };
+    renderModal();
+  },
+  /* "Build: Payments Lab" on a need opens the build menu on a free plot with that building on top, one tap from
+     building it. It used to open the list of what you already own. If there is nowhere to put one, the list opens
+     with the reason and the way out. */
+  needBuild: (v: any) => {
+    const t = String(v || '');
+    if (!B[t]) return A.bldList();
+    let at: any = null;
+    try {
+      at = E.buildSite(t, vcity());
+    } catch (e) {}
+    if (!at) return A.bldList();
+    if (at.c && at.c !== vcity()) A.goCity(at.c);
+    LM = at.i >= 0 ? { k: 'build', i: at.i, want: t } : { k: 'blist', want: t, stuck: at.stuck };
     renderModal();
   },
   rot: (v: any) => {

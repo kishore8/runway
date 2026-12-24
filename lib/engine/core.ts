@@ -35,6 +35,7 @@ import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { standout } from './standout.ts';
 import * as Pulse from './pulse.ts';
 import * as Spend from './spend.ts';
+import * as NeedSite from './need-site.ts';
 import { shape as shapeOf } from './mind/usual.ts';
 import { keepsakes, putUp } from './keepsakes.ts';
 import { ORIGINS, originFor } from './origins.ts';
@@ -2591,6 +2592,10 @@ function keepers() {
   if (!top || top.v > now * 0.99 || Math.round(top.v * 1000) >= Math.round(now * 1000)) return null;
   return { k: top.k, t: top.t, to: Math.round(top.v * 1000) / 10 };
 }
+/* True when a building of this kind stands that can take another level, so the advice can say "one more level" only
+   when a level is what you would buy. */
+const canRaise = (t: any) =>
+  (S.b || []).some((b: any) => b.t === t && b.lvl > 0 && !b.up && b.lvl < maxL(t, cityOf(b.i)));
 function needs() {
   if (S.phase !== 'hq') return [];
   const out = [],
@@ -2620,7 +2625,7 @@ function needs() {
     out.push({
       k: keep.k,
       t: keep.t,
-      why: `${e.churn}% of ${U()} leave every month. ${keep.k === 'b' ? 'One more level' : 'One more person in this job'} would bring that to about ${keep.to}%.`,
+      why: `${e.churn}% of ${U()} leave every month. ${keep.k === 'b' ? (canRaise(keep.t) ? 'One more level' : sum(keep.t) ? 'One more of these' : 'Building one') : 'One more person in this job'} would bring that to about ${keep.to}%.`,
       w: 6,
     });
   if (mQual() < 0.95) {
@@ -2846,6 +2851,23 @@ function needSpots() {
       return at ? { k: n.k, t: n.t, why: n.why, i: at.i, here: n.k === 'b' && at.t === n.t } : null;
     })
     .filter(Boolean) as { k: string; t: string; why: string; i: number; here: boolean }[];
+}
+/* ---- where a needed building goes (rule in need-site.ts) ----
+   The first empty plot where one more of this building may be put up, trying the city on screen first. */
+export function buildSite(t: string, first?: string): NeedSite.Site {
+  const cs = (S.cities || []).slice().sort((a: any, b: any) => +(b === first) - +(a === first));
+  return NeedSite.site(
+    cs,
+    (c) => !!B[t] && bOK(t) && hqL() >= (B[t].need || 0) && count(t, c) < maxN(t, c),
+    (c) => {
+      const ci = S.cities.indexOf(c);
+      for (let l = 0; l < PLOT; l++) {
+        const i = ci * PLOT + l;
+        if (plotOpen(i) && !S.b.some((b: any) => b.i === i)) return i;
+      }
+      return -1;
+    },
+  );
 }
 /* ---- HQ and city teams ----
    HQ seats the central team: 3 desks a level, plus one desk for each work building's role (together at most half
