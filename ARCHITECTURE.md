@@ -113,7 +113,7 @@ knowing it rebinds them.
 | Raising money, selling the company | `core.ts` sections "fundraising: a real journey" and "selling the company"; `lib/engine/negotiation.ts` | `tests/exit.test.ts` |
 | A screen looks wrong | `render` or `renderModal` in `game-ui.ts`, then `app/globals.css` | by eye |
 | The 3D city | `game-ui.ts` from the section "3D world" to "trees, lamps, wild land"; `lib/client/` | by eye: `app/dev/world/page.tsx` |
-| "Write your own move", AI cards | `lib/ai/gm.ts`, `lib/ai/move-rules.ts`, `app/api/game/move/route.ts` | `tests/own-move.test.ts`, `tests/own-reply.test.ts` |
+| "Write your own move", AI cards | `lib/ai/gm.ts`, `lib/ai/move-rules.ts`, `app/api/game/move/route.ts`; how typed text is kept apart from the prompt's own words, and which effects an AI answer may carry: `lib/ai/fence.ts` | `tests/own-move.test.ts`, `tests/own-reply.test.ts`, `tests/ai-fence.test.ts` |
 | A save was lost or overwritten | `lib/game/store.ts`, `app/api/game/action/route.ts` | `tests/move-conflict.test.ts`, `tests/load-failed.test.ts` |
 | Keepsakes: what the company earns to put on its campus (trees, signpost, product cases, the bell) | `lib/engine/keepsakes.ts` (what is earned), `keepMesh` and `syncKeeps` in `game-ui.ts` (how it looks) | `tests/keepsakes.test.ts` |
 | The start screen: set-up, signing in, the way back to a company, starting a new one | `app/home-experience.tsx` (the screen), `app/founding-paper.tsx` and `lib/start-paper.ts` (the paper the player fills in), `homeLaunch` and `cover` in `game-ui.ts` (what `/play` does with it) | `tests/start-screen.test.ts` |

@@ -86,3 +86,41 @@ test('health campus clears paid upgrades through queue, work, reload and complet
    assert.equal(spot(saved),undefined)
  }
 })
+
+/* "Build: X" on a need opens the build menu on the plot this picks, so it must be a plot that building can go on. */
+test('a needed building is sent to a free plot where it may be built, the city on screen first', async () => {
+  const { site } = await import('../lib/engine/need-site.ts');
+  const free: any = { Pune: 7, Surat: 904, Kochi: -1 };
+  assert.deepEqual(site(['Pune', 'Surat'], () => true, (c) => free[c]), { i: 7, c: 'Pune' });
+  assert.deepEqual(site(['Surat', 'Pune'], () => true, (c) => free[c]), { i: 904, c: 'Surat' });
+  assert.deepEqual(site(['Pune', 'Surat'], (c) => c === 'Surat', (c) => free[c]), { i: 904, c: 'Surat' }, 'skips a city that is at its limit');
+  assert.deepEqual(site(['Kochi'], () => true, (c) => free[c]), { i: -1, c: 'Kochi', stuck: 'land' });
+  assert.deepEqual(site(['Kochi', 'Pune'], () => false, (c) => free[c]), { i: -1, c: 'Kochi', stuck: 'limit' });
+
+  let built = 0, stuck = 0;
+  for (const s of campusStates()) {
+    E.bindView(s);
+    for (const sp of E.needSpots().filter((x) => x.k === 'b' && !x.here)) {
+      const at: any = E.buildSite(sp.t, s.city);
+      if (at.i < 0) { stuck++; assert.ok(['land', 'limit'].includes(at.stuck)); continue; }
+      assert.ok(!s.b.some((b: any) => b.i === at.i), 'the plot is empty');
+      assert.equal(E.cityOf(at.i), at.c);
+      const copy = JSON.parse(JSON.stringify(s)); copy.cash = 1e9; copy.pending = null;
+      const r: any = E.act(copy, { type: 'build', i: at.i, t: sp.t }, 1_800_000_000_000);
+      assert.ok(!r.error, 'it can be built there: ' + r.error);
+      built++;
+    }
+  }
+  assert.ok(built > 0, "the bot game has needs that ask for a new building");
+  console.log(`needed buildings sent to a plot: ${built}, nowhere to go: ${stuck}`);
+});
+
+test('the advice says "one more level" only when a level is what you would buy', () => {
+  for (const s of campusStates()) {
+    E.bindView(s);
+    for (const n of E.needs().filter((x: any) => x.k === 'b' && / leave every month/.test(x.why))) {
+      const up = s.b.some((b: any) => b.t === n.t && b.lvl > 0 && !b.up && b.lvl < E.maxL(b.t, E.cityOf(b.i)));
+      assert.equal(/One more level/.test(n.why), up, n.why);
+    }
+  }
+});

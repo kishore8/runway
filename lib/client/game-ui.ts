@@ -10,6 +10,7 @@ import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
 import { facility, siteName } from './facilities';
+import { buildingIcon, mix } from './building-icon';
 import * as Campus from '@/lib/engine/campus';
 import { airReadiness } from '@/lib/engine/on-air';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
@@ -7687,27 +7688,35 @@ function loop3D(t: any) {
 }
 
 /* ---------- drawing ---------- */
+/* The small picture of a building in lists and sheets. It is drawn from the same parts as the 3D model
+   (lib/client/building-icon.ts), so the icon in the list looks like the building in the city. */
 function sprite(t: any, l: any) {
-  const [a, b] = B[t].col,
-    h = t === 'hq' ? 44 + l * 4 : 26 + Math.min(l, 7) * 5,
-    top = 80 - h,
-    lt = Math.max(l, 1);
-  let w = '';
-  for (let r = 0; r < Math.min(lt, 5); r++) {
-    const y = top + 6 + r * 7;
-    if (y > 70) break;
-    w += `<rect x="24" y="${y}" width="8" height="4" rx="1" fill="#fff" opacity=".55"/><rect x="48" y="${y}" width="8" height="4" rx="1" fill="#fff" opacity=".55"/>`;
-  }
-  const flag =
-    t === 'hq' ? `<path d="M40 ${top - 8}v-20" stroke="#5a3a1a" stroke-width="2"/>${svgFlag(40, top - 28)}` : '';
-  return `<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="52" cy="84" rx="38" ry="9" fill="#000" opacity=".2"/>${
-    l === 0
+  let art = '';
+  if (l > 0)
+    try {
+      const [a0, dk0] = B[t].col,
+        wall = CTHF(vcity()).wall,
+        bi: any = t === 'hq' ? E.brandInfo(S) : null;
+      art = buildingIcon({
+        t,
+        lvl: l,
+        a: mix(a0, wall, t === 'hq' || t === 'sales' ? 0.38 : 0.2),
+        dk: mix(dk0, wall, 0.18),
+        arch: ARC(),
+        sector: S.sector,
+        goods: !!goods(),
+        brand: bi ? bi.color : undefined,
+        sign: SGN,
+        stall: (STALL as any)[CC()] || 'CAFE',
+      });
+    } catch (e) {
+      art = '';
+    }
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="91" rx="38" ry="7" fill="#000" opacity=".22"/>${
+    art ||
+    (l === 0
       ? '<path d="M20 80h60M26 80V50M74 80V50M20 56h60" stroke="#c98a3e" stroke-width="4" fill="none"/>'
-      : `
- <path d="M62 ${top}L80 ${top - 8}V72L62 80Z" fill="${b}"/><rect x="18" y="${top}" width="44" height="${h}" rx="2" fill="${a}"/>
- <path d="M18 ${top}L36 ${top - 8}H80L62 ${top}Z" fill="${a}"/><path d="M18 ${top}L36 ${top - 8}H80L62 ${top}Z" fill="#fff" opacity=".35"/>
- <rect x="18" y="${top}" width="44" height="2" fill="#fff" opacity=".5"/>${w}<rect x="34" y="68" width="12" height="12" rx="2" fill="#000" opacity=".3"/>
- <circle cx="71" cy="${top + 14}" r="8" fill="#fff" opacity=".9"/><text x="71" y="${top + 17.5}" font-family="Atkinson Hyperlegible Next,sans-serif" font-size="${bglyph(t).length > 2 ? 6 : 10}" text-anchor="middle" fill="${b}">${esc(bglyph(t))}</text>${flag}`
+      : `<path d="M62 44L80 36V72L62 80Z" fill="${B[t].col[1]}"/><rect x="18" y="44" width="44" height="36" rx="2" fill="${B[t].col[0]}"/><path d="M18 44L36 36H80L62 44Z" fill="${B[t].col[0]}"/>`)
   }</svg>`;
 }
 
@@ -7832,7 +7841,10 @@ function fxChips(fx: any, side?: any) {
 function retirementNote() {
   const view = E.retirementPreview();
   const price = (n: number) => esc(countryInfo(S).sym) + n.toFixed(2);
-  const target = S.sme ? ` · Q${S.qn || 0} · ${price(S.px || 0)} vs ${price(S.smeTarget ?? S.ipoPx ?? 0)} target` : '';
+  /* full sentences: this read "…without a win. · Q1 · ₹15.68 vs ₹33.87 target Report 3 more quarters." */
+  const target = S.sme
+    ? ` Q${S.qn || 0}: the share is at ${price(S.px || 0)}, the target is ${price(S.smeTarget ?? S.ipoPx ?? 0)}.`
+    : '';
   const steps = [
     view.reason,
     view.left ? `Report ${view.left} more quarter${view.left === 1 ? '' : 's'}.` : '',
@@ -9095,9 +9107,9 @@ function nextStep() {
 /* ---------- actionable campus markers ---------- */
 function needAction(x: any) {
   if (x.k === 'r') return 'Hire: ' + rn(x.t);
-  if (!x.here) return 'Build: ' + bname(x.t);
+  if (!x.here) return 'Build: ' + (S.b.some((b: any) => b.t === x.t) ? bname(x.t) : bn({ t: x.t, lvl: 1, i: 0 }));
   const b = S.b.find((b: any) => b.i === x.i);
-  return bname(x.t) + ' → L' + (b.lvl + 1);
+  return bn(b) + ' → L' + (b.lvl + 1);
 }
 function needSign(x: any) {
   return '⚠ ' + needAction(x);
@@ -9109,7 +9121,169 @@ function needsHereHTML(i: number) {
     sp = (E.needSpots() || []).filter((x: any) => x.i === i);
   } catch (e) {}
   if (!sp.length) return '';
-  return `<div class="need-here" role="status">${sp.map((x: any) => `<p><b>${esc(x.why)}</b>${x.k === 'r' ? `<button class="btn sm" data-act="team">Hire: ${esc(rn(x.t))}</button>` : x.here ? '<span class="muted">An upgrade can help. Check the impact and cost below.</span>' : `<button class="btn sm" data-act="bldList">Build ${esc(bname(x.t))}</button>`}</p>`).join('')}</div>`;
+  return `<div class="need-here" role="status">${sp.map((x: any) => `<p><b>${esc(x.why)}</b>${x.k === 'r' ? `<button class="btn sm" data-act="team">Hire: ${esc(rn(x.t))}</button>` : x.here ? '<span class="muted">An upgrade can help. Check the impact and cost below.</span>' : `<button class="btn sm" data-act="needBuild" data-v="${x.t}">Build ${esc(bname(x.t))}</button>`}</p>`).join('')}</div>`;
+}
+/* ================================================================================================================
+   THE BUILDINGS SCREEN
+   It used to be one card per building with "Open", under four unrelated boxes, and a company with three sales
+   offices got buttons called #1 #2 #3. Nothing said what a building does, which one to work on, or what was
+   still to build.
+
+   Now it answers three questions in order: what needs you, what you have, what you can add.
+   - One row for each KIND of building, never one per building, so the list is as long with sixty buildings as with
+     six. Copies of a kind are chips that show their level (the least developed first), not a running number.
+   - Each row says what the building does, how far its levels can go right now, and carries the one useful next
+     step with its price: upgrade the least developed one, build another, or what is holding it back.
+   - "Show in city" closes the sheet and moves the camera to that building.
+   - Kinds you do not have yet are listed with their price, or with the HQ level that opens them.
+   - A company in several cities switches city at the top; each tab carries its count.
+   ================================================================================================================ */
+function bldShort(t: string) {
+  const d = String(bdesc(t) || ''),
+    m = d.match(/^.*?[.!?](?=\s|$)/);
+  return m ? m[0] : d;
+}
+function buildingsHTML(M: any) {
+  const c = vcity(),
+    ci = vci(),
+    mine = S.b.filter((b: any) => Math.floor(b.i / PLOT) === ci),
+    free = Array.from({ length: PLOT }, (_, k) => ci * PLOT + k).filter(
+      (i) => plotOpen(i) && !S.b.some((b: any) => b.i === i),
+    ).length,
+    office = c === S.city ? 'HQ' : 'office',
+    crews = Math.max(0, S.builders - busy());
+  let nd: any[] = [];
+  try {
+    nd = (E.needSpots() || []).filter((x: any) => x.k === 'b');
+  } catch (e) {}
+  const kinds = Object.keys(B).filter((t) => t === 'hq' || E.bOK(t)),
+    order = (t: string) =>
+      (t === 'hq' ? -4 : 0) +
+      (M.capacity && ['farm', 'wh'].includes(t) ? -2 : 0) +
+      (nd.some((x) => x.t === t) ? -1 : 0),
+    have = kinds.filter((t) => mine.some((b: any) => b.t === t)).sort((a, b) => order(a) - order(b)),
+    lack = kinds.filter((t) => t !== 'hq' && !mine.some((b: any) => b.t === t));
+  const lvlWord = (b: any) => (b.lvl ? 'L' + b.lvl : 'New');
+  /* the name on the building itself: a capacity building is called by the stage it has reached */
+  const nameOf = (t: string, b?: any) => bn(b && b.lvl ? b : { t, lvl: 1, i: ci * PLOT });
+  /* how far the bank is from a spend: not enough cash, or enough but it would eat the month of costs the game keeps */
+  let reserve = -1;
+  const shortOf = (kind: 'build' | 'upgrade', id: any, price: number) => {
+    if (S.cash < price) return `${money(price - S.cash)} short`;
+    const x: any = spendOf(kind, id);
+    if (!x?.blocked) return '';
+    reserve = Math.max(0, Math.round(x.blocked + S.cash - price)); /* said once, at the top */
+    return `${money(x.blocked)} short`;
+  };
+  const shortHTML = (t: string) => (t ? `<small class="bk-short">${esc(t)}</small>` : '');
+  const row = (t: string) => {
+    const l = mine.filter((b: any) => b.t === t).sort((a: any, b: any) => a.lvl - b.lvl || a.i - b.i),
+      n = l.length,
+      cap = maxL(t, c),
+      top = l[n - 1],
+      work = l.filter((b: any) => b.up || b.queued),
+      next = l.find((b: any) => !b.up && !b.queued && b.lvl > 0 && b.lvl < cap),
+      more = t !== 'hq' && count(t, c) < maxN(t, c),
+      need = nd.find((x) => x.t === t),
+      price = next ? cost(t, next.lvl + 1) : more ? cost(t, 1) : 0,
+      full = queueFull();
+    /* the one next step for this kind */
+    let step = '';
+    if (next) {
+      const k = 'upgrade:' + next.i,
+        can = !full && S.cash >= price,
+        sp = can ? spendOf('upgrade', next.i) : null,
+        go = can && !sp?.blocked;
+      step = `<button class="btn sm bk-go${need ? '' : ' alt'}${go ? spendCls(k, sp) : ''}" data-act="upgrade" data-v="${next.i}" ${go ? '' : 'disabled'}>${full ? 'Queue full' : go ? spendLabel(k, `${crews ? 'Upgrade' : 'Queue'} to L${next.lvl + 1} · ${money(price)}`, sp, 'Upgrade') : `Upgrade to L${next.lvl + 1} · ${money(price)}`}</button>${full ? '' : shortHTML(shortOf('upgrade', next.i, price))}`;
+    } else if (more)
+      step = `<button class="btn sm bk-go${need ? '' : ' alt'}" data-act="needBuild" data-v="${t}" ${!full && !shortOf('build', t, price) ? '' : 'disabled'}>Build another · ${money(price)}</button>${full ? '' : shortHTML(shortOf('build', t, price))}`;
+    const held = work.length
+      ? `${work.length === n ? (n > 1 ? 'All' : top.lvl ? 'Upgrade' : 'Building') : work.length} ${work.every((b: any) => b.queued) ? 'waiting for a crew' : 'in progress'}`
+      : !next && !more
+        ? t === 'hq'
+          ? c === S.city
+            ? 'As high as it goes for now'
+            : 'As high as your main HQ allows'
+          : `At the limit for this ${office}. Upgrade the ${office} to go further.`
+        : '';
+    /* copies of one kind: a chip for each level they stand at, with how many, the least developed first. Seven
+       offices at level 7 are one chip, not seven. */
+    const sets: any[] = [];
+    l.forEach((b: any) => {
+      const key = b.lvl + (b.up ? 'u' : b.queued ? 'q' : ''),
+        g = sets.find((x) => x.key === key);
+      if (g) g.n++;
+      else sets.push({ key, b, n: 1 });
+    });
+    const map = `<button class="bk-map" data-act="locate" data-v="${(next || top).i}">Show in city</button>`;
+    const lv =
+      n > 1
+        ? `<div class="bk-copies" role="group" aria-label="${esc(nameOf(t, top))}: ${n} buildings">${sets
+            .map(
+              ({ b, n: k }: any) =>
+                `<button class="bk-chip${b.up || b.queued ? ' busy' : b.lvl >= cap ? ' top' : ''}" data-act="tile" data-v="${b.i}" aria-label="${k} at ${b.lvl ? 'level ' + b.lvl : 'the start'}${b.up ? ', work in progress' : b.queued ? ', waiting for a crew' : ''}. Open one">${k > 1 ? k + ' at ' : ''}${lvlWord(b)}${b.up || b.queued ? ' ↑' : ''}</button>`,
+            )
+            .join(
+              '',
+            )}${l.some((b: any) => b.lvl < cap) ? `<span class="muted">can go to L${cap}</span>` : ''}${map}</div>`
+        : `<div class="bk-lvl"><span class="bk-bar" aria-hidden="true"><i style="width:${Math.round((Math.min(top.lvl, cap) / Math.max(1, cap)) * 100)}%"></i></span><span>${top.lvl ? `Level ${top.lvl} of ${cap}` : 'Being built'}</span>${map}</div>`;
+    return `<div class="bk${need ? ' need' : ''}"><button class="bk-main" data-act="tile" data-v="${(next || top).i}" aria-label="Open ${esc(nameOf(t, top))}">${sprite(t, top.lvl)}<span class="bk-txt"><b>${esc(nameOf(t, top))}${n > 1 ? ` <span class="bk-n">×${n}</span>` : ''}</b>${need ? `<span class="bk-why">${esc(need.why)}</span>` : `<span class="muted">${esc(bldShort(t))}</span>`}</span></button>${lv}${step || held ? `<div class="bk-foot">${step || ''}${held ? `<span class="muted bk-held">${esc(held)}</span>` : ''}</div>` : ''}</div>`;
+  };
+  const todo = (t: string) => {
+    const need = B[t].need || 0,
+      lock = hqL() < need,
+      room = count(t, c) < maxN(t, c),
+      price = cost(t, 1),
+      wanted = nd.find((x) => x.t === t);
+    const can = !lock && room && !!free && !shortOf('build', t, price) && !queueFull();
+    return `<div class="bk new${wanted ? ' need' : ''}">${sprite(t, 1)}<span class="bk-txt"><b>${esc(nameOf(t))}</b>${wanted ? `<span class="bk-why">${esc(wanted.why)}</span>` : `<span class="muted">${esc(bldShort(t))}</span>`}</span><span class="bk-act">${lock ? `<span class="muted bk-held">HQ level ${need}</span>` : !room ? `<span class="muted bk-held">Upgrade the ${office} first</span>` : `<button class="btn sm bk-go${wanted ? '' : ' alt'}" data-act="needBuild" data-v="${t}" ${can ? '' : 'disabled'}>Build · ${money(price)}</button>${shortHTML(shortOf('build', t, price))}`}</span></div>`;
+  };
+  const tabs =
+    (S.cities || []).length > 1
+      ? `<div class="bk-tabs" role="tablist" aria-label="Your cities">${S.cities
+          .map((x: any) => {
+            const k = S.cities.indexOf(x),
+              n = S.b.filter((b: any) => Math.floor(b.i / PLOT) === k).length;
+            return `<button class="ctab ${x === c ? 'on' : ''}" role="tab" aria-selected="${x === c}" data-act="bldCity" data-v="${esc(x)}">${esc(x)} · ${n}</button>`;
+          })
+          .join('')}</div>`
+      : '';
+  const lot = !free ? parcels(c).filter((p: any) => !landOwned(c).includes(p))[0] : null,
+    open = lack.filter((t) => hqL() >= (B[t].need || 0) && !nd.some((x) => x.t === t)),
+    later = lack.filter((t) => hqL() < (B[t].need || 0)),
+    report = S.returnReport,
+    urgent = [...have, ...lack].filter((t) => nd.some((x) => x.t === t));
+  const body = `${M.want && B[M.want] ? stuckHTML(M.want, M.stuck, free) : ''}${queuePanel()}
+  ${urgent.length ? `<h3 class="bk-h hot">Needs you now</h3><div class="bks">${urgent.map((t) => (have.includes(t) ? row(t) : todo(t))).join('')}</div>` : ''}
+  <h3 class="bk-h">What you have</h3><div class="bks">${have
+    .filter((t) => !urgent.includes(t))
+    .map(row)
+    .join('')}</div>
+  ${open.length ? `<h3 class="bk-h">Not built yet</h3>${!free ? `<p class="muted">No free plot in ${esc(c)}.${lot ? ` <button class="btn sm" data-act="landFor" data-v="${esc(lot)}">Buy land · ${money(landCost(c, lot))}</button>` : ''}</p>` : ''}<div class="bks">${open.map(todo).join('')}</div>` : ''}
+  ${later.length ? `<h3 class="bk-h">Opens later</h3><div class="bks">${later.map(todo).join('')}</div>` : ''}
+  <div class="bk-more">${campusLink()}${E.industryInfo() ? '<button class="btn alt sm" data-act="ops" style="min-height:44px">Operations</button>' : ''}${S.clim ? '<button class="btn alt sm" style="min-height:44px" data-act="yearOpen">Founder year</button>' : ''}</div>
+  ${report ? `<details class="lesson"><summary>Last time away · ${report.mins} min</summary><ul>${report.items.map((x: string) => `<li>${esc(x)}</li>`).join('')}</ul><p>Company months paused. Your decisions are still yours.</p></details>` : ''}
+  <button class="btn alt" data-act="close">Close</button>`;
+  return `<h2>Buildings</h2><p class="muted bk-sum">${esc(c)} · ${mine.length} built · ${free} free plot${free === 1 ? '' : 's'} · ${crews} of ${S.builders} crew${S.builders === 1 ? '' : 's'} free</p>${tabs}${reserve >= 0 ? `<p class="bk-note">${money(Math.max(0, S.cash - reserve))} is free to build with. One month of costs (${money(reserve)}) always stays in the bank.</p>` : ''}${body}`;
+}
+/* A needed building with nowhere to go: say what is in the way and offer the way out. */
+function stuckHTML(t: string, why: string, free: number) {
+  const c = vcity(),
+    lot = why === 'land' && !free ? parcels(c).filter((p: any) => !landOwned(c).includes(p))[0] : null,
+    hq = S.b.find((b: any) => b.t === 'hq' && cityOf(b.i) === c);
+  return `<div class="need-here" role="status"><p><b>${
+    why === 'land'
+      ? `There is no free plot in ${esc(c)} for a ${esc(bname(t))}.`
+      : `${esc(c)} already has as many ${esc(bname(t))} buildings as its ${c === S.city ? 'HQ' : 'office'} allows.`
+  }</b>${
+    why === 'land'
+      ? lot
+        ? `<button class="btn sm" data-act="landFor" data-v="${esc(lot)}">Buy land · ${money(landCost(c, lot))}</button>`
+        : '<span class="muted">All the land here is yours and built on. Upgrade what you have.</span>'
+      : hq
+        ? `<button class="btn sm" data-act="tile" data-v="${hq.i}">Open the ${c === S.city ? 'HQ' : 'office'}</button>`
+        : ''
+  }</p></div>`;
 }
 function nowHTML() {
   if (!S || S.phase !== 'hq') return '';
@@ -9118,7 +9292,7 @@ function nowHTML() {
     nd = E.needSpots() || [];
   } catch (e) {}
   if (!nd.length) return '';
-  return `<div class="now-strip" role="status"><span class="now-h">Right now</span>${nd.map((x: any) => `<button class="now-item" data-act="${x.k === 'r' ? 'team' : x.here ? 'tile' : 'bldList'}" data-v="${x.i}"><span>${esc(x.why)}</span><b>${esc(needAction(x))}</b></button>`).join('')}</div>`;
+  return `<div class="now-strip" role="status"><span class="now-h">Right now</span>${nd.map((x: any) => `<button class="now-item" data-act="${x.k === 'r' ? 'team' : x.here ? 'tile' : 'needBuild'}" data-v="${x.here || x.k === 'r' ? x.i : x.t}"><span>${esc(x.why)}</span><b>${esc(needAction(x))}</b></button>`).join('')}</div>`;
 }
 function hudHTML() {
   const ph = S.phase;
@@ -9188,7 +9362,8 @@ function wwInfo(): any {
 } /* the waiting screen is gone with the daily month limit */
 /* getting ready: what it protects you from, and what it takes */
 function prepSides(o: any) {
-  const side = (t: string, v: string) => `<b class="pv-side">${t}</b> ${v}`;
+  const side = (t: string, v: string) =>
+    `<span class="${t === 'For' ? 'pv-up' : 'pv-dn'}"><b class="pv-side">${t}</b> ${v}</span>`;
   if (o.id === 'none')
     return `${side('For', 'you keep the money and the energy')}<br>${side('Against', 'nothing protects you if it comes')}`;
   const c = wwCost(o.cost);
@@ -11374,7 +11549,7 @@ function capHTML() {
     ],
     parts = cap.filter((x: any) => x.p > 0);
   return `<h2>Cap table</h2><p class="muted">Who owns ${esc(S.co)}. Every round dilutes everyone a little.</p><div class="capwrap">${donut(parts)}</div>
- <div class="scroll"><table class="pl wide"><thead><tr><th>Holder</th><th class="num">Stake</th><th>Instrument and terms</th></tr></thead><tbody>${cap.map((x: any) => `<tr><td><b>${esc(x.n)}</b>${x.round ? `<br><span class="muted">${esc(x.round)}</span>` : ''}</td><td class="num">${x.kind === 'note' ? 'converts later' : x.p.toFixed(2) + '%'}</td><td class="muted">${x.kind === 'inv' ? `${esc(x.inst || '')} · invested ${money(x.amt)} · ${x.liq ? x.liq + 'x ' + (x.part ? 'participating' : 'non-participating') : 'converted'}${x.ratchet === 'full' ? ' · full ratchet' : ''}${x.board ? ' · board seat' : ''}` : x.kind === 'note' ? `${esc(x.inst || '')} · ${money(x.amt)}` : x.kind === 'esop' ? 'Reserved for employees' : x.kind === 'public' ? 'Listed shares' : x.kind === 'founder' ? 'Common shares' : 'Common shares'}</td></tr>`).join('')}</tbody></table></div>
+ <div class="scroll"><table class="pl wide own"><thead><tr><th>Holder</th><th class="num">Stake</th><th>Instrument and terms</th></tr></thead><tbody>${cap.map((x: any) => `<tr><td><b>${esc(x.n)}</b>${x.round ? `<br><span class="muted">${esc(x.round)}</span>` : ''}</td><td class="num">${x.kind === 'note' ? 'converts later' : x.p.toFixed(2) + '%'}</td><td class="muted">${x.kind === 'inv' ? `${esc(x.inst || '')} · invested ${money(x.amt)} · ${x.liq ? x.liq + 'x ' + (x.part ? 'participating' : 'non-participating') : 'converted'}${x.ratchet === 'full' ? ' · full ratchet' : ''}${x.board ? ' · board seat' : ''}` : x.kind === 'note' ? `${esc(x.inst || '')} · ${money(x.amt)}` : x.kind === 'esop' ? 'Reserved for employees' : x.kind === 'public' ? 'Listed shares' : x.kind === 'founder' ? 'Common shares' : 'Common shares'}</td></tr>`).join('')}</tbody></table></div>
  ${S.boardSeats ? `<p class="muted">Investors hold ${S.boardSeats} board seat${S.boardSeats > 1 ? 's' : ''}. With 3 or more, the board can replace you as CEO.</p>` : ''}`;
 }
 function bars() {
@@ -12637,7 +12812,10 @@ function cfoHTML() {
                 capHTML()
                   .replace(/<h2>Cap table<\/h2>/, '')
                   .replace(/<p class="muted">Who owns [^<]*<\/p>/, '')
-                  .replace('<div class="scroll"><table class="pl wide">', '<div class="fn-table"><table>'),
+                  .replace(
+                    '<div class="scroll"><table class="pl wide own">',
+                    '<div class="fn-table fn-own"><table class="own">',
+                  ),
                 { sub: 'Issuing new shares can reduce your percentage even as the company grows.' },
               )
             : fnOverview();
@@ -15786,7 +15964,10 @@ function renderModal() {
         .filter((r) => E.rOK(r))
         .sort(
           (a, b) =>
-            (N.includes(b) ? 2 : 0) + (K.includes(b) ? 1 : 0) - ((N.includes(a) ? 2 : 0) + (K.includes(a) ? 1 : 0)),
+            (b === M.want ? 4 : 0) +
+            (N.includes(b) ? 2 : 0) +
+            (K.includes(b) ? 1 : 0) -
+            ((a === M.want ? 4 : 0) + (N.includes(a) ? 2 : 0) + (K.includes(a) ? 1 : 0)),
         );
     })()
       .map((r) => {
@@ -15841,7 +16022,7 @@ function renderModal() {
     h = `<p style="font-size:17px">${esc(M.r.luck ? M.r.luck + ' ' : '')}${esc(M.r.t)}</p>${fxChips(M.r.fx || {}, M.r.side)}${M.learn ? `<div class="learn"><b>💡 In real life</b><p>${esc(M.learn)}</p></div>` : ''}${othersHTML()}<div class="row">${M.r.raise ? `<button class="btn" data-act="openRaise">Review the term sheet</button>` : ''}${M.r.city ? `<button class="btn" data-act="goCity" data-v="${esc(M.r.city)}">Travel to ${esc(M.r.city)}</button>` : ''}<button class="btn ${M.r.city ? 'alt' : ''}" data-act="close">OK</button></div>`;
   else if (M.k === 'build') {
     const bc = cityOf(M.i);
-    h = `<h2>Build on this plot</h2><p class="muted">${esc(bc)} · builders free: ${S.builders - busy()} of ${S.builders}</p>${buildNotices(bc)}<div class="blist">${(() => {
+    h = `<h2>${M.want && B[M.want] ? 'Build: ' + bname(M.want) : 'Build on this plot'}</h2><p class="muted">${esc(bc)}${M.want && B[M.want] ? ' · on a free plot' : ''} · builders free: ${S.builders - busy()} of ${S.builders}</p>${buildNotices(bc)}<div class="blist">${(() => {
       const K = E.keyFor().b,
         N = E.needs()
           .filter((x) => x.k === 'b')
@@ -15862,12 +16043,15 @@ function renderModal() {
           nd = ok ? E.needs().find((x) => x.k === 'b' && x.t === t) : null,
           can = ok && S.cash >= c && !queueFull(),
           sp = can ? spendOf('build', t) : null,
+          go = can && !sp?.blocked,
           here = count(t, bc),
           all = count(t),
           have = `${here} of ${maxN(t, bc)} in ${bc}${all > here ? ` · ${all} across all your cities` : ''}${!ok && !lock ? `. ${bc === S.city ? 'Upgrade your HQ' : 'Upgrade the office here'} to build more.` : ''}`;
-        return `<div class="bitem">${sprite(t, 1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd ? ' <span class="tag need">Needed now</span>' : ''}${isKey ? ' <span class="tag key">Key</span>' : ''}${nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted bhave">${esc(have)}</div><div class="muted">${bdesc(t)}</div></div><button class="btn${can ? spendCls('build:' + t, sp) : ''}" data-act="build" data-v="${t}" ${can ? '' : 'disabled'}>${can ? spendLabel('build:' + t, (busy() >= S.builders ? 'Queue · ' : '') + money(c), sp, 'Build') : lock ? 'HQ ' + need : ok ? (queueFull() ? 'Queue full' : money(c)) : 'Max'}</button></div>`;
+        return `<div class="bitem${t === M.want ? ' wanted' : ''}">${sprite(t, 1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd ? ' <span class="tag need">Needed now</span>' : ''}${isKey ? ' <span class="tag key">Key</span>' : ''}${nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted bhave">${esc(have)}</div><div class="muted">${bdesc(t)}</div></div><button class="btn${go ? spendCls('build:' + t, sp) : ''}" data-act="build" data-v="${t}" ${go ? '' : 'disabled'}>${can ? spendLabel('build:' + t, (busy() >= S.builders ? 'Queue · ' : '') + money(c), sp, 'Build') : lock ? 'HQ ' + need : ok ? (queueFull() ? 'Queue full' : money(c)) : 'Max'}</button></div>`;
       })
-      .join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Cancel</button>`;
+      .join(
+        '',
+      )}</div>${M.want ? '<p class="muted want-more">Everything else you can build here is listed below it.</p>' : ''}<button class="btn alt" style="margin-top:12px" data-act="close">Cancel</button>`;
   } else if (M.k === 'bld') {
     const b: any = S.b.find((x: any) => x.i === M.i);
     if (!b) {
@@ -15888,7 +16072,7 @@ function renderModal() {
   ${p ? `<p class="muted">Holding ${p.u === '₹' ? money(b.s) : fmt(b.s) + ' leads'} of ${p.u === '₹' ? money(p.c) : fmt(p.c)} · ${p.u === '₹' ? money(p.r * 60) + '/min' : fmt(p.r * 60) + ' leads/min'}</p>` : ''}
   ${b.up ? `<p><b>${b.lvl ? 'Upgrading' : 'Building'}…</b> ready ${esc(clkLeft(b.up - S.clock))}</p>` : ''}
   <div class="row">${p ? `<button class="btn" data-act="collect" data-v="${b.i}" ${b.s < 1 ? 'disabled' : ''}>Collect</button>` : ''}
-  ${b.up || b.queued ? '' : `<button class="btn ${p ? 'alt' : ''}${queueFull() || mx || S.cash < c ? '' : spendCls('upgrade:' + b.i, spendOf('upgrade', b.i))}" data-act="upgrade" data-v="${b.i}" ${queueFull() || mx || S.cash < c ? 'disabled' : ''}>${queueFull() ? 'Queue full' : mx ? (br ? 'Upgrade main HQ first' : b.t === 'hq' ? 'Complete' : bc !== S.city ? 'Upgrade the office first' : 'Upgrade HQ first') : spendLabel('upgrade:' + b.i, `${busy() >= S.builders ? 'Queue upgrade' : 'Upgrade'} · ${money(c)} · ${upTime(n)}s`, S.cash < c ? null : spendOf('upgrade', b.i), 'Upgrade')}</button>`}
+  ${b.up || b.queued ? '' : `<button class="btn ${p ? 'alt' : ''}${queueFull() || mx || S.cash < c || spendOf('upgrade', b.i)?.blocked ? '' : spendCls('upgrade:' + b.i, spendOf('upgrade', b.i))}" data-act="upgrade" data-v="${b.i}" ${queueFull() || mx || S.cash < c || spendOf('upgrade', b.i)?.blocked ? 'disabled' : ''}>${queueFull() ? 'Queue full' : mx ? (br ? 'Upgrade main HQ first' : b.t === 'hq' ? 'Complete' : bc !== S.city ? 'Upgrade the office first' : 'Upgrade HQ first') : spendLabel('upgrade:' + b.i, `${busy() >= S.builders ? 'Queue upgrade' : 'Upgrade'} · ${money(c)} · ${upTime(n)}s`, S.cash < c ? null : spendOf('upgrade', b.i), 'Upgrade')}</button>`}
   <button class="btn alt" data-act="close">Close</button></div>${b.t === 'hq' && b.i < PLOT ? towerPanel() : ''}`;
   } else if (M.k === 'attack')
     h = `<h2>Take on a rival brand</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p>${campaignSummary()}<div class="blist">${M.rv
@@ -15912,30 +16096,7 @@ function renderModal() {
     }</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
   else if (M.k === 'campus') h = campusPage(M.filter);
   else if (M.k === 'blist') {
-    const ci = vci(),
-      mine = S.b.filter((b: any) => Math.floor(b.i / PLOT) === ci),
-      free = Array.from({ length: PLOT }, (_, k) => ci * PLOT + k).filter(
-        (i) => plotOpen(i) && !S.b.some((b: any) => b.i === i),
-      );
-    const grp: any = [];
-    mine.forEach((b: any) => {
-      const g = grp.find((x: any) => x.t === b.t);
-      if (g) g.l.push(b);
-      else grp.push({ t: b.t, l: [b] });
-    });
-    if (M.capacity) {
-      const rank = (g: any) => (['farm', 'wh'].includes(g.t) ? 0 : 1);
-      grp.sort((a: any, b: any) => rank(a) - rank(b));
-    }
-    h = `<h2>Your buildings in ${esc(vcity())}</h2>${campusOutlook()}${campusLink()} ${S.clim ? '<button class="btn alt sm" style="min-height:44px" data-act="yearOpen">Founder year</button>' : ''} ${E.industryInfo() ? '<button class="btn alt sm" data-act="ops" style="min-height:44px">Operations</button>' : ''}${queuePanel()}<div class="blist">${grp
-      .map((g: any) => {
-        const top = g.l.reduce((a: any, b: any) => (b.lvl > a.lvl ? b : a), g.l[0]),
-          n = g.l.length,
-          st2 = (b: any) => (b.queued ? 'Queued · L' + (b.lvl + 1) : b.lvl ? 'Level ' + b.lvl : 'Being built');
-        return `<div class="bitem">${sprite(g.t, top.lvl)}<div><b class="lil" style="font-size:17px">${bn(top)}${n > 1 ? ` <span class="muted">×${n}</span>` : ''}</b><div class="muted">${n > 1 ? g.l.map(st2).join(', ') : st2(top)}${g.l.some((b: any) => b.up) ? ' · working…' : ''}</div></div>${n > 1 ? `<div class="bcopies">${g.l.map((b: any, k: any) => `<button class="btn alt sm" data-act="tile" data-v="${b.i}" title="${esc(bn(b))} ${k + 1}: ${st2(b)}">#${k + 1}</button>`).join('')}</div>` : `<button class="btn alt" data-act="tile" data-v="${top.i}">Open</button>`}</div>`;
-      })
-      .join('')}</div>
-  <p class="muted">Free plots here: ${free.length}. Buy land to get more.</p>${free.length ? `<button class="btn" data-act="tile" data-v="${free[0]}">Build on a free plot</button>` : ''} <button class="btn alt" data-act="close">Close</button>`;
+    h = buildingsHTML(M);
   } else if (M.k === 'playbook') {
     const groups = [...new Set(REGS.map((r) => r.stage))];
     h = `<h2>The Founder's Playbook</h2><p>How to set up a ${esc(/^[A-Z]{2,}/.test(sec().name) ? sec().name : sec().name.toLowerCase())} business in India, in the order most founders do it. Tap any step to see the portal, the documents and the cost.</p>
@@ -17240,7 +17401,7 @@ const A: any = {
     if (!p) return;
     snd('click');
     if (p.k === 'r') return A.team();
-    if (!p.here) return A.bldList();
+    if (!p.here) return A.needBuild(p.t);
     return A.tile(String(p.i));
   },
   build: (v: any) => {
@@ -17416,8 +17577,48 @@ const A: any = {
     const p = E.campusOptions().find((x) => x.id === id);
     if (p) send({ type: 'campus', id, ...(p.role && p.rank ? { on: !p.enabled } : {}) });
   },
+  /* the buildings screen: switch city without leaving it */
+  bldCity: (v: any) => {
+    if (!S.cities.includes(v)) return;
+    const keep = LM && LM.k === 'blist' ? LM : { k: 'blist' };
+    if (v !== vcity()) A.goCity(v);
+    LM = { k: 'blist', capacity: keep.capacity };
+    renderModal();
+  },
+  /* "Show in city": close the sheet and bring the camera to that building */
+  locate: (v: any) => {
+    const b = S.b.find((x: any) => x.i === +v);
+    LM = null;
+    renderModal();
+    if (!b || !W.on) return;
+    try {
+      const [x, z] = tilePos(b.i);
+      focus(x, z);
+      W.spotlight = 2.5;
+    } catch (e) {}
+    toast(bn(b) + (b.lvl ? ' · level ' + b.lvl : ''));
+  },
+  landFor: (v: any) => {
+    LM = { k: 'land', c: vcity(), p: String(v) };
+    renderModal();
+  },
   bldList: () => {
     LM = { k: 'blist' };
+    renderModal();
+  },
+  /* "Build: Payments Lab" on a need opens the build menu on a free plot with that building on top, one tap from
+     building it. It used to open the list of what you already own. If there is nowhere to put one, the list opens
+     with the reason and the way out. */
+  needBuild: (v: any) => {
+    const t = String(v || '');
+    if (!B[t]) return A.bldList();
+    let at: any = null;
+    try {
+      at = E.buildSite(t, vcity());
+    } catch (e) {}
+    if (!at) return A.bldList();
+    if (at.c && at.c !== vcity()) A.goCity(at.c);
+    LM = at.i >= 0 ? { k: 'build', i: at.i, want: t } : { k: 'blist', want: t, stuck: at.stuck };
     renderModal();
   },
   rot: (v: any) => {

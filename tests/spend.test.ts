@@ -83,3 +83,36 @@ test('money that rounds up to the next unit is written in it', () => {
   E.bindView(state);
   assert.equal(E.money(99975), '₹1L'); assert.equal(E.money(99000), '₹99k'); assert.equal(E.money(9998000), '₹1Cr'); assert.equal(E.money(150000), '₹1.5L');
 });
+
+/* The game refuses a build or upgrade that would leave less than a month of costs in the bank. The button must know:
+   it used to ask "Upgrade anyway? Tap again" and then refuse. */
+test('a build or upgrade the game would refuse is never offered, and every one offered is accepted', () => {
+  const kept = Spend.held(Spend.after(5e5, 4e5, null, 8e5, money), 8e5, money);
+  assert.equal(kept.blocked, 4e5); assert.equal(kept.risky, false); assert.match(kept.say, /short: a month of costs must stay/);
+  assert.equal(Spend.held(Spend.after(5e5, 9e5, null, 8e5, money), 8e5, money).blocked, undefined);
+
+  const r: any = play(61002, 'diligent', E.SECTORS[3].id, E.CITIES[2], 2026, 'in', undefined, { hold: true, site: 0, hire: 1, maxMi: 20 } as any);
+  let offered = 0, refused = 0;
+  for (const cash of [2e5, 6e5, 12e5, 25e5, 60e5, 3e7]) {
+    const base = JSON.parse(JSON.stringify(r.state)); base.pending = null; base.cash = cash;
+    E.bindView(base);
+    const tries: any[] = [
+      ...Object.keys(E.B).filter((t) => t !== 'hq' && E.bOK(t)).map((t) => ({ kind: 'build', id: t })),
+      ...base.b.filter((b: any) => b.lvl > 0 && !b.up).map((b: any) => ({ kind: 'upgrade', id: b.i })),
+    ];
+    for (const x of tries) {
+      E.bindView(base);
+      const info = E.spendInfo(x.kind, x.id);
+      if (!info || info.left < 0) continue;
+      const s = JSON.parse(JSON.stringify(base));
+      E.bindView(s);
+      const at = x.kind === 'build' ? E.buildSite(x.id, s.city) : null;
+      if (at && at.i < 0) continue;
+      const q: any = E.act(s, x.kind === 'build' ? { type: 'build', i: at.i, t: x.id } : { type: 'upgrade', i: x.id }, s.ts + 1000);
+      if (info.blocked) { assert.equal(q.error, 'keep', `${x.kind} ${x.id} at ₹${cash} is shown as blocked, so the game refuses it`); refused++; }
+      else if (q.error !== 'keep') offered++;
+      else assert.fail(`${x.kind} ${x.id} at ₹${cash} was offered ("${info.say}") and then refused`);
+    }
+  }
+  assert.ok(offered > 0 && refused > 0, `both paths ran: ${offered} offered, ${refused} held back`);
+});

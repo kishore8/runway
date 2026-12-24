@@ -229,6 +229,14 @@ body:has(.noir-ranks){background:#080f1e}
 #sheet .finance .fn-lever input{accent-color:#ffc574;min-height:32px;cursor:pointer}
 #sheet .finance .fn-table,#sheet .finance .fn-stmt-wrap{max-width:100%;overflow:auto}
 #sheet .finance :is(.fn-table,.fn-stmt) td{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Who owns the company. Names and terms are words: they start at the left under their headings and wrap. They were
+   right-aligned and on one line like the number tables, which made this table 738px wide on a 390px phone. On a phone
+   the terms go under the name (table.own in globals.css). */
+#sheet .finance .fn-own{margin:0;padding:0}
+#sheet .finance .fn-own :is(th,td){text-align:left;white-space:normal}
+#sheet .finance .fn-own :is(th,td).num{text-align:right;white-space:nowrap}
+#sheet .finance .fn-own :is(th,td):first-child{padding-left:0;position:static;background:none}
+@media (max-width:760px){#sheet .finance .fn-own td:nth-child(3){padding:0 0 10px}}
 #sheet .finance .fn-actions{padding:12px 0 0;background:none}
 @media(max-width:480px){
  #sheet .finance .closing-figures span{font-size:11px}
@@ -470,7 +478,7 @@ button.rw-chain:hover,button.rw-chain:focus-visible{border-color:#ffce88;outline
  #sheet .rw-film .rw-bursts{height:34%;width:100%;left:0}
  #sheet .rw-film .exchange-bell{height:30%;width:100%}
  .rw-film-top{left:5vw;right:70px;font-size:12px}
- .rw-film-top button{padding:8px 10px;font-size:12px}
+ .rw-film-top button{padding:8px 12px;font-size:12px;min-height:44px}
  .rw-chapter{font-size:12px}
  .rw-report{margin-top:14px;padding-top:14px}
 }
