@@ -47,6 +47,12 @@ import { AREAS, MARK_SCORE, areaOf, learn as skLearn, extremes as skExt, KINDS_O
 import * as MK from './market.ts';
 import { negotiation } from './negotiation.ts';
 import * as LS from './listing.ts';
+import * as Worth from './share-value.ts';
+import * as Tower from './tower.ts';
+import { concerns, costMul, reaches, shockCard, type Shock } from './shock.ts';
+import { placesFor } from './first-place.ts';
+import { leads as deckLeads, type Lead } from './deck-lead.ts';
+import { missingSides, type Seen as OptionSeen } from './opportunity.ts';
 import * as NV from './nerve.ts';
 import * as RS from './results.ts';
 import * as PV from './preview.ts';
@@ -942,10 +948,14 @@ const G: any[] = [
     c: [
       {
         l: 'Join T-Hub',
-        fx: { hype: 12, morale: 6, users: 150 },
-        t: 'Corporate pilots and a mentor who has scaled before.',
+        fx: { hype: 12, morale: -5, users: 40 },
+        t: 'A mentor who has scaled before, and corporates who now take your calls. Demo days and reviews take two days of every week.',
       },
-      { l: 'Stay independent', fx: { morale: 2 }, t: 'Full focus, fewer introductions.' },
+      {
+        l: 'Stay independent and use the time to sell',
+        fx: { users: 110, hype: -3 },
+        t: 'You spend those two days a week with buyers. Nobody at the hub knows your name yet.',
+      },
     ],
   },
   {
@@ -2672,7 +2682,7 @@ const noticeSecs = () => 30 * PACE();
 const bizInfo = () => ({ arch: ARCH(), label: SK().label, first: SK().first });
 const rn = (r: any) => (SK().r[r] && SK().r[r].n) || ROLES[r].n;
 /* job titles in running text: lower case, except acronyms (CFO, HR, CTO); 'an' before a vowel sound, including spoken letters (an HR manager, a CFO) */
-const lcN = (n: any) =>
+export const lcN = (n: any) =>
   String(n)
     .split(' ')
     .map((w) => (/^[A-Z]{2,}s?$/.test(w) ? w : w.toLowerCase()))
@@ -2890,7 +2900,7 @@ export function deskMap() {
   for (const b of S.b || []) {
     if (b.t !== 'hq' && WROLE()[b.t] && b.lvl > 0 && cityOf(b.i) != null) work++;
   }
-  const hqD = 3 + hqL() * 3 + (flagship() ? 6 : 0);
+  const hqD = 3 + hqL() * 3 + (flagship() ? 6 : 0) + Math.round(8 * Tower.worth(S.tower, 'desks'));
   m[home].desks = hqD + Math.min(work, Math.ceil(hqD / 2));
   for (const c of cs) if (c !== home) m[c].desks = cityDesks(c);
   return m;
@@ -3186,7 +3196,12 @@ const mrrMain = () =>
   );
 const mrr = () => mrrMain() + divRev();
 const arr = () => mrr() * 12;
-const grossCapacity = () => Math.round((5000 + sum('farm') * 8000 * bw('farm') + sum('wh') * 5000 * bw('wh')) * RCH());
+const grossCapacity = () =>
+  Math.round(
+    (5000 + sum('farm') * 8000 * bw('farm') + sum('wh') * 5000 * bw('wh')) *
+      (1 + 0.06 * Tower.worth(S.tower, 'line')) *
+      RCH(),
+  );
 function assignedCapacity() {
   if (!S.sharedUnit || S.phase !== 'hq') return 0;
   const unit = divById(S.sharedUnit.id);
@@ -3237,7 +3252,8 @@ export function partnerBrings() {
 }
 const garagePay = (team: number) => Math.round(team * 120000 * cityMul('sal') * salCut());
 const salG = () => garagePay(S.team),
-  opsG = () => Math.round((90000 + sec().extra) * cityMul('ops') * (S.opsAdj || 1) * fxCost());
+  opsG = () =>
+    Math.round((90000 + sec().extra) * cityMul('ops') * (S.opsAdj || 1) * fxCost() * costMul(S.tradeHits, S.mi || 0));
 const burn = () => salG() + opsG() + lev().budget + cogs(mrr());
 const baseCost = (t: any, l: any) => B[t].base * 2.3 ** (l - 1);
 const cost = (t: any, l: any) => Math.round(baseCost(t, l) * (S?.infl || 1));
@@ -3432,6 +3448,7 @@ export function milestoneInfo() {
     pct: Math.max(0, Math.min(g.hq && hqL() < g.hq ? 99 : 100, Math.round((100 * cur) / Math.max(1, at)))),
     left: Math.max(0, at - cur),
     hq: g.hq && hqL() < g.hq ? g.hq : 0,
+    wait: g.ipo ? 0 : raiseWait(),
   };
 }
 function djWindow(now: any) {
@@ -3569,13 +3586,14 @@ function wwAct(a: any, now: any) {
 }
 /** The year in review: shown when a financial year closes on the campus. A natural place to stop for the day, with the
  *  year's numbers, how they compare with the year before, and a warning (or good news) for the year ahead to get ready for. */
-function yearEndCard(fyName: any, fy: any) {
+function yearEndCard(fyName: any, fy: any, closing?: any) {
   if (!S.clim || S.phase !== 'hq' || (fy.months || 0) < 3) return;
   const f = S.fin,
     names = Object.keys(f.fys),
     pi = names.indexOf(fyName),
     pv = pi > 0 ? f.fys[names[pi - 1]] : null;
-  const ms = (f.months || []).filter((m: any) => m.fy === fyName),
+  /* the month that closes the year is not on the list yet: without it, March could never be the best month */
+  const ms = [...(f.months || []).filter((m: any) => m.fy === fyName), ...(closing ? [closing] : [])],
     best = ms.reduce((b: any, m: any) => (!b || m.rev > b.rev ? m : b), null),
     u0 = ms.length ? ms[0].users : S.users;
   S.hook = null;
@@ -4040,7 +4058,13 @@ const flagOK = () => S.phase === 'hq' && (S.listed || S.wasListed || S.goal >= 3
 const flagship = () => hqL() >= 7;
 const maxL = (t: any, c: any) => {
   const br = c != null && c !== S.city;
-  return t === 'hq' ? (br ? hqL() : flagOK() ? 7 : 6) : Math.min(7, cityL(c) + 1);
+  return t === 'hq'
+    ? br
+      ? hqL()
+      : flagOK()
+        ? 7
+        : 6
+    : Math.min(7, cityL(c) + 1) + (br || cityL(c) < 7 ? 0 : Tower.lift(S.tower));
 };
 const maxN = (t: any, c: any) => (t === 'hq' ? 1 : !bOK(t) ? 0 : cityL(c) + (t === 'farm' ? 1 : 0));
 const defense = (c: any) => {
@@ -4306,8 +4330,8 @@ function trailLabel(a: any) {
       const b = (S.b || []).find((x: any) => x.i === (a.i | 0));
       return b && B[b.t] ? `Upgraded the ${BN(b.t)}` : '';
     }
-    if (a.type === 'hire') return ROLES[a.r] ? `Hired a ${rn(a.r).toLowerCase()}` : '';
-    if (a.type === 'fire') return ROLES[a.r] ? `Let a ${rn(a.r).toLowerCase()} go` : '';
+    if (a.type === 'hire') return ROLES[a.r] ? `Hired ${aRn(a.r)}` : '';
+    if (a.type === 'fire') return ROLES[a.r] ? `Let ${aRn(a.r)} go` : '';
     if (a.type === 'levers') {
       const L = S.lev || {};
       const p = a.price != null && Math.abs(a.price - (L.price || 1)) > 0.01,
@@ -4600,12 +4624,14 @@ export const bldUpkeep = () =>
     : 0;
 const opsCost = () =>
   (flagship() ? Math.max(1e6, Math.round(mrr() * 0.015)) : 0) +
+  Math.round(mrr() * Tower.keep(S.tower)) +
   Math.round(
     mrr() *
       ((1 - GMR()) * (1 + (cityMul('ops') - 1) * 0.25) + 0.06 * cityMul('ops')) *
       opsCut() *
       (S.opsAdj || 1) *
-      (S.opsTemp && S.opsTemp.until > (S.mi || 0) ? S.opsTemp.mul : 1),
+      (S.opsTemp && S.opsTemp.until > (S.mi || 0) ? S.opsTemp.mul : 1) *
+      costMul(S.tradeHits, S.mi || 0),
   ) +
   lev().budget +
   divCost() +
@@ -5005,12 +5031,14 @@ function smeOffer() {
     profitable: r.profitable,
     recent: r.recent,
     minArr: smeMin(),
+    /* nobody sells shares in a company for less than the cash it holds */
+    floor: Math.max(0, shareBooks().cash - shareBooks().owed),
   });
 }
 const smeKeep = () => Math.round((S.own || 0) * (1 - LS.SME.float / 100) * 10) / 10;
 function smeChoice(o: LS.Offer) {
   return {
-    l: `List on ${smeBoard()} (sell ${LS.SME.float}%, raise ${money(o.raise - o.fee)}) · 4 quarters and 2× price to prove it`,
+    l: `List on ${smeBoard()} (sell ${LS.SME.float}%, raise ${money(o.raise - o.fee)}) · 4 quarters and ${SMALL_BOARD_MULTIPLE}× price to prove it`,
     sme: 1,
   };
 }
@@ -5040,7 +5068,7 @@ function smeList() {
   goPublic();
   S.smeTarget = Math.round(S.ipoPx * SMALL_BOARD_MULTIPLE * 100) / 100;
   log(
-    `You sold ${p}% of ${S.co} on ${S.sme} and raised ${money(o.raise - o.fee)} after ${money(o.fee)} in fees. You own ${S.own}%. Report ${LS.SME.provenQuarters} quarters, double the listing price and step down with stable service and a listing-quality profit record.`,
+    `You sold ${p}% of ${S.co} on ${S.sme} and raised ${money(o.raise - o.fee)} after ${money(o.fee)} in fees. You own ${S.own}%. Report ${LS.SME.provenQuarters} quarters, reach ${SMALL_BOARD_MULTIPLE} times the listing price and step down with stable service and a listing-quality profit record.`,
     'good',
   );
 }
@@ -5681,7 +5709,7 @@ function closeMonth(rev: any, sal: any, ops: any) {
       toast(`${rec.fy} closed: income tax ${money(tax)}`);
     } else log(`${rec.fy} closed with no income tax due. Losses carried forward: ${money(f.loss)}.`);
     try {
-      yearEndCard(rec.fy, fy);
+      yearEndCard(rec.fy, fy, rec);
     } catch (e) {}
   }
   rec.net = rec.pbt - rec.tax;
@@ -6196,6 +6224,7 @@ function choose(i: any) {
     const f2 = r.flag || ch.flag;
     if (f2) setFlags(f2);
   }
+  tradeHit(card.title, r.shock || ch.shock);
   finishMonth(card, ch.l, r);
 }
 function finishMonth(card: any, pickL: any, r: any) {
@@ -7673,6 +7702,11 @@ function decFeat() {
 function cashTrend() {
   const H = S.cashH || [];
   if (H.length < 4) return 99;
+  /* cash spent on buildings, land or one big decision is not a trend: a business that earns money and holds
+     three months of costs is not running out */
+  const last = (S.fin?.months || []).slice(-3);
+  if (last.length === 3 && last.reduce((t: number, x: any) => t + opNet(x), 0) > 0 && S.cash > monthCosts() * 3)
+    return 99;
   const a = H[H.length - 4].c,
     b = H[H.length - 1].c,
     d = (b - a) / 3;
@@ -7920,7 +7954,7 @@ function topicWhy(e: any): string | null {
 }
 /** An event that nothing in this company explains: no strain, habit, earlier choice, sector, country, offer, or part of your company. */
 function isLuck(e: any) {
-  if (!e || e.why || e.follow || e.arc || e.sec || e.grp || e.cty || e.city || e.acq || e.board) return false;
+  if (!e || e.why || e.follow || e.sme || e.arc || e.sec || e.grp || e.cty || e.city || e.acq || e.board) return false;
   let c = '';
   try {
     c = e.cause ? e.cause(S) : '';
@@ -7931,6 +7965,9 @@ function isLuck(e: any) {
 }
 const brainTag = (e: any) => {
   if (!e || e.why) return e;
+  /* a listing offer is earned by the accounts it quotes, never luck */
+  if ((e.c || []).some((x: any) => x.sme))
+    return { ...e, why: 'Why now: your profit record is good enough for the exchange.' };
   let w = brainWhy(e) || habitWhy(e);
   /* every pop-up says where it came from: a strain or strength in the company, a habit, an earlier choice, the kind of business, or plain luck */
   if (!w) {
@@ -8264,7 +8301,7 @@ export function forecastInfo() {
     const prep: any = {
       outage: (t: any) => `Add capacity: build or upgrade a ${bname('farm')}.`,
       support: (t: any) => `Hire support, or upgrade your ${bname('hub')}.`,
-      security: (t: any) => `Hire a ${rn('sec').toLowerCase()} or build a ${bname('shield')}.`,
+      security: (t: any) => `Hire ${aRn('sec')} or build a ${bname('shield')}.`,
       reg: (t: any) => `File what is due and keep a ${bname('shield')}.`,
       money: (t: any) => 'Keep six months of costs in the bank before you spend.',
       rival: (t: any) => 'Hold your price and look after your best customers.',
@@ -9819,7 +9856,14 @@ export function decisionAdvice(c: any) {
     const d = dealOutlook();
     return d.board + '% chance to keep control' + (d.reason ? ' · ' + d.reason : '');
   }
-  if (c.sme) return 'You keep ' + smeKeep() + '% and need 4 quarters and 2× the listing price to prove the listing';
+  if (c.sme)
+    return (
+      'You keep ' +
+      smeKeep() +
+      '% and need 4 quarters and ' +
+      SMALL_BOARD_MULTIPLE +
+      '× the listing price to prove the listing'
+    );
   if (!c.fx || c.act === 'hire' || c.loan || c.sell || c.shut) return '';
   const cost = CX.costOf(c.fx, S.cash),
     after = campaignCash(S) - cost,
@@ -9897,6 +9941,20 @@ export function choicePreview(c: any, m?: any) {
       }
     : null;
 }
+/** The pro or con an option's own card leaves out, read from the other options beside it (rules in opportunity.ts). */
+export function choiceSides(c: any, all: any[] | null | undefined, m?: any): { pro: string; con: string } {
+  if (!S || !c) return { pro: '', con: '' };
+  /* ways a company ends: the words are fixed, because no other option can say them */
+  if (c.shut) return { pro: 'no more losses, and you choose how it ends', con: 'this company is over' };
+  if (SPECIAL.some((k) => c[k])) return { pro: '', con: '' };
+  const read = (x: any): OptionSeen => {
+    const p = choicePreview(x, m);
+    return p
+      ? { spend: p.spend, ups: p.ups, downs: p.downs, bet: !!p.bet, later: !!p.later }
+      : { spend: 0, ups: [], downs: [], bet: !!x.odds, later: false };
+  };
+  return missingSides(read(c), (all || []).filter((x) => x && x !== c && x.l !== c.l).map(read), money);
+}
 /* ---- no free options (rules in tradeoffs.ts): what an option that only helps costs this company today, and the effects an option carries outside its fx ---- */
 const SPECIAL = ['shut', 'sell', 'pe', 'retire', 'leader', 'fight', 'buyout', 'sme', 'mergeEq', 'defend'];
 function sidesOf(c: any, m?: any) {
@@ -9928,6 +9986,10 @@ function sidesOf(c: any, m?: any) {
   e.opsCut = c.opsCut;
   e.opsPct = c.opsPct;
   e.slow = c.slow;
+  if (c.shock)
+    (c.shock.pct > 0 ? e.con! : e.pro!).push(
+      `running costs ${c.shock.pct > 0 ? 'up' : 'down'} ${Math.abs(c.shock.pct)}% for ${c.shock.months} months`,
+    );
   e.build = !!c.build;
   const role =
     c.hire ||
@@ -10228,6 +10290,12 @@ function cxStep() {
   const q = X.q.splice(i, 1)[0],
     r = CX.settle(q, cxNow(), { when: dstr(q.mi), U: 'customers' });
   if (!r) return;
+  if (!r.good) {
+    const seen = (X.landed = X.landed || {}),
+      again = seen[q.id];
+    if (again && mi - again.mi <= 12) Object.assign(r, CX.again(r, again.n + 1, q.id, cxNow()));
+    seen[q.id] = { n: again && mi - again.mi <= 12 ? again.n + 1 : 1, mi };
+  }
   if (q.id === 'refunds' && !r.good && q.exposure > 0) {
     const refund = Math.round(q.exposure * 0.03);
     if (refund > 0) {
@@ -10396,6 +10464,10 @@ function evChoose0(i: any) {
     }
     if (c.board) S.boardConf = clamp((S.boardConf || 0) + c.board, -30, 30);
     if (c.levB) lev().budget = Math.round((lev().budget * c.levB) / 1000) * 1000;
+    {
+      /* news that hit the whole trade: the running costs move for some months (shock.ts) */
+      tradeHit(M.e.title, r.shock || c.shock);
+    }
     if (c.bp) {
       const lr = lastM();
       S.bp = {
@@ -10549,7 +10621,7 @@ function upgrade(i: any, order = false) {
           ? needHQ(
               'Your next office, the Flagship HQ, opens after your Series B or a listing. It adds desks and an R&D lab that builds two products at once.',
             )
-          : toast('HQ is at its highest level')
+          : toast('Your HQ is complete. From here it grows by the floor.')
       : needHQ(
           `${bname(b.t)} cannot go above ${br ? `your ${ci} office` : 'your HQ'}'s level. Upgrade ${br ? 'that office' : 'HQ'} first.`,
           ci,
@@ -10564,6 +10636,61 @@ function upgrade(i: any, order = false) {
   stat('upgrade');
   save();
   render();
+}
+/* ---------- the tower: floors on top of the flagship (rules in tower.ts) ---------- */
+export function towerInfo() {
+  if (!S || S.phase !== 'hq' || !flagship()) return null;
+  const n = Tower.floorsOf(S.tower),
+    price = Math.round(Tower.floorCost(baseCost('hq', 7), n) * (S.infl || 1)),
+    wait = Math.max(0, (S.tower?.at || 0) - (S.mi || 0));
+  const plans = Tower.plans(S.tower, hash(`${S.name}|${S.co}|tower`)).map((k) => {
+    const have = (S.tower?.f || []).filter((x: any) => x === k).length;
+    return { id: k, ...Tower.FLOORS[k], have };
+  });
+  return {
+    n,
+    price,
+    wait,
+    plans,
+    lift: Tower.lift(S.tower),
+    toLift: Tower.LIFT - (n % Tower.LIFT),
+    can: S.cash >= price,
+  };
+}
+function addFloor(id: any) {
+  const t = towerInfo();
+  if (!t) return 'not now';
+  if (t.wait) return no(`The builders finish the last floor in ${t.wait} month${t.wait === 1 ? '' : 's'}.`);
+  const p = t.plans.find((x) => x.id === id);
+  if (!p) return 'bad floor';
+  if (S.cash < t.price) return toast('Not enough cash');
+  if (!cashKeep(t.price)) return 'keep';
+  S.cash -= OUT(t.price, 'build', `Tower: ${p.n.toLowerCase()}`);
+  hbNudge('capex', 1, 0.1);
+  const lifted = Tower.lift(S.tower);
+  S.tower = { f: [...(S.tower?.f || []), p.id], at: (S.mi || 0) + Tower.GAP };
+  ap(p.now, p.n);
+  stat('upgrade');
+  const n = Tower.floorsOf(S.tower),
+    title = Tower.TITLES[n];
+  log(`Floor ${n} of the ${S.co} tower: ${p.n.toLowerCase()}. ${p.t}`, 'good');
+  if (Tower.lift(S.tower) > lifted)
+    log(`Every other building on your home campus can now go to level ${7 + Tower.lift(S.tower)}.`, 'good');
+  if (title) {
+    S.hype = clamp(S.hype + 6);
+    celebrate('tower', `${n} floors`, `The ${S.co} tower is ${title}.`);
+    news('hq', `The ${S.co} tower in ${S.city} reached ${n} floors above its headquarters`);
+  }
+  save();
+  render();
+}
+/* what the floors do every month: the school lifts a team that is not already happy, the deck keeps the name in the air */
+function towerStep() {
+  if (!S.tower) return;
+  const s = Tower.worth(S.tower, 'school'),
+    d = Tower.worth(S.tower, 'deck');
+  if (s && S.morale < 75) S.morale = clamp(S.morale + Math.min(3, s));
+  if (d && S.hype < 65) S.hype = clamp(S.hype + Math.min(3, d));
 }
 function collect(i: any) {
   const b = S.b.find((x: any) => x.i === i);
@@ -11278,6 +11405,12 @@ function goPublic() {
   confetti(0, 0, 200);
 }
 const mcapNow = () => (S.listed ? Math.round(S.px * S.shares) : 0);
+/* what a listed company owns and earns, for the buyers who step in when its price falls too far (rules in share-value.ts) */
+const shareBooks = () => ({
+  cash: S.cash || 0,
+  owed: (S.loans || []).reduce((a: number, l: any) => a + (l.left || 0), 0),
+  profit12: Worth.profitOf(S.fin?.months),
+});
 function marketTick__() {
   S.nextMkt = S.clock + 45;
   S.mood = clamp(S.mood * 0.8 + (rng() - 0.5) * 0.6, -1, 1);
@@ -11297,7 +11430,8 @@ function quarter() {
     g = mrr() / base - 1,
     beat = g >= S.guide,
     surprise = Math.max(-0.25, Math.min(0.25, (g - S.guide) * 1.5));
-  const move = beat ? 0.05 + surprise : -0.07 + surprise;
+  const value = Worth.lift(mcapNow(), shareBooks());
+  const move = (beat ? 0.05 + surprise : -0.07 + surprise) + value;
   S.px = Math.max(1, Math.round(S.px * (1 + move) * 100) / 100);
   S.pxHist.push(S.px);
   S.mcap = mcapNow();
@@ -11316,7 +11450,7 @@ function quarter() {
   S.qtrBase = mrr();
   S.qtrAt = S.clock + 360;
   log(
-    `Q${S.qn} results: revenue ${g >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(g * 100))}% vs ${Math.round(S.guide * 100)}% guidance. ${beat ? 'Beat.' : 'Miss.'} Stock ${move >= 0 ? '+' : ''}${Math.round(move * 100)}%.`,
+    `Q${S.qn} results: revenue ${g >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(g * 100))}% vs ${Math.round(S.guide * 100)}% guidance. ${beat ? 'Beat.' : 'Miss.'} Stock ${move >= 0 ? '+' : ''}${Math.round(move * 100)}%.${value ? ' Buyers stepped in: the shares cost less than the cash and profits behind them.' : ''}`,
     beat ? 'good' : 'bad',
   );
   if (S.weak >= 2 && (S.own < 26 || (S.boardSeats || 0) >= 3)) {
@@ -11325,7 +11459,7 @@ function quarter() {
     return end('ousted');
   }
   afterQuarter(beat);
-  setM({ k: 'qtr', g, beat, move, guide: S.guide, warn: S.weak >= 1, rating: S.rating });
+  setM({ k: 'qtr', g, beat, move, value, guide: S.guide, warn: S.weak >= 1, rating: S.rating });
   snd(beat ? 'win' : 'bad');
 }
 function setGuide(i: any) {
@@ -11554,6 +11688,8 @@ function fitScore(x: any) {
   let s =
     36 +
     (S.fr.lead === inv.likes ? 18 : 0) +
+    /* how strong the story really is counts with every investor, not only the ones who care about it */
+    (S.fr.story || 0) +
     Math.max(-15, Math.min(25, g * 100)) +
     S.hype / 5 +
     (S.boardConf || 0) / 2 -
@@ -11573,12 +11709,14 @@ function fitScore(x: any) {
   }
   return s + Track.record(S).score;
 }
+/* months until investors will look at another round; 0 when the door is open. The header and the raise button both ask this. */
+const raiseWait = () => (S.clim && S.lastRoundAt != null && !S.fr ? Math.max(0, 9 - ((S.mi || 0) - S.lastRoundAt)) : 0);
 function raiseStart() {
   const g = GOALS[S.goal];
   if (!g) return;
   if (S.fr) return;
-  if (S.clim && S.lastRoundAt != null && (S.mi || 0) - S.lastRoundAt < 9) {
-    const w = 9 - ((S.mi || 0) - S.lastRoundAt);
+  const w = raiseWait();
+  if (w) {
     return toast(
       `Investors want to see what you did with the last round first. Come back in about ${w} month${w === 1 ? '' : 's'}.`,
     );
@@ -11600,7 +11738,43 @@ function raiseStart() {
   }
   setM({ k: 'deck', g: S.goal });
 }
+/** What the deck can lead with today, written from the company (rules in deck-lead.ts). */
+export function deckInfo(): Lead[] {
+  const T = <X>(f: () => X, d: X): X => {
+    try {
+      const v = f();
+      return v == null || Number.isNaN(v as any) ? d : v;
+    } catch (e) {
+      return d;
+    }
+  };
+  const care = { traction: 0, market: 0, team: 0 };
+  for (const x of INV)
+    if (x.r.includes(S.goal) && (!x.need || done(x.need)) && x.likes in care) care[x.likes as keyof typeof care]++;
+  const last = (S.fin?.months || []).slice(-1)[0];
+  return deckLeads({
+    co: S.co,
+    sector: lcN(sec().name),
+    users: U(),
+    growth: T(() => mom(), 0) || 0,
+    profit: last ? opNet(last) : 0,
+    churn: T(() => econ().churn, 0),
+    months: S.mi || 0,
+    peopleStay: '',
+    tail: S.clim?.tw || 1,
+    rival: S.rival?.n ? { n: S.rival.n, str: S.rival.str || 0 } : null,
+    cities: (S.cities || []).length,
+    heads: T(() => heads(), 0),
+    cof: S.cofLeft ? '' : S.flags?.priya === 'cofounder' ? T(() => String(nameOf('priya')), '').split(' ')[0] : '',
+    word: T(() => hv('promise'), 0.5),
+    morale: S.morale,
+    origin: T(() => ORG().d, 'Nobody else would have started this one.'),
+    care,
+    money,
+  });
+}
 function raiseDeck__(i: any) {
+  const story = deckInfo()[i];
   const r = S.goal;
   capInit();
   const pool = INV.filter((x) => x.r.includes(r) && (!x.need || done(x.need)));
@@ -11615,13 +11789,15 @@ function raiseDeck__(i: any) {
   S.fr = {
     g: r,
     lead: LEADS[i][0],
+    story: story?.s || 0,
+    slide: story?.l || LEADS[i][1],
     intros: 1 + Math.floor(S.hype / 35) + (S.flags.meera === 'investor' ? 1 : 0) + (st('cfo') ? 1 : 0),
     inv: ids.map((id) => ({ id, st: 'new', at: 0, warm: 0 })),
     sheets: [],
     dd: null,
     start: S.clock,
   };
-  log(`Started raising your ${GOALS[r].n}. The deck leads with ${LEADS[i][0]}.`, 'good');
+  log(`Started raising your ${GOALS[r].n}. ${story?.l || LEADS[i][1]}: that is slide two.`, 'good');
   setM(null);
 }
 function reach(k: any, warm: any) {
@@ -12154,6 +12330,7 @@ const supCov = () =>
       sum('hub') * 2500 * bw('hub') +
       (S.clim ? fndrs() * 1500 : 0) +
       (S.aiSup || 0) +
+      6000 * Tower.worth(S.tower, 'care') +
       (S.supportShift?.until > S.mi ? S.supportShift.extra : 0) +
       (deployed('sup') ? 4000 * CH.aiQuality(S.sector, baseOf(S.sector), sec().grp, 'sup') : 0)) /
       Math.max(1, UB()),
@@ -12161,7 +12338,7 @@ const supCov = () =>
 const mQual = () =>
   MK.quality({
     builders: st('eng') * rw('eng') + st('pm') * rw('pm') + 0.5 * st('des') * rw('des') + (S.clim ? fndrs() : 0),
-    labs: sum('lab') * bw('lab') + sum('ai') * bw('ai'),
+    labs: sum('lab') * bw('lab') + sum('ai') * bw('ai') + 1.5 * Tower.worth(S.tower, 'lab'),
     supportCover: supCov(),
     morale: S.morale,
     users: UB(),
@@ -13362,7 +13539,7 @@ const CHAPTERS = [
     done: () => !!S.flags.priya && done('name'),
     scene: () => ({
       lines: [
-        ...ORG().scene({ co: S.co, sector: S.sector, city: S.city, prevCo: S.prevCo }),
+        ...ORG().scene({ co: S.co, sector: S.sector, city: S.city, prevCo: S.prevCo, prevWon: S.prevWon }),
         ...(S.twists || []).flatMap((k: any) => (TWISTS[k] ? TWISTS[k].line() : [])),
       ],
     }),
@@ -13943,11 +14120,15 @@ function monthGoal() {
     S.wgHist = S.wgHist || { w: 0, m: 0 };
     S.wgHist.m++;
   }
-  const g = GOALS_M[hh('goal', S.mi) % GOALS_M.length];
+  const b = { users: S.users, team: S.team || 0, nb: S.b.length, cash: S.cash };
+  /* never a goal the company has already met: the reward is for doing something this month */
+  const open = GOALS_M.filter((x) => !x.ok(b)),
+    pool = open.length ? open : GOALS_M,
+    g = pool[hh('goal', S.mi) % pool.length];
   S.wg = {
     mi: S.mi,
     id: g.id,
-    b: { users: S.users, team: S.team || 0, nb: S.b.length, cash: S.cash },
+    b,
     rw: Math.max(60000, Math.round(mrr() * 0.25)),
     done: 0,
     miss: 0,
@@ -15450,22 +15631,25 @@ function afterQuarter(beat: any) {
     });
   }
 }
+const privateValue = () => Math.max(mcapNow() * 1.25, Worth.backing(shareBooks()));
 function takePrivateCost() {
-  return Math.round((mcapNow() * 1.25 * (100 - S.own)) / 100);
+  /* shareholders do not hand over a company for less than the cash and profits inside it */
+  return Math.round((privateValue() * (100 - S.own)) / 100);
 }
 function goPrivate() {
   if (!S.listed) return 'not listed';
-  const cost = takePrivateCost(),
+  const worth = privateValue(),
+    cost = takePrivateCost(),
     mine = Math.round(cost * 0.25);
   if (S.cash < mine)
     return no(
       `You need ${money(mine)} in cash, a quarter of the ${money(cost)} buyout. A private equity partner funds the rest.`,
     );
   S.cash -= OUT(mine, 'buyback', 'Taking the company private');
-  const pe = Math.round(((cost - mine) / (mcapNow() * 1.25)) * 1000) / 10;
+  const pe = Math.round(((cost - mine) / worth) * 1000) / 10;
   S.cap = null;
   S.own = Math.round((100 - pe) * 10) / 10;
-  S.val = Math.round(mcapNow() * 1.25);
+  S.val = Math.round(worth);
   S.listed = 0;
   S.sme = 0;
   S.wasListed = 1;
@@ -16745,14 +16929,15 @@ function rememberMsg(p: any) {
       career: true,
       rival,
       title: backed ? `${p.n} wants to lead` : `${rival} wants ${p.n} to lead`,
-      text: `${history} “I joined as a ${role}. I want to ${goal}. ${backed ? 'Can I have a few days away from client work to get ready?' : rival + ' offered me that job. Can you give me a reason to stay?'}”`,
+      text: `${history} “I joined as ${aRn(p.role)}. I want to ${goal}. ${backed ? 'Can I have a few days away from client work to get ready?' : rival + ' offered me that job. Can you give me a reason to stay?'}”`,
       learn:
         'Making time for a new lead costs capacity today. Replacing someone can cost both capacity and customer knowledge.',
       c: [
         {
           l: `Fund the handover · ${money(cost)}`,
           path: 'lead',
-          fx: { cash: -cost, morale: 3 },
+          /* days away from customers cost every company something, however little the money matters to it */
+          fx: { cash: -cost, morale: 3, usersPct: -1 },
           trust: 14,
           m: 'gave me a chance to lead',
           t: `${p.n} gets time to train a backup and earns 3 experience points. The team now has someone else to call.`,
@@ -17439,6 +17624,7 @@ function opsApply(c: any, r: any, late: any) {
 }
 function climStep() {
   paidMonth();
+  towerStep();
   standingBudget();
   standingStep();
   pipeStep();
@@ -17778,33 +17964,15 @@ function empireInfo(state: any) {
 export function workplaceInfo(s: GameState) {
   if (s?.phase !== 'garage' || s.mi !== 0 || s.card !== 'cofounder' || s.out || s.mv || !s.workplace) return null;
   const unit = s.workplace.unit;
-  const sites = [
-    {
-      name: 'Home lane',
-      cost: 0,
-      morale: 0,
-      hype: 0,
-      detail: PK
-        ? 'Use the spare room. Keep all your cash for your first order.'
-        : 'Use the spare room. Keep every rupee for your first order.',
-    },
-    {
-      name: 'Shared courtyard',
-      cost: unit,
-      morale: 8,
-      hype: 0,
-      detail: 'Share equipment and a lunch table with the team next door.',
-    },
-    {
-      name: 'Market road',
-      cost: 2 * unit,
-      morale: 0,
-      hype: 10,
-      detail: 'Put your name where customers walk past every morning.',
-    },
-  ];
+  /* the three first addresses follow the trade (first-place.ts); the first is always free */
+  const sites = placesFor(String(s.sector), archFor(String(s.sector), sec()?.base), !PK).map((x) => ({
+    ...x,
+    /* read out: the note once the sign is up, and how the first buyer heard of you */
+    cost: x.units * unit,
+  }));
   return { sites, site: s.workplace.site, opened: s.workplace.opened };
 }
+const lcFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 function workplaceAct(a: any) {
   const info = workplaceInfo(S);
   if (!info || info.site != null || !Number.isInteger(a.i) || !info.sites[a.i]) return 'not now';
@@ -17817,7 +17985,8 @@ function workplaceAct(a: any) {
   S.workplace.site = a.i;
   S.morale = clamp(S.morale + site.morale);
   S.hype = clamp(S.hype + site.hype);
-  const line = `I put up the first ${S.co} sign on ${site.name} in ${S.city}.`;
+  if (site.users) S.users += site.users;
+  const line = `I put up the first ${S.co} sign in ${S.city}. The address: ${lcFirst(site.name)}.`;
   recordPage('workplace', 'Our first workplace', line);
   log(line, 'good');
 }
@@ -18289,6 +18458,7 @@ const ACTIONS = {
     if (S.phase !== 'hq' || i == null || !S.b.some((b: any) => b.i === i)) return 'bad building';
     return upgrade(i, a.on === true);
   },
+  floor: (a: any) => addFloor(a.id),
   buyRival: () => buyRival(),
   taps: (a: any) => {
     const tc = Array.isArray(a.tc) && a.tc.length === 8 ? a.tc.map((x: any) => int(x, 0, 999) || 0) : null;
@@ -19142,6 +19312,8 @@ export type NewGameOptions = {
   climKey?: string;
   origin?: string;
   prevCo?: string;
+  /** the last company ended well: sold, listed, or handed on */
+  prevWon?: boolean;
   priorAngel?: string;
   priorFunds?: string[];
   priorChoice?: 'counter' | 'bootstrap' | 'service';
@@ -19189,6 +19361,7 @@ export function newGame(o: NewGameOptions) {
   S.origin = ORIGINS[o.origin!] ? o.origin : 'laidoff';
   S.cofG = o.cofG === 'm' || o.cofG === 'n' ? o.cofG : 'f';
   S.prevCo = str(o.prevCo || '', 24);
+  if (o.prevWon) S.prevWon = 1;
   if (o.priorAngel) S.priorAngel = o.priorAngel;
   if (o.priorFunds?.length) S.lastShortlist = o.priorFunds.slice(0, 6);
   if (o.priorChoice && S.prevCo && S.origin === 'serial') S.priorChoice = o.priorChoice;
@@ -19263,7 +19436,9 @@ export function newGame(o: NewGameOptions) {
       (
         {
           student: 'I closed the placement portal and opened my project.',
-          serial: 'I kept the notebook from my last company. The first page is a list of mistakes.',
+          serial: S.prevWon
+            ? 'I kept the notebook from my last company. The first page says: do it sooner.'
+            : 'I kept the notebook from my last company. The first page is a list of mistakes.',
           heir: 'I want my first customer to be someone my family doesn’t know.',
           quit: 'I handed back my badge. Tomorrow there’s no salary to fall back on.',
           sidehustle: 'I logged off at six and opened the other laptop. Nobody at work knows.',
@@ -19903,6 +20078,73 @@ export function grantBoost(state: GameState, secs: number, now: number) {
   snd('coin');
   return finish(now);
 }
+
+/* running costs move by a percentage for some months, because of news or a scenario */
+function tradeHit(n: string, h: { pct: number; months: number } | undefined) {
+  if (!h) return;
+  S.tradeHits = [
+    ...(S.tradeHits || []).filter((x: any) => x.until > (S.mi || 0)),
+    { n, pct: h.pct, until: (S.mi || 0) + h.months },
+  ];
+  log(
+    `Running costs ${h.pct > 0 ? 'up' : 'down'} ${Math.abs(h.pct)}% for ${h.months} month${h.months === 1 ? '' : 's'}: ${n}.`,
+    h.pct > 0 ? 'bad' : 'good',
+  );
+}
+/** News for a whole trade, sent from the admin page: each campus company it concerns meets it once, as a decision. */
+export function injectShock(state: GameState, sh: Shock, now: number) {
+  bind(clone(state));
+  const ts = S.ts,
+    seen = (S.tradeSeen = S.tradeSeen || []);
+  const done = () => {
+    const r = finish(now);
+    S.ts = ts;
+    return r;
+  };
+  const key = sh.key || sh.id,
+    campus = S.phase === 'hq';
+  /* wait for a quiet moment instead of replacing a decision that is already open */
+  if (!S.clim || seen.includes(key) || !concerns(sh, S.sector) || !reaches(sh, S.phase) || M || S.pendingEv)
+    return done();
+  /* a new founder gets their first months in peace */
+  if (!campus && ((S.mi || 0) < 6 || S.q?.includes('live'))) return done();
+  const L = lev(),
+    e = {
+      ...shockCard(sh, {
+        co: S.co,
+        users: U().toLowerCase(),
+        cash: campus ? campaignCash(S) : Math.max(0, S.cash),
+        costs: Math.max(20000, campus ? (sh.kind === 'story' ? monthCosts() : opsCost() - L.budget) : burn()),
+        runway: runwayM(),
+        profitable: !(netBurn() > 0),
+        heads: campus ? heads() : S.team || 1,
+        price: L.price || 1,
+        rival: S.rival?.n || '',
+        rivalStr: S.rival?.str || 0,
+        money,
+      }),
+      why:
+        sh.kind === 'story'
+          ? sh.sectors?.length
+            ? `Why now: this is happening to ${lcN(sec().name)} companies everywhere.`
+            : 'Why now: every founder is facing this today.'
+          : `Why now: this is hitting every ${lcN(sec().name)} company this week.`,
+    };
+  if (e.c.length < 2) return done();
+  seen.push(key);
+  if (seen.length > 60) seen.shift();
+  if (campus) setM({ k: 'event', e });
+  else {
+    S.liveCard = { ...e, id: 'live', live: 1, ai: 0 };
+    S.q = ['live', ...(S.q || []).filter((x: any) => x !== 'live')];
+  }
+  return done();
+}
+/** What is moving the running costs from outside, for the Finances screen. */
+export const shocksNow = () =>
+  (S?.tradeHits || [])
+    .filter((x: any) => x.until > (S.mi || 0))
+    .map((x: any) => ({ n: x.n, pct: x.pct, left: x.until - (S.mi || 0) }));
 
 /** A weekly live event written from real news. Shown once per company. */
 /** This week's real-news event, shown once. The news is from one country (India unless it says otherwise), so only companies there get it. */
@@ -20890,6 +21132,8 @@ export {
 };
 applyPack('in');
 export const _test = {
+  takePrivateCost,
+  cashTrend,
   scaleDrag,
   live: (st: any, now: number) => {
     bind(clone(st));

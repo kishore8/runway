@@ -2,7 +2,8 @@
 // Use closed months only. The caller freezes the result at sale or retirement.
 import { backlog, pressure } from './service-recovery.ts';
 
-export const SMALL_BOARD_MULTIPLE = 2;
+/* Was 2 before share prices followed cash and profits (share-value.ts). At 3, about as many companies win as before. */
+export const SMALL_BOARD_MULTIPLE = 3;
 
 type RecordAtExit = { ready: boolean; profitable: number; recent: number; marginMet: boolean };
 export function exitReview(route: 'public' | 'pe', record: RecordAtExit, misses = 0) {

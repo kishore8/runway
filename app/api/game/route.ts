@@ -90,7 +90,7 @@ export async function POST(req: Request) {
   const f = await founder(user.id);
   if (cityIdx >= 6 && f.level < 3) return NextResponse.json({ error: 'reach founder level 3 to start in this city' }, { status: 400 });
   // "same market, try again": reuse the last finished company's market (climate and tailwind)
-  let climKey: string | undefined, prevCo: string | undefined;
+  let climKey: string | undefined, prevCo: string | undefined, prevWon = false;
   let priorAngel: string | undefined, priorFunds: string[] | undefined;
   let priorChoice: 'counter' | 'bootstrap' | 'service' | undefined;
   if (body.data.retry || body.data.origin === 'serial') {
@@ -108,6 +108,7 @@ export async function POST(req: Request) {
         ls.flags.rivalMet === 'service' ? 'service' : undefined;
     }
     if (ls?.co) prevCo = String(ls.co).slice(0, 24); // a second-time founder's story names their first company
+    if (ls) prevWon = ['ipo', 'acq', 'leader', 'retire'].includes(ls.end) && !ls.lastBacklog; // and knows whether it ended well
   }
   const slot = slotOf(req);
   // Recheck the exact save shown at confirmation, including a first launch after OAuth.
@@ -123,7 +124,7 @@ export async function POST(req: Request) {
   // a season company shares the season's economy (booms and funding winters arrive at the same time for everyone)
   const season = slot === 'season' ? seasonStartOf() : undefined;
   if (season) climKey = 'season:' + season;
-  let { state, events } = newGame({ ...body.data, team: slot === 'team', demo: slot === 'main' && body.data.demo, country, lessons: f.lessons, pledge: slot === 'main' && f.pledge ? f.pledge : undefined, alumni: slot === 'main' ? alumniFor((f as any).crew || [], country) : [], climKey, prevCo, priorAngel, priorFunds, priorChoice: slot === 'main' && !body.data.demo ? priorChoice : undefined, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, best: (f as any).bestGoal || 0, pace: gamePace(), daily: process.env.GAME_DAILY !== 'off' && !body.data.demo, hold: holdMonths() && !body.data.demo });
+  let { state, events } = newGame({ ...body.data, team: slot === 'team', demo: slot === 'main' && body.data.demo, country, lessons: f.lessons, pledge: slot === 'main' && f.pledge ? f.pledge : undefined, alumni: slot === 'main' ? alumniFor((f as any).crew || [], country) : [], climKey, prevCo, prevWon, priorAngel, priorFunds, priorChoice: slot === 'main' && !body.data.demo ? priorChoice : undefined, seed: randomInt(1, 2 ** 31 - 1), now, lvl: f.level, runs: f.runs, best: (f as any).bestGoal || 0, pace: gamePace(), daily: process.env.GAME_DAILY !== 'off' && !body.data.demo, hold: holdMonths() && !body.data.demo });
   if (slot !== 'main') Object.assign(state as any, { run: slot, seasonId: season });
   let row;
   try {

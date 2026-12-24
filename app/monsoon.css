@@ -329,7 +329,7 @@ body:has(.noir-ranks){background:#080f1e}
 .rw-story-link{font:inherit;align-items:center;cursor:pointer;width:100%;padding:12px}
 .rw-story-link:hover,.rw-story-link:focus-visible{border-color:#ffca7e}
 .rw-story-link b{display:block;font-size:15px;line-height:1.35}
-.rw-story-link>span:last-child{margin-left:auto;color:#ffd297;font-size:14px}
+.rw-story-link>span:last-child{margin-left:auto;white-space:nowrap;flex:none;color:#ffd297;font-size:14px}
 .rw-journey ol{padding:0;margin:0;list-style:none}
 .rw-journey li{position:relative;padding:16px 0}
 .rw-journey li:not(:last-child)::after{content:"";position:absolute;left:21px;top:67px;bottom:-9px;width:2px;background:#7facc375}

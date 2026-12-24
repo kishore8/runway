@@ -28,7 +28,7 @@ export const SME = {
   minFee: 2_500_000,
 } as const;
 
-export type ListingRecord = { arr: number; mult: number; months: number; profitable: number; recent: number; /** the exchange's minimum yearly revenue in the home currency; ₹10 crore when left out */ minArr?: number };
+export type ListingRecord = { arr: number; mult: number; months: number; profitable: number; recent: number; /** the exchange's minimum yearly revenue in the home currency; ₹10 crore when left out */ minArr?: number; /** cash after debts: the listing is never priced below it */ floor?: number };
 /** why a listing is not open: too small, too short a history, not enough profitable months, or a weak last quarter */
 export type Shortfall = '' | 'small' | 'history' | 'record' | 'recent';
 export type Offer = { ok: boolean; why: Shortfall; value: number; raise: number; fee: number };
@@ -37,7 +37,7 @@ export const fee = (raise: number) => Math.max(SME.minFee, Math.round(raise * SM
 
 /** What the company is worth to the market at listing, what a quarter of it raises, and whether the exchange would take it. */
 export function offer(r: ListingRecord): Offer {
-  const value = Math.max(0, Math.round(r.arr * r.mult)), raise = Math.round((value * SME.float) / 100);
+  const value = Math.max(0, Math.round(r.floor || 0), Math.round(r.arr * r.mult)), raise = Math.round((value * SME.float) / 100);
   const why: Shortfall = r.arr < (r.minArr ?? SME.minArr) ? 'small' : r.months < 12 ? 'history' : r.profitable < SME.minProfitable ? 'record' : r.recent < SME.minRecent ? 'recent' : '';
   return { ok: !why, why, value, raise, fee: fee(raise) };
 }

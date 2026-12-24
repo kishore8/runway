@@ -34,4 +34,4 @@ export const PREP: Record<string, Prep> = {
     { id: 'kit', l: 'Prepare a press kit and one spokesperson', d: 'Ready for good or bad stories', cost: { cashF: -.04 }, boost: .2, dodge: .2 },
     { id: 'quiet', l: 'Tell the team: no comments to reporters', d: 'Fewer surprises, less upside', cost: {}, boost: .08, dodge: .35 } ] },
 };
-export const PREP_NONE = { id: 'none', l: 'Wait and see', d: 'Keep the money and the energy' };
+export const PREP_NONE = { id: 'none', l: 'Wait and see', d: 'Keep the money and the energy, and take what comes' };

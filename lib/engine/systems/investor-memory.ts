@@ -252,6 +252,9 @@ export function boardStep__() {
     l: label,
     commitment: plan,
     fx: {},
+    /* both promises are checked the same way; what differs is whose plan the company runs */
+    pro: ['it is the target the board asked for'],
+    con: [k === 'cfo' ? 'you must hire for it, and pay them' : 'you give up your own plan'],
     t: 'The board will check the last two months of your plan.' + instruction,
     ...(spend != null ? { lev: { budget: spend } } : {}),
   };
@@ -278,6 +281,8 @@ export function boardStep__() {
         l: 'Counter with the cash plan',
         commitment: counter,
         fx: {},
+        pro: ['you keep control of spending'],
+        con: ['every rupee is watched until the deadline'],
         t: 'You keep control of spending. The board will check revenue and cash burn.',
       },
       { l: 'Decline both targets', fx: { boardConf: -2 }, t: 'The board wanted a commitment. No targets were set.' },

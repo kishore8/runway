@@ -56,8 +56,8 @@ export const ASKS = {
     title: `${p.n} fixed something nobody noticed`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} quietly rebuilt a process that was costing the team hours every week, and did not mention it until you asked.`,
     c: [
-      { l: 'Thank them in front of the team', m: 'thanked me in front of everyone', fx: { morale: 4 }, trust: 4, t: `The team sees what you value. ${p.n} looks a little embarrassed by the attention.` },
-      { l: 'Say thanks in private', fx: { morale: 1 }, trust: 10, t: `${p.n} appreciates that you noticed, and that you did it quietly.` },
+      { l: 'Thank them in front of the team', m: 'thanked me in front of everyone', fx: { morale: 7 }, trust: 2, pro: ['everyone sees what you value'], con: [`${p.n} did not want the attention`], t: `The team sees what you value. ${p.n} looks a little embarrassed by the attention.` },
+      { l: 'Say thanks in private', fx: {}, trust: 12, con: ['nobody else learns what you value'], t: `${p.n} appreciates that you noticed, and that you did it quietly.` },
     ],
   }),
   cofounder: (p: any, x: { why?: string } = {}) => ({

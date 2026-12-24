@@ -25,6 +25,8 @@ Every decision screen (events, inbox, garage story cards, scenes) uses the same 
 
 Never render a decision's options without it.
 
+**Both sides, always.** Every option must show at least one pro and one con. When an option's own effects give only one side, `lib/engine/opportunity.ts` reads the other from the options beside it: what this one saves, or what it passes up. It never invents one. Pass the whole list to `choiceTag(c, m, all)`. `tests/pros-cons.test.ts` plays every sector and fails when an option shows one side only; `npm run audit:pros` lists them over longer games.
+
 ## Free options get a price
 
 An option that helps and costs nothing is not a decision. `lib/engine/tradeoffs.ts` gives every such option a small cost, taken from what the company is weakest at that day: little cash, support behind, a tired team, slow sales or a strong rival. The card shows the cost and the reason, and the same cost is charged when the option is picked. A gamble with nothing at stake costs the team's time when it fails.
