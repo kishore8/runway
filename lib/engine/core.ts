@@ -34,6 +34,7 @@ import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { standout } from './standout.ts';
 import * as Pulse from './pulse.ts';
+import { hypeNext } from './word-of-mouth.ts';
 import * as Spend from './spend.ts';
 import * as PlaceNames from './place-names.ts';
 import * as NeedSite from './need-site.ts';
@@ -7523,9 +7524,10 @@ function tick(dt: any, mode: any) {
       b.s = 0;
     } else b.s = Math.min(p.c, (b.s || 0) + p.r * dt * mf2);
   });
-  /* both settle at a level the company sets, and a decision moves them away from it for a while (pulse.ts) */
+  /* both settle at a level the company sets, and a decision moves them away from it for a while (pulse.ts); a name that has
+     fallen under what the product earned is talked back up (word-of-mouth.ts) */
   S.morale = clamp(Pulse.moraleStep(S.morale, Pulse.moraleRest(workplaceNow()), dt));
-  S.hype = clamp(Pulse.hypeStep(S.hype, hypeEarned(), sum('studio'), dt));
+  S.hype = clamp(hypeNext(S.hype, hypeEarned(), sum('studio'), dt));
   if (offline) {
     if (mode === 'offline') {
       S.nextRaid = Math.max(S.nextRaid, S.clock + 60);
