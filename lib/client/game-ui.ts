@@ -12,7 +12,7 @@ import { originalRival, validRivalChoice } from '../engine/systems/first-rival.t
 import { facility, siteName } from './facilities';
 import { markSVG } from '../brand-mark';
 import { buildingIcon, mix } from './building-icon';
-import { locateDist } from './locate-zoom';
+import { locateDist, heldDist, HOLD_MS } from './locate-zoom';
 import * as Campus from '@/lib/engine/campus';
 import { airReadiness } from '@/lib/engine/on-air';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
@@ -13259,14 +13259,14 @@ function layoutStage() {
           const was = W.visH || 0;
           W.vy = Math.round(er.height / 2 - (t2 + b2) / 2);
           W.visH = b2 - t2;
-          if (Math.abs(was - W.visH) > 24 && !W.goal.tour) W.goalDist = viewD();
+          if (Math.abs(was - W.visH) > 24 && !W.goal.tour) W.goalDist = heldDist(viewD(), W.near, performance.now());
         }
       }
     }
     if (S?.phase === 'hq' && (W.frameWidth !== innerWidth || W.frameHeight !== innerHeight || oldOffset !== W.vo)) {
       W.frameWidth = innerWidth;
       W.frameHeight = innerHeight;
-      W.goalDist = W.goal.tour ? tourDistance() : viewD();
+      W.goalDist = W.goal.tour ? tourDistance() : heldDist(viewD(), W.near, performance.now());
     }
   }
   de.setProperty('--shh', h('#sh') + 'px');
@@ -17628,6 +17628,7 @@ const A: any = {
       focus(x, z);
       /* come down to the building: from whole-campus height it is a few pixels on a phone (locate-zoom.ts) */
       W.goalDist = locateDist(W.goalDist || W.dist, viewD());
+      W.near = { d: W.goalDist, until: performance.now() + HOLD_MS };
       W.spotlight = 2.5;
     } catch (e) {}
     toast(bn(b) + (b.lvl ? ' · level ' + b.lvl : ''));
@@ -17667,6 +17668,7 @@ const A: any = {
       W.spotlight = 0;
       W.turn = home ? 0.43 : 0.56;
       W.goal = home ? { x: 1, z: 0 } : homeView();
+      W.near = null;
       W.goalDist = viewD();
       W.goalPitch = home ? 0.57 : viewP();
     }

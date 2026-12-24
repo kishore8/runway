@@ -12,3 +12,15 @@ export function locateDist(now: number, whole: number): number {
   const near = whole * LOCATE_ZOOM;
   return now > 0 ? Math.min(now, near) : near;
 }
+
+/*
+ * Holding it. Closing the list and showing the toast both change what part of the screen the city has to itself, and
+ * the game answers any such change by going back to whole-campus height. In a real browser that undid the move a moment
+ * after it began. So the close-up is remembered for a few seconds, and a layout change inside that time keeps it.
+ */
+export const HOLD_MS = 6000;
+export type Near = { d: number; until: number } | null | undefined;
+/** The distance a layout change should ask for: the whole campus, unless a close-up was asked for a moment ago. */
+export function heldDist(whole: number, near: Near, now: number): number {
+  return near && now < near.until && near.d > 0 ? Math.min(whole, near.d) : whole;
+}
