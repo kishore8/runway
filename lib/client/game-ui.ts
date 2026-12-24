@@ -45,6 +45,7 @@ const THREE: any = THREE_,
 import * as E from '@/lib/engine/core';
 import { room, partnerColor, partnerLook, officeDirection } from './partner-room';
 import { milestoneSeal, witness } from './milestone-seal';
+import { bake } from './bake';
 import { runwayLabel } from '@/lib/engine/runway-label';
 import { brief, partner, connection, teamReference } from '@/lib/engine/partners';
 import { withHistory } from '@/lib/game/history';
@@ -4769,6 +4770,8 @@ function buildGeo(c: any) {
         t.rotation.y = k;
         W.ring.add(t);
       }
+    /* the trees round the campus never move: join them, one mesh per look (lib/client/bake.ts) */
+    bake(T, W.ring);
   }
   const b: any = th.t[0];
   const css = (h: any) => '#' + C3(h).getHexString();
@@ -5140,6 +5143,10 @@ function buildGeo(c: any) {
   (W.skyB || []).forEach((s: any) => {
     s.m.visible = !hiddenSky([s.x, s.z]);
   });
+  /* The city round the campus is hundreds of separate walls, roofs and trees that never move. Join them, one mesh
+     per look, so the graphics card is told about a few dozen things each frame, not a thousand (lib/client/bake.ts).
+     Boats and anything else the city moves (W.geoFx) are left as they are. */
+  bake(T, geo, new Set(W.geoFx.map((f: any) => f.o).filter(Boolean)));
 }
 /* ---- people and traffic ---- */
 const SKINS_BY: any = {
@@ -5833,6 +5840,7 @@ function init3D(el: any) {
       (W.ring = W.ring || new T.Group()).add(t);
     }
     sc.add(W.ring);
+    bake(T, W.ring);
     for (let k = 0; k < 16; k++) {
       const s = k % 4,
         o = ((-12 + Math.floor(k / 4) * 8) * GW) / 10,
