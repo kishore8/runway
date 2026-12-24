@@ -198,7 +198,8 @@ export function accountsStep(S: any, api: any) {
   if (unhappy) return ask(S, api, unhappy, unhappy.warn ? 'leave' : 'warn');
   const happy = A.filter((a: any) => a.sat > 78 && mi - a.since >= 6 && mi - a.asked >= 8).sort((x: any, y: any) => y.sat - x.sat)[0];
   if (happy) return ask(S, api, happy, (api.hh('acask', mi) % 2) && !S.launch ? 'want' : 'grow');
-  const due = A.find((a: any) => mi - a.since > 0 && (mi - a.since) % 12 === 0 && mi - a.asked >= 3);
+  /* a contract comes up on its anniversary, unless a longer term was signed and is still running (a.until) */
+  const due = A.find((a: any) => mi - a.since > 0 && (mi - a.since) % 12 === 0 && mi - a.asked >= 3 && !(a.until > mi));
   if (due) return ask(S, api, due, 'renew');
 }
 
@@ -245,20 +246,38 @@ function ask(S: any, api: any, a: any, kind: any) {
       ] });
   }
   if (kind === 'renew') {
-    const good = a.sat >= 60;
-    return api.inboxAdd({ acct: a.id, from: a.n, title: `${poss(a.n)} contract is up for renewal`, learn: 'Renewal is when you raise prices, if the customer clearly gets value. Ask high, expect a counter-offer, and trade price against payment terms.', exp: mi + 2,
-      text: good ? `${who}, is happy (satisfaction ${a.sat}) and ready to renew. Their procurement team wants a price.` : `${who}, is up for renewal and only lukewarm (satisfaction ${a.sat}). They are also talking to ${api.rival() || 'a rival'}.`,
+    /* A renewal is a price, so it always comes to the founder. What it must not be is the same card every year for every
+       customer: it remembers what was agreed last time (a.last), a signed term really runs (a.until), and a customer who has
+       renewed before and is happy asks for a long agreement, which is a different decision. */
+    const good = a.sat >= 60, before = a.deals || 0, last = a.last, R = (x: number) => Math.round(rev * x), id = a.id;
+    const yrs = Math.max(1, Math.round((mi - a.since) / 12)), since = `for ${yrs === 1 ? 'a year' : `${yrs} years`}`;
+    a.deals = before + 1;
+    const then = !before ? '' : ({ up: ' They paid the higher price you asked for last time.', flat: ' The price you held for them has run its term.', cut: ' They stayed last time because you matched a rival’s price.', held: ' Last time they stayed at the old price.' } as Record<string, string>)[last] || '';
+    if (good && before) {
+      /* after a term at a held price they accept that it must go up once; otherwise they want today's price fixed */
+      const rise = last === 'flat';
+      return api.inboxAdd({ acct: id, from: a.n, title: `${a.n} wants a three-year agreement`, exp: mi + 2,
+        learn: 'A long contract trades price for certainty. It is worth most when the customer is happy and your costs are steady. When costs are rising, a fixed price is a pay cut you agreed to in advance.',
+        text: `${who}, has been with you ${since} and is happy (satisfaction ${a.sat}).${then} Their finance head is tired of negotiating every year and proposes three years ${rise ? 'with one rise of 8% now and none after' : 'at today’s price'}, with part of the first year paid up front.`,
+        c: [
+          { l: rise ? 'Sign the three years, with the one rise' : 'Sign the three years at today’s price', fx: { cash: R(0.75) }, acct: { id, sat: 6, share: rise ? 0.08 : 0, term: 36, how: rise ? 'up' : 'flat' }, t: 'Signed. Nobody on either side has to think about this again for three years.' },
+          { l: 'Ask for three years with a rise every year', odds: Math.min(0.75, a.sat / 125), win: { fx: { cash: R(0.75) }, acct: { id, share: 0.12, term: 36, how: 'up' }, t: 'They take a day, then sign. Each rise is small enough to be nobody’s problem.' }, lose: { acct: { id, sat: -6, how: 'held' }, t: 'They sign for one year at the old price instead, and say they will ask again.' } },
+          { l: 'Stay on a yearly contract, and ask for 10% now', odds: Math.min(0.8, a.sat / (last === 'up' ? 135 : 110)), win: { fx: { cash: R(1.2) }, acct: { id, share: 0.1, how: 'up' }, t: `Signed for a year at the higher price.${last === 'up' ? ' They point out that it is the second rise running.' : ''}` }, lose: { acct: { id, sat: -8, how: 'held' }, t: 'They refuse, sign for a year at the old price, and take the three-year offer off the table.' } },
+        ] });
+    }
+    return api.inboxAdd({ acct: id, from: a.n, title: `${poss(a.n)} contract is up for renewal`, learn: 'Renewal is when you raise prices, if the customer clearly gets value. Ask high, expect a counter-offer, and trade price against payment terms.', exp: mi + 2,
+      text: good ? `${who}, is happy (satisfaction ${a.sat}) and ready to renew. Their procurement team wants a price.` : `${who}, is up for renewal and only lukewarm (satisfaction ${a.sat}).${then} They are also talking to ${api.rival() || 'a rival'}.`,
       c: good ? [
-        { l: 'Renew with a 10% increase', odds: Math.min(0.85, a.sat / 110), win: { fx: { cash: Math.round(rev * 1.2) }, acct: { id: a.id, share: 0.1 }, t: 'Signed for another year, at the higher price.' }, lose: { acct: { id: a.id, sat: -4 }, t: 'Their procurement team pushes back with a counter-offer.',
+        { l: 'Renew with a 10% increase', odds: Math.min(0.85, a.sat / 110), win: { fx: { cash: R(1.2) }, acct: { id, share: 0.1, how: 'up' }, t: 'Signed for another year, at the higher price.' }, lose: { acct: { id, sat: -4, how: 'held' }, t: 'Their procurement team pushes back with a counter-offer.',
           next: { title: `${poss(a.n)} counter-offer`, learn: 'Good negotiators trade instead of conceding: give on payment terms to hold the price, or on price to get paid sooner.', text: `${a.n} will accept 4%, not 10%, and wants payment terms stretched from 30 to 60 days.`, c: [
-            { l: 'Accept 4% and 60-day terms', fx: { cash: Math.round(rev * 0.3) }, acct: { id: a.id, share: 0.04, sat: 4 }, t: 'Signed. The money arrives a month later than you would like.' },
-            { l: 'Hold at 10%, keep 30-day terms', odds: Math.max(0.15, a.sat / 160), win: { fx: { cash: Math.round(rev * 1.2) }, acct: { id: a.id, share: 0.1 }, t: 'They blink first. Signed at your price.' }, lose: { acct: { id: a.id, sat: -18 }, t: 'They sign at the old price and start looking at your rival.' } },
-            { l: 'Meet in the middle: 7%, 45 days', fx: { cash: Math.round(rev * 0.6) }, acct: { id: a.id, share: 0.07 }, t: 'Everyone leaves the call a little unhappy, which is how good deals feel.' },
+            { l: 'Accept 4% and 60-day terms', fx: { cash: R(0.3) }, acct: { id, share: 0.04, sat: 4, how: 'up' }, t: 'Signed. The money arrives a month later than you would like.' },
+            { l: 'Hold at 10%, keep 30-day terms', odds: Math.max(0.15, a.sat / 160), win: { fx: { cash: R(1.2) }, acct: { id, share: 0.1, how: 'up' }, t: 'They blink first. Signed at your price.' }, lose: { acct: { id, sat: -18 }, t: 'They sign at the old price and start looking at your rival.' } },
+            { l: 'Meet in the middle: 7%, 45 days', fx: { cash: R(0.6) }, acct: { id, share: 0.07, how: 'up' }, t: 'Everyone leaves the call a little unhappy, which is how good deals feel.' },
           ] } } },
-        { l: 'Renew at the same price for two years', fx: { cash: Math.round(rev * 0.5) }, acct: { id: a.id, sat: 6 }, t: 'Two quiet years with a customer who likes you.' },
+        { l: 'Renew at the same price for two years', fx: { cash: R(0.5) }, acct: { id, sat: 6, term: 24, how: 'flat' }, t: 'Two quiet years with a customer who likes you.' },
       ] : [
-        { l: 'Match the rival on price', fx: { cash: -Math.round(rev * 1.5) }, acct: { id: a.id, sat: 8, share: -0.15 }, t: 'They stay, paying less.' },
-        { l: 'Show them the roadmap and hold the price', odds: Math.max(0.2, a.sat / 100), win: { acct: { id: a.id, sat: 10 }, t: 'They believe you, for one more year.' }, lose: { acct: { id: a.id, leave: 1 }, t: 'They move to the rival.' } },
+        { l: 'Match the rival on price', fx: { cash: -R(1.5) }, acct: { id, sat: 8, share: -0.15, how: 'cut' }, t: 'They stay, paying less.' },
+        { l: 'Show them the roadmap and hold the price', odds: Math.max(0.2, a.sat / 100), win: { acct: { id, sat: 10, how: 'held' }, t: 'They believe you, for one more year.' }, lose: { acct: { id, leave: 1 }, t: 'They move to the rival.' } },
       ] });
   }
   if (kind === 'want') {
@@ -287,6 +306,9 @@ export function accountApply(S: any, api: any, ac: any) {
   if (!a) return;
   if (ac.sat) a.sat = Math.max(0, Math.min(100, a.sat + ac.sat));
   if (ac.share) { const add = a.share * ac.share; a.share = Math.max(0.01, a.share + add); api.usersPct(add * 100); }
+  /* what was agreed at a renewal: how long it runs from today, and what happened to the price (the next renewal says so) */
+  if (ac.term) a.until = (S.mi || 0) + ac.term;
+  if (ac.how) a.last = ac.how;
   if (ac.leave) { api.usersPct(-a.share * 100); S.accts = A.filter((x: any) => x !== a); (S.acctGone = S.acctGone || []).push(a.n); api.log(`${a.n} left. They were about ${Math.round(a.share * 100)}% of revenue.`, 'bad'); S.acctLost = (S.acctLost || 0) + 1; }
 }
 

@@ -23,7 +23,7 @@ export const shape = (t: any): string => SAME.find(([re]) => re.test(String(t ||
 
 type C = { l: string; odds?: number; fx?: any; need?: any; sell?: any; shut?: any; pe?: any; mind?: any; rule?: any; cure?: any; x?: any; stake?: any; hire?: any; raise?: any; buyout?: any; fight?: any; leader?: any; retire?: any };
 /** Promises to the board, and prices, are never the team's to give or change. */
-const TITLE = /board meeting|wants a plan|prices|price war|discount|bankers|list(ed|ing)?\b|investor|founder|lawsuit|sue|resign|fired|layoff/i;
+const TITLE = /board meeting|wants a plan|prices|price war|discount|-year agreement|bankers|list(ed|ing)?\b|investor|founder|lawsuit|sue|resign|fired|layoff/i;
 export const yours = (title: any) => TITLE.test(String(title || ''));
 /** What a person must decide, whatever was said before. */
 const YOU = (c: C) => !!(c.odds || c.need || c.sell || c.shut || c.pe || c.mind || c.rule || c.stake || (c.hire && !(c as any).fee) || c.raise || c.buyout || c.fight || c.leader || c.retire || (c.x && !/^ch(dm|lk):/.test(String(c.x))));
