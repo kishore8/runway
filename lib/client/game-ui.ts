@@ -609,7 +609,13 @@ function facade(cols: any, rows: any, frame = '#e9e2d4', roof = 0xb9b3a8) {
   return (W.tex[k] = [side, side, top, top, side, side]);
 }
 const tint = (c: any, k: any) => '#' + C3(c).lerp(C3(0xffffff), k).getHexString();
-const bh = (b: any) => (b.t === 'hq' ? 1.6 + b.lvl * 0.75 : b.t === 'mkt' ? 1.2 + b.lvl * 0.5 : 0.8 + b.lvl * 0.32);
+/* the main HQ keeps growing with its tower: every floor shows, and very tall ones slow down so they stay in view */
+const towerH = (b: any) => {
+  const n = b.i < PLOT ? S.tower?.f?.length || 0 : 0;
+  return n <= 12 ? n * 0.42 : 5.04 + (n - 12) * 0.16;
+};
+const bh = (b: any) =>
+  b.t === 'hq' ? 1.6 + b.lvl * 0.75 + towerH(b) : b.t === 'mkt' ? 1.2 + b.lvl * 0.5 : 0.8 + b.lvl * 0.32;
 function waterTank(g: any, x: any, y: any, z: any) {
   g.add(cyl(0.17, 0.17, 0.32, 0x222428, x, y + 0.16, z, 12));
   g.add(cyl(0.12, 0.17, 0.07, 0x222428, x, y + 0.36, z, 12));
@@ -6805,11 +6811,12 @@ function sync3D() {
         goods() +
         '|' +
         (b.i >= PLOT) +
-        (b.t === 'hq' ? '|' + brandKey() + '|' + Number(!!S.listed) : ''),
+        (b.t === 'hq' ? '|' + brandKey() + '|' + Number(!!S.listed) + '|' + (S.tower?.f?.length || 0) : ''),
       cur = W.blds[b.i];
     if (!cur || cur.key !== key) {
       if (cur) drop(W.sc, cur.g);
-      const g: any = mkBld(b);
+      /* levels past 7 come from the tower; the models are drawn for seven */
+      const g: any = mkBld(b.lvl > 7 ? { ...b, lvl: 7 } : b);
       if (W.synced && !RM && W.previousCity === vcity()) {
         g.userData.pop = 0;
         g.userData.startScale = cur?.g?.userData?.level > 0 ? 0.82 : 0.05;
@@ -10091,6 +10098,20 @@ function othersHTML() {
     .join('')}</div>`;
 }
 /* Live now: a real calendar moment every founder in the country is facing this week. */
+
+/* after level 7 the HQ grows by the floor: three plans, each with what it gives and what it takes (lib/engine/tower.ts) */
+function towerPanel() {
+  const t = E.towerInfo();
+  if (!t) return '';
+  const side = (k: string, v: string) => `<span><b class="pv-side">${k}</b> ${esc(v)}</span>`;
+  return `<section class="tower"><h3>${t.n ? `Your tower: ${t.n} floor${t.n === 1 ? '' : 's'}` : 'Build your tower'}</h3>
+  <p class="muted">${t.n ? '' : 'Your HQ is complete, and the architects are not. '}There is no top floor. ${t.toLift} more floor${t.toLift === 1 ? '' : 's'} and your other buildings here can go to level ${8 + t.lift}.</p>
+  ${
+    t.wait
+      ? `<p>The builders finish the last floor in <b>${t.wait} month${t.wait === 1 ? '' : 's'}</b>.</p>`
+      : `<p>Floor ${t.n + 1} costs <b>${money(t.price)}</b>. Pick a plan:</p><div class="choices">${t.plans.map((p) => `<button class="btn alt" data-act="floor" data-v="${p.id}" ${t.can ? '' : 'disabled'}><span>${esc(p.l)}</span><small class="pv">${side('For', p.pro + (p.have ? `, less than the first time (you have ${p.have})` : ''))}${side('Against', p.con)}</small></button>`).join('')}</div>${t.can ? '' : `<p class="muted">You need ${money(t.price - S.cash)} more.</p>`}`
+  }</section>`;
+}
 /* news that hit the whole trade and is still moving the running costs: what, how much, how long */
 function tradeHTML() {
   const l = E.shocksNow();
@@ -15447,8 +15468,8 @@ function renderModal() {
   ${p ? `<p class="muted">Holding ${p.u === '₹' ? money(b.s) : fmt(b.s) + ' leads'} of ${p.u === '₹' ? money(p.c) : fmt(p.c)} · ${p.u === '₹' ? money(p.r * 60) + '/min' : fmt(p.r * 60) + ' leads/min'}</p>` : ''}
   ${b.up ? `<p><b>${b.lvl ? 'Upgrading' : 'Building'}…</b> ready ${esc(clkLeft(b.up - S.clock))}</p>` : ''}
   <div class="row">${p ? `<button class="btn" data-act="collect" data-v="${b.i}" ${b.s < 1 ? 'disabled' : ''}>Collect</button>` : ''}
-  ${b.up || b.queued ? '' : `<button class="btn ${p ? 'alt' : ''}" data-act="upgrade" data-v="${b.i}" ${queueFull() || mx || S.cash < c ? 'disabled' : ''}>${queueFull() ? 'Queue full' : mx ? (br ? 'Upgrade main HQ first' : b.t === 'hq' ? 'Max level' : bc !== S.city ? 'Upgrade the office first' : 'Upgrade HQ first') : `${busy() >= S.builders ? 'Queue upgrade' : 'Upgrade'} · ${money(c)} · ${upTime(n)}s`}</button>`}
-  <button class="btn alt" data-act="close">Close</button></div>`;
+  ${b.up || b.queued ? '' : `<button class="btn ${p ? 'alt' : ''}" data-act="upgrade" data-v="${b.i}" ${queueFull() || mx || S.cash < c ? 'disabled' : ''}>${queueFull() ? 'Queue full' : mx ? (br ? 'Upgrade main HQ first' : b.t === 'hq' ? 'Complete' : bc !== S.city ? 'Upgrade the office first' : 'Upgrade HQ first') : `${busy() >= S.builders ? 'Queue upgrade' : 'Upgrade'} · ${money(c)} · ${upTime(n)}s`}</button>`}
+  <button class="btn alt" data-act="close">Close</button></div>${b.t === 'hq' && b.i < PLOT ? towerPanel() : ''}`;
   } else if (M.k === 'attack')
     h = `<h2>Take on a rival brand</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p>${campaignSummary()}<div class="blist">${M.rv
       .map((r: any, i: any) => {
@@ -16892,6 +16913,7 @@ const A: any = {
   },
   pa: (v: any) => send({ type: 'pa', i: +v }),
   ruleStop: (v: any) => send({ type: 'rule', id: String(v) }),
+  floor: (v: any) => send({ type: 'floor', id: String(v) }),
   term: (v: any) => send({ type: 'term', p: +v }),
   walk: () => send({ type: 'walk' }),
   team: () => {
