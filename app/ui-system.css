@@ -173,13 +173,13 @@
 
 /* ===================== Home screen and interaction polish ===================== */
 /* side panel: actions in a tidy grid, the main action first and full width */
-#side .row:has(>.btn){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#side .row:has(>.btn)>.btn{width:100%;min-width:0;justify-content:center;text-align:center;white-space:normal;line-height:1.25;min-height:44px}
-#side .row:has(>.btn)>.btn:not(.alt){grid-column:1/-1;order:-2}
-#side .row:has(>.btn)>[data-act=bootGo]{grid-column:1/-1;order:-1}
-#side .stat2:has(>div:only-child){display:block}
-#side .stat2>div:only-child{display:flex!important;justify-content:space-between;align-items:baseline}
-#side h3{font:600 var(--t3)/1.3 var(--fb)}
+:is(#side,.co-now) .row:has(>.btn){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+:is(#side,.co-now) .row:has(>.btn)>.btn{width:100%;min-width:0;justify-content:center;text-align:center;white-space:normal;line-height:1.25;min-height:44px}
+:is(#side,.co-now) .row:has(>.btn)>.btn:not(.alt){grid-column:1/-1;order:-2}
+:is(#side,.co-now) .row:has(>.btn)>[data-act=bootGo]{grid-column:1/-1;order:-1}
+:is(#side,.co-now) .stat2:has(>div:only-child){display:block}
+:is(#side,.co-now) .stat2>div:only-child{display:flex!important;justify-content:space-between;align-items:baseline}
+:is(#side,.co-now) h3{font:600 var(--t3)/1.3 var(--fb)}
 
 /* the month button in the garage is a solid bar, so it never sits on top of the report */
 .panel>.btn[data-act=next]{width:100%;min-height:48px;display:flex;justify-content:center;align-items:center;box-shadow:0 -14px 22px 6px var(--panel,var(--panel))!important;z-index:3}
@@ -608,7 +608,7 @@ body.stage .shell.ph-intro #below{background:var(--panel)!important}
 .choices .btn:hover{border-color:var(--acc);background:#243152;box-shadow:0 4px 0 #0a0f1c}
 .choices .btn:active{box-shadow:0 1px 0 #0a0f1c}
 .choices .btn:focus:not(:focus-visible){border-color:var(--line2)}
-#side .choices .btn{padding:10px 12px;min-height:42px;font-size:var(--t1)}
+:is(#side,.co-now) .choices .btn{padding:10px 12px;min-height:42px;font-size:var(--t1)}
 @media (min-width:761px){.choices{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
 
 /* The month's card lands instead of sliding: a short ease-out rise with a little settle. */
@@ -644,7 +644,7 @@ body.stage .shell.ph-intro #below{background:var(--panel)!important}
 /* Phones: an open company panel is solid, and the month panel underneath steps aside until it closes,
    so the two 92%-opaque layers never blend into an unreadable mix. */
 @media (max-width:760px){
- .shell:not(.side-off) #side{background:var(--panel)!important}
+ .shell:not(.side-off) :is(#side,.co-now){background:var(--panel)!important}
  .shell:not(.side-off):not(.ph-intro) #below{visibility:hidden}}
 
 /* Desktop: toasts sit top-right under the bar (where the result note lives), never over the company chips. */
@@ -747,3 +747,22 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
 #sheet .partner-quote{font-size:15px;line-height:1.45;color:var(--ink2)}
 #sheet .partner-memory{border-left:2px solid var(--gold,#ffbc72);padding-left:10px;margin:6px 0 12px;font-size:14px;color:var(--ink2)}
 #sheet .partner-status{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--mut);gap:10px}
+
+/* A decision is waiting underneath: the way back to it stays in reach while you check your numbers. */
+#sheet>.look-back{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0 0 14px;text-align:left}
+#sheet>.look-back small{flex:0 1 auto;min-width:0;margin:0;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheet>.look-back~.xclose{display:none}
+/* The Company page on a phone: how it is going, and the departments, side by side. */
+.co-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:10px 0 14px;padding:4px;border-radius:12px;background:#0b1626}
+.co-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:9px;background:none;color:#a9b7c9;font:600 var(--t2)/1.2 var(--fb);cursor:pointer}
+.co-tabs button[aria-selected=true]{background:#24395a;color:#fff}
+.co-tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.co-tabs .bn{position:static}
+.co-now>:first-child{margin-top:0}
+#sheet:has(>.co-tabs)>h2{padding-right:52px;margin-bottom:14px}
+@media(max-width:640px){
+ .sidetog,.peek{display:none!important}
+ /* the one button a chapter needs is never under the bottom bar */
+ .modal .sheet .sheet-go{position:sticky;bottom:0;z-index:2;margin-inline:-4px;padding:10px 4px 12px;background:linear-gradient(transparent,#0b1530 30%)}
+ .modal .sheet .sheet-go .btn{width:100%;justify-content:center;text-align:center}
+}

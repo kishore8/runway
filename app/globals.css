@@ -637,8 +637,8 @@ body.stage .side{border-radius:var(--r3);padding:var(--s4)}
  .in-panel{padding:var(--s4)}
 }
 @media(max-width:760px){
- body.stage .side .btn{font-size:var(--t3);padding:8px 14px;min-height:40px}
- body.stage .side .stat2>div b{font-size:var(--t4)}
+ :is(body.stage .side,.co-now) .btn{font-size:var(--t3);padding:8px 14px;min-height:40px}
+ :is(body.stage .side,.co-now) .stat2>div b{font-size:var(--t4)}
 }
 /* below 1100px the stats get their own row and the buttons scroll on the row under them */
 @media(max-width:1100px){
@@ -1073,26 +1073,26 @@ body.stage .side>h3{margin-top:26px!important;margin-bottom:-2px;font-size:var(-
 body.stage .side>h3:first-child{margin-top:0!important}
 body.stage .side>.prog{margin-top:10px}
 body.stage .side>.prog+p.muted{margin-top:6px;font-size:var(--t1)}
-body.stage .side .clist{display:grid;gap:8px}
+:is(body.stage .side,.co-now) .clist{display:grid;gap:8px}
 .side-actions{display:grid;gap:8px}
 .side-actions .btn{width:100%;justify-content:center;font-size:var(--t2)!important;min-height:40px}
 .spark-box{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:12px 14px 8px}
 .spark-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .spark-h .muted{font-size:var(--t1)}.spark-h b{font:500 var(--t2) var(--fm)}
 .spark{height:64px;margin-top:6px}
-body.stage .side .stat2{gap:10px;margin:0}
-body.stage .side .stat2>div{padding:12px 14px;display:grid;gap:4px}
-body.stage .side .stat2>div b{font:500 var(--t4) var(--fm)}
-body.stage .side .stat2>div .muted{font-size:var(--t1)}
+:is(body.stage .side,.co-now) .stat2{gap:10px;margin:0}
+:is(body.stage .side,.co-now) .stat2>div{padding:12px 14px;display:grid;gap:4px}
+:is(body.stage .side,.co-now) .stat2>div b{font:500 var(--t4) var(--fm)}
+:is(body.stage .side,.co-now) .stat2>div .muted{font-size:var(--t1)}
 .finmini{display:grid!important;grid-template-columns:1fr 1fr auto;align-items:center;gap:12px;padding:12px 14px}
 .finmini>div{display:grid;gap:4px;min-width:0}
 .finmini .muted{font-size:var(--t1)}.finmini b{font:500 var(--t3) var(--fm)}
 .finmini .btn{font-size:var(--t1)!important;min-height:34px}
-body.stage .side .feed{border:1px solid var(--line);border-radius:6px;background:var(--panel2);max-height:280px}
-body.stage .side .feed li{padding:10px 14px;font-size:13.5px;line-height:1.45;border-bottom:1px solid var(--line)}
-body.stage .side .feed li:last-child{border-bottom:0}
-body.stage .side .story.warn p{font-size:var(--t1);margin:4px 0 0}
-body.stage .side .feed li{border-left:3px solid transparent}body.stage .side .feed li.good{border-left-color:var(--up)}body.stage .side .feed li.bad{border-left-color:var(--dn)}
+:is(body.stage .side,.co-now) .feed{border:1px solid var(--line);border-radius:6px;background:var(--panel2);max-height:280px}
+:is(body.stage .side,.co-now) .feed li{padding:10px 14px;font-size:13.5px;line-height:1.45;border-bottom:1px solid var(--line)}
+:is(body.stage .side,.co-now) .feed li:last-child{border-bottom:0}
+:is(body.stage .side,.co-now) .story.warn p{font-size:var(--t1);margin:4px 0 0}
+:is(body.stage .side,.co-now) .feed li{border-left:3px solid transparent}:is(body.stage .side,.co-now) .feed li.good{border-left-color:var(--up)}:is(body.stage .side,.co-now) .feed li.bad{border-left-color:var(--dn)}
 
 /* ===== Top bar, rebuilt: logo | stats (scrolls if needed) | buttons + More. Nothing can overlap. ===== */
 #bar.bar{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;flex-wrap:nowrap!important;overflow:visible!important;padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}
@@ -1326,7 +1326,7 @@ body.stage .ph-hq :is(.sh,.side,#below,.coach){
  box-shadow:0 8px 28px #0c132833;
 }
 body.stage .ph-hq .side{font-variant-numeric:tabular-nums;scrollbar-width:thin}
-body.stage .ph-hq .side .muted{color:#bfcada}
+body.stage .ph-hq :is(.side,.co-now) .muted{color:#bfcada}
 .ph-hq .capacity{
  padding:14px;margin-bottom:16px;border-radius:10px;
  background:linear-gradient(110deg,#492932,#30222e);border:1px solid #fa987759;
@@ -1334,14 +1334,14 @@ body.stage .ph-hq .side .muted{color:#bfcada}
 .ph-hq .capacity strong{font-size:17px;color:#ffb593}
 .ph-hq .capacity p{color:#fae4dd;line-height:1.45;margin:6px 0 12px}
 .ph-hq .capacity .btn{width:100%;min-height:40px;box-shadow:none}
-.ph-hq .run-goal{padding:4px 0 14px;border-bottom:1px solid #ffffff20}
-.ph-hq .goal-label{display:flex;justify-content:space-between;gap:6px;color:#bec9dc;font-size:13px}
-.ph-hq .goal-label b{color:#ffcf71}
-.ph-hq .run-goal h3{margin:6px 0;font-size:20px;line-height:1.2}
-.ph-hq .run-count{color:#c3cfe2;font-size:14px}
-.ph-hq .run-count strong{font-size:19px;color:white}
-.ph-hq .run-goal .prog{height:7px;margin:12px 0}
-.ph-hq .side button:disabled{background:#283344;color:#b9c3d3;box-shadow:none;opacity:1}
+:is(.ph-hq,.co-now) .run-goal{padding:4px 0 14px;border-bottom:1px solid #ffffff20}
+:is(.ph-hq,.co-now) .goal-label{display:flex;justify-content:space-between;gap:6px;color:#bec9dc;font-size:13px}
+:is(.ph-hq,.co-now) .goal-label b{color:#ffcf71}
+:is(.ph-hq,.co-now) .run-goal h3{margin:6px 0;font-size:20px;line-height:1.2}
+:is(.ph-hq,.co-now) .run-count{color:#c3cfe2;font-size:14px}
+:is(.ph-hq,.co-now) .run-count strong{font-size:19px;color:white}
+:is(.ph-hq,.co-now) .run-goal .prog{height:7px;margin:12px 0}
+.ph-hq :is(.side,.co-now) button:disabled{background:#283344;color:#b9c3d3;box-shadow:none;opacity:1}
 .ph-hq .hud2{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .ph-hq .hud2 .btn.alt{background:#131e30f5;color:white;border:1px solid #ffffff33}
 .ph-hq .city-dock{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -1516,16 +1516,16 @@ body.stage .world[data-noir=founder]::after{background:linear-gradient(90deg,#06
 }
 
 /* HQ. Keep the active constraint and its action together. */
-.ph-hq .gate-row,.ph-hq .company-metrics{display:flex;justify-content:space-between;gap:8px;color:#bdcce0;font:500 14px/1.45 var(--fb)}
-.ph-hq .gate-row{padding:4px 0;flex-wrap:wrap}
-.ph-hq .gate-row b,.ph-hq .company-metrics b{color:#fff;font-variant-numeric:tabular-nums}
-.ph-hq .gate-row .met{color:#95ceff}
+:is(.ph-hq,.co-now) .gate-row,:is(.ph-hq,.co-now) .company-metrics{display:flex;justify-content:space-between;gap:8px;color:#bdcce0;font:500 14px/1.45 var(--fb)}
+:is(.ph-hq,.co-now) .gate-row{padding:4px 0;flex-wrap:wrap}
+:is(.ph-hq,.co-now) .gate-row b,:is(.ph-hq,.co-now) .company-metrics b{color:#fff;font-variant-numeric:tabular-nums}
+:is(.ph-hq,.co-now) .gate-row .met{color:#95ceff}
 .ph-hq .ipo-record{margin-top:10px;padding:10px 12px;background:#08122599;border:1px solid #9ebfea2b;border-radius:12px}
 .ph-hq .ipo-record small{display:block;color:#a9bdd4;margin-top:6px;font-size:13px}
 .ph-hq .goal-action:not(:empty){display:grid;gap:8px;margin-top:12px}
-.ph-hq .run-goal .hq-link{margin-top:6px;width:100%}
-.ph-hq .company-metrics{padding:16px 0;flex-wrap:wrap;font-size:13px}
-.ph-hq .company-metrics b{display:block;font-size:17px}
+:is(.ph-hq,.co-now) .run-goal .hq-link{margin-top:6px;width:100%}
+:is(.ph-hq,.co-now) .company-metrics{padding:16px 0;flex-wrap:wrap;font-size:13px}
+:is(.ph-hq,.co-now) .company-metrics b{display:block;font-size:17px}
 .ph-hq .hq-report{margin:10px 0 16px}
 .ph-hq .hq-report summary{padding:12px 0;color:#b9dbff;cursor:pointer;font-weight:650}
 .ph-hq .hq-report summary:focus-visible{outline:2px solid #ffcf71;outline-offset:3px}

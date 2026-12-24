@@ -12966,7 +12966,8 @@ const TOUR = [
   {
     sel: '#tabbar [data-act=depts]',
     t: 'Company',
-    d: () => 'Your buildings, your team and every department, with advice on what is going well and what needs fixing.',
+    d: () =>
+      'How your company is doing: your next goal, how much you own, your team, and every department with what needs fixing.',
   },
   {
     sel: '#tabbar [data-act=fin]',
@@ -13104,7 +13105,7 @@ function render() {
   renderBar();
   shell();
   const ph = S.phase;
-  $('#shell').className = 'shell ph-' + ph + (SIDEOFF ? ' side-off' : '');
+  $('#shell').className = 'shell ph-' + ph + (SIDEOFF || PHONE() ? ' side-off' : '');
   {
     /* the first time a player runs out of months, explain it once instead of leaving them wondering */ const md =
       E.monthsInfo(now());
@@ -13125,7 +13126,7 @@ function render() {
   {
     const pk = $('#peek');
     if (pk) {
-      const on = SIDEOFF && ph === 'hq' && innerWidth <= 760;
+      const on = SIDEOFF && ph === 'hq' && innerWidth <= 760 && !PHONE();
       pk.hidden = !on;
       if (on) {
         const h = peekHTML();
@@ -14072,6 +14073,19 @@ function builtLine(types: string[]) {
   return have.length
     ? `Buildings: ${have.map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(', ')}`
     : `Not built yet: ${types.map((t) => bname(t)).join(', ')}`;
+}
+/* On a phone the Company tab is the one door to the company: how it is doing first, the departments beside it. The first page
+   is the panel that stands at the side of a wide screen (it used to hide behind a strip called "Overview"). */
+let COTAB: 'now' | 'depts' = 'now';
+function companyHTML() {
+  if (!PHONE() || !$('#side')?.innerHTML) return deptsHTML();
+  const di = E.deptInfo(),
+    weak = di ? di.list.filter((d: any) => d.h < 45).length : 0;
+  const tab = (k: string, l: string, n = 0) =>
+    `<button role="tab" data-act="coTab" data-v="${k}" aria-selected="${COTAB === k}">${l}${n ? `<span class="bn">${n}</span>` : ''}</button>`;
+  const tabs = `<div class="co-tabs" role="tablist" aria-label="Your company">${tab('now', 'How it’s going')}${tab('depts', 'Departments', weak)}</div>`;
+  if (COTAB === 'depts') return deptsHTML().replace(/<h2>[^<]*<\/h2>/, (h) => h + tabs);
+  return `<h2>${esc(S.co)}</h2>${tabs}<div class="co-now">${$('#side').innerHTML.replace(/ id="[^"]*"/g, '')}</div>`;
 }
 function deptsHTML() {
   const di = E.deptInfo();
@@ -15255,6 +15269,17 @@ function campusPage(t?: string) {
 
 /* ---------- modals: every pop-up, by kind (the server's in S.pending, local ones in LM) ---------- */
 let pendingShow = 0;
+/* Inbox, Company and Finances stay open to you while a decision is waiting (they used to do nothing) */
+const LOOKABLE = new Set(['inbox', 'depts', 'fin']);
+let CHECKING = false;
+const lookFirst = () => {
+  CHECKING = !!(S && S.pending);
+};
+const backToDecision = () => {
+  const P = S?.pending,
+    t = typeof P?.e?.title === 'string' ? P.e.title : '';
+  return `<button class="btn look-back" data-act="close"><span>Back to your decision</span>${t ? `<small>${esc(t)}</small>` : ''}</button>`;
+};
 function renderModal() {
   noteGuard();
   if (S && !E.countryReady(S.country)) return;
@@ -15297,7 +15322,9 @@ function renderModal() {
   }
   const md = $('#modal'),
     sh = $('#sheet'),
-    M = (S && S.pending) || LM;
+    /* your own pages can be opened over a decision, to check the numbers before answering it */
+    looking = !!(CHECKING && S && S.pending && LM && LOOKABLE.has(LM.k)),
+    M = looking ? LM : (S && S.pending) || LM;
   if (!md || !sh || !MOUNTED) return;
   if (M) fnSheet(M.k);
   const wasOpen = md.classList.contains('on');
@@ -15364,7 +15391,7 @@ function renderModal() {
   else if (M.k === 'unlock')
     h = `<h2>${esc(S.co)} has a campus</h2>${campusKeys(S, esc, money)}${storyVoice('campus')}
  <p>Start with capacity. Your team can only sell what your business can serve. Upgrade HQ when you need more desks or higher building levels.</p>
- <div class="row"><button class="btn" data-act="close">Explore campus</button></div>
+ <div class="row sheet-go"><button class="btn" data-act="close">Explore campus</button></div>
  <details class="lesson"><summary>How to grow from here</summary>
  <p>Collect from sales and marketing buildings. Watch the capacity of ${esc(bname('farm'))} before spending more on growth.</p>
  <p>New hires serve notice before they join. Allow for their monthly payroll. Check the Playbook for filings.</p>
@@ -15646,7 +15673,7 @@ function renderModal() {
   else if (M.k === 'inbox') h = inboxHTML();
   else if (M.k === 'year') h = yearHTML();
   else if (M.k === 'ops') h = opsHTML();
-  else if (M.k === 'depts') h = deptsHTML();
+  else if (M.k === 'depts') h = companyHTML();
   else if (M.k === 'guestSave') h = guestSaveHTML(M.why);
   else if (M.k === 'cityp') {
     const pc = S.phase === 'hq' ? vcity() : S.city;
@@ -15715,6 +15742,7 @@ function renderModal() {
     h = `<button class="xclose" data-act="close" aria-label="Close">×</button>` + h;
   if (h.startsWith('<button class="xclose"'))
     h = h.replace(/<button class="btn alt" data-act="close"( style="margin-top:12px")?>Close<\/button>/g, '');
+  if (looking) h = backToDecision() + h;
   setHTML(sh, h);
   md.setAttribute('aria-label', sh.querySelector('h2')?.textContent || roomLabels[M.k] || 'Company decision');
   /* once the sheet scrolls, a solid strip sits behind the close button, so it never covers a card (monsoon.css) */
@@ -16870,6 +16898,13 @@ const A: any = {
   },
   close: () => {
     const P = S && S.pending;
+    if (CHECKING && P && LM && LOOKABLE.has(LM.k)) {
+      CHECKING = false;
+      LM = null;
+      renderModal();
+      return;
+    }
+    CHECKING = false;
     if (P && P.k === 'exit') {
       send({ type: 'exitClose' });
       return;
@@ -17113,6 +17148,7 @@ const A: any = {
     renderModal();
   },
   fin: () => {
+    lookFirst();
     financeMonth = null;
     FINTAB = 'dash';
     LM = { k: 'fin' };
@@ -17222,7 +17258,17 @@ const A: any = {
     await send({ type: 'brand', c, e });
     if (LM && LM.k === 'brand') renderModal();
   },
+  coTab: (v: any) => {
+    COTAB = v === 'depts' ? 'depts' : 'now';
+    renderModal();
+    const sh = $('#sheet');
+    if (sh) sh.scrollTop = 0;
+  },
   sideTog: () => {
+    if (PHONE()) {
+      COTAB = 'now';
+      return A.depts();
+    }
     SIDEOFF = !SIDEOFF;
     try {
       localStorage.setItem('pinkslip-side', SIDEOFF ? 'off' : 'on');
@@ -17870,6 +17916,7 @@ const A: any = {
     renderModal();
   },
   depts: () => {
+    lookFirst();
     LM = { k: 'depts' };
     renderModal();
   },
@@ -17881,6 +17928,7 @@ const A: any = {
     if (A[x]) return A[x]();
   },
   inbox: () => {
+    lookFirst();
     LM = { k: 'inbox' };
     renderModal();
     if ((S.inbox || []).some((m: any) => !m.c && !m.read)) send({ type: 'inboxRead' });
