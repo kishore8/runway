@@ -112,6 +112,17 @@ Playing both answers to one card from the same moment showed that a single answe
 
 Measure repeats with `npm run repeats [companies] [from]`, and judgement with `npm run players [companies] [months] [from]`: the reader must beat the player who taps the most gains, who must beat random. On 24 December 2026, 80 fresh companies over five years: reader ₹85 crore of best yearly revenue (geometric mean), most gains ₹61 crore, random ₹19 crore; companies lost 4, 5 and 26.
 
+## Small change
+
+A recruiter's fee or one hire for an empty desk costs the same rupees whatever the size of the company, so a founder turning over
+crores a month was still asked about a lakh. The bills are not scaled up: a recruiter does not charge more because you have grown.
+Instead (`lib/engine/mind/petty.ts`), on those two matters only, when exactly one answer costs money and it is under a thousandth of
+a month's revenue and half a percent of free cash, the team pays it and says so in the inbox. Never when cash is what matters most.
+
+Measure with `npm run cost-scale [companies] [from]`. On 24 December 2026, eight careful companies over ten years: 17 of 116 bills
+put to the founder from year six were under a thousandth of a month's revenue before, 8 of 107 after. The eight left are about a
+person or a crisis (someone wants to lead, a complaint, a breach), and those stay with the founder whatever they cost.
+
 ## Think before you spend
 
 Hiring, building and upgrading say on the button what they leave in the bank ("leaves 7 months of cash"). A spend that would leave under three months of cash, or less than one month of costs, asks for a second tap in place; safe spends stay one tap. A hire still serving notice can be withdrawn for half the fee, work under way stopped for 80% (half once it is past halfway), and an order that has not started cancelled in full. Rules: `lib/engine/spend.ts`.
