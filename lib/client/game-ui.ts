@@ -19,6 +19,7 @@ import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevar
 import { expressionArt } from './cast-motion';
 import { commonSpaces, planting, projects } from './plazas';
 import { lightFor, fadeLight } from './daylight';
+import { deskFrame } from './desk-frame';
 import { cityArt } from './city-art';
 import { GLOSS, GLOSS_RE, termFor, termByKey } from './glossary';
 import * as THREE_ from 'three';
@@ -372,14 +373,20 @@ const SP = 2.6,
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LOWQ = matchMedia('(max-width: 700px)').matches;
 /* the camera frames the land you own plus the next ring you can buy, so a new campus starts close and the view pulls back as you expand */
+/* on a desktop the camera starts close on what is built and only goes as wide as that once the buildings fill
+ the land (lib/client/desk-frame.ts) */
+const landWide = () => {
+  const city = S.cities[vci()],
+    ring = city ? landRing(city) : 2;
+  const aspect = Math.max(0.3, ((W.width || innerWidth) - 2 * Math.abs(W.vo || 0)) / (W.height || innerHeight));
+  // Leave the outside boulevard in frame on phones, tighten the first desktop campus.
+  const density = innerWidth > 900 && ring <= 3 ? 0.87 : 1;
+  return { wide: Math.min(160, (ring + 2) * SP * Math.max(3.62, 4.08 / aspect) * density), aspect };
+};
 const viewD = () => {
   try {
     if (S.phase === 'garage') return innerWidth < 760 ? 19 : 14;
-    const city = S.cities[vci()],
-      ring = city ? landRing(city) : 2;
-    const aspect = Math.max(0.3, ((W.width || innerWidth) - 2 * Math.abs(W.vo || 0)) / (W.height || innerHeight));
-    // Leave the outside boulevard in frame on phones, tighten the first desktop campus.
-    const density = innerWidth > 900 && ring <= 3 ? 0.87 : 1;
+    const { wide, aspect } = landWide();
     /* on a phone, fit what is built into the strip of scene the bars and panels leave clear */
     if (innerWidth <= 760) {
       const g = builtBox(),
@@ -387,7 +394,7 @@ const viewD = () => {
         strip = Math.max(0.24, (W.visH || innerHeight * 0.45) / (W.height || innerHeight));
       return Math.min(160, Math.max(15, Math.max((half * 0.95) / strip, (Math.max(g.w, g.d) * 0.62) / aspect) / 0.344));
     }
-    return Math.min(160, (ring + 2) * SP * Math.max(3.62, 4.08 / aspect) * density);
+    return deskFrame(builtBox(), wide, aspect, SP).dist;
   } catch {
     return VIEWD0;
   }
@@ -409,19 +416,27 @@ const builtBox = () => {
     h: Math.min(14, Math.max(...list.map((b: any) => bh(b)))),
   };
 };
-/* where the camera rests: the middle of the land, or on a phone the middle of what stands on it */
+/* where the camera rests: on a phone the middle of what stands on the land; on a desktop the same while the campus
+ is young, sliding to the middle of the land as the buildings fill it */
 const homeView = (): any => {
-  if (S?.phase !== 'hq' || innerWidth > 760) return { x: 0, z: 0 };
+  if (S?.phase !== 'hq') return { x: 0, z: 0 };
   try {
+    if (innerWidth > 760) {
+      const { wide, aspect } = landWide(),
+        g = builtBox(),
+        { k } = deskFrame(g, wide, aspect, SP);
+      return { x: g.x * k, y: g.h * 0.3 * k, z: g.z * k };
+    }
     const g = builtBox();
     return { x: g.x, y: g.h * 0.42, z: g.z };
   } catch (e) {
     return { x: 0, z: 0 };
   }
 };
-/* a lower angle on phones shows fronts and people instead of roofs; it rises as the campus fills */
+/* a lower angle shows fronts and people instead of roofs; it rises as the campus fills (a little higher on a desktop,
+ where the screen is wide and short) */
 const viewP = () =>
-  innerWidth <= 760 && S?.phase === 'hq' ? Math.min(VIEWP0, 0.56 + (S.b || []).length * 0.012) : VIEWP0;
+  S?.phase !== 'hq' ? VIEWP0 : Math.min(VIEWP0, (innerWidth <= 760 ? 0.56 : 0.62) + (S.b || []).length * 0.012);
 let lightMode = 1;
 try {
   const stored = localStorage.getItem('runway-light');
@@ -6958,6 +6973,17 @@ function sync3D() {
     }
     W.frameStart = vcity();
     W.goal = homeView();
+    W.frameBuilt = (S.b || []).length;
+    W.frameDist = W.goalDist;
+  } else if (ph === 'hq' && W.frameBuilt !== (S.b || []).length) {
+    /* something was built or removed: the framing follows what is built, so frame again, unless the player has
+       zoomed to a view of their own or the camera is on a tour */
+    W.frameBuilt = (S.b || []).length;
+    if (!W.goal.tour && !W.spotlight && Math.abs(W.goalDist - (W.frameDist || 0)) < 0.5) {
+      W.goalDist = W.frameDist = viewD();
+      W.goalPitch = viewP();
+      W.goal = homeView();
+    } else W.frameDist = viewD();
   }
   if (ph !== 'hq') W.frameCity = null;
   const want = (done('incorp') || site != null) && !campus && ph !== 'intro' ? S.co : '';
