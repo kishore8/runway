@@ -9478,6 +9478,7 @@ function monthResult(o: any, action: string) {
    <div>Net profit<b class="${r?.net < 0 ? 'neg' : ''}">${r ? money(r.net) : '—'}</b></div>
    <div>Cash change<b class="${delta != null && delta < 0 ? 'neg' : ''}">${delta == null ? '—' : (delta > 0 ? '+' : '') + money(delta)}</b></div>
   </div>
+  ${o.rep.pay ? `<p class="muted small">Includes your ${money(o.rep.pay)} salary. You had only the evenings, so growth was slower.</p>` : ''}
   ${fxNote(r) ? `<p class="muted small">${esc(fxNote(r))}</p>` : ''}
   ${o.rep.pen?.length ? `<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p: any) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
   ${S.cash < 0 ? '<p class="red">You are out of cash.</p>' : S.morale <= 0 ? '<p class="red">You have run out of energy.</p>' : ''}

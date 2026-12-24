@@ -6118,7 +6118,8 @@ function resolveMonth__() {
     bn = burn(),
     cg = cogs(rev);
   S.cash += ACC(rev, salG(), bn - salG());
-  S.cash += IN(jobSalary(S), 'bonus', 'Salary from your day job');
+  const pay = jobSalary(S);
+  S.cash += IN(pay, 'bonus', 'Salary from your day job');
   S.hype = Math.round(S.hype * 0.88 + 3);
   S.morale = clamp(S.morale - 3);
   S.month++;
@@ -6171,7 +6172,7 @@ function resolveMonth__() {
   const orders = Math.round(S.fin.cur.sale || 0);
   S.fin.cur.mk = lev().budget;
   closeMonth(rev, salG(), opsG() + cg + lev().budget);
-  return { nu: nu + piped, churn, rev: rev + orders, bn, pen };
+  return { nu: nu + piped, churn, rev: rev + orders, bn, pen, ...(pay ? { pay } : {}) };
 }
 function choose(i: any) {
   const card = cardById(S.card);

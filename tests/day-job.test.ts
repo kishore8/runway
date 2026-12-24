@@ -27,14 +27,16 @@ test('only a side hustle has a salary, and it follows the answer to the manager'
 
 test('the salary lands in the books each month, the manager and HR both turn up, and the job is over within fifteen months', () => {
   for (const seed of [5201, 5202, 5203, 5204]) {
-    const titles = new Set<string>(); let months = 0, last = -1, final: any = null;
+    const titles = new Set<string>(); let months = 0, last = -1, seenPay = 0, final: any = null;
     const r: any = play(seed, 'diligent', 'coffee', 'Pune', 2026, 'in', undefined, { origin: 'sidehustle', maxMi: 16, onStep: (s: any) => {
       if (s.card === 'arc' && s.arcCard?.title) titles.add(String(s.arcCard.title));
+      if (s.out?.rep?.pay) seenPay = s.out.rep.pay;
       if (s.mi !== last) { last = s.mi; if (jobSalary(s)) months++; }
       final = s;
     } } as any);
     assert.equal(r.errors, 0);
     assert.ok([...titles].some((t) => t.includes('manager has found')), `seed ${seed}: the manager: ${[...titles]}`);
+    assert.ok(seenPay > 0, 'the month\'s result says what the job paid');
     assert.ok(months >= 3, `seed ${seed}: paid for ${months} months`);
     assert.equal(jobSalary(final), 0, `seed ${seed}: still employed after ${final.mi} months (${final.flags.job})`);
     assert.ok(JSON.stringify(final.led || final.books || {}).includes('Salary from your day job'), 'the ledger names it');
