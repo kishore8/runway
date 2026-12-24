@@ -6550,7 +6550,13 @@ function syncLand(campus: any) {
           : W.skin === 'classic' || !W.skin
             ? mixc(0xc9c4b7, CTHF(c).t[1], 0.18)
             : P.t2
-        : mixc(0x626a77, CTHF(c).t[0], 0.16 + ((k * 7) % 3) * 0.03),
+        : /* land you do not own yet is open ground (rough grass in the city's own tone), not paving: a slate slab
+             round a young campus read as a car park */
+          mixc(
+            mixc(W.skin === 'classic' || !W.skin ? 0x7f9762 : P.ground, CTHF(c).t[0], 0.3),
+            0x8d7f5c,
+            ((k * 7) % 3) * 0.09,
+          ),
     );
     t.position.y = open ? 0.2 : 0.17;
     if (!open) t.scale.set(1.14, 1, 1.14);
@@ -6558,8 +6564,8 @@ function syncLand(campus: any) {
       let s = k * 97 + 13;
       const r2 = () => (s = (s * 9301 + 49297) % 233280) / 233280;
       const [x, z] = tilePos(k);
-      for (let j = 0; j < (r2() < 0.5 ? 1 : 0); j++) {
-        const isR = r2() < 0.3;
+      for (let j = 0; j < (r2() < 0.72 ? 1 : 0); j++) {
+        const isR = r2() < 0.22;
         W.wild.add(
           meshAt(
             new T.IcosahedronGeometry(isR ? 0.15 + r2() * 0.12 : 0.22 + r2() * 0.2, 0),
@@ -6571,7 +6577,7 @@ function syncLand(campus: any) {
           ),
         );
       }
-      if (r2() < 0.12) {
+      if (r2() < 0.17) {
         const tr = mkTree(CTHF(c).tree || 'neem', 0.55);
         tr.position.set(x + (r2() - 0.5), 0.22, z + (r2() - 0.5));
         W.wild.add(tr);
