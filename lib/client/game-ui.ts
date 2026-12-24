@@ -10,6 +10,7 @@ import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
 import { facility, siteName } from './facilities';
+import { buildingIcon, mix } from './building-icon';
 import * as Campus from '@/lib/engine/campus';
 import { airReadiness } from '@/lib/engine/on-air';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
@@ -7687,27 +7688,35 @@ function loop3D(t: any) {
 }
 
 /* ---------- drawing ---------- */
+/* The small picture of a building in lists and sheets. It is drawn from the same parts as the 3D model
+   (lib/client/building-icon.ts), so the icon in the list looks like the building in the city. */
 function sprite(t: any, l: any) {
-  const [a, b] = B[t].col,
-    h = t === 'hq' ? 44 + l * 4 : 26 + Math.min(l, 7) * 5,
-    top = 80 - h,
-    lt = Math.max(l, 1);
-  let w = '';
-  for (let r = 0; r < Math.min(lt, 5); r++) {
-    const y = top + 6 + r * 7;
-    if (y > 70) break;
-    w += `<rect x="24" y="${y}" width="8" height="4" rx="1" fill="#fff" opacity=".55"/><rect x="48" y="${y}" width="8" height="4" rx="1" fill="#fff" opacity=".55"/>`;
-  }
-  const flag =
-    t === 'hq' ? `<path d="M40 ${top - 8}v-20" stroke="#5a3a1a" stroke-width="2"/>${svgFlag(40, top - 28)}` : '';
-  return `<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="52" cy="84" rx="38" ry="9" fill="#000" opacity=".2"/>${
-    l === 0
+  let art = '';
+  if (l > 0)
+    try {
+      const [a0, dk0] = B[t].col,
+        wall = CTHF(vcity()).wall,
+        bi: any = t === 'hq' ? E.brandInfo(S) : null;
+      art = buildingIcon({
+        t,
+        lvl: l,
+        a: mix(a0, wall, t === 'hq' || t === 'sales' ? 0.38 : 0.2),
+        dk: mix(dk0, wall, 0.18),
+        arch: ARC(),
+        sector: S.sector,
+        goods: !!goods(),
+        brand: bi ? bi.color : undefined,
+        sign: SGN,
+        stall: (STALL as any)[CC()] || 'CAFE',
+      });
+    } catch (e) {
+      art = '';
+    }
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="91" rx="38" ry="7" fill="#000" opacity=".22"/>${
+    art ||
+    (l === 0
       ? '<path d="M20 80h60M26 80V50M74 80V50M20 56h60" stroke="#c98a3e" stroke-width="4" fill="none"/>'
-      : `
- <path d="M62 ${top}L80 ${top - 8}V72L62 80Z" fill="${b}"/><rect x="18" y="${top}" width="44" height="${h}" rx="2" fill="${a}"/>
- <path d="M18 ${top}L36 ${top - 8}H80L62 ${top}Z" fill="${a}"/><path d="M18 ${top}L36 ${top - 8}H80L62 ${top}Z" fill="#fff" opacity=".35"/>
- <rect x="18" y="${top}" width="44" height="2" fill="#fff" opacity=".5"/>${w}<rect x="34" y="68" width="12" height="12" rx="2" fill="#000" opacity=".3"/>
- <circle cx="71" cy="${top + 14}" r="8" fill="#fff" opacity=".9"/><text x="71" y="${top + 17.5}" font-family="Atkinson Hyperlegible Next,sans-serif" font-size="${bglyph(t).length > 2 ? 6 : 10}" text-anchor="middle" fill="${b}">${esc(bglyph(t))}</text>${flag}`
+      : `<path d="M62 44L80 36V72L62 80Z" fill="${B[t].col[1]}"/><rect x="18" y="44" width="44" height="36" rx="2" fill="${B[t].col[0]}"/><path d="M18 44L36 36H80L62 44Z" fill="${B[t].col[0]}"/>`)
   }</svg>`;
 }
 

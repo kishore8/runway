@@ -128,3 +128,10 @@ One row for each kind of building, never one per building, so the list is as lon
 Order: what needs you, what you have, what is not built yet, what opens later. Copies of a kind are grouped by level
 ("3 at L4"), never numbered. Each row carries its one next step with the price. A step the game would refuse is shown
 switched off with how much is missing, and the bank reserve is explained once at the top.
+
+## Building icons are drawn from the 3D models
+
+`lib/client/building-icon.ts` repeats each 3D model part for part (same sizes, positions, colours, sign words) and
+paints it as a small SVG seen from the front right. The sector facility in `facilities.ts` is called as it is, with a
+drawing kit in place of the 3D one. When a model changes in `mkBld`, `archBld` or `dispatchHub`, change its copy in
+`parts()` in that file, or the icon and the city drift apart.
