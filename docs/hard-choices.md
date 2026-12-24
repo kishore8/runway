@@ -96,3 +96,7 @@ When one option clearly out-gains everything beside it, the difference costs som
 ## How effects are shown
 
 No arrows on screen. Morale and hype are a small meter with words: where you stand and where the choice leaves you ("tired → steady"). Everything else is said in words (`lib/engine/effect-words.ts`). `preview.ts` still writes the arrow form, which tests and audits read. Gains are not green and losses are not red, so there is no colour to chase.
+
+## Where the options sit
+
+Every option is on screen when a decision opens, and complete where it stands: nothing to scroll to, nothing to open, one tap to choose. Desktop puts the story on the left and the options on the right. A phone shows each option as its name, one line for chance and price, and a line each for what it gives and takes; when the screen is short, the story is cut ("Read it all"), never the options. Rules: `lib/client/decide-fit.ts`, styles: `app/decide.css`.
