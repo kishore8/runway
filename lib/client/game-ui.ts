@@ -370,18 +370,43 @@ const viewD = () => {
     const aspect = Math.max(0.3, ((W.width || innerWidth) - 2 * Math.abs(W.vo || 0)) / (W.height || innerHeight));
     // Leave the outside boulevard in frame on phones, tighten the first desktop campus.
     const density = innerWidth > 900 && ring <= 3 ? 0.87 : 1;
-    /* on a phone the whole of the land you own leaves two small buildings lost in a field: frame what is built, and
-       pull back as it grows */
+    /* on a phone, fit what is built into the strip of scene the bars and panels leave clear */
     if (innerWidth <= 760) {
-      const built = Math.max(
-        1,
-        ...(S.b || []).filter((b: any) => cityOf(b.i) === vcity()).map((b: any) => ringOf(b.i)),
-      );
-      return Math.min(160, (Math.min(ring, built) + 1.15) * SP * Math.max(3.1, 3.1 / aspect));
+      const g = builtBox(),
+        half = (Math.max(g.w, g.d) * 1.2 * 0.56 + g.h * 0.83) / 2,
+        strip = Math.max(0.24, (W.visH || innerHeight * 0.45) / (W.height || innerHeight));
+      return Math.min(160, Math.max(15, Math.max((half * 0.95) / strip, (Math.max(g.w, g.d) * 0.62) / aspect) / 0.344));
     }
     return Math.min(160, (ring + 2) * SP * Math.max(3.62, 4.08 / aspect) * density);
   } catch {
     return VIEWD0;
+  }
+};
+/* the block your buildings stand on in the city on screen, and how tall it is */
+const builtBox = () => {
+  const list = (S.b || []).filter((b: any) => cityOf(b.i) === vcity());
+  if (!list.length) return { x: 0, z: 0, w: SP * 2, d: SP * 2, h: 2 };
+  const at = list.map((b: any) => tilePos(b.i)),
+    xs = at.map((p: any) => p[0]),
+    zs = at.map((p: any) => p[1]),
+    lo = (a: any) => Math.min(...a) - SP / 2,
+    hi = (a: any) => Math.max(...a) + SP / 2;
+  return {
+    x: (lo(xs) + hi(xs)) / 2,
+    z: (lo(zs) + hi(zs)) / 2,
+    w: hi(xs) - lo(xs),
+    d: hi(zs) - lo(zs),
+    h: Math.min(14, Math.max(...list.map((b: any) => bh(b)))),
+  };
+};
+/* where the camera rests: the middle of the land, or on a phone the middle of what stands on it */
+const homeView = (): any => {
+  if (S?.phase !== 'hq' || innerWidth > 760) return { x: 0, z: 0 };
+  try {
+    const g = builtBox();
+    return { x: g.x, y: g.h * 0.42, z: g.z };
+  } catch (e) {
+    return { x: 0, z: 0 };
   }
 };
 /* a lower angle on phones shows fronts and people instead of roofs; it rises as the campus fills */
@@ -6761,7 +6786,7 @@ function sync3D() {
       W.turn = null;
     }
     W.frameStart = vcity();
-    W.goal = { x: 0, z: 0 };
+    W.goal = homeView();
   }
   if (ph !== 'hq') W.frameCity = null;
   const want = (done('incorp') || site != null) && !campus && ph !== 'intro' ? S.co : '';
@@ -7393,7 +7418,7 @@ function loop3D(t: any) {
   if (W.auto && !W.drag && !RM) W.yaw += dt * 0.06;
   if (W.spotlight > 0) {
     W.spotlight = Math.max(0, W.spotlight - dt);
-    if (!W.spotlight && !W.drag) W.goal = { x: 0, z: 0 };
+    if (!W.spotlight && !W.drag) W.goal = homeView();
   }
   if (W.turn != null && !W.drag) {
     W.yaw += (W.turn - W.yaw) * (RM ? 1 : ease(9));
@@ -12821,6 +12846,28 @@ function layoutStage() {
         top = Math.max(0, tb - er.top),
         bot = Math.min(er.height, br.top - er.top);
       if (bot - top > 120) W.vy = Math.round(Math.max(0, er.height / 2 - (top + bot) / 2) * 0.85);
+      if (S?.phase === 'hq' && innerWidth <= 760) {
+        /* the campus: the notes under the bar and the Overview panel (or its folded button) cover the scene too */
+        const seen = (q: string) =>
+          [...document.querySelectorAll(q)]
+            .filter((e: any) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed')
+            .map((e: any) => e.getBoundingClientRect())
+            .filter((r) => r.width > 60 && r.height > 8);
+        const notes = seen('#sh, #ticker, [data-act="coach"], [data-act="speed"]')
+            .filter((r) => r.top < er.top + er.height * 0.35)
+            .map((r) => r.bottom - er.top),
+          panels = seen('#side, #below, [data-act="sideTog"]')
+            .filter((r) => r.top > er.top + er.height * 0.2)
+            .map((r) => r.top - er.top);
+        const t2 = Math.max(top, ...notes.filter((v) => v < er.height * 0.4)),
+          b2 = Math.min(er.height, ...panels);
+        if (b2 - t2 > 90) {
+          const was = W.visH || 0;
+          W.vy = Math.round(er.height / 2 - (t2 + b2) / 2);
+          W.visH = b2 - t2;
+          if (Math.abs(was - W.visH) > 24 && !W.goal.tour) W.goalDist = viewD();
+        }
+      }
     }
     if (S?.phase === 'hq' && (W.frameWidth !== innerWidth || W.frameHeight !== innerHeight || oldOffset !== W.vo)) {
       W.frameWidth = innerWidth;
@@ -12837,7 +12884,7 @@ if (typeof window !== 'undefined') {
   if (typeof ResizeObserver !== 'undefined')
     setTimeout(() => {
       const ro = new ResizeObserver(() => layoutStage());
-      ['#bar', '#sh', '#below', '#ticker', '#hud'].forEach((q) => {
+      ['#bar', '#sh', '#below', '#ticker', '#hud', '#side'].forEach((q) => {
         const e: any = document.querySelector(q);
         if (e) ro.observe(e);
       });
@@ -16938,7 +16985,7 @@ const A: any = {
       const home = S.phase === 'garage';
       W.spotlight = 0;
       W.turn = home ? 0.43 : 0.56;
-      W.goal = { x: home ? 1 : 0, z: 0 };
+      W.goal = home ? { x: 1, z: 0 } : homeView();
       W.goalDist = viewD();
       W.goalPitch = home ? 0.57 : viewP();
     }
@@ -17300,7 +17347,7 @@ const A: any = {
     LM = null;
     if (P && SERVER_INFO.includes(P.k)) send({ type: 'dismiss' });
     if (W.on) {
-      W.goal = { x: 0, z: 0 };
+      W.goal = homeView();
       W.goalDist = viewD();
       W.goalPitch = viewP();
       W.tkey = '';
