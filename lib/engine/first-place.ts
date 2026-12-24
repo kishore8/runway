@@ -65,5 +65,11 @@ export const PLACES: Record<string, [Place, Place, Place]> = {
     p('A board at a busy junction', 2, 0, 9, 6, 'Everyone stuck at the light reads it twice.', 'Your phone rang before the glue was dry.', 'Someone read your board at the traffic light'),
   ],
 };
+/* the addresses above are Indian; other countries keep these until they have their own */
+const ANYWHERE: [Place, Place, Place] = [
+  p('Home lane', 0, 0, 0, 0, 'Use the spare room. Keep all your cash for your first order.', 'The dining table is your first desk. You kept the rest of your savings.', 'A neighbour shared your number'),
+  p('Shared courtyard', 1, 8, 0, 0, 'Share equipment and a lunch table with the team next door.', 'The neighbours brought over two chairs and a pot of tea.', 'The team in the courtyard sent someone over'),
+  p('Market road', 2, 0, 10, 0, 'Put your name where customers walk past every morning.', 'Someone stopped to read your sign before you even opened.', 'Someone saw your sign on Market road'),
+];
 /** By sector first, then by the kind of business. */
-export const placesFor = (sector: string, arch: string) => PLACES[sector] || PLACES[arch] || PLACES.software;
+export const placesFor = (sector: string, arch: string, india = true) => (india ? PLACES[sector] || PLACES[arch] || PLACES.software : ANYWHERE);

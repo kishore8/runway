@@ -17861,7 +17861,7 @@ export function workplaceInfo(s: GameState) {
   if (s?.phase !== 'garage' || s.mi !== 0 || s.card !== 'cofounder' || s.out || s.mv || !s.workplace) return null;
   const unit = s.workplace.unit;
   /* the three first addresses follow the trade (first-place.ts); the first is always free */
-  const sites = placesFor(String(s.sector), archFor(String(s.sector), sec()?.base)).map((x) => ({
+  const sites = placesFor(String(s.sector), archFor(String(s.sector), sec()?.base), !PK).map((x) => ({
     ...x,
     /* read out: the note once the sign is up, and how the first buyer heard of you */
     cost: x.units * unit,
