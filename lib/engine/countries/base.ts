@@ -24,15 +24,16 @@ export const COMMON: [string, string][] = [
   ['Placement interviews start', 'Graduate job interviews start'], ['skipped placement week', 'skipped graduate recruiting week'], ['placement season', 'graduate recruiting season'],
   ['campus placements', 'graduate job offers'], ['skipping placements', 'skipping the job interviews'], ['and a marriage proposal is waiting on hold', 'and your aunt keeps asking about "your plans"'],
   ['Monsoon Partners', 'Northwind Partners'], ['Monsoon', 'Storm'], ['monsoon', 'storm'], ['Goa offsite', 'Beach offsite'], ['Big Billion Days and Great [A-Z][a-z]+ Festival are', 'The big online sales are'], ['Your warehouse in Bhiwandi', 'Your warehouse'], ['saree', 'best outfit'], ['[Aa]unty', 'Mom'], ['\\bmetro\\b', 'big-city'], ['\\bMetro\\b', 'Big-city'], ['housing society', 'residents\' association'], ['Ghats', 'hills'], ['dosa', 'pancake'], ['Biryani', 'Pizza'], ['biryani', 'pizza'], ['Western big-city', 'western'], ['\\bbandh\\b', 'strike'], ['\\bjugaad\\b', 'hack'], ['\\bpuja\\b', 'ceremony'], ['society secretary', 'association president']];
-const numUnit: Record<string, number> = { crore: 1e7, Cr: 1e7, lakh: 1e5, L: 1e5, k: 1e3, K: 1e3 };
+const numUnit: Record<string, number> = { 'lakh crore': 1e12, 'lakh Cr': 1e12, crore: 1e7, Cr: 1e7, lakh: 1e5, L: 1e5, k: 1e3, K: 1e3 };
 
 export function fmtI(n: number): string {
   n = Math.round(n); const a = Math.abs(n), s = n < 0 ? '-' : '';
   const f = (x: number, d: number) => String(parseFloat(x.toFixed(d)));
+  if (a >= 1e12) return s + (a >= 1e15 ? Math.round(a / 1e12).toLocaleString('en-US') : f(a / 1e12, a >= 1e13 ? 1 : 2)) + 'T';
   return a >= 1e9 ? s + f(a / 1e9, a >= 1e10 ? 1 : 2) + 'B' : a >= 1e6 ? s + f(a / 1e6, a >= 1e7 ? 1 : 2) + 'M' : a >= 1e3 ? s + f(a / 1e3, a >= 1e5 ? 0 : 1) + 'k' : String(n);
 }
 
-const AMT = /(−|-)?₹\s?(\d[\d,]*(?:\.\d+)?)\s?(crore|lakh|Cr|L|k|K)?(?![A-Za-z])(?:\s?[–-]\s?(\d[\d,]*(?:\.\d+)?)\s?(crore|lakh|Cr|L|k|K)?(?![A-Za-z]))?/g;
+const AMT = /(−|-)?₹\s?(\d[\d,]*(?:\.\d+)?)\s?(lakh crore|lakh Cr|crore|lakh|Cr|L|k|K)?(?![A-Za-z])(?:\s?[–-]\s?(\d[\d,]*(?:\.\d+)?)\s?(lakh crore|lakh Cr|crore|lakh|Cr|L|k|K)?(?![A-Za-z]))?/g;
 
 export function money(p: Pick<Pack, 'sym' | 'm'>, v: number): string {
   return (v < 0 ? '−' : '') + p.sym + fmtI(Math.abs(v) * p.m);
@@ -51,7 +52,7 @@ export function loc(p: Pack, t: string): string {
     if (n2) out += '–' + p.sym + fmtI(one(n2, u2 || u1) * p.m);
     return out;
   });
-  s = s.replace(/(\d[\d.,]*)\s?(lakh|crore)s?\b/g, (_m, n, u) => fmtI(Number(n.replace(/,/g, '')) * numUnit[u]));
+  s = s.replace(/(\d[\d.,]*)\s?(lakh crore|lakh|crore)s?\b/g, (_m, n, u) => fmtI(Number(n.replace(/,/g, '')) * numUnit[u]));
   // grammar after word swaps: 'an IPL' -> 'an the Pro League', 'the IPL' -> 'the the NPFL', 'a CA' -> 'a accountant', 'north India' -> 'north the UAE'
   s = s.replace(/\b([Aa])n the\b/g, (_m, a) => (a === 'A' ? 'The' : 'the')).replace(/\b([Tt]he) the\b/g, '$1').replace(/\bFinals final\b/g, 'Finals').replace(/\ba accountant\b/g, 'an accountant').replace(/\bin north the ([A-Z]\w*)/g, 'in the north of the $1')
     .replace(/\b(grocery shop|provision store|provision shop|corner shop|corner store) stores\b/g, '$1s');

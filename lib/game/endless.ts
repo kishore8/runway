@@ -1,4 +1,5 @@
 import 'server-only';
+import { dbInt } from '@/lib/game/db-int';
 import { adminClient } from '@/lib/supabase/server';
 import { levelOf, LEVELS, PERKS, repFor, bindView, defense, empireInfo, type GameState, type GameEvent } from '@/lib/engine/core';
 import { weekOf } from '@/lib/game/league-rank';
@@ -155,14 +156,14 @@ export async function recordCompany(userId: string, gameId: string, state: GameS
       country: s.country || 'in',
       city: s.city,
       sector: s.sector,
-      value: Math.round(info.value || 0),
+      value: dbInt(info.value),
       listed: !!s.listed,
       generation: s.gen || 1,
       updated_at: new Date().toISOString(),
       ...(slot !== 'main' ? { slot } : {}), // the column comes with migration 019; main is its default
     });
     // First value seen this week = the start line for private leagues (migration 012). Ignored if it already exists.
-    await db().from('company_week').upsert({ game_id: gameId, week: weekOf(), start_value: Math.round(info.value || 0) }, { onConflict: 'game_id,week', ignoreDuplicates: true });
+    await db().from('company_week').upsert({ game_id: gameId, week: weekOf(), start_value: dbInt(info.value) }, { onConflict: 'game_id,week', ignoreDuplicates: true });
   } catch {
     /* table missing or a transient error: rankings are best effort */
   }
