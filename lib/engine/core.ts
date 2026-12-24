@@ -20030,7 +20030,7 @@ export function injectShock(state: GameState, sh: Shock, now: number) {
 }
 /** What is moving the running costs from outside, for the Finances screen. */
 export const shocksNow = () =>
-  (S?.shocks || [])
+  (S?.tradeHits || [])
     .filter((x: any) => x.until > (S.mi || 0))
     .map((x: any) => ({ n: x.n, pct: x.pct, left: x.until - (S.mi || 0) }));
 

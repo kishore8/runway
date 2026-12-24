@@ -58,3 +58,12 @@ test('passing it on raises the price', () => {
   const r = E.act(s, { type: 'ev', i }, now() + 1000).state as any;
   assert.ok(r.lev.price > (saved.lev?.price || 1));
 });
+
+test('the campus shows what is moving the costs, also in a company that has lived through downturns', () => {
+  const s = E.injectShock({ ...saved, shocks: 3 } as any, steel, now()).state as any;
+  const r = E.act(s, { type: 'ev', i: 0 }, now() + 1000).state as any;
+  E.bindView(r);
+  assert.deepEqual(E.shocksNow().map((x: any) => [x.n, x.pct, x.left]), [['Steel is dearer', 18, 5]]);
+  E.bindView({ ...saved, shocks: 3 } as any);
+  assert.deepEqual(E.shocksNow(), []);
+});
