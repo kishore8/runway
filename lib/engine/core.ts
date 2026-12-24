@@ -47,6 +47,7 @@ import * as MK from './market.ts';
 import { negotiation } from './negotiation.ts';
 import * as LS from './listing.ts';
 import * as Worth from './share-value.ts';
+import { concerns, costMul, shockCard, type Shock } from './shock.ts';
 import { placesFor } from './first-place.ts';
 import { leads as deckLeads, type Lead } from './deck-lead.ts';
 import { missingSides, type Seen as OptionSeen } from './opportunity.ts';
@@ -4612,7 +4613,8 @@ const opsCost = () =>
       ((1 - GMR()) * (1 + (cityMul('ops') - 1) * 0.25) + 0.06 * cityMul('ops')) *
       opsCut() *
       (S.opsAdj || 1) *
-      (S.opsTemp && S.opsTemp.until > (S.mi || 0) ? S.opsTemp.mul : 1),
+      (S.opsTemp && S.opsTemp.until > (S.mi || 0) ? S.opsTemp.mul : 1) *
+      costMul(S.tradeHits, S.mi || 0),
   ) +
   lev().budget +
   divCost() +
@@ -9949,6 +9951,10 @@ function sidesOf(c: any, m?: any) {
   e.opsCut = c.opsCut;
   e.opsPct = c.opsPct;
   e.slow = c.slow;
+  if (c.shock)
+    (c.shock.pct > 0 ? e.con! : e.pro!).push(
+      `running costs ${c.shock.pct > 0 ? 'up' : 'down'} ${Math.abs(c.shock.pct)}% for ${c.shock.months} months`,
+    );
   e.build = !!c.build;
   const role =
     c.hire ||
@@ -10423,6 +10429,20 @@ function evChoose0(i: any) {
     }
     if (c.board) S.boardConf = clamp((S.boardConf || 0) + c.board, -30, 30);
     if (c.levB) lev().budget = Math.round((lev().budget * c.levB) / 1000) * 1000;
+    {
+      /* news that hit the whole trade: the running costs move for some months (shock.ts) */
+      const h = r.shock || c.shock;
+      if (h) {
+        S.tradeHits = [
+          ...(S.tradeHits || []).filter((x: any) => x.until > (S.mi || 0)),
+          { n: M.e.title, pct: h.pct, until: (S.mi || 0) + h.months },
+        ];
+        log(
+          `Running costs ${h.pct > 0 ? 'up' : 'down'} ${Math.abs(h.pct)}% for ${h.months} months: ${M.e.title}.`,
+          h.pct > 0 ? 'bad' : 'good',
+        );
+      }
+    }
     if (c.bp) {
       const lr = lastM();
       S.bp = {
@@ -19971,6 +19991,48 @@ export function grantBoost(state: GameState, secs: number, now: number) {
   snd('coin');
   return finish(now);
 }
+
+/** News for a whole trade, sent from the admin page: each campus company it concerns meets it once, as a decision. */
+export function injectShock(state: GameState, sh: Shock, now: number) {
+  bind(clone(state));
+  const ts = S.ts,
+    seen = (S.tradeSeen = S.tradeSeen || []);
+  const done = () => {
+    const r = finish(now);
+    S.ts = ts;
+    return r;
+  };
+  /* wait for a quiet moment instead of replacing a decision that is already open */
+  if (S.phase !== 'hq' || !S.clim || seen.includes(sh.id) || !concerns(sh, S.sector) || M || S.pendingEv) return done();
+  seen.push(sh.id);
+  if (seen.length > 40) seen.shift();
+  const L = lev();
+  setM({
+    k: 'event',
+    e: {
+      ...shockCard(sh, {
+        co: S.co,
+        users: U().toLowerCase(),
+        cash: campaignCash(S),
+        costs: Math.max(20000, opsCost() - L.budget),
+        runway: runwayM(),
+        profitable: !(netBurn() > 0),
+        heads: heads(),
+        price: L.price || 1,
+        rival: S.rival?.n || '',
+        rivalStr: S.rival?.str || 0,
+        money,
+      }),
+      why: `Why now: this is hitting every ${sec().name.toLowerCase()} company this week.`,
+    },
+  });
+  return done();
+}
+/** What is moving the running costs from outside, for the Finances screen. */
+export const shocksNow = () =>
+  (S?.tradeHits || [])
+    .filter((x: any) => x.until > (S.mi || 0))
+    .map((x: any) => ({ n: x.n, pct: x.pct, left: x.until - (S.mi || 0) }));
 
 /** A weekly live event written from real news. Shown once per company. */
 /** This week's real-news event, shown once. The news is from one country (India unless it says otherwise), so only companies there get it. */
