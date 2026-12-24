@@ -54,3 +54,44 @@
 }
 /* every width: the service prompt never sits flush against the row under it */
 body.stage .shell.ph-hq #below>.rw-visit+.city-dock{margin-top:8px}
+
+/* The strips under the city, on a phone. Each is one line: the month that closed is one tap to Finances, and what is coming
+   slides sideways. Together they used to cover half the city. */
+@media (max-width:760px){
+ body.stage .shell.ph-hq #below .month-closed{position:relative;flex-wrap:nowrap;gap:0 12px;padding:9px 30px 9px 12px;font-size:13px;white-space:nowrap;overflow:hidden}
+ body.stage .shell.ph-hq #below .month-closed>span:nth-of-type(1){display:none}
+ body.stage .shell.ph-hq #below .month-closed .btn[data-act=fin]{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;opacity:0}
+ body.stage .shell.ph-hq #below .month-closed::after{content:"";position:absolute;right:14px;top:50%;width:7px;height:7px;margin-top:-4px;border:solid #b5c6dd;border-width:2px 2px 0 0;transform:rotate(45deg)}
+ body.stage .shell.ph-hq #below .month-closed .btn[data-act=ops]{display:none}
+ body.stage .shell.ph-hq #below .month-coming{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:6px 12px;white-space:nowrap}
+ body.stage .shell.ph-hq #below .month-coming>*{flex:none}
+ body.stage .shell.ph-hq #below .month-coming .btn{width:auto;min-height:32px;padding:4px 10px}
+ body.stage .shell.ph-hq #below .offer-bar{padding:6px 8px 6px 12px}
+ /* a message to answer is already the next step at the top and the number on Inbox: not a third time here */
+ body.stage .shell.ph-hq #below .month-coming .btn,body.stage .shell.ph-hq #below .month-coming:not(:has(span)){display:none}
+ body.stage .shell.ph-hq #below .fcast .fc-head>.muted{font-size:13px}
+ body.stage .shell.ph-hq #below .now-strip{display:flex;flex-wrap:nowrap;align-items:stretch;gap:8px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory}
+ body.stage .shell.ph-hq #below .now-strip .now-h{display:none}
+ body.stage .shell.ph-hq #below .now-strip .now-item{flex:0 0 86%;width:auto;margin:0;scroll-snap-align:start}
+ body.stage .shell.ph-hq #below .now-strip .now-item:only-of-type{flex-basis:100%}
+ /* over an open page a notice is one line, so it never hides what you are reading */
+ body.sheet-open .note .nt-t{-webkit-line-clamp:1}
+ body.sheet-open .note{padding-block:8px!important}
+}
+#side .row>.btn:last-child:nth-child(3),#sheet .co-now .row>.btn:last-child:nth-child(3){grid-column:1/-1}
+
+/* an outlook that warns is not green */
+#below .fcast:not(.good){border-left-color:var(--dn)}
+
+/* The tab you are on is the lit one. A tab with something waiting has its number; it no longer looks selected as well. */
+@media (max-width:760px){
+ #tabbar>.btn,#tabbar>details>summary{color:#c9d6e8!important}
+ body:has(#modal.on #sheet[data-room=inbox]) #tabbar>[data-act=inbox],
+ body:has(#modal.on #sheet:is([data-room=depts],[data-room=co])) #tabbar>[data-act=depts],
+ body:has(#modal.on #sheet[data-room=fin]) #tabbar>[data-act=fin]{color:var(--acc,#ffbc59)!important}
+ /* the close button keeps its own corner: nothing slides under it */
+ #modal #sheet:has(>.xclose)>h2:first-of-type{min-height:50px;padding-right:56px;box-sizing:border-box}
+}
+@media (max-width:760px){#sheet .ye-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}#sheet .ye-stats>*{padding:8px 9px!important}#sheet .ye-stats b{font-size:15px}}
+/* a full-width button says its word in the middle */
+#sheet>.btn:not(:has(>small,.choices)),#sheet>.row>.btn:not(:has(>small)){justify-content:center;text-align:center}
