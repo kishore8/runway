@@ -143,3 +143,23 @@
 - Refunds (`refund.processed`) take the pack's gems back, never below zero.
 - Purchase records survive account deletion, unlinked from the account (8-year tax retention).
 - Tests: `tests/payments.test.ts` (signatures, prices) and `db-check.sql` (exactly-once crediting, wrong amount, refunds, retention).
+
+## Audit, 24 December 2026
+
+### Fixed in this audit
+- **A typed move could end its own quotes in the AI judge's prompt.** The prompt puts the founder's move between three quote marks. The old clean-up replaced three in a row with one, once, so five in a row came out as three: the end mark. Whatever followed read as the game's own instructions. `fenceMove` in `lib/ai/fence.ts` now leaves no two quote marks in a row (not even with invisible characters between them) and none at the ends, and keeps the move to one line.
+- **A name could end the story's quotes.** The story a move answers sits between single quote marks, and stories carry names players typed: this company's, and a league friend's name and company when they are your rival ("…'s … cuts prices"). Quote marks inside the story now become apostrophes. An adviser question can no longer close its `<question>` tag either.
+- **The AI could return effects no prompt offers.** The engine limits how far each effect moves, but it accepted two the judge is never offered (`opsPct`, `budgetPct`). One judged move returning `opsPct: -20` cut running costs by a fifth from then on. The answer's schema in `lib/ai/gm.ts` now keeps only the names the prompt lists. `tests/ai-fence.test.ts` fails if the list and the prompt drift apart.
+
+### Checked and fine
+- Every route under `app/api` either needs a signed-in player (rate limit per player) or is a public read or report (rate limit per address). The exceptions have their own lock and no rate limit: the two cron routes (secret), the payment webhook (signature) and the admin route (admin only). Both admin pages return 404 to anyone not in `ADMIN_EMAILS`.
+- Player-typed and AI-written text is escaped on its way into the page (`esc` in `lib/client/game-ui.ts`); toasts and the coach line are set as text.
+- No secret is read in a file the browser loads. Every table has row level security on, and the code reads and writes through the server only, as the migrations assume.
+- `npm audit --omit=dev --audit-level=high` on `main`: 0 vulnerabilities.
+
+### Still open
+1. **Guests are treated as signed-in players.** The middleware hands routes the player's id and email but not whether they are a guest, so `/api/me` always answers `guest: false`. The start screen tells a guest "Signed in with Google" and offers "Sign out" (which loses a guest company), the in-game "save to Google" prompts never show, and the guest check in `/api/payments/order` never fires.
+2. **A team vote sends co-founders' account ids to the browser** (`state.vote.by`, `.yes`, `.no`). The screen needs only the counts.
+3. **The sign-in check is a network call on every request** (`auth.getUser()` in `middleware.ts`).
+4. **The Content Security Policy allows inline scripts**, so it would not stop a script that got past the escaping.
+5. **Most routes read the whole request body before checking it.** Only `/api/game/action`, `/api/india` and the payment webhook set their own size limit; the rest rely on the platform's.
