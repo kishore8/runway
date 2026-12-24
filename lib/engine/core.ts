@@ -10769,7 +10769,9 @@ export function spendInfo(kind: 'hire' | 'build' | 'upgrade', id: any): Spend.Af
   if (kind === 'upgrade' ? !b : !B[id]) return null;
   const c = b ? cost(b.t, b.lvl + 1) : cost(id, 1),
     f = fundingPreview(-c, noticePayroll());
-  return Spend.after(c, f.cash, f.months, costs, money);
+  const x = Spend.after(c, f.cash, f.months, costs, money);
+  /* the same reserve cashKeep() enforces when the order is placed */
+  return S.clim ? Spend.held({ ...x, left: S.cash - c }, Math.round(Math.max(0, burn())), money) : x;
 }
 /** What calling it off would return, for the row that offers it. */
 export function refundInfo(kind: 'hire' | 'build', id: any): { back: number; what: string } | null {
