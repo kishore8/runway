@@ -32,6 +32,7 @@ import { LATER, RARE, RELIEF } from './consequences.ts';
 import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { standout } from './standout.ts';
+import { keepsakes, putUp } from './keepsakes.ts';
 import { ORIGINS, originFor } from './origins.ts';
 import { TRAITS, TRAIT_KEYS, ASKS, AWAY, REMEMBERS, PASSED } from './people.ts';
 import { WORLD, weekOfDay, worldOfWeek } from './world.ts';
@@ -14261,6 +14262,11 @@ function takeSurprise() {
   if (S.stats.surprise % 5 === 0) celebrate('sur', 'Lucky streak!', `${S.stats.surprise} surprises found`, null);
 }
 
+/* ---------- keepsakes: what the company has earned to put on its campus (keepsakes.ts) ---------- */
+export const keepsNow = () =>
+  S
+    ? keepsakes(S, { people: S.phase === 'hq' ? heads() + staffN() : 0, round: (i) => GOALS[i]?.n || 'the last round' })
+    : [];
 /* ---------- the group: second ventures, acquisitions, mergers, rebrands, spin-offs, sales ---------- */
 const MAXDIV = 8;
 const BRANDS = [
@@ -18500,6 +18506,17 @@ const ACTIONS = {
     return upgrade(i, a.on === true);
   },
   floor: (a: any) => addFloor(a.id),
+  keep: (a: any) => {
+    /* a keepsake goes up: no money, a small lift for the people who were there (keepsakes.ts) */
+    const k = putUp(S, String(a.id), keepsNow());
+    if (!k) return 'nothing to put up';
+    S.morale = clamp(S.morale + 1);
+    log(`${k.n}: ${k.why}`, 'good');
+    toast(`${k.n}: it is up.`);
+    snd('ok');
+    save();
+    render();
+  },
   buyRival: () => buyRival(),
   taps: (a: any) => {
     const tc = Array.isArray(a.tc) && a.tc.length === 8 ? a.tc.map((x: any) => int(x, 0, 999) || 0) : null;

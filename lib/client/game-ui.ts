@@ -6296,6 +6296,118 @@ function syncWeather() {
   }
   W.sc.add(W.weather);
 }
+/* keepsakes stand in a row along the front edge of your land, oldest nearest the gate (lib/engine/keepsakes.ts) */
+function keepMesh(id: string, n: number, i: number) {
+  const g = new THREE.Group(),
+    wood = 0xb6784c,
+    ink = 0x334962,
+    gold = 0xf0b23c,
+    brand = E.brandInfo ? T3(() => new THREE.Color((E.brandInfo(S) as any).color).getHex(), 0x4f6fd6) : 0x4f6fd6;
+  if (id === 'tree') {
+    const h = 0.55 + Math.min(6, n - i) * 0.13; // the first one planted is the tallest
+    g.add(cyl(0.05, 0.07, h, wood, 0, h / 2, 0, 7));
+    const leaf = new THREE.IcosahedronGeometry(0.24 + h * 0.16, 0);
+    g.add(meshAt(leaf, mat([0x5b9f63, 0xe888a3, 0xf0a552, 0x7cb668][i % 4]), 0, h + 0.18, 0, true));
+  } else if (id === 'sign') {
+    const arms = Math.min(6, n),
+      h = 0.7 + arms * 0.2;
+    g.add(cyl(0.045, 0.055, h, wood, 0, h / 2, 0, 8));
+    for (let k = 0; k < arms; k++) {
+      const b = signBoard((S.cities || [])[(S.cities || []).length - 1 - k] || '', '#f3dfb7', '#33291d', 0.86, 0.17);
+      b.position.set(k % 2 ? 0.26 : -0.26, h - 0.12 - k * 0.2, 0.06);
+      b.material.side = THREE.DoubleSide;
+      b.rotation.y = k % 2 ? 0.35 : 0.75;
+      g.add(b);
+    }
+  } else if (id === 'case') {
+    g.add(box(0.4, 0.42, 0.4, ink, 0, 0.21, 0));
+    g.add(box(0.2, 0.2, 0.2, [brand, 0xf17851, 0x55b5b3, 0xf4c152][i % 4], 0, 0.55, 0));
+    const glass = new THREE.MeshStandardMaterial({ color: 0xcfe8f5, transparent: true, opacity: 0.32, roughness: 0.1 });
+    g.add(meshAt(new THREE.BoxGeometry(0.36, 0.36, 0.36), glass, 0, 0.61, 0, false));
+  } else if (id === 'stone') {
+    g.add(cyl(0.26, 0.28, 0.07, 0xd9c7a4, 0, 0.05, 0, 9));
+    g.add(cyl(0.12, 0.12, 0.02, gold, 0, 0.1, 0, 12));
+  } else if (id === 'bikes') {
+    for (let k = 0; k < Math.min(5, n + 1); k++) {
+      const x = k * 0.17 - Math.min(5, n + 1) * 0.08;
+      for (const z of [-0.14, 0.14]) {
+        const w = meshAt(new THREE.TorusGeometry(0.11, 0.018, 6, 14), mat(0x2b3442), x, 0.14, z, true);
+        w.rotation.y = Math.PI / 2;
+        g.add(w);
+      }
+      g.add(box(0.03, 0.05, 0.3, [0xd34e51, 0x3f7fd0, 0xf0b23c, 0x4a9d6b, 0x9f5162][k % 5], x, 0.26, 0));
+    }
+  } else if (id === 'bench') {
+    g.add(box(0.8, 0.06, 0.26, 0x8d96a3, 0, 0.26, 0));
+    g.add(box(0.8, 0.22, 0.05, 0x8d96a3, 0, 0.44, -0.12));
+    g.add(box(0.06, 0.24, 0.24, ink, -0.32, 0.12, 0));
+    g.add(box(0.06, 0.24, 0.24, ink, 0.32, 0.12, 0));
+  } else if (id === 'bell') {
+    for (const x of [-0.26, 0.26]) g.add(box(0.07, 0.9, 0.07, 0x7a2f22, x, 0.45, 0));
+    g.add(box(0.7, 0.08, 0.1, 0x7a2f22, 0, 0.92, 0));
+    g.add(cyl(0.08, 0.19, 0.26, gold, 0, 0.68, 0, 16));
+    g.add(meshAt(new THREE.SphereGeometry(0.05, 8, 6), mat(0x6b4b16), 0, 0.53, 0, true));
+  } else if (id === 'horn') {
+    const c = 0xc9b8d8;
+    g.add(box(0.46, 0.22, 0.2, c, 0, 0.42, 0));
+    for (const [x, z] of [
+      [-0.17, -0.06],
+      [-0.17, 0.06],
+      [0.17, -0.06],
+      [0.17, 0.06],
+    ])
+      g.add(box(0.06, 0.32, 0.06, c, x, 0.16, z));
+    g.add(box(0.12, 0.3, 0.14, c, 0.24, 0.62, 0));
+    g.add(box(0.24, 0.13, 0.14, c, 0.32, 0.78, 0));
+    const horn = meshAt(new THREE.ConeGeometry(0.035, 0.26, 7), mat(gold), 0.3, 0.97, 0, true);
+    horn.rotation.z = -0.35;
+    g.add(horn);
+  } else {
+    /* the first receipt, framed on a post */
+    g.add(box(0.06, 0.5, 0.06, wood, 0, 0.25, 0));
+    g.add(box(0.36, 0.46, 0.05, 0x7a4a26, 0, 0.7, 0));
+    const p = signBoard('#001', '#fff6e0', '#402215', 0.28, 0.37);
+    p.position.set(0, 0.7, 0.031);
+    g.add(p);
+  }
+  return g;
+}
+const T3 = (f: any, d: any) => {
+  try {
+    return f() ?? d;
+  } catch (e) {
+    return d;
+  }
+};
+function syncKeeps() {
+  const home = S.phase === 'hq' && vci() === 0,
+    list = home ? E.keepsNow().filter((k) => k.up > 0) : [],
+    ring = home ? landRing(S.cities[0]) : 0,
+    key = home ? ring + '|' + list.map((k) => k.id + k.up).join() + '|' + (S.cities || []).length : '';
+  if (W.keepKey === key) return;
+  W.keepKey = key;
+  if (W.keeps) drop(W.sc, W.keeps);
+  W.keeps = null;
+  if (!list.length) return;
+  const g = (W.keeps = new THREE.Group()),
+    edge = (ring + 0.5) * SP - 0.16,
+    room = Math.max(4, Math.floor((edge * 2) / 0.95)),
+    all: any[] = [];
+  /* one of each kind first, then the rest of the trees, cases and stones while there is room */
+  for (const k of list) {
+    const single = k.id === 'sign' || k.id === 'bikes';
+    for (let i = 0; i < (single ? 1 : k.up); i++) all.push({ id: k.id, n: k.up, i, rank: i });
+  }
+  all.sort((a, b) => a.rank - b.rank);
+  all.slice(0, room).forEach((x, j) => {
+    const m = keepMesh(x.id, x.n, x.i);
+    /* out from the middle of the front edge, left and right in turn */
+    const off = (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 0.95;
+    m.position.set(off, 0.02, edge);
+    g.add(m);
+  });
+  W.sc.add(g);
+}
 function syncLand(campus: any) {
   const c: any = vcity(),
     key = c + '|' + vci() + '|' + S.phase + '|' + campus + '|' + JSON.stringify(S.land || {}) + '|' + W.skin;
@@ -6688,6 +6800,7 @@ function sync3D() {
     campus = ph === 'hq' || (ph === 'over' && S.b.length > 0);
   applySkin(ME && ME.wallet ? ME.wallet.skin : 'classic');
   syncLand(campus);
+  syncKeeps();
   syncWeather();
   syncCommons(campus);
   W.home.visible = !campus;
@@ -10126,6 +10239,24 @@ function othersHTML() {
 /* Live now: a real calendar moment every founder in the country is facing this week. */
 
 /* after level 7 the HQ grows by the floor: three plans, each with what it gives and what it takes (lib/engine/tower.ts) */
+/* what the company has earned to put on its campus: free, and only by doing things (lib/engine/keepsakes.ts) */
+function keepsHTML() {
+  const list = E.keepsNow();
+  if (!list.length) return '';
+  const open = list.filter((k) => k.up < k.have),
+    done = list.filter((k) => k.up >= k.have);
+  return `<section class="keeps"><h3>On your campus</h3>${open
+    .map(
+      (k) =>
+        `<div class="keep new"><div><b>${esc(k.n)}${k.have > 1 ? ` <span class="muted">${k.up} of ${k.have} up</span>` : ''}</b><p>${esc(k.why)}</p></div><button class="btn sm" data-act="keep" data-v="${k.id}">Put it up</button></div>`,
+    )
+    .join('')}${done
+    .map(
+      (k) =>
+        `<div class="keep"><div><b>${esc(k.n)}${k.have > 1 ? ` <span class="muted">× ${k.have}</span>` : ''}</b><p>${esc(k.next || k.why)}</p></div></div>`,
+    )
+    .join('')}</section>`;
+}
 function towerPanel() {
   const t = E.towerInfo();
   if (!t) return '';
@@ -13209,7 +13340,7 @@ function render() {
    ${pxChart()}${retirementNote()}<p class="muted">Q${(S.qn || 0) + 1} results in ${qin}s · guidance ${Math.round((S.guide || 0) * 100)}% growth · ${S.beats || 0} beat${S.beats === 1 ? '' : 's'} in a row${S.weak ? ' · <b style="color:var(--red)">the board is worried</b>' : ''}</p>
    <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="buyback">Buy back shares</button><button class="btn alt" data-act="cityMenu" ${cd ? 'disabled' : ''}>New city</button><button class="btn alt" data-act="askRetire">Retire</button></div>
    <div class="stat2"><div><span class="muted">${cd ? 'Next big move' : 'Builders free'}</span><b id="cdt"></b></div></div>
-   ${spark()}${finMini()}<h3>Company feed</h3>${feed()}`,
+   ${keepsHTML()}${spark()}${finMini()}<h3>Company feed</h3>${feed()}`,
     );
     $('#cdt').textContent = cd ? Math.ceil(S.cd - S.clock) + 's' : `${S.builders - busy()} / ${S.builders}`;
   } else if (ph === 'hq') {
@@ -13285,7 +13416,7 @@ function render() {
    <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="captable">Cap table</button><button class="btn alt" data-act="cityMenu" ${cd ? 'disabled' : ''}>New city</button>${S.builders < 3 ? `<button class="btn alt" data-act="builder">Builder · ${money(S.builders === 1 ? 1600000 : 7200000)}</button>` : ''}</div>
    <div class="stat2"><div><span class="muted">${cd ? 'Next big move' : 'Builders free'}</span><b id="cdt"></b></div></div>
    ${pend ? `<p class="muted">${pend} serving notice</p>` : ''}
-   ${storyLink()}<details class="hq-report"><summary>Company financials</summary>
+   ${keepsHTML()}${storyLink()}<details class="hq-report"><summary>Company financials</summary>
     ${S.val ? check('Last valuation', money(S.val) + (S.uni ? ' · unicorn' : ''), false) : ''}
     ${E.staffN() ? check('Team size', fmt(heads() + E.staffN()), false) : ''}
     <p class="muted small">Annual contracts count month by month.</p>${spark()}${finMini()}</details>${checklist()}<h3>Company feed</h3>${feed()}`,
@@ -17037,6 +17168,7 @@ const A: any = {
   pa: (v: any) => send({ type: 'pa', i: +v }),
   ruleStop: (v: any) => send({ type: 'rule', id: String(v) }),
   floor: (v: any) => send({ type: 'floor', id: String(v) }),
+  keep: (v: any) => send({ type: 'keep', id: String(v) }),
   term: (v: any) => send({ type: 'term', p: +v }),
   walk: () => send({ type: 'walk' }),
   team: () => {

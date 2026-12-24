@@ -776,3 +776,10 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
  .modal .sheet .sheet-go{position:sticky;bottom:0;z-index:2;margin-inline:-4px;padding:10px 4px 12px;background:linear-gradient(transparent,#0b1530 30%)}
  .modal .sheet .sheet-go .btn{width:100%;justify-content:center;text-align:center}
 }
+
+/* Keepsakes: what the company earned to put on its campus. */
+.keeps{margin:14px 0}
+.keep{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #ffffff1a}
+.keep p{margin:2px 0 0;font-size:var(--t1);line-height:1.4;color:var(--mut)}
+.keep .btn{flex:none}
+.keep.new b{color:#ffd58a}
