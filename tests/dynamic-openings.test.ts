@@ -12,7 +12,7 @@ test('the deck opens with what is true about this company', () => {
   assert.match(leads(facts({ profit: 900 }))[0].l, /profit/);
   assert.match(leads(facts())[0].l, /flat month/);
   assert.match(leads(facts({ cof: 'Kavya' }))[2].l, /Kavya/);
-  assert.match(leads(facts({ rival: { n: 'Tezz', str: 0.1 } }))[1].l, /Tezz/);
+  assert.match(leads(facts({ rival: { n: 'Dhadaak', str: 0.1 } }))[1].l, /Dhadaak/);
 });
 
 test('no one opening is always the strongest', () => {

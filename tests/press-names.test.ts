@@ -34,7 +34,7 @@ test('the file that writes press stories names no real publication anywhere', ()
 test('a press story reaches the inbox from a made-up outlet, in every country', () => {
   for (const ctry of Object.keys(OUTLET)) for (let mi = 30; mi < 60; mi++) {
     const got: any[] = [];
-    const S: any = { clim: 1, phase: 'hq', mi, co: 'Jhatpat', inbox: [], users: 5000, trail: [{ mi, k: 'term', t: 'Signed a term sheet' }] };
+    const S: any = { clim: 1, phase: 'hq', mi, co: 'PalBhar', inbox: [], users: 5000, trail: [{ mi, k: 'term', t: 'Signed a term sheet' }] };
     pressStep(S, { ctry, hh: (_k: string, n: number) => n * 7, inboxAdd: (m: any) => got.push(m), money: (n: number) => String(n), supCov: () => 1, mrr: () => 0 });
     assert.equal(got.length, 1, `${ctry}, month ${mi}`);
     assert.ok(OUTLET[ctry].includes(got[0].from), `${ctry}: from ${got[0].from}`);

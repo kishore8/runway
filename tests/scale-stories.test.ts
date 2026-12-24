@@ -17,7 +17,7 @@ type Co = { sector?: string; many?: boolean; listed?: boolean; people?: number; 
 
 /** A campus company in its eighth year, shaped by the options: the stories read all of this from the state. */
 function company(o: Co = {}) {
-  const s: any = E.newGame({ name: 'Asha Rao', co: 'Jhatpat', city: o.city || 'Pune', sector: o.sector || 'saas', year: 2026, seed: 9, now: T0, demo: true, lvl: 3, country: o.country } as any).state;
+  const s: any = E.newGame({ name: 'Asha Rao', co: 'PalBhar', city: o.city || 'Pune', sector: o.sector || 'saas', year: 2026, seed: 9, now: T0, demo: true, lvl: 3, country: o.country } as any).state;
   /* named people, and customers: the rest of the headcount follows from revenue */
   const n = o.people ?? 120, mi = o.mi ?? 90;
   s.mi = mi; s.goal = o.listed ? 4 : 2; s.users = o.users ?? 60000; s.hype = 55; s.morale = o.morale ?? 65; s.cash = 5e9;

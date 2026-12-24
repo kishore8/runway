@@ -375,7 +375,7 @@ const SECTORS: any[] = [
     vpu: 240,
     g: 1.3,
     extra: 60000,
-    co: 'Jhatpat',
+    co: 'PalBhar',
     tag: 'Fast growth, heavy burn',
     story:
       'Every evening after standup you ordered groceries that took 40 minutes to arrive. You are sure 10 minutes is possible, with a small dark store in every neighbourhood.',
@@ -1730,17 +1730,17 @@ const B: any = {
 };
 G.push(...G_MORE); /* the HQ events in events.ts and crises.ts join H on the server only (content.ts, registerEvents) */
 const RIVALS = [
-  'Fatafat',
-  'Jaldi',
-  'Tezz',
+  'Jhapaak',
+  'Lapaak',
+  'Dhadaak',
   'Bindaas',
-  'Jhakaas',
-  'Kwiky',
-  'Saathi',
-  'Chaloo',
+  'Mastmaula',
+  'Zhatpatly',
+  'SangSaath',
+  'Chalbey',
   'Zingo',
   'Apnaa',
-  'Turant',
+  'Sarpatt',
   'Dhoom',
 ];
 const ACQ = ['Kaveri Group', 'Sahyadri Ventures', 'Indus Conglomerate', 'Ganga Holdings'];
@@ -9612,18 +9612,18 @@ function evTimeout() {
    comes from runway, growth, hype and having more than one offer on the table. */
 const EXB: any = {
     in: ACQ,
-    us: ['Atlas Holdings', 'Brightline Group', 'Crestview Corp', 'Meridian Industries'],
-    uk: ['Albion Holdings', 'Kingsway Group', 'Pennine Industries', 'Thameside plc'],
-    sg: ['Straits Holdings', 'Harbourfront Group', 'Merlion Industries', 'Orchard Capital Group'],
+    us: ['Plumbline Holdings', 'Chalkline Yard Group', 'Crestview Corp', 'Meridian Industries'],
+    uk: ['Albion Holdings', 'Queensferry Lane Group', 'Pennine Industries', 'Thameside plc'],
+    sg: ['Straits Holdings', 'Harbourfront Group', 'Merlion Industries', 'Bukit Lane Capital Group'],
     ae: ['Falcon Holdings', 'Gulf Crescent Group', 'Al Noor Industries', 'Desert Rose Group'],
     ng: ['Eko Holdings', 'Lagoon Group', 'Zuma Industries', 'Ikoyi Capital Group'],
   },
   EXPE: any = {
     in: ['Deccan Equity', 'Malabar Partners', 'Konkan Capital', 'Vindhya Investors'],
-    us: ['Northgate Capital', 'Summit Partners', 'Keystone Investors', 'Bluewater Equity'],
-    uk: ['Harbour Equity', 'Greystone Partners', 'Ashdown Capital', 'Fenwick Investors'],
+    us: ['Postern Gate Capital', 'Cairn Saddle Partners', 'Keystone Investors', 'Brackwater Equity'],
+    uk: ['Mooring Post Equity', 'Cobblegate Partners', 'Heathfold Capital', 'Fenwick Investors'],
     sg: ['Pulau Capital', 'Sentosa Partners', 'Raffles Bay Equity', 'Tanjong Investors'],
-    ae: ['Oasis Equity', 'Dune Partners', 'Corniche Capital', 'Saffron Investors'],
+    ae: ['Wadi Bend Equity', 'Dune Partners', 'Corniche Capital', 'Saffron Investors'],
     ng: ['Niger Equity', 'Kainji Partners', 'Sapele Capital', 'Obudu Investors'],
   };
 // A static comparison, never a simulated purchase. No clock, RNG or ledger changes.
@@ -11798,13 +11798,20 @@ const INV = [
   },
   {
     id: 'banyan',
-    n: 'Banyan Tree Ventures',
+    n: 'Peepal Chowk Ventures',
     t: 'vc',
     r: [1, 2],
     likes: 'market',
     d: 'Big-vision investors who love large markets.',
   },
-  { id: 'monsoon', n: 'Monsoon Partners', t: 'vc', r: [1, 2, 3], likes: 'team', d: 'Backs founders more than ideas.' },
+  {
+    id: 'monsoon',
+    n: 'First Rain Partners',
+    t: 'vc',
+    r: [1, 2, 3],
+    likes: 'team',
+    d: 'Backs founders more than ideas.',
+  },
   {
     id: 'bharat',
     n: 'Bharat Growth AIF',
@@ -11815,7 +11822,7 @@ const INV = [
   },
   {
     id: 'pacific',
-    n: 'Pacific Ridge Capital (Singapore)',
+    n: 'Farshore Ridge Capital (Singapore)',
     t: 'foreign',
     r: [1, 2, 3],
     likes: 'market',
@@ -13734,7 +13741,7 @@ const CAST: any = {
   amma: { n: 'Amma', r: 'Your mother', c: '#e8504a' },
   lakshmi: { n: 'Lakshmi Aunty', r: 'Family CA', c: '#3fbf8f' },
   meera: { n: 'Meera Iyer', r: 'Angel investor', c: '#ff9f1a' },
-  kabir: { n: 'Kabir Malhotra', r: 'Founder, Fatafat', c: '#b8322e' },
+  kabir: { n: 'Kabir Malhotra', r: 'Founder, Jhapaak', c: '#b8322e' },
   rohan: { n: 'Rohan Bhatia', r: 'Partner, Neelgiri Capital', c: '#1abc9c' },
   partner: { n: 'Sam', r: 'Your partner', c: '#e86fa0' },
   opsl: { n: 'Nisha', r: 'Head of operations', c: '#c28a4a' },
@@ -13897,7 +13904,7 @@ const CHAPTERS = [
       const L = [
         [
           'kabir',
-          'Congrats on the new office. Fatafat just raised ₹200 crore. We will be in every city you are in by Diwali.',
+          'Congrats on the new office. Jhapaak just raised ₹200 crore. We will be in every city you are in by Diwali.',
         ],
       ];
       let ch;
@@ -13911,7 +13918,7 @@ const CHAPTERS = [
             t: 'Priya smiles. "May the best team win."',
           },
           {
-            l: 'Declare war on Fatafat',
+            l: 'Declare war on Jhapaak',
             fx: { hype: 10, morale: -4 },
             flag: { priyaRival: 'war' },
             t: 'The team is fired up. You are a little scared.',
@@ -14244,8 +14251,8 @@ function epilogue() {
         ? 'Priya stands beside you, the co-founder who never left.'
         : 'Priya, your co-founder, is already sketching the next product.',
     );
-  else if (f.priyaRival === 'friendly') L.push('Priya sends a message from Fatafat: "Well played. Coffee soon?"');
-  else if (f.priyaRival === 'war') L.push("Fatafat's CTO does not call. Some wars leave marks.");
+  else if (f.priyaRival === 'friendly') L.push('Priya sends a message from Jhapaak: "Well played. Coffee soon?"');
+  else if (f.priyaRival === 'war') L.push("Jhapaak's CTO does not call. Some wars leave marks.");
   if (f.winter === 'kind')
     L.push('The people you laid off during the winter send congratulations. Many want to come back.');
   if (f.winter === 'spared')
@@ -14466,29 +14473,29 @@ export const keepsNow = () =>
 /* ---------- the group: second ventures, acquisitions, mergers, rebrands, spin-offs, sales ---------- */
 const MAXDIV = 8;
 const BRANDS = [
-  'Zipkart',
-  'PayNest',
-  'LedgerLoop',
+  'ZipHaat',
+  'PayPeti',
+  'LedgerGali',
   'LearnLark',
   'ThaliBox',
   'ShaveDaily',
   'CrunchCo',
-  'GlowLab',
-  'BrewBay',
-  'StrideUp',
+  'UbtanCo',
+  'BrewDeg',
+  'KadamKar',
   'CartNinja',
-  'SwiftPay',
-  'BillBee',
-  'QuizQuest',
-  'MealMate',
+  'PhurrPay',
+  'BillMor',
+  'QuizManch',
+  'MealYaar',
   'TrimTribe',
   'SnackNest',
-  'DermaDew',
-  'BeanBox',
+  'TwachaOs',
+  'DanaBox',
   'SoleSpark',
-  'Fastlane',
+  'FastGali',
   'Tiffin Tech',
-  'Namaste Labs',
+  'Pranaam Labs',
   'Chai Capital',
 ];
 const SECT = (id: any) => SECTORS.find((x) => x.id === id) || SECTORS[0];
@@ -15842,9 +15849,12 @@ function afterQuarter(beat: any) {
   S.rating = analystRating();
   if (!beat && S.px < S.ipoPx * 0.8 && (S.qn || 0) - (S.actAt || -99) >= 4 && (S.qn || 0) >= 2) {
     S.actAt = S.qn;
-    const fund = ['Granite Peak Capital', 'Blue Harbour Partners', 'Ironwood Activist Fund', 'Sterling Lane Capital'][
-      hh('act', S.qn) % 4
-    ];
+    const fund = [
+      'Granite Peak Capital',
+      'Slate Wharf Partners',
+      'Hornbeam Yard Activist Fund',
+      'Sterling Lane Capital',
+    ][hh('act', S.qn) % 4];
     endQ({
       title: 'An activist investor buys in',
       text: `${fund} has quietly bought 5% of ${S.co}. Their letter to the board says the stock is badly run and demands changes: cost cuts, a buyback and a seat at the table.`,

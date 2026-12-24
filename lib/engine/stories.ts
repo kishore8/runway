@@ -64,7 +64,7 @@ export function storyArcs(G: any) {
     // Priya said no in chapter one, and now works for your rival
     { id: 'pr1', arc: ['The rival\'s CTO', 1, 2], when: () => fl('priyaRival') === 'war' && ago('priyaRival') >= 4,
       title: 'Your rival is hiring your engineers',
-      lines: [['hr', 'Three of our engineers got offers from Fatafat this week. Priya called each one personally.'], ['you', 'She knows exactly who our best people are.'], ['hr', 'She hired half of them in the first place.']],
+      lines: [['hr', 'Three of our engineers got offers from Jhapaak this week. Priya called each one personally.'], ['you', 'She knows exactly who our best people are.'], ['hr', 'She hired half of them in the first place.']],
       text: 'You declared war. This is what it looks like.',
       c: [{ l: 'Match the offers', fx: { cashPct: -5, morale: 4 }, flag: { poach: 'matched' }, t: 'They stay. Everyone else now knows how to get a raise.' },
         { l: 'Let them go and hire juniors you can train', fx: { morale: -6, usersPct: -3 }, flag: { poach: 'lost' }, t: 'The product slows down for a quarter. The juniors turn out better than expected.' },

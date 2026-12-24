@@ -28,7 +28,7 @@ test('a quote keeps the whole choice, and the team never talks about your privat
 
 test('every callback names the original choice and offers a real decision', () => {
   for (const [k, d] of Object.entries(CALLBACKS)) {
-    const e = d.make({ quote: 'Fix it properly', when: 'Mar 2027', co: 'K', rival: 'Jaldi', offer: 200000, money: (n) => '₹' + n, U: 'customers' });
+    const e = d.make({ quote: 'Fix it properly', when: 'Mar 2027', co: 'K', rival: 'Lapaak', offer: 200000, money: (n) => '₹' + n, U: 'customers' });
     assert.ok(e.text.includes('Mar 2027'), `${k} says when`);
     if (k !== 'gone') assert.ok(e.text.includes('Fix it properly'), `${k} quotes the choice`);
     assert.ok(e.c.length >= 2, `${k} is a decision`);

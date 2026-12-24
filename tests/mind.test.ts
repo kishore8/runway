@@ -121,9 +121,9 @@ test('the rival goes for a real weak spot, and never the same way twice running'
   assert.equal(Plot.choose(W, 'people', 0.1), 'accounts');
 });
 test('the letter can be solved from its signs, and never says the answer', () => {
-  const plain = (t: string) => t.replace(/Kwiky/g, '{r}');
+  const plain = (t: string) => t.replace(/Zhatpatly/g, '{r}');
   for (const plot of Object.keys(Plot.PLOTS) as Plot.Plot[]) for (let v = 0; v < 12; v++) {
-    const L = Plot.letter(plot, W, { rival: 'Kwiky', cost: (x) => Math.round(x * 1e6), money: (n) => '₹' + n, h: (k) => [...(k + v)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) });
+    const L = Plot.letter(plot, W, { rival: 'Zhatpatly', cost: (x) => Math.round(x * 1e6), money: (n) => '₹' + n, h: (k) => [...(k + v)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) });
     const text = plain(L.text), score = (p: Plot.Plot) => Plot.PLOTS[p].signs.filter((x) => text.includes(x)).length;
     assert.equal(score(plot), 2, `${plot}: two real signs`);
     assert.ok((Object.keys(Plot.PLOTS) as Plot.Plot[]).every((p) => p === plot || score(p) === 0));

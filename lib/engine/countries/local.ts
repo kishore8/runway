@@ -17,7 +17,7 @@ export type Q = { q: string; a: any[] };
 export type Local = { cards: Ev[]; events: Ev[]; qs: Q[]; qsIpo: Q[]; stall: string; rivals: string[] };
 
 const US: Local = {
-  rivals: ['Swiftly','Rushr','Boltly','Cartwheel','Zesty Labs','Nimbl','Dashly','Quickly Inc','Pronto','Hustl'],
+  rivals: ['Swiftlark','Prestolane','Boltly','Cartwhistle','Zestwick Labs','Spryfoot','Dashwren','Quickly Inc','Snaptrot','Gritlane'],
   stall: 'COFFEE',
   cards: [
     { id: 'us_83b', title: 'The 30-day tax deadline', text: 'Your lawyer reminds you: you have 30 days after your founder shares are issued to file an 83(b) election with the IRS.', c: [
@@ -81,7 +81,7 @@ const US: Local = {
 };
 
 const UK: Local = {
-  rivals: ['Brisk','Nippy','Sharpe & Co','Pronto UK','Quickstep','Swiftfoot','Hastings Labs','Dart','Kestrel','Zoom Zoom'],
+  rivals: ['Brisklow','Nipperkin','Sharpe & Co','Snaptrot UK','Sprightly Row','Swiftfoot','Hastings Labs','Dart','Kestrel','Zoomabout'],
   stall: 'TEA',
   cards: [
     { id: 'uk_seis', title: 'SEIS advance assurance', text: 'Angels love SEIS: they get 50% income tax relief on what they invest. HMRC can confirm you qualify before they invest.', c: [
@@ -138,7 +138,7 @@ const UK: Local = {
 };
 
 const SG: Local = {
-  rivals: ['Kiasu Labs','Lepak','Swee','Shiok','Zoomz','Lion Labs','Merli','Kampong Co','Fastrak','Sedap'],
+  rivals: ['Kancheong Labs','Lepak','Swee','Steady Lah','Zoomlah','Bojio Labs','Merli','Kampong Co','Kuai Lane','Sedap'],
   stall: 'KOPI',
   cards: [
     // only with a co-founder (Priya, she). A returnee's Priya is a local founder, so she needs no pass.
@@ -192,7 +192,7 @@ const SG: Local = {
 };
 
 const AE: Local = {
-  rivals: ['Sareea','Yalla','Falcon Labs','Oasis','Dunes','Najm','Burj Labs','Marhaba','Sahm','Wasl'],
+  rivals: ['Sareea','Wusool Now','Saqr Yard Labs','Oasis','Dunes','Kawkab Go','Mashrabiya Labs','Ahlain Go','Nashab','Jisr Lane'],
   stall: 'KARAK',
   cards: [
     { id: 'ae_zone', title: 'Free zone or mainland?', text: 'A free zone gives you full foreign ownership and easy setup. A mainland licence lets you sell anywhere in the country directly.', c: [
@@ -243,7 +243,7 @@ const AE: Local = {
 };
 
 const NG: Local = {
-  rivals: ['Sharp-Sharp','Wahala Labs','Oya','Gbedu','Kiakia','Gidi','Eko Labs','Danfo','Kpakpa','Ojo'],
+  rivals: ['Osiso Now','Wahala Labs','Ngwa Now','Gbosa','Maza Maza Go','Gidi','Eko Labs','Danfo','Kpakpa','Ojo'],
   stall: 'SUYA',
   cards: [
     { id: 'ng_cac', title: 'Register with the CAC', text: 'Investors and banks need you registered as a limited company with the Corporate Affairs Commission.', c: [

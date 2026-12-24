@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../lib/engine/core.ts';
 import { maleLines, theyLines } from '../lib/engine/cofounder.ts';
-const start = (cofG: string) => (E as any).newGame({ name: 'Arjun', co: 'Jhatpat', city: 'Bengaluru', sector: 'qcom', year: 2026, seed: 7, now: 1e12, cofG }).state;
+const start = (cofG: string) => (E as any).newGame({ name: 'Arjun', co: 'PalBhar', city: 'Bengaluru', sector: 'qcom', year: 2026, seed: 7, now: 1e12, cofG }).state;
 test('a woman co-founder is the default and reads as she/her', () => {
   const s = start('f'); E.bindView(s); const c: any = E.cardById(s.card);
   const t = E.nm(c.text + ' ' + c.c.map((x: any) => x.l).join(' '));

@@ -144,7 +144,7 @@ export function nameMap(str: any) {
   if (PK) {
     const nv = INV.find((x) => x.id === 'neel');
     if (nv) sw('Neelgiri Capital', nv.n);
-    if (LOC()) sw('Fatafat', LOC().rivals[0]);
+    if (LOC()) sw('Jhapaak', LOC().rivals[0]);
   }
   return o;
 }

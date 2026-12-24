@@ -5,7 +5,7 @@ import { CALLBACKS, short } from '../lib/engine/callbacks.ts';
 import { rare, shape } from '../lib/engine/mind/usual.ts';
 import { familyOf } from '../lib/engine/mind/habitual.ts';
 
-const ctx = (quote: string) => ({ quote, when: 'March 2029', co: 'Marigold Pay', rival: 'Jaldi', offer: 120000, money: (n: number) => '₹' + n, U: 'users' });
+const ctx = (quote: string) => ({ quote, when: 'March 2029', co: 'Marigold Pay', rival: 'Lapaak', offer: 120000, money: (n: number) => '₹' + n, U: 'users' });
 const title = (k: keyof typeof CALLBACKS, q: string) => CALLBACKS[k].make(ctx(q) as any).title;
 
 test('two echoes of different days have different titles', () => {
