@@ -6,8 +6,14 @@
  * parts, and the second part depends on what was chosen, some months or years later.
  *
  * Every option is right for somebody: a tired team, a company nobody has heard of, one short of money, one short of room.
- * Same shape and rules as stories.ts (server only, country neutral, no currencies or local institutions).
+ * Same shape and rules as stories.ts (server only, country neutral, no currencies or local institutions). A story that only
+ * makes sense in India says so with cty: ['in'] and is told nowhere else.
+ *
+ * The words must fit the company in front of them: read its size, product, cities and whether it has listed from the state,
+ * and gate a story on what it assumes (several cities, a listing, enough people) instead of assuming it.
  */
+import { profileOf } from './sector-profile.ts';
+
 export function scaleArcs(G: any) {
   const S = () => G.S(), fl = (k: any) => G.fl(k), ago = (k: any) => G.ago(k), mi = () => S().mi || 0, goal = () => S().goal || 0;
   const big = (m: number, people = 12) => S().phase === 'hq' && mi() >= m && G.heads() + G.staffN() >= people;
@@ -16,6 +22,13 @@ export function scaleArcs(G: any) {
   const buyer = () => S().firstOrder?.buyer;
   const city2 = () => (S().cities || [])[1];
   const rival = () => S().rival?.n || G.cname('kabir');
+  const listed = () => !!S().listed, towns = () => S().cities || [];
+  /* revenue against three months ago: one month alone swings with the season */
+  const growing = () => { const m = S().fin?.months || [], n = m.length; return n > 3 && m[n - 1].rev > m[n - 4].rev * 1.03; };
+  /* a city nobody runs: no city lead and none of your people placed there, with two newer cities opened since. The engine gives
+     such a city about half the growth of a staffed one, so "half of what it should" is true of it. Remembered once named. */
+  const placed = (c: any) => Object.values((S().place || {})[c] || {}).reduce((a: number, b: any) => a + (b || 0), 0);
+  const unrun = () => fl('scCityN') || towns().slice(1, -2).find((c: any) => !(S().leads || {})[c] && !placed(c));
 
   return [
     /* ---------- people you outgrow ---------- */
@@ -297,5 +310,108 @@ export function scaleArcs(G: any) {
       c: [{ l: 'Frame the last page in the lobby', fx: { morale: 8, hype: 3, usersPct: -1 }, t: 'New people stop in front of it. Some of the old ones too.' },
         { l: 'Read it to the whole company, numbers and all', fx: { morale: 6, boardConf: -2, hype: 5 }, t: 'They laugh for ten minutes. Then you get to the last page.' },
         { l: 'Check whether you still want what it says', fx: { usersPct: 5, morale: -3 }, t: 'You cancel two projects by the evening. Nobody can explain why they existed.' }] },
+    /* ---------- after the listing ---------- */
+    { id: 'sc_agm', arc: ['Row three', 1, 1], when: () => big(48) && listed() && (S().qn || 0) >= 2,
+      title: 'A shareholder in row three has a question',
+      build: () => ({ text: `The annual meeting is nearly over when a retired schoolteacher stands up. She taught mathematics in ${S().city} for thirty-one years, and put part of her pension into ${S().co} on the day it listed. ${(S().px || 0) < (S().ipoPx || 0) ? 'Her shares are worth less than she paid.' : 'Her shares are up, and she has not sold one.'} She asks, politely, when shareholders like her will see anything back.` }),
+      c: [{ l: 'Declare a small dividend, the first', fx: { cashPct: -5, boardConf: 4, hype: 3 }, t: 'It comes to less than her bus fare. She writes to thank the company secretary by name.' },
+        { l: 'Put the script down and show her where the money goes', get odds() { return growing() ? 0.7 : 0.35; }, win: { fx: { hype: 7, morale: 4 }, t: 'You talk for nine minutes without a slide. She nods once, sits down, and buys more on Monday.' }, lose: { fx: { hype: -7, boardConf: -3 }, t: 'You talk for nine minutes. The numbers do not say what you hoped, and the whole room can count.' } },
+        { l: 'Promise nothing, and ask her to spend a day inside the company', fx: { hype: 2, morale: -3 }, t: 'She comes on a Tuesday with a notebook and stays until the lights go off. Three teams tidy things they should have tidied years ago.' }],
+      learn: 'A dividend is a promise that is hard to take back: markets punish a cut more than they reward a start. Pay one when the money has no better use inside the company.' },
+    { id: 'sc_lock1', arc: ['Monday morning', 1, 2], when: () => big(48, 25) && listed() && (S().qn || 0) >= 2 && !fl('scLock'),
+      title: 'On Monday your early people can sell their shares',
+      lines: [['hr', 'Several of them have asked me the same thing this week: “Would it be disloyal?”']],
+      text: 'Since the listing they have only been allowed to look at the number. Most of them have never had money before. If they all sell on Monday morning, the price will say something about the company that is not true.',
+      c: [{ l: 'Tell them to sell what they need, and mean it', fx: { morale: 7, hype: -4 }, flag: { scLock: 'sold' }, t: 'The price dips on Monday. By Friday there are new scooters at the gate, and two parents have seen where their children work.' },
+        { l: 'Ask them, one by one, to sell in four parts over a year', get odds() { return S().morale >= 60 ? 0.7 : 0.4; }, win: { fx: { boardConf: 4, hype: 3 }, flag: { scLock: 'slow' }, t: 'They agree, mostly because you asked in person. The price barely moves.' }, lose: { fx: { morale: -6, hype: -3 }, flag: { scLock: 'sold' }, t: 'What they hear is “do not sell”. Half of them sell on Monday anyway, and tell nobody.' } },
+        { l: 'Offer new shares to those who hold for two more years', fx: { own: -1, usersPct: 3, morale: 2 }, flag: { scLock: 'grant' }, t: 'Most of them hold. The people who joined last year read the announcement twice, looking for their own names.' }],
+      learn: 'When a lock-in ends, employees selling is normal and the market expects it. What it watches is whether the people who built the company stay once they can afford to leave.' },
+    { id: 'sc_lock2', arc: ['Monday morning', 2, 2], when: () => S().phase === 'hq' && listed() && ['sold', 'grant'].includes(fl('scLock')) && ago('scLock') >= 8,
+      build: () => fl('scLock') === 'grant'
+        ? { title: 'The people without old shares have done the sum', lines: [['hr', '“Two kinds of colleague.” Somebody said it in the canteen, and nobody argued.']], text: 'They joined after the listing. They do the same work at the next desk, for a small part of what the person beside them made in one morning.', c: [
+            { l: 'Give everyone a small grant of shares, every year from now on', fx: { own: -1, morale: 8 }, t: 'It is not much per person. It is the same word on everybody’s letter.' },
+            { l: 'Raise their salaries, and say the shares were for the risk', fx: { opsPct: 2, morale: 3 }, t: 'They take the raise. A few of them ask what the risk is now.' },
+            { l: 'Say it plainly: the early ones bet on a company that might not have lived', get odds() { return S().morale >= 60 ? 0.55 : 0.3; }, win: { fx: { morale: 3 }, t: 'One of the early ones stands up and describes the year nobody knew if there would be another. The canteen is quiet, in a good way.' }, lose: { fx: { morale: -7, usersPct: -3 }, t: 'It is true, and it lands like a door closing. Some of the newer people start reading other companies’ offer letters.' } }] }
+        : { title: 'Three of your earliest people can afford to leave', lines: [['hr', 'Not to a rival. One wants to start something, one has a parent to look after, and one says she would like to sleep.']], text: 'Between them they know a great many things that are written down nowhere.', c: [
+            { l: 'Let them go with a party, and promote the row behind them', fx: { morale: 5, usersPct: -4 }, t: 'The row behind them has been ready for two years. Nobody had asked.' },
+            { l: 'Pay each of them to stay one more year and teach', fx: { cashPct: -4, usersPct: 3 }, t: 'They teach well. People who are leaving often do.' },
+            { l: 'Put company money into whatever they do next', fx: { cashPct: -3, hype: 5, usersPct: -3 }, t: 'One becomes a supplier and one a customer. One sends a postcard from the hills.' }] } },
+    { id: 'sc_ticker', arc: ['The canteen screen', 1, 1], when: () => big(48, 25) && listed() && (S().qn || 0) >= 1,
+      title: 'The share price is on the canteen screen',
+      lines: [['hr', 'People do sums at lunch now. On good days they talk about flats. On bad days they do not talk.']],
+      build: () => ({ text: `Somebody put it up the week you listed, and it was fun then. ${(S().px || 0) < (S().ipoPx || 0) ? 'It has been below the listing price for a while, and lunch is quiet.' : 'It is above the listing price today, and three people have told you what their shares are worth.'} Either way, ${people()} people look up from their plates every few minutes.` }),
+      c: [{ l: 'Take it down, and say why to everyone at once', fx: { usersPct: 3, morale: -4 }, t: 'There is some booing, mostly friendly. The price is on every phone anyway, but nobody has to watch a neighbour read it.' },
+        { l: 'Leave it up, and explain the price yourself every Friday', fx: { morale: 5, hype: -3 }, t: 'It costs you every Friday afternoon. By the fourth, they ask better questions than the analysts do.' },
+        { l: 'Put the number of customers beside it, twice the size', odds: 0.5, win: { fx: { usersPct: 4, morale: 3 }, t: 'Within a month people are arguing about the big number. It is the one they can move.' }, lose: { fx: { morale: -4 }, t: 'Now there are two numbers to be sad about.' } }] },
+
+    /* ---------- what size hides ---------- */
+    { id: 'sc_gate', arc: ['The gate', 1, 1], cty: ['in'], when: () => big(48, 40),
+      title: 'The man who opens your gate does not work for you',
+      lines: [['hr', 'He has been at our gate since the day there was a gate. On paper he belongs to an agency, and the agency has not paid his provident fund for a year.']],
+      build: () => ({ text: `${people()} people walk past him every morning. The guards, the cleaners and the people who make the tea are all on the agency’s books, not on yours. They have not complained to you. They say good morning.` }),
+      c: [{ l: 'Take every one of them onto your own payroll', fx: { opsPct: 2, morale: 7 }, t: 'They get the same card as everyone else. He wears his outside his shirt for a month.' },
+        { l: 'Pay the missing year yourself, and warn the agency', fx: { cashPct: -2, morale: 3 }, t: 'The agency apologises in writing. He asks, quietly, whether it will happen again. Nobody can tell him.' },
+        { l: 'Move to an agency that quotes less', fx: { opsPct: -1, morale: -3 }, later: 'gateAgency', t: 'The new agency is cheaper and very polite. Half the faces at the gate change within a month.' }],
+      learn: 'In India the company whose premises it is must pay what a labour contractor fails to: wages and provident fund. Ask to see the contractor’s payment receipts every month.' },
+    { id: 'sc_green', arc: ['A green number', 1, 1], when: () => big(44, 30) && (S().users || 0) > 3000,
+      title: 'Every complaint is closed within a day, and customers are still leaving',
+      lines: [['supl', 'We hit the target every month. Last night I found out how. We close the complaint, and open a new one when they write back.'], ['you', 'Who decided that?'], ['supl', 'Nobody. The bonus did.']],
+      text: 'Nobody lied. It is what happens when people are paid for a number: the number gets better, and the thing it was counting does not.',
+      c: [{ l: 'Scrap the target, and pay this quarter’s bonus anyway', fx: { cashPct: -3, morale: 6, usersPct: 2 }, t: 'Nobody is punished for doing what they were paid to do. A complaint now takes three days to close, and the customer agrees that it is closed.' },
+        { l: 'Keep the target, and have someone outside the team call back one customer in ten', fx: { opsPct: 1, usersPct: 5, morale: -4 }, t: 'The callers find the real number in a week. The team stops meeting your eye, and then starts fixing it.' },
+        { l: 'Publish the real number to customers, every month', get odds() { return S().morale >= 55 ? 0.6 : 0.35; }, win: { fx: { hype: 8, usersPct: 4 }, t: 'The first number is embarrassing. The sixth is not, and everybody watched it move.' }, lose: { fx: { hype: -8, morale: -4 }, t: 'The first number is embarrassing. So is the sixth. Now everybody knows.' } }],
+      learn: 'When a measure becomes a target, it stops measuring. Pay people for a result the customer would recognise, and check a sample by hand.' },
+    { id: 'sc_lang', arc: ['Reply in English', 1, 1], cty: ['in'], when: () => big(40) && towns().length >= 4 && profileOf(S().sector).where === 'India' && (S().users || 0) > 3000,
+      title: 'Many of your customers do not think in the language you answer in',
+      lines: [['supl', 'A woman wrote to us four times in her own language. We sent the same English reply four times. Her son wrote the fifth letter for her, in English, and it was not polite.']],
+      build: () => ({ text: `${S().co} is in ${towns().length} cities now. Every reply still goes out in the languages head office speaks.` }),
+      c: [{ l: 'Hire people who speak each language, in the cities where it is spoken', fx: { opsPct: 3, usersPct: 6 }, t: 'Complaints get shorter. People explain a problem better in the language they are angry in.' },
+        { l: 'Let a machine translate, and check one reply in twenty', get odds() { return towns().length > 8 ? 0.4 : 0.6; }, win: { fx: { usersPct: 5 }, t: 'It is not elegant. It is understood.' }, lose: { fx: { hype: -7, usersPct: -2 }, t: 'It tells a customer that her order is “deceased”. The screenshot travels through three states.' } },
+        { l: 'Keep to the languages you can do well, and say so on every page', fx: { usersPct: -3, morale: 3 }, t: 'Some customers leave for someone who speaks to them. The support team stops guessing.' }],
+      learn: 'About one person in ten in India speaks English. A reply in the customer’s own language keeps customers that a discount does not.' },
+    { id: 'sc_city1', arc: ['Run by phone', 1, 2], when: () => big(50, 30) && !!unrun() && !fl('scCity'),
+      build: () => {
+        const c = unrun(), name = { scCityN: c };
+        return { title: `${c} brings in half of what it should`, text: 'Nobody there has done anything wrong. Nobody has done anything at all, which is the problem.',
+          lines: [['opsl', `Same product, same price, and every month ${c} does half of what the cities around it do. Nobody from here has ever lived there. We run it by phone.`], ['you', 'Who do customers there call?'], ['opsl', 'Us. We call back in the afternoon.']],
+          c: [{ l: `Stop spending in ${c}, and serve it from head office`, fx: { opsPct: -3, usersPct: -4 }, flag: { scCity: 'thin', ...name }, t: 'The sign stays up, and the phone still rings here. The money saved shows in the first month. The customers lost show in the sixth.' },
+            { l: 'Send your best operator there for a year, with a free hand', get odds() { return S().morale >= 60 ? 0.6 : 0.4; }, win: { fx: { usersPct: 7, morale: 3 }, flag: { scCity: 'fixed', ...name }, t: `It was never the product. ${c} had been run from a spreadsheet, by people who had visited twice.` }, lose: { fx: { usersPct: -2, morale: -5 }, flag: { scCity: 'stuck', ...name }, t: 'A year later the numbers are the same, and head office has missed its best operator every single week.' } },
+            { l: `Hire someone from ${c} to run it their own way, and stop sending rules`, fx: { opsPct: 2, usersPct: 3, hype: -3 }, flag: { scCity: 'own', ...name }, t: 'They change the hours, the pitch and the colour of the door. Head office hears about it from customers.' }] };
+      },
+      learn: 'A city that underperforms for years is usually a question about who runs it, and from where, before it is a question about the city.' },
+    { id: 'sc_city2', arc: ['Run by phone', 2, 2], when: () => S().phase === 'hq' && ['thin', 'own'].includes(fl('scCity')) && towns().includes(unrun()) && ago('scCity') >= 10,
+      build: () => {
+        const c = unrun();
+        return fl('scCity') === 'thin' ? { title: `Somebody else has a queue in ${c}`, text: `One of your own customers there got tired of waiting for an answer from ${S().city}, and started the same thing from a room above a pharmacy. People in ${c} ask them whether they are “the new ${S().co}”.`, c: [
+              { l: 'Buy them, at the price they have earned', fx: { cashPct: -7, usersPct: 7 }, t: 'They make you sit through the whole presentation first. It is your own, with the mistakes taken out.' },
+              { l: 'Ask them what you got wrong, and read the answer out at head office', fx: { usersPct: 3, morale: -4 }, t: 'It runs to four pages. Nobody enjoys the reading. Two other cities change how they work that month.' },
+              { l: `Open properly in ${c}, and compete`, odds: 0.4, win: { fx: { usersPct: 6 }, t: 'The city turns out to be big enough for two. It took both of you to prove it.' }, lose: { fx: { cashPct: -5, hype: -4 }, t: 'They know every customer by name. You know them by number.' } }] }
+          : { title: `${c} has caught up, and it does nothing your way`, text: 'The person you hired there has turned it around. They would like to know why the other cities are still sent the rules they threw away.', c: [
+              { l: 'Make their way the rule everywhere', odds: 0.5, win: { fx: { usersPct: 6, morale: 3 }, t: 'Most of it travels. The colour of the door does not.' }, lose: { fx: { morale: -6, usersPct: -2 }, t: 'What worked because they chose it does not work because you sent it.' } },
+              { l: 'Bring them to head office to run every city', fx: { usersPct: 5, morale: -4 }, t: `${c} sags the month they leave. Three people at head office find they now report to somebody new.` },
+              { l: 'Leave them alone, and pay them what the turnaround was worth', fx: { cashPct: -4, morale: 5 }, t: 'The other cities hear the number. Two of them ask to be left alone as well.' }] };
+      } },
+    { id: 'sc_ribbon', arc: ['The photograph', 1, 1], cty: ['in'], when: () => big(54, 40) && (S().hype || 0) >= 30,
+      title: 'A minister wants to be photographed with you',
+      lines: [['opsl', 'His office wants a stage, a ribbon and forty minutes. They have also asked what colour the backdrop will be.']],
+      build: () => ({ text: `An election is a few months away. ${S().co} was started in ${S().city} and gives work to ${people()} people, and that is a good photograph.` }),
+      c: [{ l: 'Build the stage, and stand on it with him', fx: { hype: 9, usersPct: 2, morale: -2 }, later: 'ministerPhoto', t: 'The picture is on every front page in the state. He calls you “the pride of this city”. You have met him once.' },
+        { l: 'Welcome him on an ordinary working day: no stage, no press', fx: { morale: 4, hype: -2, usersPct: -2 }, t: 'He stays for eleven minutes. A file of yours that had been moving stops moving for a while.' },
+        { l: 'Be travelling that day, and let your head of operations host', fx: { hype: 3, morale: -4 }, t: 'Somebody else stands on the stage and smiles for forty minutes on your behalf. You owe a very large favour.' }],
+      learn: 'Governments change and photographs do not. A company that is polite to every party and close to none waits longer for favours, and never has to explain an old picture.' },
+    { id: 'sc_join1', arc: ['The joining date', 1, 2], cty: ['in'], when: () => big(48, 60) && !growing() && !fl('scJoin'),
+      build: () => ({ title: `${G.fmt(Math.max(6, Math.round((G.heads() + G.staffN()) * 0.1)))} graduates are waiting for a joining date`, text: 'There is no work for them until the numbers turn. Each of them is at home, telling relatives that it is only a formality.' }),
+      lines: [['hr', 'We made the offers on campus in the good months. They turned down other jobs. Their parents have told the neighbours.']],
+      c: [{ l: 'Bring them all in on the day you promised', fx: { opsPct: 3, morale: 4 }, flag: { scJoin: 'kept' }, t: 'There are not enough chairs for a week. On day three one of them fixes something that had been broken since before they applied.' },
+        { l: 'Push the date by six months, and pay a stipend until then', fx: { cashPct: -2, hype: -3 }, pro: ['no new salaries for six months'], flag: { scJoin: 'late' }, t: 'Most of them wait. The best few do not have to, and do not.' },
+        { l: 'Withdraw the offers, with a letter you sign yourself', fx: { hype: -5, morale: -3 }, pro: ['no new salaries'], flag: { scJoin: 'withdrew' }, t: 'It is a kind letter. One of them posts it. It is still a kind letter.' }],
+      learn: 'An offer made on campus is read by the whole batch and remembered by the next five. Offer fewer than you could carry in a bad year.' },
+    { id: 'sc_join2', arc: ['The joining date', 2, 2], cty: ['in'], when: () => S().phase === 'hq' && ['late', 'withdrew'].includes(fl('scJoin')) && ago('scJoin') >= 9,
+      title: 'The colleges have a long memory',
+      lines: [['hr', 'Three placement offices have moved us to the last day. By the last day, the people we want have gone.']],
+      build: () => ({ text: fl('scJoin') === 'withdrew' ? 'The letter you signed is still the first thing anyone finds when they search for a job here.' : 'You kept your word, six months late. On campus it is told as a story about the six months.' }),
+      c: [{ l: 'Go back to each college yourself, and take the questions', get odds() { return fl('scJoin') === 'late' ? 0.65 : 0.35; }, win: { fx: { hype: 6, morale: 3 }, t: 'The hardest question comes from a student in the back row. You offer her a job from the stage.' }, lose: { fx: { hype: -4, morale: -2 }, t: 'They are polite. The hall is half empty, and the half that came already knows the story.' } },
+        { l: 'Stop hiring from campuses, and take people with two years behind them', fx: { opsPct: 2, usersPct: 3 }, t: 'They cost more and need less. Nobody under twenty-five has joined in a year, and it is starting to show at lunch.' },
+        { l: 'Pay the best students to spend a summer with you first', fx: { cashPct: -3, hype: 4 }, t: 'Twelve come. Nine go back and tell their batch what it was actually like.' }] },
   ];
 }
