@@ -9428,7 +9428,7 @@ function hqEvent__() {
     const ad = arcDue(),
       tw = ad.filter((e) => String(e.id).startsWith('tw_'));
     /* from the third year the ordinary cards have mostly been seen: a story told once comes first whenever one is ready */
-    if (tw.length || (ad.length && rng() < ((S.mi || 0) >= 24 ? 0.85 : 0.45))) {
+    if (tw.length || (ad.length && rng() < ((S.mi || 0) >= 24 ? 0.75 : 0.45))) {
       /* a story already under way continues before a new one starts */ const cont = ad.filter(
         (e) => e.arc && e.arc[1] > 1,
       );
@@ -19413,11 +19413,12 @@ function teamHandles() {
   evChoose(i);
   usualRan(shapeOf(e.title));
   const r = M && (M as any).k === 'evout' ? (M as any).r : null;
-  if (!r || r.raise || r.city) return;
-  setM(null);
+  if (r && (r.raise || r.city)) return;
+  /* whatever the team did is always written down, result or not */
+  if (r) setM(null);
   inboxAdd({
     title: e.title,
-    text: `Your team handled this the way you did last time: “${e.c[i].l}”. ${r.t || ''}`.trim(),
+    text: `Your team handled this the way you did last time: “${e.c[i].l}”. ${r?.t || ''}`.trim(),
     from: 'Your team',
   });
 }

@@ -294,7 +294,7 @@ export function focusChose(c: any, all: any[], title: string) {
 /* the campus has been open for over a year: there is a team to hand things to */
 const canHand = () => theCampus() && !QUIET && age() >= 14;
 export function usualFor(title: string, cs: any[], m?: any): number {
-  if (!canHand() || !cs || cs.length < 2 || m?.pid || m?.plot || m?.rt || m?.offer) return -1;
+  if (!canHand() || !cs || cs.length < 2 || m?.pid || m?.plot || m?.rt || m?.offer || Usual.yours(title)) return -1;
   /* when cash is what matters most, nobody spends it without asking you */
   const i = Usual.answer(S.usual?.[Usual.shape(title)], cs, S.mi || 0, campaignCash(S));
   return i >= 0 && S.focus?.k === 'cash' && (cs[i].fx?.cash < 0 || cs[i].fx?.cashPct < 0) ? -1 : i;
@@ -307,7 +307,7 @@ export function usualRan(k: string) {
 }
 /** You answered it yourself. */
 export function usualNote(title: any, c: any, m?: any) {
-  if (!theCampus() || QUIET || !c || !title || m?.pid || m?.plot || m?.rt || m?.offer) return;
+  if (!theCampus() || QUIET || !c || !title || m?.pid || m?.plot || m?.rt || m?.offer || Usual.yours(title)) return;
   const U = (S.usual = S.usual || {}),
     k = Usual.shape(title),
     h = Usual.learn(U[k], c, title, S.mi || 0);

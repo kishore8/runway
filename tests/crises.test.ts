@@ -20,7 +20,7 @@ test('timed crises: every city, random choices and timeouts never corrupt the st
         const P = state.pending as any;
         if (P && P.k === 'event' && P.dl) {
           seen++;
-          if (i % 3 === 0) {
+          if (seen % 3 === 0) { // every third one seen: counting steps lined up with the event clock and never hit
             // let the clock run out: the engine must resolve it as a timeout
             // while the player is away the timer is frozen (a long gap must not time out a crisis they never saw)
             const away = E.advance(state, now + 20 * 60 * 1000).state;
