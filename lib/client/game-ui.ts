@@ -12,6 +12,7 @@ import { originalRival, validRivalChoice } from '../engine/systems/first-rival.t
 import { facility, siteName } from './facilities';
 import { markSVG } from '../brand-mark';
 import { buildingIcon, mix } from './building-icon';
+import { locateDist } from './locate-zoom';
 import * as Campus from '@/lib/engine/campus';
 import { airReadiness } from '@/lib/engine/on-air';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
@@ -17625,6 +17626,8 @@ const A: any = {
     try {
       const [x, z] = tilePos(b.i);
       focus(x, z);
+      /* come down to the building: from whole-campus height it is a few pixels on a phone (locate-zoom.ts) */
+      W.goalDist = locateDist(W.goalDist || W.dist, viewD());
       W.spotlight = 2.5;
     } catch (e) {}
     toast(bn(b) + (b.lvl ? ' · level ' + b.lvl : ''));
