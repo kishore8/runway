@@ -19,6 +19,7 @@ import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevar
 import { expressionArt } from './cast-motion';
 import { commonSpaces, planting, projects } from './plazas';
 import { senderOf } from './sender';
+import { roomWindows } from './window-rooms';
 import { lightFor, fadeLight } from './daylight';
 import { deskFrame } from './desk-frame';
 import { cityArt } from './city-art';
@@ -655,6 +656,9 @@ function facade(cols: any, rows: any, frame = '#e9e2d4', roof = 0xb9b3a8) {
     roughness: 0.6,
     metalness: 0.05,
   });
+  /* a small room behind every lit window (lib/client/window-rooms.ts) */
+  side.userData.room = new THREE.Vector2(cols, rows);
+  side.onBeforeCompile = roomWindows;
   W.winMats.push(side);
   const top = mat(roof);
   return (W.tex[k] = [side, side, top, top, side, side]);
@@ -5711,6 +5715,8 @@ function init3D(el: any) {
     const r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     r.shadowMap.enabled = true;
+    /* loop3D says when the shadows are drawn again (every other frame) */
+    r.shadowMap.autoUpdate = false;
     r.shadowMap.type = T.PCFSoftShadowMap;
     r.toneMapping = T.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.05;
@@ -6551,7 +6557,13 @@ function syncLand(campus: any) {
           : W.skin === 'classic' || !W.skin
             ? mixc(0xc9c4b7, CTHF(c).t[1], 0.18)
             : P.t2
-        : mixc(0x626a77, CTHF(c).t[0], 0.16 + ((k * 7) % 3) * 0.03),
+        : /* land you do not own yet is open ground (rough grass in the city's own tone), not paving: a slate slab
+             round a young campus read as a car park */
+          mixc(
+            mixc(W.skin === 'classic' || !W.skin ? 0x7f9762 : P.ground, CTHF(c).t[0], 0.3),
+            0x8d7f5c,
+            ((k * 7) % 3) * 0.09,
+          ),
     );
     t.position.y = open ? 0.2 : 0.17;
     if (!open) t.scale.set(1.14, 1, 1.14);
@@ -6559,8 +6571,8 @@ function syncLand(campus: any) {
       let s = k * 97 + 13;
       const r2 = () => (s = (s * 9301 + 49297) % 233280) / 233280;
       const [x, z] = tilePos(k);
-      for (let j = 0; j < (r2() < 0.5 ? 1 : 0); j++) {
-        const isR = r2() < 0.3;
+      for (let j = 0; j < (r2() < 0.72 ? 1 : 0); j++) {
+        const isR = r2() < 0.22;
         W.wild.add(
           meshAt(
             new T.IcosahedronGeometry(isR ? 0.15 + r2() * 0.12 : 0.22 + r2() * 0.2, 0),
@@ -6572,7 +6584,7 @@ function syncLand(campus: any) {
           ),
         );
       }
-      if (r2() < 0.12) {
+      if (r2() < 0.17) {
         const tr = mkTree(CTHF(c).tree || 'neem', 0.55);
         tr.position.set(x + (r2() - 0.5), 0.22, z + (r2() - 0.5));
         W.wild.add(tr);
@@ -7781,6 +7793,10 @@ function loop3D(t: any) {
         o.visible = false;
       }
     });
+  /* Shadows are drawn again every other frame. Almost everything that casts one stands still, people and traffic
+     move slowly, and the shadow pass is about two fifths of the work in a frame (measured on a grown campus). While
+     the light is changing, and in film mode, they are drawn every frame. */
+  W.r.shadowMap.needsUpdate = !!(W.blending || FILM.cam) || (W.shadowTurn = !W.shadowTurn);
   if (W.cp) W.cp.render();
   else W.r.render(W.sc, W.cam);
 }

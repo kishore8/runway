@@ -107,6 +107,7 @@ knowing it rebinds them.
 |---|---|---|
 | A number is wrong (cash, revenue, burn, tax) | `core.ts` sections "money ledger" and "why the numbers changed"; `lib/engine/finance.ts`, `lib/engine/accounts.ts` | `tests/books.test.ts`, `tests/finance.test.ts` |
 | A decision card's words or effects | `lib/engine/content.ts`, `lib/engine/events.ts`, `lib/engine/stories.ts`, `lib/engine/scenarios.ts`; how a card bends to the company: `lib/engine/context.ts` | `tests/content.test.ts`, `tests/stories.test.ts` |
+| A sentence that does not fit the company it is shown to (another business's job name, a city it is not in, "1 months") | `lib/engine/story-words.ts` holds the small rules that make words read the company; the sentence itself is in the content file | `tests/story-wording.test.ts` |
 | The early months | `core.ts` section "the early months"; in `game-ui.ts`, the section of the same name | `tests/opening-choices.test.ts` |
 | Hiring, desks, people, the inbox | `core.ts` sections "HQ and city teams" and "inbox and people"; `lib/engine/people.ts` | `tests/desks.test.ts`, `tests/cityteams.test.ts`, `tests/crew.test.ts` |
 | Buildings, the campus, waiting | `core.ts` section "campus, in real time"; `lib/engine/campus.ts`, `lib/engine/waitwork.ts` | `tests/waitwork.test.ts`, `tests/later.test.ts`, `tests/pace.test.ts` |

@@ -34,7 +34,8 @@ export function areaOf(k: string, t: string, evKind?: string): Area | null {
   if (/team|morale|resign|raise for|promise|burnout|co-founder|cofounder|culture/.test(s)) return 'people';
   if (/cash|runway|payroll|loan|bill|supplier|tax|fine|cost/.test(s)) return 'cash';
   if (/outage|bug|product|feature|server|capacity|launch|quality|ops|support/.test(s)) return 'product';
-  if (/customer|price|marketing|ad\b|ads\b|rival|campaign|sales|deal/.test(s)) return 'sales';
+  /* "went bust": the biggest customer under the name its business uses (a partner, a retailer), still a lesson about customers */
+  if (/customer|went bust|price|marketing|ad\b|ads\b|rival|campaign|sales|deal/.test(s)) return 'sales';
   const byKind: Record<string, Area> = { money: 'cash', support: 'product', outage: 'product', security: 'product', reg: 'cash', rival: 'sales', people: 'people', media: 'sales' };
   return evKind ? byKind[evKind] || null : null;
 }

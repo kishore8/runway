@@ -14,7 +14,9 @@ export const YOURS = 2, THEIRS = 4, FRESH = 36;
 
 /** A title or label with names, places and numbers taken out, so "Pune is short of people" and "Surat is short of people" are one matter. */
 /* the same matter whoever it is about */
-const SAME: [RegExp, string][] = [[/: time to renew$/, 'a supplier: time to renew'], [/: your partner let you down$/, 'a supplier let you down'], [/ contract is up for renewal$/, 'a customer: contract renewal'], [/ has \d+ empty desks?$/, 'empty desks'], [/ is short of people$/, 'a city is short of people'], [/ are stretched thin$/, 'a team is stretched']];
+const SAME: [RegExp, string][] = [[/: time to renew$/, 'a supplier: time to renew'], [/: your partner let you down$/, 'a supplier let you down'], [/ contract is up for renewal$/, 'a customer: contract renewal'], [/ has \d+ empty desks?$/, 'empty desks'], [/ is short of people$/, 'a city is short of people'], [/ are stretched thin$/, 'a team is stretched'],
+  /* "Runway is 1 month" is the same matter as "Runway is 4 months": the name it had when both were written "months", so what a saved company has learnt still counts */
+  [/^Runway is \d+ months? and the board wants cuts$/, '* is #months and the board wants cuts']];
 export const shape = (t: any): string => SAME.find(([re]) => re.test(String(t || '')))?.[1] ||
   String(t || '').replace(/[“"][^”"]*[”"]/g, '~').replace(/\([^)]*\)/g, '').replace(/[₹$£€]?\d[\d.,]*\s?(?:%|Cr|lakh|L|k|M|B)?/g, '#')
     .replace(/(^|\s)([A-Z][\w’'&.-]*)(?=\s|$|[:,?])/g, '$1*').replace(/(\*\s?)+/g, '* ').replace(/\s+/g, ' ').trim().slice(0, 80);

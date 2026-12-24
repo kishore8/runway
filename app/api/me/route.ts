@@ -17,7 +17,7 @@ export async function GET() {
   const [w, m, f, rank] = await Promise.all([wallet(user.id), missions(user.id, row?.id || null, row?.state || null), founder(user.id), myRank(user.id)]);
   return NextResponse.json({
     wallet: w, missions: m, skins: SKINS, prices: { wildcard: CONFIG.wildcardGemPrice },
-    guest: !!(user as any).is_anonymous,
+    guest: !!user.is_anonymous,
     // a company to go back to on /play (the home page offers "Continue your company" only when there is one)
     companyId: row?.id ?? null,
     active: !!row && (row.state as any)?.phase !== 'intro',
