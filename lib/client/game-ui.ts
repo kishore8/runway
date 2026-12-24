@@ -348,6 +348,12 @@ const toast = (m: any) => {
   clearTimeout(toastT);
   toastT = setTimeout(() => t.classList.remove('on'), 2800);
 };
+/* news that nobody is waiting for: it lets the result of a decision finish first, instead of sitting on top of it */
+const quietToast = (m: any) => {
+  const left = (typeof NOTEUNTIL === 'number' ? NOTEUNTIL : 0) - Date.now();
+  if (left > 0) setTimeout(() => toast(m), Math.min(left, 7000) + 300);
+  else toast(m);
+};
 const now = () => Date.now() + skew;
 
 /* ---------- 3D world (three.js) ---------- */
@@ -6296,6 +6302,118 @@ function syncWeather() {
   }
   W.sc.add(W.weather);
 }
+/* keepsakes stand in a row along the front edge of your land, oldest nearest the gate (lib/engine/keepsakes.ts) */
+function keepMesh(id: string, n: number, i: number) {
+  const g = new THREE.Group(),
+    wood = 0xb6784c,
+    ink = 0x334962,
+    gold = 0xf0b23c,
+    brand = E.brandInfo ? T3(() => new THREE.Color((E.brandInfo(S) as any).color).getHex(), 0x4f6fd6) : 0x4f6fd6;
+  if (id === 'tree') {
+    const h = 0.55 + Math.min(6, n - i) * 0.13; // the first one planted is the tallest
+    g.add(cyl(0.05, 0.07, h, wood, 0, h / 2, 0, 7));
+    const leaf = new THREE.IcosahedronGeometry(0.24 + h * 0.16, 0);
+    g.add(meshAt(leaf, mat([0x5b9f63, 0xe888a3, 0xf0a552, 0x7cb668][i % 4]), 0, h + 0.18, 0, true));
+  } else if (id === 'sign') {
+    const arms = Math.min(6, n),
+      h = 0.7 + arms * 0.2;
+    g.add(cyl(0.045, 0.055, h, wood, 0, h / 2, 0, 8));
+    for (let k = 0; k < arms; k++) {
+      const b = signBoard((S.cities || [])[(S.cities || []).length - 1 - k] || '', '#f3dfb7', '#33291d', 0.86, 0.17);
+      b.position.set(k % 2 ? 0.26 : -0.26, h - 0.12 - k * 0.2, 0.06);
+      b.material.side = THREE.DoubleSide;
+      b.rotation.y = k % 2 ? 0.35 : 0.75;
+      g.add(b);
+    }
+  } else if (id === 'case') {
+    g.add(box(0.4, 0.42, 0.4, ink, 0, 0.21, 0));
+    g.add(box(0.2, 0.2, 0.2, [brand, 0xf17851, 0x55b5b3, 0xf4c152][i % 4], 0, 0.55, 0));
+    const glass = new THREE.MeshStandardMaterial({ color: 0xcfe8f5, transparent: true, opacity: 0.32, roughness: 0.1 });
+    g.add(meshAt(new THREE.BoxGeometry(0.36, 0.36, 0.36), glass, 0, 0.61, 0, false));
+  } else if (id === 'stone') {
+    g.add(cyl(0.26, 0.28, 0.07, 0xd9c7a4, 0, 0.05, 0, 9));
+    g.add(cyl(0.12, 0.12, 0.02, gold, 0, 0.1, 0, 12));
+  } else if (id === 'bikes') {
+    for (let k = 0; k < Math.min(5, n + 1); k++) {
+      const x = k * 0.17 - Math.min(5, n + 1) * 0.08;
+      for (const z of [-0.14, 0.14]) {
+        const w = meshAt(new THREE.TorusGeometry(0.11, 0.018, 6, 14), mat(0x2b3442), x, 0.14, z, true);
+        w.rotation.y = Math.PI / 2;
+        g.add(w);
+      }
+      g.add(box(0.03, 0.05, 0.3, [0xd34e51, 0x3f7fd0, 0xf0b23c, 0x4a9d6b, 0x9f5162][k % 5], x, 0.26, 0));
+    }
+  } else if (id === 'bench') {
+    g.add(box(0.8, 0.06, 0.26, 0x8d96a3, 0, 0.26, 0));
+    g.add(box(0.8, 0.22, 0.05, 0x8d96a3, 0, 0.44, -0.12));
+    g.add(box(0.06, 0.24, 0.24, ink, -0.32, 0.12, 0));
+    g.add(box(0.06, 0.24, 0.24, ink, 0.32, 0.12, 0));
+  } else if (id === 'bell') {
+    for (const x of [-0.26, 0.26]) g.add(box(0.07, 0.9, 0.07, 0x7a2f22, x, 0.45, 0));
+    g.add(box(0.7, 0.08, 0.1, 0x7a2f22, 0, 0.92, 0));
+    g.add(cyl(0.08, 0.19, 0.26, gold, 0, 0.68, 0, 16));
+    g.add(meshAt(new THREE.SphereGeometry(0.05, 8, 6), mat(0x6b4b16), 0, 0.53, 0, true));
+  } else if (id === 'horn') {
+    const c = 0xc9b8d8;
+    g.add(box(0.46, 0.22, 0.2, c, 0, 0.42, 0));
+    for (const [x, z] of [
+      [-0.17, -0.06],
+      [-0.17, 0.06],
+      [0.17, -0.06],
+      [0.17, 0.06],
+    ])
+      g.add(box(0.06, 0.32, 0.06, c, x, 0.16, z));
+    g.add(box(0.12, 0.3, 0.14, c, 0.24, 0.62, 0));
+    g.add(box(0.24, 0.13, 0.14, c, 0.32, 0.78, 0));
+    const horn = meshAt(new THREE.ConeGeometry(0.035, 0.26, 7), mat(gold), 0.3, 0.97, 0, true);
+    horn.rotation.z = -0.35;
+    g.add(horn);
+  } else {
+    /* the first receipt, framed on a post */
+    g.add(box(0.06, 0.5, 0.06, wood, 0, 0.25, 0));
+    g.add(box(0.36, 0.46, 0.05, 0x7a4a26, 0, 0.7, 0));
+    const p = signBoard('#001', '#fff6e0', '#402215', 0.28, 0.37);
+    p.position.set(0, 0.7, 0.031);
+    g.add(p);
+  }
+  return g;
+}
+const T3 = (f: any, d: any) => {
+  try {
+    return f() ?? d;
+  } catch (e) {
+    return d;
+  }
+};
+function syncKeeps() {
+  const home = S.phase === 'hq' && vci() === 0,
+    list = home ? E.keepsNow().filter((k) => k.up > 0) : [],
+    ring = home ? landRing(S.cities[0]) : 0,
+    key = home ? ring + '|' + list.map((k) => k.id + k.up).join() + '|' + (S.cities || []).length : '';
+  if (W.keepKey === key) return;
+  W.keepKey = key;
+  if (W.keeps) drop(W.sc, W.keeps);
+  W.keeps = null;
+  if (!list.length) return;
+  const g = (W.keeps = new THREE.Group()),
+    edge = (ring + 0.5) * SP - 0.16,
+    room = Math.max(4, Math.floor((edge * 2) / 0.95)),
+    all: any[] = [];
+  /* one of each kind first, then the rest of the trees, cases and stones while there is room */
+  for (const k of list) {
+    const single = k.id === 'sign' || k.id === 'bikes';
+    for (let i = 0; i < (single ? 1 : k.up); i++) all.push({ id: k.id, n: k.up, i, rank: i });
+  }
+  all.sort((a, b) => a.rank - b.rank);
+  all.slice(0, room).forEach((x, j) => {
+    const m = keepMesh(x.id, x.n, x.i);
+    /* out from the middle of the front edge, left and right in turn */
+    const off = (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 0.95;
+    m.position.set(off, 0.02, edge);
+    g.add(m);
+  });
+  W.sc.add(g);
+}
 function syncLand(campus: any) {
   const c: any = vcity(),
     key = c + '|' + vci() + '|' + S.phase + '|' + campus + '|' + JSON.stringify(S.land || {}) + '|' + W.skin;
@@ -6688,6 +6806,7 @@ function sync3D() {
     campus = ph === 'hq' || (ph === 'over' && S.b.length > 0);
   applySkin(ME && ME.wallet ? ME.wallet.skin : 'classic');
   syncLand(campus);
+  syncKeeps();
   syncWeather();
   syncCommons(campus);
   W.home.visible = !campus;
@@ -8033,6 +8152,14 @@ const SVGI: any = {
   '🔊': '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9a4 4 0 010 6M19.5 6.5a8 8 0 010 11"/>',
   '🔇': '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
   '⋯': '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+  '🌗': '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor"/>',
+  '🏠': '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6"/>',
+  '🗺️': '<path d="M3 6l6-2.5 6 2.5 6-2.5V18l-6 2.5L9 18l-6 2.5zM9 3.5V18M15 6v14.5"/>',
+  '🏙️': '<path d="M3 20h18M5 20V9h5v11M10 20V4h6v16M16 20v-9h4v9M12.5 7.5h1M12.5 11h1M12.5 14.5h1"/>',
+  '🌧️': '<path d="M7 15a4 4 0 01-.4-8A5.5 5.5 0 0117 8.2 3.5 3.5 0 0117 15zM8 18l-1 2.5M12.5 18l-1 2.5M17 18l-1 2.5"/>',
+  '🏆': '<path d="M7 4h10v5a5 5 0 01-10 0zM7 6H3.5a3.5 3.5 0 003.7 4M17 6h3.5a3.5 3.5 0 01-3.7 4M12 14v4M8 20.5h8"/>',
+  '🌤️': '<circle cx="9" cy="9" r="3.5"/><path d="M9 2.5v1.2M2.5 9h1.2M4.4 4.4l.9.9M13.6 4.4l-.9.9M10 19.5a3 3 0 01.2-6 4.3 4.3 0 018 1 2.6 2.6 0 01-.4 5z"/>',
+  '⛈️': '<path d="M7 14a4 4 0 01-.4-8A5.5 5.5 0 0117 7.2 3.5 3.5 0 0117 14M12.5 11l-3 5h4l-2.5 5"/>',
   '🔄': '<path d="M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5"/>',
 };
 const svgI = (e: any) =>
@@ -9366,6 +9493,7 @@ ${waitDoHTML()}
 }
 /* ---------- the early months: co-founder terms, month result, decision card, your own move ---------- */
 import { launchCost } from '../engine/launch-cost.ts';
+import * as EW from '../engine/effect-words.ts';
 function partnerTerms(join: boolean) {
   const p = E.hiringPreview();
   if (!p) return join ? 'Give up 40% equity' : 'Keep all equity';
@@ -10126,6 +10254,24 @@ function othersHTML() {
 /* Live now: a real calendar moment every founder in the country is facing this week. */
 
 /* after level 7 the HQ grows by the floor: three plans, each with what it gives and what it takes (lib/engine/tower.ts) */
+/* what the company has earned to put on its campus: free, and only by doing things (lib/engine/keepsakes.ts) */
+function keepsHTML() {
+  const list = E.keepsNow();
+  if (!list.length) return '';
+  const open = list.filter((k) => k.up < k.have),
+    done = list.filter((k) => k.up >= k.have);
+  return `<section class="keeps"><h3>On your campus</h3>${open
+    .map(
+      (k) =>
+        `<div class="keep new"><div><b>${esc(k.n)}${k.have > 1 ? ` <span class="muted">${k.up} of ${k.have} up</span>` : ''}</b><p>${esc(k.why)}</p></div><button class="btn sm" data-act="keep" data-v="${k.id}">Put it up</button></div>`,
+    )
+    .join('')}${done
+    .map(
+      (k) =>
+        `<div class="keep"><div><b>${esc(k.n)}${k.have > 1 ? ` <span class="muted">× ${k.have}</span>` : ''}</b><p>${esc(k.next || k.why)}</p></div></div>`,
+    )
+    .join('')}</section>`;
+}
 function towerPanel() {
   const t = E.towerInfo();
   if (!t) return '';
@@ -10305,7 +10451,7 @@ function threatHTML() {
     ss >= 70
       ? `<p class="fc-note fc-easy">🫂 Rough patch: the game is easing off on shocks for a while. Use it to steady the company.</p>`
       : '';
-  return `<div class="fcast ${a.good ? 'good' : ''}"><button class="fc-head" data-act="fcTog" aria-expanded="${FCOPEN}"><span>${a.good ? '🌤️' : '⛈️'} Current outlook · <b>${esc(a.what)}</b> <span class="muted">(${chanceWord(a.pct)})</span></span><span class="muted">${FCOPEN ? 'Less' : 'Why?'}</span></button>${FCOPEN ? `<p class="fc-note">Based on ordinary events at current conditions. Scheduled stories can come first.</p><ul>${f.list.map((x: any) => `<li><b>${esc(x.what)}</b> <span class="muted">(${chanceWord(x.pct)})</span>${x.why ? ` because ${esc(x.why)}` : ''}. <span class="muted">${esc(x.prep)}</span></li>`).join('')}</ul><p class="muted fc-note">These are the real odds the game uses when it picks your next event. Change the company and the odds change.</p>` : ''}${easy}</div>`;
+  return `<div class="fcast ${a.good ? 'good' : ''}"><button class="fc-head" data-act="fcTog" aria-expanded="${FCOPEN}"><span>${svgI(a.good ? '🌤️' : '⛈️')} Current outlook · <b>${esc(a.what)}</b> <span class="muted">(${chanceWord(a.pct)})</span></span><span class="muted">${FCOPEN ? 'Less' : 'Why?'}</span></button>${FCOPEN ? `<p class="fc-note">Based on ordinary events at current conditions. Scheduled stories can come first.</p><ul>${f.list.map((x: any) => `<li><b>${esc(x.what)}</b> <span class="muted">(${chanceWord(x.pct)})</span>${x.why ? ` because ${esc(x.why)}` : ''}. <span class="muted">${esc(x.prep)}</span></li>`).join('')}</ul><p class="muted fc-note">These are the real odds the game uses when it picks your next event. Change the company and the odds change.</p>` : ''}${easy}</div>`;
 }
 function offerBarHTML() {
   const o: any = OFFERS && (OFFERS.incoming || [])[0];
@@ -11523,7 +11669,7 @@ function featToast() {
   } /* first visit: the guide button's dot is enough */
   GTOLD = key;
   const f: any = nw[nw.length - 1];
-  toast(`New: ${f.n} is open. Find it in the Guide.`);
+  quietToast(`New: ${f.n} is open. Find it in the Guide.`);
 }
 
 /* a nudge in the month report when cash is getting short or growth has stalled */
@@ -13210,7 +13356,7 @@ function render() {
    ${pxChart()}${retirementNote()}<p class="muted">Q${(S.qn || 0) + 1} results in ${qin}s · guidance ${Math.round((S.guide || 0) * 100)}% growth · ${S.beats || 0} beat${S.beats === 1 ? '' : 's'} in a row${S.weak ? ' · <b style="color:var(--red)">the board is worried</b>' : ''}</p>
    <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="buyback">Buy back shares</button><button class="btn alt" data-act="cityMenu" ${cd ? 'disabled' : ''}>New city</button><button class="btn alt" data-act="askRetire">Retire</button></div>
    <div class="stat2"><div><span class="muted">${cd ? 'Next big move' : 'Builders free'}</span><b id="cdt"></b></div></div>
-   ${spark()}${finMini()}<h3>Company feed</h3>${feed()}`,
+   ${keepsHTML()}${spark()}${finMini()}<h3>Company feed</h3>${feed()}`,
     );
     $('#cdt').textContent = cd ? Math.ceil(S.cd - S.clock) + 's' : `${S.builders - busy()} / ${S.builders}`;
   } else if (ph === 'hq') {
@@ -13286,7 +13432,7 @@ function render() {
    <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="captable">Cap table</button><button class="btn alt" data-act="cityMenu" ${cd ? 'disabled' : ''}>New city</button>${S.builders < 3 ? `<button class="btn alt" data-act="builder">Builder · ${money(S.builders === 1 ? 1600000 : 7200000)}</button>` : ''}</div>
    <div class="stat2"><div><span class="muted">${cd ? 'Next big move' : 'Builders free'}</span><b id="cdt"></b></div></div>
    ${pend ? `<p class="muted">${pend} serving notice</p>` : ''}
-   ${storyLink()}<details class="hq-report"><summary>Company financials</summary>
+   ${keepsHTML()}${storyLink()}<details class="hq-report"><summary>Company financials</summary>
     ${S.val ? check('Last valuation', money(S.val) + (S.uni ? ' · unicorn' : ''), false) : ''}
     ${E.staffN() ? check('Team size', fmt(heads() + E.staffN()), false) : ''}
     <p class="muted small">Annual contracts count month by month.</p>${spark()}${finMini()}</details>${checklist()}<h3>Company feed</h3>${feed()}`,
@@ -13614,6 +13760,25 @@ function decisionTag(c: any) {
   const note = E.decisionAdvice(c);
   return note ? '<small>' + esc(note) + '</small>' : '';
 }
+/* one effect on a choice: morale and hype as a small meter from where you stand to where it leaves you, the rest in words */
+function effectHTML(t: string, fx: any): string {
+  const m = EW.move(t);
+  if (!m) return esc(EW.plain(t));
+  const [name, n] = m;
+  if ((name === 'morale' || name === 'hype') && fx && Math.sign(fx[name] || 0) === Math.sign(n)) {
+    const x = EW.meter(name, S[name], fx[name]),
+      lo = Math.min(x.from, x.to),
+      hi = Math.max(x.from, x.to);
+    return `<span class="mt ${x.to < x.from ? 'less' : ''}" role="img" aria-label="${EW.LEVEL_NAME[name]}: ${esc(x.words)}"><b>${EW.LEVEL_NAME[name]}</b><i class="mt-bar"><i style="width:${lo.toFixed(0)}%"></i><u style="left:${lo.toFixed(0)}%;width:${Math.max(4, hi - lo).toFixed(0)}%"></u></i><em>${esc(x.words)}</em></span>`;
+  }
+  return esc(EW.said(name, n));
+}
+/* the words of a side, and its meters (a meter says its own direction, so it needs no For or Against) */
+function effectParts(list: string[], fx: any): { words: string; meters: string } {
+  const parts = list.map((t) => effectHTML(t, fx)),
+    isMeter = (h: string) => h.startsWith('<span class="mt');
+  return { words: parts.filter((h) => !isMeter(h)).join(', '), meters: parts.filter(isMeter).join('') };
+}
 /* before the choice: what it spends, what is left after bills, what it is for and what could go wrong (lib/engine/preview.ts) */
 function choiceTag(c: any, m?: any, all?: any[]) {
   let p: any = null,
@@ -13621,8 +13786,8 @@ function choiceTag(c: any, m?: any, all?: any[]) {
   try {
     side = E.choiceSides(c, all || m?.c, m);
   } catch (e) {}
-  const pro = side.pro ? `<span class="pv-up"><b class="pv-side">For</b> ${esc(side.pro)}</span>` : '',
-    con = side.con ? `<span class="pv-dn"><b class="pv-side">Against</b> ${esc(side.con)}</span>` : '';
+  const pro = side.pro ? `<span class="pv-up"><b class="pv-side">For</b> ${esc(EW.plain(side.pro))}</span>` : '',
+    con = side.con ? `<span class="pv-dn"><b class="pv-side">Against</b> ${esc(EW.plain(side.con))}</span>` : '';
   try {
     p = E.choicePreview && E.choicePreview(c, m);
   } catch (e) {}
@@ -13634,7 +13799,8 @@ function choiceTag(c: any, m?: any, all?: any[]) {
           ? ''
           : '<small class="pv"><span class="muted">No cost now, and nothing improves</span></small>'
     }`;
-  /* one line each, always in the same order: chance, cost, what it helps, what it hurts */
+  let meters = '';
+  /* one line each, always in the same order: chance, cost, what it helps, what it hurts, where it leaves morale and hype */
   const bits: string[] = [],
     over = c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash);
   if (c.odds) bits.push(`<span>${oddsText(c)}</span>`);
@@ -13666,32 +13832,49 @@ function choiceTag(c: any, m?: any, all?: any[]) {
     !/cost|salar|pay|repay|give up|month/i.test(downs.join(' '))
   )
     bits.push('<span>Costs nothing today</span>');
-  if (ups.length)
-    bits.push(
-      `<span class="pv-up"><b class="pv-side">${p.bet ? 'If it works' : 'For'}</b> ${esc(ups.join(', '))}${p.because ? ` (${esc(p.because)})` : ''}</span>`,
-    );
-  if (pro) bits.push(pro);
-  if (downs.length)
-    bits.push(
-      `<span class="pv-dn"><b class="pv-side">${p.bet ? 'If not' : 'Against'}</b> ${esc(downs.join(', '))}${p.price ? ` (${esc(p.price)})` : ''}</span>`,
-    );
+  const good = effectParts(ups, p.moves?.up),
+    bad = effectParts(downs, p.moves?.down),
+    because = p.because ? esc(p.because) : '';
+  if (p.bet) {
+    /* a bet has two outcomes, so each keeps its meters under its own name */
+    if (ups.length)
+      bits.push(
+        `<span class="pv-up"><b class="pv-side">If it works</b> ${good.words}${because ? ` (${because})` : ''}${good.meters}</span>`,
+      );
+    if (pro) bits.push(pro);
+    if (downs.length)
+      bits.push(
+        `<span class="pv-dn"><b class="pv-side">If not</b> ${bad.words}${p.price ? ` (${esc(p.price)})` : ''}${bad.meters}</span>`,
+      );
+  } else {
+    if (good.words || because)
+      bits.push(
+        `<span class="pv-up"><b class="pv-side">For</b> ${good.words && because ? `${good.words} (${because})` : good.words || because}</span>`,
+      );
+    if (pro) bits.push(pro);
+    if (bad.words || p.price)
+      bits.push(
+        `<span class="pv-dn"><b class="pv-side">Against</b> ${bad.words && p.price ? `${bad.words} (${esc(p.price)})` : bad.words || esc(p.price)}</span>`,
+      );
+    if (good.meters || bad.meters) meters = `<span class="pv-meters">${good.meters}${bad.meters}</span>`;
+  }
   if (con) bits.push(con);
-  if (p.either && p.either.length) bits.push(`<span>Either way: ${esc(p.either.join(', '))}</span>`);
+  if (p.either && p.either.length) bits.push(`<span>Either way: ${esc(EW.plain(p.either.join(', ')))}</span>`);
   if (p.later) bits.push('<span class="pv-dn">This can come back later</span>');
   if (p.plan > 0)
     bits.push(`<span class="pv-plan">Fits your plan (${esc(p.planN.toLowerCase())}): works better</span>`);
   if (p.plan < 0) bits.push(`<span class="pv-plan off">Goes against your plan (${esc(p.planN.toLowerCase())})</span>`);
+  if (meters) bits.push(meters);
   return `<small class="pv">${bits.join('')}</small>`;
 }
 /* an answer to an investor: what it does to their confidence, and what it costs (lib/engine/pitch-stance.ts) */
 function pitchTag(a: any, i: number) {
   const o = E.pitchOutlook && E.pitchOutlook(i);
   if (!o) return a[2] && a[2] !== 'team' && a[2] !== 'hype' ? '<small>A gamble</small>' : '';
-  const ar = (v: number) => (v > 0 ? '↑' : '↓').repeat(Math.abs(v) >= 14 ? 3 : Math.abs(v) >= 8 ? 2 : 1),
-    why = o.why ? ` (${esc(o.why)})` : '';
+  const why = o.why ? ` (${esc(o.why)})` : '';
   if (o.odds < 1)
-    return `<small class="pv"><span>${E.oddsWord(o.odds)}${why}</span><span class="pv-up"><b class="pv-side">If it works</b> confidence ${ar(o.win)}</span><span class="pv-dn"><b class="pv-side">If not</b> confidence ${ar(o.lose)}</span></small>`;
-  return `<small class="pv"><span class="pv-up"><b class="pv-side">For</b> confidence ${ar(o.win)}</span><span class="pv-dn"><b class="pv-side">Against</b> ${o.morale ? `morale ↓${why}, and it comes back if you miss it` : `a lower price${why}`}</span></small>`;
+    return `<small class="pv"><span>${E.oddsWord(o.odds)}${why}</span><span class="pv-up"><b class="pv-side">If it works</b> ${EW.warmth(o.win)}</span><span class="pv-dn"><b class="pv-side">If not</b> ${EW.warmth(o.lose)}</span></small>`;
+  return `<small class="pv"><span class="pv-up"><b class="pv-side">For</b> ${EW.warmth(o.win)}</span><span class="pv-dn"><b class="pv-side">Against</b> ${o.morale ? `the team worries${why}, and it comes back if you miss it` : `a lower price${why}`}</span></small>`;
 }
 function dealTag(sh: any) {
   const d = E.dealOutlook(sh.id);
@@ -14846,7 +15029,7 @@ function stageToasts() {
     const k = x.key,
       prev = STGSEEN[k];
     STGSEEN[k] = x.stage;
-    if (prev && prev !== x.stage) toast(x.icon + ' ' + x.name + ': ' + x.stage);
+    if (prev && prev !== x.stage) quietToast(x.icon + ' ' + x.name + ': ' + x.stage);
   });
 }
 
@@ -16922,6 +17105,9 @@ const A: any = {
     const rt = EVSEEN ? Date.now() - EVSEEN.at : 0;
     if (EVSEEN && EVSEEN.k && typeof EVSEEN.k === 'string') CHO = { ev: EVSEEN.k, mine: +v, data: null };
     EVSEEN = null;
+    /* the inbox (or another page) opened before this decision does not come back on top of its result */
+    if (LM && LOOKABLE.has(LM.k)) LM = null;
+    CHECKING = false;
     send({ type: 'ev', i: +v, rt });
   },
   attack: (v: any) => send({ type: 'attack', k: +v }),
@@ -16998,6 +17184,7 @@ const A: any = {
   pa: (v: any) => send({ type: 'pa', i: +v }),
   ruleStop: (v: any) => send({ type: 'rule', id: String(v) }),
   floor: (v: any) => send({ type: 'floor', id: String(v) }),
+  keep: (v: any) => send({ type: 'keep', id: String(v) }),
   term: (v: any) => send({ type: 'term', p: +v }),
   walk: () => send({ type: 'walk' }),
   team: () => {

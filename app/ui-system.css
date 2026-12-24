@@ -748,6 +748,16 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
 #sheet .partner-memory{border-left:2px solid var(--gold,#ffbc72);padding-left:10px;margin:6px 0 12px;font-size:14px;color:var(--ink2)}
 #sheet .partner-status{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--mut);gap:10px}
 
+/* An effect on morale or hype: where you stand (solid), and what this adds (bright) or takes away (hatched). One hue on purpose:
+   there is no green to chase. */
+.pv .mt{display:grid;grid-template-columns:3.6em 74px minmax(0,1fr);align-items:center;gap:9px;margin-top:3px}
+.pv .pv-meters{display:block;margin-top:2px}
+.pv .mt b{font-weight:600}
+.pv .mt em{font-style:normal}
+.pv .mt-bar{position:relative;display:block;height:8px;border-radius:4px;background:#0a1626;overflow:hidden}
+.pv .mt-bar>i{position:absolute;inset:0 auto 0 0;background:#7f93ad}
+.pv .mt-bar>u{position:absolute;top:0;bottom:0;min-width:3px;background:#ffd58a}
+.pv .mt.less .mt-bar>u{background:repeating-linear-gradient(135deg,#ff9d7a 0 2px,#5b3036 2px 4px)}
 /* A decision is waiting underneath: the way back to it stays in reach while you check your numbers. */
 #sheet>.look-back{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0 0 14px;text-align:left}
 #sheet>.look-back small{flex:0 1 auto;min-width:0;margin:0;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -766,3 +776,10 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
  .modal .sheet .sheet-go{position:sticky;bottom:0;z-index:2;margin-inline:-4px;padding:10px 4px 12px;background:linear-gradient(transparent,#0b1530 30%)}
  .modal .sheet .sheet-go .btn{width:100%;justify-content:center;text-align:center}
 }
+
+/* Keepsakes: what the company earned to put on its campus. */
+.keeps{margin:14px 0}
+.keep{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #ffffff1a}
+.keep p{margin:2px 0 0;font-size:var(--t1);line-height:1.4;color:var(--mut)}
+.keep .btn{flex:none}
+.keep.new b{color:#ffd58a}

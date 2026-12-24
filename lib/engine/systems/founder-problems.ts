@@ -9,7 +9,7 @@ import { ARCH, ARCS, TWA, heads, indOK, mrr, runwayM, sec } from '../core.ts';
 
 /*
    One-off scenarios. The choices are real fixes; "learn" is shown after you decide. */
-const PROBLEMS = [
+export const PROBLEMS = [
   /* cash */
   {
     id: 'p_late',
@@ -486,14 +486,15 @@ const PROBLEMS = [
         lose: { fx: { cashPct: -2, hype: -4 }, t: 'They refuse. You plan a rebrand.' },
       },
       {
-        l: 'Rebrand now, while you are still small',
+        l: () => (S.goal >= 3 ? 'Rebrand the whole company' : 'Rebrand now, while you are still small'),
         fx: { cashPct: -4, hype: -6, morale: -2 },
         t: 'A painful month. The new name is yours from day one.',
       },
       {
         l: 'Ignore the notice',
         fx: { morale: -1 },
-        pro: ['nothing changes this month'],
+        pro: ['you keep the name everyone knows'],
+        con: ['they can take you to court'],
         later: 'nameCourt',
         t: 'The letter goes into a drawer. The name stays on the door for now.',
       },

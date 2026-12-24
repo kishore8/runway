@@ -9,7 +9,7 @@
  */
 export type Fx = Record<string, number>;
 export type Words = { money: (n: number) => string; users: string };
-export type Reading = { factors: { id: string; m: number; why: string }[]; echoes: { id: string }[] } | null;
+export type Reading = { kind?: string; factors: { id: string; m: number; why: string }[]; echoes: { id: string }[] } | null;
 export type Preview = {
   /** cash the choice takes; for a bet, the most it can take */
   spend: number; upTo: boolean;
@@ -110,11 +110,13 @@ export function preview(x: { fx?: Fx | null; win?: Fx | null; lose?: Fx | null; 
     const echo = x.read?.echoes.map((e) => PREVENT[e.id]).find(Boolean);
     if (echo) { down = echo; preventable = true; }
     else {
-      const drag = (x.read?.factors || []).filter((f) => f.m < 1).sort((p, q) => p.m - q.m)[0];
+      /* for a cut, a factor under 1 softens the blow, so the one that hurts is over 1 (context.ts) */
+      const cut = x.read?.kind === 'cut';
+      const drag = (x.read?.factors || []).filter((f) => (cut ? f.m > 1 : f.m < 1)).sort((p, q) => (cut ? q.m - p.m : p.m - q.m))[0];
       down = drag ? drag.why : worst(x.fx, w);
     }
   }
-  const lift = bet ? undefined : (x.read?.factors || []).filter((f) => f.m > 1).sort((p, q) => q.m - p.m)[0];
+  const lift = bet || x.read?.kind === 'cut' ? undefined : (x.read?.factors || []).filter((f) => f.m > 1).sort((p, q) => q.m - p.m)[0];
   const e = bet ? { ups: effects(x.win, w).ups, downs: effects(x.lose, w).downs } : effects(x.fx, w);
   /* cash spent is the spend line, not a downside; a drag or a delayed risk read from the company leads the downsides */
   const ups = e.ups, downs = [...e.downs];

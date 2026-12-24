@@ -31,6 +31,8 @@ import { MOMENTS } from './moments.ts';
 import { LATER, RARE, RELIEF } from './consequences.ts';
 import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
+import { standout } from './standout.ts';
+import { keepsakes, putUp } from './keepsakes.ts';
 import { ORIGINS, originFor } from './origins.ts';
 import { eveningsOnly, jobArcs, jobSalary, startingSalary } from './day-job.ts';
 import { TRAITS, TRAIT_KEYS, ASKS, AWAY, REMEMBERS, PASSED } from './people.ts';
@@ -100,6 +102,8 @@ import {
    boot.ts: all of them on the server and in tests, none in the browser, which loads them on demand
    (foreign.ts, registerCountries) before it shows a company outside India. */
 import {
+  CARDC,
+  setCARDC,
   EV,
   QUIET,
   STREAM,
@@ -9912,6 +9916,7 @@ export function choicePreview(c: any, m?: any) {
       later,
       price: lost ? lost.why : '',
       either: add(side.ups, side.downs),
+      moves: { up: wfx, down: lfx },
       text: PV.line(p, W),
     };
   }
@@ -9929,7 +9934,11 @@ export function choicePreview(c: any, m?: any) {
     plan = planFit(c);
   if (price) fx = { ...fx, ...price.fx };
   if (plan) fx = planFx(fx, c);
-  const p = PV.preview({ fx: fxR(fx), cashNow, burn, read }, W);
+  /* morale and hype stop at 100: a gain with no room left is not shown as one */
+  fx = { ...fx };
+  for (const k of ['morale', 'hype']) if (fx[k] > 0 && 100 - (S[k] || 0) < 1) delete fx[k];
+  const fin = fxR(fx),
+    p = PV.preview({ fx: fin, cashNow, burn, read }, W);
   const ups = add(p.ups, side.ups),
     downs = add(p.downs, side.downs);
   return p.spend || ups.length || downs.length || later
@@ -9942,6 +9951,7 @@ export function choicePreview(c: any, m?: any) {
         plan,
         planN: plan ? planInfo()?.n || '' : '',
         either: [] as string[],
+        moves: { up: fin, down: fin },
         text: PV.line(p, W),
       }
     : null;
@@ -10055,8 +10065,41 @@ function priceNow(fx: any, c: any) {
     fx = { ...fx };
     delete fx.cashPct;
   }
-  if (!TO.free(fx) || sidesOf(c).downs.length) return null;
-  return TO.priceOf(fx, whereNow());
+  const base = TO.free(fx) && !sidesOf(c).downs.length ? TO.priceOf(fx, whereNow()) : null;
+  /* the option that clearly out-gains the others on its card pays for the difference (standout.ts) */
+  const all = besideIt(c),
+    i = all.findIndex((x: any) => x === c || x.l === c.l);
+  const more =
+    i < 0
+      ? null
+      : standout(
+          i,
+          all.map((x: any) => ({
+            ...(x === all[i] && base ? { ...x, fx: { ...fx, ...base.fx } } : x),
+            odds: x.odds ? orElse(() => oddsNow(x)?.p, x.odds) : 0,
+          })),
+          { ...whereNow(), cash: Math.max(0, S.cash || 0) },
+        );
+  if (!more) return base;
+  return base ? { fx: { ...base.fx, ...more.fx }, why: more.why } : more;
+}
+const orElse = (f: any, d: any) => {
+  try {
+    return f() ?? d;
+  } catch (e) {
+    return d;
+  }
+};
+/* the options on the card this one is part of: an event on the campus, or the month's card in the garage */
+function besideIt(c: any): any[] {
+  const has = (list: any) => Array.isArray(list) && list.some((x: any) => x === c || (x && x.l === c.l));
+  if (CARDC && has(CARDC)) return CARDC;
+  if (M && M.k === 'event' && has(M.e?.c)) return M.e.c;
+  if (S.phase === 'garage') {
+    const card = orElse(() => cardById(S.card), null);
+    if (card && has(card.c)) return card.c;
+  }
+  return [];
 }
 /* a bet that costs nothing to try and nothing to lose is not a bet: losing it costs the team's time */
 function betPrice(c: any) {
@@ -10343,6 +10386,14 @@ function evChoose(i: any) {
   return r;
 }
 function evChoose0(i: any) {
+  setCARDC(M.e.c);
+  try {
+    return evChoose1(i);
+  } finally {
+    setCARDC(null);
+  }
+}
+function evChoose1(i: any) {
   const c = M.e.c[i];
   if (c && c.shut) {
     setM(null);
@@ -10951,9 +11002,11 @@ function hire(r: any, cx: any) {
     'good',
   );
   toast(
-    S.clim && CTRY === 'in'
-      ? "Offer accepted. They join after a month's notice"
-      : 'Offer accepted. They join after their notice period',
+    at && !(cx && cx !== home)
+      ? `${home} has no free desk, so they will join in ${at}`
+      : S.clim && CTRY === 'in'
+        ? "Offer accepted. They join after a month's notice"
+        : 'Offer accepted. They join after their notice period',
   );
   save();
   render();
@@ -13344,6 +13397,12 @@ function ctx() {
     mom_growth: pctS(mom()),
     yoy_growth: pctS(yoy()),
     team_size: S.phase === 'hq' ? heads() : S.team + 1,
+    who_is_there:
+      S.phase !== 'hq' && !S.team
+        ? 'The founder works alone. There is no team, no staff and no co-founder: never mention one.'
+        : S.flags?.priya === 'cofounder'
+          ? 'A co-founder and the team.'
+          : 'The founder and the team. There is no co-founder.',
     morale_0_100: Math.round(S.morale),
     hype_0_100: Math.round(S.hype),
     founder_ownership_pct: S.own,
@@ -14225,6 +14284,11 @@ function takeSurprise() {
   if (S.stats.surprise % 5 === 0) celebrate('sur', 'Lucky streak!', `${S.stats.surprise} surprises found`, null);
 }
 
+/* ---------- keepsakes: what the company has earned to put on its campus (keepsakes.ts) ---------- */
+export const keepsNow = () =>
+  S
+    ? keepsakes(S, { people: S.phase === 'hq' ? heads() + staffN() : 0, round: (i) => GOALS[i]?.n || 'the last round' })
+    : [];
 /* ---------- the group: second ventures, acquisitions, mergers, rebrands, spin-offs, sales ---------- */
 const MAXDIV = 8;
 const BRANDS = [
@@ -18464,6 +18528,17 @@ const ACTIONS = {
     return upgrade(i, a.on === true);
   },
   floor: (a: any) => addFloor(a.id),
+  keep: (a: any) => {
+    /* a keepsake goes up: no money, a small lift for the people who were there (keepsakes.ts) */
+    const k = putUp(S, String(a.id), keepsNow());
+    if (!k) return 'nothing to put up';
+    S.morale = clamp(S.morale + 1);
+    log(`${k.n}: ${k.why}`, 'good');
+    toast(`${k.n}: it is up.`);
+    snd('ok');
+    save();
+    render();
+  },
   buyRival: () => buyRival(),
   taps: (a: any) => {
     const tc = Array.isArray(a.tc) && a.tc.length === 8 ? a.tc.map((x: any) => int(x, 0, 999) || 0) : null;
