@@ -139,6 +139,16 @@ table.hof{width:100%;border-collapse:collapse;font-size:var(--t2);margin-top:8px
 table.pl{width:100%;border-collapse:collapse;font-size:var(--t2);margin-top:10px}table.pl caption{text-align:left;font:var(--t4) var(--fb);padding-bottom:4px}
 .pl td,.pl th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}.pl .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pl tr.sub td{font-weight:800}.pl tr.tot td{font-weight:800;font-size:var(--t3);border-top:2px solid var(--ink);border-bottom:0}.pl.wide{min-width:460px}
+/* Who owns the company, on a phone: each holder's terms go under the name, so nothing slides sideways. As three columns
+   the table was 460px wide in a 356px page and the terms were cut off at "Reserved for employ". */
+@media (max-width:760px){
+ #sheet table.own{display:block;min-width:0}
+ #sheet table.own :is(thead,tbody){display:block}
+ #sheet table.own tr{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ #sheet table.own thead th:nth-child(3){display:none}
+ #sheet table.own td:nth-child(-n+2){border-bottom:0;padding-bottom:2px}
+ #sheet table.own td:nth-child(3){grid-column:1/-1;padding-top:0;font-size:13px}
+}
 .finmini{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:light-dark(#f1f7ec,#1b2740);border-radius:12px;padding:8px 12px;margin-top:10px}.finmini b{display:block;font:var(--t4) var(--fb)}.finmini .btn{margin-left:auto}
 @media(prefers-reduced-motion:reduce){.coach,.dots i{animation:none}}
 @media(prefers-reduced-motion:reduce){.board.hit{animation:none}.prog i{transition:none}}
@@ -251,7 +261,14 @@ body{background:radial-gradient(1100px 620px at 15% -12%,#1d2d52 0%,transparent 
 .donut{width:180px;height:180px;display:block;margin:0 auto}.capwrap{margin:6px 0 10px}
 .stepper{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}.stepper span{font-size:var(--t1);font-weight:800;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--mut)}.stepper span.on{background:linear-gradient(180deg,var(--acc2),var(--acc));color:#3a2500}
 .terms td,.terms th{vertical-align:top;font-size:var(--t2)}.terms .neg{color:#ff9d95;font-weight:800}
-.gloss{margin-top:14px}.gloss summary{cursor:pointer;font-weight:800}
+/* Term sheets on a phone: one or two sheets fit the screen. The table was 460px wide in a 356px page, so "Ask for +12%
+   valuation" ran off the right edge. Three or more still slide sideways. */
+@media (max-width:760px){
+ #sheet .terms:not(:has(thead th:nth-child(4))){min-width:0;table-layout:fixed}
+ #sheet .terms:not(:has(thead th:nth-child(4))) :is(th,td):first-child{width:38%}
+ #sheet .terms td .btn{width:100%;white-space:normal}
+}
+.gloss{margin-top:14px}.gloss summary{cursor:pointer;font-weight:800;padding:10px 0}
 
 /* ---------- FULL-SCREEN STAGE (v4): the 3D world fills the window; panels float over it ----------
    Zones: bar + ticker strip on top; title card and HUD chips top-left; speed buttons top-right of the
@@ -1271,6 +1288,12 @@ details.fold>summary span{font-size:var(--t1);color:var(--mut)}
 details.fold>summary::after{content:'Show details';font-size:var(--t1);color:var(--acc,var(--info,#7aa7ff))}
 details.fold[open]>summary::after{content:'Hide details'}
 .bcopies{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+/* on a phone, three or more copies go under the name (beside it they left the name 102px: "Security and Compliance ×3"
+   took four lines) */
+@media (max-width:760px){
+ #sheet .bitem:has(>.bcopies>:nth-child(3)){grid-template-columns:auto minmax(0,1fr)}
+ #sheet .bitem:has(>.bcopies>:nth-child(3))>.bcopies{grid-column:2;justify-content:flex-start}
+}
 @media (max-width:640px){
  /* key columns only: no sideways scrolling */
  .books.mtab th:nth-child(2),.books.mtab td:nth-child(2),.books.mtab th:nth-child(4),.books.mtab td:nth-child(4),
@@ -1528,6 +1551,8 @@ body.stage .world[data-noir=founder]::after{background:linear-gradient(90deg,#06
 :is(.ph-hq,.co-now) .company-metrics b{display:block;font-size:17px}
 .ph-hq .hq-report{margin:10px 0 16px}
 .ph-hq .hq-report summary{padding:12px 0;color:#b9dbff;cursor:pointer;font-weight:650}
+/* the same row inside the Company page on a phone (it had no padding there: 24px tall, now 44px) */
+#sheet .hq-report summary{padding:10px 0;color:#b9dbff;cursor:pointer;font-weight:650}
 .ph-hq .hq-report summary:focus-visible{outline:2px solid #ffcf71;outline-offset:3px}
 
 /* Milestones leave the business in view. */
