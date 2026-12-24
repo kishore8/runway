@@ -5,6 +5,8 @@ import { browserClient } from '@/lib/supabase/browser';
 import { groups, markets } from '@/lib/founding';
 import { loginCookie, startOf } from '@/lib/after-login';
 import { originFor } from '@/lib/engine/origins';
+import { dealt } from '@/lib/start-paper';
+import { Board, FoundingPaper, Odds } from './founding-paper';
 import Link from 'next/link';
 import './home-experience.css';
 
@@ -12,8 +14,11 @@ import './home-experience.css';
  * The start screen: the whole way into the game on one screen.
  *
  *   a new visitor        the set-up, then "Continue with Google" (first) or "Play as a guest"
- *   signed in, no company  the set-up, then "Start company"
+ *   signed in, no company  the set-up, then "Open for business"
  *   signed in, a company   "Continue <company>", with "Start a new company" under it
+ *
+ * The set-up is one piece of paper pinned beside the garage (founding-paper.tsx): pick how it started, and the paper becomes
+ * that story's document; write the company on it. Starting pulls the view in through the garage door while /play opens.
  *
  * The painted sign over the garage repeats the company's name as it is typed, and shows a returning player's company.
  * /play never asks these questions again: it starts the company from what is left here (HOME_KEY), and if that fails
@@ -85,6 +90,7 @@ export default function HomeExperience() {
   const [level, setLevel] = useState(1);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [board, setBoard] = useState<'business' | 'city' | null>(null);
   // sent here by "Start your next company" or "Start a new game" in the game
   const [again, setAgain] = useState<{ retry: boolean } | null>(null);
   // "Start a new company" under the way back
@@ -162,9 +168,6 @@ export default function HomeExperience() {
   const stories = runs > 0 ? [SECOND, ...STORIES] : [...STORIES];
   const story = stories.find((s) => s.id === origin) ?? stories[0];
   const named = founder.trim() && company.trim();
-  const market = markets[city];
-  const costs = Math.round((market.ops - 1) * 100);
-  const idea = BUSINESSES.find(b => b[0] === sector)!;
   const signedIn = !!session;
   const has = mine?.active === true;
   const theirs = mine?.name || 'your company';
@@ -281,17 +284,23 @@ export default function HomeExperience() {
   }
 
   // the sign: a returning player's company, or the name being typed, or the empty garage
-  const board = back ? mine?.name || '' : company.trim();
-  const sign = board || 'FOR RENT';
-  const nameSize = Math.min(board ? 46 : 55, 338 / Math.max(1, Array.from(sign).length));
+  const onSign = back ? mine?.name || '' : company.trim();
+  const sign = onSign || 'FOR RENT';
+  const nameSize = Math.min(onSign ? 46 : 55, 338 / Math.max(1, Array.from(sign).length));
   const trade = `${(BUSINESSES.find((b) => b[0] === sector)?.[1] || '').replace(/^./, (c) => c.toUpperCase())}, ${city}`;
-  const lettered = !!board && !back;
+  const lettered = !!onSign && !back;
 
   return (
-    <main className="first-night" id="start">
+    <main className={'first-night' + (busy ? ' opening' : '') + (onSign ? ' lit' : '')} id="start">
+      {/* the founder's handwriting; only this page uses it */}
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap" precedence="default" />
       <div className="lane-art" aria-hidden="true">
         <svg viewBox="0 0 1672 941" width="1672" height="941">
           <image href="/runway/first-night.webp" width="1672" height="941" />
+          <defs><radialGradient id="glow"><stop offset="0" stopColor="#ffb14d" stopOpacity=".75" /><stop offset=".45" stopColor="#ff8a2b" stopOpacity=".22" /><stop offset="1" stopColor="#ff7a1a" stopOpacity="0" /></radialGradient></defs>
+          <circle className="lane-lamp" cx="268" cy="352" r="150" fill="url(#glow)" />
+          <circle className="lane-lamp two" cx="752" cy="492" r="210" fill="url(#glow)" />
+          <rect className="lane-lit" x="404" y="176" width="366" height="90" rx="10" transform="rotate(1.6 587 221)" fill="#ffe9b0" />
           {/* The board answers the name; once there is a name, the line under it answers the business and the city, the way a real shop sign reads. */}
           <g transform="translate(588 238) rotate(2.5)" textAnchor="middle" fill="#402215">
             <text y={lettered ? -14 : 0} fontSize={nameSize}>{sign}</text>
@@ -334,45 +343,27 @@ export default function HomeExperience() {
                 Starting a new company ends {theirs}. <a onClick={mainCompany} href="/play">Back to {theirs}</a>
               </p>
             )}
-            <div className="st-pair st-names">
-              <label className="st-field">Your name
-                <input className="st-in" autoComplete="given-name" placeholder="Founder name" maxLength={20} value={founder} onChange={(e) => setFounder(e.target.value)} />
-              </label>
-              {/* The sign over the shutter repeats the company name as it is typed. */}
-              <label className="st-field">Company name
-                <input className="st-in" autoComplete="organization" placeholder="It goes on the sign" maxLength={24} value={company} onChange={(e) => setCompany(e.target.value)} />
-              </label>
-            </div>
-            <div className="st-pair">
-              <label className="st-field">Industry
-                <select className="st-in" value={sector} onChange={(e) => setSector(e.target.value)}>
-                  {groups.map(group => <optgroup key={group.label} label={group.label}>
-                    {group.ideas.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                  </optgroup>)}
-                </select>
-              </label>
-              <label className="st-field">City
-                <select className="st-in" value={city} onChange={(e) => setCity(e.target.value)}>
-                  {CITIES.map((name) => <option key={name}>{name}</option>)}
-                </select>
-              </label>
-            </div>
-            <p className="st-market" aria-live="polite">
-              {idea[2]}
-              <strong>{Math.abs(costs)}% {costs > 0 ? 'higher' : 'lower'} operating costs · {market.fit[sector] ? '+' + market.fit[sector] + '% organic growth' : 'No local growth bonus'}</strong>
-            </p>
-            <fieldset className="st-origin" aria-describedby="origin-detail">
-              <legend>How it started</legend>
-              <div className="st-chips">
+            <div className="st-origin" role="radiogroup" aria-labelledby="origin-ask" aria-describedby="origin-detail">
+              <h2 id="origin-ask">How did it start?</h2>
+              <button type="button" className="st-deal" onClick={() => { const d = dealt(sector, city, story.id, stories.map((x) => x.id)); setOrigin(d.story); setSector(d.sector); setCity(d.city); setCompany(d.company); setError(''); }}>
+                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="4" fill="none" stroke="currentColor" strokeWidth="1.8" /><g fill="currentColor"><circle cx="6.6" cy="6.6" r="1.6" /><circle cx="13.4" cy="13.4" r="1.6" /><circle cx="10" cy="10" r="1.6" /></g></svg>
+                Surprise me
+              </button>
+              <div className="st-stories">
                 {stories.map((item) => (
-                  <label key={item.id} className="st-chip">
+                  <label key={item.id} className={`st-card sc-${item.id}`} title={item.start}>
                     <input type="radio" name="origin" value={item.id} checked={story.id === item.id} onChange={() => setOrigin(item.id)} />
-                    <span><b>{item.name}</b><i>{savings(item.id, level)} base</i></span>
+                    <span aria-hidden="true" className="sc-paper"><i /><i /><i /></span>
+                    <b>{item.name}</b>
                   </label>
                 ))}
               </div>
-              <p className="st-story" id="origin-detail" aria-live="polite">{story.start}</p>
-            </fieldset>
+            </div>
+
+            {/* a new key per story, so the new paper is slapped on over the old one; the answers live out here and stay */}
+            <FoundingPaper key={story.id} story={story.id} bank={savings(story.id, level)} founder={founder} company={company} sector={sector} city={city}
+              setFounder={setFounder} setCompany={setCompany} open={setBoard} />
+            <Odds sector={sector} city={city} />
 
             <div className="st-enter" id="enter">
               {error && <p className="st-error" role="alert">{error}</p>}
@@ -382,18 +373,20 @@ export default function HomeExperience() {
                     <input type="checkbox" checked={adult} onChange={(e) => { setAdult(e.target.checked); if (e.target.checked) setError(''); }} />
                     <span>I am 18 or older and agree to the <Link href="/terms">terms</Link> and <Link href="/privacy">privacy policy</Link>.</span>
                   </label>}
+                  <div className="st-ways">
                   <button type="submit" className="st-btn st-primary st-google" disabled={!!busy}>
                     <GoogleMark />{busy === 'google' ? 'Opening Google…' : 'Continue with Google'}
                   </button>
                   <button type="button" className="st-btn st-quiet" onClick={guestChoice ? start : () => void guest()} disabled={!!busy}>
                     {busy === 'guest' || busy === 'start' ? 'Opening…' : 'Play as a guest'}
                   </button>
+                  </div>
                   <p className="st-small">Google restores your company on any device. Guest progress stays in this browser.</p>
                 </>
               )}
               {signedIn && !guestChoice && (
                 <>
-                  <button type="submit" className="st-btn st-primary" disabled={!!busy}>{busy === 'start' ? 'Opening…' : replacing ? 'End ' + theirs + ' and start over' : 'Start company'}</button>
+                  <button type="submit" className="st-btn st-primary" disabled={!!busy}>{busy === 'start' ? 'Opening…' : replacing ? 'End ' + theirs + ' and start over' : 'Open for business'}</button>
                   {session && session.guest
                     ? <p className="st-small">You are playing as a guest. Save your company to Google any time in the game.</p>
                     : <p className="st-small">Signed in with Google. <button type="button" className="st-link" onClick={() => void signOut()}>Sign out</button></p>}
@@ -408,6 +401,9 @@ export default function HomeExperience() {
             {session && session.guest ? 'Guest save on this browser. Connect Google to keep playing on other devices.' : <>Signed in with Google. <button type="button" className="st-link" onClick={() => void signOut()}>Sign out</button></>}
           </p>
         )}
+
+        {board && <Board kind={board} sector={sector} city={city} onClose={() => setBoard(null)}
+          onPick={(id) => { if (board === 'business') setSector(id); else setCity(id); setBoard(null); }} />}
 
         <nav className="st-nav" aria-label="Runway">
           <Link href="/leaderboard">Hall of fame</Link>
