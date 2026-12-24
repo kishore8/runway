@@ -69,6 +69,46 @@ test('the accountant speaks once while there is time, and again only a year late
   assert.equal(BD.outlook({ mi: 43, cash: 6e6, nets, lastAt: 30, lastMonths: 10 })!.months, 6);
 });
 
+/* Books taken from simulated companies that were sent "losing about ₹0 a month" or "empty in about 0 months". */
+test('a company that is not losing money is not told its cash is running out', () => {
+  // every month made money; one very good month earlier makes the two halves look like a slide (edtech, seed 106, month 73)
+  const goodMonth = [0.4e6, 0.6e6, 5.9e6, 0.1e6, 0.3e6, 0.3e6];
+  assert.equal(BD.monthsToZero(24.7e6, goodMonth), 9, 'the arithmetic still sees a slide');
+  assert.equal(BD.outlook({ mi: 73, cash: 24.7e6, nets: goodMonth }), null);
+  // five strong months and one bad one, still a profit on average (aiglobal, seed 104, month 63)
+  assert.equal(BD.outlook({ mi: 63, cash: 2091e6, nets: [170e6, 194e6, 194e6, 206e6, 219e6, -283e6] }), null);
+  // a profit that is falling month after month: told when it has become a loss, with the true figure
+  assert.equal(BD.outlook({ mi: 40, cash: 3e6, nets: [1.2e6, 1.0e6, 0.8e6, 0.6e6, 0.4e6, 0.2e6] }), null);
+  const o = BD.outlook({ mi: 43, cash: 3e6, nets: [0.6e6, 0.4e6, 0.2e6, 0, -0.2e6, -0.4e6] })!;
+  assert.ok(o, 'now it is a loss'); assert.equal(o.loss, 0.2e6); assert.equal(o.drift, 0.2e6); assert.equal(o.months, 5);
+});
+
+test('no "0 months": when the cash is already gone there is no date to give, and the next warning is not held back', () => {
+  const profit = [1.3e6, 1.4e6, 1.1e6, 1.1e6, 1.1e6, 0.5e6], loss = [-0.7e6, -0.9e6, -0.5e6, -0.6e6, -0.7e6, -0.7e6];
+  assert.equal(BD.monthsToZero(0, profit), 0);
+  assert.equal(BD.outlook({ mi: 31, cash: 0, nets: profit }), null, 'profitable, with overdue bills larger than the bank balance (insure, seed 102)');
+  assert.equal(BD.outlook({ mi: 24, cash: 0, nets: loss }), null, 'losing money, and already empty (health, seed 105)');
+  // a company that was told "0 months" before this rule hears the real warning when it comes
+  const o = BD.outlook({ mi: 27, cash: 4e6, nets: loss, lastAt: 24, lastMonths: 0 })!;
+  assert.ok(o, 'the earlier "0 months" does not count as having spoken'); assert.equal(o.months, 7);
+});
+
+test('whatever the books, a warning names a real loss and at least one month', () => {
+  let seed = 12345;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+  let said = 0;
+  for (let k = 0; k < 20000; k++) {
+    const scale = 10 ** (4 + Math.floor(rnd() * 5)), tilt = rnd() * 2 - 1;
+    const nets = Array.from({ length: 4 + Math.floor(rnd() * 5) }, () => Math.round((rnd() * 2 - 1 + tilt) * scale));
+    const cash = rnd() < 0.15 ? 0 : Math.round(rnd() * 12 * scale);
+    const o = BD.outlook({ mi: 24 + Math.floor(rnd() * 80), cash, nets });
+    if (!o) continue;
+    said++;
+    assert.ok(o.loss > 0 && o.months >= 1 && o.months <= BD.WARN_WITHIN, `cash ${cash}, nets ${nets}: ${JSON.stringify(o)}`);
+  }
+  assert.ok(said > 1000, `the rule still speaks (${said} of 20000)`);
+});
+
 /* ---- through the engine ---- */
 const E: any = await import('../lib/engine/core.ts');
 const T0 = 1_800_000_000_000;
@@ -86,4 +126,24 @@ test('in the game, the accountant writes once with the month the cash ends', () 
   assert.ok(m, 'the message arrives'); assert.equal(m.from, s.cast?.lakshmi || 'Your accountant', 'from the finance adviser when there is no co-founder'); assert.match(m.text, /ran the last six months forward\. .*losing about/);
   const n = s.inbox.length; (E as any).outlookNow();
   assert.equal(s.inbox.length, n, 'and is not repeated the next month');
+});
+
+test('in the game, a profitable company with overdue bills gets no "0 months" message, and the real warning still comes', () => {
+  const books = (net: number) => Array.from({ length: 6 }, (_, i) => ({ m: i, rev: 4e6, net, ebitda: net, pbt: net, oneoff: 0 }));
+  const forecast = (x: any) => (x.inbox || []).filter((m: any) => /cash lasts about/.test(m.title));
+  // the bank balance is smaller than the overdue bills, while every month makes money
+  const s = campus({ mi: 31, cash: 8_000, ap: 3_400_000 });
+  s.fin.months = books(1_100_000);
+  E.bindView(s); (E as any).outlookNow();
+  assert.equal(forecast(s).length, 0, 'nothing about "0 months" or "losing about ₹0"');
+  assert.equal(s.outAt, undefined, 'and it does not count as the one warning');
+  // a year on, the bills are paid and the company really is losing money
+  Object.assign(s, { mi: 43, cash: 9_000_000, ap: 0 });
+  s.fin.months = books(-1_000_000);
+  E.bindView(s); (E as any).outlookNow();
+  const [m] = forecast(s);
+  assert.ok(m, 'the warning arrives');
+  assert.match(m.title, /lasts about 9 months/);
+  assert.match(m.text, /losing about ₹10L a month\. If nothing changes the bank account is empty in about 9 months\./);
+  assert.doesNotMatch(m.title + m.text, /about 0 months|₹0 a month/);
 });
