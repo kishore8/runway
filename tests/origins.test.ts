@@ -9,7 +9,7 @@ const start = (origin: string, country = 'in', extra: any = {}) =>
 const allText = (s: any) => JSON.stringify(s.pending || {}) + JSON.stringify(s.sceneQ || []);
 
 test('every background is complete', () => {
-  assert.equal(ORIGIN_KEYS.length, 6);
+  assert.equal(ORIGIN_KEYS.length, 7);
   for (const k of ORIGIN_KEYS) {
     const o: any = (ORIGINS as any)[k];
     for (const f of ['n', 'd', 'ch1', 'story', 'pitch', 'year1', 'winter', 'mom']) assert.ok(o[f] && String(o[f]).length > 3, `${k}.${f}`);
