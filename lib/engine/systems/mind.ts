@@ -14,6 +14,7 @@ import * as Repeat from '../mind/habitual.ts';
 import * as Plot from '../mind/plot.ts';
 import * as Focus from '../focus.ts';
 import * as Usual from '../mind/usual.ts';
+import * as Petty from '../mind/petty.ts';
 import {
   ap,
   campaignCash,
@@ -334,6 +335,10 @@ export function mindBefore(m: any): any {
   }
   const by = usualFor(m.title, m.c, m);
   if (by >= 0) return { ...m, n0: m.c.length, byRule: by, usual: k0 };
+  /* small change for a company this size: the team pays it and says so (mind/petty.ts) */
+  const months = S.fin?.months || [],
+    pt = canHand() && !m.pid && !m.plot && !m.offer ? Petty.pick(m.title, m.c, months.length ? months[months.length - 1].rev || 0 : 0, campaignCash(S), S.focus?.k === 'cash') : -1;
+  if (pt >= 0) return { ...m, n0: m.c.length, byRule: pt, petty: 1 };
   const f = Repeat.familyOf(m.title),
     mi = S.mi || 0;
   if (!f) return m;
@@ -358,6 +363,13 @@ export function mindBefore(m: any): any {
 /** Called once a filed message has its id: a standing rule answers it on the spot. */
 export function mindFiled(x: any) {
   if (x.byRule == null) return;
+  if (x.petty) {
+    const l = String(x.c[x.byRule]?.l || '');
+    msgResolve(x, x.byRule, false);
+    if (x.res) x.res = Petty.note(l, x.res);
+    x.read = 1;
+    return;
+  }
   if (x.usual) {
     const l = String(x.c[x.byRule]?.l || '');
     msgResolve(x, x.byRule, false);
