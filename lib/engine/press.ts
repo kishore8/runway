@@ -10,13 +10,16 @@
 
 import { launchBare } from './accounts.ts';
 
-const OUTLET: Record<string, any> = {
-  in: ['Inc42', 'YourStory', 'The Ken', 'Economic Times', 'Mint'],
-  us: ['TechCrunch', 'The Information', 'Business Insider', 'Axios', 'Forbes'],
-  uk: ['Sifted', 'City A.M.', 'The Times', 'UKTN', 'Financial Times'],
-  sg: ['Tech in Asia', 'The Business Times', 'DealStreetAsia', 'e27', 'The Straits Times'],
-  ae: ['Wamda', 'Gulf News', 'Arabian Business', 'Khaleej Times', 'The National'],
-  ng: ['TechCabal', 'Techpoint Africa', 'BusinessDay', 'Nairametrics', 'The Guardian Nigeria'],
+/* Every outlet here is made up. A real paper must never be shown saying something this game invented about a company:
+   that puts words in its mouth. Before adding a name, search for it and make sure no real publication uses it.
+   tests/press-names.test.ts keeps the real ones out. */
+export const OUTLET: Record<string, string[]> = {
+  in: ['The Tiffin Ledger', 'Chowk Business', 'The Mandi Ledger', 'Bazaar Byte', 'Gully Business Post'],
+  us: ['The Garage Ledger', 'The Founder Wire', 'Main Street Byte', 'The Whiteboard Ledger', 'Demo Day Dispatch'],
+  uk: ['The Roundabout Post', 'Thames Ledger', 'The Shilling Wire', 'Britbyte', 'High Street Byte'],
+  sg: ['The Merlion Ledger', 'Orchard Business Post', 'Hawker Wire', 'The Shophouse Post', 'Void Deck Wire'],
+  ae: ['Souk Wire', 'The Dhow Dispatch', 'Corniche Business Post', 'Creek Capital Post', 'The Dune Ledger'],
+  ng: ['The Lagos Ledger', 'The Okada Dispatch', 'Harmattan Wire', 'The Suya Ledger', 'Jollof Capital'],
 };
 
 export function pressStep(S: any, api: any) {
