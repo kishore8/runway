@@ -1,0 +1,64 @@
+/* A decision: every option on screen when it opens (lib/client/decide-fit.ts picks the layout). Loaded last. */
+.decide{display:grid;gap:14px;min-width:0}
+.dc-story,.dc-pick{min-width:0}
+.dc-pick>.choices{margin-top:0!important}
+.dc-more{display:none}
+/* the one-line version is only for a closed row on a phone */
+#sheet .choices>.btn small.pv-gist,body.stage .shell #below .decision-card .choices>.btn small.pv-gist{display:none}
+.dc-story>h2:first-child{margin-top:0}
+.dc-story .dlg{margin-top:0}
+
+@media(min-width:761px) and (min-height:481px){
+ #modal #sheet:has(.decide){width:min(1080px,calc(100vw - 48px));max-width:none}
+ .decide{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,2.6vw,36px);align-items:start}
+ .decide .dc-story{position:sticky;top:0}
+ #modal #sheet .decide .dc-story h2{font-size:clamp(24px,2.3vw,30px);line-height:1.15;margin:8px 0 10px;text-wrap:balance}
+ .decide.dense .dc-pick>.choices{gap:8px!important}
+ .decide.dense .dc-pick>.choices>.btn{padding:9px 14px!important;gap:3px!important}
+ .decide.dense .dc-pick>.choices>.btn small.pv{gap:1px!important}
+ body.stage .shell.ph-garage #below:has(.decide) .rw-inspections{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+ .decide.two{grid-template-columns:minmax(0,4fr) minmax(0,9fr)}
+ #modal #sheet .decide.two .dc-pick>.choices,body.stage .shell.ph-garage #below .decide.two .dc-pick>.choices{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ /* before the campus the same card sits along the bottom, so the office stays in view above it */
+ body.stage .shell.ph-garage #below:has(.decision-card .decide){width:min(1040px,calc(100% - var(--free-r,0px) - 2*var(--gap)))!important;max-width:none!important;max-height:calc(100% - var(--shh,0px) - var(--hudh,0px) - 60px)!important}
+ body.stage .shell.ph-garage.side-off:has([data-noir=founder]) #below:has(.decision-card .decide){left:3vw;width:min(1040px,94vw)!important}
+}
+/* a narrow window beside the open side panel: one column again */
+@media(min-width:761px) and (max-width:980px){
+ body.stage .shell.ph-garage:not(.side-off) #below .decide{grid-template-columns:minmax(0,1fr)}
+}
+
+@media(max-width:760px),(max-height:480px){
+ body.stage .shell.ph-garage #below:has(.decide){max-height:calc(100% - var(--shh,0px) - var(--hudh,0px) - 24px)!important}
+ #modal #sheet .decide .dc-story h2{font-size:21px;line-height:1.2;margin:2px 0 6px;padding-right:36px}
+ .decide .dc-story p{font-size:15.5px!important;line-height:1.42}
+ .decide .dc-story p.why{font-size:13.5px!important;margin:6px 0}
+ .decide{gap:12px}
+ #sheet .decide .choices,body.stage .shell.ph-garage #below .decision-card .decide .choices{gap:8px!important;grid-template-columns:minmax(0,1fr)!important}
+ :is(#app,#modal) .decide.decide .dc-pick>.choices>.btn{padding:10px 13px!important;gap:2px!important;min-height:52px!important}
+ :is(#app,#modal) .decide.decide .dc-pick>.choices>.btn:not(.locked)>small:not(.pv-gist){display:none!important}
+ :is(#app,#modal) .decide.decide .dc-pick>.choices>.btn>small.pv-gist{display:grid!important;gap:0;margin-top:1px!important;font-size:13px!important;line-height:1.4!important}
+ .pv-gist .pv-side{font-weight:700;color:#9fb0c8}
+ /* too tall for this screen: the story gives way, never the options */
+ .decide.cut .dc-story .why{display:none}
+ .decide.cut .dc-story :is(.story-copy,.dc-text){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin-bottom:0}
+ .decide.cut .dc-story .dlg .line p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+ .decide.cut .dc-more{display:inline-block;background:none;border:0;padding:6px 0 2px;color:#a9cdff;font:600 14px/1.3 var(--fb);cursor:pointer}
+ .decide.tiny{gap:6px}
+ .decide.tiny .dc-story :is(.story-copy,.dc-text){-webkit-line-clamp:2}
+ .decide.tiny .dc-story .dlg .line:not(:last-child),.decide.tiny .dc-story .story-face,.decide.tiny .dc-story>.muted{display:none}
+ #modal #sheet .decide.tiny .dc-story h2,#below .decide.tiny .dc-story h2{font-size:18px!important}
+ #sheet .decide.tiny .choices,body.stage .shell.ph-garage #below .decision-card .decide.tiny .choices{gap:6px!important}
+ :is(#app,#modal) .decide.decide.tiny .dc-pick>.choices>.btn{padding:7px 12px!important;min-height:44px!important;font-size:14.5px!important}
+ :is(#app,#modal) .decide.decide.tiny .dc-pick>.choices>.btn>small.pv-gist{font-size:12.5px!important;line-height:1.35!important}
+ /* the smallest phones: the lines of an option run on, one after the other */
+ :is(#app,#modal) .decide.decide.flat .dc-pick>.choices>.btn>small.pv-gist{display:block!important}
+ .decide.flat .pv-gist>span{display:inline}.decide.flat .pv-gist>span+span::before{content:" · "}
+ .decide.flat .dc-story .story-lead{display:none}
+ .decide.flat.cut .dc-story :is(.story-copy,.dc-text){-webkit-line-clamp:1}
+}
+@media(max-height:480px) and (min-width:641px){
+ .decide{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+}
+/* before the campus, on a phone: the next-step note goes to the top edge beside "Lower card" only when there is room for it */
+@media(max-width:760px){body.stage .shell.ph-garage:has(#below .decide) .coach{display:none}}

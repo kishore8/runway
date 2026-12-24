@@ -32,7 +32,7 @@ export function missingSides(me: Seen, others: Seen[], money: (n: number) => str
       kept = dearest - me.spend,
       avoided = strongest(others.map((o) => o.downs)).filter((t) => !mine.has(name(t)));
     const out: string[] = [];
-    if (kept > 0 && kept >= dearest * 0.1) out.push(`you keep ${money(kept)} the dearest option costs`);
+    if (kept > 0 && kept >= dearest * 0.1) out.push(`${money(kept)} cheaper than the dearest option`);
     if (avoided.length) out.push(`you avoid ${and(avoided)}`);
     if (!out.length && !me.bet && others.some((o) => o.bet)) out.push('a sure thing, not a gamble');
     if (!out.length && others.some((o) => o.downs.some((t) => /^you give up /.test(t))) && !me.downs.some((t) => /^you give up /.test(t)))

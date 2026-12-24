@@ -32,6 +32,7 @@ import { LATER, RARE, RELIEF } from './consequences.ts';
 import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { standout } from './standout.ts';
+import * as Pulse from './pulse.ts';
 import { keepsakes, putUp } from './keepsakes.ts';
 import { ORIGINS, originFor } from './origins.ts';
 import { eveningsOnly, jobArcs, jobSalary, startingSalary } from './day-job.ts';
@@ -7415,12 +7416,13 @@ function tick(dt: any, mode: any) {
     S.users -
       ((S.users *
         MK.churn({ arch: ARCH(), value: mv, supportCover: supCov(), morale: S.morale, share: msh, distress: mds }) *
+        Pulse.letDown(S.hype, hypeEarned()) *
         segChurn()) /
         120) *
         dt,
   );
   const c = cap(),
-    mf = S.morale < 20 ? 0.35 : 1,
+    mf = Pulse.workRate(S.morale),
     cg =
       1 +
       S.cities.reduce((a: any, c: any) => {
@@ -7482,9 +7484,9 @@ function tick(dt: any, mode: any) {
       b.s = 0;
     } else b.s = Math.min(p.c, (b.s || 0) + p.r * dt * mf2);
   });
-  S.morale = clamp(S.morale + (sum('cafe') * 0.035 + sum('gym') * 0.05 + st('hr') * 0.02 - 0.03) * dt);
-  if (S.hype > 15) S.hype = Math.max(15, S.hype - Math.max(0, 0.02 - 0.004 * sum('studio')) * dt);
-  if (S.hype < 60 && sum('studio')) S.hype = Math.min(60, S.hype + 0.006 * sum('studio') * dt);
+  /* both settle at a level the company sets, and a decision moves them away from it for a while (pulse.ts) */
+  S.morale = clamp(Pulse.moraleStep(S.morale, Pulse.moraleRest(workplaceNow()), dt));
+  S.hype = clamp(Pulse.hypeStep(S.hype, hypeEarned(), sum('studio'), dt));
   if (offline) {
     if (mode === 'offline') {
       S.nextRaid = Math.max(S.nextRaid, S.clock + 60);
@@ -10740,12 +10742,10 @@ function addFloor(id: any) {
   save();
   render();
 }
-/* what the floors do every month: the school lifts a team that is not already happy, the deck keeps the name in the air */
+/* what the floors do every month: the deck keeps the name in the air (the school raises where morale settles: pulse.ts) */
 function towerStep() {
   if (!S.tower) return;
-  const s = Tower.worth(S.tower, 'school'),
-    d = Tower.worth(S.tower, 'deck');
-  if (s && S.morale < 75) S.morale = clamp(S.morale + Math.min(3, s));
+  const d = Tower.worth(S.tower, 'deck');
   if (d && S.hype < 65) S.hype = clamp(S.hype + Math.min(3, d));
 }
 function collect(i: any) {
@@ -12401,6 +12401,24 @@ const mQual = () =>
     morale: S.morale,
     users: UB(),
   });
+/* what sets where morale and hype settle (pulse.ts) */
+const workplaceNow = (): Pulse.Workplace => ({
+  people: heads() + staffN(),
+  cafes: sum('cafe'),
+  gyms: sum('gym'),
+  hr: st('hr'),
+  support: supCov(),
+  school: Tower.worth(S.tower, 'school'),
+});
+export const hypeEarned = () => Pulse.hypeEarned(mQual());
+/** For the screens: where morale and hype are heading, and why. */
+export function pulseInfo() {
+  if (!S || S.phase !== 'hq') return null;
+  const w = workplaceNow(),
+    rest = Pulse.moraleRest(w),
+    earned = hypeEarned();
+  return { morale: S.morale, rest, why: Pulse.moraleWhy(w), hype: S.hype, earned, over: Math.max(0, S.hype - earned) };
+}
 const mVal = () => MK.value(mQual(), lev().price, lev().disc);
 const rivalS = () =>
   S.rival || {
@@ -12421,7 +12439,9 @@ const churnM = () => {
       morale: S.morale,
       share: mShare(),
       distress: mDist().level,
-    }) * segChurn()
+    }) *
+    Pulse.letDown(S.hype, hypeEarned()) *
+    segChurn()
   );
 };
 /* Customer groups: your price and quality decide who you win. Budget customers leave when someone is

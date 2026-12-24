@@ -9,6 +9,8 @@
 //   and it raises money to fight back.
 // - Selling on credit and holding stock tie up cash (working capital), more for some businesses than others.
 
+import { craft, wornOut } from './pulse.ts';
+
 export type Arch = 'software' | 'fintech' | 'marketplace' | 'brand' | 'food' | 'hardware' | 'health' | 'edu' | 'property';
 
 export interface ArchMarket {
@@ -62,7 +64,7 @@ export function quality(q: QualityIn): number {
   const scale = 1 + Math.log10(1 + Math.max(0, q.users) / 2000); // product gets harder to keep good as it grows
   const build = 0.55 + (0.3 * Math.log(1 + Math.max(0, q.builders)) + 0.12 * Math.log(1 + Math.max(0, q.labs))) / scale;
   const support = 0.8 + 0.25 * clamp(q.supportCover, 0, 1);
-  const mood = q.morale < 30 ? 0.85 : q.morale > 75 ? 1.05 : 1;
+  const mood = craft(q.morale);
   return Math.round(clamp(build * support * mood, 0.4, 1.4) * 1000) / 1000;
 }
 
@@ -132,7 +134,7 @@ export function churn(c: ChurnIn): number {
   const v = clamp(c.value, 0.3, 2.5);
   const valueF = v < 1 ? 1 + (1 - v) * 2.2 : 1 / (1 + (v - 1) * 0.7);
   const supportF = 1.25 - 0.45 * clamp(c.supportCover, 0, 1);
-  const moraleF = c.morale < 30 ? 1.4 : 1;
+  const moraleF = wornOut(c.morale);
   const rivalF = 1 + Math.max(0, 1 - c.share) * 0.6;
   const distF = 1 + clamp(c.distress, 0, 1) * 1.5;
   return Math.round(clamp(m.churn * valueF * supportF * moraleF * rivalF * distF, 0.004, 0.35) * 10000) / 10000;

@@ -16,13 +16,16 @@ function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 /* Options for the session checker: play through the browser's path (instant guesses for quick
    actions), save and reload the state like the database does, leave and come back, and report
    anything wrong instead of carrying on silently. */
-export type PlayOpts = { /** a held company: the campus month ends when the bot ends it (SIM_HOLD=1 does the same for a whole sim run) */ hold?: boolean; /** run hiring and upgrades on standing orders (months of cash to keep) instead of by hand; new buildings are still placed by the bot */ orders?: number; /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number };
+export type PlayOpts = { /** a held company: the campus month ends when the bot ends it (SIM_HOLD=1 does the same for a whole sim run) */ hold?: boolean; /** run hiring and upgrades on standing orders (months of cash to keep) instead of by hand; new buildings are still placed by the bot */ orders?: number; /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number; /** answers every card and message instead of the built-in careful founder (tests/players.ts); return -1 to leave it to them */ pick?: Picker };
+export type Picker = (choices: any[], allowed: number[], state: any, message?: any) => number;
 const QOK = new Set(['collect', 'collectAll', 'build', 'upgrade', 'hire', 'fire', 'levers', 'dismiss', 'file', 'land', 'builder', 'speed']);
 const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]), (st.pend || []).map((p: any) => p.r), st.lev, st.staff, st.regs, st.loc]);
 
 /* a smart founder reads the chances the game shows: takes a risk only when it is likely to work, otherwise the safe choice */
 let CASH = 0;
+let PICK: Picker | undefined, NOW: any = null;
 function smartPick(cs: any[], allowed: number[]): number {
+  if (PICK) { const al = allowed.filter((j) => cs[j] && !cs[j].shut && !cs[j].sell && !cs[j].pe); if (al.length) { const i = PICK(cs, al, NOW); if (i >= 0) return i; } }
   const X = E as any; let best = -1, bs = -9;
   for (const j of allowed) { const c = cs[j]; if (!c || c.shut || c.sell || c.pe || c.loan) continue; const o0 = c.odds ? X.oddsNow(c) : null; /* players see only a rough label, so the bot reads the label too */ const o = o0 ? { p: ({ 'Very likely': .88, 'Likely': .7, 'Could go either way': .52, 'Long shot': .32, 'Very long shot': .12 } as any)[X.oddsWord(o0.p)] ?? o0.p } : null; let sc = o ? (o.p >= 0.6 ? 1 + o.p : o.p - 0.5) : 1.5; /* a careful founder also reads the price: a sure thing that costs more than 8% of the bank balance loses to a free safe choice */ if (process.env.BOT_COST !== '0' && !o && c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, CASH) * 0.08) sc = 1.2; if (sc > bs) { bs = sc; best = j; } }
   return best;
@@ -31,6 +34,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
   const J = rnd((opts.botSeed ?? seed * 7 + 1) ^ 0x5bd1e995); // timing jitter, kept apart from the bot's choices
   const R = rnd(opts.botSeed ?? seed * 7 + 1); // the bot's own random picks (its choices), separate from the game's luck when botSeed is given
   let now = 1_800_000_000_000;
+  PICK = opts.pick;
   const HOLD = opts.hold ?? process.env.SIM_HOLD === '1';
   let { state } = E.newGame({ name: 'Bot', co: 'BotCo', city, sector, year, seed, now, country, origin: opts.origin, hold: HOLD } as any);
   if (opts.site != null) {
@@ -95,6 +99,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     if ((state.mi || 0) > (opts.maxMi ?? 150)) { long = true; break; } // twelve years in: enough for any check, and keeps test runs bounded
     E.bindView(state);
     if (opts.onStep) opts.onStep(state);
+    NOW = state;
     const p = state.pending;
     if (state.phase === 'garage' && !ms.garage) ms.garage = state.month;
     if (state.phase === 'hq' && !ms.campus) ms.campus = state.month;
@@ -103,7 +108,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     const sig = `${state.phase}|${state.month}|${state.mi}|${p?.k}|${state.card}|${Math.round(state.clock || 0)}|${state.goal}`;
     if (sig === lastSig) { if (++same > 25) { stuckAt = sig + ' pending=' + JSON.stringify(p || null).slice(0, 160); break; } } else { same = 0; lastSig = sig; }
     if (p) {
-      if (p.k === 'scene') { if (p.choices) { const ok = p.choices.map((c: any, i: number) => (c.shut ? -1 : i)).filter((i: number) => i >= 0); act({ type: 'scene', i: ok[Math.floor(R() * ok.length)] }); } else act({ type: 'dismiss' }); continue; }
+      if (p.k === 'scene') { if (p.choices) { const ok = p.choices.map((c: any, i: number) => (c.shut ? -1 : i)).filter((i: number) => i >= 0); const own = PICK ? PICK(p.choices, ok, state) : -1; act({ type: 'scene', i: own >= 0 ? own : ok[Math.floor(R() * ok.length)] }); } else act({ type: 'dismiss' }); continue; }
       if (p.k === 'quiz') { act({ type: 'ans', i: Math.floor(R() * 3) }); continue; }
       if (p.k === 'event' && p.e.c.some((x: any) => x.fight)) { /* the investors' deadline: buy them out if you can; otherwise a careful founder takes the sale, a risky one fights the board */ const cs = p.e.c, bo = cs.findIndex((x: any) => x.buyout), se = cs.findIndex((x: any) => x.sell), fi = cs.findIndex((x: any) => x.fight); const li = cs.findIndex((x: any) => x.sme); /* a careful founder who qualifies lists and keeps the company; a risky one still fights */ act({ type: 'ev', i: bo >= 0 ? bo : style === 'risky' ? fi : style === 'diligent' ? (li >= 0 ? li : se) : Math.floor(J() * cs.length) }); continue; }
       if (p.k === 'event' && p.e.c.some((x: any) => x.sme)) { /* the bankers' call, or the year's warning: a careful founder lists once growth has stalled, a risky one holds out for the main board, a lazy one shrugs */ const cs = p.e.c, li = cs.findIndex((x: any) => x.sme), other = cs.findIndex((x: any) => !x.sme), ms = state.fin?.months || [], stalled = ms.length > 3 && ms[ms.length - 1].rev < ms[ms.length - 4].rev * 1.06; act({ type: 'ev', i: style === 'diligent' ? (stalled ? li : other) : style === 'risky' ? other : Math.floor(R() * cs.length) }); continue; }
@@ -180,6 +185,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         // a careful founder reads the inbox: answers operations problems with the first (real) fix and other messages sensibly
         for (const msg of (state.inbox || []).filter((x: any) => x.c && !x.res).slice(0, 3)) {
           /* a careful founder reads the signs and protects what they point to (SIM_READ=0: guesses instead) */
+          if (PICK) { const i = PICK(msg.c, msg.c.map((_: any, j: number) => j), state, msg); if (i >= 0) { act({ type: 'msg', id: msg.id, i }); E.bindView(state); continue; } }
           if (msg.plot) { const fit = (k: string) => (PLOTS[k as Plot]?.signs || []).filter((x) => msg.text.includes(x.replace('{r}', state.rival?.n || ''))).length, g = msg.c.map((c: any) => fit(c.mind.k)), i = process.env.SIM_READ === '0' ? Math.floor(R() * (msg.c.length - 1)) : g.indexOf(Math.max(...g)); act({ type: 'msg', id: msg.id, i }); E.bindView(state); continue; } act({ type: 'msg', id: msg.id, i: Math.max(0, msg.c.findIndex((x: any) => x.cure && -x.fx.cash < state.cash * 0.05), msg.c.findIndex((x: any) => x.rule)) }); E.bindView(state); }
         // and hires what the company says it needs, starting with an ops lead once operations wobble
         const nd = (X.needs() || []).find((x: any) => x.k === 'r');

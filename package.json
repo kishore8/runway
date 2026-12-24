@@ -15,6 +15,7 @@
     "sim": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/sim.ts 90",
     "balance": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/balance-scale.ts",
     "e2e": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/e2e.ts",
+    "players": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/players.ts",
     "audit": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/audit.ts 18",
     "dominance": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/dominance.ts",
     "obvious": "node --experimental-strip-types --no-warnings scripts/obvious-cards.ts",

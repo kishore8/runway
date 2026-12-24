@@ -8,7 +8,7 @@ const money = (n: number) => '₹' + n;
 
 test('an option that only hurts says what it saves, from the other options', () => {
   const s = missingSides(o({ downs: ['hype ↓'] }), [o({ spend: 500, ups: ['morale ↑'] }), o({ ups: ['customers ↑'], downs: ['morale ↓↓', 'hype ↓'] })], money);
-  assert.equal(s.pro, 'you keep ₹500 the dearest option costs, you avoid morale ↓↓');
+  assert.equal(s.pro, '₹500 cheaper than the dearest option, you avoid morale ↓↓');
   assert.equal(s.con, ''); // its own card already names the harm
 });
 
