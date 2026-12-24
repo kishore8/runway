@@ -114,3 +114,10 @@ Measure repeats with `npm run repeats [companies] [from]`, and judgement with `n
 ## Think before you spend
 
 Hiring, building and upgrading say on the button what they leave in the bank ("leaves 7 months of cash"). A spend that would leave under three months of cash, or less than one month of costs, asks for a second tap in place; safe spends stay one tap. A hire still serving notice can be withdrawn for half the fee, work under way stopped for 80% (half once it is past halfway), and an order that has not started cancelled in full. Rules: `lib/engine/spend.ts`.
+
+## A need opens the thing it asks for
+
+A "Right now" card, a need sign in the city and the note on a building's sheet all say what to do ("Build: Payments Lab").
+Tapping one must land on that exact thing. `buildSite` (rule in `lib/engine/need-site.ts`) picks the first free plot
+where the building may go, the city on screen first, and the build menu opens there with it on top. If there is nowhere
+to put it, the buildings list opens with the reason and the way out (buy land, or open the HQ).

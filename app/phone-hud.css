@@ -135,3 +135,6 @@ body.stage .shell.ph-hq #below>.rw-visit+.city-dock{margin-top:8px}
 #sheet .bitem>.btn:has(>span+small){flex:none;max-width:172px!important;min-width:0}
 .btn.btn.sure>span+small{color:#ffd0c9;opacity:1}
 .wait .wi .wi-undo{margin-top:8px;min-height:36px;font-size:13px}
+/* The building a need asked for, on top of the build menu */
+:is(#sheet,#side,#below,#app) .bitem.wanted{border:1px solid var(--acc2,#ffc24a);border-radius:12px;padding:12px;background:color-mix(in srgb,var(--acc2,#ffc24a) 8%,transparent)}
+.want-more{margin:10px 0 0;font-size:13px}
