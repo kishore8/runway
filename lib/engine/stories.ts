@@ -12,6 +12,8 @@ export function storyArcs(G: any) {
   const mi = () => S().mi || 0, goal = () => S().goal || 0, mor = () => S().morale, hype = () => S().hype;
   const live = () => (S().phase === 'garage' || S().phase === 'hq') && !S().listed;
   const cf = () => fl('priya') === 'cofounder';
+  /* who a head chef is where nothing is cooked to order: [the person, who wants them, what they created, what lives in their head] */
+  const CHEF: Record<string, string[]> = { coffee: ['head roaster', 'a hotel chain', 'blends', 'roast profiles'], chips: ['food technologist', 'a bigger snack brand', 'flavours', 'recipes'] };
 
   return [
     /* ================= THE MAIN STORY: what you chose earlier comes back ================= */
@@ -48,6 +50,8 @@ export function storyArcs(G: any) {
       title: 'Priya has not taken a day off in two years',
       lines: [['priya', 'I need a month. A real one. No laptop.'], ['you', 'In the middle of the Series B?'], ['priya', 'There will always be a middle of something.']],
       text: 'She has been carrying engineering alone. If she breaks, so does the product.',
+      /* in a company that makes goods she runs production (story-words.ts) */
+      build: () => (G.makerSide() === 'production' ? { text: 'She has been carrying production alone. If she breaks, so does the product.' } : {}),
       c: [{ l: 'Give her the month and cover for her', fx: { morale: 8, usersPct: -3 }, flag: { cfTired: 'rested' }, t: 'Shipping slows down. She comes back sharper than you have seen her in a year.' },
         { l: 'Ask her to wait until the round closes', fx: { morale: -6 }, flag: { cfTired: 'waited' }, t: 'She nods. She stops staying late.' }] },
     { id: 'cf4', arc: ['Two captains', 3, 3], when: () => cf() && fl('cfTired') === 'waited' && ago('cfTired') >= 5,
@@ -255,6 +259,7 @@ export function storyArcs(G: any) {
       title: 'Your head chef has an offer from a hotel',
       lines: [['hr', 'He created half the menu. The hotel is offering double.']],
       text: 'If your recipes live in one person\'s head, so does your business.',
+      build: () => { const w = CHEF[S().sector]; return w ? { title: `Your ${w[0]} has an offer from ${w[1]}`, lines: [['hr', `He created half the ${w[2]}. They are offering double.`]], text: `If your ${w[3]} live in one person's head, so does your business.` } : {}; },
       c: [{ l: 'Match it and write every recipe down together', fx: { cashPct: -3, morale: 4 }, flag: { chef: 'stay' }, t: 'He stays. The recipes are finally documented.' },
         { l: 'Let him go and promote his deputy', odds: .6, win: { fx: { morale: 4 }, flag: { chef: 'deputy' }, t: 'The deputy was ready. Customers can\'t tell the difference.' }, lose: { fx: { usersPct: -6, hype: -4 }, flag: { chef: 'deputy' }, t: 'Reviews say the food "isn\'t what it used to be".' } }] },
 

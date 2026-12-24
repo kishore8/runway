@@ -16,7 +16,7 @@ export const G_MORE = [
   {id:'x_parents',when:(S: any)=>false,/* family scenes are off */title:'Parents found out',text:'Your parents just learned you quit the job hunt to "do a startup". Your father asks when you will get a proper job, and a marriage proposal is waiting on hold.',c:[
    {l:'Sit them down with your plan and numbers',odds:.6,win:{fx:{morale:10},t:'Your mother asks for the website link to share with relatives. Your father is still quiet, but he reads it.'},lose:{fx:{morale:-8},t:'Dinner ends early. They are worried, not angry. It still hurts.'}},
    {l:'Promise to job hunt if it fails in 12 months',fx:{morale:3},t:'A deadline. Strangely, it sharpens your focus.'}]},
-  {id:'x_rent',cty:'in',title:'Rent deposit for an office',text:'A small office in a tech park needs a 10-month deposit (₹3 lakh). The landlord will not budge, which is normal in Bengaluru.',c:[
+  {id:'x_rent',cty:'in',title:'Rent deposit for an office',text:'A small office in a tech park needs a 10-month deposit (₹3 lakh). The landlord will not budge, which is normal here.',c:[
    {l:'Take the office',fx:{cash:-300000,morale:6,hype:2},flag:{office:'rented'},t:'A real door with your logo on it. Candidates take you more seriously.'},
    {l:'Stay at home and meet at cafés',fx:{morale:-2},t:'Your cash lasts longer. The cafe staff now know your order.'}]},
   {id:'x_upiblock',title:'Bank account frozen',text:'A customer\'s payment got flagged in a cyber-fraud complaint far away, and your bank put a hold on your current account. This happens to many small businesses.',c:[

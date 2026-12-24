@@ -35,6 +35,8 @@ export function storyHeart(G: any) {
     brand: ['a woman getting married next month', 'She saved for six months to buy from you for her wedding day. She sent a photo of the box on her shelf, unopened, waiting.'],
     pet: ['a retired nurse', 'Her old Labrador had stopped eating last winter. Your food is the first thing he has finished in months. She sent a photo of the empty bowl.'],
     agri: ['a farmer with two acres', 'For years the middlemen paid her late, and less than they promised. You paid her the day she delivered. This season her children\'s school fees went in on time.'],
+    coffee: ['a night nurse', 'She makes one cup of your coffee before every night shift. She says it is the only ten minutes of her day that belong to her.'],
+    chips: ['a hostel warden', 'She keeps a carton of your packs in her office for students who miss dinner before an exam. She wrote to say thank you, and to ask for the bigger box.'],
     food: ['a man in his eighties', 'He lives alone. Your meal is the only hot food he eats most days. He says the rider asks about his knees.'],
     hardware: ['a delivery rider', 'He switched to your product last year. He now saves enough each month to send his son to a better school.'],
     health: ['a patient\'s daughter', 'Your service caught her father\'s problem early. The doctor told her another month would have been too late.'],

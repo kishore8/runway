@@ -9,6 +9,7 @@
    pitchQs(x) returns the questions that apply, most pressing first. Each answer is [label, 0, kind of answer]. */
 
 import type { Stance } from './pitch-stance.ts';
+import { monthsOf } from './story-words.ts';
 /** s: how strong the company really is on this question, 0..1. The answers' effects come from pitch-stance.ts. */
 export type PQ = { k: string; s: number; q: string; a: [string, number, Stance][]; w: number };
 export type PitchCtx = {
@@ -39,7 +40,7 @@ const FIX: Record<string, string> = {
 export function pitchQs(x: PitchCtx): PQ[] {
   const out: PQ[] = [], m = x.money;
   // the money: runway, burn, profit
-  if (!x.profitable && x.rw < 9) out.push({ k: 'late', s: cl(x.rw / 9), w: 9 - x.rw + 6, q: `"You have about ${Math.max(1, Math.round(x.rw))} months of cash. Why didn't you raise earlier?"`,
+  if (!x.profitable && x.rw < 9) out.push({ k: 'late', s: cl(x.rw / 9), w: 9 - x.rw + 6, q: `"You have about ${monthsOf(x.rw)} of cash. Why didn't you raise earlier?"`,
     a: [['Say you waited too long, and show the 18-month plan', 0, 'plan'], ['Promise to reach break-even before this money runs out', 0, 'promise'], ['Say the timing is deliberate: the best numbers are only just in', 0, 'bold']] });
   if (!x.profitable && x.rw >= 18) out.push({ k: 'why_now', s: 0.7, w: 4, q: `"You still have ${Math.round(x.rw)} months of cash. Why raise now?"`,
     a: [['Show what this money buys that time cannot', 0, 'plan'], ['Promise to double sales within a year of the cheque', 0, 'promise'], ['Say others are circling, and this price will not last', 0, 'bold']] });

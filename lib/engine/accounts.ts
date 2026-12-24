@@ -45,6 +45,8 @@ const KIND: Record<string, any> = {
 };
 const kindOf = (api: any) => KIND[api.sector] || KIND[api.arch] || KIND.software;
 const W = (api: any) => kindOf(api).w;
+/** what this business calls a key customer: a client, a partner, a retailer, a dealer */
+export const accountWord = (arch: any, sector?: any) => W({ arch, sector });
 const poss = (n: any) => (/s$/i.test(n) ? `${n}'` : `${n}'s`);
 /* every account cares most about one thing */
 const CARES = ['quality', 'support', 'price', 'ops'];
@@ -90,6 +92,19 @@ export const LAUNCHES: Record<string, any> = {
     { id: 'packaged', n: 'Packaged range for shops', m: 3, cost: 2, up: 10, vpu: 0, ask: 'a packaged range for their shelves' },
     { id: 'kitchen2', n: 'A second growing region', m: 3, cost: 2.5, up: 12, vpu: 0, ask: 'supply from a second growing region' },
     { id: 'healthy', n: 'An organic range', m: 2, cost: 1, up: 5, vpu: 6, ask: 'certified organic produce' },
+  ],
+  // a roaster and a snack brand cook for nobody: the food launches' numbers and ids again, with what they would really launch
+  coffee: [
+    { id: 'menu', n: 'A new blend', m: 1, cost: .8, up: 7, vpu: 3, ask: 'a house blend of their own' },
+    { id: 'packaged', n: 'Capsules and drip bags', m: 3, cost: 2, up: 10, vpu: 0, ask: 'capsules and drip bags for their shelves' },
+    { id: 'kitchen2', n: 'A second roastery', m: 3, cost: 2.5, up: 12, vpu: 0, ask: 'fresh roasts for their outlets in another city' },
+    { id: 'healthy', n: 'A decaf range', m: 2, cost: 1, up: 5, vpu: 6, ask: 'a decaf their customers keep asking for' },
+  ],
+  chips: [
+    { id: 'menu', n: 'A new flavour', m: 1, cost: .8, up: 7, vpu: 3, ask: 'a new flavour for the season' },
+    { id: 'packaged', n: 'Multipacks for supermarkets', m: 3, cost: 2, up: 10, vpu: 0, ask: 'multipacks for their shelves' },
+    { id: 'kitchen2', n: 'A second factory line', m: 3, cost: 2.5, up: 12, vpu: 0, ask: 'enough stock for their stores in another region' },
+    { id: 'healthy', n: 'A baked range', m: 2, cost: 1, up: 5, vpu: 6, ask: 'a baked range with less oil' },
   ],
   pet: [
     { id: 'recipe', n: 'A new recipe', m: 1, cost: .8, up: 7, vpu: 3, ask: 'a grain-free recipe for their customers' },

@@ -27,8 +27,8 @@ export const LATER = {
       const h = S.hist || [], n = h.length;
       return missChance({ growth: n >= 2 && h[n - 2] > 0 ? h[n - 1] / h[n - 2] - 1 : null, morale: S.morale ?? 60 });
     },
-    in: [5, 9], title: 'The target you promised investors', from: 'Your lead investor',
-    text: 'In the pitch you promised a target, and it has not happened. The investors are polite about it, which is worse. The team worked weekends to get close.',
+    in: [5, 9], title: 'What you promised investors', from: 'Your lead investor',
+    text: 'You made this promise in the pitch, and it has not been kept. The investors are polite about it, which is worse. The team knows it too.',
     fx: () => ({ morale: -4, hype: -3, boardConf: -5 }),
   },
   nameCourt: {
@@ -211,9 +211,10 @@ export const RARE = [
     }),
   },
   {
-    k: 'ban', when: (x: any) => x.regulated && x.mi >= 18 && x.share >= 0.3, why: 'You have grown big enough for regulators to notice.', make: () => ({
+    /* a company in one city has one market: the rule lands on its home state */
+    k: 'ban', when: (x: any) => x.regulated && x.mi >= 18 && x.share >= 0.3, why: 'You have grown big enough for regulators to notice.', make: (_a?: any, x?: any) => ({
       title: 'An overnight rule change',
-      text: 'A new state rule, announced with almost no notice, bans a core part of how you operate in two of your biggest markets.',
+      text: `A new state rule, announced with almost no notice, bans a core part of how you operate in ${x && x.cities >= 2 ? 'two of your biggest markets' : 'your home state'}.`,
       c: [
         { l: 'Comply now and rebuild around it', fx: { usersPct: -15, cashPct: -5, morale: -4 }, t: 'Painful, but you are first to adapt and regulators notice.' },
         { l: 'Challenge it in court', odds: 0.4, win: { fx: { hype: 12, cashPct: -3 }, t: 'The court pauses the rule. You are the industry hero for a month.' }, lose: { fx: { usersPct: -25, cashPct: -10, hype: -6 }, t: 'You lose, pay the lawyers, and still have to comply.' } },

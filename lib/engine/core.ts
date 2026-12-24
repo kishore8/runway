@@ -21,7 +21,15 @@ import { reportCard } from './report.ts';
 import { reviewGame, judgeDecision } from './review.ts';
 import { LIVE as LIVEDEC, LIVE_KINDS } from './live.ts';
 import { liveOn as calOn } from './calendar.ts';
-import { accountsStep, accountApply, launchInfo as launchInfo0, launchStart, launchStep } from './accounts.ts';
+import {
+  accountsStep,
+  accountApply,
+  accountWord,
+  launchInfo as launchInfo0,
+  launchStart,
+  launchStep,
+} from './accounts.ts';
+import * as Words from './story-words.ts';
 import { LINEUP_IN } from './countries/lineup-in.ts';
 import * as SP from './sector-profile.ts';
 import { TWISTS, pickTwists, twistArcs } from './twists.ts';
@@ -2327,6 +2335,8 @@ const fresh = () => ({
 });
 const sec: any = () => SECTORS.find((i) => i.id === S.sector);
 const goods = () => sec().grp === 'goods';
+/* the side of the company that makes the product, which the co-founder runs: engineering, or production where goods are made (story-words.ts) */
+const makerSide = () => Words.makerSide(sec().grp, ARCH());
 const cityP = () => CITYP[S.city] || CITYP[CITIES[0]];
 const aff = () => (cityP().aff || {})[S.sector] || 0;
 /* The home market: how much yearly revenue there is to win, how much of it your cities reach, and how full it is.
@@ -2519,21 +2529,18 @@ function firstMoment(kind: any, k: any, offline: any) {
   if (!t) return;
   /* the story is written with the business type's building name; a sector that calls it something else (skincare's Formulation Lab, not the Design Studio) gets its own name */
   if (kind === 'b') {
-    const base = (SK0().b as any)?.[k]?.n,
+    const base = (SK0().b as any)?.[k]?.n || B[k]?.n,
       nm = bname(k);
-    if (base && nm && nm !== base)
-      t = t.replace(
-        new RegExp('\\b(Your own|The|the|Your|your) ' + reEsc(base) + '\\b'),
-        (_m: any, a: any) => (/^y/i.test(a) ? (a[0] === 'Y' ? 'Your' : 'your') : a) + ' ' + nm,
-      );
+    t = Words.ownPlace(t, base, nm);
     if (nm && !isPlace(nm)) t = t.replace('The ' + nm + ' ', nm + ' ');
-  }
+    else if (nm && t.startsWith(nm + ' ')) t = 'The ' + t;
+  } else t = Words.ownJob(t, lcN(rn(k))); /* and with the company's own name for the job */
   const seen = (S.firsts = S.firsts || []),
     id = kind + ':' + k;
   if (seen.includes(id)) return;
   seen.push(id);
   log(t, 'good');
-  const title = kind === 'r' ? 'First ' + rn(k).toLowerCase() : bname(k) + ' opens';
+  const title = kind === 'r' ? 'First ' + lcN(rn(k)) : bname(k) + ' opens';
   if (S.clim) {
     inboxAdd({ title, text: t, from: 'Your team' });
     return;
@@ -2709,15 +2716,17 @@ const bizKPI = () => {
 const noticeSecs = () => 30 * PACE();
 const bizInfo = () => ({ arch: ARCH(), label: SK().label, first: SK().first });
 const rn = (r: any) => (SK().r[r] && SK().r[r].n) || ROLES[r].n;
-/* job titles in running text: lower case, except acronyms (CFO, HR, CTO); 'an' before a vowel sound, including spoken letters (an HR manager, a CFO) */
+/* job titles in running text: lower case, except acronyms (CFO, HR, CTO, RERA-registered); 'an' before a vowel sound, including spoken letters (an HR manager, a CFO) */
 export const lcN = (n: any) =>
   String(n)
     .split(' ')
-    .map((w) => (/^[A-Z]{2,}s?$/.test(w) ? w : w.toLowerCase()))
+    .map((w) => (/^\(?[A-Z]{2,}(s|-\S+)?\)?$/.test(w) ? w : w.toLowerCase()))
     .join(' ');
 const aRn = (r: any) => {
   const n = lcN(rn(r));
-  return (/^[aeiou]/i.test(n) || /^[FHLMNRSX][A-Z]/.test(n) ? 'an ' : 'a ') + n;
+  /* letters spoken one by one take 'an' (an HR manager, an FSSAI manager); an acronym said as a word does not (a RERA-registered agent) */
+  const spelt = /^[FHLMNRSX][A-Z]/.test(n) && !/^(RERA|NAFDAC)\b/.test(n);
+  return (/^[aeiou]/i.test(n) || spelt ? 'an ' : 'a ') + n;
 };
 const cityOf = (i: any) => S.cities[Math.floor(i / PLOT)];
 const plotRC = (i: any) => {
@@ -4915,12 +4924,13 @@ function shockStep__() {
     k = ['bust', 'reg', 'rival', 'slump'][rnd(4)];
   S.shocks = (S.shocks || 0) + 1;
   if (k === 'bust') {
+    const bust = Words.bustWords(accountWord(ARCH(), S.sector), U());
     apply({ usersPct: -20, cash: R(3) });
     setM({
       k: 'event',
       e: {
-        title: 'Your biggest customer went bust',
-        text: `They owed ${S.co} about three months of revenue, and their seats are gone with them. Nobody saw it coming, including their own board.`,
+        title: `Your biggest ${bust.who} went bust`,
+        text: `They owed ${S.co} about three months of revenue, and ${bust.gone} gone with them. Nobody saw it coming, including their own board.`,
         c: [
           {
             l: 'Chase the unpaid bills',
@@ -7899,7 +7909,7 @@ const TOPICS: [RegExp, () => string | null][] = [
     () => (done('gst') ? 'you are registered for GST and file returns every month' : null),
   ],
   [
-    /not paid|paying late|late paying|days late|giant customer|biggest customer|big client|big bank wants/i,
+    /not paid|paying late|late paying|days late|giant customer|biggest customer|went bust|big client|big bank wants/i,
     () =>
       (S.users || 0) >= 20
         ? `you have ${Math.round(S.users).toLocaleString('en-IN')} customers, and the biggest ones carry weight`
@@ -7946,7 +7956,7 @@ const TOPICS: [RegExp, () => string | null][] = [
     () => (done('tm') ? null : 'you have not registered your trademark yet'),
   ],
   [
-    /pay \d+ people|mass resignation|appraisals|head chef|city heads/i,
+    /pay \d+ people|mass resignation|appraisals|head chef|head roaster|food technologist has an offer|city heads/i,
     () => (heads() + staffN() >= 10 ? `you have ${heads() + staffN()} people on the payroll` : null),
   ],
   [
@@ -9029,6 +9039,7 @@ function evX() {
     heads: T(() => heads()) + (S.team || 0),
     val: S.val || 0,
     money,
+    makerSide: T(() => makerSide()) || 'engineering',
   };
 }
 const evNeed = (e: any, X: any) => {
@@ -11004,11 +11015,12 @@ function expand(k: any) {
     cameo('city');
     snd('win');
     confetti(0, 0, 80);
-    log(`${S.co} is now live in ${r.n}. +${fmt(gain)} ${U()}. A branch office opened there.`, 'good');
+    const won = Words.launchGain(gain, fmt(gain), U());
+    log(`${S.co} is now live in ${r.n}.${won} A branch office opened there.`, 'good');
     setM({
       k: 'evout',
       r: {
-        t: `Launched in ${r.n}! +${fmt(gain)} ${U()}. Your branch office there is ready: travel to it from the city map to build it out.`,
+        t: `Launched in ${r.n}!${won} Your branch office there is ready: travel to it from the city map to build it out.`,
         fx: {},
         city: r.n,
       },
@@ -13006,7 +13018,7 @@ const CHAL = [
     when: () => S.flags.priya === 'cofounder' && !S.flags.vest,
     make: () => ({
       title: 'Priya wants to talk about equity',
-      text: 'Priya has been working 80-hour weeks and now runs all of engineering. She says the 4-year vesting you both signed feels unfair.',
+      text: `Priya has been working 80-hour weeks and now runs all of ${makerSide()}. She says the 4-year vesting you both signed feels unfair.`,
       c: [
         {
           l: 'Give her 3% more, fully vested',
@@ -13027,7 +13039,7 @@ const CHAL = [
           lose: {
             fx: { morale: -15, hype: -5 },
             flag: { vest: 'left', priya: 'left' },
-            t: 'She resigns. Engineering is in shock.',
+            t: `She resigns. ${makerSide() === 'production' ? 'Production' : 'Engineering'} is in shock.`,
           },
         },
       ],
@@ -15113,6 +15125,7 @@ const GX = {
   staffN: () => staffN(),
   payroll: () => payroll(),
   arch: () => ARCH(),
+  makerSide: () => makerSide(),
 };
 /* Story arcs and their epilogue lines live in separate files that only the server loads (content.ts
    registers them), so the browser doesn't download the whole story. */
@@ -16677,6 +16690,7 @@ function laterStep() {
         rivalStr: S.rival ? S.rival.str : 0.5,
         winter: !!(S.clim && S.clim.k === 'winter'),
         goal: S.goal || 0,
+        cities: (S.cities || []).length,
       };
     const R = (S.rareSt = S.rareSt || {});
     let fired = false;
@@ -16687,11 +16701,11 @@ function laterStep() {
         ok = !!r.when(x);
       } catch (e) {}
       R[r.k] = ok ? (R[r.k] || 0) + 1 : 0;
-      if (!fired && R[r.k] >= 2 && (S.mi || 0) - (S.rareAt ?? -99) >= 12 && famOK(r.make(arr()))) {
+      if (!fired && R[r.k] >= 2 && (S.mi || 0) - (S.rareAt ?? -99) >= 12 && famOK((r.make as any)(arr(), x))) {
         R[r.k] = 'done';
         S.rareAt = S.mi || 0;
         fired = true;
-        const e: any = r.make(arr());
+        const e: any = (r.make as any)(arr(), x); /* x: so the words can read the company (how many cities) */
         famMark(e);
         inboxAdd({ ...e, text: `${r.why} ${e.text}`, from: 'Breaking', rare: 1, exp: (S.mi || 0) + 2 });
         if (r.k === 'rivaldown' && S.rival) {
@@ -20631,6 +20645,9 @@ export {
   ipoBook,
 };
 export { outlookStep as outlookNow, boardMeeting as boardNow };
+/* for tests/story-wording.test.ts: the facts an event is sized with, what this company calls its users, the "Why now" line, and one shock (returns the pop-up it opened) */
+export { evX as evFacts, U as unitWord, brainTag as whyNow, aRn as aJob };
+export const shockNow = () => (shockStep__(), M);
 export { smeOffer as listingOffer, smeList, smeBoard, smeProven, mainBoard };
 export { explainMonth, CATN, mQual, mVal, mShare, supCov, mDist, rivalS, ARCH, RCH as reachNow, rN as roundN };
 export {
