@@ -51,7 +51,7 @@ export const MORE_STORIES: Story[] = [
       { label: 'Say they are personal orders', effect: {}, tags: ['shortcut'], later: [{ weeks: 6, effect: { brand: -1 }, text: 'The building society found out it was a business' }], result: 'He does not look convinced.' },
     ] },
   { key: 'startup-meetup', every: 999, weight: 2, about: ['founder_led'], when: { week: [2, 16] },
-    from: 'Headstart Bengaluru', title: 'Founder meetup this Saturday',
+    from: 'A founders\' meetup', title: 'Founder meetup this Saturday',
     text: 'Fifty founders, two angels and bad samosas at a coworking space in Koramangala.',
     choices: [
       { label: 'Go and talk to everyone', hours: 5, effect: { brand: 2, trust: 5 }, tags: ['growth'], result: 'An angel takes your card. A founder offers to share her supplier list.' },
@@ -133,7 +133,7 @@ export const MORE_STORIES: Story[] = [
   {
     key: 'gst-notice', every: 40, weight: 2, about: ['returns_late', 'no_accountant'],
     when: { filed: ['gst'], week: [12] },
-    from: 'GST department', title: 'A mismatch in your returns',
+    from: 'The tax department', title: 'A mismatch in your returns',
     text: 'Your sales in GSTR-1 do not match the tax paid in GSTR-3B. The notice asks for {fee} and an explanation within 30 days.',
     amounts: { fee: { of: 'revenue', x: 0.04, min: 25000, max: 1500000, round: 5000 } },
     choices: [
@@ -159,8 +159,8 @@ export const MORE_STORIES: Story[] = [
   {
     key: 'lend-complaint', every: 26, weight: 3, about: ['shortcuts'],
     when: { sectors: ['lend'], launched: true, customers: [100] },
-    from: 'RBI Ombudsman', title: 'A borrower complained about your recovery agents',
-    text: 'A shopkeeper in Peenya says your collection agency called his wife eleven times in a day. The Ombudsman wants a reply in two weeks.',
+    from: 'The banking ombudsman', title: 'A borrower complained about your recovery agents',
+    text: 'A shopkeeper in Peenya says your collection agency called his wife eleven times in a day. The ombudsman wants a reply in two weeks.',
     choices: [
       { label: 'Drop the agency and apologise in person', hours: 6, effect: { brand: 3 }, tags: ['fair', 'customer'], lasting: [{ kind: 'margin', value: -0.02, weeks: 12, label: 'Gentler collections after the complaint' }], result: 'He pays the loan back a month later, in full.' },
       { label: 'Warn the agency, keep them', hours: 1, effect: {}, tags: ['hard'], later: [{ weeks: 8, effect: { brand: -6 }, text: 'A second complaint, this time in the news' }], result: 'They promise to be careful.' },

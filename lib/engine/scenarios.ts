@@ -111,7 +111,7 @@ export const G_MORE = [
   {id:'x_tech_downtime',grp:'tech',title:'Cloud bill shock',text:'A test server was left running with a GPU. This month\'s cloud bill is ₹2.6 lakh instead of ₹30k.',c:[
    {l:'Pay it and set budget alerts',fx:{cash:-260000,morale:-3},t:'An expensive lesson. Alerts are on everywhere now.'},
    {l:'Ask the cloud company for a credit',odds:.6,win:{fx:{cash:-40000},t:'They waive most of it, since you are a startup in their programme.'},lose:{fx:{cash:-260000},t:'No luck this time.'}}]},
-  {id:'x_tech_playstore',grp:'tech',title:'App removed from the Play Store',text:'Google removed your app for a policy issue with the permissions you request. Downloads stop.',c:[
+  {id:'x_tech_playstore',grp:'tech',title:'App removed from the app store',text:'The app store removed your app for a policy issue with the permissions you request. Downloads stop.',c:[
    {l:'Remove the permission and appeal',fx:{users:-100,morale:-3},t:'Back in five days.'},
    {l:'Push users to the website meanwhile',fx:{users:-40,cash:-30000},t:'You learn your web version matters too.'}]},
 ];

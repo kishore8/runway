@@ -66,7 +66,7 @@ export const STORY_PACK: Story[] = [
   {
     key: 'returns-late', every: 4, weight: 5, about: ['returns_late', 'no_accountant'],
     when: { lateMonths: [2] },
-    from: 'GST department', title: 'Notice: returns not filed',
+    from: 'The tax department', title: 'Notice: returns not filed',
     text: 'Your GST returns are overdue for two months. File them with late fees, or your registration can be suspended and buyers lose their tax credit.',
     choices: [
       { label: 'Have a CA clear it this week', cash: 40000, hours: 2, tags: ['careful'], effect: {}, result: 'A CA files everything with the late fees. The notice closes.' },
