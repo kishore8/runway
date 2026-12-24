@@ -8679,13 +8679,13 @@ export function adviceInfo() {
       'When runway is short, founders cut what does not pay back within months, collect cash owed, and start raising before they are desperate.',
     );
   }
-  if (e.ltvcac >= 3 && rw > 12 && m > 0 && !seasonOn && L.budget < BUDMAX) {
+  if (e.ltvcac >= 3 && rw > 12 && runwayInfo().k !== 'thin' && m > 0 && !seasonOn && L.budget < BUDMAX) {
     const b = Math.min(BUDMAX, Math.round(Math.max(L.budget * 1.3, L.budget + 50000) / 1000) * 1000);
     add(
       6,
       advisor(),
       'Marketing is paying back well',
-      `Each customer is worth ${e.ltvcac.toFixed(1)} times what it costs to win them, and you have over a year of cash. Spending more here grows revenue profitably.`,
+      `Each customer is worth ${e.ltvcac.toFixed(1)} times what it costs to win them, and ${rw >= 99 ? 'you earn more than you spend' : 'you have over a year of cash'}. Spending more here grows revenue profitably.`,
       lv({ budget: b }),
       `Raise marketing to ${money(b)}`,
       'Spend more on marketing while a customer is worth at least three times what it costs to win, and stop when it is not.',
@@ -20878,7 +20878,7 @@ export function deptInfo() {
     [],
     horizon?.k === 'thin' ? 50 : rw >= 99 ? 100 : rw * 7,
     'Runway',
-    horizon?.k === 'thin' ? 'Low buffer' : horizon?.k === 'profit' ? 'Costs covered' : horizon ? runwayLabel(rw) : '—',
+    horizon?.k === 'thin' ? 'Under 1 month' : horizon?.k === 'profit' ? 'Profitable' : horizon ? runwayLabel(rw) : '—',
     rw < 6
       ? 'Cash runs out soon. See the options in Finances.'
       : horizon?.k === 'thin'
