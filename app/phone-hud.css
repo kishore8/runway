@@ -123,3 +123,15 @@ body.stage .shell.ph-hq #below>.rw-visit+.city-dock{margin-top:8px}
 /* hiring: once someone is hired for a role, the row says so, and the button steps back to "Hire one more" */
 #sheet .tag.joining{background:#8bcaff24;color:#a9d8ff}
 #sheet .join-why{font-size:var(--t1);color:#a9d8ff;margin:2px 0}
+
+/* Think before you spend (lib/engine/spend.ts). A paying button carries what it leaves you with on a second line; one that
+   leaves the company in danger has a red edge, and after the first tap it becomes the question. */
+.btn.btn:has(>span+small){display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:auto;min-height:44px;white-space:normal;text-align:center;padding-block:7px}
+.btn.btn>span+small{display:block;font:500 12px/1.3 var(--fb);opacity:.85;margin:0}
+.btn.risky{box-shadow:inset 0 -3px 0 #ff8a7f}
+.btn.risky>span+small{color:#7a1f14;opacity:1;font-weight:650}
+.btn.alt.risky>span+small{color:#ff9d94}
+:is(#sheet,#side,#below,#app) .btn.btn.sure{background:#5b2330!important;border-color:#ff8a7f!important;color:#fff!important;max-width:320px}
+#sheet .bitem>.btn:has(>span+small){flex:none;max-width:172px!important;min-width:0}
+.btn.btn.sure>span+small{color:#ffd0c9;opacity:1}
+.wait .wi .wi-undo{margin-top:8px;min-height:36px;font-size:13px}
