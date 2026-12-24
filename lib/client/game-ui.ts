@@ -348,6 +348,12 @@ const toast = (m: any) => {
   clearTimeout(toastT);
   toastT = setTimeout(() => t.classList.remove('on'), 2800);
 };
+/* news that nobody is waiting for: it lets the result of a decision finish first, instead of sitting on top of it */
+const quietToast = (m: any) => {
+  const left = (typeof NOTEUNTIL === 'number' ? NOTEUNTIL : 0) - Date.now();
+  if (left > 0) setTimeout(() => toast(m), Math.min(left, 7000) + 300);
+  else toast(m);
+};
 const now = () => Date.now() + skew;
 
 /* ---------- 3D world (three.js) ---------- */
@@ -8146,6 +8152,14 @@ const SVGI: any = {
   '🔊': '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9a4 4 0 010 6M19.5 6.5a8 8 0 010 11"/>',
   '🔇': '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
   '⋯': '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+  '🌗': '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor"/>',
+  '🏠': '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6"/>',
+  '🗺️': '<path d="M3 6l6-2.5 6 2.5 6-2.5V18l-6 2.5L9 18l-6 2.5zM9 3.5V18M15 6v14.5"/>',
+  '🏙️': '<path d="M3 20h18M5 20V9h5v11M10 20V4h6v16M16 20v-9h4v9M12.5 7.5h1M12.5 11h1M12.5 14.5h1"/>',
+  '🌧️': '<path d="M7 15a4 4 0 01-.4-8A5.5 5.5 0 0117 8.2 3.5 3.5 0 0117 15zM8 18l-1 2.5M12.5 18l-1 2.5M17 18l-1 2.5"/>',
+  '🏆': '<path d="M7 4h10v5a5 5 0 01-10 0zM7 6H3.5a3.5 3.5 0 003.7 4M17 6h3.5a3.5 3.5 0 01-3.7 4M12 14v4M8 20.5h8"/>',
+  '🌤️': '<circle cx="9" cy="9" r="3.5"/><path d="M9 2.5v1.2M2.5 9h1.2M4.4 4.4l.9.9M13.6 4.4l-.9.9M10 19.5a3 3 0 01.2-6 4.3 4.3 0 018 1 2.6 2.6 0 01-.4 5z"/>',
+  '⛈️': '<path d="M7 14a4 4 0 01-.4-8A5.5 5.5 0 0117 7.2 3.5 3.5 0 0117 14M12.5 11l-3 5h4l-2.5 5"/>',
   '🔄': '<path d="M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5"/>',
 };
 const svgI = (e: any) =>
@@ -10436,7 +10450,7 @@ function threatHTML() {
     ss >= 70
       ? `<p class="fc-note fc-easy">🫂 Rough patch: the game is easing off on shocks for a while. Use it to steady the company.</p>`
       : '';
-  return `<div class="fcast ${a.good ? 'good' : ''}"><button class="fc-head" data-act="fcTog" aria-expanded="${FCOPEN}"><span>${a.good ? '🌤️' : '⛈️'} Current outlook · <b>${esc(a.what)}</b> <span class="muted">(${chanceWord(a.pct)})</span></span><span class="muted">${FCOPEN ? 'Less' : 'Why?'}</span></button>${FCOPEN ? `<p class="fc-note">Based on ordinary events at current conditions. Scheduled stories can come first.</p><ul>${f.list.map((x: any) => `<li><b>${esc(x.what)}</b> <span class="muted">(${chanceWord(x.pct)})</span>${x.why ? ` because ${esc(x.why)}` : ''}. <span class="muted">${esc(x.prep)}</span></li>`).join('')}</ul><p class="muted fc-note">These are the real odds the game uses when it picks your next event. Change the company and the odds change.</p>` : ''}${easy}</div>`;
+  return `<div class="fcast ${a.good ? 'good' : ''}"><button class="fc-head" data-act="fcTog" aria-expanded="${FCOPEN}"><span>${svgI(a.good ? '🌤️' : '⛈️')} Current outlook · <b>${esc(a.what)}</b> <span class="muted">(${chanceWord(a.pct)})</span></span><span class="muted">${FCOPEN ? 'Less' : 'Why?'}</span></button>${FCOPEN ? `<p class="fc-note">Based on ordinary events at current conditions. Scheduled stories can come first.</p><ul>${f.list.map((x: any) => `<li><b>${esc(x.what)}</b> <span class="muted">(${chanceWord(x.pct)})</span>${x.why ? ` because ${esc(x.why)}` : ''}. <span class="muted">${esc(x.prep)}</span></li>`).join('')}</ul><p class="muted fc-note">These are the real odds the game uses when it picks your next event. Change the company and the odds change.</p>` : ''}${easy}</div>`;
 }
 function offerBarHTML() {
   const o: any = OFFERS && (OFFERS.incoming || [])[0];
@@ -11653,7 +11667,7 @@ function featToast() {
   } /* first visit: the guide button's dot is enough */
   GTOLD = key;
   const f: any = nw[nw.length - 1];
-  toast(`New: ${f.n} is open. Find it in the Guide.`);
+  quietToast(`New: ${f.n} is open. Find it in the Guide.`);
 }
 
 /* a nudge in the month report when cash is getting short or growth has stalled */
@@ -15013,7 +15027,7 @@ function stageToasts() {
     const k = x.key,
       prev = STGSEEN[k];
     STGSEEN[k] = x.stage;
-    if (prev && prev !== x.stage) toast(x.icon + ' ' + x.name + ': ' + x.stage);
+    if (prev && prev !== x.stage) quietToast(x.icon + ' ' + x.name + ': ' + x.stage);
   });
 }
 
