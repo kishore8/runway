@@ -8,6 +8,23 @@ insert into public.ops_events (kind, route, msg) values ('server_error', 'ci', '
 select public.ops_summary(24);
 insert into public.ops_events (kind, route, msg, meta) values ('visit', '/', '', '{"s":"abc12345","dev":"phone","w":400}');
 select public.funnel_summary(24);
+-- "Reached month 12" reads months finished (mi), which keeps counting on the campus; month stops at the move (035)
+do $$
+declare u uuid := '00000000-0000-0000-0000-0000000000f1'; g uuid; f jsonb;
+begin
+  insert into auth.users (id, email) values (u, 'm12@example.com');
+  insert into public.profiles (id, display_name) values (u, 'Campus') on conflict (id) do nothing;
+  insert into public.games (user_id, state, company, sector, city, ending) values (u, '{"month":9,"mi":30}', 'Campus Co', 'qcom', 'Bengaluru', 'acq') returning id into g;
+  f := public.funnel_summary(24);
+  if (f->>'month12')::int <> 1 then raise exception 'a company in its third year on the campus was not counted as reaching month 12: %', f; end if;
+  if (f->>'early_sales')::int <> 0 then raise exception 'a company sold in its third year was counted as an early sale: %', f; end if;
+  update public.games set state = '{"month":9}' where id = g;
+  f := public.funnel_summary(24);
+  if (f->>'month12')::int <> 0 or (f->>'early_sales')::int <> 1 then raise exception 'a garage company sold in month 9 was read wrongly: %', f; end if;
+  delete from public.games where id = g;
+  delete from public.profiles where id = u;
+  delete from auth.users where id = u;
+end $$;
 insert into public.ops_events (kind, route, msg, meta) values ('step', 'open', '', '{"f":"abc12345","t":0,"el":0}'), ('step', 'started', '', '{"f":"abc12345","t":95,"el":95}');
 select public.first_session_summary(24);
 -- a decision in a game marks the player active that day; collecting coins does not
