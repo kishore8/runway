@@ -18,6 +18,7 @@ import { airReadiness } from '@/lib/engine/on-air';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
 import { expressionArt } from './cast-motion';
 import { commonSpaces, planting, projects } from './plazas';
+import { lightFor, fadeLight } from './daylight';
 import { cityArt } from './city-art';
 import { GLOSS, GLOSS_RE, termFor, termByKey } from './glossary';
 import * as THREE_ from 'three';
@@ -2472,6 +2473,7 @@ function neighbourhood(city: string, R: number) {
         cyl(0.035, 0.06, 1.84, 0x354258, px, 1.1, pz, 6),
         box(0.45, 0.08, 0.12, 0x354258, px - x * 0.19, 2, pz),
         box(0.23, 0.07, 0.15, W.lampMat, px - x * 0.3, 1.95, pz),
+        lampPool(px - x * 0.3, pz, 2.1),
       );
     }
 }
@@ -2803,7 +2805,8 @@ function district(c: string, ring: number) {
     th = CTHF(c);
   W.roadRadius = R;
   const parts: any[] = [],
-    trees: any[] = [];
+    trees: any[] = [],
+    lit: any[] = [];
   const block = (x: number, y: number, z: number, w: number, h: number, d: number, color: number) =>
     parts.push([x, y, z, w, h, d, color]);
   const edge = (GW * SP) / 2;
@@ -2886,6 +2889,10 @@ function district(c: string, ring: number) {
           add(j, 0.29 + h / 2, z, 2.95, h, 2.85, color);
           for (let n = 0; n < floors; n++) {
             add(j, 0.65 + n * 0.74, z, 2.98, 0.39, 2.88, seed() < 0.14 ? 0xeeac64 : ink);
+            /* about two floors in five have someone home after dark: those window bands go to a batch of their own
+               that glows at night (W.bandMat). Chosen from the position, not the seed, so the street keeps its layout. */
+            if (Math.abs(Math.round(j * 3 + row * 5) + n * 3 + (swap ? 1 : 0) + (sign > 0 ? 2 : 0)) % 5 < 2)
+              lit.push(parts.pop());
           }
           add(j, 0.33 + h, z, 3.13, 0.13, 3.04, 0xd5ccbb);
           if (brick || seed() < 0.34) {
@@ -2905,11 +2912,18 @@ function district(c: string, ring: number) {
       }
     }
   }
-  // Two draw calls for the entire street, including distant facades.
-  for (const list of [parts, trees]) {
+  /* the window bands that light up: by day they look like every other band; at night loop3D turns their glow up
+     with the other windows (it is in W.winMats). Kept in W.tex so a rebuilt street reuses it. */
+  if (!W.tex.bandMat) {
+    W.tex.bandMat = new T.MeshStandardMaterial({ roughness: 0.85, emissive: 0x8f5d24, emissiveIntensity: 0 });
+    W.winMats.push(W.tex.bandMat);
+  }
+  // Three draw calls for the entire street, including distant facades.
+  for (const list of [parts, trees, lit]) {
+    if (!list.length) continue;
     const batch = new T.InstancedMesh(
-      list === parts ? new T.BoxGeometry() : new T.IcosahedronGeometry(1, 0),
-      new T.MeshStandardMaterial({ roughness: 0.85 }),
+      list === trees ? new T.IcosahedronGeometry(1, 0) : new T.BoxGeometry(),
+      list === lit ? W.tex.bandMat : new T.MeshStandardMaterial({ roughness: 0.85 }),
       list.length,
     );
     const m = new T.Matrix4();
@@ -5590,8 +5604,37 @@ function mkLamp() {
   g.add(cyl(0.035, 0.05, 1.6, 0x3b3f45, 0, 0.8, 0, 8));
   g.add(box(0.4, 0.04, 0.05, 0x3b3f45, 0.18, 1.6, 0, false));
   const bulb = meshAt(new T.SphereGeometry(0.07, 10, 8), W.lampMat, 0.36, 1.56, 0, false);
-  g.add(bulb);
+  g.add(bulb, lampPool(0.36, 0, 1.9));
   return g;
+}
+/* The pool of light a lamp throws on the ground: a soft disc that only adds light, so it costs almost nothing
+ (real lamps would light every surface on every frame). loop3D fades it in at dusk (lib/client/daylight.ts). */
+function lampPool(x: any, z: any, r: any) {
+  const T = THREE;
+  if (!W.poolMat) {
+    W.tex.pool = ctex(128, 128, (c: any) => {
+      const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.35, 'rgba(255,255,255,.45)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 128, 128);
+    });
+    W.poolMat = new T.MeshBasicMaterial({
+      map: W.tex.pool,
+      color: 0xffc77a,
+      transparent: true,
+      opacity: 0,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+  }
+  const m = new T.Mesh(new T.CircleGeometry(r, 24), W.poolMat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, 0.2, z);
+  m.renderOrder = 2;
+  return m;
 }
 function roadTex() {
   return ctex(64, 256, (x: any) => {
@@ -7387,8 +7430,7 @@ function raidFx(ok: any, name: any) {
   });
 }
 /* fixed colours the frame loop blends towards: made once, not two new THREE.Color objects every frame */
-const SUNSET3 = C3(0xffa65c),
-  DUSK3 = C3(0xffb27a);
+const TINT3 = C3(0);
 /* a building's moving parts (fans, flags, beacons, steam), found once: groups are rebuilt, never changed, when a building changes (sync3D), so the list stays right */
 const animParts = (g: any) => {
   const a: any = [];
@@ -7510,27 +7552,23 @@ function loop3D(t: any) {
         W.signMats.length;
     if (W._lk !== lk || W.blending) {
       W._lk = lk;
-      const moodTarget = W.night ? 0.12 : [0.91, 0.64, 0.32][mood] * (W.weather ? 0.84 : 1),
-        angleTarget = [0.17, 0.04, 0.015][mood];
-      const blend = RM || W.daylight == null ? 1 : ease(5);
-      W.daylight = blend === 1 ? moodTarget : W.daylight + (moodTarget - W.daylight) * blend;
-      W.sunAngle = blend === 1 ? angleTarget : W.sunAngle + (angleTarget - W.sunAngle) * blend;
-      W.blending = Math.abs(W.daylight - moodTarget) > 0.001;
-      const a = W.sunAngle * Math.PI * 2;
-      let d = W.daylight;
-      if (W.skinP && W.skinP.night) d = Math.min(d, 0.25);
-      const low = mood === 2 ? 0 : 1 - Math.min(1, Math.max(0, Math.sin(a) * 2.2));
-      W.sun.intensity = (0.15 + 2.1 * d) * (W.weather ? 0.72 : 1);
-      W.sun.color.setHex(0xfff0d6).lerp(SUNSET3, low * 0.7);
-      W.hemi.intensity = 0.13 + 0.94 * d + (W.weather ? 0.12 : 0);
-      W.sc.environmentIntensity = 0.06 + 0.3 * d;
+      /* what the light should be (lib/client/daylight.ts), and one eased step towards it */
+      const to = lightFor(W.skinP && W.skinP.night ? 2 : mood, { weather: !!W.weather, lightsOut: !!W.night });
+      const fade = (W.fade = fadeLight(RM ? null : W.fade, to, ease(5))),
+        L = fade.now;
+      W.blending = fade.p < 1;
+      W.daylight = L.day;
+      const a = L.angle * Math.PI * 2;
+      W.sun.intensity = L.sun;
+      W.sun.color.setHex(L.sunCol);
+      W.hemi.intensity = L.fill;
+      W.hemi.color.setHex(L.skyCol);
+      W.hemi.groundColor.setHex(L.groundCol);
+      W.sc.environmentIntensity = L.env;
       W.sun.position.set(Math.cos(a) * 30, 8 + Math.max(0, Math.sin(a)) * 26, 14);
       const u = W.sky.userData.u;
-      u.top.value.copy(W.skyN).lerp(W.skyD, d);
-      u.bot.value
-        .copy(W.horN)
-        .lerp(W.horD, d)
-        .lerp(DUSK3, low * d * 0.6);
+      u.top.value.copy(W.skyN).lerp(W.skyD, L.day).lerp(TINT3.setHex(L.topCol), L.topMix);
+      u.bot.value.copy(W.horN).lerp(W.horD, L.day).lerp(TINT3.setHex(L.horCol), L.horMix);
       W.sc.fog.color.copy(u.bot.value);
       /* haze starts behind the city, wherever the camera is: the land you own stays crisp and saturated */ if (
         W.dist
@@ -7538,11 +7576,11 @@ function loop3D(t: any) {
         W.sc.fog.near = W.dist * 1.3;
         W.sc.fog.far = W.dist * 3.6;
       }
-      const nightK = 1 - d;
-      W.winMats.forEach((m: any) => (m.emissiveIntensity = W.night ? 0 : nightK * 0.55));
-      W.signMats.forEach((m: any) => (m.emissiveIntensity = 0.2 + nightK * 0.5));
-      W.lampMat.emissiveIntensity = nightK > 0.45 ? 1.2 : 0;
-      if (W.bloom) W.bloom.strength = 0.08 + nightK * 0.25;
+      W.winMats.forEach((m: any) => (m.emissiveIntensity = L.win));
+      W.signMats.forEach((m: any) => (m.emissiveIntensity = L.sign));
+      W.lampMat.emissiveIntensity = L.lamp;
+      if (W.poolMat) W.poolMat.opacity = L.pool;
+      if (W.bloom) W.bloom.strength = L.bloom;
     }
   }
   if (W.auto && !W.drag && !RM) W.yaw += dt * 0.06;
