@@ -14610,7 +14610,9 @@ function cityTeamsHTML() {
            .map((r: any) => {
              const c = hireCost(r),
                dis = S.cash < c;
-             return `<button class="btn sm" data-act="hireC" data-v="${r}|${t.ix}" ${dis ? 'disabled' : ''}>Hire ${esc(lcN(rn(r)))} · ${money(c)}</button>`;
+             const k = `hire:${r}|${t.ix}`,
+               sp = dis ? null : spendOf('hire', r);
+             return `<button class="btn sm${spendCls(k, sp)}" data-act="hireC" data-v="${r}|${t.ix}" ${dis ? 'disabled' : ''}>${dis ? `Hire ${esc(lcN(rn(r)))} · ${money(c)}` : spendLabel(k, `Hire ${esc(lcN(rn(r)))} · ${money(c)}`, sp, 'Hire')}</button>`;
            })
            .join('')}</div>`
        : t.lvl
@@ -15022,6 +15024,8 @@ function waitItems() {
       const left = Math.max(0, Math.ceil(h.at - S.clock));
       out.push({
         key: 'hire:' + h.r + h.at,
+        /* the offer made last is the one that can be withdrawn, so only its row offers it */
+        undo: S.pend.every((o: any) => o.r !== h.r || o.at <= h.at) ? ['hire', h.r] : null,
         icon: '🧑‍💻',
         name: 'New ' + lcN(rn(h.r)) + ' joining',
         stage: left > 20 ? 'Serving the notice period at their old company' : 'Final handover, joining shortly',
@@ -15036,6 +15040,7 @@ function waitItems() {
         const left = Math.max(0, Math.ceil(b.up - S.clock));
         out.push({
           key: 'bld:' + b.i,
+          undo: ['build', b.i],
           icon: '🏗️',
           name: (b.lvl ? 'Upgrading ' : 'Building ') + bname(b.t),
           stage: left > 30 ? 'Contractors working on it' : 'Finishing touches and inspection',
@@ -15106,6 +15111,52 @@ function peekHTML() {
   }
   return `<span class="pk-ic" aria-hidden="true">${ic}</span><span class="pk-tx"><b>${esc(t)}</b><small>${esc(d)}</small></span>${r ? `<span class="pk-eta">${esc(r)}</span>` : ''}<svg class="pk-up" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
+/* ---------- think before you spend (lib/engine/spend.ts) ----------
+   A button that pays says what it leaves you with. One that leaves the company in danger, or calls something off, asks for
+   a second tap in place: the first tap turns the button into the question, any other tap or eight seconds puts it back. */
+let ARMED = { k: '', at: 0 };
+const armed = (k: string) => ARMED.k === k && Date.now() - ARMED.at < 8000;
+function sure(k: string, ask: boolean) {
+  if (!ask || armed(k)) {
+    ARMED = { k: '', at: 0 };
+    return true;
+  }
+  ARMED = { k, at: Date.now() };
+  render();
+  renderModal();
+  setTimeout(() => {
+    if (ARMED.k === k && !armed(k)) {
+      ARMED = { k: '', at: 0 };
+      render();
+      renderModal();
+    }
+  }, 8100);
+  return false;
+}
+function spendOf(kind: 'hire' | 'build' | 'upgrade', id: any) {
+  try {
+    return E.spendInfo(kind, id);
+  } catch (e) {
+    return null;
+  }
+}
+/* the two lines of a paying button: what it costs, then what that leaves (or the question, once tapped) */
+function spendLabel(k: string, label: string, x: any, verb: string) {
+  if (!x) return `<span>${label}</span>`;
+  return armed(k)
+    ? `<span>${esc(x.warn)}</span><small>${verb} anyway? Tap again</small>`
+    : `<span>${label}</span><small>${esc(x.say)}</small>`;
+}
+const spendCls = (k: string, x: any) => (armed(k) ? ' sure' : x?.risky ? ' risky' : '');
+function undoBtn(kind: 'hire' | 'build', id: any, many = false) {
+  let x: any = null;
+  try {
+    x = E.refundInfo(kind, id);
+  } catch (e) {}
+  if (!x) return '';
+  const k = `un${kind}:${id}`;
+  return `<button class="btn alt sm wi-undo${armed(k) ? ' sure' : ''}" data-act="${kind === 'hire' ? 'unhire' : 'unbuild'}" data-v="${esc(String(id))}">${armed(k) ? `You get ${money(x.back)} back. Tap again` : `${esc(many && kind === 'hire' ? 'Withdraw one offer' : x.what)} · ${money(x.back)} back`}</button>`;
+}
 function progressHTML() {
   const all = waitItems();
   if (!all.length) return '';
@@ -15119,7 +15170,7 @@ function progressHTML() {
   /* the campus clock stops at the end of the month once today's months are used: say so, instead of timers that look stuck */
   const md = E.monthsInfo(now()),
     paused = S.phase === 'hq' && md.on && !md.ok;
-  return `<div class="wait"><h3>⏳ Building and hiring <small class="muted">${all.length} on the way</small></h3>${paused ? `<p class="paused">You have played today's months. Building, hiring and due diligence keep going in real time.</p>${waitDoHTML()}` : ''}${w.map((x: any) => `<div class="wi"><div class="wh"><span>${x.icon} <b>${esc(x.name)}</b></span><span class="eta" >${esc(x.eta)}</span></div>${x.p != null ? `<div class="prog"><i style="width:${Math.round(clamp(x.p * 100))}%"></i></div>` : '<div class="dots"><i></i><i></i><i></i></div>'}<div class="ws">${esc(x.stage)}</div><div class="muted wt">${esc(x.tip)}</div></div>`).join('')}</div>`;
+  return `<div class="wait"><h3>⏳ Building and hiring <small class="muted">${all.length} on the way</small></h3>${paused ? `<p class="paused">You have played today's months. Building, hiring and due diligence keep going in real time.</p>${waitDoHTML()}` : ''}${w.map((x: any) => `<div class="wi"><div class="wh"><span>${x.icon} <b>${esc(x.name)}</b></span><span class="eta" >${esc(x.eta)}</span></div>${x.p != null ? `<div class="prog"><i style="width:${Math.round(clamp(x.p * 100))}%"></i></div>` : '<div class="dots"><i></i><i></i><i></i></div>'}<div class="ws">${esc(x.stage)}</div><div class="muted wt">${esc(x.tip)}</div>${x.undo ? undoBtn(x.undo[0], x.undo[1], x.n > 1) : ''}</div>`).join('')}</div>`;
 }
 const STGSEEN: any = {};
 function stageToasts() {
@@ -15419,7 +15470,7 @@ function queuePanel() {
   const orders = Campus.queue(S);
   if (!orders.length) return '';
   return `<div class="hire-tip"><b>Construction queue · ${orders.length}/${Campus.queueLimit}</b>
- ${orders.map((b: any, i: number) => `<div style="margin-top:6px">${i + 1}. ${esc(bname(b.t))} · L${b.lvl + 1} · ${esc(cityOf(b.i))} · ${b.duration}s</div>`).join('')}
+ ${orders.map((b: any, i: number) => `<div style="margin-top:6px">${i + 1}. ${esc(bname(b.t))} · L${b.lvl + 1} · ${esc(cityOf(b.i))} · ${b.duration}s ${undoBtn('build', b.i)}</div>`).join('')}
  <small>Already paid. The next free crew starts automatically.</small></div>`;
 }
 /* ---------- first customer, from the garage to the main office ---------- */
@@ -15749,7 +15800,8 @@ function renderModal() {
             : 0,
           nd = R2.max && st(r) + np >= R2.max ? null : E.needs().find((x) => x.k === 'r' && x.t === r),
           noDesk = !room.hq && !(CITYR.includes(r) && room.city),
-          dis = S.cash < c || noDesk || (R2.max && st(r) + np >= R2.max);
+          dis = S.cash < c || noDesk || (R2.max && st(r) + np >= R2.max),
+          sp = dis ? null : spendOf('hire', r);
         const why = noDesk
           ? !CITYR.includes(r)
             ? 'Needs an HQ desk'
@@ -15759,7 +15811,7 @@ function renderModal() {
             : S.cash < c
               ? `Need ${money(c - S.cash)} more`
               : '';
-        return `<div class="bitem hrow"><div class="hrow-i"><div class="hrow-t"><b class="lil">${rn(r)}</b>${np ? `<span class="tag joining">${np} joining</span>` : nd ? '<span class="tag need">Needed now</span>' : ''}${isKey ? '<span class="tag key">Key hire</span>' : ''}</div><div class="hrow-m">${st(r) ? `You have ${st(r)}` : 'None yet'} · ${money(E.hiringPreview(r)?.salary ?? E.roleSal(r))} a month each</div>${np ? `<div class="join-why">${np === 1 ? 'One is' : np + ' are'} hired and serving notice. ${np === 1 ? 'They join' : 'The first joins'} ${joinsIn <= 120 ? 'within a month' : `in about ${Math.ceil(joinsIn / 120)} months`}.</div>` : nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted">${rdesc(r)}</div>${payPreview(r)}</div><div class="hrow-a">${st(r) ? `<button class="btn alt" data-act="fire" data-v="${r}" aria-label="Let one ${rn(r)} go">Let one go</button>` : ''}<button class="btn${np ? ' alt' : ''}" data-act="hire1" data-v="${r}" ${dis ? 'disabled' : ''}><span>${np ? 'Hire one more' : 'Hire'} · ${money(c)}</span>${why ? `<small>${why}</small>` : ''}</button></div></div>`;
+        return `<div class="bitem hrow"><div class="hrow-i"><div class="hrow-t"><b class="lil">${rn(r)}</b>${np ? `<span class="tag joining">${np} joining</span>` : nd ? '<span class="tag need">Needed now</span>' : ''}${isKey ? '<span class="tag key">Key hire</span>' : ''}</div><div class="hrow-m">${st(r) ? `You have ${st(r)}` : 'None yet'} · ${money(E.hiringPreview(r)?.salary ?? E.roleSal(r))} a month each</div>${np ? `<div class="join-why">${np === 1 ? 'One is' : np + ' are'} hired and serving notice. ${np === 1 ? 'They join' : 'The first joins'} ${joinsIn <= 120 ? 'within a month' : `in about ${Math.ceil(joinsIn / 120)} months`}.</div>` : nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted">${rdesc(r)}</div>${payPreview(r)}</div><div class="hrow-a">${st(r) ? `<button class="btn alt" data-act="fire" data-v="${r}" aria-label="Let one ${rn(r)} go">Let one go</button>` : ''}<button class="btn${np ? ' alt' : ''}${dis ? '' : spendCls('hire:' + r, sp)}" data-act="hire1" data-v="${r}" ${dis ? 'disabled' : ''}>${dis ? `<span>${np ? 'Hire one more' : 'Hire'} · ${money(c)}</span>${why ? `<small>${why}</small>` : ''}` : spendLabel('hire:' + r, `${np ? 'Hire one more' : 'Hire'} · ${money(c)}`, sp, 'Hire')}</button></div></div>`;
       })
       .join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Done</button>`;
   } else if (
@@ -15808,10 +15860,12 @@ function renderModal() {
           ok = count(t, bc) < maxN(t, bc) && !lock,
           isKey = E.keyFor().b.includes(t),
           nd = ok ? E.needs().find((x) => x.k === 'b' && x.t === t) : null,
+          can = ok && S.cash >= c && !queueFull(),
+          sp = can ? spendOf('build', t) : null,
           here = count(t, bc),
           all = count(t),
           have = `${here} of ${maxN(t, bc)} in ${bc}${all > here ? ` · ${all} across all your cities` : ''}${!ok && !lock ? `. ${bc === S.city ? 'Upgrade your HQ' : 'Upgrade the office here'} to build more.` : ''}`;
-        return `<div class="bitem">${sprite(t, 1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd ? ' <span class="tag need">Needed now</span>' : ''}${isKey ? ' <span class="tag key">Key</span>' : ''}${nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted bhave">${esc(have)}</div><div class="muted">${bdesc(t)}</div></div><button class="btn" data-act="build" data-v="${t}" ${!ok || S.cash < c || queueFull() ? 'disabled' : ''}>${lock ? 'HQ ' + need : ok ? (queueFull() ? 'Queue full' : (busy() >= S.builders ? 'Queue · ' : '') + money(c)) : 'Max'}</button></div>`;
+        return `<div class="bitem">${sprite(t, 1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd ? ' <span class="tag need">Needed now</span>' : ''}${isKey ? ' <span class="tag key">Key</span>' : ''}${nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted bhave">${esc(have)}</div><div class="muted">${bdesc(t)}</div></div><button class="btn${can ? spendCls('build:' + t, sp) : ''}" data-act="build" data-v="${t}" ${can ? '' : 'disabled'}>${can ? spendLabel('build:' + t, (busy() >= S.builders ? 'Queue · ' : '') + money(c), sp, 'Build') : lock ? 'HQ ' + need : ok ? (queueFull() ? 'Queue full' : money(c)) : 'Max'}</button></div>`;
       })
       .join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Cancel</button>`;
   } else if (M.k === 'bld') {
@@ -15834,7 +15888,7 @@ function renderModal() {
   ${p ? `<p class="muted">Holding ${p.u === '₹' ? money(b.s) : fmt(b.s) + ' leads'} of ${p.u === '₹' ? money(p.c) : fmt(p.c)} · ${p.u === '₹' ? money(p.r * 60) + '/min' : fmt(p.r * 60) + ' leads/min'}</p>` : ''}
   ${b.up ? `<p><b>${b.lvl ? 'Upgrading' : 'Building'}…</b> ready ${esc(clkLeft(b.up - S.clock))}</p>` : ''}
   <div class="row">${p ? `<button class="btn" data-act="collect" data-v="${b.i}" ${b.s < 1 ? 'disabled' : ''}>Collect</button>` : ''}
-  ${b.up || b.queued ? '' : `<button class="btn ${p ? 'alt' : ''}" data-act="upgrade" data-v="${b.i}" ${queueFull() || mx || S.cash < c ? 'disabled' : ''}>${queueFull() ? 'Queue full' : mx ? (br ? 'Upgrade main HQ first' : b.t === 'hq' ? 'Complete' : bc !== S.city ? 'Upgrade the office first' : 'Upgrade HQ first') : `${busy() >= S.builders ? 'Queue upgrade' : 'Upgrade'} · ${money(c)} · ${upTime(n)}s`}</button>`}
+  ${b.up || b.queued ? '' : `<button class="btn ${p ? 'alt' : ''}${queueFull() || mx || S.cash < c ? '' : spendCls('upgrade:' + b.i, spendOf('upgrade', b.i))}" data-act="upgrade" data-v="${b.i}" ${queueFull() || mx || S.cash < c ? 'disabled' : ''}>${queueFull() ? 'Queue full' : mx ? (br ? 'Upgrade main HQ first' : b.t === 'hq' ? 'Complete' : bc !== S.city ? 'Upgrade the office first' : 'Upgrade HQ first') : spendLabel('upgrade:' + b.i, `${busy() >= S.builders ? 'Queue upgrade' : 'Upgrade'} · ${money(c)} · ${upTime(n)}s`, S.cash < c ? null : spendOf('upgrade', b.i), 'Upgrade')}</button>`}
   <button class="btn alt" data-act="close">Close</button></div>${b.t === 'hq' && b.i < PLOT ? towerPanel() : ''}`;
   } else if (M.k === 'attack')
     h = `<h2>Take on a rival brand</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p>${campaignSummary()}<div class="blist">${M.rv
@@ -17190,11 +17244,21 @@ const A: any = {
     return A.tile(String(p.i));
   },
   build: (v: any) => {
+    if (!sure('build:' + v, !!spendOf('build', v)?.risky)) return;
     const i = LM && LM.i;
     LM = null;
     send({ type: 'build', t: v, i, on: busy() >= S.builders });
   },
-  upgrade: (v: any) => send({ type: 'upgrade', i: +v, on: busy() >= S.builders }),
+  upgrade: (v: any) => {
+    if (sure('upgrade:' + v, !!spendOf('upgrade', +v)?.risky))
+      send({ type: 'upgrade', i: +v, on: busy() >= S.builders });
+  },
+  unhire: (v: any) => {
+    if (sure('unhire:' + v, true)) send({ type: 'unhire', r: String(v) });
+  },
+  unbuild: (v: any) => {
+    if (sure('unbuild:' + v, true)) send({ type: 'unbuild', i: +v });
+  },
   collect: (v: any) => {
     snd('coin');
     send({ type: 'collect', i: +v });
@@ -17317,9 +17381,12 @@ const A: any = {
     LM = { k: 'team' };
     renderModal();
   },
-  hire1: (v: any) => send({ type: 'hire', r: v }),
+  hire1: (v: any) => {
+    if (sure('hire:' + v, !!spendOf('hire', v)?.risky)) send({ type: 'hire', r: v });
+  },
   hireC: (v: any) => {
     const [r, i] = String(v).split('|');
+    if (!sure('hire:' + v, !!spendOf('hire', r)?.risky)) return;
     send({ type: 'hire', r, i: +i });
   },
   cityLead: (v: any) => {

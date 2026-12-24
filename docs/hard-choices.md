@@ -110,3 +110,7 @@ Playing both answers to one card from the same moment showed that a single answe
 - **The team learns how you do things** (`lib/engine/mind/usual.ts`). A routine matter you have answered twice is handled your way and reported in the inbox; "Ask me again" takes it back. Gambles, large bills, people, rival plans, the board and prices always come to you.
 
 Measure repeats with `npm run repeats [companies] [from]`, and judgement with `npm run players [companies] [months] [from]`: the reader must beat the player who taps the most gains, who must beat random. On 24 December 2026, 80 fresh companies over five years: reader ₹85 crore of best yearly revenue (geometric mean), most gains ₹61 crore, random ₹19 crore; companies lost 4, 5 and 26.
+
+## Think before you spend
+
+Hiring, building and upgrading say on the button what they leave in the bank ("leaves 7 months of cash"). A spend that would leave under three months of cash, or less than one month of costs, asks for a second tap in place; safe spends stay one tap. A hire still serving notice can be withdrawn for half the fee, work under way stopped for 80% (half once it is past halfway), and an order that has not started cancelled in full. Rules: `lib/engine/spend.ts`.

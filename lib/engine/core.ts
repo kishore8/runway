@@ -33,6 +33,7 @@ import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { standout } from './standout.ts';
 import * as Pulse from './pulse.ts';
+import * as Spend from './spend.ts';
 import { shape as shapeOf } from './mind/usual.ts';
 import { keepsakes, putUp } from './keepsakes.ts';
 import { ORIGINS, originFor } from './origins.ts';
@@ -336,9 +337,9 @@ const fmtIn = (n: any) => {
   }
   return a >= 1e10
     ? s + Math.round(a / 1e7).toLocaleString('en-IN') + 'Cr'
-    : a >= 1e7
+    : /* a number that rounds up to the next unit is written in it: ₹1L, not ₹100k; ₹1Cr, not ₹100L */ a >= 9995000
       ? s + f(a / 1e7, a >= 1e9 ? 0 : a >= 1e8 ? 1 : 2) + 'Cr'
-      : a >= 1e5
+      : a >= 99950
         ? s + f(a / 1e5, a >= 1e6 ? 1 : 2) + 'L'
         : a >= 1e3
           ? s + f(a / 1e3, 1) + 'k'
@@ -10693,7 +10694,7 @@ function build(t: any, i: number, order = false) {
   if (busy() >= S.builders && (!order || Campus.queue(S).length >= Campus.queueLimit)) return needBuilder();
   S.cash -= OUT(c, 'build', `Built: ${bname(t)}`);
   hbNudge('capex', 1, 0.15);
-  const site = { t, lvl: 0, i, s: 0, up: 0 };
+  const site = { t, lvl: 0, i, s: 0, up: 0, paid: c };
   S.b.push(site);
   Campus.schedule(S, site, upTime(1));
   stat('build');
@@ -10724,9 +10725,78 @@ function upgrade(i: any, order = false) {
   if (!cashKeep(c)) return 'keep';
   if (busy() >= S.builders && (!order || Campus.queue(S).length >= Campus.queueLimit)) return needBuilder();
   S.cash -= OUT(c, 'build', `Upgrade: ${bname(b.t)} to level ${n}`);
+  b.paid = c;
   hbNudge('capex', 1, 0.1);
   Campus.schedule(S, b, upTime(n));
   stat('upgrade');
+  save();
+  render();
+}
+/* ---------- think before you spend (rules in spend.ts) ----------
+   What a hire, a new building or an upgrade leaves in the bank, for the button that pays for it; and calling off a hire
+   still serving notice or work still under way, for part of the money. */
+export function spendInfo(kind: 'hire' | 'build' | 'upgrade', id: any): Spend.After | null {
+  if (!S || S.phase !== 'hq') return null;
+  const costs = payroll() + opsCost();
+  if (kind === 'hire') {
+    const x = hiringPreview(String(id));
+    return x ? Spend.after(x.fee, x.cash, x.after, costs, money) : null;
+  }
+  const b = kind === 'upgrade' ? S.b.find((x: any) => x.i === +id) : null;
+  if (kind === 'upgrade' ? !b : !B[id]) return null;
+  const c = b ? cost(b.t, b.lvl + 1) : cost(id, 1),
+    f = fundingPreview(-c, noticePayroll());
+  return Spend.after(c, f.cash, f.months, costs, money);
+}
+/** What calling it off would return, for the row that offers it. */
+export function refundInfo(kind: 'hire' | 'build', id: any): { back: number; what: string } | null {
+  if (!S || S.phase !== 'hq') return null;
+  if (kind === 'hire') {
+    const p = lastOffer(String(id));
+    return p
+      ? { back: Math.round((p.fee ?? hireCost(p.r)) * Spend.refundShare('hire')), what: 'Withdraw the offer' }
+      : null;
+  }
+  const b = S.b.find((x: any) => x.i === +id);
+  if (!b || (!b.up && !b.queued)) return null;
+  const n = b.lvl + 1,
+    done = b.queued ? 0 : clamp(100 - ((b.up - S.clock) / Math.max(1, upTime(n))) * 100) / 100;
+  return {
+    back: Math.round((b.paid ?? cost(b.t, n)) * Spend.refundShare(b.queued ? 'queued' : 'build', done)),
+    what: b.queued ? 'Cancel the order' : 'Stop the work',
+  };
+}
+/* the offer made last for this role: that is the one a founder withdraws */
+const lastOffer = (r: string) =>
+  (S.pend || []).filter((p: any) => p.r === r).reduce((a: any, p: any) => (!a || p.at > a.at ? p : a), null);
+function unhire(r: string) {
+  const p = lastOffer(r),
+    x = refundInfo('hire', r);
+  if (!p || !x) return 'nobody to withdraw';
+  S.pend.splice(S.pend.indexOf(p), 1);
+  S.cash += IN(x.back, 'hire', `Offer withdrawn: ${rn(r)}`);
+  log(`You withdrew the offer to ${aRn(r)}. The recruiter kept half the fee; ${money(x.back)} came back.`);
+  toast(`Offer withdrawn: ${money(x.back)} back`);
+  save();
+  render();
+}
+function unbuild(i: number) {
+  const b = S.b.find((x: any) => x.i === i),
+    x = refundInfo('build', i);
+  if (!b || !x) return 'nothing to stop';
+  const fresh = !b.lvl;
+  if (fresh) S.b.splice(S.b.indexOf(b), 1);
+  else {
+    b.up = 0;
+    delete b.queued;
+    delete b.duration;
+  }
+  delete b.paid;
+  S.cash += IN(x.back, 'build', `${x.what}: ${bname(b.t)}`);
+  log(
+    `${fresh ? 'You stopped building' : 'You stopped the upgrade of'} the ${bname(b.t)}. ${money(x.back)} came back.`,
+  );
+  toast(`${x.what}: ${money(x.back)} back`);
   save();
   render();
 }
@@ -11030,7 +11100,7 @@ function hire(r: any, cx: any) {
   if (S.hireDisc) S.hireDisc = 0;
   /* notice periods are real time in game months (a month in India, two weeks elsewhere), not stretched by the ad pace */ const nl =
     S.clim ? nt : nt * PACE();
-  S.pend.push(at ? { r, at: S.clock + nl, len: nl, c: at } : { r, at: S.clock + nl, len: nl });
+  S.pend.push(at ? { r, at: S.clock + nl, len: nl, c: at, fee: c } : { r, at: S.clock + nl, len: nl, fee: c });
   stat('hire');
   log(
     `Offer accepted by ${aRn(r)}${at ? ` for ${at}` : ''} (${money(R2.sal)}/month). ${S.clim ? (CTRY === 'in' ? "They join after a month's notice." : 'They join in about two weeks.') : 'Serving notice period.'}`,
@@ -18773,6 +18843,15 @@ const ACTIONS = {
     const e: any = hire(a.r, a.i != null && a.i > 0 ? S.cities[int(a.i, 1, 99)] : null);
     cameo('hire');
     return e;
+  },
+  unhire: (a: any) => {
+    if (S.phase !== 'hq' || !ROLES[a.r]) return 'bad role';
+    return unhire(a.r);
+  },
+  unbuild: (a: any) => {
+    const i = int(a.i, 0, PLOT * S.cities.length - 1);
+    if (S.phase !== 'hq' || i == null) return 'bad building';
+    return unbuild(i);
   },
   fire: (a: any) => {
     if (S.phase !== 'hq' || !ROLES[a.r]) return 'bad role';

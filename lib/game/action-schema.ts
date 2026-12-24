@@ -45,7 +45,7 @@ export const Action = z
   })
   .strict()
   // Plot IDs span multiple campuses. The engine validates ownership against the loaded company.
-  .refine(a => a.i == null || a.i <= 999 || ['build', 'upgrade', 'collect'].includes(a.type))
+  .refine(a => a.i == null || a.i <= 999 || ['build', 'upgrade', 'unbuild', 'collect'].includes(a.type))
   .refine(a => a.k == null || a.k <= 9 || a.type === 'land');
 
 // Several quick actions sent together: build, upgrade, collect, hire and so on. Applied in order, saved once.
