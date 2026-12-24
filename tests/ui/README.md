@@ -11,3 +11,21 @@ deployment.
       '[{"click":"#tabbar [data-act=inbox]","shot":"inbox"}]'
 
 Needs esbuild and Playwright with Chrome.
+
+## City shots: the real 3D city
+
+The harness above cannot see the city. `REAL3D=1` builds the same page with the real three.js, and
+`city-shots.py` photographs it: the garage, an early and a grown campus in Day, Dusk and Night, two more
+cities, a turned camera and two phone screens. It also puts every picture on one page.
+
+    npm run shots                                   # everything, into /tmp/city (sheet.jpg is the one to open)
+    ONLY=late-dusk,mumbai-dusk npm run shots        # just those pictures
+
+It fails if the 3D city did not start, the page threw an error, a picture is blank, or Day is not brighter
+than Dusk and Dusk than Night. It does not judge how the city looks; that is what the pictures are for.
+To see it fail on purpose, run `city-shots.py` against the stubbed build above: every picture reports
+"the 3D city did not start".
+
+The page's clock is stepped by hand, so a machine with no graphics card (about a minute a picture) draws
+the same frames as a fast one. Needs three.js installed (`npm ci`), esbuild, Playwright with Chrome, and
+Pillow. CI runs it as the `city` check and keeps the pictures as the `city-shots` download.

@@ -43,6 +43,40 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
           SUPABASE_SERVICE_ROLE_KEY: ci-placeholder
 
+  # Pictures of the real 3D city (the tests above use a stand-in for three.js, so they cannot see it). Runs on pull
+  # requests only. It fails if the city does not start or draws nothing; how the city looks is for a person to judge
+  # from the pictures, which are kept as the "city-shots" download on the run's page (open sheet.jpg).
+  city:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tools for the pictures (esbuild, Playwright, Pillow)
+        run: |
+          npm install --no-save --no-audit --no-fund esbuild@0.28.2
+          python3 -m venv /tmp/shots-venv
+          /tmp/shots-venv/bin/pip install --quiet playwright pillow
+          echo /tmp/shots-venv/bin >> "$GITHUB_PATH"
+      - name: City shots
+        run: npm run shots
+        env:
+          ESBUILD_JS: ${{ github.workspace }}/node_modules/esbuild
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: city-shots
+          path: |
+            /tmp/city/*.png
+            /tmp/city/sheet.jpg
+          retention-days: 14
+
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 10

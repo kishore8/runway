@@ -22,6 +22,7 @@
     "obvious": "node --experimental-strip-types --no-warnings scripts/obvious-cards.ts",
     "audit:pros": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/pros-cons-audit.ts 1 36",
     "audit:shown": "node --experimental-strip-types --import ./tests/setup.ts --no-warnings tests/shown-audit.ts 1",
+    "shots": "bash tests/ui/city-shots.sh",
     "map": "node scripts/find.mjs",
     "find": "node scripts/find.mjs",
     "format:big": "npx --yes prettier@3.8.1 --write lib/engine/core.ts lib/client/game-ui.ts",
