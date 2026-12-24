@@ -179,3 +179,4 @@ button.bk-main{cursor:pointer}
 .bk-act{display:grid;justify-items:end;gap:4px;max-width:132px;text-align:right}
 .bk-act .bk-held{flex:none}
 :is(#sheet,#side,#below,#app) h3.bk-h.hot{color:#ffc24a!important}
+.bk-note{margin:0 0 12px;padding:10px 12px;border-left:3px solid #ff9d94;border-radius:8px;background:#ff9d9414;font-size:14px;line-height:1.4;color:#ffd9d4}

@@ -121,3 +121,10 @@ A "Right now" card, a need sign in the city and the note on a building's sheet a
 Tapping one must land on that exact thing. `buildSite` (rule in `lib/engine/need-site.ts`) picks the first free plot
 where the building may go, the city on screen first, and the build menu opens there with it on top. If there is nowhere
 to put it, the buildings list opens with the reason and the way out (buy land, or open the HQ).
+
+## The buildings screen
+
+One row for each kind of building, never one per building, so the list is as long with sixty buildings as with six.
+Order: what needs you, what you have, what is not built yet, what opens later. Copies of a kind are grouped by level
+("3 at L4"), never numbered. Each row carries its one next step with the price. A step the game would refuse is shown
+switched off with how much is missing, and the bank reserve is explained once at the top.

@@ -9152,6 +9152,16 @@ function buildingsHTML(M: any) {
     have = kinds.filter((t) => mine.some((b: any) => b.t === t)).sort((a, b) => order(a) - order(b)),
     lack = kinds.filter((t) => t !== 'hq' && !mine.some((b: any) => b.t === t));
   const lvlWord = (b: any) => (b.lvl ? 'L' + b.lvl : 'New');
+  /* how far the bank is from a spend: not enough cash, or enough but it would eat the month of costs the game keeps */
+  let reserve = -1;
+  const shortOf = (kind: 'build' | 'upgrade', id: any, price: number) => {
+    if (S.cash < price) return `${money(price - S.cash)} short`;
+    const x: any = spendOf(kind, id);
+    if (!x?.blocked) return '';
+    reserve = Math.max(0, Math.round(x.blocked + S.cash - price)); /* said once, at the top */
+    return `${money(x.blocked)} short`;
+  };
+  const shortHTML = (t: string) => (t ? `<small class="bk-short">${esc(t)}</small>` : '');
   const row = (t: string) => {
     const l = mine.filter((b: any) => b.t === t).sort((a: any, b: any) => a.lvl - b.lvl || a.i - b.i),
       n = l.length,
@@ -9168,10 +9178,11 @@ function buildingsHTML(M: any) {
     if (next) {
       const k = 'upgrade:' + next.i,
         can = !full && S.cash >= price,
-        sp = can ? spendOf('upgrade', next.i) : null;
-      step = `<button class="btn sm bk-go${need ? '' : ' alt'}${can ? spendCls(k, sp) : ''}" data-act="upgrade" data-v="${next.i}" ${can ? '' : 'disabled'}>${full ? 'Queue full' : spendLabel(k, `${crews ? 'Upgrade' : 'Queue'} to L${next.lvl + 1} · ${money(price)}`, sp, 'Upgrade')}</button>${!full && S.cash < price ? `<small class="bk-short">${money(price - S.cash)} short</small>` : ''}`;
+        sp = can ? spendOf('upgrade', next.i) : null,
+        go = can && !sp?.blocked;
+      step = `<button class="btn sm bk-go${need ? '' : ' alt'}${go ? spendCls(k, sp) : ''}" data-act="upgrade" data-v="${next.i}" ${go ? '' : 'disabled'}>${full ? 'Queue full' : go ? spendLabel(k, `${crews ? 'Upgrade' : 'Queue'} to L${next.lvl + 1} · ${money(price)}`, sp, 'Upgrade') : `Upgrade to L${next.lvl + 1} · ${money(price)}`}</button>${full ? '' : shortHTML(shortOf('upgrade', next.i, price))}`;
     } else if (more)
-      step = `<button class="btn sm bk-go${need ? '' : ' alt'}" data-act="needBuild" data-v="${t}" ${S.cash >= price && !full ? '' : 'disabled'}>Build another · ${money(price)}</button>${!full && S.cash < price ? `<small class="bk-short">${money(price - S.cash)} short</small>` : ''}`;
+      step = `<button class="btn sm bk-go${need ? '' : ' alt'}" data-act="needBuild" data-v="${t}" ${!full && !shortOf('build', t, price) ? '' : 'disabled'}>Build another · ${money(price)}</button>${full ? '' : shortHTML(shortOf('build', t, price))}`;
     const held = work.length
       ? `${work.length === n ? (n > 1 ? 'All' : top.lvl ? 'Upgrade' : 'Building') : work.length} ${work.every((b: any) => b.queued) ? 'waiting for a crew' : 'in progress'}`
       : !next && !more
@@ -9210,8 +9221,8 @@ function buildingsHTML(M: any) {
       room = count(t, c) < maxN(t, c),
       price = cost(t, 1),
       wanted = nd.find((x) => x.t === t);
-    const can = !lock && room && !!free && S.cash >= price && !queueFull();
-    return `<div class="bk new${wanted ? ' need' : ''}">${sprite(t, 1)}<span class="bk-txt"><b>${esc(bname(t))}</b>${wanted ? `<span class="bk-why">${esc(wanted.why)}</span>` : `<span class="muted">${esc(bldShort(t))}</span>`}</span><span class="bk-act">${lock ? `<span class="muted bk-held">HQ level ${need}</span>` : !room ? `<span class="muted bk-held">Upgrade the ${office} first</span>` : `<button class="btn sm bk-go${wanted ? '' : ' alt'}" data-act="needBuild" data-v="${t}" ${can ? '' : 'disabled'}>Build · ${money(price)}</button>${S.cash < price ? `<small class="bk-short">${money(price - S.cash)} short</small>` : ''}`}</span></div>`;
+    const can = !lock && room && !!free && !shortOf('build', t, price) && !queueFull();
+    return `<div class="bk new${wanted ? ' need' : ''}">${sprite(t, 1)}<span class="bk-txt"><b>${esc(bname(t))}</b>${wanted ? `<span class="bk-why">${esc(wanted.why)}</span>` : `<span class="muted">${esc(bldShort(t))}</span>`}</span><span class="bk-act">${lock ? `<span class="muted bk-held">HQ level ${need}</span>` : !room ? `<span class="muted bk-held">Upgrade the ${office} first</span>` : `<button class="btn sm bk-go${wanted ? '' : ' alt'}" data-act="needBuild" data-v="${t}" ${can ? '' : 'disabled'}>Build · ${money(price)}</button>${shortHTML(shortOf('build', t, price))}`}</span></div>`;
   };
   const tabs =
     (S.cities || []).length > 1
@@ -9228,7 +9239,7 @@ function buildingsHTML(M: any) {
     later = lack.filter((t) => hqL() < (B[t].need || 0)),
     report = S.returnReport,
     urgent = [...have, ...lack].filter((t) => nd.some((x) => x.t === t));
-  return `<h2>Buildings</h2><p class="muted bk-sum">${esc(c)} · ${mine.length} built · ${free} free plot${free === 1 ? '' : 's'} · ${crews} of ${S.builders} crew${S.builders === 1 ? '' : 's'} free</p>${tabs}${M.want && B[M.want] ? stuckHTML(M.want, M.stuck, free) : ''}${queuePanel()}
+  const body = `${M.want && B[M.want] ? stuckHTML(M.want, M.stuck, free) : ''}${queuePanel()}
   ${urgent.length ? `<h3 class="bk-h hot">Needs you now</h3><div class="bks">${urgent.map((t) => (have.includes(t) ? row(t) : todo(t))).join('')}</div>` : ''}
   <h3 class="bk-h">What you have</h3><div class="bks">${have
     .filter((t) => !urgent.includes(t))
@@ -9239,6 +9250,7 @@ function buildingsHTML(M: any) {
   <div class="bk-more">${campusLink()}${E.industryInfo() ? '<button class="btn alt sm" data-act="ops" style="min-height:44px">Operations</button>' : ''}${S.clim ? '<button class="btn alt sm" style="min-height:44px" data-act="yearOpen">Founder year</button>' : ''}</div>
   ${report ? `<details class="lesson"><summary>Last time away · ${report.mins} min</summary><ul>${report.items.map((x: string) => `<li>${esc(x)}</li>`).join('')}</ul><p>Company months paused. Your decisions are still yours.</p></details>` : ''}
   <button class="btn alt" data-act="close">Close</button>`;
+  return `<h2>Buildings</h2><p class="muted bk-sum">${esc(c)} · ${mine.length} built · ${free} free plot${free === 1 ? '' : 's'} · ${crews} of ${S.builders} crew${S.builders === 1 ? '' : 's'} free</p>${tabs}${reserve >= 0 ? `<p class="bk-note">${money(Math.max(0, S.cash - reserve))} is free to build with. One month of costs (${money(reserve)}) always stays in the bank.</p>` : ''}${body}`;
 }
 /* A needed building with nowhere to go: say what is in the way and offer the way out. */
 function stuckHTML(t: string, why: string, free: number) {
