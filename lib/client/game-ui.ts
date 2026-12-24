@@ -18,6 +18,7 @@ import { airReadiness } from '@/lib/engine/on-air';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
 import { expressionArt } from './cast-motion';
 import { commonSpaces, planting, projects } from './plazas';
+import { roomWindows } from './window-rooms';
 import { lightFor, fadeLight } from './daylight';
 import { deskFrame } from './desk-frame';
 import { cityArt } from './city-art';
@@ -654,6 +655,9 @@ function facade(cols: any, rows: any, frame = '#e9e2d4', roof = 0xb9b3a8) {
     roughness: 0.6,
     metalness: 0.05,
   });
+  /* a small room behind every lit window (lib/client/window-rooms.ts) */
+  side.userData.room = new THREE.Vector2(cols, rows);
+  side.onBeforeCompile = roomWindows;
   W.winMats.push(side);
   const top = mat(roof);
   return (W.tex[k] = [side, side, top, top, side, side]);
