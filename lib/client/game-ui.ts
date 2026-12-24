@@ -18,6 +18,7 @@ import { airReadiness } from '@/lib/engine/on-air';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
 import { expressionArt } from './cast-motion';
 import { commonSpaces, planting, projects } from './plazas';
+import { senderOf } from './sender';
 import { roomWindows } from './window-rooms';
 import { lightFor, fadeLight } from './daylight';
 import { deskFrame } from './desk-frame';
@@ -14977,6 +14978,20 @@ function mindHTML() {
       : ''
   }</div>`;
 }
+/* A face for one of your people, drawn from their name so the same person looks the same everywhere. The
+   co-founder keeps the face the story gives them. */
+function personFace(name: any, cofounder: boolean, sz: number) {
+  if (cofounder) return faceSVG('priya', sz);
+  const s = senderOf({ from: name }, [{ n: name }], (E as any).POOL);
+  return faceSVG('emp', sz, '', '', String(name), s.kind === 'person' ? s.woman : null);
+}
+/* who a message is from: a face for a person, two letters for a desk, a company or the news (lib/client/sender.ts) */
+function senderFace(m: any) {
+  const s = senderOf(m, S.ppl || [], (E as any).POOL);
+  return s.kind === 'person'
+    ? `<span class="msg-av" aria-hidden="true">${personFace(s.name, s.cofounder, 40)}</span>`
+    : `<span class="msg-av msg-mark" aria-hidden="true">${esc(s.mark)}</span>`;
+}
 function inboxHTML() {
   const box = S.inbox || [],
     open = box.filter((m: any) => m.c && !m.res && m.ans == null).sort(byExp),
@@ -14986,7 +15001,7 @@ function inboxHTML() {
     ppl = S.ppl || [];
   const one = (m: any) => {
     const left = m.exp != null ? m.exp - mi : null;
-    return `<div class="msg ${m.c && !m.res ? 'open' : ''} ${!m.read && !m.c ? 'new' : ''}"><div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(m.from || '')}${m.mi != null ? ' · ' + esc(dstr(m.mi)) : ''}</span></div><p>${esc(m.text || '')}</p>${m.res && m.learn ? `<p class="why">What real founders do: ${esc(m.learn)}</p>` : ''}
+    return `<div class="msg ${m.c && !m.res ? 'open' : ''} ${!m.read && !m.c ? 'new' : ''}"><div class="msg-top">${senderFace(m)}<div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(m.from || '')}${m.mi != null ? ' · ' + esc(dstr(m.mi)) : ''}</span></div></div><p>${esc(m.text || '')}</p>${m.res && m.learn ? `<p class="why">What real founders do: ${esc(m.learn)}</p>` : ''}
   ${m.c && !m.res && m.ans != null ? `<p class="msg-exp live-exp">📨 You answered: <b>${esc(m.c[m.ans].l)}</b>. Waiting for their reply, expected by <b>${esc(backAt({ inMs: Math.max(0, (m.wait || 0) - now()) }))}</b>.</p>` : ''}${
     m.c && !m.res && m.ans == null
       ? `<div class="choices">${shuf(m.c, m.id)
@@ -15012,7 +15027,7 @@ function inboxHTML() {
       ? `<details class="fold ppl-fold"${PHONE() ? '' : ' open'}><summary><b>Your people</b><span>${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}: trust, promises and what they remember</span></summary><div class="ppl">${ppl
           .map(
             (p: any) =>
-              `<span class="person" title="${esc((E.TRAITS as any)[p.tr] || 'Your co-founder')}"><b>${esc(p.n)}</b><small>${esc(p.role === 'cofounder' ? 'Co-founder' : rn(p.role))}${p.tr === 'cofounder' && p.role === 'cofounder' ? '' : ' · ' + esc(p.tr === 'cofounder' ? 'co-founder' : p.tr)} · trust ${Math.round(p.trust)}</small>${p.pr ? `<small class="p-promise">You promised ${esc(p.pr.what)} by ${esc(E.monthLabel(p.pr.due))}</small>` : ''}${
+              `<span class="person" title="${esc((E.TRAITS as any)[p.tr] || 'Your co-founder')}">${personFace(p.n, p.role === 'cofounder', 30)}<b>${esc(p.n)}</b><small>${esc(p.role === 'cofounder' ? 'Co-founder' : rn(p.role))}${p.tr === 'cofounder' && p.role === 'cofounder' ? '' : ' · ' + esc(p.tr === 'cofounder' ? 'co-founder' : p.tr)} · trust ${Math.round(p.trust)}</small>${p.pr ? `<small class="p-promise">You promised ${esc(p.pr.what)} by ${esc(E.monthLabel(p.pr.due))}</small>` : ''}${
                 (p.mem || []).length
                   ? `<small class="p-mem">Remembers: you ${esc(
                       p.mem[p.mem.length - 1].m
@@ -16646,18 +16661,22 @@ const LOOK: any = {
     afro: 0.65,
   },
 };
-function faceSVG(id: any, sz = 48, text = '', partnerName = '', persona = '') {
+function faceSVG(id: any, sz = 48, text = '', partnerName = '', persona = '', woman: boolean | null = null) {
   const c = cast[id] || cast.you,
     nmv = persona || partnerName || (id === 'you' ? (S && S.name) || 'You' : castName(S, id)),
     h = hsh(id + nmv),
     cc = CC(),
     L = LOOK[cc] || LOOK.in,
     sk = L.sk[h % L.sk.length],
-    hr = L.hr[(h >>> 3) % L.hr.length],
+    /* your own team (id 'emp') is a young company: no grey heads among them */
+    hairs = id === 'emp' ? L.hr.filter((c: string) => c !== '#8a8a8a') : L.hr,
+    hr = hairs[(h >>> 3) % hairs.length],
     fem =
-      id === 'priya'
-        ? !((S && S.cofG === 'm') || (S && S.cofG === 'n' && hsh('cofg' + (S.co || '')) % 2))
-        : ['meera', 'lakshmi', 'amma', 'journalist', 'hr', 'intern', 'opsl'].includes(id),
+      woman != null
+        ? woman
+        : id === 'priya'
+          ? !((S && S.cofG === 'm') || (S && S.cofG === 'n' && hsh('cofg' + (S.co || '')) % 2))
+          : ['meera', 'lakshmi', 'amma', 'journalist', 'hr', 'intern', 'opsl'].includes(id),
     r1 = ((h >>> 9) % 100) / 100,
     r2 = ((h >>> 15) % 100) / 100,
     elder = id === 'amma' || id === 'lakshmi' || id === 'vikram',
