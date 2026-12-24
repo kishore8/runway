@@ -98,7 +98,9 @@ body:has(.first-night){background:#071321;color:#fff3db}
 /* what each sheet is: a memo on ruled paper, a letterhead, a tear-off payslip, a card, a ledger, a boarding pass, a certificate */
 .fp-laidoff{background:repeating-linear-gradient(0deg,transparent 0 27px,#2f1a0c12 27px 28px),var(--paper)}
 .fp-quit{background:linear-gradient(var(--ink),var(--ink)) 0 0/100% 5px no-repeat,var(--paper)}
-.fp-sidehustle{border-radius:3px 3px 0 0;-webkit-mask:conic-gradient(from -45deg at 50% 100%,#0000 90deg,#000 0) 50% 100%/12px 6px repeat-x,linear-gradient(#000 0 0) 0 0/100% calc(100% - 5.5px) no-repeat,linear-gradient(#000 0 0) 50% -12px/60px 13px no-repeat;padding-bottom:22px;background:linear-gradient(90deg,transparent 0 18px,#2f1a0c30 18px 19px,transparent 19px),var(--paper)}
+.fp-sidehustle{border-radius:3px 3px 0 0;-webkit-mask:conic-gradient(from -45deg at 50% 100%,#0000 90deg,#000 0) 50% 100%/12px 6px repeat-x,linear-gradient(#000 0 0) 0 0/100% calc(100% - 5.5px) no-repeat,linear-gradient(#000 0 0) 50% 0/60px 13px no-repeat;padding-bottom:22px;background:linear-gradient(90deg,transparent 0 18px,#2f1a0c30 18px 19px,transparent 19px),var(--paper)}
+/* the mask that tears the edge would cut the pin in half, so this sheet's pin sits on it */
+.fp-sidehustle .fp-pin{top:3px}
 .fp-student{border-radius:12px;background:linear-gradient(var(--night),var(--night)) 0 0/100% 66px no-repeat,var(--paper)}
 .fp-student .fp-head{color:#fff1d6;min-height:52px;margin-top:-5px}
 .fp-student .fp-from{opacity:.95}
