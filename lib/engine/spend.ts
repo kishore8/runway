@@ -13,7 +13,11 @@ import { runwayLabel } from './runway-label.ts';
 
 /** Under this many months of cash after the spend, the game asks "are you sure?". */
 export const RISKY_MONTHS = 3;
-export type After = { cost: number; left: number; months: number | null; risky: boolean; say: string; warn: string };
+export type After = {
+  cost: number; left: number; months: number | null; risky: boolean; say: string; warn: string;
+  /** Set when the game will not allow the spend at all: how much more must be in the bank first. */
+  blocked?: number;
+};
 
 /**
  * What a spend leaves behind. `months` is the runway afterwards, null when the company earns more than it spends;
@@ -35,4 +39,15 @@ export function after(cost: number, left: number, months: number | null, monthCo
  */
 export function refundShare(kind: 'hire' | 'queued' | 'build', done = 0): number {
   return kind === 'queued' ? 1 : kind === 'hire' ? 0.5 : done < 0.5 ? 0.8 : 0.5;
+}
+
+/**
+ * Buildings and land are paid in cash on the day, and the game refuses one that would leave less than `keep` (a month
+ * of salaries and costs) in the bank. The button has to say so and stay off. Asking "build anyway?" and then refusing
+ * was a promise the game did not keep.
+ */
+export function held(x: After, keep: number, money: (n: number) => string): After {
+  if (x.left < 0 || x.left >= keep) return x;
+  const short = Math.max(1, Math.round(keep - x.left));
+  return { ...x, risky: false, blocked: short, say: `${money(short)} short: a month of costs must stay in the bank` };
 }
