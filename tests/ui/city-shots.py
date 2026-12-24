@@ -22,9 +22,9 @@ SHOTS += [('hq-dusk-phone', 's_hq.json', 1, PHONE, 0, True), ('late-night-phone'
 if os.environ.get('ONLY'): SHOTS = [s for s in SHOTS if s[0] in os.environ['ONLY'].split(',')]
 # Every frame the page asks for gets a made-up time: 0.1s steps while `fast` lasts (the camera and the light settle in a
 # dozen frames instead of a hundred), then 1/60s steps like a smooth screen.
-CLOCK = """(()=>{const raf=window.requestAnimationFrame.bind(window);let n=0,last=-1,t=1000;const c=window.__clock={fast:14,frames:0};
+CLOCK = """(()=>{const raf=window.requestAnimationFrame.bind(window);let n=0,last=-1,t=1000;const c=window.__clock={fast:22,frames:0};
  window.requestAnimationFrame=(cb)=>raf((rt)=>{if(rt!==last){last=rt;n++;if(c.fast>0){c.fast--;t+=100}else t+=1000/60;c.frames=n}cb(t)})})()"""
-SETTLE, SMOOTH = 14, 6
+SETTLE, SMOOTH = 22, 6  # 2.2s of fast frames: longer than the camera's glide into a city (lib/client/arrive.ts)
 ONLY_CITY = 'body *{visibility:hidden!important}#world canvas{visibility:visible!important}'
 async def frames(pg, n):
     now = await pg.evaluate('window.__clock.frames')

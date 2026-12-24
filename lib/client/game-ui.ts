@@ -23,6 +23,7 @@ import { lightFor, fadeLight } from './daylight';
 import { deskFrame } from './desk-frame';
 import { cityArt } from './city-art';
 import { GLOSS, GLOSS_RE, termFor, termByKey } from './glossary';
+import { arrivePose, ARRIVE_SECONDS } from './arrive';
 import * as THREE_ from 'three';
 import { RoundedBoxGeometry as RoundedBoxGeometry_ } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment as RoomEnvironment_ } from 'three/addons/environments/RoomEnvironment.js';
@@ -6982,6 +6983,11 @@ function sync3D() {
     if (W.frameStart !== vcity()) {
       W.yaw = 0.56;
       W.turn = null;
+      /* the first time a city opens in a session the camera glides in (lib/client/arrive.ts) */
+      if (!RM && !FILM.cam && !(W.arrived = W.arrived || new Set()).has(vcity())) {
+        W.arrived.add(vcity());
+        W.arrive = { s: 0, yaw: 0.56 };
+      }
     }
     W.frameStart = vcity();
     W.goal = homeView();
@@ -7639,7 +7645,20 @@ function loop3D(t: any) {
       phase < 0.46 ? -38 * (1 - phase / 0.46) ** 2 : phase < 0.54 ? 0 : 38 * ((phase - 0.54) / 0.46) ** 2;
   }
 
-  W.dist += (W.goalDist - W.dist) * (RM ? 1 : ease(5.4));
+  /* the camera's arrival in a city: it follows a set path to where it will rest. Anything the player or the game does
+     with the camera ends it at once, and the usual easing takes over from wherever the camera is. */
+  if (W.arrive) {
+    if (W.drag || W.turn != null || W.spotlight > 0 || W.goal.tour || FILM.cam || S.phase !== 'hq') W.arrive = null;
+    else {
+      W.arrive.s += dt;
+      const pose = arrivePose({ yaw: W.arrive.yaw, pitch: W.goalPitch, dist: W.goalDist }, W.arrive.s);
+      W.yaw = pose.yaw;
+      W.pitch = pose.pitch;
+      W.dist = pose.dist;
+      if (W.arrive.s >= ARRIVE_SECONDS) W.arrive = null;
+    }
+  }
+  if (!W.arrive) W.dist += (W.goalDist - W.dist) * (RM ? 1 : ease(5.4));
   {
     /* building badges only when zoomed in: the wide view stays clean */ const gv = W.dist < viewD() * 0.8;
     if (gv !== W.glyphOn) {
@@ -7650,7 +7669,7 @@ function loop3D(t: any) {
         });
     }
   }
-  if (!W.drag) W.pitch += (W.goalPitch - W.pitch) * (RM ? 1 : ease(5.4));
+  if (!W.drag && !W.arrive) W.pitch += (W.goalPitch - W.pitch) * (RM ? 1 : ease(5.4));
   {
     const e = RM ? 1 : ease(6);
     W.tgt.x += (W.goal.x - W.tgt.x) * e;
