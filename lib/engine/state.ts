@@ -75,3 +75,8 @@ export const setHOLD_GO = (v: typeof HOLD_GO) => (HOLD_GO = v);
 export const setSTORY = (v: typeof STORY) => (STORY = v);
 export const setSTORY_EPI = (v: typeof STORY_EPI) => (STORY_EPI = v);
 export const setACT_NOW = (v: typeof ACT_NOW) => (ACT_NOW = v);
+/** The options of the card being answered, kept while the choice is applied (the pop-up is already closed by then). */
+export let CARDC: any[] | null = null;
+export const setCARDC = (v: any[] | null) => {
+  CARDC = v;
+};

@@ -99,7 +99,7 @@ import {
 /* Country content. India is built in; the other countries' packs, local cards and line-ups come from
    boot.ts: all of them on the server and in tests, none in the browser, which loads them on demand
    (foreign.ts, registerCountries) before it shows a company outside India. */
-import {
+import { CARDC, setCARDC,
   EV,
   QUIET,
   STREAM,
@@ -10078,8 +10078,6 @@ function besideIt(c: any): any[] {
   }
   return [];
 }
-/* the card being answered, kept while its choice is applied (the pop-up is already closed by then) */
-let CARDC: any[] | null = null;
 /* a bet that costs nothing to try and nothing to lose is not a bet: losing it costs the team's time */
 function betPrice(c: any) {
   if (!S || !S.clim || !c || !c.odds || c.need || c.later || (LATER as any)[c.l] || SPECIAL.some((k) => c[k]))
@@ -10365,11 +10363,11 @@ function evChoose(i: any) {
   return r;
 }
 function evChoose0(i: any) {
-  CARDC = M.e.c;
+  setCARDC(M.e.c);
   try {
     return evChoose1(i);
   } finally {
-    CARDC = null;
+    setCARDC(null);
   }
 }
 function evChoose1(i: any) {
