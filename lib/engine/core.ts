@@ -32,6 +32,8 @@ import { LATER, RARE, RELIEF } from './consequences.ts';
 import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { standout } from './standout.ts';
+import * as Pulse from './pulse.ts';
+import { shape as shapeOf } from './mind/usual.ts';
 import { keepsakes, putUp } from './keepsakes.ts';
 import { ORIGINS, originFor } from './origins.ts';
 import { eveningsOnly, jobArcs, jobSalary, startingSalary } from './day-job.ts';
@@ -63,6 +65,13 @@ import * as STANCE from './pitch-stance.ts';
 import * as GarageFit from './garage-fit.ts';
 import * as FirstRead from './mind/first-read.ts';
 import {
+  focusChose,
+  focusInfo,
+  usualFor,
+  usualNote,
+  usualRan,
+  formKeep,
+  formPace,
   mindBefore,
   mindChose,
   mindEvent,
@@ -75,8 +84,8 @@ import {
   ruleStop,
   rulesInfo,
 } from './systems/mind.ts';
-export { firesNow, planInfo, rulesInfo } from './systems/mind.ts';
-export { ap, cityHealth, msgResolve };
+export { firesNow, focusInfo, formPace, planInfo, rulesInfo } from './systems/mind.ts';
+export { ap, cityHealth, msgResolve, runwayLabel };
 import * as FM from './first-mistake.ts';
 import * as BD from './board.ts';
 import * as LP from './late-payment.ts';
@@ -7415,12 +7424,14 @@ function tick(dt: any, mode: any) {
     S.users -
       ((S.users *
         MK.churn({ arch: ARCH(), value: mv, supportCover: supCov(), morale: S.morale, share: msh, distress: mds }) *
+        Pulse.letDown(S.hype, hypeEarned()) *
+        formKeep() *
         segChurn()) /
         120) *
         dt,
   );
   const c = cap(),
-    mf = S.morale < 20 ? 0.35 : 1,
+    mf = Pulse.workRate(S.morale) * formPace(),
     cg =
       1 +
       S.cities.reduce((a: any, c: any) => {
@@ -7428,7 +7439,8 @@ function tick(dt: any, mode: any) {
         const o = officeOf(c);
         return a + (0.08 + 0.03 * (o ? o.lvl : 0)) * (0.5 + 0.5 * cityHealth(c));
       }, 0);
-  const room = (S.clim ? mktRoom() * scaleDrag() : 1) * ((S.chx && S.chx.g) || 1);
+  /* how well the team works and how well you read the company move all growth, paid or not: at scale most of it is paid */
+  const room = (S.clim ? mktRoom() * scaleDrag() : 1) * ((S.chx && S.chx.g) || 1) * mf;
   const budget = lev().budget;
   if (S.clim && budget > 0 && dt > 0) {
     const ads = S.adMonth || (S.adMonth = { customers: 0, spent: 0 });
@@ -7441,7 +7453,7 @@ function tick(dt: any, mode: any) {
         MK.organicGrowth({
           arch: ARCH(),
           value: mv,
-          hype: S.hype,
+          hype: Pulse.hypeThatWorks(S.hype, hypeEarned()),
           share: msh,
           crowd: crowd(),
           macro: macroMul() * climDm(),
@@ -7449,13 +7461,16 @@ function tick(dt: any, mode: any) {
           distress: mds,
         })) /
         120) *
-      mf *
       cg *
       dt;
     S.users = Math.min(c, S.users + organic);
     if (budget > 0 && dt > 0) {
       const paid =
-        ((room * budget) / cacV() / 120) * Math.min(1.5, Math.pow(Math.max(0.3, mv), 0.6)) * msh * climDm() * dt;
+        ((room * budget * Pulse.nameHelps(S.hype, hypeEarned())) / cacV() / 120) *
+        Math.min(1.5, Math.pow(Math.max(0.3, mv), 0.6)) *
+        msh *
+        climDm() *
+        dt;
       if (S.clim) {
         const a = S.adMonth;
         // Refresh at most every ten simulation seconds and after budget changes.
@@ -7482,9 +7497,9 @@ function tick(dt: any, mode: any) {
       b.s = 0;
     } else b.s = Math.min(p.c, (b.s || 0) + p.r * dt * mf2);
   });
-  S.morale = clamp(S.morale + (sum('cafe') * 0.035 + sum('gym') * 0.05 + st('hr') * 0.02 - 0.03) * dt);
-  if (S.hype > 15) S.hype = Math.max(15, S.hype - Math.max(0, 0.02 - 0.004 * sum('studio')) * dt);
-  if (S.hype < 60 && sum('studio')) S.hype = Math.min(60, S.hype + 0.006 * sum('studio') * dt);
+  /* both settle at a level the company sets, and a decision moves them away from it for a while (pulse.ts) */
+  S.morale = clamp(Pulse.moraleStep(S.morale, Pulse.moraleRest(workplaceNow()), dt));
+  S.hype = clamp(Pulse.hypeStep(S.hype, hypeEarned(), sum('studio'), dt));
   if (offline) {
     if (mode === 'offline') {
       S.nextRaid = Math.max(S.nextRaid, S.clock + 60);
@@ -8266,7 +8281,12 @@ function ordinaryPool(EX: any) {
   const luckOK = (S.mi || 0) - (S.luckAt ?? -99) >= 9;
   const pool = evPool(EX).filter((e: any) => topicWhy(e) !== null && (luckOK || !isLuck(e)));
   const fresh = pool.filter((e) => !(S.seenH || []).includes(e.title));
-  return { events: fresh.length ? fresh : pool, reset: !fresh.length };
+  /* all seen: the third seen longest ago */
+  const at = (e: any) => (S.seenH || []).lastIndexOf(e.title),
+    old = fresh.length
+      ? []
+      : [...pool].sort((a: any, b: any) => at(a) - at(b)).slice(0, Math.max(3, Math.ceil(pool.length / 3)));
+  return { events: fresh.length ? fresh : old, reset: !fresh.length };
 }
 export function forecastInfo() {
   if (!S || !S.clim || S.phase !== 'hq' || (S.mi || 0) < 3) return null;
@@ -9407,13 +9427,17 @@ function hqEvent__() {
   {
     const ad = arcDue(),
       tw = ad.filter((e) => String(e.id).startsWith('tw_'));
-    if (tw.length || (ad.length && rng() < 0.45)) {
+    /* from the third year the ordinary cards have mostly been seen: a story told once comes first whenever one is ready */
+    if (tw.length || (ad.length && rng() < ((S.mi || 0) >= 24 ? 0.75 : 0.45))) {
       /* a story already under way continues before a new one starts */ const cont = ad.filter(
         (e) => e.arc && e.arc[1] > 1,
       );
+      /* a large company hears its own kind of story first (scale-stories.ts) */
+      const grown = ad.filter((e) => String(e.id).startsWith('sc_')),
+        from = grown.length && rng() < 0.65 ? grown : ad;
       setM({
         k: 'event',
-        e: brainTag(arcEvent(tw.length ? tw[0] : cont.length && rng() < 0.7 ? wPick(cont) : wPick(ad))),
+        e: brainTag(arcEvent(tw.length ? tw[0] : cont.length && rng() < 0.7 ? wPick(cont) : wPick(from))),
       });
       brainHit(M.e);
       S.nextEvent = S.clock + 150 + rnd(60);
@@ -9471,7 +9495,14 @@ function hqEvent__() {
     render();
     return;
   }
-  if (reset || !S.seenH) S.seenH = [];
+  /* every one of these has been seen in this game: most months say nothing instead of saying it again, and the one that does
+     come back is among those seen longest ago */
+  if (reset && S.seenH && rng() < 0.75) {
+    S.nextEvent = S.clock + 230 + rnd(70);
+    render();
+    return;
+  }
+  if (!S.seenH) S.seenH = [];
   const cr = fresh.filter((x) => x.tl);
   const e = cr.length && rng() < timedChance(dm === 'pressure') ? wPick(cr) : wPick(fresh);
   if (isLuck(e)) S.luckAt = mi0;
@@ -9479,7 +9510,7 @@ function hqEvent__() {
   brainLog(e);
   seenCount(e);
   S.seenH.push(e.title);
-  if (S.seenH.length > 60) S.seenH.shift();
+  if (S.seenH.length > 160) S.seenH.shift();
   /* about one decision every two months (a month is 120 seconds): every six weeks or so under pressure, three months after relief. Fewer, better pop-ups. */ S.nextEvent =
     S.clock + (dm === 'pressure' ? 170 + rnd(50) : dm === 'relief' ? 320 + rnd(60) : 230 + rnd(70));
   if (e.acq) {
@@ -10485,13 +10516,16 @@ function evChoose1(i: any) {
   const fair = nerveFair(M.e.c, c),
     cash0 = S.cash;
   let r = pick(c);
+  const point = M.e.byTeam ? 0 : focusChose(c, M.e.c, M.e.title);
+  if (!M.e.byTeam) usualNote(M.e.title, c);
   mindChose(c);
   if (M.e.covid) r = covidFx(r);
   r = { ...r };
   {
     const cx = cxFx(r.fx || {}, c, M.e.title);
     r.fx = ap(cx.fx, M.e.title);
-    if (cx.note) r.luck = ((r.luck || '') + ' ' + cx.note).trim();
+    const said = [cx.note, focusSaid(point)].filter(Boolean).join(' ');
+    if (said) r.luck = ((r.luck || '') + ' ' + said).trim();
   }
   {
     const nv = nerveTurn(fair, c, r, M.e.title);
@@ -10573,7 +10607,10 @@ function evChoose1(i: any) {
     S.clim &&
     S.phase === 'hq'
   )
-    S.nextEvent = Math.max(S.nextEvent || 0, S.clock + ((S.mi || 0) - (S.miU || 0) < 5 ? 120 : 255));
+    S.nextEvent = Math.max(
+      S.nextEvent || 0,
+      S.clock + ((S.mi || 0) - (S.miU || 0) < 5 ? 120 : (S.mi || 0) >= 24 ? 150 : 255),
+    );
   save();
   render();
 }
@@ -10740,12 +10777,10 @@ function addFloor(id: any) {
   save();
   render();
 }
-/* what the floors do every month: the school lifts a team that is not already happy, the deck keeps the name in the air */
+/* what the floors do every month: the deck keeps the name in the air (the school raises where morale settles: pulse.ts) */
 function towerStep() {
   if (!S.tower) return;
-  const s = Tower.worth(S.tower, 'school'),
-    d = Tower.worth(S.tower, 'deck');
-  if (s && S.morale < 75) S.morale = clamp(S.morale + Math.min(3, s));
+  const d = Tower.worth(S.tower, 'deck');
   if (d && S.hype < 65) S.hype = clamp(S.hype + Math.min(3, d));
 }
 function collect(i: any) {
@@ -12401,6 +12436,24 @@ const mQual = () =>
     morale: S.morale,
     users: UB(),
   });
+/* what sets where morale and hype settle (pulse.ts) */
+const workplaceNow = (): Pulse.Workplace => ({
+  people: heads() + staffN(),
+  cafes: sum('cafe'),
+  gyms: sum('gym'),
+  hr: st('hr'),
+  support: supCov(),
+  school: Tower.worth(S.tower, 'school'),
+});
+export const hypeEarned = () => Pulse.hypeEarned(mQual());
+/** For the screens: where morale and hype are heading, and why. */
+export function pulseInfo() {
+  if (!S || S.phase !== 'hq') return null;
+  const w = workplaceNow(),
+    rest = Pulse.moraleRest(w),
+    earned = hypeEarned();
+  return { morale: S.morale, rest, why: Pulse.moraleWhy(w), hype: S.hype, earned, over: Math.max(0, S.hype - earned) };
+}
 const mVal = () => MK.value(mQual(), lev().price, lev().disc);
 const rivalS = () =>
   S.rival || {
@@ -12421,7 +12474,10 @@ const churnM = () => {
       morale: S.morale,
       share: mShare(),
       distress: mDist().level,
-    }) * segChurn()
+    }) *
+    Pulse.letDown(S.hype, hypeEarned()) *
+    formKeep() *
+    segChurn()
   );
 };
 /* Customer groups: your price and quality decide who you win. Budget customers leave when someone is
@@ -14029,13 +14085,20 @@ function sceneChoose(i: any) {
     setM(null);
     return end('broke');
   }
+  const point = focusChose(c, M.choices, M.title);
   const cx = cxFx(c.fx || {}, c, M.title),
     fx2 = ap(cx.fx, M.title || 'Story');
   Object.assign(S.flags, c.flag || {});
   remember(M.title || 'Story', c.l, c.t);
   log(`${M.title || 'Story'}: ${c.t}`, 'good');
   setM(
-    resultFor(M.title || 'Story', c, { t: c.t, fx: fx2 || {}, luck: cx.note }, '', S.cash - ((fx2 && fx2.cash) || 0)),
+    resultFor(
+      M.title || 'Story',
+      c,
+      { t: c.t, fx: fx2 || {}, luck: [cx.note, focusSaid(point)].filter(Boolean).join(' ') },
+      '',
+      S.cash - ((fx2 && fx2.cash) || 0),
+    ),
   );
 }
 function epilogue() {
@@ -16568,6 +16631,12 @@ export function inboxAdd(m0: any) {
   mindFiled(x);
   return x;
 }
+/* the result says when an answer worked on what matters most, or went past it (focus.ts) */
+function focusSaid(s: number) {
+  if (Math.abs(s) < 0.45) return '';
+  const n = focusInfo()?.n;
+  return !n ? '' : s > 0 ? `This worked on what matters most: ${n}.` : `This went past what matters most: ${n}.`;
+}
 function msgResolve(m: any, i: any, late: any) {
   const c = m.c[i],
     r = pick(c);
@@ -16577,6 +16646,9 @@ function msgResolve(m: any, i: any, late: any) {
   if (hiring?.failed) return;
   const effects = { ...(r.fx || {}) };
   if (hiring) delete effects.cash;
+  /* a rule answers without you, so it says nothing about how you read the company */
+  const point = m.byRule == null ? focusChose(c, m.c, m.title) : 0;
+  if (m.byRule == null && !late) usualNote(m.title, c, m);
   const cx = cxFx(effects, c, m.title);
   ap(cx.fx, m.title);
   mindChose(c, m, !!late);
@@ -16667,7 +16739,10 @@ function msgResolve(m: any, i: any, late: any) {
     albumAdd(m.learn, m.title);
   }
   m.res =
-    (late ? 'You did not reply in time. ' : '') + (hiring?.note || r.t || c.t || '') + (cx.note ? ' ' + cx.note : '');
+    (late ? 'You did not reply in time. ' : '') +
+    (hiring?.note || r.t || c.t || '') +
+    (cx.note ? ' ' + cx.note : '') +
+    (focusSaid(point) ? ' ' + focusSaid(point) : '');
   if (m.world && !late) emit({ t: 'feed', k: 'world', m: `${worldOfWeek(m.world).n}: chose "${c.l}"` });
   if (late) m.late = 1;
   m.pick = c.l;
@@ -19328,6 +19403,25 @@ function soloNames(m: any) {
   if (m.k === 'event') return { ...m, e: { ...o, sn: 1 }, sn: 1 };
   return { ...o, sn: 1 };
 }
+/* a pop-up you have answered twice before goes to the team, and the inbox says what they did (mind/usual.ts) */
+function teamHandles() {
+  if (!S || S.phase !== 'hq' || !M || M.k !== 'event' || !M.e?.c || M.dl || M.e.byTeam) return;
+  const e = M.e,
+    i = usualFor(e.title, e.c);
+  if (i < 0) return;
+  e.byTeam = 1;
+  evChoose(i);
+  usualRan(shapeOf(e.title));
+  const r = M && (M as any).k === 'evout' ? (M as any).r : null;
+  if (r && (r.raise || r.city)) return;
+  /* whatever the team did is always written down, result or not */
+  if (r) setM(null);
+  inboxAdd({
+    title: e.title,
+    text: `Your team handled this the way you did last time: “${e.c[i].l}”. ${r?.t || ''}`.trim(),
+    from: 'Your team',
+  });
+}
 function finish(now: any) {
   if (S && S.phase === 'hq') {
     placeFix();
@@ -19340,6 +19434,7 @@ function finish(now: any) {
     if (L.length || M.text) setM({ ...M, lines: L });
   }
   if (!M) nextScene();
+  teamHandles();
   if (M && M.k === 'event' && M.e && !M.e.why) M.e = whyAll(M.e);
   /* every result gets its own number, so the screen can tell one it has shown from a new one */ if (
     M &&

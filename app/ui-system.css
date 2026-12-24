@@ -748,16 +748,24 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
 #sheet .partner-memory{border-left:2px solid var(--gold,#ffbc72);padding-left:10px;margin:6px 0 12px;font-size:14px;color:var(--ink2)}
 #sheet .partner-status{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--mut);gap:10px}
 
-/* An effect on morale or hype: where you stand (solid), and what this adds (bright) or takes away (hatched). One hue on purpose:
-   there is no green to chase. */
-.pv .mt{display:grid;grid-template-columns:3.6em 74px minmax(0,1fr);align-items:center;gap:9px;margin-top:3px}
-.pv .pv-meters{display:block;margin-top:2px}
-.pv .mt b{font-weight:600}
-.pv .mt em{font-style:normal}
-.pv .mt-bar{position:relative;display:block;height:8px;border-radius:4px;background:#0a1626;overflow:hidden}
-.pv .mt-bar>i{position:absolute;inset:0 auto 0 0;background:#7f93ad}
-.pv .mt-bar>u{position:absolute;top:0;bottom:0;min-width:3px;background:#ffd58a}
-.pv .mt.less .mt-bar>u{background:repeating-linear-gradient(135deg,#ff9d7a 0 2px,#5b3036 2px 4px)}
+/* An effect on morale or hype, drawn on a scale cut into its named levels ("worn out", "tired", "steady"…). Grey is where you
+   stand. Green is what this choice adds; red hatching is what it takes away. A change of level is a whole new block, and
+   the level you end on is the word in colour. Solid against hatched, and the words, say the same without colour. */
+.pv .pv-meters{display:grid;gap:5px;margin-top:4px}
+.pv .mt{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px}
+.pv .mt>b{flex:none;width:4.6em;font-weight:650;color:#e8eef8}
+.pv .mt>b::after{content:"";display:inline-block;margin-left:6px;border:4px solid transparent;vertical-align:middle}
+.pv .mt.up>b::after{border-bottom-color:#7fdc9c;border-top-width:0}
+.pv .mt.down>b::after{border-top-color:#ff9d94;border-bottom-width:0}
+.pv .mt-steps{flex:none;display:flex;gap:2px;width:120px}
+.pv .mt-steps>i{position:relative;flex:1;height:10px;border-radius:2px;background:#2a3d5c;overflow:hidden}
+.pv .mt-steps>i:first-child{border-radius:5px 2px 2px 5px}.pv .mt-steps>i:last-child{border-radius:2px 5px 5px 2px}
+.pv .mt-steps u{position:absolute;inset:0 auto 0 0;background:#8fa3bd;text-decoration:none}
+.pv .mt.up .mt-steps u.mv{background:#7fdc9c}
+.pv .mt.down .mt-steps u.mv{background:repeating-linear-gradient(135deg,#ff9d94 0 2px,#5b2b33 2px 4px)}
+.pv .mt>em{flex:1 1 8em;min-width:0;font-style:normal;color:#b5c6dd}
+.pv .mt>em strong{font-weight:650}
+:is(#sheet,#below,#side) .pv .mt.up>em strong{color:#7fdc9c!important}:is(#sheet,#below,#side) .pv .mt.down>em strong{color:#ff9d94!important}
 /* A decision is waiting underneath: the way back to it stays in reach while you check your numbers. */
 #sheet>.look-back{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0 0 14px;text-align:left}
 #sheet>.look-back small{flex:0 1 auto;min-width:0;margin:0;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

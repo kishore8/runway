@@ -57,7 +57,16 @@ test('new roles: hiring each one works and has its stated effect', () => {
     E.bindView(s);
     assert.equal(E.st(role), 1, role + ' joined after the notice period');
     assert.equal(E.heads(), before.heads + 1);
-    if (role === 'pm') assert.ok(E.mrr() > before.mrr * 0.99, 'product manager raises revenue');
+    if (role === 'pm') {
+      // against the same six months without the hire, as below: a company known for more than its product earns loses customers whoever joins
+      const withPm = E.mrr();
+      let c = clear(demo(), T0), t2 = T0;
+      for (const b of c.b) if (b.t === 'hq' && b.i < E.PLOT) b.lvl = 6;
+      t2 += 1000; for (let k = 0; k < 6; k++) { t2 += 30_000; c = clear(E.advance(c, t2).state, t2); }
+      E.bindView(c); const without = E.mrr();
+      assert.ok(withPm >= without, `product manager raises revenue (${withPm} vs ${without} without)`);
+      E.bindView(s);
+    }
     if (role === 'ops') {
       // against the same six months without the hire: revenue can fall in a bad month whoever is hired
       const opsWith = ratio();

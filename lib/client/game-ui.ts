@@ -13438,7 +13438,7 @@ function render() {
     ${listing}
     <div class="goal-action">${nextStep}${E.bootInfo() && !S.fr ? `<button class="btn alt" data-act="bootGo">Pass ${esc(E.bootInfo().n)} without raising</button>` : ''}</div>
    </section>
-   ${referralCard(true)}
+   ${readingHTML()}${referralCard(true)}
    ${E.runwayM() < 3 ? `<button class="runway-risk" data-act="fin">Under 3 months of cash · Review spending</button>` : ''}
    <div class="company-metrics">
     <div>Ownership<b>${S.own}%</b></div><div>Payroll / mo<b>${money(payroll())}</b></div><div>Desks filled<b>${heads()} / ${seats()}</b></div>
@@ -13781,9 +13781,24 @@ function effectHTML(t: string, fx: any): string {
   const [name, n] = m;
   if ((name === 'morale' || name === 'hype') && fx && Math.sign(fx[name] || 0) === Math.sign(n)) {
     const x = EW.meter(name, S[name], fx[name]),
-      lo = Math.min(x.from, x.to),
-      hi = Math.max(x.from, x.to);
-    return `<span class="mt ${x.to < x.from ? 'less' : ''}" role="img" aria-label="${EW.LEVEL_NAME[name]}: ${esc(x.words)}"><b>${EW.LEVEL_NAME[name]}</b><i class="mt-bar"><i style="width:${lo.toFixed(0)}%"></i><u style="left:${lo.toFixed(0)}%;width:${Math.max(4, hi - lo).toFixed(0)}%"></u></i><em>${esc(x.words)}</em></span>`;
+      st = EW.steps(name, S[name], fx[name]),
+      pc = (v: number) => (v * 100).toFixed(0),
+      /* the level it leaves you at, or how it shifts within the level, is the part in colour */
+      cut = x.words.includes(' → ')
+        ? x.words.lastIndexOf(' → ') + 3
+        : x.words.includes(', ')
+          ? x.words.indexOf(', ') + 2
+          : 0,
+      words = `${esc(x.words.slice(0, cut))}<strong>${esc(x.words.slice(cut))}</strong>`,
+      blocks = st.segs
+        .map((g) => {
+          /* a small move still has to be seen: never thinner than an eighth of its block */
+          const w = g.move > 0 ? Math.max(0.13, g.move) : 0,
+            at = Math.min(g.fill, 1 - w);
+          return `<i><u style="width:${pc(g.move > 0 ? at : g.fill)}%"></u>${w ? `<u class="mv" style="left:${pc(at)}%;width:${pc(w)}%"></u>` : ''}</i>`;
+        })
+        .join('');
+    return `<span class="mt ${st.up ? 'up' : 'down'}" role="img" aria-label="${EW.LEVEL_NAME[name]}: ${esc(x.words)}"><b>${EW.LEVEL_NAME[name]}</b><i class="mt-steps">${blocks}</i><em>${words}</em></span>`;
   }
   return esc(EW.said(name, n));
 }
@@ -13828,11 +13843,40 @@ function gist(c: any, all?: any[]): string {
   else if (!c.odds) first.push('no cost today');
   if (p?.plan) first.push(p.plan > 0 ? 'fits your plan' : 'against your plan');
   const t = first.join(' · ');
-  return `<small class="pv-gist"><span>${esc(t.charAt(0).toUpperCase() + t.slice(1))}</span>${up ? `<span><b class="pv-side">${p?.bet ? 'If it works' : 'For'}</b> ${esc(up)}</span>` : ''}${dn ? `<span><b class="pv-side">${p?.bet ? 'If not' : 'Against'}</b> ${esc(dn)}</span>` : ''}</small>`;
+  return `<small class="pv-gist"><span>${esc(t.charAt(0).toUpperCase() + t.slice(1))}</span>${up ? `<span class="pv-up"><b class="pv-side">${p?.bet ? 'If it works' : 'For'}</b> ${esc(up)}</span>` : ''}${dn ? `<span class="pv-dn"><b class="pv-side">${p?.bet ? 'If not' : 'Against'}</b> ${esc(dn)}</span>` : ''}</small>`;
+}
+/* what matters most to the company today, on every campus decision (lib/engine/focus.ts). It never says which option helps. */
+function focusLine() {
+  const f = E.focusInfo();
+  return f ? `<p class="dc-focus"><b>What matters most now: ${esc(f.n)}</b><span> · ${esc(f.why)}</span></p>` : '';
+}
+/* the Company page: how well the last answers fitted what mattered, and where morale and hype are heading (lib/engine/pulse.ts) */
+function readingHTML() {
+  const f = E.focusInfo(),
+    p = E.pulseInfo();
+  if (!f || !p) return '';
+  const pc = Math.round((E.formPace() - 1) * 100),
+    to = (now: number, rest: number) => (Math.abs(rest - now) < 4 ? 'steady' : rest > now ? 'rising' : 'falling');
+  return `<section class="reading"><h3>How well you read the company</h3>
+   <p class="rd-now"><b>What matters most now: ${esc(f.n)}</b><span>${esc(f.why)}</span></p>
+   ${
+     f.last.length
+       ? `<div class="rd-form"><span class="rd-dots" aria-hidden="true">${f.last
+           .slice()
+           .reverse()
+           .map((x: any) => `<i class="${x.s >= 0.35 ? 'hit' : x.s <= -0.35 ? 'miss' : ''}"></i>`)
+           .join(
+             '',
+           )}</span><span>Your last ${f.last.length === 1 ? 'answer' : f.last.length + ' answers'}: <b>${esc(f.word)}</b>${pc ? `. The company grows ${Math.abs(pc)}% ${pc > 0 ? 'faster' : 'slower'} for it` : ''}.</span></div>`
+       : '<p class="muted">Answers that work on it make the whole company faster. Answers that go past it slow it down.</p>'
+   }
+   <p class="rd-line"><b>Morale ${Math.round(p.morale)}</b><span>${to(p.morale, p.rest)} towards ${Math.round(p.rest)}${p.why ? `: ${esc(p.why)}` : ''}</span></p>
+   <p class="rd-line"><b>Hype ${Math.round(p.hype)}</b><span>your product has earned ${Math.round(p.earned)}${p.over > 8 ? '. The rest brings people who expect more, and they leave' : p.hype < p.earned - 15 ? '. You could be better known than this' : ''}</span></p>
+  </section>`;
 }
 /* a decision in two parts: the story, and the options, all on screen at once (lib/client/decide-fit.ts) */
 const decide = (key: any, story: string, pick: string) =>
-  `<div class="decide" data-card="${esc(String(key))}"><div class="dc-story">${story}<button type="button" class="dc-more">Read it all</button></div><div class="dc-pick">${pick}</div></div>`;
+  `<div class="decide" data-card="${esc(String(key))}"><div class="dc-story">${story}<button type="button" class="dc-more">Read it all</button></div><div class="dc-pick">${String(key).startsWith('pitch') ? '' : focusLine()}${pick}</div></div>`;
 function choiceTag(c: any, m?: any, all?: any[]) {
   let p: any = null,
     side = { pro: '', con: '' };
@@ -14632,10 +14676,10 @@ function mindHTML() {
       : ''
   }${r ? `<p><b>Reading ${esc(S.rival?.n || 'your rival')}</b><small>Right ${r.ok} of ${times(r.n).replace('once', '1 time')}.</small></p>` : ''}${
     rules.length
-      ? `<details class="fold"><summary><b>Your rules</b><span>${rules.length} answering for you</span></summary>${rules
+      ? `<details class="fold"><summary><b>Handled for you</b><span>${rules.length} ${rules.length === 1 ? 'matter goes' : 'matters go'} by your rule or your last answer</span></summary>${rules
           .map(
             (x: any) =>
-              `<div class="mind-rule"><p><b>${esc(x.n)}</b><small>${esc(x.l)} · since ${esc(x.since)} · used ${times(x.used).replace('0 times', 'not yet')}</small></p><button class="btn alt sm" data-act="ruleStop" data-v="${esc(x.id)}">End rule</button></div>`,
+              `<div class="mind-rule"><p><b>${esc(x.n)}</b><small>${esc(x.l)} · since ${esc(x.since)} · used ${times(x.used).replace('0 times', 'not yet')}</small></p><button class="btn alt sm" data-act="ruleStop" data-v="${esc(x.id)}">${x.team ? 'Ask me again' : 'End rule'}</button></div>`,
           )
           .join('')}</details>`
       : ''
@@ -14669,7 +14713,7 @@ function inboxHTML() {
   /* 'Life outside work' lives in the menu under Today; the inbox only links to the team its messages are about */
   return `<h2>Inbox</h2><p class="inbox-counts">${open.length + ((OFFERS && OFFERS.incoming) || []).length} to answer${wait.length ? ` · ${wait.length} awaiting a reply` : ''}</p>
   ${((OFFERS && OFFERS.incoming) || []).length ? offersHTML() : ''}
-  ${open.length ? open.map(one).join('') : '<p class="muted">Nothing needs an answer right now.</p>'}
+  ${open.length ? focusLine() + open.map(one).join('') : '<p class="muted">Nothing needs an answer right now.</p>'}
   ${wait.length ? `<h3>Waiting for their reply</h3>${wait.map(one).join('')}` : ''}
   <h3>Your people and your word</h3>${
     ppl.length
@@ -15699,6 +15743,10 @@ function renderModal() {
           c = hireCost(r),
           isKey = E.keyFor().r.includes(r),
           np = S.pend.filter((p: any) => p.r === r).length,
+          /* seconds of game clock until the first of them starts (a month is 120) */
+          joinsIn = np
+            ? Math.max(0, Math.min(...S.pend.filter((p: any) => p.r === r).map((p: any) => p.at)) - S.clock)
+            : 0,
           nd = R2.max && st(r) + np >= R2.max ? null : E.needs().find((x) => x.k === 'r' && x.t === r),
           noDesk = !room.hq && !(CITYR.includes(r) && room.city),
           dis = S.cash < c || noDesk || (R2.max && st(r) + np >= R2.max);
@@ -15711,7 +15759,7 @@ function renderModal() {
             : S.cash < c
               ? `Need ${money(c - S.cash)} more`
               : '';
-        return `<div class="bitem hrow"><div class="hrow-i"><div class="hrow-t"><b class="lil">${rn(r)}</b>${nd ? '<span class="tag need">Needed now</span>' : ''}${isKey ? '<span class="tag key">Key hire</span>' : ''}</div><div class="hrow-m">${st(r) ? `You have ${st(r)}` : 'None yet'}${np ? ` (+${np} joining)` : ''} · ${money(E.hiringPreview(r)?.salary ?? E.roleSal(r))} a month each</div>${nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted">${rdesc(r)}</div>${payPreview(r)}</div><div class="hrow-a">${st(r) ? `<button class="btn alt" data-act="fire" data-v="${r}" aria-label="Let one ${rn(r)} go">Let one go</button>` : ''}<button class="btn" data-act="hire1" data-v="${r}" ${dis ? 'disabled' : ''}><span>Hire · ${money(c)}</span>${why ? `<small>${why}</small>` : ''}</button></div></div>`;
+        return `<div class="bitem hrow"><div class="hrow-i"><div class="hrow-t"><b class="lil">${rn(r)}</b>${np ? `<span class="tag joining">${np} joining</span>` : nd ? '<span class="tag need">Needed now</span>' : ''}${isKey ? '<span class="tag key">Key hire</span>' : ''}</div><div class="hrow-m">${st(r) ? `You have ${st(r)}` : 'None yet'} · ${money(E.hiringPreview(r)?.salary ?? E.roleSal(r))} a month each</div>${np ? `<div class="join-why">${np === 1 ? 'One is' : np + ' are'} hired and serving notice. ${np === 1 ? 'They join' : 'The first joins'} ${joinsIn <= 120 ? 'within a month' : `in about ${Math.ceil(joinsIn / 120)} months`}.</div>` : nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted">${rdesc(r)}</div>${payPreview(r)}</div><div class="hrow-a">${st(r) ? `<button class="btn alt" data-act="fire" data-v="${r}" aria-label="Let one ${rn(r)} go">Let one go</button>` : ''}<button class="btn${np ? ' alt' : ''}" data-act="hire1" data-v="${r}" ${dis ? 'disabled' : ''}><span>${np ? 'Hire one more' : 'Hire'} · ${money(c)}</span>${why ? `<small>${why}</small>` : ''}</button></div></div>`;
       })
       .join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Done</button>`;
   } else if (

@@ -26,6 +26,15 @@ export function meter(k: Level, now: number, change: number): Meter {
   return { k, from, to, words };
 }
 
+/** The same move drawn on a scale cut into its named levels: for each level, the share already filled and the share this choice
+    moves. A change of level shows as a new block, which a sliver on one long bar never did. */
+export function steps(k: Level, now: number, change: number): { up: boolean; segs: { fill: number; move: number }[] } {
+  const from = Math.max(0, Math.min(100, now || 0)), to = Math.max(0, Math.min(100, from + change)), lo = Math.min(from, to), hi = Math.max(from, to);
+  let a = 0;
+  const part = (v: number, w: number) => Math.max(0, Math.min(1, (v - a) / w));
+  return { up: to >= from, segs: BANDS[k].map(([end]) => { const e = Math.min(100, end), w = e - a, fill = part(lo, w), move = part(hi, w) - fill; a = e; return { fill, move }; }) };
+}
+
 const MOVE = /^(?!you )([A-Za-z][A-Za-z ]*) ([↑]+|[↓]+)$/;
 /** "customers ↑↑" as [name, +2]; null when the line is already words. */
 export function move(t: string): [string, number] | null {

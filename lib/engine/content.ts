@@ -9,10 +9,11 @@ import { H_MORE } from './events.ts';
 import { CRISES } from './crises.ts';
 import { H_EXTRA } from './events-more.ts';
 import { storyArcs, storyEpilogue } from './stories.ts';
+import { scaleArcs } from './scale-stories.ts';
 import { storyHeart, heartEpilogue } from './heart.ts';
 
 registerContent((G: any) => ({
-  arcs: [...storyArcs(G), ...storyHeart(G)],
+  arcs: [...storyArcs(G), ...storyHeart(G), ...scaleArcs(G)],
   epilogues: [(f: any, end: string) => storyEpilogue(f, end), (f: any) => heartEpilogue(f)],
 }));
 
