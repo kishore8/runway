@@ -40,7 +40,7 @@ jobs:
       - name: Skip when secrets are not set
         id: gate
         run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then echo "run=no" >> "$GITHUB_OUTPUT"; echo "Secrets not set: skipping"; else echo "run=yes" >> "$GITHUB_OUTPUT"; fi
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then echo "run=no" >> "$GITHUB_OUTPUT"; echo "::warning title=Database not updated::SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD are not set, so new migrations were NOT applied. Run them in the Supabase SQL editor."; else echo "run=yes" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v7
         if: steps.gate.outputs.run == 'yes'
         with:

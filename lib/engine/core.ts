@@ -10981,9 +10981,11 @@ function hire(r: any, cx: any) {
     'good',
   );
   toast(
-    S.clim && CTRY === 'in'
-      ? "Offer accepted. They join after a month's notice"
-      : 'Offer accepted. They join after their notice period',
+    at && !(cx && cx !== home)
+      ? `${home} has no free desk, so they will join in ${at}`
+      : S.clim && CTRY === 'in'
+        ? "Offer accepted. They join after a month's notice"
+        : 'Offer accepted. They join after their notice period',
   );
   save();
   render();
@@ -13374,6 +13376,12 @@ function ctx() {
     mom_growth: pctS(mom()),
     yoy_growth: pctS(yoy()),
     team_size: S.phase === 'hq' ? heads() : S.team + 1,
+    who_is_there:
+      S.phase !== 'hq' && !S.team
+        ? 'The founder works alone. There is no team, no staff and no co-founder: never mention one.'
+        : S.flags?.priya === 'cofounder'
+          ? 'A co-founder and the team.'
+          : 'The founder and the team. There is no co-founder.',
     morale_0_100: Math.round(S.morale),
     hype_0_100: Math.round(S.hype),
     founder_ownership_pct: S.own,

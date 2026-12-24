@@ -16958,6 +16958,9 @@ const A: any = {
     const rt = EVSEEN ? Date.now() - EVSEEN.at : 0;
     if (EVSEEN && EVSEEN.k && typeof EVSEEN.k === 'string') CHO = { ev: EVSEEN.k, mine: +v, data: null };
     EVSEEN = null;
+    /* the inbox (or another page) opened before this decision does not come back on top of its result */
+    if (LM && LOOKABLE.has(LM.k)) LM = null;
+    CHECKING = false;
     send({ type: 'ev', i: +v, rt });
   },
   attack: (v: any) => send({ type: 'attack', k: +v }),

@@ -80,8 +80,10 @@ export function kindOf(fx: Fx | null | undefined): Kind | null {
   if (neg(fx.budgetPct) || neg(fx.salPct)) return 'cut';
   const pays = neg(fx.cash) || neg(fx.cashPct) || pos(fx.budgetPct);
   if (!pays) return null;
+  /* money spent mostly on the team (a new office, a trip) is not a marketing push, even if a few people hear about it */
+  const n = (v: unknown) => (typeof v === 'number' ? v : 0);
+  if (pos(fx.morale) && !pos(fx.users) && !pos(fx.usersPct) && !pos(fx.mrrPct) && n(fx.morale) >= n(fx.hype)) return 'people';
   if (GAINS.some((k) => pos(fx[k]))) return 'push';
-  if (pos(fx.morale)) return 'people';
   return null;
 }
 
