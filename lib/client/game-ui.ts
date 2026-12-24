@@ -10,6 +10,7 @@ import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
 import { facility, siteName } from './facilities';
+import { markSVG } from '../brand-mark';
 import { buildingIcon, mix } from './building-icon';
 import * as Campus from '@/lib/engine/campus';
 import { airReadiness } from '@/lib/engine/on-air';
@@ -8513,8 +8514,7 @@ function renderBar() {
   const bar = $('#bar');
   if (!bar) return;
   if (!bar.querySelector('.resrow'))
-    bar.innerHTML =
-      '<span class="logo">Runway</span><span class="resrow" role="group" aria-label="Company stats"></span><span class="bbtns"></span>';
+    bar.innerHTML = `<span class="logo">${markSVG()}Runway</span><span class="resrow" role="group" aria-label="Company stats"></span><span class="bbtns"></span>`;
   setHTML(bar.querySelector('.resrow'), h);
   rollNums(bar);
   fitBar(bar);
@@ -13059,7 +13059,7 @@ function introHTML() {
   const L = founderLvl();
   const h = `<div class="in-panel rw-setup" data-step="${INSTEP}">
   <header class="in-top">
-   <div class="in-brand"><h1>Runway</h1>${SLOT === 'season' ? `<p class="in-slot">🏁 <b>Season run.</b> Everyone who starts this season shares one economy: the same booms and funding winters. Whoever grows their company's value the most by the end of the season wins. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>` : SLOT === 'team' ? `<p class="in-slot">🤝 <b>Team company.</b> You will be the CEO. After you start, invite up to two friends as CTO and COO; you run it together and vote on the big decisions. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>` : ''}</div>
+   <div class="in-brand"><h1>${markSVG()}Runway</h1>${SLOT === 'season' ? `<p class="in-slot">🏁 <b>Season run.</b> Everyone who starts this season shares one economy: the same booms and funding winters. Whoever grows their company's value the most by the end of the season wins. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>` : SLOT === 'team' ? `<p class="in-slot">🤝 <b>Team company.</b> You will be the CEO. After you start, invite up to two friends as CTO and COO; you run it together and vote on the big decisions. <button class="linkbtn" data-act="slotGo" data-v="main">Back to my own company</button></p>` : ''}</div>
    <nav class="in-steps" aria-label="Setup steps">${INSTEPS.map(([k, t], i) => `<button data-act="inStep" data-v="${i + 1}" ${INSTEP === i + 1 ? 'aria-current="step"' : ''}><i>${i + 1}</i><span><b>${k}</b><small>${t}</small></span></button>`).join('')}</nav>
    <details class="rw-choices"><summary>Your choices</summary><div class="in-sum" id="in-sum" aria-label="Your choices so far"></div></details>
   </header>
@@ -13409,8 +13409,8 @@ function cover(on: boolean) {
   }
   const late = Date.now() - COVER_AT >= 9000,
     h = late
-      ? '<b>Runway</b><span>Still trying to reach your company. Check your connection.</span><button type="button" class="btn" data-cover="reload">Try again</button><a class="boot-out" href="/">Back to the start screen</a>'
-      : '<b>Runway</b><div class="boot-bar"><i></i></div><span>Opening your office…</span>';
+      ? `<b>${markSVG()}Runway</b><span>Still trying to reach your company. Check your connection.</span><button type="button" class="btn" data-cover="reload">Try again</button><a class="boot-out" href="/">Back to the start screen</a>`
+      : `<b>${markSVG()}Runway</b><div class="boot-bar"><i></i></div><span>Opening your office…</span>`;
   if (COVER.dataset.late !== String(late)) {
     COVER.dataset.late = String(late);
     COVER.innerHTML = h;
