@@ -20068,6 +20068,8 @@ export function castRole(state: any, id: any) {
     if (state.flags && state.flags.priya === 'cofounder') return 'Your co-founder';
     return originFor(state.origin || 'laidoff', state.country || 'in').cofRole || CAST.priya.r;
   }
+  /* a side hustle: he is still the manager until the job is over */
+  if (id === 'vikram' && state && jobSalary(state)) return 'Your manager';
   return (CAST[id] || CAST.you).r;
 }
 export function castName(state: any, id: any) {

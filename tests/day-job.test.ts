@@ -18,7 +18,9 @@ test('only a side hustle has a salary, and it follows the answer to the manager'
   assert.equal(eveningsOnly(s), 0.75);
   s.flags.job = 'hide'; assert.equal(jobSalary(s), s.jobPay);
   s.flags.job = 'part'; assert.equal(jobSalary(s), s.jobPay / 2);
+  assert.equal(E.castRole(s, 'vikram'), 'Your manager');
   s.flags.job = 'quit'; assert.equal(jobSalary(s), 0); assert.equal(eveningsOnly(s), 1);
+  assert.equal(E.castRole(s, 'vikram'), 'Your old boss');
   s.flags.job = undefined; s.phase = 'hq'; assert.equal(jobShare(s), 0, 'nobody runs a campus from a day job');
   assert.ok(startingSalary(130000) < 130000, 'the salary slows the burn, it does not pay for the company');
 });
