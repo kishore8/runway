@@ -15743,6 +15743,10 @@ function renderModal() {
           c = hireCost(r),
           isKey = E.keyFor().r.includes(r),
           np = S.pend.filter((p: any) => p.r === r).length,
+          /* seconds of game clock until the first of them starts (a month is 120) */
+          joinsIn = np
+            ? Math.max(0, Math.min(...S.pend.filter((p: any) => p.r === r).map((p: any) => p.at)) - S.clock)
+            : 0,
           nd = R2.max && st(r) + np >= R2.max ? null : E.needs().find((x) => x.k === 'r' && x.t === r),
           noDesk = !room.hq && !(CITYR.includes(r) && room.city),
           dis = S.cash < c || noDesk || (R2.max && st(r) + np >= R2.max);
@@ -15755,7 +15759,7 @@ function renderModal() {
             : S.cash < c
               ? `Need ${money(c - S.cash)} more`
               : '';
-        return `<div class="bitem hrow"><div class="hrow-i"><div class="hrow-t"><b class="lil">${rn(r)}</b>${nd ? '<span class="tag need">Needed now</span>' : ''}${isKey ? '<span class="tag key">Key hire</span>' : ''}</div><div class="hrow-m">${st(r) ? `You have ${st(r)}` : 'None yet'}${np ? ` (+${np} joining)` : ''} · ${money(E.hiringPreview(r)?.salary ?? E.roleSal(r))} a month each</div>${nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted">${rdesc(r)}</div>${payPreview(r)}</div><div class="hrow-a">${st(r) ? `<button class="btn alt" data-act="fire" data-v="${r}" aria-label="Let one ${rn(r)} go">Let one go</button>` : ''}<button class="btn" data-act="hire1" data-v="${r}" ${dis ? 'disabled' : ''}><span>Hire · ${money(c)}</span>${why ? `<small>${why}</small>` : ''}</button></div></div>`;
+        return `<div class="bitem hrow"><div class="hrow-i"><div class="hrow-t"><b class="lil">${rn(r)}</b>${np ? `<span class="tag joining">${np} joining</span>` : nd ? '<span class="tag need">Needed now</span>' : ''}${isKey ? '<span class="tag key">Key hire</span>' : ''}</div><div class="hrow-m">${st(r) ? `You have ${st(r)}` : 'None yet'} · ${money(E.hiringPreview(r)?.salary ?? E.roleSal(r))} a month each</div>${np ? `<div class="join-why">${np === 1 ? 'One is' : np + ' are'} hired and serving notice. ${np === 1 ? 'They join' : 'The first joins'} ${joinsIn <= 120 ? 'within a month' : `in about ${Math.ceil(joinsIn / 120)} months`}.</div>` : nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted">${rdesc(r)}</div>${payPreview(r)}</div><div class="hrow-a">${st(r) ? `<button class="btn alt" data-act="fire" data-v="${r}" aria-label="Let one ${rn(r)} go">Let one go</button>` : ''}<button class="btn${np ? ' alt' : ''}" data-act="hire1" data-v="${r}" ${dis ? 'disabled' : ''}><span>${np ? 'Hire one more' : 'Hire'} · ${money(c)}</span>${why ? `<small>${why}</small>` : ''}</button></div></div>`;
       })
       .join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Done</button>`;
   } else if (

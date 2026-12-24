@@ -119,3 +119,7 @@ body.stage .shell.ph-hq #below>.rw-visit+.city-dock{margin-top:8px}
 
 /* phones: the close button lines up with the right edge of the page under it, on every page (it hung 10px further out) */
 @media (max-width:660px){#modal #sheet>.xclose{margin-right:0}}
+
+/* hiring: once someone is hired for a role, the row says so, and the button steps back to "Hire one more" */
+#sheet .tag.joining{background:#8bcaff24;color:#a9d8ff}
+#sheet .join-why{font-size:var(--t1);color:#a9d8ff;margin:2px 0}
