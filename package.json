@@ -5,9 +5,9 @@
   "type": "module",
   "description": "Runway. Laid off on Monday, founder by Friday, empire after that.",
   "scripts": {
-    "dev": "next dev",
-    "build": "npm run test:quick && next build",
-    "build:only": "next build",
+    "dev": "next dev --webpack",
+    "build": "npm run test:quick && next build --webpack",
+    "build:only": "next build --webpack",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --import ./tests/setup.ts --test tests/*.test.ts",
