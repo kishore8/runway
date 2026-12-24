@@ -14661,10 +14661,10 @@ function mindHTML() {
       : ''
   }${r ? `<p><b>Reading ${esc(S.rival?.n || 'your rival')}</b><small>Right ${r.ok} of ${times(r.n).replace('once', '1 time')}.</small></p>` : ''}${
     rules.length
-      ? `<details class="fold"><summary><b>Your rules</b><span>${rules.length} answering for you</span></summary>${rules
+      ? `<details class="fold"><summary><b>Handled for you</b><span>${rules.length} ${rules.length === 1 ? 'matter goes' : 'matters go'} by your rule or your last answer</span></summary>${rules
           .map(
             (x: any) =>
-              `<div class="mind-rule"><p><b>${esc(x.n)}</b><small>${esc(x.l)} · since ${esc(x.since)} · used ${times(x.used).replace('0 times', 'not yet')}</small></p><button class="btn alt sm" data-act="ruleStop" data-v="${esc(x.id)}">End rule</button></div>`,
+              `<div class="mind-rule"><p><b>${esc(x.n)}</b><small>${esc(x.l)} · since ${esc(x.since)} · used ${times(x.used).replace('0 times', 'not yet')}</small></p><button class="btn alt sm" data-act="ruleStop" data-v="${esc(x.id)}">${x.team ? 'Ask me again' : 'End rule'}</button></div>`,
           )
           .join('')}</details>`
       : ''

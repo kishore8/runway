@@ -13,6 +13,7 @@ import * as Tension from '../mind/tension.ts';
 import * as Repeat from '../mind/habitual.ts';
 import * as Plot from '../mind/plot.ts';
 import * as Focus from '../focus.ts';
+import * as Usual from '../mind/usual.ts';
 import {
   ap,
   campaignCash,
@@ -219,7 +220,7 @@ function plotStep() {
     log(`${v.title}. ${v.text}`, v.ok ? 'good' : 'bad');
     return;
   }
-  if (age() < 6 || mi - (p?.at ?? -99) < 9 || (S.inbox || []).filter((m: any) => m.c && !m.res).length > 6) return;
+  if (age() < 6 || mi - (p?.at ?? -99) < (age() > 40 ? 16 : 9) || (S.inbox || []).filter((m: any) => m.c && !m.res).length > 6) return;
   const w = weakness(),
     k = Plot.choose(w, p?.k || null, (climH('plot', mi) % 100) / 100);
   S.plot = { k, at: mi };
@@ -289,13 +290,50 @@ export function focusChose(c: any, all: any[], title: string) {
   F.last = [{ t: String(title || c.l || '').slice(0, 70), k, s }, ...F.last].slice(0, 6);
   return s;
 }
+/* ---- the team learns how you do things (mind/usual.ts) ---- */
+/* the campus has been open for over a year: there is a team to hand things to */
+const canHand = () => theCampus() && !QUIET && age() >= 14;
+export function usualFor(title: string, cs: any[], m?: any): number {
+  if (!canHand() || !cs || cs.length < 2 || m?.pid || m?.plot || m?.rt || m?.offer) return -1;
+  /* when cash is what matters most, nobody spends it without asking you */
+  const i = Usual.answer(S.usual?.[Usual.shape(title)], cs, S.mi || 0, campaignCash(S));
+  return i >= 0 && S.focus?.k === 'cash' && (cs[i].fx?.cash < 0 || cs[i].fx?.cashPct < 0) ? -1 : i;
+}
+export function usualRan(k: string) {
+  const h = S.usual?.[k];
+  if (!h) return;
+  h.runs++;
+  h.mi = S.mi || 0;
+}
+/** You answered it yourself. */
+export function usualNote(title: any, c: any, m?: any) {
+  if (!theCampus() || QUIET || !c || !title || m?.pid || m?.plot || m?.rt || m?.offer) return;
+  const U = (S.usual = S.usual || {}),
+    k = Usual.shape(title),
+    h = Usual.learn(U[k], c, title, S.mi || 0);
+  if (h) U[k] = h;
+  else delete U[k];
+  const keys = Object.keys(U);
+  if (keys.length > 60) delete U[keys.reduce((a, b) => (U[b].mi < U[a].mi ? b : a))];
+}
+
 export const formPace = () => (theCampus() ? Focus.pace(S.form?.v || 0) : 1);
 export const formKeep = () => (theCampus() ? Focus.keep(S.form?.v || 0) : 1);
 
 /* ---- repeats ---- */
 /** Called before a message is filed: null when its cause was fixed, otherwise the message, dressed with what happened before. */
 export function mindBefore(m: any): any {
-  if (!on() || QUIET || !m || !m.c || m.c.length < 2 || m.rt) return m;
+  /* a listed company gets the same small questions, so repeats are kept down there too */
+  if (!theCampus() || QUIET || !m || !m.c || m.c.length < 2 || m.rt) return m;
+  const wait = Usual.rare(m.title),
+    k0 = Usual.shape(m.title);
+  if (wait) {
+    const R = (S.heard = S.heard || {});
+    if ((S.mi || 0) - (R[k0] ?? -99) < wait) return null;
+    R[k0] = S.mi || 0;
+  }
+  const by = usualFor(m.title, m.c, m);
+  if (by >= 0) return { ...m, n0: m.c.length, byRule: by, usual: k0 };
   const f = Repeat.familyOf(m.title),
     mi = S.mi || 0;
   if (!f) return m;
@@ -320,6 +358,14 @@ export function mindBefore(m: any): any {
 /** Called once a filed message has its id: a standing rule answers it on the spot. */
 export function mindFiled(x: any) {
   if (x.byRule == null) return;
+  if (x.usual) {
+    const l = String(x.c[x.byRule]?.l || '');
+    msgResolve(x, x.byRule, false);
+    usualRan(x.usual);
+    if (x.res) x.res = `Your team handled this the way you did last time: “${l}”. ${x.res}`;
+    x.read = 1;
+    return;
+  }
   const r = S.rules?.[x.fam];
   msgResolve(x, x.byRule, false);
   if (r) r.n = (r.n || 0) + 1;
@@ -341,9 +387,9 @@ function cure(f: Repeat.Family) {
 
 /** Everything the mind remembers when a choice is made, from a pop-up or a message. */
 export function mindChose(c: any, m?: any, late = false) {
-  if (!c || !on()) return;
+  if (!c || !theCampus()) return;
   const mi = S.mi || 0,
-    st = S.strat;
+    st = on() ? S.strat : null;
   if (st && !late) {
     const a = planFit(c);
     if (a > 0) st.fit++;
@@ -396,8 +442,11 @@ export function mindChose(c: any, m?: any, late = false) {
 
 /** The rules in force, for the inbox. */
 export function rulesInfo() {
-  if (!S?.rules) return [];
-  return Object.entries(S.rules)
+  if (!S) return [];
+  const team = Object.entries(S.usual || {})
+    .filter(([, h]: any) => h.runs > 0)
+    .map(([k, h]: any) => ({ id: 'u:' + k, n: h.t, l: h.l.replace(/[*~#]/g, '…'), used: h.runs, since: dstr(h.mi), team: 1 }));
+  return Object.entries(S.rules || {})
     .filter(([f]) => Object.hasOwn(Repeat.FAMILIES, f))
     .map(([f, r]: any) => ({
       id: f,
@@ -405,9 +454,16 @@ export function rulesInfo() {
       l: r.l,
       used: r.n || 0,
       since: dstr(r.at),
-    }));
+      team: 0,
+    }))
+    .concat(team);
 }
 export function ruleStop(f: any) {
+  if (typeof f === 'string' && f.startsWith('u:') && S.usual && Object.hasOwn(S.usual, f.slice(2))) {
+    log(`Your team will ask you about “${S.usual[f.slice(2)].t}” again.`);
+    delete S.usual[f.slice(2)];
+    return;
+  }
   if (typeof f !== 'string' || !S.rules || !Object.hasOwn(S.rules, f)) return 'no rule';
   delete S.rules[f];
   if (S.fam) delete S.fam[f];

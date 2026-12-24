@@ -10,7 +10,7 @@
  */
 export function scaleArcs(G: any) {
   const S = () => G.S(), fl = (k: any) => G.fl(k), ago = (k: any) => G.ago(k), mi = () => S().mi || 0, goal = () => S().goal || 0;
-  const big = (m: number, people = 12) => S().phase === 'hq' && !S().listed && mi() >= m && G.heads() + G.staffN() >= people;
+  const big = (m: number, people = 12) => S().phase === 'hq' && mi() >= m && G.heads() + G.staffN() >= people;
   const people = () => G.fmt(G.heads() + G.staffN());
   const first = () => (S().ppl || []).find((p: any) => p.id === S().firstHireId && !p.gone);
   const buyer = () => S().firstOrder?.buyer;

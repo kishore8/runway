@@ -33,6 +33,7 @@ import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { standout } from './standout.ts';
 import * as Pulse from './pulse.ts';
+import { shape as shapeOf } from './mind/usual.ts';
 import { keepsakes, putUp } from './keepsakes.ts';
 import { ORIGINS, originFor } from './origins.ts';
 import { eveningsOnly, jobArcs, jobSalary, startingSalary } from './day-job.ts';
@@ -66,6 +67,9 @@ import * as FirstRead from './mind/first-read.ts';
 import {
   focusChose,
   focusInfo,
+  usualFor,
+  usualNote,
+  usualRan,
   formKeep,
   formPace,
   mindBefore,
@@ -8277,7 +8281,12 @@ function ordinaryPool(EX: any) {
   const luckOK = (S.mi || 0) - (S.luckAt ?? -99) >= 9;
   const pool = evPool(EX).filter((e: any) => topicWhy(e) !== null && (luckOK || !isLuck(e)));
   const fresh = pool.filter((e) => !(S.seenH || []).includes(e.title));
-  return { events: fresh.length ? fresh : pool, reset: !fresh.length };
+  /* all seen: the third seen longest ago */
+  const at = (e: any) => (S.seenH || []).lastIndexOf(e.title),
+    old = fresh.length
+      ? []
+      : [...pool].sort((a: any, b: any) => at(a) - at(b)).slice(0, Math.max(3, Math.ceil(pool.length / 3)));
+  return { events: fresh.length ? fresh : old, reset: !fresh.length };
 }
 export function forecastInfo() {
   if (!S || !S.clim || S.phase !== 'hq' || (S.mi || 0) < 3) return null;
@@ -9418,13 +9427,17 @@ function hqEvent__() {
   {
     const ad = arcDue(),
       tw = ad.filter((e) => String(e.id).startsWith('tw_'));
-    if (tw.length || (ad.length && rng() < 0.45)) {
+    /* from the third year the ordinary cards have mostly been seen: a story told once comes first whenever one is ready */
+    if (tw.length || (ad.length && rng() < ((S.mi || 0) >= 24 ? 0.85 : 0.45))) {
       /* a story already under way continues before a new one starts */ const cont = ad.filter(
         (e) => e.arc && e.arc[1] > 1,
       );
+      /* a large company hears its own kind of story first (scale-stories.ts) */
+      const grown = ad.filter((e) => String(e.id).startsWith('sc_')),
+        from = grown.length && rng() < 0.65 ? grown : ad;
       setM({
         k: 'event',
-        e: brainTag(arcEvent(tw.length ? tw[0] : cont.length && rng() < 0.7 ? wPick(cont) : wPick(ad))),
+        e: brainTag(arcEvent(tw.length ? tw[0] : cont.length && rng() < 0.7 ? wPick(cont) : wPick(from))),
       });
       brainHit(M.e);
       S.nextEvent = S.clock + 150 + rnd(60);
@@ -9482,7 +9495,14 @@ function hqEvent__() {
     render();
     return;
   }
-  if (reset || !S.seenH) S.seenH = [];
+  /* every one of these has been seen in this game: most months say nothing instead of saying it again, and the one that does
+     come back is among those seen longest ago */
+  if (reset && S.seenH && rng() < 0.75) {
+    S.nextEvent = S.clock + 230 + rnd(70);
+    render();
+    return;
+  }
+  if (!S.seenH) S.seenH = [];
   const cr = fresh.filter((x) => x.tl);
   const e = cr.length && rng() < timedChance(dm === 'pressure') ? wPick(cr) : wPick(fresh);
   if (isLuck(e)) S.luckAt = mi0;
@@ -9490,7 +9510,7 @@ function hqEvent__() {
   brainLog(e);
   seenCount(e);
   S.seenH.push(e.title);
-  if (S.seenH.length > 60) S.seenH.shift();
+  if (S.seenH.length > 160) S.seenH.shift();
   /* about one decision every two months (a month is 120 seconds): every six weeks or so under pressure, three months after relief. Fewer, better pop-ups. */ S.nextEvent =
     S.clock + (dm === 'pressure' ? 170 + rnd(50) : dm === 'relief' ? 320 + rnd(60) : 230 + rnd(70));
   if (e.acq) {
@@ -10496,7 +10516,8 @@ function evChoose1(i: any) {
   const fair = nerveFair(M.e.c, c),
     cash0 = S.cash;
   let r = pick(c);
-  const point = focusChose(c, M.e.c, M.e.title);
+  const point = M.e.byTeam ? 0 : focusChose(c, M.e.c, M.e.title);
+  if (!M.e.byTeam) usualNote(M.e.title, c);
   mindChose(c);
   if (M.e.covid) r = covidFx(r);
   r = { ...r };
@@ -10586,7 +10607,10 @@ function evChoose1(i: any) {
     S.clim &&
     S.phase === 'hq'
   )
-    S.nextEvent = Math.max(S.nextEvent || 0, S.clock + ((S.mi || 0) - (S.miU || 0) < 5 ? 120 : 255));
+    S.nextEvent = Math.max(
+      S.nextEvent || 0,
+      S.clock + ((S.mi || 0) - (S.miU || 0) < 5 ? 120 : (S.mi || 0) >= 24 ? 150 : 255),
+    );
   save();
   render();
 }
@@ -16624,6 +16648,7 @@ function msgResolve(m: any, i: any, late: any) {
   if (hiring) delete effects.cash;
   /* a rule answers without you, so it says nothing about how you read the company */
   const point = m.byRule == null ? focusChose(c, m.c, m.title) : 0;
+  if (m.byRule == null && !late) usualNote(m.title, c, m);
   const cx = cxFx(effects, c, m.title);
   ap(cx.fx, m.title);
   mindChose(c, m, !!late);
@@ -19378,6 +19403,24 @@ function soloNames(m: any) {
   if (m.k === 'event') return { ...m, e: { ...o, sn: 1 }, sn: 1 };
   return { ...o, sn: 1 };
 }
+/* a pop-up you have answered twice before goes to the team, and the inbox says what they did (mind/usual.ts) */
+function teamHandles() {
+  if (!S || S.phase !== 'hq' || !M || M.k !== 'event' || !M.e?.c || M.dl || M.e.byTeam) return;
+  const e = M.e,
+    i = usualFor(e.title, e.c);
+  if (i < 0) return;
+  e.byTeam = 1;
+  evChoose(i);
+  usualRan(shapeOf(e.title));
+  const r = M && (M as any).k === 'evout' ? (M as any).r : null;
+  if (!r || r.raise || r.city) return;
+  setM(null);
+  inboxAdd({
+    title: e.title,
+    text: `Your team handled this the way you did last time: “${e.c[i].l}”. ${r.t || ''}`.trim(),
+    from: 'Your team',
+  });
+}
 function finish(now: any) {
   if (S && S.phase === 'hq') {
     placeFix();
@@ -19390,6 +19433,7 @@ function finish(now: any) {
     if (L.length || M.text) setM({ ...M, lines: L });
   }
   if (!M) nextScene();
+  teamHandles();
   if (M && M.k === 'event' && M.e && !M.e.why) M.e = whyAll(M.e);
   /* every result gets its own number, so the screen can tell one it has shown from a new one */ if (
     M &&
