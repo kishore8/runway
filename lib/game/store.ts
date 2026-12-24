@@ -1,4 +1,5 @@
 import 'server-only';
+import { dbInt } from '@/lib/game/db-int';
 import { publicRun } from '@/lib/engine2/train/launch';
 import { after } from 'next/server';
 import { adminClient } from '@/lib/supabase/server';
@@ -100,7 +101,7 @@ export async function createGame(userId: string, state: GameState, slot: Slot = 
 export function savePatch(state: GameState): Record<string, unknown> {
   const patch: Record<string, unknown> = { state, updated_at: new Date().toISOString() };
   bindView(state);
-  patch.peak_arr = Math.round((state.peak || 0) * 12);
+  patch.peak_arr = dbInt((state.peak || 0) * 12);
   Object.assign(patch, raidColumns(state));
   if (state.phase === 'over') {
     patch.status = 'ended';
@@ -144,8 +145,8 @@ function worthOf(s: GameState) {
 
 async function recordEnding(userId: string, s: GameState) {
   await recordBrainSamples(s);
-  const worth = worthOf(s);
-  const peak = Math.round((s.peak || 0) * 12);
+  const worth = dbInt(worthOf(s));
+  const peak = dbInt((s.peak || 0) * 12);
   const { data: prof } = await db().from('profiles').select('display_name,badges').eq('id', userId).maybeSingle();
   const { data: best } = await db().from('scores').select('worth,peak_arr').eq('user_id', userId).maybeSingle();
   if (!best || worth > best.worth || (worth === best.worth && peak > best.peak_arr)) {

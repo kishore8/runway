@@ -19,6 +19,7 @@ const amt = (n: number, city: string) => {
 };
 const inr = (n: number) => {
   const a = Math.abs(n);
+  if (a >= 1e12) return `₹${+(n / 1e12).toFixed(2)} lakh Cr`;
   if (a >= 1e7) return `₹${(n / 1e7).toFixed(a >= 1e9 ? 0 : 1)}Cr`;
   if (a >= 1e5) return `₹${(n / 1e5).toFixed(1)}L`;
   return `₹${Math.round(n).toLocaleString('en-IN')}`;

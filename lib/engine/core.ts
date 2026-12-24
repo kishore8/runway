@@ -316,6 +316,11 @@ const fmtIn = (n: any) => {
   const a = Math.abs(n),
     s = n < 0 ? '-' : '',
     f = (x: any, d: any) => String(parseFloat(x.toFixed(d)));
+  /* past ₹1 lakh crore the commas stop helping: ₹7.36 lakh Cr, not ₹7,35,721Cr */
+  if (a >= 1e12) {
+    const v = a / 1e12;
+    return s + (v >= 100 ? Math.round(v).toLocaleString('en-IN') : f(v, v >= 10 ? 1 : 2)) + ' lakh Cr';
+  }
   return a >= 1e10
     ? s + Math.round(a / 1e7).toLocaleString('en-IN') + 'Cr'
     : a >= 1e7
