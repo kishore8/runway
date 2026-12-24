@@ -5896,7 +5896,7 @@ function init3D(el: any) {
     W.ro = new ResizeObserver(() => {
       const w = el.clientWidth,
         h = el.clientHeight;
-      if (!w || !h) return;
+      if (!w || !h || FILM.size) return;
       r.setSize(w, h);
       if (W.cp) W.cp.setSize(w, h);
       W.width = w;
@@ -7405,6 +7405,7 @@ const QSTEPS = () => {
   return [1, Math.min(1.25, top), Math.min(1.5, top), top].filter((v, i, a) => a.indexOf(v) === i);
 };
 function applyQ(force?: any) {
+  if (FILM.size) return;
   const L = QSTEPS(),
     q = Math.max(0, Math.min(L.length - 1, W.q));
   W.q = q;
@@ -7663,6 +7664,23 @@ function loop3D(t: any) {
   stepPins();
   if (W.rain) stepRain(W.rain, dt);
   if (W.pavement) W.pavement.material.uniforms.night.value = 1 - W.daylight;
+  if (FILM.cam) {
+    /* film mode: the page says where the camera is this frame */
+    const c = FILM.cam(t);
+    if (c) {
+      W.yaw = c.yaw;
+      W.pitch = W.goalPitch = c.pitch;
+      W.dist = W.goalDist = c.dist;
+      W.tgt.x = c.x;
+      W.tgt.y = c.y || 0;
+      W.tgt.z = c.z;
+      W.goal = { x: c.x, y: c.y || 0, z: c.z };
+      W.turn = null;
+      W.spotlight = 0;
+      W.shake = 0;
+      W.vo = W.vy = 0;
+    }
+  }
   {
     const vo = W.vo || 0,
       vy = W.vy || 0;
@@ -7683,7 +7701,7 @@ function loop3D(t: any) {
     W.tgt.z + range * Math.cos(W.pitch) * Math.cos(W.yaw) + sh,
   );
   W.cam.lookAt(W.tgt.x, W.tgt.y, W.tgt.z);
-  if (innerWidth <= 760 && document.body.classList.contains('sheet-open') && (W.half = !W.half)) return;
+  if (!FILM.cam && innerWidth <= 760 && document.body.classList.contains('sheet-open') && (W.half = !W.half)) return;
   if (W.cp) W.cp.render();
   else W.r.render(W.sc, W.cam);
 }
@@ -18755,10 +18773,57 @@ async function startGame(demo: any) {
 }
 
 /* ---------- mount ---------- */
+/* ================================================================================================================
+   FILM MODE (dev pages only)
+   The trailer needs real moving footage of the 3D city, and a screen recording of someone playing is shaky, small and
+   covered in buttons. The film page (app/dev/film) loads a grown company and uses this kit to fix the picture at an
+   exact size and to drive the camera itself, frame by frame, while it records the canvas.
+
+   Nothing here runs in a normal game: FILM stays empty unless the film page calls the kit, and the kit is only handed
+   out on /dev pages (see mountGame). While it is on: the picture keeps the size it was given (no resize, no automatic
+   sharpness steps), and the camera goes exactly where the page says (no easing, no nudge for open sheets).
+   ================================================================================================================ */
+const FILM: any = { size: null, cam: null };
+const filmKit = {
+  ready: () => !!(W.on && W.r && W.cam && S && S.phase === 'hq' && W.tgt),
+  /** Fix the picture at w x h pixels, whatever the window is. Returns the canvas. */
+  size(w: number, h: number) {
+    FILM.size = [w, h];
+    W.r.setPixelRatio(1);
+    W.r.setSize(w, h, false);
+    if (W.cp) W.cp.setSize(w, h);
+    W.width = w;
+    W.height = h;
+    W.cam.aspect = w / h;
+    W.cam.clearViewOffset();
+    W._vo = null;
+    W.cam.updateProjectionMatrix();
+    return W.r.domElement;
+  },
+  /** fn(ms) returns { x, z, y?, yaw, pitch, dist } for this frame, or nothing to leave the camera alone. */
+  cam(fn: any) {
+    FILM.cam = fn;
+    W.auto = false;
+  },
+  /** 0 day, 1 dusk, 2 night */
+  light(m: number) {
+    lightMode = m;
+    render();
+  },
+  plots: () =>
+    S.b.map((b: any) => {
+      const [x, z] = tilePos(b.i);
+      return { t: b.t, lvl: b.lvl, i: b.i, city: cityOf(b.i), x, z };
+    }),
+  view: () => ({ yaw: W.yaw, pitch: W.pitch, dist: W.dist, x: W.tgt.x, z: W.tgt.z, home: viewD(), city: vcity() }),
+  canvas: () => W.r && W.r.domElement,
+};
+
 export function mountGame(root: any, opts: any = {}) {
   CFG = opts || {};
   MOUNTED = true;
-  if (typeof window !== 'undefined' && location.pathname.startsWith('/dev')) window.__rw = { play, faceSVG };
+  if (typeof window !== 'undefined' && location.pathname.startsWith('/dev'))
+    window.__rw = { play, faceSVG, film: filmKit };
   initAds(CFG.adsMode || 'off', CFG.adClient);
   root.innerHTML =
     '<header class="bar" id="bar"></header><main class="wrap" id="app"></main><button class="note" id="note" data-act="noteOpen" aria-live="polite"></button><div class="modal" id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div><div class="toast" id="toast" role="status"></div>';
