@@ -100,7 +100,9 @@ import {
 /* Country content. India is built in; the other countries' packs, local cards and line-ups come from
    boot.ts: all of them on the server and in tests, none in the browser, which loads them on demand
    (foreign.ts, registerCountries) before it shows a company outside India. */
-import { CARDC, setCARDC,
+import {
+  CARDC,
+  setCARDC,
   EV,
   QUIET,
   STREAM,
