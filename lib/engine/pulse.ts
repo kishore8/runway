@@ -47,5 +47,9 @@ export const workRate = (morale: number) => clamp(0.65 + morale / 200, 0.65, 1.1
 export const craft = (morale: number) => clamp(0.83 + (0.17 * morale) / 70, 0.83, 1.06);
 /** Extra customers lost because the team is worn out: none from 60 up, half as many again at zero. */
 export const wornOut = (morale: number) => 1 + clamp((60 - morale) / 60, 0, 1) * 0.5;
+/** The hype that still brings customers: a little past what the product has earned, and no more. */
+export const hypeThatWorks = (hype: number, earned: number) => Math.min(hype, earned + 6);
+/** An ad from a company people have heard of works better: a fifth less for a stranger, a tenth more for a well-known name. */
+export const nameHelps = (hype: number, earned: number) => 0.74 + 0.5 * (hypeThatWorks(hype, earned) / 100);
 /** Extra customers lost because the product does not match the noise. */
 export const letDown = (hype: number, earned: number) => 1 + clamp((hype - earned - 8) / 40, 0, 1) * 0.45;

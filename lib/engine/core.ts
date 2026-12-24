@@ -64,6 +64,10 @@ import * as STANCE from './pitch-stance.ts';
 import * as GarageFit from './garage-fit.ts';
 import * as FirstRead from './mind/first-read.ts';
 import {
+  focusChose,
+  focusInfo,
+  formKeep,
+  formPace,
   mindBefore,
   mindChose,
   mindEvent,
@@ -76,8 +80,8 @@ import {
   ruleStop,
   rulesInfo,
 } from './systems/mind.ts';
-export { firesNow, planInfo, rulesInfo } from './systems/mind.ts';
-export { ap, cityHealth, msgResolve };
+export { firesNow, focusInfo, planInfo, rulesInfo } from './systems/mind.ts';
+export { ap, cityHealth, msgResolve, runwayLabel };
 import * as FM from './first-mistake.ts';
 import * as BD from './board.ts';
 import * as LP from './late-payment.ts';
@@ -7417,12 +7421,13 @@ function tick(dt: any, mode: any) {
       ((S.users *
         MK.churn({ arch: ARCH(), value: mv, supportCover: supCov(), morale: S.morale, share: msh, distress: mds }) *
         Pulse.letDown(S.hype, hypeEarned()) *
+        formKeep() *
         segChurn()) /
         120) *
         dt,
   );
   const c = cap(),
-    mf = Pulse.workRate(S.morale),
+    mf = Pulse.workRate(S.morale) * formPace(),
     cg =
       1 +
       S.cities.reduce((a: any, c: any) => {
@@ -7430,7 +7435,8 @@ function tick(dt: any, mode: any) {
         const o = officeOf(c);
         return a + (0.08 + 0.03 * (o ? o.lvl : 0)) * (0.5 + 0.5 * cityHealth(c));
       }, 0);
-  const room = (S.clim ? mktRoom() * scaleDrag() : 1) * ((S.chx && S.chx.g) || 1);
+  /* how well the team works and how well you read the company move all growth, paid or not: at scale most of it is paid */
+  const room = (S.clim ? mktRoom() * scaleDrag() : 1) * ((S.chx && S.chx.g) || 1) * mf;
   const budget = lev().budget;
   if (S.clim && budget > 0 && dt > 0) {
     const ads = S.adMonth || (S.adMonth = { customers: 0, spent: 0 });
@@ -7443,7 +7449,7 @@ function tick(dt: any, mode: any) {
         MK.organicGrowth({
           arch: ARCH(),
           value: mv,
-          hype: S.hype,
+          hype: Pulse.hypeThatWorks(S.hype, hypeEarned()),
           share: msh,
           crowd: crowd(),
           macro: macroMul() * climDm(),
@@ -7451,13 +7457,16 @@ function tick(dt: any, mode: any) {
           distress: mds,
         })) /
         120) *
-      mf *
       cg *
       dt;
     S.users = Math.min(c, S.users + organic);
     if (budget > 0 && dt > 0) {
       const paid =
-        ((room * budget) / cacV() / 120) * Math.min(1.5, Math.pow(Math.max(0.3, mv), 0.6)) * msh * climDm() * dt;
+        ((room * budget * Pulse.nameHelps(S.hype, hypeEarned())) / cacV() / 120) *
+        Math.min(1.5, Math.pow(Math.max(0.3, mv), 0.6)) *
+        msh *
+        climDm() *
+        dt;
       if (S.clim) {
         const a = S.adMonth;
         // Refresh at most every ten simulation seconds and after budget changes.
@@ -10487,13 +10496,15 @@ function evChoose1(i: any) {
   const fair = nerveFair(M.e.c, c),
     cash0 = S.cash;
   let r = pick(c);
+  const point = focusChose(c, M.e.c, M.e.title);
   mindChose(c);
   if (M.e.covid) r = covidFx(r);
   r = { ...r };
   {
     const cx = cxFx(r.fx || {}, c, M.e.title);
     r.fx = ap(cx.fx, M.e.title);
-    if (cx.note) r.luck = ((r.luck || '') + ' ' + cx.note).trim();
+    const said = [cx.note, focusSaid(point)].filter(Boolean).join(' ');
+    if (said) r.luck = ((r.luck || '') + ' ' + said).trim();
   }
   {
     const nv = nerveTurn(fair, c, r, M.e.title);
@@ -12441,6 +12452,7 @@ const churnM = () => {
       distress: mDist().level,
     }) *
     Pulse.letDown(S.hype, hypeEarned()) *
+    formKeep() *
     segChurn()
   );
 };
@@ -14049,13 +14061,20 @@ function sceneChoose(i: any) {
     setM(null);
     return end('broke');
   }
+  const point = focusChose(c, M.choices, M.title);
   const cx = cxFx(c.fx || {}, c, M.title),
     fx2 = ap(cx.fx, M.title || 'Story');
   Object.assign(S.flags, c.flag || {});
   remember(M.title || 'Story', c.l, c.t);
   log(`${M.title || 'Story'}: ${c.t}`, 'good');
   setM(
-    resultFor(M.title || 'Story', c, { t: c.t, fx: fx2 || {}, luck: cx.note }, '', S.cash - ((fx2 && fx2.cash) || 0)),
+    resultFor(
+      M.title || 'Story',
+      c,
+      { t: c.t, fx: fx2 || {}, luck: [cx.note, focusSaid(point)].filter(Boolean).join(' ') },
+      '',
+      S.cash - ((fx2 && fx2.cash) || 0),
+    ),
   );
 }
 function epilogue() {
@@ -16588,6 +16607,12 @@ export function inboxAdd(m0: any) {
   mindFiled(x);
   return x;
 }
+/* the result says when an answer worked on what matters most, or went past it (focus.ts) */
+function focusSaid(s: number) {
+  if (Math.abs(s) < 0.45) return '';
+  const n = focusInfo()?.n;
+  return !n ? '' : s > 0 ? `This worked on what matters most: ${n}.` : `This went past what matters most: ${n}.`;
+}
 function msgResolve(m: any, i: any, late: any) {
   const c = m.c[i],
     r = pick(c);
@@ -16597,6 +16622,8 @@ function msgResolve(m: any, i: any, late: any) {
   if (hiring?.failed) return;
   const effects = { ...(r.fx || {}) };
   if (hiring) delete effects.cash;
+  /* a rule answers without you, so it says nothing about how you read the company */
+  const point = m.byRule == null ? focusChose(c, m.c, m.title) : 0;
   const cx = cxFx(effects, c, m.title);
   ap(cx.fx, m.title);
   mindChose(c, m, !!late);
@@ -16687,7 +16714,10 @@ function msgResolve(m: any, i: any, late: any) {
     albumAdd(m.learn, m.title);
   }
   m.res =
-    (late ? 'You did not reply in time. ' : '') + (hiring?.note || r.t || c.t || '') + (cx.note ? ' ' + cx.note : '');
+    (late ? 'You did not reply in time. ' : '') +
+    (hiring?.note || r.t || c.t || '') +
+    (cx.note ? ' ' + cx.note : '') +
+    (focusSaid(point) ? ' ' + focusSaid(point) : '');
   if (m.world && !late) emit({ t: 'feed', k: 'world', m: `${worldOfWeek(m.world).n}: chose "${c.l}"` });
   if (late) m.late = 1;
   m.pick = c.l;
@@ -21307,3 +21337,30 @@ export const _test = {
     };
   },
 };
+export const __flow = () => ({
+  full: +mktFull().toFixed(2),
+  room: +mktRoom().toFixed(2),
+  drag: +scaleDrag().toFixed(2),
+  churn: +(churnM() * 100).toFixed(1),
+  org: +(
+    100 *
+    mktRoom() *
+    scaleDrag() *
+    MK.organicGrowth({
+      arch: ARCH(),
+      value: mVal(),
+      hype: Pulse.hypeThatWorks(S.hype, hypeEarned()),
+      share: mShare(),
+      crowd: crowd(),
+      macro: macroMul() * climDm(),
+      fit: aff(),
+      distress: mDist().level,
+    })
+  ).toFixed(1),
+  q: +mQual().toFixed(2),
+  val: +mVal().toFixed(2),
+  share: +mShare().toFixed(2),
+  bud: lev().budget,
+  seg: +segChurn().toFixed(2),
+  hype: Math.round(S.hype),
+});

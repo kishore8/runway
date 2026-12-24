@@ -12,9 +12,11 @@ import * as Plan from '../mind/strategy.ts';
 import * as Tension from '../mind/tension.ts';
 import * as Repeat from '../mind/habitual.ts';
 import * as Plot from '../mind/plot.ts';
+import * as Focus from '../focus.ts';
 import {
   ap,
   campaignCash,
+  cap,
   cityHealth,
   clamp,
   climH,
@@ -29,7 +31,12 @@ import {
   money,
   monthCosts,
   msgResolve,
+  oddsNow,
   opsNow,
+  runwayInfo,
+  runwayLabel,
+  runwayM,
+  supCov,
 } from '../core.ts';
 
 const on = () => !!(S && S.clim && S.phase === 'hq' && !S.listed);
@@ -227,7 +234,63 @@ export function mindStep() {
   if (!on() || QUIET) return;
   settleFires();
   plotStep();
+  focusStep();
 }
+
+/* ---- what matters most, and the founder's form (focus.ts) ---- */
+function company(): Focus.Company {
+  const thin = safe(() => runwayInfo().k === 'thin', false);
+  return {
+    runway: safe(runwayM, 99),
+    thin,
+    morale: S.morale,
+    hype: S.hype,
+    support: safe(supCov, 1),
+    full: safe(() => S.users / Math.max(1, cap()), 0),
+  };
+}
+const theCampus = () => !!(S && S.clim && S.phase === 'hq');
+function focusStep() {
+  const k = Focus.pick(company(), S.focus?.k);
+  if (S.focus?.k !== k) S.focus = { k, mi: S.mi || 0 };
+  if (S.form) S.form.v = Math.round(Focus.fade(S.form.v) * 1000) / 1000;
+}
+/** For the card and the Company page: what matters most, why, and how the last answers went. */
+export function focusInfo() {
+  if (!theCampus()) return null;
+  const c = company(),
+    k: Focus.Focus = S.focus?.k || Focus.pick(c);
+  return {
+    k,
+    n: Focus.NAME[k],
+    why: Focus.why(k, c, runwayLabel(c.runway)),
+    form: S.form?.v || 0,
+    word: Focus.word(S.form?.v || 0),
+    last: (S.form?.last || []) as { t: string; k: Focus.Focus; s: number }[],
+  };
+}
+/** An answer was given: compare it with the others on its card. */
+export function focusChose(c: any, all: any[], title: string) {
+  if (!theCampus() || QUIET || !all || all.length < 2) return 0;
+  const i = all.findIndex((x: any) => x === c || x?.l === c?.l);
+  if (i < 0) return 0;
+  if (!S.focus) S.focus = { k: Focus.pick(company()), mi: S.mi || 0 };
+  const k: Focus.Focus = S.focus.k,
+    odds = (o: any) => (o.odds ? safe(() => oddsNow(o)!.p, o.odds) : 0),
+    s = Focus.judge(
+      k,
+      i,
+      all.map((o: any) => ({ ...o, odds: odds(o) })),
+      Math.max(safe(monthCosts, 0), campaignCash(S)),
+    );
+  if (!s) return 0;
+  const F = (S.form = S.form || { v: 0, last: [] });
+  F.v = Math.round(Focus.learn(F.v, s) * 1000) / 1000;
+  F.last = [{ t: String(title || c.l || '').slice(0, 70), k, s }, ...F.last].slice(0, 6);
+  return s;
+}
+export const formPace = () => (theCampus() ? Focus.pace(S.form?.v || 0) : 1);
+export const formKeep = () => (theCampus() ? Focus.keep(S.form?.v || 0) : 1);
 
 /* ---- repeats ---- */
 /** Called before a message is filed: null when its cause was fixed, otherwise the message, dressed with what happened before. */

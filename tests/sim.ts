@@ -16,7 +16,7 @@ function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 /* Options for the session checker: play through the browser's path (instant guesses for quick
    actions), save and reload the state like the database does, leave and come back, and report
    anything wrong instead of carrying on silently. */
-export type PlayOpts = { /** a held company: the campus month ends when the bot ends it (SIM_HOLD=1 does the same for a whole sim run) */ hold?: boolean; /** run hiring and upgrades on standing orders (months of cash to keep) instead of by hand; new buildings are still placed by the bot */ orders?: number; /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number; /** answers every card and message instead of the built-in careful founder (tests/players.ts); return -1 to leave it to them */ pick?: Picker };
+export type PlayOpts = { /** a held company: the campus month ends when the bot ends it (SIM_HOLD=1 does the same for a whole sim run) */ hold?: boolean; /** run hiring and upgrades on standing orders (months of cash to keep) instead of by hand; new buildings are still placed by the bot */ orders?: number; /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number; /** answers every card and message instead of the built-in careful founder (tests/players.ts); return -1 to leave it to them */ from?: any; pick?: Picker };
 export type Picker = (choices: any[], allowed: number[], state: any, message?: any) => number;
 const QOK = new Set(['collect', 'collectAll', 'build', 'upgrade', 'hire', 'fire', 'levers', 'dismiss', 'file', 'land', 'builder', 'speed']);
 const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]), (st.pend || []).map((p: any) => p.r), st.lev, st.staff, st.regs, st.loc]);
@@ -37,6 +37,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
   PICK = opts.pick;
   const HOLD = opts.hold ?? process.env.SIM_HOLD === '1';
   let { state } = E.newGame({ name: 'Bot', co: 'BotCo', city, sector, year, seed, now, country, origin: opts.origin, hold: HOLD } as any);
+  if (opts.from) { state = structuredClone(opts.from); now = (state.ts || now) + 500; E.bindView(state); }
   if (opts.site != null) {
     // the opening a new player sees: pick a workplace, open the doors, serve the first buyer
     for (const a of [{ type: 'dismiss' }, { type: 'workplace', i: opts.site }, { type: 'doors' }]) { const r = E.act(state, a, now); if (!r.error) state = r.state; }
@@ -76,7 +77,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     }
     if (a.type === 'expand') ms.expansionAttempts = (ms.expansionAttempts || 0) + 1;
     if (a.type === 'hire') ms.hireAttempts = (ms.hireAttempts || 0) + 1;
-    const r = E.act(state, a, now);
+    const r = (E as any).act(state, a, now, !!PICK);
     if (r.error && !['cash', 'keep', 'not now', 'locked'].includes(r.error)) { errors++; if (log.length < 8) log.push(`${a.type}: ${r.error}`); }
     state = r.state; steps++;
     if (opts.client) state = JSON.parse(JSON.stringify(state)); // saved to and loaded from the database
@@ -240,13 +241,16 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if (state.fr) { for (let k = 0; k < (state.fr?.inv.length || 0); k++) { if (state.fr?.inv[k].st === 'new') act({ type: 'reach', k, on: state.fr.intros > 0 }); } if (state.fr && state.fr.sheets.length && !state.fr.dd) { const best = state.fr.sheets.map((x: any, k: number) => ({ x, k })).sort((a: any, b: any) => (b.x.pre || 0) - (a.x.pre || 0))[0]; if (style === 'risky' && !best.x.countered && !best.x.govt) act({ type: 'counter', k: best.k, v: 0 }); if (state.fr?.sheets.length) act({ type: 'sign', k: 0 }); } }
       const g = E.GOALS[state.goal];
       if (g && !state.fr && E.mrr() >= ((E as any).goalAt ? (E as any).goalAt(g) : g.at) && (!g.hq || E.hqL() >= g.hq) && state.clock >= (state.pcd || 0)) { act({ type: 'pitch' }); if (state.pending?.k === 'deck') act({ type: 'deck', i: Math.floor(R() * 3) }); continue; }
-      if (!holdIPO && state.clock >= state.cd && state.cash > 5e7 && R() < 0.3) { act({ type: 'cityMenu' }); if (state.pending?.k === 'city' && state.pending.rv.length) act({ type: 'expand', k: 0 }); continue; }
+      // compared players (tests/players.ts) run the same sensible company: a new city when home is nearly full, at most one every
+      // eight months. The older rule opens one whenever 5 crore is in the bank, which ruins whoever saves money on the cards.
+      const cityOK = !PICK || (state.users > E.cap() * 0.75 && (state.mi || 0) - (ms.cityMi ?? -99) >= 8 && rw > 9);
+      if (!holdIPO && cityOK && state.clock >= state.cd && state.cash > 5e7 && R() < 0.3) { ms.cityMi = state.mi || 0; act({ type: 'cityMenu' }); if (state.pending?.k === 'city' && state.pending.rv.length) act({ type: 'expand', k: 0 }); continue; }
       if (state.listed && style === 'lazy' && (state.qn || 0) >= 6) { act({ type: 'retire' }); continue; }
       if (state.listed && (state.qn || 0) >= 12) { act({ type: 'retire' }); continue; }
       // A person does not look at the screen on an exact beat. With a fixed 10-second step the bot always acted at the same
       // moments of every month, and its results swung wildly on a nudge of a few seconds (careful founders: 12 of 30 wins
       // aligned, 4 to 6 of 30 after a one-off shift of 3 to 7 seconds). SIM_BEAT=1 brings the old fixed step back.
-      now += process.env.SIM_BEAT === '1' ? 10000 : 7000 + Math.floor(J() * 6000); state = E.advance(state, now).state; steps++;
+      now += process.env.SIM_BEAT === '1' ? 10000 : 7000 + Math.floor(J() * 6000); state = (E as any).advance(state, now, "live", !!PICK).state; steps++;
       continue;
     }
   }
