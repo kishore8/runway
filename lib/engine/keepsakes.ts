@@ -27,7 +27,7 @@ export function keepsakes(s: any, h: { people: number; round: (i: number) => str
   add('receipt', 'The first receipt', s.firstOrder ? `${s.firstOrder.buyer} paid it. It hangs by the door now.` : '', s.firstOrder ? 1 : 0);
   add('tree', 'Birthday trees', `One for every year of ${s.co}. The oldest already gives shade.`, years, 'Another one on the next birthday');
   add('sign', 'The signpost', `An arm for every city you opened${cities > 1 ? `. The newest points to ${s.cities[cities - 1]}` : ''}.`, cities - 1, 'Another arm with the next city');
-  add('case', 'Product cases', products ? `The first version of everything you launched${s.launched[products - 1]?.n ? `, up to ${s.launched[products - 1].n}` : ''}.` : '', products, 'Another case with the next launch');
+  add('case', 'Product cases', products ? `The first of everything you launched${s.launched[products - 1]?.n ? `. The newest: “${s.launched[products - 1].n}”` : ''}.` : '', products, 'Another case with the next launch');
   add('stone', 'Round stones', `Set in the path for every round you closed${s.goal ? `. The last one says ${h.round(s.goal - 1)}` : ''}.`, (s.cap || []).filter((c: any) => c.kind === 'inv').length ? Math.min(s.goal || 0, 8) : 0, 'Another stone with the next round');
   add('bikes', 'The bicycle stand', `${h.people} people work here. The stand is always full by nine.`, crowd, crowd < PEOPLE.length ? `Longer at ${PEOPLE[crowd]} people` : '');
   add('bench', 'The winter bench', 'From the month nobody was sure you would make it. Nobody sits on it by accident.', s.flags?.winter ? 1 : 0);

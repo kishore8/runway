@@ -115,6 +115,7 @@ knowing it rebinds them.
 | The 3D city | `game-ui.ts` from the section "3D world" to "trees, lamps, wild land"; `lib/client/` | by eye: `app/dev/world/page.tsx` |
 | "Write your own move", AI cards | `lib/ai/gm.ts`, `lib/ai/move-rules.ts`, `app/api/game/move/route.ts` | `tests/own-move.test.ts`, `tests/own-reply.test.ts` |
 | A save was lost or overwritten | `lib/game/store.ts`, `app/api/game/action/route.ts` | `tests/move-conflict.test.ts`, `tests/load-failed.test.ts` |
+| Keepsakes: what the company earns to put on its campus (trees, signpost, product cases, the bell) | `lib/engine/keepsakes.ts` (what is earned), `keepMesh` and `syncKeeps` in `game-ui.ts` (how it looks) | `tests/keepsakes.test.ts` |
 | The start screen: set-up, signing in, the way back to a company, starting a new one | `app/home-experience.tsx` (the screen), `app/founding-paper.tsx` and `lib/start-paper.ts` (the paper the player fills in), `homeLaunch` and `cover` in `game-ui.ts` (what `/play` does with it) | `tests/start-screen.test.ts` |
 | Sign-in, being sent to the wrong page | `middleware.ts`, `lib/supabase/server.ts`, `app/auth/` | `tests/start-screen.test.ts`, `tests/after-login.test.ts` |
 | Leagues, seasons, feed, team companies | `lib/game/`, and the matching folder in `app/api/` | `tests/leagues.test.ts`, `tests/team.test.ts` |
