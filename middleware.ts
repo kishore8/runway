@@ -28,6 +28,7 @@ export async function middleware(req: NextRequest) {
     const h = new Headers(req.headers);
     h.delete('x-runway-uid');
     h.delete('x-runway-email');
+    h.delete('x-runway-anon');
     h.delete('x-runway-auth-ms');
     return NextResponse.next({ request: { headers: h } });
   }
@@ -57,11 +58,14 @@ export async function middleware(req: NextRequest) {
   const h = new Headers(req.headers);
   h.delete('x-runway-uid');
   h.delete('x-runway-email');
+  h.delete('x-runway-anon');
   // how long the sign-in check took, so the route can report it (lib/http/timing.ts)
   h.set('x-runway-auth-ms', String(authMs));
   if (data.user) {
     h.set('x-runway-uid', data.user.id);
     h.set('x-runway-email', data.user.email || '');
+    // a guest (Supabase anonymous sign-in): routes and the start screen treat them differently from a Google account
+    if (data.user.is_anonymous) h.set('x-runway-anon', '1');
   }
   const out = NextResponse.next({ request: { headers: h } });
   res.cookies.getAll().forEach((c) => out.cookies.set(c));

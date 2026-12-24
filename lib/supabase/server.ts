@@ -40,11 +40,11 @@ export function adminClient(timeoutMs: number = DB_DEADLINE_MS) {
 }
 
 /** The signed-in user, verified with Supabase Auth (not just read from the cookie). */
-export async function requireUser(): Promise<{ id: string; email?: string } | null> {
+export async function requireUser(): Promise<{ id: string; email?: string; is_anonymous?: boolean } | null> {
   // The middleware has already verified the session and forwards the user id (and strips any forged copy).
   const h = await headers();
   const uid = h.get('x-runway-uid');
-  if (uid) return { id: uid, email: h.get('x-runway-email') || undefined };
+  if (uid) return { id: uid, email: h.get('x-runway-email') || undefined, is_anonymous: h.get('x-runway-anon') === '1' };
   const sb = await userClient();
   const { data, error } = await sb.auth.getUser();
   if (error || !data.user) return null;
