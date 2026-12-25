@@ -23,6 +23,7 @@ import { roomWindows } from './window-rooms';
 import { lightFor, fadeLight } from './daylight';
 import { deskFrame } from './desk-frame';
 import { cityArt } from './city-art';
+import { backWall } from './back-wall';
 import { GLOSS, GLOSS_RE, termFor, termByKey } from './glossary';
 import { arrivePose, ARRIVE_SECONDS } from './arrive';
 import * as THREE_ from 'three';
@@ -1827,6 +1828,85 @@ function archBld(g: any, b: any, a: any, dk: any, l: any) {
   }
   return false;
 }
+/* The back of a building: a service door, a window or two and a drainpipe, on any building whose body is a plain box
+   with nothing behind it (lib/client/back-wall.ts lays them out). Buildings with windows all round, glass ones and
+   ones with bands or anything else already on the back wall are left as they are. */
+function backOf(g: any, b: any) {
+  if (b.t === 'hq') return;
+  const T = THREE,
+    box3 = new T.Box3();
+  let body: any = null,
+    size = 0;
+  const at = (m: any) => {
+    m.geometry.computeBoundingBox();
+    return box3.copy(m.geometry.boundingBox).translate(m.position).clone();
+  };
+  const plain = (m: any) =>
+    m.isMesh &&
+    !Array.isArray(m.material) &&
+    !m.material.transparent &&
+    (m.geometry.type === 'BoxGeometry' || m.geometry.type === 'RoundedBoxGeometry') &&
+    !m.rotation.x &&
+    !m.rotation.y &&
+    !m.rotation.z &&
+    m.scale.x === 1 &&
+    m.scale.y === 1 &&
+    m.scale.z === 1;
+  for (const m of g.children) {
+    if (!plain(m)) continue;
+    const bb = at(m),
+      vol = (bb.max.x - bb.min.x) * (bb.max.y - bb.min.y) * (bb.max.z - bb.min.z);
+    if (vol > size && bb.max.y - bb.min.y >= 0.5 && bb.min.y < 0.5) {
+      size = vol;
+      body = { m, bb };
+    }
+  }
+  if (!body) return;
+  const bb = body.bb,
+    y0 = bb.min.y,
+    y1 = bb.max.y;
+  /* something already drawn on or past the back wall, between knee height and the eaves: the back is not blank */
+  for (const m of g.children) {
+    if (m === body.m || !m.isMesh) continue;
+    const o = at(m);
+    if (
+      o.min.z <= bb.min.z + 0.005 &&
+      o.max.y > y0 + 0.15 &&
+      o.min.y < y1 - 0.1 &&
+      o.max.x > bb.min.x &&
+      o.min.x < bb.max.x
+    )
+      return;
+  }
+  const parts = backWall(
+    { x: (bb.min.x + bb.max.x) / 2, z: bb.min.z, y0, w: bb.max.x - bb.min.x, h: y1 - y0, d: bb.max.z - bb.min.z },
+    plotHash(b.i),
+  );
+  if (!parts) return;
+  if (!W.tex.backGlass) {
+    /* a lit back window glows at night with every other window (it is in W.winMats) */
+    W.tex.backGlass = new T.MeshStandardMaterial({
+      color: 0x9fd3ff,
+      roughness: 0.3,
+      emissive: 0xffcf6a,
+      emissiveIntensity: 0,
+    });
+    W.winMats.push(W.tex.backGlass);
+  }
+  for (const p of parts)
+    g.add(
+      box(
+        p.w,
+        p.h,
+        0.03,
+        p.kind === 'door' ? 0x4f5863 : p.kind === 'pipe' ? 0x8f979c : p.lit ? W.tex.backGlass : 0x7fa3c0,
+        p.x,
+        p.y,
+        p.z,
+        false,
+      ),
+    );
+}
 /* Small things that make two buildings of the same kind look different: planters, solar panels, a bench, an antenna, a parked car. */
 function decor(g: any, b: any) {
   const v = plotHash(b.i),
@@ -2371,6 +2451,12 @@ function mkBld(b: any) {
       for (let n = 0; n < 3; n++) g.add(box(0.23, 0.026, 0.03, col, -0.44 + j * 0.44, 0.21 + n * 0.08, 0.967));
     }
   }
+  if (b.lvl && !g.userData.roof)
+    try {
+      backOf(g, b);
+    } catch (e) {
+      console.warn('back wall', e);
+    }
   if (b.lvl && !g.userData.roof)
     try {
       decor(g, b);
