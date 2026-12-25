@@ -6,6 +6,7 @@
  */
 import { founderMood, syncPortrait } from './character';
 import { crowd, traffic, frameCost } from './crowds';
+import { towerFloors } from './tower-floors';
 import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
@@ -670,8 +671,13 @@ const tint = (c: any, k: any) => '#' + C3(c).lerp(C3(0xffffff), k).getHexString(
 /* the main HQ keeps growing with its tower: every floor shows, and very tall ones slow down so they stay in view */
 const towerH = (b: any) => {
   const n = b.i < PLOT ? S.tower?.f?.length || 0 : 0;
-  return n <= 12 ? n * 0.42 : 5.04 + (n - 12) * 0.16;
+  return n <= 12 ? n * 0.5 : 6 + (n - 12) * 0.16;
 };
+/* a glowing material shared by every tower floor; cached in W.tex so a rebuilt HQ reuses it and drop() keeps it */
+const floorGlow = (c: number) =>
+  W.tex['fg' + c] || (W.tex['fg' + c] = mat(c, { emissive: c, emissiveIntensity: 0.45, roughness: 0.4 }));
+/* the builders are still on the last floor, so the next one cannot start */
+const towerBusy = () => (S.tower?.f?.length ? (S.tower.at || 0) > (S.mi || 0) : false);
 const bh = (b: any) =>
   b.t === 'hq' ? 1.6 + b.lvl * 0.75 + towerH(b) : b.t === 'mkt' ? 1.2 + b.lvl * 0.5 : 0.8 + b.lvl * 0.32;
 function waterTank(g: any, x: any, y: any, z: any) {
@@ -1389,6 +1395,8 @@ function cityTopper(g: any, b: any, a: any) {
     T = THREE,
     h = bh(b),
     hq = b.t === 'hq',
+    /* the wall under any tower floors: trims on the facade stop there */
+    wallH = hq ? h - towerH(b) : h,
     w = hq ? 1.5 : 1.7,
     d = hq ? 1.5 : 1.5,
     y = hq ? 0.55 + h + 0.08 : 0.62 + h,
@@ -1409,12 +1417,14 @@ function cityTopper(g: any, b: any, a: any) {
     sp.rotation.x = -0.5;
     g.add(sp);
     for (let i = 0; i < 5; i++)
-      g.add(box(0.04, h * 0.9, 0.05, 0xbfd9e6, -0.6 + i * 0.3, (hq ? 0.55 : 0.62) + h / 2, d / 2 + 0.01, false));
+      g.add(
+        box(0.04, wallH * 0.9, 0.05, 0xbfd9e6, -0.6 + i * 0.3, (hq ? 0.55 : 0.62) + wallH / 2, d / 2 + 0.01, false),
+      );
   } else if (r === 'deco') {
     g.add(box(w * 0.8, 0.14, d * 0.8, mixc(a, 0xffffff, 0.3), 0, y + 0.07, 0));
     g.add(box(w * 0.55, 0.14, d * 0.55, mixc(a, 0xffffff, 0.45), 0, y + 0.21, 0));
     g.add(box(0.06, 0.55, 0.06, 0xf3ead6, 0, y + 0.55, 0));
-    for (let k = 0; k < Math.floor(h / 0.42); k++)
+    for (let k = 0; k < Math.floor(wallH / 0.42); k++)
       g.add(box(w + 0.1, 0.04, 0.14, 0xf6efe0, 0, (hq ? 0.55 : 0.62) + 0.2 + k * 0.42, d / 2 + 0.07, false));
   } else if (r === 'dome') {
     if (hq) {
@@ -1458,7 +1468,9 @@ function cityTopper(g: any, b: any, a: any) {
   } else if (r === 'modern') {
     g.add(box(w + 0.3, 0.12, d + 0.3, 0xb9b4aa, 0, y + 0.06, 0));
     for (let i = 0; i < 4; i++)
-      g.add(box(0.12, h * 0.6, 0.08, 0xa9a49a, -0.6 + i * 0.4, (hq ? 0.55 : 0.62) + h * 0.5, d / 2 + 0.04, false));
+      g.add(
+        box(0.12, wallH * 0.6, 0.08, 0xa9a49a, -0.6 + i * 0.4, (hq ? 0.55 : 0.62) + wallH * 0.5, d / 2 + 0.04, false),
+      );
   }
 }
 
@@ -2112,26 +2124,37 @@ function mkBld(b: any) {
     })()
   ) {
   } else if (b.t === 'hq') {
+    /* h is the whole height; the glass shaft stops at sh, and the tower's floors stand on it (tower-floors.ts) */
     const h = bh(b),
+      sh = h - towerH(b),
       br = b.i >= PLOT;
     g.add(rbox(1.95, 0.45, 1.95, 0xece6da, 0, 0.33, 0, 0.06));
-    const fl = Math.max(2, Math.round(h / 0.48));
-    g.add(box(1.46, h, 1.46, facade(5, fl, br ? '#416582' : '#203e5e', 0x334a63), 0, 0.55 + h / 2, 0));
-    for (let j = 1; j < fl; j++) g.add(box(1.49, 0.045, 1.49, 0x7691a6, 0, 0.55 + (h * j) / fl, 0));
+    const fl = Math.max(2, Math.round(sh / 0.48));
+    g.add(box(1.46, sh, 1.46, facade(5, fl, br ? '#416582' : '#203e5e', 0x334a63), 0, 0.55 + sh / 2, 0));
+    for (let j = 1; j < fl; j++) g.add(box(1.49, 0.045, 1.49, 0x7691a6, 0, 0.55 + (sh * j) / fl, 0));
     for (const x of [-0.72, 0.72])
-      for (const z of [-0.72, 0.72]) g.add(box(0.086, h, 0.086, 0xe0bb85, x, 0.55 + h / 2, z));
+      for (const z of [-0.72, 0.72]) g.add(box(0.086, sh, 0.086, 0xe0bb85, x, 0.55 + sh / 2, z));
+    if (h > sh)
+      towerFloors(
+        g,
+        S.tower.f,
+        0.55 + sh,
+        (h - sh) / S.tower.f.length,
+        { box, cyl, sign: signBoard, glow: floorGlow },
+        LOWQ,
+      );
     if (!br) {
       const crown = mat(0xffc472, { emissive: 0xff9c36, emissiveIntensity: 0.68, metalness: 0.18, roughness: 0.42 });
       g.userData.crown = crown;
       g.add(box(1.64, 0.067, 1.64, crown, 0, 0.49 + h, 0));
-      for (const x of [-0.77, 0.77]) g.add(box(0.05, h, 0.065, crown, x, 0.55 + h / 2, 0.76));
+      for (const x of [-0.77, 0.77]) g.add(box(0.05, sh, 0.065, crown, x, 0.55 + sh / 2, 0.76));
     }
     g.add(box(1.62, 0.08, 1.62, C3(a).lerp(C3(0xffffff), 0.15), 0, 0.55 + h, 0));
     if (!br) {
       const bi = E.brandInfo(S);
-      g.add(box(1.53, 0.1, 1.53, C3(bi.color), 0, 0.55 + h - 0.12, 0));
+      g.add(box(1.53, 0.1, 1.53, C3(bi.color), 0, 0.55 + sh - 0.12, 0));
       const sg = signBoard(bi.sign, bi.color, '#fff', 1.2, 0.36);
-      sg.position.set(0, 0.55 + Math.min(h * 0.5, 1.1), 0.77);
+      sg.position.set(0, 0.55 + Math.min(sh * 0.5, 1.1), 0.77);
       g.add(sg);
     }
     g.add(rbox(1.1, 0.4, 1.1, C3(a).lerp(C3(0x222222), 0.1), 0, 0.75 + h, 0, 0.05));
@@ -2158,7 +2181,7 @@ function mkBld(b: any) {
     if (!br)
       for (let n = 0; n < Math.min(3, S.referrals?.stage || 0); n++) {
         const x = (n - 1) * 0.45,
-          y = h + 0.025;
+          y = sh + 0.025;
         const enamel = [0x38bdea, 0xd16ca7, 0xffb340][n];
         g.add(box(0.34, 0.74, 0.065, enamel, x, y, 0.79), box(0.39, 0.05, 0.085, 0xffde9e, x, y + 0.38, 0.79));
         const star = box(0.155, 0.155, 0.04, 0xffefc1, x, y, 0.84);
@@ -2172,7 +2195,7 @@ function mkBld(b: any) {
     }
     flag(g, 0.62, 0.95 + h, 0.62);
     const sg = signBoard(br ? 'BRANCH' : 'HQ', a, '#fff', 0.9, 0.32);
-    sg.position.set(0, 0.55 + h - 0.25, 0.76);
+    sg.position.set(0, 0.55 + sh - 0.25, 0.76);
     g.add(sg);
   } else if (b.t === 'sales') {
     const fl = 1 + Math.ceil(l / 2),
@@ -2516,7 +2539,7 @@ function mkBld(b: any) {
       g.add(lv);
     }
   }
-  if (b.up && b.lvl) g.add(crane(bh(b) + 1.4));
+  if ((b.up && b.lvl) || (b.t === 'hq' && b.i < PLOT && towerBusy())) g.add(crane(bh(b) + 1.4));
   if (b.up) {
     const progress = new THREE.Group();
     const y = b.lvl ? bh(b) + 1.95 : 2.7;
@@ -7165,7 +7188,9 @@ function sync3D() {
         goods() +
         '|' +
         (b.i >= PLOT) +
-        (b.t === 'hq' ? '|' + brandKey() + '|' + Number(!!S.listed) + '|' + (S.tower?.f?.length || 0) : ''),
+        (b.t === 'hq'
+          ? '|' + brandKey() + '|' + Number(!!S.listed) + '|' + (S.tower?.f || []).join() + '|' + Number(towerBusy())
+          : ''),
       cur = W.blds[b.i];
     if (!cur || cur.key !== key) {
       if (cur) drop(W.sc, cur.g);
@@ -10729,6 +10754,7 @@ function towerPanel() {
   const side = (k: string, v: string) => `<span><b class="pv-side">${k}</b> ${esc(v)}</span>`;
   return `<section class="tower"><h3>${t.n ? `Your tower: ${t.n} floor${t.n === 1 ? '' : 's'}` : 'Build your tower'}</h3>
   <p class="muted">${t.n ? '' : 'Your HQ is complete, and the architects are not. '}There is no top floor. ${t.toLift} more floor${t.toLift === 1 ? '' : 's'} and your other buildings here can go to level ${8 + t.lift}.</p>
+  ${t.n ? `<p><b>From the top down:</b> ${esc(t.built.slice(-8).reverse().join(', '))}${t.n > 8 ? `, and ${t.n - 8} more below` : ''}.</p>` : ''}
   ${
     t.wait
       ? `<p>The builders finish the last floor in <b>${t.wait} month${t.wait === 1 ? '' : 's'}</b>.</p>`
@@ -13888,14 +13914,14 @@ function render() {
    ${readingHTML()}${referralCard(true)}
    ${E.runwayM() < 3 ? `<button class="runway-risk" data-act="fin">Under 3 months of cash · Review spending</button>` : ''}
    <div class="company-metrics">
-    <div>Ownership<b>${S.own}%</b></div><div>Payroll / mo<b>${money(payroll())}</b></div><div>Desks filled<b>${heads()} / ${seats()}</b></div>
+    <div>Ownership<b>${S.own}%</b></div><div>Payroll / mo<b>${money(payroll())}</b></div><div>Key hires at desks<b>${heads()} / ${seats()}</b></div>
    </div>
    <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="captable">Cap table</button><button class="btn alt" data-act="cityMenu" ${cd ? 'disabled' : ''}>New city</button>${S.builders < 3 ? `<button class="btn alt" data-act="builder">Add a builder · ${money(S.builders === 1 ? 1600000 : 7200000)}</button>` : ''}</div>
    <div class="stat2"><div><span class="muted">${cd ? 'Next big move' : 'Builders free'}</span><b id="cdt"></b></div></div>
    ${pend ? `<p class="muted">${pend} serving notice</p>` : ''}
    ${keepsHTML()}${storyLink()}<details class="hq-report"><summary>Company financials</summary>
     ${S.val ? check('Last valuation', money(S.val) + (S.uni ? ' · unicorn' : ''), false) : ''}
-    ${E.staffN() ? check('Team size', fmt(heads() + E.staffN()), false) : ''}
+    ${E.staffN() ? check('Everyone on payroll', `${fmt(heads() + E.staffN())} (${fmt(heads())} key hires, ${fmt(E.staffN())} wider team)`, false) : ''}
     <p class="muted small">Annual contracts count month by month.</p>${spark()}${finMini()}</details>${checklist()}<h3>Company feed</h3>${feed()}`,
     );
     $('#cdt').textContent = cd ? Math.ceil(S.cd - S.clock) + 's' : `${S.builders - busy()} / ${S.builders}`;
@@ -16300,7 +16326,7 @@ function renderModal() {
   } else if (M.k === 'team') {
     const room = deskRoom(),
       full = !room.hq && !room.city;
-    h = `<h2>Hire your team</h2>${!room.hq && !full ? '<div class="hire-full">HQ is full. Branch desks are available for local roles only.<button class="btn sm" data-act="bldList">Add HQ capacity</button></div>' : ''}${full ? `<div class="hire-full"><b>All ${seats()} desks are full.</b> Upgrade HQ or a city office, or open a work building, to hire anyone else.<button class="btn sm" data-act="bldList">See buildings</button></div>` : ''}${seatsHTML()}<p class="hire-sum">${heads()} of ${seats()} desks filled${S.pend.length ? `, ${S.pend.length} serving notice` : ''} · payroll ${money(payroll())}/month</p><div class="fn">${(() => {
+    h = `<h2>Hire your team</h2>${!room.hq && !full ? '<div class="hire-full">HQ is full. Branch desks are available for local roles only.<button class="btn sm" data-act="bldList">Add HQ capacity</button></div>' : ''}${full ? `<div class="hire-full"><b>All ${seats()} desks are full.</b> Upgrade HQ or a city office, or open a work building, to hire anyone else.<button class="btn sm" data-act="bldList">See buildings</button></div>` : ''}${E.staffN() > 0 ? `<p class="hire-tip"><b>${fmt(heads() + E.staffN())} people work at ${esc(S.co)}.</b> You choose ${fmt(heads())} of them, the key hires at the desks below. The other ${fmt(E.staffN())} are the wider team in operations, sales and support. They come and go with your revenue, do not use desks, and are already in payroll (${money(E.staffCost())} a month).</p>` : ''}${seatsHTML()}<p class="hire-sum">Key hires: ${heads()} of ${seats()} desks filled${S.pend.length ? `, ${S.pend.length} serving notice` : ''} · payroll ${money(payroll())}/month</p><div class="fn">${(() => {
       const bi = bizInfo();
       return fnFold(
         'How hiring works',
@@ -17899,7 +17925,21 @@ const A: any = {
   },
   pa: (v: any) => send({ type: 'pa', i: +v }),
   ruleStop: (v: any) => send({ type: 'rule', id: String(v) }),
-  floor: (v: any) => send({ type: 'floor', id: String(v) }),
+  /* a floor you paid for is something to look at: close the sheet and go to the tower */
+  floor: async (v: any) => {
+    const n = S.tower?.f?.length || 0;
+    await send({ type: 'floor', id: String(v) });
+    const h = S?.phase === 'hq' && S.b.find((b: any) => b.t === 'hq' && b.i < PLOT);
+    if (!h || (S.tower?.f?.length || 0) <= n) return;
+    if (!S.pending) LM = null;
+    renderModal();
+    if (W.on && vci() === 0) {
+      focus(...(tilePos(h.i) as [number, number]));
+      /* look at the top of it, where the new floor is, not at the front door */
+      W.goal.y = Math.min(14, bh(h)) * 0.6;
+      W.spotlight = 2.5;
+    }
+  },
   keep: (v: any) => send({ type: 'keep', id: String(v) }),
   term: (v: any) => send({ type: 'term', p: +v }),
   walk: () => send({ type: 'walk' }),

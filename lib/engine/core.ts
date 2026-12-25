@@ -10868,6 +10868,8 @@ export function towerInfo() {
     price,
     wait,
     plans,
+    /** the names of the floors already up, lowest first */
+    built: (S.tower?.f || []).map((k: any) => Tower.FLOORS[k as Tower.FloorKind]?.n || 'Floor'),
     lift: Tower.lift(S.tower),
     toLift: Tower.LIFT - (n % Tower.LIFT),
     can: S.cash >= price,
