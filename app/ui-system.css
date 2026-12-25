@@ -83,6 +83,8 @@
 /* Build sheet: the crew note, its button and the business note sit apart instead of touching */
 #sheet .hire-tip+.btn{display:block;margin:10px 0 12px}
 #sheet .hire-tip+.hire-tip{margin-top:10px!important}
+/* Operations: a booked plan is followed by a row of buttons, which sat flush against the card */
+#sheet .hire-tip+.row{margin-top:12px}
 
 /* ---- Buildings ---- */
 #sheet .bitem:not(.hrow){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
