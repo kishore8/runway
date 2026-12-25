@@ -1096,8 +1096,13 @@ body.stage .side>h3:first-child{margin-top:0!important}
 body.stage .side>.prog{margin-top:10px}
 body.stage .side>.prog+p.muted{margin-top:6px;font-size:var(--t1)}
 :is(body.stage .side,.co-now) .clist{display:grid;gap:8px}
-.side-actions{display:grid;gap:8px}
-.side-actions .btn{width:100%;justify-content:center;font-size:var(--t2)!important;min-height:40px}
+.side-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.side-actions .btn{width:100%;justify-content:center;font-size:var(--t2)!important;min-height:44px;white-space:normal;line-height:1.2;text-align:center}
+.side-actions .btn:last-child:nth-child(odd){grid-column:1/-1}
+.setup-done{margin:16px 0 10px;font-size:var(--t2);color:var(--mut)}
+.setup-done::before{content:'✓';color:var(--up);font-weight:800;margin-right:8px}
+.setup-done b{color:var(--ink);margin-right:8px}
+.feed li small{display:block;margin-top:2px;font-size:var(--t1)}
 .spark-box{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:12px 14px 8px}
 .spark-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .spark-h .muted{font-size:var(--t1)}.spark-h b{font:500 var(--t2) var(--fm)}
