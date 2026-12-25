@@ -8852,6 +8852,7 @@ function launchLights(level: number) {
     .join('')}</svg>`;
 }
 import { highlights, memoryFacts, cue, streetScene } from './founder-film.ts';
+import { hireBrief } from './brief';
 function filmLink() {
   return highlights(S.storyPages || []).length
     ? '<button type="button" class="btn alt rw-recap-link" data-act="recapStart">Replay your story</button>'
@@ -9853,12 +9854,13 @@ function inspectionNotice() {
     '</div>'
   );
 }
-function payPreview(role?: string) {
+function payPreview(role?: string, about = '') {
   const x = E.hiringPreview(role);
   if (!x) return '';
   const months = (n: number | null) => (n === null ? 'Cash covers costs' : n < 1 ? 'Under 1 month' : runwayLabel(n));
   return `<details class="lesson pay-preview" data-lesson="pay-${role || 'founder'}">
   <summary>${role ? 'What changes if they join?' : 'What does a co-founder cost, and bring?'}</summary>
+  ${about ? `<p class="pay-about">${about}</p>` : ''}
   <dl class="lesson-ledger">
    ${role ? `<dt>One-time fee if accepted</dt><dd>${money(x.fee)}</dd>` : ''}
    <dt>Change in payroll / month</dt><dd>${money(x.monthly)}</dd>
@@ -16146,7 +16148,10 @@ function renderModal() {
             : S.cash < c
               ? `Need ${money(c - S.cash)} more`
               : '';
-        return `<div class="bitem hrow"><div class="hrow-i"><div class="hrow-t"><b class="lil">${rn(r)}</b>${np ? `<span class="tag joining">${np} joining</span>` : nd ? '<span class="tag need">Needed now</span>' : ''}${isKey ? '<span class="tag key">Key hire</span>' : ''}</div><div class="hrow-m">${st(r) ? `You have ${st(r)}` : 'None yet'} · ${money(E.hiringPreview(r)?.salary ?? E.roleSal(r))} a month each</div>${np ? `<div class="join-why">${np === 1 ? 'One is' : np + ' are'} hired and serving notice. ${np === 1 ? 'They join' : 'The first joins'} ${joinsIn <= 120 ? 'within a month' : `in about ${Math.ceil(joinsIn / 120)} months`}.</div>` : nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted">${rdesc(r)}</div>${payPreview(r)}</div><div class="hrow-a">${st(r) ? `<button class="btn alt" data-act="fire" data-v="${r}" aria-label="Let one ${rn(r)} go">Let one go</button>` : ''}<button class="btn${np ? ' alt' : ''}${dis ? '' : spendCls('hire:' + r, sp)}" data-act="hire1" data-v="${r}" ${dis ? 'disabled' : ''}>${dis ? `<span>${np ? 'Hire one more' : 'Hire'} · ${money(c)}</span>${why ? `<small>${why}</small>` : ''}` : spendLabel('hire:' + r, `${np ? 'Hire one more' : 'Hire'} · ${money(c)}`, sp, 'Hire')}</button></div></div>`;
+        /* say less first: a card that gives its reason (needed now, or someone is joining) keeps the description
+           under "What changes if they join?"; the others show only what the role does (lib/client/brief.ts) */
+        const brief = hireBrief(rdesc(r), !!(np || nd));
+        return `<div class="bitem hrow"><div class="hrow-i"><div class="hrow-t"><b class="lil">${rn(r)}</b>${np ? `<span class="tag joining">${np} joining</span>` : nd ? '<span class="tag need">Needed now</span>' : ''}${isKey ? '<span class="tag key">Key hire</span>' : ''}</div><div class="hrow-m">${st(r) ? `You have ${st(r)}` : 'None yet'} · ${money(E.hiringPreview(r)?.salary ?? E.roleSal(r))} a month each</div>${np ? `<div class="join-why">${np === 1 ? 'One is' : np + ' are'} hired and serving notice. ${np === 1 ? 'They join' : 'The first joins'} ${joinsIn <= 120 ? 'within a month' : `in about ${Math.ceil(joinsIn / 120)} months`}.</div>` : nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}${brief.shown ? `<div class="muted">${brief.shown}</div>` : ''}${payPreview(r, brief.folded)}</div><div class="hrow-a">${st(r) ? `<button class="btn alt" data-act="fire" data-v="${r}" aria-label="Let one ${rn(r)} go">Let one go</button>` : ''}<button class="btn${np ? ' alt' : ''}${dis ? '' : spendCls('hire:' + r, sp)}" data-act="hire1" data-v="${r}" ${dis ? 'disabled' : ''}>${dis ? `<span>${np ? 'Hire one more' : 'Hire'} · ${money(c)}</span>${why ? `<small>${why}</small>` : ''}` : spendLabel('hire:' + r, `${np ? 'Hire one more' : 'Hire'} · ${money(c)}`, sp, 'Hire')}</button></div></div>`;
       })
       .join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Done</button>`;
   } else if (
