@@ -4856,7 +4856,9 @@ function seatStep__() {
   if (!S.clim || S.phase !== 'hq' || QUIET) return;
   const mi = S.mi || 0;
   if ((S.inbox || []).some((m: any) => m.seat && !m.res)) return;
-  const g: any = deskGaps()[0];
+  /* only a desk somebody can actually sit at: a role that works from head office has no desk while head office is full,
+     and offering that hire was refused every time ("No eligible desk is free"), so the same message came back for years */
+  const g: any = deskGaps().find((x: any) => deskFor(x.r).ok);
   if (!g || !g.t) return;
   const A = (S.seatAsk = S.seatAsk || {}),
     last = A[g.r];
@@ -10064,7 +10066,15 @@ function sidesOf(c: any, m?: any) {
   if (c.plan) e.months = c.plan.months || 2;
   if (c.acct) {
     const a = (S.accts || []).find((x: any) => x.id === c.acct.id);
-    if (a) e.acct = { n: a.n, sat: c.acct.sat, share: c.acct.share, leave: !!c.acct.leave, part: a.share };
+    if (a)
+      e.acct = {
+        n: a.n,
+        sat: c.acct.sat,
+        share: c.acct.share,
+        leave: !!c.acct.leave,
+        part: a.share,
+        term: c.acct.term,
+      };
   }
   e.allCustomers = c.acctAll;
   if (!m || m.ops) e.ops = c.ops;

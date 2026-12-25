@@ -79,7 +79,7 @@ export type Extra = {
   /** price now and after (1 = normal), discount in %, marketing a month */
   price?: [number, number]; disc?: [number, number]; budget?: [number, number];
   months?: number;
-  acct?: { n: string; sat?: number; share?: number; leave?: boolean; part?: number };
+  acct?: { n: string; sat?: number; share?: number; leave?: boolean; part?: number; term?: number };
   allCustomers?: number;
   ops?: number; opsCut?: number; opsPct?: number; slow?: number; build?: boolean;
   salary?: number; hire?: string;
@@ -119,6 +119,7 @@ export function sides(e: Extra, money: (v: number) => string): { ups: string[]; 
     if (n(a.share) < 0) downs.push(`${a.n} pays you less`);
     if (n(a.sat) > 0) ups.push(`${a.n} is ${n(a.sat) >= 12 ? 'much ' : ''}happier`);
     if (n(a.sat) < 0) downs.push(`${a.n} is less happy`);
+    if (n(a.term) > 12) { ups.push(`${a.n} is signed for ${Math.round(n(a.term) / 12)} years`); downs.push(`no chance to raise their price until then`); }
   }
   if (n(e.allCustomers) > 0) ups.push('your key customers are happier');
   if (e.build) { ups.push('room to grow'); downs.push('you pay for the building'); }

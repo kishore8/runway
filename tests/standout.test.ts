@@ -5,6 +5,7 @@ import '../lib/engine/content.ts';
 import * as E from '../lib/engine/core.ts';
 import { points, standout, type Option } from '../lib/engine/standout.ts';
 import { play } from './sim.ts';
+import { cloneState } from '../lib/engine/clone.ts';
 
 const fine = { hq: true, users: 1000, runway: 20, morale: 70, hype: 60, growth: 6, support: 1, full: 0.5, rival: 0, rivalName: '', cash: 1e7 };
 const card: Option[] = [{ fx: { morale: 4 } }, { fx: { usersPct: 12, hype: 8 } }, { fx: { hype: 4 } }];
@@ -47,7 +48,9 @@ test('played for real: the rule fires, the card names the cost, and it is what g
         if (!p?.price || !/biggest move|out of sight/.test(p.price)) return;
         const key = `${i}|${m.e.title}|${j}`; if (seen.has(key)) return; seen.add(key); fired++;
         assert.ok(p.spend > 0 || p.downs.length > 0, `${m.e.title}: the cost is on the card`);
-        const after: any = (E as any).act(structuredClone(s), { type: 'ev', i: j }, s.ts).state;
+        /* copied the way a company is saved: a card that carries its own condition (a function) is in the company while it
+           waits for an answer, and structuredClone refuses to copy a function */
+        const after: any = (E as any).act(cloneState(s), { type: 'ev', i: j }, s.ts).state;
 if (p.spend > 0) assert.ok(Math.abs(s.cash - after.cash - p.spend) <= Math.max(2, p.spend * 0.03) || (c.fx.fund || 0) > 0, `${m.e.title}: shows ${p.spend}, took ${s.cash - after.cash}`);
         for (const k of ['morale', 'hype']) if (p.downs.some((d: string) => d.startsWith(k + ' ↓'))) assert.ok(after[k] < s[k], `${m.e.title}: ${k} was ${s[k]}, now ${after[k]}`);
         (E as any).bindView(s);
