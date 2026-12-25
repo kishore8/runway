@@ -793,6 +793,18 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
 .co-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:10px 0 14px;padding:4px;border-radius:12px;background:#0b1626}
 .co-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:9px;background:none;color:#a9b7c9;font:600 var(--t2)/1.2 var(--fb);cursor:pointer}
 .co-tabs button[aria-selected=true]{background:#24395a;color:#fff}
+/* the Company sheet's row of jump buttons: stays at the top while the sheet scrolls, leaves room for the close button */
+.co-jump{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;margin:0 52px 12px 0;padding:8px 0;scrollbar-width:none}
+/* once the sheet scrolls, the row joins the band the sheet draws across its top (monsoon.css), with the close button above both */
+#sheet.scrolled .co-jump{background:#172740}
+#sheet:has(>.co-jump)>.xclose{z-index:6}
+.co-jump::-webkit-scrollbar{display:none}
+.co-jump button{flex:none;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #48648b;background:#213755;color:#dcedff;font:600 13px/1 var(--fb);cursor:pointer;white-space:nowrap}
+.co-jump button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (max-width:700px){.co-jump button{min-height:44px}}
+/* with a mouse there is no sideways swipe: the buttons wrap onto a second line instead, a little smaller */
+@media (min-width:701px){.co-jump{flex-wrap:wrap;overflow:visible}.co-jump button{min-height:30px;padding:0 10px;font-size:12px}}
+.co-sec{display:contents}
 .co-tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .co-tabs .bn{position:static}
 .co-now>:first-child{margin-top:0}

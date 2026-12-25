@@ -10946,6 +10946,7 @@ function demoLine(p: any, c: any) {
 }
 /* Compete: one place for racing friends (leagues), the city's weekly board, and inviting people. */
 import { handoverNote } from '../engine/customer-loyalty.ts';
+import { arrange, jumpRow } from './jump-row.ts';
 function handoverHTML() {
   const h = S.handover;
   if (!h || S.phase !== 'hq') return '';
@@ -14835,7 +14836,7 @@ function deptsHTML() {
     br && (br.pressures.length || br.strengths.length)
       ? `<section class="brainr"><b>What an investor would see</b>${br.pressures.length ? `<ul>${br.pressures.map((p) => `<li><span class="bad">Under strain:</span> ${esc(p.why)}${p.next ? `. Expect ${esc(p.next)} if nothing changes.` : '.'}</li>`).join('')}</ul>` : ''}${br.strengths.length ? `<ul>${br.strengths.map((x) => `<li><span class="good">Going well:</span> ${esc(x.why)}.</li>`).join('')}</ul>` : ''}</section>`
       : '';
-  return `<h2>Your company</h2>${storyLink()}${neighbourhoodHTML()}${adviceHTML(false)}${brain}${habitsHTML()}${accountsHTML()}${S.storyPages?.length ? '' : '<button class="btn alt" data-act="wrstory">Your story so far</button>'}${skillsHTML()}${peopleHTML()}${trailHTML(true)}${reviewHTML(false)}${reportHTML(false)}<p class="muted">${di.hq ? 'Every department, who runs it, and what it needs from you.' : S.flags && S.flags.priya === 'cofounder' ? 'Right now you and your co-founder are every department. As the company grows, you will hire people to run each one.' : 'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
+  const deptsBlock = `<p class="muted">${di.hq ? 'Every department, who runs it, and what it needs from you.' : S.flags && S.flags.priya === 'cofounder' ? 'Right now you and your co-founder are every department. As the company grows, you will hire people to run each one.' : 'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
  <div class="depts">${di.list
    .map(
      (
@@ -14847,7 +14848,26 @@ function deptsHTML() {
   <p class="muted dt">${di.hq ? `${d.head ? `Led by ${esc(d.head)}` : 'No one leads this yet: you cover it'}${d.team ? ` · ${d.team} ${d.team === 1 ? 'person' : 'people'}` : ''}` : 'You'}</p>${di.hq && d.blds.length ? `<p class="muted dt">${esc(builtLine(d.blds))}</p>` : ''}
   ${fixL(d)}</section>`,
    )
-   .join('')}</div><div class="row"><button class="btn alt" data-act="close">Close</button></div>`;
+   .join('')}</div>`;
+  /* a dozen sections in one column: each is wrapped so the row of buttons under the title can jump to it. Empty
+     ones are left out, and on the phone's Departments tab the departments come first (lib/client/jump-row.ts). */
+  const shown = arrange(
+    [
+      { k: 'advice', label: 'Team suggests', html: adviceHTML(false) },
+      { k: 'investor', label: 'Investor view', html: brain },
+      { k: 'habits', label: 'How you play', html: habitsHTML() },
+      { k: 'customers', label: 'Customers', html: accountsHTML() },
+      { k: 'skills', label: 'Skills', html: skillsHTML() },
+      { k: 'people', label: 'People', html: peopleHTML() },
+      { k: 'trail', label: 'What happened', html: trailHTML(true) },
+      { k: 'review', label: 'Review', html: reviewHTML(false) },
+      { k: 'report', label: 'Report card', html: reportHTML(false) },
+      { k: 'depts', label: 'Departments', html: deptsBlock },
+    ],
+    PHONE() && COTAB === 'depts' ? 'depts' : '',
+  );
+  const jump = jumpRow(shown);
+  return `<h2>Your company</h2>${jump.length ? `<nav class="co-jump" aria-label="Jump to a section">${jump.map((j) => `<button data-act="coJump" data-v="${j.k}">${j.label}</button>`).join('')}</nav>` : ''}${storyLink()}${S.storyPages?.length ? '' : '<button class="btn alt" data-act="wrstory">Your story so far</button>'}${neighbourhoodHTML()}${shown.map((x) => `<div class="co-sec" data-sec="${x.k}">${x.html}</div>`).join('')}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`;
 }
 function yearHTML() {
   const q = E.yearInfo(),
@@ -18132,6 +18152,16 @@ const A: any = {
     const [c, e] = String(v).split('.').map(Number);
     await send({ type: 'brand', c, e });
     if (LM && LM.k === 'brand') renderModal();
+  },
+  /* scroll the Company sheet to one of its sections, clear of the row of jump buttons that stays at the top */
+  coJump: (v: any) => {
+    const sh = $('#sheet'),
+      el = sh?.querySelector(`[data-sec="${String(v).replace(/[^a-z]/g, '')}"]`)?.firstElementChild,
+      nav = sh?.querySelector('.co-jump');
+    if (!sh || !el) return;
+    const top =
+      sh.scrollTop + el.getBoundingClientRect().top - sh.getBoundingClientRect().top - (nav?.offsetHeight || 0) - 8;
+    sh.scrollTo({ top: Math.max(0, top), behavior: RM ? 'auto' : 'smooth' });
   },
   coTab: (v: any) => {
     COTAB = v === 'depts' ? 'depts' : 'now';
