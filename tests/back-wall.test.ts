@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { backWall, MIN_BODY } from '../lib/client/back-wall.ts';
+import { backWall, sideWall, MIN_BODY } from '../lib/client/back-wall.ts';
 
 // the bodies the game really builds: width, height, depth
 const BODIES = [
@@ -66,4 +66,63 @@ test('a kiosk gets nothing, and the same building always gets the same back', ()
   assert.equal(sides.size, 2);
   const lit = Array.from({ length: 8 }, (_, s) => backWall(body, s)!.filter((p) => p.lit).length);
   assert.ok(Math.min(...lit) === 0 && Math.max(...lit) === 2);
+});
+
+test('side walls: every part lies on the wall, inside its edges, and nothing overlaps', () => {
+  for (const [name, w, h, d] of BODIES)
+    for (let seed = 0; seed < 64; seed++)
+      for (const side of [-1, 1] as const) {
+        const body = { x: 0.1, z: -d / 2, y0: 0.12, w, h, d };
+        const parts = sideWall(body, seed, side);
+        if (d < 0.9) {
+          assert.equal(parts, null, `${name}: too shallow for side windows`);
+          continue;
+        }
+        assert.ok(parts && parts.length >= 1, name);
+        for (const p of parts!) {
+          assert.ok(
+            p.z - p.w / 2 >= body.z - 1e-9 && p.z + p.w / 2 <= body.z + d + 1e-9,
+            `${name} ${p.kind} inside the wall, along`,
+          );
+          assert.ok(
+            p.y - p.h / 2 >= body.y0 - 1e-9 && p.y + p.h / 2 <= body.y0 + h + 1e-9,
+            `${name} ${p.kind} inside the wall, up`,
+          );
+          assert.ok(p.w > 0 && p.h > 0);
+        }
+        for (let i = 0; i < parts!.length; i++)
+          for (let j = i + 1; j < parts!.length; j++) {
+            const a = parts![i],
+              b = parts![j];
+            assert.ok(
+              Math.abs(a.z - b.z) >= (a.w + b.w) / 2 - 1e-9 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2 - 1e-9,
+              `${name} seed ${seed}: ${a.kind} and ${b.kind} overlap`,
+            );
+          }
+      }
+});
+
+test('side walls: a deep building gets two windows, the vent is on one side only, and the two sides differ', () => {
+  const deep = { x: 0, z: -0.75, y0: 0.12, w: 1.95, h: 0.69, d: 1.5 },
+    shallow = { x: 0, z: -0.55, y0: 0.12, w: 1.6, h: 0.77, d: 1.1 };
+  assert.equal(sideWall(deep, 2, 1)!.filter((p) => p.kind === 'window').length, 2);
+  const tall = { ...deep, h: 1.6 };
+  assert.equal(sideWall(tall, 2, 1)!.filter((p) => p.kind === 'window').length, 4, 'a tall wall has two rows');
+  assert.equal(sideWall(shallow, 2, 1)!.filter((p) => p.kind === 'window').length, 1);
+  for (let seed = 0; seed < 8; seed++) {
+    const vents = [-1, 1].map((side) => sideWall(deep, seed, side as -1 | 1)!.filter((p) => p.kind === 'vent').length);
+    assert.equal(vents[0] + vents[1], 1, 'one vent a building');
+  }
+  assert.deepEqual(sideWall(deep, 9, -1), sideWall(deep, 9, -1));
+  const differ = Array.from(
+    { length: 64 },
+    (_, s) =>
+      JSON.stringify(sideWall(deep, s, -1)!.map((p) => p.lit)) !==
+      JSON.stringify(
+        sideWall(deep, s, 1)!
+          .filter((p) => p.kind === 'window')
+          .map((p) => p.lit),
+      ),
+  );
+  assert.ok(differ.some(Boolean));
 });
