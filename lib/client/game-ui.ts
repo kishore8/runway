@@ -23,7 +23,7 @@ import { roomWindows } from './window-rooms';
 import { lightFor, fadeLight } from './daylight';
 import { deskFrame } from './desk-frame';
 import { cityArt } from './city-art';
-import { backWall } from './back-wall';
+import { backWall, sideWall } from './back-wall';
 import { GLOSS, GLOSS_RE, termFor, termByKey } from './glossary';
 import { arrivePose, ARRIVE_SECONDS } from './arrive';
 import * as THREE_ from 'three';
@@ -1828,9 +1828,10 @@ function archBld(g: any, b: any, a: any, dk: any, l: any) {
   }
   return false;
 }
-/* The back of a building: a service door, a window or two and a drainpipe, on any building whose body is a plain box
-   with nothing behind it (lib/client/back-wall.ts lays them out). Buildings with windows all round, glass ones and
-   ones with bands or anything else already on the back wall are left as they are. */
+/* The back and the sides of a building: a service door, a window or two and a drainpipe on the back, a window or two
+   and a vent on each side, on any building whose body is a plain box (lib/client/back-wall.ts lays them out). Each
+   wall is judged on its own: one that already has anything on it (bands, panels, a lean-to) is left as it is, and so
+   are buildings with windows all round and glass ones. */
 function backOf(g: any, b: any) {
   if (b.t === 'hq') return;
   const T = THREE,
@@ -1865,24 +1866,33 @@ function backOf(g: any, b: any) {
   const bb = body.bb,
     y0 = bb.min.y,
     y1 = bb.max.y;
-  /* something already drawn on or past the back wall, between knee height and the eaves: the back is not blank */
-  for (const m of g.children) {
-    if (m === body.m || !m.isMesh) continue;
-    const o = at(m);
-    if (
-      o.min.z <= bb.min.z + 0.005 &&
-      o.max.y > y0 + 0.15 &&
-      o.min.y < y1 - 0.1 &&
-      o.max.x > bb.min.x &&
-      o.min.x < bb.max.x
-    )
-      return;
-  }
-  const parts = backWall(
-    { x: (bb.min.x + bb.max.x) / 2, z: bb.min.z, y0, w: bb.max.x - bb.min.x, h: y1 - y0, d: bb.max.z - bb.min.z },
-    plotHash(b.i),
+  /* a wall is blank unless something is already drawn on or past it, between knee height and the eaves. For a side
+     wall the thing must also run along it: an awning over the front door that is a little wider than the building
+     does not count. */
+  const others = g.children.filter((m: any) => m !== body.m && m.isMesh).map(at);
+  const tall = (o: any) => o.max.y > y0 + 0.15 && o.min.y < y1 - 0.1;
+  const blankBack = !others.some(
+    (o: any) => o.min.z <= bb.min.z + 0.005 && tall(o) && o.max.x > bb.min.x && o.min.x < bb.max.x,
   );
-  if (!parts) return;
+  const blankSide = (side: number) =>
+    !others.some(
+      (o: any) =>
+        (side > 0 ? o.max.x >= bb.max.x - 0.005 : o.min.x <= bb.min.x + 0.005) &&
+        tall(o) &&
+        o.max.z > bb.min.z + 0.15 &&
+        o.min.z < bb.max.z - 0.15,
+    );
+  const shape = {
+    x: (bb.min.x + bb.max.x) / 2,
+    z: bb.min.z,
+    y0,
+    w: bb.max.x - bb.min.x,
+    h: y1 - y0,
+    d: bb.max.z - bb.min.z,
+  };
+  const parts = (blankBack && backWall(shape, plotHash(b.i))) || [];
+  const sides = ([-1, 1] as const).map((side) => (blankSide(side) && sideWall(shape, plotHash(b.i), side)) || []);
+  if (!parts.length && !sides[0].length && !sides[1].length) return;
   if (!W.tex.backGlass) {
     /* a lit back window glows at night with every other window (it is in W.winMats) */
     W.tex.backGlass = new T.MeshStandardMaterial({
@@ -1906,6 +1916,21 @@ function backOf(g: any, b: any) {
         false,
       ),
     );
+  sides.forEach((list, k) => {
+    for (const p of list)
+      g.add(
+        box(
+          0.03,
+          p.h,
+          p.w,
+          p.kind === 'vent' ? 0x8f979c : p.lit ? W.tex.backGlass : 0x7fa3c0,
+          (k ? bb.max.x : bb.min.x) + (k ? 0.012 : -0.012),
+          p.y,
+          p.z,
+          false,
+        ),
+      );
+  });
 }
 /* Small things that make two buildings of the same kind look different: planters, solar panels, a bench, an antenna, a parked car. */
 function decor(g: any, b: any) {
