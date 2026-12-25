@@ -793,18 +793,66 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
 .co-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:10px 0 14px;padding:4px;border-radius:12px;background:#0b1626}
 .co-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:9px;background:none;color:#a9b7c9;font:600 var(--t2)/1.2 var(--fb);cursor:pointer}
 .co-tabs button[aria-selected=true]{background:#24395a;color:#fff}
-/* the Company sheet's row of jump buttons: stays at the top while the sheet scrolls, leaves room for the close button */
-.co-jump{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;margin:0 52px 12px 0;padding:8px 0;scrollbar-width:none}
-/* once the sheet scrolls, the row joins the band the sheet draws across its top (monsoon.css), with the close button above both */
-#sheet.scrolled .co-jump{background:#172740}
-#sheet:has(>.co-jump)>.xclose{z-index:6}
-.co-jump::-webkit-scrollbar{display:none}
-.co-jump button{flex:none;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #48648b;background:#213755;color:#dcedff;font:600 13px/1 var(--fb);cursor:pointer;white-space:nowrap}
-.co-jump button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-@media (max-width:700px){.co-jump button{min-height:44px}}
-/* with a mouse there is no sideways swipe: the buttons wrap onto a second line instead, a little smaller */
-@media (min-width:701px){.co-jump{flex-wrap:wrap;overflow:visible}.co-jump button{min-height:30px;padding:0 10px;font-size:12px}}
-.co-sec{display:contents}
+/* ---- the Company sheet as pages (lib/client/company-pages.ts): one row of tabs, one page, flat sections ---- */
+.co-tabs.co-pages{grid-template-columns:repeat(var(--n,4),minmax(0,1fr))}
+.co-tabs.co-pages button{padding:0 6px;font-size:var(--t2);white-space:nowrap}
+@media (max-width:700px){.co-tabs.co-pages button{font-size:13px;padding:0 2px;gap:4px}}
+.co-sec{display:block}
+#modal #sheet .co-page{display:grid;gap:26px;min-width:0}
+#modal #sheet .co-page>*{margin:0;min-width:0}
+/* a section is a small heading and its content, not a box around more boxes */
+#modal #sheet .co-page section:is(.trail,.brainr){background:none!important;border:0!important;border-radius:0!important;padding:0!important;margin:0!important;box-shadow:none!important}
+#modal #sheet .co-page section:is(.trail,.brainr)>b:first-child{display:block;font:700 12px/1.2 var(--fb);letter-spacing:.08em;text-transform:uppercase;color:#9fb2cc;margin:0 0 12px}
+#modal #sheet .co-page section>p.muted{font-size:13px;line-height:1.45;margin:0 0 12px}
+/* advice: who, the point, what to do; the lesson one tap away */
+#modal #sheet .co-page .adv{border:1px solid #839dc333;border-radius:14px;background:#829ac10b;padding:14px 16px;margin:0 0 10px}
+#modal #sheet .co-page .adv-who{display:block;font-size:12px;color:#9fb2cc;margin:0 0 4px}
+#modal #sheet .co-page .adv p{margin:0 0 8px;font-size:var(--t2);line-height:1.45}
+#modal #sheet .co-page .adv .adv-t{font-size:var(--t3);line-height:1.3;margin:0 0 6px}
+#modal #sheet .co-page .adv>p:last-child,#modal #sheet .co-page .adv>.btn:last-child{margin-bottom:0}
+#modal #sheet .co-page :is(.adv-why,.crew-more,.co-more)>summary{cursor:pointer;font-size:13px;font-weight:600;color:#9cc2ff;min-height:32px;display:flex;align-items:center;gap:6px;list-style:none}
+#modal #sheet .co-page :is(.adv-why,.crew-more,.co-more)>summary::-webkit-details-marker{display:none}
+#modal #sheet .co-page :is(.adv-why,.crew-more,.co-more)>summary::before{content:'+';font-weight:700;width:12px}
+#modal #sheet .co-page :is(.adv-why,.crew-more,.co-more)[open]>summary::before{content:'−'}
+#modal #sheet .co-page .adv-why{margin-top:8px;border-top:1px solid #ffffff12;padding-top:4px}
+#modal #sheet .co-page .adv-why p{font-size:13px;color:#c5d2e6;margin:2px 0 0}
+#modal #sheet .co-page .co-more>summary{min-height:44px}
+/* a long section that starts closed */
+#modal #sheet .co-fold{border:1px solid #839dc333;border-radius:14px;background:#829ac10b;padding:0 16px}
+#modal #sheet .co-fold>summary{cursor:pointer;min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:10px;font:600 var(--t3)/1.2 var(--fb);list-style:none}
+#modal #sheet .co-fold>summary::-webkit-details-marker{display:none}
+#modal #sheet .co-fold>summary::after{content:'Show';font:600 13px var(--fb);color:#9cc2ff}
+#modal #sheet .co-fold[open]>summary::after{content:'Hide'}
+#modal #sheet .co-fold[open]{padding-bottom:16px}
+#modal #sheet .co-fold>section>b:first-child{display:none}
+/* people: one per row, the ability and its button side by side, the rest one tap away */
+#modal #sheet .co-page .crew-list{grid-template-columns:1fr;gap:10px;margin:0}
+#modal #sheet .co-page .crew-card{display:grid;gap:6px;border:1px solid #839dc333;border-radius:14px;background:#829ac10b;padding:14px 16px}
+#modal #sheet .co-page .crew-card>*{margin:0}
+#modal #sheet .co-page .crew-about{font-size:13px}
+#modal #sheet .co-page .crew-xp{margin:2px 0 4px}
+#modal #sheet .co-page .crew-do{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#modal #sheet .co-page .crew-do .crew-ab{margin:0;font-size:13.5px;line-height:1.4;color:#c5d2e6}
+#modal #sheet .co-page .crew-do .crew-ab b{color:#fff}
+#modal #sheet .co-page .crew-do .btn{flex:none;margin:0;min-height:40px}
+#modal #sheet .co-page .crew-more>*:not(summary){font-size:13px}
+/* a small label over a group, the same voice as a section's own heading */
+#modal #sheet .co-page h3.co-h{font:700 12px/1.2 var(--fb)!important;letter-spacing:.08em;text-transform:uppercase;color:#9fb2cc!important;margin:18px 0 10px!important}
+#modal #sheet .co-page .dept-intro{font-size:13px;margin:0}
+/* a department that is running well: one line that opens */
+#modal #sheet .co-page .dept-lines{border:1px solid #839dc333;border-radius:14px;background:#829ac10b;overflow:hidden}
+#modal #sheet .co-page .dept-line+.dept-line{border-top:1px solid #ffffff12}
+#modal #sheet .co-page .dept-line>summary{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;align-items:center;gap:10px;min-height:48px;padding:0 16px;cursor:pointer;list-style:none;font-size:13px;color:#c5d2e6}
+#modal #sheet .co-page .dept-line>summary::-webkit-details-marker{display:none}
+#modal #sheet .co-page .dept-line>summary b{font:600 var(--t2)/1.2 var(--fb);color:#fff}
+#modal #sheet .co-page .dept-line>summary strong{font:600 var(--t2) var(--fm);color:#a6ecbc;text-align:right}
+#modal #sheet .co-page .dept-line>summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+#modal #sheet .co-page .dept-line>.dept{border:0;border-radius:0;background:none;padding:0 16px 14px;gap:4px}
+@media (max-width:700px){#modal #sheet .co-page .dept-line>summary{grid-template-columns:minmax(0,1fr) auto}#modal #sheet .co-page .dept-line>summary span{display:none}}
+/* departments: the heading, the number, the note and the one thing to do */
+#modal #sheet .co-page .depts{margin:0;gap:10px}
+#modal #sheet .co-page section.dept{border-radius:14px;padding:14px 16px;gap:4px}
+#modal #sheet .co-page section.dept .dt{font-size:12.5px;color:#9fb2cc}
 .co-tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .co-tabs .bn{position:static}
 .co-now>:first-child{margin-top:0}

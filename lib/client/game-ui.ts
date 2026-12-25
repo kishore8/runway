@@ -10951,7 +10951,7 @@ function demoLine(p: any, c: any) {
 }
 /* Compete: one place for racing friends (leagues), the city's weekly board, and inviting people. */
 import { handoverNote } from '../engine/customer-loyalty.ts';
-import { arrange, jumpRow } from './jump-row.ts';
+import { pagesOf, pick, fold, type Page } from './company-pages.ts';
 function handoverHTML() {
   const h = S.handover;
   if (!h || S.phase !== 'hq') return '';
@@ -14160,7 +14160,23 @@ function peopleHTML() {
         )
         .join('')}</div>`
     : '';
-  return `<section class="trail crew"><b>Your people</b>${goneHTML}${S.lastDefection && !gone.length ? `<p class="crew-promise">${esc(S.lastDefection.n)} joined ${esc(S.lastDefection.rival)} in ${esc(dstr(S.lastDefection.mi))}${S.lastDefection.kept === false ? ' after a broken promise' : ''}.</p>` : ''}${handoverHTML()}<p class="muted">People grow with you: every month together is experience, more if they trust you. Higher levels make their ability stronger and ready sooner. The ones who trust you most can follow you to your next company.</p><div class="crew-list">${P.map((p: any) => `<div class="crew-card"><div class="crew-top"><b>${esc(p.n)}</b><span class="crew-lvl" title="Level ${p.lvl} of 5">${STARS(p.lvl)}</span></div><span class="muted">${esc(p.roleName)} · ${esc(p.tr === 'cofounder' ? 'co-founder' : p.tr)} · trust ${p.trust}${p.from ? ` · was at ${esc(p.from)}` : ''}</span>${relationship(p)}${p.next ? `<div class="crew-xp" aria-label="Experience ${p.xp} of ${p.next}"><i style="width:${Math.round((p.xp / p.next) * 100)}%"></i></div>` : ''}${p.ab ? `<p class="crew-ab"><b>${esc(p.ab.n)}</b>: ${esc(p.ab.d)}</p><button class="btn sm ${p.ab.ok ? '' : 'alt'}" data-act="pplUse" data-v="${esc(p.id)}" ${p.ab.ok ? '' : 'disabled'}>${p.ab.wait ? `Ready in ${p.ab.wait} month${p.ab.wait === 1 ? '' : 's'}` : p.trust < 40 ? 'Needs more trust' : 'Use'}</button>` : ''}</div>`).join('')}</div></section>`;
+  return `<section class="trail crew"><b>Your people</b>${goneHTML}${S.lastDefection && !gone.length ? `<p class="crew-promise">${esc(S.lastDefection.n)} joined ${esc(S.lastDefection.rival)} in ${esc(dstr(S.lastDefection.mi))}${S.lastDefection.kept === false ? ' after a broken promise' : ''}.</p>` : ''}${handoverHTML()}<p class="muted">They grow with every month together, faster if they trust you. The ones who trust you most can follow you to your next company.</p><div class="crew-list">${P.map(
+    (p: any) => {
+      const trait = p.tr === 'cofounder' ? 'co-founder' : String(p.tr || ''),
+        /* "Co-founder · co-founder" said the same thing twice */
+        about = [
+          p.roleName,
+          trait.toLowerCase() === String(p.roleName).toLowerCase() ? '' : trait,
+          `trust ${p.trust}`,
+          p.from ? `was at ${p.from}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        /* what they want, who they work with, what they remember: one tap away, but open while a promise is due or they wait for an answer */
+        rel = relationship(p);
+      return `<div class="crew-card"><div class="crew-top"><b>${esc(p.n)}</b><span class="crew-lvl" title="Level ${p.lvl} of 5">${STARS(p.lvl)}</span></div><span class="muted crew-about">${esc(about)}</span>${p.next ? `<div class="crew-xp" title="Experience towards the next level" aria-label="Experience ${p.xp} of ${p.next}"><i style="width:${Math.round((p.xp / p.next) * 100)}%"></i></div>` : ''}${p.ab ? `<div class="crew-do"><p class="crew-ab"><b>${esc(p.ab.n)}</b> ${esc(p.ab.d)}</p><button class="btn sm ${p.ab.ok ? '' : 'alt'}" data-act="pplUse" data-v="${esc(p.id)}" ${p.ab.ok ? '' : 'disabled'}>${p.ab.wait ? `Ready in ${p.ab.wait} month${p.ab.wait === 1 ? '' : 's'}` : p.trust < 40 ? 'Needs more trust' : 'Use'}</button></div>` : ''}${rel ? `<details class="crew-more"${p.pr || p.career?.stage === 'asked' ? ' open' : ''}><summary>More about ${esc(String(p.n).split(' ')[0])}</summary>${rel}</details>` : ''}</div>`;
+    },
+  ).join('')}</div></section>`;
 }
 /* Founder skills: what the game has learned about you from how your decisions turn out. */
 function skillsHTML() {
@@ -14196,8 +14212,21 @@ function adviceHTML(compact: any) {
     return compact
       ? ''
       : '<section class="trail"><b>Your team suggests</b><p class="muted">Nothing urgent. Keep building.</p></section>';
-  const list = compact ? ADV.slice(0, 2) : ADV;
-  return `<section class="trail advice"><b>Your team suggests</b>${list.map((a: any, i: any) => `<div class="adv"><p><span class="muted">${esc(a.who)}:</span> <b>${esc(a.t)}</b></p><p>${esc(a.d)}</p>${compact ? '' : `<p class="why">What real founders do: ${esc(a.learn)}</p>`}${advHireHTML(a, i)}</div>`).join('')}</section>`;
+  if (compact)
+    return `<section class="trail advice"><b>Your team suggests</b>${ADV.slice(0, 2)
+      .map(
+        (a: any, i: any) =>
+          `<div class="adv"><p><span class="muted">${esc(a.who)}:</span> <b>${esc(a.t)}</b></p><p>${esc(a.d)}</p>${advHireHTML(a, i)}</div>`,
+      )
+      .join('')}</section>`;
+  /* the Company sheet: who is speaking as a small line, the point, what to do, and the lesson one tap away. The first
+     two are in view; the rest wait behind one line. */
+  const cards = ADV.map(
+      (a: any, i: any) =>
+        `<div class="adv"><span class="adv-who">${esc(a.who)}</span><p class="adv-t"><b>${esc(a.t)}</b></p><p>${esc(a.d)}</p>${advHireHTML(a, i)}${a.learn ? `<details class="adv-why"><summary>What real founders do</summary><p>${esc(a.learn)}</p></details>` : ''}</div>`,
+    ),
+    cut = fold(cards, 2);
+  return `<section class="trail advice"><b>Your team suggests</b>${cut.shown.join('')}${cut.more.length ? `<details class="co-more"><summary>${cut.more.length} more suggestions</summary>${cut.more.join('')}</details>` : ''}</section>`;
 }
 /* a hire suggestion says how many the money allows, and offers that many */
 /* a risky choice's chance for this company right now, and the biggest reason it moved */
@@ -14807,19 +14836,24 @@ function builtLine(types: string[]) {
 /* On a phone the Company tab is the one door to the company: how it is doing first, the departments beside it. The first page
    is the panel that stands at the side of a wide screen (it used to hide behind a strip called "Overview"). */
 let COTAB: 'now' | 'depts' = 'now';
-function companyHTML() {
-  if (!PHONE() || !$('#side')?.innerHTML) return deptsHTML();
-  const di = E.deptInfo(),
-    weak = di ? di.list.filter((d: any) => d.h < 45).length : 0;
-  const tab = (k: string, l: string, n = 0) =>
-    `<button role="tab" data-act="coTab" data-v="${k}" aria-selected="${COTAB === k}">${l}${n ? `<span class="bn">${n}</span>` : ''}</button>`;
-  const tabs = `<div class="co-tabs" role="tablist" aria-label="Your company">${tab('now', 'How it’s going')}${tab('depts', 'Departments', weak)}</div>`;
-  if (COTAB === 'depts') return deptsHTML().replace(/<h2>[^<]*<\/h2>/, (h) => h + tabs);
-  return `<h2>${esc(S.co)}</h2>${tabs}<div class="co-now">${$('#side').innerHTML.replace(/ id="[^"]*"/g, '')}</div>`;
+/* which page of the Company sheet is open (lib/client/company-pages.ts) */
+let COPAGE = 'advice';
+/* the sheet's tabs. On a phone "Overview" (how it is going, the panel a wide screen keeps at its side) comes first. */
+function coTabs(pages: Page[], on: string, phone: boolean, weak = 0) {
+  const tab = (act: string, k: string, label: string, n = 0) =>
+    `<button role="tab" data-act="${act}" data-v="${k}" aria-selected="${on === k}">${label}${n ? `<span class="bn">${n}</span>` : ''}</button>`;
+  return `<div class="co-tabs co-pages" role="tablist" aria-label="Your company" style="--n:${pages.length + (phone ? 1 : 0)}">${phone ? tab('coTab', 'now', 'Overview') : ''}${pages.map((x) => tab('coPage', x.k, phone ? x.short : x.label, x.k === 'depts' ? weak : 0)).join('')}</div>`;
 }
-function deptsHTML() {
+function companyHTML() {
+  const phone = PHONE() && !!$('#side')?.innerHTML;
+  if (!phone || COTAB === 'depts') return deptsHTML(phone);
+  const co = companyPages();
+  return `<h2>${esc(S.co)}</h2>${co.pages.length ? coTabs(co.pages, 'now', true, co.weak) : ''}<div class="co-now">${$('#side').innerHTML.replace(/ id="[^"]*"/g, '')}</div>`;
+}
+/* every section of the Company sheet, built and sorted into its pages; `weak` is how many departments need you */
+function companyPages(): { pages: Page[]; weak: number } {
   const di = E.deptInfo();
-  if (!di) return '<h2>Your company</h2><button class="btn alt" data-act="close">Close</button>';
+  if (!di) return { pages: [], weak: 0 };
   const col = (h: any) => (h >= 70 ? 'good' : h >= 45 ? 'mid' : 'bad'),
     lab = (h: any) => (h >= 70 ? 'Healthy' : h >= 45 ? 'Watch' : 'Needs you');
   const fixL = (d: any) => {
@@ -14842,38 +14876,47 @@ function deptsHTML() {
     br && (br.pressures.length || br.strengths.length)
       ? `<section class="brainr"><b>What an investor would see</b>${br.pressures.length ? `<ul>${br.pressures.map((p) => `<li><span class="bad">Under strain:</span> ${esc(p.why)}${p.next ? `. Expect ${esc(p.next)} if nothing changes.` : '.'}</li>`).join('')}</ul>` : ''}${br.strengths.length ? `<ul>${br.strengths.map((x) => `<li><span class="good">Going well:</span> ${esc(x.why)}.</li>`).join('')}</ul>` : ''}</section>`
       : '';
-  const deptsBlock = `<p class="muted">${di.hq ? 'Every department, who runs it, and what it needs from you.' : S.flags && S.flags.priya === 'cofounder' ? 'Right now you and your co-founder are every department. As the company grows, you will hire people to run each one.' : 'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>
- <div class="depts">${di.list
-   .map(
-     (
-       d: any,
-     ) => `<section class="dept ${col(d.h)}"><header><b>${esc(d.n)}</b><span class="dh">${lab(d.h)}</span></header>
-  <p class="muted dw">${esc(d.what)}</p>
+  /* attention first: a department that needs you is a full card with its one action; one that is running well is a
+     single line that opens to the same detail. Eight equal cards made the healthy ones as loud as the ones in trouble. */
+  const led = (d: any) =>
+      `<p class="muted dt">${di.hq ? `${d.head ? `Led by ${esc(d.head)}` : 'No one leads this yet: you cover it'}${d.team ? ` · ${d.team} ${d.team === 1 ? 'person' : 'people'}` : ''}` : 'You'}</p>${di.hq && d.blds.length ? `<p class="muted dt">${esc(builtLine(d.blds))}</p>` : ''}`,
+    card = (d: any) =>
+      `<section class="dept ${col(d.h)}"><header><b title="${esc(d.what)}">${esc(d.n)}</b><span class="dh">${lab(d.h)}</span></header>
   <div class="dm"><span>${esc(d.metric)}</span><b>${esc(String(d.value))}</b></div><div class="meter"><i style="width:${d.h}%"></i></div>
   <p class="dn">${esc(d.note)}</p>
-  <p class="muted dt">${di.hq ? `${d.head ? `Led by ${esc(d.head)}` : 'No one leads this yet: you cover it'}${d.team ? ` · ${d.team} ${d.team === 1 ? 'person' : 'people'}` : ''}` : 'You'}</p>${di.hq && d.blds.length ? `<p class="muted dt">${esc(builtLine(d.blds))}</p>` : ''}
+  ${led(d)}
   ${fixL(d)}</section>`,
-   )
-   .join('')}</div>`;
-  /* a dozen sections in one column: each is wrapped so the row of buttons under the title can jump to it. Empty
-     ones are left out, and on the phone's Departments tab the departments come first (lib/client/jump-row.ts). */
-  const shown = arrange(
-    [
-      { k: 'advice', label: 'Team suggests', html: adviceHTML(false) },
-      { k: 'investor', label: 'Investor view', html: brain },
-      { k: 'habits', label: 'How you play', html: habitsHTML() },
-      { k: 'customers', label: 'Customers', html: accountsHTML() },
-      { k: 'skills', label: 'Skills', html: skillsHTML() },
-      { k: 'people', label: 'People', html: peopleHTML() },
-      { k: 'trail', label: 'What happened', html: trailHTML(true) },
-      { k: 'review', label: 'Review', html: reviewHTML(false) },
-      { k: 'report', label: 'Report card', html: reportHTML(false) },
-      { k: 'depts', label: 'Departments', html: deptsBlock },
-    ],
-    PHONE() && COTAB === 'depts' ? 'depts' : '',
-  );
-  const jump = jumpRow(shown);
-  return `<h2>Your company</h2>${jump.length ? `<nav class="co-jump" aria-label="Jump to a section">${jump.map((j) => `<button data-act="coJump" data-v="${j.k}">${j.label}</button>`).join('')}</nav>` : ''}${storyLink()}${S.storyPages?.length ? '' : '<button class="btn alt" data-act="wrstory">Your story so far</button>'}${neighbourhoodHTML()}${shown.map((x) => `<div class="co-sec" data-sec="${x.k}">${x.html}</div>`).join('')}<div class="row"><button class="btn alt" data-act="close">Close</button></div>`;
+    line = (d: any) =>
+      `<details class="dept-line"><summary><b>${esc(d.n)}</b><span>${esc(d.metric)}</span><strong>${esc(String(d.value))}</strong></summary><div class="dept ${col(d.h)}"><p class="dn">${esc(d.note)}</p>${led(d)}${fixL(d)}</div></details>`,
+    needs = di.list.filter((d: any) => d.h < 70),
+    well = di.list.filter((d: any) => d.h >= 70);
+  const deptsBlock = `<p class="muted dept-intro">${di.hq ? 'Every department, who runs it, and what it needs from you.' : S.flags && S.flags.priya === 'cofounder' ? 'Right now you and your co-founder are every department. As the company grows, you will hire people to run each one.' : 'Right now you are every department. As the company grows, you will hire people to run each one.'}</p>${needs.length ? `<h3 class="co-h">${well.length ? 'Needs your attention' : 'Departments'}</h3><div class="depts">${needs.map(card).join('')}</div>` : ''}${well.length ? `<h3 class="co-h">Running well</h3><div class="dept-lines">${well.map(line).join('')}</div>` : ''}`;
+  /* long sections that are read now and then start closed, so a page opens on what is acted on */
+  const folded = (title: string, html: string) =>
+    html ? `<details class="co-fold"><summary>${title}</summary>${html}</details>` : '';
+  return {
+    weak: di.list.filter((d: any) => d.h < 45).length,
+    pages: pagesOf([
+      { k: 'advice', html: adviceHTML(false) },
+      { k: 'investor', html: brain },
+      { k: 'customers', html: accountsHTML() },
+      { k: 'people', html: peopleHTML() },
+      { k: 'skills', html: skillsHTML() },
+      { k: 'habits', html: folded('How the game reads you', habitsHTML()) },
+      { k: 'trail', html: trailHTML(true) },
+      { k: 'review', html: folded('Every decision, reviewed', reviewHTML(false)) },
+      { k: 'report', html: folded('Report card, area by area', reportHTML(false)) },
+      { k: 'depts', html: deptsBlock },
+    ]),
+  };
+}
+function deptsHTML(phone = false) {
+  const co = companyPages(),
+    page = pick(co.pages, COPAGE);
+  if (!page) return '<h2>Your company</h2><button class="btn alt" data-act="close">Close</button>';
+  /* the company's story and its neighbourhood belong with its record; before there is a record, with the first page */
+  const withStory = page.k === 'record' || (page === co.pages[0] && !co.pages.some((x) => x.k === 'record'));
+  return `<h2>Your company</h2>${coTabs(co.pages, page.k, phone, co.weak)}<div class="co-page" data-page="${page.k}">${withStory ? `${storyLink()}${S.storyPages?.length ? '' : '<button class="btn alt" data-act="wrstory">Your story so far</button>'}` : ''}${page.sections.map((x) => `<div class="co-sec" data-sec="${x.k}">${x.html}</div>`).join('')}${withStory ? neighbourhoodHTML() : ''}</div><div class="row"><button class="btn alt" data-act="close">Close</button></div>`;
 }
 function yearHTML() {
   const q = E.yearInfo(),
@@ -18165,15 +18208,13 @@ const A: any = {
     await send({ type: 'brand', c, e });
     if (LM && LM.k === 'brand') renderModal();
   },
-  /* scroll the Company sheet to one of its sections, clear of the row of jump buttons that stays at the top */
-  coJump: (v: any) => {
-    const sh = $('#sheet'),
-      el = sh?.querySelector(`[data-sec="${String(v).replace(/[^a-z]/g, '')}"]`)?.firstElementChild,
-      nav = sh?.querySelector('.co-jump');
-    if (!sh || !el) return;
-    const top =
-      sh.scrollTop + el.getBoundingClientRect().top - sh.getBoundingClientRect().top - (nav?.offsetHeight || 0) - 8;
-    sh.scrollTo({ top: Math.max(0, top), behavior: RM ? 'auto' : 'smooth' });
+  /* open one page of the Company sheet */
+  coPage: (v: any) => {
+    COTAB = 'depts';
+    COPAGE = String(v);
+    renderModal();
+    const sh = $('#sheet');
+    if (sh) sh.scrollTop = 0;
   },
   coTab: (v: any) => {
     COTAB = v === 'depts' ? 'depts' : 'now';
