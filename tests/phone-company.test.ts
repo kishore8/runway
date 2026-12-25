@@ -10,7 +10,10 @@ const css = read('app/ui-system.css');
 
 test('the Company tab opens how it is going and the departments; the Overview strip is gone on phones', () => {
   assert.ok(ui.includes("elseif(M.k==='depts')h=companyHTML();"));
-  assert.ok(ui.includes("tab('now','How it’sgoing')".replace(/\s/g, '')) && ui.includes("tab('depts','Departments',weak)"));
+  /* one row of tabs: Overview (how it is going) first, then the sheet's pages; Departments carries the count that need you */
+  assert.ok(ui.includes("phone?tab('coTab','now','Overview'):''"), 'Overview is the first tab on a phone');
+  assert.ok(ui.includes("tab('coPage',x.k,phone?x.short:x.label,x.k==='depts'?weak:0)"), 'then a tab for each page');
+  assert.ok(ui.includes("coPage:(v:any)=>{COTAB='depts';COPAGE=String(v);renderModal();"), 'a page tab opens that page');
   assert.ok(ui.includes("sideTog:()=>{if(PHONE()){COTAB='now';returnA.depts();}"), 'old links to the panel open the page');
   assert.match(css, /\.sidetog,\.peek\{display:none!important\}/);
 });
