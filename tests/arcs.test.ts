@@ -4,7 +4,7 @@ import * as E from '../lib/engine/core.ts';
 
 const T0 = 1_800_000_000_000;
 function run(country: string | undefined, city: string, pick: number, months: number, seed = 9) {
-  let s: any = E.newGame({ name: 'Asha Rao', co: 'Jhatpat', city, sector: 'saas', year: 2026, seed, now: T0, demo: true, lvl: 3, country } as any).state;
+  let s: any = E.newGame({ name: 'Asha Rao', co: 'PalBhar', city, sector: 'saas', year: 2026, seed, now: T0, demo: true, lvl: 3, country } as any).state;
   let now = T0; s.cash = 5e9; s.goal = 2;
   // a sensibly run company: a product team, support and a marketing budget, so it grows and story arcs unlock
   s.staff = { ...(s.staff || {}), eng: 6, sup: 3, rep: 2, mkt: 2 }; s.lev = { price: 1, disc: 0, budget: 3_000_000, mix: [40, 30, 30] };

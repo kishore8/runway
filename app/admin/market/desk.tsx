@@ -52,7 +52,7 @@ function ChoiceForm({ c, n, onChange, onRemove }: { c: StoryChoice; n: number; o
   );
 }
 const inr = (n: number) => (n >= 1e7 ? `₹${+(n / 1e7).toFixed(2)}Cr` : n >= 1e5 ? `₹${+(n / 1e5).toFixed(1)}L` : `₹${Math.round(n / 1000)}k`);
-const RICH = { co: 'A strong company', users: 'customers', cash: 9e8, costs: 6e6, runway: 40, profitable: true, heads: 60, price: 1, rival: 'Tezz', rivalStr: 0.6, money: inr };
+const RICH = { co: 'A strong company', users: 'customers', cash: 9e8, costs: 6e6, runway: 40, profitable: true, heads: 60, price: 1, rival: 'Dhadaak', rivalStr: 0.6, money: inr };
 const POOR = { ...RICH, co: 'A company in trouble', cash: 4e6, costs: 2e6, runway: 2.5, profitable: false, heads: 9 };
 
 export default function MarketDesk({ sectors }: { sectors: { id: string; name: string }[] }) {

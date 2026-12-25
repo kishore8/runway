@@ -107,7 +107,7 @@ async def main():
             await check('intro')
             if 'inStep' not in names and 'start' not in names and 'go' not in names: break
             for inp in await pg.query_selector_all('input[type=text], input:not([type])'):
-                if await inp.is_visible() and not await inp.input_value(): await inp.fill(random.choice(['Asha', 'Kiran', 'Jhatpat', 'BotCo']))
+                if await inp.is_visible() and not await inp.input_value(): await inp.fill(random.choice(['Asha', 'Kiran', 'PalBhar', 'BotCo']))
             opts = [x for x in acts if x['a'] in ('sect', 'sector', 'idea', 'pickSector', 'arch', 'who', 'bg', 'origin', 'pickWho')]
             if opts: await tap(opts[0]['a'], random.choice(opts)['v'] if len(opts) > 1 else opts[0]['v'])
             nx = [x for x in acts if x['a'] == 'inStep' and x['v'] == 'next'] or [x for x in acts if x['a'] in ('start', 'go', 'begin')]

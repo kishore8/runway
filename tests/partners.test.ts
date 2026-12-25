@@ -159,7 +159,7 @@ test('each visitor walks to HQ on the grid, then stops', () => {
 test('the board stores a missed target against the investor who set it', () => {
   const s = company();
   s.mi = 25;
-  s.promise = { inv: 'daybreak', n: 'Daybreak Ventures', at: 25, need: 1e14, from: 1e6 };
+  s.promise = { inv: 'daybreak', n: 'Pehli Kiran Ventures', at: 25, need: 1e14, from: 1e6 };
   E.bindView(s);
   boardStep__();
   assert.equal(s.partnerResults.daybreak.hit, false);

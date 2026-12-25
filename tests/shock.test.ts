@@ -5,7 +5,7 @@ import { shockCard, hand, costMul, type Shock, type Standing } from '../lib/engi
 import { play } from './sim.ts';
 
 const steel: Shock = { id: 's1', kind: 'cost_up', title: 'Steel is dearer', text: 'A new price list.', pct: 18, months: 5, sectors: ['coffee'] };
-const rich: Standing = { co: 'A', users: 'customers', cash: 9e8, costs: 6e6, runway: 40, profitable: true, heads: 60, price: 1, rival: 'Tezz', rivalStr: 0.6, money: (n) => '₹' + n };
+const rich: Standing = { co: 'A', users: 'customers', cash: 9e8, costs: 6e6, runway: 40, profitable: true, heads: 60, price: 1, rival: 'Dhadaak', rivalStr: 0.6, money: (n) => '₹' + n };
 const poor: Standing = { ...rich, cash: 4e6, costs: 2e6, runway: 2.5, profitable: false, heads: 9 };
 
 test('a company in a tight spot has a weaker hand and cannot buy ahead', () => {

@@ -4,7 +4,7 @@ import * as E from '../lib/engine/core.ts';
 
 const T0 = 1_800_000_000_000;
 function game() {
-  let s: any = E.newGame({ name: 'A', co: 'Jhatpat', city: 'Mumbai', sector: 'qcom', year: 2026, seed: 5, now: T0, demo: true, lvl: 3 } as any).state;
+  let s: any = E.newGame({ name: 'A', co: 'PalBhar', city: 'Mumbai', sector: 'qcom', year: 2026, seed: 5, now: T0, demo: true, lvl: 3 } as any).state;
   let now = T0;
   const api = {
     get s() { return s; }, set s(v) { s = v; },
@@ -73,11 +73,11 @@ test('rebrand as a group (like Zomato to Eternal): needs a second company, renam
   assert.equal(g.act({ type: 'rebrand', name: 'Ab' }).error, 'bad name');
   assert.equal(g.act({ type: 'rebrand', name: 'Eternal Group' }).error, undefined);
   assert.equal(g.s.co, 'Eternal Group');
-  assert.equal(g.s.main, 'Jhatpat');
-  assert.equal(E.groupInfo(g.s).main, 'Jhatpat');
+  assert.equal(g.s.main, 'PalBhar');
+  assert.equal(E.groupInfo(g.s).main, 'PalBhar');
   // a second rebrand keeps the original brand name
   assert.equal(g.act({ type: 'rebrand', name: 'Bharat Holdings' }).error, undefined);
-  assert.equal(g.s.main, 'Jhatpat');
+  assert.equal(g.s.main, 'PalBhar');
 });
 
 test('spin-off lists a unit and sells 25% for cash; sale and shutdown remove units; investing levels up', () => {

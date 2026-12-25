@@ -19,7 +19,7 @@ test('each question exists only when it is true for the company', () => {
 
 test('different companies hear different questions', () => {
   const a = pitchQs({ ...base, rw: 3, ltvcac: 0.8 }).slice(0, 3).map((q) => q.k).join();
-  const b = pitchQs({ ...base, profitable: true, ltvcac: 4, rival: { n: 'Jaldi', cheaper: true, strong: true, knows: '' } }).slice(0, 3).map((q) => q.k).join();
+  const b = pitchQs({ ...base, profitable: true, ltvcac: 4, rival: { n: 'Lapaak', cheaper: true, strong: true, knows: '' } }).slice(0, 3).map((q) => q.k).join();
   assert.notEqual(a, b);
 });
 
@@ -38,7 +38,7 @@ test('the straight answer about the money names the real problem', () => {
 test('every question offers a straight answer, a promise and a bold claim, and knows how strong you are', () => {
   const all = [
     ...pitchQs({ ...base, rw: 3, burnMult: 4, ltvcac: 0.8, churn: 9, topShare: 0.5, fired12: 3, disc: 20, raised: 1, growthSinceRound: 0.2, growth: 0.01, growthPrev: 0.09, heads: 2,
-      worst: { when: 'x', quote: 'y', mark: 'blunder' }, rival: { n: 'Jaldi', cheaper: true, strong: true, knows: 'You discount' }, need: { ev: 'rival', why: '' }, gap: { n: 'Lab', why: '' },
+      worst: { when: 'x', quote: 'y', mark: 'blunder' }, rival: { n: 'Lapaak', cheaper: true, strong: true, knows: 'You discount' }, need: { ev: 'rival', why: '' }, gap: { n: 'Lab', why: '' },
       chain: { unset: ['Riders', 'Stores'], weak: { t: 'Riders', n: 'Fleet', fails: 2 }, agents: 3, sector: 'x' } }),
     ...pitchQs({ ...base, profitable: true, ltvcac: 4, heads: 9, chain: { unset: ['Riders', 'Stores'], weak: null, agents: 0, sector: 'x' } }), ...pitchQs({ ...base, rw: 24 }),
   ];

@@ -5,7 +5,7 @@ const T = E as any;
 const T0 = 1_800_000_000_000;
 
 function hq() {
-  let s: any = E.newGame({ name: 'Asha Rao', co: 'Jhatpat', city: 'Mumbai', sector: 'saas', year: 2026, seed: 5, now: T0, demo: true, lvl: 3 } as any).state;
+  let s: any = E.newGame({ name: 'Asha Rao', co: 'PalBhar', city: 'Mumbai', sector: 'saas', year: 2026, seed: 5, now: T0, demo: true, lvl: 3 } as any).state;
   s.cash = 5e8;
   let now = T0;
   const settle = () => { for (let k = 0; k < 8 && s.pending; k++) { const p = s.pending; s = E.act(s, p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : p.k === 'event' ? { type: 'ev', i: p.e.c.findIndex((c: any) => !c.sell) } : { type: 'dismiss' }, now).state; } };

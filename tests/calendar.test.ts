@@ -22,7 +22,7 @@ test('a window that crosses New Year still counts the days left', () => {
 });
 
 test('every event makes a real decision with at least two choices', () => {
-  for (const ev of LIVE) { const e = ev.make({ co: 'K', rival: 'Jaldi', mrr: 500000, money: (n) => '₹' + n }); assert.ok(e.title && e.text && e.c.length >= 2, ev.id); }
+  for (const ev of LIVE) { const e = ev.make({ co: 'K', rival: 'Lapaak', mrr: 500000, money: (n) => '₹' + n }); assert.ok(e.title && e.text && e.c.length >= 2, ev.id); }
 });
 
 test('a company gets the live event in its inbox once', () => {

@@ -7,7 +7,7 @@ import * as E from '../lib/engine/core.ts';
 /** A healthy, ordinary company: nothing here moves a decision. */
 const base: CX.Situation = {
   mi: 30, cash: 20_000_000, runway: 14, morale: 65, heads: 8, marketers: 0, fired: 0, care: 0.5,
-  quality: 0.95, full: 0.5, support: 0.9, hype: 55, rival: 0.4, rivalName: 'Zipkart', season: 1, seasonName: '',
+  quality: 0.95, full: 0.5, support: 0.9, hype: 55, rival: 0.4, rivalName: 'ZipHaat', season: 1, seasonName: '',
   promise: 0.5, recent: {}, arch: 'software',
 };
 const co = (o: Partial<CX.Situation>): CX.Situation => ({ ...base, ...o });
@@ -46,7 +46,7 @@ test('spend ₹5 lakh on marketing: six companies, six outcomes', () => {
   assert.equal(broke.fx.usersPct, SPEND.usersPct); assert.deepEqual(echoes(broke.r), ['thin']); assert.match(broke.note, /large share of the cash/);
   // a rival slow to answer: more now, and a first-mover follow-up can come
   const first = run(co({ rival: 0.2 }));
-  assert.ok(first.fx.usersPct > SPEND.usersPct); assert.match(first.note, /Zipkart was slow to answer/);
+  assert.ok(first.fx.usersPct > SPEND.usersPct); assert.match(first.note, /ZipHaat was slow to answer/);
   assert.ok(US.some((u) => echoes(run(co({ rival: 0.2 }), SPEND, u).r).includes('firstmover')));
   // a strong rival answers back
   assert.ok(run(co({ rival: 0.8 })).fx.usersPct < SPEND.usersPct);
