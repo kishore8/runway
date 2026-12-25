@@ -8765,15 +8765,16 @@ function renderBar() {
   }
 }
 /* the same line several times in a row (eight people joining on one day) is one line with a count */
-const feed = () => {
-  const rows: any[] = [];
-  for (const l of S.log) {
-    const p = rows[rows.length - 1];
-    if (p && p.m === l.m && p.k === l.k) p.n++;
-    else rows.push({ m: l.m, k: l.k, n: 1 });
-  }
-  return `<ul class="feed">${rows.map((l) => `<li class="${l.k}">${esc(l.m)}${l.n > 1 ? ` <b>× ${l.n}</b>` : ''}</li>`).join('') || '<li>Your story starts here.</li>'}</ul>`;
-};
+/* the log tidied for reading: repeats folded, a run of plan changes shown as the newest plan (lib/client/feed-rows.ts) */
+const feed = () =>
+  `<ul class="feed">${
+    feedRows(S.log)
+      .map(
+        (l) =>
+          `<li class="${l.k}">${esc(l.m)}${l.n > 1 ? ` <b>× ${l.n}</b>` : ''}${l.changes > 1 ? ` <small class="muted">Latest of ${l.changes} changes.</small>` : ''}</li>`,
+      )
+      .join('') || '<li>Your story starts here.</li>'
+  }</ul>`;
 let COFG: 'f' | 'm' | 'n' = (() => {
   try {
     const v = localStorage.getItem('runway-cofg');
@@ -9403,6 +9404,7 @@ function buildingsHTML(M: any) {
     return `${money(x.blocked)} short`;
   };
   const shortHTML = (t: string) => (t ? `<small class="bk-short">${esc(t)}</small>` : '');
+  let cappedN = 0;
   const row = (t: string) => {
     const l = mine.filter((b: any) => b.t === t).sort((a: any, b: any) => a.lvl - b.lvl || a.i - b.i),
       n = l.length,
@@ -9431,8 +9433,12 @@ function buildingsHTML(M: any) {
           ? c === S.city
             ? 'As high as it goes for now'
             : 'As high as your main HQ allows'
-          : `At the limit for this ${office}. Upgrade the ${office} to go further.`
+          : ''
         : '';
+    /* as high as this HQ lets it go: said in the level row, and explained once above the list, not on every card */
+    const capped = !work.length && !next && !more && t !== 'hq',
+      capNote = capped ? `<span class="bk-top">Top for this ${office}</span>` : '';
+    if (capped) cappedN++;
     /* copies of one kind: a chip for each level they stand at, with how many, the least developed first. Seven
        offices at level 7 are one chip, not seven. */
     const sets: any[] = [];
@@ -9452,8 +9458,8 @@ function buildingsHTML(M: any) {
             )
             .join(
               '',
-            )}${l.some((b: any) => b.lvl < cap) ? `<span class="muted">can go to L${cap}</span>` : ''}${map}</div>`
-        : `<div class="bk-lvl"><span class="bk-bar" aria-hidden="true"><i style="width:${Math.round((Math.min(top.lvl, cap) / Math.max(1, cap)) * 100)}%"></i></span><span>${top.lvl ? `Level ${top.lvl} of ${cap}` : 'Being built'}</span>${map}</div>`;
+            )}${l.some((b: any) => b.lvl < cap) ? `<span class="muted">can go to L${cap}</span>` : ''}${capNote}${map}</div>`
+        : `<div class="bk-lvl"><span class="bk-bar" aria-hidden="true"><i style="width:${Math.round((Math.min(top.lvl, cap) / Math.max(1, cap)) * 100)}%"></i></span><span>${top.lvl ? `Level ${top.lvl} of ${cap}` : 'Being built'}</span>${capNote}${map}</div>`;
     return `<div class="bk${need ? ' need' : ''}"><button class="bk-main" data-act="tile" data-v="${(next || top).i}" aria-label="Open ${esc(nameOf(t, top))}">${sprite(t, top.lvl)}<span class="bk-txt"><b>${esc(nameOf(t, top))}${n > 1 ? ` <span class="bk-n">×${n}</span>` : ''}</b>${need ? `<span class="bk-why">${esc(need.why)}</span>` : `<span class="muted">${esc(bldShort(t))}</span>`}</span></button>${lv}${step || held ? `<div class="bk-foot">${step || ''}${held ? `<span class="muted bk-held">${esc(held)}</span>` : ''}</div>` : ''}</div>`;
   };
   const todo = (t: string) => {
@@ -9480,18 +9486,21 @@ function buildingsHTML(M: any) {
     later = lack.filter((t) => hqL() < (B[t].need || 0)),
     report = S.returnReport,
     urgent = [...have, ...lack].filter((t) => nd.some((x) => x.t === t));
+  /* the rows are made first, so the heading can say once how many of them have reached this HQ's limit */
+  const urgentHTML = urgent.map((t) => (have.includes(t) ? row(t) : todo(t))).join(''),
+    haveHTML = have
+      .filter((t) => !urgent.includes(t))
+      .map(row)
+      .join('');
   const body = `${M.want && B[M.want] ? stuckHTML(M.want, M.stuck, free) : ''}${queuePanel()}
-  ${urgent.length ? `<h3 class="bk-h hot">Needs you now</h3><div class="bks">${urgent.map((t) => (have.includes(t) ? row(t) : todo(t))).join('')}</div>` : ''}
-  <h3 class="bk-h">What you have</h3><div class="bks">${have
-    .filter((t) => !urgent.includes(t))
-    .map(row)
-    .join('')}</div>
+  ${urgent.length ? `<h3 class="bk-h hot">Needs you now</h3><div class="bks">${urgentHTML}</div>` : ''}
+  <h3 class="bk-h">What you have</h3>${cappedN ? `<p class="muted bk-cap">${cappedN === 1 ? 'One is' : cappedN + ' are'} at the top level this ${office} allows. Upgrade the ${office} to take ${cappedN === 1 ? 'it' : 'them'} further.</p>` : ''}<div class="bks">${haveHTML}</div>
   ${open.length ? `<h3 class="bk-h">Not built yet</h3>${!free ? `<p class="muted">No free plot in ${esc(c)}.${lot ? ` <button class="btn sm" data-act="landFor" data-v="${esc(lot)}">Buy land · ${money(landCost(c, lot))}</button>` : ''}</p>` : ''}<div class="bks">${open.map(todo).join('')}</div>` : ''}
   ${later.length ? `<h3 class="bk-h">Opens later</h3><div class="bks">${later.map(todo).join('')}</div>` : ''}
   <div class="bk-more">${campusLink()}${E.industryInfo() ? '<button class="btn alt sm" data-act="ops" style="min-height:44px">Operations</button>' : ''}${S.clim ? '<button class="btn alt sm" style="min-height:44px" data-act="yearOpen">Founder year</button>' : ''}</div>
   ${report ? `<details class="lesson"><summary>Last time away · ${report.mins} min</summary><ul>${report.items.map((x: string) => `<li>${esc(x)}</li>`).join('')}</ul><p>Company months paused. Your decisions are still yours.</p></details>` : ''}
   <button class="btn alt" data-act="close">Close</button>`;
-  return `<h2>Buildings</h2><p class="muted bk-sum">${esc(c)} · ${mine.length} built · ${free} free plot${free === 1 ? '' : 's'} · ${crews} of ${S.builders} crew${S.builders === 1 ? '' : 's'} free</p>${tabs}${reserve >= 0 ? `<p class="bk-note">${money(Math.max(0, S.cash - reserve))} is free to build with. One month of costs (${money(reserve)}) always stays in the bank.</p>` : ''}${body}`;
+  return `<h2>Buildings</h2><p class="muted bk-sum">${esc(c)} · ${mine.length} built · ${free} free plot${free === 1 ? '' : 's'} · ${crews} of ${S.builders} crew${S.builders === 1 ? '' : 's'} free</p>${tabs}${reserve >= 0 ? `<p class="bk-note">${S.cash > reserve ? `${money(S.cash - reserve)} is` : 'Nothing is'} free to build with${S.cash > reserve ? '' : ' right now'}. One month of costs (${money(reserve)}) always stays in the bank.</p>` : ''}${body}`;
 }
 /* A needed building with nowhere to go: say what is in the way and offer the way out. */
 function stuckHTML(t: string, why: string, free: number) {
@@ -9902,6 +9911,7 @@ ${waitDoHTML()}
 import { launchCost } from '../engine/launch-cost.ts';
 import * as EW from '../engine/effect-words.ts';
 import { fit, readAll } from './decide-fit.ts';
+import { feedRows } from './feed-rows.ts';
 function partnerTerms(join: boolean) {
   const p = E.hiringPreview();
   if (!p) return join ? 'Give up 40% equity' : 'Keep all equity';
@@ -15321,10 +15331,16 @@ function checklist() {
   const all = REGS.filter(rel),
     dn = all.filter((r) => done(r.id)).length,
     due = dueList(),
-    next = [...due, ...all.filter((r) => !done(r.id) && !pend(r.id) && !isDue(r))].slice(0, 3);
-  return `${dd}${guestHTML()}${S.phase === 'garage' && S.mi < 3 ? '' : dilemmaHTML()}<h3>Setup checklist</h3><div class="prog"><i style="width:${(dn / all.length) * 100}%"></i></div><p class="muted">${dn} of ${all.length} done${due.length ? ` · <b style="color:var(--acc2)">${due.length} to do now</b>` : ''}${all.some((r) => pend(r.id)) ? ' · ' + all.filter((r) => pend(r.id)).length + ' processing' : ''}</p>
+    next = [...due, ...all.filter((r) => !done(r.id) && !pend(r.id) && !isDue(r))].slice(0, 3),
+    /* every step done and nothing waiting: one line, not a heading, a full bar and a count */
+    finished = all.length > 0 && dn === all.length && !next.length;
+  return `${dd}${guestHTML()}${S.phase === 'garage' && S.mi < 3 ? '' : dilemmaHTML()}${
+    finished
+      ? `<p class="setup-done"><b>Setup checklist</b> All ${all.length} done.</p>`
+      : `<h3>Setup checklist</h3><div class="prog"><i style="width:${(dn / all.length) * 100}%"></i></div><p class="muted">${dn} of ${all.length} done${due.length ? ` · <b style="color:var(--acc2)">${due.length} to do now</b>` : ''}${all.some((r) => pend(r.id)) ? ' · ' + all.filter((r) => pend(r.id)).length + ' processing' : ''}</p>`
+  }
  <div class="clist">${next.map((r) => `<button class="citem ${isDue(r) ? 'due' : ''}" data-act="reg" data-v="${r.id}"><b>${esc(r.name)}</b><span>${isDue(r) ? 'To do now' : esc(r.stage)}</span></button>`).join('')}</div>
- <div class="side-actions"><button class="btn alt" data-act="playbook">Open the Founder's Playbook</button>${S.phase === 'hq' ? `<button class="btn alt" data-act="share">Share my company</button>` : ''}${mrr() > 0 && E.sellOpen() ? `<button class="btn alt" data-act="exitOpen">Explore selling the company</button>` : ''}${(S.phase === 'garage' || S.phase === 'hq') && ME ? `<button class="btn alt" data-act="ask">Ask your team</button>` : ''}</div>`;
+ <div class="side-actions"><button class="btn alt" data-act="playbook" aria-label="Open the Founder's Playbook">Founder's Playbook</button>${S.phase === 'hq' ? `<button class="btn alt" data-act="share">Share my company</button>` : ''}${mrr() > 0 && E.sellOpen() ? `<button class="btn alt" data-act="exitOpen">Explore selling the company</button>` : ''}${(S.phase === 'garage' || S.phase === 'hq') && ME ? `<button class="btn alt" data-act="ask">Ask your team</button>` : ''}</div>`;
 }
 function firstMissing(id: any, seen: any = {}) {
   const r = RG(id);
