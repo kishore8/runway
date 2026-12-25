@@ -10746,6 +10746,8 @@ function build(t: any, i: number, order = false) {
   S.b.push(site);
   Campus.schedule(S, site, upTime(1));
   stat('build');
+  /* money went out and work began: its own sound, an octave under the one a finished building plays */
+  snd('start');
   save();
   render();
 }
@@ -10777,6 +10779,7 @@ function upgrade(i: any, order = false) {
   hbNudge('capex', 1, 0.1);
   Campus.schedule(S, b, upTime(n));
   stat('upgrade');
+  snd('start');
   save();
   render();
 }
@@ -11141,6 +11144,7 @@ function hire(r: any, cx: any) {
                   : 'chose another startup';
       log(`Your ${rn(r).toLowerCase()} candidate ${why}. No fee charged.`, 'bad');
       toast(`The candidate said no: ${why}`);
+      snd('bad');
       save();
       render();
       return;
@@ -11153,6 +11157,7 @@ function hire(r: any, cx: any) {
     S.clim ? nt : nt * PACE();
   S.pend.push(at ? { r, at: S.clock + nl, len: nl, c: at, fee: c } : { r, at: S.clock + nl, len: nl, fee: c });
   stat('hire');
+  snd('ok');
   log(
     `Offer accepted by ${aRn(r)}${at ? ` for ${at}` : ''} (${money(R2.sal)}/month). ${S.clim ? (CTRY === 'in' ? "They join after a month's notice." : 'They join in about two weeks.') : 'Serving notice period.'}`,
     'good',
@@ -19843,7 +19848,7 @@ export function predictAct(state: GameState, action: { type: string; [k: string]
   try {
     advanceNow(now, 'predict');
     const f = (ACTIONS as any)[action.type];
-    if (!f) return { state, error: 'unknown action', toasts: [] };
+    if (!f) return { state, error: 'unknown action', toasts: [], sounds: [] as string[] };
     setEV([]);
     const before = JSON.stringify([S, M]);
     setQUIET(false);
@@ -19851,8 +19856,10 @@ export function predictAct(state: GameState, action: { type: string; [k: string]
     setQUIET(true);
     const changed = JSON.stringify([S, M]) !== before;
     const toasts = EV.filter((e: any) => e.t === 'toast').map((e: any) => e.m);
+    /* the sounds the action asked for, so the browser can play them at the tap instead of when the server answers */
+    const sounds: string[] = EV.filter((e: any) => e.t === 'snd').map((e: any) => String(e.k));
     const r = finish(now);
-    return { state: r.state, error: typeof err === 'string' ? err : undefined, toasts, changed };
+    return { state: r.state, error: typeof err === 'string' ? err : undefined, toasts, sounds, changed };
   } finally {
     setQUIET(false);
   }
