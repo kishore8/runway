@@ -7989,6 +7989,11 @@ function snd(kind: any) {
             [659, 0.08],
             [784, 0.14],
           ],
+          /* work paid for and begun (a building or an upgrade): two low notes, answered an octave up by "build" when it is done */
+          start: [
+            [262, 0.07],
+            [392, 0.13],
+          ],
           bad: [
             [220, 0.16],
             [165, 0.22],
@@ -14018,6 +14023,7 @@ let ADV: any = [];
 /* People you collect: levels, abilities and who will follow you to your next company. */
 const STARS = (l: any) => '★'.repeat(l) + '☆'.repeat(5 - l);
 import { expansionConflict } from '../engine/partner-plan.ts';
+import { unheard } from './heard.ts';
 function partnerTermsHTML(p: any) {
   const a = p?.plan;
   if (!a || p.gone || S.cofLeft) return '';
@@ -17200,6 +17206,8 @@ const QOK = new Set([
 let Q: any = [],
   qT: any = 0,
   flushing: any = null;
+/* for each action waiting in Q, the sounds already played for it at the tap (lib/client/heard.ts) */
+let Q_HEARD: string[][] = [];
 const queueTimer = () => {
   clearTimeout(qT);
   qT = setTimeout(() => flush(), 1200);
@@ -17217,7 +17225,8 @@ async function flush(extra?: any) {
   while (flushing) await flushing;
   if (!Q.length && !extra) return null;
   clearTimeout(qT);
-  const batch = Q.splice(0, 25);
+  const batch = Q.splice(0, 25),
+    heard = Q_HEARD.splice(0, 25).flat();
   if (extra) batch.push(extra);
   const body = batch.length === 1 ? batch[0] : { batch };
   let out = null;
@@ -17228,7 +17237,7 @@ async function flush(extra?: any) {
       setState(j.state);
       if (!j.error && batch.some((a: { type: string }) => FN_DECIDE.has(a.type))) fnHit('move1');
       if (Q.length) setState(guess(j.state, Q), false);
-      play(j.events);
+      play(unheard(j.events, heard));
     } else if (!j && !extra) {
       // sync() waits for this flush. Read the authoritative save directly instead.
       // A lost response may already have committed, so never replay the failed batch.
@@ -17290,12 +17299,16 @@ async function send(a: any) {
     } catch (e) {}
     if (p && !p.error) {
       (p.toasts || []).forEach((m: any) => toast(m));
+      /* the action's own sound, at the tap: the server's copy of it is dropped when its answer comes (heard.ts) */
+      const sounds: string[] = p.sounds || [];
+      sounds.forEach((k) => snd(k));
       if (!p.changed) {
         render();
         return;
       }
       setState(p.state, false);
       Q.push(a);
+      Q_HEARD.push(sounds);
       if (Q.length >= 25) flush();
       else queueTimer();
       render();
@@ -17351,6 +17364,7 @@ if (typeof window !== 'undefined' && !window.__runwayErr) {
 function flushNow() {
   if (!Q.length) return;
   const batch = Q.splice(0, 25);
+  Q_HEARD.splice(0, 25);
   clearTimeout(qT);
   try {
     fetch('/api/game/action', {
@@ -17670,11 +17684,9 @@ const A: any = {
     if (sure('unbuild:' + v, true)) send({ type: 'unbuild', i: +v });
   },
   collect: (v: any) => {
-    snd('coin');
     send({ type: 'collect', i: +v });
   },
   collectAll: () => {
-    snd('coin');
     send({ type: 'collectAll' });
   },
   gloss: (v: any) => {
@@ -19257,7 +19269,6 @@ export function mountGame(root: any, opts: any = {}) {
         S.b.some((b: any) => b.lvl && !b.up && prod(b) && b.s >= prod(b).c * 0.2)
       ) {
         lastAuto = Date.now();
-        snd('coin');
         send({ type: 'collectAll' });
       }
     }
