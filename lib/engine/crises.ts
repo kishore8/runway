@@ -118,7 +118,7 @@ export const CRISES = [
     {l:'Dismiss the complaint to protect the company',fx:{morale:-6},pro:['no cost and no headlines today'],later:'posh',t:'The office goes quiet. Half the team stops trusting you, and the law is not optional.'}],
    to:{fx:{morale:-12,hype:-6},t:'A delay was read as indifference. The complainant went to the Local Committee.'}},
 
-  {title:'Your app is suspended on the Play Store',tl:40,grp:'tech',text:'Google Play suspended your app for a policy violation in an ad SDK. 60% of your signups come from it. The appeal takes 3–7 days.',
+  {title:'Your app is suspended on the app store',tl:40,grp:'tech',text:'The app store suspended your app for a policy violation in an ad SDK. 60% of your signups come from it. The appeal takes 3–7 days.',
    c:[{l:'Remove the SDK, file the appeal and ship a clean build',fx:{usersPct:-2,hype:-2},t:'The appeal is accepted in 4 days. You lose a week of installs.'},
     {l:'Push a web version while you wait',fx:{cash:-200000,usersPct:2,hype:3},t:'Your web app catches some of the traffic. A useful backup you should have had already.'},
     {l:'Publish under a new developer account',odds:.3,win:{fx:{},t:'Slipped through, for now.'},lose:{fx:{usersPct:-12,hype:-8},t:'Linked accounts are banned together. Both apps are gone.'}}],

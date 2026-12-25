@@ -27,9 +27,9 @@ const US: Local = {
       { l: 'Convert to a Delaware C-corp', fx: { cash: -250000, hype: 6 }, t: 'Clean structure, standard documents. Investors stop asking.' },
       { l: 'Stay an LLC until you raise', fx: { morale: 2, hype: -4 }, t: 'Cheaper now, but one investor says "come back when you have converted".' }] },
     { id: 'us_safe', title: 'An angel offers a SAFE', text: 'A former boss will write a cheque on a post-money SAFE, with a valuation cap you think is a little low.', c: [
-      { l: 'Take it, speed matters', fx: { cash: 1200000, own: -3, morale: 4 }, t: 'Signed on a standard Y Combinator SAFE in ten minutes.' },
+      { l: 'Take it, speed matters', fx: { cash: 1200000, own: -3, morale: 4 }, t: 'Signed on a standard SAFE in ten minutes.' },
       { l: 'Ask for a higher cap', odds: .5, win: { fx: { cash: 1200000, own: -2 }, t: 'She agrees. Same cheque, less dilution.' }, lose: { fx: { hype: -3 }, t: 'She passes, politely. "Ping me next round."' } }] },
-    { id: 'us_yc', title: 'The Y Combinator interview', text: 'Ten minutes, three partners, rapid-fire questions. If you get in: money, a famous demo day, and 7% of your company.', c: [
+    { id: 'us_yc', title: 'An interview at a top accelerator', text: 'Ten minutes, three partners, rapid-fire questions. If you get in: money, a famous demo day, and 7% of your company.', c: [
       { l: 'Prepare hard and go', odds: .3, win: { fx: { cash: 4000000, own: -7, hype: 14 }, t: 'The call comes that evening. You are in the batch.' }, lose: { fx: { morale: -4 }, t: 'A kind rejection email. Lots of great companies got one.' } },
       { l: 'Skip it, keep building', fx: { users: 150 }, t: 'You spend the week shipping instead.' }] },
     { id: 'us_h1b', grp: 'tech', title: 'Your best candidate needs a visa', text: 'The strongest engineer you have interviewed is on a student visa and needs an H-1B, which is a lottery.', c: [
@@ -38,8 +38,8 @@ const US: Local = {
     { id: 'us_tax', grp: 'goods', title: 'Sales tax in every state', text: 'You now sell enough in several states that you owe sales tax there too, not just at home.', c: [
       { l: 'Register and use sales-tax software', fx: { cash: -180000, morale: 2 }, t: 'Each state is filed automatically. Boring and safe.' },
       { l: 'Ignore it for now', odds: .5, win: { fx: { morale: 2 }, t: 'Nobody notices, yet.' }, lose: { fx: { cash: -700000, hype: -3 }, t: 'A state sends a bill for back taxes, plus penalties.' } }] },
-    { id: 'us_amz', grp: 'goods', title: 'Amazon wants you as a vendor', text: 'Amazon offers to buy your stock wholesale and sell it under its own listing.', c: [
-      { l: 'Become a vendor', fx: { users: 1500, cashPct: -4 }, t: 'Huge volume, thinner margins, and Amazon sets the price.' },
+    { id: 'us_amz', grp: 'goods', title: 'The biggest online marketplace wants you as a vendor', text: 'It offers to buy your stock wholesale and sell it under its own listing.', c: [
+      { l: 'Become a vendor', fx: { users: 1500, cashPct: -4 }, t: 'Huge volume, thinner margins, and the marketplace sets the price.' },
       { l: 'Stay a third-party seller', fx: { users: 400, hype: 3 }, t: 'You keep control of price and brand.' }] },
     { id: 'us_health', title: 'Health insurance for the team', text: 'Your first two hires ask about health insurance. In the US, it is part of every serious offer.', c: [
       { l: 'Buy a small-group plan', fx: { cash: -300000, morale: 9 }, t: 'Everyone is covered. One hire says it is why she stayed.' },

@@ -54,7 +54,7 @@ export type Sector = {
   trainingMonthly?: number;
 };
 
-const RAZORPAY: ChainOption = { id: 'razorpay', name: 'Razorpay', cut: 0.02, fixed: 0, setupWeeks: 1, note: 'Standard payment gateway fee: 2% per transaction.' };
+const RAZORPAY: ChainOption = { id: 'razorpay', name: 'A payment gateway', cut: 0.02, fixed: 0, setupWeeks: 1, note: 'Standard payment gateway fee: 2% per transaction.' };
 
 export const SECTORS: Record<SectorId, Sector> = {
   qcom: {
@@ -86,7 +86,7 @@ export const SECTORS: Record<SectorId, Sector> = {
     launchProduct: 45, supportPer: 60, gst: 0.18, needs: ['inc', 'gst'],
     stages: [
       { id: 'cloud', name: 'Hosting', what: 'Where the software runs', options: [
-        { id: 'aws', name: 'AWS Mumbai', cut: 0.07, fixed: 30000, setupWeeks: 1, note: 'Reliable and scales without limit; the bill grows with you.' },
+        { id: 'aws', name: 'A big cloud provider, Mumbai region', cut: 0.07, fixed: 30000, setupWeeks: 1, note: 'Reliable and scales without limit; the bill grows with you.' },
         { id: 'e2e', name: 'E2E Networks', cut: 0.04, capacity: 1500, fixed: 15000, setupWeeks: 2, note: 'Indian cloud, cheaper, data stays in India; tops out around 1,500 businesses on one setup.' },
       ] },
       { id: 'pay', name: 'Payments', what: 'How customers pay you', options: [RAZORPAY] },
@@ -109,7 +109,7 @@ export const SECTORS: Record<SectorId, Sector> = {
       ] },
       { id: 'channel', name: 'Where you sell', what: 'How customers buy', options: [
         { id: 'site', name: 'Your own website', cut: 0.12, fixed: 20000, setupWeeks: 1, reach: 1, note: 'Shopify plus courier shipping: you keep the customer and their data.' },
-        { id: 'qcom', name: 'Quick commerce listing', cut: 0.3, fixed: 0, setupWeeks: 3, reach: 1.7, note: 'Blinkit and Zepto take about 30%, but shoppers find you there.' },
+        { id: 'qcom', name: 'Quick commerce listing', cut: 0.3, fixed: 0, setupWeeks: 3, reach: 1.7, note: 'Quick-commerce apps take about 30%, but shoppers find you there.' },
         { id: 'mt', name: 'Modern trade', cut: 0.35, fixed: 100000, setupWeeks: 6, reach: 1.5, note: 'Supermarket shelves: slotting fees and 60 days to get paid.' },
       ] },
     ],
@@ -122,8 +122,8 @@ export const SECTORS: Record<SectorId, Sector> = {
     launchProduct: 40, supportPer: 4000, gst: 0.18, needs: ['inc', 'gst', 'npci'],
     stages: [
       { id: 'bank', name: 'Sponsor bank', what: 'The bank you run UPI through', options: [
-        { id: 'yes', name: 'Yes Bank', cut: 0.06, fixed: 100000, setupWeeks: 8, note: 'Quick to onboard startups, higher revenue share.' },
-        { id: 'axis', name: 'Axis Bank', cut: 0.04, fixed: 200000, setupWeeks: 14, note: 'Slower, stricter, cheaper.' },
+        { id: 'yes', name: 'A startup-friendly private bank', cut: 0.06, fixed: 100000, setupWeeks: 8, note: 'Quick to onboard startups, higher revenue share.' },
+        { id: 'axis', name: 'A large private bank', cut: 0.04, fixed: 200000, setupWeeks: 14, note: 'Slower, stricter, cheaper.' },
       ] },
       { id: 'device', name: 'Soundboxes', what: 'Who makes the speaker', options: [
         { id: 'import', name: 'Imported soundbox', cut: 0.14, fixed: 0, setupWeeks: 6, note: 'Cheapest unit, 6-week shipping.' },
@@ -148,7 +148,7 @@ export const SECTORS: Record<SectorId, Sector> = {
       { id: 'video', name: 'Streaming', what: 'How classes reach phones', options: [
         { id: 'vdo', name: 'Video platform', cut: 0.04, fixed: 20000, setupWeeks: 1, note: 'Live and recorded classes that work on 4G.' },
       ] },
-      { id: 'pay', name: 'Payments', what: 'How families pay', options: [{ ...RAZORPAY, cut: 0.03, note: 'Razorpay with EMI options: 3% on average.' }] },
+      { id: 'pay', name: 'Payments', what: 'How families pay', options: [{ ...RAZORPAY, cut: 0.03, note: 'A payment gateway with EMI options: 3% on average.' }] },
     ],
   },
   kitchen: {
@@ -167,7 +167,7 @@ export const SECTORS: Record<SectorId, Sector> = {
         { id: 'b2b', name: 'B2B food supplier', cut: 0, fixed: 100000, setupWeeks: 2, note: 'Steady quality and price, minimum ₹1 lakh a month.' },
       ] },
       { id: 'orders', name: 'Orders', what: 'Where customers order', options: [
-        { id: 'apps', name: 'Food delivery apps', cut: 0.25, fixed: 0, setupWeeks: 2, reach: 1.8, note: 'Zomato and Swiggy: 22-28% commission, and their customers.' },
+        { id: 'apps', name: 'Food delivery apps', cut: 0.25, fixed: 0, setupWeeks: 2, reach: 1.8, note: 'Food delivery apps: 22-28% commission, and their customers.' },
         { id: 'ondc', name: 'Own app plus ONDC', cut: 0.08, fixed: 30000, setupWeeks: 3, reach: 0.6, note: 'Lower commission; you bring your own customers.' },
       ] },
     ],
@@ -320,7 +320,7 @@ export const SECTORS: Record<SectorId, Sector> = {
       ] },
       { id: 'channel', name: 'Where you sell', what: 'How customers buy', options: [
         { id: 'site', name: 'Your own website', cut: 0.12, fixed: 30000, setupWeeks: 1, reach: 1, note: 'You keep the customer and their data.' },
-        { id: 'nykaa', name: 'Nykaa and Amazon', cut: 0.3, fixed: 0, setupWeeks: 3, reach: 1.8, note: 'Marketplaces take about 30%, and bring most of the shoppers.' },
+        { id: 'nykaa', name: 'Beauty and general marketplaces', cut: 0.3, fixed: 0, setupWeeks: 3, reach: 1.8, note: 'Marketplaces take about 30%, and bring most of the shoppers.' },
       ] },
     ],
   },
