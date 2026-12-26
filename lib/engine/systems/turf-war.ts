@@ -177,7 +177,7 @@ export function turfAct__(a: any) {
     return;
   }
   if (!b.st) {
-    if (!(a.id in Turf.STANCES)) return 'bad choice';
+    if (!(a.id in Turf.STANCES) || (a.id === 'all' && !b.d2)) return 'bad choice';
     b.st = a.id as Turf.Stance;
     if (b.st === 'yield') finish(t);
     return;
@@ -303,7 +303,9 @@ export function turfView() {
             then: b.mv[b.rounds.length + 1] ? Turf.MOVES[b.mv[b.rounds.length + 1]] : null,
             lead: who ? { n: who.n, id: who.id, role: who.role } : null,
             over: b.over ? { ...b.over, took: b.over.took.map(nameOf), lost: b.over.lost.map(nameOf) } : null,
-            stances: (Object.keys(Turf.STANCES) as Turf.Stance[]).map((id) => ({ id, ...Turf.STANCES[id] })),
+            stances: (Object.keys(Turf.STANCES) as Turf.Stance[])
+              .filter((id) => id !== 'all' || b.d2)
+              .map((id) => ({ id, ...Turf.STANCES[id] })),
             hand: b.st && !b.over ? b.hand.map((p) => playView(t, s, p, who)) : [],
           }
         : null,

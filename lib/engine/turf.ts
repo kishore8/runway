@@ -152,9 +152,12 @@ export function deal(b: Battle, roll: () => number): Play[] {
 }
 export function start(t: Turf, city: string, roll: () => number): Battle {
   const list = CITIES[city], i = list.findIndex((x) => x.id === t.next);
-  /* the second prize is next door */
-  const near = [list[(i + 1) % 8], list[(i + 7) % 8]].sort((x, y) => Math.abs(50 - t.d[x.id]) - Math.abs(50 - t.d[y.id]))[0];
-  const b: Battle = { d: t.next, d2: near.id, mv: t.plan.slice(), hand: [], rounds: [], charge: 0, edge: t.ready ? 0.1 : 0 };
+  /* the second prize is the nearest one that is not yours already, so going all in always has something to win */
+  const near = list
+    .map((x, j) => ({ x, far: Math.min((j - i + 8) % 8, (i - j + 8) % 8) }))
+    .filter(({ x, far }) => far && t.held[x.id] !== 'you')
+    .sort((a, b) => a.far - b.far || t.d[b.x.id] - t.d[a.x.id])[0]?.x;
+  const b: Battle = { d: t.next, ...(near ? { d2: near.id } : {}), mv: t.plan.slice(), hand: [], rounds: [], charge: 0, edge: t.ready ? 0.1 : 0 };
   delete t.ready;
   b.hand = deal(b, roll);
   return b;

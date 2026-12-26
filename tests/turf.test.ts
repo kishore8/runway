@@ -63,6 +63,16 @@ test('a held district does not flicker on the line: it slips a good way before i
   for (let m = 0; m < 24; m++) Turf.month(t, C, all(20), 0.4);
   assert.equal(t.held[id], 'rival');
 });
+test('going all in always offers a district you do not hold', () => {
+  for (let k = 1; k < 60; k++) {
+    const r = dice(k), t = Turf.open(C, all(75), 0.3, 0, r), b = Turf.start(t, C, r);
+    if (b.d2) assert.notEqual(t.held[b.d2], 'you');
+    assert.notEqual(b.d2, b.d);
+  }
+  const r = dice(3), t = Turf.open(C, all(75), 0.3, 0, r);
+  for (const id in t.held) t.held[id] = 'you';
+  assert.equal(Turf.start(t, C, r).d2, undefined);
+});
 test('the eight slices of the map go round once, and each district has one', () => {
   for (const list of Object.values(Turf.CITIES)) {
     assert.equal(list.length, 8);
