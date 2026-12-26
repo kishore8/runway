@@ -229,3 +229,20 @@ begin
  ) then raise exception 'Wrong exact-day retention or duplicate action count'; end if;
 end $$;
 rollback;
+-- rivals who are other players' companies (036): one piece of news a day from one company, read once, gone with the company, and closed to players
+do $$
+declare a uuid; b uuid; u uuid := '00000000-0000-0000-0000-000000000001'; n int;
+begin
+  insert into public.games (user_id, state, company, sector, city, slot, status) values (u, '{}', 'Copy A', 'fintech', 'Bengaluru', 'main', 'ended') returning id into a;
+  insert into public.games (user_id, state, company, sector, city, slot, status) values (u, '{}', 'Copy B', 'fintech', 'Bengaluru', 'main', 'ended') returning id into b;
+  insert into public.rival_copies (game_id, user_id, company, sector, city, strength, body) values (a, u, 'Copy A', 'fintech', 'Bengaluru', 45, '{}');
+  insert into public.rival_reports (to_game, from_game, city, district, won, by) values (a, b, 'Bengaluru', 'hebbal', false, '{}');
+  insert into public.rival_reports (to_game, from_game, city, district, won, by) values (a, b, 'Bengaluru', 'jayanagar', false, '{}') on conflict (to_game, from_game, day) do nothing;
+  update public.rival_reports set seen = true where to_game = a and not seen;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'one company brought % pieces of news in a day', n; end if;
+  if has_table_privilege('authenticated', 'public.rival_copies', 'select') or has_table_privilege('anon', 'public.rival_reports', 'select') then raise exception 'players can read the rival tables'; end if;
+  delete from public.games where id in (a, b);
+  select (select count(*) from public.rival_copies) + (select count(*) from public.rival_reports) into n;
+  if n <> 0 then raise exception 'copies outlived their company'; end if;
+end $$;
