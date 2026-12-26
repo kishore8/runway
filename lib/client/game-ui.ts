@@ -8,6 +8,7 @@ import { founderMood, syncPortrait } from './character';
 import { crowd, traffic, frameCost } from './crowds';
 import { towerFloors } from './tower-floors';
 import { turfBattle, turfMap, turfStrip, turfVote } from './turf-screens';
+import { marketPage, marketStrip } from './market-screen';
 import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
@@ -7897,9 +7898,20 @@ function loop3D(t: any) {
       c.position.set(x, W.roadRadius < 14.9 + OFS ? 0.24 : 0.05, z);
       c.rotation.y = an;
     });
+    /* a cloud between the camera and the city would fill the screen: hide it until it has drifted past */
+    const eye = W.cam.position,
+      dx = W.tgt.x - eye.x,
+      dy = W.tgt.y - eye.y,
+      dz = W.tgt.z - eye.z,
+      len = dx * dx + dy * dy + dz * dz || 1;
     W.clouds.forEach((c: any) => {
       c.position.x += dt * 0.8;
       if (c.position.x > 110) c.position.x = -110;
+      const p = c.position,
+        k = ((p.x - eye.x) * dx + (p.y - eye.y) * dy + (p.z - eye.z) * dz) / len,
+        off = Math.hypot(eye.x + dx * k - p.x, eye.y + dy * k - p.y, eye.z + dz * k - p.z);
+      /* k is how far along the view it is (0 the camera, 1 what it looks at); the view widens as it goes */
+      c.visible = k <= 0 || k >= 1 || off > 12 + 0.72 * k * Math.sqrt(len);
     });
     W.geoW.forEach((m: any) => {
       m.map.offset.x += dt * 0.012;
@@ -9617,7 +9629,13 @@ function nowHTML() {
     nd = E.needSpots() || [];
   } catch (e) {}
   if (!nd.length) return '';
-  return `<div class="now-strip" role="status"><span class="now-h">Right now</span>${nd.map((x: any) => `<button class="now-item" data-act="${x.k === 'r' ? 'team' : x.here ? 'tile' : 'needBuild'}" data-v="${x.here || x.k === 'r' ? x.i : x.t}"><span>${esc(x.why)}</span><b>${esc(needAction(x))}</b></button>`).join('')}</div>`;
+  /* the same two needs come back every month in a grown company: offer to hand them over, where they are read */
+  const O = E.ordersInfo(),
+    hand =
+      !O.hire && !O.build && hqL() >= 5 && S.clim
+        ? '<button class="now-item" data-act="ordersOn"><span>The same upkeep, every month. Your team can do it and keep nine months of cash.</span><b>Let the team handle hiring and upgrades</b></button>'
+        : '';
+  return `<div class="now-strip" role="status"><span class="now-h">Right now</span>${hand}${nd.map((x: any) => `<button class="now-item" data-act="${x.k === 'r' ? 'team' : x.here ? 'tile' : 'needBuild'}" data-v="${x.here || x.k === 'r' ? x.i : x.t}"><span>${esc(x.why)}</span><b>${esc(needAction(x))}</b></button>`).join('')}</div>`;
 }
 function hudHTML() {
   const ph = S.phase;
@@ -13870,13 +13888,13 @@ function render() {
     );
     setHTML(
       $('#below'),
-      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
+      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${marketStrip(marketSeen(), turfKit)}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
     );
     setHTML(
       $('#side'),
       `<h3>${esc(S.co)} on the stock exchange</h3><div class="stat2"><div><span class="muted">Share price</span><b>${esc(countryInfo(S).sym)}${(S.px || 0).toFixed(2)}</b></div><div><span class="muted">Since IPO</span><b class="${chg < 0 ? 'neg' : ''}">${chg >= 0 ? '+' : ''}${Math.round(chg * 100)}%</b></div><div><span class="muted">Market cap</span><b>${money(S.mcap || 0)}</b></div><div><span class="muted">Your stake</span><b>${money(((S.mcap || 0) * S.own) / 100)}</b></div></div>
    ${pxChart()}${retirementNote()}<p class="muted">Q${(S.qn || 0) + 1} results in ${qin}s · guidance ${Math.round((S.guide || 0) * 100)}% growth · ${S.beats || 0} beat${S.beats === 1 ? '' : 's'} in a row${S.weak ? ' · <b style="color:var(--red)">the board is worried</b>' : ''}</p>
-   <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="buyback">Buy back shares</button><button class="btn alt" data-act="cityMenu" ${cd ? 'disabled' : ''}>New city</button><button class="btn alt" data-act="askRetire">Retire</button></div>
+   <div class="row" style="margin-bottom:8px"><button class="btn alt" data-act="buyback" ${E.buybackIn() ? 'disabled' : ''}>${E.buybackIn() ? `Buyback in ${E.buybackIn()} mo` : 'Buy back shares'}</button><button class="btn alt" data-act="cityMenu" ${cd ? 'disabled' : ''}>New city</button><button class="btn alt" data-act="askRetire">Retire</button></div>
    <div class="stat2"><div><span class="muted">${cd ? 'Next big move' : 'Builders free'}</span><b id="cdt"></b></div></div>
    ${keepsHTML()}${spark()}${finMini()}<h3>Company feed</h3>${feed()}`,
     );
@@ -13933,7 +13951,7 @@ function render() {
     );
     setHTML(
       $('#below'),
-      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${load >= 0.98 && SIDEOFF ? `<button class="btn sm capacity-link" data-act="capacityList">${load >= 1 ? 'At capacity' : 'Almost full'} · Expand</button>` : ''}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
+      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${marketStrip(marketSeen(), turfKit)}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${load >= 0.98 && SIDEOFF ? `<button class="btn sm capacity-link" data-act="capacityList">${load >= 1 ? 'At capacity' : 'Almost full'} · Expand</button>` : ''}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
     );
     setHTML(
       $('#side'),
@@ -16112,7 +16130,7 @@ function campusLink(t?: string) {
 const turfKit = { esc, money, face: (id: string, z: number, n: string) => faceSVG(id, z, '', n) };
 function turfNow(): any {
   try {
-    return E.turfView();
+    return E.turfView(vcity());
   } catch (e) {
     return null;
   }
@@ -16127,8 +16145,23 @@ function turfBattleHTML() {
   if (key !== TURFKEY) {
     TURFKEY = key;
     TURFAT = Date.now();
+    /* a fight in another city is seen in that city */
+    if (v && v.city !== vcity() && S.cities.includes(v.city)) {
+      VC = v.city;
+      if (W.on) W.tkey = '';
+      setTimeout(render, 0);
+    }
   }
   return turfBattle(v, turfKit);
+}
+/* The Market: what everybody is in, and (asked for when the page opens) how everybody did */
+let MKDATA: any;
+function marketSeen(): any {
+  try {
+    return E.marketView();
+  } catch {
+    return null;
+  }
 }
 function turfHTML() {
   const v = turfNow();
@@ -16139,14 +16172,13 @@ function turfHTML() {
 const TURF_PAINT: Record<string, number> = { you: 0xffb52e, rival: 0x6b3fe0, open: 0xf2f4f8 };
 /* which side holds the ground at a point of the city on screen, or null when nobody is fighting over it */
 function turfSides(): string[] | null {
-  if (S.phase !== 'hq' || vci() !== 0) return null;
-  const v = turfNow();
-  return v ? v.list.map((d: any) => d.side) : null;
+  const v = S.phase === 'hq' ? turfNow() : null;
+  return v && v.city === vcity() ? v.list.map((d: any) => d.side) : null;
 }
 /* a tall flag in every district: a square one is yours, a swallow-tail is theirs, half-mast is contested */
 function turfFlags(R: number) {
   const v = turfNow();
-  if (!v || vci() !== 0) return;
+  if (!v || v.city !== vcity()) return;
   v.list.forEach((d: any, i: number) => {
     const a = (i * Math.PI) / 4,
       k = (R + 5.6) / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))),
@@ -16423,7 +16455,7 @@ function renderModal() {
   } else if (M.k === 'team') {
     const room = deskRoom(),
       full = !room.hq && !room.city;
-    h = `<h2>Hire your team</h2>${!room.hq && !full ? '<div class="hire-full">HQ is full. Branch desks are available for local roles only.<button class="btn sm" data-act="bldList">Add HQ capacity</button></div>' : ''}${full ? `<div class="hire-full"><b>All ${seats()} desks are full.</b> Upgrade HQ or a city office, or open a work building, to hire anyone else.<button class="btn sm" data-act="bldList">See buildings</button></div>` : ''}${E.staffN() > 0 ? `<p class="hire-tip"><b>${fmt(heads() + E.staffN())} people work at ${esc(S.co)}.</b> You choose ${fmt(heads())} of them, the key hires at the desks below. The other ${fmt(E.staffN())} are the wider team in operations, sales and support. They come and go with your revenue, do not use desks, and are already in payroll (${money(E.staffCost())} a month).</p>` : ''}${seatsHTML()}<p class="hire-sum">Key hires: ${heads()} of ${seats()} desks filled${S.pend.length ? `, ${S.pend.length} serving notice` : ''} · payroll ${money(payroll())}/month</p><div class="fn">${(() => {
+    h = `<h2>Hire your team</h2>${!room.hq && !full ? '<div class="hire-full">HQ is full. Branch desks are available for local roles only.<button class="btn sm" data-act="bldList">Add HQ capacity</button></div>' : ''}${full ? `<div class="hire-full"><b>All ${seats()} desks are full.</b> ${hqL() >= 7 ? 'A team floor on your tower adds eight desks. Upgrading a city office adds some too.' : 'Upgrade HQ or a city office, or open a work building, to hire anyone else.'}<button class="btn sm" data-act="bldList">See buildings</button></div>` : ''}${E.staffN() > 0 ? `<p class="hire-tip"><b>${fmt(heads() + E.staffN())} people work at ${esc(S.co)}.</b> You choose ${fmt(heads())} of them, the key hires at the desks below. The other ${fmt(E.staffN())} are the wider team in operations, sales and support. They come and go with your revenue, do not use desks, and are already in payroll (${money(E.staffCost())} a month).</p>` : ''}${seatsHTML()}<p class="hire-sum">Key hires: ${heads()} of ${seats()} desks filled${S.pend.length ? `, ${S.pend.length} serving notice` : ''} · payroll ${money(payroll())}/month</p><div class="fn">${(() => {
       const bi = bizInfo();
       return fnFold(
         'How hiring works',
@@ -16550,7 +16582,7 @@ function renderModal() {
   ${p ? `<p class="muted">Holding ${p.u === '₹' ? money(b.s) : fmt(b.s) + ' leads'} of ${p.u === '₹' ? money(p.c) : fmt(p.c)} · ${p.u === '₹' ? money(p.r * 60) + '/min' : fmt(p.r * 60) + ' leads/min'}</p>` : ''}
   ${b.up ? `<p><b>${b.lvl ? 'Upgrading' : 'Building'}…</b> ready ${esc(clkLeft(b.up - S.clock))}</p>` : ''}
   <div class="row">${p ? `<button class="btn" data-act="collect" data-v="${b.i}" ${b.s < 1 ? 'disabled' : ''}>Collect</button>` : ''}
-  ${b.up || b.queued ? '' : `<button class="btn ${p ? 'alt' : ''}${queueFull() || mx || S.cash < c || spendOf('upgrade', b.i)?.blocked ? '' : spendCls('upgrade:' + b.i, spendOf('upgrade', b.i))}" data-act="upgrade" data-v="${b.i}" ${queueFull() || mx || S.cash < c || spendOf('upgrade', b.i)?.blocked ? 'disabled' : ''}>${queueFull() ? 'Queue full' : mx ? (br ? 'Upgrade main HQ first' : b.t === 'hq' ? 'Complete' : bc !== S.city ? 'Upgrade the office first' : 'Upgrade HQ first') : spendLabel('upgrade:' + b.i, `${busy() >= S.builders ? 'Queue upgrade' : 'Upgrade'} · ${money(c)} · ${upTime(n)}s`, S.cash < c ? null : spendOf('upgrade', b.i), 'Upgrade')}</button>`}
+  ${b.up || b.queued ? '' : `<button class="btn ${p ? 'alt' : ''}${queueFull() || mx || S.cash < c || spendOf('upgrade', b.i)?.blocked ? '' : spendCls('upgrade:' + b.i, spendOf('upgrade', b.i))}" data-act="upgrade" data-v="${b.i}" ${queueFull() || mx || S.cash < c || spendOf('upgrade', b.i)?.blocked ? 'disabled' : ''}>${queueFull() ? 'Queue full' : mx ? (br ? 'Upgrade main HQ first' : b.t === 'hq' ? 'Complete' : bc !== S.city ? 'Upgrade the office first' : hqL() >= 7 ? 'Add tower floors first' : 'Upgrade HQ first') : spendLabel('upgrade:' + b.i, `${busy() >= S.builders ? 'Queue upgrade' : 'Upgrade'} · ${money(c)} · ${upTime(n)}s`, S.cash < c ? null : spendOf('upgrade', b.i), 'Upgrade')}</button>`}
   <button class="btn alt" data-act="close">Close</button></div>${b.t === 'hq' && b.i < PLOT ? towerPanel() : ''}`;
   } else if (M.k === 'attack')
     h = `<h2>Take on a rival brand</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p>${campaignSummary()}<div class="blist">${M.rv
@@ -16692,8 +16724,9 @@ function renderModal() {
  ${retirementNote()}<button class="btn" data-act="close">Lead the public company</button>
  <p class="muted">To win at retirement, keep service out of trouble and maintain the main board profit record. Report every three months. Two consecutive quarters below 45% of the listing price cost you control if you own under 26% or investors hold at least three seats.</p>`;
   else if (M.k === 'qtr')
-    h = `<span class="muted">Quarterly results · Q${S.qn}</span><h2>${M.beat ? 'You beat expectations' : 'You missed expectations'}</h2><p style="font-size:17px">Revenue ${M.g >= 0 ? 'grew' : 'fell'} ${Math.abs(Math.round(M.g * 100))}% against the ${Math.round(M.guide * 100)}% you promised. The stock ${M.move >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(M.move * 100))}% to ${money(S.px || 0)}.${M.rating ? ` Analysts now say <b>${M.rating}</b>.` : ''}</p>${M.value ? `<p>Buyers stepped in and lifted the price ${Math.max(1, Math.round(M.value * 100))}%. ${esc(S.co)} was worth less on the market than the cash and profits behind it.</p>` : ''}${M.sting ? `<p class="red">It would have been ${Math.round(-M.sting * 100)}% better, but the market can see your customers leaving. Fix service.</p>` : ''}${M.warn && (S.own < 26 || S.boardSeats >= 3) ? '<p class="red">Close below 45% of the listing price again next quarter and the board will replace you.</p>' : ''}${retirementNote()}<h3>What growth will you promise for next quarter?</h3><div class="choices"><button class="btn alt" data-act="guide" data-v="0">Play it safe: 3%<small>Easy to beat, but hype falls today</small></button><button class="btn" data-act="guide" data-v="1">Steady: 6%<small>Nobody is surprised either way</small></button><button class="btn alt" data-act="guide" data-v="2">Ambitious: 10%<small>Hype rises today, but harder to beat and a miss costs you the price</small></button></div>`;
+    h = `<span class="muted">Quarterly results · Q${S.qn}</span><h2>${M.beat ? 'You beat expectations' : 'You missed expectations'}</h2><p style="font-size:17px">Revenue ${M.g >= 0 ? 'grew' : 'fell'} ${Math.abs(Math.round(M.g * 100))}% against the ${Math.round(M.guide * 100)}% you promised. The stock ${M.move >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(M.move * 100))}% to ${money(S.px || 0)}.${M.rating ? ` Analysts now say <b>${M.rating}</b>.` : ''}</p>${M.value ? `<p>Buyers stepped in and lifted the price ${Math.max(1, Math.round(M.value * 100))}%. ${esc(S.co)} was worth less on the market than the cash and profits behind it.</p>` : ''}${M.sting ? `<p class="red">It would have been ${Math.round(-M.sting * 100)}% better, but the market can see your customers leaving. Fix service.</p>` : ''}${M.warn && (S.own < 26 || S.boardSeats >= 3) ? '<p class="red">Close below 45% of the listing price again next quarter and the board will replace you.</p>' : ''}${retirementNote()}<h3>What growth will you promise for next quarter?</h3><div class="choices"><button class="btn alt" data-act="guide" data-v="0">Play it safe: 3%<small>Easy to keep. The price falls 5% today, and there is little left to surprise them with</small></button><button class="btn" data-act="guide" data-v="1">Steady: 6%<small>Nothing happens today. Keeping it pays, breaking it hurts</small></button><button class="btn alt" data-act="guide" data-v="2">Ambitious: 10%<small>The price rises 3% today. Keep it and it pays most, break it and it falls hardest</small></button></div>`;
   else if (M.k === 'turf') h = LM === M ? turfMap(turfNow(), turfKit) : turfBattleHTML();
+  else if (M.k === 'theMarket') h = marketPage(marketSeen(), MKDATA, turfKit);
   else if (M.k === 'turfvote') h = turfVote(turfNow(), turfKit);
   else if (M.k === 'retire') {
     const L = empireInfo(S).legacy;
@@ -18064,6 +18097,11 @@ const A: any = {
     await send({ type: 'financeRule', p: Number(v) });
     renderModal();
   },
+  ordersOn: async () => {
+    await send({ type: 'orders', id: 'hire', p: 9 });
+    await send({ type: 'orders', id: 'build', p: 9 });
+    toast('Done. Change it any time in Finances, under Plan.');
+  },
   orders: async (v: string) => {
     const [id, n] = String(v).split(':');
     await send({ type: 'orders', id, p: Number(n) });
@@ -18514,10 +18552,28 @@ const A: any = {
     LM = { k: 'turf' };
     renderModal();
   },
+  theMarket: () => {
+    MKDATA = undefined;
+    LM = { k: 'theMarket' };
+    renderModal();
+    fetch('/api/market')
+      .then((r) => r.json())
+      .then((j) => (MKDATA = j.market || null))
+      .catch(() => (MKDATA = null))
+      .then(() => LM?.k === 'theMarket' && renderModal());
+  },
+  turfCity: (v: any) => {
+    LM = null;
+    A.goCity(v);
+  },
   turfPlay: (v: any) => {
     const b = turfNow()?.battle;
     if (b && Date.now() - TURFAT < 600) return;
     send({ type: 'turf', id: v, ...(b && b.st && !b.over ? { i: b.no } : {}) });
+  },
+  turfMove: (v: any) => {
+    const f = turfNow()?.front ?? -1;
+    send({ type: 'founderMove', id: v, ...(f >= 0 ? { on: true, k: f } : {}) });
   },
   buyback: () => send({ type: 'buyback' }),
 

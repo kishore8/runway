@@ -1,0 +1,112 @@
+import test, { beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { db } from './stubs/routes.ts';
+import * as Mk from '../lib/engine/the-market.ts';
+import * as E from '../lib/engine/core.ts';
+import { CODE_LASTS, deskDoor } from '../lib/game/desk-door.ts';
+import { play } from './sim.ts';
+
+const desk: any = await import('../lib/game/market-desk.ts');
+const lib: any = await import('../lib/game/the-market.ts');
+const T = E.SECTORS.map((s: any) => s.id);
+
+/* ---- who may open the desk ---- */
+const now0 = 1_800_000_000_000, ok = { emails: 'desk@example.com', now: now0, plays: false, aal: 'aal2', codeAt: now0 - 1000, user: { id: 'u', email: 'Desk@Example.com', confirmed: true, factors: ['f1'] } };
+test('the desk opens only when everything holds', () => {
+  assert.equal(deskDoor(ok).step, 'open');
+  assert.equal(deskDoor({ ...ok, emails: '' }).step, 'closed');
+  assert.equal(deskDoor({ ...ok, emails: undefined }).step, 'closed');
+  assert.equal(deskDoor({ ...ok, user: null }).step, 'signin');
+  assert.equal(deskDoor({ ...ok, user: { ...ok.user, email: 'player@example.com' } }).step, 'refused');
+  assert.equal(deskDoor({ ...ok, user: { ...ok.user, confirmed: false } }).step, 'refused');
+  assert.equal(deskDoor({ ...ok, plays: true }).step, 'refused', 'an account that plays is refused');
+  assert.equal(deskDoor({ ...ok, plays: undefined }).step, 'refused', 'not knowing whether it plays keeps the door shut');
+  assert.equal(deskDoor({ ...ok, user: { ...ok.user, factors: [] } }).step, 'setup');
+  assert.equal(deskDoor({ ...ok, aal: 'aal1' }).step, 'code');
+  assert.equal(deskDoor({ ...ok, codeAt: 0 }).step, 'code');
+  assert.equal(deskDoor({ ...ok, codeAt: now0 - CODE_LASTS - 1 }).step, 'code', 'an old code is asked for again');
+});
+
+/* ---- what may be sent ---- */
+const draft = Mk.IDEAS[4], by = { id: 'u', email: 'desk@example.com' };
+const counts = (n: number) => { db.rpcs.market_reach = () => [{ sector: 'qcom', companies: n, at_risk: 2 }, { sector: draft.up[0], companies: 7, at_risk: 3 }, { sector: 'nope', companies: 4, at_risk: 4 }]; };
+beforeEach(() => { db.reset(); lib.forgetMarket(); });
+test('every idea can be sent as it is, and a one-sided or oversized one cannot', () => {
+  for (const i of Mk.IDEAS) assert.deepEqual(Mk.marketProblems(i, T), [], i.title);
+  assert.ok(Mk.marketProblems({ ...draft, up: [] }, T).length);
+  assert.ok(Mk.marketProblems({ ...draft, up: draft.down }, T).length);
+  assert.ok(Mk.marketProblems({ ...draft, pct: 60 }, T).length);
+  assert.ok(Mk.marketProblems({ ...Mk.IDEAS[0], turf: 'attack' }, T).length);
+});
+test('the preview counts the losing side, its risk, and nobody by name', async () => {
+  counts(40);
+  const r = await desk.check(draft);
+  assert.deepEqual(r, { wrong: [], reach: { all: 51, up: 7, down: 40, other: 4, risk: 2 } });
+});
+test('an event that would be about a handful of companies is refused', async () => {
+  counts(1);
+  const r = await desk.send(draft, by);
+  assert.match(r.wrong[0], /never about one player/); assert.equal(db.rows('market_events').length, 0);
+});
+test('sending writes the log first, waits ten minutes, and one runs at a time', async () => {
+  counts(40);
+  const t = Date.now(), r = await desk.send(draft, by, t);
+  assert.ok(r.id); const [e] = db.rows('market_events');
+  assert.equal(Date.parse(e.starts_at) - t, desk.HOLD_MS);
+  assert.equal(db.rows('market_log')[0].what, 'sent'); assert.equal(db.rows('market_log')[0].who, by.email);
+  assert.match((await desk.send(Mk.IDEAS[5], by, t)).wrong.join(' '), /still running/);
+});
+test('nothing is sent when the log cannot be written', async () => {
+  counts(40); db.fail = (q) => (q.table === 'market_log' ? 'no' : null);
+  await assert.rejects(() => desk.send(draft, by)); assert.equal(db.rows('market_events').length, 0);
+});
+
+/* ---- inside a company ---- */
+let grown: any = null;
+play(9001, 'diligent', 'upi', 'Bengaluru', 2026, 'in', undefined, { maxMi: 40, onStep: (s: any) => { if (!grown && s.phase === 'hq' && s.mi >= 32 && !s.pending) grown = structuredClone(s); } });
+const co = () => { const s = structuredClone(grown); s.hold = 1; s.pendingEv = null; s.endQ = []; return s; };
+const ev = (o: any = {}) => ({ id: 'e1', ...draft, turf: null, ...o });
+const news = (s: any, live: any[], gone: string[] = []) => (E as any).marketNews(s, { live, gone }, s.ts + 5).state;
+const month = (s: any, log?: any[]) => {
+  for (let k = 0; k < 14 && s.pending; k++) { const p = s.pending, r = (E as any).act(s, p.k === 'event' ? { type: 'ev', i: 0 } : p.k === 'qtr' ? { type: 'guide', i: 0 } : p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, s.ts + 500); s = r.state; if (r.error) { s = structuredClone(s); s.pending = null; } }
+  const r = (E as any).act(s, { type: 'endMonth' }, s.ts + 1000); log?.push(...r.events); return r.state;
+};
+const answer = (s: any, i: number) => { const r = (E as any).act(s, { type: 'ev', i }, s.ts + 500); assert.ok(!r.error, r.error); return r.state; };
+
+test('it warns first, the answer is remembered, it lands a month or two later, and it ends', () => {
+  const s0 = co(), s = news(s0, [ev()]);
+  assert.equal(s.pending?.k, 'event'); assert.equal(s.pending.e.c.length, 3);
+  assert.equal(s.users, s0.users); assert.equal(s.mkt.at, s0.mi + draft.warn);
+  let a = answer(s, 0); assert.equal(a.mkt.prep, 'half'); assert.ok(a.cash < s.cash);
+  const seen: any[] = [];
+  for (let i = 0; i < 14 && a.mkt; i++) a = month(a, seen);
+  const mk = seen.filter((e) => e.t === 'mkt');
+  assert.deepEqual(mk.map((e) => e.on), ['hit', 'done']); assert.equal(mk[0].side, 'down'); assert.ok(mk[0].v0 > 0);
+  assert.equal(a.mktDone.length, 1);
+  assert.equal(news(a, [ev()]).mkt, null, 'the same one never comes twice');
+});
+test('getting ready is worth something, and costs something', () => {
+  for (const side of ['down'] as const) { const l = (prep: any) => Mk.landing({ side, pct: 20, months: 4, prep }); assert.ok(l('half').costs < l('turn').costs && l('turn').costs < l('ride').costs); assert.ok(Math.abs(l('turn').users) < Math.abs(l('half').users)); }
+  for (const s of ['up', 'down'] as const) for (const c of Mk.warning(ev(), s, { co: 'A', users: 'users', costs: 1e6, rival: 'R', money: String })!.c) assert.ok(c.con?.length || JSON.stringify(c.fx || {}).includes('-'), c.l);
+});
+test('no event takes more than the cap, whatever was typed', () => {
+  const l = Mk.landing({ side: 'down', pct: 500, months: 4, prep: 'ride' });
+  assert.ok(l.costs <= Mk.CAP.costs && -l.users <= Mk.CAP.users && -l.px <= Mk.CAP.px);
+});
+test('taken back before it lands, it does not happen; taken back after, it runs on', () => {
+  const s = answer(news(co(), [ev()]), 1), off = news(s, [], ['e1']);
+  assert.equal(off.mkt, null); assert.equal(off.users, s.users); assert.match(off.inbox.map((m: any) => m.title).join(), /did not happen/);
+  let a = s; for (let i = 0; i < 6 && !a.mkt?.on; i++) a = month(a);
+  assert.ok(a.mkt.on); assert.ok(news(a, [], ['e1']).mkt);
+});
+test('a trade it does not touch only hears about it, and a young company hears nothing', () => {
+  const s = co(), other = news(s, [ev({ up: ['coffee'], down: ['shoes'] })]);
+  assert.ok(!other.mkt); assert.ok(!other.pending); assert.equal(other.users, s.users);
+  const y = co(); y.mi = 5; assert.ok(!news(y, [ev()]).mkt);
+});
+test('a boss event can bring every rival at once', () => {
+  const s = co(); Object.assign(s.b.find((b: any) => b.t === 'hq'), { lvl: 7, up: 0 });
+  let a = month(s); assert.ok(a.turf); a.pending = null; a.pendingEv = null; a.endQ = []; a.turf.at = a.mi + 9; a.turf.peace = a.mi + 9;
+  a = answer(news(a, [ev({ turf: 'attack', warn: 1 })]), 0); a = month(a);
+  assert.ok(a.mkt.on); assert.ok(a.turf.at <= a.mi + 1); assert.equal(a.turf.peace, undefined);
+});

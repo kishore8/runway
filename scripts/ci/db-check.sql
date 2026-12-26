@@ -229,3 +229,57 @@ begin
  ) then raise exception 'Wrong exact-day retention or duplicate action count'; end if;
 end $$;
 rollback;
+-- rivals who are other players' companies (036): one piece of news a day from one company, read once, gone with the company, and closed to players
+do $$
+declare a uuid; b uuid; u uuid := '00000000-0000-0000-0000-000000000001'; n int;
+begin
+  insert into public.games (user_id, state, company, sector, city, slot, status) values (u, '{}', 'Copy A', 'fintech', 'Bengaluru', 'main', 'ended') returning id into a;
+  insert into public.games (user_id, state, company, sector, city, slot, status) values (u, '{}', 'Copy B', 'fintech', 'Bengaluru', 'main', 'ended') returning id into b;
+  insert into public.rival_copies (game_id, user_id, company, sector, city, strength, body) values (a, u, 'Copy A', 'fintech', 'Bengaluru', 45, '{}');
+  insert into public.rival_reports (to_game, from_game, city, district, won, by) values (a, b, 'Bengaluru', 'hebbal', false, '{}');
+  insert into public.rival_reports (to_game, from_game, city, district, won, by) values (a, b, 'Bengaluru', 'jayanagar', false, '{}') on conflict (to_game, from_game, day) do nothing;
+  update public.rival_reports set seen = true where to_game = a and not seen;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'one company brought % pieces of news in a day', n; end if;
+  if has_table_privilege('authenticated', 'public.rival_copies', 'select') or has_table_privilege('anon', 'public.rival_reports', 'select') then raise exception 'players can read the rival tables'; end if;
+  delete from public.games where id in (a, b);
+  select (select count(*) from public.rival_copies) + (select count(*) from public.rival_reports) into n;
+  if n <> 0 then raise exception 'copies outlived their company'; end if;
+end $$;
+-- The Market (037): the preview counts the right companies, the table is right, the log is final, and players can read none of it
+do $$
+declare u uuid := '00000000-0000-0000-0000-0000000000f7'; e uuid; a uuid; b uuid; n bigint; k bigint; j jsonb; t text;
+begin
+  insert into auth.users (id, email) values (u, 'market@example.com');
+  insert into public.games (user_id, state, company, sector, city, slot, status) values (u, '{"phase":"hq","mi":30,"cash":100,"fin":{"months":[{"net":-10,"ops":200}]}}', 'Thin Co', 'mktest', 'Pune', 'season', 'active') returning id into a;
+  select companies, at_risk into n, k from public.market_reach(20, 4) where sector = 'mktest';
+  if n <> 1 or k <> 1 then raise exception 'a thin company should be counted once and at risk: % %', n, k; end if;
+  select at_risk into k from public.market_reach(0, 1) where sector = 'mktest';
+  if k <> 0 then raise exception 'no rise should put nobody at risk'; end if;
+  update public.games set state = jsonb_set(state, '{mi}', '4') where id = a;
+  if exists (select 1 from public.market_reach(20, 4) where sector = 'mktest') then raise exception 'a company in its first year was counted'; end if;
+  insert into public.games (user_id, state, company, sector, city, slot, status, ending) values (u, '{}', 'Gone Co', 'mktest', 'Pune', 'main', 'ended', 'broke') returning id into b;
+  insert into public.market_events (kind, title, body, up, down, pct, months, warn, starts_at, ends_at) values ('boss', 'Test', 'Something is coming.', '{coffee}', '{shoes}', 18, 4, 2, now(), now() + interval '1 day') returning id into e;
+  insert into public.market_results (event_id, game_id, user_id, company, city, side, pct, done_at) values (e, a, u, 'Thin Co', 'Pune', 'down', 12.5, now()), (e, b, u, 'Gone Co', 'Pune', 'down', null, null);
+  j := public.market_board(e);
+  if (j->>'met')::int <> 2 or (j->>'through')::int <> 1 or (j->>'under')::int <> 1 or j->'top'->0->>'company' <> 'Thin Co' then raise exception 'the table is wrong: %', j; end if;
+  if j::text like '%' || u::text || '%' then raise exception 'the table gives away a player id'; end if;
+  begin
+    insert into public.market_events (kind, title, body, up, down, pct, months, warn, starts_at, ends_at) values ('boss', 'Test', 'Something is coming.', '{coffee}', '{coffee}', 18, 4, 2, now(), now() + interval '1 day');
+    raise exception 'a trade could win and lose at once' using errcode = 'P0002';
+  exception when check_violation then null; end;
+  insert into public.market_log (who, what) values ('ci@example.com', 'opened');
+  foreach t in array array['update public.market_log set who = ''x''', 'delete from public.market_log', 'truncate public.market_log'] loop
+    begin
+      execute t;
+      raise exception 'the log let this through: %', t using errcode = 'P0002';
+    exception when raise_exception then null; end;
+  end loop;
+  foreach t in array array['market_events', 'market_results', 'market_log'] loop
+    if has_table_privilege('authenticated', 'public.' || t, 'select') or has_table_privilege('anon', 'public.' || t, 'select') then raise exception 'players can read %', t; end if;
+  end loop;
+  if has_function_privilege('authenticated', 'public.market_reach(int,int)', 'execute') or has_function_privilege('anon', 'public.market_board(uuid)', 'execute') then raise exception 'players can call the desk functions'; end if;
+  delete from public.market_events where id = e;
+  delete from public.games where id in (a, b);
+  delete from auth.users where id = u;
+end $$;

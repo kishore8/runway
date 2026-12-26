@@ -55,7 +55,8 @@ const inr = (n: number) => (n >= 1e7 ? `₹${+(n / 1e7).toFixed(2)}Cr` : n >= 1e
 const RICH = { co: 'A strong company', users: 'customers', cash: 9e8, costs: 6e6, runway: 40, profitable: true, heads: 60, price: 1, rival: 'Dhadaak', rivalStr: 0.6, money: inr };
 const POOR = { ...RICH, co: 'A company in trouble', cash: 4e6, costs: 2e6, runway: 2.5, profitable: false, heads: 9 };
 
-export default function MarketDesk({ sectors }: { sectors: { id: string; name: string }[] }) {
+/** `desk`: used on /desk, behind its own sign-in, instead of the older admin page. */
+export default function MarketDesk({ sectors, desk = false }: { sectors: { id: string; name: string }[]; desk?: boolean }) {
   const [f, setF] = useState<(typeof IDEAS)[number] & { days: number; every: Every; stage: string }>({ ...IDEAS[0], days: 14, every: 'once', stage: 'all' });
   const [choices, setChoices] = useState<StoryChoice[]>(START);
   const story = f.kind === 'story', wrong = [...(f.title.trim().length < 4 ? ['Write a headline.'] : []), ...(f.body.trim().length < 10 ? ['Write what the player reads.'] : []), ...(story ? problems({ c: choices }) : [])];
@@ -67,7 +68,7 @@ export default function MarketDesk({ sectors }: { sectors: { id: string; name: s
   const call = async (body?: object) => {
     setBusy(true); setMsg('');
     try {
-      const r = await fetch('/api/admin/shocks', body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+      const r = await fetch(desk ? '/api/desk' : '/api/admin/shocks', body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(desk ? { op: 'news', body } : body) } : undefined);
       const j = await r.json();
       if (!r.ok) setMsg(j.error || 'That did not work. Try again.');
       else { setRows(j.shocks || []); if (body) setMsg('op' in body && (body as any).op === 'send' ? 'Sent. Players meet it the next time they open the game.' : 'Stopped. Companies that already decided keep their result.'); }

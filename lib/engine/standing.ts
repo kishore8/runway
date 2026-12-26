@@ -31,6 +31,10 @@ export function fits(x: { cash: number; cost: number; burn: number; addBurn?: nu
 export const TELL_EVERY = 6;
 export const shouldTell = (o: Orders | null | undefined, key: string, mi: number) => mi - ((o && o.told && o.told[key]) ?? -99) >= TELL_EVERY;
 
+/** Up to this many hires and upgrades in one month, as long as each round of them is pocket change: under a thousandth of the cash. */
+export const MANY = 4;
+export const small = (spent: number, cash: number) => spent > 0 && cash > 0 && spent <= cash * 0.001;
+
 /** An upgrade nobody asked for goes through under orders only when it is modest: a quarter of the cash or less. */
 export const MODEST = 0.25;
 export const modest = (cost: number, cash: number) => cost > 0 && cash > 0 && cost <= cash * MODEST;

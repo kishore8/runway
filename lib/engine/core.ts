@@ -66,6 +66,7 @@ import { negotiation } from './negotiation.ts';
 import * as LS from './listing.ts';
 import * as Worth from './share-value.ts';
 import * as Tower from './tower.ts';
+import * as Guide from './guidance.ts';
 import * as Turf from './turf.ts';
 import { concerns, costMul, reaches, shockCard, type Shock } from './shock.ts';
 import { placesFor } from './first-place.ts';
@@ -5213,6 +5214,17 @@ export function ordersInfo() {
   return { hire: O.hire || 0, build: O.build || 0, floors: [...SO.FLOORS] };
 }
 function standingStep() {
+  /* A big company's upkeep is many small things. While each one is pocket change, the team works through several in a
+     month; anything that would be felt still goes one at a time. */
+  for (let k = 0; k < SO.MANY; k++) {
+    const c0 = S.cash,
+      n0 = (S.pend || []).length + busy();
+    standingOnce();
+    const spent = c0 - S.cash;
+    if ((S.pend || []).length + busy() <= n0 || !SO.small(spent, S.cash)) return;
+  }
+}
+function standingOnce() {
   if (!S.clim || S.phase !== 'hq' || QUIET || evOpen()) return;
   const O = S.orders;
   if (!O || (!O.hire && !O.build)) return;
@@ -6286,6 +6298,8 @@ function choose(i: any) {
     if (f2) setFlags(f2);
   }
   tradeHit(card.title, r.shock || ch.shock);
+  turfLean(r.turf || ch.turf);
+  marketPrep(ch.mkt);
   finishMonth(card, ch.l, r);
 }
 function finishMonth(card: any, pickL: any, r: any) {
@@ -7410,6 +7424,7 @@ function tick(dt: any, mode: any) {
       climStep();
       moraleStep();
       turfMonth();
+      marketMonth__();
       if (S.phase === 'over') return;
       if (S.insolv && S.phase === 'hq' && !offline) {
         S.insolv = 0;
@@ -10094,6 +10109,10 @@ function sidesOf(c: any, m?: any) {
     (c.shock.pct > 0 ? e.con! : e.pro!).push(
       `running costs ${c.shock.pct > 0 ? 'up' : 'down'} ${Math.abs(c.shock.pct)}% for ${c.shock.months} months`,
     );
+  if (c.turf)
+    (c.turf.v < 0 ? e.con! : e.pro!).push(
+      `districts that want ${Turf.FOCUS[c.turf.f as Turf.Focus]} lean to ${c.turf.v < 0 ? 'your rival' : 'you'}`,
+    );
   e.build = !!c.build;
   const role =
     c.hire ||
@@ -10615,6 +10634,9 @@ function evChoose1(i: any) {
     {
       /* news that hit the whole trade: the running costs move for some months (shock.ts) */
       tradeHit(M.e.title, r.shock || c.shock);
+      /* the rival's tricks: districts that care about something lean (founder-moves.ts) */
+      turfLean(r.turf || c.turf);
+      marketPrep(c.mkt);
     }
     if (c.bp) {
       const lr = lastM();
@@ -11658,11 +11680,10 @@ function marketTick__() {
 function quarter() {
   const base = S.qtrBase || 1,
     g = mrr() / base - 1,
-    beat = g >= S.guide,
-    surprise = Math.max(-0.25, Math.min(0.25, (g - S.guide) * 1.5));
+    beat = g >= S.guide;
   const value = Worth.lift(mcapNow(), shareBooks());
   const sting = Turf.sting(S.turf);
-  const move = (beat ? 0.05 + surprise : -0.07 + surprise) + value + sting;
+  const move = Guide.resultsMove(g, S.guide) + value + sting;
   S.px = Math.max(1, Math.round(S.px * (1 + move) * 100) / 100);
   S.pxHist.push(S.px);
   S.mcap = mcapNow();
@@ -11694,16 +11715,30 @@ function quarter() {
   snd(beat ? 'win' : 'bad');
 }
 function setGuide(i: any) {
-  const opts = [0.03, 0.06, 0.1];
-  S.guide = opts[i];
-  S.hype = clamp(S.hype + [-2, 0, 4][i]);
-  log(`New guidance: ${Math.round(S.guide * 100)}% revenue growth next quarter.`);
+  const day = Guide.DAY[i];
+  S.guide = Guide.PROMISES[i];
+  S.hype = clamp(S.hype + day.hype);
+  if (day.px) {
+    S.px = Math.max(1, Math.round(S.px * (1 + day.px) * 100) / 100);
+    S.pxHist.push(S.px);
+    S.mcap = mcapNow();
+  }
+  log(
+    `New guidance: ${Math.round(S.guide * 100)}% revenue growth next quarter.${day.px ? ` The share price ${day.px > 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(day.px * 100))}% on it.` : ''}`,
+  );
   setM(null);
 }
+/** Months until the next buyback may start. */
+export const buybackIn = () => Math.max(0, (S?.buyAt ?? 0) - (S?.mi || 0));
 function buyback() {
+  if (buybackIn())
+    return no(
+      `The last buyback is still being absorbed. The next one can start in ${buybackIn()} month${buybackIn() === 1 ? '' : 's'}.`,
+    );
   const c = Math.round(S.cash * 0.1);
   if (c < 1e6) return toast('Not enough cash for a buyback');
   S.cash -= OUT(c, 'buyback', 'Share buyback');
+  S.buyAt = (S.mi || 0) + Guide.BUYBACK_EVERY;
   const old = S.shares;
   S.shares = Math.max(SHARES * 0.5, old - Math.floor(c / S.px));
   S.own = Math.min(99, Math.round(((S.own * old) / S.shares) * 10) / 10);
@@ -15469,7 +15504,7 @@ export const ARCS = [
   {
     id: 'fk1',
     arc: ['The numbers', 1, 2],
-    when: () => S.goal >= 1 && S.goal < 4 && !fl('fake'),
+    when: () => S.goal >= 1 && S.goal < 4 && !S.listed && !fl('fake'),
     title: () => '"Everyone counts it that way"',
     lines: [
       [
@@ -15497,7 +15532,8 @@ export const ARCS = [
   {
     id: 'fk2',
     arc: ['The numbers', 2, 2],
-    when: () => fl('fake') && ago('fake') >= 6,
+    when: () =>
+      fl('fake') && ago('fake') >= 6 && !S.listed /* auditors for a new round: a listed company has no round */,
     title: () => 'Due diligence on your numbers',
     lines: [['rohan', "The new lead investor's auditors are going line by line through your revenue."]],
     text: 'Every number in every deck you have sent is being checked against your bank statements.',
@@ -15513,6 +15549,12 @@ export const ARCS = [
           fx: { hype: -20, own: -4, morale: -8 },
           t: 'They found the gap between the deck and the bank. The round goes ahead at a punishing price, and the story spreads.',
         },
+      },
+      {
+        l: 'Send only the pages they asked for',
+        fx: { hype: -5 },
+        con: ['the round takes longer, and they wonder what is on the other pages'],
+        t: 'They note the gaps politely, in writing. The round goes on, slower.',
       },
     ],
   },
@@ -17751,11 +17793,23 @@ import { RIVP, econStep, rivalBrain__ } from './systems/rivals.ts';
 import { AGENDA, boardStep__, deskFor, inboxHire } from './systems/investor-memory.ts';
 export { trackInfo } from './systems/investor-memory.ts';
 /* ---------- the fight for the city, after HQ level 7: rules in turf.ts, the company's side in systems/turf-war.ts ---------- */
-import { turfAct__, turfMonth__, turfOpen__ } from './systems/turf-war.ts';
+import { marketMonth__, marketNews__, marketPrep } from './systems/the-market.ts';
+import {
+  foeReports,
+  foesFound,
+  founderMove__,
+  turfAct__,
+  turfCopy,
+  turfLean,
+  turfMonth__,
+  turfOpen__,
+} from './systems/turf-war.ts';
 export { turfStrength, turfView } from './systems/turf-war.ts';
+export { marketView } from './systems/the-market.ts';
 const turfMonth = () => inStream('turf', turfMonth__),
   turfOpen = () => inStream('turf', turfOpen__),
-  turfAct = (a: any) => inStream('turf', () => turfAct__(a));
+  turfAct = (a: any) => inStream('turf', () => turfAct__(a)),
+  founderMove = (a: any) => inStream('turf', () => founderMove__(a));
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
 import { delegate, delegateMonth, industryClose, operate, opsCfg, yearAct, yearStep } from './systems/operations.ts';
 export { industryInfo, mandateInfo, yearInfo } from './systems/operations.ts';
@@ -17844,7 +17898,12 @@ function opsNow() {
 const opsChurn = () => {
   if (!S.clim || S.phase !== 'hq') return 1;
   const h = opsNow().h;
-  return 1 + (Math.max(0, 60 - h) / 60) * 0.6 + Service.pressure(S.service).extraChurn / 100 + (Turf.pull(S.turf) - 1);
+  return (
+    1 +
+    (Math.max(0, 60 - h) / 60) * 0.6 +
+    Service.pressure(S.service).extraChurn / 100 +
+    (Turf.pull(S.turf, Object.values(S.fronts || {})) - 1)
+  );
 };
 function opsRaise__(why: any) {
   if (!S.clim || S.phase !== 'hq') return;
@@ -18868,6 +18927,7 @@ const ACTIONS = {
     return setGuide(i);
   },
   turf: (a: any) => turfAct(a),
+  founderMove: (a: any) => founderMove(a),
   buyback: () => {
     if (S.phase !== 'hq' || !S.listed) return 'not now';
     return buyback();
@@ -19195,6 +19255,7 @@ function reachMigrate() {
   if (S.wg && S.wg.b && S.wg.b.users > 0) S.wg.b.users = Math.round(S.wg.b.users * g);
 }
 function migrate() {
+  Turf.heal(S.turf);
   /* saves hit by the alumni invitation loop: keep one open invitation per person */ if (
     Array.isArray(S.inbox) &&
     S.inbox.some((m: any) => m && m.alum)
@@ -20484,6 +20545,32 @@ export function injectShock(state: GameState, sh: Shock, now: number) {
   }
   return done();
 }
+/** Events from The Market's desk: the ones running, and the ids of ones taken back (lib/game/the-market.ts). */
+export function marketNews(state: GameState, x: { live: any[]; gone: string[] }, now: number) {
+  bind(clone(state));
+  const ts = S.ts;
+  marketNews__(x.live, x.gone);
+  const r = finish(now);
+  S.ts = ts;
+  return r;
+}
+/** Copies of other players' companies this one could meet, and news of its own copy in other cities (lib/game/foes.ts). */
+export function meetFoes(state: GameState, x: { found?: any[]; reports?: any[] }, now: number) {
+  bind(clone(state));
+  const ts = S.ts;
+  if (S.phase === 'hq' && S.turf) {
+    if (x.found?.length) foesFound(x.found);
+    if (x.reports?.length) foeReports(x.reports);
+  }
+  const r = finish(now);
+  S.ts = ts;
+  return r;
+}
+/** How this company fights, for the server to show to other players' cities; null until it has a fight of its own. */
+export function rivalCopy(state: GameState) {
+  bindView(state);
+  return turfCopy();
+}
 /** What is moving the running costs from outside, for the Finances screen. */
 export const shocksNow = () =>
   (S?.tradeHits || [])
@@ -20625,9 +20712,13 @@ export function applyRaids(
 /** Remove server secrets (the random seed) before sending state to the browser. */
 /* the seed and every position derived from it stay on the server: S.dice holds the named streams' positions, and with them the next board vote or listing day could be read in the browser */
 export function publicState(state: GameState) {
-  const { seed, bsm, dice, brainStartedAt, ...rest } = state as any;
+  /* foes are other players' companies waiting to be met: the browser never learns who, or their ids */
+  const { seed, bsm, dice, brainStartedAt, foes, ...rest } = state as any;
   if (rest.plot) rest.plot = plotPublic(rest.plot);
+  if (rest.rival?.real) rest.rival = { ...rest.rival, real: { ...rest.rival.real, id: '' } };
   if (rest.turf) rest.turf = Turf.forBrowser(rest.turf);
+  if (rest.fronts)
+    rest.fronts = Object.fromEntries(Object.entries(rest.fronts).map(([c, t]: any) => [c, Turf.forBrowser(t)]));
   return rest;
 }
 
@@ -20641,6 +20732,7 @@ export function bindView(state: GameState) {
   applyPack(state.country || 'in');
   setS(state);
   setM(state.pending || null);
+  Turf.heal(state.turf);
   try {
     reachMigrate();
   } catch (e) {}
@@ -20696,7 +20788,21 @@ export { outlookStep as outlookNow, boardMeeting as boardNow };
 export { evX as evFacts, U as unitWord, brainTag as whyNow, aRn as aJob };
 export const shockNow = () => (shockStep__(), M);
 export { smeOffer as listingOffer, smeList, smeBoard, smeProven, mainBoard };
-export { explainMonth, CATN, mQual, mVal, mShare, supCov, mDist, rivalS, ARCH, RCH as reachNow, rN as roundN };
+export {
+  explainMonth,
+  CATN,
+  mQual,
+  apply,
+  tradeHit,
+  mVal,
+  mShare,
+  supCov,
+  mDist,
+  rivalS,
+  ARCH,
+  RCH as reachNow,
+  rN as roundN,
+};
 export {
   needs,
   needSpots,

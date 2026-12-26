@@ -166,4 +166,6 @@ After HQ level 7 the campus has nothing left to unlock, so the danger comes from
 - **Neglect must hurt.** Service under 30 loses customers and share price every month, takes the shine off a good quarter, and after five months the board votes on the founder.
 - **There is no last level.** Driving a rival out brings a stronger one.
 
-A new city joins by adding its eight districts to `CITIES`.
+A new city joins by adding its eight districts to `lib/engine/turf-cities.ts`. A branch city gets a fight of its own once its office reaches level 3 and home has seen two showdowns: a local rival, less than half the stakes, half as often, and never two showdowns in one month.
+
+Between showdowns the founder has one move (`lib/engine/founder-moves.ts`), so the real price of each is the five not chosen. The rival makes the same calls: its tricks arrive as a decision about a month before a showdown, and every answer costs money, people, customers or a kind of district.
