@@ -452,10 +452,16 @@ export function push(list: Link.Push[], by: Link.By, title: string): Link.Moved[
   if (out.length) S.moves = [...out, ...(S.moves || [])].slice(0, 10);
   return out;
 }
+/** Running the company is a decision too: a lab, a price, a new colleague, a product that ships. */
+export function turfDid(list: Link.Push[], what: string) {
+  if (!QUIET && home() && list.length) push(list.filter((p) => Math.abs(p.v) >= Link.LEAST), 'you', what);
+}
+/** The role of the person who leaves with this answer, if somebody does. */
+const goes = (c: any, pid: any) => (c.act === 'leave' && pid ? (S.ppl || []).find((p: any) => p.id === pid)?.role : undefined);
 /** An answer was given. `r` is how it turned out. Returns the sentence for the result. */
-export function feedFight(c: any, r: any, title: string, text = ''): string {
+export function feedFight(c: any, r: any, title: string, text = '', pid?: any): string {
   if (QUIET || !home() || !c || Link.grave(title, text)) return '';
-  const out = push(Link.pushes({ ...c, ...(r || {}), turf: r?.turf || c.turf }, priceNow()), 'you', c.l || title);
+  const out = push(Link.pushes({ ...c, ...(r || {}), turf: r?.turf || c.turf, leave: goes(c, pid) }, priceNow()), 'you', c.l || title);
   return out.map((p) => `${p.d} ${/ and /.test(p.d) ? 'lean' : 'leans'} to ${p.v > 0 ? 'you' : S.rival.n}.`).join(' ');
 }
 /** Is the card on screen one of the serious ones? */
@@ -465,7 +471,7 @@ export function fightSides(c: any, m?: any): { pro: string[]; con: string[] } {
   const t = home(),
     o = { pro: [] as string[], con: [] as string[] };
   if (!t || !c || c.odds || graveNow(m)) return o;
-  for (const p of Link.pushes(c, priceNow())) {
+  for (const p of Link.pushes({ ...c, leave: goes(c, m?.pid) }, priceNow())) {
     const d = few(wanting(t, p.f));
     if (d) (p.v > 0 ? o.pro : o.con).push(`${d} ${/ and /.test(d) ? 'lean' : 'leans'} to ${p.v > 0 ? 'you' : S.rival.n}`);
   }

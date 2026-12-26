@@ -28,7 +28,13 @@ const n = (v: any): number => (typeof v === 'number' && Number.isFinite(v) ? v :
 const cl = (v: number) => Math.max(-CAP, Math.min(CAP, v));
 /** What a new colleague is good for, seen from the street. */
 const JOINS: Record<string, Focus> = { eng: 'product', des: 'product', pm: 'product', sup: 'service', ops: 'service', rep: 'name', mkt: 'name' };
-export type Did = { fx?: Record<string, any> | null; turf?: Push | null; ops?: number; opsPct?: number; opsCut?: number; build?: any; slow?: number; hire?: string; hireOps?: any; levB?: number; lev?: { price?: number; disc?: number; budget?: number } | null };
+/** An answer about the thing itself: what it does to customers or to what people say is about the product, not the name. */
+const MAKES = /\b(product|build|rebuild|ship|launch|release|feature|roadmap|quality|recipe|design|fix (it|the|them)|repair|redesign|engineer\w*|research|r&d|prototype|upgrade|better version|let the work speak)\b/i;
+/** What a building does for the street: the ones not listed help the company, but nobody outside notices. */
+export const BUILDS: Record<string, Push> = { lab: { f: 'product', v: 4 }, ai: { f: 'product', v: 5 }, hub: { f: 'service', v: 4 }, farm: { f: 'service', v: 2 }, wh: { f: 'price', v: 3 }, acad: { f: 'price', v: 2 }, mkt: { f: 'name', v: 3 }, sales: { f: 'name', v: 2 }, studio: { f: 'name', v: 4 } };
+/** Somebody new at a desk. */
+export const joins = (role: string): Push[] => (JOINS[role] ? [{ f: JOINS[role], v: 2 }] : []);
+export type Did = { /** the words on the button */ l?: string; fx?: Record<string, any> | null; turf?: Push | null; ops?: number; opsPct?: number; opsCut?: number; build?: any; slow?: number; hire?: string; hireOps?: any; /** the role of somebody who leaves over this */ leave?: string; levB?: number; lev?: { price?: number; disc?: number; budget?: number } | null };
 /** The pushes in one answer. `now` is the price (1 = normal) and the discount in % before it. */
 export function pushes(o: Did, now: { price?: number; disc?: number } = {}): Push[] {
   const x = o.fx || {},
@@ -36,16 +42,19 @@ export function pushes(o: Did, now: { price?: number; disc?: number } = {}): Pus
     p0 = now.price ?? 1,
     d0 = now.disc || 0,
     p1 = pay(o.lev?.price ?? p0, o.lev?.disc ?? d0),
+    made = MAKES.test(o.l || ''),
     v: Record<Focus, number> = {
       /* cheaper for the customer, or a company that costs less to run and can afford to be */
-      price: (pay(p0, d0) - p1) * 40 - (n(x.opsPct) + n(o.opsPct)) * 0.2 + n(o.opsCut) * 0.2,
+      price: (pay(p0, d0) - p1) * 40 - (n(x.opsPct) + n(o.opsPct)) * 0.3 + n(o.opsCut) * 0.3,
       /* people who are not worn out look after customers; so does an operation that works */
-      service: n(x.morale) * 0.35 + n(o.ops) * 0.5,
-      product: (o.build ? 3 : 0) - (o.slow ? 3 : 0),
-      name: n(x.hype) * 0.55 + (o.levB ? (o.levB - 1) * 6 : 0),
+      service: n(x.morale) * 0.25 + n(o.ops) * 0.5,
+      product: (o.build ? 3 : 0) - (o.slow ? 3 : 0) + (made ? n(x.hype) * 0.5 + n(x.usersPct) * 0.6 : 0),
+      name: n(x.hype) * (made ? 0.2 : 0.55) + (o.levB ? (o.levB - 1) * 6 : 0),
     },
     who = o.hire || (o.hireOps ? 'ops' : '');
   if (JOINS[who]) v[JOINS[who]] += 3;
+  /* whoever goes takes what they knew, and the company across the street has a desk ready */
+  if (o.leave && JOINS[o.leave]) v[JOINS[o.leave]] -= 3;
   /* a card that names its own push means it: that one is not worked out again */
   if (o.turf?.f) v[o.turf.f] = n(o.turf.v);
   return FS.map((f) => ({ f, v: Math.round((f === o.turf?.f ? v[f] : cl(v[f])) * 10) / 10 })).filter((q) => Math.abs(q.v) >= LEAST);

@@ -68,6 +68,7 @@ import * as Worth from './share-value.ts';
 import * as Tower from './tower.ts';
 import * as Guide from './guidance.ts';
 import * as Turf from './turf.ts';
+import * as Link from './link.ts';
 import { concerns, costMul, reaches, shockCard, type Shock } from './shock.ts';
 import { placesFor } from './first-place.ts';
 import { leads as deckLeads, type Lead } from './deck-lead.ts';
@@ -5572,6 +5573,9 @@ function rivalStep__() {
     np = S.rival;
   handoverStep();
   partnerMonth();
+  /* their price is a move in the same city as yours (link.ts) */
+  if (mv.news === 'priceCut') push([{ f: 'price', v: 4 }], 'rival', `${n} cut prices`);
+  if (mv.news === 'priceUp') push([{ f: 'price', v: -3 }], 'rival', `${n} raised prices`);
   if (mv.news === 'priceUp')
     log(
       `${n} raised prices to ${Math.round(np.price * 100)}% of normal. Some of their customers are shopping around.`,
@@ -7457,6 +7461,7 @@ function tick(dt: any, mode: any) {
     const newbie = personJoin(p.r, p.alum);
     passedOver(newbie);
     if (mentor && newbie) newbie.xp = (newbie.xp || 0) + 1;
+    if (!p.c || p.c === S.city) turfDid(Link.joins(p.r), `New: ${rn(p.r)}`);
     log(`Your new ${rn(p.r).toLowerCase()} finished their notice period and joined.`, 'good');
     firstMoment('r', p.r, offline);
     if (!offline) toast(`New ${rn(p.r).toLowerCase()} has joined`);
@@ -10784,6 +10789,7 @@ function build(t: any, i: number, order = false) {
   S.b.push(site);
   Campus.schedule(S, site, upTime(1));
   stat('build');
+  if (ci === S.city && Link.BUILDS[t]) turfDid([Link.BUILDS[t]], `Built: ${bname(t)}`);
   /* money went out and work began: its own sound, an octave under the one a finished building plays */
   snd('start');
   save();
@@ -10817,6 +10823,7 @@ function upgrade(i: any, order = false) {
   hbNudge('capex', 1, 0.1);
   Campus.schedule(S, b, upTime(n));
   stat('upgrade');
+  if (ci === S.city && Link.BUILDS[b.t]) turfDid([Link.BUILDS[b.t]], `${bname(b.t)} to level ${n}`);
   snd('start');
   save();
   render();
@@ -12751,8 +12758,13 @@ function setLevers(a: any) {
       v = Number(v);
       return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d;
     };
+  const was = { price: L.price, disc: L.disc || 0 };
   L.price = Math.round(n(a.price, 0.7, 1.5, L.price) * 100) / 100;
   L.disc = Math.round(n(a.disc, 0, 40, L.disc));
+  turfDid(
+    Link.pushes({ lev: { price: L.price, disc: L.disc } }, was),
+    L.price * (1 - L.disc / 100) < was.price * (1 - was.disc / 100) ? 'You got cheaper' : 'You got dearer',
+  );
   L.budget = Math.round(n(a.budget, 0, BUDMAX, L.budget) / 1000) * 1000;
   if (Array.isArray(a.mix) && a.mix.length === 3) {
     const m = a.mix.map((v: any) => n(v, 0, 100, 0)),
@@ -16849,7 +16861,7 @@ function msgResolve(m: any, i: any, late: any) {
   if (hiring) delete effects.cash;
   /* a rule answers without you, so it says nothing about how you read the company */
   const point = m.byRule == null ? focusChose(c, m.c, m.title) : 0,
-    street = feedFight(c, r, m.title, m.text);
+    street = feedFight(c, r, m.title, m.text, m.pid);
   if (m.byRule == null && !late) usualNote(m.title, c, m);
   const cx = cxFx(effects, c, m.title);
   ap(cx.fx, m.title);
@@ -17427,6 +17439,8 @@ function personReason(p: any) {
     g1 = h.length > 1 && h[h.length - 2] > 0 ? h[h.length - 1] / h[h.length - 2] - 1 : 0;
   if ((p.askN || 0) >= 3 || mi - p.mi < 3 || mi - (p.asked ?? -99) < ((p.askN || 0) >= 2 ? 18 : 6))
     return null; /* each person comes to you about their trait at most three times */
+  /* two people with the same nature do not come with the same request in the same half year */
+  if (p.tr !== 'cofounder' && mi - (S.trAt?.[p.tr] ?? -99) < 5) return null;
   switch (p.tr) {
     case 'ambitious':
       if (S.lastRaise != null && mi - S.lastRaise <= 2)
@@ -17734,6 +17748,7 @@ function peopleStep() {
     if (!why) continue;
     p.asked = S.mi || 0;
     p.askN = (p.askN || 0) + 1;
+    (S.trAt = S.trAt || {})[p.tr] = S.mi || 0;
     if (p.tr === 'ambitious') p.raise = 1;
     const e: any = (ASKS as any)[p.tr](p, {
       sal: p.role === 'cofounder' || !ROLES[p.role] ? 0 : roleSal(p.role),
@@ -17763,6 +17778,7 @@ function awayCheck(now: any) {
       if (!why) continue;
       p.asked = S.mi || 0;
       p.askN = (p.askN || 0) + 1;
+      (S.trAt = S.trAt || {})[p.tr] = S.mi || 0;
       if (p.tr === 'ambitious') p.raise = 1;
       const e: any = (ASKS as any)[p.tr](p, {
         sal: p.role === 'cofounder' || !ROLES[p.role] ? 0 : roleSal(p.role),
@@ -17815,6 +17831,8 @@ import {
   turfCopy,
   feedFight,
   fightSides,
+  push,
+  turfDid,
   turfMonth__,
   turfOpen__,
 } from './systems/turf-war.ts';
@@ -18015,8 +18033,13 @@ function climStep() {
   yearStep();
   if (!QUIET && S.clim) {
     try {
+      const shipped = (S.launched || []).length;
       launchStep(S, KAPI());
+      for (const x of (S.launched || []).slice(shipped))
+        turfDid([{ f: 'product', v: x.ok ? 7 : -4 }], x.ok ? `${x.n} landed` : `${x.n} flopped`);
+      const copied = S.rivalCopy?.n;
       accountsStep(S, KAPI());
+      if (copied && !S.rivalCopy) push([{ f: 'product', v: 5 }], 'rival', `${S.rival?.n} copied ${copied}`);
       pressStep(S, KAPI());
     } catch (e) {}
   }

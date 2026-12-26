@@ -18,6 +18,8 @@ test('every kind of effect reaches the thing it changes, both ways, and never to
   assert.ok(at(Link.pushes({ fx: { morale: -8 } }), 'service') < 0); assert.ok(at(Link.pushes({ ops: 8 }), 'service') > 0);
   assert.ok(at(Link.pushes({ lev: { price: 0.9 } }, { price: 1 }), 'price') > 0); assert.ok(at(Link.pushes({ lev: { price: 1.1 } }, { price: 1 }), 'price') < 0);
   assert.ok(at(Link.pushes({ hire: 'eng' }), 'product') > 0); assert.ok(at(Link.pushes({ hire: 'sup' }), 'service') > 0);
+  assert.ok(at(Link.pushes({ leave: 'sup' }), 'service') < 0, 'somebody poached is a loss on the street too');
+  assert.ok(at(Link.pushes({ l: 'Fix the app first', fx: { hype: 6, usersPct: 3 } }), 'product') > 0, 'work on the thing itself is felt where people want a better product');
   assert.deepEqual(Link.pushes({ fx: { cash: -5e5 } }), []); assert.deepEqual(Link.pushes({ fx: { hype: 1 } }), []);
   for (const p of Link.pushes({ fx: { hype: 900, morale: -900 } })) assert.ok(Math.abs(p.v) <= Link.CAP);
   assert.deepEqual(Link.pushes({ fx: { hype: 6 }, turf: { f: 'name', v: -9 } }), [{ f: 'name', v: -9 }], 'a card that names its push means it');
@@ -50,13 +52,19 @@ let s0: any = null;
 play(8101, 'diligent', 'upi', C, 2026, 'in', undefined, { maxMi: 50, onStep: (s: any) => { if (!s0 && s.turf && !s.pending && !s.turf.b && s.turf.wins + s.turf.losses >= 1) s0 = structuredClone(s); } });
 test('an answer moves the street it said it would, is remembered, and tells the player', () => {
   assert.ok(s0); const s = structuredClone(s0), f = Turf.CITIES[C].find((x) => x.id === s.turf.next)!.f;
-  const fx: any = { price: { opsPct: -20 }, service: { morale: 10 }, product: {}, name: { hype: 10 } };
+  const fx: any = { price: { opsPct: -20 }, service: { morale: 14 }, product: {}, name: { hype: 10 } };
   const card = { title: 'A test', text: '', c: [{ l: 'Yes', fx: fx[f], ...(f === 'product' ? { hire: 'eng' } : {}), t: 'Done.' }, { l: 'No', fx: { cash: -1000 }, t: 'Fine.' }] };
   s.pending = { k: 'event', e: card }; const was = s.turf.d[s.turf.next];
   const r = (E as any).act(s, { type: 'ev', i: 0 }, s.ts + 100).state;
   assert.ok(r.turf.d[s.turf.next] > was); assert.equal(r.moves[0].by, 'you'); assert.equal(r.moves[0].t, 'Yes', 'by the answer, not by the name of the card');
   assert.match(JSON.stringify(r.pending || r.inbox || ''), /leans? to you/);
   E.bindView(r); assert.equal((E as any).turfView().moved[0].up, true);
+});
+test('running the company moves the city too, and so does what the rival does', () => {
+  const s = structuredClone(s0); s.lev.price = 1; s.lev.disc = 0; const p = Turf.CITIES[C].find((x) => x.f === 'price' && s.turf.held[x.id]);
+  const up = (E as any).act(structuredClone(s), { type: 'levers', price: 0.85 }, s.ts + 100).state;
+  if (p) { assert.ok(up.turf.d[p.id] >= s.turf.d[p.id]); assert.equal(up.moves[0].t, 'You got cheaper'); const back = (E as any).act(up, { type: 'levers', price: 1 }, up.ts + 100).state; assert.ok(Math.abs(back.turf.d[p.id] - s.turf.d[p.id]) < 1.5, 'going down and up again gains nothing'); }
+  for (const k of Object.keys(Link.BUILDS)) assert.ok(Math.abs(Link.BUILDS[k].v) <= Link.CAP); assert.equal(Link.joins('eng')[0].f, 'product'); assert.deepEqual(Link.joins('cfo'), []);
 });
 test('somebody hurt or harassed is never a way to win a street', () => {
   for (const t of ['A complaint under the POSH Act', 'A rider had an accident', 'Priya is in hospital', 'You collapsed at the airport']) assert.ok(Link.grave(t), t);
