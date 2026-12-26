@@ -46,29 +46,46 @@ jobs:
   # Pictures of the real 3D city (the tests above use a stand-in for three.js, so they cannot see it). Runs on pull
   # requests only. It fails if the city does not start or draws nothing; how the city looks is for a person to judge
   # from the pictures, which are kept as the "city-shots" download on the run's page (open sheet.jpg).
+  # A change to server code, database files, documents or tests only cannot reach the picture, so it takes none.
   city:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45 # usually 16 to 27, and a slow machine has needed more than 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the pull request merged into main, and main before it: the step below compares the two
+      - name: Can this change reach the picture?
+        id: reach
+        run: |
+          # Pictures are skipped only when every changed file is in this list. Anything not listed takes them.
+          server='^(app/api/|app/admin/|lib/ai/|lib/http/|lib/ops/|lib/payments/|supabase/|docs/|scripts/ci/|tests/[^/]+\.test\.ts$|[^/]+\.md$)'
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          echo "$files"
+          if [ -n "$files" ] && ! grep -qvE "$server" <<< "$files"; then city=no; else city=yes; fi
+          echo "Take the pictures: $city"
+          echo "city=$city" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
+        if: steps.reach.outputs.city == 'yes'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+        if: steps.reach.outputs.city == 'yes'
       - name: Tools for the pictures (esbuild, Playwright, Pillow)
+        if: steps.reach.outputs.city == 'yes'
         run: |
           npm install --no-save --no-audit --no-fund esbuild@0.28.2
           python3 -m venv /tmp/shots-venv
           /tmp/shots-venv/bin/pip install --quiet playwright pillow
           echo /tmp/shots-venv/bin >> "$GITHUB_PATH"
       - name: City shots
+        if: steps.reach.outputs.city == 'yes'
         run: npm run shots
         env:
           ESBUILD_JS: ${{ github.workspace }}/node_modules/esbuild
       - name: Keep the pictures
-        if: always()
+        if: always() && steps.reach.outputs.city == 'yes'
         uses: actions/upload-artifact@v7
         with:
           name: city-shots
