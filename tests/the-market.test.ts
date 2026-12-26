@@ -66,7 +66,7 @@ test('nothing is sent when the log cannot be written', async () => {
 /* a company that earns more than it spends: only those can be far ahead */
 let grown: any = null;
 play(9001, 'diligent', 'upi', 'Bengaluru', 2026, 'in', undefined, { maxMi: 72, onStep: (s: any) => { if (!grown && s.phase === 'hq' && s.mi >= 32 && !s.pending && s.fin.months.slice(-3).every((m: any) => m.net > 0)) grown = structuredClone(s); } });
-const co = () => { const s = structuredClone(grown); s.hold = 1; s.pendingEv = null; s.endQ = []; return s; };
+const co = () => { const s = structuredClone(grown); s.hold = 1; delete s.turf; delete s.fronts; s.pendingEv = null; s.endQ = []; return s; };
 const ev = (o: any = {}) => ({ id: 'e1', ...draft, turf: null, ...o });
 const news = (s: any, live: any[], gone: string[] = []) => (E as any).marketNews(s, { live, gone }, s.ts + 5).state;
 const month = (s: any, log?: any[]) => {

@@ -43,7 +43,7 @@ const C = 'Bengaluru';
 /* a real company, grown by the bot, whose headquarters has just been finished */
 let grown: any = null;
 play(9001, 'diligent', 'upi', C, 2026, 'in', undefined, { maxMi: 40, onStep: (s: any) => { if (!grown && s.phase === 'hq' && s.mi >= 32 && !s.pending) grown = structuredClone(s); } });
-const finished = () => { const s = structuredClone(grown); Object.assign(s.b.find((b: any) => b.t === 'hq'), { lvl: 7, up: 0 }); s.hold = 1; return s; };
+const finished = () => { const s = structuredClone(grown); Object.assign(s.b.find((b: any) => b.t === 'hq'), { lvl: 7, up: 0 }); s.hold = 1; delete s.turf; delete s.fronts; return s; };
 let now = 0;
 const act = (s: any, a: any) => { now = Math.max(now, s.ts || 0) + 1500; assert.ok(String(a.id ?? '').length <= 10, 'the action schema allows ids of ten letters'); return (E as any).act(s, a, now); };
 const settle = (s: any) => { for (let k = 0; k < 12 && s.pending && !/^turf/.test(s.pending.k); k++) { const p = s.pending; s = act(s, p.k === 'event' ? { type: 'ev', i: 0 } : p.k === 'qtr' ? { type: 'guide', i: 0 } : p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }).state; } return s; };
@@ -51,7 +51,7 @@ const until = (s: any, k: string) => { for (let i = 0; i < 40 && s.pending?.k !=
 
 
 /* with a real company waiting on the server */
-const met = (x: any) => { const s = finished(); s.turf = undefined; delete s.turf; s.foes = [Foes.clean(copy(x))]; return s; };
+const met = (x: any) => { let s = finished(); const hq = s.b.find((b: any) => b.t === 'hq'); hq.lvl = 6; s = act(settle(s), { type: 'endMonth' }).state; s = structuredClone(settle(s)); s.pending = null; s.turf.at = s.mi + 2; s.b.find((b: any) => b.t === 'hq').lvl = 7; s.foes = [Foes.clean(copy(x))]; return s; };
 const begun = (s: any) => { s = act(settle(s), { type: 'endMonth' }).state; assert.ok(s.turf, 'the fight began'); return settle(s); };
 
 test('another player’s company takes the old rival’s place, and the browser never learns whose it is', () => {

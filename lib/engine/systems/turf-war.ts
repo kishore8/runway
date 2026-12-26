@@ -123,12 +123,15 @@ const pct = (v: number) => `${Math.abs(Math.round(v * 10) / 10)}%`;
 export function turfMonth__() {
   if (QUIET || !S.clim || S.phase !== 'hq' || !S.rival?.n) return;
   const mi = S.mi || 0;
-  if (Turf.has(S.city) && !S.turf && hqL() >= 7) return begin(S.city);
-  if (S.turf) neglected(S.turf);
+  const size = Turf.OPENS[Math.min(7, hqL())];
+  if (Turf.has(S.city) && !S.turf && size) return begin(S.city, size);
+  if (S.turf && size > (S.turf.n ?? 8)) wider(size);
+  /* months of bad service reach the board only once the company is big enough to have one that worries */
+  if (Turf.full(S.turf)) neglected(S.turf);
   for (const f of fronts()) if (!(f.t.peace && f.t.peace > mi)) drift(f);
   tricks();
   /* one more city at a time, once home has been fought over for a while */
-  if (S.turf && S.turf.wins + S.turf.losses >= 2 && mi - (S.frontAt ?? -99) >= 4) {
+  if (S.turf && Turf.full(S.turf) && S.turf.wins + S.turf.losses >= 2 && mi - (S.frontAt ?? -99) >= 4) {
     const c = (S.cities || []).find((x: string) => x !== S.city && !front(x) && Turf.has(x) && cityL(x) >= BRANCH.office);
     if (c) begin(c);
   }
@@ -142,22 +145,33 @@ export function turfMonth__() {
       log(`${foe(f).n} will come for ${nameOf(f, f.t.next)}${f.home ? '' : `, ${f.c},`} next month. It starts with ${Turf.MOVES[f.t.plan[0]].a}.`, 'bad');
 }
 const REAL = 'It is a company built by another player, and it fights the way its founder does.';
-function begin(c: string) {
-  const mi = S.mi || 0,
-    home = c === S.city;
-  let was = '';
-  /* at home the old rival fights on, unless a real founder's company is there to take its place. A former teammate's
-     company is a better story than either, so it always stays */
-  let x: Foes.Foe = home ? S.rival : newFoe(c, 0.3 + rng() * 0.2);
-  if (home && !S.rival.fr && S.foes?.length) {
-    x = newFoe(c, S.rival.str || 0.3);
+/* the headquarters has grown, and so has the part of the city it can fight for */
+function wider(n: number) {
+  const f = front(S.city)!,
+    more = Turf.grow(f.t, f.c, n, turfStrength(), might(f), rng);
+  if (!more.length) return;
+  const names = more.map((d) => d.n).join(' and ');
+  log(`Your headquarters has grown, and so has the fight: ${names} ${more.length === 1 ? 'is' : 'are'} in play now.`, 'good');
+  if (n < 8) return;
+  /* the whole city. A real founder's company takes the old rival's place, when the server knows a fair one. A former
+     teammate's company is a better story than either, so it always stays */
+  const was = S.rival.n;
+  if (!S.rival.fr && S.foes?.length) {
+    const x = newFoe(f.c, S.rival.str || 0.3);
     if (x.real) {
-      was = S.rival.n;
       crownRival(x);
+      log(`${x.n} has bought ${was}. ${REAL}`, 'bad');
     }
   }
+  inboxAdd({ title: `${S.rival.n} wants all of ${f.c}`, from: S.rival.n, text: `So the tower is finished. It is a good tower. You can see every district we are about to take from the top of it.${S.rival.real ? ` (${REAL})` : ''}` });
+  celebrate('turf', `All of ${f.c} is in play`, `Eight districts. Hold them all and ${S.rival.n} is gone.`);
+}
+function begin(c: string, n = 8) {
+  const mi = S.mi || 0,
+    home = c === S.city;
+  const x: Foes.Foe = home ? S.rival : newFoe(c, 0.3 + rng() * 0.2);
   const who = home ? S.rival.n : x.n,
-    t = Turf.open(c, turfStrength(c), (d) => Foes.mightAt({ ...x, str: x.str || 0.3 }, d), mi, rng, x.real?.moves);
+    t = Turf.open(c, turfStrength(c), (d) => Foes.mightAt({ ...x, str: x.str || 0.3 }, d), mi, rng, x.real?.moves, home ? n : 8);
   if (home) S.turf = t;
   else {
     t.foe = x;
@@ -165,14 +179,17 @@ function begin(c: string) {
     S.frontAt = mi;
   }
   const f = front(c)!;
-  if (was) log(`${who} has bought ${was}. ${REAL}`, 'bad');
-  log(home ? `Your headquarters is finished. ${who} has noticed: the fight for ${c} begins.` : `${who} rules ${c}, and has noticed your office there. A second fight begins.`, 'good');
+  const names = Turf.inPlay(t, c).map((d) => d.n),
+    small = home && n < 8;
+  log(home ? (small ? `${who} has noticed your headquarters: the fight for ${c} begins with ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}.` : `Your headquarters is finished. ${who} has noticed: the fight for ${c} begins.`) : `${who} rules ${c}, and has noticed your office there. A second fight begins.`, 'good');
   inboxAdd({
-    title: `${who} wants ${c}`,
+    title: small ? `${who} saw your new sign` : `${who} wants ${c}`,
     from: who,
-    text: `${home ? 'Nice tower. We can see it from every district we are about to take.' : `We heard you were somebody in ${S.city}. This is ${c}.`} You hold ${Turf.count(t, 'you')} of the eight, we hold ${Turf.count(t, 'rival')}, and nobody owns the rest yet. We start with ${nameOf(f, t.next)}.${x.real ? ` (${REAL})` : ''}`,
+    text: small
+      ? `A second floor already. We are in ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} too, and there is only room for one of us on each street. We start with ${nameOf(f, t.next)}. As you grow, so will this.`
+      : `${home ? 'Nice tower. We can see it from every district we are about to take.' : `We heard you were somebody in ${S.city}. This is ${c}.`} You hold ${Turf.count(t, 'you')} of the eight, we hold ${Turf.count(t, 'rival')}, and nobody owns the rest yet. We start with ${nameOf(f, t.next)}.${x.real ? ` (${REAL})` : ''}`,
   });
-  celebrate('turf', `The fight for ${c}`, `Eight districts. ${who} wants all of them.`);
+  celebrate('turf', `The fight for ${c}`, small ? `${n === 2 ? 'Two' : n === 3 ? 'Three' : n === 4 ? 'Four' : n === 5 ? 'Five' : 'Six'} districts to begin with. More with every headquarters level.` : `Eight districts. ${who} wants all of them.`);
 }
 function neglected(t: Turf.Turf) {
   const health = opsNow().h,
@@ -286,7 +303,8 @@ function finish(f: Front) {
     who = leader(),
     o = Turf.settle(t, f.c, S.mi || 0, turfStrength(f.c), rng, f.home ? Turf.EVERY : BRANCH.every, likes(f))!,
     where = [...o.took, ...o.lost].map((id) => nameOf(f, id)).join(' and '),
-    w = f.home && t.b!.st !== 'yield' ? showdownWeight(o.won) : 1;
+    /* while only part of the city is in play, a showdown moves a smaller part of the company */
+    w = (f.home && t.b!.st !== 'yield' ? showdownWeight(o.won) : 1) * (0.5 + Math.min(8, t.n ?? 8) / 16);
   /* the path a company chose changes how much a win or a loss is worth */
   if (w !== 1) for (const k of ['users', 'px', 'hype'] as const) o[k] = Math.round(o[k] * w * 10) / 10;
   hit({ users: o.users, px: o.px, hype: o.hype }, f.home);
@@ -312,7 +330,8 @@ function finish(f: Front) {
 }
 
 /* ---- founder moves: one between two showdowns, and the rival makes them too ---- */
-const MOVES = Object.keys(FM) as FounderMove[];
+const MOVES = Object.keys(FM) as FounderMove[],
+  /* first the fight itself, then what a founder can do around it */ MOVES_AT = 4;
 const moveFee = (f: Front, id: FounderMove) =>
   id === 'buy'
     ? Math.round((buyPrice(8 - Turf.count(f.t, 'you'), foe(f).str || 0.3, mrr(), S.cash) * (f.home ? 1 : BRANCH.size)) / 1000) * 1000
@@ -335,7 +354,7 @@ function moveBar(f: Front, id: FounderMove): string {
 export function founderMove__(a: any) {
   const f = front(a.on === true && S.fronts ? Object.keys(S.fronts)[a.k || 0] || S.city : S.city),
     id = a.id as FounderMove;
-  if (!f || M || S.phase !== 'hq' || !MOVES.includes(id)) return 'not now';
+  if (!f || M || S.phase !== 'hq' || !MOVES.includes(id) || (f.t.n ?? 8) < MOVES_AT) return 'not now';
   const bar = moveBar(f, id);
   if (bar) return no(bar, 'keep');
   const t = f.t,
@@ -392,7 +411,7 @@ export function founderMove__(a: any) {
 /** About a month before a showdown at home, the rival tries one of its own. Never the same one twice running. */
 function tricks() {
   const t: Turf.Turf = S.turf;
-  if (!t || t.wins + t.losses < 1 || (S.mi || 0) !== t.at - 2 || (t.peace && t.peace > (S.mi || 0)) || S.endQ?.some((e: any) => e.trick) || rng() > 0.6) return;
+  if (!t || (t.n ?? 8) < MOVES_AT || t.wins + t.losses < 1 || (S.mi || 0) !== t.at - 2 || (t.peace && t.peace > (S.mi || 0)) || S.endQ?.some((e: any) => e.trick) || rng() > 0.6) return;
   const all: TrickId[] = ['offer', 'story', 'client'],
     free = all.filter((x) => x !== S.trickLast),
     who = leader(),
@@ -495,12 +514,14 @@ export function turfView(city?: string) {
   const { t, c } = f,
     s = turfStrength(c),
     r = foe(f).n,
-    list = Turf.CITIES[c].map((d) => ({
+    list = Turf.CITIES[c].map((d, i) => ({
       ...d,
-      share: Math.round(t.d[d.id]),
-      side: t.held[d.id],
+      /* the headquarters level that brings this one into play; 0 when it already is */
+      locked: t.held[d.id] ? 0 : Turf.opensAt(i),
+      share: Math.round(t.d[d.id] ?? 0),
+      side: t.held[d.id] || 'none',
       wants: Turf.FOCUS[d.f],
-      trend: Math.sign(Math.round((Turf.rest(d.f, s, might(f), t.tier) - t.d[d.id]) / 6)),
+      trend: Math.sign(Math.round((Turf.rest(d.f, s, might(f), t.tier) - (t.d[d.id] ?? 50)) / 6)),
       next: d.id === t.next,
     })),
     b = t.b,
@@ -515,7 +536,8 @@ export function turfView(city?: string) {
     habit: foe(f).real?.moves[0] ? Turf.MOVES[foe(f).real!.moves[0]].a : '',
     peace: t.peace && t.peace > (S.mi || 0) ? t.peace - (S.mi || 0) : 0,
     chest: !!t.chest,
-    moves: MOVES.map((id) => ({ id, n: FM[id].n, t: FM[id].t, pro: FM[id].pro, con: FM[id].con, cost: moveFee(f, id), odds: FM[id].odds ? oddsWord(FM[id].odds!) : '', bar: moveBar(f, id) })),
+    n: t.n ?? 8,
+    moves: ((t.n ?? 8) < MOVES_AT ? [] : MOVES).map((id) => ({ id, n: FM[id].n, t: FM[id].t, pro: FM[id].pro, con: FM[id].con, cost: moveFee(f, id), odds: FM[id].odds ? oddsWord(FM[id].odds!) : '', bar: moveBar(f, id) })),
     front: f.home ? -1 : Object.keys(S.fronts || {}).indexOf(c),
     list,
     you: Turf.count(t, 'you'),

@@ -107,17 +107,33 @@ test('neglect gets worse every month, clears with good months, and ends in a vot
 /* a real company, grown by the bot, whose headquarters has just been finished */
 let grown: any = null;
 play(9001, 'diligent', 'upi', C, 2026, 'in', undefined, { maxMi: 40, onStep: (s: any) => { if (!grown && s.phase === 'hq' && s.mi >= 32 && !s.pending) grown = structuredClone(s); } });
-const finished = () => { const s = structuredClone(grown); Object.assign(s.b.find((b: any) => b.t === 'hq'), { lvl: 7, up: 0 }); s.hold = 1; return s; };
+const finished = () => { const s = structuredClone(grown); Object.assign(s.b.find((b: any) => b.t === 'hq'), { lvl: 7, up: 0 }); s.hold = 1; delete s.turf; delete s.fronts; return s; };
 let now = 0;
 const act = (s: any, a: any) => { now = Math.max(now, s.ts || 0) + 1500; assert.ok(String(a.id ?? '').length <= 10, 'the action schema allows ids of ten letters'); return (E as any).act(s, a, now); };
 const settle = (s: any) => { for (let k = 0; k < 12 && s.pending && !/^turf/.test(s.pending.k); k++) { const p = s.pending; s = act(s, p.k === 'event' ? { type: 'ev', i: 0 } : p.k === 'qtr' ? { type: 'guide', i: 0 } : p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }).state; } return s; };
 const until = (s: any, k: string) => { for (let i = 0; i < 40 && s.pending?.k !== k; i++) { s = settle(s); if (s.pending) break; now += 2000; s = (E as any).advance(s, now).state; if (!s.pending) s = act(s, { type: 'endMonth' }).state; } return s; };
 
-test('nothing happens before the headquarters is finished', () => {
+const atLevel = (lvl: number) => { const s = finished(); s.b.find((b: any) => b.t === 'hq').lvl = lvl; return s; };
+test('it starts with two districts at HQ level 2, and every level brings more until the whole city is in play', () => {
   assert.ok(grown, 'a grown company');
-  let s = structuredClone(grown); s.hold = 1;
-  s = act(settle(s), { type: 'endMonth' }).state;
-  assert.equal(s.turf, undefined);
+  let s = act(settle(atLevel(1)), { type: 'endMonth' }).state; assert.equal(s.turf, undefined, 'nothing at level 1');
+  s = atLevel(2);
+  for (const [lvl, n] of Object.entries(Turf.OPENS)) {
+    s = structuredClone(s); s.b.find((b: any) => b.t === 'hq').lvl = +lvl; const was = s.turf ? structuredClone(s.turf.held) : {};
+    if (s.turf) { s.turf.at = s.mi + 9; delete s.turf.due; }
+    s = settle(act(settle(s), { type: 'endMonth' }).state); s.pending = null;
+    assert.equal(Object.keys(s.turf.d).length, n, 'level ' + lvl); for (const id of Object.keys(was)) assert.ok(s.turf.held[id], 'a district in play stays in play');
+    E.bindView(s); const v = (E as any).turfView(); assert.equal(v.n, n); assert.equal(v.list.length, 8); assert.equal(v.list.filter((d: any) => d.locked).length, 8 - n); assert.ok(!v.list.find((d: any) => d.next)?.locked);
+    assert.equal(v.moves.length > 0, +n >= 4);
+  }
+});
+test('while part of the city is in play nobody is driven out, the board stays away, and the whole thing weighs less', () => {
+  const t = Turf.open(C, all(90), 0.2, 0, dice(3), [], 3);
+  for (const id of Object.keys(t.d)) { t.d[id] = 95; t.held[id] = 'you'; } t.beat = 9;
+  assert.equal(Turf.crown(t, C, dice(4)), false);
+  for (let i = 0; i < 40; i++) { Turf.month(t, C, all(50), 0.4); Turf.aim(t, C, all(50), dice(i + 1)); assert.ok(t.next in t.d); t.b = Turf.start(t, C, dice(i + 2)); assert.ok(t.b.d in t.d && (!t.b.d2 || t.b.d2 in t.d)); }
+  assert.equal(Object.keys(t.d).length, 3);
+  const s = atLevel(3); let a = act(settle(s), { type: 'endMonth' }).state; a.turf.low = 0; a = structuredClone(a); a.opsDebt = 99; for (let i = 0; i < 6; i++) { a = structuredClone(a); a.pending = null; a = act(a, { type: 'endMonth' }).state; if (a.phase !== 'hq') break; } assert.equal(a.turf.low, 0);
 });
 test('a showdown: the choice is played once, costs what it said, and the city remembers', () => {
   let s = until(finished(), 'turf');

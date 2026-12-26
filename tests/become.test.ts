@@ -31,7 +31,7 @@ const go = (s: any, a: any, dt = 500) => (E as any).act(s, a, s.ts + dt);
 const quiet = (s: any) => { s = structuredClone(s); s.pending = null; s.pendingEv = null; s.endQ = []; return s; };
 /* the fight has begun, two showdowns are won, and every district is held */
 function winner() {
-  let s = quiet(grown); s.hold = 1; Object.assign(s.b.find((b: any) => b.t === 'hq'), { lvl: 7, up: 0 }); s.cash = 5e9;
+  let s = quiet(grown); s.hold = 1; delete s.turf; delete s.fronts; Object.assign(s.b.find((b: any) => b.t === 'hq'), { lvl: 7, up: 0 }); s.cash = 5e9;
   s = quiet(go(s, { type: 'endMonth' }).state); assert.ok(s.turf);
   Object.assign(s.turf, { wins: 2, beat: 2, at: s.mi + 40 }); for (const d of Object.keys(s.turf.d)) { s.turf.d[d] = 90; s.turf.held[d] = 'you'; }
   return s;
