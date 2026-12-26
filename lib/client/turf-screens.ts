@@ -22,7 +22,7 @@ function ring(v: View, { esc }: Kit) {
 
 const SIDE: Record<string, string> = { you: 'Yours', open: 'Contested' };
 /* what the streets bring in, in money: yours add to the month's sales, theirs take from it (lib/engine/turf.ts, earn) */
-const signed = (n: number, money: Kit['money']) => `<span class="${n > 0 ? 'up' : n < 0 ? 'dn' : ''}">${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n))} a month</span>`;
+const signed = (n: number, money: Kit['money'], per = ' a month') => `<span class="${n > 0 ? 'up' : n < 0 ? 'dn' : ''}">${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n))}${per}</span>`;
 const total = (v: View) => v.you * v.pays - v.them * v.takes;
 export function turfStrip(v: View, k: Kit) {
   const { esc, money } = k;
@@ -64,7 +64,7 @@ export function turfMap(v: View, k: Kit, become = '', seeIt = '') {
     .filter((d: any) => !d.locked)
     .map(
       (d: any) =>
-        `<div class="tf-row ${d.side}"><span class="tf-n"><b>${esc(d.n)}</b><small>wants ${esc(d.wants)}</small></span><span class="tf-bar" role="img" aria-label="${d.share}% yours"><i style="width:${d.share}%"></i></span><span class="tf-s"><b>${d.side === 'rival' ? esc(v.rival) : SIDE[d.side]}</b>${v.pays && d.side !== 'open' ? `<small>${signed(d.side === 'you' ? v.pays : -v.takes, money)}</small>` : ''}<small>${arrow(d.trend)}</small></span></div>`,
+        `<div class="tf-row ${d.side}"><span class="tf-n"><b>${esc(d.n)}</b><small>wants ${esc(d.wants)}</small></span><span class="tf-bar" role="img" aria-label="${d.share}% yours"><i style="width:${d.share}%"></i></span><span class="tf-s"><b>${d.side === 'rival' ? esc(v.rival) : SIDE[d.side]}</b><small>${v.pays && d.side !== 'open' ? `${signed(d.side === 'you' ? v.pays : -v.takes, money, '')} · ` : ''}${arrow(d.trend)}</small></span></div>`,
     )
     .join('')}${v.list.some((d: any) => d.locked) ? `<p class="tf-later">${v.list.filter((d: any) => d.locked).map((d: any) => `${esc(d.n)} <span>HQ ${d.locked}</span>`).join(' · ')}</p>` : ''}</div></div>
   ${movedList(v, k)}${founderMoves(v, k)}<div class="tf-str"><span class="tf-h">What you bring to a fight</span>${[
