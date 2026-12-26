@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { adminClient } from '@/lib/supabase/server';
-import { setContext, type GameState, type GameEvent } from '@/lib/engine/core';
+import { kin, setContext, type GameState, type GameEvent } from '@/lib/engine/core';
 import { PACKS, rupees } from '@/lib/payments/packs';
 import { razorpayReady } from '@/lib/payments/razorpay';
 import { SALES_ON } from '@/lib/site';
@@ -244,7 +244,7 @@ export async function friendRival(userId: string, city: string, sector: string) 
   const key = `fr|${userId}|${city}|${sector}`;
   const hit = cache.get(key) as any;
   if (hit && Date.now() - hit.at < 120_000) return hit.v;
-  let v: { n: string; by: string; price: number; users: number } | null = null;
+  let v: { n: string; by: string; price: number; users: number; copy?: any; seen?: string } | null = null;
   try {
     const { data: mine } = await db().from('league_members').select('league_id').eq('user_id', userId);
     const lids = (mine || []).map((m: any) => m.league_id);
@@ -252,13 +252,18 @@ export async function friendRival(userId: string, city: string, sector: string) 
       const { data: mem } = await db().from('league_members').select('user_id').in('league_id', lids).neq('user_id', userId).limit(200);
       const ids = Array.from(new Set((mem || []).map((m: any) => m.user_id)));
       if (ids.length) {
-        const { data: gs } = await db().from('games').select('user_id,company,peak_arr,state->lev,state->users,state->phase')
-          .in('user_id', ids).eq('status', 'active').eq('slot', 'main').eq('city', city).eq('sector', sector).order('peak_arr', { ascending: false }).limit(1);
-        const g = (gs || [])[0] as any;
-        if (g && g.phase === 'hq') {
-          const { data: p } = await db().from('profiles').select('display_name').eq('id', g.user_id).maybeSingle();
+        const { data: gs } = await db().from('games').select('id,user_id,company,sector,peak_arr,state->lev,state->users,state->phase')
+          .in('user_id', ids).eq('status', 'active').eq('slot', 'main').eq('city', city).in('sector', kin(sector)).order('peak_arr', { ascending: false }).limit(20);
+        /* the same trade first, then the same kind of business; the biggest of them */
+        const here = ((gs || []) as any[]).filter((x) => x.phase === 'hq'), g = here.find((x) => x.sector === sector) || here[0];
+        if (g) {
+          const [{ data: p }, { data: c }] = await Promise.all([
+            db().from('profiles').select('display_name').eq('id', g.user_id).maybeSingle(),
+            /* how they fight; nothing before their own fight has begun, or before migration 036 */
+            db().from('rival_copies').select('body,updated_at').eq('game_id', g.id).maybeSingle(),
+          ]);
           const lev = g.lev || {};
-          v = { n: String(g.company).slice(0, 24), by: String(p?.display_name || 'A friend').slice(0, 20), price: Number(lev.price || 1) * (1 - Number(lev.disc || 0) / 100), users: Number(g.users || 0) };
+          v = { n: String(g.company).slice(0, 24), by: String(p?.display_name || 'A friend').slice(0, 20), price: Number(lev.price || 1) * (1 - Number(lev.disc || 0) / 100), users: Number(g.users || 0), ...((c as any)?.body ? { copy: { ...(c as any).body, id: g.id }, seen: String((c as any).updated_at) } : {}) };
         }
       }
     }

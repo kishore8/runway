@@ -37,6 +37,7 @@
 .tf-str .tf-h{flex-basis:100%;color:#a9bbd6}
 #sheet .tf-str b{margin-right:6px;font:700 20px/1 var(--fb)}
 #sheet .tf-str .weak b{color:#ff9d94}#sheet .tf-str .strong b{color:#7fdc9c}
+#sheet .tf-str small{display:block;font:500 13px/1.3 var(--fb);color:#b9a6f2}
 #sheet .tf-next{margin:0 0 16px}
 
 .tf-top{display:flex;gap:18px;justify-content:space-between;align-items:flex-start}
