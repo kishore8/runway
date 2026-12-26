@@ -1,0 +1,91 @@
+/* The fight for the city (lib/client/turf-screens.ts). Yours is the game's yellow, theirs is violet, contested is grey: always
+   with a word or a shape beside the colour. */
+:root{--tf-you:#ffbc59;--tf-them:#9a78ff;--tf-open:#8496b4}
+.tf-strip{display:flex;align-items:center;gap:14px;width:100%;min-height:46px;margin:0 0 10px;padding:9px 14px;border:1px solid #33486b;border-left:4px solid var(--tf-open);border-radius:12px;background:#13223a;color:#dce6f7;font:500 14px/1.35 var(--fb);text-align:left;cursor:pointer}
+.tf-strip:hover{background:#1a2d4b}
+.tf-strip:focus-visible{outline:2px solid var(--tf-you);outline-offset:2px}
+.tf-strip.hot{border-left-color:var(--tf-them);background:#271f49}
+.tf-pips{display:flex;gap:4px;flex:none}
+.tf-pips i{box-sizing:border-box;width:13px;height:18px;border-radius:3px;border:2px solid var(--tf-open)}
+.tf-pips i.you{background:var(--tf-you);border-color:var(--tf-you)}
+.tf-pips i.rival{background:var(--tf-them);border-color:var(--tf-them);clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
+.tf-pips i.next{box-shadow:0 0 0 2px #13223a,0 0 0 4px #fff}
+.tf-say{flex:1;min-width:0}.tf-say b{color:#fff6e8;margin-right:6px}
+.tf-go{flex:none;color:var(--tf-you);font-weight:650}
+.tf-low{margin:0 0 10px;padding:9px 14px;border-radius:12px;background:#3a1d28;color:#ffd9d4;font:500 14px/1.4 var(--fb)}
+.tf-low b{color:#fff}
+
+#sheet .tf-k{display:block;font:600 12.5px/1.3 var(--fb);color:#a9bbd6}
+.tf-map{display:grid;gap:20px;align-items:center}
+.tf-ring{display:block;width:100%;max-width:330px;margin:0 auto}
+.tf-ring circle{fill:#0d182b;stroke:#33486b}
+.tf-seg path{fill:#2a3a56;stroke:#0d182b;stroke-width:2}
+.tf-seg.you path{fill:var(--tf-you)}.tf-seg.rival path{fill:#6a45cf}
+.tf-seg.next path{stroke:#fff;stroke-width:3}
+.tf-ring text{font:600 10.5px var(--fb);fill:#eaf0fb;text-anchor:middle;dominant-baseline:middle}
+.tf-seg.you text{fill:#33220a}
+.tf-ring .tf-hub{font:700 21px var(--fb);fill:#fff6e8}.tf-ring .tf-hub2{font-size:12px;fill:#a9bbd6}
+.tf-list{display:grid;gap:2px;min-width:0}
+.tf-row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(56px,1fr) minmax(0,.95fr);gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid #22334f}
+.tf-row:last-child{border:0}
+#sheet .tf-row b{display:block;font:600 14.5px/1.25 var(--fb)}#sheet .tf-row small{font:400 13px/1.3 var(--fb);color:#a9bbd6}
+.tf-s{text-align:right}
+#sheet .tf-row .up{color:#7fdc9c}#sheet .tf-row .dn{color:#ff9d94}
+.tf-bar{position:relative;height:9px;border-radius:5px;background:#6a45cf;overflow:hidden}
+.tf-bar i{position:absolute;inset:0 auto 0 0;background:var(--tf-you);border-right:2px solid #0d182b}
+.tf-str{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline;margin:18px 0 0;padding:12px 16px;border-radius:12px;background:#101d32;font:500 14px/1.3 var(--fb);color:#c9d6e8}
+.tf-str .tf-h{flex-basis:100%;color:#a9bbd6}
+#sheet .tf-str b{margin-right:6px;font:700 20px/1 var(--fb)}
+#sheet .tf-str .weak b{color:#ff9d94}#sheet .tf-str .strong b{color:#7fdc9c}
+#sheet .tf-next{margin:0 0 16px}
+
+.tf-top{display:flex;gap:18px;justify-content:space-between;align-items:flex-start}
+#sheet .tf-top h2,#sheet .tf-end h2{margin:4px 0 6px;font:600 clamp(25px,3vw,34px)/1.08 var(--fd);color:#fff6e8;text-wrap:balance}
+.tf-rounds{display:flex;gap:7px;flex:none;padding-top:4px}
+.tf-rounds i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;box-sizing:border-box;border:2px solid #41587d;font:700 15px/1 var(--fb);font-style:normal;color:#a9bbd6}
+.tf-rounds i.now{border-color:#fff;color:#fff}
+.tf-rounds i.won{background:var(--tf-you);border-color:var(--tf-you);color:#33220a}
+.tf-rounds i.lost{background:var(--tf-them);border-color:var(--tf-them);color:#fff}
+.tf-face{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.tf-them{flex:3 1 220px;margin:14px 0 0;padding:13px 16px;border-radius:14px;background:#33235f}
+.tf-face .tf-them{margin:0}
+#sheet .tf-them b{font:650 20px/1.2 var(--fb);color:#fff}
+#sheet .tf-them p{margin:3px 0 0;color:#ded3ff}#sheet .tf-them .tf-k{color:#c3b2ff}
+.tf-them.then{flex:1 1 120px;background:#251d47}
+#sheet .tf-them.then b{font-size:16px}
+.tf-lead{display:flex;flex:1 1 170px;gap:10px;align-items:center;padding:10px 14px;border-radius:14px;background:#101d32}
+.tf-last{padding:10px 14px;border-radius:12px;background:#101d32}
+.tf-last.won{border-left:4px solid var(--tf-you)}.tf-last.lost{border-left:4px solid var(--tf-them)}
+#sheet .tf-hand .btn,#sheet .tf-stances .btn{gap:5px;padding:14px 16px!important}
+#sheet .tf-hand .btn b,#sheet .tf-stances .btn b{font:650 17px/1.25 var(--fb)}
+#sheet .tf-hand .btn>span,#sheet .tf-stances .btn>span{font:400 14px/1.4 var(--fb);color:#c9d6e8}
+.tf-c{display:flex;gap:12px;width:100%;justify-content:space-between;align-items:baseline}
+.tf-c em{flex:none;font-style:normal;font-weight:650;color:#fff6e8}
+#sheet .tf-hand .btn>.tf-o{font-weight:650;color:var(--tf-you)}
+#sheet .choices :is(.up,.dn)>em{font-style:normal;font-weight:700;margin-right:3px}
+#sheet :is(.tf-hand,.tf-stances) .btn>:is(.up,.dn){color:#c9d6e8}
+#sheet .choices .up>em{color:#7fdc9c}#sheet .choices .dn>em{color:#ff9d94}
+.tf-end{display:grid;gap:12px;justify-items:start}
+.tf-end.won{--tf-c:var(--tf-you)}.tf-end.lost{--tf-c:#b79fff}
+#sheet .tf-end h2{color:var(--tf-c)}
+.tf-fx{display:flex;flex-wrap:wrap;gap:12px 28px;margin:4px 0 8px;font:500 14px/1.3 var(--fb);color:#a9bbd6}
+#sheet .tf-fx b{display:block;font:700 24px/1.1 var(--fb)}#sheet .tf-fx .up b{color:#7fdc9c}#sheet .tf-fx .dn b{color:#ff9d94}
+@media(min-width:761px){
+ #modal #sheet:has(.tf-map),#modal #sheet:has(.tf-hand),#modal #sheet:has(.tf-stances){width:min(880px,calc(100vw - 48px));max-width:none}
+ .tf-map{grid-template-columns:330px minmax(0,1fr)}
+}
+@media(max-width:760px){
+ .tf-strip{gap:10px;padding:8px 12px;font-size:13px}.tf-pips i{width:9px;height:15px;border-width:1.5px}.tf-pips{gap:3px}
+ .tf-say b{display:block}
+ .tf-top{flex-direction:column;gap:8px}.tf-rounds i{width:28px;height:28px;font-size:13px}
+ #sheet .tf-them p{display:none}.tf-them{padding:10px 13px}
+ .tf-ring{max-width:270px}.tf-lead{display:none}
+ #sheet .tf-top p{display:none}#sheet .tf-top h2{margin:2px 0 0;font-size:24px}
+ #sheet .tf-hand .btn,#sheet .tf-stances .btn{padding:10px 13px!important;gap:3px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .tf-end h2{animation:tf-in .5s cubic-bezier(.2,.9,.3,1.25)}.tf-rounds i:is(.won,.lost){animation:tf-in .35s cubic-bezier(.2,.9,.3,1.4)}
+ .tf-strip.hot .tf-pips i.next{animation:tf-beat 1.6s ease-in-out infinite}
+}
+@keyframes tf-in{from{transform:scale(.7);opacity:0}}
+@keyframes tf-beat{50%{transform:translateY(-3px)}}

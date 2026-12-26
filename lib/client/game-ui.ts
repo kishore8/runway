@@ -7,6 +7,7 @@
 import { founderMood, syncPortrait } from './character';
 import { crowd, traffic, frameCost } from './crowds';
 import { towerFloors } from './tower-floors';
+import { turfBattle, turfMap, turfStrip, turfVote } from './turf-screens';
 import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
@@ -46,6 +47,7 @@ const THREE: any = THREE_,
   RoundedBoxGeometry: any = RoundedBoxGeometry_,
   RoomEnvironment: any = RoomEnvironment_;
 import * as E from '@/lib/engine/core';
+import * as Turf from '@/lib/engine/turf';
 import { room, partnerColor, partnerLook, officeDirection } from './partner-room';
 import { milestoneSeal, witness } from './milestone-seal';
 import { bake } from './bake';
@@ -2974,6 +2976,12 @@ function district(c: string, ring: number) {
     asphalt = 0x303949,
     cream = 0xffe6bb,
     ink = 0x253751;
+  /* once the city is fought over, every roof and awning wears the colour of whoever holds that district (turf.ts) */
+  const sides = turfSides(),
+    held = (x: number, z: number, was: number) => {
+      const s = sides && sides[Turf.slice(x, z)];
+      return s === 'you' || s === 'rival' ? TURF_PAINT[s] : was;
+    };
   const seed = lcg(Array.from(String(c || 'City')).reduce((s, k) => s + k.charCodeAt(0), 31));
   for (const sign of [-1, 1]) {
     for (const swap of [false, true]) {
@@ -3050,7 +3058,7 @@ function district(c: string, ring: number) {
             if (Math.abs(Math.round(j * 3 + row * 5) + n * 3 + (swap ? 1 : 0) + (sign > 0 ? 2 : 0)) % 5 < 2)
               lit.push(parts.pop());
           }
-          add(j, 0.33 + h, z, 3.13, 0.13, 3.04, 0xd5ccbb);
+          add(j, 0.33 + h, z, 3.13, 0.13, 3.04, swap ? held(z, j, 0xd5ccbb) : held(j, z, 0xd5ccbb));
           if (brick || seed() < 0.34) {
             for (let p = 0; p < 3; p++)
               add(j, 0.5 + h + 0.22 * p, z, 2.9, 0.23, 2.72 - 0.88 * p, brick ? 0x394452 : 0x9d5546);
@@ -3063,7 +3071,10 @@ function district(c: string, ring: number) {
             add(j - 0.53, 0.59 + h, z, 0.91, 0.42, 0.85, 0x758194);
             add(j + 0.61, 0.48 + h, z, 0.77, 0.18, 1.97, 0x426580);
           }
-          add(j, 0.96, z - sign * 1.54, 2.18, 0.09, 0.54, seed() < 0.48 ? 0xdb865b : 0xfac460);
+          {
+            const awning = seed() < 0.48 ? 0xdb865b : 0xfac460;
+            add(j, 0.96, z - sign * 1.54, 2.18, 0.09, 0.54, swap ? held(z, j, awning) : held(j, z, awning));
+          }
         }
       }
     }
@@ -6626,8 +6637,21 @@ function syncKeeps() {
   W.sc.add(g);
 }
 function syncLand(campus: any) {
-  const c: any = vcity(),
-    key = c + '|' + vci() + '|' + S.phase + '|' + campus + '|' + JSON.stringify(S.land || {}) + '|' + W.skin;
+  const sides = campus ? turfSides() : null,
+    c: any = vcity(),
+    key =
+      c +
+      '|' +
+      vci() +
+      '|' +
+      S.phase +
+      '|' +
+      campus +
+      '|' +
+      JSON.stringify(S.land || {}) +
+      '|' +
+      W.skin +
+      (sides ? '|' + sides.join() + E.turfView()?.next : '');
   if (W.tkey === key) return;
   W.tkey = key;
   const P = W.skinP || SKIN.classic,
@@ -6651,6 +6675,7 @@ function syncLand(campus: any) {
   if (campus && has) {
     district(c, visR - 1);
     neighbourhood(c, W.roadRadius);
+    if (sides) turfFlags(W.roadRadius);
   } else if (S.phase === 'garage') {
     district(c, 0);
     neighbourhood(c, W.roadRadius);
@@ -9369,6 +9394,15 @@ function nextStep() {
           : 'Next: pitch investors for your ' + g.n + ' (tap here)',
       E.bootInfo && E.bootInfo() ? 'depts' : 'pitch',
     ];
+  {
+    const v = turfNow();
+    if (v && v.low > 1)
+      return [
+        `Service is failing and ${v.voteIn ? 'the board is watching' : 'the board has had enough'}. See your departments`,
+        'depts',
+      ];
+    if (v && v.in <= 1) return [`${v.rival} comes for ${v.next} next month. See the map`, 'turf'];
+  }
   if (S.users >= cap() * 0.9) return ['Next: almost full. Build or upgrade a ' + bname('farm'), 'build'];
   {
     const ad = (E.adviceInfo && E.adviceInfo()) || [];
@@ -12614,6 +12648,7 @@ const LEDC: any = {
   venture: 'Ventures',
   acquire: 'Acquisitions',
   buyback: 'Buybacks',
+  turf: 'The fight for the city',
   brand: 'Brand',
   short: 'Unpaid bills',
   wc: 'Working capital',
@@ -13852,7 +13887,7 @@ function render() {
     );
     setHTML(
       $('#below'),
-      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
+      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
     );
     setHTML(
       $('#side'),
@@ -13915,7 +13950,7 @@ function render() {
     );
     setHTML(
       $('#below'),
-      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${load >= 0.98 && SIDEOFF ? `<button class="btn sm capacity-link" data-act="capacityList">${load >= 1 ? 'At capacity' : 'Almost full'} · Expand</button>` : ''}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
+      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${load >= 0.98 && SIDEOFF ? `<button class="btn sm capacity-link" data-act="capacityList">${load >= 1 ? 'At capacity' : 'Almost full'} · Expand</button>` : ''}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
     );
     setHTML(
       $('#side'),
@@ -16090,6 +16125,68 @@ function campusLink(t?: string) {
   return `<button class="btn alt sm" style="min-height:44px;margin:6px 0" data-act="campusOpen" data-v="${t || ''}">Campus projects${jobs.length ? ' · ' + jobs.length + ' running' : ''}</button>`;
 }
 /* ---------- a shift at the building that needs it ---------- */
+/* ---------- the fight for the city: its screens are in turf-screens.ts, its rules in lib/engine/turf.ts ---------- */
+const turfKit = { esc, money, face: (id: string, z: number, n: string) => faceSVG(id, z, '', n) };
+function turfNow(): any {
+  try {
+    return E.turfView();
+  } catch (e) {
+    return null;
+  }
+}
+/* the buttons change under the finger from one round to the next: a tap in the first moment was meant for the last screen */
+let TURFKEY = '',
+  TURFAT = 0;
+function turfBattleHTML() {
+  const v = turfNow(),
+    b = v?.battle,
+    key = b ? `${b.at}|${b.st || ''}|${b.no}|${!!b.over}` : '';
+  if (key !== TURFKEY) {
+    TURFKEY = key;
+    TURFAT = Date.now();
+  }
+  return turfBattle(v, turfKit);
+}
+function turfHTML() {
+  const v = turfNow();
+  return v ? turfStrip(v, turfKit) : '';
+}
+/* the same two colours as the map and the strip (app/turf.css): yellow is yours, violet is theirs. Not the founder's own
+   colour: red or brown would be lost among the brick roofs, and every company would have to learn a different map */
+const TURF_PAINT: Record<string, number> = { you: 0xffb52e, rival: 0x6b3fe0, open: 0xf2f4f8 };
+/* which side holds the ground at a point of the city on screen, or null when nobody is fighting over it */
+function turfSides(): string[] | null {
+  if (S.phase !== 'hq' || vci() !== 0) return null;
+  const v = turfNow();
+  return v ? v.list.map((d: any) => d.side) : null;
+}
+/* a tall flag in every district: a square one is yours, a swallow-tail is theirs, half-mast is contested */
+function turfFlags(R: number) {
+  const v = turfNow();
+  if (!v || vci() !== 0) return;
+  v.list.forEach((d: any, i: number) => {
+    const a = (i * Math.PI) / 4,
+      k = (R + 5.6) / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))),
+      g = new THREE.Group(),
+      col = TURF_PAINT[d.side];
+    g.add(cyl(0.11, 0.16, 9.6, 0xe9edf4, 0, 4.8, 0, 6), cyl(0.24, 0.24, 0.24, 0xffd98a, 0, 9.7, 0, 8));
+    if (d.side === 'you') g.add(box(4.2, 2.6, 0.1, col, 2.2, 8.1, 0));
+    else if (d.side === 'rival')
+      g.add(
+        box(2.7, 2.6, 0.1, col, 1.45, 8.1, 0),
+        box(1.5, 0.85, 0.1, col, 3.5, 8.97, 0),
+        box(1.5, 0.85, 0.1, col, 3.5, 7.23, 0),
+      );
+    else g.add(box(2.4, 1.5, 0.1, col, 1.3, 5.9, 0));
+    /* turned to the camera's usual corner, so a flag is never seen edge-on */
+    g.rotation.y = 0.56;
+    g.position.set(Math.cos(a) * k, 0.2, Math.sin(a) * k);
+    const lb = label(d.n, d.next ? '#ffffff' : '#1f2a3d', d.next ? '#1f2a3d' : '#ffffff', 0.95);
+    lb.position.set(0, 10.9, 0);
+    g.add(lb);
+    W.wild.add(g);
+  });
+}
 function servicePrompt() {
   const q = E.serviceInfo()?.offer;
   if (!q) return '';
@@ -16612,7 +16709,9 @@ function renderModal() {
  ${retirementNote()}<button class="btn" data-act="close">Lead the public company</button>
  <p class="muted">To win at retirement, keep service out of trouble and maintain the main board profit record. Report every three months. Two consecutive quarters below 45% of the listing price cost you control if you own under 26% or investors hold at least three seats.</p>`;
   else if (M.k === 'qtr')
-    h = `<span class="muted">Quarterly results · Q${S.qn}</span><h2>${M.beat ? 'You beat expectations' : 'You missed expectations'}</h2><p style="font-size:17px">Revenue ${M.g >= 0 ? 'grew' : 'fell'} ${Math.abs(Math.round(M.g * 100))}% against the ${Math.round(M.guide * 100)}% you promised. The stock ${M.move >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(M.move * 100))}% to ${money(S.px || 0)}.${M.rating ? ` Analysts now say <b>${M.rating}</b>.` : ''}</p>${M.value ? `<p>Buyers stepped in and lifted the price ${Math.max(1, Math.round(M.value * 100))}%. ${esc(S.co)} was worth less on the market than the cash and profits behind it.</p>` : ''}${M.warn && (S.own < 26 || S.boardSeats >= 3) ? '<p class="red">Close below 45% of the listing price again next quarter and the board will replace you.</p>' : ''}${retirementNote()}<h3>What growth will you promise for next quarter?</h3><div class="choices"><button class="btn alt" data-act="guide" data-v="0">Play it safe: 3%<small>Easy to keep. The price falls 5% today, and there is little left to surprise them with</small></button><button class="btn" data-act="guide" data-v="1">Steady: 6%<small>Nothing happens today. Keeping it pays, breaking it hurts</small></button><button class="btn alt" data-act="guide" data-v="2">Ambitious: 10%<small>The price rises 3% today. Keep it and it pays most, break it and it falls hardest</small></button></div>`;
+    h = `<span class="muted">Quarterly results · Q${S.qn}</span><h2>${M.beat ? 'You beat expectations' : 'You missed expectations'}</h2><p style="font-size:17px">Revenue ${M.g >= 0 ? 'grew' : 'fell'} ${Math.abs(Math.round(M.g * 100))}% against the ${Math.round(M.guide * 100)}% you promised. The stock ${M.move >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(M.move * 100))}% to ${money(S.px || 0)}.${M.rating ? ` Analysts now say <b>${M.rating}</b>.` : ''}</p>${M.value ? `<p>Buyers stepped in and lifted the price ${Math.max(1, Math.round(M.value * 100))}%. ${esc(S.co)} was worth less on the market than the cash and profits behind it.</p>` : ''}${M.sting ? `<p class="red">It would have been ${Math.round(-M.sting * 100)}% better, but the market can see your customers leaving. Fix service.</p>` : ''}${M.warn && (S.own < 26 || S.boardSeats >= 3) ? '<p class="red">Close below 45% of the listing price again next quarter and the board will replace you.</p>' : ''}${retirementNote()}<h3>What growth will you promise for next quarter?</h3><div class="choices"><button class="btn alt" data-act="guide" data-v="0">Play it safe: 3%<small>Easy to keep. The price falls 5% today, and there is little left to surprise them with</small></button><button class="btn" data-act="guide" data-v="1">Steady: 6%<small>Nothing happens today. Keeping it pays, breaking it hurts</small></button><button class="btn alt" data-act="guide" data-v="2">Ambitious: 10%<small>The price rises 3% today. Keep it and it pays most, break it and it falls hardest</small></button></div>`;
+  else if (M.k === 'turf') h = LM === M ? turfMap(turfNow(), turfKit) : turfBattleHTML();
+  else if (M.k === 'turfvote') h = turfVote(turfNow(), turfKit);
   else if (M.k === 'retire') {
     const L = empireInfo(S).legacy;
     h = `<h2>Retire?</h2>${retirementNote()}<p>This ends your run with ${esc(S.co)}. Your legacy score is <b>${fmt(L.score)}</b>: net worth ${money(L.worth)}, ${fmt(L.jobs)} jobs, ${L.countries} countr${L.countries === 1 ? 'y' : 'ies'} and ${L.years} years. It goes into the Hall of Fame and earns reputation for your next company.</p><div class="row"><button class="btn red" data-act="retire">Yes, retire</button><button class="btn alt" data-act="close">Keep going</button></div>`;
@@ -18432,6 +18531,16 @@ const A: any = {
     send({ type: 'retire' });
   },
   guide: (v: any) => send({ type: 'guide', i: +v }),
+  turf: () => {
+    if (!turfNow()) return;
+    LM = { k: 'turf' };
+    renderModal();
+  },
+  turfPlay: (v: any) => {
+    const b = turfNow()?.battle;
+    if (b && Date.now() - TURFAT < 600) return;
+    send({ type: 'turf', id: v, ...(b && b.st && !b.over ? { i: b.no } : {}) });
+  },
   buyback: () => send({ type: 'buyback' }),
 
   goCity: (v: any) => {

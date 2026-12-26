@@ -1,0 +1,175 @@
+// The fight for the city after HQ level 7 (lib/engine/turf.ts and lib/engine/systems/turf-war.ts).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../lib/engine/core.ts';
+import * as Turf from '../lib/engine/turf.ts';
+import { play } from './sim.ts';
+
+const C = 'Bengaluru';
+const all = (v: number): Turf.Strength => ({ price: v, service: v, product: v, name: v });
+const dice = (seed: number) => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+
+/** ten years of showdowns: how often each way of playing wins */
+function decade(pick: (t: Turf.Turf, s: Turf.Strength, r: () => number) => Turf.Play, v = 55, stance: Turf.Stance = 'line') {
+  let w = 0, l = 0, crowns = 0;
+  for (let k = 0; k < 40; k++) {
+    const r = dice(k * 7919 + 3), s = all(v), t = Turf.open(C, s, 0.4, 0, r);
+    for (let m = 1; m <= 120; m++) {
+      Turf.month(t, C, s, 0.4);
+      if (m >= t.at) {
+        t.b = Turf.start(t, C, r); t.b.st = stance;
+        for (;;) { const p = pick(t, s, r); if (Turf.round(t, p, r() < Turf.chance(t, C, s, 0.4, p), r)) break; }
+        Turf.settle(t, C, m, s, r); t.b = null;
+      }
+      Turf.crown(t, C, r);
+    }
+    w += t.wins; l += t.losses; crowns += t.crowns;
+  }
+  return { rate: w / (w + l), crowns: crowns / 40 };
+}
+const best = (t: Turf.Turf, s: Turf.Strength) => t.b!.hand.slice().sort((a, b) => Turf.chance(t, C, s, 0.4, b) - Turf.chance(t, C, s, 0.4, a))[0];
+
+test('reading the rival beats tapping at random, and beats any single habit', () => {
+  const read = decade(best).rate, random = decade((t, _s, r) => t.b!.hand[Math.floor(r() * 3)]).rate;
+  assert.ok(read > 0.55 && read < 0.75, `reading wins ${read}`);
+  assert.ok(read > random + 0.15, `reading ${read} against random ${random}`);
+  for (const p of ['match', 'serve', 'loud', 'build'] as Turf.Play[]) {
+    const habit = decade((t) => (t.b!.hand.includes(p) ? p : t.b!.hand[0])).rate;
+    assert.ok(read > habit + 0.1, `always ${p} wins ${habit}, reading ${read}`);
+  }
+});
+test('a well-run company can own the city, and the next rival is stronger; a weak one cannot', () => {
+  assert.ok(decade(best, 72).crowns >= 1);
+  assert.equal(decade(best, 35).crowns, 0);
+  const r = dice(5), t = Turf.open(C, all(70), 0.4, 0, r);
+  for (const k in t.d) { t.d[k] = 90; t.held[k] = 'you'; }
+  assert.equal(Turf.crown(t, C, r), false, 'not by luck: the rival has to be beaten three times first');
+  t.beat = Turf.BEAT;
+  assert.equal(Turf.crown(t, C, r), true);
+  assert.equal(t.tier, 2);
+  assert.ok(Turf.count(t, 'rival') >= 1 && Turf.count(t, 'you') < 8, 'there is something to fight for again');
+});
+test('districts drift to whoever deserves them: bad service loses the ones that want service', () => {
+  const s = { ...all(65), service: 5 }, t = Turf.open(C, all(65), 0.4, 0, dice(9));
+  for (let m = 0; m < 18; m++) Turf.month(t, C, s, 0.4);
+  for (const d of Turf.CITIES[C]) if (d.f === 'service') assert.equal(t.held[d.id], 'rival', d.n);
+  assert.ok(Turf.CITIES[C].some((d) => d.f !== 'service' && t.held[d.id] !== 'rival'));
+});
+test('a held district does not flicker on the line: it slips a good way before it is lost', () => {
+  const t = Turf.open(C, all(55), 0.4, 0, dice(4)), id = Turf.CITIES[C][0].id;
+  t.d[id] = 60.2; t.held[id] = 'you';
+  Turf.month(t, C, all(50), 0.4);
+  assert.ok(t.d[id] < Turf.HOLD && t.held[id] === 'you');
+  for (let m = 0; m < 24; m++) Turf.month(t, C, all(20), 0.4);
+  assert.equal(t.held[id], 'rival');
+});
+test('going all in always offers a district you do not hold', () => {
+  for (let k = 1; k < 60; k++) {
+    const r = dice(k), t = Turf.open(C, all(75), 0.3, 0, r), b = Turf.start(t, C, r);
+    if (b.d2) assert.notEqual(t.held[b.d2], 'you');
+    assert.notEqual(b.d2, b.d);
+  }
+  const r = dice(3), t = Turf.open(C, all(75), 0.3, 0, r);
+  for (const id in t.held) t.held[id] = 'you';
+  assert.equal(Turf.start(t, C, r).d2, undefined);
+});
+test('holding back is worth something in every round, the last one included', () => {
+  const r = dice(6), t = Turf.open(C, all(55), 0.4, 0, r);
+  t.b = Turf.start(t, C, r);
+  t.b.st = 'line';
+  assert.equal(Turf.round(t, 'hold', false, r), false);
+  assert.ok(t.b.charge > 0 && !t.ready, 'the next round is stronger');
+  assert.ok(Turf.lastStand(t.b));
+  assert.equal(Turf.round(t, 'hold', false, r), true);
+  Turf.settle(t, C, 1, all(55), r);
+  assert.equal(t.ready, 1, 'the next showdown is stronger');
+  assert.ok(Turf.start(t, C, r).edge > 0);
+});
+test('the eight slices of the map go round once, and each district has one', () => {
+  for (const list of Object.values(Turf.CITIES)) {
+    assert.equal(list.length, 8);
+    assert.equal(new Set(list.map((d) => d.id)).size, 8);
+    for (const f of ['price', 'service', 'product', 'name']) assert.equal(list.filter((d) => d.f === f).length, 2);
+  }
+  for (let i = 0; i < 8; i++) assert.equal(Turf.slice(Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)), i);
+});
+test('neglect gets worse every month, clears with good months, and ends in a vote', () => {
+  const t = Turf.open(C, all(50), 0.4, 0, dice(2)), seen: any[] = [];
+  for (let k = 0; k < Turf.VOTE; k++) seen.push(Turf.neglect(t, 10));
+  assert.ok(seen[4].users < seen[0].users && seen[4].px < seen[0].px);
+  assert.equal(seen.filter((x) => x.warn).length, 1);
+  assert.ok(seen[Turf.VOTE - 1].vote);
+  assert.ok(Turf.sting(t) < 0);
+  for (let k = 0; k < 3; k++) assert.equal(Turf.neglect(t, 80), null);
+  assert.equal(Turf.sting(t), 0);
+});
+
+/* a real company, grown by the bot, whose headquarters has just been finished */
+let grown: any = null;
+play(9001, 'diligent', 'upi', C, 2026, 'in', undefined, { maxMi: 40, onStep: (s: any) => { if (!grown && s.phase === 'hq' && s.mi >= 32 && !s.pending) grown = structuredClone(s); } });
+const finished = () => { const s = structuredClone(grown); Object.assign(s.b.find((b: any) => b.t === 'hq'), { lvl: 7, up: 0 }); s.hold = 1; return s; };
+let now = 0;
+const act = (s: any, a: any) => { now = Math.max(now, s.ts || 0) + 1500; assert.ok(String(a.id ?? '').length <= 10, 'the action schema allows ids of ten letters'); return (E as any).act(s, a, now); };
+const settle = (s: any) => { for (let k = 0; k < 12 && s.pending && !/^turf/.test(s.pending.k); k++) { const p = s.pending; s = act(s, p.k === 'event' ? { type: 'ev', i: 0 } : p.k === 'qtr' ? { type: 'guide', i: 0 } : p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }).state; } return s; };
+const until = (s: any, k: string) => { for (let i = 0; i < 40 && s.pending?.k !== k; i++) { s = settle(s); if (s.pending) break; now += 2000; s = (E as any).advance(s, now).state; if (!s.pending) s = act(s, { type: 'endMonth' }).state; } return s; };
+
+test('nothing happens before the headquarters is finished, or in a city without districts', () => {
+  assert.ok(grown, 'a grown company');
+  let s = structuredClone(grown); s.hold = 1;
+  s = act(settle(s), { type: 'endMonth' }).state;
+  assert.equal(s.turf, undefined);
+  s = finished(); s.city = 'Pune'; s.cities = ['Pune'];
+  s = act(settle(s), { type: 'endMonth' }).state;
+  assert.equal(s.turf, undefined);
+});
+test('a showdown: the choice is played once, costs what it said, and the city remembers', () => {
+  let s = until(finished(), 'turf');
+  assert.equal(s.pending?.k, 'turf');
+  assert.equal(act(s, { type: 'turf', id: 'serve', i: 0 }).error, 'bad choice', 'the stakes come first');
+  s = act(s, { type: 'turf', id: 'line' }).state;
+  let guard = 0;
+  while (!s.turf.b.over && guard++ < 5) {
+    E.bindView(s);
+    const v = (E as any).turfView().battle;
+    assert.equal(v.hand.length, 3);
+    for (const h of v.hand) assert.ok(h.pro.length && h.con.length, `${h.id} shows both sides`);
+    const h = v.hand.find((x: any) => x.ok), cash = s.cash, no = v.no;
+    const r = act(s, { type: 'turf', id: h.id, i: no });
+    assert.ok(!r.error, String(r.error));
+    /* time also passes, so allow a second of it */
+    assert.ok(Math.abs(cash - r.state.cash - h.cost) <= Math.max(5e4, cash * 0.002), `${h.id}: ${cash - r.state.cash} against ${h.cost}`);
+    assert.equal(act(r.state, { type: 'turf', id: h.id, i: no }).error, 'not now', 'a second tap does nothing');
+    s = r.state;
+  }
+  const o = s.turf.b.over, d = s.turf.b.d;
+  assert.equal(s.turf.held[d], o.won ? 'you' : 'rival');
+  assert.notEqual(s.turf.next, d, 'they do not come to the same place twice running');
+  s = act(s, { type: 'turf', id: 'done' }).state;
+  assert.notEqual(s.pending?.k, 'turf');
+  assert.equal(s.turf.b, null);
+});
+test('the browser never learns the hidden move, or the plan for next time', () => {
+  const s = until(finished(), 'turf'), p = (E as any).publicState(s);
+  assert.equal(s.turf.b.mv.length, 3);
+  assert.equal(p.turf.b.mv.length, 2);
+  assert.equal(p.turf.plan.length, 1);
+  assert.ok(!p.dice, 'nor the dice');
+  /* and it can still draw the screen from what it has */
+  E.bindView(p);
+  assert.ok((E as any).turfView().battle.now.n);
+});
+test('the board vote: each answer does what it says', () => {
+  const base = finished();
+  let s = act(settle(base), { type: 'endMonth' }).state;
+  s = settle(s);
+  s.turf.low = 5; s.turf.vote = 1;
+  now += 2000; s = settle((E as any).advance(s, now).state);
+  for (let k = 0; k < 5 && s.pending?.k !== 'turfvote'; k++) { now += 2000; s = settle((E as any).advance(s, now).state); }
+  assert.equal(s.pending?.k, 'turfvote');
+  const share = act(s, { type: 'turf', id: 'share' }).state;
+  assert.equal((share.boardSeats || 0) - (s.boardSeats || 0), 1);
+  assert.ok(share.turf.low < 5 && share.opsBoost.v > 0);
+  const ends = new Set<string>();
+  for (let k = 0; k < 30; k++) { const c = structuredClone(s); c.dice = { ...(c.dice || {}), turf: k * 99991 }; const r = act(c, { type: 'turf', id: 'face' }).state; ends.add(r.phase === 'over' ? r.end : 'stayed'); }
+  assert.deepEqual([...ends].sort(), ['ousted', 'stayed']);
+});

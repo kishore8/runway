@@ -6,6 +6,7 @@ import './ui-system.css';
 import './monsoon.css';
 import './phone-hud.css';
 import './decide.css';
+import './turf.css';
 import VisitBeacon from './visit-beacon';
 import { ADS_ENABLED } from '@/lib/ads-config';
 
