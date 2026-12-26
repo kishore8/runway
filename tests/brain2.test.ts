@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { turfTap } from './turf-tap.ts';
 import * as E from '../lib/engine/core.ts';
 const T0 = 1_800_000_000_000;
 
@@ -16,7 +17,7 @@ test('the brain reads the company and aims the next event at its weakest spot, s
     now += 30_000; s = E.advance(s, now).state; s.staff.sup = 0;
     const p = s.pending;
     if (p?.k === 'event') { events++; if (p.e.why) whys++; if (/support covers/.test(p.e.why || '')) support++; s = E.act(s, { type: 'ev', i: 0 }, now).state; }
-    else if (p) s = E.act(s, p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, now).state;
+    else if (p) s = E.act(s, p.k === 'turf' ? turfTap(s) : p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, now).state;
   }
   assert.ok(events >= 5, `events happened (${events})`);
   assert.ok(whys >= 2, `events explain why (${whys} of ${events})`);
