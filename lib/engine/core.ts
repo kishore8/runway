@@ -7425,6 +7425,7 @@ function tick(dt: any, mode: any) {
       moraleStep();
       turfMonth();
       marketMonth__();
+      becomeMonth();
       if (S.phase === 'over') return;
       if (S.insolv && S.phase === 'hq' && !offline) {
         S.insolv = 0;
@@ -7629,7 +7630,7 @@ function tick(dt: any, mode: any) {
     render();
     return;
   }
-  if (turfOpen()) {
+  if (turfOpen() || becomeOpen()) {
     render();
     return;
   }
@@ -17793,6 +17794,7 @@ import { RIVP, econStep, rivalBrain__ } from './systems/rivals.ts';
 import { AGENDA, boardStep__, deskFor, inboxHire } from './systems/investor-memory.ts';
 export { trackInfo } from './systems/investor-memory.ts';
 /* ---------- the fight for the city, after HQ level 7: rules in turf.ts, the company's side in systems/turf-war.ts ---------- */
+import { becomeAct, becomeMonth, becomeOpen } from './systems/become.ts';
 import { marketMonth__, marketNews__, marketPrep } from './systems/the-market.ts';
 import {
   foeReports,
@@ -17805,6 +17807,7 @@ import {
   turfOpen__,
 } from './systems/turf-war.ts';
 export { turfStrength, turfView } from './systems/turf-war.ts';
+export { becomeView } from './systems/become.ts';
 export { marketView } from './systems/the-market.ts';
 const turfMonth = () => inStream('turf', turfMonth__),
   turfOpen = () => inStream('turf', turfOpen__),
@@ -18928,6 +18931,7 @@ const ACTIONS = {
   },
   turf: (a: any) => turfAct(a),
   founderMove: (a: any) => founderMove(a),
+  become: (a: any) => becomeAct(a),
   buyback: () => {
     if (S.phase !== 'hq' || !S.listed) return 'not now';
     return buyback();
@@ -19153,6 +19157,7 @@ const ACTIONS = {
         INFO.includes(M.k) ||
         (M.k === 'scene' && !M.choices) ||
         M.k === 'attack' ||
+        M.k === 'become' ||
         M.k === 'city')
     )
       setM(null);

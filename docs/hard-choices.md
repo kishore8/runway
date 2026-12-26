@@ -169,3 +169,7 @@ After HQ level 7 the campus has nothing left to unlock, so the danger comes from
 A new city joins by adding its eight districts to `lib/engine/turf-cities.ts`. A branch city gets a fight of its own once its office reaches level 3 and home has seen two showdowns: a local rival, less than half the stakes, half as often, and never two showdowns in one month.
 
 Between showdowns the founder has one move (`lib/engine/founder-moves.ts`), so the real price of each is the five not chosen. The rival makes the same calls: its tricks arrive as a decision about a month before a showdown, and every answer costs money, people, customers or a kind of district.
+
+## What the company becomes
+
+After two showdowns won, the founder picks one of three paths for good (`lib/engine/become.ts`). They are not better or worse but played differently: one is paid for the districts it holds and is hurt more by losing them, one is stronger everywhere and pays for it every month, one is paid by its rivals and earns less from winning. Landmarks can only stand in a district the company holds, bring the rival to that district, and help nobody while the rival has it.

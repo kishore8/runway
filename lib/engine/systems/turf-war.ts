@@ -43,6 +43,7 @@ import {
   stat,
 } from '../core.ts';
 import { celebrate } from './cast.ts';
+import { becomeBonus, giantGone, showdownWeight } from './become.ts';
 
 /* One fight: a city, who holds it, and who the company is up against there. At home that is the main rival; every branch
    city has a local one of its own. A branch counts for less than half of what home does, and comes round half as often. */
@@ -61,11 +62,13 @@ export function turfStrength(c = S.city): Turf.Strength {
     mine = L.price * (1 - (L.disc || 0) / 100);
   /* a branch is only as good as the team that is there */
   const local = c === S.city ? 1 : 0.45 + 0.55 * cityHealth(c);
+  /* what the company became, and the landmarks it still holds (become.ts) */
+  const b = becomeBonus(c);
   return {
-    service: Math.round(opsNow().h * local),
-    product: clamp(Math.round(50 + (mQual() - 1) * 45)),
-    price: clamp(Math.round(55 + ((rivalS().price || 1) - mine) * 130)),
-    name: clamp(Math.round(S.hype * (0.4 + 0.6 * local))),
+    service: clamp(Math.round(opsNow().h * local) + b.service),
+    product: clamp(Math.round(50 + (mQual() - 1) * 45) + b.product),
+    price: clamp(Math.round(55 + ((rivalS().price || 1) - mine) * 130) + b.price),
+    name: clamp(Math.round(S.hype * (0.4 + 0.6 * local)) + b.name),
   };
 }
 const might = (f: Front) => {
@@ -88,7 +91,7 @@ function newFoe(c: string, str: number): Foes.Foe {
 }
 /* the main rival is one company for the whole game: its price and quality carry on under the new name */
 const crownRival = (x: Foes.Foe, more: object = {}) => {
-  const { priceReplies, opening, fr, real, ...old } = S.rival || {};
+  const { priceReplies, opening, fr, real, giant, ...old } = S.rival || {};
   S.rival = { ...old, ...more, ...x };
 };
 /** Who stands in front: the teammate who trusts you most. */
@@ -210,6 +213,7 @@ function crowned(f: Front) {
   const t = f.t,
     old = foe(f).n;
   if (!Turf.crown(t, f.c, rng)) return false;
+  if (f.home) giantGone();
   const x = newFoe(f.c, Math.min(0.95, Math.round((0.35 + 0.1 * t.tier) * 100) / 100)),
     n = x.n;
   if (f.home) crownRival(x, { price: 1, q: Math.min(1.25, Math.round((0.95 + 0.04 * t.tier) * 100) / 100) });
@@ -281,7 +285,10 @@ function finish(f: Front) {
     r = foe(f),
     who = leader(),
     o = Turf.settle(t, f.c, S.mi || 0, turfStrength(f.c), rng, f.home ? Turf.EVERY : BRANCH.every, likes(f))!,
-    where = [...o.took, ...o.lost].map((id) => nameOf(f, id)).join(' and ');
+    where = [...o.took, ...o.lost].map((id) => nameOf(f, id)).join(' and '),
+    w = f.home && t.b!.st !== 'yield' ? showdownWeight(o.won) : 1;
+  /* the path a company chose changes how much a win or a loss is worth */
+  if (w !== 1) for (const k of ['users', 'px', 'hype'] as const) o[k] = Math.round(o[k] * w * 10) / 10;
   hit({ users: o.users, px: o.px, hype: o.hype }, f.home);
   if (!f.home) for (const k of ['users', 'px', 'hype'] as const) o[k] = Math.round(o[k] * BRANCH.size);
   r.str = Math.max(0.1, Math.min(0.95, Math.round(((r.str || 0.3) + (o.won ? -0.05 : 0.04) * (o.took.length || o.lost.length)) * 100) / 100));
