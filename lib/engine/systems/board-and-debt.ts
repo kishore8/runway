@@ -36,7 +36,9 @@ export function boardMeeting() {
   const h = S.hist,
     q = h.length > 3 ? h[h.length - 1] / Math.max(1, h[h.length - 4]) - 1 : 0,
     r = lastM(),
-    burnV = Math.round(Math.max(r && r.net < 0 ? -r.net : 0, netBurn() > mrr() * 0.05 ? netBurn() : 0)),
+    /* a building or a fee paid once is not a loss that comes back every month */
+    lost = r ? Math.min(0, r.net - Math.min(0, r.oneoff || 0)) : 0,
+    burnV = Math.round(Math.max(-lost, netBurn() > mrr() * 0.05 ? netBurn() : 0)),
     run = burnV ? S.cash / burnV : 99,
     bm =
       burnMult(); /* the same burn the top bar shows: last month's loss, or this month's if costs have since jumped */

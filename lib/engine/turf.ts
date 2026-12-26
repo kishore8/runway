@@ -189,8 +189,9 @@ export function deal(b: Battle, roll: () => number): Play[] {
 }
 /** The same three choices when the district is not yours to defend. */
 export const NOT_YOURS: Partial<Record<Stance, Partial<{ n: string; pro: string; con: string }>>> = { line: { n: 'Fight for it' }, yield: { n: 'Let them have it' } };
-/** How many districts the rival has opened by itself: one more every third showdown, up to six. The rest need the tower. */
-export const spread = (t: Turf) => (full(t) ? 8 : Math.min(6, 2 + Math.floor((t.wins + t.losses) / 3)));
+/** How many districts the rival has opened by itself: one more every third showdown, and one more when it has nothing left to
+    stand on, up to six. The rest need the tower. */
+export const spread = (t: Turf) => (full(t) ? 8 : Math.min(6, Math.max(2 + Math.floor((t.wins + t.losses) / 3), t.wins > 0 && count(t, 'you') >= t.n! ? t.n! + 1 : 0)));
 export function start(t: Turf, city: string, roll: () => number): Battle {
   const list = inPlay(t, city), i = list.findIndex((x) => x.id === t.next);
   /* the second prize is the nearest one that is not yours already, so going all in always has something to win */

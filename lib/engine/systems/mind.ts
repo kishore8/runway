@@ -265,7 +265,8 @@ function focusStep() {
 export function focusInfo() {
   if (!theCampus()) return null;
   const c = company(),
-    k: Focus.Focus = S.focus?.k && !(S.focus.k === 'rival' && graveNow()) ? S.focus.k : Focus.pick({ ...c, fight: graveNow() ? null : c.fight });
+    /* last month's answer only while it is still true: a company that has just been paid is not short of cash any more */
+    k = Focus.pick({ ...c, fight: graveNow() ? null : c.fight }, S.focus?.k);
   return {
     k,
     n: Focus.NAME[k],
@@ -280,9 +281,10 @@ export function focusChose(c: any, all: any[], title: string) {
   if (!theCampus() || QUIET || !all || all.length < 2) return 0;
   const i = all.findIndex((x: any) => x === c || x?.l === c?.l);
   if (i < 0) return 0;
-  if (!S.focus) S.focus = { k: Focus.pick(company()), mi: S.mi || 0 };
-  if (S.focus.k === 'rival' && Link.grave(title)) return 0;
-  const k: Focus.Focus = S.focus.k,
+  const co = company(),
+    k = Focus.pick({ ...co, fight: Link.grave(title) ? null : co.fight }, S.focus?.k);
+  if (S.focus?.k !== k) S.focus = { k, mi: S.mi || 0 };
+  const
     odds = (o: any) => (o.odds ? safe(() => oddsNow(o)!.p, o.odds) : 0),
     s = Focus.judge(
       k,

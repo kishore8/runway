@@ -41,7 +41,8 @@ test('a street that leans to you makes a showdown easier there, and only a littl
   assert.ok(p(80) > p(50) && p(50) > p(20)); assert.ok(p(100) - p(0) <= 0.21);
 });
 test('the rival spreads without waiting for the headquarters, but the whole city needs the tower', () => {
-  const t = { wins: 0, losses: 0, n: 2 } as Turf.Turf; assert.equal(Turf.spread(t), 2); t.wins = 2; t.losses = 1; assert.equal(Turf.spread(t), 3); t.losses = 50; assert.equal(Turf.spread(t), 6);
+  const t = { wins: 0, losses: 0, n: 2, held: {} } as any as Turf.Turf; assert.equal(Turf.spread(t), 2); t.wins = 2; t.losses = 1; assert.equal(Turf.spread(t), 3); t.losses = 50; assert.equal(Turf.spread(t), 6);
+  assert.equal(Turf.spread({ wins: 1, losses: 0, n: 2, held: { a: 'you', b: 'you' } } as any), 3, 'nothing left to stand on: it opens somewhere new');
   assert.equal(Turf.spread({ wins: 1, losses: 0 } as Turf.Turf), 8, 'a city already in full play stays so');
 });
 

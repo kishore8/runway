@@ -151,10 +151,12 @@ const REAL = 'It is a company built by another player, and it fights the way its
 /* the headquarters has grown, and so has the part of the city it can fight for */
 function wider(n: number, theirs = false) {
   const f = front(S.city)!,
+    swept = theirs && Turf.count(f.t, 'you') >= (f.t.n ?? 8),
     more = Turf.grow(f.t, f.c, n, turfStrength(), might(f), rng);
   if (!more.length) return;
   const names = more.map((d) => d.n).join(' and ');
-  log(theirs ? `${S.rival.n} has opened in ${names}. The fight has a new front, whatever the size of your headquarters.` : `Your headquarters has grown, and so has the fight: ${names} ${more.length === 1 ? 'is' : 'are'} in play now.`, theirs ? 'bad' : 'good');
+  log(swept ? `You hold every district you fought for, so ${S.rival.n} has opened in ${names}.` : theirs ? `${S.rival.n} has opened in ${names}. The fight has a new front, whatever the size of your headquarters.` : `Your headquarters has grown, and so has the fight: ${names} ${more.length === 1 ? 'is' : 'are'} in play now.`, theirs ? 'bad' : 'good');
+  if (theirs) inboxAdd({ title: `${S.rival.n} has opened in ${names}`, from: S.rival.n, text: swept ? `Keep those streets. We found a better one: ${names}. Come and see it before everybody there knows our name.` : `We did not wait for you to finish your building. We are in ${names} now, and it is going well.` });
   if (n < 8) return;
   /* the whole city. A real founder's company takes the old rival's place, when the server knows a fair one. A former
      teammate's company is a better story than either, so it always stays */
