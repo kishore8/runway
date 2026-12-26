@@ -4,7 +4,7 @@ import { requireUser } from '@/lib/supabase/server';
 import { limited } from '@/lib/http/rate';
 import { joinTeam, leaveTeam, teamCrew, teamMembers } from '@/lib/game/team';
 import { loadActive, saveGame, forClient, resolveAi } from '@/lib/game/store';
-import { castVote } from '@/lib/game/votes';
+import { bigDecision, castVote } from '@/lib/game/votes';
 import { act } from '@/lib/engine/core';
 
 export const dynamic = 'force-dynamic';
@@ -43,6 +43,13 @@ async function vote(userId: string, yes: boolean) {
   const row = await loadActive(userId, 'team');
   const open = row && (row.state as any).vote;
   if (!row || !open) return NextResponse.json({ error: 'There is nothing to vote on right now.' }, { status: 400 });
+  /* The proposal is a tap on what was on screen when it was made. If the company has moved on since, the same tap would
+     answer a different question, so the proposal is dropped instead of carried out. */
+  if (bigDecision(row.state, open.action) !== open.label) {
+    const state: any = { ...row.state, vote: null };
+    if (!(await saveGame(row, state))) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
+    return NextResponse.json({ state: forClient(state), events: [], error: 'The company has moved on since that was proposed, so the vote was dropped.', crew: await teamCrew(row.id, userId) });
+  }
   const members = await teamMembers(row.id);
   const now = Date.now();
   const v = castVote(open, members, userId, open.action, open.label, yes, now);

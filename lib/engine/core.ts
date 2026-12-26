@@ -19218,6 +19218,7 @@ function reachMigrate() {
   if (S.wg && S.wg.b && S.wg.b.users > 0) S.wg.b.users = Math.round(S.wg.b.users * g);
 }
 function migrate() {
+  Turf.heal(S.turf);
   /* saves hit by the alumni invitation loop: keep one open invitation per person */ if (
     Array.isArray(S.inbox) &&
     S.inbox.some((m: any) => m && m.alum)
@@ -20685,6 +20686,7 @@ export function bindView(state: GameState) {
   applyPack(state.country || 'in');
   setS(state);
   setM(state.pending || null);
+  Turf.heal(state.turf);
   try {
     reachMigrate();
   } catch (e) {}

@@ -147,6 +147,21 @@ export const pull = (t: Turf | null | undefined, branches: Turf[] = []) => {
   return 1 + (t ? one(t) : 0) + (branches.length ? (branches.reduce((a, x) => a + one(x), 0) / branches.length) * 0.5 : 0);
 };
 
+/* The first version of Bengaluru was live with shorter ids. A company saved then keeps every district it holds. */
+const WAS: Record<string, string> = { koramang: 'koramangal', ecity: 'electronic', rajajinag: 'rajajinaga', mallesh: 'malleshwar', indira: 'indiranaga' };
+export function heal(t: Turf | null | undefined) {
+  if (!t?.d || !Object.keys(t.d).some((id) => WAS[id])) return;
+  const to = (id: string) => WAS[id] || id;
+  const keys = <T>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).map(([id, v]) => [to(id), v])) as Record<string, T>;
+  t.d = keys(t.d);
+  t.held = keys(t.held);
+  t.next = to(t.next);
+  if (!t.b) return;
+  t.b.d = to(t.b.d);
+  if (t.b.d2) t.b.d2 = to(t.b.d2);
+  if (t.b.over) { t.b.over.took = t.b.over.took.map(to); t.b.over.lost = t.b.over.lost.map(to); }
+}
+
 /* ---- a showdown ---- */
 /** Three plays: always the free one, always one that answers what is coming, and one more. */
 export function deal(b: Battle, roll: () => number): Play[] {
