@@ -7274,19 +7274,20 @@ function sync3D() {
     if (
       campus &&
       (W.roadRadius < 26 || hasMap(vcity())) &&
-      [
-        'Bengaluru',
-        'Hyderabad',
-        'Mumbai',
-        'Delhi NCR',
-        'London',
-        'Chennai',
-        'Kolkata',
-        'Jaipur',
-        'New York',
-        'Dubai',
-        'Marina Bay',
-      ].includes(vcity())
+      (hasMap(vcity()) ||
+        [
+          'Bengaluru',
+          'Hyderabad',
+          'Mumbai',
+          'Delhi NCR',
+          'London',
+          'Chennai',
+          'Kolkata',
+          'Jaipur',
+          'New York',
+          'Dubai',
+          'Marina Bay',
+        ].includes(vcity()))
     ) {
       W.lm.position.set(0, 0.2, -W.roadRadius - 4.2);
       W.lm.rotation.y = 0;

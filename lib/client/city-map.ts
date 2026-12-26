@@ -7,7 +7,7 @@
  *
  * The roofs are the score: as many wear your colour as your share of that street.
  */
-import { NEAR, WIDE, around, houses, layout, VIEW, settle, wob, type Name, type P2 } from './city-geo.ts';
+import { NEAR, WIDE, around, houses, layout, inside, nearLine, VIEW, settle, wob, type Name, type P2 } from './city-geo.ts';
 type Kit = {
   T: any; low: boolean; still: boolean;
   box: (w: number, h: number, d: number, c: any, x?: number, y?: number, z?: number, cast?: boolean) => any;
@@ -64,6 +64,11 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
   /* ---- water ---- */
   const sand = k.mat(0xdcc99b), grow = (p: P2[], x: number, z: number, by: number): P2[] => p.map(([a, b]) => { const l = Math.hypot(a - x, b - z) || 1; return [a + ((a - x) / l) * by, b + ((b - z) / l) * by]; });
   for (const l of L.lakes) g.add(flat(grow(l.p, l.x, l.z, 0.75), 0.206, sand), flat(l.p, 0.214, k.water(0x3a9bb0, 0.12, 0.12)));
+  if (L.sea.length) {
+    /* a beach all along the coast, then the water, over the edge of the district sheets */
+    const beach = L.sea.map(([x, z]): P2 => { const l = Math.hypot(x, z) || 1; return l > 300 ? [x, z] : [x - (x / l) * 1.7, z - (z / l) * 1.7]; });
+    g.add(flat(beach, 0.206, sand), flat(L.sea, 0.216, k.water(0x2b8fb8, 0.06, 0.06)));
+  }
   if (L.river.length) {
     const band = (w: number) => {
       const a: P2[] = [], b: P2[] = [];
@@ -110,7 +115,7 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
     leaves.push([t.x, 1.4 + t.s * 0.2, t.z, 0.92 * t.s, t.s, 0.92 * t.s, t.k % 9 === 0 ? 0xe58b66 : [0x397366, 0x4d8a5c, 0x5f9a58][t.k % 3]]);
   }
   /* a green belt just outside town */
-  L.rim.forEach(([x, z], i) => { for (const o of [1.045, 1.09]) { const q = o + wob(x + i, z) * 0.012; leaves.push([x * q, 1, z * q, 1.15, 1.25, 1.15, i % 3 ? 0x4d8a5c : 0x397366]); } });
+  L.rim.forEach(([x, z], i) => { for (const o of [1.045, 1.09]) { const q = o + wob(x + i, z) * 0.012; if (L.sea.length && (inside(L.sea, x * q, z * q) || nearLine(L.sea, x * q, z * q, true) < 2)) continue; leaves.push([x * q, 1, z * q, 1.15, 1.25, 1.15, i % 3 ? 0x4d8a5c : 0x397366]); } });
   const batch = (list: Part[], geo: any, m: any, cast: boolean) => {
     if (!list.length) return null;
     const o = new T.InstancedMesh(geo, m, list.length), M = new T.Matrix4(), c = new T.Color();
@@ -275,6 +280,29 @@ function mark(k: Kit, kind: string) {
   } else if (kind === 'temple') {
     for (let i = 0; i < 6; i++) box(0.95 - i * 0.12, 0.27, 0.7 - i * 0.08, i % 2 ? sand : wall, 0, i * 0.27);
     cyl(0.04, 0.12, 0.25, 0xf0b23c, 0, 1.62); box(1.1, 0.4, 0.9, wall, 0, 0, -0.85);
+  } else if (kind === 'sealink') {
+    /* two towers in the shape of an upturned V, and the cables that hold the road */
+    box(3.4, 0.09, 0.4, 0x59606e, 0, 0.4);
+    for (const x of [-0.75, 0.75]) {
+      for (const z of [-0.2, 0.2]) { const o = add(k.box(0.09, 2.1, 0.09, white, x, 1.05, z)); o.rotation.x = z > 0 ? -0.19 : 0.19; }
+      for (let i = 1; i < 6; i++) for (const s of [-1, 1]) { const l = Math.hypot(i * 0.15, 1.2 - i * 0.05), o = add(k.box(0.022, l, 0.022, wall, x + s * i * 0.075, 0.45 + (1.5 - i * 0.05) / 2, 0)); o.rotation.z = s * Math.atan2(i * 0.15, 1.35); }
+    }
+    for (const x of [-1.6, 1.6]) box(0.16, 0.4, 0.3, wall, x);
+  } else if (kind === 'factory') {
+    for (let i = 0; i < 3; i++) { box(0.62, 0.5, 1.1, wall, -0.65 + i * 0.64); const o = add(k.box(0.66, 0.08, 1.14, red, -0.65 + i * 0.64, 0.6, 0)); o.rotation.z = 0.26; }
+    for (const [x, h] of [[0.95, 1.9], [1.25, 1.5]]) { cyl(0.09, 0.14, h, 0xb4604b, x, 0, -0.6, 10); cyl(0.1, 0.1, 0.14, white, x, h - 0.3, -0.6, 10); }
+    cyl(0.26, 0.26, 0.5, glass, 1.05, 0, 0.35, 14);
+  } else if (kind === 'circle') {
+    /* a round park with white arcades on both sides of the road round it */
+    cyl(0.55, 0.55, 0.1, green, 0, 0, 0, 24);
+    for (let i = 0; i < 20; i++) if (i % 5) { const t = (i * Math.PI) / 10, o = add(k.box(0.36, 0.42, 0.26, white, Math.cos(t) * 1.15, 0.21, Math.sin(t) * 1.15)), q = add(k.box(0.4, 0.06, 0.3, sand, Math.cos(t) * 1.15, 0.45, Math.sin(t) * 1.15)); o.rotation.y = q.rotation.y = Math.PI / 2 - t; }
+    cyl(0.03, 0.03, 1.5, dark, 0, 0, 0, 6);
+    box(0.44, 0.2, 0.03, 0xe58b66, 0.22, 1.25);
+  } else if (kind === 'minar') {
+    /* a tall fluted tower that narrows as it climbs, with a gallery at every storey */
+    let y = 0;
+    [[0.42, 0.34, 0.95], [0.33, 0.27, 0.7], [0.26, 0.21, 0.55], [0.2, 0.16, 0.4], [0.15, 0.11, 0.3]].forEach(([a, b, h], i) => { cyl(b, a, h, i > 2 ? wall : 0xc67a52, 0, y, 0, 12); cyl(b + 0.09, b + 0.05, 0.07, sand, 0, y + h, 0, 12); y += h + 0.05; });
+    for (const x of [-0.9, 0.9]) box(0.16, 0.7, 0.5, sand, x, 0, 0.5);
   } else if (kind === 'flyover') {
     for (const r of [0, 1]) { const o = add(new T.Mesh(new T.TorusGeometry(1.2, 0.1, 5, 30, Math.PI * 1.1).rotateX(Math.PI / 2), mat(0x59606e))); o.position.y = 0.45 + r * 0.32; o.rotation.y = r * 2.1; o.castShadow = true; }
     for (let i = 0; i < 9; i++) cyl(0.045, 0.06, 0.45 + (i % 2) * 0.3, white, Math.cos(i * 0.42 + 0.1) * 1.2, 0, -Math.sin(i * 0.42 + 0.1) * 1.2, 7);

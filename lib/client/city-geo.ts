@@ -21,8 +21,13 @@ type City = {
   lakes: [string, LatLon, number, number][];
   /** points along it; a third number moves one further from the campus, past a landmark */
   river?: [number, number, number?][];
+  /** where the coast runs, seen from the campus: [between which districts (2.5 is halfway from the third to the fourth), how
+      far past their landmarks]. It is read clockwise; everything outside it is water */
+  sea?: [number, number][];
+  /** a river told the same way as the coast, for one that has to find its way between the districts */
+  stream?: [number, number][];
   /** the monument the city is known for: the district it stands in, or its own place */
-  lm: { d?: number; at?: LatLon };
+  lm: { d?: number; at?: LatLon; by?: [number, number] };
 };
 export const PLACES: Record<string, City> = {
   Hyderabad: {
@@ -67,6 +72,71 @@ export const PLACES: Record<string, City> = {
     ],
     lm: { at: [12.9796, 77.5907] },
   },
+  Mumbai: {
+    hq: [19.068, 72.872],
+    d: [
+      { n: 'Navi Mumbai', at: [19.033, 73.0297], style: 'glass', mark: 'offices', hoods: [['Vashi', [19.0771, 72.9986], 'mid'], ['Belapur', [19.0235, 73.0405], 'glass'], ['Airoli', [19.159, 72.9986], 'mid']] },
+      { n: 'Chembur', at: [19.0522, 72.9005], style: 'mid', mark: 'factory', hoods: [['Ghatkopar', [19.0858, 72.9081]], ['Trombay', [19.0, 72.92]]] },
+      { n: 'Lower Parel', at: [18.9977, 72.8306], style: 'glass', mark: 'campus', hoods: [['Worli', [19.0176, 72.8172], 'glass'], ['Sewri', [19.0, 72.856], 'mid']] },
+      { n: 'Colaba', at: [18.9067, 72.8147], style: 'old', mark: '', hoods: [['Fort', [18.935, 72.8355]], ['Nariman Point', [18.9256, 72.8242], 'glass'], ['Marine Drive', [18.9432, 72.8231], 'mid']] },
+      { n: 'Dadar', at: [19.0178, 72.8478], style: 'mid', mark: 'market', hoods: [['Matunga', [19.0276, 72.8504]], ['Mahim', [19.0354, 72.84]]] },
+      { n: 'Bandra', at: [19.0596, 72.8295], style: 'green', mark: 'sealink', hoods: [['BKC', [19.0674, 72.8685], 'glass'], ['Khar', [19.0718, 72.8361]], ['Juhu', [19.1075, 72.8263], 'mid']] },
+      { n: 'Andheri', at: [19.1197, 72.8464], style: 'mid', mark: 'cyber', hoods: [['Goregaon', [19.1663, 72.8526]], ['Versova', [19.1351, 72.8146]], ['Borivali', [19.2307, 72.8567]]] },
+      { n: 'Powai', at: [19.1176, 72.906], style: 'green', mark: 'campus', hoods: [['Mulund', [19.1726, 72.9425], 'mid'], ['Vikhroli', [19.1106, 72.9285], 'glass']] },
+    ],
+    lakes: [['Powai Lake', [19.127, 72.905], 4, 0.6], ['Vihar Lake', [19.152, 72.91], 4.4, 1.2]],
+    stream: [[7.52, 30], [7.55, 12], [7.7, -7], [8, -15], [8.36, -9], [8.5, 4], [8.58, 26]],
+    sea: [[0.5, 26], [0.6, 12], [0.8, 10], [1.1, 11], [1.45, 9], [1.8, 12], [2.1, 12], [2.5, 11], [2.8, 11], [3.2, 11], [3.55, 1], [3.9, 11], [4.3, 11], [4.55, 1], [4.8, 11], [5.2, 11], [5.7, 12], [6.1, 14], [6.35, 24]],
+    lm: { d: 3 },
+  },
+  'Delhi NCR': {
+    hq: [28.595, 77.19],
+    d: [
+      { n: 'Noida', at: [28.57, 77.32], style: 'glass', mark: 'cyber', hoods: [['Sector 62', [28.627, 77.365], 'glass'], ['Mayur Vihar', [28.6043, 77.2895], 'mid'], ['Greater Noida', [28.4744, 77.504], 'mid']] },
+      { n: 'Lajpat Nagar', at: [28.5677, 77.2433], style: 'mid', mark: 'market', hoods: [['Nehru Place', [28.5494, 77.2529], 'glass'], ['Okhla', [28.5358, 77.2764], 'mid']] },
+      { n: 'Saket', at: [28.5245, 77.2066], style: 'green', mark: 'minar', hoods: [['Hauz Khas', [28.5494, 77.2001], 'old'], ['Mehrauli', [28.5153, 77.1784], 'old'], ['Vasant Kunj', [28.529, 77.154]]] },
+      { n: 'Gurugram', at: [28.4595, 77.0266], style: 'glass', mark: 'campus', hoods: [['Cyber City', [28.4949, 77.0887], 'glass'], ['Golf Course Road', [28.4418, 77.1], 'glass'], ['Manesar', [28.3515, 76.9428], 'mid']] },
+      { n: 'Dwarka', at: [28.5921, 77.046], style: 'mid', mark: 'offices', hoods: [['Janakpuri', [28.6219, 77.0878]], ['Palam', [28.589, 77.0857]]] },
+      { n: 'Rohini', at: [28.7495, 77.0565], style: 'mid', mark: 'stadium', hoods: [['Pitampura', [28.699, 77.1384]], ['Punjabi Bagh', [28.6742, 77.1311], 'green']] },
+      { n: 'Karol Bagh', at: [28.6514, 77.1907], style: 'old', mark: 'clock', hoods: [['Civil Lines', [28.6814, 77.2228], 'green'], ['Rajendra Place', [28.6425, 77.178], 'mid']] },
+      { n: 'Connaught Place', at: [28.6315, 77.2167], style: 'mid', mark: 'circle', hoods: [['Chandni Chowk', [28.6506, 77.2303], 'old'], ['Laxmi Nagar', [28.6304, 77.2773]]] },
+    ],
+    lakes: [['Hauz Khas Lake', [28.553, 77.194], 2.6, 1.2], ['Najafgarh Lake', [28.5, 76.95], 4.6, 0.6]],
+    stream: [[6.56, 30], [6.62, 14], [7, 10], [7.35, 8], [7.65, -3], [8, -12], [8.36, -6], [8.52, 6], [8.52, 30]],
+    lm: { at: [28.6129, 77.2295] },
+  },
+  Pune: {
+    hq: [18.525, 73.862],
+    d: [
+      { n: 'Kharadi', at: [18.5515, 73.9475], style: 'glass', mark: 'cyber', hoods: [['Viman Nagar', [18.5679, 73.9143], 'mid'], ['Wagholi', [18.58, 73.98], 'mid']] },
+      { n: 'Hadapsar', at: [18.5089, 73.926], style: 'mid', mark: 'factory', hoods: [['Magarpatta', [18.515, 73.9271], 'glass'], ['Mundhwa', [18.5306, 73.93]]] },
+      { n: 'Camp', at: [18.5122, 73.878], style: 'old', mark: 'clock', hoods: [['Swargate', [18.5018, 73.8636], 'mid'], ['Kondhwa', [18.4771, 73.8907], 'mid'], ['Katraj', [18.4529, 73.8652], 'hill']] },
+      { n: 'Kothrud', at: [18.5074, 73.8077], style: 'green', mark: 'villa', hoods: [['Deccan', [18.517, 73.8412], 'old'], ['Warje', [18.4865, 73.7968], 'mid']] },
+      { n: 'Baner', at: [18.559, 73.7868], style: 'mid', mark: 'cafes', hoods: [['Aundh', [18.558, 73.8075], 'green'], ['Bavdhan', [18.5147, 73.7785], 'green']] },
+      { n: 'Hinjawadi', at: [18.5913, 73.7389], style: 'glass', mark: 'campus', hoods: [['Wakad', [18.5987, 73.7688], 'mid'], ['Balewadi', [18.576, 73.7693], 'glass']] },
+      { n: 'Pimpri', at: [18.6298, 73.7997], style: 'mid', mark: 'factory', hoods: [['Chinchwad', [18.6446, 73.7643]], ['Nigdi', [18.6519, 73.7707]], ['Bhosari', [18.6298, 73.8478]]] },
+      { n: 'Koregaon Park', at: [18.5362, 73.8939], style: 'green', mark: 'glasshouse', hoods: [['Kalyani Nagar', [18.5463, 73.9033]], ['Yerawada', [18.5529, 73.8796], 'mid']] },
+    ],
+    lakes: [['Pashan Lake', [18.535, 73.786], 3.2, 0.8], ['Khadakwasla', [18.44, 73.765], 5.6, 0.7]],
+    stream: [[5.5, 30], [5.54, 10], [5.75, -6], [6.1, -12], [6.6, -8], [7, -8], [7.5, -6], [8, -11], [8.36, -6], [8.5, 6], [8.5, 30]],
+    lm: { at: [18.5195, 73.8553] },
+  },
+  Chennai: {
+    hq: [13.03, 80.218],
+    d: [
+      { n: 'Mylapore', at: [13.0339, 80.2676], style: 'old', mark: 'temple', hoods: [['Royapettah', [13.054, 80.2641]], ['Santhome', [13.0318, 80.2782]]] },
+      { n: 'Adyar', at: [13.0067, 80.2571], style: 'green', mark: 'campus', hoods: [['Besant Nagar', [13.0003, 80.2667]], ['Thiruvanmiyur', [12.983, 80.2594], 'mid']] },
+      { n: 'Velachery', at: [12.9792, 80.2206], style: 'mid', mark: 'offices', hoods: [['OMR', [12.95, 80.24], 'glass'], ['Tambaram', [12.9249, 80.1]], ['Pallikaranai', [12.9349, 80.2137]]] },
+      { n: 'Guindy', at: [13.0082, 80.2126], style: 'mid', mark: 'factory', hoods: [['Alandur', [12.9975, 80.2006]], ['Ekkatuthangal', [13.0222, 80.2015], 'glass']] },
+      { n: 'Porur', at: [13.0374, 80.1575], style: 'mid', mark: 'cyber', hoods: [['Vadapalani', [13.05, 80.2121]], ['Valasaravakkam', [13.0403, 80.1723]]] },
+      { n: 'Anna Nagar', at: [13.0852, 80.2101], style: 'green', mark: 'flyover', hoods: [['Ambattur', [13.1143, 80.1548], 'mid'], ['Koyambedu', [13.0694, 80.1948], 'mid']] },
+      { n: 'Perambur', at: [13.1143, 80.2329], style: 'mid', mark: 'clock', hoods: [['Kolathur', [13.124, 80.2121]], ['Tondiarpet', [13.126, 80.289], 'old']] },
+      { n: 'T Nagar', at: [13.0418, 80.2341], style: 'mid', mark: 'market', hoods: [['Nungambakkam', [13.0569, 80.2425], 'green'], ['Egmore', [13.0732, 80.2609], 'old'], ['George Town', [13.0939, 80.2867], 'old']] },
+    ],
+    lakes: [['Porur Lake', [13.035, 80.15], 3.6, 1.2], ['Pallikaranai Marsh', [12.945, 80.215], 4.4, 0.8], ['Chetpet Lake', [13.0716, 80.243], 2.6, 1]],
+    sea: [[6.35, 24], [6.6, 13], [7, 13], [7.5, 11], [8, 10], [8.5, 10], [9, 10], [9.4, 12], [9.7, 14], [9.95, 24]],
+    lm: { by: [7.52, -3] },
+  },
 };
 export const hasMap = (city: any) => typeof city === 'string' && Object.hasOwn(PLACES, city);
 
@@ -74,7 +144,7 @@ export type P2 = [number, number];
 export type Site = Place & { x: number; z: number; a: number };
 export type Spot = { n: string; x: number; z: number; i: number; style?: Style };
 export type Lake = { n: string; x: number; z: number; r: number; p: P2[] };
-export type Layout = { sites: Site[]; hoods: Spot[]; /** each district's ground, before the campus is cut out */ cells: P2[][]; rim: P2[]; lakes: Lake[]; river: P2[]; lm: P2 };
+export type Layout = { sites: Site[]; hoods: Spot[]; /** each district's ground, before the campus is cut out */ cells: P2[][]; rim: P2[]; lakes: Lake[]; river: P2[]; /** the water beyond the coast, out past the edge of the picture */ sea: P2[]; lm: P2 };
 /** The nearest a district's landmark comes to the campus: outside the corner of the largest one. */
 export const NEAR = 50;
 const FAR = 22,
@@ -124,6 +194,27 @@ export function layout(city: string): Layout | null {
     return [x * r, z * r];
   });
   const cells = sites.map((s, i) => sites.reduce((poly, o, j) => (j === i ? poly : clip(poly, [s.x, s.z], [o.x, o.z], 0.9)), rim));
+  /* the coast, from district to district, and the open water behind it */
+  const sea: P2[] = [];
+  const spot = (v: number, more: number): P2 => {
+    const j = Math.floor(v), f = v - j, p = a[j % 8] + (j > 7 ? TAU : 0), q = a[(j + 1) % 8] + (j + 1 > 7 ? TAU : 0),
+      l = Math.hypot(sites[j % 8].x, sites[j % 8].z) * (1 - f) + Math.hypot(sites[(j + 1) % 8].x, sites[(j + 1) % 8].z) * f, t = p + (q - p) * f;
+    return [Math.cos(t) * (l + more), Math.sin(t) * (l + more)];
+  };
+  if (C.sea) {
+    sea.push(...smooth(C.sea.map(([v, more]) => spot(v, more))));
+    const from = Math.atan2(sea[0][1], sea[0][0]);
+    let to = Math.atan2(sea[sea.length - 1][1], sea[sea.length - 1][0]);
+    while (to < from) to += TAU;
+    /* past the edge of town the shore goes on to the horizon, never in a straight line */
+    const shore = (t: number, r0: number): P2[] => Array.from({ length: 26 }, (_, i) => { const r = r0 + 9 + i * 13, w = t + (Math.sin(i * 0.9 + t * 5) * 5 + Math.sin(i * 0.37) * 9) / r; return [Math.cos(w) * r, Math.sin(w) * r]; }),
+      end = sea[sea.length - 1], begin = sea[0];
+    sea.push(...shore(to, Math.hypot(...end)));
+    sea.unshift(...shore(from, Math.hypot(...begin)).reverse());
+    for (let i = 24; i >= 0; i--) sea.push([Math.cos(from + ((to - from) * i) / 24) * 420, Math.sin(from + ((to - from) * i) / 24) * 420]);
+  }
+  /** how far inland a point is; 0 and less is in the sea */
+  const dry = (x: number, z: number) => (sea.length ? (inside(sea, x, z) ? -1 : 1) * nearLine(sea, x, z, true) : 99);
   const lakes = C.lakes.map(([n, at, r, long]) => {
     let [x, z] = put(at, NEAR - 6);
     /* clear of the landmarks and of the largest campus */
@@ -152,6 +243,7 @@ export function layout(city: string): Layout | null {
     });
     return { n, x, z, r, p };
   });
+  const river = C.stream ? smooth(C.stream.map(([v, more]) => spot(v, more))) : C.river ? smooth(C.river.map(([la, lo, more]) => put([la, lo], NEAR - 6.5 + (more || 0)))) : [];
   /* a neighbourhood lies the way it does in life from the middle of its district, inside the district, clear of the water
      and of the names beside it */
   const hoods: Spot[] = [];
@@ -165,10 +257,10 @@ export function layout(city: string): Layout | null {
       let best: Spot | null = null,
         score = 1e9;
       for (let e = 0; e < 40; e++)
-        for (const l of [11, 13, 15, 17, 19]) {
+        for (const l of [11, 13, 15, 17, 19, 9]) {
           const w = t + ((e % 2 ? 1 : -1) * Math.ceil(e / 2) * TAU) / 40,
             q = { n, i, style, x: s.x + Math.cos(w) * l, z: s.z + Math.sin(w) * l };
-          if (!inside(cells[i], q.x, q.z) || nearLine(cells[i], q.x, q.z, true) < 2.4 || Math.max(Math.abs(q.x), Math.abs(q.z)) < 38) continue;
+          if (!inside(cells[i], q.x, q.z) || nearLine(cells[i], q.x, q.z, true) < 2.4 || Math.max(Math.abs(q.x), Math.abs(q.z)) < 38 || dry(q.x, q.z) < 2 || (river.length && nearLine(river, q.x, q.z) < 3.4)) continue;
           const crowd = [...hoods, ...lakes.map((k) => ({ x: k.x, z: k.z }))].reduce((m, o) => m + Math.max(0, 9 - Math.hypot(o.x - q.x, o.z - q.z)), 0),
             c = Math.ceil(e / 2) + crowd * 3 + Math.abs(l - 14) * 0.2;
           if (c < score) [best, score] = [q, c];
@@ -176,9 +268,8 @@ export function layout(city: string): Layout | null {
       if (best) hoods.push(best);
     }
   });
-  const river = C.river ? smooth(C.river.map(([la, lo, more]) => put([la, lo], NEAR - 6.5 + (more || 0)))) : [];
-  const lm: P2 = C.lm.d != null ? [sites[C.lm.d].x, sites[C.lm.d].z] : put(C.lm.at!, NEAR - 5);
-  return (made[city] = { sites, hoods, cells, rim, lakes, river, lm });
+  const lm: P2 = C.lm.by ? spot(...C.lm.by) : C.lm.d != null ? [sites[C.lm.d].x, sites[C.lm.d].z] : put(C.lm.at!, NEAR - 5);
+  return (made[city] = { sites, hoods, cells, rim, lakes, river, sea, lm });
 }
 
 /* ---- plane geometry ---- */
@@ -279,6 +370,7 @@ export function houses(L: Layout, R: number, keep: [number, number, number][] = 
         if (Math.hypot(x - s.x, z - s.z) < 7.4 || Math.hypot(x - L.lm[0], z - L.lm[1]) < 7.6) continue;
         if (keep.some(([a, b, c]) => Math.hypot(x - a, z - b) < c)) continue;
         if (L.lakes.some((l) => inside(l.p, x, z) || nearLine(l.p, x, z, true) < w / 2 + 1)) continue;
+        if (L.sea.length && (inside(L.sea, x, z) || nearLine(L.sea, x, z, true) < w / 2 + 1.6)) continue;
         if (L.river.length && nearLine(L.river, x, z) < WIDE + w / 2 + 0.8) continue;
         if (leaf < LEAF[s.style]) {
           trees.push({ x, z, s: 0.8 + tall * 0.6, k });
@@ -312,15 +404,16 @@ export const over = (a: Name, b: Name) => {
 /** Moves the small names off each other and off the big ones, by as little as it takes, so all of them can be read. */
 export function settle(small: Name[], big: Name[]): Name[] {
   const out = small.map((o) => ({ ...o }));
-  for (let r = 0; r < 160; r++) {
+  for (let r = 0; r < 320; r++) {
     let moved = false;
     out.forEach((a, i) => {
       for (const b of [...big, ...out.slice(0, i)]) {
         const o = over(a, b);
         if (o.du <= 0 || o.dv <= 0) continue;
         moved = true;
-        const fixed = big.includes(b), k = fixed ? 1 : 0.5, side = o.du < o.dv * 0.8, by = (side ? o.du : o.dv) + 0.05,
-          du = side ? (o.left ? -by : by) : 0, dg = side ? 0 : (o.up ? -by : by) / Math.sin(VIEW.pitch);
+        const fixed = big.includes(b), k = fixed ? 1 : 0.5, side = o.du < o.dv * 0.8 && r < 90, up = r < 90 ? o.up : r < 200 && !fixed ? o.up : false, by = (side ? o.du : o.dv) + 0.05,
+          du = side ? (o.left ? -by : by) : 0, /* two names that keep pushing it back and forth: from then on it only goes down, where there is room */
+          dg = side ? 0 : (up ? -by : by) / Math.sin(VIEW.pitch);
         const go = (t: Name, f: number) => { t.x += (du * Math.cos(VIEW.yaw) + dg * Math.sin(VIEW.yaw)) * f; t.z += (dg * Math.cos(VIEW.yaw) - du * Math.sin(VIEW.yaw)) * f; };
         go(a, k);
         if (!fixed) go(b, -k);

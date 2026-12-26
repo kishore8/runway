@@ -25,7 +25,7 @@ SHOTS += [('late-dusk-turned', 's_late.json', 1, DESK, 2, False)]
 SHOTS += [(f'{c}-dusk', f's_city_{c}.json', 1, DESK, 0, False) for c in ('mumbai', 'hyderabad')]
 SHOTS += [('hq-dusk-phone', 's_hq.json', 1, PHONE, 0, True), ('late-night-phone', 's_late.json', 2, PHONE, 0, False)]
 # the whole city from above, where it has a real map: names, roofs, flags and the rival's push ('city' presses the City button)
-SHOTS += [('map-day', 's_city_hyderabad.json', 0, DESK, 'city', True), ('map-night-phone', 's_districts.json', 2, PHONE, 'city', False)]
+SHOTS += [('map-day', 's_city_mumbai.json', 0, DESK, 'city', True), ('map-night-phone', 's_districts.json', 2, PHONE, 'city', False)]
 if os.environ.get('ONLY'): SHOTS = [s for s in SHOTS if s[0] in os.environ['ONLY'].split(',')]
 # Every frame the page asks for gets a made-up time: 0.1s steps while `fast` lasts (the camera and the light settle in a
 # dozen frames instead of a hundred), then 1/60s steps like a smooth screen.

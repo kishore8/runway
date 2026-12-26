@@ -54,3 +54,12 @@ test('every name on the board can be read: none covers another, and none wanders
     });
   }
 });
+test('every city on the start screen has its own map, and those by the sea have a coast that leaves their districts dry', () => {
+  for (const c of ['Bengaluru', 'Mumbai', 'Delhi NCR', 'Hyderabad', 'Pune', 'Chennai']) assert.ok(Geo.hasMap(c), c);
+  for (const c of all) {
+    const L = Geo.layout(c)!; assert.equal(L.sea.length > 0, ['Mumbai', 'Chennai'].includes(c), c); if (!L.sea.length) continue;
+    for (const s of [...L.sites.map((o) => ({ ...o, need: 7 })), ...L.hoods.map((o) => ({ ...o, need: 1.9 }))]) assert.ok(!Geo.inside(L.sea, s.x, s.z) && Geo.nearLine(L.sea, s.x, s.z, true) > s.need, `${c}: ${s.n} is in the water`);
+    for (const h of Geo.houses(L, 9.35).homes) assert.ok(!Geo.inside(L.sea, h.x, h.z), `${c}: a house in the water`);
+    for (const [x, z] of L.sea) assert.ok(Math.max(Math.abs(x), Math.abs(z)) > 37, `${c}: the sea is on the campus`);
+  }
+});
