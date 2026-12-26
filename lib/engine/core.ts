@@ -66,6 +66,7 @@ import { negotiation } from './negotiation.ts';
 import * as LS from './listing.ts';
 import * as Worth from './share-value.ts';
 import * as Tower from './tower.ts';
+import * as Turf from './turf.ts';
 import { concerns, costMul, reaches, shockCard, type Shock } from './shock.ts';
 import { placesFor } from './first-place.ts';
 import { leads as deckLeads, type Lead } from './deck-lead.ts';
@@ -193,7 +194,7 @@ export const toast = (m: any): any => emit({ t: 'toast', m });
 export const snd = (k: any) => emit({ t: 'snd', k });
 const confetti = (x = 0, z = 0, n = 110, c?: any) => emit({ t: 'confetti', x, z, n, c });
 const raidFx = (ok: any, name: any, c: any) => emit({ t: 'raid', ok, name, c });
-const news = (k: any, m: any) => emit({ t: 'news', k, m, city: S.city, sector: S.sector });
+export const news = (k: any, m: any) => emit({ t: 'news', k, m, city: S.city, sector: S.sector });
 const render = () => {},
   save = () => {},
   renderModal = () => {};
@@ -2829,6 +2830,8 @@ const PTS: any = {
   upgrade: 1,
   pvpWin: 12,
   chapter: 10,
+  turfWin: 12,
+  crown: 60,
 };
 export const stat = (k: any, n = 1) => {
   S.stats = S.stats || {};
@@ -5861,6 +5864,7 @@ const CATN: any = {
   event: 'Events and decisions',
   bonus: 'Bonuses and rewards',
   raid: 'Raids',
+  turf: 'The fight for the city',
   intl: 'Expansion abroad',
   venture: 'New ventures',
   acquire: 'Acquisitions',
@@ -7405,6 +7409,7 @@ function tick(dt: any, mode: any) {
       needStep();
       climStep();
       moraleStep();
+      turfMonth();
       if (S.phase === 'over') return;
       if (S.insolv && S.phase === 'hq' && !offline) {
         S.insolv = 0;
@@ -7606,6 +7611,10 @@ function tick(dt: any, mode: any) {
   if (!M && S.endSucc) {
     S.endSucc = 0;
     setM({ k: 'succ', opts: succOpts() });
+    render();
+    return;
+  }
+  if (turfOpen()) {
     render();
     return;
   }
@@ -11652,7 +11661,8 @@ function quarter() {
     beat = g >= S.guide,
     surprise = Math.max(-0.25, Math.min(0.25, (g - S.guide) * 1.5));
   const value = Worth.lift(mcapNow(), shareBooks());
-  const move = (beat ? 0.05 + surprise : -0.07 + surprise) + value;
+  const sting = Turf.sting(S.turf);
+  const move = (beat ? 0.05 + surprise : -0.07 + surprise) + value + sting;
   S.px = Math.max(1, Math.round(S.px * (1 + move) * 100) / 100);
   S.pxHist.push(S.px);
   S.mcap = mcapNow();
@@ -11680,7 +11690,7 @@ function quarter() {
     return end('ousted');
   }
   afterQuarter(beat);
-  setM({ k: 'qtr', g, beat, move, value, guide: S.guide, warn: S.weak >= 1, rating: S.rating });
+  setM({ k: 'qtr', g, beat, move, value, sting, guide: S.guide, warn: S.weak >= 1, rating: S.rating });
   snd(beat ? 'win' : 'bad');
 }
 function setGuide(i: any) {
@@ -13340,7 +13350,7 @@ export function endWin(state?: any) {
     setS(sv);
   }
 }
-function end(kind: any) {
+export function end(kind: any) {
   // Never re-grade an already completed save from its trimmed financial history.
   if (kind === 'ipo' || (kind === 'retire' && S.listed)) {
     const risk = exitReview('public', listingRecord(S.fin?.months || []), S.service?.misses);
@@ -13517,7 +13527,7 @@ const ERAS = [
 const eraIdx = (e: any) => (e.y - S.sy) * 12 + e.m - S.sm;
 const eraDue = () => ERAS.find((e) => indOK(e) && !S.eraSeen.includes(e.id) && eraIdx(e) >= 0 && eraIdx(e) <= S.mi);
 export const LOC = () => LOCAL[CTRY] || null;
-const RIV = () => {
+export const RIV = () => {
   const R = LOC() ? LOC().rivals : RIVALS;
   return R[rnd(R.length)];
 };
@@ -17740,6 +17750,12 @@ import { RIVP, econStep, rivalBrain__ } from './systems/rivals.ts';
 /* ---------- investors with memory, and a board with opinions: now in systems/investor-memory.ts ---------- */
 import { AGENDA, boardStep__, deskFor, inboxHire } from './systems/investor-memory.ts';
 export { trackInfo } from './systems/investor-memory.ts';
+/* ---------- the fight for the city, after HQ level 7: rules in turf.ts, the company's side in systems/turf-war.ts ---------- */
+import { turfAct__, turfMonth__, turfOpen__ } from './systems/turf-war.ts';
+export { turfStrength, turfView } from './systems/turf-war.ts';
+const turfMonth = () => inStream('turf', turfMonth__),
+  turfOpen = () => inStream('turf', turfOpen__),
+  turfAct = (a: any) => inStream('turf', () => turfAct__(a));
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
 import { delegate, delegateMonth, industryClose, operate, opsCfg, yearAct, yearStep } from './systems/operations.ts';
 export { industryInfo, mandateInfo, yearInfo } from './systems/operations.ts';
@@ -17828,7 +17844,7 @@ function opsNow() {
 const opsChurn = () => {
   if (!S.clim || S.phase !== 'hq') return 1;
   const h = opsNow().h;
-  return 1 + (Math.max(0, 60 - h) / 60) * 0.6 + Service.pressure(S.service).extraChurn / 100;
+  return 1 + (Math.max(0, 60 - h) / 60) * 0.6 + Service.pressure(S.service).extraChurn / 100 + (Turf.pull(S.turf) - 1);
 };
 function opsRaise__(why: any) {
   if (!S.clim || S.phase !== 'hq') return;
@@ -18851,6 +18867,7 @@ const ACTIONS = {
     if (i == null) return 'bad choice';
     return setGuide(i);
   },
+  turf: (a: any) => turfAct(a),
   buyback: () => {
     if (S.phase !== 'hq' || !S.listed) return 'not now';
     return buyback();
@@ -20610,6 +20627,7 @@ export function applyRaids(
 export function publicState(state: GameState) {
   const { seed, bsm, dice, brainStartedAt, ...rest } = state as any;
   if (rest.plot) rest.plot = plotPublic(rest.plot);
+  if (rest.turf) rest.turf = Turf.forBrowser(rest.turf);
   return rest;
 }
 

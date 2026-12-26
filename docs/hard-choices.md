@@ -155,3 +155,15 @@ switched off with how much is missing, and the bank reserve is explained once at
 paints it as a small SVG seen from the front right. The sector facility in `facilities.ts` is called as it is, with a
 drawing kit in place of the 3D one. When a model changes in `mkBld`, `archBld` or `dispatchHub`, change its copy in
 `parts()` in that file, or the icon and the city drift apart.
+
+## The fight for the city
+
+After HQ level 7 the campus has nothing left to unlock, so the danger comes from outside (`lib/engine/turf.ts`). Eight districts each want one thing: price, service, product or a name. How the company is run decides which ones drift away, and every three months the rival comes for one, announced a month ahead.
+
+- **Show the threat before the choice.** The rival's move this round and the next are on screen; the third stays hidden and never reaches the browser.
+- **No play is always right.** Each beats some moves, loses to others, leans on what the company is really good at, and is worth less every time it is repeated. Holding back loses a round to win the next.
+- **Reading must pay.** Over ten years of showdowns with an average company, playing the best chance wins about 63%, tapping at random about 37%, and always playing the same thing about 40%.
+- **Neglect must hurt.** Service under 30 loses customers and share price every month, takes the shine off a good quarter, and after five months the board votes on the founder.
+- **There is no last level.** Driving a rival out brings a stronger one.
+
+A new city joins by adding its eight districts to `CITIES`.
