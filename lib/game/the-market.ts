@@ -32,8 +32,8 @@ const plain = ({ id, kind, title, body, up, down, pct, months, warn, turf, aim, 
 export async function marketFor(state: GameState, now = Date.now()): Promise<{ live: MarketEvent[]; gone: string[] } | null> {
   const s = state as any;
   if (s.phase !== 'hq' || !s.clim) return null;
-  const all = await recent(now), waiting = s.mkt && !s.mkt.on ? s.mkt.id : '';
-  const live = s.mkt ? [] : all.filter((e) => isLive(e, now) && !(s.mktSeen || []).includes(e.id)).map(plain), gone = all.filter((e) => e.cancelled_at && e.id === waiting).map((e) => e.id);
+  const all = await recent(now), waiting = s.mktEv && !s.mktEv.on ? s.mktEv.id : '';
+  const live = s.mktEv ? [] : all.filter((e) => isLive(e, now) && !(s.mktSeen || []).includes(e.id)).map(plain), gone = all.filter((e) => e.cancelled_at && e.id === waiting).map((e) => e.id);
   return live.length || gone.length ? { live, gone } : null;
 }
 
