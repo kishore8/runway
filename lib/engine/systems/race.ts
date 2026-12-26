@@ -37,6 +37,8 @@ export function raceMonth() {
 export function raceAnswer(id: any) {
   if (!racing()) return;
   const r: R.Race = S.race;
+  /* a month that passes without an answer has no result to show, so the one before it is not told twice */
+  delete r.last;
   if (!r.hand.includes(id)) return;
   const p = id as Play,
     g = R.GARAGE[p],
