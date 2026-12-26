@@ -119,7 +119,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if (p.k === 'deck') { act({ type: 'deck', i: 0 }); continue; }
       if (p.k === 'term' && style === 'diligent' && process.env.SMART !== '0' && p.g?.ipo && (E as any).ipoBook && (E as any).ipoBook(p.conf).cov < 1.15) { act({ type: 'walk' }); continue; }
       if (p.k === 'term') { act({ type: 'term', p: p.g.ipo ? 10 : style === 'risky' ? 30 : 20 }); continue; }
-      if (p.k === 'qtr') { act({ type: 'guide', i: style === 'risky' ? 2 : style === 'lazy' ? 1 : 0 }); continue; }
+      if (p.k === 'qtr') { act({ type: 'guide', i: style === 'risky' ? 2 : style === 'lazy' ? 1 : /* a careful founder promises what last quarter's growth can bear */ p.g > 0.16 ? 2 : p.g > 0.08 ? 1 : 0 }); continue; }
       act({ type: 'dismiss' });
       if (state.pending && state.pending.k === p.k) { stuckAt = 'cannot dismiss ' + p.k; break; }
       continue;
