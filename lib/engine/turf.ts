@@ -60,13 +60,13 @@ export type Turf = {
 export const CITIES: Record<string, District[]> = {
   Bengaluru: [
     { id: 'whitefield', n: 'Whitefield', f: 'product', why: 'Engineers live here. They notice when something is well made.' },
-    { id: 'koramang', n: 'Koramangala', f: 'service', why: 'Every shopkeeper here has been let down by a startup before.' },
-    { id: 'ecity', n: 'Electronic City', f: 'price', why: 'Offices buy in bulk and compare every quote.' },
+    { id: 'koramangal', n: 'Koramangala', f: 'service', why: 'Every shopkeeper here has been let down by a startup before.' },
+    { id: 'electronic', n: 'Electronic City', f: 'price', why: 'Offices buy in bulk and compare every quote.' },
     { id: 'jayanagar', n: 'Jayanagar', f: 'service', why: 'Families who have used the same shops for forty years.' },
-    { id: 'rajajinag', n: 'Rajajinagar', f: 'price', why: 'Traders count every rupee, out loud, in front of you.' },
-    { id: 'mallesh', n: 'Malleshwaram', f: 'product', why: 'They will pay more, once, for the thing that works.' },
+    { id: 'rajajinaga', n: 'Rajajinagar', f: 'price', why: 'Traders count every rupee, out loud, in front of you.' },
+    { id: 'malleshwar', n: 'Malleshwaram', f: 'product', why: 'They will pay more, once, for the thing that works.' },
     { id: 'hebbal', n: 'Hebbal', f: 'name', why: 'The whole city drives past on the way to the airport and reads the hoardings.' },
-    { id: 'indira', n: 'Indiranagar', f: 'name', why: 'Whoever owns 100 Feet Road is the company everyone has heard of.' },
+    { id: 'indiranaga', n: 'Indiranagar', f: 'name', why: 'Whoever owns 100 Feet Road is the company everyone has heard of.' },
   ],
 };
 export const FOCUS: Record<Focus, string> = { price: 'price', service: 'service', product: 'a better product', name: 'a big name' };
