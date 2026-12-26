@@ -66,6 +66,7 @@ import { negotiation } from './negotiation.ts';
 import * as LS from './listing.ts';
 import * as Worth from './share-value.ts';
 import * as Tower from './tower.ts';
+import * as Guide from './guidance.ts';
 import * as Turf from './turf.ts';
 import { concerns, costMul, reaches, shockCard, type Shock } from './shock.ts';
 import { placesFor } from './first-place.ts';
@@ -5213,6 +5214,17 @@ export function ordersInfo() {
   return { hire: O.hire || 0, build: O.build || 0, floors: [...SO.FLOORS] };
 }
 function standingStep() {
+  /* A big company's upkeep is many small things. While each one is pocket change, the team works through several in a
+     month; anything that would be felt still goes one at a time. */
+  for (let k = 0; k < SO.MANY; k++) {
+    const c0 = S.cash,
+      n0 = (S.pend || []).length + busy();
+    standingOnce();
+    const spent = c0 - S.cash;
+    if ((S.pend || []).length + busy() <= n0 || !SO.small(spent, S.cash)) return;
+  }
+}
+function standingOnce() {
   if (!S.clim || S.phase !== 'hq' || QUIET || evOpen()) return;
   const O = S.orders;
   if (!O || (!O.hire && !O.build)) return;
@@ -11658,11 +11670,10 @@ function marketTick__() {
 function quarter() {
   const base = S.qtrBase || 1,
     g = mrr() / base - 1,
-    beat = g >= S.guide,
-    surprise = Math.max(-0.25, Math.min(0.25, (g - S.guide) * 1.5));
+    beat = g >= S.guide;
   const value = Worth.lift(mcapNow(), shareBooks());
   const sting = Turf.sting(S.turf);
-  const move = (beat ? 0.05 + surprise : -0.07 + surprise) + value + sting;
+  const move = Guide.resultsMove(g, S.guide) + value + sting;
   S.px = Math.max(1, Math.round(S.px * (1 + move) * 100) / 100);
   S.pxHist.push(S.px);
   S.mcap = mcapNow();
@@ -11694,16 +11705,30 @@ function quarter() {
   snd(beat ? 'win' : 'bad');
 }
 function setGuide(i: any) {
-  const opts = [0.03, 0.06, 0.1];
-  S.guide = opts[i];
-  S.hype = clamp(S.hype + [-2, 0, 4][i]);
-  log(`New guidance: ${Math.round(S.guide * 100)}% revenue growth next quarter.`);
+  const day = Guide.DAY[i];
+  S.guide = Guide.PROMISES[i];
+  S.hype = clamp(S.hype + day.hype);
+  if (day.px) {
+    S.px = Math.max(1, Math.round(S.px * (1 + day.px) * 100) / 100);
+    S.pxHist.push(S.px);
+    S.mcap = mcapNow();
+  }
+  log(
+    `New guidance: ${Math.round(S.guide * 100)}% revenue growth next quarter.${day.px ? ` The share price ${day.px > 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(day.px * 100))}% on it.` : ''}`,
+  );
   setM(null);
 }
+/** Months until the next buyback may start. */
+export const buybackIn = () => Math.max(0, (S?.buyAt ?? 0) - (S?.mi || 0));
 function buyback() {
+  if (buybackIn())
+    return no(
+      `The last buyback is still being absorbed. The next one can start in ${buybackIn()} month${buybackIn() === 1 ? '' : 's'}.`,
+    );
   const c = Math.round(S.cash * 0.1);
   if (c < 1e6) return toast('Not enough cash for a buyback');
   S.cash -= OUT(c, 'buyback', 'Share buyback');
+  S.buyAt = (S.mi || 0) + Guide.BUYBACK_EVERY;
   const old = S.shares;
   S.shares = Math.max(SHARES * 0.5, old - Math.floor(c / S.px));
   S.own = Math.min(99, Math.round(((S.own * old) / S.shares) * 10) / 10);
@@ -15469,7 +15494,7 @@ export const ARCS = [
   {
     id: 'fk1',
     arc: ['The numbers', 1, 2],
-    when: () => S.goal >= 1 && S.goal < 4 && !fl('fake'),
+    when: () => S.goal >= 1 && S.goal < 4 && !S.listed && !fl('fake'),
     title: () => '"Everyone counts it that way"',
     lines: [
       [
@@ -15497,7 +15522,8 @@ export const ARCS = [
   {
     id: 'fk2',
     arc: ['The numbers', 2, 2],
-    when: () => fl('fake') && ago('fake') >= 6,
+    when: () =>
+      fl('fake') && ago('fake') >= 6 && !S.listed /* auditors for a new round: a listed company has no round */,
     title: () => 'Due diligence on your numbers',
     lines: [['rohan', "The new lead investor's auditors are going line by line through your revenue."]],
     text: 'Every number in every deck you have sent is being checked against your bank statements.',
@@ -15513,6 +15539,12 @@ export const ARCS = [
           fx: { hype: -20, own: -4, morale: -8 },
           t: 'They found the gap between the deck and the bank. The round goes ahead at a punishing price, and the story spreads.',
         },
+      },
+      {
+        l: 'Send only the pages they asked for',
+        fx: { hype: -5 },
+        con: ['the round takes longer, and they wonder what is on the other pages'],
+        t: 'They note the gaps politely, in writing. The round goes on, slower.',
       },
     ],
   },
