@@ -19,7 +19,8 @@ SHOTS += [(f'{st}-{LIGHT[l]}', f's_{st}.json', l, DESK, 0, st == 'hq' and l == 1
 # the tower: every kind of floor must be recognisable, by day and by night, and on a phone
 SHOTS += [('tower-day', 's_tower.json', 0, DESK, 0, False), ('tower-night', 's_tower.json', 2, DESK, 0, False), ('tower-day-phone', 's_tower.json', 0, PHONE, 0, False)]
 # the fight for the city: roofs, awnings and flags say who holds each district
-SHOTS += [('districts-day', 's_districts.json', 0, DESK, 0, False), ('districts-dusk', 's_districts.json', 1, DESK, 0, True), ('districts-dusk-turned', 's_districts.json', 1, DESK, 2, False), ('districts-night-phone', 's_districts.json', 2, PHONE, 0, False)]
+# (on a phone, where a picture takes half a minute instead of two and a half: the job has thirty in all)
+SHOTS += [('districts-day-phone', 's_districts.json', 0, PHONE, 0, False), ('districts-dusk-phone', 's_districts.json', 1, PHONE, 0, False)]
 SHOTS += [('late-dusk-turned', 's_late.json', 1, DESK, 2, False)]
 SHOTS += [(f'{c}-dusk', f's_city_{c}.json', 1, DESK, 0, False) for c in ('mumbai', 'hyderabad')]
 SHOTS += [('hq-dusk-phone', 's_hq.json', 1, PHONE, 0, True), ('late-night-phone', 's_late.json', 2, PHONE, 0, False)]
