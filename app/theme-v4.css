@@ -251,7 +251,7 @@ body.stage .hud .pill.chp{max-width:min(46ch,60vw);overflow:hidden;text-overflow
 @media (max-width:640px){body.stage .hud{flex-wrap:wrap;row-gap:6px}}
 
 /* The month's main button stays in reach while the report above it scrolls. */
-body.stage #below [data-act=next]{position:sticky;bottom:10px;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+body.stage #below [data-act=next]:not(.rc-play){position:sticky;bottom:10px;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 /* Phones: notices sit under the top stats, never over the month's buttons or the tab bar. */
 /* Phones: notices float just above the bottom panels, over the map, never over the title, numbers or buttons. */
 @media (max-width:640px){body.has-tabs .toast{top:auto;bottom:calc(64px + env(safe-area-inset-bottom) + var(--belowh,0px) + 92px);max-width:calc(100vw - 32px)}}

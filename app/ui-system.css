@@ -679,7 +679,7 @@ body.stage .shell.ph-intro #below{background:var(--panel)!important}
 .cities .ctab,.cities .btn,#below .btn.sm,#below .row .btn{border-radius:12px!important}
 
 /* The sticky Next month button reads as a footer: content fades out behind it instead of showing through around it */
-body.stage #below [data-act=next]{box-shadow:0 -18px 16px var(--panel),0 3px 0 var(--accd),0 8px 18px rgba(0,0,0,.4)!important}
+body.stage #below [data-act=next]:not(.rc-play){box-shadow:0 -18px 16px var(--panel),0 3px 0 var(--accd),0 8px 18px rgba(0,0,0,.4)!important}
 /* focus ring on a yellow button is light, so it is not yellow-on-yellow */
 .btn:not(.alt):focus-visible{outline-color:var(--ink)}
 

@@ -130,7 +130,9 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     if (state.phase === 'garage') {
       if (state.out) {
         if (opts.hire != null && !state.firstHireId && (E as any).firstHireInfo()) { act({ type: 'firstHire', i: opts.hire, on: seed % 2 === 0, t: String(state.mi) }); if (state.firstHireId) ms.hired = state.mi; }
-        act({ type: 'next' }); continue;
+        const race = (E as any).raceView?.(); let id: string | undefined;
+        if (race) { const W = ['Very long shot', 'Long shot', 'Could go either way', 'Likely', 'Very likely'], ok = race.hand.filter((h: any) => h.ok), paid = ok.filter((h: any) => h.odds); id = style === 'lazy' ? ok[Math.floor(R() * ok.length)].id : style === 'diligent' && state.morale < 45 ? 'hold' : (paid.sort((a: any, b: any) => W.indexOf(b.odds) - W.indexOf(a.odds) || a.cost - b.cost)[0] || ok[0]).id; }
+        act({ type: 'next', ...(id ? { id } : {}) }); continue;
       }
       if (state.card === 'ai_wait') { state = E.applyAiCard(state, null, 'card', now).state; continue; }
       fileDue(style === 'diligent');
