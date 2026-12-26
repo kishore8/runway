@@ -21,18 +21,18 @@ export type Race = {
   hand: Play[];
   used: Play[];
   row: number; best: number; won: number; lost: number;
-  last?: { mv: Move; play: Play; won: boolean; users: number };
+  last?: { mv: Move; play: Play; won: boolean; users: number; /** what it taught (lesson in turf.ts) */ why?: string };
   /** who got there first; news not yet told */
   first?: 'you' | 'them'; tell?: 1;
 };
 export const ROLL = 3, FROM = 2;
-type G = { n: string; t: string; /** share of a month's revenue */ cost: number; morale: number; hype: number; con: string };
+type G = { n: string; t: string; /** share of a month's revenue */ cost: number; morale: number; hype: number; pro: string; con: string };
 export const GARAGE: Record<Play, G> = {
-  match: { n: 'Match their price', t: 'You ring every customer who has seen their offer.', cost: 0.12, morale: 0, hype: 0, con: 'costs part of a month’s revenue' },
-  serve: { n: 'Look after the ones you have', t: 'You turn up in person, one after another, until it is dark.', cost: 0, morale: -4, hype: 0, con: 'it tires you' },
-  loud: { n: 'Make a noise', t: 'Posters, a borrowed loudspeaker, and a friend with a good camera.', cost: 0.07, morale: -1, hype: 2, con: 'costs a little, and everybody sees if it fails' },
-  build: { n: 'Ship something new', t: 'You finish at four in the morning, and it works.', cost: 0.03, morale: -4, hype: 0, con: 'two weeks of short nights' },
-  hold: { n: 'Take a breath', t: 'You go home at six. It feels illegal.', cost: 0, morale: 6, hype: 0, con: 'they get this month to themselves' },
+  match: { n: 'Match their price', t: 'You ring every customer who has seen their offer.', cost: 0.12, morale: 0, hype: 0, pro: 'nobody leaves you over money', con: 'costs part of a month’s revenue' },
+  serve: { n: 'Look after the ones you have', t: 'You turn up in person, one after another, until it is dark.', cost: 0, morale: -4, hype: 0, pro: 'people remember who turned up', con: 'it tires you' },
+  loud: { n: 'Make a noise', t: 'Posters, a borrowed loudspeaker, and a friend with a good camera.', cost: 0.07, morale: -1, hype: 2, pro: 'everybody hears your name', con: 'costs a little, and everybody sees if it fails' },
+  build: { n: 'Ship something new', t: 'You finish at four in the morning, and it works.', cost: 0.03, morale: -4, hype: 0, pro: 'something nobody else can sell', con: 'two weeks of short nights' },
+  hold: { n: 'Take a breath', t: 'You go home at six. It feels illegal.', cost: 0, morale: 6, hype: 0, pro: 'you and the team rest, and morale comes back', con: 'they get this month to themselves' },
 };
 const ks = Object.keys(MOVES) as Move[], PAID: Play[] = ['match', 'serve', 'loud', 'build'];
 const cl = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));

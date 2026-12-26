@@ -101,7 +101,7 @@ import {
   ruleStop,
   rulesInfo,
 } from './systems/mind.ts';
-export { firesNow, focusInfo, formPace, planInfo, rulesInfo } from './systems/mind.ts';
+export { firesNow, focusInfo, focusName, formPace, planInfo, rulesInfo } from './systems/mind.ts';
 export { ap, cityHealth, msgResolve, runwayLabel };
 import * as FM from './first-mistake.ts';
 import * as BD from './board.ts';
@@ -2606,10 +2606,6 @@ function keepers() {
   if (!top || top.v > now * 0.99 || Math.round(top.v * 1000) >= Math.round(now * 1000)) return null;
   return { k: top.k, t: top.t, to: Math.round(top.v * 1000) / 10 };
 }
-/* True when a building of this kind stands that can take another level, so the advice can say "one more level" only
-   when a level is what you would buy. */
-const canRaise = (t: any) =>
-  (S.b || []).some((b: any) => b.t === t && b.lvl > 0 && !b.up && b.lvl < maxL(t, cityOf(b.i)));
 function needs() {
   if (S.phase !== 'hq') return [];
   const out = [],
@@ -2624,6 +2620,7 @@ function needs() {
     out.push({
       k: 'b',
       t: best(['farm', 'wh'], 'b'),
+      say: 'Almost full',
       why: `You are at ${Math.round((u / c) * 100)}% of capacity. New ${U()} will be turned away.`,
       w: 9,
     });
@@ -2631,6 +2628,7 @@ function needs() {
     out.push({
       k: 'r',
       t: 'sup',
+      say: 'Calls go unanswered',
       why: `Support covers only ${Math.round(supCov() * 100)}% of your ${U()}. Unanswered problems become cancellations.`,
       w: 7,
     });
@@ -2639,7 +2637,8 @@ function needs() {
     out.push({
       k: keep.k,
       t: keep.t,
-      why: `${e.churn}% of ${U()} leave every month. ${keep.k === 'b' ? (canRaise(keep.t) ? 'One more level' : sum(keep.t) ? 'One more of these' : 'Building one') : 'One more person in this job'} would bring that to about ${keep.to}%.`,
+      say: 'Customers are leaving',
+      why: `${e.churn}% of ${U()} leave every month. About ${keep.to}% is possible.`,
       w: 6,
     });
   if (mQual() < 0.95) {
@@ -2648,6 +2647,7 @@ function needs() {
       out.push({
         k: 'r',
         t: who.t,
+        say: 'The product disappoints',
         why:
           who.t === 'sup'
             ? 'Customers wait too long for answers, and it makes the whole product feel weak.'
@@ -2656,20 +2656,45 @@ function needs() {
       });
   }
   if (!st('rep') && mrr() > 0 && (ARCH() === 'software' || ARCH() === 'food' || ARCH() === 'brand'))
-    out.push({ k: 'r', t: 'rep', why: 'Nobody is selling full-time. Deals are waiting.', w: 4 });
+    out.push({
+      k: 'r',
+      t: 'rep',
+      say: 'Deals are waiting',
+      why: 'People ask for a quote, and nobody calls them back.',
+      w: 4,
+    });
   if (bw('shield') >= 1.4 && !sum('shield'))
-    out.push({ k: 'b', t: 'shield', why: 'In this business, one failed inspection or audit can shut you down.', w: 6 });
+    out.push({
+      k: 'b',
+      t: 'shield',
+      say: 'One audit from trouble',
+      why: 'In this business, one failed inspection or audit can shut you down.',
+      w: 6,
+    });
   if (rw('law') >= 1.4 && !st('law'))
-    out.push({ k: 'r', t: 'law', why: 'Regulators decide whether you exist. You have no lawyer.', w: 5 });
+    out.push({
+      k: 'r',
+      t: 'law',
+      say: 'Letters from the regulator',
+      why: 'Regulators decide whether you exist, and nobody here can answer their letters.',
+      w: 5,
+    });
   if (heads() >= 15 && !st('fin') && !st('cfo'))
     out.push({
       k: 'r',
       t: 'fin',
+      say: 'Nobody watches the money',
       why: 'A team this size with nobody senior watching the money is how fraud and surprises happen.',
       w: 4,
     });
   if (heads() >= 20 && !st('hr'))
-    out.push({ k: 'r', t: 'hr', why: 'At this size, hiring and morale need someone full-time.', w: 3 });
+    out.push({
+      k: 'r',
+      t: 'hr',
+      say: 'People feel lost here',
+      why: 'New people wait for a desk, a contract and somebody to ask.',
+      w: 3,
+    });
   const seen = new Set();
   return out
     .filter((x) => x.t && (x.k !== 'b' || !Campus.responding(S, x.t)) && !seen.has(x.k + x.t) && seen.add(x.k + x.t))
@@ -2866,9 +2891,9 @@ function needSpots() {
           B0.filter((b: any) => ts.includes(b.t) && (n.k !== 'b' || b.lvl < maxL(b.t, cityOf(b.i)))).sort(
             (a: any, b: any) => a.lvl - b.lvl || a.i - b.i,
           )[0] || hq; /* the least developed one is the one to work on */
-      return at ? { k: n.k, t: n.t, why: n.why, i: at.i, here: n.k === 'b' && at.t === n.t } : null;
+      return at ? { k: n.k, t: n.t, say: n.say, why: n.why, i: at.i, here: n.k === 'b' && at.t === n.t } : null;
     })
-    .filter(Boolean) as { k: string; t: string; why: string; i: number; here: boolean }[];
+    .filter(Boolean) as { k: string; t: string; say: string; why: string; i: number; here: boolean }[];
 }
 /* ---- where a needed building goes (rule in need-site.ts) ----
    The first empty plot where one more of this building may be put up, trying the city on screen first. */
@@ -6170,7 +6195,9 @@ function pick0(c: any) {
       ...(w ? c.win : c.lose),
       ...(price ? { fx: { ...((c.lose && c.lose.fx) || {}), ...price.fx } } : {}),
       luck:
+        /* the card said it was a gamble, not how good a one: that is said now */
         (w ? 'It paid off.' : 'It did not pay off.') +
+        (S.clim ? ` The chance was about ${Math.round((p * 100) / 5) * 5}%.` : '') +
         (help && help.length ? ` ${w ? 'It helped that' : 'It hurt that'} ${whyTxt(help)}.` : ''),
     };
   }
@@ -8986,7 +9013,7 @@ export function adviceInfo() {
           x.asker ? 7 : 4,
           whoTech(),
           `Build ${x.n} next`,
-          `${x.asker ? `${x.asker} asked for it. ` : ''}${oddsWord(x.odds)} to land, ${money(x.cost)} and ${x.months} month${x.months === 1 ? '' : 's'} of work.`,
+          `${x.asker ? `${x.asker} asked for it. ` : ''}It costs ${money(x.cost)} and ${x.months} month${x.months === 1 ? '' : 's'} of work.`,
           { type: 'launch', id: x.id },
           `Start building (${money(x.cost)})`,
           'Build what paying customers ask for, and ship a small version first.',
@@ -10002,7 +10029,10 @@ export function decisionAdvice(c: any) {
   if (!S?.clim || S.phase !== 'hq' || !c || c.odds) return '';
   if (c.fight) {
     const d = dealOutlook();
-    return d.board + '% chance to keep control' + (d.reason ? ' · ' + d.reason : '');
+    return (
+      'You could lose the company. It rests on your results and on how much of it you own' +
+      (d.reason ? ' · ' + d.reason : '')
+    );
   }
   if (c.sme)
     return (
@@ -21316,7 +21346,7 @@ export function deptInfo() {
     full > 0.9
       ? `Nearly full: ${Math.round(full * 100)}% of capacity used.`
       : q < 1
-        ? 'Customers are asking for things you have not built yet. Pick the next build on your product roadmap.'
+        ? 'Customers are asking for things you have not built yet.'
         : 'The product is keeping up with customers.',
     full > 0.9 ? ['build', 'farm'] : q < 1 ? ['open', 'roadmap'] : ['build', 'lab'],
   );
@@ -21329,11 +21359,7 @@ export function deptInfo() {
     g == null ? 50 : 50 + g * 400,
     'Revenue growth last month',
     g == null ? '–' : `${g >= 0 ? '+' : ''}${Math.round(g * 1000) / 10}%`,
-    g == null
-      ? 'Too early to tell.'
-      : g < 0.01
-        ? 'Revenue is flat. More people closing deals would help.'
-        : 'Revenue is growing.',
+    g == null ? 'Too early to tell.' : g < 0.01 ? 'Revenue is flat.' : 'Revenue is growing.',
     ['hire', 'rep'],
   );
   add(
@@ -21347,7 +21373,7 @@ export function deptInfo() {
     hq ? (ltv ? `${Math.round(ltv * 10) / 10}×` : '–') : `${Math.round(S.hype)}`,
     hq
       ? ltv && ltv < 1.5
-        ? 'Customers cost more to win than they are worth. Spend less, or raise prices.'
+        ? 'Customers cost more to win than they are worth.'
         : ltv > 3
           ? 'Every customer is worth well over what it costs to win them.'
           : 'Marketing pays for itself, just.'

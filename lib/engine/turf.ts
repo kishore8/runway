@@ -23,7 +23,7 @@ export type Move = 'cut' | 'poach' | 'blitz' | 'doubt';
 export type Play = 'match' | 'serve' | 'loud' | 'build' | 'hold';
 export type Stance = 'line' | 'all' | 'yield';
 export type Side = 'you' | 'open' | 'rival';
-export type Round = { mv: Move; play: Play; won: boolean };
+export type Round = { mv: Move; play: Play; won: boolean; /** what it taught (lesson) */ why?: string };
 export type Battle = {
   /** the district fought over, and a second one that falls to the winner when everything is staked */
   d: string; d2?: string;
@@ -80,13 +80,13 @@ export const MOVES: Record<Move, { n: string; /** in the middle of a sentence */
   blitz: { n: 'Ad blitz', a: 'an ad blitz', t: 'Every bus, wall and phone says their name.' },
   doubt: { n: 'Whispers', a: 'whispers', t: 'They tell everyone about the day you let a customer down.' },
 };
-type PlayDef = { n: string; f: Focus | null; beats: Move[]; weak: Move[]; /** share of a month's revenue */ cost: number; morale: number; hype: number; t: string };
+type PlayDef = { n: string; f: Focus | null; beats: Move[]; weak: Move[]; /** share of a month's revenue */ cost: number; morale: number; hype: number; t: string; /** what it is good for, whatever they do */ pro: string };
 export const PLAYS: Record<Play, PlayDef> = {
-  match: { n: 'Beat their price', f: 'price', beats: ['cut'], weak: ['doubt'], cost: 0.1, morale: 0, hype: 0, t: 'You match every offer, street by street.' },
-  serve: { n: 'Put your best people at every counter', f: 'service', beats: ['doubt', 'poach'], weak: ['blitz'], cost: 0.02, morale: -5, hype: 0, t: 'Your own team stands behind the counter until closing.' },
-  loud: { n: 'Take over the neighbourhood', f: 'name', beats: ['blitz'], weak: ['poach'], cost: 0.08, morale: 0, hype: 2, t: 'For one weekend the whole place is your colour.' },
-  build: { n: 'Launch what they cannot copy', f: 'product', beats: ['cut', 'poach'], weak: ['blitz'], cost: 0.05, morale: -3, hype: 0, t: 'The thing you were saving for next year ships tonight.' },
-  hold: { n: 'Hold back and get ready', f: null, beats: [], weak: ['cut', 'poach', 'blitz', 'doubt'], cost: 0, morale: 0, hype: -1, t: 'You let them have the day and count what they spent.' },
+  match: { n: 'Beat their price', f: 'price', beats: ['cut'], weak: ['doubt'], cost: 0.1, morale: 0, hype: 0, t: 'You match every offer, street by street.', pro: 'nobody leaves you over money' },
+  serve: { n: 'Put your best people at every counter', f: 'service', beats: ['doubt', 'poach'], weak: ['blitz'], cost: 0.02, morale: -5, hype: 0, t: 'Your own team stands behind the counter until closing.', pro: 'people remember who looked after them' },
+  loud: { n: 'Take over the neighbourhood', f: 'name', beats: ['blitz'], weak: ['poach'], cost: 0.08, morale: 0, hype: 2, t: 'For one weekend the whole place is your colour.', pro: 'people talk about you' },
+  build: { n: 'Launch what they cannot copy', f: 'product', beats: ['cut', 'poach'], weak: ['blitz'], cost: 0.05, morale: -3, hype: 0, t: 'The thing you were saving for next year ships tonight.', pro: 'something nobody else can sell' },
+  hold: { n: 'Hold back and get ready', f: null, beats: [], weak: ['cut', 'poach', 'blitz', 'doubt'], cost: 0, morale: 0, hype: -1, t: 'You let them have the day and count what they spent.', pro: 'costs nothing, and your next play is much stronger' },
 };
 export const STANCES: Record<Stance, { n: string; pro: string; con: string }> = {
   line: { n: 'Defend it', pro: 'win and the district is yours', con: 'lose and it goes to them, with its customers' },
@@ -229,6 +229,20 @@ export function chance(t: Turf, city: string, s: Strength, rival: Might, p: Play
   v += ((t.d[b.d] ?? 50) - 50) * 0.002;
   v += b.charge + b.edge + lead - habit(t, p) * 0.09 - (at(rival, here.f) - 0.5) * 0.18 - (Math.min(8, t.tier) - 1) * 0.04;
   return Math.max(0.05, Math.min(0.95, v));
+}
+const list = (l: string[]) => (l.length < 2 ? l[0] || '' : `${l.slice(0, -1).join(', ')} or ${l[l.length - 1]}`);
+const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+/**
+ * What a round taught, once it is over. The card never says which play answers a move: this is where a founder learns it.
+ * `seen` is how often they had met this play lately, `weak` the thing it leaned on when the company is poor at it.
+ */
+export function lesson(p: Play, mv: Move, won: boolean, seen: number, weak: string, name: (p: Play) => string): string {
+  if (p === 'hold') return '';
+  const d = PLAYS[p], a = MOVES[mv].a, right = d.beats.includes(mv);
+  if (won) return right ? `It was the right answer to ${a}.` : d.weak.includes(mv) ? `It is a poor answer to ${a}, and you got away with it.` : `It is not the answer to ${a}, but this time you were good enough.`;
+  if (right) return `It was the right answer to ${a}${seen ? ', but they had seen it coming' : weak ? `, but your ${weak} is not strong enough yet` : '. This time they were better'}.`;
+  const stops = (Object.keys(PLAYS) as Play[]).filter((x) => PLAYS[x].beats.includes(mv)).map((x) => low(name(x)));
+  return `It ${d.weak.includes(mv) ? 'is a poor answer' : 'is not the answer'} to ${a}. What stops ${a}: ${list(stops)}.`;
 }
 /** What a play costs: a share of a month's revenue, or of the bank when that is larger, so it is felt at any size. */
 export function price(p: Play, st: Stance | undefined, revenue: number, cash: number): number {

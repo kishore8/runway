@@ -11,14 +11,14 @@ export function raceRoad(v: any, co: string, { esc }: Kit, short = false) {
   const l = v.isNew ? null : v.last, word = !l ? '' : l.won ? 'Your answer worked' : l.users < 0 ? 'Your answer did not work' : 'You rested';
   const bars = short ? `<p class="rc-say rc-both">To the campus: <b>you ${Math.round(v.you)}%</b>, <b>${esc(v.rival)} ${v.arrived ? 'there' : v.them + '%'}</b></p>` : `<div class="rc-road" role="img" aria-label="You are ${Math.round(v.you)}% of the way to the campus. ${esc(v.rival)} is ${v.them}% of the way."><span class="rc-lane you"><b>${esc(co)}</b><i><em style="width:${at(v.you)}%"></em></i><strong>${Math.round(v.you)}%</strong></span><span class="rc-lane them"><b>${esc(v.rival)}</b><i><em style="width:${at(v.them)}%"></em></i><strong>${v.arrived ? 'There' : v.them + '%'}</strong></span></div>`;
   return `${bars}
-  <p class="rc-say">${short && !v.isNew ? '' : esc(say)}${l ? ` <span class="${l.won ? 'won' : l.users < 0 ? 'lost' : ''}">${word}${l.users ? `: ${l.users > 0 ? '+' : '−'}${Math.abs(l.users)}% customers` : ''}.</span>` : ''}${v.row >= 2 ? ` <b>${v.row} in a row${v.row % v.roll === v.roll - 1 ? ', one more and you are on a roll' : ''}.</b>` : ''}</p>`;
+  <p class="rc-say">${short && !v.isNew ? '' : esc(say)}${l ? ` <span class="${l.won ? 'won' : l.users < 0 ? 'lost' : ''}">${word}${l.users ? `: ${l.users > 0 ? '+' : '−'}${Math.abs(l.users)}% customers` : ''}.</span>${l.why ? ` ${esc(l.why)}` : ''}` : ''}${v.row >= 2 ? ` <b>${v.row} in a row${v.row % v.roll === v.roll - 1 ? ', one more and you are on a roll' : ''}.</b>` : ''}</p>`;
 }
 export function racePick(v: any, { esc, money, face }: Kit) {
   const who = v.founder || v.rival;
   return `<div class="rc-move">${v.face ? face(v.face, 40, who) : ''}<div><b>${esc(who)} is planning ${esc(v.now.a)}</b><p>${esc(v.now.t)} After that: ${esc(v.then.toLowerCase())}.</p></div></div>
   <div class="choices" aria-label="How do you spend the month?">${v.hand
     .map((p: any) => {
-      const pro = `<span class="pv-up"><b class="pv-side">For</b> ${esc(p.pro.join(', '))}</span>`, con = `<span class="pv-dn"><b class="pv-side">Against</b> ${esc(p.ok ? p.con.join(', ') : 'you cannot pay for it')}</span>`, top = [p.odds, p.cost ? money(p.cost) : p.odds ? '' : 'Free'].filter(Boolean).join(' · ');
+      const pro = `<span class="pv-up"><b class="pv-side">For</b> ${esc(p.pro.join(', '))}</span>`, con = `<span class="pv-dn"><b class="pv-side">Against</b> ${esc(p.ok ? p.con.join(', ') : 'you cannot pay for it')}</span>`, top = `${p.cost ? money(p.cost) : 'Free'} · ${p.t}`;
       return `<button type="button" class="btn alt rc-play" data-act="next" data-v="play:${p.id}" ${p.ok ? '' : 'disabled'}><span>${esc(p.n)}</span><small class="pv-gist"><span>${esc(top)}</span>${pro}${con}</small><small class="pv"><span class="rc-top">${esc(top)}</span>${pro}${con}</small></button>`;
     })
     .join('')}</div>`;
