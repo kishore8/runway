@@ -71,7 +71,7 @@ export function hardCard(id: CardId, w: W): Hard {
     case 'audit':
       return mk('The tax office has read about you too', 'A very polite man with a very large bag will need a room, a table and six years of receipts. He says he admires what you have built.', [
         { l: `Settle today (${m(0.9)})`, fx: spend(0.9), pro: ['he closes the bag'], con: ['you pay for things you probably did right'], t: 'You sign. He asks for a photograph with the team.' },
-        { l: 'Open every drawer', odds: 0.55, win: { fx: { morale: -7, hype: 4 }, t: 'Four months, and he finds eleven rupees in your favour.' }, lose: { fx: { ...spend(1.7), morale: -7 }, t: 'He finds the year everyone was too busy to file.' }, pro: ['nothing to pay, if the books are right'], con: ['your finance team does nothing else for months'] },
+        { l: 'Open every drawer', odds: 0.55, win: { fx: { morale: -7, hype: 4 }, t: 'Four months, and he finds one mistake, in your favour.' }, lose: { fx: { ...spend(1.7), morale: -7 }, t: 'He finds the year everyone was too busy to file.' }, pro: ['nothing to pay, if the books are right'], con: ['your finance team does nothing else for months'] },
         { l: 'Bring in the most expensive lawyer in the country', fx: { ...spend(0.5), hype: -pc(8) }, pro: ['a much smaller bill'], t: 'It works, and it looks exactly like what it is.' },
       ]);
     case 'supplier':
