@@ -2968,8 +2968,10 @@ function district(c: string, ring: number) {
   const parts: any[] = [],
     trees: any[] = [],
     lit: any[] = [];
+  /* which building a part belongs to, so a plot is cleared whole and never leaves an awning behind */
+  let bay: number[] | null = null;
   const block = (x: number, y: number, z: number, w: number, h: number, d: number, color: number) =>
-    parts.push([x, y, z, w, h, d, color]);
+    parts.push([x, y, z, w, h, d, color, bay]);
   const edge = (GW * SP) / 2;
   if (R > edge - 2) {
     W.roadRadius = 14.9 + OFS;
@@ -3031,14 +3033,24 @@ function district(c: string, ring: number) {
         for (let j = -row + 1.9; j <= row - 1.8; j += 4.15) {
           if (swap && Math.abs(j) > row - 3.9) continue;
           if (!swap && sign < 0 && Math.abs(j) < 6 && row < R + 8) continue;
-          const z = sign * row,
-            high = sign < 0 && (swap || j < 0);
+          const z = sign * row;
+          bay = swap ? [z, j] : [j, z];
+          const high = sign < 0 && (swap || j < 0);
           // Leave one bay in six for a pocket park or plaza, away from the tracks.
           if (seed() < 0.17) {
             add(j, 0.22, z, 3.87, 0.08, 3.85, 0x547766);
             for (const a of [-1, 1]) {
               add(j + a, 0.62, z, 0.18, 0.92, 0.18, 0x633c34);
-              trees.push([swap ? z : j + a, 1.45, swap ? j + a : z, 0.85, 0.95, 0.88, a > 0 ? 0x37695e : 0xb96949]);
+              trees.push([
+                swap ? z : j + a,
+                1.45,
+                swap ? j + a : z,
+                0.85,
+                0.95,
+                0.88,
+                a > 0 ? 0x37695e : 0xb96949,
+                bay,
+              ]);
               add(j, 0.31, z + a, 0.5, 0.12, 0.26, 0xf8d7ae);
             }
             continue;
@@ -3082,6 +3094,7 @@ function district(c: string, ring: number) {
       }
     }
   }
+  bay = null;
   /* the window bands that light up: by day they look like every other band; at night loop3D turns their glow up
      with the other windows (it is in W.winMats). Kept in W.tex so a rebuilt street reuses it. */
   if (!W.tex.bandMat) {
@@ -3089,10 +3102,9 @@ function district(c: string, ring: number) {
     W.winMats.push(W.tex.bandMat);
   }
   // Three draw calls for the entire street, including distant facades.
-  /* a landmark needs its plot: no houses, trees or parked cars on it. Roads and pavements stay */
+  /* a landmark needs its plot: every house and garden on it goes, whole. The street, its trees and its shelters stay */
   const plots = landmarkSpots().map((s) => spotAt(s.a, R)),
-    onPlot = ([x, , z]: any[]) =>
-      Math.max(Math.abs(x), Math.abs(z)) > R + 2 && plots.some(([a, b]) => Math.hypot(x - a, z - b) < CLEAR + 1);
+    onPlot = (p: any[]) => p[7] && plots.some(([a, b]) => Math.hypot(p[7][0] - a, p[7][1] - b) < CLEAR);
   for (const all of [parts, trees, lit]) {
     const list = plots.length ? all.filter((p) => !onPlot(p)) : all;
     if (!list.length) continue;
@@ -16191,20 +16203,22 @@ function landmarkSpots(): Spot[] {
   const v = vci() === 0 && S.phase === 'hq' ? becomeNow() : null;
   if (!v?.path) return [];
   const list = turfNow()?.list || [],
-    at = (d: string, off: number) => (list.findIndex((x: any) => x.id === d) * Math.PI) / 4 + off,
+    slice = (d: string) => list.findIndex((x: any) => x.id === d),
+    /* to the north stands the city's own monument: a landmark there moves further along the street */
+    at = (d: string, off: number) => (slice(d) * Math.PI) / 4 + (slice(d) === 6 ? 0.37 : off),
     paint = (d: string) => TURF_PAINT[list.find((x: any) => x.id === d)?.side || 'open'];
   const out: Spot[] = v.marks
     .filter((m: any) => m.d)
     .map((m: any) => ({
       id: m.id,
-      a: at(m.d, 0.24),
+      a: at(m.d, 0.26),
       done: m.up ? 1 : 1 - m.left / 6,
       paint: paint(m.d),
       name: m.n.replace(/^A /, ''),
     }));
   out.push({
     id: 'house',
-    a: at(v.d, -0.24),
+    a: at(v.d, -0.3),
     done: v.left ? 0.5 : 1,
     lvl: v.lvl,
     path: v.path,
@@ -16217,7 +16231,7 @@ function cityLandmarks(R: number) {
   for (const s of landmarkSpots()) {
     const g = landmarkMesh({ T: THREE, box, cyl }, s),
       [x, z] = spotAt(s.a, R),
-      lb = label(s.name[0].toUpperCase() + s.name.slice(1), '#ffd98a', '#1f2a3d', 0.8);
+      lb = label(s.name[0].toUpperCase() + s.name.slice(1), '#7a3514', '#fff3d6', 0.85);
     g.position.set(x, 0.24, z);
     /* the front faces the campus */
     g.rotation.y = Math.atan2(-x, -z);

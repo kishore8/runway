@@ -83,7 +83,7 @@ function house(g: any, { T, box, cyl }: Kit, path: string, lvl: number) {
   if (path === 'deep') {
     for (let i = 0; i < lvl; i++) {
       const w = 4.4 - i * 1, y = 0.4 + i * 2.2;
-      g.add(box(w - 0.7, 1.9, w - 1.1, 0xcdb98f, 0, y + 0.95, 0), box(w, 0.28, w - 0.4, STONE, 0, y + 2.05, 0));
+      g.add(box(w - 0.7, 1.9, w - 1.1, 0x1f4f63, 0, y + 0.95, 0), box(w, 0.28, w - 0.4, 0xd9a441, 0, y + 2.05, 0));
       for (let j = 0; j < 5; j++) for (const s of [-1, 1]) g.add(cyl(0.12, 0.14, 1.9, 0xfff6e2, -w / 2 + 0.3 + (j * (w - 0.6)) / 4, y + 0.95, s * (w / 2 - 0.4), 8));
     }
     if (lvl === 3) {
@@ -93,7 +93,7 @@ function house(g: any, { T, box, cyl }: Kit, path: string, lvl: number) {
     }
   } else if (path === 'wide') {
     for (let i = 0; i < lvl * 2; i++) {
-      const b = box(3.5 - i * 0.18, 1.25, 2.6 - i * 0.1, i % 2 ? 0xf1f4f8 : GLASS, 0, 1.05 + i * 1.35, 0);
+      const b = box(3.5 - i * 0.18, 1.25, 2.6 - i * 0.1, i % 2 ? 0xf1f4f8 : 0x2f7fb5, 0, 1.05 + i * 1.35, 0);
       b.rotation.y = i * 0.38;
       g.add(b);
     }
@@ -102,7 +102,7 @@ function house(g: any, { T, box, cyl }: Kit, path: string, lvl: number) {
     g.add(cyl(1.5, 1.8, 1.2, DARK, 0, 1, 0, 20), cyl(0.42, 0.7, lvl * 2.6, 0xe7ebf1, 0, 1.6 + lvl * 1.3, 0, 14));
     for (let i = 0; i < lvl; i++) {
       const y = 3.2 + i * 2.2;
-      g.add(cyl(1.35 - i * 0.2, 1 - i * 0.2, 0.55, GLASS, 0, y, 0, 24), cyl(1.42 - i * 0.2, 1.42 - i * 0.2, 0.1, GOLD, 0, y + 0.33, 0, 24));
+      g.add(cyl(1.35 - i * 0.2, 1 - i * 0.2, 0.55, 0x2f7fb5, 0, y, 0, 24), cyl(1.42 - i * 0.2, 1.42 - i * 0.2, 0.1, GOLD, 0, y + 0.33, 0, 24));
       const a = (i * Math.PI) / 3;
       g.add(cyl(0.05, 0.05, 1.2 + y, STEEL, Math.cos(a) * 2.2, 0.6 + y / 2, Math.sin(a) * 1.8, 6));
     }
@@ -124,4 +124,5 @@ export function spotAt(a: number, R: number): [number, number] {
   const k = (R + 6.4) / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
   return [Math.cos(a) * k, Math.sin(a) * k];
 }
-export const CLEAR = 3.9;
+/** Houses whose middle is this close to a landmark's make room for it. */
+export const CLEAR = 5.2;
