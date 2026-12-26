@@ -13,6 +13,7 @@
  * Pure rules. Finding the copies is lib/game/foes.ts; using them is systems/turf-war.ts.
  */
 import type { Focus, Move, Play, Strength } from './turf.ts';
+import { cleanLean, type Lean } from './answers.ts';
 export type Copy = {
   /** the other company's id: for the server only, never sent to a browser */
   id: string;
@@ -22,10 +23,13 @@ export type Copy = {
   str: number;
   /** the plays its founder used lately, most used first */
   plays: Play[];
+  /** what it sells, and what its founder has been deciding for half a year (answers.ts) */
+  sector?: string;
+  lean?: Lean;
   /** it beat you: it comes first, and the game says so */
   revenge?: 1;
 };
-export type Foe = { n: string; str: number; real?: { id: string; s: Strength; moves: Move[] } };
+export type Foe = { n: string; str: number; real?: { id: string; s: Strength; moves: Move[]; lean?: Lean } };
 
 const FOCUS: Focus[] = ['price', 'service', 'product', 'name'];
 const PLAYS: Play[] = ['match', 'serve', 'loud', 'build', 'hold'];
@@ -47,7 +51,7 @@ export function clean(x: any): Copy | null {
   const co = cleanName(x?.co);
   if (co.length < 2 || typeof x?.id !== 'string' || !x.id) return null;
   const s = Object.fromEntries(FOCUS.map((f) => [f, Math.round(cl(x.s?.[f], 0, 100))])) as Strength;
-  return { id: x.id, co, city: String(x.city || ''), s, str: strengthOf(s, 0, x.str), plays: (Array.isArray(x.plays) ? x.plays : []).filter((p: any) => PLAYS.includes(p)).slice(0, 5), ...(x.revenge ? { revenge: 1 as const } : {}) };
+  return { id: x.id, co, city: String(x.city || ''), s, str: strengthOf(s, 0, x.str), plays: (Array.isArray(x.plays) ? x.plays : []).filter((p: any) => PLAYS.includes(p)).slice(0, 5), ...(typeof x.sector === 'string' ? { sector: x.sector.slice(0, 20) } : {}), ...(x.lean ? { lean: cleanLean(x.lean) } : {}), ...(x.revenge ? { revenge: 1 as const } : {}) };
 }
 /** One number for how dangerous a company is, never so weak that it is a gift or so strong that it is hopeless. */
 export const strengthOf = (s: Strength, crowns = 0, known?: number) =>
@@ -57,12 +61,12 @@ export const favourites = (used: Play[]): Play[] => {
   for (const p of used) n[p] = (n[p] || 0) + 1;
   return (Object.keys(n) as Play[]).sort((a, b) => n[b]! - n[a]!);
 };
-/** The fairest match: revenge first, then the same city, then the closest strength. */
-export function pick(list: Copy[] | null | undefined, city: string, mine: number, taken: string[]): Copy | null {
+/** The fairest match: revenge first, then the same trade, then the same city, then the closest strength. */
+export function pick(list: Copy[] | null | undefined, city: string, mine: number, taken: string[], sector?: string): Copy | null {
   const free = (list || []).filter((c) => !taken.includes(c.co));
-  return free.sort((a, b) => (b.revenge || 0) - (a.revenge || 0) || Number(b.city === city) - Number(a.city === city) || Math.abs(a.str - mine) - Math.abs(b.str - mine))[0] || null;
+  return free.sort((a, b) => (b.revenge || 0) - (a.revenge || 0) || (sector ? Number(b.sector === sector) - Number(a.sector === sector) : 0) || Number(b.city === city) - Number(a.city === city) || Math.abs(a.str - mine) - Math.abs(b.str - mine))[0] || null;
 }
-export const asFoe = (c: Copy): Foe => ({ n: c.co, str: c.str, real: { id: c.id, s: c.s, moves: [...new Set(c.plays.map((p) => AS_MOVE[p]))] } });
+export const asFoe = (c: Copy): Foe => ({ n: c.co, str: c.str, real: { id: c.id, s: c.s, moves: [...new Set(c.plays.map((p) => AS_MOVE[p]))], ...(c.lean ? { lean: c.lean } : {}) } });
 /** How hard it is to beat over one thing: half its general strength, half how good it truly is at that. */
 export const mightAt = (f: Foe, focus: Focus) => cl(f.real ? f.str * 0.5 + (f.real.s[focus] / 100) * 0.5 : f.str, 0, 1);
 
