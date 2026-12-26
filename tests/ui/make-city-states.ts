@@ -3,7 +3,7 @@
 //   node --experimental-strip-types --import ./tests/setup.ts tests/ui/make-city-states.ts /tmp/city Mumbai Hyderabad
 import { writeFileSync } from 'node:fs';
 import { play } from '../sim.ts';
-import { CITIES, open } from '../../lib/engine/turf.ts';
+import { CITIES, open, sideOf } from '../../lib/engine/turf.ts';
 const out = process.argv[2] || '/tmp/ui';
 const saved: string[] = [];
 // the garage once the co-founder card is answered: before that the screen shows the founder's portrait, not the 3D garage
@@ -24,7 +24,7 @@ const saved: string[] = [];
   Object.assign(s.b.find((b: any) => b.t === 'hq'), { lvl: 7, up: 0 });
   const share = [80, 20, 50, 75, 25, 85, 50, 15], roll = () => 0.5;
   s.turf = open(s.city, { price: 50, service: 50, product: 50, name: 50 }, 0.4, s.mi, roll);
-  CITIES[s.city].forEach((d, i) => (s.turf.d[d.id] = share[i]));
+  CITIES[s.city].forEach((d, i) => { s.turf.d[d.id] = share[i]; s.turf.held[d.id] = sideOf(share[i]); });
   writeFileSync(`${out}/s_districts.json`, JSON.stringify(s));
   saved.push('districts');
 }

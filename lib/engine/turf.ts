@@ -40,6 +40,8 @@ export type Battle = {
 export type Turf = {
   /** each district: 0 is all theirs, 100 is all yours */
   d: Record<string, number>;
+  /** who holds each one. Not simply read off the number: a district that is held has to slip a good way before it is lost */
+  held: Record<string, Side>;
   /** the month the next showdown comes, and where */
   at: number; next: string; plan: Move[];
   /** showdowns won against this rival: nobody is driven out of a city by luck */
@@ -68,7 +70,7 @@ export const CITIES: Record<string, District[]> = {
   ],
 };
 export const FOCUS: Record<Focus, string> = { price: 'price', service: 'service', product: 'a better product', name: 'a big name' };
-export const HOLD = 60, LOSE = 40, EVERY = 3, ROUNDS = 3, BEAT = 3;
+export const HOLD = 60, LOSE = 40, SLIP = 6, EVERY = 3, ROUNDS = 3, BEAT = 3;
 export const MOVES: Record<Move, { n: string; /** in the middle of a sentence */ a: string; t: string }> = {
   cut: { n: 'Price war', a: 'a price war', t: 'They sell below cost on every street.' },
   poach: { n: 'Poaching', a: 'poaching', t: 'Their people sit with your best customers and offer them a deal.' },
@@ -93,7 +95,10 @@ const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 export const has = (city: string) => !!CITIES[city];
 export const sideOf = (share: number): Side => (share >= HOLD ? 'you' : share <= LOSE ? 'rival' : 'open');
 export const districtOf = (city: string, id: string) => (CITIES[city] || []).find((x) => x.id === id);
-export const count = (t: Turf, s: Side) => Object.values(t.d).filter((v) => sideOf(v) === s).length;
+export const count = (t: Turf, s: Side) => Object.values(t.held).filter((v) => v === s).length;
+/** Taken at 60 (or 40), lost again only 6 points back, so nothing flickers on the line. */
+const keepSide = (was: Side, v: number): Side => (was === 'you' && v > HOLD - SLIP ? 'you' : was === 'rival' && v < LOSE + SLIP ? 'rival' : sideOf(v));
+const put = (t: Turf, id: string, v: number) => { t.d[id] = v; t.held[id] = sideOf(v); };
 /** Which district a point on the city map is in: eight slices, clockwise from the east. */
 export const slice = (x: number, z: number) => ((Math.round(Math.atan2(z, x) / (Math.PI / 4)) % 8) + 8) % 8;
 
@@ -103,16 +108,16 @@ export function rest(f: Focus, s: Strength, rival: number, tier: number): number
   return clamp(8 + s[f] * 0.72 + all * 0.32 - rival * 22 - (Math.min(8, tier) - 1) * 5);
 }
 export function open(city: string, s: Strength, rival: number, mi: number, roll: () => number): Turf {
-  const t: Turf = { d: {}, at: mi + 2, next: '', plan: [], tier: 1, beat: 0, row: 0, wins: 0, losses: 0, crowns: 0, used: [], low: 0 };
+  const t: Turf = { d: {}, held: {}, at: mi + 2, next: '', plan: [], tier: 1, beat: 0, row: 0, wins: 0, losses: 0, crowns: 0, used: [], low: 0 };
   /* the first map is a real contest whatever the company is like: nobody starts with the city won, or lost */
-  CITIES[city].forEach((x, i) => (t.d[x.id] = Math.round(clamp(rest(x.f, s, rival, 1) * 0.5 + 25 + (i % 2 ? 6 : -6) + (roll() - 0.5) * 12, 22, 78))));
+  CITIES[city].forEach((x, i) => put(t, x.id, Math.round(clamp(rest(x.f, s, rival, 1) * 0.5 + 25 + (i % 2 ? 6 : -6) + (roll() - 0.5) * 12, 22, 78))));
   aim(t, city, s, roll);
   return t;
 }
 /** Where they come next: a district worth fighting for, usually the one the company is weakest in. Never the same one twice running. */
 export function aim(t: Turf, city: string, s: Strength, roll: () => number) {
   const last = t.next,
-    list = CITIES[city].filter((x) => x.id !== last && t.d[x.id] > LOSE).map((x) => ({ x, w: 130 - s[x.f] + (sideOf(t.d[x.id]) === 'you' ? 25 : 0) })),
+    list = CITIES[city].filter((x) => x.id !== last && t.held[x.id] !== 'rival').map((x) => ({ x, w: 130 - s[x.f] + (t.held[x.id] === 'you' ? 25 : 0) })),
     pool = list.length ? list : CITIES[city].filter((x) => x.id !== last).map((x) => ({ x, w: 50 }));
   let r = roll() * pool.reduce((a, b) => a + b.w, 0);
   t.next = (pool.find((p) => (r -= p.w) <= 0) || pool[pool.length - 1]).x.id;
@@ -127,8 +132,9 @@ export function aim(t: Turf, city: string, s: Strength, roll: () => number) {
 export function month(t: Turf, city: string, s: Strength, rival: number): { id: string; from: Side; to: Side }[] {
   const out: { id: string; from: Side; to: Side }[] = [];
   for (const x of CITIES[city]) {
-    const a = t.d[x.id], b = Math.round((a + (rest(x.f, s, rival, t.tier) - a) * 0.12) * 10) / 10, from = sideOf(a), to = sideOf(b);
+    const a = t.d[x.id], b = Math.round((a + (rest(x.f, s, rival, t.tier) - a) * 0.12) * 10) / 10, from = t.held[x.id], to = keepSide(from, b);
     t.d[x.id] = b;
+    t.held[x.id] = to;
     if (from !== to) out.push({ id: x.id, from, to });
   }
   return out;
@@ -186,7 +192,7 @@ export function round(t: Turf, p: Play, won: boolean, roll: () => number): boole
 export function settle(t: Turf, city: string, mi: number, s: Strength, roll: () => number) {
   const b = t.b!, st = b.st || 'line', won = st !== 'yield' && b.rounds.filter((x) => x.won).length >= 2, all = st === 'all',
     ids = all && b.d2 ? [b.d, b.d2] : [b.d];
-  for (const id of ids) t.d[id] = won ? Math.max(t.d[id], 78) : Math.min(t.d[id], 22);
+  for (const id of ids) put(t, id, won ? Math.max(t.d[id], 78) : Math.min(t.d[id], 22));
   if (won) { t.wins++; t.beat++; t.row = Math.max(1, t.row + 1); } else { t.losses++; t.row = Math.min(-1, t.row - 1); }
   if (st === 'yield') t.ready = 1;
   const k = ids.length;
@@ -208,7 +214,7 @@ export function crown(t: Turf, city: string, roll: () => number): boolean {
   t.beat = 0;
   t.used = [];
   const from = Math.floor(roll() * 8);
-  CITIES[city].forEach((x, i) => { const far = Math.min((i - from + 8) % 8, (from - i + 8) % 8); t.d[x.id] = far <= 1 ? 25 : far === 2 ? 50 : 66; });
+  CITIES[city].forEach((x, i) => { const far = Math.min((i - from + 8) % 8, (from - i + 8) % 8); put(t, x.id, far <= 1 ? 25 : far === 2 ? 50 : 66); });
   return true;
 }
 

@@ -264,7 +264,7 @@ export function turfView() {
     list = Turf.CITIES[S.city].map((d) => ({
       ...d,
       share: Math.round(t.d[d.id]),
-      side: Turf.sideOf(t.d[d.id]),
+      side: t.held[d.id],
       wants: Turf.FOCUS[d.f],
       trend: Math.sign(Math.round((Turf.rest(d.f, s, might(), t.tier) - t.d[d.id]) / 6)),
       next: d.id === t.next,

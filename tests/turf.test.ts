@@ -42,7 +42,7 @@ test('a well-run company can own the city, and the next rival is stronger; a wea
   assert.ok(decade(best, 72).crowns >= 1);
   assert.equal(decade(best, 35).crowns, 0);
   const r = dice(5), t = Turf.open(C, all(70), 0.4, 0, r);
-  for (const k in t.d) t.d[k] = 90;
+  for (const k in t.d) { t.d[k] = 90; t.held[k] = 'you'; }
   assert.equal(Turf.crown(t, C, r), false, 'not by luck: the rival has to be beaten three times first');
   t.beat = Turf.BEAT;
   assert.equal(Turf.crown(t, C, r), true);
@@ -52,8 +52,16 @@ test('a well-run company can own the city, and the next rival is stronger; a wea
 test('districts drift to whoever deserves them: bad service loses the ones that want service', () => {
   const s = { ...all(65), service: 5 }, t = Turf.open(C, all(65), 0.4, 0, dice(9));
   for (let m = 0; m < 18; m++) Turf.month(t, C, s, 0.4);
-  for (const d of Turf.CITIES[C]) if (d.f === 'service') assert.equal(Turf.sideOf(t.d[d.id]), 'rival', d.n);
-  assert.ok(Turf.CITIES[C].some((d) => d.f !== 'service' && Turf.sideOf(t.d[d.id]) !== 'rival'));
+  for (const d of Turf.CITIES[C]) if (d.f === 'service') assert.equal(t.held[d.id], 'rival', d.n);
+  assert.ok(Turf.CITIES[C].some((d) => d.f !== 'service' && t.held[d.id] !== 'rival'));
+});
+test('a held district does not flicker on the line: it slips a good way before it is lost', () => {
+  const t = Turf.open(C, all(55), 0.4, 0, dice(4)), id = Turf.CITIES[C][0].id;
+  t.d[id] = 60.2; t.held[id] = 'you';
+  Turf.month(t, C, all(50), 0.4);
+  assert.ok(t.d[id] < Turf.HOLD && t.held[id] === 'you');
+  for (let m = 0; m < 24; m++) Turf.month(t, C, all(20), 0.4);
+  assert.equal(t.held[id], 'rival');
 });
 test('the eight slices of the map go round once, and each district has one', () => {
   for (const list of Object.values(Turf.CITIES)) {
@@ -112,7 +120,7 @@ test('a showdown: the choice is played once, costs what it said, and the city re
     s = r.state;
   }
   const o = s.turf.b.over, d = s.turf.b.d;
-  assert.equal(Turf.sideOf(s.turf.d[d]), o.won ? 'you' : 'rival');
+  assert.equal(s.turf.held[d], o.won ? 'you' : 'rival');
   assert.notEqual(s.turf.next, d, 'they do not come to the same place twice running');
   s = act(s, { type: 'turf', id: 'done' }).state;
   assert.notEqual(s.pending?.k, 'turf');
