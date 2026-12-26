@@ -17876,7 +17876,12 @@ function opsNow() {
 const opsChurn = () => {
   if (!S.clim || S.phase !== 'hq') return 1;
   const h = opsNow().h;
-  return 1 + (Math.max(0, 60 - h) / 60) * 0.6 + Service.pressure(S.service).extraChurn / 100 + (Turf.pull(S.turf) - 1);
+  return (
+    1 +
+    (Math.max(0, 60 - h) / 60) * 0.6 +
+    Service.pressure(S.service).extraChurn / 100 +
+    (Turf.pull(S.turf, Object.values(S.fronts || {})) - 1)
+  );
 };
 function opsRaise__(why: any) {
   if (!S.clim || S.phase !== 'hq') return;
@@ -19227,6 +19232,7 @@ function reachMigrate() {
   if (S.wg && S.wg.b && S.wg.b.users > 0) S.wg.b.users = Math.round(S.wg.b.users * g);
 }
 function migrate() {
+  Turf.heal(S.turf);
   /* saves hit by the alumni invitation loop: keep one open invitation per person */ if (
     Array.isArray(S.inbox) &&
     S.inbox.some((m: any) => m && m.alum)
@@ -20660,6 +20666,8 @@ export function publicState(state: GameState) {
   const { seed, bsm, dice, brainStartedAt, ...rest } = state as any;
   if (rest.plot) rest.plot = plotPublic(rest.plot);
   if (rest.turf) rest.turf = Turf.forBrowser(rest.turf);
+  if (rest.fronts)
+    rest.fronts = Object.fromEntries(Object.entries(rest.fronts).map(([c, t]: any) => [c, Turf.forBrowser(t)]));
   return rest;
 }
 
@@ -20673,6 +20681,7 @@ export function bindView(state: GameState) {
   applyPack(state.country || 'in');
   setS(state);
   setM(state.pending || null);
+  Turf.heal(state.turf);
   try {
     reachMigrate();
   } catch (e) {}

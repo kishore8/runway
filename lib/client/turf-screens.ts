@@ -24,7 +24,7 @@ const SIDE: Record<string, string> = { you: 'Yours', open: 'Contested' };
 export function turfStrip(v: View, k: Kit) {
   const { esc } = k;
   const when = v.in <= 0 ? 'any day now' : v.in === 1 ? 'next month' : `in ${v.in} months`;
-  return `<button type="button" class="tf-strip${v.in <= 1 ? ' hot' : ''}" data-act="turf"><span class="tf-pips" aria-hidden="true">${v.list.map((d: any) => `<i class="${d.side}${d.next ? ' next' : ''}"></i>`).join('')}</span><span class="tf-say"><b>${v.you} of 8 districts yours</b> <span>${esc(v.rival)} comes for ${esc(v.next)} ${when}</span></span><span class="tf-go">Map</span></button>${
+  return `<button type="button" class="tf-strip${v.in <= 1 ? ' hot' : ''}" data-act="turf"><span class="tf-pips" aria-hidden="true">${v.list.map((d: any) => `<i class="${d.side}${d.next ? ' next' : ''}"></i>`).join('')}</span><span class="tf-say"><b>${v.home ? '' : `${esc(v.city)}: `}${v.you} of 8 districts yours</b> <span>${esc(v.rival)} comes for ${esc(v.next)} ${when}</span></span><span class="tf-go">Map</span></button>${
     v.low > 0
       ? `<p class="tf-low" role="status"><b>Service is failing.</b> Customers leave every month it stays under 30.${v.voteIn ? ` The board votes in ${v.voteIn} month${v.voteIn === 1 ? '' : 's'}.` : ' The board has lost patience.'}</p>`
       : ''
@@ -48,7 +48,7 @@ export function turfMap(v: View, k: Kit) {
     ['name', 'Name'],
   ]
     .map(([id, n]) => `<span class="${v.strength[id] < 40 ? 'weak' : v.strength[id] >= 65 ? 'strong' : ''}"><b>${v.strength[id]}</b>${n}</span>`)
-    .join('')}</div>`;
+    .join('')}</div>${v.others.length ? `<div class="tf-others"><span class="tf-h">Your other cities</span>${v.others.map((o: any) => `<button type="button" class="btn alt sm" data-act="turfCity" data-v="${esc(o.city)}">${esc(o.city)} · ${o.you} of 8</button>`).join('')}</div>` : ''}`;
 }
 
 const pips = (b: any) => `<div class="tf-rounds" role="img" aria-label="${b.rounds.filter((r: any) => r.won).length} rounds won, ${b.rounds.filter((r: any) => !r.won).length} lost">${[0, 1, 2].map((i) => `<i class="${b.rounds[i] ? (b.rounds[i].won ? 'won' : 'lost') : i === b.no && b.st && !b.over ? 'now' : ''}">${b.rounds[i] ? (b.rounds[i].won ? '✓' : '×') : i + 1}</i>`).join('')}</div>`;
