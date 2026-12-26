@@ -78,14 +78,14 @@ const answer = (s: any, i: number) => { const r = (E as any).act(s, { type: 'ev'
 test('it warns first, the answer is remembered, it lands a month or two later, and it ends', () => {
   const s0 = co(), s = news(s0, [ev()]);
   assert.equal(s.pending?.k, 'event'); assert.equal(s.pending.e.c.length, 3);
-  assert.equal(s.users, s0.users); assert.equal(s.mkt.at, s0.mi + draft.warn);
-  let a = answer(s, 0); assert.equal(a.mkt.prep, 'half'); assert.ok(a.cash < s.cash);
+  assert.equal(s.users, s0.users); assert.equal(s.mktEv.at, s0.mi + draft.warn);
+  let a = answer(s, 0); assert.equal(a.mktEv.prep, 'half'); assert.ok(a.cash < s.cash);
   const seen: any[] = [];
-  for (let i = 0; i < 14 && a.mkt; i++) a = month(a, seen);
+  for (let i = 0; i < 14 && a.mktEv; i++) a = month(a, seen);
   const mk = seen.filter((e) => e.t === 'mkt');
   assert.deepEqual(mk.map((e) => e.on), ['hit', 'done']); assert.equal(mk[0].side, 'down'); assert.ok(mk[0].v0 > 0);
   assert.equal(a.mktDone.length, 1);
-  assert.equal(news(a, [ev()]).mkt, null, 'the same one never comes twice');
+  assert.equal(news(a, [ev()]).mktEv, null, 'the same one never comes twice');
 });
 test('getting ready is worth something, and costs something', () => {
   for (const side of ['down'] as const) { const l = (prep: any) => Mk.landing({ side, pct: 20, months: 4, prep }); assert.ok(l('half').costs < l('turn').costs && l('turn').costs < l('ride').costs); assert.ok(Math.abs(l('turn').users) < Math.abs(l('half').users)); }
@@ -97,20 +97,20 @@ test('no event takes more than the cap, whatever was typed', () => {
 });
 test('taken back before it lands, it does not happen; taken back after, it runs on', () => {
   const s = answer(news(co(), [ev()]), 1), off = news(s, [], ['e1']);
-  assert.equal(off.mkt, null); assert.equal(off.users, s.users); assert.match(off.inbox.map((m: any) => m.title).join(), /did not happen/);
-  let a = s; for (let i = 0; i < 6 && !a.mkt?.on; i++) a = month(a);
-  assert.ok(a.mkt.on); assert.ok(news(a, [], ['e1']).mkt);
+  assert.equal(off.mktEv, null); assert.equal(off.users, s.users); assert.match(off.inbox.map((m: any) => m.title).join(), /did not happen/);
+  let a = s; for (let i = 0; i < 6 && !a.mktEv?.on; i++) a = month(a);
+  assert.ok(a.mktEv.on); assert.ok(news(a, [], ['e1']).mktEv);
 });
 test('a trade it does not touch only hears about it, and a young company hears nothing', () => {
   const s = co(), other = news(s, [ev({ up: ['coffee'], down: ['shoes'] })]);
-  assert.ok(!other.mkt); assert.ok(!other.pending); assert.equal(other.users, s.users);
-  const y = co(); y.mi = 5; assert.ok(!news(y, [ev()]).mkt);
+  assert.ok(!other.mktEv); assert.ok(!other.pending); assert.equal(other.users, s.users);
+  const y = co(); y.mi = 5; assert.ok(!news(y, [ev()]).mktEv);
 });
 test('a boss event can bring every rival at once', () => {
   const s = co(); Object.assign(s.b.find((b: any) => b.t === 'hq'), { lvl: 7, up: 0 });
   let a = month(s); assert.ok(a.turf); a.pending = null; a.pendingEv = null; a.endQ = []; a.turf.at = a.mi + 9; a.turf.peace = a.mi + 9;
   a = answer(news(a, [ev({ turf: 'attack', warn: 1 })]), 0); a = month(a);
-  assert.ok(a.mkt.on); assert.ok(a.turf.at <= a.mi + 1); assert.equal(a.turf.peace, undefined);
+  assert.ok(a.mktEv.on); assert.ok(a.turf.at <= a.mi + 1); assert.equal(a.turf.peace, undefined);
 });
 
 /* ---- from the news ---- */
@@ -129,9 +129,9 @@ test('a strange answer makes a tame draft or none', () => {
 });
 test('when rates move, a company with a loan pays more, and one without does not notice', () => {
   const s = co(); s.loans = [{ k: 'debt', emi: 100000, share: 0, left: 5000000 }];
-  let a = news(s, [ev({ up: ['coffee'], down: ['shoes'], loans: 2, warn: 1 })]); assert.ok(a.mkt); assert.match(a.inbox[0].text + a.inbox.at(-1).text, /loan payments/);
+  let a = news(s, [ev({ up: ['coffee'], down: ['shoes'], loans: 2, warn: 1 })]); assert.ok(a.mktEv); assert.match(a.inbox[0].text + a.inbox.at(-1).text, /loan payments/);
   a = month(a); assert.equal(a.loans[0].emi, Math.round(100000 * (1 + 2 * Mk.POINT)));
-  const free = co(); free.loans = []; assert.ok(!news(free, [ev({ up: ['coffee'], down: ['shoes'], loans: 2 })]).mkt);
+  const free = co(); free.loans = []; assert.ok(!news(free, [ev({ up: ['coffee'], down: ['shoes'], loans: 2 })]).mktEv);
 });
 
 /* ---- too far ahead ---- */
@@ -169,3 +169,10 @@ test('it takes half a year of being ahead, one comes, and then it waits; a compa
   assert.equal(turn(Ahead.AFTER, 1e6).hard.length, 0); assert.equal(turn(0, 5e10).hard.length, 0);
 });
 function quietly(s: any) { s = structuredClone(s); s.pending = null; s.pendingEv = null; s.endQ = []; return s; }
+/* the server counts the founders in the city on every refresh, before it brings the event (lib/game/store.ts). Both were once kept in S.mkt, so no event ever arrived */
+test('an event reaches a company through a real refresh, and the next refresh does not wipe it', () => {
+  const crowd = (s: any) => (E as any).setContext(s, { mkt: { same: 3, city: 40 }, pl: { runs: 1, best: null, streak: 2 }, fr: null }, s.ts).state;
+  let s = crowd(co()); assert.equal(s.mkt.same, 3); s = news(s, [ev()]); assert.equal(s.mktEv?.title, ev().title); assert.equal(s.pending?.e?.market, 1, 'the warning is on screen');
+  s = answer(s, 0); for (let i = 0; i < 6 && !s.mktEv?.on; i++) s = month(crowd(s));
+  assert.ok(s.mktEv?.on, 'it landed'); E.bindView(s); assert.equal((E as any).marketView().title, ev().title, 'and the strip shows it'); assert.equal(crowd(s).mktEv.until, s.mktEv.until); assert.equal(crowd(s).mkt.city, 40);
+});

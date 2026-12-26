@@ -4,6 +4,8 @@
  * The rules are in ../the-market.ts. The server brings events on a refresh (marketNews); after that a company's own calendar
  * runs them, so nobody misses the warning by being away. An event taken back on the desk before it lands simply does not
  * happen. core.ts calls marketMonth once a month.
+ *
+ * The event is S.mktEv. S.mkt is something else: how many founders share the city (setContext), written on every refresh.
  */
 import { M, QUIET, S, setM } from '../state.ts';
 import * as Mk from '../the-market.ts';
@@ -35,7 +37,7 @@ export function aheadMonth() {
   /* one bad month sets it back, it does not wipe it out */
   a.n = level ? a.n + 1 : Math.max(0, a.n - 3);
   /* one hard thing at a time: never on top of a market event, or with something already waiting */
-  if (!level || a.n < Ahead.AFTER || mi - a.at < Ahead.gap(level) || S.mkt || S.pendingEv || S.endQ?.length || S.turf?.b || S.turf?.due) return;
+  if (!level || a.n < Ahead.AFTER || mi - a.at < Ahead.gap(level) || S.mktEv || S.pendingEv || S.endQ?.length || S.turf?.b || S.turf?.due) return;
   const m = S.fin.months.at(-1),
     who = (S.ppl || []).filter((p: any) => !p.gone && p.role !== 'cofounder').sort((x: any, y: any) => (y.trust ?? 50) - (x.trust ?? 50))[0],
     id = Ahead.nextCard(a.seen, !!S.turf, rng());
@@ -47,10 +49,10 @@ export function aheadMonth() {
 }
 /** Events running now, and ones taken back. Called when the player opens or refreshes the game. */
 export function marketNews__(live: Mk.MarketEvent[], gone: string[]) {
-  const k: Mk.InMarket | null = S.mkt,
+  const k: Mk.InMarket | null = S.mktEv,
     mi = S.mi || 0;
   if (k && !k.on && gone.includes(k.id)) {
-    S.mkt = null;
+    S.mktEv = null;
     inboxAdd({ title: `It did not happen: ${k.title}`, from: 'The Market', text: 'What everybody was getting ready for is not coming. Anything you spent preparing is spent.' });
     return;
   }
@@ -66,16 +68,16 @@ export function marketNews__(live: Mk.MarketEvent[], gone: string[]) {
     inboxAdd({ title: e.title, from: 'The Market', text: `${e.body} It is not aimed at your trade. Watch who it is aimed at.` });
     return;
   }
-  S.mkt = { ...e, side, at: mi + e.warn };
+  S.mktEv = { ...e, side, at: mi + e.warn };
   const card = Mk.warning(e, side, { co: S.co, users: U().toLowerCase(), /* a share of the bank when that is larger, so getting ready is felt at any size */ costs: Math.max(50000, opsCost(), S.cash * 0.08), rival: S.rival?.n || '', money });
   if (card) setM({ k: 'event', e: card });
   else inboxAdd({ title: e.title, from: 'The Market', text: `${e.body} Your own trade is safe, but ${[e.turf && S.turf ? Mk.TURF[e.turf] : '', owes ? `your loan payments ${e.loans! > 0 ? 'go up' : 'come down'}` : ''].filter(Boolean).join(', and ')}, in ${e.warn === 1 ? 'one month' : 'two months'}.` });
 }
 export function marketPrep(p: Mk.Prep | undefined) {
-  if (p && S.mkt && !S.mkt.on) S.mkt.prep = p;
+  if (p && S.mktEv && !S.mktEv.on) S.mktEv.prep = p;
 }
 export function marketMonth__() {
-  const k: Mk.InMarket | null = S.mkt,
+  const k: Mk.InMarket | null = S.mktEv,
     mi = S.mi || 0;
   if (!k || QUIET || S.phase !== 'hq') return;
   if (!k.on) {
@@ -85,7 +87,7 @@ export function marketMonth__() {
   if (mi < (k.until || 0)) return;
   const v1 = worth(),
     pct = Mk.grew(k.v0 || 0, v1);
-  S.mkt = null;
+  S.mktEv = null;
   (S.mktDone = S.mktDone || []).push({ n: k.title, kind: k.kind, pct, mi });
   if (S.mktDone.length > 12) S.mktDone.shift();
   emit({ t: 'mkt', on: 'done', id: k.id, v0: k.v0 || 0, v1 });
@@ -133,7 +135,7 @@ function land(k: Mk.InMarket) {
 }
 /** For the strip over the dock. */
 export function marketView() {
-  const k: Mk.InMarket | null = S?.mkt;
+  const k: Mk.InMarket | null = S?.mktEv;
   if (!k || S.phase !== 'hq') return null;
   const mi = S.mi || 0,
     l = Mk.landing(k);
