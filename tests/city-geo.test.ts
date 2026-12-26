@@ -5,10 +5,18 @@ import * as Geo from '../lib/client/city-geo.ts';
 import { CITIES } from '../lib/engine/turf-cities.ts';
 
 const all = Object.keys(Geo.PLACES), sizes = [9.35, 19.75, 33.1];
-test('every city on the map has the same eight districts as the fight, in the same order round the campus', () => {
+/** the districts as they lie round the campus, clockwise from the east */
+const ring = (c: string) => { const L = Geo.layout(c)!, slot = Geo.PLACES[c].slot || [0, 1, 2, 3, 4, 5, 6, 7]; return slot.map((i) => L.sites[i]); };
+test('Colaba is the southern tip of Mumbai, below Lower Parel, Dadar and Bandra', () => {
+  const at = (n: string) => Geo.layout('Mumbai')!.sites.find((s) => s.n === n)!;
+  const down = ['Andheri', 'Bandra', 'Dadar', 'Lower Parel', 'Colaba'].map((n) => at(n).z);
+  down.forEach((z, i) => { if (i) assert.ok(z > down[i - 1], 'each one further south than the last'); });
+  assert.equal(Math.max(...Geo.layout('Mumbai')!.sites.map((s) => s.z)), at('Colaba').z);
+});
+test('every city on the map has the same eight districts as the fight, spread round the campus', () => {
   for (const c of all) {
     const L = Geo.layout(c)!; assert.deepEqual(L.sites.map((s) => s.n), CITIES[c].map((d) => d.n), c);
-    L.sites.forEach((s, i) => { const n = L.sites[(i + 1) % 8], gap = (((n.a - s.a) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); assert.ok(gap > 0.55 && gap < 2.2, `${c}: ${s.n} to ${n.n} ${gap}`); });
+    const R = ring(c); R.forEach((s, i) => { const n = R[(i + 1) % 8], gap = (((n.a - s.a) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); assert.ok(gap > 0.55 && gap < 2.2, `${c}: ${s.n} to ${n.n} ${gap}`); });
   }
 });
 test('north is north: every district is roughly where it is in life', () => {
