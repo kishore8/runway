@@ -54,7 +54,7 @@ test('an answer moves the street it said it would, is remembered, and tells the 
   const card = { title: 'A test', text: '', c: [{ l: 'Yes', fx: fx[f], ...(f === 'product' ? { hire: 'eng' } : {}), t: 'Done.' }, { l: 'No', fx: { cash: -1000 }, t: 'Fine.' }] };
   s.pending = { k: 'event', e: card }; const was = s.turf.d[s.turf.next];
   const r = (E as any).act(s, { type: 'ev', i: 0 }, s.ts + 100).state;
-  assert.ok(r.turf.d[s.turf.next] > was); assert.equal(r.moves[0].by, 'you'); assert.equal(r.moves[0].t, 'A test');
+  assert.ok(r.turf.d[s.turf.next] > was); assert.equal(r.moves[0].by, 'you'); assert.equal(r.moves[0].t, 'Yes', 'by the answer, not by the name of the card');
   assert.match(JSON.stringify(r.pending || r.inbox || ''), /leans? to you/);
   E.bindView(r); assert.equal((E as any).turfView().moved[0].up, true);
 });

@@ -42,6 +42,7 @@ import {
   rng,
   snd,
   stat,
+  supCov,
 } from '../core.ts';
 import { celebrate } from './cast.ts';
 import { becomeBonus, giantGone, showdownWeight } from './become.ts';
@@ -66,7 +67,8 @@ export function turfStrength(c = S.city): Turf.Strength {
   /* what the company became, and the landmarks it still holds (become.ts) */
   const b = becomeBonus(c);
   return {
-    service: clamp(Math.round(opsNow().h * local) + b.service),
+    /* a good operation nobody can reach is not good service: customers who get no answer count */
+    service: clamp(Math.round(opsNow().h * local * (0.6 + 0.4 * Math.min(1, supCov() / 0.9))) + b.service),
     product: clamp(Math.round(50 + (mQual() - 1) * 45) + b.product),
     price: clamp(Math.round(55 + ((rivalS().price || 1) - mine) * 130) + b.price),
     name: clamp(Math.round(S.hype * (0.4 + 0.6 * local)) + b.name),
@@ -453,7 +455,7 @@ export function push(list: Link.Push[], by: Link.By, title: string): Link.Moved[
 /** An answer was given. `r` is how it turned out. Returns the sentence for the result. */
 export function feedFight(c: any, r: any, title: string, text = ''): string {
   if (QUIET || !home() || !c || Link.grave(title, text)) return '';
-  const out = push(Link.pushes({ ...c, ...(r || {}), turf: r?.turf || c.turf }, priceNow()), 'you', title);
+  const out = push(Link.pushes({ ...c, ...(r || {}), turf: r?.turf || c.turf }, priceNow()), 'you', c.l || title);
   return out.map((p) => `${p.d} ${/ and /.test(p.d) ? 'lean' : 'leans'} to ${p.v > 0 ? 'you' : S.rival.n}.`).join(' ');
 }
 /** Is the card on screen one of the serious ones? */
