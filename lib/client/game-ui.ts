@@ -9,6 +9,8 @@ import { crowd, traffic, frameCost } from './crowds';
 import { towerFloors } from './tower-floors';
 import { turfBattle, turfMap, turfStrip, turfVote } from './turf-screens';
 import { marketPage, marketStrip } from './market-screen';
+import { becomeChoice, becomeLine, becomePage } from './become-screens';
+import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
 import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
@@ -3087,11 +3089,16 @@ function district(c: string, ring: number) {
     W.winMats.push(W.tex.bandMat);
   }
   // Three draw calls for the entire street, including distant facades.
-  for (const list of [parts, trees, lit]) {
+  /* a landmark needs its plot: no houses, trees or parked cars on it. Roads and pavements stay */
+  const plots = landmarkSpots().map((s) => spotAt(s.a, R)),
+    onPlot = ([x, , z]: any[]) =>
+      Math.max(Math.abs(x), Math.abs(z)) > R + 2 && plots.some(([a, b]) => Math.hypot(x - a, z - b) < CLEAR + 1);
+  for (const all of [parts, trees, lit]) {
+    const list = plots.length ? all.filter((p) => !onPlot(p)) : all;
     if (!list.length) continue;
     const batch = new T.InstancedMesh(
-      list === trees ? new T.IcosahedronGeometry(1, 0) : new T.BoxGeometry(),
-      list === lit ? W.tex.bandMat : new T.MeshStandardMaterial({ roughness: 0.85 }),
+      all === trees ? new T.IcosahedronGeometry(1, 0) : new T.BoxGeometry(),
+      all === lit ? W.tex.bandMat : new T.MeshStandardMaterial({ roughness: 0.85 }),
       list.length,
     );
     const m = new T.Matrix4();
@@ -6652,7 +6659,10 @@ function syncLand(campus: any) {
       JSON.stringify(S.land || {}) +
       '|' +
       W.skin +
-      (sides ? '|' + sides.join() + E.turfView()?.next : '');
+      (sides ? '|' + sides.join() + E.turfView()?.next : '') +
+      landmarkSpots()
+        .map((s) => s.id + s.a.toFixed(1) + s.done.toFixed(1) + (s.lvl || ''))
+        .join();
   if (W.tkey === key) return;
   W.tkey = key;
   const P = W.skinP || SKIN.classic,
@@ -6677,6 +6687,7 @@ function syncLand(campus: any) {
     district(c, visR - 1);
     neighbourhood(c, W.roadRadius);
     if (sides) turfFlags(W.roadRadius);
+    cityLandmarks(W.roadRadius);
   } else if (S.phase === 'garage') {
     district(c, 0);
     neighbourhood(c, W.roadRadius);
@@ -9403,6 +9414,10 @@ function nextStep() {
         'depts',
       ];
     if (v && v.in <= 1) return [`${v.rival} comes for ${v.next} next month. See the map`, 'turf'];
+    const b = becomeNow();
+    if (b && !b.path && b.ready) return ['Decide what ' + S.co + ' will become', 'become'];
+    if (b?.path && b.houseReady && b.houseOk) return [`${b.house} is ready for its next floor`, 'become'];
+    if (b?.path && b.marks.some((m: any) => !m.d && !m.bar)) return [`${b.city} has room for a landmark`, 'become'];
   }
   if (S.users >= cap() * 0.9) return ['Next: almost full. Build or upgrade a ' + bname('farm'), 'build'];
   {
@@ -16163,6 +16178,54 @@ function marketSeen(): any {
     return null;
   }
 }
+/* what the company becomes: its landmarks and its house stand in the city, beside the flags */
+let BEPICK = '';
+function becomeNow(): any {
+  try {
+    return E.becomeView();
+  } catch {
+    return null;
+  }
+}
+function landmarkSpots(): Spot[] {
+  const v = vci() === 0 && S.phase === 'hq' ? becomeNow() : null;
+  if (!v?.path) return [];
+  const list = turfNow()?.list || [],
+    at = (d: string, off: number) => (list.findIndex((x: any) => x.id === d) * Math.PI) / 4 + off,
+    paint = (d: string) => TURF_PAINT[list.find((x: any) => x.id === d)?.side || 'open'];
+  const out: Spot[] = v.marks
+    .filter((m: any) => m.d)
+    .map((m: any) => ({
+      id: m.id,
+      a: at(m.d, 0.24),
+      done: m.up ? 1 : 1 - m.left / 6,
+      paint: paint(m.d),
+      name: m.n.replace(/^A /, ''),
+    }));
+  out.push({
+    id: 'house',
+    a: at(v.d, -0.24),
+    done: v.left ? 0.5 : 1,
+    lvl: v.lvl,
+    path: v.path,
+    paint: paint(v.d),
+    name: v.house,
+  });
+  return out;
+}
+function cityLandmarks(R: number) {
+  for (const s of landmarkSpots()) {
+    const g = landmarkMesh({ T: THREE, box, cyl }, s),
+      [x, z] = spotAt(s.a, R),
+      lb = label(s.name[0].toUpperCase() + s.name.slice(1), '#ffd98a', '#1f2a3d', 0.8);
+    g.position.set(x, 0.24, z);
+    /* the front faces the campus */
+    g.rotation.y = Math.atan2(-x, -z);
+    lb.position.set(0, s.id === 'house' ? 3.4 + (s.lvl || 1) * 2.6 : 6.6, 0);
+    g.add(lb);
+    W.wild.add(g);
+  }
+}
 function turfHTML() {
   const v = turfNow();
   return v ? turfStrip(v, turfKit) : '';
@@ -16725,7 +16788,10 @@ function renderModal() {
  <p class="muted">To win at retirement, keep service out of trouble and maintain the main board profit record. Report every three months. Two consecutive quarters below 45% of the listing price cost you control if you own under 26% or investors hold at least three seats.</p>`;
   else if (M.k === 'qtr')
     h = `<span class="muted">Quarterly results · Q${S.qn}</span><h2>${M.beat ? 'You beat expectations' : 'You missed expectations'}</h2><p style="font-size:17px">Revenue ${M.g >= 0 ? 'grew' : 'fell'} ${Math.abs(Math.round(M.g * 100))}% against the ${Math.round(M.guide * 100)}% you promised. The stock ${M.move >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(M.move * 100))}% to ${money(S.px || 0)}.${M.rating ? ` Analysts now say <b>${M.rating}</b>.` : ''}</p>${M.value ? `<p>Buyers stepped in and lifted the price ${Math.max(1, Math.round(M.value * 100))}%. ${esc(S.co)} was worth less on the market than the cash and profits behind it.</p>` : ''}${M.sting ? `<p class="red">It would have been ${Math.round(-M.sting * 100)}% better, but the market can see your customers leaving. Fix service.</p>` : ''}${M.warn && (S.own < 26 || S.boardSeats >= 3) ? '<p class="red">Close below 45% of the listing price again next quarter and the board will replace you.</p>' : ''}${retirementNote()}<h3>What growth will you promise for next quarter?</h3><div class="choices"><button class="btn alt" data-act="guide" data-v="0">Play it safe: 3%<small>Easy to keep. The price falls 5% today, and there is little left to surprise them with</small></button><button class="btn" data-act="guide" data-v="1">Steady: 6%<small>Nothing happens today. Keeping it pays, breaking it hurts</small></button><button class="btn alt" data-act="guide" data-v="2">Ambitious: 10%<small>The price rises 3% today. Keep it and it pays most, break it and it falls hardest</small></button></div>`;
-  else if (M.k === 'turf') h = LM === M ? turfMap(turfNow(), turfKit) : turfBattleHTML();
+  else if (M.k === 'turf')
+    h = LM === M ? turfMap(turfNow(), turfKit, becomeLine(becomeNow(), turfKit)) : turfBattleHTML();
+  else if (M.k === 'become')
+    h = LM === M ? becomePage(becomeNow(), BEPICK, turfKit) : becomeChoice(becomeNow(), turfKit);
   else if (M.k === 'theMarket') h = marketPage(marketSeen(), MKDATA, turfKit);
   else if (M.k === 'turfvote') h = turfVote(turfNow(), turfKit);
   else if (M.k === 'retire') {
@@ -18561,6 +18627,26 @@ const A: any = {
       .then((j) => (MKDATA = j.market || null))
       .catch(() => (MKDATA = null))
       .then(() => LM?.k === 'theMarket' && renderModal());
+  },
+  become: () => {
+    BEPICK = '';
+    LM = { k: 'become' };
+    renderModal();
+  },
+  becomePick: (v: any) => {
+    BEPICK = v;
+    renderModal();
+  },
+  becomeGo: (v: any) => {
+    if (LM?.k === 'become' && v === 'later') LM = null;
+    else if (LM?.k === 'become') LM = { k: 'become' };
+    if (v === 'later' && S.pending?.k !== 'become') return renderModal();
+    send({ type: 'become', id: v });
+  },
+  becomeWork: (v: any) => {
+    const [id, i] = String(v).split('|');
+    BEPICK = '';
+    send({ type: 'become', id, ...(i ? { i: +i } : {}) });
   },
   turfCity: (v: any) => {
     LM = null;
