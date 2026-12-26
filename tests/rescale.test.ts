@@ -18,6 +18,7 @@ function hq() {
     if (HQ) break;
   }
   assert.ok(HQ, 'a software company on the campus with engineers');
+  delete HQ.turf; // what districts add or take is on top of this, and has its own tests (districts-pay.test.ts)
   return clone(HQ);
 }
 const sc = (s: any) => X._test.scale(clone(s));
