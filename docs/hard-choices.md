@@ -173,3 +173,7 @@ Between showdowns the founder has one move (`lib/engine/founder-moves.ts`), so t
 ## What the company becomes
 
 After two showdowns won, the founder picks one of three paths for good (`lib/engine/become.ts`). They are not better or worse but played differently: one is paid for the districts it holds and is hurt more by losing them, one is stronger everywhere and pays for it every month, one is paid by its rivals and earns less from winning. Landmarks can only stand in a district the company holds, bring the rival to that district, and help nobody while the rival has it.
+
+## Too far ahead
+
+A company that made money last month and has 18 months of costs in the bank is ahead (`levelOf` in `lib/engine/ahead.ts`; `market_reach` in migration 038 counts the same thing for the desk, so change both together). After half a year of that it meets a hard card every five to eight months: an inquiry, a walkout, a price cap. Every answer costs something, the most any of them takes is 22% of the bank, and a company that is not ahead never sees one.

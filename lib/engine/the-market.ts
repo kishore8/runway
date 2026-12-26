@@ -23,6 +23,12 @@ export type MarketEvent = {
   /** how long it lasts, and how long before it the warning comes, in game months */
   months: number; warn: number;
   turf?: MarketTurf | null;
+  /** who loses: every company in the losing trades, or only the ones that are far ahead (ahead.ts). One rule for all of them */
+  aim?: 'all' | 'top';
+  /** what loans cost, in points, when the news is about interest rates: every company with a loan feels it */
+  loans?: number;
+  /** the real story it came from */
+  source?: string | null;
 };
 /** What a company carries while an event is coming or running. */
 export type InMarket = MarketEvent & { side: Side; at: number; on?: 1; until?: number; prep?: Prep; v0?: number };
@@ -32,6 +38,8 @@ export const LIMIT = { twist: { pct: [3, 10], months: [2, 3] }, boss: { pct: [10
 export const CAP = { costs: 25, users: 9, px: 10 };
 /** No company meets the Market in its first year. */
 export const FROM = 12;
+/** Every point on interest rates moves the payments on a loan by this share. */
+export const POINT = 0.06, LOANS = 3;
 export const TURF: Record<MarketTurf, string> = {
   attack: 'every rival comes at once', price: 'districts that want price move', service: 'districts that want service move', product: 'districts that want a better product move', name: 'districts that want a big name move',
 };
@@ -51,10 +59,12 @@ export function marketProblems(e: Omit<MarketEvent, 'id'>, trades: string[]): st
   if (!(e.pct >= L.pct[0] && e.pct <= L.pct[1])) out.push(`This kind of event moves prices ${L.pct[0]}% to ${L.pct[1]}%.`);
   if (!(e.months >= L.months[0] && e.months <= L.months[1])) out.push(`This kind of event lasts ${L.months[0]} to ${L.months[1]} months.`);
   if (!(e.warn >= LIMIT.warn[0] && e.warn <= LIMIT.warn[1])) out.push('Warn players 1 or 2 months ahead.');
+  if (e.loans && !(Number.isInteger(e.loans) && Math.abs(e.loans) <= LOANS)) out.push(`Interest rates can move ${LOANS} points at most.`);
+  if (e.source && !/^https:\/\/[^\s"'<>]{4,400}$/.test(e.source)) out.push('The link to the story does not look right.');
   if (e.turf && e.kind !== 'boss') out.push('Only a boss event can touch the fight for the city.');
   return out;
 }
-export const sideOf = (e: Pick<MarketEvent, 'up' | 'down'>, sector: string): Side => (e.down.includes(sector) ? 'down' : e.up.includes(sector) ? 'up' : 'none');
+export const sideOf = (e: Pick<MarketEvent, 'up' | 'down' | 'aim'>, sector: string, ahead = 0): Side => (e.down.includes(sector) ? (e.aim === 'top' && !ahead ? 'none' : 'down') : e.up.includes(sector) ? 'up' : 'none');
 
 /** How it lands: running costs for some months, and customers and share price on the day. Percentages. */
 export function landing(e: Pick<InMarket, 'side' | 'pct' | 'months' | 'prep'>): { costs: number; months: number; users: number; px: number } {
@@ -74,7 +84,7 @@ const say = (l: ReturnType<typeof landing>, users: string) => `running costs ${l
 export function warning(e: MarketEvent, side: Side, w: Standing): any | null {
   if (side === 'none') return null;
   const at = (prep: Prep) => say(landing({ ...e, side, prep }), w.users), third = (k: number) => Math.max(1000, Math.round((w.costs * k) / 1000) * 1000);
-  const base = { title: e.title, text: `${e.body} It arrives in ${months(e.warn)}.`, nomore: 1, market: 1, why: `Why now: The Market sent this to everybody. ${side === 'down' ? 'Your trade is one that loses from it.' : 'Your trade is one that wins from it.'}` };
+  const base = { title: e.title, text: `${e.body} It arrives in ${months(e.warn)}.`, nomore: 1, market: 1, why: `Why now: The Market sent this to everybody. ${side === 'down' ? (e.aim === 'top' ? 'It is hardest on companies as far ahead as yours.' : 'Your trade is one that loses from it.') : 'Your trade is one that wins from it.'}` };
   if (side === 'down') {
     const c = third(0.8);
     return { ...base, c: [
@@ -97,6 +107,9 @@ export const IDEAS: Omit<MarketEvent, 'id'>[] = [
   { kind: 'twist', title: 'Exam season', body: 'Every parent in the country has cancelled their evenings, and their children’s.', up: ['edtech', 'coffee', 'chips'], down: ['gaming', 'food', 'shoes'], pct: 6, months: 2, warn: 1 },
   { kind: 'twist', title: 'A cricket final nobody will miss', body: 'India is in the final. Nothing else will be talked about, bought or fixed that week.', up: ['chips', 'food', 'qcom', 'gaming'], down: ['saas', 'prop', 'edtech', 'health'], pct: 6, months: 2, warn: 1 },
   { kind: 'twist', title: 'Diesel jumps again', body: 'Fuel goes up on the first. Your transporters have already called.', up: ['ev', 'solar'], down: ['logistics', 'qcom', 'agri', 'food'], pct: 9, months: 3, warn: 1 },
+  { kind: 'twist', title: 'The Reserve Bank raises rates', body: 'The repo rate goes up. Every loan in the country gets dearer by the end of the month, and people think twice about big things.', up: ['insure', 'coffee', 'chips'], down: ['prop', 'ev', 'solar', 'shoes'], pct: 7, months: 3, warn: 1, loans: 1 },
+  { kind: 'twist', title: 'The Reserve Bank cuts rates', body: 'The repo rate comes down. Loans get cheaper, and so do excuses.', up: ['prop', 'ev', 'solar'], down: ['insure', 'razor', 'chips'], pct: 7, months: 3, warn: 1, loans: -1 },
+  { kind: 'boss', title: 'Too big', body: 'The government has decided that some companies have won too much. The new rules do not name anybody. They do not need to.', up: ['agri', 'coffee', 'razor', 'skincare'], down: ['qcom', 'food', 'upi', 'logistics', 'gaming', 'saas'], pct: 20, months: 4, warn: 2, turf: 'attack', aim: 'top' },
   { kind: 'boss', title: 'The money stops', body: 'Investors have stopped answering calls. Whoever lives on other people’s money is about to find out how long it lasts.', up: ['razor', 'chips', 'coffee', 'skincare', 'shoes'], down: ['upi', 'qcom', 'edtech', 'aiglobal', 'saas', 'insure'], pct: 18, months: 4, warn: 2, turf: 'attack' },
   { kind: 'boss', title: 'The price war to end price wars', body: 'A foreign giant is coming with ten years of money and one idea: be cheaper than you.', up: ['logistics', 'saas', 'deeptech'], down: ['qcom', 'food', 'shoes', 'skincare', 'razor'], pct: 16, months: 4, warn: 2, turf: 'price' },
   { kind: 'boss', title: 'Chips run out', body: 'The factories that make every chip have stopped for a quarter. What you have in stock is what you have.', up: ['chips', 'agri', 'coffee', 'prop'], down: ['ev', 'solar', 'deeptech', 'aiglobal', 'gaming'], pct: 20, months: 4, warn: 2, turf: 'product' },

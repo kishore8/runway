@@ -1,10 +1,11 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import MarketDesk from '@/app/admin/market/desk';
-import { IDEAS, LIMIT, TURF, landing, type MarketEvent, type MarketTurf, type Prep } from '@/lib/engine/the-market';
+import { IDEAS, LIMIT, LOANS, POINT, TURF, landing, type MarketEvent, type MarketTurf, type Prep } from '@/lib/engine/the-market';
 
 type Draft = Omit<MarketEvent, 'id'>;
-type Reach = { all: number; up: number; down: number; other: number; risk: number };
+type Idea = Draft & { headline: string; why: string };
+type Reach = { all: number; up: number; down: number; other: number; risk: number; ahead: number; owing: number };
 type Board = { met: number; through: number; under: number; grew: number; top: { company: string; city: string; side: string; pct: number }[] };
 type Sent = Draft & { id: string; reach: Reach; starts_at: string; ends_at: string; cancelled_at: string | null; live: boolean; waiting: boolean; board: Board | null };
 type Open = { step: 'open'; email: string; events: Sent[]; log: { id: number; at: string; who: string; what: string; event_id: string | null }[]; trades: { id: string; name: string }[] };
@@ -60,9 +61,12 @@ function Door({ s, load }: { s: Exclude<State, Open>; load: () => void }) {
   );
 }
 
+const site = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'the story'; } };
 const PREPS: [Prep, Prep] = ['half', 'ride'];
 function Table({ s, set }: { s: Open; set: (s: State) => void }) {
-  const [d, setD] = useState<Draft>(IDEAS[4]), [seen, setSeen] = useState<{ wrong: string[]; reach: Reach | null } | null>(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [own, setOwn] = useState(false);
+  const [d, setD] = useState<Draft>(IDEAS[4]), [seen, setSeen] = useState<{ wrong: string[]; reach: Reach | null } | null>(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [own, setOwn] = useState(false), [news, setNews] = useState<Idea[] | null>(null), [reading, setReading] = useState(false);
+  const read = async () => { setReading(true); await go({ op: 'news-ideas' }, (j) => setNews(j.ideas)); setReading(false); };
+  const use = ({ headline, why, ...x }: Idea) => { setD(x); setSeen(null); setMsg(''); };
   const change = (x: Partial<Draft>) => { setD({ ...d, ...x }); setSeen(null); setMsg(''); };
   const kind = (k: Draft['kind']) => { const L = LIMIT[k], c = (v: number, [a, b]: readonly [number, number]) => Math.max(a, Math.min(b, v)); change({ kind: k, pct: c(d.pct, L.pct), months: c(d.months, L.months), ...(k === 'twist' ? { turf: null } : {}) }); };
   const go = async (body: object, then: (j: any) => void) => { setBusy(true); setMsg(''); try { then(await call(body)); } catch (e: any) { setMsg(e.message); } setBusy(false); };
@@ -79,6 +83,12 @@ function Table({ s, set }: { s: Open; set: (s: State) => void }) {
         <Result b={now.board} /><button type="button" className="mk-btn ghost" disabled={busy} onClick={() => go({ op: 'back', id: now.id }, keep)}>Take it back</button></section>}
 
       <h1>What happens next?</h1>
+      <section className="mk-news"><div><b>From this week’s news</b><p>Reads what is happening in India and drafts events from it. You check and change them. Nothing goes out until you send it.</p></div>
+        <button type="button" className="mk-btn" disabled={busy} onClick={read}>{reading ? 'Reading the news, about half a minute…' : news ? 'Read it again' : 'Read the news'}</button>
+        {news && !news.length && <p role="status">Nothing this week that would make a fair event.</p>}
+        {news?.map((i) => <article key={i.title} className={d.title === i.title ? 'on' : ''}><p><b>{i.headline}</b> {i.source && <a href={i.source} target="_blank" rel="noopener noreferrer">{site(i.source)}</a>}</p><p>{i.why}</p><button type="button" className="mk-btn ghost" onClick={() => use(i)}>Use “{i.title}”</button></article>)}
+      </section>
+      <h2>Or start from one of these</h2>
       <div className="mk-ideas">{IDEAS.map((i) => <button key={i.title} type="button" aria-pressed={d.title === i.title} onClick={() => { setD(i); setSeen(null); setMsg(''); }}><small>{i.kind === 'boss' ? 'Boss event' : 'Small twist'}</small>{i.title}</button>)}</div>
       <div className="mk-form">
         <div className="mk-two">{(['twist', 'boss'] as const).map((k) => <button key={k} type="button" className="mk-pill" aria-pressed={d.kind === k} onClick={() => kind(k)}>{k === 'boss' ? 'Boss event, about once a month' : 'Small twist, about once a week'}</button>)}</div>
@@ -89,6 +99,8 @@ function Table({ s, set }: { s: Open; set: (s: State) => void }) {
           <label>How long: {d.months} game months<input type="range" min={L.months[0]} max={L.months[1]} value={d.months} onChange={(e) => change({ months: +e.target.value })} /></label>
           <label>Warning: {d.warn === 1 ? '1 month' : '2 months'} ahead<input type="range" min={1} max={2} value={d.warn} onChange={(e) => change({ warn: +e.target.value })} /></label>
         </div>
+        <fieldset><legend>How strong a company it goes for</legend><div className="mk-two">{([['all', 'Everybody in the losing trades'], ['top', 'Only the ones far ahead']] as const).map(([k, n]) => <button key={k} type="button" className="mk-pill" aria-pressed={(d.aim || 'all') === k} onClick={() => change({ aim: k })}>{n}</button>)}</div>{d.aim === 'top' && <p className="mk-muted">Far ahead means it made money last month and has 18 months of costs in the bank. The same rule for everybody.</p>}</fieldset>
+        <label>Interest rates: {d.loans ? `${d.loans > 0 ? 'up' : 'down'} ${Math.abs(d.loans)} point${Math.abs(d.loans) === 1 ? '' : 's'}, so loan payments ${d.loans > 0 ? 'rise' : 'fall'} ${Math.round(Math.abs(d.loans) * POINT * 100)}%` : 'no change'}<input type="range" min={-LOANS} max={LOANS} value={d.loans || 0} onChange={(e) => change({ loans: +e.target.value })} /></label>
         <fieldset><legend>Who wins and who loses. Tap a trade to change it.</legend><div className="mk-trades">{s.trades.map((t) => { const x = side(t.id); return <button key={t.id} type="button" className={x} onClick={() => turn(t.id)}>{t.name}<small>{x === 'up' ? 'wins' : x === 'down' ? 'loses' : 'not touched'}</small></button>; })}</div></fieldset>
         {d.kind === 'boss' && <label>What it does to the fight for the city<select value={d.turf || ''} onChange={(e) => change({ turf: (e.target.value || null) as MarketTurf | null })}><option value="">Nothing</option>{(Object.keys(TURF) as MarketTurf[]).map((k) => <option key={k} value={k}>{TURF[k][0].toUpperCase() + TURF[k].slice(1)}</option>)}</select></label>}
         <ul className="mk-what">
@@ -97,7 +109,7 @@ function Table({ s, set }: { s: Open; set: (s: State) => void }) {
           <li><b>Wins:</b> costs down {Math.abs(win.costs)}%, {win.users}% more customers</li>
         </ul>
         {!seen ? <button type="button" className="mk-btn" disabled={busy} onClick={() => go({ op: 'preview', draft: d }, setSeen)}>See who this hits</button> : <div className="mk-check" role="status">
-          {r && <p className="mk-big">This reaches {many(r.all, 'company', 'companies')}. {many(r.down, 'loses', 'lose')} from it, and about <b>{r.risk.toLocaleString('en-IN')}</b> of those could run out of money if they do nothing. {many(r.up, 'wins', 'win')}.</p>}
+          {r && <p className="mk-big">This reaches {many(r.all, 'company', 'companies')}. {many(r.down, 'loses', 'lose')} from it, and about <b>{r.risk.toLocaleString('en-IN')}</b> of those could run out of money if they do nothing. {many(r.up, 'wins', 'win')}.{d.loans ? ` ${many(r.owing, 'has', 'have')} a loan and will feel the rates.` : ''}</p>}
           {seen.wrong.map((w) => <p key={w} className="mk-err">{w}</p>)}
           {!seen.wrong.length && <><button type="button" className="mk-btn" disabled={busy} onClick={() => go({ op: 'send', draft: d }, (j) => { keep(j); setSeen(null); setMsg('Sent. You have ten minutes before anyone sees it.'); })}>Send it to everybody</button><button type="button" className="mk-link" onClick={() => setSeen(null)}>Change something</button></>}
         </div>}
@@ -105,7 +117,7 @@ function Table({ s, set }: { s: Open; set: (s: State) => void }) {
       </div>
 
       <h2>Sent before</h2>
-      {s.events.filter((e) => e !== now).length ? s.events.filter((e) => e !== now).map((e) => <article key={e.id} className="mk-row"><b>{e.title}</b><small>{e.kind === 'boss' ? 'Boss event' : 'Small twist'} · {when(e.starts_at)}{e.cancelled_at ? ' · taken back' : ''}</small><Result b={e.board} /></article>) : <p className="mk-muted">Nothing yet.</p>}
+      {s.events.filter((e) => e !== now).length ? s.events.filter((e) => e !== now).map((e) => <article key={e.id} className="mk-row"><b>{e.title}</b><small>{e.source && <><a href={e.source} target="_blank" rel="noopener noreferrer">From the news</a> · </>}{e.kind === 'boss' ? 'Boss event' : 'Small twist'} · {when(e.starts_at)}{e.cancelled_at ? ' · taken back' : ''}</small><Result b={e.board} /></article>) : <p className="mk-muted">Nothing yet.</p>}
 
       <h2>Your own scenario</h2>
       <p className="mk-muted">A story with choices you write yourself, for one trade or everybody.</p>

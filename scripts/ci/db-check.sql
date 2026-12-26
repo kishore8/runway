@@ -256,6 +256,11 @@ begin
   if n <> 1 or k <> 1 then raise exception 'a thin company should be counted once and at risk: % %', n, k; end if;
   select at_risk into k from public.market_reach(0, 1) where sector = 'mktest';
   if k <> 0 then raise exception 'no rise should put nobody at risk'; end if;
+  -- far ahead: made money, and has 18 months of costs in the bank (038, the same rule as lib/engine/ahead.ts)
+  update public.games set state = '{"phase":"hq","mi":30,"cash":1800,"loans":[{"emi":5}],"fin":{"months":[{"net":10,"rev":110,"ops":50}]}}' where id = a;
+  if not exists (select 1 from public.market_reach(20, 4) where sector = 'mktest' and ahead = 1 and owing = 1) then raise exception 'a company far ahead was not counted as one'; end if;
+  update public.games set state = jsonb_set(state, '{cash}', '1799') where id = a;
+  if exists (select 1 from public.market_reach(20, 4) where sector = 'mktest' and ahead > 0) then raise exception 'one rupee short of ahead was counted as ahead'; end if;
   update public.games set state = jsonb_set(state, '{mi}', '4') where id = a;
   if exists (select 1 from public.market_reach(20, 4) where sector = 'mktest') then raise exception 'a company in its first year was counted'; end if;
   insert into public.games (user_id, state, company, sector, city, slot, status, ending) values (u, '{}', 'Gone Co', 'mktest', 'Pune', 'main', 'ended', 'broke') returning id into b;
