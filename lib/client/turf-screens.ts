@@ -51,12 +51,12 @@ function founderMoves(v: View, { esc, money }: Kit) {
           .join('')}</div>`
   }</div>`;
 }
-export function turfMap(v: View, k: Kit, become = '') {
+export function turfMap(v: View, k: Kit, become = '', seeIt = '') {
   const { esc } = k,
     arrow = (n: number) => (n > 0 ? '<span class="up">moving to you</span>' : n < 0 ? '<span class="dn">slipping away</span>' : '<span>holding</span>');
   return `<h2>The fight for ${esc(v.city)}</h2><p class="muted">${v.n < 8 ? `${v.n} of the eight districts are in play. Every headquarters level brings in more, and ${esc(v.rival)} opens another after every third showdown, or when you hold them all. At level 7 the whole city is, and you can drive ${esc(v.rival)} out for good.` : `Hold all eight and beat ${esc(v.rival)} three times to drive them out. Beaten ${v.beat} of ${v.need} so far.`}${v.crowns ? ` You have driven out ${v.crowns} rival${v.crowns === 1 ? '' : 's'}.` : ''}</p>${v.real ? `\n  <p class="tf-real"><b>${esc(v.rival)} is another player’s company.</b> It fights the way its founder does${v.habit ? `, and that is often ${esc(v.habit)}` : ''}. If you take a district, they will hear about it.</p>` : ''}
   <p class="tf-next">${v.peace ? `<b>Peace for ${v.peace} more month${v.peace === 1 ? '' : 's'}.</b> Then ` : ''}<b>${esc(v.rival)} comes for ${esc(v.next)} ${v.in <= 1 ? 'next month' : `in ${v.in} months`}.</b> It starts with ${esc(v.move)}.${v.chest ? ' Your war chest pays for every play.' : ''}</p>
-  ${v.home ? become : ''}<div class="tf-map">${ring(v, k)}<div class="tf-list">${v.list
+  ${seeIt ? `<button type="button" class="btn alt sm tf-see" data-act="cityView">${seeIt}</button>` : ''}${v.home ? become : ''}<div class="tf-map">${ring(v, k)}<div class="tf-list">${v.list
     .filter((d: any) => !d.locked)
     .map(
       (d: any) =>

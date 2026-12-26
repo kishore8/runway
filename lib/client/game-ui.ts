@@ -12,6 +12,8 @@ import { marketPage, marketStrip } from './market-screen';
 import { racePick, raceRoad } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
+import { cityMap, wideDist } from './city-map';
+import { VIEW, hasMap, layout } from './city-geo';
 import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
@@ -2974,8 +2976,10 @@ function district(c: string, ring: number) {
   const block = (x: number, y: number, z: number, w: number, h: number, d: number, color: number) =>
     parts.push([x, y, z, w, h, d, color, bay]);
   const edge = (GW * SP) / 2;
+  const real = hasMap(c);
   if (R > edge - 2) {
     W.roadRadius = 14.9 + OFS;
+    if (real) realCity(c, W.roadRadius);
     return;
   }
   const stone = 0xaaa9ac,
@@ -3030,7 +3034,8 @@ function district(c: string, ring: number) {
         add(j, 0.73, z, 0.12, 0.95, 0.12, 0x634841);
         trees.push([swap ? z : j, y, swap ? j : z, 0.58, 0.62, 0.57, seed() < 0.2 ? 0xe58b66 : 0x397366]);
       }
-      for (let row = R + 3.5; row < edge - 1.55; row += 4.4) {
+      /* a city with a map of its own has its own houses (city-map.ts) */
+      for (let row = R + 3.5; !real && row < edge - 1.55; row += 4.4) {
         for (let j = -row + 1.9; j <= row - 1.8; j += 4.15) {
           if (swap && Math.abs(j) > row - 3.9) continue;
           if (!swap && sign < 0 && Math.abs(j) < 6 && row < R + 8) continue;
@@ -3098,10 +3103,8 @@ function district(c: string, ring: number) {
   bay = null;
   /* the window bands that light up: by day they look like every other band; at night loop3D turns their glow up
      with the other windows (it is in W.winMats). Kept in W.tex so a rebuilt street reuses it. */
-  if (!W.tex.bandMat) {
-    W.tex.bandMat = new T.MeshStandardMaterial({ roughness: 0.85, emissive: 0x8f5d24, emissiveIntensity: 0 });
-    W.winMats.push(W.tex.bandMat);
-  }
+  bandMat();
+  if (real) realCity(c, R);
   // Three draw calls for the entire street, including distant facades.
   /* a landmark needs its plot: every house and garden on it goes, whole. The street, its trees and its shelters stay */
   const plots = landmarkSpots().map((s) => spotAt(s.a, R)),
@@ -3124,6 +3127,109 @@ function district(c: string, ring: number) {
     W.wild.add(batch);
   }
 }
+function bandMat() {
+  if (!W.tex.bandMat) {
+    W.tex.bandMat = new THREE.MeshStandardMaterial({ roughness: 0.85, emissive: 0x8f5d24, emissiveIntensity: 0 });
+    W.winMats.push(W.tex.bandMat);
+  }
+  return W.tex.bandMat;
+}
+/* ---------- the real city round the campus (city-geo.ts says where, city-map.ts draws it) ----------
+   Close, it is the neighbourhood over the campus wall. Far (W.wide), it is the board the fight is played on. */
+function realCity(c: string, R: number) {
+  const v = S.phase === 'hq' ? turfNow() : null,
+    list = v && v.city === c ? v.list : null;
+  /* the water of the last drawing is gone: its ripples are not moved any more */
+  W.geoW = W.geoW.filter((m: any) => !(W.realWater || []).includes(m));
+  const n = W.geoW.length;
+  W.real = cityMap(
+    {
+      T: THREE,
+      low: LOWQ,
+      still: RM,
+      box,
+      cyl,
+      mat,
+      mix: mixc,
+      water: waterMat,
+      lit: bandMat(),
+      bake: (g: any) => bake(THREE, g),
+    },
+    c,
+    R,
+    list &&
+      list.map((d: any) => ({
+        side: d.side === 'you' || d.side === 'rival' ? d.side : 'open',
+        share: d.share,
+        locked: d.locked,
+        next: d.next && v.in <= 2,
+        n: d.n,
+      })),
+    {
+      ground: mixc(CTHF(c).t[0], 0xe9dfc8, 0.35),
+      wall: CTHF(c).wall,
+      you: TURF_PAINT.you,
+      rival: TURF_PAINT.rival,
+      co: S.co || '',
+    },
+    landmarkSpots().map((s) => spotAt(s.a, R)),
+    CLEAR,
+  );
+  W.realWater = W.geoW.slice(n);
+  W.wild.add(W.real.g);
+  W.wide = null;
+}
+/** The direction of a district from the campus: its real bearing where the city has a map, one of eight otherwise. */
+const bearing = (c: any, i: number) => layout(c)?.sites[i]?.a ?? (i * Math.PI) / 4;
+/* stand back far enough and the neighbourhood becomes the map: names, flags, the rival's push, and shadows to its edge */
+function setWide(on: boolean) {
+  W.wide = on;
+  W.real?.wide(on);
+  const m = W.real?.lm,
+    far = on && m;
+  (W.nearTags || []).forEach((o: any) => (o.visible = !on));
+  if (W.lm) {
+    if (far && !W.lm.userData.near) {
+      W.lm.userData.near = [W.lm.position.clone(), W.lm.rotation.y, W.lm.scale.x];
+      W.lm.position.set(m[0], 0.2, m[1]);
+      W.lm.scale.setScalar(vcity() === 'Bengaluru' ? 1.05 : 1.25);
+      W.lm.rotation.y = 0.35;
+    } else if (!on && W.lm.userData.near) {
+      const [p, y, k] = W.lm.userData.near;
+      W.lm.position.copy(p);
+      W.lm.rotation.y = y;
+      W.lm.scale.setScalar(k);
+      W.lm.userData.near = null;
+    }
+    W.lm.children.forEach((o: any) => o.isSprite && (o.visible = !on));
+  }
+  const s = W.sun.shadow.camera,
+    h = on ? 98 : 30 + OFS;
+  Object.assign(s, { left: -h, right: h, top: h, bottom: -h, near: on ? -150 : 1, far: on ? 220 : 110 });
+  s.updateProjectionMatrix();
+  /* one dot of shadow now covers half a metre of roof: without the wider margin every flat street gets stripes */
+  W.sun.shadow.normalBias = on ? 0.5 : 0.02;
+  W.sun.shadow.bias = on ? -0.002 : -0.0004;
+  /* the ground is a few thin sheets on top of each other: from far away they only stay in order when nothing is drawn right in front of the camera */
+  W.nearClip ||= W.cam.near;
+  W.cam.near = on ? 40 : W.nearClip;
+  W.cam.far = on ? 1000 : 600;
+  W.cam.updateProjectionMatrix();
+  W.ground.scale.setScalar(on ? 4 : 1);
+  if (!on) {
+    W.sky.position.set(0, 0, 0);
+    W.sc.fog.near = W.goalDist * 1.3;
+    W.sc.fog.far = W.goalDist * 3.6;
+  }
+  document
+    .querySelectorAll<HTMLElement>('.wctl-city .wctl-lbl')
+    .forEach((b) => (b.textContent = on ? 'Campus' : 'City'));
+  W.clouds.forEach((o: any) => (o.visible = !on));
+}
+/** From here on the view is the whole city. */
+const WIDEFROM = 125;
+const cityDist = () => wideDist((W.width || 16) / (W.height || 9));
+const maxDist = () => (W.real ? cityDist() * 1.2 : 160);
 function vidhanaSoudha() {
   const g = new THREE.Group(),
     stone = 0xe3c297,
@@ -4896,7 +5002,9 @@ function mkUmbrella(c: any) {
 }
 function buildGeo(c: any) {
   const T = THREE,
-    G = GC[c] || {},
+    /* a city with its own map brings its own lakes, river and houses (city-map.ts) */
+    mapped = hasMap(c),
+    G = mapped ? {} : GC[c] || {},
     th = CTHF(c),
     rg = lcg([...c].reduce((a, ch) => a + ch.charCodeAt(0), 7));
   if (W.geo) {
@@ -5197,7 +5305,7 @@ function buildGeo(c: any) {
   };
 
   /* a real neighbourhood around the campus: ring road, blocks of buildings, mixed heights */
-  {
+  if (!mapped) {
     const RV = RGN(),
       R = 24.5 + OFS,
       roadM = new T.MeshStandardMaterial({ color: RV.road, roughness: 0.95 }),
@@ -5308,7 +5416,7 @@ function buildGeo(c: any) {
         }
   }
   (W.skyB || []).forEach((s: any) => {
-    s.m.visible = !hiddenSky([s.x, s.z]);
+    s.m.visible = !mapped && !hiddenSky([s.x, s.z]);
   });
   /* The city round the campus is hundreds of separate walls, roofs and trees that never move. Join them, one mesh
      per look, so the graphics card is told about a few dozen things each frame, not a thousand (lib/client/bake.ts).
@@ -5905,6 +6013,8 @@ function init3D(el: any) {
     W.horN = C3(0x1a2130);
     sc.fog = new T.Fog(0xdff1ff, 70, 190);
     W.sky = skyDome();
+    /* first, so nothing further away than the dome is painted over by it */
+    W.sky.renderOrder = -1;
     sc.add(W.sky);
     try {
       const pm = new T.PMREMGenerator(r);
@@ -6020,6 +6130,7 @@ function init3D(el: any) {
       ][s];
       l.position.set(p[0], 0, p[1]);
       l.rotation.y = [Math.PI / 2, -Math.PI / 2, Math.PI, 0][s];
+      (W.lamps = W.lamps || []).push(l);
       sc.add(l);
     }
     const sky = [0x9fb3c8, 0xb7c4d4, 0x8ea3ba, 0xc9b8a6];
@@ -6091,7 +6202,7 @@ function init3D(el: any) {
       if (pts.size === 2) {
         const [a, b] = [...pts.values()],
           d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (pinch) W.goalDist = W.dist = Math.min(160, Math.max(12, W.dist * (pinch / d)));
+        if (pinch) W.goalDist = W.dist = Math.min(maxDist(), Math.max(12, W.dist * (pinch / d)));
         pinch = d;
         if (down) down.m = 99;
         return;
@@ -6125,14 +6236,14 @@ function init3D(el: any) {
       'wheel',
       (e: any) => {
         e.preventDefault();
-        W.goalDist = Math.min(160, Math.max(12, W.goalDist + e.deltaY * 0.03));
+        W.goalDist = Math.min(maxDist(), Math.max(12, W.goalDist + e.deltaY * 0.03 * Math.max(1, W.goalDist / 70)));
       },
       { passive: false },
     );
     const ctl = document.createElement('div');
     ctl.className = 'wctl';
     ctl.innerHTML =
-      '<button class="btn alt" data-act="rot" data-v="-1" aria-label="Rotate left">⟲</button><button class="btn alt" data-act="rot" data-v="1" aria-label="Rotate right">⟳</button><button class="btn alt" data-act="zoom" data-v="-1" aria-label="Zoom in">+</button><button class="btn alt" data-act="zoom" data-v="1" aria-label="Zoom out">−</button><button class="btn alt wctl-home" data-act="view" aria-label="Recenter the camera on your campus" title="Recenter the camera"><span aria-hidden="true">◎</span><span class="wctl-lbl">Recenter</span></button>';
+      '<button class="btn alt" data-act="rot" data-v="-1" aria-label="Rotate left">⟲</button><button class="btn alt" data-act="rot" data-v="1" aria-label="Rotate right">⟳</button><button class="btn alt" data-act="zoom" data-v="-1" aria-label="Zoom in">+</button><button class="btn alt" data-act="zoom" data-v="1" aria-label="Zoom out">−</button><button class="btn alt wctl-home" data-act="view" aria-label="Recenter the camera on your campus" title="Recenter the camera"><span aria-hidden="true">◎</span><span class="wctl-lbl">Recenter</span></button><button class="btn alt wctl-city" data-act="cityView" aria-label="See the whole city, or come back to your campus" title="The whole city" hidden><span aria-hidden="true">⛶</span><span class="wctl-lbl">City</span></button>';
     el.appendChild(ctl);
     W.ro = new ResizeObserver(() => {
       const w = el.clientWidth,
@@ -6193,6 +6304,11 @@ function pick3D(e: any) {
   const rc = W.r.domElement.getBoundingClientRect();
   W.mouse.set(((e.clientX - rc.left) / rc.width) * 2 - 1, (-(e.clientY - rc.top) / rc.height) * 2 + 1);
   W.ray.setFromCamera(W.mouse, W.cam);
+  if (W.wide) {
+    /* from up there a tap is on a district, or on the campus in the middle */
+    const h = W.ray.intersectObjects([...W.real.pads, W.plat], false)[0];
+    return h ? (h.object === W.plat ? { campus: 1 } : h.object.userData) : null;
+  }
   const objs = [
     ...(W.preview?.parent === W.commons && W.preview ? [W.preview] : []),
     ...Object.values(W.bub).map((b: any) => b.m),
@@ -6379,7 +6495,7 @@ function stepPins() {
     g.getWorldPosition(v);
     v.y += 2.4;
     v.project(W.cam);
-    const off = v.z > 1 || v.x < -1.05 || v.x > 1.05 || v.y < -1.05 || v.y > 1.05;
+    const off = W.wide || v.z > 1 || v.x < -1.05 || v.x > 1.05 || v.y < -1.05 || v.y > 1.05;
     b.hidden = off;
     if (off) return;
     const k = (stack[p.i] = (stack[p.i] || 0) + 1);
@@ -6389,6 +6505,9 @@ function stepPins() {
 function onPick(d: any) {
   if (!d) return;
   snd('click');
+  if (d.campus) return A.view();
+  if (d.turf !== undefined)
+    return turfNow() ? A.turf() : toast('Nobody is fighting over the city yet. That starts at headquarters level 2.');
   if (d.collect !== undefined) {
     const bb = W.bub[d.collect];
     flyCoins(bb && bb.m.userData.coin ? 7 : 5, bb && bb.m.userData.coin ? '🪙' : '👥');
@@ -6673,6 +6792,11 @@ function syncLand(campus: any) {
       '|' +
       W.skin +
       (sides ? '|' + sides.join() + E.turfView()?.next : '') +
+      /* where the roofs are the score, they are painted again when it has moved */
+      (sides && hasMap(c)
+        ? (turfNow()?.list || []).map((d: any) => Math.round(d.share / 5) + '.' + d.locked).join() +
+          (turfNow()?.in <= 2)
+        : '') +
       landmarkSpots()
         .map((s) => s.id + s.a.toFixed(1) + s.done.toFixed(1) + (s.lvl || ''))
         .join();
@@ -6696,6 +6820,12 @@ function syncLand(campus: any) {
   W.walkSpan = campus ? Math.min(GW / 2, visR) : 1;
   W.localTrain = null;
   W.platforms = [];
+  W.real = null;
+  W.nearTags = [];
+  const mapped = hasMap(c) && ((campus && has) || S.phase === 'garage');
+  W.ring.visible = !mapped;
+  (W.lamps || []).forEach((l: any) => (l.visible = !mapped));
+  document.querySelectorAll<HTMLElement>('.wctl-city').forEach((b) => (b.hidden = !(mapped && S.phase === 'hq')));
   if (campus && has) {
     district(c, visR - 1);
     neighbourhood(c, W.roadRadius);
@@ -7143,7 +7273,7 @@ function sync3D() {
     const [x, y, z, s, r] = W.lm.userData.origin;
     if (
       campus &&
-      W.roadRadius < 26 &&
+      (W.roadRadius < 26 || hasMap(vcity())) &&
       [
         'Bengaluru',
         'Hyderabad',
@@ -7166,6 +7296,9 @@ function sync3D() {
       W.lm.scale.setScalar(s);
       W.lm.rotation.y = r;
     }
+    /* seen from far away it stands in its own district: setWide puts it there again */
+    W.lm.userData.near = null;
+    W.wide = null;
   }
   if (ph === 'hq' && (W.frameCity !== vcity() || W.frameRadius !== W.roadRadius || W.frameSpan !== W.walkSpan)) {
     W.frameCity = vcity();
@@ -7854,6 +7987,8 @@ function loop3D(t: any) {
     }
   }
   if (!W.arrive) W.dist += (W.goalDist - W.dist) * (RM ? 1 : ease(5.4));
+  if (!!W.wide !== (!!W.real && W.dist > WIDEFROM) || W.wide === null) setWide(!!W.real && W.dist > WIDEFROM);
+  if (W.wide) W.real?.step(t / 1000);
   {
     /* building badges only when zoomed in: the wide view stays clean */ const gv = W.dist < viewD() * 0.8;
     if (gv !== W.glyphOn) {
@@ -7935,7 +8070,7 @@ function loop3D(t: any) {
         k = ((p.x - eye.x) * dx + (p.y - eye.y) * dy + (p.z - eye.z) * dz) / len,
         off = Math.hypot(eye.x + dx * k - p.x, eye.y + dy * k - p.y, eye.z + dz * k - p.z);
       /* k is how far along the view it is (0 the camera, 1 what it looks at); the view widens as it goes */
-      c.visible = k <= 0 || k >= 1 || off > 12 + 0.72 * k * Math.sqrt(len);
+      c.visible = !W.wide && (k <= 0 || k >= 1 || off > 12 + 0.72 * k * Math.sqrt(len));
     });
     W.geoW.forEach((m: any) => {
       m.map.offset.x += dt * 0.012;
@@ -8008,6 +8143,12 @@ function loop3D(t: any) {
     W.tgt.z + range * Math.cos(W.pitch) * Math.cos(W.yaw) + sh,
   );
   W.cam.lookAt(W.tgt.x, W.tgt.y, W.tgt.z);
+  if (W.wide) {
+    W.sky.position.copy(W.cam.position);
+    /* from this far the whole board has to stay clear: the haze begins behind its last house */
+    W.sc.fog.near = W.dist * 1.7;
+    W.sc.fog.far = W.dist * 5;
+  }
   if (!FILM.cam && innerWidth <= 760 && document.body.classList.contains('sheet-open') && (W.half = !W.half)) return;
   /* film mode, clean picture: no badges, name signs or markers over the buildings */
   if (FILM.clean)
@@ -16231,7 +16372,13 @@ function landmarkSpots(): Spot[] {
   const list = turfNow()?.list || [],
     slice = (d: string) => list.findIndex((x: any) => x.id === d),
     /* to the north stands the city's own monument: a landmark there moves further along the street */
-    at = (d: string, off: number) => (slice(d) * Math.PI) / 4 + (slice(d) === 6 ? 0.37 : off),
+    at = (d: string, off: number) => {
+      const a = bearing(vcity(), slice(d)) + off,
+        /* how far round from due north, to either side */
+        n = Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2)),
+        room = hasMap(vcity()) ? 0.52 : 0.37;
+      return Math.abs(n) < room ? (n < 0 ? -room : room) - Math.PI / 2 : a;
+    },
     paint = (d: string) => TURF_PAINT[list.find((x: any) => x.id === d)?.side || 'open'];
   const out: Spot[] = v.marks
     .filter((m: any) => m.d)
@@ -16284,7 +16431,7 @@ function turfFlags(R: number) {
   if (!v || v.city !== vcity()) return;
   v.list.forEach((d: any, i: number) => {
     if (d.locked) return;
-    const a = (i * Math.PI) / 4,
+    const a = bearing(v.city, i),
       k = (R + 5.6) / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))),
       g = new THREE.Group(),
       col = TURF_PAINT[d.side];
@@ -16304,6 +16451,7 @@ function turfFlags(R: number) {
     lb.position.set(0, 10.9, 0);
     g.add(lb);
     W.wild.add(g);
+    (W.nearTags = W.nearTags || []).push(g);
   });
 }
 function servicePrompt() {
@@ -16830,7 +16978,15 @@ function renderModal() {
   else if (M.k === 'qtr')
     h = `<span class="muted">Quarterly results · Q${S.qn}</span><h2>${M.beat ? 'You beat expectations' : 'You missed expectations'}</h2><p style="font-size:17px">Revenue ${M.g >= 0 ? 'grew' : 'fell'} ${Math.abs(Math.round(M.g * 100))}% against the ${Math.round(M.guide * 100)}% you promised. The stock ${M.move >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(M.move * 100))}% to ${money(S.px || 0)}.${M.rating ? ` Analysts now say <b>${M.rating}</b>.` : ''}</p>${M.value ? `<p>Buyers stepped in and lifted the price ${Math.max(1, Math.round(M.value * 100))}%. ${esc(S.co)} was worth less on the market than the cash and profits behind it.</p>` : ''}${M.sting ? `<p class="red">It would have been ${Math.round(-M.sting * 100)}% better, but the market can see your customers leaving. Fix service.</p>` : ''}${M.warn && (S.own < 26 || S.boardSeats >= 3) ? '<p class="red">Close below 45% of the listing price again next quarter and the board will replace you.</p>' : ''}${retirementNote()}<h3>What growth will you promise for next quarter?</h3><div class="choices"><button class="btn alt" data-act="guide" data-v="0">Play it safe: 3%<small>Easy to keep. The price falls 5% today, and there is little left to surprise them with</small></button><button class="btn" data-act="guide" data-v="1">Steady: 6%<small>Nothing happens today. Keeping it pays, breaking it hurts</small></button><button class="btn alt" data-act="guide" data-v="2">Ambitious: 10%<small>The price rises 3% today. Keep it and it pays most, break it and it falls hardest</small></button></div>`;
   else if (M.k === 'turf')
-    h = LM === M ? turfMap(turfNow(), turfKit, becomeLine(becomeNow(), turfKit)) : turfBattleHTML();
+    h =
+      LM === M
+        ? turfMap(
+            turfNow(),
+            turfKit,
+            becomeLine(becomeNow(), turfKit),
+            W.on && W.real ? (W.goalDist > WIDEFROM ? 'Back to your campus' : 'See it in the city') : '',
+          )
+        : turfBattleHTML();
   else if (M.k === 'become')
     h = LM === M ? becomePage(becomeNow(), BEPICK, turfKit) : becomeChoice(becomeNow(), turfKit);
   else if (M.k === 'theMarket') h = marketPage(marketSeen(), MKDATA, turfKit);
@@ -18276,7 +18432,23 @@ const A: any = {
     if (W.on) W.turn = (W.turn ?? W.yaw) + (+v * Math.PI) / 4;
   },
   zoom: (v: any) => {
-    if (W.on) W.goalDist = Math.min(160, Math.max(12, W.goalDist + +v * 5));
+    if (W.on) W.goalDist = Math.min(maxDist(), Math.max(12, W.goalDist + +v * Math.max(5, W.goalDist * 0.16)));
+  },
+  /* the whole city, and back to the campus */
+  cityView: () => {
+    if (!W.on || !W.real) return;
+    if (LM) {
+      LM = null;
+      renderModal();
+    }
+    if (W.goalDist > WIDEFROM) return A.view();
+    W.spotlight = 0;
+    W.arrive = null;
+    /* close to north up, so it reads like the map people know; aimed a little south, where it is nearest */
+    W.turn = VIEW.yaw;
+    W.goal = { x: VIEW.x, z: VIEW.z };
+    W.goalDist = cityDist();
+    W.goalPitch = VIEW.pitch;
   },
   view: () => {
     if (W.on) {

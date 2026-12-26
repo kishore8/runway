@@ -60,7 +60,7 @@ select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .world.flat{height:auto;background:none;overflow:visible;box-shadow:none}
 .wctl{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
 .wctl .btn{padding:2px 12px;min-height:44px;min-width:44px;text-align:center;font-size:var(--t4)}
-.wctl .wctl-home{display:inline-flex;align-items:center;gap:6px}
+.wctl :is(.wctl-home,.wctl-city:not([hidden])){display:inline-flex;align-items:center;gap:6px}
 .wctl .wctl-lbl{font:600 var(--t2) var(--fb)}
 @media(max-width:760px){.wctl .wctl-lbl{display:none}}
 .cities{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
