@@ -257,6 +257,8 @@ function crowned(f: Front) {
     old = foe(f).n;
   if (!Turf.crown(t, f.c, rng)) return false;
   if (f.home) giantGone();
+  /* a friend who is beaten stays beaten for a year; then they can try again */
+  if (f.home && S.rival.fr) S.frOut = { n: S.rival.n, until: (S.mi || 0) + AWAY };
   const x = newFoe(f.c, Math.min(0.95, Math.round((0.35 + 0.1 * t.tier) * 100) / 100)),
     n = x.n;
   if (f.home) crownRival(x, { price: 1, q: Math.min(1.25, Math.round((0.95 + 0.04 * t.tier) * 100) / 100) });
@@ -477,6 +479,28 @@ export function rivalNow(x: any) {
   S.rival.real = { ...me, s: c.s, lean: now, moves: Foes.asFoe(c).real!.moves, ...(typeof x.seen === 'string' ? { seen: x.seen.slice(0, 40) } : {}) };
   if (moved) push([moved], 'rival', `${S.rival.n}: ${moved.v > 0 ? 'months of work on' : 'less and less on'} ${Ans.doing(moved.f)}`);
 }
+/* ---- a friend as the rival: two people, two companies, one city ---- */
+/** How long a friend who was driven out of the city stays away, in months. */
+const AWAY = 12;
+type Friend = { n: string; by: string; price: number; users: number; copy?: Foes.Copy; seen?: string };
+/** What the server sent about how a friend fights, made safe. Nothing until their own fight has begun. */
+export function friendCopy(x: any): { copy?: Foes.Copy; seen?: string } {
+  const c = x?.copy ? Foes.clean(x.copy) : null;
+  return c ? { copy: c, ...(typeof x.seen === 'string' ? { seen: x.seen.slice(0, 40) } : {}) } : {};
+}
+/** The friend who competes here now; null when there is none, or when this company drove them out less than a year ago. */
+export const friendHere = (): Friend | null => (S.frRival && !(S.frOut && S.frOut.n === S.frRival.n && S.frOut.until > (S.mi || 0)) ? S.frRival : null);
+/** Their true strengths and favourite plays. While it is the same friend, changes come through rivalNow, so they are felt. */
+export const friendReal = (f: Friend, was: any) => (!f.copy ? undefined : was?.fr && was.real?.id === f.copy.id ? was.real : { ...Foes.asFoe(f.copy).real, ...(f.seen ? { seen: f.seen } : {}) });
+/** Once a month: say who it is when they arrive, and let what they decided since then move the city. */
+export function friendMonth(was: any) {
+  const f = friendHere();
+  if (!f || !S.rival?.fr) return;
+  if (!was?.fr || was.n !== S.rival.n) {
+    log(`${f.by}’s ${f.n} is your rival in ${S.city} now.`, 'bad');
+    inboxAdd({ title: `${f.by} is your rival now`, from: 'Market news', text: `${f.n}, your friend’s company, sells the same kind of thing in the same city. ${f.copy ? 'It fights with its real strengths. What they decide moves your streets, and what you decide moves theirs.' : 'When both of you fight for the city, what each of you decides will move the other’s streets.'}` });
+  } else if (f.copy && f.seen && f.seen !== S.rival.real?.seen) rivalNow({ ...f.copy, seen: f.seen });
+}
 /* ---- one brain: every decision reaches the street (link.ts) ---- */
 /** The showdown one month away, for what matters most (focus.ts). */
 export function fightNext() {
@@ -553,7 +577,7 @@ export function turfCopy() {
 export const wantsFoes = (s: any) => s?.phase === 'hq' && !!s.clim && !!s.turf && !(s.foes?.length >= 2);
 /** The server found companies this one could meet. They wait here until a rival is needed. */
 export function foesFound(list: any[]) {
-  const have = new Set([...(S.foes || []).map((x: any) => x.id), ...fronts().map((f) => foe(f).real?.id)]);
+  const have = new Set([S.frRival?.copy?.id, ...(S.foes || []).map((x: any) => x.id), ...fronts().map((f) => foe(f).real?.id)]);
   S.foes = [...(S.foes || []), ...list.map(Foes.clean).filter((x): x is Foes.Copy => !!x && !have.has(x.id))].slice(0, 4);
 }
 /** What happened to this company's own copy in other cities. */
@@ -649,6 +673,9 @@ export function turfView(city?: string) {
     listed: !!S.listed,
     rival: r,
     real: !!foe(f).real,
+    /** the friend whose company it is, and how good they are at each thing: friends may compare */
+    friend: f.home ? S.rival?.fr || '' : '',
+    theirs: f.home && S.rival?.fr ? foe(f).real?.s || null : null,
     habit: foe(f).real?.moves[0] ? Turf.MOVES[foe(f).real!.moves[0]].a : '',
     peace: t.peace && t.peace > (S.mi || 0) ? t.peace - (S.mi || 0) : 0,
     chest: !!t.chest,

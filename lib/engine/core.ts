@@ -5544,16 +5544,20 @@ function rivalStep__() {
   let mv: any = MK.rivalMonth(r, pe, g, mVal(), rng());
   /* friends as rivals: their real price and size replace the made-up rival's; a real price cut is news */
   {
-    const f = S.frRival;
+    const f = friendHere();
     if (f) {
       const share = f.users / (f.users + Math.max(1, S.users)),
+        size = Math.min(0.9, Math.max(0.15, 0.15 + share * 0.75)),
         was = r.fr && r.n === f.n ? r.price : null;
       mv = {
         rival: {
           n: f.n,
           fr: f.by,
           price: f.price,
-          str: Math.round(Math.min(0.9, Math.max(0.15, 0.15 + share * 0.75)) * 100) / 100,
+          /* once they fight for a city too: half how big they are, half how good they are */
+          str: Math.round((f.copy ? (size + f.copy.str) / 2 : size) * 100) / 100,
+          real: friendReal(f, r),
+          giant: undefined,
         },
         news:
           was != null && f.price <= was - 0.05 ? 'priceCut' : was != null && f.price >= was + 0.05 ? 'priceUp' : null,
@@ -5563,11 +5567,13 @@ function rivalStep__() {
       S.rival = null;
       const base = rivalS();
       S.rival = keep;
-      mv = { rival: { ...base, n: RIV(), fr: undefined }, news: null };
+      mv = { rival: { ...base, n: RIV(), fr: undefined, real: undefined }, news: null };
       log(`${r.n} is no longer competing with you in ${S.city}.`, 'good');
     }
   }
   S.rival = { ...r, ...mv.rival };
+  for (const k of ['fr', 'real', 'giant'] as const) if (S.rival[k] === undefined) delete S.rival[k];
+  friendMonth(r);
   if (S.rival.fr || r.fr || r.n !== S.rival.n) delete S.rival.priceReplies;
   const n = S.rival.fr ? `${S.rival.fr}'s ${S.rival.n}` : r.n,
     np = S.rival;
@@ -17827,6 +17833,10 @@ import { aheadMonth, marketMonth__, marketNews__, marketPrep } from './systems/t
 import {
   foeReports,
   rivalNow,
+  friendCopy,
+  friendHere,
+  friendMonth,
+  friendReal,
   foesFound,
   founderMove__,
   turfAct__,
@@ -20443,7 +20453,14 @@ export function setContext(
   ctx: {
     mkt?: { same: number; city: number };
     pl?: { runs: number; best: string | null; streak: number };
-    fr?: { n: string; by: string; price: number; users: number } | null;
+    fr?: {
+      n: string;
+      by: string;
+      price: number;
+      users: number;
+      /** how that friend fights and what they decide (foes.ts), once their own fight has begun */ copy?: any;
+      seen?: string;
+    } | null;
   },
   now: number,
 ) {
@@ -20457,6 +20474,7 @@ export function setContext(
             by: str(ctx.fr.by || 'A friend', 20),
             price: Math.max(0.5, Math.min(2, +ctx.fr.price || 1)),
             users: Math.max(0, Math.floor(+ctx.fr.users || 0)),
+            ...friendCopy(ctx.fr),
           }
         : null;
   if (ctx.mkt) {
@@ -20771,6 +20789,7 @@ export function publicState(state: GameState) {
   /* foes are other players' companies waiting to be met: the browser never learns who, or their ids */
   const { seed, bsm, dice, brainStartedAt, foes, ...rest } = state as any;
   if (rest.plot) rest.plot = plotPublic(rest.plot);
+  if (rest.frRival?.copy) rest.frRival = { ...rest.frRival, copy: undefined };
   if (rest.rival?.real) rest.rival = { ...rest.rival, real: { ...rest.rival.real, id: '' } };
   if (rest.turf) rest.turf = Turf.forBrowser(rest.turf);
   if (rest.fronts)
