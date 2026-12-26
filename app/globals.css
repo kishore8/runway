@@ -1567,7 +1567,7 @@ body.stage .world[data-noir=founder]::after{background:linear-gradient(90deg,#06
 
 /* Milestones leave the business in view. */
 #celeb .cbn{top:max(7%,env(safe-area-inset-top));width:min(440px,92vw);max-height:85dvh;overflow:auto;box-sizing:border-box;padding:22px 22px 16px;background:radial-gradient(ellipse at 50% 0,#343451,transparent 74%),#0c1629;border:1px solid #f9c58080;border-radius:18px;box-shadow:0 20px 64px #0308178c;animation:none;overflow-wrap:anywhere}
-#celeb.on .cbn{pointer-events:auto}
+#celeb:is(.on,.shut) .cbn{pointer-events:auto}#celeb.shut .skip-celeb{display:block}
 #celeb .cbt{white-space:normal;color:#fff9ec;font:700 clamp(25px,4vw,38px)/1.1 var(--fd);margin:10px 0}
 #celeb .cbs{font:500 16px/1.45 var(--fb);color:#dce8fa;text-shadow:none}
 #celeb.on .cbn .skip-celeb{position:static;transform:none;margin:16px auto 0;min-height:44px}

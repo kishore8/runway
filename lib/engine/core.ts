@@ -6,7 +6,7 @@
  * Randomness comes from a seeded generator stored in the state, and the seed never leaves the server.
  * Typing is loose here on purpose (ported from the prototype); the exported API is typed below.
  */
-import { runwayLabel } from './runway-label.ts';
+import { runwayLabel, THIN_LABEL } from './runway-label.ts';
 import { cloneState } from './clone.ts';
 import { cofounderLines, cofLines } from './cofounder.ts';
 import { G_MORE } from './scenarios.ts';
@@ -68,6 +68,7 @@ import * as Worth from './share-value.ts';
 import * as Tower from './tower.ts';
 import * as Guide from './guidance.ts';
 import * as Turf from './turf.ts';
+import * as Stale from './stale-offers.ts';
 import * as Link from './link.ts';
 import { concerns, costMul, reaches, shockCard, type Shock } from './shock.ts';
 import { placesFor } from './first-place.ts';
@@ -6426,7 +6427,11 @@ function garagePos(): GarageFit.Pos {
     team: S.team || 0,
     cof: S.flags?.priya === 'cofounder',
     office: !!S.flags?.office || (S.workplace?.site || 0) > 0,
-    investors: !!S.listed || (S.cap || []).some((x: any) => x.kind === 'inv'),
+    investors:
+      !!S.listed ||
+      (S.cap || []).some((x: any) => x.kind === 'inv') ||
+      S.flags?.bank === 'bridge' ||
+      S.flags?.meera === 'investor',
     month: ((((S.sm || 0) + (S.month || 1) - 1) % 12) + 12) % 12,
     city: S.city,
   };
@@ -6528,7 +6533,7 @@ function nextMonth0() {
       ],
       choices: [
         {
-          l: 'Break your fixed deposit (₹6 lakh)',
+          l: 'Break your fixed deposit (back up to ₹6 lakh)',
           fx: { fund: 600000 - S.cash, morale: -8 },
           flag: { fd: 1 },
           t:
@@ -6537,7 +6542,7 @@ function nextMonth0() {
               : 'The last of your personal safety net goes into the company account. The bills get paid on Monday.',
         },
         {
-          l: 'Freelance nights (₹4 lakh, exhausting)',
+          l: 'Freelance nights (back up to ₹4 lakh, exhausting)',
           fx: { fund: 400000 - S.cash, morale: -12, hype: 3 },
           t: 'Three months of 2 am work for other people. Your personal savings stay untouched, and two clients later ask about your product.',
         },
@@ -7406,6 +7411,13 @@ function tick(dt: any, mode: any) {
       dt = ok;
     }
   }
+  /* A decision on screen stops the clock of a held company, except the ones with a timer of their own. Without this the
+     money kept draining while the founder read the card, so "you have ₹11.9L in the bank" was false by the time they
+     answered. What is on the way (hires, builders, investors) still gets the time, as while a month waits. Closing the month runs through. */
+  if (S.hold && !HOLD_GO && M && !M.dl && mode !== 'offline') {
+    waitShrink(dt);
+    return;
+  }
   S.clock += dt;
   divTick(dt);
   reachSync();
@@ -7426,6 +7438,7 @@ function tick(dt: any, mode: any) {
       S.hist.push(mrr());
       if (S.hist.length > 150) S.hist.shift();
       investorStep();
+      staleOffers();
       endlessMonth();
       const c = S.fin.cur;
       closeMonth(c.rev, c.sal, c.ops);
@@ -10008,6 +10021,12 @@ export function choicePreview(c: any, m?: any) {
   try {
     burn = hq ? Math.max(0, netBurn() + debtLoad()) : 0;
   } catch (e) {}
+  /* a share of the cash is taken from the whole balance, overdue bills or not (apply), so it is shown in money from there */
+  const inMoney = (fx: any) => {
+    if (!(fx.cashPct < 0) || !(S.ap > 0) || !hq) return fx;
+    const { cashPct, ...rest } = fx;
+    return { ...rest, cash: (fx.cash || 0) + Math.round((S.cash * cashPct) / 100) };
+  };
   /* a choice that can come back later says so, without saying how */
   const later = !!(c.later || (LATER as any)[c.l]),
     side = sidesOf(c, m),
@@ -10018,7 +10037,7 @@ export function choicePreview(c: any, m?: any) {
       lfx = fxR({ ...((c.lose && c.lose.fx) || {}), ...(lost ? lost.fx : {}) }),
       ws = sidesOf(c.win || {}, m),
       ls = sidesOf({ ...(c.lose || {}) }, m);
-    const p = PV.preview({ win: wfx, lose: lfx, cashNow, burn }, W);
+    const p = PV.preview({ win: inMoney(wfx), lose: inMoney(lfx), cashNow, burn }, W);
     /* what winning still costs, and what losing still brings, are part of the bet */
     const ups = add(add(p.ups, ws.ups), [...PV.effects(wfx, W).downs, ...ws.downs]),
       downs = add(add(p.downs, ls.downs), [...PV.effects(lfx, W).ups, ...ls.ups]);
@@ -10051,7 +10070,7 @@ export function choicePreview(c: any, m?: any) {
   fx = { ...fx };
   for (const k of ['morale', 'hype']) if (fx[k] > 0 && 100 - (S[k] || 0) < 1) delete fx[k];
   const fin = fxR(fx),
-    p = PV.preview({ fx: fin, cashNow, burn, read }, W);
+    p = PV.preview({ fx: inMoney(fin), cashNow, burn, read }, W);
   const ups = add(p.ups, side.ups),
     downs = add(p.downs, side.downs);
   return p.spend || ups.length || downs.length || later
@@ -12231,6 +12250,8 @@ function partnerDone() {
     sh.amt = Math.round(sh.amt * (1 - M.cut / 100));
   }
   if (M.partner) x.met = M.partner;
+  sh.mi = S.mi || 0;
+  sh.arr = arr();
   S.fr.sheets.push(sh);
   log(`${n} sent a term sheet.`, 'good');
   snd('win');
@@ -12244,6 +12265,33 @@ function partnerDone() {
       raise: 1,
     },
   });
+}
+/** The last month an offer can be signed in. */
+export const offerEnds = (sh: any) => Stale.lastMonth({ ...sh, mi: sh.mi ?? S.mi ?? 0 }) - 1;
+/** Each month's close: open offers run out, and come down when sales have (stale-offers.ts). */
+function staleOffers() {
+  const f = S.fr;
+  if (!f || f.dd || !f.sheets?.length) return;
+  const r = Stale.month(f.sheets, S.mi || 0, arr());
+  f.sheets = r.keep;
+  for (const x of r.news) {
+    const n = invN(x.id);
+    if (x.k === 'gone') {
+      const inv = f.inv.find((y: any) => y.id === x.id);
+      if (inv) {
+        inv.st = 'pass';
+        inv.why = 'Their offer ran out';
+      }
+      log(`${n}'s term sheet ran out. You did not sign it in time.`, 'bad');
+      toast(`${n}'s offer ran out`);
+    } else if (x.k === 'cut') {
+      log(`${n} cut their offer by ${x.pct}%: sales are lower than when they met you.`, 'bad');
+      toast(`${n} cut their offer by ${x.pct}%`);
+    } else {
+      log(`${n}'s term sheet runs out at the end of this month.`);
+      toast(`${n}'s offer runs out this month`);
+    }
+  }
 }
 function counter(k: any, v: any) {
   const f = S.fr,
@@ -21330,7 +21378,7 @@ export function deptInfo() {
     [],
     horizon?.k === 'thin' ? 50 : rw >= 99 ? 100 : rw * 7,
     'Runway',
-    horizon?.k === 'thin' ? 'Under 1 month' : horizon?.k === 'profit' ? 'Profitable' : horizon ? runwayLabel(rw) : '—',
+    horizon?.k === 'thin' ? THIN_LABEL : horizon?.k === 'profit' ? 'Profitable' : horizon ? runwayLabel(rw) : '—',
     rw < 6
       ? 'Cash runs out soon. See the options in Finances.'
       : horizon?.k === 'thin'

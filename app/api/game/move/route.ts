@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     result = await judgeMove(state, target, body.data.text);
   } catch {
     await refundWildcard(user.id);
-    return NextResponse.json({ error: 'the game master could not judge that move, your wildcard was refunded' }, { status: 502 });
+    return NextResponse.json({ error: 'That did not go through. Nothing was used up and your words are still there. Try again, or pick an option.' }, { status: 502 });
   }
   let saveRow = row;
   let r = applyAiMove(state, body.data.text, result, now, msgId);

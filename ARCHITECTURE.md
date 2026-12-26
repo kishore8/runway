@@ -111,7 +111,7 @@ knowing it rebinds them.
 | The early months | `core.ts` section "the early months"; in `game-ui.ts`, the section of the same name | `tests/opening-choices.test.ts` |
 | Hiring, desks, people, the inbox | `core.ts` sections "HQ and city teams" and "inbox and people"; `lib/engine/people.ts` | `tests/desks.test.ts`, `tests/cityteams.test.ts`, `tests/crew.test.ts` |
 | Buildings, the campus, waiting | `core.ts` section "campus, in real time"; `lib/engine/campus.ts`, `lib/engine/waitwork.ts` | `tests/waitwork.test.ts`, `tests/later.test.ts`, `tests/pace.test.ts` |
-| Raising money, selling the company | `core.ts` sections "fundraising: a real journey" and "selling the company"; `lib/engine/negotiation.ts` | `tests/exit.test.ts` |
+| Raising money, selling the company | `core.ts` sections "fundraising: a real journey" and "selling the company"; `lib/engine/negotiation.ts`, `lib/engine/stale-offers.ts` (term sheets run out, and fall when sales do) | `tests/exit.test.ts`, `tests/trust-bugs.test.ts` |
 | A screen looks wrong | `render` or `renderModal` in `game-ui.ts`, then `app/globals.css` | by eye |
 | The 3D city | `game-ui.ts` from the section "3D world" to "trees, lamps, wild land"; `lib/client/` | by eye: `npm run shots` (pictures of the real city, `tests/ui/city-shots.py`), or live in `app/dev/world/page.tsx` |
 | "Write your own move", AI cards | `lib/ai/gm.ts`, `lib/ai/move-rules.ts`, `app/api/game/move/route.ts`; how typed text is kept apart from the prompt's own words, and which effects an AI answer may carry: `lib/ai/fence.ts` | `tests/own-move.test.ts`, `tests/own-reply.test.ts`, `tests/ai-fence.test.ts` |

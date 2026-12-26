@@ -57,7 +57,7 @@ import * as Turf from '@/lib/engine/turf';
 import { room, partnerColor, partnerLook, officeDirection } from './partner-room';
 import { milestoneSeal, witness } from './milestone-seal';
 import { bake } from './bake';
-import { runwayLabel } from '@/lib/engine/runway-label';
+import { runwayLabel, THIN_LABEL, THIN_SHORT } from '@/lib/engine/runway-label';
 import { brief, partner, connection, teamReference } from '@/lib/engine/partners';
 import { withHistory } from '@/lib/game/history';
 import * as RDm from '@/lib/engine/daily-run';
@@ -8847,7 +8847,7 @@ function renderBar() {
           }
         })();
       return ri.k === 'thin'
-        ? res('⏳', 'Runway', '<span class="dsk">Under 1 month</span><span class="mob">&lt; 1 mo</span>', 'down')
+        ? res('⏳', 'Runway', `<span class="dsk">${THIN_LABEL}</span><span class="mob">${THIN_SHORT}</span>`)
         : ri.k === 'profit'
           ? res('⏳', 'Runway', '<span class="dsk">Profitable</span><span class="mob">In profit</span>', 'up')
           : res('⏳', 'Runway', runwayLabel(ri.m, true), ri.m < 6 ? 'down' : ri.m >= 18 ? 'up' : '');
@@ -8904,8 +8904,7 @@ function renderBar() {
       h += res(
         '⏳',
         'Runway',
-        ri.k === 'thin' ? 'Under 1 month' : ri.k === 'profit' ? 'Profitable' : runwayLabel(ri.m, true),
-        ri.k === 'thin' ? 'down' : '',
+        ri.k === 'thin' ? THIN_LABEL : ri.k === 'profit' ? 'Profitable' : runwayLabel(ri.m, true),
       );
     }
     if (S.flags?.rivalMet) h += res('📈', 'ARR', money(arr()));
@@ -11991,7 +11990,8 @@ function raiseHTML() {
     ...(f.sheets.some((sh: any) => sh.commitment) ? [['Commitments', (sh: any) => esc(sh.commitment || '—')]] : []),
     ...(f.sheets.some((sh: any) => sh.episode) ? [['Podcast', (sh: any) => esc(sh.episode || '—')]] : []),
     ['Pre-money valuation', (sh: any) => (sh.govt ? '—' : money(sh.pre))],
-    ['Amount', (sh: any) => money(sh.amt)],
+    ['Amount', (sh: any) => money(sh.amt) + (sh.cut ? ' <span class="neg">cut, sales fell</span>' : '')],
+    ['Good until', (sh: any) => 'end of ' + E.dstr(E.offerEnds(sh))],
     [
       'Your dilution',
       (sh: any) => (sh.govt ? 'none now' : Math.round((sh.amt / (sh.pre + sh.amt)) * 1000) / 10 + '% + ESOP top-up'),
@@ -13010,7 +13010,7 @@ function fnRunway() {
     };
   if (ri.k === 'thin')
     return {
-      t: 'Under 1 month',
+      t: THIN_LABEL,
       k: 'warn',
       p: 25,
       d: `${was || "At this month's rates "}you earn more than you spend, but cash covers less than one month of costs (${money(ri.costs)}).`,
@@ -17458,15 +17458,19 @@ function showMilestone() {
     e.k === 'round' ? milestoneSeal('funding') : e.k === 'acq' || e.k === 'merge' ? milestoneSeal('acquisition') : '';
   el.innerHTML = `<div class="cbn"><div role="status">${feature ? `<div class="rw-award-city" aria-hidden="true">${cityArt(S.city, 2, Math.max(1, S.b?.find((b: any) => b.t === 'hq')?.lvl || 1), false, []).replaceAll('rw-', 'award-city-')}${launchLights(2)}</div>` : ''}${firstSale ? '<div class="rw-paid-mark">Paid · 001</div>' : seal || awardArt(e.k)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub || '')}</div>${firstSale ? '<div class="rw-buyer-quote">“' + esc(S.firstOrder.reply) + '”</div>' : feature && chapterMemory() ? '<div class="rw-buyer-quote">' + esc(chapterMemory()) + '</div>' : ''}</div><button class="skip-celeb" type="button">Continue</button></div>`;
   el.classList.add('on');
+  /* It sits over the page, often over the answers. As it goes, its place takes no taps for a moment, so a tap meant for
+     Continue never lands on the choice behind it. */
   const finish = () => {
     if (activeMilestone !== e) return;
     clearTimeout(awardTimer);
     el.classList.remove('on');
+    el.classList.add('shut');
+    setTimeout(() => el.classList.remove('shut'), 700);
     activeMilestone = null;
     awardTimer = setTimeout(showMilestone, 320);
   };
   el.querySelector('.skip-celeb').onclick = finish;
-  awardTimer = setTimeout(finish, RM ? 2500 : 3600);
+  awardTimer = setTimeout(finish, 5200);
   if (W.on && !RM && !W.drag && S.phase === 'hq') {
     const anchor = S.b.find((b: any) => b.t === 'hq' && Math.floor(b.i / PLOT) === vci());
     if (anchor) {
@@ -18007,11 +18011,13 @@ async function myMove(inputId: any, msgId?: string) {
   MV = txt;
   MVID = msgId || null;
   if (inputId === 'mv') S.mv = txt;
+  let done = false;
   render();
   if (msgId) renderModal();
   try {
     const j = await api('/api/game/move', msgId ? { text: txt, id: msgId } : { text: txt });
     if (j && j.state) {
+      done = true;
       if (msgId && inp) inp.value = '';
       setState(j.state);
       play(j.events);
@@ -18023,6 +18029,9 @@ async function myMove(inputId: any, msgId?: string) {
     if (S) S.mv = null;
     render();
     if (msgId) renderModal();
+    /* it did not go through: the words they wrote are still theirs */
+    const box = done ? null : $('#' + inputId);
+    if (box && !box.value) box.value = txt;
     loadMe();
   }
 }
