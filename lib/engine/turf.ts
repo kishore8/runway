@@ -162,6 +162,8 @@ export function start(t: Turf, city: string, roll: () => number): Battle {
   b.hand = deal(b, roll);
   return b;
 }
+/** Losing this round would end the showdown. */
+export const lastStand = (b: Battle) => b.rounds.filter((x) => !x.won).length === 1;
 /** How often this has been played lately: they are ready for a habit. */
 export const habit = (t: Turf, p: Play) => (p === 'hold' ? 0 : t.used.slice(-5).filter((x) => x === p).length);
 /** The chance to win a round, 0.05 to 0.95. */
@@ -187,7 +189,11 @@ export function round(t: Turf, p: Play, won: boolean, roll: () => number): boole
   t.used.push(p);
   if (t.used.length > 8) t.used.shift();
   const w = b.rounds.filter((x) => x.won).length, l = b.rounds.length - w;
-  if (w >= 2 || l >= 2) return true;
+  if (w >= 2 || l >= 2) {
+    /* holding back in the deciding round saves the strength for the next showdown */
+    if (p === 'hold') t.ready = 1;
+    return true;
+  }
   b.hand = deal(b, roll);
   return false;
 }

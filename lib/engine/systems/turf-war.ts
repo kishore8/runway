@@ -323,13 +323,13 @@ function playView(t: Turf.Turf, s: Turf.Strength, p: Turf.Play, who: any) {
     seen = Turf.habit(t, p),
     pro: string[] = [],
     con: string[] = [];
-  if (p === 'hold') pro.push('costs nothing, and your next play is much stronger');
+  if (p === 'hold') pro.push(Turf.lastStand(b) ? 'costs nothing, and you are stronger in the next showdown' : 'costs nothing, and your next play is much stronger');
   if (d.beats.includes(mv)) pro.push(`made for ${Turf.MOVES[mv].a}`);
   if (d.f && d.f === Turf.districtOf(S.city, b.d)!.f) pro.push('it is what this district cares about');
   if (d.f && s[d.f] >= 65) pro.push(`you are strong here (${s[d.f]} out of 100)`);
   if (d.hype > 0) pro.push('people talk about you');
   if (!pro.length) pro.push('they are not expecting it');
-  if (d.weak.includes(mv)) con.push(p === 'hold' ? 'you almost certainly lose this round' : `weak against ${Turf.MOVES[mv].a}`);
+  if (d.weak.includes(mv)) con.push(p === 'hold' ? (Turf.lastStand(b) ? 'you almost certainly lose the showdown' : 'you almost certainly lose this round') : `weak against ${Turf.MOVES[mv].a}`);
   if (d.f && s[d.f] < 45) con.push(`you are weak here (${s[d.f]} out of 100)`);
   if (seen) con.push(seen > 1 ? `they have seen it ${seen} times lately` : 'they have seen it before');
   if (d.morale < 0) con.push('it tires the team');

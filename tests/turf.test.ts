@@ -73,6 +73,18 @@ test('going all in always offers a district you do not hold', () => {
   for (const id in t.held) t.held[id] = 'you';
   assert.equal(Turf.start(t, C, r).d2, undefined);
 });
+test('holding back is worth something in every round, the last one included', () => {
+  const r = dice(6), t = Turf.open(C, all(55), 0.4, 0, r);
+  t.b = Turf.start(t, C, r);
+  t.b.st = 'line';
+  assert.equal(Turf.round(t, 'hold', false, r), false);
+  assert.ok(t.b.charge > 0 && !t.ready, 'the next round is stronger');
+  assert.ok(Turf.lastStand(t.b));
+  assert.equal(Turf.round(t, 'hold', false, r), true);
+  Turf.settle(t, C, 1, all(55), r);
+  assert.equal(t.ready, 1, 'the next showdown is stronger');
+  assert.ok(Turf.start(t, C, r).edge > 0);
+});
 test('the eight slices of the map go round once, and each district has one', () => {
   for (const list of Object.values(Turf.CITIES)) {
     assert.equal(list.length, 8);
