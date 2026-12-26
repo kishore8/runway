@@ -18528,6 +18528,10 @@ const A: any = {
     if (b && Date.now() - TURFAT < 600) return;
     send({ type: 'turf', id: v, ...(b && b.st && !b.over ? { i: b.no } : {}) });
   },
+  turfMove: (v: any) => {
+    const f = turfNow()?.front ?? -1;
+    send({ type: 'founderMove', id: v, ...(f >= 0 ? { on: true, k: f } : {}) });
+  },
   buyback: () => send({ type: 'buyback' }),
 
   goCity: (v: any) => {

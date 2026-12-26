@@ -6286,6 +6286,7 @@ function choose(i: any) {
     if (f2) setFlags(f2);
   }
   tradeHit(card.title, r.shock || ch.shock);
+  turfLean(r.turf || ch.turf);
   finishMonth(card, ch.l, r);
 }
 function finishMonth(card: any, pickL: any, r: any) {
@@ -10094,6 +10095,10 @@ function sidesOf(c: any, m?: any) {
     (c.shock.pct > 0 ? e.con! : e.pro!).push(
       `running costs ${c.shock.pct > 0 ? 'up' : 'down'} ${Math.abs(c.shock.pct)}% for ${c.shock.months} months`,
     );
+  if (c.turf)
+    (c.turf.v < 0 ? e.con! : e.pro!).push(
+      `districts that want ${Turf.FOCUS[c.turf.f as Turf.Focus]} lean to ${c.turf.v < 0 ? 'your rival' : 'you'}`,
+    );
   e.build = !!c.build;
   const role =
     c.hire ||
@@ -10615,6 +10620,8 @@ function evChoose1(i: any) {
     {
       /* news that hit the whole trade: the running costs move for some months (shock.ts) */
       tradeHit(M.e.title, r.shock || c.shock);
+      /* the rival's tricks: districts that care about something lean (founder-moves.ts) */
+      turfLean(r.turf || c.turf);
     }
     if (c.bp) {
       const lr = lastM();
@@ -17751,11 +17758,21 @@ import { RIVP, econStep, rivalBrain__ } from './systems/rivals.ts';
 import { AGENDA, boardStep__, deskFor, inboxHire } from './systems/investor-memory.ts';
 export { trackInfo } from './systems/investor-memory.ts';
 /* ---------- the fight for the city, after HQ level 7: rules in turf.ts, the company's side in systems/turf-war.ts ---------- */
-import { turfAct__, turfMonth__, turfOpen__ } from './systems/turf-war.ts';
+import {
+  foeReports,
+  foesFound,
+  founderMove__,
+  turfAct__,
+  turfCopy,
+  turfLean,
+  turfMonth__,
+  turfOpen__,
+} from './systems/turf-war.ts';
 export { turfStrength, turfView } from './systems/turf-war.ts';
 const turfMonth = () => inStream('turf', turfMonth__),
   turfOpen = () => inStream('turf', turfOpen__),
-  turfAct = (a: any) => inStream('turf', () => turfAct__(a));
+  turfAct = (a: any) => inStream('turf', () => turfAct__(a)),
+  founderMove = (a: any) => inStream('turf', () => founderMove__(a));
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
 import { delegate, delegateMonth, industryClose, operate, opsCfg, yearAct, yearStep } from './systems/operations.ts';
 export { industryInfo, mandateInfo, yearInfo } from './systems/operations.ts';
@@ -18873,6 +18890,7 @@ const ACTIONS = {
     return setGuide(i);
   },
   turf: (a: any) => turfAct(a),
+  founderMove: (a: any) => founderMove(a),
   buyback: () => {
     if (S.phase !== 'hq' || !S.listed) return 'not now';
     return buyback();
@@ -20489,6 +20507,23 @@ export function injectShock(state: GameState, sh: Shock, now: number) {
   }
   return done();
 }
+/** Copies of other players' companies this one could meet, and news of its own copy in other cities (lib/game/foes.ts). */
+export function meetFoes(state: GameState, x: { found?: any[]; reports?: any[] }, now: number) {
+  bind(clone(state));
+  const ts = S.ts;
+  if (S.phase === 'hq' && S.turf) {
+    if (x.found?.length) foesFound(x.found);
+    if (x.reports?.length) foeReports(x.reports);
+  }
+  const r = finish(now);
+  S.ts = ts;
+  return r;
+}
+/** How this company fights, for the server to show to other players' cities; null until it has a fight of its own. */
+export function rivalCopy(state: GameState) {
+  bindView(state);
+  return turfCopy();
+}
 /** What is moving the running costs from outside, for the Finances screen. */
 export const shocksNow = () =>
   (S?.tradeHits || [])
@@ -20630,8 +20665,10 @@ export function applyRaids(
 /** Remove server secrets (the random seed) before sending state to the browser. */
 /* the seed and every position derived from it stay on the server: S.dice holds the named streams' positions, and with them the next board vote or listing day could be read in the browser */
 export function publicState(state: GameState) {
-  const { seed, bsm, dice, brainStartedAt, ...rest } = state as any;
+  /* foes are other players' companies waiting to be met: the browser never learns who, or their ids */
+  const { seed, bsm, dice, brainStartedAt, foes, ...rest } = state as any;
   if (rest.plot) rest.plot = plotPublic(rest.plot);
+  if (rest.rival?.real) rest.rival = { ...rest.rival, real: { ...rest.rival.real, id: '' } };
   if (rest.turf) rest.turf = Turf.forBrowser(rest.turf);
   if (rest.fronts)
     rest.fronts = Object.fromEntries(Object.entries(rest.fronts).map(([c, t]: any) => [c, Turf.forBrowser(t)]));
@@ -20703,7 +20740,7 @@ export { outlookStep as outlookNow, boardMeeting as boardNow };
 export { evX as evFacts, U as unitWord, brainTag as whyNow, aRn as aJob };
 export const shockNow = () => (shockStep__(), M);
 export { smeOffer as listingOffer, smeList, smeBoard, smeProven, mainBoard };
-export { explainMonth, CATN, mQual, mVal, mShare, supCov, mDist, rivalS, ARCH, RCH as reachNow, rN as roundN };
+export { explainMonth, CATN, mQual, apply, mVal, mShare, supCov, mDist, rivalS, ARCH, RCH as reachNow, rN as roundN };
 export {
   needs,
   needSpots,
