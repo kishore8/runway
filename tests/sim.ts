@@ -119,6 +119,8 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if (p.k === 'deck') { act({ type: 'deck', i: 0 }); continue; }
       if (p.k === 'term' && style === 'diligent' && process.env.SMART !== '0' && p.g?.ipo && (E as any).ipoBook && (E as any).ipoBook(p.conf).cov < 1.15) { act({ type: 'walk' }); continue; }
       if (p.k === 'term') { act({ type: 'term', p: p.g.ipo ? 10 : style === 'risky' ? 30 : 20 }); continue; }
+      if (p.k === 'turf') { /* the fight for the city: a careful founder reads the chances, a risky one stakes everything, a lazy one taps the first */ const v = (E as any).turfView().battle; if (v.over) { act({ type: 'turf', id: 'done' }); continue; } if (!v.st) { act({ type: 'turf', id: style === 'risky' ? 'all' : 'line' }); continue; } const W = ['Very long shot', 'Long shot', 'Could go either way', 'Likely', 'Very likely'], open = v.hand.filter((x: any) => x.ok), h = style === 'diligent' ? open.sort((a: any, b: any) => W.indexOf(b.odds) - W.indexOf(a.odds) || a.cost - b.cost)[0] : open[0]; act({ type: 'turf', id: h.id, i: v.no }); continue; }
+      if (p.k === 'turfvote') { const v = (E as any).turfView().vote; act({ type: 'turf', id: style === 'risky' ? 'face' : v.ok && style === 'diligent' ? 'plan' : 'share' }); continue; }
       if (p.k === 'qtr') { act({ type: 'guide', i: style === 'risky' ? 2 : style === 'lazy' ? 1 : 0 }); continue; }
       act({ type: 'dismiss' });
       if (state.pending && state.pending.k === p.k) { stuckAt = 'cannot dismiss ' + p.k; break; }

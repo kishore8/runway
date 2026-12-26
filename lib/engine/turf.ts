@@ -1,0 +1,237 @@
+/*
+ * The fight for the city: what there is to do once the headquarters is finished.
+ *
+ * At HQ level 7 the campus used to be complete and nothing could be lost any more. Now the city around it is split into
+ * eight districts, and every one is held by the founder, held by the rival, or contested. Each district cares most about
+ * one thing (price, service, product or name), so the way the company is run every month decides which ones drift away.
+ * Every three months the rival comes for one of them, and says a month ahead which one and how.
+ *
+ * A showdown is three rounds. The rival shows this round's move and the next one. The founder answers with one of three
+ * plays: each is strong against some moves and weak against others, costs something real, leans on how good the company
+ * truly is at that thing, and is worth less each time it is repeated. How much is at stake is chosen before the first round.
+ *
+ * Holding all eight beats the rival for good, and a stronger one arrives. There is no last level.
+ *
+ * Pure rules: core.ts passes plain values in, applies money and customers, and rolls the dice.
+ */
+export type Focus = 'price' | 'service' | 'product' | 'name';
+export type Strength = Record<Focus, number>;
+export type District = { id: string; n: string; f: Focus; why: string };
+export type Move = 'cut' | 'poach' | 'blitz' | 'doubt';
+export type Play = 'match' | 'serve' | 'loud' | 'build' | 'hold';
+export type Stance = 'line' | 'all' | 'yield';
+export type Side = 'you' | 'open' | 'rival';
+export type Round = { mv: Move; play: Play; won: boolean };
+export type Battle = {
+  /** the district fought over, and a second one that falls to the winner when everything is staked */
+  d: string; d2?: string;
+  st?: Stance;
+  /** the rival's three moves. Only this round's and the next are ever shown to the browser */
+  mv: Move[];
+  /** the founder's options this round */
+  hand: Play[];
+  rounds: Round[];
+  /** strength saved by holding back, for the next round only */
+  charge: number;
+  /** a head start in every round, from a district given up last time */
+  edge: number;
+  over?: { won: boolean; took: string[]; lost: string[]; users: number; px: number; hype: number; crown?: string };
+};
+export type Turf = {
+  /** each district: 0 is all theirs, 100 is all yours */
+  d: Record<string, number>;
+  /** the month the next showdown comes, and where */
+  at: number; next: string; plan: Move[];
+  /** showdowns won against this rival: nobody is driven out of a city by luck */
+  beat: number;
+  tier: number; row: number; wins: number; losses: number; crowns: number;
+  /** what was played lately, newest last: the rival prepares for a habit */
+  used: Play[];
+  /** months in a row with service on its knees */
+  low: number;
+  /** a district was given up to get ready for the next showdown */
+  ready?: 1;
+  due?: 1; vote?: 1; b?: Battle | null;
+};
+
+/* The first city. Another city joins by adding its eight districts here, clockwise from the east. */
+export const CITIES: Record<string, District[]> = {
+  Bengaluru: [
+    { id: 'whitefield', n: 'Whitefield', f: 'product', why: 'Engineers live here. They notice when something is well made.' },
+    { id: 'koramang', n: 'Koramangala', f: 'service', why: 'Every shopkeeper here has been let down by a startup before.' },
+    { id: 'ecity', n: 'Electronic City', f: 'price', why: 'Offices buy in bulk and compare every quote.' },
+    { id: 'jayanagar', n: 'Jayanagar', f: 'service', why: 'Families who have used the same shops for forty years.' },
+    { id: 'rajajinag', n: 'Rajajinagar', f: 'price', why: 'Traders count every rupee, out loud, in front of you.' },
+    { id: 'mallesh', n: 'Malleshwaram', f: 'product', why: 'They will pay more, once, for the thing that works.' },
+    { id: 'hebbal', n: 'Hebbal', f: 'name', why: 'The whole city drives past on the way to the airport and reads the hoardings.' },
+    { id: 'indira', n: 'Indiranagar', f: 'name', why: 'Whoever owns 100 Feet Road is the company everyone has heard of.' },
+  ],
+};
+export const FOCUS: Record<Focus, string> = { price: 'price', service: 'service', product: 'a better product', name: 'a big name' };
+export const HOLD = 60, LOSE = 40, EVERY = 3, ROUNDS = 3, BEAT = 3;
+export const MOVES: Record<Move, { n: string; /** in the middle of a sentence */ a: string; t: string }> = {
+  cut: { n: 'Price war', a: 'a price war', t: 'They sell below cost on every street.' },
+  poach: { n: 'Poaching', a: 'poaching', t: 'Their people sit with your best customers and offer them a deal.' },
+  blitz: { n: 'Ad blitz', a: 'an ad blitz', t: 'Every bus, wall and phone says their name.' },
+  doubt: { n: 'Whispers', a: 'whispers', t: 'They tell everyone about the day you let a customer down.' },
+};
+type PlayDef = { n: string; f: Focus | null; beats: Move[]; weak: Move[]; /** share of a month's revenue */ cost: number; morale: number; hype: number; t: string };
+export const PLAYS: Record<Play, PlayDef> = {
+  match: { n: 'Beat their price', f: 'price', beats: ['cut'], weak: ['doubt'], cost: 0.1, morale: 0, hype: 0, t: 'You match every offer, street by street.' },
+  serve: { n: 'Put your best people at every counter', f: 'service', beats: ['doubt', 'poach'], weak: ['blitz'], cost: 0.02, morale: -5, hype: 0, t: 'Your own team stands behind the counter until closing.' },
+  loud: { n: 'Take over the neighbourhood', f: 'name', beats: ['blitz'], weak: ['poach'], cost: 0.08, morale: 0, hype: 2, t: 'For one weekend the whole place is your colour.' },
+  build: { n: 'Launch what they cannot copy', f: 'product', beats: ['cut', 'poach'], weak: ['blitz'], cost: 0.05, morale: -3, hype: 0, t: 'The thing you were saving for next year ships tonight.' },
+  hold: { n: 'Hold back and get ready', f: null, beats: [], weak: ['cut', 'poach', 'blitz', 'doubt'], cost: 0, morale: 0, hype: -1, t: 'You let them have the day and count what they spent.' },
+};
+export const STANCES: Record<Stance, { n: string; pro: string; con: string }> = {
+  line: { n: 'Defend it', pro: 'win and the district is yours', con: 'lose and it goes to them, with its customers' },
+  all: { n: 'Go all in', pro: 'win and you take a second district too', con: 'plays cost twice as much, and a loss costs you two districts' },
+  yield: { n: 'Give it up', pro: 'no fight and nothing spent, and you are stronger in the next one', con: 'the district goes to them today' },
+};
+
+const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
+export const has = (city: string) => !!CITIES[city];
+export const sideOf = (share: number): Side => (share >= HOLD ? 'you' : share <= LOSE ? 'rival' : 'open');
+export const districtOf = (city: string, id: string) => (CITIES[city] || []).find((x) => x.id === id);
+export const count = (t: Turf, s: Side) => Object.values(t.d).filter((v) => sideOf(v) === s).length;
+/** Which district a point on the city map is in: eight slices, clockwise from the east. */
+export const slice = (x: number, z: number) => ((Math.round(Math.atan2(z, x) / (Math.PI / 4)) % 8) + 8) % 8;
+
+/** Where a district settles if nothing changes: mostly the thing it cares about, a little of everything else. */
+export function rest(f: Focus, s: Strength, rival: number, tier: number): number {
+  const all = (s.price + s.service + s.product + s.name) / 4;
+  return clamp(8 + s[f] * 0.72 + all * 0.32 - rival * 22 - (Math.min(8, tier) - 1) * 5);
+}
+export function open(city: string, s: Strength, rival: number, mi: number, roll: () => number): Turf {
+  const t: Turf = { d: {}, at: mi + 2, next: '', plan: [], tier: 1, beat: 0, row: 0, wins: 0, losses: 0, crowns: 0, used: [], low: 0 };
+  /* the first map is a real contest whatever the company is like: nobody starts with the city won, or lost */
+  CITIES[city].forEach((x, i) => (t.d[x.id] = Math.round(clamp(rest(x.f, s, rival, 1) * 0.5 + 25 + (i % 2 ? 6 : -6) + (roll() - 0.5) * 12, 22, 78))));
+  aim(t, city, s, roll);
+  return t;
+}
+/** Where they come next: a district worth fighting for, usually the one the company is weakest in. Never the same one twice running. */
+export function aim(t: Turf, city: string, s: Strength, roll: () => number) {
+  const last = t.next,
+    list = CITIES[city].filter((x) => x.id !== last && t.d[x.id] > LOSE).map((x) => ({ x, w: 130 - s[x.f] + (sideOf(t.d[x.id]) === 'you' ? 25 : 0) })),
+    pool = list.length ? list : CITIES[city].filter((x) => x.id !== last).map((x) => ({ x, w: 50 }));
+  let r = roll() * pool.reduce((a, b) => a + b.w, 0);
+  t.next = (pool.find((p) => (r -= p.w) <= 0) || pool[pool.length - 1]).x.id;
+  const ks = Object.keys(MOVES) as Move[];
+  t.plan = [];
+  for (let i = 0; i < ROUNDS; i++) {
+    const free = ks.filter((k) => k !== t.plan[i - 1]);
+    t.plan.push(free[Math.floor(roll() * free.length)]);
+  }
+}
+/** A month passes: districts drift toward where the company deserves them to be. Returns the ones that changed hands. */
+export function month(t: Turf, city: string, s: Strength, rival: number): { id: string; from: Side; to: Side }[] {
+  const out: { id: string; from: Side; to: Side }[] = [];
+  for (const x of CITIES[city]) {
+    const a = t.d[x.id], b = Math.round((a + (rest(x.f, s, rival, t.tier) - a) * 0.12) * 10) / 10, from = sideOf(a), to = sideOf(b);
+    t.d[x.id] = b;
+    if (from !== to) out.push({ id: x.id, from, to });
+  }
+  return out;
+}
+/** Customers leaving, as a multiplier: a city that is mostly theirs pulls yours away, one that is mostly yours keeps them. */
+export const pull = (t: Turf | null | undefined) => (t ? 1 + count(t, 'rival') * 0.07 - count(t, 'you') * 0.025 : 1);
+
+/* ---- a showdown ---- */
+/** Three plays: always the free one, always one that answers what is coming, and one more. */
+export function deal(b: Battle, roll: () => number): Play[] {
+  const mv = b.mv[b.rounds.length], paid: Play[] = ['match', 'serve', 'loud', 'build'],
+    good = paid.filter((p) => PLAYS[p].beats.includes(mv)), a = good[Math.floor(roll() * good.length)], rest2 = paid.filter((p) => p !== a),
+    c = rest2[Math.floor(roll() * rest2.length)];
+  return roll() < 0.5 ? [a, c, 'hold'] : [c, a, 'hold'];
+}
+export function start(t: Turf, city: string, roll: () => number): Battle {
+  const list = CITIES[city], i = list.findIndex((x) => x.id === t.next);
+  /* the second prize is next door */
+  const near = [list[(i + 1) % 8], list[(i + 7) % 8]].sort((x, y) => Math.abs(50 - t.d[x.id]) - Math.abs(50 - t.d[y.id]))[0];
+  const b: Battle = { d: t.next, d2: near.id, mv: t.plan.slice(), hand: [], rounds: [], charge: 0, edge: t.ready ? 0.1 : 0 };
+  delete t.ready;
+  b.hand = deal(b, roll);
+  return b;
+}
+/** How often this has been played lately: they are ready for a habit. */
+export const habit = (t: Turf, p: Play) => (p === 'hold' ? 0 : t.used.slice(-5).filter((x) => x === p).length);
+/** The chance to win a round, 0.05 to 0.95. */
+export function chance(t: Turf, city: string, s: Strength, rival: number, p: Play, lead = 0): number {
+  const b = t.b!, d = PLAYS[p], mv = b.mv[b.rounds.length], at = districtOf(city, b.d)!;
+  if (p === 'hold') return 0.1;
+  let v = 0.24 + (s[d.f!] / 100) * 0.4;
+  if (d.beats.includes(mv)) v += 0.2;
+  if (d.weak.includes(mv)) v -= 0.16;
+  if (d.f === at.f) v += 0.07; // this is what the street cares about
+  v += b.charge + b.edge + lead - habit(t, p) * 0.09 - (rival - 0.5) * 0.18 - (Math.min(8, t.tier) - 1) * 0.04;
+  return Math.max(0.05, Math.min(0.95, v));
+}
+/** What a play costs: a share of a month's revenue, or of the bank when that is larger, so it is felt at any size. */
+export function price(p: Play, st: Stance | undefined, revenue: number, cash: number): number {
+  const base = Math.max(revenue, cash * 0.12) * PLAYS[p].cost * (st === 'all' ? 2 : 1);
+  return base <= 0 ? 0 : Math.max(1000, Math.round(base / 1000) * 1000);
+}
+export function round(t: Turf, p: Play, won: boolean, roll: () => number): boolean {
+  const b = t.b!;
+  b.rounds.push({ mv: b.mv[b.rounds.length], play: p, won });
+  b.charge = p === 'hold' ? 0.22 : 0;
+  t.used.push(p);
+  if (t.used.length > 8) t.used.shift();
+  const w = b.rounds.filter((x) => x.won).length, l = b.rounds.length - w;
+  if (w >= 2 || l >= 2) return true;
+  b.hand = deal(b, roll);
+  return false;
+}
+/** The showdown is over: who holds what now, and what it does to the company. Percentages. */
+export function settle(t: Turf, city: string, mi: number, s: Strength, roll: () => number) {
+  const b = t.b!, st = b.st || 'line', won = st !== 'yield' && b.rounds.filter((x) => x.won).length >= 2, all = st === 'all',
+    ids = all && b.d2 ? [b.d, b.d2] : [b.d];
+  for (const id of ids) t.d[id] = won ? Math.max(t.d[id], 78) : Math.min(t.d[id], 22);
+  if (won) { t.wins++; t.beat++; t.row = Math.max(1, t.row + 1); } else { t.losses++; t.row = Math.min(-1, t.row - 1); }
+  if (st === 'yield') t.ready = 1;
+  const k = ids.length;
+  b.over = st === 'yield'
+    ? { won: false, took: [], lost: ids, users: -2, px: -3, hype: -2 }
+    : won
+      ? { won: true, took: ids, lost: [], users: 3 * k, px: 5 * k, hype: 5 * k }
+      : { won: false, took: [], lost: ids, users: -5 * k, px: -7 * k, hype: -5 * k };
+  t.at = mi + EVERY;
+  aim(t, city, s, roll);
+  return b.over;
+}
+/** Every district is yours: this rival is finished and a stronger one takes a corner of the city. */
+export function crown(t: Turf, city: string, roll: () => number): boolean {
+  if (t.beat < BEAT || count(t, 'you') < 8) return false;
+  t.crowns++;
+  t.tier++;
+  t.row = 0;
+  t.beat = 0;
+  t.used = [];
+  const from = Math.floor(roll() * 8);
+  CITIES[city].forEach((x, i) => { const far = Math.min((i - from + 8) % 8, (from - i + 8) % 8); t.d[x.id] = far <= 1 ? 25 : far === 2 ? 50 : 66; });
+  return true;
+}
+
+/* ---- service that hurts ---- */
+/** Below this, customers walk; months of it in a row are worse each time. */
+export const BAD = 30, WARN = 2, VOTE = 5;
+/** A month closes with this much service. Returns what it cost, in percent, and whether the board steps in. */
+export function neglect(t: Turf, health: number): { users: number; px: number; warn: boolean; vote: boolean } | null {
+  if (health >= BAD) {
+    t.low = Math.max(0, t.low - 2);
+    return null;
+  }
+  t.low++;
+  return { users: -Math.min(9, 1 + t.low * 1.5), px: -Math.min(12, 2 * t.low), warn: t.low === WARN, vote: t.low === VOTE || (t.low > VOTE && (t.low - VOTE) % 3 === 0) };
+}
+/** What weak service takes off a good quarter's share price, as a fraction. */
+export const sting = (t: Turf | null | undefined) => (t && t.low > 0 ? -Math.min(0.24, t.low * 0.08) : 0);
+/** The chance the board keeps the founder when it comes to a vote. */
+export const voteOdds = (x: { own: number; beats: number; wins: number; losses: number }) =>
+  Math.max(0.15, Math.min(0.85, 0.28 + x.own / 100 + Math.min(4, x.beats) * 0.06 + Math.max(-3, Math.min(3, x.wins - x.losses)) * 0.04));
+
+/** What the browser may know: never the third move of a showdown, or the plan for the next one beyond its first move. */
+export function forBrowser(t: Turf): Turf {
+  const b = t.b;
+  return { ...t, plan: t.plan.slice(0, 1), ...(b ? { b: { ...b, mv: b.over ? b.mv : b.mv.slice(0, b.rounds.length + 2) } } : {}) };
+}
