@@ -16112,7 +16112,7 @@ function campusLink(t?: string) {
 const turfKit = { esc, money, face: (id: string, z: number, n: string) => faceSVG(id, z, '', n) };
 function turfNow(): any {
   try {
-    return E.turfView();
+    return E.turfView(vcity());
   } catch (e) {
     return null;
   }
@@ -16127,6 +16127,12 @@ function turfBattleHTML() {
   if (key !== TURFKEY) {
     TURFKEY = key;
     TURFAT = Date.now();
+    /* a fight in another city is seen in that city */
+    if (v && v.city !== vcity() && S.cities.includes(v.city)) {
+      VC = v.city;
+      if (W.on) W.tkey = '';
+      setTimeout(render, 0);
+    }
   }
   return turfBattle(v, turfKit);
 }
@@ -16139,14 +16145,13 @@ function turfHTML() {
 const TURF_PAINT: Record<string, number> = { you: 0xffb52e, rival: 0x6b3fe0, open: 0xf2f4f8 };
 /* which side holds the ground at a point of the city on screen, or null when nobody is fighting over it */
 function turfSides(): string[] | null {
-  if (S.phase !== 'hq' || vci() !== 0) return null;
-  const v = turfNow();
-  return v ? v.list.map((d: any) => d.side) : null;
+  const v = S.phase === 'hq' ? turfNow() : null;
+  return v && v.city === vcity() ? v.list.map((d: any) => d.side) : null;
 }
 /* a tall flag in every district: a square one is yours, a swallow-tail is theirs, half-mast is contested */
 function turfFlags(R: number) {
   const v = turfNow();
-  if (!v || vci() !== 0) return;
+  if (!v || v.city !== vcity()) return;
   v.list.forEach((d: any, i: number) => {
     const a = (i * Math.PI) / 4,
       k = (R + 5.6) / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))),
@@ -18513,6 +18518,10 @@ const A: any = {
     if (!turfNow()) return;
     LM = { k: 'turf' };
     renderModal();
+  },
+  turfCity: (v: any) => {
+    LM = null;
+    A.goCity(v);
   },
   turfPlay: (v: any) => {
     const b = turfNow()?.battle;

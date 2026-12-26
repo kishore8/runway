@@ -113,12 +113,9 @@ const act = (s: any, a: any) => { now = Math.max(now, s.ts || 0) + 1500; assert.
 const settle = (s: any) => { for (let k = 0; k < 12 && s.pending && !/^turf/.test(s.pending.k); k++) { const p = s.pending; s = act(s, p.k === 'event' ? { type: 'ev', i: 0 } : p.k === 'qtr' ? { type: 'guide', i: 0 } : p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }).state; } return s; };
 const until = (s: any, k: string) => { for (let i = 0; i < 40 && s.pending?.k !== k; i++) { s = settle(s); if (s.pending) break; now += 2000; s = (E as any).advance(s, now).state; if (!s.pending) s = act(s, { type: 'endMonth' }).state; } return s; };
 
-test('nothing happens before the headquarters is finished, or in a city without districts', () => {
+test('nothing happens before the headquarters is finished', () => {
   assert.ok(grown, 'a grown company');
   let s = structuredClone(grown); s.hold = 1;
-  s = act(settle(s), { type: 'endMonth' }).state;
-  assert.equal(s.turf, undefined);
-  s = finished(); s.city = 'Pune'; s.cities = ['Pune'];
   s = act(settle(s), { type: 'endMonth' }).state;
   assert.equal(s.turf, undefined);
 });
@@ -172,4 +169,41 @@ test('the board vote: each answer does what it says', () => {
   const ends = new Set<string>();
   for (let k = 0; k < 30; k++) { const c = structuredClone(s); c.dice = { ...(c.dice || {}), turf: k * 99991 }; const r = act(c, { type: 'turf', id: 'face' }).state; ends.add(r.phase === 'over' ? r.end : 'stayed'); }
   assert.deepEqual([...ends].sort(), ['ousted', 'stayed']);
+});
+test('every city a company can start in has its own fight, with districts people there would name', () => {
+  for (const c of E.CITIES) assert.ok(Turf.has(c), c);
+  const names = Object.values(Turf.CITIES).flat().map((d) => d.n), lines = Object.values(Turf.CITIES).flat().map((d) => d.why);
+  assert.equal(new Set(lines).size, lines.length, 'no line is used twice');
+  assert.equal(new Set(names).size, names.length);
+});
+test('a branch city gets a fight of its own: another rival, a smaller stake, and never two showdowns at once', () => {
+  let s = finished();
+  s = act(settle(s), { type: 'endMonth' }).state; s = settle(s);
+  assert.ok(s.turf);
+  const PLOT = 24 * 24, other = 'Hyderabad';
+  s.cities = [C, other]; s.b = s.b.filter((b: any) => b.i < PLOT); s.b.push({ t: 'hq', i: PLOT + 300, lvl: 4, up: 0, s: 0 });
+  s.turf.wins = 2; s.cash = Math.max(s.cash, 5e9);
+  s = act(s, { type: 'endMonth' }).state;
+  const t = s.fronts?.[other];
+  assert.ok(t, 'the second fight began');
+  assert.notEqual(t.foe.n, s.rival.n);
+  let seen: string[] = [];
+  for (let i = 0; i < 160 && seen.length < 4; i++) {
+    s = settle(s);
+    if (s.phase === 'over') break;
+    if (s.pending?.k === 'turfvote') { s = act(s, { type: 'turf', id: 'share' }).state; continue; }
+    if (s.pending?.k === 'turf') {
+      E.bindView(s);
+      const v = (E as any).turfView();
+      assert.equal(v.city, s.pending.c);
+      if (v.battle.over) { s = act(s, { type: 'turf', id: 'done' }).state; continue; }
+      if (!v.battle.st) { seen.push(v.city); assert.equal([s.turf, ...Object.values(s.fronts)].filter((x: any) => x.b).length, 1); s = act(s, { type: 'turf', id: 'line' }).state; continue; }
+      const h = v.battle.hand.find((x: any) => x.ok); s = act(s, { type: 'turf', id: h.id, i: v.battle.no }).state; continue;
+    }
+    now += 2000; s = (E as any).advance(s, now).state;
+    if (!s.pending) s = act(s, { type: 'endMonth' }).state;
+  }
+  assert.ok(seen.includes(C) && seen.includes(other), seen.join());
+  const p = (E as any).publicState(s);
+  assert.equal(p.fronts[other].plan.length, 1, 'the browser does not learn a branch rival’s plan either');
 });

@@ -17844,7 +17844,12 @@ function opsNow() {
 const opsChurn = () => {
   if (!S.clim || S.phase !== 'hq') return 1;
   const h = opsNow().h;
-  return 1 + (Math.max(0, 60 - h) / 60) * 0.6 + Service.pressure(S.service).extraChurn / 100 + (Turf.pull(S.turf) - 1);
+  return (
+    1 +
+    (Math.max(0, 60 - h) / 60) * 0.6 +
+    Service.pressure(S.service).extraChurn / 100 +
+    (Turf.pull(S.turf, Object.values(S.fronts || {})) - 1)
+  );
 };
 function opsRaise__(why: any) {
   if (!S.clim || S.phase !== 'hq') return;
@@ -20628,6 +20633,8 @@ export function publicState(state: GameState) {
   const { seed, bsm, dice, brainStartedAt, ...rest } = state as any;
   if (rest.plot) rest.plot = plotPublic(rest.plot);
   if (rest.turf) rest.turf = Turf.forBrowser(rest.turf);
+  if (rest.fronts)
+    rest.fronts = Object.fromEntries(Object.entries(rest.fronts).map(([c, t]: any) => [c, Turf.forBrowser(t)]));
   return rest;
 }
 
