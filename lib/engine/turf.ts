@@ -14,6 +14,7 @@
  *
  * Pure rules: core.ts passes plain values in, applies money and customers, and rolls the dice.
  */
+import { CITIES } from './turf-cities.ts';
 export type Focus = 'price' | 'service' | 'product' | 'name';
 export type Strength = Record<Focus, number>;
 export type District = { id: string; n: string; f: Focus; why: string };
@@ -54,21 +55,11 @@ export type Turf = {
   /** a district was given up to get ready for the next showdown */
   ready?: 1;
   due?: 1; vote?: 1; b?: Battle | null;
+  /** a branch city: who is fighting for it there. At home it is the company's main rival */
+  foe?: { n: string; str: number };
 };
 
-/* The first city. Another city joins by adding its eight districts here, clockwise from the east. */
-export const CITIES: Record<string, District[]> = {
-  Bengaluru: [
-    { id: 'whitefield', n: 'Whitefield', f: 'product', why: 'Engineers live here. They notice when something is well made.' },
-    { id: 'koramang', n: 'Koramangala', f: 'service', why: 'Every shopkeeper here has been let down by a startup before.' },
-    { id: 'ecity', n: 'Electronic City', f: 'price', why: 'Offices buy in bulk and compare every quote.' },
-    { id: 'jayanagar', n: 'Jayanagar', f: 'service', why: 'Families who have used the same shops for forty years.' },
-    { id: 'rajajinag', n: 'Rajajinagar', f: 'price', why: 'Traders count every rupee, out loud, in front of you.' },
-    { id: 'mallesh', n: 'Malleshwaram', f: 'product', why: 'They will pay more, once, for the thing that works.' },
-    { id: 'hebbal', n: 'Hebbal', f: 'name', why: 'The whole city drives past on the way to the airport and reads the hoardings.' },
-    { id: 'indira', n: 'Indiranagar', f: 'name', why: 'Whoever owns 100 Feet Road is the company everyone has heard of.' },
-  ],
-};
+export { CITIES };
 export const FOCUS: Record<Focus, string> = { price: 'price', service: 'service', product: 'a better product', name: 'a big name' };
 export const HOLD = 60, LOSE = 40, SLIP = 6, EVERY = 3, ROUNDS = 3, BEAT = 3;
 export const MOVES: Record<Move, { n: string; /** in the middle of a sentence */ a: string; t: string }> = {
@@ -140,7 +131,26 @@ export function month(t: Turf, city: string, s: Strength, rival: number): { id: 
   return out;
 }
 /** Customers leaving, as a multiplier: a city that is mostly theirs pulls yours away, one that is mostly yours keeps them. */
-export const pull = (t: Turf | null | undefined) => (t ? 1 + count(t, 'rival') * 0.07 - count(t, 'you') * 0.025 : 1);
+export const pull = (t: Turf | null | undefined, branches: Turf[] = []) => {
+  const one = (x: Turf) => count(x, 'rival') * 0.07 - count(x, 'you') * 0.025;
+  /* all the branch cities together weigh as much as half the home city */
+  return 1 + (t ? one(t) : 0) + (branches.length ? (branches.reduce((a, x) => a + one(x), 0) / branches.length) * 0.5 : 0);
+};
+
+/* The first version of Bengaluru was live with shorter ids. A company saved then keeps every district it holds. */
+const WAS: Record<string, string> = { koramang: 'koramangal', ecity: 'electronic', rajajinag: 'rajajinaga', mallesh: 'malleshwar', indira: 'indiranaga' };
+export function heal(t: Turf | null | undefined) {
+  if (!t?.d || !Object.keys(t.d).some((id) => WAS[id])) return;
+  const to = (id: string) => WAS[id] || id;
+  const keys = <T>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).map(([id, v]) => [to(id), v])) as Record<string, T>;
+  t.d = keys(t.d);
+  t.held = keys(t.held);
+  t.next = to(t.next);
+  if (!t.b) return;
+  t.b.d = to(t.b.d);
+  if (t.b.d2) t.b.d2 = to(t.b.d2);
+  if (t.b.over) { t.b.over.took = t.b.over.took.map(to); t.b.over.lost = t.b.over.lost.map(to); }
+}
 
 /* ---- a showdown ---- */
 /** Three plays: always the free one, always one that answers what is coming, and one more. */
@@ -198,7 +208,7 @@ export function round(t: Turf, p: Play, won: boolean, roll: () => number): boole
   return false;
 }
 /** The showdown is over: who holds what now, and what it does to the company. Percentages. */
-export function settle(t: Turf, city: string, mi: number, s: Strength, roll: () => number) {
+export function settle(t: Turf, city: string, mi: number, s: Strength, roll: () => number, every = EVERY) {
   const b = t.b!, st = b.st || 'line', won = st !== 'yield' && b.rounds.filter((x) => x.won).length >= 2, all = st === 'all',
     ids = all && b.d2 ? [b.d, b.d2] : [b.d];
   for (const id of ids) put(t, id, won ? Math.max(t.d[id], 78) : Math.min(t.d[id], 22));
@@ -210,7 +220,7 @@ export function settle(t: Turf, city: string, mi: number, s: Strength, roll: () 
     : won
       ? { won: true, took: ids, lost: [], users: 3 * k, px: 5 * k, hype: 5 * k }
       : { won: false, took: [], lost: ids, users: -5 * k, px: -7 * k, hype: -5 * k };
-  t.at = mi + EVERY;
+  t.at = mi + every;
   aim(t, city, s, roll);
   return b.over;
 }
