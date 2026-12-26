@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { desk } from '@/lib/game/desk-auth';
 import { newsIdeas } from '@/lib/ai/desk-news';
-import { check, note, overview, send, takeBack, trades } from '@/lib/game/market-desk';
+import { check, note, overview, send, sendTest, takeBack, trades } from '@/lib/game/market-desk';
 import { sendNews, stopNews } from '@/lib/game/send-news';
 import { limited, ipOf } from '@/lib/http/rate';
 
@@ -25,6 +25,7 @@ const Body = z.discriminatedUnion('op', [
   z.object({ op: z.literal('news-ideas') }),
   z.object({ op: z.literal('preview'), draft: Draft }),
   z.object({ op: z.literal('send'), draft: Draft }),
+  z.object({ op: z.literal('test'), draft: Draft }),
   z.object({ op: z.literal('back'), id: z.string().uuid() }),
   z.object({ op: z.literal('news'), body: z.unknown() }),
 ]);
@@ -85,6 +86,10 @@ export async function POST(req: Request) {
     if (b.op === 'send') {
       const r = await send({ ...b.draft, turf: b.draft.turf || null }, d.user!);
       return 'wrong' in r ? no(r.wrong!.join(' '), 400) : NextResponse.json({ ok: true, ...(await overview()) });
+    }
+    if (b.op === 'test') {
+      const r = await sendTest({ ...b.draft, turf: b.draft.turf || null }, d.user!);
+      return 'wrong' in r ? no(r.wrong!.join(' '), 400) : NextResponse.json({ ok: true, to: r.to, ...(await overview()) });
     }
     if (b.op === 'back') {
       await takeBack(b.id, d.user!);

@@ -29,6 +29,8 @@ export type MarketEvent = {
   loans?: number;
   /** the real story it came from */
   source?: string | null;
+  /** a try-out on the owner's own test accounts: it may come in the first year too */
+  test?: 1;
 };
 /** What a company carries while an event is coming or running. */
 export type InMarket = MarketEvent & { side: Side; at: number; on?: 1; until?: number; prep?: Prep; v0?: number };

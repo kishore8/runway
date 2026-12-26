@@ -3,7 +3,8 @@ import { adminClient } from '@/lib/supabase/server';
 import { landing, marketProblems, type MarketEvent } from '@/lib/engine/the-market';
 import { SECTORS } from '@/lib/engine/core';
 import { allShocks } from '@/lib/game/shocks';
-import { board, EVENT_FIELDS, forgetMarket, isLive, type EventRow } from '@/lib/game/the-market';
+import { board, forgetMarket, isLive, rowsOf, type EventRow } from '@/lib/game/the-market';
+import { listOf } from '@/lib/game/desk-door';
 
 /*
  * What the desk can do: look at who an event would reach, send it, take it back, and read the log. Every change writes
@@ -42,10 +43,38 @@ export async function check(d: Draft, now = Date.now()): Promise<{ wrong: string
   if (wrong.length) return { wrong, reach: null };
   const r = await reach(d);
   if (r.down < LEAST) wrong.push(`Only ${r.down} ${r.down === 1 ? 'company loses' : 'companies lose'} from this. An event has to reach at least ${LEAST} on the losing side, so it is never about one player. Choose more trades.`);
-  const { data, error } = await db().from('market_events').select('title').is('cancelled_at', null).gt('ends_at', new Date(now).toISOString()).limit(1);
-  if (error) throw new Error('Could not read the events. Has migration 037 run?');
-  if (data?.length) wrong.push(`“${data[0].title}” is still running. One event at a time: wait for it to end, or take it back.`);
+  /* a try-out on test accounts does not stand in the way of a real one */
+  const on = (await running(now)).find((e) => !e.testers);
+  if (on) wrong.push(`“${on.title}” is still running. One event at a time: wait for it to end, or take it back.`);
   return { wrong, reach: r };
+}
+async function running(now: number) {
+  const { data, error } = await rowsOf((f) => db().from('market_events').select(f).is('cancelled_at', null).gt('ends_at', new Date(now).toISOString()).limit(10));
+  if (error) throw new Error('Could not read the events. Has migration 037 run?');
+  return data;
+}
+/** The owner's own test accounts: the emails in MARKET_TESTERS that have signed in to the game. Nobody else can be tested on. */
+export async function testers(): Promise<{ id: string; email: string }[]> {
+  const list = listOf(process.env.MARKET_TESTERS).slice(0, 10);
+  if (!list.length) return [];
+  const { data, error } = await db().rpc('market_testers', { p_emails: list });
+  if (error) throw new Error('Could not find the test accounts. Has migration 039 run?');
+  return (data || []) as { id: string; email: string }[];
+}
+/** The same event, for the test accounts only: at once, however few they are. It ends after two days. */
+export async function sendTest(d: Draft, by: { id: string; email: string }, now = Date.now()) {
+  const wrong = marketProblems(d, trades().map((t) => t.id));
+  if (wrong.length) return { wrong };
+  const who = await testers();
+  if (!who.length) return { wrong: ['None of the emails in MARKET_TESTERS has an account in the game yet. Sign in to the game with one of them first.'] };
+  /* a new try replaces the last one, so there is never more than one */
+  for (const e of (await running(now)).filter((x) => x.testers)) await takeBack(e.id, by, now);
+  const id = crypto.randomUUID();
+  await note(by.email, 'sent', { ...d, test: who.length }, id);
+  const { error } = await db().from('market_events').insert({ id, ...d, turf: d.turf || null, aim: d.aim || 'all', loans: d.loans || 0, source: d.source || null, reach: {}, testers: who.map((x) => x.id), starts_at: new Date(now).toISOString(), ends_at: new Date(now + 2 * 864e5).toISOString(), created_by: by.id });
+  if (error) throw new Error('The test was not sent. Has migration 039 run?');
+  forgetMarket();
+  return { id, to: who.length };
 }
 export async function send(d: Draft, by: { id: string; email: string }, now = Date.now()) {
   const c = await check(d, now);
@@ -65,9 +94,9 @@ export async function takeBack(id: string, by: { email: string }, now = Date.now
   forgetMarket();
 }
 export async function overview(now = Date.now()) {
-  const [a, b] = await Promise.all([db().from('market_events').select(EVENT_FIELDS).order('created_at', { ascending: false }).limit(20), db().from('market_log').select('id,at,who,what,event_id').order('id', { ascending: false }).limit(40)]);
+  const [a, b] = await Promise.all([rowsOf((f) => db().from('market_events').select(f).order('created_at', { ascending: false }).limit(20)), db().from('market_log').select('id,at,who,what,event_id').order('id', { ascending: false }).limit(40)]);
   if (a.error || b.error) throw new Error('Could not read the desk. Has migration 037 run?');
   const rows = (a.data || []) as EventRow[];
   const events = await Promise.all(rows.map(async (e, i) => ({ ...e, live: isLive(e, now), waiting: !e.cancelled_at && Date.parse(e.starts_at) > now, board: i < 5 && Date.parse(e.starts_at) <= now ? await board(e.id, now) : null })));
-  return { events, log: b.data || [], trades: trades(), shocks: await allShocks().catch(() => []) };
+  return { events, log: b.data || [], trades: trades(), testers: (await testers().catch(() => [])).map((x) => x.email), shocks: await allShocks().catch(() => []) };
 }
