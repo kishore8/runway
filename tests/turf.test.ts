@@ -207,3 +207,14 @@ test('a branch city gets a fight of its own: another rival, a smaller stake, and
   const p = (E as any).publicState(s);
   assert.equal(p.fronts[other].plan.length, 1, 'the browser does not learn a branch rival’s plan either');
 });
+test('a company saved with the first version of the district ids keeps every district and its open showdown', () => {
+  const back: Record<string, string> = { koramangal: 'koramang', electronic: 'ecity', rajajinaga: 'rajajinag', malleshwar: 'mallesh', indiranaga: 'indira' };
+  const now1 = until(finished(), 'turf'), old = structuredClone(now1), was = (id: string) => back[id] || id;
+  const keys = (o: any) => Object.fromEntries(Object.entries(o).map(([k, v]) => [was(k), v]));
+  Object.assign(old.turf, { d: keys(old.turf.d), held: keys(old.turf.held), next: was(old.turf.next) });
+  old.turf.b.d = was(old.turf.b.d); if (old.turf.b.d2) old.turf.b.d2 = was(old.turf.b.d2);
+  const r = (E as any).act(old, { type: 'turf', id: 'line' }, now1.ts + 10); assert.ok(!r.error, r.error);
+  assert.deepEqual(Object.keys(r.state.turf.d).sort(), Turf.CITIES[C].map((d) => d.id).sort());
+  assert.deepEqual(r.state.turf.held, now1.turf.held);
+  const seen = structuredClone(old); E.bindView(seen); assert.equal((E as any).turfView().list.length, 8);
+});
