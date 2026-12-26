@@ -217,7 +217,7 @@ export function scaleArcs(G: any) {
       } },
     { id: 'sc_twin', arc: ['The typo', 1, 1], when: () => big(28) && (S().hype || 0) >= 30,
       title: 'A company abroad has copied you, including the typo',
-      lines: [['intern', 'Same layout, same prices, same photo of our kitchen. They misspelled “receive” because we did.']],
+      lines: [['intern', 'Same layout, same prices, same photo of our front door. They misspelled “receive” because we did.']],
       c: [{ l: 'Send them the corrected spelling, in public', fx: { hype: 9, morale: 3, usersPct: -1 }, t: 'They fix it. A million people watch them fix it.' },
         { l: 'Offer to make them your partner there', odds: 0.6, win: { fx: { mrrPct: 6 }, t: 'It turns out they are good. They were just in a hurry.' }, lose: { fx: { cashPct: -4, hype: -3 }, t: 'They copy the partnership agreement too, and send it to someone else.' } },
         { l: 'Send a lawyer', fx: { cashPct: -4, usersPct: 3 }, t: 'Eleven months, two countries and one apology that nobody reads.' }] },

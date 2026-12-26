@@ -449,7 +449,7 @@ export function push(list: Link.Push[], by: Link.By, title: string): Link.Moved[
     .map((p) => ({ f: p.f, v: Link.towards(by, p.v), by, mi: S.mi || 0, t: String(title || '').slice(0, 60), d: few(wanting(t, p.f)) || '' }))
     .filter((p) => p.d);
   for (const p of out) Turf.lean(t, S.city, p.f, p.v);
-  if (out.length) S.moves = [...out, ...(S.moves || [])].slice(0, 10);
+  if (out.length) S.moves = [...out, ...(S.moves || [])].slice(0, 6);
   return out;
 }
 /** Running the company is a decision too: a lab, a price, a new colleague, a product that ships. */
