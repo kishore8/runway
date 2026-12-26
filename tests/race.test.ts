@@ -4,6 +4,7 @@ import * as R from '../lib/engine/race.ts';
 import { PLAYS, type Play } from '../lib/engine/turf.ts';
 import * as E from '../lib/engine/core.ts';
 import { play } from './sim.ts';
+import { raceRoad } from '../lib/client/race-screen.ts';
 
 const dice = (n: number) => () => ((n = (n * 48271) % 2147483647) / 2147483647);
 const run = (seed: number, pick: (r: R.Race) => Play) => { const d = dice(seed); const r = R.begin(3, 20, d); for (let i = 0; i < 12; i++) { const p = pick(r); R.answer(r, p, p !== 'hold' && d() < R.chance(r, p, 55), d); } return r; };
@@ -44,6 +45,14 @@ test('the answer ends the month once, costs what it said, and the rival’s next
 test('an answer that was not offered counts as none, and a month without one still passes', () => {
   const bad = (['match', 'serve', 'loud', 'build'] as Play[]).find((p) => !mid.race.hand.includes(p))!;
   for (const a of [{ id: bad }, {}, { id: 'free-money'.slice(0, 10) }]) { const r = next(mid, a).state; assert.equal(r.race.used.length, 1); assert.equal(r.out, null); assert.ok(r.cash >= mid.cash - 1); }
+});
+test('a result is told once: a month that passes without an answer has none to show', () => {
+  const s = structuredClone(mid); s.race.last = { mv: 'cut', play: 'serve', won: true, users: 6 };
+  assert.equal(next(s).state.race.last, undefined);
+});
+test('level bars are not called a lead', () => {
+  const kit = { esc: String, money: String, face: () => '' }, v = { rival: 'R', founder: 'F', you: 30.3, them: 30, row: 0, roll: 3 };
+  assert.match(raceRoad(v, 'A', kit), /neck and neck/); assert.match(raceRoad({ ...v, you: 41 }, 'A', kit), /You are ahead of R/); assert.match(raceRoad({ ...v, you: 12 }, 'A', kit), /R is ahead of you/);
 });
 test('first to the campus gets a choice of prize', () => {
   assert.ok(won); assert.ok(won.pending?.e?.title?.includes('You got here') || won.endQ?.some((e: any) => e.title.includes('You got here')) || won.pending?.k === 'unlock');

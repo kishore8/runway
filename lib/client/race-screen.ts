@@ -6,7 +6,7 @@
 type Kit = { esc: (s: any) => string; money: (n: number) => string; face: (id: string, size: number, name: string) => string };
 export function raceRoad(v: any, co: string, { esc }: Kit) {
   const at = (n: number) => Math.max(1, Math.min(100, n)), who = v.founder || v.rival;
-  const say = v.arrived ? `${v.rival} is on its campus already. Keep going.` : v.isNew ? `${who} wants a campus too. Whoever is first takes something from the other.` : v.you >= v.them ? `You are ahead of ${v.rival}.` : `${v.rival} is ahead of you.`;
+  const say = v.arrived ? `${v.rival} is on its campus already. Keep going.` : v.isNew ? `${who} wants a campus too. Whoever is first takes something from the other.` : Math.round(v.you) === v.them ? `You and ${v.rival} are neck and neck.` : v.you > v.them ? `You are ahead of ${v.rival}.` : `${v.rival} is ahead of you.`;
   const l = v.isNew ? null : v.last, word = !l ? '' : l.won ? 'Your answer worked' : l.users < 0 ? 'Your answer did not work' : 'You rested';
   return `<div class="rc-road" role="img" aria-label="You are ${Math.round(v.you)}% of the way to the campus. ${esc(v.rival)} is ${v.them}% of the way."><span class="rc-lane you"><b>${esc(co)}</b><i><em style="width:${at(v.you)}%"></em></i><strong>${Math.round(v.you)}%</strong></span><span class="rc-lane them"><b>${esc(v.rival)}</b><i><em style="width:${at(v.them)}%"></em></i><strong>${v.arrived ? 'There' : v.them + '%'}</strong></span></div>
   <p class="rc-say">${esc(say)}${l ? ` <span class="${l.won ? 'won' : l.users < 0 ? 'lost' : ''}">${word}${l.users ? `: ${l.users > 0 ? '+' : '−'}${Math.abs(l.users)}% customers` : ''}.</span>` : ''}${v.row >= 2 ? ` <b>${v.row} in a row${v.row % v.roll === v.roll - 1 ? ', one more and you are on a roll' : ''}.</b>` : ''}</p>`;
