@@ -27,8 +27,22 @@ test('calling it off: an order not started costs nothing, work under way and off
   assert.equal(Spend.refundShare('hire'), 0.5);
 });
 
+/* the first company on the campus with a free desk, and an HQ tall enough for one of its other buildings to be upgraded: when the rules of
+   the game change, a fixed seed can turn into a company with a full office and nothing to upgrade */
+const roomy = (b: any) => b.lvl && !b.up && !b.queued && b.t !== 'hq' && b.lvl < E.maxL(b.t, E.cityOf(b.i));
+const firstRole = (s: any) => { E.bindView(s); return Object.keys(E.ROLES).find((x) => E.rOK(x) && !(E.ROLES[x].max && (s.staff?.[x] || 0) >= E.ROLES[x].max))!; };
+const desk = (s: any) => { const c = structuredClone(s); c.pending = null; c.cash = Math.max(c.cash, 5e7); c.hireCd = {}; return E.act(c, { type: 'hire', r: firstRole(c) }, c.ts + 20000).state.pend.length > c.pend.length; };
+function grown(maxMi: number) {
+  for (let seed = 61002; seed < 61022; seed++) {
+    const r: any = play(seed, 'diligent', E.SECTORS[3].id, E.CITIES[2], 2026, 'in', undefined, { hold: true, site: 0, hire: 1, maxMi } as any);
+    E.bindView(r.state);
+    if (r.state.phase === 'hq' && r.state.b.some(roomy) && desk(r.state)) return r;
+  }
+  throw new Error('no company in twenty reached that size');
+}
+
 test('in a real company: withdraw an offer and stop a build, and the books still add up', () => {
-  const r: any = play(61002, 'diligent', E.SECTORS[3].id, E.CITIES[2], 2026, 'in', undefined, { hold: true, site: 0, hire: 1, maxMi: 26 } as any);
+  const r: any = grown(26);
   let s = r.state, now = s.ts + 1000;
   assert.equal(s.phase, 'hq');
   s.pending = null; s.cash = Math.max(s.cash, 5e7);
@@ -36,7 +50,7 @@ test('in a real company: withdraw an offer and stop a build, and the books still
   E.bindView(s);
   let did = 0;
   // a hire
-  const role = Object.keys(E.ROLES).find((x) => { E.bindView(s); return E.rOK(x) && !(E.ROLES[x].max && (s.staff?.[x] || 0) >= E.ROLES[x].max); })!;
+  const role = firstRole(s);
   let n0 = s.pend.length, tries = 0;
   while (s.pend.length === n0 && tries++ < 12) { now += 20000; s.hireCd = {}; act({ type: 'hire', r: role }); }
   if (s.pend.length > n0) {
@@ -91,14 +105,14 @@ test('a build or upgrade the game would refuse is never offered, and every one o
   assert.equal(kept.blocked, 4e5); assert.equal(kept.risky, false); assert.match(kept.say, /short: a month of costs must stay/);
   assert.equal(Spend.held(Spend.after(5e5, 9e5, null, 8e5, money), 8e5, money).blocked, undefined);
 
-  const r: any = play(61002, 'diligent', E.SECTORS[3].id, E.CITIES[2], 2026, 'in', undefined, { hold: true, site: 0, hire: 1, maxMi: 20 } as any);
+  const r: any = grown(20);
   let offered = 0, refused = 0;
   for (const cash of [2e5, 6e5, 12e5, 25e5, 60e5, 3e7]) {
     const base = JSON.parse(JSON.stringify(r.state)); base.pending = null; base.cash = cash;
     E.bindView(base);
     const tries: any[] = [
       ...Object.keys(E.B).filter((t) => t !== 'hq' && E.bOK(t)).map((t) => ({ kind: 'build', id: t })),
-      ...base.b.filter((b: any) => b.lvl > 0 && !b.up).map((b: any) => ({ kind: 'upgrade', id: b.i })),
+      ...base.b.filter((b: any) => b.lvl > 0 && !b.up && b.lvl < E.maxL(b.t, E.cityOf(b.i))).map((b: any) => ({ kind: 'upgrade', id: b.i })),
     ];
     for (const x of tries) {
       E.bindView(base);

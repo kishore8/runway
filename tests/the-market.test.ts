@@ -63,8 +63,9 @@ test('nothing is sent when the log cannot be written', async () => {
 });
 
 /* ---- inside a company ---- */
+/* a company that earns more than it spends: only those can be far ahead */
 let grown: any = null;
-play(9001, 'diligent', 'upi', 'Bengaluru', 2026, 'in', undefined, { maxMi: 40, onStep: (s: any) => { if (!grown && s.phase === 'hq' && s.mi >= 32 && !s.pending) grown = structuredClone(s); } });
+play(9001, 'diligent', 'upi', 'Bengaluru', 2026, 'in', undefined, { maxMi: 72, onStep: (s: any) => { if (!grown && s.phase === 'hq' && s.mi >= 32 && !s.pending && s.fin.months.slice(-3).every((m: any) => m.net > 0)) grown = structuredClone(s); } });
 const co = () => { const s = structuredClone(grown); s.hold = 1; s.pendingEv = null; s.endQ = []; return s; };
 const ev = (o: any = {}) => ({ id: 'e1', ...draft, turf: null, ...o });
 const news = (s: any, live: any[], gone: string[] = []) => (E as any).marketNews(s, { live, gone }, s.ts + 5).state;
@@ -156,9 +157,13 @@ test('every hard card has a price on every answer, gets harder further ahead, an
 });
 test('it takes half a year of being ahead, one comes, and then it waits; a company that is not ahead meets none', () => {
   const turn = (n: number, cash: number) => { const s = co(); s.cash = cash; s.fin.months.at(-1).net = 1; s.ahead = { n, at: 0, seen: [] }; const r = month(s); return { r, hard: [r.pending?.e, ...(r.endQ || [])].filter((e: any) => e?.ahead) }; };
-  /* the first month end settles the cash that was put in, so the company is ahead from the second */
-  const s = turn(Ahead.AFTER, 5e10).r; s.cash = 5e10; s.ahead = { n: Ahead.AFTER, at: 0, seen: [] };
-  const r = month(quietly(s)), hard = [r.pending?.e, ...(r.endQ || [])].filter((e: any) => e?.ahead);
+  /* the first month end settles the cash that was put in. After it the balance is left alone, because the books count any
+     change they did not see as a loss. A month with a real one-off bill can still end in a loss, so it may take a few */
+  let r = turn(Ahead.AFTER, 5e10).r, hard: any[] = [];
+  for (let k = 0; k < 4 && !hard.length; k++) {
+    const s = quietly(r); s.ahead = { n: Ahead.AFTER, at: 0, seen: [] }; if (s.turf) { s.turf.at = s.mi + 9; delete s.turf.due; }
+    r = month(s); hard = [r.pending?.e, ...(r.endQ || [])].filter((e: any) => e?.ahead);
+  }
   assert.equal(hard.length, 1, JSON.stringify(r.ahead)); assert.equal(r.ahead.at, r.mi);
   const again = month(quietly(r)); assert.equal([again.pending?.e, ...(again.endQ || [])].filter((e: any) => e?.ahead).length, 0);
   assert.equal(turn(Ahead.AFTER, 1e6).hard.length, 0); assert.equal(turn(0, 5e10).hard.length, 0);
