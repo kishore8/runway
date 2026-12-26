@@ -163,3 +163,16 @@
 3. **The sign-in check is a network call on every request** (`auth.getUser()` in `middleware.ts`).
 4. **The Content Security Policy allows inline scripts**, so it would not stop a script that got past the escaping.
 5. **Most routes read the whole request body before checking it.** Only `/api/game/action`, `/api/india` and the payment webhook set their own size limit; the rest rely on the platform's.
+
+## The Market's desk (`/desk`), 26 December 2026
+
+The desk can change every player's game, so it has a door of its own. All of this is decided on the server, on every call (`lib/game/desk-door.ts`).
+
+- **Its own sign-in.** A separate cookie (`rw-desk`, not readable by page scripts) and a separate list (`MARKET_EMAILS`). Being signed in to the game, or being in `ADMIN_EMAILS`, opens nothing here.
+- **An email that never plays.** An account with any company, running or finished, is refused.
+- **A second step.** Every session needs a code from an authenticator app, and again after 4 hours. Five codes in five minutes, then it waits.
+- **A log nobody can change.** Each change writes a line in `market_log` before it happens. The table refuses updates, deletes and truncation, from the service role too.
+- **Limits in code, not on the screen.** Size and length are capped, an event needs both winners and losers, at least 5 companies on the losing side, and one runs at a time.
+- Once `MARKET_EMAILS` is set, `/admin/market` can stop news but no longer send it.
+
+To set it up: make a Google account used only for this, put its email in `MARKET_EMAILS` in Vercel, check that app authenticator (TOTP) is on in Supabase under Authentication, Multi-Factor, then open `/desk` yourself straight away. Until the authenticator app is set up, that Google account alone is enough to set one up.
