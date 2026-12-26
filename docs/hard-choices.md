@@ -84,6 +84,10 @@ are signs of what the rival is really after (price, customers or product) and on
 fits the plan too. Each of the three answers protects one of them, and a month later the result says what the plan was.
 When you add a sign, it must not name the plan, and it must point to one plan only.
 
+## The race to the campus (garage)
+
+A garage month used to end in an empty "Next month". From the month after the rival is met it ends in an answer to them (`lib/engine/race.ts`): they show this month's move and the next one, and the founder has two plays and a rest. The plays and what they beat are the ones used in the fight for the city later, so the garage teaches it. One of the two always answers what is coming; a habit is worth less each time. It adds no taps. Whoever reaches the campus first gets something for it.
+
 ## "Needed now"
 
 Advice on the campus must be true. `keepers()` in `core.ts` tries one more of each building and job on the company as it is

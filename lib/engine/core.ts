@@ -6391,6 +6391,8 @@ function finishMonth(card: any, pickL: any, r: any) {
   snd(rep.pen.length ? 'bad' : 'click');
   save();
   render();
+  /* the rival's month (systems/race.ts) */
+  inStream('race', raceMonth);
 }
 /* where the founder stands today, for the garage cards' fit rules (garage-fit.ts) */
 function garagePos(): GarageFit.Pos {
@@ -6477,6 +6479,7 @@ function cardCause(c: any) {
 }
 function nextMonth() {
   const r = nextMonth0();
+  if (S.phase === 'garage') raceNews();
   if (!M && S.phase === 'garage') runwayCheck();
   return r;
 }
@@ -7233,6 +7236,7 @@ function unlockHQ() {
   if (perk(7)) S.builders = Math.max(S.builders, 2);
   S.users = Math.min(S.users, cap());
   log(`${S.co} crossed ₹1 crore ARR. Welcome to your campus in ${S.city}.`, 'good');
+  raceHome();
   setM({ k: 'unlock' });
   snd('win');
   save();
@@ -17795,6 +17799,7 @@ import { RIVP, econStep, rivalBrain__ } from './systems/rivals.ts';
 import { AGENDA, boardStep__, deskFor, inboxHire } from './systems/investor-memory.ts';
 export { trackInfo } from './systems/investor-memory.ts';
 /* ---------- the fight for the city, after HQ level 7: rules in turf.ts, the company's side in systems/turf-war.ts ---------- */
+import { raceAnswer, raceHome, raceMonth, raceNews } from './systems/race.ts';
 import { becomeAct, becomeMonth, becomeOpen } from './systems/become.ts';
 import { aheadMonth, marketMonth__, marketNews__, marketPrep } from './systems/the-market.ts';
 import {
@@ -17808,6 +17813,7 @@ import {
   turfOpen__,
 } from './systems/turf-war.ts';
 export { turfStrength, turfView } from './systems/turf-war.ts';
+export { raceView } from './systems/race.ts';
 export { becomeView } from './systems/become.ts';
 export { marketView } from './systems/the-market.ts';
 const turfMonth = () => inStream('turf', turfMonth__),
@@ -18792,6 +18798,7 @@ const ACTIONS = {
       return 'wait';
     }
     if (a?.pilot === true && S.mi === 1 && S.flags?.priya && S.cash >= 0 && S.morale > 0) S.flags.pilotStart = true;
+    inStream('race', () => raceAnswer(a?.id));
     const r = nextMonth();
     if (PACE() > 1 && S.phase === 'garage') S.gateAt = (S.ts || 0) + gateMs();
     return r;

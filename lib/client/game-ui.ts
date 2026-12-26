@@ -9,6 +9,7 @@ import { crowd, traffic, frameCost } from './crowds';
 import { towerFloors } from './tower-floors';
 import { turfBattle, turfMap, turfStrip, turfVote } from './turf-screens';
 import { marketPage, marketStrip } from './market-screen';
+import { racePick, raceRoad } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
 import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
@@ -10210,6 +10211,16 @@ function monthResult(o: any, action: string) {
     first = due ? firstMissing(due.id) : null;
   const task = first && RG(first);
   const n = o.rep.nu - (o.rep.churn || 0);
+  /* the race to the campus: what happened and the road on one side, the three ways to spend the next month on the other */
+  const race = raceHere();
+  if (race)
+    return `<div class="panel decision-card rc-panel">${decide(
+      'race' + S.mi,
+      `<div class="result-kicker muted">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div><h2>${esc(o.t)}</h2>${o.luck ? `<p class="story-copy">${esc(o.luck)}</p>` : ''}${raceRoad(race, S.co, turfKit)}<p class="rc-facts">Revenue ${money(o.rep.rev)} · cash ${delta == null ? '—' : (delta > 0 ? '+' : delta < 0 ? '−' : '') + money(Math.abs(delta))} this month</p>`,
+      racePick(race, turfKit),
+    )}${inspectionNotice()}${o.rep.pen?.length ? `<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p: any) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
+    <details class="lesson rc-more" data-lesson="race-${S.mi}"><summary>More about this month</summary>${o.read ? `<section class="signs ${o.read.ok ? 'ok' : 'miss'}"><b>${esc(o.read.title)}</b><p>${esc(o.read.text)}</p>${fxChips(o.read.fx)}</section>` : ''}${fxChips(o.fx)}<p>${fmt(o.rep.nu)} new ${esc(U().toLowerCase())} · ${fmt(o.rep.churn || 0)} lost. Net profit ${r ? money(r.net) : '—'}.</p>${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}${garageTeam()}${task && !E.garageInspections().some((x) => firstMissing(x.id) === first) ? garageFiling(task, first, due.id) : ''}${cashLesson(r)}</details>
+  </div>`;
   return `<div class="panel month-result">
   <div class="result-kicker">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div>
   <h2>${esc(o.t)}</h2>
@@ -10394,6 +10405,21 @@ function firstReceipt() {
   return `<div class="story rw-receipt" role="status"><small>RECEIPT #001 · ${esc(S.co)} · ${esc(r.city)}</small>
   <p><b>${esc(r.buyer)} paid ${money(r.paid)}</b> · 1 ${esc(r.unit)}</p>
   <p>“${esc(r.reply)}”</p></div>`;
+}
+/* the race to the campus takes the place of a plain "Next month", never of a month that already leads somewhere */
+function raceHere(): any {
+  if (
+    S.phase !== 'garage' ||
+    !S.out ||
+    (S.card === 'arc' && ['rival', 'crisis', 'angel'].includes(S.arcCard?.beat)) ||
+    (mrr() >= GOALS[0].at && !unlockNeeds().length)
+  )
+    return null;
+  try {
+    return E.raceView();
+  } catch {
+    return null;
+  }
 }
 function cardPanel() {
   const o = S.out;
@@ -17992,7 +18018,7 @@ const A: any = {
   next: (v: any) => {
     months++;
     if (months % 4 === 0) interstitial('next-month');
-    send({ type: 'next', pilot: v === 'pilot' });
+    send({ type: 'next', pilot: v === 'pilot', ...(String(v).startsWith('play:') ? { id: String(v).slice(5) } : {}) });
   },
   tile: (v: any) => {
     const i = +v,

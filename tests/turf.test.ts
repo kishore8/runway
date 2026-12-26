@@ -130,11 +130,11 @@ test('a showdown: the choice is played once, costs what it said, and the city re
     const v = (E as any).turfView().battle;
     assert.equal(v.hand.length, 3);
     for (const h of v.hand) assert.ok(h.pro.length && h.con.length, `${h.id} shows both sides`);
-    const h = v.hand.find((x: any) => x.ok), cash = s.cash, no = v.no;
+    const h = v.hand.find((x: any) => x.ok), no = v.no;
     const r = act(s, { type: 'turf', id: h.id, i: no });
     assert.ok(!r.error, String(r.error));
-    /* time also passes, so allow a second of it */
-    assert.ok(Math.abs(cash - r.state.cash - h.cost) <= Math.max(5e4, cash * 0.002), `${h.id}: ${cash - r.state.cash} against ${h.cost}`);
+    /* the books, not the bank balance: salaries and bills also run while the founder is choosing */
+    assert.equal((s.led.cur.turf || 0) - (r.state.led.cur.turf || 0), h.cost, `${h.id} is charged once, at the price it showed`);
     assert.equal(act(r.state, { type: 'turf', id: h.id, i: no }).error, 'not now', 'a second tap does nothing');
     s = r.state;
   }
