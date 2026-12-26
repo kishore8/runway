@@ -10126,6 +10126,7 @@ function sidesOf(c: any, m?: any) {
     e.pro!.push(...f.pro);
     e.con!.push(...f.con);
   }
+  if (c.wear && S.rival) e.pro!.push(`${S.rival.n} is weaker for good`);
   e.build = !!c.build;
   const role =
     c.hire ||

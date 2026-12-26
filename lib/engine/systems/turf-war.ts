@@ -455,12 +455,15 @@ function answerBack() {
   const f = front(S.city)!,
     lean = leanNow(),
     s = turfStrength(),
-    r = Ans.reply(s, lean, { at: might(f), lean: S.rival?.real?.lean }, S.ansF || null, rng());
+    play = Ans.FS.filter((x) => wanting(t, x).length),
+    r = Ans.reply(s, lean, { at: might(f), lean: S.rival?.real?.lean }, S.ansF || null, rng(), play);
   if (!r) return;
   S.ansAt = mi + Ans.EVERY + (rng() < 0.5 ? 1 : 0);
   S.ansF = r.f;
   const top = Ans.main(lean),
-    best = Ans.FS.filter((x) => x !== r.f).reduce((a, b) => (s[b] > s[a] ? b : a));
+    /* the founder's best other thing that somebody on these streets wants */
+    other = play.filter((x) => x !== r.f),
+    best = (other.length ? other : Ans.FS.filter((x) => x !== r.f)).reduce((a, b) => (s[b] > s[a] ? b : a));
   push([{ f: r.f, v: Ans.blow(S.rival.str || 0.3) }], 'rival', `${S.rival.n} answered you`);
   (S.endQ = S.endQ || []).push(
     Ans.replyCard(r, { rival: S.rival.n, users: U().toLowerCase(), money, pay: Math.max(50000, Math.round((Math.max(mrr(), S.cash * 0.12) * 0.1) / 1000) * 1000), because: r.how === 'meet' ? Ans.proof(S.did, r.f) : Ans.proof(S.did, r.f, false) || (top ? Ans.proof(S.did, top) : null), top, best, event: S.mktEv?.on ? S.mktEv.title : '', habit: S.ansBy || null }),

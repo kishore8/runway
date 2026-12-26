@@ -49,11 +49,11 @@ type Them = { /** how strong it is over one thing, 0 to 1 */ at: (f: Focus) => n
  * likes a thing the founder has turned away from, will not leave the founder's favourite alone, and does not do the same
  * twice. Null when the founder has shown no direction.
  */
-export function reply(mine: Strength, lean: Lean, them: Them, last: Focus | null, roll: number): Reply | null {
+export function reply(mine: Strength, lean: Lean, them: Them, last: Focus | null, roll: number, /** what the districts in play want: nobody fights over anything else */ play: Focus[] = FS): Reply | null {
   const top = main(lean);
-  if (!top && !FS.some((f) => lean[f] <= -CLEAR)) return null;
+  if (!play.length || (!top && !FS.some((f) => lean[f] <= -CLEAR))) return null;
   const score = (f: Focus) => them.at(f) * 100 - mine[f] + (f === top ? 16 : -lean[f] * 1.6) + (them.lean ? them.lean[f] * 1.5 : 0) - (f === last ? 34 : 0);
-  const order = [...FS].sort((a, b) => score(b) - score(a)), f = roll < 0.75 ? order[0] : order[1];
+  const order = [...play].sort((a, b) => score(b) - score(a)), f = roll < 0.75 ? order[0] : order[1] || order[0];
   return { how: f === top ? 'meet' : 'gap', f };
 }
 /** How hard the first blow is: a strong rival hits harder, and it never decides a street by itself. */
@@ -96,7 +96,7 @@ export function replyCard(r: Reply, w: W): { title: string; text: string; nomore
     c: [
       { l: `Beat them at it (${w.money(w.pay)})`, ans: 'beat', fx: { cash: -w.pay }, turf: { f: r.f, v: v('beat', 9) }, con: seen('beat'), t: 'You put your best people and real money on it. By the end of the month they are the ones explaining themselves.' },
       { l: `Make ${THING[other]} the only thing people talk about`, ans: 'turn', fx: { morale: -4 }, turf: { f: other, v: v('turn', 7) }, con: [`they keep the ones who care most about ${r.f === 'name' ? 'a big name' : r.f === 'product' ? 'the product' : r.f}`, ...seen('turn')], t: 'You change what the argument is about. It costs the team three weekends.' },
-      { l: 'Let them spend, and wait', ans: 'wait', odds: tired('wait') ? 0.35 : 0.5, win: { fx: { hype: -2 }, wear: 1, t: 'They cannot keep it up. In the sixth week it quietly stops, and so do some of their people.' }, lose: { fx: { usersPct: -3 }, turf: { f: r.f, v: -6 }, t: `They keep it up. Some of your ${w.users} have stopped comparing.` }, pro: ['costs no money, and it wears them down if they cannot keep it up'], con: seen('wait') },
+      { l: 'Let them spend, and wait', ans: 'wait', odds: tired('wait') ? 0.35 : 0.5, win: { fx: { hype: -2 }, wear: 1, t: 'They cannot keep it up. In the sixth week it quietly stops, and so do some of their people.' }, lose: { fx: { usersPct: -3 }, turf: { f: r.f, v: -6 }, t: `They keep it up. Some of your ${w.users} have stopped comparing.` }, pro: ['costs no money'], con: seen('wait') },
     ],
   };
 }
