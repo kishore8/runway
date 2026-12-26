@@ -63,3 +63,9 @@ test('every city on the start screen has its own map, and those by the sea have 
     for (const [x, z] of L.sea) assert.ok(Math.max(Math.abs(x), Math.abs(z)) > 37, `${c}: the sea is on the campus`);
   }
 });
+test('the whole city fits on every screen, a tall phone too', () => {
+  for (const aspect of [0.46, 0.56, 0.75, 1, 1.6, 2.2]) for (const c of all) {
+    const across = Geo.standBack(aspect) * Math.tan((19 * Math.PI) / 180) * aspect, half = Math.max(...Geo.layout(c)!.rim.map(([x, z]) => Math.abs(x * Math.cos(Geo.VIEW.yaw) - z * Math.sin(Geo.VIEW.yaw))));
+    assert.ok(across > half - 3, `${c} at ${aspect}: sees ${across.toFixed(0)} of ${half.toFixed(0)}`);
+  }
+});

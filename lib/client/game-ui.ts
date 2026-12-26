@@ -12,8 +12,8 @@ import { marketPage, marketStrip } from './market-screen';
 import { racePick, raceRoad } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
-import { cityMap, wideDist } from './city-map';
-import { VIEW, hasMap, layout } from './city-geo';
+import { cityMap } from './city-map';
+import { VIEW, hasMap, layout, standBack } from './city-geo';
 import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
@@ -3228,7 +3228,7 @@ function setWide(on: boolean) {
 }
 /** From here on the view is the whole city. */
 const WIDEFROM = 125;
-const cityDist = () => wideDist((W.width || 16) / (W.height || 9));
+const cityDist = () => standBack((W.width || 16) / (W.height || 9));
 const maxDist = () => (W.real ? cityDist() * 1.2 : 160);
 function vidhanaSoudha() {
   const g = new THREE.Group(),

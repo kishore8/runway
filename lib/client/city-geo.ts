@@ -388,7 +388,7 @@ export function houses(L: Layout, R: number, keep: [number, number, number][] = 
 }
 
 /** The view from far away: how the board is turned and tilted when it opens. */
-export const VIEW = { yaw: 0.22, pitch: 0.92, x: -6, z: 12, near: 222, far: 400 };
+export const VIEW = { yaw: 0.22, pitch: 0.92, x: -6, z: 12, near: 222, far: 580 };
 export type Name = { n: string; w: number; h: number; x: number; y: number; z: number };
 /** Where a name is seen: across and down the screen, and how much larger it is for being nearer. */
 export const seen = (o: { x: number; y: number; z: number }) => {
@@ -425,3 +425,5 @@ export function settle(small: Name[], big: Name[]): Name[] {
 }
 /** About how wide a name is when its letters are drawn `h` high (city-map.ts measures the real one). */
 export const nameWidth = (n: string, h: number, pad = 0) => n.length * h * 0.33 + pad;
+/** How far back the camera stands to see the whole board, by the shape of the screen: a tall phone has to stand further back. */
+export const standBack = (aspect: number) => Math.min(VIEW.far, Math.max(VIEW.near, (NEAR + 41) / (0.344 * Math.max(0.3, aspect))));

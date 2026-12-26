@@ -7,7 +7,7 @@
  *
  * The roofs are the score: as many wear your colour as your share of that street.
  */
-import { NEAR, WIDE, around, houses, layout, inside, nearLine, VIEW, settle, wob, type Name, type P2 } from './city-geo.ts';
+import { WIDE, around, houses, layout, inside, nearLine, VIEW, settle, wob, type Name, type P2 } from './city-geo.ts';
 type Kit = {
   T: any; low: boolean; still: boolean;
   box: (w: number, h: number, d: number, c: any, x?: number, y?: number, z?: number, cast?: boolean) => any;
@@ -235,8 +235,6 @@ function tag(T: any, text: string, bg: string, fg: string, h: number) {
   o.renderOrder = 11;
   return o;
 }
-/** How far back the camera stands to see the whole board. */
-export const wideDist = (aspect: number) => Math.min(VIEW.far, Math.max(VIEW.near, (NEAR + 34) / (0.344 * Math.max(0.3, aspect))));
 
 /* ---- the landmarks: about two units across, scaled up where they stand ---- */
 function mark(k: Kit, kind: string) {
