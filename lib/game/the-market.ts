@@ -10,7 +10,7 @@ import type { GameEvent, GameState } from '@/lib/engine/core';
  */
 const db = () => adminClient();
 export type EventRow = MarketEvent & { reach: any; starts_at: string; ends_at: string; cancelled_at: string | null; created_at: string };
-export const EVENT_FIELDS = 'id,kind,title,body,up,down,pct,months,warn,turf,reach,starts_at,ends_at,cancelled_at,created_at';
+export const EVENT_FIELDS = 'id,kind,title,body,up,down,pct,months,warn,turf,aim,loans,source,reach,starts_at,ends_at,cancelled_at,created_at';
 let cache: { at: number; v: EventRow[] } | null = null;
 export const forgetMarket = () => { cache = null; };
 
@@ -26,7 +26,7 @@ async function recent(now: number): Promise<EventRow[]> {
   return cache.v;
 }
 export const isLive = (e: Pick<EventRow, 'starts_at' | 'ends_at' | 'cancelled_at'>, now: number) => !e.cancelled_at && Date.parse(e.starts_at) <= now && Date.parse(e.ends_at) > now;
-const plain = ({ id, kind, title, body, up, down, pct, months, warn, turf }: EventRow): MarketEvent => ({ id, kind, title, body, up, down, pct, months, warn, turf });
+const plain = ({ id, kind, title, body, up, down, pct, months, warn, turf, aim, loans }: EventRow): MarketEvent => ({ id, kind, title, body, up, down, pct, months, warn, turf, aim, loans });
 
 /** What a refresh needs: events to meet, and the one this company was warned about if it was taken back. Null when neither. */
 export async function marketFor(state: GameState, now = Date.now()): Promise<{ live: MarketEvent[]; gone: string[] } | null> {

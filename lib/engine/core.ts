@@ -7425,6 +7425,7 @@ function tick(dt: any, mode: any) {
       moraleStep();
       turfMonth();
       marketMonth__();
+      inStream('ahead', aheadMonth);
       becomeMonth();
       if (S.phase === 'over') return;
       if (S.insolv && S.phase === 'hq' && !offline) {
@@ -17795,7 +17796,7 @@ import { AGENDA, boardStep__, deskFor, inboxHire } from './systems/investor-memo
 export { trackInfo } from './systems/investor-memory.ts';
 /* ---------- the fight for the city, after HQ level 7: rules in turf.ts, the company's side in systems/turf-war.ts ---------- */
 import { becomeAct, becomeMonth, becomeOpen } from './systems/become.ts';
-import { marketMonth__, marketNews__, marketPrep } from './systems/the-market.ts';
+import { aheadMonth, marketMonth__, marketNews__, marketPrep } from './systems/the-market.ts';
 import {
   foeReports,
   foesFound,

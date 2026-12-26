@@ -15,7 +15,7 @@ export type Draft = Omit<MarketEvent, 'id'>;
 export const HOLD_MS = 10 * 60_000;
 /** Below this many losing companies an event would be about them and not about the market. */
 export const LEAST = 5;
-export type Reach = { all: number; up: number; down: number; other: number; risk: number };
+export type Reach = { all: number; up: number; down: number; other: number; risk: number; /** far ahead, in every trade; and companies with a loan */ ahead: number; owing: number };
 export const trades = () => SECTORS.filter((s: any) => !s.hidden).map((s: any) => ({ id: s.id as string, name: s.name as string }));
 
 export async function note(who: string, what: string, detail: object = {}, eventId?: string) {
@@ -25,12 +25,14 @@ export async function note(who: string, what: string, detail: object = {}, event
 export async function reach(d: Draft): Promise<Reach> {
   const l = landing({ side: 'down', pct: d.pct, months: d.months, prep: 'ride' });
   const { data, error } = await db().rpc('market_reach', { p_costs: l.costs, p_months: l.months });
-  if (error) throw new Error('Could not count the companies. Has migration 037 run?');
-  const o: Reach = { all: 0, up: 0, down: 0, other: 0, risk: 0 };
+  if (error) throw new Error('Could not count the companies. Have migrations 037 and 038 run?');
+  const o: Reach = { all: 0, up: 0, down: 0, other: 0, risk: 0, ahead: 0, owing: 0 };
   for (const r of (data || []) as any[]) {
     const n = Number(r.companies) || 0;
-    o.all += n;
-    if (d.down.includes(r.sector)) { o.down += n; o.risk += Number(r.at_risk) || 0; } else if (d.up.includes(r.sector)) o.up += n; else o.other += n;
+    o.all += n; o.ahead += Number(r.ahead) || 0; o.owing += Number(r.owing) || 0;
+    /* aimed at the strongest, only they lose; everyone else in those trades is left alone */
+    if (d.down.includes(r.sector) && d.aim === 'top') { const t = Number(r.ahead) || 0; o.down += t; o.other += n - t; o.risk += Number(r.ahead_at_risk) || 0; }
+    else if (d.down.includes(r.sector)) { o.down += n; o.risk += Number(r.at_risk) || 0; } else if (d.up.includes(r.sector)) o.up += n; else o.other += n;
   }
   return o;
 }
@@ -51,7 +53,7 @@ export async function send(d: Draft, by: { id: string; email: string }, now = Da
   const id = crypto.randomUUID();
   await note(by.email, 'sent', { ...d, reach: c.reach }, id);
   /* new companies meet a twist for four days and a boss event for ten, so people who play at weekends meet it too */
-  const { error } = await db().from('market_events').insert({ id, ...d, turf: d.turf || null, reach: c.reach, starts_at: new Date(now + HOLD_MS).toISOString(), ends_at: new Date(now + HOLD_MS + (d.kind === 'boss' ? 10 : 4) * 864e5).toISOString(), created_by: by.id });
+  const { error } = await db().from('market_events').insert({ id, ...d, turf: d.turf || null, aim: d.aim || 'all', loans: d.loans || 0, source: d.source || null, reach: c.reach, starts_at: new Date(now + HOLD_MS).toISOString(), ends_at: new Date(now + HOLD_MS + (d.kind === 'boss' ? 10 : 4) * 864e5).toISOString(), created_by: by.id });
   if (error) throw new Error('It was not sent. Try again.');
   forgetMarket();
   return { id };

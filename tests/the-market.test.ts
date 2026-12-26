@@ -28,7 +28,8 @@ test('the desk opens only when everything holds', () => {
 });
 
 /* ---- what may be sent ---- */
-const draft = Mk.IDEAS[4], by = { id: 'u', email: 'desk@example.com' };
+const idea = (t: string) => Mk.IDEAS.find((i) => i.title === t)!;
+const draft = idea('The money stops'), by = { id: 'u', email: 'desk@example.com' };
 const counts = (n: number) => { db.rpcs.market_reach = () => [{ sector: 'qcom', companies: n, at_risk: 2 }, { sector: draft.up[0], companies: 7, at_risk: 3 }, { sector: 'nope', companies: 4, at_risk: 4 }]; };
 beforeEach(() => { db.reset(); lib.forgetMarket(); });
 test('every idea can be sent as it is, and a one-sided or oversized one cannot', () => {
@@ -41,7 +42,7 @@ test('every idea can be sent as it is, and a one-sided or oversized one cannot',
 test('the preview counts the losing side, its risk, and nobody by name', async () => {
   counts(40);
   const r = await desk.check(draft);
-  assert.deepEqual(r, { wrong: [], reach: { all: 51, up: 7, down: 40, other: 4, risk: 2 } });
+  assert.deepEqual(r, { wrong: [], reach: { all: 51, up: 7, down: 40, other: 4, risk: 2, ahead: 0, owing: 0 } });
 });
 test('an event that would be about a handful of companies is refused', async () => {
   counts(1);
@@ -54,7 +55,7 @@ test('sending writes the log first, waits ten minutes, and one runs at a time', 
   assert.ok(r.id); const [e] = db.rows('market_events');
   assert.equal(Date.parse(e.starts_at) - t, desk.HOLD_MS);
   assert.equal(db.rows('market_log')[0].what, 'sent'); assert.equal(db.rows('market_log')[0].who, by.email);
-  assert.match((await desk.send(Mk.IDEAS[5], by, t)).wrong.join(' '), /still running/);
+  assert.match((await desk.send(idea('The price war to end price wars'), by, t)).wrong.join(' '), /still running/);
 });
 test('nothing is sent when the log cannot be written', async () => {
   counts(40); db.fail = (q) => (q.table === 'market_log' ? 'no' : null);
@@ -110,3 +111,56 @@ test('a boss event can bring every rival at once', () => {
   a = answer(news(a, [ev({ turf: 'attack', warn: 1 })]), 0); a = month(a);
   assert.ok(a.mkt.on); assert.ok(a.turf.at <= a.mi + 1); assert.equal(a.turf.peace, undefined);
 });
+
+/* ---- from the news ---- */
+const { fitIdeas } = await import('../lib/engine/news-ideas.ts');
+const story = { headline: 'RBI raises the repo rate', source_url: 'https://example.com/rbi', kind: 'twist', title: 'Loans get dearer', body: 'The repo rate goes up by a quarter point from Friday.', up: ['insure', 'coffee'], down: ['prop', 'ev'], pct: 7, months: 3, loans: 1, why: 'Homes and scooters are bought on loans.' };
+test('the news comes back as events that can be sent as they are', () => {
+  const [i] = fitIdeas({ ideas: [story] }, T); const { headline, why, ...d } = i;
+  assert.deepEqual(Mk.marketProblems(d, T), []); assert.equal(i.loans, 1); assert.equal(i.source, story.source_url);
+});
+test('a strange answer makes a tame draft or none', () => {
+  assert.deepEqual(fitIdeas(null, T), []); assert.deepEqual(fitIdeas({ ideas: 'x' }, T), []); assert.deepEqual(fitIdeas({ ideas: [null, 4, {}] }, T), []);
+  assert.equal(fitIdeas({ ideas: [{ ...story, source_url: 'javascript:alert(1)' }] }, T).length, 0, 'no story to check, no event');
+  assert.equal(fitIdeas({ ideas: [{ ...story, down: ['everyone'] }] }, T).length, 0);
+  const [w] = fitIdeas({ ideas: [{ ...story, pct: 900, months: 99, loans: 40, up: ['prop', 'coffee'], title: '<b>' + 'Dear '.repeat(40) }] }, T);
+  assert.equal(w.pct, 10); assert.equal(w.months, 3); assert.equal(w.loans, Mk.LOANS); assert.deepEqual(w.up, ['coffee']); assert.ok(w.title.length <= 70 && !w.title.includes('<'));
+});
+test('when rates move, a company with a loan pays more, and one without does not notice', () => {
+  const s = co(); s.loans = [{ k: 'debt', emi: 100000, share: 0, left: 5000000 }];
+  let a = news(s, [ev({ up: ['coffee'], down: ['shoes'], loans: 2, warn: 1 })]); assert.ok(a.mkt); assert.match(a.inbox[0].text + a.inbox.at(-1).text, /loan payments/);
+  a = month(a); assert.equal(a.loans[0].emi, Math.round(100000 * (1 + 2 * Mk.POINT)));
+  const free = co(); free.loans = []; assert.ok(!news(free, [ev({ up: ['coffee'], down: ['shoes'], loans: 2 })]).mkt);
+});
+
+/* ---- too far ahead ---- */
+const Ahead = await import('../lib/engine/ahead.ts');
+test('one rule says who is far ahead', () => {
+  const b = { net: 10, costs: 100, cash: 1800, held: 0, crowns: 0 };
+  assert.equal(Ahead.levelOf(b), 1); assert.equal(Ahead.levelOf({ ...b, cash: 1799 }), 0); assert.equal(Ahead.levelOf({ ...b, net: -1 }), 0);
+  assert.equal(Ahead.levelOf({ ...b, held: 6 }), 2); assert.equal(Ahead.levelOf({ ...b, crowns: 1 }), 3);
+});
+test('an event for the strongest leaves everybody else in the trade alone', () => {
+  const e = { up: ['coffee'], down: ['upi'], aim: 'top' as const };
+  assert.equal(Mk.sideOf(e, 'upi', 1), 'down'); assert.equal(Mk.sideOf(e, 'upi', 0), 'none'); assert.equal(Mk.sideOf({ ...e, aim: 'all' }, 'upi', 0), 'down');
+});
+test('every hard card has a price on every answer, gets harder further ahead, and never takes more than its cap', () => {
+  for (const id of Ahead.DECK) {
+    const at = (level: number) => Ahead.hardCard(id, { co: 'A', rival: 'R', person: 'P', users: 'users', money: String, bill: 1e9, cash: 1e8, level, fight: true });
+    const cost = (c: any) => JSON.stringify([c.fx, c.shock?.pct > 0 ? -1 : 0, c.turf, c.lose?.fx]).includes('-');
+    assert.equal(at(1).c.length, 3);
+    for (const c of at(3).c) { assert.ok(cost(c), `${id}: ${c.l}`); for (const o of [c, c.win, c.lose]) if (o?.fx?.cash) assert.ok(-o.fx.cash <= 1e8 * Ahead.CAP + 1e4, `${id}: ${c.l}`); }
+    assert.notEqual(JSON.stringify(Ahead.hardCard(id, { co: 'A', rival: 'R', person: 'P', users: 'users', money: String, bill: 1e6, cash: 1e9, level: 1, fight: true })), JSON.stringify(Ahead.hardCard(id, { co: 'A', rival: 'R', person: 'P', users: 'users', money: String, bill: 1e6, cash: 1e9, level: 3, fight: true })));
+  }
+  const seen: any[] = []; for (let k = 0; k < 40; k++) { const n = Ahead.nextCard(seen, false, (k * 0.37) % 1); assert.notEqual(n, 'alliance'); assert.notEqual(n, seen.at(-1)); seen.push(n); }
+});
+test('it takes half a year of being ahead, one comes, and then it waits; a company that is not ahead meets none', () => {
+  const turn = (n: number, cash: number) => { const s = co(); s.cash = cash; s.fin.months.at(-1).net = 1; s.ahead = { n, at: 0, seen: [] }; const r = month(s); return { r, hard: [r.pending?.e, ...(r.endQ || [])].filter((e: any) => e?.ahead) }; };
+  /* the first month end settles the cash that was put in, so the company is ahead from the second */
+  const s = turn(Ahead.AFTER, 5e10).r; s.cash = 5e10; s.ahead = { n: Ahead.AFTER, at: 0, seen: [] };
+  const r = month(quietly(s)), hard = [r.pending?.e, ...(r.endQ || [])].filter((e: any) => e?.ahead);
+  assert.equal(hard.length, 1, JSON.stringify(r.ahead)); assert.equal(r.ahead.at, r.mi);
+  const again = month(quietly(r)); assert.equal([again.pending?.e, ...(again.endQ || [])].filter((e: any) => e?.ahead).length, 0);
+  assert.equal(turn(Ahead.AFTER, 1e6).hard.length, 0); assert.equal(turn(0, 5e10).hard.length, 0);
+});
+function quietly(s: any) { s = structuredClone(s); s.pending = null; s.pendingEv = null; s.endQ = []; return s; }

@@ -1,23 +1,28 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { desk } from '@/lib/game/desk-auth';
-import { check, note, overview, send, takeBack } from '@/lib/game/market-desk';
+import { newsIdeas } from '@/lib/ai/desk-news';
+import { check, note, overview, send, takeBack, trades } from '@/lib/game/market-desk';
 import { sendNews, stopNews } from '@/lib/game/send-news';
 import { limited, ipOf } from '@/lib/http/rate';
 
 export const dynamic = 'force-dynamic';
+// reading the news takes up to 50 seconds; everything else here is quick
+export const maxDuration = 60;
 
 const Draft = z.object({
   kind: z.enum(['twist', 'boss']), title: z.string().trim().max(70), body: z.string().trim().max(300),
   up: z.array(z.string().max(20)).max(40), down: z.array(z.string().max(20)).max(40),
   pct: z.number().int(), months: z.number().int(), warn: z.number().int(),
   turf: z.enum(['attack', 'price', 'service', 'product', 'name']).nullish(),
+  aim: z.enum(['all', 'top']).optional(), loans: z.number().int().min(-3).max(3).optional(), source: z.string().max(410).nullish(),
 }).strict();
 const Body = z.discriminatedUnion('op', [
   z.object({ op: z.literal('signin') }),
   z.object({ op: z.literal('signout') }),
   z.object({ op: z.literal('setup') }),
   z.object({ op: z.literal('code'), factor: z.string().uuid(), code: z.string().regex(/^\d{6}$/) }),
+  z.object({ op: z.literal('news-ideas') }),
   z.object({ op: z.literal('preview'), draft: Draft }),
   z.object({ op: z.literal('send'), draft: Draft }),
   z.object({ op: z.literal('back'), id: z.string().uuid() }),
@@ -71,6 +76,11 @@ export async function POST(req: Request) {
   /* everything below reads or changes the game: nothing gets past this line without the list, the clean account and a fresh code */
   if (d.step !== 'open') return no('Sign in to the desk again.', 403);
   try {
+    if (b.op === 'news-ideas') {
+      if (await limited('desk-news', 12, 3600_000)) return no('That is a lot of news for one hour. Try again later.', 429);
+      const today = new Intl.DateTimeFormat('en-IN', { dateStyle: 'long', timeZone: 'Asia/Kolkata' }).format(new Date());
+      return NextResponse.json({ ideas: await newsIdeas(today, trades()) });
+    }
     if (b.op === 'preview') return NextResponse.json(await check({ ...b.draft, turf: b.draft.turf || null }));
     if (b.op === 'send') {
       const r = await send({ ...b.draft, turf: b.draft.turf || null }, d.user!);
