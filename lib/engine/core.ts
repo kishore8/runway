@@ -17825,6 +17825,7 @@ import { becomeAct, becomeMonth, becomeOpen } from './systems/become.ts';
 import { aheadMonth, marketMonth__, marketNews__, marketPrep } from './systems/the-market.ts';
 import {
   foeReports,
+  rivalNow,
   foesFound,
   founderMove__,
   turfAct__,
@@ -20602,17 +20603,24 @@ export function marketNews(state: GameState, x: { live: any[]; gone: string[] },
   return r;
 }
 /** Copies of other players' companies this one could meet, and news of its own copy in other cities (lib/game/foes.ts). */
-export function meetFoes(state: GameState, x: { found?: any[]; reports?: any[] }, now: number) {
+export function meetFoes(state: GameState, x: { found?: any[]; reports?: any[]; rival?: any }, now: number) {
   bind(clone(state));
   const ts = S.ts;
   if (S.phase === 'hq' && S.turf) {
     if (x.found?.length) foesFound(x.found);
     if (x.reports?.length) foeReports(x.reports);
+    if (x.rival) rivalNow(x.rival);
   }
   const r = finish(now);
   S.ts = ts;
   return r;
 }
+/** The trades that are the same kind of business as this one, itself first: they can be each other's rivals. */
+export const kin = (sector: string): string[] => {
+  const of = (id: string) => archFor(id, SECTORS.find((x) => x.id === id)?.base),
+    a = of(sector);
+  return [sector, ...SECTORS.map((x) => x.id).filter((id) => id !== sector && of(id) === a)];
+};
 /** How this company fights, for the server to show to other players' cities; null until it has a fight of its own. */
 export function rivalCopy(state: GameState) {
   bindView(state);

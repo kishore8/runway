@@ -12,6 +12,7 @@
 import { M, QUIET, S, setM } from '../state.ts';
 import * as Link from '../link.ts';
 import * as Turf from '../turf.ts';
+import * as Ans from '../answers.ts';
 import * as Foes from '../foes.ts';
 import { BUY_AT, CHEST, FM, PEACE, buyPrice, trick, type FounderMove, type TrickId } from '../founder-moves.ts';
 import {
@@ -79,10 +80,22 @@ const might = (f: Front) => {
   return (d: Turf.Focus) => Foes.mightAt({ ...x, str: x.str || 0.3 }, d);
 };
 const likes = (f: Front) => foe(f).real?.moves || [];
+/** What the last half year of decisions was about. */
+const leanNow = () => Ans.leanOf(S.did, S.mi || 0);
+/** Every decision is remembered, whether or not a street in play cares about it (answers.ts). */
+function note(list: Link.Push[], what: string, chosen = false) {
+  const mi = S.mi || 0;
+  if (S.phase === 'hq' && list.length) S.did = Ans.remember(S.did, list.filter((p) => Math.abs(p.v) >= Link.LEAST).map((p) => ({ f: p.f, v: p.v, mi, t: Ans.said(what), ...(chosen ? { c: 1 as const } : {}) })), mi);
+}
+/** How the months before it change a market event, and the sentence that says so. */
+export function readEvent(side: 'up' | 'down' | 'none', about?: string | null): { read?: number; because?: string } {
+  const r = Ans.readFor(leanNow(), side, about);
+  return r.f ? { read: r.k, because: Ans.readWhy(r, side, Ans.proof(S.did, r.f, !!r.up)) } : {};
+}
 /** Who comes next: a real founder's company when the server knows a fair one, an invented one otherwise. */
 function newFoe(c: string, str: number): Foes.Foe {
   const taken = [S.co, ...fronts().map((x) => foe(x).n)],
-    real = Foes.pick(S.foes, c, str, taken);
+    real = Foes.pick(S.foes, c, str, taken, S.sector);
   if (real) {
     S.foes = S.foes.filter((x: any) => x.id !== real.id);
     /* it is as strong as it really is, but never far from what this rival would have been */
@@ -134,7 +147,9 @@ export function turfMonth__() {
   /* months of bad service reach the board only once the company is big enough to have one that worries */
   if (Turf.full(S.turf)) neglected(S.turf);
   for (const f of fronts()) if (!(f.t.peace && f.t.peace > mi)) drift(f);
+  if (S.turf && S.turf.wins + S.turf.losses >= 1) takeOver();
   tricks();
+  answerBack();
   /* one more city at a time, once home has been fought over for a while */
   if (S.turf && Turf.full(S.turf) && S.turf.wins + S.turf.losses >= 2 && mi - (S.frontAt ?? -99) >= 4) {
     const c = (S.cities || []).find((x: string) => x !== S.city && !front(x) && Turf.has(x) && cityL(x) >= BRANCH.office);
@@ -150,6 +165,18 @@ export function turfMonth__() {
       log(`${foe(f).n} will come for ${nameOf(f, f.t.next)}${f.home ? '' : `, ${f.c},`} next month. It starts with ${Turf.MOVES[f.t.plan[0]].a}.`, 'bad');
 }
 const REAL = 'It is a company built by another player, and it fights the way its founder does.';
+/** A real founder's company takes the invented rival's place, as soon as the server knows a fair one and the fight has
+    begun. A former teammate's company is a better story than either, and so is the giant: those stay. */
+function takeOver() {
+  const was = S.rival?.n;
+  if (!was || S.rival.fr || S.rival.real || S.rival.giant || !S.foes?.length || S.turf?.b || S.turf?.due) return false;
+  const x = newFoe(S.city, S.rival.str || 0.3);
+  if (!x.real) return false;
+  crownRival(x);
+  log(`${x.n} has bought ${was}. ${REAL}`, 'bad');
+  inboxAdd({ title: `${x.n} has bought ${was}`, from: 'Market news', text: `${REAL} From now on, what they decide moves your city, and what you decide moves theirs.` });
+  return true;
+}
 /* the headquarters has grown, and so has the part of the city it can fight for */
 function wider(n: number, theirs = false) {
   const f = front(S.city)!,
@@ -157,19 +184,11 @@ function wider(n: number, theirs = false) {
     more = Turf.grow(f.t, f.c, n, turfStrength(), might(f), rng);
   if (!more.length) return;
   const names = more.map((d) => d.n).join(' and ');
+  if (n < 8) takeOver();
   log(swept ? `You hold every district you fought for, so ${S.rival.n} has opened in ${names}.` : theirs ? `${S.rival.n} has opened in ${names}. The fight has a new front, whatever the size of your headquarters.` : `Your headquarters has grown, and so has the fight: ${names} ${more.length === 1 ? 'is' : 'are'} in play now.`, theirs ? 'bad' : 'good');
   if (theirs) inboxAdd({ title: `${S.rival.n} has opened in ${names}`, from: S.rival.n, text: swept ? `Keep those streets. We found a better one: ${names}. Come and see it before everybody there knows our name.` : `We did not wait for you to finish your building. We are in ${names} now, and it is going well.` });
   if (n < 8) return;
-  /* the whole city. A real founder's company takes the old rival's place, when the server knows a fair one. A former
-     teammate's company is a better story than either, so it always stays */
-  const was = S.rival.n;
-  if (!S.rival.fr && S.foes?.length) {
-    const x = newFoe(f.c, S.rival.str || 0.3);
-    if (x.real) {
-      crownRival(x);
-      log(`${x.n} has bought ${was}. ${REAL}`, 'bad');
-    }
-  }
+  takeOver();
   inboxAdd({ title: `${S.rival.n} wants all of ${f.c}`, from: S.rival.n, text: `So the tower is finished. It is a good tower. You can see every district we are about to take from the top of it.${S.rival.real ? ` (${REAL})` : ''}` });
   celebrate('turf', `All of ${f.c} is in play`, `Eight districts. Hold them all and ${S.rival.n} is gone.`);
 }
@@ -428,6 +447,33 @@ function tricks() {
   const pay = Math.max(50000, Math.round((Math.max(mrr(), S.cash * 0.12) * 0.06) / 1000) * 1000);
   (S.endQ = S.endQ || []).push({ ...trick(id, { rival: S.rival.n, person: who?.n || '', users: U(), money, pay }), trick: 1 });
 }
+/** Every few months the rival answers what this founder has been deciding (answers.ts). */
+function answerBack() {
+  const t: Turf.Turf = S.turf,
+    mi = S.mi || 0;
+  if (!t || t.b || t.due || mi < (S.ansAt ?? 0) || (t.peace && t.peace > mi) || S.endQ?.length || S.pendingEv || t.at - mi === 1) return;
+  const f = front(S.city)!,
+    lean = leanNow(),
+    s = turfStrength(),
+    r = Ans.reply(s, lean, { at: might(f), lean: S.rival?.real?.lean }, S.ansF || null, rng());
+  if (!r) return;
+  S.ansAt = mi + Ans.EVERY + (rng() < 0.5 ? 1 : 0);
+  S.ansF = r.f;
+  const top = Ans.main(lean),
+    best = Ans.FS.filter((x) => x !== r.f).reduce((a, b) => (s[b] > s[a] ? b : a));
+  push([{ f: r.f, v: Ans.blow(S.rival.str || 0.3) }], 'rival', `${S.rival.n} answered you`);
+  (S.endQ = S.endQ || []).push(
+    Ans.replyCard(r, { rival: S.rival.n, users: U().toLowerCase(), money, pay: Math.max(50000, Math.round((Math.max(mrr(), S.cash * 0.12) * 0.1) / 1000) * 1000), because: r.how === 'meet' ? Ans.proof(S.did, r.f) : Ans.proof(S.did, r.f, false) || (top ? Ans.proof(S.did, top) : null), top, best, event: S.mktEv?.on ? S.mktEv.title : '', habit: S.ansBy || null }),
+  );
+}
+/** What the founder of the rival company has decided since we last looked: their decisions move this city too. */
+export function rivalNow(x: any) {
+  const c = Foes.clean(x), me = S.rival?.real;
+  if (!c || !me || me.id !== c.id || !home()) return;
+  const was = Ans.cleanLean(me.lean), now = Ans.cleanLean(c.lean), moved = Ans.FS.map((f) => ({ f, v: Math.max(-5, Math.min(5, (now[f] - was[f]) * 0.4)) })).filter((p) => Math.abs(p.v) >= Link.LEAST).sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0];
+  S.rival.real = { ...me, s: c.s, lean: now, moves: Foes.asFoe(c).real!.moves, ...(typeof x.seen === 'string' ? { seen: x.seen.slice(0, 40) } : {}) };
+  if (moved) push([moved], 'rival', `${S.rival.n}: ${moved.v > 0 ? 'months of work on' : 'less and less on'} ${Ans.doing(moved.f)}`);
+}
 /* ---- one brain: every decision reaches the street (link.ts) ---- */
 /** The showdown one month away, for what matters most (focus.ts). */
 export function fightNext() {
@@ -454,14 +500,24 @@ export function push(list: Link.Push[], by: Link.By, title: string): Link.Moved[
 }
 /** Running the company is a decision too: a lab, a price, a new colleague, a product that ships. */
 export function turfDid(list: Link.Push[], what: string) {
-  if (!QUIET && home() && list.length) push(list.filter((p) => Math.abs(p.v) >= Link.LEAST), 'you', what);
+  if (QUIET || !list.length) return;
+  note(list, what);
+  if (home()) push(list.filter((p) => Math.abs(p.v) >= Link.LEAST), 'you', what);
 }
 /** The role of the person who leaves with this answer, if somebody does. */
 const goes = (c: any, pid: any) => (c.act === 'leave' && pid ? (S.ppl || []).find((p: any) => p.id === pid)?.role : undefined);
 /** An answer was given. `r` is how it turned out. Returns the sentence for the result. */
 export function feedFight(c: any, r: any, title: string, text = '', pid?: any): string {
-  if (QUIET || !home() || !c || Link.grave(title, text)) return '';
-  const out = push(Link.pushes({ ...c, ...(r || {}), turf: r?.turf || c.turf, leave: goes(c, pid) }, priceNow()), 'you', c.l || title);
+  if (QUIET || !c || S.phase !== 'hq' || Link.grave(title, text)) return '';
+  if (c.ans) {
+    S.ansBy = c.ans;
+    /* they spent it for nothing */
+    if (r?.wear && S.rival) S.rival.str = Math.max(0.1, Math.round(((S.rival.str || 0.3) - 0.05) * 100) / 100);
+  }
+  const list = Link.pushes({ ...c, ...(r || {}), turf: r?.turf || c.turf, leave: goes(c, pid) }, priceNow());
+  note(list, c.l || title, !!c.l);
+  if (!home()) return '';
+  const out = push(list, 'you', c.l || title);
   return out.map((p) => `${p.d} ${/ and /.test(p.d) ? 'lean' : 'leans'} to ${p.v > 0 ? 'you' : S.rival.n}.`).join(' ');
 }
 /** Is the card on screen one of the serious ones? */
@@ -488,7 +544,7 @@ export function turfOpens(lvl: number): string[] {
 export function turfCopy() {
   if (!S?.turf || S.phase !== 'hq') return null;
   const s = turfStrength();
-  return { co: Foes.cleanName(S.co), city: S.city, sector: S.sector, s, str: Foes.strengthOf(s, S.turf.crowns), plays: Foes.favourites(S.turf.used) };
+  return { co: Foes.cleanName(S.co), city: S.city, sector: S.sector, s, str: Foes.strengthOf(s, S.turf.crowns), plays: Foes.favourites(S.turf.used), lean: leanNow() };
 }
 /** Does this company need copies to meet? Asked before the database is. */
 export const wantsFoes = (s: any) => s?.phase === 'hq' && !!s.clim && !!s.turf && !(s.foes?.length >= 2);

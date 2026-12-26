@@ -31,7 +31,7 @@ export type MarketEvent = {
   source?: string | null;
 };
 /** What a company carries while an event is coming or running. */
-export type InMarket = MarketEvent & { side: Side; at: number; on?: 1; until?: number; prep?: Prep; v0?: number };
+export type InMarket = MarketEvent & { side: Side; at: number; on?: 1; until?: number; prep?: Prep; v0?: number; /** what the months before it did to how it lands (answers.ts), and why */ read?: number; because?: string };
 
 export const LIMIT = { twist: { pct: [3, 10], months: [2, 3] }, boss: { pct: [10, 25], months: [3, 5] }, warn: [1, 2] } as const;
 /** The most one event may take from a company, whatever was typed on the desk. */
@@ -67,13 +67,13 @@ export function marketProblems(e: Omit<MarketEvent, 'id'>, trades: string[]): st
 export const sideOf = (e: Pick<MarketEvent, 'up' | 'down' | 'aim'>, sector: string, ahead = 0): Side => (e.down.includes(sector) ? (e.aim === 'top' && !ahead ? 'none' : 'down') : e.up.includes(sector) ? 'up' : 'none');
 
 /** How it lands: running costs for some months, and customers and share price on the day. Percentages. */
-export function landing(e: Pick<InMarket, 'side' | 'pct' | 'months' | 'prep'>): { costs: number; months: number; users: number; px: number } {
+export function landing(e: Pick<InMarket, 'side' | 'pct' | 'months' | 'prep' | 'read'>): { costs: number; months: number; users: number; px: number } {
   if (e.side === 'none') return { costs: 0, months: 0, users: 0, px: 0 };
   if (e.side === 'down') {
-    const k = e.prep === 'half' ? 0.5 : e.prep === 'turn' ? 0.75 : 1;
+    const k = (e.prep === 'half' ? 0.5 : e.prep === 'turn' ? 0.75 : 1) * (e.read || 1);
     return { costs: Math.round(cl(e.pct * k, 1, CAP.costs)), months: e.months, users: -r1(cl(e.pct * 0.35 * k * (e.prep === 'turn' ? 0.3 : 1), 0, CAP.users)), px: -r1(cl(e.pct * 0.4 * k, 0, CAP.px)) };
   }
-  const k = e.prep === 'push' ? 1.7 : e.prep === 'lock' ? 0.6 : 1;
+  const k = (e.prep === 'push' ? 1.7 : e.prep === 'lock' ? 0.6 : 1) * (e.read || 1);
   return { costs: -Math.round(cl(e.pct * 0.4 * k, 1, 18)), months: e.months * (e.prep === 'lock' ? 2 : 1), users: r1(cl(e.pct * 0.3 * k, 0, 12)), px: r1(cl(e.pct * 0.3 * k, 0, 10)) };
 }
 
@@ -81,10 +81,10 @@ type Standing = { co: string; users: string; costs: number; rival: string; money
 const months = (n: number) => (n === 1 ? 'one month' : n === 2 ? 'two months' : `${n} months`);
 const say = (l: ReturnType<typeof landing>, users: string) => `running costs ${l.costs > 0 ? 'up' : 'down'} ${Math.abs(l.costs)}% for ${months(l.months)}, and ${Math.abs(l.users)}% ${l.users < 0 ? 'fewer' : 'more'} ${users}`;
 /** The warning, as a decision. Null for a trade it does not touch: that one only reads about it. */
-export function warning(e: MarketEvent, side: Side, w: Standing): any | null {
+export function warning(e: MarketEvent & Pick<InMarket, 'read' | 'because'>, side: Side, w: Standing): any | null {
   if (side === 'none') return null;
   const at = (prep: Prep) => say(landing({ ...e, side, prep }), w.users), third = (k: number) => Math.max(1000, Math.round((w.costs * k) / 1000) * 1000);
-  const base = { title: e.title, text: `${e.body} It arrives in ${months(e.warn)}.`, nomore: 1, market: 1, why: `Why now: The Market sent this to everybody. ${side === 'down' ? (e.aim === 'top' ? 'It is hardest on companies as far ahead as yours.' : 'Your trade is one that loses from it.') : 'Your trade is one that wins from it.'}` };
+  const base = { title: e.title, text: `${e.body} It arrives in ${months(e.warn)}.${e.because ? ` ${e.because}` : ''}`, nomore: 1, market: 1, why: `Why now: The Market sent this to everybody. ${side === 'down' ? (e.aim === 'top' ? 'It is hardest on companies as far ahead as yours.' : 'Your trade is one that loses from it.') : 'Your trade is one that wins from it.'}` };
   if (side === 'down') {
     const c = third(0.8);
     return { ...base, c: [

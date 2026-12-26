@@ -13,7 +13,7 @@ import * as Turf from '../turf.ts';
 import * as Ahead from '../ahead.ts';
 import { U, emit, empireInfo, inboxAdd, log, mcapNow, money, mrr, opsCost, rng, tradeHit } from '../core.ts';
 import { celebrate } from './cast.ts';
-import { push } from './turf-war.ts';
+import { push, readEvent } from './turf-war.ts';
 
 const worth = () => {
   try {
@@ -68,8 +68,9 @@ export function marketNews__(live: Mk.MarketEvent[], gone: string[]) {
     inboxAdd({ title: e.title, from: 'The Market', text: `${e.body} It is not aimed at your trade. Watch who it is aimed at.` });
     return;
   }
-  S.mktEv = { ...e, side, at: mi + e.warn };
-  const card = Mk.warning(e, side, { co: S.co, users: U().toLowerCase(), /* a share of the bank when that is larger, so getting ready is felt at any size */ costs: Math.max(50000, opsCost(), S.cash * 0.08), rival: S.rival?.n || '', money });
+  /* the months before it decide how it lands */
+  S.mktEv = { ...e, side, at: mi + e.warn, ...readEvent(side, e.turf) };
+  const card = Mk.warning(S.mktEv, side, { co: S.co, users: U().toLowerCase(), /* a share of the bank when that is larger, so getting ready is felt at any size */ costs: Math.max(50000, opsCost(), S.cash * 0.08), rival: S.rival?.n || '', money });
   if (card) setM({ k: 'event', e: card });
   else inboxAdd({ title: e.title, from: 'The Market', text: `${e.body} Your own trade is safe, but ${[e.turf && S.turf ? Mk.TURF[e.turf] : '', owes ? `your loan payments ${e.loans! > 0 ? 'go up' : 'come down'}` : ''].filter(Boolean).join(', and ')}, in ${e.warn === 1 ? 'one month' : 'two months'}.` });
 }
@@ -126,6 +127,16 @@ function land(k: Mk.InMarket) {
   }
   /* the rival stands in the same weather. Whoever got ready for it gains on the one who did not */
   if (t && k.side === 'down') push(k.prep === 'half' || k.prep === 'turn' ? [{ f: 'service', v: 5 }, { f: 'price', v: 4 }] : [{ f: 'service', v: -4 }, { f: 'price', v: -4 }], 'market', k.title);
+  /* the people who have to live through it: told in time, or finding out on the day */
+  if (k.side === 'down') S.morale = Math.max(0, Math.min(100, S.morale + (k.prep === 'half' ? 3 : k.prep === 'ride' || !k.prep ? -5 : 0)));
+  /* the rival is in the same trade: one that never looked after its customers is caught out too */
+  if (t && k.side === 'down' && S.rival) {
+    const real = S.rival.real?.s?.service, ready = real != null ? real >= 55 : (S.rival.str || 0.3) >= 0.5;
+    if (!ready) {
+      S.rival.str = Math.max(0.1, Math.round(((S.rival.str || 0.3) - 0.04) * 100) / 100);
+      log(`${S.rival.n} was not ready for it either, and is weaker for it.`, 'good');
+    }
+  }
   emit({ t: 'mkt', on: 'hit', id: k.id, v0: k.v0, side: k.side, prep: k.prep || '' });
   if (k.side !== 'none')
     log(
@@ -139,5 +150,5 @@ export function marketView() {
   if (!k || S.phase !== 'hq') return null;
   const mi = S.mi || 0,
     l = Mk.landing(k);
-  return { id: k.id, kind: k.kind, title: k.title, body: k.body, side: k.side, on: !!k.on, in: Math.max(0, k.at - mi), left: Math.max(0, (k.until || 0) - mi), prep: k.prep || '', costs: l.costs, users: l.users, turf: k.turf ? Mk.TURF[k.turf] : '', now: k.on ? Mk.grew(k.v0 || 0, worth()) : 0 };
+  return { id: k.id, kind: k.kind, title: k.title, body: k.body, side: k.side, on: !!k.on, in: Math.max(0, k.at - mi), left: Math.max(0, (k.until || 0) - mi), prep: k.prep || '', because: k.because || '', costs: l.costs, users: l.users, turf: k.turf ? Mk.TURF[k.turf] : '', now: k.on ? Mk.grew(k.v0 || 0, worth()) : 0 };
 }

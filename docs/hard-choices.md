@@ -184,3 +184,12 @@ After two showdowns won, the founder picks one of three paths for good (`lib/eng
 ## Too far ahead
 
 A company that made money last month and has 18 months of costs in the bank is ahead (`levelOf` in `lib/engine/ahead.ts`; `market_reach` in migration 038 counts the same thing for the desk, so change both together). After half a year of that it meets a hard card every five to eight months: an inquiry, a walkout, a price cap. Every answer costs something, the most any of them takes is 22% of the bank, and a company that is not ahead never sees one.
+
+## The rival answers (campus)
+
+Every decision about price, service, product or a name is remembered for six months (`S.did`, `lib/engine/answers.ts`). Every
+three or four months the rival answers that direction: it meets the founder where they are winning, or goes where they are
+not looking. Its first blow lands before the card opens; the card is what the founder does about it. It quotes an answer only
+if the founder really gave it (`c: 1`), never a building or a price. The same reply twice running is worth half. When the
+rival is another player's company, that player's own strengths and recent decisions choose the answer, and nothing is ever
+said in that person's name.
