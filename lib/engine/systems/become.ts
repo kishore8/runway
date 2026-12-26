@@ -97,8 +97,8 @@ export function becomeAct(a: any) {
       return;
     }
     if (S.be || !S.turf || S.phase !== 'hq' || !B.PATH_IDS.includes(id as B.Path) || (M && M.k !== 'become')) return 'not now';
-    /* the house goes where the company is strongest */
-    const d = Object.keys(S.turf.d).sort((x, y) => S.turf.d[y] - S.turf.d[x])[0];
+    /* the house goes where the company is strongest, but not in the two districts beside the city's own monument */
+    const d = Turf.CITIES[S.city].slice(0, 6).map((x) => x.id).sort((x, y) => S.turf.d[y] - S.turf.d[x])[0];
     S.be = { p: id as B.Path, at: S.mi || 0, d, lvl: 1, marks: {} };
     if (M) setM(null);
     log(`${S.co} has chosen what to become: ${words().n.toLowerCase()}. The first floor of ${words().house} goes up in ${name(d)}.`, 'good');
