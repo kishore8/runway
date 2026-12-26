@@ -21,10 +21,13 @@ function ring(v: View, { esc }: Kit) {
 }
 
 const SIDE: Record<string, string> = { you: 'Yours', open: 'Contested' };
+/* what the streets bring in, in money: yours add to the month's sales, theirs take from it (lib/engine/turf.ts, earn) */
+const signed = (n: number, money: Kit['money']) => `<span class="${n > 0 ? 'up' : n < 0 ? 'dn' : ''}">${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n))} a month</span>`;
+const total = (v: View) => v.you * v.pays - v.them * v.takes;
 export function turfStrip(v: View, k: Kit) {
-  const { esc } = k;
+  const { esc, money } = k;
   const when = v.in <= 0 ? 'any day now' : v.in === 1 ? 'next month' : `in ${v.in} months`;
-  return `<button type="button" class="tf-strip${v.in <= 1 ? ' hot' : ''}" data-act="turf"><span class="tf-pips" aria-hidden="true">${v.list.filter((d: any) => !d.locked).map((d: any) => `<i class="${d.side}${d.next ? ' next' : ''}"></i>`).join('')}</span><span class="tf-say"><b>${v.home ? '' : `${esc(v.city)}: `}${v.you} of ${v.n} districts yours</b> <span>${esc(v.rival)} comes for ${esc(v.next)} ${when}</span></span><span class="tf-go">Map</span></button>${
+  return `<button type="button" class="tf-strip${v.in <= 1 ? ' hot' : ''}" data-act="turf"><span class="tf-pips" aria-hidden="true">${v.list.filter((d: any) => !d.locked).map((d: any) => `<i class="${d.side}${d.next ? ' next' : ''}"></i>`).join('')}</span><span class="tf-say"><b>${v.home ? '' : `${esc(v.city)}: `}${v.you} of ${v.n} districts yours${v.pays && total(v) ? ` · ${signed(total(v), money)}` : ''}</b> <span>${esc(v.rival)} comes for ${esc(v.next)} ${when}</span></span><span class="tf-go">Map</span></button>${
     v.low > 0
       ? `<p class="tf-low" role="status"><b>Service is failing.</b> Customers leave every month it stays under 30.${v.voteIn ? ` The board votes in ${v.voteIn} month${v.voteIn === 1 ? '' : 's'}.` : ' The board has lost patience.'}</p>`
       : ''
@@ -52,15 +55,16 @@ function founderMoves(v: View, { esc, money }: Kit) {
   }</div>`;
 }
 export function turfMap(v: View, k: Kit, become = '', seeIt = '') {
-  const { esc } = k,
+  const { esc, money } = k,
     arrow = (n: number) => (n > 0 ? '<span class="up">moving to you</span>' : n < 0 ? '<span class="dn">slipping away</span>' : '<span>holding</span>');
   return `<h2>The fight for ${esc(v.city)}</h2><p class="muted">${v.n < 8 ? `${v.n} of the eight districts are in play. Every headquarters level brings in more, and ${esc(v.rival)} opens another after every third showdown, or when you hold them all. At level 7 the whole city is, and you can drive ${esc(v.rival)} out for good.` : `Hold all eight and beat ${esc(v.rival)} three times to drive them out. Beaten ${v.beat} of ${v.need} so far.`}${v.crowns ? ` You have driven out ${v.crowns} rival${v.crowns === 1 ? '' : 's'}.` : ''}</p>${v.real ? `\n  <p class="tf-real"><b>${esc(v.rival)} is ${v.friend ? `${esc(v.friend)}’s` : 'another player’s'} company.</b> It fights the way its founder does${v.habit ? `, and that is often ${esc(v.habit)}` : ''}. If you take a district, they will hear about it.</p>` : ''}
+  ${v.pays ? `<p class="tf-pays">Every district you hold brings in <b>${money(v.pays)} a month</b>. Every one ${esc(v.rival)} holds takes ${money(v.takes)} away. Today: <b>${signed(total(v), money)}</b>.</p>` : ''}
   <p class="tf-next">${v.peace ? `<b>Peace for ${v.peace} more month${v.peace === 1 ? '' : 's'}.</b> Then ` : ''}<b>${esc(v.rival)} comes for ${esc(v.next)} ${v.in <= 1 ? 'next month' : `in ${v.in} months`}.</b> It starts with ${esc(v.move)}.${v.chest ? ' Your war chest pays for every play.' : ''}</p>
   ${seeIt ? `<button type="button" class="btn alt sm tf-see" data-act="cityView">${seeIt}</button>` : ''}${v.home ? become : ''}<div class="tf-map">${ring(v, k)}<div class="tf-list">${v.list
     .filter((d: any) => !d.locked)
     .map(
       (d: any) =>
-        `<div class="tf-row ${d.side}"><span class="tf-n"><b>${esc(d.n)}</b><small>wants ${esc(d.wants)}</small></span><span class="tf-bar" role="img" aria-label="${d.share}% yours"><i style="width:${d.share}%"></i></span><span class="tf-s"><b>${d.side === 'rival' ? esc(v.rival) : SIDE[d.side]}</b><small>${arrow(d.trend)}</small></span></div>`,
+        `<div class="tf-row ${d.side}"><span class="tf-n"><b>${esc(d.n)}</b><small>wants ${esc(d.wants)}</small></span><span class="tf-bar" role="img" aria-label="${d.share}% yours"><i style="width:${d.share}%"></i></span><span class="tf-s"><b>${d.side === 'rival' ? esc(v.rival) : SIDE[d.side]}</b>${v.pays && d.side !== 'open' ? `<small>${signed(d.side === 'you' ? v.pays : -v.takes, money)}</small>` : ''}<small>${arrow(d.trend)}</small></span></div>`,
     )
     .join('')}${v.list.some((d: any) => d.locked) ? `<p class="tf-later">${v.list.filter((d: any) => d.locked).map((d: any) => `${esc(d.n)} <span>HQ ${d.locked}</span>`).join(' · ')}</p>` : ''}</div></div>
   ${movedList(v, k)}${founderMoves(v, k)}<div class="tf-str"><span class="tf-h">What you bring to a fight</span>${[
@@ -82,10 +86,10 @@ export function turfBattle(v: View, k: Kit) {
     const o = b.over, where = [...o.took, ...o.lost].map(esc).join(' and ');
     return `<div class="tf-end ${o.won ? 'won' : 'lost'}"><span class="tf-k">${esc(v.city)}</span><h2>${o.crown ? `All of ${esc(v.city)} is yours` : o.won ? `${where} is yours` : b.st === 'yield' ? `You gave up ${where}` : `${esc(v.rival)} took ${where}`}</h2>${b.rounds.length ? pips(b) : ''}
     <p>${o.crown ? `Your old rival is gone. <b>${esc(o.crown)}</b> has moved in, stronger, and wants it all back.` : o.won ? (v.row > 1 ? `${v.row} in a row. They will come harder next time.` : 'By morning the boards are your colour.') : b.st === 'yield' ? 'Nothing spent, nobody hurt. You go into the next one stronger.' : 'By morning the boards are theirs. Somebody has to tell the team.'}</p>
-    <div class="tf-fx"><span class="${o.users > 0 ? 'up' : 'dn'}"><b>${o.users > 0 ? '+' : '−'}${Math.abs(o.users)}%</b>customers</span>${v.listed ? `<span class="${o.px > 0 ? 'up' : 'dn'}"><b>${o.px > 0 ? '+' : '−'}${Math.abs(o.px)}%</b>share price</span>` : ''}<span class="${o.hype > 0 ? 'up' : 'dn'}"><b>${o.hype > 0 ? '+' : '−'}${Math.abs(o.hype)}</b>hype</span><span><b>${v.you} of ${v.n}</b>districts yours</span></div>
+    <div class="tf-fx"><span class="${o.users > 0 ? 'up' : 'dn'}"><b>${o.users > 0 ? '+' : '−'}${Math.abs(o.users)}%</b>customers</span>${v.listed ? `<span class="${o.px > 0 ? 'up' : 'dn'}"><b>${o.px > 0 ? '+' : '−'}${Math.abs(o.px)}%</b>share price</span>` : ''}<span class="${o.hype > 0 ? 'up' : 'dn'}"><b>${o.hype > 0 ? '+' : '−'}${Math.abs(o.hype)}</b>hype</span>${v.pays ? `<span class="${o.won ? 'up' : 'dn'}"><b>${o.won ? '+' : '−'}${money((o.won ? v.pays : v.takes) * Math.max(1, o.took.length + o.lost.length))}</b>every month</span>` : ''}<span><b>${v.you} of ${v.n}</b>districts yours</span></div>
     <button class="btn" data-act="turfPlay" data-v="done">Back to the city</button></div>`;
   }
-  const head = `<div class="tf-top"><div><span class="tf-k">${v.friend ? `Showdown with ${esc(v.friend)}` : v.real ? 'Showdown with another player’s company' : 'Showdown'}${v.tier > 1 ? ` · rival ${v.tier}` : ''}</span><h2>${esc(v.rival)} is in ${esc(b.at)}</h2><p>${esc(b.why)}</p></div>${pips(b)}</div>`;
+  const head = `<div class="tf-top"><div><span class="tf-k">${v.friend ? `Showdown with ${esc(v.friend)}` : v.real ? 'Showdown with another player’s company' : 'Showdown'}${v.tier > 1 ? ` · rival ${v.tier}` : ''}</span><h2>${esc(v.rival)} is in ${esc(b.at)}</h2><p>${esc(b.why)}${v.pays ? ` <b>Worth ${money(v.pays)} a month to you.</b>` : ''}</p></div>${pips(b)}</div>`;
   if (!b.st)
     return `${head}<div class="tf-them"><span class="tf-k">Their first move</span><b>${esc(b.now.n)}</b><p>${esc(b.now.t)}</p></div><h3>How much is this worth to you?</h3><div class="choices tf-stances">${b.stances
       .map((s: any) => `<button class="btn alt" data-act="turfPlay" data-v="${s.id}"><b>${esc(s.n)}${s.id === 'all' && b.second ? ` for ${esc(b.at)} and ${esc(b.second)}` : ''}</b>${side('up', 'For', [s.pro])}${side('dn', 'Against', [s.con])}</button>`)

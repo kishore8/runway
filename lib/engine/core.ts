@@ -3250,10 +3250,23 @@ export function moneyMix() {
     dollars: SP.dollarsOf(p, mrr(), r),
   };
 }
+/** The districts held against the rival are part of the company's sales (turf.ts). */
+const streets = () => (S.turf && S.phase === 'hq' ? Turf.earn(S.turf, Object.values(S.fronts || {})) : 1);
 const mrrMain = () =>
   Math.round(
-    S.users * sec().vpu * PU() * cityMul('arpu') * (CAMP() ? UP() : PS()) * priceMul() * (S.vpuX || 1) * fxRev(),
+    S.users *
+      sec().vpu *
+      PU() *
+      cityMul('arpu') *
+      (CAMP() ? UP() : PS()) *
+      priceMul() *
+      (S.vpuX || 1) *
+      fxRev() *
+      streets(),
   );
+/** One home district, in money a month: what it brings when it is yours, and what it costs when it is theirs. */
+export const districtPays = () => Math.round((mrrMain() / streets()) * Turf.PAYS);
+export const districtTakes = () => Math.round((mrrMain() / streets()) * Turf.TAKES);
 const mrr = () => mrrMain() + divRev();
 const arr = () => mrr() * 12;
 const grossCapacity = () =>
@@ -10169,6 +10182,7 @@ function sidesOf(c: any, m?: any) {
   e.board = c.board;
   if (c.loan) e.loan = [c.loan.amt, c.loan.emi || 0];
   e.bridge = c.bridge;
+  e.bridgeP = c.bridgeP;
   e.stake = c.stake;
   if (typeof c.cboost === 'string') e.city = c.cboost;
   if (S.rival) {
@@ -10698,8 +10712,10 @@ function evChoose1(i: any) {
     }
     if (c.bridge) {
       capInit();
-      dilute(0.04);
-      S.cap.push({ n: 'Bridge note (existing investors)', p: 4, kind: 'common' });
+      const took = c.bridgeP || 4;
+      dilute(took / 100);
+      S.cap.push({ n: 'Bridge note (existing investors)', p: took, kind: 'common' });
+      S.bailAt = S.goal;
       syncOwn();
       S.cash += IN(c.bridge, 'fund', 'Bridge note from existing investors');
       S.fin.cur.raised += c.bridge;
@@ -10712,7 +10728,7 @@ function evChoose1(i: any) {
     if (fr2 && fr2.d) side.push([fr2.d > 0 ? 'Investor more interested' : 'Investor less interested', fr2.d < 0]);
     if (c.board) side.push([c.board > 0 ? 'Board confidence up' : 'Board confidence down', c.board < 0]);
     if (c.loan) side.push([`+${money(c.loan.amt)} loan`, 0]);
-    if (c.bridge) side.push([`+${money(c.bridge)} bridge note, 4% dilution`, 0]);
+    if (c.bridge) side.push([`+${money(c.bridge)} bridge note, ${c.bridgeP || 4}% dilution`, 0]);
     if (lv2 || c.levB) side.push(['Your pricing or marketing plan changed', 0]);
     if (side.length) r = { ...r, side };
   }

@@ -164,6 +164,14 @@ export const pull = (t: Turf | null | undefined, branches: Turf[] = []) => {
   return 1 + (t ? one(t) : 0) + (branches.length ? (branches.reduce((a, x) => a + one(x), 0) / branches.length) * 0.5 : 0);
 };
 
+/** What the map is worth: every district you hold adds this share to your sales, and every one the rival holds takes a smaller one away. */
+export const PAYS = 0.05, TAKES = 0.02;
+/** Sales, as a multiplier. All the branch cities together weigh as much as half the home city. */
+export const earn = (t: Turf | null | undefined, branches: Turf[] = []) => {
+  const one = (x: Turf) => count(x, 'you') * PAYS - count(x, 'rival') * TAKES;
+  return 1 + (t ? one(t) : 0) + (branches.length ? (branches.reduce((a, x) => a + one(x), 0) / branches.length) * 0.5 : 0);
+};
+
 /* The first version of Bengaluru was live with shorter ids. A company saved then keeps every district it holds. */
 const WAS: Record<string, string> = { koramang: 'koramangal', ecity: 'electronic', rajajinag: 'rajajinaga', mallesh: 'malleshwar', indira: 'indiranaga' };
 export function heal(t: Turf | null | undefined) {
