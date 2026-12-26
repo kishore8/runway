@@ -187,6 +187,10 @@ export function deal(b: Battle, roll: () => number): Play[] {
     c = rest2[Math.floor(roll() * rest2.length)];
   return roll() < 0.5 ? [a, c, 'hold'] : [c, a, 'hold'];
 }
+/** The same three choices when the district is not yours to defend. */
+export const NOT_YOURS: Partial<Record<Stance, Partial<{ n: string; pro: string; con: string }>>> = { line: { n: 'Fight for it' }, yield: { n: 'Let them have it' } };
+/** How many districts the rival has opened by itself: one more every third showdown, up to six. The rest need the tower. */
+export const spread = (t: Turf) => (full(t) ? 8 : Math.min(6, 2 + Math.floor((t.wins + t.losses) / 3)));
 export function start(t: Turf, city: string, roll: () => number): Battle {
   const list = inPlay(t, city), i = list.findIndex((x) => x.id === t.next);
   /* the second prize is the nearest one that is not yours already, so going all in always has something to win */
@@ -211,6 +215,8 @@ export function chance(t: Turf, city: string, s: Strength, rival: Might, p: Play
   if (d.beats.includes(mv)) v += 0.2;
   if (d.weak.includes(mv)) v -= 0.16;
   if (d.f === here.f) v += 0.07; // this is what the street cares about
+  /* a street that already leans one way helps that side: what was decided all quarter is worth up to a tenth */
+  v += ((t.d[b.d] ?? 50) - 50) * 0.002;
   v += b.charge + b.edge + lead - habit(t, p) * 0.09 - (at(rival, here.f) - 0.5) * 0.18 - (Math.min(8, t.tier) - 1) * 0.04;
   return Math.max(0.05, Math.min(0.95, v));
 }

@@ -10,6 +10,7 @@
  * picks from them, and says in an event who was fought and who won, so the server can tell the other founder.
  */
 import { M, QUIET, S, setM } from '../state.ts';
+import * as Link from '../link.ts';
 import * as Turf from '../turf.ts';
 import * as Foes from '../foes.ts';
 import { BUY_AT, CHEST, FM, PEACE, buyPrice, trick, type FounderMove, type TrickId } from '../founder-moves.ts';
@@ -126,6 +127,8 @@ export function turfMonth__() {
   const size = Turf.OPENS[Math.min(7, hqL())];
   if (Turf.has(S.city) && !S.turf && size) return begin(S.city, size);
   if (S.turf && size > (S.turf.n ?? 8)) wider(size);
+  /* a rival does not wait for your headquarters: every third showdown it opens one more district */
+  else if (S.turf && Turf.spread(S.turf) > (S.turf.n ?? 8)) wider(Turf.spread(S.turf), true);
   /* months of bad service reach the board only once the company is big enough to have one that worries */
   if (Turf.full(S.turf)) neglected(S.turf);
   for (const f of fronts()) if (!(f.t.peace && f.t.peace > mi)) drift(f);
@@ -146,12 +149,12 @@ export function turfMonth__() {
 }
 const REAL = 'It is a company built by another player, and it fights the way its founder does.';
 /* the headquarters has grown, and so has the part of the city it can fight for */
-function wider(n: number) {
+function wider(n: number, theirs = false) {
   const f = front(S.city)!,
     more = Turf.grow(f.t, f.c, n, turfStrength(), might(f), rng);
   if (!more.length) return;
   const names = more.map((d) => d.n).join(' and ');
-  log(`Your headquarters has grown, and so has the fight: ${names} ${more.length === 1 ? 'is' : 'are'} in play now.`, 'good');
+  log(theirs ? `${S.rival.n} has opened in ${names}. The fight has a new front, whatever the size of your headquarters.` : `Your headquarters has grown, and so has the fight: ${names} ${more.length === 1 ? 'is' : 'are'} in play now.`, theirs ? 'bad' : 'good');
   if (n < 8) return;
   /* the whole city. A real founder's company takes the old rival's place, when the server knows a fair one. A former
      teammate's company is a better story than either, so it always stays */
@@ -421,9 +424,53 @@ function tricks() {
   const pay = Math.max(50000, Math.round((Math.max(mrr(), S.cash * 0.12) * 0.06) / 1000) * 1000);
   (S.endQ = S.endQ || []).push({ ...trick(id, { rival: S.rival.n, person: who?.n || '', users: U(), money, pay }), trick: 1 });
 }
-/** A decision card that moves the districts which care about something. */
-export function turfLean(h: { f: Turf.Focus; v: number } | undefined) {
-  if (h && S.turf) Turf.lean(S.turf, S.city, h.f, h.v);
+/* ---- one brain: every decision reaches the street (link.ts) ---- */
+/** The showdown one month away, for what matters most (focus.ts). */
+export function fightNext() {
+  const t: Turf.Turf | null = S.turf;
+  if (!t || t.b || S.phase !== 'hq' || (t.peace && t.peace > (S.mi || 0)) || !(t.due || t.at - (S.mi || 0) <= 1)) return null;
+  const x = Turf.districtOf(S.city, t.next);
+  return x ? { rival: S.rival?.n || 'Your rival', at: x.n, wants: x.f, word: Turf.FOCUS[x.f], share: t.d[t.next] ?? 50 } : null;
+}
+const priceNow = () => ({ price: lev().price, disc: lev().disc || 0 });
+const home = () => (S?.turf && S.phase === 'hq' ? (S.turf as Turf.Turf) : null);
+/** Districts in play that want this, the one the rival comes for next first. */
+const wanting = (t: Turf.Turf, f: Turf.Focus) => Turf.inPlay(t, S.city).filter((x) => x.f === f).sort((a, b) => Number(b.id === t.next) - Number(a.id === t.next)).map((x) => x.n);
+const few = (l: string[]) => (l.length > 1 ? `${l[0]} and ${l.length === 2 ? l[1] : `${l.length - 1} more`}` : l[0]);
+/** Puts pushes on the map and remembers them. Returns the ones a district in play cared about. */
+export function push(list: Link.Push[], by: Link.By, title: string): Link.Moved[] {
+  const t = home();
+  if (!t) return [];
+  const out = list
+    .map((p) => ({ f: p.f, v: Link.towards(by, p.v), by, mi: S.mi || 0, t: String(title || '').slice(0, 60), d: few(wanting(t, p.f)) || '' }))
+    .filter((p) => p.d);
+  for (const p of out) Turf.lean(t, S.city, p.f, p.v);
+  if (out.length) S.moves = [...out, ...(S.moves || [])].slice(0, 10);
+  return out;
+}
+/** An answer was given. `r` is how it turned out. Returns the sentence for the result. */
+export function feedFight(c: any, r: any, title: string, text = ''): string {
+  if (QUIET || !home() || !c || Link.grave(title, text)) return '';
+  const out = push(Link.pushes({ ...c, ...(r || {}), turf: r?.turf || c.turf }, priceNow()), 'you', title);
+  return out.map((p) => `${p.d} ${/ and /.test(p.d) ? 'lean' : 'leans'} to ${p.v > 0 ? 'you' : S.rival.n}.`).join(' ');
+}
+/** Is the card on screen one of the serious ones? */
+export const graveNow = (m?: any) => (m ? Link.grave(m.title, m.text) : Link.grave(M?.e?.title || M?.title, M?.e?.text));
+/** The same thing before it is chosen, for the two sides of an option. */
+export function fightSides(c: any, m?: any): { pro: string[]; con: string[] } {
+  const t = home(),
+    o = { pro: [] as string[], con: [] as string[] };
+  if (!t || !c || c.odds || graveNow(m)) return o;
+  for (const p of Link.pushes(c, priceNow())) {
+    const d = few(wanting(t, p.f));
+    if (d) (p.v > 0 ? o.pro : o.con).push(`${d} ${/ and /.test(d) ? 'lean' : 'leans'} to ${p.v > 0 ? 'you' : S.rival.n}`);
+  }
+  return o;
+}
+/** For the buildings list: the districts the next headquarters level brings in. */
+export function turfOpens(lvl: number): string[] {
+  const t = home();
+  return t ? Turf.CITIES[S.city].slice(t.n ?? 8, Turf.OPENS[lvl] || 0).map((x) => x.n) : [];
 }
 
 /* ---- copies of other players' companies ---- */
@@ -537,6 +584,7 @@ export function turfView(city?: string) {
     peace: t.peace && t.peace > (S.mi || 0) ? t.peace - (S.mi || 0) : 0,
     chest: !!t.chest,
     n: t.n ?? 8,
+    moved: c === S.city ? (S.moves || []).slice(0, 4).map((x: Link.Moved) => ({ by: x.by, t: x.t, d: x.d, up: x.v > 0, w: Turf.FOCUS[x.f], ago: Math.max(0, (S.mi || 0) - x.mi) })) : [],
     moves: ((t.n ?? 8) < MOVES_AT ? [] : MOVES).map((id) => ({ id, n: FM[id].n, t: FM[id].t, pro: FM[id].pro, con: FM[id].con, cost: moveFee(f, id), odds: FM[id].odds ? oddsWord(FM[id].odds!) : '', bar: moveBar(f, id) })),
     front: f.home ? -1 : Object.keys(S.fronts || {}).indexOf(c),
     list,
@@ -571,7 +619,7 @@ export function turfView(city?: string) {
             over: b.over ? { ...b.over, took: b.over.took.map((id) => nameOf(f, id)), lost: b.over.lost.map((id) => nameOf(f, id)) } : null,
             stances: (Object.keys(Turf.STANCES) as Turf.Stance[])
               .filter((id) => id !== 'all' || b.d2)
-              .map((id) => ({ id, ...Turf.STANCES[id] })),
+              .map((id) => ({ id, ...Turf.STANCES[id], ...(t.held[b.d] === 'you' ? {} : Turf.NOT_YOURS[id] || {}) })),
             hand: b.st && !b.over ? b.hand.map((p) => playView(f, s, p, who)) : [],
           }
         : null,
@@ -593,6 +641,9 @@ function playView(f: Front, s: Turf.Strength, p: Turf.Play, who: any) {
   if (p === 'hold') pro.push(Turf.lastStand(b) ? 'costs nothing, and you are stronger in the next showdown' : 'costs nothing, and your next play is much stronger');
   if (d.beats.includes(mv)) pro.push(`made for ${Turf.MOVES[mv].a}`);
   if (d.f && d.f === Turf.districtOf(f.c, b.d)!.f) pro.push('it is what this district cares about');
+  const share = t.d[b.d] ?? 50;
+  if (d.f && share >= 62) pro.push('this street already leans to you');
+  if (d.f && share <= 38) con.push(`this street leans to ${foe(f).n}`);
   if (d.f && s[d.f] >= 65) pro.push(`you are strong here (${s[d.f]} out of 100)`);
   if (d.hype > 0) pro.push('people talk about you');
   if (!pro.length) pro.push('they are not expecting it');
