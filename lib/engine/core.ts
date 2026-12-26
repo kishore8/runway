@@ -68,6 +68,7 @@ import * as Worth from './share-value.ts';
 import * as Tower from './tower.ts';
 import * as Guide from './guidance.ts';
 import * as Turf from './turf.ts';
+import * as Link from './link.ts';
 import { concerns, costMul, reaches, shockCard, type Shock } from './shock.ts';
 import { placesFor } from './first-place.ts';
 import { leads as deckLeads, type Lead } from './deck-lead.ts';
@@ -5572,6 +5573,9 @@ function rivalStep__() {
     np = S.rival;
   handoverStep();
   partnerMonth();
+  /* their price is a move in the same city as yours (link.ts) */
+  if (mv.news === 'priceCut') push([{ f: 'price', v: 4 }], 'rival', `${n} cut prices`);
+  if (mv.news === 'priceUp') push([{ f: 'price', v: -3 }], 'rival', `${n} raised prices`);
   if (mv.news === 'priceUp')
     log(
       `${n} raised prices to ${Math.round(np.price * 100)}% of normal. Some of their customers are shopping around.`,
@@ -6298,7 +6302,7 @@ function choose(i: any) {
     if (f2) setFlags(f2);
   }
   tradeHit(card.title, r.shock || ch.shock);
-  turfLean(r.turf || ch.turf);
+  feedFight(ch, r, card.title, card.text);
   marketPrep(ch.mkt);
   finishMonth(card, ch.l, r);
 }
@@ -7457,6 +7461,7 @@ function tick(dt: any, mode: any) {
     const newbie = personJoin(p.r, p.alum);
     passedOver(newbie);
     if (mentor && newbie) newbie.xp = (newbie.xp || 0) + 1;
+    if (!p.c || p.c === S.city) turfDid(Link.joins(p.r), `New: ${rn(p.r)}`);
     log(`Your new ${rn(p.r).toLowerCase()} finished their notice period and joined.`, 'good');
     firstMoment('r', p.r, offline);
     if (!offline) toast(`New ${rn(p.r).toLowerCase()} has joined`);
@@ -10115,10 +10120,12 @@ function sidesOf(c: any, m?: any) {
     (c.shock.pct > 0 ? e.con! : e.pro!).push(
       `running costs ${c.shock.pct > 0 ? 'up' : 'down'} ${Math.abs(c.shock.pct)}% for ${c.shock.months} months`,
     );
-  if (c.turf)
-    (c.turf.v < 0 ? e.con! : e.pro!).push(
-      `districts that want ${Turf.FOCUS[c.turf.f as Turf.Focus]} lean to ${c.turf.v < 0 ? 'your rival' : 'you'}`,
-    );
+  /* what it does to the fight for the city, by the name of the district (link.ts) */
+  {
+    const f = fightSides(c, m);
+    e.pro!.push(...f.pro);
+    e.con!.push(...f.con);
+  }
   e.build = !!c.build;
   const role =
     c.hire ||
@@ -10599,7 +10606,8 @@ function evChoose1(i: any) {
   const fair = nerveFair(M.e.c, c),
     cash0 = S.cash;
   let r = pick(c);
-  const point = M.e.byTeam ? 0 : focusChose(c, M.e.c, M.e.title);
+  const point = M.e.byTeam ? 0 : focusChose(c, M.e.c, M.e.title),
+    street = feedFight(c, r, M.e.title, M.e.text);
   if (!M.e.byTeam) usualNote(M.e.title, c);
   mindChose(c);
   if (M.e.covid) r = covidFx(r);
@@ -10607,7 +10615,7 @@ function evChoose1(i: any) {
   {
     const cx = cxFx(r.fx || {}, c, M.e.title);
     r.fx = ap(cx.fx, M.e.title);
-    const said = [cx.note, focusSaid(point)].filter(Boolean).join(' ');
+    const said = [cx.note, focusSaid(point), street].filter(Boolean).join(' ');
     if (said) r.luck = ((r.luck || '') + ' ' + said).trim();
   }
   {
@@ -10640,8 +10648,6 @@ function evChoose1(i: any) {
     {
       /* news that hit the whole trade: the running costs move for some months (shock.ts) */
       tradeHit(M.e.title, r.shock || c.shock);
-      /* the rival's tricks: districts that care about something lean (founder-moves.ts) */
-      turfLean(r.turf || c.turf);
       marketPrep(c.mkt);
     }
     if (c.bp) {
@@ -10783,6 +10789,7 @@ function build(t: any, i: number, order = false) {
   S.b.push(site);
   Campus.schedule(S, site, upTime(1));
   stat('build');
+  if (ci === S.city && Link.BUILDS[t]) turfDid([Link.BUILDS[t]], `Built: ${bname(t)}`);
   /* money went out and work began: its own sound, an octave under the one a finished building plays */
   snd('start');
   save();
@@ -10816,6 +10823,7 @@ function upgrade(i: any, order = false) {
   hbNudge('capex', 1, 0.1);
   Campus.schedule(S, b, upTime(n));
   stat('upgrade');
+  if (ci === S.city && Link.BUILDS[b.t]) turfDid([Link.BUILDS[b.t]], `${bname(b.t)} to level ${n}`);
   snd('start');
   save();
   render();
@@ -12750,8 +12758,13 @@ function setLevers(a: any) {
       v = Number(v);
       return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d;
     };
+  const was = { price: L.price, disc: L.disc || 0 };
   L.price = Math.round(n(a.price, 0.7, 1.5, L.price) * 100) / 100;
   L.disc = Math.round(n(a.disc, 0, 40, L.disc));
+  turfDid(
+    Link.pushes({ lev: { price: L.price, disc: L.disc } }, was),
+    L.price * (1 - L.disc / 100) < was.price * (1 - was.disc / 100) ? 'You got cheaper' : 'You got dearer',
+  );
   L.budget = Math.round(n(a.budget, 0, BUDMAX, L.budget) / 1000) * 1000;
   if (Array.isArray(a.mix) && a.mix.length === 3) {
     const m = a.mix.map((v: any) => n(v, 0, 100, 0)),
@@ -14271,7 +14284,8 @@ function sceneChoose(i: any) {
     setM(null);
     return end('broke');
   }
-  const point = focusChose(c, M.choices, M.title);
+  const point = focusChose(c, M.choices, M.title),
+    street = feedFight(c, null, M.title);
   const cx = cxFx(c.fx || {}, c, M.title),
     fx2 = ap(cx.fx, M.title || 'Story');
   Object.assign(S.flags, c.flag || {});
@@ -14281,7 +14295,7 @@ function sceneChoose(i: any) {
     resultFor(
       M.title || 'Story',
       c,
-      { t: c.t, fx: fx2 || {}, luck: [cx.note, focusSaid(point)].filter(Boolean).join(' ') },
+      { t: c.t, fx: fx2 || {}, luck: [cx.note, focusSaid(point), street].filter(Boolean).join(' ') },
       '',
       S.cash - ((fx2 && fx2.cash) || 0),
     ),
@@ -14382,6 +14396,7 @@ import {
   nameMap,
   nameOf,
   reEsc,
+  rivalFounder,
 } from './systems/cast.ts';
 export { celebrate } from './systems/cast.ts';
 /* ---------- goal of the month and map surprises (no seeded rng used) ---------- */
@@ -16845,7 +16860,8 @@ function msgResolve(m: any, i: any, late: any) {
   const effects = { ...(r.fx || {}) };
   if (hiring) delete effects.cash;
   /* a rule answers without you, so it says nothing about how you read the company */
-  const point = m.byRule == null ? focusChose(c, m.c, m.title) : 0;
+  const point = m.byRule == null ? focusChose(c, m.c, m.title) : 0,
+    street = feedFight(c, r, m.title, m.text, m.pid);
   if (m.byRule == null && !late) usualNote(m.title, c, m);
   const cx = cxFx(effects, c, m.title);
   ap(cx.fx, m.title);
@@ -16940,7 +16956,8 @@ function msgResolve(m: any, i: any, late: any) {
     (late ? 'You did not reply in time. ' : '') +
     (hiring?.note || r.t || c.t || '') +
     (cx.note ? ' ' + cx.note : '') +
-    (focusSaid(point) ? ' ' + focusSaid(point) : '');
+    (focusSaid(point) ? ' ' + focusSaid(point) : '') +
+    (street ? ' ' + street : '');
   if (m.world && !late) emit({ t: 'feed', k: 'world', m: `${worldOfWeek(m.world).n}: chose "${c.l}"` });
   if (late) m.late = 1;
   m.pick = c.l;
@@ -17422,6 +17439,8 @@ function personReason(p: any) {
     g1 = h.length > 1 && h[h.length - 2] > 0 ? h[h.length - 1] / h[h.length - 2] - 1 : 0;
   if ((p.askN || 0) >= 3 || mi - p.mi < 3 || mi - (p.asked ?? -99) < ((p.askN || 0) >= 2 ? 18 : 6))
     return null; /* each person comes to you about their trait at most three times */
+  /* two people with the same nature do not come with the same request in the same half year */
+  if (p.tr !== 'cofounder' && mi - (S.trAt?.[p.tr] ?? -99) < 5) return null;
   switch (p.tr) {
     case 'ambitious':
       if (S.lastRaise != null && mi - S.lastRaise <= 2)
@@ -17729,6 +17748,7 @@ function peopleStep() {
     if (!why) continue;
     p.asked = S.mi || 0;
     p.askN = (p.askN || 0) + 1;
+    (S.trAt = S.trAt || {})[p.tr] = S.mi || 0;
     if (p.tr === 'ambitious') p.raise = 1;
     const e: any = (ASKS as any)[p.tr](p, {
       sal: p.role === 'cofounder' || !ROLES[p.role] ? 0 : roleSal(p.role),
@@ -17758,6 +17778,7 @@ function awayCheck(now: any) {
       if (!why) continue;
       p.asked = S.mi || 0;
       p.askN = (p.askN || 0) + 1;
+      (S.trAt = S.trAt || {})[p.tr] = S.mi || 0;
       if (p.tr === 'ambitious') p.raise = 1;
       const e: any = (ASKS as any)[p.tr](p, {
         sal: p.role === 'cofounder' || !ROLES[p.role] ? 0 : roleSal(p.role),
@@ -17808,11 +17829,14 @@ import {
   founderMove__,
   turfAct__,
   turfCopy,
-  turfLean,
+  feedFight,
+  fightSides,
+  push,
+  turfDid,
   turfMonth__,
   turfOpen__,
 } from './systems/turf-war.ts';
-export { turfStrength, turfView } from './systems/turf-war.ts';
+export { turfOpens, turfStrength, turfView } from './systems/turf-war.ts';
 export { raceView } from './systems/race.ts';
 export { becomeView } from './systems/become.ts';
 export { marketView } from './systems/the-market.ts';
@@ -18009,8 +18033,13 @@ function climStep() {
   yearStep();
   if (!QUIET && S.clim) {
     try {
+      const shipped = (S.launched || []).length;
       launchStep(S, KAPI());
+      for (const x of (S.launched || []).slice(shipped))
+        turfDid([{ f: 'product', v: x.ok ? 7 : -4 }], x.ok ? `${x.n} landed` : `${x.n} flopped`);
+      const copied = S.rivalCopy?.n;
       accountsStep(S, KAPI());
+      if (copied && !S.rivalCopy) push([{ f: 'product', v: 5 }], 'rival', `${S.rival?.n} copied ${copied}`);
       pressStep(S, KAPI());
     } catch (e) {}
   }
@@ -18050,6 +18079,11 @@ function futureMonth() {
   S.futN = n + 1;
   S.futAt = S.mi + 18 + (hh('futgap', n) % 14);
   S.macro = { k: t.k, gm: t.gm, px: t.px || 0, until: S.mi + t.mo };
+  /* money does not stay easy in a recession: the two market stories have to agree */
+  if (t.k === 'rec' && S.clim?.k === 'boom') {
+    S.clim.k = 'normal';
+    delete S.ipoWinterOk;
+  }
   const sz = Math.max(200000, Math.round(arr() * 0.04));
   endQ({ title: t.title, text: t.text, c: t.c.map((c) => ({ ...c, sz })) });
   log(`${y}: ${t.title}.`);
@@ -20763,9 +20797,12 @@ export function castRole(state: any, id: any) {
   }
   /* a side hustle: he is still the manager until the job is over */
   if (id === 'vikram' && state && jobSalary(state)) return 'Your manager';
+  /* the rival founder in every story is the founder you are really up against */
+  if (id === 'kabir' && state?.rival?.n && !state.rival.fr && !state.rival.real) return `Founder, ${state.rival.n}`;
   return (CAST[id] || CAST.you).r;
 }
 export function castName(state: any, id: any) {
+  if (id === 'kabir') return rivalFounder(state) || state?.cast?.kabir || CAST.kabir.n;
   const c = state && state.cast;
   if (!c || !c[id]) return CAST[id] ? CAST[id].n : id;
   return id === 'lakshmi' && !PK ? c[id] + ' Aunty' : c[id];
@@ -21341,7 +21378,7 @@ export function climateInfo() {
     rivalTypeText: R ? R.d : '',
     rivalKnows: S.rival && S.rival.knows ? S.rival.knows.slice().reverse() : [],
     k: S.clim.k,
-    title: C.t,
+    title: S.macro?.k === 'rec' && (S.mi || 0) < S.macro.until ? 'Recession' : C.t,
     text: C.d,
     tailwind: tw,
     rival: rv,

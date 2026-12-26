@@ -197,7 +197,8 @@ export function accountsStep(S: any, api: any) {
   const unhappy = A.filter((a: any) => a.sat < 40 && mi - a.asked >= 3).sort((x: any, y: any) => x.sat - y.sat)[0];
   if (unhappy) return ask(S, api, unhappy, unhappy.warn ? 'leave' : 'warn');
   const happy = A.filter((a: any) => a.sat > 78 && mi - a.since >= 6 && mi - a.asked >= 8).sort((x: any, y: any) => y.sat - x.sat)[0];
-  if (happy) return ask(S, api, happy, (api.hh('acask', mi) % 2) && !S.launch ? 'want' : 'grow');
+  /* good news from customers, but not the same good news every month */
+  if (happy && mi - (S.happyAt ?? -99) >= 5 && (S.happyAt = mi) >= 0) return ask(S, api, happy, (api.hh('acask', mi) % 2) && !S.launch ? 'want' : 'grow');
   /* a contract comes up on its anniversary, unless a longer term was signed and is still running (a.until) */
   const due = A.find((a: any) => mi - a.since > 0 && (mi - a.since) % 12 === 0 && mi - a.asked >= 3 && !(a.until > mi));
   if (due) return ask(S, api, due, 'renew');

@@ -31,6 +31,12 @@ export function turfStrip(v: View, k: Kit) {
   }`;
 }
 /* one call only a founder can make, between two showdowns */
+/* the last things that pushed a district, and who did it: you, the rival or the market (lib/engine/link.ts) */
+function movedList(v: View, { esc }: Kit) {
+  if (!v.moved?.length) return '';
+  const who: Record<string, string> = { you: 'You', rival: v.rival, market: 'The market' };
+  return `<div class="tf-moved"><span class="tf-h">What moved the city</span>${v.moved.map((x: any) => `<p><b>${esc(x.t)}</b><span class="${x.up ? 'up' : 'dn'}">${esc(x.d)} ${/ and /.test(x.d) ? 'lean' : 'leans'} to ${x.up ? 'you' : esc(v.rival)}</span><small>${esc(who[x.by] || 'You')} · ${esc(x.w)} · ${x.ago ? `${x.ago} month${x.ago === 1 ? '' : 's'} ago` : 'this month'}</small></p>`).join('')}</div>`;
+}
 function founderMoves(v: View, { esc, money }: Kit) {
   if (!v.moves.length) return '';
   const closed = v.moves.every((m: any) => m.bar) ? v.moves.map((m: any) => m.bar) : [], same = closed.length && new Set(closed).size === 1;
@@ -48,7 +54,7 @@ function founderMoves(v: View, { esc, money }: Kit) {
 export function turfMap(v: View, k: Kit, become = '') {
   const { esc } = k,
     arrow = (n: number) => (n > 0 ? '<span class="up">moving to you</span>' : n < 0 ? '<span class="dn">slipping away</span>' : '<span>holding</span>');
-  return `<h2>The fight for ${esc(v.city)}</h2><p class="muted">${v.n < 8 ? `${v.n} of the eight districts are in play. Every headquarters level brings in more. At level 7 the whole city is, and you can drive ${esc(v.rival)} out for good.` : `Hold all eight and beat ${esc(v.rival)} three times to drive them out. Beaten ${v.beat} of ${v.need} so far.`}${v.crowns ? ` You have driven out ${v.crowns} rival${v.crowns === 1 ? '' : 's'}.` : ''}</p>${v.real ? `\n  <p class="tf-real"><b>${esc(v.rival)} is another player’s company.</b> It fights the way its founder does${v.habit ? `, and that is often ${esc(v.habit)}` : ''}. If you take a district, they will hear about it.</p>` : ''}
+  return `<h2>The fight for ${esc(v.city)}</h2><p class="muted">${v.n < 8 ? `${v.n} of the eight districts are in play. Every headquarters level brings in more, and ${esc(v.rival)} opens another after every third showdown, or when you hold them all. At level 7 the whole city is, and you can drive ${esc(v.rival)} out for good.` : `Hold all eight and beat ${esc(v.rival)} three times to drive them out. Beaten ${v.beat} of ${v.need} so far.`}${v.crowns ? ` You have driven out ${v.crowns} rival${v.crowns === 1 ? '' : 's'}.` : ''}</p>${v.real ? `\n  <p class="tf-real"><b>${esc(v.rival)} is another player’s company.</b> It fights the way its founder does${v.habit ? `, and that is often ${esc(v.habit)}` : ''}. If you take a district, they will hear about it.</p>` : ''}
   <p class="tf-next">${v.peace ? `<b>Peace for ${v.peace} more month${v.peace === 1 ? '' : 's'}.</b> Then ` : ''}<b>${esc(v.rival)} comes for ${esc(v.next)} ${v.in <= 1 ? 'next month' : `in ${v.in} months`}.</b> It starts with ${esc(v.move)}.${v.chest ? ' Your war chest pays for every play.' : ''}</p>
   ${v.home ? become : ''}<div class="tf-map">${ring(v, k)}<div class="tf-list">${v.list
     .filter((d: any) => !d.locked)
@@ -57,7 +63,7 @@ export function turfMap(v: View, k: Kit, become = '') {
         `<div class="tf-row ${d.side}"><span class="tf-n"><b>${esc(d.n)}</b><small>wants ${esc(d.wants)}</small></span><span class="tf-bar" role="img" aria-label="${d.share}% yours"><i style="width:${d.share}%"></i></span><span class="tf-s"><b>${d.side === 'rival' ? esc(v.rival) : SIDE[d.side]}</b><small>${arrow(d.trend)}</small></span></div>`,
     )
     .join('')}${v.list.some((d: any) => d.locked) ? `<p class="tf-later">${v.list.filter((d: any) => d.locked).map((d: any) => `${esc(d.n)} <span>HQ ${d.locked}</span>`).join(' · ')}</p>` : ''}</div></div>
-  ${founderMoves(v, k)}<div class="tf-str"><span class="tf-h">What you bring to a fight</span>${[
+  ${movedList(v, k)}${founderMoves(v, k)}<div class="tf-str"><span class="tf-h">What you bring to a fight</span>${[
     ['price', 'Price'],
     ['service', 'Service'],
     ['product', 'Product'],

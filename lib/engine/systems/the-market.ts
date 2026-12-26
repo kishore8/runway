@@ -11,6 +11,7 @@ import * as Turf from '../turf.ts';
 import * as Ahead from '../ahead.ts';
 import { U, emit, empireInfo, inboxAdd, log, mcapNow, money, mrr, opsCost, rng, tradeHit } from '../core.ts';
 import { celebrate } from './cast.ts';
+import { push } from './turf-war.ts';
 
 const worth = () => {
   try {
@@ -119,8 +120,10 @@ function land(k: Mk.InMarket) {
         if (!x.b && !x.due) x.at = Math.min(x.at, mi + 1 + i);
       });
       log('Every rival has seen the same headline. They are all coming at once.', 'bad');
-    } else Turf.lean(t, S.city, k.turf, k.side === 'up' ? 8 : -8);
+    } else push([{ f: k.turf, v: k.side === 'up' ? 8 : -8 }], 'market', k.title);
   }
+  /* the rival stands in the same weather. Whoever got ready for it gains on the one who did not */
+  if (t && k.side === 'down') push(k.prep === 'half' || k.prep === 'turn' ? [{ f: 'service', v: 5 }, { f: 'price', v: 4 }] : [{ f: 'service', v: -4 }, { f: 'price', v: -4 }], 'market', k.title);
   emit({ t: 'mkt', on: 'hit', id: k.id, v0: k.v0, side: k.side, prep: k.prep || '' });
   if (k.side !== 'none')
     log(

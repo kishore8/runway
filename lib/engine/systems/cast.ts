@@ -122,6 +122,8 @@ export function ensureCast() {
   }
 }
 export const reEsc = (s: any) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** The founder you are up against, by the name the first meeting gave them. Another player's company has no invented founder. */
+export const rivalFounder = (s: any): string => (s?.rival?.n && !s.rival.fr && !s.rival.real && s.rival.opening?.company === s.rival.n ? String(s.rival.opening.name || '') : '');
 export function nameMap(str: any) {
   if (typeof str !== 'string' || !S.cast) return str;
   const c = S.cast;
@@ -131,16 +133,19 @@ export function nameMap(str: any) {
   };
   sw('Priya Nair', c.priya);
   sw('Meera Iyer', c.meera);
-  sw('Kabir Malhotra', c.kabir);
+  const boss = rivalFounder(S) || c.kabir;
+  sw('Kabir Malhotra', boss);
   sw('Rohan Bhatia', c.rohan);
   sw('Priya', c.priya.split(' ')[0]);
   sw('Meera', c.meera.split(' ')[0]);
-  sw('Kabir', c.kabir.split(' ')[0]);
+  sw('Kabir', boss.split(' ')[0]);
   sw('Rohan', c.rohan.split(' ')[0]);
   if (c.vikram) sw('Vikram', c.vikram.split(' ')[0]);
   sw('Lakshmi Aunty', PK ? c.lakshmi : c.lakshmi + ' Aunty');
   sw('Lakshmi', c.lakshmi);
   sw('Amma', c.amma);
+  /* one rival: the company in the stories is the one across the street */
+  if (S.rival?.n && !S.rival.fr && !S.rival.real) sw('Jhapaak', S.rival.n);
   if (PK) {
     const nv = INV.find((x) => x.id === 'neel');
     if (nv) sw('Neelgiri Capital', nv.n);
@@ -163,6 +168,7 @@ export function deepNames(v: any, d = 0) {
 }
 export const nameOf = (id: any) => {
   const c = S.cast;
+  if (id === 'kabir' && rivalFounder(S)) return rivalFounder(S);
   return c && c[id] ? (id === 'lakshmi' && !PK ? c[id] + ' Aunty' : c[id]) : CAST[id] ? CAST[id].n : id;
 };
 /* Cameos: a face pops up with one line. Never touches the seeded rng, so outcomes stay identical. */

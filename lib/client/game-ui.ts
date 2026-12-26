@@ -9552,7 +9552,7 @@ function buildingsHTML(M: any) {
         can = !full && S.cash >= price,
         sp = can ? spendOf('upgrade', next.i) : null,
         go = can && !sp?.blocked;
-      step = `<button class="btn sm bk-go${need ? '' : ' alt'}${go ? spendCls(k, sp) : ''}" data-act="upgrade" data-v="${next.i}" ${go ? '' : 'disabled'}>${full ? 'Queue full' : go ? spendLabel(k, `${crews ? 'Upgrade' : 'Queue'} to L${next.lvl + 1} · ${money(price)}`, sp, 'Upgrade') : `Upgrade to L${next.lvl + 1} · ${money(price)}`}</button>${full ? '' : shortHTML(shortOf('upgrade', next.i, price))}`;
+      step = `<button class="btn sm bk-go${need ? '' : ' alt'}${go ? spendCls(k, sp) : ''}" data-act="upgrade" data-v="${next.i}" ${go ? '' : 'disabled'}>${full ? 'Queue full' : go ? spendLabel(k, `${crews ? 'Upgrade' : 'Queue'} to L${next.lvl + 1} · ${money(price)}`, sp, 'Upgrade') : `Upgrade to L${next.lvl + 1} · ${money(price)}`}</button>${t === 'hq' && E.turfOpens(next.lvl + 1).length ? `<small class="bk-opens">Opens ${esc(E.turfOpens(next.lvl + 1).join(' and '))} to the fight</small>` : ''}${full ? '' : shortHTML(shortOf('upgrade', next.i, price))}`;
     } else if (more)
       step = `<button class="btn sm bk-go${need ? '' : ' alt'}" data-act="needBuild" data-v="${t}" ${!full && !shortOf('build', t, price) ? '' : 'disabled'}>Build another · ${money(price)}</button>${full ? '' : shortHTML(shortOf('build', t, price))}`;
     const held = work.length

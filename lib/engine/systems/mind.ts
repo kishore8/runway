@@ -13,6 +13,7 @@ import * as Tension from '../mind/tension.ts';
 import * as Repeat from '../mind/habitual.ts';
 import * as Plot from '../mind/plot.ts';
 import * as Focus from '../focus.ts';
+import * as Link from '../link.ts';
 import * as Usual from '../mind/usual.ts';
 import * as Petty from '../mind/petty.ts';
 import {
@@ -40,6 +41,8 @@ import {
   runwayM,
   supCov,
 } from '../core.ts';
+
+import { fightNext, graveNow } from './turf-war.ts';
 
 const on = () => !!(S && S.clim && S.phase === 'hq' && !S.listed);
 /* months since the campus opened */
@@ -249,6 +252,7 @@ function company(): Focus.Company {
     hype: S.hype,
     support: safe(supCov, 1),
     full: safe(() => S.users / Math.max(1, cap()), 0),
+    fight: safe(fightNext, null),
   };
 }
 const theCampus = () => !!(S && S.clim && S.phase === 'hq');
@@ -261,7 +265,8 @@ function focusStep() {
 export function focusInfo() {
   if (!theCampus()) return null;
   const c = company(),
-    k: Focus.Focus = S.focus?.k || Focus.pick(c);
+    /* last month's answer only while it is still true: a company that has just been paid is not short of cash any more */
+    k = Focus.pick({ ...c, fight: graveNow() ? null : c.fight }, S.focus?.k);
   return {
     k,
     n: Focus.NAME[k],
@@ -276,14 +281,17 @@ export function focusChose(c: any, all: any[], title: string) {
   if (!theCampus() || QUIET || !all || all.length < 2) return 0;
   const i = all.findIndex((x: any) => x === c || x?.l === c?.l);
   if (i < 0) return 0;
-  if (!S.focus) S.focus = { k: Focus.pick(company()), mi: S.mi || 0 };
-  const k: Focus.Focus = S.focus.k,
+  const co = company(),
+    k = Focus.pick({ ...co, fight: Link.grave(title) ? null : co.fight }, S.focus?.k);
+  if (S.focus?.k !== k) S.focus = { k, mi: S.mi || 0 };
+  const
     odds = (o: any) => (o.odds ? safe(() => oddsNow(o)!.p, o.odds) : 0),
     s = Focus.judge(
       k,
       i,
       all.map((o: any) => ({ ...o, odds: odds(o) })),
       Math.max(safe(monthCosts, 0), campaignCash(S)),
+      safe(fightNext, null)?.wants,
     );
   if (!s) return 0;
   const F = (S.form = S.form || { v: 0, last: [] });

@@ -36,7 +36,9 @@ export function boardMeeting() {
   const h = S.hist,
     q = h.length > 3 ? h[h.length - 1] / Math.max(1, h[h.length - 4]) - 1 : 0,
     r = lastM(),
-    burnV = Math.round(Math.max(r && r.net < 0 ? -r.net : 0, netBurn() > mrr() * 0.05 ? netBurn() : 0)),
+    /* a building or a fee paid once is not a loss that comes back every month */
+    lost = r ? Math.min(0, r.net - Math.min(0, r.oneoff || 0)) : 0,
+    burnV = Math.round(Math.max(-lost, netBurn() > mrr() * 0.05 ? netBurn() : 0)),
     run = burnV ? S.cash / burnV : 99,
     bm =
       burnMult(); /* the same burn the top bar shows: last month's loss, or this month's if costs have since jumped */
@@ -108,7 +110,7 @@ export function boardMeeting() {
       /* the title says what this meeting is about, so two meetings in a year do not read as the same card */ title:
         'Quarterly board meeting: ' +
         ({ bills: 'unpaid bills', promise: 'a broken promise', cash: 'cash', stall: 'growth' } as any)[why],
-      text: `${said}This quarter: revenue ${q >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(q * 100))}%, runway ${burnV && run >= 99 ? 'over 8 years' : runwayPhrase(run)}${bm != null && bm > 0 ? `, burn multiple ${bm}` : ''}. ${who}: "${S.ap >= 1 ? `We still owe ${money(S.ap)} in overdue salaries and bills. Clear that before anything else.` : good ? 'This is the kind of quarter that makes the next round easy.' : bad ? (run < 4 && q >= 0.1 ? `Growth is strong, but we have ${Math.max(1, Math.round(run))} month${Math.round(run) > 1 ? 's' : ''} of cash. Either we raise now or the burn comes down, this month.` : run < 4 ? 'We are running out of cash and growth has stalled. I need a plan this month.' : 'I need a plan. Either growth comes back or the burn comes down.') : 'Solid. Now show us the next gear.'}"`,
+      text: `${said}This quarter: revenue ${q >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(q * 100))}%, runway ${burnV && run >= 99 ? 'over 8 years' : runwayPhrase(run)}${burnV && bm != null && bm > 0 ? `, burn multiple ${bm}` : ''}. ${who}: "${S.ap >= 1 ? `We still owe ${money(S.ap)} in overdue salaries and bills. Clear that before anything else.` : good ? 'This is the kind of quarter that makes the next round easy.' : bad ? (run < 4 && q >= 0.1 ? `Growth is strong, but we have ${Math.max(1, Math.round(run))} month${Math.round(run) > 1 ? 's' : ''} of cash. Either we raise now or the burn comes down, this month.` : run < 4 ? 'We are running out of cash and growth has stalled. I need a plan this month.' : 'I need a plan. Either growth comes back or the burn comes down.') : 'Solid. Now show us the next gear.'}"`,
       c: boardChoices(q, run, good, bad, brokeP, who),
     },
   });

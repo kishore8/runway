@@ -169,6 +169,8 @@ A campus is only builders and hiring until somebody can take something away, so 
 - **Reading must pay.** Over ten years of showdowns with an average company, playing the best chance wins about 63%, tapping at random about 37%, and always playing the same thing about 40%.
 - **Neglect must hurt.** Service under 30 loses customers and share price every month, takes the shine off a good quarter, and after five months the board votes on the founder.
 - **It grows with the company.** While part of the city is in play a showdown moves a smaller part of the company, founder moves wait for four districts, and the board's vote, driving a rival out, branch fights and the choice of what to become wait for all eight.
+- **Every decision is part of the fight.** What an answer does to price, service, product or the name also moves the districts that want it (`lib/engine/link.ts`), the card names them, and in the month before a showdown that is what matters most (`focus.ts`). Never on a card about somebody hurt, ill or harassed.
+- **There is one rival.** The company and the founder in every story are the ones across the street, until they are gone.
 - **There is no last level.** Driving a rival out brings a stronger one.
 
 A new city joins by adding its eight districts to `lib/engine/turf-cities.ts`. A branch city gets a fight of its own once its office reaches level 3 and home has seen two showdowns: a local rival, less than half the stakes, half as often, and never two showdowns in one month.
