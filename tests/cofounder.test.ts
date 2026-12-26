@@ -27,7 +27,7 @@ test('"rather not say" uses they/them with agreeing verbs, and never states a ge
 
   assert.equal(theyLines('Priya, your old tech lead, got the same email. She wants in, for 40% of the company.'), 'Priya, your old tech lead, got the same email. They want in, for 40% of the company.');
   assert.equal(theyLines('Priya, your old tech lead, heard you resigned. She says she wants in, for 40% of the company.'), 'Priya, your old tech lead, heard you resigned. They say they want in, for 40% of the company.');
-  assert.equal(theyLines('She has been carrying engineering alone. If she breaks, so does the product.'), 'They have been carrying engineering alone. If they break, so does the product.');
+  assert.equal(theyLines('She has been carrying engineering on her back. If she breaks, so does the product.'), 'They have been carrying engineering on their back. If they break, so does the product.');
   const s = start('n'); assert.equal(s.cofG, 'n'); E.bindView(s); const c: any = E.cardById(s.card);
   const t = E.nm(c.text + ' ' + c.c.map((x: any) => x.l).join(' '));
   assert.match(t, /They want in/); assert.match(t, /Bring them on/); assert.doesNotMatch(t, /\b(She|He|her|him)\b/);

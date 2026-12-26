@@ -89,3 +89,16 @@
 }
 @keyframes tf-in{from{transform:scale(.7);opacity:0}}
 @keyframes tf-beat{50%{transform:translateY(-3px)}}
+.tf-others{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;font:500 14px/1.3 var(--fb);color:#a9bbd6}.tf-others .tf-h{flex-basis:100%}
+.tf-real{margin:0 0 10px;padding:10px 14px;border-radius:12px;background:#9a78ff24;border:1px solid #9a78ff66;font:500 15px/1.4 var(--fb)}
+.tf-moves{margin-top:18px}.tf-moves h3{margin:0 0 4px}.tf-moves .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.tf-moves .btn{display:flex;flex-direction:column;align-items:stretch;gap:5px;text-align:left;white-space:normal}
+/* The Market: the same strip as the fight for the city, in its own colour */
+.mk-strip{border-color:#ff6a3d88}.mk-dot{width:12px;height:12px;border-radius:50%;background:#ff6a3d;flex:none}.mk-strip.up .mk-dot{background:#4ee08f}.mk-strip.on .mk-dot{box-shadow:0 0 0 5px #ff6a3d33}
+.mk-board{margin:12px 0 0;padding:0;list-style:none}.mk-board li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid #ffffff1a;font:400 15px/1.3 var(--fb)}.mk-board em{font-style:normal;font-weight:650}.mk-board .up{color:#4ee08f}.mk-board .dn{color:#ff8f86}
+/* what the company becomes: the choice, the house and the landmarks */
+#sheet .tf-stances .bc-line{color:#ffd98a}.bc-strip{margin:0 0 16px;border-color:#ffd98a77}
+.bc-house{display:flex;gap:16px;align-items:center;margin:16px 0;padding:14px 16px;border-radius:12px;background:#ffffff0d}.bc-house b{display:block;font:650 18px/1.3 var(--fb)}.bc-house small{color:#a9bbd6;font:400 14px/1.4 var(--fb)}
+.bc-floors{display:grid;gap:3px;justify-items:center}.bc-floors i{height:11px;border-radius:2px;border:1px solid #ffd98a88;width:44px}.bc-floors i:nth-child(1){width:20px}.bc-floors i:nth-child(2){width:32px}.bc-floors i.on{background:#ffbc59;border-color:#ffbc59}.bc-floors i.now{background:repeating-linear-gradient(45deg,#ffbc59 0 4px,transparent 4px 8px)}
+.bc-marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.bc-mark{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border:1px solid #ffffff2e;border-radius:12px;font:400 14px/1.4 var(--fb)}.bc-mark.up1{border-color:#ffbc5999}.bc-mark b{font:650 17px/1.25 var(--fb)}.bc-mark .btn{align-self:flex-start;margin-top:auto}.bc-mark em{font-style:normal;font-weight:650}
+.bc-mark .up em,.bc-mark .up{color:#4ee08f}.bc-mark .dn{color:#ff9d95}.bc-where{display:flex;flex-wrap:wrap;gap:8px}.bc-where>span{flex-basis:100%}.bc-end{font:500 20px/1.4 var(--fb);color:#ffd98a}
