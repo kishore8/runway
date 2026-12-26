@@ -273,6 +273,12 @@ begin
     insert into public.market_events (kind, title, body, up, down, pct, months, warn, starts_at, ends_at) values ('boss', 'Test', 'Something is coming.', '{coffee}', '{coffee}', 18, 4, 2, now(), now() + interval '1 day');
     raise exception 'a trade could win and lose at once' using errcode = 'P0002';
   exception when check_violation then null; end;
+  update public.market_events set testers = array[u] where id = e;
+  begin
+    update public.market_events set testers = '{}' where id = e;
+    raise exception 'a test for nobody was accepted';
+  exception when check_violation then null; end;
+  if has_function_privilege('authenticated', 'public.market_testers(text[])', 'execute') or has_function_privilege('anon', 'public.market_testers(text[])', 'execute') then raise exception 'players can look up accounts by email'; end if;
   insert into public.market_log (who, what) values ('ci@example.com', 'opened');
   foreach t in array array['update public.market_log set who = ''x''', 'delete from public.market_log', 'truncate public.market_log'] loop
     begin

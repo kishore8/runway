@@ -176,3 +176,24 @@ test('an event reaches a company through a real refresh, and the next refresh do
   s = answer(s, 0); for (let i = 0; i < 6 && !s.mktEv?.on; i++) s = month(crowd(s));
   assert.ok(s.mktEv?.on, 'it landed'); E.bindView(s); assert.equal((E as any).marketView().title, ev().title, 'and the strip shows it'); assert.equal(crowd(s).mktEv.until, s.mktEv.until); assert.equal(crowd(s).mkt.city, 40);
 });
+
+/* ---- trying an event on the owner's own accounts ---- */
+test('a test reaches the accounts in MARKET_TESTERS and nobody else, at once, and never blocks a real event', async () => {
+  const t = Date.now(), old = process.env.MARKET_TESTERS, campus = { phase: 'hq', clim: {}, mi: 3, mktSeen: [] } as any; let asked: any = null;
+  db.rpcs.market_testers = (a: any) => { asked = a.p_emails; return [{ id: 'mine', email: 'me@example.com' }]; }; counts(40);
+  try {
+    process.env.MARKET_TESTERS = ''; assert.match((await desk.sendTest(draft, by, t)).wrong[0], /MARKET_TESTERS/); assert.equal(db.rows('market_events').length, 0);
+    process.env.MARKET_TESTERS = 'Me@Example.com, nonsense'; const r = await desk.sendTest(draft, by, t); assert.deepEqual(asked, ['me@example.com']); assert.equal(r.to, 1);
+    const [e] = db.rows('market_events'); assert.deepEqual(e.testers, ['mine']); assert.equal(Date.parse(e.starts_at), t); assert.equal(db.rows('market_log')[0].detail.test, 1);
+    assert.equal((await lib.marketFor('mine', campus, t + 5)).live[0].test, 1); assert.equal(await lib.marketFor('somebody', campus, t + 5), null, 'a player never sees it'); assert.equal(await lib.marketNow('somebody', t + 5), null);
+    assert.deepEqual((await desk.check(draft, t + 5)).wrong, [], 'a real event can still go out');
+    await desk.sendTest(draft, by, t + 10); assert.equal(db.rows('market_events').filter((x: any) => !x.cancelled_at).length, 1, 'a new test takes the old one back');
+  } finally { process.env.MARKET_TESTERS = old; }
+});
+test('a test may come in the first year, a real event may not', () => {
+  const y = co(); y.mi = 5; assert.ok(!news(y, [ev()]).mktEv); assert.ok(news(y, [ev({ test: 1 })]).mktEv);
+});
+test('an error that is not about the missing column never turns a test into an event for everybody', async () => {
+  const asked: string[] = [], r = await lib.rowsOf(async (f: string) => { asked.push(f); return { data: null, error: { message: 'timeout' } }; }); assert.equal(asked.length, 1); assert.deepEqual(r.data, []);
+  const q = await lib.rowsOf(async (f: string) => (/testers/.test(f) ? { data: null, error: { message: 'column market_events.testers does not exist' } } : { data: [{ id: 'a' }], error: null })); assert.equal(q.data.length, 1);
+});

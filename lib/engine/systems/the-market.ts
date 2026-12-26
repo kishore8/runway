@@ -56,9 +56,9 @@ export function marketNews__(live: Mk.MarketEvent[], gone: string[]) {
     inboxAdd({ title: `It did not happen: ${k.title}`, from: 'The Market', text: 'What everybody was getting ready for is not coming. Anything you spent preparing is spent.' });
     return;
   }
-  if (k || !S.clim || S.phase !== 'hq' || mi < Mk.FROM || M || S.pendingEv || S.endQ?.length || S.turf?.b) return;
+  if (k || !S.clim || S.phase !== 'hq' || M || S.pendingEv || S.endQ?.length || S.turf?.b) return;
   const seen = (S.mktSeen = S.mktSeen || []),
-    e = live.find((x) => !seen.includes(x.id));
+    e = live.find((x) => !seen.includes(x.id) && (x.test || mi >= Mk.FROM));
   if (!e) return;
   seen.push(e.id);
   if (seen.length > 40) seen.shift();

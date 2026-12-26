@@ -253,7 +253,7 @@ export async function refresh(userId: string, row: GameRow, now: number) {
     touchDaily(userId),
     activeShocks(),
     rivalNews(userId, row.id, row.state, now),
-    marketFor(row.state, now),
+    marketFor(userId, row.state, now),
   ]);
   const adv = advance(ctx, now);
   const events = adv.events;

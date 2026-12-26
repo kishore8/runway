@@ -7,8 +7,8 @@ type Draft = Omit<MarketEvent, 'id'>;
 type Idea = Draft & { headline: string; why: string };
 type Reach = { all: number; up: number; down: number; other: number; risk: number; ahead: number; owing: number };
 type Board = { met: number; through: number; under: number; grew: number; top: { company: string; city: string; side: string; pct: number }[] };
-type Sent = Draft & { id: string; reach: Reach; starts_at: string; ends_at: string; cancelled_at: string | null; live: boolean; waiting: boolean; board: Board | null };
-type Open = { step: 'open'; email: string; events: Sent[]; log: { id: number; at: string; who: string; what: string; event_id: string | null }[]; trades: { id: string; name: string }[] };
+type Sent = Draft & { id: string; reach: Reach; starts_at: string; ends_at: string; cancelled_at: string | null; live: boolean; waiting: boolean; board: Board | null; testers?: string[] | null };
+type Open = { step: 'open'; email: string; events: Sent[]; log: { id: number; at: string; who: string; what: string; event_id: string | null }[]; trades: { id: string; name: string }[]; testers: string[] };
 type State = { step: 'closed' | 'signin' | 'refused' | 'setup' | 'code'; why?: string; factor?: string } | Open;
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -74,13 +74,14 @@ function Table({ s, set }: { s: Open; set: (s: State) => void }) {
   const side = (id: string) => (d.up.includes(id) ? 'up' : d.down.includes(id) ? 'down' : '');
   const turn = (id: string) => { const now = side(id); change({ up: now === '' ? [...d.up, id] : d.up.filter((x) => x !== id), down: now === 'up' ? [...d.down, id] : d.down.filter((x) => x !== id) }); };
   const L = LIMIT[d.kind], [soft, full] = PREPS.map((prep) => landing({ side: 'down', pct: d.pct, months: d.months, prep })), win = landing({ side: 'up', pct: d.pct, months: d.months, prep: 'keep' });
-  const now = s.events.find((e) => e.live || e.waiting), r = seen?.reach;
+  const now = s.events.find((e) => !e.testers && (e.live || e.waiting)), trial = s.events.find((e) => e.testers && e.live), r = seen?.reach;
   return (
     <>
       <p className="mk-muted">{s.email}</p>
       {now && <section className="mk-now"><h2>{now.waiting ? 'On its way out' : 'Running now'}: {now.title}</h2>
         <p>{now.waiting ? `Nobody has seen it yet. It starts reaching players at ${when(now.starts_at)}.` : `Reaching players until ${when(now.ends_at)}. Taking it back stops it for every company it has not landed on yet. Companies it already hit keep what happened.`}</p>
         <Result b={now.board} /><button type="button" className="mk-btn ghost" disabled={busy} onClick={() => go({ op: 'back', id: now.id }, keep)}>Take it back</button></section>}
+      {trial && <section className="mk-now"><h2>Test running: {trial.title}</h2><p>Only your test accounts can see this. Open the game with one of them, on the campus, and refresh.</p><button type="button" className="mk-btn ghost" disabled={busy} onClick={() => go({ op: 'back', id: trial.id }, keep)}>Take it back</button></section>}
 
       <h1>What happens next?</h1>
       <section className="mk-news"><div><b>From this week’s news</b><p>Reads what is happening in India and drafts events from it. You check and change them. Nothing goes out until you send it.</p></div>
@@ -113,11 +114,12 @@ function Table({ s, set }: { s: Open; set: (s: State) => void }) {
           {seen.wrong.map((w) => <p key={w} className="mk-err">{w}</p>)}
           {!seen.wrong.length && <><button type="button" className="mk-btn" disabled={busy} onClick={() => go({ op: 'send', draft: d }, (j) => { keep(j); setSeen(null); setMsg('Sent. You have ten minutes before anyone sees it.'); })}>Send it to everybody</button><button type="button" className="mk-link" onClick={() => setSeen(null)}>Change something</button></>}
         </div>}
+        <div className="mk-check"><b>Try it on yourself first</b>{s.testers.length ? <><p>Reaches only {s.testers.join(', ')}, straight away. Nobody else sees it, and it replaces the last test.</p><button type="button" className="mk-btn ghost" disabled={busy} onClick={() => go({ op: 'test', draft: d }, (j) => { keep(j); setMsg('Sent to your test accounts. Open the game with one of them and refresh.'); })}>Send it to my test accounts</button></> : <p>Put the emails you play with in MARKET_TESTERS in Vercel, sign in to the game with them once, and you can try any event here before anybody else sees it.</p>}</div>
         <p role="status">{msg}</p>
       </div>
 
       <h2>Sent before</h2>
-      {s.events.filter((e) => e !== now).length ? s.events.filter((e) => e !== now).map((e) => <article key={e.id} className="mk-row"><b>{e.title}</b><small>{e.source && <><a href={e.source} target="_blank" rel="noopener noreferrer">From the news</a> · </>}{e.kind === 'boss' ? 'Boss event' : 'Small twist'} · {when(e.starts_at)}{e.cancelled_at ? ' · taken back' : ''}</small><Result b={e.board} /></article>) : <p className="mk-muted">Nothing yet.</p>}
+      {s.events.filter((e) => e !== now && e !== trial).length ? s.events.filter((e) => e !== now && e !== trial).map((e) => <article key={e.id} className="mk-row"><b>{e.title}</b><small>{e.testers && 'Test · '}{e.source && <><a href={e.source} target="_blank" rel="noopener noreferrer">From the news</a> · </>}{e.kind === 'boss' ? 'Boss event' : 'Small twist'} · {when(e.starts_at)}{e.cancelled_at ? ' · taken back' : ''}</small><Result b={e.board} /></article>) : <p className="mk-muted">Nothing yet.</p>}
 
       <h2>Your own scenario</h2>
       <p className="mk-muted">A story with choices you write yourself, for one trade or everybody.</p>
