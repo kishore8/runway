@@ -5,8 +5,9 @@
  */
 import { M, S, setM } from '../state.ts';
 import * as R from '../race.ts';
-import { MOVES, PLAYS, type Play } from '../turf.ts';
-import { GOALS, OUT, U, burn, clamp, emit, log, mQual, money, mrr, news, oddsWord, opsNow, rng, snd, stat, toast } from '../core.ts';
+import * as Home from '../home-ground.ts';
+import { CITIES, MOVES, PLAYS, districtOf, has, type Play } from '../turf.ts';
+import { GOALS, OUT, U, burn, clamp, emit, log, mQual, mom, money, mrr, news, oddsWord, opsNow, rng, snd, stat, toast } from '../core.ts';
 import { celebrate } from './cast.ts';
 
 export const racing = () => !!S.race && S.phase === 'garage' && !!S.out && S.cash >= 0 && S.morale > 0;
@@ -19,10 +20,13 @@ const fit = (p: Play) => {
 };
 /** A garage month has just been worked out: the race begins, or the rival moves. */
 export function raceMonth() {
-  if (!S.clim || S.phase !== 'garage' || !S.rival?.n) return;
+  if (!S.clim || S.phase !== 'garage') return;
+  streets();
+  if (!S.rival?.n) return;
   if (!S.race) {
     if (!S.flags?.rivalMet || (S.mi || 0) < R.FROM || you() >= 85) return;
     S.race = R.begin(S.mi || 0, you(), rng);
+    if (S.home) Home.met(S.home);
     return;
   }
   const r: R.Race = S.race;
@@ -32,6 +36,44 @@ export function raceMonth() {
     r.first = 'them';
     r.tell = 1;
   }
+}
+const named = (id: string) => districtOf(S.city, id)?.n || id;
+/** The district outside the door (../home-ground.ts): it fills up by itself until the rival wants it too, and pays every month. */
+function streets() {
+  if (!has(S.city)) return;
+  if (!S.home) {
+    /* a garage that is already in its race when this arrives begins level with the rival, not behind it */
+    S.home = Home.open(CITIES[S.city][0].id);
+    if (S.race) Home.met(S.home);
+  }
+  if (!S.race) {
+    const was = S.home.l[S.home.at].side;
+    Home.alone(S.home, mom() || 0);
+    if (was !== 'you' && S.home.l[S.home.at].side === 'you') log(`${named(S.home.l[S.home.at].id)} is yours. Nobody there remembers who they used before.`, 'good');
+  }
+  const p = Home.pull(S.home);
+  if (p) S.users = Math.max(1, Math.round(S.users * (1 + p / 100)));
+}
+/** What the month's answer did to the streets, once the race has worked it out. */
+function contest(won: boolean | null) {
+  if (!S.home) return;
+  Home.fought(S.home, won, CITIES[S.city].map((d) => d.id));
+  const l = S.home.last;
+  if (l?.to) log(l.to === 'you' ? `${named(l.id)} is yours.${l.opened ? ` ${S.rival.n} is already in ${named(l.opened)}.` : ''}` : l.to === 'rival' ? `${S.rival.n} holds ${named(l.id)} now.` : `Nobody holds ${named(l.id)} any more.`, l.to === 'you' ? 'good' : 'bad');
+  if (l?.to === 'you') celebrate('turf', `${named(l.id)} is yours`, `+${Home.PAYS}% ${U().toLowerCase()} every month you hold it.`);
+}
+/** For the page and the map: the same shape as a district in the fight later on. Null in a city without one. */
+export function homeView() {
+  if (S?.phase !== 'garage' || !S.home || !has(S.city)) return null;
+  const h: Home.Home = S.home, on = !!S.race;
+  return {
+    city: S.city, rival: on ? S.rival?.n || '' : '', at: named(h.l[h.at].id), wants: '', pull: Home.pull(h), pays: Home.PAYS, takes: Home.TAKES, you: Home.count(h, 'you'),
+    last: h.last ? { n: named(h.last.id), to: h.last.to || '', opened: h.last.opened ? named(h.last.opened) : '' } : null,
+    list: CITIES[S.city].map((d, i) => {
+      const x = h.l.find((y) => y.id === d.id);
+      return { id: d.id, n: d.n, why: d.why, in: !!x, side: x?.side || 'none', mine: Math.round(x?.you || 0), theirs: Math.round(x?.them || 0), share: x ? (x.them ? Math.round((x.you / Math.max(1, x.you + x.them)) * 100) : Math.round(x.you)) : 0, next: !!x && on && h.l[h.at] === x, i };
+    }),
+  };
 }
 /** The founder's answer is how the month ends. Without one the month simply passes. */
 export function raceAnswer(id: any) {
@@ -51,6 +93,7 @@ export function raceAnswer(id: any) {
   S.morale = clamp(S.morale + g.morale);
   S.hype = clamp(S.hype + (p === 'loud' ? (won ? g.hype : -g.hype) : 0));
   if (o.users) S.users = Math.max(1, Math.round(S.users * (1 + o.users / 100)));
+  contest(p === 'hold' ? null : won);
   if (won) stat('raceWin');
   const line = p === 'hold' ? `You took a breath, and ${S.rival.n} had the month to themselves.` : won ? `${g.n} worked against ${MOVES[mv].a}. ${o.roll ? `That is ${r.row} in a row: you are on a roll. ` : ''}+${o.users}% ${U().toLowerCase()}.` : `${g.n} did not hold off ${MOVES[mv].a}. ${o.users}% ${U().toLowerCase()}.`;
   log(line, p === 'hold' ? '' : won ? 'good' : 'bad');

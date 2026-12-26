@@ -25,7 +25,7 @@ export type Race = {
   /** who got there first; news not yet told */
   first?: 'you' | 'them'; tell?: 1;
 };
-export const ROLL = 3, FROM = 3;
+export const ROLL = 3, FROM = 2;
 type G = { n: string; t: string; /** share of a month's revenue */ cost: number; morale: number; hype: number; con: string };
 export const GARAGE: Record<Play, G> = {
   match: { n: 'Match their price', t: 'You ring every customer who has seen their offer.', cost: 0.12, morale: 0, hype: 0, con: 'costs part of a month’s revenue' },

@@ -1,10 +1,10 @@
 /*
  * The fight for the city: what there is to do once the headquarters is finished.
  *
- * The city is split into eight districts. Two are fought over from HQ level 2, and every level brings more in, until the whole
- * city is in play at level 7, when there used to be nothing left to lose. It is split into
- * eight districts, and every one is held by the founder, held by the rival, or contested. Each district cares most about
- * one thing (price, service, product or name), so the way the company is run every month decides which ones drift away.
+ * The city is split into eight districts. The first ones are fought over in the garage (home-ground.ts). Two or three are in
+ * play from the month the campus opens, and every headquarters level brings in more, until it is all eight at level 7. Every
+ * one is held by the founder, held by the rival, or contested. Each district cares most about one thing (price, service,
+ * product or name), so the way the company is run every month decides which ones drift away.
  * Every three months the rival comes for one of them, and says a month ahead which one and how.
  *
  * A showdown is three rounds. The rival shows this round's move and the next one. The founder answers with one of three
@@ -99,7 +99,7 @@ export const has = (city: string) => !!CITIES[city];
 export const sideOf = (share: number): Side => (share >= HOLD ? 'you' : share <= LOSE ? 'rival' : 'open');
 export const districtOf = (city: string, id: string) => (CITIES[city] || []).find((x) => x.id === id);
 /** How much of the city is in play at each headquarters level. */
-export const OPENS: Record<number, number> = { 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 8 };
+export const OPENS: Record<number, number> = { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8 };
 export const opensAt = (i: number) => Number(Object.keys(OPENS).find((l) => OPENS[+l] > i) || 7);
 export const inPlay = (t: Turf, city: string) => (CITIES[city] || []).slice(0, t.n ?? 8);
 export const full = (t: Turf | null | undefined) => !!t && (t.n ?? 8) >= 8;
@@ -124,10 +124,11 @@ export function rest(f: Focus, s: Strength, rival: Might, tier: number): number 
   const all = (s.price + s.service + s.product + s.name) / 4;
   return clamp(8 + s[f] * 0.72 + all * 0.32 - at(rival, f) * 22 - (Math.min(8, tier) - 1) * 5);
 }
-export function open(city: string, s: Strength, rival: Might, mi: number, roll: () => number, likes: Move[] = [], n = 8): Turf {
+export function open(city: string, s: Strength, rival: Might, mi: number, roll: () => number, likes: Move[] = [], n = 8, had: Record<string, number> = {}): Turf {
   const t: Turf = { d: {}, held: {}, at: mi + 2, next: '', plan: [], tier: 1, beat: 0, row: 0, wins: 0, losses: 0, crowns: 0, used: [], low: 0, ...(n < 8 ? { n } : {}) };
   /* the first map is a real contest whatever the company is like: nobody starts with the city won, or lost */
-  inPlay(t, city).forEach((x, i) => put(t, x.id, first(x, i, s, rival, roll)));
+  /* the streets of the garage come along as they were (home-ground.ts) */
+  inPlay(t, city).forEach((x, i) => put(t, x.id, had[x.id] ?? first(x, i, s, rival, roll)));
   aim(t, city, s, roll, likes);
   return t;
 }

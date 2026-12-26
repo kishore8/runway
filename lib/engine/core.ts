@@ -17913,7 +17913,7 @@ import {
   turfOpen__,
 } from './systems/turf-war.ts';
 export { turfOpens, turfStrength, turfView } from './systems/turf-war.ts';
-export { raceView } from './systems/race.ts';
+export { homeView, raceView } from './systems/race.ts';
 export { becomeView } from './systems/become.ts';
 export { marketView } from './systems/the-market.ts';
 const turfMonth = () => inStream('turf', turfMonth__),

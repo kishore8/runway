@@ -17,7 +17,7 @@ type Kit = {
   /** the window bands that glow after dark */ lit: any;
   /** joins still meshes into one per look */ bake: (g: any) => void;
 };
-export type Street = { side: 'you' | 'rival' | 'open'; share: number; locked: number; next: boolean; n: string };
+export type Street = { side: 'you' | 'rival' | 'open'; share: number; /** the rival's part, where some of the street belongs to nobody yet (the garage) */ them?: number; /** not in play: the headquarters level that opens it, or -1 */ locked: number; next: boolean; n: string };
 export type Look = { ground: number; wall: number; you: number; rival: number; co: string };
 const GLASS = [0x6fb3cc, 0x5a9dbb, 0x8cc3d3], CREAM = [0xf1e3c6, 0xe6cfa8, 0xdcbf9b, 0xf6eedd], INK = 0x253751, ROOF = 0xd5ccbb;
 
@@ -96,7 +96,7 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
   const near: Part[] = [], away: Part[] = [], lit: Part[] = [], leaves: Part[] = [];
   for (const h of homes) {
     const close = Math.max(Math.abs(h.x), Math.abs(h.z)) - R < (k.low ? 9 : 24), to = close ? near : away, s = streets?.[h.i], fought = !!s && !s.locked,
-      roof = fought ? k.mix(h.t * 100 < s!.share ? look.you : look.rival, ROOF, 0.18) : ROOF, tall = h.style === 'glass' && h.floors > 2, H = 0.74 * h.floors,
+      whose = !fought ? 0 : h.t * 100 < s!.share ? look.you : s!.them == null || h.t * 100 >= 100 - s!.them ? look.rival : 0, roof = whose ? k.mix(whose, ROOF, 0.18) : ROOF, tall = h.style === 'glass' && h.floors > 2, H = 0.74 * h.floors,
       wall = tall ? GLASS[h.k % 3] : h.style === 'hill' ? 0xf4ede0 : k.mix(h.style === 'mid' ? [0xb4604b, 0x7d8fab, 0xe2b684, 0xa9a2ab][h.k % 4] : CREAM[h.k % 4], look.wall, 0.25);
     to.push([h.x, 0.2 + H / 2, h.z, h.w, H, h.d, wall]);
     const bands = close || h.floors < 4 ? 1 : 2;
@@ -106,9 +106,9 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
     }
     to.push([h.x, 0.27 + H, h.z, h.w * 1.07, 0.15, h.d * 1.07, roof]);
     if (h.style === 'hill' || (h.style !== 'glass' && h.k % 3 === 0)) {
-      to.push([h.x, 0.46 + H, h.z, h.w * 0.86, 0.24, h.d * 0.8, fought ? roof : 0xb0563f], [h.x, 0.68 + H, h.z, h.w * 0.8, 0.22, h.d * 0.46, fought ? roof : 0xa34e39]);
+      to.push([h.x, 0.46 + H, h.z, h.w * 0.86, 0.24, h.d * 0.8, whose ? roof : 0xb0563f], [h.x, 0.68 + H, h.z, h.w * 0.8, 0.22, h.d * 0.46, whose ? roof : 0xa34e39]);
     } else if (close) to.push([h.x + h.w * 0.18, 0.5 + H, h.z - h.d * 0.12, h.w * 0.3, 0.36, h.d * 0.3, h.k % 2 ? 0x758194 : 0x2b3038]);
-    if (close && h.floors < 4) to.push([h.x, 0.92, h.z + h.d / 2 + 0.2, h.w * 0.74, 0.09, 0.5, fought ? roof : h.k % 2 ? 0xdb865b : 0xfac460]);
+    if (close && h.floors < 4) to.push([h.x, 0.92, h.z + h.d / 2 + 0.2, h.w * 0.74, 0.09, 0.5, whose ? roof : h.k % 2 ? 0xdb865b : 0xfac460]);
   }
   for (const t of trees) {
     near.push([t.x, 0.65, t.z, 0.16, 0.95, 0.16, 0x634841]);
@@ -157,7 +157,7 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
       f.rotation.y = 0.56;
       poles.add(f);
     }
-    const lb = tag(T, s.n + (q?.locked ? ` · HQ ${q.locked}` : ''), !q || q.locked ? '#33475a' : i === push ? '#5a2bb8' : '#14263a', '#ffffff', k.low ? 7.6 : 5.8);
+    const lb = tag(T, s.n + (q && q.locked > 0 ? ` · HQ ${q.locked}` : ''), !q || q.locked ? '#33475a' : i === push ? '#5a2bb8' : '#14263a', '#ffffff', k.low ? 7.6 : 5.8);
     lb.position.set(s.x, fought ? 20 : 15.5, s.z);
     big.push(named(s.n, lb));
     far.add(lb);

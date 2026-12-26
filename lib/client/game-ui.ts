@@ -9,7 +9,7 @@ import { crowd, traffic, frameCost } from './crowds';
 import { towerFloors } from './tower-floors';
 import { turfBattle, turfMap, turfStrip, turfVote } from './turf-screens';
 import { marketPage, marketStrip } from './market-screen';
-import { racePick, raceRoad } from './race-screen';
+import { racePick, raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
 import { cityMap } from './city-map';
@@ -3138,7 +3138,14 @@ function bandMat() {
    Close, it is the neighbourhood over the campus wall. Far (W.wide), it is the board the fight is played on. */
 function realCity(c: string, R: number) {
   const v = S.phase === 'hq' ? turfNow() : null,
-    list = v && v.city === c ? v.list : null;
+    home = homeNow(),
+    /* in the garage the streets are the first few districts, and part of each still belongs to nobody */
+    list =
+      home && home.city === c
+        ? home.list.map((d: any) => ({ ...d, share: d.mine, them: d.theirs, locked: d.in ? 0 : -1 }))
+        : v && v.city === c
+          ? v.list
+          : null;
   /* the water of the last drawing is gone: its ripples are not moved any more */
   W.geoW = W.geoW.filter((m: any) => !(W.realWater || []).includes(m));
   const n = W.geoW.length;
@@ -3161,8 +3168,9 @@ function realCity(c: string, R: number) {
       list.map((d: any) => ({
         side: d.side === 'you' || d.side === 'rival' ? d.side : 'open',
         share: d.share,
+        them: d.them,
         locked: d.locked,
-        next: d.next && v.in <= 2,
+        next: d.next && (home ? true : v.in <= 2),
         n: d.n,
       })),
     {
@@ -3223,7 +3231,7 @@ function setWide(on: boolean) {
   }
   document
     .querySelectorAll<HTMLElement>('.wctl-city .wctl-lbl')
-    .forEach((b) => (b.textContent = on ? 'Campus' : 'City'));
+    .forEach((b) => (b.textContent = !on ? 'City' : S.phase === 'garage' ? 'Garage' : 'Campus'));
   W.clouds.forEach((o: any) => (o.visible = !on));
 }
 /** From here on the view is the whole city. */
@@ -6507,7 +6515,7 @@ function onPick(d: any) {
   snd('click');
   if (d.campus) return A.view();
   if (d.turf !== undefined)
-    return turfNow() ? A.turf() : toast('Nobody is fighting over the city yet. That starts at headquarters level 2.');
+    return turfNow() ? A.turf() : toast(streetSays(homeNow(), d.turf) || 'Nobody is fighting over this district yet.');
   if (d.collect !== undefined) {
     const bb = W.bub[d.collect];
     flyCoins(bb && bb.m.userData.coin ? 7 : 5, bb && bb.m.userData.coin ? '🪙' : '👥');
@@ -6797,6 +6805,10 @@ function syncLand(campus: any) {
         ? (turfNow()?.list || []).map((d: any) => Math.round(d.share / 5) + '.' + d.locked).join() +
           (turfNow()?.in <= 2)
         : '') +
+      (homeNow()?.list || [])
+        .filter((d: any) => d.in)
+        .map((d: any) => Math.round(d.mine / 4) + '.' + Math.round(d.theirs / 4) + d.side + (d.next ? 'n' : ''))
+        .join() +
       landmarkSpots()
         .map((s) => s.id + s.a.toFixed(1) + s.done.toFixed(1) + (s.lvl || ''))
         .join();
@@ -6825,7 +6837,9 @@ function syncLand(campus: any) {
   const mapped = hasMap(c) && ((campus && has) || S.phase === 'garage');
   W.ring.visible = !mapped;
   (W.lamps || []).forEach((l: any) => (l.visible = !mapped));
-  document.querySelectorAll<HTMLElement>('.wctl-city').forEach((b) => (b.hidden = !(mapped && S.phase === 'hq')));
+  document
+    .querySelectorAll<HTMLElement>('.wctl-city')
+    .forEach((b) => (b.hidden = !(mapped && (S.phase === 'hq' || homeNow()))));
   if (campus && has) {
     district(c, visR - 1);
     neighbourhood(c, W.roadRadius);
@@ -10357,7 +10371,7 @@ function monthResult(o: any, action: string) {
   if (race)
     return `<div class="panel decision-card rc-panel">${decide(
       'race' + S.mi,
-      `<div class="result-kicker muted">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div><h2>${esc(o.t)}</h2>${o.luck ? `<p class="story-copy">${esc(o.luck)}</p>` : ''}${raceRoad(race, S.co, turfKit)}<p class="rc-facts">Revenue ${money(o.rep.rev)} · cash ${delta == null ? '—' : (delta > 0 ? '+' : delta < 0 ? '−' : '') + money(Math.abs(delta))} this month</p>`,
+      `<div class="result-kicker muted">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div><h2>${esc(o.t)}</h2>${o.luck ? `<p class="story-copy">${esc(o.luck)}</p>` : ''}${streetLine(homeNow(), turfKit)}${raceRoad(race, S.co, turfKit, !!homeNow())}<p class="rc-facts">Revenue ${money(o.rep.rev)} · cash ${delta == null ? '—' : (delta > 0 ? '+' : delta < 0 ? '−' : '') + money(Math.abs(delta))} this month</p>`,
       racePick(race, turfKit),
     )}${inspectionNotice()}${o.rep.pen?.length ? `<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p: any) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
     <details class="lesson rc-more" data-lesson="race-${S.mi}"><summary>More about this month</summary>${o.read ? `<section class="signs ${o.read.ok ? 'ok' : 'miss'}"><b>${esc(o.read.title)}</b><p>${esc(o.read.text)}</p>${fxChips(o.read.fx)}</section>` : ''}${fxChips(o.fx)}<p>${fmt(o.rep.nu)} new ${esc(U().toLowerCase())} · ${fmt(o.rep.churn || 0)} lost. Net profit ${r ? money(r.net) : '—'}.</p>${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}${garageTeam()}${task && !E.garageInspections().some((x) => firstMissing(x.id) === first) ? garageFiling(task, first, due.id) : ''}${cashLesson(r)}</details>
@@ -10365,6 +10379,7 @@ function monthResult(o: any, action: string) {
   return `<div class="panel month-result">
   <div class="result-kicker">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div>
   <h2>${esc(o.t)}</h2>
+  ${streetLine(homeNow(), turfKit)}
   ${S.mi === 1 ? `<div class="result-next">${action}</div>` : ''}
   ${o.luck ? `<p>${esc(o.luck)}</p>` : ''}
   ${o.read ? `<section class="signs ${o.read.ok ? 'ok' : 'miss'}"><b>${esc(o.read.title)}</b><p>${esc(o.read.text)}</p>${fxChips(o.read.fx)}</section>` : ''}
@@ -13982,6 +13997,7 @@ function render() {
     });
   }
   E.bindView(S);
+  setTimeout(watchStreets, 0);
   guestNudge();
   resultNote();
   if (RESN >= 0 && !S.pending) awayNote();
@@ -16323,6 +16339,46 @@ function campusLink(t?: string) {
 /* ---------- a shift at the building that needs it ---------- */
 /* ---------- the fight for the city: its screens are in turf-screens.ts, its rules in lib/engine/turf.ts ---------- */
 const turfKit = { esc, money, face: (id: string, z: number, n: string) => faceSVG(id, z, '', n) };
+/** The streets of the garage (lib/engine/home-ground.ts), or null. */
+function homeNow(): any {
+  try {
+    return E.homeView();
+  } catch (e) {
+    return null;
+  }
+}
+/* The month has closed: look at what it did to the streets. The next card brings the garage back. Once each, so a founder who
+   turns the camera keeps it. */
+let STREETSEEN = '';
+function watchStreets() {
+  const on = !!(S && S.phase === 'garage' && S.out && homeNow() && W.on && W.real),
+    key = on ? S.co + S.mi : '',
+    was = STREETSEEN;
+  if (key === was) return;
+  STREETSEEN = key;
+  if (on && W.goalDist <= WIDEFROM) A.cityView();
+  else if (!on && was && W.goalDist > WIDEFROM) A.view();
+}
+/* a showdown is fought over a place: the camera goes there, and the cards keep to the lower part of the screen */
+let TURFCAM = '';
+function dockFight(md: any, on: boolean) {
+  const v = on ? turfNow() : null,
+    b = v?.battle,
+    i = b && v.city === vcity() ? v.list.findIndex((d: any) => d.n === b.at) : -1,
+    s = i >= 0 && W.on && W.real ? layout(v.city)?.sites[i] : null;
+  md.classList.toggle('tf-dock', !!s);
+  const key = s ? v.city + b.at + (S.turf?.at ?? '') : '';
+  if (key === TURFCAM) return;
+  TURFCAM = key;
+  if (!s) return;
+  W.spotlight = 0;
+  W.arrive = null;
+  W.turn = VIEW.yaw;
+  /* aimed south of the place, so it stands in the part of the screen the cards leave clear */
+  W.goal = { x: s.x * 0.8, z: s.z * 0.8 + 34 };
+  W.goalDist = WIDEFROM + 12;
+  W.goalPitch = VIEW.pitch;
+}
 function turfNow(): any {
   try {
     return E.turfView(vcity());
@@ -16603,6 +16659,7 @@ function renderModal() {
   const wasOpen = md.classList.contains('on');
   if (!M) {
     md.classList.remove('on', 'rw-screen', 'rw-still');
+    dockFight(md, false);
     sh._h = '';
     if (pendingShow) {
       const anchor =
@@ -16628,6 +16685,7 @@ function renderModal() {
   if (entering || !film) md.classList.remove('rw-still');
   sh.dataset.room = M.k;
   md.classList.add('on');
+  dockFight(md, M.k === 'turf' && LM !== M);
   let h = '';
   if (M.k === 'gloss') h = glossHTML(M.t);
   else if (M.k === 'months') h = monthsHTML();
