@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { turfTap } from './turf-tap.ts';
 import * as E from '../lib/engine/core.ts';
 
 const T0 = 1_800_000_000_000;
@@ -9,7 +10,7 @@ function run(country: string | undefined, city: string, pick: number, months: nu
   // a sensibly run company: a product team, support and a marketing budget, so it grows and story arcs unlock
   s.staff = { ...(s.staff || {}), eng: 6, sup: 3, rep: 2, mkt: 2 }; s.lev = { price: 1, disc: 0, budget: 3_000_000, mix: [40, 30, 30] };
   const seen: any[] = [];
-  const settle = () => { for (let k = 0; k < 8 && s.pending; k++) { const p = s.pending; if (p.k === 'event' && p.e.arc) seen.push({ id: p.e.title, arc: p.e.arc, lines: p.e.lines, n: p.e.c.length }); s = E.act(s, p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : p.k === 'event' ? { type: 'ev', i: ((ok: number[]) => ok[Math.min(pick, ok.length - 1)])(p.e.c.map((c: any, i: number) => (c.sell ? -1 : i)).filter((i: number) => i >= 0)) } : p.k === 'qtr' ? { type: 'guide', i: 1 } : p.k === 'succ' ? { type: 'succeed', k: 1 } : { type: 'dismiss' }, now).state; } };
+  const settle = () => { for (let k = 0; k < 8 && s.pending; k++) { const p = s.pending; if (p.k === 'event' && p.e.arc) seen.push({ id: p.e.title, arc: p.e.arc, lines: p.e.lines, n: p.e.c.length }); s = E.act(s, p.k === 'turf' ? turfTap(s) : p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : p.k === 'event' ? { type: 'ev', i: ((ok: number[]) => ok[Math.min(pick, ok.length - 1)])(p.e.c.map((c: any, i: number) => (c.sell ? -1 : i)).filter((i: number) => i >= 0)) } : p.k === 'qtr' ? { type: 'guide', i: 1 } : p.k === 'succ' ? { type: 'succeed', k: 1 } : { type: 'dismiss' }, now).state; } };
   for (let t = 0; t < months * 120 && s.phase === 'hq'; t += 5) { now += 5000; settle(); s = E.advance(s, now).state; }
   return { s, seen };
 }
