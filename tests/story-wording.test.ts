@@ -71,10 +71,10 @@ test('3. a company that makes goods has no "engineering" for the co-founder to c
   assert.equal(W.makerSide('goods', 'hardware'), 'engineering', 'an electric vehicle is engineered');
   assert.equal(W.makerSide('tech', 'food'), 'engineering', 'a food delivery app has engineers');
   const tired = (side: string) => card(storyArcs(G('skincare', 'brand', side)), 'cf3').text;
-  assert.equal(tired('production'), 'She has been carrying production alone. If she breaks, so does the product.');
-  assert.match(tired('engineering'), /carrying engineering alone/);
-  assert.match(cofLines(tired('production'), 'm'), /^He has been carrying production alone\. If he breaks/, 'and his pronouns follow');
-  assert.match(cofLines(tired('production'), 'n'), /^They have been carrying production alone\. If they break/);
+  assert.equal(tired('production'), 'She has been carrying production on her back. If she breaks, so does the product.');
+  assert.match(tired('engineering'), /carrying engineering on her back/);
+  assert.match(cofLines(tired('production'), 'm'), /^He has been carrying production on his back\. If he breaks/, 'and his pronouns follow');
+  assert.match(cofLines(tired('production'), 'n'), /^They have been carrying production on their back\. If they break/);
   const poach: any = CRISES.find((c: any) => /top 3 engineers/.test(c.title));
   const goods = poach.dyn({ makerSide: 'production' }, poach);
   assert.doesNotMatch(goods.title + goods.text, /engineer/);

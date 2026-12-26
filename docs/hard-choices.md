@@ -166,4 +166,14 @@ After HQ level 7 the campus has nothing left to unlock, so the danger comes from
 - **Neglect must hurt.** Service under 30 loses customers and share price every month, takes the shine off a good quarter, and after five months the board votes on the founder.
 - **There is no last level.** Driving a rival out brings a stronger one.
 
-A new city joins by adding its eight districts to `CITIES`.
+A new city joins by adding its eight districts to `lib/engine/turf-cities.ts`. A branch city gets a fight of its own once its office reaches level 3 and home has seen two showdowns: a local rival, less than half the stakes, half as often, and never two showdowns in one month.
+
+Between showdowns the founder has one move (`lib/engine/founder-moves.ts`), so the real price of each is the five not chosen. The rival makes the same calls: its tricks arrive as a decision about a month before a showdown, and every answer costs money, people, customers or a kind of district.
+
+## What the company becomes
+
+After two showdowns won, the founder picks one of three paths for good (`lib/engine/become.ts`). They are not better or worse but played differently: one is paid for the districts it holds and is hurt more by losing them, one is stronger everywhere and pays for it every month, one is paid by its rivals and earns less from winning. Landmarks can only stand in a district the company holds, bring the rival to that district, and help nobody while the rival has it.
+
+## Too far ahead
+
+A company that made money last month and has 18 months of costs in the bank is ahead (`levelOf` in `lib/engine/ahead.ts`; `market_reach` in migration 038 counts the same thing for the desk, so change both together). After half a year of that it meets a hard card every five to eight months: an inquiry, a walkout, a price cap. Every answer costs something, the most any of them takes is 22% of the bank, and a company that is not ahead never sees one.
