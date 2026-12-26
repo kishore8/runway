@@ -95,7 +95,7 @@ export function replyCard(r: Reply, w: W): { title: string; text: string; nomore
     why: `Why now: ${w.top ? `you have spent months on ${DO[w.top]}` : `you have ${LET[r.f]}`}, and ${w.rival} has answered.`,
     c: [
       { l: `Beat them at it (${w.money(w.pay)})`, ans: 'beat', fx: { cash: -w.pay }, turf: { f: r.f, v: v('beat', 9) }, con: seen('beat'), t: 'You put your best people and real money on it. By the end of the month they are the ones explaining themselves.' },
-      { l: `Make ${THING[other]} the only thing people talk about`, ans: 'turn', fx: { morale: -6 }, turf: { f: other, v: v('turn', 7) }, con: [`they keep the ones who care most about ${r.f === 'name' ? 'a big name' : r.f === 'product' ? 'the product' : r.f}`, ...seen('turn')], t: 'You change what the argument is about. It costs the team three weekends, and most of a friendship.' },
+      { l: `Make ${THING[other]} the only thing people talk about`, ans: 'turn', fx: { morale: -4 }, turf: { f: other, v: v('turn', 7) }, con: [`they keep the ones who care most about ${r.f === 'name' ? 'a big name' : r.f === 'product' ? 'the product' : r.f}`, ...seen('turn')], t: 'You change what the argument is about. It costs the team three weekends.' },
       { l: 'Let them spend, and wait', ans: 'wait', odds: tired('wait') ? 0.35 : 0.5, win: { fx: { hype: -2 }, wear: 1, t: 'They cannot keep it up. In the sixth week it quietly stops, and so do some of their people.' }, lose: { fx: { usersPct: -3 }, turf: { f: r.f, v: -6 }, t: `They keep it up. Some of your ${w.users} have stopped comparing.` }, pro: ['costs no money, and it wears them down if they cannot keep it up'], con: seen('wait') },
     ],
   };
