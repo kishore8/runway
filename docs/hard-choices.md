@@ -162,12 +162,13 @@ drawing kit in place of the 3D one. When a model changes in `mkBld`, `archBld` o
 
 ## The fight for the city
 
-After HQ level 7 the campus has nothing left to unlock, so the danger comes from outside (`lib/engine/turf.ts`). Eight districts each want one thing: price, service, product or a name. How the company is run decides which ones drift away, and every three months the rival comes for one, announced a month ahead.
+A campus is only builders and hiring until somebody can take something away, so the danger comes from outside (`lib/engine/turf.ts`). It starts with two districts at HQ level 2 and every level brings in more (`OPENS`), until all eight are in play at level 7. Districts each want one thing: price, service, product or a name. How the company is run decides which ones drift away, and every three months the rival comes for one, announced a month ahead.
 
 - **Show the threat before the choice.** The rival's move this round and the next are on screen; the third stays hidden and never reaches the browser.
 - **No play is always right.** Each beats some moves, loses to others, leans on what the company is really good at, and is worth less every time it is repeated. Holding back loses a round to win the next.
 - **Reading must pay.** Over ten years of showdowns with an average company, playing the best chance wins about 63%, tapping at random about 37%, and always playing the same thing about 40%.
 - **Neglect must hurt.** Service under 30 loses customers and share price every month, takes the shine off a good quarter, and after five months the board votes on the founder.
+- **It grows with the company.** While part of the city is in play a showdown moves a smaller part of the company, founder moves wait for four districts, and the board's vote, driving a rival out, branch fights and the choice of what to become wait for all eight.
 - **There is no last level.** Driving a rival out brings a stronger one.
 
 A new city joins by adding its eight districts to `lib/engine/turf-cities.ts`. A branch city gets a fight of its own once its office reaches level 3 and home has seen two showdowns: a local rival, less than half the stakes, half as often, and never two showdowns in one month.

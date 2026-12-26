@@ -1,7 +1,8 @@
 /*
  * The fight for the city: what there is to do once the headquarters is finished.
  *
- * At HQ level 7 the campus used to be complete and nothing could be lost any more. Now the city around it is split into
+ * The city is split into eight districts. Two are fought over from HQ level 2, and every level brings more in, until the whole
+ * city is in play at level 7, when there used to be nothing left to lose. It is split into
  * eight districts, and every one is held by the founder, held by the rival, or contested. Each district cares most about
  * one thing (price, service, product or name), so the way the company is run every month decides which ones drift away.
  * Every three months the rival comes for one of them, and says a month ahead which one and how.
@@ -39,6 +40,8 @@ export type Battle = {
   over?: { won: boolean; took: string[]; lost: string[]; users: number; px: number; hype: number; crown?: string };
 };
 export type Turf = {
+  /** how many districts are in play so far, clockwise from the east; all eight when it is not there */
+  n?: number;
   /** each district: 0 is all theirs, 100 is all yours */
   d: Record<string, number>;
   /** who holds each one. Not simply read off the number: a district that is held has to slip a good way before it is lost */
@@ -95,6 +98,20 @@ const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 export const has = (city: string) => !!CITIES[city];
 export const sideOf = (share: number): Side => (share >= HOLD ? 'you' : share <= LOSE ? 'rival' : 'open');
 export const districtOf = (city: string, id: string) => (CITIES[city] || []).find((x) => x.id === id);
+/** How much of the city is in play at each headquarters level. */
+export const OPENS: Record<number, number> = { 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 8 };
+export const opensAt = (i: number) => Number(Object.keys(OPENS).find((l) => OPENS[+l] > i) || 7);
+export const inPlay = (t: Turf, city: string) => (CITIES[city] || []).slice(0, t.n ?? 8);
+export const full = (t: Turf | null | undefined) => !!t && (t.n ?? 8) >= 8;
+/** A bigger headquarters brings new districts into the fight. Returns the new ones. */
+export function grow(t: Turf, city: string, n: number, s: Strength, rival: Might, roll: () => number): District[] {
+  const was = t.n ?? 8, more = CITIES[city].slice(was, n);
+  if (n <= was) return [];
+  t.n = n;
+  more.forEach((x, i) => put(t, x.id, first(x, i, s, rival, roll)));
+  return more;
+}
+const first = (x: District, i: number, s: Strength, rival: Might, roll: () => number) => Math.round(clamp(rest(x.f, s, rival, 1) * 0.5 + 25 + (i % 2 ? 6 : -6) + (roll() - 0.5) * 12, 22, 78));
 export const count = (t: Turf, s: Side) => Object.values(t.held).filter((v) => v === s).length;
 /** Taken at 60 (or 40), lost again only 6 points back, so nothing flickers on the line. */
 const keepSide = (was: Side, v: number): Side => (was === 'you' && v > HOLD - SLIP ? 'you' : was === 'rival' && v < LOSE + SLIP ? 'rival' : sideOf(v));
@@ -107,18 +124,18 @@ export function rest(f: Focus, s: Strength, rival: Might, tier: number): number 
   const all = (s.price + s.service + s.product + s.name) / 4;
   return clamp(8 + s[f] * 0.72 + all * 0.32 - at(rival, f) * 22 - (Math.min(8, tier) - 1) * 5);
 }
-export function open(city: string, s: Strength, rival: Might, mi: number, roll: () => number, likes: Move[] = []): Turf {
-  const t: Turf = { d: {}, held: {}, at: mi + 2, next: '', plan: [], tier: 1, beat: 0, row: 0, wins: 0, losses: 0, crowns: 0, used: [], low: 0 };
+export function open(city: string, s: Strength, rival: Might, mi: number, roll: () => number, likes: Move[] = [], n = 8): Turf {
+  const t: Turf = { d: {}, held: {}, at: mi + 2, next: '', plan: [], tier: 1, beat: 0, row: 0, wins: 0, losses: 0, crowns: 0, used: [], low: 0, ...(n < 8 ? { n } : {}) };
   /* the first map is a real contest whatever the company is like: nobody starts with the city won, or lost */
-  CITIES[city].forEach((x, i) => put(t, x.id, Math.round(clamp(rest(x.f, s, rival, 1) * 0.5 + 25 + (i % 2 ? 6 : -6) + (roll() - 0.5) * 12, 22, 78))));
+  inPlay(t, city).forEach((x, i) => put(t, x.id, first(x, i, s, rival, roll)));
   aim(t, city, s, roll, likes);
   return t;
 }
 /** Where they come next: a district worth fighting for, usually the one the company is weakest in. Never the same one twice running. */
 export function aim(t: Turf, city: string, s: Strength, roll: () => number, likes: Move[] = []) {
   const last = t.next,
-    list = CITIES[city].filter((x) => x.id !== last && t.held[x.id] !== 'rival').map((x) => ({ x, w: 130 - s[x.f] + (t.held[x.id] === 'you' ? 25 : 0) })),
-    pool = list.length ? list : CITIES[city].filter((x) => x.id !== last).map((x) => ({ x, w: 50 }));
+    list = inPlay(t, city).filter((x) => x.id !== last && t.held[x.id] !== 'rival').map((x) => ({ x, w: 130 - s[x.f] + (t.held[x.id] === 'you' ? 25 : 0) })),
+    pool = list.length ? list : inPlay(t, city).filter((x) => x.id !== last).map((x) => ({ x, w: 50 }));
   let r = roll() * pool.reduce((a, b) => a + b.w, 0);
   t.next = (pool.find((p) => (r -= p.w) <= 0) || pool[pool.length - 1]).x.id;
   const ks = Object.keys(MOVES) as Move[];
@@ -132,7 +149,7 @@ export function aim(t: Turf, city: string, s: Strength, roll: () => number, like
 /** A month passes: districts drift toward where the company deserves them to be. Returns the ones that changed hands. */
 export function month(t: Turf, city: string, s: Strength, rival: Might): { id: string; from: Side; to: Side }[] {
   const out: { id: string; from: Side; to: Side }[] = [];
-  for (const x of CITIES[city]) {
+  for (const x of inPlay(t, city)) {
     const a = t.d[x.id], b = Math.round((a + (rest(x.f, s, rival, t.tier) - a) * 0.12) * 10) / 10, from = t.held[x.id], to = keepSide(from, b);
     t.d[x.id] = b;
     t.held[x.id] = to;
@@ -171,7 +188,7 @@ export function deal(b: Battle, roll: () => number): Play[] {
   return roll() < 0.5 ? [a, c, 'hold'] : [c, a, 'hold'];
 }
 export function start(t: Turf, city: string, roll: () => number): Battle {
-  const list = CITIES[city], i = list.findIndex((x) => x.id === t.next);
+  const list = inPlay(t, city), i = list.findIndex((x) => x.id === t.next);
   /* the second prize is the nearest one that is not yours already, so going all in always has something to win */
   const near = list
     .map((x, j) => ({ x, far: Math.min((j - i + 8) % 8, (i - j + 8) % 8) }))
@@ -237,7 +254,7 @@ export function settle(t: Turf, city: string, mi: number, s: Strength, roll: () 
 }
 /** Every district is yours: this rival is finished and a stronger one takes a corner of the city. */
 export function crown(t: Turf, city: string, roll: () => number): boolean {
-  if (t.beat < BEAT || count(t, 'you') < 8) return false;
+  if (!full(t) || t.beat < BEAT || count(t, 'you') < 8) return false;
   t.crowns++;
   t.tier++;
   t.row = 0;
@@ -250,7 +267,7 @@ export function crown(t: Turf, city: string, roll: () => number): boolean {
 
 /** Something happened that some districts care about: every one that wants it leans. It can become contested, never go straight to the other side. */
 export function lean(t: Turf, city: string, f: Focus, v: number) {
-  for (const x of CITIES[city] || []) {
+  for (const x of inPlay(t, city)) {
     if (x.f !== f) continue;
     const a = t.d[x.id], was = t.held[x.id];
     t.d[x.id] = clamp(a + v, was === 'you' ? LOSE + 5 : 0, was === 'rival' ? HOLD - 5 : 100);

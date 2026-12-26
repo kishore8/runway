@@ -20,7 +20,7 @@ const afford = (c: number) => S.cash - c >= Math.max(0, burn());
 
 /** Asked once the company has won two showdowns at home, when nothing else is open. Returns true when it opened. */
 export function becomeOpen() {
-  if (M || QUIET || S.phase !== 'hq' || !S.turf || S.be || S.beAsked || S.turf.wins < 2 || S.turf.b || S.turf.due) return false;
+  if (M || QUIET || S.phase !== 'hq' || !S.turf || S.be || S.beAsked || !Turf.full(S.turf) || S.turf.wins < 2 || S.turf.b || S.turf.due) return false;
   S.beAsked = 1;
   setM({ k: 'become', mi: S.mi || 0 });
   snd('win');
@@ -96,7 +96,7 @@ export function becomeAct(a: any) {
       setM(null);
       return;
     }
-    if (S.be || !S.turf || S.phase !== 'hq' || !B.PATH_IDS.includes(id as B.Path) || (M && M.k !== 'become')) return 'not now';
+    if (S.be || !Turf.full(S.turf) || S.phase !== 'hq' || !B.PATH_IDS.includes(id as B.Path) || (M && M.k !== 'become')) return 'not now';
     /* the house goes where the company is strongest, but not in the two districts beside the city's own monument */
     const d = Turf.CITIES[S.city].slice(0, 6).map((x) => x.id).sort((x, y) => S.turf.d[y] - S.turf.d[x])[0];
     S.be = { p: id as B.Path, at: S.mi || 0, d, lvl: 1, marks: {} };
@@ -147,7 +147,7 @@ export function becomeView() {
     h = held(),
     r = mrr(),
     paths = B.PATH_IDS.map((id) => ({ id, ...B.wordsFor(S.sector, id), pro: B.PATHS[id].pro, con: B.PATHS[id].con }));
-  if (!b) return { co: S.co, city: S.city, path: null, paths, ready: S.turf.wins >= 2 };
+  if (!b) return { co: S.co, city: S.city, path: null, paths, ready: Turf.full(S.turf) && S.turf.wins >= 2 };
   const m = B.monthly(b, Turf.count(S.turf, 'you'), Turf.count(S.turf, 'rival')),
     w = words(),
     list = Turf.CITIES[S.city],

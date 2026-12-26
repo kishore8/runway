@@ -16283,6 +16283,7 @@ function turfFlags(R: number) {
   const v = turfNow();
   if (!v || v.city !== vcity()) return;
   v.list.forEach((d: any, i: number) => {
+    if (d.locked) return;
     const a = (i * Math.PI) / 4,
       k = (R + 5.6) / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))),
       g = new THREE.Group(),
