@@ -13,7 +13,7 @@ base = sys.argv[1].rstrip('/'); out = sys.argv[2] if len(sys.argv) > 2 else '/tm
 os.makedirs(out, exist_ok=True)
 DESK, PHONE = (1280, 720), (390, 844)
 LIGHT = ['day', 'dusk', 'night']  # the order of lightLabels in game-ui.ts; the choice is kept in localStorage 'runway-light'
-# (name, saved game, light, screen, quarter-turns of the camera, also keep a picture with the game's own screens on top)
+# (name, saved game, light, screen, quarter-turns of the camera or 'city' for the view from above, also keep a picture with the game's own screens on top)
 SHOTS = [('garage', 's_garage_home.json', 0, DESK, 0, False)]
 SHOTS += [(f'{st}-{LIGHT[l]}', f's_{st}.json', l, DESK, 0, st == 'hq' and l == 1) for st in ('hq', 'late') for l in (0, 1, 2)]
 # the tower: every kind of floor must be recognisable, by day and by night, and on a phone
@@ -24,6 +24,8 @@ SHOTS += [('districts-day-phone', 's_districts.json', 0, PHONE, 0, False), ('dis
 SHOTS += [('late-dusk-turned', 's_late.json', 1, DESK, 2, False)]
 SHOTS += [(f'{c}-dusk', f's_city_{c}.json', 1, DESK, 0, False) for c in ('mumbai', 'hyderabad')]
 SHOTS += [('hq-dusk-phone', 's_hq.json', 1, PHONE, 0, True), ('late-night-phone', 's_late.json', 2, PHONE, 0, False)]
+# the whole city from above, where it has a real map: names, roofs, flags and the rival's push ('city' presses the City button)
+SHOTS += [('map-day', 's_city_mumbai.json', 0, DESK, 'city', True), ('map-night-phone', 's_districts.json', 2, PHONE, 'city', False)]
 if os.environ.get('ONLY'): SHOTS = [s for s in SHOTS if s[0] in os.environ['ONLY'].split(',')]
 # Every frame the page asks for gets a made-up time: 0.1s steps while `fast` lasts (the camera and the light settle in a
 # dozen frames instead of a hundred), then 1/60s steps like a smooth screen.
@@ -49,7 +51,10 @@ async def take(b, name, st, light, size, turns, with_ui, fails):
         fails.append(f'{name}: the 3D city did not start (illustrated view instead)')
         await pg.screenshot(path=path); await ctx.close(); return None
     await frames(pg, SETTLE + SMOOTH)
-    if turns:
+    if turns == 'city':
+        await pg.evaluate(f"()=>{{document.querySelector('.wctl [data-act=cityView]:not([hidden])').click();window.__clock.fast={SETTLE * 2}}}")
+        await frames(pg, SETTLE * 2 + SMOOTH)
+    elif turns:
         await pg.evaluate(f"()=>{{const b=document.querySelector('.wctl [data-act=rot][data-v=\"1\"]');for(let k=0;k<{turns};k++)b.click();window.__clock.fast={SETTLE}}}")
         await frames(pg, SETTLE + SMOOTH)
     if with_ui: await pg.screenshot(path=f'{out}/{name}-ui.png')
