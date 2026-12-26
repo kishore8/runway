@@ -8,6 +8,7 @@ import { founderMood, syncPortrait } from './character';
 import { crowd, traffic, frameCost } from './crowds';
 import { towerFloors } from './tower-floors';
 import { turfBattle, turfMap, turfStrip, turfVote } from './turf-screens';
+import { marketPage, marketStrip } from './market-screen';
 import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
@@ -13870,7 +13871,7 @@ function render() {
     );
     setHTML(
       $('#below'),
-      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
+      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${marketStrip(marketSeen(), turfKit)}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
     );
     setHTML(
       $('#side'),
@@ -13933,7 +13934,7 @@ function render() {
     );
     setHTML(
       $('#below'),
-      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${load >= 0.98 && SIDEOFF ? `<button class="btn sm capacity-link" data-act="capacityList">${load >= 1 ? 'At capacity' : 'Almost full'} · Expand</button>` : ''}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
+      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${marketStrip(marketSeen(), turfKit)}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${load >= 0.98 && SIDEOFF ? `<button class="btn sm capacity-link" data-act="capacityList">${load >= 1 ? 'At capacity' : 'Almost full'} · Expand</button>` : ''}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
     );
     setHTML(
       $('#side'),
@@ -16136,6 +16137,15 @@ function turfBattleHTML() {
   }
   return turfBattle(v, turfKit);
 }
+/* The Market: what everybody is in, and (asked for when the page opens) how everybody did */
+let MKDATA: any;
+function marketSeen(): any {
+  try {
+    return E.marketView();
+  } catch {
+    return null;
+  }
+}
 function turfHTML() {
   const v = turfNow();
   return v ? turfStrip(v, turfKit) : '';
@@ -16699,6 +16709,7 @@ function renderModal() {
   else if (M.k === 'qtr')
     h = `<span class="muted">Quarterly results · Q${S.qn}</span><h2>${M.beat ? 'You beat expectations' : 'You missed expectations'}</h2><p style="font-size:17px">Revenue ${M.g >= 0 ? 'grew' : 'fell'} ${Math.abs(Math.round(M.g * 100))}% against the ${Math.round(M.guide * 100)}% you promised. The stock ${M.move >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(M.move * 100))}% to ${money(S.px || 0)}.${M.rating ? ` Analysts now say <b>${M.rating}</b>.` : ''}</p>${M.value ? `<p>Buyers stepped in and lifted the price ${Math.max(1, Math.round(M.value * 100))}%. ${esc(S.co)} was worth less on the market than the cash and profits behind it.</p>` : ''}${M.sting ? `<p class="red">It would have been ${Math.round(-M.sting * 100)}% better, but the market can see your customers leaving. Fix service.</p>` : ''}${M.warn && (S.own < 26 || S.boardSeats >= 3) ? '<p class="red">Close below 45% of the listing price again next quarter and the board will replace you.</p>' : ''}${retirementNote()}<h3>What growth will you promise for next quarter?</h3><div class="choices"><button class="btn alt" data-act="guide" data-v="0">Play it safe: 3%<small>Easy to beat, but hype falls today</small></button><button class="btn" data-act="guide" data-v="1">Steady: 6%<small>Nobody is surprised either way</small></button><button class="btn alt" data-act="guide" data-v="2">Ambitious: 10%<small>Hype rises today, but harder to beat and a miss costs you the price</small></button></div>`;
   else if (M.k === 'turf') h = LM === M ? turfMap(turfNow(), turfKit) : turfBattleHTML();
+  else if (M.k === 'theMarket') h = marketPage(marketSeen(), MKDATA, turfKit);
   else if (M.k === 'turfvote') h = turfVote(turfNow(), turfKit);
   else if (M.k === 'retire') {
     const L = empireInfo(S).legacy;
@@ -18518,6 +18529,16 @@ const A: any = {
     if (!turfNow()) return;
     LM = { k: 'turf' };
     renderModal();
+  },
+  theMarket: () => {
+    MKDATA = undefined;
+    LM = { k: 'theMarket' };
+    renderModal();
+    fetch('/api/market')
+      .then((r) => r.json())
+      .then((j) => (MKDATA = j.market || null))
+      .catch(() => (MKDATA = null))
+      .then(() => LM?.k === 'theMarket' && renderModal());
   },
   turfCity: (v: any) => {
     LM = null;

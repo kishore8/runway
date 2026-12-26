@@ -63,5 +63,5 @@ async function vote(userId: string, yes: boolean) {
     events = events.concat(r.events);
   }
   if (!(await saveGame(row, state))) return NextResponse.json({ error: 'conflict, reload' }, { status: 409 });
-  return NextResponse.json({ state: forClient(state), events: events.filter((e) => e.t !== 'need_ai' && e.t !== 'news' && e.t !== 'pts' && e.t !== 'foe'), error, crew: await teamCrew(row.id, userId) });
+  return NextResponse.json({ state: forClient(state), events: events.filter((e) => e.t !== 'need_ai' && e.t !== 'news' && e.t !== 'pts' && e.t !== 'foe' && e.t !== 'mkt'), error, crew: await teamCrew(row.id, userId) });
 }

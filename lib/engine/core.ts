@@ -6287,6 +6287,7 @@ function choose(i: any) {
   }
   tradeHit(card.title, r.shock || ch.shock);
   turfLean(r.turf || ch.turf);
+  marketPrep(ch.mkt);
   finishMonth(card, ch.l, r);
 }
 function finishMonth(card: any, pickL: any, r: any) {
@@ -7411,6 +7412,7 @@ function tick(dt: any, mode: any) {
       climStep();
       moraleStep();
       turfMonth();
+      marketMonth__();
       if (S.phase === 'over') return;
       if (S.insolv && S.phase === 'hq' && !offline) {
         S.insolv = 0;
@@ -10622,6 +10624,7 @@ function evChoose1(i: any) {
       tradeHit(M.e.title, r.shock || c.shock);
       /* the rival's tricks: districts that care about something lean (founder-moves.ts) */
       turfLean(r.turf || c.turf);
+      marketPrep(c.mkt);
     }
     if (c.bp) {
       const lr = lastM();
@@ -17758,6 +17761,7 @@ import { RIVP, econStep, rivalBrain__ } from './systems/rivals.ts';
 import { AGENDA, boardStep__, deskFor, inboxHire } from './systems/investor-memory.ts';
 export { trackInfo } from './systems/investor-memory.ts';
 /* ---------- the fight for the city, after HQ level 7: rules in turf.ts, the company's side in systems/turf-war.ts ---------- */
+import { marketMonth__, marketNews__, marketPrep } from './systems/the-market.ts';
 import {
   foeReports,
   foesFound,
@@ -17769,6 +17773,7 @@ import {
   turfOpen__,
 } from './systems/turf-war.ts';
 export { turfStrength, turfView } from './systems/turf-war.ts';
+export { marketView } from './systems/the-market.ts';
 const turfMonth = () => inStream('turf', turfMonth__),
   turfOpen = () => inStream('turf', turfOpen__),
   turfAct = (a: any) => inStream('turf', () => turfAct__(a)),
@@ -20508,6 +20513,15 @@ export function injectShock(state: GameState, sh: Shock, now: number) {
   }
   return done();
 }
+/** Events from The Market's desk: the ones running, and the ids of ones taken back (lib/game/the-market.ts). */
+export function marketNews(state: GameState, x: { live: any[]; gone: string[] }, now: number) {
+  bind(clone(state));
+  const ts = S.ts;
+  marketNews__(x.live, x.gone);
+  const r = finish(now);
+  S.ts = ts;
+  return r;
+}
 /** Copies of other players' companies this one could meet, and news of its own copy in other cities (lib/game/foes.ts). */
 export function meetFoes(state: GameState, x: { found?: any[]; reports?: any[] }, now: number) {
   bind(clone(state));
@@ -20742,7 +20756,21 @@ export { outlookStep as outlookNow, boardMeeting as boardNow };
 export { evX as evFacts, U as unitWord, brainTag as whyNow, aRn as aJob };
 export const shockNow = () => (shockStep__(), M);
 export { smeOffer as listingOffer, smeList, smeBoard, smeProven, mainBoard };
-export { explainMonth, CATN, mQual, apply, mVal, mShare, supCov, mDist, rivalS, ARCH, RCH as reachNow, rN as roundN };
+export {
+  explainMonth,
+  CATN,
+  mQual,
+  apply,
+  tradeHit,
+  mVal,
+  mShare,
+  supCov,
+  mDist,
+  rivalS,
+  ARCH,
+  RCH as reachNow,
+  rN as roundN,
+};
 export {
   needs,
   needSpots,
