@@ -35,11 +35,11 @@ const GLOBAL_DAILY = Number(process.env.AI_GLOBAL_DAILY || 5000);
 /** Counts one AI call against the player's daily budget. Returns false when the budget is used up. */
 export async function spendAi(userId: string): Promise<boolean> {
   if (!client) return false;
-  // a cap for the whole game, so a viral day cannot run up an unlimited AI bill (shared count, migration 004)
-  if (await limited('ai:global', GLOBAL_DAILY, 86_400_000)) return false;
   const { data, error } = await adminClient().rpc('bump_ai_usage', { p_user: userId });
-  if (error) return false;
-  return Number(data) <= DAILY;
+  // the player's own limit comes first: a refused call must not use up the allowance everyone shares
+  if (error || !(Number(data) <= DAILY)) return false;
+  // a cap for the whole game, so a viral day cannot run up an unlimited AI bill (shared count, migration 004)
+  return !(await limited('ai:global', GLOBAL_DAILY, 86_400_000));
 }
 
 function extractJson(text: string): unknown {
