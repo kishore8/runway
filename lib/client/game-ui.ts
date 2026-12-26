@@ -2978,10 +2978,9 @@ function district(c: string, ring: number) {
     ink = 0x253751;
   /* once the city is fought over, every roof and awning wears the colour of whoever holds that district (turf.ts) */
   const sides = turfSides(),
-    paint = sides && turfPaint(),
     held = (x: number, z: number, was: number) => {
       const s = sides && sides[Turf.slice(x, z)];
-      return s === 'you' || s === 'rival' ? (paint as any)[s] : was;
+      return s === 'you' || s === 'rival' ? TURF_PAINT[s] : was;
     };
   const seed = lcg(Array.from(String(c || 'City')).reduce((s, k) => s + k.charCodeAt(0), 31));
   for (const sign of [-1, 1]) {
@@ -16122,13 +16121,9 @@ function turfHTML() {
   const v = turfNow();
   return v ? turfStrip(v, turfKit) : '';
 }
-/* the colour each side paints the city in; a founder whose own colour is red gets a violet rival */
-function turfPaint() {
-  const you = new THREE.Color(E.brandInfo(S).color || '#ffbc59'),
-    h = { h: 0, s: 0, l: 0 };
-  you.getHSL(h);
-  return { you: you.getHex(), rival: h.s > 0.3 && (h.h < 0.06 || h.h > 0.93) ? 0x7a4fd0 : 0xd8433b };
-}
+/* the same two colours as the map and the strip (app/turf.css): yellow is yours, violet is theirs. Not the founder's own
+   colour: red or brown would be lost among the brick roofs, and every company would have to learn a different map */
+const TURF_PAINT: Record<string, number> = { you: 0xffb52e, rival: 0x6b3fe0, open: 0xf2f4f8 };
 /* which side holds the ground at a point of the city on screen, or null when nobody is fighting over it */
 function turfSides(): string[] | null {
   if (S.phase !== 'hq' || vci() !== 0) return null;
@@ -16139,27 +16134,25 @@ function turfSides(): string[] | null {
 function turfFlags(R: number) {
   const v = turfNow();
   if (!v || vci() !== 0) return;
-  const c = turfPaint();
   v.list.forEach((d: any, i: number) => {
     const a = (i * Math.PI) / 4,
       k = (R + 5.6) / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))),
       g = new THREE.Group(),
-      col = d.side === 'open' ? 0xb9c3d3 : c[d.side as 'you'],
-      y = d.side === 'open' ? 6.1 : 7.9;
-    g.add(cyl(0.09, 0.13, 9, 0xe9edf4, 0, 4.5, 0, 6), cyl(0.2, 0.2, 0.2, 0xffd98a, 0, 9.05, 0, 8));
-    if (d.side === 'rival')
+      col = TURF_PAINT[d.side];
+    g.add(cyl(0.11, 0.16, 9.6, 0xe9edf4, 0, 4.8, 0, 6), cyl(0.24, 0.24, 0.24, 0xffd98a, 0, 9.7, 0, 8));
+    if (d.side === 'you') g.add(box(4.2, 2.6, 0.1, col, 2.2, 8.1, 0));
+    else if (d.side === 'rival')
       g.add(
-        box(1.7, 1.5, 0.08, col, 0.95, y, 0),
-        box(0.8, 0.5, 0.08, col, 2.1, y + 0.5, 0),
-        box(0.8, 0.5, 0.08, col, 2.1, y - 0.5, 0),
+        box(2.7, 2.6, 0.1, col, 1.45, 8.1, 0),
+        box(1.5, 0.85, 0.1, col, 3.5, 8.97, 0),
+        box(1.5, 0.85, 0.1, col, 3.5, 7.23, 0),
       );
-    else
-      g.add(
-        box(d.side === 'you' ? 2.5 : 1.6, d.side === 'you' ? 1.6 : 1, 0.08, col, d.side === 'you' ? 1.35 : 0.9, y, 0),
-      );
+    else g.add(box(2.4, 1.5, 0.1, col, 1.3, 5.9, 0));
+    /* turned to the camera's usual corner, so a flag is never seen edge-on */
+    g.rotation.y = 0.56;
     g.position.set(Math.cos(a) * k, 0.2, Math.sin(a) * k);
     const lb = label(d.n, d.next ? '#ffffff' : '#1f2a3d', d.next ? '#1f2a3d' : '#ffffff', 0.95);
-    lb.position.set(0, 10, 0);
+    lb.position.set(0, 10.9, 0);
     g.add(lb);
     W.wild.add(g);
   });
