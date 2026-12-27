@@ -7322,7 +7322,7 @@ function campusStep(credit: number, offline: boolean) {
     if (j.at > S.clock) return true;
     let result = '';
     /* ---------- HQ field projects ---------- */
-    if (j.id === 'field' || j.id === 'rest') result = settleField(S, j, cap());
+    if (j.id === 'field' || j.id === 'rest') result = settleField(S, j, cap(), j.id === 'field' ? rng() : 0);
     else if (j.role) {
       c[j.id] = 1;
       c.off = c.off || {};
@@ -7380,7 +7380,7 @@ export function upcomingSites() {
     .sort((a, b) => a.need - b.need);
 }
 export function campusOptions() {
-  return Campus.projectOptions(S)
+  return Campus.projectOptions(S, mrr())
     .filter((p) => p.site.some(bOK))
     .map((p) => ({
       ...p,
