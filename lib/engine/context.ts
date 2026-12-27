@@ -240,7 +240,7 @@ export function settle(q: Queued, s: Situation, x: { when: string; U: string }):
   return null;
 }
 
-const nth = (n: number) => (n === 2 ? 'second' : n === 3 ? 'third' : n === 4 ? 'fourth' : n === 5 ? 'fifth' : `${n}th`);
+const nth = (n: number) => (n === 2 ? 'second' : n === 3 ? 'third' : n === 4 ? 'fourth' : 'fifth');
 /* what each follow-up is called when it keeps landing, and the number behind it today */
 const AGAIN: Partial<Record<EchoId, (s: Situation) => { t: string; now: string }>> = {
   strain: (s) => ({
@@ -260,5 +260,6 @@ export function again(r: Landed, n: number, id: EchoId, s: Situation): Pick<Land
   if (!a) return { title: r.title, text: r.text };
   /* the first sentence names the choice; the choice's own words may contain full stops */
   const because = r.text.match(/^In [^”]*”[^.]*/)?.[0] || r.title;
-  return { title: a.t, text: `${because}. This is the ${nth(n)} time in a year this has followed a choice like that. ${a.now}` };
+  return { title: a.t, /* a founder who never stops hears it as people say it, not "the 23th time" */
+    text: `${because}. ${n > 5 ? 'This keeps following choices like that' : `This is the ${nth(n)} time in a year this has followed a choice like that`}. ${a.now}` };
 }

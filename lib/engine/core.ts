@@ -4865,7 +4865,7 @@ function moraleStep() {
       text: 'Morale has been at rock bottom for three months. About one in eight people resigned this month, and the rest are updating their CVs. Rest, raises, an HR lead or a break room would help.',
     });
     log('Morale at rock bottom: about one in eight people resigned.', 'bad');
-  } else if (S.lowM === 6)
+  } else if (S.lowM === 6 && !teamChance())
     inboxAdd({
       title: 'You are running on empty',
       from: S.flags && S.flags.priya === 'cofounder' ? 'Your co-founder' : 'Your closest colleague',
@@ -10719,6 +10719,7 @@ function evChoose1(i: any) {
       if (x) x.bonus = (x.bonus || 0) + fr.d;
     }
     if (c.board) S.boardConf = clamp((S.boardConf || 0) + c.board, -30, 30);
+    chanceTaken(r.back || c.back, mcapNow);
     if (c.levB) lev().budget = Math.round((lev().budget * c.levB) / 1000) * 1000;
     {
       /* news that hit the whole trade: the running costs move for some months (shock.ts) */
@@ -11789,7 +11790,7 @@ function quarter() {
     S.hype = clamp(S.hype - 6);
     S.morale = clamp(S.morale - 3);
   }
-  S.weak = S.px < S.ipoPx * 0.45 ? (S.weak || 0) + 1 : 0;
+  S.weak = S.px < S.ipoPx * WEAK_AT ? (S.weak || 0) + 1 : 0;
   S.qtrBase = mrr();
   S.qtrAt = S.clock + 360;
   log(
@@ -11801,6 +11802,7 @@ function quarter() {
     S.legacy = legacy();
     return end('ousted');
   }
+  if (S.weak === 1 && (S.own < 26 || (S.boardSeats || 0) >= 3)) boardChance();
   afterQuarter(beat);
   setM({ k: 'qtr', g, beat, move, value, sting, guide: S.guide, warn: S.weak >= 1, rating: S.rating });
   snd(beat ? 'win' : 'bad');
@@ -11915,6 +11917,8 @@ function takeTerm(p: any) {
 /* --- Investors and partner meetings --- */
 import * as Partners from './partners.ts';
 import { SMALL_BOARD_MULTIPLE, exitReview, recovery } from './exit-review.ts';
+import { WEAK_AT } from './second-chance.ts';
+import { boardChance, chanceTaken, teamChance } from './systems/second-chance.ts';
 const INV = [
   {
     id: 'kaveri',

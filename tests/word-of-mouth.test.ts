@@ -56,11 +56,13 @@ test('a poor product is talked about less, and never under the old floor', () =>
 
 test('in a real game: a careful company in its fifth year is not unknown', () => {
   let low = 0, all = 0, last = -1;
-  /* a few companies, because not every one lives to its fifth year */
-  for (const seed of [1000, 1001, 1002, 1003, 1004, 1005]) {
+  /* a dozen companies in different trades and cities: not every one lives to its fifth year, and six starts of one trade
+     could be tipped over by two unlucky ones (measured on 24: 5% of months before the second chances, 6% after) */
+  const trades = E.SECTORS.filter((s: any) => !s.hidden);
+  for (let n = 0; n < 12; n++) {
     last = -1;
-    play(seed, 'diligent', E.SECTORS[0].id, E.CITIES[0], 2019, 'in', undefined, {
-      maxMi: 84,
+    play(1000 + n * 7, 'diligent', trades[(n * 5) % trades.length].id, E.CITIES[n % 6], 2026, 'in', undefined, {
+      maxMi: 72,
       onStep: (s: any) => { if (s.phase !== 'hq' || !s.clim || s.mi === last || s.mi < 48) return; last = s.mi; all++; if (s.hype < 20) low++; },
     } as any);
   }
