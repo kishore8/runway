@@ -1428,7 +1428,7 @@ body.stage .shell .light-switch{display:inline-flex;align-items:center;gap:8px;m
 [data-light=night] .light-switch i{background:transparent;box-shadow:inset -5px -2px #bfdaff}
 body.stage .shell.ph-garage #below:has(.decision-card){
  width:min(510px,calc(100% - var(--free-r) - 2 * var(--gap)));max-height:min(62vh,calc(100% - var(--shh) - var(--hudh) - 96px));
- padding:0;overflow:auto;border-radius:18px;background:linear-gradient(140deg,#1b2940f7,#0e1626fa)
+ padding:0;overflow:hidden auto;border-radius:18px;background:linear-gradient(140deg,#1b2940f7,#0e1626fa)
 }
 body.stage .ph-garage #below .decision-card{
  padding:clamp(16px,1.6vw,25px);background:none;margin:0;border:0;box-shadow:none
