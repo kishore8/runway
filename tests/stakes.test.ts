@@ -6,7 +6,7 @@ import '../lib/engine/content.ts';
 import * as E from '../lib/engine/core.ts';
 import { ODDS } from '../lib/engine2/brain/weights.v1.ts';
 import { MOVES, PLAYS, lesson, type Move, type Play } from '../lib/engine/turf.ts';
-import { RESTS, bare, gamble, move, outcome, side } from '../lib/client/stakes.ts';
+import { RESTS, bare, gamble, move, names, outcome, side } from '../lib/client/stakes.ts';
 import { racePick, raceRoad } from '../lib/client/race-screen.ts';
 import { play } from './sim.ts';
 
@@ -18,7 +18,7 @@ test('an effect is named, and its size is not', () => {
   assert.equal(side(['morale ↑']), side(['morale ↑↑↑']));
   assert.equal(bare('you avoid morale ↓↓, hype ↓'), 'it spares your morale and hype');
   assert.equal(bare('you pass up morale ↑, hype ↑'), 'nothing for morale and hype');
-  assert.equal(bare('₹50k cheaper than the dearest option, you avoid morale ↓, hype ↓'), '₹50k cheaper than the dearest option, it spares your morale and hype');
+  assert.equal(bare('it keeps ₹50k in the bank, you avoid morale ↓, hype ↓'), 'it keeps ₹50k in the bank, it spares your morale and hype');
   assert.equal(outcome(['hype ↓'], true), 'only hype suffers');
   assert.equal(outcome(['customers ↑', 'hype ↓'], true), 'good for customers, still hard on hype');
   assert.equal(bare('Aditi Deshmukh trusts you much more'), 'Aditi Deshmukh trusts you more');
@@ -65,4 +65,11 @@ test('the reason is true, and after a loss it names what would have worked', () 
     assert.match(lesson(p, mv, false, 2, '', name), right ? /seen it coming/ : /What stops/);
   }
   assert.match(lesson('serve', 'doubt', false, 0, 'service', name), /your service is not strong enough yet/);
+});
+
+test('the first site, the first order and the first contract name both sides too, without a number', () => {
+  assert.deepEqual(names({ users: 8, morale: 4 }, 'customers'), { up: 'customers, morale', dn: '' });
+  assert.deepEqual(names({ usersPct: 3, morale: -6, cash: -500 }, 'customers'), { up: 'customers', dn: 'morale' }, 'money is shown exactly beside it, never here');
+  const ui = fs.readFileSync(new URL('../lib/client/game-ui.ts', import.meta.url), 'utf8');
+  for (const t of ['−3 morale', '−5 morale', '+15 hype', "sg(g.morale)", 'Bars compare', 'strongest plan', 'has suggestions', "'s advice"]) assert.ok(!ui.includes(t), t);
 });

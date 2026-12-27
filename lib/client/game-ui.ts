@@ -10177,13 +10177,7 @@ function partnerTerms(join: boolean) {
   const runway = time === null ? 'Profitable' : time < 1 ? 'Under 1 month left' : runwayLabel(time, true) + ' left';
   /* Each option names what it gives as well as what it costs. The card used to show only the price of a co-founder
     (40%, a salary, months of runway) and nothing she brings, so going solo looked like the only sane answer. */
-  const g = E.partnerBrings(),
-    sg = (n: number) => (n > 0 ? '+' : '−') + Math.abs(n);
-  const gives = join
-    ? '+' + g.users + ' ' + esc(U().toLowerCase()) + ' a month · ' + sg(g.morale) + ' morale'
-    : g.soloMorale
-      ? 'You carry it alone · ' + sg(g.soloMorale) + ' morale'
-      : '';
+  const gives = join ? 'One of you sells while the other builds' : 'You sell and build alone';
   return (
     (join ? '60% yours · you pay ' + money(p.monthly) + '/mo' : '100% yours · no new pay') +
     '<br>~ ' +
@@ -10225,10 +10219,7 @@ function payPreview(role?: string, about = '') {
   ${
     role
       ? ''
-      : (() => {
-          const g = E.partnerBrings();
-          return `<p>A second founder sells and builds while you do the other: about <b>${g.users} more ${esc(U().toLowerCase())} every month</b>, on top of your own growth. The team starts with more energy (+${g.morale} morale) and a little more attention (+${g.hype} hype).</p>`;
-        })()
+      : `<p>A second founder sells and builds while you do the other: more ${esc(U().toLowerCase())} every month, on top of your own growth. The team starts with more energy and a little more attention.</p>`
   }
   ${Math.abs(x.salary - x.monthly) > 1 ? '<p>Total payroll also reflects changes in support staffing and tool costs.</p>' : ''}
   <p>${role ? 'Pay starts after notice. The estimate deducts the fee and uses a full month of payroll at today’s rates.' : 'Equity changes your ownership. Salary changes how long your cash lasts.'} Revenue and other costs stay fixed in this estimate.</p>
@@ -10438,37 +10429,18 @@ function offerCard(card: any) {
         ? '“We can move ahead with the larger rollout.”'
         : '“We’ll revise the size of the order.”')
     : null;
-  const largest = Math.max(1, ...card.c.map((c: any) => c.fx?.users || 0));
-  const terms = (c: any) => {
-    const f = c.fx || {};
-    return [
-      f.cash ? money(f.cash) : 'No upfront cost',
-      f.users
-        ? '+' + fmt(f.users) + ' ' + U()
-        : f.usersPct
-          ? (f.usersPct > 0 ? '+' : '') + f.usersPct + '% ' + U()
-          : '',
-      f.morale ? (f.morale > 0 ? '+' : '') + f.morale + ' morale' : '',
-      f.hype ? '+' + f.hype + ' hype' : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  };
+  /* the money is exact, the rest is named: how much each brings is the month's news */
+  const terms = (c: any) => `<span>${c.fx?.cash ? esc(money(c.fx.cash)) : 'No upfront cost'}</span>${sides(c.fx)}`;
   return `<section class="rw-deal">
   <header>${faceSVG('kabir', 46)}<div><small>Buyer · ${esc(S.city)} · ${card.pilotStep} of 2</small><h2>${esc(card.title)}</h2></div></header>
   <p aria-live="polite">${esc(quote || card.text)}</p>
   <div class="rw-bids">${card.c
     .map(
       (c: any, i: number) =>
-        `<button type="button" data-act="bidPreview" data-v="${i}" aria-pressed="${selected === i}"><b>${esc(labels[c.flag?.pilot] || c.l)}</b>${c.fx?.users ? `<span class="rw-volume" aria-hidden="true"><i style="width:${(100 * c.fx.users) / largest}%"></i></span>` : ''}<small>${terms(
-          c,
-        )
-          .split(' · ')
-          .map((part) => `<span>${esc(part)}</span>`)
-          .join('')}</small></button>`,
+        `<button type="button" data-act="bidPreview" data-v="${i}" aria-pressed="${selected === i}"><b>${esc(labels[c.flag?.pilot] || c.l)}</b><small>${terms(c)}</small></button>`,
     )
     .join('')}</div>
-  ${bid ? `${nextClose(bid.fx?.cash || 0)}<div class="rw-sign"><span>Cash after this offer, before monthly costs <b>${money(S.cash + (bid.fx?.cash || 0))}</b></span><button class="btn" data-act="choose" data-v="${selected}">Confirm · ${esc(bid.l)}</button></div>` : `<small>Preview an offer before signing.${card.pilotStep === 1 ? ' Bars compare customer numbers.' : ''}</small>`}
+  ${bid ? `${nextClose(bid.fx?.cash || 0)}<div class="rw-sign"><span>Cash after this offer, before monthly costs <b>${money(S.cash + (bid.fx?.cash || 0))}</b></span><button class="btn" data-act="choose" data-v="${selected}">Confirm · ${esc(bid.l)}</button></div>` : `<small>Preview an offer before signing.</small>`}
  </section>`;
 }
 let sitePreview: any = null;
@@ -10482,15 +10454,11 @@ function workplacePanel(info: any) {
   const start = sitePreview?.company === S.co ? sitePreview.i : null;
   const selected = sites[start];
   const price = (s: any) => (s.cost ? money(s.cost) : 'Free');
-  const sg = (n: number) => (n > 0 ? '+' : '−') + Math.abs(n);
   const impact = (s: any) =>
-    [
-      s.users ? sg(s.users) + ' ' + E.U().toLowerCase() : '',
-      s.hype ? sg(Math.min(s.hype, 100 - S.hype)) + ' hype' : '',
-      s.morale ? sg(Math.min(s.morale, 100 - S.morale)) + ' morale' : '',
-    ]
-      .filter(Boolean)
-      .join(' · ') || 'Keep your cash, but nobody finds you by chance';
+    sides(
+      { users: s.users, morale: s.morale, hype: s.hype },
+      s.cost ? {} : { up: 'your cash', dn: 'nobody finds you by chance' },
+    );
   const blocked = selected?.cost > 0 && S.cash - selected.cost < Math.round(Math.max(0, burn()));
   if (site != null)
     return `<section class="panel decision-card rw-deal">
@@ -10519,8 +10487,8 @@ function orderPanel(offer: any) {
   <p>“${esc(offer.request)}”</p>
   <div class="rw-sign"><span>1 ${esc(offer.unit)}</span><b>${money(offer.price)}</b></div>
   <div class="choices">
-   <button class="btn" data-act="firstOrder" data-v="0|${offer.price}" ${S.morale <= 3 && S.priorChoice !== 'bootstrap' ? 'disabled' : ''}><span>${esc(offer.personal)}<small>${S.priorChoice === 'bootstrap' ? 'No morale cost · You learned this at ' + esc(S.prevCo) : S.morale <= 3 ? 'Too tired to help in person' : '−3 morale · Get a referral for the next contract'}</small></span></button>
-   <button class="btn alt" data-act="firstOrder" data-v="1|${offer.price}"><span>${esc(offer.standard)}<small>Same payment · Save your energy, but no referral</small></span></button>
+   <button class="btn alt" data-act="firstOrder" data-v="0|${offer.price}" ${S.morale <= 3 && S.priorChoice !== 'bootstrap' ? 'disabled' : ''}><span>${esc(offer.personal)}<small class="pv">${S.priorChoice === 'bootstrap' ? sides({}, { up: `a referral, and it costs you nothing: you learned this at ${S.prevCo}` }) : S.morale <= 3 ? 'Too tired to help in person' : sides({ morale: -3 }, { up: 'a referral for the next contract' })}</small></span></button>
+   <button class="btn alt" data-act="firstOrder" data-v="1|${offer.price}"><span>${esc(offer.standard)}<small class="pv">${sides({}, { up: 'your energy', dn: 'no referral' })}</small></span></button>
   </div></section>`;
 }
 function firstReceipt() {
@@ -10565,7 +10533,7 @@ function cardPanel() {
         if (gl > 0 && S.cash >= 0 && S.morale > 0)
           return `<div class="gate"><div><span class="muted">Next month opens in</span><b class="gate-t" data-at="${S.gateAt}">${fmtLeft(gl)}</b></div>${adsOn() && ME && ME.wallet && ME.wallet.ads && ME.wallet.ads.skip > 0 ? `<button class="btn alt" data-act="ad" data-v="skip">Watch an ad to skip</button>` : ''}</div>${betweenMonths()}`;
         if (S.mi === 1 && S.flags?.priya && S.cash >= 0 && S.morale > 0)
-          return `<p>${S.firstOrder?.personal ? esc(S.firstOrder.buyer) + ' referred a buyer. Three extra people are interested.' : 'A buyer in ' + esc(S.city) + ' wants a quote.'} Who pays for ${esc(launchCost(S.sector))}?</p><div class="referral-actions"><button class="btn" data-act="next" data-v="pilot">Pursue a contract</button><button class="btn alt" data-act="next">Skip the lead</button></div>`;
+          return `<p>${S.firstOrder?.personal ? esc(S.firstOrder.buyer) + ' referred a buyer. Three extra people are interested.' : 'A buyer in ' + esc(S.city) + ' wants a quote.'} Who pays for ${esc(launchCost(S.sector))}?</p><div class="referral-actions"><button class="btn alt" data-act="next" data-v="pilot">Pursue a contract</button><button class="btn alt" data-act="next">Skip the lead</button></div>`;
         return `<button class="btn" data-act="next">${S.cash < 0 || S.morale <= 0 ? 'See what happened' : mrr() >= GOALS[0].at && !unlockNeeds().length ? 'Unlock your campus' : S.card === 'arc' && S.arcCard?.beat === 'rival' && S.firstOrder ? 'Read ' + esc(S.firstOrder.buyer) + '’s message' : S.card === 'arc' && S.arcCard?.beat === 'crisis' ? 'Meet the investor' : 'Next month'}</button>`;
       })(),
     );
@@ -11720,7 +11688,7 @@ function calendarHTML() {
   const info = E.founderTimeInfo();
   if (!info) return '<h2>Life outside work</h2><button class="btn" data-act="close">Close</button>';
   const { life, n, wait, scene } = info;
-  const change = (x: number, label: string) => (x ? (x > 0 ? '+' : '') + x + ' ' + label : '');
+
   return `<h2>Life outside work</h2><section class="rw-journal">
  <small>YOUR NOTEBOOK · ${n} / ${info.total} · ${life.bond >= 4 ? 'Close to home' : life.bond < 0 ? 'Drifting apart' : 'Finding time'}</small>
  ${
@@ -11751,7 +11719,7 @@ function calendarHTML() {
              : S.pending || S.mv
                ? 'Finish the current decision first'
                : '';
-     return `<button class="btn alt" data-act="personalPick" data-v="${n}|${k}" ${reason ? 'disabled' : ''}>${esc(c.label)}<small>${reason || [change(c.energy, 'morale'), change(c.buzz, 'hype'), change(c.trust || 0, 'trust'), change(c.bond, 'connection')].filter(Boolean).join(' · ')}</small></button>`;
+     return `<button class="btn alt" data-act="personalPick" data-v="${n}|${k}" ${reason ? 'disabled' : ''}>${esc(c.label)}<small class="pv">${reason || sides({ morale: c.energy, hype: c.buzz, trust: c.trust, bond: c.bond })}</small></button>`;
    })
    .join('')}`
  }
@@ -12389,9 +12357,9 @@ function nudgeHTML() {
   /* a company in its first months has nothing to sell yet: talk about the cash, not about a buyer */
   const buyer = m > 0 && E.sellOpen() && !(S.phase === 'garage' && (S.mi || 0) < 6);
   if (rw < 6)
-    return `<div class="story warn"><b>${rw < 3 ? 'Under 3 months of cash left' : runwayLabel(rw) + ' of cash left'}</b><p>${esc(E.advisor())} has suggestions in Finances: cut spending, change prices${buyer ? ', raise money, or see what a buyer would pay' : ' or raise money'}.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${buyer ? '<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>' : ''}</div></div>`;
+    return `<div class="story warn"><b>${rw < 3 ? 'Under 3 months of cash left' : runwayLabel(rw) + ' of cash left'}</b><p>Closing a round takes months, and every other way out costs something too.${buyer ? ' There may be a buyer.' : ''}</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${buyer ? '<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>' : ''}</div></div>`;
   if (rw < 12 && m > 0 && mo < 0.01 && (S.mi || 0) > 6)
-    return `<div class="story"><b>Growth has stalled</b><p>${esc(E.advisor())} has ideas in Finances. If it doesn't turn around, selling while you still have cash gets a better price.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${E.sellOpen() ? '<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>' : ''}</div></div>`;
+    return `<div class="story"><b>Growth has stalled</b><p>Fewer new customers are coming than a while ago, and the cash runs out within a year.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${E.sellOpen() ? '<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>' : ''}</div></div>`;
   return '';
 }
 
@@ -12505,17 +12473,12 @@ function exitHTML() {
   <div class="row" style="margin-top:14px"><button class="btn alt" data-act="close">Keep building</button></div><p class="muted" style="font-size:12px">Offers expire after about three months. You can test the market once every six months.</p>`;
 }
 
-/* ---------- CFO advice: what to change, based on runway, burn and unit economics ---------- */
-function cutLbl(L: any, f: any): [any, any] {
-  const nb = Math.round((L.budget * f) / 1000) * 1000;
-  return [`Cut marketing ${Math.round((1 - f) * 100)}%, to ${money(nb)} a month`, 'budget:' + nb];
-}
 function kpiHTML() {
   const k = E.bizKPI();
   if (!k.length || !(mrr() > 0)) return '';
   return `<section class="cfo-sec"><h3>${esc(bizInfo().label)} at a glance <small>the numbers founders in your business watch</small></h3><div class="kpi-grid">${k.map(([l, v, n]) => `<div class="kpi"><span>${esc(l)}</span><b>${esc(v)}</b><small>${esc(n)}</small></div>`).join('')}</div></section>`;
 }
-/* "What changed last month": the engine's breakdown of the change in profit, plus warnings with suggestions. */
+/* "What changed last month": the engine's breakdown of the change in profit, plus warnings. */
 function explainHTML() {
   let x = null;
   try {
@@ -12538,10 +12501,7 @@ function explainHTML() {
     ? `<p class="muted small">Cash ${x.cashChange < 0 ? 'fell' : 'rose'} by ${money(Math.abs(x.cashChange))}. Beyond profit: ${x.cash.map((c: any) => `${esc(c.t.toLowerCase())} ${c.v > 0 ? '+' : ''}${money(c.v)}`).join('; ')}.</p>`
     : '';
   const warn = x.warn
-    .map(
-      (w: any) =>
-        `<div class="tip ${w.lvl || ''}"><b>${esc(w.t)}</b><p>${esc(w.d)}</p>${w.act === 'budget' && lev().budget ? `<button class="btn alt sm" data-act="cfoFix" data-v="${esc(cutLbl(lev(), 0.6)[1])}">${esc(cutLbl(lev(), 0.6)[0])}</button>` : ''}</div>`,
-    )
+    .map((w: any) => `<div class="tip ${w.lvl || ''}"><b>${esc(w.t)}</b><p>${esc(w.d)}</p></div>`)
     .join('');
   const one =
     x.dNet == null
@@ -12598,136 +12558,91 @@ function forecastHTML() {
     return `<section class="cfo-sec fc"><h3>The next ${D.months} months</h3><p class="muted">${esc(D.who)} runs ${esc(S.co)} forward ${D.runs} times${D.plans ? ' on each of a few plans' : ' on your current course'} and shows how often it runs out of cash. Story events are left out, so this is where your current course leads.${D.plans ? '' : ' Hire a finance lead to compare plans over a full year; a CFO looks two years ahead.'}</p><button class="btn sm" data-act="forecast" ${FCBUSY ? 'disabled' : ''}>${FCBUSY ? 'Running the numbers…' : 'Run the forecast'}</button></section>`;
   if (f.err)
     return `<section class="cfo-sec fc"><h3>The next ${D.months} months</h3><p class="muted">The forecast could not run this time.</p><button class="btn sm alt" data-act="forecast">Try again</button></section>`;
-  const now = f.r[0],
-    best = [...f.r].sort((a, b) => a.brokeIn - b.brokeIn || b.cash + b.arr * 2 - (a.cash + a.arr * 2))[0];
+  const now = f.r[0];
   const line = now.brokeIn
     ? `On your current course, you run out of cash in <b>${now.brokeIn} of ${now.runs}</b> futures, usually around month ${now.brokeAt}.`
     : `On your current course, you have cash at the end of every future we ran.`;
-  const tip =
-    f.r.length < 2
-      ? ''
-      : best.k !== 'now'
-        ? ` The strongest plan here: <b>${esc(best.n.toLowerCase())}</b>.`
-        : ' Your current plan is the strongest of these.';
   const fm = f.d ? f.d.months : 12;
-  return `<section class="cfo-sec fc"><h3>The next ${fm} months</h3><p>${line}${tip}</p><table class="pl wide"><thead><tr><th>Plan</th><th class="num">Runs out of cash</th><th class="num">Cash in ${fm} months</th><th class="num">ARR in ${fm} months</th></tr></thead><tbody>${f.r.map((x: any) => `<tr class="${x === best ? 'fc-best' : ''}"><td>${esc(x.n)}</td><td class="num ${x.brokeIn ? 'red' : ''}">${x.brokeIn ? `${x.brokeIn} of ${x.runs}` : 'Never'}</td><td class="num">${money(x.cash)}</td><td class="num">${money(x.arr)}</td></tr>`).join('')}</tbody></table><p class="muted">Middle result of ${now.runs} runs each. Forecasts are not promises: events, rivals and the market can change everything.</p><button class="btn alt sm" data-act="forecast">Run again</button></section>`;
+  return `<section class="cfo-sec fc"><h3>The next ${fm} months</h3><p>${line}</p><table class="pl wide"><thead><tr><th>Plan</th><th class="num">Runs out of cash</th><th class="num">Cash in ${fm} months</th><th class="num">ARR in ${fm} months</th></tr></thead><tbody>${f.r.map((x: any) => `<tr><td>${esc(x.n)}</td><td class="num ${x.brokeIn ? 'red' : ''}">${x.brokeIn ? `${x.brokeIn} of ${x.runs}` : 'Never'}</td><td class="num">${money(x.cash)}</td><td class="num">${money(x.arr)}</td></tr>`).join('')}</tbody></table><p class="muted">Middle result of ${now.runs} runs each. Forecasts are not promises: events, rivals and the market can change everything.</p><button class="btn alt sm" data-act="forecast">Run again</button></section>`;
 }
+/* What the numbers say, and nothing about what to do: which lever to pull is the game (docs/hard-choices.md). */
 function cfoTips() {
   const e: any = econ(),
     L = lev(),
     rw = E.runwayM(),
     m = mrr(),
     mo = mom() || 0,
-    tips = [],
-    B = (lbl: any, v: any) => `<button class="btn alt sm" data-act="cfoFix" data-v="${v}">${esc(lbl)}</button>`;
-  const canSell = (S.phase === 'garage' || S.phase === 'hq') && !S.listed,
-    sell = canSell ? B('Explore a sale', 'exit') : '',
     net = E.netBurn(),
-    up10 = Math.min(1.5, Math.round((L.price + 0.1) * 100) / 100);
-  {
-    let ri = null;
-    try {
-      ri = E.runwayInfo();
-    } catch (x) {}
-    if (ri && ri.k === 'thin')
-      tips.push([
-        'warn',
-        'Profitable, but the cash cushion is thin',
-        `You have ${money(S.cash)} in the bank and spend about ${money(ri.costs)} a month. One slow month, a late customer or a big bill could leave you short. Keep two months of costs in the bank before you spend on growth.`,
-        '',
-      ]);
-  }
+    seen: [string, string, string][] = [];
+  let ri: any = null;
+  try {
+    ri = E.runwayInfo();
+  } catch (x) {}
+  if (ri?.k === 'thin')
+    seen.push([
+      'warn',
+      'In profit, but the cash cushion is thin',
+      `You have ${money(S.cash)} in the bank and spend about ${money(ri.costs)} a month. One slow month, a late customer or a big bill could leave you short.`,
+    ]);
   if (rw < 3)
-    tips.push([
+    seen.push([
       'danger',
       'Cash runs out in under 3 months',
-      `You lose about ${money(net)} a month. Cut spending now, then raise money or sell. A round takes months, so start both in parallel.`,
-      (L.budget ? B(...cutLbl(L, 0.4)) : '') + sell,
+      `You lose about ${money(net)} a month. A round takes 3 to 6 months to close.`,
     ]);
   else if (rw < 6)
-    tips.push([
+    seen.push([
       'warn',
-      'Runway is under 6 months',
-      `Most rounds take 3 to 6 months to close. Start raising now, or trim spending to stretch your cash further.`,
-      (L.budget ? B(...cutLbl(L, 0.7)) : '') + sell,
+      'Less than 6 months of cash',
+      `You lose about ${money(net)} a month. Most rounds take 3 to 6 months to close.`,
     ]);
-  if (rw < 12 && mo < 0.02 && m > 0 && canSell)
-    tips.push([
+  if (rw < 12 && mo < 0.02 && m > 0 && !S.listed)
+    seen.push([
       'warn',
-      'Growth has stalled and cash is limited',
-      "If the next few months don't turn it around, selling now gets a better price than selling when cash is nearly gone.",
-      sell,
+      'Growth has stalled',
+      'Sales are where they were, and the cash is limited. A buyer pays less for a company that is nearly out of money.',
     ]);
   if (e.bm != null && e.bm > 2 && rw < 99)
-    tips.push([
-      'warn',
-      `You burn ${e.bm}x for every unit of new revenue`,
-      'Investors look for a burn multiple under 2. Keep spending that grows revenue and cut the rest.',
-      L.budget ? B(...cutLbl(L, 0.75)) : '',
-    ]);
+    seen.push(['warn', `You burn ${e.bm}x for every unit of new revenue`, 'Investors look for a number under 2.']);
   if (e.cac > 0 && e.ltvcac < 1)
-    tips.push([
+    seen.push([
       'warn',
       'Each customer costs more than they bring in',
-      `A customer is worth ${e.ltvcac}x what it costs to win them. Raise prices, cut discounts or reduce churn before spending more on marketing.`,
-      (L.price < 1.5 ? B('Raise price 10%', 'price:' + up10) : '') +
-        (L.disc > 0 ? B('Remove discounts', 'disc:0') : ''),
+      `A customer is worth ${e.ltvcac}x what it costs to win them.`,
     ]);
   else if (e.cac > 0 && e.payback > 18)
-    tips.push([
+    seen.push([
       '',
       'Customers take a long time to pay back',
       `It takes about ${e.payback} months to earn back what a customer costs. Under 12 months is healthy.`,
-      L.price < 1.5 ? B('Raise price 10%', 'price:' + up10) : '',
     ]);
   if (L.disc >= 15 && mo > 0.05)
-    tips.push([
-      '',
-      'You are discounting while growing well',
-      `A ${L.disc}% discount gives away margin you may not need to give. Try a smaller one.`,
-      B('Cut discount to 5%', 'disc:5'),
-    ]);
+    seen.push(['', 'You are discounting while growing well', `Everybody gets ${L.disc}% off, and sales are growing.`]);
   if (e.churn > 8)
-    tips.push([
+    seen.push([
       'warn',
       `You lose ${e.churn}% of customers every month`,
-      'That is faster than most businesses can replace them. Support staff and better product quality reduce churn.',
-      '',
+      'That is faster than most businesses can replace them.',
     ]);
   if (rw >= 99 && mo < 0.02 && m > 0)
-    tips.push([
+    seen.push([
       'good',
       'You are profitable, but growth has slowed',
-      'You can afford to invest. More marketing, a new city or a new product could restart growth.',
-      B(
-        `Raise marketing to ${money(Math.round(Math.max(L.budget * 1.5, m * 0.1) / 1000) * 1000)} a month`,
-        'budget:' + Math.round(Math.max(L.budget * 1.5, m * 0.1) / 1000) * 1000,
-      ),
+      `${money(S.cash)} is in the bank, and sales are where they were.`,
     ]);
-  if (!tips.length)
-    tips.push([
+  if (!seen.length)
+    seen.push([
       'good',
       'Your numbers look healthy',
-      `Runway ${rw >= 99 ? 'is not a worry' : runwayLabel(rw)}, burn multiple ${e.bm == null ? 'not applicable' : e.bm}, customer value ${e.ltvcac}x its cost. Watch churn and payback as you grow.`,
-      '',
+      `Runway ${rw >= 99 ? 'is not a worry' : runwayLabel(rw)}, burn multiple ${e.bm == null ? 'not applicable' : e.bm}, customer value ${e.ltvcac}x its cost.`,
     ]);
-  return `<section class="cfo-sec cfo-tips"><h3>${esc(E.advisor())}'s advice <small>based on your latest numbers</small></h3>${(() => {
-    const one = ([k, t, d, b]: any) =>
-        `<div class="tip ${k}"><b>${esc(t)}</b><p>${esc(d)}</p>${b ? `<div class="row">${b}</div>` : ''}</div>`,
-      n = 1,
-      all = tips.slice(0, 3);
-    return (
-      all.slice(0, n).map(one).join('') +
-      (all.length > n
-        ? `<details class="fold"><summary><b>${all.length - n} more tip${all.length - n > 1 ? 's' : ''}</b><span>${esc(
-            all
-              .slice(n)
-              .map((x) => x[1])
-              .join(' · '),
-          )}</span></summary>${all.slice(n).map(one).join('')}</details>`
-        : '')
-    );
-  })()}</section>`;
+  const one = ([k, t, d]: string[]) => `<div class="tip ${k}"><b>${esc(t)}</b><p>${esc(d)}</p></div>`,
+    rest = seen.slice(1, 3);
+  return `<section class="cfo-sec cfo-tips"><h3>What ${esc(E.advisor().replace(/^Your /, 'your '))} sees <small>in your latest numbers</small></h3>${one(seen[0])}${
+    rest.length
+      ? `<details class="fold"><summary><b>${rest.length} more</b><span>${esc(rest.map((x) => x[1]).join(' · '))}</span></summary>${rest.map(one).join('')}</details>`
+      : ''
+  }</section>`;
 }
 
 /* ---------- finance charts (dashboard style) ---------- */
@@ -14503,9 +14418,18 @@ function stakes(c: any, m?: any, all?: any[]) {
     join = (...l: string[]) => l.filter(Boolean).join(', ');
   let up = join(p?.bet ? STK.outcome(ups, true) : STK.side(ups), more.pro ? STK.bare(more.pro) : ''),
     dn = join(p?.bet ? STK.outcome(downs) : STK.side(downs), more.con ? STK.bare(more.con) : '');
-  if (p?.price) dn = dn ? `${dn} (${p.price})` : p.price;
+  /* what the strongest move also costs: its reason says it is the strongest, so it is only used when nothing else is against it */
+  if (p?.price && !dn && !(p.spend > 0))
+    dn = p.price.replace(/^the biggest move here(, and)? /, (_m: string, a: string) => (a ? '' : 'it '));
   if (p?.later) dn = join(dn, dn ? 'and it can come back later' : 'it can come back later');
   return { p, up, dn, bet: c.odds ? STK.gamble(on) : '', either: p?.either?.length ? STK.side(p.either) : '' };
+}
+/* the two sides of a raw effect, for the panels that draw their own options (the first site, the first contracts) */
+function sides(fx: any, extra: { up?: string; dn?: string } = {}) {
+  const x = STK.names(fx, U().toLowerCase()),
+    up = [x.up, extra.up].filter(Boolean).join(', '),
+    dn = [x.dn, extra.dn].filter(Boolean).join(', ');
+  return `${up ? `<span class="pv-up"><b class="pv-side">For</b> ${esc(up)}</span>` : ''}${dn ? `<span class="pv-dn"><b class="pv-side">Against</b> ${esc(dn)}</span>` : ''}`;
 }
 /* what it takes from the bank and what that leaves */
 function costLine(p: any, over = false): string {
@@ -15062,7 +14986,7 @@ function yearHTML() {
   } else if (y.used === S.mi) h += '<p>Next move opens next month.</p>';
   else {
     if (q.pitch) {
-      h += `<h3>${esc(q.place)} · local showcase</h3><p>Bid against ${esc(q.rival)} for +15 hype and three months of visitors. Your lead’s trust lowers the asking price. ${y.offer ? 'Final offer.' : 'One counteroffer allowed.'} Only accepted bids cost cash.</p>`;
+      h += `<h3>${esc(q.place)} · local showcase</h3><p>Bid against ${esc(q.rival)} for a name in the city and three months of visitors. Your lead’s trust lowers the asking price. ${y.offer ? 'Final offer.' : 'One counteroffer allowed.'} Only accepted bids cost cash.</p>`;
       for (let i = (y.offer || 0) + 1; i <= 3; i++) h += button('bid', 'Guarantee ' + money(q.unit * i), i);
     }
     h += '<h3>Where will you spend your time?</h3>';
@@ -16116,8 +16040,8 @@ function referralCard(compact = false) {
     : q.active
       ? `<small>${esc(q.name)} leads · ${q.good}/${q.months} good months · Next review at close</small>`
       : `<div class="rw-chain-actions">
-  ${lead ? `<button class="btn sm" data-act="referralStart" data-v="${esc(key + lead.id)}" ${lead.trust < 55 ? 'disabled' : ''}>${esc(lead.name)} · ${lead.trust < 55 ? 'Needs 55 trust (' + lead.trust + '/55)' : 'Lead for +5 trust and +2 XP on success'}</button>` : ''}
-  <button class="btn alt sm" data-act="referralStart" data-v="${key}founder" ${S.morale <= 5 ? 'disabled' : ''}>Lead it yourself · −5 morale now</button></div>`;
+  ${lead ? `<button class="btn sm" data-act="referralStart" data-v="${esc(key + lead.id)}" ${lead.trust < 55 ? 'disabled' : ''}>${esc(lead.name)} · ${lead.trust < 55 ? 'Needs 55 trust (' + lead.trust + '/55)' : 'Leads it, and learns from it'}</button>` : ''}
+  <button class="btn alt sm" data-act="referralStart" data-v="${key}founder" ${S.morale <= 5 ? 'disabled' : ''}>Lead it yourself · hard on your morale</button></div>`;
   return `<section class="rw-chain">${heading}<b>${esc(title)} · ${fmt(q.target)} new customers</b>
   <p>Keep service at ${q.minHealth}+ for ${q.months} monthly closes and leave ${fmt(q.target)} places free. Miss a month and progress pauses.</p>
   <p>Service ${q.health}/100 · ${fmt(q.free)} places free · Banner ${q.stage + 1} of 3</p>
@@ -18339,29 +18263,6 @@ const A: any = {
     send({ type: 'exitCounter', k: +k, v: +l });
   },
   exitAccept: (v: any) => send({ type: 'exitAccept', k: +v }),
-  cfoFix: async (v: any) => {
-    if (v === 'exit') {
-      LM = null;
-      send({ type: 'exitOpen' });
-      return;
-    }
-    const L = lev(),
-      [k, x] = String(v).split(':'),
-      o: any = { price: L.price, disc: L.disc, budget: L.budget, mix: L.mix };
-    o[k] = +x;
-    const before = E.netBurn(),
-      rw0 = E.runwayM();
-    await send({ type: 'levers', ...o });
-    E.bindView(S);
-    const after = E.netBurn(),
-      saved = before - after,
-      rw1 = E.runwayM();
-    const nm2 = { budget: 'Marketing budget', price: 'Price', disc: 'Discount' }[k] || k,
-      val = k === 'budget' ? money(+x) + ' a month' : k === 'price' ? Math.round(+x * 100) + '% of list' : x + '%';
-    toast(
-      `${nm2} is now ${val}.${k === 'budget' && saved > 0 ? ` You spend ${money(saved)} less a month${rw0 < 99 ? `; runway goes from ${runwayLabel(rw0)} to ${runwayLabel(rw1)}` : ''}.` : k === 'budget' && saved < 0 ? ` You spend ${money(-saved)} more a month.` : ' It shows in revenue from next month.'}`,
-    );
-  },
   playbook: () => {
     const P = S && S.pending;
     LM = { k: 'playbook' };
