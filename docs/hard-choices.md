@@ -6,10 +6,20 @@ Every decision card should make the player stop and think. If everyone picks the
 
 1. **No option is best for everyone.** You must be able to name a player who should pick each option. An option that is at least as good as another on every stat makes the other pointless. `tests/dominance.test.ts` fails the build when that happens; `npm run dominance` lists the cards.
 2. **Options are actions, not results.** "Counter for less equity", not "Get 6% for ₹6.5L". If the result is uncertain, use `odds` with `win` and `lose`.
-3. **Every option costs something real.** Doing the right thing should cost something now: time, cash, users, morale or hype. The preview shows each spend in weeks of runway.
-4. **Show direction, hide size.** The preview shows arrows (↑, ↑↑, ↑↑↑ and ↓, ↓↓, ↓↓↓), never exact numbers. Money coming in and equity given up stay exact, because those are the terms of a deal.
+3. **Every option costs something real.** Doing the right thing should cost something now: time, cash, users, morale or hype. The card shows each spend and what it leaves in the bank.
+4. **Name what is at stake, hide the size.** The card says "For morale" or "Against customers", never how much. The engine still works sizes out as arrows (`preview.ts`), for the tests. Money coming in and equity given up stay exact, because those are the terms of a deal.
 5. **Let the game state decide.** Odds and costs should read the company: runway, morale, growth, how much depends on one customer, and the other person's temperament. The same card should have different right answers for different players.
 6. **Remember choices out loud.** A delayed consequence names the choice that caused it ("Because you chose…").
+
+## The card never gives the answer away
+
+Reading the card used to be enough: it said how likely, how much, which play was "made for" the rival's move and what matters most this month. Nobody had to read the company. Since 27 December 2026 (the owner's decision):
+
+- **Before**: what it costs in money, what it is good for, what it is hard on. A gamble says what it rests on ("your cash, and whether sales are growing"), so the founder can go and look. No chances, no sizes, no "what matters most now", no "fits your plan".
+- **After**: how likely it was, how much it moved, why, and what would have worked. The result is where a founder learns.
+- **On the campus**: a sign says what is wrong ("Customers are leaving"), never what to build or who to hire. It opens the departments, where the figures are. There is no page of advice and no "Needed now" tag.
+
+Terms of a deal (money coming in, a stake given up) stay exact, and so do prices: a founder knows those. `tests/stakes.test.ts` fails when a chance or a size reaches a card.
 
 ## Cards built while you play
 
@@ -17,11 +27,11 @@ Some decisions are built at runtime: inbox messages (press, people, cities), arc
 
 ## Every option shows its pros and cons
 
-Every decision screen (events, inbox, garage story cards, scenes) uses the same preview (`choiceTag` in `game-ui.ts`, `preview.ts`). It shows:
-- what the option spends, in weeks of runway
-- every effect it helps and every effect it hurts, as arrows
-- for a gamble, "If it works" and "If not"
-- "This can come back later" when the option has a delayed consequence
+Every decision screen (events, inbox, garage story cards, scenes) uses the same words (`stakes` in `game-ui.ts`, `lib/client/stakes.ts`). It shows:
+- what the option spends, and what that leaves in the bank
+- what it is good for ("For") and what it is hard on ("Against"), without sizes
+- for a gamble, what it rests on, "If it works" and "If not"
+- "it can come back later" when the option has a delayed consequence
 
 Never render a decision's options without it.
 
@@ -47,7 +57,7 @@ Every pitch question has the same three kinds of answer (`lib/engine/pitch-stanc
 
 `lib/engine/mind/` holds the pure rules and `lib/engine/systems/mind.ts` connects them. They make decisions add up instead of standing alone.
 
-- **Plan** (`strategy.ts`): the founder declares what the company puts first. `align()` decides from an option's effects whether it fits, so every new card takes part without extra work. The preview, the result and the yearly review use the same answer.
+- **Plan** (`strategy.ts`): the founder declares what the company puts first. `align()` decides from an option's effects whether it fits, so every new card takes part without extra work. The result and the yearly review use the same answer; the card does not mention it.
 - **Tension** (`tension.ts`): the two worst live problems become one question. The one left alone is checked three months later. Add a problem by giving it an entry in `FIRES`, a score in `firesNow()`, a fix in `relieve()` and a cost in `toll()`.
 - **Repeats** (`habitual.ts`): a message whose title matches a family counts its returns. When it returns it offers a standing rule and a cure. Give a new recurring message a family.
 - **A decision that must come back comes back changed.** Prices, people, rival plans and the board always come to the founder, so the team cannot take them over. They still must not be the same card each time: the message remembers the last answer, a term that was agreed really runs, and a later round is a different question under its own name. Contract renewals work this way (`accounts.ts`: `a.last`, `a.until`, and the three-year agreement a happy customer asks for the second time). Never raise a message whose first answer the engine will refuse: "has N empty desks" came back every four months for years because the hire it offered had no desk to go to.
@@ -86,13 +96,13 @@ When you add a sign, it must not name the plan, and it must point to one plan on
 
 ## The race to the campus (garage)
 
-A garage month used to end in an empty "Next month". From the month after the rival is met it ends in an answer to them (`lib/engine/race.ts`): they show this month's move and the next one, and the founder has two plays and a rest. The plays and what they beat are the ones used in the fight for the city later, so the garage teaches it. One of the two always answers what is coming; a habit is worth less each time. It adds no taps. Whoever reaches the campus first gets something for it.
+A garage month used to end in an empty "Next month". From the month after the rival is met it ends in an answer to them (`lib/engine/race.ts`): they show this month's move and the next one, and the founder has two plays and a rest. The plays and what they beat are the ones used in the fight for the city later, so the garage teaches it. One of the two always answers what is coming, and the card does not say which: the month after does (`lesson` in `turf.ts`). A habit is worth less each time. It adds no taps. Whoever reaches the campus first gets something for it.
 
 ## "Needed now"
 
-Advice on the campus must be true. `keepers()` in `core.ts` tries one more of each building and job on the company as it is
-and names the one that keeps the most customers, with the number. Never tie advice to a building because it sounds right:
-labs were advised for low quality, hardly moved it, and the advice never went away.
+What the campus says is wrong must be true. `keepers()` in `core.ts` tries one more of each building and job on the company as
+it is, to find out whether fewer customers would leave. The screen says how many leave and how few could, and stops there. The
+building it found is for standing orders and the tests; never put it on the screen.
 
 ## The biggest gain is not free
 
@@ -100,7 +110,7 @@ When one option clearly out-gains everything beside it, the difference costs som
 
 ## How effects are shown
 
-No arrows on screen. Morale and hype are a small meter with words: where you stand and where the choice leaves you ("tired → steady"). Everything else is said in words (`lib/engine/effect-words.ts`). `preview.ts` still writes the arrow form, which tests and audits read. The labels are coloured ("For" and "If it works" green, "Against" and "If not" red) so the two sides are found at a glance; the effects after them stay plain, so there is still nothing to count.
+In words, on both sides: "For morale, customers", "Against hype". No arrows, no meters and no sizes (`lib/client/stakes.ts`). The labels are coloured ("For" and "If it works" green, "Against" and "If not" red) so the two sides are found at a glance; what follows stays plain, so there is nothing to count. The numbers come with the result.
 
 ## Where the options sit
 
@@ -110,7 +120,7 @@ Every option is on screen when a decision opens, and complete where it stands: n
 
 Playing both answers to one card from the same moment showed that a single answer moved a campus company by almost nothing eight months later, so tapping the most gains was as good as reading. Three rules changed that.
 
-- **One thing matters most** (`lib/engine/focus.ts`): cash, the team, customer support, room to grow, being known, or growth. Every campus decision names it and says why. Each answer is compared with the others on its card by what it does for that one thing, and the last dozen add up to the founder's form. Form multiplies growth and customer loss. The card never says which option helps.
+- **One thing matters most** (`lib/engine/focus.ts`): cash, the team, customer support, room to grow, being known, or growth. The card does not name it: the figures at the top and the departments do, and the result says whether the answer worked on it. Each answer is compared with the others on its card by what it does for that one thing, and the last dozen add up to the founder's form. Form multiplies growth and customer loss.
 - **Morale and hype settle** (`lib/engine/pulse.ts`). Morale goes to a level the workplace sets; hype above what the product has earned fades fast and loses customers. Both matter along their whole range, not only at the bottom.
   Hype also settles from below (`lib/engine/word-of-mouth.ts`): a name rests ten points under what the product has earned, and when a decision takes it lower it comes back a tenth of the way each month. So a hype cost is paid for most of a year, not for the rest of the game. The last ten points take a studio or the answers on a card.
 - **The team learns how you do things** (`lib/engine/mind/usual.ts`). A routine matter you have answered twice is handled your way and reported in the inbox; "Ask me again" takes it back. Gambles, large bills, people, rival plans, the board and prices always come to you.
@@ -141,10 +151,9 @@ work; the place word is added for you.
 
 ## A need opens the thing it asks for
 
-A "Right now" card, a need sign in the city and the note on a building's sheet all say what to do ("Build: Payments Lab").
-Tapping one must land on that exact thing. `buildSite` (rule in `lib/engine/need-site.ts`) picks the first free plot
-where the building may go, the city on screen first, and the build menu opens there with it on top. If there is nowhere
-to put it, the buildings list opens with the reason and the way out (buy land, or open the HQ).
+It used to. Now a "Right now" card, a sign in the city and the note on the HQ's sheet say what is wrong and open the
+departments (Company). From there hiring, buildings and operations are one tap away. `buildSite` (rule in
+`lib/engine/need-site.ts`) still picks the first free plot when a building is chosen from the buildings list.
 
 ## The buildings screen
 

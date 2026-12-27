@@ -205,7 +205,8 @@ test('what the campus calls needed really keeps more customers, and names no bui
     if (x.k === 'b') s.b.push({ t: x.t, i: 60, lvl: 1 }); else s.staff[x.t] = (s.staff[x.t] || 0) + 1;
     const after = E.econ().churn;
     assert.ok(after < before, `${sector}: ${x.t} takes ${before}% to ${after}%`);
-    assert.match(x.why, new RegExp(`about ${after}%`.replace('.', '\\.')));
+assert.match(x.why, new RegExp(`About ${after}%`.replace('.', '\\.')));
+    assert.doesNotMatch(x.why + x.say, /one more|build|hire|lab|support/i, 'it says what is wrong, not what to do');
   }
   assert.ok(asked > 5);
 });

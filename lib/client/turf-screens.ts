@@ -51,7 +51,7 @@ function founderMoves(v: View, { esc, money }: Kit) {
       : `<div class="choices tf-stances">${v.moves
           .map(
             (m: any) =>
-              `<button type="button" class="btn alt" data-act="turfMove" data-v="${m.id}" ${m.bar ? 'disabled' : ''}><span class="tf-c"><b>${esc(m.n)}</b><em>${m.cost ? money(m.cost) : 'Free'}</em></span>${m.odds && !m.bar ? `<span class="tf-o">${esc(m.odds)}</span>` : ''}${m.bar ? `<span class="dn">${esc(m.bar)}</span>` : `<span class="up"><em>For</em> ${esc(m.pro)}</span><span class="dn"><em>Against</em> ${esc(m.con)}</span>`}</button>`,
+              `<button type="button" class="btn alt" data-act="turfMove" data-v="${m.id}" ${m.bar ? 'disabled' : ''}><span class="tf-c"><b>${esc(m.n)}</b><em>${m.cost ? money(m.cost) : 'Free'}</em></span>${m.bet && !m.bar ? '<span class="tf-o">A gamble</span>' : ''}${m.bar ? `<span class="dn">${esc(m.bar)}</span>` : `<span class="up"><em>For</em> ${esc(m.pro)}</span><span class="dn"><em>Against</em> ${esc(m.con)}</span>`}</button>`,
           )
           .join('')}</div>`
   }</div>`;
@@ -86,7 +86,7 @@ export function turfBattle(v: View, k: Kit) {
   const side = (cls: string, word: string, list: string[]) => (list.length ? `<span class="${cls}"><em>${word}</em> ${list.map(esc).join(', ')}</span>` : '');
   if (b.over) {
     const o = b.over, where = [...o.took, ...o.lost].map(esc).join(' and ');
-    return `<div class="tf-end ${o.won ? 'won' : 'lost'}"><span class="tf-k">${esc(v.city)}</span><h2>${o.crown ? `All of ${esc(v.city)} is yours` : o.won ? `${where} is yours` : b.st === 'yield' ? `You gave up ${where}` : `${esc(v.rival)} took ${where}`}</h2>${b.rounds.length ? pips(b) : ''}
+    return `<div class="tf-end ${o.won ? 'won' : 'lost'}"><span class="tf-k">${esc(v.city)}</span><h2>${o.crown ? `All of ${esc(v.city)} is yours` : o.won ? `${where} is yours` : b.st === 'yield' ? `You gave up ${where}` : `${esc(v.rival)} took ${where}`}</h2>${b.rounds.length ? `${pips(b)}<div class="tf-why">${b.rounds.map((x: any) => `<p class="${x.won ? 'won' : 'lost'}"><b>${esc(x.play)}</b> ${esc(x.why || `against ${x.mv}.`)}</p>`).join('')}</div>` : ''}
     <p>${o.crown ? `Your old rival is gone. <b>${esc(o.crown)}</b> has moved in, stronger, and wants it all back.` : o.won ? (v.row > 1 ? `${v.row} in a row. They will come harder next time.` : 'By morning the boards are your colour.') : b.st === 'yield' ? 'Nothing spent, nobody hurt. You go into the next one stronger.' : 'By morning the boards are theirs. Somebody has to tell the team.'}</p>
     <div class="tf-fx"><span class="${o.users > 0 ? 'up' : 'dn'}"><b>${o.users > 0 ? '+' : '−'}${Math.abs(o.users)}%</b>customers</span>${v.listed ? `<span class="${o.px > 0 ? 'up' : 'dn'}"><b>${o.px > 0 ? '+' : '−'}${Math.abs(o.px)}%</b>share price</span>` : ''}<span class="${o.hype > 0 ? 'up' : 'dn'}"><b>${o.hype > 0 ? '+' : '−'}${Math.abs(o.hype)}</b>hype</span>${v.pays ? `<span class="${o.won ? 'up' : 'dn'}"><b>${o.won ? '+' : '−'}${money((o.won ? v.pays : v.takes) * Math.max(1, o.took.length + o.lost.length))}</b>every month</span>` : ''}<span><b>${v.you} of ${v.n}</b>districts yours</span></div>
     <button class="btn" data-act="turfPlay" data-v="done">Back to the city</button></div>`;
@@ -97,12 +97,12 @@ export function turfBattle(v: View, k: Kit) {
       .map((s: any) => `<button class="btn alt" data-act="turfPlay" data-v="${s.id}"><b>${esc(s.n)}${s.id === 'all' && b.second ? ` for ${esc(b.at)} and ${esc(b.second)}` : ''}</b>${side('up', 'For', [s.pro])}${side('dn', 'Against', [s.con])}</button>`)
       .join('')}</div>`;
   const last = b.rounds[b.rounds.length - 1];
-  return `${head}${last ? `<p class="tf-last ${last.won ? 'won' : 'lost'}" role="status"><b>${last.won ? 'You won that round.' : 'They won that round.'}</b> ${esc(last.play)} against ${esc(last.mv)}.</p>` : ''}
+  return `${head}${last ? `<p class="tf-last ${last.won ? 'won' : 'lost'}" role="status"><b>${last.won ? 'You won that round.' : 'They won that round.'}</b> ${esc(last.why || `${last.play} against ${last.mv}.`)}</p>` : ''}
   <div class="tf-face"><div class="tf-them"><span class="tf-k">${esc(v.rival)}, now</span><b>${esc(b.now.n)}</b><p>${esc(b.now.t)}</p></div>${b.then ? `<div class="tf-them then"><span class="tf-k">Then</span><b>${esc(b.then.n)}</b></div>` : ''}${b.lead ? `<div class="tf-lead">${face(b.lead.id, 44, b.lead.n)}<span><span class="tf-k">In front for you</span><b>${esc(b.lead.n)}</b></span></div>` : ''}</div>
   <div class="choices tf-hand">${b.hand
     .map(
       (p: any) =>
-        `<button class="btn alt" data-act="turfPlay" data-v="${p.id}" ${p.ok ? '' : 'disabled'}><span class="tf-c"><b>${esc(p.n)}</b><em>${p.cost ? money(p.cost) : 'Free'}</em></span><span class="tf-o">${esc(p.odds)}</span>${side('up', 'For', p.pro)}${side('dn', 'Against', p.ok ? p.con : ['that would leave less than a month of costs in the bank'])}</button>`,
+        `<button class="btn alt" data-act="turfPlay" data-v="${p.id}" ${p.ok ? '' : 'disabled'}><span class="tf-c"><b>${esc(p.n)}</b><em>${p.cost ? money(p.cost) : 'Free'}</em></span><span class="tf-o">${esc(p.t)}</span>${side('up', 'For', p.pro)}${side('dn', 'Against', p.ok ? p.con : ['that would leave less than a month of costs in the bank'])}</button>`,
     )
     .join('')}</div>`;
 }
@@ -111,5 +111,5 @@ export function turfVote(v: View, { esc, money }: Kit) {
   if (!o) return '';
   const opt = (id: string, n: string, up: string, dn: string, ok = true) =>
     `<button class="btn alt" data-act="turfPlay" data-v="${id}" ${ok ? '' : 'disabled'}><b>${n}</b><span class="up"><em>For</em> ${up}</span><span class="dn"><em>Against</em> ${dn}</span></button>`;
-  return `<span class="tf-k">Board meeting</span><h2>They want to vote on you</h2><p>Service has been failing for ${o.months} months. ${esc(v.rival)} holds ${v.them} of the eight districts. Nobody at this table is angry. That is the worrying part.</p><div class="choices tf-stances">${opt('plan', `Put ${money(o.cost)} into fixing it`, 'four months of extra hands, and they put the vote away', 'the money is gone, and the team works weekends', o.ok)}${opt('share', 'Let them put their own person in charge of it', 'eight months of help at no cost today', 'the board gets one more seat, which counts against you when results are bad')}${opt('face', 'Ask for the vote now', `${esc(o.odds.toLowerCase())} to win it, and the team sees you stand up`, 'lose, and you are out of your own company. The run ends')}</div>`;
+  return `<span class="tf-k">Board meeting</span><h2>They want to vote on you</h2><p>Service has been failing for ${o.months} months. ${esc(v.rival)} holds ${v.them} of the eight districts. Nobody at this table is angry. That is the worrying part.</p><div class="choices tf-stances">${opt('plan', `Put ${money(o.cost)} into fixing it`, 'four months of extra hands, and they put the vote away', 'the money is gone, and the team works weekends', o.ok)}${opt('share', 'Let them put their own person in charge of it', 'eight months of help at no cost today', 'the board gets one more seat, which counts against you when results are bad')}${opt('face', 'Ask for the vote now', 'win it, and the team sees you stand up. It rests on how much of the company you own, and on what you have won', 'lose, and you are out of your own company. The run ends')}</div>`;
 }

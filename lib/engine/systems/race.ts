@@ -6,8 +6,8 @@
 import { M, S, setM } from '../state.ts';
 import * as R from '../race.ts';
 import * as Home from '../home-ground.ts';
-import { CITIES, MOVES, PLAYS, districtOf, has, type Play } from '../turf.ts';
-import { GOALS, OUT, U, burn, clamp, emit, log, mQual, mom, money, mrr, news, oddsWord, opsNow, rng, snd, stat, toast } from '../core.ts';
+import { CITIES, MOVES, PLAYS, districtOf, has, lesson, type Play } from '../turf.ts';
+import { GOALS, OUT, U, burn, clamp, emit, log, mQual, mom, money, mrr, news, opsNow, rng, snd, stat, toast } from '../core.ts';
 import { celebrate } from './cast.ts';
 
 export const racing = () => !!S.race && S.phase === 'garage' && !!S.out && S.cash >= 0 && S.morale > 0;
@@ -37,6 +37,8 @@ export function raceMonth() {
     r.tell = 1;
   }
 }
+/** what a play leans on, in the middle of a sentence */
+export const THING = { price: 'bank balance', service: 'team', product: 'product', name: 'name' };
 const named = (id: string) => districtOf(S.city, id)?.n || id;
 /** The district outside the door (../home-ground.ts): it fills up by itself until the rival wants it too, and pays every month. */
 function streets() {
@@ -89,7 +91,10 @@ export function raceAnswer(id: any) {
   if (c && S.cash < c) return;
   const won = p !== 'hold' && rng() < R.chance(r, p, fit(p));
   if (c) S.cash -= OUT(c, 'event', g.n);
-  const o = R.answer(r, p, won, rng);
+  const seen = R.habit(r, p), f = PLAYS[p].f,
+    o = R.answer(r, p, won, rng);
+  const told = (S.race as R.Race).last;
+  if (told && f) told.why = lesson(p, mv, won, seen, fit(p) < 45 ? THING[f] : '', (x) => R.GARAGE[x].n);
   S.morale = clamp(S.morale + g.morale);
   S.hype = clamp(S.hype + (p === 'loud' ? (won ? g.hype : -g.hype) : 0));
   if (o.users) S.users = Math.max(1, Math.round(S.users * (1 + o.users / 100)));
@@ -132,14 +137,9 @@ export function raceView() {
     you: you(), them: Math.round(r.them), arrived: r.first === 'them', row: r.row, roll: R.ROLL, last: r.last ? { ...r.last, mv: MOVES[r.last.mv].a, play: R.GARAGE[r.last.play].n } : null, isNew: (S.mi || 0) === r.at,
     now: MOVES[r.mv[0]], then: MOVES[r.mv[1]].n,
     hand: r.hand.map((p) => {
-      const g = R.GARAGE[p], c = cost(p), seen = R.habit(r, p), d = PLAYS[p], pro: string[] = [], con: string[] = [];
-      if (d.beats.includes(r.mv[0])) pro.push(`made for ${MOVES[r.mv[0]].a}`);
-      if (p === 'hold') pro.push('you and the team rest, and morale comes back');
-      if (!pro.length) pro.push(fit(p) >= 60 ? 'you are good at this' : 'they do not expect it');
-      if (p !== 'hold' && d.weak.includes(r.mv[0])) con.push(`weak against ${MOVES[r.mv[0]].a}`);
-      if (seen) con.push(seen > 1 ? `they have seen it ${seen} times lately` : 'they have seen it before');
-      con.push(g.con);
-      return { id: p, n: g.n, cost: c, ok: !c || S.cash >= c, odds: p === 'hold' ? '' : oddsWord(R.chance(r, p, fit(p))), pro, con };
+      /* the cost and what is at stake. Whether it answers their move is for the founder to work out: the month after says (lesson) */
+      const g = R.GARAGE[p], c = cost(p);
+      return { id: p, n: g.n, t: g.t, cost: c, ok: !c || S.cash >= c, pro: [g.pro], con: [g.con] };
     }),
   };
 }

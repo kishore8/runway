@@ -27,6 +27,8 @@ export type Preview = {
   bet: boolean;
   /** why the upside is bigger than usual today, when it is */
   because: string;
+  /** why it works less well than usual today, when that is so: for the result, not for the card */
+  drag: string;
   /** true when the downside can be headed off before choosing */
   preventable: boolean;
 };
@@ -104,7 +106,7 @@ export function preview(x: { fx?: Fx | null; win?: Fx | null; lose?: Fx | null; 
   const months = m != null && m < 6 ? Math.round(m * 10) / 10 : null;
   const weeks = spend > 0 && burn > 0 ? Math.max(1, Math.round((spend / burn) * 4.33)) : null;
   const up = best(bet ? x.win : x.fx, w);
-  let down = '', preventable = false;
+  let down = '', preventable = false, slow = '';
   if (bet) down = worst(x.lose, w);
   else {
     const echo = x.read?.echoes.map((e) => PREVENT[e.id]).find(Boolean);
@@ -114,6 +116,7 @@ export function preview(x: { fx?: Fx | null; win?: Fx | null; lose?: Fx | null; 
       const cut = x.read?.kind === 'cut';
       const drag = (x.read?.factors || []).filter((f) => (cut ? f.m > 1 : f.m < 1)).sort((p, q) => (cut ? q.m - p.m : p.m - q.m))[0];
       down = drag ? drag.why : worst(x.fx, w);
+      slow = drag ? drag.why : '';
     }
   }
   const lift = bet || x.read?.kind === 'cut' ? undefined : (x.read?.factors || []).filter((f) => f.m > 1).sort((p, q) => q.m - p.m)[0];
@@ -121,7 +124,7 @@ export function preview(x: { fx?: Fx | null; win?: Fx | null; lose?: Fx | null; 
   /* cash spent is the spend line, not a downside; a drag or a delayed risk read from the company leads the downsides */
   const ups = e.ups, downs = [...e.downs];
   if (down && !downs.includes(down)) downs.unshift(down);
-  return { spend, upTo, after, months, weeks, up, down, ups, downs, bet, preventable, because: up && lift ? lift.why : '' };
+  return { spend, upTo, after, months, weeks, up, down, ups, downs, bet, preventable, because: up && lift ? lift.why : '', drag: slow };
 }
 
 /** One line of plain words, for screens without room for labels and for tests. */

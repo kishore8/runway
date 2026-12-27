@@ -40,7 +40,6 @@ import {
   mrr,
   news,
   no,
-  oddsWord,
   opsNow,
   rivalS,
   rng,
@@ -334,7 +333,11 @@ export function turfAct__(a: any) {
   hit({ morale: d.morale, hype: d.hype }, f.home);
   const won = rng() < odds;
   snd(won ? 'ok' : 'bad');
-  if (Turf.round(t, p, won, rng)) finish(f);
+  /* what it taught, worked out before the round is written down: they had seen it so often, and the company is this good at it */
+  const why = d.f ? Turf.lesson(p, b.mv[b.rounds.length], won, Turf.habit(t, p), turfStrength(f.c)[d.f] < 45 ? THING[d.f] : '', (x) => Turf.PLAYS[x].n) : '',
+    done = Turf.round(t, p, won, rng);
+  if (why) b.rounds[b.rounds.length - 1].why = why;
+  if (done) finish(f);
 }
 function finish(f: Front) {
   const t = f.t,
@@ -695,7 +698,7 @@ export function turfView(city?: string) {
     pays: f.home ? districtPays() : 0,
     takes: f.home ? districtTakes() : 0,
     moved: c === S.city ? (S.moves || []).slice(0, 4).map((x: Link.Moved) => ({ by: x.by, t: x.t, d: x.d, up: x.v > 0, w: Turf.FOCUS[x.f], ago: Math.max(0, (S.mi || 0) - x.mi) })) : [],
-    moves: ((t.n ?? 8) < MOVES_AT ? [] : MOVES).map((id) => ({ id, n: FM[id].n, t: FM[id].t, pro: FM[id].pro, con: FM[id].con, cost: moveFee(f, id), odds: FM[id].odds ? oddsWord(FM[id].odds!) : '', bar: moveBar(f, id) })),
+    moves: ((t.n ?? 8) < MOVES_AT ? [] : MOVES).map((id) => ({ id, n: FM[id].n, t: FM[id].t, pro: FM[id].pro, con: FM[id].con, cost: moveFee(f, id), bet: !!FM[id].odds, bar: moveBar(f, id) })),
     front: f.home ? -1 : Object.keys(S.fronts || {}).indexOf(c),
     list,
     you: Turf.count(t, 'you'),
@@ -730,37 +733,27 @@ export function turfView(city?: string) {
             stances: (Object.keys(Turf.STANCES) as Turf.Stance[])
               .filter((id) => id !== 'all' || b.d2)
               .map((id) => ({ id, ...Turf.STANCES[id], ...(t.held[b.d] === 'you' ? {} : Turf.NOT_YOURS[id] || {}) })),
-            hand: b.st && !b.over ? b.hand.map((p) => playView(f, s, p, who)) : [],
+            hand: b.st && !b.over ? b.hand.map((p) => playView(f, p)) : [],
           }
         : null,
     vote:
       M?.k === 'turfvote'
-        ? { months: low, cost: rescue(), ok: afford(rescue()), odds: oddsWord(stay()), own: S.own }
+        ? { months: low, cost: rescue(), ok: afford(rescue()), own: S.own }
         : null,
   };
 }
-function playView(f: Front, s: Turf.Strength, p: Turf.Play, who: any) {
-  const t = f.t,
-    d = Turf.PLAYS[p],
-    b = t.b!,
-    mv = b.mv[b.rounds.length],
+/* the cost and what is at stake. Which play answers which move, and how good the company is at it, is for the founder to work
+   out: the round after says (Turf.lesson) */
+const THING: Record<Turf.Focus, string> = { price: 'price', service: 'service', product: 'product', name: 'name' };
+function playView(f: Front, p: Turf.Play) {
+  const d = Turf.PLAYS[p],
+    last = Turf.lastStand(f.t.b!),
     c = fee(f, p),
-    seen = Turf.habit(t, p),
-    pro: string[] = [],
+    pro = [p === 'hold' && last ? 'costs nothing, and you are stronger in the next showdown' : d.pro],
     con: string[] = [];
-  if (p === 'hold') pro.push(Turf.lastStand(b) ? 'costs nothing, and you are stronger in the next showdown' : 'costs nothing, and your next play is much stronger');
-  if (d.beats.includes(mv)) pro.push(`made for ${Turf.MOVES[mv].a}`);
-  if (d.f && d.f === Turf.districtOf(f.c, b.d)!.f) pro.push('it is what this district cares about');
-  const share = t.d[b.d] ?? 50;
-  if (d.f && share >= 62) pro.push('this street already leans to you');
-  if (d.f && share <= 38) con.push(`this street leans to ${foe(f).n}`);
-  if (d.f && s[d.f] >= 65) pro.push(`you are strong here (${s[d.f]} out of 100)`);
-  if (d.hype > 0) pro.push('people talk about you');
-  if (!pro.length) pro.push('they are not expecting it');
-  if (d.weak.includes(mv)) con.push(p === 'hold' ? (Turf.lastStand(b) ? 'you almost certainly lose the showdown' : 'you almost certainly lose this round') : `weak against ${Turf.MOVES[mv].a}`);
-  if (d.f && s[d.f] < 45) con.push(`you are weak here (${s[d.f]} out of 100)`);
-  if (seen) con.push(seen > 1 ? `they have seen it ${seen} times lately` : 'they have seen it before');
+  if (p === 'hold') con.push(last ? 'you give up the showdown' : 'you give up this round');
   if (d.morale < 0) con.push('it tires the team');
-  if (c) con.push(`costs ${money(c)}`);
-  return { id: p, n: d.n, t: d.t, cost: c, ok: afford(c), odds: oddsWord(Turf.chance(t, f.c, s, might(f), p, lift(who))), pro, con };
+  if (c) con.push(d.morale < 0 ? 'and the money is gone either way' : 'the money is gone, win or lose');
+  if (!con.length) con.push('everybody sees if it fails');
+  return { id: p, n: d.n, t: d.t, cost: c, ok: afford(c), pro, con };
 }

@@ -261,7 +261,9 @@ function focusStep() {
   if (S.focus?.k !== k) S.focus = { k, mi: S.mi || 0 };
   if (S.form) S.form.v = Math.round(Focus.fade(S.form.v) * 1000) / 1000;
 }
-/** For the card and the Company page: what matters most, why, and how the last answers went. */
+/** What an answer was judged on, in words, for the Company page. */
+export const focusName = (k: Focus.Focus) => Focus.NAME[k] || '';
+/** For the result and the Company page: what matters most, why, and how the last answers went. */
 export function focusInfo() {
   if (!theCampus()) return null;
   const c = company(),

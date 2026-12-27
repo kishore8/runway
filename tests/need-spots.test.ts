@@ -115,12 +115,11 @@ test('a needed building is sent to a free plot where it may be built, the city o
   console.log(`needed buildings sent to a plot: ${built}, nowhere to go: ${stuck}`);
 });
 
-test('the advice says "one more level" only when a level is what you would buy', () => {
+test('a need says what is wrong in a few words, and never what to build or who to hire', () => {
+  let n = 0;
   for (const s of campusStates()) {
     E.bindView(s);
-    for (const n of E.needs().filter((x: any) => x.k === 'b' && / leave every month/.test(x.why))) {
-      const up = s.b.some((b: any) => b.t === n.t && b.lvl > 0 && !b.up && b.lvl < E.maxL(b.t, E.cityOf(b.i)));
-      assert.equal(/One more level/.test(n.why), up, n.why);
-    }
+    for (const x of E.needs()) { n++; assert.ok(x.say.length > 6 && x.say.length <= 28, x.say); assert.doesNotMatch(`${x.say} ${x.why}`, /\b(build|hire|one more|upgrade)\b/i); }
   }
+  assert.ok(n > 5);
 });

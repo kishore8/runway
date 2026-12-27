@@ -21,11 +21,11 @@
 #sheet>h3:first-of-type{margin-top:16px}
 
 /* ---- cards ---- */
-#sheet .msg,#sheet section.dept,#sheet .adv,#sheet section.dk,#sheet .bitem,#sheet .cmp-row,#sheet .seats,#sheet .gd,#sheet .clist,#sheet .badge,#sheet .cm-stops li,#sheet .case-story,#sheet .story,#sheet .reads,#sheet section.trail,#sheet section.brainr,#sheet section.advice{
+#sheet .msg,#sheet section.dept,#sheet section.dk,#sheet .bitem,#sheet .cmp-row,#sheet .seats,#sheet .gd,#sheet .clist,#sheet .badge,#sheet .cm-stops li,#sheet .case-story,#sheet .story,#sheet .reads,#sheet section.trail,#sheet section.brainr,#sheet section.advice{
  background:var(--u-card)!important;border:1px solid var(--u-rule)!important;border-radius:var(--u-r)!important;box-shadow:none!important;color:var(--ink2)}
-#sheet .msg,#sheet section.dept,#sheet .adv,#sheet section.dk,#sheet .bitem,#sheet .cmp-row,#sheet .seats,#sheet .case-story,#sheet .story{padding:16px!important;margin:0 0 10px!important}
-#sheet .msg p,#sheet section.dept p,#sheet .adv p,#sheet section.dk p,#sheet .bitem p,#sheet .seats p{margin:6px 0 0}
-#sheet .msg>*:first-child,#sheet .adv>p:first-child{margin-top:0}
+#sheet .msg,#sheet section.dept,#sheet section.dk,#sheet .bitem,#sheet .cmp-row,#sheet .seats,#sheet .case-story,#sheet .story{padding:16px!important;margin:0 0 10px!important}
+#sheet .msg p,#sheet section.dept p,#sheet section.dk p,#sheet .bitem p,#sheet .seats p{margin:6px 0 0}
+#sheet .msg>*:first-child{margin-top:0}
 
 /* card titles */
 #sheet .msg-h b,#sheet section.dept header b,#sheet section.dk>b,#sheet .hrow-t b,#sheet .bitem b.lil,#sheet .bitem>div>b,#sheet .gd li b,#sheet .citem b,#sheet .badge b,#sheet .cmp-row b,#sheet .cm-stops li b{font:600 var(--t2)/1.3 var(--fb);color:var(--ink)}
@@ -35,8 +35,6 @@
 
 /* "What real founders do" and other asides: quiet, not yellow */
 #sheet p.why,#sheet .why{color:var(--ink2)!important;font-size:var(--t1)!important;border-left:2px solid var(--line2);padding:2px 0 2px 10px;margin:10px 0 0!important}
-#sheet .adv-plan{font-size:var(--t1);color:var(--mut)}
-#sheet .adv .btn{margin-top:12px}
 
 /* ---- answer buttons: full width, left aligned, with an optional second line ---- */
 #sheet .choices,#sheet .dk-c{display:grid;gap:8px;margin:12px 0 0}
@@ -55,7 +53,6 @@
 
 /* ---- tags and status ---- */
 #sheet .tag{display:inline-flex;align-items:center;font:600 11px/1 var(--fb);padding:4px 7px;border-radius:999px;background:var(--u-soft);color:var(--ink2);border:0!important;margin-left:6px;vertical-align:2px}
-#sheet .tag.need{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc2)}
 #sheet .tag.key{background:color-mix(in srgb,var(--up) 12%,transparent);color:var(--up)}
 #sheet .dh{font:600 11px/1 var(--fb);padding:4px 8px;border-radius:999px;background:var(--u-soft);color:var(--ink2)}
 #sheet .good,#sheet b.good{color:var(--up)}#sheet .bad,#sheet b.bad{color:var(--dn)}
@@ -75,7 +72,6 @@
 #sheet .hrow-t{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 #sheet .hrow-t .tag{margin-left:0}
 #sheet .hrow-m{font:500 var(--t1) var(--fb);color:var(--ink2);margin-top:6px}
-#sheet .need-why{font-size:var(--t1);color:var(--acc2);margin-top:6px}
 #sheet .hrow .muted{font-size:var(--t1);margin-top:4px;line-height:1.45}
 #sheet .hrow-a{display:flex;justify-content:flex-end}
 #sheet .hrow-a .btn{min-height:40px}
@@ -146,7 +142,7 @@
 
 @media(max-width:640px){
  #sheet>h2{font-size:24px}
- #sheet .msg,#sheet section.dept,#sheet .adv,#sheet section.dk,#sheet .bitem,#sheet .cmp-row,#sheet .seats{padding:14px!important}
+ #sheet .msg,#sheet section.dept,#sheet section.dk,#sheet .bitem,#sheet .cmp-row,#sheet .seats{padding:14px!important}
  #sheet .gd li{padding:12px 14px}
  #sheet .badges{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -772,21 +768,6 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
 /* An effect on morale or hype, drawn on a scale cut into its named levels ("worn out", "tired", "steady"…). Grey is where you
    stand. Green is what this choice adds; red hatching is what it takes away. A change of level is a whole new block, and
    the level you end on is the word in colour. Solid against hatched, and the words, say the same without colour. */
-.pv .pv-meters{display:grid;gap:5px;margin-top:4px}
-.pv .mt{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px}
-.pv .mt>b{flex:none;width:4.6em;font-weight:650;color:#e8eef8}
-.pv .mt>b::after{content:"";display:inline-block;margin-left:6px;border:4px solid transparent;vertical-align:middle}
-.pv .mt.up>b::after{border-bottom-color:#7fdc9c;border-top-width:0}
-.pv .mt.down>b::after{border-top-color:#ff9d94;border-bottom-width:0}
-.pv .mt-steps{flex:none;display:flex;gap:2px;width:120px}
-.pv .mt-steps>i{position:relative;flex:1;height:10px;border-radius:2px;background:#2a3d5c;overflow:hidden}
-.pv .mt-steps>i:first-child{border-radius:5px 2px 2px 5px}.pv .mt-steps>i:last-child{border-radius:2px 5px 5px 2px}
-.pv .mt-steps u{position:absolute;inset:0 auto 0 0;background:#8fa3bd;text-decoration:none}
-.pv .mt.up .mt-steps u.mv{background:#7fdc9c}
-.pv .mt.down .mt-steps u.mv{background:repeating-linear-gradient(135deg,#ff9d94 0 2px,#5b2b33 2px 4px)}
-.pv .mt>em{flex:1 1 8em;min-width:0;font-style:normal;color:#b5c6dd}
-.pv .mt>em strong{font-weight:650}
-:is(#sheet,#below,#side) .pv .mt.up>em strong{color:#7fdc9c!important}:is(#sheet,#below,#side) .pv .mt.down>em strong{color:#ff9d94!important}
 /* A decision is waiting underneath: the way back to it stays in reach while you check your numbers. */
 #sheet>.look-back{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0 0 14px;text-align:left}
 #sheet>.look-back small{flex:0 1 auto;min-width:0;margin:0;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -807,17 +788,10 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
 #modal #sheet .co-page section:is(.trail,.brainr)>b:first-child{display:block;font:700 12px/1.2 var(--fb);letter-spacing:.08em;text-transform:uppercase;color:#9fb2cc;margin:0 0 12px}
 #modal #sheet .co-page section>p.muted{font-size:13px;line-height:1.45;margin:0 0 12px}
 /* advice: who, the point, what to do; the lesson one tap away */
-#modal #sheet .co-page .adv{border:1px solid #839dc333;border-radius:14px;background:#829ac10b;padding:14px 16px;margin:0 0 10px}
-#modal #sheet .co-page .adv-who{display:block;font-size:12px;color:#9fb2cc;margin:0 0 4px}
-#modal #sheet .co-page .adv p{margin:0 0 8px;font-size:var(--t2);line-height:1.45}
-#modal #sheet .co-page .adv .adv-t{font-size:var(--t3);line-height:1.3;margin:0 0 6px}
-#modal #sheet .co-page .adv>p:last-child,#modal #sheet .co-page .adv>.btn:last-child{margin-bottom:0}
-#modal #sheet .co-page :is(.adv-why,.crew-more,.co-more)>summary{cursor:pointer;font-size:13px;font-weight:600;color:#9cc2ff;min-height:32px;display:flex;align-items:center;gap:6px;list-style:none}
-#modal #sheet .co-page :is(.adv-why,.crew-more,.co-more)>summary::-webkit-details-marker{display:none}
-#modal #sheet .co-page :is(.adv-why,.crew-more,.co-more)>summary::before{content:'+';font-weight:700;width:12px}
-#modal #sheet .co-page :is(.adv-why,.crew-more,.co-more)[open]>summary::before{content:'−'}
-#modal #sheet .co-page .adv-why{margin-top:8px;border-top:1px solid #ffffff12;padding-top:4px}
-#modal #sheet .co-page .adv-why p{font-size:13px;color:#c5d2e6;margin:2px 0 0}
+#modal #sheet .co-page :is(.crew-more,.co-more)>summary{cursor:pointer;font-size:13px;font-weight:600;color:#9cc2ff;min-height:32px;display:flex;align-items:center;gap:6px;list-style:none}
+#modal #sheet .co-page :is(.crew-more,.co-more)>summary::-webkit-details-marker{display:none}
+#modal #sheet .co-page :is(.crew-more,.co-more)>summary::before{content:'+';font-weight:700;width:12px}
+#modal #sheet .co-page :is(.crew-more,.co-more)[open]>summary::before{content:'−'}
 #modal #sheet .co-page .co-more>summary{min-height:44px}
 /* a long section that starts closed */
 #modal #sheet .co-fold{border:1px solid #839dc333;border-radius:14px;background:#829ac10b;padding:0 16px}

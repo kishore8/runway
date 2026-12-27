@@ -7365,7 +7365,8 @@ function sync3D() {
       spots = E.needSpots() || [];
     } catch (e) {}
   }
-  W.pins = spots.filter((x: any) => Math.floor(x.i / PLOT) === vci()).map((x: any) => ({ ...x, label: needSign(x) }));
+  const hqAt = spots.length ? (S.b.find((b: any) => b.t === 'hq' && cityOf(b.i) === vcity()) || {}).i : null;
+  W.pins = hqAt == null ? [] : spots.map((x: any) => ({ ...x, i: hqAt, label: '⚠ ' + x.say }));
   const service = ph === 'hq' && campus ? E.serviceInfo() : null;
   const seen: any = {};
   (campus ? S.b.filter((b: any) => Math.floor(b.i / PLOT) === vci()) : []).forEach((b: any) => {
@@ -9587,14 +9588,7 @@ function nextStep() {
     if (b?.path && b.houseReady && b.houseOk) return [`${b.house} is ready for its next floor`, 'become'];
     if (b?.path && b.marks.some((m: any) => !m.d && !m.bar)) return [`${b.city} has room for a landmark`, 'become'];
   }
-  if (S.users >= cap() * 0.9) return ['Next: almost full. Build or upgrade a ' + bname('farm'), 'build'];
-  {
-    const ad = (E.adviceInfo && E.adviceInfo()) || [];
-    if (ad.length) {
-      ADV = ad;
-      return ['Next: ' + ad[0].t + ' (' + ad[0].who.replace(/^Your /, 'your ') + ')', 'adv:0'];
-    }
-  }
+  if (S.users >= cap() * 0.9) return ['You are almost full. New customers will be turned away', 'depts'];
   {
     let h: any = null;
     try {
@@ -9615,25 +9609,18 @@ function nextStep() {
 
 /* What is wrong on the campus right now, in words, one tap from the fix. The company already knows what it is short of
    (E.needs()); it used to say so only inside the hiring and building sheets. At most two at a time, the most pressing first. */
-/* The few words a need gets on its sign in the city (the sign holds 30 characters). */
-/* ---------- actionable campus markers ---------- */
-function needAction(x: any) {
-  if (x.k === 'r') return 'Hire: ' + rn(x.t);
-  if (!x.here) return 'Build: ' + (S.b.some((b: any) => b.t === x.t) ? bname(x.t) : bn({ t: x.t, lvl: 1, i: 0 }));
-  const b = S.b.find((b: any) => b.i === x.i);
-  return bn(b) + ' → L' + (b.lvl + 1);
-}
-function needSign(x: any) {
-  return '⚠ ' + needAction(x);
-}
-/* The same needs at the top of the marked building's sheet, each one tap from its fix. */
+/* The city says what is wrong, never what to do about it: a need shows its symptom, and leads to the departments, where the
+   figures are. Working out the cause is the founder's job (docs/hard-choices.md). All of them stand at the HQ, because a
+   sign on the lab would give the answer away. */
 function needsHereHTML(i: number) {
+  const b = S.b.find((x: any) => x.i === i);
+  if (b?.t !== 'hq' || cityOf(i) !== S.city) return '';
   let sp: any[] = [];
   try {
-    sp = (E.needSpots() || []).filter((x: any) => x.i === i);
+    sp = E.needSpots() || [];
   } catch (e) {}
   if (!sp.length) return '';
-  return `<div class="need-here" role="status">${sp.map((x: any) => `<p><b>${esc(x.why)}</b>${x.k === 'r' ? `<button class="btn sm" data-act="team">Hire: ${esc(rn(x.t))}</button>` : x.here ? '<span class="muted">An upgrade can help. Check the impact and cost below.</span>' : `<button class="btn sm" data-act="needBuild" data-v="${x.t}">Build ${esc(bname(x.t))}</button>`}</p>`).join('')}</div>`;
+  return `<div class="need-here" role="status">${sp.map((x: any) => `<p><b>${esc(x.say)}.</b> <span>${esc(x.why)}</span></p>`).join('')}<button class="btn sm" data-act="depts">Find out why</button></div>`;
 }
 /* ================================================================================================================
    THE BUILDINGS SCREEN
@@ -9664,15 +9651,8 @@ function buildingsHTML(M: any) {
     ).length,
     office = c === S.city ? 'HQ' : 'office',
     crews = Math.max(0, S.builders - busy());
-  let nd: any[] = [];
-  try {
-    nd = (E.needSpots() || []).filter((x: any) => x.k === 'b');
-  } catch (e) {}
   const kinds = Object.keys(B).filter((t) => t === 'hq' || E.bOK(t)),
-    order = (t: string) =>
-      (t === 'hq' ? -4 : 0) +
-      (M.capacity && ['farm', 'wh'].includes(t) ? -2 : 0) +
-      (nd.some((x) => x.t === t) ? -1 : 0),
+    order = (t: string) => (t === 'hq' ? -4 : 0) + (M.capacity && ['farm', 'wh'].includes(t) ? -2 : 0),
     have = kinds.filter((t) => mine.some((b: any) => b.t === t)).sort((a, b) => order(a) - order(b)),
     lack = kinds.filter((t) => t !== 'hq' && !mine.some((b: any) => b.t === t));
   const lvlWord = (b: any) => (b.lvl ? 'L' + b.lvl : 'New');
@@ -9697,7 +9677,6 @@ function buildingsHTML(M: any) {
       work = l.filter((b: any) => b.up || b.queued),
       next = l.find((b: any) => !b.up && !b.queued && b.lvl > 0 && b.lvl < cap),
       more = t !== 'hq' && count(t, c) < maxN(t, c),
-      need = nd.find((x) => x.t === t),
       price = next ? cost(t, next.lvl + 1) : more ? cost(t, 1) : 0,
       full = queueFull();
     /* the one next step for this kind */
@@ -9707,9 +9686,9 @@ function buildingsHTML(M: any) {
         can = !full && S.cash >= price,
         sp = can ? spendOf('upgrade', next.i) : null,
         go = can && !sp?.blocked;
-      step = `<button class="btn sm bk-go${need ? '' : ' alt'}${go ? spendCls(k, sp) : ''}" data-act="upgrade" data-v="${next.i}" ${go ? '' : 'disabled'}>${full ? 'Queue full' : go ? spendLabel(k, `${crews ? 'Upgrade' : 'Queue'} to L${next.lvl + 1} · ${money(price)}`, sp, 'Upgrade') : `Upgrade to L${next.lvl + 1} · ${money(price)}`}</button>${t === 'hq' && E.turfOpens(next.lvl + 1).length ? `<small class="bk-opens">Opens ${esc(E.turfOpens(next.lvl + 1).join(' and '))} to the fight</small>` : ''}${full ? '' : shortHTML(shortOf('upgrade', next.i, price))}`;
+      step = `<button class="btn sm bk-go alt${go ? spendCls(k, sp) : ''}" data-act="upgrade" data-v="${next.i}" ${go ? '' : 'disabled'}>${full ? 'Queue full' : go ? spendLabel(k, `${crews ? 'Upgrade' : 'Queue'} to L${next.lvl + 1} · ${money(price)}`, sp, 'Upgrade') : `Upgrade to L${next.lvl + 1} · ${money(price)}`}</button>${t === 'hq' && E.turfOpens(next.lvl + 1).length ? `<small class="bk-opens">Opens ${esc(E.turfOpens(next.lvl + 1).join(' and '))} to the fight</small>` : ''}${full ? '' : shortHTML(shortOf('upgrade', next.i, price))}`;
     } else if (more)
-      step = `<button class="btn sm bk-go${need ? '' : ' alt'}" data-act="needBuild" data-v="${t}" ${!full && !shortOf('build', t, price) ? '' : 'disabled'}>Build another · ${money(price)}</button>${full ? '' : shortHTML(shortOf('build', t, price))}`;
+      step = `<button class="btn sm bk-go alt" data-act="needBuild" data-v="${t}" ${!full && !shortOf('build', t, price) ? '' : 'disabled'}>Build another · ${money(price)}</button>${full ? '' : shortHTML(shortOf('build', t, price))}`;
     const held = work.length
       ? `${work.length === n ? (n > 1 ? 'All' : top.lvl ? 'Upgrade' : 'Building') : work.length} ${work.every((b: any) => b.queued) ? 'waiting for a crew' : 'in progress'}`
       : !next && !more
@@ -9744,16 +9723,15 @@ function buildingsHTML(M: any) {
               '',
             )}${l.some((b: any) => b.lvl < cap) ? `<span class="muted">can go to L${cap}</span>` : ''}${capNote}${map}</div>`
         : `<div class="bk-lvl"><span class="bk-bar" aria-hidden="true"><i style="width:${Math.round((Math.min(top.lvl, cap) / Math.max(1, cap)) * 100)}%"></i></span><span>${top.lvl ? `Level ${top.lvl} of ${cap}` : 'Being built'}</span>${capNote}${map}</div>`;
-    return `<div class="bk${need ? ' need' : ''}"><button class="bk-main" data-act="tile" data-v="${(next || top).i}" aria-label="Open ${esc(nameOf(t, top))}">${sprite(t, top.lvl)}<span class="bk-txt"><b>${esc(nameOf(t, top))}${n > 1 ? ` <span class="bk-n">×${n}</span>` : ''}</b>${need ? `<span class="bk-why">${esc(need.why)}</span>` : `<span class="muted">${esc(bldShort(t))}</span>`}</span></button>${lv}${step || held ? `<div class="bk-foot">${step || ''}${held ? `<span class="muted bk-held">${esc(held)}</span>` : ''}</div>` : ''}</div>`;
+    return `<div class="bk"><button class="bk-main" data-act="tile" data-v="${(next || top).i}" aria-label="Open ${esc(nameOf(t, top))}">${sprite(t, top.lvl)}<span class="bk-txt"><b>${esc(nameOf(t, top))}${n > 1 ? ` <span class="bk-n">×${n}</span>` : ''}</b><span class="muted">${esc(bldShort(t))}</span></span></button>${lv}${step || held ? `<div class="bk-foot">${step || ''}${held ? `<span class="muted bk-held">${esc(held)}</span>` : ''}</div>` : ''}</div>`;
   };
   const todo = (t: string) => {
     const need = B[t].need || 0,
       lock = hqL() < need,
       room = count(t, c) < maxN(t, c),
-      price = cost(t, 1),
-      wanted = nd.find((x) => x.t === t);
+      price = cost(t, 1);
     const can = !lock && room && !!free && !shortOf('build', t, price) && !queueFull();
-    return `<div class="bk new${wanted ? ' need' : ''}">${sprite(t, 1)}<span class="bk-txt"><b>${esc(nameOf(t))}</b>${wanted ? `<span class="bk-why">${esc(wanted.why)}</span>` : `<span class="muted">${esc(bldShort(t))}</span>`}</span><span class="bk-act">${lock ? `<span class="muted bk-held">HQ level ${need}</span>` : !room ? `<span class="muted bk-held">Upgrade the ${office} first</span>` : `<button class="btn sm bk-go${wanted ? '' : ' alt'}" data-act="needBuild" data-v="${t}" ${can ? '' : 'disabled'}>Build · ${money(price)}</button>${shortHTML(shortOf('build', t, price))}`}</span></div>`;
+    return `<div class="bk new">${sprite(t, 1)}<span class="bk-txt"><b>${esc(nameOf(t))}</b><span class="muted">${esc(bldShort(t))}</span></span><span class="bk-act">${lock ? `<span class="muted bk-held">HQ level ${need}</span>` : !room ? `<span class="muted bk-held">Upgrade the ${office} first</span>` : `<button class="btn sm bk-go alt" data-act="needBuild" data-v="${t}" ${can ? '' : 'disabled'}>Build · ${money(price)}</button>${shortHTML(shortOf('build', t, price))}`}</span></div>`;
   };
   const tabs =
     (S.cities || []).length > 1
@@ -9766,18 +9744,12 @@ function buildingsHTML(M: any) {
           .join('')}</div>`
       : '';
   const lot = !free ? parcels(c).filter((p: any) => !landOwned(c).includes(p))[0] : null,
-    open = lack.filter((t) => hqL() >= (B[t].need || 0) && !nd.some((x) => x.t === t)),
+    open = lack.filter((t) => hqL() >= (B[t].need || 0)),
     later = lack.filter((t) => hqL() < (B[t].need || 0)),
-    report = S.returnReport,
-    urgent = [...have, ...lack].filter((t) => nd.some((x) => x.t === t));
+    report = S.returnReport;
   /* the rows are made first, so the heading can say once how many of them have reached this HQ's limit */
-  const urgentHTML = urgent.map((t) => (have.includes(t) ? row(t) : todo(t))).join(''),
-    haveHTML = have
-      .filter((t) => !urgent.includes(t))
-      .map(row)
-      .join('');
+  const haveHTML = have.map(row).join('');
   const body = `${M.want && B[M.want] ? stuckHTML(M.want, M.stuck, free) : ''}${queuePanel()}
-  ${urgent.length ? `<h3 class="bk-h hot">Needs you now</h3><div class="bks">${urgentHTML}</div>` : ''}
   <h3 class="bk-h">What you have</h3>${cappedN ? `<p class="muted bk-cap">${cappedN === 1 ? 'One is' : cappedN + ' are'} at the top level this ${office} allows. Upgrade the ${office} to take ${cappedN === 1 ? 'it' : 'them'} further.</p>` : ''}<div class="bks">${haveHTML}</div>
   ${open.length ? `<h3 class="bk-h">Not built yet</h3>${!free ? `<p class="muted">No free plot in ${esc(c)}.${lot ? ` <button class="btn sm" data-act="landFor" data-v="${esc(lot)}">Buy land · ${money(landCost(c, lot))}</button>` : ''}</p>` : ''}<div class="bks">${open.map(todo).join('')}</div>` : ''}
   ${later.length ? `<h3 class="bk-h">Opens later</h3><div class="bks">${later.map(todo).join('')}</div>` : ''}
@@ -9818,7 +9790,7 @@ function nowHTML() {
       !O.hire && !O.build && hqL() >= 5 && S.clim
         ? '<button class="now-item" data-act="ordersOn"><span>The same upkeep, every month. Your team can do it and keep nine months of cash.</span><b>Let the team handle hiring and upgrades</b></button>'
         : '';
-  return `<div class="now-strip" role="status"><span class="now-h">Right now</span>${hand}${nd.map((x: any) => `<button class="now-item" data-act="${x.k === 'r' ? 'team' : x.here ? 'tile' : 'needBuild'}" data-v="${x.here || x.k === 'r' ? x.i : x.t}"><span>${esc(x.why)}</span><b>${esc(needAction(x))}</b></button>`).join('')}</div>`;
+  return `<div class="now-strip" role="status"><span class="now-h">Right now</span>${hand}${nd.map((x: any) => `<button class="now-item" data-act="depts"><b>${esc(x.say)}</b><span>${esc(x.why)}</span></button>`).join('')}</div>`;
 }
 function hudHTML() {
   const ph = S.phase;
@@ -10155,10 +10127,6 @@ function waitDoHTML() {
   const o = E.opsInfo(),
     u = inboxUnread(),
     items = [];
-  {
-    const ad = E.adviceInfo() || [];
-    if (ad.length) items.push(['depts', `💡 ${ad[0].who}: ${ad[0].t}`]);
-  }
   if (o && o.open.length) items.push(['ops', "⚙️ Solve today's operations problem"]);
   if (u) items.push(['inbox', `📬 Answer ${u} message${u === 1 ? '' : 's'}`]);
   if (DLM && DLM.dilemma && DLM.mine == null) items.push(['dlmGo', "🤔 Today's founder dilemma"]);
@@ -10199,7 +10167,7 @@ ${waitDoHTML()}
 }
 /* ---------- the early months: co-founder terms, month result, decision card, your own move ---------- */
 import { launchCost } from '../engine/launch-cost.ts';
-import * as EW from '../engine/effect-words.ts';
+import * as STK from './stakes.ts';
 import { fit, readAll } from './decide-fit.ts';
 import { feedRows } from './feed-rows.ts';
 function partnerTerms(join: boolean) {
@@ -10424,7 +10392,7 @@ function nextClose(change: number) {
 }
 /* the catch of each answer, on the card itself: a counter that can fail must not look free before it is tapped */
 function bidCatch(c: any, who = 'The investor') {
-  if (c.odds) return `Chance of a yes: ${E.oddsWord(c.odds).toLowerCase()}. ${who} may walk away.`;
+  if (c.odds) return `${who} can say yes, or walk away.`;
   if (c.fx?.fund > 0) return 'Certain. The money arrives at signing.';
   return 'Keep everything. No cheque.';
 }
@@ -10446,7 +10414,7 @@ function angelPanel(card: any) {
   ${
     bid
       ? `<div role="status">
-    <p>${selected === 1 ? 'You ask for ' + money(cash) + ' for ' + bid.stake + '%. ' + (bid.odds ? (bid.hint ? bid.hint + ' ' : '') + 'Chance they agree: ' + E.oddsWord(bid.odds).toLowerCase() + '. If not, they walk away and there is no cheque.' : '“Those are my revised terms.”') : selected === 2 ? 'Your cash and ownership stay unchanged at signing.' : 'The funds arrive at signing.'}</p>
+    <p>${selected === 1 ? 'You ask for ' + money(cash) + ' for ' + bid.stake + '%. ' + (bid.odds ? (bid.hint ? bid.hint + ' ' : '') + 'If they say no, they walk away and there is no cheque.' : '“Those are my revised terms.”') : selected === 2 ? 'Your cash and ownership stay unchanged at signing.' : 'The funds arrive at signing.'}</p>
     <div class="result-facts"><div>Your stake<b>${S.own}% → ${share(bid.stake)}%</b></div><div>Cash at signing<b>${money(S.cash + cash)}</b></div><div>Est. runway<b>${months === null ? 'Costs covered' : runwayLabel(months, true)}</b></div></div>
     ${nextClose(cash)}
     <div class="rw-sign"><span>${cash ? 'Post-money value · ' + money(Math.round((cash * 100) / bid.stake)) : 'No new shares'}</span><button class="btn" data-act="choose" data-v="${selected}">${bid.odds ? 'Send the counteroffer' : cash ? 'Sign for ' + money(cash) : 'Decline funding'}</button></div>
@@ -11238,7 +11206,7 @@ function demoLine(p: any, c: any) {
 }
 /* Compete: one place for racing friends (leagues), the city's weekly board, and inviting people. */
 import { handoverNote } from '../engine/customer-loyalty.ts';
-import { pagesOf, pick, fold, type Page } from './company-pages.ts';
+import { pagesOf, pick, type Page } from './company-pages.ts';
 function handoverHTML() {
   const h = S.handover;
   if (!h || S.phase !== 'hq') return '';
@@ -11256,7 +11224,7 @@ function rivalKnowsHTML() {
 function buyRivalHTML() {
   const b = E.buyRivalInfo && E.buyRivalInfo();
   if (!b) return '';
-  return `<div class="rvbuy"><h3>Buy ${esc(b.name)}</h3><p>Price <b>${money(b.ask)}</b> in cash · their board saying yes: <b>${E.oddsWord(b.odds)}</b>.</p><p class="muted">If it works, about ${b.gain}% more customers move over and the buzz is yours, but the merger tires the team and a new, smaller rival turns up. If their board says no, you lose ${money(b.fee)} in bankers' fees and ${esc(b.name)} gets a little stronger. One offer a year.</p>
+  return `<div class="rvbuy"><h3>Buy ${esc(b.name)}</h3><p>Price <b>${money(b.ask)}</b> in cash. Their board can say no.</p><p class="muted">If it works, about ${b.gain}% more customers move over and the buzz is yours, but the merger tires the team and a new, smaller rival turns up. If their board says no, you lose ${money(b.fee)} in bankers' fees and ${esc(b.name)} gets a little stronger. One offer a year.</p>
  <button class="btn" data-act="buyRival" ${b.ok ? '' : 'disabled'}>Make an offer${b.needRound ? '<small>Raise your Series A first</small>' : b.wait ? `<small>Their board will listen again in ${b.wait} month${b.wait === 1 ? '' : 's'}</small>` : S.cash < b.ask ? `<small>Need ${money(b.ask - S.cash)} more</small>` : ''}</button></div>`;
 }
 function competeHTML() {
@@ -14344,8 +14312,6 @@ function restartHTML() {
  <div class="ladder" aria-label="Funding stages reached">${STAGES.map((n, i) => `<span class="${i < reach ? 'hit' : ''} ${i < best && i >= reach ? 'best' : ''}">${n}</span>`).join('')}</div>
  <p class="muted ladder-note">This run: ${reach ? STAGES[reach - 1] : 'no round raised'}. Your best ever: ${best ? STAGES[best - 1] : 'none yet'}.${eng && eng.ended >= 20 ? ` Only ${Math.round((eng.listed / eng.ended) * 100)}% of ${fmt(eng.ended)} companies on Runway ever listed, and ${Math.round((eng.acquired / eng.ended) * 100)}% were acquired. Beat the engine.` : ' Most companies never make it to IPO. Beat the engine.'}</p>`;
 }
-/* The team's suggestions: who says it, why, and the action itself in one tap. */
-let ADV: any = [];
 /* People you collect: levels, abilities and who will follow you to your next company. */
 const STARS = (l: any) => '★'.repeat(l) + '☆'.repeat(5 - l);
 import { expansionConflict } from '../engine/partner-plan.ts';
@@ -14496,29 +14462,6 @@ function crewEndHTML() {
   if (!C.length) return '';
   return `<section class="trail crew"><b>Your crew</b><p class="muted">They trusted you, or grew with you. They join your founder's crew, and up to three will offer to join your next company, keeping their level.</p><ul>${C.map((c: any) => `<li><b>${esc(c.n)}</b> · ${esc(rn(c.role))} · ${STARS(c.lvl)}</li>`).join('')}</ul></section>`;
 }
-function adviceHTML(compact: any) {
-  ADV = E.adviceInfo() || [];
-  if (!ADV.length)
-    return compact
-      ? ''
-      : '<section class="trail"><b>Your team suggests</b><p class="muted">Nothing urgent. Keep building.</p></section>';
-  if (compact)
-    return `<section class="trail advice"><b>Your team suggests</b>${ADV.slice(0, 2)
-      .map(
-        (a: any, i: any) =>
-          `<div class="adv"><p><span class="muted">${esc(a.who)}:</span> <b>${esc(a.t)}</b></p><p>${esc(a.d)}</p>${advHireHTML(a, i)}</div>`,
-      )
-      .join('')}</section>`;
-  /* the Company sheet: who is speaking as a small line, the point, what to do, and the lesson one tap away. The first
-     two are in view; the rest wait behind one line. */
-  const cards = ADV.map(
-      (a: any, i: any) =>
-        `<div class="adv"><span class="adv-who">${esc(a.who)}</span><p class="adv-t"><b>${esc(a.t)}</b></p><p>${esc(a.d)}</p>${advHireHTML(a, i)}${a.learn ? `<details class="adv-why"><summary>What real founders do</summary><p>${esc(a.learn)}</p></details>` : ''}</div>`,
-    ),
-    cut = fold(cards, 2);
-  return `<section class="trail advice"><b>Your team suggests</b>${cut.shown.join('')}${cut.more.length ? `<details class="co-more"><summary>${cut.more.length} more suggestions</summary>${cut.more.join('')}</details>` : ''}</section>`;
-}
-/* a hire suggestion says how many the money allows, and offers that many */
 /* a risky choice's chance for this company right now, and the biggest reason it moved */
 /* choices appear in a shuffled order, so the first button is not always the safe one; the order stays put while the card is open,
    and options that end or sell the company always come last */
@@ -14536,86 +14479,50 @@ function shuf(cs: any[], key: any) {
   }
   return rest.concat(end);
 }
-function decisionTag(c: any) {
-  if (c.odds) return oddsTag(c);
-  const note = E.decisionAdvice(c);
-  return note ? '<small>' + esc(note) + '</small>' : '';
-}
-/* one effect on a choice: morale and hype as a small meter from where you stand to where it leaves you, the rest in words */
-function effectHTML(t: string, fx: any): string {
-  const m = EW.move(t);
-  if (!m) return esc(EW.plain(t));
-  const [name, n] = m;
-  if ((name === 'morale' || name === 'hype') && fx && Math.sign(fx[name] || 0) === Math.sign(n)) {
-    const x = EW.meter(name, S[name], fx[name]),
-      st = EW.steps(name, S[name], fx[name]),
-      pc = (v: number) => (v * 100).toFixed(0),
-      /* the level it leaves you at, or how it shifts within the level, is the part in colour */
-      cut = x.words.includes(' → ')
-        ? x.words.lastIndexOf(' → ') + 3
-        : x.words.includes(', ')
-          ? x.words.indexOf(', ') + 2
-          : 0,
-      words = `${esc(x.words.slice(0, cut))}<strong>${esc(x.words.slice(cut))}</strong>`,
-      blocks = st.segs
-        .map((g) => {
-          /* a small move still has to be seen: never thinner than an eighth of its block */
-          const w = g.move > 0 ? Math.max(0.13, g.move) : 0,
-            at = Math.min(g.fill, 1 - w);
-          return `<i><u style="width:${pc(g.move > 0 ? at : g.fill)}%"></u>${w ? `<u class="mv" style="left:${pc(at)}%;width:${pc(w)}%"></u>` : ''}</i>`;
-        })
-        .join('');
-    return `<span class="mt ${st.up ? 'up' : 'down'}" role="img" aria-label="${EW.LEVEL_NAME[name]}: ${esc(x.words)}"><b>${EW.LEVEL_NAME[name]}</b><i class="mt-steps">${blocks}</i><em>${words}</em></span>`;
-  }
-  return esc(EW.said(name, n));
-}
-/* the words of a side, and its meters (a meter says its own direction, so it needs no For or Against) */
-function effectParts(list: string[], fx: any): { words: string; meters: string } {
-  const parts = list.map((t) => effectHTML(t, fx)),
-    isMeter = (h: string) => h.startsWith('<span class="mt');
-  return { words: parts.filter((h) => !isMeter(h)).join(', '), meters: parts.filter(isMeter).join('') };
-}
-/* before the choice: what it spends, what is left after bills, what it is for and what could go wrong (lib/engine/preview.ts) */
-/* the whole option in two short lines, for a phone: chance and price, then what it gives and what it takes. Nothing is
-   left for a second tap: every option can be compared where it stands (app/decide.css shows this instead of the long form) */
-function gist(c: any, all?: any[]): string {
-  let p: any,
-    side: any = {};
+/* what an option says before it is chosen: the money, what it is good for and what it is hard on. Never how much or how
+   likely: that comes with the result (lib/client/stakes.ts) */
+function stakes(c: any, m?: any, all?: any[]) {
+  let p: any = null,
+    more: any = {},
+    on = '';
   try {
-    p = E.choicePreview(c);
-    side = E.choiceSides(c, all) || {};
+    p = E.choicePreview(c, m);
   } catch (e) {}
-  const say = (l: string[] = [], more?: string) =>
-      [
-        ...l.map((t) => {
-          const m = EW.move(t);
-          return m ? EW.said(m[0], m[1]) : EW.plain(t);
-        }),
-        more ? EW.plain(more) : '',
-      ]
-        .filter(Boolean)
-        .join(', '),
-    up = say(p?.ups, side.pro),
-    dn = say(p?.downs, side.con) || (p?.later ? 'this can come back later' : ''),
-    first: string[] = [];
+  try {
+    more = E.choiceSides(c, all || m?.c, m) || {};
+  } catch (e) {}
   if (c.odds) {
     try {
-      first.push(E.oddsWord(E.oddsNow(c)!.p));
+      on = (E.oddsNow(c) as any)?.d || '';
     } catch (e) {}
   }
-  if (p?.spend > 0)
-    first.push(
-      `${p.upTo ? 'up to ' : 'costs '}${money(p.spend)}${p.after == null ? '' : p.after < 0 ? ', more than you have' : `, leaves ${money(p.after)}`}`,
-    );
-  else if (!c.odds) first.push('no cost today');
-  if (p?.plan) first.push(p.plan > 0 ? 'fits your plan' : 'against your plan');
-  const t = first.join(' · ');
-  return `<small class="pv-gist"><span>${esc(t.charAt(0).toUpperCase() + t.slice(1))}</span>${up ? `<span class="pv-up"><b class="pv-side">${p?.bet ? 'If it works' : 'For'}</b> ${esc(up)}</span>` : ''}${dn ? `<span class="pv-dn"><b class="pv-side">${p?.bet ? 'If not' : 'Against'}</b> ${esc(dn)}</span>` : ''}</small>`;
+  const ups: string[] = p ? p.ups : [],
+    /* why it works less well today is for the result, unless it is the only thing against it */
+    left = p ? p.downs.filter((t: string) => t !== p.drag) : [],
+    downs: string[] = left.length || more.con || p?.price ? left : p ? p.downs : [],
+    join = (...l: string[]) => l.filter(Boolean).join(', ');
+  let up = join(p?.bet ? STK.outcome(ups, true) : STK.side(ups), more.pro ? STK.bare(more.pro) : ''),
+    dn = join(p?.bet ? STK.outcome(downs) : STK.side(downs), more.con ? STK.bare(more.con) : '');
+  if (p?.price) dn = dn ? `${dn} (${p.price})` : p.price;
+  if (p?.later) dn = join(dn, dn ? 'and it can come back later' : 'it can come back later');
+  return { p, up, dn, bet: c.odds ? STK.gamble(on) : '', either: p?.either?.length ? STK.side(p.either) : '' };
 }
-/* what matters most to the company today, on every campus decision (lib/engine/focus.ts). It never says which option helps. */
-function focusLine() {
-  const f = E.focusInfo();
-  return f ? `<p class="dc-focus"><b>What matters most now: ${esc(f.n)}</b><span> · ${esc(f.why)}</span></p>` : '';
+/* what it takes from the bank and what that leaves */
+function costLine(p: any, over = false): string {
+  if (!(p?.spend > 0)) return '';
+  const left =
+    p.after == null || over
+      ? ''
+      : p.after < 0
+        ? `${money(-p.after)} more than you have after bills`
+        : `leaves ${money(p.after)}${p.months != null ? ` (${p.months} months)` : ''}`;
+  return `${p.upTo ? 'Up to ' : ''}${money(p.spend)}${left ? ', ' + left : ''}`;
+}
+/* the whole option in three short lines, for a phone: every option can be compared where it stands (app/decide.css) */
+function gist(c: any, all?: any[]): string {
+  const x = stakes(c, undefined, all),
+    t = [costLine(x.p), x.bet].filter(Boolean).join(' · ') || 'No cost today';
+  return `<small class="pv-gist"><span>${esc(t)}</span>${x.up ? `<span class="pv-up"><b class="pv-side">${x.bet ? 'If it works' : 'For'}</b> ${esc(x.up)}</span>` : ''}${x.dn ? `<span class="pv-dn"><b class="pv-side">${x.bet ? 'If not' : 'Against'}</b> ${esc(x.dn)}</span>` : ''}</small>`;
 }
 /* the Company page: how well the last answers fitted what mattered, and where morale and hype are heading (lib/engine/pulse.ts) */
 function readingHTML() {
@@ -14625,7 +14532,6 @@ function readingHTML() {
   const pc = Math.round((E.formPace() - 1) * 100),
     to = (now: number, rest: number) => (Math.abs(rest - now) < 4 ? 'steady' : rest > now ? 'rising' : 'falling');
   return `<section class="reading"><h3>How well you read the company</h3>
-   <p class="rd-now"><b>What matters most now: ${esc(f.n)}</b><span>${esc(f.why)}</span></p>
    ${
      f.last.length
        ? `<div class="rd-form"><span class="rd-dots" aria-hidden="true">${f.last
@@ -14634,8 +14540,8 @@ function readingHTML() {
            .map((x: any) => `<i class="${x.s >= 0.35 ? 'hit' : x.s <= -0.35 ? 'miss' : ''}"></i>`)
            .join(
              '',
-           )}</span><span>Your last ${f.last.length === 1 ? 'answer' : f.last.length + ' answers'}: <b>${esc(f.word)}</b>${pc ? `. The company grows ${Math.abs(pc)}% ${pc > 0 ? 'faster' : 'slower'} for it` : ''}.</span></div>`
-       : '<p class="muted">Answers that work on it make the whole company faster. Answers that go past it slow it down.</p>'
+           )}</span><span>Your last ${f.last.length === 1 ? 'answer' : f.last.length + ' answers'}: <b>${esc(f.word)}</b>${pc ? `. The company grows ${Math.abs(pc)}% ${pc > 0 ? 'faster' : 'slower'} for it` : ''}.</span></div><p class="rd-was"><span>Last time it was about <b>${esc(E.focusName(f.last[0].k))}</b>, and your answer ${f.last[0].s > 0 ? 'worked on it' : 'went past it'}. It may be something else now.</span></p>`
+       : '<p class="muted">One thing always matters most: cash, the team, support, room, your name or growth. Answers that work on it make the whole company faster. Answers that go past it slow it down.</p>'
    }
    <p class="rd-line"><b>Morale ${Math.round(p.morale)}</b><span>${to(p.morale, p.rest)} towards ${Math.round(p.rest)}${p.why ? `: ${esc(p.why)}` : ''}</span></p>
    <p class="rd-line"><b>Hype ${Math.round(p.hype)}</b><span>your product has earned ${Math.round(p.earned)}${p.over > 8 ? '. The rest brings people who expect more, and they leave' : p.hype < p.earned - 15 ? '. You could be better known than this' : ''}</span></p>
@@ -14643,142 +14549,45 @@ function readingHTML() {
 }
 /* a decision in two parts: the story, and the options, all on screen at once (lib/client/decide-fit.ts) */
 const decide = (key: any, story: string, pick: string) =>
-  `<div class="decide" data-card="${esc(String(key))}"><div class="dc-story">${story}<button type="button" class="dc-more">Read it all</button></div><div class="dc-pick">${String(key).startsWith('pitch') ? '' : focusLine()}${pick}</div></div>`;
+  `<div class="decide" data-card="${esc(String(key))}"><div class="dc-story">${story}<button type="button" class="dc-more">Read it all</button></div><div class="dc-pick">${pick}</div></div>`;
 function choiceTag(c: any, m?: any, all?: any[]) {
-  let p: any = null,
-    side = { pro: '', con: '' };
-  try {
-    side = E.choiceSides(c, all || m?.c, m);
-  } catch (e) {}
-  const pro = side.pro ? `<span class="pv-up"><b class="pv-side">For</b> ${esc(EW.plain(side.pro))}</span>` : '',
-    con = side.con ? `<span class="pv-dn"><b class="pv-side">Against</b> ${esc(EW.plain(side.con))}</span>` : '';
-  try {
-    p = E.choicePreview && E.choicePreview(c, m);
-  } catch (e) {}
-  if (!p)
-    return `${decisionTag(c)}${
-      pro || con
-        ? `<small class="pv">${pro}${con}</small>`
-        : c.odds || decisionTag(c)
-          ? ''
-          : '<small class="pv"><span class="muted">No cost now, and nothing improves</span></small>'
-    }`;
-  let meters = '';
-  /* one line each, always in the same order: chance, cost, what it helps, what it hurts, where it leaves morale and hype */
-  const bits: string[] = [],
-    over = c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash);
-  if (c.odds) bits.push(`<span>${oddsText(c)}</span>`);
-  if (p.spend > 0) {
-    const cost = `${p.upTo ? 'Up to ' : 'Spend '}${money(p.spend)}${p.weeks != null ? ` (${p.weeks} ${p.weeks === 1 ? 'week' : 'weeks'} of runway)` : ''}`,
-      left =
-        p.after == null || over
-          ? ''
-          : p.after < 0
-            ? `${money(-p.after)} more than you have after bills`
-            : `${money(p.after)} left${p.months != null ? ` (${p.months} months)` : ''}`,
-      thin = p.after != null && (p.after < 0 || (p.months != null && p.months < 3));
-    /* when the money is the only thing against it, the line says so */
-    const only = !(p.downs || []).length && !side.con && !p.later;
-    bits.push(
-      `<span class="${thin || only ? 'pv-dn' : ''}">${only ? '<b class="pv-side">Against</b> ' + cost.replace(/^Spend /, 'costs ').replace(/^Up to /, 'costs up to ') : cost}${left ? ' · ' + left : ''}</span>`,
-    );
+  const x = stakes(c, m, all),
+    over = c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash),
+    thin = x.p?.after != null && (x.p.after < 0 || (x.p.months != null && x.p.months < 3)),
+    cost = costLine(x.p, over),
+    bits: string[] = [];
+  if (cost) bits.push(`<span class="${thin ? 'pv-dn' : ''}">${esc(cost)}</span>`);
+  if (x.bet) bits.push(`<span>${esc(x.bet)}</span>`);
+  if (x.up)
+    bits.push(`<span class="pv-up"><b class="pv-side">${x.bet ? 'If it works' : 'For'}</b> ${esc(x.up)}</span>`);
+  if (x.dn) bits.push(`<span class="pv-dn"><b class="pv-side">${x.bet ? 'If not' : 'Against'}</b> ${esc(x.dn)}</span>`);
+  if (x.either) bits.push(`<span>Either way: ${esc(x.either)}</span>`);
+  if (!bits.length) {
+    const note = E.decisionAdvice(c);
+    return note
+      ? `<small>${esc(note)}</small>`
+      : '<small class="pv"><span class="muted">No cost now, and nothing improves</span></small>';
   }
-  /* every effect, not just the biggest (for a bet, what winning brings and what losing takes) */
-  const ups = p.ups || (p.up ? [p.up] : []),
-    downs = p.downs || (p.down ? [p.down] : []);
-  /* an option that only hurts is tempting because it is free today: say so */
-  if (
-    !p.bet &&
-    !(p.spend > 0) &&
-    !ups.length &&
-    !pro &&
-    downs.length &&
-    !/cost|salar|pay|repay|give up|month/i.test(downs.join(' '))
-  )
-    bits.push('<span>Costs nothing today</span>');
-  const good = effectParts(ups, p.moves?.up),
-    bad = effectParts(downs, p.moves?.down),
-    because = p.because ? esc(p.because) : '';
-  if (p.bet) {
-    /* a bet has two outcomes, so each keeps its meters under its own name */
-    if (ups.length)
-      bits.push(
-        `<span class="pv-up"><b class="pv-side">If it works</b> ${good.words}${because ? ` (${because})` : ''}${good.meters}</span>`,
-      );
-    if (pro) bits.push(pro);
-    if (downs.length)
-      bits.push(
-        `<span class="pv-dn"><b class="pv-side">If not</b> ${bad.words}${p.price ? ` (${esc(p.price)})` : ''}${bad.meters}</span>`,
-      );
-  } else {
-    if (good.words || because)
-      bits.push(
-        `<span class="pv-up"><b class="pv-side">For</b> ${good.words && because ? `${good.words} (${because})` : good.words || because}</span>`,
-      );
-    if (pro) bits.push(pro);
-    if (bad.words || p.price)
-      bits.push(
-        `<span class="pv-dn"><b class="pv-side">Against</b> ${bad.words && p.price ? `${bad.words} (${esc(p.price)})` : bad.words || esc(p.price)}</span>`,
-      );
-    if (good.meters || bad.meters) meters = `<span class="pv-meters">${good.meters}${bad.meters}</span>`;
-  }
-  if (con) bits.push(con);
-  if (p.either && p.either.length) bits.push(`<span>Either way: ${esc(EW.plain(p.either.join(', ')))}</span>`);
-  if (p.later) bits.push('<span class="pv-dn">This can come back later</span>');
-  if (p.plan > 0)
-    bits.push(`<span class="pv-plan">Fits your plan (${esc(p.planN.toLowerCase())}): works better</span>`);
-  if (p.plan < 0) bits.push(`<span class="pv-plan off">Goes against your plan (${esc(p.planN.toLowerCase())})</span>`);
-  if (meters) bits.push(meters);
   return `<small class="pv">${bits.join('')}</small>`;
 }
 /* an answer to an investor: what it does to their confidence, and what it costs (lib/engine/pitch-stance.ts) */
 function pitchTag(a: any, i: number) {
   const o = E.pitchOutlook && E.pitchOutlook(i);
   if (!o) return a[2] && a[2] !== 'team' && a[2] !== 'hype' ? '<small>A gamble</small>' : '';
-  const why = o.why ? ` (${esc(o.why)})` : '';
+  const team = o.morale ? 'the team pays for it, and it comes back if you miss it' : '';
   if (o.odds < 1)
-    return `<small class="pv"><span>${E.oddsWord(o.odds)}${why}</span><span class="pv-up"><b class="pv-side">If it works</b> ${EW.warmth(o.win)}</span><span class="pv-dn"><b class="pv-side">If not</b> ${EW.warmth(o.lose)}</span></small>`;
-  return `<small class="pv"><span class="pv-up"><b class="pv-side">For</b> ${EW.warmth(o.win)}</span><span class="pv-dn"><b class="pv-side">Against</b> ${o.morale ? `the team worries${why}, and it comes back if you miss it` : `a lower price${why}`}</span></small>`;
+    return `<small class="pv"><span>A gamble. It rests on how true it is</span><span class="pv-up"><b class="pv-side">If it works</b> they believe in you more</span><span class="pv-dn"><b class="pv-side">If not</b> they trust you less</span></small>`;
+  return `<small class="pv"><span class="pv-up"><b class="pv-side">For</b> ${o.morale ? 'they like it' : 'nobody can say you lied'}</span><span class="pv-dn"><b class="pv-side">Against</b> ${team || 'a lower price'}</span></small>`;
 }
 function dealTag(sh: any) {
   const d = E.dealOutlook(sh.id);
   return (
     '<small>' +
-    (!sh.countered && !sh.govt
-      ? 'Counter · ' +
-        d.accept +
-        '% accept · ' +
-        d.walk +
-        '% walk away' +
-        (d.leverage ? ' · ' + esc(d.leverage) : '') +
-        '<br>'
-      : '') +
-    'Diligence risk now · ' +
-    d.failure +
-    '%' +
+    (!sh.countered && !sh.govt ? 'Counter, and they can agree, refuse or walk away.<br>' : '') +
+    'They check your books before they pay' +
     (d.checks ? ' · ' + esc(d.checks) : '') +
     '</small>'
   );
-}
-function oddsTag(c: any) {
-  return `<small>${oddsText(c)}</small>`;
-}
-function oddsText(c: any) {
-  const o = (E.oddsNow && E.oddsNow(c)) || { p: c.odds, base: c.odds, why: [] },
-    p = Math.round(o.p * 100),
-    b = Math.round(o.base * 100),
-    w = o.why && o.why[0];
-  return `${E.oddsWord(o.p)}${Math.abs(p - b) >= 3 && w ? ` (${p > b ? 'better' : 'worse'} than usual: ${esc(w.t)})` : ''}`;
-}
-function advHireHTML(a: any, i: any) {
-  const r = a.act && a.act.type === 'hire' ? a.act.r : null,
-    p = r ? E.hirePlan(r) : null;
-  if (!p)
-    return `${a.chk ? `<p class="adv-plan ${a.chk.ok ? '' : 'bad'}">${esc(a.chk.t)}</p>` : ''}<button class="btn sm" data-act="adviceGo" data-v="${i}">${esc(a.al)}</button>`;
-  const nm = lcN(rn(r));
-  if (!p.n)
-    return `<p class="muted adv-plan">Not now: ${esc(p.why)}. Each ${esc(nm)} costs ${money(p.fee)} to hire and ${money(p.sal)} a month.</p>`;
-  return `<p class="adv-plan">You can afford <b>${p.n} ${esc(nm)} hire${p.n > 1 ? 's' : ''}</b>: after ${p.n > 1 ? 'them' : 'the hire'} you would still have ${p.rwAfter >= 99 ? 'a profitable company' : `about <b>${p.rwAfter} months</b> of cash`}. Each costs ${money(p.fee)} to hire and ${money(p.sal)} a month.</p><div class="row"><button class="btn sm" data-act="advHire" data-v="${r}|1">Hire 1</button>${p.n > 1 ? `<button class="btn sm alt" data-act="advHire" data-v="${r}|${p.n}">Hire ${p.n}</button>` : ''}</div>`;
 }
 /* Key customers and what to build next: both come from the business type and how the company is doing. */
 function accountsHTML() {
@@ -14810,7 +14619,7 @@ function launchHTML(full?: any) {
   const next = L.list
     .map(
       (x: any) =>
-        `<div class="rm-n"><div class="rm-h"><b>${esc(x.n)}</b><span class="rm-odds">${E.oddsWord(x.odds)}</span></div><p>${esc(what(x))}</p><p class="muted">${esc(money(x.cost))} · about ${x.months} month${x.months === 1 ? '' : 's'} to build${x.asker ? ` · <span class="good">${esc(x.asker)} asked for this</span>` : ''}</p>${L.free ? `<button class="btn sm" data-act="launchGo" data-v="${esc(x.id)}" ${S.cash < x.cost ? 'disabled' : ''}>Build it${S.cash < x.cost ? `<small>Need ${money(x.cost - S.cash)} more</small>` : ''}</button>` : ''}</div>`,
+        `<div class="rm-n"><div class="rm-h"><b>${esc(x.n)}</b></div><p>${esc(what(x))}</p><p class="muted">${esc(money(x.cost))} · about ${x.months} month${x.months === 1 ? '' : 's'} to build${x.asker ? ` · <span class="good">${esc(x.asker)} asked for this</span>` : ''}</p>${L.free ? `<button class="btn sm" data-act="launchGo" data-v="${esc(x.id)}" ${S.cash < x.cost ? 'disabled' : ''}>Build it${S.cash < x.cost ? `<small>Need ${money(x.cost - S.cash)} more</small>` : ''}</button>` : ''}</div>`,
     )
     .join('');
   const done = L.done.length
@@ -15127,7 +14936,7 @@ function builtLine(types: string[]) {
    is the panel that stands at the side of a wide screen (it used to hide behind a strip called "Overview"). */
 let COTAB: 'now' | 'depts' = 'now';
 /* which page of the Company sheet is open (lib/client/company-pages.ts) */
-let COPAGE = 'advice';
+let COPAGE = 'depts';
 /* the sheet's tabs. On a phone "Overview" (how it is going, the panel a wide screen keeps at its side) comes first. */
 function coTabs(pages: Page[], on: string, phone: boolean, weak = 0) {
   const tab = (act: string, k: string, label: string, n = 0) =>
@@ -15149,15 +14958,9 @@ function companyPages(): { pages: Page[]; weak: number } {
   const fixL = (d: any) => {
     const f = d.fix;
     if (!f || (!di.hq && f[0] !== 'open')) return '';
-    if (f[0] === 'hire') {
-      const full = heads() + S.pend.length >= seats();
-      /* no desk to put them at: the button goes to what is in the way instead of being a dead end */
-      if (full)
-        return `<p class="muted dt">${esc(E.hireLabel(f[1]))}: every desk is taken.</p><button class="btn sm ${d.h < 45 ? '' : 'alt'}" data-act="deptFix" data-v="desks:${f[1]}">Get more desks</button>`;
-      return `<button class="btn sm ${d.h < 45 ? '' : 'alt'}" data-act="deptFix" data-v="hire:${f[1]}" ${S.cash < hireCost(f[1]) ? 'disabled' : ''}>${esc(E.hireLabel(f[1]))}${S.cash < hireCost(f[1]) ? `<small>Need ${money(hireCost(f[1]) - S.cash)} more</small>` : ''}</button>`;
-    }
-    if (f[0] === 'build')
-      return `<button class="btn sm ${d.h < 45 ? '' : 'alt'}" data-act="deptFix" data-v="build:${f[1]}">Build: ${esc(bname(f[1]))}</button>`;
+    /* the figures say what is wrong; what to do about it is not on the button */
+    if (f[0] === 'hire') return '<button class="btn sm alt" data-act="team">Open hiring</button>';
+    if (f[0] === 'build') return '<button class="btn sm alt" data-act="bldList">Open buildings</button>';
     if (f[1] === 'roadmap') return '';
     return `<button class="btn sm alt" data-act="deptFix" data-v="open:${f[1]}">Open ${{ fin: 'Finances', ops: 'Operations', playbook: 'Playbook', team: 'Team', roadmap: 'Product roadmap' }[f[1] as 'fin'] || ''}</button>`;
   };
@@ -15187,7 +14990,7 @@ function companyPages(): { pages: Page[]; weak: number } {
   return {
     weak: di.list.filter((d: any) => d.h < 45).length,
     pages: pagesOf([
-      { k: 'advice', html: adviceHTML(false) },
+      { k: 'depts', html: deptsBlock },
       { k: 'investor', html: brain },
       { k: 'customers', html: accountsHTML() },
       { k: 'people', html: peopleHTML() },
@@ -15196,7 +14999,6 @@ function companyPages(): { pages: Page[]; weak: number } {
       { k: 'trail', html: trailHTML(true) },
       { k: 'review', html: folded('Every decision, reviewed', reviewHTML(false)) },
       { k: 'report', html: folded('Report card, area by area', reportHTML(false)) },
-      { k: 'depts', html: deptsBlock },
     ]),
   };
 }
@@ -15529,7 +15331,7 @@ function inboxHTML() {
   /* 'Life outside work' lives in the menu under Today; the inbox only links to the team its messages are about */
   return `<h2>Inbox</h2><p class="inbox-counts">${open.length + ((OFFERS && OFFERS.incoming) || []).length} to answer${wait.length ? ` · ${wait.length} awaiting a reply` : ''}</p>
   ${((OFFERS && OFFERS.incoming) || []).length ? offersHTML() : ''}
-  ${open.length ? focusLine() + open.map(one).join('') : '<p class="muted">Nothing needs an answer right now.</p>'}
+  ${open.length ? open.map(one).join('') : '<p class="muted">Nothing needs an answer right now.</p>'}
   ${wait.length ? `<h3>Waiting for their reply</h3>${wait.map(one).join('')}` : ''}
   <h3>Your people and your word</h3>${
     ppl.length
@@ -16261,23 +16063,15 @@ const queueFull = () => busy() >= S.builders && Campus.queue(S).length >= Campus
 function buildNotices(bc: any) {
   const out: string[] = [],
     full = busy() >= S.builders,
-    q = queuePanel(),
-    k = E.kitInfo(),
-    gaps = (k && k.gaps.filter((x: any) => !x.city || x.city === bc)) || [];
+    q = queuePanel();
   if (full)
     out.push(
       `<p class="hire-tip"><b>All builders are busy.</b> ${S.builders < 3 ? `Queue up to three jobs across your cities. Pay now to reserve a plot, or hire another crew.</p><button class="btn" data-act="builder">Hire a builder · ${money(E.builderCost())}</button>` : 'Queue up to three paid jobs. They start in order.</p>'}${q}`,
     );
-  if (gaps.length)
-    out.push(
-      `<p class="hire-tip"><b>${esc(bizInfo().label)}:</b> still missing ${gaps.map((x: any) => `<b>${esc(x.n)}</b>`).join(', ')}. ${esc(gaps[0].why)}</p>`,
-    );
   if (!full && q) out.push(q);
   const outlook = campusOutlook();
   if (outlook) out.push(outlook);
-  out.push(
-    `<p class="hire-tip"><b>${esc(bizInfo().label)}:</b> buildings marked Key do more for this kind of business.</p>`,
-  );
+  if (!out.length) return '';
   const rest = out.slice(1);
   return (
     out[0] +
@@ -16767,37 +16561,24 @@ function renderModal() {
     const room = deskRoom(),
       full = !room.hq && !room.city;
     h = `<h2>Hire your team</h2>${!room.hq && !full ? '<div class="hire-full">HQ is full. Branch desks are available for local roles only.<button class="btn sm" data-act="bldList">Add HQ capacity</button></div>' : ''}${full ? `<div class="hire-full"><b>All ${seats()} desks are full.</b> ${hqL() >= 7 ? 'A team floor on your tower adds eight desks. Upgrading a city office adds some too.' : 'Upgrade HQ or a city office, or open a work building, to hire anyone else.'}<button class="btn sm" data-act="bldList">See buildings</button></div>` : ''}${E.staffN() > 0 ? `<p class="hire-tip"><b>${fmt(heads() + E.staffN())} people work at ${esc(S.co)}.</b> You choose ${fmt(heads())} of them, the key hires at the desks below. The other ${fmt(E.staffN())} are the wider team in operations, sales and support. They come and go with your revenue, do not use desks, and are already in payroll (${money(E.staffCost())} a month).</p>` : ''}${seatsHTML()}<p class="hire-sum">Key hires: ${heads()} of ${seats()} desks filled${S.pend.length ? `, ${S.pend.length} serving notice` : ''} · payroll ${money(payroll())}/month</p><div class="fn">${(() => {
-      const bi = bizInfo();
       return fnFold(
         'How hiring works',
-        `${esc(bi.label)}: most founders hire ${esc(rn(bi.first[0]))} first`,
-        `<p><b>${esc(bi.label)}:</b> most founders hire ${bi.first.map((r: any) => esc(rn(r))).join(', ')} first.</p>${E.staffN() > 0 ? `<p>Beyond these key hires, a company your size also employs about <b>${fmt(E.staffN())} more people</b> in operations, sales and support. Their pay, ${money(E.staffCost())} a month, is included in payroll automatically.</p>` : ''}<p>The hiring fee covers the recruiter and a laptop. New hires join after a ${E.noticeSecs() >= 60 ? Math.round(E.noticeSecs() / 60) + '-minute' : E.noticeSecs() + '-second'} notice period (about 90 days in real life).</p><p>HQ seats your central team; work buildings (a Dev Lab, Sales Office, Marketing Tower, Support Hub or Legal Cell) add a desk there for their own role. Each city office seats that city's own team.</p>`,
+        'Fees, notice and desks',
+        `${E.staffN() > 0 ? `<p>Beyond these key hires, a company your size also employs about <b>${fmt(E.staffN())} more people</b> in operations, sales and support. Their pay, ${money(E.staffCost())} a month, is included in payroll automatically.</p>` : ''}<p>The hiring fee covers the recruiter and a laptop. New hires join after a ${E.noticeSecs() >= 60 ? Math.round(E.noticeSecs() / 60) + '-minute' : E.noticeSecs() + '-second'} notice period (about 90 days in real life).</p><p>HQ seats your central team; work buildings (a Dev Lab, Sales Office, Marketing Tower, Support Hub or Legal Cell) add a desk there for their own role. Each city office seats that city's own team.</p>`,
       );
     })()}</div><div class="blist">${(() => {
-      const K = E.keyFor().r,
-        N = E.needs()
-          .filter((x) => x.k === 'r')
-          .map((x) => x.t);
       return Object.keys(ROLES)
         .filter((r) => E.rOK(r))
-        .sort(
-          (a, b) =>
-            (b === M.want ? 4 : 0) +
-            (N.includes(b) ? 2 : 0) +
-            (K.includes(b) ? 1 : 0) -
-            ((a === M.want ? 4 : 0) + (N.includes(a) ? 2 : 0) + (K.includes(a) ? 1 : 0)),
-        );
+        .sort((a, b) => (b === M.want ? 1 : 0) - (a === M.want ? 1 : 0));
     })()
       .map((r) => {
         const R2 = ROLES[r],
           c = hireCost(r),
-          isKey = E.keyFor().r.includes(r),
           np = S.pend.filter((p: any) => p.r === r).length,
           /* seconds of game clock until the first of them starts (a month is 120) */
           joinsIn = np
             ? Math.max(0, Math.min(...S.pend.filter((p: any) => p.r === r).map((p: any) => p.at)) - S.clock)
             : 0,
-          nd = R2.max && st(r) + np >= R2.max ? null : E.needs().find((x) => x.k === 'r' && x.t === r),
           noDesk = !room.hq && !(CITYR.includes(r) && room.city),
           dis = S.cash < c || noDesk || (R2.max && st(r) + np >= R2.max),
           sp = dis ? null : spendOf('hire', r);
@@ -16812,8 +16593,8 @@ function renderModal() {
               : '';
         /* say less first: a card that gives its reason (needed now, or someone is joining) keeps the description
            under "What changes if they join?"; the others show only what the role does (lib/client/brief.ts) */
-        const brief = hireBrief(rdesc(r), !!(np || nd));
-        return `<div class="bitem hrow"><div class="hrow-i"><div class="hrow-t"><b class="lil">${rn(r)}</b>${np ? `<span class="tag joining">${np} joining</span>` : nd ? '<span class="tag need">Needed now</span>' : ''}${isKey ? '<span class="tag key">Key hire</span>' : ''}</div><div class="hrow-m">${st(r) ? `You have ${st(r)}` : 'None yet'} · ${money(E.hiringPreview(r)?.salary ?? E.roleSal(r))} a month each</div>${np ? `<div class="join-why">${np === 1 ? 'One is' : np + ' are'} hired and serving notice. ${np === 1 ? 'They join' : 'The first joins'} ${joinsIn <= 120 ? 'within a month' : `in about ${Math.ceil(joinsIn / 120)} months`}.</div>` : nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}${brief.shown ? `<div class="muted">${brief.shown}</div>` : ''}${payPreview(r, brief.folded)}</div><div class="hrow-a">${st(r) ? `<button class="btn alt" data-act="fire" data-v="${r}" aria-label="Let one ${rn(r)} go">Let one go</button>` : ''}<button class="btn${np ? ' alt' : ''}${dis ? '' : spendCls('hire:' + r, sp)}" data-act="hire1" data-v="${r}" ${dis ? 'disabled' : ''}>${dis ? `<span>${np ? 'Hire one more' : 'Hire'} · ${money(c)}</span>${why ? `<small>${why}</small>` : ''}` : spendLabel('hire:' + r, `${np ? 'Hire one more' : 'Hire'} · ${money(c)}`, sp, 'Hire')}</button></div></div>`;
+        const brief = hireBrief(rdesc(r), !!np);
+        return `<div class="bitem hrow"><div class="hrow-i"><div class="hrow-t"><b class="lil">${rn(r)}</b>${np ? `<span class="tag joining">${np} joining</span>` : ''}</div><div class="hrow-m">${st(r) ? `You have ${st(r)}` : 'None yet'} · ${money(E.hiringPreview(r)?.salary ?? E.roleSal(r))} a month each</div>${np ? `<div class="join-why">${np === 1 ? 'One is' : np + ' are'} hired and serving notice. ${np === 1 ? 'They join' : 'The first joins'} ${joinsIn <= 120 ? 'within a month' : `in about ${Math.ceil(joinsIn / 120)} months`}.</div>` : ''}${brief.shown ? `<div class="muted">${brief.shown}</div>` : ''}${payPreview(r, brief.folded)}</div><div class="hrow-a">${st(r) ? `<button class="btn alt" data-act="fire" data-v="${r}" aria-label="Let one ${rn(r)} go">Let one go</button>` : ''}<button class="btn${np ? ' alt' : ''}${dis ? '' : spendCls('hire:' + r, sp)}" data-act="hire1" data-v="${r}" ${dis ? 'disabled' : ''}>${dis ? `<span>${np ? 'Hire one more' : 'Hire'} · ${money(c)}</span>${why ? `<small>${why}</small>` : ''}` : spendLabel('hire:' + r, `${np ? 'Hire one more' : 'Hire'} · ${money(c)}`, sp, 'Hire')}</button></div></div>`;
       })
       .join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Done</button>`;
   } else if (
@@ -16844,31 +16625,20 @@ function renderModal() {
   else if (M.k === 'build') {
     const bc = cityOf(M.i);
     h = `<h2>${M.want && B[M.want] ? 'Build: ' + bname(M.want) : 'Build on this plot'}</h2><p class="muted">${esc(bc)}${M.want && B[M.want] ? ' · on a free plot' : ''} · builders free: ${S.builders - busy()} of ${S.builders}</p>${buildNotices(bc)}<div class="blist">${(() => {
-      const K = E.keyFor().b,
-        N = E.needs()
-          .filter((x) => x.k === 'b')
-          .map((x) => x.t);
-      return Object.keys(B)
-        .filter((t) => t !== 'hq' && E.bOK(t))
-        .sort(
-          (a, b) =>
-            (N.includes(b) ? 2 : 0) + (K.includes(b) ? 1 : 0) - ((N.includes(a) ? 2 : 0) + (K.includes(a) ? 1 : 0)),
-        );
+      return Object.keys(B).filter((t) => t !== 'hq' && E.bOK(t));
     })()
       .map((t) => {
         const c = cost(t, 1),
           need = B[t].need || 0,
           lock = hqL() < need,
           ok = count(t, bc) < maxN(t, bc) && !lock,
-          isKey = E.keyFor().b.includes(t),
-          nd = ok ? E.needs().find((x) => x.k === 'b' && x.t === t) : null,
           can = ok && S.cash >= c && !queueFull(),
           sp = can ? spendOf('build', t) : null,
           go = can && !sp?.blocked,
           here = count(t, bc),
           all = count(t),
           have = `${here} of ${maxN(t, bc)} in ${bc}${all > here ? ` · ${all} across all your cities` : ''}${!ok && !lock ? `. ${bc === S.city ? 'Upgrade your HQ' : 'Upgrade the office here'} to build more.` : ''}`;
-        return `<div class="bitem${t === M.want ? ' wanted' : ''}">${sprite(t, 1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b>${nd ? ' <span class="tag need">Needed now</span>' : ''}${isKey ? ' <span class="tag key">Key</span>' : ''}${nd ? `<div class="need-why">${esc(nd.why)}</div>` : ''}<div class="muted bhave">${esc(have)}</div><div class="muted">${bdesc(t)}</div></div><button class="btn${go ? spendCls('build:' + t, sp) : ''}" data-act="build" data-v="${t}" ${go ? '' : 'disabled'}>${can ? spendLabel('build:' + t, (busy() >= S.builders ? 'Queue · ' : '') + money(c), sp, 'Build') : lock ? 'HQ ' + need : ok ? (queueFull() ? 'Queue full' : money(c)) : 'Max'}</button></div>`;
+        return `<div class="bitem${t === M.want ? ' wanted' : ''}">${sprite(t, 1)}<div><b class="lil" style="font-size:17px">${bname(t)}</b><div class="muted bhave">${esc(have)}</div><div class="muted">${bdesc(t)}</div></div><button class="btn${go ? spendCls('build:' + t, sp) : ''}" data-act="build" data-v="${t}" ${go ? '' : 'disabled'}>${can ? spendLabel('build:' + t, (busy() >= S.builders ? 'Queue · ' : '') + money(c), sp, 'Build') : lock ? 'HQ ' + need : ok ? (queueFull() ? 'Queue full' : money(c)) : 'Max'}</button></div>`;
       })
       .join(
         '',
@@ -16900,7 +16670,7 @@ function renderModal() {
       .map((r: any, i: any) => {
         const outlook = E.campaignOutlook(r, false),
           pc = Math.round(outlook.odds * 100);
-        return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">Power ${r.p} · about ${pc}% to win · +${fmt(outlook.gain)} ${U()} on a win</div>${campaignRisks(outlook)}</div>${outlook.gain ? campaignButton('attack', i, r.cost) : '<button class="btn alt sm" disabled>No capacity</button>'}</div>`;
+        return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">Power ${r.p} · +${fmt(outlook.gain)} ${U()} on a win</div>${campaignRisks(outlook)}</div>${outlook.gain ? campaignButton('attack', i, r.cost) : '<button class="btn alt sm" disabled>No capacity</button>'}</div>`;
       })
       .join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
   else if (M.k === 'city')
@@ -16910,7 +16680,7 @@ function renderModal() {
             .map((r: any, i: any) => {
               const outlook = E.campaignOutlook(r, true),
                 pc = Math.round(outlook.odds * 100);
-              return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st || '')} · Tier ${r.tier || 2} · ${esc(r.lang || '')}</div><div class="muted">About +${fmt(outlook.gain)} ${U()}${r.vern ? ' (your local-language support helps)' : ''} · ${E.oddsWord(pc)} (${pc}%)</div>${campaignRisks(outlook)}</div>${campaignButton('expand', i, r.cost)}</div>`;
+              return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st || '')} · Tier ${r.tier || 2} · ${esc(r.lang || '')}</div><div class="muted">About +${fmt(outlook.gain)} ${U()}${r.vern ? ' (your local-language support helps)' : ''}</div>${campaignRisks(outlook)}</div>${campaignButton('expand', i, r.cost)}</div>`;
             })
             .join('')
         : '<p>You are live everywhere on the map.</p>'
@@ -17751,7 +17521,7 @@ const TAPK = [
   /^(build|upgrade|tile|bld|collect|land|builder)/i,
   /^(compete|attack|city|expand|buyRival|rival|pvp|duel|lg_|empire|group|g_|goCity|india)/i,
   /^(playbook|gloss|roadmap|launch|case|career|learn|album|skill|guide|tourGo)/i,
-  /^(adv|deptFix|needGo|coach|desk|ask)/i,
+  /^(deptFix|needGo|coach|desk|ask)/i,
   /^(ev|choose|scene|sc|pick|next|dismiss|skAns|rdPick)$/i,
 ];
 /* moving around the screen is not attention to anything: these taps are not counted */
@@ -18251,14 +18021,12 @@ const A: any = {
     LM = b ? { k: 'bld', i } : { k: 'build', i };
     renderModal();
   },
-  /* a need pin in the city: a hiring need opens hiring, a building need opens that building (its sheet leads with the need) */
+  /* a sign in the city says what is wrong; the departments hold the figures to find out why */
   needPin: (v: any) => {
     const p = (W.pins || [])[+v];
     if (!p) return;
     snd('click');
-    if (p.k === 'r') return A.team();
-    if (!p.here) return A.needBuild(p.t);
-    return A.tile(String(p.i));
+    return A.depts();
   },
   build: (v: any) => {
     if (!sure('build:' + v, !!spendOf('build', v)?.risky)) return;
@@ -18821,11 +18589,6 @@ const A: any = {
     }
     if (v === 'months') {
       LM = { k: 'months' };
-      renderModal();
-      return;
-    }
-    if (v.startsWith('adv:')) {
-      LM = { k: 'depts' };
       renderModal();
       return;
     }
@@ -19451,10 +19214,7 @@ const A: any = {
     renderModal();
   },
   deptFix: (v: any) => {
-    const [k, x] = String(v).split(':');
-    if (k === 'hire') return A.hire1(x);
-    if (k === 'build') return A.coach('build');
-    if (k === 'desks') return A.coach('hqup');
+    const x = String(v).split(':')[1];
     if (A[x]) return A[x]();
   },
   inbox: () => {
@@ -19501,28 +19261,6 @@ const A: any = {
     if (!a) return;
     await send({ type: 'dismiss' });
     send(a.act);
-  },
-  adviceGo: async (v: any) => {
-    const a = ADV[+v];
-    if (!a || !a.act) return;
-    const x = a.act,
-      was = S.lev ? S.lev.budget : 0;
-    await send(x);
-    if (x.type === 'levers' && x.budget != null) {
-      const now = S.lev ? S.lev.budget : 0;
-      toast(
-        now === was
-          ? `Marketing stays at ${money(now)} a month: that is the most you can spend.`
-          : `Marketing is now ${money(now)} a month.`,
-      );
-    } else toast(a.al);
-  },
-  advHire: async (v: any) => {
-    const [r, n] = String(v).split('|');
-    const k = Math.max(1, Math.min(5, +n || 1));
-    for (let j = 0; j < k; j++) await send({ type: 'hire', r });
-    toast(k > 1 ? `Offers sent to ${k} people.` : 'Offer sent.');
-    if (LM) renderModal();
   },
   openingStats: () => {
     fullOpeningStats = !fullOpeningStats;

@@ -4,6 +4,7 @@
 import { chainFor, truth } from '../lib/engine/chain.ts';
 import * as E from '../lib/engine/core.ts';
 import { PLOTS, type Plot } from '../lib/engine/mind/plot.ts';
+import { MOVES, PLAYS, type Move, type Play } from '../lib/engine/turf.ts';
 import { trimForClient } from '../lib/game/history.ts';
 
 type Style = 'diligent' | 'lazy' | 'risky';
@@ -11,6 +12,8 @@ const N = Number(process.argv[2] || 60);
 const SECT = E.SECTORS.map((s: any) => s.id);
 const CITIES6 = E.CITIES.slice(0, 6);
 
+/** How well a play answers the move on the screen, for a founder who has learned the table: the cards no longer say it. */
+const answers = (id: string, now: { n: string }) => { const mv = (Object.keys(MOVES) as Move[]).find((k) => MOVES[k].n === now.n)!, d = PLAYS[id as Play]; return id === 'hold' ? -1 : d.beats.includes(mv) ? 2 : d.weak.includes(mv) ? 0 : 1; };
 function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /* Options for the session checker: play through the browser's path (instant guesses for quick
@@ -119,7 +122,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if (p.k === 'deck') { act({ type: 'deck', i: 0 }); continue; }
       if (p.k === 'term' && style === 'diligent' && process.env.SMART !== '0' && p.g?.ipo && (E as any).ipoBook && (E as any).ipoBook(p.conf).cov < 1.15) { act({ type: 'walk' }); continue; }
       if (p.k === 'term') { act({ type: 'term', p: p.g.ipo ? 10 : style === 'risky' ? 30 : 20 }); continue; }
-      if (p.k === 'turf') { /* the fight for the city: a careful founder reads the chances, a risky one stakes everything, a lazy one taps the first */ const v = (E as any).turfView().battle; if (v.over) { act({ type: 'turf', id: 'done' }); continue; } if (!v.st) { act({ type: 'turf', id: style === 'risky' && v.stances.some((x: any) => x.id === 'all') ? 'all' : 'line' }); continue; } const W = ['Very long shot', 'Long shot', 'Could go either way', 'Likely', 'Very likely'], open = v.hand.filter((x: any) => x.ok), h = style === 'diligent' ? open.sort((a: any, b: any) => W.indexOf(b.odds) - W.indexOf(a.odds) || a.cost - b.cost)[0] : open[0]; act({ type: 'turf', id: h.id, i: v.no }); continue; }
+      if (p.k === 'turf') { /* the fight for the city: a careful founder has learned what stops what, a risky one stakes everything, a lazy one taps the first */ const v = (E as any).turfView().battle; if (v.over) { act({ type: 'turf', id: 'done' }); continue; } if (!v.st) { act({ type: 'turf', id: style === 'risky' && v.stances.some((x: any) => x.id === 'all') ? 'all' : 'line' }); continue; } const open = v.hand.filter((x: any) => x.ok), h = style === 'diligent' ? open.sort((a: any, b: any) => answers(b.id, v.now) - answers(a.id, v.now) || a.cost - b.cost)[0] : open[0]; act({ type: 'turf', id: h.id, i: v.no }); continue; }
       if (p.k === 'become') { act({ type: 'become', id: style === 'risky' ? 'wide' : style === 'lazy' ? 'rails' : 'deep' }); continue; }
       if (p.k === 'turfvote') { const v = (E as any).turfView().vote; act({ type: 'turf', id: style === 'risky' ? 'face' : v.ok && style === 'diligent' ? 'plan' : 'share' }); continue; }
       if (p.k === 'qtr') { act({ type: 'guide', i: style === 'risky' ? 2 : style === 'lazy' ? 1 : /* a careful founder promises what last quarter's growth can bear */ p.g > 0.16 ? 2 : p.g > 0.08 ? 1 : 0 }); continue; }
@@ -131,7 +134,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if (state.out) {
         if (opts.hire != null && !state.firstHireId && (E as any).firstHireInfo()) { act({ type: 'firstHire', i: opts.hire, on: seed % 2 === 0, t: String(state.mi) }); if (state.firstHireId) ms.hired = state.mi; }
         const race = (E as any).raceView?.(); let id: string | undefined;
-        if (race) { const W = ['Very long shot', 'Long shot', 'Could go either way', 'Likely', 'Very likely'], ok = race.hand.filter((h: any) => h.ok), paid = ok.filter((h: any) => h.odds); id = style === 'lazy' ? ok[Math.floor(R() * ok.length)].id : style === 'diligent' && state.morale < 45 ? 'hold' : (paid.sort((a: any, b: any) => W.indexOf(b.odds) - W.indexOf(a.odds) || a.cost - b.cost)[0] || ok[0]).id; }
+        if (race) { const ok = race.hand.filter((h: any) => h.ok), paid = ok.filter((h: any) => h.id !== 'hold'); id = style === 'lazy' ? ok[Math.floor(R() * ok.length)].id : style === 'diligent' && state.morale < 45 ? 'hold' : (paid.sort((a: any, b: any) => answers(b.id, race.now) - answers(a.id, race.now) || a.cost - b.cost)[0] || ok[0]).id; }
         act({ type: 'next', ...(id ? { id } : {}) }); continue;
       }
       if (state.card === 'ai_wait') { state = E.applyAiCard(state, null, 'card', now).state; continue; }

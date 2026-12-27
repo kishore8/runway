@@ -62,7 +62,8 @@
 #sheet .tf-hand .btn>span,#sheet .tf-stances .btn>span{font:400 14px/1.4 var(--fb);color:#c9d6e8}
 .tf-c{display:flex;gap:12px;width:100%;justify-content:space-between;align-items:baseline}
 .tf-c em{flex:none;font-style:normal;font-weight:650;color:#fff6e8}
-#sheet .tf-hand .btn>.tf-o{font-weight:650;color:var(--tf-you)}
+#sheet .tf-hand .btn>.tf-o{color:#c9d6e8}
+.tf-why{display:grid;gap:6px;margin:12px 0}.tf-why p{margin:0;padding:8px 12px;border-radius:10px;background:#101d32;border-left:4px solid var(--tf-them);font:400 14px/1.4 var(--fb);color:#c9d6e8}.tf-why p.won{border-left-color:var(--tf-you)}.tf-why b{color:#fff6e8}
 #sheet .choices :is(.up,.dn)>em{font-style:normal;font-weight:700;margin-right:3px}
 #sheet :is(.tf-hand,.tf-stances) .btn>:is(.up,.dn){color:#c9d6e8}
 #sheet .choices .up>em{color:#7fdc9c}#sheet .choices .dn>em{color:#ff9d94}
