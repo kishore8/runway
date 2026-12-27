@@ -1,12 +1,12 @@
 /*
  * Does reading the company pay? The same companies, run the same way (hiring, building, raising), answered by four people:
  *
- *   reader   weighs what each card shows by what the company needs today
+ *   reader   works out from the company's own figures what it needs today, and weighs what each card names by that
  *   greedy   taps the option with the most gains on it
  *   random   taps anything
  *
- * A game worth playing puts them in that order. Every player sees only what the screen shows (choicePreview, choiceSides, the
- * odds in words), never the numbers behind it.
+ * A game worth playing puts them in that order. Every player sees only what the card shows since 27 December 2026: which things
+ * an option is for and against, its price, and that a gamble is a gamble. No sizes, no chances, no "what matters most now".
  *
  * Run: npm run players [companies] [months]
  */
@@ -15,8 +15,10 @@ import * as E0 from '../lib/engine/core.ts';
 import { play, type Picker } from './sim.ts';
 const E = E0 as any;
 
-const ODDS: Record<string, number> = { 'Very likely': 0.88, Likely: 0.7, 'Could go either way': 0.52, 'Long shot': 0.32, 'Very long shot': 0.12 };
-const size = (t: string) => (t.match(/[↑↓]/g) || []).length;
+/** What a player makes of a gamble when the card gives no chance. */
+const EVEN = 0.5;
+/* the card names a thing and never says how much of it (lib/client/stakes.ts) */
+const size = (t: string) => (/[↑↓]/.test(t) ? 1 : 0);
 const shown = (c: any, cs: any[], m?: any) => {
   let p: any = null, side: any = { pro: '', con: '' };
   try { p = E.choicePreview(c, m); side = E.choiceSides(c, cs, m); } catch { /* a card with nothing to show */ }
@@ -34,7 +36,7 @@ export const random: Picker = (_c, allowed) => allowed[Math.floor(rnd() * allowe
 /** What one more point of each thing is worth to this company today. */
 function needs(s: any) {
   const runway = Math.min(24, E.runwayM()), full = s.phase === 'hq' ? s.users / Math.max(1, E.cap()) : 0, support = s.phase === 'hq' ? E.supCov() : 1;
-  /* the card says what matters most right now, and a reader reads it */
+  /* the card no longer says what matters most: runway, morale, support and room are on the Company page for a reader to read */
   const f = s.phase === 'hq' ? E.focusInfo()?.k : '', up = (k: string) => (f === k ? 3 : 1);
   return {
     runway,
@@ -54,7 +56,7 @@ export const readerOf = (k: Taste): Picker => (cs, allowed, s, m) => {
   }, 0);
   return best(allowed, (j) => {
     const c = cs[j], v = shown(c, cs, m), spend = (v.spend / cash) * k.cash * w.cash;
-    let odds = 1; if (c.odds) { try { odds = ODDS[E.oddsWord(E.oddsNow(c).p)] ?? c.odds; } catch { odds = c.odds; } }
+    let odds = 1; if (c.odds) { try { odds = EVEN; } catch { odds = c.odds; } }
     return c.odds ? odds * side(v.ups, 1) + (1 - odds) * side(v.downs, -1) - spend * 0.8 : side(v.ups, 1) + side(v.downs, -1) - spend - (v.later ? 0.8 : 0);
   });
 };
@@ -63,7 +65,7 @@ export const readerOf = (k: Taste): Picker => (cs, allowed, s, m) => {
 export const carefulOf = (w: { focus: number; bill: number; down: number }): Picker => (cs, allowed, s, m) => {
   const k = s.phase === 'hq' ? E.focusInfo()?.k : null, runway = E.runwayM();
   return best(allowed, (j) => {
-    const c = cs[j], v = shown(c, cs, m), p = c.odds ? ODDS[E.oddsWord(E.oddsNow(c)?.p ?? c.odds)] ?? c.odds : 1, q = c.odds ? 1 - p : 1;
+    const c = cs[j], v = shown(c, cs, m), p = c.odds ? EVEN : 1, q = c.odds ? 1 - p : 1;
     const pts = (re: RegExp) => p * v.ups.filter((t) => re.test(t)).reduce((a, t) => a + Math.max(1, size(t)), 0) - q * v.downs.filter((t) => re.test(t)).reduce((a, t) => a + Math.max(1, size(t)), 0);
     const who = /^(customers|users|a few|more|many)/, share = v.spend / Math.max(1, s.cash);
     const about = k === 'cash' ? 1.5 * pts(/cash|comes in/) - share * 20 * q - pts(/running costs/) : k === 'team' ? pts(/^morale/) : k === 'service' ? pts(/operations|support/) * 1.5 + pts(/^morale/) * 0.4 - Math.max(0, pts(who)) * 0.7
@@ -85,10 +87,13 @@ export function run(who: string, n: number, maxMi = 96): Result {
   return { form: Math.round((form.reduce((a, b) => a + b, 0) / Math.max(1, form.length)) * 100) / 100, on, who, n, end: r.state.end || r.state.phase, grade: g?.g || '-', arr, mi: r.state.mi };
 }
 export function table(rows: Result[]): string[] {
-  return Object.keys(PLAYERS).filter((w) => rows.some((r) => r.who === w)).map((w) => {
+  /* the same company answered both ways: medians swing with luck, so this is the line to trust */
+  const by = (w: string) => new Map(rows.filter((r) => r.who === w).map((r) => [r.n, r]));
+  const duel = (a: string, b: string) => { const A = by(a), B = by(b), k = [...A.keys()].filter((n) => B.has(n)); return `${a} ahead of ${b} in ${k.filter((n) => A.get(n)!.arr > B.get(n)!.arr).length} of ${k.length}`; };
+  return [...Object.keys(PLAYERS).filter((w) => rows.some((r) => r.who === w)).map((w) => {
     const l = rows.filter((r) => r.who === w), arr = l.map((r) => r.arr).sort((a, b) => a - b), lost = l.filter((r) => ['broke', 'burnout', 'ousted'].includes(r.end)).length;
     return `${w.padEnd(8)} ${l.length} companies · S or A ${l.filter((r) => 'SA'.includes(r.grade)).length} · lost ${lost} · best yearly revenue, median ₹${(arr[arr.length >> 1] / 1e7).toFixed(0)}Cr`;
-  });
+  }), duel('reader', 'greedy'), duel('greedy', 'random'), duel('reader', 'random')];
 }
 if (process.argv[1]?.endsWith('players.ts')) {
   const N = Number(process.argv[2] || 24), M = Number(process.argv[3] || 96), from = Number(process.argv[4] || 0), rows: Result[] = [];
