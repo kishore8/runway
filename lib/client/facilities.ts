@@ -1,5 +1,9 @@
 // Buildings use local plot coordinates. Geometry stays within the plot's 2.15-unit slab.
 const plans:Record<string,[number,string[],string]>={
+ insure:[0x186974,['Adviser desk','Claims branch','Policy centre','Regional exchange','National trust centre'],'COVER'],
+ aiglobal:[0x5760c7,['Test rack','Agent cluster','Inference lab','Compute hall','AI cloud region'],'AI'],
+ gaming:[0xda486e,['Recording booth','Game studio','Motion stage','Live arena','Creator district'],'PLAY'],
+ deeptech:[0xe78228,['Prototype bay','Test hangar','Flight lab','Assembly hangar','Flight campus'],'AERO'],
  health:[0x259ca6,['Consult room','Video clinic','Diagnostic centre','Specialist clinic','Care network HQ'],'CARE'],
  ev:[0x2768cf,['Scooter bay','Battery workshop','Assembly line','EV factory','Electric mobility park'],'VOLT'],
  skincare:[0xd47d96,['Sample bench','Formulation lab','Mixing room','Bottling plant','Cosmetics campus'],'LAB'],
@@ -39,7 +43,56 @@ export function facility(g:any,sector:string,level:number,kit:any){
  }
  const sign=signBoard(label,tech?'#152540':'#733e32','#fff',.8,.19)
  sign.position.set(0,top-.065,.545);add(sign)
- if(sector==='health'){
+ if(sector==='insure'){
+  // A colonnaded hall with a stepped copper crown.
+  for(const side of [-1,1]){
+   add(cyl(.065,.085,h,stone,side*(w/2-.12),h/2+.12,.78,10))
+   if(n>=3)add(cyl(.05,.06,h,stone,side*.32,h/2+.12,.78,10))
+  }
+  slab(w+.06,.085,.55,accent,0,top,.68)
+  slab(w,.09,.42,night,0,.145,.77)
+  for(let i=1;i<n;i++)add(cyl(.5-i*.085,.59-i*.085,.14,i===n-1?0xe9b859:accent,0,top+.04+(i-.5)*.14,-.16,12))
+  if(n>=4)for(const x of [-.65,.65])slab(.12,.28,.14,0xe9b859,x,top+.17,-.16)
+ }else if(sector==='aiglobal'){
+  // A blue-lit cooling gallery. Each upgrade powers another rack.
+  for(let j=0;j<n;j++){
+   const x=(j-(n-1)/2)*.35
+   slab(.295,.36,.7,night,x,top+.21,-.19)
+   slab(.21,.2,.03,0x42dfef,x,top+.22,.172)
+   add(cyl(.125,.125,.06,0x65718a,x,top+.415,-.24,12))
+   slab(.215,.022,.055,0xb2f6ff,x,top+.46,-.24).userData.spin=true
+  }
+  if(n>=3)for(let i=0;i<n-2;i++)slab(w+.02,.055,1.26,0x414d89,0,.55+i*.18,-.17)
+ }else if(sector==='gaming'){
+  // A rooftop equaliser with a lit stage and side speakers.
+  for(let j=-n;j<=n;j++){
+   const bar=.13+((j+6)*7%5)*.095
+   slab(.115,bar,.16,j%2?0x652ea3:accent,j*.16,top+.035+bar/2,-.2)
+  }
+  for(const x of [-1,1]){
+   if(n>=2)slab(.18,.32,.21,night,x*.46,.28,.8)
+   if(n>=3)slab(.12,.11,.04,0xffc854,x*.46,.35,.916)
+   if(n>=4)slab(.06,.51,.08,night,x*.76,top+.28,-.48)
+   if(n===5)slab(.2,.13,.14,0x80f5ff,x*.76,top+.59,-.48).userData.blink=true
+  }
+ }else if(sector==='deeptech'){
+  // Landing pad, test rig and a four-rotor prototype.
+  add(cyl(.5,.5,.06,night,0,top+.062,-.14,20))
+  for(const x of [-.12,.12])slab(.055,.015,.36,stone,x,top+.1,-.14)
+  slab(.24,.015,.05,stone,0,top+.1,-.14)
+  if(n>=2){
+   for(const x of [-.13,.13])slab(.035,.14,.28,night,x,top+.18,-.14)
+   slab(.35,.14,.24,accent,0,top+.31,-.14)
+   for(const x of [-1,1])slab(.92,.055,.06,night,0,top+.32,-.14).rotateY(x*.68)
+   for(const x of [-.35,.35])for(const z of [-.43,.15]){
+    add(cyl(.065,.065,.09,stone,x,top+.38,z))
+    slab(.44,.028,.062,night,x,top+.44,z).userData.spin=true
+   }
+  }
+  if(n>=3)for(const x of [-.68,.68])slab(.08,.46,.08,accent,x,top+.26,-.63)
+  if(n>=4)for(const x of [-.68,.68])slab(.12,.1,.12,0xff5943,x,top+.54,-.63).userData.blink=true
+  if(n===5)slab(1.5,.08,.24,night,0,top+.65,-.63)
+ }else if(sector==='health'){
   slab(.12,.46,.08,accent,0,top+.27,0)
   slab(.46,.12,.08,accent,0,top+.27,0)
   if(n>=2)slab(w,.05,.39,0xc4eff5,0,.56,.7)
