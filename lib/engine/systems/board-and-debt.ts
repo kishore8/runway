@@ -97,7 +97,8 @@ export function boardMeeting() {
   const Q = { mi: S.mi || 0, growth: q, runway: run, overdue: S.ap >= 1, brokePromise: brokeP },
     why = BD.reason(Q),
     stop = BD.convene(Q, S.boardLast);
-  if (stop) S.boardLast = { why, mi: Q.mi, growth: q, runway: run };
+  if (stop) S.boardLast = BD.meeting(Q, S.boardLast);
+  else if (!why && S.boardLast?.why === 'stall') delete S.boardLast;
   if (!stop) {
     log(
       `Board meeting: revenue ${q >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(q * 100))}% this quarter, runway ${burnV && run >= 99 ? 'over 8 years' : runwayPhrase(run)}. ${said ? said.replace(/\s+$/, '') + ' ' : ''}${good ? 'A strong quarter; nothing to decide.' : why ? 'Nothing has changed since the board last raised this; the minutes are in the log.' : 'Nothing to decide this time.'}`,
