@@ -19,6 +19,8 @@ Reading the card used to be enough: it said how likely, how much, which play was
 - **After**: how likely it was, how much it moved, why, and what would have worked. The result is where a founder learns.
 - **On the campus**: a sign says what is wrong ("Customers are leaving"), never what to build or who to hire. It opens the departments, where the figures are. There is no page of advice and no "Needed now" tag.
 
+The first ten minutes follow the same rule: the first site, the first order, the co-founder and the first contract are drawn by their own panels (`sides` in `game-ui.ts`), and no button is louder than the one beside it. Finances says what the numbers mean, never which lever to pull.
+
 Terms of a deal (money coming in, a stake given up) stay exact, and so do prices: a founder knows those. `tests/stakes.test.ts` fails when a chance or a size reaches a card.
 
 ## Cards built while you play

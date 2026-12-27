@@ -288,7 +288,7 @@ body.stage .sh{position:absolute;z-index:3;left:var(--gap);top:var(--gap);margin
 body.stage .sh h2{font-size:var(--t5)}body.stage .sh .muted{color:#cfe0c8;font-size:var(--t1)}
 body.stage .hud{left:var(--gap);top:calc(var(--shh,0px) + 2*var(--gap));right:var(--free-r)}
 body.stage .hud2{right:var(--free-r);top:var(--gap)}
-body.stage #below{position:absolute;z-index:3;left:var(--gap);right:var(--free-r);bottom:var(--gap);max-height:42vh;overflow:auto;border-radius:16px}
+body.stage #below{position:absolute;z-index:3;left:var(--gap);right:var(--free-r);bottom:var(--gap);max-height:42vh;overflow:hidden auto;border-radius:16px}
 body.stage #below:empty{display:none}
 body.stage .shell.ph-hq #below{background:color-mix(in srgb,var(--bg) 66%,transparent);backdrop-filter:blur(10px);padding:8px 12px;border:1px solid rgba(255,255,255,.1)}
 body.stage .shell.ph-garage #below{max-width:760px;max-height:min(52vh,calc(100% - var(--shh,0px) - var(--hudh,0px) - 110px))}
@@ -1338,7 +1338,7 @@ details.fold[open]>summary::after{content:'Hide details'}
 /* Empire: same height on every tab so the tab buttons don't jump when you switch */
 .emp-body{min-height:min(58vh,520px)}
 @media (max-width:640px){.emp-body{min-height:0}}
-.fc table{margin:8px 0}.fc-best td{background:color-mix(in srgb,var(--up) 12%,transparent)}
+.fc table{margin:8px 0}
 .seg{display:grid;gap:6px}.seg-row{display:grid;grid-template-columns:90px 1fr 44px;gap:8px;align-items:center;font-size:var(--t1)}.seg-row small{grid-column:1/-1;margin-top:-2px}
 
 .stat2 b.good{color:var(--up)}.stat2 small{display:block;font-size:var(--t0)}
@@ -1428,7 +1428,7 @@ body.stage .shell .light-switch{display:inline-flex;align-items:center;gap:8px;m
 [data-light=night] .light-switch i{background:transparent;box-shadow:inset -5px -2px #bfdaff}
 body.stage .shell.ph-garage #below:has(.decision-card){
  width:min(510px,calc(100% - var(--free-r) - 2 * var(--gap)));max-height:min(62vh,calc(100% - var(--shh) - var(--hudh) - 96px));
- padding:0;overflow:auto;border-radius:18px;background:linear-gradient(140deg,#1b2940f7,#0e1626fa)
+ padding:0;overflow:hidden auto;border-radius:18px;background:linear-gradient(140deg,#1b2940f7,#0e1626fa)
 }
 body.stage .ph-garage #below .decision-card{
  padding:clamp(16px,1.6vw,25px);background:none;margin:0;border:0;box-shadow:none

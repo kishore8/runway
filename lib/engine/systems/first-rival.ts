@@ -68,7 +68,7 @@ export function answerRival(s: any, move: { k: string; text: string; c: any[] })
           ? 'Your regulars tell you exactly what the rival offered.'
           : 'Customers see the next release in private. Your rival misses the invitation.';
     choices.splice(-1, 0, {
-      l: hire.n + '’s ' + plan + ' · ' + reason + ' · −3 hype, −2 pts rival strength',
+      l: hire.n + '’s ' + plan + ' · ' + reason + ' (nobody hears about it)',
       fx: { hype: -3 },
       rv: -0.02,
       flag: { rivalPlaybook: true },

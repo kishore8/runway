@@ -56,9 +56,9 @@ export function view(s:any,revenue:number){
   y?.id==='crew'?[['Coaching sessions',coaching,4],['Lead trust',p?trust:0,70]]:
   [['Local partner',y?.won?1:0,1],['Revenue',Math.floor(revenue),target]]
  const actions=[
-  {id:'home',label:'Keep dinner plans',effect:'+7 morale · −3 hype'},
-  ...(p?[{id:'coach',label:'Coach '+p.n,effect:'+6 trust · +5 XP · −2 hype'}]:[]),
-  ...(y?.lastRush!==s.mi-1?[{id:'rush',label:'Work the weekend',effect:'+9 hype · −7 morale · one month to recover'}]:[])
+  {id:'home',label:'Keep dinner plans',effect:'good for morale, hard on hype'},
+  ...(p?[{id:'coach',label:'Coach '+p.n,effect:'good for their trust and skill, hard on hype'}]:[]),
+  ...(y?.lastRush!==s.mi-1?[{id:'rush',label:'Work the weekend',effect:'good for hype, hard on morale, one month to recover'}]:[])
  ]
  const invitation=p&&age>=1&&age<=3&&!y?.deal&&y?.used!==s.mi?
   {...request(p),pid:p.id,name:p.n,trait:p.tr||'steady'}:null
