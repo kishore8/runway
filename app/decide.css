@@ -86,3 +86,32 @@
 }
 /* before the campus, on a phone: the next-step note goes to the top edge beside "Lower card" only when there is room for it */
 @media(max-width:760px){body.stage .shell.ph-garage:has(#below .decide) .coach{display:none}}
+
+/* The first ten minutes on a phone: where to start, the first order, the co-founder and the first contract draw their own
+   options and never went through decide-fit.ts, so the last option sat under the edge of the card on most phones. The card
+   may use the height above it, and the words around the options give way first. */
+@media(max-width:760px){
+ body.stage .shell.ph-garage #below:has(.rw-deal,.rw-partner,.month-result){max-height:calc(100% - var(--shh,0px) - var(--hudh,0px) - 24px)!important}
+ body.stage .ph-garage #below .decision-card:is(.rw-deal,.rw-partner){padding:12px 14px}
+ .rw-deal{gap:8px}
+ #below .decision-card:is(.rw-deal,.rw-partner) h2{font-size:20px;line-height:1.15;margin:0}
+ #below .rw-deal>p,#below .rw-partner .story-copy{font-size:15px;line-height:1.38;margin:0}
+ .rw-deal .rw-bids{gap:7px}
+ .rw-deal .rw-bids button{padding:8px 12px;gap:1px 10px;grid-template-columns:minmax(0,1fr) auto;min-height:44px;font-size:15px}
+ .rw-deal .rw-bids button>:is(small,.rw-volume){grid-column:1/-1}
+ .rw-deal .rw-bids button>b:only-of-type:not(:has(+span:not(.rw-volume))){grid-column:1/-1}
+ .rw-deal .rw-bids button small{font-size:13px;line-height:1.35}
+}
+/* a long month result: the button that goes on stays in reach while the page above it scrolls */
+@media(max-width:760px){body.stage .ph-garage #below .month-result>.result-next{position:sticky;bottom:0;z-index:2;margin:10px -14px 0;padding:10px 14px;background:linear-gradient(#0e162600,#0f1829 14px)}}
+/* the receipt was just shown full screen; on a short phone it leaves its room to the two answers */
+@media(max-width:760px) and (max-height:700px){
+ #below .rw-partner>.rw-receipt{display:none}
+ #below .rw-deal header :is(small,br){display:none}
+ #below .decision-card.rw-deal header h2{font-size:18px}
+ #below .rw-deal>p{font-size:14px;line-height:1.35}
+ .rw-deal{gap:6px}
+ .rw-deal .rw-bids{gap:6px}
+ .rw-deal .rw-bids button{padding:6px 12px}
+ .rw-deal .rw-bids button small{line-height:1.3}
+}
