@@ -6,6 +6,7 @@
  */
 import { S, setM, M } from '../state.ts';
 import * as BD from '../board.ts';
+import * as Bail from '../bailout.ts';
 import { LOAN_RATE } from '../economy.ts';
 import { paymentDue } from '../cash-horizon.ts';
 import {
@@ -14,6 +15,7 @@ import {
   clamp,
   done,
   hbNudge,
+  heads,
   lastM,
   lev,
   log,
@@ -149,10 +151,10 @@ function boardChoices(q: number, run: number, good: boolean, bad: boolean, broke
       bp: 'profit',
       t: 'Vendors and staff are paid. The board relaxes a little.',
     });
-    if (S.goal >= 1)
+    if (Bail.open(S))
       P.push({
         l: `Ask for a small bridge note (${money(pr * 3)})`,
-        bridge: pr * 3,
+        ...rescue(pr * 3),
         board: -2,
         t: `${who} agrees, and reminds you it costs equity.`,
       });
@@ -175,10 +177,10 @@ function boardChoices(q: number, run: number, good: boolean, bad: boolean, broke
       bp: 'profit',
       t: 'Painful, but the runway stretches.',
     });
-    if (S.goal >= 1)
+    if (Bail.open(S))
       P.push({
         l: `Ask existing investors for a bridge (${money(pr * 4)})`,
-        bridge: pr * 4,
+        ...rescue(pr * 4),
         board: -3,
         t: 'They wire it, with a little equity attached.',
       });
@@ -285,7 +287,7 @@ export function runwayCheck() {
       fx: { usersPct: -4 },
       t: 'A few people complain. Most pay.',
     });
-  if (!opening)
+  if (!opening && S.bailAt == null)
     ch.push({
       l: 'Ask an angel for a small bridge',
       odds: Math.min(0.7, 0.2 + S.hype / 160 + (mrr() > 0 ? 0.1 : 0)),
@@ -320,6 +322,8 @@ export function amort(P: number, rate: number, n: number) {
 export function debtLoad() {
   return (S.loans || []).reduce((s: number, l: any) => s + paymentDue(l, mrr()), 0);
 }
+/* a bridge, and what it costs at today's sales (../bailout.ts) */
+const rescue = (amt: number) => ({ bridge: amt, bridgeP: Bail.share(amt, mrr() * 12) });
 function lenderNo() {
   const n = (S.loans || []).length,
     d = debtLoad(),
@@ -334,10 +338,11 @@ export function cashCrunch() {
   const pr = payroll(),
     m = mrr(),
     ch = [];
-  if (S.goal >= 1)
+  const asked = S.goal >= 1 && !Bail.open(S);
+  if (Bail.open(S))
     ch.push({
       l: `Bridge round from existing investors (${money(pr * 6)})`,
-      bridge: pr * 6,
+      ...rescue(pr * 6),
       t: 'Your investors wire money as a convertible note. It will cost you a little equity at the next round.',
     });
   const no = lenderNo();
@@ -353,6 +358,13 @@ export function cashCrunch() {
       loan: { k: 'rbf', amt: m * 4, share: 0.08, left: Math.round(m * 4 * 1.3) },
       t: 'You get cash now and repay 8% of revenue each month until 1.3x is paid back.',
     });
+  /* nobody is coming: the choice is between the people and the promises */
+  if (asked && heads() >= 4)
+    ch.push({
+      l: 'Let a third of the team go this week',
+      fx: { layoff: 33, morale: -10 },
+      t: 'You tell them yourself, one at a time. The costs fall before the month is out.',
+    });
   ch.push({
     l: 'Founders skip salary, delay vendors',
     fx: { morale: -12, cash: Math.round(pr) },
@@ -363,7 +375,7 @@ export function cashCrunch() {
     e: {
       title: 'Payroll is due and the account is nearly empty',
       /* the balance itself is on the line above the card and in the top bar, where it is always today's */
-      text: `Salaries of ${money(pr)} go out on the 1st, and the account will not cover them for long.${no ? ' ' + no : ''}`,
+      text: `Salaries of ${money(pr)} go out on the 1st, and the account will not cover them for long.${asked ? ' ' + Bail.NO : ''}${no ? ' ' + no : ''}`,
       c: ch,
     },
   });

@@ -25,6 +25,8 @@ import {
   cityHealth,
   cityL,
   clamp,
+  districtPays,
+  districtTakes,
   emit,
   end,
   hqL,
@@ -680,6 +682,9 @@ export function turfView(city?: string) {
     peace: t.peace && t.peace > (S.mi || 0) ? t.peace - (S.mi || 0) : 0,
     chest: !!t.chest,
     n: t.n ?? 8,
+    /** a month's sales one district is worth: yours adds it, theirs takes it away (branches weigh less, and are not shown in money) */
+    pays: f.home ? districtPays() : 0,
+    takes: f.home ? districtTakes() : 0,
     moved: c === S.city ? (S.moves || []).slice(0, 4).map((x: Link.Moved) => ({ by: x.by, t: x.t, d: x.d, up: x.v > 0, w: Turf.FOCUS[x.f], ago: Math.max(0, (S.mi || 0) - x.mi) })) : [],
     moves: ((t.n ?? 8) < MOVES_AT ? [] : MOVES).map((id) => ({ id, n: FM[id].n, t: FM[id].t, pro: FM[id].pro, con: FM[id].con, cost: moveFee(f, id), odds: FM[id].odds ? oddsWord(FM[id].odds!) : '', bar: moveBar(f, id) })),
     front: f.home ? -1 : Object.keys(S.fronts || {}).indexOf(c),

@@ -85,7 +85,7 @@ export type Extra = {
   salary?: number; hire?: string;
   trust?: number; person?: string; promise?: string; leaves?: boolean;
   check?: boolean; board?: number;
-  loan?: [number, number]; bridge?: number; stake?: number;
+  loan?: [number, number]; bridge?: number; bridgeP?: number; stake?: number;
   city?: string; rival?: number; rivalName?: string; investor?: number; seats?: number; target?: number;
   spend?: number; save?: number; people?: boolean;
   pro?: string[]; con?: string[];
@@ -94,7 +94,7 @@ export type Extra = {
 export function sides(e: Extra, money: (v: number) => string): { ups: string[]; downs: string[] } {
   const ups = [...(e.pro || [])], downs = [...(e.con || [])], when = e.months ? ` for ${e.months} months` : '';
   if (e.stake) downs.push(`you give up ${e.stake}% of the company`);
-  if (e.bridge) { ups.push(`${money(e.bridge)} comes in`); downs.push('you give up about 4% of the company'); }
+  if (e.bridge) { ups.push(`${money(e.bridge)} comes in`); downs.push(`you give up about ${e.bridgeP || 4}% of the company, and they will not do it twice`); }
   if (e.loan) { ups.push(`${money(e.loan[0])} comes in`); downs.push(e.loan[1] > 0 ? `${money(e.loan[1])} a month to repay` : 'a share of sales to repay'); }
   if (e.save) ups.push(`${money(e.save)} comes in`);
   if (e.spend) downs.push(`costs ${money(e.spend)}`);
