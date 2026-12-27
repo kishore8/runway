@@ -362,7 +362,8 @@ export function cashCrunch() {
     k: 'event',
     e: {
       title: 'Payroll is due and the account is nearly empty',
-      text: `Salaries of ${money(pr)} go out on the 1st. You have ${money(S.cash)} in the bank.${no ? ' ' + no : ''}`,
+      /* the balance itself is on the line above the card and in the top bar, where it is always today's */
+      text: `Salaries of ${money(pr)} go out on the 1st, and the account will not cover them for long.${no ? ' ' + no : ''}`,
       c: ch,
     },
   });

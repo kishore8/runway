@@ -12,6 +12,8 @@ export function storyArcs(G: any) {
   const mi = () => S().mi || 0, goal = () => S().goal || 0, mor = () => S().morale, hype = () => S().hype;
   const live = () => (S().phase === 'garage' || S().phase === 'hq') && !S().listed;
   const cf = () => fl('priya') === 'cofounder';
+  /* somebody outside has put money in: only then are there investors to borrow from */
+  const funded = () => (S().cap || []).some((x: any) => x.kind === 'inv');
   /* who a head chef is where nothing is cooked to order: [the person, who wants them, what they created, what lives in their head] */
   const CHEF: Record<string, string[]> = { coffee: ['head roaster', 'a hotel chain', 'blends', 'roast profiles'], chips: ['food technologist', 'a bigger snack brand', 'flavours', 'recipes'] };
 
@@ -452,7 +454,7 @@ export function storyArcs(G: any) {
         { l: 'Sign without the guarantee, for a smaller fee', fx: { cashPct: 4 }, flag: { developer: 'safe' }, t: 'Less upside, no downside.' }] },
 
     /* ================= REAL FOUNDER MOMENTS ================= */
-    { id: 'cs_bank', arc: ['Real moments', 1, 1], when: () => mi() >= 14 && S().cash > 0 && !fl('bank'),
+    { id: 'cs_bank', arc: ['Real moments', 1, 1], when: () => mi() >= 14 && S().cash > 0 && !fl('bank') && funded(),
       title: 'Your bank has collapsed',
       lines: [['lakshmi', 'Your bank failed overnight. All your money is frozen.'], ['you', 'Payroll is on Friday.'], ['lakshmi', 'Then we have three days.']],
       text: 'All of the company\'s cash was in that one bank.',

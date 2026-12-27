@@ -5,3 +5,7 @@ export function runwayLabel(months: number, short = false) {
   const n = m >= 99 ? '99+' : String(m);
   return n + (short ? ' mo' : m === 1 ? ' month' : ' months');
 }
+/** Earning more than it spends, with less than a month of costs in the bank. It used to read "Under 1 month", in red: a company
+    that had just reached profit looked as if it was about to close. */
+export const THIN_LABEL = 'Profitable, cash is thin';
+export const THIN_SHORT = 'In profit';

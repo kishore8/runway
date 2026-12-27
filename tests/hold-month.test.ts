@@ -12,7 +12,8 @@ function campus(hold: boolean) {
   if (hold) hq.hold = 1; else delete hq.hold;
   return hq;
 }
-const wait = (s: any, secs: number) => E.advance(s, s.ts + secs * 1000).state as any;
+/** Time passes at the desk. An open decision stops the clock (tests/trust-bugs.test.ts), so any that comes up is dealt with. */
+const wait = (s: any, secs: number) => E.advance({ ...s, pending: null }, s.ts + secs * 1000).state as any;
 
 test('a held month waits at its end for as long as it takes', () => {
   let s = campus(true); const mi = s.mi;
