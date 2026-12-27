@@ -9778,7 +9778,7 @@ function stuckHTML(t: string, why: string, free: number) {
   }</p></div>`;
 }
 /* ---------- One live priority on the campus and its opening screen ---------- */
-import { founderFocus, cashReview } from './founder-focus.ts';
+import { founderFocus, cashReview, filingQueue, quickFiling } from './founder-focus.ts';
 function campusFocus() {
   let first;
   try {
@@ -10314,18 +10314,35 @@ function garageTeam() {
     .join('')}
  </details>`;
 }
-/* ---------- first garage filings ---------- */
-function garageFiling(task: any, id: string, due: string) {
-  const waiting = pend(id);
-  const label = waiting ? 'Awaiting approval' : id === due ? 'Due now' : 'Required first';
-  if (!waiting && S.country === 'in' && (id === 'dsc' || id === 'name') && !task.mo && S.cash >= regCost(task)) {
-    const cost = regCost(task);
-    return `<div class="story"><b>${id === 'dsc' ? 'Digital signature' : 'Company name approval'}</b>
-   <p>${esc(task.game)} Cash after filing · ${money(S.cash - cost)}</p>
-   <div class="row"><button class="btn sm" data-act="file" data-v="${id}">File · ${money(cost)}</button>
-   <button class="btn alt sm" data-act="reg" data-v="${id}">Details &amp; quiz</button></div></div>`;
+/* ---------- One ready filing, using the same fee and action as the full form ---------- */
+function nextFiling(playbook = false) {
+  const due = dueList();
+  if (!due.length || (S.phase !== 'garage' && S.phase !== 'hq')) return '';
+  const shown = playbook ? [] : E.garageInspections().map((r) => firstMissing(r.id));
+  const { ready, waiting } = filingQueue(due, firstMissing, pend, shown);
+  const id = ready[0] || waiting[0];
+  const task = id && RG(id);
+  if (!task) return '';
+  const cost = regCost(task);
+  const available = !done(id) && !pend(id) && (task.req || []).every(done);
+  const name = id === 'dsc' ? 'Digital signature' : id === 'name' ? 'Company name approval' : task.name;
+  const count = playbook && ready.length > 1 ? `<p class="muted">${ready.length} steps ready · one at a time</p>` : '';
+  if (quickFiling(S.country, id, S.cash, cost, available)) {
+    const wait = task.mo ? ` · Approval in ${task.mo} game month${task.mo === 1 ? '' : 's'}` : '';
+    return `${count}<div class="story"><b>${esc(name)}</b>
+   <p>${esc(task.game)} Cash after filing · ${money(S.cash - cost)}${wait}</p>
+   <div class="row"><button class="btn sm" data-act="file" data-v="${esc(id)}">${task.mo ? 'Apply' : 'File'} · ${cost ? money(cost) : 'free'}</button>
+   <button class="btn alt sm" data-act="reg" data-v="${esc(id)}">Details &amp; quiz</button></div></div>`;
   }
-  return `<button class="filing-next" data-act="reg" data-v="${esc(id)}">${label} · ${esc(task.name)}</button>`;
+  const label = pend(id)
+    ? regStatus(task)[0]
+    : id === 'incorp'
+      ? 'Choose a structure'
+      : isDue(task)
+        ? 'Due now'
+        : 'Required first';
+  const gap = available && id !== 'incorp' && S.cash < cost ? ' · Short by ' + money(cost - S.cash) : '';
+  return `${count}<button class="filing-next" data-act="reg" data-v="${esc(id)}">${esc(label)} · ${esc(name)}${gap}</button>`;
 }
 /* a dollar business's month: how much was invoiced in dollars and at what rate (sector-profile.ts) */
 function fxNote(r: any) {
@@ -10336,11 +10353,7 @@ function fxNote(r: any) {
 function monthResult(o: any, action: string) {
   const r = lastRec(),
     delta = r ? r.end - r.start : null;
-  const due = dueList()[0],
-    first = due ? firstMissing(due.id) : null;
-  const task = first && RG(first);
-  const filing =
-    task && !E.garageInspections().some((r) => firstMissing(r.id) === first) ? garageFiling(task, first, due.id) : '';
+  const filing = nextFiling();
   const n = o.rep.nu - (o.rep.churn || 0);
   /* the race to the campus: what happened and the road on one side, the three ways to spend the next month on the other */
   const race = raceHere();
@@ -16701,7 +16714,7 @@ function renderModal() {
     h = buildingsHTML(M);
   } else if (M.k === 'playbook') {
     const groups = [...new Set(REGS.map((r) => r.stage))];
-    h = `<h2>The Founder's Playbook</h2><p>How to set up a ${esc(/^[A-Z]{2,}/.test(sec().name) ? sec().name : sec().name.toLowerCase())} business in India, in the order most founders do it. Tap any step to see the portal, the documents and the cost.</p>
+    h = `<h2>The Founder's Playbook</h2>${nextFiling(true)}<p>How to set up a ${esc(/^[A-Z]{2,}/.test(sec().name) ? sec().name : sec().name.toLowerCase())} business in India, in the order most founders do it. Tap any step to see the portal, the documents and the cost.</p>
   ${groups
     .map((g) => {
       const rs = REGS.filter((r) => r.stage === g && rel(r));
@@ -18386,7 +18399,7 @@ const A: any = {
   file: (v: any) => {
     const [a, b] = String(v).split('|');
     const quiz = !!document.querySelector('#filingQuiz:checked');
-    LM = null;
+    if (LM?.k !== 'playbook') LM = null;
     send({ type: 'file', id: a, on: quiz, ...(b ? { v: b } : {}) });
   },
   ans: (v: any) => send({ type: 'ans', i: +v }),
