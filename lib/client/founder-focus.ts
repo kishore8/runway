@@ -75,3 +75,28 @@ export function cashReview(hq: boolean, activeRound: boolean, listed: boolean) {
       : '';
   return { buttons: plan + round, note };
 }
+
+/** Several obligations can share a single prerequisite. Show it once, and let
+ * unrelated filings proceed while an earlier application is being reviewed. */
+export function filingQueue(
+  due: { id: string }[],
+  firstMissing: (id: string) => string,
+  pending: (id: string) => boolean,
+  shown: string[] = [],
+) {
+  const seen = new Set(shown);
+  const ready: string[] = [],
+    waiting: string[] = [];
+  for (const task of due) {
+    const id = firstMissing(task.id);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    (pending(id) ? waiting : ready).push(id);
+  }
+  return { ready, waiting };
+}
+
+const routine = new Set(['dsc', 'name', 'bank', 'post', 'gst', 'se', 'pt', 'fssai', 'lm', 'iec', 'esi', 'epf']);
+export function quickFiling(country: string, id: string, cash: number, fee: number, available: boolean) {
+  return country === 'in' && routine.has(id) && available && Number.isFinite(fee) && fee >= 0 && cash >= fee;
+}
