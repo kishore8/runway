@@ -9157,6 +9157,17 @@ function founderReel() {
   ];
   return `<ol class="rw-reel" aria-label="Company timeline">${frames.map((f) => `<li><time>${esc(dstr(f.mi))}</time><strong>${esc(f.label)}</strong></li>`).join('')}</ol>`;
 }
+/* ---------- Company history on milestone screens ---------- */
+import { awardBatch, chapters } from './award-story.ts';
+function awardTrail() {
+  return (
+    '<ol class="rw-trail">' +
+    chapters(S)
+      .map((t) => '<li>' + esc(t) + '</li>')
+      .join('') +
+    '</ol>'
+  );
+}
 function milestoneStage(m: any, content: string) {
   const listing = m.k === 'listed',
     level = m.k === 'goal' ? (m.raise >= 1e9 ? 2 : 1) : 0;
@@ -16723,7 +16734,7 @@ function renderModal() {
   else if (M.k === 'raise') h = raiseHTML();
   else if (M.k === 'captable') h = capHTML() + '<button class="btn alt" data-act="close">Close</button>';
   else if (M.k === 'listed')
-    h = `<h2>${esc(S.co)} is listed on ${esc(S.sme || countryInfo(S).exchange)}</h2>${storyVoice('ipo')}
+    h = `<h2>${esc(S.co)} is listed on ${esc(S.sme || countryInfo(S).exchange)}</h2>${awardTrail()}${storyVoice('ipo')}
  <div class="result-facts"><div>Issue price<b>${esc(countryInfo(S).sym)}${(S.ipoPx || 0).toFixed(2)}</b></div><div>Day one<b>${S.pop > 0 ? '+' : ''}${S.pop || 0}%</b></div><div>Market cap<b>${money(S.mcap || 0)}</b></div></div>
  <p>Your ${S.own}% stake is worth <b>${money(((S.mcap || 0) * S.own) / 100)}</b> on paper. That money is still in shares.</p>
  ${retirementNote()}<button class="btn" data-act="close">Lead the public company</button>
@@ -17208,7 +17219,7 @@ function showMilestone() {
   el.classList.toggle('rw-feature', feature);
   const seal =
     e.k === 'round' ? milestoneSeal('funding') : e.k === 'acq' || e.k === 'merge' ? milestoneSeal('acquisition') : '';
-  el.innerHTML = `<div class="cbn"><div role="status">${feature ? `<div class="rw-award-city" aria-hidden="true">${cityArt(S.city, 2, Math.max(1, S.b?.find((b: any) => b.t === 'hq')?.lvl || 1), false, []).replaceAll('rw-', 'award-city-')}${launchLights(2)}</div>` : ''}${firstSale ? '<div class="rw-paid-mark">Paid · 001</div>' : seal || awardArt(e.k)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub || '')}</div>${firstSale ? '<div class="rw-buyer-quote">“' + esc(S.firstOrder.reply) + '”</div>' : feature && chapterMemory() ? '<div class="rw-buyer-quote">' + esc(chapterMemory()) + '</div>' : ''}</div><button class="skip-celeb" type="button">Continue</button></div>`;
+  el.innerHTML = `<div class="cbn"><div role="status">${feature ? `<div class="rw-award-city" aria-hidden="true">${cityArt(S.city, 2, Math.max(1, S.b?.find((b: any) => b.t === 'hq')?.lvl || 1), false, []).replaceAll('rw-', 'award-city-')}${launchLights(2)}</div>` : ''}${firstSale ? '<div class="rw-paid-mark">Paid · 001</div>' : seal || awardArt(e.k)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub || '')}</div>${feature ? awardTrail() : ''}${firstSale ? '<div class="rw-buyer-quote">“' + esc(S.firstOrder.reply) + '”</div>' : feature && chapterMemory() ? '<div class="rw-buyer-quote">' + esc(chapterMemory()) + '</div>' : ''}</div><button class="skip-celeb" type="button">Continue</button></div>`;
   el.classList.add('on');
   /* It sits over the page, often over the answers. As it goes, its place takes no taps for a moment, so a tap meant for
      Continue never lands on the choice behind it. */
@@ -17235,28 +17246,16 @@ function showMilestone() {
 }
 function celebrate(e: Milestone) {
   // Keep simultaneous wins together rather than repeatedly taking over the screen.
-  if (activeMilestone?.title === e.title || CELQ.some((m) => m.title === e.title)) return;
-  /* 100, 1,000 and 10,000 customers in one month is one win, the biggest: the steps on the way say nothing more */
-  const ladder = e.k === 'users' || e.k === 'arr',
-    same = ladder ? CELQ.find((m) => m.k === e.k) : null;
-  if (ladder && activeMilestone?.k === e.k && !S.firstOrder) {
-    activeMilestone.title = e.title;
-    const t = $('#celeb .cbt');
-    if (t) t.textContent = e.title;
+  if (
+    (activeMilestone?.title === e.title && activeMilestone?.sub === e.sub) ||
+    CELQ.some((m) => m.title === e.title && m.sub === e.sub)
+  )
     return;
-  }
-  if (same) {
-    same.title = e.title;
-    same.sub = e.sub;
-  } else if (CELQ.length) {
-    const first = CELQ[0],
-      more = (first.sub || '').split(' · ').filter(Boolean);
-    if (more.length < 2) first.sub = [...more, e.title].join(' · ');
-  } else CELQ.push({ ...e });
+  CELQ.push({ ...e });
   showMilestone();
 }
 function play(evs: any) {
-  (evs || []).forEach((e: any) => {
+  awardBatch(evs || []).forEach((e: any) => {
     if (e.t === 'toast') toast(e.m);
     else if (e.t === 'snd') snd(e.k);
     else if (e.t === 'confetti') {
