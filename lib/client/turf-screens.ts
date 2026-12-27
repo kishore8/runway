@@ -3,6 +3,7 @@
  * Words and layout only. What anything means is decided in lib/engine/turf.ts and lib/engine/systems/turf-war.ts, which
  * hand over a view (E.turfView()); game-ui.ts calls these and puts the result on the page. Styles: app/turf.css.
  */
+import { PLACES } from './city-geo.ts';
 type Kit = { esc: (s: any) => string; money: (n: number) => string; face: (id: string, size: number, name: string) => string };
 type View = any;
 
@@ -10,8 +11,9 @@ type View = any;
 function ring(v: View, { esc }: Kit) {
   const P = (a: number, r: number) => `${(160 + Math.cos(a) * r).toFixed(1)} ${(160 + Math.sin(a) * r).toFixed(1)}`,
     step = Math.PI / 4;
-  const parts = v.list.map((d: any, i: number) => {
-    const a = i * step - step / 2 + 0.025, b = (i + 1) * step - step / 2 - 0.025, m = i * step, words = d.n.split(' ');
+  const slot = PLACES[v.city]?.slot;
+  const parts = v.list.map((d: any, at: number) => {
+    const i = slot ? slot.indexOf(at) : at, a = i * step - step / 2 + 0.025, b = (i + 1) * step - step / 2 - 0.025, m = i * step, words = d.n.split(' ');
     const y = 160 + Math.sin(m) * 112 - (words.length - 1) * 6;
     return `<g class="tf-seg ${d.side}${d.next ? ' next' : ''}"><path d="M${P(a, 66)} L${P(a, 152)} A152 152 0 0 1 ${P(b, 152)} L${P(b, 66)} A66 66 0 0 0 ${P(a, 66)}Z"/>${words
       .map((w: string, k: number) => `<text x="${(160 + Math.cos(m) * 112).toFixed(1)}" y="${(y + k * 13).toFixed(1)}">${esc(w)}</text>`)

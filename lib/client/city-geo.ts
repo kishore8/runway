@@ -17,6 +17,8 @@ type City = {
   /** where the campus stands */
   hq: LatLon;
   d: Place[];
+  /** only where `d` is not in the order of the fight (turf-cities.ts, which saved companies count on): the place each of `d` has there */
+  slot?: number[];
   /** name, where, how big across, how long for its width */
   lakes: [string, LatLon, number, number][];
   /** points along it; a third number moves one further from the campus, past a landmark */
@@ -77,17 +79,19 @@ export const PLACES: Record<string, City> = {
     d: [
       { n: 'Navi Mumbai', at: [19.033, 73.0297], style: 'glass', mark: 'offices', hoods: [['Vashi', [19.0771, 72.9986], 'mid'], ['Belapur', [19.0235, 73.0405], 'glass'], ['Airoli', [19.159, 72.9986], 'mid']] },
       { n: 'Chembur', at: [19.0522, 72.9005], style: 'mid', mark: 'factory', hoods: [['Ghatkopar', [19.0858, 72.9081]], ['Trombay', [19.0, 72.92]]] },
-      { n: 'Lower Parel', at: [18.9977, 72.8306], style: 'glass', mark: 'campus', hoods: [['Worli', [19.0176, 72.8172], 'glass'], ['Sewri', [19.0, 72.856], 'mid']] },
       { n: 'Colaba', at: [18.9067, 72.8147], style: 'old', mark: '', hoods: [['Fort', [18.935, 72.8355]], ['Nariman Point', [18.9256, 72.8242], 'glass'], ['Marine Drive', [18.9432, 72.8231], 'mid']] },
+      { n: 'Lower Parel', at: [18.9977, 72.8306], style: 'glass', mark: 'campus', hoods: [['Worli', [19.0176, 72.8172], 'glass'], ['Sewri', [19.0, 72.856], 'mid']] },
       { n: 'Dadar', at: [19.0178, 72.8478], style: 'mid', mark: 'market', hoods: [['Matunga', [19.0276, 72.8504]], ['Mahim', [19.0354, 72.84]]] },
       { n: 'Bandra', at: [19.0596, 72.8295], style: 'green', mark: 'sealink', hoods: [['BKC', [19.0674, 72.8685], 'glass'], ['Khar', [19.0718, 72.8361]], ['Juhu', [19.1075, 72.8263], 'mid']] },
       { n: 'Andheri', at: [19.1197, 72.8464], style: 'mid', mark: 'cyber', hoods: [['Goregaon', [19.1663, 72.8526]], ['Versova', [19.1351, 72.8146]], ['Borivali', [19.2307, 72.8567]]] },
       { n: 'Powai', at: [19.1176, 72.906], style: 'green', mark: 'campus', hoods: [['Mulund', [19.1726, 72.9425], 'mid'], ['Vikhroli', [19.1106, 72.9285], 'glass']] },
     ],
+    /* down the coast in life: Bandra, Dadar, Lower Parel, and Colaba at the southern tip */
+    slot: [0, 1, 3, 2, 4, 5, 6, 7],
     lakes: [['Powai Lake', [19.127, 72.905], 4, 0.6], ['Vihar Lake', [19.152, 72.91], 4.4, 1.2]],
     stream: [[7.52, 30], [7.55, 12], [7.7, -7], [8, -15], [8.36, -9], [8.5, 4], [8.58, 26]],
     sea: [[0.5, 26], [0.6, 12], [0.8, 10], [1.1, 11], [1.45, 9], [1.8, 12], [2.1, 12], [2.5, 11], [2.8, 11], [3.2, 11], [3.55, 1], [3.9, 11], [4.3, 11], [4.55, 1], [4.8, 11], [5.2, 11], [5.7, 12], [6.1, 14], [6.35, 24]],
-    lm: { d: 3 },
+    lm: { d: 2 },
   },
   'Delhi NCR': {
     hq: [28.595, 77.19],
@@ -269,7 +273,10 @@ export function layout(city: string): Layout | null {
     }
   });
   const lm: P2 = C.lm.by ? spot(...C.lm.by) : C.lm.d != null ? [sites[C.lm.d].x, sites[C.lm.d].z] : put(C.lm.at!, NEAR - 5);
-  return (made[city] = { sites, hoods, cells, rim, lakes, river, sea, lm });
+  /* handed over in the order of the fight */
+  const to = C.slot || C.d.map((_, i) => i),
+    back = <T,>(l: T[]) => to.map((_, i) => l[to.indexOf(i)]);
+  return (made[city] = { sites: back(sites), hoods: hoods.map((h) => ({ ...h, i: to[h.i] })), cells: back(cells), rim, lakes, river, sea, lm });
 }
 
 /* ---- plane geometry ---- */
