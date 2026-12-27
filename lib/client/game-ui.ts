@@ -9158,7 +9158,7 @@ function founderReel() {
   return `<ol class="rw-reel" aria-label="Company timeline">${frames.map((f) => `<li><time>${esc(dstr(f.mi))}</time><strong>${esc(f.label)}</strong></li>`).join('')}</ol>`;
 }
 /* ---------- Company history on milestone screens ---------- */
-import { awardBatch, chapters } from './award-story.ts';
+import { addAward, awardBatch, chapters } from './award-story.ts';
 function awardTrail() {
   return (
     '<ol class="rw-trail">' +
@@ -17251,7 +17251,11 @@ function celebrate(e: Milestone) {
     CELQ.some((m) => m.title === e.title && m.sub === e.sub)
   )
     return;
-  CELQ.push({ ...e });
+  if (addAward(CELQ, activeMilestone, e)) {
+    const t = $('#celeb .cbt');
+    if (t) t.textContent = e.title;
+    return;
+  }
   showMilestone();
 }
 function play(evs: any) {
