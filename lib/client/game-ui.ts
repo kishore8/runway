@@ -11346,6 +11346,8 @@ function duelHTML() {
  <div class="duel-row"><span>${esc(str(them.name, 14))}</span><span class="duel-bar them"><i style="width:${Math.min(100, Math.max(4, 50 + b * 250))}%"></i></span><b>${p(them.week)}</b></div>
  <p class="muted">${lead} this week (company value growth since Monday). ${D.lastRes ? `Last week you ${D.lastRes}. ` : ''}Your record: <b>${rec.w} won, ${rec.l} lost${rec.d ? `, ${rec.d} drawn` : ''}</b>.</p></div>`;
 }
+/* ---------- Private league head-to-head ---------- */
+import { chase } from './league-chase.ts';
 function leaguesHTML() {
   const L = LGS;
   const forms = `<div class="lg-forms"><div><label for="lgcode">Join with a code</label><div class="row"><input id="lgcode" maxlength="7" autocomplete="off" autocapitalize="characters" placeholder="e.g. K7M2QX"><button class="btn sm" data-act="lg_join">Join</button></div></div><div><label for="lgname">Start a league</label><div class="row"><input id="lgname" maxlength="30" placeholder="e.g. Office founders"><button class="btn alt sm" data-act="lg_create">Create</button></div><label class="chk"><input type="checkbox" id="lgpub"> Public: anyone can find and join it (good for a college or a company)</label></div></div>${pubHTML()}`;
@@ -11355,7 +11357,13 @@ function leaguesHTML() {
     return `<h2>Private leagues</h2>${L.err ? `<p class="bad">${esc(L.err)}</p>` : ''}<p>Compete with friends or colleagues. Everyone runs their own company; each week, the founder who grows their company's value the most wins. Every four weeks the season resets, so anyone can win the next one.</p>${forms}<button class="btn alt" data-act="close">Close</button>`;
   const i = Math.min(LGOPEN, ls.length - 1),
     l = ls[i],
-    rows = LGTAB === 'season' ? l.season : l.week;
+    rows = (LGTAB === 'season' ? l.season : l.week) || [];
+  const duel = DUEL(),
+    match = chase(rows, LGTAB === 'season', duel?.key);
+  const comparison = match
+    ? `<section class="story" aria-label="Growth comparison"><b>${match.pinned ? 'Your rival' : 'Closest rank'} · ${esc(str(match.name, 24))}</b><p>${esc(match.label)} ${LGTAB === 'week' ? 'this week' : 'this season'}.</p>${!duel ? `<button class="btn alt sm" data-act="duelSet" data-v="${esc(match.key)}">Make your rival</button>` : ''}</section>`
+    : '';
+
   const tabs =
     ls.length > 1
       ? `<div class="tabs lg-pick">${ls.map((x: any, k: any) => `<button class="ctab ${k === i ? 'on' : ''}" data-act="lg_open" data-v="${k}">${esc(str(x.name, 18))}</button>`).join('')}</div>`
@@ -11368,13 +11376,13 @@ function leaguesHTML() {
         ? `<p class="lg-win">Last week's winner: <b>${esc(l.lastWinner.name)}</b> (${esc(str(l.lastWinner.company || '', 24))}) grew ${lgPct(l.lastWinner.growth)}.</p>`
         : '';
   const sw = `<div class="tabs"><button class="ctab ${LGTAB === 'week' ? 'on' : ''}" data-act="lg_tab" data-v="week">This week</button><button class="ctab ${LGTAB === 'season' ? 'on' : ''}" data-act="lg_tab" data-v="season">Season (4 weeks)</button></div>`;
-  const tbl = `<table class="hof lg"><thead><tr><th>#</th><th>Founder</th><th class="num">Growth</th><th class="num">${LGTAB === 'week' ? 'Value' : 'This week'}</th></tr></thead><tbody>${rows.map((r: any, k: any) => `<tr class="${r.me ? 'me' : ''}"><td>${k + 1}</td><td><b>${esc(str(r.name, 24))}</b>${r.me ? ' <span class="tag">You</span>' : ''}<br><span class="muted">${esc(str(r.company || 'No company yet', 24))}${r.city ? ' · ' + esc(str(r.city, 20)) : ''}</span></td><td class="num">${LGTAB === 'week' ? lgPct(r.week) : lgPct(r.seasonGrowth)}</td><td class="num">${LGTAB === 'week' ? lgMoney(r) : lgPct(r.week)}${!r.me && r.key && r.value && S && S.phase === 'hq' && SLOT === 'main' && (r.country || 'in') === (S.country || 'in') ? `<br><button class="linkbtn" data-act="offerOpen" data-v="${esc(r.key)}">Make an offer</button>` : ''}${!r.me && r.key ? `<br><button class="linkbtn" data-act="duelSet" data-v="${esc(r.key)}">${DUEL() && DUEL().key === r.key ? 'Your rival' : 'Make your rival'}</button>` : ''}</td></tr>`).join('')}</tbody></table>`;
+  const tbl = `<table class="hof lg"><thead><tr><th>#</th><th>Founder</th><th class="num">Growth</th><th class="num">${LGTAB === 'week' ? 'Value' : 'This week'}</th></tr></thead><tbody>${rows.map((r: any, k: any) => `<tr class="${r.me ? 'me' : ''}"><td>${k + 1}</td><td><b>${esc(str(r.name, 24))}</b>${r.me ? ' <span class="tag">You</span>' : ''}<br><span class="muted">${esc(str(r.company || 'No company yet', 24))}${r.city ? ' · ' + esc(str(r.city, 20)) : ''}</span></td><td class="num">${LGTAB === 'week' ? lgPct(r.week) : lgPct(r.seasonGrowth)}</td><td class="num">${LGTAB === 'week' ? lgMoney(r) : lgPct(r.week)}${!r.me && r.key && r.value && S && S.phase === 'hq' && SLOT === 'main' && (r.country || 'in') === (S.country || 'in') ? `<br><button class="linkbtn" data-act="offerOpen" data-v="${esc(r.key)}">Make an offer</button>` : ''}${!r.me && r.key && (duel || match?.key !== r.key) ? `<br><button class="linkbtn" data-act="duelSet" data-v="${esc(r.key)}">${DUEL() && DUEL().key === r.key ? 'Your rival' : 'Make your rival'}</button>` : ''}</td></tr>`).join('')}</tbody></table>`;
   const note = `<p class="muted">${LGTAB === 'week' ? 'Ranked by how much each company’s value grew since Monday, so small companies can beat big ones. New companies count from their first month, while still in the garage.' : 'Ranked by how much each company’s value grew since this four-week season started. Everyone starts again when the season resets.'}</p>`;
   const leave =
     LGLEAVE === l.id
       ? `<div class="lg-confirm"><p>Leave ${esc(l.name)}?${l.mine && l.members > 1 ? ' The longest-standing member will run it.' : ''}</p><button class="btn bad sm" data-act="lg_leave_yes">Leave</button> <button class="btn alt sm" data-act="lg_leave_no">Stay</button></div>`
       : `<button class="linkbtn" data-act="lg_leave" data-v="${esc(l.id)}">Leave this league</button>`;
-  return `${tabs}${head}${win}${sw}${tbl}${note}<details class="lg-more"><summary>Join or start another league</summary>${forms}</details><div class="lg-foot">${leave}<button class="btn alt" data-act="close">Close</button></div>`;
+  return `${tabs}${head}${win}${sw}${comparison}${tbl}${note}<details class="lg-more"><summary>Join or start another league</summary>${forms}</details><div class="lg-foot">${leave}<button class="btn alt" data-act="close">Close</button></div>`;
 }
 function leagueHTML() {
   const c = vcity(),
