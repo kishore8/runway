@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { founderFocus, cashReview } from '../lib/client/founder-focus.ts';
+
+const base = { mi: 10, clim: true, morale: 55 };
+const need = { say: 'Almost full', why: 'You are at 97% of capacity.' };
+const person = { id: 'p1', n: 'Chirag', pr: { due: 11, what: 'the lead on our next launch' } };
+const msg = { pid: 'p1', prDue: 1, exp: 13, c: [{}] };
+test('healthy campus uses the actual need, and has no invented problem when healthy', () => {
+  assert.equal(founderFocus(base, 99), null);
+  assert.equal(founderFocus(base, 6, need)?.title, need.say);
+  assert.equal(founderFocus(base, 3, need)?.page, 'depts');
+  assert.equal(founderFocus(base, 2.99, need)?.action, 'fin');
+});
+test('burnout follows the sustained low morale counter and clears on recovery', () => {
+  const low = { ...base, morale: 12, lowM: 8 };
+  assert.match(founderFocus(low, 5, need)!.detail, /1 more month,/);
+  assert.equal(founderFocus(low, 0.9, need)?.action, 'fin');
+  assert.equal(founderFocus({ ...low, morale: 13 }, 6), null);
+  assert.equal(founderFocus({ ...low, clim: false }, 6), null);
+  assert.equal(founderFocus({ ...low, lowM: 0 }, 6), null);
+});
+test('a promise points to people before it is due and to the inbox only with a live decision', () => {
+  const s = { ...base, ppl: [person] };
+  assert.equal(founderFocus(s, 6)?.page, 'people');
+  assert.equal(founderFocus({ ...s, mi: 9 }, 6), null);
+  const due = { ...s, mi: 11, inbox: [msg] };
+  assert.equal(founderFocus(due, 6)?.action, 'inbox');
+  assert.match(founderFocus(due, 6)!.title, /Chirag/);
+  for (const change of [{ ans: 0 }, { res: true }, { exp: 10 }, { prDue: 0 }, { pid: 'elsewhere' }])
+    assert.equal(founderFocus({ ...due, inbox: [{ ...msg, ...change }] }, 6), null);
+  assert.equal(founderFocus({ ...due, ppl: [{ ...person, gone: true }] }, 6), null);
+});
+test('the earliest open promise comes first without reordering the save', () => {
+  const s = {
+    ...base,
+    mi: 11,
+    ppl: [person, { ...person, n: 'Meera', id: 'p2' }],
+    inbox: [msg, { ...msg, pid: 'p2', exp: 12 }],
+  };
+  assert.match(founderFocus(s, 5)!.title, /Meera/);
+  assert.equal(s.inbox[0].pid, 'p1');
+});
+test('a zero-budget garage still has an editable plan and no premature funding or sale prompt', () => {
+  const review = cashReview(false, false, false);
+  assert.match(review.buttons, /data-act="finTab" data-v="plan"/);
+  assert.doesNotMatch(review.buttons, /exit|cfoFix|raise/);
+  assert.equal(review.note, '');
+});
+test('reviewing an existing round is only offered when one exists', () => {
+  assert.match(cashReview(true, true, false).buttons, /data-act="raise"/);
+  assert.doesNotMatch(cashReview(true, false, false).buttons, /data-act="raise"/);
+  assert.equal(cashReview(true, false, true).note, '');
+});
