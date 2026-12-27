@@ -1,0 +1,77 @@
+/** Read-only campus priorities. Use the server's open messages and month count. */
+type FocusState = {
+  mi: number;
+  morale: number;
+  clim?: unknown;
+  lowM?: number;
+  ppl?: { id: string | number; n: string; gone?: unknown; pr?: { due: number; what: string } }[];
+  inbox?: { pid?: string | number; prDue?: unknown; c?: unknown; res?: unknown; ans?: unknown; exp?: number }[];
+};
+
+type Focus = {
+  title: string;
+  detail: string;
+  action: 'inbox' | 'fin' | 'depts';
+  page?: 'people' | 'depts';
+  link: string;
+};
+
+export function founderFocus(s: FocusState, runway: number, need?: { say: string; why: string }): Focus | null {
+  const low = s.clim && s.morale <= 12 ? s.lowM || 0 : 0;
+  const cash: Focus = {
+    title: runway < 1 ? 'Less than a month of cash' : 'Under 3 months of cash',
+    detail: 'Check your monthly costs before committing to another hire or building.',
+    action: 'fin',
+    link: 'Review finances',
+  };
+  if (runway < 1) return cash;
+  if (low > 0) {
+    const left = Math.max(1, 9 - low);
+    return {
+      title: 'Morale at ' + Math.floor(s.morale) + '/100',
+      detail: 'At 12 or below for ' + left + ' more ' + (left === 1 ? 'month' : 'months') + ', burnout ends this run.',
+      action: 'depts',
+      page: 'depts',
+      link: 'Check team health',
+    };
+  }
+  const people = s.ppl || [];
+  const pending = (s.inbox || [])
+    .filter((m) => m.prDue && m.c && !m.res && m.ans == null && (m.exp == null || m.exp >= s.mi))
+    .sort((a, b) => (a.exp ?? Infinity) - (b.exp ?? Infinity));
+  for (const message of pending) {
+    const person = people.find((p) => !p.gone && p.id === message.pid);
+    if (person?.pr)
+      return {
+        title: person.n + ' is waiting',
+        detail: 'You promised ' + person.pr.what + '.',
+        action: 'inbox',
+        link: 'Read message',
+      };
+  }
+  if (runway < 3) return cash;
+  const soon = people.find((p) => !p.gone && p.pr?.due === s.mi + 1);
+  if (soon?.pr)
+    return {
+      title: 'Your promise to ' + soon.n,
+      detail: 'Due next month · ' + soon.pr.what,
+      action: 'depts',
+      page: 'people',
+      link: 'View people',
+    };
+  return need
+    ? { title: need.say, detail: need.why, action: 'depts', page: 'depts', link: 'Review departments' }
+    : null;
+}
+
+/** Advice always leads to a review screen. No money changes hands on the first tap. */
+export function cashReview(hq: boolean, activeRound: boolean, listed: boolean) {
+  const plan = '<button class="btn alt sm" data-act="finTab" data-v="plan">Review pricing and spending</button>';
+  const round = hq && activeRound ? '<button class="btn alt sm" data-act="raise">Review current round</button>' : '';
+  const note = round
+    ? 'Check the round in progress before counting on new cash.'
+    : hq && !listed
+      ? 'Check your next funding milestone in the overview panel.'
+      : '';
+  return { buttons: plan + round, note };
+}
