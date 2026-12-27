@@ -5,7 +5,7 @@ import { requireUser } from '@/lib/supabase/server';
 import { loadActive, saveGame, logAction, forClient } from '@/lib/game/store';
 import { slotOf } from '@/lib/game/slot';
 import { advance, moveTarget, applyAiMove } from '@/lib/engine/core';
-import { judgeMove, spendAi } from '@/lib/ai/gm';
+import { aiEnabled, judgeMove, spendAi } from '@/lib/ai/gm';
 import { spendWildcard, refundWildcard } from '@/lib/game/liveops';
 import { limited } from '@/lib/http/rate';
 
@@ -31,6 +31,7 @@ export async function POST(req: Request) {
   const msgId = body.data.id;
   const target = moveTarget(state, msgId);
   if (!target) return NextResponse.json({ error: 'nothing to respond to right now' }, { status: 400 });
+  if (!aiEnabled()) return NextResponse.json({ error: 'Your own moves are resting for now. Nothing was used up: pick one of the options.' }, { status: 503 });
   if (!(await spendWildcard(user.id))) return NextResponse.json({ error: 'no wildcards left today', code: 'no_wildcards' }, { status: 429 });
   if (!(await spendAi(user.id))) {
     await refundWildcard(user.id);
@@ -42,6 +43,7 @@ export async function POST(req: Request) {
     result = await judgeMove(state, target, body.data.text);
   } catch {
     await refundWildcard(user.id);
+    if (!aiEnabled()) return NextResponse.json({ error: 'Your own moves are resting for now. Nothing was used up: pick one of the options.' }, { status: 503 });
     return NextResponse.json({ error: 'That did not go through. Nothing was used up and your words are still there. Try again, or pick an option.' }, { status: 502 });
   }
   let saveRow = row;

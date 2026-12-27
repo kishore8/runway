@@ -7,6 +7,7 @@ import { aiContext, type GameState } from '@/lib/engine/core';
 import { judgePrompt, type MoveTarget } from './move-rules.ts';
 import { FX_KEYS, REPLY_KEYS, keepFx } from './fence.ts';
 import { track } from '@/lib/ops/track';
+import { keyWorks, noteFailure, noteSuccess } from './key-guard.ts';
 
 /* The SDK default is a 10-minute timeout with 2 retries, far past the routes' 30-second limit
    (game/move maxDuration 30; game/action waits on generateEvent before saving). Fail fast instead,
@@ -34,7 +35,7 @@ const GLOBAL_DAILY = Number(process.env.AI_GLOBAL_DAILY || 5000);
 
 /** Counts one AI call against the player's daily budget. Returns false when the budget is used up. */
 export async function spendAi(userId: string): Promise<boolean> {
-  if (!client) return false;
+  if (!aiEnabled()) return false;
   const { data, error } = await adminClient().rpc('bump_ai_usage', { p_user: userId });
   // the player's own limit comes first: a refused call must not use up the allowance everyone shares
   if (error || !(Number(data) <= DAILY)) return false;
@@ -58,11 +59,13 @@ async function ask(prompt: string, what = 'gm'): Promise<unknown> {
       thinking: { type: 'disabled' },
       messages: [{ role: 'user', content: prompt }],
     });
+    noteSuccess();
     const u: any = res.usage || {};
     track('ai_call', what, '', null, { input: u.input_tokens || 0, output: u.output_tokens || 0, cached: u.cache_read_input_tokens || 0, stop: res.stop_reason });
     const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
     return extractJson(text);
   } catch (e: any) {
+    noteFailure(e);
     track('ai_fail', what, `${e?.status || ''} ${String(e?.message || e)}`.trim());
     throw e;
   }
@@ -96,7 +99,8 @@ export async function judgeMove(state: GameState, target: MoveTarget, move: stri
   return { t: m.text, fx: m.fx, verdict: m.verdict, ...(target.ask === 'cofounder' ? { joins: m.joins === true, stake: m.stake } : {}) };
 }
 
-export const aiEnabled = () => !!client;
+/** A key is set, and it was not refused in the last ten minutes. */
+export const aiEnabled = () => !!client && keyWorks();
 
 const LiveEvent = z.object({ headline: z.string().min(5).max(200), source_url: z.string().url().max(500).optional() }).merge(Card);
 

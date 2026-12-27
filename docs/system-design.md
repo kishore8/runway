@@ -73,8 +73,8 @@ the errors on the health page (`app/admin/health/page.tsx`).
    (https://vercel.com/docs/plans/hobby). Every move is a function call. `SECURITY.md` already lists Supabase Pro as
    needed before real players: a free project pauses after a week without traffic, holds 500 MB and has no daily
    backups. This page's author could not see which Supabase plan the project is on.
-2. **Distance between the server and the database.** Functions run in Tokyo (`vercel.json`). If the database is
-   elsewhere, each of the three trips pays for the distance. `load` and `save` in the timing header now show it:
+2. **Distance between the server and the database.** Functions run in Tokyo (`vercel.json`), and on
+   27 December 2026 the database's address was in Amazon's Tokyo range too, so they are together. If one of them moves, each of the three trips pays for the distance. `load` and `save` in the timing header now show it:
    a few milliseconds each means the same region, 100 or more means it is far.
 3. **The sign-in check on every request.** `middleware.ts` asks Supabase Auth over the network each time (`auth`
    in the timing header). Supabase's signing keys allow the check to be done locally (`getClaims`). The cost of
