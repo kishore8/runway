@@ -9788,20 +9788,26 @@ function stuckHTML(t: string, why: string, free: number) {
         : ''
   }</p></div>`;
 }
+/* ---------- One live priority on the campus and its opening screen ---------- */
+import { founderFocus, cashReview, filingQueue, handOver, quickFiling } from './founder-focus.ts';
+function campusFocus() {
+  let first;
+  try {
+    first = E.needSpots()?.[0];
+  } catch {}
+  return founderFocus(S, E.runwayM(), first);
+}
 function nowHTML() {
   if (!S || S.phase !== 'hq') return '';
-  let nd: any[] = [];
-  try {
-    nd = E.needSpots() || [];
-  } catch (e) {}
-  if (!nd.length) return '';
+  const focus = campusFocus();
+  if (!focus) return '';
   /* the same two needs come back every month in a grown company: offer to hand them over, where they are read */
   const O = E.ordersInfo(),
     hand =
       !O.hire && !O.build && hqL() >= 5 && S.clim
         ? '<button class="now-item" data-act="ordersOn"><span>The same upkeep, every month. Your team can do it and keep nine months of cash.</span><b>Let the team handle hiring and upgrades</b></button>'
         : '';
-  return `<div class="now-strip" role="status"><span class="now-h">Right now</span>${hand}${nd.map((x: any) => `<button class="now-item" data-act="depts"><b>${esc(x.say)}</b><span>${esc(x.why)}</span></button>`).join('')}</div>`;
+  return `<div class="now-strip" role="status"><button class="now-item" data-act="${focus.action}" data-v="${focus.page || ''}"><b>${esc(focus.title)}</b><span>${esc(focus.detail)}</span><span>${focus.link} →</span></button>${hand}</div>`;
 }
 function hudHTML() {
   const ph = S.phase;
@@ -10310,18 +10316,48 @@ function garageTeam() {
     .join('')}
  </details>`;
 }
-/* ---------- first garage filings ---------- */
-function garageFiling(task: any, id: string, due: string) {
-  const waiting = pend(id);
-  const label = waiting ? 'Awaiting approval' : id === due ? 'Due now' : 'Required first';
-  if (!waiting && S.country === 'in' && (id === 'dsc' || id === 'name') && !task.mo && S.cash >= regCost(task)) {
-    const cost = regCost(task);
-    return `<div class="story"><b>${id === 'dsc' ? 'Digital signature' : 'Company name approval'}</b>
-   <p>${esc(task.game)} Cash after filing · ${money(S.cash - cost)}</p>
-   <div class="row"><button class="btn sm" data-act="file" data-v="${id}">File · ${money(cost)}</button>
-   <button class="btn alt sm" data-act="reg" data-v="${id}">Details &amp; quiz</button></div></div>`;
+/* ---------- One ready filing, using the same fee and action as the full form ---------- */
+function nextFiling(playbook = false) {
+  const due = dueList();
+  if (!due.length || (S.phase !== 'garage' && S.phase !== 'hq')) return '';
+  const shown = playbook ? [] : E.garageInspections().map((r) => firstMissing(r.id));
+  const { ready, waiting } = filingQueue(due, firstMissing, pend, shown);
+  const id = ready[0] || waiting[0];
+  const task = id && RG(id);
+  if (!task) return '';
+  const cost = regCost(task);
+  const available = !done(id) && !pend(id) && (task.req || []).every(done);
+  const name = id === 'dsc' ? 'Digital signature' : id === 'name' ? 'Company name approval' : task.name;
+  /* several routine forms at once are the CA's work, not the founder's: the same fees, one tap, and no quiz to learn from */
+  const all = handOver(
+    S.country,
+    ready,
+    S.cash,
+    (x) => regCost(RG(x)),
+    (x) => !done(x) && !pend(x) && (RG(x).req || []).every(done),
+  );
+  if (all)
+    return `<div class="story"><b>${all.ids.length} forms are ready</b>
+   <p>${esc(all.ids.map((x) => RG(x).name).join(', '))}.</p>
+   <p>Your CA can file them together. Cash after filing · ${money(S.cash - all.bill)}</p>
+   <div class="row"><button class="btn sm" data-act="fileAll" data-v="${esc(all.ids.join(','))}">Hand them to your CA · ${all.bill ? money(all.bill) : 'free'}</button>
+   <button class="btn alt sm" data-act="reg" data-v="${esc(all.ids[0])}">Do them yourself, with the quizzes</button></div></div>`;
+  if (quickFiling(S.country, id, S.cash, cost, available)) {
+    const wait = task.mo ? ` · Approval in ${task.mo} game month${task.mo === 1 ? '' : 's'}` : '';
+    return `<div class="story"><b>${esc(name)}</b>
+   <p>${esc(task.game)} Cash after filing · ${money(S.cash - cost)}${wait}</p>
+   <div class="row"><button class="btn sm" data-act="file" data-v="${esc(id)}">${task.mo ? 'Apply' : 'File'} · ${cost ? money(cost) : 'free'}</button>
+   <button class="btn alt sm" data-act="reg" data-v="${esc(id)}">Details &amp; quiz</button></div></div>`;
   }
-  return `<button class="filing-next" data-act="reg" data-v="${esc(id)}">${label} · ${esc(task.name)}</button>`;
+  const label = pend(id)
+    ? regStatus(task)[0]
+    : id === 'incorp'
+      ? 'Choose a structure'
+      : isDue(task)
+        ? 'Due now'
+        : 'Required first';
+  const gap = available && id !== 'incorp' && S.cash < cost ? ' · Short by ' + money(cost - S.cash) : '';
+  return `<button class="filing-next" data-act="reg" data-v="${esc(id)}">${esc(label)} · ${esc(name)}${gap}</button>`;
 }
 /* a dollar business's month: how much was invoiced in dollars and at what rate (sector-profile.ts) */
 function fxNote(r: any) {
@@ -10332,9 +10368,7 @@ function fxNote(r: any) {
 function monthResult(o: any, action: string) {
   const r = lastRec(),
     delta = r ? r.end - r.start : null;
-  const due = dueList()[0],
-    first = due ? firstMissing(due.id) : null;
-  const task = first && RG(first);
+  const filing = nextFiling();
   const n = o.rep.nu - (o.rep.churn || 0);
   /* the race to the campus: what happened and the road on one side, the three ways to spend the next month on the other */
   const race = raceHere();
@@ -10344,7 +10378,8 @@ function monthResult(o: any, action: string) {
       `<div class="result-kicker muted">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div><h2>${esc(o.t)}</h2>${o.luck ? `<p class="story-copy">${esc(o.luck)}</p>` : ''}${streetLine(homeNow(), turfKit)}${raceRoad(race, S.co, turfKit, !!homeNow())}<p class="rc-facts">Revenue ${money(o.rep.rev)} · cash ${delta == null ? '—' : (delta > 0 ? '+' : delta < 0 ? '−' : '') + money(Math.abs(delta))} this month</p>`,
       racePick(race, turfKit),
     )}${inspectionNotice()}${o.rep.pen?.length ? `<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p: any) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
-    <details class="lesson rc-more" data-lesson="race-${S.mi}"><summary>More about this month</summary>${o.read ? `<section class="signs ${o.read.ok ? 'ok' : 'miss'}"><b>${esc(o.read.title)}</b><p>${esc(o.read.text)}</p>${fxChips(o.read.fx)}</section>` : ''}${fxChips(o.fx)}<p>${fmt(o.rep.nu)} new ${esc(U().toLowerCase())} · ${fmt(o.rep.churn || 0)} lost. Net profit ${r ? money(r.net) : '—'}.</p>${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}${garageTeam()}${task && !E.garageInspections().some((x) => firstMissing(x.id) === first) ? garageFiling(task, first, due.id) : ''}${cashLesson(r)}</details>
+    ${filing}
+    <details class="lesson rc-more" data-lesson="race-${S.mi}"><summary>More about this month</summary>${o.read ? `<section class="signs ${o.read.ok ? 'ok' : 'miss'}"><b>${esc(o.read.title)}</b><p>${esc(o.read.text)}</p>${fxChips(o.read.fx)}</section>` : ''}${fxChips(o.fx)}<p>${fmt(o.rep.nu)} new ${esc(U().toLowerCase())} · ${fmt(o.rep.churn || 0)} lost. Net profit ${r ? money(r.net) : '—'}.</p>${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}${garageTeam()}${cashLesson(r)}</details>
   </div>`;
   return `<div class="panel month-result">
   <div class="result-kicker">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div>
@@ -10364,7 +10399,7 @@ function monthResult(o: any, action: string) {
   ${S.cash < 0 ? '<p class="red">You are out of cash.</p>' : S.morale <= 0 ? '<p class="red">You have run out of energy.</p>' : ''}
   ${inspectionNotice()}
   ${garageTeam()}
-  ${task && !E.garageInspections().some((r) => firstMissing(r.id) === first) ? garageFiling(task, first, due.id) : ''}
+  ${filing}
   ${S.mi !== 1 ? `<div class="result-next">${action}</div>` : ''}
   ${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}
   ${cashLesson(r)}
@@ -12657,7 +12692,7 @@ function cfoTips() {
     ]);
   const one = ([k, t, d]: string[]) => `<div class="tip ${k}"><b>${esc(t)}</b><p>${esc(d)}</p></div>`,
     rest = seen.slice(1, 3);
-  return `<section class="cfo-sec cfo-tips"><h3>What ${esc(E.advisor().replace(/^Your /, 'your '))} sees <small>in your latest numbers</small></h3>${one(seen[0])}${
+  return `<section class="cfo-sec cfo-tips"><h3>What ${esc(E.advisor().replace(/^Your /, 'your '))} sees <small>in your latest numbers</small></h3>${one(seen[0])}${rw < 6 || ri?.k === 'thin' ? cashReview(S.phase === 'hq', !!S.fr, !!S.listed).buttons : ''}${
     rest.length
       ? `<details class="fold"><summary><b>${rest.length} more</b><span>${esc(rest.map((x) => x[1]).join(' · '))}</span></summary>${rest.map(one).join('')}</details>`
       : ''
@@ -16456,15 +16491,16 @@ function renderModal() {
       ME && !ME.guest
         ? competeHTML()
         : `<h2>Compete</h2><p>Race your friends: start a league, share the link, and see who grows their company fastest each season.</p><p class="muted">Save your progress with a free account to join leagues.</p><div class="row"><a class="btn" href="/login">Create a free account</a><button class="btn alt" data-act="close">Not now</button></div>`;
-  else if (M.k === 'unlock')
+  else if (M.k === 'unlock') {
+    const focus = campusFocus();
     h = `<h2>${esc(S.co)} has a campus</h2>${campusKeys(S, esc, money)}${storyVoice('campus')}
- <p>Start with capacity. Your team can only sell what your business can serve. Upgrade HQ when you need more desks or higher building levels.</p>
+ <p>${focus ? '<b>' + esc(focus.title) + '</b> · ' + esc(focus.detail) : 'Open your HQ to see how many people you can hire and which buildings you can upgrade.'}</p>
  <div class="row sheet-go"><button class="btn" data-act="close">Explore campus</button></div>
  <details class="lesson"><summary>How to grow from here</summary>
  <p>Collect from sales and marketing buildings. Watch the capacity of ${esc(bname('farm'))} before spending more on growth.</p>
  <p>New hires serve notice before they join. Allow for their monthly payroll. Check the Playbook for filings.</p>
  <p>Investor rounds can fund new cities but reduce ownership. You can also build toward a sale, a profitable handover or market leadership.</p></details>`;
-  else if (M.k === 'goal')
+  } else if (M.k === 'goal')
     h = `${film ? '' : turningPoint('round', M.raise)}<h2>${esc(M.g.n)} closed!</h2>${storyVoice('stage-' + S.goal)}<p>${M.inv ? esc(M.inv) + ' wired' : 'Investors wired'} ${money(M.raise)}${M.govt ? ' as a convertible debenture (it converts to shares at your next priced round)' : ` at a ${money(M.v)} post-money valuation`}. You now own ${S.own}%.</p>${M.down ? '<p class="red">This was a down round. Anti-dilution clauses moved some of your shares to earlier investors.</p>' : ''}${S.cap ? `<button class="btn alt sm" data-act="captable">See the cap table</button>` : ''}${M.v >= UNICORN ? '<p><b>You are officially a unicorn.</b></p>' : ''}<p class="muted">Spend it on people, cities, capacity and defence. Bigger rivals are coming.</p><div class="row"><button class="btn" data-act="close">Back to campus</button></div>`;
   else if (M.k === 'pitch') {
     const q = M.qs[M.step];
@@ -16633,7 +16669,7 @@ function renderModal() {
     h = buildingsHTML(M);
   } else if (M.k === 'playbook') {
     const groups = [...new Set(REGS.map((r) => r.stage))];
-    h = `<h2>The Founder's Playbook</h2><p>How to set up a ${esc(/^[A-Z]{2,}/.test(sec().name) ? sec().name : sec().name.toLowerCase())} business in India, in the order most founders do it. Tap any step to see the portal, the documents and the cost.</p>
+    h = `<h2>The Founder's Playbook</h2>${nextFiling(true)}<p>How to set up a ${esc(/^[A-Z]{2,}/.test(sec().name) ? sec().name : sec().name.toLowerCase())} business in India, in the order most founders do it. Tap any step to see the portal, the documents and the cost.</p>
   ${groups
     .map((g) => {
       const rs = REGS.filter((r) => r.stage === g && rel(r));
@@ -18287,8 +18323,12 @@ const A: any = {
   file: (v: any) => {
     const [a, b] = String(v).split('|');
     const quiz = !!document.querySelector('#filingQuiz:checked');
-    LM = null;
+    if (LM?.k !== 'playbook') LM = null;
     send({ type: 'file', id: a, on: quiz, ...(b ? { v: b } : {}) });
+  },
+  fileAll: async (v: any) => {
+    if (LM?.k !== 'playbook') LM = null;
+    for (const id of String(v).split(',')) await send({ type: 'file', id, on: false });
   },
   ans: (v: any) => send({ type: 'ans', i: +v }),
   scene: (v: any) => send({ type: 'scene', i: +v }),
@@ -19120,8 +19160,12 @@ const A: any = {
     LM = { k: 'ops' };
     renderModal();
   },
-  depts: () => {
+  depts: (page?: string) => {
     lookFirst();
+    if (page === 'depts' || page === 'people') {
+      COTAB = 'depts';
+      COPAGE = page;
+    }
     LM = { k: 'depts' };
     renderModal();
   },
