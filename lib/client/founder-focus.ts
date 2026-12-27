@@ -20,7 +20,7 @@ export function founderFocus(s: FocusState, runway: number, need?: { say: string
   const low = s.clim && s.morale <= 12 ? s.lowM || 0 : 0;
   const cash: Focus = {
     title: runway < 1 ? 'Less than a month of cash' : 'Under 3 months of cash',
-    detail: 'Check your monthly costs before committing to another hire or building.',
+    detail: runway < 1 ? 'The bank holds less than one month of costs.' : 'At this pace the account is empty before the next quarter ends.',
     action: 'fin',
     link: 'Review finances',
   };
@@ -99,4 +99,16 @@ export function filingQueue(
 const routine = new Set(['dsc', 'name', 'bank', 'post', 'gst', 'se', 'pt', 'fssai', 'lm', 'iec', 'esi', 'epf']);
 export function quickFiling(country: string, id: string, cash: number, fee: number, available: boolean) {
   return country === 'in' && routine.has(id) && available && Number.isFinite(fee) && fee >= 0 && cash >= fee;
+}
+/** The routine steps that are ready and that the bank can pay for together, in order. One is not worth handing over. */
+export function handOver(country: string, ready: string[], cash: number, fee: (id: string) => number, available: (id: string) => boolean) {
+  const ids: string[] = [];
+  let bill = 0;
+  for (const id of ready) {
+    const cost = fee(id);
+    if (!quickFiling(country, id, cash - bill, cost, available(id))) continue;
+    ids.push(id);
+    bill += cost;
+  }
+  return ids.length > 1 ? { ids, bill } : null;
 }

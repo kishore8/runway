@@ -9778,7 +9778,7 @@ function stuckHTML(t: string, why: string, free: number) {
   }</p></div>`;
 }
 /* ---------- One live priority on the campus and its opening screen ---------- */
-import { founderFocus, cashReview, filingQueue, quickFiling } from './founder-focus.ts';
+import { founderFocus, cashReview, filingQueue, handOver, quickFiling } from './founder-focus.ts';
 function campusFocus() {
   let first;
   try {
@@ -10317,10 +10317,23 @@ function nextFiling(playbook = false) {
   const cost = regCost(task);
   const available = !done(id) && !pend(id) && (task.req || []).every(done);
   const name = id === 'dsc' ? 'Digital signature' : id === 'name' ? 'Company name approval' : task.name;
-  const count = playbook && ready.length > 1 ? `<p class="muted">${ready.length} steps ready · one at a time</p>` : '';
+  /* several routine forms at once are the CA's work, not the founder's: the same fees, one tap, and no quiz to learn from */
+  const all = handOver(
+    S.country,
+    ready,
+    S.cash,
+    (x) => regCost(RG(x)),
+    (x) => !done(x) && !pend(x) && (RG(x).req || []).every(done),
+  );
+  if (all)
+    return `<div class="story"><b>${all.ids.length} forms are ready</b>
+   <p>${esc(all.ids.map((x) => RG(x).name).join(', '))}.</p>
+   <p>Your CA can file them together. Cash after filing · ${money(S.cash - all.bill)}</p>
+   <div class="row"><button class="btn sm" data-act="fileAll" data-v="${esc(all.ids.join(','))}">Hand them to your CA · ${all.bill ? money(all.bill) : 'free'}</button>
+   <button class="btn alt sm" data-act="reg" data-v="${esc(all.ids[0])}">Do them yourself, with the quizzes</button></div></div>`;
   if (quickFiling(S.country, id, S.cash, cost, available)) {
     const wait = task.mo ? ` · Approval in ${task.mo} game month${task.mo === 1 ? '' : 's'}` : '';
-    return `${count}<div class="story"><b>${esc(name)}</b>
+    return `<div class="story"><b>${esc(name)}</b>
    <p>${esc(task.game)} Cash after filing · ${money(S.cash - cost)}${wait}</p>
    <div class="row"><button class="btn sm" data-act="file" data-v="${esc(id)}">${task.mo ? 'Apply' : 'File'} · ${cost ? money(cost) : 'free'}</button>
    <button class="btn alt sm" data-act="reg" data-v="${esc(id)}">Details &amp; quiz</button></div></div>`;
@@ -10333,7 +10346,7 @@ function nextFiling(playbook = false) {
         ? 'Due now'
         : 'Required first';
   const gap = available && id !== 'incorp' && S.cash < cost ? ' · Short by ' + money(cost - S.cash) : '';
-  return `${count}<button class="filing-next" data-act="reg" data-v="${esc(id)}">${esc(label)} · ${esc(name)}${gap}</button>`;
+  return `<button class="filing-next" data-act="reg" data-v="${esc(id)}">${esc(label)} · ${esc(name)}${gap}</button>`;
 }
 /* a dollar business's month: how much was invoiced in dollars and at what rate (sector-profile.ts) */
 function fxNote(r: any) {
@@ -18301,6 +18314,10 @@ const A: any = {
     const quiz = !!document.querySelector('#filingQuiz:checked');
     if (LM?.k !== 'playbook') LM = null;
     send({ type: 'file', id: a, on: quiz, ...(b ? { v: b } : {}) });
+  },
+  fileAll: async (v: any) => {
+    if (LM?.k !== 'playbook') LM = null;
+    for (const id of String(v).split(',')) await send({ type: 'file', id, on: false });
   },
   ans: (v: any) => send({ type: 'ans', i: +v }),
   scene: (v: any) => send({ type: 'scene', i: +v }),

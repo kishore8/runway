@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { founderFocus, cashReview, filingQueue, quickFiling } from '../lib/client/founder-focus.ts';
+import { founderFocus, cashReview, filingQueue, quickFiling, handOver } from '../lib/client/founder-focus.ts';
 
 const base = { mi: 10, clim: true, morale: 55 };
 const need = { say: 'Almost full', why: 'You are at 97% of capacity.' };
@@ -67,4 +67,10 @@ test('only affordable, ready routine steps can skip the detail screen', () => {
   assert.equal(quickFiling('in', 'gst', 20000, 2000, false), false);
   assert.equal(quickFiling('us', 'gst', 20000, 2000, true), false);
   for (const id of ['incorp', 'annual', 'tm', 'unknown']) assert.equal(quickFiling('in', id, 500000, 0, true), false);
+});
+test('routine forms go to the CA together, within the bank, and never the ones that need a decision', () => {
+  const fee = (id: string) => ({ gst: 2000, se: 3000, pt: 5000 })[id] ?? 0;
+  assert.deepEqual(handOver('in', ['gst', 'incorp', 'se', 'pt'], 6000, fee, () => true), { ids: ['gst', 'se'], bill: 5000 });
+  assert.equal(handOver('in', ['gst', 'incorp'], 1e6, fee, () => true), null, 'one form is not worth handing over');
+  assert.equal(handOver('us', ['gst', 'se'], 1e6, fee, () => true), null);
 });
