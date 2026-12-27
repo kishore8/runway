@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { founderFocus, cashReview } from '../lib/client/founder-focus.ts';
+import { founderFocus, cashReview, filingQueue, quickFiling } from '../lib/client/founder-focus.ts';
 
 const base = { mi: 10, clim: true, morale: 55 };
 const need = { say: 'Almost full', why: 'You are at 97% of capacity.' };
@@ -51,4 +51,20 @@ test('reviewing an existing round is only offered when one exists', () => {
   assert.match(cashReview(true, true, false).buttons, /data-act="raise"/);
   assert.doesNotMatch(cashReview(true, false, false).buttons, /data-act="raise"/);
   assert.equal(cashReview(true, false, true).note, '');
+});
+
+test('a shared pending prerequisite does not hide independent steps or duplicate inspection notices', () => {
+  const list = ['gst', 'post', 'pt', 'se'].map((id) => ({ id }));
+  const first = (id: string) => (['gst', 'pt'].includes(id) ? 'incorp' : id);
+  const q = filingQueue(list, first, (id) => id === 'incorp', ['se']);
+  assert.deepEqual(q, { ready: ['post'], waiting: ['incorp'] });
+  assert.deepEqual(filingQueue(list, first, () => false).ready, ['incorp', 'post', 'se']);
+});
+test('only affordable, ready routine steps can skip the detail screen', () => {
+  assert.ok(quickFiling('in', 'bank', 0, 0, true));
+  assert.ok(quickFiling('in', 'gst', 2000, 2000, true));
+  assert.equal(quickFiling('in', 'gst', 1999, 2000, true), false);
+  assert.equal(quickFiling('in', 'gst', 20000, 2000, false), false);
+  assert.equal(quickFiling('us', 'gst', 20000, 2000, true), false);
+  for (const id of ['incorp', 'annual', 'tm', 'unknown']) assert.equal(quickFiling('in', id, 500000, 0, true), false);
 });
