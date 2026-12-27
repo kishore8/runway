@@ -744,3 +744,16 @@ body.stage #below .referral-actions [data-act=next]{position:static;box-shadow:0
 .modal .sheet>.btn:last-child::before{content:'';position:absolute;inset:-34px -4px 100%;background:linear-gradient(#13213800,#132138);pointer-events:none}
 /* clear of the close button */
 #sheet h2+.mind{margin-top:20px}
+
+/* Milestones follow the company's own history. Keep Continue available immediately. */
+.rw-trail{list-style:none;margin:16px 0 12px;padding:0;display:flex;justify-content:center;gap:6px;color:#d5e2f6;text-align:center}
+.rw-trail li{position:relative;flex:1;min-width:0;padding:10px 3px 0;border-top:1px solid #7da0c7;font:600 12px/1.35 var(--fb);overflow-wrap:anywhere}
+.rw-trail li:before{content:"";position:absolute;top:-4px;left:calc(50% - 4px);width:8px;height:8px;background:#a9c9ee;border-radius:50%}
+.rw-trail li:last-child{color:#ffda8e;border-color:currentColor}
+.rw-trail li:last-child:before{background:currentColor;box-shadow:0 0 12px #ffc86c}
+@media(prefers-reduced-motion:no-preference){
+ .rw-trail li{animation:rwChapter .38s ease-out .18s both}
+ .rw-trail li:nth-child(2){animation-delay:.55s}
+ .rw-trail li:nth-child(3){animation-delay:.92s}
+ @keyframes rwChapter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
