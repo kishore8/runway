@@ -9777,20 +9777,26 @@ function stuckHTML(t: string, why: string, free: number) {
         : ''
   }</p></div>`;
 }
+/* ---------- One live priority on the campus and its opening screen ---------- */
+import { founderFocus, cashReview } from './founder-focus.ts';
+function campusFocus() {
+  let first;
+  try {
+    first = E.needSpots()?.[0];
+  } catch {}
+  return founderFocus(S, E.runwayM(), first);
+}
 function nowHTML() {
   if (!S || S.phase !== 'hq') return '';
-  let nd: any[] = [];
-  try {
-    nd = E.needSpots() || [];
-  } catch (e) {}
-  if (!nd.length) return '';
+  const focus = campusFocus();
+  if (!focus) return '';
   /* the same two needs come back every month in a grown company: offer to hand them over, where they are read */
   const O = E.ordersInfo(),
     hand =
       !O.hire && !O.build && hqL() >= 5 && S.clim
         ? '<button class="now-item" data-act="ordersOn"><span>The same upkeep, every month. Your team can do it and keep nine months of cash.</span><b>Let the team handle hiring and upgrades</b></button>'
         : '';
-  return `<div class="now-strip" role="status"><span class="now-h">Right now</span>${hand}${nd.map((x: any) => `<button class="now-item" data-act="depts"><b>${esc(x.say)}</b><span>${esc(x.why)}</span></button>`).join('')}</div>`;
+  return `<div class="now-strip" role="status"><button class="now-item" data-act="${focus.action}" data-v="${focus.page || ''}"><b>${esc(focus.title)}</b><span>${esc(focus.detail)}</span><span>${focus.link} →</span></button>${hand}</div>`;
 }
 function hudHTML() {
   const ph = S.phase;
@@ -10333,6 +10339,8 @@ function monthResult(o: any, action: string) {
   const due = dueList()[0],
     first = due ? firstMissing(due.id) : null;
   const task = first && RG(first);
+  const filing =
+    task && !E.garageInspections().some((r) => firstMissing(r.id) === first) ? garageFiling(task, first, due.id) : '';
   const n = o.rep.nu - (o.rep.churn || 0);
   /* the race to the campus: what happened and the road on one side, the three ways to spend the next month on the other */
   const race = raceHere();
@@ -10342,7 +10350,8 @@ function monthResult(o: any, action: string) {
       `<div class="result-kicker muted">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div><h2>${esc(o.t)}</h2>${o.luck ? `<p class="story-copy">${esc(o.luck)}</p>` : ''}${streetLine(homeNow(), turfKit)}${raceRoad(race, S.co, turfKit, !!homeNow())}<p class="rc-facts">Revenue ${money(o.rep.rev)} · cash ${delta == null ? '—' : (delta > 0 ? '+' : delta < 0 ? '−' : '') + money(Math.abs(delta))} this month</p>`,
       racePick(race, turfKit),
     )}${inspectionNotice()}${o.rep.pen?.length ? `<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p: any) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
-    <details class="lesson rc-more" data-lesson="race-${S.mi}"><summary>More about this month</summary>${o.read ? `<section class="signs ${o.read.ok ? 'ok' : 'miss'}"><b>${esc(o.read.title)}</b><p>${esc(o.read.text)}</p>${fxChips(o.read.fx)}</section>` : ''}${fxChips(o.fx)}<p>${fmt(o.rep.nu)} new ${esc(U().toLowerCase())} · ${fmt(o.rep.churn || 0)} lost. Net profit ${r ? money(r.net) : '—'}.</p>${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}${garageTeam()}${task && !E.garageInspections().some((x) => firstMissing(x.id) === first) ? garageFiling(task, first, due.id) : ''}${cashLesson(r)}</details>
+    ${filing}
+    <details class="lesson rc-more" data-lesson="race-${S.mi}"><summary>More about this month</summary>${o.read ? `<section class="signs ${o.read.ok ? 'ok' : 'miss'}"><b>${esc(o.read.title)}</b><p>${esc(o.read.text)}</p>${fxChips(o.read.fx)}</section>` : ''}${fxChips(o.fx)}<p>${fmt(o.rep.nu)} new ${esc(U().toLowerCase())} · ${fmt(o.rep.churn || 0)} lost. Net profit ${r ? money(r.net) : '—'}.</p>${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}${garageTeam()}${cashLesson(r)}</details>
   </div>`;
   return `<div class="panel month-result">
   <div class="result-kicker">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div>
@@ -10362,7 +10371,7 @@ function monthResult(o: any, action: string) {
   ${S.cash < 0 ? '<p class="red">You are out of cash.</p>' : S.morale <= 0 ? '<p class="red">You have run out of energy.</p>' : ''}
   ${inspectionNotice()}
   ${garageTeam()}
-  ${task && !E.garageInspections().some((r) => firstMissing(r.id) === first) ? garageFiling(task, first, due.id) : ''}
+  ${filing}
   ${S.mi !== 1 ? `<div class="result-next">${action}</div>` : ''}
   ${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}
   ${cashLesson(r)}
@@ -12389,7 +12398,7 @@ function nudgeHTML() {
   /* a company in its first months has nothing to sell yet: talk about the cash, not about a buyer */
   const buyer = m > 0 && E.sellOpen() && !(S.phase === 'garage' && (S.mi || 0) < 6);
   if (rw < 6)
-    return `<div class="story warn"><b>${rw < 3 ? 'Under 3 months of cash left' : runwayLabel(rw) + ' of cash left'}</b><p>${esc(E.advisor())} has suggestions in Finances: cut spending, change prices${buyer ? ', raise money, or see what a buyer would pay' : ' or raise money'}.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${buyer ? '<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>' : ''}</div></div>`;
+    return `<div class="story warn"><b>${rw < 3 ? 'Under 3 months of cash left' : runwayLabel(rw) + ' of cash left'}</b><p>${esc(E.advisor())} can help you check costs and adjust pricing in the Plan tab.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${buyer ? '<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>' : ''}</div></div>`;
   if (rw < 12 && m > 0 && mo < 0.01 && (S.mi || 0) > 6)
     return `<div class="story"><b>Growth has stalled</b><p>${esc(E.advisor())} has ideas in Finances. If it doesn't turn around, selling while you still have cash gets a better price.</p><div class="row"><button class="btn alt sm" data-act="fin">Open Finances</button>${E.sellOpen() ? '<button class="btn alt sm" data-act="exitOpen">Explore a sale</button>' : ''}</div></div>`;
   return '';
@@ -12620,9 +12629,10 @@ function cfoTips() {
     mo = mom() || 0,
     tips = [],
     B = (lbl: any, v: any) => `<button class="btn alt sm" data-act="cfoFix" data-v="${v}">${esc(lbl)}</button>`;
-  const canSell = (S.phase === 'garage' || S.phase === 'hq') && !S.listed,
+  const review = cashReview(S.phase === 'hq', !!S.fr, !!S.listed),
+    canSell = m > 0 && E.sellOpen() && !(S.phase === 'garage' && (S.mi || 0) < 6),
     sell = canSell ? B('Explore a sale', 'exit') : '',
-    net = E.netBurn(),
+    net = E.netBurn() + E.fundingPreview().debt,
     up10 = Math.min(1.5, Math.round((L.price + 0.1) * 100) / 100);
   {
     let ri = null;
@@ -12634,22 +12644,22 @@ function cfoTips() {
         'warn',
         'Profitable, but the cash cushion is thin',
         `You have ${money(S.cash)} in the bank and spend about ${money(ri.costs)} a month. One slow month, a late customer or a big bill could leave you short. Keep two months of costs in the bank before you spend on growth.`,
-        '',
+        review.buttons,
       ]);
   }
   if (rw < 3)
     tips.push([
       'danger',
       'Cash runs out in under 3 months',
-      `You lose about ${money(net)} a month. Cut spending now, then raise money or sell. A round takes months, so start both in parallel.`,
-      (L.budget ? B(...cutLbl(L, 0.4)) : '') + sell,
+      `After bills and debt payments, cash falls by about ${money(net)} this month. Review prices and marketing before the next payroll. ${review.note}`,
+      review.buttons + (L.budget ? B(...cutLbl(L, 0.4)) : ''),
     ]);
   else if (rw < 6)
     tips.push([
       'warn',
       'Runway is under 6 months',
-      `Most rounds take 3 to 6 months to close. Start raising now, or trim spending to stretch your cash further.`,
-      (L.budget ? B(...cutLbl(L, 0.7)) : '') + sell,
+      `After bills and debt payments, cash falls by about ${money(net)} this month. Check how a different budget affects your runway. ${review.note}`,
+      review.buttons + (L.budget ? B(...cutLbl(L, 0.7)) : ''),
     ]);
   if (rw < 12 && mo < 0.02 && m > 0 && canSell)
     tips.push([
@@ -16513,15 +16523,16 @@ function renderModal() {
       ME && !ME.guest
         ? competeHTML()
         : `<h2>Compete</h2><p>Race your friends: start a league, share the link, and see who grows their company fastest each season.</p><p class="muted">Save your progress with a free account to join leagues.</p><div class="row"><a class="btn" href="/login">Create a free account</a><button class="btn alt" data-act="close">Not now</button></div>`;
-  else if (M.k === 'unlock')
+  else if (M.k === 'unlock') {
+    const focus = campusFocus();
     h = `<h2>${esc(S.co)} has a campus</h2>${campusKeys(S, esc, money)}${storyVoice('campus')}
- <p>Start with capacity. Your team can only sell what your business can serve. Upgrade HQ when you need more desks or higher building levels.</p>
+ <p>${focus ? '<b>' + esc(focus.title) + '</b> · ' + esc(focus.detail) : 'Open your HQ to see how many people you can hire and which buildings you can upgrade.'}</p>
  <div class="row sheet-go"><button class="btn" data-act="close">Explore campus</button></div>
  <details class="lesson"><summary>How to grow from here</summary>
  <p>Collect from sales and marketing buildings. Watch the capacity of ${esc(bname('farm'))} before spending more on growth.</p>
  <p>New hires serve notice before they join. Allow for their monthly payroll. Check the Playbook for filings.</p>
  <p>Investor rounds can fund new cities but reduce ownership. You can also build toward a sale, a profitable handover or market leadership.</p></details>`;
-  else if (M.k === 'goal')
+  } else if (M.k === 'goal')
     h = `${film ? '' : turningPoint('round', M.raise)}<h2>${esc(M.g.n)} closed!</h2>${storyVoice('stage-' + S.goal)}<p>${M.inv ? esc(M.inv) + ' wired' : 'Investors wired'} ${money(M.raise)}${M.govt ? ' as a convertible debenture (it converts to shares at your next priced round)' : ` at a ${money(M.v)} post-money valuation`}. You now own ${S.own}%.</p>${M.down ? '<p class="red">This was a down round. Anti-dilution clauses moved some of your shares to earlier investors.</p>' : ''}${S.cap ? `<button class="btn alt sm" data-act="captable">See the cap table</button>` : ''}${M.v >= UNICORN ? '<p><b>You are officially a unicorn.</b></p>' : ''}<p class="muted">Spend it on people, cities, capacity and defence. Bigger rivals are coming.</p><div class="row"><button class="btn" data-act="close">Back to campus</button></div>`;
   else if (M.k === 'pitch') {
     const q = M.qs[M.step];
@@ -19208,8 +19219,12 @@ const A: any = {
     LM = { k: 'ops' };
     renderModal();
   },
-  depts: () => {
+  depts: (page?: string) => {
     lookFirst();
+    if (page === 'depts' || page === 'people') {
+      COTAB = 'depts';
+      COPAGE = page;
+    }
     LM = { k: 'depts' };
     renderModal();
   },
