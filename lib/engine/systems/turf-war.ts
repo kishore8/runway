@@ -16,6 +16,7 @@ import * as Home from '../home-ground.ts';
 import * as Ans from '../answers.ts';
 import * as Foes from '../foes.ts';
 import { BUY_AT, CHEST, FM, PEACE, buyPrice, trick, type FounderMove, type TrickId } from '../founder-moves.ts';
+import { MORE, moreTrick, nextTrick, type MoreId } from '../rival-tricks.ts';
 import {
   OUT,
   apply,
@@ -454,14 +455,15 @@ export function founderMove__(a: any) {
 function tricks() {
   const t: Turf.Turf = S.turf;
   if (!t || (t.n ?? 8) < MOVES_AT || t.wins + t.losses < 1 || (S.mi || 0) !== t.at - 2 || (t.peace && t.peace > (S.mi || 0)) || S.endQ?.some((e: any) => e.trick) || rng() > 0.6) return;
-  const all: TrickId[] = ['offer', 'story', 'client'],
-    free = all.filter((x) => x !== S.trickLast),
-    who = leader(),
-    id = free[Math.floor(rng() * free.length)];
-  if (id === 'offer' && !who) return;
-  S.trickLast = id;
+  const who = leader(),
+    old: TrickId[] = who ? ['offer', 'story', 'client'] : ['story', 'client'],
+    /* a company saved before there were more of them remembers only the last one */
+    seen: string[] = S.trickSeen || (S.trickLast ? [S.trickLast] : []),
+    id = nextTrick<TrickId | MoreId>([...old, ...MORE], seen, rng());
+  S.trickSeen = [...seen, id].slice(-16);
   const pay = Math.max(50000, Math.round((Math.max(mrr(), S.cash * 0.12) * 0.06) / 1000) * 1000);
-  (S.endQ = S.endQ || []).push({ ...trick(id, { rival: S.rival.n, person: who?.n || '', users: U(), money, pay }), trick: 1 });
+  const w = { rival: S.rival.n, person: who?.n || '', users: U().toLowerCase(), money, pay };
+  (S.endQ = S.endQ || []).push({ ...(MORE.includes(id as MoreId) ? moreTrick(id as MoreId, w) : trick(id as TrickId, w)), trick: 1 });
 }
 /** Every few months the rival answers what this founder has been deciding (answers.ts). */
 function answerBack() {
