@@ -33,7 +33,7 @@ const uniq = (l: string[]) => [...new Set(l.filter(Boolean))];
 const ARROWS = / ?([↑]+|[↓]+)/g;
 /** A line that is already words, without the words that give its size away. */
 export function bare(t: string): string {
-  /* "₹50k cheaper than the dearest option, you avoid morale ↓, hype ↓" */
+  /* "it keeps ₹50k in the bank, you avoid morale ↓, hype ↓" */
   const avoid = /^(.*, )?you (avoid|pass up) ([^,]*[↑↓].*)$/.exec(t);
   if (avoid) {
     const names = and(avoid[3].split(', ').map((x) => x.replace(ARROWS, '')));
@@ -70,4 +70,11 @@ export function outcome(list: string[], won = false): string {
   /* a win that only costs less than losing would */
   if (won && !up.length && !rest.length && lost.length) return `only ${and(lost)} ${lost.length > 1 || /s$/.test(lost[0]) ? 'suffer' : 'suffers'}`;
   return [up.length ? `good for ${and(uniq(up))}` : '', dn.length ? `${won ? 'still ' : ''}hard on ${and(lost)}` : '', ...uniq(rest)].filter(Boolean).join(', ');
+}
+const NAME: Record<string, string> = { morale: 'morale', hype: 'hype', trust: 'trust', bond: 'the friendship' };
+/** Both sides of a raw effect ({ users: 8, morale: -3 }) by name. Money is left out: it is always shown exactly. */
+export function names(fx: any, users: string): { up: string; dn: string } {
+  const up: string[] = [], dn: string[] = [];
+  for (const [k, n] of [['users', users], ['usersPct', users], ...Object.entries(NAME)] as [string, string][]) if (fx?.[k]) (fx[k] > 0 ? up : dn).push(n);
+  return { up: uniq(up).join(', '), dn: uniq(dn).join(', ') };
 }
