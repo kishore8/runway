@@ -27,7 +27,7 @@ export type Quarter = {
   /** last quarter's promise to the board was not kept */
   brokePromise: boolean;
 };
-export type Last = { why: Reason; mi: number; growth: number; runway: number } | null | undefined;
+export type Last = { why: Reason; quietStalls?: number; mi: number; growth: number; runway: number } | null | undefined;
 
 /** How often the same trouble may be raised again when nothing about it has changed, in months. */
 export const AGAIN: Record<Exclude<Reason, ''>, number> = { bills: 6, promise: 0, cash: 6, stall: 9 };
@@ -40,7 +40,8 @@ export function convene(q: Quarter, last: Last): boolean {
   const why = reason(q);
   if (!why) return false;
   if (why === 'promise' || !last || last.why !== why) return true;
-  if (q.mi - last.mi >= AGAIN[why]) return true;
+  const delay = why === 'stall' ? [9, 15, 18][last.quietStalls ?? 0] ?? AGAIN.stall : AGAIN[why];
+  if (q.mi - last.mi >= delay) return true;
   // the same trouble, clearly worse than when it was last discussed
   if (why === 'cash') return q.runway <= last.runway - 1;
   if (why === 'stall') return q.growth <= last.growth - 0.05;
@@ -87,4 +88,12 @@ export function outlook(x: { mi: number; cash: number; nets: number[]; lastAt?: 
   /* a change of under a twentieth of the loss each month is noise, not a trend worth a sentence ("growing by about ₹479 each month") */
   const drift = Math.round((early - late) / (n.length - half));
   return { months: m, loss, drift: Math.abs(drift) < loss * DRIFT_WORTH_SAYING ? 0 : drift };
+}
+
+// Record only meetings the player actually saw. A fresh slide deserves fresh attention.
+export function meeting(q: Quarter, last: Last): Last {
+  const why = reason(q);
+  const repeated = why === 'stall' && last?.why === why && q.growth > last.growth - .05;
+  return {why, mi:q.mi, growth:q.growth, runway:q.runway,
+    quietStalls: repeated ? Math.min(2, (last.quietStalls ?? 0) + 1) : 0};
 }
