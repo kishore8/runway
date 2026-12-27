@@ -78,7 +78,7 @@ const sectors={
   help:'Writers and producers make new episodes. Community staff answer players, and answered players keep paying.',
   choices:[
    option('cohort','Launch a new season','Bring in a wave of players. Each one needs answers when something breaks.',.012),
-   option('mentor','Run community events','Answer players, fix reports and win back lapsed listeners.',.009),
+   option('mentor','Run community events','Answer players, fix reports and win back lapsed players.',.009),
    option('course','Build a new title','Make the next hit. The team has less time for players this month.',.015)]},
  deeptech:{title:'Production and trials',metric:'Drones awaiting repair',unit:'drones',
   help:'The assembly line builds drones for orders. Engineers and field technicians keep delivered drones flying.',
@@ -94,9 +94,6 @@ const sectors={
    option('course','Develop a new course','Build lasting course quality. The teaching team has less time for feedback this month.',.015)]}
 }
 type Sector=keyof typeof sectors
-/* which older sector's mechanics a newer sector runs on */
-const KIND:Record<string,string>={aiglobal:'saas',insure:'upi',gaming:'edtech',deeptech:'ev'}
-const kind=(s:string)=>KIND[s]||s
 export type Inputs={sector:string,mi:number,users:number,revenue:number,season:number,health:number,free:number,
  city?:string,calendarMonth?:number,district?:number,lastDistrict?:number,staff:Record<string,number>,sites:Record<string,number>}
 export type History={carry:number,quality:number,month:number}
@@ -141,16 +138,79 @@ export function quote(x:Inputs,id:string):Order|undefined{
    volume:Math.max(10,Math.round(x.users*.04)),value:Math.max(0,Math.round(Math.min(x.revenue,40e9)*.025))}
 }
 export function opening(x:Inputs,h?:History){
- if(!h)return {carry:x.sector==='food'?65:kind(x.sector)==='saas'?3:0,quality:0}
+ if(!h)return {carry:x.sector==='food'?65:['saas','aiglobal'].includes(x.sector)?3:0,quality:0}
  // Food spoils even if the player skips the next order.
- return {carry:['qcom','agri','chips'].includes(kind(x.sector))&&x.mi>h.month?0:h.carry,quality:h.quality}
+ return {carry:['qcom','agri','chips'].includes(x.sector)&&x.mi>h.month?0:h.carry,quality:h.quality}
 }
 export function forecast(x:Inputs,o:Order,h?:History){
  const {id,volume:n,value}=o
  const staff=(r:string)=>x.staff[r]||0,site=(t:string)=>x.sites[t]||0
  let {carry,quality}=opening({...x,mi:o.month},h)
  let users=0,sales=0,debt=0,summary='',lesson=''
- switch(kind(o.sector)){
+ switch(o.sector){
+ case 'insure':{
+  // Unchecked policies can become disputes after the selling month.
+  const newPolicies=Math.round(n*(id==='fast'?1.35:id==='verify'?.78:0))
+  const reviews=Math.floor(n*(.04+.055*staff('law')+.04*site('shield')+(id==='audit'?1:id==='verify'?.18:0)))
+  const resolved=Math.min(carry,reviews)
+  const disputed=Math.min(carry-resolved,Math.ceil((carry-resolved)*.12))
+  const unchecked=Math.max(0,Math.ceil(newPolicies*(id==='fast'?.25:.035))-(reviews-resolved))
+  carry=carry-resolved-disputed+unchecked
+  users=newPolicies-disputed*2
+  sales=value*Math.max(0,newPolicies+.3*Math.min(n,resolved)-disputed*6)/n
+  debt=disputed?4:carry>n*.18?2:-2
+  summary=`${newPolicies} policies · ${resolved} old checks closed · ${disputed} disputed · ${carry} checks pending`
+  if(carry)lesson='Outstanding checks can become disputes next month. Underwriters and compliance capacity reduce that risk.'
+  break
+ }
+ case 'aiglobal':{
+  // A ticket handed to a human costs time, but it can still save a contract.
+  if(id==='harden')quality=Math.min(5,quality+1)
+  if(id==='trials')carry=Math.min(24,carry+4+staff('rep'))
+  const launch=id==='migrate'?Math.min(carry,5+staff('rep')):0
+  const capacity=1+site('farm')+staff('eng')+Math.floor(quality/2)
+  const reliable=Math.floor(capacity*limit(x.health/100,.25,1))
+  const handoffs=Math.max(0,launch-reliable)
+  const saved=Math.min(handoffs,staff('sup'))
+  const paid=launch-handoffs+saved
+  carry-=launch
+  sales=value*(.21*paid-.09*saved+(id==='trials'?.12:0))
+  users=n*(.19*paid-.1*(handoffs-saved))
+  debt=id==='harden'?-5:Math.min(6,2*(handoffs-saved))
+  summary=`${paid} stores subscribed · ${saved} with human backup · ${carry} trials · reliability ${quality}/5`
+  if(handoffs)lesson='Support staff can save an overloaded launch, but human handoffs cut the margin.'
+  break
+ }
+ case 'gaming':{
+  const launch=id==='cohort',event=id==='mentor'
+  if(id==='course')quality=Math.min(8,quality+1+Math.min(2,staff('des')))
+  const audience=Math.round(n*(launch?1.2+.09*quality:event?.35:.12))
+  const reports=Math.ceil(audience*(launch?.38:.14))
+  const closed=Math.min(carry+reports,Math.floor(n*((event?.85:.06)+.13*staff('sup')+.06*site('hub'))))
+  carry+=reports-closed
+  const returning=Math.round(n*limit(.22+.065*quality+.04*site('lab')-carry/n*.55,0,.92))
+  users=audience+returning+.3*closed-.5*n
+  sales=value*(.5*audience+.8*returning)/n
+  debt=carry>n*.5?3:-2
+  summary=`${audience} new players · ${returning} returned · ${carry} open reports · catalogue ${quality}/8`
+  if(carry>n*.3)lesson='Unanswered reports are costing you returning players. Community events give the team time to catch up.'
+  break
+ }
+ case 'deeptech':{
+  // The buyer accepts batches. A failed trial delays payment on that batch.
+  if(id==='inspect')quality=Math.min(6,quality+1)
+  const batch=Math.max(1,Math.round(n/8))
+  const lots=id==='repair'?0:Math.min(12,(id==='rush'?8:2)+site('farm')+staff('ops'))
+  const passed=Math.min(lots,Math.max(0,4+quality+staff('eng')+site('lab')-Math.floor(carry/n*4)))
+  const repaired=Math.min(carry,Math.floor(n*((id==='repair'?1:.04)+.1*site('hub')+.06*staff('eng'))))
+  carry+=(lots-passed)*batch-repaired
+  sales=value*(passed*batch+.35*repaired)/n
+  users=.7*passed*batch+.45*repaired-.35*carry
+  debt=carry>n*.35?4:-2
+  summary=`${passed}/${lots} lots accepted · ${repaired} repaired · ${carry} drones waiting · reliability ${quality}/6`
+  if(carry)lesson='The buyer pays only for accepted batches. Unfinished repairs tie up the next trial crew.'
+  break
+ }
  case 'health':{
   const patients=Math.round(n*(id==='walkin'?1.35:id==='care'?.4:.25))
   if(id==='care')quality=Math.min(5,quality+1)
@@ -368,9 +428,11 @@ export function lock(x:Inputs,id:string,h?:History){
  if(!carry&&['rounds','repair','swap'].includes(id))return 'No backlog'
  if(quality>=5&&['care','train'].includes(id)||quality>=6&&['refine','fit','route'].includes(id))return 'Fully upgraded'
  if(id==='clear'&&!carry)return 'No stock left'
+ if(x.sector==='insure'&&id==='audit'&&!carry)return 'No outstanding checks'
+ if(x.sector==='gaming'&&id==='course'&&quality>=8)return 'Catalogue maxed'
  if(id==='audit'&&!carry)return 'No outstanding alerts'
  if(id==='trials'&&carry>=24)return 'Pipeline full'
- if(id==='migrate'&&!carry)return 'Run pilots first'
+ if(id==='migrate'&&!carry)return x.sector==='aiglobal'?'Run trials first':'Run pilots first'
  if(id==='harden'&&quality>=5)return 'Reliability maxed'
  if(id==='course'&&quality>=8)return 'Course quality maxed'
  return ''
