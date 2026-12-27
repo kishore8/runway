@@ -1,5 +1,18 @@
 # Runway balance handoff
 
+## 27 December 2026 · second chances, and a listing that can count
+
+Seeds 23000 to 23059 for each style (180 games), not used for tuning. The careful bot now retires when the Company page says it would count as a win; the "before" row uses the same bot on the old rules.
+
+| Rules | Careful | Risky | Lazy | Overall |
+|---|---|---|---|---|
+| Before | 11/60 (18%), 22 ousted | not run | not run | |
+| After | 17/60 (28%), 14 ousted | 2/60 | 0/60 | 19/180 (10.6%) |
+
+- A small-board listing counts at 1.5 times the listing price (it was 3), after four quarters, with the profit record intact.
+- Six months of a worn-out team, and the first weak quarter of a founder the board can remove, each ask once. Every answer costs something.
+- With the old careful bot (it held on for twelve quarters whatever the page said) wins on seeds 21000 to 21039 went from 4 to 6 of 120, so most of the gain needs a founder who reads the page.
+
 ## 21 December 2026 · partner rotation and exit checks
 
 The goal is 10–15% overall including qualified handovers. Score completed runs with `endWin`. An ouster after listing loses. Results are for scripted players.

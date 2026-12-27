@@ -254,6 +254,8 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       const cityOK = !PICK || (state.users > E.cap() * 0.75 && (state.mi || 0) - (ms.cityMi ?? -99) >= 8 && rw > 9);
       if (!holdIPO && cityOK && state.clock >= state.cd && state.cash > 5e7 && R() < 0.3) { ms.cityMi = state.mi || 0; act({ type: 'cityMenu' }); if (state.pending?.k === 'city' && state.pending.rv.length) act({ type: 'expand', k: 0 }); continue; }
       if (state.listed && style === 'lazy' && (state.qn || 0) >= 6) { act({ type: 'retire' }); continue; }
+      /* the Company page says when retiring would count as a win: a careful founder takes it, the others play on */
+      if (state.listed && style === 'diligent' && (state.qn || 0) >= 4 && (E as any).retirementPreview().win) { act({ type: 'retire' }); continue; }
       if (state.listed && (state.qn || 0) >= 12) { act({ type: 'retire' }); continue; }
       // A person does not look at the screen on an exact beat. With a fixed 10-second step the bot always acted at the same
       // moments of every month, and its results swung wildly on a nudge of a few seconds (careful founders: 12 of 30 wins
