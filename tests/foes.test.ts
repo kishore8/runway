@@ -87,7 +87,7 @@ test('while you were away: one district slips, never straight to the rival, noth
   assert.equal(r.foes[0].revenge, 1);
 });
 test('one founder move for every showdown, each does what it says', () => {
-  const base = begun(finished()); base.cash = 5e10; base.pending = null; base.turf.at = base.mi + 3; base.turf.wins = 1; base.turf.beat = 1;
+  const base = begun(finished()); base.cash = 5e10; base.pending = null; base.users = Math.round(base.users * 0.6); /* room for more */ base.turf.at = base.mi + 3; base.turf.wins = 1; base.turf.beat = 1;
   /* always at the same moment, so nothing else opens in between */
   const go = (id: string, x = base) => (E as any).act(structuredClone(x), { type: 'founderMove', id }, base.ts + 10);
   assert.equal(go('buy').error != null, Turf.count(base.turf, 'you') < FMV.BUY_AT);

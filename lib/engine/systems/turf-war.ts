@@ -12,6 +12,7 @@
 import { M, QUIET, S, setM } from '../state.ts';
 import * as Link from '../link.ts';
 import * as Turf from '../turf.ts';
+import * as Home from '../home-ground.ts';
 import * as Ans from '../answers.ts';
 import * as Foes from '../foes.ts';
 import { BUY_AT, CHEST, FM, PEACE, buyPrice, trick, type FounderMove, type TrickId } from '../founder-moves.ts';
@@ -194,13 +195,19 @@ function wider(n: number, theirs = false) {
   inboxAdd({ title: `${S.rival.n} wants all of ${f.c}`, from: S.rival.n, text: `So the tower is finished. It is a good tower. You can see every district we are about to take from the top of it.${S.rival.real ? ` (${REAL})` : ''}` });
   celebrate('turf', `All of ${f.c} is in play`, `Eight districts. Hold them all and ${S.rival.n} is gone.`);
 }
-function begin(c: string, n = 8) {
+function begin(c: string, n0 = 8) {
   const mi = S.mi || 0,
-    home = c === S.city;
+    home = c === S.city,
+    /* the streets won and lost in the garage come to the campus */
+    had: Home.Street[] = home ? S.home?.l || [] : [],
+    n = Math.max(n0, had.length);
   const x: Foes.Foe = home ? S.rival : newFoe(c, 0.3 + rng() * 0.2);
   const who = home ? S.rival.n : x.n,
-    t = Turf.open(c, turfStrength(c), (d) => Foes.mightAt({ ...x, str: x.str || 0.3 }, d), mi, rng, x.real?.moves, home ? n : 8);
-  if (home) S.turf = t;
+    t = Turf.open(c, turfStrength(c), (d) => Foes.mightAt({ ...x, str: x.str || 0.3 }, d), mi, rng, x.real?.moves, home ? n : 8, Object.fromEntries(had.map((s) => [s.id, Home.carry(s)])));
+  if (home) {
+    S.turf = t;
+    delete S.home;
+  }
   else {
     t.foe = x;
     (S.fronts = S.fronts || {})[c] = t;
@@ -211,10 +218,12 @@ function begin(c: string, n = 8) {
     small = home && n < 8;
   log(home ? (small ? `${who} has noticed your headquarters: the fight for ${c} begins with ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}.` : `Your headquarters is finished. ${who} has noticed: the fight for ${c} begins.`) : `${who} rules ${c}, and has noticed your office there. A second fight begins.`, 'good');
   inboxAdd({
-    title: small ? `${who} saw your new sign` : `${who} wants ${c}`,
+    title: had.length ? `${who} knows where you moved` : small ? `${who} saw your new sign` : `${who} wants ${c}`,
     from: who,
-    text: small
-      ? `A second floor already. We are in ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} too, and there is only room for one of us on each street. We start with ${nameOf(f, t.next)}. As you grow, so will this.`
+    text: had.length
+      ? `So you have a campus now. We remember ${nameOf(f, had[0].id)}. You hold ${Turf.count(t, 'you')} of the ${names.length} districts we are both in, and we hold ${Turf.count(t, 'rival')}. We start with ${nameOf(f, t.next)}. As you grow, so will this.`
+      : small
+      ? `A campus already. We are in ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} too, and there is only room for one of us on each street. We start with ${nameOf(f, t.next)}. As you grow, so will this.`
       : `${home ? 'Nice tower. We can see it from every district we are about to take.' : `We heard you were somebody in ${S.city}. This is ${c}.`} You hold ${Turf.count(t, 'you')} of the eight, we hold ${Turf.count(t, 'rival')}, and nobody owns the rest yet. We start with ${nameOf(f, t.next)}.${x.real ? ` (${REAL})` : ''}`,
   });
   celebrate('turf', `The fight for ${c}`, small ? `${n === 2 ? 'Two' : n === 3 ? 'Three' : n === 4 ? 'Four' : n === 5 ? 'Five' : 'Six'} districts to begin with. More with every headquarters level.` : `Eight districts. ${who} wants all of them.`);

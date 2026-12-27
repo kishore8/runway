@@ -56,10 +56,15 @@ test('a poor product is talked about less, and never under the old floor', () =>
 
 test('in a real game: a careful company in its fifth year is not unknown', () => {
   let low = 0, all = 0, last = -1;
-  play(1000, 'diligent', E.SECTORS[0].id, E.CITIES[0], 2019, 'in', undefined, {
-    maxMi: 84,
-    onStep: (s: any) => { if (s.phase !== 'hq' || !s.clim || s.mi === last || s.mi < 48) return; last = s.mi; all++; if (s.hype < 20) low++; },
-  } as any);
+  /* a few companies, because not every one lives to its fifth year */
+  for (const seed of [1000, 1001, 1002, 1003, 1004, 1005]) {
+    last = -1;
+    play(seed, 'diligent', E.SECTORS[0].id, E.CITIES[0], 2019, 'in', undefined, {
+      maxMi: 84,
+      onStep: (s: any) => { if (s.phase !== 'hq' || !s.clim || s.mi === last || s.mi < 48) return; last = s.mi; all++; if (s.hype < 20) low++; },
+    } as any);
+  }
+  console.log(`year five on: ${low} of ${all} months under 20`);
   assert.ok(all >= 12, `played into year five (${all} months)`);
   assert.ok(low / all < 0.2, `months with hype under 20 from year five on: ${low} of ${all}`);
 });

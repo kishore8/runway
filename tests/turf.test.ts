@@ -114,10 +114,9 @@ const settle = (s: any) => { for (let k = 0; k < 12 && s.pending && !/^turf/.tes
 const until = (s: any, k: string) => { for (let i = 0; i < 40 && s.pending?.k !== k; i++) { s = settle(s); if (s.pending) break; now += 2000; s = (E as any).advance(s, now).state; if (!s.pending) s = act(s, { type: 'endMonth' }).state; } return s; };
 
 const atLevel = (lvl: number) => { const s = finished(); s.b.find((b: any) => b.t === 'hq').lvl = lvl; return s; };
-test('it starts with two districts at HQ level 2, and every level brings more until the whole city is in play', () => {
+test('it starts with two districts the month the campus opens, and every level brings more until the whole city is in play', () => {
   assert.ok(grown, 'a grown company');
-  let s = act(settle(atLevel(1)), { type: 'endMonth' }).state; assert.equal(s.turf, undefined, 'nothing at level 1');
-  s = atLevel(2);
+  let s = atLevel(1); delete s.home;
   for (const [lvl, n] of Object.entries(Turf.OPENS)) {
     s = structuredClone(s); s.b.find((b: any) => b.t === 'hq').lvl = +lvl; const was = s.turf ? structuredClone(s.turf.held) : {};
     if (s.turf) { s.turf.at = s.mi + 9; delete s.turf.due; }
