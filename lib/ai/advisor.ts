@@ -1,6 +1,7 @@
 import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { questionBlock } from './fence.ts';
+import { keyWorks, noteSuccess } from './key-guard.ts';
 
 /*
  * "Ask your team": the player types a question and a character from their company answers in
@@ -12,7 +13,7 @@ import { questionBlock } from './fence.ts';
 // built-in reply instead of a killed function (the SDK default is a 10-minute timeout, 2 retries).
 const client = process.env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 12_000, maxRetries: 1 }) : null;
 const MODEL = process.env.ANTHROPIC_ADVISOR_MODEL || process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
-export const advisorReady = () => !!client;
+export const advisorReady = () => !!client && keyWorks();
 
 // The same rules for every call, so they can be cached and cost a tenth of the normal input price.
 const RULES = `You are a character inside Runway, a game about building a startup. You speak to the founder of the company in the facts below.
@@ -44,6 +45,7 @@ export async function askAdvisor(who: { name: string; role: string }, facts: Rec
       },
     ],
   });
+  noteSuccess();
   const text = res.content
     .map((b) => (b.type === 'text' ? b.text : ''))
     .join('')

@@ -6,6 +6,7 @@ import { slotOf } from '@/lib/game/slot';
 import { advance, advisorContext, advisorFallback } from '@/lib/engine/core';
 import { spendAi } from '@/lib/ai/gm';
 import { askAdvisor, advisorReady } from '@/lib/ai/advisor';
+import { noteFailure } from '@/lib/ai/key-guard';
 import { spendAsk, refundAsk, asksLeft } from '@/lib/game/liveops';
 import { limited } from '@/lib/http/rate';
 import { track } from '@/lib/ops/track';
@@ -47,6 +48,7 @@ export async function POST(req: Request) {
     track('ai_call', 'ask', body.data.who, user.id, r.tokens);
     return NextResponse.json({ who, text: r.text, ai: true, left: await asksLeft(user.id) });
   } catch (e: any) {
+    noteFailure(e);
     track('ai_fail', 'ask', `${e?.status || ''} ${String(e?.message || e)}`.trim(), user.id);
     return fallback('error');
   }

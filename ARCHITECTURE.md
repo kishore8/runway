@@ -115,6 +115,7 @@ knowing it rebinds them.
 | A screen looks wrong | `render` or `renderModal` in `game-ui.ts`, then `app/globals.css` | by eye |
 | The 3D city | `game-ui.ts` from the section "3D world" to "trees, lamps, wild land"; `lib/client/` | by eye: `npm run shots` (pictures of the real city, `tests/ui/city-shots.py`), or live in `app/dev/world/page.tsx` |
 | "Write your own move", AI cards | `lib/ai/gm.ts`, `lib/ai/move-rules.ts`, `app/api/game/move/route.ts`; how typed text is kept apart from the prompt's own words, and which effects an AI answer may carry: `lib/ai/fence.ts` | `tests/own-move.test.ts`, `tests/own-reply.test.ts`, `tests/ai-fence.test.ts` |
+| The AI key is refused: typed moves stop being offered, the health page says so | `lib/ai/key-guard.ts`, `aiEnabled` in `lib/ai/gm.ts` | `tests/key-guard.test.ts` |
 | A save was lost or overwritten | `lib/game/store.ts`, `app/api/game/action/route.ts` | `tests/move-conflict.test.ts`, `tests/load-failed.test.ts` |
 | The race to the campus: how a garage month ends, the rival's next move, who arrives first | `lib/engine/race.ts` (the rules and words), `systems/race.ts` (applies them), `lib/client/race-screen.ts` | `tests/race.test.ts` |
 | What an option says before it is chosen: cost and stakes, never a chance or a size; and what a round against the rival taught, afterwards | `lib/client/stakes.ts` (the words), `stakes`, `gist` and `choiceTag` in `game-ui.ts`, `lesson` in `lib/engine/turf.ts`, `needs` in `core.ts` (what is wrong, not what to build) | `tests/stakes.test.ts`, `tests/need-spots.test.ts` |

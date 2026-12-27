@@ -2,6 +2,7 @@ import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { track } from '@/lib/ops/track';
 import { fitIdeas, type NewsIdea } from '@/lib/engine/news-ideas';
+import { noteFailure } from './key-guard';
 
 /*
  * Reads this week's news for the desk and drafts events from it. Drafts only: the owner reads, changes and sends them.
@@ -32,6 +33,7 @@ kind is "twist" for ordinary news (pct 3 to 10, months 2 to 3) and "boss" only f
     return fitIdeas(a >= 0 && z > a ? JSON.parse(text.slice(a, z + 1)) : null, trades.map((t) => t.id));
   } catch (e: any) {
     track('ai_fail', 'desk-news', `${e?.status || ''} ${String(e?.message || e)}`.trim());
+    if (noteFailure(e)) throw new Error('The AI key was refused. Put a working ANTHROPIC_API_KEY in Vercel and redeploy.');
     throw new Error('The news could not be read this time. Try again in a minute.');
   }
 }

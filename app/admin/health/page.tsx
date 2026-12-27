@@ -104,14 +104,19 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
   const admins = (process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
   if (!user?.email || !admins.includes(user.email.toLowerCase())) notFound();
   const hours = Math.min(720, Math.max(1, Number((await searchParams).h) || 24));
-  const [{ data, error }, fun, fs, ret, sheets] = await Promise.all([
+  const [{ data, error }, fun, fs, ret, sheets, keyNo, keyYes] = await Promise.all([
     adminClient().rpc('ops_summary', { p_hours: hours }),
     adminClient().rpc('funnel_summary', { p_hours: hours }),
     adminClient().rpc('first_session_summary', { p_hours: hours }),
     adminClient().rpc('retention_summary', { p_days: 90 }),
     // how many different sheets a new player opened in their first ten minutes of play (sent with the 'min10' step)
     adminClient().from('ops_events').select('meta').eq('kind', 'step').eq('route', 'min10').gte('at', new Date(Date.now() - hours * 3600e3).toISOString()).limit(2000),
+    // a refused AI key (401 or 403), and the last call that worked: the notice goes away by itself once the key is right
+    adminClient().from('ops_events').select('at').eq('kind', 'ai_fail').or('msg.like.401%,msg.like.403%').order('at', { ascending: false }).limit(1),
+    adminClient().from('ops_events').select('at').eq('kind', 'ai_call').order('at', { ascending: false }).limit(1),
   ]);
+  const no = keyNo.data?.[0]?.at as string | undefined, yes = keyYes.data?.[0]?.at as string | undefined;
+  const keyRefused = !!no && (!yes || Date.parse(no) > Date.parse(yes));
   const sheetCounts = ((sheets.data || []) as { meta: { n?: number } | null }[]).map((r) => r.meta?.n).filter((v): v is number => typeof v === 'number').sort((a, b) => a - b);
   const sheetMedian = sheetCounts.length ? sheetCounts[Math.floor(sheetCounts.length / 2)] : null;
   const first = (fs.data || {}) as FirstSession;
@@ -131,6 +136,11 @@ export default async function Health({ searchParams }: { searchParams: Promise<{
       <SiteHeader />
       <main className="legal" style={{ maxWidth: 1000 }}>
         <h1>Game health</h1>
+        {keyRefused && (
+          <p role="alert" className="red">
+            <b>The AI key is being refused.</b> Typed moves are off and story cards come from the game&apos;s own. Put a working ANTHROPIC_API_KEY in Vercel and redeploy.
+          </p>
+        )}
         <p className="muted">
           Last {hours} hours · <a href="?h=1">1h</a> · <a href="?h=24">24h</a> · <a href="?h=168">7 days</a> · <a href="?h=720">30 days</a>
         </p>
