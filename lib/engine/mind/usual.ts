@@ -44,6 +44,8 @@ export function learn(h: Habit | undefined, c: C, title: string, now: number): H
 /** Echoes of an old decision. Each is worth hearing once in a long while; heard every few months it is a form letter. */
 const RARE: [RegExp, number][] = [
   [/^The team still talks about /, 40], [/^The team has not forgotten /, 36], [/^(The customers you lost are still out there$|You lost customers over )/, 40], [/^Someone you let go is back/, 40],
-  [/angry post is going viral$/, 30], [/ wants to profile you$/, 20], [/ has not forgotten /, 24], [/^Your lead investor wants faster growth$/, 24], [/ season is coming/, 0],
+  [/angry post is going viral$/, 30], [/ wants to profile you$/, 20], [/ has not forgotten /, 24], [/^Your lead investor wants (faster growth|a finance lead)$/, 24],
+  /* news of the same kind about the same people: worth a stop now and then, not every season */
+  [/ fixed something nobody noticed$/, 48], [/ knows someone great$/, 30], [/ cut prices to win back customers$/, 18], [/ season is coming/, 0],
 ];
 export const rare = (t: any): number => RARE.find(([re]) => re.test(String(t || '')))?.[1] || 0;

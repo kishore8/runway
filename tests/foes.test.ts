@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as Foes from '../lib/engine/foes.ts';
+import * as Tricks from '../lib/engine/rival-tricks.ts';
 import * as FMV from '../lib/engine/founder-moves.ts';
 import * as Turf from '../lib/engine/turf.ts';
 import * as E from '../lib/engine/core.ts';
@@ -37,6 +38,20 @@ test('every founder move and every trick says what it costs you', () => {
     assert.equal(c.length, 3);
     for (const x of c) assert.ok(x.con?.length || JSON.stringify([x.fx, x.turf]).includes('-'), x.l);
   }
+  for (const id of Tricks.MORE) for (const person of ['P', '']) {
+    const e = Tricks.moreTrick(id, { rival: 'R', person, users: 'users', money: String, pay: 1000 });
+    assert.equal(e.c.length, 3);
+    assert.doesNotMatch(JSON.stringify(e), /undefined|null/);
+    for (const x of e.c) {
+      assert.ok(x.con?.length || JSON.stringify([x.fx, x.turf]).includes('-'), x.l);
+      if (x.odds) assert.ok(x.pro?.length && x.con?.length && x.win.t && x.lose.t, x.l);
+    }
+  }
+});
+test('the rival tries what it has not tried yet, then the trick seen longest ago', () => {
+  const all = ['a', 'b', 'c'];
+  assert.equal(Tricks.nextTrick(all, ['a', 'c'], 0.9), 'b');
+  assert.equal(Tricks.nextTrick(all, ['b', 'a', 'c', 'b'], 0.1), 'a');
 });
 
 const C = 'Bengaluru';

@@ -40,7 +40,8 @@ test('the same kind of business counts as the same trade, and the exact one come
   assert.equal(Foes.pick([c('Near', 'insure', C), c('Same', 'upi', 'Pune')], C, 0.5, [], 'upi')!.co, 'Same');
 });
 test('what one founder decides moves the other one’s city', () => {
-  const a = month(refresh(asha, { found: [copy(ravi, 'game-ravi')] })), was = structuredClone(a.turf.d);
+  /* met before Ravi had decided anything, so the only thing that can have changed is what he does next */
+  const a = month(refresh(asha, { found: [copy({ ...ravi, did: [] }, 'game-ravi')] })), was = structuredClone(a.turf.d);
   const busy = months(ravi, 'Answer every call in a minute', { fx: { morale: 16 } });
   const r = refresh(a, { rival: { ...copy(busy, 'game-ravi'), seen: '2026-12-26' } });
   assert.equal(r.rival.real.seen, '2026-12-26'); assert.equal(r.moves[0].by, 'rival'); assert.match(r.moves[0].t, /LedgerLeaf: months of work on looking after customers/);
