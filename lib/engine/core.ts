@@ -13,6 +13,7 @@ import { G_MORE } from './scenarios.ts';
 import * as Year from './founder-year.ts';
 import * as Industry from './industry.ts';
 import * as Track from './track-record.ts';
+import { opponent, settleField } from './field-work.ts';
 import * as Campus from './campus.ts';
 import { calendar, spendTime, homecoming, downtime, bookTime, finishTime } from './founder-time.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
@@ -7320,7 +7321,9 @@ function campusStep(credit: number, offline: boolean) {
     j.at -= credit;
     if (j.at > S.clock) return true;
     let result = '';
-    if (j.role) {
+    /* ---------- HQ field projects ---------- */
+    if (j.id === 'field' || j.id === 'rest') result = settleField(S, j, cap(), j.id === 'field' ? rng() : 0);
+    else if (j.role) {
       c[j.id] = 1;
       c.off = c.off || {};
       c.off[j.role] = true;
@@ -7359,7 +7362,7 @@ function campusStep(credit: number, offline: boolean) {
       c[j.id] = (c[j.id] || 0) + 1;
       result = 'Tier ' + c[j.id] + ' complete.';
     }
-    c.cool[j.id] = (S.mi || 0) + 1;
+    (c.cool ??= {})[j.id] = (S.mi || 0) + (j.id === 'rest' ? 3 : j.id === 'field' ? 2 : 1);
     c.last = j.title + ' · ' + result;
     log(c.last, 'good');
     if (!offline) toast(c.last);
@@ -7377,7 +7380,7 @@ export function upcomingSites() {
     .sort((a, b) => a.need - b.need);
 }
 export function campusOptions() {
-  return Campus.projectOptions(S)
+  return Campus.projectOptions(S, mrr())
     .filter((p) => p.site.some(bOK))
     .map((p) => ({
       ...p,
@@ -7397,9 +7400,11 @@ function campusAct(a: any) {
     return;
   }
   if (opt.lock || a.on != null) return 'project unavailable';
-  if (S.cash < opt.price || !cashKeep(opt.price)) return 'insufficient cash';
-  S.cash -= OUT(opt.price, 'event', opt.title);
-  c.jobs.push({
+  if (S.cash < opt.price || (opt.price > 0 && !cashKeep(opt.price))) return 'insufficient cash';
+  if (opt.id === 'rest') S.hype -= 5;
+  else S.cash -= OUT(opt.price, 'event', opt.title);
+  (c.jobs ??= []).push({
+    ...(opt.id === 'field' ? { opponent: opponent(S) } : {}),
     id: opt.id,
     at: S.clock + opt.seconds,
     seconds: opt.seconds,
