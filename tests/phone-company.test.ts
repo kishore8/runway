@@ -20,7 +20,8 @@ test('the Company tab opens how it is going and the departments; the Overview st
 
 test('Inbox, Company and Finances open over a decision, with a way back to it', () => {
   assert.ok(ui.includes("constLOOKABLE=newSet(['inbox','depts','fin'])"));
-  for (const k of ['inbox', 'fin']) assert.ok(ui.includes(`${k}:()=>{lookFirst();`), k);
+  assert.ok(ui.includes("inbox:(id?:string)=>{lookFirst();LM={k:'inbox',focusId:id};"), 'inbox preserves the requested message');
+  assert.ok(ui.includes('fin:()=>{lookFirst();'), 'fin');
   assert.ok(ui.includes('depts:(page?:string)=>{lookFirst();'), 'depts, on the page it was asked for');
   assert.ok(ui.includes('if(looking)h=backToDecision()+h;'));
   const close = ui.slice(ui.indexOf('close:()=>{constP=S&&S.pending;'), ui.indexOf('close:()=>{constP=S&&S.pending;') + 260);

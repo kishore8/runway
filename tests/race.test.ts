@@ -7,10 +7,10 @@ import { play } from './sim.ts';
 import { raceRoad } from '../lib/client/race-screen.ts';
 
 const dice = (n: number) => () => ((n = (n * 48271) % 2147483647) / 2147483647);
-const run = (seed: number, pick: (r: R.Race) => Play) => { const d = dice(seed); const r = R.begin(3, 20, d); for (let i = 0; i < 12; i++) { const p = pick(r); R.answer(r, p, p !== 'hold' && d() < R.chance(r, p, 55), d); } return r; };
+const run = (seed: number, pick: (r: R.Race) => Play) => { const d = dice(seed); const r = R.begin(3, 20, d); for (let i = 0; i < 12; i++) { const p = pick(r); R.answer(r, p, R.matchup(r, p, 55).won, d); } return r; };
 test('reading the rival beats one habit, and beats picking at random', () => {
   const score = (pick: (r: R.Race) => Play) => { let w = 0; for (let k = 1; k <= 300; k++) w += run(k * 7919, pick).won; return w / 300; };
-  const read = score((r) => r.hand.filter((p) => p !== 'hold').sort((a, b) => R.chance(r, b, 55) - R.chance(r, a, 55))[0]);
+  const read = score((r) => r.hand.filter((p) => p !== 'hold').sort((a, b) => R.matchup(r, b, 55).points - R.matchup(r, a, 55).points)[0]);
   const first = score((r) => r.hand[0]), habit = score((r) => (r.hand.includes('serve') ? 'serve' : r.hand[0]));
   assert.ok(read > first * 1.25 && read > habit * 1.2, [read, first, habit].map((x) => x.toFixed(1)).join(' '));
 });
@@ -61,4 +61,17 @@ test('losing the race is told once, and the company can still make it', () => {
   const s = structuredClone(mid); s.race.first = 'them'; s.race.tell = 1; s.race.them = 100;
   const r = next(s, { id: 'hold' }).state; assert.match(r.pending?.e?.title || '', /has a campus/); assert.equal(r.race.tell, undefined);
   const after = (E as any).act(r, { type: 'ev', i: 2 }, r.ts + 500).state; assert.equal(after.phase, 'garage'); assert.ok(after.card || after.q?.length);
+});
+
+test('the garage preview matches the actual street and customer changes for every offered tactic', () => {
+  for (const h of view(E.publicState(mid)).hand) {
+    if (!h.ok) continue;
+    const after = next(mid, { id: h.id }).state;
+    assert.equal(after.race.last.won, h.score.won);
+    assert.equal(after.race.last.users, h.users);
+    assert.ok(after.race.last.why.includes(h.street));
+    const street = after.home.l[mid.home.at];
+    assert.ok(h.street.includes('→' + street.you + '%'));
+    assert.ok(h.street.endsWith('→' + street.them + '%'));
+  }
 });

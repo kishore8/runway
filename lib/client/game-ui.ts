@@ -294,6 +294,7 @@ let lastAuto = 0,
   toastT: any = 0,
   inflight = false,
   aiAvailable = false,
+  aiPausedUntil = 0,
   HOF: any = [],
   skew = 0;
 let LGS: any = null,
@@ -9807,7 +9808,8 @@ function nowHTML() {
       !O.hire && !O.build && hqL() >= 5 && S.clim
         ? '<button class="now-item" data-act="ordersOn"><span>The same upkeep, every month. Your team can do it and keep nine months of cash.</span><b>Let the team handle hiring and upgrades</b></button>'
         : '';
-  return `<div class="now-strip" role="status"><button class="now-item" data-act="${focus.action}" data-v="${focus.page || ''}"><b>${esc(focus.title)}</b><span>${esc(focus.detail)}</span><span>${focus.link} →</span></button>${hand}</div>`;
+  const target = esc(focus.messageId || focus.page || '');
+  return `<div class="now-strip" role="status"><button class="now-item" data-act="${focus.action}" data-v="${target}"><b>${esc(focus.title)}</b><span>${esc(focus.detail)}</span><span>${focus.link} →</span></button>${hand}</div>`;
 }
 function hudHTML() {
   const ph = S.phase;
@@ -15288,6 +15290,8 @@ function inboxHTML() {
     rest = box.filter((m: any) => !(m.c && !m.res)),
     mi = S.mi || 0,
     ppl = S.ppl || [];
+  const focused = LM?.focusId && open.find((m: any) => m.id === LM.focusId);
+  const others = open.filter((m: any) => m !== focused);
   const one = (m: any) => {
     const left = m.exp != null ? m.exp - mi : null;
     return `<div class="msg ${m.c && !m.res ? 'open' : ''} ${!m.read && !m.c ? 'new' : ''}"><div class="msg-top">${senderFace(m)}<div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(m.from || '')}${m.mi != null ? ' · ' + esc(dstr(m.mi)) : ''}</span></div></div><p>${esc(m.text || '')}</p>${m.res && m.learn ? `<p class="why">What real founders do: ${esc(m.learn)}</p>` : ''}
@@ -15308,8 +15312,9 @@ function inboxHTML() {
   };
   /* 'Life outside work' lives in the menu under Today; the inbox only links to the team its messages are about */
   return `<h2>Inbox</h2><p class="inbox-counts">${open.length + ((OFFERS && OFFERS.incoming) || []).length} to answer${wait.length ? ` · ${wait.length} awaiting a reply` : ''}</p>
+  ${focused ? one(focused) : ''}
   ${((OFFERS && OFFERS.incoming) || []).length ? offersHTML() : ''}
-  ${open.length ? open.map(one).join('') : '<p class="muted">Nothing needs an answer right now.</p>'}
+  ${open.length ? others.map(one).join('') : '<p class="muted">Nothing needs an answer right now.</p>'}
   ${wait.length ? `<h3>Waiting for their reply</h3>${wait.map(one).join('')}` : ''}
   <h3>Your people and your word</h3>${
     ppl.length
@@ -17464,6 +17469,10 @@ async function api(path: any, body?: any, said?: (m: string) => void) {
       return null;
     }
     if (!r.ok) {
+      if (path === '/api/game/move' && r.status === 503) {
+        aiPausedUntil = Date.now() + 600000;
+        aiAvailable = false;
+      }
       (said || toast)(j.error || 'Something went wrong. Try again.');
       return null;
     }
@@ -17716,7 +17725,7 @@ async function sync() {
       j = await api('/api/game');
     if (j) {
       LOADED = sl;
-      aiAvailable = !!j.aiAvailable;
+      aiAvailable = !!j.aiAvailable && Date.now() >= aiPausedUntil;
       if (j.team) TEAMINFO = j.team;
       if (j.state) {
         setState(j.state);
@@ -18651,7 +18660,13 @@ const A: any = {
   turfPlay: (v: any) => {
     const b = turfNow()?.battle;
     if (b && Date.now() - TURFAT < 600) return;
-    send({ type: 'turf', id: v, ...(b && b.st && !b.over ? { i: b.no } : {}) });
+    const push = String(v).startsWith('push:');
+    send({
+      type: 'turf',
+      id: push ? v.slice(5) : v,
+      ...(push ? { on: true } : {}),
+      ...(b && b.st && !b.over ? { i: b.no } : {}),
+    });
   },
   turfMove: (v: any) => {
     const f = turfNow()?.front ?? -1;
@@ -19173,9 +19188,9 @@ const A: any = {
     const x = String(v).split(':')[1];
     if (A[x]) return A[x]();
   },
-  inbox: () => {
+  inbox: (id?: string) => {
     lookFirst();
-    LM = { k: 'inbox' };
+    LM = { k: 'inbox', focusId: id };
     renderModal();
     if ((S.inbox || []).some((m: any) => !m.c && !m.read)) send({ type: 'inboxRead' });
   },

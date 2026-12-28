@@ -39,7 +39,9 @@ export async function GET(req: Request) {
   if (row === undefined) return NextResponse.json({ error: 'Your company could not be loaded. Trying again shortly.' }, { status: 503 });
   if (!row) return NextResponse.json({ state: null, slot, aiAvailable: aiEnabled() });
   if (slot === 'team') (row.state as any).crew = await teamCrew(row.id, user.id);
-  let { state, events } = await sw.span('refresh', refresh(user.id, row, Date.now()));
+  const result = await sw.span('refresh', refresh(user.id, row, Date.now()));
+  if (!result) return NextResponse.json({ error: 'Could not sync your company. Retrying shortly.' }, { status: 503 });
+  let { state, events } = result;
   // last week's demo day: the top three get their boost the next time they open their own company
   if (slot === 'main' && (state.phase === 'hq' || state.phase === 'garage')) {
     const rank = await sw.span('demo', claimDemo(user.id).catch(() => null));

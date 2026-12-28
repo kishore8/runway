@@ -270,7 +270,13 @@ export async function refresh(userId: string, row: GameRow, now: number) {
   // A refresh only writes when something happened, or once a minute so time keeps moving on the
   // server. Most refreshes are just a player watching the city: those are now read-only.
   if (!needsSave(row.state, state, events, !!streak || !!foes || !!market, now)) return { state, events, saved: false };
-  await saveGame(row, state);
+  // A failed compare-and-swap must never announce or return the speculative month.
+  if (!(await saveGame(row, state))) {
+    const current = await loadActive(userId, row.slot || 'main').catch(() => null);
+    if (!current || current.id !== row.id || current.version <= row.version) return null;
+    Object.assign(row, current);
+    return { state: current.state, events: [], saved: false };
+  }
   after(() => Promise.allSettled([publishNews(events), recordPoints(userId, state, events), recordMarket(userId, row.id, state, events)]));
   return { state, events };
 }

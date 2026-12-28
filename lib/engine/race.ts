@@ -11,7 +11,7 @@
  *
  * Pure rules: systems/race.ts applies them.
  */
-import { MOVES, PLAYS, type Move, type Play } from './turf.ts';
+import { MOVES, PLAYS, scorePlay, type Focus, type Move, type Play } from './turf.ts';
 export type Race = {
   at: number;
   /** how far the rival has come, 0 to 100 */
@@ -21,7 +21,7 @@ export type Race = {
   hand: Play[];
   used: Play[];
   row: number; best: number; won: number; lost: number;
-  last?: { mv: Move; play: Play; won: boolean; users: number; /** what it taught (lesson in turf.ts) */ why?: string };
+  last?: { mv: Move; play: Play; won: boolean; users: number; /** score and street movement */ why?: string };
   /** who got there first; news not yet told */
   first?: 'you' | 'them'; tell?: 1;
 };
@@ -50,19 +50,20 @@ export function begin(mi: number, you: number, roll: () => number): Race {
 /** What they gain in a month nobody touches them. Far ahead they get careless; far behind they borrow money. */
 export const pace = (them: number, you: number, roll: () => number) => (7.5 + roll() * 4) * (them > you + 30 ? 0.6 : you > them + 30 ? 1.35 : 1);
 export const habit = (r: Race, p: Play) => (p === 'hold' ? 0 : r.used.slice(-4).filter((x) => x === p).length);
-/** The chance an answer works. `fit` is how good the company is at that thing, 0 to 100. */
-export function chance(r: Race, p: Play, fit: number): number {
-  if (p === 'hold') return 0;
-  const d = PLAYS[p], mv = r.mv[0];
-  return cl(0.36 + (fit / 100) * 0.16 + (d.beats.includes(mv) ? 0.3 : 0) - (d.weak.includes(mv) ? 0.18 : 0) - habit(r, p) * 0.09 + (r.row >= ROLL ? 0.05 : 0), 0.08, 0.92);
+/** Local fit can make a different strategy viable. Repeating the same answer costs six points. */
+export function matchup(r: Race, p: Play, fit: number, focus?: Focus) {
+  return scorePlay(p, r.mv[0], fit, focus, habit(r, p), 30, [['streak', r.row >= ROLL ? 5 : 0]]);
 }
+/** Preview and settlement share the same streak reward. */
+export const gain = (r: Race, p: Play, won: boolean) => p === 'hold' ? 0 : !won ? -2 : (r.row + 1) % ROLL === 0 ? 8 : 4;
 /** One month's answer. Percentages of customers, and points on their line. */
 export function answer(r: Race, p: Play, won: boolean, roll: () => number): { users: number; them: number; roll: boolean } {
   const mv = r.mv[0];
-  let users = 0, them = 0, on = false;
+  const users = gain(r, p, won);
+  let them = 0, on = false;
   if (p === 'hold') { r.row = 0; them = 2; }
-  else if (won) { r.row++; r.won++; r.best = Math.max(r.best, r.row); users = 4; them = -4; if (r.row % ROLL === 0) { on = true; users = 8; them = -7; } }
-  else { r.row = 0; r.lost++; users = -2; them = 3; }
+  else if (won) { r.row++; r.won++; r.best = Math.max(r.best, r.row); them = -4; if (r.row % ROLL === 0) { on = true; them = -7; } }
+  else { r.row = 0; r.lost++; them = 3; }
   if (r.first !== 'them') r.them = cl(Math.round((r.them + them) * 10) / 10, 0, 100);
   r.last = { mv, play: p, won, users };
   r.used.push(p);

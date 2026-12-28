@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import '../lib/engine/content.ts';
 import * as E from '../lib/engine/core.ts';
 import { ODDS } from '../lib/engine2/brain/weights.v1.ts';
-import { MOVES, PLAYS, lesson, type Move, type Play } from '../lib/engine/turf.ts';
+import { MOVES, PLAYS, receipt, scorePlay, type Move, type Play } from '../lib/engine/turf.ts';
 import { RESTS, bare, gamble, move, names, outcome, side } from '../lib/client/stakes.ts';
 import { racePick, raceRoad } from '../lib/client/race-screen.ts';
 import { play } from './sim.ts';
@@ -48,23 +48,31 @@ test('the screens say no chance, no "what matters most now" and no "needed now" 
   const turf = fs.readFileSync(new URL('../lib/client/turf-screens.ts', import.meta.url), 'utf8');
   assert.ok(!/\.odds/.test(turf));
 });
-test('an answer to the rival: the card gives cost and stakes, the month after gives the reason', () => {
+test('district cards show the same cost, score, and tradeoffs as the result', () => {
   const kit = { esc: String, money: String, face: () => '' };
-  const hand = [{ id: 'match', n: 'Match their price', t: 'You ring every customer.', cost: 500, ok: true, pro: ['nobody leaves you over money'], con: ['costs money'] }];
+  const score = scorePlay('match', 'doubt', 50, 'product', 0, 30);
+  const hand = [{ id: 'match', n: 'Match their price', score, cost: 500, ok: true, users: -2, morale: 0, hype: 0 }];
   const html = racePick({ rival: 'R', now: MOVES.doubt, then: 'Poaching', hand }, kit);
-  assert.doesNotMatch(html, /made for|weak against|they have seen|likely|shot/i); assert.match(html, /500/); assert.match(html, /For<\/b>/); assert.match(html, /Against<\/b>/);
-  assert.match(raceRoad({ rival: 'R', you: 20, them: 20, row: 0, roll: 3, last: { won: false, users: -2, why: 'It is a poor answer to whispers.' } }, 'A', kit), /poor answer to whispers/);
+  assert.match(html, /Reach 30 points/);
+  assert.match(html, /500 · -2% customers/);
+  assert.ok(html.includes(score.parts));
+  assert.ok(html.includes(score.points + ' pts'));
+  const why = receipt(score, 'doubt');
+  assert.ok(raceRoad({ rival: 'R', you: 20, them: 20, row: 0, roll: 3, last: { won: false, users: -2, why } }, 'A', kit).includes(why));
 });
-test('the reason is true, and after a loss it names what would have worked', () => {
-  const name = (p: Play) => PLAYS[p].n;
-  for (const mv of Object.keys(MOVES) as Move[]) for (const p of Object.keys(PLAYS) as Play[]) {
-    if (p === 'hold') { assert.equal(lesson(p, mv, false, 0, '', name), ''); continue; }
-    const right = PLAYS[p].beats.includes(mv), lost = lesson(p, mv, false, 0, '', name), won = lesson(p, mv, true, 0, '', name);
-    assert.equal(/the right answer/.test(lost), right); assert.equal(/It was the right answer/.test(won), right);
-    if (!right) for (const x of Object.keys(PLAYS) as Play[]) assert.equal(lost.includes(PLAYS[x].n.slice(1)), PLAYS[x].beats.includes(mv), `${p} against ${mv}`);
-    assert.match(lesson(p, mv, false, 2, '', name), right ? /seen it coming/ : /What stops/);
+test('all rival moves have a direct counter, a visible mismatch penalty and an exact receipt', () => {
+  for (const mv of Object.keys(MOVES) as Move[]) {
+    assert.ok(Object.values(PLAYS).some(d => d.beats.includes(mv)));
+    for (const p of Object.keys(PLAYS) as Play[]) {
+      const s = scorePlay(p, mv, 50, undefined, 0, 30);
+      if (p === 'hold') { assert.equal(s.won, false); continue; }
+      assert.equal(s.points, PLAYS[p].beats.includes(mv) ? 38 : PLAYS[p].weak.includes(mv) ? 15 : 26);
+      assert.equal(s.won, s.points >= s.target);
+      const out = receipt(s, mv);
+      assert.ok(out.includes(s.parts) && out.includes(MOVES[mv].n));
+      assert.ok(out.includes(s.points + '/' + s.target));
+    }
   }
-  assert.match(lesson('serve', 'doubt', false, 0, 'service', name), /your service is not strong enough yet/);
 });
 
 test('the first site, the first order and the first contract name both sides too, without a number', () => {

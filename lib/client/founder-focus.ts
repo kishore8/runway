@@ -5,13 +5,14 @@ type FocusState = {
   clim?: unknown;
   lowM?: number;
   ppl?: { id: string | number; n: string; gone?: unknown; pr?: { due: number; what: string } }[];
-  inbox?: { pid?: string | number; prDue?: unknown; c?: unknown; res?: unknown; ans?: unknown; exp?: number }[];
+  inbox?: { id?: string; pid?: string | number; prDue?: unknown; c?: unknown; res?: unknown; ans?: unknown; exp?: number }[];
 };
 
 type Focus = {
   title: string;
   detail: string;
   action: 'inbox' | 'fin' | 'depts';
+  messageId?: string;
   page?: 'people' | 'depts';
   link: string;
 };
@@ -46,6 +47,7 @@ export function founderFocus(s: FocusState, runway: number, need?: { say: string
         title: person.n + ' is waiting',
         detail: 'You promised ' + person.pr.what + '.',
         action: 'inbox',
+        messageId: message.id,
         link: 'Read message',
       };
   }

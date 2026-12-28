@@ -63,7 +63,14 @@ test('builds keep finishing while a month waits', () => {
   let s = campus(true);
   s = E.act(s, { type: 'endMonth' }, s.ts + 1000).state;
   if (s.phase !== 'hq') return;
-  for (let i = 0; i < 3; i++) s = wait(s, 50); // run the month out: it is now waiting
+  // Decisions can pause a live tick partway through. Wait for the held boundary before testing construction.
+  const waitingMonth = s.mi;
+  for (let i = 0; i < 24; i++) {
+    s = wait(s, 10);
+    E.bindView(s);
+    if (E.holdInfo()?.ready) break;
+  }
+  assert.equal(s.mi, waitingMonth, 'the clock must stop at the same month');
   E.bindView(s); assert.ok((E.holdInfo() as any).ready);
   const b = s.b.find((x: any) => !x.up && x.lvl > 0 && x.t !== 'hq');
   const up = E.act(s, { type: 'upgrade', i: b.i, on: false }, s.ts + 1000);
