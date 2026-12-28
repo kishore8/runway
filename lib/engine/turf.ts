@@ -226,14 +226,17 @@ export const EXTRA = 6, FATIGUE = 8, PREP = 6, HEAD_START = 2;
 /** After three straight defeats the rival commits more resources, up to 12 points. A loss resets it. */
 export const pressure = (t: Turf) => Math.min(12, Math.max(0, t.row - 3) * 4);
 export type Score = { points: number; target: number; parts: string; won: boolean };
+// The garage teaches counters. At HQ a capable team addressing a local need can beat a textbook counter.
+const GARAGE_WEIGHTS = { counter: 18, indirect: 6, local: 10 };
+export const HQ_WEIGHTS = { counter: 15, indirect: 11, local: 14 };
 export function scorePlay(p: Play, mv: Move, fit: number, focus: Focus | undefined, seen: number, target: number,
-  modifiers: [string, number][] = []): Score {
+  modifiers: [string, number][] = [], weights = GARAGE_WEIGHTS): Score {
   if (p === 'hold') return { points: 0, target, parts: 'Rest', won: false };
   const d = PLAYS[p], skill = Math.round(clamp(fit) * 0.4);
   const parts: [string, number][] = [
     [({ name: 'Reach', service: 'Service', product: 'Product', price: 'Price' })[d.f!], skill],
-    d.beats.includes(mv) ? ['counter', 18] : d.weak.includes(mv) ? ['mismatch', -5] : ['indirect', 6],
-    ['local fit', d.f === focus ? 10 : 0], ['repeat', -6 * seen], ...modifiers,
+    d.beats.includes(mv) ? ['counter', weights.counter] : d.weak.includes(mv) ? ['mismatch', -5] : ['indirect', weights.indirect],
+    ['local fit', d.f === focus ? weights.local : 0], ['repeat', -6 * seen], ...modifiers,
   ];
   const points = parts.reduce((a, [, n]) => a + n, 0);
   const detail = parts.filter(([, n], i) => !i || n).map(([label, n], i) =>
@@ -257,7 +260,7 @@ export function matchup(t: Turf, city: string, s: Strength, rival: Might, p: Pla
   return scorePlay(p, b.mv[b.rounds.length], f ? s[f] : 0, here.f, habit(t, p), target, [
     ['support', Math.round(((t.d[b.d] ?? 50) - 50) / 5)],
     ['prep', Math.round((b.charge + b.edge) * 100)], ['lead', Math.round(lead * 100)],
-  ]);
+  ], HQ_WEIGHTS);
 }
 /** What a play costs: a share of a month's revenue, or of the bank when that is larger, so it is felt at any size. */
 export function price(p: Play, st: Stance | undefined, revenue: number, cash: number): number {

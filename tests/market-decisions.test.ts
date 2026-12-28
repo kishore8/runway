@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { marketFor, marketStrength, rivalMove, tactic } from '../lib/engine/markets.ts';
-import { MOVES, PLAYS, scorePlay } from '../lib/engine/turf.ts';
+import { MOVES, PLAYS, scorePlay, HQ_WEIGHTS } from '../lib/engine/turf.ts';
 import { marketFocus, quote, forecast } from '../lib/engine/industry.ts';
 
 const x = {sector:'upi',city:'Hyderabad',mi:10,users:2500,health:95,free:2000,season:1,revenue:3e6,staff:{},sites:{}};
@@ -22,7 +22,7 @@ test('the same settlement helpline loses after rushed activation and wins after 
   const base = {price:50,service:60,product:50,name:50};
   const play = (h:typeof last)=>{
     const s = marketStrength({...x,industry:{last:h}},base);
-    return scorePlay('serve','poach',s.service,'price',0,41);
+    return scorePlay('serve','poach',s.service,'price',0,38,[],HQ_WEIGHTS);
   };
   assert.ok(last.carry>0);
   assert.equal(audited.carry,0);

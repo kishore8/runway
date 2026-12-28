@@ -241,14 +241,14 @@ test('a company saved with the first version of the district ids keeps every dis
   const seen = structuredClone(old); E.bindView(seen); assert.equal((E as any).turfView().list.length, 8);
 });
 
-test('a tactic uses the displayed target, territory, preparation and fatigue, including ties', () => {
-  const s = all(50), t = Turf.open(C, s, .5, 0, dice(31));
+test('a tactic uses the locked target, territory, preparation and fatigue, including ties', () => {
+  const s = all(57), t = Turf.open(C, s, .5, 0, dice(31));
   t.next = 'whitefield'; t.d[t.next] = 50; t.b = Turf.start(t, C, dice(9));
   t.b.mv[0] = 'cut';
   const score = (p: Turf.Play) => Turf.matchup(t, C, s, .5, p);
   assert.equal(score('match').points, score('match').target);
   assert.equal(score('match').won, true);
-  assert.equal(score('build').points - score('match').points, 10);
+  assert.equal(score('build').points - score('match').points, 14);
   t.used.push('match');
   assert.equal(score('match').won, false);
   assert.match(score('match').parts, /−6 repeat/);
@@ -327,4 +327,33 @@ test('overtime has a real tradeoff across a season of showdowns', () => {
   assert.ok(natural && close && tooFar);
   assert.equal(spent, close * Turf.FATIGUE);
   console.log('District rounds', { natural, close, tooFar, spent, wins, losses });
+});
+
+test('a prepared local response can beat the obvious counter without reading the score', () => {
+  const s = {service:68,price:48,product:58,name:55};
+  function wins(style:'first'|'counter'|'context') {
+    let wins = 0;
+    for (let seed=0;seed<500;seed++) {
+      const random = dice(seed*7919+47), t = Turf.open(C,s,.5,0,random);
+      const b = Turf.start(t,C,random);
+      t.b = b; b.st = 'line';
+      const focus = Turf.districtOf(C,b.d)!.f;
+      for (;;) {
+        const mv = b.mv[b.rounds.length];
+        const value = (p:Turf.Play) => {
+          const a = Turf.PLAYS[p];
+          const response = a.beats.includes(mv) ? 3 : a.weak.includes(mv) ? -3 : 0;
+          if (style==='first') return 0;
+          if (style==='counter') return response;
+          return response + (a.f===focus ? 2 : 0) + (s[a.f!]-50)/10 - Turf.habit(t,p)*1.5;
+        };
+        const p = b.hand.filter(x=>x!=='hold').sort((a,b)=>value(b)-value(a))[0];
+        if (Turf.round(t,p,Turf.matchup(t,C,s,.5,p).won,random)) break;
+      }
+      if (Turf.settle(t,C,2,s,random).won) wins++;
+    }
+    return wins;
+  }
+  const read = wins('context'), direct = wins('counter'), first = wins('first');
+  assert.ok(read > direct + 10 && read > first + 100 && direct < 450, JSON.stringify({read,direct,first}));
 });
