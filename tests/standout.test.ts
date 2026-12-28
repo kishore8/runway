@@ -51,7 +51,13 @@ test('played for real: the rule fires, the card names the cost, and it is what g
         /* copied the way a company is saved: a card that carries its own condition (a function) is in the company while it
            waits for an answer, and structuredClone refuses to copy a function */
         const after: any = (E as any).act(cloneState(s), { type: 'ev', i: j }, s.ts).state;
-if (p.spend > 0) assert.ok(Math.abs(s.cash - after.cash - p.spend) <= Math.max(2, p.spend * 0.03) || (c.fx.fund || 0) > 0, `${m.e.title}: shows ${p.spend}, took ${s.cash - after.cash}`);
+        if (p.spend > 0 && !(c.fx.fund > 0)) {
+          // Cash alone misses the part left on the supplier's bill and any reward paid on the same action.
+          const reward = !s.wg?.done && after.wg?.done ? after.wg.rw : 0;
+          const charged = s.cash - after.cash + (after.ap || 0) - (s.ap || 0) + reward;
+          assert.ok(Math.abs(charged - p.spend) <= Math.max(2, p.spend * 0.03), `${m.e.title}: shows ${p.spend}, charged ${charged}`);
+          if (reward && after.ap > 1) assert.ok(after.cash < 1, 'the goal reward covers overdue bills first');
+        }
         for (const k of ['morale', 'hype']) if (p.downs.some((d: string) => d.startsWith(k + ' ↓'))) assert.ok(after[k] < s[k], `${m.e.title}: ${k} was ${s[k]}, now ${after[k]}`);
         (E as any).bindView(s);
       });

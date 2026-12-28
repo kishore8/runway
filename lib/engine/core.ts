@@ -6145,7 +6145,8 @@ const recOf = (d: any) => {
 /** Readiness for this decision. Reasons are shown only after commitment. */
 function oddsNow(c: any) {
   if (!c || !c.odds) return null;
-  if (!S || !S.clim) return { p: c.odds, base: c.odds, why: [] };
+  // The angel has already priced growth, cash pressure, crisis history and temperament into this offer.
+  if (!S || !S.clim || c.flag?.angelMet === 'negotiated') return { p: c.odds, base: c.odds, why: [] };
   const T = (f: any, d: any) => {
     try {
       return f();
@@ -14595,6 +14596,7 @@ function goalCheck() {
   if (g && g.ok(w.b)) {
     w.done = 1;
     S.cash += IN(w.rw, 'bonus', 'Monthly goal reward');
+    if (S.ap > 0) settleBills();
     S.hype = clamp(S.hype + 5);
     S.wgHist = S.wgHist || { w: 0, m: 0 };
     S.wgHist.w++;
