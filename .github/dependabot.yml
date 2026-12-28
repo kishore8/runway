@@ -9,6 +9,15 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # 0.188 removed GTAOPass, which draws the city's contact shadows (lib/client/postfx.ts). Take it by hand, with a new shadow pass.
+      - dependency-name: three
+        versions: ['>=0.188.0']
+      - dependency-name: '@types/three'
+        versions: ['>=0.188.0']
+      # 7 has no ts.transpileModule, which tests/parse.test.ts needs.
+      - dependency-name: typescript
+        versions: ['>=7.0.0']
   - package-ecosystem: github-actions
     directory: /
     schedule:
