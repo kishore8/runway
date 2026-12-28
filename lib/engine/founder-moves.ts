@@ -2,20 +2,29 @@
  * What a founder does between two showdowns: the calls no team can make for them.
  *
  * One of these for every showdown, so choosing one means not choosing the others. Each buys something in the fight for
- * the city and costs something outside it, and two of them can go wrong. Tricks are the same calls made by the rival:
+ * the city and costs something outside it, and two require enough credibility. Tricks are the same calls made by the rival:
  * they arrive as a decision, about a month before a showdown.
  *
  * Pure rules: systems/turf-war.ts applies them.
  */
 export type FounderMove = 'hire' | 'client' | 'chest' | 'leak' | 'peace' | 'buy';
-export const FM: Record<FounderMove, { n: string; t: string; pro: string; con: string; /** the chance it works; none: it always does */ odds?: number; /** share of a month's revenue, or of the bank */ cost: number }> = {
-  hire: { n: 'Hire their best engineer', t: 'You have dinner with the person who built what they sell.', pro: 'they get weaker for good, and your product stands out more', con: 'your own team sees what you paid, and morale drops. If they say no, you paid for dinner and the rival knows', odds: 0.6, cost: 0.12 },
+export const FM: Record<FounderMove, { n: string; t: string; pro: string; con: string; /** share of a month's revenue, or of the bank */ cost: number }> = {
+  hire: { n: 'Hire their best engineer', t: 'You have dinner with the person who built what they sell.', pro: 'they get weaker for good, and your product stands out more', con: 'your own team sees what you paid, costing 4 morale', cost: 0.12 },
   client: { n: 'Win a big customer yourself', t: 'Four trips, nine meetings, one signature.', pro: '4% more customers this month', con: 'the big one is served first, and service slips in the districts that want it', cost: 0.03 },
   chest: { n: 'Raise a war chest', t: 'You take new money, for one reason only.', pro: 'every play in the next showdown is free', con: 'you give up 3% of your own share for good, and a listed share price drops 4%', cost: 0 },
-  leak: { n: 'Let a bad story about them get out', t: 'A journalist asks if you have heard anything. You have.', pro: 'their name suffers, and districts that want a big name lean to you', con: 'if it is traced back to you, all of that happens to you', odds: 0.6, cost: 0 },
+  leak: { n: 'Let a bad story about them get out', t: 'A journalist asks if you have heard anything. You have.', pro: 'their name suffers, and districts that want a big name lean to you', con: 'you spend 5 hype calling attention to the rival', cost: 0 },
   peace: { n: 'Offer them peace for six months', t: 'You meet halfway, in a hotel neither of you likes.', pro: 'no showdown for six months, and districts stop slipping', con: 'they use the time to get stronger, and the times you beat them no longer count', cost: 0 },
   buy: { n: 'Buy them out of the city', t: 'Your lawyer, their lawyer, one very long night.', pro: 'their districts are yours, and they are gone', con: 'the most expensive thing you can do here, and two teams who hated each other now share a kitchen', cost: 0 },
 };
+/** Getting a meeting is visible before committing. The same check is made on the server. */
+export function leverage(id: FounderMove, strength: { product: number; name: number }, morale: number, rival: number) {
+  if (id !== 'hire' && id !== 'leak') return null;
+  const hire = id === 'hire';
+  const points = hire ? Math.round((strength.product + morale) / 2) : strength.name;
+  const target = 35 + Math.round(25 * rival);
+  const basis = hire ? 'Product and morale average' : 'Local reach';
+  return { ready: points >= target, label: `${basis} ${points} · need ${target}` };
+}
 /** What it takes to buy a rival out: they must be beaten back first, and every district they still hold makes them dearer. */
 export const BUY_AT = 5;
 export const buyPrice = (theirs: number, str: number, revenue: number, cash: number) => Math.max(1_000_000, Math.round((Math.max(revenue * 1.5, cash * 0.3) * (1 + theirs * 0.15 + str)) / 100000) * 100000);

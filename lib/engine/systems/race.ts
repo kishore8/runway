@@ -37,8 +37,6 @@ export function raceMonth() {
     r.tell = 1;
   }
 }
-/** what a play leans on, in the middle of a sentence */
-export const THING = { price: 'bank balance', service: 'team', product: 'product', name: 'name' };
 const named = (id: string) => districtOf(S.city, id)?.n || id;
 /** The district outside the door (../home-ground.ts): it fills up by itself until the rival wants it too, and pays every month. */
 function streets() {

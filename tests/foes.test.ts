@@ -32,7 +32,7 @@ test('a copy opens the way its founder plays more often than chance, and never a
   assert.ok(n > 300 && n < 450, String(n));
 });
 test('every founder move and every trick says what it costs you', () => {
-  for (const m of Object.values(FMV.FM)) { assert.ok(m.pro.length > 10 && m.con.length > 10); assert.ok(!m.odds || (m.odds > 0.3 && m.odds < 0.8)); }
+  for (const m of Object.values(FMV.FM)) { assert.ok(m.pro.length > 10 && m.con.length > 10); }
   for (const id of ['offer', 'story', 'client'] as const) {
     const c = FMV.trick(id, { rival: 'R', person: 'P', users: 'users', money: String, pay: 1000 }).c;
     assert.equal(c.length, 3);
@@ -110,8 +110,31 @@ test('one founder move for every showdown, each does what it says', () => {
   assert.ok(go('client', chest).error, 'one each');
   const pea = go('peace').state; assert.equal(pea.turf.at, base.turf.at + FMV.PEACE); assert.equal(pea.turf.beat, 0); assert.ok(pea.rival.str >= base.rival.str);
   assert.ok(go('client').state.users > base.users);
-  let yes = 0; for (let k = 0; k < 40; k++) { const x = structuredClone(base); x.dice = { ...(x.dice || {}), turf: k * 99991 + 17 }; const r = (E as any).act(x, { type: 'founderMove', id: 'hire' }, base.ts + 10).state; assert.ok(r.cash < base.cash); if (r.rival.str < base.rival.str) yes++; }
-  assert.ok(yes > 12 && yes < 36, String(yes));
+  for (const id of ['hire', 'leak']) {
+    const strong = structuredClone(base);
+    strong.morale = 100; strong.hype = 100;
+    const weak = structuredClone(base);
+    weak.morale = 1; weak.hype = 1;
+    for (const x of [strong, weak]) {
+      E.bindView(x);
+      const preview = E.turfView()!.moves.find(m => m.id === id)!;
+      for (const seed of [17, 99991, 200003]) {
+        const r = go(id, { ...x, dice: { ...x.dice, turf: seed } });
+        if (preview.bar) {
+          assert.ok(r.error);
+          assert.equal(r.state.turf.fm, x.turf.fm);
+        } else {
+          assert.ok(!r.error, r.error);
+          assert.ok(r.state.rival.str <= x.rival.str);
+          assert.equal(r.state.turf.fm, x.turf.at);
+        }
+      }
+    }
+  }
+  for (const id of ['hire', 'leak'] as const) {
+    assert.equal(FMV.leverage(id, { product: 25, name: 25 }, 25, .6)?.ready, false);
+    assert.equal(FMV.leverage(id, { product: 50, name: 50 }, 50, .6)?.ready, true);
+  }
   const strong = structuredClone(base); for (const id of Object.keys(strong.turf.d)) { strong.turf.d[id] = 80; strong.turf.held[id] = 'you'; } strong.turf.held[Object.keys(strong.turf.d)[0]] = 'rival'; strong.turf.d[Object.keys(strong.turf.d)[0]] = 20;
   const b = go('buy', strong); assert.ok(!b.error, b.error); assert.equal(b.state.turf.crowns, 1); assert.notEqual(b.state.rival.n, strong.rival.n);
   E.bindView(chest); const v = (E as any).turfView(); assert.ok(v.moves.every((m: any) => m.bar));

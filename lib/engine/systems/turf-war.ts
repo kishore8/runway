@@ -15,7 +15,7 @@ import * as Turf from '../turf.ts';
 import * as Home from '../home-ground.ts';
 import * as Ans from '../answers.ts';
 import * as Foes from '../foes.ts';
-import { BUY_AT, CHEST, FM, PEACE, buyPrice, trick, type FounderMove, type TrickId } from '../founder-moves.ts';
+import { BUY_AT, CHEST, FM, PEACE, buyPrice, leverage, trick, type FounderMove, type TrickId } from '../founder-moves.ts';
 import { MORE, moreTrick, nextTrick, type MoreId } from '../rival-tricks.ts';
 import {
   OUT,
@@ -317,7 +317,7 @@ export function turfAct__(a: any) {
     return;
   }
   if (!b.st) {
-    if (!(a.id in Turf.STANCES) || (a.id === 'all' && !b.d2)) return 'bad choice';
+    if (!Object.hasOwn(Turf.STANCES, a.id) || (a.id === 'all' && !b.d2)) return 'bad choice';
     b.st = a.id as Turf.Stance;
     if (b.st === 'yield') finish(f);
     else lockRound(f);
@@ -384,6 +384,10 @@ const moveFee = (f: Front, id: FounderMove) =>
     : FM[id].cost
       ? Math.max(1000, Math.round((Math.max(mrr(), S.cash * 0.12) * FM[id].cost * (f.home ? 1 : BRANCH.size)) / 1000) * 1000)
       : 0;
+function requirement(f: Front, id: FounderMove) {
+  if (id !== 'hire' && id !== 'leak') return null;
+  return leverage(id, turfStrength(f.c), S.morale, might(f)(id === 'hire' ? 'product' : 'name'));
+}
 /** Why a move cannot be made now; empty when it can. */
 function moveBar(f: Front, id: FounderMove): string {
   const t = f.t,
@@ -394,6 +398,8 @@ function moveBar(f: Front, id: FounderMove): string {
   if (id === 'peace' && t.wins + t.losses < 1) return 'They will not talk before you have met in a showdown.';
   if (id === 'buy' && (Turf.count(t, 'you') < BUY_AT || t.beat < 1)) return `They will not sell until you hold ${BUY_AT} districts and have beaten them once.`;
   if (id === 'chest' && (S.own || 0) < 12) return 'You have too little of the company left to give away.';
+  const need = requirement(f, id);
+  if (need && !need.ready) return need.label;
   if (!afford(moveFee(f, id))) return 'That would leave less than a month of costs in the bank.';
   return '';
 }
@@ -407,20 +413,14 @@ export function founderMove__(a: any) {
     r = foe(f),
     c = moveFee(f, id),
     d = FM[id],
-    lucky = d.odds == null || rng() < d.odds,
     soft = (n: number) => Math.max(0.1, Math.min(0.95, Math.round(((r.str || 0.3) + n) * 100) / 100));
   if (c) S.cash -= OUT(c, 'turf', d.n);
   t.fm = t.at;
   if (id === 'hire') {
-    if (lucky) {
-      r.str = soft(-0.07);
-      Turf.lean(t, f.c, 'product', 8);
-      hit({ morale: -4 });
-      log(`Their best engineer starts with you on Monday. ${r.n} finds out on Tuesday. Your own team finds out what it cost.`, 'good');
-    } else {
-      hit({ hype: -3 });
-      log(`They said no, politely, and told ${r.n}. It was a very expensive dinner.`, 'bad');
-    }
+    r.str = soft(-0.07);
+    Turf.lean(t, f.c, 'product', 8);
+    hit({ morale: -4 });
+    log(`Their best engineer joins. Product districts shift up to 8 points toward you. Your team sees the offer and loses 4 morale.`, 'good');
   } else if (id === 'client') {
     hit({ users: 4 }, f.home);
     Turf.lean(t, f.c, 'service', -6);
@@ -431,15 +431,10 @@ export function founderMove__(a: any) {
     t.chest = 1;
     log(`You raised money for one thing only. ${r.n} has heard, and is counting its own.`, 'good');
   } else if (id === 'leak') {
-    if (lucky) {
-      r.str = soft(-0.04);
-      Turf.lean(t, f.c, 'name', 9);
-      log(`The story about ${r.n} runs on a Sunday, when everyone has time to read it.`, 'good');
-    } else {
-      hit({ hype: -10 });
-      Turf.lean(t, f.c, 'name', -9);
-      log(`The journalist names a source, and it is you. The story is about ${S.co} now.`, 'bad');
-    }
+    r.str = soft(-0.04);
+    Turf.lean(t, f.c, 'name', 9);
+    hit({ hype: -5 });
+    log(`The story runs. Districts that care about reputation lean toward you, but the coverage costs you 5 hype.`, 'good');
   } else if (id === 'peace') {
     t.peace = (S.mi || 0) + PEACE;
     t.at = t.fm = t.at + PEACE;
@@ -452,7 +447,7 @@ export function founderMove__(a: any) {
     log(`You bought ${r.n} out of ${f.c}. Two teams who hated each other now share a kitchen.`, 'good');
     crowned(f);
   }
-  snd(lucky ? 'ok' : 'bad');
+  snd('ok');
 }
 /** About a month before a showdown at home, the rival tries one of its own. Never the same one twice running. */
 function tricks() {
@@ -703,7 +698,7 @@ export function turfView(city?: string) {
     pays: f.home ? districtPays() : 0,
     takes: f.home ? districtTakes() : 0,
     moved: c === S.city ? (S.moves || []).slice(0, 4).map((x: Link.Moved) => ({ by: x.by, t: x.t, d: x.d, up: x.v > 0, w: Turf.FOCUS[x.f], ago: Math.max(0, (S.mi || 0) - x.mi) })) : [],
-    moves: ((t.n ?? 8) < MOVES_AT ? [] : MOVES).map((id) => ({ id, n: FM[id].n, t: FM[id].t, pro: FM[id].pro, con: FM[id].con, cost: moveFee(f, id), bet: !!FM[id].odds, bar: moveBar(f, id) })),
+    moves: ((t.n ?? 8) < MOVES_AT ? [] : MOVES).map((id) => ({ id, n: FM[id].n, t: FM[id].t, pro: FM[id].pro, con: FM[id].con, cost: moveFee(f, id), need: requirement(f, id)?.label, bar: moveBar(f, id) })),
     front: f.home ? -1 : Object.keys(S.fronts || {}).indexOf(c),
     list,
     you: Turf.count(t, 'you'),

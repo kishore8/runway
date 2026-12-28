@@ -13,7 +13,7 @@
  *
  * Holding all eight beats the rival for good, and a stronger one arrives. There is no last level.
  *
- * Pure rules: core.ts passes plain values in, applies money and customers, and rolls the dice.
+ * Plans and hands vary. The business, the district and the chosen response decide the round.
  */
 import { CITIES } from './turf-cities.ts';
 export type Focus = 'price' | 'service' | 'product' | 'name';
@@ -23,7 +23,7 @@ export type Move = 'cut' | 'poach' | 'blitz' | 'doubt';
 export type Play = 'match' | 'serve' | 'loud' | 'build' | 'hold';
 export type Stance = 'line' | 'all' | 'yield';
 export type Side = 'you' | 'open' | 'rival';
-export type Round = { mv: Move; play: Play; won: boolean; /** what it taught (lesson) */ why?: string };
+export type Round = { mv: Move; play: Play; won: boolean; /** score and effects */ why?: string };
 export type Battle = {
   /** the district fought over, and a second one that falls to the winner when everything is staked */
   d: string; d2?: string;
@@ -252,20 +252,6 @@ export function matchup(t: Turf, city: string, s: Strength, rival: Might, p: Pla
     ['support', Math.round(((t.d[b.d] ?? 50) - 50) / 5)],
     ['prep', Math.round((b.charge + b.edge) * 100)], ['lead', Math.round(lead * 100)],
   ]);
-}
-const list = (l: string[]) => (l.length < 2 ? l[0] || '' : `${l.slice(0, -1).join(', ')} or ${l[l.length - 1]}`);
-const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
-/**
- * What a round taught, once it is over. The card never says which play answers a move: this is where a founder learns it.
- * `seen` is how often they had met this play lately, `weak` the thing it leaned on when the company is poor at it.
- */
-export function lesson(p: Play, mv: Move, won: boolean, seen: number, weak: string, name: (p: Play) => string): string {
-  if (p === 'hold') return '';
-  const d = PLAYS[p], a = MOVES[mv].a, right = d.beats.includes(mv);
-  if (won) return right ? `It was the right answer to ${a}.` : d.weak.includes(mv) ? `It is a poor answer to ${a}, and you got away with it.` : `It is not the answer to ${a}, but this time you were good enough.`;
-  if (right) return `It was the right answer to ${a}${seen ? ', but they had seen it coming' : weak ? `, but your ${weak} is not strong enough yet` : '. This time they were better'}.`;
-  const stops = (Object.keys(PLAYS) as Play[]).filter((x) => PLAYS[x].beats.includes(mv)).map((x) => low(name(x)));
-  return `It ${d.weak.includes(mv) ? 'is a poor answer' : 'is not the answer'} to ${a}. What stops ${a}: ${list(stops)}.`;
 }
 /** What a play costs: a share of a month's revenue, or of the bank when that is larger, so it is felt at any size. */
 export function price(p: Play, st: Stance | undefined, revenue: number, cash: number): number {

@@ -98,7 +98,9 @@ When you add a sign, it must not name the plan, and it must point to one plan on
 
 ## The race to the campus (garage)
 
-A garage month used to end in an empty "Next month". From the month after the rival is met it ends in an answer to them (`lib/engine/race.ts`): they show this month's move and the next one, and the founder has two plays and a rest. The plays and what they beat are the ones used in the fight for the city later, so the garage teaches it. One of the two always answers what is coming, and the card does not say which: the month after does (`lesson` in `turf.ts`). A habit is worth less each time. It adds no taps. Whoever reaches the campus first gets something for it.
+When the rival announces a move, compare two plays and a rest. The garage projects customer and district changes using the same rules that settle them. A tie meets the target. A matching local strength adds ten points. Repeating a tactic costs six points per use in the previous four garage plays or five campus plays.
+
+At the campus, win two rounds to take a district. The server fixes the score and fee when it deals a round. Available cash and morale still matter at commitment. Overtime converts a shortfall of up to ten points into a win for eight extra morale, once per showdown. Conceding a round saves cash and prepares the next one. Other story cards keep their uncertainty.
 
 ## "Needed now"
 

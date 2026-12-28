@@ -280,3 +280,34 @@ test('live showdown quotes survive reload, cannot be rerolled and spend overtime
     assert.equal(E.act(pushed, { type: 'turf', id: pushed.turf.b.hand[0], i: 1, on: true }, pushed.ts).error, 'not now');
   }
 });
+
+test('overtime has a real tradeoff across a season of showdowns', () => {
+  let natural = 0, close = 0, tooFar = 0, spent = 0;
+  const strength = all(55);
+  for (let seed = 1; seed <= 40; seed++) {
+    const random = dice(seed * 7919);
+    const t = Turf.open(C, strength, .4, 0, random);
+    for (let month = 1; month <= 120; month++) {
+      Turf.month(t, C, strength, .4);
+      if (month < t.at) continue;
+      const b = Turf.start(t, C, random);
+      t.b = b; b.st = 'line';
+      let morale = 60;
+      for (;;) {
+        const p = best(t, strength), score = Turf.matchup(t, C, strength, .4, p);
+        const overtime = Turf.canRally(score, morale + Turf.PLAYS[p].morale, b.rallied);
+        if (score.won) natural++;
+        else if (overtime) { close++; b.rallied = true; morale -= Turf.FATIGUE; spent += Turf.FATIGUE; }
+        else tooFar++;
+        morale += Turf.PLAYS[p].morale;
+        if (Turf.round(t, p, score.won || overtime, random)) break;
+      }
+      Turf.settle(t, C, month, strength, random);
+      t.b = null;
+      Turf.crown(t, C, random);
+    }
+  }
+  assert.ok(natural && close && tooFar);
+  assert.equal(spent, close * Turf.FATIGUE);
+  console.log('District rounds', { natural, close, tooFar, spent });
+});

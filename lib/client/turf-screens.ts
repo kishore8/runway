@@ -52,7 +52,7 @@ function founderMoves(v: View, { esc, money }: Kit) {
       : `<div class="choices tf-stances">${v.moves
           .map(
             (m: any) =>
-              `<button type="button" class="btn alt" data-act="turfMove" data-v="${m.id}" ${m.bar ? 'disabled' : ''}><span class="tf-c"><b>${esc(m.n)}</b><em>${m.cost ? money(m.cost) : 'Free'}</em></span>${m.bet && !m.bar ? '<span class="tf-o">A gamble</span>' : ''}${m.bar ? `<span class="dn">${esc(m.bar)}</span>` : `<span class="up"><em>For</em> ${esc(m.pro)}</span><span class="dn"><em>Against</em> ${esc(m.con)}</span>`}</button>`,
+              `<button type="button" class="btn alt" data-act="turfMove" data-v="${m.id}" ${m.bar ? 'disabled' : ''}><span class="tf-c"><b>${esc(m.n)}</b><em>${m.cost ? money(m.cost) : 'Free'}</em></span>${m.need && !m.bar ? `<span class="tf-o">${esc(m.need)}</span>` : ''}${m.bar ? `<span class="dn">${esc(m.bar)}</span>` : `<span class="up"><em>For</em> ${esc(m.pro)}</span><span class="dn"><em>Against</em> ${esc(m.con)}</span>`}</button>`,
           )
           .join('')}</div>`
   }</div>`;

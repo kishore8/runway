@@ -21,7 +21,7 @@ export type Race = {
   hand: Play[];
   used: Play[];
   row: number; best: number; won: number; lost: number;
-  last?: { mv: Move; play: Play; won: boolean; users: number; /** what it taught (lesson in turf.ts) */ why?: string };
+  last?: { mv: Move; play: Play; won: boolean; users: number; /** score and street movement */ why?: string };
   /** who got there first; news not yet told */
   first?: 'you' | 'them'; tell?: 1;
 };
