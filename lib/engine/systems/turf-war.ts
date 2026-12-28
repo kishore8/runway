@@ -335,7 +335,7 @@ export function turfAct__(a: any) {
   const won = score.won || extra;
   snd(won ? 'ok' : 'bad');
   const why = p === 'hold'
-    ? Turf.lastStand(b) ? 'Conceded the showdown. +10 in each round next time.' : 'Conceded the round. +22 on your next play.'
+    ? Turf.lastStand(b) ? `Conceded the showdown. +${Turf.HEAD_START} in each round next time.` : `Conceded the round. +${Turf.PREP} on your next play.`
     : Turf.receipt(score, b.mv[b.rounds.length], extra);
   const done = Turf.round(t, p, won, rng);
   b.rounds[b.rounds.length - 1].why = why;
@@ -725,6 +725,7 @@ export function turfView(city?: string) {
             why: Turf.districtOf(c, b.d)!.why,
             st: b.st,
             no: b.rounds.length,
+            pressure: Turf.pressure(t),
             rounds: b.rounds.map((x) => ({ ...x, mv: Turf.MOVES[x.mv].a, play: Turf.PLAYS[x.play].n })),
             now: Turf.MOVES[b.mv[b.rounds.length]],
             then: b.mv[b.rounds.length + 1] ? Turf.MOVES[b.mv[b.rounds.length + 1]] : null,
@@ -756,7 +757,7 @@ function offer(f: Front, p: Turf.Play) {
 function playView(f: Front, p: Turf.Play) {
   const d = Turf.PLAYS[p], b = f.t.b!, last = Turf.lastStand(b), { score, cost } = offer(f, p);
   const rest = p === 'hold', rally = !rest && afford(cost) && Turf.canRally(score, S.morale + d.morale, b.rallied);
-  const pro = [rest ? last ? '+10 every round next showdown' : '+22 next round' : d.pro];
+  const pro = [rest ? last ? `+${Turf.HEAD_START} every round next showdown` : `+${Turf.PREP} next round` : d.pro];
   const con = [rest ? last ? 'concede this showdown' : 'concede this round' : d.morale ? `${d.morale} morale` : 'spend the fee even if you lose'];
   return { id: p, n: d.n, t: d.t, cost, ok: afford(cost), pro, con, score, morale: d.morale, hype: Math.round(d.hype * (f.home ? 1 : BRANCH.size)), rally };
 }

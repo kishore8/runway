@@ -251,8 +251,15 @@ test('a tactic uses the displayed target, territory, preparation and fatigue, in
   assert.ok(!Turf.canRally(score('match'), 8));
   assert.ok(!Turf.canRally(score('match'), 50, true));
   assert.equal(score('hold').won, false);
-  t.b.charge = .22;
+  t.b.charge = Turf.PREP / 100;
   assert.equal(score('match').won, true);
+  const baseline = score('match').target;
+  t.row = 4;
+  assert.equal(score('match').target, baseline + 4);
+  t.row = 10;
+  assert.equal(score('match').target, baseline + 12);
+  t.row = -1;
+  assert.equal(score('match').target, baseline);
 });
 
 test('live showdown quotes survive reload, cannot be rerolled and spend overtime only once', () => {
@@ -282,10 +289,10 @@ test('live showdown quotes survive reload, cannot be rerolled and spend overtime
 });
 
 test('overtime has a real tradeoff across a season of showdowns', () => {
-  let natural = 0, close = 0, tooFar = 0, spent = 0;
+  let natural = 0, close = 0, tooFar = 0, spent = 0, wins = 0, losses = 0;
   const strength = all(55);
   for (let seed = 1; seed <= 40; seed++) {
-    const random = dice(seed * 7919);
+    const random = dice((seed - 1) * 7919 + 3);
     const t = Turf.open(C, strength, .4, 0, random);
     for (let month = 1; month <= 120; month++) {
       Turf.month(t, C, strength, .4);
@@ -295,19 +302,23 @@ test('overtime has a real tradeoff across a season of showdowns', () => {
       let morale = 60;
       for (;;) {
         const p = best(t, strength), score = Turf.matchup(t, C, strength, .4, p);
-        const overtime = Turf.canRally(score, morale + Turf.PLAYS[p].morale, b.rallied);
+        // Rest when there is no winning move. Save overtime for an elimination round.
+        const overtime = Turf.lastStand(b) && Turf.canRally(score, morale + Turf.PLAYS[p].morale, b.rallied);
+        const play = score.won || overtime ? p : 'hold';
         if (score.won) natural++;
         else if (overtime) { close++; b.rallied = true; morale -= Turf.FATIGUE; spent += Turf.FATIGUE; }
         else tooFar++;
-        morale += Turf.PLAYS[p].morale;
-        if (Turf.round(t, p, score.won || overtime, random)) break;
+        morale += Turf.PLAYS[play].morale;
+        if (Turf.round(t, play, score.won || overtime, random)) break;
       }
       Turf.settle(t, C, month, strength, random);
       t.b = null;
       Turf.crown(t, C, random);
     }
+    wins += t.wins; losses += t.losses;
   }
+  assert.ok(wins / (wins + losses) < .9, 'rest and overtime should not guarantee the district');
   assert.ok(natural && close && tooFar);
   assert.equal(spent, close * Turf.FATIGUE);
-  console.log('District rounds', { natural, close, tooFar, spent });
+  console.log('District rounds', { natural, close, tooFar, spent, wins, losses });
 });

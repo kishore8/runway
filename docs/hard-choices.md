@@ -100,7 +100,7 @@ When you add a sign, it must not name the plan, and it must point to one plan on
 
 When the rival announces a move, compare two plays and a rest. The garage projects customer and district changes using the same rules that settle them. A tie meets the target. A matching local strength adds ten points. Repeating a tactic costs six points per use in the previous four garage plays or five campus plays.
 
-At the campus, win two rounds to take a district. The server fixes the score and fee when it deals a round. Available cash and morale still matter at commitment. Overtime converts a shortfall of up to ten points into a win for eight extra morale, once per showdown. Conceding a round saves cash and prepares the next one. Other story cards keep their uncertainty.
+At the campus, win two rounds to take a district. The server fixes the score and fee when it deals a round. Available cash and morale still matter at commitment. Overtime can close a gap of up to six points for eight extra morale, once per showdown. Conceding grants six points next round, or two per round next showdown if the loss ends this one. From your fourth consecutive win, the rival adds four points per win to the next target, capped at twelve. Losing resets this bonus. Other story cards keep their uncertainty.
 
 ## "Needed now"
 

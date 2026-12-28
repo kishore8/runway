@@ -92,15 +92,16 @@ export function turfBattle(v: View, k: Kit) {
     <div class="tf-fx"><span class="${o.users > 0 ? 'up' : 'dn'}"><b>${o.users > 0 ? '+' : '−'}${Math.abs(o.users)}%</b>customers</span>${v.listed ? `<span class="${o.px > 0 ? 'up' : 'dn'}"><b>${o.px > 0 ? '+' : '−'}${Math.abs(o.px)}%</b>share price</span>` : ''}<span class="${o.hype > 0 ? 'up' : 'dn'}"><b>${o.hype > 0 ? '+' : '−'}${Math.abs(o.hype)}</b>hype</span>${v.pays ? `<span class="${o.won ? 'up' : 'dn'}"><b>${o.won ? '+' : '−'}${money((o.won ? v.pays : v.takes) * Math.max(1, o.took.length + o.lost.length))}</b>every month</span>` : ''}<span><b>${v.you} of ${v.n}</b>districts yours</span></div>
     <button class="btn" data-act="turfPlay" data-v="done">Back to the city</button></div>`;
   }
+  const response = b.pressure ? ` Rival reinforcements after ${v.row} straight wins (+${b.pressure} included in target).` : '';
   const head = `<div class="tf-top"><div><span class="tf-k">${v.friend ? `Showdown with ${esc(v.friend)}` : v.real ? 'Showdown with another player’s company' : 'Showdown'}${v.tier > 1 ? ` · rival ${v.tier}` : ''}</span><h2>${esc(v.rival)} is in ${esc(b.at)}</h2><p>${esc(b.why)}${v.pays ? ` <b>Worth ${money(v.pays)} a month to you.</b>` : ''}</p></div>${pips(b)}</div>`;
   if (!b.st)
-    return `${head}<div class="tf-them"><span class="tf-k">Their first move</span><b>${esc(b.now.n)}</b><p>${esc(b.now.t)}</p></div><h3>Win two rounds to take ${esc(b.at)}</h3><p class="rv-goal">Local customers reward ${esc(b.wants)}. Each repeat in your last five plays costs 6 points.</p><div class="choices tf-stances">${b.stances
+    return `${head}<div class="tf-them"><span class="tf-k">Their first move</span><b>${esc(b.now.n)}</b><p>${esc(b.now.t)}</p></div><h3>Win two rounds to take ${esc(b.at)}</h3><p class="rv-goal">Local customers reward ${esc(b.wants)}. Each repeat in your last five plays costs 6 points.${response}</p><div class="choices tf-stances">${b.stances
       .map((s: any) => `<button class="btn alt" data-act="turfPlay" data-v="${s.id}"><b>${esc(s.n)}${s.id === 'all' && b.second ? ` for ${esc(b.at)} and ${esc(b.second)}` : ''}</b>${side('up', 'For', [s.pro])}${side('dn', 'Against', [s.con])}</button>`)
       .join('')}</div>`;
   const last = b.rounds[b.rounds.length - 1];
   return `${head}${last ? `<p class="tf-last ${last.won ? 'won' : 'lost'}" role="status"><b>${last.won ? 'You won that round.' : 'They won that round.'}</b> ${esc(last.why || `${last.play} against ${last.mv}.`)}</p>` : ''}
   <div class="tf-face"><div class="tf-them"><span class="tf-k">${esc(v.rival)}, now</span><b>${esc(b.now.n)}</b><p>${esc(b.now.t)}</p></div>${b.then ? `<div class="tf-them then"><span class="tf-k">Then</span><b>${esc(b.then.n)}</b></div>` : ''}${b.lead ? `<div class="tf-lead">${face(b.lead.id, 44, b.lead.n)}<span><span class="tf-k">In front for you</span><b>${esc(b.lead.n)}</b></span></div>` : ''}</div>
-  <div class="rv-goal">Reach ${b.hand[0]?.score?.target ?? 0} points · ${esc(b.at)} rewards ${esc(b.wants)} · First to two wins</div>
+  <div class="rv-goal">Reach ${b.hand[0]?.score?.target ?? 0} points · ${esc(b.at)} rewards ${esc(b.wants)} · First to two wins${response ? " ·" + response : ""}</div>
   <div class="choices tf-hand">${b.hand.map((p: any) => {
     const rest = p.id === 'hold', fee = p.cost ? money(p.cost) : 'Free';
     const effects = [fee, p.morale && p.morale + ' morale', p.hype && (p.hype > 0 ? '+' : '') + p.hype + ' hype'].filter(Boolean).join(' · ');

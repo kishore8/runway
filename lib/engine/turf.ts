@@ -211,7 +211,7 @@ export function start(t: Turf, city: string, roll: () => number): Battle {
     .map((x, j) => ({ x, far: Math.min((j - i + 8) % 8, (i - j + 8) % 8) }))
     .filter(({ x, far }) => far && t.held[x.id] !== 'you')
     .sort((a, b) => a.far - b.far || t.d[b.x.id] - t.d[a.x.id])[0]?.x;
-  const b: Battle = { d: t.next, ...(near ? { d2: near.id } : {}), mv: t.plan.slice(), hand: [], rounds: [], charge: 0, edge: t.ready ? 0.1 : 0 };
+  const b: Battle = { d: t.next, ...(near ? { d2: near.id } : {}), mv: t.plan.slice(), hand: [], rounds: [], charge: 0, edge: t.ready ? HEAD_START / 100 : 0 };
   delete t.ready;
   b.hand = deal(b, roll);
   return b;
@@ -222,7 +222,9 @@ export const lastStand = (b: Battle) => b.rounds.filter((x) => !x.won).length ==
 export const habit = (t: Turf, p: Play) => (p === 'hold' ? 0 : t.used.slice(-5).filter((x) => x === p).length);
 /** No random draw decides a play. Both the preview and the receipt use these integer points.
  * Only the rival's plans and the deal vary. Ties go to the founder. */
-export const EXTRA = 10, FATIGUE = 8;
+export const EXTRA = 6, FATIGUE = 8, PREP = 6, HEAD_START = 2;
+/** After three straight defeats the rival commits more resources, up to 12 points. A loss resets it. */
+export const pressure = (t: Turf) => Math.min(12, Math.max(0, t.row - 3) * 4);
 export type Score = { points: number; target: number; parts: string; won: boolean };
 export function scorePlay(p: Play, mv: Move, fit: number, focus: Focus | undefined, seen: number, target: number,
   modifiers: [string, number][] = []): Score {
@@ -247,7 +249,7 @@ export function receipt(score: Score, mv: Move, rallied = false) {
 }
 export function matchup(t: Turf, city: string, s: Strength, rival: Might, p: Play, lead = 0): Score {
   const b = t.b!, f = PLAYS[p].f, here = districtOf(city, b.d)!;
-  const target = 28 + Math.round(at(rival, here.f) * 20) + (Math.min(8, t.tier) - 1) * 3;
+  const target = 28 + pressure(t) + Math.round(at(rival, here.f) * 20) + (Math.min(8, t.tier) - 1) * 3;
   return scorePlay(p, b.mv[b.rounds.length], f ? s[f] : 0, here.f, habit(t, p), target, [
     ['support', Math.round(((t.d[b.d] ?? 50) - 50) / 5)],
     ['prep', Math.round((b.charge + b.edge) * 100)], ['lead', Math.round(lead * 100)],
@@ -261,7 +263,7 @@ export function price(p: Play, st: Stance | undefined, revenue: number, cash: nu
 export function round(t: Turf, p: Play, won: boolean, roll: () => number): boolean {
   const b = t.b!;
   b.rounds.push({ mv: b.mv[b.rounds.length], play: p, won });
-  b.charge = p === 'hold' ? 0.22 : 0;
+  b.charge = p === 'hold' ? PREP / 100 : 0;
   t.used.push(p);
   if (t.used.length > 8) t.used.shift();
   const w = b.rounds.filter((x) => x.won).length, l = b.rounds.length - w;
