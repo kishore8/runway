@@ -102,40 +102,29 @@ test('scenes and timeouts share the same decision history as inbox and event car
  const b:any=E.advance(e,now+1100).state
  assert.equal(b.cx.h[0].k,'push')
 })
-test('a gamble rolls the quoted chance before recording the current choice',()=>{
- const c={l:'Hire an engineer',odds:.5,win:{t:'won',fx:{}},lose:{t:'lost',fx:{}}}
- const s=start({pending:{k:'event',e:{title:'Interview',c:[c]}}})
- const p=E.oddsNow(c)!.p
- let closest=1,seed=1
- for(let i=1;i<20000;i++){
-  let t=(i+0x6D2B79F5)|0
-  t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61)
-  const gap=p-(((t^(t>>>14))>>>0)/4294967296)
-  if(gap>=0&&gap<closest){closest=gap;seed=i}
+test('hiring depends on the team before the decision, independent of the draw',()=>{
+ for (const morale of [5,100]) for (const seed of [1,8,43]) {
+  const c={l:'Hire an engineer',odds:.5,win:{t:'won',fx:{}},lose:{t:'lost',fx:{}}}
+  const s=start({seed,morale,pending:{k:'event',e:{title:'Interview',c:[c]}}})
+  assert.equal(E.oddsNow(c)!.p>=.5,morale===100)
+  const r=move(s,{type:'ev',i:0})
+  assert.equal(r.pending.r.t,morale===100?'won':'lost')
+  assert.ok(r.rec.people<0)
  }
- assert.ok(closest<.001)
- s.seed=seed
- const r=move(s,{type:'ev',i:0})
- assert.equal(r.pending.r.t,'won')
- assert.ok(r.rec.people<0)
 })
-test('the quoted counter distribution drives the actual term sheet and never reprices a refusal',()=>{
- const seen=new Set()
- for(let seed=1;seed<=32;seed++){
+test('leverage changes a counter, a refusal preserves price and cannot be retried',()=>{
+ for(const scenario of ['accept','walk','hold']) for(const seed of [1,8,43]){
   const sh={id:'fern',pre:5000000,amt:500000,esop:10}
-  const s=start({seed,fr:{sheets:[sh],inv:[{id:sh.id,st:'sheet'}]}})
+  const sheets=scenario==='accept'?[sh,{...sh,id:'second'}]:[sh]
+  const s=start({seed,boardConf:scenario==='accept'?30:scenario==='walk'?-30:0,
+   ap:scenario==='walk'?1e9:0,imem:{fern:scenario==='accept'?18:scenario==='walk'?-18:9},
+   fr:{sheets,inv:[{id:sh.id,st:'sheet'}]}})
   const d=E.dealOutlook(sh.id)
-  let t=(seed+0x6D2B79F5)|0
-  t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61)
-  const roll=100*((t^(t>>>14))>>>0)/4294967296
   const r=move(s,{type:'counter',k:0,v:0})
-  const answer=r.fr.sheets[0]
-  const expected=roll<d.accept?'accept':roll<d.accept+d.walk?'walk':'hold'
-  seen.add(expected)
-  assert.equal(answer?.pre,expected==='accept'?5600000:expected==='walk'?undefined:5000000)
+  const answer=r.fr.sheets.find((x:any)=>x.id==='fern')
+  assert.equal(answer?.pre,scenario==='accept'?5600000:scenario==='walk'?undefined:5000000,scenario+JSON.stringify(d))
   if(answer)assert.ok(E.act(r,{type:'counter',k:0,v:0},now).error)
  }
- assert.equal(seen.size,3)
 })
 test('a rival campaign pays exactly the quote and applies only the quoted gain',()=>{
  const offer={n:'Orange',p:1,cost:20000}
@@ -144,6 +133,20 @@ test('a rival campaign pays exactly the quote and applies only the quoted gain',
  assert.ok(plan.gain>0)
  const after=move(s,{type:'attack',k:0})
  assert.equal(after.users-s.users,plan.gain)
+ assert.ok(after.pending.r.t.includes(plan.report))
  assert.equal(after.cx.h.at(-1).k,'push')
  assert.equal(after.led.e.filter((e:any)=>JSON.stringify(e).includes('Marketing campaign against Orange')).length,1)
+})
+
+test('a campaign pays the same rewards across seeds and remembers the opposition',()=>{
+ const result = (seed:number,p:number)=>{
+  const s=start({seed,pending:{k:'attack',rv:[{n:'Orange',p,cost:20000}]}})
+  const a=move(s,{type:'attack',k:0})
+  return {gain:a.users-s.users,trophies:a.trophies,report:a.pending.r.t}
+ }
+ const easy=result(13,1)
+ assert.deepEqual(easy,result(405,1))
+ assert.ok(easy.gain>0)
+ assert.equal(result(13,1000).gain,0)
+ assert.match(result(405,1000).report,/against 1000/)
 })

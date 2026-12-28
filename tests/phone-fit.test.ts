@@ -24,11 +24,10 @@ test('who owns the company: words from the left, and on a phone the terms go und
   assert.ok(c.includes('#sheettable.owntd:nth-child(3){grid-column:1/-1;'));
 });
 
-test('the year in review: every answer is on screen, and its two sides are marked like other decisions', () => {
+test('the year in review: every answer is on screen, with only concrete terms', () => {
   assert.ok(css('app/ui-system.css').includes('#sheet[data-room=yearend].ww-opts{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}'));
   assert.ok(css('app/phone-hud.css').includes('#sheet[data-room=yearend].ww-opt{padding:8px12px;gap:2px}'));
-  assert.ok(ui.includes(`<spanclass="\${t==='For'?'pv-up':'pv-dn'}"><bclass="pv-side">\${t}</b>`), 'For and Against carry their side');
-  assert.ok(css('app/decide.css').includes('#sheet.ww-optsmall.pv-up>.pv-side{color:#7fdc9c}'));
+  assert.ok(ui.includes('prepTerms(o)') && !ui.includes('pv-side'));
 });
 
 test('a result notice does not lie on the answers of a decision on a phone', () => {

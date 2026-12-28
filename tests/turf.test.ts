@@ -183,9 +183,14 @@ test('the board vote: each answer does what it says', () => {
   const share = act(s, { type: 'turf', id: 'share' }).state;
   assert.equal((share.boardSeats || 0) - (s.boardSeats || 0), 1);
   assert.ok(share.turf.low < 5 && share.opsBoost.v > 0);
-  const ends = new Set<string>();
-  for (let k = 0; k < 30; k++) { const c = structuredClone(s); c.dice = { ...(c.dice || {}), turf: k * 99991 }; const r = act(c, { type: 'turf', id: 'face' }).state; ends.add(r.phase === 'over' ? r.end : 'stayed'); }
-  assert.deepEqual([...ends].sort(), ['ousted', 'stayed']);
+  for (const own of [10,80]) for (const seed of [23,99991]) {
+    const copy = structuredClone(s);
+    copy.own = own; copy.beats = 0;
+    copy.turf.wins = copy.turf.losses = 0;
+    copy.dice = {...copy.dice,turf:seed};
+    const result = act(copy,{type:'turf',id:'face'}).state;
+    assert.equal(result.phase === 'over' ? result.end : 'stayed', own === 80 ? 'stayed' : 'ousted');
+  }
 });
 test('every city a company can start in has its own fight, with districts people there would name', () => {
   for (const c of E.CITIES) assert.ok(Turf.has(c), c);
@@ -236,20 +241,21 @@ test('a company saved with the first version of the district ids keeps every dis
   const seen = structuredClone(old); E.bindView(seen); assert.equal((E as any).turfView().list.length, 8);
 });
 
-test('a tactic uses the displayed target, territory, preparation and fatigue, including ties', () => {
-  const s = all(50), t = Turf.open(C, s, .5, 0, dice(31));
+test('a tactic uses the locked target, territory, preparation and fatigue, including ties', () => {
+  const s = all(57), t = Turf.open(C, s, .5, 0, dice(31));
   t.next = 'whitefield'; t.d[t.next] = 50; t.b = Turf.start(t, C, dice(9));
   t.b.mv[0] = 'cut';
   const score = (p: Turf.Play) => Turf.matchup(t, C, s, .5, p);
   assert.equal(score('match').points, score('match').target);
   assert.equal(score('match').won, true);
-  assert.equal(score('build').points - score('match').points, 10);
+  assert.equal(score('build').points - score('match').points, 14);
   t.used.push('match');
   assert.equal(score('match').won, false);
   assert.match(score('match').parts, /−6 repeat/);
-  assert.ok(Turf.canRally(score('match'), 50));
-  assert.ok(!Turf.canRally(score('match'), 8));
-  assert.ok(!Turf.canRally(score('match'), 50, true));
+  assert.ok(Turf.canRally(50));
+  assert.ok(!Turf.winsRound({...score('match'),points:0},true));
+  assert.ok(!Turf.canRally(8));
+  assert.ok(!Turf.canRally(50, true));
   assert.equal(score('hold').won, false);
   t.b.charge = Turf.PREP / 100;
   assert.equal(score('match').won, true);
@@ -303,13 +309,13 @@ test('overtime has a real tradeoff across a season of showdowns', () => {
       for (;;) {
         const p = best(t, strength), score = Turf.matchup(t, C, strength, .4, p);
         // Rest when there is no winning move. Save overtime for an elimination round.
-        const overtime = Turf.lastStand(b) && Turf.canRally(score, morale + Turf.PLAYS[p].morale, b.rallied);
+        const overtime = !score.won && Turf.lastStand(b) && Turf.canRally(morale + Turf.PLAYS[p].morale, b.rallied) && Turf.winsRound(score, true);
         const play = score.won || overtime ? p : 'hold';
         if (score.won) natural++;
         else if (overtime) { close++; b.rallied = true; morale -= Turf.FATIGUE; spent += Turf.FATIGUE; }
         else tooFar++;
         morale += Turf.PLAYS[play].morale;
-        if (Turf.round(t, play, score.won || overtime, random)) break;
+        if (Turf.round(t, play, play !== 'hold' && Turf.winsRound(score, overtime), random)) break;
       }
       Turf.settle(t, C, month, strength, random);
       t.b = null;
@@ -321,4 +327,33 @@ test('overtime has a real tradeoff across a season of showdowns', () => {
   assert.ok(natural && close && tooFar);
   assert.equal(spent, close * Turf.FATIGUE);
   console.log('District rounds', { natural, close, tooFar, spent, wins, losses });
+});
+
+test('a prepared local response can beat the obvious counter without reading the score', () => {
+  const s = {service:68,price:48,product:58,name:55};
+  function wins(style:'first'|'counter'|'context') {
+    let wins = 0;
+    for (let seed=0;seed<500;seed++) {
+      const random = dice(seed*7919+47), t = Turf.open(C,s,.5,0,random);
+      const b = Turf.start(t,C,random);
+      t.b = b; b.st = 'line';
+      const focus = Turf.districtOf(C,b.d)!.f;
+      for (;;) {
+        const mv = b.mv[b.rounds.length];
+        const value = (p:Turf.Play) => {
+          const a = Turf.PLAYS[p];
+          const response = a.beats.includes(mv) ? 3 : a.weak.includes(mv) ? -3 : 0;
+          if (style==='first') return 0;
+          if (style==='counter') return response;
+          return response + (a.f===focus ? 2 : 0) + (s[a.f!]-50)/10 - Turf.habit(t,p)*1.5;
+        };
+        const p = b.hand.filter(x=>x!=='hold').sort((a,b)=>value(b)-value(a))[0];
+        if (Turf.round(t,p,Turf.matchup(t,C,s,.5,p).won,random)) break;
+      }
+      if (Turf.settle(t,C,2,s,random).won) wins++;
+    }
+    return wins;
+  }
+  const read = wins('context'), direct = wins('counter'), first = wins('first');
+  assert.ok(read > direct + 10 && read > first + 100 && direct < 450, JSON.stringify({read,direct,first}));
 });

@@ -9877,14 +9877,9 @@ const cap1 = (t: any) =>
 function wwInfo(): any {
   return null;
 } /* the waiting screen is gone with the daily month limit */
-/* getting ready: what it protects you from, and what it takes */
-function prepSides(o: any) {
-  const side = (t: string, v: string) =>
-    `<span class="${t === 'For' ? 'pv-up' : 'pv-dn'}"><b class="pv-side">${t}</b> ${v}</span>`;
-  if (o.id === 'none')
-    return `${side('For', 'you keep the money and the energy')}<br>${side('Against', 'nothing protects you if it comes')}`;
-  const c = wwCost(o.cost);
-  return `${side('For', o.dodge >= 0.45 ? 'a good chance it never comes' : 'a small chance it never comes, and better odds if it does')}<br>${side('Against', c === 'Free' ? esc(o.d) : `${esc(o.d)} · ${c}`)}`;
+/* The commitment belongs on the card. Explain how it played out afterwards. */
+function prepTerms(o: any) {
+  return o.id === 'none' ? '' : esc(wwCost(o.cost));
 }
 function wwCost(c: any) {
   const p = [];
@@ -9913,7 +9908,7 @@ function yearEndHTML(M: any) {
             ? `<p class="ww-done">✓ Prepared: ${esc((H.opts.find((o: any) => o.id === mine) || {}).l || '')}</p><p class="muted small">${bad ? 'It may not come at all now. If it does, ' : 'When it comes, '}your risky calls in it are likelier to work.</p>`
             : mine === 'none'
               ? `<p class="muted small">You chose to wait and see.</p>`
-              : `<p class="muted small">How do you get ready?</p><div class="ww-opts">${H.opts.map((o: any) => `<button class="ww-opt" data-act="prepGo" data-v="${o.id}"><b>${esc(o.l)}</b><small>${prepSides(o)}</small></button>`).join('')}</div>`
+              : `<p class="muted small">How do you get ready?</p><div class="ww-opts">${H.opts.map((o: any) => `<button class="ww-opt" data-act="prepGo" data-v="${o.id}"><b>${esc(o.l)}</b><small>${prepTerms(o)}</small></button>`).join('')}</div>`
       }</section>`;
   return `<h2>${esc(String(M.fy).replace('-', '\u2011'))} in review</h2><p class="muted">${M.months >= 12 ? 'A full year' : `${M.months} months`} of ${esc(S.co)}. Your company is saved, so this is a good place to stop for today, or keep going.</p>
  <div class="stat2 ye-stats">${row('Revenue', money(M.rev), '', g != null ? `${g >= 0 ? 'up' : 'down'} ${Math.abs(g)}% on last year` : '')}${row(M.pbt >= 0 ? 'Profit' : 'Loss', money(Math.abs(M.pbt)), M.pbt >= 0 ? 'pos' : 'neg', M.tax ? `income tax ${money(M.tax)}` : '')}${row('Cash in bank', money(M.cash), M.cash < 0 ? 'neg' : '', M.runway >= 99 ? 'paying for itself' : `${runwayLabel(M.runway)} of runway`)}${row(goods() ? 'Customers' : 'Users', fmt(M.users), '', `${du >= 0 ? '+' : '−'}${fmt(Math.abs(du))} this year`)}${row('Team', fmt(M.heads))}${M.best ? row('Best month', money(M.best.rev), '', esc(M.best.m)) : ''}</div>
@@ -10186,7 +10181,7 @@ ${waitDoHTML()}
 }
 /* ---------- the early months: co-founder terms, month result, decision card, your own move ---------- */
 import { launchCost } from '../engine/launch-cost.ts';
-import * as STK from './stakes.ts';
+import { contractTerms } from './choice-terms.ts';
 import { fit, readAll } from './decide-fit.ts';
 import { feedRows } from './feed-rows.ts';
 function partnerTerms(join: boolean) {
@@ -10429,12 +10424,6 @@ function nextClose(change: number) {
   const { afterBills, debt } = E.fundingPreview(change);
   return `<small role="status">At current rates, estimated ${afterBills < 0 ? 'shortfall' : 'cash left'} after one month <b>${money(Math.abs(afterBills))}</b>${debt ? ' including ' + money(debt) + ' in repayments' : ''}.</small>`;
 }
-/* the catch of each answer, on the card itself: a counter that can fail must not look free before it is tapped */
-function bidCatch(c: any, who = 'The investor') {
-  if (c.odds) return `${who} can say yes, or walk away.`;
-  if (c.fx?.fund > 0) return 'Certain. The money arrives at signing.';
-  return 'Keep everything. No cheque.';
-}
 function angelPanel(card: any) {
   const selected = draftDeal?.key === dealKey() ? draftDeal.index : -1;
   const bid = card.c[selected];
@@ -10449,11 +10438,11 @@ function angelPanel(card: any) {
   <details class="lesson" data-lesson="angel-terms"><summary>How the investor priced this offer</summary>
    <p>Starting stake · 10%</p>${card.evidence.map((s: string) => `<p>${esc(s)}</p>`).join('')}
   </details>
-  <div class="rw-bids">${card.c.map((c: any, i: number) => `<button type="button" data-act="bidPreview" data-v="${i}" aria-pressed="${selected === i}"><b>${labels[i]}</b><small>${esc(c.l)}</small><small class="${c.odds ? 'pv-dn' : 'muted'}">${esc(bidCatch(c, card.angel?.name?.split(' ')[0]))}</small></button>`).join('')}</div>
+  <div class="rw-bids">${card.c.map((c: any, i: number) => `<button type="button" data-act="bidPreview" data-v="${i}" aria-pressed="${selected === i}"><b>${labels[i]}</b><small>${esc(c.l)}</small></button>`).join('')}</div>
   ${
     bid
       ? `<div role="status">
-    <p>${selected === 1 ? 'You ask for ' + money(cash) + ' for ' + bid.stake + '%. ' + (bid.odds ? (bid.hint ? bid.hint + ' ' : '') + 'If they say no, they walk away and there is no cheque.' : '“Those are my revised terms.”') : selected === 2 ? 'Your cash and ownership stay unchanged at signing.' : 'The funds arrive at signing.'}</p>
+    <p>${selected === 1 ? 'You ask for ' + money(cash) + ' for ' + bid.stake + '%. ' + (bid.odds ? 'This counter replaces the original offer.' : '“Those are my revised terms.”') : selected === 2 ? 'Your cash and ownership stay unchanged at signing.' : 'The funds arrive at signing.'}</p>
     <div class="result-facts"><div>Your stake<b>${S.own}% → ${share(bid.stake)}%</b></div><div>Cash at signing<b>${money(S.cash + cash)}</b></div><div>Est. runway<b>${months === null ? 'Costs covered' : runwayLabel(months, true)}</b></div></div>
     ${nextClose(cash)}
     <div class="rw-sign"><span>${cash ? 'Post-money value · ' + money(Math.round((cash * 100) / bid.stake)) : 'No new shares'}</span><button class="btn" data-act="choose" data-v="${selected}">${bid.odds ? 'Send the counteroffer' : cash ? 'Sign for ' + money(cash) : 'Decline funding'}</button></div>
@@ -10478,7 +10467,7 @@ function offerCard(card: any) {
         : '“We’ll revise the size of the order.”')
     : null;
   /* the money is exact, the rest is named: how much each brings is the month's news */
-  const terms = (c: any) => `<span>${c.fx?.cash ? esc(money(c.fx.cash)) : 'No upfront cost'}</span>${sides(c.fx)}`;
+  const terms = (c: any) => `<span>${c.fx?.cash ? esc(money(c.fx.cash)) : 'No upfront cost'}</span>`;
   return `<section class="rw-deal">
   <header>${faceSVG('kabir', 46)}<div><small>Buyer · ${esc(S.city)} · ${card.pilotStep} of 2</small><h2>${esc(card.title)}</h2></div></header>
   <p aria-live="polite">${esc(quote || card.text)}</p>
@@ -10502,11 +10491,6 @@ function workplacePanel(info: any) {
   const start = sitePreview?.company === S.co ? sitePreview.i : null;
   const selected = sites[start];
   const price = (s: any) => (s.cost ? money(s.cost) : 'Free');
-  const impact = (s: any) =>
-    sides(
-      { users: s.users, morale: s.morale, hype: s.hype },
-      s.cost ? {} : { up: 'your cash', dn: 'nobody finds you by chance' },
-    );
   const blocked = selected?.cost > 0 && S.cash - selected.cost < Math.round(Math.max(0, burn()));
   if (site != null)
     return `<section class="panel decision-card rw-deal">
@@ -10518,10 +10502,10 @@ function workplacePanel(info: any) {
   return `<section class="panel decision-card rw-deal">
   <small>${esc(S.city)} · Day one</small><h2>Where will ${esc(S.co)} start?</h2>
   <p aria-live="polite">${selected ? selected.detail : 'Choose a spot for your first ' + kind + '. Setup is a one-time cost.'}</p>
-  <div class="rw-bids">${sites.map((s: any, i: number) => `<button type="button" data-act="sitePreview" data-v="${i}" aria-pressed="${start === i}"><b>${s.name}</b><span>${price(s)}</span><small>${impact(s)}</small></button>`).join('')}</div>
+  <div class="rw-bids">${sites.map((s: any, i: number) => `<button type="button" data-act="sitePreview" data-v="${i}" aria-pressed="${start === i}"><b>${s.name}</b><span>${price(s)}</span></button>`).join('')}</div>
   ${
     selected
-      ? `<div class="rw-sign"><span>${blocked ? 'Keep one month of costs in reserve. Try the free one.' : 'Cash after setup <b>' + money(S.cash - selected.cost) + '</b>'}</span>
+      ? `<div class="rw-sign"><span>${blocked ? 'One month of costs must stay in reserve.' : 'Cash after setup <b>' + money(S.cash - selected.cost) + '</b>'}</span>
    <button class="btn" data-act="workplace" data-v="${start}" ${blocked ? 'disabled' : ''}>Open here · ${price(selected)}</button></div>`
       : '<small>Pick a location to preview your remaining cash.</small>'
   }
@@ -10535,8 +10519,8 @@ function orderPanel(offer: any) {
   <p>“${esc(offer.request)}”</p>
   <div class="rw-sign"><span>1 ${esc(offer.unit)}</span><b>${money(offer.price)}</b></div>
   <div class="choices">
-   <button class="btn alt" data-act="firstOrder" data-v="0|${offer.price}" ${S.morale <= 3 && S.priorChoice !== 'bootstrap' ? 'disabled' : ''}><span>${esc(offer.personal)}<small class="pv">${S.priorChoice === 'bootstrap' ? sides({}, { up: `a referral, and it costs you nothing: you learned this at ${S.prevCo}` }) : S.morale <= 3 ? 'Too tired to help in person' : sides({ morale: -3 }, { up: 'a referral for the next contract' })}</small></span></button>
-   <button class="btn alt" data-act="firstOrder" data-v="1|${offer.price}"><span>${esc(offer.standard)}<small class="pv">${sides({}, { up: 'your energy', dn: 'no referral' })}</small></span></button>
+   <button class="btn alt" data-act="firstOrder" data-v="0|${offer.price}" ${S.morale <= 3 && S.priorChoice !== 'bootstrap' ? 'disabled' : ''}><span>${esc(offer.personal)}${S.morale <= 3 && S.priorChoice !== 'bootstrap' ? '<small>Too tired to help in person</small>' : ''}</span></button>
+   <button class="btn alt" data-act="firstOrder" data-v="1|${offer.price}"><span>${esc(offer.standard)}</span></button>
   </div></section>`;
 }
 function firstReceipt() {
@@ -10996,14 +10980,13 @@ function keepsHTML() {
 function towerPanel() {
   const t = E.towerInfo();
   if (!t) return '';
-  const side = (k: string, v: string) => `<span><b class="pv-side">${k}</b> ${esc(v)}</span>`;
   return `<section class="tower"><h3>${t.n ? `Your tower: ${t.n} floor${t.n === 1 ? '' : 's'}` : 'Build your tower'}</h3>
   <p class="muted">${t.n ? '' : 'Your HQ is complete, and the architects are not. '}There is no top floor. ${t.toLift} more floor${t.toLift === 1 ? '' : 's'} and your other buildings here can go to level ${8 + t.lift}.</p>
   ${t.n ? `<p><b>From the top down:</b> ${esc(t.built.slice(-8).reverse().join(', '))}${t.n > 8 ? `, and ${t.n - 8} more below` : ''}.</p>` : ''}
   ${
     t.wait
       ? `<p>The builders finish the last floor in <b>${t.wait} month${t.wait === 1 ? '' : 's'}</b>.</p>`
-      : `<p>Floor ${t.n + 1} costs <b>${money(t.price)}</b>. Pick a plan:</p><div class="choices">${t.plans.map((p) => `<button class="btn alt" data-act="floor" data-v="${p.id}" ${t.can ? '' : 'disabled'}><span>${esc(p.l)}</span><small class="pv">${side('For', p.pro + (p.have ? `, less than the first time (you have ${p.have})` : ''))}${side('Against', p.con)}</small></button>`).join('')}</div>${t.can ? '' : `<p class="muted">You need ${money(t.price - S.cash)} more.</p>`}`
+      : `<p>Floor ${t.n + 1} costs <b>${money(t.price)}</b>. Pick a plan:</p><div class="choices">${t.plans.map((p) => `<button class="btn alt" data-act="floor" data-v="${p.id}" ${t.can ? '' : 'disabled'}><span>${esc(p.l)}</span>${p.have ? `<small>${p.have} already built</small>` : ''}</button>`).join('')}</div>${t.can ? '' : `<p class="muted">You need ${money(t.price - S.cash)} more.</p>`}`
   }</section>`;
 }
 /* news that hit the whole trade and is still moving the running costs: what, how much, how long */
@@ -11775,7 +11758,7 @@ function calendarHTML() {
              : S.pending || S.mv
                ? 'Finish the current decision first'
                : '';
-     return `<button class="btn alt" data-act="personalPick" data-v="${n}|${k}" ${reason ? 'disabled' : ''}>${esc(c.label)}<small class="pv">${reason || sides({ morale: c.energy, hype: c.buzz, trust: c.trust, bond: c.bond })}</small></button>`;
+     return `<button class="btn alt" data-act="personalPick" data-v="${n}|${k}" ${reason ? 'disabled' : ''}>${esc(c.label)}${reason ? `<small>${esc(reason)}</small>` : ''}</button>`;
    })
    .join('')}`
  }
@@ -11928,7 +11911,7 @@ function deckHTML(M: any) {
  <div class="choices">${E.deckInfo()
    .map(
      (l, i) =>
-       `<button class="btn alt" data-act="deck" data-v="${i}"><span>${esc(l.l)}</span><small class="pv"><span>${esc(l.d)}</span><span class="pv-up"><b class="pv-side">For</b> ${esc(l.pro)}</span><span class="pv-dn"><b class="pv-side">Against</b> ${esc(l.con)}</span></small></button>`,
+       `<button class="btn alt" data-act="deck" data-v="${i}"><span>${esc(l.l)}</span><small class="pv"><span>${esc(l.d)}</span></small></button>`,
    )
    .join('')}</div>
  <p class="muted" style="margin-top:10px">Then you'll reach out to investors, take meetings, pitch partners, compare term sheets, and close after due diligence.</p>`;
@@ -14450,42 +14433,16 @@ function shuf(cs: any[], key: any) {
   }
   return rest.concat(end);
 }
-/* what an option says before it is chosen: the money, what it is good for and what it is hard on. Never how much or how
-   likely: that comes with the result (lib/client/stakes.ts) */
-function stakes(c: any, m?: any, all?: any[]) {
-  let p: any = null,
-    more: any = {},
-    on = '';
+/* Costs and binding terms are visible. The effect breakdown belongs to the result. */
+function commitment(c: any, m?: any) {
+  let p;
   try {
     p = E.choicePreview(c, m);
-  } catch (e) {}
-  try {
-    more = E.choiceSides(c, all || m?.c, m) || {};
-  } catch (e) {}
-  if (c.odds) {
-    try {
-      on = (E.oddsNow(c) as any)?.d || '';
-    } catch (e) {}
+  } catch {
+    p = { spend: Math.max(0, -(c.fx?.cash || 0)) };
   }
-  const ups: string[] = p ? p.ups : [],
-    /* why it works less well today is for the result, unless it is the only thing against it */
-    left = p ? p.downs.filter((t: string) => t !== p.drag) : [],
-    downs: string[] = left.length || more.con || p?.price ? left : p ? p.downs : [],
-    join = (...l: string[]) => l.filter(Boolean).join(', ');
-  let up = join(p?.bet ? STK.outcome(ups, true) : STK.side(ups), more.pro ? STK.bare(more.pro) : ''),
-    dn = join(p?.bet ? STK.outcome(downs) : STK.side(downs), more.con ? STK.bare(more.con) : '');
-  /* what the strongest move also costs: its reason says it is the strongest, so it is only used when nothing else is against it */
-  if (p?.price && !dn && !(p.spend > 0))
-    dn = p.price.replace(/^the biggest move here(, and)? /, (_m: string, a: string) => (a ? '' : 'it '));
-  if (p?.later) dn = join(dn, dn ? 'and it can come back later' : 'it can come back later');
-  return { p, up, dn, bet: c.odds ? STK.gamble(on) : '', either: p?.either?.length ? STK.side(p.either) : '' };
-}
-/* the two sides of a raw effect, for the panels that draw their own options (the first site, the first contracts) */
-function sides(fx: any, extra: { up?: string; dn?: string } = {}) {
-  const x = STK.names(fx, U().toLowerCase()),
-    up = [x.up, extra.up].filter(Boolean).join(', '),
-    dn = [x.dn, extra.dn].filter(Boolean).join(', ');
-  return `${up ? `<span class="pv-up"><b class="pv-side">For</b> ${esc(up)}</span>` : ''}${dn ? `<span class="pv-dn"><b class="pv-side">Against</b> ${esc(dn)}</span>` : ''}`;
+  const cost = costLine(p, c.fx?.cash < 0 && -c.fx.cash > Math.max(0, S.cash));
+  return contractTerms(c, p, cost, money);
 }
 /* what it takes from the bank and what that leaves */
 function costLine(p: any, over = false): string {
@@ -14498,11 +14455,9 @@ function costLine(p: any, over = false): string {
         : `leaves ${money(p.after)}${p.months != null ? ` (${p.months} months)` : ''}`;
   return `${p.upTo ? 'Up to ' : ''}${money(p.spend)}${left ? ', ' + left : ''}`;
 }
-/* the whole option in three short lines, for a phone: every option can be compared where it stands (app/decide.css) */
 function gist(c: any, all?: any[]): string {
-  const x = stakes(c, undefined, all),
-    t = [costLine(x.p), x.bet].filter(Boolean).join(' · ') || 'No cost today';
-  return `<small class="pv-gist"><span>${esc(t)}</span>${x.up ? `<span class="pv-up"><b class="pv-side">${x.bet ? 'If it works' : 'For'}</b> ${esc(x.up)}</span>` : ''}${x.dn ? `<span class="pv-dn"><b class="pv-side">${x.bet ? 'If not' : 'Against'}</b> ${esc(x.dn)}</span>` : ''}</small>`;
+  const terms = commitment(c);
+  return terms ? `<small class="pv-gist"><span>${esc(terms)}</span></small>` : '';
 }
 /* the Company page: how well the last answers fitted what mattered, and where morale and hype are heading (lib/engine/pulse.ts) */
 function readingHTML() {
@@ -14528,36 +14483,21 @@ function readingHTML() {
   </section>`;
 }
 /* a decision in two parts: the story, and the options, all on screen at once (lib/client/decide-fit.ts) */
-const decide = (key: any, story: string, pick: string) =>
-  `<div class="decide" data-card="${esc(String(key))}"><div class="dc-story">${story}<button type="button" class="dc-more">Read it all</button></div><div class="dc-pick">${pick}</div></div>`;
-function choiceTag(c: any, m?: any, all?: any[]) {
-  const x = stakes(c, m, all),
-    over = c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash),
-    thin = x.p?.after != null && (x.p.after < 0 || (x.p.months != null && x.p.months < 3)),
-    cost = costLine(x.p, over),
-    bits: string[] = [];
-  if (cost) bits.push(`<span class="${thin ? 'pv-dn' : ''}">${esc(cost)}</span>`);
-  if (x.bet) bits.push(`<span>${esc(x.bet)}</span>`);
-  if (x.up)
-    bits.push(`<span class="pv-up"><b class="pv-side">${x.bet ? 'If it works' : 'For'}</b> ${esc(x.up)}</span>`);
-  if (x.dn) bits.push(`<span class="pv-dn"><b class="pv-side">${x.bet ? 'If not' : 'Against'}</b> ${esc(x.dn)}</span>`);
-  if (x.either) bits.push(`<span>Either way: ${esc(x.either)}</span>`);
-  if (!bits.length) {
-    const note = E.decisionAdvice(c);
-    return note
-      ? `<small>${esc(note)}</small>`
-      : '<small class="pv"><span class="muted">No cost now, and nothing improves</span></small>';
+function decisionBrief() {
+  const list = [`Cash ${money(S.cash)}`, `Morale ${Math.round(S.morale)}/100`];
+  if (S.phase === 'hq') {
+    const limit = cap();
+    if (S.ap > 0) list.push(`Overdue ${money(S.ap)}`);
+    else if (mom() != null) list.push(`Growth ${pctS(mom())}`);
+    if (limit > 0) list.push(`Capacity ${Math.round((S.users * 100) / limit)}% used`);
   }
-  return `<small class="pv">${bits.join('')}</small>`;
+  return `<p class="muted decision-brief">${esc(list.join(' · '))}</p>`;
 }
-/* an answer to an investor: what it does to their confidence, and what it costs (lib/engine/pitch-stance.ts) */
-function pitchTag(a: any, i: number) {
-  const o = E.pitchOutlook && E.pitchOutlook(i);
-  if (!o) return a[2] && a[2] !== 'team' && a[2] !== 'hype' ? '<small>A gamble</small>' : '';
-  const team = o.morale ? 'the team pays for it, and it comes back if you miss it' : '';
-  if (o.odds < 1)
-    return `<small class="pv"><span>A gamble. It rests on how true it is</span><span class="pv-up"><b class="pv-side">If it works</b> they believe in you more</span><span class="pv-dn"><b class="pv-side">If not</b> they trust you less</span></small>`;
-  return `<small class="pv"><span class="pv-up"><b class="pv-side">For</b> ${o.morale ? 'they like it' : 'nobody can say you lied'}</span><span class="pv-dn"><b class="pv-side">Against</b> ${team || 'a lower price'}</span></small>`;
+const decide = (key: any, story: string, pick: string) =>
+  `<div class="decide" data-card="${esc(String(key))}"><div class="dc-story">${story}${decisionBrief()}<button type="button" class="dc-more">Read it all</button></div><div class="dc-pick">${pick}</div></div>`;
+function choiceTag(c: any, m?: any, all?: any[]) {
+  const terms = commitment(c, m);
+  return terms ? `<small class="pv"><span>${esc(terms)}</span></small>` : '';
 }
 function dealTag(sh: any) {
   const d = E.dealOutlook(sh.id);
@@ -14565,7 +14505,7 @@ function dealTag(sh: any) {
     '<small>' +
     (!sh.countered && !sh.govt ? 'Counter, and they can agree, refuse or walk away.<br>' : '') +
     'They check your books before they pay' +
-    (d.checks ? ' · ' + esc(d.checks) : '') +
+    (d.leverage ? ' · ' + esc(d.leverage) : '') +
     '</small>'
   );
 }
@@ -15091,22 +15031,21 @@ function industryHTML() {
           (
             p,
           ) => `<section style="border:1px solid #8196b644;background:#8196b609;border-radius:14px;padding:14px;margin:10px 0">
-   <b>${esc(p.label)}</b><p class="muted" style="margin:6px 0">${esc(p.detail)}</p>
-   ${outcome(p.result, p.fee)}
+   <b>${esc(p.label)}</b>
    <button style="width:100%;min-height:44px;margin-top:12px" class="btn alt" data-act="operate" data-v="${p.id}|${p.month}|${p.fee}|${district}" ${p.lock || S.cash < p.fee ? 'disabled' : ''}>
    ${esc(p.lock || (p.fee ? 'Commit · ' + money(p.fee) : 'Commit at no cost'))}</button></section>`,
         )
         .join('');
   return `<section style="margin:18px 0"><h3>${esc(data.title)}</h3>
   <b style="color:#ffca72">${esc(data.metric)} · ${fmt(data.opening.carry)} ${esc(data.unit)}</b>
-  <p class="muted">${esc(data.help)}</p>
-  ${data.local ? `<aside class="rw-weather"><b>${esc(data.local.city)} · ${esc(data.local.title)}</b><span>${data.local.pct > 0 ? '+' : ''}${data.local.pct}% plan receipts</span><small>${esc(data.local.note)}</small></aside>` : ''}
+  ${decisionBrief()}
+  ${data.local ? `<aside class="rw-weather"><b>${esc(data.local.city)} · ${esc(data.local.title)}</b></aside>` : ''}
   ${
     data.active
       ? ''
-      : `<fieldset class="rw-district"><legend>Where to focus this month</legend>
+      : `<fieldset class="rw-district"><legend>Target audience this month</legend>
    ${data.districts.map((d) => `<button class="btn alt sm" data-act="marketFocus" data-v="${d.k}" aria-pressed="${d.k === district}">${esc(d.name)}</button>`).join('')}
-   <p aria-live="polite">${district === 0 ? 'Standard receipts and customer reach.' : `${data.districts[district].receipts > 0 ? '+' : ''}${data.districts[district].receipts}% receipts · ${data.districts[district].reach > 0 ? '+' : ''}${data.districts[district].reach}% new customers. ${data.districts[district].repeated ? 'Repeat visits have a smaller effect this month.' : 'Targeting the same area next month reduces the benefit.'}`}</p></fieldset>`
+   <p aria-live="polite">${data.districts[district].repeated ? 'You targeted this group last month.' : ''}</p></fieldset>`
   }
   ${operatingMandate(data)}
   ${data.active?.result.lesson || (!data.active && last?.lesson) ? `<p class="hire-tip"><b>${data.active ? 'Forecast' : 'Last result'}</b> · ${esc(data.active?.result.lesson || last.lesson)}</p>` : ''}
@@ -15126,7 +15065,7 @@ function opsHTML() {
       const left = m.exp != null ? m.exp - (S.mi || 0) : null;
       return `<div class="msg ${m.res ? '' : 'open'}"><div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(dstr(m.mi))}</span></div><p>${esc(m.text || '')}</p>${
         !m.res
-          ? `<div class="choices">${shuf(m.c, m.id)
+          ? `${decisionBrief()}<div class="choices">${shuf(m.c, m.id)
               .filter(([c]: any) => validRivalChoice(S, c))
               .map(
                 ([c, i]: any) =>
@@ -15297,7 +15236,7 @@ function inboxHTML() {
     return `<div class="msg ${m.c && !m.res ? 'open' : ''} ${!m.read && !m.c ? 'new' : ''}"><div class="msg-top">${senderFace(m)}<div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(m.from || '')}${m.mi != null ? ' · ' + esc(dstr(m.mi)) : ''}</span></div></div><p>${esc(m.text || '')}</p>${m.res && m.learn ? `<p class="why">What real founders do: ${esc(m.learn)}</p>` : ''}
   ${m.c && !m.res && m.ans != null ? `<p class="msg-exp live-exp">📨 You answered: <b>${esc(m.c[m.ans].l)}</b>. Waiting for their reply, expected by <b>${esc(backAt({ inMs: Math.max(0, (m.wait || 0) - now()) }))}</b>.</p>` : ''}${
     m.c && !m.res && m.ans == null
-      ? `<div class="choices">${shuf(m.c, m.id)
+      ? `${decisionBrief()}<div class="choices">${shuf(m.c, m.id)
           .filter(([c]: any) => validRivalChoice(S, c))
           .map(
             ([c, i]: any) =>
@@ -16028,9 +15967,6 @@ function keepDialogFocus(event: KeyboardEvent) {
     (event.shiftKey ? last : first).focus();
   }
 }
-function campaignRisks(plan: ReturnType<typeof E.campaignOutlook>) {
-  return plan.risks.length ? '<small>' + plan.risks.map((v) => esc(v)).join(' · ') + '</small>' : '';
-}
 function campaignSummary() {
   const available = E.campaignCash(S);
   return `<div class="rw-reserve"><span>Cash <b>${money(S.cash)}</b></span>${S.ap > 0 ? `<span>Overdue bills <b>${money(S.ap)}</b></span><span>Available <b>${money(available)}</b></span>` : ''}</div>`;
@@ -16525,7 +16461,7 @@ function renderModal() {
                 })()}${esc(invN(M.inv))}`
               : M.g.n + ' pitch'
       } · question ${M.step + 1} of ${M.qs.length}</span>${speaker}<h2>${esc(q.q)}</h2><div class="partner-status"><span>${M.g.ipo ? 'Market' : 'Investor'} confidence</span><b>${Math.round(M.conf)}</b></div><div class="prog"><i style="width:${Math.max(0, Math.min(100, M.conf))}%"></i></div>${notes.length ? `<p class="muted">${notes.map((n: string) => esc(n)).join(' · ')}</p>` : ''}`,
-      `<div class="choices">${q.a.map((a: any, i: any) => `<button class="btn alt" data-act="pa" data-v="${i}"><span>${esc(a[0])}</span>${pitchTag(a, i)}</button>`).join('')}</div>`,
+      `<div class="choices">${q.a.map((a: any, i: any) => `<button class="btn alt" data-act="pa" data-v="${i}"><span>${esc(a[0])}</span></button>`).join('')}</div>`,
     );
   } else if (M.k === 'pitchfail')
     h = `<h2>No term sheet</h2><p>Confidence ended at ${M.conf}. They liked you, but "it's a bit early for us". Grow, then try again in a minute.</p><button class="btn" data-act="close">Back to work</button>`;
@@ -16650,22 +16586,20 @@ function renderModal() {
   ${b.up || b.queued ? '' : `<button class="btn ${p ? 'alt' : ''}${queueFull() || mx || S.cash < c || spendOf('upgrade', b.i)?.blocked ? '' : spendCls('upgrade:' + b.i, spendOf('upgrade', b.i))}" data-act="upgrade" data-v="${b.i}" ${queueFull() || mx || S.cash < c || spendOf('upgrade', b.i)?.blocked ? 'disabled' : ''}>${queueFull() ? 'Queue full' : mx ? (br ? 'Upgrade main HQ first' : b.t === 'hq' ? 'Complete' : bc !== S.city ? 'Upgrade the office first' : hqL() >= 7 ? 'Add tower floors first' : 'Upgrade HQ first') : spendLabel('upgrade:' + b.i, `${busy() >= S.builders ? 'Queue upgrade' : 'Upgrade'} · ${money(c)} · ${upTime(n)}s`, S.cash < c ? null : spendOf('upgrade', b.i), 'Upgrade')}</button>`}
   <button class="btn alt" data-act="close">Close</button></div>${b.t === 'hq' && b.i < PLOT ? towerPanel() : ''}`;
   } else if (M.k === 'attack')
-    h = `<h2>Take on a rival brand</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p>${campaignSummary()}<div class="blist">${M.rv
+    h = `<h2>Take on a rival brand</h2><p class="muted">Campaign team power ${attackP()} · Morale ${Math.round(S.morale)}/100 · Product ${Math.round(E.mQual() * 100)}%</p>${campaignSummary()}<div class="blist">${M.rv
       .map((r: any, i: any) => {
-        const outlook = E.campaignOutlook(r, false),
-          pc = Math.round(outlook.odds * 100);
-        return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">Power ${r.p} · +${fmt(outlook.gain)} ${U()} on a win</div>${campaignRisks(outlook)}</div>${outlook.gain ? campaignButton('attack', i, r.cost) : '<button class="btn alt sm" disabled>No capacity</button>'}</div>`;
+        const outlook = E.campaignOutlook(r, false);
+        return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">Rival power ${r.p}</div></div>${outlook.gain ? campaignButton('attack', i, r.cost) : '<button class="btn alt sm" disabled>No capacity</button>'}</div>`;
       })
       .join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
   else if (M.k === 'city')
-    h = `<h2>Launch in a new city</h2>${partnerWarning()}<p class="muted">You pay even if the launch fails. A win opens a branch and boosts growth across cities.</p>${campaignSummary()}<div class="blist">${
+    h = `<h2>Launch in a new city</h2>${partnerWarning()}<p class="muted">The launch fee is non-refundable. ${S.cities.length} active markets · Team morale ${Math.round(S.morale)}/100 · ${S.vern ? 'Regional language support' : 'Standard language support'}</p>${campaignSummary()}<div class="blist">${
       M.rv.length
         ? M.rv
-            .map((r: any, i: any) => {
-              const outlook = E.campaignOutlook(r, true),
-                pc = Math.round(outlook.odds * 100);
-              return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st || '')} · Tier ${r.tier || 2} · ${esc(r.lang || '')}</div><div class="muted">About +${fmt(outlook.gain)} ${U()}${r.vern ? ' (your local-language support helps)' : ''}</div>${campaignRisks(outlook)}</div>${campaignButton('expand', i, r.cost)}</div>`;
-            })
+            .map(
+              (r: any, i: any) =>
+                `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st || '')} · Tier ${r.tier || 2} · ${esc(r.lang || '')}</div></div>${campaignButton('expand', i, r.cost)}</div>`,
+            )
             .join('')
         : '<p>You are live everywhere on the map.</p>'
     }</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;

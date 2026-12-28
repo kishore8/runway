@@ -3,7 +3,7 @@
  * Words and layout only. What anything means is decided in lib/engine/turf.ts and lib/engine/systems/turf-war.ts, which
  * hand over a view (E.turfView()); game-ui.ts calls these and puts the result on the page. Styles: app/turf.css.
  */
-import { FATIGUE, EXTRA } from '../engine/turf.ts';
+import { FATIGUE } from '../engine/turf.ts';
 import { PLACES } from './city-geo.ts';
 type Kit = { esc: (s: any) => string; money: (n: number) => string; face: (id: string, size: number, name: string) => string };
 type View = any;
@@ -52,7 +52,7 @@ function founderMoves(v: View, { esc, money }: Kit) {
       : `<div class="choices tf-stances">${v.moves
           .map(
             (m: any) =>
-              `<button type="button" class="btn alt" data-act="turfMove" data-v="${m.id}" ${m.bar ? 'disabled' : ''}><span class="tf-c"><b>${esc(m.n)}</b><em>${m.cost ? money(m.cost) : 'Free'}</em></span>${m.need && !m.bar ? `<span class="tf-o">${esc(m.need)}</span>` : ''}${m.bar ? `<span class="dn">${esc(m.bar)}</span>` : `<span class="up"><em>For</em> ${esc(m.pro)}</span><span class="dn"><em>Against</em> ${esc(m.con)}</span>`}</button>`,
+              `<button type="button" class="btn alt" data-act="turfMove" data-v="${m.id}" ${m.bar ? 'disabled' : ''}><span class="tf-c"><b>${esc(m.n)}</b><em>${m.cost ? money(m.cost) : 'Free'}</em></span>${m.need && !m.bar ? `<span class="tf-o">${esc(m.need)}</span>` : ''}${m.bar ? `<span class="dn">${esc(m.bar)}</span>` : `<span>${esc(m.t)}</span>`}</button>`,
           )
           .join('')}</div>`
   }</div>`;
@@ -61,7 +61,7 @@ export function turfMap(v: View, k: Kit, become = '', seeIt = '') {
   const { esc, money } = k,
     arrow = (n: number) => (n > 0 ? '<span class="up">moving to you</span>' : n < 0 ? '<span class="dn">slipping away</span>' : '<span>holding</span>');
   return `<h2>The fight for ${esc(v.city)}</h2><p class="muted">${v.n < 8 ? `${v.n} of the eight districts are in play. Every headquarters level brings in more, and ${esc(v.rival)} opens another after every third showdown, or when you hold them all. At level 7 the whole city is, and you can drive ${esc(v.rival)} out for good.` : `Hold all eight and beat ${esc(v.rival)} three times to drive them out. Beaten ${v.beat} of ${v.need} so far.`}${v.crowns ? ` You have driven out ${v.crowns} rival${v.crowns === 1 ? '' : 's'}.` : ''}</p>${v.real ? `\n  <p class="tf-real"><b>${esc(v.rival)} is ${v.friend ? `${esc(v.friend)}’s` : 'another player’s'} company.</b> It fights the way its founder does${v.habit ? `, and that is often ${esc(v.habit)}` : ''}. If you take a district, they will hear about it.</p>` : ''}
-  ${v.pays ? `<p class="tf-pays">Every district you hold brings in <b>${money(v.pays)} a month</b>. Every one ${esc(v.rival)} holds takes ${money(v.takes)} away. Today: <b>${signed(total(v), money)}</b>.</p>` : ''}
+  ${v.pays ? `<p class="tf-pays">Competing for ${esc(v.audience || "local customers")}. Each district you lead brings in <b>${money(v.pays)} a month</b>. Every one ${esc(v.rival)} holds takes ${money(v.takes)} away. Today: <b>${signed(total(v), money)}</b>.</p>` : ''}
   <p class="tf-next">${v.peace ? `<b>Peace for ${v.peace} more month${v.peace === 1 ? '' : 's'}.</b> Then ` : ''}<b>${esc(v.rival)} comes for ${esc(v.next)} ${v.in <= 1 ? 'next month' : `in ${v.in} months`}.</b> It starts with ${esc(v.move)}.${v.chest ? ' Your war chest pays for every play.' : ''}</p>
   ${seeIt ? `<button type="button" class="btn alt sm tf-see" data-act="cityView">${seeIt}</button>` : ''}${v.home ? become : ''}<div class="tf-map">${ring(v, k)}<div class="tf-list">${v.list
     .filter((d: any) => !d.locked)
@@ -84,7 +84,6 @@ const pips = (b: any) => `<div class="tf-rounds" role="img" aria-label="${b.roun
 export function turfBattle(v: View, k: Kit) {
   const { esc, money, face } = k, b = v.battle;
   if (!b) return '';
-  const side = (cls: string, word: string, list: string[]) => (list.length ? `<span class="${cls}"><em>${word}</em> ${list.map(esc).join(', ')}</span>` : '');
   if (b.over) {
     const o = b.over, where = [...o.took, ...o.lost].map(esc).join(' and ');
     return `<div class="tf-end ${o.won ? 'won' : 'lost'}"><span class="tf-k">${esc(v.city)}</span><h2>${o.crown ? `All of ${esc(v.city)} is yours` : o.won ? `${where} is yours` : b.st === 'yield' ? `You gave up ${where}` : `${esc(v.rival)} took ${where}`}</h2>${b.rounds.length ? `${pips(b)}<div class="tf-why">${b.rounds.map((x: any) => `<p class="${x.won ? 'won' : 'lost'}"><b>${esc(x.play)}</b> ${esc(x.why || `against ${x.mv}.`)}</p>`).join('')}</div>` : ''}
@@ -92,31 +91,30 @@ export function turfBattle(v: View, k: Kit) {
     <div class="tf-fx"><span class="${o.users > 0 ? 'up' : 'dn'}"><b>${o.users > 0 ? '+' : '−'}${Math.abs(o.users)}%</b>customers</span>${v.listed ? `<span class="${o.px > 0 ? 'up' : 'dn'}"><b>${o.px > 0 ? '+' : '−'}${Math.abs(o.px)}%</b>share price</span>` : ''}<span class="${o.hype > 0 ? 'up' : 'dn'}"><b>${o.hype > 0 ? '+' : '−'}${Math.abs(o.hype)}</b>hype</span>${v.pays ? `<span class="${o.won ? 'up' : 'dn'}"><b>${o.won ? '+' : '−'}${money((o.won ? v.pays : v.takes) * Math.max(1, o.took.length + o.lost.length))}</b>every month</span>` : ''}<span><b>${v.you} of ${v.n}</b>districts yours</span></div>
     <button class="btn" data-act="turfPlay" data-v="done">Back to the city</button></div>`;
   }
-  const response = b.pressure ? ` Rival reinforcements after ${v.row} straight wins (+${b.pressure} included in target).` : '';
+  const response = b.pressure ? ` After ${v.row} straight wins, ${esc(v.rival)} has sent reinforcements.` : '';
+  const context = `Service ${v.strength.service} · Product ${v.strength.product} · Price ${v.strength.price} · Reach ${v.strength.name}`;
   const head = `<div class="tf-top"><div><span class="tf-k">${v.friend ? `Showdown with ${esc(v.friend)}` : v.real ? 'Showdown with another player’s company' : 'Showdown'}${v.tier > 1 ? ` · rival ${v.tier}` : ''}</span><h2>${esc(v.rival)} is in ${esc(b.at)}</h2><p>${esc(b.why)}${v.pays ? ` <b>Worth ${money(v.pays)} a month to you.</b>` : ''}</p></div>${pips(b)}</div>`;
   if (!b.st)
-    return `${head}<div class="tf-them"><span class="tf-k">Their first move</span><b>${esc(b.now.n)}</b><p>${esc(b.now.t)}</p></div><h3>Win two rounds to take ${esc(b.at)}</h3><p class="rv-goal">Local customers reward ${esc(b.wants)}. Each repeat in your last five plays costs 6 points.${response}</p><div class="choices tf-stances">${b.stances
-      .map((s: any) => `<button class="btn alt" data-act="turfPlay" data-v="${s.id}"><b>${esc(s.n)}${s.id === 'all' && b.second ? ` for ${esc(b.at)} and ${esc(b.second)}` : ''}</b>${side('up', 'For', [s.pro])}${side('dn', 'Against', [s.con])}</button>`)
+    return `${head}<div class="tf-them"><span class="tf-k">Their first move</span><b>${esc(b.now.n)}</b><p>${esc(b.now.t)}</p></div><h3>Win two rounds to take ${esc(b.at)}</h3><p class="rv-goal">The priority here is ${esc(b.wants)}. They remember your last five plays.${response}</p><div class="choices tf-stances">${b.stances
+      .map((s: any) => `<button class="btn alt" data-act="turfPlay" data-v="${s.id}"><b>${esc(s.n)}${s.id === 'all' && b.second ? ` for ${esc(b.at)} and ${esc(b.second)}` : ''}</b>${s.id === 'all' ? '<span>Double fees · two districts at stake</span>' : s.id === 'yield' ? '<span>Concede this district</span>' : '<span>One district at stake</span>'}</button>`)
       .join('')}</div>`;
   const last = b.rounds[b.rounds.length - 1];
   return `${head}${last ? `<p class="tf-last ${last.won ? 'won' : 'lost'}" role="status"><b>${last.won ? 'You won that round.' : 'They won that round.'}</b> ${esc(last.why || `${last.play} against ${last.mv}.`)}</p>` : ''}
   <div class="tf-face"><div class="tf-them"><span class="tf-k">${esc(v.rival)}, now</span><b>${esc(b.now.n)}</b><p>${esc(b.now.t)}</p></div>${b.then ? `<div class="tf-them then"><span class="tf-k">Then</span><b>${esc(b.then.n)}</b></div>` : ''}${b.lead ? `<div class="tf-lead">${face(b.lead.id, 44, b.lead.n)}<span><span class="tf-k">In front for you</span><b>${esc(b.lead.n)}</b></span></div>` : ''}</div>
-  <div class="rv-goal">Reach ${b.hand[0]?.score?.target ?? 0} points · ${esc(b.at)} rewards ${esc(b.wants)} · First to two wins${response ? " ·" + response : ""}</div>
+  <div class="rv-goal">${esc(b.at)} · Local priority ${esc(b.wants)} · First to two wins.${response}<br>${esc(context)}${v.recent?.length ? `<br>Recent plays · ${esc(v.recent.slice(-3).join(' · '))}` : ''}</div>
   <div class="choices tf-hand">${b.hand.map((p: any) => {
     const rest = p.id === 'hold', fee = p.cost ? money(p.cost) : 'Free';
-    const effects = [fee, p.morale && p.morale + ' morale', p.hype && (p.hype > 0 ? '+' : '') + p.hype + ' hype'].filter(Boolean).join(' · ');
-    const detail = rest ? p.con[0] + ' · ' + p.pro[0] : p.score.parts;
-    const cost = p.ok ? effects : fee + ' · Keep one month of costs in reserve';
-    const extra = p.rally ? `<button type="button" class="btn alt rv-extra" data-act="turfPlay" data-v="push:${p.id}">Overtime · ${esc(p.n)} · ${p.score.points + EXTRA} pts<span>${esc(fee)} · ${p.morale - FATIGUE} morale total · once per showdown</span></button>` : '';
+    const detail = rest ? (b.rounds.some((x: any) => !x.won) ? 'Concede the showdown' : 'Concede this round and prepare for the next') : p.t;
+    const extra = p.rally ? `<button type="button" class="btn alt rv-extra" data-act="turfPlay" data-v="push:${p.id}">Overtime · ${esc(p.n)}<span>${esc(fee)} · ${FATIGUE} extra morale · once per showdown</span></button>` : '';
     return `<div class="rv-option"><button type="button" class="btn alt rv-card" data-act="turfPlay" data-v="${p.id}" ${p.ok ? '' : 'disabled'}>
-      <span class="rv-line"><b>${esc(p.n)}</b><strong>${rest ? 'Rest' : p.score.points + ' pts'}</strong></span>
-      <span class="rv-calc">${esc(detail)}</span><span class="rv-cost">${esc(cost)}</span></button>${extra}</div>`;
+      <span class="rv-line"><b>${esc(p.n)}</b><strong>${esc(fee)}</strong></span>
+      <span class="rv-calc">${esc(detail)}${p.ok ? '' : ' · Keep one month of costs in reserve'}</span></button>${extra}</div>`;
   }).join('')}</div>`;
 }
 export function turfVote(v: View, { esc, money }: Kit) {
   const o = v.vote;
   if (!o) return '';
-  const opt = (id: string, n: string, up: string, dn: string, ok = true) =>
-    `<button class="btn alt" data-act="turfPlay" data-v="${id}" ${ok ? '' : 'disabled'}><b>${n}</b><span class="up"><em>For</em> ${up}</span><span class="dn"><em>Against</em> ${dn}</span></button>`;
-  return `<span class="tf-k">Board meeting</span><h2>They want to vote on you</h2><p>Service has been failing for ${o.months} months. ${esc(v.rival)} holds ${v.them} of the eight districts. Nobody at this table is angry. That is the worrying part.</p><div class="choices tf-stances">${opt('plan', `Put ${money(o.cost)} into fixing it`, 'four months of extra hands, and they put the vote away', 'the money is gone, and the team works weekends', o.ok)}${opt('share', 'Let them put their own person in charge of it', 'eight months of help at no cost today', 'the board gets one more seat, which counts against you when results are bad')}${opt('face', 'Ask for the vote now', 'win it, and the team sees you stand up. It rests on how much of the company you own, and on what you have won', 'lose, and you are out of your own company. The run ends')}</div>`;
+  const opt = (id: string, n: string, ok = true) =>
+    `<button class="btn alt" data-act="turfPlay" data-v="${id}" ${ok ? '' : 'disabled'}><b>${n}</b></button>`;
+  return `<span class="tf-k">Board meeting</span><h2>They want to vote on you</h2><p>Service has been failing for ${o.months} months. ${esc(v.rival)} holds ${v.them} districts. You own ${Math.round(o.own)}% of the company. Losing the vote ends your run.</p><div class="choices tf-stances">${opt('plan', `Put ${money(o.cost)} into four months of cover`, o.ok)}${opt('share', 'Give the board a seat and let it run operations for eight months')}${opt('face', 'Call the vote now')}</div>`;
 }

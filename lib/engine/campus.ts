@@ -45,13 +45,13 @@ export function work(s:any,credit:number,finish:(b:any)=>void){
 export const stages=['Neighbourhood shop','Dark store','Automated dark store','Regional fulfilment centre','Robotic warehouse','Robotic warehouse II','Robotic warehouse III']
 export const projects=[
   {id:'field',site:['hq'],name:'Founder’s office',title:'Challenge a rival',detail:'',cost:28000,seconds:40},
-  {id:'rest',site:['hq'],name:'Founder’s office',title:'Cancel a promotion for time off',detail:'For morale, once they are back. Against hype: the promotion was already announced. Not again for three months.',cost:0,seconds:30},
-  {id:'research',site:['lab'],name:'Research centre',title:'Prototype a better product',detail:'Add 4 percentage points to launch odds per tier, up to the launch cap.',cost:80000,seconds:45},
-  {id:'academy',site:['acad'],name:'Employee academy',title:'Mentor a teammate',detail:'Your least experienced teammate earns 6 XP and 3 trust.',cost:32000,seconds:30},
+  {id:'rest',site:['hq'],name:'Founder’s office',title:'Cancel a promotion for time off',detail:'The promotion was already announced. This option resets in three months.',cost:0,seconds:30},
+  {id:'research',site:['lab'],name:'Research centre',title:'Prototype a better product',detail:'Build a prototype for the next release.',cost:80000,seconds:45},
+  {id:'academy',site:['acad'],name:'Employee academy',title:'Mentor a teammate',detail:'Pair the newest trainee with a mentor.',cost:32000,seconds:30},
   {id:'podcast',site:['mkt','studio'],name:'Marketing studio',title:'Book a founder podcast',detail:'Return to the microphone with a fresh offer. Available six months after your last appearance.',cost:60000,seconds:25},
-  {id:'campaign',site:['mkt','studio'],name:'Marketing studio',title:'Run a local campaign',detail:'Win new customers within available capacity. Higher hype and better studios draw a larger crowd.',cost:42000,seconds:35},
-  {id:'break',site:['cafe','gym'],name:'Campus amenities',title:'Host a team afternoon',detail:'Restore 6 morale and 2 trust for each teammate.',cost:25000,seconds:25},
-  {id:'supply',site:['wh','hub'],name:'Supplier network',title:'Audit your suppliers',detail:'Cut direct costs by 0.5% of revenue per tier while a supplier is signed.',cost:90000,seconds:50},
+  {id:'campaign',site:['mkt','studio'],name:'Marketing studio',title:'Run a local campaign',detail:'Run a campaign in your home market.',cost:42000,seconds:35},
+  {id:'break',site:['cafe','gym'],name:'Campus amenities',title:'Host a team afternoon',detail:'Set aside an afternoon for everyone on the team.',cost:25000,seconds:25},
+  {id:'supply',site:['wh','hub'],name:'Supplier network',title:'Audit your suppliers',detail:'Review the contract with your current supplier.',cost:90000,seconds:50},
   ...['eng','rep','sup'].map((r,i)=>({id:'bot'+r,site:['ai'],name:'AI factory',title:['Engineering agent','Sales agent','Support agent'][i],detail:['Improve product strength.','Help the sales team close deals.','Handle more customer requests.'][i],cost:115000,seconds:60}))
 ]
 export const signed=(s:any)=>Object.values(s.chain||{}).some((x:any)=>x?.o!=null)

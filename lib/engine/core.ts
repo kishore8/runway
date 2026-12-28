@@ -41,6 +41,7 @@ import { MOMENTS } from './moments.ts';
 import { LATER, RARE, RELIEF } from './consequences.ts';
 import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
+import { clears, counterResult, verdict } from './decision.ts';
 import { standout } from './standout.ts';
 import * as Pulse from './pulse.ts';
 import { hypeNext } from './word-of-mouth.ts';
@@ -69,6 +70,7 @@ import * as Worth from './share-value.ts';
 import * as Tower from './tower.ts';
 import * as Guide from './guidance.ts';
 import * as Turf from './turf.ts';
+import { exposure } from './markets.ts';
 import * as Stale from './stale-offers.ts';
 import * as Link from './link.ts';
 import { concerns, costMul, reaches, shockCard, type Shock } from './shock.ts';
@@ -3278,7 +3280,8 @@ export function moneyMix() {
   };
 }
 /** The districts held against the rival are part of the company's sales (turf.ts). */
-const streets = () => (S.turf && S.phase === 'hq' ? Turf.earn(S.turf, Object.values(S.fronts || {})) : 1);
+const streets = () =>
+  S.turf && S.phase === 'hq' ? 1 + exposure(S.sector) * (Turf.earn(S.turf, Object.values(S.fronts || {})) - 1) : 1;
 const mrrMain = () =>
   Math.round(
     S.users *
@@ -3292,8 +3295,8 @@ const mrrMain = () =>
       streets(),
   );
 /** One home district, in money a month: what it brings when it is yours, and what it costs when it is theirs. */
-export const districtPays = () => Math.round((mrrMain() / streets()) * Turf.PAYS);
-export const districtTakes = () => Math.round((mrrMain() / streets()) * Turf.TAKES);
+export const districtPays = () => Math.round((mrrMain() / streets()) * Turf.PAYS * exposure(S.sector));
+export const districtTakes = () => Math.round((mrrMain() / streets()) * Turf.TAKES * exposure(S.sector));
 const mrr = () => mrrMain() + divRev();
 const arr = () => mrr() * 12;
 const grossCapacity = () =>
@@ -6121,7 +6124,11 @@ const DOMC = new WeakMap();
 function choiceDomain(c: any) {
   if (!c || typeof c !== 'object') return 'general';
   if (DOMC.has(c)) return DOMC.get(c);
-  const t = [c.l, c.t, c.win && c.win.t, c.lose && c.lose.t].filter((x) => typeof x === 'string').join(' ');
+  if (c.hire || c.refer || c.alumHire || c.hireOps || c.trust || c.promise) return 'people';
+  if (c.stake != null || c.loan || c.bridge || c.fr || c.flag?.angelMet) return 'money';
+  if (c.acct || c.lev || c.rv) return 'market';
+  // Wording in the outcome must never change the skill tested by the action.
+  const t = typeof c.l === 'string' ? c.l : '';
   let d = 'general';
   for (const [k, re] of DOMRE)
     if (re.test(t)) {
@@ -6135,10 +6142,11 @@ const recOf = (d: any) => {
   const r = S && S.rec && S.rec[d];
   return typeof r === 'number' ? r : 0;
 };
-/** The chance this risky choice works now, and why (the client shows the same numbers). */
+/** Readiness for this decision. Reasons are shown only after commitment. */
 function oddsNow(c: any) {
   if (!c || !c.odds) return null;
-  if (!S || !S.clim) return { p: c.odds, base: c.odds, why: [] };
+  // The angel has already priced growth, cash pressure, crisis history and temperament into this offer.
+  if (!S || !S.clim || c.flag?.angelMet === 'negotiated') return { p: c.odds, base: c.odds, why: [] };
   const T = (f: any, d: any) => {
     try {
       return f();
@@ -6189,18 +6197,13 @@ function pick0(c: any) {
   if (c.odds) {
     const o = quote,
       p = o ? o.p : c.odds,
-      w = rng() < p;
+      w = clears(p);
     laterAdd(c, w);
-    const help = o && o.why.filter((x) => (w ? x.s > 0 : x.s < 0));
     const price = w ? null : betPrice(c);
     return {
       ...(w ? c.win : c.lose),
       ...(price ? { fx: { ...((c.lose && c.lose.fx) || {}), ...price.fx } } : {}),
-      luck:
-        /* the card said it was a gamble, not how good a one: that is said now */
-        (w ? 'It paid off.' : 'It did not pay off.') +
-        (S.clim ? ` The chance was about ${Math.round((p * 100) / 5) * 5}%.` : '') +
-        (help && help.length ? ` ${w ? 'It helped that' : 'It hurt that'} ${whyTxt(help)}.` : ''),
+      luck: verdict(w, o?.why || []),
     };
   }
   laterAdd(c, true);
@@ -6216,7 +6219,7 @@ function pick0(c: any) {
     const F = T(() => B2.featuresOf(brainRaw()), null),
       d = choiceDomain(c);
     if (F) {
-      const z = B2.sizeFor(d, F, prior, rng()),
+      const z = B2.sizeFor(d, F, prior, 0.5),
         f = Math.round(z.m * 100) / 100;
       if (Math.abs(f - 1) >= 0.12) {
         const fx = { ...c.fx };
@@ -6334,9 +6337,9 @@ function choose(i: any) {
   const ch = card.c[i];
   if (ch.need && !done(ch.need)) return toast(`First complete: ${RG(ch.need).name}`);
   S.notes = [];
+  const price = priceNow(ch.fx, ch);
   let r = pick(ch);
   {
-    const price = priceNow(r.fx, ch);
     if (price) r = { ...r, fx: { ...r.fx, ...price.fx }, t: `${r.t} It had a price: ${price.why}.` };
   }
   if (card.id === 'copycat' && done('tm'))
@@ -6910,10 +6913,7 @@ function angelMeeting() {
   };
 }
 
-/* ---------- the angel counteroffer is a gamble ----------
-   Asking for less equity used to be free: she always agreed. Now she can walk away. Leverage sets the odds: growth and a
-   kept customer group help, being nearly out of cash hurts (she knows you need the money). Walking away leaves you with
-   no cheque and no angel, so the counter only makes sense when you can live without it. */
+/* The angel weighs growth, customer retention, prior negotiation and cash pressure. */
 function counterBid(term: any, x: { growing: boolean; kept: boolean; tight: boolean; angel?: any }) {
   const who = x.angel?.name || 'The angel';
   const p = Math.max(
@@ -7323,7 +7323,7 @@ function campusStep(credit: number, offline: boolean) {
     if (j.at > S.clock) return true;
     let result = '';
     /* ---------- HQ field projects ---------- */
-    if (j.id === 'field' || j.id === 'rest') result = settleField(S, j, cap(), j.id === 'field' ? rng() : 0);
+    if (j.id === 'field' || j.id === 'rest') result = settleField(S, j, cap());
     else if (j.role) {
       c[j.id] = 1;
       c.off = c.off || {};
@@ -9923,7 +9923,7 @@ function exitCounter__(k: any, lvl: any) {
   if (!o || o.st !== 'open') return 'bad offer';
   if (S.mi - S.exit.at >= 3) return no('These offers have expired.');
   const od = FIN.counterOdds(exitLeverage(), lvl === 2 ? 2 : 1),
-    res = FIN.counterResult(rng(), od);
+    res = od.pAgree >= 0.5 ? 'agreed' : od.pWalk >= 0.3 ? 'walked' : 'bump';
   o.val = FIN.counteredValue(o.val, res, od);
   if (res === 'agreed') {
     o.st = 'raised';
@@ -9951,7 +9951,7 @@ function exitAccept__(k: any) {
     return no('These offers have expired. Buyers moved on.');
   }
   const { upfront: up, earnout: eo } = FIN.earnoutSplit(o.val, o.earn),
-    hit = eo > 0 && rng() < FIN.earnoutHitChance(mom());
+    hit = eo > 0 && clears(FIN.earnoutHitChance(mom()), 0.55);
   const sale = up + (hit ? eo : 0);
   S.sold = sale;
   S.payout = payout(sale);
@@ -10384,7 +10384,9 @@ export function campaignOutlook(r: any, city: boolean) {
     risks.push('Understaffed branches · −' + response.stretch + '% campaign power. Staff them before expanding');
   if (gain < demand) risks.push('Limited by customer capacity');
   if (S.clim && read.factors.length) risks.push(read.factors[0].why);
-  return { odds, gain, risks, snapshot: s };
+  const pressure = response.penalty ? ` Repeated campaigns and branch load cost ${response.penalty}% of power.` : '';
+  const report = `Campaign strength ${Math.floor(adjusted)} against ${opponent}.${pressure}`;
+  return { odds, gain, risks, snapshot: s, report };
 }
 function wonCampaign(r: any, plan: ReturnType<typeof campaignOutlook>, city: boolean) {
   const { gain, snapshot: s } = plan;
@@ -10620,7 +10622,7 @@ function evChoose1(i: any) {
   if (c.fight) {
     const odds = dealOutlook().board;
     setM(null);
-    if (dice('board') < odds / 100) {
+    if (clears(odds, 35)) {
       log('You win the board vote, narrowly. One more year to list or sell.', 'good');
       return;
     }
@@ -11071,22 +11073,22 @@ function attack(k: any) {
   if (!plan.gain) return no('No room for new customers. Expand capacity first.');
   Growth.mark(S, 'attack');
   S.cash -= OUT(r.cost, 'raid', `Marketing campaign against ${r.n}`);
-  const w = rng() < plan.odds;
+  const w = clears(plan.odds);
   S.cd = S.clock + 25;
   if (w) {
     const gain = plan.gain;
     wonCampaign(r, plan, false);
-    const tr = 10 + rnd(10);
+    const tr = 10 + Math.min(9, Math.round((9 * r.p) / Math.max(1, attackP())));
     S.users += gain;
     S.trophies += tr;
     S.hype = clamp(S.hype + 5);
     snd('win');
     log(`Your campaign against ${r.n} won ${fmt(gain)} users and ${tr} trophies.`, 'good');
-    setM({ k: 'evout', r: { t: `You beat ${r.n}! +${fmt(gain)} users, +${tr} trophies.`, fx: {} } });
+    setM({ k: 'evout', r: { t: `You beat ${r.n}! +${fmt(gain)} users, +${tr} trophies. ${plan.report}`, fx: {} } });
   } else {
     S.morale = clamp(S.morale - 6);
     log(`Your campaign against ${r.n} flopped.`, 'bad');
-    setM({ k: 'evout', r: { t: `${r.n} out-marketed you. The campaign money is gone.`, fx: {} } });
+    setM({ k: 'evout', r: { t: `${r.n} out-marketed you. ${plan.report}`, fx: {} } });
   }
   save();
   render();
@@ -11123,8 +11125,7 @@ function expand(k: any) {
   }
   S.cash -= OUT(r.cost, 'raid', `Launch campaign in ${r.n}`);
   S.cd = S.clock + 25;
-  const p = plan.odds;
-  if (rng() < p) {
+  if (clears(plan.odds)) {
     S.cities.push(r.n);
     S.land[r.n] = [];
     S.b.push({ t: 'hq', lvl: 1, i: (S.cities.length - 1) * PLOT + HQI, s: 0, up: 0 });
@@ -11160,7 +11161,7 @@ function expand(k: any) {
     setM({
       k: 'evout',
       r: {
-        t: `Launched in ${r.n}!${won} Your branch office there is ready: travel to it from the city map to build it out.`,
+        t: `Launched in ${r.n}!${won} Your branch is ready. ${plan.report}`,
         fx: {},
         city: r.n,
       },
@@ -11170,7 +11171,7 @@ function expand(k: any) {
     log(`The ${r.n} launch flopped. Local rivals were stronger.`, 'bad');
     setM({
       k: 'evout',
-      r: { t: `The ${r.n} launch flopped. More marketers and Marketing Towers would help.`, fx: {} },
+      r: { t: `The ${r.n} launch flopped. ${plan.report}`, fx: {} },
     });
   }
   save();
@@ -11666,7 +11667,7 @@ function pitchAns__(i: any) {
     extra = '';
   const o = pitchOutlook(i);
   if (o) {
-    const won = o.odds >= 1 || rng() < o.odds;
+    const won = clears(o.odds);
     d = won ? o.win : o.lose;
     if (o.cut) {
       M.cut = (M.cut || 0) + o.cut;
@@ -11682,7 +11683,7 @@ function pitchAns__(i: any) {
   else if (typeof a[2] === 'string') {
     d = S.clim || a[2] === 'growth' ? judge(a[2]) : (a[1] ?? 0);
   } else if (a[2]) {
-    d = rng() < a[2] ? a[3] : a[4];
+    d = clears(a[2] + (pitchStrength(q) - 0.5) * 0.5) ? a[3] : a[4];
   }
   M.conf = clamp(M.conf + d);
   M.notes.push(`${d >= 0 ? '+' : ''}${d} confidence${extra}`);
@@ -12355,10 +12356,10 @@ function counter(k: any, v: any) {
     sh = f && f.sheets[k];
   if (!sh || sh.countered || sh.govt) return 'bad';
   const terms = dealOutlook(sh.id),
-    roll = rng() * 100;
+    result = counterResult(terms, v === 0);
   sh.countered = 1;
   const n = invN(sh.id);
-  if (roll < terms.accept) {
+  if (result === 'accept') {
     if (v === 0) {
       sh.pre = Math.round(sh.pre * 1.12);
       sh.amt = Math.round(sh.amt * 1.12);
@@ -12373,7 +12374,7 @@ function counter(k: any, v: any) {
       toast(`${n} agreed to cleaner terms`);
     }
     snd('ok');
-  } else if (roll < terms.accept + terms.walk) {
+  } else if (result === 'walk') {
     f.sheets.splice(k, 1);
     const x = f.inv.find((y: any) => y.id === sh.id);
     if (x) {
@@ -12479,7 +12480,7 @@ function closeRound__() {
   if (!f.dd.checked) {
     f.dd.checked = 1;
     const checks = dealOutlook(sh.id);
-    if (rng() < checks.failure / 100) {
+    if (checks.failure >= 30) {
       f.sheets = f.sheets.filter((s: any) => s.id !== sh.id);
       /* by investor: after a save the sheet is a copy, so matching the object left it signable */ f.dd = null;
       const x = f.inv.find((y: any) => y.id === sh.id);
@@ -14396,9 +14397,10 @@ function sceneChoose(i: any) {
     setM(null);
     return end('broke');
   }
-  const point = focusChose(c, M.choices, M.title),
+  const quoted = priceNow(c.fx, c),
+    point = focusChose(c, M.choices, M.title),
     street = feedFight(c, null, M.title);
-  const cx = cxFx(c.fx || {}, c, M.title),
+  const cx = cxFx(c.fx || {}, c, M.title, quoted),
     fx2 = ap(cx.fx, M.title || 'Story');
   Object.assign(S.flags, c.flag || {});
   remember(M.title || 'Story', c.l, c.t);
@@ -14594,6 +14596,7 @@ function goalCheck() {
   if (g && g.ok(w.b)) {
     w.done = 1;
     S.cash += IN(w.rw, 'bonus', 'Monthly goal reward');
+    if (S.ap > 0) settleBills();
     S.hype = clamp(S.hype + 5);
     S.wgHist = S.wgHist || { w: 0, m: 0 };
     S.wgHist.w++;
@@ -15056,7 +15059,7 @@ function buyRival__() {
     );
   if (S.cash < b.ask) return toast(`${b.name} wants ${money(b.ask)} in cash`) || 'cash';
   S.buyRivalAt = S.mi || 0;
-  const won = rng() < b.odds / 100;
+  const won = clears(b.odds, 50);
   if (won) {
     S.cash -= OUT(b.ask, 'acquire', `Bought ${b.name}`);
     S.users = Math.min(cap() * 1.2, S.users * (1 + b.gain / 100));
@@ -15106,7 +15109,7 @@ function hostile__(a: any) {
     0.2,
     Math.min(0.8, 0.3 + S.hype / 300 + Math.min(0.2, (S.cash / o.ask - 1) * 0.08) + (S.morale - 50) / 400),
   );
-  if (rng() < ch) {
+  if (clears(ch)) {
     S.cash -= OUT(o.ask, 'acquire', `Takeover of ${o.name}`);
     const d = newDiv({ name: o.name, sector: o.sector, users: o.users, from: 'takeover' });
     d.lvl = 1;
@@ -16967,6 +16970,7 @@ function focusSaid(s: number) {
 }
 function msgResolve(m: any, i: any, late: any) {
   const c = m.c[i],
+    quoted = priceNow(c.fx, c),
     r = pick(c);
   if (m.pid || m.rt || m.c.length > 1) hbNudge('reply', late ? 0 : 1, late ? 0.3 : 0.12);
   const p = (S.ppl || []).find((y: any) => y.id === m.pid);
@@ -16978,7 +16982,7 @@ function msgResolve(m: any, i: any, late: any) {
   const point = m.byRule == null ? focusChose(c, m.c, m.title) : 0,
     street = feedFight(c, r, m.title, m.text, m.pid);
   if (m.byRule == null && !late) usualNote(m.title, c, m);
-  const cx = cxFx(effects, c, m.title);
+  const cx = cxFx(effects, c, m.title, quoted);
   ap(cx.fx, m.title);
   mindChose(c, m, !!late);
   {
@@ -18056,7 +18060,7 @@ const opsChurn = () => {
     1 +
     (Math.max(0, 60 - h) / 60) * 0.6 +
     Service.pressure(S.service).extraChurn / 100 +
-    (Turf.pull(S.turf, Object.values(S.fronts || {})) - 1)
+    exposure(S.sector) * (Turf.pull(S.turf, Object.values(S.fronts || {})) - 1)
   );
 };
 function opsRaise__(why: any) {
@@ -19060,12 +19064,14 @@ const ACTIONS = {
   attackMenu: () => 'not now',
   attackMenu0: () => {
     if (S.phase !== 'hq' || S.clock < S.cd || M) return 'not now';
-    const base = rivalP();
+    const base = rivalP(),
+      pool = LOC() ? LOC().rivals : RIVALS,
+      first = hh('rival-list', S.mi) % pool.length;
     setM({
       k: 'attack',
-      rv: [0.6, 1, 1.5].map((f) => {
-        const p = Math.round(base * f * (0.85 + rng() * 0.3));
-        return { n: RIV(), p, cost: Math.round(p * 7200) };
+      rv: [0.6, 1, 1.5].map((f, i) => {
+        const p = Math.round(base * f * (0.85 + (hh('rival-' + i, S.mi) % 301) / 1000));
+        return { n: pool[(first + i) % pool.length], p, cost: Math.round(p * 7200) };
       }),
     });
   },
@@ -20824,13 +20830,13 @@ function attackPlayer__(state: GameState, t: { name: string; co: string; defense
   S.cd = S.clock + 25;
   const a = attackP(),
     p = Math.max(0.15, Math.min(0.85, a / (a + def))),
-    won = rng() < p,
+    won = clears(p),
     nm = str(t.co, 24) || 'a rival';
   let loot = 0;
   if (won) {
     loot = Math.max(0, Math.min(Math.round((t.cash || 0) * 0.04), Math.max(200000, mrr() * 1.5)));
     S.cash += IN(loot, 'raid', 'Raid winnings');
-    const tr = 12 + rnd(8);
+    const tr = 12 + Math.min(7, Math.round((7 * def) / Math.max(1, a)));
     S.trophies += tr;
     S.hype = clamp(S.hype + 4);
     stat('pvpWin');
