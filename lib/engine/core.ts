@@ -6142,7 +6142,7 @@ const recOf = (d: any) => {
   const r = S && S.rec && S.rec[d];
   return typeof r === 'number' ? r : 0;
 };
-/** The chance this risky choice works now, and why (the client shows the same numbers). */
+/** Readiness for this decision. Reasons are shown only after commitment. */
 function oddsNow(c: any) {
   if (!c || !c.odds) return null;
   if (!S || !S.clim) return { p: c.odds, base: c.odds, why: [] };
@@ -10383,7 +10383,9 @@ export function campaignOutlook(r: any, city: boolean) {
     risks.push('Understaffed branches · −' + response.stretch + '% campaign power. Staff them before expanding');
   if (gain < demand) risks.push('Limited by customer capacity');
   if (S.clim && read.factors.length) risks.push(read.factors[0].why);
-  return { odds, gain, risks, snapshot: s };
+  const pressure = response.penalty ? ` Repeated campaigns and branch load cost ${response.penalty}% of power.` : '';
+  const report = `Campaign strength ${Math.floor(adjusted)} against ${opponent}.${pressure}`;
+  return { odds, gain, risks, snapshot: s, report };
 }
 function wonCampaign(r: any, plan: ReturnType<typeof campaignOutlook>, city: boolean) {
   const { gain, snapshot: s } = plan;
@@ -11075,17 +11077,17 @@ function attack(k: any) {
   if (w) {
     const gain = plan.gain;
     wonCampaign(r, plan, false);
-    const tr = 10 + rnd(10);
+    const tr = 10 + Math.min(9, Math.round((9 * r.p) / Math.max(1, attackP())));
     S.users += gain;
     S.trophies += tr;
     S.hype = clamp(S.hype + 5);
     snd('win');
     log(`Your campaign against ${r.n} won ${fmt(gain)} users and ${tr} trophies.`, 'good');
-    setM({ k: 'evout', r: { t: `You beat ${r.n}! +${fmt(gain)} users, +${tr} trophies.`, fx: {} } });
+    setM({ k: 'evout', r: { t: `You beat ${r.n}! +${fmt(gain)} users, +${tr} trophies. ${plan.report}`, fx: {} } });
   } else {
     S.morale = clamp(S.morale - 6);
     log(`Your campaign against ${r.n} flopped.`, 'bad');
-    setM({ k: 'evout', r: { t: `${r.n} out-marketed you. The campaign money is gone.`, fx: {} } });
+    setM({ k: 'evout', r: { t: `${r.n} out-marketed you. ${plan.report}`, fx: {} } });
   }
   save();
   render();
@@ -11158,7 +11160,7 @@ function expand(k: any) {
     setM({
       k: 'evout',
       r: {
-        t: `Launched in ${r.n}!${won} Your branch office there is ready: travel to it from the city map to build it out.`,
+        t: `Launched in ${r.n}!${won} Your branch is ready. ${plan.report}`,
         fx: {},
         city: r.n,
       },
@@ -11168,7 +11170,7 @@ function expand(k: any) {
     log(`The ${r.n} launch flopped. Local rivals were stronger.`, 'bad');
     setM({
       k: 'evout',
-      r: { t: `The ${r.n} launch flopped. More marketers and Marketing Towers would help.`, fx: {} },
+      r: { t: `The ${r.n} launch flopped. ${plan.report}`, fx: {} },
     });
   }
   save();
@@ -19060,12 +19062,14 @@ const ACTIONS = {
   attackMenu: () => 'not now',
   attackMenu0: () => {
     if (S.phase !== 'hq' || S.clock < S.cd || M) return 'not now';
-    const base = rivalP();
+    const base = rivalP(),
+      pool = LOC() ? LOC().rivals : RIVALS,
+      first = hh('rival-list', S.mi) % pool.length;
     setM({
       k: 'attack',
-      rv: [0.6, 1, 1.5].map((f) => {
-        const p = Math.round(base * f * (0.85 + rng() * 0.3));
-        return { n: RIV(), p, cost: Math.round(p * 7200) };
+      rv: [0.6, 1, 1.5].map((f, i) => {
+        const p = Math.round(base * f * (0.85 + (hh('rival-' + i, S.mi) % 301) / 1000));
+        return { n: pool[(first + i) % pool.length], p, cost: Math.round(p * 7200) };
       }),
     });
   },
@@ -20830,7 +20834,7 @@ function attackPlayer__(state: GameState, t: { name: string; co: string; defense
   if (won) {
     loot = Math.max(0, Math.min(Math.round((t.cash || 0) * 0.04), Math.max(200000, mrr() * 1.5)));
     S.cash += IN(loot, 'raid', 'Raid winnings');
-    const tr = 12 + rnd(8);
+    const tr = 12 + Math.min(7, Math.round((7 * def) / Math.max(1, a)));
     S.trophies += tr;
     S.hype = clamp(S.hype + 4);
     stat('pvpWin');

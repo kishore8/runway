@@ -133,6 +133,20 @@ test('a rival campaign pays exactly the quote and applies only the quoted gain',
  assert.ok(plan.gain>0)
  const after=move(s,{type:'attack',k:0})
  assert.equal(after.users-s.users,plan.gain)
+ assert.ok(after.pending.r.t.includes(plan.report))
  assert.equal(after.cx.h.at(-1).k,'push')
  assert.equal(after.led.e.filter((e:any)=>JSON.stringify(e).includes('Marketing campaign against Orange')).length,1)
+})
+
+test('a campaign pays the same rewards across seeds and remembers the opposition',()=>{
+ const result = (seed:number,p:number)=>{
+  const s=start({seed,pending:{k:'attack',rv:[{n:'Orange',p,cost:20000}]}})
+  const a=move(s,{type:'attack',k:0})
+  return {gain:a.users-s.users,trophies:a.trophies,report:a.pending.r.t}
+ }
+ const easy=result(13,1)
+ assert.deepEqual(easy,result(405,1))
+ assert.ok(easy.gain>0)
+ assert.equal(result(13,1000).gain,0)
+ assert.match(result(405,1000).report,/against 1000/)
 })

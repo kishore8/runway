@@ -36,7 +36,7 @@ export type Battle = {
   /** strength saved by holding back, for the next round only */
   charge: number;
   /** The live clock must not move the goalposts while a player is reading a round. */
-  offers?: Partial<Record<Play, { score: Score; cost: number }>>;
+  offers?: Partial<Record<Play, { score: Score; cost: number; evidence?: string }>>;
   rallied?: true;
   /** a head start in every round, from a district given up last time */
   edge: number;

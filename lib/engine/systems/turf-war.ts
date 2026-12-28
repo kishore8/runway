@@ -227,7 +227,7 @@ function begin(c: string, n0 = 8) {
     text: had.length
       ? `So you have a campus now. We remember ${nameOf(f, had[0].id)}. You hold ${Turf.count(t, 'you')} of the ${names.length} districts we are both in, and we hold ${Turf.count(t, 'rival')}. We start with ${nameOf(f, t.next)}. As you grow, so will this.`
       : small
-      ? `A campus already. We are in ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} too, and there is only room for one of us on each street. We start with ${nameOf(f, t.next)}. As you grow, so will this.`
+      ? `A campus already. We are in ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} too. We are competing for ${market().audience}. We start with ${nameOf(f, t.next)}. As you grow, so will this.`
       : `${home ? 'Nice tower. We can see it from every district we are about to take.' : `We heard you were somebody in ${S.city}. This is ${c}.`} You hold ${Turf.count(t, 'you')} of the eight, we hold ${Turf.count(t, 'rival')}, and nobody owns the rest yet. We start with ${nameOf(f, t.next)}.${x.real ? ` (${REAL})` : ''}`,
   });
   celebrate('turf', `The fight for ${c}`, small ? `${n === 2 ? 'Two' : n === 3 ? 'Three' : n === 4 ? 'Four' : n === 5 ? 'Five' : 'Six'} districts to begin with. More with every headquarters level.` : `Eight districts. ${who} wants all of them.`);
@@ -329,7 +329,7 @@ export function turfAct__(a: any) {
   }
   /* i is the round the founder was looking at, so a second tap never plays the next one */
   if (a.i !== b.rounds.length || !b.hand.includes(a.id)) return 'not now';
-  const p = a.id as Turf.Play, d = Turf.PLAYS[p], { cost: c, score } = offer(f, p);
+  const p = a.id as Turf.Play, d = Turf.PLAYS[p], { cost: c, score, evidence } = offer(f, p);
   if (!afford(c)) return no('That would leave less than a month of costs in the bank.', 'keep');
   const extra = a.on === true;
   if (extra && (p === 'hold' || !Turf.canRally(S.morale + d.morale, b.rallied))) return 'not now';
@@ -342,7 +342,7 @@ export function turfAct__(a: any) {
     ? Turf.lastStand(b) ? `Conceded the showdown. +${Turf.HEAD_START} in each round next time.` : `Conceded the round. +${Turf.PREP} on your next play.`
     : Turf.receipt(score, b.mv[b.rounds.length], extra, rivalAction(b.mv[b.rounds.length]).n);
   const done = Turf.round(t, p, won, rng);
-  b.rounds[b.rounds.length - 1].why = why;
+  b.rounds[b.rounds.length - 1].why = evidence ? why + ' ' + evidence : why;
   delete b.offers;
   if (!done) lockRound(f);
   if (done) finish(f);
@@ -688,6 +688,7 @@ export function turfView(city?: string) {
   return {
     city: c,
     audience: market().audience,
+    recent: t.used.slice(-5).map((p: Turf.Play) => action(p).n),
     home: f.home,
     listed: !!S.listed,
     rival: r,
@@ -750,7 +751,10 @@ export function turfView(city?: string) {
 }
 /** Keep the offer stable across live ticks and reloads. Old saves receive a live quote until the next round. */
 function quote(f: Front, p: Turf.Play) {
-  return { cost: fee(f, p), score: Turf.matchup(f.t, f.c, turfStrength(f.c), might(f), p, lift(leader())) };
+  const alerts = S.industry?.last?.carry || 0;
+  const evidence = S.sector === 'upi' && alerts && (p === 'serve' || p === 'loud')
+    ? `${alerts} open fraud alert${alerts === 1 ? '' : 's'} weakened ${p === 'serve' ? 'settlement support' : 'merchant trust'}.` : '';
+  return { cost: fee(f, p), score: Turf.matchup(f.t, f.c, turfStrength(f.c), might(f), p, lift(leader())), evidence };
 }
 function lockRound(f: Front) {
   const b = f.t.b!;

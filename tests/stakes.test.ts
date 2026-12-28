@@ -53,7 +53,7 @@ test('choice terms show binding commitments only', () => {
   assert.equal(contractTerms({}, {downs:['₹2L a month in salary','morale ↓','higher churn'],either:['₹4k a month to repay']},'₹10k',String),'₹10k · ₹2L a month in salary · ₹4k a month to repay');
   for (const file of ['game-ui','turf-screens','become-screens','race-screen']) {
     const source = fs.readFileSync(new URL('../lib/client/'+file+'.ts', import.meta.url), 'utf8');
-    assert.doesNotMatch(source, /pv-side|>For<|>Against<|>If it works</);
+    assert.doesNotMatch(source, /pv-side|>For<|>Against<|>If it works<|campaignRisks\(|outcome\(p\.result/);
   }
 });
 test('district cards reserve score and consequences for the result', () => {

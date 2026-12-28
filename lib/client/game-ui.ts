@@ -14435,7 +14435,12 @@ function shuf(cs: any[], key: any) {
 }
 /* Costs and binding terms are visible. The effect breakdown belongs to the result. */
 function commitment(c: any, m?: any) {
-  const p = E.choicePreview(c, m);
+  let p;
+  try {
+    p = E.choicePreview(c, m);
+  } catch {
+    p = { spend: Math.max(0, -(c.fx?.cash || 0)) };
+  }
   const cost = costLine(p, c.fx?.cash < 0 && -c.fx.cash > Math.max(0, S.cash));
   return contractTerms(c, p, cost, money);
 }
@@ -14482,6 +14487,8 @@ function decisionBrief() {
   const list = [`Cash ${money(S.cash)}`, `Morale ${Math.round(S.morale)}/100`];
   if (S.phase === 'hq') {
     const limit = cap();
+    if (S.ap > 0) list.push(`Overdue ${money(S.ap)}`);
+    else if (mom() != null) list.push(`Growth ${pctS(mom())}`);
     if (limit > 0) list.push(`Capacity ${Math.round((S.users * 100) / limit)}% used`);
   }
   return `<p class="muted decision-brief">${esc(list.join(' · '))}</p>`;
@@ -14498,7 +14505,7 @@ function dealTag(sh: any) {
     '<small>' +
     (!sh.countered && !sh.govt ? 'Counter, and they can agree, refuse or walk away.<br>' : '') +
     'They check your books before they pay' +
-    (d.checks ? ' · ' + esc(d.checks) : '') +
+    (d.leverage ? ' · ' + esc(d.leverage) : '') +
     '</small>'
   );
 }
@@ -15960,9 +15967,6 @@ function keepDialogFocus(event: KeyboardEvent) {
     (event.shiftKey ? last : first).focus();
   }
 }
-function campaignRisks(plan: ReturnType<typeof E.campaignOutlook>) {
-  return plan.risks.length ? '<small>' + plan.risks.map((v) => esc(v)).join(' · ') + '</small>' : '';
-}
 function campaignSummary() {
   const available = E.campaignCash(S);
   return `<div class="rw-reserve"><span>Cash <b>${money(S.cash)}</b></span>${S.ap > 0 ? `<span>Overdue bills <b>${money(S.ap)}</b></span><span>Available <b>${money(available)}</b></span>` : ''}</div>`;
@@ -16582,22 +16586,20 @@ function renderModal() {
   ${b.up || b.queued ? '' : `<button class="btn ${p ? 'alt' : ''}${queueFull() || mx || S.cash < c || spendOf('upgrade', b.i)?.blocked ? '' : spendCls('upgrade:' + b.i, spendOf('upgrade', b.i))}" data-act="upgrade" data-v="${b.i}" ${queueFull() || mx || S.cash < c || spendOf('upgrade', b.i)?.blocked ? 'disabled' : ''}>${queueFull() ? 'Queue full' : mx ? (br ? 'Upgrade main HQ first' : b.t === 'hq' ? 'Complete' : bc !== S.city ? 'Upgrade the office first' : hqL() >= 7 ? 'Add tower floors first' : 'Upgrade HQ first') : spendLabel('upgrade:' + b.i, `${busy() >= S.builders ? 'Queue upgrade' : 'Upgrade'} · ${money(c)} · ${upTime(n)}s`, S.cash < c ? null : spendOf('upgrade', b.i), 'Upgrade')}</button>`}
   <button class="btn alt" data-act="close">Close</button></div>${b.t === 'hq' && b.i < PLOT ? towerPanel() : ''}`;
   } else if (M.k === 'attack')
-    h = `<h2>Take on a rival brand</h2><p class="muted">Your attack power is ${attackP()}. Win to pull their users and trophies. Marketers and Marketing Towers add the most power.</p>${campaignSummary()}<div class="blist">${M.rv
+    h = `<h2>Take on a rival brand</h2><p class="muted">Campaign team power ${attackP()} · Morale ${Math.round(S.morale)}/100 · Product ${Math.round(E.mQual() * 100)}%</p>${campaignSummary()}<div class="blist">${M.rv
       .map((r: any, i: any) => {
-        const outlook = E.campaignOutlook(r, false),
-          pc = Math.round(outlook.odds * 100);
-        return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">Power ${r.p} · +${fmt(outlook.gain)} ${U()} on a win</div>${campaignRisks(outlook)}</div>${outlook.gain ? campaignButton('attack', i, r.cost) : '<button class="btn alt sm" disabled>No capacity</button>'}</div>`;
+        const outlook = E.campaignOutlook(r, false);
+        return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">Rival power ${r.p}</div></div>${outlook.gain ? campaignButton('attack', i, r.cost) : '<button class="btn alt sm" disabled>No capacity</button>'}</div>`;
       })
       .join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
   else if (M.k === 'city')
-    h = `<h2>Launch in a new city</h2>${partnerWarning()}<p class="muted">You pay even if the launch fails. A win opens a branch and boosts growth across cities.</p>${campaignSummary()}<div class="blist">${
+    h = `<h2>Launch in a new city</h2>${partnerWarning()}<p class="muted">The launch fee is non-refundable. ${S.cities.length} active markets · Team morale ${Math.round(S.morale)}/100 · ${S.vern ? 'Regional language support' : 'Standard language support'}</p>${campaignSummary()}<div class="blist">${
       M.rv.length
         ? M.rv
-            .map((r: any, i: any) => {
-              const outlook = E.campaignOutlook(r, true),
-                pc = Math.round(outlook.odds * 100);
-              return `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st || '')} · Tier ${r.tier || 2} · ${esc(r.lang || '')}</div><div class="muted">About +${fmt(outlook.gain)} ${U()}${r.vern ? ' (your local-language support helps)' : ''}</div>${campaignRisks(outlook)}</div>${campaignButton('expand', i, r.cost)}</div>`;
-            })
+            .map(
+              (r: any, i: any) =>
+                `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st || '')} · Tier ${r.tier || 2} · ${esc(r.lang || '')}</div></div>${campaignButton('expand', i, r.cost)}</div>`,
+            )
             .join('')
         : '<p>You are live everywhere on the map.</p>'
     }</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;

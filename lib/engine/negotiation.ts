@@ -1,5 +1,4 @@
-// A request can fail without the investor walking away. Display unconditional
-// probabilities from the same distribution the engine samples.
+// The same position drives acceptance, refusal, diligence and board support.
 type Position = {
   months:number, growth:number, confidence:number, promise:number,
   alternatives:number, arrears:boolean, filings:number, stressed:boolean,

@@ -101,7 +101,7 @@ export function turfBattle(v: View, k: Kit) {
   const last = b.rounds[b.rounds.length - 1];
   return `${head}${last ? `<p class="tf-last ${last.won ? 'won' : 'lost'}" role="status"><b>${last.won ? 'You won that round.' : 'They won that round.'}</b> ${esc(last.why || `${last.play} against ${last.mv}.`)}</p>` : ''}
   <div class="tf-face"><div class="tf-them"><span class="tf-k">${esc(v.rival)}, now</span><b>${esc(b.now.n)}</b><p>${esc(b.now.t)}</p></div>${b.then ? `<div class="tf-them then"><span class="tf-k">Then</span><b>${esc(b.then.n)}</b></div>` : ''}${b.lead ? `<div class="tf-lead">${face(b.lead.id, 44, b.lead.n)}<span><span class="tf-k">In front for you</span><b>${esc(b.lead.n)}</b></span></div>` : ''}</div>
-  <div class="rv-goal">${esc(b.at)} · Local priority ${esc(b.wants)} · First to two wins.${response}<br>${esc(context)}</div>
+  <div class="rv-goal">${esc(b.at)} · Local priority ${esc(b.wants)} · First to two wins.${response}<br>${esc(context)}${v.recent?.length ? `<br>Recent plays · ${esc(v.recent.slice(-3).join(' · '))}` : ''}</div>
   <div class="choices tf-hand">${b.hand.map((p: any) => {
     const rest = p.id === 'hold', fee = p.cost ? money(p.cost) : 'Free';
     const detail = rest ? (b.rounds.some((x: any) => !x.won) ? 'Concede the showdown' : 'Concede this round and prepare for the next') : p.t;
