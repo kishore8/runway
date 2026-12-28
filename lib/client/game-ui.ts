@@ -9808,7 +9808,8 @@ function nowHTML() {
       !O.hire && !O.build && hqL() >= 5 && S.clim
         ? '<button class="now-item" data-act="ordersOn"><span>The same upkeep, every month. Your team can do it and keep nine months of cash.</span><b>Let the team handle hiring and upgrades</b></button>'
         : '';
-  return `<div class="now-strip" role="status"><button class="now-item" data-act="${focus.action}" data-v="${esc(focus.messageId || focus.page || '')}"><b>${esc(focus.title)}</b><span>${esc(focus.detail)}</span><span>${focus.link} →</span></button>${hand}</div>`;
+  const target = esc(focus.messageId || focus.page || '');
+  return `<div class="now-strip" role="status"><button class="now-item" data-act="${focus.action}" data-v="${target}"><b>${esc(focus.title)}</b><span>${esc(focus.detail)}</span><span>${focus.link} →</span></button>${hand}</div>`;
 }
 function hudHTML() {
   const ph = S.phase;
@@ -15290,6 +15291,7 @@ function inboxHTML() {
     mi = S.mi || 0,
     ppl = S.ppl || [];
   const focused = LM?.focusId && open.find((m: any) => m.id === LM.focusId);
+  const others = open.filter((m: any) => m !== focused);
   const one = (m: any) => {
     const left = m.exp != null ? m.exp - mi : null;
     return `<div class="msg ${m.c && !m.res ? 'open' : ''} ${!m.read && !m.c ? 'new' : ''}"><div class="msg-top">${senderFace(m)}<div class="msg-h"><b>${esc(m.title)}</b><span class="muted">${esc(m.from || '')}${m.mi != null ? ' · ' + esc(dstr(m.mi)) : ''}</span></div></div><p>${esc(m.text || '')}</p>${m.res && m.learn ? `<p class="why">What real founders do: ${esc(m.learn)}</p>` : ''}
@@ -15312,7 +15314,7 @@ function inboxHTML() {
   return `<h2>Inbox</h2><p class="inbox-counts">${open.length + ((OFFERS && OFFERS.incoming) || []).length} to answer${wait.length ? ` · ${wait.length} awaiting a reply` : ''}</p>
   ${focused ? one(focused) : ''}
   ${((OFFERS && OFFERS.incoming) || []).length ? offersHTML() : ''}
-  ${open.length ? open.filter((m: any) => m !== focused).map(one).join('') : '<p class="muted">Nothing needs an answer right now.</p>'}
+  ${open.length ? others.map(one).join('') : '<p class="muted">Nothing needs an answer right now.</p>'}
   ${wait.length ? `<h3>Waiting for their reply</h3>${wait.map(one).join('')}` : ''}
   <h3>Your people and your word</h3>${
     ppl.length
