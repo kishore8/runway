@@ -10500,9 +10500,8 @@ function cxNow(): any {
     arch: ARCH(),
   };
 }
-function cxFx(fx: any, c: any, title: any) {
-  const price = priceNow(fx, c),
-    r = cxFx0(fx, c, title);
+function cxFx(fx: any, c: any, title: any, price = priceNow(fx, c)) {
+  const r = cxFx0(fx, c, title);
   const plan = planFit(c),
     note = [
       r.note,
@@ -10679,7 +10678,9 @@ function evChoose1(i: any) {
     S.ultOpen = 0;
     S.ultAt = S.mi;
   }
-  const fair = nerveFair(M.e.c, c),
+  // Price the displayed option before pick adjusts the payoff and updates the track record.
+  const quoted = priceNow(c.fx, c),
+    fair = nerveFair(M.e.c, c),
     cash0 = S.cash;
   let r = pick(c);
   const point = M.e.byTeam ? 0 : focusChose(c, M.e.c, M.e.title),
@@ -10689,7 +10690,7 @@ function evChoose1(i: any) {
   if (M.e.covid) r = covidFx(r);
   r = { ...r };
   {
-    const cx = cxFx(r.fx || {}, c, M.e.title);
+    const cx = cxFx(r.fx || {}, c, M.e.title, quoted);
     r.fx = ap(cx.fx, M.e.title);
     const said = [cx.note, focusSaid(point), street].filter(Boolean).join(' ');
     if (said) r.luck = ((r.luck || '') + ' ' + said).trim();

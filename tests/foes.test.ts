@@ -103,10 +103,16 @@ test('while you were away: one district slips, never straight to the rival, noth
 });
 test('one founder move for every showdown, each does what it says', () => {
   const base = begun(finished()); base.cash = 5e10; base.pending = null; base.users = Math.round(base.users * 0.6); /* room for more */ base.turf.at = base.mi + 3; base.turf.wins = 1; base.turf.beat = 1;
-  /* always at the same moment, so nothing else opens in between */
-  const go = (id: string, x = base) => (E as any).act(structuredClone(x), { type: 'founderMove', id }, base.ts + 10);
+  // Exercise the actions between showdowns, with enough founder equity for the war chest.
+  base.own = 60;
+  base.cap = [{ kind: 'founder', n: 'Founder', p: 60 }, { kind: 'common', n: 'Team', p: 40 }];
+  base.turf.b = null;
+  delete base.turf.due;
+  const go = (id: string, x = base) => (E as any).act(structuredClone(x), { type: 'founderMove', id }, base.ts);
   assert.equal(go('buy').error != null, Turf.count(base.turf, 'you') < FMV.BUY_AT);
-  const chest = go('chest').state; assert.ok(chest.own < base.own); assert.equal(chest.turf.chest, 1);
+  const raised = go('chest');
+  assert.equal(raised.error, undefined);
+  const chest = raised.state; assert.equal(chest.own, 58.2); assert.equal(chest.turf.chest, 1);
   assert.ok(go('client', chest).error, 'one each');
   const pea = go('peace').state; assert.equal(pea.turf.at, base.turf.at + FMV.PEACE); assert.equal(pea.turf.beat, 0); assert.ok(pea.rival.str >= base.rival.str);
   assert.ok(go('client').state.users > base.users);
