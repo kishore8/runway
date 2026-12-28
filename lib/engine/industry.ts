@@ -1,3 +1,4 @@
+import { marketFor } from './markets.ts'
 import { rainyMonth } from './district-weather.ts'
 // Monthly operating decisions. Lock the commercial terms on confirmation, then
 // resolve against the people and facilities actually in place at the close.
@@ -110,10 +111,13 @@ const areas:Record<string,[string,string]>={
 // These are fictional customer segments. Forecasts and settlement share the booked terms.
 export function marketFocus(x:Inputs,k=x.district||0){
  const names=areas[x.city||'']||['Business district','Residential district']
- const repeated=k>0&&k===x.lastDistrict
- if(k===1)return {k,name:names[0],receipts:repeated?3:12,reach:-20,repeated}
- if(k===2)return {k,name:names[1],receipts:-10,reach:repeated?6:25,repeated}
- return {k:0,name:'Citywide',receipts:0,reach:0,repeated:false}
+ const market=marketFor(x.sector), repeated=k>0&&k===x.lastDistrict
+ // Digital campaigns buy access to cohorts instead of targeting a physical sales route.
+ const digital=market.exposure<=.5
+ const label=(i:number)=>digital?market.segments[i]:names[i]
+ if(k===1)return {k,name:label(0),receipts:repeated?3:12,reach:-20,repeated}
+ if(k===2)return {k,name:label(1),receipts:-10,reach:repeated?6:25,repeated}
+ return {k:0,name:digital?'All segments':'Citywide',receipts:0,reach:0,repeated:false}
 }
 // Weather follows the city calendar, independent of cosmetic skins.
 export function localMarket(x:Inputs){

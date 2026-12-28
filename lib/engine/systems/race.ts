@@ -1,3 +1,7 @@
+import { marketFor, rivalMove, tactic, exposure } from '../markets.ts';
+const garagePlay = (p: Play) => tactic(S.sector,p,R.GARAGE[p]);
+const openingMove = (mv: keyof typeof MOVES) => rivalMove(S.sector,mv,MOVES[mv]);
+const weight = (n:number) => Math.round(n*exposure(S.sector)*100)/100;
 /*
  * The race to the campus, inside a company. The rules and the words are in ../race.ts; this file reads how far the
  * company has come, rolls the dice from a stream of their own, and pays for the plays. core.ts calls raceMonth when a
@@ -51,7 +55,7 @@ function streets() {
     Home.alone(S.home, mom() || 0);
     if (was !== 'you' && S.home.l[S.home.at].side === 'you') log(`${named(S.home.l[S.home.at].id)} is yours. Nobody there remembers who they used before.`, 'good');
   }
-  const p = Home.pull(S.home);
+  const p = weight(Home.pull(S.home));
   if (p) S.users = Math.max(1, Math.round(S.users * (1 + p / 100)));
 }
 /** What the month's answer did to the streets, once the race has worked it out. */
@@ -60,18 +64,18 @@ function contest(won: boolean | null) {
   Home.fought(S.home, won, CITIES[S.city].map((d) => d.id));
   const l = S.home.last;
   if (l?.to) log(l.to === 'you' ? `${named(l.id)} is yours.${l.opened ? ` ${S.rival.n} is already in ${named(l.opened)}.` : ''}` : l.to === 'rival' ? `${S.rival.n} holds ${named(l.id)} now.` : `Nobody holds ${named(l.id)} any more.`, l.to === 'you' ? 'good' : 'bad');
-  if (l?.to === 'you') celebrate('turf', `${named(l.id)} is yours`, `+${Home.PAYS}% ${U().toLowerCase()} every month you hold it.`);
+  if (l?.to === 'you') celebrate('turf', `${named(l.id)} is yours`, `+${weight(Home.PAYS)}% ${U().toLowerCase()} every month you hold it.`);
 }
 /** For the page and the map: the same shape as a district in the fight later on. Null in a city without one. */
 export function homeView() {
   if (S?.phase !== 'garage' || !S.home || !has(S.city)) return null;
   const h: Home.Home = S.home, on = !!S.race;
   return {
-    city: S.city, rival: on ? S.rival?.n || '' : '', at: named(h.l[h.at].id), wants: '', pull: Home.pull(h), pays: Home.PAYS, takes: Home.TAKES, you: Home.count(h, 'you'),
+    city: S.city, rival: on ? S.rival?.n || '' : '', at: named(h.l[h.at].id), wants: '', pull: weight(Home.pull(h)), pays: weight(Home.PAYS), takes: weight(Home.TAKES), you: Home.count(h, 'you'),
     last: h.last ? { n: named(h.last.id), to: h.last.to || '', opened: h.last.opened ? named(h.last.opened) : '' } : null,
     list: CITIES[S.city].map((d, i) => {
       const x = h.l.find((y) => y.id === d.id);
-      return { id: d.id, n: d.n, why: d.why, in: !!x, side: x?.side || 'none', mine: Math.round(x?.you || 0), theirs: Math.round(x?.them || 0), share: x ? (x.them ? Math.round((x.you / Math.max(1, x.you + x.them)) * 100) : Math.round(x.you)) : 0, next: !!x && on && h.l[h.at] === x, i };
+      return { id: d.id, n: d.n, why: 'Competing for ' + marketFor(S.sector).audience + '.', in: !!x, side: x?.side || 'none', mine: Math.round(x?.you || 0), theirs: Math.round(x?.them || 0), share: x ? (x.them ? Math.round((x.you / Math.max(1, x.you + x.them)) * 100) : Math.round(x.you)) : 0, next: !!x && on && h.l[h.at] === x, i };
     }),
   };
 }
@@ -83,7 +87,7 @@ export function raceAnswer(id: any) {
   delete r.last;
   if (!r.hand.includes(id)) return;
   const p = id as Play,
-    g = R.GARAGE[p],
+    g = {...R.GARAGE[p], ...garagePlay(p)},
     c = cost(p),
     mv = r.mv[0];
   if (c && S.cash < c) return;
@@ -91,13 +95,13 @@ export function raceAnswer(id: any) {
   if (c) S.cash -= OUT(c, 'event', g.n);
   const o = R.answer(r, p, won, rng);
   const told = (S.race as R.Race).last;
-  if (told) told.why = (p === 'hold' ? 'You rested.' : receipt(score, mv)) + (street ? ' ' + street + '.' : '');
+  if (told) told.why = (p === 'hold' ? 'You rested.' : receipt(score, mv, false, openingMove(mv).n)) + (street ? ' ' + street + '.' : '');
   S.morale = clamp(S.morale + g.morale);
   S.hype = clamp(S.hype + (p === 'loud' ? (won ? g.hype : -g.hype) : 0));
   if (o.users) S.users = Math.max(1, Math.round(S.users * (1 + o.users / 100)));
   contest(p === 'hold' ? null : won);
   if (won) stat('raceWin');
-  const line = p === 'hold' ? `You took a breath, and ${S.rival.n} had the month to themselves.` : won ? `${g.n} worked against ${MOVES[mv].a}. ${o.roll ? `That is ${r.row} in a row: you are on a roll. ` : ''}+${o.users}% ${U().toLowerCase()}.` : `${g.n} did not hold off ${MOVES[mv].a}. ${o.users}% ${U().toLowerCase()}.`;
+  const line = p === 'hold' ? `You took a breath, and ${S.rival.n} had the month to themselves.` : won ? `${g.n} worked against ${openingMove(mv).a}. ${o.roll ? `That is ${r.row} in a row: you are on a roll. ` : ''}+${o.users}% ${U().toLowerCase()}.` : `${g.n} did not hold off ${openingMove(mv).a}. ${o.users}% ${U().toLowerCase()}.`;
   log(line, p === 'hold' ? '' : won ? 'good' : 'bad');
   toast(line);
   snd(won ? 'ok' : p === 'hold' ? 'coin' : 'bad');
@@ -142,12 +146,12 @@ export function raceView() {
   const r: R.Race = S.race;
   return {
     rival: S.rival.n, founder: S.rival.opening?.name || '', face: S.rival.opening?.face || '',
-    you: you(), them: Math.round(r.them), arrived: r.first === 'them', row: r.row, roll: R.ROLL, last: r.last ? { ...r.last, mv: MOVES[r.last.mv].a, play: R.GARAGE[r.last.play].n } : null, isNew: (S.mi || 0) === r.at,
-    district: S.home ? districtOf(S.city, S.home.l[S.home.at].id) : undefined, now: MOVES[r.mv[0]], then: MOVES[r.mv[1]].n,
+    you: you(), them: Math.round(r.them), arrived: r.first === 'them', row: r.row, roll: R.ROLL, last: r.last ? { ...r.last, mv: openingMove(r.last.mv).a, play: garagePlay(r.last.play).n } : null, isNew: (S.mi || 0) === r.at,
+    market: marketFor(S.sector), district: S.home ? districtOf(S.city, S.home.l[S.home.at].id) : undefined, now: openingMove(r.mv[0]), then: openingMove(r.mv[1]).n,
     hand: r.hand.map((p) => {
       const g = R.GARAGE[p], c = cost(p), { score, street } = plan(r, p);
       const users = R.gain(r, p, score.won);
-      return { id: p, n: g.n, t: g.t, cost: c, ok: !c || S.cash >= c, pro: [g.pro], con: [g.con],
+      return { id: p, ...garagePlay(p), cost: c, ok: !c || S.cash >= c, pro: [g.pro], con: [g.con],
         score, street, users, morale: clamp(S.morale + g.morale) - S.morale, hype: clamp(S.hype + (score.won ? g.hype : -g.hype)) - S.hype };
     }),
   };

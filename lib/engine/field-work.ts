@@ -25,11 +25,10 @@ export function challenge(s:any){
  const target=team(s).sort((a:any,b:any)=>score(b,s)-score(a,s))[0]
  const {streak}=pressure(s)
  return {target,title:brief(s)[0]+' against '+s.rival.n,
- detail:(streak?'They have seen your pitch before. ':'')+'A gamble. It rests on '+(target?target.n:'who')+(target?'':' leads it')+', how much they trust you, how the team feels and how strong '+s.rival.n+' is. '+
- 'If it works: customers, and a prouder lead. If not: hype, and their trust in you.'}
+ detail:(streak?'They have seen your pitch before. ':'')+(target?target.n+' leads the pitch.':'Choose a lead for the pitch.')}
 }
-/** `roll` is a number in [0,1) from the game's own dice. */
-export function settleField(s:any,j:any,capacity:number,roll:number){
+/** Settle after checking that the same people are at the table. */
+export function settleField(s:any,j:any,capacity:number){
  if(j.id==='rest'){
   s.morale=Math.min(100,s.morale+15)
   return 'The team took time off. Morale rose by 15, up to 100.'
@@ -37,8 +36,8 @@ export function settleField(s:any,j:any,capacity:number,roll:number){
  const p=team(s).find((p:any)=>p.id===j.pid)
  if(!p)return 'The lead left before the pitch. The booking fee was spent.'
  if(!s.rival?.n||opponent(s)!==j.opponent)return 'The rival moved on. The booking fee was spent.'
- const {streak}=pressure(s),chance=odds(p,s)
- const win=roll<chance
+ const {streak,bar}=pressure(s),strength=score(p,s)
+ const win=strength>=bar
  const won=win?Math.max(0,Math.min(Math.floor(capacity-s.users),Math.round(40+s.users*.015))):0
  s.users+=won
  if(!win)s.hype=Math.max(0,s.hype-4)
@@ -51,6 +50,6 @@ export function settleField(s:any,j:any,capacity:number,roll:number){
  else p.lastPitchLoss=j.opponent
  const m=(comeback?'backed me again after losing to ':win?'trusted me to beat ':'sent me into a tough pitch against ')+s.rival.n
  p.mem=[...(p.mem||[]),{mi:s.mi,m,d}].slice(-6)
- const said=' The chance was about '+Math.round(chance*20)*5+'%.'
+ const said=' Pitch strength '+strength.toFixed(1)+' vs '+bar.toFixed(1)+' required.'
  return p.n+(win?(comeback?' “This time we did it.” ':' “They chose us.” ')+(won?won+' new customers.':'No spare capacity.')+' +5 trust, +2 XP.':' “I know what to change next time.” −4 hype, −3 trust, +4 XP.')+said
 }

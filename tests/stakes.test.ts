@@ -48,15 +48,22 @@ test('the screens say no chance, no "what matters most now" and no "needed now" 
   const turf = fs.readFileSync(new URL('../lib/client/turf-screens.ts', import.meta.url), 'utf8');
   assert.ok(!/\.odds/.test(turf));
 });
-test('district cards show the same cost, score, and tradeoffs as the result', () => {
+import { contractTerms } from '../lib/client/choice-terms.ts';
+test('choice terms show binding commitments only', () => {
+  assert.equal(contractTerms({}, {downs:['₹2L a month in salary','morale ↓','higher churn'],either:['₹4k a month to repay']},'₹10k',String),'₹10k · ₹2L a month in salary · ₹4k a month to repay');
+  for (const file of ['game-ui','turf-screens','become-screens','race-screen']) {
+    const source = fs.readFileSync(new URL('../lib/client/'+file+'.ts', import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /pv-side|>For<|>Against<|>If it works</);
+  }
+});
+test('district cards reserve score and consequences for the result', () => {
   const kit = { esc: String, money: String, face: () => '' };
   const score = scorePlay('match', 'doubt', 50, 'product', 0, 30);
   const hand = [{ id: 'match', n: 'Match their price', score, cost: 500, ok: true, users: -2, morale: 0, hype: 0 }];
   const html = racePick({ rival: 'R', now: MOVES.doubt, then: 'Poaching', hand }, kit);
-  assert.match(html, /Reach 30 points/);
-  assert.match(html, /500 · -2% customers/);
-  assert.ok(html.includes(score.parts));
-  assert.ok(html.includes(score.points + ' pts'));
+  assert.match(html, /500/);
+  assert.doesNotMatch(html, /pts|Reach 30|mismatch|counter|2% customers/);
+  assert.ok(!html.includes(score.parts));
   const why = receipt(score, 'doubt');
   assert.ok(raceRoad({ rival: 'R', you: 20, them: 20, row: 0, roll: 3, last: { won: false, users: -2, why } }, 'A', kit).includes(why));
 });

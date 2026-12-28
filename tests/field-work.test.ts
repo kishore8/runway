@@ -27,19 +27,19 @@ test('field work charges once, respects time and remembers the lead after reload
 test('no credit after departure or a different opponent, even with same company name',()=>{
  const s=demo(),j={id:'field',pid:'p1',opponent:opponent(s)},before=s.users
  s.rival.fr='Other'
- assert.match(settleField(s,j,Infinity,0),/moved on/)
+ assert.match(settleField(s,j,Infinity),/moved on/)
  s.ppl[0].gone=true
- assert.match(settleField(s,j,Infinity,0),/left/)
+ assert.match(settleField(s,j,Infinity),/left/)
  assert.equal(s.users,before)
 })
 test('loss teaches the lead, comeback remembers it and capacity bounds rewards',()=>{
  const s=demo(),j={id:'field',pid:'p1',opponent:opponent(s)},before=s.users
  s.campus={};s.morale=5;s.rival.str=.95
  const rival=JSON.stringify(s.rival)
- settleField(s,j,Infinity,.99)
+ settleField(s,j,Infinity)
  assert.equal(s.ppl[0].xp,9)
  s.morale=100;s.ppl[0].trust=95
- assert.match(settleField(s,j,before+3,0),/This time/)
+ assert.match(settleField(s,j,before+3),/This time/)
  assert.equal(s.users,before+3)
  assert.equal(JSON.stringify(s.rival),rival)
  assert.equal(s.ppl[0].mem.length,2)
@@ -69,7 +69,7 @@ test('the card says what a challenge rests on, and never who will win or by how 
  s.morale=10
  assert.doesNotMatch(projectOptions(s).find(x=>x.id==='rest')!.detail,/\d/)
 })
-test('nothing is certain, a better team does better, and the booking grows with the company',()=>{
+test('a better team does better, and the booking grows with the company',()=>{
  const s=demo(),p=s.ppl[0],good=odds(p,s)
  s.morale=5;p.trust=10
  const bad=odds(p,s)

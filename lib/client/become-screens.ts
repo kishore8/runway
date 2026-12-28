@@ -3,12 +3,10 @@
  * are lib/engine/become.ts, and the view is E.becomeView(). Styles: app/turf.css.
  */
 type Kit = { esc: (s: any) => string; money: (n: number) => string };
-const both = (pro: string, con: string, esc: Kit['esc']) => `<span class="up"><em>For</em> ${esc(pro)}</span><span class="dn"><em>Against</em> ${esc(con)}</span>`;
-
 export function becomeChoice(v: any, { esc }: Kit) {
   if (!v || v.path) return '';
   return `<span class="tf-k">For good</span><h2>What will ${esc(v.co)} become?</h2><p>The tower is finished and ${esc(v.city)} knows your name. You can be one of these. You cannot be two.</p><div class="choices tf-stances">${v.paths
-    .map((p: any) => `<button type="button" class="btn alt" data-act="becomeGo" data-v="${p.id}"><b>${esc(p.n)}</b><span class="bc-line">${esc(p.line)}</span>${both(p.pro, p.con, esc)}</button>`)
+    .map((p: any) => `<button type="button" class="btn alt" data-act="becomeGo" data-v="${p.id}"><b>${esc(p.n)}</b><span class="bc-line">${esc(p.line)}</span></button>`)
     .join('')}</div><button type="button" class="linkbtn" data-act="becomeGo" data-v="later">Not yet. Ask me from the map</button>`;
 }
 export function becomePage(v: any, pick: string, { esc, money }: Kit) {
@@ -31,7 +29,7 @@ export function becomePage(v: any, pick: string, { esc, money }: Kit) {
     .map((m: any) => {
       const state = m.lost ? `<span class="dn">${esc(m.at)} is not yours. ${m.up ? 'It helps nobody until you win the district back.' : 'Work has stopped.'}</span>` : m.up ? `<span class="${m.mine ? 'up' : ''}">Open in ${esc(m.at)}${m.mine ? '' : ', but the district is contested, so it is not helping you'}</span>` : m.left ? `<span>Going up in ${esc(m.at)}: ${m.left} more month${m.left === 1 ? '' : 's'}</span>` : '';
       const open = pick === m.id && !m.d && !m.bar;
-      return `<section class="bc-mark${m.up ? ' up1' : ''}"><div class="tf-c"><b>${esc(m.n)}</b>${m.d ? '' : `<em>${money(v.cost)}</em>`}</div>${m.d ? state : both(m.pro, m.con, esc)}${
+      return `<section class="bc-mark${m.up ? ' up1' : ''}"><div class="tf-c"><b>${esc(m.n)}</b>${m.d ? '' : `<em>${money(v.cost)}</em>`}</div>${m.d ? state : ''}${
         m.d ? '' : m.bar ? `<small class="muted">${esc(m.bar)}</small>` : open ? `<div class="bc-where"><span>Where? ${esc('Your rival will come for it next.')}</span>${v.free.map((d: any) => `<button type="button" class="btn sm" data-act="becomeWork" data-v="${m.id}|${d.i}">${esc(d.n)}</button>`).join('')}</div>` : `<button type="button" class="btn alt sm" data-act="becomePick" data-v="${m.id}">Choose a district</button>`
       }</section>`;
     })

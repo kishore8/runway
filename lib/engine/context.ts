@@ -155,8 +155,8 @@ export function read(kind: Kind, fx: Fx, s: Situation, u: number): Read {
     if (again >= 2) add('routine', 0.8, 'treats are starting to feel routine');
   }
   const raw = F.reduce((a, f) => a * f.m, 1);
-  const noisy = F.length ? raw * (1 + 0.08 * (u - 0.5)) : 1;
-  return { kind, factors: F, mult: Math.round(clamp(noisy, 0.6, 1.45) * 100) / 100, echoes: E };
+  // Timing of follow-ups can vary. The immediate effect follows only the business facts.
+  return { kind, factors: F, mult: Math.round(clamp(raw, 0.6, 1.45) * 100) / 100, echoes: E };
 }
 const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 

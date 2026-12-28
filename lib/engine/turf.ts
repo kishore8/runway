@@ -240,12 +240,16 @@ export function scorePlay(p: Play, mv: Move, fit: number, focus: Focus | undefin
     i ? `${n < 0 ? '−' : '+'}${Math.abs(n)} ${label}` : `${label} ${n}`).join(' ');
   return { points, target, parts: detail, won: points >= target };
 }
-export function canRally(score: Score, morale: number, used = false) {
-  return !used && !score.won && score.points + EXTRA >= score.target && morale > FATIGUE;
+/** Availability depends on resources alone. Never signal which tactic would win by enabling it. */
+export function canRally(morale: number, used = false) {
+  return !used && morale > FATIGUE;
 }
-export function receipt(score: Score, mv: Move, rallied = false) {
+export function winsRound(score: Score, extra: boolean) {
+  return score.points + (extra ? EXTRA : 0) >= score.target;
+}
+export function receipt(score: Score, mv: Move, rallied = false, name = MOVES[mv].n) {
   const total = score.points + (rallied ? EXTRA : 0);
-  return `${MOVES[mv].n} · ${total}/${score.target} needed. ${score.parts}${rallied ? ' +' + EXTRA + ' overtime' : ''}.`;
+  return `${name} · ${total}/${score.target} needed. ${score.parts}${rallied ? ' +' + EXTRA + ' overtime' : ''}.`;
 }
 export function matchup(t: Turf, city: string, s: Strength, rival: Might, p: Play, lead = 0): Score {
   const b = t.b!, f = PLAYS[p].f, here = districtOf(city, b.d)!;
