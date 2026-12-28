@@ -18,7 +18,7 @@ function decade(pick: (t: Turf.Turf, s: Turf.Strength, r: () => number) => Turf.
       Turf.month(t, C, s, 0.4);
       if (m >= t.at) {
         t.b = Turf.start(t, C, r); t.b.st = stance;
-        for (;;) { const p = pick(t, s, r); if (Turf.round(t, p, r() < Turf.chance(t, C, s, 0.4, p), r)) break; }
+        for (;;) { const p = pick(t, s, r); if (Turf.round(t, p, Turf.matchup(t, C, s, 0.4, p).won, r)) break; }
         Turf.settle(t, C, m, s, r); t.b = null;
       }
       Turf.crown(t, C, r);
@@ -27,7 +27,7 @@ function decade(pick: (t: Turf.Turf, s: Turf.Strength, r: () => number) => Turf.
   }
   return { rate: w / (w + l), crowns: crowns / 40 };
 }
-const best = (t: Turf.Turf, s: Turf.Strength) => t.b!.hand.slice().sort((a, b) => Turf.chance(t, C, s, 0.4, b) - Turf.chance(t, C, s, 0.4, a))[0];
+const best = (t: Turf.Turf, s: Turf.Strength) => t.b!.hand.slice().sort((a, b) => Turf.matchup(t, C, s, 0.4, b).points - Turf.matchup(t, C, s, 0.4, a).points)[0];
 
 test('reading the rival beats tapping at random, and beats any single habit', () => {
   const read = decade(best).rate, random = decade((t, _s, r) => t.b!.hand[Math.floor(r() * 3)]).rate;
@@ -234,4 +234,49 @@ test('a company saved with the first version of the district ids keeps every dis
   assert.deepEqual(Object.keys(r.state.turf.d).sort(), Turf.CITIES[C].map((d) => d.id).sort());
   assert.deepEqual(r.state.turf.held, now1.turf.held);
   const seen = structuredClone(old); E.bindView(seen); assert.equal((E as any).turfView().list.length, 8);
+});
+
+test('a tactic uses the displayed target, territory, preparation and fatigue, including ties', () => {
+  const s = all(50), t = Turf.open(C, s, .5, 0, dice(31));
+  t.next = 'whitefield'; t.d[t.next] = 50; t.b = Turf.start(t, C, dice(9));
+  t.b.mv[0] = 'cut';
+  const score = (p: Turf.Play) => Turf.matchup(t, C, s, .5, p);
+  assert.equal(score('match').points, score('match').target);
+  assert.equal(score('match').won, true);
+  assert.equal(score('build').points - score('match').points, 10);
+  t.used.push('match');
+  assert.equal(score('match').won, false);
+  assert.match(score('match').parts, /−6 repeat/);
+  assert.ok(Turf.canRally(score('match'), 50));
+  assert.ok(!Turf.canRally(score('match'), 8));
+  assert.ok(!Turf.canRally(score('match'), 50, true));
+  assert.equal(score('hold').won, false);
+  t.b.charge = .22;
+  assert.equal(score('match').won, true);
+});
+
+test('live showdown quotes survive reload, cannot be rerolled and spend overtime only once', () => {
+  const s = until(finished(), 'turf');
+  s.morale = 80;
+  s.turf.chest = 1;
+  const game = act(s, { type: 'turf', id: 'line' }).state;
+  const b = game.turf.b, id = b.hand[0], offer = b.offers[id];
+  offer.score.points = offer.score.target - 5;
+  offer.score.won = false;
+  const view = (x: any) => { E.bindView(E.publicState(x)); return E.turfView()!.battle!; };
+  const visible = view(JSON.parse(JSON.stringify(game))).hand.find((x: any) => x.id === id)!;
+  assert.deepEqual(visible.score, offer.score);
+  assert.ok(visible.rally);
+  for (const seed of [1, 200, 5678]) {
+    const copy = structuredClone(game);
+    copy.seed = seed; copy.dice = {};
+    const play = (on: boolean) => E.act(copy, { type: 'turf', id, i: 0, on }, game.ts).state as any;
+    const normal = play(false), pushed = play(true);
+    assert.equal(normal.turf.b.rounds[0].won, false);
+    assert.equal(pushed.turf.b.rounds[0].won, true);
+    assert.equal(normal.morale - pushed.morale, Turf.FATIGUE);
+    assert.match(pushed.turf.b.rounds[0].why, /overtime/);
+    assert.ok(view(pushed).hand.every((h: any) => !h.rally));
+    assert.equal(E.act(pushed, { type: 'turf', id: pushed.turf.b.hand[0], i: 1, on: true }, pushed.ts).error, 'not now');
+  }
 });

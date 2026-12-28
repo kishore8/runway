@@ -35,6 +35,9 @@ export type Battle = {
   rounds: Round[];
   /** strength saved by holding back, for the next round only */
   charge: number;
+  /** The live clock must not move the goalposts while a player is reading a round. */
+  offers?: Partial<Record<Play, { score: Score; cost: number }>>;
+  rallied?: true;
   /** a head start in every round, from a district given up last time */
   edge: number;
   over?: { won: boolean; took: string[]; lost: string[]; users: number; px: number; hype: number; crown?: string };
@@ -217,18 +220,38 @@ export function start(t: Turf, city: string, roll: () => number): Battle {
 export const lastStand = (b: Battle) => b.rounds.filter((x) => !x.won).length === 1;
 /** How often this has been played lately: they are ready for a habit. */
 export const habit = (t: Turf, p: Play) => (p === 'hold' ? 0 : t.used.slice(-5).filter((x) => x === p).length);
-/** The chance to win a round, 0.05 to 0.95. */
-export function chance(t: Turf, city: string, s: Strength, rival: Might, p: Play, lead = 0): number {
-  const b = t.b!, d = PLAYS[p], mv = b.mv[b.rounds.length], here = districtOf(city, b.d)!;
-  if (p === 'hold') return 0.1;
-  let v = 0.24 + (s[d.f!] / 100) * 0.4;
-  if (d.beats.includes(mv)) v += 0.2;
-  if (d.weak.includes(mv)) v -= 0.16;
-  if (d.f === here.f) v += 0.07; // this is what the street cares about
-  /* a street that already leans one way helps that side: what was decided all quarter is worth up to a tenth */
-  v += ((t.d[b.d] ?? 50) - 50) * 0.002;
-  v += b.charge + b.edge + lead - habit(t, p) * 0.09 - (at(rival, here.f) - 0.5) * 0.18 - (Math.min(8, t.tier) - 1) * 0.04;
-  return Math.max(0.05, Math.min(0.95, v));
+/** No random draw decides a play. Both the preview and the receipt use these integer points.
+ * Only the rival's plans and the deal vary. Ties go to the founder. */
+export const EXTRA = 10, FATIGUE = 8;
+export type Score = { points: number; target: number; parts: string; won: boolean };
+export function scorePlay(p: Play, mv: Move, fit: number, focus: Focus | undefined, seen: number, target: number,
+  modifiers: [string, number][] = []): Score {
+  if (p === 'hold') return { points: 0, target, parts: 'Rest', won: false };
+  const d = PLAYS[p], skill = Math.round(clamp(fit) * 0.4);
+  const parts: [string, number][] = [
+    [({ name: 'Reach', service: 'Service', product: 'Product', price: 'Price' })[d.f!], skill],
+    d.beats.includes(mv) ? ['counter', 18] : d.weak.includes(mv) ? ['mismatch', -5] : ['indirect', 6],
+    ['local fit', d.f === focus ? 10 : 0], ['repeat', -6 * seen], ...modifiers,
+  ];
+  const points = parts.reduce((a, [, n]) => a + n, 0);
+  const detail = parts.filter(([, n], i) => !i || n).map(([label, n], i) =>
+    i ? `${n < 0 ? '−' : '+'}${Math.abs(n)} ${label}` : `${label} ${n}`).join(' ');
+  return { points, target, parts: detail, won: points >= target };
+}
+export function canRally(score: Score, morale: number, used = false) {
+  return !used && !score.won && score.points + EXTRA >= score.target && morale > FATIGUE;
+}
+export function receipt(score: Score, mv: Move, rallied = false) {
+  const total = score.points + (rallied ? EXTRA : 0);
+  return `${MOVES[mv].n} · ${total}/${score.target} needed. ${score.parts}${rallied ? ' +' + EXTRA + ' overtime' : ''}.`;
+}
+export function matchup(t: Turf, city: string, s: Strength, rival: Might, p: Play, lead = 0): Score {
+  const b = t.b!, f = PLAYS[p].f, here = districtOf(city, b.d)!;
+  const target = 28 + Math.round(at(rival, here.f) * 20) + (Math.min(8, t.tier) - 1) * 3;
+  return scorePlay(p, b.mv[b.rounds.length], f ? s[f] : 0, here.f, habit(t, p), target, [
+    ['support', Math.round(((t.d[b.d] ?? 50) - 50) / 5)],
+    ['prep', Math.round((b.charge + b.edge) * 100)], ['lead', Math.round(lead * 100)],
+  ]);
 }
 const list = (l: string[]) => (l.length < 2 ? l[0] || '' : `${l.slice(0, -1).join(', ')} or ${l[l.length - 1]}`);
 const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);

@@ -3,6 +3,7 @@
  * Words and layout only. What anything means is decided in lib/engine/turf.ts and lib/engine/systems/turf-war.ts, which
  * hand over a view (E.turfView()); game-ui.ts calls these and puts the result on the page. Styles: app/turf.css.
  */
+import { FATIGUE, EXTRA } from '../engine/turf.ts';
 import { PLACES } from './city-geo.ts';
 type Kit = { esc: (s: any) => string; money: (n: number) => string; face: (id: string, size: number, name: string) => string };
 type View = any;
@@ -93,18 +94,23 @@ export function turfBattle(v: View, k: Kit) {
   }
   const head = `<div class="tf-top"><div><span class="tf-k">${v.friend ? `Showdown with ${esc(v.friend)}` : v.real ? 'Showdown with another player’s company' : 'Showdown'}${v.tier > 1 ? ` · rival ${v.tier}` : ''}</span><h2>${esc(v.rival)} is in ${esc(b.at)}</h2><p>${esc(b.why)}${v.pays ? ` <b>Worth ${money(v.pays)} a month to you.</b>` : ''}</p></div>${pips(b)}</div>`;
   if (!b.st)
-    return `${head}<div class="tf-them"><span class="tf-k">Their first move</span><b>${esc(b.now.n)}</b><p>${esc(b.now.t)}</p></div><h3>How much is this worth to you?</h3><div class="choices tf-stances">${b.stances
+    return `${head}<div class="tf-them"><span class="tf-k">Their first move</span><b>${esc(b.now.n)}</b><p>${esc(b.now.t)}</p></div><h3>Win two rounds to take ${esc(b.at)}</h3><p class="rv-goal">Local customers reward ${esc(b.wants)}. Each repeat in your last five plays costs 6 points.</p><div class="choices tf-stances">${b.stances
       .map((s: any) => `<button class="btn alt" data-act="turfPlay" data-v="${s.id}"><b>${esc(s.n)}${s.id === 'all' && b.second ? ` for ${esc(b.at)} and ${esc(b.second)}` : ''}</b>${side('up', 'For', [s.pro])}${side('dn', 'Against', [s.con])}</button>`)
       .join('')}</div>`;
   const last = b.rounds[b.rounds.length - 1];
   return `${head}${last ? `<p class="tf-last ${last.won ? 'won' : 'lost'}" role="status"><b>${last.won ? 'You won that round.' : 'They won that round.'}</b> ${esc(last.why || `${last.play} against ${last.mv}.`)}</p>` : ''}
   <div class="tf-face"><div class="tf-them"><span class="tf-k">${esc(v.rival)}, now</span><b>${esc(b.now.n)}</b><p>${esc(b.now.t)}</p></div>${b.then ? `<div class="tf-them then"><span class="tf-k">Then</span><b>${esc(b.then.n)}</b></div>` : ''}${b.lead ? `<div class="tf-lead">${face(b.lead.id, 44, b.lead.n)}<span><span class="tf-k">In front for you</span><b>${esc(b.lead.n)}</b></span></div>` : ''}</div>
-  <div class="choices tf-hand">${b.hand
-    .map(
-      (p: any) =>
-        `<button class="btn alt" data-act="turfPlay" data-v="${p.id}" ${p.ok ? '' : 'disabled'}><span class="tf-c"><b>${esc(p.n)}</b><em>${p.cost ? money(p.cost) : 'Free'}</em></span><span class="tf-o">${esc(p.t)}</span>${side('up', 'For', p.pro)}${side('dn', 'Against', p.ok ? p.con : ['that would leave less than a month of costs in the bank'])}</button>`,
-    )
-    .join('')}</div>`;
+  <div class="rv-goal">Reach ${b.hand[0]?.score?.target ?? 0} points · ${esc(b.at)} rewards ${esc(b.wants)} · First to two wins</div>
+  <div class="choices tf-hand">${b.hand.map((p: any) => {
+    const rest = p.id === 'hold', fee = p.cost ? money(p.cost) : 'Free';
+    const effects = [fee, p.morale && p.morale + ' morale', p.hype && (p.hype > 0 ? '+' : '') + p.hype + ' hype'].filter(Boolean).join(' · ');
+    const detail = rest ? p.con[0] + ' · ' + p.pro[0] : p.score.parts;
+    const cost = p.ok ? effects : fee + ' · Keep one month of costs in reserve';
+    const extra = p.rally ? `<button type="button" class="btn alt rv-extra" data-act="turfPlay" data-v="push:${p.id}">Overtime · ${esc(p.n)} · ${p.score.points + EXTRA} pts<span>${esc(fee)} · ${p.morale - FATIGUE} morale total · once per showdown</span></button>` : '';
+    return `<div class="rv-option"><button type="button" class="btn alt rv-card" data-act="turfPlay" data-v="${p.id}" ${p.ok ? '' : 'disabled'}>
+      <span class="rv-line"><b>${esc(p.n)}</b><strong>${rest ? 'Rest' : p.score.points + ' pts'}</strong></span>
+      <span class="rv-calc">${esc(detail)}</span><span class="rv-cost">${esc(cost)}</span></button>${extra}</div>`;
+  }).join('')}</div>`;
 }
 export function turfVote(v: View, { esc, money }: Kit) {
   const o = v.vote;

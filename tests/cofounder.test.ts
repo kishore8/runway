@@ -32,3 +32,11 @@ test('"rather not say" uses they/them with agreeing verbs, and never states a ge
   const t = E.nm(c.text + ' ' + c.c.map((x: any) => x.l).join(' '));
   assert.match(t, /They want in/); assert.match(t, /Bring them on/); assert.doesNotMatch(t, /\b(She|He|her|him)\b/);
 });
+
+test('returning founders use the correct co-founder pronouns', () => {
+  for (const [g, expected] of [['m','says he wants in'], ['f','says she wants in'], ['n','says they want in']]) {
+    const s = start(g); s.origin = 'serial'; E.bindView(s);
+    const card: any = E.cardById(s.card);
+    assert.ok(E.nm(card.text).includes(expected), E.nm(card.text));
+  }
+});

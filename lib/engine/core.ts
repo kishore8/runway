@@ -652,6 +652,7 @@ const CITIES = [
 const IN_CITIES = [...CITIES];
 
 import { launchCost } from './launch-cost.ts';
+const cofSubject = (g: string) => (g === 'm' ? 'he' : g === 'n' ? 'they' : 'she');
 const G: any[] = [
   {
     id: 'cofounder',
@@ -674,7 +675,7 @@ const G: any[] = [
                   : o === 'quit'
                     ? 'Priya, your old tech lead, heard you resigned. She'
                     : 'Priya, your old tech lead, got the same email. She') +
-        (o === 'quit' || o === 'laidoff' || !o ? '' : ' says she') +
+        (o === 'quit' || o === 'laidoff' || !o ? '' : ' says ' + cofSubject(S.cofG)) +
         ' wants in, for 40% of the company.'
       );
     },
@@ -1959,7 +1960,7 @@ const REGS = [
       'Declarations by directors and subscribers (INC-9)',
     ],
     real: 'Government fees are low for small companies; stamp duty varies by state. With a CA or CS, typically ₹2,000–10,000 in professional fees and 7–10 working days.',
-    game: 'You get a Certificate of Incorporation (CIN), PAN and TAN. Required before you can unlock the campus or raise money.',
+    game: 'You get a Certificate of Incorporation (CIN), PAN and TAN. You need it to unlock the campus. Your first angel can invest earlier in the game.',
     due: () => S.month >= 3,
     q: [
       'Which form bundles GSTIN, EPFO, ESIC and a bank account with incorporation?',
@@ -16768,10 +16769,12 @@ function cbNote(x: any) {
   if (!S.clim || QUIET || S.phase === 'over') return;
   const k = cbFor(x, Math.max(20, Math.round((S.users || 0) * 0.02)));
   if (!k) return;
+  if ((k === 'proud' || k === 'hurt') && !(S.team || heads())) return;
   const D = CALLBACKS[k],
     L = (S.cb = S.cb || []);
   if (L.some((c: any) => c.k === k && Math.abs(c.mi - x.mi) < 6)) return;
-  L.push({ k, mi: x.mi, q: quoteOf(x.t, TRQ), at: x.mi + D.in[0] + rnd(D.in[1] - D.in[0] + 1) });
+  const mi = S.phase === 'garage' && x.k === 'choose' ? Math.max(0, x.mi - 1) : x.mi;
+  L.push({ k, mi, q: quoteOf(x.t, TRQ), at: x.mi + D.in[0] + rnd(D.in[1] - D.in[0] + 1) });
   if (L.length > 8) L.shift();
 }
 function cbStep__() {
@@ -16780,7 +16783,8 @@ function cbStep__() {
   const mi = S.mi || 0;
   S.cb = L.filter((c: any) => mi <= c.at + 6);
   if ((S.inbox || []).some((m: any) => m.cb && !m.res) || mi - (S.cbLast ?? -99) < 2) return;
-  const due = S.cb.filter((c: any) => c.at <= mi);
+  const team = S.team || heads();
+  const due = S.cb.filter((c: any) => c.at <= mi && (team || (c.k !== 'proud' && c.k !== 'hurt')));
   if (!due.length) return;
   const F = B2.featuresOf(brainRaw()),
     lk = S.br && S.br.lastK,

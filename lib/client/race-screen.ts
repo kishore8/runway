@@ -3,6 +3,7 @@
  * happened and where both founders are on the road; on the other the rival's next move and the three ways to spend the month.
  * Words and layout only: the rules are lib/engine/race.ts, the view is E.raceView(). Styles: app/turf.css.
  */
+import { FOCUS } from '../engine/turf.ts';
 type Kit = { esc: (s: any) => string; money: (n: number) => string; face: (id: string, size: number, name: string) => string };
 /** `short` leaves out the two bars where the page already shows the streets. */
 export function raceRoad(v: any, co: string, { esc }: Kit, short = false) {
@@ -15,9 +16,21 @@ export function raceRoad(v: any, co: string, { esc }: Kit, short = false) {
 }
 export function racePick(v: any, { esc, money, face }: Kit) {
   const who = v.founder || v.rival;
-  return `<div class="rc-move">${v.face ? face(v.face, 40, who) : ''}<div><b>${esc(who)} is planning ${esc(v.now.a)}</b><p>${esc(v.now.t)} After that: ${esc(v.then.toLowerCase())}.</p></div></div>
+  const target = v.hand[0]?.score?.target;
+  const goal = target ? `<span class="rv-goal">${v.district ? esc(v.district.n) + ' rewards ' + esc(FOCUS[v.district.f as keyof typeof FOCUS]) + ' · ' : ''}Reach ${target} points</span>` : '';
+  return `<div class="rc-move">${v.face ? face(v.face, 40, who) : ''}<div><b>${esc(who)} is planning ${esc(v.now.a)}</b>${goal}<p>${esc(v.now.t)} After that: ${esc(v.then.toLowerCase())}.</p></div></div>
   <div class="choices" aria-label="How do you spend the month?">${v.hand
     .map((p: any) => {
+      if (p.score) {
+        const delta = (n: number, what: string) => n ? ` · ${n > 0 ? '+' : ''}${Math.round(n * 10) / 10}${what}` : '';
+        const cost = p.cost ? money(p.cost) : 'Free';
+        const effects = cost + delta(p.users, '% customers') + delta(p.morale, ' morale') + delta(p.hype, ' hype');
+        const detail = p.id === 'hold' ? 'Let them advance and reset your streak' : p.score.parts;
+        return `<button type="button" class="btn alt rc-play rv-card" data-act="next" data-v="play:${p.id}" ${p.ok ? '' : 'disabled'}>
+          <span class="rv-line"><b>${esc(p.n)}</b><strong>${p.id === 'hold' ? 'Rest' : p.score.points + ' pts'}</strong></span>
+          <span class="rv-calc">${esc(detail)}</span><span class="rv-cost">${esc(effects)}${p.ok ? '' : ' · Short of cash'}</span>
+          ${p.street ? `<span class="rv-street">${esc(p.street)}</span>` : ''}</button>`;
+      }
       const pro = `<span class="pv-up"><b class="pv-side">For</b> ${esc(p.pro.join(', '))}</span>`, con = `<span class="pv-dn"><b class="pv-side">Against</b> ${esc(p.ok ? p.con.join(', ') : 'you cannot pay for it')}</span>`, top = `${p.cost ? money(p.cost) : 'Free'} · ${p.t}`;
       return `<button type="button" class="btn alt rc-play" data-act="next" data-v="play:${p.id}" ${p.ok ? '' : 'disabled'}><span>${esc(p.n)}</span><small class="pv-gist"><span>${esc(top)}</span>${pro}${con}</small><small class="pv"><span class="rc-top">${esc(top)}</span>${pro}${con}</small></button>`;
     })

@@ -74,3 +74,7 @@ test('routine forms go to the CA together, within the bank, and never the ones t
   assert.equal(handOver('in', ['gst', 'incorp'], 1e6, fee, () => true), null, 'one form is not worth handing over');
   assert.equal(handOver('us', ['gst', 'se'], 1e6, fee, () => true), null);
 });
+
+test('the promise reminder points at its own inbox decision', () => {
+  assert.equal(founderFocus({ ...base, mi: 11, ppl: [person], inbox: [{ id: 'm1', c: [{}], exp: 12 }, { ...msg, id: 'm4' }] }, 5)?.messageId, 'm4');
+});

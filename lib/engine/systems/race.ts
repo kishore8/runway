@@ -6,7 +6,7 @@
 import { M, S, setM } from '../state.ts';
 import * as R from '../race.ts';
 import * as Home from '../home-ground.ts';
-import { CITIES, MOVES, PLAYS, districtOf, has, lesson, type Play } from '../turf.ts';
+import { CITIES, MOVES, PLAYS, districtOf, has, receipt, type Play } from '../turf.ts';
 import { GOALS, OUT, U, burn, clamp, emit, log, mQual, mom, money, mrr, news, opsNow, rng, snd, stat, toast } from '../core.ts';
 import { celebrate } from './cast.ts';
 
@@ -89,12 +89,11 @@ export function raceAnswer(id: any) {
     c = cost(p),
     mv = r.mv[0];
   if (c && S.cash < c) return;
-  const won = p !== 'hold' && rng() < R.chance(r, p, fit(p));
+  const { score, street } = plan(r, p), won = score.won;
   if (c) S.cash -= OUT(c, 'event', g.n);
-  const seen = R.habit(r, p), f = PLAYS[p].f,
-    o = R.answer(r, p, won, rng);
+  const o = R.answer(r, p, won, rng);
   const told = (S.race as R.Race).last;
-  if (told && f) told.why = lesson(p, mv, won, seen, fit(p) < 45 ? THING[f] : '', (x) => R.GARAGE[x].n);
+  if (told) told.why = (p === 'hold' ? 'You rested.' : receipt(score, mv)) + (street ? ' ' + street + '.' : '');
   S.morale = clamp(S.morale + g.morale);
   S.hype = clamp(S.hype + (p === 'loud' ? (won ? g.hype : -g.hype) : 0));
   if (o.users) S.users = Math.max(1, Math.round(S.users * (1 + o.users / 100)));
@@ -128,6 +127,17 @@ export function raceHome() {
   celebrate('goal', 'First to the campus', `${S.rival.n} is still in its garage.`);
 }
 const cost = (p: Play) => (R.GARAGE[p].cost ? Math.max(1000, Math.round((mrr() * R.GARAGE[p].cost) / 500) * 500) : 0);
+/** Project both sides with the very same street rules as contest(), including clamping and transfers. */
+function plan(r: R.Race, p: Play) {
+  const home: Home.Home | undefined = S.home, current = home?.l[home.at];
+  const district = current && districtOf(S.city, current.id);
+  const score = R.matchup(r, p, fit(p), district?.f);
+  if (!home || !district || !current) return { score, street: '', district };
+  const copy = { at: home.at, l: home.l.map(s => ({ ...s })) }, next = copy.l[home.at];
+  Home.fought(copy, p === 'hold' ? null : score.won, CITIES[S.city].map(d => d.id));
+  const street = `${district.n} · you ${current.you}→${next.you}% · rival ${current.them}→${next.them}%`;
+  return { score, street, district };
+}
 /** For the screen: null when there is no race, or the month is not over. */
 export function raceView() {
   if (!racing() || !S.rival?.n) return null;
@@ -135,11 +145,12 @@ export function raceView() {
   return {
     rival: S.rival.n, founder: S.rival.opening?.name || '', face: S.rival.opening?.face || '',
     you: you(), them: Math.round(r.them), arrived: r.first === 'them', row: r.row, roll: R.ROLL, last: r.last ? { ...r.last, mv: MOVES[r.last.mv].a, play: R.GARAGE[r.last.play].n } : null, isNew: (S.mi || 0) === r.at,
-    now: MOVES[r.mv[0]], then: MOVES[r.mv[1]].n,
+    district: S.home ? districtOf(S.city, S.home.l[S.home.at].id) : undefined, now: MOVES[r.mv[0]], then: MOVES[r.mv[1]].n,
     hand: r.hand.map((p) => {
-      /* the cost and what is at stake. Whether it answers their move is for the founder to work out: the month after says (lesson) */
-      const g = R.GARAGE[p], c = cost(p);
-      return { id: p, n: g.n, t: g.t, cost: c, ok: !c || S.cash >= c, pro: [g.pro], con: [g.con] };
+      const g = R.GARAGE[p], c = cost(p), { score, street } = plan(r, p);
+      const users = R.gain(r, p, score.won);
+      return { id: p, n: g.n, t: g.t, cost: c, ok: !c || S.cash >= c, pro: [g.pro], con: [g.con],
+        score, street, users, morale: clamp(S.morale + g.morale) - S.morale, hype: clamp(S.hype + (score.won ? g.hype : -g.hype)) - S.hype };
     }),
   };
 }

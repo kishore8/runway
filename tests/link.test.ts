@@ -39,8 +39,8 @@ test('the month before a showdown is what matters most, unless the bank or the t
   assert.ok(Focus.judge('rival', 0, cards, 1e6, 'service') > 0.5); assert.ok(Focus.judge('rival', 2, cards, 1e6, 'service') < -0.5); assert.ok(Focus.judge('rival', 1, cards, 1e6, 'name') > 0.5);
 });
 test('a street that leans to you makes a showdown easier there, and only a little', () => {
-  const p = (share: number) => { const t = Turf.open(C, even, () => 0.5, 0, dice(7)); t.d[t.next] = share; t.b = Turf.start(t, C, dice(9)); return Turf.chance(t, C, even, () => 0.5, t.b.hand.find((h) => h !== 'hold')!); };
-  assert.ok(p(80) > p(50) && p(50) > p(20)); assert.ok(p(100) - p(0) <= 0.21);
+  const p = (share: number) => { const t = Turf.open(C, even, () => 0.5, 0, dice(7)); t.d[t.next] = share; t.b = Turf.start(t, C, dice(9)); return Turf.matchup(t, C, even, () => 0.5, t.b.hand.find((h) => h !== 'hold')!).points; };
+  assert.ok(p(80) > p(50) && p(50) > p(20)); assert.ok(p(100) - p(0) <= 20);
 });
 test('the rival spreads without waiting for the headquarters, but the whole city needs the tower', () => {
   const t = { wins: 0, losses: 0, n: 2, held: {} } as any as Turf.Turf; assert.equal(Turf.spread(t), 2); t.wins = 2; t.losses = 1; assert.equal(Turf.spread(t), 3); t.losses = 50; assert.equal(Turf.spread(t), 6);

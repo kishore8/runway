@@ -320,24 +320,27 @@ export function turfAct__(a: any) {
     if (!(a.id in Turf.STANCES) || (a.id === 'all' && !b.d2)) return 'bad choice';
     b.st = a.id as Turf.Stance;
     if (b.st === 'yield') finish(f);
+    else lockRound(f);
     return;
   }
   /* i is the round the founder was looking at, so a second tap never plays the next one */
   if (a.i !== b.rounds.length || !b.hand.includes(a.id)) return 'not now';
-  const p = a.id as Turf.Play,
-    d = Turf.PLAYS[p],
-    c = fee(f, p);
+  const p = a.id as Turf.Play, d = Turf.PLAYS[p], { cost: c, score } = offer(f, p);
   if (!afford(c)) return no('That would leave less than a month of costs in the bank.', 'keep');
-  const who = leader(),
-    odds = Turf.chance(t, f.c, turfStrength(f.c), might(f), p, lift(who));
+  const extra = a.on === true;
+  if (extra && (p === 'hold' || !Turf.canRally(score, S.morale + d.morale, b.rallied))) return 'not now';
   if (c) S.cash -= OUT(c, 'turf', `${nameOf(f, b.d)}: ${d.n.toLowerCase()}`);
-  hit({ morale: d.morale, hype: d.hype }, f.home);
-  const won = rng() < odds;
+  if (extra) b.rallied = true;
+  hit({ morale: d.morale - (extra ? Turf.FATIGUE : 0), hype: d.hype }, f.home);
+  const won = score.won || extra;
   snd(won ? 'ok' : 'bad');
-  /* what it taught, worked out before the round is written down: they had seen it so often, and the company is this good at it */
-  const why = d.f ? Turf.lesson(p, b.mv[b.rounds.length], won, Turf.habit(t, p), turfStrength(f.c)[d.f] < 45 ? THING[d.f] : '', (x) => Turf.PLAYS[x].n) : '',
-    done = Turf.round(t, p, won, rng);
-  if (why) b.rounds[b.rounds.length - 1].why = why;
+  const why = p === 'hold'
+    ? Turf.lastStand(b) ? 'Conceded the showdown. +10 in each round next time.' : 'Conceded the round. +22 on your next play.'
+    : Turf.receipt(score, b.mv[b.rounds.length], extra);
+  const done = Turf.round(t, p, won, rng);
+  b.rounds[b.rounds.length - 1].why = why;
+  delete b.offers;
+  if (!done) lockRound(f);
   if (done) finish(f);
 }
 function finish(f: Front) {
@@ -744,18 +747,21 @@ export function turfView(city?: string) {
         : null,
   };
 }
-/* the cost and what is at stake. Which play answers which move, and how good the company is at it, is for the founder to work
-   out: the round after says (Turf.lesson) */
-const THING: Record<Turf.Focus, string> = { price: 'price', service: 'service', product: 'product', name: 'name' };
+/** Keep the offer stable across live ticks and reloads. Old saves receive a live quote until the next round. */
+function quote(f: Front, p: Turf.Play) {
+  return { cost: fee(f, p), score: Turf.matchup(f.t, f.c, turfStrength(f.c), might(f), p, lift(leader())) };
+}
+function lockRound(f: Front) {
+  const b = f.t.b!;
+  b.offers = Object.fromEntries(b.hand.map(p => [p, quote(f, p)]));
+}
+function offer(f: Front, p: Turf.Play) {
+  return f.t.b!.offers?.[p] ?? quote(f, p);
+}
 function playView(f: Front, p: Turf.Play) {
-  const d = Turf.PLAYS[p],
-    last = Turf.lastStand(f.t.b!),
-    c = fee(f, p),
-    pro = [p === 'hold' && last ? 'costs nothing, and you are stronger in the next showdown' : d.pro],
-    con: string[] = [];
-  if (p === 'hold') con.push(last ? 'you give up the showdown' : 'you give up this round');
-  if (d.morale < 0) con.push('it tires the team');
-  if (c) con.push(d.morale < 0 ? 'and the money is gone either way' : 'the money is gone, win or lose');
-  if (!con.length) con.push('everybody sees if it fails');
-  return { id: p, n: d.n, t: d.t, cost: c, ok: afford(c), pro, con };
+  const d = Turf.PLAYS[p], b = f.t.b!, last = Turf.lastStand(b), { score, cost } = offer(f, p);
+  const rest = p === 'hold', rally = !rest && afford(cost) && Turf.canRally(score, S.morale + d.morale, b.rallied);
+  const pro = [rest ? last ? '+10 every round next showdown' : '+22 next round' : d.pro];
+  const con = [rest ? last ? 'concede this showdown' : 'concede this round' : d.morale ? `${d.morale} morale` : 'spend the fee even if you lose'];
+  return { id: p, n: d.n, t: d.t, cost, ok: afford(cost), pro, con, score, morale: d.morale, hype: Math.round(d.hype * (f.home ? 1 : BRANCH.size)), rally };
 }
