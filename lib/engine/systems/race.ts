@@ -92,7 +92,9 @@ function garageReview(r: R.Race) {
   });
   const growth = Math.max(-15, Math.min(15, net * 100 / Math.max(10, S.users - net)));
   const score = strength[pressure] * .45 + strength[priority] * .3 + strength.product * .25 + growth;
-  const won = net >= 0 && strength.service >= 30 && score >= 55;
+  // An established lead draws a stronger response. A flat customer base cannot win new territory.
+  const bar = 55 + Math.min(12, r.row * 3) + Math.round((S.rival.str || 0) * 5);
+  const won = net > 0 && strength.service >= 30 && score >= bar;
   const facts = [...new Set([pressure, priority, 'product' as const, 'service' as const])]
     .map(k => market.focus[k] + ' ' + Math.round(strength[k]) + '/100').join(' · ');
   return { won, text: S.rival.n + ' ran ' + openingMove(r.mv[0]).a + '. ' +

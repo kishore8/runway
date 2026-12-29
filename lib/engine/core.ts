@@ -6194,8 +6194,10 @@ function pick0(c: any) {
     const d = choiceDomain(c),
       R = (S.rec = S.rec || {}),
       delivered = c.odds ? clears(quote?.p ?? c.odds) : null;
-    if (delivered !== null || Object.values(c.fx || {}).some((v) => typeof v === 'number' && v > 0))
-      R[d] = Math.max(-1, Math.min(1, Math.round((prior * 0.85 + (delivered === null ? 0.05 : delivered ? 0.12 : -0.12)) * 100) / 100));
+    if (delivered !== null || Object.values(c.fx || {}).some((v) => typeof v === 'number' && v > 0)) {
+      const change = delivered === null ? 0.05 : delivered ? 0.12 : -0.12;
+      R[d] = Math.max(-1, Math.min(1, Math.round((prior * 0.85 + change) * 100) / 100));
+    }
   }
   if (c.odds) {
     const o = quote,
@@ -11608,9 +11610,13 @@ export function pitchOutlook(i: number): STANCE.Outlook | null {
 function investorNumbers() {
   const e = econ();
   return {
-    sales: mrr(), burn: netBurn(), churn: e.churn, discount: lev().disc || 0,
+    sales: mrr(),
+    burn: netBurn(),
+    churn: e.churn,
+    discount: lev().disc || 0,
     concentration: Math.max(0, ...(S.accts || []).map((a: any) => a.share || 0)),
-    launches: S.launched?.length || 0, payback: e.payback,
+    launches: S.launched?.length || 0,
+    payback: e.payback,
   };
 }
 function pitchClosed(vows: any[]) {
@@ -12643,7 +12649,10 @@ function tickRaise__() {
                 l: 'Arrange the calls ourselves',
                 fx: { morale: -2 },
                 fr: { id: x.id, d: evidence.curated },
-                t: evidence.curated > 0 ? 'Your references describe why they stayed. The team spent the week arranging calls.' : 'Even the customers you chose flagged recurring problems.',
+                t:
+                  evidence.curated > 0
+                    ? 'Your references describe why they stayed. The team spent the week arranging calls.'
+                    : 'Even the customers you chose flagged recurring problems.',
               },
               {
                 l: 'Let the associate choose the five',
@@ -12655,7 +12664,7 @@ function tickRaise__() {
                 l: 'Send anonymised retention figures',
                 fx: {},
                 fr: { id: x.id, d: evidence.summary },
-                t: evidence.summary > 0 ? 'The retention numbers stand up to scrutiny.' : 'The figures leave questions about repeat use.',
+                t: evidence.summary > 0 ? 'Retention held up.' : 'The figures raised doubts about repeat use.',
               },
             ],
           },
@@ -16881,20 +16890,31 @@ function laterStep() {
   pledgeStep();
   habitMonth();
   cbStep();
+  // Capture every deadline now even when only one inbox report can be delivered this month.
+  for (const item of S.later || []) {
+    if (item.target && !item.result && item.at <= S.mi) item.result = reviewTarget(item.target, investorNumbers());
+  }
   const due = (S.later || []).findIndex((x: any) => x.at <= (S.mi || 0));
   if (due >= 0) {
-    const x: any = S.later.splice(due, 1)[0],
-      result = x.target ? reviewTarget(x.target, investorNumbers()) : null,
-      L = result?.kept
-        ? { title: 'You kept your promise', text: 'The figures met the commitment.', from: 'Your lead investor', fx: () => ({ boardConf: 3, morale: 2 }) }
-        : (LATER as any)[x.k];
+    const x: any = S.later.splice(due, 1)[0];
+    const kept = {
+      title: 'You kept your promise',
+      text: 'The figures met the commitment.',
+      from: 'Your lead investor',
+      fx: () => ({ boardConf: 3, morale: 2 }),
+    };
+    const L = x.result?.kept ? kept : (LATER as any)[x.k];
     if (L) {
       const fx = L.fx(arr()),
         c0 = S.cash,
         u0 = S.users,
         m0 = S.morale;
-      const text = `Because you chose "${x.l || x.k}": ` + L.text +
-        (result ? ` Measured ${x.target.metric} ${Number(result.actual.toFixed(3))} against ${Number(x.target.limit.toFixed(3))}.` : '');
+      let text = `Because you chose "${x.l || x.k}": ` + L.text;
+      if (x.result) {
+        const actual = Number(x.result.actual.toFixed(3));
+        const limit = Number(x.target.limit.toFixed(3));
+        text += ` Measured ${x.target.metric} ${actual} against ${limit}.`;
+      }
       ap(fx, L.title);
       trailPush('It came back: ' + L.title, 'later', S.cash - c0, S.users - u0, S.morale - m0);
       log(`${L.title}: ${text}`, fx.cash < 0 || fx.hype < 0 || fx.usersPct < 0 ? 'bad' : 'good');
