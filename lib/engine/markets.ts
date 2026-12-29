@@ -85,3 +85,21 @@ export function marketStrength(state: State, base: Strength): Strength {
   if (last.quality) adjust('product',Math.min(10,last.quality));
   return s;
 }
+
+/** Local operations, office salaries and sector demand all affect a launch quote. */
+export function launchMarket(sector:string, city: { size?:number; ops?:number; sal?:number; aff?:Record<string,number> }) {
+  const local = exposure(sector);
+  const affinity = city.aff?.[sector] || 0;
+  const size = 1 + ((city.size ?? 1) - 1) * local;
+  const costs = (city.ops ?? 1)*local + (city.sal ?? 1)*(1-local);
+  return {
+    audience: marketFor(sector).audience,
+    cost: .5 + .5 * costs,
+    demand: size * (1 + affinity),
+    competition: (.7 + .3 * size) * (.6 + .4 * costs) / (1 + affinity),
+  };
+}
+export function launchReadiness(state: State) {
+  const s = marketStrength(state,{service:50, price:50, name:50, product:50});
+  return (s.service + s.name + s.product) / 150;
+}

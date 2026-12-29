@@ -10300,7 +10300,7 @@ function garageTeam() {
   ${info.choices
     .map(
       (q: any, i: number) => `<div class="story"><b>${esc(q.n)} · ${esc(q.label)}</b>
-    <p>“${esc(q.quote)}”</p><p class="muted">${esc(q.strength)}</p>
+    <p>“${esc(q.quote)}”</p>${q.label === 'Former teammate' ? `<p class="muted">${esc(q.strength)}</p>` : ''}
     ${
       blocked
         ? ''
@@ -11991,14 +11991,14 @@ function raiseHTML() {
       (sh: any) =>
         sh.govt
           ? '—'
-          : `<span class="${sh.liq > 1 || sh.part ? 'neg' : ''}">${sh.liq}x ${sh.part ? 'participating' : 'non-participating'}</span>`,
+          : `<span class="term-sheet-liquidation-preference">${sh.liq}x ${sh.part ? 'participating' : 'non-participating'}</span>`,
     ],
     [
       'Anti-dilution',
       (sh: any) =>
         sh.govt
           ? '—'
-          : `<span class="${sh.ratchet === 'full' ? 'neg' : ''}">${sh.ratchet === 'full' ? 'Full ratchet' : 'Broad-based weighted average'}</span>`,
+          : `<span class="term-sheet-anti-dilution">${sh.ratchet === 'full' ? 'Full ratchet' : 'Broad-based weighted average'}</span>`,
     ],
     ['Board seat', (sh: any) => (sh.board ? 'Yes, 1' : 'No')],
     ['ESOP pool (pre-money)', (sh: any) => (sh.esop ? sh.esop + '%' : '—')],
@@ -12015,8 +12015,8 @@ function raiseHTML() {
   ]
     .map(([k, fn]: any) => `<tr><td>${k}</td>${f.sheets.map((sh: any) => `<td>${fn(sh)}</td>`).join('')}</tr>`)
     .join('')}
-  ${f.dd ? '' : `<tr><td></td>${f.sheets.map((sh: any, k: any) => `<td><div class="row" style="flex-direction:column;gap:6px">${dealTag(sh)}${!sh.govt && !sh.countered ? `<button class="btn alt sm" data-act="counter" data-v="${k}|0">Ask for +12% valuation</button><button class="btn alt sm" data-act="counter" data-v="${k}|1">Ask for cleaner terms</button>` : ''}<button class="btn sm" data-act="sign" data-v="${k}">Sign</button></div></td>`).join('')}</tr>`}</tbody></table></div>
-  <p class="muted">${f.sheets.length > 1 ? 'Two term sheets give you leverage: counters work more often.' : 'One term sheet: a counter might make them walk.'} Each sheet can be countered once.</p>${(() => {
+  ${f.dd ? '' : `<tr><td></td>${f.sheets.map((sh: any, k: any) => `<td><div class="row" style="flex-direction:column;gap:6px">${dealTag(sh)}${!sh.govt && !sh.countered ? `<button class="btn alt sm" data-act="counter" data-v="${k}|0">Ask for 12% more cash at the same stake</button><button class="btn alt sm" data-act="counter" data-v="${k}|1">Request 1× non-participating, broad-based protection and ${Math.max(5, (sh.esop || 5) - 5)}% ESOP</button>` : ''}<button class="btn sm" data-act="sign" data-v="${k}">Sign</button></div></td>`).join('')}</tr>`}</tbody></table></div>
+  <p class="muted">${f.sheets.length} active ${f.sheets.length === 1 ? 'offer' : 'offers'} · One counter per offer.</p>${(() => {
     const n = f.inv.filter((x: any) => x.st === 'asked' || x.st === 'meeting' || x.st === 'partner').length;
     return !f.dd && n
       ? `<p class="muted">${n} more investor${n > 1 ? 's are' : ' is'} still talking to you. Their answers keep coming in real time, even while you wait for the next month. Sign now, or wait: another term sheet adds leverage, but some investors pass.</p>`
@@ -16593,12 +16593,12 @@ function renderModal() {
       })
       .join('')}</div><button class="btn alt" style="margin-top:12px" data-act="close">Not now</button>`;
   else if (M.k === 'city')
-    h = `<h2>Launch in a new city</h2>${partnerWarning()}<p class="muted">The launch fee is non-refundable. ${S.cities.length} active markets · Team morale ${Math.round(S.morale)}/100 · ${S.vern ? 'Regional language support' : 'Standard language support'}</p>${campaignSummary()}<div class="blist">${
+    h = `<h2>Launch in a new city</h2>${partnerWarning()}<p class="muted">The launch fee is non-refundable. ${M.rv[0]?.audience ? `Targeting ${esc(M.rv[0].audience)}. ` : ''}${S.cities.length} active markets · Team morale ${Math.round(S.morale)}/100 · ${S.vern ? 'Regional language support' : 'Standard language support'}</p>${campaignSummary()}<div class="blist">${
       M.rv.length
         ? M.rv
             .map(
               (r: any, i: any) =>
-                `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st || '')} · Tier ${r.tier || 2} · ${esc(r.lang || '')}</div></div>${campaignButton('expand', i, r.cost)}</div>`,
+                `<div class="bitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b class="lil" style="font-size:18px">${esc(r.n)}</b><div class="muted">${esc(r.st || '')} · Tier ${r.tier || 2} · ${esc(r.lang || '')}${r.size ? ` · Market size index ${r.size}` : ''}</div></div>${campaignButton('expand', i, r.cost)}</div>`,
             )
             .join('')
         : '<p>You are live everywhere on the map.</p>'
