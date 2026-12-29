@@ -49,11 +49,15 @@ type Them = { /** how strong it is over one thing, 0 to 1 */ at: (f: Focus) => n
  * likes a thing the founder has turned away from, will not leave the founder's favourite alone, and does not do the same
  * twice. Null when the founder has shown no direction.
  */
-export function reply(mine: Strength, lean: Lean, them: Them, last: Focus | null, roll: number, /** what the districts in play want: nobody fights over anything else */ play: Focus[] = FS): Reply | null {
+export function reply(mine: Strength, lean: Lean, them: Them, last: Focus | null, _roll: number, /** what the districts in play want: nobody fights over anything else */ play: Focus[] = FS): Reply | null {
   const top = main(lean);
   if (!play.length || (!top && !FS.some((f) => lean[f] <= -CLEAR))) return null;
   const score = (f: Focus) => them.at(f) * 100 - mine[f] + (f === top ? 16 : -lean[f] * 1.6) + (them.lean ? them.lean[f] * 1.5 : 0) - (f === last ? 34 : 0);
-  const order = [...play].sort((a, b) => score(b) - score(a)), f = roll < 0.75 ? order[0] : order[1] || order[0];
+  // Answer a visible commitment or gap in an active market. If the only signal
+  // repeats the last attack, allow the rival to exploit a different weakness.
+  const signals = play.filter(f => f !== last && (f === top || lean[f] <= -CLEAR));
+  const candidates = signals.length ? signals : play;
+  const f = [...candidates].sort((a, b) => score(b) - score(a))[0];
   return { how: f === top ? 'meet' : 'gap', f };
 }
 /** How hard the first blow is: a strong rival hits harder, and it never decides a street by itself. */

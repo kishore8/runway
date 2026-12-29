@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as E from '../lib/engine/core.ts'
+import {reply} from '../lib/engine/answers.ts'
 import {negotiation} from '../lib/engine/negotiation.ts'
 import {LINEUP_IN} from '../lib/engine/countries/lineup-in.ts'
 const now=1800000000000
@@ -109,7 +110,7 @@ test('hiring depends on the team before the decision, independent of the draw',(
   assert.equal(E.oddsNow(c)!.p>=.5,morale===100)
   const r=move(s,{type:'ev',i:0})
   assert.equal(r.pending.r.t,morale===100?'won':'lost')
-  assert.ok(r.rec.people<0)
+  assert.equal(r.rec.people,morale===100 ? 0.12 : -0.12)
  }
 })
 test('leverage changes a counter, a refusal preserves price and cannot be retried',()=>{
@@ -149,4 +150,17 @@ test('a campaign pays the same rewards across seeds and remembers the opposition
  assert.ok(easy.gain>0)
  assert.equal(result(13,1000).gain,0)
  assert.match(result(405,1000).report,/against 1000/)
+})
+
+test('a rival responds to the decision even when another opening scores higher',()=>{
+ const mine={price:71,service:10,product:35,name:40}
+ const them={at:()=>.5}
+ const price={price:5,service:0,product:0,name:0}
+ const service={price:0,service:-6,product:0,name:-3}
+ for(const draw of [0,.74,.75,.97]){
+  assert.deepEqual(reply(mine,price,them,null,draw),{how:'meet',f:'price'})
+  assert.deepEqual(reply(mine,service,them,null,draw),{how:'gap',f:'service'})
+  assert.equal(reply(mine,price,them,null,draw,['product'])?.f,'product')
+  assert.equal(reply(mine,price,them,'price',draw)?.f,'service')
+ }
 })
