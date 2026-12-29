@@ -70,7 +70,8 @@ import * as Worth from './share-value.ts';
 import * as Tower from './tower.ts';
 import * as Guide from './guidance.ts';
 import * as Turf from './turf.ts';
-import { exposure } from './markets.ts';
+import { exposure, launchMarket, launchReadiness } from './markets.ts';
+import { objection } from './offer-fit.ts';
 import * as Stale from './stale-offers.ts';
 import * as Link from './link.ts';
 import { concerns, costMul, reaches, shockCard, type Shock } from './shock.ts';
@@ -10368,7 +10369,8 @@ export function campaignOutlook(r: any, city: boolean) {
   const thin =
     S.clim && city ? S.cities.filter((name: string) => name !== homeCity() && cityHealth(name) < 0.5).length : 0;
   const response = Growth.campaign(S.campaignHistory, S.mi, city ? 'launch' : 'attack', thin);
-  const adjusted = power * (S.clim ? ready : 1) * (1 - response.penalty / 100);
+  const market = city && S.clim ? launchReadiness(S) : 1;
+  const adjusted = power * (S.clim ? ready : 1) * (1 - response.penalty / 100) * market;
   const p = adjusted / Math.max(1, adjusted + opponent);
   const odds = city ? Math.max(0.3, Math.min(0.9, p)) : p;
   const base = city ? r.gain * RCH() + S.users * 0.05 : r.p * 12 * RCH() + S.users * 0.02;
@@ -10385,7 +10387,8 @@ export function campaignOutlook(r: any, city: boolean) {
   if (gain < demand) risks.push('Limited by customer capacity');
   if (S.clim && read.factors.length) risks.push(read.factors[0].why);
   const pressure = response.penalty ? ` Repeated campaigns and branch load cost ${response.penalty}% of power.` : '';
-  const report = `Campaign strength ${Math.floor(adjusted)} against ${opponent}.${pressure}`;
+  const record = market < 1 ? ' Outstanding work reduced launch capacity.' : '';
+  const report = `Campaign strength ${Math.floor(adjusted)} against ${opponent}.${pressure}${record}`;
   return { odds, gain, risks, snapshot: s, report };
 }
 function wonCampaign(r: any, plan: ReturnType<typeof campaignOutlook>, city: boolean) {
@@ -11099,6 +11102,7 @@ function cityOpts() {
     .slice(0, 4)
     .map((c, j) => {
       const p = CITYP[c] || { tier: 2, size: 0.6 },
+        market = launchMarket(S.sector, p),
         t1 = p.tier === 1,
         vern = S.vern && !/^Hindi$/.test(p.lang || '');
       return {
@@ -11106,9 +11110,11 @@ function cityOpts() {
         st: p.st,
         lang: p.lang,
         tier: p.tier,
-        cost: Math.round(1500000 * 1.6 ** (n - 1) * (t1 ? 1 : 0.6)),
-        gain: Math.round(900 * 1.35 ** (n - 1) * (p.size || 0.6) * (vern ? 1.2 : 1)),
-        diff: Math.round((10 + n * 9) * (t1 ? 1.15 : 0.75)),
+        audience: market.audience,
+        size: Math.round((p.size || 1) * 100),
+        cost: Math.round(1500000 * 1.6 ** (n - 1) * (t1 ? 1 : 0.6) * market.cost),
+        gain: Math.round(900 * 1.35 ** (n - 1) * market.demand * (vern ? 1.2 : 1)),
+        diff: Math.round((10 + n * 9) * (t1 ? 1.15 : 0.75) * market.competition),
         vern,
       };
     });
@@ -11232,52 +11238,35 @@ function hire(r: any, cx: any) {
   }
   const c = hireCost(r);
   if (S.cash < c) return toast('Not enough cash');
-  hbNudge('automate', 0, 0.06);
-  /* candidates decide too: a known, funded company with a happy team wins offers; in a hiring boom,
-    or against a rival raiding talent, more say no. Senior roles are pickier. Old saves: always yes. */
+  const terms = hiringPreview(r)!;
   if (S.clim) {
+    const rv = S.rival;
+    const why = objection({
+      role: r,
+      after: terms.after,
+      morale: S.morale,
+      reach: S.hype,
+      overdue: S.ap || 0,
+      stage: S.goal || 0,
+      boom: S.clim.k === 'boom',
+      poacher: rv && rv.p === 'poacher' && rv.str > 0.5 ? rv.n : undefined,
+      pending: S.pend.filter((p: any) => p.r === r).length,
+    });
     const cd = (S.hireCd = S.hireCd || {});
-    if (S.clock < (cd[r] || 0)) return toast(`Still looking for ${aRn(r)}. Try again in a few days.`);
-    const rv = S.rival,
-      boom = S.clim.k === 'boom',
-      raid = !!(rv && rv.p === 'poacher' && rv.str > 0.5),
-      senior = ['cfo', 'law'].includes(r);
-    const p = clamp(
-      0.55 +
-        S.hype / 250 +
-        (S.goal || 0) * 0.07 +
-        (S.morale - 50) / 250 -
-        (boom ? 0.12 : 0) -
-        (raid ? 0.06 : 0) -
-        (senior ? 0.1 : 0),
-      0.2,
-      0.95,
-    );
-    /* the roll comes from the attempt itself (not the hidden random seed), so the browser's guess and the server agree */
-    const n = (S.hireN = (S.hireN || 0) + 1),
-      roll = (hash(`${S.co}|hire|${r}|${n}|${S.mi || 0}`) % 1000) / 1000;
-    if (roll > p) {
+    if (why && S.clock < (cd[r] || 0)) return toast(`The candidate ${why}.`);
+    S.hireN = (S.hireN || 0) + 1;
+    if (why) {
       cd[r] = S.clock + 15;
-      const why =
-        S.hype < 30
-          ? `had never heard of ${S.co}`
-          : !(S.goal > 0) && senior
-            ? 'wants a company that has raised money'
-            : S.morale < 45
-              ? 'heard the team is unhappy'
-              : boom
-                ? 'took a bigger offer: everyone is hiring right now'
-                : raid
-                  ? `went to ${rv.n}, who are hiring aggressively`
-                  : 'chose another startup';
       log(`Your ${rn(r).toLowerCase()} candidate ${why}. No fee charged.`, 'bad');
-      toast(`The candidate said no: ${why}`);
+      toast(`The candidate ${why}.`);
       snd('bad');
       save();
       render();
       return;
     }
+    delete cd[r];
   }
+  hbNudge('automate', 0, 0.06);
   const nt = S.clim ? (CTRY === 'in' ? 120 : 60) : 30;
   S.cash -= OUT(c, 'hire', `Hiring fee: ${rn(r)}`);
   if (S.hireDisc) S.hireDisc = 0;
@@ -11287,7 +11276,7 @@ function hire(r: any, cx: any) {
   stat('hire');
   snd('ok');
   log(
-    `Offer accepted by ${aRn(r)}${at ? ` for ${at}` : ''} (${money(R2.sal)}/month). ${S.clim ? (CTRY === 'in' ? "They join after a month's notice." : 'They join in about two weeks.') : 'Serving notice period.'}`,
+    `Offer accepted by ${aRn(r)}${at ? ` for ${at}` : ''} (${money(terms.salary)}/month). ${S.clim ? (CTRY === 'in' ? "They join after a month's notice." : 'They join in about two weeks.') : 'Serving notice period.'}`,
     'good',
   );
   toast(
@@ -12369,7 +12358,7 @@ function counter(k: any, v: any) {
       sh.liq = 1;
       sh.part = 0;
       sh.ratchet = 'broad';
-      sh.esop = Math.max(5, sh.esop - 5);
+      sh.esop = Math.max(5, (sh.esop || 5) - 5);
       log(`${n} agreed to cleaner terms.`, 'good');
       toast(`${n} agreed to cleaner terms`);
     }
