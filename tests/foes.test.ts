@@ -62,7 +62,14 @@ const finished = () => { const s = structuredClone(grown); Object.assign(s.b.fin
 let now = 0;
 const act = (s: any, a: any) => { now = Math.max(now, s.ts || 0) + 1500; assert.ok(String(a.id ?? '').length <= 10, 'the action schema allows ids of ten letters'); return (E as any).act(s, a, now); };
 const settle = (s: any) => { for (let k = 0; k < 12 && s.pending && !/^turf/.test(s.pending.k); k++) { const p = s.pending; s = act(s, p.k === 'event' ? { type: 'ev', i: 0 } : p.k === 'qtr' ? { type: 'guide', i: 0 } : p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }).state; } return s; };
-const until = (s: any, k: string) => { for (let i = 0; i < 40 && s.pending?.k !== k; i++) { s = settle(s); if (s.pending) break; now += 2000; s = (E as any).advance(s, now).state; if (!s.pending) s = act(s, { type: 'endMonth' }).state; } return s; };
+// Only saves with an existing battle should ever reopen the old three-round screen.
+const until = (s: any, k: string) => {
+  if (k==='turf') {
+    if (!s.turf) s=act(settle(s),{type:'endMonth'}).state;
+    s=structuredClone(settle(s)); s.pending=null;
+    s.turf.b=Turf.start(s.turf,C,()=>.4);
+  }
+  for (let i = 0; i < 40 && s.pending?.k !== k; i++) { s = settle(s); if (s.pending) break; now += 2000; s = (E as any).advance(s, now).state; if (!s.pending) s = act(s, { type: 'endMonth' }).state; } return s; };
 
 
 /* with a real company waiting on the server */
