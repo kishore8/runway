@@ -75,3 +75,20 @@ test('the garage preview matches the actual street and customer changes for ever
     assert.ok(h.street.endsWith('→' + street.them + '%'));
   }
 });
+
+test('normal Next settles the same rival move from the business without buying a tactic', () => {
+  const s = structuredClone(mid);
+  s.race.mv[0] = 'poach';
+  s.morale = 95;
+  s.out.rep.nu = 1000;
+  s.out.rep.churn = 0;
+  const strong = next(s).state;
+  assert.equal(strong.race.won, s.race.won + 1);
+  assert.equal(strong.race.mv[0], s.race.mv[1]);
+  assert.deepEqual(strong.race.used, s.race.used);
+  s.out.rep.nu = 0;
+  s.out.rep.churn = 5;
+  const weak = next(s).state;
+  assert.equal(weak.race.lost, s.race.lost + 1);
+  assert.ok(weak.home.l[s.home.at].you < strong.home.l[s.home.at].you);
+});

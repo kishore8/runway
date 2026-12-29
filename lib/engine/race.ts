@@ -57,17 +57,19 @@ export function matchup(r: Race, p: Play, fit: number, focus?: Focus) {
 /** Preview and settlement share the same streak reward. */
 export const gain = (r: Race, p: Play, won: boolean) => p === 'hold' ? 0 : !won ? -2 : (r.row + 1) % ROLL === 0 ? 8 : 4;
 /** One month's answer. Percentages of customers, and points on their line. */
-export function answer(r: Race, p: Play, won: boolean, roll: () => number): { users: number; them: number; roll: boolean } {
+export function answer(r: Race, p: Play | null, won: boolean, roll: () => number): { users: number; them: number; roll: boolean } {
   const mv = r.mv[0];
-  const users = gain(r, p, won);
+  const users = p ? gain(r, p, won) : 0;
   let them = 0, on = false;
   if (p === 'hold') { r.row = 0; them = 2; }
   else if (won) { r.row++; r.won++; r.best = Math.max(r.best, r.row); them = -4; if (r.row % ROLL === 0) { on = true; them = -7; } }
   else { r.row = 0; r.lost++; them = 3; }
   if (r.first !== 'them') r.them = cl(Math.round((r.them + them) * 10) / 10, 0, 100);
-  r.last = { mv, play: p, won, users };
-  r.used.push(p);
-  if (r.used.length > 6) r.used.shift();
+  if (p) {
+    r.last = { mv, play: p, won, users };
+    r.used.push(p);
+    if (r.used.length > 6) r.used.shift();
+  } else delete r.last;
   r.mv = [r.mv[1], other(r.mv[1], roll)];
   r.hand = deal(r.mv[0], roll);
   return { users, them, roll: on };

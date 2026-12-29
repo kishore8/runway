@@ -1,4 +1,4 @@
-import { marketFor, rivalMove, tactic, exposure } from '../markets.ts';
+import { marketStrength, marketFor, rivalMove, tactic, exposure } from '../markets.ts';
 const garagePlay = (p: Play) => tactic(S.sector,p,R.GARAGE[p]);
 const openingMove = (mv: keyof typeof MOVES) => rivalMove(S.sector,mv,MOVES[mv]);
 const weight = (n:number) => Math.round(n*exposure(S.sector)*100)/100;
@@ -79,12 +79,43 @@ export function homeView() {
     }),
   };
 }
-/** The founder's answer is how the month ends. Without one the month simply passes. */
+/** The same close is shown on the receipt and settled once on Next. */
+function garageReview(r: R.Race) {
+  const rep = S.out.rep;
+  const net = (rep.nu || 0) - (rep.churn || 0);
+  const pressure = ({ cut: 'price', blitz: 'name', doubt: 'product', poach: 'service' } as const)[r.mv[0]];
+  const market = marketFor(S.sector);
+  const local = S.home && districtOf(S.city, S.home.l[S.home.at].id);
+  const priority: typeof pressure = local && market.exposure >= .6 ? local.f : 'service';
+  const strength = marketStrength(S, {
+    price: fit('match'), service: fit('serve'), product: fit('build'), name: fit('loud'),
+  });
+  const growth = Math.max(-15, Math.min(15, net * 100 / Math.max(10, S.users - net)));
+  const score = strength[pressure] * .45 + strength[priority] * .3 + strength.product * .25 + growth;
+  // An established lead draws a stronger response. A flat customer base cannot win new territory.
+  const bar = 55 + Math.min(12, r.row * 3) + Math.round((S.rival.str || 0) * 5);
+  const won = net > 0 && strength.service >= 30 && score >= bar;
+  const facts = [...new Set([pressure, priority, 'product' as const, 'service' as const])]
+    .map(k => market.focus[k] + ' ' + Math.round(strength[k]) + '/100').join(' · ');
+  return { won, text: S.rival.n + ' ran ' + openingMove(r.mv[0]).a + '. ' +
+    (won ? 'You gained ground' : 'They gained ground') + ' with ' + market.audience + '. Net ' + U().toLowerCase() +
+    ' ' + (net > 0 ? '+' : '') + net + '. ' + facts + '.' };
+}
+
+/** Older clients can still submit their offered tactic. */
 export function raceAnswer(id: any) {
   if (!racing()) return;
   const r: R.Race = S.race;
   /* a month that passes without an answer has no result to show, so the one before it is not told twice */
   delete r.last;
+  if (id == null && S.out.rep && S.rival?.n) {
+    const review = garageReview(r);
+    R.answer(r, null, review.won, rng);
+    contest(review.won);
+    if (review.won) stat('raceWin');
+    log(review.text, review.won ? 'good' : 'bad');
+    return;
+  }
   if (!r.hand.includes(id)) return;
   const p = id as Play,
     g = {...R.GARAGE[p], ...garagePlay(p)},
@@ -147,6 +178,7 @@ export function raceView() {
   return {
     rival: S.rival.n, founder: S.rival.opening?.name || '', face: S.rival.opening?.face || '',
     you: you(), them: Math.round(r.them), arrived: r.first === 'them', row: r.row, roll: R.ROLL, last: r.last ? { ...r.last, mv: openingMove(r.last.mv).a, play: garagePlay(r.last.play).n } : null, isNew: (S.mi || 0) === r.at,
+    review: S.out.rep ? garageReview(r).text : '',
     market: marketFor(S.sector), district: S.home ? districtOf(S.city, S.home.l[S.home.at].id) : undefined, now: openingMove(r.mv[0]), then: openingMove(r.mv[1]).n,
     hand: r.hand.map((p) => {
       const g = R.GARAGE[p], c = cost(p), { score, street } = plan(r, p);

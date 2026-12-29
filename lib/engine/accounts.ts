@@ -330,7 +330,9 @@ export function launchInfo(S: any, api: any) {
 
 function launchOdds(S: any, api: any, x: any, asked: any) {
   const q = api.quality(), season = api.season() || 1;
-  let o = (api.rnd ? api.rnd() : 0) + 0.35 + (q - 0.9) * 0.8 + Math.min(0.12, api.eng() * 0.02) + (S.hype - 50) / 400 + (season - 1) * 0.3 + (asked ? 0.12 : 0) - (api.supCov() < 0.6 ? 0.08 : 0);
+  // Longer projects need more delivery capacity. A specific customer's request offsets that burden.
+  const complexity = Math.max(0, x.m - 2) * 0.045;
+  let o = (api.rnd ? api.rnd() : 0) + 0.35 - complexity + (q - 0.9) * 0.8 + Math.min(0.12, api.eng() * 0.02) + (S.hype - 50) / 400 + (season - 1) * 0.3 + (asked ? 0.12 : 0) - (api.supCov() < 0.6 ? 0.08 : 0);
   return Math.max(0.15, Math.min(0.85, o));
 }
 
@@ -355,17 +357,25 @@ function launchShip(S: any, api: any, key: any) {
   const x = launchesFor(api.arch, api.sector).find((y: any) => y.id === L.id);
   S[key] = null;
   if (!x) return;
-  const odds = launchOdds(S, api, x, !!L.asker), win = api.rng() < odds;
+  const sponsor = (S.accts || []).find((a: any) => a.want === L.id);
+  const ready = launchOdds(S, api, x, !!sponsor);
+  const win = ready >= 0.5 && api.quality() >= 0.85 && api.supCov() >= 0.4;
+  const evidence = [
+    'Product quality ' + Math.round(api.quality() * 100) + '%',
+    'support coverage ' + Math.round(api.supCov() * 100) + '%',
+    api.eng() + ' engineers',
+    sponsor ? sponsor.n + ' requested it' : L.asker ? L.asker + ' no longer has an open request' : 'no customer request',
+  ].join(' · ') + '.';
   (S.launched = S.launched || []).push({ id: x.id, n: x.n, ok: win ? 1 : 0, mi: S.mi || 0 });
   if (win) {
     api.usersPct(x.up); if (x.vpu) api.vpuPct(x.vpu); S.hype = Math.min(100, S.hype + 6);
-    const a = L.asker && (S.accts || []).find((y: any) => y.n === L.asker); if (a) { a.sat = Math.min(100, a.sat + 15); a.want = null; }
-    api.inboxAdd({ from: 'Your product team', learn: 'Launches land when the core product is already good and customers asked for them. Ship to the customers who asked first, then tell everyone else.', title: `${x.n} launched, and it landed`, text: `${x.n} is live. ${x.up ? `Customers up about ${x.up}%` : 'Customers like it'}${x.vpu > 0 ? `, and each one is worth about ${x.vpu}% more` : ''}.${a ? ` ${a.n} rolled it out first.` : ''}` });
+    const a = sponsor; if (a) { a.sat = Math.min(100, a.sat + 15); a.want = null; }
+    api.inboxAdd({ from: 'Your product team', learn: 'Launches land when the core product is already good and customers asked for them. Ship to the customers who asked first, then tell everyone else.', title: `${x.n} launched, and it landed`, text: `${x.n} is live. ${x.up ? `Customers up about ${x.up}%` : 'Customers like it'}${x.vpu > 0 ? `, and each one is worth about ${x.vpu}% more` : ''}.${a ? ` ${a.n} rolled it out first.` : ''} ${evidence}` });
     api.trail(`Launched ${x.n}: it landed`, 'launch');
     if (api.rival()) S.rivalCopy = { n: x.n, at: (S.mi || 0) + 3 + (api.hh('copy', S.mi || 0) % 3) };
   } else {
     S.morale = Math.max(0, S.morale - 6); S.hype = Math.max(0, S.hype - 3);
-    api.inboxAdd({ from: 'Your product team', learn: 'Most new products flop. Founders cut the cost of finding out: talk to customers first, ship a small version, and only then build it properly.', title: `${x.n} launched to silence`, text: `${x.n} shipped, but few customers use it. ${api.quality() < 1 ? 'The core product still needs work, and people noticed.' : 'The timing or the pitch was off.'} The money spent is gone; the team is deflated.` });
+    api.inboxAdd({ from: 'Your product team', learn: 'Most new products flop. Founders cut the cost of finding out: talk to customers first, ship a small version, and only then build it properly.', title: `${x.n} launched to silence`, text: `${x.n} shipped, but few customers use it. ${evidence} The money spent is gone; the team is deflated.` });
     api.trail(`Launched ${x.n}: it flopped`, 'launch');
   }
 }
