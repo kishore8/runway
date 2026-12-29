@@ -9,6 +9,7 @@ import { crowd, traffic, frameCost } from './crowds';
 import { towerFloors } from './tower-floors';
 import { turfBattle, turfMap, turfStrip, turfVote } from './turf-screens';
 import { marketPage, marketStrip } from './market-screen';
+import { fortnightPage, fortnightStrip } from './fortnight-screen';
 import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
@@ -14021,7 +14022,7 @@ function render() {
     );
     setHTML(
       $('#below'),
-      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${marketStrip(marketSeen(), turfKit)}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
+      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${marketStrip(marketSeen(), turfKit)}${fortnightStrip(fortnightSeen(), turfKit)}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
     );
     setHTML(
       $('#side'),
@@ -14084,7 +14085,7 @@ function render() {
     );
     setHTML(
       $('#below'),
-      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${marketStrip(marketSeen(), turfKit)}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${load >= 0.98 && SIDEOFF ? `<button class="btn sm capacity-link" data-act="capacityList">${load >= 1 ? 'At capacity' : 'Almost full'} · Expand</button>` : ''}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
+      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${marketStrip(marketSeen(), turfKit)}${fortnightStrip(fortnightSeen(), turfKit)}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${load >= 0.98 && SIDEOFF ? `<button class="btn sm capacity-link" data-act="capacityList">${load >= 1 ? 'At capacity' : 'Almost full'} · Expand</button>` : ''}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
     );
     setHTML(
       $('#side'),
@@ -16051,6 +16052,22 @@ function campusLink(t?: string) {
 }
 /* ---------- a shift at the building that needs it ---------- */
 /* ---------- the fight for the city: its screens are in turf-screens.ts, its rules in lib/engine/turf.ts ---------- */
+/* the fortnight: what the engine says is on the calendar, and which option the founder is placing */
+let FNPICK = '',
+  FNKEY = '';
+const fortnightSeen = () => {
+  try {
+    return E.fortnightInfo();
+  } catch (e) {
+    return null;
+  }
+};
+async function fortnightSend(a: any) {
+  const cur = S.fn?.cur;
+  FNPICK = '';
+  await send({ type: 'fortnight', ...a, ...(cur ? { rev: cur.rev } : {}) });
+  renderModal();
+}
 const turfKit = { esc, money, face: (id: string, z: number, n: string) => faceSVG(id, z, '', n) };
 /** The streets of the garage (lib/engine/home-ground.ts), or null. */
 function homeNow(): any {
@@ -16737,6 +16754,7 @@ function renderModal() {
   else if (M.k === 'become')
     h = LM === M ? becomePage(becomeNow(), BEPICK, turfKit) : becomeChoice(becomeNow(), turfKit);
   else if (M.k === 'theMarket') h = marketPage(marketSeen(), MKDATA, turfKit);
+  else if (M.k === 'fortnight') h = fortnightPage(fortnightSeen(), FNPICK, turfKit);
   else if (M.k === 'turfvote') h = turfVote(turfNow(), turfKit);
   else if (M.k === 'retire') {
     const L = empireInfo(S).legacy;
@@ -18557,6 +18575,27 @@ const A: any = {
     LM = { k: 'turf' };
     renderModal();
   },
+  /* ---------- the founder's fortnight: the page, placing work on a half-day, and its answers (fortnight-screen.ts) ---------- */
+  fortnightOpen: () => {
+    FNPICK = '';
+    LM = { k: 'fortnight' };
+    renderModal();
+  },
+  fnPick: (v: string) => {
+    FNPICK = v || '';
+    renderModal();
+    /* the calendar is above the options: bring it back into view to pick the half-day */
+    if (FNPICK)
+      setTimeout(
+        () => document.querySelector('.fn-placing')?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
+        0,
+      );
+  },
+  fnAdd: (v: string) => fortnightSend({ do: 'add', a: FNPICK, s: +v }),
+  fnDrop: (v: string) => fortnightSend({ do: 'drop', a: v }),
+  fnBegin: () => fortnightSend({ do: 'begin' }),
+  fnGo: () => fortnightSend({ do: 'go' }),
+  fnAnswer: (v: string) => fortnightSend({ do: v }),
   theMarket: () => {
     MKDATA = undefined;
     LM = { k: 'theMarket' };
@@ -19583,6 +19622,15 @@ export function mountGame(root: any, opts: any = {}) {
     if (S.phase === 'hq') {
       setState(E.advance(S, now(), 'predict').state, false);
       render();
+      /* an open fortnight page follows the days as they pass, and shows the receipt when it ends */
+      if (LM?.k === 'fortnight') {
+        const cur = S.fn?.cur,
+          key = cur ? `${cur.at}|${cur.rev}|${cur.hold ? 1 : 0}` : 'none|' + (S.fn?.n || 0);
+        if (key !== FNKEY) {
+          FNKEY = key;
+          renderModal();
+        }
+      }
       /* coins collect themselves: once enough is waiting, bank it (at most every 12 seconds, never over a decision) */
       stageToasts();
       if (S.pending && S.pending.dl && S.clock >= S.pending.dl && Date.now() - lastExp > 4000) {
