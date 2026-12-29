@@ -19,7 +19,12 @@ function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 /* Options for the session checker: play through the browser's path (instant guesses for quick
    actions), save and reload the state like the database does, leave and come back, and report
    anything wrong instead of carrying on silently. */
-export type PlayOpts = { /** a held company: the campus month ends when the bot ends it (SIM_HOLD=1 does the same for a whole sim run) */ hold?: boolean; /** run hiring and upgrades on standing orders (months of cash to keep) instead of by hand; new buildings are still placed by the bot */ orders?: number; /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number; /** answers every card and message instead of the built-in careful founder (tests/players.ts); return -1 to leave it to them */ from?: any; pick?: Picker };
+export type Visitor = {
+  name: string; company: string;
+  decide: (labels: string[], facts: {cash: number; morale: number; users: number; month: number; phase: string}) => number;
+  record: (action: any, result: any) => void;
+};
+export type PlayOpts = { visitor?: Visitor; /** a held company: the campus month ends when the bot ends it (SIM_HOLD=1 does the same for a whole sim run) */ hold?: boolean; /** run hiring and upgrades on standing orders (months of cash to keep) instead of by hand; new buildings are still placed by the bot */ orders?: number; /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number; /** answers every card and message instead of the built-in careful founder (tests/players.ts); return -1 to leave it to them */ from?: any; pick?: Picker };
 export type Picker = (choices: any[], allowed: number[], state: any, message?: any) => number;
 const QOK = new Set(['collect', 'collectAll', 'build', 'upgrade', 'hire', 'fire', 'levers', 'dismiss', 'file', 'land', 'builder', 'speed']);
 const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]), (st.pend || []).map((p: any) => p.r), st.lev, st.staff, st.regs, st.loc]);
@@ -37,23 +42,34 @@ export function play(seed: number, style: Style, sector: string, city: string, y
   const J = rnd((opts.botSeed ?? seed * 7 + 1) ^ 0x5bd1e995); // timing jitter, kept apart from the bot's choices
   const R = rnd(opts.botSeed ?? seed * 7 + 1); // the bot's own random picks (its choices), separate from the game's luck when botSeed is given
   let now = 1_800_000_000_000;
-  PICK = opts.pick;
+  const visitor = opts.visitor;
+  const decide = (labels: string[], st: any) => {
+    const i = visitor!.decide(labels, {cash: Math.round(st.cash), morale: Math.round(st.morale), users: Math.round(st.users), month: st.mi || 0, phase: st.phase});
+    if (!Number.isInteger(i) || i < 0 || i >= labels.length) throw Error('Invalid visitor choice');
+    return i;
+  };
+  PICK = visitor ? (cs, allowed, st) => allowed.length ? allowed[decide(allowed.map(i => String(cs[i].l ?? cs[i].t ?? '')), st)] : -1 : opts.pick;
   const HOLD = opts.hold ?? process.env.SIM_HOLD === '1';
-  let { state } = E.newGame({ name: 'Bot', co: 'BotCo', city, sector, year, seed, now, country, origin: opts.origin, hold: HOLD } as any);
+  let { state } = E.newGame({ name: opts.visitor?.name ?? 'Bot', co: opts.visitor?.company ?? 'BotCo', city, sector, year, seed, now, country, origin: opts.origin, hold: HOLD } as any);
   if (opts.from) { state = structuredClone(opts.from); now = (state.ts || now) + 500; E.bindView(state); }
   if (opts.site != null) {
     // the opening a new player sees: pick a workplace, open the doors, serve the first buyer
-    for (const a of [{ type: 'dismiss' }, { type: 'workplace', i: opts.site }, { type: 'doors' }]) { const r = E.act(state, a, now); if (!r.error) state = r.state; }
+    for (const a of [{ type: 'dismiss' }, { type: 'workplace', i: opts.site }, { type: 'doors' }]) { const r = E.act(state, a, now); visitor?.record(a, r); if (!r.error) state = r.state; }
     E.bindView(state);
     const order: any = (E as any).firstOrderInfo();
-    if (order) { const r = E.act(state, { type: 'firstOrder', i: seed % 2, t: String(order.price) }, now); if (!r.error) state = r.state; }
+    if (order) { const a = { type: 'firstOrder', i: visitor ? 0 : seed % 2, t: String(order.price) }; const r = E.act(state, a, now); visitor?.record(a, r); if (!r.error) state = r.state; }
   }
   const log: string[] = [];
   let long = false;
   let errors = 0, steps = 0, lastSig = '', same = 0, stuckAt = '', readyLooks = 0;
   const ms: Record<string, number> = {};
   const report = opts.report || (() => {});
+  const reviewed: Record<string, number> = {};
   const act = (a: any) => {
+    if (visitor && ['levers', 'collectAll', 'hire', 'upgrade', 'build', 'cityMenu'].includes(a.type)) {
+      if (reviewed[a.type] === state.mi) return;
+      reviewed[a.type] = state.mi;
+    }
     if (state.phase === 'over') return; // a player cannot tap anything after the ending (several bot actions can follow one that ended the game)
     now += 1500;
     if (a.type === 'dismiss' && !a.t && state.pending) a = { ...a, t: String(state.pending.k).slice(0, 10) };
@@ -82,6 +98,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     if (a.type === 'hire') ms.hireAttempts = (ms.hireAttempts || 0) + 1;
     const r = (E as any).act(state, a, now, !!PICK);
     if (r.error && !['cash', 'keep', 'not now', 'locked'].includes(r.error)) { errors++; if (log.length < 8) log.push(`${a.type}: ${r.error}`); }
+    visitor?.record(a, r);
     state = r.state; steps++;
     if (opts.client) state = JSON.parse(JSON.stringify(state)); // saved to and loaded from the database
     if (sink) { sink(state.pending); sink(r.events); sink(state.log && state.log.slice(-6)); }
@@ -112,6 +129,14 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     const sig = `${state.phase}|${state.month}|${state.mi}|${p?.k}|${state.card}|${Math.round(state.clock || 0)}|${state.goal}`;
     if (sig === lastSig) { if (++same > 25) { stuckAt = sig + ' pending=' + JSON.stringify(p || null).slice(0, 160); break; } } else { same = 0; lastSig = sig; }
     if (p) {
+      if (visitor && p.k === 'pitch') {
+        act({type: 'pa', i: decide(p.qs[p.step].a.map((x: any) => String(x[0])), state)});
+        continue;
+      }
+      if (visitor && p.k === 'event' && p.e.c.length) {
+        act({type: 'ev', i: decide(p.e.c.map((x: any) => String(x.l || '')), state)});
+        continue;
+      }
       if (p.k === 'scene') { if (p.choices) { const ok = p.choices.map((c: any, i: number) => (c.shut ? -1 : i)).filter((i: number) => i >= 0); const own = PICK ? PICK(p.choices, ok, state) : -1; act({ type: 'scene', i: own >= 0 ? own : ok[Math.floor(R() * ok.length)] }); } else act({ type: 'dismiss' }); continue; }
       if (p.k === 'quiz') { act({ type: 'ans', i: Math.floor(R() * 3) }); continue; }
       if (p.k === 'event' && p.e.c.some((x: any) => x.fight)) { /* the investors' deadline: buy them out if you can; otherwise a careful founder takes the sale, a risky one fights the board */ const cs = p.e.c, bo = cs.findIndex((x: any) => x.buyout), se = cs.findIndex((x: any) => x.sell), fi = cs.findIndex((x: any) => x.fight); const li = cs.findIndex((x: any) => x.sme); /* a careful founder who qualifies lists and keeps the company; a risky one still fights */ act({ type: 'ev', i: bo >= 0 ? bo : style === 'risky' ? fi : style === 'diligent' ? (li >= 0 ? li : se) : Math.floor(J() * cs.length) }); continue; }
@@ -133,6 +158,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     if (state.phase === 'garage') {
       if (state.out) {
         if (opts.hire != null && !state.firstHireId && (E as any).firstHireInfo()) { act({ type: 'firstHire', i: opts.hire, on: seed % 2 === 0, t: String(state.mi) }); if (state.firstHireId) ms.hired = state.mi; }
+        if (visitor) { act({ type: 'next' }); continue; }
         const race = (E as any).raceView?.(); let id: string | undefined;
         if (race) { const ok = race.hand.filter((h: any) => h.ok), paid = ok.filter((h: any) => h.id !== 'hold'); id = style === 'lazy' ? ok[Math.floor(R() * ok.length)].id : style === 'diligent' && state.morale < 45 ? 'hold' : (paid.sort((a: any, b: any) => answers(b.id, race.now) - answers(a.id, race.now) || a.cost - b.cost)[0] || ok[0]).id; }
         act({ type: 'next', ...(id ? { id } : {}) }); continue;
@@ -144,7 +170,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       const open = card.c.map((c: any, i: number) => ({ c, i })).filter(({ c }: any) => !c.need || E.done(c.need));
       if (!open.length) { stuckAt = 'all choices locked on ' + card.id; break; }
       CASH = state.cash;
-      const sp = style === 'diligent' && process.env.SMART !== '0' ? smartPick(open.map((o: any) => o.c), open.map((_: any, j: number) => j)) : -1;
+      const sp = visitor ? decide(open.map((x: any) => String(x.c.l || '')), state) : style === 'diligent' && process.env.SMART !== '0' ? smartPick(open.map((o: any) => o.c), open.map((_: any, j: number) => j)) : -1;
       const pick = sp >= 0 ? open[sp] : style === 'risky' ? open.find(({ c }: any) => c.odds) || open[0] : open[Math.floor(R() * open.length)];
       act({ type: 'choose', i: pick.i });
       continue;
@@ -245,17 +271,17 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         }
       }
       // product launches: careful founders build the likeliest win they can afford; risky ones build anything
-      if (style !== 'lazy' && (E as any).launchInfo) { const li = (E as any).launchInfo(); if (li && !li.cur && li.list.length) { const best = [...li.list].sort((a: any, b: any) => (b.asker ? 20 : 0) + b.odds - ((a.asker ? 20 : 0) + a.odds))[0]; if (style === 'diligent' ? !holdIPO && best.odds >= 45 && state.cash > best.cost * 4 && rw > 9 : state.cash > best.cost * 1.5) { act({ type: 'launch', id: best.id }); E.bindView(state); } } }
-      if (state.fr) { for (let k = 0; k < (state.fr?.inv.length || 0); k++) { if (state.fr?.inv[k].st === 'new') act({ type: 'reach', k, on: state.fr.intros > 0 }); } if (state.fr && state.fr.sheets.length && !state.fr.dd) { const best = state.fr.sheets.map((x: any, k: number) => ({ x, k })).sort((a: any, b: any) => (b.x.pre || 0) - (a.x.pre || 0))[0]; if (style === 'risky' && !best.x.countered && !best.x.govt) act({ type: 'counter', k: best.k, v: 0 }); if (state.fr?.sheets.length) act({ type: 'sign', k: 0 }); } }
+      if (style !== 'lazy' && (E as any).launchInfo) { const li = (E as any).launchInfo(); if (li && !li.cur && li.list.length) { const best = visitor ? [...li.list].sort((a: any,b: any) => Number(!!b.asker)-Number(!!a.asker) || a.cost-b.cost)[0] : [...li.list].sort((a: any, b: any) => (b.asker ? 20 : 0) + b.odds - ((a.asker ? 20 : 0) + a.odds))[0]; if (style === 'diligent' ? !holdIPO && (visitor ? !!best.asker : best.odds >= 45) && state.cash > best.cost * 4 && rw > 9 : state.cash > best.cost * 1.5) { act({ type: 'launch', id: best.id }); E.bindView(state); } } }
+      if (state.fr) { for (let k = 0; k < (state.fr?.inv.length || 0); k++) { if (state.fr?.inv[k].st === 'new') act({ type: 'reach', k, on: state.fr.intros > 0 }); } if (state.fr && state.fr.sheets.length && !state.fr.dd) { const best = state.fr.sheets.map((x: any, k: number) => ({ x, k })).sort((a: any, b: any) => (b.x.pre || 0) - (a.x.pre || 0))[0]; if (style === 'risky' && !best.x.countered && !best.x.govt) act({ type: 'counter', k: best.k, v: 0 }); if (state.fr?.sheets.length) act({ type: 'sign', k: visitor ? best.k : 0 }); } }
       const g = E.GOALS[state.goal];
-      if (g && !state.fr && E.mrr() >= ((E as any).goalAt ? (E as any).goalAt(g) : g.at) && (!g.hq || E.hqL() >= g.hq) && state.clock >= (state.pcd || 0)) { act({ type: 'pitch' }); if (state.pending?.k === 'deck') act({ type: 'deck', i: Math.floor(R() * 3) }); continue; }
+      if ((!visitor || (reviewed.pitch !== state.mi && !state.pending)) && g && !state.fr && E.mrr() >= ((E as any).goalAt ? (E as any).goalAt(g) : g.at) && (!g.hq || E.hqL() >= g.hq) && state.clock >= (state.pcd || 0)) { reviewed.pitch = state.mi; act({ type: 'pitch' }); if (state.pending?.k === 'deck') act({ type: 'deck', i: visitor ? (state.morale >= 75 ? 2 : 0) : Math.floor(R() * 3) }); continue; }
       // compared players (tests/players.ts) run the same sensible company: a new city when home is nearly full, at most one every
       // eight months. The older rule opens one whenever 5 crore is in the bank, which ruins whoever saves money on the cards.
       const cityOK = !PICK || (state.users > E.cap() * 0.75 && (state.mi || 0) - (ms.cityMi ?? -99) >= 8 && rw > 9);
       if (!holdIPO && cityOK && state.clock >= state.cd && state.cash > 5e7 && R() < 0.3) { ms.cityMi = state.mi || 0; act({ type: 'cityMenu' }); if (state.pending?.k === 'city' && state.pending.rv.length) act({ type: 'expand', k: 0 }); continue; }
       if (state.listed && style === 'lazy' && (state.qn || 0) >= 6) { act({ type: 'retire' }); continue; }
       /* the Company page says when retiring would count as a win: a careful founder takes it, the others play on */
-      if (state.listed && style === 'diligent' && (state.qn || 0) >= 4 && (E as any).retirementPreview().win) { act({ type: 'retire' }); continue; }
+      if (!visitor && state.listed && style === 'diligent' && (state.qn || 0) >= 4 && (E as any).retirementPreview().win) { act({ type: 'retire' }); continue; }
       if (state.listed && (state.qn || 0) >= 12) { act({ type: 'retire' }); continue; }
       // A person does not look at the screen on an exact beat. With a fixed 10-second step the bot always acted at the same
       // moments of every month, and its results swung wildly on a nudge of a few seconds (careful founders: 12 of 30 wins
