@@ -40,21 +40,21 @@ test('spend ₹5 lakh on marketing: six companies, six outcomes', () => {
   const weak = run(co({ quality: 0.7 }));
   assert.ok(weak.fx.usersPct < SPEND.usersPct); assert.match(weak.note, /smaller than planned.*lets new customers down/);
   const refund = US.map((u) => run(co({ quality: 0.7 }), SPEND, u)).filter((a) => echoes(a.r).includes('refunds'));
-  assert.ok(refund.length > US.length / 2 && refund.length < US.length, 'refunds usually follow, not always'); assert.match(refund[0].note, /money back/);
+  assert.equal(refund.length, US.length); assert.match(refund[0].note, /money back/);
   // two months of runway and a spend that is most of the cash: the size is untouched, the risk is planted
   const broke = run(co({ runway: 2, cash: 900_000 }));
   assert.equal(broke.fx.usersPct, SPEND.usersPct); assert.deepEqual(echoes(broke.r), ['thin']); assert.match(broke.note, /large share of the cash/);
   // a rival slow to answer: more now, and a first-mover follow-up can come
   const first = run(co({ rival: 0.2 }));
   assert.ok(first.fx.usersPct > SPEND.usersPct); assert.match(first.note, /ZipHaat was slow to answer/);
-  assert.ok(US.some((u) => echoes(run(co({ rival: 0.2 }), SPEND, u).r).includes('firstmover')));
+  assert.ok(US.every((u) => echoes(run(co({ rival: 0.2 }), SPEND, u).r).includes('firstmover')));
   // a strong rival answers back
   assert.ok(run(co({ rival: 0.8 })).fx.usersPct < SPEND.usersPct);
   // too few people for the work: delays planted
   const thin = run(co({ support: 0.5 }));
   assert.ok(ids(thin.r).includes('stretched'));
   const late = US.map((u) => run(co({ support: 0.5 }), SPEND, u)).filter((a) => echoes(a.r).includes('strain'));
-  assert.ok(late.length > US.length / 4 && late.length < US.length); assert.match(late[0].note, /delays/);
+  assert.equal(late.length, US.length); assert.match(late[0].note, /delays/);
   // strong marketing people run it better; a big team with nobody on marketing runs it worse
   assert.ok(run(co({ marketers: 3 })).fx.usersPct > SPEND.usersPct);
   assert.ok(run(co({ marketers: 0, heads: 20 })).fx.usersPct < SPEND.usersPct);
@@ -88,7 +88,7 @@ test('cuts and treats read the team: trust softens a cut, layoffs sour a bonus',
   const CUT = { budgetPct: -50, morale: -6 }, BONUS = { cash: -300_000, morale: 8 };
   assert.ok(run(co({ care: 0.8 }), CUT).fx.morale > CUT.morale, 'a trusted founder loses less morale');
   assert.ok(run(co({ fired: 3, morale: 50 }), CUT).fx.morale < CUT.morale, 'on top of layoffs it hurts more');
-  assert.ok(US.some((u) => echoes(run(co({ morale: 35 }), CUT, u).r).includes('attrition')), 'a tired team may start leaving');
+  assert.ok(US.every((u) => echoes(run(co({ morale: 35 }), CUT, u).r).includes('attrition')), 'a tired team may start leaving');
   assert.equal(run(base, CUT).fx.budgetPct, -50);
   assert.ok(run(co({ fired: 1 }), BONUS).fx.morale < BONUS.morale); assert.match(run(co({ fired: 1 }), BONUS).note, /rang hollow/);
   assert.ok(run(co({ promise: 0.9 }), BONUS).fx.morale > BONUS.morale);
@@ -161,4 +161,11 @@ test('repeating the same push in the engine is remembered for four months, then 
   assert.ok(X.contextRead(SPEND).factors.some((f: any) => f.id === 'worn-out'));
   s.mi += 4;
   assert.equal(X.contextNow().recent.push, undefined);
+});
+
+test('the severity of an unresolved problem determines the recovery window', () => {
+  const delay = (quality: number) => run(co({ quality })).r.echoes.find(e => e.id === 'refunds')?.in;
+  assert.equal(delay(.6), 1);
+  assert.equal(delay(.7), 2);
+  assert.equal(delay(1), undefined);
 });

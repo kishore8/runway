@@ -9,7 +9,7 @@ import { crowd, traffic, frameCost } from './crowds';
 import { towerFloors } from './tower-floors';
 import { turfBattle, turfMap, turfStrip, turfVote } from './turf-screens';
 import { marketPage, marketStrip } from './market-screen';
-import { racePick, raceRoad, streetLine, streetSays } from './race-screen';
+import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
 import { cityMap } from './city-map';
@@ -10367,13 +10367,13 @@ function monthResult(o: any, action: string) {
     delta = r ? r.end - r.start : null;
   const filing = nextFiling();
   const n = o.rep.nu - (o.rep.churn || 0);
-  /* the race to the campus: what happened and the road on one side, the three ways to spend the next month on the other */
+  /* Show the commercial result alongside the month that produced it. */
   const race = raceHere();
   if (race)
     return `<div class="panel decision-card rc-panel">${decide(
       'race' + S.mi,
       `<div class="result-kicker muted">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div><h2>${esc(o.t)}</h2>${o.luck ? `<p class="story-copy">${esc(o.luck)}</p>` : ''}${streetLine(homeNow(), turfKit)}${raceRoad(race, S.co, turfKit, !!homeNow())}<p class="rc-facts">Revenue ${money(o.rep.rev)} · cash ${delta == null ? '—' : (delta > 0 ? '+' : delta < 0 ? '−' : '') + money(Math.abs(delta))} this month</p>`,
-      racePick(race, turfKit),
+      `<p class="rc-facts">${esc(race.review)}</p>${action}`,
     )}${inspectionNotice()}${o.rep.pen?.length ? `<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p: any) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
     ${filing}
     <details class="lesson rc-more" data-lesson="race-${S.mi}"><summary>More about this month</summary>${o.read ? `<section class="signs ${o.read.ok ? 'ok' : 'miss'}"><b>${esc(o.read.title)}</b><p>${esc(o.read.text)}</p>${fxChips(o.read.fx)}</section>` : ''}${fxChips(o.fx)}<p>${fmt(o.rep.nu)} new ${esc(U().toLowerCase())} · ${fmt(o.rep.churn || 0)} lost. Net profit ${r ? money(r.net) : '—'}.</p>${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}${garageTeam()}${cashLesson(r)}</details>
@@ -10530,7 +10530,7 @@ function firstReceipt() {
   <p><b>${esc(r.buyer)} paid ${money(r.paid)}</b> · 1 ${esc(r.unit)}</p>
   <p>“${esc(r.reply)}”</p></div>`;
 }
-/* the race to the campus takes the place of a plain "Next month", never of a month that already leads somewhere */
+/* Keep special story transitions clear of the monthly race summary. */
 function raceHere(): any {
   if (
     S.phase !== 'garage' ||
@@ -16471,7 +16471,7 @@ function renderModal() {
       ? `<h2>The IPO price band is set.</h2><p>Confidence ${M.conf}. ${esc(S.co)} is valued at <b>${money(v)}</b> at the issue price.</p>${(() => {
           const b = E.ipoBook && E.ipoBook(M.conf);
           return b
-            ? `<p class="${b.cov >= 1 ? '' : 'bad'}">Bankers expect the book to be <b>${b.cov.toFixed(2)} times covered</b>${b.why.length ? `, because ${esc(b.why.slice(0, 2).join(' and '))}` : ''}. ${b.cov >= 1.4 ? 'That is a strong book. Demand on the day can still fall short of the estimate, but there is room to spare.' : b.cov >= 1 ? 'It needs to be at least once covered on the day, and real demand can land below the estimate. A thin margin like this can still fail.' : 'It needs to be at least once covered: listing now will fail and cost fees. Wait, grow, and pitch better.'}</p>${b.cov < 1.4 ? `<button class="btn ${b.cov < 1 ? '' : 'alt'}" data-act="walk">Wait: try again in three months</button>` : ''}`
+            ? `<p class="${b.cov >= 1 ? '' : 'bad'}">The order book is <b>${b.cov.toFixed(2)} times covered</b>${b.why.length ? `, because ${esc(b.why.slice(0, 2).join(' and '))}` : ''}. Listing requires full subscription.</p>${b.cov < 1.4 ? `<button class="btn ${b.cov < 1 ? '' : 'alt'}" data-act="walk">Return in three months</button>` : ''}`
             : '';
         })()}<div class="choices">${[10, 20].map((p) => `<button class="btn alt" data-act="term" data-v="${p}">Offer ${p}% to the public<small>Raises ${money((v * p) / 100)}</small></button>`).join('')}</div>`
       : `<h2>Term sheet: ${money(v)} valuation</h2><p>Confidence ${M.conf}. How much of the company will you sell?</p><div class="choices">${[12, 20, 30].map((p) => `<button class="btn alt" data-act="term" data-v="${p}">Sell ${p}%<small>Raise ${money((v * p) / (100 - p))} · you keep ${Math.round(S.own * (1 - p / 100) * 10) / 10}%</small></button>`).join('')}</div><button class="btn alt" style="margin-top:10px" data-act="walk">Walk away</button>`;

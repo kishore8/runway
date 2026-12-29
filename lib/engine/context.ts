@@ -102,27 +102,20 @@ const IND: Record<string, Ind> = {
 };
 export const industryOf = (arch: string): Ind => IND[arch] || { q: 1, cap: 1, sup: 1, why: '' };
 
-/** How likely each follow-up is to be planted, so the same decision does not always come back. */
-const ECHO_P: Record<EchoId, number> = { refunds: 0.75, strain: 0.5, thin: 1, attrition: 0.65, firstmover: 0.5 };
-const ECHO_SALT: Record<EchoId, number> = { refunds: 7.13, strain: 13.37, thin: 1, attrition: 17.71, firstmover: 23.29 };
-
-/**
- * Read one decision against the company. `u` is a number in [0,1) from the game's own dice: it decides the small
- * spread on the size and which follow-ups are planted.
- */
-export function read(kind: Kind, fx: Fx, s: Situation, u: number): Read {
+/** Severity controls the time to intervene. The old draw argument is ignored for saved callers. */
+export function read(kind: Kind, fx: Fx, s: Situation, _draw?: number): Read {
   const F: Factor[] = [], E: Echo[] = [];
   const add = (id: string, m: number, why: string) => F.push({ id, m, why });
-  // each follow-up reads its own slice of the dice, so one roll does not decide them all together
-  const roll = (id: EchoId) => (u * ECHO_SALT[id] + ECHO_SALT[id] * 0.137) % 1 < ECHO_P[id];
-  const echo = (id: EchoId, months: number) => { if (roll(id) && !E.some((e) => e.id === id)) E.push({ id, in: months }); };
+  const echo = (id: EchoId, months: number) => {
+    if (!E.some(e => e.id === id)) E.push({ id, in: months });
+  };
   const again = s.recent[kind] || 0;
 
   if (kind === 'push') {
     // product
     if (s.quality >= 1.05 && s.hype < 45) add('hidden-gem', 1.25, 'the product is good and few people had heard of it');
-    else if (s.quality < 0.78) { add('weak-product', 0.8, 'the product lets new customers down'); echo('refunds', u < 0.5 ? 1 : 2); }
-    if (s.support < 0.6 || s.full > 0.97) { add('stretched', 0.9, s.full > 0.97 ? 'you were already full' : 'support was already behind'); echo('strain', u < 0.5 ? 1 : 2); }
+    else if (s.quality < 0.78) { add('weak-product', 0.8, 'the product lets new customers down'); echo('refunds', s.quality < 0.65 ? 1 : 2); }
+    if (s.support < 0.6 || s.full > 0.97) { add('stretched', 0.9, s.full > 0.97 ? 'you were already full' : 'support was already behind'); echo('strain', s.support < 0.4 || s.full > 1 ? 1 : 2); }
     if (s.lead) add('lead', 1.1, 'an experienced marketer has the team’s trust');
     if (s.launchWindow) { add('launch-window', 1.09, 'you can reach buyers before a rival copies your launch'); echo('firstmover', 2); }
     if ((s.inflation ?? 1) > 1.01) add('prices', Math.max(.82,1/(s.inflation || 1)), 'prices are rising, so buyers have less to spend');
@@ -147,7 +140,7 @@ export function read(kind: Kind, fx: Fx, s: Situation, u: number): Read {
     if (s.fired >= 2) add('after-layoffs', 1.25, 'it came on top of the layoffs');
     if (s.care > 0.68 || s.morale >= 72) add('trusted', 0.7, 'the team trusts you');
     else if (s.runway < 4) add('needed', 0.8, 'everyone could see why it was needed');
-    if (s.morale < 45) echo('attrition', u < 0.5 ? 2 : 3);
+    if (s.morale < 45) echo('attrition', s.morale < 30 ? 2 : 3);
   } else {
     if (s.fired >= 1) add('hollow', 0.6, 'it rang hollow so soon after letting people go');
     else if (s.promise > 0.68) add('believed', 1.1, 'you keep your word, so people believed it');

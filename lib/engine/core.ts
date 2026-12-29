@@ -6190,10 +6190,12 @@ function pick0(c: any) {
   S.style = S.style || { risk: 0, safe: 0 };
   S.style[c.odds ? 'risk' : 'safe']++;
   if (S.clim) {
-    /* the track record: careful choices in an area make later risks there go better; gambles make them worse */ const d =
-        choiceDomain(c),
-      R = (S.rec = S.rec || {});
-    R[d] = Math.max(-1, Math.min(1, Math.round(((R[d] || 0) * 0.85 + (c.odds ? -0.12 : 0.15)) * 100) / 100));
+    // Remember delivery in this domain. Passing on a decision cannot build expertise.
+    const d = choiceDomain(c),
+      R = (S.rec = S.rec || {}),
+      delivered = c.odds ? clears(quote?.p ?? c.odds) : null;
+    if (delivered !== null || Object.values(c.fx || {}).some((v) => typeof v === 'number' && v > 0))
+      R[d] = Math.max(-1, Math.min(1, Math.round((prior * 0.85 + (delivered === null ? 0.05 : delivered ? 0.12 : -0.12)) * 100) / 100));
   }
   if (c.odds) {
     const o = quote,
@@ -8644,7 +8646,7 @@ function KAPI() {
   return {
     slots: () => (flagship() ? 2 : 1),
     fast: () => (flagship() ? 0.75 : 1),
-    rnd: () => (flagship() ? 0.08 : 0) - 0.1 * dda() + 0.04 * (S.campus?.research || 0),
+    rnd: () => (flagship() ? 0.08 : 0) + 0.04 * (S.campus?.research || 0),
     arch: ARCH(),
     sector: S.sector,
     ctry: CTRY,
@@ -9667,7 +9669,7 @@ function hqEvent__() {
               Math.min(5, rMult(GOALS[gi]) * 0.32) *
               eq.m *
               clim().fm *
-              (0.95 + rng() * 0.1),
+              (1 + Math.max(-0.05, Math.min(0.05, g / 2))),
           )
         : Math.round(arr() * (6 + rnd(8))),
       r = ACQ[rnd(ACQ.length)];
@@ -9888,7 +9890,7 @@ function exitOpen__() {
     offers.push({
       kind: 'strategic',
       buyer: acq,
-      val: Math.round(base * xq.m * (0.95 + rng() * 0.1)),
+      val: Math.round(base * xq.m * (1 + Math.max(-0.05, Math.min(0.05, (mom() || 0) / 2)))),
       earn: 0.2,
       st: 'open',
       d: 'A big company in your space. Pays a premium for your growth, with part of the price paid later if you hit targets.',
@@ -9897,7 +9899,7 @@ function exitOpen__() {
     offers.push({
       kind: 'pe',
       buyer: pl[rnd(pl.length)],
-      val: Math.round(base * (weak ? 0.35 : 0.55) * xq.m * (0.95 + rng() * 0.1)),
+      val: Math.round(base * (weak ? 0.35 : 0.55) * xq.m),
       earn: 0,
       st: 'open',
       d: 'A private equity fund. Buys for cash at a lower price and cuts costs to make it profitable.' + qualTxt(xq),
@@ -9906,7 +9908,7 @@ function exitOpen__() {
     offers.push({
       kind: 'acqhire',
       buyer: acq,
-      val: Math.round(team * 6000000 * (0.8 + rng() * 0.4)),
+      val: Math.round(team * 6000000 * (0.8 + clamp(S.morale) / 250)),
       earn: 0,
       st: 'open',
       d: 'Mostly wants your team. Small price, but everyone gets a job and you join as a director.',
@@ -10357,10 +10359,6 @@ function rememberDecision(s: CX.Situation, read: CX.Read, title: string, pick: s
     });
   }
 }
-function campaignRoll() {
-  const X = (S.cx = S.cx || { h: [], q: [], n: 0 });
-  return (hh('cx', S.mi * 131 + (X.n = (X.n || 0) + 1)) % 1000) / 1000;
-}
 export function campaignOutlook(r: any, city: boolean) {
   const s = cxNow(),
     power = attackP(),
@@ -10394,7 +10392,7 @@ export function campaignOutlook(r: any, city: boolean) {
 function wonCampaign(r: any, plan: ReturnType<typeof campaignOutlook>, city: boolean) {
   const { gain, snapshot: s } = plan;
   if (!S.clim || gain < 1) return;
-  const read = CX.read('push', { cash: -r.cost, users: gain }, s, campaignRoll());
+  const read = CX.read('push', { cash: -r.cost, users: gain }, s);
   rememberDecision(s, read, r.n, (city ? 'Launch in ' : 'Compete with ') + r.n, Math.min(r.cost, gain * unitPrice()));
 }
 // Monthly ads use the market's own price, product elasticity and share. Apply
@@ -10417,7 +10415,7 @@ function paidMonth() {
   const s = cxNow();
   // Partial months contribute proportionally. A tiny test cannot plant a company-wide consequence.
   if (month.customers < Math.max(1, S.users * 0.005) && month.spent < Math.max(1000, s.cash * 0.05)) return;
-  const read = CX.read('push', { cash: -month.spent, users: month.customers }, s, campaignRoll());
+  const read = CX.read('push', { cash: -month.spent, users: month.customers }, s);
   rememberDecision(
     s,
     read,
@@ -10524,7 +10522,7 @@ function cxFx0(fx: any, c: any, title: any) {
   const kind = situationKind(fx, c);
   if (!kind) return { fx: out, note: '' };
   const s = cxNow(),
-    R = CX.read(kind, fx, s, campaignRoll());
+    R = CX.read(kind, fx, s);
   rememberDecision(s, R, title, c?.l, CX.costOf(fx, s.cash));
   return { fx: CX.applyTo(out, R), note: CX.say(R) };
 }
@@ -11607,8 +11605,26 @@ export function pitchOutlook(i: number): STANCE.Outlook | null {
   return STANCE.outlook(k, { s: pitchStrength(q), focus: M.partner?.focus, word: hv('promise'), morale: S.morale });
 }
 /* the meeting worked: promises made in it are remembered, and the weak spots you admitted are in the price */
-function pitchClosed() {
-  for (const l of M.vows || []) laterAdd({ l, later: 'pitchPromise' }, true);
+function investorNumbers() {
+  const e = econ();
+  return {
+    sales: mrr(), burn: netBurn(), churn: e.churn, discount: lev().disc || 0,
+    concentration: Math.max(0, ...(S.accts || []).map((a: any) => a.share || 0)),
+    launches: S.launched?.length || 0, payback: e.payback,
+  };
+}
+function pitchClosed(vows: any[]) {
+  for (const vow of vows || []) {
+    const l = typeof vow === 'string' ? vow : vow.l;
+    const target = vow.key && promiseTarget(vow.key, investorNumbers());
+    if (!target) {
+      laterAdd({ l, later: 'pitchPromise' }, true);
+      continue;
+    }
+    const at = (S.mi || 0) + target.months;
+    (S.later ||= []).push({ k: 'pitchPromise', l, at, target });
+    log(`Investor commitment due ${dstr(at)}: ${l}`);
+  }
 }
 function pickQs(all: any) {
   all = all.map((q: any) =>
@@ -11666,7 +11682,7 @@ function pitchAns__(i: any) {
       S.morale = clamp(S.morale + o.morale);
       extra = `, ${o.morale} morale`;
     }
-    if (a[2] === 'promise') (M.vows = M.vows || []).push(a[0]);
+    if (a[2] === 'promise') (M.vows = M.vows || []).push({ key: q.k, l: a[0] });
   } else if (a[2] === 'team') d = judge('team');
   else if (a[2] === 'hype') d = S.clim ? judge('growth') : Math.round(S.hype / 4) - 5;
   else if (typeof a[2] === 'string') {
@@ -11681,7 +11697,6 @@ function pitchAns__(i: any) {
   if (M.step >= M.qs.length) {
     M.val = Math.round(arr() * rMult(M.g) * (0.6 + M.conf / 100) * finM() * (1 - (M.cut || 0) / 100));
     M.k = M.conf < 35 ? 'pitchfail' : 'term';
-    if (M.k === 'term') pitchClosed();
     if (M.k === 'pitchfail') {
       S.pcd = S.clock + 60;
       log(`${M.g.n} pitch: no term sheet.`, 'bad');
@@ -11839,12 +11854,7 @@ function takeTerm(p: any) {
   /* listing day can go wrong: in a weak market or with losses, the book doesn't fill and the IPO is pulled */
   if (g.ipo && S.clim) {
     const bk = ipoBook(M.conf);
-    /* the book shown is the bankers' estimate: real demand on the day lands anywhere from about 72% to 112% of it */ /* a good day can lift a covered book, never rescue an uncovered one */ const roll =
-        0.72 + dice('listing') * 0.4,
-      day = Math.round(bk.cov * (bk.cov < 1 ? Math.min(1, roll) : roll) * 100) / 100;
-    if (day < 1) {
-      if (bk.cov >= 1) bk.why = ['investors got nervous on the day'];
-      bk.cov = day;
+    if (bk.cov < 1) {
       const fee = Math.max(500000, Math.round(arr() * 0.025));
       S.cash -= OUT(fee, 'legal', 'IPO pulled: bankers and listing costs');
       S.pcd = S.clock + 2160;
@@ -11860,6 +11870,7 @@ function takeTerm(p: any) {
       return;
     }
   }
+  pitchClosed(M.vows);
   if (g.ipo) {
     S.cash += IN(Math.round((v * p) / 100), 'fund', 'IPO: new shares sold');
     S.fin.cur.raised += Math.round((v * p) / 100);
@@ -12041,6 +12052,8 @@ function syncOwn() {
 function dilute(f: any) {
   S.cap.forEach((x: any) => (x.p = x.p * (1 - f)));
 }
+import { investorReview, termPressure, promiseTarget, reviewTarget } from './investor-review.ts';
+
 function fitScore(x: any) {
   const inv = INVD(x.id),
     g = mom() || 0,
@@ -12239,7 +12252,7 @@ function makeSheet__(id: any, conf: any) {
   }
   const evidence = podcastEvidence(S.latestEpisode, S.mi),
     history = Growth.commitment(S);
-  const h = rng(),
+  const h = termPressure(conf, runwayM(), comp, S.fr.lead === inv.likes, S.ap > 0),
     pre = Math.round(
       arr() *
         rMult(g) *
@@ -12249,9 +12262,9 @@ function makeSheet__(id: any, conf: any) {
         (evidence ? 1 + evidence.pct / 100 : 1) *
         (1 + (S.boardConf || 0) / 200) *
         (1 + comp * 0.08) *
-        (0.85 + h * 0.4),
+        (1.15 - h * 0.2),
     ),
-    dil = inv.t === 'angel' && S.fr.g === 0 ? 0.04 + rng() * 0.05 : 0.12 + rng() * 0.12;
+    dil = inv.t === 'angel' && S.fr.g === 0 ? 0.04 + h * 0.05 : 0.12 + h * 0.12;
   return {
     id,
     pre,
@@ -12263,7 +12276,7 @@ function makeSheet__(id: any, conf: any) {
     part: h > 0.6 ? 1 : 0,
     ratchet: h > 0.72 ? 'full' : 'broad',
     board: inv.t === 'angel' ? 0 : 1,
-    esop: [5, 10, 15][Math.floor(rng() * 3)],
+    esop: h > 0.7 ? 15 : h < 0.35 ? 5 : 10,
     proRata: inv.t === 'angel' ? 0 : 1,
     foreign: inv.foreign ? 1 : 0,
     countered: 0,
@@ -12290,8 +12303,8 @@ function partnerDone() {
     return;
   }
   x.st = 'sheet';
-  pitchClosed();
-  const sh = makeSheet(x.id, M.conf);
+  const sh: any = makeSheet(x.id, M.conf);
+  if (M.vows?.length) sh.vows = M.vows;
   if (M.cut && sh.pre) {
     sh.pre = Math.round(sh.pre * (1 - M.cut / 100));
     sh.amt = Math.round(sh.amt * (1 - M.cut / 100));
@@ -12460,8 +12473,6 @@ export function bootInfo(): any {
   return g ? { n: g.n, own: S.own } : null;
 }
 function closeRound__() {
-  S.lastRoundAt = S.mi || 0;
-  if (S.firstRaiseAt == null) S.firstRaiseAt = S.mi || 0;
   const f = S.fr,
     sh = f.dd.sheet,
     g = GOALS[f.g],
@@ -12490,6 +12501,9 @@ function closeRound__() {
       return;
     }
   }
+  S.lastRoundAt = S.mi || 0;
+  if (S.firstRaiseAt == null) S.firstRaiseAt = S.mi || 0;
+  pitchClosed(sh.vows);
   capInit();
   const amt = sh.amt;
   let down = false;
@@ -12603,18 +12617,19 @@ function tickRaise__() {
     if ((x.st === 'asked' || x.st === 'meeting') && S.clock >= x.at) {
       const inv = INVD(x.id),
         s = fitScore(x);
+      const evidence = investorReview(S.fr.lead === inv.likes, s, S.accts || [], econ().churn, S.users);
       if (x.st === 'asked') {
-        if (rng() * 100 < s + 12) {
+        if (evidence.meeting) {
           x.st = 'meeting';
-          x.at = S.clock + 25 + rnd(20);
+          x.at = S.clock + (x.warm ? 25 : 40);
           log(`${inv.n} took a first meeting.`, 'good');
           toast(`${inv.n} wants a meeting`);
         } else {
           x.st = 'pass';
-          x.why = x.warm ? 'Said it is too early for them' : 'Never replied';
+          x.why = evidence.reason;
           log(`${inv.n}: ${x.why.toLowerCase()}.`);
         }
-      } else if (!x.calls && !S.fr.callsN && rng() < 0.35) {
+      } else if (!x.calls && !S.fr.callsN && evidence.references) {
         x.calls = 1;
         S.fr.callsN = 1;
         x.at = S.clock + 8;
@@ -12625,35 +12640,35 @@ function tickRaise__() {
             text: 'Before their partner meeting, an associate wants to speak to five of your customers this week.',
             c: [
               {
-                l: 'Line up five happy customers',
+                l: 'Arrange the calls ourselves',
                 fx: { morale: -2 },
-                fr: { id: x.id, d: 12 },
-                t: 'A week of chasing customers wears the team out, but the calls go well. One customer calls you "indispensable", and the associate takes notes.',
+                fr: { id: x.id, d: evidence.curated },
+                t: evidence.curated > 0 ? 'Your references describe why they stayed. The team spent the week arranging calls.' : 'Even the customers you chose flagged recurring problems.',
               },
               {
-                l: 'Share your customer list and let them pick',
-                odds: 0.6,
-                win: { fx: {}, fr: { id: x.id, d: 20 }, t: 'They pick at random and still hear great things.' },
-                lose: { fx: {}, fr: { id: x.id, d: -20 }, t: 'They found the one unhappy customer.' },
-              },
-              {
-                l: 'Decline: "We protect our customers\' time"',
+                l: 'Let the associate choose the five',
                 fx: {},
-                fr: { id: x.id, d: -15 },
-                t: 'They note it. Their enthusiasm cools.',
+                fr: { id: x.id, d: evidence.open },
+                t: evidence.feedback,
+              },
+              {
+                l: 'Send anonymised retention figures',
+                fx: {},
+                fr: { id: x.id, d: evidence.summary },
+                t: evidence.summary > 0 ? 'The retention numbers stand up to scrutiny.' : 'The figures leave questions about repeat use.',
               },
             ],
           },
         });
         return;
-      } else if (rng() * 100 < s) {
+      } else if (evidence.partner) {
         x.st = 'partner';
         setM(partnerPitch(x));
         return;
       } else {
         x.st = 'pass';
-        x.why = 'Passed after the first meeting';
-        log(`${inv.n} passed after the first meeting.`, 'bad');
+        x.why = evidence.reason;
+        log(`${inv.n} passed. ${x.why}`, 'bad');
       }
     }
   }
@@ -16869,13 +16884,17 @@ function laterStep() {
   const due = (S.later || []).findIndex((x: any) => x.at <= (S.mi || 0));
   if (due >= 0) {
     const x: any = S.later.splice(due, 1)[0],
-      L = (LATER as any)[x.k];
+      result = x.target ? reviewTarget(x.target, investorNumbers()) : null,
+      L = result?.kept
+        ? { title: 'You kept your promise', text: 'The figures met the commitment.', from: 'Your lead investor', fx: () => ({ boardConf: 3, morale: 2 }) }
+        : (LATER as any)[x.k];
     if (L) {
       const fx = L.fx(arr()),
         c0 = S.cash,
         u0 = S.users,
         m0 = S.morale;
-      const text = `Because you chose "${x.l || x.k}": ` + L.text;
+      const text = `Because you chose "${x.l || x.k}": ` + L.text +
+        (result ? ` Measured ${x.target.metric} ${Number(result.actual.toFixed(3))} against ${Number(x.target.limit.toFixed(3))}.` : '');
       ap(fx, L.title);
       trailPush('It came back: ' + L.title, 'later', S.cash - c0, S.users - u0, S.morale - m0);
       log(`${L.title}: ${text}`, fx.cash < 0 || fx.hype < 0 || fx.usersPct < 0 ? 'bad' : 'good');
