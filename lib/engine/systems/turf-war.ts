@@ -65,7 +65,19 @@ const front = (c: string): Front | null => {
 };
 const fronts = () => [S.city, ...Object.keys(S.fronts || {})].map(front).filter(Boolean) as Front[];
 const foe = (f: Front): Foes.Foe => (f.home ? S.rival : f.t.foe) || { n: 'Your rival', str: 0.3 };
-const nameOf = (f: Front, id: string) => Turf.districtOf(f.c, id)?.n || id;
+// Stable ids preserve existing saves. Online businesses compete for cohorts sourced from each office.
+const cohorts: Record<string,string[]> = {
+  saas:['Startups','Agencies','Retail teams','Finance','Health teams','Logistics','Enterprise','Education'],
+  aiglobal:['US boutiques','US chains','Agencies','Apparel','Home goods','Electronics','Beauty','Wholesale'],
+  gaming:['Casual','Competitive','Creators','Guilds','Streamers','Collectors','Speedrunners','Social'],
+  edtech:['Schools','Colleges','Test prep','Career switch','Languages','Certification','Tutoring','Corporate'],
+  insure:['Families','Employees','First policy','Self-employed','Retirees','Small firms','Renewals','Savers'],
+};
+const marketName = (city:string,id:string) => {
+  const index = Turf.CITIES[city]?.findIndex(x=>x.id===id) ?? -1;
+  return cohorts[S.sector]?.[index] || Turf.districtOf(city,id)?.n || id;
+};
+const nameOf = (f: Front, id: string) => marketName(f.c,id);
 /** How good the company truly is, 0 to 100, at each thing a district can care about. */
 export function turfStrength(c = S.city): Turf.Strength {
   const L = lev(),
@@ -153,23 +165,21 @@ export function turfMonth__() {
   else if (S.turf && Turf.spread(S.turf) > (S.turf.n ?? 8)) wider(Turf.spread(S.turf), true);
   /* months of bad service reach the board only once the company is big enough to have one that worries */
   if (Turf.full(S.turf)) neglected(S.turf);
-  for (const f of fronts()) if (!(f.t.peace && f.t.peace > mi)) drift(f);
-  if (S.turf && S.turf.wins + S.turf.losses >= 1) takeOver();
+  for (const f of fronts()) if (!f.t.b && !(f.t.peace && f.t.peace > mi)) drift(f);
+  if (S.turf && S.turf.wins + S.turf.losses + (S.turf.contested || 0) >= 1) takeOver();
   tricks();
   answerBack();
   /* one more city at a time, once home has been fought over for a while */
-  if (S.turf && Turf.full(S.turf) && S.turf.wins + S.turf.losses >= 2 && mi - (S.frontAt ?? -99) >= 4) {
+  if (S.turf && Turf.full(S.turf) && S.turf.wins + S.turf.losses + (S.turf.contested || 0) >= 2 && mi - (S.frontAt ?? -99) >= 4) {
     const c = (S.cities || []).find((x: string) => x !== S.city && !front(x) && Turf.has(x) && cityL(x) >= BRANCH.office);
     if (c) begin(c);
   }
-  /* never two showdowns in one month: the one that has waited longest goes first, home before a branch */
-  const open = fronts();
-  if (open.some((f) => f.t.b || f.t.due)) return;
-  const next = open.filter((f) => mi >= f.t.at).sort((a, b) => a.t.at - b.t.at || Number(b.home) - Number(a.home))[0];
-  if (next) next.t.due = 1;
-  for (const f of open)
-    if (mi === f.t.at - 1 && f !== next)
-      log(`${foe(f).n} will come for ${nameOf(f, f.t.next)}${f.home ? '' : `, ${f.c},`} next month. It starts with ${rivalAction(f.t.plan[0]).a}.`, 'bad');
+  for (const f of fronts()) {
+    const t = f.t;
+    if (t.b || (t.peace && t.peace > mi)) continue;
+    if (mi >= t.at || t.due) reviewMarket(f,mi);
+    else if (crowned(f)) Turf.nextMarket(t,f.c,turfStrength(f.c),might(f));
+  }
 }
 const REAL = 'It is a company built by another player, and it fights the way its founder does.';
 /** A real founder's company takes the invented rival's place, as soon as the server knows a fair one and the fight has
@@ -188,16 +198,17 @@ function takeOver() {
 function wider(n: number, theirs = false) {
   const f = front(S.city)!,
     swept = theirs && Turf.count(f.t, 'you') >= (f.t.n ?? 8),
-    more = Turf.grow(f.t, f.c, n, turfStrength(), might(f), rng);
+    more = Turf.grow(f.t, f.c, n, turfStrength(), might(f), () => .5);
   if (!more.length) return;
-  const names = more.map((d) => d.n).join(' and ');
+  Turf.introduceMarkets(f.t,more.map(d=>d.id));
+  const names = more.map((d) => nameOf(f,d.id)).join(' and ');
   if (n < 8) takeOver();
-  log(swept ? `You hold every district you fought for, so ${S.rival.n} has opened in ${names}.` : theirs ? `${S.rival.n} has opened in ${names}. The fight has a new front, whatever the size of your headquarters.` : `Your headquarters has grown, and so has the fight: ${names} ${more.length === 1 ? 'is' : 'are'} in play now.`, theirs ? 'bad' : 'good');
-  if (theirs) inboxAdd({ title: `${S.rival.n} has opened in ${names}`, from: S.rival.n, text: swept ? `Keep those streets. We found a better one: ${names}. Come and see it before everybody there knows our name.` : `We did not wait for you to finish your building. We are in ${names} now, and it is going well.` });
+  log(swept ? `You lead every active market, so ${S.rival.n} has opened in ${names}.` : theirs ? `${S.rival.n} has opened in ${names}. The fight has a new front, whatever the size of your headquarters.` : `Your headquarters has grown, and so has the fight: ${names} ${more.length === 1 ? 'is' : 'are'} in play now.`, theirs ? 'bad' : 'good');
+  if (theirs) inboxAdd({ title: `${S.rival.n} has opened in ${names}`, from: S.rival.n, text: swept ? `Keep those accounts. We found another market: ${names}. Come and see it before everybody there knows our name.` : `We did not wait for you to finish your building. We are in ${names} now, and it is going well.` });
   if (n < 8) return;
   takeOver();
-  inboxAdd({ title: `${S.rival.n} wants all of ${f.c}`, from: S.rival.n, text: `So the tower is finished. It is a good tower. You can see every district we are about to take from the top of it.${S.rival.real ? ` (${REAL})` : ''}` });
-  celebrate('turf', `All of ${f.c} is in play`, `Eight districts. Hold them all and ${S.rival.n} is gone.`);
+  inboxAdd({ title: `${S.rival.n} wants all of ${f.c}`, from: S.rival.n, text: `So the tower is finished. It is a good tower. We now compete for all eight markets.${S.rival.real ? ` (${REAL})` : ''}` });
+  celebrate('turf', `All of ${f.c} is in play`, `All eight markets are open.`);
 }
 function begin(c: string, n0 = 8) {
   const mi = S.mi || 0,
@@ -207,7 +218,7 @@ function begin(c: string, n0 = 8) {
     n = Math.max(n0, had.length);
   const x: Foes.Foe = home ? S.rival : newFoe(c, 0.3 + rng() * 0.2);
   const who = home ? S.rival.n : x.n,
-    t = Turf.open(c, turfStrength(c), (d) => Foes.mightAt({ ...x, str: x.str || 0.3 }, d), mi, rng, x.real?.moves, home ? n : 8, Object.fromEntries(had.map((s) => [s.id, Home.carry(s)])));
+    t = Turf.open(c, turfStrength(c), (d) => Foes.mightAt({ ...x, str: x.str || 0.3 }, d), mi, () => .5, x.real?.moves, home ? n : 8, Object.fromEntries(had.map((s) => [s.id, Home.carry(s)])));
   if (home) {
     S.turf = t;
     delete S.home;
@@ -218,19 +229,21 @@ function begin(c: string, n0 = 8) {
     S.frontAt = mi;
   }
   const f = front(c)!;
-  const names = Turf.inPlay(t, c).map((d) => d.n),
+  Turf.introduceMarkets(t,Object.keys(t.d).filter(id=>!had.some(h=>h.id===id)));
+  Turf.nextMarket(t,c,turfStrength(c),might(f));
+  const names = Turf.inPlay(t,c).map(d=>nameOf(f,d.id)),
     small = home && n < 8;
   log(home ? (small ? `${who} has noticed your headquarters: the fight for ${c} begins with ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}.` : `Your headquarters is finished. ${who} has noticed: the fight for ${c} begins.`) : `${who} rules ${c}, and has noticed your office there. A second fight begins.`, 'good');
   inboxAdd({
     title: had.length ? `${who} knows where you moved` : small ? `${who} saw your new sign` : `${who} wants ${c}`,
     from: who,
-    text: had.length
+    text: cohorts[S.sector] ? `We serve ${market().audience} too. Our next campaign is aimed at ${nameOf(f,t.next)}.` : had.length
       ? `So you have a campus now. We remember ${nameOf(f, had[0].id)}. You hold ${Turf.count(t, 'you')} of the ${names.length} districts we are both in, and we hold ${Turf.count(t, 'rival')}. We start with ${nameOf(f, t.next)}. As you grow, so will this.`
       : small
       ? `A campus already. We are in ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} too. We are competing for ${market().audience}. We start with ${nameOf(f, t.next)}. As you grow, so will this.`
       : `${home ? 'Nice tower. We can see it from every district we are about to take.' : `We heard you were somebody in ${S.city}. This is ${c}.`} You hold ${Turf.count(t, 'you')} of the eight, we hold ${Turf.count(t, 'rival')}, and nobody owns the rest yet. We start with ${nameOf(f, t.next)}.${x.real ? ` (${REAL})` : ''}`,
   });
-  celebrate('turf', `The fight for ${c}`, small ? `${n === 2 ? 'Two' : n === 3 ? 'Three' : n === 4 ? 'Four' : n === 5 ? 'Five' : 'Six'} districts to begin with. More with every headquarters level.` : `Eight districts. ${who} wants all of them.`);
+  celebrate('turf', `Market share · ${c}`, `${names.length} markets. You and ${who} compete for ${market().audience}.`);
 }
 function neglected(t: Turf.Turf) {
   const health = opsNow().h,
@@ -251,12 +264,12 @@ function neglected(t: Turf.Turf) {
 }
 function drift(f: Front) {
   let shown = 0;
-  for (const c of Turf.month(f.t, f.c, turfStrength(f.c), might(f))) {
+  for (const c of Turf.closeMarkets(f.t, f.c, S.mi || 0, turfStrength(f.c), might(f), Math.round(lift(leader())*100))) {
     if (c.to === 'rival') hit({ users: -1.5 * exposure(S.sector) }, f.home);
     else if (c.to === 'you') hit({ users: exposure(S.sector) }, f.home);
     if (c.to === 'open' || shown++ > (f.home ? 1 : 0)) continue;
     const d = Turf.districtOf(f.c, c.id)!,
-      where = f.home ? d.n : `${d.n}, ${f.c},`;
+      where = f.home ? nameOf(f,d.id) : `${nameOf(f,d.id)}, ${f.c},`;
     log(
       c.to === 'you'
         ? `${where} is yours. They wanted ${market().focus[d.f]}, and you had it.`
@@ -264,13 +277,41 @@ function drift(f: Front) {
       c.to === 'you' ? 'good' : 'bad',
     );
   }
+}
+/** Scheduled reviews record the standing already earned in monthly operations. */
+function reviewMarket(f: Front, mi: number) {
+  const {t,c} = f, id = t.next, r = foe(f), share = Math.round(t.d[id]), held = t.held[id];
+  const h = t.history?.[id];
+  const reason = h ? market().focus[h.focus] + ' · ' + (h.delta > 0 ? '+' : '') + h.delta + ' pp this month' : '';
+  t.review = {mi,id,held,share,reason};
+  delete t.due;
+  delete t.chest;
+  delete t.ready;
+  if (held === 'you') {
+    t.wins++; t.beat++; t.row=Math.max(1,t.row+1);
+    S.trophies = (S.trophies || 0) + 10;
+    stat('turfWin');
+  } else if (held === 'rival') {
+    t.losses++; t.row=Math.min(-1,t.row-1);
+    stat('turfLoss');
+  } else { t.row=0; t.contested=(t.contested||0)+1; }
+  if (held !== 'open' && r.real) emit({t:'foe',to:r.real.id,won:held==='rival',c,d:id});
+  log(`${nameOf(f,id)} · ${share}% share · ${held==='open'?'contested':held==='you'?'you lead':r.n+' leads'}. ${reason}`,
+    held==='open'?'':held==='you'?'good':'bad');
+  t.at = mi + (f.home ? Turf.EVERY : BRANCH.every);
   crowned(f);
+  Turf.nextMarket(t,c,turfStrength(c),might(f));
 }
 /* every district held: this rival is done, and the next one is better */
 function crowned(f: Front) {
   const t = f.t,
     old = foe(f).n;
-  if (!Turf.crown(t, f.c, rng)) return false;
+  // The next rival enters where our existing share is weakest.
+  const markets = Turf.inPlay(t,f.c);
+  const weakest = markets.reduce((a,b)=>t.d[a.id]<=t.d[b.id]?a:b);
+  if (!Turf.crown(t, f.c, () => markets.indexOf(weakest)/markets.length)) return false;
+  delete t.history;
+  delete t.review;
   if (f.home) giantGone();
   /* a friend who is beaten stays beaten for a year; then they can try again */
   if (f.home && S.rival.fr) S.frOut = { n: S.rival.n, until: (S.mi || 0) + AWAY };
@@ -295,11 +336,11 @@ export function turfOpen__() {
     snd('bad');
     return true;
   }
-  const f = fronts().find((x) => x.t.b) || fronts().find((x) => x.t.due);
+  const f = fronts().find((x) => x.t.b);
   if (!f) return false;
   delete f.t.due;
   /* a showdown that was left open comes back where it stopped */
-  f.t.b = f.t.b || Turf.start(f.t, f.c, rng);
+  // Only an unfinished battle from a previous version uses this route.
   setM({ k: 'turf', mi: S.mi || 0, c: f.c });
   snd('raid');
   return true;
@@ -396,11 +437,11 @@ function requirement(f: Front, id: FounderMove) {
 function moveBar(f: Front, id: FounderMove): string {
   const t = f.t,
     mi = S.mi || 0;
-  if (t.fm === t.at) return 'You have made your move for this showdown.';
+  if (t.fm === t.at) return 'You have already used this period’s founder action.';
   if (t.peace && t.peace > mi) return 'You are at peace here for now.';
-  if (t.b || t.due || mi >= t.at) return 'The showdown is already here.';
-  if (id === 'peace' && t.wins + t.losses < 1) return 'They will not talk before you have met in a showdown.';
-  if (id === 'buy' && (Turf.count(t, 'you') < BUY_AT || t.beat < 1)) return `They will not sell until you hold ${BUY_AT} districts and have beaten them once.`;
+  if (t.b || t.due || mi >= t.at) return 'The market review is due.';
+  if (id === 'peace' && t.wins + t.losses < 1) return 'They will not talk until one of you leads a market at review.';
+  if (id === 'buy' && (Turf.count(t, 'you') < BUY_AT || t.beat < 1)) return `They will not sell until you hold ${BUY_AT} districts and have led a market at review.`;
   if (id === 'chest' && (S.own || 0) < 12) return 'You have too little of the company left to give away.';
   const need = requirement(f, id);
   if (need && !need.ready) return need.label;
@@ -525,12 +566,12 @@ export function fightNext() {
   const t: Turf.Turf | null = S.turf;
   if (!t || t.b || S.phase !== 'hq' || (t.peace && t.peace > (S.mi || 0)) || !(t.due || t.at - (S.mi || 0) <= 1)) return null;
   const x = Turf.districtOf(S.city, t.next);
-  return x ? { rival: S.rival?.n || 'Your rival', at: x.n, wants: x.f, word: market().focus[x.f], share: t.d[t.next] ?? 50 } : null;
+  return x ? { rival: S.rival?.n || 'Your rival', at: marketName(S.city,x.id), wants: x.f, word: market().focus[x.f], share: t.d[t.next] ?? 50 } : null;
 }
 const priceNow = () => ({ price: lev().price, disc: lev().disc || 0 });
 const home = () => (S?.turf && S.phase === 'hq' ? (S.turf as Turf.Turf) : null);
 /** Districts in play that want this, the one the rival comes for next first. */
-const wanting = (t: Turf.Turf, f: Turf.Focus) => Turf.inPlay(t, S.city).filter((x) => x.f === f).sort((a, b) => Number(b.id === t.next) - Number(a.id === t.next)).map((x) => x.n);
+const wanting = (t: Turf.Turf, f: Turf.Focus) => Turf.inPlay(t, S.city).filter((x) => x.f === f).sort((a, b) => Number(b.id === t.next) - Number(a.id === t.next)).map((x) => marketName(S.city,x.id));
 const few = (l: string[]) => (l.length > 1 ? `${l[0]} and ${l.length === 2 ? l[1] : `${l.length - 1} more`}` : l[0]);
 /** Puts pushes on the map and remembers them. Returns the ones a district in play cared about. */
 export function push(list: Link.Push[], by: Link.By, title: string): Link.Moved[] {
@@ -581,7 +622,7 @@ export function fightSides(c: any, m?: any): { pro: string[]; con: string[] } {
 /** For the buildings list: the districts the next headquarters level brings in. */
 export function turfOpens(lvl: number): string[] {
   const t = home();
-  return t ? Turf.CITIES[S.city].slice(t.n ?? 8, Turf.OPENS[lvl] || 0).map((x) => x.n) : [];
+  return t ? Turf.CITIES[S.city].slice(t.n ?? 8, Turf.OPENS[lvl] || 0).map((x) => marketName(S.city,x.id)) : [];
 }
 
 /* ---- copies of other players' companies ---- */
@@ -674,12 +715,16 @@ export function turfView(city?: string) {
     r = foe(f).n,
     list = Turf.CITIES[c].map((d, i) => ({
       ...d,
+      n: nameOf(f,d.id),
       /* the headquarters level that brings this one into play; 0 when it already is */
       locked: t.held[d.id] ? 0 : Turf.opensAt(i),
       share: Math.round(t.d[d.id] ?? 0),
       side: t.held[d.id] || 'none',
       wants: market().focus[d.f],
-      trend: Math.sign(Math.round((Turf.rest(d.f, s, might(f), t.tier) - (t.d[d.id] ?? 50)) / 6)),
+      trend: Math.sign(t.history?.[d.id]?.delta ?? 0),
+      delta: t.history?.[d.id]?.delta,
+      issue: t.history?.[d.id] ? market().focus[t.history[d.id].issue] : undefined,
+      sustained: Math.abs(t.history?.[d.id]?.streak || 0) === 1,
       next: d.id === t.next,
     })),
     b = t.b,
@@ -688,6 +733,10 @@ export function turfView(city?: string) {
   return {
     city: c,
     audience: market().audience,
+    remote: !!cohorts[S.sector],
+    limiting: Math.min(s.product,s.service)<30 ? market().focus[s.product<s.service?'product':'service'] : '',
+    review: t.review && {...t.review, name: nameOf(f,t.review.id)},
+    alerts: S.sector==='upi' ? (S.industry?.last?.carry || 0) : undefined,
     recent: t.used.slice(-5).map((p: Turf.Play) => action(p).n),
     home: f.home,
     listed: !!S.listed,
@@ -704,7 +753,7 @@ export function turfView(city?: string) {
     pays: f.home ? districtPays() : 0,
     takes: f.home ? districtTakes() : 0,
     moved: c === S.city ? (S.moves || []).slice(0, 4).map((x: Link.Moved) => ({ by: x.by, t: x.t, d: x.d, up: x.v > 0, w: market().focus[x.f], ago: Math.max(0, (S.mi || 0) - x.mi) })) : [],
-    moves: ((t.n ?? 8) < MOVES_AT ? [] : MOVES).map((id) => ({ id, n: FM[id].n, t: FM[id].t, pro: FM[id].pro, con: FM[id].con, cost: moveFee(f, id), need: requirement(f, id)?.label, bar: moveBar(f, id) })),
+    moves: ((t.n ?? 8) < MOVES_AT ? [] : MOVES).map((id) => ({ id, n: FM[id].n, t: id==='chest' ? 'Issue 3% of your stake to fund this campaign.' : FM[id].t, pro: FM[id].pro, con: FM[id].con, cost: moveFee(f, id), need: requirement(f, id)?.label, bar: moveBar(f, id) })),
     front: f.home ? -1 : Object.keys(S.fronts || {}).indexOf(c),
     list,
     you: Turf.count(t, 'you'),

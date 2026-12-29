@@ -30,7 +30,7 @@ const total = (v: View) => v.you * v.pays - v.them * v.takes;
 export function turfStrip(v: View, k: Kit) {
   const { esc, money } = k;
   const when = v.in <= 0 ? 'any day now' : v.in === 1 ? 'next month' : `in ${v.in} months`;
-  return `<button type="button" class="tf-strip${v.in <= 1 ? ' hot' : ''}" data-act="turf"><span class="tf-pips" aria-hidden="true">${v.list.filter((d: any) => !d.locked).map((d: any) => `<i class="${d.side}${d.next ? ' next' : ''}"></i>`).join('')}</span><span class="tf-say"><b>${v.home ? '' : `${esc(v.city)}: `}${v.you} of ${v.n} districts yours${v.pays && total(v) ? ` · ${signed(total(v), money)}` : ''}</b> <span>${esc(v.rival)} comes for ${esc(v.next)} ${when}</span></span><span class="tf-go">Map</span></button>${
+  return `<button type="button" class="tf-strip${v.in <= 1 ? ' hot' : ''}" data-act="turf"><span class="tf-pips" aria-hidden="true">${v.list.filter((d: any) => !d.locked).map((d: any) => `<i class="${d.side}${d.next ? ' next' : ''}"></i>`).join('')}</span><span class="tf-say"><b>${v.home ? '' : `${esc(v.city)}: `}${v.you} of ${v.n} markets led${v.pays && total(v) ? ` · ${signed(total(v), money)}` : ''}</b> <span>${esc(v.next)} · review ${when}</span></span><span class="tf-go">Map</span></button>${
     v.low > 0
       ? `<p class="tf-low" role="status"><b>Service is failing.</b> Customers leave every month it stays under 30.${v.voteIn ? ` The board votes in ${v.voteIn} month${v.voteIn === 1 ? '' : 's'}.` : ' The board has lost patience.'}</p>`
       : ''
@@ -46,7 +46,7 @@ function movedList(v: View, { esc }: Kit) {
 function founderMoves(v: View, { esc, money }: Kit) {
   if (!v.moves.length) return '';
   const closed = v.moves.every((m: any) => m.bar) ? v.moves.map((m: any) => m.bar) : [], same = closed.length && new Set(closed).size === 1;
-  return `<div class="tf-moves"><h3>Your move, before they come</h3><p class="muted">${same ? esc(closed[0]) : 'One of these for every showdown. Choosing one means not choosing the others.'}</p>${
+  return `<div class="tf-moves"><h3>Founder actions</h3><p class="muted">${same ? esc(closed[0]) : 'One optional action per review period.'}</p>${
     same
       ? ''
       : `<div class="choices tf-stances">${v.moves
@@ -60,17 +60,19 @@ function founderMoves(v: View, { esc, money }: Kit) {
 export function turfMap(v: View, k: Kit, become = '', seeIt = '') {
   const { esc, money } = k,
     arrow = (n: number) => (n > 0 ? '<span class="up">moving to you</span>' : n < 0 ? '<span class="dn">slipping away</span>' : '<span>holding</span>');
-  return `<h2>The fight for ${esc(v.city)}</h2><p class="muted">${v.n < 8 ? `${v.n} of the eight districts are in play. Every headquarters level brings in more, and ${esc(v.rival)} opens another after every third showdown, or when you hold them all. At level 7 the whole city is, and you can drive ${esc(v.rival)} out for good.` : `Hold all eight and beat ${esc(v.rival)} three times to drive them out. Beaten ${v.beat} of ${v.need} so far.`}${v.crowns ? ` You have driven out ${v.crowns} rival${v.crowns === 1 ? '' : 's'}.` : ''}</p>${v.real ? `\n  <p class="tf-real"><b>${esc(v.rival)} is ${v.friend ? `${esc(v.friend)}’s` : 'another player’s'} company.</b> It fights the way its founder does${v.habit ? `, and that is often ${esc(v.habit)}` : ''}. If you take a district, they will hear about it.</p>` : ''}
-  ${v.pays ? `<p class="tf-pays">Competing for ${esc(v.audience || "local customers")}. Each district you lead brings in <b>${money(v.pays)} a month</b>. Every one ${esc(v.rival)} holds takes ${money(v.takes)} away. Today: <b>${signed(total(v), money)}</b>.</p>` : ''}
-  <p class="tf-next">${v.peace ? `<b>Peace for ${v.peace} more month${v.peace === 1 ? '' : 's'}.</b> Then ` : ''}<b>${esc(v.rival)} comes for ${esc(v.next)} ${v.in <= 1 ? 'next month' : `in ${v.in} months`}.</b> It starts with ${esc(v.move)}.${v.chest ? ' Your war chest pays for every play.' : ''}</p>
-  ${seeIt ? `<button type="button" class="btn alt sm tf-see" data-act="cityView">${seeIt}</button>` : ''}${v.home ? become : ''}<div class="tf-map">${ring(v, k)}<div class="tf-list">${v.list
+  return `<h2>Market share · ${esc(v.city)}</h2><p class="muted">Customers reassess each month. A company takes the lead after two consecutive months at 60% or more with demand to match. Hold all eight markets and lead at ${v.need} reviews to displace ${esc(v.rival)}. Reviews led · ${v.beat}/${v.need}.</p>${v.real ? `\n  <p class="tf-real"><b>${esc(v.rival)} is ${v.friend ? `${esc(v.friend)}’s` : 'another player’s'} company.</b> It fights the way its founder does${v.habit ? `, and that is often ${esc(v.habit)}` : ''}. They hear who leads at each review.</p>` : ''}
+  ${v.pays ? `<p class="tf-pays">Competing for ${esc(v.audience || "local customers")}. Each market you lead brings in <b>${money(v.pays)} a month</b>. Each market led by ${esc(v.rival)} costs you ${money(v.takes)}. Today: <b>${signed(total(v), money)}</b>.</p>` : ''}
+  <p class="tf-next">${v.peace ? `Truce · ${v.peace} months left` : `<b>${esc(v.rival)} · ${esc(v.next)}</b> · ${esc(v.move)} · review ${v.in<=1?'next month':'in '+v.in+' months'}`}${v.chest ? ' · Campaign funded' : ''}${v.alerts!=null ? ' · Open fraud alerts '+v.alerts : ''}</p>
+  ${v.review ? `<p class="muted">Last review · ${esc(v.review.name)} · ${v.review.share}% share · ${esc(v.review.reason)}</p>` : ''}
+  ${seeIt && !v.remote ? `<button type="button" class="btn alt sm tf-see" data-act="cityView">${seeIt}</button>` : ''}${v.home ? become : ''}<div class="tf-map">${ring(v, k)}<div class="tf-list">${v.list
     .filter((d: any) => !d.locked)
     .map(
       (d: any) =>
-        `<div class="tf-row ${d.side}"><span class="tf-n"><b>${esc(d.n)}</b><small>wants ${esc(d.wants)}</small></span><span class="tf-bar" role="img" aria-label="${d.share}% yours"><i style="width:${d.share}%"></i></span><span class="tf-s"><b>${d.side === 'rival' ? esc(v.rival) : SIDE[d.side]}</b><small>${v.pays && d.side !== 'open' ? `${signed(d.side === 'you' ? v.pays : -v.takes, money, '')} · ` : ''}${arrow(d.trend)}</small></span></div>`,
+        `<div class="tf-row ${d.side}"><span class="tf-n"><b>${esc(d.n)}</b><small>${esc(d.wants)} · ${d.share}%${d.delta!=null ? ' ('+(d.delta>0?'+':'')+d.delta+' pp)' : ''}</small></span><span class="tf-bar" role="img" aria-label="${d.share}% yours"><i style="width:${d.share}%"></i></span><span class="tf-s"><b>${d.side === 'rival' ? esc(v.rival) : SIDE[d.side]}</b><small>${v.pays && d.side !== 'open' ? `${signed(d.side === 'you' ? v.pays : -v.takes, money, '')} · ` : ''}${d.sustained && d.side==='open' ? '1st month' : arrow(d.trend)}</small></span></div>`,
     )
     .join('')}${v.list.some((d: any) => d.locked) ? `<p class="tf-later">${v.list.filter((d: any) => d.locked).map((d: any) => `${esc(d.n)} <span>HQ ${d.locked}</span>`).join(' · ')}</p>` : ''}</div></div>
-  ${movedList(v, k)}${founderMoves(v, k)}<div class="tf-str"><span class="tf-h">What you bring to a fight</span>${[
+  ${v.limiting ? `<p class="muted">Customers are leaving over ${esc(v.limiting)}. Demand is below the level needed to lead.</p>` : v.list.some((d:any)=>!d.locked && d.delta<0 && d.issue) ? `<p class="muted">Lowest relative strength · ${esc(v.list.find((d:any)=>!d.locked && d.delta<0 && d.issue).issue)}</p>` : ''}
+  ${movedList(v, k)}${founderMoves(v, k)}<div class="tf-str"><span class="tf-h">Operating performance</span>${[
     ['price', 'Price'],
     ['service', 'Service'],
     ['product', 'Product'],

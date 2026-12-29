@@ -111,7 +111,14 @@ const finished = () => { const s = structuredClone(grown); Object.assign(s.b.fin
 let now = 0;
 const act = (s: any, a: any) => { now = Math.max(now, s.ts || 0) + 1500; assert.ok(String(a.id ?? '').length <= 10, 'the action schema allows ids of ten letters'); return (E as any).act(s, a, now); };
 const settle = (s: any) => { for (let k = 0; k < 12 && s.pending && !/^turf/.test(s.pending.k); k++) { const p = s.pending; s = act(s, p.k === 'event' ? { type: 'ev', i: 0 } : p.k === 'qtr' ? { type: 'guide', i: 0 } : p.k === 'scene' && p.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }).state; } return s; };
-const until = (s: any, k: string) => { for (let i = 0; i < 40 && s.pending?.k !== k; i++) { s = settle(s); if (s.pending) break; now += 2000; s = (E as any).advance(s, now).state; if (!s.pending) s = act(s, { type: 'endMonth' }).state; } return s; };
+// Only saves with an existing battle should ever reopen the old three-round screen.
+const until = (s: any, k: string) => {
+  if (k==='turf') {
+    if (!s.turf) s=act(settle(s),{type:'endMonth'}).state;
+    s=structuredClone(settle(s)); s.pending=null;
+    s.turf.b=Turf.start(s.turf,C,()=>.4);
+  }
+  for (let i = 0; i < 40 && s.pending?.k !== k; i++) { s = settle(s); if (s.pending) break; now += 2000; s = (E as any).advance(s, now).state; if (!s.pending) s = act(s, { type: 'endMonth' }).state; } return s; };
 
 const atLevel = (lvl: number) => { const s = finished(); s.b.find((b: any) => b.t === 'hq').lvl = lvl; return s; };
 test('it starts with two districts the month the campus opens, and every level brings more until the whole city is in play', () => {
@@ -198,7 +205,7 @@ test('every city a company can start in has its own fight, with districts people
   assert.equal(new Set(lines).size, lines.length, 'no line is used twice');
   assert.equal(new Set(names).size, names.length);
 });
-test('a branch city gets a fight of its own: another rival, a smaller stake, and never two showdowns at once', () => {
+test('a branch and home each get a market review without interrupting the founder', () => {
   let s = finished();
   s = act(settle(s), { type: 'endMonth' }).state; s = settle(s);
   assert.ok(s.turf);
@@ -209,23 +216,15 @@ test('a branch city gets a fight of its own: another rival, a smaller stake, and
   const t = s.fronts?.[other];
   assert.ok(t, 'the second fight began');
   assert.notEqual(t.foe.n, s.rival.n);
-  let seen: string[] = [];
-  for (let i = 0; i < 160 && seen.length < 4; i++) {
-    s = settle(s);
-    if (s.phase === 'over') break;
-    if (s.pending?.k === 'turfvote') { s = act(s, { type: 'turf', id: 'share' }).state; continue; }
-    if (s.pending?.k === 'turf') {
-      E.bindView(s);
-      const v = (E as any).turfView();
-      assert.equal(v.city, s.pending.c);
-      if (v.battle.over) { s = act(s, { type: 'turf', id: 'done' }).state; continue; }
-      if (!v.battle.st) { seen.push(v.city); assert.equal([s.turf, ...Object.values(s.fronts)].filter((x: any) => x.b).length, 1); s = act(s, { type: 'turf', id: 'line' }).state; continue; }
-      const h = v.battle.hand.find((x: any) => x.ok); s = act(s, { type: 'turf', id: h.id, i: v.battle.no }).state; continue;
-    }
-    now += 2000; s = (E as any).advance(s, now).state;
-    if (!s.pending) s = act(s, { type: 'endMonth' }).state;
+  for (let i=0;i<12;i++) {
+    s=settle(s);
+    assert.notEqual(s.pending?.k,'turf');
+    if (s.pending?.k==='turfvote') s=act(s,{type:'turf',id:'share'}).state;
+    if (s.turf.review && s.fronts[other]?.review) break;
+    s=act(s,{type:'endMonth'}).state;
   }
-  assert.ok(seen.includes(C) && seen.includes(other), seen.join());
+  assert.ok(s.turf.review && s.fronts[other].review);
+  assert.ok(!s.turf.b && !s.fronts[other].b);
   const p = (E as any).publicState(s);
   assert.equal(p.fronts[other].plan.length, 1, 'the browser does not learn a branch rival’s plan either');
 });
@@ -356,4 +355,35 @@ test('a prepared local response can beat the obvious counter without reading the
   }
   const read = wins('context'), direct = wins('counter'), first = wins('first');
   assert.ok(read > direct + 10 && read > first + 100 && direct < 450, JSON.stringify({read,direct,first}));
+});
+
+test('share is earned over time and the same month cannot settle twice',()=>{
+  const s = all(90), t = Turf.open(C,s,.4,0,dice(7));
+  Turf.introduceMarkets(t,Object.keys(t.d));
+  const id=t.next, f=Turf.districtOf(C,id)!.f;
+  Turf.lean(t,C,f,20);
+  assert.equal(t.held[id],'open');
+  Turf.closeMarkets(t,C,1,s,.4);
+  assert.equal(t.held[id],'open');
+  const saved = structuredClone(t);
+  Turf.closeMarkets(t,C,1,s,.4);
+  assert.deepEqual(t,saved);
+  Turf.closeMarkets(t,C,2,s,.4);
+  assert.equal(t.held[id],'you');
+  assert.equal(t.b,undefined);
+});
+test('reach cannot carry a failing service and a recovery changes actual share',()=>{
+  const strong=all(85), t=Turf.open(C,strong,.4,0,dice(32));
+  Turf.introduceMarkets(t,Object.keys(t.d));
+  const weak={...strong,name:100,service:10};
+  for(let i=1;i<=6;i++) Turf.closeMarkets(t,C,i,weak,.4);
+  assert.equal(Turf.count(t,'you'),0);
+  const restored=structuredClone(t);
+  for(let i=7;i<=12;i++){
+    Turf.closeMarkets(t,C,i,weak,.4);
+    Turf.closeMarkets(restored,C,i,strong,.4);
+  }
+  assert.ok(Turf.count(restored,'you')>0);
+  assert.equal(Turf.count(t,'you'),0);
+  assert.ok(Turf.earn(restored)>Turf.earn(t));
 });

@@ -1,7 +1,7 @@
 /*
  * The fight for the city: what there is to do once the headquarters is finished.
  *
- * The city is split into eight districts. The first ones are fought over in the garage (home-ground.ts). Two or three are in
+ * Saved battles can finish. New companies compete through monthly operating results.\n * The city is split into eight districts. The first ones are fought over in the garage (home-ground.ts). Two or three are in
  * play from the month the campus opens, and every headquarters level brings in more, until it is all eight at level 7. Every
  * one is held by the founder, held by the rival, or contested. Each district cares most about one thing (price, service,
  * product or name), so the way the company is run every month decides which ones drift away.
@@ -42,7 +42,11 @@ export type Battle = {
   edge: number;
   over?: { won: boolean; took: string[]; lost: string[]; users: number; px: number; hype: number; crown?: string };
 };
+export type MarketMonth = { mi: number; delta: number; target: number; streak: number; issue: Focus; focus: Focus };
 export type Turf = {
+  contested?: number;
+  history?: Record<string, MarketMonth>;
+  review?: { mi: number; id: string; share: number; held: Side; reason: string };
   /** how many districts are in play so far, clockwise from the east; all eight when it is not there */
   n?: number;
   /** each district: 0 is all theirs, 100 is all yours */
@@ -203,7 +207,7 @@ export function deal(b: Battle, roll: () => number): Play[] {
 export const NOT_YOURS: Partial<Record<Stance, Partial<{ n: string; pro: string; con: string }>>> = { line: { n: 'Fight for it' }, yield: { n: 'Let them have it' } };
 /** How many districts the rival has opened by itself: one more every third showdown, and one more when it has nothing left to
     stand on, up to six. The rest need the tower. */
-export const spread = (t: Turf) => (full(t) ? 8 : Math.min(6, Math.max(2 + Math.floor((t.wins + t.losses) / 3), t.wins > 0 && count(t, 'you') >= t.n! ? t.n! + 1 : 0)));
+export const spread = (t: Turf) => (full(t) ? 8 : Math.min(6, Math.max(2 + Math.floor((t.wins + t.losses + (t.contested || 0)) / 3), t.wins > 0 && count(t, 'you') >= t.n! ? t.n! + 1 : 0)));
 export function start(t: Turf, city: string, roll: () => number): Battle {
   const list = inPlay(t, city), i = list.findIndex((x) => x.id === t.next);
   /* the second prize is the nearest one that is not yours already, so going all in always has something to win */
@@ -319,7 +323,7 @@ export function lean(t: Turf, city: string, f: Focus, v: number) {
     if (x.f !== f) continue;
     const a = t.d[x.id], was = t.held[x.id];
     t.d[x.id] = clamp(a + v, was === 'you' ? LOSE + 5 : 0, was === 'rival' ? HOLD - 5 : 100);
-    t.held[x.id] = keepSide(was, t.d[x.id]);
+    // Immediate moves change interest. Leadership is confirmed only at month end.
   }
 }
 /** The rival is bought out: all of it is yours, for as long as you can keep it. */
@@ -351,4 +355,58 @@ export function forBrowser(t: Turf): Turf {
   const b = t.b;
   const { foe, ...rest } = t, real = foe?.real as { id: string } | undefined;
   return { ...rest, ...(foe ? { foe: real ? { ...foe, real: { ...real, id: '' } } : foe } : {}), plan: t.plan.slice(0, 1), ...(b ? { b: { ...b, mv: b.over ? b.mv : b.mv.slice(0, b.rounds.length + 2) } } : {}) };
+}
+
+/** A two-brand market. Compare delivered performance, not a player's choice of button.
+ * A strong local fit helps acquisition. Weak service or quality limits retention.
+ * Only sustained demand can establish a lead. A share change never awards an entire market.
+ */
+export function closeMarkets(t: Turf, city: string, mi: number, s: Strength, rival: Might, lead = 0) {
+  const history = t.history ??= {};
+  const changes: { id: string; from: Side; to: Side }[] = [];
+  const keys: Focus[] = ['price','service','product','name'];
+  const gaps = (key: Focus) => s[key] - (34 + at(rival,key)*36 + Math.min(7,t.tier-1)*3);
+  const weakest = keys.reduce((a,b) => gaps(a) <= gaps(b) ? a : b);
+  const broad = keys.reduce((v,k)=>v+gaps(k),0)/4;
+  const attack: Focus = ({cut:'price',poach:'service',blitz:'name',doubt:'product'} as const)[t.plan[0]] || 'service';
+  for (const d of inPlay(t,city)) {
+    const prev = history[d.id];
+    if (prev && prev.mi >= mi) continue;
+    const before = t.d[d.id], from = t.held[d.id];
+    const challenged = d.id === t.next && mi >= t.at;
+    const response = challenged ? clamp(gaps(attack)*.3,-9,5) + (t.chest ? 5 : 0) + (t.ready ? 2 : 0) + lead : 0;
+    const retention = Math.min(s.service,s.product);
+    const target = clamp(50 + .65*gaps(d.f) + .45*broad + .16*gaps(weakest) + response,5,retention<30 ? 48 : 95);
+    const share = Math.round(clamp(before + clamp((target-before)*.22,-7,7),0,100)*10)/10;
+    const sustained = target>=HOLD && share>=HOLD ? 1 : target<=LOSE && share<=LOSE ? -1 : 0;
+    const streak = sustained && prev?.mi===mi-1 && Math.sign(prev.streak)===sustained ? prev.streak+sustained : sustained;
+    const to: Side = streak>=2 ? 'you' : streak<=-2 ? 'rival'
+      : from==='you' && share>HOLD-SLIP ? 'you' : from==='rival' && share<LOSE+SLIP ? 'rival' : 'open';
+    history[d.id] = {mi, delta:Math.round((share-before)*10)/10, target:Math.round(target), streak,
+      issue:retention<30 ? (s.service<s.product?'service':'product') : weakest, focus:d.f};
+    t.d[d.id] = share;
+    t.held[d.id] = to;
+    if (to!==from) changes.push({id:d.id,from,to});
+  }
+  return changes;
+}
+
+/** The competitor targets a weak area, alternating markets and accounting for its own strengths. */
+export function nextMarket(t:Turf, city:string, s:Strength, rival:Might) {
+  const gaps = (k:Focus) => s[k]-at(rival,k)*36;
+  const candidates = inPlay(t,city).filter(d=>!t.review || d.id!==t.next);
+  const priority = (x:District) => gaps(x.f) + (t.held[x.id]==='rival'?40:0);
+  const district = candidates.sort((a,b)=>priority(a)-priority(b))[0];
+  if (district) t.next=district.id;
+  const tactics: Record<Focus,Move> = {price:'cut',service:'poach',name:'blitz',product:'doubt'};
+  const moves = (Object.keys(tactics) as Focus[]).sort((a,b)=>gaps(a)-gaps(b));
+  t.plan=moves.map(k=>tactics[k]).slice(0,3);
+}
+
+/** New audiences start contested. Imported garage markets keep their earned lead. */
+export function introduceMarkets(t:Turf, ids:string[]) {
+  for (const id of ids) {
+    t.d[id]=clamp(t.d[id],45,55);
+    t.held[id]='open';
+  }
 }
