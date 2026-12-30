@@ -42,6 +42,11 @@ export const Action = z
     sector: z.string().max(20).regex(/^[a-z0-9]+$/).optional(),
     pay: z.enum(['cash', 'stock']).optional(),
     name: z.string().max(40).optional(),
+    // the founder's fortnight: what to do, which action (by its id), the half-day it starts in, and the plan it was looking at
+    do: z.enum(['add', 'move', 'drop', 'begin', 'go', 'recommit', 'withdraw']).optional(),
+    a: z.string().max(30).regex(/^[a-z][a-z-]*$/).optional(),
+    s: z.number().int().min(0).max(19).optional(),
+    rev: z.number().int().min(0).max(1e6).optional(),
   })
   .strict()
   // Plot IDs span multiple campuses. The engine validates ownership against the loaded company.

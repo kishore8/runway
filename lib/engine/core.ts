@@ -16,6 +16,7 @@ import * as Track from './track-record.ts';
 import { opponent, settleField } from './field-work.ts';
 import * as Campus from './campus.ts';
 import { calendar, spendTime, homecoming, downtime, bookTime, finishTime } from './founder-time.ts';
+import { fortnightAct, fortnightInfo, fortnightMonth, fortnightTick } from './systems/fortnight.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
 import { pressStep } from './press.ts';
 import { reportCard } from './report.ts';
@@ -7470,6 +7471,7 @@ function tick(dt: any, mode: any) {
     return;
   }
   S.clock += dt;
+  fortnightTick(dt);
   divTick(dt);
   reachSync();
   if (S.referrals?.owner && (S.miU || 0) + Math.floor(S.clock / 120) > S.mi) referralClose();
@@ -7505,6 +7507,7 @@ function tick(dt: any, mode: any) {
       marketMonth__();
       inStream('ahead', aheadMonth);
       becomeMonth();
+      fortnightMonth();
       if (S.phase === 'over') return;
       if (S.insolv && S.phase === 'hq' && !offline) {
         S.insolv = 0;
@@ -16843,6 +16846,12 @@ function planTime(a: any) {
 export function founderTimeInfo() {
   return calendar(S);
 }
+/* ---------- the founder's fortnight: half-days, booked teams, work that finishes on a day (rules in fortnight.ts, the company's side in systems/fortnight.ts) ---------- */
+export { fortnightInfo };
+function fortnight(a: any) {
+  if (S.phase !== 'hq') return 'not now';
+  return fortnightAct(a);
+}
 function founderTime(a: any) {
   const info = calendar(S);
   if (!info?.scene || M || S.mv || S.morale <= 0 || S.cash < 0) return 'not now';
@@ -19228,6 +19237,7 @@ const ACTIONS = {
   delegate,
   founderTime,
   planTime,
+  fortnight,
   shareCapacity,
   campus: campusAct,
   builder: () => {
