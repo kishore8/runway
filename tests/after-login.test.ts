@@ -8,6 +8,7 @@ const sent = (path: string) => 'theme=dark; ' + loginCookie(path).split(';')[0] 
 test('the picked start comes back after sign-in', () => {
   assert.equal(afterLogin('?start=student'), '/play?start=student');
   assert.equal(pathFromCookie(sent('/play?start=student')), '/play?start=student');
+  assert.equal(pathFromCookie(sent('/')), '/');
   assert.equal(pathFromCookie(sent('/play')), '/play');
   assert.equal(pathFromCookie(sent('/india')), '/india');
   assert.equal(afterLogin('?next=/india'), '/india');

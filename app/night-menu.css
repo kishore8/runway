@@ -1,0 +1,65 @@
+/* Monsoon title screen. Keep the painted sign and paper editor separate from the menu. */
+body:has(.night-menu){background:#040c17}
+.night-menu{background:#040c17;color:#fff8ed;--honey:#ffca39;position:relative;isolation:isolate;min-height:100vh;min-height:100svh;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:72px max(6vw,env(safe-area-inset-right)) 86px max(6vw,env(safe-area-inset-left));font:500 16px/1.4 var(--fb,sans-serif)}
+.night-art,.night-menu::before{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.night-art{left:20%;background-size:cover;background-position:55% 50%;overflow:hidden;z-index:-2}
+.night-menu::before{content:'';background:linear-gradient(90deg,#040c17 20%,#040c17eb 31%,#040c1759 50%,transparent 71%),linear-gradient(0deg,#030914a1,transparent 26%)}
+@media(prefers-reduced-motion:no-preference){
+  .night-art::after{content:'';position:absolute;inset:-90px 0 0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='139' height='90'%3E%3Cpath stroke='%23d6efff' opacity='.26' stroke-width='.75' d='M8 12l-2 15M43 63l-1 8M80 23l-1 9M121 42l-2 15M97 72l-1 9'/%3E%3C/svg%3E");animation:night-rain .52s linear infinite;transform-origin:top;opacity:.65}
+  @keyframes night-rain{from{background-position:0 0}to{background-position:0 90px}}
+}
+.night-menu .night-panel{width:clamp(330px,34vw,465px);max-width:100%;margin:0;gap:14px;grid-template-columns:minmax(0,1fr);font-size:18px}
+.night-logo{width:86%;max-width:378px;color:#fff5da;filter:drop-shadow(0 3px 8px #0006)}
+.night-logo svg{display:block;width:100%}
+.night-logo::after{content:'';display:block;height:7px;margin-top:4px;background:var(--honey);clip-path:polygon(0 82%,100% 0,86% 68%,10% 100%)}
+.night-panel p,.night-panel h1,.night-panel dl,.night-panel dd{margin:0}
+.night-panel .night-place{font-size:13px;letter-spacing:.22em;font-weight:700;text-transform:uppercase;color:var(--honey);margin-bottom:clamp(8px,3svh,38px)}
+.night-panel h1{font:italic 700 clamp(38px,4.4vw,68px)/1 var(--fd,sans-serif);overflow-wrap:anywhere;letter-spacing:-.02em;color:#fffbef}
+.night-panel .night-question{margin-top:-6px;font-size:clamp(22px,2vw,30px)}
+.night-panel .st-ok{margin-top:10px;align-items:center;color:#f2f4fa;min-height:44px}
+.night-panel .st-ok input{appearance:auto}
+.night-menu .st-btn.st-primary,.night-menu .st-btn.st-primary:active{background:linear-gradient(110deg,#ffce38,#ffb51c);color:#161007;border:0;box-shadow:0 4px 24px #ff9c101c;font:700 19px/1.25 var(--fb,sans-serif);min-height:56px}
+.night-menu .st-btn.st-quiet{background:#06132380;color:#fff;border-color:#ffffffa8;min-height:50px;font-size:17px}
+.night-menu .st-btn.st-quiet:hover{border-color:#ffd764;color:#ffd764}
+.night-menu .st-g{border-radius:50%;height:26px;width:26px}
+.night-menu small{font-size:14px;color:#ccd4df}
+.night-stats{display:flex;gap:6%;padding:9px 0;flex-wrap:wrap;row-gap:8px}
+.night-stats div+div{padding-left:6%;border-left:1px solid #ffffff55}
+.night-stats dt{font-size:14px}
+.night-stats dd{font:700 clamp(23px,2.4vw,36px)/1.2 var(--fd,sans-serif)}
+.night-menu .night-text,.night-menu .night-audio{background:none;border:0;color:#fff;min-height:44px;cursor:pointer;font:inherit}
+.night-text+small{text-align:center}
+.night-menu .night-audio{position:absolute;top:max(22px,env(safe-area-inset-top));right:max(5vw,env(safe-area-inset-right));display:grid;place-items:center;width:44px;border-radius:50%;background:#05101bc9;border:1px solid #ffffff55}
+.night-menu nav{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:24px;font-size:14px}
+.night-menu nav a{display:grid;align-items:center;min-height:44px;color:#e7edf5;text-decoration:none}
+.night-menu nav a:first-child{font-weight:700;color:var(--honey)}
+.night-menu nav a:hover,.night-menu .night-text:hover{color:var(--honey);text-decoration:underline}
+.night-menu :focus-visible{outline:2px solid var(--honey);outline-offset:4px}
+@media(max-width:830px){
+  .night-menu{padding:0 max(20px,6vw) max(6px,env(safe-area-inset-bottom));justify-content:flex-end}
+  .night-art{left:0;height:68%;background-position:54% 48%}
+  .night-menu::before{background:linear-gradient(0deg,#040c17 33%,#040c17e8 42%,transparent 65%),linear-gradient(#02091999,transparent 22%)}
+  .night-menu .night-panel{width:min(100%,480px);margin:0 auto;gap:11px;font-size:17px;padding-top:max(220px,36svh);text-shadow:0 2px 6px #030913}
+  .night-logo{position:absolute;top:max(29px,env(safe-area-inset-top));left:6%;width:min(44%,210px)}
+  .night-logo::after{height:4px}
+  .night-panel .night-place{font-size:11px;margin-bottom:0;letter-spacing:.18em}
+  .night-panel h1{font-size:clamp(34px,10vw,45px)}
+  .night-panel .st-ok{margin:0;font-size:13px}
+  .night-panel small{text-align:center;font-size:13px}
+  .night-menu .st-btn{font-size:17px!important;min-height:50px!important;text-shadow:none}
+  .night-menu nav{position:static;justify-content:space-between;gap:6px;font-size:13px;width:min(100%,480px);margin:14px auto 0}
+  .night-stats{padding:5px 0}
+}
+@media(max-width:830px) and (max-height:730px){
+  .night-menu .night-panel{padding-top:200px;gap:8px}
+  .night-menu::before{background:linear-gradient(0deg,#040c17 37%,#040c17ed 54%,transparent 74%)}
+  .night-menu nav{margin-top:6px}
+}
+
+.night-place svg{width:22px;height:18px;vertical-align:middle}
+@media(max-width:830px){
+  .night-menu.returning::before{background:linear-gradient(0deg,#040c17 34%,#040c17ed 48%,transparent 70%)}
+}
+@media(max-width:830px) and (max-height:790px){
+  .night-menu.returning::before{background:linear-gradient(0deg,#040c17 39%,#040c17e3 59%,transparent 77%)}
+}

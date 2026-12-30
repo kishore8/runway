@@ -93,13 +93,19 @@ test('/api/me names the company to go back to, and only when there is one', asyn
   const { GET } = await import('../app/api/me/route.ts');
   const game = await import('../app/api/game/route.ts');
   db.reset();
-  let me = (await json(await GET())).body;
+  let me = (await json(await GET(new Request('https://runwaygame.app/api/me')))).body;
   assert.equal(me.active, false);
   assert.equal(me.company, null);
   assert.equal((await game.POST(post({ name: 'Asha', co: 'Kite Labs', city: 'Pune', sector: 'saas', year: 2026 }))).status, 200);
-  me = (await json(await GET())).body;
+  me = (await json(await GET(new Request('https://runwaygame.app/api/me')))).body;
   assert.equal(me.active, true);
   assert.deepEqual(me.company, { name: 'Kite Labs' });
+  assert.equal(me.summary, undefined);
+  const saved = JSON.stringify(db.rows('games')[0].state);
+  const preview = (await json(await GET(new Request('https://runwaygame.app/api/me?screen=home')))).body;
+  assert.equal(preview.summary.city, 'Pune');
+  assert.equal(preview.summary.year, 1);
+  assert.equal(JSON.stringify(db.rows('games')[0].state), saved);
 });
 
 test('a new company only replaces the main save confirmed on the start screen', async () => {
@@ -109,12 +115,12 @@ test('a new company only replaces the main save confirmed on the start screen', 
   const start = (co: string, expectedCompany: string | null) =>
     game.POST(post({ name: 'Asha', co, city: 'Pune', sector: 'saas', year: 2026, expectedCompany }));
   assert.equal((await start('First', null)).status, 200);
-  const first = (await json(await GET())).body.companyId;
+  const first = (await json(await GET(new Request('https://runwaygame.app/api/me')))).body.companyId;
   assert.ok(first);
   assert.equal((await start('Unconfirmed', null)).status, 412);
   assert.equal((await start('Second', first)).status, 200);
   assert.equal((await start('Stale tab', first)).status, 412);
-  assert.equal((await json(await GET())).body.company.name, 'Second');
+  assert.equal((await json(await GET(new Request('https://runwaygame.app/api/me')))).body.company.name, 'Second');
 });
 
 test('the handoff is tab-scoped and both restart paths carry confirmation into the game', () => {
