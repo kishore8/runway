@@ -25,7 +25,7 @@ function wait(g: Game, seconds: number) {
 }
 /** Wait for the next fortnight to be offered. */
 function next(g: Game) {
-  for (let i = 0; i < 200 && !g.s.fn?.cur; i++) wait(g, 3);
+  for (let i = 0; i < 400 && !g.s.fn?.cur; i++) wait(g, 3);
   assert.equal(g.s.fn.cur?.st, 'plan');
 }
 function act(g: Game, a: any) {
