@@ -12,6 +12,7 @@ import { recordPoints, recordCompany } from '@/lib/game/endless';
 import { shareRival } from '@/lib/game/foes';
 import { recordMarket } from '@/lib/game/the-market';
 import { limited } from '@/lib/http/rate';
+import { moveId, taken, remember } from '@/lib/game/once';
 import { slotOf } from '@/lib/game/slot';
 import { teamMembers } from '@/lib/game/team';
 import { bigDecision, castVote } from '@/lib/game/votes';
@@ -47,6 +48,10 @@ export async function POST(req: Request) {
   }
   if (tooMany) return NextResponse.json({ error: 'slow down' }, { status: 429 });
   if (!row) return NextResponse.json({ error: 'no active company' }, { status: 404 });
+  // the same request arriving twice is answered with the save as it stands; nothing is applied again (lib/game/once.ts)
+  const moveKey = moveId(req);
+  const repeat = (st: GameState) => NextResponse.json({ state: forClient(st), events: [], repeat: true });
+  if (taken(row.state, moveKey)) return repeat(row.state);
 
   const now = Date.now();
   // team companies: decisions that can't be undone wait until the founders agree (lib/game/votes.ts)
@@ -81,7 +86,7 @@ export async function POST(req: Request) {
   let r = applyAll(row.state);
   sw.add('rules', performance.now() - rulesStart);
   let saveRow = row;
-  let state = await sw.span('ai', resolveAi(user.id, r.state, r.events, now, cards));
+  let state = remember(await sw.span('ai', resolveAi(user.id, r.state, r.events, now, cards)), moveKey);
   let ok = await sw.span('save', saveGame(saveRow, state));
   if (!ok) {
     // usually a background refresh saved first (the AI call above can take seconds): apply the same
@@ -90,9 +95,11 @@ export async function POST(req: Request) {
     // only on the same company. If the player started a new one in the meantime (another tab, a restart), the active
     // row is now a different company, and these taps were not meant for it: they are dropped, and the page reloads.
     if (fresh && fresh.id === row.id) {
+      // the save that beat this one may be this very request, delivered twice: then it is done
+      if (taken(fresh.state, moveKey)) return repeat(fresh.state);
       saveRow = fresh;
       r = applyAll(fresh.state);
-      state = await sw.span('ai', resolveAi(user.id, r.state, r.events, now, { cards: cards.cards, replay: true }));
+      state = remember(await sw.span('ai', resolveAi(user.id, r.state, r.events, now, { cards: cards.cards, replay: true })), moveKey);
       ok = await sw.span('save', saveGame(saveRow, state));
     }
   }
