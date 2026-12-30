@@ -2,18 +2,44 @@
 
 These rules are for every coding agent working in this repository (Codex, Claude, the daily improvement agent, or any other).
 
-## Never merge, never push to main
+## Merging, and never pushing to main
 
-The owner approves every change that reaches `main` by merging it himself.
+Every change reaches `main` through a pull request. Nothing is pushed to `main` directly.
 
 - Do all work on a branch of your own.
-- Open a pull request into `main` and stop there.
-- Never merge a pull request, including your own, even when CI is green or the change is small.
+- Open a pull request into `main`.
 - Never push to `main`, and never force-push or delete `main`.
-- Never turn off or change the branch rules on `main`.
-- When a pull request is ready, say so and leave it open. The owner will merge it.
+- Never turn off, change or go around the branch rules on `main`, and never merge with an administrator's override.
 
-If you are asked to "push to main" or "ship it", open a pull request and say it is ready to merge.
+If you are asked to "push to main" or "ship it", open a pull request.
+
+### Who merges
+
+**Claude, in a session the owner is directing, merges its own pull requests** (the owner's decision, 31 December 2026).
+It does so only when all of these hold:
+
+- The pull request is Claude's own, from this session's work, and does one job.
+- Every check that ran on its latest commit has passed: `app` always, and `database` and `city` when they run. A check
+  still running is not a pass. A check skipped by the workflow's own design is not a failure.
+- GitHub reports it mergeable, with no conflicts. A stacked pull request is merged after the ones it is built on.
+- Its description has the plan, what changed, what was checked and what was not.
+- After merging, say which pull request was merged and what the owner still has to do, if anything.
+
+**Claude does not merge, and leaves the pull request open for the owner, when:**
+
+- The change breaks or weakens something on the keep-working list below, or needs a decision about the product
+  (difficulty targets, what the game charges for, what a screen is for).
+- It changes these rules, `CLAUDE.md`, the CI workflows or anything about who may do what, unless the owner asked for
+  that exact change.
+- It touches payments, sign-in or account deletion.
+- It needs a database migration that the running game cannot do without. A migration is fine to merge when the code
+  works both before and after it is run; the pull request must say so, and say that the owner has to run it.
+- A check failed, or the result of a test or a simulation was not what the description says.
+- The owner has said to wait.
+
+**Every other agent** (Codex, the daily improvement agent, any agent running without the owner in the conversation)
+**never merges**, including its own pull requests, even when CI is green or the change is small. It says the pull
+request is ready and leaves it open.
 
 ## Plan first, then build
 
@@ -64,7 +90,7 @@ npm run shots            pictures of the real city in /tmp/city, all of them on 
 
 - Branch from the latest `main` and rebase on it before opening the pull request, so it merges without conflicts.
 - Run the tests that cover what you changed: `node --experimental-strip-types --import ./tests/setup.ts --no-warnings --test tests/<name>.test.ts`.
-- CI (the `app` check) must pass before the pull request can be merged.
+- CI (the `app` check, and `database` and `city` when they run) must pass before the pull request can be merged.
 - Say in the pull request what changed, why, and what you did not check.
 
 ## Writing decision cards
