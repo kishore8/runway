@@ -149,6 +149,7 @@ knowing it rebinds them.
 | The start screen: set-up, signing in, the way back to a company, starting a new one | `app/home-experience.tsx` (the screen), `app/founding-paper.tsx` and `lib/start-paper.ts` (the paper the player fills in), `homeLaunch` and `cover` in `game-ui.ts` (what `/play` does with it) | `tests/start-screen.test.ts` |
 | Sign-in, being sent to the wrong page | `middleware.ts`, `lib/supabase/server.ts`, `app/auth/` | `tests/start-screen.test.ts`, `tests/after-login.test.ts` |
 | Leagues, seasons, feed, team companies | `lib/game/`, and the matching folder in `app/api/` | `tests/leagues.test.ts`, `tests/team.test.ts` |
+| Starting a company over is one step: the old company is retired and the new one created in one database transaction, or nothing changes; retiring also moves the old company's version on. A database without the function yet uses the older three requests | `supabase/migrations/040_replace_game.sql` (the function), `createGame` in `lib/game/store.ts` (calls it, falls back) | `tests/replace-in-one.test.ts`, `scripts/ci/db-check.sql` (the function against Postgres, in CI) |
 | Something differs by country | `lib/engine/countries/` | |
 | The game is too easy or too hard | `SCALE_DRAG` and `SHOCK_P` in `lib/engine/state.ts` (set with `setScaleDrag`, `setShockP`); measure with `npm run sim` | `tests/sim.ts` |
 | Gems, ads, payments | `lib/game/liveops.ts`, `lib/client/ads.ts`, `lib/payments/` | `tests/payments.test.ts` |
