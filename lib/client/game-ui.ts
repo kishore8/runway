@@ -11224,7 +11224,13 @@ function rivalKnowsHTML() {
 function buyRivalHTML() {
   const b = E.buyRivalInfo && E.buyRivalInfo();
   if (!b) return '';
-  return `<div class="rvbuy"><h3>Buy ${esc(b.name)}</h3><p>Price <b>${money(b.ask)}</b> in cash. Their board can say no.</p><p class="muted">If their board says no, the bankers still charge ${money(b.fee)}. One offer a year.</p>
+  const mv = E.mergerInfo && E.mergerInfo();
+  // a purchase under way: where the move stands, and what held last month back
+  const moving =
+    mv && !mv.over
+      ? `<p class="rvmove">${esc(mv.name)}: ${fmt(mv.came)} of ${fmt(mv.pool)} have moved over and ${fmt(mv.stayed)} stayed. ${mv.left} month${mv.left === 1 ? '' : 's'} to go.${mv.why ? ' ' + esc(mv.why) : ''}</p>`
+      : '';
+  return `<div class="rvbuy"><h3>Buy ${esc(b.name)}</h3>${moving}<p>Price <b>${money(b.ask)}</b> in cash. Their board can say no.</p><p>${fmt(b.brings)} ${esc(E.unitWord())} would be new to you: about ${b.shared}% of theirs already buy from you. They move over across ${b.months} months. Each month, the ones who stay are the ones your support answers, your service holds for and you have room for.</p><p class="muted">If their board says no, the bankers still charge ${money(b.fee)}. One offer a year.</p>
  <button class="btn" data-act="buyRival" ${b.ok ? '' : 'disabled'}>Make an offer${b.needRound ? '<small>Raise your Series A first</small>' : b.wait ? `<small>Their board will listen again in ${b.wait} month${b.wait === 1 ? '' : 's'}</small>` : S.cash < b.ask ? `<small>Need ${money(b.ask - S.cash)} more</small>` : ''}</button></div>`;
 }
 function competeHTML() {
