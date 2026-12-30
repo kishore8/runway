@@ -7,6 +7,7 @@
 import { S, QUIET } from '../state.ts';
 import * as Year from '../founder-year.ts';
 import * as Industry from '../industry.ts';
+import * as Works from '../works.ts';
 import { OPS } from '../ops.ts';
 import {
   ARCH,
@@ -242,6 +243,35 @@ export function industryInfo(district = 0) {
             lock: Industry.lock(x, c.id, history?.last),
           };
         }),
+  };
+}
+/**
+ * The works (works.ts): which building this company's operating decision belongs to, and what that building shows.
+ * Null where the company has no such decision yet.
+ */
+export function worksInfo() {
+  if (!S?.clim || S.phase !== 'hq') return null;
+  const sector = Industry.config(S.sector);
+  const where = sector && Works.at(S.sector, S.b || []);
+  if (!sector || !where) return null;
+  const history = S.industry,
+    order = history?.order,
+    last = history?.last;
+  const opening = Industry.opening(industryInputs(), last);
+  return {
+    /** the plot to go to */
+    i: where.b.i,
+    t: where.b.t,
+    /** false while the work is still done from headquarters; `want` is the building it will move to */
+    own: where.own,
+    want: where.want,
+    title: sector.title,
+    metric: sector.metric,
+    unit: sector.unit,
+    carry: opening.carry,
+    sign: Works.sign(last, !!order),
+    booked: order ? order.label : '',
+    last: last ? { label: last.label, summary: last.summary, lesson: last.lesson || '' } : null,
   };
 }
 export function operate(a: any) {
