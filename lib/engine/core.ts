@@ -17,6 +17,8 @@ import { opponent, settleField } from './field-work.ts';
 import * as Campus from './campus.ts';
 import { calendar, spendTime, homecoming, downtime, bookTime, finishTime } from './founder-time.ts';
 import { fortnightAct, fortnightChurn, fortnightInfo, fortnightMonth, fortnightTick } from './systems/fortnight.ts';
+import { mergerBegin, mergerInfo, mergerMonth, mergerPlan } from './systems/merger.ts';
+import { MERGE } from './merger.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
 import { pressStep } from './press.ts';
 import { reportCard } from './report.ts';
@@ -7502,6 +7504,7 @@ function tick(dt: any, mode: any) {
       inStream('ahead', aheadMonth);
       becomeMonth();
       fortnightMonth();
+      mergerMonth();
       if (S.phase === 'over') return;
       if (S.insolv && S.phase === 'hq' && !offline) {
         S.insolv = 0;
@@ -15047,10 +15050,11 @@ function targets() {
   return n;
 }
 /* ---- buy your rival ----
-   The rival you have been fighting can be bought: the price follows how strong they are and how big you are, and the
-   odds are better when they are weak and you have buzz and cash to spare. Win: a share of their customers, a hype
-   boost and a merger that tires the team; a new, smaller rival turns up later. Lose: the bankers' fees are gone and
-   the rival, warned, gets a little stronger. Once a year at most. */
+   The rival you have been fighting can be bought: the price follows how strong they are and how big you are, and
+   their board says yes when they are weak and you have buzz and cash to spare (a fixed bar, no roll). Yes: their
+   customers move over across six months, and how many stay depends on your support, your service and your room
+   when they arrive (merger.ts); a hype boost and a merger that tires the team; a new, smaller rival turns up later.
+   No: the bankers' fees are gone and the rival, warned, gets a little stronger. Once a year at most. */
 export function buyRivalInfo() {
   if (!S || S.phase !== 'hq' || !S.rival || !S.rival.n) return null;
   const r = S.rival,
@@ -15066,8 +15070,12 @@ export function buyRivalInfo() {
     ),
     gain = Math.round(Math.min(40, 8 + 30 * str));
   const wait = Math.max(0, (S.buyRivalAt ?? -99) + 12 - (S.mi || 0));
+  const mv = mergerPlan(r.n, gain);
   return {
     name: r.n,
+    brings: mv.pool,
+    shared: Math.round(mv.shared * 100),
+    months: MERGE.months,
     ask,
     odds: Math.round(ch * 100),
     gain,
@@ -15090,11 +15098,16 @@ function buyRival__() {
   const won = clears(b.odds, 50);
   if (won) {
     S.cash -= OUT(b.ask, 'acquire', `Bought ${b.name}`);
-    S.users = Math.min(cap() * 1.2, S.users * (1 + b.gain / 100));
+    // nobody moves on the day: the customers come over across the next months, and the company they arrive at decides
+    // how many stay (lib/engine/merger.ts)
+    const mv = mergerBegin(b.name, b.gain);
     S.hype = clamp(S.hype + 8);
     S.morale = clamp(S.morale - 4);
     stat('hostile');
-    log(`You bought ${b.name} for ${money(b.ask)}. About ${b.gain}% more customers move over.`, 'good');
+    log(
+      `You bought ${b.name} for ${money(b.ask)}. ${fmt(mv.pool)} ${U()} who are new to you move over across the next ${MERGE.months} months.`,
+      'good',
+    );
     celebrate('acq', 'Rival bought!', `${b.name} is part of ${S.co} now`, 'raise');
     addAlbum('buyriv' + (S.mi || 0), `Bought ${b.name}`);
     const o = b.name;
@@ -16860,6 +16873,9 @@ export function founderTimeInfo() {
 }
 /* ---------- the founder's fortnight: half-days, booked teams, work that finishes on a day (rules in fortnight.ts, the company's side in systems/fortnight.ts) ---------- */
 export { fortnightInfo };
+/* buying a rival: its customers move over across months, and how many stay depends on the company (merger.ts) */
+export { mergerInfo };
+export { cap as roomNow, fmt as fmtN };
 function fortnight(a: any) {
   if (S.phase !== 'hq') return 'not now';
   return fortnightAct(a);
