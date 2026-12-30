@@ -2,7 +2,7 @@ import { NextResponse, after } from 'next/server';
 import { z } from 'zod';
 import { randomInt } from 'node:crypto';
 import { requireUser, adminClient } from '@/lib/supabase/server';
-import { loadActive, createGame, refresh, forClient, touchDaily, saveGame } from '@/lib/game/store';
+import { loadActive, createGame, refresh, forClient, touchDaily, saveGame, settlePending } from '@/lib/game/store';
 import { newGame, grantDaily, SECTORS, CITIES, CUR_Y, setCountry, PACKS } from '@/lib/engine/core';
 import { aiEnabled } from '@/lib/ai/gm';
 import { founder } from '@/lib/game/endless';
@@ -37,7 +37,11 @@ export async function GET(req: Request) {
   // a failed read is not "no company": say so and let the browser try again, instead of offering a new game
   const row = await sw.span('load', loadActive(user.id, slot).catch((e) => { track('server_error', 'game/get', e?.message || String(e), user.id); return undefined; }));
   if (row === undefined) return NextResponse.json({ error: 'Your company could not be loaded. Trying again shortly.' }, { status: 503 });
-  if (!row) return NextResponse.json({ state: null, slot, aiAvailable: aiEnabled() });
+  if (!row) {
+    // no company: the moment after an ending. Pay any ending that was saved but not paid (lib/game/store.ts).
+    await settlePending(user.id);
+    return NextResponse.json({ state: null, slot, aiAvailable: aiEnabled() });
+  }
   if (slot === 'team') (row.state as any).crew = await teamCrew(row.id, user.id);
   const result = await sw.span('refresh', refresh(user.id, row, Date.now()));
   if (!result) return NextResponse.json({ error: 'Could not sync your company. Retrying shortly.' }, { status: 503 });
@@ -89,6 +93,8 @@ export async function POST(req: Request) {
   if (!CITIES.includes(body.data.city)) return NextResponse.json({ error: 'unknown city' }, { status: 400 });
   // read the city's position before any await: the engine's country tables are shared by every request on this server
   const cityIdx = CITIES.indexOf(body.data.city);
+  // an ending saved but not yet paid is paid first: the lessons and pledge read next come from it
+  await settlePending(user.id);
   const f = await founder(user.id);
   if (cityIdx >= 6 && f.level < 3) return NextResponse.json({ error: 'reach founder level 3 to start in this city' }, { status: 400 });
   // "same market, try again": reuse the last finished company's market (climate and tailwind)

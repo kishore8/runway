@@ -294,3 +294,50 @@ begin
   delete from public.games where id in (a, b);
   delete from auth.users where id = u;
 end $$;
+-- An ending pays out once and all together (041).
+do $$
+declare u uuid := '00000000-0000-0000-0000-0000000000b0'; g uuid; g2 uuid; ok boolean; p record; failed boolean;
+begin
+  insert into auth.users (id, email) values (u, 'settle@example.com');
+  insert into public.profiles (id, display_name, badges, lessons, runs, rep, earned, best_goal, pledge) values (u, 'Settle', '{old}', '{cash}', 2, 10, 100, 3, 'runway')
+    on conflict (id) do update set badges = '{old}', lessons = '{cash}', runs = 2, rep = 10, earned = 100, best_goal = 3, pledge = 'runway';
+  insert into public.games (user_id, state, company, sector, city, status, ending, rewards) values (u, '{"phase":"over"}', 'Paid Co', 'saas', 'Pune', 'ended', 'acq', 'due') returning id into g;
+  ok := public.settle_ending(g, u,
+    '{"display_name":"Settle","company":"Paid Co","sector":"saas","city":"Pune","ending":"acq","worth":500,"peak_arr":40}',
+    '{"badges":["old","new"],"lessons":["cash","team"],"best_ending":"acq","best_goal":5,"album":[{"id":"a1"}],"dna":[{"co":"Paid Co"}],"pledge":null}', 7, 250);
+  if not ok then raise exception 'an ending that was due was not settled'; end if;
+  select * into p from public.profiles where id = u;
+  if p.runs <> 3 or p.rep <> 17 or p.earned <> 350 then raise exception 'counts are wrong: runs %, rep %, earned %', p.runs, p.rep, p.earned; end if;
+  if p.badges <> '{old,new}' or p.lessons <> '{cash,team}' or p.best_ending <> 'acq' or p.best_goal <> 5 then raise exception 'lists are wrong: % % % %', p.badges, p.lessons, p.best_ending, p.best_goal; end if;
+  if p.album <> '[{"id":"a1"}]'::jsonb or p.dna <> '[{"co":"Paid Co"}]'::jsonb or p.pledge is not null then raise exception 'album, dna or pledge is wrong: % % %', p.album, p.dna, p.pledge; end if;
+  if (select worth from public.scores where user_id = u) <> 500 then raise exception 'the score was not recorded'; end if;
+  if (select rewards from public.games where id = g) <> 'paid' then raise exception 'the ending was not marked paid'; end if;
+  -- a second call pays nothing
+  ok := public.settle_ending(g, u, '{"display_name":"Settle","company":"Paid Co","sector":"saas","city":"Pune","ending":"acq","worth":900,"peak_arr":40}', '{"badges":["twice"]}', 7, 250);
+  select * into p from public.profiles where id = u;
+  if ok or p.runs <> 3 or p.rep <> 17 or p.earned <> 350 or p.badges <> '{old,new}' or (select worth from public.scores where user_id = u) <> 500 then raise exception 'an ending was paid twice'; end if;
+  -- a worse ending keeps the better score and the better goal, and leaves alone what it does not mention
+  insert into public.games (user_id, state, company, sector, city, status, ending, rewards) values (u, '{"phase":"over"}', 'Broke Co', 'saas', 'Pune', 'ended', 'broke', 'due') returning id into g2;
+  ok := public.settle_ending(g2, u, '{"display_name":"Settle","company":"Broke Co","sector":"saas","city":"Pune","ending":"broke","worth":0,"peak_arr":10}', '{"best_goal":1}', 0, 0);
+  select * into p from public.profiles where id = u;
+  if not ok or p.runs <> 4 or p.best_goal <> 5 or p.best_ending <> 'acq' or p.badges <> '{old,new}' or p.album <> '[{"id":"a1"}]'::jsonb then raise exception 'a worse ending overwrote something: %', p; end if;
+  if (select company from public.scores where user_id = u) <> 'Paid Co' then raise exception 'a worse ending replaced the best score'; end if;
+  -- all or nothing: a payout that cannot be written (a pledge the table refuses) leaves the ending due and the profile untouched
+  update public.games set rewards = 'due' where id = g2;
+  failed := false;
+  begin
+    perform public.settle_ending(g2, u, null, '{"badges":["half"],"pledge":"not a pledge"}', 5, 5);
+  exception when others then failed := true;
+  end;
+  select * into p from public.profiles where id = u;
+  if not failed then raise exception 'a pledge the table refuses was written'; end if;
+  if p.runs <> 4 or p.rep <> 17 or p.badges <> '{old,new}' or (select rewards from public.games where id = g2) <> 'due' then raise exception 'a failed payout left something half done: runs %, rep %, badges %', p.runs, p.rep, p.badges; end if;
+  -- only an ending that is due, and only its owner's
+  if public.settle_ending(g2, '00000000-0000-0000-0000-000000000001', null, '{}', 1, 1) then raise exception 'somebody else''s ending was settled'; end if;
+  update public.games set rewards = null where id = g2;
+  if public.settle_ending(g2, u, null, '{}', 1, 1) then raise exception 'an ending that was not due was settled'; end if;
+  delete from public.scores where user_id = u;
+  delete from public.games where user_id = u;
+  delete from public.profiles where id = u;
+  delete from auth.users where id = u;
+end $$;

@@ -10,7 +10,7 @@ import { advance, applyAiCard, grantDaily, publicState, bindView, arr, epilogue,
 import { generateEvent, spendAi } from '@/lib/ai/gm';
 import { withContext, publishNews, istDay } from '@/lib/game/liveops';
 import { LESSON_FOR, founderDNA } from '@/lib/engine/core';
-import { recordPoints, raidColumns, addRep, currentLiveEvent } from '@/lib/game/endless';
+import { recordPoints, raidColumns, addRep, repGain, currentLiveEvent } from '@/lib/game/endless';
 import { injectLive, injectShock, marketNews, meetFoes } from '@/lib/engine/core';
 import { rivalNews } from '@/lib/game/foes';
 import { marketFor, recordMarket } from '@/lib/game/the-market';
@@ -114,22 +114,109 @@ export function savePatch(state: GameState): Record<string, unknown> {
   return patch;
 }
 
-/** After a save that ended the company: the hall of fame, badges, lessons and reputation. */
-export async function afterEnd(userId: string, state: GameState) {
+/** After a save that ended the company: the hall of fame, badges, lessons and reputation.
+ *  With `gameId` the ending was saved as "rewards due" (migration 041) and is paid out once and all together by
+ *  `settle`; if that fails it stays due and is paid the next time the player opens the game (`settlePending`).
+ *  Without it (a database from before 041) the older separate writes are made, as they always were. */
+export async function afterEnd(userId: string, state: GameState, gameId?: string) {
   if (state.phase !== 'over') return;
+  if (gameId) {
+    let paid: Settled | 'failed';
+    try {
+      paid = await settle(userId, gameId, state);
+    } catch (e: any) {
+      paid = 'failed';
+      console.error('settle failed, left due', gameId, e?.message || e);
+    }
+    if (paid !== 'missing') return void (await recordBrainSamples(state));
+  }
   await recordEnding(userId, state);
   await addRep(userId, state);
 }
 
+/** What an ending pays, worked out from the profile as it stands and the finished company. Reads and writes nothing.
+ *  The same sums and merges as `recordEnding` below, in one place, so they can be written in one transaction. */
+export function endingRewards(prof: any, s: GameState) {
+  const worth = dbInt(worthOf(s)), peak = dbInt((s.peak || 0) * 12);
+  const score = { display_name: prof?.display_name || s.name, company: s.co, sector: s.sector, city: s.city, ending: s.end, worth, peak_arr: peak };
+  const profile: Record<string, unknown> = {};
+  if (prof) {
+    const d = founderDNA(s);
+    const keptBadge = d.pledge?.kept ? ['pledge-' + d.pledge.k] : [];
+    profile.badges = Array.from(new Set([...(prof.badges || []), ...(s.ach || []), ...keptBadge]));
+    const rank = (e?: string | null) => ['ipo', 'retire', 'acq'].indexOf(e || '') + 1;
+    if (!prof.best_ending || (rank(s.end) && (!rank(prof.best_ending) || rank(s.end) < rank(prof.best_ending)))) profile.best_ending = s.end;
+    const lesson = (LESSON_FOR as Record<string, string>)[s.end || ''];
+    profile.lessons = Array.from(new Set([...(prof.lessons || []), ...(lesson ? [lesson] : [])]));
+    profile.best_goal = (s.goal || 0) + (s.listed ? 1 : 0);
+    const old = Array.isArray(prof.album) ? prof.album : [], seen = new Set(old.map((x: any) => x.id));
+    const cards = (((s as any).pbook || []) as any[]).filter((x) => x && x.id && !seen.has(x.id)).map((x) => ({ id: x.id, t: String(x.t).slice(0, 300), ti: String(x.ti || '').slice(0, 80), a: x.a }));
+    profile.album = [...old, ...cards].slice(-400);
+    const crew = crewFrom((s as any).ppl || [], s.co, new Date().toISOString().slice(0, 10), (s as any).country || 'in');
+    if (crew.length) profile.crew = mergeCrew(Array.isArray(prof.crew) ? prof.crew : [], crew);
+    const row = { co: s.co, end: s.end, at: new Date().toISOString().slice(0, 10), type: d.type.n, axes: Object.fromEntries(d.axes.map((a) => [a.k, a.v])), pledge: d.pledge ? { k: d.pledge.k, kept: !!d.pledge.kept } : null };
+    profile.dna = [...(Array.isArray(prof.dna) ? prof.dna : []), row].slice(-12);
+    if (s.pledge) profile.pledge = null;
+  }
+  return { score, profile, rep: repGain(s), earned: Math.max(0, Math.round(Number((s as any).payout || 0))) };
+}
+
+type Settled = 'paid' | 'already' | 'missing';
+const noFunction = (e: any) => /PGRST202|could not find the function|schema cache|function .* does not exist/i.test(`${e?.code || ''} ${e?.message || ''}`);
+/** Pay an ending that is due: every change to the profile and the score in one transaction, and never twice.
+ *  'already' = it was paid before (or is not due); 'missing' = this database has no settle_ending yet. Throws when
+ *  the profile cannot be read or the payout cannot be written; the ending then stays due. */
+export async function settle(userId: string, gameId: string, s: GameState): Promise<Settled> {
+  const { data: prof, error } = await db().from('profiles').select('display_name,badges,best_ending,lessons,best_goal,album,crew,dna,pledge').eq('id', userId).maybeSingle();
+  if (error) throw new Error('could not read the profile: ' + String(error.message).slice(0, 160));
+  const pay = endingRewards(prof, s);
+  const r = await db().rpc('settle_ending', { p_game: gameId, p_user: userId, p_score: pay.score, p_profile: pay.profile, p_rep: pay.rep, p_earned: pay.earned });
+  if (r.error) {
+    if (noFunction(r.error)) return 'missing';
+    throw new Error('could not pay the ending: ' + String(r.error.message).slice(0, 160));
+  }
+  if (r.data === null || r.data === undefined) return 'missing';
+  return r.data ? 'paid' : 'already';
+}
+
+/** Pay any ending of this player's that was saved but not paid (the request was cut short, or the payout failed).
+ *  Called when the player opens the game with no company, and when they start a new one. Never throws. */
+export async function settlePending(userId: string): Promise<number> {
+  let paid = 0;
+  try {
+    const { data, error } = await db().from('games').select('id,state').eq('user_id', userId).eq('rewards', 'due').limit(3);
+    if (error || !Array.isArray(data)) return 0;
+    for (const g of data) {
+      if ((g as any).state?.phase !== 'over') continue;
+      try {
+        if ((await settle(userId, (g as any).id, (g as any).state)) === 'paid') paid++;
+      } catch (e: any) {
+        console.error('settlePending: still due', (g as any).id, e?.message || e);
+      }
+    }
+  } catch {}
+  return paid;
+}
+
 /** Saves with an optimistic version check so two tabs can't overwrite each other. */
 export async function saveGame(row: GameRow, state: GameState): Promise<boolean> {
-  const patch = { ...savePatch(state), version: row.version + 1 };
-  const { data, error } = await db().from('games').update(patch).eq('id', row.id).eq('version', row.version).select('id');
+  /* an ending is saved as "rewards due" in the same write that ends the company (migration 041), so that an ending
+     and what it owes cannot come apart; on a database from before 041 the column is not there and it is left out */
+  const ending = state.phase === 'over';
+  const patch: Record<string, unknown> = { ...savePatch(state), version: row.version + 1, ...(ending ? { rewards: 'due' } : {}) };
+  const write = () => db().from('games').update(patch).eq('id', row.id).eq('version', row.version).select('id');
+  let { data, error } = await write();
+  let due = ending;
+  if (error && ending && /rewards/i.test(String(error.message || ''))) {
+    delete patch.rewards;
+    due = false;
+    ({ data, error } = await write());
+  }
   if (error) console.error('saveGame failed', row.id, error.message);
   if (error || !data || data.length === 0) return false;
   row.version += 1;
   row.state = state;
-  await afterEnd(row.user_id, state);
+  await afterEnd(row.user_id, state, due ? row.id : undefined);
   return true;
 }
 

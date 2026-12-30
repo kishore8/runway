@@ -90,8 +90,10 @@ export async function founder(userId: string) {
     perks: PERKS.map((p: any) => ({ ...p, on: level >= p.lvl })),
   };
 }
+/** What an ending adds to a founder's reputation. */
+export const repGain = (s: GameState): number => repFor(s.end, Math.round((s.peak || 0) * 12), s.ch || 0, s.qn || 0, (s as any).legacy?.score || 0);
 export async function addRep(userId: string, s: GameState) {
-  const gain = repFor(s.end, Math.round((s.peak || 0) * 12), s.ch || 0, s.qn || 0, (s as any).legacy?.score || 0);
+  const gain = repGain(s);
   const { data } = await db().from('profiles').select('rep').eq('id', userId).maybeSingle();
   const rep = (data?.rep || 0) + gain;
   await db().from('profiles').update({ rep }).eq('id', userId);
