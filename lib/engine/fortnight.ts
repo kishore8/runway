@@ -90,7 +90,8 @@ export type Situation = {
    * `promised`: evidence owed at this meeting. `wants`: evidence they will ask for if it is missing and nothing was promised.
    * `settles`: larger work that, once it exists, means the smaller thing is no longer owed (the whole fix, for a pilot)
    */
-  meeting?: { slot: number; who: string; promised?: string; wants?: string; settles?: string[] };
+  /** `buyer`: a company with a sale offer open is visited by the buyer, who does not come back to ask twice */
+  meeting?: { slot: number; who: string; promised?: string; wants?: string; settles?: string[]; buyer?: boolean };
   rival?: { n: string; budget: number; weekCost: number; pull: number };
   /** what the scenario's actions do for this company: read by the scenario, never by the screen */
   n: Record<string, number>;
@@ -519,7 +520,7 @@ export type Facts = {
   standing?: { ops?: boolean; tech?: boolean; fin?: boolean };
   rival?: { n: string; strength: number };
   /** an investor the company is in talks with */
-  investor?: { id: string; n: string };
+  investor?: { id: string; n: string; buyer?: boolean };
   /** a customer account that has asked for something of its own */
   account?: { id: string; n: string; share: number };
   /** what earlier fortnights left behind */

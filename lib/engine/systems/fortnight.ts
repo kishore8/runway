@@ -19,7 +19,7 @@ import * as F from '../fortnight.ts';
 import { READ, SCENARIO as SQUEEZE } from '../fortnight-squeeze.ts';
 import * as L from '../fortnight-lasting.ts';
 import { kindOf } from '../fortnight-kinds.ts';
-import { INVD, OUT, apply, cap, inboxAdd, log, netBurn, opsCost, opsNow, payroll, recordPage, rn, st, toast } from '../core.ts';
+import { INVD, OUT, apply, cap, inboxAdd, log, money, netBurn, opsCost, opsNow, payroll, recordPage, rn, st, toast } from '../core.ts';
 
 export const SCENARIOS: F.Scenario[] = [SQUEEZE];
 /** Seconds of game clock in one half-day: 120 seconds make a month, a fortnight is half of one. */
@@ -51,12 +51,48 @@ const standing = (p: any) => !!p && (p.role === 'cofounder' || ((S.mi || 0) - (p
  * open. (Playing 120 whole games, no company had an investor in talks on the day a fortnight was offered, so the
  * meeting never took place.) An id starting "cap:" is a holder, named as the cap table names them.
  */
-function investor(): { id: string; n: string } | undefined {
+function investor(): { id: string; n: string; buyer?: boolean } | undefined {
+  // a company with offers on the table is visited by a buyer, not reviewed by a fund: the largest open offer's
+  const b = buyer();
+  if (b) return { id: 'buy:' + b.i, n: b.o.buyer, buyer: true };
   const talking = (S.fr?.inv || []).filter((x: any) => ['asked', 'meeting', 'partner'].includes(x.st)).map((x: any) => ({ id: x.id as string, n: (INVD(x.id)?.n || 'the fund') as string }));
   const holders = (S.cap || []).filter((x: any) => x.kind === 'inv' && x.p > 0).sort((a: any, b: any) => b.p - a.p || (a.n < b.n ? -1 : 1)).map((x: any) => ({ id: 'cap:' + x.n, n: x.n as string }));
   // somebody who was promised something is the one who comes to see whether it was kept
   const owed = S.fn?.before?.owed;
   return (owed && [...talking, ...holders].find((x) => (owed.id ? x.id === owed.id : x.n === owed.who))) || talking[0] || holders[0];
+}
+/**
+ * A company preparing for a sale. Offers stay open three months (core.ts); while one is, the fortnight's visitor is the
+ * buyer behind the largest of them, and what they find on the day moves that offer instead of a round or the board.
+ */
+export const VISIT = {
+  /** the problem they asked about is still there, with nothing to show for it */
+  missing: 0.08,
+  /** nobody had put the company's papers in order */
+  unprepared: 0.04,
+  /** the person who met them could not answer for the company */
+  cold: 0.04,
+};
+function buyer(): { i: number; o: any } | undefined {
+  const e = S.exit;
+  if (!e || (S.mi || 0) - e.at >= 3) return undefined;
+  const open = (e.offers || []).map((o: any, i: number) => ({ i, o })).filter((x: any) => x.o.st === 'open' || x.o.st === 'raised');
+  return open.sort((a: any, b: any) => b.o.val - a.o.val || a.i - b.i)[0];
+}
+/** What the buyer makes of the visit: a cut for each thing found wanting, and no more than was found. Never a rise. */
+function buyerSees(id: string, meet: F.Meeting) {
+  const o = S.exit?.offers?.[Number(id.slice(4))];
+  if (!o || (o.st !== 'open' && o.st !== 'raised')) return;
+  const why: string[] = [];
+  let cut = 0;
+  if (meet.kept === false || meet.asked) (cut += VISIT.missing), why.push('the problem they asked about was still there');
+  if (!meet.prepared) (cut += VISIT.unprepared), why.push('nothing had been put in order for them');
+  if (meet.cold) (cut += VISIT.cold), why.push('the person who met them could not answer for the company');
+  if (!cut) return log(`${o.buyer} visited and found the company as it was described. Its offer stands.`, 'good');
+  const was = o.val;
+  o.val = Math.round(o.val * (1 - cut));
+  o.visit = { cut: Math.round(cut * 100), mi: S.mi || 0 };
+  log(`${o.buyer} cut its offer from ${money(was)} to ${money(o.val)} after its visit: ${why.join(', ')}.`, 'bad');
 }
 /** What an investor makes of the fortnight. In talks it moves their interest in the round; a holder's view moves the board's confidence. */
 function tell(id: string | undefined, fund: number) {
@@ -269,7 +305,10 @@ function close(sc: F.Scenario) {
   // the investor who was met
   // they come back for what was missing, unless it has arrived since or larger work has settled it (F.owing)
   const still = F.owing(cur);
-  if (cur.meet && (tell(cur.inv, out.fund) || out.fund === 0) && cur.meet.kept === false && still)
+  // a buyer does not come back to ask again: what they found is in their offer now
+  const sale = !!cur.inv && cur.inv.startsWith('buy:');
+  if (cur.meet && sale) buyerSees(cur.inv!, cur.meet);
+  else if (cur.meet && (tell(cur.inv, out.fund) || out.fund === 0) && cur.meet.kept === false && still)
     fn.follow = { at: (S.mi || 0) + 1, inv: cur.inv, who: cur.sit.meeting!.who, what: still };
   // the rival: stronger if its offer took customers or found the company behind, weaker if it paid for nothing
   if (S.rival?.n && cur.sit.rival && cur.rival) {
@@ -295,7 +334,7 @@ function close(sc: F.Scenario) {
     // the founder's tiredness and the climate this was played in go into the next one
     ...(out.tired ? { tired: out.tired } : {}),
     climate: cur.sit.w.climate || 'normal',
-    ...(owedNow && !built.includes(owedNow) ? { owed: { what: owedNow, who: cur.sit.meeting!.who, id: cur.inv } } : {}),
+    ...(owedNow && !sale && !built.includes(owedNow) ? { owed: { what: owedNow, who: cur.sit.meeting!.who, id: cur.inv } } : {}),
   };
   if (fixed && !fn.nextCause && sc.causes && cause + 1 < sc.causes(S.sector)) fn.nextCause = { i: cause + 1, at: (S.mi || 0) + NEXT_CAUSE };
   fn.n = (fn.n || 0) + 1;

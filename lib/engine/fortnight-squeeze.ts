@@ -245,7 +245,7 @@ export function read(x: Facts): Situation | null {
     teams,
     truths: defect ? ['cause'] : [],
     known: x.before?.known || [],
-    meeting: x.investor && { slot: 14, who: x.investor.n, ...(broken && byReview ? { ...(owed ? { promised: byReview } : { wants: byReview }), ...(byReview === 'pilot' ? { settles: ['fix'] } : {}) } : {}) },
+    meeting: x.investor && { slot: 14, who: x.investor.n, ...(x.investor.buyer ? { buyer: true } : {}), ...(broken && byReview ? { ...(owed ? { promised: byReview } : { wants: byReview }), ...(byReview === 'pilot' ? { settles: ['fix'] } : {}) } : {}) },
     rival: x.rival && { n: x.rival.n, budget: round(x.costs * (0.5 + x.rival.strength) * C.money), weekCost: round(x.costs / 2), pull: Math.max(1, round(customers * READ.rivalPull * K.bite)) },
     n: {
       fixStops: round(defect * K.fixNow),
@@ -277,7 +277,7 @@ export function read(x: Facts): Situation | null {
       climate: x.climate && x.climate !== 'normal' ? x.climate : '', turned: x.climate && x.before?.climate && x.before.climate !== x.climate ? '1' : '',
       opsSaid: x.minds?.ops?.said || '', techSaid: x.minds?.tech?.said || '', opsDoubts: doubts('ops') ? '1' : '', techDoubts: doubts('tech') ? '1' : '',
       tech: x.people.tech || '', techRole: (x.roles?.tech || '').toLowerCase(),
-      fund: x.investor?.n || '', account: x.account?.n || '', rival: x.rival?.n || '',
+      fund: x.investor?.n || '', buyer: x.investor?.buyer ? '1' : '', account: x.account?.n || '', rival: x.rival?.n || '',
     },
   };
 }
@@ -327,7 +327,10 @@ export const WORDS: Record<string, (w: Record<string, string>) => Words> = {
   'full-fix': (w) => ((t) => ({ n: t.fix.n, s: t.fix.s, t: t.fix.t + (w.fixReach === 'later' ? ' It changes what you make from now on, not what is already out there.' : w.fixReach === 'new' ? ' It reaches new orders first.' : '') }))(trade(w)),
   promotion: (w) => ((t) => ({ n: t.promo.n, s: t.promo.s, t: t.promo.t }))(trade(w)),
   'big-account': (w) => ((t) => ({ n: t.account.n(w.account || 'your largest account'), s: t.account.s, t: t.account.t }))(trade(w)),
-  'prepare-review': (w) => ({ n: 'Prepare the investor review', s: 'Review', t: `Put what you have in order for ${w.fund || 'the fund'}.` }),
+  'prepare-review': (w) =>
+    w.buyer
+      ? { n: 'Prepare for the buyer’s visit', s: 'Visit', t: `Put what you have in order for ${w.fund}.` }
+      : { n: 'Prepare the investor review', s: 'Review', t: `Put what you have in order for ${w.fund || 'the fund'}.` },
   'lend-support': (w) => ((t) => ({ n: `Lend two ${t.lend} to support`, s: 'Support', t: `For one week they answer ${t.cases}${w.lendWeak ? ', as far as people from sales can' : ''}.` }))(trade(w)),
   'narrow-fix': (w) => ((t) => ({ n: t.narrow.n, s: t.narrow.s, t: t.narrow.t }))(trade(w)),
   'work-weekend': () => ({ n: 'Work through the weekend', s: 'Weekend', t: 'One more half-day of your own time this fortnight.' }),
@@ -361,7 +364,8 @@ export function opening(sit: Situation) {
   if (w.climate === 'winter') notes.push(`${w.turned ? 'The market has turned. ' : ''}Money is tight: funds are slow to commit${sit.rival ? ', ' + sit.rival.n.replace(/^A /, 'a ') + ' has less to spend' : ''}, and customers are cutting back.`);
   if (w.climate === 'boom') notes.push(`${w.turned ? 'The market has turned. ' : ''}Money is easy: funds are quick to commit${sit.rival ? ', ' + sit.rival.n.replace(/^A /, 'a ') + ' has more to spend' : ''}, and customers are spending.`);
   if (sit.rival) notes.push(`${sit.rival.n} ${t.rival}.`);
-  if (sit.meeting) notes.push(`${cap(sit.meeting.who)} will meet you next ${dayName(dayOf(sit.meeting.slot))}.` + (sit.meeting.promised ? ` Your last update promised the ${EVIDENCE(sit.meeting.promised, sit.w)} by then.` : ''));
+  if (sit.meeting?.buyer) notes.push(`${cap(sit.meeting.who)} has an offer open and is coming to see the company next ${dayName(dayOf(sit.meeting.slot))}.`);
+  else if (sit.meeting) notes.push(`${cap(sit.meeting.who)} will meet you next ${dayName(dayOf(sit.meeting.slot))}.` + (sit.meeting.promised ? ` Your last update promised the ${EVIDENCE(sit.meeting.promised, sit.w)} by then.` : ''));
   return { lines, notes };
 }
 
@@ -377,6 +381,7 @@ export function receiptLine(f: Fortnight) {
     const day = dayName(dayOf(m.slot));
     if (f.meet.kept === false) parts.push(`At ${day}’s meeting ${m.who} asked for the missing ${due()}.`);
     else if (f.meet.kept) parts.push(`${cap(m.who)} saw the ${due(true)} at ${day}’s meeting.`);
+    else if (f.meet.asked && m.buyer) parts.push(`On ${day}’s visit ${m.who} asked about the ${due(true)}, and there was nothing to show.`);
     else if (f.meet.asked) parts.push(`At ${day}’s meeting ${m.who} asked to see the ${due(true)} at the next review.`);
     else parts.push(`${cap(m.who)} met you on ${day}${f.meet.prepared ? ', and you came prepared' : ''}.`);
   }
@@ -406,7 +411,7 @@ export function carryLines(f: Fortnight) {
     if (c.id === 'not-started') out.push(`${WORDS[c.what!](w).n} did not ${c.why === 'gone' ? 'happen: the person it was handed to has left' : 'start: the money was not there'}.`);
   }
   // asked for at the meeting, and still not there at the end
-  if (f.meet?.asked && owing(f)) out.push(`${cap(f.sit.meeting!.who)} now expects the ${due} at the next review.`);
+  if (f.meet?.asked && owing(f) && !f.sit.meeting?.buyer) out.push(`${cap(f.sit.meeting!.who)} now expects the ${due} at the next review.`);
   const days = f.plan.filter((i) => i.st !== 'void').flatMap((i) => (defs.find((d) => d.id === i.a)?.book || []).filter((b) => b.team === 'core' && 'days' in b).map((b: any) => b.days as number));
   if (f.sit.teams.some((x) => x.id === 'core') && days.reduce((a, b) => a + b, 0) === 5) out.push(`The ${lower(t.team)} has one week free.`);
   if (m.toRival) out.push(`${m.toRival} ${t.trial} went to ${(f.sit.rival?.n || 'a rival').replace(/^A /, 'a ')}.`);
