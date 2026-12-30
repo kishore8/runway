@@ -9,6 +9,7 @@ import { crowd, traffic, frameCost } from './crowds';
 import { towerFloors } from './tower-floors';
 import { turfBattle, turfMap, turfStrip, turfVote } from './turf-screens';
 import { marketPage, marketStrip } from './market-screen';
+import { workplaceOf, stepToWork } from './workplace';
 import { fortnightPage, fortnightStrip } from './fortnight-screen';
 import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
@@ -5512,6 +5513,23 @@ function greetVisitors(t: number, dt: number) {
   }
 }
 // Visitors stay on the street grid. Stop at the nearest corner instead of crossing a building.
+function workplace(role: string): { x: number; z: number } | null {
+  if (!S || S.phase !== 'hq' || !W.blds) return null;
+  const key = vcity() + '|' + S.b.map((b: any) => b.t + b.lvl).join(',');
+  if (W.workKey !== key) {
+    W.workKey = key;
+    W.workAt = {};
+  }
+  if (role in W.workAt) return W.workAt[role];
+  const here = S.b.filter((b: any) => b.lvl > 0 && cityOf(b.i) === vcity() && W.blds[b.i]);
+  let works: any = null;
+  try {
+    works = E.worksInfo();
+  } catch {}
+  const at = workplaceOf(role, here, works?.i);
+  const g = at && W.blds[at.i].g;
+  return (W.workAt[role] = g ? { x: g.position.x, z: g.position.z } : null);
+}
 function visitorStep(u: any, options: number[][]) {
   const stops = W.commons?.userData.stops;
   if (u.partner) {
@@ -5523,7 +5541,12 @@ function visitorStep(u: any, options: number[][]) {
     }
     return next;
   }
-  if (!stops?.length || u.role !== 'visitor') return options[rnd(options.length)];
+  if (u.role !== 'visitor') {
+    // staff go to the building their job is done in (lib/client/workplace.ts)
+    const goal = workplace(u.role);
+    return goal ? stepToWork(u, options, goal, XG, ZG, rnd) : options[rnd(options.length)];
+  }
+  if (!stops?.length) return options[rnd(options.length)];
   if (u.wander > 0) {
     u.wander--;
     return options[rnd(options.length)];
@@ -5610,9 +5633,14 @@ function animateBuyer(dt: number) {
 }
 function stepWalker(w: any, dt: number) {
   const u = w.userData;
+  // where someone stands at work is a little off the street corner; they ease out to it and back, never jump
+  const standing = u.pause > 0 && u.sx !== undefined,
+    ease = Math.min(1, dt * 2.5);
+  u.ox = (u.ox || 0) + ((standing ? u.sx : 0) - (u.ox || 0)) * ease;
+  u.oz = (u.oz || 0) + ((standing ? u.sz : 0) - (u.oz || 0)) * ease;
   if (u.pause > 0 || u.arrived) {
     u.pause = Math.max(0, u.pause - dt);
-    w.position.set(XG[u.xi], 0.25, ZG[u.zi]);
+    w.position.set(XG[u.xi] + u.ox, 0.25, ZG[u.zi] + u.oz);
     w.rotation.y = u.look;
     for (let i = 0; i < 2; i++) {
       u.legs.children[i].rotation.x = u.legs.children[i].children[1].rotation.x = 0;
@@ -5646,8 +5674,8 @@ function stepWalker(w: any, dt: number) {
     z0 = ZG[u.zi],
     x1 = XG[u.nx],
     z1 = ZG[u.nz];
-  w.position.x = x0 + (x1 - x0) * u.t;
-  w.position.z = z0 + (z1 - z0) * u.t;
+  w.position.x = x0 + (x1 - x0) * u.t + u.ox;
+  w.position.z = z0 + (z1 - z0) * u.t + u.oz;
   if (x1 !== x0 || z1 !== z0) w.rotation.y = Math.atan2(x1 - x0, z1 - z0);
   const phase = u.t * Math.PI * 8,
     s = Math.sin(phase);
