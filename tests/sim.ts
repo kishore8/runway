@@ -19,8 +19,10 @@ function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 /* Options for the session checker: play through the browser's path (instant guesses for quick
    actions), save and reload the state like the database does, leave and come back, and report
    anything wrong instead of carrying on silently. */
-export type PlayOpts = { /** a held company: the campus month ends when the bot ends it (SIM_HOLD=1 does the same for a whole sim run) */ hold?: boolean; /** run hiring and upgrades on standing orders (months of cash to keep) instead of by hand; new buildings are still placed by the bot */ orders?: number; /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number; /** answers every card and message instead of the built-in careful founder (tests/players.ts); return -1 to leave it to them */ from?: any; pick?: Picker };
+export type PlayOpts = { /** plays the founder's fortnight whenever one is on the calendar (tests/fortnight-ways.ts) */ fortnight?: FortnightBot; /** a held company: the campus month ends when the bot ends it (SIM_HOLD=1 does the same for a whole sim run) */ hold?: boolean; /** run hiring and upgrades on standing orders (months of cash to keep) instead of by hand; new buildings are still placed by the bot */ orders?: number; /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number; /** answers every card and message instead of the built-in careful founder (tests/players.ts); return -1 to leave it to them */ from?: any; pick?: Picker };
 export type Picker = (choices: any[], allowed: number[], state: any, message?: any) => number;
+/** How a bot plays the founder's fortnight: it is shown what the screen shows (E.fortnightInfo()) and taps like a player. Without one, bots leave it alone. */
+export type FortnightBot = (info: any, tap: (a: { do: string; a?: string; s?: number; by?: 1 }) => string | undefined, state: any) => void;
 const QOK = new Set(['collect', 'collectAll', 'build', 'upgrade', 'hire', 'fire', 'levers', 'dismiss', 'file', 'land', 'builder', 'speed']);
 const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) => [b.t, b.i, b.lvl, !!b.up]), (st.pend || []).map((p: any) => p.r), st.lev, st.staff, st.regs, st.loc]);
 
@@ -155,6 +157,11 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if (state.hold) { const h: any = (E as any).holdInfo(); if (h && h.ready) { if (readyLooks++ >= 1) { readyLooks = 0; act({ type: 'endMonth' }); steps++; continue; } } else readyLooks = 0; }
       fileDue(true);
       act({ type: 'collectAll' });
+      if (opts.fortnight) {
+        // the fortnight page, as the player has it: what is on offer, and taps that carry the plan the bot was looking at
+        const info: any = (E as any).fortnightInfo();
+        if (info && (info.cur || info.follow)) opts.fortnight(info, (a) => { const sig = () => JSON.stringify([state.fn?.cur?.rev, state.fn?.cur?.st, !!state.fn?.follow]), before = sig(); act({ type: 'fortnight', ...a, ...(state.fn?.cur ? { rev: state.fn.cur.rev } : {}) }); E.bindView(state); return sig() === before ? 'refused' : undefined; }, state);
+      }
       // ---- how each style runs the company ----
       const X = E as any, m = E.mrr(), L = state.lev || { price: 1, disc: 0, budget: 0, mix: [40, 30, 30] };
       const rw = E.runwayM(), cost = E.payroll() + X._test.opsCost();
