@@ -20,13 +20,13 @@ function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 export function game(seed: number, sector: string, way: Way, maxMi = 150) {
   const read = () => E.fortnightInfo();
   const bot: FortnightBot | undefined = way === 'random' ? randomBot(rnd(seed * 31 + 7), read) : way === 'growth' ? growthBot(read) : way === 'reader' ? readerBot(read) : undefined;
-  const seen = { n: 0, last: 0, kept: 0, missed: 0, handed: 0, open: 0, did: {} as Record<string, number>, trust: 0, memories: 0, at36: 0, at60: 0, direct: 0, name: 0, spent: 0, trial: 0, asked: 0 };
+  const seen = { n: 0, last: 0, kept: 0, missed: 0, handed: 0, open: 0, did: {} as Record<string, number>, trust: 0, memories: 0, at36: 0, at60: 0, hype36: 0, direct: 0, name: 0, spent: 0, trial: 0, asked: 0 };
   const r = play(seed, 'diligent', sector, 'Hyderabad', 2026, 'in', undefined, {
     fortnight: bot,
     maxMi,
     onStep(state: any) {
       // customers three and five years in, so games of different lengths can be compared
-      if ((state.mi || 0) === 36) seen.at36 = state.users || 0;
+      if ((state.mi || 0) === 36) { seen.at36 = state.users || 0; seen.hype36 = state.hype || 0; }
       if ((state.mi || 0) === 60) seen.at60 = state.users || 0;
       const fn = state.fn;
       if (!fn?.last || fn.n === seen.last) return;
