@@ -279,9 +279,9 @@ test('a company reads into a situation from its own figures, and only what fits 
   };
   const sit = U.read(facts)!;
   const ids = (s: any) => U.actions({ sit: s, known: s.known }).map((a) => a.id);
-  assert.deepEqual(ids(sit), ['call-customers', 'full-fix', 'promotion', 'lend-support'], 'no account asked, no fund coming: neither is offered');
+  assert.deepEqual(ids(sit), ['call-customers', 'full-fix', 'promotion', 'lend-support', 'work-weekend'], 'no account asked, no fund coming: neither is offered');
   const full = U.read({ ...facts, account: { id: 'a1', n: 'Ratna Stores', share: 0.3 }, investor: { id: 'i1', n: 'Blume' }, before: { owed: { what: 'fix', who: 'Blume' } }, people: { ...facts.people, fin: 'Meera' } })!;
-  assert.deepEqual(ids(full), ['call-customers', 'full-fix', 'promotion', 'big-account', 'prepare-review', 'lend-support']);
+  assert.deepEqual(ids(full), ['call-customers', 'full-fix', 'promotion', 'big-account', 'prepare-review', 'lend-support', 'work-weekend']);
   assert.equal(full.meeting!.promised, 'fix');
   assert.equal(U.WORDS['big-account'](full.w).n, 'Connect Ratna Stores');
   assert.equal(U.opening(full).lines[0].from, 'Ananya, settlement operations');
