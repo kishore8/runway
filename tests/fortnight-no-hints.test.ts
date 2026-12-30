@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import * as E from '../lib/engine/core.ts';
 import { Action } from '../lib/game/action-schema.ts';
 import * as F from '../lib/engine/fortnight.ts';
+import * as U from '../lib/engine/fortnight-squeeze.ts';
 import { SLOT } from '../lib/engine/systems/fortnight.ts';
 import { fortnightPage, fortnightStrip } from '../lib/client/fortnight-screen.ts';
 
@@ -55,6 +56,23 @@ test('an option in the view is what it is and what it takes, and nothing for or 
       if (a.hand) assert.deepEqual(Object.keys(a.hand).sort(), ['slots', 'takes', 'to', 'why'], `${sector} ${a.id}`);
     }
   }
+});
+
+test('handing work over says "a day longer" only where the engine really finishes it a day later', () => {
+  for (const sector of ['upi', 'saas', 'coffee', 'ev', 'skincare']) {
+    const g = company(sector), f = g.s.fn.cur, defs = U.actions(f);
+    for (const a of g.info().cur.actions) {
+      if (!a.hand) continue;
+      const d = defs.find((x) => x.id === a.id)!, s = a.hand.slots[0] ?? 0;
+      const later = F.doneSlot(s, d, true) > F.doneSlot(s, d, false);
+      assert.equal(a.hand.takes.includes('a day longer'), later, `${sector} ${a.id}: the page says ${JSON.stringify(a.hand.takes)}, the engine ends it ${later ? 'later' : 'on the same half-day'}`);
+    }
+  }
+  // a redesign ends on the fortnight's last day whoever runs it; a software fix handed over lands a day later
+  const hand = (sector: string) => company(sector).info().cur.actions.find((a: any) => a.id === 'full-fix').hand.takes;
+  assert.deepEqual(hand('ev'), []);
+  assert.deepEqual(hand('skincare'), []);
+  assert.deepEqual(hand('upi'), ['a day longer']);
 });
 
 test('the page shows no For, no Against and no leaning word at any stage of a fortnight', () => {
