@@ -10,6 +10,8 @@ import { towerFloors } from './tower-floors';
 import { turfBattle, turfMap, turfStrip, turfVote } from './turf-screens';
 import { marketPage, marketStrip } from './market-screen';
 import { newMoveId } from './move-id';
+import { roomOf, fortnightRoom } from './rooms';
+import { workplaceOf, stepToWork } from './workplace';
 import { fortnightPage, fortnightStrip } from './fortnight-screen';
 import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
@@ -5513,6 +5515,23 @@ function greetVisitors(t: number, dt: number) {
   }
 }
 // Visitors stay on the street grid. Stop at the nearest corner instead of crossing a building.
+function workplace(role: string): { x: number; z: number } | null {
+  if (!S || S.phase !== 'hq' || !W.blds) return null;
+  const key = vcity() + '|' + S.b.map((b: any) => b.t + b.lvl).join(',');
+  if (W.workKey !== key) {
+    W.workKey = key;
+    W.workAt = {};
+  }
+  if (role in W.workAt) return W.workAt[role];
+  const here = S.b.filter((b: any) => b.lvl > 0 && cityOf(b.i) === vcity() && W.blds[b.i]);
+  let works: any = null;
+  try {
+    works = E.worksInfo();
+  } catch {}
+  const at = workplaceOf(role, here, works?.i);
+  const g = at && W.blds[at.i].g;
+  return (W.workAt[role] = g ? { x: g.position.x, z: g.position.z } : null);
+}
 function visitorStep(u: any, options: number[][]) {
   const stops = W.commons?.userData.stops;
   if (u.partner) {
@@ -5524,7 +5543,12 @@ function visitorStep(u: any, options: number[][]) {
     }
     return next;
   }
-  if (!stops?.length || u.role !== 'visitor') return options[rnd(options.length)];
+  if (u.role !== 'visitor') {
+    // staff go to the building their job is done in (lib/client/workplace.ts)
+    const goal = workplace(u.role);
+    return goal ? stepToWork(u, options, goal, XG, ZG, rnd) : options[rnd(options.length)];
+  }
+  if (!stops?.length) return options[rnd(options.length)];
   if (u.wander > 0) {
     u.wander--;
     return options[rnd(options.length)];
@@ -5611,9 +5635,14 @@ function animateBuyer(dt: number) {
 }
 function stepWalker(w: any, dt: number) {
   const u = w.userData;
+  // where someone stands at work is a little off the street corner; they ease out to it and back, never jump
+  const standing = u.pause > 0 && u.sx !== undefined,
+    ease = Math.min(1, dt * 2.5);
+  u.ox = (u.ox || 0) + ((standing ? u.sx : 0) - (u.ox || 0)) * ease;
+  u.oz = (u.oz || 0) + ((standing ? u.sz : 0) - (u.oz || 0)) * ease;
   if (u.pause > 0 || u.arrived) {
     u.pause = Math.max(0, u.pause - dt);
-    w.position.set(XG[u.xi], 0.25, ZG[u.zi]);
+    w.position.set(XG[u.xi] + u.ox, 0.25, ZG[u.zi] + u.oz);
     w.rotation.y = u.look;
     for (let i = 0; i < 2; i++) {
       u.legs.children[i].rotation.x = u.legs.children[i].children[1].rotation.x = 0;
@@ -5647,8 +5676,8 @@ function stepWalker(w: any, dt: number) {
     z0 = ZG[u.zi],
     x1 = XG[u.nx],
     z1 = ZG[u.nz];
-  w.position.x = x0 + (x1 - x0) * u.t;
-  w.position.z = z0 + (z1 - z0) * u.t;
+  w.position.x = x0 + (x1 - x0) * u.t + u.ox;
+  w.position.z = z0 + (z1 - z0) * u.t + u.oz;
   if (x1 !== x0 || z1 !== z0) w.rotation.y = Math.atan2(x1 - x0, z1 - z0);
   const phase = u.t * Math.PI * 8,
     s = Math.sin(phase);
@@ -6494,7 +6523,8 @@ function stepPins() {
   const v = PINV.v || (PINV.v = new THREE.Vector3()),
     w = el.clientWidth,
     h = el.clientHeight,
-    stack: any = {};
+    stack: any = {},
+    placed: [number, number][] = [];
   pins.forEach((p: any, n: number) => {
     const b: any = host.children[n],
       g = W.blds[p.i] && W.blds[p.i].g;
@@ -6510,7 +6540,12 @@ function stepPins() {
     b.hidden = off;
     if (off) return;
     const k = (stack[p.i] = (stack[p.i] || 0) + 1);
-    b.style.transform = `translate(-50%,-100%) translate(${Math.round(((v.x + 1) / 2) * w)}px,${Math.round(((1 - v.y) / 2) * h - (k - 1) * 34)}px)`;
+    const x = Math.round(((v.x + 1) / 2) * w);
+    let y = Math.round(((1 - v.y) / 2) * h - (k - 1) * 34);
+    // signs over neighbouring buildings must not cover each other: the later one moves up a line
+    for (let n = 0; n < 6 && placed.some(([px, py]) => Math.abs(px - x) < 190 && Math.abs(py - y) < 30); n++) y -= 34;
+    placed.push([x, y]);
+    b.style.transform = `translate(-50%,-100%) translate(${x}px,${y}px)`;
   });
 }
 function onPick(d: any) {
@@ -7370,6 +7405,18 @@ function sync3D() {
   }
   const hqAt = spots.length ? (S.b.find((b: any) => b.t === 'hq' && cityOf(b.i) === vcity()) || {}).i : null;
   W.pins = hqAt == null ? [] : spots.map((x: any) => ({ ...x, i: hqAt, label: '⚠ ' + x.say }));
+  /* the works (lib/engine/works.ts): when last month's work went badly, the sign is over the building it is done in,
+     and going in there is where the next month's is decided */
+  {
+    let wk: any = null;
+    if (campus && ph === 'hq') {
+      try {
+        wk = E.worksInfo();
+      } catch (e) {}
+    }
+    if (wk && wk.sign === 'trouble' && cityOf(wk.i) === vcity())
+      W.pins.push({ i: wk.i, act: 'works', say: wk.title, why: wk.last?.summary || '', label: '⚠ ' + wk.title });
+  }
   const service = ph === 'hq' && campus ? E.serviceInfo() : null;
   const seen: any = {};
   (campus ? S.b.filter((b: any) => Math.floor(b.i / PLOT) === vci()) : []).forEach((b: any) => {
@@ -9446,15 +9493,17 @@ function illustratedCity() {
   const free = Array.from({ length: PLOT }, (_, k) => ci * PLOT + k).find(
     (i) => plotOpen(i) && !mine.some((b: any) => b.i === i),
   );
+  const wk: any = E.worksInfo();
+  const first = (b: any) => (b.t === 'hq' ? 2 : wk && b.i === wk.i ? 1 : 0);
   const actions = mine
     .slice()
-    .sort((a: any, b: any) => Number(b.t === 'hq') - Number(a.t === 'hq'))
+    .sort((a: any, b: any) => first(b) - first(a))
     .slice(0, 3);
   const html =
     actions
       .map(
         (b: any) =>
-          `<button class="btn alt sm" data-act="tile" data-v="${b.i}">${esc(bname(b.t))} · ${b.lvl ? 'L' + b.lvl : 'Building'}</button>`,
+          `<button class="btn alt sm${wk && b.i === wk.i && wk.sign === 'trouble' ? ' works-chip' : ''}" data-act="tile" data-v="${b.i}">${wk && b.i === wk.i && wk.sign === 'trouble' ? '⚠ ' : ''}${esc(bname(b.t))} · ${b.lvl ? 'L' + b.lvl : 'Building'}</button>`,
       )
       .join('') +
     (free != null ? `<button class="btn sm" data-act="tile" data-v="${free}">Build here</button>` : '') +
@@ -9799,7 +9848,17 @@ function campusFocus() {
 function nowHTML() {
   if (!S || S.phase !== 'hq') return '';
   const focus = campusFocus();
-  if (!focus) return '';
+  /* the works, when last month's work there went badly: its own line, beside whatever else is pressing. On a phone the
+     building chips and the signs over the buildings are not shown, so this is the way in. */
+  let w: any = null;
+  try {
+    w = E.worksInfo();
+  } catch {}
+  const works =
+    w && w.sign === 'trouble'
+      ? `<button class="now-item" data-act="tile" data-v="${w.i}"><b>${esc(bname(w.t))} · ${esc(w.title)}</b><span class="now-two">Last month · ${esc(w.last?.summary || '')}</span><span>Go in →</span></button>`
+      : '';
+  if (!focus) return works ? `<div class="now-strip" role="status">${works}</div>` : '';
   /* the same two needs come back every month in a grown company: offer to hand them over, where they are read */
   const O = E.ordersInfo(),
     hand =
@@ -9807,7 +9866,7 @@ function nowHTML() {
         ? '<button class="now-item" data-act="ordersOn"><span>The same upkeep, every month. Your team can do it and keep nine months of cash.</span><b>Let the team handle hiring and upgrades</b></button>'
         : '';
   const target = esc(focus.messageId || focus.page || '');
-  return `<div class="now-strip" role="status"><button class="now-item" data-act="${focus.action}" data-v="${target}"><b>${esc(focus.title)}</b><span>${esc(focus.detail)}</span><span>${focus.link} →</span></button>${hand}</div>`;
+  return `<div class="now-strip" role="status"><button class="now-item" data-act="${focus.action}" data-v="${target}"><b>${esc(focus.title)}</b><span>${esc(focus.detail)}</span><span>${focus.link} →</span></button>${works}${hand}</div>`;
 }
 function hudHTML() {
   const ph = S.phase;
@@ -16250,6 +16309,26 @@ function servicePrompt() {
   return `<button type="button" class="rw-visit" data-act="visitShift">
   <span>Service ${q.health}/100</span><b>Cover shift · ${esc(bname(q.site))} ↗</b></button>`;
 }
+/* Inside the works: the building this company's operating decision belongs to (lib/engine/works.ts). What is waiting
+   there, how last month's work went, and the way in to decide this month's. */
+function worksPanel(b: any) {
+  const w: any = E.worksInfo();
+  if (!w || w.i !== b.i) return '';
+  const last = w.last
+    ? `<p class="${w.sign === 'trouble' ? 'works-bad' : 'muted'}">Last month · ${esc(w.last.label)} · ${esc(w.last.summary)}</p>${w.sign === 'trouble' && w.last.lesson ? `<p class="muted">${esc(w.last.lesson)}</p>` : ''}`
+    : '';
+  return `<section class="works ${w.sign}"><small>${w.own ? 'This month’s work is decided here' : `Done from here until you build the ${esc(bname(w.want))}`}</small><b>${esc(w.title)}</b><p>${esc(w.metric)} · ${fmt(w.carry)} ${esc(w.unit)}</p>${last}${w.booked ? `<p>This month is booked · ${esc(w.booked)}</p>` : ''}<button class="btn${w.booked ? ' alt' : ''}" style="min-height:44px" data-act="ops">${w.booked ? 'See this month’s work' : 'Decide this month’s work'}</button></section>`;
+}
+/* Each building holds the part of running the company that is done there. These are the game's existing screens (the
+   founder's fortnight, the key customers, the roadmap), shown inside the building they belong to as well as where
+   they were. Nothing about them changes; a founder who walks into the sales office finds the customers there. */
+function roomPanel(b: any) {
+  const kind = roomOf(b);
+  if (kind === 'fortnight') return fortnightRoom(fortnightStrip(fortnightSeen(), turfKit));
+  if (kind === 'customers') return accountsHTML();
+  if (kind === 'roadmap') return launchHTML();
+  return '';
+}
 function servicePanel(plot?: number) {
   const s = E.serviceInfo();
   if (!s) return '';
@@ -16595,7 +16674,7 @@ function renderModal() {
       c = cost(b.t, n),
       p = b.lvl && !b.up ? prod(b) : null,
       mx = n > maxL(b.t, bc);
-    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
+    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
   ${b.lvl ? campusLink(Campus.projects.some((p) => p.site.includes(b.t)) ? b.t : '') : ''}
   ${b.t === 'hq' && !br ? referralCard() : ''}
   ${b.queued ? queuePanel() : !b.up && !mx && busy() >= S.builders ? '<p class="muted">Pay now to queue. Work starts with the next free crew.</p>' : ''}
@@ -17983,6 +18062,7 @@ const A: any = {
     const p = (W.pins || [])[+v];
     if (!p) return;
     snd('click');
+    if (p.act === 'works') return A.tile(p.i);
     return A.depts();
   },
   build: (v: any) => {
