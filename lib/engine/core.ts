@@ -7729,8 +7729,10 @@ function tickRun(dt: any, mode: any) {
     render();
     return;
   }
-  if (free) {
-    const e: any = eraDue();
+  if (!M) {
+    /* a card waiting in the single pendingEv slot is not held: another card would overwrite it there, and it would be
+       lost. It opens as it always did. Everything with a real queue waits for the space. */
+    const e: any = free ? eraDue() : null;
     if (e) {
       S.eraSeen.push(e.id);
       setM({ k: 'event', e });

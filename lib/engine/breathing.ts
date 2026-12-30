@@ -13,7 +13,8 @@
  * Screens the founder opens themselves (a city launch, the pitch, the deck) do not count: closing your own screen
  * buys no quiet, and the quiet does not stop you opening one.
  *
- * The end of a game is never held back.
+ * The end of a game is never held back. Nor is a card waiting in the engine's single `pendingEv` slot (mostly the
+ * answer to something the founder just did): that slot is overwritten by the next card, so holding it could lose it.
  */
 /** Seconds of play with nothing new after a card is dealt with. A campus month is 120. */
 export const BREATH = 45;
