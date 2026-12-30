@@ -16,7 +16,7 @@ import * as Track from './track-record.ts';
 import { opponent, settleField } from './field-work.ts';
 import * as Campus from './campus.ts';
 import { calendar, spendTime, homecoming, downtime, bookTime, finishTime } from './founder-time.ts';
-import { fortnightAct, fortnightInfo, fortnightMonth, fortnightTick } from './systems/fortnight.ts';
+import { fortnightAct, fortnightChurn, fortnightInfo, fortnightMonth, fortnightTick } from './systems/fortnight.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
 import { pressStep } from './press.ts';
 import { reportCard } from './report.ts';
@@ -12800,7 +12800,9 @@ const churnM = () => {
     }) *
     Pulse.letDown(S.hype, hypeEarned()) *
     formKeep() *
-    segChurn()
+    segChurn() *
+    // a problem the founder has left weighs on retention every month (lib/engine/fortnight-lasting.ts)
+    fortnightChurn()
   );
 };
 /* Customer groups: your price and quality decide who you win. Budget customers leave when someone is
