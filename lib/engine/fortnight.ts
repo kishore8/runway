@@ -502,6 +502,8 @@ export type Outcome = {
   trial: { n: number; kept: number };
   /** how an investor's view of the company moves */
   fund: number;
+  /** what the fortnight does to the company's name */
+  hype: number;
   /** whether the account that asked got what it asked for (null: nobody asked) */
   account: boolean | null;
   open: number;

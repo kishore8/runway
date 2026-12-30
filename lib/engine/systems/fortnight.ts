@@ -213,6 +213,9 @@ function close(sc: F.Scenario) {
     S.users = Math.max(0, Math.min(cap(), S.users + units));
     apply({});
   }
+  // what people say about the company: again only what the founder's choices changed
+  const hype = Math.round(out.hype - base.hype);
+  if (hype) apply({ hype });
   if (out.trial.n) fn.trial = { n: out.trial.n, kept: Math.max(0, Math.round(out.trial.kept)), at: (S.mi || 0) + 1 };
   // the investor who was met
   if (cur.meet && (tell(cur.inv, out.fund) || out.fund === 0) && cur.meet.kept === false)
@@ -238,7 +241,7 @@ function close(sc: F.Scenario) {
   if (fixed && !fn.nextCause && sc.causes && cause + 1 < sc.causes(S.sector)) fn.nextCause = { i: cause + 1, at: (S.mi || 0) + NEXT_CAUSE };
   fn.n = (fn.n || 0) + 1;
   fn.at = S.mi || 0;
-  fn.last = { mi: S.mi || 0, f: cur, units, people: remember(sc, cur) };
+  fn.last = { mi: S.mi || 0, f: cur, units, hype, people: remember(sc, cur) };
   delete fn.cur;
   recordPage('fortnight-' + fn.n, 'Two weeks', line);
   log(line);
@@ -373,7 +376,7 @@ export function fortnightInfo() {
   const last = fn.last && {
     mi: fn.last.mi,
     line: sc.words.receipt(fn.last.f),
-    carry: sc.words.carry(fn.last.f),
+    carry: [...sc.words.carry(fn.last.f), ...(fn.last.hype <= -1 ? ['What people say about you got worse.'] : fn.last.hype >= 1 ? ['What people say about you got better.'] : [])],
     units: fn.last.units,
     numbers: receiptRows(sc, fn.last.f),
     people: fn.last.people || [],

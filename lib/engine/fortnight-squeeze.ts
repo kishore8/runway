@@ -15,6 +15,7 @@
  */
 import { type ActionDef, type Facts, type Fortnight, type Outcome, type Scenario, type Situation, DAYS, dayName, dayOf, receipt, carry } from './fortnight.ts';
 import { TRADES, causesIn, tradeAt, type Trade } from './fortnight-trades.ts';
+import { kindOf } from './fortnight-kinds.ts';
 
 export const ID = 'squeeze';
 /** This business's words, with the problem it has now (w.cause counts from 0; fortnight-trades.ts has the later ones). */
@@ -36,8 +37,10 @@ export function actions(f: Pick<Fortnight, 'sit' | 'known'> & { plan?: Fortnight
     out.push({
       id: 'full-fix',
       halfDays: 2,
-      book: [{ team: 'core', days: DAYS }],
-      takes: 7,
+      // how long the team is on it, and when it is done, depend on the kind of business (fortnight-kinds.ts):
+      // a kitchen changes in a week, an engineering team needs both, a redesign is finished on the last day
+      book: [{ team: 'core', days: n.kFixDays || DAYS }],
+      takes: 'kFixTakes' in n ? n.kFixTakes || 'end' : 7,
       // the tech lead can run it without the founder, a day slower: late for a Wednesday meeting
       hand: { team: 'core', slower: 1 },
       effects: [{ k: 'prevent', cause: 'defect', n: n.fixStops || 0 }, { k: 'evidence', id: 'fix' }],
@@ -82,7 +85,8 @@ export function actions(f: Pick<Fortnight, 'sit' | 'known'> & { plan?: Fortnight
   // a narrower fix, offered only once the founder has heard the cause from the customers who have it
   // and only while there is still something for it to fix: not once the cause is gone, nor beside the full fix
   const fixing = (f.plan || []).some((i) => i.a === 'full-fix' && i.st !== 'void');
-  if (team('core') && f.known.includes('cause') && (sit.cases.arrive.defect || 0) > 0 && !fixing)
+  // and not in a business where the whole fix is as quick as a narrow one would be
+  if (team('core') && f.known.includes('cause') && (sit.cases.arrive.defect || 0) > 0 && !fixing && (n.narrowStops || 0) > 0)
     out.push({
       id: 'narrow-fix',
       halfDays: 1,
@@ -152,16 +156,12 @@ export const READ = {
   closeAtBest: 1.2,
   /** the queue carried in from the last fortnight is never more than this many fortnights of problems */
   backlogCap: 3,
-  /** two people lent to support for a week close this share more, and sign this share fewer new customers */
-  lendCloses: 0.4,
+  /** two people lent to support for a week sign this share fewer new customers (what they close is the kind's) */
   lendLess: 0.01,
   handCloses: 0.1,
-  /** an offer: the problems it brings, the people it brings, and how many a rival takes in a week */
-  promoCases: 0.5,
+  /** an offer: the people it brings and how many a rival takes in a week, before the kind of business scales them */
   promoTrials: 0.8,
   rivalPull: 0.1,
-  /** a large account that gets what it asked for grows by this share of what it already is */
-  accountGrows: 0.15,
   accountCases: 0.375,
   customersLostPerOpenCase: 0.1,
   /** a problem that never happens keeps more customers than one that happens and is closed: per problem prevented */
@@ -173,6 +173,8 @@ export const READ = {
 const round = Math.round;
 export function read(x: Facts): Situation | null {
   const t = TRADES[x.sector];
+  // what differs between a payments company, a kitchen and a scooter plant (fortnight-kinds.ts)
+  const K = kindOf(x.sector);
   const core = x.staff.eng || 0;
   if (!t || x.units < READ.minUnits || core < 1) return null;
   const customers = Math.max(10, round(x.units / READ.unitsPerCustomer));
@@ -197,7 +199,8 @@ export function read(x: Facts): Situation | null {
   if (x.people.ops) teams.push({ id: 'ops-lead', n: x.roles?.ops || 'Operations lead', lead: x.people.ops, standing: !!x.standing?.ops });
   if (x.people.fin) teams.push({ id: 'fin-lead', n: 'Finance lead', lead: x.people.fin, standing: !!x.standing?.fin });
   if ((x.staff.rep || 0) >= 2) teams.push({ id: 'lend', n: cap(t.lend) });
-  const count = x.account ? Math.max(2, round(customers * Math.min(0.6, x.account.share) * READ.accountGrows)) : 0;
+  const share = x.account ? Math.min(0.6, x.account.share) : 0;
+  const count = x.account ? Math.max(2, round(customers * share * K.grows)) : 0;
   return {
     founderHalfDays: 4,
     cash: x.cash,
@@ -207,20 +210,26 @@ export function read(x: Facts): Situation | null {
     truths: defect ? ['cause'] : [],
     known: x.before?.known || [],
     meeting: x.investor && { slot: 14, who: x.investor.n, ...(broken ? (owed ? { promised: 'fix' } : { wants: 'fix' }) : {}) },
-    rival: x.rival && { n: x.rival.n, budget: round(x.costs * (0.5 + x.rival.strength)), weekCost: round(x.costs / 2), pull: Math.max(1, round(customers * READ.rivalPull)) },
+    rival: x.rival && { n: x.rival.n, budget: round(x.costs * (0.5 + x.rival.strength)), weekCost: round(x.costs / 2), pull: Math.max(1, round(customers * READ.rivalPull * K.bite)) },
     n: {
-      fixStops: defect,
-      narrowStops: round(defect * 0.625),
-      lendCloses: round(close * READ.lendCloses),
+      fixStops: round(defect * K.fixNow),
+      narrowStops: round(defect * K.narrowNow),
+      lendCloses: round(close * K.lend),
       lendLess: Math.max(1, round(customers * READ.lendLess)),
       handCloses: round(close * READ.handCloses),
-      promoCases: round(arrive * READ.promoCases),
-      promoTrials: round(customers * READ.promoTrials),
+      promoCases: round(arrive * K.flood),
+      promoTrials: round(customers * READ.promoTrials * K.bring),
       promoCost: Math.max(50000, round(x.costs / 2 / 10000) * 10000),
       accountCases: count ? Math.max(1, round(count * READ.accountCases)) : 0,
       accountCount: count,
+      // the kind of business, for the full fix's calendar and for what the fortnight means afterwards (outcome)
+      customers,
+      kFixDays: K.fixDays, kFixTakes: K.fixTakes, kFixNow: K.fixNow, kLend: K.lend,
+      kLeave: K.leave, kRepute: K.repute, kKeep: K.keep, kKeepBehind: K.keepBehind,
+      kMissUnits: x.account ? round(x.units * share * K.miss) : 0,
     },
     w: {
+      fixReach: K.fixNow === 0 ? 'later' : K.fixNow < 1 ? 'new' : '', lendWeak: K.lend <= 0.2 ? '1' : '',
       trade: x.sector, cause: String(Math.min(cause, causesIn(x.sector) - 1)), again: x.before?.seen ? '1' : '', city: x.city,
       ops: x.people.ops || '', opsRole: (x.roles?.ops || 'operations lead').toLowerCase(),
       tech: x.people.tech || '', techRole: (x.roles?.tech || '').toLowerCase(),
@@ -236,20 +245,25 @@ export function outcome(f: Fortnight): Outcome & { parts: Record<string, number>
   const account = m.account || 0, less = -(m.less || 0), toRival = m.toRival || 0;
   // counted in the game's own units, so that a small company is not rounded down to nothing
   const per = READ.unitsPerCustomer;
-  const leaving = Math.round(f.open * READ.customersLostPerOpenCase * per);
+  const n = f.sit.n;
+  const leaving = Math.round(f.open * (n.kLeave ?? READ.customersLostPerOpenCase) * per);
   const spared = Math.round(Object.values(f.saved).reduce((a, b) => a + b, 0) * READ.customersKeptPerPrevented * per);
   const behind = f.open > f.sit.cases.open * READ.behindAt;
-  const kept = Math.floor((m.trial || 0) * (behind ? READ.trialsKeptWhenBehind : READ.trialsKept));
-  const asked = f.sit.n.accountCount > 0;
+  const kept = Math.floor((m.trial || 0) * (behind ? (n.kKeepBehind ?? READ.trialsKeptWhenBehind) : (n.kKeep ?? READ.trialsKept)));
+  const asked = n.accountCount > 0, served = f.plan.some((i) => i.a === 'big-account' && i.st === 'done');
+  // an account kept waiting past its date takes some of its business elsewhere: how much depends on the kind of business
+  const waiting = asked && !served ? n.kMissUnits || 0 : 0;
   return {
-    units: (account - less) * per + spared - leaving - toRival * READ.unitsPerTrial,
-    parts: { account, spared, less, leaving, toRival },
+    units: (account - less) * per + spared - leaving - waiting - toRival * READ.unitsPerTrial,
+    parts: { account, spared, less, leaving, waiting, toRival },
+    /** what people say: where customers cannot simply leave (they have already bought), unanswered problems cost the company's name */
+    hype: n.customers ? -Math.round((f.open / n.customers) * (n.kRepute || 0) * 100) : 0,
     /** people who came for the offer: these count only if they come back next month */
     trial: { n: m.trial || 0, kept: kept * READ.unitsPerTrial },
     behind,
     /** how the fund's view of the company moves: a kept promise and a prepared review help, a missing one costs */
     fund: f.meet ? (f.meet.kept === false ? -8 : f.meet.kept ? 6 : 0) + (f.meet.prepared ? 3 : -2) + (f.meet.cold ? -3 : 0) : 0,
-    account: asked ? f.plan.some((i) => i.a === 'big-account' && i.st === 'done') : null,
+    account: asked ? served : null,
     open: f.open,
   };
 }
@@ -262,11 +276,11 @@ const short = (t: Trade) => t.short || t.owed;
 /** For and Against say what is at stake, never how much (docs/hard-choices.md). */
 export const WORDS: Record<string, (w: Record<string, string>) => Words> = {
   'call-customers': (w) => ({ n: trade(w).call, s: 'Calls', t: 'You hear the problem in their words.', pro: ['knowing what is wrong'], con: ['a half-day with nothing built'] }),
-  'full-fix': (w) => ((t) => ({ n: t.fix.n, s: t.fix.s, t: t.fix.t, pro: [t.cases, `the ${short(t)} investors expect`], con: [`the ${lower(t.team)}, for both weeks`] }))(trade(w)),
+  'full-fix': (w) => ((t) => ({ n: t.fix.n, s: t.fix.s, t: t.fix.t + (w.fixReach === 'later' ? ' It changes what you make from now on, not what is already out there.' : w.fixReach === 'new' ? ' It reaches new orders first.' : ''), pro: [t.cases, `the ${short(t)} investors expect`], con: [`the ${lower(t.team)}, for both weeks`] }))(trade(w)),
   promotion: (w) => ((t) => ({ n: t.promo.n, s: t.promo.s, t: t.promo.t, pro: [t.trial], con: ['cash', 'support'] }))(trade(w)),
   'big-account': (w) => ((t) => ({ n: t.account.n(w.account || 'your largest account'), s: t.account.s, t: t.account.t, pro: [t.account.unit], con: ['support', `the ${lower(t.team)}, for both weeks`] }))(trade(w)),
   'prepare-review': (w) => ({ n: 'Prepare the investor review', s: 'Review', t: `Put what you have in order for ${w.fund || 'the fund'}.`, pro: ['the meeting'], con: ['it adds nothing you have not built'] }),
-  'lend-support': (w) => ((t) => ({ n: `Lend two ${t.lend} to support`, s: 'Support', t: `For one week they answer ${t.cases}.`, pro: ['support'], con: [t.less] }))(trade(w)),
+  'lend-support': (w) => ((t) => ({ n: `Lend two ${t.lend} to support`, s: 'Support', t: `For one week they answer ${t.cases}${w.lendWeak ? ', as far as people from sales can' : ''}.`, pro: ['support'], con: [t.less] }))(trade(w)),
   'narrow-fix': (w) => ((t) => ({ n: t.narrow.n, s: t.narrow.s, t: t.narrow.t, pro: [t.narrow.for], con: [`${lower(t.fix.n)} stays undone`] }))(trade(w)),
 };
 const EVIDENCE = (id: string, w: Record<string, string>) => (id === 'fix' ? trade(w).owed : id === 'pilot' ? 'pilot results' : id);
