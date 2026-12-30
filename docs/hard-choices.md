@@ -34,7 +34,7 @@ Every decision surface (events, inbox, garage story cards, scenes, the campaign 
 - what it spends, and what that leaves in the bank
 - what it binds the company to: a salary, a repayment, a stake, a price, a team's time (`lib/client/choice-terms.ts`; for the fortnight, the half-days and people an option takes)
 
-It does not show "For", "Against", "If it works", "If not", "good for", "hard on", or a label on a button that says how the option will go ("hard on your morale"). The owner decided this on 30 December 2026, after the lines had come back on the fortnight page. `tests/no-for-against.test.ts` reads every screen file and fails when one of them returns, and `tests/fortnight-no-hints.test.ts` draws the fortnight page and reads it.
+It does not show "For", "Against", "If it works", "If not", "good for", "hard on", or a label on a button that says how the option will go ("hard on your morale"). It does not say whether an option would win or lose the game either: a sale shows its price and what the founder gets, a handover shows the profit record and what the founder's stake is worth, and the founder judges (`tests/no-win-labels.test.ts`; "Winning sale" and "(a win: a company built to last)" were on two cards until 30 December 2026). The owner decided this on 30 December 2026, after the lines had come back on the fortnight page. `tests/no-for-against.test.ts` reads every screen file and fails when one of them returns, and `tests/fortnight-no-hints.test.ts` draws the fortnight page and reads it.
 
 The result is where both sides are told: what moved, by how much, and why.
 

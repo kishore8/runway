@@ -93,7 +93,7 @@ export function audit(depth = 6): { actions: string[]; leads: Lead[] } {
 }
 
 /** Option labels in the engine's cards that carry a word which says how the option will go. */
-export const LEANS = /\b(safe|safest|safer|risky|riskier|smart|wise|wisest|best|recommended|obvious|sensible|foolish|reckless|the right thing|sure thing|no-brainer|guaranteed)\b/i;
+export const LEANS = /\b(safe|safest|safer|risky|riskier|smart|wise|wisest|best|recommended|obvious|sensible|foolish|reckless|the right thing|sure thing|no-brainer|guaranteed|a win|not a win|winning|win target)\b/i;
 export function leaning(): { file: string; line: number; label: string }[] {
   const out: { file: string; line: number; label: string }[] = [];
   for (const u of files(ROOT)) {

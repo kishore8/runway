@@ -5486,22 +5486,15 @@ function longStep() {
   const at = S.longAt ?? 144;
   if ((S.mi || 0) < at) return;
   S.longAt = (S.mi || 0) + 24;
-  const yrs = Math.floor((S.mi || 0) / 12),
-    ho = handover(),
-    ok = ho.ok;
+  const yrs = Math.floor((S.mi || 0) / 12);
   setM({
     k: 'event',
     e: {
       title: `${yrs} years of ${S.co}`,
-      text: ok
-        ? `${S.co} has run for ${yrs} years and makes a steady profit. You could hand it to a CEO and step back, a company built to last, or keep building towards a listing.`
-        : ho.backlog
-          ? 'The team would inherit a service backlog. Close a month at 60 service or better before handing over, and check profit and ownership again.'
-          : ho.record
-            ? `${S.co} has run for ${yrs} years and makes a steady profit. But after your investors' terms your own stake is worth ${money(ho.stake)}, short of the ${money(ho.need)} that would make stepping back a win. You can step back anyway, or keep building.`
-            : `${S.co} has run for ${yrs} years. Profit is not yet steady enough for a clean handover: it takes nine profitable months of the last twelve and a year's profit of at least 12% of revenue. You can step back anyway, or keep building.`,
+      // the record, and nothing about whether stepping back would be a win: that is the founder's to read
+      text: `${S.co} has run for ${yrs} years. ${handoverFacts()} You could hand it to a CEO and step back, or keep building towards a listing.`,
       c: [
-        { l: ok ? 'Hand it to a CEO and step back' : 'Step back anyway', retire: 1 },
+        { l: 'Hand it to a CEO and step back', retire: 1 },
         { l: 'Keep building', fx: { morale: 4 }, t: 'Two more years. The team is in.' },
       ],
     },
@@ -9256,7 +9249,7 @@ function plateauEvent() {
     pe = Math.max(1, Math.round((a * Service.buyerMultiple(prof, S.service) * (clim().fm || 1)) / 1e5)) * 1e5,
     peMe = payout(pe),
     rescue = exitReview('pe', listingRecord(S.fin?.months || []), S.service?.misses) === 'rescue',
-    why = `Revenue has grown less than 12% in a year${prof ? ' while the company makes a profit' : ''}.${Service.backlog(S.service) ? ' The buyer cut its offer for the service backlog. A month closing at 60+ service clears it for future bids.' : ''}`;
+    why = `Revenue has grown less than 12% in a year${prof ? ' while the company makes a profit' : ''}.${Service.backlog(S.service) ? ' The buyer cut its offer for the service backlog.' : ''}`;
   const grow: any[] = [
     {
       l: 'Open a new market (about a fifth of your cash)',
@@ -9279,22 +9272,14 @@ function plateauEvent() {
   const c: any[] = [
     ...(final ? [] : grow),
     {
-      l: `Sell to a private equity firm for ${money(pe)} (${peMe > 0 ? `you get ${money(peMe)}` : 'investors are paid first: you get nothing'})${rescue ? ' · Rescue sale. You keep the payout but the backlog and weak earnings rule out a win.' : peMe >= LIFE_PAYOUT() ? ' · Winning sale' : ` · Below the ${money(LIFE_PAYOUT())} win target`}`,
+      l: `Sell to a private equity firm for ${money(pe)} (${peMe > 0 ? `you get ${money(peMe)}` : 'investors are paid first: you get nothing'})`,
       pe,
       rescue,
       t: '',
     },
     {
-      l: `Run it for profit and hand over to a CEO${(() => {
-        const ho = handover();
-        return ho.ok
-          ? ' (a win: a company built to last)'
-          : ho.backlog
-            ? ' (not a win: clear the backlog with one close at 60+ service)'
-            : ho.record
-              ? ` (not a win: after investor terms your stake is worth ${money(ho.stake)})`
-              : ' (not a win: profit is not yet a steady 12% of revenue)';
-      })()}`,
+      // no label says whether this wins (docs/hard-choices.md): the card's text gives the record, the founder judges
+      l: 'Run it for profit and hand over to a CEO',
       retire: 1,
       t: '',
     },
@@ -13492,6 +13477,28 @@ function handover() {
   const need = LIFE_PAYOUT();
   const backlog = Service.backlog(S.service);
   return { record, stake, need, backlog, ok: record && stake >= need && !backlog };
+}
+/**
+ * What a founder can read about handing the company over, as facts: the profit record, the service queue and what
+ * their own stake is worth. It never says whether a handover would count as a win.
+ */
+export function handoverFacts(): string {
+  const r = listingRecord((S.fin && S.fin.months) || []),
+    ho = handover();
+  const parts = [
+    r.months < 12
+      ? `It has ${r.months} month${r.months === 1 ? '' : 's'} of accounts so far.`
+      : `${r.profitable} of the last twelve months made a profit, and the year's profit was ${Math.round((r.margin || 0) * 100)}% of revenue.`,
+    ho.backlog ? 'Customers are waiting on a service backlog.' : '',
+    `After your investors' terms your own stake is worth ${money(ho.stake)}.`,
+  ];
+  return parts.filter(Boolean).join(' ');
+}
+/** The same for a listed company: quarters reported, and the share price against the price it listed at. */
+export function listedFacts(): string {
+  if (!S.listed) return '';
+  const r = listingRecord((S.fin && S.fin.months) || []);
+  return `${S.qn || 0} quarter${(S.qn || 0) === 1 ? '' : 's'} reported as a public company. ${r.profitable} of the last twelve months made a profit.${Service.backlog(S.service) ? ' Customers are waiting on a service backlog.' : ''}`;
 }
 export function retirementPreview() {
   if (S.listed) {
@@ -21817,6 +21824,9 @@ export {
 };
 applyPack('in');
 export const _test = {
+  // the two cards that offer the founder a way out, for tests/no-win-labels.test.ts
+  longStep,
+  plateauEvent,
   takePrivateCost,
   cashTrend,
   scaleDrag,

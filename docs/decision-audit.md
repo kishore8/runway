@@ -75,6 +75,7 @@ The commitments the engine stores, and where each is checked when it falls due:
 | One option's button louder than the others on the main decision screens (garage cards, events, inbox, scenes, pitch answers) | All options use the same button | read in `lib/client/game-ui.ts` |
 | A chance, a size or a "what matters most" line before a choice | None | `tests/stakes.test.ts` |
 | The fortnight page at every stage | Nothing but what an option is and what it takes | `tests/fortnight-no-hints.test.ts` |
+| A label that says an option wins or loses the game | **Missed by the first version of this audit, found by Codex's review.** The sale card said "Winning sale" or "Below the win target", the handover said "(a win: a company built to last)" or "(not a win: …)", the years card changed its button to "Step back anyway", and the retirement panel opened with "Retiring now counts as a win". All removed on 30 December; each now gives the record as figures. | `tests/no-win-labels.test.ts` |
 | Option labels with a word that leans | 20 labels contain one; 16 are "best" as in "your best people". Four are worth the owner's eye, below. | `tests/decision-audit.test.ts` |
 
 The four labels:
