@@ -80,8 +80,11 @@ export type Situation = {
   /** true of this company whether or not the founder knows it yet */
   truths: string[];
   known: string[];
-  /** `promised`: evidence owed at this meeting. `wants`: evidence they will ask for if it is missing and nothing was promised */
-  meeting?: { slot: number; who: string; promised?: string; wants?: string };
+  /**
+   * `promised`: evidence owed at this meeting. `wants`: evidence they will ask for if it is missing and nothing was promised.
+   * `settles`: larger work that, once it exists, means the smaller thing is no longer owed (the whole fix, for a pilot)
+   */
+  meeting?: { slot: number; who: string; promised?: string; wants?: string; settles?: string[] };
   rival?: { n: string; budget: number; weekCost: number; pull: number };
   /** what the scenario's actions do for this company: read by the scenario, never by the screen */
   n: Record<string, number>;
@@ -424,13 +427,26 @@ export function advance(f: Fortnight, defs: ActionDef[], to: number, cash: numbe
   return paid;
 }
 
+/**
+ * What the investor is still owed when the fortnight ends: what was promised and missing at the meeting, or what they
+ * asked for there, unless it has arrived since or larger work has settled it. The receipt, what carries forward and the
+ * follow-up all read this, so they cannot disagree.
+ */
+export function owing(f: Pick<Fortnight, 'sit' | 'meet' | 'evid'>): string | undefined {
+  const m = f.sit.meeting;
+  const what = f.meet?.asked || (f.meet?.kept === false ? m?.promised : undefined);
+  if (!what || f.evid.some((e) => e.id === what || (m?.settles || []).includes(e.id))) return undefined;
+  return what;
+}
+
 export type Carry = { id: string; n?: number; who?: string; what?: string; why?: string };
 /** What the fortnight leaves behind for the months after it. */
 export function carry(f: Fortnight, defs: ActionDef[]): Carry[] {
   const out: Carry[] = [];
   const m = f.sit.meeting;
+  // missing at the meeting: it came later, or larger work has since made it unnecessary, or it is still owed
   if (m?.promised && f.meet?.kept === false)
-    out.push({ id: f.evid.some((e) => e.id === m.promised) ? 'promise-late' : 'promise-open', who: m.who, what: m.promised });
+    out.push({ id: f.evid.some((e) => e.id === m.promised) ? 'promise-late' : owing(f) ? 'promise-open' : 'promise-settled', who: m.who, what: m.promised });
   if (f.open > 0) out.push({ id: 'cases', n: f.open });
   for (const key of Object.keys(f.metrics).sort()) if (f.metrics[key]) out.push({ id: 'metric:' + key, n: f.metrics[key] });
   for (const i of f.plan) if (i.st === 'void') out.push({ id: 'not-started', what: i.a, why: i.why });

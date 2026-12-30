@@ -13,7 +13,7 @@
  * The sizes in `fixture` are the test fixtures of the design brief (three plans ending at 20, 170 and 35 open) and
  * `READ` is untuned: neither is balance. Sizes are never shown beside an option.
  */
-import { type ActionDef, type Facts, type Fortnight, type Outcome, type Scenario, type Situation, DAYS, dayName, dayOf, receipt, carry } from './fortnight.ts';
+import { type ActionDef, type Facts, type Fortnight, type Outcome, type Scenario, type Situation, DAYS, dayName, dayOf, receipt, carry, owing } from './fortnight.ts';
 import { TRADES, causesIn, tradeAt, type Trade } from './fortnight-trades.ts';
 import { kindOf } from './fortnight-kinds.ts';
 
@@ -214,7 +214,7 @@ export function read(x: Facts): Situation | null {
     teams,
     truths: defect ? ['cause'] : [],
     known: x.before?.known || [],
-    meeting: x.investor && { slot: 14, who: x.investor.n, ...(broken && byReview ? (owed ? { promised: byReview } : { wants: byReview }) : {}) },
+    meeting: x.investor && { slot: 14, who: x.investor.n, ...(broken && byReview ? { ...(owed ? { promised: byReview } : { wants: byReview }), ...(byReview === 'pilot' ? { settles: ['fix'] } : {}) } : {}) },
     rival: x.rival && { n: x.rival.n, budget: round(x.costs * (0.5 + x.rival.strength)), weekCost: round(x.costs / 2), pull: Math.max(1, round(customers * READ.rivalPull * K.bite)) },
     n: {
       fixStops: round(defect * K.fixNow),
@@ -344,9 +344,11 @@ export function carryLines(f: Fortnight) {
   for (const c of carry(f, defs)) {
     if (c.id === 'promise-open' && !did('narrow-fix')) out.push(`${cap(c.who!)} still lacks the promised ${due}.`);
     if (c.id === 'promise-late') out.push(`The ${due} came after the meeting.`);
+    if (c.id === 'promise-settled') out.push(`${cap(c.who!)} is no longer owed the ${due}: the whole fix is done.`);
     if (c.id === 'not-started') out.push(`${WORDS[c.what!](w).n} did not ${c.why === 'gone' ? 'happen: the person it was handed to has left' : 'start: the money was not there'}.`);
   }
-  if (f.meet?.asked) out.push(`${cap(f.sit.meeting!.who)} now expects the ${due} at the next review.`);
+  // asked for at the meeting, and still not there at the end
+  if (f.meet?.asked && owing(f)) out.push(`${cap(f.sit.meeting!.who)} now expects the ${due} at the next review.`);
   const days = f.plan.filter((i) => i.st !== 'void').flatMap((i) => (defs.find((d) => d.id === i.a)?.book || []).filter((b) => b.team === 'core' && 'days' in b).map((b: any) => b.days as number));
   if (f.sit.teams.some((x) => x.id === 'core') && days.reduce((a, b) => a + b, 0) === 5) out.push(`The ${lower(t.team)} has one week free.`);
   if (m.toRival) out.push(`${m.toRival} ${t.trial} went to ${(f.sit.rival?.n || 'a rival').replace(/^A /, 'a ')}.`);

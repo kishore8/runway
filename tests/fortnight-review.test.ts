@@ -199,6 +199,9 @@ test('a scooter maker is promised to pilot results, can keep that promise, and i
   assert.ok(redesigned.s.fn.before.built.includes('fix'));
   assert.equal(redesigned.s.fn.before.owed, undefined, 'the redesign covers the pilot');
   assert.equal(redesigned.s.fn.follow, undefined, 'and the fund does not come back for results of a pilot that is no longer needed');
+  const said = JSON.stringify(redesigned.info().last);
+  assert.match(said, /no longer owed the pilot results: the whole fix is done/, 'the summary the player reads says so');
+  assert.doesNotMatch(said, /still lacks|still owed|now expects/);
 
   // does nothing again: the fund comes back, by name, for the pilot results
   const idle = start();
