@@ -103,10 +103,13 @@ function facts(): F.Facts {
     roles: { ops: rn('ops'), tech: who.tech ? (who.tech.role === 'cofounder' ? 'Co-founder' : rn('eng')) : '' },
     standing: { ops: standing(who.ops), tech: standing(who.tech), fin: standing(who.fin) },
     minds: { ops: mind(who.ops), tech: mind(who.tech), fin: mind(who.fin) },
+    // the founder's own state, and the market everybody is in
+    founder: { tired: b?.tired || 0, leaders: [who.ops, who.tech, who.fin].filter((p) => standing(p)).length },
+    climate: S.clim?.k === 'boom' || S.clim?.k === 'winter' ? S.clim.k : 'normal',
     rival: S.rival?.n ? { n: S.rival.n, strength: Math.max(0, Math.min(1, S.rival.str ?? 0.4)) } : undefined,
     investor: inv,
     account: account && { id: account.id, n: account.n, share: account.share },
-    before: b && { open: b.open, built: b.built, known: b.known, owed: b.owed, cause: b.cause, seen: b.seen },
+    before: b && { open: b.open, built: b.built, known: b.known, owed: b.owed, cause: b.cause, seen: b.seen, climate: b.climate },
   };
 }
 
@@ -259,6 +262,9 @@ function close(sc: F.Scenario) {
   // what people say about the company: again only what the founder's choices changed
   const hype = Math.round(out.hype - base.hype);
   if (hype) apply({ hype });
+  // what the fortnight cost the people in it (a weekend worked), again against the same two weeks left alone
+  const morale = Math.round((out.morale || 0) - (base.morale || 0));
+  if (morale) apply({ morale });
   if (out.trial.n) fn.trial = { n: out.trial.n, kept: Math.max(0, Math.round(out.trial.kept)), at: (S.mi || 0) + 1 };
   // the investor who was met
   // they come back for what was missing, unless it has arrived since or larger work has settled it (F.owing)
@@ -286,6 +292,9 @@ function close(sc: F.Scenario) {
     cause,
     // how many fortnights have ended with this problem still there: the next one is opened as one that has not gone away
     seen: fixed ? 0 : (fn.before?.seen || 0) + 1,
+    // the founder's tiredness and the climate this was played in go into the next one
+    ...(out.tired ? { tired: out.tired } : {}),
+    climate: cur.sit.w.climate || 'normal',
     ...(owedNow && !built.includes(owedNow) ? { owed: { what: owedNow, who: cur.sit.meeting!.who, id: cur.inv } } : {}),
   };
   if (fixed && !fn.nextCause && sc.causes && cause + 1 < sc.causes(S.sector)) fn.nextCause = { i: cause + 1, at: (S.mi || 0) + NEXT_CAUSE };
@@ -368,14 +377,14 @@ export function fortnightAct(a: { do?: string; a?: string; s?: number; rev?: num
   let r: F.Answer;
   if (a.do === 'add') r = F.schedule(cur, defs, { a: String(a.a), s: a.s, rev: cur.rev, by: !!a.by }, cash);
   else if (a.do === 'move') r = F.reschedule(cur, defs, { a: String(a.a), s: a.s, rev: cur.rev }, cash);
-  else if (a.do === 'drop') r = F.unschedule(cur, { a: String(a.a), rev: cur.rev });
+  else if (a.do === 'drop') r = F.unschedule(cur, { a: String(a.a), rev: cur.rev }, defs);
   else if (a.do === 'go') r = F.resume(cur, cur.rev);
   else if (a.do === 'begin') return begin();
   else return 'unknown';
   if (!r.ok) return REFUSED[r.why] + (r.team ? ` (${sc.words.team(r.team, cur.sit.w)})` : '');
 }
 export const REFUSED: Record<F.Refusal, string> = {
-  over: 'The fortnight is over.', stale: 'The plan changed. Look again.', unknown: 'That is not on offer now.',
+  over: 'The fortnight is over.', stale: 'The plan changed. Look again.', unknown: 'That is not on offer now.', fixed: 'That can only go on the Friday before the weekend.',
   duplicate: 'Already on the calendar.', past: 'That half-day has gone.', late: 'There are not enough days left for it.',
   locked: 'You do not know enough to ask for this yet.', time: 'You have no half-days left.', busy: 'You are already somewhere else that half-day.',
   short: 'The team would not finish inside the fortnight.', booked: 'That team is already booked then.',
@@ -399,7 +408,7 @@ export function fortnightInfo() {
     };
     return {
       rev: f.rev, at: f.at, day: F.dayOf(Math.min(f.at, F.SLOTS - 1)),
-      halfDays: f.sit.founderHalfDays, used: F.founderUsed(f, defs), reserved: F.reserved(f, defs),
+      halfDays: F.founderHas(f, defs), used: F.founderUsed(f, defs), reserved: F.reserved(f, defs),
       open: f.open, opened: f.sit.cases.open, cases: sc.words.cases(w),
       meeting: f.sit.meeting && { slot: f.sit.meeting.slot, who: f.sit.meeting.who, owes: f.sit.meeting.promised ? sc.words.evidence(f.sit.meeting.promised, w) : '' },
       // what was just found is read first: the work it opens is offered after that
@@ -421,7 +430,7 @@ export function fortnightInfo() {
         const refusals = item || slots.length || f.done || f.hold ? [] : Array.from({ length: F.SLOTS - f.at }, (_, k) => F.check(f, defs, d.id, f.at + k, cash));
         const first = (['time', 'cash', 'booked', 'short', 'late', 'busy'] as const).map((why) => refusals.find((r) => !r.ok && r.why === why)).find(Boolean) || refusals[0] || null;
         return {
-          id: d.id, ...sc.words.action[d.id](w), halfDays: d.halfDays, cash: d.cash || 0,
+          id: d.id, ...sc.words.action[d.id](w), halfDays: d.halfDays, gives: d.gives || 0, cash: d.cash || 0,
           with: (d.book || []).map((b) => team(b.team) + ('days' in b ? (b.days >= F.DAYS ? ' for both weeks' : b.days === 5 ? ' for one week' : ` for ${b.days} days`) : '')),
           slots, hand, item: item && { s: item.s, st: item.st, end: F.doneSlot(item.s, d, !!item.by), by: item.by ? f.sit.teams.find((t: F.Team) => t.id === item.by)?.lead || '' : '' },
           why: first && !first.ok ? REFUSED[first.why] : '',

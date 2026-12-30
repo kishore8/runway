@@ -47,7 +47,7 @@ test('a company on the campus is offered a fortnight at the start of a month', (
   assert.equal(g.s.fn.cur.st, 'plan');
   const v = info(g);
   assert.equal(v.st, 'plan');
-  assert.deepEqual(v.cur.actions.map((a: any) => a.id), ['call-customers', 'full-fix', 'promotion', 'lend-support']);
+  assert.deepEqual(v.cur.actions.map((a: any) => a.id), ['call-customers', 'full-fix', 'promotion', 'lend-support', 'work-weekend']);
   assert.equal(v.cur.halfDays, 4);
   assert.equal(v.cur.actions.find((a: any) => a.id === 'full-fix').with[0].endsWith('for both weeks'), true);
   // the screen is given names, time, people and money: never a size, a chance or what nobody has found out yet
@@ -55,7 +55,7 @@ test('a company on the campus is offered a fortnight at the start of a month', (
   assert.ok(!/truths|"n":\{|fixStops|defect|closing time/.test(shown), 'nothing hidden reaches the screen');
   assert.equal(offered('coffee').s.fn.cur.st, 'plan', 'every business type has one, in its own words');
   // with nobody hired, the founding team is the engineering team, and work that needs other people is not offered
-  assert.deepEqual(info(offered('upi', {})).cur.actions.map((a: any) => a.id), ['call-customers', 'full-fix', 'promotion']);
+  assert.deepEqual(info(offered('upi', {})).cur.actions.map((a: any) => a.id), ['call-customers', 'full-fix', 'promotion', 'work-weekend']);
 });
 
 test('a fortnight nobody touched still happens: it costs nothing and moves nobody that fortnight, and the problem has been left once', () => {

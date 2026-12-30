@@ -33,7 +33,8 @@ const placing = (picked: string) => ({ id: picked.replace(/\+$/, ''), handing: p
 
 function option(a: any, c: any, pickedRaw: string, { esc, money }: Kit) {
   const { id: picked, handing } = placing(pickedRaw);
-  const takes = [halfDays(a.halfDays), ...a.with, ...(a.cash ? [money(a.cash)] : [])].map(esc).join(' · ');
+  // what it takes; a weekend is the one thing that gives the founder time, and takes the weekend
+  const takes = (a.gives ? [`Gives ${halfDays(a.gives)}`, 'your weekend'] : [halfDays(a.halfDays), ...a.with, ...(a.cash ? [money(a.cash)] : [])]).map(esc).join(' · ');
   let foot = '';
   // handing it over is its own choice: what it takes in place of the founder's time is said under the option it belongs to
   const handed = a.hand
