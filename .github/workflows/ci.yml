@@ -1,9 +1,14 @@
-# Checks every push and pull request: types, all tests, a production build, and that the database
+# Checks every pull request and every push to main: types, all tests, a production build, and that the database
 # migrations apply cleanly on a real Postgres. Vercel also runs the quick tests before each build
 # (npm run build), so a broken build can't go live even without this.
+#
+# A push to a branch that has a pull request used to run everything twice, once for the push and once for the pull
+# request. Pushes are now checked on main only (which is also what the Migrate database workflow waits for); a branch
+# is checked through its pull request.
 name: CI
 on:
   push:
+    branches: [main]
   pull_request:
 
 # A newer push to the same branch or pull request cancels the run it replaces (the newer run checks everything again).
@@ -47,6 +52,8 @@ jobs:
   # requests only. It fails if the city does not start or draws nothing; how the city looks is for a person to judge
   # from the pictures, which are kept as the "city-shots" download on the run's page (open sheet.jpg).
   # A change to server code, database files, documents or tests only cannot reach the picture, so it takes none.
+  # Server code is the folders listed below, and any file that begins with `import 'server-only'`: the build refuses
+  # to put such a file in the browser, so nothing in it can change what the city draws.
   city:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -58,11 +65,19 @@ jobs:
       - name: Can this change reach the picture?
         id: reach
         run: |
-          # Pictures are skipped only when every changed file is in this list. Anything not listed takes them.
-          server='^(app/api/|app/admin/|lib/ai/|lib/http/|lib/ops/|lib/payments/|supabase/|docs/|scripts/ci/|tests/[^/]+\.test\.ts$|[^/]+\.md$)'
+          # Pictures are skipped only when every changed file is in this list or is marked server-only.
+          # Anything else takes them, and so does a file that was deleted (it cannot be read to check).
+          server='^(app/api/|app/admin/|lib/ai/|lib/http/|lib/ops/|lib/payments/|supabase/|docs/|scripts/ci/|tests/stubs/|tests/[^/]+\.test\.ts$|[^/]+\.md$)'
           files=$(git diff --name-only --no-renames HEAD^1 HEAD)
           echo "$files"
-          if [ -n "$files" ] && ! grep -qvE "$server" <<< "$files"; then city=no; else city=yes; fi
+          city=no
+          [ -n "$files" ] || city=yes
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            if grep -qE "$server" <<< "$f"; then continue; fi
+            if [ -f "$f" ] && head -n 5 "$f" | grep -qE "^import ['\"]server-only['\"]"; then echo "server-only: $f"; continue; fi
+            echo "can reach the picture: $f"; city=yes
+          done <<< "$files"
           echo "Take the pictures: $city"
           echo "city=$city" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
