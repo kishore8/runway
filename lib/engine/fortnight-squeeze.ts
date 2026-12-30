@@ -1,0 +1,299 @@
+/*
+ * The first fortnight scenario, for every kind of business: customers have a problem whose cause nobody has asked
+ * them about, a large account wants something of its own, a rival is running an offer, and an investor is coming on
+ * Wednesday of week two. The founder has four half-days.
+ *
+ * The shape is the same everywhere; the words are each business's own (fortnight-trades.ts). A payments company
+ * hears about settlement reports, a coffee roaster about roast dates, a drone maker about dust.
+ *
+ * What is here: which actions exist for a situation (`actions`), the situations the tests replay (`fixture`), how a
+ * company's own figures become a situation (`read`), what a finished fortnight means in the game's own units
+ * (`outcome`), and how the words are put together (`WORDS`, `opening`, `receiptLine`, `carryLines`).
+ *
+ * The sizes in `fixture` are the test fixtures of the design brief (three plans ending at 20, 170 and 35 open) and
+ * `READ` is untuned: neither is balance. Sizes are never shown beside an option.
+ */
+import { type ActionDef, type Facts, type Fortnight, type Outcome, type Scenario, type Situation, DAYS, dayName, dayOf, receipt, carry } from './fortnight.ts';
+import { TRADES, type Trade } from './fortnight-trades.ts';
+
+export const ID = 'squeeze';
+const trade = (w: Record<string, string>): Trade => TRADES[w.trade] || TRADES.saas;
+
+/** Which actions this company can be offered now. Built from facts only: an action that does not fit is left out. */
+export function actions(f: Pick<Fortnight, 'sit' | 'known'>): ActionDef[] {
+  const { sit } = f, n = sit.n, team = (id: string) => sit.teams.some((t) => t.id === id);
+  const out: ActionDef[] = [];
+  out.push({
+    id: 'call-customers',
+    halfDays: 1,
+    book: team('ops-lead') ? [{ team: 'ops-lead', withFounder: true }] : [],
+    effects: [{ k: 'discover', fact: 'cause' }],
+  });
+  if (team('core') && ((sit.cases.arrive.defect || 0) > 0 || sit.meeting?.promised === 'fix'))
+    out.push({
+      id: 'full-fix',
+      halfDays: 2,
+      book: [{ team: 'core', days: DAYS }],
+      takes: 7,
+      effects: [{ k: 'prevent', cause: 'defect', n: n.fixStops || 0 }, { k: 'evidence', id: 'fix' }],
+    });
+  if (n.promoCost > 0)
+    out.push({
+      id: 'promotion',
+      halfDays: 1,
+      cash: n.promoCost,
+      takes: 'end',
+      tag: 'campaign',
+      effects: [{ k: 'cases', cause: 'promotion', n: n.promoCases || 0 }, { k: 'metric', key: 'trial', n: n.promoTrials || 0 }],
+    });
+  if (team('core') && n.accountCount > 0)
+    out.push({
+      id: 'big-account',
+      halfDays: 2,
+      book: [{ team: 'core', days: DAYS }],
+      takes: 'end',
+      effects: [{ k: 'cases', cause: 'account', n: n.accountCases || 0 }, { k: 'metric', key: 'account', n: n.accountCount }],
+    });
+  if (sit.meeting)
+    out.push({
+      id: 'prepare-review',
+      // with nobody in finance, the founder puts the review together alone: twice the time
+      halfDays: team('fin-lead') ? 1 : 2,
+      book: team('fin-lead') ? [{ team: 'fin-lead', withFounder: true }] : [],
+      latest: sit.meeting.slot - 1,
+      effects: [{ k: 'prepare' }],
+    });
+  if (team('lend'))
+    out.push({
+      id: 'lend-support',
+      halfDays: 1,
+      book: [{ team: 'lend', days: 5 }],
+      takes: 5,
+      effects: [{ k: 'close', n: n.lendCloses || 0, days: 5 }, { k: 'metric', key: 'less', n: -(n.lendLess || 0) }],
+    });
+  // a narrower fix, offered only once the founder has heard the cause from the customers who have it
+  if (team('core') && f.known.includes('cause'))
+    out.push({
+      id: 'narrow-fix',
+      halfDays: 1,
+      needs: 'cause',
+      book: [{ team: 'core', days: 5 }],
+      takes: 5,
+      effects: [{ k: 'prevent', cause: 'defect', n: n.narrowStops || 0 }, { k: 'evidence', id: 'pilot' }],
+    });
+  return out;
+}
+
+const SIZES = {
+  fixStops: 40, narrowStops: 25, lendCloses: 40, lendLess: 20,
+  promoCases: 40, promoTrials: 160, promoCost: 300000, accountCases: 30, accountCount: 80,
+};
+const TEAMS = [
+  { id: 'core', n: 'Engineering team', lead: 'Kabir' },
+  { id: 'ops-lead', n: 'Operations lead', lead: 'Ananya' },
+  { id: 'fin-lead', n: 'Finance lead', lead: 'Meera' },
+  { id: 'lend', n: 'Onboarding staff' },
+];
+const NAMES = { trade: 'upi', ops: 'Ananya', opsRole: 'operations lead', tech: 'Kabir', techRole: 'CTO', fund: 'the fund', account: 'the retail chain', rival: 'A rival', city: 'Hyderabad' };
+
+/** The situations from the design brief, for the tests. They are a payments company's, in a payments company's words. */
+export function fixture(kind: 'strained' | 'healthy' | 'short' = 'strained', tradeId = 'upi'): Situation {
+  const strained: Situation = {
+    founderHalfDays: 4,
+    cash: 2400000,
+    burn: 600000,
+    cases: { open: 120, arrive: { ordinary: 40, defect: 40 }, close: 100 },
+    teams: TEAMS.map((t) => ({ ...t, ...(t.id === 'core' ? { n: (TRADES[tradeId] || TRADES.upi).team } : {}) })),
+    truths: ['cause'],
+    known: [],
+    meeting: { slot: 14, who: NAMES.fund, promised: 'fix' },
+    rival: { n: NAMES.rival, budget: 500000, weekCost: 300000, pull: 30 },
+    n: { ...SIZES },
+    w: { ...NAMES, trade: tradeId },
+  };
+  if (kind === 'short') return { ...strained, cash: 200000 };
+  if (kind === 'healthy')
+    return {
+      ...strained,
+      cases: { open: 15, arrive: { ordinary: 30 }, close: 130 },
+      truths: [],
+      meeting: { slot: 14, who: NAMES.fund },
+    };
+  return strained;
+}
+
+/* ---------- a company's own figures become a situation ---------- */
+/**
+ * Untuned. The company is read as groups of `unitsPerCustomer` of whatever it counts (payments, orders, seats): one
+ * group is one merchant, one client team, one neighbourhood of buyers. Everything else is per group.
+ */
+export const READ = {
+  unitsPerCustomer: 40,
+  unitsPerTrial: 4,
+  minUnits: 400,
+  arrivePerCustomer: 0.32,
+  defectShare: 0.5,
+  closePerSupport: 30,
+  closeFloor: 40,
+  customersLostPerOpenCase: 0.1,
+  trialsKept: 0.35,
+  trialsKeptWhenBehind: 0.15,
+  behindAt: 0.5,
+};
+const round = Math.round;
+export function read(x: Facts): Situation | null {
+  const t = TRADES[x.sector];
+  const core = x.staff.eng || 0;
+  if (!t || x.units < READ.minUnits || core < 1) return null;
+  const customers = Math.max(10, round(x.units / READ.unitsPerCustomer));
+  const strain = Math.max(0, Math.min(1, (100 - x.health) / 100));
+  const arrive = round(customers * READ.arrivePerCustomer * (1 + strain));
+  const built = x.before?.built || [];
+  const broken = !built.includes('fix');
+  const defect = broken ? round(arrive * READ.defectShare * (built.includes('pilot') ? 0.4 : 1)) : 0;
+  const close = Math.max(READ.closeFloor, (x.staff.sup || 0) * READ.closePerSupport);
+  const open = x.before?.open ?? round(arrive * (0.5 + strain * 2));
+  const teams = [{ id: 'core', n: t.team, lead: x.people.tech }];
+  if (x.people.ops) teams.push({ id: 'ops-lead', n: x.roles?.ops || 'Operations lead', lead: x.people.ops });
+  if (x.people.fin) teams.push({ id: 'fin-lead', n: 'Finance lead', lead: x.people.fin });
+  if ((x.staff.rep || 0) >= 2) teams.push({ id: 'lend', n: cap(t.lend), lead: undefined });
+  const count = x.account ? Math.max(5, round(customers * Math.min(0.6, x.account.share))) : 0;
+  const owed = x.before?.owed?.what === 'fix';
+  return {
+    founderHalfDays: 4,
+    cash: x.cash,
+    burn: x.burn,
+    cases: { open, arrive: defect ? { ordinary: arrive - defect, defect } : { ordinary: arrive }, close },
+    teams,
+    truths: defect ? ['cause'] : [],
+    known: x.before?.known || [],
+    meeting: x.investor && { slot: 14, who: x.investor.n, ...(broken ? (owed ? { promised: 'fix' } : { wants: 'fix' }) : {}) },
+    rival: x.rival && { n: x.rival.n, budget: round(x.costs * (0.5 + x.rival.strength)), weekCost: round(x.costs / 2), pull: round(customers * 0.25) },
+    n: {
+      fixStops: defect,
+      narrowStops: round(defect * 0.625),
+      lendCloses: round(close * 0.4),
+      lendLess: round(customers * 0.2),
+      promoCases: round(arrive * 0.5),
+      promoTrials: round(customers * 1.6),
+      promoCost: Math.max(50000, round(x.costs / 2 / 10000) * 10000),
+      accountCases: count ? round(count * 0.375) : 0,
+      accountCount: count,
+    },
+    w: {
+      trade: x.sector, city: x.city,
+      ops: x.people.ops || '', opsRole: (x.roles?.ops || 'operations lead').toLowerCase(),
+      tech: x.people.tech || '', techRole: (x.roles?.tech || '').toLowerCase(),
+      fund: x.investor?.n || '', account: x.account?.n || '', rival: x.rival?.n || '',
+    },
+  };
+}
+
+/* ---------- what a finished fortnight means for the company ---------- */
+/** In the game's own units: customers gained and lost now, those who came for the offer, and what the fund makes of it. */
+export function outcome(f: Fortnight): Outcome & { parts: Record<string, number>; behind: boolean } {
+  const m = f.metrics;
+  const account = m.account || 0, less = -(m.less || 0), toRival = m.toRival || 0;
+  const leaving = Math.floor(f.open * READ.customersLostPerOpenCase);
+  const behind = f.open > f.sit.cases.open * READ.behindAt;
+  const kept = Math.floor((m.trial || 0) * (behind ? READ.trialsKeptWhenBehind : READ.trialsKept));
+  const asked = f.sit.n.accountCount > 0;
+  return {
+    units: (account - less - leaving) * READ.unitsPerCustomer - toRival * READ.unitsPerTrial,
+    parts: { account, less, leaving, toRival },
+    /** people who came for the offer: these count only if they come back next month */
+    trial: { n: m.trial || 0, kept: kept * READ.unitsPerTrial },
+    behind,
+    /** how the fund's view of the company moves: a kept promise and a prepared review help, a missing one costs */
+    fund: f.meet ? (f.meet.kept === false ? -8 : f.meet.kept ? 6 : 0) + (f.meet.prepared ? 3 : -2) : 0,
+    account: asked ? f.plan.some((i) => i.a === 'big-account' && i.st === 'done') : null,
+    open: f.open,
+  };
+}
+
+/* ---------- words ---------- */
+type Words = { n: string; s: string; t: string; pro: string[]; con: string[] };
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const short = (t: Trade) => t.short || t.owed;
+/** For and Against say what is at stake, never how much (docs/hard-choices.md). */
+export const WORDS: Record<string, (w: Record<string, string>) => Words> = {
+  'call-customers': (w) => ({ n: trade(w).call, s: 'Calls', t: 'You hear the problem in their words.', pro: ['knowing what is wrong'], con: ['a half-day with nothing built'] }),
+  'full-fix': (w) => ((t) => ({ n: t.fix.n, s: t.fix.s, t: t.fix.t, pro: [t.cases, `the ${short(t)} investors expect`], con: [`the ${lower(t.team)}, for both weeks`] }))(trade(w)),
+  promotion: (w) => ((t) => ({ n: t.promo.n, s: t.promo.s, t: t.promo.t, pro: [t.trial], con: ['cash', 'support'] }))(trade(w)),
+  'big-account': (w) => ((t) => ({ n: t.account.n(w.account || 'your largest account'), s: t.account.s, t: t.account.t, pro: [t.account.unit], con: ['support', `the ${lower(t.team)}, for both weeks`] }))(trade(w)),
+  'prepare-review': (w) => ({ n: 'Prepare the investor review', s: 'Review', t: `Put what you have in order for ${w.fund || 'the fund'}.`, pro: ['the meeting'], con: ['it adds nothing you have not built'] }),
+  'lend-support': (w) => ((t) => ({ n: `Lend two ${t.lend} to support`, s: 'Support', t: `For one week they answer ${t.cases}.`, pro: ['support'], con: [t.less] }))(trade(w)),
+  'narrow-fix': (w) => ((t) => ({ n: t.narrow.n, s: t.narrow.s, t: t.narrow.t, pro: [t.narrow.for], con: [`${lower(t.fix.n)} stays undone`] }))(trade(w)),
+};
+const EVIDENCE = (id: string, w: Record<string, string>) => (id === 'fix' ? trade(w).owed : id === 'pilot' ? 'pilot results' : id);
+const TEAM = (id: string, w: Record<string, string>) => (({ core: trade(w).team, 'ops-lead': cap(w.opsRole || 'operations lead'), 'fin-lead': 'Finance lead', lend: `Two ${trade(w).lend}` }) as Record<string, string>)[id] || id;
+const FOUND = (fact: string, w: Record<string, string>) => ({ from: `One of the ${trade(w).who} you called`, text: fact === 'cause' ? trade(w).found : '' });
+
+/** The opening: who is saying what on Monday morning. Built from the situation's own figures and names. */
+export function opening(sit: Situation) {
+  const t = trade(sit.w), w = sit.w, lines: { from: string; text: string }[] = [];
+  const said = (name: string, role: string, fallback: string) => (!name ? fallback : /^Your /.test(name) ? name : role ? `${name}, ${role}` : name);
+  if (sit.cases.arrive.defect) lines.push({ from: said(w.ops, w.opsRole, 'Support'), text: t.symptom });
+  if (sit.teams.some((x) => x.id === 'core'))
+    lines.push({
+      from: said(w.tech, w.techRole, t.team),
+      text: `The ${lower(t.team)} is free for the next fortnight.` + (sit.n.accountCount ? ` ${cap(w.account || 'your largest account')} wants ${t.account.ask} by Friday of week two.` : ''),
+    });
+  const notes: string[] = [];
+  if (sit.rival) notes.push(`${sit.rival.n} ${t.rival}.`);
+  if (sit.meeting) notes.push(`${cap(sit.meeting.who)} will meet you next ${dayName(dayOf(sit.meeting.slot))}.` + (sit.meeting.promised ? ` Your last update promised the ${t.owed} by then.` : ''));
+  return { lines, notes };
+}
+
+/** One or two lines for a finished fortnight. Every number in it comes from `receipt`. */
+export function receiptLine(f: Fortnight) {
+  const r = receipt(f), t = trade(f.sit.w), parts: string[] = [];
+  const count = r.metrics.account?.n;
+  if (count) parts.push(t.account.live(count));
+  parts.push(`We closed ${r.closed.n} ${t.cases} and received ${r.received.n}, leaving ${r.open.n} open.`);
+  const m = f.sit.meeting;
+  if (m && f.meet) {
+    const day = dayName(dayOf(m.slot));
+    if (f.meet.kept === false) parts.push(`At ${day}’s meeting ${m.who} asked for the missing ${short(t)}.`);
+    else if (f.meet.kept) parts.push(`${cap(m.who)} saw the ${t.owed} at ${day}’s meeting.`);
+    else if (f.meet.asked) parts.push(`At ${day}’s meeting ${m.who} asked to see the ${t.owed} at the next review.`);
+    else parts.push(`${cap(m.who)} met you on ${day}${f.meet.prepared ? ', and you came prepared' : ''}.`);
+  }
+  return parts.join(' ');
+}
+
+/** What carries forward, in words. */
+export function carryLines(f: Fortnight) {
+  const defs = actions(f), out: string[] = [], m = f.metrics, t = trade(f.sit.w), w = f.sit.w;
+  const did = (a: string) => f.plan.some((i) => i.a === a && i.st === 'done');
+  if (did('full-fix')) out.push(t.fix.done);
+  if (did('narrow-fix')) out.push(t.narrow.done);
+  if (m.account) out.push(`Added ${m.account} ${t.account.unit}.`);
+  if (m.trial) out.push(`${m.trial} ${t.trial} came for the offer: they count if they come back.`);
+  if (f.spent) out.push(`Spent ₹${(f.spent / 100000).toFixed(f.spent % 100000 ? 1 : 0)} lakh.`);
+  if (m.less) out.push(`${cap(t.less)} fell by ${-m.less}.`);
+  if (f.sit.n.accountCount && !did('big-account')) out.push(`${cap(w.account || 'your largest account')} did not get ${t.account.ask}.`);
+  for (const c of carry(f, defs)) {
+    if (c.id === 'promise-open' && !did('narrow-fix')) out.push(`${cap(c.who!)} still lacks the promised ${short(t)}.`);
+    if (c.id === 'promise-late') out.push(`The ${short(t)} came after the meeting.`);
+    if (c.id === 'not-started') out.push(`${WORDS[c.what!](w).n} did not start: the money was not there.`);
+  }
+  if (f.meet?.asked) out.push(`${cap(f.sit.meeting!.who)} now expects the ${short(t)} at the next review.`);
+  const days = f.plan.filter((i) => i.st !== 'void').flatMap((i) => (defs.find((d) => d.id === i.a)?.book || []).filter((b) => b.team === 'core' && 'days' in b).map((b: any) => b.days as number));
+  if (f.sit.teams.some((x) => x.id === 'core') && days.reduce((a, b) => a + b, 0) === 5) out.push(`The ${lower(t.team)} has one week free.`);
+  if (m.toRival) out.push(`${m.toRival} ${t.trial} went to ${lower(f.sit.rival?.n || 'a rival')}.`);
+  if (f.sit.meeting?.promised && !did('full-fix') && did('narrow-fix')) out.push(`The ${short(t)} is still owed.`);
+  return out;
+}
+
+/* ---------- the scenario, as the game sees it ---------- */
+export const SCENARIO: Scenario = {
+  id: ID,
+  fits: (sector) => !!TRADES[sector],
+  read,
+  actions,
+  outcome,
+  built: (f) => f.evid.map((e) => e.id),
+  words: { action: WORDS, team: TEAM, found: FOUND, evidence: EVIDENCE, cases: (w) => trade(w).cases, opening, receipt: receiptLine, carry: carryLines },
+};

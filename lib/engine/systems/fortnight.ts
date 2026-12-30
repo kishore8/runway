@@ -1,7 +1,7 @@
 /*
  * The founder's fortnight inside one company: when it is offered, how the game clock moves it, what the founder may do
  * with it, and what it leaves behind. The rules are in ../fortnight.ts; each kind of business brings its own scenario
- * (../fortnight-upi.ts is the first), listed in SCENARIOS below.
+ * (../fortnight-squeeze.ts is the first, in every business's own words), listed in SCENARIOS below.
  *
  * It is S.fn. `cur` is the fortnight on the calendar now: 'plan' until the founder begins it (or the month ends), then
  * 'run' on the game clock, twenty half-day slots over half a month, so SLOT seconds each.
@@ -16,10 +16,10 @@
  */
 import { QUIET, S } from '../state.ts';
 import * as F from '../fortnight.ts';
-import { SCENARIO as UPI } from '../fortnight-upi.ts';
-import { INVD, OUT, apply, cap, inboxAdd, log, netBurn, opsCost, opsNow, payroll, recordPage, st, toast } from '../core.ts';
+import { SCENARIO as SQUEEZE } from '../fortnight-squeeze.ts';
+import { INVD, OUT, apply, cap, inboxAdd, log, netBurn, opsCost, opsNow, payroll, recordPage, rn, st, toast } from '../core.ts';
 
-export const SCENARIOS: F.Scenario[] = [UPI];
+export const SCENARIOS: F.Scenario[] = [SQUEEZE];
 /** Seconds of game clock in one half-day: 120 seconds make a month, a fortnight is half of one. */
 export const SLOT = 3;
 /** Months between the end of one fortnight and the offer of the next. */
@@ -45,10 +45,11 @@ function facts(): F.Facts {
     staff,
     city: S.city,
     people: {
-      ops: person('ops')?.n || (staff.ops ? 'Your operations lead' : undefined),
+      ops: person('ops')?.n || (staff.ops ? `Your ${String(rn('ops')).toLowerCase()}` : undefined),
       tech: person('eng', 'cofounder')?.n,
       fin: person('cfo', 'fin')?.n || (staff.cfo || staff.fin ? 'Your finance lead' : undefined),
     },
+    roles: { ops: rn('ops'), tech: person('eng') ? rn('eng') : person('cofounder') ? 'Co-founder' : '' },
     rival: S.rival?.n ? { n: S.rival.n, strength: Math.max(0, Math.min(1, S.rival.str ?? 0.4)) } : undefined,
     investor: inv && { id: inv.id, n: INVD(inv.id)?.n || 'the fund' },
     account: account && { id: account.id, n: account.n, share: account.share },
@@ -170,7 +171,7 @@ function answerFund(k: 'recommit' | 'withdraw', late = false) {
   apply({ ...(fx.morale ? { morale: fx.morale } : {}), ...(fx.boardConf ? { boardConf: fx.boardConf } : {}) });
   if (k === 'withdraw' && fn.before) delete fn.before.owed;
   if (k === 'recommit' && fn.before) fn.before.owed = { what: f.what, who: f.who };
-  const what = scenario(fn.last?.f.id)?.words.evidence[f.what] || f.what;
+  const what = (fn.last && scenario(fn.last.f.id)?.words.evidence(f.what, fn.last.f.sit.w)) || f.what;
   const note = k === 'recommit' ? `You told ${f.who} the ${what} will be there at the next review.` : late ? `${f.who} stopped waiting for the ${what}.` : `You told ${f.who} the ${what} is not coming this quarter.`;
   log(note);
   if (late && !QUIET) inboxAdd({ title: 'No answer about the ' + what, from: f.who, text: note });
@@ -193,7 +194,7 @@ export function fortnightAct(a: { do?: string; a?: string; s?: number; rev?: num
   else if (a.do === 'go') r = F.resume(cur, cur.rev);
   else if (a.do === 'begin') return begin();
   else return 'unknown';
-  if (!r.ok) return REFUSED[r.why] + (r.team ? ` (${sc.words.team[r.team] || r.team})` : '');
+  if (!r.ok) return REFUSED[r.why] + (r.team ? ` (${sc.words.team(r.team, cur.sit.w)})` : '');
 }
 export const REFUSED: Record<F.Refusal, string> = {
   over: 'The fortnight is over.', stale: 'The plan changed. Look again.', unknown: 'That is not on offer now.',
@@ -215,13 +216,13 @@ export function fortnightInfo() {
     const name = (id: string) => sc.words.action[id](w).n;
     const team = (id: string) => {
       const t = f.sit.teams.find((x: F.Team) => x.id === id);
-      return t?.lead ? `${t.lead}${id === 'eng' ? '’s team' : ''}` : sc.words.team[id] || id;
+      return t?.lead ? `${t.lead}${id === 'core' ? '’s team' : ''}` : sc.words.team(id, w);
     };
     return {
       rev: f.rev, at: f.at, day: F.dayOf(Math.min(f.at, F.SLOTS - 1)),
       halfDays: f.sit.founderHalfDays, used: F.founderUsed(f, defs), reserved: F.reserved(f, defs),
-      open: f.open, opened: f.sit.cases.open, cases: sc.words.cases,
-      meeting: f.sit.meeting && { slot: f.sit.meeting.slot, who: f.sit.meeting.who, owes: f.sit.meeting.promised ? sc.words.evidence[f.sit.meeting.promised] : '' },
+      open: f.open, opened: f.sit.cases.open, cases: sc.words.cases(w),
+      meeting: f.sit.meeting && { slot: f.sit.meeting.slot, who: f.sit.meeting.who, owes: f.sit.meeting.promised ? sc.words.evidence(f.sit.meeting.promised, w) : '' },
       // what was just found is read first: the work it opens is offered after that
       actions: defs.filter((d) => !f.hold || d.needs !== f.hold.fact).map((d) => {
         const item = f.plan.find((i: F.Item) => i.a === d.id && i.st !== 'void');
@@ -242,7 +243,7 @@ export function fortnightInfo() {
         return i ? sc.words.action[i.a](w).s : '';
       }),
       teams: f.sit.teams.map((t: F.Team) => ({ id: t.id, n: team(t.id), booked: F.bookings(f, defs).filter((b) => b.team === t.id && !b.slots).map((b) => ({ n: name(b.a), from: b.from, to: b.to })) })),
-      hold: f.hold && sc.words.found[f.hold.fact],
+      hold: f.hold && sc.words.found(f.hold.fact, w),
       voided: f.plan.filter((i: F.Item) => i.st === 'void').map((i: F.Item) => name(i.a)),
     };
   };
@@ -253,7 +254,7 @@ export function fortnightInfo() {
     units: fn.last.units,
     numbers: receiptRows(sc, fn.last.f),
   };
-  const what = fn.follow && (sc.words.evidence[fn.follow.what] || fn.follow.what);
+  const what = fn.follow && ((fn.last && sc.words.evidence(fn.follow.what, fn.last.f.sit.w)) || fn.follow.what);
   return {
     st: cur ? cur.st : 'none',
     cur: cur ? { ...view(cur), opening: sc.words.opening(cur.sit), secondsLeft: cur.st === 'run' ? Math.max(0, Math.ceil(F.SLOTS * SLOT - cur.t)) : null } : null,

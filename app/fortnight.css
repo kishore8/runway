@@ -31,6 +31,9 @@
 .fn-t{color:var(--mut)}
 .fn-takes{font-weight:700;font-size:var(--t2)}
 .fn-sides{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:var(--t2)}
+/* the two labels are coloured so the sides are found at a glance; what follows stays plain (docs/hard-choices.md) */
+.fn-for b{color:var(--good,#3ecf8e)}
+.fn-against b{color:var(--bad,#e8504a)}
 .fn-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
 .fn-foot:empty{display:none}
 .fn-on{font-weight:700;font-size:var(--t2)}

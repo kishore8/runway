@@ -1,0 +1,126 @@
+// Every business type has its own words for a fortnight (lib/engine/fortnight-trades.ts), and the same plan plays
+// the same way in all of them: only the words change.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../lib/engine/core.ts';
+import { Action } from '../lib/game/action-schema.ts';
+import * as F from '../lib/engine/fortnight.ts';
+import * as U from '../lib/engine/fortnight-squeeze.ts';
+import { TRADES } from '../lib/engine/fortnight-trades.ts';
+import { SLOT } from '../lib/engine/systems/fortnight.ts';
+
+const SECTORS: string[] = (E.SECTORS as any[]).map((s) => s.id);
+const T0 = 1800000000000;
+
+test('every sector in the game has its own words, and no words are left for a sector that does not exist', () => {
+  assert.deepEqual(Object.keys(TRADES).sort(), [...SECTORS].sort());
+});
+
+test('each business speaks of its own customers, problem and fix: no two share a cause, a fix or a narrow fix', () => {
+  for (const key of ['found', 'symptom'] as const) assert.equal(new Set(Object.values(TRADES).map((t) => t[key])).size, SECTORS.length, key);
+  for (const key of ['fix', 'narrow'] as const) assert.equal(new Set(Object.values(TRADES).map((t) => t[key].n)).size, SECTORS.length, key);
+  for (const [id, t] of Object.entries(TRADES)) {
+    if (id === 'upi') continue;
+    const all = JSON.stringify(t) + t.account.n('X') + t.account.live(5);
+    assert.ok(!/merchant|settlement|cashback|UPI/i.test(all), `${id} borrows the payments company's words`);
+  }
+});
+
+test('the words stay short enough for the screen and never carry a size, a chance or a recommendation', () => {
+  for (const id of SECTORS) {
+    const sit = U.fixture('strained', id);
+    for (const a of U.actions({ sit, known: ['cause'] })) {
+      const w = U.WORDS[a.id](sit.w), text = [w.n, w.t, ...w.pro, ...w.con].join(' ');
+      assert.ok(w.n.length <= 64, `${id} ${a.id}: "${w.n}" is ${w.n.length} long`);
+      assert.ok(w.s.length <= 13, `${id} ${a.id}: "${w.s}" does not fit a calendar square`);
+      assert.ok(w.pro.length && w.con.length, `${id} ${a.id} shows both sides`);
+      assert.ok(!/\d+ ?%|recommended|best|likely|chance|odds/i.test(text), `${id} ${a.id}`);
+      assert.ok(!/undefined|\[object|\bnull\b/.test(text), `${id} ${a.id}: ${text}`);
+    }
+    const o = U.opening(sit);
+    assert.equal(o.lines.length, 2);
+    assert.ok(!/undefined|\[object/.test(JSON.stringify(o)), id);
+    assert.ok(TRADES[id].found.length <= 150, `${id}: what the customer says is ${TRADES[id].found.length} long`);
+  }
+});
+
+test('the same plan ends the same way in every business: 20, 170 and 35 open, said in that business’s words', () => {
+  const play = (id: string, steps: [string, number][], after: [string, number][] = []) => {
+    const f = F.open(U.ID, U.fixture('strained', id));
+    let cash = f.sit.cash;
+    for (const [a, s] of steps) assert.equal(F.schedule(f, U.actions(f), { a, s, rev: f.rev }, cash).ok, true);
+    for (let i = 0; !f.done && i < 9; i++) {
+      cash -= F.advance(f, U.actions(f), F.SLOTS, cash);
+      if (f.hold) {
+        F.resume(f, f.rev);
+        for (const [a, s] of after) F.schedule(f, U.actions(f), { a, s, rev: f.rev }, cash);
+      }
+    }
+    return f;
+  };
+  const lines = new Set<string>();
+  for (const id of SECTORS) {
+    assert.equal(play(id, [['full-fix', 0], ['lend-support', 2], ['prepare-review', 4]]).open, 20, id);
+    const growth = play(id, [['big-account', 0], ['promotion', 2], ['prepare-review', 4]]);
+    assert.equal(growth.open, 170, id);
+    assert.equal(play(id, [['call-customers', 0], ['lend-support', 2], ['prepare-review', 4]], [['narrow-fix', 1]]).open, 35, id);
+    const line = U.receiptLine(growth), t = TRADES[id];
+    assert.ok(line.includes(`We closed 100 ${t.cases} and received 150, leaving 170 open.`), line);
+    assert.ok(line.startsWith(t.account.live(80)), line);
+    assert.ok(!/undefined/.test(line + U.carryLines(growth).join(' ')), id);
+    lines.add(line);
+  }
+  assert.equal(lines.size, new Set(SECTORS.map((id) => TRADES[id].account.live(80) + TRADES[id].cases + (TRADES[id].short || TRADES[id].owed))).size);
+});
+
+test('a company of every type is offered a fortnight on its campus, names its own people, and can play it to a receipt', () => {
+  for (const sector of SECTORS) {
+    let s: any = E.newGame({ name: 'K', co: 'Co', sector, city: 'Hyderabad', year: 2026, seed: 7, now: T0, country: 'in', demo: true, lvl: 3 } as any).state;
+    let now = T0;
+    s.pending = null;
+    s.staff = { eng: 3, sup: 2, rep: 3, ops: 1 };
+    const wait = (seconds: number) => {
+      for (let left = seconds; left > 0; left -= 3) {
+        now += 3000;
+        s = E.advance(s, now, 'live').state;
+        if (s.pending) s.pending = null;
+      }
+    };
+    wait(121);
+    assert.equal(s.fn?.cur?.st, 'plan', sector);
+    E.bindView(s);
+    const v: any = E.fortnightInfo(), t = TRADES[sector];
+    assert.equal(v.cur.cases, t.cases, sector);
+    assert.deepEqual(v.cur.actions.map((a: any) => a.n).slice(0, 2), [t.call, t.fix.n], sector);
+    assert.equal(v.cur.opening.lines[0].text, t.symptom, sector);
+    assert.ok(!/undefined/.test(JSON.stringify(v)), sector);
+    const act = (a: any) => {
+      const r = E.act(s, Action.parse({ type: 'fortnight', ...a, rev: s.fn.cur.rev }), now);
+      s = r.state;
+      if (s.pending) s.pending = null;
+      return r.error;
+    };
+    assert.equal(act({ do: 'add', a: 'call-customers', s: 0 }), undefined, sector);
+    assert.equal(act({ do: 'begin' }), undefined, sector);
+    wait(6);
+    E.bindView(s);
+    assert.equal((E.fortnightInfo() as any).cur.hold.text, t.found, sector);
+    assert.equal(act({ do: 'go' }), undefined, sector);
+    assert.equal(act({ do: 'add', a: 'narrow-fix', s: 1 }), undefined, sector);
+    wait(F.SLOTS * SLOT + 3);
+    E.bindView(s);
+    const last = (E.fortnightInfo() as any).last;
+    assert.match(last.line, new RegExp(`We closed \\d+ ${t.cases} and received \\d+, leaving \\d+ open\\.`), sector);
+    assert.ok(last.carry.includes(t.narrow.done), sector);
+  }
+});
+
+test('a save holding a fortnight from a scenario that no longer exists drops it and carries on', () => {
+  let s: any = E.newGame({ name: 'K', co: 'Co', sector: 'upi', city: 'Hyderabad', year: 2026, seed: 7, now: T0, country: 'in', demo: true, lvl: 3 } as any).state;
+  s.pending = null;
+  s.fn = { n: 1, at: 0, cur: { ...F.open('upi-settlement', U.fixture()), st: 'run', t: 0, mi: 0, applied: 0 }, last: { mi: 0, f: F.open('upi-settlement', U.fixture()), units: 0 } };
+  E.bindView(s);
+  assert.equal(E.fortnightInfo(), null);
+  s = E.advance(s, T0 + 9000, 'live').state;
+  assert.equal(s.fn.cur, undefined);
+});
