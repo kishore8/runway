@@ -263,6 +263,17 @@ export const MS: any[] = [
   [100000, 'lakh', '1 lakh customers!'],
   [1000000, 'lakh', '10 lakh customers!'],
 ];
+/**
+ * A loss has its moment too. Wins took over the screen (a banner, the camera on the office, a show in the sky); a
+ * co-founder walking out was one line in the log. This is the same stage with the lights down: the banner and the
+ * camera, no show, the other sound. `loss` tells the screen which it is.
+ */
+export function mourn(k: 'left', title: string, sub: string) {
+  emit({ t: 'celebrate', k, title, sub: sub || '', loss: 1 });
+  snd('bad');
+}
+/** Months somebody has to have been here for their leaving to stop the room. A co-founder's always does. */
+export const MOURN_AFTER = 12;
 export function celebrate(k: any, title: any, sub: any, cm?: any) {
   emit({ t: 'celebrate', k, title, sub: sub || '' });
   if (cm) cameo(cm, true);
