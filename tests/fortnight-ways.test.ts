@@ -16,7 +16,8 @@ test('each way of playing gets through a real game without one refused tap', () 
       const r = game(SEED, sector, way, MONTHS);
       assert.equal(r.errors, 0, `${sector} ${way}: ${r.log.join(' | ')}`);
       if (way !== 'alone' && r.campus) assert.ok(r.n >= 1, `${sector} ${way} played no fortnight`);
-      if (way === 'alone') assert.equal(r.n, 0);
+      // left alone, the fortnights still go by: nothing is chosen in any of them
+      if (way === 'alone') assert.deepEqual(r.did, {});
     }
 });
 

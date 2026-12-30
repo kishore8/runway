@@ -16,7 +16,8 @@
  */
 import { QUIET, S } from '../state.ts';
 import * as F from '../fortnight.ts';
-import { SCENARIO as SQUEEZE } from '../fortnight-squeeze.ts';
+import { READ, SCENARIO as SQUEEZE } from '../fortnight-squeeze.ts';
+import * as L from '../fortnight-lasting.ts';
 import { INVD, OUT, apply, cap, inboxAdd, log, netBurn, opsCost, opsNow, payroll, recordPage, rn, st, toast } from '../core.ts';
 
 export const SCENARIOS: F.Scenario[] = [SQUEEZE];
@@ -98,10 +99,41 @@ function facts(): F.Facts {
   };
 }
 
+/**
+ * What the problem is costing every month now, said as a fact on the receipt. It names what is happening to the
+ * company, in the terms of its own kind of business, and nothing about what to do.
+ */
+function lasting(): string[] {
+  const b = S.fn?.before, n = customersNow();
+  if (!b || !L.weight(b, n)) return [];
+  const customers = L.churnFactor(S.sector, b, n) - 1 >= L.weight(b, n) * 0.5, name = L.nameLoss(S.sector, b, n) >= L.weight(b, n);
+  const what = customers && name ? 'More customers leave over it every month, and it is talked about.' : name ? 'It is talked about more every month.' : 'More customers leave over it every month.';
+  return ['The problem is still there. ' + what];
+}
+
+/** The company's customers, counted the way a fortnight counts them. */
+const customersNow = () => Math.max(10, Math.round((S.users || 0) / READ.unitsPerCustomer));
+
+/**
+ * How much faster customers leave each month because of a problem that has been left (fortnight-lasting.ts): 1 for a
+ * company that has dealt with it. The game's own churn is multiplied by this (churnM in core.ts).
+ */
+export function fortnightChurn(): number {
+  if (!S || S.phase !== 'hq' || !S.fn?.before) return 1;
+  return L.churnFactor(S.sector, S.fn.before, customersNow());
+}
+
 /** Once a month on the campus: trial customers come back or do not, a plan nobody began begins, the next is offered. */
 export function fortnightMonth() {
   if (S.phase !== 'hq' || !S.clim) return;
   const fn = S.fn, mi = S.mi || 0;
+  // a problem that has been left costs the company's name a little every month, most where customers cannot leave
+  if (fn?.before) {
+    const owed = (fn.nameOwed || 0) + L.nameLoss(S.sector, fn.before, customersNow()), whole = Math.floor(owed);
+    if (whole >= 1) apply({ hype: -whole });
+    if (owed - whole > 0) fn.nameOwed = Math.round((owed - whole) * 100) / 100;
+    else delete fn.nameOwed;
+  }
   if (fn?.trial && mi >= fn.trial.at) {
     const kept = fn.trial.kept;
     if (kept > 0) {
@@ -118,11 +150,9 @@ export function fortnightMonth() {
     delete fn.nextCause;
   }
   if (fn?.cur?.st === 'plan' && fn.cur.mi < mi) {
-    // nobody touched it: the fortnight passes like any other, and the company is no different for it
-    if (!fn.cur.plan.length) {
-      delete fn.cur;
-      fn.at = mi;
-    } else begin();
+    // nobody began it: it begins anyway. Two weeks with nothing on the calendar still happen: the queue is answered
+    // or not, the investor still comes on Wednesday, and a problem that was left is left once more
+    begin();
     return;
   }
   if (fn?.cur) return;
@@ -222,6 +252,11 @@ function close(sc: F.Scenario) {
   const still = F.owing(cur);
   if (cur.meet && (tell(cur.inv, out.fund) || out.fund === 0) && cur.meet.kept === false && still)
     fn.follow = { at: (S.mi || 0) + 1, inv: cur.inv, who: cur.sit.meeting!.who, what: still };
+  // the rival: stronger if its offer took customers or found the company behind, weaker if it paid for nothing
+  if (S.rival?.n && cur.sit.rival && cur.rival) {
+    const d = L.rivalShift({ ran: true, took: cur.metrics.toRival || 0, open: cur.open, customers: cur.sit.n.customers || customersNow() });
+    if (d) S.rival.str = Math.round(Math.max(0.05, Math.min(0.95, (S.rival.str ?? 0.4) + d)) * 100) / 100;
+  }
   // the account that asked: served, or kept waiting past its date
   const acct = cur.acct && (S.accts || []).find((a: any) => a.id === cur.acct);
   if (acct && out.account != null) {
@@ -380,7 +415,7 @@ export function fortnightInfo() {
   const last = fn.last && {
     mi: fn.last.mi,
     line: sc.words.receipt(fn.last.f),
-    carry: [...sc.words.carry(fn.last.f), ...(fn.last.hype <= -1 ? ['What people say about you got worse.'] : fn.last.hype >= 1 ? ['What people say about you got better.'] : [])],
+    carry: [...sc.words.carry(fn.last.f), ...(fn.last.hype <= -1 ? ['What people say about you got worse.'] : fn.last.hype >= 1 ? ['What people say about you got better.'] : []), ...lasting()],
     units: fn.last.units,
     numbers: receiptRows(sc, fn.last.f),
     people: fn.last.people || [],

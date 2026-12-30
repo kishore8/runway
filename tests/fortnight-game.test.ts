@@ -58,16 +58,19 @@ test('a company on the campus is offered a fortnight at the start of a month', (
   assert.deepEqual(info(offered('upi', {})).cur.actions.map((a: any) => a.id), ['call-customers', 'full-fix', 'promotion']);
 });
 
-test('a fortnight nobody touched passes and leaves the company exactly as it would have been', () => {
-  const a = offered(), b = offered();
-  delete b.s.fn; // the same company with no fortnight on offer this month
-  b.s.fn = { n: 0, at: b.s.mi };
-  wait(a, 150);
-  wait(b, 150);
-  assert.equal(a.s.fn.cur, undefined);
-  assert.equal(a.s.fn.last, undefined);
-  for (const k of ['cash', 'users', 'morale', 'hype', 'mi']) assert.equal(a.s[k], b.s[k], k);
-  assert.deepEqual(a.s.led, b.s.led);
+test('a fortnight nobody touched still happens: it costs nothing and moves nobody that fortnight, and the problem has been left once', () => {
+  const g = offered();
+  wait(g, 125);
+  assert.equal(g.s.fn.cur.st, 'run', 'it began when the month turned');
+  assert.deepEqual(g.s.fn.cur.plan, []);
+  wait(g, F.SLOTS * SLOT + 3);
+  assert.equal(g.s.fn.cur, undefined);
+  // nothing was chosen, so nothing was changed by a choice: no customers moved, no name, no money
+  assert.deepEqual([g.s.fn.last.units, g.s.fn.last.hype, g.s.fn.last.f.spent], [0, 0, 0]);
+  assert.equal(spent(g, /cashback|report|Connect|review|onboarding/i), 0);
+  // but the two weeks went by with the problem in them (what that costs from here on: tests/fortnight-lasting.test.ts)
+  assert.equal(g.s.fn.before.seen, 1);
+  assert.match(info(g).last.line, /We closed \d+ complaints and received \d+/);
 });
 
 test('a plan is charged once when its work starts, runs on the game clock, and closes with a receipt', () => {
