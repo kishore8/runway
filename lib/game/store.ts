@@ -121,10 +121,15 @@ export async function afterEnd(userId: string, state: GameState) {
   await addRep(userId, state);
 }
 
-/** Saves with an optimistic version check so two tabs can't overwrite each other. */
+/** Saves with an optimistic version check so two tabs can't overwrite each other.
+ *
+ *  Only a company that is still active is written to. Retiring a company (starting another in its slot, a season
+ *  ending, a team dissolving) sets its status and leaves its version alone, so a move that was already under way
+ *  would pass the version check and write to a company the player has left: its state changed after the fact and,
+ *  if that move ended it, a second ending recorded for it. The status check is what stops that. */
 export async function saveGame(row: GameRow, state: GameState): Promise<boolean> {
   const patch = { ...savePatch(state), version: row.version + 1 };
-  const { data, error } = await db().from('games').update(patch).eq('id', row.id).eq('version', row.version).select('id');
+  const { data, error } = await db().from('games').update(patch).eq('id', row.id).eq('version', row.version).eq('status', 'active').select('id');
   if (error) console.error('saveGame failed', row.id, error.message);
   if (error || !data || data.length === 0) return false;
   row.version += 1;
