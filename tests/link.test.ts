@@ -57,7 +57,9 @@ test('an answer moves the street it said it would, is remembered, and tells the 
   s.pending = { k: 'event', e: card }; const was = s.turf.d[s.turf.next];
   const r = (E as any).act(s, { type: 'ev', i: 0 }, s.ts + 100).state;
   assert.ok(r.turf.d[s.turf.next] > was); assert.equal(r.moves[0].by, 'you'); assert.equal(r.moves[0].t, 'Yes', 'by the answer, not by the name of the card');
-  assert.match(JSON.stringify(r.pending || r.inbox || ''), /leans? to you/);
+  // the result card on screen says so. (This used to look through the whole inbox, and passed because an older, unrelated
+  // message in that simulated game happened to hold the same words.)
+  assert.match(JSON.stringify(r.res || ''), /leans? to you/);
   E.bindView(r); assert.equal((E as any).turfView().moved[0].up, true);
 });
 test('running the company moves the city too, and so does what the rival does', () => {

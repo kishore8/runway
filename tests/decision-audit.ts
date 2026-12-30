@@ -93,13 +93,36 @@ export function audit(depth = 6): { actions: string[]; leads: Lead[] } {
 }
 
 /** Option labels in the engine's cards that carry a word which says how the option will go. */
-export const LEANS = /\b(safe|safest|safer|risky|riskier|smart|wise|wisest|best|recommended|obvious|sensible|foolish|reckless|the right thing|sure thing|no-brainer|guaranteed)\b/i;
+export const LEANS = /\b(safe|safest|safer|risky|riskier|smart|wise|wisest|best|recommended|obvious|sensible|foolish|reckless|the right thing|sure thing|no-brainer|guaranteed|a win|not a win|winning|win target)\b/i;
 export function leaning(): { file: string; line: number; label: string }[] {
   const out: { file: string; line: number; label: string }[] = [];
   for (const u of files(ROOT)) {
     const file = u.pathname.split('/lib/engine/')[1];
     readFileSync(u, 'utf8').split('\n').forEach((line, i) => {
       for (const m of line.matchAll(/\bl:\s*(['"`])((?:\\.|(?!\1).)*)\1/g)) if (LEANS.test(m[2])) out.push({ file, line: i + 1, label: m[2] });
+    });
+  }
+  return out;
+}
+
+/**
+ * Options whose label signs or promises something that outlasts the tap (a promise, a guarantee, an exclusive, a
+ * contract for years), with whether the option carries anything the engine keeps afterwards (a delayed consequence,
+ * a flag, a term, a promise record). A label with nothing kept is a commitment made in words only: the game cannot
+ * hold the founder to it, and no later card can know about it.
+ */
+export const SIGNS = /\b(exclusive|guarantee[ds]?|promise[ds]?|commit(?:s|ted)?|lock(?:ed)? (?:in|your)|longer contract|for (?:two|three|four|five|\d+) years|\d-year|three-year|two-year)\b/i;
+const KEEPS = /\b(later|flag|promise|term|set|arc|lk|lock|acct|next|pr|until|loan|bridge|stake|mind|chain|guide|bp|shock|mkt|dodge|stance)\s*:/;
+export function signed(): { file: string; line: number; label: string; kept: boolean }[] {
+  const out: { file: string; line: number; label: string; kept: boolean }[] = [];
+  for (const u of files(ROOT)) {
+    const file = u.pathname.split('/lib/engine/')[1], src = readFileSync(u, 'utf8');
+    const hits = [...src.matchAll(/\bl:\s*(['"`])((?:\\.|(?!\1).)*)\1/g)].map((m) => ({ i: m.index!, label: m[2], len: m[0].length }));
+    hits.forEach((h, k) => {
+      if (!SIGNS.test(h.label)) return;
+      // the rest of the option: up to the next option's label, or a few lines on
+      const rest = src.slice(h.i + h.len, Math.min(k + 1 < hits.length ? hits[k + 1].i : src.length, h.i + 900));
+      out.push({ file, line: src.slice(0, h.i).split('\n').length, label: h.label, kept: KEEPS.test(rest) });
     });
   }
   return out;
@@ -115,6 +138,9 @@ if (process.argv[1] && process.argv[1].endsWith('decision-audit.ts')) {
     for (const x of a.leads) sites.set(x.at + '  ' + x.code, [...(sites.get(x.at + '  ' + x.code) || []), x]);
     console.log(`places where chance is drawn that a player's action can reach: ${sites.size}, from ${new Set(a.leads.map((x) => x.action)).size} actions\n`);
     for (const [site, l] of sites) console.log(`${site}\n    ${l.map((x) => x.action + (x.path.length ? ' (' + x.path.join(' > ') + ')' : '')).join('; ').slice(0, 300)}`);
+    const sg = signed();
+    console.log(`\noption labels that sign or promise something: ${sg.length}, of which ${sg.filter((x) => !x.kept).length} carry nothing the engine keeps`);
+    for (const x of sg) console.log(`${x.kept ? 'kept   ' : 'words  '} ${(x.file + ':' + x.line).padEnd(34)} ${x.label}`);
     console.log(`\noption labels with a leaning word: ${l.length}`);
     for (const x of l) console.log(`${(x.file + ':' + x.line).padEnd(28)} ${x.label}`);
   }

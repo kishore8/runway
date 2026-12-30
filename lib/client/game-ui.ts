@@ -8339,20 +8339,16 @@ function fxChips(fx: any, side?: any) {
   );
 }
 
-/* --- What stepping down now would mean --- */
+/* --- Where the company stands for a founder thinking of stepping down ---
+   Facts only: quarters reported, the share against its target, the profit record. It used to open by saying whether
+   retiring now would win the game, and list what to do about it. Whether to step down is the founder's to judge. */
 function retirementNote() {
-  const view = E.retirementPreview();
   const price = (n: number) => esc(countryInfo(S).sym) + n.toFixed(2);
   /* full sentences: this read "…without a win. · Q1 · ₹15.68 vs ₹33.87 target Report 3 more quarters." */
   const target = S.sme
-    ? ` Q${S.qn || 0}: the share is at ${price(S.px || 0)}, the target is ${price(S.smeTarget ?? S.ipoPx ?? 0)}.`
+    ? ` The share is at ${price(S.px || 0)}; it listed with a target of ${price(S.smeTarget ?? S.ipoPx ?? 0)}.`
     : '';
-  const steps = [
-    view.reason,
-    view.left ? `Report ${view.left} more quarter${view.left === 1 ? '' : 's'}.` : '',
-    S.sme && S.px < (S.smeTarget ?? S.ipoPx) ? 'Reach the share price target.' : '',
-  ];
-  return `<p class="muted"><b>${view.win ? 'Retiring now counts as a win.' : 'Retiring now ends without a win.'}</b>${target} ${view.win ? '' : esc(steps.filter(Boolean).join(' '))}</p>`;
+  return `<p class="muted">${esc(S.listed ? E.listedFacts() : E.handoverFacts())}${target}</p>`;
 }
 function pxChart() {
   const h = (S.pxHist || []).slice(-60);

@@ -4,8 +4,8 @@
 //             marketing) and random legal taps on the fortnight
 //   average   runs the company sensibly but does not read the situation in front of them: the careful founder's
 //             building, hiring and pricing, a coin toss on half of the cards, and the same growth plan every fortnight
-//   skilled   the simulator's careful founder, who reads each card and steps back when the game says stepping back is
-//             a win, with the fortnight bot that reads the company
+//   skilled   the simulator's careful founder, who reads the company before each gamble and hands over to a CEO when
+//             the accounts show a company built to last, with the fortnight bot that reads the company
 //
 // These three are definitions made for this comparison, not measurements of real people. Every player uses only what
 // the screen shows and the taps a player has. Nothing in the game forces a result.
@@ -34,9 +34,11 @@ export function game(seed: number, sector: string, who: Player, maxMi = 150) {
   const coin = rnd(seed * 53 + 11);
   // on half of the cards the average player does not weigh the options: any one that can be tapped
   const toss: Picker = (_cs, allowed) => (coin() < 0.5 ? allowed[Math.floor(coin() * allowed.length)] : -1);
-  // the skilled player takes a handover the card itself calls a win ("Hand it to a CEO and step back", or "(a win: …)");
-  // everything else is left to the careful founder's own reading
-  const takeWin: Picker = (cs, allowed) => allowed.find((j) => cs[j]?.retire && /^Hand it to a CEO and step back|\(a win:/.test(String(cs[j].l || ''))) ?? -1;
+  // the skilled player hands the company to a CEO when its own accounts say it is built to last: five years old, nine
+  // profitable months of the last twelve including the last three, and a year's profit of at least 12% of revenue.
+  // It reads the accounts, not the card: no label says whether a handover would win (tests/no-win-labels.test.ts)
+  const builtToLast = (s: any) => { const r = (E as any).listingRecord(s?.fin?.months || []); return (s?.mi || 0) >= 60 && r.months === 12 && r.profitable >= 9 && r.recent === 3 && r.marginMet; };
+  const takeWin: Picker = (cs, allowed, s) => (builtToLast(s) ? (allowed.find((j) => cs[j]?.retire) ?? -1) : -1);
   const seen = { fortnights: 0, last: 0, at36: 0, at60: 0 };
   const r = play(seed, who === 'random' ? 'lazy' : 'diligent', sector, 'Hyderabad', 2026, 'in', undefined, {
     fortnight: who === 'random' ? randomBot(rnd(seed * 31 + 7), read) : who === 'average' ? growthBot(read) : readerBot(read),

@@ -152,3 +152,33 @@ test('a food-delivery key account complains about the meals, not about shoppers 
   assert.doesNotMatch(food, /shoppers are not picking it up/, 'shelf language for a delivery business');
   assert.match(say('chips', 'brand'), /shoppers are not picking it up/, 'a packaged-goods business still hears about the shelf');
 });
+
+test('an account that signed a term at a held price goes by that price until the term ends', () => {
+  // found by the decision audit (docs/decision-audit.md): the account was not asked to renew during its term, but its
+  // satisfaction still followed the list price, as if a price rise for everybody else were its own
+  let price = 1;
+  const api: any = { mrr: () => 5e6, quality: () => 1, supCov: () => 0.8, opsHealth: () => 70, price: () => price, outage: () => false, hh: () => 0, inboxAdd: () => {}, log: () => {}, usersPct: () => {}, rival: () => '' };
+  const make = (signed: boolean) => {
+    const S: any = { clim: {}, phase: 'hq', mi: 10, acctAddAt: 10, inbox: [{ acct: 'x' }], accts: [{ id: 'a1', n: 'Deccan Fleet', sat: 70, care: 'price', share: 0.06, since: 0, asked: 9, warn: 0, want: null }] };
+    if (signed) A.accountApply(S, api, { id: 'a1', term: 36, how: 'flat' });
+    return S;
+  };
+  price = 1;
+  const held = make(true), yearly = make(false);
+  assert.equal(held.accts[0].px, 1, 'the price level it signed at is on its record');
+  assert.equal(held.accts[0].until, 46);
+  // the founder raises prices by a quarter for everybody
+  price = 1.25;
+  for (const S of [held, yearly]) for (let m = 0; m < 8; m++) { S.mi++; A.accountsStep(S, api); }
+  assert.ok(held.accts[0].sat > yearly.accts[0].sat + 10, `held ${held.accts[0].sat}, yearly ${yearly.accts[0].sat}`);
+  // once the term has run out, the list price is its price again
+  held.mi = 50;
+  for (let m = 0; m < 12; m++) { held.mi++; A.accountsStep(held, api); }
+  assert.ok(Math.abs(held.accts[0].sat - yearly.accts[0].sat) <= 3, `after the term: ${held.accts[0].sat} against ${yearly.accts[0].sat}`);
+  // a save from before this has no recorded price: the account goes by the list price, as it always did
+  const old = make(false);
+  old.accts[0].until = 99;
+  price = 1.25;
+  for (let m = 0; m < 8; m++) { old.mi++; A.accountsStep(old, api); }
+  assert.equal(old.accts[0].sat, yearly.accts[0].sat);
+});

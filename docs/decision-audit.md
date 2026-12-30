@@ -64,7 +64,27 @@ The commitments the engine stores, and where each is checked when it falls due:
 
 **What was checked:** that each of these has a check that runs with the clock and not when the player opens a message. For the fortnight and the churn promise this is tested (`tests/fortnight.test.ts`, "things due on the same day…").
 
-**What was not checked:** whether any of the roughly 470 cards offers an option that contradicts an open commitment without saying so (for example a card offering a price rise to an account whose price was held by agreement). A script cannot find that, and I have not read every card against every commitment. This is the part of the audit that is still open.
+### One commitment the engine did not honour (fixed)
+
+**A large account's fixed price.** An account that signs three years "at today's price" is not asked to renew until the term ends. But its satisfaction went on following the company's list price: raise prices for everyone else and the account that had a signed price grew unhappy as if it were paying more. The price level is now recorded when a term is signed, and the account goes by it until the term ends (`lib/engine/accounts.ts`, `tests/accounts.test.ts`).
+
+### Commitments made in words that the game forgets
+
+`npm run audit:decisions` lists every option whose label signs or promises something lasting: 39 of about 1,900. Each one with nothing the script could see the engine keep was read. Most are kept by a route the script cannot see, or are made and answered inside the same card. Seven are forgotten: the card's own words say something lasts, and nothing ever comes back to it.
+
+| Card | The option | What its own words say lasts | What the game keeps |
+|---|---|---|---|
+| A European chain wants security proof (`events-more.ts`) | Promise the audit next year | "They sign on your promise, with a clause to leave if you miss it." | Nothing. The audit is never asked for and the clause never runs. |
+| A large customer's renewal (`crises.ts`) | Offer a 12% discount for a 2-year contract | Two years at a lower price | A one-off change in cash. No term, no lower price. |
+| A live event (`live.ts`) | Accept 15% off for two years | Two years at 15% off | A one-off. |
+| A person asking for more (`people.ts`) | Give them 15% and a longer contract | "They sign for two years." | A one-off. Nothing stops the next card offering them the same again. |
+| Your co-founder wants out (`crises.ts`) | Introduce 4-year vesting retroactively | A cliff and a vest | Her stake changes once. Vesting never matters again. |
+| The opening (`scenarios.ts`) | Promise to job hunt if it fails in 12 months | A deadline in twelve months | Nothing. Month twelve passes unmarked. |
+| The college fees (`twists.ts`) | Pay half, promise the rest | The rest | Nothing, and the scene is switched off. |
+
+**What I would do with them:** the first is the one that matters. A customer who signed with a clause should come back a year on with the same decision at a higher price. The three "two years" deals should set a term on the account or the person, as the three-year agreement does.
+
+**Still not checked:** a card that contradicts a commitment without using any of these words (a price rise offered to everybody while one account's price is held is the example I found; there may be others that no search will find).
 
 ## 3. Does a choice advertise a preferred answer?
 
@@ -75,6 +95,7 @@ The commitments the engine stores, and where each is checked when it falls due:
 | One option's button louder than the others on the main decision screens (garage cards, events, inbox, scenes, pitch answers) | All options use the same button | read in `lib/client/game-ui.ts` |
 | A chance, a size or a "what matters most" line before a choice | None | `tests/stakes.test.ts` |
 | The fortnight page at every stage | Nothing but what an option is and what it takes | `tests/fortnight-no-hints.test.ts` |
+| A label that says an option wins or loses the game | **Missed by the first version of this audit, found by Codex's review.** The sale card said "Winning sale" or "Below the win target", the handover said "(a win: a company built to last)" or "(not a win: …)", the years card changed its button to "Step back anyway", and the retirement panel opened with "Retiring now counts as a win". All removed on 30 December; each now gives the record as figures. | `tests/no-win-labels.test.ts` |
 | Option labels with a word that leans | 20 labels contain one; 16 are "best" as in "your best people". Four are worth the owner's eye, below. | `tests/decision-audit.test.ts` |
 
 The four labels:

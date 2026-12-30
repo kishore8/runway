@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { audit, functions, leaning, CHANCE } from './decision-audit.ts';
+import { audit, functions, leaning, signed, CHANCE } from './decision-audit.ts';
 
 const DOC = fs.readFileSync(new URL('../docs/decision-audit.md', import.meta.url), 'utf8');
 /** The function a lead ends in, or the action itself when the draw is written in the table of actions. */
@@ -65,4 +65,41 @@ test('option labels with a leaning word are the ones the record lists', () => {
   // "best" as in "your best people" describes who, not which option to take; a new one is still looked at
   assert.ok(best.length <= 17, best.map((x) => x.label).join(' | '));
   for (const x of other) assert.ok(DOC.includes(x.label.replace(/\$\{[^}]*\}/g, 'customers')), x.label);
+});
+
+/**
+ * Every option whose label signs or promises something lasting but carries nothing the script can see the engine keep,
+ * as the record classifies it after reading the card:
+ *   kept       the engine does hold the founder to it, by a route the script cannot see (a consequence keyed by the
+ *              label, or the system's own state)
+ *   at once    the promise is made and answered inside the same card: nothing is left to keep
+ *   forgotten  the card's own words say something lasts, and nothing in the game ever comes back to it
+ *   none       the word is there but the option commits the company to nothing
+ */
+const WORDS_ONLY: Record<string, 'kept' | 'at once' | 'forgotten' | 'none'> = {
+  'Promise it': 'kept', // LATER['Promise it']: the features promised come due
+  'Withdraw the promise publicly': 'kept', 'Promise a pilot of ${pilot}': 'kept', 'Keep my word • ${p.promise}': 'kept', 'Stand by the original ${p.promise}': 'kept', // on-air.ts keeps its own promise
+  'Keep your promise': 'kept', // it settles a promise to a person
+  'Sign the guarantee': 'kept', // the loan it brings is kept as debt
+  'Promise delivery by Christmas, and pay for extra couriers': 'at once',
+  'Keep taking orders and promise on time': 'at once',
+  'Try a startup credit guarantee scheme instead': 'at once',
+  'Promise the audit next year': 'forgotten',
+  'Offer a 12% discount for a 2-year contract': 'forgotten',
+  'Accept 15% off for two years': 'forgotten',
+  'Give them 15% and a longer contract': 'forgotten',
+  'Introduce 4-year vesting retroactively': 'forgotten',
+  'Promise to job hunt if it fails in 12 months': 'forgotten',
+  'Pay half, promise the rest': 'forgotten', // in a family scene that is switched off
+  'Open with the team, promises and all': 'none',
+  'Pay the forty refunds yourself and lock what the agent may promise ($1,700)': 'none',
+  'Spend a week cutting costs: right-size servers, commit for a year': 'none',
+};
+
+test('every option that signs or promises something in words has been read: kept, answered at once, or forgotten', () => {
+  const words = signed().filter((x) => !x.kept);
+  assert.ok(signed().length >= 30, String(signed().length));
+  assert.deepEqual([...new Set(words.map((x) => x.label))].filter((l) => !WORDS_ONLY[l]), [], 'read these cards, classify them in docs/decision-audit.md, then add them here');
+  // the ones the game forgets are named in the record
+  for (const [label, kind] of Object.entries(WORDS_ONLY)) if (kind === 'forgotten') assert.ok(DOC.includes(label), label + ' is not in docs/decision-audit.md');
 });

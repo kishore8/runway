@@ -34,10 +34,28 @@ const sigOf = (st: any) => JSON.stringify([st.cash, (st.b || []).map((b: any) =>
 /* a smart founder reads the chances the game shows: takes a risk only when it is likely to work, otherwise the safe choice */
 let CASH = 0;
 let PICK: Picker | undefined, NOW: any = null;
+/**
+ * Whether the company is in good shape where this gamble is decided, from figures a founder can see on the company's
+ * own pages: morale for a gamble on people, runway for one on money, product quality, name and support cover for the
+ * market, nothing overdue for a legal one. It never asks the engine how the gamble would go.
+ */
+function FUNDAMENTALS(c: any): boolean {
+  const X = E as any, s = NOW || {};
+  let d = 'general';
+  try { d = X._test.choiceDomain(c); } catch { /* an option with no subject */ }
+  const safe = <T,>(f: () => T, or: T): T => { try { return f(); } catch { return or; } };
+  const runway = safe(() => E.runwayM(), 0), quality = safe(() => X.mQual(), 1), support = safe(() => X.supCov(), 1), due = safe(() => E.dueList().length, 0);
+  if (d === 'people') return (s.morale ?? 50) >= 60;
+  if (d === 'money') return runway >= 9;
+  if (d === 'product') return quality >= 1;
+  if (d === 'market') return (s.hype ?? 0) >= 50 && support >= 0.6;
+  if (d === 'legal') return due === 0;
+  return (s.morale ?? 50) >= 55 && runway >= 6;
+}
 function smartPick(cs: any[], allowed: number[]): number {
   if (PICK) { const al = allowed.filter((j) => cs[j] && !cs[j].shut && !cs[j].sell && !cs[j].pe); if (al.length) { const i = PICK(cs, al, NOW); if (i >= 0) return i; } }
   const X = E as any; let best = -1, bs = -9;
-  for (const j of allowed) { const c = cs[j]; if (!c || c.shut || c.sell || c.pe || c.loan) continue; const o0 = c.odds ? X.oddsNow(c) : null; /* players see only a rough label, so the bot reads the label too */ const o = o0 ? { p: ({ 'Very likely': .88, 'Likely': .7, 'Could go either way': .52, 'Long shot': .32, 'Very long shot': .12 } as any)[X.oddsWord(o0.p)] ?? o0.p } : null; let sc = o ? (o.p >= 0.6 ? 1 + o.p : o.p - 0.5) : 1.5; /* a careful founder also reads the price: a sure thing that costs more than 8% of the bank balance loses to a free safe choice */ if (process.env.BOT_COST !== '0' && !o && c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, CASH) * 0.08) sc = 1.2; if (sc > bs) { bs = sc; best = j; } }
+  for (const j of allowed) { const c = cs[j]; if (!c || c.shut || c.sell || c.pe || c.loan) continue; /* the card shows no chance and no label for one (docs/hard-choices.md), so the bot does what a founder must: it reads the part of the company the gamble rests on, and calls it likely or a long shot from that */ const o = c.odds ? { p: FUNDAMENTALS(c) ? .7 : .32 } : null; let sc = o ? (o.p >= 0.6 ? 1 + o.p : o.p - 0.5) : 1.5; /* a careful founder also reads the price: a sure thing that costs more than 8% of the bank balance loses to a free safe choice */ if (process.env.BOT_COST !== '0' && !o && c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, CASH) * 0.08) sc = 1.2; if (sc > bs) { bs = sc; best = j; } }
   return best;
 }
 export function play(seed: number, style: Style, sector: string, city: string, year: number, country = 'in', sink?: (v: any) => void, opts: PlayOpts = {}) {
@@ -288,7 +306,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       if (!holdIPO && cityOK && state.clock >= state.cd && state.cash > 5e7 && R() < 0.3) { ms.cityMi = state.mi || 0; act({ type: 'cityMenu' }); if (state.pending?.k === 'city' && state.pending.rv.length) act({ type: 'expand', k: 0 }); continue; }
       if (state.listed && style === 'lazy' && (state.qn || 0) >= 6) { act({ type: 'retire' }); continue; }
       /* the Company page says when retiring would count as a win: a careful founder takes it, the others play on */
-      if (!visitor && state.listed && style === 'diligent' && (state.qn || 0) >= 4 && (E as any).retirementPreview().win) { act({ type: 'retire' }); continue; }
+      /* a careful founder steps down from a listed company on what its own pages show: a year of results, the share at or above its target, and a record of profit. The engine is not asked whether that would count as a win */ if (!visitor && state.listed && style === 'diligent' && (state.qn || 0) >= 4 && (state.px || 0) >= (state.smeTarget ?? state.ipoPx ?? 0) && profitable) { act({ type: 'retire' }); continue; }
       if (state.listed && (state.qn || 0) >= 12) { act({ type: 'retire' }); continue; }
       // A person does not look at the screen on an exact beat. With a fixed 10-second step the bot always acted at the same
       // moments of every month, and its results swung wildly on a nudge of a few seconds (careful founders: 12 of 30 wins
