@@ -1,6 +1,7 @@
 // The business chain: every kind of company has its own, partners hide what they are really like, and choices last.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { play } from './sim.ts';
 import * as E from '../lib/engine/core.ts';
 import { CHAINS, chainFor, chainKey, truth, answer, QUESTIONS, ASK_MAX, STORIES, DEALS } from '../lib/engine/chain.ts';
@@ -130,4 +131,32 @@ test('the chain is there in the garage from the third month, without the AI team
   assert.ok(g, 'a garage company');
   const c: any = E.chainInfo(g);
   assert.ok(c && c.phase === 'garage' && c.stages.length === 4 && /blade/i.test(c.stages[0].t));
+});
+
+test('signing a partner the company cannot pay for is refused for money, like any other spend, and changes nothing', () => {
+  // The simulator reported "chainSign: no cash" once in 360 games, as a fault. Read from the code (the game itself
+  // was not traced): its founder checks the price against the bank, asks three questions, and then signs; if the month
+  // turns in between, salaries go out and the tap to sign can arrive with less in the bank than the price. The screen
+  // disables the button by then, and the engine refuses for the same reason. What was wrong was the name of the
+  // refusal: every other spend is refused as 'cash', which the simulator knows is not a fault; these two said 'no cash'.
+  const s0 = hq('saas');
+  const info: any = (E as any).chainInfo(s0), st = info.stages.find((x: any) => x.signed == null);
+  assert.ok(st, 'a stage with nobody signed');
+  const i = st.o.findIndex((o: any) => o.cost > 0), cost = st.o[i].cost;
+  assert.ok(i >= 0 && cost > 0);
+  // the founder could afford it when they looked
+  assert.ok(s0.cash > cost);
+  // then the money went: the same company with less in the bank than the price
+  const poor = JSON.parse(JSON.stringify(s0));
+  poor.cash = cost - 1;
+  const r: any = E.act(poor, { type: 'chainSign', id: st.id, i, k: 0 }, T0 + 1000);
+  assert.equal(r.error, 'cash');
+  assert.equal(r.state.chain?.[st.id]?.o ?? null, null, 'nobody was signed');
+  assert.ok(r.state.cash >= poor.cash - 1 && !JSON.stringify(r.state.led || []).includes(': signed '), 'and nothing was charged');
+  assert.ok((r.events || []).some((e: any) => e.t === 'toast' && /You need .* to sign this/.test(e.m)), 'the founder is told what it costs');
+  // with the money there it goes through
+  assert.equal((E.act(JSON.parse(JSON.stringify(s0)), { type: 'chainSign', id: st.id, i, k: 0 }, T0 + 1000) as any).error, undefined);
+  // and the simulator counts neither as a fault: every refusal for money in the engine has the one name
+  const core = fs.readFileSync(new URL('../lib/engine/core.ts', import.meta.url), 'utf8');
+  assert.ok(!core.includes("'no cash'"));
 });
