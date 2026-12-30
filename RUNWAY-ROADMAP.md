@@ -7,14 +7,16 @@ work up in a new session.
 **Rules for this file**
 
 - An item is **done** only with evidence beside it: the pull request, and the test or measurement that shows it.
-  "Merged" means the owner merged it; an open pull request is **in review**, not done.
+  "Merged" means it is in `main`; an open pull request is **in review**, not done.
 - Every reported fault is reproduced before it is fixed. The reproduction goes in the pull request.
 - Anything not checked is written down as not checked.
 - Update this file in the same pull request that changes an item's state, or in a roadmap-only pull request.
 
 **Standing rules for the work** (the owner's, with `AGENTS.md`)
 
-- Work on a branch, open a pull request into `main`, stop there. Never merge, never push to `main`.
+- Work on a branch and open a pull request into `main`. Never push to `main`. Claude, in a session the owner is
+  directing, merges its own pull requests once every check has passed, under the conditions in `AGENTS.md` ("Who
+  merges"); anything on the list there is left open for the owner. Other agents never merge.
 - No new responsibilities in `lib/engine/core.ts` or `lib/client/game-ui.ts`: new logic goes in its own file, and the
   two big files only call it.
 - Existing saves keep working. Behaviour stays the same through refactoring: `npm run sim` prints the same games.
