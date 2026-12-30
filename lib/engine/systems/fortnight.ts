@@ -146,6 +146,9 @@ export function fortnightMonth() {
 function begin() {
   const cur = S.fn?.cur;
   if (!cur || cur.st !== 'plan') return 'not now';
+  refresh(cur);
+  // who was leading each team on Monday morning: only they can remember the whole fortnight
+  cur.whoAt = { ...cur.who };
   cur.st = 'run';
   cur.t = 0;
   cur.rev++;
@@ -260,7 +263,9 @@ function remember(sc: F.Scenario, cur: any) {
   const did = (a: string) => (cur.plan as F.Item[]).find((i) => i.a === a && i.st === 'done');
   const out: { n: string; m: string; d: number }[] = [];
   for (const x of MEMORY) {
-    const p = cur.who?.[x.who] && (S.ppl || []).find((q: any) => q.id === cur.who[x.who] && !q.gone);
+    // somebody who took the job over partway was not there for what is being remembered
+    const id = (cur.whoAt || cur.who)?.[x.who];
+    const p = id && id === cur.who?.[x.who] && (S.ppl || []).find((q: any) => q.id === id && !q.gone);
     if (!p || out.some((o) => o.n === p.n) || !x.when(did, cur)) continue;
     p.mem = (p.mem || []).concat({ mi: S.mi || 0, m: x.m, d: x.d }).slice(-6);
     p.trust = Math.max(0, Math.min(100, (p.trust ?? 50) + x.d));
