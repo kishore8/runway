@@ -9,6 +9,7 @@ import { crowd, traffic, frameCost } from './crowds';
 import { towerFloors } from './tower-floors';
 import { turfBattle, turfMap, turfStrip, turfVote } from './turf-screens';
 import { marketPage, marketStrip } from './market-screen';
+import { newMoveId } from './move-id';
 import { roomOf, fortnightRoom } from './rooms';
 import { workplaceOf, stepToWork } from './workplace';
 import { fortnightPage, fortnightStrip } from './fortnight-screen';
@@ -17501,7 +17502,12 @@ async function api(path: any, body?: any, said?: (m: string) => void) {
   try {
     const r = await fetch(path, {
       method: body ? 'POST' : 'GET',
-      headers: { 'content-type': 'application/json', 'x-runway-slot': SLOT },
+      // a request that changes the game carries an id, so the same request delivered twice is applied once
+      headers: {
+        'content-type': 'application/json',
+        'x-runway-slot': SLOT,
+        ...(body ? { 'x-runway-move': newMoveId() } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
       cache: 'no-store',
       signal: ctl ? ctl.signal : undefined,
