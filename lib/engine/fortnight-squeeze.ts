@@ -21,7 +21,7 @@ export const ID = 'squeeze';
 const trade = (w: Record<string, string>): Trade => tradeAt(w.trade, +w.cause || 0) || TRADES.saas;
 
 /** Which actions this company can be offered now. Built from facts only: an action that does not fit is left out. */
-export function actions(f: Pick<Fortnight, 'sit' | 'known'>): ActionDef[] {
+export function actions(f: Pick<Fortnight, 'sit' | 'known'> & { plan?: Fortnight['plan'] }): ActionDef[] {
   const { sit } = f, n = sit.n, team = (id: string) => sit.teams.some((t) => t.id === id);
   const out: ActionDef[] = [];
   out.push({
@@ -80,7 +80,9 @@ export function actions(f: Pick<Fortnight, 'sit' | 'known'>): ActionDef[] {
       effects: [{ k: 'close', n: n.lendCloses || 0, days: 5 }, { k: 'metric', key: 'less', n: -(n.lendLess || 0) }],
     });
   // a narrower fix, offered only once the founder has heard the cause from the customers who have it
-  if (team('core') && f.known.includes('cause'))
+  // and only while there is still something for it to fix: not once the cause is gone, nor beside the full fix
+  const fixing = (f.plan || []).some((i) => i.a === 'full-fix' && i.st !== 'void');
+  if (team('core') && f.known.includes('cause') && (sit.cases.arrive.defect || 0) > 0 && !fixing)
     out.push({
       id: 'narrow-fix',
       halfDays: 1,
@@ -185,15 +187,17 @@ export function read(x: Facts): Situation | null {
   // what support can close follows the health the game already keeps for operations, so it grows with the company
   const close = Math.max(1, round(normal * (READ.closeAtWorst + (READ.closeAtBest - READ.closeAtWorst) * health)));
   const open = Math.min(x.before?.open ?? round(arrive * (0.5 + strain * 2)), round(arrive * READ.backlogCap));
+  // a promise is owed to the investor it was made to, and to nobody else
+  const o = x.before?.owed;
+  const owed = o?.what === 'fix' && !!x.investor && (o.id ? o.id === x.investor.id : o.who === x.investor.n);
   // a fortnight is worth the founder's attention when something pulls against something else: a problem with an unfound
   // cause, something owed, or an account asking for the team. Without one of those there is nothing to plan
-  if (!defect && !x.account && x.before?.owed?.what !== 'fix') return null;
+  if (!defect && !x.account && !owed) return null;
   const teams: Situation['teams'] = [{ id: 'core', n: t.team, lead: x.people.tech, standing: !!x.standing?.tech }];
   if (x.people.ops) teams.push({ id: 'ops-lead', n: x.roles?.ops || 'Operations lead', lead: x.people.ops, standing: !!x.standing?.ops });
   if (x.people.fin) teams.push({ id: 'fin-lead', n: 'Finance lead', lead: x.people.fin, standing: !!x.standing?.fin });
   if ((x.staff.rep || 0) >= 2) teams.push({ id: 'lend', n: cap(t.lend) });
   const count = x.account ? Math.max(2, round(customers * Math.min(0.6, x.account.share) * READ.accountGrows)) : 0;
-  const owed = x.before?.owed?.what === 'fix';
   return {
     founderHalfDays: 4,
     cash: x.cash,
@@ -317,7 +321,7 @@ export function carryLines(f: Fortnight) {
   for (const c of carry(f, defs)) {
     if (c.id === 'promise-open' && !did('narrow-fix')) out.push(`${cap(c.who!)} still lacks the promised ${short(t)}.`);
     if (c.id === 'promise-late') out.push(`The ${short(t)} came after the meeting.`);
-    if (c.id === 'not-started') out.push(`${WORDS[c.what!](w).n} did not start: the money was not there.`);
+    if (c.id === 'not-started') out.push(`${WORDS[c.what!](w).n} did not ${c.why === 'gone' ? 'happen: the person it was handed to has left' : 'start: the money was not there'}.`);
   }
   if (f.meet?.asked) out.push(`${cap(f.sit.meeting!.who)} now expects the ${short(t)} at the next review.`);
   const days = f.plan.filter((i) => i.st !== 'void').flatMap((i) => (defs.find((d) => d.id === i.a)?.book || []).filter((b) => b.team === 'core' && 'days' in b).map((b: any) => b.days as number));
