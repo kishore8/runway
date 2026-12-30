@@ -30,8 +30,9 @@ touches. If a change has to break one of them, stop and ask the owner first.
 
 - **Every city has its own 3D map.** Cities are managed one at a time, each in its own city. Never replace them with
   one screen that runs all cities.
-- **Every decision is a real trade-off.** No option is the obvious pick, and every option shows its pros and cons
-  (`docs/hard-choices.md`). `npm run dominance` reports 0 cards.
+- **Every decision is a real trade-off.** No option is the obvious pick, and no option says what it is good or bad
+  for: it shows what it is, what it costs and what it binds you to, never pros and cons (`docs/hard-choices.md`,
+  `tests/no-for-against.test.ts`). `npm run dominance` reports 0 cards.
 - **Questions follow the player.** Cards, pop-ups and inbox messages are chosen for where this company is now.
 - **Starts are in India; other countries open later as branches** (`INDIA_ONLY_STARTS`, `ABROAD_EXPANSION` in
   `lib/engine/countries/meta.ts`).

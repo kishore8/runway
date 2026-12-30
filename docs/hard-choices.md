@@ -7,15 +7,15 @@ Every decision card should make the player stop and think. If everyone picks the
 1. **No option is best for everyone.** You must be able to name a player who should pick each option. An option that is at least as good as another on every stat makes the other pointless. `tests/dominance.test.ts` fails the build when that happens; `npm run dominance` lists the cards.
 2. **Options are actions, not results.** "Counter for less equity", not "Get 6% for ₹6.5L". If the result is uncertain, use `odds` with `win` and `lose`.
 3. **Every option costs something real.** Doing the right thing should cost something now: time, cash, users, morale or hype. The card shows each spend and what it leaves in the bank.
-4. **Name what is at stake, hide the size.** The card says "For morale" or "Against customers", never how much. The engine still works sizes out as arrows (`preview.ts`), for the tests. Money coming in and equity given up stay exact, because those are the terms of a deal.
+4. **Show the terms, not the stakes.** The card says what an option costs and what it binds the company to: a price, a salary, a repayment, a stake. It never says what the option is good for or hard on, how much, or how likely. The engine still works every effect out as arrows (`preview.ts`), for the result and the tests. Money coming in and equity given up stay exact, because those are the terms of a deal.
 5. **Let the game state decide.** Odds and costs should read the company: runway, morale, growth, how much depends on one customer, and the other person's temperament. The same card should have different right answers for different players.
 6. **Remember choices out loud.** A delayed consequence names the choice that caused it ("Because you chose…").
 
 ## The card never gives the answer away
 
-Reading the card used to be enough: it said how likely, how much, which play was "made for" the rival's move and what matters most this month. Nobody had to read the company. Since 27 December 2026 (the owner's decision):
+Reading the card used to be enough: it said how likely, how much, which play was "made for" the rival's move and what matters most this month. Nobody had to read the company. Since 27 December 2026, and without "For" and "Against" since 30 December 2026 (the owner's decisions):
 
-- **Before**: what it costs in money, what it is good for, what it is hard on. A gamble says what it rests on ("your cash, and whether sales are growing"), so the founder can go and look. No chances, no sizes, no "what matters most now", no "fits your plan".
+- **Before**: what the option is, what it costs in money and what it binds you to. No "For", no "Against", no chances, no sizes, no "what matters most now", no "fits your plan". What it will do to the team, the customers or an investor is the founder's to work out from the company.
 - **After**: how likely it was, how much it moved, why, and what would have worked. The result is where a founder learns.
 - **On the campus**: a sign says what is wrong ("Customers are leaving"), never what to build or who to hire. It opens the departments, where the figures are. There is no page of advice and no "Needed now" tag.
 
@@ -27,17 +27,18 @@ Terms of a deal (money coming in, a stake given up) stay exact, and so do prices
 
 Some decisions are built at runtime: inbox messages (press, people, cities), arc cards (angel, pilot, buyer), founder problems and supply-chain crises. `npm run dominance` can't see all of them. `npm run audit:shown` plays 40 simulated games, collects every decision actually shown, and lists the ones with an option that is at least as good on every stat. Run it before a pull request that adds or changes generated cards. It takes a few minutes.
 
-## Every option shows its pros and cons
+## No option shows pros and cons
 
-Every decision screen (events, inbox, garage story cards, scenes) uses the same words (`stakes` in `game-ui.ts`, `lib/client/stakes.ts`). It shows:
-- what the option spends, and what that leaves in the bank
-- what it is good for ("For") and what it is hard on ("Against"), without sizes
-- for a gamble, what it rests on, "If it works" and "If not"
-- "it can come back later" when the option has a delayed consequence
+Every decision surface (events, inbox, garage story cards, scenes, the campaign and district screens, the fortnight) shows the same things before a choice, and nothing else:
+- what the option is, in the words of the action
+- what it spends, and what that leaves in the bank
+- what it binds the company to: a salary, a repayment, a stake, a price, a team's time (`lib/client/choice-terms.ts`; for the fortnight, the half-days and people an option takes)
 
-Never render a decision's options without it.
+It does not show "For", "Against", "If it works", "If not", "good for", "hard on", or a label on a button that says how the option will go ("hard on your morale"). The owner decided this on 30 December 2026, after the lines had come back on the fortnight page. `tests/no-for-against.test.ts` reads every screen file and fails when one of them returns, and `tests/fortnight-no-hints.test.ts` draws the fortnight page and reads it.
 
-**Both sides, always.** Every option must show at least one pro and one con. When an option's own effects give only one side, `lib/engine/opportunity.ts` reads the other from the options beside it: what this one saves, or what it passes up. It never invents one. Pass the whole list to `choiceTag(c, m, all)`. `tests/pros-cons.test.ts` plays every sector and fails when an option shows one side only; `npm run audit:pros` lists them over longer games.
+The result is where both sides are told: what moved, by how much, and why.
+
+**The engine still knows both sides.** `lib/engine/preview.ts` and `lib/engine/opportunity.ts` work out what each option is good for and hard on, and `tests/pros-cons.test.ts` still fails when an option has only one side. That is how a card with a free or pointless option is caught. None of it reaches the screen before the choice.
 
 ## Free options get a price
 
