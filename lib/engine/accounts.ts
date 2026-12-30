@@ -158,8 +158,9 @@ function newAccount(S: any, api: any, n: any) {
 }
 
 /* what the company delivers, 0-100: the level satisfaction drifts toward */
-function delivered(api: any, care: any) {
-  const q = Math.max(0.5, Math.min(1.5, api.quality())), sup = Math.max(0, Math.min(1.2, api.supCov())), ops = api.opsHealth(), price = api.price();
+function delivered(api: any, care: any, held?: number) {
+  // an account inside a signed term pays the price it signed at: a later change to the list price is not its price
+  const q = Math.max(0.5, Math.min(1.5, api.quality())), sup = Math.max(0, Math.min(1.2, api.supCov())), ops = api.opsHealth(), price = held ?? api.price();
   const w = { quality: care === 'quality' ? 1.6 : 1, support: care === 'support' ? 1.6 : 1, ops: care === 'ops' ? 1.6 : 1, price: care === 'price' ? 1.8 : 1 };
   let v = 50 + (q - 0.8) * 60 * w.quality + (sup - 0.6) * 35 * w.support + (ops - 60) * 0.25 * w.ops - (price - 1) * 40 * w.price;
   if (api.outage()) v -= 15;
@@ -188,7 +189,7 @@ export function accountsStep(S: any, api: any) {
   const mi = S.mi || 0;
   for (const a of A) {
     if (!a.care) a.care = CARES[api.hh('care', a.id.length + mi) % CARES.length];
-    const target = delivered(api, a.care);
+    const target = delivered(api, a.care, a.until > mi && a.px ? a.px : undefined);
     a.sat = Math.max(0, Math.min(100, Math.round(a.sat + (target - a.sat) * 0.25)));
     a.why = target < 45 ? whyLow(api, a.care) : target > 75 ? whyHigh(a.care) : '';
   }
@@ -308,7 +309,11 @@ export function accountApply(S: any, api: any, ac: any) {
   if (ac.sat) a.sat = Math.max(0, Math.min(100, a.sat + ac.sat));
   if (ac.share) { const add = a.share * ac.share; a.share = Math.max(0.01, a.share + add); api.usersPct(add * 100); }
   /* what was agreed at a renewal: how long it runs from today, and what happened to the price (the next renewal says so) */
-  if (ac.term) a.until = (S.mi || 0) + ac.term;
+  if (ac.term) {
+    a.until = (S.mi || 0) + ac.term;
+    // the price level the term was signed at: what this account goes by until the term ends
+    a.px = api.price();
+  }
   if (ac.how) a.last = ac.how;
   if (ac.leave) { api.usersPct(-a.share * 100); S.accts = A.filter((x: any) => x !== a); (S.acctGone = S.acctGone || []).push(a.n); api.log(`${a.n} left. They were about ${Math.round(a.share * 100)}% of revenue.`, 'bad'); S.acctLost = (S.acctLost || 0) + 1; }
 }
