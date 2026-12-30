@@ -49,11 +49,11 @@ export const KINDS: Record<Arch, Kind> = {
   // an offer fills the same riders and hubs that are already stretched; anyone can be put on the phones
   marketplace: { fixNow: 1, narrowNow: 0.5, fixDays: 10, fixTakes: 7, leave: 0.12, repute: 0.03, bring: 1, keep: 0.3, keepBehind: 0.1, flood: 0.9, bite: 1, grows: 0.2, miss: 0.15, lend: 0.5 },
   // a new formula or last reaches new orders first; buyers cannot leave but they review; offers bring many and keep few
-  brand: { fixNow: 0.3, narrowNow: 0.6, fixDays: 10, fixTakes: 0, leave: 0.03, repute: 0.12, bring: 1.5, keep: 0.2, keepBehind: 0.08, flood: 0.4, bite: 1.5, grows: 0.1, miss: 0.05, lend: 0.3 },
+  brand: { fixNow: 0.3, narrowNow: 0.6, fixDays: 10, fixTakes: 0, leave: 0.03, repute: 0.3, bring: 1.5, keep: 0.2, keepBehind: 0.08, flood: 0.4, bite: 1.5, grows: 0.1, miss: 0.05, lend: 0.3 },
   // a kitchen, roastery or packing line changes how it works in a week, so the narrow fix is not worth having
   food: { fixNow: 1, narrowNow: 0, fixDays: 5, fixTakes: 4, leave: 0.1, repute: 0.08, bring: 1.2, keep: 0.25, keepBehind: 0.1, flood: 0.7, bite: 1.2, grows: 0.15, miss: 0.1, lend: 0.2 },
   // a redesign changes what leaves the plant, not what is in the field; one fleet or government order is a third of sales
-  hardware: { fixNow: 0, narrowNow: 0.8, fixDays: 10, fixTakes: 0, leave: 0.02, repute: 0.15, bring: 0.3, keep: 0.6, keepBehind: 0.4, flood: 0.2, bite: 0.5, grows: 0.35, miss: 0.3, lend: 0.15 },
+  hardware: { fixNow: 0, narrowNow: 0.8, fixDays: 10, fixTakes: 0, leave: 0.02, repute: 0.5, bring: 0.3, keep: 0.6, keepBehind: 0.4, flood: 0.2, bite: 0.5, grows: 0.35, miss: 0.3, lend: 0.15 },
   // trust: patients leave and talk; nobody from sales can answer for a doctor
   health: { fixNow: 1, narrowNow: 0.5, fixDays: 10, fixTakes: 7, leave: 0.12, repute: 0.1, bring: 0.8, keep: 0.4, keepBehind: 0.15, flood: 0.5, bite: 0.8, grows: 0.2, miss: 0.15, lend: 0.1 },
   edu: { fixNow: 1, narrowNow: 0.6, fixDays: 10, fixTakes: 7, leave: 0.1, repute: 0.08, bring: 0.8, keep: 0.4, keepBehind: 0.15, flood: 0.4, bite: 0.8, grows: 0.2, miss: 0.15, lend: 0.2 },

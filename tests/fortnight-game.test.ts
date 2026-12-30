@@ -157,14 +157,28 @@ test('what the founder finds on the calls stops the fortnight until it is read, 
   wait(g, F.SLOTS * SLOT + 3);
   assert.deepEqual(g.s.fn.before.known, ['cause']);
   assert.deepEqual(g.s.fn.before.built, ['pilot']);
-  // the next fortnight starts from that: the fix is on offer from Monday, and the calls have nothing new to say
+  // the next fortnight starts from that: the pilot has run, so it is not offered a second time; the whole fix is,
+  // and the calls have nothing new to say
   next(g);
   const again = info(g).cur;
-  assert.ok(again.actions.find((a: any) => a.id === 'narrow-fix').slots.includes(0));
+  assert.ok(!again.actions.some((a: any) => a.id === 'narrow-fix'), 'a pilot that has run stops nothing more');
+  assert.ok(again.actions.find((a: any) => a.id === 'full-fix').slots.includes(0));
   assert.equal(act(g, { do: 'add', a: 'call-customers', s: 0, rev: g.s.fn.cur.rev }), undefined);
   assert.equal(act(g, { do: 'begin', rev: g.s.fn.cur.rev }), undefined);
   wait(g, F.SLOTS * SLOT + 3);
   assert.ok(g.s.fn.last.f.ev.some((e: any) => e.k === 'nothing-new'));
+});
+
+test('a founder who heard the cause and did nothing about it is offered the narrow fix from Monday the next time', () => {
+  const g = offered();
+  assert.equal(act(g, { do: 'add', a: 'call-customers', s: 0, rev: g.s.fn.cur.rev }), undefined);
+  assert.equal(act(g, { do: 'begin', rev: g.s.fn.cur.rev }), undefined);
+  wait(g, 30);
+  assert.equal(act(g, { do: 'go', rev: g.s.fn.cur.rev }), undefined);
+  wait(g, F.SLOTS * SLOT + 3);
+  assert.deepEqual([g.s.fn.before.known, g.s.fn.before.built], [['cause'], []]);
+  next(g);
+  assert.ok(info(g).cur.actions.find((a: any) => a.id === 'narrow-fix').slots.includes(0), 'what was heard is still known');
 });
 
 test('the fund that was promised a report and did not get one comes back, by name, with a decision', () => {

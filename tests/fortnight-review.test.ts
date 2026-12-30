@@ -143,6 +143,10 @@ test('the narrow fix is offered only while there is something left for it to fix
   // not beside the full fix on the same calendar
   assert.ok(!ids({ sit, known: ['cause'], plan: [{ a: 'full-fix', s: 0, st: 'set' }] }).includes('narrow-fix'));
   assert.ok(ids({ sit, known: ['cause'], plan: [{ a: 'full-fix', s: 0, st: 'void', why: 'cash' }] }).includes('narrow-fix'), 'a fix that never started leaves the narrow one open');
+  // not a second time: a pilot that has already run is in the pilot stores, and would stop nothing more
+  const piloted = U.read({ sector: 'upi', units: 20000, cash: 5e7, burn: 2e6, costs: 4e6, health: 60, city: 'Hyderabad', staff: { eng: 4, sup: 3, rep: 3, ops: 1 }, people: { tech: 'Kabir' }, before: { built: ['pilot'], known: ['cause'] } } as any)!;
+  assert.ok(piloted.cases.arrive.defect! > 0, 'the problem is smaller, and still there');
+  assert.deepEqual([ids({ sit: piloted, known: ['cause'], plan: [] }).includes('narrow-fix'), ids({ sit: piloted, known: ['cause'], plan: [] }).includes('full-fix')], [false, true]);
   // not once the cause is gone
   const fixed = { ...sit, cases: { ...sit.cases, arrive: { ordinary: 40 } } };
   assert.ok(!ids({ sit: fixed, known: ['cause'], plan: [] }).includes('narrow-fix'));
