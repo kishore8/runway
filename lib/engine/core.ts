@@ -9,6 +9,7 @@
 import { runwayLabel, THIN_LABEL } from './runway-label.ts';
 import { cloneState } from './clone.ts';
 import { cofounderLines, cofLines } from './cofounder.ts';
+import * as Bond from './cofounder-bond.ts';
 import { G_MORE } from './scenarios.ts';
 import * as Year from './founder-year.ts';
 import * as Industry from './industry.ts';
@@ -9698,6 +9699,7 @@ function evTimeout() {
     fx1 = ap(cx.fx, e.title);
   const r = { ...c, fx: fx1, t: 'Time ran out. ' + c.t, luck: cx.note || 'Not deciding is also a decision.' };
   remember(e.title, 'No decision in time', r.t);
+  if (e.to?.cofGoes) cofGoes();
   log(`${e.title}: ${r.t}`, 'bad');
   snd('bad');
   toast('Time ran out!');
@@ -10720,6 +10722,7 @@ function evChoose1(i: any) {
       if (x) x.bonus = (x.bonus || 0) + fr.d;
     }
     if (c.board) S.boardConf = clamp((S.boardConf || 0) + c.board, -30, 30);
+    if (r.cofGoes || c.cofGoes) cofGoes();
     chanceTaken(r.back || c.back, mcapNow);
     if (c.levB) lev().budget = Math.round((lev().budget * c.levB) / 1000) * 1000;
     {
@@ -12729,7 +12732,11 @@ const cacV = () =>
   Math.round((sec().vpu * 2.2 * cityMul('ops') * (1 + crowd() * 0.6) * (1 + UB() / 250000)) / chEff() / RCH());
 /* ---------- the market (rules in market.ts) ---------- */
 /* founders answer customers themselves until the team takes over: about 1,500 customers each */
-const fndrs = () => 1 + (S.flags && S.flags.priya === 'cofounder' ? 1 : 0);
+/* a co-founder who has left does none of it; one who is here carries more or less than a founder's worth with how
+   things stand between you (cofounder-bond.ts) */
+const cofHere = () => !!(S.flags && S.flags.priya === 'cofounder' && !S.cofLeft);
+const cofPerson = () => (S.ppl || []).find((p: any) => p.role === 'cofounder' && !p.gone);
+const fndrs = () => 1 + (cofHere() ? Bond.weight(cofPerson()?.trust ?? 60) : 0);
 const supCov = () =>
   Math.min(
     1,
@@ -17573,6 +17580,13 @@ function cityStep() {
     ],
   });
 }
+/* A card on which the co-founder goes: she goes. She stops working, leaves the people page with a goodbye, and no later
+   card speaks as if she were here. (The card used to say she had left and change nothing.) */
+function cofGoes() {
+  const co = cofPerson();
+  if (co) personLeave(co);
+  else S.cofLeft = 1;
+}
 function personLeave(p: any) {
   if (S.phase === 'garage' && p.id === S.firstHireId) {
     detachPerson(p);
@@ -17853,6 +17867,7 @@ export function peopleInfo(state?: any) {
       n: p.n,
       role: p.role,
       roleName: p.role === 'cofounder' ? 'Co-founder' : rn(p.role),
+      bond: p.role === 'cofounder' ? Bond.LINE[Bond.stance(p.trust ?? 60)] : '',
       tr: p.tr,
       trust: Math.round(p.trust ?? 50),
       lvl: l,
@@ -17885,6 +17900,16 @@ function peopleStep() {
       mi: S.mi || 0,
       cities: S.cities.length,
     });
+  {
+    /* how much the co-founder carries follows trust: a line in the log when it changes, never a pop-up */
+    const co = ppl.find((p: any) => p.role === 'cofounder' && !p.gone);
+    if (co) {
+      const now = Bond.stance(co.trust ?? 60),
+        said = Bond.turn(co.n, co.bond, now);
+      if (said) log(said, now === 'back' ? 'bad' : now === 'carries' ? 'good' : '');
+      co.bond = now;
+    }
+  }
   if ((S.inbox || []).some((m: any) => m.pid && !m.res)) return;
   for (const p of ppl) {
     const e: any = rememberMsg(p);

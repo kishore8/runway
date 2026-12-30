@@ -82,6 +82,8 @@ The commitments the engine stores, and where each is checked when it falls due:
 | The opening (`scenarios.ts`) | Promise to job hunt if it fails in 12 months | A deadline in twelve months | Nothing. Month twelve passes unmarked. |
 | The college fees (`twists.ts`) | Pay half, promise the rest | The rest | Nothing, and the scene is switched off. |
 
+**A consequence the story stated and the game did not apply (fixed):** on "Your co-founder wants out", four of the five outcomes say she leaves. None of them made her leave: she stayed on the people page, went on disagreeing with plans, and went on answering customers and building. A co-founder who left by any other route also went on being counted as a founder doing the work. Both are fixed (`cofGoes`, `fndrs`, `tests/cofounder-bond.test.ts`). The vesting row above is still true.
+
 **What I would do with them:** the first is the one that matters. A customer who signed with a clause should come back a year on with the same decision at a higher price. The three "two years" deals should set a term on the account or the person, as the three-year agreement does.
 
 **Still not checked:** a card that contradicts a commitment without using any of these words (a price rise offered to everybody while one account's price is held is the example I found; there may be others that no search will find).
