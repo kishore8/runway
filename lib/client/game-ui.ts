@@ -9,6 +9,7 @@ import { crowd, traffic, frameCost } from './crowds';
 import { towerFloors } from './tower-floors';
 import { turfBattle, turfMap, turfStrip, turfVote } from './turf-screens';
 import { marketPage, marketStrip } from './market-screen';
+import { roomOf, fortnightRoom } from './rooms';
 import { workplaceOf, stepToWork } from './workplace';
 import { fortnightPage, fortnightStrip } from './fortnight-screen';
 import { raceRoad, streetLine, streetSays } from './race-screen';
@@ -16317,6 +16318,16 @@ function worksPanel(b: any) {
     : '';
   return `<section class="works ${w.sign}"><small>${w.own ? 'This month’s work is decided here' : `Done from here until you build the ${esc(bname(w.want))}`}</small><b>${esc(w.title)}</b><p>${esc(w.metric)} · ${fmt(w.carry)} ${esc(w.unit)}</p>${last}${w.booked ? `<p>This month is booked · ${esc(w.booked)}</p>` : ''}<button class="btn${w.booked ? ' alt' : ''}" style="min-height:44px" data-act="ops">${w.booked ? 'See this month’s work' : 'Decide this month’s work'}</button></section>`;
 }
+/* Each building holds the part of running the company that is done there. These are the game's existing screens (the
+   founder's fortnight, the key customers, the roadmap), shown inside the building they belong to as well as where
+   they were. Nothing about them changes; a founder who walks into the sales office finds the customers there. */
+function roomPanel(b: any) {
+  const kind = roomOf(b);
+  if (kind === 'fortnight') return fortnightRoom(fortnightStrip(fortnightSeen(), turfKit));
+  if (kind === 'customers') return accountsHTML();
+  if (kind === 'roadmap') return launchHTML();
+  return '';
+}
 function servicePanel(plot?: number) {
   const s = E.serviceInfo();
   if (!s) return '';
@@ -16662,7 +16673,7 @@ function renderModal() {
       c = cost(b.t, n),
       p = b.lvl && !b.up ? prod(b) : null,
       mx = n > maxL(b.t, bc);
-    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
+    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
   ${b.lvl ? campusLink(Campus.projects.some((p) => p.site.includes(b.t)) ? b.t : '') : ''}
   ${b.t === 'hq' && !br ? referralCard() : ''}
   ${b.queued ? queuePanel() : !b.up && !mx && busy() >= S.builders ? '<p class="muted">Pay now to queue. Work starts with the next free crew.</p>' : ''}
