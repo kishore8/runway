@@ -213,10 +213,15 @@ function close(sc: F.Scenario) {
     S.users = Math.max(0, Math.min(cap(), S.users + units));
     apply({});
   }
+  // what people say about the company: again only what the founder's choices changed
+  const hype = Math.round(out.hype - base.hype);
+  if (hype) apply({ hype });
   if (out.trial.n) fn.trial = { n: out.trial.n, kept: Math.max(0, Math.round(out.trial.kept)), at: (S.mi || 0) + 1 };
   // the investor who was met
-  if (cur.meet && (tell(cur.inv, out.fund) || out.fund === 0) && cur.meet.kept === false)
-    fn.follow = { at: (S.mi || 0) + 1, inv: cur.inv, who: cur.sit.meeting!.who, what: cur.sit.meeting!.promised };
+  // they come back for what was missing, unless it has arrived since or larger work has settled it (F.owing)
+  const still = F.owing(cur);
+  if (cur.meet && (tell(cur.inv, out.fund) || out.fund === 0) && cur.meet.kept === false && still)
+    fn.follow = { at: (S.mi || 0) + 1, inv: cur.inv, who: cur.sit.meeting!.who, what: still };
   // the account that asked: served, or kept waiting past its date
   const acct = cur.acct && (S.accts || []).find((a: any) => a.id === cur.acct);
   if (acct && out.account != null) {
@@ -224,7 +229,7 @@ function close(sc: F.Scenario) {
     if (out.account) acct.want = null;
   }
   const built = [...new Set([...(fn.before?.built || []), ...sc.built(cur)])];
-  const owedNow = cur.meet?.asked || (cur.meet?.kept === false ? cur.sit.meeting!.promised : undefined);
+  const owedNow = still;
   const cause = fn.before?.cause || 0, fixed = built.includes('fix');
   fn.before = {
     open: cur.open,
@@ -238,7 +243,7 @@ function close(sc: F.Scenario) {
   if (fixed && !fn.nextCause && sc.causes && cause + 1 < sc.causes(S.sector)) fn.nextCause = { i: cause + 1, at: (S.mi || 0) + NEXT_CAUSE };
   fn.n = (fn.n || 0) + 1;
   fn.at = S.mi || 0;
-  fn.last = { mi: S.mi || 0, f: cur, units, people: remember(sc, cur) };
+  fn.last = { mi: S.mi || 0, f: cur, units, hype, people: remember(sc, cur) };
   delete fn.cur;
   recordPage('fortnight-' + fn.n, 'Two weeks', line);
   log(line);
@@ -373,7 +378,7 @@ export function fortnightInfo() {
   const last = fn.last && {
     mi: fn.last.mi,
     line: sc.words.receipt(fn.last.f),
-    carry: sc.words.carry(fn.last.f),
+    carry: [...sc.words.carry(fn.last.f), ...(fn.last.hype <= -1 ? ['What people say about you got worse.'] : fn.last.hype >= 1 ? ['What people say about you got better.'] : [])],
     units: fn.last.units,
     numbers: receiptRows(sc, fn.last.f),
     people: fn.last.people || [],

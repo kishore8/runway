@@ -8,6 +8,7 @@ import * as F from '../lib/engine/fortnight.ts';
 import * as U from '../lib/engine/fortnight-squeeze.ts';
 import { LATER, TRADES, causesIn, tradeAt } from '../lib/engine/fortnight-trades.ts';
 import { NEXT_CAUSE, SLOT } from '../lib/engine/systems/fortnight.ts';
+import { kindOf } from '../lib/engine/fortnight-kinds.ts';
 
 const SECTORS: string[] = (E.SECTORS as any[]).map((s) => s.id);
 const T0 = 1800000000000;
@@ -111,12 +112,14 @@ test('a company of every type is offered a fortnight on its campus, names its ow
     E.bindView(s);
     assert.equal((E.fortnightInfo() as any).cur.hold.text, t.found, sector);
     assert.equal(act({ do: 'go' }), undefined, sector);
-    assert.equal(act({ do: 'add', a: 'narrow-fix', s: 1 }), undefined, sector);
+    // where the whole fix takes the team a week, there is no narrow one: the whole fix follows the calls
+    const narrow = kindOf(sector).narrowNow > 0;
+    assert.equal(act({ do: 'add', a: narrow ? 'narrow-fix' : 'full-fix', s: 1 }), undefined, sector);
     wait(F.SLOTS * SLOT + 3);
     E.bindView(s);
     const last = (E.fortnightInfo() as any).last;
     assert.match(last.line, new RegExp(`We closed \\d+ ${t.cases} and received \\d+, leaving \\d+ open\\.`), sector);
-    assert.ok(last.carry.includes(t.narrow.done), sector);
+    assert.ok(last.carry.includes(narrow ? t.narrow.done : t.fix.done), sector);
   }
 });
 
