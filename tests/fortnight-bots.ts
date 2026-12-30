@@ -84,8 +84,12 @@ function readerTurn(read: Read, notes: { piloted: boolean }, first: any, tap: Ta
   const promo = open(info, 'promotion');
   if (slow) {
     place(info, tap, 'call-customers');
+  } else if (broken && notes.piloted && open(info, 'big-account')) {
+    // the pilot is holding most of the problem's weight off, and an account is asking for the same team: the account
+    // is served now, and the whole fix waits for a fortnight when nobody else wants the team
+    place(info, tap, 'big-account');
   } else if (broken) {
-    // the problem comes before the account that wants the same team: it gets heavier every fortnight it is left
+    // otherwise the problem comes before the account that wants the same team: it gets heavier every fortnight it is left
     // (lib/engine/fortnight-lasting.ts), and the account can be served once it is gone. The whole fix is started on
     // Monday by the founder so it is there for the meeting. Whatever comes after it is a new problem, with its own
     // pilot to run
