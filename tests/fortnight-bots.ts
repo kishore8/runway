@@ -81,17 +81,15 @@ function readerTurn(read: Read, notes: { piloted: boolean }, first: any, tap: Ta
   const fix = open(info, 'full-fix'), broken = !!fix;
   // the whole fix does little for the customers who already have the problem: pilot the narrow one first
   const slow = !!fix && /from now on|new orders first/.test(fix.t || '') && !notes.piloted;
-  const owes = !!c.meeting?.owes;
   const promo = open(info, 'promotion');
   if (slow) {
     place(info, tap, 'call-customers');
-  } else if (broken && (owes || !open(info, 'big-account'))) {
-    // the whole fix, started on Monday by the founder so it is there for the meeting. Whatever comes after it is a
-    // new problem, with its own pilot to run
-    if (place(info, tap, 'full-fix')) notes.piloted = false;
   } else if (broken) {
-    // an account is waiting too: hear the cause first, then fix it narrowly and keep the team's second week
-    place(info, tap, 'call-customers', 'either');
+    // the problem comes before the account that wants the same team: it gets heavier every fortnight it is left
+    // (lib/engine/fortnight-lasting.ts), and the account can be served once it is gone. The whole fix is started on
+    // Monday by the founder so it is there for the meeting. Whatever comes after it is a new problem, with its own
+    // pilot to run
+    if (place(info, tap, 'full-fix')) notes.piloted = false;
   } else place(info, tap, 'big-account');
   place(read(), tap, 'prepare-review', 'either');
   if (c.open > 0) place(read(), tap, 'lend-support', 'either');
