@@ -35,10 +35,10 @@ test('the words stay short enough for the screen and never carry a size, a chanc
   for (const id of SECTORS) for (let cause = 0; cause < causesIn(id); cause++) {
     const sit = U.fixture('strained', id, cause);
     for (const a of U.actions({ sit, known: ['cause'] })) {
-      const w = U.WORDS[a.id](sit.w), text = [w.n, w.t, ...w.pro, ...w.con].join(' ');
+      const w = U.WORDS[a.id](sit.w), text = [w.n, w.t].join(' ');
       assert.ok(w.n.length <= 64, `${id} ${a.id}: "${w.n}" is ${w.n.length} long`);
       assert.ok(w.s.length <= 13, `${id} ${a.id}: "${w.s}" does not fit a calendar square`);
-      assert.ok(w.pro.length && w.con.length, `${id} ${a.id} shows both sides`);
+      assert.deepEqual(Object.keys(w).sort(), ['n', 's', 't'], `${id} ${a.id} says what it is and nothing for or against it`);
       assert.ok(!/\d+ ?%|recommended|best|likely|chance|odds/i.test(text), `${id} ${a.id}`);
       assert.ok(!/undefined|\[object|\bnull\b/.test(text), `${id} ${a.id}: ${text}`);
     }

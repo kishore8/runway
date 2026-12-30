@@ -207,8 +207,8 @@ test('the order of the buttons, their words and the AI decide nothing', () => {
 test('the options never carry a grade, a chance, a size or a recommendation', () => {
   const sit = U.fixture();
   for (const a of U.actions({ sit, known: ['cause'] })) {
-    const w = U.WORDS[a.id](sit.w), text = [w.n, w.t, ...w.pro, ...w.con].join(' ');
-    assert.ok(w.pro.length && w.con.length, a.id + ' shows both sides');
+    const w = U.WORDS[a.id](sit.w), text = [w.n, w.t].join(' ');
+    assert.deepEqual(Object.keys(w).sort(), ['n', 's', 't'], a.id + ' says what it is and nothing for or against it');
     assert.ok(!/\d+ ?%|recommended|best|likely|chance|odds/i.test(text), a.id);
     for (const size of Object.values(sit.n)) if (size > 9) assert.ok(!text.includes(String(size)), `${a.id} shows ${size}`);
   }
