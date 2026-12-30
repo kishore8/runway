@@ -198,13 +198,18 @@ export async function settlePending(userId: string): Promise<number> {
   return paid;
 }
 
-/** Saves with an optimistic version check so two tabs can't overwrite each other. */
+/** Saves with an optimistic version check so two tabs can't overwrite each other.
+ *
+ *  Only a company that is still active is written to. Retiring a company (starting another in its slot, a season
+ *  ending, a team dissolving) sets its status and leaves its version alone, so a move that was already under way
+ *  would pass the version check and write to a company the player has left: its state changed after the fact and,
+ *  if that move ended it, a second ending recorded for it. The status check is what stops that. */
 export async function saveGame(row: GameRow, state: GameState): Promise<boolean> {
   /* an ending is saved as "rewards due" in the same write that ends the company (migration 041), so that an ending
      and what it owes cannot come apart; on a database from before 041 the column is not there and it is left out */
   const ending = state.phase === 'over';
   const patch: Record<string, unknown> = { ...savePatch(state), version: row.version + 1, ...(ending ? { rewards: 'due' } : {}) };
-  const write = () => db().from('games').update(patch).eq('id', row.id).eq('version', row.version).select('id');
+  const write = () => db().from('games').update(patch).eq('id', row.id).eq('version', row.version).eq('status', 'active').select('id');
   let { data, error } = await write();
   let due = ending;
   if (error && ending && /rewards/i.test(String(error.message || ''))) {
