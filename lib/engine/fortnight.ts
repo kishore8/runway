@@ -30,6 +30,8 @@ export const share = (n: number, over: number, i: number) =>
   i < 0 || i >= over ? 0 : Math.floor((n * (i + 1)) / over) - Math.floor((n * i) / over);
 
 /** `standing`: a lead the founder can hand work to. Named, trusted, and here long enough to act without asking */
+/** How a lead stands with the founder. */
+export type Mind = { trust: number; said?: string };
 export type Team = { id: string; n: string; lead?: string; units?: number; standing?: boolean };
 export type Book = { team: string; days: number } | { team: string; withFounder: true };
 export type Effect =
@@ -488,6 +490,11 @@ export type Facts = {
   staff: Record<string, number>;
   city: string;
   people: { ops?: string; tech?: string; fin?: string };
+  /**
+   * What each lead brings to this fortnight from the ones before: how far they trust the founder (0 to 100) and what
+   * they say about the last one, in their own words. A person does not start every fortnight as a stranger.
+   */
+  minds?: { ops?: Mind; tech?: Mind; fin?: Mind };
   /** what this business calls those jobs */
   roles?: { ops?: string; tech?: string };
   /** which of them the founder can hand work to: a named person, trusted, who has been here a while */
