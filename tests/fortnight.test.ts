@@ -292,9 +292,20 @@ test('a company reads into a situation from its own figures, and only what fits 
   // nobody in finance: the founder prepares the review alone, for twice the time
   assert.equal(U.actions({ sit: asked, known: [] }).find((a) => a.id === 'prepare-review')!.halfDays, 2);
   // a repaired defect is gone from the queue, and with it the work that repaired it
-  const fixed = U.read({ ...facts, before: { built: ['fix'] } })!;
+  const fixed = U.read({ ...facts, account: { id: 'a1', n: 'Ratna Stores', share: 0.3 }, before: { built: ['fix'] } })!;
   assert.equal(fixed.cases.arrive.defect, undefined);
   assert.ok(!ids(fixed).includes('full-fix'));
+  // and with nothing pulling against anything else, there is no fortnight to plan
+  assert.equal(U.read({ ...facts, before: { built: ['fix'] } }), null);
+  // what support can close follows operations health, at any size, and a carried queue is capped
+  for (const units of [600, 5000, 500000]) {
+    const well = U.read({ ...facts, units, health: 95 })!, badly = U.read({ ...facts, units, health: 20 })!;
+    assert.ok(well.cases.close > badly.cases.close && well.cases.arrive.ordinary < badly.cases.arrive.ordinary, String(units));
+    assert.ok(well.cases.close >= well.cases.arrive.ordinary, 'a healthy company keeps up with everything but the unfound cause');
+    assert.ok(U.read({ ...facts, units, before: { open: 1e9 } })!.cases.open <= 3 * (badly.cases.arrive.ordinary + badly.cases.arrive.defect));
+    // lending people costs a small share of new customers, never a fifth of the company
+    if (units >= 5000) assert.ok(well.n.lendLess * U.READ.unitsPerCustomer <= units * 0.02, String(units));
+  }
   assert.equal(U.read({ ...facts, staff: { sup: 3 } }), null);
   assert.equal(U.read({ ...facts, sector: 'not-a-business' }), null);
   // every reading plays to the end without a negative or fractional count
