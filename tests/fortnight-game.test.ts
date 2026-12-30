@@ -211,3 +211,68 @@ test('an old save with no fortnight in it loads, plays and is offered one', () =
   assert.throws(() => Action.parse({ type: 'fortnight', do: 'add', a: 'Rebuild Reports', s: 0, rev: 0 }), 'an action is named by its id, never by its words');
   assert.throws(() => Action.parse({ type: 'fortnight', do: 'add', a: 'full-fix', s: 20, rev: 0 }));
 });
+
+test('with no round open, the review is with the largest shareholder, and what they make of it moves the board', () => {
+  const holders = (g: Game) => (g.s.cap = [...(g.s.cap || []).filter((x: any) => x.kind !== 'inv'), { n: 'Anil Rao', p: 5, kind: 'inv' }, { n: 'Deccan Seed Fund', p: 12, kind: 'inv' }]);
+  const g = company();
+  holders(g);
+  wait(g, 121);
+  assert.equal(g.s.fr, undefined, 'nobody is being pitched');
+  let v = info(g).cur;
+  assert.deepEqual(v.meeting, { slot: 14, who: 'Deccan Seed Fund', owes: '' });
+  assert.match(v.opening.notes.join(' '), /Deccan Seed Fund will meet you next Wednesday\./);
+  // the first review: nothing was promised, the problem is there, so they ask to see it fixed by the next one
+  const board = () => g.s.boardConf || 0;
+  let was = board();
+  assert.equal(act(g, { do: 'add', a: 'prepare-review', s: 0, rev: g.s.fn.cur.rev }), undefined);
+  assert.equal(act(g, { do: 'begin', rev: g.s.fn.cur.rev }), undefined);
+  wait(g, F.SLOTS * SLOT + 3);
+  assert.match(info(g).last.line, /Deccan Seed Fund asked to see the settlement report at the next review/);
+  assert.deepEqual(g.s.fn.before.owed, { what: 'fix', who: 'Deccan Seed Fund' });
+  assert.equal(board(), was + 1, 'a prepared review, with nothing owed yet');
+  // the second review: it was promised, and it is not there
+  next(g);
+  v = info(g).cur;
+  assert.equal(v.meeting.owes, 'settlement report');
+  was = board();
+  assert.equal(act(g, { do: 'begin', rev: g.s.fn.cur.rev }), undefined);
+  wait(g, F.SLOTS * SLOT + 3);
+  assert.ok(board() < was, 'a promise missed, and nobody prepared');
+  wait(g, 120);
+  assert.equal(info(g).follow.from, 'Deccan Seed Fund');
+  was = board();
+  assert.equal(act(g, { do: 'withdraw' }), undefined);
+  assert.ok(board() < was);
+  assert.equal(g.s.fn.before.owed, undefined);
+
+  // kept: the fix is there on the day
+  const k = company();
+  holders(k);
+  wait(k, 121);
+  k.s.fn.before = { owed: { what: 'fix', who: 'Deccan Seed Fund' } };
+  delete k.s.fn.cur;
+  k.s.fn.at = -9;
+  wait(k, 120);
+  const start = k.s.boardConf || 0;
+  assert.equal(act(k, { do: 'add', a: 'full-fix', s: 0, rev: k.s.fn.cur.rev }), undefined);
+  assert.equal(act(k, { do: 'add', a: 'prepare-review', s: 2, rev: k.s.fn.cur.rev }), undefined);
+  assert.equal(act(k, { do: 'begin', rev: k.s.fn.cur.rev }), undefined);
+  wait(k, 30);
+  // a shareholder who sells out before the review has no view of it
+  const sold = JSON.parse(JSON.stringify(k.s));
+  wait(k, F.SLOTS * SLOT);
+  assert.equal(k.s.boardConf || 0, start + 3);
+  assert.match(info(k).last.line, /Deccan Seed Fund saw the settlement report at Wednesday’s meeting/);
+  const gone: Game = { s: sold, now: k.now - F.SLOTS * SLOT * 1000 };
+  gone.s.cap = gone.s.cap.filter((x: any) => x.n !== 'Deccan Seed Fund');
+  wait(gone, F.SLOTS * SLOT);
+  assert.equal(gone.s.boardConf || 0, start);
+});
+
+test('an investor being pitched comes before a shareholder', () => {
+  const g = company();
+  g.s.cap = [...(g.s.cap || []), { n: 'Deccan Seed Fund', p: 12, kind: 'inv' }];
+  g.s.fr = { g: 0, lead: 'team', story: 0, intros: 0, inv: [{ id: 'kaveri', st: 'meeting', at: 1e9, warm: 0, bonus: 0 }], sheets: [], dd: null, start: 0 };
+  wait(g, 121);
+  assert.equal(info(g).cur.meeting.who, 'Kaveri Angels');
+});
