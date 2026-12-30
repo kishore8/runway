@@ -22,8 +22,11 @@ import { INVD, OUT, apply, cap, inboxAdd, log, netBurn, opsCost, opsNow, payroll
 export const SCENARIOS: F.Scenario[] = [UPI];
 /** Seconds of game clock in one half-day: 120 seconds make a month, a fortnight is half of one. */
 export const SLOT = 3;
-/** Months between the end of one fortnight and the offer of the next. */
-export const GAP = 2;
+/**
+ * Months between the end of one fortnight and the offer of the next. A founder who never fixes the problem is asked
+ * about it again, but not every other month: bots that ignored the fix were being offered forty of these a game.
+ */
+export const GAP = 5;
 const FUND_ANSWER = { recommit: { fund: 2, morale: -2 }, withdraw: { fund: -6, boardConf: -2 } };
 
 const scenario = (id?: string) => SCENARIOS.find((x) => (id ? x.id === id : x.fits(S.sector)));

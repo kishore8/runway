@@ -169,7 +169,8 @@ export function read(x: Facts): Situation | null {
   if (x.fin) teams.push({ id: 'fin-lead', n: 'Finance lead', lead: x.fin });
   if (x.sales >= 2) teams.push({ id: 'onboard', n: 'Onboarding staff', lead: undefined });
   const costs = x.costs ?? x.burn;
-  const stores = x.chain ? Math.max(5, round(merchants * Math.min(0.6, x.chain.share))) : 0;
+  // a chain that gets its integration grows by a share of what it already is, not by its whole size again
+  const stores = x.chain ? Math.max(2, round(merchants * Math.min(0.6, x.chain.share) * 0.15)) : 0;
   return {
     founderHalfDays: 4,
     cash: x.cash,
@@ -179,14 +180,15 @@ export function read(x: Facts): Situation | null {
     truths: cutoff ? ['cutoff'] : [],
     known: x.before?.known || [],
     meeting: x.meeting && { slot: x.meeting.slot, who: x.meeting.who, ...(defect ? (x.meeting.promised ? { promised: 'report' } : { wants: 'report' }) : {}) },
-    rival: x.rival && { n: x.rival.n, budget: round(costs * (0.5 + x.rival.strength)), weekCost: round(costs / 2), pull: round(merchants * 0.25) },
+    rival: x.rival && { n: x.rival.n, budget: round(costs * (0.5 + x.rival.strength)), weekCost: round(costs / 2), pull: Math.max(1, round(merchants * 0.1)) },
     n: {
       rebuildStops: cutoff,
       cutoffStops: round(cutoff * 0.625),
       reassignCloses: round(close * 0.4),
-      reassignOnboard: round(merchants * 0.2),
+      // a week without two onboarding staff costs a small share of new merchants: it was a fifth of the whole company
+      reassignOnboard: Math.max(1, round(merchants * 0.01)),
       cashbackCases: round(arrive * 0.5),
-      cashbackTrials: round(merchants * 1.6),
+      cashbackTrials: round(merchants * 0.8),
       cashbackCost: Math.max(50000, round(costs / 2 / 10000) * 10000),
       chainCases: stores ? round(stores * 0.375) : 0,
       chainStores: stores,
