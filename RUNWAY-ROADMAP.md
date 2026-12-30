@@ -32,13 +32,21 @@ Status words: **done** (merged, with evidence) · **in review** (pull request op
 |---|---|---|---|
 | 0.1 | Investor promise erased when a buyer visits | done | #243, merged. `tests/fortnight-buyer.test.ts`: the promise test fails on the code before it. |
 | 0.2 | A retried move lands on a replacement company | done | #242, merged. `tests/retry-same-company.test.ts`. |
-| 0.3 | Renewal terms: a full-price renewal came back as "signed at 12% off" (`lib/engine/owed.ts`) | in review | #246. Reproduced on main (seed 1). The save keeps the agreed price; `tests/owed.test.ts` runs three renewals with a save and reload between each. `npm run sim`: same 90 games. |
-| 0.4 | A retired company can receive a stale write (#242 recheck) | in review | #247. Verified: replacement leaves `version` unchanged and the save did not check `status`. `tests/save-only-active.test.ts`: 3 of 5 fail without the fix. Not run against a real Postgres. |
-| 0.5 | Idempotent moves | in review | #249. The page sends an id with each request that changes the game; the save remembers the last 16 in the same write as the result; a repeat is answered with the save. `tests/moves-once.test.ts`. Read first: the page never replays a failed batch, so a repeat needs a re-delivery below the page; none was reproduced for real. Not yet covering `/api/game/move`, `/api/team`, `/api/ads/redeem`. |
-| 0.6 | Atomic company replacement | in review | #250, migration 040 (**the owner runs it on the live database**). Reproduced: with the insert and the put-back both failing, the player was left with no company. `replace_game` retires and creates in one transaction and moves the retired company's version on. Run against a real Postgres here and in CI (`scripts/ci/db-check.sql`); `tests/replace-in-one.test.ts`. Not run through Supabase's HTTP layer. |
+| 0.3 | Renewal terms: a full-price renewal came back as "signed at 12% off" (`lib/engine/owed.ts`) | done | #246. Reproduced on main (seed 1). The save keeps the agreed price; `tests/owed.test.ts` runs three renewals with a save and reload between each. `npm run sim`: same 90 games. Merged 31 December. |
+| 0.4 | A retired company can receive a stale write (#242 recheck) | done | #247. Verified: replacement leaves `version` unchanged and the save did not check `status`. `tests/save-only-active.test.ts`: 3 of 5 fail without the fix. Not run against a real Postgres. Merged 31 December. |
+| 0.5 | Idempotent moves | done | #249. The page sends an id with each request that changes the game; the save remembers the last 16 in the same write as the result; a repeat is answered with the save. `tests/moves-once.test.ts`. Read first: the page never replays a failed batch, so a repeat needs a re-delivery below the page; none was reproduced for real. Not yet covering `/api/game/move`, `/api/team`, `/api/ads/redeem`. Merged 31 December. |
+| 0.6 | Atomic company replacement | done | #250, migration 040 (**the owner runs it on the live database**). Reproduced: with the insert and the put-back both failing, the player was left with no company. `replace_game` retires and creates in one transaction and moves the retired company's version on. Run against a real Postgres here and in CI (`scripts/ci/db-check.sql`); `tests/replace-in-one.test.ts`. Not run through Supabase's HTTP layer. Merged 31 December. **Migration 040 has not been run on the live database yet**, so the live game still uses the older three steps (the code falls back). |
 | 0.7 | Reliable end-of-game rewards | in review | #251, migration 041 (**the owner runs it on the live database**). Reproduced: one failed profile write lost the lesson card, earnings and reputation for good. The ending is saved as due; `settle_ending` pays everything in one transaction, once; anything left due is paid when the player returns. `tests/rewards-once.test.ts` (including old way and new way giving the same profile), `scripts/ci/db-check.sql` against Postgres. |
 | 0.8 | Audit every other commitment for the 0.3 fault (a later card restating terms that have since changed) | pending | Start from `docs/decision-audit.md` ("commitments") and every `owe:`. Known and still open from that audit: 15% off for two years (`lib/engine/live.ts`), a person's longer contract, retroactive vesting, the job-hunt promise, college fees. |
 | 0.9 | Helpers that only read but change state | pending | Reported by the architecture audit; not yet verified. |
+
+### Outside the priorities
+
+| Item | Status | Evidence, or what is left |
+|---|---|---|
+| Migrations reach the live database by themselves | blocked | On the owner. `.github/workflows/migrate.yml` pushes new migrations after CI passes on `main`, but its two secrets (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`) are not set: its runs skip the push step. Until they are set, or 040 and 041 are run by hand, 0.6 and 0.7 stay on their fallbacks. |
+| Shorter checks | in review | #253 (the owner's to merge: it changes CI). A pull request's checks took 10 to 11 minutes without the city pictures and 23 to 39 with them; server-only files no longer take pictures, and a branch is checked once, through its pull request. |
+| Who merges | done | #252, merged. Claude merges its own pull requests in a session the owner is directing, under the conditions in `AGENTS.md`. |
 
 ## Priority 1: architecture
 
@@ -55,9 +63,9 @@ Status words: **done** (merged, with evidence) · **in review** (pull request op
 
 | # | Item | Status | Evidence, or what is left |
 |---|---|---|---|
-| 2.1 | The works: each industry's operating decision in its own building | in review | #241. Real 3D city checked, software company only. |
-| 2.2 | People walk to the building their job is done in | in review | #244 (on #241). Real 3D city, 100 seconds: time at own building 0–12% before, 36–50% after. Software company, first city only. |
-| 2.3 | Rooms: the fortnight at headquarters, customers in the sales office, the roadmap in the lab | in review | #245 (on #244). Desktop and phone, software company. |
+| 2.1 | The works: each industry's operating decision in its own building | done | #241. Real 3D city checked, software company only. Merged 31 December. |
+| 2.2 | People walk to the building their job is done in | done | #244 (on #241). Real 3D city, 100 seconds: time at own building 0–12% before, 36–50% after. Software company, first city only. Merged 31 December. |
+| 2.3 | Rooms: the fortnight at headquarters, customers in the sales office, the roadmap in the lab | done | #245 (on #244). Desktop and phone, software company. Merged 31 December. |
 | 2.4 | Empty places left by people who have gone; construction that visibly progresses; buildings busier as the company grows | pending | City work: needs the picture check (`npm run shots`, or the real-3D test page). |
 | 2.5 | A different campus layout per industry | pending | Names, models and works differ by industry today; the plots are the same. |
 | 2.6 | Competing priorities inside each building (academy, marketing, finance) | pending | New rules of play: held until Priority 0 and the first of Priority 1 are done, by the review's own order. |
@@ -78,7 +86,7 @@ Status words: **done** (merged, with evidence) · **in review** (pull request op
 
 - Read `AGENTS.md` first. Then this file, top to bottom, and take the first item that is not done or in review.
 - Open pull requests to look at before starting: the ones marked **in review** above. If one has been merged, move its
-  row to **done** with the merge as evidence. #244 and #245 are stacked on #241; merge order is #241, #244, #245.
+  row to **done** with the merge as evidence.
 - Checks: `npm run test:quick` (about a minute), `npm test` (everything, several minutes), `npx tsc --noEmit`,
   `npm run format:check`, `npm run sim` (90 games; compare with main's output line for line), `npm run win-rates`
   (1,020 games, about an hour on two cores), `npm run dominance`, `npm run audit:decisions`.
