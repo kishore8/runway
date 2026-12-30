@@ -117,6 +117,21 @@ test('the game’s own churn carries the weight: the same company loses customer
   assert.equal(rate(), before, 'and exactly as before once it is fixed');
 });
 
+test('and the customers really go: the same company, three months on, is smaller with the problem left than with it fixed', () => {
+  // the figure on the screen and the customers on the clock are worked out in two places (churnM and tick, core.ts):
+  // the first version of this weight reached only the figure
+  const g = company();
+  g.s.fn.before = { seen: 6, built: [], known: [], open: 0 };
+  delete g.s.fn.cur;
+  g.s.fn.at = g.s.mi + 50;
+  const fixed = structuredClone(g.s);
+  fixed.fn.before.built = ['fix'];
+  const run = (s: any) => { let now = g.now; for (let i = 0; i < 130; i++) { now += 3000; s = E.advance(s, now, 'live').state; if (s.pending) s.pending = null; } return s; };
+  const a = run(structuredClone(g.s)), b = run(fixed);
+  assert.equal(a.mi, b.mi);
+  assert.ok(a.users < b.users * 0.99, `left ${Math.round(a.users)}, fixed ${Math.round(b.users)}`);
+});
+
 test('in a scooter maker the weight falls on the company’s name, month after month', () => {
   const g = company('ev');
   g.s.fn.before = { seen: 6, built: [], known: [], open: 0 };

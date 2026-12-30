@@ -7569,7 +7569,9 @@ function tick(dt: any, mode: any) {
         MK.churn({ arch: ARCH(), value: mv, supportCover: supCov(), morale: S.morale, share: msh, distress: mds }) *
         Pulse.letDown(S.hype, hypeEarned()) *
         formKeep() *
-        segChurn()) /
+        segChurn() *
+        // the same weight the churn figure shows (churnM): a problem left costs customers as the clock runs
+        fortnightChurn()) /
         120) *
         dt,
   );
