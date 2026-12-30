@@ -139,10 +139,27 @@ export const READ = {
   unitsPerCustomer: 40,
   unitsPerTrial: 4,
   minUnits: 400,
+  /** problems a fortnight, per customer, when operations are perfect; a stretched company gets up to twice as many */
   arrivePerCustomer: 0.32,
+  /** how much of that comes from the one cause nobody has found yet, and how much is left of it after the narrow fix */
   defectShare: 0.5,
-  closePerSupport: 30,
-  closeFloor: 40,
+  defectAfterPilot: 0.4,
+  /** what support closes in a fortnight, as a share of the problems a healthy company gets: from operations health, 0 to 1 */
+  closeAtWorst: 0.6,
+  closeAtBest: 1.2,
+  /** the queue carried in from the last fortnight is never more than this many fortnights of problems */
+  backlogCap: 3,
+  /** two people lent to support for a week close this share more, and sign this share fewer new customers */
+  lendCloses: 0.4,
+  lendLess: 0.01,
+  handCloses: 0.1,
+  /** an offer: the problems it brings, the people it brings, and how many a rival takes in a week */
+  promoCases: 0.5,
+  promoTrials: 0.8,
+  rivalPull: 0.1,
+  /** a large account that gets what it asked for grows by this share of what it already is */
+  accountGrows: 0.15,
+  accountCases: 0.375,
   customersLostPerOpenCase: 0.1,
   trialsKept: 0.35,
   trialsKeptWhenBehind: 0.15,
@@ -154,18 +171,23 @@ export function read(x: Facts): Situation | null {
   const core = x.staff.eng || 0;
   if (!t || x.units < READ.minUnits || core < 1) return null;
   const customers = Math.max(10, round(x.units / READ.unitsPerCustomer));
-  const strain = Math.max(0, Math.min(1, (100 - x.health) / 100));
-  const arrive = round(customers * READ.arrivePerCustomer * (1 + strain));
+  const health = Math.max(0, Math.min(1, x.health / 100)), strain = 1 - health;
+  const normal = customers * READ.arrivePerCustomer;
+  const arrive = round(normal * (1 + strain));
   const built = x.before?.built || [];
   const broken = !built.includes('fix');
-  const defect = broken ? round(arrive * READ.defectShare * (built.includes('pilot') ? 0.4 : 1)) : 0;
-  const close = Math.max(READ.closeFloor, (x.staff.sup || 0) * READ.closePerSupport);
-  const open = x.before?.open ?? round(arrive * (0.5 + strain * 2));
+  const defect = broken ? round(arrive * READ.defectShare * (built.includes('pilot') ? READ.defectAfterPilot : 1)) : 0;
+  // what support can close follows the health the game already keeps for operations, so it grows with the company
+  const close = Math.max(1, round(normal * (READ.closeAtWorst + (READ.closeAtBest - READ.closeAtWorst) * health)));
+  const open = Math.min(x.before?.open ?? round(arrive * (0.5 + strain * 2)), round(arrive * READ.backlogCap));
+  // a fortnight is worth the founder's attention when something pulls against something else: a problem with an unfound
+  // cause, something owed, or an account asking for the team. Without one of those there is nothing to plan
+  if (!defect && !x.account && x.before?.owed?.what !== 'fix') return null;
   const teams: Situation['teams'] = [{ id: 'core', n: t.team, lead: x.people.tech, standing: !!x.standing?.tech }];
   if (x.people.ops) teams.push({ id: 'ops-lead', n: x.roles?.ops || 'Operations lead', lead: x.people.ops, standing: !!x.standing?.ops });
   if (x.people.fin) teams.push({ id: 'fin-lead', n: 'Finance lead', lead: x.people.fin, standing: !!x.standing?.fin });
   if ((x.staff.rep || 0) >= 2) teams.push({ id: 'lend', n: cap(t.lend) });
-  const count = x.account ? Math.max(5, round(customers * Math.min(0.6, x.account.share))) : 0;
+  const count = x.account ? Math.max(2, round(customers * Math.min(0.6, x.account.share) * READ.accountGrows)) : 0;
   const owed = x.before?.owed?.what === 'fix';
   return {
     founderHalfDays: 4,
@@ -176,17 +198,17 @@ export function read(x: Facts): Situation | null {
     truths: defect ? ['cause'] : [],
     known: x.before?.known || [],
     meeting: x.investor && { slot: 14, who: x.investor.n, ...(broken ? (owed ? { promised: 'fix' } : { wants: 'fix' }) : {}) },
-    rival: x.rival && { n: x.rival.n, budget: round(x.costs * (0.5 + x.rival.strength)), weekCost: round(x.costs / 2), pull: round(customers * 0.25) },
+    rival: x.rival && { n: x.rival.n, budget: round(x.costs * (0.5 + x.rival.strength)), weekCost: round(x.costs / 2), pull: Math.max(1, round(customers * READ.rivalPull)) },
     n: {
       fixStops: defect,
       narrowStops: round(defect * 0.625),
-      lendCloses: round(close * 0.4),
-      lendLess: round(customers * 0.2),
-      handCloses: round(close * 0.1),
-      promoCases: round(arrive * 0.5),
-      promoTrials: round(customers * 1.6),
+      lendCloses: round(close * READ.lendCloses),
+      lendLess: Math.max(1, round(customers * READ.lendLess)),
+      handCloses: round(close * READ.handCloses),
+      promoCases: round(arrive * READ.promoCases),
+      promoTrials: round(customers * READ.promoTrials),
       promoCost: Math.max(50000, round(x.costs / 2 / 10000) * 10000),
-      accountCases: count ? round(count * 0.375) : 0,
+      accountCases: count ? Math.max(1, round(count * READ.accountCases)) : 0,
       accountCount: count,
     },
     w: {
