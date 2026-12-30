@@ -17,8 +17,10 @@ const inside = (u: any) => ALL.filter(([x, z]) => GRID[u.xi + x] !== undefined &
 
 test('every role the game hires has a workplace, and every workplace is a building the game has', () => {
   for (const role of Object.keys((E as any).ROLES)) assert.ok(WORKPLACE[role], role + ' has nowhere to work');
-  const kinds = new Set(Object.keys((E as any).BT || {}));
-  if (kinds.size) for (const list of Object.values(WORKPLACE)) for (const t of list) assert.ok(t === 'works' || kinds.has(t), t + ' is not a building');
+  const kinds = new Set(Object.keys((E as any).B));
+  assert.ok(kinds.has('hq') && kinds.has('lab'));
+  for (const list of Object.values(WORKPLACE))
+    for (const t of list) assert.ok(t === 'works' || kinds.has(t), t + ' is not a building');
 });
 
 test('an engineer works at the lab, a rep at the sales office; with neither built, both work from headquarters', () => {
@@ -61,7 +63,10 @@ test('someone walks to the corner nearest their building, stops there facing it,
   assert.ok(Math.abs(u.look - Math.atan2(goal.x - GRID[u.xi], goal.z - GRID[u.zi])) < 1e-9);
   const off = Math.hypot(u.sx, u.sz);
   assert.ok(off > 0.2 && off < 0.7, 'offset ' + off);
-  assert.ok(Math.hypot(GRID[u.xi] + u.sx - goal.x, GRID[u.zi] + u.sz - goal.z) < near, 'the standing place is nearer the building');
+  assert.ok(
+    Math.hypot(GRID[u.xi] + u.sx - goal.x, GRID[u.zi] + u.sz - goal.z) < near,
+    'the standing place is nearer the building',
+  );
   // the stroll, then back to a corner of the same building
   const strolled = u.wander;
   u.pause = 0;
@@ -84,7 +89,10 @@ test('colleagues at the same corner stand in different places and stay different
   const goal = { x: 1.3, z: 1.3 };
   const at = [0, 1, 2, 3, 4].map((stop) => {
     const u: any = { xi: 2, zi: 2, stop };
-    assert.deepEqual(stepToWork(u, inside(u), goal, GRID, GRID, () => 0), [0, 0]);
+    assert.deepEqual(
+      stepToWork(u, inside(u), goal, GRID, GRID, () => 0),
+      [0, 0],
+    );
     return u;
   });
   assert.equal(new Set(at.map((u) => u.sx.toFixed(3) + ',' + u.sz.toFixed(3))).size, 5);
