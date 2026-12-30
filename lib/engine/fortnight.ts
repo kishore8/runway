@@ -62,6 +62,10 @@ export type ActionDef = {
   latest?: number;
   /** a fact the founder must have learnt before this can be offered */
   needs?: string;
+  /** the one half-day it can go on (the weekend falls after Friday of week one, and nowhere else) */
+  at?: number;
+  /** half-days of the founder's own time this adds to the fortnight: a weekend worked */
+  gives?: number;
   tag?: string;
   /**
    * The lead who can take the founder's part of this, and what that costs: `close` complaints their own team does not
@@ -157,9 +161,15 @@ const partSlots = (i: Pick<Item, 's'>, d: ActionDef) => Array.from({ length: d.h
 const founderSlots = (i: Item, d: ActionDef) => (i.by ? [] : partSlots(i, d));
 /** The last slot of the work: the founder's half-days, or the team's days if those run longer. */
 export const doneSlot = (s: number, d: ActionDef, handed = false) =>
-  d.takes === 'end' ? SLOTS - 1 : Math.max(s + d.halfDays - 1, d.takes ? (dayOf(s) - 1 + d.takes + (handed ? d.hand?.slower || 0 : 0)) * 2 - 1 : 0);
+  // (work that takes none of the founder's weekday time, a weekend, is done on the half-day it is put on)
+  d.takes === 'end' ? SLOTS - 1 : Math.max(s + Math.max(1, d.halfDays) - 1, d.takes ? (dayOf(s) - 1 + d.takes + (handed ? d.hand?.slower || 0 : 0)) * 2 - 1 : 0);
 const byId = (defs: ActionDef[]) => Object.fromEntries(defs.map((d) => [d.id, d])) as Record<string, ActionDef>;
 
+/** The founder's own half-days this fortnight: what they came with, and any weekend they have put on the calendar. */
+export function founderHas(f: Pick<Fortnight, 'plan' | 'sit'>, defs: ActionDef[]) {
+  const D = byId(defs);
+  return f.sit.founderHalfDays + f.plan.filter(live).reduce((n, i) => n + (D[i.a]?.gives || 0), 0);
+}
 export function founderUsed(f: Fortnight, defs: ActionDef[]) {
   const D = byId(defs);
   return f.plan.filter((i) => live(i) && !i.by).reduce((n, i) => n + (D[i.a]?.halfDays || 0), 0);
@@ -189,7 +199,7 @@ export function bookings(f: Fortnight, defs: ActionDef[]) {
 
 export type Refusal =
   | 'over' | 'stale' | 'unknown' | 'duplicate' | 'past' | 'late' | 'locked' | 'time' | 'busy' | 'short' | 'booked'
-  | 'cash' | 'started' | 'hold' | 'cannot-hand' | 'no-lead' | 'handed';
+  | 'cash' | 'started' | 'hold' | 'cannot-hand' | 'no-lead' | 'handed' | 'fixed';
 export type Answer = { ok: true } | { ok: false; why: Refusal; team?: string };
 const no = (why: Refusal, team?: string): Answer => ({ ok: false, why, ...(team ? { team } : {}) });
 
@@ -205,6 +215,7 @@ export function check(f: Fortnight, defs: ActionDef[], a: string, s: number, cas
   if (d.needs && !f.known.includes(d.needs)) return no('locked');
   if (f.plan.some((i) => i.a === a && live(i))) return no('duplicate');
   if (!Number.isInteger(s) || s < f.at || s < 0) return no('past');
+  if (d.at != null && s !== d.at) return no('fixed');
   const end = s + d.halfDays - 1;
   if (by) {
     if (!d.hand) return no('cannot-hand');
@@ -215,7 +226,7 @@ export function check(f: Fortnight, defs: ActionDef[], a: string, s: number, cas
   const D = byId(defs);
   const mine = new Set(partSlots({ s }, d));
   if (!by) {
-    if (founderUsed(f, defs) + d.halfDays > f.sit.founderHalfDays) return no('time');
+    if (founderUsed(f, defs) + d.halfDays > founderHas(f, defs) + (d.gives || 0)) return no('time');
     if (f.plan.filter(live).some((i) => D[i.a] && founderSlots(i, D[i.a]).some((x) => mine.has(x)))) return no('busy');
   }
   const taken = bookings(f, defs);
@@ -252,11 +263,14 @@ export function schedule(f: Fortnight, defs: ActionDef[], c: Cmd, cash: number):
   return answer;
 }
 /** Take work that has not started off the calendar. Its time, people and money are free again. */
-export function unschedule(f: Fortnight, c: Cmd): Answer {
+export function unschedule(f: Fortnight, c: Cmd, defs: ActionDef[] = []): Answer {
   if (c.rev !== f.rev) return no(f.done ? 'over' : 'stale');
   const k = f.plan.findIndex((i) => i.a === c.a && live(i));
   if (k < 0) return no('unknown');
   if (f.plan[k].st !== 'set') return no('started');
+  // time that work on the calendar is already using cannot be given back
+  const gives = byId(defs)[c.a]?.gives || 0;
+  if (gives && founderUsed(f, defs) > founderHas(f, defs) - gives) return no('time');
   f.plan.splice(k, 1);
   f.rev++;
   return { ok: true };
@@ -452,7 +466,7 @@ export function carry(f: Fortnight, defs: ActionDef[]): Carry[] {
   if (f.open > 0) out.push({ id: 'cases', n: f.open });
   for (const key of Object.keys(f.metrics).sort()) if (f.metrics[key]) out.push({ id: 'metric:' + key, n: f.metrics[key] });
   for (const i of f.plan) if (i.st === 'void') out.push({ id: 'not-started', what: i.a, why: i.why });
-  const free = f.sit.founderHalfDays - founderUsed(f, defs);
+  const free = founderHas(f, defs) - founderUsed(f, defs);
   if (free > 0) out.push({ id: 'time-unused', n: free });
   return out;
 }
@@ -495,6 +509,10 @@ export type Facts = {
    * they say about the last one, in their own words. A person does not start every fortnight as a stranger.
    */
   minds?: { ops?: Mind; tech?: Mind; fin?: Mind };
+  /** the founder: fortnights of tiredness carried in (0 to 2), and how many leads can carry work without them */
+  founder?: { tired: number; leaders: number };
+  /** the funding climate the whole market is in: it reaches the rival and the investor as it reaches the company */
+  climate?: 'boom' | 'normal' | 'winter';
   /** what this business calls those jobs */
   roles?: { ops?: string; tech?: string };
   /** which of them the founder can hand work to: a named person, trusted, who has been here a while */
@@ -514,8 +532,8 @@ export type Facts = {
     owed?: { what: string; who: string; id?: string };
     cause?: number;
     seen?: number;
-    /** what a lead opens the next fortnight with, after how the last one went for them */
-    said?: { ops?: string; tech?: string };
+    /** the climate the last fortnight was played in: a change is announced */
+    climate?: string;
   };
 };
 export type Outcome = {
@@ -530,6 +548,10 @@ export type Outcome = {
   /** whether the account that asked got what it asked for (null: nobody asked) */
   account: boolean | null;
   open: number;
+  /** what the fortnight costs the people in it: a weekend worked is felt */
+  morale?: number;
+  /** how tired the founder is going into the next one (0 to 2) */
+  tired?: number;
 };
 export type Scenario = {
   id: string;

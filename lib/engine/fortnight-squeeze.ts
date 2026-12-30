@@ -84,6 +84,9 @@ export function actions(f: Pick<Fortnight, 'sit' | 'known'> & { plan?: Fortnight
       hand: { team: 'ops-lead', close: n.handCloses || 0 },
       effects: [{ k: 'close', n: n.lendCloses || 0, days: 5 }, { k: 'metric', key: 'less', n: -(n.lendLess || 0) }],
     });
+  // the founder's own weekend: one more half-day now, paid for in the fortnight after (see `tired` in read and outcome)
+  // (a company read from the game carries the founder's state; the brief's fixture does not, and has no weekend)
+  if ('tired' in n) out.push({ id: 'work-weekend', halfDays: 0, at: WEEKEND, gives: 1, effects: [{ k: 'metric', key: 'weekend', n: 1 }] });
   // a narrower fix, offered only once the founder has heard the cause from the customers who have it
   // and only while there is still something for it to fix: not once the cause is gone, nor beside the full fix
   const fixing = (f.plan || []).some((i) => i.a === 'full-fix' && i.st !== 'void');
@@ -180,11 +183,28 @@ export const READ = {
   behindAt: 0.5,
 };
 const round = Math.round;
+/** Friday afternoon of week one: the weekend follows it. */
+export const WEEKEND = 9;
+/**
+ * The founder's own stamina and the market's money (the brief's longer arcs: founder life and economic cycles).
+ *   - a weekend worked gives a half-day now and takes one from the next fortnight, unless enough leads can carry work
+ *     without the founder; two fortnights of it is the floor
+ *   - a funding winter or boom is the same weather for everybody: the rival has less or more to spend on its offer,
+ *     customers come to an offer less or more readily, and an investor forgives a missing promise less or more
+ */
+export const LIFE = { halfDays: 4, floor: 2, weekendMorale: -2, leadersToRest: 2 };
+export const CLIMATE: Record<string, { money: number; demand: number; miss: number; kept: number }> = {
+  boom: { money: 1.3, demand: 1.1, miss: -6, kept: 5 },
+  normal: { money: 1, demand: 1, miss: -8, kept: 6 },
+  winter: { money: 0.5, demand: 0.75, miss: -12, kept: 8 },
+};
 export function read(x: Facts): Situation | null {
   const t = TRADES[x.sector];
   // what differs between a payments company, a kitchen and a scooter plant (fortnight-kinds.ts)
   const K = kindOf(x.sector);
   const core = x.staff.eng || 0;
+  const tired = Math.max(0, Math.min(LIFE.halfDays - LIFE.floor, x.founder?.tired || 0));
+  const C = CLIMATE[x.climate || 'normal'] || CLIMATE.normal;
   // how each lead stands with the founder: nobody named, or nothing known, is neither trusted nor doubted
   const trusts = (k: 'ops' | 'tech') => (x.minds?.[k]?.trust ?? 55) >= READ.trusts, doubts = (k: 'ops' | 'tech') => (x.minds?.[k]?.trust ?? 55) < READ.doubts;
   if (!t || x.units < READ.minUnits || core < 1) return null;
@@ -218,7 +238,7 @@ export function read(x: Facts): Situation | null {
   const share = x.account ? Math.min(0.6, x.account.share) : 0;
   const count = x.account ? Math.max(2, round(customers * share * K.grows)) : 0;
   return {
-    founderHalfDays: 4,
+    founderHalfDays: Math.max(LIFE.floor, LIFE.halfDays - tired),
     cash: x.cash,
     burn: x.burn,
     cases: { open, arrive: defect ? { ordinary: arrive - defect, defect } : { ordinary: arrive }, close: doubts('ops') ? Math.max(1, round(close * READ.doubtCloses)) : close },
@@ -226,7 +246,7 @@ export function read(x: Facts): Situation | null {
     truths: defect ? ['cause'] : [],
     known: x.before?.known || [],
     meeting: x.investor && { slot: 14, who: x.investor.n, ...(broken && byReview ? { ...(owed ? { promised: byReview } : { wants: byReview }), ...(byReview === 'pilot' ? { settles: ['fix'] } : {}) } : {}) },
-    rival: x.rival && { n: x.rival.n, budget: round(x.costs * (0.5 + x.rival.strength)), weekCost: round(x.costs / 2), pull: Math.max(1, round(customers * READ.rivalPull * K.bite)) },
+    rival: x.rival && { n: x.rival.n, budget: round(x.costs * (0.5 + x.rival.strength) * C.money), weekCost: round(x.costs / 2), pull: Math.max(1, round(customers * READ.rivalPull * K.bite)) },
     n: {
       fixStops: round(defect * K.fixNow),
       // a pilot that has already run is in the pilot stores already: running it again would stop nothing more
@@ -235,9 +255,11 @@ export function read(x: Facts): Situation | null {
       lendLess: Math.max(1, round(customers * READ.lendLess)),
       handCloses: round(close * READ.handCloses * (trusts('ops') ? 0.5 : 1)),
       handSlower: trusts('tech') ? 0 : 1,
+      // the founder and the market
+      tired, leaders: x.founder?.leaders || 0, fundMiss: C.miss, fundKept: C.kept,
       slowTeam: doubts('tech') ? 1 : 0,
       promoCases: round(arrive * K.flood),
-      promoTrials: round(customers * READ.promoTrials * K.bring),
+      promoTrials: round(customers * READ.promoTrials * K.bring * C.demand),
       promoCost: Math.max(50000, round(x.costs / 2 / 10000) * 10000),
       accountCases: count ? Math.max(1, round(count * READ.accountCases)) : 0,
       accountCount: count,
@@ -252,6 +274,7 @@ export function read(x: Facts): Situation | null {
       trade: x.sector, cause: String(Math.min(cause, causesIn(x.sector) - 1)), again: x.before?.seen ? '1' : '', city: x.city,
       ops: x.people.ops || '', opsRole: (x.roles?.ops || 'operations lead').toLowerCase(),
       // what each lead says about the last fortnight, and whether they have stopped going out of their way
+      climate: x.climate && x.climate !== 'normal' ? x.climate : '', turned: x.climate && x.before?.climate && x.before.climate !== x.climate ? '1' : '',
       opsSaid: x.minds?.ops?.said || '', techSaid: x.minds?.tech?.said || '', opsDoubts: doubts('ops') ? '1' : '', techDoubts: doubts('tech') ? '1' : '',
       tech: x.people.tech || '', techRole: (x.roles?.tech || '').toLowerCase(),
       fund: x.investor?.n || '', account: x.account?.n || '', rival: x.rival?.n || '',
@@ -283,7 +306,11 @@ export function outcome(f: Fortnight): Outcome & { parts: Record<string, number>
     trial: { n: m.trial || 0, kept: kept * READ.unitsPerTrial },
     behind,
     /** how the fund's view of the company moves: a kept promise and a prepared review help, a missing one costs */
-    fund: f.meet ? (f.meet.kept === false ? -8 : f.meet.kept ? 6 : 0) + (f.meet.prepared ? 3 : -2) + (f.meet.cold ? -3 : 0) : 0,
+    fund: f.meet ? (f.meet.kept === false ? (n.fundMiss ?? -8) : f.meet.kept ? (n.fundKept ?? 6) : 0) + (f.meet.prepared ? 3 : -2) + (f.meet.cold ? -3 : 0) : 0,
+    // a weekend worked is felt now, and in the founder's time next fortnight unless enough leads can carry work alone:
+    // rest takes one fortnight off the tiredness, and a staffed team another
+    morale: m.weekend ? m.weekend * LIFE.weekendMorale : 0,
+    tired: Math.max(0, Math.min(LIFE.halfDays - LIFE.floor, (n.tired || 0) + (m.weekend || 0) - (m.weekend ? 0 : 1) - ((n.leaders || 0) >= LIFE.leadersToRest ? 1 : 0))),
     account: asked ? served : null,
     open: f.open,
   };
@@ -303,6 +330,7 @@ export const WORDS: Record<string, (w: Record<string, string>) => Words> = {
   'prepare-review': (w) => ({ n: 'Prepare the investor review', s: 'Review', t: `Put what you have in order for ${w.fund || 'the fund'}.` }),
   'lend-support': (w) => ((t) => ({ n: `Lend two ${t.lend} to support`, s: 'Support', t: `For one week they answer ${t.cases}${w.lendWeak ? ', as far as people from sales can' : ''}.` }))(trade(w)),
   'narrow-fix': (w) => ((t) => ({ n: t.narrow.n, s: t.narrow.s, t: t.narrow.t }))(trade(w)),
+  'work-weekend': () => ({ n: 'Work through the weekend', s: 'Weekend', t: 'One more half-day of your own time this fortnight.' }),
 };
 const EVIDENCE = (id: string, w: Record<string, string>) => (id === 'fix' ? trade(w).owed : id === 'pilot' ? 'pilot results' : id);
 /** What an investor is owed, by its name; the short name where a sentence already says whose it is. */
@@ -328,6 +356,10 @@ export function opening(sit: Situation) {
   const first = (name: string) => name.split(' ')[0];
   if (w.opsDoubts && w.ops && !/^Your /.test(w.ops)) notes.push(`${first(w.ops)} does what the job asks, and no more.`);
   if (w.techDoubts && w.tech && !/^Your /.test(w.tech)) notes.push(`${first(w.tech)} does what the job asks, and no more.`);
+  // the founder's own state and the market's, as facts
+  if (sit.n.tired) notes.push(`You are tired: ${sit.founderHalfDays === 3 ? 'three' : 'two'} half-days of your own time this fortnight, not four.`);
+  if (w.climate === 'winter') notes.push(`${w.turned ? 'The market has turned. ' : ''}Money is tight: funds are slow to commit${sit.rival ? ', ' + sit.rival.n.replace(/^A /, 'a ') + ' has less to spend' : ''}, and customers are cutting back.`);
+  if (w.climate === 'boom') notes.push(`${w.turned ? 'The market has turned. ' : ''}Money is easy: funds are quick to commit${sit.rival ? ', ' + sit.rival.n.replace(/^A /, 'a ') + ' has more to spend' : ''}, and customers are spending.`);
   if (sit.rival) notes.push(`${sit.rival.n} ${t.rival}.`);
   if (sit.meeting) notes.push(`${cap(sit.meeting.who)} will meet you next ${dayName(dayOf(sit.meeting.slot))}.` + (sit.meeting.promised ? ` Your last update promised the ${EVIDENCE(sit.meeting.promised, sit.w)} by then.` : ''));
   return { lines, notes };
@@ -358,6 +390,10 @@ export function carryLines(f: Fortnight) {
   const due = owedName(f.sit.meeting?.promised || f.sit.meeting?.wants || 'fix', w);
   if (did('full-fix')) out.push(t.fix.done);
   if (did('narrow-fix')) out.push(t.narrow.done);
+  // the founder's own time: what the weekend costs next, or that the rest has been had
+  const next = outcome(f).tired || 0, was = f.sit.n.tired || 0;
+  if (m.weekend) out.push(next > was ? 'You worked the weekend. You start the next fortnight with a half-day less.' : 'You worked the weekend. Your leads carried enough that it does not follow you.');
+  else if (was && next < was) out.push(next ? 'You are less tired than you were.' : 'You are rested.');
   if (m.account) out.push(`Added ${m.account} ${t.account.unit}.`);
   if (m.trial) out.push(`${m.trial} ${t.trial} came for the offer: they count if they come back.`);
   if (f.spent) out.push(`Spent ₹${(f.spent / 100000).toFixed(f.spent % 100000 ? 1 : 0)} lakh.`);
