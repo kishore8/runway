@@ -40,9 +40,11 @@ export function actions(f: Pick<Fortnight, 'sit' | 'known'> & { plan?: Fortnight
       // how long the team is on it, and when it is done, depend on the kind of business (fortnight-kinds.ts):
       // a kitchen changes in a week, an engineering team needs both, a redesign is finished on the last day
       book: [{ team: 'core', days: n.kFixDays || DAYS }],
-      takes: 'kFixTakes' in n ? n.kFixTakes || 'end' : 7,
-      // the tech lead can run it without the founder, a day slower: late for a Wednesday meeting
-      hand: { team: 'core', slower: 1 },
+      // a team whose lead has stopped believing the founder takes a day longer over it, whoever is in the room
+      takes: 'kFixTakes' in n ? (n.kFixTakes ? n.kFixTakes + (n.slowTeam || 0) : 'end') : 7,
+      // the tech lead can run it without the founder, a day slower: late for a Wednesday meeting. A lead who has been
+      // trusted before and trusts the founder runs it as fast alone
+      hand: { team: 'core', slower: n.handSlower ?? 1 },
       effects: [{ k: 'prevent', cause: 'defect', n: n.fixStops || 0 }, { k: 'evidence', id: 'fix' }],
     });
   if (n.promoCost > 0)
@@ -93,7 +95,7 @@ export function actions(f: Pick<Fortnight, 'sit' | 'known'> & { plan?: Fortnight
       needs: 'cause',
       book: [{ team: 'core', days: 5 }],
       takes: 5,
-      hand: { team: 'core', slower: 1 },
+      hand: { team: 'core', slower: n.handSlower ?? 1 },
       effects: [{ k: 'prevent', cause: 'defect', n: n.narrowStops || 0 }, { k: 'evidence', id: 'pilot' }],
     });
   return out;
@@ -159,6 +161,13 @@ export const READ = {
   /** two people lent to support for a week sign this share fewer new customers (what they close is the kind's) */
   lendLess: 0.01,
   handCloses: 0.1,
+  /**
+   * people: a lead who trusts the founder this much covers their own queue while away (half the complaints left open)
+   * and runs handed work as fast as with the founder; one who trusts this little does the job and no more
+   */
+  trusts: 70,
+  doubts: 40,
+  doubtCloses: 0.9,
   /** an offer: the people it brings and how many a rival takes in a week, before the kind of business scales them */
   promoTrials: 0.8,
   rivalPull: 0.1,
@@ -176,6 +185,8 @@ export function read(x: Facts): Situation | null {
   // what differs between a payments company, a kitchen and a scooter plant (fortnight-kinds.ts)
   const K = kindOf(x.sector);
   const core = x.staff.eng || 0;
+  // how each lead stands with the founder: nobody named, or nothing known, is neither trusted nor doubted
+  const trusts = (k: 'ops' | 'tech') => (x.minds?.[k]?.trust ?? 55) >= READ.trusts, doubts = (k: 'ops' | 'tech') => (x.minds?.[k]?.trust ?? 55) < READ.doubts;
   if (!t || x.units < READ.minUnits || core < 1) return null;
   const customers = Math.max(10, round(x.units / READ.unitsPerCustomer));
   const health = Math.max(0, Math.min(1, x.health / 100)), strain = 1 - health;
@@ -210,7 +221,7 @@ export function read(x: Facts): Situation | null {
     founderHalfDays: 4,
     cash: x.cash,
     burn: x.burn,
-    cases: { open, arrive: defect ? { ordinary: arrive - defect, defect } : { ordinary: arrive }, close },
+    cases: { open, arrive: defect ? { ordinary: arrive - defect, defect } : { ordinary: arrive }, close: doubts('ops') ? Math.max(1, round(close * READ.doubtCloses)) : close },
     teams,
     truths: defect ? ['cause'] : [],
     known: x.before?.known || [],
@@ -222,7 +233,9 @@ export function read(x: Facts): Situation | null {
       narrowStops: built.includes('pilot') ? 0 : round(defect * K.narrowNow),
       lendCloses: round(close * K.lend),
       lendLess: Math.max(1, round(customers * READ.lendLess)),
-      handCloses: round(close * READ.handCloses),
+      handCloses: round(close * READ.handCloses * (trusts('ops') ? 0.5 : 1)),
+      handSlower: trusts('tech') ? 0 : 1,
+      slowTeam: doubts('tech') ? 1 : 0,
       promoCases: round(arrive * K.flood),
       promoTrials: round(customers * READ.promoTrials * K.bring),
       promoCost: Math.max(50000, round(x.costs / 2 / 10000) * 10000),
@@ -238,6 +251,8 @@ export function read(x: Facts): Situation | null {
       fixReach: K.fixNow === 0 ? 'later' : K.fixNow < 1 ? 'new' : '', lendWeak: K.lend <= 0.2 ? '1' : '',
       trade: x.sector, cause: String(Math.min(cause, causesIn(x.sector) - 1)), again: x.before?.seen ? '1' : '', city: x.city,
       ops: x.people.ops || '', opsRole: (x.roles?.ops || 'operations lead').toLowerCase(),
+      // what each lead says about the last fortnight, and whether they have stopped going out of their way
+      opsSaid: x.minds?.ops?.said || '', techSaid: x.minds?.tech?.said || '', opsDoubts: doubts('ops') ? '1' : '', techDoubts: doubts('tech') ? '1' : '',
       tech: x.people.tech || '', techRole: (x.roles?.tech || '').toLowerCase(),
       fund: x.investor?.n || '', account: x.account?.n || '', rival: x.rival?.n || '',
     },
@@ -300,13 +315,19 @@ export function opening(sit: Situation) {
   const t = trade(sit.w), w = sit.w, lines: { from: string; text: string }[] = [];
   const said = (name: string, role: string, fallback: string) => (!name ? fallback : /^Your /.test(name) ? name : role ? `${name}, ${role}` : name);
   // a problem the founder has already been told about and left is said again, as one that has not gone away
-  if (sit.cases.arrive.defect) lines.push({ from: said(w.ops, w.opsRole, 'Support'), text: (w.again ? 'It has not gone away. ' : '') + t.symptom });
+  // and each lead adds what they remember of the last fortnight, as something that happened, not as advice
+  const also = (x: string) => (x ? ' ' + x : '');
+  if (sit.cases.arrive.defect) lines.push({ from: said(w.ops, w.opsRole, 'Support'), text: (w.again ? 'It has not gone away. ' : '') + t.symptom + also(w.opsSaid) });
   if (sit.teams.some((x) => x.id === 'core'))
     lines.push({
       from: said(w.tech, w.techRole, t.team),
-      text: `The ${lower(t.team)} is free for the next fortnight.` + (sit.n.accountCount ? ` ${cap(w.account || 'your largest account')} wants ${t.account.ask} by Friday of week two.` : ''),
+      text: `The ${lower(t.team)} is free for the next fortnight.` + (sit.n.accountCount ? ` ${cap(w.account || 'your largest account')} wants ${t.account.ask} by Friday of week two.` : '') + also(w.techSaid),
     });
   const notes: string[] = [];
+  // a lead who has stopped going out of their way: said plainly, as the rest of the game says it of a person
+  const first = (name: string) => name.split(' ')[0];
+  if (w.opsDoubts && w.ops && !/^Your /.test(w.ops)) notes.push(`${first(w.ops)} does what the job asks, and no more.`);
+  if (w.techDoubts && w.tech && !/^Your /.test(w.tech)) notes.push(`${first(w.tech)} does what the job asks, and no more.`);
   if (sit.rival) notes.push(`${sit.rival.n} ${t.rival}.`);
   if (sit.meeting) notes.push(`${cap(sit.meeting.who)} will meet you next ${dayName(dayOf(sit.meeting.slot))}.` + (sit.meeting.promised ? ` Your last update promised the ${EVIDENCE(sit.meeting.promised, sit.w)} by then.` : ''));
   return { lines, notes };

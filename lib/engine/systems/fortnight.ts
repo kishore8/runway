@@ -92,6 +92,7 @@ function facts(): F.Facts {
     },
     roles: { ops: rn('ops'), tech: who.tech ? (who.tech.role === 'cofounder' ? 'Co-founder' : rn('eng')) : '' },
     standing: { ops: standing(who.ops), tech: standing(who.tech), fin: standing(who.fin) },
+    minds: { ops: mind(who.ops), tech: mind(who.tech), fin: mind(who.fin) },
     rival: S.rival?.n ? { n: S.rival.n, strength: Math.max(0, Math.min(1, S.rival.str ?? 0.4)) } : undefined,
     investor: inv,
     account: account && { id: account.id, n: account.n, share: account.share },
@@ -289,16 +290,24 @@ function close(sc: F.Scenario) {
  * What the named people take away from the fortnight. Each memory is in their own words, as the rest of the game keeps
  * them (p.mem), and moves their trust in the founder. Only people who are still here and were part of it remember it.
  */
-const MEMORY: { who: 'ops' | 'tech' | 'fin'; m: string; d: number; when: (did: (a: string) => F.Item | undefined, f: F.Fortnight) => boolean }[] = [
-  { who: 'ops', m: 'was trusted to make the customer calls alone', d: 4, when: (did) => did('call-customers')?.by === 'ops-lead' },
-  { who: 'ops', m: 'sat beside you on the customer calls', d: 2, when: (did) => !!did('call-customers') && !did('call-customers')!.by },
-  { who: 'ops', m: 'was left with the queue while you chased growth', d: -4, when: (did, f) => !did('lend-support') && !did('full-fix') && !did('narrow-fix') && (!!did('promotion') || !!did('big-account')) && f.open > f.sit.cases.open },
-  { who: 'tech', m: 'ran the fix without you looking over it', d: 5, when: (did) => did('full-fix')?.by === 'core' || did('narrow-fix')?.by === 'core' },
-  { who: 'tech', m: 'got two weeks to fix it properly', d: 4, when: (did) => !!did('full-fix') && !did('full-fix')!.by },
-  { who: 'tech', m: 'watched the fix wait while we chased growth', d: -5, when: (did, f) => f.known.includes('cause') && !did('full-fix') && !did('narrow-fix') && (!!did('promotion') || !!did('big-account')) },
-  { who: 'fin', m: 'took the investor review off your hands', d: 3, when: (did, f) => did('prepare-review')?.by === 'fin-lead' && !f.meet?.cold },
-  { who: 'fin', m: 'was sent alone to a meeting where something was missing', d: -4, when: (_did, f) => !!f.meet?.cold },
+const MEMORY: { who: 'ops' | 'tech' | 'fin'; m: string; d: number; say: [string, string]; when: (did: (a: string) => F.Item | undefined, f: F.Fortnight) => boolean }[] = [
+  { who: 'ops', m: 'was trusted to make the customer calls alone', d: 4, say: ['I made the calls myself last time.', 'I have made the calls myself twice now.'], when: (did) => did('call-customers')?.by === 'ops-lead' },
+  { who: 'ops', m: 'sat beside you on the customer calls', d: 2, say: ['We made those calls together last time.', 'We have made those calls together twice now.'], when: (did) => !!did('call-customers') && !did('call-customers')!.by },
+  { who: 'ops', m: 'was left with the queue while you chased growth', d: -4, say: ['Last time the queue was left to us.', 'Twice now the queue has been left to us.'], when: (did, f) => !did('lend-support') && !did('full-fix') && !did('narrow-fix') && (!!did('promotion') || !!did('big-account')) && f.open > f.sit.cases.open },
+  { who: 'tech', m: 'ran the fix without you looking over it', d: 5, say: ['The last fix was ours to run.', 'The last two fixes were ours to run.'], when: (did) => did('full-fix')?.by === 'core' || did('narrow-fix')?.by === 'core' },
+  { who: 'tech', m: 'got two weeks to fix it properly', d: 4, say: ['Last time we got the two weeks.', 'Twice now we have had the two weeks.'], when: (did) => !!did('full-fix') && !did('full-fix')!.by },
+  { who: 'tech', m: 'watched the fix wait while we chased growth', d: -5, say: ['We knew the cause last time, and the fix waited.', 'We have known the cause twice now, and the fix has waited twice.'], when: (did, f) => f.known.includes('cause') && !did('full-fix') && !did('narrow-fix') && (!!did('promotion') || !!did('big-account')) },
+  { who: 'fin', m: 'took the investor review off your hands', d: 3, say: ['I took the last review myself.', 'I have taken the last two reviews myself.'], when: (did, f) => did('prepare-review')?.by === 'fin-lead' && !f.meet?.cold },
+  { who: 'fin', m: 'was sent alone to a meeting where something was missing', d: -4, say: ['I was in that room alone last time, with something missing.', 'Twice now I have been in that room alone with something missing.'], when: (_did, f) => !!f.meet?.cold },
 ];
+const AGAIN = ', again';
+/** How a lead stands with the founder now, and what they say about the last fortnight they were part of. */
+function mind(p: any): F.Mind | undefined {
+  if (!p) return undefined;
+  const last = [...(p.mem || [])].reverse().find((e: any) => MEMORY.some((x) => e.m === x.m || e.m === x.m + AGAIN));
+  const x = last && MEMORY.find((y) => last.m === y.m || last.m === y.m + AGAIN);
+  return { trust: Math.round(p.trust ?? 50), ...(x ? { said: x.say[last.m.endsWith(AGAIN) ? 1 : 0] } : {}) };
+}
 function remember(sc: F.Scenario, cur: any) {
   const did = (a: string) => (cur.plan as F.Item[]).find((i) => i.a === a && i.st === 'done');
   const out: { n: string; m: string; d: number }[] = [];
@@ -307,9 +316,13 @@ function remember(sc: F.Scenario, cur: any) {
     const id = (cur.whoAt || cur.who)?.[x.who];
     const p = id && id === cur.who?.[x.who] && (S.ppl || []).find((q: any) => q.id === id && !q.gone);
     if (!p || out.some((o) => o.n === p.n) || !x.when(did, cur)) continue;
-    p.mem = (p.mem || []).concat({ mi: S.mi || 0, m: x.m, d: x.d }).slice(-6);
-    p.trust = Math.max(0, Math.min(100, (p.trust ?? 50) + x.d));
-    out.push({ n: p.n, m: x.m, d: x.d });
+    // the same thing a second time is not the same size: it is remembered as having happened again, and weighs enough
+    // for the person to bring it up themselves months later (the game's own "Because you…", core.ts)
+    const again = (p.mem || []).some((e: any) => e.m === x.m || e.m === x.m + AGAIN);
+    const m = again ? x.m + AGAIN : x.m, d = again ? Math.round(x.d * 2.5) : x.d;
+    p.mem = (p.mem || []).concat({ mi: S.mi || 0, m, d }).slice(-6);
+    p.trust = Math.max(0, Math.min(100, (p.trust ?? 50) + d));
+    out.push({ n: p.n, m, d });
   }
   return out;
 }
