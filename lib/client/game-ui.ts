@@ -16751,7 +16751,10 @@ function renderModal() {
             turfKit,
             becomeLine(becomeNow(), turfKit),
             W.on && W.real ? (W.goalDist > WIDEFROM ? 'Back to your campus' : 'See it in the city') : '',
-          )
+          ) +
+          // the map is where every founder meets the rival, so it is where the offer to buy them is made. (It was only
+          // under More → Challenges and extras → Compete with friends, which a guest cannot open.)
+          buyRivalHTML()
         : turfBattleHTML();
   else if (M.k === 'become')
     h = LM === M ? becomePage(becomeNow(), BEPICK, turfKit) : becomeChoice(becomeNow(), turfKit);
