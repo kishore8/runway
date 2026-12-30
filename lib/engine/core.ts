@@ -3811,7 +3811,8 @@ function chainAct(a: any) {
     t = CH.truth(st, i, S.seed),
     brk = c.o != null && chLock(st, c) > 0 ? Math.round(chBase() * 0.5) : 0,
     cost = Math.round(chBase() * t.setup) + brk;
-  if (S.cash < cost) return toast(`You need ${money(cost)} to sign this.`) || 'no cash';
+  // refused for money, like every other action that costs money: 'cash'
+  if (S.cash < cost) return toast(`You need ${money(cost)} to sign this.`) || 'cash';
   const was = c.o != null ? CH.truth(st, c.o, S.seed).n : '';
   if (cost) S.cash -= OUT(cost, 'event', `${st.t}: signed ${t.n}${brk ? ' (and broke the old contract)' : ''}`);
   c.o = i;
@@ -4025,7 +4026,7 @@ function aiAct(a: any) {
     if (S.aiTools && S.aiTools[r]) return 'done';
     if (st(r) < 1) return toast('There is nobody in this team yet.') || 'too few';
     const cost = Math.round(st(r) * roleSal(r));
-    if (S.cash < cost) return toast(`Training costs ${money(cost)}.`) || 'no cash';
+    if (S.cash < cost) return toast(`Training costs ${money(cost)}.`) || 'cash';
     S.cash -= OUT(cost, 'event', `Training ${rn(r)} to work with AI tools`);
     (S.aiTools = S.aiTools || {})[r] = 1;
     S.morale = clamp(S.morale + 2);
