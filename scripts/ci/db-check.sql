@@ -344,6 +344,10 @@ begin
   r := public.replace_game(u, 'season', true, null, '{"co":"Season"}', 'Season', 'saas', 'Pune', '2026-W53');
   if r->'retired' <> '[]'::jsonb or (select count(*) from public.games where user_id = u and status = 'active') <> 2 then raise exception 'a season company disturbed the main one: %', r; end if;
   if (select season from public.games where id = (r->>'id')::uuid) <> '2026-W53' then raise exception 'the season was not kept'; end if;
+  delete from public.games where user_id = u;
+  delete from public.profiles where id = u;
+  delete from auth.users where id = u;
+end $$;
 -- An ending pays out once and all together (041).
 do $$
 declare u uuid := '00000000-0000-0000-0000-0000000000b0'; g uuid; g2 uuid; ok boolean; p record; failed boolean;
