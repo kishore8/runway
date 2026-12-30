@@ -97,6 +97,21 @@ test('no business is held to a date it cannot meet: what an investor is owed by 
   const redesign = play(ev, [['full-fix', 0]]);
   assert.equal(redesign.meet!.kept, false);
   assert.match(U.receiptLine(redesign), /asked for the missing pilot results/);
+  // and the summary agrees with itself: the redesign is done, so nothing is said to be outstanding
+  const lines = U.carryLines(redesign).join(' ');
+  assert.equal(F.owing(redesign), undefined);
+  assert.match(lines, /The fund is no longer owed the pilot results: the whole fix is done\./);
+  assert.doesNotMatch(lines, /still lacks|still owed|now expects/);
+  assert.deepEqual(F.carry(redesign, U.actions(redesign)).filter((c) => c.id.startsWith('promise')).map((c) => c.id), ['promise-settled']);
+  // the same when nothing was promised and the fund only asked: asked on Wednesday, redesign done on Friday
+  const asked = play(read('ev', { investor: { id: 'i', n: 'the fund' } }), [['full-fix', 0]]);
+  assert.equal(asked.meet!.asked, 'pilot');
+  assert.equal(F.owing(asked), undefined);
+  assert.doesNotMatch(U.carryLines(asked).join(' '), /now expects|still lacks|still owed/);
+  // with nothing done it is still owed, and the summary says so once
+  const idle = F.untouched(U.SCENARIO, ev);
+  assert.equal(F.owing(idle), 'pilot');
+  assert.equal(U.carryLines(idle).filter((l) => /pilot results/.test(l)).join(' '), 'The fund still lacks the promised pilot results.');
   // once the pilot has run there is nothing more a redesign can show by a Wednesday, so nothing is asked for
   const after = read('ev', { ...owed, before: { ...owed.before, built: ['pilot'] } });
   assert.deepEqual(after.meeting, { slot: 14, who: 'the fund' });
