@@ -218,7 +218,8 @@ export function read(x: Facts): Situation | null {
     rival: x.rival && { n: x.rival.n, budget: round(x.costs * (0.5 + x.rival.strength)), weekCost: round(x.costs / 2), pull: Math.max(1, round(customers * READ.rivalPull * K.bite)) },
     n: {
       fixStops: round(defect * K.fixNow),
-      narrowStops: round(defect * K.narrowNow),
+      // a pilot that has already run is in the pilot stores already: running it again would stop nothing more
+      narrowStops: built.includes('pilot') ? 0 : round(defect * K.narrowNow),
       lendCloses: round(close * K.lend),
       lendLess: Math.max(1, round(customers * READ.lendLess)),
       handCloses: round(close * READ.handCloses),

@@ -2,8 +2,10 @@
 // a plan that reads the company (tests/fortnight-bots.ts). Whole games on the real engine, through the simulator's
 // own careful founder (tests/sim.ts), who differs between the three only in how the fortnight is played.
 //
-// Run: npm run fortnight:ways            10 seeds x 3 businesses x (3 ways + leaving it alone) = 120 games
-//      npm run fortnight:ways -- 2       2 seeds, for a quick look
+// Run: npm run fortnight:ways                  10 seeds x 3 businesses x (3 ways + leaving it alone) = 120 games
+//      npm run fortnight:ways -- 2             2 seeds, for a quick look
+//      npm run fortnight:ways -- 10 150 kinds  one business of each of the nine kinds: 360 games
+//      npm run fortnight:ways -- 10 19 kinds   the same, stopped after the first fortnight
 // It reports what happened. It asserts nothing about who should win, and nothing in the game forces a loss.
 import * as E from '../lib/engine/core.ts';
 import { play, type FortnightBot } from './sim.ts';
@@ -17,7 +19,7 @@ function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 export function game(seed: number, sector: string, way: Way, maxMi = 150) {
   const read = () => E.fortnightInfo();
   const bot: FortnightBot | undefined = way === 'random' ? randomBot(rnd(seed * 31 + 7), read) : way === 'growth' ? growthBot(read) : way === 'reader' ? readerBot(read) : undefined;
-  const seen = { n: 0, last: 0, kept: 0, missed: 0, handed: 0, open: 0, did: {} as Record<string, number>, trust: 0, memories: 0, at36: 0, at60: 0, direct: 0, spent: 0, trial: 0 };
+  const seen = { n: 0, last: 0, kept: 0, missed: 0, handed: 0, open: 0, did: {} as Record<string, number>, trust: 0, memories: 0, at36: 0, at60: 0, direct: 0, name: 0, spent: 0, trial: 0 };
   const r = play(seed, 'diligent', sector, 'Hyderabad', 2026, 'in', undefined, {
     fortnight: bot,
     maxMi,
@@ -32,6 +34,8 @@ export function game(seed: number, sector: string, way: Way, maxMi = 150) {
       const f = fn.last.f;
       // what this one fortnight did by itself: customers moved (as a share of the company), money spent, trial customers kept
       seen.direct += (100 * (fn.last.units || 0)) / Math.max(1, state.users);
+      // and what it did to what people say about the company (hype, out of 100)
+      seen.name += fn.last.hype || 0;
       seen.spent += f.spent / Math.max(1, f.sit.n.promoCost || 1);
       seen.trial += (100 * (fn.trial?.kept || 0)) / Math.max(1, state.users);
       if (f.meet?.kept === true) seen.kept++;
@@ -49,7 +53,9 @@ if (process.argv[1] && process.argv[1].endsWith('fortnight-ways.ts')) {
   // a month cap: `npm run fortnight:ways -- 10 19` stops every game after its first fortnight, when the companies the
   // three ways are playing are still identical, so the fortnight's own effect can be read without the rest of the game
   const cap = Number(process.argv[3] || 150);
-  const sectors = ['upi', 'coffee', 'saas'];
+  // which businesses: three by default; `kinds` plays one of each of the nine kinds of business (lib/engine/fortnight-kinds.ts)
+  const KINDS = ['saas', 'upi', 'qcom', 'skincare', 'coffee', 'ev', 'health', 'edtech', 'prop'];
+  const sectors = process.argv[4] === 'kinds' ? KINDS : (process.argv[4] || 'upi,coffee,saas').split(',');
   const out: ReturnType<typeof game>[] = [];
   for (const sector of sectors) for (let s = 0; s < seeds; s++) for (const way of WAYS) out.push(game(2000 + s, sector, way, cap));
   const avg = (l: number[]) => (l.length ? Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 10) / 10 : 0);
@@ -75,6 +81,13 @@ if (process.argv[1] && process.argv[1].endsWith('fortnight-ways.ts')) {
     const sum = (k: 'direct' | 'spent' | 'trial') => g.reduce((a, r) => a + r[k], 0);
     console.log(way.padEnd(8), `customers ${(sum('direct') / n).toFixed(2)}%`, `| offers paid ${(sum('spent') / n).toFixed(2)}`, `| trial kept ${(sum('trial') / n).toFixed(2)}%`, `| trust ${(g.reduce((a, r) => a + r.trust, 0) / n).toFixed(1)}`);
   }
+  console.log('\nthe same, by business: customers moved by one fortnight as % of the company, then the company’s name out of 100 (fortnights played)');
+  console.log('business'.padEnd(10), WAYS.slice(1).map((w) => w.padStart(24)).join(''));
+  for (const sector of sectors)
+    console.log(sector.padEnd(10), WAYS.slice(1).map((way) => {
+      const g = out.filter((r) => r.way === way && r.sector === sector), n = g.reduce((a, r) => a + r.n, 0);
+      return (n ? `${(g.reduce((a, r) => a + r.direct, 0) / n).toFixed(2)}%  ${(g.reduce((a, r) => a + r.name, 0) / n).toFixed(1)} (${n})` : '-').padStart(24);
+    }).join(''));
   console.log('\nwhat each way did, per fortnight played');
   for (const way of WAYS.slice(1)) {
     const g = out.filter((r) => r.way === way), n = g.reduce((a, r) => a + r.n, 0) || 1, did: Record<string, number> = {};

@@ -5,7 +5,7 @@
 import type { FortnightBot } from './sim.ts';
 
 type Tap = Parameters<FortnightBot>[1];
-type Opt = { id: string; cash: number; slots: number[]; item?: any; hand?: { slots: number[] } | null };
+type Opt = { id: string; t?: string; cash: number; slots: number[]; item?: any; hand?: { slots: number[] } | null };
 const open = (info: any, id: string): Opt | undefined => info.cur?.actions.find((a: Opt) => a.id === id && !a.item);
 /** While the fortnight runs a tap takes a moment to land: a bot, like a person, does not aim at the half-day already under way. */
 const soon = (info: any, slots: number[]) => (info.st === 'run' && !info.cur.hold ? slots.filter((s) => s > info.cur.at + 1) : slots);
@@ -55,8 +55,17 @@ export const growthBot = (read: Read): FortnightBot => (info, tap) => {
  * Reads the company first. Something owed, or a problem with a fix on offer, comes before growth. It spends on an
  * offer only when the bank can take it and the queue is not already growing, hands over what a lead can carry, and
  * tells an investor the truth about what it can still deliver.
+ *
+ * It also reads what kind of business this is, from the same words the player reads on the fix: where the whole fix
+ * "changes what you make from now on" or "reaches new orders first" it will not help this fortnight, so the founder
+ * hears the cause and pilots the narrow fix first, and does the whole fix the next time. It remembers only what a
+ * player would: that it has run the pilot for the problem in front of it.
  */
-export const readerBot = (read: Read): FortnightBot => (first, tap, state) => {
+export const readerBot = (read: Read): FortnightBot => {
+  const notes = { piloted: false };
+  return (first, tap, state) => readerTurn(read, notes, first, tap, state);
+};
+function readerTurn(read: Read, notes: { piloted: boolean }, first: any, tap: Tap, state: any) {
   let info = first;
   // it can still promise the fix only while the fix is something the company can build
   if (info.follow) return void tap({ do: info.cur ? (open(info, 'full-fix') ? 'recommit' : 'withdraw') : 'recommit' });
@@ -64,17 +73,22 @@ export const readerBot = (read: Read): FortnightBot => (first, tap, state) => {
     tap({ do: 'go' });
     info = read();
     // the narrow fix, if the team is still free for it; handed over if the founder's own time has gone
-    if (info?.cur) place(info, tap, 'narrow-fix', 'either');
+    if (info?.cur && place(info, tap, 'narrow-fix', 'either')) notes.piloted = true;
     return;
   }
   if (info.st !== 'plan') return;
   const c = info.cur;
-  const broken = !!open(info, 'full-fix');
+  const fix = open(info, 'full-fix'), broken = !!fix;
+  // the whole fix does little for the customers who already have the problem: pilot the narrow one first
+  const slow = !!fix && /from now on|new orders first/.test(fix.t || '') && !notes.piloted;
   const owes = !!c.meeting?.owes;
   const promo = open(info, 'promotion');
-  if (broken && (owes || !open(info, 'big-account'))) {
-    // the whole fix, started on Monday by the founder so it is there for the meeting
-    place(info, tap, 'full-fix');
+  if (slow) {
+    place(info, tap, 'call-customers');
+  } else if (broken && (owes || !open(info, 'big-account'))) {
+    // the whole fix, started on Monday by the founder so it is there for the meeting. Whatever comes after it is a
+    // new problem, with its own pilot to run
+    if (place(info, tap, 'full-fix')) notes.piloted = false;
   } else if (broken) {
     // an account is waiting too: hear the cause first, then fix it narrowly and keep the team's second week
     place(info, tap, 'call-customers', 'either');
@@ -84,4 +98,4 @@ export const readerBot = (read: Read): FortnightBot => (first, tap, state) => {
   // an offer brings people the support team must also answer: only with money to spare and a queue that is not growing
   if (promo && !broken && state.cash > promo.cash * 6) place(read(), tap, 'promotion');
   tap({ do: 'begin' });
-};
+}

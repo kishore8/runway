@@ -55,3 +55,40 @@ test('on identical companies, one fortnight read well moves customers more than 
   const moved = (way: 'growth' | 'reader') => ['upi', 'coffee', 'saas'].map((sector) => game(SEED, sector, way, 19)).reduce((n, r) => n + r.direct, 0);
   assert.ok(moved('reader') > moved('growth'), `reader ${moved('reader')} growth ${moved('growth')}`);
 });
+
+// One business of each of the nine kinds (lib/engine/fortnight-kinds.ts), each stopped after its first fortnights so the
+// ways are compared on the same company. `npm run fortnight:ways -- 10 19 kinds` prints the same over ten seeds.
+const KINDS = ['saas', 'upi', 'qcom', 'skincare', 'coffee', 'ev', 'health', 'edtech', 'prop'];
+const per = (r: ReturnType<typeof game>) => ({ customers: r.direct / (r.n || 1), name: r.name / (r.n || 1) });
+
+test('in every kind of business a fortnight is worth reading: the gap between reading the company and a fixed growth plan can be seen', () => {
+  for (const sector of KINDS) {
+    const reader = game(SEED, sector, 'reader', 19), growth = game(SEED, sector, 'growth', 19);
+    assert.equal(reader.errors + growth.errors, 0, sector);
+    assert.ok(reader.n >= 1 && growth.n >= 1, sector + ' played no fortnight');
+    const r = per(reader), g = per(growth), customers = r.customers - g.customers, name = r.name - g.name;
+    assert.ok(customers > 0 && name >= 0, `${sector}: reading the company is never worse on either: customers ${customers.toFixed(2)}, name ${name.toFixed(1)}`);
+    // either two in every hundred customers, or three points of the company's name: where customers cannot leave
+    // (a scooter already bought, a cream already used) it is the name that pays
+    assert.ok(customers >= 2 || name >= 3, `${sector}: too little at stake: customers ${customers.toFixed(2)}%, name ${name.toFixed(1)}`);
+    // and no single fortnight decides the company
+    assert.ok(customers <= 8 && name <= 10, `${sector}: too much at stake: customers ${customers.toFixed(2)}%, name ${name.toFixed(1)}`);
+  }
+});
+
+test('the reading bot learns the kind of business from the words on the fix, as a player does', () => {
+  // a scooter maker and a skincare brand: hear the cause and pilot the narrow fix first, then the whole fix the next time
+  for (const sector of ['ev', 'skincare']) {
+    const later = game(SEED, sector, 'reader', 45);
+    assert.ok(later.did['call-customers'] >= 1, sector + ': it hears the cause');
+    assert.ok(later.did['narrow-fix'] >= 1, sector + ': it pilots the narrow fix');
+    assert.ok(later.did['full-fix'] >= 1, sector + ': then the whole fix');
+    assert.ok(later.did['narrow-fix'] <= later.did['full-fix'] + 1, sector + ': a pilot is not run twice for the same problem');
+    assert.equal(later.errors, 0);
+  }
+  // a payments company and a roastery: the whole fix reaches everyone, so it starts on Monday
+  for (const sector of ['upi', 'coffee']) {
+    const r = game(SEED, sector, 'reader', 19);
+    assert.ok(r.did['full-fix'] >= 1 && !r.did['narrow-fix'], sector);
+  }
+});
