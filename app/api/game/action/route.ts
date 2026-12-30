@@ -87,7 +87,9 @@ export async function POST(req: Request) {
     // usually a background refresh saved first (the AI call above can take seconds): apply the same
     // actions once more on the fresh row, reusing the AI cards already paid for, instead of losing the tap
     const fresh = await sw.span('load', loadActive(user.id, slot)).catch(() => null);
-    if (fresh) {
+    // only on the same company. If the player started a new one in the meantime (another tab, a restart), the active
+    // row is now a different company, and these taps were not meant for it: they are dropped, and the page reloads.
+    if (fresh && fresh.id === row.id) {
       saveRow = fresh;
       r = applyAll(fresh.state);
       state = await sw.span('ai', resolveAi(user.id, r.state, r.events, now, { cards: cards.cards, replay: true }));
