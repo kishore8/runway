@@ -27,6 +27,8 @@ export function actions(f: Pick<Fortnight, 'sit' | 'known'>): ActionDef[] {
     id: 'call-customers',
     halfDays: 1,
     book: team('ops-lead') ? [{ team: 'ops-lead', withFounder: true }] : [],
+    // the operations lead can make the calls alone: their own queue goes unwatched while they do
+    hand: { team: 'ops-lead', close: n.handCloses || 0 },
     effects: [{ k: 'discover', fact: 'cause' }],
   });
   if (team('core') && ((sit.cases.arrive.defect || 0) > 0 || sit.meeting?.promised === 'fix'))
@@ -35,6 +37,8 @@ export function actions(f: Pick<Fortnight, 'sit' | 'known'>): ActionDef[] {
       halfDays: 2,
       book: [{ team: 'core', days: DAYS }],
       takes: 7,
+      // the tech lead can run it without the founder, a day slower: late for a Wednesday meeting
+      hand: { team: 'core', slower: 1 },
       effects: [{ k: 'prevent', cause: 'defect', n: n.fixStops || 0 }, { k: 'evidence', id: 'fix' }],
     });
   if (n.promoCost > 0)
@@ -61,6 +65,8 @@ export function actions(f: Pick<Fortnight, 'sit' | 'known'>): ActionDef[] {
       halfDays: team('fin-lead') ? 1 : 2,
       book: team('fin-lead') ? [{ team: 'fin-lead', withFounder: true }] : [],
       latest: sit.meeting.slot - 1,
+      // finance can prepare it alone; if something owed is missing, the investor notices who did not come to say so
+      ...(team('fin-lead') ? { hand: { team: 'fin-lead', cold: true } } : {}),
       effects: [{ k: 'prepare' }],
     });
   if (team('lend'))
@@ -69,6 +75,7 @@ export function actions(f: Pick<Fortnight, 'sit' | 'known'>): ActionDef[] {
       halfDays: 1,
       book: [{ team: 'lend', days: 5 }],
       takes: 5,
+      hand: { team: 'ops-lead', close: n.handCloses || 0 },
       effects: [{ k: 'close', n: n.lendCloses || 0, days: 5 }, { k: 'metric', key: 'less', n: -(n.lendLess || 0) }],
     });
   // a narrower fix, offered only once the founder has heard the cause from the customers who have it
@@ -79,19 +86,20 @@ export function actions(f: Pick<Fortnight, 'sit' | 'known'>): ActionDef[] {
       needs: 'cause',
       book: [{ team: 'core', days: 5 }],
       takes: 5,
+      hand: { team: 'core', slower: 1 },
       effects: [{ k: 'prevent', cause: 'defect', n: n.narrowStops || 0 }, { k: 'evidence', id: 'pilot' }],
     });
   return out;
 }
 
 const SIZES = {
-  fixStops: 40, narrowStops: 25, lendCloses: 40, lendLess: 20,
+  fixStops: 40, narrowStops: 25, lendCloses: 40, lendLess: 20, handCloses: 10,
   promoCases: 40, promoTrials: 160, promoCost: 300000, accountCases: 30, accountCount: 80,
 };
 const TEAMS = [
-  { id: 'core', n: 'Engineering team', lead: 'Kabir' },
-  { id: 'ops-lead', n: 'Operations lead', lead: 'Ananya' },
-  { id: 'fin-lead', n: 'Finance lead', lead: 'Meera' },
+  { id: 'core', n: 'Engineering team', lead: 'Kabir', standing: true },
+  { id: 'ops-lead', n: 'Operations lead', lead: 'Ananya', standing: true },
+  { id: 'fin-lead', n: 'Finance lead', lead: 'Meera', standing: true },
   { id: 'lend', n: 'Onboarding staff' },
 ];
 const NAMES = { trade: 'upi', ops: 'Ananya', opsRole: 'operations lead', tech: 'Kabir', techRole: 'CTO', fund: 'the fund', account: 'the retail chain', rival: 'A rival', city: 'Hyderabad' };
@@ -144,6 +152,7 @@ export const READ = {
   /** two people lent to support for a week close this share more, and sign this share fewer new customers */
   lendCloses: 0.4,
   lendLess: 0.01,
+  handCloses: 0.1,
   /** an offer: the problems it brings, the people it brings, and how many a rival takes in a week */
   promoCases: 0.5,
   promoTrials: 0.8,
@@ -174,10 +183,10 @@ export function read(x: Facts): Situation | null {
   // a fortnight is worth the founder's attention when something pulls against something else: a problem with an unfound
   // cause, something owed, or an account asking for the team. Without one of those there is nothing to plan
   if (!defect && !x.account && x.before?.owed?.what !== 'fix') return null;
-  const teams = [{ id: 'core', n: t.team, lead: x.people.tech }];
-  if (x.people.ops) teams.push({ id: 'ops-lead', n: x.roles?.ops || 'Operations lead', lead: x.people.ops });
-  if (x.people.fin) teams.push({ id: 'fin-lead', n: 'Finance lead', lead: x.people.fin });
-  if ((x.staff.rep || 0) >= 2) teams.push({ id: 'lend', n: cap(t.lend), lead: undefined });
+  const teams: Situation['teams'] = [{ id: 'core', n: t.team, lead: x.people.tech, standing: !!x.standing?.tech }];
+  if (x.people.ops) teams.push({ id: 'ops-lead', n: x.roles?.ops || 'Operations lead', lead: x.people.ops, standing: !!x.standing?.ops });
+  if (x.people.fin) teams.push({ id: 'fin-lead', n: 'Finance lead', lead: x.people.fin, standing: !!x.standing?.fin });
+  if ((x.staff.rep || 0) >= 2) teams.push({ id: 'lend', n: cap(t.lend) });
   const count = x.account ? Math.max(2, round(customers * Math.min(0.6, x.account.share) * READ.accountGrows)) : 0;
   const owed = x.before?.owed?.what === 'fix';
   return {
@@ -195,6 +204,7 @@ export function read(x: Facts): Situation | null {
       narrowStops: round(defect * 0.625),
       lendCloses: round(close * READ.lendCloses),
       lendLess: Math.max(1, round(customers * READ.lendLess)),
+      handCloses: round(close * READ.handCloses),
       promoCases: round(arrive * READ.promoCases),
       promoTrials: round(customers * READ.promoTrials),
       promoCost: Math.max(50000, round(x.costs / 2 / 10000) * 10000),
@@ -226,7 +236,7 @@ export function outcome(f: Fortnight): Outcome & { parts: Record<string, number>
     trial: { n: m.trial || 0, kept: kept * READ.unitsPerTrial },
     behind,
     /** how the fund's view of the company moves: a kept promise and a prepared review help, a missing one costs */
-    fund: f.meet ? (f.meet.kept === false ? -8 : f.meet.kept ? 6 : 0) + (f.meet.prepared ? 3 : -2) : 0,
+    fund: f.meet ? (f.meet.kept === false ? -8 : f.meet.kept ? 6 : 0) + (f.meet.prepared ? 3 : -2) + (f.meet.cold ? -3 : 0) : 0,
     account: asked ? f.plan.some((i) => i.a === 'big-account' && i.st === 'done') : null,
     open: f.open,
   };
@@ -303,7 +313,7 @@ export function carryLines(f: Fortnight) {
   if (f.meet?.asked) out.push(`${cap(f.sit.meeting!.who)} now expects the ${short(t)} at the next review.`);
   const days = f.plan.filter((i) => i.st !== 'void').flatMap((i) => (defs.find((d) => d.id === i.a)?.book || []).filter((b) => b.team === 'core' && 'days' in b).map((b: any) => b.days as number));
   if (f.sit.teams.some((x) => x.id === 'core') && days.reduce((a, b) => a + b, 0) === 5) out.push(`The ${lower(t.team)} has one week free.`);
-  if (m.toRival) out.push(`${m.toRival} ${t.trial} went to ${lower(f.sit.rival?.n || 'a rival')}.`);
+  if (m.toRival) out.push(`${m.toRival} ${t.trial} went to ${(f.sit.rival?.n || 'a rival').replace(/^A /, 'a ')}.`);
   if (f.sit.meeting?.promised && !did('full-fix') && did('narrow-fix')) out.push(`The ${short(t)} is still owed.`);
   return out;
 }

@@ -27,26 +27,40 @@ export function fortnightStrip(v: any, { esc }: Kit) {
   return `<button type="button" class="tf-strip fn-strip${hot ? ' hot' : ''}" data-act="fortnightOpen"><span class="tf-say">${say}</span><span class="tf-go">${go}</span></button>`;
 }
 
-function option(a: any, c: any, picked: string, { esc, money }: Kit) {
+/** Which option is being placed on the calendar. A trailing "+" means it is being handed to the lead. */
+const placing = (picked: string) => ({ id: picked.replace(/\+$/, ''), handing: picked.endsWith('+') });
+
+function option(a: any, c: any, pickedRaw: string, { esc, money }: Kit) {
+  const { id: picked, handing } = placing(pickedRaw);
   const takes = [halfDays(a.halfDays), ...a.with, ...(a.cash ? [money(a.cash)] : [])].map(esc).join(' · ');
   const sides = `<span class="fn-for"><b>For</b> ${a.pro.map(esc).join(', ')}</span><span class="fn-against"><b>Against</b> ${a.con.map(esc).join(', ')}</span>`;
   let foot = '';
+  // handing it over is its own choice, with its own cost: it is said in words under the option it belongs to
+  const handed = a.hand
+    ? `<span class="fn-hand"><span class="fn-hand-k">Or ${esc(a.hand.to)} does it without you</span><span class="fn-sides"><span class="fn-for"><b>For</b> your own time</span><span class="fn-against"><b>Against</b> ${a.hand.con.map(esc).join(', ')}</span></span>${
+        a.hand.slots.length
+          ? picked === a.id && handing
+            ? ''
+            : `<button type="button" class="btn alt sm" data-act="fnPick" data-v="${esc(a.id)}+">Hand it over</button>`
+          : `<span class="fn-no">${esc(a.hand.why)}</span>`
+      }</span>`
+    : '';
   if (a.item)
-    foot = `<span class="fn-on">${a.item.st === 'set' ? 'Starts ' + esc(slotName(a.item.s)) : a.item.st === 'on' ? 'Under way' : 'Done'}</span>${
+    foot = `<span class="fn-on">${a.item.by ? esc(a.item.by) + ' has it. ' : ''}${a.item.st === 'set' ? 'Starts ' + esc(slotName(a.item.s)) : a.item.st === 'on' ? 'Under way' : 'Done'}</span>${
       a.item.st === 'set' ? `<button type="button" class="btn alt sm" data-act="fnDrop" data-v="${esc(a.id)}">Take off</button>` : ''
     }`;
-  else if (a.slots.length)
-    foot =
-      picked === a.id
-        ? '<span class="fn-on">Pick a half-day on the calendar</span><button type="button" class="btn alt sm" data-act="fnPick" data-v="">Not now</button>'
-        : `<button type="button" class="btn sm" data-act="fnPick" data-v="${esc(a.id)}">Choose when</button>`;
+  else if (picked === a.id)
+    foot = `<span class="fn-on">${handing ? `Pick when ${esc(a.hand?.to || 'they')} starts` : 'Pick a half-day on the calendar'}</span><button type="button" class="btn alt sm" data-act="fnPick" data-v="">Not now</button>`;
+  else if (a.slots.length) foot = `<button type="button" class="btn sm" data-act="fnPick" data-v="${esc(a.id)}">Choose when</button>`;
   else if (a.why)
     foot = `<span class="fn-no">${esc(a.why)}${a.blockedBy.map((b: any) => ` ${esc(b.n)} has them for ${days(b.from, b.to)}.`).join('')}</span>`;
-  return `<li class="fn-opt${a.item ? ' on' : ''}${picked === a.id ? ' picking' : ''}"><b>${esc(a.n)}</b><span class="fn-t">${esc(a.t)}</span><span class="fn-takes">${takes}</span><span class="fn-sides">${sides}</span><span class="fn-foot">${foot}</span></li>`;
+  return `<li class="fn-opt${a.item ? ' on' : ''}${picked === a.id ? ' picking' : ''}"><b>${esc(a.n)}</b><span class="fn-t">${esc(a.t)}</span><span class="fn-takes">${takes}</span><span class="fn-sides">${sides}</span><span class="fn-foot">${foot}</span>${a.item ? '' : handed}</li>`;
 }
 
-function calendar(c: any, picked: string, { esc }: Kit) {
-  const free = new Set<number>(c.actions.find((a: any) => a.id === picked)?.slots || []);
+function calendar(c: any, pickedRaw: string, { esc }: Kit) {
+  const { id: picked, handing } = placing(pickedRaw);
+  const chosen = c.actions.find((a: any) => a.id === picked);
+  const free = new Set<number>((handing ? chosen?.hand?.slots : chosen?.slots) || []);
   const cell = (s: number) => {
     const what = c.calendar[s], past = s < c.at, meet = c.meeting?.slot === s;
     const label = `${slotName(s)}${what ? ': ' + what : ''}${meet ? ': meeting with ' + c.meeting.who : ''}`;
@@ -60,8 +74,7 @@ function calendar(c: any, picked: string, { esc }: Kit) {
       .map((half) => `<span class="fn-half">${half ? 'pm' : 'am'}</span>${DAYS.map((_, d) => cell(w * 10 + d * 2 + half)).join('')}`)
       .join('')}</div>`;
   const teams = c.teams.filter((t: any) => t.booked.length).map((t: any) => `<li><b>${esc(t.n)}</b> ${t.booked.map((b: any) => `${esc(b.n)}, ${days(b.from, b.to)}`).join('; ')}</li>`).join('');
-  const placing = c.actions.find((a: any) => a.id === picked);
-  return `${placing ? `<p class="fn-placing" role="status">When do you start: <b>${esc(placing.n)}</b>?</p>` : ''}<div class="fn-cal" role="group" aria-label="Your two weeks">${week(0)}${week(1)}</div>${teams ? `<ul class="fn-teams">${teams}</ul>` : ''}`;
+  return `${chosen ? `<p class="fn-placing" role="status">${handing ? `When does ${esc(chosen.hand?.to || 'the lead')} start` : 'When do you start'}: <b>${esc(chosen.n)}</b>?</p>` : ''}<div class="fn-cal" role="group" aria-label="Your two weeks">${week(0)}${week(1)}</div>${teams ? `<ul class="fn-teams">${teams}</ul>` : ''}`;
 }
 
 function receipt(last: any, { esc, money }: Kit) {
@@ -71,7 +84,8 @@ function receipt(last: any, { esc, money }: Kit) {
         `<tr><th scope="row">${esc(r.n)}</th><td>${r.n === 'Money spent' ? esc(money(r.v)) : r.v}</td><td class="fn-days">${r.days.map((d: any) => `${DAYS[(d.day - 1) % 5]} ${d.day <= 5 ? 1 : 2}: ${r.n === 'Money spent' ? esc(money(d.n)) : d.n}`).join(' · ')}</td></tr>`,
     )
     .join('');
-  return `<p class="fn-receipt">${esc(last.line)}</p>${last.carry.length ? `<ul class="fn-carry">${last.carry.map((l: string) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}<details class="fn-numbers"><summary>The numbers, day by day</summary><table><tbody>${rows}</tbody></table></details>`;
+  const people = (last.people || []).map((p: any) => `<li><b>${esc(p.n)}</b> ${esc(p.m)}.</li>`).join('');
+  return `<p class="fn-receipt">${esc(last.line)}</p>${people ? `<ul class="fn-people" aria-label="What your people will remember">${people}</ul>` : ''}${last.carry.length ? `<ul class="fn-carry">${last.carry.map((l: string) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}<details class="fn-numbers"><summary>The numbers, day by day</summary><table><tbody>${rows}</tbody></table></details>`;
 }
 
 export function fortnightPage(v: any, picked: string, kit: Kit) {
@@ -96,7 +110,7 @@ export function fortnightPage(v: any, picked: string, kit: Kit) {
     ? `<section class="fn-found"><small>${esc(c.hold.from)}</small><p>“${esc(c.hold.text)}”</p><button type="button" class="btn" data-act="fnGo">Carry on</button></section>`
     : '';
   // once it is running, what can no longer be done is one short line, not a card each
-  const out = plan ? [] : c.actions.filter((a: any) => !a.item && !a.slots.length);
+  const out = plan ? [] : c.actions.filter((a: any) => !a.item && !a.slots.length && !a.hand?.slots.length);
   const leftOut = out.length ? `<p class="fn-no">Not this fortnight: ${out.map((a: any) => esc(a.n)).join('; ')}.</p>` : '';
   const freeHalf = c.halfDays - c.used;
   const dots = Array.from({ length: c.halfDays }, (_, i) => `<i class="${i < c.used ? 'used' : ''}"></i>`).join('');
@@ -106,7 +120,7 @@ export function fortnightPage(v: any, picked: string, kit: Kit) {
  }</div>
  ${calendar(c, picked, kit)}
  ${c.voided.length ? `<p class="fn-no">${c.voided.map((n: string) => esc(n) + ' did not start: the money was not there.').join(' ')}</p>` : ''}
- <ul class="fn-opts">${c.actions.filter((a: any) => plan || a.item || a.slots.length).map((a: any) => option(a, c, picked, kit)).join('')}</ul>${leftOut}
+ <ul class="fn-opts">${c.actions.filter((a: any) => plan || a.item || a.slots.length || a.hand?.slots.length).map((a: any) => option(a, c, picked, kit)).join('')}</ul>${leftOut}
  <div class="fn-end">${
    plan
      ? `<button type="button" class="btn" data-act="fnBegin">Begin the fortnight</button><span class="muted">Time you leave free stays free. You can add work to days that have not come yet.</span>`

@@ -30,11 +30,21 @@ export const GAP = 5;
 const FUND_ANSWER = { recommit: { fund: 2, morale: -2 }, withdraw: { fund: -6, boardConf: -2 } };
 
 const scenario = (id?: string) => SCENARIOS.find((x) => (id ? x.id === id : x.fits(S.sector)));
-const person = (...roles: string[]) => (S.ppl || []).find((p: any) => roles.includes(p.role) && !p.gone);
+const person = (...roles: string[]) => {
+  for (const r of roles) {
+    const p = (S.ppl || []).find((x: any) => x.role === r && !x.gone);
+    if (p) return p;
+  }
+};
+/** The three people a fortnight can name: who runs operations, who speaks for the core team, who keeps the books. */
+const leads = () => ({ ops: person('ops'), tech: person('eng', 'cofounder'), fin: person('cfo', 'fin') });
+/** Months here and trust before the founder can hand somebody work and walk away. A co-founder always can. */
+export const STANDING = { months: 3, trust: 50 };
+const standing = (p: any) => !!p && (p.role === 'cofounder' || ((S.mi || 0) - (p.mi || 0) >= STANDING.months && (p.trust ?? 50) >= STANDING.trust));
 const investor = () => (S.fr?.inv || []).find((x: any) => ['asked', 'meeting', 'partner'].includes(x.st));
 
 function facts(): F.Facts {
-  const N: any = opsNow(), inv = investor(), b = S.fn?.before;
+  const N: any = opsNow(), inv = investor(), b = S.fn?.before, who = leads();
   const account = (S.accts || []).filter((a: any) => a.want).sort((x: any, y: any) => y.share - x.share)[0];
   const staff: Record<string, number> = {};
   for (const r of ['eng', 'sup', 'rep', 'ops', 'fin', 'cfo', 'mkt']) staff[r] = st(r) + (r === 'eng' ? S.team || 0 : 0);
@@ -48,11 +58,12 @@ function facts(): F.Facts {
     staff,
     city: S.city,
     people: {
-      ops: person('ops')?.n || (staff.ops ? `Your ${String(rn('ops')).toLowerCase()}` : undefined),
-      tech: person('eng', 'cofounder')?.n,
-      fin: person('cfo', 'fin')?.n || (staff.cfo || staff.fin ? 'Your finance lead' : undefined),
+      ops: who.ops?.n || (staff.ops ? `Your ${String(rn('ops')).toLowerCase()}` : undefined),
+      tech: who.tech?.n,
+      fin: who.fin?.n || (staff.cfo || staff.fin ? 'Your finance lead' : undefined),
     },
-    roles: { ops: rn('ops'), tech: person('eng') ? rn('eng') : person('cofounder') ? 'Co-founder' : '' },
+    roles: { ops: rn('ops'), tech: who.tech ? (who.tech.role === 'cofounder' ? 'Co-founder' : rn('eng')) : '' },
+    standing: { ops: standing(who.ops), tech: standing(who.tech), fin: standing(who.fin) },
     rival: S.rival?.n ? { n: S.rival.n, strength: Math.max(0, Math.min(1, S.rival.str ?? 0.4)) } : undefined,
     investor: inv && { id: inv.id, n: INVD(inv.id)?.n || 'the fund' },
     account: account && { id: account.id, n: account.n, share: account.share },
@@ -87,8 +98,11 @@ export function fortnightMonth() {
   if (!sc || (fn && mi - (fn.at ?? -99) < GAP)) return;
   const x = facts(), sit = sc.read(x);
   if (!sit) return;
-  const inv = investor();
-  S.fn = { ...(fn || { n: 0 }), cur: { ...F.open(sc.id, sit), st: 'plan', t: 0, mi, applied: 0, inv: inv?.id, acct: x.account?.id } };
+  const inv = investor(), who = leads();
+  S.fn = {
+    ...(fn || { n: 0 }),
+    cur: { ...F.open(sc.id, sit), st: 'plan', t: 0, mi, applied: 0, inv: inv?.id, acct: x.account?.id, who: { ops: who.ops?.id, tech: who.tech?.id, fin: who.fin?.id } },
+  };
   if (!QUIET) toast('Two weeks to plan');
 }
 
@@ -157,11 +171,38 @@ function close(sc: F.Scenario) {
   };
   fn.n = (fn.n || 0) + 1;
   fn.at = S.mi || 0;
-  fn.last = { mi: S.mi || 0, f: cur, units };
+  fn.last = { mi: S.mi || 0, f: cur, units, people: remember(sc, cur) };
   delete fn.cur;
   recordPage('fortnight-' + fn.n, 'Two weeks', line);
   log(line);
   if (!QUIET) toast('The fortnight is over');
+}
+
+/**
+ * What the named people take away from the fortnight. Each memory is in their own words, as the rest of the game keeps
+ * them (p.mem), and moves their trust in the founder. Only people who are still here and were part of it remember it.
+ */
+const MEMORY: { who: 'ops' | 'tech' | 'fin'; m: string; d: number; when: (did: (a: string) => F.Item | undefined, f: F.Fortnight) => boolean }[] = [
+  { who: 'ops', m: 'was trusted to make the customer calls alone', d: 4, when: (did) => did('call-customers')?.by === 'ops-lead' },
+  { who: 'ops', m: 'sat beside you on the customer calls', d: 2, when: (did) => !!did('call-customers') && !did('call-customers')!.by },
+  { who: 'ops', m: 'was left with the queue while you chased growth', d: -4, when: (did, f) => !did('lend-support') && !did('full-fix') && !did('narrow-fix') && (!!did('promotion') || !!did('big-account')) && f.open > f.sit.cases.open },
+  { who: 'tech', m: 'ran the fix without you looking over it', d: 5, when: (did) => did('full-fix')?.by === 'core' || did('narrow-fix')?.by === 'core' },
+  { who: 'tech', m: 'got two weeks to fix it properly', d: 4, when: (did) => !!did('full-fix') && !did('full-fix')!.by },
+  { who: 'tech', m: 'watched the fix wait while we chased growth', d: -5, when: (did, f) => f.known.includes('cause') && !did('full-fix') && !did('narrow-fix') && (!!did('promotion') || !!did('big-account')) },
+  { who: 'fin', m: 'took the investor review off your hands', d: 3, when: (did, f) => did('prepare-review')?.by === 'fin-lead' && !f.meet?.cold },
+  { who: 'fin', m: 'was sent alone to a meeting where something was missing', d: -4, when: (_did, f) => !!f.meet?.cold },
+];
+function remember(sc: F.Scenario, cur: any) {
+  const did = (a: string) => (cur.plan as F.Item[]).find((i) => i.a === a && i.st === 'done');
+  const out: { n: string; m: string; d: number }[] = [];
+  for (const x of MEMORY) {
+    const p = cur.who?.[x.who] && (S.ppl || []).find((q: any) => q.id === cur.who[x.who] && !q.gone);
+    if (!p || out.some((o) => o.n === p.n) || !x.when(did, cur)) continue;
+    p.mem = (p.mem || []).concat({ mi: S.mi || 0, m: x.m, d: x.d }).slice(-6);
+    p.trust = Math.max(0, Math.min(100, (p.trust ?? 50) + x.d));
+    out.push({ n: p.n, m: x.m, d: x.d });
+  }
+  return out;
 }
 
 /** The fund asked for something that was promised and did not come. The founder says what happens now. */
@@ -182,7 +223,7 @@ function answerFund(k: 'recommit' | 'withdraw', late = false) {
 }
 
 /** Every change the founder makes to the fortnight. Returns why it was refused, or nothing. */
-export function fortnightAct(a: { do?: string; a?: string; s?: number; rev?: number }) {
+export function fortnightAct(a: { do?: string; a?: string; s?: number; rev?: number; by?: number }) {
   const fn = S.fn, cur = fn?.cur;
   if (a.do === 'recommit' || a.do === 'withdraw') return fn?.follow && (S.mi || 0) >= fn.follow.at ? answerFund(a.do) : 'not now';
   if (!cur) return 'no fortnight';
@@ -191,7 +232,7 @@ export function fortnightAct(a: { do?: string; a?: string; s?: number; rev?: num
   if (a.rev !== cur.rev) return REFUSED.stale;
   const cash = Math.max(0, Math.floor(S.cash)), defs = sc.actions(cur);
   let r: F.Answer;
-  if (a.do === 'add') r = F.schedule(cur, defs, { a: String(a.a), s: a.s, rev: cur.rev }, cash);
+  if (a.do === 'add') r = F.schedule(cur, defs, { a: String(a.a), s: a.s, rev: cur.rev, by: !!a.by }, cash);
   else if (a.do === 'move') r = F.reschedule(cur, defs, { a: String(a.a), s: a.s, rev: cur.rev }, cash);
   else if (a.do === 'drop') r = F.unschedule(cur, { a: String(a.a), rev: cur.rev });
   else if (a.do === 'go') r = F.resume(cur, cur.rev);
@@ -205,6 +246,7 @@ export const REFUSED: Record<F.Refusal, string> = {
   locked: 'You do not know enough to ask for this yet.', time: 'You have no half-days left.', busy: 'You are already somewhere else that half-day.',
   short: 'The team would not finish inside the fortnight.', booked: 'That team is already booked then.',
   cash: 'There is not enough money in the bank for it.', started: 'It has already started.', hold: 'Read what you found first.',
+  'cannot-hand': 'This one needs you.', 'no-lead': 'Nobody has been here long enough to take this from you.', handed: 'You have already handed one thing over this fortnight.',
 };
 
 /** Everything the screen needs, and nothing it should not show: no sizes, no chances, nothing not yet found out. */
@@ -229,20 +271,29 @@ export function fortnightInfo() {
       // what was just found is read first: the work it opens is offered after that
       actions: defs.filter((d) => !f.hold || d.needs !== f.hold.fact).map((d) => {
         const item = f.plan.find((i: F.Item) => i.a === d.id && i.st !== 'void');
-        const slots = item || f.done || f.hold ? [] : Array.from({ length: F.SLOTS }, (_, s) => s).filter((s) => F.check(f, defs, d.id, s, cash).ok);
+        const every = Array.from({ length: F.SLOTS }, (_, s) => s);
+        const slots = item || f.done || f.hold ? [] : every.filter((s) => F.check(f, defs, d.id, s, cash).ok);
+        // handing it to the lead: who, when they could start, and what it costs, in words
+        const lead = d.hand && f.sit.teams.find((t: F.Team) => t.id === d.hand!.team);
+        const hand = !d.hand || !lead?.lead || /^Your /.test(lead.lead) || item || f.done || f.hold ? null : {
+          to: lead.lead,
+          slots: every.filter((s) => F.check(f, defs, d.id, s, cash, true).ok),
+          why: REFUSED[(F.check(f, defs, d.id, Math.max(f.at, 0), cash, true) as any).why as F.Refusal] || '',
+          con: [d.hand.close ? `${sc.words.cases(w)} left open while they are away` : '', d.hand.slower ? 'it lands a day later' : '', d.hand.cold ? 'you are not in the room if something is missing' : ''].filter(Boolean),
+        };
         // why it cannot go anywhere: the reason that says most, of those the remaining half-days give
         const refusals = item || slots.length || f.done || f.hold ? [] : Array.from({ length: F.SLOTS - f.at }, (_, k) => F.check(f, defs, d.id, f.at + k, cash));
         const first = (['time', 'cash', 'booked', 'short', 'late', 'busy'] as const).map((why) => refusals.find((r) => !r.ok && r.why === why)).find(Boolean) || refusals[0] || null;
         return {
           id: d.id, ...sc.words.action[d.id](w), halfDays: d.halfDays, cash: d.cash || 0,
           with: (d.book || []).map((b) => team(b.team) + ('days' in b ? (b.days >= F.DAYS ? ' for both weeks' : b.days === 5 ? ' for one week' : ` for ${b.days} days`) : '')),
-          slots, item: item && { s: item.s, st: item.st, end: F.doneSlot(item.s, d) },
+          slots, hand, item: item && { s: item.s, st: item.st, end: F.doneSlot(item.s, d, !!item.by), by: item.by ? f.sit.teams.find((t: F.Team) => t.id === item.by)?.lead || '' : '' },
           why: first && !first.ok ? REFUSED[first.why] : '',
           blockedBy: first && !first.ok && first.team ? F.bookings(f, defs).filter((b) => b.team === first.team).map((b) => ({ n: name(b.a), from: b.from, to: b.to })) : [],
         };
       }),
       calendar: Array.from({ length: F.SLOTS }, (_, s) => {
-        const i = f.plan.find((x: F.Item) => x.st !== 'void' && D[x.a] && x.s <= s && s < x.s + D[x.a].halfDays);
+        const i = f.plan.find((x: F.Item) => x.st !== 'void' && !x.by && D[x.a] && x.s <= s && s < x.s + D[x.a].halfDays);
         return i ? sc.words.action[i.a](w).s : '';
       }),
       teams: f.sit.teams.map((t: F.Team) => ({ id: t.id, n: team(t.id), booked: F.bookings(f, defs).filter((b) => b.team === t.id && !b.slots).map((b) => ({ n: name(b.a), from: b.from, to: b.to })) })),
@@ -256,6 +307,7 @@ export function fortnightInfo() {
     carry: sc.words.carry(fn.last.f),
     units: fn.last.units,
     numbers: receiptRows(sc, fn.last.f),
+    people: fn.last.people || [],
   };
   const what = fn.follow && ((fn.last && sc.words.evidence(fn.follow.what, fn.last.f.sit.w)) || fn.follow.what);
   return {
@@ -287,6 +339,7 @@ function receiptRows(sc: F.Scenario, f: F.Fortnight) {
     { n: 'Open at the end', v: r.open.n, days: [] },
   ];
   if (r.prevented.n) rows.splice(2, 0, { n: 'Never arrived, because of what you fixed', v: r.prevented.n, days: days(r.prevented.from) });
+  if (r.handed.n) rows.splice(rows.length - 1, 0, { n: 'Not closed, because a lead was doing your part', v: r.handed.n, days: days(r.handed.from) });
   if (r.spent.n) rows.push({ n: 'Money spent', v: r.spent.n, days: days(r.spent.from) });
   return rows;
 }
