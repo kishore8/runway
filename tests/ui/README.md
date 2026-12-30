@@ -12,6 +12,22 @@ deployment.
 
 Needs esbuild and Playwright with Chrome.
 
+## A whole game, start to ending
+
+`whole-game.py` plays one company in Chrome from the first screen to its ending (or carries a saved company on), at
+a desktop or a phone size, and checks every screen it lands on. The browser's clock is stepped by hand, so ten years
+of play take about twelve minutes.
+
+    tests/ui/build.sh /tmp/ui && (cd /tmp/ui && python3 -m http.server 8765 &)
+    python3 tests/ui/whole-game.py http://127.0.0.1:8765 /tmp/wg 390            # a new company on a phone
+    node --experimental-strip-types --import ./tests/setup.ts tests/ui/make-e2e-states.ts /tmp/ui
+    python3 tests/ui/whole-game.py http://127.0.0.1:8765 /tmp/wg 1280 7 120 careful e_hq_early.json
+
+It reports page and console errors, broken text, sideways scrolling and text off the screen, and counts the cards the
+game raised per month (the interruptions), apart from the screens the player opened. It writes `report.json`, the taps
+it made (`trail.txt`) and a picture of each new screen. The server is the harness's fake one and the 3D city is a
+stub: this checks the screens and the engine together, not the deployed site.
+
 ## City shots: the real 3D city
 
 The harness above cannot see the city. `REAL3D=1` builds the same page with the real three.js, and
