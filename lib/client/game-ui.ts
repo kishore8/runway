@@ -17184,7 +17184,7 @@ function nextCameo() {
   }, 5200);
 }
 /* a celebration waits until the open sheet is closed, so it never covers what you are reading */
-type Milestone = { k: string; title: string; sub?: string };
+type Milestone = { k: string; title: string; sub?: string; loss?: number };
 const CELQ: Milestone[] = [];
 let activeMilestone: Milestone | null = null;
 let awardTimer: ReturnType<typeof setTimeout> | undefined;
@@ -17192,14 +17192,26 @@ function awardArt(k: string) {
   const network = ['abroad', 'global', 'venture'].includes(k);
   const growth = ['arr', 'users', 'team', 'goal', 'rank'].includes(k);
   const deal = ['acq', 'merge', 'exit', 'priv', 'spin', 'rebrand'].includes(k);
-  const label = network ? 'Expansion' : growth ? 'Growth' : deal ? 'Ownership' : 'Company milestone';
-  const mark = network
-    ? 'M8 24H40 M24 8C12 14 12 34 24 40C36 34 36 14 24 8 M24 8A16 16 0 1 1 23.99 8'
-    : growth
-      ? 'M9 35L20 23L26 29L39 12M28 12H39V23'
-      : deal
-        ? 'M23 11H10V30H23 M25 37H38V18H25 M16 24H32 M28 20L32 24L28 28'
-        : 'M24 6L29 18L42 19L32 28L35 41L24 34L13 41L16 28L6 19L19 18Z';
+  // somebody leaving is not a milestone and gets no star: a plain mark (an empty chair) and their own label
+  const left = k === 'left';
+  const label = left
+    ? 'The team'
+    : network
+      ? 'Expansion'
+      : growth
+        ? 'Growth'
+        : deal
+          ? 'Ownership'
+          : 'Company milestone';
+  const mark = left
+    ? 'M15 40V22H33V40 M12 22H36 M17 22V9H31V22 M15 31H33'
+    : network
+      ? 'M8 24H40 M24 8C12 14 12 34 24 40C36 34 36 14 24 8 M24 8A16 16 0 1 1 23.99 8'
+      : growth
+        ? 'M9 35L20 23L26 29L39 12M28 12H39V23'
+        : deal
+          ? 'M23 11H10V30H23 M25 37H38V18H25 M16 24H32 M28 20L32 24L28 28'
+          : 'M24 6L29 18L42 19L32 28L35 41L24 34L13 41L16 28L6 19L19 18Z';
   return `<div class="award-mark"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6"><path pathLength="1" d="${mark}"/></svg>${label}</div>`;
 }
 function pauseMilestone() {
@@ -17223,6 +17235,8 @@ function showMilestone() {
   el.classList.toggle('rw-paid', !!firstSale);
   const feature = ['round', 'acq', 'merge', 'listed', 'unicorn'].includes(e.k);
   el.classList.toggle('rw-feature', feature);
+  // a loss: the same banner with the lights down, and nothing in the sky
+  el.classList.toggle('rw-loss', !!e.loss);
   const seal =
     e.k === 'round' ? milestoneSeal('funding') : e.k === 'acq' || e.k === 'merge' ? milestoneSeal('acquisition') : '';
   el.innerHTML = `<div class="cbn"><div role="status">${feature ? `<div class="rw-award-city" aria-hidden="true">${cityArt(S.city, 2, Math.max(1, S.b?.find((b: any) => b.t === 'hq')?.lvl || 1), false, []).replaceAll('rw-', 'award-city-')}${launchLights(2)}</div>` : ''}${firstSale ? '<div class="rw-paid-mark">Paid · 001</div>' : seal || awardArt(e.k)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub || '')}</div>${feature ? awardTrail() : ''}${firstSale ? '<div class="rw-buyer-quote">“' + esc(S.firstOrder.reply) + '”</div>' : feature && chapterMemory() ? '<div class="rw-buyer-quote">' + esc(chapterMemory()) + '</div>' : ''}</div><button class="skip-celeb" type="button">Continue</button></div>`;

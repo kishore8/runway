@@ -14555,7 +14555,9 @@ import {
   POOL,
   REGION,
   cameo,
+  MOURN_AFTER,
   celebrate,
+  mourn,
   deepNames,
   ensureCast,
   hash,
@@ -17627,6 +17629,17 @@ function personLeave(p: any) {
     S.cofLeft = 1;
   } else removeStaff(p.role, undefined, p);
   log(`${p.n} has left ${S.co}.`, 'bad');
+  /* the moment on screen: for a co-founder, and for anybody who had been here a year */
+  const here = Math.max(0, (S.mi || 0) - (p.mi ?? S.mi ?? 0));
+  if (S.phase === 'hq' && p.n) {
+    if (p.role === 'cofounder') mourn('left', `${p.n} has left`, `You run ${S.co} alone now.`);
+    else if (here >= MOURN_AFTER)
+      mourn(
+        'left',
+        `${p.n} has left`,
+        `${here >= 24 ? Math.floor(here / 12) + ' years' : here + ' months'} at ${S.co}.`,
+      );
+  }
   sayGoodbye(p);
 }
 /* Someone with a name leaving is a letter in the inbox, a page in the company story and a line that stays on the people
