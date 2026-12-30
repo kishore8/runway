@@ -87,7 +87,7 @@ The commitments the engine stores, and where each is checked when it falls due:
 | The promise | Comes due | What is asked |
 |---|---|---|
 | Promise the audit next year | 12 months on | Start the audit now, ask for six more months (which, if granted, comes due once more and cannot be asked again), or tell them it is not coming and lose them under the clause |
-| A 12% discount for a 2-year contract | 24 months on | Two more years at the discount, two more at the full price, or month to month |
+| A 12% discount for a 2-year contract | 24 months on, and 24 months after every renewal | Two more years at the discount, two more at the full price, or month to month. The save keeps the price agreed at each renewal (`off`, in percent), and the next card starts from it: a contract renewed at the full price comes back as a contract at the full price (two more years at it, 12% off for every team of theirs, or month to month). It used to come back as "signed at 12% off" whatever had been agreed since |
 
 **What I would do with them:** the first is the one that matters. A customer who signed with a clause should come back a year on with the same decision at a higher price. The three "two years" deals should set a term on the account or the person, as the three-year agreement does.
 

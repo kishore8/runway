@@ -34,14 +34,14 @@ test('the two cards that used to forget their promise now record it', () => {
   assert.deepEqual(chain.c[1].win.owe, { months: 12, k: 'audit' });
   assert.equal(chain.c[1].lose.owe, undefined, 'nothing is owed to a customer who said no');
   const big: any = CRISES.find((e: any) => e.title === 'Your biggest customer threatens to leave');
-  assert.deepEqual(big.c[1].win.owe, { months: 24, k: 'term' });
+  assert.deepEqual(big.c[1].win.owe, { months: 24, k: 'term', off: 12 });
 });
 
 test('every promise anywhere in the engine names a card that exists, and every such card has a way to keep it and a way not to', () => {
   const dir = new URL('../lib/engine/', import.meta.url);
   const keys = new Set<string>();
   for (const f of readdirSync(dir).filter((f) => f.endsWith('.ts')))
-    for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/owe:\s*\{\s*months:\s*\d+,\s*k:\s*'([a-zA-Z]+)'\s*\}/g)) keys.add(m[1]);
+    for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/owe:\s*\{\s*months:\s*\d+,\s*k:\s*'([a-zA-Z]+)'(?:,\s*off:\s*\d+)?\s*\}/g)) keys.add(m[1]);
   assert.ok(keys.size >= 3, [...keys].join());
   for (const k of keys) assert.ok(Owed.OWED[k], k + ' is owed but has no card');
   for (const [k, c] of Object.entries(Owed.OWED) as any) {
@@ -77,7 +77,7 @@ test('renewing a two-year contract for two more years comes due again; ending it
   let s: any = co();
   s.pending = { k: 'event', e: structuredClone(Owed.OWED.term) };
   s = answer(s, 0);
-  assert.deepEqual(s.owed, [{ at: s.mi + 24, k: 'term' }]);
+  assert.deepEqual(s.owed, [{ at: s.mi + 24, k: 'term', off: 12 }]);
   let u: any = co();
   u.pending = { k: 'event', e: structuredClone(Owed.OWED.term) };
   u = answer(u, 2);
@@ -87,4 +87,87 @@ test('renewing a two-year contract for two more years comes due again; ending it
 test('a save from before this has nothing owed and plays on', () => {
   const s: any = co(); delete s.owed;
   assert.equal(month(s).owed, undefined);
+});
+
+/* The price that was agreed is what the next renewal starts from. (A full-price renewal used to come back two years
+   later as "they signed at 12% off".) */
+const TERM = 'The two-year contract with your biggest customer is up';
+/* wait for the contract's card; anything else the game raises on the way is put aside, not answered */
+const dueCard = (s: any) => {
+  for (let i = 0; i < 60 && s.pending?.e?.title !== TERM; i++) {
+    if (s.pending) s.pending = null;
+    s.nextEvent = 1e9; s.pendingEv = null;
+    s = E.advance(s, s.ts + 5000, 'live').state;
+  }
+  return s;
+};
+const years2 = (s: any) => { for (let i = 0; i < 24; i++) { s = month(s); s.cash = 5e10; if (s.pending && s.pending.e?.title !== TERM) s.pending = null; if (s.pending) break; } return dueCard(s); };
+const reload = (s: any) => JSON.parse(JSON.stringify(s));
+const pick = (s: any, label: RegExp) => { const i = s.pending.e.c.findIndex((o: any) => label.test(o.l)); assert.ok(i >= 0, 'no option ' + label + ' among ' + s.pending.e.c.map((o: any) => o.l).join(' / ')); return answer(s, i); };
+/* a company whose full-price renewal is accepted (the customer says yes half the time; find a game where they do) */
+function renewedAtFullPrice() {
+  for (let seed = 1; seed < 60; seed++) {
+    let s: any = co(); s.seed = seed; s.rs = seed;
+    s.pending = { k: 'event', e: structuredClone(Owed.OWED.term) };
+    const i = s.pending.e.c.findIndex((o: any) => /full price/.test(o.l) && o.odds);
+    s = answer(s, i);
+    if (s.owed?.length) return s;
+  }
+  throw new Error('no game in 60 where the customer accepted the full price');
+}
+
+test('the rule keeps the price: what was agreed is what the save holds and what the card says', () => {
+  assert.deepEqual(Owed.owe(undefined, { months: 24, k: 'term', off: 0 }, 5), [{ at: 29, k: 'term', off: 0 }]);
+  assert.deepEqual(Owed.owe(undefined, { months: 24, k: 'term', off: 12 }, 5), [{ at: 29, k: 'term', off: 12 }]);
+  assert.match(Owed.card({ at: 1, k: 'term', off: 12 }).text, /at 12% off/);
+  assert.match(Owed.card({ at: 1, k: 'term', off: 0 }).text, /at the full price/);
+  assert.doesNotMatch(Owed.card({ at: 1, k: 'term', off: 0 }).text, /12%/);
+  assert.match(Owed.card({ at: 1, k: 'term' }).text, /at 12% off/, 'a save from before prices were kept: the contract every one began as');
+  assert.equal(Owed.due([{ at: 3, k: 'term', off: 0 }], 3).now[0], Owed.OWED.termFull);
+});
+
+test('every renewal on either card says what price it is at', () => {
+  for (const k of ['term', 'termFull'])
+    for (const o of Owed.OWED[k].c) {
+      const w = o.owe || o.win?.owe;
+      if (!w) continue;
+      assert.equal(w.k, 'term', k + ': ' + o.l);
+      assert.equal(w.off, /12% off/.test(o.l) ? 12 : 0, k + ': ' + o.l);
+    }
+});
+
+test('renewed at the full price: two years on the card says the full price, not the old discount', () => {
+  let s: any = renewedAtFullPrice();
+  assert.equal(s.owed[0].off, 0);
+  s = years2(reload(s));
+  assert.equal(s.pending?.e?.title, TERM);
+  assert.match(s.pending.e.text, /renewed for two years at the full price/);
+  assert.doesNotMatch(JSON.stringify(s.pending.e), /signed for two years at 12% off|the same 12% off/);
+});
+
+test('three renewals in a row, saved and reloaded between each: every card starts from the last price agreed', () => {
+  let s: any = renewedAtFullPrice(); // 12% off → full price
+  s = years2(reload(s));
+  assert.match(s.pending.e.text, /at the full price/);
+  s = pick(s, /^Two more years at the full price$/); // full price → full price
+  assert.deepEqual(s.owed.map((w: any) => w.off), [0]);
+  s = years2(reload(s));
+  assert.match(s.pending.e.text, /at the full price/);
+  s = pick(s, /12% off/); // full price → 12% off
+  assert.deepEqual(s.owed.map((w: any) => w.off), [12]);
+  s = years2(reload(s));
+  assert.match(s.pending.e.text, /signed for two years at 12% off/);
+  s = pick(s, /the same 12% off/); // 12% off → 12% off
+  assert.deepEqual(s.owed.map((w: any) => w.off), [12]);
+  s = years2(reload(s));
+  assert.match(s.pending.e.text, /signed for two years at 12% off/);
+  s = pick(s, /month to month/); // and it ends
+  assert.deepEqual(s.owed, []);
+});
+
+test('a save made before prices were kept still has its contract come due, as the 12% contract', () => {
+  let s: any = co();
+  s.owed = [{ at: s.mi + 1, k: 'term' }];
+  s = dueCard(month(reload(s)));
+  assert.match(s.pending?.e?.text || '', /at 12% off/);
 });

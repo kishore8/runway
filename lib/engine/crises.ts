@@ -39,7 +39,7 @@ export const CRISES = [
 
   {title:'Your biggest customer threatens to leave',tl:45,text:'The customer behind 30% of your revenue wants a 25% discount and three custom features by next month, or they move to a competitor.',
    c:[{l:'Give the discount',fx:{cashPct:-5,hype:2},t:'They stay. Now every other customer has heard what a threat can win.'},
-    {l:'Offer a 12% discount for a 2-year contract',odds:.6,win:{fx:{cashPct:3,hype:4},owe:{months:24,k:'term'},t:'They sign. Locked-in revenue is worth more than a perfect price.'},lose:{fx:{usersPct:-8,cashPct:-4},t:'They leave. You lose a third of your income in one email.'}},
+    {l:'Offer a 12% discount for a 2-year contract',odds:.6,win:{fx:{cashPct:3,hype:4},owe:{months:24,k:'term',off:12},t:'They sign. Locked-in revenue is worth more than a perfect price.'},lose:{fx:{usersPct:-8,cashPct:-4},t:'They leave. You lose a third of your income in one email.'}},
     {l:'Say no and accept the risk',odds:.45,win:{fx:{hype:6,morale:4},t:'They were bluffing. Their switching cost was bigger than they said.'},lose:{fx:{usersPct:-10,cashPct:-6,morale:-5},t:'They left. The team now looks at the revenue chart differently.'}}],
    to:{fx:{usersPct:-9,cashPct:-5},t:'You did not reply in time. They signed with your competitor that afternoon.'}},
 
