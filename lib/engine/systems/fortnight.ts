@@ -27,6 +27,8 @@ export const SLOT = 3;
  * about it again, but not every other month: bots that ignored the fix were being offered forty of these a game.
  */
 export const GAP = 5;
+/** Months after a problem is fixed before the business's next one shows itself. */
+export const NEXT_CAUSE = 12;
 const FUND_ANSWER = { recommit: { fund: 2, morale: -2 }, withdraw: { fund: -6, boardConf: -2 } };
 
 const scenario = (id?: string) => SCENARIOS.find((x) => (id ? x.id === id : x.fits(S.sector)));
@@ -41,7 +43,31 @@ const leads = () => ({ ops: person('ops'), tech: person('eng', 'cofounder'), fin
 /** Months here and trust before the founder can hand somebody work and walk away. A co-founder always can. */
 export const STANDING = { months: 3, trust: 50 };
 const standing = (p: any) => !!p && (p.role === 'cofounder' || ((S.mi || 0) - (p.mi || 0) >= STANDING.months && (p.trust ?? 50) >= STANDING.trust));
-const investor = () => (S.fr?.inv || []).find((x: any) => ['asked', 'meeting', 'partner'].includes(x.st));
+/**
+ * Who the fortnight's review is with. An investor the company is in talks with comes first. Otherwise it is the
+ * largest investor already on the cap table: they hold shares, so they are owed a review whether or not a round is
+ * open. (Playing 120 whole games, no company had an investor in talks on the day a fortnight was offered, so the
+ * meeting never took place.) An id starting "cap:" is a holder, named as the cap table names them.
+ */
+function investor(): { id: string; n: string } | undefined {
+  const talks = (S.fr?.inv || []).find((x: any) => ['asked', 'meeting', 'partner'].includes(x.st));
+  if (talks) return { id: talks.id, n: INVD(talks.id)?.n || 'the fund' };
+  const holder = (S.cap || []).filter((x: any) => x.kind === 'inv' && x.p > 0).sort((a: any, b: any) => b.p - a.p || (a.n < b.n ? -1 : 1))[0];
+  return holder && { id: 'cap:' + holder.n, n: holder.n };
+}
+/** What an investor makes of the fortnight. In talks it moves their interest in the round; a holder's view moves the board's confidence. */
+function tell(id: string | undefined, fund: number) {
+  if (!id || !fund) return false;
+  if (id.startsWith('cap:')) {
+    if (!(S.cap || []).some((x: any) => x.kind === 'inv' && x.p > 0 && 'cap:' + x.n === id)) return false;
+    apply({ boardConf: Math.max(-4, Math.min(3, Math.round(fund / 3))) });
+    return true;
+  }
+  const x = (S.fr?.inv || []).find((y: any) => y.id === id && y.st !== 'pass');
+  if (!x) return false;
+  x.bonus = (x.bonus || 0) + fund;
+  return true;
+}
 
 function facts(): F.Facts {
   const N: any = opsNow(), inv = investor(), b = S.fn?.before, who = leads();
@@ -65,9 +91,9 @@ function facts(): F.Facts {
     roles: { ops: rn('ops'), tech: who.tech ? (who.tech.role === 'cofounder' ? 'Co-founder' : rn('eng')) : '' },
     standing: { ops: standing(who.ops), tech: standing(who.tech), fin: standing(who.fin) },
     rival: S.rival?.n ? { n: S.rival.n, strength: Math.max(0, Math.min(1, S.rival.str ?? 0.4)) } : undefined,
-    investor: inv && { id: inv.id, n: INVD(inv.id)?.n || 'the fund' },
+    investor: inv,
     account: account && { id: account.id, n: account.n, share: account.share },
-    before: b && { open: b.open, built: b.built, known: b.known, owed: b.owed },
+    before: b && { open: b.open, built: b.built, known: b.known, owed: b.owed, cause: b.cause, seen: b.seen },
   };
 }
 
@@ -85,6 +111,11 @@ export function fortnightMonth() {
     delete fn.trial;
   }
   if (fn?.follow && mi > fn.follow.at + 2) answerFund('withdraw', true);
+  // a year after a fix, the next thing goes wrong: nothing is known about it and nothing has been built for it
+  if (fn?.nextCause && mi >= fn.nextCause.at) {
+    fn.before = { open: fn.before?.open, cause: fn.nextCause.i, built: [], known: [] };
+    delete fn.nextCause;
+  }
   if (fn?.cur?.st === 'plan' && fn.cur.mi < mi) {
     // nobody touched it: the fortnight passes like any other, and the company is no different for it
     if (!fn.cur.plan.length) {
@@ -149,12 +180,8 @@ function close(sc: F.Scenario) {
   }
   if (out.trial.n) fn.trial = { n: out.trial.n, kept: Math.max(0, Math.round(out.trial.kept)), at: (S.mi || 0) + 1 };
   // the investor who was met
-  const inv = cur.inv && (S.fr?.inv || []).find((x: any) => x.id === cur.inv && x.st !== 'pass');
-  if (inv && cur.meet) {
-    inv.bonus = (inv.bonus || 0) + out.fund;
-    const who = cur.sit.meeting!.who;
-    if (cur.meet.kept === false) fn.follow = { at: (S.mi || 0) + 1, inv: cur.inv, who, what: cur.sit.meeting!.promised };
-  }
+  if (cur.meet && (tell(cur.inv, out.fund) || out.fund === 0) && cur.meet.kept === false)
+    fn.follow = { at: (S.mi || 0) + 1, inv: cur.inv, who: cur.sit.meeting!.who, what: cur.sit.meeting!.promised };
   // the account that asked: served, or kept waiting past its date
   const acct = cur.acct && (S.accts || []).find((a: any) => a.id === cur.acct);
   if (acct && out.account != null) {
@@ -163,12 +190,17 @@ function close(sc: F.Scenario) {
   }
   const built = [...new Set([...(fn.before?.built || []), ...sc.built(cur)])];
   const owedNow = cur.meet?.asked || (cur.meet?.kept === false ? cur.sit.meeting!.promised : undefined);
+  const cause = fn.before?.cause || 0, fixed = built.includes('fix');
   fn.before = {
     open: cur.open,
     built,
     known: cur.known,
+    cause,
+    // how many fortnights have ended with this problem still there: the next one is opened as one that has not gone away
+    seen: fixed ? 0 : (fn.before?.seen || 0) + 1,
     ...(owedNow && !built.includes(owedNow) ? { owed: { what: owedNow, who: cur.sit.meeting!.who } } : {}),
   };
+  if (fixed && !fn.nextCause && sc.causes && cause + 1 < sc.causes(S.sector)) fn.nextCause = { i: cause + 1, at: (S.mi || 0) + NEXT_CAUSE };
   fn.n = (fn.n || 0) + 1;
   fn.at = S.mi || 0;
   fn.last = { mi: S.mi || 0, f: cur, units, people: remember(sc, cur) };
@@ -209,9 +241,8 @@ function remember(sc: F.Scenario, cur: any) {
 function answerFund(k: 'recommit' | 'withdraw', late = false) {
   const fn = S.fn, f = fn?.follow;
   if (!f) return 'not now';
-  const inv = (S.fr?.inv || []).find((x: any) => x.id === f.inv && x.st !== 'pass');
   const fx = FUND_ANSWER[k] as any;
-  if (inv) inv.bonus = (inv.bonus || 0) + fx.fund;
+  tell(f.inv, fx.fund);
   apply({ ...(fx.morale ? { morale: fx.morale } : {}), ...(fx.boardConf ? { boardConf: fx.boardConf } : {}) });
   if (k === 'withdraw' && fn.before) delete fn.before.owed;
   if (k === 'recommit' && fn.before) fn.before.owed = { what: f.what, who: f.who };
