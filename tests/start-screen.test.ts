@@ -100,6 +100,12 @@ test('/api/me names the company to go back to, and only when there is one', asyn
   me = (await json(await GET())).body;
   assert.equal(me.active, true);
   assert.deepEqual(me.company, { name: 'Kite Labs' });
+  assert.equal(me.summary, undefined);
+  const saved = JSON.stringify(db.rows('games')[0].state);
+  const preview = (await json(await GET(new Request('https://runwaygame.app/api/me?screen=home')))).body;
+  assert.equal(preview.summary.city, 'Pune');
+  assert.equal(preview.summary.year, 1);
+  assert.equal(JSON.stringify(db.rows('games')[0].state), saved);
 });
 
 test('a new company only replaces the main save confirmed on the start screen', async () => {

@@ -8,15 +8,15 @@ export const startOf = (v: string | null | undefined) => (v && v !== 'serial' &&
 const play = (start: string) => (start ? `/play?start=${start}` : '/play');
 
 const COOKIE = 'after_login';
-/** The after_login cookie's value for a destination: "india", "play" or "play-student". */
+/** The after_login cookie's value for a destination: "home", "india", "play" or "play-student". */
 export const loginCookie = (path: string) => {
   const start = startOf(new URLSearchParams(path.split('?')[1] || '').get('start'));
-  return `${COOKIE}=${path === '/india' ? 'india' : start ? `play-${start}` : 'play'}; path=/; max-age=900; samesite=lax`;
+  return `${COOKIE}=${path === '/' ? 'home' : path === '/india' ? 'india' : start ? `play-${start}` : 'play'}; path=/; max-age=900; samesite=lax`;
 };
 /** The destination remembered in a Cookie header; /play when there is none or it is not one of ours. */
 export function pathFromCookie(cookies: string | null | undefined): string {
   const v = new RegExp(`(?:^|;\\s*)${COOKIE}=([a-z-]+)(?:;|$)`).exec(cookies || '')?.[1] || '';
-  return v === 'india' ? '/india' : play(v.startsWith('play-') ? startOf(v.slice(5)) : '');
+  return v === 'home' ? '/' : v === 'india' ? '/india' : play(v.startsWith('play-') ? startOf(v.slice(5)) : '');
 }
 /** The destination for the sign-in page: from its own address, or the cookie when a failed sign-in (?e=) lost it. */
 export function afterLogin(search: string, cookies = ''): string {

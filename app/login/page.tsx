@@ -1,6 +1,7 @@
 'use client';
-import SiteHeader from '@/app/site-header';
-import SiteFooter from '@/app/site-footer';
+import { NightScene, Logo } from '../night-scene';
+import '../home-experience.css';
+import '../night-menu.css';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { browserClient } from '@/lib/supabase/browser';
@@ -58,39 +59,35 @@ export default function Login() {
   }
 
   return (
-    <>
-      <SiteHeader />
-      <main className="site noir-login">
-      <div className="panel auth">
-        <p className="noir-kicker">
-          <BrandMark />
-          Runway
-        </p>
-        <h1>Enter the game</h1>
-        <p className="muted">Sign in with Google to save your company and play across devices.</p>
-        <label className="age-ok">
+    <main className="night-menu" aria-labelledby="night-title">
+      <NightScene scene="garage" />
+      <section className="night-panel st">
+        <div className="night-logo" role="img" aria-label="Runway"><Logo /></div>
+        <p className="night-place"><BrandMark /> Founder simulator</p>
+        <h1 id="night-title">Enter the game</h1>
+        <p>Sign in to play across devices.</p>
+        <label className="st-ok">
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
           <span>
             I am 18 or older and I agree to the <Link href="/terms">terms</Link> and <Link href="/privacy">privacy policy</Link>.
           </span>
         </label>
-        <button className="btn g-btn" onClick={google} disabled={busy || !adult} aria-disabled={busy || !adult}>
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48">
+        <button className="st-btn st-primary" onClick={google} disabled={busy || !adult} aria-disabled={busy || !adult}>
+          <span className="st-g"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48">
             <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z" />
             <path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z" />
             <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z" />
             <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z" />
-          </svg>
+          </svg></span>
           {busy ? 'Opening Google…' : 'Continue with Google'}
         </button>
-        <button className="btn alt guest-btn" onClick={guest} disabled={busy || !adult} aria-disabled={busy || !adult}>
+        <button className="st-btn st-quiet" onClick={guest} disabled={busy || !adult} aria-disabled={busy || !adult}>
           Play as a guest
         </button>
-        <p className="muted guest-note">You can link a guest game to Google later. Unsaved guest games expire after 30 days of inactivity.</p>
-        {msg && <p role="status">{msg}</p>}
-      </div>
+        <small>Guest saves expire after 30 days of inactivity.</small>
+        {msg && <p role="alert" className="st-error">{msg}</p>}
+      </section>
+      <nav aria-label="Runway"><Link href="/">Home</Link><Link href="/about">About</Link><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link></nav>
     </main>
-      <SiteFooter />
-      </>
   );
 }
