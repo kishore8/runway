@@ -473,7 +473,8 @@ export type Facts = {
   /** a customer account that has asked for something of its own */
   account?: { id: string; n: string; share: number };
   /** what earlier fortnights left behind */
-  before?: { open?: number; built?: string[]; known?: string[]; owed?: { what: string; who: string } };
+  /** `cause`: which of the business's problems it has now, from 0. `seen`: fortnights closed with that one still unfixed */
+  before?: { open?: number; built?: string[]; known?: string[]; owed?: { what: string; who: string }; cause?: number; seen?: number };
 };
 export type Outcome = {
   /** customers gained or lost now, in the game's own units */
@@ -494,6 +495,8 @@ export type Scenario = {
   outcome: (f: Fortnight) => Outcome;
   /** everything built that later fortnights should know about */
   built: (f: Fortnight) => string[];
+  /** how many problems, one after another, this scenario has for a sector */
+  causes?: (sector: string) => number;
   words: {
     /** `s` is the one or two words that fit a calendar square */
     action: Record<string, (w: Record<string, string>) => { n: string; s: string; t: string; pro: string[]; con: string[] }>;

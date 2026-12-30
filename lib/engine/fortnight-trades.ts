@@ -6,6 +6,7 @@
  * One entry per sector in the game (tests/fortnight-trades.test.ts fails when a sector has none). To add a sector,
  * add its entry: the problem should be one a founder of that business would recognise, found by talking to
  * customers, with a narrow fix that helps the people who complained and a full one that takes the team both weeks.
+ * What goes wrong after that problem is fixed is in LATER, at the end of the file.
  */
 export type Trade = {
   /** the people who have the problems, and what a problem is called */
@@ -295,3 +296,163 @@ export const TRADES: Record<string, Trade> = {
     lend: 'government sales staff', less: 'new tenders answered',
   },
 };
+
+/* ---------- what goes wrong next ---------- */
+/** One problem with one cause: what is said about it, the full fix and the narrow one, and what an investor is shown. */
+export type Cause = Pick<Trade, 'symptom' | 'found' | 'fix' | 'narrow' | 'owed' | 'short'>;
+/**
+ * A company that has fixed its first problem meets another one later (systems/fortnight.ts says how much later).
+ * These are the later ones, in order, for each sector. The first is in TRADES above. Each opens by saying the last
+ * one is behind them, so the founder hears that the fix held.
+ */
+export const LATER: Record<string, Cause[]> = {
+  upi: [{
+    symptom: 'Settlements reconcile now. It is refunds: a shopper is refunded and the merchant finds out from an angry call.',
+    found: 'I refunded a customer at the counter. Your app took the money three days later with no message. Can it tell me?',
+    fix: { n: 'Rebuild refund notices', s: 'Refunds', t: 'Every refund tells the merchant the moment it moves.', done: 'Refund notices are live.' },
+    narrow: { n: 'Send a refund SMS to the pilot stores', s: 'Refund SMS', t: 'The shops that complained get a message with each refund.', done: 'Pilot stores get a refund SMS.', for: 'the pilot stores' },
+    owed: 'refund report',
+  }],
+  qcom: [{
+    symptom: 'Swaps are sorted. It is the evening slot: orders after eight arrive with the cold things warm.',
+    found: 'My ice cream came as soup at nine. The rider had three other drops first. Can cold orders go straight?',
+    fix: { n: 'Rebuild evening routing', s: 'Routing', t: 'Cold orders ride alone after eight, everywhere.', done: 'Cold orders go straight to the door.' },
+    narrow: { n: 'Send cold orders direct from the pilot stores', s: 'Direct cold', t: 'The stores that melted things stop batching cold orders.', done: 'Pilot stores send cold orders direct.', for: 'the pilot stores' },
+    owed: 'cold-chain numbers',
+  }],
+  insure: [{
+    symptom: 'Claims move now. It is renewals: people find out their cover lapsed when they try to claim.',
+    found: 'My card expired in March. Nobody said the payment failed. I learnt I had no cover at the hospital desk.',
+    fix: { n: 'Rebuild renewal reminders', s: 'Renewals', t: 'A failed payment is chased before cover lapses, for everyone.', done: 'Failed renewals are chased before cover lapses.' },
+    narrow: { n: 'Call lapsing policyholders in the pilot city', s: 'Lapse calls', t: 'Someone phones before the cover ends, where it went wrong most.', done: 'The pilot city gets a call before cover lapses.', for: 'the pilot city' },
+    owed: 'lapse numbers',
+  }],
+  saas: [{
+    symptom: 'The export is right now. It is permissions: a manager leaves and their team is locked out of its own work.',
+    found: 'Our team lead resigned on Friday. On Monday nobody could open the boards she owned. Can ownership pass on?',
+    fix: { n: 'Rebuild ownership transfer', s: 'Ownership', t: 'Work passes to the team when its owner leaves, in every workspace.', done: 'Ownership passes on when someone leaves.' },
+    narrow: { n: 'Add an admin override for the pilot accounts', s: 'Override', t: 'Admins at the accounts that got locked out can reassign work.', done: 'Pilot admins can reassign work.', for: 'the pilot accounts' },
+    owed: 'access fix',
+  }],
+  aiglobal: [{
+    symptom: 'It sounds like them now. It is what it promises: replies offer refunds the store does not give.',
+    found: 'It told a customer we would refund shipping. We never do. I honoured it. Can I give it our policy?',
+    fix: { n: 'Rebuild policy grounding', s: 'Policy', t: 'Every reply checks the store’s own rules first.', done: 'Replies follow each store’s policy.' },
+    narrow: { n: 'Let the pilot stores write a “never promise” list', s: 'Never list', t: 'The stores that paid for a wrong promise set hard limits.', done: 'Pilot stores have a “never promise” list.', for: 'the pilot stores' },
+    owed: 'policy accuracy numbers', short: 'accuracy numbers',
+  }],
+  health: [{
+    symptom: 'Follow-ups are booked now. It is the reports: lab results arrive and nobody explains them.',
+    found: 'The report said “borderline high” in red. I could not sleep for two nights. The doctor took four days to call.',
+    fix: { n: 'Rebuild lab result review', s: 'Lab results', t: 'A doctor’s note goes out with every report.', done: 'Every lab report goes out with a doctor’s note.' },
+    narrow: { n: 'Have a nurse call flagged results at the pilot clinics', s: 'Nurse calls', t: 'Anything marked red gets a call the same day, where people complained.', done: 'Pilot clinics call on every flagged result.', for: 'the pilot clinics' },
+    owed: 'result turnaround numbers', short: 'turnaround numbers',
+  }],
+  edtech: [{
+    symptom: 'Marks come on time now. It is the recordings: a child misses a class and cannot find it afterwards.',
+    found: 'He had fever on Tuesday. The recording appeared on Saturday, two classes later. Can it be up the same night?',
+    fix: { n: 'Rebuild class recordings', s: 'Recordings', t: 'Every class is up the night it is taught.', done: 'Recordings are up the same night.' },
+    narrow: { n: 'Upload recordings by hand for the pilot batches', s: 'Hand upload', t: 'The batches that complained get the recording that evening.', done: 'Pilot batches get recordings the same evening.', for: 'the pilot batches' },
+    owed: 'recording numbers',
+  }],
+  gaming: [{
+    symptom: 'Coins arrive in time now. It is matchmaking: new players are thrown in with people who have played for a year.',
+    found: 'My first three games I lost in a minute each. Everyone had gold frames. Is there a beginners’ table?',
+    fix: { n: 'Rebuild matchmaking', s: 'Matching', t: 'Players meet players of their own level, in every room.', done: 'Players are matched by level.' },
+    narrow: { n: 'Open beginners’ tables in the pilot rooms', s: 'Beginners', t: 'New players in the rooms that lost most get their own tables.', done: 'Pilot rooms have beginners’ tables.', for: 'the pilot rooms' },
+    owed: 'new-player numbers',
+  }],
+  food: [{
+    symptom: 'Bags are complete now. It is the time on the screen: the app says twenty minutes and it takes fifty.',
+    found: 'It said 20 minutes when I ordered. It said 20 minutes half an hour later. I would have waited for the truth.',
+    fix: { n: 'Rebuild delivery estimates', s: 'Estimates', t: 'The time shown is the time the kitchen is really taking.', done: 'Delivery times are honest.' },
+    narrow: { n: 'Let the pilot kitchens set their own prep time', s: 'Prep time', t: 'The kitchens that ran late tell the app how busy they are.', done: 'Pilot kitchens set their own prep time.', for: 'the pilot kitchens' },
+    owed: 'late-order numbers',
+  }],
+  ev: [{
+    symptom: 'Charging is fixed. It is spares: a scooter waits three weeks at the service centre for a brake lever.',
+    found: 'I ride it to work. It has been in your workshop nineteen days for a part worth two hundred rupees.',
+    fix: { n: 'Rebuild spares supply', s: 'Spares', t: 'Fast-moving parts are stocked at every service centre.', done: 'Every service centre stocks fast-moving parts.' },
+    narrow: { n: 'Run parts weekly to the pilot city’s centres', s: 'Parts run', t: 'A weekly van from the plant to the city that waited longest.', done: 'The pilot city gets a weekly parts run.', for: 'the pilot city' },
+    owed: 'repair-time numbers',
+  }],
+  skincare: [{
+    symptom: 'The serum travels well now. It is reactions: people with sensitive skin say nobody warned them.',
+    found: 'It burned. The fragrance is in tiny print at the bottom of the box. My profile says I have eczema.',
+    fix: { n: 'Rebuild skin matching', s: 'Matching', t: 'Every order is checked against what the customer told you.', done: 'Orders are checked against each skin profile.' },
+    narrow: { n: 'Add a patch-test sachet to pilot orders', s: 'Patch test', t: 'First orders in the cities that complained come with a test sachet.', done: 'Pilot orders come with a patch test.', for: 'the pilot cities' },
+    owed: 'reaction numbers',
+  }],
+  chips: [{
+    symptom: 'Packs stay crisp now. It is supply: shops run out on Friday and the van comes on Tuesday.',
+    found: 'You sell out here by Friday evening. Your man comes on Tuesday. For three days I sell the other brand.',
+    fix: { n: 'Rebuild delivery rounds', s: 'Rounds', t: 'Rounds follow what each outlet sells, not the calendar.', done: 'Delivery rounds follow what each outlet sells.' },
+    narrow: { n: 'Add a Friday run for the pilot shops', s: 'Friday run', t: 'The shops that ran out get a second drop before the weekend.', done: 'Pilot shops get a Friday run.', for: 'the pilot shops' },
+    owed: 'stock-out numbers',
+  }],
+  coffee: [{
+    symptom: 'The roast is fresh now. It is the grind: people with a moka pot get a bag ground for espresso.',
+    found: 'I tick “moka pot” every order. It comes powder-fine and chokes the pot. Does anyone read that box?',
+    fix: { n: 'Rebuild grind orders', s: 'Grind', t: 'Every bag is ground for the way that customer brews.', done: 'Every bag is ground to order.' },
+    narrow: { n: 'Hand-check the grind for pilot subscribers', s: 'Grind check', t: 'Someone checks each bag for the subscribers who complained.', done: 'Pilot subscribers get a checked grind.', for: 'the pilot subscribers' },
+    owed: 'grind complaint numbers', short: 'grind numbers',
+  }],
+  shoes: [{
+    symptom: 'Sizes fit now. It is the soles: pairs come back after two months with the sole peeling at the toe.',
+    found: 'I wore them to the office, not up a mountain. Ten weeks, one monsoon, and the front has opened like a mouth.',
+    fix: { n: 'Change the sole bonding', s: 'Bonding', t: 'A glue that holds through a monsoon, on every style.', done: 'The new bonding is in production.' },
+    narrow: { n: 'Replace the pilot styles and stitch the toe', s: 'Stitch toe', t: 'The styles that peeled are swapped free and stitched at the toe.', done: 'Pilot styles are stitched at the toe.', for: 'the pilot styles' },
+    owed: 'durability results',
+  }],
+  razor: [{
+    symptom: 'Refills come at the right pace. It is the handle: the head works loose after a month.',
+    found: 'By the fourth week the head wobbles. I cut myself twice. I glued it. A razor should not need glue.',
+    fix: { n: 'Redesign the handle lock', s: 'Handle', t: 'A lock that stays tight, on every handle.', done: 'The new handle lock is in production.' },
+    narrow: { n: 'Send reinforced handles to pilot subscribers', s: 'New handles', t: 'The subscribers who complained get the reinforced handle.', done: 'Pilot subscribers have the reinforced handle.', for: 'the pilot subscribers' },
+    owed: 'handle failure numbers', short: 'failure numbers',
+  }],
+  logistics: [{
+    symptom: 'Returns are tracked now. It is cash on delivery: sellers wait two weeks for money the rider collected.',
+    found: 'Your rider took forty thousand in cash on the 3rd. It reached my account on the 19th. I buy stock with that.',
+    fix: { n: 'Rebuild cash remittance', s: 'Remittance', t: 'Collected cash reaches every seller in two days.', done: 'Cash reaches sellers in two days.' },
+    narrow: { n: 'Remit daily to the pilot sellers', s: 'Daily pay', t: 'The sellers who complained are paid the next morning.', done: 'Pilot sellers are paid daily.', for: 'the pilot sellers' },
+    owed: 'remittance numbers',
+  }],
+  agri: [{
+    symptom: 'Grades are agreed now. It is payment: farmers wait three weeks for money buyers have already paid.',
+    found: 'The buyer paid you on the 5th. I was paid on the 27th. I borrowed at three per cent a month to plant.',
+    fix: { n: 'Rebuild farmer payments', s: 'Payments', t: 'Every farmer is paid within three days of the buyer paying.', done: 'Farmers are paid within three days.' },
+    narrow: { n: 'Pay on collection at the pilot centres', s: 'Pay on spot', t: 'At the centres that complained, payment goes out when the crate does.', done: 'Pilot centres pay on collection.', for: 'the pilot centres' },
+    owed: 'payment-time numbers',
+  }],
+  prop: [{
+    symptom: 'Listings are checked now. It is deposits: tenants move out and wait months for their money.',
+    found: 'I left the flat in January, clean. It is April. The owner does not pick up and you say it is between us.',
+    fix: { n: 'Rebuild deposit handling', s: 'Deposits', t: 'Deposits are held and returned through you, on every lease.', done: 'Deposits are held and returned through you.' },
+    narrow: { n: 'Chase deposits by hand in the pilot localities', s: 'Chase', t: 'Someone calls the owner for the tenants who complained.', done: 'Pilot localities have deposits chased.', for: 'the pilot localities' },
+    owed: 'deposit return numbers', short: 'deposit numbers',
+  }],
+  solar: [{
+    symptom: 'Quotes are honest now. It is afterwards: a panel fails and nobody notices until the bill comes.',
+    found: 'One inverter was dead for six weeks. I found out from the electricity bill. Your app showed a green tick.',
+    fix: { n: 'Rebuild system monitoring', s: 'Monitoring', t: 'A fault raises an alert the day it happens, on every roof.', done: 'Faults raise an alert the same day.' },
+    narrow: { n: 'Check the pilot neighbourhood’s systems weekly', s: 'Weekly check', t: 'Someone reads the output of the roofs that complained.', done: 'The pilot neighbourhood is checked weekly.', for: 'the pilot neighbourhood' },
+    owed: 'downtime numbers',
+  }],
+  deeptech: [{
+    symptom: 'Motors survive the dust. It is the batteries: flight time halves in the cold at altitude.',
+    found: 'At four thousand metres we get eleven minutes, not twenty-five. The pack is cold before it leaves the case.',
+    fix: { n: 'Re-engineer the battery pack', s: 'Battery', t: 'A pack that holds its charge in the cold, in every unit.', done: 'The cold-weather pack is in production.' },
+    narrow: { n: 'Issue heated cases to the pilot unit', s: 'Heated cases', t: 'The unit that lost most flight time keeps packs warm until launch.', done: 'The pilot unit has heated cases.', for: 'the pilot unit' },
+    owed: 'cold-weather flight numbers', short: 'flight numbers',
+  }],
+};
+/** How many problems this business has, one after another. */
+export const causesIn = (sector: string) => (TRADES[sector] ? 1 + (LATER[sector]?.length || 0) : 0);
+/** A business's words with its `i`th problem in place (0 is the first). */
+export function tradeAt(sector: string, i = 0): Trade | undefined {
+  const t = TRADES[sector];
+  if (!t) return undefined;
+  const later = i > 0 ? LATER[sector]?.[i - 1] : undefined;
+  return later ? { ...t, ...later, short: later.short } : t;
+}

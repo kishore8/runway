@@ -27,6 +27,8 @@ export const SLOT = 3;
  * about it again, but not every other month: bots that ignored the fix were being offered forty of these a game.
  */
 export const GAP = 5;
+/** Months after a problem is fixed before the business's next one shows itself. */
+export const NEXT_CAUSE = 12;
 const FUND_ANSWER = { recommit: { fund: 2, morale: -2 }, withdraw: { fund: -6, boardConf: -2 } };
 
 const scenario = (id?: string) => SCENARIOS.find((x) => (id ? x.id === id : x.fits(S.sector)));
@@ -91,7 +93,7 @@ function facts(): F.Facts {
     rival: S.rival?.n ? { n: S.rival.n, strength: Math.max(0, Math.min(1, S.rival.str ?? 0.4)) } : undefined,
     investor: inv,
     account: account && { id: account.id, n: account.n, share: account.share },
-    before: b && { open: b.open, built: b.built, known: b.known, owed: b.owed },
+    before: b && { open: b.open, built: b.built, known: b.known, owed: b.owed, cause: b.cause, seen: b.seen },
   };
 }
 
@@ -109,6 +111,11 @@ export function fortnightMonth() {
     delete fn.trial;
   }
   if (fn?.follow && mi > fn.follow.at + 2) answerFund('withdraw', true);
+  // a year after a fix, the next thing goes wrong: nothing is known about it and nothing has been built for it
+  if (fn?.nextCause && mi >= fn.nextCause.at) {
+    fn.before = { open: fn.before?.open, cause: fn.nextCause.i, built: [], known: [] };
+    delete fn.nextCause;
+  }
   if (fn?.cur?.st === 'plan' && fn.cur.mi < mi) {
     // nobody touched it: the fortnight passes like any other, and the company is no different for it
     if (!fn.cur.plan.length) {
@@ -183,12 +190,17 @@ function close(sc: F.Scenario) {
   }
   const built = [...new Set([...(fn.before?.built || []), ...sc.built(cur)])];
   const owedNow = cur.meet?.asked || (cur.meet?.kept === false ? cur.sit.meeting!.promised : undefined);
+  const cause = fn.before?.cause || 0, fixed = built.includes('fix');
   fn.before = {
     open: cur.open,
     built,
     known: cur.known,
+    cause,
+    // how many fortnights have ended with this problem still there: the next one is opened as one that has not gone away
+    seen: fixed ? 0 : (fn.before?.seen || 0) + 1,
     ...(owedNow && !built.includes(owedNow) ? { owed: { what: owedNow, who: cur.sit.meeting!.who } } : {}),
   };
+  if (fixed && !fn.nextCause && sc.causes && cause + 1 < sc.causes(S.sector)) fn.nextCause = { i: cause + 1, at: (S.mi || 0) + NEXT_CAUSE };
   fn.n = (fn.n || 0) + 1;
   fn.at = S.mi || 0;
   fn.last = { mi: S.mi || 0, f: cur, units, people: remember(sc, cur) };

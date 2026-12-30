@@ -14,10 +14,11 @@
  * `READ` is untuned: neither is balance. Sizes are never shown beside an option.
  */
 import { type ActionDef, type Facts, type Fortnight, type Outcome, type Scenario, type Situation, DAYS, dayName, dayOf, receipt, carry } from './fortnight.ts';
-import { TRADES, type Trade } from './fortnight-trades.ts';
+import { TRADES, causesIn, tradeAt, type Trade } from './fortnight-trades.ts';
 
 export const ID = 'squeeze';
-const trade = (w: Record<string, string>): Trade => TRADES[w.trade] || TRADES.saas;
+/** This business's words, with the problem it has now (w.cause counts from 0; fortnight-trades.ts has the later ones). */
+const trade = (w: Record<string, string>): Trade => tradeAt(w.trade, +w.cause || 0) || TRADES.saas;
 
 /** Which actions this company can be offered now. Built from facts only: an action that does not fit is left out. */
 export function actions(f: Pick<Fortnight, 'sit' | 'known'>): ActionDef[] {
@@ -105,7 +106,7 @@ const TEAMS = [
 const NAMES = { trade: 'upi', ops: 'Ananya', opsRole: 'operations lead', tech: 'Kabir', techRole: 'CTO', fund: 'the fund', account: 'the retail chain', rival: 'A rival', city: 'Hyderabad' };
 
 /** The situations from the design brief, for the tests. They are a payments company's, in a payments company's words. */
-export function fixture(kind: 'strained' | 'healthy' | 'short' = 'strained', tradeId = 'upi'): Situation {
+export function fixture(kind: 'strained' | 'healthy' | 'short' = 'strained', tradeId = 'upi', cause = 0): Situation {
   const strained: Situation = {
     founderHalfDays: 4,
     cash: 2400000,
@@ -117,7 +118,7 @@ export function fixture(kind: 'strained' | 'healthy' | 'short' = 'strained', tra
     meeting: { slot: 14, who: NAMES.fund, promised: 'fix' },
     rival: { n: NAMES.rival, budget: 500000, weekCost: 300000, pull: 30 },
     n: { ...SIZES },
-    w: { ...NAMES, trade: tradeId },
+    w: { ...NAMES, trade: tradeId, cause: String(cause) },
   };
   if (kind === 'short') return { ...strained, cash: 200000 };
   if (kind === 'healthy')
@@ -177,7 +178,9 @@ export function read(x: Facts): Situation | null {
   const normal = customers * READ.arrivePerCustomer;
   const arrive = round(normal * (1 + strain));
   const built = x.before?.built || [];
-  const broken = !built.includes('fix');
+  // which of this business's problems it has now: when the last one is fixed there is nothing left to find
+  const cause = x.before?.cause || 0;
+  const broken = cause < causesIn(x.sector) && !built.includes('fix');
   const defect = broken ? round(arrive * READ.defectShare * (built.includes('pilot') ? READ.defectAfterPilot : 1)) : 0;
   // what support can close follows the health the game already keeps for operations, so it grows with the company
   const close = Math.max(1, round(normal * (READ.closeAtWorst + (READ.closeAtBest - READ.closeAtWorst) * health)));
@@ -214,7 +217,7 @@ export function read(x: Facts): Situation | null {
       accountCount: count,
     },
     w: {
-      trade: x.sector, city: x.city,
+      trade: x.sector, cause: String(Math.min(cause, causesIn(x.sector) - 1)), again: x.before?.seen ? '1' : '', city: x.city,
       ops: x.people.ops || '', opsRole: (x.roles?.ops || 'operations lead').toLowerCase(),
       tech: x.people.tech || '', techRole: (x.roles?.tech || '').toLowerCase(),
       fund: x.investor?.n || '', account: x.account?.n || '', rival: x.rival?.n || '',
@@ -270,7 +273,8 @@ const FOUND = (fact: string, w: Record<string, string>) => ({ from: `One of the 
 export function opening(sit: Situation) {
   const t = trade(sit.w), w = sit.w, lines: { from: string; text: string }[] = [];
   const said = (name: string, role: string, fallback: string) => (!name ? fallback : /^Your /.test(name) ? name : role ? `${name}, ${role}` : name);
-  if (sit.cases.arrive.defect) lines.push({ from: said(w.ops, w.opsRole, 'Support'), text: t.symptom });
+  // a problem the founder has already been told about and left is said again, as one that has not gone away
+  if (sit.cases.arrive.defect) lines.push({ from: said(w.ops, w.opsRole, 'Support'), text: (w.again ? 'It has not gone away. ' : '') + t.symptom });
   if (sit.teams.some((x) => x.id === 'core'))
     lines.push({
       from: said(w.tech, w.techRole, t.team),
@@ -331,5 +335,6 @@ export const SCENARIO: Scenario = {
   actions,
   outcome,
   built: (f) => f.evid.map((e) => e.id),
+  causes: causesIn,
   words: { action: WORDS, team: TEAM, found: FOUND, evidence: EVIDENCE, cases: (w) => trade(w).cases, opening, receipt: receiptLine, carry: carryLines },
 };

@@ -6,8 +6,8 @@ import * as E from '../lib/engine/core.ts';
 import { Action } from '../lib/game/action-schema.ts';
 import * as F from '../lib/engine/fortnight.ts';
 import * as U from '../lib/engine/fortnight-squeeze.ts';
-import { TRADES } from '../lib/engine/fortnight-trades.ts';
-import { SLOT } from '../lib/engine/systems/fortnight.ts';
+import { LATER, TRADES, causesIn, tradeAt } from '../lib/engine/fortnight-trades.ts';
+import { NEXT_CAUSE, SLOT } from '../lib/engine/systems/fortnight.ts';
 
 const SECTORS: string[] = (E.SECTORS as any[]).map((s) => s.id);
 const T0 = 1800000000000;
@@ -16,9 +16,13 @@ test('every sector in the game has its own words, and no words are left for a se
   assert.deepEqual(Object.keys(TRADES).sort(), [...SECTORS].sort());
 });
 
-test('each business speaks of its own customers, problem and fix: no two share a cause, a fix or a narrow fix', () => {
-  for (const key of ['found', 'symptom'] as const) assert.equal(new Set(Object.values(TRADES).map((t) => t[key])).size, SECTORS.length, key);
-  for (const key of ['fix', 'narrow'] as const) assert.equal(new Set(Object.values(TRADES).map((t) => t[key].n)).size, SECTORS.length, key);
+test('each business speaks of its own customers, problem and fix: no two problems anywhere share a cause, a fix or a narrow fix', () => {
+  const all = SECTORS.flatMap((id) => Array.from({ length: causesIn(id) }, (_, i) => tradeAt(id, i)!));
+  assert.deepEqual(Object.keys(LATER).sort(), [...SECTORS].sort(), 'every business has a second problem, and no words are left over');
+  for (const id of SECTORS) assert.ok(causesIn(id) >= 2, id);
+  for (const key of ['found', 'symptom'] as const) assert.equal(new Set(all.map((t) => t[key])).size, all.length, key);
+  for (const key of ['fix', 'narrow'] as const) assert.equal(new Set(all.map((t) => t[key].n)).size, all.length, key);
+  for (const id of SECTORS) for (const c of LATER[id]) assert.ok(!/merchant|settlement|cashback|UPI/i.test(JSON.stringify(c)) || id === 'upi', `${id}'s later problem borrows the payments company's words`);
   for (const [id, t] of Object.entries(TRADES)) {
     if (id === 'upi') continue;
     const all = JSON.stringify(t) + t.account.n('X') + t.account.live(5);
@@ -27,8 +31,8 @@ test('each business speaks of its own customers, problem and fix: no two share a
 });
 
 test('the words stay short enough for the screen and never carry a size, a chance or a recommendation', () => {
-  for (const id of SECTORS) {
-    const sit = U.fixture('strained', id);
+  for (const id of SECTORS) for (let cause = 0; cause < causesIn(id); cause++) {
+    const sit = U.fixture('strained', id, cause);
     for (const a of U.actions({ sit, known: ['cause'] })) {
       const w = U.WORDS[a.id](sit.w), text = [w.n, w.t, ...w.pro, ...w.con].join(' ');
       assert.ok(w.n.length <= 64, `${id} ${a.id}: "${w.n}" is ${w.n.length} long`);
@@ -40,7 +44,8 @@ test('the words stay short enough for the screen and never carry a size, a chanc
     const o = U.opening(sit);
     assert.equal(o.lines.length, 2);
     assert.ok(!/undefined|\[object/.test(JSON.stringify(o)), id);
-    assert.ok(TRADES[id].found.length <= 150, `${id}: what the customer says is ${TRADES[id].found.length} long`);
+    assert.ok(tradeAt(id, cause)!.found.length <= 150, `${id} ${cause}: what the customer says is ${tradeAt(id, cause)!.found.length} long`);
+    assert.equal(o.lines[0].text, tradeAt(id, cause)!.symptom);
   }
 });
 
@@ -123,4 +128,65 @@ test('a save holding a fortnight from a scenario that no longer exists drops it 
   assert.equal(E.fortnightInfo(), null);
   s = E.advance(s, T0 + 9000, 'live').state;
   assert.equal(s.fn.cur, undefined);
+});
+
+test('a year after the first problem is fixed the business meets its second one, and after that one there is nothing left to find', () => {
+  for (const sector of ['upi', 'coffee', 'deeptech']) {
+    let s: any = E.newGame({ name: 'K', co: 'Co', sector, city: 'Hyderabad', year: 2026, seed: 7, now: T0, country: 'in', demo: true, lvl: 3 } as any).state;
+    let now = T0;
+    s.pending = null;
+    s.staff = { eng: 3, sup: 2, rep: 3, ops: 1 };
+    const wait = (seconds: number) => {
+      for (let left = seconds; left > 0; left -= 3) {
+        now += 3000;
+        s = E.advance(s, now, 'live').state;
+        if (s.pending) s.pending = null;
+      }
+    };
+    const act = (a: any) => {
+      const r = E.act(s, Action.parse({ type: 'fortnight', ...a, rev: s.fn.cur.rev }), now);
+      s = r.state;
+      if (s.pending) s.pending = null;
+      return r.error;
+    };
+    const info = (): any => (E.bindView(s), E.fortnightInfo());
+    // this company has money and no large accounts, so it lives through the test and only a problem can bring a fortnight
+    const offered = (months: number) => {
+      for (let i = 0; i < months * 40 && !s.fn?.cur; i++) {
+        s.accts = [];
+        s.cash = Math.max(s.cash, 5e7);
+        wait(3);
+      }
+      assert.equal(s.phase, 'hq', sector);
+      return !!s.fn?.cur;
+    };
+    const fix = () => {
+      assert.equal(act({ do: 'add', a: 'full-fix', s: 0 }), undefined, sector);
+      assert.equal(act({ do: 'begin' }), undefined, sector);
+      wait(F.SLOTS * SLOT + 3);
+    };
+    wait(121);
+    const first = tradeAt(sector, 0)!, second = tradeAt(sector, 1)!;
+    assert.equal(info().cur.opening.lines[0].text, first.symptom);
+    // left alone, it is said again as something that has not gone away
+    assert.equal(act({ do: 'add', a: 'promotion', s: 0 }), undefined);
+    assert.equal(act({ do: 'begin' }), undefined);
+    wait(F.SLOTS * SLOT + 3);
+    assert.ok(offered(8));
+    assert.equal(info().cur.opening.lines[0].text, 'It has not gone away. ' + first.symptom);
+    fix();
+    assert.ok(info().last.carry.includes(first.fix.done), sector);
+    const fixedAt = s.mi;
+    // nothing to plan for a year, then the next thing goes wrong
+    assert.equal(offered(NEXT_CAUSE - 1), false, sector + ' is left alone once the problem is fixed');
+    assert.ok(offered(4), sector);
+    assert.ok(s.mi >= fixedAt + NEXT_CAUSE);
+    const v = info().cur;
+    assert.equal(v.opening.lines[0].text, second.symptom, sector);
+    assert.deepEqual(v.actions.map((a: any) => a.n).slice(0, 2), [first.call, second.fix.n], sector);
+    assert.ok(!v.actions.some((a: any) => a.id === 'narrow-fix'), 'what was learnt about the old problem says nothing about the new one');
+    fix();
+    assert.ok(info().last.carry.includes(second.fix.done), sector);
+    assert.equal(offered(NEXT_CAUSE + 8), false, sector + ' has no third problem yet');
+  }
 });
