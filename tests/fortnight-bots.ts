@@ -1,0 +1,87 @@
+// Three ways of playing the founder's fortnight, for the simulator (tests/sim.ts) and tests/fortnight-ways.ts.
+// Each bot is shown what the player's screen shows (E.fortnightInfo(): the options, the half-days each can start in,
+// who can take what, the open count, what is owed) and the cash in the bank. None of them sees a size, a chance, what
+// has not been found out yet, or anything that has not happened.
+import type { FortnightBot } from './sim.ts';
+
+type Tap = Parameters<FortnightBot>[1];
+type Opt = { id: string; cash: number; slots: number[]; item?: any; hand?: { slots: number[] } | null };
+const open = (info: any, id: string): Opt | undefined => info.cur?.actions.find((a: Opt) => a.id === id && !a.item);
+/** While the fortnight runs a tap takes a moment to land: a bot, like a person, does not aim at the half-day already under way. */
+const soon = (info: any, slots: number[]) => (info.st === 'run' && !info.cur.hold ? slots.filter((s) => s > info.cur.at + 1) : slots);
+/** Put it on the first half-day it can start in. */
+const place = (info: any, tap: Tap, id: string, how: 'me' | 'lead' | 'either' = 'me') => {
+  const a = open(info, id);
+  if (!a) return false;
+  const mine = soon(info, a.slots), theirs = soon(info, a.hand?.slots || []);
+  if (how !== 'lead' && mine.length) return !tap({ do: 'add', a: id, s: mine[0] });
+  if (how !== 'me' && theirs.length) return !tap({ do: 'add', a: id, s: theirs[0], by: 1 });
+  return false;
+};
+/** The bots re-read the screen after every tap, as a player does. */
+type Read = () => any;
+
+/** Taps anything the screen allows, including starting with half the calendar empty. */
+export const randomBot = (rnd: () => number, read: Read): FortnightBot => (first, tap) => {
+  let info = first;
+  if (info.follow) return void tap({ do: rnd() < 0.5 ? 'recommit' : 'withdraw' });
+  if (info.cur.hold) return void tap({ do: 'go' });
+  for (let i = 0; i < 6; i++) {
+    const moves: { a: string; s: number; by?: 1 }[] = [];
+    for (const a of info.cur.actions as Opt[]) {
+      if (a.item) continue;
+      for (const s of soon(info, a.slots)) moves.push({ a: a.id, s });
+      for (const s of soon(info, a.hand?.slots || [])) moves.push({ a: a.id, s, by: 1 });
+    }
+    // while it runs the bot mostly watches; while planning it sometimes begins early
+    if (!moves.length || rnd() < (info.st === 'run' ? 0.9 : 0.25)) break;
+    tap({ do: 'add', ...moves[Math.floor(rnd() * moves.length)] });
+    info = read();
+    if (!info?.cur) return;
+  }
+  if (info.st === 'plan') tap({ do: 'begin' });
+};
+
+/** The same growth plan every time: the big account, the offer, the review, more hands on support. Never asks why. */
+export const growthBot = (read: Read): FortnightBot => (info, tap) => {
+  if (info.follow) return void tap({ do: 'recommit' });
+  if (info.cur.hold) return void tap({ do: 'go' });
+  if (info.st !== 'plan') return;
+  for (const id of ['big-account', 'promotion', 'prepare-review', 'lend-support']) place(read(), tap, id);
+  tap({ do: 'begin' });
+};
+
+/**
+ * Reads the company first. Something owed, or a problem with a fix on offer, comes before growth. It spends on an
+ * offer only when the bank can take it and the queue is not already growing, hands over what a lead can carry, and
+ * tells an investor the truth about what it can still deliver.
+ */
+export const readerBot = (read: Read): FortnightBot => (first, tap, state) => {
+  let info = first;
+  // it can still promise the fix only while the fix is something the company can build
+  if (info.follow) return void tap({ do: info.cur ? (open(info, 'full-fix') ? 'recommit' : 'withdraw') : 'recommit' });
+  if (info.cur.hold) {
+    tap({ do: 'go' });
+    info = read();
+    // the narrow fix, if the team is still free for it; handed over if the founder's own time has gone
+    if (info?.cur) place(info, tap, 'narrow-fix', 'either');
+    return;
+  }
+  if (info.st !== 'plan') return;
+  const c = info.cur;
+  const broken = !!open(info, 'full-fix');
+  const owes = !!c.meeting?.owes;
+  const promo = open(info, 'promotion');
+  if (broken && (owes || !open(info, 'big-account'))) {
+    // the whole fix, started on Monday by the founder so it is there for the meeting
+    place(info, tap, 'full-fix');
+  } else if (broken) {
+    // an account is waiting too: hear the cause first, then fix it narrowly and keep the team's second week
+    place(info, tap, 'call-customers', 'either');
+  } else place(info, tap, 'big-account');
+  place(read(), tap, 'prepare-review', 'either');
+  if (c.open > 0) place(read(), tap, 'lend-support', 'either');
+  // an offer brings people the support team must also answer: only with money to spare and a queue that is not growing
+  if (promo && !broken && state.cash > promo.cash * 6) place(read(), tap, 'promotion');
+  tap({ do: 'begin' });
+};

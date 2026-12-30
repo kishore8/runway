@@ -161,6 +161,8 @@ export const READ = {
   accountGrows: 0.15,
   accountCases: 0.375,
   customersLostPerOpenCase: 0.1,
+  /** a problem that never happens keeps more customers than one that happens and is closed: per problem prevented */
+  customersKeptPerPrevented: 0.05,
   trialsKept: 0.35,
   trialsKeptWhenBehind: 0.15,
   behindAt: 0.5,
@@ -225,13 +227,16 @@ export function read(x: Facts): Situation | null {
 export function outcome(f: Fortnight): Outcome & { parts: Record<string, number>; behind: boolean } {
   const m = f.metrics;
   const account = m.account || 0, less = -(m.less || 0), toRival = m.toRival || 0;
-  const leaving = Math.floor(f.open * READ.customersLostPerOpenCase);
+  // counted in the game's own units, so that a small company is not rounded down to nothing
+  const per = READ.unitsPerCustomer;
+  const leaving = Math.round(f.open * READ.customersLostPerOpenCase * per);
+  const spared = Math.round(Object.values(f.saved).reduce((a, b) => a + b, 0) * READ.customersKeptPerPrevented * per);
   const behind = f.open > f.sit.cases.open * READ.behindAt;
   const kept = Math.floor((m.trial || 0) * (behind ? READ.trialsKeptWhenBehind : READ.trialsKept));
   const asked = f.sit.n.accountCount > 0;
   return {
-    units: (account - less - leaving) * READ.unitsPerCustomer - toRival * READ.unitsPerTrial,
-    parts: { account, less, leaving, toRival },
+    units: (account - less) * per + spared - leaving - toRival * READ.unitsPerTrial,
+    parts: { account, spared, less, leaving, toRival },
     /** people who came for the offer: these count only if they come back next month */
     trial: { n: m.trial || 0, kept: kept * READ.unitsPerTrial },
     behind,
