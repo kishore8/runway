@@ -274,19 +274,19 @@ export function outcome(f: Fortnight): Outcome & { parts: Record<string, number>
 }
 
 /* ---------- words ---------- */
-type Words = { n: string; s: string; t: string; pro: string[]; con: string[] };
+type Words = { n: string; s: string; t: string };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const short = (t: Trade) => t.short || t.owed;
-/** For and Against say what is at stake, never how much (docs/hard-choices.md). */
+/** What each option is called and what it does. Nothing here says what it is good or bad for: that is the founder's to work out. */
 export const WORDS: Record<string, (w: Record<string, string>) => Words> = {
-  'call-customers': (w) => ({ n: trade(w).call, s: 'Calls', t: 'You hear the problem in their words.', pro: ['knowing what is wrong'], con: ['a half-day with nothing built'] }),
-  'full-fix': (w) => ((t) => ({ n: t.fix.n, s: t.fix.s, t: t.fix.t + (w.fixReach === 'later' ? ' It changes what you make from now on, not what is already out there.' : w.fixReach === 'new' ? ' It reaches new orders first.' : ''), pro: [t.cases, `the ${short(t)} investors expect`], con: [`the ${lower(t.team)}, for both weeks`] }))(trade(w)),
-  promotion: (w) => ((t) => ({ n: t.promo.n, s: t.promo.s, t: t.promo.t, pro: [t.trial], con: ['cash', 'support'] }))(trade(w)),
-  'big-account': (w) => ((t) => ({ n: t.account.n(w.account || 'your largest account'), s: t.account.s, t: t.account.t, pro: [t.account.unit], con: ['support', `the ${lower(t.team)}, for both weeks`] }))(trade(w)),
-  'prepare-review': (w) => ({ n: 'Prepare the investor review', s: 'Review', t: `Put what you have in order for ${w.fund || 'the fund'}.`, pro: ['the meeting'], con: ['it adds nothing you have not built'] }),
-  'lend-support': (w) => ((t) => ({ n: `Lend two ${t.lend} to support`, s: 'Support', t: `For one week they answer ${t.cases}${w.lendWeak ? ', as far as people from sales can' : ''}.`, pro: ['support'], con: [t.less] }))(trade(w)),
-  'narrow-fix': (w) => ((t) => ({ n: t.narrow.n, s: t.narrow.s, t: t.narrow.t, pro: [t.narrow.for], con: [`${lower(t.fix.n)} stays undone`] }))(trade(w)),
+  'call-customers': (w) => ({ n: trade(w).call, s: 'Calls', t: 'You hear the problem in their words.' }),
+  'full-fix': (w) => ((t) => ({ n: t.fix.n, s: t.fix.s, t: t.fix.t + (w.fixReach === 'later' ? ' It changes what you make from now on, not what is already out there.' : w.fixReach === 'new' ? ' It reaches new orders first.' : '') }))(trade(w)),
+  promotion: (w) => ((t) => ({ n: t.promo.n, s: t.promo.s, t: t.promo.t }))(trade(w)),
+  'big-account': (w) => ((t) => ({ n: t.account.n(w.account || 'your largest account'), s: t.account.s, t: t.account.t }))(trade(w)),
+  'prepare-review': (w) => ({ n: 'Prepare the investor review', s: 'Review', t: `Put what you have in order for ${w.fund || 'the fund'}.` }),
+  'lend-support': (w) => ((t) => ({ n: `Lend two ${t.lend} to support`, s: 'Support', t: `For one week they answer ${t.cases}${w.lendWeak ? ', as far as people from sales can' : ''}.` }))(trade(w)),
+  'narrow-fix': (w) => ((t) => ({ n: t.narrow.n, s: t.narrow.s, t: t.narrow.t }))(trade(w)),
 };
 const EVIDENCE = (id: string, w: Record<string, string>) => (id === 'fix' ? trade(w).owed : id === 'pilot' ? 'pilot results' : id);
 /** What an investor is owed, by its name; the short name where a sentence already says whose it is. */

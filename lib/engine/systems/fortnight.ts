@@ -347,13 +347,15 @@ export function fortnightInfo() {
         const item = f.plan.find((i: F.Item) => i.a === d.id && i.st !== 'void');
         const every = Array.from({ length: F.SLOTS }, (_, s) => s);
         const slots = item || f.done || f.hold ? [] : every.filter((s) => F.check(f, defs, d.id, s, cash).ok);
-        // handing it to the lead: who, when they could start, and what it costs, in words
+        // handing it to the lead: who, when they could start, and what it takes in place of the founder's time.
+        // "A day longer" is said only where the engine really finishes it later: work that ends on the fortnight's
+        // last day ends there whoever runs it
         const lead = d.hand && f.sit.teams.find((t: F.Team) => t.id === d.hand!.team);
         const hand = !d.hand || !lead?.lead || /^Your /.test(lead.lead) || item || f.done || f.hold ? null : {
           to: lead.lead,
           slots: every.filter((s) => F.check(f, defs, d.id, s, cash, true).ok),
           why: REFUSED[(F.check(f, defs, d.id, Math.max(f.at, 0), cash, true) as any).why as F.Refusal] || '',
-          con: [d.hand.close ? `${sc.words.cases(w)} left open while they are away` : '', d.hand.slower ? 'it lands a day later' : '', d.hand.cold ? 'you are not in the room if something is missing' : ''].filter(Boolean),
+          takes: [d.hand.close ? `${lead.lead} away from ${sc.words.cases(w)}` : '', d.hand.slower && F.doneSlot(Math.max(f.at, 0), d, true) > F.doneSlot(Math.max(f.at, 0), d) ? 'a day longer' : '', d.hand.cold ? 'you do not see it first' : ''].filter(Boolean),
         };
         // why it cannot go anywhere: the reason that says most, of those the remaining half-days give
         const refusals = item || slots.length || f.done || f.hold ? [] : Array.from({ length: F.SLOTS - f.at }, (_, k) => F.check(f, defs, d.id, f.at + k, cash));
@@ -392,8 +394,8 @@ export function fortnightInfo() {
     follow: fn.follow && (S.mi || 0) >= fn.follow.at
       ? { from: fn.follow.who, text: `We asked for the ${what} at the review. It was not there. Is it coming?`,
           c: [
-            { k: 'recommit', n: 'Promise it for the next review', pro: ['the fund'], con: ['the team: a date on top of the queue'] },
-            { k: 'withdraw', n: 'Say it is not coming this quarter', pro: ['the team: no new date'], con: ['the fund', 'the board'] },
+            { k: 'recommit', n: 'Promise it for the next review' },
+            { k: 'withdraw', n: 'Say it is not coming this quarter' },
           ] }
       : null,
     trial: fn.trial ? { n: fn.trial.n, at: fn.trial.at } : null,

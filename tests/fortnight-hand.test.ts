@@ -135,16 +135,16 @@ function company(people: any[]) {
 }
 const PEOPLE = [{ n: 'Ananya Rao', role: 'ops' }, { n: 'Kabir Shah', role: 'eng' }, { n: 'Meera Iyer', role: 'cfo' }];
 
-test('the screen offers to hand work to a named lead who has been here long enough, and says what it costs in words', () => {
+test('the screen offers to hand work to a named lead who has been here long enough, and says what that takes', () => {
   const g = company(PEOPLE);
   const opt = (id: string) => g.info().cur.actions.find((a: any) => a.id === id);
   assert.equal(opt('call-customers').hand.to, 'Ananya Rao');
-  assert.deepEqual(opt('call-customers').hand.con, ['complaints left open while they are away']);
-  assert.deepEqual(opt('full-fix').hand.con, ['it lands a day later']);
+  assert.deepEqual(opt('call-customers').hand.takes, ['Ananya Rao away from complaints']);
+  assert.deepEqual(opt('full-fix').hand.takes, ['a day longer']);
   assert.equal(opt('full-fix').hand.to, 'Kabir Shah');
   assert.equal(opt('promotion').hand, null, 'some work cannot be handed over');
   assert.ok(opt('call-customers').hand.slots.length > 0);
-  for (const a of g.info().cur.actions) if (a.hand) assert.ok(!/\d/.test(a.hand.con.join(' ')), 'no sizes');
+  for (const a of g.info().cur.actions) if (a.hand) assert.ok(!/\d/.test(a.hand.takes.join(' ')), 'no sizes');
 
   // somebody hired last month does not have the standing yet; a co-founder always does
   const fresh = company([{ n: 'Ananya Rao', role: 'ops', mi: 'new' }, { n: 'Kavya Singh', role: 'cofounder', mi: 'new' }]);

@@ -3,8 +3,9 @@
  * ended, and the page it opens. Words and layout only: the rules are lib/engine/fortnight.ts, each business's own
  * words are in its scenario file, and the view is E.fortnightInfo(). Styles: app/fortnight.css.
  *
- * An option shows what it takes (the founder's half-days, who else, the money) and what it is for and against, in
- * words. It never shows a size, a chance or which one to pick (docs/hard-choices.md).
+ * An option shows what it is and what it takes: the founder's half-days, who else, the money. It never says what it is
+ * good or bad for, how much, how likely, or which one to pick. The founder reads the company and decides
+ * (the owner's decision, 30 December 2026; tests/fortnight-no-hints.test.ts).
  */
 type Kit = { esc: (s: any) => string; money: (n: number) => string };
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
@@ -33,11 +34,10 @@ const placing = (picked: string) => ({ id: picked.replace(/\+$/, ''), handing: p
 function option(a: any, c: any, pickedRaw: string, { esc, money }: Kit) {
   const { id: picked, handing } = placing(pickedRaw);
   const takes = [halfDays(a.halfDays), ...a.with, ...(a.cash ? [money(a.cash)] : [])].map(esc).join(' · ');
-  const sides = `<span class="fn-for"><b>For</b> ${a.pro.map(esc).join(', ')}</span><span class="fn-against"><b>Against</b> ${a.con.map(esc).join(', ')}</span>`;
   let foot = '';
-  // handing it over is its own choice, with its own cost: it is said in words under the option it belongs to
+  // handing it over is its own choice: what it takes in place of the founder's time is said under the option it belongs to
   const handed = a.hand
-    ? `<span class="fn-hand"><span class="fn-hand-k">Or ${esc(a.hand.to)} does it without you</span><span class="fn-sides"><span class="fn-for"><b>For</b> your own time</span><span class="fn-against"><b>Against</b> ${a.hand.con.map(esc).join(', ')}</span></span>${
+    ? `<span class="fn-hand"><span class="fn-hand-k">Or ${esc(a.hand.to)} does it without you</span><span class="fn-takes">${['None of your time', ...a.hand.takes].map(esc).join(' · ')}</span>${
         a.hand.slots.length
           ? picked === a.id && handing
             ? ''
@@ -54,7 +54,7 @@ function option(a: any, c: any, pickedRaw: string, { esc, money }: Kit) {
   else if (a.slots.length) foot = `<button type="button" class="btn sm" data-act="fnPick" data-v="${esc(a.id)}">Choose when</button>`;
   else if (a.why)
     foot = `<span class="fn-no">${esc(a.why)}${a.blockedBy.map((b: any) => ` ${esc(b.n)} has them for ${days(b.from, b.to)}.`).join('')}</span>`;
-  return `<li class="fn-opt${a.item ? ' on' : ''}${picked === a.id ? ' picking' : ''}"><b>${esc(a.n)}</b><span class="fn-t">${esc(a.t)}</span><span class="fn-takes">${takes}</span><span class="fn-sides">${sides}</span><span class="fn-foot">${foot}</span>${a.item ? '' : handed}</li>`;
+  return `<li class="fn-opt${a.item ? ' on' : ''}${picked === a.id ? ' picking' : ''}"><b>${esc(a.n)}</b><span class="fn-t">${esc(a.t)}</span><span class="fn-takes">${takes}</span><span class="fn-foot">${foot}</span>${a.item ? '' : handed}</li>`;
 }
 
 function calendar(c: any, pickedRaw: string, { esc }: Kit) {
@@ -94,7 +94,7 @@ export function fortnightPage(v: any, picked: string, kit: Kit) {
   const c = v.cur;
   const follow = v.follow
     ? `<section class="fn-found"><small>${esc(v.follow.from)}</small><p>${esc(v.follow.text)}</p><ul class="fn-opts">${v.follow.c
-        .map((o: any) => `<li class="fn-opt"><b>${esc(o.n)}</b><span class="fn-sides"><span class="fn-for"><b>For</b> ${o.pro.map(esc).join(', ')}</span><span class="fn-against"><b>Against</b> ${o.con.map(esc).join(', ')}</span></span><span class="fn-foot"><button type="button" class="btn sm" data-act="fnAnswer" data-v="${o.k}">Say this</button></span></li>`)
+        .map((o: any) => `<li class="fn-opt"><b>${esc(o.n)}</b><span class="fn-foot"><button type="button" class="btn sm" data-act="fnAnswer" data-v="${o.k}">Say this</button></span></li>`)
         .join('')}</ul></section>`
     : '';
   if (!c)

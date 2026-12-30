@@ -536,7 +536,7 @@ export type Scenario = {
   causes?: (sector: string) => number;
   words: {
     /** `s` is the one or two words that fit a calendar square */
-    action: Record<string, (w: Record<string, string>) => { n: string; s: string; t: string; pro: string[]; con: string[] }>;
+    action: Record<string, (w: Record<string, string>) => { n: string; s: string; t: string }>;
     team: (id: string, w: Record<string, string>) => string;
     found: (fact: string, w: Record<string, string>) => { from: string; text: string };
     evidence: (id: string, w: Record<string, string>) => string;

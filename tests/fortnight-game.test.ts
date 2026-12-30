@@ -190,7 +190,7 @@ test('the fund that was promised a report and did not get one comes back, by nam
   wait(g, 120);
   const follow = info(g).follow;
   assert.equal(follow.from, 'Kaveri Angels');
-  for (const c of follow.c) assert.ok(c.pro.length && c.con.length, 'both answers cost something');
+  for (const c of follow.c) assert.deepEqual(Object.keys(c), ['k', 'n'], 'an answer is its own words, with nothing said for or against it');
   const was = inv().bonus, morale = g.s.morale;
   assert.equal(act(g, { do: 'recommit' }), undefined);
   assert.equal(inv().bonus, was + 2);
