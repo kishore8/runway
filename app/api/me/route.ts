@@ -10,7 +10,7 @@ import { limited, ipOf } from '@/lib/http/rate';
 export const dynamic = 'force-dynamic';
 
 /** The player's wallet, today's wildcards and ad rewards, missions and the skin shop. */
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: 'sign in first' }, { status: 401 });
   if (await limited('me:' + user.id, 30, 60000)) return NextResponse.json({ error: 'slow down' }, { status: 429 });
@@ -19,7 +19,7 @@ export async function GET(request?: Request) {
   const [w, m, f, rank] = await Promise.all([wallet(user.id), missions(user.id, row?.id || null, row?.state || null), founder(user.id), myRank(user.id)]);
   // Binding can migrate old saves. Only bind a private copy, synchronously, for the home menu.
   let summary = null;
-  if (request && new URL(request.url).searchParams.get('screen') === 'home' && row?.state && row.state.phase !== 'intro' && countryReady(row.state.country)) {
+  if (new URL(request.url).searchParams.get('screen') === 'home' && row?.state && row.state.phase !== 'intro' && countryReady(row.state.country)) {
     try {
       const s = structuredClone(row.state);
       bindView(s);
