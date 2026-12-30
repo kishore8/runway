@@ -294,3 +294,57 @@ begin
   delete from public.games where id in (a, b);
   delete from auth.users where id = u;
 end $$;
+-- Starting a company over is one step (040): the old company is retired and the new one created together, or neither.
+do $$
+declare u uuid := '00000000-0000-0000-0000-0000000000a0'; a uuid; b uuid; r jsonb; n int; v int; failed boolean;
+begin
+  insert into auth.users (id, email) values (u, 'replace@example.com');
+  insert into public.profiles (id, display_name) values (u, 'Replace') on conflict (id) do nothing;
+  -- a first launch retires nothing
+  r := public.replace_game(u, 'main', false, null, '{"co":"First"}', 'First', 'saas', 'Pune');
+  a := (r->>'id')::uuid;
+  if r->'retired' <> '[]'::jsonb then raise exception 'a first launch retired something: %', r; end if;
+  select version into v from public.games where id = a;
+  -- the confirmed company is retired, its version moves on, and the new one is the only active company
+  r := public.replace_game(u, 'main', true, a, '{"co":"Second"}', 'Second', 'saas', 'Pune');
+  b := (r->>'id')::uuid;
+  if (select status from public.games where id = a) <> 'ended' or (select ending from public.games where id = a) <> 'abandoned' then raise exception 'the old company was not retired'; end if;
+  if (select version from public.games where id = a) <> v + 1 then raise exception 'retiring did not move the old company''s version on'; end if;
+  select count(*) into n from public.games where user_id = u and status = 'active';
+  if n <> 1 or (select status from public.games where id = b) <> 'active' then raise exception 'expected one active company, the new one; found %', n; end if;
+  -- the company shown at confirmation is no longer the active one: nothing changes
+  failed := false;
+  begin
+    perform public.replace_game(u, 'main', true, a, '{"co":"Stale"}', 'Stale', 'saas', 'Pune');
+  exception when others then failed := true;
+    if sqlerrm not like '%saved company changed%' then raise exception 'wrong failure: %', sqlerrm; end if;
+  end;
+  if not failed then raise exception 'replacing a company that is no longer active went through'; end if;
+  if (select status from public.games where id = b) <> 'active' or (select count(*) from public.games where user_id = u) <> 2 then raise exception 'a refused replacement changed something'; end if;
+  -- the new company cannot be created (no name): the old one is NOT retired
+  failed := false;
+  begin
+    perform public.replace_game(u, 'main', true, b, '{"co":"Broken"}', null, 'saas', 'Pune');
+  exception when others then failed := true;
+  end;
+  if not failed then raise exception 'a company with no name was created'; end if;
+  if (select status from public.games where id = b) <> 'active' then raise exception 'the old company was retired although the new one was never created'; end if;
+  if (select count(*) from public.games where user_id = u and status = 'active') <> 1 then raise exception 'the player was left without exactly one company'; end if;
+  -- a first launch with a company already there: refused by the one-active-company rule, and nothing changes
+  failed := false;
+  begin
+    perform public.replace_game(u, 'main', false, null, '{"co":"Twice"}', 'Twice', 'saas', 'Pune');
+  exception when unique_violation then failed := true;
+  end;
+  if not failed then raise exception 'a second active company was created in the same slot'; end if;
+  -- with nothing named, whatever is active in the slot is retired (pages from before the confirmation check)
+  r := public.replace_game(u, 'main', true, null, '{"co":"Third"}', 'Third', 'saas', 'Pune');
+  if jsonb_array_length(r->'retired') <> 1 or (r->'retired'->>0)::uuid <> b then raise exception 'the active company was not the one retired: %', r; end if;
+  -- another slot is left alone
+  r := public.replace_game(u, 'season', true, null, '{"co":"Season"}', 'Season', 'saas', 'Pune', '2026-W53');
+  if r->'retired' <> '[]'::jsonb or (select count(*) from public.games where user_id = u and status = 'active') <> 2 then raise exception 'a season company disturbed the main one: %', r; end if;
+  if (select season from public.games where id = (r->>'id')::uuid) <> '2026-W53' then raise exception 'the season was not kept'; end if;
+  delete from public.games where user_id = u;
+  delete from public.profiles where id = u;
+  delete from auth.users where id = u;
+end $$;

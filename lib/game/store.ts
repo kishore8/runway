@@ -66,9 +66,31 @@ export async function loadActive(userId: string, slot: Slot = 'main'): Promise<G
   return row;
 }
 
+/* The database has no replace_game function yet (migration 040), or the reply is not one: use the older three steps. */
+const noReplace = (r: { data: any; error: any }) =>
+  r.error ? /PGRST202|could not find the function|schema cache|function .* does not exist/i.test(`${r.error.code || ''} ${r.error.message || ''}`) : !r.data?.id;
+
 export async function createGame(userId: string, state: GameState, slot: Slot = 'main', extra: { season?: string; team_code?: string; expectedCompany?: string | null } = {}) {
   const { expectedCompany, ...metadata } = extra;
   await db().from('profiles').upsert({ id: userId, display_name: String(state.name).slice(0, 24) || 'Founder' }, { onConflict: 'id' });
+  /* In one step (migration 040): the old company is retired and the new one created together, or nothing changes.
+     Done as separate requests, anything that stopped between them left the player with no company. */
+  {
+    const started = Date.now();
+    const one = await db().rpc('replace_game', {
+      p_user: userId, p_slot: slot, p_retire: expectedCompany !== null, p_expected: expectedCompany || null,
+      p_state: { ...state, brainStartedAt: started }, p_company: state.co, p_sector: state.sector, p_city: state.city,
+      p_season: metadata.season ?? null, p_team_code: metadata.team_code ?? null,
+    });
+    if (!noReplace(one)) {
+      if (one.error) {
+        if (/saved company changed/i.test(String(one.error.message || ''))) throw new Error('Your saved company changed. Check it before starting over.');
+        throw one.error;
+      }
+      state.brainStartedAt = started;
+      return { id: one.data.id, user_id: userId, state, version: one.data.version, status: 'active', slot } as GameRow;
+    }
+  }
   // One active company per slot: retire the previous one in this slot first.
   const end = { status: 'ended', ending: 'abandoned', ended_at: new Date().toISOString() };
   // A newer company may have appeared since the profile check. Only retire the confirmed row.

@@ -55,7 +55,7 @@ class Db {
         async listUsers() { return { data: { users: copy(self.users) }, error: null }; },
         async deleteUser(id: string) { self.users = self.users.filter((u) => u.id !== id); return { error: null }; },
       } },
-      async rpc(name: string, args: any) { const f = self.rpcs[name]; return { data: f ? f(args) : null, error: null }; },
+      async rpc(name: string, args: any) { const f = self.rpcs[name]; try { return { data: f ? f(args) : null, error: null }; } catch (e: any) { return { data: null, error: { message: String(e?.message || e), code: e?.code } }; } },
     };
   }
 }
