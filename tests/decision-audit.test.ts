@@ -84,8 +84,6 @@ const WORDS_ONLY: Record<string, 'kept' | 'at once' | 'forgotten' | 'none'> = {
   'Promise delivery by Christmas, and pay for extra couriers': 'at once',
   'Keep taking orders and promise on time': 'at once',
   'Try a startup credit guarantee scheme instead': 'at once',
-  'Promise the audit next year': 'forgotten',
-  'Offer a 12% discount for a 2-year contract': 'forgotten',
   'Accept 15% off for two years': 'forgotten',
   'Give them 15% and a longer contract': 'forgotten',
   'Introduce 4-year vesting retroactively': 'forgotten',

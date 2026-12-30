@@ -20,6 +20,7 @@ import { calendar, spendTime, homecoming, downtime, bookTime, finishTime } from 
 import { fortnightAct, fortnightChurn, fortnightInfo, fortnightMonth, fortnightTick } from './systems/fortnight.ts';
 import { mergerBegin, mergerInfo, mergerMonth, mergerPlan } from './systems/merger.ts';
 import * as Breath from './breathing.ts';
+import * as Owed from './owed.ts';
 import { MERGE } from './merger.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
 import { pressStep } from './press.ts';
@@ -7512,6 +7513,7 @@ function tickRun(dt: any, mode: any) {
       becomeMonth();
       fortnightMonth();
       mergerMonth();
+      owedMonth();
       if (S.phase === 'over') return;
       if (S.insolv && S.phase === 'hq' && !offline) {
         S.insolv = 0;
@@ -10733,6 +10735,8 @@ function evChoose1(i: any) {
     }
     if (c.board) S.boardConf = clamp((S.boardConf || 0) + c.board, -30, 30);
     if (r.cofGoes || c.cofGoes) cofGoes();
+    /* a promise made in words comes due in a known month (owed.ts) */
+    if (r.owe || c.owe) S.owed = Owed.owe(S.owed, r.owe || c.owe, S.mi || 0);
     chanceTaken(r.back || c.back, mcapNow);
     if (c.levB) lev().budget = Math.round((lev().budget * c.levB) / 1000) * 1000;
     {
@@ -17599,6 +17603,13 @@ function cityStep() {
       { l: 'Leave it for now', fx: { usersPct: -1.5 }, t: `${c} customers notice. Some leave for a local rival.` },
     ],
   });
+}
+/* Once a month: a promise that has come due is put in the queue of cards, where it waits its turn like any other. */
+function owedMonth() {
+  if (!S.owed || !S.owed.length || S.phase !== 'hq') return;
+  const d = Owed.due(S.owed, S.mi || 0);
+  S.owed = d.later;
+  for (const card of d.now) (S.endQ = S.endQ || []).push(JSON.parse(JSON.stringify(card)));
 }
 /* A card on which the co-founder goes: she goes. She stops working, leaves the people page with a goodbye, and no later
    card speaks as if she were here. (The card used to say she had left and change nothing.) */

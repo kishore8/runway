@@ -285,7 +285,7 @@ export const H_EXTRA: HqEvent[] = [
   { title: 'A European chain wants security proof', sec: 'aiglobal',
     text: 'A chain of forty stores in Germany wants to sign, but only after a SOC 2 audit and proof that you follow GDPR. The audit takes months and costs about $30,000.', c: [
       { l: 'Do the audit now (about $30,000)', fx: { cash: -2500000, hype: 4, usersPct: 3 }, t: 'Four months of paperwork. The chain signs, and the audit opens other doors.' },
-      { l: 'Promise the audit next year', odds: .5, win: { fx: { usersPct: 2 }, t: 'They sign on your promise, with a clause to leave if you miss it.' }, lose: { fx: { usersPct: -2, hype: -2 }, t: 'Their security team says no. They tell their partners why.' } },
+      { l: 'Promise the audit next year', odds: .5, win: { fx: { usersPct: 2 }, owe: { months: 12, k: 'audit' }, t: 'They sign on your promise, with a clause to leave if you miss it.' }, lose: { fx: { usersPct: -2, hype: -2 }, t: 'Their security team says no. They tell their partners why.' } },
       { l: 'Stay out of Europe for now', fx: { morale: 3, usersPct: -1 }, t: 'The team stays focused on the US. One big logo goes to a rival.' }] },
   { title: 'US hours are wearing the team down', sec: 'aiglobal',
     text: 'Your best stores are in California, so your support team works until 4 a.m. India time. Two people have asked to move to day shifts.', c: [
