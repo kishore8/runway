@@ -11224,7 +11224,7 @@ function rivalKnowsHTML() {
 function buyRivalHTML() {
   const b = E.buyRivalInfo && E.buyRivalInfo();
   if (!b) return '';
-  return `<div class="rvbuy"><h3>Buy ${esc(b.name)}</h3><p>Price <b>${money(b.ask)}</b> in cash. Their board can say no.</p><p class="muted">If it works, about ${b.gain}% more customers move over and the buzz is yours, but the merger tires the team and a new, smaller rival turns up. If their board says no, you lose ${money(b.fee)} in bankers' fees and ${esc(b.name)} gets a little stronger. One offer a year.</p>
+  return `<div class="rvbuy"><h3>Buy ${esc(b.name)}</h3><p>Price <b>${money(b.ask)}</b> in cash. Their board can say no.</p><p class="muted">If their board says no, the bankers still charge ${money(b.fee)}. One offer a year.</p>
  <button class="btn" data-act="buyRival" ${b.ok ? '' : 'disabled'}>Make an offer${b.needRound ? '<small>Raise your Series A first</small>' : b.wait ? `<small>Their board will listen again in ${b.wait} month${b.wait === 1 ? '' : 's'}</small>` : S.cash < b.ask ? `<small>Need ${money(b.ask - S.cash)} more</small>` : ''}</button></div>`;
 }
 function competeHTML() {
@@ -16036,8 +16036,8 @@ function referralCard(compact = false) {
     : q.active
       ? `<small>${esc(q.name)} leads · ${q.good}/${q.months} good months · Next review at close</small>`
       : `<div class="rw-chain-actions">
-  ${lead ? `<button class="btn sm" data-act="referralStart" data-v="${esc(key + lead.id)}" ${lead.trust < 55 ? 'disabled' : ''}>${esc(lead.name)} · ${lead.trust < 55 ? 'Needs 55 trust (' + lead.trust + '/55)' : 'Leads it, and learns from it'}</button>` : ''}
-  <button class="btn alt sm" data-act="referralStart" data-v="${key}founder" ${S.morale <= 5 ? 'disabled' : ''}>Lead it yourself · hard on your morale</button></div>`;
+  ${lead ? `<button class="btn sm" data-act="referralStart" data-v="${esc(key + lead.id)}" ${lead.trust < 55 ? 'disabled' : ''}>${esc(lead.name)} · ${lead.trust < 55 ? 'Needs 55 trust (' + lead.trust + '/55)' : 'Leads it'}</button>` : ''}
+  <button class="btn alt sm" data-act="referralStart" data-v="${key}founder" ${S.morale <= 5 ? 'disabled' : ''}>Lead it yourself</button></div>`;
   return `<section class="rw-chain">${heading}<b>${esc(title)} · ${fmt(q.target)} new customers</b>
   <p>Keep service at ${q.minHealth}+ for ${q.months} monthly closes and leave ${fmt(q.target)} places free. Miss a month and progress pauses.</p>
   <p>Service ${q.health}/100 · ${fmt(q.free)} places free · Banner ${q.stage + 1} of 3</p>
