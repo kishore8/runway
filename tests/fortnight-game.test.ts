@@ -195,7 +195,7 @@ test('the fund that was promised a report and did not get one comes back, by nam
   assert.equal(act(g, { do: 'recommit' }), undefined);
   assert.equal(inv().bonus, was + 2);
   assert.ok(g.s.morale < morale);
-  assert.deepEqual(g.s.fn.before.owed, { what: 'fix', who: 'Kaveri Angels' });
+  assert.deepEqual(g.s.fn.before.owed, { what: 'fix', who: 'Kaveri Angels', id: 'kaveri' });
   assert.equal(info(g).follow, null);
   assert.equal(act(g, { do: 'recommit' }), 'not now', 'answered once');
 });
@@ -228,7 +228,7 @@ test('with no round open, the review is with the largest shareholder, and what t
   assert.equal(act(g, { do: 'begin', rev: g.s.fn.cur.rev }), undefined);
   wait(g, F.SLOTS * SLOT + 3);
   assert.match(info(g).last.line, /Deccan Seed Fund asked to see the settlement report at the next review/);
-  assert.deepEqual(g.s.fn.before.owed, { what: 'fix', who: 'Deccan Seed Fund' });
+  assert.deepEqual(g.s.fn.before.owed, { what: 'fix', who: 'Deccan Seed Fund', id: 'cap:Deccan Seed Fund' });
   assert.equal(board(), was + 1, 'a prepared review, with nothing owed yet');
   // the second review: it was promised, and it is not there
   next(g);

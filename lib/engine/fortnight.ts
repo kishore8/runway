@@ -308,9 +308,11 @@ export function advance(f: Fortnight, defs: ActionDef[], to: number, cash: numbe
     // 2. work scheduled for this slot starts
     for (const i of f.plan.filter((x) => x.st === 'set' && x.s === s).sort((x, y) => (x.a < y.a ? -1 : 1))) {
       const d = D[i.a];
-      if (!d || (d.cash || 0) > cash - paid) {
+      // work handed to a lead who is no longer there to take it does not start
+      const gone = !!i.by && !f.sit.teams.find((t) => t.id === i.by)?.standing;
+      if (!d || gone || (d.cash || 0) > cash - paid) {
         i.st = 'void';
-        i.why = d ? 'cash' : 'unknown';
+        i.why = !d ? 'unknown' : gone ? 'gone' : 'cash';
         ev({ s, k: 'void', a: i.a, t: i.why });
         continue;
       }
@@ -369,6 +371,13 @@ export function advance(f: Fortnight, defs: ActionDef[], to: number, cash: numbe
     }
     // 4. work that finishes now is delivered
     for (const i of f.plan.filter((x) => x.st === 'on' && doneSlot(x.s, D[x.a], !!x.by) === s).sort((x, y) => (x.a < y.a ? -1 : 1))) {
+      // a lead who left partway took the work with them: nothing is delivered
+      if (i.by && !f.sit.teams.find((t) => t.id === i.by)?.standing) {
+        i.st = 'void';
+        i.why = 'gone';
+        ev({ s, k: 'void', a: i.a, t: 'gone' });
+        continue;
+      }
       i.st = 'done';
       ev({ s, k: 'done', a: i.a });
       for (const e of D[i.a].effects) {
@@ -415,7 +424,7 @@ export function advance(f: Fortnight, defs: ActionDef[], to: number, cash: numbe
   return paid;
 }
 
-export type Carry = { id: string; n?: number; who?: string; what?: string };
+export type Carry = { id: string; n?: number; who?: string; what?: string; why?: string };
 /** What the fortnight leaves behind for the months after it. */
 export function carry(f: Fortnight, defs: ActionDef[]): Carry[] {
   const out: Carry[] = [];
@@ -424,7 +433,7 @@ export function carry(f: Fortnight, defs: ActionDef[]): Carry[] {
     out.push({ id: f.evid.some((e) => e.id === m.promised) ? 'promise-late' : 'promise-open', who: m.who, what: m.promised });
   if (f.open > 0) out.push({ id: 'cases', n: f.open });
   for (const key of Object.keys(f.metrics).sort()) if (f.metrics[key]) out.push({ id: 'metric:' + key, n: f.metrics[key] });
-  for (const i of f.plan) if (i.st === 'void') out.push({ id: 'not-started', what: i.a });
+  for (const i of f.plan) if (i.st === 'void') out.push({ id: 'not-started', what: i.a, why: i.why });
   const free = f.sit.founderHalfDays - founderUsed(f, defs);
   if (free > 0) out.push({ id: 'time-unused', n: free });
   return out;
@@ -474,7 +483,17 @@ export type Facts = {
   account?: { id: string; n: string; share: number };
   /** what earlier fortnights left behind */
   /** `cause`: which of the business's problems it has now, from 0. `seen`: fortnights closed with that one still unfixed */
-  before?: { open?: number; built?: string[]; known?: string[]; owed?: { what: string; who: string }; cause?: number; seen?: number };
+  before?: {
+    open?: number;
+    built?: string[];
+    known?: string[];
+    /** something promised to one investor: `id` is theirs, and nobody else is owed it */
+    owed?: { what: string; who: string; id?: string };
+    cause?: number;
+    seen?: number;
+    /** what a lead opens the next fortnight with, after how the last one went for them */
+    said?: { ops?: string; tech?: string };
+  };
 };
 export type Outcome = {
   /** customers gained or lost now, in the game's own units */

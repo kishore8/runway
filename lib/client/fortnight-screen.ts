@@ -119,7 +119,7 @@ export function fortnightPage(v: any, picked: string, kit: Kit) {
    c.meeting && !plan ? `<span>${esc(c.meeting.who)}: ${esc(FULL[Math.floor(c.meeting.slot / 2) % 5])}, week ${c.meeting.slot < 10 ? 'one' : 'two'}${c.meeting.owes ? `. You owe them the ${esc(c.meeting.owes)}` : ''}</span>` : ''
  }</div>
  ${calendar(c, picked, kit)}
- ${c.voided.length ? `<p class="fn-no">${c.voided.map((n: string) => esc(n) + ' did not start: the money was not there.').join(' ')}</p>` : ''}
+ ${c.voided.length ? `<p class="fn-no">${c.voided.map((x: any) => esc(x.n) + (x.why === 'gone' ? ' did not happen: the person it was handed to has left.' : ' did not start: the money was not there.')).join(' ')}</p>` : ''}
  <ul class="fn-opts">${c.actions.filter((a: any) => plan || a.item || a.slots.length || a.hand?.slots.length).map((a: any) => option(a, c, picked, kit)).join('')}</ul>${leftOut}
  <div class="fn-end">${
    plan

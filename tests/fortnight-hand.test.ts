@@ -150,9 +150,9 @@ test('the screen offers to hand work to a named lead who has been here long enou
   const fresh = company([{ n: 'Ananya Rao', role: 'ops', mi: 'new' }, { n: 'Kavya Singh', role: 'cofounder', mi: 'new' }]);
   const calls = fresh.info().cur.actions.find((a: any) => a.id === 'call-customers');
   assert.deepEqual(calls.hand.slots, []);
-  assert.match(calls.hand.why, /long enough/);
+  assert.match(calls.hand.why, /standing to take this/);
   assert.ok(fresh.info().cur.actions.find((a: any) => a.id === 'full-fix').hand.slots.length > 0);
-  assert.match(String(fresh.act({ do: 'add', a: 'call-customers', s: 0, by: 1 })), /long enough/);
+  assert.match(String(fresh.act({ do: 'add', a: 'call-customers', s: 0, by: 1 })), /standing to take this/);
   const doubted = company([{ n: 'Ananya Rao', role: 'ops', trust: STANDING.trust - 1 }]);
   assert.deepEqual(doubted.info().cur.actions.find((a: any) => a.id === 'call-customers').hand.slots, [], 'nor does somebody who does not trust the founder');
 });

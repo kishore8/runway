@@ -50,10 +50,11 @@ const standing = (p: any) => !!p && (p.role === 'cofounder' || ((S.mi || 0) - (p
  * meeting never took place.) An id starting "cap:" is a holder, named as the cap table names them.
  */
 function investor(): { id: string; n: string } | undefined {
-  const talks = (S.fr?.inv || []).find((x: any) => ['asked', 'meeting', 'partner'].includes(x.st));
-  if (talks) return { id: talks.id, n: INVD(talks.id)?.n || 'the fund' };
-  const holder = (S.cap || []).filter((x: any) => x.kind === 'inv' && x.p > 0).sort((a: any, b: any) => b.p - a.p || (a.n < b.n ? -1 : 1))[0];
-  return holder && { id: 'cap:' + holder.n, n: holder.n };
+  const talking = (S.fr?.inv || []).filter((x: any) => ['asked', 'meeting', 'partner'].includes(x.st)).map((x: any) => ({ id: x.id as string, n: (INVD(x.id)?.n || 'the fund') as string }));
+  const holders = (S.cap || []).filter((x: any) => x.kind === 'inv' && x.p > 0).sort((a: any, b: any) => b.p - a.p || (a.n < b.n ? -1 : 1)).map((x: any) => ({ id: 'cap:' + x.n, n: x.n as string }));
+  // somebody who was promised something is the one who comes to see whether it was kept
+  const owed = S.fn?.before?.owed;
+  return (owed && [...talking, ...holders].find((x) => (owed.id ? x.id === owed.id : x.n === owed.who))) || talking[0] || holders[0];
 }
 /** What an investor makes of the fortnight. In talks it moves their interest in the round; a holder's view moves the board's confidence. */
 function tell(id: string | undefined, fund: number) {
@@ -125,6 +126,11 @@ export function fortnightMonth() {
     return;
   }
   if (fn?.cur) return;
+  // a promise made to an investor who has since gone is owed to nobody
+  if (fn?.before?.owed) {
+    const o = fn.before.owed, now = investor();
+    if (!now || (o.id ? now.id !== o.id : now.n !== o.who)) delete fn.before.owed;
+  }
   const sc = scenario();
   if (!sc || (fn && mi - (fn.at ?? -99) < GAP)) return;
   const x = facts(), sit = sc.read(x);
@@ -145,9 +151,35 @@ function begin() {
   cur.rev++;
 }
 
+/**
+ * People leave and are hired while a fortnight is on the calendar. Who leads each team, and whether they can be handed
+ * work, is read again from the company before the fortnight is moved or changed. Work that was handed over was handed
+ * to one person: if they have gone, nobody else has it, and the rules (fortnight.ts) stop it there.
+ */
+const LEAD_OF: Record<string, 'tech' | 'ops' | 'fin'> = { core: 'tech', 'ops-lead': 'ops', 'fin-lead': 'fin' };
+function refresh(cur: any) {
+  const who: Record<string, any> = leads();
+  cur.who = cur.who || {};
+  for (const t of cur.sit.teams as F.Team[]) {
+    const k = LEAD_OF[t.id];
+    if (!k) continue;
+    const p = who[k];
+    if ((cur.plan as F.Item[]).some((i) => i.by === t.id && (i.st === 'set' || i.st === 'on'))) {
+      t.standing = !!p && p.id === cur.who[k] && standing(p);
+      continue;
+    }
+    cur.who[k] = p?.id;
+    t.standing = standing(p);
+    t.lead = p?.n || (t.id === 'core' ? undefined : t.id === 'ops-lead' ? `Your ${String(rn('ops')).toLowerCase()}` : 'Your finance lead');
+    if (k === 'ops') cur.sit.w.ops = t.lead || '';
+    if (k === 'tech') cur.sit.w.tech = t.lead || '';
+  }
+}
+
 /** Every tick of the campus clock: play the half-days that have passed, pay for what started, close when it ends. */
 export function fortnightTick(dt: number) {
   const cur = S.fn?.cur;
+  if (cur) refresh(cur);
   if (!cur || cur.st !== 'run' || cur.hold || cur.done) return;
   const sc = scenario(cur.id);
   if (!sc) return void delete S.fn.cur;
@@ -160,7 +192,7 @@ function step(sc: F.Scenario, to: number) {
   F.advance(cur, sc.actions(cur), to, Math.max(0, Math.floor(S.cash)));
   for (const e of cur.ev.slice(from)) {
     if (e.k === 'spend' && e.n) S.cash -= OUT(e.n, 'event', sc.words.action[e.a!](cur.sit.w).n);
-    if (e.k === 'void' && !QUIET) toast(sc.words.action[e.a!](cur.sit.w).n + ' did not start: the money was not there');
+    if (e.k === 'void' && !QUIET) toast(sc.words.action[e.a!](cur.sit.w).n + (e.t === 'gone' ? ' did not happen: the person it was handed to has left' : ' did not start: the money was not there'));
     if (e.k === 'found' && !QUIET) toast('You learnt something on the calls');
   }
   // while the founder reads what was found, the fortnight waits at that half-day
@@ -198,7 +230,7 @@ function close(sc: F.Scenario) {
     cause,
     // how many fortnights have ended with this problem still there: the next one is opened as one that has not gone away
     seen: fixed ? 0 : (fn.before?.seen || 0) + 1,
-    ...(owedNow && !built.includes(owedNow) ? { owed: { what: owedNow, who: cur.sit.meeting!.who } } : {}),
+    ...(owedNow && !built.includes(owedNow) ? { owed: { what: owedNow, who: cur.sit.meeting!.who, id: cur.inv } } : {}),
   };
   if (fixed && !fn.nextCause && sc.causes && cause + 1 < sc.causes(S.sector)) fn.nextCause = { i: cause + 1, at: (S.mi || 0) + NEXT_CAUSE };
   fn.n = (fn.n || 0) + 1;
@@ -245,7 +277,7 @@ function answerFund(k: 'recommit' | 'withdraw', late = false) {
   tell(f.inv, fx.fund);
   apply({ ...(fx.morale ? { morale: fx.morale } : {}), ...(fx.boardConf ? { boardConf: fx.boardConf } : {}) });
   if (k === 'withdraw' && fn.before) delete fn.before.owed;
-  if (k === 'recommit' && fn.before) fn.before.owed = { what: f.what, who: f.who };
+  if (k === 'recommit' && fn.before) fn.before.owed = { what: f.what, who: f.who, id: f.inv };
   const what = (fn.last && scenario(fn.last.f.id)?.words.evidence(f.what, fn.last.f.sit.w)) || f.what;
   const note = k === 'recommit' ? `You told ${f.who} the ${what} will be there at the next review.` : late ? `${f.who} stopped waiting for the ${what}.` : `You told ${f.who} the ${what} is not coming this quarter.`;
   log(note);
@@ -261,6 +293,7 @@ export function fortnightAct(a: { do?: string; a?: string; s?: number; rev?: num
   const sc = scenario(cur.id);
   if (!sc) return 'no fortnight';
   if (a.rev !== cur.rev) return REFUSED.stale;
+  refresh(cur);
   const cash = Math.max(0, Math.floor(S.cash)), defs = sc.actions(cur);
   let r: F.Answer;
   if (a.do === 'add') r = F.schedule(cur, defs, { a: String(a.a), s: a.s, rev: cur.rev, by: !!a.by }, cash);
@@ -277,7 +310,7 @@ export const REFUSED: Record<F.Refusal, string> = {
   locked: 'You do not know enough to ask for this yet.', time: 'You have no half-days left.', busy: 'You are already somewhere else that half-day.',
   short: 'The team would not finish inside the fortnight.', booked: 'That team is already booked then.',
   cash: 'There is not enough money in the bank for it.', started: 'It has already started.', hold: 'Read what you found first.',
-  'cannot-hand': 'This one needs you.', 'no-lead': 'Nobody has been here long enough to take this from you.', handed: 'You have already handed one thing over this fortnight.',
+  'cannot-hand': 'This one needs you.', 'no-lead': 'Nobody here has the standing to take this from you yet.', handed: 'You have already handed one thing over this fortnight.',
 };
 
 /** Everything the screen needs, and nothing it should not show: no sizes, no chances, nothing not yet found out. */
@@ -329,7 +362,7 @@ export function fortnightInfo() {
       }),
       teams: f.sit.teams.map((t: F.Team) => ({ id: t.id, n: team(t.id), booked: F.bookings(f, defs).filter((b) => b.team === t.id && !b.slots).map((b) => ({ n: name(b.a), from: b.from, to: b.to })) })),
       hold: f.hold && sc.words.found(f.hold.fact, w),
-      voided: f.plan.filter((i: F.Item) => i.st === 'void').map((i: F.Item) => name(i.a)),
+      voided: f.plan.filter((i: F.Item) => i.st === 'void').map((i: F.Item) => ({ n: name(i.a), why: i.why })),
     };
   };
   const last = fn.last && {
