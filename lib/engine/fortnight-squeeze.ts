@@ -191,7 +191,12 @@ export function read(x: Facts): Situation | null {
   const open = Math.min(x.before?.open ?? round(arrive * (0.5 + strain * 2)), round(arrive * READ.backlogCap));
   // a promise is owed to the investor it was made to, and to nobody else
   const o = x.before?.owed;
-  const owed = o?.what === 'fix' && !!x.investor && (o.id ? o.id === x.investor.id : o.who === x.investor.n);
+  const owed = !!o && !!x.investor && (o.id ? o.id === x.investor.id : o.who === x.investor.n);
+  // what an investor can be shown by the review, and so the only thing a promise for that day can be. Where the whole
+  // fix is not finished until the fortnight's last day (a new formula, a redesign) it is the results from the pilot;
+  // once those exist there is nothing more to show by then, and nothing is asked for. Nobody is held to a date the
+  // business cannot meet
+  const byReview = K.fixTakes ? 'fix' : built.includes('pilot') ? '' : 'pilot';
   // a fortnight is worth the founder's attention when something pulls against something else: a problem with an unfound
   // cause, something owed, or an account asking for the team. Without one of those there is nothing to plan
   if (!defect && !x.account && !owed) return null;
@@ -209,7 +214,7 @@ export function read(x: Facts): Situation | null {
     teams,
     truths: defect ? ['cause'] : [],
     known: x.before?.known || [],
-    meeting: x.investor && { slot: 14, who: x.investor.n, ...(broken ? (owed ? { promised: 'fix' } : { wants: 'fix' }) : {}) },
+    meeting: x.investor && { slot: 14, who: x.investor.n, ...(broken && byReview ? (owed ? { promised: byReview } : { wants: byReview }) : {}) },
     rival: x.rival && { n: x.rival.n, budget: round(x.costs * (0.5 + x.rival.strength)), weekCost: round(x.costs / 2), pull: Math.max(1, round(customers * READ.rivalPull * K.bite)) },
     n: {
       fixStops: round(defect * K.fixNow),
@@ -284,6 +289,8 @@ export const WORDS: Record<string, (w: Record<string, string>) => Words> = {
   'narrow-fix': (w) => ((t) => ({ n: t.narrow.n, s: t.narrow.s, t: t.narrow.t }))(trade(w)),
 };
 const EVIDENCE = (id: string, w: Record<string, string>) => (id === 'fix' ? trade(w).owed : id === 'pilot' ? 'pilot results' : id);
+/** What an investor is owed, by its name; the short name where a sentence already says whose it is. */
+const owedName = (id: string, w: Record<string, string>, long = false) => (id === 'fix' && !long ? short(trade(w)) : EVIDENCE(id, w));
 const TEAM = (id: string, w: Record<string, string>) => (({ core: trade(w).team, 'ops-lead': cap(w.opsRole || 'operations lead'), 'fin-lead': 'Finance lead', lend: `Two ${trade(w).lend}` }) as Record<string, string>)[id] || id;
 const FOUND = (fact: string, w: Record<string, string>) => ({ from: `One of the ${trade(w).who} you called`, text: fact === 'cause' ? trade(w).found : '' });
 
@@ -300,22 +307,23 @@ export function opening(sit: Situation) {
     });
   const notes: string[] = [];
   if (sit.rival) notes.push(`${sit.rival.n} ${t.rival}.`);
-  if (sit.meeting) notes.push(`${cap(sit.meeting.who)} will meet you next ${dayName(dayOf(sit.meeting.slot))}.` + (sit.meeting.promised ? ` Your last update promised the ${t.owed} by then.` : ''));
+  if (sit.meeting) notes.push(`${cap(sit.meeting.who)} will meet you next ${dayName(dayOf(sit.meeting.slot))}.` + (sit.meeting.promised ? ` Your last update promised the ${EVIDENCE(sit.meeting.promised, sit.w)} by then.` : ''));
   return { lines, notes };
 }
 
 /** One or two lines for a finished fortnight. Every number in it comes from `receipt`. */
 export function receiptLine(f: Fortnight) {
   const r = receipt(f), t = trade(f.sit.w), parts: string[] = [];
+  const m0 = f.sit.meeting, due = (long = false) => owedName(m0?.promised || m0?.wants || 'fix', f.sit.w, long);
   const count = r.metrics.account?.n;
   if (count) parts.push(t.account.live(count));
   parts.push(`We closed ${r.closed.n} ${t.cases} and received ${r.received.n}, leaving ${r.open.n} open.`);
   const m = f.sit.meeting;
   if (m && f.meet) {
     const day = dayName(dayOf(m.slot));
-    if (f.meet.kept === false) parts.push(`At ${day}’s meeting ${m.who} asked for the missing ${short(t)}.`);
-    else if (f.meet.kept) parts.push(`${cap(m.who)} saw the ${t.owed} at ${day}’s meeting.`);
-    else if (f.meet.asked) parts.push(`At ${day}’s meeting ${m.who} asked to see the ${t.owed} at the next review.`);
+    if (f.meet.kept === false) parts.push(`At ${day}’s meeting ${m.who} asked for the missing ${due()}.`);
+    else if (f.meet.kept) parts.push(`${cap(m.who)} saw the ${due(true)} at ${day}’s meeting.`);
+    else if (f.meet.asked) parts.push(`At ${day}’s meeting ${m.who} asked to see the ${due(true)} at the next review.`);
     else parts.push(`${cap(m.who)} met you on ${day}${f.meet.prepared ? ', and you came prepared' : ''}.`);
   }
   return parts.join(' ');
@@ -325,6 +333,7 @@ export function receiptLine(f: Fortnight) {
 export function carryLines(f: Fortnight) {
   const defs = actions(f), out: string[] = [], m = f.metrics, t = trade(f.sit.w), w = f.sit.w;
   const did = (a: string) => f.plan.some((i) => i.a === a && i.st === 'done');
+  const due = owedName(f.sit.meeting?.promised || f.sit.meeting?.wants || 'fix', w);
   if (did('full-fix')) out.push(t.fix.done);
   if (did('narrow-fix')) out.push(t.narrow.done);
   if (m.account) out.push(`Added ${m.account} ${t.account.unit}.`);
@@ -333,15 +342,15 @@ export function carryLines(f: Fortnight) {
   if (m.less) out.push(`${cap(t.less)} fell by ${-m.less}.`);
   if (f.sit.n.accountCount && !did('big-account')) out.push(`${cap(w.account || 'your largest account')} did not get ${t.account.ask}.`);
   for (const c of carry(f, defs)) {
-    if (c.id === 'promise-open' && !did('narrow-fix')) out.push(`${cap(c.who!)} still lacks the promised ${short(t)}.`);
-    if (c.id === 'promise-late') out.push(`The ${short(t)} came after the meeting.`);
+    if (c.id === 'promise-open' && !did('narrow-fix')) out.push(`${cap(c.who!)} still lacks the promised ${due}.`);
+    if (c.id === 'promise-late') out.push(`The ${due} came after the meeting.`);
     if (c.id === 'not-started') out.push(`${WORDS[c.what!](w).n} did not ${c.why === 'gone' ? 'happen: the person it was handed to has left' : 'start: the money was not there'}.`);
   }
-  if (f.meet?.asked) out.push(`${cap(f.sit.meeting!.who)} now expects the ${short(t)} at the next review.`);
+  if (f.meet?.asked) out.push(`${cap(f.sit.meeting!.who)} now expects the ${due} at the next review.`);
   const days = f.plan.filter((i) => i.st !== 'void').flatMap((i) => (defs.find((d) => d.id === i.a)?.book || []).filter((b) => b.team === 'core' && 'days' in b).map((b: any) => b.days as number));
   if (f.sit.teams.some((x) => x.id === 'core') && days.reduce((a, b) => a + b, 0) === 5) out.push(`The ${lower(t.team)} has one week free.`);
   if (m.toRival) out.push(`${m.toRival} ${t.trial} went to ${(f.sit.rival?.n || 'a rival').replace(/^A /, 'a ')}.`);
-  if (f.sit.meeting?.promised && !did('full-fix') && did('narrow-fix')) out.push(`The ${short(t)} is still owed.`);
+  if (f.sit.meeting?.promised === 'fix' && !did('full-fix') && did('narrow-fix')) out.push(`The ${short(t)} is still owed.`);
   return out;
 }
 

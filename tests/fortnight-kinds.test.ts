@@ -71,12 +71,37 @@ test('a kitchen changes how it works in a week; an engineering team needs both, 
   const coffee = play(read('coffee'), [['call-customers', 0]], [['full-fix', 1]]);
   assert.deepEqual(coffee.plan.map((i) => [i.a, i.st]), [['call-customers', 'done'], ['full-fix', 'done']]);
   assert.deepEqual(F.bookings(coffee, U.actions(coffee)).filter((b) => b.team === 'core').map((b) => [b.from, b.to]), [[1, 5]]);
-  // an investor who is owed the fix sees it on Wednesday in a software company, and not in a scooter company
+  // so the same work is ready to show on Wednesday in a software company and not in a scooter company
   const owed = { investor: { id: 'i', n: 'the fund' }, before: { owed: { what: 'fix', who: 'the fund', id: 'i' } } };
   assert.equal(play(read('saas', owed), [['full-fix', 0]]).meet!.kept, true);
   const ev = play(read('ev', owed), [['full-fix', 0]]);
-  assert.equal(ev.meet!.kept, false);
+  assert.ok(!ev.evid.some((e) => e.id === 'fix' && e.s <= ev.sit.meeting!.slot), 'not there on Wednesday');
   assert.ok(ev.evid.some((e) => e.id === 'fix'), 'it is built by the end of the fortnight');
+});
+
+test('no business is held to a date it cannot meet: what an investor is owed by the review can be shown by then', () => {
+  for (const sec of E.SECTORS as any[]) for (const what of ['fix', 'pilot']) {
+    const owed = { investor: { id: 'i', n: 'the fund' }, before: { owed: { what, who: 'the fund', id: 'i' } } };
+    const sit = read(sec.id, owed), slow = !kindOf(sec.id).fixTakes;
+    assert.equal(sit.meeting!.promised, slow ? 'pilot' : 'fix', sec.id);
+    // the quickest honest way to it: start the whole fix on Monday, or hear the cause on Monday and pilot the narrow fix
+    const f = slow ? play(sit, [['call-customers', 0]], [['narrow-fix', 1]]) : play(sit, [['full-fix', 0]]);
+    assert.equal(f.meet!.kept, true, `${sec.id}: the ${sit.meeting!.promised} can be there on Wednesday`);
+    assert.equal(U.outcome(f).fund > 0, true, sec.id);
+  }
+  // a scooter maker is told what it promised in those words, and doing the whole redesign instead is a real choice:
+  // the fund is not shown what it was promised on Wednesday, and nothing is left owed once the redesign is done
+  const owed = { investor: { id: 'i', n: 'the fund' }, before: { owed: { what: 'fix', who: 'the fund', id: 'i' } } };
+  const ev = read('ev', owed);
+  assert.match(U.opening(ev).notes.join(' '), /promised the pilot results by then/);
+  const redesign = play(ev, [['full-fix', 0]]);
+  assert.equal(redesign.meet!.kept, false);
+  assert.match(U.receiptLine(redesign), /asked for the missing pilot results/);
+  // once the pilot has run there is nothing more a redesign can show by a Wednesday, so nothing is asked for
+  const after = read('ev', { ...owed, before: { ...owed.before, built: ['pilot'] } });
+  assert.deepEqual(after.meeting, { slot: 14, who: 'the fund' });
+  // and a payments company is still promised the report itself
+  assert.match(U.opening(read('upi', owed)).notes.join(' '), /promised the settlement report by then/);
 });
 
 test('an unanswered problem costs a payments company its customers and a scooter maker its name', () => {
