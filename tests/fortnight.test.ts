@@ -1,9 +1,9 @@
-// The founder's fortnight, as rules alone (lib/engine/fortnight.ts, lib/engine/fortnight-upi.ts).
+// The founder's fortnight, as rules alone (lib/engine/fortnight.ts, lib/engine/fortnight-squeeze.ts).
 // The figures are the fixtures of the design brief: three plans from one save, a healthier company, a poorer one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../lib/engine/fortnight.ts';
-import * as U from '../lib/engine/fortnight-upi.ts';
+import * as U from '../lib/engine/fortnight-squeeze.ts';
 import { promiseTarget, reviewTarget } from '../lib/engine/investor-review.ts';
 
 type Step = [action: string, slot: number];
@@ -25,21 +25,21 @@ function play(kind: Parameters<typeof U.fixture>[0], steps: Step[], opts: { afte
   assert.ok(f.done);
   return { f, cash };
 }
-const PLAN_1: Step[] = [['rebuild-reports', MON_AM], ['reassign-support', TUE_AM], ['prepare-review', WED_AM]];
-const PLAN_2: Step[] = [['connect-chain', MON_AM], ['cashback-pilot', TUE_AM], ['prepare-review', WED_AM]];
-const PLAN_3: Step[] = [['call-merchants', MON_AM], ['reassign-support', TUE_AM], ['prepare-review', WED_AM]];
-const PLAN_3_AFTER = { cutoff: [['cutoff-setting', MON_PM]] as Step[] };
+const PLAN_1: Step[] = [['full-fix', MON_AM], ['lend-support', TUE_AM], ['prepare-review', WED_AM]];
+const PLAN_2: Step[] = [['big-account', MON_AM], ['promotion', TUE_AM], ['prepare-review', WED_AM]];
+const PLAN_3: Step[] = [['call-customers', MON_AM], ['lend-support', TUE_AM], ['prepare-review', WED_AM]];
+const PLAN_3_AFTER = { cause: [['narrow-fix', MON_PM]] as Step[] };
 
 test('three plans from the same save end at 20, 170 and 35 open complaints', () => {
   const one = play('strained', PLAN_1).f;
   assert.equal(one.open, 20);
   assert.equal(F.founderUsed(one, U.actions(one)), 4);
   assert.equal(one.meet!.kept, true, 'the report started on day one is there on Tuesday of week two');
-  assert.deepEqual(U.carryLines(one).slice(0, 3), ['Delivered the report.', 'Ordinary onboarding fell by 20.', 'The chain deadline passed.']);
+  assert.deepEqual(U.carryLines(one).slice(0, 3), ['Delivered the report.', 'Ordinary onboarding fell by 20.', 'The retail chain did not get its integration.']);
 
   const two = play('strained', PLAN_2);
   assert.equal(two.f.open, 170);
-  assert.equal(two.f.metrics.stores, 80);
+  assert.equal(two.f.metrics.account, 80);
   assert.equal(two.f.metrics.trial, 160);
   assert.equal(two.f.spent, 300000);
   assert.equal(two.cash, 2400000 - 300000, 'the campaign is the only money the fortnight takes: the ledger posts the burn');
@@ -54,7 +54,7 @@ test('three plans from the same save end at 20, 170 and 35 open complaints', () 
   assert.equal(three.open, 35);
   assert.equal(F.founderUsed(three, U.actions(three)), 4);
   const lines = U.carryLines(three);
-  for (const line of ['Pilot stores can reconcile.', 'One engineering week remains.', 'The full report is overdue.']) assert.ok(lines.includes(line), line);
+  for (const line of ['Pilot stores can reconcile.', 'The engineering team has one week free.', 'The report is still owed.']) assert.ok(lines.includes(line), line);
 });
 
 test('every number on the receipt adds up from the events behind it', () => {
@@ -72,36 +72,36 @@ test('every number on the receipt adds up from the events behind it', () => {
 
 test('a healthier company clears the queue with the growth plan, and is never offered the closing-time fix', () => {
   const sit = U.fixture('healthy');
-  assert.ok(!U.actions(F.open(U.ID, sit)).some((a) => a.id === 'rebuild-reports' || a.id === 'cutoff-setting'));
+  assert.ok(!U.actions(F.open(U.ID, sit)).some((a) => a.id === 'full-fix' || a.id === 'narrow-fix'));
   const f = play('healthy', PLAN_2).f;
   assert.equal(f.open, 0, '15 + 30 + 30 + 40 is below what the team can close');
   assert.equal(f.spent, 300000, 'it still spends the money');
   assert.equal(f.metrics.trial, 160, 'and the payers are still only on trial');
-  assert.equal(U.outcome(f).trial.kept < 160, true);
+  assert.ok(U.outcome(f).trial.kept < 160 * U.READ.unitsPerTrial, 'not all of them come back');
 
   // calling merchants who do not have the problem finds nothing, and the fix stays off the list
-  const called = play('healthy', [['call-merchants', MON_AM]]).f;
+  const called = play('healthy', [['call-customers', MON_AM]]).f;
   assert.ok(called.ev.some((e) => e.k === 'nothing-new'));
-  assert.ok(!called.known.includes('cutoff'));
-  assert.ok(!U.actions(called).some((a) => a.id === 'cutoff-setting'));
+  assert.ok(!called.known.includes('cause'));
+  assert.ok(!U.actions(called).some((a) => a.id === 'narrow-fix'));
 });
 
 test('the fix appears only after the founder has heard it, and the same call teaches nothing twice', () => {
   const f = F.open(U.ID, U.fixture());
-  assert.ok(!U.actions(f).some((a) => a.id === 'cutoff-setting'));
-  assert.equal(F.check(f, U.actions(f), 'cutoff-setting', MON_PM, f.sit.cash).ok, false);
-  F.schedule(f, U.actions(f), { a: 'call-merchants', s: MON_AM, rev: f.rev }, f.sit.cash);
+  assert.ok(!U.actions(f).some((a) => a.id === 'narrow-fix'));
+  assert.equal(F.check(f, U.actions(f), 'narrow-fix', MON_PM, f.sit.cash).ok, false);
+  F.schedule(f, U.actions(f), { a: 'call-customers', s: MON_AM, rev: f.rev }, f.sit.cash);
   F.advance(f, U.actions(f), F.SLOTS, f.sit.cash);
   assert.equal(f.at, 1, 'the fortnight waits where the discovery was made');
-  assert.deepEqual(f.hold, { fact: 'cutoff', a: 'call-merchants' });
-  assert.equal(F.schedule(f, U.actions(f), { a: 'cutoff-setting', s: MON_PM, rev: f.rev }, f.sit.cash).ok, false, 'read it first');
+  assert.deepEqual(f.hold, { fact: 'cause', a: 'call-customers' });
+  assert.equal(F.schedule(f, U.actions(f), { a: 'narrow-fix', s: MON_PM, rev: f.rev }, f.sit.cash).ok, false, 'read it first');
   F.resume(f, f.rev);
-  assert.ok(U.actions(f).some((a) => a.id === 'cutoff-setting'));
-  assert.equal(U.FOUND.cutoff.text.includes('closing time'), true);
+  assert.ok(U.actions(f).some((a) => a.id === 'narrow-fix'));
+  assert.match(U.SCENARIO.words.found('cause', f.sit.w).text, /closing time/);
 
   // the next fortnight starts from what is known: the same people have nothing new to say
-  const next = F.open(U.ID, { ...U.fixture(), known: ['cutoff'] });
-  F.schedule(next, U.actions(next), { a: 'call-merchants', s: MON_AM, rev: next.rev }, next.sit.cash);
+  const next = F.open(U.ID, { ...U.fixture(), known: ['cause'] });
+  F.schedule(next, U.actions(next), { a: 'call-customers', s: MON_AM, rev: next.rev }, next.sit.cash);
   F.advance(next, U.actions(next), F.SLOTS, next.sit.cash);
   assert.equal(next.hold, undefined);
   assert.ok(next.ev.some((e) => e.k === 'nothing-new'));
@@ -109,31 +109,31 @@ test('the fix appears only after the founder has heard it, and the same call tea
 
 test('two projects cannot have the same team: the second is refused and nothing else moves', () => {
   const f = F.open(U.ID, U.fixture());
-  assert.equal(F.schedule(f, U.actions(f), { a: 'rebuild-reports', s: MON_AM, rev: f.rev }, f.sit.cash).ok, true);
+  assert.equal(F.schedule(f, U.actions(f), { a: 'full-fix', s: MON_AM, rev: f.rev }, f.sit.cash).ok, true);
   const before = JSON.stringify(f);
-  assert.deepEqual(F.schedule(f, U.actions(f), { a: 'connect-chain', s: TUE_AM, rev: f.rev }, f.sit.cash), { ok: false, why: 'booked', team: 'eng' });
+  assert.deepEqual(F.schedule(f, U.actions(f), { a: 'big-account', s: TUE_AM, rev: f.rev }, f.sit.cash), { ok: false, why: 'booked', team: 'core' });
   assert.equal(JSON.stringify(f), before, 'no time, no money and no booking changed');
   assert.equal(F.founderUsed(f, U.actions(f)), 2);
-  assert.deepEqual(F.bookings(f, U.actions(f)), [{ team: 'eng', a: 'rebuild-reports', from: 1, to: 10 }], 'the calendar says who has the team');
+  assert.deepEqual(F.bookings(f, U.actions(f)), [{ team: 'core', a: 'full-fix', from: 1, to: 10 }], 'the calendar says who has the team');
   // moving unstarted work that cannot go where it is asked keeps it where it was
-  assert.equal(F.reschedule(f, U.actions(f), { a: 'rebuild-reports', s: TUE_AM, rev: f.rev }, f.sit.cash).ok, false);
+  assert.equal(F.reschedule(f, U.actions(f), { a: 'full-fix', s: TUE_AM, rev: f.rev }, f.sit.cash).ok, false);
   assert.equal(JSON.stringify(f), before);
   // taking it off frees the team for the other project
-  assert.equal(F.unschedule(f, { a: 'rebuild-reports', rev: f.rev }).ok, true);
-  assert.equal(F.schedule(f, U.actions(f), { a: 'connect-chain', s: MON_AM, rev: f.rev }, f.sit.cash).ok, true);
+  assert.equal(F.unschedule(f, { a: 'full-fix', rev: f.rev }).ok, true);
+  assert.equal(F.schedule(f, U.actions(f), { a: 'big-account', s: MON_AM, rev: f.rev }, f.sit.cash).ok, true);
 });
 
 test('the founder has four half-days, one place at a time, and work that started cannot be taken back', () => {
   const f = F.open(U.ID, U.fixture());
   const go = (a: string, s: number) => F.schedule(f, U.actions(f), { a, s, rev: f.rev }, f.sit.cash);
-  assert.equal(go('rebuild-reports', MON_AM).ok, true);
-  assert.deepEqual(go('reassign-support', MON_PM), { ok: false, why: 'busy' });
-  assert.equal(go('reassign-support', TUE_AM).ok, true);
+  assert.equal(go('full-fix', MON_AM).ok, true);
+  assert.deepEqual(go('lend-support', MON_PM), { ok: false, why: 'busy' });
+  assert.equal(go('lend-support', TUE_AM).ok, true);
   assert.equal(go('prepare-review', WED_AM).ok, true);
-  assert.deepEqual(go('cashback-pilot', 6), { ok: false, why: 'time' });
+  assert.deepEqual(go('promotion', 6), { ok: false, why: 'time' });
   assert.deepEqual(go('prepare-review', 8), { ok: false, why: 'duplicate' });
   F.advance(f, U.actions(f), 1, f.sit.cash);
-  assert.deepEqual(F.unschedule(f, { a: 'rebuild-reports', rev: f.rev }), { ok: false, why: 'started' });
+  assert.deepEqual(F.unschedule(f, { a: 'full-fix', rev: f.rev }), { ok: false, why: 'started' });
   assert.equal(F.unschedule(f, { a: 'prepare-review', rev: f.rev }).ok, true, 'unstarted work can still change');
   assert.deepEqual(F.schedule(f, U.actions(f), { a: 'prepare-review', s: 0, rev: f.rev }, f.sit.cash), { ok: false, why: 'past' });
   assert.deepEqual(F.schedule(f, U.actions(f), { a: 'prepare-review', s: 14, rev: f.rev }, f.sit.cash), { ok: false, why: 'late' }, 'not after the meeting');
@@ -145,20 +145,20 @@ test('the founder has four half-days, one place at a time, and work that started
 
 test('with ₹2 lakh the ₹3 lakh campaign cannot start, the rest of the plan stays, and no smaller pilot is invented', () => {
   const f = F.open(U.ID, U.fixture('short'));
-  assert.equal(F.schedule(f, U.actions(f), { a: 'rebuild-reports', s: MON_AM, rev: f.rev }, f.sit.cash).ok, true);
+  assert.equal(F.schedule(f, U.actions(f), { a: 'full-fix', s: MON_AM, rev: f.rev }, f.sit.cash).ok, true);
   const before = JSON.stringify(f);
-  assert.deepEqual(F.schedule(f, U.actions(f), { a: 'cashback-pilot', s: TUE_AM, rev: f.rev }, f.sit.cash), { ok: false, why: 'cash' });
+  assert.deepEqual(F.schedule(f, U.actions(f), { a: 'promotion', s: TUE_AM, rev: f.rev }, f.sit.cash), { ok: false, why: 'cash' });
   assert.equal(JSON.stringify(f), before);
-  assert.deepEqual(U.actions(f).filter((a) => a.tag === 'campaign').map((a) => a.id), ['cashback-pilot']);
+  assert.deepEqual(U.actions(f).filter((a) => a.tag === 'campaign').map((a) => a.id), ['promotion']);
 
   // money that was there when it was planned and gone when the day came: that work does not start, the rest does
   const g = F.open(U.ID, U.fixture());
-  F.schedule(g, U.actions(g), { a: 'cashback-pilot', s: TUE_AM, rev: g.rev }, g.sit.cash);
-  F.schedule(g, U.actions(g), { a: 'reassign-support', s: WED_AM, rev: g.rev }, g.sit.cash);
+  F.schedule(g, U.actions(g), { a: 'promotion', s: TUE_AM, rev: g.rev }, g.sit.cash);
+  F.schedule(g, U.actions(g), { a: 'lend-support', s: WED_AM, rev: g.rev }, g.sit.cash);
   assert.equal(F.advance(g, U.actions(g), F.SLOTS, 200000), 0);
   assert.equal(g.spent, 0);
-  assert.equal(g.plan.find((i) => i.a === 'cashback-pilot')!.st, 'void');
-  assert.equal(g.plan.find((i) => i.a === 'reassign-support')!.st, 'done');
+  assert.equal(g.plan.find((i) => i.a === 'promotion')!.st, 'void');
+  assert.equal(g.plan.find((i) => i.a === 'lend-support')!.st, 'done');
   assert.equal(g.metrics.trial, undefined);
   assert.ok(U.carryLines(g).some((l) => /did not start/.test(l)));
 });
@@ -206,7 +206,7 @@ test('the order of the buttons, their words and the AI decide nothing', () => {
 
 test('the options never carry a grade, a chance, a size or a recommendation', () => {
   const sit = U.fixture();
-  for (const a of U.actions({ sit, known: ['cutoff'] })) {
+  for (const a of U.actions({ sit, known: ['cause'] })) {
     const w = U.WORDS[a.id](sit.w), text = [w.n, w.t, ...w.pro, ...w.con].join(' ');
     assert.ok(w.pro.length && w.con.length, a.id + ' shows both sides');
     assert.ok(!/\d+ ?%|recommended|best|likely|chance|odds/i.test(text), a.id);
@@ -239,7 +239,7 @@ test('things due on the same day are read on that day, in a fixed order, even if
   for (let s = 1; s <= F.SLOTS; s++) F.advance(slow, U.actions(slow), s, slow.sit.cash);
   const fast = play('strained', PLAN_1).f;
   assert.deepEqual(slow.ev, fast.ev);
-  assert.deepEqual(fast.meet, { s: 14, kept: true, prepared: true, evid: ['report'], open: fast.meet!.open });
+  assert.deepEqual(fast.meet, { s: 14, kept: true, prepared: true, evid: ['fix'], open: fast.meet!.open });
   const at = (k: string) => fast.ev.findIndex((e) => e.k === k);
   assert.ok(at('evidence') < at('meeting'), 'the report existed before the meeting read it');
   // preparing a review does not make a missing report appear
@@ -268,32 +268,51 @@ test('the same actions end differently in a different company', () => {
   const strained = play('strained', PLAN_2).f, healthy = play('healthy', PLAN_2).f;
   assert.deepEqual(strained.plan.map((i) => [i.a, i.s]), healthy.plan.map((i) => [i.a, i.s]));
   assert.deepEqual([strained.open, healthy.open], [170, 0]);
-  assert.ok(U.outcome(strained).payments < U.outcome(healthy).payments, 'merchants left behind leave');
+  assert.ok(U.outcome(strained).units < U.outcome(healthy).units, 'merchants left behind leave');
   assert.ok(U.outcome(strained).trial.kept < U.outcome(healthy).trial.kept, 'and fewer trial payers come back');
 });
 
 test('a company reads into a situation from its own figures, and only what fits it is offered', () => {
-  const facts: U.Facts = { payments: 5000, cash: 3000000, burn: 500000, costs: 500000, health: 60, support: 3, engineers: 4, sales: 3, city: 'Hyderabad', ops: 'Ananya', cto: 'Kabir' };
+  const facts: F.Facts = {
+    sector: 'upi', units: 5000, cash: 3000000, burn: 500000, costs: 500000, health: 60, city: 'Hyderabad',
+    staff: { eng: 4, sup: 3, rep: 3 }, people: { ops: 'Ananya', tech: 'Kabir' }, roles: { ops: 'Settlement operations', tech: 'Payments engineer' },
+  };
   const sit = U.read(facts)!;
   const ids = (s: any) => U.actions({ sit: s, known: s.known }).map((a) => a.id);
-  assert.deepEqual(ids(sit), ['call-merchants', 'rebuild-reports', 'cashback-pilot', 'reassign-support'], 'no chain asked, no fund coming: neither is offered');
-  const full = U.read({ ...facts, chain: { n: 'Ratna Stores', share: 0.3 }, meeting: { slot: 14, who: 'Blume', promised: true }, fin: 'Meera' })!;
-  assert.deepEqual(ids(full), ['call-merchants', 'rebuild-reports', 'cashback-pilot', 'connect-chain', 'prepare-review', 'reassign-support']);
-  assert.equal(U.WORDS['connect-chain'](full.w).n, 'Connect Ratna Stores');
-  assert.equal(U.opening(full).lines[0].from, 'Ananya, operations lead');
+  assert.deepEqual(ids(sit), ['call-customers', 'full-fix', 'promotion', 'lend-support'], 'no account asked, no fund coming: neither is offered');
+  const full = U.read({ ...facts, account: { id: 'a1', n: 'Ratna Stores', share: 0.3 }, investor: { id: 'i1', n: 'Blume' }, before: { owed: { what: 'fix', who: 'Blume' } }, people: { ...facts.people, fin: 'Meera' } })!;
+  assert.deepEqual(ids(full), ['call-customers', 'full-fix', 'promotion', 'big-account', 'prepare-review', 'lend-support']);
+  assert.equal(full.meeting!.promised, 'fix');
+  assert.equal(U.WORDS['big-account'](full.w).n, 'Connect Ratna Stores');
+  assert.equal(U.opening(full).lines[0].from, 'Ananya, settlement operations');
+  assert.equal(U.opening(full).lines[1].from, 'Kabir, payments engineer');
+  // an investor who was promised nothing asks for the fix if it is not there
+  const asked = U.read({ ...facts, investor: { id: 'i1', n: 'Blume' } })!;
+  assert.deepEqual(asked.meeting, { slot: 14, who: 'Blume', wants: 'fix' });
   // nobody in finance: the founder prepares the review alone, for twice the time
-  const alone = U.read({ ...facts, meeting: { slot: 14, who: 'Blume' } })!;
-  assert.equal(U.actions({ sit: alone, known: [] }).find((a) => a.id === 'prepare-review')!.halfDays, 2);
+  assert.equal(U.actions({ sit: asked, known: [] }).find((a) => a.id === 'prepare-review')!.halfDays, 2);
   // a repaired defect is gone from the queue, and with it the work that repaired it
-  const fixed = U.read({ ...facts, before: { report: true } })!;
-  assert.equal(fixed.cases.arrive.cutoff, undefined);
-  assert.ok(!ids(fixed).includes('rebuild-reports'));
-  assert.equal(U.read({ ...facts, engineers: 0 }), null);
+  const fixed = U.read({ ...facts, account: { id: 'a1', n: 'Ratna Stores', share: 0.3 }, before: { built: ['fix'] } })!;
+  assert.equal(fixed.cases.arrive.defect, undefined);
+  assert.ok(!ids(fixed).includes('full-fix'));
+  // and with nothing pulling against anything else, there is no fortnight to plan
+  assert.equal(U.read({ ...facts, before: { built: ['fix'] } }), null);
+  // what support can close follows operations health, at any size, and a carried queue is capped
+  for (const units of [600, 5000, 500000]) {
+    const well = U.read({ ...facts, units, health: 95 })!, badly = U.read({ ...facts, units, health: 20 })!;
+    assert.ok(well.cases.close > badly.cases.close && well.cases.arrive.ordinary < badly.cases.arrive.ordinary, String(units));
+    assert.ok(well.cases.close >= well.cases.arrive.ordinary, 'a healthy company keeps up with everything but the unfound cause');
+    assert.ok(U.read({ ...facts, units, before: { open: 1e9 } })!.cases.open <= 3 * (badly.cases.arrive.ordinary + badly.cases.arrive.defect));
+    // lending people costs a small share of new customers, never a fifth of the company
+    if (units >= 5000) assert.ok(well.n.lendLess * U.READ.unitsPerCustomer <= units * 0.02, String(units));
+  }
+  assert.equal(U.read({ ...facts, staff: { sup: 3 } }), null);
+  assert.equal(U.read({ ...facts, sector: 'not-a-business' }), null);
   // every reading plays to the end without a negative or fractional count
-  for (const health of [20, 60, 95]) for (const payments of [600, 5000, 80000]) {
-    const s = U.read({ ...facts, health, payments, chain: { n: 'C', share: 0.2 } })!, f = F.open(U.ID, s);
-    for (const a of ['connect-chain', 'cashback-pilot']) F.schedule(f, U.actions(f), { a, s: a === 'connect-chain' ? 0 : 2, rev: f.rev }, 1e9);
+  for (const health of [20, 60, 95]) for (const units of [600, 5000, 80000]) {
+    const s = U.read({ ...facts, health, units, account: { id: 'a', n: 'C', share: 0.2 } })!, f = F.open(U.ID, s);
+    for (const a of ['big-account', 'promotion']) F.schedule(f, U.actions(f), { a, s: a === 'big-account' ? 0 : 2, rev: f.rev }, 1e9);
     F.advance(f, U.actions(f), F.SLOTS, 1e9);
-    for (const n of [f.open, f.closed, f.spare, ...Object.values(f.got), ...Object.values(f.metrics)]) assert.ok(Number.isInteger(n) && (n >= 0 || n === f.metrics.onboarding), String(n));
+    for (const n of [f.open, f.closed, f.spare, ...Object.values(f.got), ...Object.values(f.metrics)]) assert.ok(Number.isInteger(n) && (n >= 0 || n === f.metrics.less), String(n));
   }
 });

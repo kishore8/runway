@@ -7,7 +7,7 @@
  *
  * Pure rules, and no dice: the same situation and the same plan give the same fortnight, with or without the AI and
  * whatever the buttons were called or the order they were shown in. An action is known by its id; its words live in
- * the scenario file (fortnight-upi.ts) and decide nothing.
+ * the scenario file (fortnight-squeeze.ts) and decide nothing.
  *
  * In one slot things always happen in this order, so two things due at the same time cannot swap places:
  *   1. a meeting or deadline due now reads what exists so far
@@ -422,6 +422,8 @@ export type Facts = {
   staff: Record<string, number>;
   city: string;
   people: { ops?: string; tech?: string; fin?: string };
+  /** what this business calls those jobs */
+  roles?: { ops?: string; tech?: string };
   rival?: { n: string; strength: number };
   /** an investor the company is in talks with */
   investor?: { id: string; n: string };
@@ -452,10 +454,10 @@ export type Scenario = {
   words: {
     /** `s` is the one or two words that fit a calendar square */
     action: Record<string, (w: Record<string, string>) => { n: string; s: string; t: string; pro: string[]; con: string[] }>;
-    team: Record<string, string>;
-    found: Record<string, { from: string; text: string }>;
-    evidence: Record<string, string>;
-    cases: string;
+    team: (id: string, w: Record<string, string>) => string;
+    found: (fact: string, w: Record<string, string>) => { from: string; text: string };
+    evidence: (id: string, w: Record<string, string>) => string;
+    cases: (w: Record<string, string>) => string;
     opening: (sit: Situation) => { lines: { from: string; text: string }[]; notes: string[] };
     receipt: (f: Fortnight) => string;
     carry: (f: Fortnight) => string[];

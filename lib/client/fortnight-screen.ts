@@ -29,7 +29,7 @@ export function fortnightStrip(v: any, { esc }: Kit) {
 
 function option(a: any, c: any, picked: string, { esc, money }: Kit) {
   const takes = [halfDays(a.halfDays), ...a.with, ...(a.cash ? [money(a.cash)] : [])].map(esc).join(' · ');
-  const sides = `<span class="fn-for">For ${a.pro.map(esc).join(', ')}</span><span class="fn-against">Against ${a.con.map(esc).join(', ')}</span>`;
+  const sides = `<span class="fn-for"><b>For</b> ${a.pro.map(esc).join(', ')}</span><span class="fn-against"><b>Against</b> ${a.con.map(esc).join(', ')}</span>`;
   let foot = '';
   if (a.item)
     foot = `<span class="fn-on">${a.item.st === 'set' ? 'Starts ' + esc(slotName(a.item.s)) : a.item.st === 'on' ? 'Under way' : 'Done'}</span>${
@@ -80,7 +80,7 @@ export function fortnightPage(v: any, picked: string, kit: Kit) {
   const c = v.cur;
   const follow = v.follow
     ? `<section class="fn-found"><small>${esc(v.follow.from)}</small><p>${esc(v.follow.text)}</p><ul class="fn-opts">${v.follow.c
-        .map((o: any) => `<li class="fn-opt"><b>${esc(o.n)}</b><span class="fn-sides"><span class="fn-for">For ${o.pro.map(esc).join(', ')}</span><span class="fn-against">Against ${o.con.map(esc).join(', ')}</span></span><span class="fn-foot"><button type="button" class="btn sm" data-act="fnAnswer" data-v="${o.k}">Say this</button></span></li>`)
+        .map((o: any) => `<li class="fn-opt"><b>${esc(o.n)}</b><span class="fn-sides"><span class="fn-for"><b>For</b> ${o.pro.map(esc).join(', ')}</span><span class="fn-against"><b>Against</b> ${o.con.map(esc).join(', ')}</span></span><span class="fn-foot"><button type="button" class="btn sm" data-act="fnAnswer" data-v="${o.k}">Say this</button></span></li>`)
         .join('')}</ul></section>`
     : '';
   if (!c)
