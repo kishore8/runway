@@ -1476,6 +1476,7 @@ body.stage .world.no3d{background:#18253b;isolation:isolate}
 .illustration{overflow:hidden;z-index:-1}
 .sky-nav:not([hidden]){position:absolute;z-index:1;left:50%;top:61%;transform:translate(-50%,-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:80%;width:max-content;background:#0b101add;border-radius:15px;padding:8px}
 body.stage .ph-hq .city-dock .capacity-link{background:#ffd4bd;color:#521e13}
+#celeb.rw-loss{background:radial-gradient(ellipse at 50% 28%,rgba(6,9,20,.3) 0,rgba(6,9,20,.78) 72%)}#celeb.rw-loss .cbn{animation:cbdim 1.2s ease-out}#celeb.rw-loss .cbt{color:#d9dcea;font-size:36px;white-space:normal}#celeb.rw-loss .cbs{color:#aab0c6}#celeb.rw-loss .award-mark{color:#aab0c6}#celeb.rw-loss.on .skip-celeb{background:#2b3350;color:#e6e8f2;border:1px solid #46507a}@keyframes cbdim{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}@media(max-width:600px){#celeb.rw-loss .cbt{font-size:26px}}
 #celeb .skip-celeb{display:none}
 #celeb.on .skip-celeb{display:block;position:absolute;bottom:max(12%,48px);left:50%;transform:translateX(-50%);z-index:2;pointer-events:auto;background:#ffb547;border:0;border-radius:12px;padding:12px 25px;font:700 16px var(--fb);color:#151d2b;cursor:pointer}
 @media(min-width:901px){

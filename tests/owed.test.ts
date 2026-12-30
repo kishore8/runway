@@ -1,0 +1,90 @@
+// A promise made in words on a card comes due in a known month, and the founder is asked to keep it. (lib/engine/owed.ts)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import * as E from '../lib/engine/core.ts';
+import * as Owed from '../lib/engine/owed.ts';
+import { H_EXTRA } from '../lib/engine/events-more.ts';
+import { CRISES } from '../lib/engine/crises.ts';
+
+const T0 = 1_800_000_000_000;
+function co() {
+  const s: any = E.newGame({ name: 'A', co: 'K', city: 'Pune', sector: 'saas', year: 2026, seed: 4, now: T0, demo: true } as any).state;
+  s.wev = Math.floor((Math.floor((T0 + 19800000) / 864e5) + 3) / 7);
+  s.pending = null; s.inbox = []; s.endQ = []; s.pendingEv = null;
+  s.nextEvent = 1e9; s.boardAt = 1e9; s.crunchAt = 1e9; s.cash = 5e10;
+  return s;
+}
+const month = (s: any) => { s.clock = 119; s.miU = s.mi; const now = s.ts + 3000; s.ts = now - 2000; return E.advance(s, now, 'live').state; };
+const answer = (s: any, i: number) => { s = E.act(s, { type: 'ev', i }, s.ts + 500).state; return s.pending ? E.act(s, { type: 'dismiss' }, s.ts + 500).state : s; };
+const promise = (months: number, k: string) => ({ title: 'A test', text: '.', c: [{ l: 'Give your word', fx: {}, owe: { months, k }, t: 'Done.' }, { l: 'No', fx: {}, t: 'Fine.' }] });
+
+test('the rule: a promise is due in its month, not before, and by no roll', () => {
+  const list = Owed.owe(undefined, { months: 12, k: 'audit' }, 10);
+  assert.deepEqual(list, [{ at: 22, k: 'audit' }]);
+  assert.deepEqual(Owed.due(list, 21), { now: [], later: list });
+  assert.equal(Owed.due(list, 22).now[0].title, Owed.OWED.audit.title);
+  assert.deepEqual(Owed.due(list, 22).later, []);
+  assert.deepEqual(Owed.due([{ at: 1, k: 'a card since removed' }], 5), { now: [], later: [] }, 'an unknown key from an old save is dropped, not thrown on');
+  assert.doesNotMatch(readFileSync(new URL('../lib/engine/owed.ts', import.meta.url), 'utf8'), /\brng\(|\brnd\(|\bdice\(|Math\.random|\bhh\(/);
+});
+
+test('the two cards that used to forget their promise now record it', () => {
+  const chain: any = H_EXTRA.find((e: any) => e.title === 'A European chain wants security proof');
+  assert.deepEqual(chain.c[1].win.owe, { months: 12, k: 'audit' });
+  assert.equal(chain.c[1].lose.owe, undefined, 'nothing is owed to a customer who said no');
+  const big: any = CRISES.find((e: any) => e.title === 'Your biggest customer threatens to leave');
+  assert.deepEqual(big.c[1].win.owe, { months: 24, k: 'term' });
+});
+
+test('every promise anywhere in the engine names a card that exists, and every such card has a way to keep it and a way not to', () => {
+  const dir = new URL('../lib/engine/', import.meta.url);
+  const keys = new Set<string>();
+  for (const f of readdirSync(dir).filter((f) => f.endsWith('.ts')))
+    for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/owe:\s*\{\s*months:\s*\d+,\s*k:\s*'([a-zA-Z]+)'\s*\}/g)) keys.add(m[1]);
+  assert.ok(keys.size >= 3, [...keys].join());
+  for (const k of keys) assert.ok(Owed.OWED[k], k + ' is owed but has no card');
+  for (const [k, c] of Object.entries(Owed.OWED) as any) {
+    assert.ok(c.c.length >= 2, k);
+    for (const o of c.c) assert.ok(!('pro' in o) && !('con' in o) && !/\b(best|safe|wise|risky|recommended)\b/i.test(o.l), `${k}: ${o.l}`);
+  }
+  assert.equal(Owed.OWED.auditLast.c.some((o: any) => o.owe || o.win?.owe), false, 'the extension cannot be asked for twice');
+});
+
+test('in the game: a word given comes back in its month, as a card, and is settled by the answer', () => {
+  let s: any = co();
+  s.pending = { k: 'event', e: promise(2, 'audit') };
+  s = answer(s, 0);
+  assert.deepEqual(s.owed, [{ at: s.mi + 2, k: 'audit' }]);
+  s = month(s);
+  assert.ok(!s.pending && s.owed.length === 1, 'not after one month');
+  const again = JSON.parse(JSON.stringify(s));
+  s = month(s);
+  for (let i = 0; i < 30 && !s.pending; i++) s = E.advance(s, s.ts + 5000, 'live').state;
+  assert.equal(s.pending?.e?.title, 'The German chain asks for the audit you promised');
+  assert.deepEqual(s.owed, [], 'it is asked once');
+  const cash = s.cash;
+  s = answer(s, 0);
+  assert.ok(cash - s.cash >= 2_400_000, 'keeping it costs what the card said');
+  assert.deepEqual(s.owed, []);
+  // the same save, reloaded in between, asks in the same month
+  let t: any = month(again);
+  for (let i = 0; i < 30 && !t.pending; i++) t = E.advance(t, t.ts + 5000, 'live').state;
+  assert.equal(t.pending?.e?.title, 'The German chain asks for the audit you promised');
+});
+
+test('renewing a two-year contract for two more years comes due again; ending it does not', () => {
+  let s: any = co();
+  s.pending = { k: 'event', e: structuredClone(Owed.OWED.term) };
+  s = answer(s, 0);
+  assert.deepEqual(s.owed, [{ at: s.mi + 24, k: 'term' }]);
+  let u: any = co();
+  u.pending = { k: 'event', e: structuredClone(Owed.OWED.term) };
+  u = answer(u, 2);
+  assert.ok(!u.owed || u.owed.length === 0);
+});
+
+test('a save from before this has nothing owed and plays on', () => {
+  const s: any = co(); delete s.owed;
+  assert.equal(month(s).owed, undefined);
+});
