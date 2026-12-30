@@ -9,6 +9,7 @@ import { crowd, traffic, frameCost } from './crowds';
 import { towerFloors } from './tower-floors';
 import { turfBattle, turfMap, turfStrip, turfVote } from './turf-screens';
 import { marketPage, marketStrip } from './market-screen';
+import { roomOf, fortnightRoom } from './rooms';
 import { workplaceOf, stepToWork } from './workplace';
 import { fortnightPage, fortnightStrip } from './fortnight-screen';
 import { raceRoad, streetLine, streetSays } from './race-screen';
@@ -16320,14 +16321,9 @@ function worksPanel(b: any) {
 /* Each building holds the part of running the company that is done there. These are the game's existing screens (the
    founder's fortnight, the key customers, the roadmap), shown inside the building they belong to as well as where
    they were. Nothing about them changes; a founder who walks into the sales office finds the customers there. */
-export const ROOMS: Record<string, string> = { hq: 'fortnight', sales: 'customers', lab: 'roadmap' };
 function roomPanel(b: any) {
-  if (!b.lvl) return '';
-  const kind = ROOMS[b.t];
-  if (kind === 'fortnight') {
-    const strip = fortnightStrip(fortnightSeen(), turfKit);
-    return `<section class="works room"><small>Run from here</small><b>The founder’s fortnight</b>${strip || '<p class="muted">No fortnight is open. One is offered every few months, and you plan it here.</p>'}</section>`;
-  }
+  const kind = roomOf(b);
+  if (kind === 'fortnight') return fortnightRoom(fortnightStrip(fortnightSeen(), turfKit));
   if (kind === 'customers') return accountsHTML();
   if (kind === 'roadmap') return launchHTML();
   return '';
