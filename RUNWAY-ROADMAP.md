@@ -1,0 +1,89 @@
+# Runway roadmap
+
+The owner's engineering and gameplay roadmap, from the 31 December 2026 review. One list, worked in order, in small pull
+requests. This file is the place to look to see what is done, what is under way and what is waiting, and to pick the
+work up in a new session.
+
+**Rules for this file**
+
+- An item is **done** only with evidence beside it: the pull request, and the test or measurement that shows it.
+  "Merged" means the owner merged it; an open pull request is **in review**, not done.
+- Every reported fault is reproduced before it is fixed. The reproduction goes in the pull request.
+- Anything not checked is written down as not checked.
+- Update this file in the same pull request that changes an item's state, or in a roadmap-only pull request.
+
+**Standing rules for the work** (the owner's, with `AGENTS.md`)
+
+- Work on a branch, open a pull request into `main`, stop there. Never merge, never push to `main`.
+- No new responsibilities in `lib/engine/core.ts` or `lib/client/game-ui.ts`: new logic goes in its own file, and the
+  two big files only call it.
+- Existing saves keep working. Behaviour stays the same through refactoring: `npm run sim` prints the same games.
+- No answer hints, no artificial difficulty and no added randomness to reach a win-rate target. Never force losses.
+- Run the relevant tests and simulations after each meaningful change.
+
+Status words: **done** (merged, with evidence) · **in review** (pull request open) · **in progress** · **pending** ·
+**blocked** (says on what).
+
+## Priority 0: correctness
+
+| # | Item | Status | Evidence, or what is left |
+|---|---|---|---|
+| 0.1 | Investor promise erased when a buyer visits | done | #243, merged. `tests/fortnight-buyer.test.ts`: the promise test fails on the code before it. |
+| 0.2 | A retried move lands on a replacement company | done | #242, merged. `tests/retry-same-company.test.ts`. |
+| 0.3 | Renewal terms: a full-price renewal came back as "signed at 12% off" (`lib/engine/owed.ts`) | in review | #246. Reproduced on main (seed 1). The save keeps the agreed price; `tests/owed.test.ts` runs three renewals with a save and reload between each. `npm run sim`: same 90 games. |
+| 0.4 | A retired company can receive a stale write (#242 recheck) | in review | #247. Verified: replacement leaves `version` unchanged and the save did not check `status`. `tests/save-only-active.test.ts`: 3 of 5 fail without the fix. Not run against a real Postgres. |
+| 0.5 | Idempotent moves | in review | #249. The page sends an id with each request that changes the game; the save remembers the last 16 in the same write as the result; a repeat is answered with the save. `tests/moves-once.test.ts`. Read first: the page never replays a failed batch, so a repeat needs a re-delivery below the page; none was reproduced for real. Not yet covering `/api/game/move`, `/api/team`, `/api/ads/redeem`. |
+| 0.6 | Atomic company replacement | in review | #250, migration 040 (**the owner runs it on the live database**). Reproduced: with the insert and the put-back both failing, the player was left with no company. `replace_game` retires and creates in one transaction and moves the retired company's version on. Run against a real Postgres here and in CI (`scripts/ci/db-check.sql`); `tests/replace-in-one.test.ts`. Not run through Supabase's HTTP layer. |
+| 0.7 | Reliable end-of-game rewards | in review | #251, migration 041 (**the owner runs it on the live database**). Reproduced: one failed profile write lost the lesson card, earnings and reputation for good. The ending is saved as due; `settle_ending` pays everything in one transaction, once; anything left due is paid when the player returns. `tests/rewards-once.test.ts` (including old way and new way giving the same profile), `scripts/ci/db-check.sql` against Postgres. |
+| 0.8 | Audit every other commitment for the 0.3 fault (a later card restating terms that have since changed) | pending | Start from `docs/decision-audit.md` ("commitments") and every `owe:`. Known and still open from that audit: 15% off for two years (`lib/engine/live.ts`), a person's longer contract, retroactive vesting, the job-hunt promise, college fees. |
+| 0.9 | Helpers that only read but change state | pending | Reported by the architecture audit; not yet verified. |
+
+## Priority 1: architecture
+
+| # | Item | Status | Evidence, or what is left |
+|---|---|---|---|
+| 1.1 | Resume the engine v2 migration | pending | `lib/engine2` is 878 lines against about 41,900 in `lib/engine`; its adapter is not wired into the app and its learned weights are empty. First step: a written migration plan with a parity harness (the same seeds through both engines, compared month by month). **Needs the owner's call on scope before large moves.** |
+| 1.2 | Typed state slices, one at a time | pending | `GameState = any` in `core.ts`, about 1,500 `: any`. Start with slices that already live in their own file (`owed`, `fortnight`, `merger`, `works`). |
+| 1.3 | Extract simulation systems; separate drawing from rules | in progress | New work already follows it: `lib/client/workplace.ts` and `lib/client/rooms.ts` hold rules and draw nothing (#244, #245). Nothing has yet been moved out of the two big files. |
+| 1.4 | Versioned save migrations and archived save fixtures | pending | Saves are upgraded by defaults scattered through the engine. Wanted: a save version number, one migration per version, and a folder of real old saves that every build must load and play. |
+| 1.5 | Deterministic replay and automated invariant tests | pending | The engine has no `Math.random` (verified), so replay from seed and action log should be possible. Invariants to hold every month: cash is a number, nobody on staff twice, nothing owed to somebody who has left. |
+| 1.6 | Preserve saves and check behaviour parity throughout | standing | `tests/save-continuity.test.ts`; `npm run sim` compared with main on every engine change. |
+
+## Priority 2: gameplay
+
+| # | Item | Status | Evidence, or what is left |
+|---|---|---|---|
+| 2.1 | The works: each industry's operating decision in its own building | in review | #241. Real 3D city checked, software company only. |
+| 2.2 | People walk to the building their job is done in | in review | #244 (on #241). Real 3D city, 100 seconds: time at own building 0–12% before, 36–50% after. Software company, first city only. |
+| 2.3 | Rooms: the fortnight at headquarters, customers in the sales office, the roadmap in the lab | in review | #245 (on #244). Desktop and phone, software company. |
+| 2.4 | Empty places left by people who have gone; construction that visibly progresses; buildings busier as the company grows | pending | City work: needs the picture check (`npm run shots`, or the real-3D test page). |
+| 2.5 | A different campus layout per industry | pending | Names, models and works differ by industry today; the plots are the same. |
+| 2.6 | Competing priorities inside each building (academy, marketing, finance) | pending | New rules of play: held until Priority 0 and the first of Priority 1 are done, by the review's own order. |
+| 2.7 | Persistent rival relationships, anticipation, discoveries, long-term objectives | pending | |
+| 2.8 | Rebalance difficulty with agreed player definitions and paired simulations | blocked | On the owner agreeing what "random", "average" and "skilled" players are. Last measured on main through #240, 1,020 games: random 0.3%, average 27.4%, skilled 53.2%. Targets 3–5%, 10–15%, 25–35%. The roughly ten-point rise since the run before has not been traced to a cause. |
+| 2.9 | Cinematic milestones, animation, sound | pending | Done so far: the moment when somebody leaves (#240). |
+
+## Priority 3: validation
+
+| # | Item | Status | Evidence, or what is left |
+|---|---|---|---|
+| 3.1 | Profile phone performance and late-game memory | pending | Nothing measured. The pictures so far come from a software renderer, which says nothing about frame rate. |
+| 3.2 | Concurrent sessions, save recovery, backend load | pending | Route tests cover two races (0.2, 0.4) against the stand-in database. Nothing has been run against a real database under load. |
+| 3.3 | Whole browser sessions across different businesses | pending | Six long games played on the test page, desktop and phone, 0 problems; none reached a winning ending; all but the works checks were software companies. |
+| 3.4 | Report measured results; name what is unverified | standing | Each pull request has a "Not checked" section. |
+
+## Picking this up in a new session
+
+- Read `AGENTS.md` first. Then this file, top to bottom, and take the first item that is not done or in review.
+- Open pull requests to look at before starting: the ones marked **in review** above. If one has been merged, move its
+  row to **done** with the merge as evidence. #244 and #245 are stacked on #241; merge order is #241, #244, #245.
+- Checks: `npm run test:quick` (about a minute), `npm test` (everything, several minutes), `npx tsc --noEmit`,
+  `npm run format:check`, `npm run sim` (90 games; compare with main's output line for line), `npm run win-rates`
+  (1,020 games, about an hour on two cores), `npm run dominance`, `npm run audit:decisions`.
+- The test page: `bash tests/ui/build.sh <dir>` builds the real screens and the real rules with the server faked;
+  `REAL3D=1` in front builds it with the real 3D city. Serve the directory and open `index.html?state=<file>.json`;
+  saved companies come from `tests/ui/make-e2e-states.ts`. Do not test on the live site: it holds the owner's company.
+- A real Postgres for database functions: `npm install embedded-postgres` in a scratch folder gives `initdb`, `pg_ctl` and
+  `postgres`; run it as a non-root user, apply `scripts/ci/supabase-stub.sql` and every file in `supabase/migrations/` in
+  order, then the relevant block of `scripts/ci/db-check.sql`. CI's `database` check does the same on Postgres 16.
+- GitHub from the command line here: `gh api repos/kishore8/runway/...` (the GraphQL commands do not work).
