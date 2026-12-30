@@ -19,6 +19,7 @@ import * as Campus from './campus.ts';
 import { calendar, spendTime, homecoming, downtime, bookTime, finishTime } from './founder-time.ts';
 import { fortnightAct, fortnightChurn, fortnightInfo, fortnightMonth, fortnightTick } from './systems/fortnight.ts';
 import { mergerBegin, mergerInfo, mergerMonth, mergerPlan } from './systems/merger.ts';
+import * as Breath from './breathing.ts';
 import { MERGE } from './merger.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
 import { pressStep } from './press.ts';
@@ -7442,6 +7443,11 @@ function waitShrink(sec: any) {
 
 const monthEndsAt = () => ((S.mi || 0) - (S.miU || 0) + 1) * 120;
 function tick(dt: any, mode: any) {
+  tickRun(dt, mode);
+  /* a card the game raised is on screen, or was raised in this step: the breathing space runs from here (breathing.ts) */
+  if (S && S.phase === 'hq') S.quiet = Breath.seen(S.quiet, M?.k, S.clock);
+}
+function tickRun(dt: any, mode: any) {
   const offline = !!mode && mode !== 'live';
   if (S.phase !== 'hq') return;
   if (!alOk()) {
@@ -7680,7 +7686,9 @@ function tick(dt: any, mode: any) {
     });
   }
   if (S.fr) tickRaise();
-  if (!M && S.goal >= 1 && !S.listed) {
+  /* a breathing space after a card the game raised (breathing.ts): what comes due in it waits, nothing is dropped */
+  const free = !M && Breath.free(S.quiet, S.clock);
+  if (free && S.goal >= 1 && !S.listed) {
     if (!S.boardAt) S.boardAt = S.clock + 360;
     else if (S.clock >= S.boardAt) {
       boardMeeting();
@@ -7688,18 +7696,18 @@ function tick(dt: any, mode: any) {
       return;
     }
   }
-  if (!M && payroll() > 0 && S.cash < payroll() * 1.2 && netBurn() > 0 && S.clock > (S.crunchAt || -1e9) + 600) {
+  if (free && payroll() > 0 && S.cash < payroll() * 1.2 && netBurn() > 0 && S.clock > (S.crunchAt || -1e9) + 600) {
     cashCrunch();
     render();
     return;
   }
-  if (!M && runwayCheck()) {
+  if (free && runwayCheck()) {
     render();
     return;
   }
   if (S.listed) {
     if (S.clock >= (S.nextMkt || 0)) marketTick();
-    if (S.clock >= (S.qtrAt || 1e12) && !M) {
+    if (S.clock >= (S.qtrAt || 1e12) && free) {
       quarter();
       if (S.phase !== 'hq') return;
       render();
@@ -7717,13 +7725,15 @@ function tick(dt: any, mode: any) {
     render();
     return;
   }
-  if (!M && S.endQ && S.endQ.length) {
+  if (free && S.endQ && S.endQ.length) {
     setM({ k: 'event', e: S.endQ.shift() });
     render();
     return;
   }
   if (!M) {
-    const e: any = eraDue();
+    /* a card waiting in the single pendingEv slot is not held: another card would overwrite it there, and it would be
+       lost. It opens as it always did. Everything with a real queue waits for the space. */
+    const e: any = free ? eraDue() : null;
     if (e) {
       S.eraSeen.push(e.id);
       setM({ k: 'event', e });
@@ -7738,8 +7748,8 @@ function tick(dt: any, mode: any) {
     }
   }
   if (S.clock >= S.nextEvent) {
-    if (!M) hqEvent();
-    else S.nextEvent = S.clock + 10;
+    if (free) hqEvent();
+    else if (M) S.nextEvent = S.clock + 10;
   }
 }
 function raid__() {
