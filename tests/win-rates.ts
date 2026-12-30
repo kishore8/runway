@@ -4,7 +4,8 @@
 //             marketing) and random legal taps on the fortnight
 //   average   runs the company sensibly but does not read the situation in front of them: the careful founder's
 //             building, hiring and pricing, a coin toss on half of the cards, and the same growth plan every fortnight
-//   skilled   the simulator's careful founder, who reads each card, with the fortnight bot that reads the company
+//   skilled   the simulator's careful founder, who reads each card and steps back when the game says stepping back is
+//             a win, with the fortnight bot that reads the company
 //
 // These three are definitions made for this comparison, not measurements of real people. Every player uses only what
 // the screen shows and the taps a player has. Nothing in the game forces a result.
@@ -33,10 +34,13 @@ export function game(seed: number, sector: string, who: Player, maxMi = 150) {
   const coin = rnd(seed * 53 + 11);
   // on half of the cards the average player does not weigh the options: any one that can be tapped
   const toss: Picker = (_cs, allowed) => (coin() < 0.5 ? allowed[Math.floor(coin() * allowed.length)] : -1);
+  // the skilled player takes a handover the card itself calls a win ("Hand it to a CEO and step back", or "(a win: …)");
+  // everything else is left to the careful founder's own reading
+  const takeWin: Picker = (cs, allowed) => allowed.find((j) => cs[j]?.retire && /^Hand it to a CEO and step back|\(a win:/.test(String(cs[j].l || ''))) ?? -1;
   const seen = { fortnights: 0, last: 0, at36: 0, at60: 0 };
   const r = play(seed, who === 'random' ? 'lazy' : 'diligent', sector, 'Hyderabad', 2026, 'in', undefined, {
     fortnight: who === 'random' ? randomBot(rnd(seed * 31 + 7), read) : who === 'average' ? growthBot(read) : readerBot(read),
-    ...(who === 'average' ? { pick: toss } : {}),
+    ...(who === 'average' ? { pick: toss } : who === 'skilled' ? { pick: takeWin } : {}),
     maxMi,
     onStep(state: any) {
       if ((state.mi || 0) === 36) seen.at36 = Math.round(state.users || 0);
@@ -99,7 +103,9 @@ if (process.argv[1] && process.argv[1].endsWith('win-rates.ts')) {
       mkdirSync(DIR, { recursive: true });
       writeFileSync(file, '');
       let i = 0;
-      for (let s = 0; s < seeds; s++) for (const sector of sectors) for (const who of PLAYERS) if (i++ % of === k - 1) appendFileSync(file, JSON.stringify(game(5000 + s, sector, who, cap)) + '\n');
+      // WIN_RATES_ONLY=skilled plays one kind of player only
+      const only = process.env.WIN_RATES_ONLY;
+      for (let s = 0; s < seeds; s++) for (const sector of sectors) for (const who of PLAYERS) if ((!only || only === who) && i++ % of === k - 1) appendFileSync(file, JSON.stringify(game(5000 + s, sector, who, cap)) + '\n');
     }
   }
 }
