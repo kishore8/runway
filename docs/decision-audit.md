@@ -70,12 +70,10 @@ The commitments the engine stores, and where each is checked when it falls due:
 
 ### Commitments made in words that the game forgets
 
-`npm run audit:decisions` lists every option whose label signs or promises something lasting: 39 of about 1,900. Each one with nothing the script could see the engine keep was read. Most are kept by a route the script cannot see, or are made and answered inside the same card. Seven are forgotten: the card's own words say something lasts, and nothing ever comes back to it.
+`npm run audit:decisions` lists every option whose label signs or promises something lasting: 39 of about 1,900. Each one with nothing the script could see the engine keep was read. Most are kept by a route the script cannot see, or are made and answered inside the same card. Seven were forgotten: the card's own words say something lasts, and nothing ever came back to it. Two now come due (below); five remain.
 
 | Card | The option | What its own words say lasts | What the game keeps |
 |---|---|---|---|
-| A European chain wants security proof (`events-more.ts`) | Promise the audit next year | "They sign on your promise, with a clause to leave if you miss it." | Nothing. The audit is never asked for and the clause never runs. |
-| A large customer's renewal (`crises.ts`) | Offer a 12% discount for a 2-year contract | Two years at a lower price | A one-off change in cash. No term, no lower price. |
 | A live event (`live.ts`) | Accept 15% off for two years | Two years at 15% off | A one-off. |
 | A person asking for more (`people.ts`) | Give them 15% and a longer contract | "They sign for two years." | A one-off. Nothing stops the next card offering them the same again. |
 | Your co-founder wants out (`crises.ts`) | Introduce 4-year vesting retroactively | A cliff and a vest | Her stake changes once. Vesting never matters again. |
@@ -83,6 +81,13 @@ The commitments the engine stores, and where each is checked when it falls due:
 | The college fees (`twists.ts`) | Pay half, promise the rest | The rest | Nothing, and the scene is switched off. |
 
 **A consequence the story stated and the game did not apply (fixed):** on "Your co-founder wants out", four of the five outcomes say she leaves. None of them made her leave: she stayed on the people page, went on disagreeing with plans, and went on answering customers and building. A co-founder who left by any other route also went on being counted as a founder doing the work. Both are fixed (`cofGoes`, `fndrs`, `tests/cofounder-bond.test.ts`). The vesting row above is still true.
+
+**Two that now come due** (`lib/engine/owed.ts`, `tests/owed.test.ts`). An option, or its outcome, can carry `owe: { months, k }`; that many months later the card `k` is put to the founder, by rule and not by roll.
+
+| The promise | Comes due | What is asked |
+|---|---|---|
+| Promise the audit next year | 12 months on | Start the audit now, ask for six more months (which, if granted, comes due once more and cannot be asked again), or tell them it is not coming and lose them under the clause |
+| A 12% discount for a 2-year contract | 24 months on | Two more years at the discount, two more at the full price, or month to month |
 
 **What I would do with them:** the first is the one that matters. A customer who signed with a clause should come back a year on with the same decision at a higher price. The three "two years" deals should set a term on the account or the person, as the three-year agreement does.
 

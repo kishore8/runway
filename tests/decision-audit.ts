@@ -112,7 +112,7 @@ export function leaning(): { file: string; line: number; label: string }[] {
  * hold the founder to it, and no later card can know about it.
  */
 export const SIGNS = /\b(exclusive|guarantee[ds]?|promise[ds]?|commit(?:s|ted)?|lock(?:ed)? (?:in|your)|longer contract|for (?:two|three|four|five|\d+) years|\d-year|three-year|two-year)\b/i;
-const KEEPS = /\b(later|flag|promise|term|set|arc|lk|lock|acct|next|pr|until|loan|bridge|stake|mind|chain|guide|bp|shock|mkt|dodge|stance)\s*:/;
+const KEEPS = /\b(owe|later|flag|promise|term|set|arc|lk|lock|acct|next|pr|until|loan|bridge|stake|mind|chain|guide|bp|shock|mkt|dodge|stance)\s*:/;
 export function signed(): { file: string; line: number; label: string; kept: boolean }[] {
   const out: { file: string; line: number; label: string; kept: boolean }[] = [];
   for (const u of files(ROOT)) {
