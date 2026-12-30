@@ -163,3 +163,48 @@ test('the narrow fix is offered only while there is something left for it to fix
   g.next();
   assert.deepEqual(g.info().cur.actions.map((a: any) => a.id), ['call-customers', 'promotion', 'big-account', 'lend-support']);
 });
+
+test('a scooter maker is promised to pilot results, can keep that promise, and is not chased for it once the redesign is done', () => {
+  const start = () => {
+    const g = company(PEOPLE, 'ev');
+    g.s.cap = [...(g.s.cap || []).filter((x: any) => x.kind !== 'inv'), { n: 'Deccan Seed Fund', p: 12, kind: 'inv' }];
+    g.wait(121);
+    assert.equal(g.info().cur.meeting.owes, '', 'nothing was promised yet');
+    assert.equal(g.s.fn.cur.sit.meeting.wants, 'pilot', 'a redesign cannot be ready by Wednesday, so that is not what they ask for');
+    assert.equal(g.act({ do: 'begin' }), undefined);
+    g.wait(F.SLOTS * SLOT + 3);
+    assert.deepEqual(g.s.fn.before.owed, { what: 'pilot', who: 'Deccan Seed Fund', id: 'cap:Deccan Seed Fund' });
+    g.next();
+    assert.equal(g.info().cur.meeting.owes, 'pilot results');
+    return g;
+  };
+  // hears the cause on Monday, pilots the narrow fix: it is there on Wednesday
+  const kept = start();
+  assert.equal(kept.act({ do: 'add', a: 'call-customers', s: 0 }), undefined);
+  assert.equal(kept.act({ do: 'begin' }), undefined);
+  kept.wait(SLOT * 2);
+  assert.equal(kept.act({ do: 'go' }), undefined);
+  assert.equal(kept.act({ do: 'add', a: 'narrow-fix', s: kept.s.fn.cur.at + 1 }), undefined);
+  kept.wait(F.SLOTS * SLOT + 3);
+  assert.equal(kept.s.fn.last.f.meet.kept, true);
+  assert.equal(kept.s.fn.before.owed, undefined);
+  assert.equal(kept.s.fn.follow, undefined);
+
+  // does the whole redesign instead: not there on Wednesday, delivered by Friday, and nobody comes back asking for a pilot
+  const redesigned = start();
+  assert.equal(redesigned.act({ do: 'add', a: 'full-fix', s: 0 }), undefined);
+  assert.equal(redesigned.act({ do: 'begin' }), undefined);
+  redesigned.wait(F.SLOTS * SLOT + 3);
+  assert.equal(redesigned.s.fn.last.f.meet.kept, false);
+  assert.ok(redesigned.s.fn.before.built.includes('fix'));
+  assert.equal(redesigned.s.fn.before.owed, undefined, 'the redesign covers the pilot');
+  assert.equal(redesigned.s.fn.follow, undefined, 'and the fund does not come back for results of a pilot that is no longer needed');
+
+  // does nothing again: the fund comes back, by name, for the pilot results
+  const idle = start();
+  assert.equal(idle.act({ do: 'begin' }), undefined);
+  idle.wait(F.SLOTS * SLOT + 3);
+  assert.equal(idle.s.fn.follow.what, 'pilot');
+  idle.wait(120);
+  assert.match(idle.info().follow.text, /We asked for the pilot results at the review/);
+});

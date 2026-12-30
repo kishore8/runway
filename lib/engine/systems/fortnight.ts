@@ -218,7 +218,9 @@ function close(sc: F.Scenario) {
   if (hype) apply({ hype });
   if (out.trial.n) fn.trial = { n: out.trial.n, kept: Math.max(0, Math.round(out.trial.kept)), at: (S.mi || 0) + 1 };
   // the investor who was met
-  if (cur.meet && (tell(cur.inv, out.fund) || out.fund === 0) && cur.meet.kept === false)
+  // they come back for what was missing, unless it has arrived since: the whole fix also covers a promised pilot
+  const have = sc.built(cur), missing = cur.sit.meeting?.promised;
+  if (cur.meet && (tell(cur.inv, out.fund) || out.fund === 0) && cur.meet.kept === false && missing && !have.includes(missing) && !have.includes('fix'))
     fn.follow = { at: (S.mi || 0) + 1, inv: cur.inv, who: cur.sit.meeting!.who, what: cur.sit.meeting!.promised };
   // the account that asked: served, or kept waiting past its date
   const acct = cur.acct && (S.accts || []).find((a: any) => a.id === cur.acct);
@@ -236,7 +238,7 @@ function close(sc: F.Scenario) {
     cause,
     // how many fortnights have ended with this problem still there: the next one is opened as one that has not gone away
     seen: fixed ? 0 : (fn.before?.seen || 0) + 1,
-    ...(owedNow && !built.includes(owedNow) ? { owed: { what: owedNow, who: cur.sit.meeting!.who, id: cur.inv } } : {}),
+    ...(owedNow && !built.includes(owedNow) && !built.includes('fix') ? { owed: { what: owedNow, who: cur.sit.meeting!.who, id: cur.inv } } : {}),
   };
   if (fixed && !fn.nextCause && sc.causes && cause + 1 < sc.causes(S.sector)) fn.nextCause = { i: cause + 1, at: (S.mi || 0) + NEXT_CAUSE };
   fn.n = (fn.n || 0) + 1;
