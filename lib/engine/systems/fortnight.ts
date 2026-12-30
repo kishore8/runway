@@ -18,6 +18,7 @@ import { QUIET, S } from '../state.ts';
 import * as F from '../fortnight.ts';
 import { READ, SCENARIO as SQUEEZE } from '../fortnight-squeeze.ts';
 import * as L from '../fortnight-lasting.ts';
+import { kindOf } from '../fortnight-kinds.ts';
 import { INVD, OUT, apply, cap, inboxAdd, log, netBurn, opsCost, opsNow, payroll, recordPage, rn, st, toast } from '../core.ts';
 
 export const SCENARIOS: F.Scenario[] = [SQUEEZE];
@@ -71,9 +72,18 @@ function tell(id: string | undefined, fund: number) {
   return true;
 }
 
+/** A satisfied account does not ask a supplier it is unhappy with for more, nor one it has only just signed. */
+export const ASKS = { sat: 55, months: 3 };
+function asking() {
+  const every = kindOf(S.sector).asks, mi = S.mi || 0;
+  if (!every || mi - (S.fn?.acctAt ?? -99) < every) return undefined;
+  return (S.accts || []).filter((a: any) => (a.sat ?? 60) >= ASKS.sat && mi - (a.since ?? 0) >= ASKS.months).sort((x: any, y: any) => y.share - x.share || (x.id < y.id ? -1 : 1))[0];
+}
 function facts(): F.Facts {
   const N: any = opsNow(), inv = investor(), b = S.fn?.before, who = leads();
-  const account = (S.accts || []).filter((a: any) => a.want).sort((x: any, y: any) => y.share - x.share)[0];
+  // the account that is asking: one that already asked for something to be built, or, by the rhythm of this kind of
+  // business (fortnight-kinds.ts), the largest account that is content enough to want more from the company
+  const account = (S.accts || []).filter((a: any) => a.want).sort((x: any, y: any) => y.share - x.share)[0] || asking();
   const staff: Record<string, number> = {};
   for (const r of ['eng', 'sup', 'rep', 'ops', 'fin', 'cfo', 'mkt']) staff[r] = st(r) + (r === 'eng' ? S.team || 0 : 0);
   return {
@@ -169,6 +179,8 @@ export function fortnightMonth() {
   const inv = investor(), who = leads();
   S.fn = {
     ...(fn || { n: 0 }),
+    // when an account last asked for the team: the next ask waits its turn
+    ...(x.account ? { acctAt: mi } : {}),
     cur: { ...F.open(sc.id, sit), st: 'plan', t: 0, mi, applied: 0, inv: inv?.id, acct: x.account?.id, who: { ops: who.ops?.id, tech: who.tech?.id, fin: who.fin?.id } },
   };
   if (!QUIET) toast('Two weeks to plan');

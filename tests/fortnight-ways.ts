@@ -10,6 +10,7 @@
 import * as E from '../lib/engine/core.ts';
 import { play, type FortnightBot } from './sim.ts';
 import { growthBot, randomBot, readerBot } from './fortnight-bots.ts';
+import * as L from '../lib/engine/fortnight-lasting.ts';
 
 export const WAYS = ['alone', 'random', 'growth', 'reader'] as const;
 export type Way = (typeof WAYS)[number];
@@ -19,7 +20,7 @@ function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 export function game(seed: number, sector: string, way: Way, maxMi = 150) {
   const read = () => E.fortnightInfo();
   const bot: FortnightBot | undefined = way === 'random' ? randomBot(rnd(seed * 31 + 7), read) : way === 'growth' ? growthBot(read) : way === 'reader' ? readerBot(read) : undefined;
-  const seen = { n: 0, last: 0, kept: 0, missed: 0, handed: 0, open: 0, did: {} as Record<string, number>, trust: 0, memories: 0, at36: 0, at60: 0, direct: 0, name: 0, spent: 0, trial: 0 };
+  const seen = { n: 0, last: 0, kept: 0, missed: 0, handed: 0, open: 0, did: {} as Record<string, number>, trust: 0, memories: 0, at36: 0, at60: 0, direct: 0, name: 0, spent: 0, trial: 0, asked: 0 };
   const r = play(seed, 'diligent', sector, 'Hyderabad', 2026, 'in', undefined, {
     fortnight: bot,
     maxMi,
@@ -38,6 +39,8 @@ export function game(seed: number, sector: string, way: Way, maxMi = 150) {
       seen.name += fn.last.hype || 0;
       seen.spent += f.spent / Math.max(1, f.sit.n.promoCost || 1);
       seen.trial += (100 * (fn.trial?.kept || 0)) / Math.max(1, state.users);
+      // fortnights in which a large account asked for the team
+      if (f.sit.n.accountCount) seen.asked++;
       if (f.meet?.kept === true) seen.kept++;
       if (f.meet?.kept === false) seen.missed++;
       seen.open += f.open;
@@ -45,7 +48,9 @@ export function game(seed: number, sector: string, way: Way, maxMi = 150) {
       for (const p of fn.last.people || []) { seen.trust += p.d; seen.memories++; }
     },
   });
-  return { seed, sector, way, end: r.end as string, win: !!E.endWin(r.state), months: r.gameMonths as number, campus: r.ms.campus as number | undefined, errors: r.errors, log: r.log, listed: r.listed, cash: Math.round(r.state.cash), ...seen };
+  return { seed, sector, way, end: r.end as string, win: !!E.endWin(r.state), months: r.gameMonths as number, campus: r.ms.campus as number | undefined, errors: r.errors, log: r.log, listed: r.listed, cash: Math.round(r.state.cash),
+    // what the company is still carrying when the game stops: how much heavier its problem makes each month (0: dealt with)
+    weight: L.weight(r.state.fn?.before, Math.max(10, Math.round((r.state.users || 0) / 40))), ...seen };
 }
 
 if (process.argv[1] && process.argv[1].endsWith('fortnight-ways.ts')) {

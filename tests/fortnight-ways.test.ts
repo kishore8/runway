@@ -68,10 +68,14 @@ test('in every kind of business a fortnight is worth reading: the gap between re
     assert.equal(reader.errors + growth.errors, 0, sector);
     assert.ok(reader.n >= 1 && growth.n >= 1, sector + ' played no fortnight');
     const r = per(reader), g = per(growth), customers = r.customers - g.customers, name = r.name - g.name;
-    assert.ok(customers > 0 && name >= 0, `${sector}: reading the company is never worse on either: customers ${customers.toFixed(2)}, name ${name.toFixed(1)}`);
-    // either two in every hundred customers, or three points of the company's name: where customers cannot leave
-    // (a scooter already bought, a cream already used) it is the name that pays
-    assert.ok(customers >= 2 || name >= 3, `${sector}: too little at stake: customers ${customers.toFixed(2)}%, name ${name.toFixed(1)}`);
+    // within the fortnight itself, reading the company is not worse on customers and name together
+    assert.ok(customers + name > 0, `${sector}: customers ${customers.toFixed(2)}, name ${name.toFixed(1)}`);
+    // something is at stake: two in every hundred customers, or three points of the company's name (where customers
+    // cannot leave it is the name that pays), or the weight a problem left behind puts on every month after
+    // (lib/engine/fortnight-lasting.ts). Serving a large account is good growth, so a growth plan can match a careful
+    // one inside the fortnight; what it cannot do is leave the problem and not carry it
+    assert.ok(customers >= 2 || name >= 3 || growth.weight - reader.weight >= 0.05, `${sector}: too little at stake: customers ${customers.toFixed(2)}%, name ${name.toFixed(1)}, weight left ${growth.weight} against ${reader.weight}`);
+    assert.ok(growth.weight >= reader.weight, `${sector}: the growth plan never fixes anything, so it never carries less`);
     // and no single fortnight decides the company
     assert.ok(customers <= 8 && name <= 10, `${sector}: too much at stake: customers ${customers.toFixed(2)}%, name ${name.toFixed(1)}`);
   }
