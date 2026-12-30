@@ -51,15 +51,26 @@ const standing = (p: any) => !!p && (p.role === 'cofounder' || ((S.mi || 0) - (p
  * open. (Playing 120 whole games, no company had an investor in talks on the day a fortnight was offered, so the
  * meeting never took place.) An id starting "cap:" is a holder, named as the cap table names them.
  */
+/** Every investor the company has: the ones it is in talks with, then the ones on the cap table, largest first. */
+function funds(): { id: string; n: string }[] {
+  const talking = (S.fr?.inv || []).filter((x: any) => ['asked', 'meeting', 'partner'].includes(x.st)).map((x: any) => ({ id: x.id as string, n: (INVD(x.id)?.n || 'the fund') as string }));
+  const holders = (S.cap || []).filter((x: any) => x.kind === 'inv' && x.p > 0).sort((a: any, b: any) => b.p - a.p || (a.n < b.n ? -1 : 1)).map((x: any) => ({ id: 'cap:' + x.n, n: x.n as string }));
+  return [...talking, ...holders];
+}
+/**
+ * Whether a promise still stands is one fact; who is coming this fortnight is another. A promise stands for as long
+ * as the investor it was made to is still an investor in the company, whoever the visitor is. (They were one test:
+ * a buyer's visit made the buyer "the investor", the promise's owner was not the visitor, and the promise was
+ * deleted though the fund still held its shares.)
+ */
+const promisedTo = (o: { who: string; id?: string }) => funds().find((x) => (o.id ? x.id === o.id : x.n === o.who));
 function investor(): { id: string; n: string; buyer?: boolean } | undefined {
   // a company with offers on the table is visited by a buyer, not reviewed by a fund: the largest open offer's
   const b = buyer();
   if (b) return { id: 'buy:' + b.i, n: b.o.buyer, buyer: true };
-  const talking = (S.fr?.inv || []).filter((x: any) => ['asked', 'meeting', 'partner'].includes(x.st)).map((x: any) => ({ id: x.id as string, n: (INVD(x.id)?.n || 'the fund') as string }));
-  const holders = (S.cap || []).filter((x: any) => x.kind === 'inv' && x.p > 0).sort((a: any, b: any) => b.p - a.p || (a.n < b.n ? -1 : 1)).map((x: any) => ({ id: 'cap:' + x.n, n: x.n as string }));
   // somebody who was promised something is the one who comes to see whether it was kept
   const owed = S.fn?.before?.owed;
-  return (owed && [...talking, ...holders].find((x) => (owed.id ? x.id === owed.id : x.n === owed.who))) || talking[0] || holders[0];
+  return (owed && promisedTo(owed)) || funds()[0];
 }
 /**
  * A company preparing for a sale. Offers stay open three months (core.ts); while one is, the fortnight's visitor is the
@@ -207,10 +218,7 @@ export function fortnightMonth() {
   }
   if (fn?.cur) return;
   // a promise made to an investor who has since gone is owed to nobody
-  if (fn?.before?.owed) {
-    const o = fn.before.owed, now = investor();
-    if (!now || (o.id ? now.id !== o.id : now.n !== o.who)) delete fn.before.owed;
-  }
+  if (fn?.before?.owed && !promisedTo(fn.before.owed)) delete fn.before.owed;
   const sc = scenario();
   if (!sc || (fn && mi - (fn.at ?? -99) < GAP)) return;
   const x = facts(), sit = sc.read(x);
@@ -334,7 +342,15 @@ function close(sc: F.Scenario) {
     // the founder's tiredness and the climate this was played in go into the next one
     ...(out.tired ? { tired: out.tired } : {}),
     climate: cur.sit.w.climate || 'normal',
-    ...(owedNow && !sale && !built.includes(owedNow) ? { owed: { what: owedNow, who: cur.sit.meeting!.who, id: cur.inv } } : {}),
+    // a buyer's visit settles nothing with a fund: what was promised to one before it is still owed after it, unless it
+    // has been built in the meantime
+    ...(sale
+      ? fn.before?.owed && !built.includes(fn.before.owed.what)
+        ? { owed: fn.before.owed }
+        : {}
+      : owedNow && !built.includes(owedNow)
+        ? { owed: { what: owedNow, who: cur.sit.meeting!.who, id: cur.inv } }
+        : {}),
   };
   if (fixed && !fn.nextCause && sc.causes && cause + 1 < sc.causes(S.sector)) fn.nextCause = { i: cause + 1, at: (S.mi || 0) + NEXT_CAUSE };
   fn.n = (fn.n || 0) + 1;

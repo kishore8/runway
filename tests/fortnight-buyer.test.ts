@@ -8,9 +8,9 @@ import { Action } from '../lib/game/action-schema.ts';
 import * as F from '../lib/engine/fortnight.ts';
 import { SLOT, VISIT } from '../lib/engine/systems/fortnight.ts';
 
-const T0 = 1800000000000, PRICE = 500_000_000;
-function company(sale: 'open' | 'expired' | 'none' = 'open') {
-  const g: any = { now: T0 };
+const T0 = 1800000000000, PRICE = 500_000_000, FUND = 'Peak Ventures';
+function company(sale: 'open' | 'expired' | 'none' = 'open', fund?: { owed?: string; gone?: boolean }) {
+  const g: any = { now: T0, sale };
   g.s = E.newGame({ name: 'K', co: 'Roast', sector: 'saas', city: 'Hyderabad', year: 2026, seed: 7, now: T0, country: 'in', demo: true, lvl: 3 } as any).state;
   g.s.pending = null;
   g.s.staff = { eng: 3, sup: 2, rep: 3, ops: 1, cfo: 1 };
@@ -18,8 +18,13 @@ function company(sale: 'open' | 'expired' | 'none' = 'open') {
   g.s.pplN = 2;
   g.keep = () => {
     g.s.inbox = [];
-    if (sale === 'none') delete g.s.exit;
-    else g.s.exit = { at: (g.s.mi || 0) - (sale === 'expired' ? 4 : 0), offers: [{ kind: 'acqhire', buyer: 'Smallco', val: PRICE / 5, earn: 0, st: 'open', d: '' }, { kind: 'pe', buyer: 'Vertex Capital', val: PRICE, earn: 0, st: 'open', d: '' }] };
+    // a fund on the cap table, and (where the test asks) something promised to it at an earlier review
+    if (fund) {
+      g.s.cap = [{ n: 'You', kind: 'founder', p: 80 }, ...(fund.gone ? [] : [{ n: FUND, kind: 'inv', p: 20 }])];
+      if (fund.owed && !g.s.fn?.cur && !g.promised) g.s.fn = { ...(g.s.fn || {}), before: { open: 0, built: [], known: [], cause: 0, seen: 1, ...(g.s.fn?.before || {}), owed: { what: fund.owed, who: FUND, id: 'cap:' + FUND } } };
+    }
+    if (g.sale === 'none') delete g.s.exit;
+    else g.s.exit = { at: (g.s.mi || 0) - (g.sale === 'expired' ? 4 : 0), offers: [{ kind: 'acqhire', buyer: 'Smallco', val: PRICE / 5, earn: 0, st: 'open', d: '' }, { kind: 'pe', buyer: 'Vertex Capital', val: PRICE, earn: 0, st: 'open', d: '' }] };
   };
   g.wait = (seconds: number) => {
     for (let left = seconds; left > 0; left -= 3) {
@@ -100,4 +105,39 @@ test('an offer already taken or turned down is not touched', () => {
   g.s.exit.offers[1].st = 'declined';
   play(g, []);
   assert.equal(g.offer().val, PRICE);
+});
+
+/* Found by Codex's audit after this was merged: whether a promise stands and who is visiting were one test, so a
+   buyer's visit deleted a promise the company still owed a fund that still held its shares. */
+const PROMISE = { what: 'fix', who: FUND, id: 'cap:' + FUND };
+const next = (g: any) => { for (let i = 0; i < 400 && !g.s.fn?.cur; i++) { g.keep(); g.wait(3); } assert.equal(g.s.fn.cur?.st, 'plan'); };
+
+test('a buyer’s visit does not erase what is still owed to a fund that still holds its shares', () => {
+  const g = company('open', { owed: 'fix' });
+  assert.equal(g.s.fn.cur.sit.meeting.who, 'Vertex Capital', 'the buyer is the visitor');
+  assert.deepEqual(g.s.fn.before.owed, PROMISE, 'and the promise to the fund is still on the books when the fortnight is offered');
+  g.promised = true; // from here the game keeps the record itself
+  play(g, [['prepare-review', 12]]);
+  assert.deepEqual(g.s.fn.before.owed, PROMISE, 'and after the buyer has gone');
+  // the sale lapses; the fund comes to the next review, and asks for what it was promised
+  g.sale = 'none';
+  next(g);
+  assert.equal(g.s.fn.cur.sit.meeting.who, FUND);
+  assert.equal(g.s.fn.cur.sit.meeting.promised, 'fix');
+  assert.ok(!g.s.fn.cur.sit.meeting.buyer);
+});
+
+test('what was promised and then built during the buyer’s fortnight is no longer owed', () => {
+  const g = company('open', { owed: 'fix' });
+  g.promised = true;
+  play(g, [['full-fix', 0], ['prepare-review', 12]]);
+  assert.ok(g.s.fn.before.built.includes('fix'), 'the full fix was finished: ' + JSON.stringify(g.s.fn.before.built));
+  assert.equal(g.s.fn.before.owed, undefined, JSON.stringify(g.s.fn.before.built));
+});
+
+test('a promise to a fund that is no longer an investor is owed to nobody, buyer or no buyer', () => {
+  for (const sale of ['open', 'none'] as const) {
+    const g = company(sale, { owed: 'fix', gone: true });
+    assert.equal(g.s.fn.before?.owed, undefined, sale);
+  }
 });
