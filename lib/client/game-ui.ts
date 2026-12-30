@@ -18591,7 +18591,8 @@ const A: any = {
         0,
       );
   },
-  fnAdd: (v: string) => fortnightSend({ do: 'add', a: FNPICK, s: +v }),
+  fnAdd: (v: string) =>
+    fortnightSend({ do: 'add', a: FNPICK.replace(/\+$/, ''), s: +v, ...(FNPICK.endsWith('+') ? { by: 1 } : {}) }),
   fnDrop: (v: string) => fortnightSend({ do: 'drop', a: v }),
   fnBegin: () => fortnightSend({ do: 'begin' }),
   fnGo: () => fortnightSend({ do: 'go' }),

@@ -29,7 +29,8 @@ export const weekOf = (day: number) => (day <= 5 ? 1 : 2);
 export const share = (n: number, over: number, i: number) =>
   i < 0 || i >= over ? 0 : Math.floor((n * (i + 1)) / over) - Math.floor((n * i) / over);
 
-export type Team = { id: string; n: string; lead?: string; units?: number };
+/** `standing`: a lead the founder can hand work to. Named, trusted, and here long enough to act without asking */
+export type Team = { id: string; n: string; lead?: string; units?: number; standing?: boolean };
 export type Book = { team: string; days: number } | { team: string; withFounder: true };
 export type Effect =
   /** fewer complaints of this cause arrive: `n` over a whole fortnight, counted from the day the work starts */
@@ -60,6 +61,12 @@ export type ActionDef = {
   /** a fact the founder must have learnt before this can be offered */
   needs?: string;
   tag?: string;
+  /**
+   * The lead who can take the founder's part of this, and what that costs: `close` complaints their own team does not
+   * close while they are away from it, `slower` working days more than with the founder in the room, `cold` when an
+   * outsider who is owed something notices that the founder did not come to explain it.
+   */
+  hand?: { team: string; close?: number; slower?: number; cold?: boolean };
   effects: Effect[];
 };
 
@@ -82,9 +89,10 @@ export type Situation = {
   w: Record<string, string>;
 };
 
-export type Item = { a: string; s: number; st: 'set' | 'on' | 'done' | 'void'; why?: string };
+/** `by`: the team whose lead was handed the founder's part */
+export type Item = { a: string; s: number; st: 'set' | 'on' | 'done' | 'void'; why?: string; by?: string };
 export type Ev = { s: number; k: string; a?: string; c?: string; n?: number; t?: string };
-export type Meeting = { s: number; kept: boolean | null; prepared: boolean; evid: string[]; open: number; asked?: string };
+export type Meeting = { s: number; kept: boolean | null; prepared: boolean; evid: string[]; open: number; asked?: string; cold?: boolean };
 export type Fortnight = {
   v: 1;
   id: string;
@@ -104,6 +112,8 @@ export type Fortnight = {
   known: string[];
   evid: { id: string; s: number }[];
   prep: number | null;
+  /** who prepared the review, when it was not the founder */
+  prepBy?: string;
   metrics: Record<string, number>;
   rival?: { budget: number; weeks: number };
   meet?: Meeting;
@@ -137,15 +147,17 @@ export function open(id: string, sit: Situation): Fortnight {
 }
 
 const live = (i: Item) => i.st !== 'void';
-const founderSlots = (i: Item, d: ActionDef) => Array.from({ length: d.halfDays }, (_, k) => i.s + k);
+/** The half-days the founder's part of the work takes: the founder's own, or the lead's when it was handed over. */
+const partSlots = (i: Pick<Item, 's'>, d: ActionDef) => Array.from({ length: d.halfDays }, (_, k) => i.s + k);
+const founderSlots = (i: Item, d: ActionDef) => (i.by ? [] : partSlots(i, d));
 /** The last slot of the work: the founder's half-days, or the team's days if those run longer. */
-export const doneSlot = (s: number, d: ActionDef) =>
-  d.takes === 'end' ? SLOTS - 1 : Math.max(s + d.halfDays - 1, d.takes ? (dayOf(s) - 1 + d.takes) * 2 - 1 : 0);
+export const doneSlot = (s: number, d: ActionDef, handed = false) =>
+  d.takes === 'end' ? SLOTS - 1 : Math.max(s + d.halfDays - 1, d.takes ? (dayOf(s) - 1 + d.takes + (handed ? d.hand?.slower || 0 : 0)) * 2 - 1 : 0);
 const byId = (defs: ActionDef[]) => Object.fromEntries(defs.map((d) => [d.id, d])) as Record<string, ActionDef>;
 
 export function founderUsed(f: Fortnight, defs: ActionDef[]) {
   const D = byId(defs);
-  return f.plan.filter(live).reduce((n, i) => n + (D[i.a]?.halfDays || 0), 0);
+  return f.plan.filter((i) => live(i) && !i.by).reduce((n, i) => n + (D[i.a]?.halfDays || 0), 0);
 }
 /** Money promised to work that has not started yet. */
 export function reserved(f: Fortnight, defs: ActionDef[]) {
@@ -158,22 +170,30 @@ export function bookings(f: Fortnight, defs: ActionDef[]) {
   const out: { team: string; a: string; from: number; to: number; slots?: number[] }[] = [];
   for (const i of f.plan.filter(live)) {
     const d = D[i.a];
-    for (const b of d?.book || []) {
-      if ('withFounder' in b) out.push({ team: b.team, a: i.a, from: dayOf(i.s), to: dayOf(i.s + d.halfDays - 1), slots: founderSlots(i, d) });
+    if (!d) continue;
+    const part = { from: dayOf(i.s), to: dayOf(i.s + d.halfDays - 1), slots: partSlots(i, d) };
+    for (const b of d.book || []) {
+      if ('withFounder' in b) out.push({ team: b.team, a: i.a, ...part });
       else out.push({ team: b.team, a: i.a, from: dayOf(i.s), to: dayOf(i.s) + b.days - 1 });
     }
+    // the lead who was handed it is busy for the half-days the founder would have been
+    if (i.by && !(d.book || []).some((b) => 'withFounder' in b && b.team === i.by)) out.push({ team: i.by, a: i.a, ...part });
   }
   return out;
 }
 
 export type Refusal =
   | 'over' | 'stale' | 'unknown' | 'duplicate' | 'past' | 'late' | 'locked' | 'time' | 'busy' | 'short' | 'booked'
-  | 'cash' | 'started' | 'hold';
+  | 'cash' | 'started' | 'hold' | 'cannot-hand' | 'no-lead' | 'handed';
 export type Answer = { ok: true } | { ok: false; why: Refusal; team?: string };
 const no = (why: Refusal, team?: string): Answer => ({ ok: false, why, ...(team ? { team } : {}) });
 
-/** Could this action start in this slot? Nothing is changed. `cash` is what the company has now. */
-export function check(f: Fortnight, defs: ActionDef[], a: string, s: number, cash: number): Answer {
+/**
+ * Could this action start in this slot? Nothing is changed. `cash` is what the company has now.
+ * `by`: the founder hands their part to the lead. It takes none of the founder's time, and only one thing a fortnight
+ * can be handed over.
+ */
+export function check(f: Fortnight, defs: ActionDef[], a: string, s: number, cash: number, by = false): Answer {
   if (f.done) return no('over');
   const d = byId(defs)[a];
   if (!d) return no('unknown');
@@ -181,13 +201,22 @@ export function check(f: Fortnight, defs: ActionDef[], a: string, s: number, cas
   if (f.plan.some((i) => i.a === a && live(i))) return no('duplicate');
   if (!Number.isInteger(s) || s < f.at || s < 0) return no('past');
   const end = s + d.halfDays - 1;
-  if (end >= SLOTS || doneSlot(s, d) >= SLOTS || (d.latest != null && end > d.latest)) return no('late');
-  if (founderUsed(f, defs) + d.halfDays > f.sit.founderHalfDays) return no('time');
+  if (by) {
+    if (!d.hand) return no('cannot-hand');
+    if (!f.sit.teams.find((t) => t.id === d.hand!.team)?.standing) return no('no-lead', d.hand.team);
+    if (f.plan.some((i) => live(i) && i.by)) return no('handed');
+  }
+  if (end >= SLOTS || doneSlot(s, d, by) >= SLOTS || (d.latest != null && end > d.latest)) return no('late');
   const D = byId(defs);
-  const mine = new Set(founderSlots({ a, s, st: 'set' }, d));
-  if (f.plan.filter(live).some((i) => D[i.a] && founderSlots(i, D[i.a]).some((x) => mine.has(x)))) return no('busy');
+  const mine = new Set(partSlots({ s }, d));
+  if (!by) {
+    if (founderUsed(f, defs) + d.halfDays > f.sit.founderHalfDays) return no('time');
+    if (f.plan.filter(live).some((i) => D[i.a] && founderSlots(i, D[i.a]).some((x) => mine.has(x)))) return no('busy');
+  }
   const taken = bookings(f, defs);
-  for (const b of d.book || []) {
+  const book: Book[] = [...(d.book || [])];
+  if (by && !book.some((b) => 'withFounder' in b && b.team === d.hand!.team)) book.push({ team: d.hand!.team, withFounder: true });
+  for (const b of book) {
     const team = f.sit.teams.find((t) => t.id === b.team);
     if (!team) return no('unknown', b.team);
     const units = team.units ?? 1;
@@ -206,14 +235,14 @@ export function check(f: Fortnight, defs: ActionDef[], a: string, s: number, cas
   return { ok: true };
 }
 
-type Cmd = { a: string; s?: number; rev: number };
+type Cmd = { a: string; s?: number; rev: number; by?: boolean };
 /** Put an action on the calendar. All of it happens or none of it does. */
 export function schedule(f: Fortnight, defs: ActionDef[], c: Cmd, cash: number): Answer {
   if (c.rev !== f.rev) return no(f.done ? 'over' : 'stale');
   if (f.hold) return no('hold');
-  const answer = check(f, defs, c.a, c.s as number, cash);
+  const answer = check(f, defs, c.a, c.s as number, cash, !!c.by);
   if (!answer.ok) return answer;
-  f.plan.push({ a: c.a, s: c.s as number, st: 'set' });
+  f.plan.push({ a: c.a, s: c.s as number, st: 'set', ...(c.by ? { by: byId(defs)[c.a].hand!.team } : {}) });
   f.rev++;
   return answer;
 }
@@ -234,12 +263,12 @@ export function reschedule(f: Fortnight, defs: ActionDef[], c: Cmd, cash: number
   if (k < 0) return no('unknown');
   if (f.plan[k].st !== 'set') return no('started');
   const [old] = f.plan.splice(k, 1);
-  const answer = check(f, defs, c.a, c.s as number, cash);
+  const answer = check(f, defs, c.a, c.s as number, cash, !!old.by);
   if (!answer.ok) {
     f.plan.splice(k, 0, old);
     return answer;
   }
-  f.plan.splice(k, 0, { a: c.a, s: c.s as number, st: 'set' });
+  f.plan.splice(k, 0, { ...old, s: c.s as number });
   f.rev++;
   return answer;
 }
@@ -271,6 +300,8 @@ export function advance(f: Fortnight, defs: ActionDef[], to: number, cash: numbe
     if (m && m.slot === s) {
       const evid = f.evid.filter((e) => e.s <= s).map((e) => e.id).sort();
       f.meet = { s, kept: m.promised ? evid.includes(m.promised) : null, prepared: f.prep != null && f.prep < s, evid, open: f.open };
+      // something owed is missing, and the founder sent somebody else's review instead of coming to explain it
+      if (f.meet.kept === false && f.meet.prepared && f.prepBy) f.meet.cold = true;
       if (!m.promised && m.wants && !evid.includes(m.wants)) f.meet.asked = m.wants;
       ev({ s, k: 'meeting', n: f.open, t: f.meet.kept === false ? 'missing' : f.meet.kept ? 'kept' : f.meet.asked ? 'asked' : 'none' });
     }
@@ -285,6 +316,11 @@ export function advance(f: Fortnight, defs: ActionDef[], to: number, cash: numbe
       }
       i.st = 'on';
       ev({ s, k: 'start', a: i.a });
+      if (i.by) {
+        // the lead's own team closes less while they are doing the founder's part
+        f.spare -= d.hand?.close || 0;
+        ev({ s, k: 'handed', a: i.a, t: i.by, n: d.hand?.close || 0 });
+      }
       if (d.cash) {
         paid += d.cash;
         f.spent += d.cash;
@@ -323,7 +359,7 @@ export function advance(f: Fortnight, defs: ActionDef[], to: number, cash: numbe
         for (const e of D[i.a]?.effects || []) if (e.k === 'close') capacity += share(e.n, e.days, day - from);
       }
       f.spare += capacity;
-      const closed = Math.min(f.open, f.spare);
+      const closed = Math.min(f.open, Math.max(0, f.spare));
       if (closed) {
         f.open -= closed;
         f.spare -= closed;
@@ -332,14 +368,17 @@ export function advance(f: Fortnight, defs: ActionDef[], to: number, cash: numbe
       }
     }
     // 4. work that finishes now is delivered
-    for (const i of f.plan.filter((x) => x.st === 'on' && doneSlot(x.s, D[x.a]) === s).sort((x, y) => (x.a < y.a ? -1 : 1))) {
+    for (const i of f.plan.filter((x) => x.st === 'on' && doneSlot(x.s, D[x.a], !!x.by) === s).sort((x, y) => (x.a < y.a ? -1 : 1))) {
       i.st = 'done';
       ev({ s, k: 'done', a: i.a });
       for (const e of D[i.a].effects) {
         if (e.k === 'evidence') {
           f.evid.push({ id: e.id, s: s + 1 });
           ev({ s, k: 'evidence', a: i.a, t: e.id });
-        } else if (e.k === 'prepare') f.prep = s;
+        } else if (e.k === 'prepare') {
+          f.prep = s;
+          if (i.by && D[i.a].hand?.cold) f.prepBy = i.by;
+        }
         else if (e.k === 'metric') {
           add(f.metrics, e.key, e.n);
           ev({ s, k: 'metric', a: i.a, t: e.key, n: e.n });
@@ -401,6 +440,8 @@ export function receipt(f: Fortnight) {
     closed: { n: f.closed, from: of('closed') },
     open: { n: f.open, from: of('arrived', 'closed') },
     spent: { n: f.spent, from: of('spend') },
+    /** complaints a lead's own team did not close while the lead did the founder's part */
+    handed: { n: of('handed').reduce((n, e) => n + (e.n || 0), 0), from: of('handed') },
     metrics: Object.fromEntries(Object.keys(f.metrics).sort().map((k) => [k, { n: f.metrics[k], from: f.ev.filter((e) => (e.k === 'metric' && e.t === k) || (k === 'toRival' && e.k === 'rival-pull')) }])),
     meeting: f.meet || null,
     rival: f.rival ? { ...f.rival, from: of('rival-extends', 'rival-broke', 'rival-stops', 'rival-pull') } : null,
@@ -424,6 +465,8 @@ export type Facts = {
   people: { ops?: string; tech?: string; fin?: string };
   /** what this business calls those jobs */
   roles?: { ops?: string; tech?: string };
+  /** which of them the founder can hand work to: a named person, trusted, who has been here a while */
+  standing?: { ops?: boolean; tech?: boolean; fin?: boolean };
   rival?: { n: string; strength: number };
   /** an investor the company is in talks with */
   investor?: { id: string; n: string };
