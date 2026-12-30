@@ -806,6 +806,7 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
 #modal #sheet .co-page .crew-card{display:grid;gap:6px;border:1px solid #839dc333;border-radius:14px;background:#829ac10b;padding:14px 16px}
 #modal #sheet .co-page .crew-card>*{margin:0}
 #modal #sheet .co-page .crew-about{font-size:13px}
+#modal #sheet .co-page .crew-bond{display:block;font-size:13px;margin-top:2px}
 #modal #sheet .co-page .crew-xp{margin:2px 0 4px}
 #modal #sheet .co-page .crew-do{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #modal #sheet .co-page .crew-do .crew-ab{margin:0;font-size:13.5px;line-height:1.4;color:#c5d2e6}

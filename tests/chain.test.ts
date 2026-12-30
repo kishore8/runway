@@ -72,12 +72,21 @@ test('signing a partner costs what it says, moves margin and growth, and an unre
   assert.ok(Math.abs(s1.chx.m - t.m) < .0011 && Math.abs(s1.chx.g - (1 + t.g)) < .011, 'the true terms now apply every month');
   const c1: any = E.chainInfo(s1);
   assert.deepEqual(c1.stages[0].o[i].real, { m: Math.round(t.m * 1000) / 10, g: Math.round(t.g * 100) });
-  // an unreliable partner fails sooner or later (within ten years of months)
+  // an unreliable partner fails sooner or later. The chance each month is small and is drawn from the company's own seed,
+  // so ten years was enough for nine companies in ten and not for the tenth; which company this test gets depends on how
+  // the simulated founder played up to here. Thirty years leaves no company out.
   let s: any = JSON.parse(JSON.stringify(s1)), failed = false, t1 = T0;
-  for (let k = 0; k < 12000 && !failed && s.phase === 'hq' && s.mi < s1.mi + 120; k++) {
+  for (let k = 0; k < 12000 && !failed && s.phase === 'hq' && s.mi < s1.mi + 360; k++) {
     t1 += 10_000; s = E.advance(s, t1).state; s.cash = Math.max(s.cash, 3e8); s.morale = Math.max(s.morale, 60); // keep the company alive so only the partner is on trial
     if (s.pending && s.pending.k === 'event' && /let you down/.test(s.pending.e.title)) { failed = true; assert.match(s.pending.e.text, /You chose “/); const s2 = E.act(s, { type: 'ev', i: 2 }, t1).state; assert.equal(s2.chain[st.id].out, 1, 'you are free to switch'); break; }
-    if (s.pending) s = E.act(s, s.pending.k === 'event' ? { type: 'ev', i: 0 } : s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, t1).state;
+    if (s.pending?.k === 'event') {
+      // the first answer that does not end the company: this loop is a trial of the partner, and a founder who sells, is
+      // voted out or loses a co-founder on the way proves nothing about it. (It always took the first answer, and passed
+      // only while no first answer in this game happened to end it.)
+      const n = s.pending.e.c.length; let next: any = null;
+      for (let j = 0; j < n && !(next && next.phase === 'hq'); j++) next = E.act(JSON.parse(JSON.stringify(s)), { type: 'ev', i: j }, t1).state;
+      s = next;
+    } else if (s.pending) s = E.act(s, s.pending.k === 'scene' && s.pending.choices ? { type: 'scene', i: 0 } : { type: 'dismiss' }, t1).state;
     // when another decision is already open that month, the failure costs customers quietly, with the reason in the feed
     if ((s.log || []).some((l: any) => /let you down/.test(String(l.m || l)))) failed = true;
   }

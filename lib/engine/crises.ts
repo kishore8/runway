@@ -8,6 +8,10 @@
 /* Amounts that depend on the company: X is {burn, mrr, arr, cash, runway, heads, money}. need(X) says when the event can happen. */
 import { monthsOf } from './story-words.ts';
 const L=(v: any)=>Math.max(100000,Math.round(v/100000)*100000);
+/* A co-founder asks to leave when things between the two of you have gone wrong, not out of a clear sky: below this
+   trust. Trust starts at 60 and falls when you overrule them or break what you agreed (people.ts, partner-plan.ts). */
+export const WANTS_OUT=50;
+const cofTrust=(S: any)=>((S.ppl||[]).find((p: any)=>p.role==='cofounder'&&!p.gone)?.trust??60);
 export const CRISES = [
   {title:'Your site is down on sale day',tl:40,text:'It is your biggest sale of the year and your website and app have been crashing for 6 minutes. Support is flooded, and Twitter is asking if you shut down. Every minute costs orders.',
    c:[{l:'Roll back the last release',odds:.65,win:{fx:{hype:3,cashPct:-1},t:'The old version holds. You lost 14 minutes of sales and gained a lesson about Friday deploys.'},lose:{fx:{usersPct:-3,hype:-8,cashPct:-4},t:'The rollback also breaks. Forty minutes down, and the screenshots are everywhere.'}},
@@ -27,11 +31,11 @@ export const CRISES = [
     {l:'Walk away and keep growing',fx:{morale:-3,hype:2},t:'You keep your equity. You also keep the stress.'}],
    to:{fx:{hype:-3},t:'The term sheet expired while you thought about it. The partner moved to the next deal.'}},
 
-  {title:'Your co-founder wants out',when:(S: any)=>S.flags&&S.flags.priya==='cofounder'&&!S.listed&&(S.goal||0)<=1,/* "the next round": a young company's crisis, not a listed one's. The buy-back is priced from what the company is worth: her 30% at the last valuation (or four times yearly revenue if you never raised), and a leaver is paid about a third of that. */tl:60,dyn:(X: any,e: any)=>{const v=Math.max(X.val||0,(X.arr||0)*4),p=L(Math.max(500000,v*.3*.3));return{...e,text:`${e.text} On paper her shares are worth about ${X.money(L(v*.3))}; someone leaving this early is usually paid about a third of that.`,c:[{...e.c[0],l:`Offer a buy-back at a fair price (${X.money(p)})`,fx:{...e.c[0].fx,cash:-p}},...e.c.slice(1)]}},text:'Your co-founder holds 30% and has no vesting. She says she is burned out and wants to leave next week, and keep her shares. Investors will ask about this at the next round.',
-   c:[{l:'Offer a buy-back at a fair price (₹15L)',fx:{cash:-1500000,own:6,morale:-4},t:'She leaves on good terms. The cap table is clean again.'},
-    {l:'Introduce 4-year vesting retroactively',odds:.55,win:{fx:{morale:-2,own:4},t:'She agrees to a cliff and a vest. It is hard, but fair, and it saves the company.'},lose:{fx:{morale:-12,hype:-5},t:'She feels ambushed and leaves bitter. The two of you stop talking.'}},
-    {l:'Let her keep every share and go',fx:{own:-30,morale:2},t:'Friendly but costly. A dead-weight shareholder will complicate every future round.'}],
-   to:{fx:{morale:-10,hype:-4},t:'You avoided the talk. She left with all her shares and a bad feeling.'}},
+  {title:'Your co-founder wants out',when:(S: any)=>S.flags&&S.flags.priya==='cofounder'&&!S.cofLeft&&!S.listed&&(S.goal||0)<=1&&cofTrust(S)<WANTS_OUT,/* "the next round": a young company's crisis, not a listed one's. The buy-back is priced from what the company is worth: her 30% at the last valuation (or four times yearly revenue if you never raised), and a leaver is paid about a third of that. */tl:60,dyn:(X: any,e: any)=>{const v=Math.max(X.val||0,(X.arr||0)*4),p=L(Math.max(500000,v*.3*.3));return{...e,text:`${e.text} On paper her shares are worth about ${X.money(L(v*.3))}; someone leaving this early is usually paid about a third of that.`,c:[{...e.c[0],l:`Offer a buy-back at a fair price (${X.money(p)})`,fx:{...e.c[0].fx,cash:-p}},...e.c.slice(1)]}},text:'Your co-founder holds 30% and has no vesting. She says she is burned out and wants to leave next week, and keep her shares. Investors will ask about this at the next round.',
+   c:[{l:'Offer a buy-back at a fair price (₹15L)',fx:{cash:-1500000,own:6,morale:-4},cofGoes:1,t:'She leaves on good terms. The cap table is clean again.'},
+    {l:'Introduce 4-year vesting retroactively',odds:.55,win:{fx:{morale:-2,own:4},t:'She agrees to a cliff and a vest. It is hard, but fair, and it saves the company.'},lose:{fx:{morale:-12,hype:-5},cofGoes:1,t:'She feels ambushed and leaves bitter. The two of you stop talking.'}},
+    {l:'Let her keep every share and go',fx:{own:-30,morale:2},cofGoes:1,t:'Friendly but costly. A dead-weight shareholder will complicate every future round.'}],
+   to:{fx:{morale:-10,hype:-4},cofGoes:1,t:'You avoided the talk. She left with all her shares and a bad feeling.'}},
 
   {title:'Your biggest customer threatens to leave',tl:45,text:'The customer behind 30% of your revenue wants a 25% discount and three custom features by next month, or they move to a competitor.',
    c:[{l:'Give the discount',fx:{cashPct:-5,hype:2},t:'They stay. Now every other customer has heard what a threat can win.'},
