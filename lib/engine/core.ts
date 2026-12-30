@@ -17025,8 +17025,18 @@ export function inboxAdd(m0: any) {
   }
   if (x.fx && !x.c && !x.applied) ap(x.fx, x.title);
   mindFiled(x);
+  /* the list a founder has not dealt with is never longer than INBOX_OPEN: when a new message would make it so, the
+     oldest unread note is filed as read. A decision is never answered or filed for them; it has its own deadline. */
+  for (let open = box.filter(inboxOpen).length; open > INBOX_OPEN; open--) {
+    const j = box.map((y: any) => !(y.c && y.c.length) && !y.read).lastIndexOf(true);
+    if (j < 0) break;
+    box[j].read = 1;
+  }
   return x;
 }
+/** Most messages a founder can have waiting at once: unanswered decisions and unread notes together. */
+export const INBOX_OPEN = 8;
+const inboxOpen = (m: any) => (m.c && m.c.length ? !m.res : !m.read);
 /* the result says when an answer worked on what matters most, or went past it (focus.ts) */
 function focusSaid(s: number) {
   if (Math.abs(s) < 0.45) return '';
