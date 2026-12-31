@@ -15074,7 +15074,7 @@ function operatingMandate(data: any) {
      (m: any) => `<div><strong>${m.title} · ${m.goal}</strong><br>
  ${
    m.active
-     ? `<p>${esc(m.name || 'Lead unavailable')} · up to ${money(m.budget || 0)}/mo. ${esc(m.note || 'Starts next month.')}</p><button class="btn alt sm" data-act="delegate" data-v="off|${m.key}">Stop ${m.title} bookings</button>`
+     ? `<p>${esc(m.name || 'Lead unavailable')} · up to ${money(m.budget || 0)}/mo. ${esc(m.note || 'Starts next month.')}</p><button class="btn alt sm" data-act="delegate" data-v="off|${m.key}">Stop ${m.title} bookings</button>${m.canMind ? ` <button class="btn alt sm" data-act="storeMinder" data-v="${m.minds ? 0 : 1}" aria-pressed="${m.minds ? 'true' : 'false'}">${m.minds ? `Stop ${esc(m.name || 'them')} buying stock mid-month` : `Let ${esc(m.name || 'them')} buy stock when the shelves run low`}</button><br><small>${m.minds ? 'They look once a month, when the store’s sign goes up, and buy only if they judge it pays, within their limit and the cash reserve.' : 'Off: the dark store is yours to watch during the month.'}</small>` : ''}`
      : m.pid
        ? `<button class="btn alt sm" data-act="delegate" data-v="${m.key}|${m.pid}|${ceiling}|${S.mi}">Assign ${esc(m.name)} · up to ${money(ceiling)}/mo</button>`
        : `<small>Needs ${esc(m.roles || 'a qualified teammate')} who is not already in another seat.</small>`
@@ -19229,6 +19229,8 @@ const A: any = {
     const [id, month, fee, district] = v.split('|');
     send({ type: 'operate', id, i: +month, budget: +fee, k: +district });
   },
+  /* let the acting COO mind the dark store during the month, or stop them (operations.ts, storeMind) */
+  storeMinder: (v: string) => send({ type: 'storeMinder', on: v === '1' }),
   /* a move in the dark store in the middle of its month (lib/engine/live-store.ts) */
   storeMove: (v: string) => {
     const [id, month] = v.split('|');

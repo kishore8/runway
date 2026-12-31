@@ -123,6 +123,9 @@ export function mandateInfo() {
       budget: seat?.budget,
       note: seat?.note,
       roles: m.roles.filter(rOK).map(rn).join(' / '),
+      /** the acting COO of a quick-commerce company can be left to mind the dark store (storeMind, below) */
+      canMind: m.key === MINDER && S.sector === 'qcom',
+      minds: m.key === MINDER && !!seat?.minds,
     };
   });
 }
@@ -401,6 +404,68 @@ export function storeMove(a: any) {
     order: { ...order, live: [...(order.live || []), { id, t: Math.round(t * 1000) / 1000 }] },
   };
   log(WORDS[id].n + (cost ? ' · ' + money(cost) : '') + '.');
+}
+/* ---- somebody minding the store ----
+ * The acting COO already books the month's batch within a limit. With the founder's say-so they also mind the dark
+ * store while the month runs: when its sign goes up (the shelves are empty or about to be) they look once, and buy
+ * more stock if it pays: what the baskets sell for and what the customers kept are worth over the next three months,
+ * against the price, within their monthly limit and the cash reserve. What they
+ * did, or why they did not, is on their seat for the founder to read. Off unless the founder turns it on.
+ */
+const MINDER = 'coo';
+/** How many months of a customer's spending the minder counts when weighing a purchase. */
+const AHEAD = 3;
+/** { on: true | false }: let the acting COO step in at the dark store, or stop them. */
+export function storeMinder(a: any) {
+  if (S.phase !== 'hq' || !S.clim || S.sector !== 'qcom') return 'not here';
+  const seat = heldSeats()[MINDER];
+  if (!seat) return no('Seat a COO first.');
+  const held = seatsForWrite();
+  if (a.on) held[MINDER].minds = 1;
+  else delete held[MINDER].minds;
+  log(
+    seat.name +
+      (a.on ? ' will mind the dark store during the month.' : ' will leave the dark store to you during the month.'),
+  );
+}
+/** Called as the clock moves. At most one look a month. */
+export function storeMind() {
+  const seat = heldSeats()[MINDER];
+  if (!seat?.minds || seat.minded === S.mi || S.mi < seat.from) return;
+  const order = storeOrder();
+  if (!order) return;
+  const t = monthPart(),
+    base = Industry.storeBase(industryInputs(), order, S.industry.last);
+  if (!Live.alarm(Live.run(base, order.live, t), t, order.live)) return;
+  seat.minded = S.mi;
+  const who = mandateInfo().find((x) => x.key === MINDER),
+    day = Math.min(30, Math.floor(t * 30) + 1);
+  if (!who?.name || who.pid !== seat.pid) {
+    seat.note = 'On hold. Your lead is unavailable or trust fell below 60.';
+    return;
+  }
+  /* their judgement: what the extra baskets sell for, and what the customers kept and won are worth over the next
+     AHEAD months, against the price. The same arithmetic the month is settled on (industry.ts). */
+  const x = industryInputs(),
+    cost = Live.fee('stock', order.value),
+    was = Live.settle(base, order.live),
+    then = Live.settle(base, [...(order.live || []), { id: 'stock', t }]),
+    customers = 0.48 * (then.served - was.served) + 0.22 * (was.missed - then.missed),
+    each = x.users > 0 ? x.revenue / x.users : 0,
+    gain = Math.round((order.value * (then.served - was.served)) / base.n + customers * each * AHEAD) - cost;
+  if (gain <= 0)
+    seat.note = `${seat.name} looked at the shelves on day ${day} and judged more stock not worth ${money(cost)}.`;
+  else if (order.fee + cost > seat.budget)
+    seat.note = `${seat.name} wanted more stock on day ${day}, but ${money(cost)} would go over the monthly limit.`;
+  else if (cost > S.cash || !cashKeep(cost))
+    seat.note = `${seat.name} wanted more stock on day ${day}, but the cash reserve comes first.`;
+  else {
+    const error = storeMove({ id: 'stock', i: S.mi });
+    seat.note = error
+      ? `${seat.name} could not buy stock on day ${day}.`
+      : `${seat.name} bought more stock on day ${day} for ${money(cost)}.`;
+  }
+  log(seat.note);
 }
 export function industryClose() {
   const history = S.industry,

@@ -7436,6 +7436,7 @@ function tickRun(dt: any, mode: any) {
   }
   S.clock += dt;
   fortnightTick(dt);
+  storeMind();
   divTick(dt);
   reachSync();
   if (S.referrals?.owner && (S.miU || 0) + Math.floor(S.clock / 120) > S.mi) referralClose();
@@ -18085,6 +18086,8 @@ import {
   industryClose,
   operate,
   opsCfg,
+  storeMind,
+  storeMinder,
   storeMove,
   yearAct,
   yearStep,
@@ -19317,6 +19320,7 @@ const ACTIONS = {
   founderYear: yearAct,
   operate,
   storeMove,
+  storeMinder,
   financeRule,
   orders: setOrders,
   delegate,
