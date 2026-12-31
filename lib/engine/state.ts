@@ -1,3 +1,4 @@
+import type { GameState } from './game-state.ts';
 /*
  * The engine's shared state.
  *
@@ -22,7 +23,8 @@ export let CTRY = 'in';
 /** The corporate tax rate in force. */
 export let TAXR = 0.25168;
 /** The company being worked on: the whole save, as plain JSON. */
-export let S: any;
+/* the typed parts of the game are checked wherever they are read or written (game-state.ts) */
+export let S: GameState;
 /** The one thing waiting for an answer (saved as `pending`): an event, a term sheet, a quiz. `M.k` is its kind. */
 export let M: any = null;
 /** Balance dial: how hard growth slows as the company gets bigger. */
