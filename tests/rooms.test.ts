@@ -40,7 +40,8 @@ test('the room says what it is and never what to pick', () => {
 test('the building sheet shows the room, using the screens the game already has', () => {
   const ui = readFileSync(new URL('../lib/client/game-ui.ts', import.meta.url), 'utf8');
   assert.match(ui, /from '\.\/rooms'/);
-  assert.match(ui, /\$\{worksPanel\(b\)\}\$\{roomPanel\(b\)\}/);
+  /* the room comes after the works panel; other panels of the building (who works here, and so on) may sit between */
+  assert.match(ui, /\$\{worksPanel\(b\)\}(?:\$\{\w+\(b\)\})*\$\{roomPanel\(b\)\}/);
   const panel = ui.slice(ui.indexOf('function roomPanel('), ui.indexOf('function servicePanel('));
   assert.match(panel, /fortnightRoom\(fortnightStrip\(fortnightSeen\(\), turfKit\)\)/);
   assert.match(panel, /accountsHTML\(\)/);
