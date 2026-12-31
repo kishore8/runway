@@ -336,7 +336,15 @@ export function storeInfo() {
     /** a month's orders and what the riders can carry in a month, as booked */
     demand: base.demand,
     dispatch: base.through,
-    now: { ...whole(now), bound: now.bound, outDay: day(now.outAt), outByDay: day(now.outBy) },
+    /** so far, with the pace at this moment as a month's worth (it changes when a move is made) */
+    now: {
+      ...whole(now),
+      bound: now.bound,
+      orders: Math.round(now.orders),
+      riders: Math.round(now.riders),
+      outDay: day(now.outAt),
+      outByDay: day(now.outBy),
+    },
     /** where the month ends if nothing more is done */
     end: whole(Live.run(base, made, 1)),
     moves: Live.IDS.map((id) => {
