@@ -22,6 +22,7 @@ import { mergerBegin, mergerInfo, mergerMonth, mergerPlan } from './systems/merg
 import * as Breath from './breathing.ts';
 import * as SaveFormat from './save-format.ts';
 import * as Promises from './promises.ts';
+import { PLAIN as PLAIN_FX } from './effects.ts';
 import * as Owed from './owed.ts';
 import { MERGE } from './merger.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
@@ -4702,7 +4703,11 @@ function apply(fx: any) {
       if (S.listed) S.px = Math.max(1, S.px * (1 + v / 100));
     } else if (k === 'llp') S.llp = 1;
     else if (k === 'layoff') layoff(v === 1 ? 10 : v);
-    else S[k] += v;
+    /* the plain numbers (morale, hype, customers, the founding team). A name with no rule does nothing: it used to
+       be added to a field of that name, which is how a revenue effect became a NaN (lib/engine/effects.ts) */ else if (
+      PLAIN_FX.has(k)
+    )
+      S[k] += v;
   }
   S.hype = clamp(S.hype);
   S.morale = clamp(S.morale);
