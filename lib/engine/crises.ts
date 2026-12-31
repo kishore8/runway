@@ -8,6 +8,26 @@
 /* Amounts that depend on the company: X is {burn, mrr, arr, cash, runway, heads, money}. need(X) says when the event can happen. */
 import { monthsOf } from './story-words.ts';
 const L=(v: any)=>Math.max(100000,Math.round(v/100000)*100000);
+/* How much of a four-year vest with a one-year cliff has vested after `months`: nothing in the first year, then a
+   forty-eighth a month, all of it at four years. */
+export const vestedShare=(months: number)=>months<12?0:Math.min(1,months/48);
+/* "Your co-founder wants out", once she is on the vest agreed the first time (the win on "Introduce 4-year vesting
+   retroactively" stamps the month). The card used to come back saying she "has no vesting" and offering to introduce
+   it again. Now it is the same moment under the terms that were signed: she leaves with what has vested, and the rest
+   stays with the company. `own` is the founders' share: a leaver who keeps shares takes them out of it. */
+function vested(X: any,e: any,v: number){
+  const months=Math.max(0,(X.mi||0)-X.vestAt),part=vestedShare(months),kept=Math.round(30*part),p=L(Math.max(300000,v*(kept/100)*.3));
+  const ago=months<12?(months<=1?'last month':months+' months ago'):months<24?'a year ago':Math.floor(months/12)+' years ago';
+  const has=kept?`${kept} of her 30 points have vested`:'Nothing has vested yet: she is inside the first year, the cliff';
+  const goes=kept?'She leaves with the shares that had vested. The rest stay with the company.':'She leaves before the cliff, with no shares. It is what you both signed.';
+  return{...e,
+    text:`Your co-founder is on the four-year vest you agreed ${ago}. ${has}. She says she is burned out and wants to leave next week.${kept?` On paper the vested shares are worth about ${X.money(L(v*kept/100))}; someone leaving this early is usually paid about a third of that.`:''}`,
+    c:[
+      ...(kept?[{l:`Buy back what has vested at a fair price (${X.money(p)})`,fx:{cash:-p,morale:-4},cofGoes:1,t:'She leaves on good terms, paid for what she earned. The cap table is clean.'}]:[]),
+      {l:kept?'Let her go with what has vested':'Let her go, as the vest says',fx:{own:-kept||0,morale:kept?2:-3},cofGoes:1,t:goes},
+      {l:'Ask her to take a month away first',odds:.45,win:{fx:{morale:3},t:'She comes back rested, for now. The vest keeps running.'},lose:{fx:{own:-kept||0,morale:-6},cofGoes:1,t:kept?'She does not come back. She keeps what had vested.':'She does not come back. Nothing had vested.'}}],
+    to:{fx:{own:-kept||0,morale:-10,hype:-4},cofGoes:1,t:kept?'You avoided the talk. She left with what had vested, and a bad feeling.':'You avoided the talk. She left before the cliff, with nothing and a bad feeling.'}};
+}
 /* A co-founder asks to leave when things between the two of you have gone wrong, not out of a clear sky: below this
    trust. Trust starts at 60 and falls when you overrule them or break what you agreed (people.ts, partner-plan.ts). */
 export const WANTS_OUT=50;
@@ -31,9 +51,9 @@ export const CRISES = [
     {l:'Walk away and keep growing',fx:{morale:-3,hype:2},t:'You keep your equity. You also keep the stress.'}],
    to:{fx:{hype:-3},t:'The term sheet expired while you thought about it. The partner moved to the next deal.'}},
 
-  {title:'Your co-founder wants out',when:(S: any)=>S.flags&&S.flags.priya==='cofounder'&&!S.cofLeft&&!S.listed&&(S.goal||0)<=1&&cofTrust(S)<WANTS_OUT,/* "the next round": a young company's crisis, not a listed one's. The buy-back is priced from what the company is worth: her 30% at the last valuation (or four times yearly revenue if you never raised), and a leaver is paid about a third of that. */tl:60,dyn:(X: any,e: any)=>{const v=Math.max(X.val||0,(X.arr||0)*4),p=L(Math.max(500000,v*.3*.3));return{...e,text:`${e.text} On paper her shares are worth about ${X.money(L(v*.3))}; someone leaving this early is usually paid about a third of that.`,c:[{...e.c[0],l:`Offer a buy-back at a fair price (${X.money(p)})`,fx:{...e.c[0].fx,cash:-p}},...e.c.slice(1)]}},text:'Your co-founder holds 30% and has no vesting. She says she is burned out and wants to leave next week, and keep her shares. Investors will ask about this at the next round.',
+  {title:'Your co-founder wants out',when:(S: any)=>S.flags&&S.flags.priya==='cofounder'&&!S.cofLeft&&!S.listed&&(S.goal||0)<=1&&cofTrust(S)<WANTS_OUT,/* "the next round": a young company's crisis, not a listed one's. The buy-back is priced from what the company is worth: her 30% at the last valuation (or four times yearly revenue if you never raised), and a leaver is paid about a third of that. */tl:60,dyn:(X: any,e: any)=>{const v=Math.max(X.val||0,(X.arr||0)*4),p=L(Math.max(500000,v*.3*.3));if(X.vestAt!=null)return vested(X,e,v);return{...e,text:`${e.text} On paper her shares are worth about ${X.money(L(v*.3))}; someone leaving this early is usually paid about a third of that.`,c:[{...e.c[0],l:`Offer a buy-back at a fair price (${X.money(p)})`,fx:{...e.c[0].fx,cash:-p}},...e.c.slice(1)]}},text:'Your co-founder holds 30% and has no vesting. She says she is burned out and wants to leave next week, and keep her shares. Investors will ask about this at the next round.',
    c:[{l:'Offer a buy-back at a fair price (₹15L)',fx:{cash:-1500000,own:6,morale:-4},cofGoes:1,t:'She leaves on good terms. The cap table is clean again.'},
-    {l:'Introduce 4-year vesting retroactively',odds:.55,win:{fx:{morale:-2,own:4},t:'She agrees to a cliff and a vest. It is hard, but fair, and it saves the company.'},lose:{fx:{morale:-12,hype:-5},cofGoes:1,t:'She feels ambushed and leaves bitter. The two of you stop talking.'}},
+    {l:'Introduce 4-year vesting retroactively',odds:.55,win:{fx:{morale:-2,own:4},stamp:'vestAt',t:'She agrees to a cliff and a vest. It is hard, but fair, and it saves the company.'},lose:{fx:{morale:-12,hype:-5},cofGoes:1,t:'She feels ambushed and leaves bitter. The two of you stop talking.'}},
     {l:'Let her keep every share and go',fx:{own:-30,morale:2},cofGoes:1,t:'Friendly but costly. A dead-weight shareholder will complicate every future round.'}],
    to:{fx:{morale:-10,hype:-4},cofGoes:1,t:'You avoided the talk. She left with all her shares and a bad feeling.'}},
 

@@ -11,7 +11,9 @@ export type LiveCtx = {
   rival: string; staff: number; hq: boolean; money: (n: number) => string; cust: string; mentor: string; rng: () => number;
 };
 type Fx = Record<string, number | undefined>;
-type Choice = { l: string; fx?: Fx; t: string; r?: { w: number; fx: Fx; t: string }[] };
+/* `owe`: a promise this answer makes that comes due later (owed.ts), on the option or on one of its outcomes */
+type Owe = { months: number; k: string; off?: number; who?: string };
+type Choice = { l: string; fx?: Fx; t: string; owe?: Owe; r?: { w: number; fx: Fx; t: string; owe?: Owe }[] };
 export type LiveMsg = { kind: string; title: string; from: string; d: string; c: Choice[] };
 
 const big = (n: number, x: number) => Math.max(10000, Math.round((n * x) / 1000) * 1000);
@@ -25,9 +27,9 @@ export const LIVE: Record<string, (x: LiveCtx) => LiveMsg | null> = {
       kind: 'deal', title: 'A big customer decides today', from: 'Head of sales',
       d: `A large ${x.cust} wants a two-year contract worth about ${x.money(v)} if you give 15% off. Their team decides today; they want your answer before then.`,
       c: [
-        { l: 'Accept 15% off for two years', fx: { cash: Math.round(v * 0.85 * 0.3), users: u }, t: 'They signed. Lower price, but two years of steady revenue.' },
+        { l: 'Accept 15% off for two years', fx: { cash: Math.round(v * 0.85 * 0.3), users: u }, owe: { months: 24, k: 'term', off: 15, who: 'large' }, t: 'They signed. Lower price, but two years of steady revenue.' },
         { l: 'Counter at 7% off', t: 'You held your ground.', r: [
-          { w: 55, fx: { cash: Math.round(v * 0.93 * 0.3), users: u, morale: 3 }, t: 'They took the 7%. The sales team is thrilled.' },
+          { w: 55, fx: { cash: Math.round(v * 0.93 * 0.3), users: u, morale: 3 }, owe: { months: 24, k: 'term', off: 7, who: 'large' }, t: 'They took the 7%. The sales team is thrilled.' },
           { w: 45, fx: { hype: -2 }, t: 'They went with a cheaper rival instead.' },
         ] },
         { l: 'Let it go', fx: {}, t: 'The deal went to someone else.' },

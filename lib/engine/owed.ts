@@ -16,7 +16,9 @@
  *
  * Each card states what was agreed, what it costs to keep and what happens if it is not kept. None says which to pick.
  */
-export type Owe = { months: number; k: string; off?: number };
+/** `off`: the discount agreed, in percent. `who`: 'large' when the contract is with a large customer that is not the
+    biggest one (a deal won on the day); absent, it is the biggest customer. */
+export type Owe = { months: number; k: string; off?: number; who?: string };
 
 export const OWED: Record<string, any> = {
   /* "A European chain wants security proof" → "Promise the audit next year" */
@@ -105,17 +107,48 @@ export const OWED: Record<string, any> = {
 };
 
 /** What is waiting, as the save holds it. */
-export type Waiting = { at: number; k: string; off?: number };
+export type Waiting = { at: number; k: string; off?: number; who?: string };
 /** Record a promise, with the price agreed where there is one. */
 export const owe = (list: Waiting[] | undefined, o: Owe, mi: number): Waiting[] => [
   ...(list || []),
-  { at: mi + o.months, k: o.k, ...(typeof o.off === 'number' ? { off: o.off } : {}) },
+  { at: mi + o.months, k: o.k, ...(typeof o.off === 'number' ? { off: o.off } : {}), ...(o.who ? { who: o.who } : {}) },
 ];
 /** The card for what is waiting, by the terms that were agreed. A contract with no price recorded (the first signing,
     and any save from before prices were kept) is the 12% contract every one of them began as. */
 export function card(w: Waiting): any {
-  if (w.k === 'term' && w.off === 0) return OWED.termFull;
+  if (w.k === 'term') return contract(w);
   return OWED[w.k];
+}
+/* A two-year contract at whatever was agreed, with whoever agreed it. The two cards above are written for the biggest
+   customer at 12% off and at the full price; a contract at another discount (15% on the day a big customer decided,
+   7% after a counter-offer) or with another large customer is the same card with those words changed, and every
+   renewal on it carries the same customer and its own price forward. */
+function contract(w: Waiting): any {
+  const off = w.off ?? 12,
+    large = w.who === 'large',
+    base = off === 0 ? OWED.termFull : OWED.term;
+  if (!large && (off === 0 || off === 12)) return base;
+  const words = (s: string) => {
+    const t = off === 0 ? s : s.replace(/12% off/g, off + '% off');
+    return large ? t.replace('your biggest customer', 'a large customer') : t;
+  };
+  const price = (o: any) =>
+    o && o.k === 'term'
+      ? { ...o, ...(off !== 0 && o.off === 12 ? { off } : {}), ...(large ? { who: 'large' } : {}) }
+      : o;
+  const side = (x: any) =>
+    x ? { ...x, ...(x.t ? { t: words(x.t) } : {}), ...(x.owe ? { owe: price(x.owe) } : {}) } : x;
+  return {
+    ...base,
+    title: words(base.title),
+    text: words(base.text),
+    c: base.c.map((c: any) => ({
+      ...side(c),
+      l: words(c.l),
+      ...(c.win ? { win: side(c.win) } : {}),
+      ...(c.lose ? { lose: side(c.lose) } : {}),
+    })),
+  };
 }
 /** Split what is waiting into what is due this month and what is not. Unknown keys (a card since removed) are dropped. */
 export function due(list: Waiting[] | undefined, mi: number): { now: any[]; later: Waiting[] } {
