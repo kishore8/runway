@@ -4687,6 +4687,11 @@ function apply(fx: any) {
         syncOwn();
       } else S.own = Math.round(S.own * (1 + v / 100) * 10) / 10;
     } else if (k === 'usersPct') S.users = Math.round(S.users * (1 + v / 100));
+    /* revenue for the same customers: what each one is worth (the same lever a key account's deal moves). This key
+       used to fall through to the last line, which made a field called mrrPct and left revenue where it was. */ else if (
+      k === 'mrrPct'
+    )
+      S.vpuX = Math.round((S.vpuX || 1) * (1 + v / 100) * 1000) / 1000;
     else if (k === 'cashPct')
       S.cash = SETC(Math.round(S.cash * (1 + v / 100)), fund && v > 0 ? 'fund' : 'event', WHY || 'Story event');
     else if (k === 'cash') S.cash += IN(v, fund && v > 0 ? 'fund' : 'event', WHY || 'Story event');
@@ -10759,7 +10764,13 @@ function evChoose1(i: any) {
     {
       const ln = c.loan || (r && r.loan);
       if (ln) {
-        (S.loans = S.loans || []).push({ k: ln.k, emi: loanPayment(ln.emi), share: ln.share, left: ln.left });
+        // revenue-based financing has no instalment (it takes a share of revenue): 0, not the NaN a missing one made
+        (S.loans = S.loans || []).push({
+          k: ln.k,
+          emi: ln.emi == null ? 0 : loanPayment(ln.emi),
+          share: ln.share,
+          left: ln.left,
+        });
         S.cash += IN(ln.amt, 'loan', ln.k === 'debt' ? 'Loan received' : 'Revenue-based financing received');
         S.fin.cur.raised += ln.amt;
       }
