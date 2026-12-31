@@ -36,8 +36,11 @@ test('every effect a card states is one the game has a rule for', () => {
 });
 
 test('every effect in the list has a rule in apply(), or is one of the plain numbers', () => {
-  const core = readFileSync(join(root, 'core.ts'), 'utf8');
-  const apply = core.slice(core.indexOf('function apply(fx: any) {'), core.indexOf('const gstR = '));
+  /* the rules were a section of core.ts until they moved to a file of their own */
+  const rules = readFileSync(join(root, 'systems/effect-rules.ts'), 'utf8');
+  const apply = rules.slice(rules.indexOf('export function apply(fx: any) {'));
+  assert.ok(apply.length > 500, 'apply() is in lib/engine/systems/effect-rules.ts');
+  assert.doesNotMatch(readFileSync(join(root, 'core.ts'), 'utf8'), /\nfunction apply\(fx/, 'and no longer in core.ts');
   for (const name of Object.keys(EFFECTS))
     assert.ok(
       PLAIN.has(name) || apply.includes(`k === '${name}'`),
