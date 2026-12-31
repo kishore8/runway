@@ -1,5 +1,6 @@
 import { marketFor } from './markets.ts'
 import { rainyMonth } from './district-weather.ts'
+import * as Live from './live-store.ts'
 // Monthly operating decisions. Lock the commercial terms on confirmation, then
 // resolve against the people and facilities actually in place at the close.
 type Choice={id:string,label:string,detail:string,rate:number}
@@ -98,7 +99,7 @@ type Sector=keyof typeof sectors
 export type Inputs={sector:string,mi:number,users:number,revenue:number,season:number,health:number,free:number,
  city?:string,calendarMonth?:number,district?:number,lastDistrict?:number,staff:Record<string,number>,sites:Record<string,number>}
 export type History={carry:number,quality:number,month:number}
-export type Order={sector:string,id:string,label:string,fee:number,month:number,volume:number,value:number,season:number,district?:ReturnType<typeof marketFocus>,local?:ReturnType<typeof localMarket>}
+export type Order={sector:string,id:string,label:string,fee:number,month:number,volume:number,value:number,season:number,live?:Live.Move[],district?:ReturnType<typeof marketFocus>,local?:ReturnType<typeof localMarket>}
 export function config(sector:string){
  return Object.prototype.hasOwnProperty.call(sectors,sector)?sectors[sector as Sector]:undefined
 }
@@ -145,6 +146,13 @@ export function opening(x:Inputs,h?:History){
  if(!h)return {carry:x.sector==='food'?65:['saas','aiglobal'].includes(x.sector)?3:0,quality:0}
  // Food spoils even if the player skips the next order.
  return {carry:['qcom','agri','chips'].includes(x.sector)&&x.mi>h.month?0:h.carry,quality:h.quality}
+}
+/** The dark store's month as booked: a normal month's orders, the orders that will come, the shelves, and what the riders can carry. */
+export function storeBase(x:Inputs,o:Order,h?:History):Live.Base{
+ const n=o.volume,{carry}=opening({...x,mi:o.month},h)
+ return {n,demand:Math.round(n*limit(o.season,.75,1.5)),
+  stock:carry+Math.round(n*(o.id==='bulk'?1.25:o.id==='lean'? .65:0)),
+  through:Math.floor(n*(.55+.22*(x.sites.farm||0)+.18*(x.staff.ops||0)+.1*(x.sites.hub||0)))}
 }
 export function forecast(x:Inputs,o:Order,h?:History){
  const {id,volume:n,value}=o
@@ -340,12 +348,10 @@ export function forecast(x:Inputs,o:Order,h?:History){
   break
  }
  case 'qcom':{
-  const demand=Math.round(n*limit(o.season,.75,1.5))
-  const stock=carry+Math.round(n*(id==='bulk'?1.25:id==='lean'? .65:0))
-  const throughput=Math.floor(n*(.55+.22*site('farm')+.18*staff('ops')+.1*site('hub')))
-  const served=Math.min(demand,stock,throughput),excess=stock-served
+  // the month as booked, then as it went: with no move made in the store (live-store.ts) these are the same thing
+  const {stock,through:throughput}=storeBase(x,o,h)
+  const {demand,served,missed,excess}=Live.settle(storeBase(x,o,h),o.live)
   carry=Math.floor(excess*Math.min(.9,.35+.18*site('wh')))
-  const missed=demand-served
   sales=value*served/n
   users=.48*served-.22*missed
   debt=missed>demand*.3?3:-1
