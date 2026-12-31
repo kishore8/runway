@@ -24,7 +24,7 @@ export type Visitor = {
   decide: (labels: string[], facts: {cash: number; morale: number; users: number; month: number; phase: string}) => number;
   record: (action: any, result: any) => void;
 };
-export type PlayOpts = { visitor?: Visitor; /** plays the founder's fortnight whenever one is on the calendar (tests/fortnight-ways.ts) */ fortnight?: FortnightBot; /** a held company: the campus month ends when the bot ends it (SIM_HOLD=1 does the same for a whole sim run) */ hold?: boolean; /** run hiring and upgrades on standing orders (months of cash to keep) instead of by hand; new buildings are still placed by the bot */ orders?: number; /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number; /** answers every card and message instead of the built-in careful founder (tests/players.ts); return -1 to leave it to them */ from?: any; pick?: Picker };
+export type PlayOpts = { /** every call that changes the game, in order, so the game can be replayed (lib/engine/replay.ts) */ tape?: (step: any) => void; visitor?: Visitor; /** plays the founder's fortnight whenever one is on the calendar (tests/fortnight-ways.ts) */ fortnight?: FortnightBot; /** a held company: the campus month ends when the bot ends it (SIM_HOLD=1 does the same for a whole sim run) */ hold?: boolean; /** run hiring and upgrades on standing orders (months of cash to keep) instead of by hand; new buildings are still placed by the bot */ orders?: number; /** play the first workplace (0-2) and first order before the co-founder decision, as every new player does */ site?: number; /** hire the first employee (candidate 0 or 1) as soon as the interview opens */ hire?: number; client?: boolean; gaps?: boolean; report?: (kind: string, msg: string) => void; origin?: string; onStep?: (s: any) => void; maxMi?: number; botSeed?: number; /** answers every card and message instead of the built-in careful founder (tests/players.ts); return -1 to leave it to them */ from?: any; pick?: Picker };
 export type Picker = (choices: any[], allowed: number[], state: any, message?: any) => number;
 /** How a bot plays the founder's fortnight: it is shown what the screen shows (E.fortnightInfo()) and taps like a player. Without one, bots leave it alone. */
 export type FortnightBot = (info: any, tap: (a: { do: string; a?: string; s?: number; by?: 1 }) => string | undefined, state: any) => void;
@@ -70,7 +70,9 @@ export function play(seed: number, style: Style, sector: string, city: string, y
   };
   PICK = visitor ? (cs, allowed, st) => allowed.length ? allowed[decide(allowed.map(i => String(cs[i].l ?? cs[i].t ?? '')), st)] : -1 : opts.pick;
   const HOLD = opts.hold ?? process.env.SIM_HOLD === '1';
-  let { state } = E.newGame({ name: opts.visitor?.name ?? 'Bot', co: opts.visitor?.company ?? 'BotCo', city, sector, year, seed, now, country, origin: opts.origin, hold: HOLD } as any);
+  const born = { name: opts.visitor?.name ?? 'Bot', co: opts.visitor?.company ?? 'BotCo', city, sector, year, seed, now, country, origin: opts.origin, hold: HOLD };
+  opts.tape?.({ k: 'new', args: born });
+  let { state } = E.newGame(born as any);
   if (opts.from) { state = structuredClone(opts.from); now = (state.ts || now) + 500; E.bindView(state); }
   if (opts.site != null) {
     // the opening a new player sees: pick a workplace, open the doors, serve the first buyer
@@ -116,6 +118,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
     }
     if (a.type === 'expand') ms.expansionAttempts = (ms.expansionAttempts || 0) + 1;
     if (a.type === 'hire') ms.hireAttempts = (ms.hireAttempts || 0) + 1;
+    opts.tape?.({ k: 'act', a: structuredClone(a), now, pick: !!PICK });
     const r = (E as any).act(state, a, now, !!PICK);
     if (r.error && !['cash', 'keep', 'not now', 'locked'].includes(r.error)) { errors++; if (log.length < 8) log.push(`${a.type}: ${r.error}`); }
     visitor?.record(a, r);
@@ -183,7 +186,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         if (race) { const ok = race.hand.filter((h: any) => h.ok), paid = ok.filter((h: any) => h.id !== 'hold'); id = style === 'lazy' ? ok[Math.floor(R() * ok.length)].id : style === 'diligent' && state.morale < 45 ? 'hold' : (paid.sort((a: any, b: any) => answers(b.id, race.now) - answers(a.id, race.now) || a.cost - b.cost)[0] || ok[0]).id; }
         act({ type: 'next', ...(id ? { id } : {}) }); continue;
       }
-      if (state.card === 'ai_wait') { state = E.applyAiCard(state, null, 'card', now).state; continue; }
+      if (state.card === 'ai_wait') { opts.tape?.({ k: 'ai', now }); state = E.applyAiCard(state, null, 'card', now).state; continue; }
       fileDue(style === 'diligent');
       const card = E.cardById(state.card);
       if (!card) { stuckAt = 'no card ' + state.card; break; }
@@ -311,7 +314,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
       // A person does not look at the screen on an exact beat. With a fixed 10-second step the bot always acted at the same
       // moments of every month, and its results swung wildly on a nudge of a few seconds (careful founders: 12 of 30 wins
       // aligned, 4 to 6 of 30 after a one-off shift of 3 to 7 seconds). SIM_BEAT=1 brings the old fixed step back.
-      now += process.env.SIM_BEAT === '1' ? 10000 : 7000 + Math.floor(J() * 6000); state = (E as any).advance(state, now, "live", !!PICK).state; steps++;
+      now += process.env.SIM_BEAT === '1' ? 10000 : 7000 + Math.floor(J() * 6000); opts.tape?.({ k: 'advance', now, mode: 'live', pick: !!PICK }); state = (E as any).advance(state, now, "live", !!PICK).state; steps++;
       continue;
     }
   }
