@@ -541,7 +541,7 @@ export function rivalNow(x: any) {
 /* ---- a friend as the rival: two people, two companies, one city ---- */
 /** How long a friend who was driven out of the city stays away, in months. */
 const AWAY = 12;
-type Friend = { n: string; by: string; price: number; users: number; copy?: Foes.Copy; seen?: string };
+type Friend = { n: string; by: string; price: number; users: number; copy?: Foes.Copy; seen?: string; /** from the open market, not a friend (../open-market.ts) */ open?: 1 };
 /** What the server sent about how a friend fights, made safe. Nothing until their own fight has begun. */
 export function friendCopy(x: any): { copy?: Foes.Copy; seen?: string } {
   const c = x?.copy ? Foes.clean(x.copy) : null;
@@ -555,7 +555,11 @@ export const friendReal = (f: Friend, was: any) => (!f.copy ? undefined : was?.f
 export function friendMonth(was: any) {
   const f = friendHere();
   if (!f || !S.rival?.fr) return;
-  if (!was?.fr || was.n !== S.rival.n) {
+  if (f.open && (!was?.fr || was.n !== S.rival.n)) {
+    /* another founder's company: say that it is real, and nothing about whose it is */
+    log(`${f.n}, another founder’s company, is your rival in ${S.city} now.`, 'bad');
+    inboxAdd({ title: `${f.n} is your rival now`, from: 'Market news', text: `${f.n} is a real company, run by another founder. It sells the same kind of thing in ${S.city}, and it competes at the price and size its founder last left it at. ${f.copy ? 'It fights for the city with its real strengths.' : 'When both of you fight for the city, it will fight with its real strengths.'}` });
+  } else if (!was?.fr || was.n !== S.rival.n) {
     log(`${f.by}’s ${f.n} is your rival in ${S.city} now.`, 'bad');
     inboxAdd({ title: `${f.by} is your rival now`, from: 'Market news', text: `${f.n}, your friend’s company, sells the same kind of thing in the same city. ${f.copy ? 'It fights with its real strengths. What they decide moves your streets, and what you decide moves theirs.' : 'When both of you fight for the city, what each of you decides will move the other’s streets.'}` });
   } else if (f.copy && f.seen && f.seen !== S.rival.real?.seen) rivalNow({ ...f.copy, seen: f.seen });
@@ -743,8 +747,8 @@ export function turfView(city?: string) {
     rival: r,
     real: !!foe(f).real,
     /** the friend whose company it is, and how good they are at each thing: friends may compare */
-    friend: f.home ? S.rival?.fr || '' : '',
-    theirs: f.home && S.rival?.fr ? foe(f).real?.s || null : null,
+    friend: f.home && !S.rival?.open ? S.rival?.fr || '' : '',
+    theirs: f.home && S.rival?.fr && !S.rival.open ? foe(f).real?.s || null : null,
     habit: foe(f).real?.moves[0] ? rivalAction(foe(f).real!.moves[0]).a : '',
     peace: t.peace && t.peace > (S.mi || 0) ? t.peace - (S.mi || 0) : 0,
     chest: !!t.chest,

@@ -24,6 +24,7 @@ import * as SaveFormat from './save-format.ts';
 import * as Promises from './promises.ts';
 import { apply } from './systems/effect-rules.ts';
 import * as Owed from './owed.ts';
+import * as Open from './open-market.ts';
 import { MERGE } from './merger.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
 import { pressStep } from './press.ts';
@@ -5547,6 +5548,7 @@ function rivalStep__() {
           str: Math.round((f.copy ? (size + f.copy.str) / 2 : size) * 100) / 100,
           real: friendReal(f, r),
           giant: undefined,
+          open: f.open,
         },
         news:
           was != null && f.price <= was - 0.05 ? 'priceCut' : was != null && f.price >= was + 0.05 ? 'priceUp' : null,
@@ -5556,15 +5558,15 @@ function rivalStep__() {
       S.rival = null;
       const base = rivalS();
       S.rival = keep;
-      mv = { rival: { ...base, n: RIV(), fr: undefined, real: undefined }, news: null };
+      mv = { rival: { ...base, n: RIV(), fr: undefined, real: undefined, open: undefined }, news: null };
       log(`${r.n} is no longer competing with you in ${S.city}.`, 'good');
     }
   }
   S.rival = { ...r, ...mv.rival };
-  for (const k of ['fr', 'real', 'giant'] as const) if (S.rival[k] === undefined) delete S.rival[k];
+  for (const k of ['fr', 'real', 'giant', 'open'] as const) if (S.rival[k] === undefined) delete S.rival[k];
   friendMonth(r);
   if (S.rival.fr || r.fr || r.n !== S.rival.n) delete S.rival.priceReplies;
-  const n = S.rival.fr ? `${S.rival.fr}'s ${S.rival.n}` : r.n,
+  const n = S.rival.fr ? Open.called(S.rival) : r.n,
     np = S.rival;
   handoverStep();
   partnerMonth();
@@ -20579,6 +20581,8 @@ export function setContext(
       users: number;
       /** how that friend fights and what they decide (foes.ts), once their own fight has begun */ copy?: any;
       seen?: string;
+      /** not a friend: another founder's company from the open market (open-market.ts). Its founder is never named */
+      open?: 1;
     } | null;
   },
   now: number,
@@ -20590,10 +20594,11 @@ export function setContext(
       ctx.fr && ctx.fr.n
         ? {
             n: str(ctx.fr.n, 24),
-            by: str(ctx.fr.by || 'A friend', 20),
+            by: ctx.fr.open ? Open.STRANGER : str(ctx.fr.by || 'A friend', 20),
             price: Math.max(0.5, Math.min(2, +ctx.fr.price || 1)),
             users: Math.max(0, Math.floor(+ctx.fr.users || 0)),
             ...friendCopy(ctx.fr),
+            ...(ctx.fr.open ? { open: 1 } : {}),
           }
         : null;
   if (ctx.mkt) {
@@ -21516,7 +21521,7 @@ export function climateInfo() {
     seasonNote: se.note,
     seasonMul: se.mul,
     infl: S.infl || 1,
-    rivalName: S.rival ? (S.rival.fr ? `${S.rival.fr}'s ${S.rival.n} (your friend)` : S.rival.n) : '',
+    rivalName: S.rival ? (S.rival.fr ? Open.label(S.rival) : S.rival.n) : '',
     rivalType: R ? R.n : '',
     rivalTypeText: R ? R.d : '',
     rivalKnows: S.rival && S.rival.knows ? S.rival.knows.slice().reverse() : [],

@@ -5,6 +5,7 @@ import { kin, setContext, type GameState, type GameEvent } from '@/lib/engine/co
 import { PACKS, rupees } from '@/lib/payments/packs';
 import { razorpayReady } from '@/lib/payments/razorpay';
 import { SALES_ON } from '@/lib/site';
+import { openRival } from '@/lib/game/open-market';
 
 /*
  * Live operations: the systems that bring players back and pay the bills.
@@ -274,6 +275,13 @@ export async function friendRival(userId: string, city: string, sector: string) 
   return v;
 }
 
+/** With no friend in the market: another founder's company, about this size (lib/game/open-market.ts). Same places as a friend. */
+async function strangerRival(userId: string, state: GameState, now: number) {
+  const s = state as any;
+  if (state.phase !== 'hq' || s.run) return null;
+  return openRival(userId, state.city, state.sector, Number(s.users || 0), s.frRival?.open ? s.frRival.n : undefined, now);
+}
+
 /** Adds the city market and the player's history to the state, for gameplay and the AI game master. */
 export async function withContext(userId: string, state: GameState, now: number) {
   if (state.phase === 'over' || state.phase === 'intro') return state;
@@ -283,7 +291,7 @@ export async function withContext(userId: string, state: GameState, now: number)
     // friends only meet in their own companies' markets, not in season or team runs
     state.phase === 'hq' && !(state as any).run ? friendRival(userId, state.city, state.sector) : Promise.resolve(null),
   ]);
-  return setContext(state, { mkt, pl: { runs: p?.runs || 0, best: p?.best_ending || null, streak: p?.streak || 0 }, fr }, now).state;
+  return setContext(state, { mkt, pl: { runs: p?.runs || 0, best: p?.best_ending || null, streak: p?.streak || 0 }, fr: fr || (await strangerRival(userId, state, now)) }, now).state;
 }
 
 export async function cityLeague(city: string) {
