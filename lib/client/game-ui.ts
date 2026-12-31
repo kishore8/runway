@@ -14416,7 +14416,7 @@ function relationship(p: any) {
  }`;
 }
 function peopleHTML() {
-  let P = [];
+  let P: any[] = [];
   try {
     P = E.peopleInfo();
   } catch (e) {}
