@@ -8,11 +8,13 @@ import { S, QUIET } from '../state.ts';
 import * as Year from '../founder-year.ts';
 import * as Industry from '../industry.ts';
 import * as Works from '../works.ts';
+import * as Live from '../live-store.ts';
 import { OPS } from '../ops.ts';
 import {
   ARCH,
   IN,
   OUT,
+  apply,
   burn,
   cap,
   cashKeep,
@@ -289,6 +291,93 @@ export function operate(a: any) {
   S.industry = { ...S.industry, order };
   log(order.label + ' · ' + money(order.fee) + ' committed.');
   toast('Plan booked for this month.');
+}
+/* ---- the dark store, live (../live-store.ts): the booked month on the clock, and the moves made in the middle of it ---- */
+/** How far into the month the company is: 0 on the first morning, just under 1 on the last night. */
+const monthPart = () => ((((S.clock || 0) % 120) + 120) % 120) / 120;
+const storeOrder = () => {
+  const order = S.industry?.order;
+  return S.phase === 'hq' && S.clim && order && order.sector === 'qcom' && order.month === S.mi ? order : null;
+};
+const WORDS: Record<Live.MoveId, { n: string; d: string }> = {
+  stock: {
+    n: 'Buy more stock today',
+    d: 'A quarter of a normal month’s baskets, at the spot price. What does not sell can spoil.',
+  },
+  shift: {
+    n: 'Pay for extra shifts',
+    d: 'Riders deliver a quarter faster for the rest of the month. The team is tired by the end of it.',
+  },
+  near: {
+    n: 'Serve the nearer streets only',
+    d: 'A fifth of orders are no longer taken for the rest of the month; the rest are delivered faster.',
+  },
+};
+/** What the dark store shows while its month is running. Null for any other business, or with nothing booked. */
+export function storeInfo() {
+  const order = storeOrder();
+  if (!order) return null;
+  const base = Industry.storeBase(industryInputs(), order, S.industry.last),
+    t = monthPart(),
+    made: Live.Move[] = order.live || [],
+    whole = (r: Live.Run) => ({
+      came: Math.round(r.came),
+      served: Math.round(r.served),
+      missed: Math.round(r.missed),
+      turned: Math.round(r.turned),
+      left: Math.round(r.left),
+    }),
+    now = Live.run(base, made, t),
+    day = (f: number | null) => (f == null ? null : Math.min(30, Math.floor(f * 30) + 1));
+  return {
+    /** day of the month, 1 to 30 */
+    day: day(t)!,
+    booked: order.label,
+    /** a month's orders and what the riders can carry in a month, as booked */
+    demand: base.demand,
+    dispatch: base.through,
+    now: { ...whole(now), bound: now.bound, outDay: day(now.outAt), outByDay: day(now.outBy) },
+    /** where the month ends if nothing more is done */
+    end: whole(Live.run(base, made, 1)),
+    moves: Live.IDS.map((id) => {
+      const cost = Live.fee(id, order.value),
+        done = made.some((m) => m.id === id);
+      return {
+        id,
+        ...WORDS[id],
+        fee: cost,
+        morale: id === 'shift' ? Live.SHIFT_MORALE : 0,
+        done,
+        lock: done
+          ? 'Done this month'
+          : cost > S.cash || (cost > 0 && !cashKeep(cost))
+            ? 'Keep one month of expenses in reserve'
+            : '',
+      };
+    }),
+  };
+}
+/** A move in the store in the middle of its month: { id: 'stock' | 'shift' | 'near', i: the month it was looking at }. */
+export function storeMove(a: any) {
+  const order = storeOrder();
+  if (!order) return 'nothing booked';
+  if (a.i !== S.mi) return no('The month changed. Look at the store again.');
+  const id = a.id as Live.MoveId,
+    t = monthPart(),
+    why = Live.refuse(id, order.live, t);
+  if (why) return why === 'done' ? no('That has been done this month.') : 'not now';
+  const cost = Live.fee(id, order.value);
+  if (cost > S.cash || (cost > 0 && !cashKeep(cost))) return no('Keep one month of expenses in reserve.');
+  if (cost > 0) {
+    S.cash -= OUT(cost, 'op', WORDS[id].n);
+    S.fin.cur.ops += cost;
+  }
+  if (id === 'shift') apply({ morale: Live.SHIFT_MORALE });
+  S.industry = {
+    ...S.industry,
+    order: { ...order, live: [...(order.live || []), { id, t: Math.round(t * 1000) / 1000 }] },
+  };
+  log(WORDS[id].n + (cost ? ' · ' + money(cost) : '') + '.');
 }
 export function industryClose() {
   const history = S.industry,

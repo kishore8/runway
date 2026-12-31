@@ -18079,8 +18079,17 @@ const turfMonth = () => inStream('turf', turfMonth__),
   turfAct = (a: any) => inStream('turf', () => turfAct__(a)),
   founderMove = (a: any) => inStream('turf', () => founderMove__(a));
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
-import { delegate, delegateMonth, industryClose, operate, opsCfg, yearAct, yearStep } from './systems/operations.ts';
-export { industryInfo, mandateInfo, worksInfo, yearInfo } from './systems/operations.ts';
+import {
+  delegate,
+  delegateMonth,
+  industryClose,
+  operate,
+  opsCfg,
+  storeMove,
+  yearAct,
+  yearStep,
+} from './systems/operations.ts';
+export { industryInfo, mandateInfo, storeInfo, worksInfo, yearInfo } from './systems/operations.ts';
 /* ---------- campus service and shift cover ---------- */
 import * as Service from './service-recovery.ts';
 export function serviceInfo() {
@@ -19307,6 +19316,7 @@ const ACTIONS = {
   },
   founderYear: yearAct,
   operate,
+  storeMove,
   financeRule,
   orders: setOrders,
   delegate,
