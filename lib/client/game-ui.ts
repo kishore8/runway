@@ -15,6 +15,7 @@ import { workplaceOf, stepToWork } from './workplace';
 import { fortnightPage, fortnightStrip } from './fortnight-screen';
 import { storeLive } from './store-screen';
 import { peopleAt, peopleHere } from './people-here';
+import { fortnightHere, workAt } from './fortnight-here';
 import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
@@ -16346,6 +16347,17 @@ function whoHere(b: any) {
   }
   return peopleHere(list, { esc, job: rn }, m ? { pid: m.pid, what: 'Minding the shelves', note: m.note } : null);
 }
+/* The fortnight's work that is done in this building (fortnight-here.ts), with a way to start it from here. */
+function fortnightAt(b: any) {
+  let works: any = null,
+    fn: any = null;
+  try {
+    works = E.worksInfo();
+    fn = fortnightSeen();
+  } catch {}
+  const here = S.b.filter((x: any) => x.lvl > 0 && cityOf(x.i) === cityOf(b.i));
+  return fortnightHere(fn, workAt(fn, here, works?.i, b.i), { esc, money });
+}
 function worksPanel(b: any) {
   const w: any = E.worksInfo();
   if (!w || w.i !== b.i) return '';
@@ -16709,7 +16721,7 @@ function renderModal() {
       c = cost(b.t, n),
       p = b.lvl && !b.up ? prod(b) : null,
       mx = n > maxL(b.t, bc);
-    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${whoHere(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
+    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${whoHere(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
   ${b.lvl ? campusLink(Campus.projects.some((p) => p.site.includes(b.t)) ? b.t : '') : ''}
   ${b.t === 'hq' && !br ? referralCard() : ''}
   ${b.queued ? queuePanel() : !b.up && !mx && busy() >= S.builders ? '<p class="muted">Pay now to queue. Work starts with the next free crew.</p>' : ''}
@@ -18734,6 +18746,11 @@ const A: any = {
   fnAdd: (v: string) =>
     fortnightSend({ do: 'add', a: FNPICK.replace(/\+$/, ''), s: +v, ...(FNPICK.endsWith('+') ? { by: 1 } : {}) }),
   fnDrop: (v: string) => fortnightSend({ do: 'drop', a: v }),
+  /* fortnight work started from the building it is done in: the work, the half-day, and 1 when handed to the lead */
+  fnHere: (v: string) => {
+    const [a, s, by] = v.split('|');
+    return fortnightSend({ do: 'add', a, s: +s, ...(by ? { by: 1 } : {}) });
+  },
   fnBegin: () => fortnightSend({ do: 'begin' }),
   fnGo: () => fortnightSend({ do: 'go' }),
   fnAnswer: (v: string) => fortnightSend({ do: v }),
