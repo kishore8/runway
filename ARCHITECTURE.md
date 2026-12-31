@@ -154,6 +154,7 @@ knowing it rebinds them.
 | Something differs by country | `lib/engine/countries/` | |
 | The game is too easy or too hard | `SCALE_DRAG` and `SHOCK_P` in `lib/engine/state.ts` (set with `setScaleDrag`, `setShockP`); measure with `npm run sim` | `tests/sim.ts` |
 | Gems, ads, payments | `lib/game/liveops.ts`, `lib/client/ads.ts`, `lib/payments/` | `tests/payments.test.ts` |
+| Drawing the game changes nothing: every engine helper the page calls while it draws leaves the save as it found it (the page changes the game only through `advance`, `bindView` and `predictAct`, and through the server) | the helpers are spread through `lib/engine/`; the list of the page's calls is read from `lib/client/*.ts` by the test | `tests/read-only.test.ts` (saved companies in every phase, about 5,000 calls) |
 | What an ending pays is settled once and all together: the ending is saved as `rewards = 'due'` in the write that ends the company, one database function turns it to `'paid'` and makes every change to the profile and the score in one transaction, and an ending left due is paid when the player next opens the game. A database without it pays the older way | `supabase/migrations/041_settle_ending.sql` (the function), `saveGame`, `afterEnd`, `endingRewards`, `settle` and `settlePending` in `lib/game/store.ts`, `app/api/game/route.ts` (pays what is due on opening and before a new company) | `tests/rewards-once.test.ts`, `scripts/ci/db-check.sql` (the function against Postgres, in CI) |
 
 ## Checking a change
