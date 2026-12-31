@@ -20,6 +20,7 @@ import { calendar, spendTime, homecoming, downtime, bookTime, finishTime } from 
 import { fortnightAct, fortnightChurn, fortnightInfo, fortnightMonth, fortnightTick } from './systems/fortnight.ts';
 import { mergerBegin, mergerInfo, mergerMonth, mergerPlan } from './systems/merger.ts';
 import * as Breath from './breathing.ts';
+import * as Promises from './promises.ts';
 import * as Owed from './owed.ts';
 import { MERGE } from './merger.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
@@ -12588,6 +12589,8 @@ function closeRound__() {
   if (S.clim) {
     const mm = (S.imem = S.imem || {});
     mm[sh.id] = (mm[sh.id] || 0) + 10;
+    // a promise still running is kept and judged on its own month, not replaced (lib/engine/promises.ts)
+    if (S.promise) S.promiseQ = Promises.carry(S.promiseQ, S.promise);
     S.promise = {
       inv: sh.id,
       n,
