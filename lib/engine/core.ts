@@ -7521,7 +7521,8 @@ function tickRun(dt: any, mode: any) {
       fortnightMonth();
       mergerMonth();
       owedMonth();
-      if (S.phase === 'over') return;
+      // the month's steps above can end the game; the type check cannot see that they change the phase
+      if ((S.phase as string) === 'over') return;
       if (S.insolv && S.phase === 'hq' && !offline) {
         S.insolv = 0;
         end('broke');
@@ -20024,7 +20025,8 @@ function finish(now: any) {
 /* a deep copy with the same result as JSON.parse(JSON.stringify(o)), about three times as fast (lib/engine/clone.ts) */
 const clone = (o: any) => cloneState(o);
 
-export type GameState = any;
+export type { GameState } from './game-state.ts';
+import type { GameState } from './game-state.ts';
 export type GameEvent = { t: string; [k: string]: any };
 export type NewGameOptions = {
   best?: number;
@@ -20060,7 +20062,8 @@ export type NewGameOptions = {
 
 /** Start a new company. */
 export function newGame(o: NewGameOptions) {
-  setS(fresh());
+  // a company is created without a month, a funding stage or a country; the lines below give it them before it is returned
+  setS(fresh() as unknown as GameState);
   // a new company is born in the current format of a save (lib/engine/save-format.ts)
   S.fmt = SaveFormat.FORMAT;
   setM(null);
