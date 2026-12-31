@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { db } from './stubs/routes.ts';
 import * as E from '../lib/engine/core.ts';
 import '../lib/engine/content.ts';
-import { BAND, FLOOR, STAY, STRANGER, called, label, pick, type Listed } from '../lib/engine/open-market.ts';
-const { openRival, forget, FRESH_DAYS } = await import('../lib/game/open-market.ts');
+import { BAND, FLOOR, LETTERS, STAY, STRANGER, called, label, letters, pick, type Listed } from '../lib/engine/open-market.ts';
+const { openRival, forget, FRESH_DAYS, shareMarket, marketMail } = await import('../lib/game/open-market.ts');
 const X = E as any;
 
 const co = (id: string, users: number, sector = 'coffee', price = 1, name = 'Bean ' + id): Listed => ({ id, co: name, sector, users, price });
@@ -133,7 +133,7 @@ function seed(now: number, more: any[] = []) {
 test('the server finds a company in the same city and business, about the same size, played lately, and never the founder’s own', async () => {
   const now = Date.now(); seed(now);
   const r = await openRival('me', 'Pune', 'coffee', 1000, undefined, now);
-  assert.deepEqual(r, { n: 'Third Wave Chai', by: '', price: 0.9 * 0.9, users: 1300, open: 1 });
+  assert.deepEqual(r, { n: 'Third Wave Chai', by: '', price: 0.9 * 0.9, users: 1300, open: 1, gid: 'g-near' });
   const q = db.calls.find((c: any) => c.table === 'games')!;
   assert.ok(q.where.some(([o, c, v]: any) => o === 'eq' && c === 'city' && v === 'Pune'));
   assert.ok(q.where.some(([o, c, v]: any) => o === 'eq' && c === 'slot' && v === 'main'));
@@ -158,4 +158,117 @@ test('on a visit: a founder with no league friend meets the company the open mar
   seed(now);
   const run: any = await withContext('me', { ...mine, run: { k: 'season' } } as any, mine.ts);
   assert.equal(run.frRival ?? null, null, 'season and team runs meet nobody, as with friends');
+});
+
+/* ---- news that travels back ---- */
+const cutBy = (s: any) => month(meets(month(meets(s, { ...THEM, gid: 'g-them' })), { ...THEM, gid: 'g-them', price: 0.6 }));
+/* the price-cut card is waiting to be shown; show it and answer option i */
+function answerCut(s: any, i: number) {
+  const card = s.pendingEv || s.pending?.e;
+  assert.ok(card?.openCut, 'the card about a real company’s price cut is marked');
+  s = structuredClone(s); s.pending = { k: 'event', e: card }; s.pendingEv = null;
+  const r = X.act(s, { type: 'ev', i }, s.ts + 10);
+  assert.equal(r.error, undefined);
+  return { card, state: r.state };
+}
+test('the card about a real company’s price cut does not invent a reason for it', () => {
+  const { card } = answerCut(cutBy(company()), 0);
+  assert.match(card.text, /Third Wave Chai has lowered its price\. It is a real company, and its founder decided that\./);
+  assert.ok(!/noticed you undercutting/.test(card.text));
+});
+test('how a founder answers it is kept on their rival, with the month it arrived', () => {
+  const s = cutBy(company());
+  assert.equal(typeof s.rival.since, 'number');
+  const hows = [0, 1, 2].map((i) => { const { card, state } = answerCut(s, i); return [card.c[i].lev ? 'price' : (card.c[i].fx?.cash || 0) < 0 ? 'product' : 'held', state.rival.said?.how, state.rival.said?.mi === s.mi]; });
+  for (const [want, got, when] of hows) { assert.equal(got, want); assert.equal(when, true); }
+  assert.deepEqual(hows.map((h) => h[0]).sort(), ['held', 'price', 'product'], 'the card offers all three answers');
+  const gone = month(meets(answerCut(s, 0).state, null));
+  assert.equal(gone.rival.said, undefined); assert.equal(gone.rival.since, undefined);
+});
+test('an invented rival’s price cut keeps nothing, and the other game’s id never reaches a browser', () => {
+  let s = month(company());
+  s.pendingEv = { title: 'Zingo cuts prices', text: '', c: [{ l: 'Lower', lev: { price: 0.9 }, t: '' }, { l: 'Wait', fx: {}, t: '' }] };
+  s.pending = { k: 'event', e: s.pendingEv }; s.pendingEv = null;
+  assert.equal(X.act(s, { type: 'ev', i: 0 }, s.ts + 10).state.rival.said, undefined);
+  const real = cutBy(company());
+  assert.equal(real.frRival.gid, 'g-them', 'kept on the server');
+  assert.ok(!JSON.stringify(X.publicState(real)).includes('g-them'));
+});
+test('the letters say what happened and whose decision it was, the most telling first, and never more than a few', () => {
+  const l = letters([
+    { k: 'met', co: 'Bean One', city: 'Pune' }, { k: 'met', co: 'Bean Two', city: 'Pune' }, { k: 'met', co: 'Bean One', city: 'Pune' },
+    { k: 'answer', how: 'price', co: 'Third Wave Chai', city: 'Pune' },
+    { k: 'ended', how: 'broke', co: 'Kettle & Co', city: 'Pune' },
+  ], 'Play Coffee');
+  assert.equal(l.length, 3);
+  assert.equal(l[0].title, 'Kettle & Co ran out of money');
+  assert.match(l[0].text, /Play Coffee was its rival.*nothing in Play Coffee changes because of it/);
+  assert.equal(l[1].title, 'Third Wave Chai cut its price to answer yours');
+  assert.match(l[1].text, /its founder lowered its own price to keep its customers/);
+  assert.equal(l[2].title, 'Play Coffee is the rival of 2 other founders’ companies now');
+  assert.match(l[2].text, /Bean One and Bean Two are other founders’ companies/);
+  assert.equal(letters([{ k: 'answer', how: 'product', co: 'A B', city: '' }], 'Me Co')[0].title, 'A B answered your price with a better product');
+  assert.equal(letters([{ k: 'answer', how: 'held', co: 'A B', city: 'Pune' }], 'Me Co')[0].title, 'A B did not follow your price cut');
+  assert.equal(letters([{ k: 'ended', how: 'something new', co: 'A B', city: 'Pune' }], 'Me Co')[0].title, 'A B closed');
+  assert.equal(letters([{ k: 'met', co: 'Solo Co', city: 'Pune' }], 'Me Co')[0].title, 'Me Co is Solo Co’s rival now');
+  const many = letters(Array.from({ length: 9 }, (_, i) => ({ k: 'ended', how: 'broke', co: 'Gone ' + i, city: 'Pune' })), 'Me Co');
+  assert.equal(many.length, LETTERS);
+});
+test('news that is not news is dropped: an unknown kind, an answer the game does not know, a name or city not fit to show', () => {
+  assert.deepEqual(letters([{ k: 'gossip', co: 'A B', city: 'Pune' }, { k: 'answer', how: 'bribed them', co: 'A B', city: 'Pune' }, { k: 'met', co: '<', city: 'Pune' }, null, 7], 'Me Co'), []);
+  const l = letters([{ k: 'met', co: 'Good <b>Name', city: '<script>Pune' }], 'Me Co');
+  assert.ok(!JSON.stringify(l).includes('<'));
+  assert.deepEqual(letters(null as any, 'Me Co'), []);
+});
+test('on a visit the letters arrive in the inbox, and nothing else in the company moves', () => {
+  const s = month(company());
+  const r = X.openNews(s, [{ k: 'answer', how: 'held', co: 'Third Wave Chai', city: 'Pune' }], s.ts).state;
+  assert.equal(r.inbox.length, s.inbox.length + 1);
+  assert.ok(r.inbox.some((m: any) => m.title === 'Third Wave Chai did not follow your price cut' && !m.c, 'a letter, with nothing to answer'));
+  for (const k of ['cash', 'users', 'morale', 'hype', 'mi', 'phase', 'own']) assert.equal(r[k], s[k], k);
+  assert.deepEqual(r.rival, s.rival); assert.deepEqual(r.lev, s.lev);
+  assert.equal(X.openNews(s, [], s.ts).state.inbox.length, s.inbox.length);
+});
+
+test('after a move the server carries the news to the right company, once, and only for a company from the open market', async () => {
+  db.reset(); forget();
+  const s = answerCut(cutBy(company()), 1).state;
+  assert.equal(await shareMarket('g-me', s), 2);
+  const rows = db.rows('market_reports');
+  assert.deepEqual(rows.map((r: any) => [r.to_game, r.from_game, r.kind, r.how, r.company, r.city]).sort(), [['g-them', 'g-me', 'answer', 'product', 'Play Coffee', 'Pune'], ['g-them', 'g-me', 'met', '', 'Play Coffee', 'Pune']]);
+  assert.equal(await shareMarket('g-me', s), 0, 'the same news is not offered twice');
+  assert.equal(rows.length, 2);
+  const over = { ...s, phase: 'over', end: 'broke' };
+  assert.equal(await shareMarket('g-me', over), 1);
+  assert.ok(db.rows('market_reports').some((r: any) => r.kind === 'ended' && r.how === 'broke'));
+  forget();
+  assert.equal(await shareMarket('g-me', month(company())), 0, 'an invented rival: nothing');
+  assert.equal(await shareMarket('g-me', month(meets(month(company()), { n: 'LedgerLeaf', by: 'Meera', price: 0.9, users: 700 }))), 0, 'a friend: nothing');
+  assert.equal(await shareMarket('g-me', { ...s, run: { k: 'season' } } as any), 0, 'a season run: nothing');
+  assert.equal(await shareMarket('g-them', s), 0, 'never to itself');
+});
+test('with the table missing nothing is written, play goes on, and the news is offered again later', async () => {
+  db.reset(); forget();
+  const s = answerCut(cutBy(company()), 0).state;
+  db.fail = (q: any) => (q.table === 'market_reports' ? 'relation "market_reports" does not exist' : null);
+  assert.equal(await shareMarket('g-me', s), 0);
+  assert.equal(await marketMail('g-them', month(company())), null);
+  db.fail = null;
+  assert.equal(await shareMarket('g-me', s), 2, 'offered again once the table is there');
+});
+test('the owner hears it on their next visit, once, as letters that name the other company and nobody', async () => {
+  db.reset(); forget();
+  const theirs = answerCut(cutBy(company()), 0).state;
+  await shareMarket('g-me', theirs);
+  const owner = { ...month(company()), co: 'Third Wave Chai' };
+  const busy = { ...owner, pending: { k: 'event', e: { title: 'x', text: '', c: [] } } };
+  assert.equal(await marketMail('g-them', busy), null, 'not while a card is open');
+  const mail = await marketMail('g-them', owner, 1_000_000);
+  assert.deepEqual(mail!.map((m: any) => [m.k, m.how, m.co]).sort(), [['answer', 'price', 'Play Coffee'], ['met', '', 'Play Coffee']]);
+  assert.equal(await marketMail('g-them', owner, 1_000_000 + 10 * 60_000), null, 'read once');
+  assert.equal(await marketMail('g-somebody-else', owner, 1_000_000), null);
+  const told = X.openNews(owner, mail, owner.ts).state;
+  const got = told.inbox.filter((m: any) => m.from === 'Market news').map((m: any) => m.title);
+  assert.deepEqual(got.sort(), ['Play Coffee cut its price to answer yours', 'Third Wave Chai is Play Coffee’s rival now']);
+  assert.ok(!/g-me|g-them|Asha/.test(JSON.stringify(told.inbox)), 'no game id and no founder’s name');
 });

@@ -10,6 +10,7 @@ import { postFeed } from '@/lib/game/feed';
 import { recordChoices } from '@/lib/game/choices';
 import { recordPoints, recordCompany } from '@/lib/game/endless';
 import { shareRival } from '@/lib/game/foes';
+import { shareMarket } from '@/lib/game/open-market';
 import { recordMarket } from '@/lib/game/the-market';
 import { limited } from '@/lib/http/rate';
 import { moveId, taken, remember } from '@/lib/game/once';
@@ -107,6 +108,6 @@ export async function POST(req: Request) {
   // a move that took seconds is worth knowing about: the line says which part was slow
   if (sw.total() > 4000) track('slow', 'game/action', sw.header(), user.id);
   // bookkeeping runs after the response is sent, so the player does not wait for it
-  after(() => Promise.allSettled([logAction(saveRow, actions.map((a) => a.type).join(',').slice(0, 60), isBatch ? { batch: actions } : actions[0]), publishNews(r.events), postFeed(user.id, state, r.events, slot), recordChoices(r.events, slot), recordPoints(user.id, state, r.events), recordCompany(saveRow.user_id, saveRow.id, state, slot), shareRival(saveRow.user_id, saveRow.id, state, r.events), recordMarket(saveRow.user_id, saveRow.id, state, r.events)]));
+  after(() => Promise.allSettled([logAction(saveRow, actions.map((a) => a.type).join(',').slice(0, 60), isBatch ? { batch: actions } : actions[0]), publishNews(r.events), postFeed(user.id, state, r.events, slot), recordChoices(r.events, slot), recordPoints(user.id, state, r.events), recordCompany(saveRow.user_id, saveRow.id, state, slot), shareRival(saveRow.user_id, saveRow.id, state, r.events), slot === 'main' ? shareMarket(saveRow.id, state) : null, recordMarket(saveRow.user_id, saveRow.id, state, r.events)]));
   return NextResponse.json({ state: forClient(state), events: r.events.filter((e) => e.t !== 'need_ai' && e.t !== 'news' && e.t !== 'pts' && e.t !== 'foe' && e.t !== 'mkt'), error: r.error }, { headers: { 'server-timing': sw.header() } });
 }

@@ -541,7 +541,7 @@ export function rivalNow(x: any) {
 /* ---- a friend as the rival: two people, two companies, one city ---- */
 /** How long a friend who was driven out of the city stays away, in months. */
 const AWAY = 12;
-type Friend = { n: string; by: string; price: number; users: number; copy?: Foes.Copy; seen?: string; /** from the open market, not a friend (../open-market.ts) */ open?: 1 };
+type Friend = { n: string; by: string; price: number; users: number; copy?: Foes.Copy; seen?: string; /** from the open market, not a friend (../open-market.ts) */ open?: 1; /** its game id, on the server only */ gid?: string };
 /** What the server sent about how a friend fights, made safe. Nothing until their own fight has begun. */
 export function friendCopy(x: any): { copy?: Foes.Copy; seen?: string } {
   const c = x?.copy ? Foes.clean(x.copy) : null;
@@ -558,6 +558,7 @@ export function friendMonth(was: any) {
   if (f.open && (!was?.fr || was.n !== S.rival.n)) {
     /* another founder's company: say that it is real, and nothing about whose it is */
     log(`${f.n}, another founder’s company, is your rival in ${S.city} now.`, 'bad');
+    S.rival.since = S.mi || 0;
     inboxAdd({ title: `${f.n} is your rival now`, from: 'Market news', text: `${f.n} is a real company, run by another founder. It sells the same kind of thing in ${S.city}, and it competes at the price and size its founder last left it at. ${f.copy ? 'It fights for the city with its real strengths.' : 'When both of you fight for the city, it will fight with its real strengths.'}` });
   } else if (!was?.fr || was.n !== S.rival.n) {
     log(`${f.by}’s ${f.n} is your rival in ${S.city} now.`, 'bad');

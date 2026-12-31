@@ -395,3 +395,36 @@ begin
   delete from public.profiles where id = u;
   delete from auth.users where id = u;
 end $$;
+-- the open market's news (042): the same news is one row however often it is offered, it is read once, it goes with either company, and players cannot read it
+do $$
+declare a uuid; b uuid; c uuid; u uuid := '00000000-0000-0000-0000-000000000001'; n int; failed boolean;
+begin
+  insert into public.games (user_id, state, company, sector, city, slot, status) values (u, '{}', 'News To', 'coffee', 'Pune', 'main', 'ended') returning id into a;
+  insert into public.games (user_id, state, company, sector, city, slot, status) values (u, '{}', 'News From', 'coffee', 'Pune', 'main', 'ended') returning id into b;
+  insert into public.games (user_id, state, company, sector, city, slot, status) values (u, '{}', 'News Other', 'coffee', 'Pune', 'main', 'ended') returning id into c;
+  insert into public.market_reports (to_game, from_game, kind, company, city, at) values (a, b, 'met', 'News From', 'Pune', 14);
+  insert into public.market_reports (to_game, from_game, kind, company, city, at) values (a, b, 'met', 'News From', 'Pune', 14) on conflict (to_game, from_game, kind, at) do nothing;
+  insert into public.market_reports (to_game, from_game, kind, how, company, city, at) values (a, b, 'answer', 'price', 'News From', 'Pune', 16);
+  insert into public.market_reports (to_game, from_game, kind, how, company, city, at) values (a, b, 'answer', 'held', 'News From', 'Pune', 16) on conflict (to_game, from_game, kind, at) do nothing;
+  insert into public.market_reports (to_game, from_game, kind, how, company, city, at) values (a, b, 'answer', 'held', 'News From', 'Pune', 22);
+  insert into public.market_reports (to_game, from_game, kind, how, company, city, at) values (a, c, 'ended', 'broke', 'News Other', 'Pune', 30);
+  update public.market_reports set seen = true where to_game = a and not seen;
+  get diagnostics n = row_count;
+  if n <> 4 then raise exception 'four pieces of news were offered six times and % were kept', n; end if;
+  update public.market_reports set seen = true where to_game = a and not seen;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'news was read twice'; end if;
+  failed := false;
+  begin insert into public.market_reports (to_game, from_game, kind, company, city, at) values (a, a, 'met', 'News To', 'Pune', 1); exception when others then failed := true; end;
+  if not failed then raise exception 'a company brought news to itself'; end if;
+  failed := false;
+  begin insert into public.market_reports (to_game, from_game, kind, company, city, at) values (a, b, 'gossip', 'News From', 'Pune', 1); exception when others then failed := true; end;
+  if not failed then raise exception 'a kind of news the game does not know was written'; end if;
+  if has_table_privilege('authenticated', 'public.market_reports', 'select') or has_table_privilege('anon', 'public.market_reports', 'select') then raise exception 'players can read the market news table'; end if;
+  delete from public.games where id = b;
+  select count(*) into n from public.market_reports;
+  if n <> 1 then raise exception 'news outlived the company it came from: % rows', n; end if;
+  delete from public.games where id in (a, c);
+  select count(*) into n from public.market_reports;
+  if n <> 0 then raise exception 'news outlived the company it was for'; end if;
+end $$;
