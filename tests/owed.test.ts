@@ -6,6 +6,8 @@ import * as E from '../lib/engine/core.ts';
 import * as Owed from '../lib/engine/owed.ts';
 import { H_EXTRA } from '../lib/engine/events-more.ts';
 import { CRISES } from '../lib/engine/crises.ts';
+import * as PeopleCards from '../lib/engine/people.ts';
+import * as Live from '../lib/engine/live.ts';
 
 const T0 = 1_800_000_000_000;
 function co() {
@@ -41,7 +43,7 @@ test('every promise anywhere in the engine names a card that exists, and every s
   const dir = new URL('../lib/engine/', import.meta.url);
   const keys = new Set<string>();
   for (const f of readdirSync(dir).filter((f) => f.endsWith('.ts')))
-    for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/owe:\s*\{\s*months:\s*\d+,\s*k:\s*'([a-zA-Z]+)'(?:,\s*off:\s*\d+)?\s*\}/g)) keys.add(m[1]);
+    for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/owe:\s*\{\s*months:\s*\d+,\s*k:\s*'([a-zA-Z]+)'(?:,\s*off:\s*\d+)?(?:,\s*who:\s*'[a-z]+')?\s*\}/g)) keys.add(m[1]);
   assert.ok(keys.size >= 3, [...keys].join());
   for (const k of keys) assert.ok(Owed.OWED[k], k + ' is owed but has no card');
   for (const [k, c] of Object.entries(Owed.OWED) as any) {
@@ -92,16 +94,17 @@ test('a save from before this has nothing owed and plays on', () => {
 /* The price that was agreed is what the next renewal starts from. (A full-price renewal used to come back two years
    later as "they signed at 12% off".) */
 const TERM = 'The two-year contract with your biggest customer is up';
+const isTerm = (s: any) => /^The two-year contract with /.test(s.pending?.e?.title || '');
 /* wait for the contract's card; anything else the game raises on the way is put aside, not answered */
 const dueCard = (s: any) => {
-  for (let i = 0; i < 60 && s.pending?.e?.title !== TERM; i++) {
+  for (let i = 0; i < 60 && !isTerm(s); i++) {
     if (s.pending) s.pending = null;
     s.nextEvent = 1e9; s.pendingEv = null;
     s = E.advance(s, s.ts + 5000, 'live').state;
   }
   return s;
 };
-const years2 = (s: any) => { for (let i = 0; i < 24; i++) { s = month(s); s.cash = 5e10; if (s.pending && s.pending.e?.title !== TERM) s.pending = null; if (s.pending) break; } return dueCard(s); };
+const years2 = (s: any) => { for (let i = 0; i < 24; i++) { s = month(s); s.cash = 5e10; if (s.pending && !isTerm(s)) s.pending = null; if (s.pending) break; } return dueCard(s); };
 const reload = (s: any) => JSON.parse(JSON.stringify(s));
 const pick = (s: any, label: RegExp) => { const i = s.pending.e.c.findIndex((o: any) => label.test(o.l)); assert.ok(i >= 0, 'no option ' + label + ' among ' + s.pending.e.c.map((o: any) => o.l).join(' / ')); return answer(s, i); };
 /* a company whose full-price renewal is accepted (the customer says yes half the time; find a game where they do) */
@@ -170,4 +173,74 @@ test('a save made before prices were kept still has its contract come due, as th
   s.owed = [{ at: s.mi + 1, k: 'term' }];
   s = dueCard(month(reload(s)));
   assert.match(s.pending?.e?.text || '', /at 12% off/);
+});
+
+/* The two-year discounts agreed in a message (a big customer deciding on the day, the largest customer asking
+   overnight) are contracts too: the game used to take the money and forget the two years. */
+test('a contract at another discount, or with another large customer, is the same card in its own words', () => {
+  const big15 = Owed.card({ at: 1, k: 'term', off: 15 });
+  assert.match(big15.text, /signed for two years at 15% off/);
+  assert.equal(big15.title, Owed.OWED.term.title);
+  assert.deepEqual(big15.c.map((o: any) => o.l), ['Two more years at the same 15% off', 'Two more years at the full price', 'No contract: month to month at the full price']);
+  assert.deepEqual(big15.c[0].owe, { months: 24, k: 'term', off: 15 });
+  assert.deepEqual(big15.c[1].win.owe, { months: 24, k: 'term', off: 0 });
+  assert.doesNotMatch(JSON.stringify(big15), /12%/);
+  const large7 = Owed.card({ at: 1, k: 'term', off: 7, who: 'large' });
+  assert.equal(large7.title, 'The two-year contract with a large customer is up');
+  assert.match(large7.text, /at 7% off/);
+  assert.deepEqual(large7.c[0].owe, { months: 24, k: 'term', off: 7, who: 'large' });
+  assert.deepEqual(large7.c[1].win.owe, { months: 24, k: 'term', off: 0, who: 'large' });
+  const largeFull = Owed.card({ at: 1, k: 'term', off: 0, who: 'large' });
+  assert.match(largeFull.title, /a large customer/);
+  assert.match(largeFull.text, /at the full price/);
+  assert.deepEqual(largeFull.c[1].owe, { months: 24, k: 'term', off: 12, who: 'large' }, 'the discount on offer from the full price is the standard one');
+  // the two cards that were there before are untouched
+  assert.equal(Owed.card({ at: 1, k: 'term', off: 12 }), Owed.OWED.term);
+  assert.equal(Owed.card({ at: 1, k: 'term' }), Owed.OWED.term);
+  assert.equal(Owed.card({ at: 1, k: 'term', off: 0 }), Owed.OWED.termFull);
+  assert.equal(JSON.stringify(Owed.OWED.term).includes('15%'), false, 'building one card changes no other');
+});
+
+test('the largest customer’s overnight discount is a two-year contract: it comes up for renewal at 15% off, across a save', () => {
+  const { AWAY } = PeopleCards;
+  const away = AWAY.find((a: any) => /discount to renew/.test(a.make({ rival: 'R' }).title))!.make({ rival: 'R' });
+  const signed = away.c.find((o: any) => /15% and a longer contract/.test(o.l));
+  assert.deepEqual(signed.owe, { months: 24, k: 'term', off: 15 });
+  let s: any = co();
+  s.inbox = [{ id: 'away-discount', title: away.title, text: away.text, from: 'While you were away', c: away.c, exp: s.mi + 1 }];
+  const r = E.act(s, { type: 'msg', id: 'away-discount', i: away.c.indexOf(signed) }, s.ts + 500);
+  assert.ok(!r.error, String(r.error));
+  s = r.state;
+  assert.deepEqual(s.owed, [{ at: s.mi + 24, k: 'term', off: 15 }]);
+  s = years2(reload(s));
+  assert.equal(s.pending?.e?.title, TERM);
+  assert.match(s.pending.e.text, /signed for two years at 15% off/);
+  s = pick(s, /the same 15% off/);
+  assert.deepEqual(s.owed.map((w: any) => w.off), [15]);
+});
+
+test('a big customer won on the day: 15% off, or 7% after a counter, is what its contract says two years on', () => {
+  const ctx: any = { mrr: 4e6, users: 5000, reach: 1, money: (n: number) => '₹' + n, cust: 'business customer', rng: () => 0.5 };
+  const deal = Live.LIVE.deal(ctx)!;
+  assert.deepEqual(deal.c[0].owe, { months: 24, k: 'term', off: 15, who: 'large' });
+  assert.deepEqual(deal.c[1].r![0].owe, { months: 24, k: 'term', off: 7, who: 'large' });
+  assert.equal(deal.c[1].r![1].owe, undefined, 'they went elsewhere: nothing was signed');
+  assert.equal(deal.c[2].owe, undefined);
+  // answered from the inbox, as the game shows it (a counter that is accepted)
+  let s: any = co();
+  const c = deal.c.map((ch: any) => (ch.r ? { l: ch.l, t: ch.t, odds: 1, win: { fx: ch.r[0].fx, t: ch.r[0].t, owe: ch.r[0].owe }, lose: { fx: ch.r[1].fx, t: ch.r[1].t } } : ch));
+  s.inbox = [{ id: 'live-deal', title: deal.title, text: deal.d, from: deal.from, c, live: 'deal' }];
+  const r = E.act(s, { type: 'msg', id: 'live-deal', i: 1 }, s.ts + 500);
+  assert.ok(!r.error, String(r.error));
+  s = r.state;
+  assert.deepEqual(s.owed, [{ at: s.mi + 24, k: 'term', off: 7, who: 'large' }]);
+  s = years2(reload(s));
+  assert.equal(s.pending?.e?.title, 'The two-year contract with a large customer is up');
+  assert.match(s.pending.e.text, /at 7% off/);
+});
+
+test('the game carries a promise from a live decision’s outcome into the message it shows', () => {
+  const core = readFileSync(new URL('../lib/engine/core.ts', import.meta.url), 'utf8');
+  assert.match(core, /win: \{ fx: ch\.r\[0\]\.fx, t: ch\.r\[0\]\.t, \.\.\.\(ch\.r\[0\]\.owe \? \{ owe: ch\.r\[0\]\.owe \} : \{\}\) \}/);
+  assert.equal(core.split('S.owed = Owed.owe(S.owed, r.owe || c.owe, S.mi || 0)').length - 1, 2, 'a card’s answer and a message’s answer both record what is owed');
 });

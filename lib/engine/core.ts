@@ -3446,7 +3446,7 @@ function liveAdd__(hours?: any) {
             l: ch.l,
             t: ch.t,
             odds: ch.r[0].w / (ch.r[0].w + ch.r[1].w),
-            win: { fx: ch.r[0].fx, t: ch.r[0].t },
+            win: { fx: ch.r[0].fx, t: ch.r[0].t, ...(ch.r[0].owe ? { owe: ch.r[0].owe } : {}) },
             lose: { fx: ch.r[1].fx, t: ch.r[1].t },
           }
         : ch,
@@ -9163,6 +9163,9 @@ function evX() {
     val: S.val || 0,
     money,
     makerSide: T(() => makerSide()) || 'engineering',
+    // the month, and the month a co-founder's vest was agreed, for cards whose terms depend on them (crises.ts)
+    mi: S.mi || 0,
+    vestAt: S.flags?.vestAt,
   };
 }
 const evNeed = (e: any, X: any) => {
@@ -10738,6 +10741,8 @@ function evChoose1(i: any) {
     if (r.cofGoes || c.cofGoes) cofGoes();
     /* a promise made in words comes due in a known month (owed.ts) */
     if (r.owe || c.owe) S.owed = Owed.owe(S.owed, r.owe || c.owe, S.mi || 0);
+    /* terms that start today: the month is kept under the name the outcome gives (a vest agreed, crises.ts) */
+    if (r.stamp || c.stamp) (S.flags = S.flags || {})[r.stamp || c.stamp] = S.mi || 0;
     chanceTaken(r.back || c.back, mcapNow);
     if (c.levB) lev().budget = Math.round((lev().budget * c.levB) / 1000) * 1000;
     {
@@ -17090,6 +17095,8 @@ function msgResolve(m: any, i: any, late: any) {
     const ac = r.acct || c.acct;
     if (ac) accountApply(S, KAPI(), ac);
   }
+  /* a promise made in words in a message comes due in a known month, as one made on a card does (owed.ts) */
+  if (r.owe || c.owe) S.owed = Owed.owe(S.owed, r.owe || c.owe, S.mi || 0);
   {
     const cb = r.cboost || c.cboost;
     if (cb) (S.cityBoost = S.cityBoost || {})[cb] = { until: (S.mi || 0) + 2 };
