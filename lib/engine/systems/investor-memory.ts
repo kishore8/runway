@@ -7,6 +7,7 @@
 import { S, PK } from '../state.ts';
 import { partner } from '../partners.ts';
 import * as Track from '../track-record.ts';
+import * as Promises from '../promises.ts';
 import {
   CITYR,
   OUT,
@@ -179,8 +180,9 @@ export function boardStep__() {
       log(title + '. ' + text, outcome.met ? 'good' : 'bad');
     }
   }
-  if (pr && mi >= pr.at) {
-    S.promise = null;
+  /* one promise, judged against the figure it named. Every promise comes here on its own month: the latest
+     (S.promise) and any earlier one a later round would once have replaced (S.promiseQ, lib/engine/promises.ts) */
+  const judge = (pr: any) => {
     const hit = mrr() >= pr.need,
       mm = (S.imem = S.imem || {});
     Track.remember(
@@ -199,6 +201,16 @@ export function boardStep__() {
         ? `A year ago you promised to double revenue. You did it (${money(pr.from)} to ${money(mrr())} a month). They will back you again.`
         : `A year ago you promised to double revenue to ${money(pr.need)} a month. You are at ${money(mrr())}. They are less sure about the next round.`,
     });
+  };
+  const waiting = Promises.due(S.promiseQ, mi);
+  if (waiting.now.length) {
+    if (waiting.later.length) S.promiseQ = waiting.later;
+    else delete S.promiseQ;
+    waiting.now.forEach(judge);
+  }
+  if (pr && mi >= pr.at) {
+    S.promise = null;
+    judge(pr);
   }
   if (
     S.review ||
