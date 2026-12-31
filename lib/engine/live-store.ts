@@ -49,6 +49,9 @@ export type Run = {
   left: number;
   /** what is holding the store back at that moment */
   bound: Bound;
+  /** the pace at that moment, as a month's worth: orders being taken, and what the riders can carry */
+  orders: number;
+  riders: number;
   /** when the shelves emptied, as a fraction of the month; null if they have not */
   outAt: number | null;
   /** at the present pace, when they will: a fraction of the month, or null if the stock lasts the month */
@@ -107,7 +110,18 @@ export function run(b: Base, moves?: Move[], until = 1): Run {
   const pace = Math.min(d, th),
     bound: Bound = stock <= 1e-9 && pace > 0 ? 'stock' : th < d ? 'dispatch' : 'demand',
     lasts = pace > 0 ? until + stock / pace : 2;
-  return { came, served, missed, turned, left: stock, bound, outAt, outBy: stock > 1e-9 && lasts < 1 ? lasts : null };
+  return {
+    came,
+    served,
+    missed,
+    turned,
+    left: stock,
+    bound,
+    orders: d,
+    riders: th,
+    outAt,
+    outBy: stock > 1e-9 && lasts < 1 ? lasts : null,
+  };
 }
 
 /** What the month's end is settled on: whole baskets. With no moves it is the monthly rule's own arithmetic. */

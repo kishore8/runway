@@ -548,6 +548,22 @@ button.rw-chain:hover,button.rw-chain:focus-visible{border-color:#ffce88;outline
 .rw-mandate,.rw-weather{background:#10223a;color:#eaf2ff;border:1px solid #415675;border-radius:12px;padding:14px;margin-block:12px}
 .rw-weather{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between}
 .rw-weather span,.rw-mandate strong{color:#ffcd8b}
+/* the dark store while its month is running (lib/client/store-screen.ts) */
+.sl{background:#10223a;color:#eaf2ff;border:1px solid #415675;border-radius:14px;padding:14px;margin:12px 0}
+.sl h4{margin:0 0 10px;display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:var(--t3)}
+.sl h4 span{font-weight:600;opacity:.75;font-size:var(--t1)}
+.sl-nums{display:flex;flex-wrap:wrap;gap:8px}
+.sl-nums span{flex:1 1 70px;background:#0b1830;border:1px solid #2c3f5e;border-radius:10px;padding:8px 10px;font-size:var(--t1);opacity:.95}
+.sl-nums b{display:block;font-size:var(--t4);color:#fff}
+.sl-nums .bad b{color:#ff9d95}
+.sl-bar{height:8px;border-radius:99px;background:#5a2a2a;margin:12px 0 10px;overflow:hidden}
+.sl-bar i{display:block;height:100%;background:#9ff07c;border-radius:99px}
+.sl-say{margin:0 0 6px;color:#ffcd8b}
+.sl-moves{display:grid;gap:8px;margin-top:12px}
+.sl-move{display:grid;gap:3px;text-align:left;min-height:44px;width:100%;white-space:normal}
+.sl-move small{opacity:.8;font-weight:500}
+.sl-move span{color:#ffcd8b;font-size:var(--t1)}
+.sl-move[disabled] span{color:inherit}
 .rw-weather small{flex:1 0 100%}
 .rw-mandate summary{font-weight:700;cursor:pointer;padding-block:6px}
 .rw-mandate>div{border-top:1px solid #405575;padding-block:10px}

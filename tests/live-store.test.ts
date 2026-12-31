@@ -74,6 +74,8 @@ test('a move made earlier does more than the same move made later, and one made 
   const at = (id: any, t: number) => run(slow, [{ id, t }]).served;
   assert.ok(at('shift', 0.1) > at('shift', 0.5) && at('shift', 0.5) > at('shift', 0.9));
   assert.ok(near0(at('shift', 0), slow.through * (1 + SHIFT)));
+  assert.ok(near0(run(slow, [{ id: 'shift', t: 0.2 }], 0.5).riders, slow.through * (1 + SHIFT)) && near0(run(slow, [{ id: 'shift', t: 0.2 }], 0.1).riders, slow.through), 'the pace shown is the pace at that moment');
+  assert.ok(near0(run(slow, [{ id: 'near', t: 0.2 }], 0.5).orders, slow.demand * (1 - NEAR)));
   assert.ok(near0(run(slow, [{ id: 'near', t: 0 }]).turned, slow.demand * NEAR));
   assert.ok(near0(at('shift', 1), run(slow).served));
   assert.equal(refuse('shift', [], 1), 'over'); assert.equal(refuse('shift', [{ id: 'shift', t: 0.2 }], 0.5), 'done'); assert.equal(refuse('stock', [{ id: 'shift', t: 0.2 }], 0.5), ''); assert.equal(refuse('bribe' as any, [], 0.5), 'unknown');

@@ -13,6 +13,7 @@ import { newMoveId } from './move-id';
 import { roomOf, fortnightRoom } from './rooms';
 import { workplaceOf, stepToWork } from './workplace';
 import { fortnightPage, fortnightStrip } from './fortnight-screen';
+import { storeLive } from './store-screen';
 import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
@@ -15088,7 +15089,7 @@ function industryHTML() {
   const body = data.active
     ? `<div class="hire-tip"><b>${esc(data.active.order.label)} · ${esc(data.active.order.district?.name || 'Citywide')} · Booked</b>
    <p>Paid ${money(data.active.order.fee)}. Forecast for month-end</p>
-   ${outcome(data.active.result, data.active.order.fee)}</div>`
+   ${outcome(data.active.result, data.active.order.fee)}</div>${storeLive(E.storeInfo(), { esc, money, fmt }, S.mi)}`
     : data.options
         .map(
           (
@@ -19218,6 +19219,11 @@ const A: any = {
   operate: (v: string) => {
     const [id, month, fee, district] = v.split('|');
     send({ type: 'operate', id, i: +month, budget: +fee, k: +district });
+  },
+  /* a move in the dark store in the middle of its month (lib/engine/live-store.ts) */
+  storeMove: (v: string) => {
+    const [id, month] = v.split('|');
+    send({ type: 'storeMove', id, i: +month });
   },
   /* ---------- service assignments ---------- */
   extras: () => {
