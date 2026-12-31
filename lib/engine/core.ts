@@ -20,6 +20,7 @@ import { calendar, spendTime, homecoming, downtime, bookTime, finishTime } from 
 import { fortnightAct, fortnightChurn, fortnightInfo, fortnightMonth, fortnightTick } from './systems/fortnight.ts';
 import { mergerBegin, mergerInfo, mergerMonth, mergerPlan } from './systems/merger.ts';
 import * as Breath from './breathing.ts';
+import * as SaveFormat from './save-format.ts';
 import * as Owed from './owed.ts';
 import { MERGE } from './merger.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
@@ -19574,6 +19575,8 @@ function reachMigrate() {
   if (S.wg && S.wg.b && S.wg.b.users > 0) S.wg.b.users = Math.round(S.wg.b.users * g);
 }
 function migrate() {
+  // numbered migrations first (lib/engine/save-format.ts); the unnumbered fixes below still run on every load
+  SaveFormat.upgrade(S);
   Turf.heal(S.turf);
   /* saves hit by the alumni invitation loop: keep one open invitation per person */ if (
     Array.isArray(S.inbox) &&
@@ -20048,6 +20051,8 @@ export type NewGameOptions = {
 /** Start a new company. */
 export function newGame(o: NewGameOptions) {
   setS(fresh());
+  // a new company is born in the current format of a save (lib/engine/save-format.ts)
+  S.fmt = SaveFormat.FORMAT;
   setM(null);
   setEV([]);
   setQUIET(false);
