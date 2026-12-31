@@ -25,6 +25,7 @@ import * as Promises from './promises.ts';
 import { apply } from './systems/effect-rules.ts';
 import * as Owed from './owed.ts';
 import * as Open from './open-market.ts';
+import { invented } from './written-years.ts';
 import { openMail } from './systems/open-market.ts';
 import { MERGE } from './merger.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
@@ -18311,7 +18312,7 @@ function climRoll() {
 }
 function futureMonth() {
   const y = yearNow();
-  if (y <= Math.max(CUR_Y, 2026)) return;
+  if (!invented(y)) return;
   if (!S.futAt) S.futAt = S.mi + 2 + (hh('fut0') % 6);
   if (S.mi < S.futAt) return;
   const n = S.futN || 0;
