@@ -8930,7 +8930,7 @@ function renderBar() {
                 ? `in ${mi.wait} month${mi.wait === 1 ? '' : 's'}`
                 : 'Ready';
       return mi
-        ? `<span class="chip res ms-chip" title="${esc(mi.d)}${mi.left > 0 ? ` You need ${money(mi.left * 12)} more a year in revenue (${money(mi.left)} a month).` : ''}"><i class="ic" aria-hidden="true">${svgI('🎯')}</i><span class="lbl"><small>Next: ${esc(mi.n)}</small><span class="v ms-v">${v}</span><span class="meter"><i style="width:${mi.pct}%"></i></span></span></span>`
+        ? `<span class="chip res ms-chip"${v === 'Ready' ? ` data-act="${S.fr ? 'raise' : 'pitch'}" role="button" tabindex="0"` : ''} title="${esc(mi.d)}${mi.left > 0 ? ` You need ${money(mi.left * 12)} more a year in revenue (${money(mi.left)} a month).` : ''}"><i class="ic" aria-hidden="true">${svgI('🎯')}</i><span class="lbl"><small>Next: ${esc(mi.n)}</small><span class="v ms-v">${v}</span><span class="meter"><i style="width:${mi.pct}%"></i></span></span></span>`
         : '';
     })()}${
       S.pledge && !S.pledge.no

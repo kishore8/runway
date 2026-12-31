@@ -439,6 +439,8 @@ input[type=range]{accent-color:var(--acc);width:100%}
 .glbox dt{font-weight:800;margin-top:10px}.glbox dd{margin:2px 0 0}
 .linkbtn{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:800;text-decoration:underline dotted;cursor:pointer;text-align:left}
 .chip[data-gl]{cursor:help}
+/* the next-round chip when the round is ready: it is the way to the raise, so it can be pressed */
+.ms-chip[data-act]{cursor:pointer}
 
 /* ---------- consistent dialog rows (story scenes) ---------- */
 .dlg{gap:10px}
