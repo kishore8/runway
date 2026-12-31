@@ -14,6 +14,7 @@ import { roomOf, fortnightRoom } from './rooms';
 import { workplaceOf, stepToWork } from './workplace';
 import { fortnightPage, fortnightStrip } from './fortnight-screen';
 import { storeLive } from './store-screen';
+import { peopleAt, peopleHere } from './people-here';
 import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
@@ -15096,7 +15097,7 @@ function industryHTML() {
   const body = data.active
     ? `<div class="hire-tip"><b>${esc(data.active.order.label)} · ${esc(data.active.order.district?.name || 'Citywide')} · Booked</b>
    <p>Paid ${money(data.active.order.fee)}. Forecast for month-end</p>
-   ${outcome(data.active.result, data.active.order.fee)}</div>${storeLive(E.storeInfo(), { esc, money, fmt }, S.mi)}`
+   ${outcome(data.active.result, data.active.order.fee)}</div>${storeLive(E.storeInfo(), { esc, money, fmt }, S.mi, storeMinderNow())}`
     : data.options
         .map(
           (
@@ -16321,6 +16322,30 @@ function servicePrompt() {
 }
 /* Inside the works: the building this company's operating decision belongs to (lib/engine/works.ts). What is waiting
    there, how last month's work went, and the way in to decide this month's. */
+/* Who works in this building, by name (people-here.ts), with anyone given standing work there: the acting COO minding
+   the dark store is shown at the store, whatever their own job is. */
+function storeMinderNow(): { pid: string; name: string; note: string } | null {
+  try {
+    const coo: any = (E.mandateInfo() || []).find((m: any) => m.key === 'coo' && m.minds && m.pid);
+    return coo ? { pid: String(coo.pid), name: coo.name || '', note: coo.note || '' } : null;
+  } catch {
+    return null;
+  }
+}
+function whoHere(b: any) {
+  let works: any = null;
+  try {
+    works = E.worksInfo();
+  } catch {}
+  const here = S.b.filter((x: any) => x.lvl > 0 && cityOf(x.i) === cityOf(b.i)),
+    list = peopleAt(S.ppl, here, works?.i, b.i),
+    m = works && works.i === b.i && S.sector === 'qcom' ? storeMinderNow() : null;
+  if (m && !list.some((p) => p.id === m.pid)) {
+    const p = (S.ppl || []).find((x: any) => x.id === m.pid && !x.gone);
+    if (p) list.unshift({ id: p.id, n: p.n, role: p.role, trust: Math.round(p.trust ?? 50), tr: p.tr || '' });
+  }
+  return peopleHere(list, { esc, job: rn }, m ? { pid: m.pid, what: 'Minding the shelves', note: m.note } : null);
+}
 function worksPanel(b: any) {
   const w: any = E.worksInfo();
   if (!w || w.i !== b.i) return '';
@@ -16684,7 +16709,7 @@ function renderModal() {
       c = cost(b.t, n),
       p = b.lvl && !b.up ? prod(b) : null,
       mx = n > maxL(b.t, bc);
-    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
+    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${whoHere(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
   ${b.lvl ? campusLink(Campus.projects.some((p) => p.site.includes(b.t)) ? b.t : '') : ''}
   ${b.t === 'hq' && !br ? referralCard() : ''}
   ${b.queued ? queuePanel() : !b.up && !mx && busy() >= S.builders ? '<p class="muted">Pay now to queue. Work starts with the next free crew.</p>' : ''}
@@ -19763,7 +19788,7 @@ export function mountGame(root: any, opts: any = {}) {
           if (!v) renderModal();
           else if (v.day !== STOREDAY) {
             STOREDAY = v.day;
-            el.outerHTML = storeLive(v, { esc, money, fmt }, S.mi);
+            el.outerHTML = storeLive(v, { esc, money, fmt }, S.mi, storeMinderNow());
           }
         }
       }
