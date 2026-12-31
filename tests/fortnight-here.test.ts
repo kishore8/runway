@@ -6,7 +6,7 @@ import * as E from '../lib/engine/core.ts';
 import '../lib/engine/content.ts';
 import { play } from './sim.ts';
 import { Action } from '../lib/game/action-schema.ts';
-import { HOME, fortnightHere, homeOf, whenOf, workAt } from '../lib/client/fortnight-here.ts';
+import { HOME, fortnightHere, homeOf, waiting, whenOf, workAt } from '../lib/client/fortnight-here.ts';
 const X = E as any;
 
 const here = [{ i: 0, t: 'hq', lvl: 2 }, { i: 1, t: 'sales', lvl: 1 }, { i: 2, t: 'farm', lvl: 1 }, { i: 3, t: 'lab', lvl: 1 }, { i: 4, t: 'hub', lvl: 0 }];
@@ -86,4 +86,33 @@ test('work already placed says so and offers nothing; work the rules refuse says
   assert.match(refused, /There is not enough money in the bank for it\./); assert.ok(!refused.includes('fnHere'));
   const held = fortnightHere({ st: 'run', cur: { hold: 'x', actions: [] } }, [{ id: 'full-fix', n: '<b>Fix', halfDays: 2, with: [], slots: [2], hand: null }], kit);
   assert.match(held, /Read what you found on the calls first\./); assert.ok(!held.includes('<b>Fix') && !held.includes('fnHere'));
+});
+
+/* ---- from outside ---- */
+test('a building wears a sign while fortnight work that could still be placed there waits, and takes it off when it is placed', () => {
+  const f = info(real), b = built(real), works = (X.worksInfo() || {}).i;
+  const w = waiting(f, b, works);
+  assert.deepEqual(w.map((x) => x.i).sort(), [...new Set(f.cur.actions.map((a: any) => homeOf(a.id, b, works)!.i))].sort(), 'every building with work on offer, once');
+  assert.equal(w.reduce((n, x) => n + x.n, 0), f.cur.actions.length);
+  const lab = homeOf('full-fix', b, works)!, fix = f.cur.actions.find((a: any) => a.id === 'full-fix');
+  const sign = w.find((x) => x.i === lab.i)!;
+  assert.equal(sign.n, 1); assert.equal(sign.label, `Fortnight · ${fix.n}`, 'a name that fits is shown in full'); assert.equal(sign.why, fix.n);
+  assert.equal(waiting({ st: 'plan', cur: { actions: [{ id: 'call-customers', n: 'Call five customers who complained', s: 'Calls', slots: [0], hand: null }] } }, b, works)[0].label, 'Fortnight · Calls', 'a long one by its short name');
+  const hq = w.find((x) => x.i === homeOf('prepare-review', b, works)!.i)!;
+  assert.equal(hq.label, 'Fortnight · 2 things to plan');
+  /* place the fix: the lab's sign comes off, the others stay */
+  const placed = info(E.act(real, Action.parse({ type: 'fortnight', do: 'add', a: 'full-fix', s: fix.slots[0], rev: f.cur.rev }), real.ts + 10).state);
+  const after = waiting(placed, b, works);
+  assert.ok(!after.some((x) => x.i === lab.i)); assert.ok(after.length >= 1);
+});
+test('no sign with no fortnight on, while there is something to read first, or for work the rules refuse', () => {
+  const b = built(real);
+  assert.deepEqual(waiting(null, b, null), []); assert.deepEqual(waiting({ st: 'none', cur: null }, b, null), []);
+  const one = (over: any) => ({ id: 'promotion', n: 'Run an offer', s: 'Offer', slots: [2], hand: null, ...over });
+  assert.equal(waiting({ st: 'plan', cur: { actions: [one({})] } }, b, null).length, 1);
+  assert.deepEqual(waiting({ st: 'plan', cur: { hold: 'found', actions: [one({})] } }, b, null), [], 'read what was found first');
+  assert.deepEqual(waiting({ st: 'plan', cur: { actions: [one({ slots: [], why: 'no money' })] } }, b, null), [], 'refused: nothing to start');
+  assert.deepEqual(waiting({ st: 'plan', cur: { actions: [one({ item: { s: 2, st: 'set' } })] } }, b, null), [], 'already placed');
+  assert.deepEqual(waiting({ st: 'done', cur: { actions: [one({})] } }, b, null), []);
+  assert.equal(waiting({ st: 'run', cur: { actions: [one({ slots: [], hand: { to: 'Kabir', slots: [4] } })] } }, b, null).length, 1, 'work only the lead could still take counts');
 });

@@ -95,3 +95,34 @@ export function fortnightHere(fn: Fortnight | null | undefined, list: any[], kit
   };
   return `<section class="fh" aria-label="This fortnight, here"><small>${fn.st === 'plan' ? 'This fortnight, here · not begun yet' : 'This fortnight, here'}</small><ul>${list.map(row).join('')}</ul><button type="button" class="btn alt sm" data-act="fortnightOpen">The whole fortnight</button></section>`;
 }
+
+/* ---- from outside: which buildings have fortnight work still to place ---- */
+/** The longest name of a piece of work that a sign over a building shows in full. */
+export const SIGN = 28;
+export type Waiting = { i: number; n: number; /** the sign's words */ label: string; why: string };
+/** Work the fortnight's rules would still take, and nobody has placed. */
+const open = (a: any) => !a.item && ((a.slots && a.slots.length) || (a.hand && a.hand.slots && a.hand.slots.length));
+/**
+ * The buildings with fortnight work waiting, one entry each. Nothing once every piece is placed, refused or done,
+ * nothing while the founder still has to read what was found, and nothing with no fortnight on.
+ */
+export function waiting(fn: Fortnight | null | undefined, here: Built[], works?: number | null): Waiting[] {
+  if (!fn?.cur || (fn.st !== 'plan' && fn.st !== 'run') || fn.cur.hold) return [];
+  const by = new Map<number, any[]>();
+  for (const a of fn.cur.actions.filter(open)) {
+    const at = homeOf(a.id, here, works);
+    if (at) by.set(at.i, [...(by.get(at.i) || []), a]);
+  }
+  return [...by.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([i, list]) => ({
+      i,
+      n: list.length,
+      /* the work's own name where it fits on a sign, its short name where it does not */
+      label:
+        list.length === 1
+          ? `Fortnight · ${String(list[0].n).length <= SIGN ? list[0].n : list[0].s || list[0].n}`
+          : `Fortnight · ${list.length} things to plan`,
+      why: list.map((a) => a.n).join(' · '),
+    }));
+}
