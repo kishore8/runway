@@ -564,6 +564,16 @@ button.rw-chain:hover,button.rw-chain:focus-visible{border-color:#ffce88;outline
 .sl-move small{opacity:.8;font-weight:500}
 .sl-move span{color:#ffcd8b;font-size:var(--t1)}
 .sl-move[disabled] span{color:inherit}
+.sl-who{margin:10px 0 0;padding-top:10px;border-top:1px solid #2c3f5e;font-size:var(--t1)}
+/* who works in a building, by name (lib/client/people-here.ts) */
+.ph{border:1px solid #415675;border-radius:14px;padding:12px 14px;margin:10px 0;background:#10223a;color:#eaf2ff}
+.ph>small{color:#ffc466}
+.ph ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.ph li{display:grid;gap:2px}
+.ph li span{font-size:var(--t1);opacity:.85}
+.ph li em{font-style:normal;font-size:var(--t1);color:#ffcd8b}
+.ph li.ph-on{border-left:3px solid #ffcd8b;padding-left:9px}
+.ph p{margin:8px 0 0}
 .rw-weather small{flex:1 0 100%}
 .rw-mandate summary{font-weight:700;cursor:pointer;padding-block:6px}
 .rw-mandate>div{border-top:1px solid #405575;padding-block:10px}

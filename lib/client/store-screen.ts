@@ -16,7 +16,8 @@ const limit = (v: any, { fmt }: Kit) =>
       ? `Riders are the limit: at this pace they carry about ${fmt(v.now.riders)} a month, and ${fmt(v.now.orders)} orders a month are coming.`
       : 'Every order that comes is being delivered.';
 
-export function storeLive(v: any, kit: Kit, month: number): string {
+/** `minder`: whoever has been left to mind the shelves this month, and the last thing they did. */
+export function storeLive(v: any, kit: Kit, month: number, minder?: { name: string; note: string } | null): string {
   if (!v) return '';
   const { esc, money, fmt } = kit,
     done = v.now.served + v.now.missed,
@@ -38,5 +39,6 @@ export function storeLive(v: any, kit: Kit, month: number): string {
   <div class="sl-bar" role="img" aria-label="${pct(v.now.served)}% of orders delivered so far"><i style="width:${pct(v.now.served)}%"></i></div>
   <p class="sl-say">${esc(limit(v, kit))}${esc(out)}</p>
   <p class="muted">If nothing changes the month ends with ${fmt(v.end.served)} delivered, ${fmt(v.end.missed)} missed and ${fmt(v.end.left)} left on the shelves.</p>
+  ${minder && minder.name ? `<p class="sl-who"><b>${esc(minder.name)}</b> is minding the shelves this month.${minder.note ? ' ' + esc(minder.note) : ''}</p>` : ''}
   <div class="sl-moves">${moves}</div></section>`;
 }
