@@ -7417,6 +7417,9 @@ function sync3D() {
     }
     if (wk && wk.sign === 'trouble' && cityOf(wk.i) === vcity())
       W.pins.push({ i: wk.i, act: 'works', say: wk.title, why: wk.last?.summary || '', label: '⚠ ' + wk.title });
+    /* the dark store today: its shelves are empty or about to be (lib/engine/live-store.ts) */
+    if (wk && wk.sign === 'short' && cityOf(wk.i) === vcity())
+      W.pins.push({ i: wk.i, act: 'works', say: wk.title, why: wk.now, label: '⚠ ' + wk.now });
   }
   const service = ph === 'hq' && campus ? E.serviceInfo() : null;
   const seen: any = {};
@@ -9504,7 +9507,7 @@ function illustratedCity() {
     actions
       .map(
         (b: any) =>
-          `<button class="btn alt sm${wk && b.i === wk.i && wk.sign === 'trouble' ? ' works-chip' : ''}" data-act="tile" data-v="${b.i}">${wk && b.i === wk.i && wk.sign === 'trouble' ? '⚠ ' : ''}${esc(bname(b.t))} · ${b.lvl ? 'L' + b.lvl : 'Building'}</button>`,
+          `<button class="btn alt sm${wk && b.i === wk.i && (wk.sign === 'trouble' || wk.sign === 'short') ? ' works-chip' : ''}" data-act="tile" data-v="${b.i}">${wk && b.i === wk.i && (wk.sign === 'trouble' || wk.sign === 'short') ? '⚠ ' : ''}${esc(bname(b.t))} · ${b.lvl ? 'L' + b.lvl : 'Building'}</button>`,
       )
       .join('') +
     (free != null ? `<button class="btn sm" data-act="tile" data-v="${free}">Build here</button>` : '') +
@@ -9858,7 +9861,9 @@ function nowHTML() {
   const works =
     w && w.sign === 'trouble'
       ? `<button class="now-item" data-act="tile" data-v="${w.i}"><b>${esc(bname(w.t))} · ${esc(w.title)}</b><span class="now-two">Last month · ${esc(w.last?.summary || '')}</span><span>Go in →</span></button>`
-      : '';
+      : w && w.sign === 'short'
+        ? `<button class="now-item" data-act="tile" data-v="${w.i}"><b>${esc(bname(w.t))}</b><span class="now-two">Today · ${esc(w.now)}</span><span>Go in →</span></button>`
+        : '';
   if (!focus) return works ? `<div class="now-strip" role="status">${works}</div>` : '';
   /* the same two needs come back every month in a grown company: offer to hand them over, where they are read */
   const O = E.ordersInfo(),
@@ -9867,7 +9872,9 @@ function nowHTML() {
         ? '<button class="now-item" data-act="ordersOn"><span>The same upkeep, every month. Your team can do it and keep nine months of cash.</span><b>Let the team handle hiring and upgrades</b></button>'
         : '';
   const target = esc(focus.messageId || focus.page || '');
-  return `<div class="now-strip" role="status"><button class="now-item" data-act="${focus.action}" data-v="${target}"><b>${esc(focus.title)}</b><span>${esc(focus.detail)}</span><span>${focus.link} →</span></button>${works}${hand}</div>`;
+  /* the store's sign lasts a few days, so it comes first; last month's trouble can wait its turn */
+  const first = w && w.sign === 'short';
+  return `<div class="now-strip" role="status">${first ? works : ''}<button class="now-item" data-act="${focus.action}" data-v="${target}"><b>${esc(focus.title)}</b><span>${esc(focus.detail)}</span><span>${focus.link} →</span></button>${first ? '' : works}${hand}</div>`;
 }
 function hudHTML() {
   const ph = S.phase;
@@ -16117,7 +16124,9 @@ function campusLink(t?: string) {
 /* ---------- the fight for the city: its screens are in turf-screens.ts, its rules in lib/engine/turf.ts ---------- */
 /* the fortnight: what the engine says is on the calendar, and which option the founder is placing */
 let FNPICK = '',
-  FNKEY = '';
+  FNKEY = '',
+  /* the day the open dark store's panel was last drawn for */
+  STOREDAY = 0;
 const fortnightSeen = () => {
   try {
     return E.fortnightInfo();
@@ -16318,7 +16327,7 @@ function worksPanel(b: any) {
   const last = w.last
     ? `<p class="${w.sign === 'trouble' ? 'works-bad' : 'muted'}">Last month · ${esc(w.last.label)} · ${esc(w.last.summary)}</p>${w.sign === 'trouble' && w.last.lesson ? `<p class="muted">${esc(w.last.lesson)}</p>` : ''}`
     : '';
-  return `<section class="works ${w.sign}"><small>${w.own ? 'This month’s work is decided here' : `Done from here until you build the ${esc(bname(w.want))}`}</small><b>${esc(w.title)}</b><p>${esc(w.metric)} · ${fmt(w.carry)} ${esc(w.unit)}</p>${last}${w.booked ? `<p>This month is booked · ${esc(w.booked)}</p>` : ''}<button class="btn${w.booked ? ' alt' : ''}" style="min-height:44px" data-act="ops">${w.booked ? 'See this month’s work' : 'Decide this month’s work'}</button></section>`;
+  return `<section class="works ${w.sign}"><small>${w.own ? 'This month’s work is decided here' : `Done from here until you build the ${esc(bname(w.want))}`}</small><b>${esc(w.title)}</b><p>${esc(w.metric)} · ${fmt(w.carry)} ${esc(w.unit)}</p>${last}${w.booked ? `<p>This month is booked · ${esc(w.booked)}</p>` : ''}${w.sign === 'short' ? `<p class="works-bad">Today · ${esc(w.now)}</p>` : ''}<button class="btn${w.booked ? ' alt' : ''}" style="min-height:44px" data-act="ops">${w.booked ? 'See this month’s work' : 'Decide this month’s work'}</button></section>`;
 }
 /* Each building holds the part of running the company that is done there. These are the game's existing screens (the
    founder's fortnight, the key customers, the roadmap), shown inside the building they belong to as well as where
@@ -19741,6 +19750,19 @@ export function mountGame(root: any, opts: any = {}) {
         if (key !== FNKEY) {
           FNKEY = key;
           renderModal();
+        }
+      }
+      /* an open dark store follows the days as they pass (store-screen.ts): its panel alone is redrawn, in place, so
+         the sheet does not jump; when the month ends the sheet is drawn again for the new one */
+      if (LM?.k === 'ops') {
+        const el = document.querySelector('#modal .sl');
+        if (el) {
+          const v = E.storeInfo();
+          if (!v) renderModal();
+          else if (v.day !== STOREDAY) {
+            STOREDAY = v.day;
+            el.outerHTML = storeLive(v, { esc, money, fmt }, S.mi);
+          }
         }
       }
       /* coins collect themselves: once enough is waiting, bank it (at most every 12 seconds, never over a decision) */

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as E from '../lib/engine/core.ts';
 import '../lib/engine/content.ts';
 import * as Industry from '../lib/engine/industry.ts';
-import { FEE, IDS, NEAR, SHIFT, STOCK, fee, refuse, run, settle, type Base, type Move } from '../lib/engine/live-store.ts';
+import { FEE, IDS, NEAR, SHIFT, SOON, STOCK, alarm, fee, refuse, run, settle, type Base, type Move } from '../lib/engine/live-store.ts';
 import { Action } from '../lib/game/action-schema.ts';
 const X = E as any;
 
@@ -162,4 +162,41 @@ test('at the month’s end the store is settled on the month as it went', () => 
   if (before.end.missed > 0 && before.now.bound !== 'dispatch') assert.ok(delivered(moved) > delivered(plain), `${moved.industry.last.summary} | ${plain.industry.last.summary}`);
   else assert.ok(delivered(moved) >= delivered(plain));
   assert.equal(delivered(plain), before.end.served, 'the store’s own forecast of the month is what it settles on');
+});
+
+/* ---- what shows from outside ---- */
+test('the store shows a sign when its shelves are about to empty or have, and only while buying more is still open', () => {
+  const b = { n: 100, demand: 120, stock: 60, through: 150 }; // shelves empty half-way: day 16
+  const at2 = (t: number, m: Move[] = []) => alarm(run(b, m, t), t, m);
+  assert.equal(at2(0.1), null, 'twelve days ahead: nothing yet');
+  assert.equal(at2((16 - SOON - 2) / 30), null);
+  assert.deepEqual(at2((16 - SOON) / 30), { k: 'soon', day: 16 });
+  assert.deepEqual(at2(0.45), { k: 'soon', day: 16 });
+  assert.deepEqual(at2(0.6), { k: 'empty' });
+  assert.equal(at2(0.99), null, 'on the last day there is nothing left to do about it');
+  assert.equal(at2(1), null);
+  const bought: Move[] = [{ id: 'stock', t: 0.4 }];
+  assert.equal(at2(0.45, bought), null); assert.equal(at2(0.9, bought), null, 'bought once: nothing more to decide about the shelves, even if they empty again');
+  assert.deepEqual(at2(0.45, [{ id: 'shift', t: 0.1 }]), { k: 'soon', day: 16 }, 'another move does not quieten it');
+  const plenty = { n: 100, demand: 120, stock: 500, through: 60 };
+  for (const t of [0, 0.3, 0.6, 0.95]) assert.equal(alarm(run(plenty, [], t), t, []), null, 'riders being the limit is not a sign outside');
+  const none = { n: 100, demand: 100, stock: 0, through: 100 };
+  assert.deepEqual(alarm(run(none, [], 0.2), 0.2, []), { k: 'empty' });
+});
+test('in a company the works building wears the sign, with what is happening today, and takes it off when stock is bought', () => {
+  const b = book(shop(), 'lean');
+  const works = (s: any) => (X.bindView(s), X.worksInfo());
+  assert.equal(works(b).sign, 'booked'); assert.equal(works(b).now, '');
+  const info = see(at(b, 0.5)), outDay = info.now.outByDay;
+  assert.ok(outDay, 'a small batch runs out before the month does in this company');
+  const near = at(b, (outDay - 3) / 30), w = works(near);
+  assert.equal(w.sign, 'short'); assert.equal(w.now, `Shelves empty by day ${outDay}`);
+  const early = at(b, Math.max(0, (outDay - SOON - 3) / 30));
+  assert.equal(works(early).sign, 'booked');
+  const empty = at(b, Math.min(0.95, (outDay + 1) / 30));
+  if (see(empty).now.bound === 'stock') { assert.equal(works(empty).sign, 'short'); assert.equal(works(empty).now, 'The shelves are empty'); }
+  const after = act(near, { type: 'storeMove', id: 'stock', i: near.mi }).state;
+  assert.equal(works(after).sign, 'booked'); assert.equal(works(after).now, '');
+  const coffee = shop('coffee'); X.bindView(coffee);
+  assert.notEqual(X.worksInfo()?.sign, 'short');
 });

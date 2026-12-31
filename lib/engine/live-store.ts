@@ -146,3 +146,23 @@ export function refuse(id: MoveId, made: Move[] | undefined, t: number): string 
 }
 /** What a move costs, from the value of a normal month's orders as the booking fixed it. */
 export const fee = (id: MoveId, value: number) => Math.max(0, Math.round(value * FEE[id]));
+
+/* ---- what shows from outside the building ---- */
+/** How many days before the shelves empty the store starts to show it. */
+export const SOON = 5;
+export type Alarm = { k: 'empty' | 'soon'; /** the day the shelves empty, for `soon` */ day?: number };
+const dayOf = (t: number) => Math.min(30, Math.floor(t * 30) + 1);
+/**
+ * Whether the store has something to show a founder who is not inside it: the shelves are empty with days of the
+ * month still to go, or will be within SOON days. Only while buying more stock is still open to them: once that has
+ * been done there is nothing left to decide about the shelves, and a sign nobody can act on is noise.
+ * Riders being the limit is not shown outside: that is how a store is built, not something that happens on a day.
+ */
+export function alarm(r: Run, t: number, made?: Move[]): Alarm | null {
+  if (!(t < 1) || clean(made).some((m) => m.id === 'stock')) return null;
+  const today = dayOf(t);
+  if (r.bound === 'stock') return today < 30 ? { k: 'empty' } : null;
+  if (r.outBy == null) return null;
+  const day = dayOf(r.outBy);
+  return day - today <= SOON ? { k: 'soon', day } : null;
+}
