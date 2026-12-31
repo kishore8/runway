@@ -15,7 +15,7 @@ import { workplaceOf, stepToWork } from './workplace';
 import { fortnightPage, fortnightStrip } from './fortnight-screen';
 import { storeLive } from './store-screen';
 import { peopleAt, peopleHere } from './people-here';
-import { fortnightHere, workAt } from './fortnight-here';
+import { fortnightHere, waiting, workAt } from './fortnight-here';
 import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
@@ -6518,7 +6518,7 @@ function stepPins() {
     host.innerHTML = pins
       .map(
         (p: any, n: number) =>
-          `<button class="need-pin" data-act="needPin" data-v="${n}" title="${esc(p.why)}">${esc(p.label)}</button>`,
+          `<button class="need-pin${p.calm ? ' calm' : ''}" data-act="needPin" data-v="${n}" title="${esc(p.why)}">${esc(p.label)}</button>`,
       )
       .join('');
   }
@@ -7422,6 +7422,11 @@ function sync3D() {
     /* the dark store today: its shelves are empty or about to be (lib/engine/live-store.ts) */
     if (wk && wk.sign === 'short' && cityOf(wk.i) === vcity())
       W.pins.push({ i: wk.i, act: 'works', say: wk.title, why: wk.now, label: '⚠ ' + wk.now });
+    /* fortnight work nobody has placed yet, over the building it is done in (fortnight-here.ts); going in is where it
+       is started */
+    if (campus && ph === 'hq')
+      for (const f of fortnightWaiting(vcity()))
+        W.pins.push({ i: f.i, act: 'works', say: f.label, why: f.why, label: f.label, calm: 1 }); // work to do, not a fault
   }
   const service = ph === 'hq' && campus ? E.serviceInfo() : null;
   const seen: any = {};
@@ -9500,7 +9505,12 @@ function illustratedCity() {
     (i) => plotOpen(i) && !mine.some((b: any) => b.i === i),
   );
   const wk: any = E.worksInfo();
-  const first = (b: any) => (b.t === 'hq' ? 2 : wk && b.i === wk.i ? 1 : 0);
+  /* buildings with fortnight work waiting are worth a chip while it waits (fortnight-here.ts) */
+  const fnAt = new Set(fortnightWaiting(vcity()).map((f) => f.i));
+  /* a works building with a warning on it is never pushed off the row by fortnight work elsewhere */
+  const warned = (b: any) => wk && b.i === wk.i && (wk.sign === 'trouble' || wk.sign === 'short');
+  const first = (b: any) =>
+    (b.t === 'hq' ? 2 : wk && b.i === wk.i ? 1 : 0) + (fnAt.has(b.i) ? 3 : 0) + (warned(b) ? 4 : 0);
   const actions = mine
     .slice()
     .sort((a: any, b: any) => first(b) - first(a))
@@ -9509,7 +9519,7 @@ function illustratedCity() {
     actions
       .map(
         (b: any) =>
-          `<button class="btn alt sm${wk && b.i === wk.i && (wk.sign === 'trouble' || wk.sign === 'short') ? ' works-chip' : ''}" data-act="tile" data-v="${b.i}">${wk && b.i === wk.i && (wk.sign === 'trouble' || wk.sign === 'short') ? '⚠ ' : ''}${esc(bname(b.t))} · ${b.lvl ? 'L' + b.lvl : 'Building'}</button>`,
+          `<button class="btn alt sm${wk && b.i === wk.i && (wk.sign === 'trouble' || wk.sign === 'short') ? ' works-chip' : ''}" data-act="tile" data-v="${b.i}">${wk && b.i === wk.i && (wk.sign === 'trouble' || wk.sign === 'short') ? '⚠ ' : ''}${esc(bname(b.t))} · ${b.lvl ? 'L' + b.lvl : 'Building'}${fnAt.has(b.i) ? ' <span class="fh-dot">Fortnight</span>' : ''}</button>`,
       )
       .join('') +
     (free != null ? `<button class="btn sm" data-act="tile" data-v="${free}">Build here</button>` : '') +
@@ -9734,6 +9744,16 @@ function buildingsHTML(M: any) {
   };
   const shortHTML = (t: string) => (t ? `<small class="bk-short">${esc(t)}</small>` : '');
   let cappedN = 0;
+  /* fortnight work waiting in a building of this kind: a line that goes into that building (fortnight-here.ts) */
+  const fnWait = fortnightWaiting(vcity()),
+    fnRows = (t: string) =>
+      fnWait
+        .filter((f) => S.b.find((b: any) => b.i === f.i)?.t === t)
+        .map(
+          (f) =>
+            `<button type="button" class="btn alt sm fh-go" data-act="tile" data-v="${f.i}">${esc(f.label)} →</button>`,
+        )
+        .join('');
   const row = (t: string) => {
     const l = mine.filter((b: any) => b.t === t).sort((a: any, b: any) => a.lvl - b.lvl || a.i - b.i),
       n = l.length,
@@ -9788,7 +9808,7 @@ function buildingsHTML(M: any) {
               '',
             )}${l.some((b: any) => b.lvl < cap) ? `<span class="muted">can go to L${cap}</span>` : ''}${capNote}${map}</div>`
         : `<div class="bk-lvl"><span class="bk-bar" aria-hidden="true"><i style="width:${Math.round((Math.min(top.lvl, cap) / Math.max(1, cap)) * 100)}%"></i></span><span>${top.lvl ? `Level ${top.lvl} of ${cap}` : 'Being built'}</span>${capNote}${map}</div>`;
-    return `<div class="bk"><button class="bk-main" data-act="tile" data-v="${(next || top).i}" aria-label="Open ${esc(nameOf(t, top))}">${sprite(t, top.lvl)}<span class="bk-txt"><b>${esc(nameOf(t, top))}${n > 1 ? ` <span class="bk-n">×${n}</span>` : ''}</b><span class="muted">${esc(bldShort(t))}</span></span></button>${lv}${step || held ? `<div class="bk-foot">${step || ''}${held ? `<span class="muted bk-held">${esc(held)}</span>` : ''}</div>` : ''}</div>`;
+    return `<div class="bk"><button class="bk-main" data-act="tile" data-v="${(next || top).i}" aria-label="Open ${esc(nameOf(t, top))}">${sprite(t, top.lvl)}<span class="bk-txt"><b>${esc(nameOf(t, top))}${n > 1 ? ` <span class="bk-n">×${n}</span>` : ''}</b><span class="muted">${esc(bldShort(t))}</span></span></button>${lv}${step || held ? `<div class="bk-foot">${step || ''}${held ? `<span class="muted bk-held">${esc(held)}</span>` : ''}</div>` : ''}${fnRows(t)}</div>`;
   };
   const todo = (t: string) => {
     const need = B[t].need || 0,
@@ -16357,6 +16377,17 @@ function fortnightAt(b: any) {
   } catch {}
   const here = S.b.filter((x: any) => x.lvl > 0 && cityOf(x.i) === cityOf(b.i));
   return fortnightHere(fn, workAt(fn, here, works?.i, b.i), { esc, money });
+}
+/** The buildings of a city with fortnight work nobody has placed yet (fortnight-here.ts). */
+function fortnightWaiting(city: any) {
+  try {
+    const fn = fortnightSeen();
+    if (!fn) return [];
+    const here = S.b.filter((x: any) => x.lvl > 0 && cityOf(x.i) === city);
+    return waiting(fn, here, E.worksInfo()?.i);
+  } catch (e) {
+    return [];
+  }
 }
 function worksPanel(b: any) {
   const w: any = E.worksInfo();
