@@ -54,7 +54,7 @@ The commitments the engine stores, and where each is checked when it falls due:
 
 | Commitment | Stored as | Checked | Where |
 |---|---|---|---|
-| A promise made in a pitch to an investor | `S.promise` | At the board's step, on the month it falls due, against the figure it named | `lib/engine/systems/investor-memory.ts` |
+| A promise made to an investor when a round closes | `S.promise`, and `S.promiseQ` for any earlier one still running | At the board's step, on the month it falls due, against the figure it named. Each is judged on its own month: a second round used to replace the first promise, which was then never judged (18 of 81 rounds in sixty simulated games) | `lib/engine/promises.ts`, `lib/engine/systems/investor-memory.ts` |
 | A founder's pledge at the start of a game | `S.pledge` | When the thing pledged against happens (for instance a broken promise to a person) | `core.ts` |
 | Guidance given to the market as a public company | `S.guide` | At the next quarter's results, against revenue growth | `core.ts` (quarter results) |
 | The month's goal | `S.wg` | At the turn of the month | `monthGoal`, `core.ts` |
@@ -62,7 +62,7 @@ The commitments the engine stores, and where each is checked when it falls due:
 | A promise to a named employee | the person's own record (`p.mem`, their agreement) | When the founder next does the thing it covered; breaking it lowers their trust and is remembered | `core.ts` (people) |
 | A large account's agreement | the account's own record | At renewal | `lib/engine/accounts.ts` |
 
-**What was checked:** that each of these has a check that runs with the clock and not when the player opens a message. For the fortnight and the churn promise this is tested (`tests/fortnight.test.ts`, "things due on the same day…").
+**What was checked:** that each of these has a check that runs with the clock and not when the player opens a message; and, in the second pass (`tests/commitments-continuity.test.ts`), that none can be replaced or restated wrongly before it is judged. That pass found the investor promise above and the contract price below it; a key customer's renewal, public guidance and the fortnight's promise held. For the fortnight and the churn promise this is tested (`tests/fortnight.test.ts`, "things due on the same day…").
 
 ### One commitment the engine did not honour (fixed)
 
