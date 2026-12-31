@@ -25,6 +25,7 @@ import * as Promises from './promises.ts';
 import { apply } from './systems/effect-rules.ts';
 import * as Owed from './owed.ts';
 import * as Open from './open-market.ts';
+import { openMail } from './systems/open-market.ts';
 import { MERGE } from './merger.ts';
 import { onAir, challenge, recordAir, settleAir } from './on-air.ts';
 import { pressStep } from './press.ts';
@@ -5558,12 +5559,24 @@ function rivalStep__() {
       S.rival = null;
       const base = rivalS();
       S.rival = keep;
-      mv = { rival: { ...base, n: RIV(), fr: undefined, real: undefined, open: undefined }, news: null };
+      mv = {
+        rival: {
+          ...base,
+          n: RIV(),
+          fr: undefined,
+          real: undefined,
+          open: undefined,
+          since: undefined,
+          said: undefined,
+        },
+        news: null,
+      };
       log(`${r.n} is no longer competing with you in ${S.city}.`, 'good');
     }
   }
   S.rival = { ...r, ...mv.rival };
-  for (const k of ['fr', 'real', 'giant', 'open'] as const) if (S.rival[k] === undefined) delete S.rival[k];
+  for (const k of ['fr', 'real', 'giant', 'open', 'since', 'said'] as const)
+    if (S.rival[k] === undefined) delete S.rival[k];
   friendMonth(r);
   if (S.rival.fr || r.fr || r.n !== S.rival.n) delete S.rival.priceReplies;
   const n = S.rival.fr ? Open.called(S.rival) : r.n,
@@ -5589,7 +5602,7 @@ function rivalStep__() {
       inv = Math.max(150000, Math.round(mrr() * 0.15));
     S.pendingEv = priceResponse(np, S.mi, lev().price, {
       title: `${n} cuts prices to ${cut}% below normal`,
-      text: `Your rival ${n} has noticed you undercutting them and is fighting back. Price-sensitive customers will compare. You charge ${Math.round(lev().price * 100)}% of the normal price${lev().disc ? ` with a ${lev().disc}% discount` : ''}.`,
+      text: `${np.fr ? Open.realCut(n) : `Your rival ${n} has noticed you undercutting them and is fighting back.`} Price-sensitive customers will compare. You charge ${Math.round(lev().price * 100)}% of the normal price${lev().disc ? ` with a ${lev().disc}% discount` : ''}.`,
       c: [
         {
           l: `Lower your price to ${Math.round(nl * 100)}%`,
@@ -5608,6 +5621,7 @@ function rivalStep__() {
         },
       ],
     });
+    S.pendingEv = Open.cutCard(np, S.pendingEv);
   } else if (mv.news === 'raised')
     log(`${n} raised a new round to fight you for customers. Competition just got tougher.`, 'bad');
   else if (mv.news === 'weakened') log(`${n} is losing customers to you. Your better value is paying off.`, 'good');
@@ -19016,6 +19030,7 @@ const ACTIONS = {
     }
     if (!validRivalChoice(S, m.c[i])) return 'rival changed';
     rememberPrice(S.rival, S.mi, m, m.c[i]);
+    Open.answered(S.rival, S.mi, m, m.c[i]);
     msgResolve(m, i, false);
   },
   inboxRead: () => {
@@ -19155,6 +19170,7 @@ const ACTIONS = {
       return;
     }
     rememberPrice(S.rival, S.mi, M.e, M.e.c[i]);
+    Open.answered(S.rival, S.mi, M.e, M.e.c[i]);
     return evChoose(i);
   },
   attackMenu: () => 'not now',
@@ -20583,6 +20599,8 @@ export function setContext(
       seen?: string;
       /** not a friend: another founder's company from the open market (open-market.ts). Its founder is never named */
       open?: 1;
+      /** that company's game id: kept on the server so news can go back to its founder, never sent to a browser */
+      gid?: string;
     } | null;
   },
   now: number,
@@ -20598,7 +20616,9 @@ export function setContext(
             price: Math.max(0.5, Math.min(2, +ctx.fr.price || 1)),
             users: Math.max(0, Math.floor(+ctx.fr.users || 0)),
             ...friendCopy(ctx.fr),
-            ...(ctx.fr.open ? { open: 1 } : {}),
+            ...(ctx.fr.open
+              ? { open: 1, ...(typeof ctx.fr.gid === 'string' && ctx.fr.gid ? { gid: ctx.fr.gid.slice(0, 64) } : {}) }
+              : {}),
           }
         : null;
   if (ctx.mkt) {
@@ -20758,6 +20778,15 @@ export function meetFoes(state: GameState, x: { found?: any[]; reports?: any[]; 
   S.ts = ts;
   return r;
 }
+/** On a visit: what this company did in other founders' markets while its founder was away (systems/open-market.ts). */
+export function openNews(state: GameState, list: any[], now: number) {
+  bind(clone(state));
+  const ts = S.ts;
+  openMail(list);
+  const r = finish(now);
+  S.ts = ts;
+  return r;
+}
 /** The trades that are the same kind of business as this one, itself first: they can be each other's rivals. */
 export const kin = (sector: string): string[] => {
   const of = (id: string) => archFor(id, SECTORS.find((x) => x.id === id)?.base),
@@ -20913,7 +20942,7 @@ export function publicState(state: GameState) {
   /* foes are other players' companies waiting to be met: the browser never learns who, or their ids */
   const { seed, bsm, dice, brainStartedAt, foes, ...rest } = state as any;
   if (rest.plot) rest.plot = plotPublic(rest.plot);
-  if (rest.frRival?.copy) rest.frRival = { ...rest.frRival, copy: undefined };
+  if (rest.frRival?.copy || rest.frRival?.gid) rest.frRival = { ...rest.frRival, copy: undefined, gid: undefined };
   if (rest.rival?.real) rest.rival = { ...rest.rival, real: { ...rest.rival.real, id: '' } };
   if (rest.turf) rest.turf = Turf.forBrowser(rest.turf);
   if (rest.fronts)

@@ -11,8 +11,9 @@ import { generateEvent, spendAi } from '@/lib/ai/gm';
 import { withContext, publishNews, istDay } from '@/lib/game/liveops';
 import { LESSON_FOR, founderDNA } from '@/lib/engine/core';
 import { recordPoints, raidColumns, addRep, repGain, currentLiveEvent } from '@/lib/game/endless';
-import { injectLive, injectShock, marketNews, meetFoes } from '@/lib/engine/core';
+import { injectLive, injectShock, marketNews, meetFoes, openNews } from '@/lib/engine/core';
 import { rivalNews } from '@/lib/game/foes';
+import { marketMail } from '@/lib/game/open-market';
 import { marketFor, recordMarket } from '@/lib/game/the-market';
 import { activeShocks } from '@/lib/game/shocks';
 import { concerns, reaches } from '@/lib/engine/shock';
@@ -361,13 +362,14 @@ export async function touchDaily(userId: string): Promise<number | null> {
 export async function refresh(userId: string, row: GameRow, now: number) {
   // independent lookups run together: one wait instead of three (raids between players were
   // removed, so their table is no longer read on every refresh)
-  const [ctx, live, streak, shocks, foes, market] = await Promise.all([
+  const [ctx, live, streak, shocks, foes, market, mail] = await Promise.all([
     withContext(userId, row.state, now),
     currentLiveEvent(),
     touchDaily(userId),
     activeShocks(),
     rivalNews(userId, row.id, row.state, now),
     marketFor(userId, row.state, now),
+    marketMail(row.id, row.state, now),
   ]);
   const adv = advance(ctx, now);
   const events = adv.events;
@@ -380,10 +382,12 @@ export async function refresh(userId: string, row: GameRow, now: number) {
   if (market) state = marketNews(state, market, now).state;
   // other players' companies: ones to meet, and how this company's own copy did in their cities
   if (foes) state = meetFoes(state, foes, now).state;
+  // the open market: what this company did in other founders' markets while its founder was away
+  if (mail) state = openNews(state, mail, now).state;
   if (streak) state = grantDaily(state, streak, now).state;
   // A refresh only writes when something happened, or once a minute so time keeps moving on the
   // server. Most refreshes are just a player watching the city: those are now read-only.
-  if (!needsSave(row.state, state, events, !!streak || !!foes || !!market, now)) return { state, events, saved: false };
+  if (!needsSave(row.state, state, events, !!streak || !!foes || !!market || !!mail, now)) return { state, events, saved: false };
   // A failed compare-and-swap must never announce or return the speculative month.
   if (!(await saveGame(row, state))) {
     const current = await loadActive(userId, row.slot || 'main').catch(() => null);
