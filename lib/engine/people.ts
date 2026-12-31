@@ -134,7 +134,7 @@ export const AWAY = [
     title: 'A big customer wants a discount to renew',
     text: `Your largest customer messaged overnight: they will renew today if you give them 20% off.${x.rivalCheaper ? ` ${x.rival} is offering them a lower price.` : ' Their procurement team says competitors offered more.'}`,
     c: [
-      { l: 'Give them 15% and a longer contract', fx: { cashPct: -1, hype: 1 }, t: 'They sign for two years. Your margin takes a small hit.' },
+      { l: 'Give them 15% and a longer contract', fx: { cashPct: -1, hype: 1 }, owe: { months: 24, k: 'term', off: 15 }, t: 'They sign for two years. Your margin takes a small hit.' },
       { l: 'Hold your price', odds: 0.6, win: { fx: { hype: 2 }, t: 'They grumble and renew at full price.' }, lose: { fx: { usersPct: -3 }, t: 'They leave for the cheaper rival, and tell their peers.' } },
     ],
   }) },

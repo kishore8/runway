@@ -54,7 +54,7 @@ The commitments the engine stores, and where each is checked when it falls due:
 
 | Commitment | Stored as | Checked | Where |
 |---|---|---|---|
-| A promise made in a pitch to an investor | `S.promise` | At the board's step, on the month it falls due, against the figure it named | `lib/engine/systems/investor-memory.ts` |
+| A promise made to an investor when a round closes | `S.promise`, and `S.promiseQ` for any earlier one still running | At the board's step, on the month it falls due, against the figure it named. Each is judged on its own month: a second round used to replace the first promise, which was then never judged (18 of 81 rounds in sixty simulated games) | `lib/engine/promises.ts`, `lib/engine/systems/investor-memory.ts` |
 | A founder's pledge at the start of a game | `S.pledge` | When the thing pledged against happens (for instance a broken promise to a person) | `core.ts` |
 | Guidance given to the market as a public company | `S.guide` | At the next quarter's results, against revenue growth | `core.ts` (quarter results) |
 | The month's goal | `S.wg` | At the turn of the month | `monthGoal`, `core.ts` |
@@ -62,7 +62,7 @@ The commitments the engine stores, and where each is checked when it falls due:
 | A promise to a named employee | the person's own record (`p.mem`, their agreement) | When the founder next does the thing it covered; breaking it lowers their trust and is remembered | `core.ts` (people) |
 | A large account's agreement | the account's own record | At renewal | `lib/engine/accounts.ts` |
 
-**What was checked:** that each of these has a check that runs with the clock and not when the player opens a message. For the fortnight and the churn promise this is tested (`tests/fortnight.test.ts`, "things due on the same day…").
+**What was checked:** that each of these has a check that runs with the clock and not when the player opens a message; and, in the second pass (`tests/commitments-continuity.test.ts`), that none can be replaced or restated wrongly before it is judged. That pass found the investor promise above and the contract price below it; a key customer's renewal, public guidance and the fortnight's promise held. For the fortnight and the churn promise this is tested (`tests/fortnight.test.ts`, "things due on the same day…").
 
 ### One commitment the engine did not honour (fixed)
 
@@ -70,15 +70,15 @@ The commitments the engine stores, and where each is checked when it falls due:
 
 ### Commitments made in words that the game forgets
 
-`npm run audit:decisions` lists every option whose label signs or promises something lasting: 39 of about 1,900. Each one with nothing the script could see the engine keep was read. Most are kept by a route the script cannot see, or are made and answered inside the same card. Seven were forgotten: the card's own words say something lasts, and nothing ever came back to it. Two now come due (below); five remain.
+`npm run audit:decisions` lists every option whose label signs or promises something lasting: 39 of about 1,900. Each one with nothing the script could see the engine keep was read. Most are kept by a route the script cannot see, or are made and answered inside the same card. Seven were forgotten: the card's own words say something lasts, and nothing ever came back to it. Two came due first (the audit and the first two-year contract, below). Of the other five, three are kept now and two cannot be made because their scenes are switched off; none remains.
 
 | Card | The option | What its own words say lasts | What the game keeps |
 |---|---|---|---|
-| A live event (`live.ts`) | Accept 15% off for two years | Two years at 15% off | A one-off. |
-| A person asking for more (`people.ts`) | Give them 15% and a longer contract | "They sign for two years." | A one-off. Nothing stops the next card offering them the same again. |
-| Your co-founder wants out (`crises.ts`) | Introduce 4-year vesting retroactively | A cliff and a vest | Her stake changes once. Vesting never matters again. |
-| The opening (`scenarios.ts`) | Promise to job hunt if it fails in 12 months | A deadline in twelve months | Nothing. Month twelve passes unmarked. |
-| The college fees (`twists.ts`) | Pay half, promise the rest | The rest | Nothing, and the scene is switched off. |
+| A big customer decides today (`live.ts`) | Accept 15% off for two years; or counter at 7% and be accepted | Two years at the price agreed | **Kept now.** It is a contract (`owe`, `term`, the price and that it is a large customer, not the biggest). Two years on it comes up for renewal at 15% or 7% off, and each renewal carries its own price forward. |
+| A big customer wants a discount to renew, overnight (`people.ts`) | Give them 15% and a longer contract | "They sign for two years." | **Kept now.** The same contract at 15% off; it comes up for renewal two years on. (This row used to call the card "a person asking for more". It is the largest customer.) |
+| Your co-founder wants out (`crises.ts`) | Introduce 4-year vesting retroactively | A cliff and a vest | **Kept now.** The month is recorded (`flags.vestAt`). If she wants out again the card is written from the vest: what has vested (nothing in the first year, then a forty-eighth a month), she leaves with that and the rest stays. It used to come back saying she "has no vesting" and offer the vest again. |
+| Parents found out (`scenarios.ts`) | Promise to job hunt if it fails in 12 months | A deadline in twelve months | Cannot be made: the scene is switched off (`when: () => false`, family scenes are off). If it is switched on again, give the option an `owe` for month twelve. |
+| The college fees (`twists.ts`) | Pay half, promise the rest | The rest | Cannot be made: the scene is switched off. If it is switched on again, give the option an `owe`. |
 
 **A consequence the story stated and the game did not apply (fixed):** on "Your co-founder wants out", four of the five outcomes say she leaves. None of them made her leave: she stayed on the people page, went on disagreeing with plans, and went on answering customers and building. A co-founder who left by any other route also went on being counted as a founder doing the work. Both are fixed (`cofGoes`, `fndrs`, `tests/cofounder-bond.test.ts`). The vesting row above is still true.
 
