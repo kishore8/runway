@@ -4682,8 +4682,8 @@ function apply(fx: any) {
     if (k === 'own') {
       if (S.cap) {
         const me = S.cap.find((x: any) => x.kind === 'founder'),
-          lost = me.p * (-v / 100);
-        me.p -= lost;
+          lost = me!.p * (-v / 100);
+        me!.p -= lost;
         let o: any = S.cap.find((x: any) => x.kind === 'common');
         if (!o) S.cap.push((o = { n: 'Others (ESOPs, advisors, deals)', p: 0, kind: 'common' }));
         o.p += lost;
@@ -4847,7 +4847,7 @@ function apStep() {
 }
 import { agree, breakFocus, reviewPlan, expansionConflict } from './partner-plan.ts';
 function partnerNow() {
-  return !S.cofLeft && (S.ppl || []).find((p: any) => p.role === 'cofounder' && !p.gone);
+  return (!S.cofLeft && (S.ppl || []).find((p: any) => p.role === 'cofounder' && !p.gone)) || undefined;
 }
 function partnerMoment(p: any, kind: string, line: string) {
   if (kind === 'broken') S.partnerBreach = S.mi;
@@ -6400,7 +6400,7 @@ function finishMonth(card: any, pickL: any, r: any) {
       const amount = r.fx.fund;
       capInit();
       dilute(r.stake / 100);
-      S.cap.push({
+      S.cap!.push({
         n: card.angel?.name || 'First angel',
         p: r.stake,
         kind: 'inv',
@@ -7821,7 +7821,7 @@ function raid__() {
 function newSignals() {
   const o: any = {};
   if (S.phase === 'hq') {
-    const cs = S.cities.filter((c: any) => c !== homeCity() && officeOf(c) && officeOf(c).lvl > 0);
+    const cs = S.cities.filter((c: any) => c !== homeCity() && officeOf(c) && officeOf(c)!.lvl > 0);
     o.cityHealth = cs.length ? Math.min(...cs.map(cityHealth)) : 1;
     o.building = (S.launch ? 1 : 0) + (S.launchB ? 1 : 0);
     const last = (S.launched || []).reduce((a: any, d: any) => Math.max(a, d.mi || 0), -1);
@@ -10792,7 +10792,7 @@ function evChoose1(i: any) {
       capInit();
       const took = c.bridgeP || 4;
       dilute(took / 100);
-      S.cap.push({ n: 'Bridge note (existing investors)', p: took, kind: 'common' });
+      S.cap!.push({ n: 'Bridge note (existing investors)', p: took, kind: 'common' });
       S.bailAt = S.goal;
       syncOwn();
       S.cash += IN(c.bridge, 'fund', 'Bridge note from existing investors');
@@ -10837,7 +10837,7 @@ const evOpen = () => !!(M && M.k === 'event');
 function needHQ(why: any, c?: any) {
   if (evOpen()) return toast('Answer the decision first');
   const i = hqIdx(c),
-    h = i != null && S.b.find((b: any) => b.i === i);
+    h = i != null ? S.b.find((b: any) => b.i === i) : undefined;
   const acts = [];
   if (h && !h.up && h.lvl + 1 <= maxL('hq', c || S.city))
     acts.push({
@@ -12088,10 +12088,10 @@ function capInit() {
 function syncOwn() {
   if (!S.cap) return;
   const me = S.cap.find((x: any) => x.kind === 'founder');
-  S.own = Math.round(me.p * 10) / 10;
+  S.own = Math.round(me!.p * 10) / 10;
 }
 function dilute(f: any) {
-  S.cap.forEach((x: any) => (x.p = x.p * (1 - f)));
+  S.cap!.forEach((x: any) => (x.p = x.p * (1 - f)));
 }
 import { investorReview, termPressure, promiseTarget, reviewTarget } from './investor-review.ts';
 
@@ -12548,15 +12548,15 @@ function closeRound__() {
   capInit();
   const amt = sh.amt;
   let down = false;
-  if (sh.govt) S.cap.push({ n, p: 0, kind: 'note', amt, inst: sh.inst });
+  if (sh.govt) S.cap!.push({ n, p: 0, kind: 'note', amt, inst: sh.inst });
   else {
     const prev = S.val || 0;
     if (prev && sh.pre < prev) {
       down = true; /* anti-dilution moves shares from founders and common holders to earlier investors, but never more
    than they own: a deep down round with a full ratchet used to push the founder below zero (-12% in sim seed 1080). They keep at least a tenth. */
-      const rat = S.cap.filter((x: any) => x.kind === 'inv' && x.ratchet !== 'none'),
+      const rat = S.cap!.filter((x: any) => x.kind === 'inv' && x.ratchet !== 'none'),
         want = rat.map((x: any) => x.p * (prev / sh.pre - 1) * (x.ratchet === 'full' ? 1 : 0.35)),
-        oth = S.cap.filter((y: any) => y.kind === 'founder' || y.kind === 'common'),
+        oth = S.cap!.filter((y: any) => y.kind === 'founder' || y.kind === 'common'),
         tot = oth.reduce((a: any, y: any) => a + y.p, 0),
         need = want.reduce((a: any, v: any) => a + v, 0),
         k = need > 0 ? Math.min(1, (tot * 0.9) / need) : 0;
@@ -12572,18 +12572,18 @@ function closeRound__() {
         'bad',
       );
     }
-    const pool = S.cap.find((x: any) => x.kind === 'esop'),
+    const pool = S.cap!.find((x: any) => x.kind === 'esop'),
       cur = pool ? pool.p : 0;
     if (sh.esop > cur) {
       const add = sh.esop - cur;
       dilute(add / 100);
       if (pool) pool.p += add;
-      else S.cap.push({ n: 'ESOP pool', p: add, kind: 'esop' });
+      else S.cap!.push({ n: 'ESOP pool', p: add, kind: 'esop' });
     }
     const post = sh.pre + amt,
       np = (amt / post) * 100;
     dilute(np / 100);
-    S.cap.push({
+    S.cap!.push({
       n,
       p: np,
       kind: 'inv',
@@ -12599,7 +12599,7 @@ function closeRound__() {
     S.val = post;
     S.boardSeats = (S.boardSeats || 0) + sh.board;
   }
-  S.cap.forEach((x: any) => (x.p = Math.round(x.p * 100) / 100));
+  S.cap!.forEach((x: any) => (x.p = Math.round(x.p * 100) / 100));
   syncOwn();
   S.cash += IN(amt, 'fund', 'Funding round closed');
   S.fin.cur.raised += amt;
@@ -12755,7 +12755,7 @@ function payout(sale: any) {
     S.cap
       .filter((x: any) => (x.kind !== 'inv' && x.kind !== 'note') || participating.has(x))
       .reduce((a: any, x: any) => a + x.p, 0) || 100;
-  return Math.max(0, Math.round((rem * me.p) / share));
+  return Math.max(0, Math.round((rem * me!.p) / share));
 }
 /* ---------- finance levers ---------- */
 const lev = () => S.lev || (S.lev = { price: 1, disc: 0, budget: 0, mix: [40, 30, 30] });
@@ -14966,7 +14966,7 @@ function acquire(a: any) {
     const f = Math.min(0.25, price / (S.val * 1.0));
     capInit();
     dilute(f);
-    S.cap.push({ n: o.name + ' founders', p: f * 100, kind: 'common' });
+    S.cap!.push({ n: o.name + ' founders', p: f * 100, kind: 'common' });
     syncOwn();
   }
   (S.acqDone = S.acqDone || []).push(o.id);
@@ -15226,7 +15226,7 @@ function mergeEq(a: any) {
   const f = 0.2 + Math.min(0.1, UB() / 4e5);
   capInit();
   dilute(f);
-  S.cap.push({ n: 'Merger partners', p: f * 100, kind: 'common' });
+  S.cap!.push({ n: 'Merger partners', p: f * 100, kind: 'common' });
   syncOwn();
   const sc = SECT((a && a.sector) || S.sector),
     d = newDiv({
@@ -15254,7 +15254,7 @@ function defend(kind: any) {
     S.fin.cur.raised += c;
     capInit();
     dilute(f);
-    S.cap.push({ n: 'White knight fund', p: f * 100, kind: 'common' });
+    S.cap!.push({ n: 'White knight fund', p: f * 100, kind: 'common' });
     syncOwn();
     S.hype = clamp(S.hype + 8);
     log(`A friendly fund bought ${Math.round(f * 100)}% for ${money(c)}. The raider walked away.`, 'good');
@@ -16103,8 +16103,8 @@ function setOwn(v: any) {
   v = Math.round(v * 10) / 10;
   if (S.cap) {
     const me = S.cap.find((x: any) => x.kind === 'founder');
-    const d = me.p - v;
-    me.p = v;
+    const d = me!.p - v;
+    me!.p = v;
     if (d > 0) {
       let o = S.cap.find((x: any) => x.n === 'Secondary buyers');
       if (!o) S.cap.push((o = { n: 'Secondary buyers', p: 0, kind: 'inv' }));
@@ -17602,7 +17602,7 @@ function cityStep() {
   const c = S.cities
     .filter(
       (c: any) =>
-        c !== homeCity() && officeOf(c) && officeOf(c).lvl > 0 && mi - (at[c] ?? -99) >= 12 && cityHealth(c) < 0.5,
+        c !== homeCity() && officeOf(c) && officeOf(c)!.lvl > 0 && mi - (at[c] ?? -99) >= 12 && cityHealth(c) < 0.5,
     )
     .sort((a: any, b: any) => cityHealth(a) - cityHealth(b))[0];
   if (!c) return;
@@ -17928,7 +17928,7 @@ export function peopleInfo(state?: any) {
       A = ABIL[p.role],
       cd = abCd(p.role, l),
       wait = p.used == null ? 0 : Math.max(0, cd - (mi - p.used));
-    const peer = p.peer && S.ppl.find((other: any) => other.id === p.peer.id);
+    const peer = p.peer && S.ppl!.find((other: any) => other.id === p.peer.id);
     return {
       peer: peer ? { name: peer.n, kind: p.peer.kind } : null,
       plan: p.plan,
@@ -18166,7 +18166,7 @@ function coverService(a: any) {
     S.cash -= OUT(fee, 'op', 'Service cover');
     S.fin.cur.ops += fee;
   }
-  const person = q.who && S.ppl.find((p: any) => p.id === q.who);
+  const person = q.who && S.ppl!.find((p: any) => p.id === q.who);
   if (person) {
     const trust = paid ? 3 : -6;
     person.trust = clamp((person.trust ?? 50) + trust);
