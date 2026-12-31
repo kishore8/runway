@@ -46,7 +46,7 @@ Status words: **done** (merged, with evidence) · **in review** (pull request op
 |---|---|---|
 | A card's stated revenue change did nothing | done | #259, merged 31 December. The effect `mrrPct` had no rule and fell to a catch-all that made a NaN field and left revenue alone. Four late-game options now do what they say. `npm run sim`: 8 wins of 90 before, 6 after; nothing tuned. **For the owner**: the sizes on those four options were written when the effect did nothing. |
 | Revenue-based financing stored with an instalment of NaN | done | #259. Stored as 0; saves that already have it are repaired by save migration 1 (#261). |
-| The "Next: … Ready" chip in the top bar cannot be tapped | pending | Found in the 3.3 sessions. It tells a phone player the round is ready and does nothing; the raise button is under Company. Small: make the chip open the place the button is. |
+| The "Next: … Ready" chip in the top bar cannot be tapped | in review | Found in the 3.3 sessions. It told a phone player the round was ready and did nothing; the raise button is under Company. Now, when it says Ready, pressing it starts the raise (or opens the round already under way). Checked on the test page at 390 wide on three saved companies: ready opens the pitch deck, a round under way opens it, a company not yet ready has nothing to press. The chip is not shown at 1280 wide, where the Overview panel has the button. It looks the same as before: nothing yet says it can be pressed. |
 
 ### Outside the priorities
 
