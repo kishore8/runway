@@ -260,6 +260,7 @@ export function worksInfo() {
     order = history?.order,
     last = history?.last;
   const opening = Industry.opening(industryInputs(), last);
+  const short = storeAlarm();
   return {
     /** the plot to go to */
     i: where.b.i,
@@ -271,7 +272,10 @@ export function worksInfo() {
     metric: sector.metric,
     unit: sector.unit,
     carry: opening.carry,
-    sign: Works.sign(last, !!order),
+    /** `short`: the dark store's shelves are empty or about to be, and there is still something to do about it */
+    sign: short ? ('short' as const) : Works.sign(last, !!order),
+    /** what is happening there today, when something is */
+    now: short ? (short.k === 'empty' ? 'The shelves are empty' : `Shelves empty by day ${short.day}`) : '',
     booked: order ? order.label : '',
     last: last ? { label: last.label, summary: last.summary, lesson: last.lesson || '' } : null,
   };
@@ -313,6 +317,17 @@ const WORDS: Record<Live.MoveId, { n: string; d: string }> = {
     d: 'A fifth of orders are no longer taken for the rest of the month; the rest are delivered faster.',
   },
 };
+/** What the dark store shows from outside while its month is running (live-store.ts, `alarm`). */
+function storeAlarm() {
+  const order = storeOrder();
+  if (!order) return null;
+  const t = monthPart();
+  return Live.alarm(
+    Live.run(Industry.storeBase(industryInputs(), order, S.industry.last), order.live, t),
+    t,
+    order.live,
+  );
+}
 /** What the dark store shows while its month is running. Null for any other business, or with nothing booked. */
 export function storeInfo() {
   const order = storeOrder();

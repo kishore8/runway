@@ -849,5 +849,5 @@ body .city-dock .cities{justify-content:flex-start!important;flex-wrap:wrap;gap:
 .keep.new b{color:#ffd58a}
 
 /* the works: the operating decision inside its building (lib/engine/works.ts) */
-.works{border:1px solid var(--line,#839dc344);border-radius:14px;padding:14px;margin:10px 0;display:grid;gap:6px;background:#829ac10b}.works small{color:#ffc466}.works b{font-size:18px}.works p{margin:0}.works.trouble{border-color:#e0a25a}.works .works-bad{color:#ffca72}.btn.works-chip{border-color:#e0a25a;color:#ffca72}
+.works{border:1px solid var(--line,#839dc344);border-radius:14px;padding:14px;margin:10px 0;display:grid;gap:6px;background:#829ac10b}.works small{color:#ffc466}.works b{font-size:18px}.works p{margin:0}.works.trouble,.works.short{border-color:#e0a25a}.works .works-bad{color:#ffca72}.btn.works-chip{border-color:#e0a25a;color:#ffca72}
 .now-item .now-two{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
