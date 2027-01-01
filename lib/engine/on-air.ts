@@ -8,7 +8,14 @@ const shows = {
 } as const
 
 const slots=(s:any,capacity:number)=>Math.max(0,Math.floor(capacity-s.users))
+/* Two different limits: room for more customers, and how many the team can take on. The card used to give only the
+   first ("12,075 free slots"), and the promise was then settled on the second (27 of 129). */
+const limits=(s:any,capacity:number,p:any,unit:string)=>{
+  const r=airReadiness({...s,broadcast:{...p,stage:'booked'}},capacity)!
+  return `There is room for ${r.free.toLocaleString('en-IN')} more customers, and the team as it stands can take on ${r.team.toLocaleString('en-IN')} ${unit} from the show`
+}
 const facilities:Record<string,string>={qcom:'farm',food:'wh',upi:'shield',saas:'lab',edtech:'hub'}
+const leadFor=(s:any,role:string)=>s.ppl?.find((v:any)=>v.role===role)||s.ppl?.[0]
 export function canBook(s:any){
   return (s.country||'in')==='in' && Object.prototype.hasOwnProperty.call(shows,s.sector) && !s.listed && s.users>=100 &&
     s.mi>=4 && s.morale>=35 && (!s.broadcast || ['passed','reviewed'].includes(s.broadcast.stage) ||
@@ -35,8 +42,9 @@ export function onAir(s:any, capacity:number, name=(t:string)=>t):any {
   if(!p){
     if(mi<4 || s.users<100 || s.morale<35) return
     const pilot=Math.ceil(s.users*.04)
+    const now=limits(s,capacity,{promise:pilot,pilot,pid:leadFor(s,role)?.id,role,facility:facilities[s.sector]},unit)
     return {title:host+' • On the record',fix:true,
-      text:`“You say you can ${pitch}. How many ${unit} can you take in ${s.city}?” A stronger ${name(facilities[s.sector])} can take more bookings. The recording overlaps with a family dinner. You have ${slots(s,capacity)} free slots right now.`,
+      text:`“You say you can ${pitch}. How many ${unit} can you take in ${s.city}?” A stronger ${name(facilities[s.sector])} can take more bookings. The recording overlaps with a family dinner. ${now}.`,
       c:[
         {l:`Promise a pilot of ${pilot}`,x:'air:pilot',target:pilot,fx:{hype:2},t:'You record a short segment and make dinner. The host will check back in two months.'},
         {l:`Go live for ${pilot*3}`,x:'air:live',target:pilot*3,fx:{hype:6,morale:-3},t:'You miss dinner. The team stays late to plan for triple the volume. In two months the host will ask for proof.'},
@@ -47,7 +55,7 @@ export function onAir(s:any, capacity:number, name=(t:string)=>t):any {
   const big=p.promise===p.pilot*3
   const lead=s.ppl?.find((v:any)=>v.id===p.pid)
   return {title:host+' • The follow-up',fix:true,
-    text:`“You promised ${p.promise} ${unit}. ${rival} is taking names today. What can listeners book?” ${lead?.n||'Your team'} reports ${slots(s,capacity)} free slots. You have one month to deliver. Extra ${team}, supervised AI or a ${name(p.facility)} upgrade can help.`,
+    text:`“You promised ${p.promise} ${unit}. ${rival} is taking names today. What can listeners book?” ${lead?.n||'Your team'} has checked. ${limits(s,capacity,p,unit)}. You have one month to deliver. Extra ${team}, supervised AI or a ${name(p.facility)} upgrade can help.`,
     c:[{l:`Keep my word • ${p.promise}`,x:'air:keep',target:p.promise,fx:{},t:'The booking link is live. Check the results next month.'},
       {l:big?`Cut back to ${p.pilot}`:`Open all ${p.pilot*3} slots`,airChallenge:true,fx:{},t:"The host asks about the change.",target:big?p.pilot:p.pilot*3}]}
 }
@@ -56,7 +64,7 @@ export function challenge(s:any,target:number,capacity:number){
   const p=s.broadcast
   const more=target>p.promise
   return {title:'“What changed?”',fix:true,
-    text:`“You told our listeners ${p.promise}. Now you’re saying ${target}. Why should they trust that number?” You had ${p.free} free slots on recording day. Today you have ${slots(s,capacity)}.`,
+    text:`“You told our listeners ${p.promise}. Now you’re saying ${target}. Why should they trust that number?” ${limits(s,capacity,p,shows[s.sector as keyof typeof shows][4])}.`,
     c:[{l:`Share the numbers and revise to ${target}`,x:'air:revise',target,fx:{hype:-2},t:'The host pins your correction. You have one month to deliver.'},
       {l:`Stand by the original ${p.promise}`,x:'air:keep',target:p.promise,fx:{},t:'The original offer stands. Bookings close next month.'},
       {l:'Dodge the question',x:'air:dodge',target,fx:{hype:3,boardConf:-2,morale:more?-3:-1},t:'The clip spreads. Your team has a month to make the new number work.'}]}
@@ -72,7 +80,7 @@ export function recordAir(s:any,c:any,capacity:number){
   }
   if(!s.broadcast){
     const role=shows[s.sector as keyof typeof shows][2]
-    const lead=s.ppl?.find((v:any)=>v.role===role)||s.ppl?.[0]
+    const lead=leadFor(s,role)
     s.broadcast={stage:'booked',at:mi,promise:c.target,pilot:c.x==='air:live'?c.target/3:c.target,
       pid:lead?.id,free:slots(s,capacity),city:s.city,role,facility:facilities[s.sector]}
     return

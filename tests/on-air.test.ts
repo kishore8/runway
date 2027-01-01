@@ -64,3 +64,22 @@ test('building and recruitment quotes follow annual prices',()=>{
   s.infl=1.1
   assert.deepEqual([E.cost('farm',1),E.cost('farm',2),E.hireCost('ops')],first.map(x=>Math.round(x*1.1)))
 })
+
+/* A playtest on 1 January 2027: the card said 12,075 free slots, 129 were promised and 27 were delivered. */
+test('the card gives both limits, and the promise is settled on the numbers it gave',()=>{
+  const s=company('saas')
+  Object.assign(s,{users:1075,staff:{},ppl:[]})
+  const card=onAir(s,13150)
+  assert.match(card.text,/room for 12,075 more customers/)
+  assert.doesNotMatch(card.text,/free slots/)
+  const said=Number(/take on ([\d,]+) migrations/.exec(card.text)![1].replace(/,/g,''))
+  recordAir(s,card.c[1],13150)
+  assert.equal(s.broadcast.promise,129)
+  s.mi+=2
+  const back=onAir(s,13150)
+  assert.match(back.text,new RegExp('take on '+said+' migrations'))
+  recordAir(s,back.c[0],13150)
+  s.mi++
+  assert.equal(settleAir(s,13150)!.served,said)
+  assert.equal(said,27)
+})
