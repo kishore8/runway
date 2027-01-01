@@ -9,6 +9,7 @@ import * as Year from '../founder-year.ts';
 import * as Industry from '../industry.ts';
 import * as Works from '../works.ts';
 import * as Live from '../live-store.ts';
+import * as Charge from '../in-charge.ts';
 import { OPS } from '../ops.ts';
 import {
   ARCH,
@@ -111,7 +112,9 @@ export function mandateInfo() {
         .filter(([k]) => k !== m.key)
         .map(([, v]: any) => v.pid),
     );
-    const eligible = (S.ppl || []).filter((p: any) => qualified(p, m) && !busy.has(p.id));
+    const eligible = (S.ppl || []).filter(
+      (p: any) => qualified(p, m) && !busy.has(p.id) && p.id !== S.industry?.charge?.pid,
+    );
     const lead = active ? eligible.find((p: any) => p.id === seat.pid) : eligible[0];
     return {
       key: m.key,
@@ -143,6 +146,7 @@ export function delegate(a: any) {
   if (!m || !Number.isInteger(a.budget) || a.budget < 1 || a.budget > 1e9 || a.i !== S.mi) return 'invalid order';
   const p = (S.ppl || []).find((p: any) => p.id === a.t && qualified(p, m));
   if (!p) return 'lead unavailable';
+  if (S.industry?.charge?.pid === p.id) return no(p.n + ' is in charge of the works. Take them off that first.');
   const held = seatsForWrite();
   if (Object.entries(held).some(([k, v]: any) => k !== m.key && v.pid === p.id)) return 'already leading';
   held[m.key] = { pid: p.id, key: m.key, budget: a.budget, from: S.mi + 1, name: p.n };
@@ -236,7 +240,7 @@ export function industryInfo(district = 0) {
     districts: [0, 1, 2].map((k) => Industry.marketFocus(x, k)),
     local: order?.local || Industry.localMarket(x),
     last: history?.last,
-    active: order ? { order, result: Industry.forecast(x, order, history.last) } : null,
+    active: order ? { order, result: led(Industry.forecast(x, order, history.last), order.month) } : null,
     options: order
       ? []
       : sector.choices.map((c) => {
@@ -244,7 +248,7 @@ export function industryInfo(district = 0) {
           return {
             ...q,
             detail: c.detail,
-            result: Industry.forecast(x, q, history?.last),
+            result: led(Industry.forecast(x, q, history?.last), q.month),
             lock: Industry.lock(x, c.id, history?.last),
           };
         }),
@@ -467,11 +471,102 @@ export function storeMind() {
   }
   log(seat.note);
 }
+/* ---- a named person in charge of the works (../in-charge.ts) ---- */
+/** The person in charge and how long they have been, as of a month. Null with nobody, or once they have left. */
+function chargeAt(month: number): (Charge.Who & { pid: string; from: number }) | null {
+  const c = S.industry?.charge;
+  if (!c || month < c.from) return null;
+  const p = (S.ppl || []).find((p: any) => p.id === c.pid && !p.gone);
+  return p && Charge.can(p.tr)
+    ? { pid: p.id, n: p.n, tr: p.tr, trust: p.trust ?? 50, months: month - c.from, from: c.from }
+    : null;
+}
+/** A month's result with the person in charge's part in it. The forecast shown and the month settled both pass through here. */
+function led<R extends { users: number; debt: number; sales: number; summary: string }>(
+  r: R,
+  month: number,
+): R & { morale?: number } {
+  const w = chargeAt(month),
+    t = w && Charge.tilt(r, w, money);
+  if (!t) return r;
+  return {
+    ...r,
+    users: r.users + t.users,
+    debt: r.debt + t.debt,
+    sales: r.sales + t.sales,
+    morale: t.morale,
+    summary: r.summary + ' · ' + t.note,
+  };
+}
+/** Why this person cannot be put in charge, or ''. */
+function chargeLock(p: any): string {
+  if (!Charge.can(p.tr)) return 'Has their own part in the company';
+  if (Object.values(heldSeats()).some((v: any) => v.pid === p.id)) return 'Acting as an executive';
+  const city = Object.keys(S.leads || {}).find((c) => S.leads[c] === p.id);
+  if (city) return 'Leading ' + city;
+  return '';
+}
+/** Who is in charge of the works and who could be. Null where the company has no works yet. */
+export function chargeInfo() {
+  if (!S?.clim || S.phase !== 'hq' || !Industry.config(S.sector)) return null;
+  const c = S.industry?.charge,
+    now = chargeAt(S.mi),
+    row = (p: any, months: number) => ({
+      pid: p.id,
+      name: p.n,
+      tr: p.tr,
+      trust: p.trust ?? 50,
+      ...Charge.STYLE[p.tr as Charge.Trait],
+      /** how much of what they can give they give now: 1, 0.5 or 0 by trust, a quarter more once seasoned */
+      heart: Charge.heart(p.trust ?? 50, months),
+    });
+  const holder = c && (S.ppl || []).find((p: any) => p.id === c.pid && !p.gone);
+  return {
+    /** the month someone put in charge now would start: this one, unless its plan is already booked */
+    from: S.industry?.order ? S.mi + 1 : S.mi,
+    seasoned: Charge.SEASONED,
+    holder:
+      holder && c
+        ? {
+            ...row(holder, Math.max(0, S.mi - c.from)),
+            from: c.from,
+            months: Math.max(0, S.mi - c.from),
+            started: !!now,
+          }
+        : null,
+    people: (S.ppl || [])
+      .filter((p: any) => !p.gone && p.id !== holder?.id)
+      .map((p: any) => ({
+        ...(Charge.can(p.tr) ? row(p, 0) : { pid: p.id, name: p.n, tr: p.tr, trust: p.trust ?? 50 }),
+        lock: chargeLock(p),
+      })),
+  };
+}
+/** { id: a person } puts them in charge of the works; with no id, takes whoever is there off it. */
+export function inCharge(a: any) {
+  if (S.phase !== 'hq' || !S.clim || !Industry.config(S.sector)) return 'not here';
+  const c = S.industry?.charge;
+  if (!a.id) {
+    if (!c) return 'nobody is in charge';
+    const { charge, ...rest } = S.industry;
+    S.industry = rest;
+    log(c.name + ' is no longer in charge of the works.');
+    return;
+  }
+  const p = (S.ppl || []).find((p: any) => p.id === a.id && !p.gone);
+  if (!p) return 'no such person';
+  if (c?.pid === p.id) return no(p.n + ' is already in charge.');
+  const lock = chargeLock(p);
+  if (lock) return no(p.n + ': ' + lock.toLowerCase() + '.');
+  const from = S.industry?.order ? S.mi + 1 : S.mi;
+  S.industry = { ...S.industry, charge: { pid: p.id, name: p.n, from } };
+  log(p.n + ' is in charge of the works' + (from > S.mi ? ' from next month.' : '.'));
+}
 export function industryClose() {
   const history = S.industry,
     order = history?.order;
   if (!order || S.phase !== 'hq' || order.month >= S.mi) return;
-  const result = Industry.forecast(industryInputs(), order, history.last);
+  const result = led(Industry.forecast(industryInputs(), order, history.last), order.month);
   // Six months after a career decision, a trusted lead can rescue one troubled delivery.
   const lead = (S.ppl || []).find(
     (p: any) => p.career?.stage === 'lead' && p.trust >= 70 && !p.career.rescue && S.mi >= p.career.at + 6,
@@ -490,8 +585,13 @@ export function industryClose() {
   }
   history.last = { ...result, fee: order.fee, label: order.label, local: order.local, district: order.district };
   delete history.order;
+  if (history.charge && !(S.ppl || []).some((p: any) => p.id === history.charge.pid && !p.gone)) {
+    log(history.charge.name + ' has left. Nobody is in charge of the works.');
+    delete history.charge;
+  }
   S.users += result.users;
   S.opsDebt = Math.max(0, (S.opsDebt || 0) + result.debt);
+  if (result.morale) apply({ morale: result.morale });
   S.cash += IN(result.sales, 'sale', order.label);
   S.fin.cur.sale = (S.fin.cur.sale || 0) + result.sales;
   const change = (result.users > 0 ? '+' : '') + fmt(result.users);
