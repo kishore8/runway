@@ -113,6 +113,8 @@ export type Person = {
   used?: number;
   gone?: any;
   lastGarageMonth?: number;
+  /** the month they were first made a branch city's lead: the trust that brings is given once */
+  led?: number;
 };
 
 /** Every key each list's elements may hold, for checking saved games against the types above
@@ -164,6 +166,7 @@ export const KEYS = {
     'used',
     'gone',
     'lastGarageMonth',
+    'led',
   ],
 } as const satisfies {
   b: readonly (keyof Building)[];
