@@ -55,6 +55,8 @@ function FUNDAMENTALS(c: any): boolean {
 function smartPick(cs: any[], allowed: number[]): number {
   if (PICK) { const al = allowed.filter((j) => cs[j] && !cs[j].shut && !cs[j].sell && !cs[j].pe); if (al.length) { const i = PICK(cs, al, NOW); if (i >= 0) return i; } }
   const X = E as any; let best = -1, bs = -9;
+  /* two people asking for the year (big-thing.ts): a careful founder gives it to the one whose work rests on what the company is better at, when there is money for it. BIG=0 never does. */
+  if (cs.some((c) => c?.x?.startsWith?.('big:go:'))) { const no = cs.findIndex((c) => c?.x?.startsWith?.('big:none')); if (process.env.BIG === '0') return no; let rw = 0; try { rw = E.runwayM(); } catch { /* no costs yet */ } return rw >= 9 ? X._big.better(cs) : no; }
   for (const j of allowed) { const c = cs[j]; if (!c || c.shut || c.sell || c.pe || c.loan) continue; /* the card shows no chance and no label for one (docs/hard-choices.md), so the bot does what a founder must: it reads the part of the company the gamble rests on, and calls it likely or a long shot from that */ const o = c.odds ? { p: FUNDAMENTALS(c) ? .7 : .32 } : null; let sc = o ? (o.p >= 0.6 ? 1 + o.p : o.p - 0.5) : 1.5; /* a careful founder also reads the price: a sure thing that costs more than 8% of the bank balance loses to a free safe choice */ if (process.env.BOT_COST !== '0' && !o && c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, CASH) * 0.08) sc = 1.2; if (sc > bs) { bs = sc; best = j; } }
   return best;
 }

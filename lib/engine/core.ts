@@ -17101,7 +17101,8 @@ export { customerTrouble, fortnightInfo };
 export { headInfo } from './systems/office-heads.ts';
 export { aimInfo } from './systems/ambition.ts';
 export { bigInfo } from './systems/big-thing.ts';
-export const _big = { month: () => bigMonth() };
+/** For tests and the simulated players. */
+export const _big = { month: () => bigMonth(), better: (c: any[]) => bigBetter(c) };
 export { betweenInfo } from './systems/rivalry.ts';
 export { prioInfo } from './systems/priority.ts';
 /* buying a rival: its customers move over across months, and how many stay depends on the company (merger.ts) */
@@ -18316,7 +18317,7 @@ const turfMonth = () => inStream('turf', turfMonth__),
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
 import { headMakes, headsMonth, officeHead } from './systems/office-heads.ts';
 import { aimAct, aimMonth, aimWorth } from './systems/ambition.ts';
-import { bigAnswer, bigMonth, bigStop, bigWorth } from './systems/big-thing.ts';
+import { bigAnswer, bigBetter, bigMonth, bigStop, bigWorth } from './systems/big-thing.ts';
 import { answered, cameBack } from './systems/came-back.ts';
 import { learns, prioAct, prioMonth, prioWorth } from './systems/priority.ts';
 import { pactAct, pactMonth, pactWorth, rivalEar, rivalPrice } from './systems/rivalry.ts';
@@ -18719,8 +18720,9 @@ function endlessChoice(c: any) {
       no = Math.floor(st('ops') * 0.25),
       n = ns + no;
     if (n) {
-      S.staff.sup -= ns;
-      S.staff.ops -= no;
+      /* a company with nobody in operations has no count to take from: it became NaN and the headcount with it */
+      S.staff.sup = st('sup') - ns;
+      S.staff.ops = st('ops') - no;
       const sev = 2 * (ns * roleSal('sup') + no * roleSal('ops'));
       S.cash = SETC(Math.max(0, S.cash - sev), 'salary', 'Severance: roles taken over by AI agents');
       log(

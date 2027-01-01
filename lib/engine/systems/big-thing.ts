@@ -136,3 +136,8 @@ export function bigStop() {
   if (!S.big) return 'nothing to stop';
   finish('stopped');
 }
+/** For the simulated players: which of the two rests on what the company is better at. */
+export function bigBetter(c: any[]): number {
+  const f = facts(), of = (o: any) => { const [, t, k] = String(o?.x || '').split(':'); return t === 'go' && Big.isKind(k) ? f[Big.BIG[k].rests[0]] + f[Big.BIG[k].rests[1]] : -1; };
+  return c.reduce((b, o, i) => (of(o) > of(c[b]) ? i : b), 0);
+}
