@@ -3194,7 +3194,7 @@ export function cityTeams(state?: any) {
 const salCut = () => (S.salCut && (S.mi || 0) < S.salCut.until ? 1 - S.salCut.p : 1) * aimWorth('pay');
 const payroll = () =>
   Math.round(
-    (Object.keys(ROLES).reduce((a, r) => a + st(r) * roleSal(r), 0) * cityMul('sal') + staffCost()) *
+    (Object.keys(ROLES).reduce((a, r) => a + st(r) * roleSal(r), 0) * cityMul('sal') + staffCost() + execPay()) *
       salCut() *
       (S.infl || 1),
   ) + aiCost();
@@ -3209,13 +3209,20 @@ export function payrollInfo(state?: any) {
     ai = aiCost(),
     total = payroll(),
     sn = staffN();
+  if (execs())
+    rows.push({
+      r: 'exec',
+      n: 'Leaders from outside',
+      k: execs(),
+      amt: Math.round(execPay() * salCut() * (S.infl || 1)),
+    });
   return {
     rows,
     staff: { k: sn, amt: Math.max(0, total - ai - rows.reduce((a, x) => a + x.amt, 0)) },
     ai,
     total,
     heads: heads(),
-    people: heads() + sn,
+    people: heads() + execs() + sn,
   };
 }
 const finM = () => (st('cfo') ? 1.2 : 1) * (1 + 0.025 * st('fin')) * clim().fm;
@@ -11307,7 +11314,7 @@ function hire(r: any, cx: any) {
 }
 /* Most staff are anonymous. Only remove a named employee when they leave
    explicitly or when the remaining headcount cannot include them all. */
-function detachPerson(p: any) {
+export function detachPerson(p: any) {
   const transfer = Referrals.handover(S, p);
   if (transfer) {
     log(transfer, 'bad');
@@ -11336,7 +11343,7 @@ function removeStaff(r: any, city?: string, person?: any) {
         : null;
   if (branch) S.place[branch][r]--;
   S.staff[r]--;
-  const named = (S.ppl || []).filter((p: any) => p.role === r);
+  const named = (S.ppl || []).filter((p: any) => p.role === r && !p.exec);
   while (named.length > st(r)) detachPerson(named.pop());
 }
 function fire(r: any, cx: any) {
@@ -17647,7 +17654,8 @@ function personLeave(p: any) {
   } else if (p.role === 'cofounder') {
     detachPerson(p);
     S.cofLeft = 1;
-  } else removeStaff(p.role, undefined, p);
+  } else if (p.exec) detachPerson(p);
+  else removeStaff(p.role, undefined, p);
   log(`${p.n} has left ${S.co}.`, 'bad');
   /* the moment on screen: for a co-founder, and for anybody who had been here a year */
   const here = Math.max(0, (S.mi || 0) - (p.mi ?? S.mi ?? 0));
@@ -17665,13 +17673,13 @@ function personLeave(p: any) {
 /* Someone with a name leaving is a letter in the inbox, a page in the company story and a line that stays on the people
    page (rules in farewell.ts). It is written from what the save holds about them: their months here, what they
    remember, the promise kept or broken, the rival they joined. */
-function sayGoodbye(p: any) {
+export function sayGoodbye(p: any) {
   if (!S.clim || !p || !p.n) return;
   const mi = S.mi || 0,
     left = S.lastDefection && S.lastDefection.n === p.n && S.lastDefection.mi === mi ? S.lastDefection.rival : null;
   const f = Farewell.farewell({
     name: p.n,
-    roleName: p.role === 'cofounder' ? 'Co-founder' : rn(p.role),
+    roleName: p.role === 'cofounder' ? 'Co-founder' : p.exec || rn(p.role),
     company: S.co,
     joinedMi: p.mi ?? mi,
     nowMi: mi,
@@ -17930,7 +17938,7 @@ export function peopleInfo(state?: any) {
       id: p.id,
       n: p.n,
       role: p.role,
-      roleName: p.role === 'cofounder' ? 'Co-founder' : rn(p.role),
+      roleName: p.role === 'cofounder' ? 'Co-founder' : p.exec || rn(p.role),
       bond: p.role === 'cofounder' ? Bond.LINE[Bond.stance(p.trust ?? 60)] : '',
       tr: p.tr,
       trust: Math.round(p.trust ?? 50),
@@ -18125,6 +18133,8 @@ const turfMonth = () => inStream('turf', turfMonth__),
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
 import { headMakes, headsMonth, officeHead } from './systems/office-heads.ts';
 import { aimAct, aimMonth, aimWorth } from './systems/ambition.ts';
+import { execPay, execs, seat, tableMonth } from './systems/leadership.ts';
+export { tableInfo } from './systems/leadership.ts';
 import {
   delegate,
   delegateMonth,
@@ -18312,6 +18322,7 @@ function climStep() {
   paidMonth();
   headsMonth();
   aimMonth();
+  tableMonth();
   towerStep();
   standingBudget();
   standingStep();
@@ -19378,6 +19389,7 @@ const ACTIONS = {
   inCharge,
   officeHead,
   ambition: (a: any) => aimAct(a),
+  seat,
   financeRule,
   orders: setOrders,
   delegate,

@@ -46,6 +46,8 @@ One of these is close to a roll on the player: **a rival's raid** (`raid__`). It
 
 Names, faces and the order of a list: the first buyer's name, a cameo, a successor's name and age, a merged company's name, which questions an investor asks and in what order, how long a reply or a callback takes to arrive (`reach`, `msg`, `cbNote`), an album id.
 
+Who is free for a seat at the leadership table (`seatDraw`, 1 January 2027) is drawn from the company's own name: their name, pay, temper and what they believe. It decides who the founder can choose between, never how a choice turns out, and the same two are free for the whole quarter.
+
 Three things the script reports are not chance at all: `ctxFx` uses a local function called `rnd` that rounds, `sector-profile.ts` defines its own `hash`, and `launchOdds` reads a figure named `rnd` that is the company's research strength.
 
 ## 2. Does a choice ignore a prior commitment?
