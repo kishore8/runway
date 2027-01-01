@@ -839,3 +839,21 @@ body.stage #below .referral-actions [data-act=next]{position:static;box-shadow:0
  .rw-trail li:nth-child(3){animation-delay:.92s}
  @keyframes rwChapter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 }
+
+/* the leadership table (lib/client/leadership-screen.ts) */
+.ltable{display:grid;gap:12px;margin-bottom:20px}
+.ltable>h3,.ltable p{margin:0}
+.lt-seat{border:1px solid #415675;border-radius:12px;padding:14px;display:grid;gap:8px}
+.lt-seat>header{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.lt-seat>header b{color:#ffcd8b}
+.lt-seat>header span,.lt-who span{font-size:14px;color:#b9cbe0}
+.lt-said{font-style:italic}
+.lt-seat .btn,.lt-row .btn{min-height:44px;height:auto;white-space:normal;justify-self:start}
+.lt-fill>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.lt-cand{border-top:1px solid #405575;padding-block:12px;display:grid;gap:6px}
+.lt-row{border-radius:12px;background:#10223a;color:#eaf2ff;padding:14px;display:grid;gap:8px}
+.lt-row i{display:block;height:8px;border-radius:4px;background:#31445f;overflow:hidden}
+.lt-row em{display:block;height:100%;background:#ffbb55}
+.lt-row.odds em{background:#ff7b6b}
+.lt-row .row{flex-wrap:wrap}
+.lt-off{color:#ff9a8c}
