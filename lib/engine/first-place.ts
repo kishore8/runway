@@ -72,4 +72,6 @@ const ANYWHERE: [Place, Place, Place] = [
   p('Market road', 2, 0, 10, 0, 'Put your name where customers walk past every morning.', 'Someone stopped to read your sign before you even opened.', 'Someone saw your sign on Market road'),
 ];
 /** By sector first, then by the kind of business. */
+/** A founder who paid for a first address is not working from a free room, so no story may say that they are. */
+export const paidPlace = (s: any): boolean => (s?.workplace?.site || 0) > 0;
 export const placesFor = (sector: string, arch: string, india = true) => (india ? PLACES[sector] || PLACES[arch] || PLACES.software : ANYWHERE);

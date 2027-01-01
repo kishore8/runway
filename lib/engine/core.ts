@@ -95,7 +95,7 @@ import { objection } from './offer-fit.ts';
 import * as Stale from './stale-offers.ts';
 import * as Link from './link.ts';
 import { concerns, costMul, reaches, shockCard, type Shock } from './shock.ts';
-import { placesFor } from './first-place.ts';
+import { paidPlace, placesFor } from './first-place.ts';
 import { leads as deckLeads, type Lead } from './deck-lead.ts';
 import { missingSides, type Seen as OptionSeen } from './opportunity.ts';
 import * as NV from './nerve.ts';
@@ -956,7 +956,7 @@ const G: any[] = [
   },
   {
     id: 'cowork',
-    when: (S: any) => !(S.flags && S.flags.office),
+    when: (S: any) => !(S.flags && S.flags.office) && !paidPlace(S),
     title: 'Out of the spare room?',
     text: 'A co-working space offers six desks for ₹60k a month.',
     c: [
@@ -6447,7 +6447,7 @@ function garagePos(): GarageFit.Pos {
     morale: S.morale,
     team: S.team || 0,
     cof: S.flags?.priya === 'cofounder',
-    office: !!S.flags?.office || (S.workplace?.site || 0) > 0,
+    office: !!S.flags?.office || paidPlace(S),
     investors:
       !!S.listed ||
       (S.cap || []).some((x: any) => x.kind === 'inv') ||

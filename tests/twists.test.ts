@@ -51,3 +51,18 @@ test('the first-customer favour fits any business, not only software', async () 
   const c = JSON.stringify(arcs.find((a: any) => a.id === 'tw_client1'));
   assert.ok(!/custom feature|cheaper tool/.test(c), 'software words in a story that also reaches food and goods businesses');
 });
+
+/* A playtest on 1 January 2027: the founder paid for a desk in a co-working space, and months later the uncle took back a room they had never used. */
+test('a founder who paid for a first address is never told a free room is going, or asked to leave a spare one', () => {
+  const at = (site: any) => ({ clim: {}, twists: ['officespace'], mi: 10, flags: {}, workplace: { unit: 1000, site, opened: true } });
+  let st: any = at(0);
+  const [ev] = twistArcs({ S: () => st, fl: (k: string) => st.flags[k] } as any).filter((e: any) => e.id === 'tw_office1');
+  const cw = E.cardById('cowork') as any;
+  assert.equal(ev.when(), true, 'the free room can still be taken back');
+  assert.equal(cw.when(st), true);
+  for (const site of [1, 2]) {
+    st = at(site);
+    assert.equal(ev.when(), false);
+    assert.equal(cw.when(st), false);
+  }
+});

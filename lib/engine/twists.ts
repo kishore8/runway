@@ -8,6 +8,8 @@
  * fx keys follow core.ts: cash (game units), cashPct, users, usersPct, hype, morale, own.
  * `not` lists backgrounds a twist would not make sense for.
  */
+import { paidPlace } from './first-place.ts';
+
 export const TWISTS: Record<string, any> = {
   loan: {
     n: 'A personal loan', start: { cashPct: 30, morale: -3 },
@@ -145,7 +147,7 @@ export function twistArcs(G: any) {
         { l: 'Pay half, promise the rest', fx: { cashPct: -4, morale: 2 }, t: 'Your mother says it is enough. You know it is not.' },
         { l: 'Explain you cannot right now', fx: { morale: -8 }, t: 'Your father takes a loan. Nobody mentions it at dinner.' }] },
 
-    { id: 'tw_office1', arc: ['The room above the shop', 1, 1], when: () => has('officespace') && mi() >= 8 && mi() <= 16 && !(S().flags && S().flags.office),
+    { id: 'tw_office1', arc: ['The room above the shop', 1, 1], when: () => has('officespace') && mi() >= 8 && mi() <= 16 && !(S().flags && S().flags.office) && !paidPlace(S()),
       title: 'Your uncle needs the room back',
       // told as text, not as a line from 'dad': family speakers are filtered out of arc cards, which left this card blank
       text: 'Your uncle is renting out the room above his shop. He says sorry. You have until the end of the month.',
