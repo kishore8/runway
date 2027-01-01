@@ -4224,7 +4224,8 @@ const prod = (b: any): any => {
         0.02 *
         l *
         Math.min(1, (0.5 + (st('rep') + agE('rep')) * rw('rep')) / l) *
-        bw('sales')) /
+        bw('sales') *
+        headMakes('sales')) /
       120;
     return { r, c: r * 120, u: '₹' };
   }
@@ -4234,7 +4235,8 @@ const prod = (b: any): any => {
         0.2 *
         l *
         (1 + 0.1 * st('mkt') * rw('mkt') + 0.05 * st('des') * rw('des')) *
-        bw('mkt')) /
+        bw('mkt') *
+        headMakes('mkt')) /
       120;
     return { r, c: r * 120, u: 'users' };
   }
@@ -16873,6 +16875,7 @@ export function founderTimeInfo() {
 }
 /* ---------- the founder's fortnight: half-days, booked teams, work that finishes on a day (rules in fortnight.ts, the company's side in systems/fortnight.ts) ---------- */
 export { customerTrouble, fortnightInfo };
+export { headInfo } from './systems/office-heads.ts';
 /* buying a rival: its customers move over across months, and how many stay depends on the company (merger.ts) */
 export { mergerInfo };
 export { cap as roomNow, fmt as fmtN };
@@ -18082,9 +18085,11 @@ const turfMonth = () => inStream('turf', turfMonth__),
   turfAct = (a: any) => inStream('turf', () => turfAct__(a)),
   founderMove = (a: any) => inStream('turf', () => founderMove__(a));
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
+import { headMakes, headsMonth, officeHead } from './systems/office-heads.ts';
 import {
   delegate,
   delegateMonth,
+  headsOffice,
   inCharge,
   industryClose,
   operate,
@@ -18266,6 +18271,7 @@ function opsApply(c: any, r: any, late: any) {
 }
 function climStep() {
   paidMonth();
+  headsMonth();
   towerStep();
   standingBudget();
   standingStep();
@@ -19316,6 +19322,7 @@ const ACTIONS = {
     if (!p) return 'bad person';
     /* Being trusted with a city lifts their trust in the founder once, the first time. It used to lift it every
        time, so making and unmaking a lead over and over bought trust for nothing. */
+    if (S.industry?.charge?.pid === p.id || headsOffice(p.id)) return no(p.n + ' already has a job to run.');
     const first = p.led == null && !Object.values(L).includes(p.id);
     for (const k in L) if (L[k] === p.id) delete L[k];
     L[c] = p.id;
@@ -19329,6 +19336,7 @@ const ACTIONS = {
   storeMove,
   storeMinder,
   inCharge,
+  officeHead,
   financeRule,
   orders: setOrders,
   delegate,

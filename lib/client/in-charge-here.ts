@@ -33,6 +33,41 @@ export type Info = {
   people: Row[];
 };
 type Kit = { esc: (s: any) => string };
+/** What the panel calls the job, and the move its buttons send. The works' own words unless told otherwise. */
+export type Job = {
+  title: string;
+  nobody: string;
+  /** when someone put in now would start, and what shows that they are there */
+  when: string;
+  shows: string;
+  waits: string;
+  act: string;
+  /** put before the person in what a button sends: which office it is */
+  key: string;
+  put: (name: string) => string;
+};
+const WORKS = (info: Info, month: number): Job => ({
+  title: 'In charge here',
+  nobody: 'Nobody. Each month’s result is the plan’s alone.',
+  when: info.from > month ? 'from next month, since this month’s plan is already booked' : 'from this month',
+  shows: 'The kind of person they are shows in every month’s result.',
+  waits: 'Starts next month: this month’s plan was already booked.',
+  act: 'inCharge',
+  key: '',
+  put: (name) => `Put ${name} in charge`,
+});
+/* The head of the sales office or of marketing (lib/engine/office-heads.ts). Their job covers every building of that
+   kind, so the panel says so in each of them. */
+export const headJob = (office: 'sales' | 'mkt', place: string): Job => ({
+  title: `Head of ${place}`,
+  nobody: 'Nobody. The building makes what its people make.',
+  when: 'and starts on the first of next month',
+  shows: `They run every ${place} the company has. Taken off before a month ends, they leave that month’s cost behind.`,
+  waits: 'Starts on the first of next month.',
+  act: 'officeHead',
+  key: office + '|',
+  put: (name) => `Put ${name} at the head`,
+});
 
 /** How much of what they can give a person gives, in words. `heart` is 0, 0.5 or 1, or a quarter more once seasoned. */
 export function heartWords(heart: number): string {
@@ -43,42 +78,42 @@ export function heartWords(heart: number): string {
 
 const months = (n: number) => (n === 1 ? '1 month' : n + ' months');
 
-export function chargeHere(info: Info | null | undefined, month: number, kit: Kit): string {
+export function chargeHere(info: Info | null | undefined, month: number, kit: Kit, as?: Job): string {
   if (!info) return '';
+  const job = as || WORKS(info, month);
   const { esc } = kit,
     h = info.holder,
     deal = (p: Row) =>
       `<p><i>Gives:</i> ${esc(p.give)} <span class="incharge-how">(${esc(heartWords(p.heart ?? 0))})</span></p><p><i>Costs:</i> ${esc(p.take)}</p>`,
     able = info.people.filter((p) => !p.lock && p.give),
     not = info.people.filter((p) => p.lock || !p.give);
-  const when = info.from > month ? 'from next month, since this month’s plan is already booked' : 'from this month';
   const holder = h
     ? `<div class="incharge-on"><b>${esc(h.name)}</b><span>${esc(h.n)}</span>${deal(h)}<p class="muted">${
         !h.started
-          ? 'Starts next month: this month’s plan was already booked.'
+          ? esc(job.waits)
           : h.months >= info.seasoned
             ? `${months(h.months)} in the job.`
             : h.months === 0
               ? `New in the job. Better at it after ${months(info.seasoned)}.`
               : `${months(h.months)} in the job. Better at it after ${info.seasoned}.`
-      }</p><button type="button" class="btn alt sm" data-act="inCharge" data-v="">Take ${esc(h.name)} off this</button></div>`
-    : `<p>Nobody. Each month’s result is the plan’s alone.</p>`;
+      }</p><button type="button" class="btn alt sm" data-act="${job.act}" data-v="${job.key}">Take ${esc(h.name)} off this</button></div>`
+    : `<p>${esc(job.nobody)}</p>`;
   const list = able.length
     ? `<ul>${able
         .map(
           (p) =>
-            `<li><b>${esc(p.name)}</b><span>${esc(p.n)}</span>${deal(p)}<button type="button" class="btn alt sm" data-act="inCharge" data-v="${esc(p.pid)}">Put ${esc(p.name)} in charge</button></li>`,
+            `<li><b>${esc(p.name)}</b><span>${esc(p.n)}</span>${deal(p)}<button type="button" class="btn alt sm" data-act="${job.act}" data-v="${job.key}${esc(p.pid)}">${esc(job.put(p.name))}</button></li>`,
         )
         .join('')}</ul>`
     : '';
   const others = not.length
     ? `<p class="muted">${not.map((p) => `${esc(p.name)}: ${esc((p.lock || 'cannot hold this').toLowerCase())}`).join(' · ')}</p>`
     : '';
-  const intro = `<p class="muted">Whoever is in charge stays until you take them off, ${when}. The kind of person they are shows in every month’s result.</p>`;
+  const intro = `<p class="muted">Whoever is in charge stays until you take them off, ${job.when}. ${esc(job.shows)}</p>`;
   const choose = !able.length
     ? others
     : h
       ? `<details><summary>Put someone else in charge</summary>${intro}${list}${others}</details>`
       : `${intro}${list}${others}`;
-  return `<section class="incharge" aria-label="In charge here"><small>In charge here</small>${holder}${choose}</section>`;
+  return `<section class="incharge" aria-label="${esc(job.title)}"><small>${esc(job.title)}</small>${holder}${choose}</section>`;
 }

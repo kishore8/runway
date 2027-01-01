@@ -12,6 +12,7 @@ import * as Live from '../live-store.ts';
 import * as Charge from '../in-charge.ts';
 import { OPS } from '../ops.ts';
 import {
+  bname,
   ARCH,
   IN,
   OUT,
@@ -100,6 +101,8 @@ function seatsForWrite() {
 }
 const qualified = (p: any, m: any) =>
   m.roles.includes(p.role) && st(p.role) > 0 && p.trust >= 60 && p.xp >= 6 && !p.gone;
+/** Is this person at the head of the sales office or of marketing (office-heads.ts)? */
+export const headsOffice = (id: string) => Object.values(S.heads || {}).some((h: any) => h?.pid === id);
 export function mandateInfo() {
   if (S.phase !== 'hq' || !Industry.config(S.sector)) return [];
   const held = heldSeats();
@@ -113,7 +116,7 @@ export function mandateInfo() {
         .map(([, v]: any) => v.pid),
     );
     const eligible = (S.ppl || []).filter(
-      (p: any) => qualified(p, m) && !busy.has(p.id) && p.id !== S.industry?.charge?.pid,
+      (p: any) => qualified(p, m) && !busy.has(p.id) && p.id !== S.industry?.charge?.pid && !headsOffice(p.id),
     );
     const lead = active ? eligible.find((p: any) => p.id === seat.pid) : eligible[0];
     return {
@@ -147,6 +150,7 @@ export function delegate(a: any) {
   const p = (S.ppl || []).find((p: any) => p.id === a.t && qualified(p, m));
   if (!p) return 'lead unavailable';
   if (S.industry?.charge?.pid === p.id) return no(p.n + ' is in charge of the works. Take them off that first.');
+  if (headsOffice(p.id)) return no(p.n + ' is at the head of an office. Take them off that first.');
   const held = seatsForWrite();
   if (Object.entries(held).some(([k, v]: any) => k !== m.key && v.pid === p.id)) return 'already leading';
   held[m.key] = { pid: p.id, key: m.key, budget: a.budget, from: S.mi + 1, name: p.n };
@@ -498,12 +502,16 @@ function led<R extends { users: number; debt: number; sales: number; summary: st
     summary: r.summary + ' · ' + t.note,
   };
 }
-/** Why this person cannot be put in charge, or ''. */
-function chargeLock(p: any): string {
+/** Why this person cannot be given standing work, or ''. One person, one job: the works, an executive's seat, a branch
+    city, or the head of the sales office or marketing (office-heads.ts). */
+export function jobLock(p: any): string {
   if (!Charge.can(p.tr)) return 'Has their own part in the company';
   if (Object.values(heldSeats()).some((v: any) => v.pid === p.id)) return 'Acting as an executive';
   const city = Object.keys(S.leads || {}).find((c) => S.leads[c] === p.id);
   if (city) return 'Leading ' + city;
+  if (S.industry?.charge?.pid === p.id) return 'In charge of the works';
+  const office = Object.keys(S.heads || {}).find((o) => S.heads[o]?.pid === p.id);
+  if (office) return 'At the head of ' + bname(office);
   return '';
 }
 /** Who is in charge of the works and who could be. Null where the company has no works yet. */
@@ -538,7 +546,7 @@ export function chargeInfo() {
       .filter((p: any) => !p.gone && p.id !== holder?.id)
       .map((p: any) => ({
         ...(Charge.can(p.tr) ? row(p, 0) : { pid: p.id, name: p.n, tr: p.tr, trust: p.trust ?? 50 }),
-        lock: chargeLock(p),
+        lock: jobLock(p),
       })),
   };
 }
@@ -556,7 +564,7 @@ export function inCharge(a: any) {
   const p = (S.ppl || []).find((p: any) => p.id === a.id && !p.gone);
   if (!p) return 'no such person';
   if (c?.pid === p.id) return no(p.n + ' is already in charge.');
-  const lock = chargeLock(p);
+  const lock = jobLock(p);
   if (lock) return no(p.n + ': ' + lock.toLowerCase() + '.');
   const from = S.industry?.order ? S.mi + 1 : S.mi;
   S.industry = { ...S.industry, charge: { pid: p.id, name: p.n, from } };

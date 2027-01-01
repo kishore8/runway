@@ -15,7 +15,7 @@ import { workplaceOf, stepToWork } from './workplace';
 import { fortnightPage, fortnightStrip } from './fortnight-screen';
 import { storeLive } from './store-screen';
 import { peopleAt, peopleHere } from './people-here';
-import { chargeHere } from './in-charge-here';
+import { chargeHere, headJob } from './in-charge-here';
 import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
 import { customersHere, troubleHere } from './customers-here';
 import { didAt, fortnightDone, fortnightHere, homeOf as fnHomeOf, waiting, workAt } from './fortnight-here';
@@ -5554,6 +5554,11 @@ function standingNow(): Record<string, { plot?: number | null }> {
       if (m.active && m.pid) out[String(m.pid)] = m.minds && works ? { plot: works.i } : {};
     const head = chargeNow();
     if (head) out[head.pid] = { plot: works ? works.i : null };
+    for (const t of ['sales', 'mkt']) {
+      const h = headNow(t),
+        at = h && S.b.find((b: any) => b.t === t && b.lvl > 0 && cityOf(b.i) === vcity());
+      if (h) out[h.pid] = { plot: at ? at.i : null };
+    }
   } catch {}
   return out;
 }
@@ -16437,7 +16442,8 @@ function whoHere(b: any) {
     minder = works && works.i === b.i && S.sector === 'qcom' ? storeMinderNow() : null,
     /* whoever is in charge of the works is shown at the works too, whatever their own job is (in-charge-here.ts) */
     head = !minder && works && works.i === b.i ? chargeNow() : null,
-    m = minder || head;
+    chief = b.lvl > 0 && !minder && !head ? headNow(b.t) : null,
+    m = minder || head || chief;
   if (m && !list.some((p) => p.id === m.pid)) {
     const p = (S.ppl || []).find((x: any) => x.id === m.pid && !x.gone);
     if (p) list.unshift({ id: p.id, n: p.n, role: p.role, trust: Math.round(p.trust ?? 50), tr: p.tr || '' });
@@ -16445,7 +16451,9 @@ function whoHere(b: any) {
   return peopleHere(
     list,
     { esc, job: rn },
-    m ? { pid: m.pid, what: minder ? 'Minding the shelves' : 'In charge here', note: m.note } : null,
+    m
+      ? { pid: m.pid, what: minder ? 'Minding the shelves' : chief ? 'At its head' : 'In charge here', note: m.note }
+      : null,
   );
 }
 /* Who is in charge of the works (lib/engine/in-charge.ts): inside that building, who holds the job, what each named
@@ -16462,6 +16470,24 @@ function chargeAt(b: any) {
   try {
     const works: any = E.worksInfo();
     return works && works.i === b.i ? chargeHere((E as any).chargeInfo(), S.mi, { esc }) : '';
+  } catch {
+    return '';
+  }
+}
+/* Who is at the head of the sales office or of marketing (lib/engine/office-heads.ts), inside each building of that
+   kind, in the same panel as the works. */
+function headNow(t: any): { pid: string; name: string; note: string } | null {
+  try {
+    const h: any = (E as any).headInfo(t)?.holder;
+    return h && h.started ? { pid: String(h.pid), name: h.name || '', note: h.n || '' } : null;
+  } catch {
+    return null;
+  }
+}
+function headAt(b: any) {
+  if (!b.lvl || (b.t !== 'sales' && b.t !== 'mkt')) return '';
+  try {
+    return chargeHere((E as any).headInfo(b.t), S.mi, { esc }, headJob(b.t, bname(b.t)));
   } catch {
     return '';
   }
@@ -16854,7 +16880,7 @@ function renderModal() {
       c = cost(b.t, n),
       p = b.lvl && !b.up ? prod(b) : null,
       mx = n > maxL(b.t, bc);
-    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${whoHere(b)}${chargeAt(b)}${troubleAt(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
+    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${whoHere(b)}${chargeAt(b)}${headAt(b)}${troubleAt(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
   ${b.lvl ? campusLink(Campus.projects.some((p) => p.site.includes(b.t)) ? b.t : '') : ''}
   ${b.t === 'hq' && !br ? referralCard() : ''}
   ${b.queued ? queuePanel() : !b.up && !mx && busy() >= S.builders ? '<p class="muted">Pay now to queue. Work starts with the next free crew.</p>' : ''}
@@ -19406,6 +19432,11 @@ const A: any = {
   },
   /* put a named person in charge of the works, or with no one named take whoever is there off it (operations.ts) */
   inCharge: (v: string) => send({ type: 'inCharge', ...(v ? { id: v } : {}) }),
+  /* the same for the head of the sales office or of marketing: which office, then who (office-heads.ts) */
+  officeHead: (v: string) => {
+    const [t, id] = v.split('|');
+    return send({ type: 'officeHead', t, ...(id ? { id } : {}) });
+  },
   /* let the acting COO mind the dark store during the month, or stop them (operations.ts, storeMind) */
   storeMinder: (v: string) => send({ type: 'storeMinder', on: v === '1' }),
   /* a move in the dark store in the middle of its month (lib/engine/live-store.ts) */
