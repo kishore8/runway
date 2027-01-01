@@ -104,6 +104,9 @@ import * as RS from './results.ts';
 import * as PV from './preview.ts';
 import * as TO from './tradeoffs.ts';
 import * as STANCE from './pitch-stance.ts';
+import * as Evidence from './evidence.ts';
+import { bidAct, bidPrice, bidTick } from './systems/bidding.ts';
+export { bidInfo } from './systems/bidding.ts';
 import * as GarageFit from './garage-fit.ts';
 import * as FirstRead from './mind/first-read.ts';
 import {
@@ -11464,11 +11467,55 @@ function pitchCtx() {
     }, null),
   };
 }
-function ownQs(generic: any, focus?: Parameters<typeof Partners.prioritise>[1]) {
-  const n = Math.max(3, generic.length);
-  let dyn: any = [];
+/** What the company can show an investor today (evidence.ts). */
+function evidenceNow(x: any): Evidence.Card[] {
+  const seats = Object.values(S.mandates || {}) as any[],
+    led = seats
+      .map((d) => ({ d, p: (S.ppl || []).find((p: any) => p.id === d.pid && !p.gone) }))
+      .filter((y): y is { d: any; p: any } => !!y.p && S.mi >= y.d.from)
+      .sort((a, b) => (b.p.trust ?? 50) - (a.p.trust ?? 50))[0],
+    top = (S.accts || []).slice().sort((a: any, b: any) => (b.share || 0) - (a.share || 0))[0],
+    last = lastM();
+  return Evidence.cards({
+    money,
+    U: x.U,
+    growth: mom(),
+    profit: last ? opNet(last) : 0,
+    rw: x.rw,
+    profitable: !!last && opNet(last) > 0,
+    churn: x.churn,
+    cac: x.cac,
+    ltv: x.ltv,
+    ltvcac: x.ltvcac,
+    heads: heads(),
+    leader: led
+      ? { n: led.p.n, title: String(led.d.key).toUpperCase(), trust: led.p.trust ?? 50, money: led.d.key === 'cfo' }
+      : null,
+    top: top ? { n: top.n, sat: top.sat ?? 60 } : null,
+    cities: S.cities || [],
+    led: S.turf ? Turf.count(S.turf, 'you') : 0,
+    disc: lev().disc || 0,
+    launched: '',
+    morale: S.morale,
+    years: Math.floor((S.mi || 0) / 12),
+  });
+}
+function ownQs(generic: any, focus?: Parameters<typeof Partners.prioritise>[1], by = '', want = 3) {
+  const n = want;
+  let dyn: any = [],
+    ctx: any = null;
+  const seen: Record<string, Evidence.Asked> = S.pqWas || {};
   try {
-    dyn = Partners.prioritise(pitchQs(pitchCtx()), focus);
+    ctx = pitchCtx();
+    /* a question somebody has asked before gives way to one nobody has, unless there is a figure to compare it with */
+    const all = pitchQs(ctx)
+      .map((q) => {
+        const was = seen[q.k],
+          then = was && (S.mi || 0) - was.mi >= 3 ? Evidence.again(q, was, ctx, dstr) : q;
+        return was && then === q ? { ...q, w: q.w - 4 * was.n } : then;
+      })
+      .sort((a, b) => b.w - a.w);
+    dyn = Partners.prioritise(all, focus);
   } catch (e) {
     dyn = [];
   }
@@ -11479,7 +11526,19 @@ function ownQs(generic: any, focus?: Parameters<typeof Partners.prioritise>[1]) 
   const fresh: any[] = dyn.filter((q: any) => !last.includes(q.k)),
     pickD = focus ? fresh.slice(0, n) : [...fresh, ...dyn.filter((q: any) => last.includes(q.k))].slice(0, n);
   S.pqLast = pickD.map((q) => q.k);
-  const mix = pickD.map((q) => {
+  if (ctx)
+    for (const q of pickD) {
+      const v = Evidence.figure(q.k, ctx);
+      S.pqWas = {
+        ...(S.pqWas || {}),
+        [q.k]: { mi: S.mi || 0, by: by || 'Another investor', n: (seen[q.k]?.n || 0) + 1, ...(v != null ? { v } : {}) },
+      };
+    }
+  let dealt: any[] = pickD;
+  try {
+    if (ctx && S.phase === 'hq') dealt = Evidence.deal(pickD, evidenceNow(ctx), focus);
+  } catch (e) {}
+  const mix = dealt.map((q) => {
     const a = q.a
       .map((x: any, i: any) => ({ x, k: hh('pqa' + q.k, i + (S.mi || 0)) }))
       .sort((p: any, r: any) => p.k - r.k)
@@ -11637,7 +11696,13 @@ export function pitchOutlook(i: number): STANCE.Outlook | null {
   const q = M.qs[M.step],
     k = q && q.a[i] && q.a[i][2];
   if (k !== 'plan' && k !== 'promise' && k !== 'bold') return null;
-  return STANCE.outlook(k, { s: pitchStrength(q), focus: M.partner?.focus, word: hv('promise'), morale: S.morale });
+  const shown = q.a[i][3];
+  return STANCE.outlook(k, {
+    s: k === 'plan' && typeof shown === 'number' ? shown : pitchStrength(q),
+    focus: M.partner?.focus,
+    word: hv('promise'),
+    morale: S.morale,
+  });
 }
 /* the meeting worked: promises made in it are remembered, and the weak spots you admitted are in the price */
 function investorNumbers() {
@@ -12236,7 +12301,14 @@ function partnerPitch__(x: any) {
     asked = S.fr.askedQ || [],
     gen = [...QS, ...(LOC() ? LOC().qs : [])].filter(indOK),
     genF = gen.filter((q: any) => !asked.includes(q.k)),
-    qs = ownQs((genF.length >= 3 ? genF : gen).sort(() => rng() - 0.5).slice(0, 3), partner?.focus);
+    /* the first meeting of a round is the long one; the others have read its notes */
+    later = S.fr.inv.filter((y: any) => y.pitched).length > 1,
+    qs = ownQs(
+      (genF.length >= 3 ? genF : gen).sort(() => rng() - 0.5).slice(0, 3),
+      partner?.focus,
+      inv.n,
+      later ? 2 : 3,
+    );
   if (partner) for (const q of qs) if (q.k === 'own_use') q.q = Partners.spendingQuestion(partner, S, money);
   S.fr.askedQ = [...asked, ...qs.map((q: any) => String(q.k).replace(/^own_/, ''))].slice(-40);
   const hr = habitRep();
@@ -12262,6 +12334,7 @@ function partnerPitch__(x: any) {
         (perk(8) ? 6 : 0) +
         (x.bonus || 0) / 2 +
         (partner?.points || 0) +
+        (later ? 5 : 0) +
         (S.fr.lead === inv.likes ? 8 : 0) +
         hr.d,
     ),
@@ -12446,6 +12519,8 @@ function signSheet(k: any) {
       if (o !== sh) mm[o.id] = (mm[o.id] || 0) - 8;
     });
   }
+  bidPrice(sh);
+  delete f.bid;
   f.dd = { sheet: sh, at: S.clock + 45 * PACE(), len: 45 * PACE() };
   if (sh.foreign) {
     const c = 150000;
@@ -12644,6 +12719,7 @@ function tickRaise__() {
   const f = S.fr;
   if (!f) return;
   frClean();
+  if (!M) bidTick();
   if (M) return; /* the game clock, which browser and server both run, clears sheets of investors who left */
   if (f.dd) {
     if (S.clock >= f.dd.at) closeRound();
@@ -19416,6 +19492,7 @@ const ACTIONS = {
     if (k == null) return 'bad investor';
     return reach(k, !!a.on);
   },
+  bid: bidAct,
   counter: (a: any) => {
     if (S.phase !== 'hq' || !S.fr || S.fr.dd) return 'not now';
     const k = int(a.k, 0, 9),

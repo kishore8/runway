@@ -857,6 +857,27 @@ body.stage #below .referral-actions [data-act=next]{position:static;box-shadow:0
 .lt-row.odds em{background:#ff7b6b}
 .lt-row .row{flex-wrap:wrap}
 .lt-off{color:#ff9a8c}
+
+/* the bidding room (lib/client/bidding-room.ts) */
+.bidroom{display:grid;gap:12px;margin:14px 0;padding:14px;border-radius:14px;background:#10223a;color:#eaf2ff}
+.bidroom p{margin:0}
+.bidroom>header{display:flex;justify-content:space-between;gap:12px}
+.bidroom>header span{color:#b9cbe0;white-space:nowrap}
+.bid{display:grid;gap:8px;border-top:1px solid #405575;padding-top:12px}
+.bid-h{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.bid-h strong{font-variant-numeric:tabular-nums;font-size:1.15em}
+.bid.lead .bid-h strong{color:#ffcd8b}
+.bid i{display:block;height:6px;border-radius:3px;background:#31445f;overflow:hidden}
+.bid em{display:block;height:100%;background:#8ba3c4;transition:width .5s}
+.bid.lead em{background:#ffbb55}
+.bid-date{color:#ffd9a0}
+.bid-say{font-style:italic}
+.bid .row{flex-wrap:wrap}
+.bidroom .btn{min-height:44px;height:auto;white-space:normal}
+.bid-feed{list-style:none;margin:0;padding:12px 0 0;border-top:1px solid #405575;display:grid;gap:6px;font-size:14px;color:#c3d6ea}
+.bid-feed time{color:#8fa6c2;margin-right:6px}
+@media (prefers-reduced-motion:reduce){.bid em{transition:none}}
+
 /* the scene over a milestone (lib/client/milestone-score.ts) */
 .ms-scene{margin:4px 0 0}
 .ms-scene svg{display:block;width:100%;max-width:360px;margin:0 auto}
