@@ -252,7 +252,7 @@ export function card(k: Kind, stage: number, w: Words): Card {
             t: 'They frame it. Two other customers hear of it and ask why not them.',
           },
           {
-            l: 'Say your record is the promise',
+            l: 'Point to your record',
             fx: { hype: -2, morale: 3 },
             acctAll: -3,
             t: 'The finance head writes down that you would not sign. The old contact still sends sweets.',
