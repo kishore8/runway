@@ -7,7 +7,7 @@
  *
  * The roofs are the score: as many wear your colour as your share of that street.
  */
-import { WIDE, around, houses, layout, inside, nearLine, VIEW, settle, wob, type Name, type P2 } from './city-geo.ts';
+import { WIDE, around, houses, layout, lot, inside, nearLine, VIEW, settle, wob, type Name, type P2 } from './city-geo.ts';
 type Kit = {
   T: any; low: boolean; still: boolean;
   box: (w: number, h: number, d: number, c: any, x?: number, y?: number, z?: number, cast?: boolean) => any;
@@ -18,10 +18,10 @@ type Kit = {
   /** joins still meshes into one per look */ bake: (g: any) => void;
 };
 export type Street = { side: 'you' | 'rival' | 'open'; share: number; /** the rival's part, where some of the street belongs to nobody yet (the garage) */ them?: number; /** not in play: the headquarters level that opens it, or -1 */ locked: number; next: boolean; n: string };
-export type Look = { ground: number; wall: number; you: number; rival: number; co: string };
-const GLASS = [0x6fb3cc, 0x5a9dbb, 0x8cc3d3], CREAM = [0xf1e3c6, 0xe6cfa8, 0xdcbf9b, 0xf6eedd], INK = 0x253751, ROOF = 0xd5ccbb;
+export type Look = { ground: number; wall: number; you: number; rival: number; co: string; /** the founder's own city, where the campus's district is called home */ home?: boolean };
+const GLASS = [0x6fb3cc, 0x5a9dbb, 0x8cc3d3], CREAM = [0xf1e3c6, 0xe6cfa8, 0xdcbf9b, 0xf6eedd], INK = 0x253751, /** a district nobody fights over yet */ DIM = 0x6f7a86, ROOF = 0xd5ccbb;
 
-export function cityMap(k: Kit, city: string, R: number, streets: Street[] | null, look: Look, plots: P2[], clear: number) {
+export function cityMap(k: Kit, city: string, R: number, streets: Street[] | null, look: Look, plots: P2[], clear: number, home = -1) {
   const L = layout(city)!, { T } = k, g = new T.Group(), far = new T.Group(), pads: any[] = [];
   g.add(far);
   far.visible = false;
@@ -51,9 +51,14 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
     pads.push(o);
     g.add(o);
   }
+  /* a district not in play yet is in shade, and lights up when it opens; the one the campus stands in never is */
+  const shade = (i: number) => !!streets?.[i]?.locked && i !== home,
+    earth = (i: number) => {
+      const s = streets?.[i], held = s && !s.locked && s.side !== 'open' ? look[s.side === 'you' ? 'you' : 'rival'] : 0;
+      return held ? k.mix(look.ground, held, 0.42) : shade(i) ? k.mix(look.ground, DIM, 0.5) : look.ground;
+    };
   L.cells.forEach((cell, i) => {
-    const s = streets?.[i], held = s && !s.locked && s.side !== 'open' ? look[s.side === 'you' ? 'you' : 'rival'] : 0,
-      m = k.mat(held ? k.mix(look.ground, held, 0.42) : look.ground, {});
+    const m = k.mat(earth(i), {});
     for (const p of around(cell, hole)) {
       const o = flat(rough(p), 0.198, m);
       o.userData.turf = i;
@@ -61,6 +66,19 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
       g.add(o);
     }
   });
+  /* the campus's own district comes all the way round it, with a lane where the next ones begin */
+  if (home >= 0) {
+    const m = k.mat(earth(home), {});
+    for (const [p, y, o] of [[lot(R, 0.8), 0.2, avenue], [lot(R), 0.2025, m]] as [P2[], number, any][])
+      for (const q of around(p, hole)) {
+        const f = flat(q, y, o);
+        f.userData.turf = home;
+        pads.push(f);
+        g.add(f);
+      }
+    /* and runs on into the rest of it, with no lane between */
+    for (const q of around(L.cells[home], hole)) g.add(flat(rough(q), 0.204, m));
+  }
   /* ---- water ---- */
   const sand = k.mat(0xdcc99b), grow = (p: P2[], x: number, z: number, by: number): P2[] => p.map(([a, b]) => { const l = Math.hypot(a - x, b - z) || 1; return [a + ((a - x) / l) * by, b + ((b - z) / l) * by]; });
   for (const l of L.lakes) g.add(flat(grow(l.p, l.x, l.z, 0.75), 0.206, sand), flat(l.p, 0.214, k.water(0x3a9bb0, 0.12, 0.12)));
@@ -91,13 +109,14 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
   }
   /* ---- houses and trees, in a handful of batches: near ones have every window, far ones are simple ---- */
   const gate: [number, number, number] = [0, -R - 5, 7.5],
-    { homes, trees } = houses(L, R, [...plots.map(([x, z]): [number, number, number] => [x, z, clear]), gate]);
+    { homes, trees } = houses(L, R, [...plots.map(([x, z]): [number, number, number] => [x, z, clear]), gate], home);
   type Part = [number, number, number, number, number, number, number];
   const near: Part[] = [], away: Part[] = [], lit: Part[] = [], leaves: Part[] = [];
   for (const h of homes) {
     const close = Math.max(Math.abs(h.x), Math.abs(h.z)) - R < (k.low ? 9 : 24), to = close ? near : away, s = streets?.[h.i], fought = !!s && !s.locked,
-      whose = !fought ? 0 : h.t * 100 < s!.share ? look.you : s!.them == null || h.t * 100 >= 100 - s!.them ? look.rival : 0, roof = whose ? k.mix(whose, ROOF, 0.18) : ROOF, tall = h.style === 'glass' && h.floors > 2, H = 0.74 * h.floors,
-      wall = tall ? GLASS[h.k % 3] : h.style === 'hill' ? 0xf4ede0 : k.mix(h.style === 'mid' ? [0xb4604b, 0x7d8fab, 0xe2b684, 0xa9a2ab][h.k % 4] : CREAM[h.k % 4], look.wall, 0.25);
+      whose = !fought ? 0 : h.t * 100 < s!.share ? look.you : s!.them == null || h.t * 100 >= 100 - s!.them ? look.rival : 0, dim = shade(h.i), roof = whose ? k.mix(whose, ROOF, 0.18) : dim ? k.mix(ROOF, DIM, 0.5) : ROOF, tall = h.style === 'glass' && h.floors > 2, H = 0.74 * h.floors,
+      wall0 = tall ? GLASS[h.k % 3] : h.style === 'hill' ? 0xf4ede0 : k.mix(h.style === 'mid' ? [0xb4604b, 0x7d8fab, 0xe2b684, 0xa9a2ab][h.k % 4] : CREAM[h.k % 4], look.wall, 0.25),
+      wall = dim ? k.mix(wall0, DIM, 0.5) : wall0;
     to.push([h.x, 0.2 + H / 2, h.z, h.w, H, h.d, wall]);
     const bands = close || h.floors < 4 ? 1 : 2;
     if (close || !k.low) for (let n = 0; n < h.floors; n += bands) {
@@ -157,7 +176,7 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
       f.rotation.y = 0.56;
       poles.add(f);
     }
-    const lb = tag(T, s.n + (q && q.locked > 0 ? ` · HQ ${q.locked}` : ''), !q || q.locked ? '#33475a' : i === push ? '#5a2bb8' : '#14263a', '#ffffff', k.low ? 7.6 : 5.8);
+    const lb = i === home && look.home ? tag(T, `Home · ${s.n}`, '#7a4300', '#ffffff', k.low ? 7.6 : 5.8) : tag(T, s.n + (q && q.locked > 0 ? ` · HQ ${q.locked}` : ''), !q || q.locked ? '#33475a' : i === push ? '#5a2bb8' : '#14263a', '#ffffff', k.low ? 7.6 : 5.8);
     lb.position.set(s.x, fought ? 20 : 15.5, s.z);
     big.push(named(s.n, lb));
     far.add(lb);

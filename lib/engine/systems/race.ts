@@ -51,7 +51,7 @@ function streets() {
   if (!has(S.city)) return;
   if (!S.home) {
     /* a garage that is already in its race when this arrives begins level with the rival, not behind it */
-    S.home = Home.open(CITIES[S.city][0].id);
+    S.home = Home.open((S.homeAt = campusAt(S.city)!.id));
     if (S.race) Home.met(S.home);
   }
   if (!S.race) {
@@ -70,6 +70,13 @@ function contest(won: boolean | null) {
   if (l?.to) log(l.to === 'you' ? `${nowYours(l.id)}.${l.opened ? ` ${S.rival.n} is already in ${named(l.opened)}.` : ''}` : l.to === 'rival' ? nowTheirs(l.id) : nobodys(l.id), l.to === 'you' ? 'good' : 'bad');
   if (l?.to === 'you') celebrate('turf', nowYours(l.id), `+${weight(Home.PAYS)}% ${U().toLowerCase()} every month you ${online(S.sector) ? 'lead there' : 'hold it'}.`);
 }
+/** The district the campus stands in: the one the founder began in, and in a branch city the first on its list. A company from
+    before this was kept began in the first as well. Null in a city with no districts of its own. */
+export function campusAt(c: string) {
+  const l = has(c) ? CITIES[c] : null;
+  return l ? ((c === S.city && l.find((d) => d.id === (S.homeAt || S.home?.l[0]?.id))) || l[0]) : null;
+}
+export const campusIn = (c: string) => (has(c) ? CITIES[c].indexOf(campusAt(c)!) : -1);
 /** For the page and the map: the same shape as a district in the fight later on. Null in a city without one. */
 export function homeView() {
   if (S?.phase !== 'garage' || !S.home || !has(S.city)) return null;

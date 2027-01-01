@@ -3237,9 +3237,11 @@ function realCity(c: string, R: number) {
       you: TURF_PAINT.you,
       rival: TURF_PAINT.rival,
       co: S.co || '',
+      home: c === S.city,
     },
     landmarkSpots().map((s) => spotAt(s.a, R)),
     CLEAR,
+    E.campusIn(c),
   );
   W.realWater = W.geoW.slice(n);
   W.wild.add(W.real.g);
