@@ -98,6 +98,7 @@ import { concerns, costMul, reaches, shockCard, type Shock } from './shock.ts';
 import { placesFor } from './first-place.ts';
 import { leads as deckLeads, type Lead } from './deck-lead.ts';
 import { missingSides, type Seen as OptionSeen } from './opportunity.ts';
+import { handedOver, handoverLine, shortHandover } from './handed-on.ts';
 import * as NV from './nerve.ts';
 import * as RS from './results.ts';
 import * as PV from './preview.ts';
@@ -13558,6 +13559,9 @@ export function end(kind: any) {
   if (kind === 'retire') {
     const ho = handover();
     S.lastWin = ho.ok ? 1 : 0;
+    /* the record as it stood, for what is said on the last screen (handed-on.ts) */
+    const books = S.fin?.months || [];
+    S.handed = handedOver(S, listingRecord(books), books);
     if (ho.backlog) S.lastBacklog = 1;
     else delete S.lastBacklog;
     if (!ho.ok && ho.record && !ho.backlog) S.lastShort = 1;
@@ -14471,6 +14475,7 @@ function epilogue() {
     L.push(
       `${S.co} is the name people in ${S.city} use for the whole category now. ${S.name} keeps the first invoice framed by the door.`,
     );
+  else if (S.end === 'retire') L.push(handoverLine(S.name, S.co, S.handed));
   else L.push(`${S.co} shuts down. ${S.name} sleeps for two days, then opens a new notebook.`);
   if (f.priya === 'cofounder')
     L.push(
@@ -21656,7 +21661,7 @@ export function endGrade() {
               n: 'Handed over',
               d: "The company runs at a profit, but after your investors' terms your own stake was not worth enough to change your life.",
             }
-          : { g: 'C', n: 'Stepped down early', d: 'You handed over before the company could stand on its own record.' };
+          : shortHandover(S.handed);
   if (e === 'ousted' && S.listed)
     return { g: 'B', n: 'Founder of a listed company', d: 'You took it public. The board took it from there.' };
   if (e === 'acq' && (S.payout || 0) < LIFE_PAYOUT())
