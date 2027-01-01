@@ -33,17 +33,20 @@ export function racePick(v: any, { esc, money, face }: Kit) {
 export function streetSays(h: any, i: number): string {
   const d = h?.list?.[i];
   if (!d) return '';
+  if (h.online) return 'Your customers are online. No part of the city is being fought over.';
   if (!d.in) return `${d.n}: nobody is fighting over it yet. Win the street you are on first.`;
   return d.theirs ? `${d.n}: ${d.mine}% yours, ${d.theirs}% ${h.rival}` : `${d.n}: ${d.mine}% yours. The rest belongs to nobody yet.`;
 }
 export function streetLine(h: any, { esc }: Pick<Kit, 'esc'>) {
   if (!h) return '';
   const on = h.list.filter((d: any) => d.in), l = h.last, pays = `+${h.pays}% customers every month`;
-  const say = l?.to === 'you' ? `<b class="won">${esc(l.n)} is yours: ${pays}.</b>${l.opened ? ` ${h.rival ? `${esc(h.rival)} is already in` : 'Next is'} ${esc(l.opened)}.` : ''}`
-    : l?.to === 'rival' ? `<b class="lost">${esc(h.rival)} holds ${esc(l.n)} now.</b> It costs you ${h.takes}% of your customers every month.`
-    : h.rival ? `You both want ${esc(h.at)}. Half of it makes it yours, and brings ${pays}.`
-    : `Nobody owns ${esc(h.at)} yet. Half of it makes it yours, and brings ${pays}.`;
-  return `<div class="st-line"><span class="tf-k">Your streets in ${esc(h.city)}</span>${on
+  /* an online business leads in a group of customers; a local one holds a street */
+  const o = h.online, half = o ? 'Win half of these customers and you lead' : 'Half of it makes it yours';
+  const say = l?.to === 'you' ? `<b class="won">${o ? `You lead in ${esc(l.n)}` : `${esc(l.n)} is yours`}: ${pays}.</b>${l.opened ? ` ${h.rival ? `${esc(h.rival)} is already in` : 'Next is'} ${esc(l.opened)}.` : ''}`
+    : l?.to === 'rival' ? `<b class="lost">${esc(h.rival)} ${o ? 'leads in' : 'holds'} ${esc(l.n)} now.</b> It costs you ${h.takes}% of your customers every month.`
+    : h.rival ? `You both want ${esc(h.at)}. ${half}, and that brings ${pays}.`
+    : `Nobody ${o ? 'leads in' : 'owns'} ${esc(h.at)} yet. ${half}, and that brings ${pays}.`;
+  return `<div class="st-line"><span class="tf-k">${o ? 'Your customer groups' : `Your streets in ${esc(h.city)}`}</span>${on
     .map((d: any) => `<span class="st-row ${d.side}${d.next ? ' next' : ''}"><b>${esc(d.n)}</b><i role="img" aria-label="${d.mine}% yours, ${d.theirs}% theirs"><em class="you" style="width:${d.mine}%"></em><em class="them" style="width:${d.theirs}%"></em></i><strong>${d.side === 'you' ? 'Yours' : d.side === 'rival' ? 'Theirs' : d.mine + '%'}</strong></span>`)
     .join('')}<p>${say}</p></div>`;
 }

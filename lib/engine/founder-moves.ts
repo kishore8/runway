@@ -34,7 +34,7 @@ export type TrickId = 'offer' | 'story' | 'client';
 type Side = { rival: string; person: string; users: string; money: (n: number) => string; pay: number };
 /** The rival's own founder move, as a decision. `turf` moves every district that wants that thing. */
 export function trick(id: TrickId, w: Side): { title: string; text: string; nomore: 1; why: string; c: any[] } {
-  const why = `Why now: ${w.rival} comes for one of your districts soon, and this is how it begins.`;
+  const why = `Why now: ${w.rival} comes for one of your markets soon, and this is how it begins.`;
   if (id === 'offer')
     return { title: `${w.rival} made ${w.person} an offer`, text: `It is twice the pay and a bigger title. ${w.person} told you before answering, which says something.`, nomore: 1, why, c: [
       { l: `Match it (${w.money(w.pay)})`, fx: { cash: -w.pay, morale: -4 }, pro: [`${w.person} stays, and so does what they know`], con: ['everyone hears the number'], t: `${w.person} stays. By Friday two more people ask for a word.` },

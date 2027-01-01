@@ -1,4 +1,4 @@
-import { marketStrength, marketFor, rivalMove, tactic, exposure } from '../markets.ts';
+import { marketNamed, marketStrength, marketFor, online, rivalMove, tactic, exposure } from '../markets.ts';
 const garagePlay = (p: Play) => tactic(S.sector,p,R.GARAGE[p]);
 const openingMove = (mv: keyof typeof MOVES) => rivalMove(S.sector,mv,MOVES[mv]);
 const weight = (n:number) => Math.round(n*exposure(S.sector)*100)/100;
@@ -41,7 +41,11 @@ export function raceMonth() {
     r.tell = 1;
   }
 }
-const named = (id: string) => districtOf(S.city, id)?.n || id;
+const named = (id: string) => marketNamed(S.sector, S.city, id);
+/** Won, lost or nobody's, in words that fit what is fought over: a district is yours, in a customer group you lead. */
+const nowYours = (id: string) => (online(S.sector) ? `You lead in ${named(id)}` : `${named(id)} is yours`);
+const nowTheirs = (id: string) => (online(S.sector) ? `${S.rival.n} leads in ${named(id)} now.` : `${S.rival.n} holds ${named(id)} now.`);
+const nobodys = (id: string) => (online(S.sector) ? `Nobody leads in ${named(id)} any more.` : `Nobody holds ${named(id)} any more.`);
 /** The district outside the door (../home-ground.ts): it fills up by itself until the rival wants it too, and pays every month. */
 function streets() {
   if (!has(S.city)) return;
@@ -53,7 +57,7 @@ function streets() {
   if (!S.race) {
     const was = S.home.l[S.home.at].side;
     Home.alone(S.home, mom() || 0);
-    if (was !== 'you' && S.home.l[S.home.at].side === 'you') log(`${named(S.home.l[S.home.at].id)} is yours. Nobody there remembers who they used before.`, 'good');
+    if (was !== 'you' && S.home.l[S.home.at].side === 'you') log(`${nowYours(S.home.l[S.home.at].id)}. Nobody there remembers who they used before.`, 'good');
   }
   const p = weight(Home.pull(S.home));
   if (p) S.users = Math.max(1, Math.round(S.users * (1 + p / 100)));
@@ -63,19 +67,19 @@ function contest(won: boolean | null) {
   if (!S.home) return;
   Home.fought(S.home, won, CITIES[S.city].map((d) => d.id));
   const l = S.home.last;
-  if (l?.to) log(l.to === 'you' ? `${named(l.id)} is yours.${l.opened ? ` ${S.rival.n} is already in ${named(l.opened)}.` : ''}` : l.to === 'rival' ? `${S.rival.n} holds ${named(l.id)} now.` : `Nobody holds ${named(l.id)} any more.`, l.to === 'you' ? 'good' : 'bad');
-  if (l?.to === 'you') celebrate('turf', `${named(l.id)} is yours`, `+${weight(Home.PAYS)}% ${U().toLowerCase()} every month you hold it.`);
+  if (l?.to) log(l.to === 'you' ? `${nowYours(l.id)}.${l.opened ? ` ${S.rival.n} is already in ${named(l.opened)}.` : ''}` : l.to === 'rival' ? nowTheirs(l.id) : nobodys(l.id), l.to === 'you' ? 'good' : 'bad');
+  if (l?.to === 'you') celebrate('turf', nowYours(l.id), `+${weight(Home.PAYS)}% ${U().toLowerCase()} every month you ${online(S.sector) ? 'lead there' : 'hold it'}.`);
 }
 /** For the page and the map: the same shape as a district in the fight later on. Null in a city without one. */
 export function homeView() {
   if (S?.phase !== 'garage' || !S.home || !has(S.city)) return null;
   const h: Home.Home = S.home, on = !!S.race;
   return {
-    city: S.city, rival: on ? S.rival?.n || '' : '', at: named(h.l[h.at].id), wants: '', pull: weight(Home.pull(h)), pays: weight(Home.PAYS), takes: weight(Home.TAKES), you: Home.count(h, 'you'),
+    city: S.city, online: online(S.sector), rival: on ? S.rival?.n || '' : '', at: named(h.l[h.at].id), wants: '', pull: weight(Home.pull(h)), pays: weight(Home.PAYS), takes: weight(Home.TAKES), you: Home.count(h, 'you'),
     last: h.last ? { n: named(h.last.id), to: h.last.to || '', opened: h.last.opened ? named(h.last.opened) : '' } : null,
     list: CITIES[S.city].map((d, i) => {
       const x = h.l.find((y) => y.id === d.id);
-      return { id: d.id, n: d.n, why: 'Competing for ' + marketFor(S.sector).audience + '.', in: !!x, side: x?.side || 'none', mine: Math.round(x?.you || 0), theirs: Math.round(x?.them || 0), share: x ? (x.them ? Math.round((x.you / Math.max(1, x.you + x.them)) * 100) : Math.round(x.you)) : 0, next: !!x && on && h.l[h.at] === x, i };
+      return { id: d.id, n: named(d.id), why: 'Competing for ' + marketFor(S.sector).audience + '.', in: !!x, side: x?.side || 'none', mine: Math.round(x?.you || 0), theirs: Math.round(x?.them || 0), share: x ? (x.them ? Math.round((x.you / Math.max(1, x.you + x.them)) * 100) : Math.round(x.you)) : 0, next: !!x && on && h.l[h.at] === x, i };
     }),
   };
 }
@@ -168,7 +172,7 @@ function plan(r: R.Race, p: Play) {
   if (!home || !district || !current) return { score, street: '', district };
   const copy = { at: home.at, l: home.l.map(s => ({ ...s })) }, next = copy.l[home.at];
   Home.fought(copy, p === 'hold' ? null : score.won, CITIES[S.city].map(d => d.id));
-  const street = `${district.n} · you ${current.you}→${next.you}% · rival ${current.them}→${next.them}%`;
+  const street = `${named(district.id)} · you ${current.you}→${next.you}% · rival ${current.them}→${next.them}%`;
   return { score, street, district };
 }
 /** For the screen: null when there is no race, or the month is not over. */
@@ -179,7 +183,7 @@ export function raceView() {
     rival: S.rival.n, founder: S.rival.opening?.name || '', face: S.rival.opening?.face || '',
     you: you(), them: Math.round(r.them), arrived: r.first === 'them', row: r.row, roll: R.ROLL, last: r.last ? { ...r.last, mv: openingMove(r.last.mv).a, play: garagePlay(r.last.play).n } : null, isNew: (S.mi || 0) === r.at,
     review: S.out.rep ? garageReview(r).text : '',
-    market: marketFor(S.sector), district: S.home ? districtOf(S.city, S.home.l[S.home.at].id) : undefined, now: openingMove(r.mv[0]), then: openingMove(r.mv[1]).n,
+    market: marketFor(S.sector), district: S.home ? { ...districtOf(S.city, S.home.l[S.home.at].id)!, n: named(S.home.l[S.home.at].id) } : undefined, now: openingMove(r.mv[0]), then: openingMove(r.mv[1]).n,
     hand: r.hand.map((p) => {
       const g = R.GARAGE[p], c = cost(p), { score, street } = plan(r, p);
       const users = R.gain(r, p, score.won);

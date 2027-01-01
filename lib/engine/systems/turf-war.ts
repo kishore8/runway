@@ -1,4 +1,4 @@
-import { marketFor, marketStrength, rivalMove, tactic, exposure } from '../markets.ts';
+import { marketFor, marketStrength, rivalMove, tactic, exposure, marketNamed, online } from '../markets.ts';
 const market = () => marketFor(S.sector);
 const action = (p: Turf.Play) => tactic(S.sector,p,Turf.PLAYS[p]);
 const rivalAction = (mv: Turf.Move) => rivalMove(S.sector,mv,Turf.MOVES[mv]);
@@ -65,18 +65,7 @@ const front = (c: string): Front | null => {
 };
 const fronts = () => [S.city, ...Object.keys(S.fronts || {})].map(front).filter(Boolean) as Front[];
 const foe = (f: Front): Foes.Foe => (f.home ? S.rival : f.t.foe) || { n: 'Your rival', str: 0.3 };
-// Stable ids preserve existing saves. Online businesses compete for cohorts sourced from each office.
-const cohorts: Record<string,string[]> = {
-  saas:['Startups','Agencies','Retail teams','Finance','Health teams','Logistics','Enterprise','Education'],
-  aiglobal:['US boutiques','US chains','Agencies','Apparel','Home goods','Electronics','Beauty','Wholesale'],
-  gaming:['Casual','Competitive','Creators','Guilds','Streamers','Collectors','Speedrunners','Social'],
-  edtech:['Schools','Colleges','Test prep','Career switch','Languages','Certification','Tutoring','Corporate'],
-  insure:['Families','Employees','First policy','Self-employed','Retirees','Small firms','Renewals','Savers'],
-};
-const marketName = (city:string,id:string) => {
-  const index = Turf.CITIES[city]?.findIndex(x=>x.id===id) ?? -1;
-  return cohorts[S.sector]?.[index] || Turf.districtOf(city,id)?.n || id;
-};
+const marketName = (city: string, id: string) => marketNamed(S.sector, city, id);
 const nameOf = (f: Front, id: string) => marketName(f.c,id);
 /** How good the company truly is, 0 to 100, at each thing a district can care about. */
 export function turfStrength(c = S.city): Turf.Strength {
@@ -237,7 +226,7 @@ function begin(c: string, n0 = 8) {
   inboxAdd({
     title: had.length ? `${who} knows where you moved` : small ? `${who} saw your new sign` : `${who} wants ${c}`,
     from: who,
-    text: cohorts[S.sector] ? `We serve ${market().audience} too. Our next campaign is aimed at ${nameOf(f,t.next)}.` : had.length
+    text: online(S.sector) ? `We serve ${market().audience} too. Our next campaign is aimed at ${nameOf(f,t.next)}.` : had.length
       ? `So you have a campus now. We remember ${nameOf(f, had[0].id)}. You hold ${Turf.count(t, 'you')} of the ${names.length} districts we are both in, and we hold ${Turf.count(t, 'rival')}. We start with ${nameOf(f, t.next)}. As you grow, so will this.`
       : small
       ? `A campus already. We are in ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} too. We are competing for ${market().audience}. We start with ${nameOf(f, t.next)}. As you grow, so will this.`
@@ -649,7 +638,7 @@ export function foeReports(list: { co: string; city: string; id: string; won: bo
   let lost = false;
   for (const x of Foes.worth(list.map((y) => ({ ...y, co: Foes.cleanName(y.co) || 'Another company' })))) {
     const f = front(x.city),
-      d = Turf.districtOf(x.city, x.id)?.n;
+      d = Turf.districtOf(x.city, x.id) && marketName(x.city, x.id);
     if (!d) continue;
     if (x.won) {
       inboxAdd({ title: `Your team held ${d}`, from: x.co, text: `${x.co} came for ${d}, ${x.city}, while you were away. Your people fought the way you taught them to, and won.` });
@@ -738,7 +727,7 @@ export function turfView(city?: string) {
   return {
     city: c,
     audience: market().audience,
-    remote: !!cohorts[S.sector],
+    remote: online(S.sector),
     limiting: Math.min(s.product,s.service)<30 ? market().focus[s.product<s.service?'product':'service'] : '',
     review: t.review && {...t.review, name: nameOf(f,t.review.id)},
     alerts: S.sector==='upi' ? (S.industry?.last?.carry || 0) : undefined,
