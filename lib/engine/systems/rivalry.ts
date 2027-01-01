@@ -3,7 +3,7 @@
    changes anything. A rival who is a real player's company is never spoken for. */
 import { S } from '../state.ts';
 import * as R from '../rivalry.ts';
-import { rivalFounder } from './cast.ts';
+import { celebrate, rivalFounder } from './cast.ts';
 import { U, clamp, log, money, monthCosts, no, runwayInfo } from '../core.ts';
 
 const rival = () => (S.rival?.n && S.rival.p && !S.rival.fr && !S.rival.real ? S.rival : null);
@@ -51,6 +51,7 @@ export function pactMonth() {
   if (r.did === 'kept') {
     S.between.kept++;
     say(`A year of ${R.PACTS[p.k].wordless}, kept by both sides.`, 'good');
+    if (S.between.kept === 3) celebrate('pact', 'Three years kept', `${S.co} and ${w.r} have stood by every one.`);
     ask(R.keptCard(p.k, S.between.kept, w));
   }
   if (r.did === 'broke') {

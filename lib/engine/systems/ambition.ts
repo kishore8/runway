@@ -2,6 +2,7 @@
    month's count, and what the stages change. The rule is ../ambition.ts. A company with no aim is exactly as it was. */
 import { S } from '../state.ts';
 import * as Aim from '../ambition.ts';
+import { celebrate } from './cast.ts';
 import { OUT, U, cityHealth, clamp, log, mQual, money, monthCosts, no, supCov } from '../core.ts';
 
 const people = () => (S.ppl || []).filter((p: any) => !p.gone && p.role !== 'cofounder');
@@ -42,7 +43,10 @@ export function aimMonth() {
   if (r.reached) {
     log(`“${d.n}”: stage ${r.reached} of 3 reached. ${d.gives[0].toUpperCase() + d.gives.slice(1)}.`, 'good');
     ask(Aim.card(r.aim.k, r.reached, words()), `Why now: ${Aim.STAGES[r.reached - 1]} good months towards “${d.n}”.`);
-    if (r.reached === 3) finish(true);
+    if (r.reached === 3) {
+      finish(true);
+      celebrate('aim', d.n, `${S.co} said what it was for, and kept to it.`);
+    }
   } else if (r.trouble)
     ask(Aim.troubleCard(r.aim.k, Aim.short(r.aim.k, f, r.aim), words()), `Why now: three months short of “${d.n}”.`);
 }
