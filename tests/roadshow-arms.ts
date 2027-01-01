@@ -1,0 +1,16 @@
+// Ways of answering three rooms, and of choosing the price, over many companies: how often each lists, and the money it raises
+// as a share of the middle valuation (nothing when it does not list). Uses the game's own rules for how answers land, the book and the
+// first day; the companies are drawn from a range. Run: node --experimental-strip-types --no-warnings tests/roadshow-arms.ts
+import { outlook, type Stance } from '../lib/engine/pitch-stance.ts';
+import * as R from '../lib/engine/roadshow.ts';
+let z = 7; const rnd = () => ((z = (z * 1103515245 + 12345) % 2147483648) / 2147483648);
+const N = 20000, rooms = Object.keys(R.ROOMS) as R.RoomId[];
+type Co = { base: number; conf: number; s: number[]; rooms: R.RoomId[]; luck: number[]; word: number };
+const draw = (kind: string): Co => { const lo = kind === 'weak' ? 0.05 : kind === 'strong' ? 0.55 : 0.1, hi = kind === 'weak' ? 0.5 : 0.95; return { base: kind === 'weak' ? 0.5 + rnd() * 0.25 : kind === 'strong' ? 0.75 + rnd() * 0.3 : 0.55 + rnd() * 0.5, conf: 46 + rnd() * 10, s: [0, 1, 2].map(() => lo + rnd() * (hi - lo)), rooms: rooms.slice().sort(() => rnd() - 0.5).slice(0, 3), luck: [rnd(), rnd(), rnd()], word: 0.5 }; };
+type Say = (s: number, i: number, c: Co) => Stance;
+const SAY: Record<string, Say> = { 'facts every time': () => 'plan', 'promise every time': () => 'promise', 'bold every time': () => 'bold', 'promise once, on the weakest': (s, i, c) => (s === Math.min(...c.s) ? 'promise' : 'plan'), 'promise the weakest, bold on the strongest': (s, i, c) => (s === Math.min(...c.s) ? 'promise' : s === Math.max(...c.s) ? 'bold' : 'plan') };
+const show = (c: Co, say: Say) => { let conf = c.conf, cut = 0, vows = 0; const heard: R.Heard[] = []; c.s.forEach((s, i) => { const k = say(s, i, c), o = outlook(k, { s, focus: R.ROOMS[c.rooms[i]].focus, word: c.word, morale: 65 }), won = c.luck[i] < o.odds, d = R.moved(k, won ? o.win : o.lose, vows); if (k === 'promise') vows++; cut += o.cut; conf = Math.max(0, Math.min(100, conf + d)); heard.push({ room: c.rooms[i], d, ...(k === 'bold' && d > 0 ? { said: 1 as const } : {}) }); }); return { conf, cut, o: R.orders((c.base + (conf - 50) / 100) / 0.95, heard) }; };
+/** the price, chosen from what the page shows: people asking, and who has signed */
+const PRICE: Record<string, (o: R.Order[]) => R.Price> = { below: () => 0, middle: () => 1, top: () => 2, 'the highest that is asked for in full': (o) => (R.asked(o, 2) >= 1 ? 2 : R.asked(o, 1) >= 1 ? 1 : 0), 'the same, with room for no-shows': (o) => { const ok = (p: R.Price) => R.asked(o, p) * (o.some((y) => y.said) ? 0.85 : 1) >= 1; return ok(2) ? 2 : ok(1) ? 1 : 0; } };
+for (const kind of ['weak', 'any', 'strong']) { console.log('\n' + kind + ' companies'); const cos = Array.from({ length: N }, () => draw(kind));
+  for (const [a, say] of Object.entries(SAY)) for (const [b, pick] of Object.entries(PRICE)) { let l = 0, raised = 0, day = 0; for (const c of cos) { const r = show(c, say), p = pick(r.o), k = R.came(r.o, p); if (r.conf < 35 || k < 1) continue; l++; raised += R.PRICES[p].at * (0.6 + r.conf / 100) * (1 - r.cut / 100) / 1.2; day += R.firstDay(k, 0); } console.log(`  ${a.padEnd(42)} ${b.padEnd(38)} lists ${String(Math.round((l / N) * 100)).padStart(3)}%  raises ${(raised / N).toFixed(2)}  first day ${Math.round(day / Math.max(1, l))}%`); } }

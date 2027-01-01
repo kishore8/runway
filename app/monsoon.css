@@ -906,3 +906,16 @@ body.stage #below .referral-actions [data-act=next]{position:static;box-shadow:0
 @keyframes ms-left{from{translate:-70px 0}to{translate:0 0}}
 @keyframes ms-right{from{translate:70px 0}to{translate:0 0}}
 @keyframes ms-dim{from{opacity:.7}to{opacity:.08}}
+
+/* pricing the listing (lib/client/roadshow-screen.ts) */
+.pricebook{display:grid;gap:10px;margin:12px 0;padding:14px;border-radius:12px;background:#10223a;color:#eaf2ff}
+.pb-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+.pb-row i{grid-column:1/-1;display:block;height:8px;border-radius:4px;background:#31445f;overflow:hidden}
+.pb-row em{display:block;height:100%;background:#ffbb55}
+.pb-row.said em{background:repeating-linear-gradient(45deg,#ffbb55 0 6px,#31445f 6px 12px)}
+.pb-row small{color:#b9cbe0}
+.pb-prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.pb-prices .btn{display:grid;gap:4px;height:auto;min-height:56px;white-space:normal;padding:10px 8px}
+.pb-prices small{display:block}
+.pb-prices .btn:not(.alt),.pb-prices .btn:not(.alt) b,#sheet .pb-prices .btn:not(.alt) b,.pb-prices .btn:not(.alt) small{color:#1a1206}
+@media(max-width:520px){.pb-prices{gap:6px}.pb-prices .btn{padding:8px 6px;font-size:13px}}

@@ -105,6 +105,7 @@ import * as PV from './preview.ts';
 import * as TO from './tradeoffs.ts';
 import * as STANCE from './pitch-stance.ts';
 import * as Evidence from './evidence.ts';
+import * as Road from './roadshow.ts';
 import { bidAct, bidPrice, bidTick } from './systems/bidding.ts';
 export { bidInfo } from './systems/bidding.ts';
 import * as GarageFit from './garage-fit.ts';
@@ -11590,6 +11591,65 @@ function ipoBook(conf: any) {
         : why.filter((w) => /winter|badly|shrinking|heard|unreliable/.test(w)),
   };
 }
+/** The roadshow's rooms, asking about this company (roadshow.ts). Null if the books cannot be read. */
+function roadQs(): any[] | null {
+  try {
+    const x = pitchCtx(),
+      r = listingRecord(S.fin?.months || []),
+      h = S.hist || [],
+      n = h.length,
+      odds = Object.entries(S.table?.q || {}).find(([, v]: any) => v >= 50),
+      name = (k: string) => (S.mandates as any)?.[k]?.name || '',
+      pair = odds ? odds[0].split('|').map(name) : [],
+      qs = Road.roadshow(
+        {
+          co: S.co,
+          U: x.U,
+          money,
+          profitable: r.profitable,
+          margin: r.margin || 0,
+          growth: mom(),
+          growthYear: n >= 13 && h[n - 13] > 0 ? h[n - 1] / h[n - 13] - 1 : null,
+          churn: x.churn,
+          disc: x.disc,
+          owes: (S.loans || []).reduce((a: number, l: any) => a + (l.left || 0), 0),
+          top: x.topShare ? { n: x.topName, share: x.topShare } : null,
+          seats: Object.values(S.mandates || {}).filter((d: any) => S.mi >= d.from).length,
+          quarrel: pair.length === 2 && pair.every(Boolean) ? pair.join(' and ') : '',
+          fired: x.fired12,
+          hype: S.hype,
+          rival: x.rival?.n || '',
+          rivalCheaper: !!x.rival?.cheaper,
+          cities: x.cities,
+          own: S.own ?? 50,
+          pulled: S.ipoPulledAt != null ? (S.mi || 0) - S.ipoPulledAt : null,
+        },
+        S.rsLast || [],
+      );
+    S.rsLast = qs.map((q) => q.k);
+    return Evidence.deal(qs, evidenceNow(x), (q) => Road.ROOMS[q.room].focus).map((q) => ({
+      ...mixAnswers(q),
+      who: Road.ROOMS[q.room].n,
+    }));
+  } catch (e) {
+    return null;
+  }
+}
+/** The book for the open listing at each price: what has been asked for, by whom, and what it would raise. */
+export function bookInfo() {
+  if (!M || M.k !== 'term' || !M.g?.ipo) return null;
+  const cov = ipoBook(M.conf).cov,
+    o = Road.orders(cov, M.heard || []);
+  return {
+    orders: o,
+    prices: Road.PRICES.map((p, i) => ({
+      i,
+      n: p.n,
+      value: Math.round(M.val * p.at),
+      asked: o.length ? Road.asked(o, i as Road.Price) : cov * p.keep,
+    })),
+  };
+}
 function pitchStart() {
   const g = GOALS[S.goal];
   if (!g) return;
@@ -11627,7 +11687,7 @@ function pitchStart() {
     toast('LLP converted to Pvt Ltd: −₹1.5L');
   }
   const all = [...(g.ipo ? QS_IPO : QS), ...(LOC() ? (g.ipo ? LOC().qsIpo : LOC().qs) : [])].filter(indOK),
-    qs = g.ipo ? pickQs(all) : ownQs(pickQs(all));
+    qs = g.ipo ? roadQs() || pickQs(all) : ownQs(pickQs(all));
   setM({
     k: 'pitch',
     g,
@@ -11699,7 +11759,7 @@ export function pitchOutlook(i: number): STANCE.Outlook | null {
   const shown = q.a[i][3];
   return STANCE.outlook(k, {
     s: k === 'plan' && typeof shown === 'number' ? shown : pitchStrength(q),
-    focus: M.partner?.focus,
+    focus: M.partner?.focus || (q.room && Road.ROOMS[q.room as Road.RoomId].focus),
     word: hv('promise'),
     morale: S.morale,
   });
@@ -11786,6 +11846,12 @@ function pitchAns__(i: any) {
       S.morale = clamp(S.morale + o.morale);
       extra = `, ${o.morale} morale`;
     }
+    if (q.room) {
+      const before = d,
+        vows = (M.vows || []).length;
+      d = Road.moved(a[2], d, vows);
+      if (d < before) extra += ', they have heard what you promised the others';
+    }
     if (a[2] === 'promise') (M.vows = M.vows || []).push({ key: q.k, l: a[0] });
   } else if (a[2] === 'team') d = judge('team');
   else if (a[2] === 'hype') d = S.clim ? judge('growth') : Math.round(S.hype / 4) - 5;
@@ -11795,6 +11861,7 @@ function pitchAns__(i: any) {
     d = clears(a[2] + (pitchStrength(q) - 0.5) * 0.5) ? a[3] : a[4];
   }
   M.conf = clamp(M.conf + d);
+  if (q.room) (M.heard = M.heard || []).push({ room: q.room, d, ...(a[2] === 'bold' && d > 0 ? { said: 1 } : {}) });
   M.notes.push(`${d >= 0 ? '+' : ''}${d} confidence${extra}`);
   M.step++;
   if (M.step >= M.qs.length && M.inv) return partnerDone();
@@ -11952,22 +12019,25 @@ function buyback() {
   toast('Buyback done');
   snd('coin');
 }
-function takeTerm(p: any) {
+function takeTerm(p: any, at: Road.Price = 1) {
   const g = M.g,
-    v = M.val;
+    v = g.ipo ? Math.round(M.val * Road.PRICES[at].at) : M.val,
+    book = Road.orders(g.ipo ? ipoBook(M.conf).cov : 1, M.heard || []),
+    cov = g.ipo ? (book.length ? Road.came(book, at) : ipoBook(M.conf).cov * Road.PRICES[at].keep) : 1;
   /* listing day can go wrong: in a weak market or with losses, the book doesn't fill and the IPO is pulled */
   if (g.ipo && S.clim) {
     const bk = ipoBook(M.conf);
-    if (bk.cov < 1) {
+    if (cov < 1) {
       const fee = Math.max(500000, Math.round(arr() * 0.025));
       S.cash -= OUT(fee, 'legal', 'IPO pulled: bankers and listing costs');
       S.pcd = S.clock + 2160;
       S.ipoPulled = (S.ipoPulled || 0) + 1;
+      S.ipoPulledAt = S.mi || 0;
       setM(null);
       S.hype = clamp(S.hype - 15);
       S.morale = clamp(S.morale - 10);
       log(
-        `IPO pulled: the book was only ${bk.cov.toFixed(2)} times covered${bk.why.length ? ' because ' + bk.why.slice(0, 2).join(' and ') : ''}. ${money(fee)} in fees gone, and the bankers want 18 months before trying again.`,
+        `IPO pulled: on the day there were orders for only ${cov.toFixed(2)} times the shares${bk.cov >= 1 ? `. ${book.some((y) => y.said) ? 'Some who had said yes never signed' : 'At that price some of them stayed away'}` : bk.why.length ? ', because ' + bk.why.slice(0, 2).join(' and ') : ''}. ${money(fee)} in fees gone, and the bankers want 18 months before trying again.`,
         'bad',
       );
       toast('IPO pulled: not enough demand');
@@ -11986,7 +12056,14 @@ function takeTerm(p: any) {
       S.cap.push({ n: 'Public shareholders', p, kind: 'public' });
       syncOwn();
     } else S.own = Math.round(S.own * (1 - p / 100) * 10) / 10;
-    S.pop = Math.round(-12 + dice('listing') * 80);
+    /* the first day follows from how many were left wanting shares; only the last few points are the market's own */
+    S.pop = Road.firstDay(cov, dice('listing') * 2 - 1);
+    S.hype = clamp(S.hype + Math.round(S.pop / 5));
+    if (S.pop < 0) S.morale = clamp(S.morale - 6);
+    log(
+      `On the day there were orders for ${cov.toFixed(1)} times the shares on offer, at ${Road.PRICES[at].n.toLowerCase()}.`,
+      'good',
+    );
     S.mcap = Math.round(v * (1 + S.pop / 100));
     S.goal++;
     return goPublic();
@@ -19547,13 +19624,15 @@ const ACTIONS = {
     if (!M || M.k !== 'term') return 'not now';
     const p = int(a.p, 1, 40);
     if (!(M.g.ipo ? [10, 20] : [12, 20, 30]).includes(p)) return 'bad term';
-    return takeTerm(p);
+    const at = a.v == null ? 1 : int(a.v, 0, 2);
+    if (at == null) return 'bad price';
+    return takeTerm(p, at as Road.Price);
   },
   walk: () => {
     if (M && M.k === 'term' && !M.g.ipo) setM(null);
-    else if (M && M.k === 'term' && M.g.ipo && S.clim && ipoBook(M.conf).cov < 1.4) {
-      /* a weak book: the founder waits instead of listing into it */ S.pcd = S.clock + 360;
-      log('You held the IPO back: the book was too thin. The bankers will try again in three months.');
+    else if (M && M.k === 'term' && M.g.ipo && S.clim) {
+      /* the founder waits instead of listing into this book */ S.pcd = S.clock + 360;
+      log('You held the IPO back. The bankers will try again in three months.');
       setM(null);
     }
   },

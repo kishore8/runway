@@ -38,17 +38,19 @@ export function cards(x: Facts): Card[] {
 const ABOUT: Record<string, Topic> = {
   late: 'money', why_now: 'money', profitable: 'money', burn: 'money', unit_bad: 'money', unit_good: 'money',
   slowing: 'growth', last_round: 'growth', use: 'growth', churn_hi: 'customers', concentration: 'customers', discount: 'customers', rival: 'customers', rival_knows: 'customers',
+  /* the roadshow (roadshow.ts) */
+  rs_again: 'money', rs_top: 'customers', rs_debt: 'money', rs_thin: 'money', rs_profit: 'money', rs_flat: 'growth', rs_rival: 'customers', rs_year: 'growth', rs_use: 'growth', rs_leave: 'customers', rs_sale: 'customers', rs_who: 'growth', rs_sell: 'money',
 };
 const CARES: Record<string, Topic> = { margin: 'money', customers: 'customers', team: 'team', growth: 'growth' };
 export const fits = (c: Card, q: string, focus?: string) => ((ABOUT[q] || 'team') === c.t ? 1 : focus && CARES[focus] === c.t ? 0.7 : 0.35);
 
 /** Gives each question what could be shown for it: the nearest fact, and the best-looking one left. Some questions are
     about something that went wrong or is missing; there the founder can also say so, as before. */
-const OWN_UP = new Set(['decision', 'gap', 'layoffs', 'team_small', 'chain_weak', 'chain_unset', 'ai_agents', 'rival_knows', 'use']);
-export function deal(qs: PQ[], all: Card[], focus?: string): PQ[] {
+const OWN_UP = new Set(['decision', 'gap', 'layoffs', 'team_small', 'chain_weak', 'chain_unset', 'ai_agents', 'rival_knows', 'use', 'rs_again', 'rs_debt', 'rs_quarrel', 'rs_alone', 'rs_fired', 'rs_own', 'rs_sell', 'rs_use', 'rs_board']);
+export function deal<Q extends PQ>(qs: Q[], all: Card[], focus?: string | ((q: Q) => string)): Q[] {
   const left = all.slice(), take = (by: (c: Card) => number) => { const c = left.slice().sort((a, b) => by(b) - by(a))[0]; if (c) left.splice(left.indexOf(c), 1); return c; };
   return qs.map((q) => {
-    const show = (c: Card): PQ['a'][number] => [c.l, 0, 'plan', Math.round(c.s * fits(c, q.k, focus) * 100) / 100];
+    const show = (c: Card): PQ['a'][number] => [c.l, 0, 'plan', Math.round(c.s * fits(c, q.k, typeof focus === 'function' ? focus(q) : focus) * 100) / 100];
     const near = OWN_UP.has(q.k) ? null : take((c) => fits(c, q.k) * 10 + c.s), bright = take((c) => c.s);
     const rest = q.a.filter((a) => a[2] !== 'plan' || !near);
     return { ...q, a: [...(near ? [show(near)] : []), ...(bright ? [show(bright)] : []), ...rest] };
