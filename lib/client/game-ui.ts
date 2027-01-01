@@ -16,6 +16,7 @@ import { fortnightPage, fortnightStrip } from './fortnight-screen';
 import { storeLive } from './store-screen';
 import { peopleAt, peopleHere } from './people-here';
 import { chargeHere } from './in-charge-here';
+import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
 import { didAt, fortnightDone, fortnightHere, waiting, workAt } from './fortnight-here';
 import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
@@ -5536,6 +5537,47 @@ function workplace(role: string): { x: number; z: number } | null {
   const g = at && W.blds[at.i].g;
   return (W.workAt[role] = g ? { x: g.position.x, z: g.position.z } : null);
 }
+/* Someone with standing work in a building (in charge of the works, minding the store) walks to that building,
+   whatever their own job is (lib/client/named-figures.ts). */
+function plotGoal(plot: any): { x: number; z: number } | null {
+  const g = plot != null && W.blds && W.blds[plot] && cityOf(plot) === vcity() ? W.blds[plot].g : null;
+  return g ? { x: g.position.x, z: g.position.z } : null;
+}
+/* The named people with standing work, and the building it is in when it has one. */
+function standingNow(): Record<string, { plot?: number | null }> {
+  const out: Record<string, { plot?: number | null }> = {};
+  if (!S || S.phase !== 'hq') return out;
+  try {
+    const works: any = E.worksInfo();
+    for (const m of (E.mandateInfo() || []) as any[])
+      if (m.active && m.pid) out[String(m.pid)] = m.minds && works ? { plot: works.i } : {};
+    const head = chargeNow();
+    if (head) out[head.pid] = { plot: works ? works.i : null };
+  } catch {}
+  return out;
+}
+/* The name tag over a named figure: amber for someone with standing work, navy for the rest. Light letters on a
+   dark tag both times: at this size dark letters on a light tag fade. */
+function nameTag(name: string, standing: boolean, step = 0) {
+  const T = THREE,
+    tag = new T.Sprite(
+      new T.SpriteMaterial({
+        map: standing ? signTex(name, '#8a5412', '#fff6e6') : signTex(name, '#10223a', '#fff6e6'),
+        depthTest: false,
+        transparent: true,
+        /* the same size on screen however far the camera is, so a name can be read from the usual view */
+        sizeAttenuation: false,
+        /* and the same colours by day and by night: the tag is a label, not part of the lit scene */
+        toneMapped: false,
+        fog: false,
+      }),
+    );
+  tag.scale.set(0.052, 0.0195, 1);
+  /* people of one job stand at the same building: tags at three heights, so names stack instead of covering each other */
+  tag.position.set(0, 1.0 + 0.36 * (step % 3), 0);
+  tag.renderOrder = 6;
+  return tag;
+}
 function visitorStep(u: any, options: number[][]) {
   const stops = W.commons?.userData.stops;
   if (u.partner) {
@@ -5549,7 +5591,7 @@ function visitorStep(u: any, options: number[][]) {
   }
   if (u.role !== 'visitor') {
     // staff go to the building their job is done in (lib/client/workplace.ts)
-    const goal = workplace(u.role);
+    const goal = plotGoal(u.plot) || workplace(u.role);
     return goal ? stepToWork(u, options, goal, XG, ZG, rnd) : options[rnd(options.length)];
   }
   if (!stops?.length) return options[rnd(options.length)];
@@ -7601,21 +7643,42 @@ function sync3D() {
     !S.fr?.dd &&
     S.fr?.inv?.find((x: any) => ['meeting', 'partner'].includes(x.st) && partner(x.id));
   if (visit && ro.includes('visitor')) ro[ro.indexOf('visitor')] = 'partner-' + visit.id;
-  const rk = vcity() + '|' + W.walkSpan + '|' + !!W.weather + '|' + ro.join(',');
+  /* which of these figures are the company's named people (lib/client/named-figures.ts) */
+  const who = castFigures(S.ppl, ro, standingNow(), LOWQ ? TAGS_LOW : TAGS);
+  const rk = vcity() + '|' + W.walkSpan + '|' + !!W.weather + '|' + ro.join(',') + '|' + castKey(who);
   if (rk !== W.wkey) {
     const same = W.previousCity === vcity() && W.prevSpan === W.walkSpan && W.hadRain === !!W.weather;
     const pool = W.walkers.slice();
     W.walkers = ro.map((role, idxInGroup) => {
-      const idx = same ? pool.findIndex((w: any) => w.userData.role === role) : -1;
-      if (idx >= 0) return pool.splice(idx, 1)[0];
+      const me = who[idxInGroup],
+        tagKey = me ? me.id + (me.standing ? '*' : '') : '';
+      const idx = same
+        ? pool.findIndex((w: any) => w.userData.role === role && (w.userData.tagKey || '') === tagKey)
+        : -1;
+      if (idx >= 0) {
+        const kept = pool.splice(idx, 1)[0];
+        kept.userData.plot = me ? me.plot : null;
+        return kept;
+      }
       const visiting = role.startsWith('partner-');
       const visitor = visiting ? partner(visit.id) : null;
       const key = visitor ? hsh(role + (visit.id === 'neel' ? castName(S, 'rohan') : visitor.name)) : 0;
       const skin = LOOK.in.sk[key % LOOK.in.sk.length],
         hair = LOOK.in.hr[(key >>> 3) % LOOK.in.hr.length];
+      /* a named person looks the same every time they are drawn */
+      const mine = me ? look(me.id + me.name) : 0,
+        looks = LOOK[CC()] || LOOK.in;
       const w = visitor
         ? mkWalker(partnerLook(visit.id, key, hair).coat, skin, hair)
-        : mkWalker(role === 'visitor' ? 0xba795c : (ROLECOL as any)[role]);
+        : me
+          ? mkWalker((ROLECOL as any)[role], looks.sk[mine % looks.sk.length], looks.hr[(mine >>> 4) % looks.hr.length])
+          : mkWalker(role === 'visitor' ? 0xba795c : (ROLECOL as any)[role]);
+      if (me) {
+        w.add(nameTag(me.name, me.standing, who.slice(0, idxInGroup).filter(Boolean).length));
+        w.userData.pid = me.id;
+        w.userData.tagKey = tagKey;
+        w.userData.plot = me.plot;
+      }
       if (visiting) {
         w.userData.partner = true;
         if (RM) {
