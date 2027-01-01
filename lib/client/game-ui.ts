@@ -18,6 +18,7 @@ import { peopleAt, peopleHere } from './people-here';
 import { chargeHere, headJob } from './in-charge-here';
 import { leadershipTable } from './leadership-screen';
 import { biddingRoom, roomKey } from './bidding-room';
+import { priceBook } from './roadshow-screen';
 import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
 import { aimHere, aimLine } from './aim-here';
 import { betweenHere } from './between-here';
@@ -15165,7 +15166,8 @@ function builtLine(types: string[]) {
 let COTAB: 'now' | 'depts' = 'now';
 /* which page of the Company sheet is open (lib/client/company-pages.ts) */
 let COPAGE = 'depts';
-let BIDKEY = '';
+let BIDKEY = '',
+  PRICEAT = 1;
 /* the sheet's tabs. On a phone "Overview" (how it is going, the panel a wide screen keeps at its side) comes first. */
 function coTabs(pages: Page[], on: string, phone: boolean, weak = 0) {
   const tab = (act: string, k: string, label: string, n = 0) =>
@@ -16902,7 +16904,7 @@ function renderModal() {
                   return L > 1 ? L + ' with ' : 'with ';
                 })()}${esc(invN(M.inv))}`
               : M.g.n + ' pitch'
-      } · question ${M.step + 1} of ${M.qs.length}</span>${speaker}<h2>${esc(q.q)}</h2><div class="partner-status"><span>${M.g.ipo ? 'Market' : 'Investor'} confidence</span><b>${Math.round(M.conf)}</b></div><div class="prog"><i style="width:${Math.max(0, Math.min(100, M.conf))}%"></i></div>${notes.length ? `<p class="muted">${notes.map((n: string) => esc(n)).join(' · ')}</p>` : ''}`,
+      } · question ${M.step + 1} of ${M.qs.length}</span>${speaker}${q.who ? `<p class="muted"><b>${esc(q.who)}</b></p>` : ''}<h2>${esc(q.q)}</h2><div class="partner-status"><span>${M.g.ipo ? 'Market' : 'Investor'} confidence</span><b>${Math.round(M.conf)}</b></div><div class="prog"><i style="width:${Math.max(0, Math.min(100, M.conf))}%"></i></div>${notes.length ? `<p class="muted">${notes.map((n: string) => esc(n)).join(' · ')}</p>` : ''}`,
       `<div class="choices">${q.a.map((a: any, i: any) => `<button class="btn alt" data-act="pa" data-v="${i}"><span>${esc(a[0])}</span></button>`).join('')}</div>`,
     );
   } else if (M.k === 'pitchfail')
@@ -16910,12 +16912,12 @@ function renderModal() {
   else if (M.k === 'term') {
     const v = M.val;
     h = M.g.ipo
-      ? `<h2>The IPO price band is set.</h2><p>Confidence ${M.conf}. ${esc(S.co)} is valued at <b>${money(v)}</b> at the issue price.</p>${(() => {
-          const b = E.ipoBook && E.ipoBook(M.conf);
-          return b
-            ? `<p class="${b.cov >= 1 ? '' : 'bad'}">The order book is <b>${b.cov.toFixed(2)} times covered</b>${b.why.length ? `, because ${esc(b.why.slice(0, 2).join(' and '))}` : ''}. Listing requires full subscription.</p>${b.cov < 1.4 ? `<button class="btn ${b.cov < 1 ? '' : 'alt'}" data-act="walk">Return in three months</button>` : ''}`
+      ? `${priceBook(E.bookInfo(), PRICEAT, S.co, S.own, { esc, money })}${(() => {
+          const b = E.ipoBook(M.conf);
+          return b.cov < 1 && b.why.length
+            ? `<p class="bad">Orders are thin, because ${esc(b.why.slice(0, 2).join(' and '))}.</p>`
             : '';
-        })()}<div class="choices">${[10, 20].map((p) => `<button class="btn alt" data-act="term" data-v="${p}">Offer ${p}% to the public<small>Raises ${money((v * p) / 100)}</small></button>`).join('')}</div>`
+        })()}<button class="btn alt" style="margin-top:10px" data-act="walk">Go home, and come back in three months</button>`
       : `<h2>Term sheet: ${money(v)} valuation</h2><p>Confidence ${M.conf}. How much of the company will you sell?</p><div class="choices">${[12, 20, 30].map((p) => `<button class="btn alt" data-act="term" data-v="${p}">Sell ${p}%<small>Raise ${money((v * p) / (100 - p))} · you keep ${Math.round(S.own * (1 - p / 100) * 10) / 10}%</small></button>`).join('')}</div><button class="btn alt" style="margin-top:10px" data-act="walk">Walk away</button>`;
   } else if (M.k === 'chain') {
     h = chainHTML();
@@ -18565,7 +18567,14 @@ const A: any = {
     }
   },
   keep: (v: any) => send({ type: 'keep', id: String(v) }),
-  term: (v: any) => send({ type: 'term', p: +v }),
+  term: (v: any) => {
+    const [p, at] = String(v).split('|');
+    send({ type: 'term', p: +p, ...(at ? { v: +at } : {}) });
+  },
+  pricePick: (v: any) => {
+    PRICEAT = +v;
+    renderModal();
+  },
   walk: () => send({ type: 'walk' }),
   team: () => {
     LM = { k: 'team' };

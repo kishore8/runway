@@ -28,7 +28,7 @@ These were once gambles and are now thresholds on the company's own figures. The
 
 | # | What the player chose | What chance decides | Where | Reading |
 |---|---|---|---|---|
-| R1 | To list the company (IPO terms, relisting, the SME board) | The listing-day price: from 12% under to 68% over the offer for an IPO, 5% under to 25% over for a relisting, and a hashed draw for the SME board. It sets the market cap on day one. | `takeTerm`, `relist`, `smeList` in `core.ts` | A real roll on the size of a result. Whether the book fills at all is not a roll: it follows the market and the company's losses. |
+| R1 | To list the company (IPO terms, relisting, the SME board) | The listing-day price. For an IPO it follows the orders that were there on the day (`roadshow.ts`, 1 January 2027); the roll is now 8 points either way, where it was 12% under to 68% over whatever the founder had done. Still a full roll: 5% under to 25% over for a relisting, and a hashed draw for the SME board. It sets the market cap on day one. | `takeTerm`, `relist`, `smeList` in `core.ts` | A real roll on the size of a result. Whether the book fills at all is not a roll: it follows the market and the company's losses. |
 | R2 | To put money into another startup (venture bets) | Every 8 to 15 months each stake draws from the seed: acquired, listed, a new round, a flat year, or shut down. A better company (its hidden quality) shifts the draw. | `invest`, the portfolio step, `dealFlow` in `core.ts` | A roll, by design: it is a bet. The three stars shown for team, traction and market are the only information. |
 | R3 | A card option with a delayed consequence (32 of them, `lib/engine/consequences.ts`) | Whether the consequence ever arrives: between 30% and 90% of the time depending on the card, and for two of them by a rule on the company | `laterAdd__` in `core.ts` | A roll on whether a choice is ever answered. The same shortcut is free for one founder and costly for another, for no reason either can find. |
 | R4 | Not to file a registration in the garage | Each month an inspection may or may not fine it | `resolveMonth__` in `core.ts` | A roll on a consequence of something left undone. |
@@ -47,6 +47,8 @@ One of these is close to a roll on the player: **a rival's raid** (`raid__`). It
 Names, faces and the order of a list: the first buyer's name, a cameo, a successor's name and age, a merged company's name, which questions an investor asks and in what order, how long a reply or a callback takes to arrive (`reach`, `msg`, `cbNote`), an album id.
 
 Who is free for a seat at the leadership table (`seatDraw`, 1 January 2027) is drawn from the company's own name: their name, pay, temper and what they believe. It decides who the founder can choose between, never how a choice turns out, and the same two are free for the whole quarter.
+
+The order the answers are shown in at an investor's question (`mixAnswers`) is drawn from the month, so the same kind of answer is not always first. It changes nothing else.
 
 Three things the script reports are not chance at all: `ctxFx` uses a local function called `rnd` that rounds, `sector-profile.ts` defines its own `hash`, and `launchOdds` reads a figure named `rnd` that is the company's research strength.
 

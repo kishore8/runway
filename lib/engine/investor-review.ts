@@ -32,8 +32,11 @@ type Numbers = { sales: number; burn: number; churn: number; discount: number; c
 export function promiseTarget(key: string, baseline: Numbers) {
   switch (key) {
     case 'own_burn': return { metric: 'burn', months: 6, limit: baseline.burn * 2 / 3 };
+    case 'rs_leave':
     case 'own_churn_hi': return { metric: 'churn', months: 6, limit: baseline.churn / 2 };
+    case 'rs_sale':
     case 'own_discount': return { metric: 'discount', months: 3, limit: 0 };
+    case 'rs_top':
     case 'own_concentration': return { metric: 'concentration', months: 12, limit: .2 };
     case 'own_unit_bad': return { metric: 'payback', months: 12, limit: 12 };
     case 'own_rival_knows': return { metric: 'launches', months: 6, limit: baseline.launches + 1 };
