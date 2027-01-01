@@ -39,6 +39,7 @@ import { airReadiness } from '@/lib/engine/on-air';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
 import { expressionArt } from './cast-motion';
 import { commonSpaces, planting, projects } from './plazas';
+import { emptyPlaces, wrapped } from './trade-ground';
 import { senderOf } from './sender';
 import { roomWindows } from './window-rooms';
 import { lightFor, fadeLight } from './daylight';
@@ -817,6 +818,38 @@ function scaffold(g: any, w: any, h: any) {
     y.add(box(0.04, 0.04, w, c, w / 2, k * 0.5, 0, false));
   }
   g.add(y);
+}
+/* Scaffolding round a building that is being extended: poles, rails and boards from the ground up, in one batch, so how
+   much of it stands is only how many are drawn. */
+function wrapUp(w: number, h: number) {
+  const parts: number[][] = [],
+    r = w / 2 + 0.05,
+    steps = Math.ceil(h / 0.55);
+  for (let k = 0; k < steps; k++) {
+    const y = 0.14 + k * 0.55;
+    for (const u of [-r, -r / 3, r / 3, r])
+      for (const v of [-r, r]) {
+        parts.push([u, y + 0.275, v, 0.045, 0.55, 0.045, 0xe0a526]);
+        if (Math.abs(u) < r) parts.push([v, y + 0.275, u, 0.045, 0.55, 0.045, 0xe0a526]);
+      }
+    for (const v of [-r, r]) {
+      parts.push([0, y + 0.53, v, w + 0.14, 0.035, 0.13, 0xb98a58]);
+      parts.push([v, y + 0.53, 0, 0.13, 0.035, w + 0.14, 0xb98a58]);
+    }
+  }
+  const m = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshStandardMaterial({ roughness: 0.8 }),
+      parts.length,
+    ),
+    at = new THREE.Matrix4();
+  parts.forEach(([x, y, z, a, b, c, paint], i) => {
+    m.setMatrixAt(i, at.makeScale(a, b, c).setPosition(x, y, z));
+    m.setColorAt(i, new THREE.Color(paint));
+  });
+  m.castShadow = true;
+  m.userData.all = parts.length;
+  return m;
 }
 function crane(h: any) {
   const cr = new THREE.Group(),
@@ -2571,6 +2604,11 @@ function mkBld(b: any) {
     progress.position.y = y;
     g.add(progress);
     g.userData.progress = { group: progress, bar };
+    if (b.lvl) {
+      const wrap = wrapUp(b.t === 'hq' ? 2.02 : 1.96, Math.max(0.9, bh(b) + 0.2));
+      g.add(wrap);
+      g.userData.wrap = wrap;
+    }
   }
   const [x, z] = tilePos(b.i);
   g.position.set(x, 0.22, z);
@@ -7054,6 +7092,32 @@ function syncLand(campus: any) {
       W.signs.push(g);
     });
 }
+/* A place somebody left and nobody has taken, outside the building they worked in, for the city on screen. */
+function desksLeft(): { x: number; z: number }[] {
+  const seen: Record<string, number> = {},
+    here = S.b.filter((b: any) => b.lvl > 0 && cityOf(b.i) === vcity());
+  let works: any = null;
+  try {
+    works = E.worksInfo();
+  } catch {}
+  return (
+    emptyPlaces(
+      S.gone,
+      S.ppl || [],
+      S.mi || 0,
+      (name) => Object.keys(ROLES).find((r) => rn(r) === name || ROLES[r].n === name) || '',
+    )
+      // from the plots and not from `workplace()`: this runs before the buildings are drawn, and that one remembers
+      .map(({ role }) => workplaceOf(role, here, works?.i))
+      .filter((at) => !!at)
+      .map((at) => {
+        const [x, z] = tilePos(at!.i);
+        const k = x + ',' + z,
+          n = (seen[k] = (seen[k] || 0) + 1);
+        return { x: x + 1.4 - 0.7 * n, z: z + 1.16 };
+      })
+  );
+}
 function syncCommons(campus: boolean) {
   const local = campus ? S.b.filter((b: any) => Math.floor(b.i / PLOT) === vci()) : [];
   const slots = local.map((b: any) => b.i);
@@ -7061,6 +7125,7 @@ function syncCommons(campus: boolean) {
   const active = projects(local, S.lev?.budget || 0, showcase);
   const upcoming = campus && S.phase === 'hq' ? E.upcomingSites()[0] : null;
   const partner = campus && S.phase === 'hq' && S.sharedUnit && E.capacityPlan().held ? E.capacityPlan().target : '';
+  const desks = campus && S.phase === 'hq' ? desksLeft() : [];
   const key = [
     W.tkey,
     partner,
@@ -7070,6 +7135,7 @@ function syncCommons(campus: boolean) {
     upcoming?.t,
     upcoming?.left,
     S.sector,
+    desks.map((d) => d.x + ',' + d.z).join(';'),
   ].join('|');
   if (W.commonsKey === key) return;
   W.commonsKey = key;
@@ -7094,7 +7160,7 @@ function syncCommons(campus: boolean) {
   const used = new Set<number>(slots);
   const ghost = upcoming && free.filter((p: any) => !used.has(p.k)).sort((a: any, b: any) => a.z - b.z || a.x - b.x)[0];
   if (ghost) used.add(ghost.k);
-  const plan = commonSpaces(free, used, vcity(), active);
+  const plan = commonSpaces(free, used, vcity(), active, S.sector, desks);
   const g = planting(THREE, plan);
   const hosts: any[] = [];
   for (const {
@@ -7573,6 +7639,8 @@ function sync3D() {
       const f = workProgress(S.clock, b.up, upTime(b.lvl + 1));
       detail.progress.bar.scale.x = Math.max(0.001, f);
       detail.progress.bar.position.x = 0.88 * (f - 1);
+      /* an upgrade: the scaffolding climbs the building for the first half of the work and comes down in the second */
+      if (detail.wrap) detail.wrap.count = wrapped(f, detail.wrap.userData.all);
       detail.floors?.forEach((slab: any, i: number) => {
         slab.visible = f >= (i + 1) * 0.2;
       });
