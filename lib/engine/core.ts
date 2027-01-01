@@ -3194,7 +3194,7 @@ export function cityTeams(state?: any) {
     };
   });
 }
-const salCut = () => (S.salCut && (S.mi || 0) < S.salCut.until ? 1 - S.salCut.p : 1);
+const salCut = () => (S.salCut && (S.mi || 0) < S.salCut.until ? 1 - S.salCut.p : 1) * aimWorth('pay');
 const payroll = () =>
   Math.round(
     (Object.keys(ROLES).reduce((a, r) => a + st(r) * roleSal(r), 0) * cityMul('sal') + staffCost() + execPay()) *
@@ -3228,7 +3228,7 @@ export function payrollInfo(state?: any) {
     people: heads() + execs() + sn,
   };
 }
-const finM = () => (st('cfo') ? 1.2 : 1) * (1 + 0.025 * st('fin')) * clim().fm;
+const finM = () => (st('cfo') ? 1.2 : 1) * (1 + 0.025 * st('fin')) * clim().fm * prioWorth('raise');
 const hireCost = (r: any, extra = 0) =>
   Math.round(
     roleSal(r) *
@@ -3238,7 +3238,7 @@ const hireCost = (r: any, extra = 0) =>
       (1 + 0.15 * (st(r) + (S.pend || []).filter((p: any) => p.r === r).length + extra)) *
       (perk(5) ? 0.9 : 1) *
       (1 - Math.min(0.3, extra ? 0 : S.hireDisc || 0)) *
-      (1 - Math.min(0.24, 0.04 * sum('acad'))) *
+      (1 - Math.min(0.24, 0.04 * sum('acad')) * prioWorth('hire')) *
       (S.cap && S.cap.some((x: any) => x.kind === 'esop' && x.p >= 10) ? 0.9 : 1),
   );
 /* Low-margin businesses charge more per sale (their direct costs are higher), so the same customers bring more gross revenue. */
@@ -4251,7 +4251,10 @@ const prod = (b: any): any => {
         l *
         (1 + 0.1 * st('mkt') * rw('mkt') + 0.05 * st('des') * rw('des')) *
         bw('mkt') *
-        headMakes('mkt')) /
+        headMakes('mkt') *
+        aimWorth('leads') *
+        pactWorth('leads') *
+        prioWorth('leads')) /
       120;
     return { r, c: r * 120, u: 'users' };
   }
@@ -4680,7 +4683,11 @@ function trailPush(t: any, k: any, dc: any, du: any, dm: any) {
   if (tr.length > 120) for (let j = 0; j < tr.length - 120; j++) delete tr[j].alt;
 }
 const gstR = () => ((GSTR as any)[S.sector] || [18])[0] / 100;
-const opsCut = () => Math.max(0.55, 1 - 0.03 * st('ops') * rw('ops') - 0.02 * sum('wh') * bw('wh'));
+const opsCut = () =>
+  Math.max(0.55, 1 - 0.03 * st('ops') * rw('ops') - 0.02 * sum('wh') * bw('wh')) *
+  aimWorth('costs') *
+  pactWorth('costs') *
+  prioWorth('costs');
 /* Direct costs follow the business type's gross margin, plus about 6% overheads (rent, tools, admin). */
 const rMult = (g: any) => (ROUND_MULT[Math.max(0, GOALS.indexOf(g))] || g.mult) * VM();
 const GMR = () => ECON[ARCH()].gm,
@@ -11333,7 +11340,7 @@ export function detachPerson(p: any) {
       delete m.ans;
     }
 }
-function removeStaff(r: any, city?: string, person?: any) {
+export function removeStaff(r: any, city?: string, person?: any) {
   if (person) detachPerson(person);
   if (!st(r)) return;
   delete S.deskHint;
@@ -12859,7 +12866,7 @@ const mQual = () =>
     supportCover: supCov(),
     morale: S.morale,
     users: UB(),
-  });
+  }) * aimWorth('quality');
 /* what sets where morale and hype settle (pulse.ts) */
 const workplaceNow = (): Pulse.Workplace => ({
   people: heads() + staffN(),
@@ -12903,7 +12910,10 @@ const churnM = () => {
     formKeep() *
     segChurn() *
     // a problem the founder has left weighs on retention every month (lib/engine/fortnight-lasting.ts)
-    fortnightChurn()
+    fortnightChurn() *
+    aimWorth('churn') *
+    pactWorth('churn') *
+    prioWorth('churn')
   );
 };
 /* Customer groups: your price and quality decide who you win. Budget customers leave when someone is
@@ -14699,7 +14709,7 @@ const GOALS_M = [
     p: (b: any) => Math.min(1, S.hype / 70),
   },
 ];
-const hh = (a: any, b: any = 0) => hash(`${S.name}|${S.co}|${a}|${b}`);
+export const hh = (a: any, b: any = 0) => hash(`${S.name}|${S.co}|${a}|${b}`);
 function monthGoal() {
   if (S.phase !== 'hq') return;
   const w = S.wg;
@@ -15176,12 +15186,18 @@ export function buyRivalInfo() {
   const r = S.rival,
     str = r.str || 0.3,
     yr = Math.max(mrr(), 1e5) * 12;
-  const ask = Math.round((yr * (1.5 + 5 * str)) / 1e5) * 1e5,
+  // years of agreements kept with them make them easier to buy, and ones the founder broke make them harder
+  const ask = Math.round((yr * (1.5 + 5 * str) * rivalPrice()) / 1e5) * 1e5,
     ch = Math.max(
       0.15,
       Math.min(
         0.8,
-        0.25 + (0.6 - str) * 0.8 + S.hype / 400 + Math.min(0.1, (S.cash / ask - 1) * 0.05) + (S.goal || 0) * 0.02,
+        0.25 +
+          rivalEar() +
+          (0.6 - str) * 0.8 +
+          S.hype / 400 +
+          Math.min(0.1, (S.cash / ask - 1) * 0.05) +
+          (S.goal || 0) * 0.02,
       ),
     ),
     gain = Math.round(Math.min(40, 8 + 30 * str));
@@ -16190,13 +16206,13 @@ const endQ = (e: any) => {
   (S.endQ = S.endQ || []).push(e);
   if (S.endQ.length > 4) S.endQ.shift();
 };
-const pickName = (g: any, tag: any, month = S.mi) => {
+export const pickName = (g: any, tag: any, month = S.mi) => {
   const ks = Object.keys(POOL),
     h = hh(tag, month),
     P = POOL[ks[h % ks.length]];
   return `${P[g][(h >>> 4) % P[g].length]} ${P.l[(h >>> 8) % P.l.length]}`;
 };
-const surname = () =>
+export const surname = () =>
   String(S.name || '')
     .trim()
     .split(/\s+/)
@@ -16994,6 +17010,9 @@ export function founderTimeInfo() {
 /* ---------- the founder's fortnight: half-days, booked teams, work that finishes on a day (rules in fortnight.ts, the company's side in systems/fortnight.ts) ---------- */
 export { customerTrouble, fortnightInfo };
 export { headInfo } from './systems/office-heads.ts';
+export { aimInfo } from './systems/ambition.ts';
+export { betweenInfo } from './systems/rivalry.ts';
+export { prioInfo } from './systems/priority.ts';
 /* buying a rival: its customers move over across months, and how many stay depends on the company (merger.ts) */
 export { mergerInfo };
 export { cap as roomNow, fmt as fmtN };
@@ -17904,7 +17923,7 @@ function crewMonth(ppl: any) {
   teamBonds(ppl, mi);
   for (const p of ppl) {
     const l0 = lvlOf(p.xp || 0);
-    p.xp = (p.xp || 0) + monthXP(p.trust ?? 50);
+    p.xp = (p.xp || 0) + learns(monthXP(p.trust ?? 50));
     const l1 = lvlOf(p.xp);
     if (l1 > l0) {
       const A = ABIL[p.role];
@@ -18205,6 +18224,10 @@ const turfMonth = () => inStream('turf', turfMonth__),
   founderMove = (a: any) => inStream('turf', () => founderMove__(a));
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
 import { headMakes, headsMonth, officeHead } from './systems/office-heads.ts';
+import { aimAct, aimMonth, aimWorth } from './systems/ambition.ts';
+import { learns, prioAct, prioMonth, prioWorth } from './systems/priority.ts';
+import { pactAct, pactMonth, pactWorth, rivalEar, rivalPrice } from './systems/rivalry.ts';
+import { succMonth, succOpts, takeOver } from './systems/succession.ts';
 import { execPay, execs, seat, tableMonth } from './systems/leadership.ts';
 export { tableInfo } from './systems/leadership.ts';
 import {
@@ -18393,6 +18416,10 @@ function opsApply(c: any, r: any, late: any) {
 function climStep() {
   paidMonth();
   headsMonth();
+  aimMonth();
+  pactMonth();
+  prioMonth();
+  succMonth();
   tableMonth();
   towerStep();
   standingBudget();
@@ -18467,39 +18494,9 @@ function futureMonth() {
 }
 
 /* --- founder age, succession and retirement --- */
-function succOpts() {
-  const age = founderAge(),
-    cf = S.flags && S.flags.priya === 'cofounder' && S.cast ? S.cast.priya : pickName('f', 'coo');
-  return [
-    {
-      k: 0,
-      who: 'child',
-      name: `${pickName(hh('kidg') % 2 ? 'm' : 'f', 'kid').split(' ')[0]} ${surname()}`,
-      role: 'Your child',
-      age: 27 + (hh('kida') % 6),
-      d: 'Keeps it in the family. The team is wary of a young boss.',
-    },
-    {
-      k: 1,
-      who: 'partner',
-      name: cf,
-      role: S.flags && S.flags.priya === 'cofounder' ? 'Your co-founder' : 'Your chief operating officer',
-      age: Math.max(35, age - 4),
-      d: 'Knows the company inside out. Nothing changes overnight.',
-    },
-    {
-      k: 2,
-      who: 'outside',
-      name: pickName('m', 'ceo'),
-      role: 'An outside chief executive',
-      age: 49 + (hh('ceoa') % 6),
-      d: 'Investors love a seasoned operator. Old-timers may leave.',
-    },
-  ];
-}
 function succeed(k: any) {
   if (S.phase !== 'hq') return 'not now';
-  const o = succOpts()[k];
+  const o = succOpts().find((x) => x.k === k);
   if (!o) return 'bad choice';
   (S.gens = S.gens || []).push({ name: S.name, from: dstr(S.genAt || 0), to: today(), value: empireValue() });
   const prev = S.name;
@@ -18508,19 +18505,8 @@ function succeed(k: any) {
   S.genAt = S.mi;
   S.gen = (S.gen || 1) + 1;
   S.succAsk = 0;
-  if (o.who === 'child') {
-    S.morale = clamp(S.morale - 4);
-    S.hype = clamp(S.hype + 4);
-    S.family = (S.family || 0) + 1;
-  }
-  if (o.who === 'outside') {
-    S.hype = clamp(S.hype + 6);
-    S.morale = clamp(S.morale - 8);
-    if (S.listed) {
-      S.px = Math.round(S.px * 1.06 * 100) / 100;
-      S.mcap = mcapNow();
-    }
-  }
+  if (o.who === 'child') S.family = (S.family || 0) + 1;
+  takeOver(o);
   log(
     `Chapter ${S.gen}: ${prev} hands ${S.co} to ${o.name}, ${o.role.toLowerCase()}. ${prev} stays on as chairman.`,
     'good',
@@ -19395,13 +19381,13 @@ const ACTIONS = {
   },
   succMenu: () => {
     if (S.phase !== 'hq' || M) return 'not now';
-    if (founderAge() < 45 && (S.mi || 0) < 120)
-      return no('Succession opens once you are 45 or have run the company for ten years');
+    if (founderAge() < 45 && (S.mi || 0) < 60)
+      return no('Succession opens once you are 45 or have run the company for five years');
     setM({ k: 'succ', opts: succOpts() });
   },
   succeed: (a: any) => {
     if (!M || M.k !== 'succ') return 'not now';
-    const k = int(a.k, 0, 2);
+    const k = int(a.k, 0, 3);
     if (k == null) return 'bad choice';
     return succeed(k);
   },
@@ -19459,6 +19445,9 @@ const ACTIONS = {
   storeMinder,
   inCharge,
   officeHead,
+  ambition: (a: any) => aimAct(a),
+  pact: (a: any) => pactAct(a),
+  prio: (a: any) => prioAct(a),
   seat,
   financeRule,
   orders: setOrders,

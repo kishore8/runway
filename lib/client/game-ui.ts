@@ -19,6 +19,10 @@ import { chargeHere, headJob } from './in-charge-here';
 import { leadershipTable } from './leadership-screen';
 import { biddingRoom, roomKey } from './bidding-room';
 import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
+import { aimHere, aimLine } from './aim-here';
+import { betweenHere } from './between-here';
+import { priorityHere } from './priority-here';
+import { facts as milestoneFacts, scene as milestoneScene, tune, type Note } from './milestone-score';
 import { customersHere, troubleHere } from './customers-here';
 import { didAt, fortnightDone, fortnightHere, homeOf as fnHomeOf, waiting, workAt } from './fortnight-here';
 import { raceRoad, streetLine, streetSays } from './race-screen';
@@ -38,6 +42,7 @@ import { airReadiness } from '@/lib/engine/on-air';
 import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevard } from './district-motion';
 import { expressionArt } from './cast-motion';
 import { commonSpaces, planting, projects } from './plazas';
+import { emptyPlaces, wrapped } from './trade-ground';
 import { senderOf } from './sender';
 import { roomWindows } from './window-rooms';
 import { lightFor, fadeLight } from './daylight';
@@ -816,6 +821,38 @@ function scaffold(g: any, w: any, h: any) {
     y.add(box(0.04, 0.04, w, c, w / 2, k * 0.5, 0, false));
   }
   g.add(y);
+}
+/* Scaffolding round a building that is being extended: poles, rails and boards from the ground up, in one batch, so how
+   much of it stands is only how many are drawn. */
+function wrapUp(w: number, h: number) {
+  const parts: number[][] = [],
+    r = w / 2 + 0.05,
+    steps = Math.ceil(h / 0.55);
+  for (let k = 0; k < steps; k++) {
+    const y = 0.14 + k * 0.55;
+    for (const u of [-r, -r / 3, r / 3, r])
+      for (const v of [-r, r]) {
+        parts.push([u, y + 0.275, v, 0.045, 0.55, 0.045, 0xe0a526]);
+        if (Math.abs(u) < r) parts.push([v, y + 0.275, u, 0.045, 0.55, 0.045, 0xe0a526]);
+      }
+    for (const v of [-r, r]) {
+      parts.push([0, y + 0.53, v, w + 0.14, 0.035, 0.13, 0xb98a58]);
+      parts.push([v, y + 0.53, 0, 0.13, 0.035, w + 0.14, 0xb98a58]);
+    }
+  }
+  const m = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshStandardMaterial({ roughness: 0.8 }),
+      parts.length,
+    ),
+    at = new THREE.Matrix4();
+  parts.forEach(([x, y, z, a, b, c, paint], i) => {
+    m.setMatrixAt(i, at.makeScale(a, b, c).setPosition(x, y, z));
+    m.setColorAt(i, new THREE.Color(paint));
+  });
+  m.castShadow = true;
+  m.userData.all = parts.length;
+  return m;
 }
 function crane(h: any) {
   const cr = new THREE.Group(),
@@ -2570,6 +2607,11 @@ function mkBld(b: any) {
     progress.position.y = y;
     g.add(progress);
     g.userData.progress = { group: progress, bar };
+    if (b.lvl) {
+      const wrap = wrapUp(b.t === 'hq' ? 2.02 : 1.96, Math.max(0.9, bh(b) + 0.2));
+      g.add(wrap);
+      g.userData.wrap = wrap;
+    }
   }
   const [x, z] = tilePos(b.i);
   g.position.set(x, 0.22, z);
@@ -7053,6 +7095,32 @@ function syncLand(campus: any) {
       W.signs.push(g);
     });
 }
+/* A place somebody left and nobody has taken, outside the building they worked in, for the city on screen. */
+function desksLeft(): { x: number; z: number }[] {
+  const seen: Record<string, number> = {},
+    here = S.b.filter((b: any) => b.lvl > 0 && cityOf(b.i) === vcity());
+  let works: any = null;
+  try {
+    works = E.worksInfo();
+  } catch {}
+  return (
+    emptyPlaces(
+      S.gone,
+      S.ppl || [],
+      S.mi || 0,
+      (name) => Object.keys(ROLES).find((r) => rn(r) === name || ROLES[r].n === name) || '',
+    )
+      // from the plots and not from `workplace()`: this runs before the buildings are drawn, and that one remembers
+      .map(({ role }) => workplaceOf(role, here, works?.i))
+      .filter((at) => !!at)
+      .map((at) => {
+        const [x, z] = tilePos(at!.i);
+        const k = x + ',' + z,
+          n = (seen[k] = (seen[k] || 0) + 1);
+        return { x: x + 1.4 - 0.7 * n, z: z + 1.16 };
+      })
+  );
+}
 function syncCommons(campus: boolean) {
   const local = campus ? S.b.filter((b: any) => Math.floor(b.i / PLOT) === vci()) : [];
   const slots = local.map((b: any) => b.i);
@@ -7060,6 +7128,7 @@ function syncCommons(campus: boolean) {
   const active = projects(local, S.lev?.budget || 0, showcase);
   const upcoming = campus && S.phase === 'hq' ? E.upcomingSites()[0] : null;
   const partner = campus && S.phase === 'hq' && S.sharedUnit && E.capacityPlan().held ? E.capacityPlan().target : '';
+  const desks = campus && S.phase === 'hq' ? desksLeft() : [];
   const key = [
     W.tkey,
     partner,
@@ -7069,6 +7138,7 @@ function syncCommons(campus: boolean) {
     upcoming?.t,
     upcoming?.left,
     S.sector,
+    desks.map((d) => d.x + ',' + d.z).join(';'),
   ].join('|');
   if (W.commonsKey === key) return;
   W.commonsKey = key;
@@ -7093,7 +7163,7 @@ function syncCommons(campus: boolean) {
   const used = new Set<number>(slots);
   const ghost = upcoming && free.filter((p: any) => !used.has(p.k)).sort((a: any, b: any) => a.z - b.z || a.x - b.x)[0];
   if (ghost) used.add(ghost.k);
-  const plan = commonSpaces(free, used, vcity(), active);
+  const plan = commonSpaces(free, used, vcity(), active, S.sector, desks);
   const g = planting(THREE, plan);
   const hosts: any[] = [];
   for (const {
@@ -7479,6 +7549,11 @@ function sync3D() {
     if (campus && ph === 'hq')
       for (const f of fortnightWaiting(vcity()))
         W.pins.push({ i: f.i, act: 'works', say: f.label, why: f.why, label: f.label, calm: 1 }); // work to do, not a fault
+    /* an aim can be chosen and has not been: one calm sign over the first headquarters, when nothing else is there */
+    const aim = campus && ph === 'hq' ? aimNow() : null,
+      home = aim && !aim.now && aim.open.length ? S.b.find((b: any) => aimHome(b) && cityOf(b.i) === vcity()) : null;
+    if (home && !W.pins.some((p: any) => p.i === home.i))
+      W.pins.push({ i: home.i, act: 'works', say: aimLine(aim), why: '', label: aimLine(aim), calm: 1 });
   }
   const service = ph === 'hq' && campus ? E.serviceInfo() : null;
   const seen: any = {};
@@ -7567,6 +7642,8 @@ function sync3D() {
       const f = workProgress(S.clock, b.up, upTime(b.lvl + 1));
       detail.progress.bar.scale.x = Math.max(0.001, f);
       detail.progress.bar.position.x = 0.88 * (f - 1);
+      /* an upgrade: the scaffolding climbs the building for the first half of the work and comes down in the second */
+      if (detail.wrap) detail.wrap.count = wrapped(f, detail.wrap.userData.all);
       detail.floors?.forEach((slab: any, i: number) => {
         slab.visible = f >= (i + 1) * 0.2;
       });
@@ -8354,6 +8431,31 @@ const SND: any = { on: true, ctx: null };
 try {
   SND.on = localStorage.getItem('pinkslip-sound') !== 'off';
 } catch (e) {}
+/* Notes that can sound together, for a milestone (milestone-score.ts). */
+function playNotes(notes: Note[]) {
+  if (!SND.on) return;
+  try {
+    SND.ctx = SND.ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const c: any = SND.ctx;
+    let t = c.currentTime + 0.02;
+    for (const [pitches, d] of notes) {
+      for (const f of pitches) {
+        const o = c.createOscillator(),
+          g = c.createGain();
+        o.type = 'triangle';
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.12 / Math.sqrt(pitches.length), t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d * 1.25);
+        o.connect(g);
+        g.connect(c.destination);
+        o.start(t);
+        o.stop(t + d * 1.25 + 0.02);
+      }
+      t += d * 0.9;
+    }
+  } catch (e) {}
+}
 function snd(kind: any) {
   if (!SND.on) return;
   try {
@@ -9826,7 +9928,15 @@ function buildingsHTML(M: any) {
           (f) =>
             `<button type="button" class="btn alt sm fh-go" data-act="tile" data-v="${f.i}">${esc(f.label)} →</button>`,
         )
-        .join('');
+        .join('') + (t === 'hq' ? aimRow() : '');
+  /* what the company is for, under the first headquarters (aim-here.ts) */
+  const aimRow = () => {
+    const at = mine.find(aimHome),
+      line = at ? aimLine(aimNow()) : '';
+    return line
+      ? `<button type="button" class="btn alt sm fh-go" data-act="tile" data-v="${at.i}">${esc(line)} →</button>`
+      : '';
+  };
   const row = (t: string) => {
     const l = mine.filter((b: any) => b.t === t).sort((a: any, b: any) => a.lvl - b.lvl || a.i - b.i),
       n = l.length,
@@ -11378,7 +11488,7 @@ function rivalKnowsHTML() {
   const c = E.climateInfo();
   if (!c || !c.rivalName) return '';
   const k = c.rivalKnows || [];
-  return `<div class="rvknow">${handoverHTML()}${rivalSpeaker(false)}<h3>What ${esc(c.rivalName)} knows about you</h3>${c.rivalType ? `<p class="muted">${esc(c.rivalName)} is a ${esc(c.rivalType)}. ${esc(c.rivalTypeText)}</p>` : ''}${k.length ? `<ul>${k.map((x: any) => `<li>${esc(x.t)} <span class="muted">(learned in month ${x.mi + 1})</span></li>`).join('')}</ul><p class="muted">Rivals study your habits about twice a year. Change the habit and the counter stops working.</p>` : `<p class="muted">Nothing yet. About twice a year they study how you play and plan around your strongest habit.</p>`}</div>${buyRivalHTML()}`;
+  return `<div class="rvknow">${handoverHTML()}${rivalSpeaker(false)}<h3>What ${esc(c.rivalName)} knows about you</h3>${c.rivalType ? `<p class="muted">${esc(c.rivalName)} is a ${esc(c.rivalType)}. ${esc(c.rivalTypeText)}</p>` : ''}${k.length ? `<ul>${k.map((x: any) => `<li>${esc(x.t)} <span class="muted">(learned in month ${x.mi + 1})</span></li>`).join('')}</ul><p class="muted">Rivals study your habits about twice a year. Change the habit and the counter stops working.</p>` : `<p class="muted">Nothing yet. About twice a year they study how you play and plan around your strongest habit.</p>`}</div>${betweenHere(E.betweenInfo && E.betweenInfo(), { esc })}${buyRivalHTML()}`;
 }
 function buyRivalHTML() {
   const b = E.buyRivalInfo && E.buyRivalInfo();
@@ -12010,8 +12120,8 @@ function empireHTML(tab: any) {
     b = `<p>${esc(I.name)} is <b>${I.age}</b>${I.gen > 1 ? `, the ${['', '', 'second', 'third', 'fourth', 'fifth', 'sixth'][I.gen] || I.gen + 'th'} person to run ${esc(S.co)}` : ''}.</p>
    <div class="stat2"><div><span class="muted">Legacy score</span><b>${fmt(L.score)}</b></div><div><span class="muted">Net worth</span><b>${money(L.worth)}</b></div><div><span class="muted">Jobs created</span><b>${fmt(L.jobs)}</b></div><div><span class="muted">Countries</span><b>${L.countries}</b></div><div><span class="muted">Years</span><b>${L.years}</b></div><div><span class="muted">Generations</span><b>${L.gens}</b></div></div>
    ${I.gens.length ? `<h3 class="pbh">Who ran ${esc(S.co)}</h3><ul class="muted">${I.gens.map((g: any) => `<li>${esc(g.name)}: ${esc(g.from)} to ${esc(g.to)}, handed over at ${money(g.value)}</li>`).join('')}<li>${esc(I.name)}: now</li></ul>` : ''}
-   <h3 class="pbh">Hand over the company</h3><p class="muted">Pick a successor and keep playing as them: your child, your partner in the business, or an outside chief executive. Opens at 45 or after ten years. At 60 the board starts asking.</p>${(() => {
-     const yrs = Math.max(0, Math.min(45 - I.age, 10 - Math.floor((S.mi || 0) / 12)));
+   <h3 class="pbh">Hand over the company</h3><p class="muted">Pick a successor and keep playing as them: your child, your partner in the business, an outside chief executive, or one of the people who built it. Opens at 45 or after five years. At 60 the board starts asking.</p>${(() => {
+     const yrs = Math.max(0, Math.min(45 - I.age, 5 - Math.floor((S.mi || 0) / 12)));
      return yrs > 0
        ? `<button class="btn alt sm" disabled>Choose a successor</button><p class="muted">Opens in ${yrs} year${yrs === 1 ? '' : 's'}.</p>`
        : '<button class="btn alt sm" data-act="e_succ">Choose a successor</button>';
@@ -12023,7 +12133,7 @@ function empireHTML(tab: any) {
   return `<h2>Empire${I.macro ? ` <span class="tag">${esc(I.year)}</span>` : ''}</h2><div class="row tabrow" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${tabs.map(([k, t]) => `<button class="btn ${k === tab ? '' : 'alt'} sm" data-act="e_tab" data-v="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div><div class="emp-body">${b}</div><button class="btn alt" data-act="close" style="margin-top:12px">Close</button>`;
 }
 function succHTML(M: any) {
-  return `<h2>${M.forced ? 'Time to hand over' : 'Choose a successor'}</h2><p class="muted">${M.forced ? `<!--nolt-->${esc(S.name)}<!--/nolt--> is past 70. The board needs a successor now.` : 'Whoever you pick runs the company from now on, and you play as them.'}</p><div class="choices">${M.opts.map((o: any) => `<button class="btn alt" data-act="succeed" data-v="${o.k}"><b>${esc(o.name)}</b>, ${o.age}<small>${esc(o.role)}. ${esc(o.d)}</small></button>`).join('')}</div>${M.forced ? '' : '<button class="btn alt" data-act="close" style="margin-top:8px">Not now</button>'}`;
+  return `<h2>${M.forced ? 'Time to hand over' : 'Choose a successor'}</h2><p class="muted">${M.forced ? `<!--nolt-->${esc(S.name)}<!--/nolt--> is past 70. The board needs a successor now.` : 'Whoever you pick runs the company from now on, and you play as them.'}</p><div class="choices">${M.opts.map((o: any) => `<button class="btn alt" data-act="succeed" data-v="${o.k}"><b>${esc(o.name)}, ${o.age}</b><small>${esc(o.role)}. ${esc(o.d)}</small></button>`).join('')}</div>${M.forced ? '' : '<button class="btn alt" data-act="close" style="margin-top:8px">Not now</button>'}`;
 }
 function lineHTML([w, t]: any) {
   if (!t) return '';
@@ -14679,6 +14789,29 @@ function dealTag(sh: any) {
 function accountsHTML() {
   return customersHere(E.accountsInfo(), { esc, money });
 }
+/* What the company is for, at the first headquarters (lib/engine/ambition.ts, aim-here.ts). */
+function aimNow(): any {
+  try {
+    return (E as any).aimInfo();
+  } catch {
+    return null;
+  }
+}
+const aimHome = (b: any) => b.t === 'hq' && b.lvl > 0 && cityOf(b.i) === (S.cities || [S.city])[0];
+function aimAt(b: any) {
+  return aimHome(b) ? aimHere(aimNow(), { esc }) : '';
+}
+/* What this department works for first (priority-here.ts): in the academy and in marketing, and the finance people at
+   the first headquarters. */
+function prioAt(b: any) {
+  if (!b.lvl) return '';
+  const t = b.t === 'acad' || b.t === 'mkt' ? b.t : aimHome(b) ? 'fin' : '';
+  try {
+    return t ? priorityHere((E as any).prioInfo(t), { esc }) : '';
+  } catch {
+    return '';
+  }
+}
 /* The customers who have a problem now, in the building where the calls to them are made (customers-here.ts). */
 function troubleAt(b: any) {
   try {
@@ -16884,7 +17017,7 @@ function renderModal() {
       c = cost(b.t, n),
       p = b.lvl && !b.up ? prod(b) : null,
       mx = n > maxL(b.t, bc);
-    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${whoHere(b)}${chargeAt(b)}${headAt(b)}${troubleAt(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
+    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${aimAt(b)}${prioAt(b)}${whoHere(b)}${chargeAt(b)}${headAt(b)}${troubleAt(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
   ${b.lvl ? campusLink(Campus.projects.some((p) => p.site.includes(b.t)) ? b.t : '') : ''}
   ${b.t === 'hq' && !br ? referralCard() : ''}
   ${b.queued ? queuePanel() : !b.up && !mx && busy() >= S.builders ? '<p class="muted">Pay now to queue. Work starts with the next free crew.</p>' : ''}
@@ -17044,6 +17177,7 @@ function renderModal() {
           ) +
           // the map is where every founder meets the rival, so it is where the offer to buy them is made. (It was only
           // under More → Challenges and extras → Compete with friends, which a guest cannot open.)
+          betweenHere(E.betweenInfo && E.betweenInfo(), { esc }) +
           buyRivalHTML()
         : turfBattleHTML();
   else if (M.k === 'become')
@@ -17529,8 +17663,9 @@ function showMilestone() {
   el.classList.toggle('rw-loss', !!e.loss);
   const seal =
     e.k === 'round' ? milestoneSeal('funding') : e.k === 'acq' || e.k === 'merge' ? milestoneSeal('acquisition') : '';
-  el.innerHTML = `<div class="cbn"><div role="status">${feature ? `<div class="rw-award-city" aria-hidden="true">${cityArt(S.city, 2, Math.max(1, S.b?.find((b: any) => b.t === 'hq')?.lvl || 1), false, []).replaceAll('rw-', 'award-city-')}${launchLights(2)}</div>` : ''}${firstSale ? '<div class="rw-paid-mark">Paid · 001</div>' : seal || awardArt(e.k)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub || '')}</div>${feature ? awardTrail() : ''}${firstSale ? '<div class="rw-buyer-quote">“' + esc(S.firstOrder.reply) + '”</div>' : feature && chapterMemory() ? '<div class="rw-buyer-quote">' + esc(chapterMemory()) + '</div>' : ''}</div><button class="skip-celeb" type="button">Continue</button></div>`;
+  el.innerHTML = `<div class="cbn"><div role="status">${feature ? `<div class="rw-award-city" aria-hidden="true">${cityArt(S.city, 2, Math.max(1, S.b?.find((b: any) => b.t === 'hq')?.lvl || 1), false, []).replaceAll('rw-', 'award-city-')}${launchLights(2)}</div>` : ''}${firstSale ? '<div class="rw-paid-mark">Paid · 001</div>' : seal || awardArt(e.k)}${milestoneScene(e.k, milestoneFacts(S), esc)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub || '')}</div>${feature ? awardTrail() : ''}${firstSale ? '<div class="rw-buyer-quote">“' + esc(S.firstOrder.reply) + '”</div>' : feature && chapterMemory() ? '<div class="rw-buyer-quote">' + esc(chapterMemory()) + '</div>' : ''}</div><button class="skip-celeb" type="button">Continue</button></div>`;
   el.classList.add('on');
+  playNotes(tune(e.k));
   /* It sits over the page, often over the answers. As it goes, its place takes no taps for a moment, so a tap meant for
      Continue never lands on the choice behind it. */
   const finish = () => {
@@ -17569,7 +17704,14 @@ function celebrate(e: Milestone) {
   showMilestone();
 }
 function play(evs: any) {
+  /* a milestone's own tune plays when its banner comes up (milestone-score.ts), so the sound sent with it is dropped */
+  let scored = false;
   awardBatch(evs || []).forEach((e: any) => {
+    if (e.t === 'snd' && scored && (e.k === 'win' || e.k === 'bad')) {
+      scored = false;
+      return;
+    }
+    if (e.t === 'celebrate') scored = true;
     if (e.t === 'toast') toast(e.m);
     else if (e.t === 'snd') snd(e.k);
     else if (e.t === 'confetti') {
@@ -19474,6 +19616,15 @@ const A: any = {
   /* put a named person in charge of the works, or with no one named take whoever is there off it (operations.ts) */
   inCharge: (v: string) => send({ type: 'inCharge', ...(v ? { id: v } : {}) }),
   /* the same for the head of the sales office or of marketing: which office, then who (office-heads.ts) */
+  /* choose what the company is for, or with nothing named give it up (ambition.ts) */
+  ambition: (v: string) => send({ type: 'ambition', ...(v ? { id: v } : {}) }),
+  /* tell a department what comes first: 'mkt:own', or 'mkt:' for a bit of everything (priority.ts) */
+  prio: (v: string) => {
+    const [t, id] = v.split(':');
+    send({ type: 'prio', t, ...(id ? { id } : {}) });
+  },
+  /* ask the rival for an agreement, or with nothing named end the one running (rivalry.ts) */
+  pact: (v: string) => send({ type: 'pact', ...(v ? { id: v } : {}) }),
   officeHead: (v: string) => {
     const [t, id] = v.split('|');
     return send({ type: 'officeHead', t, ...(id ? { id } : {}) });

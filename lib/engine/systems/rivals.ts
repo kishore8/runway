@@ -8,6 +8,7 @@ import { S, QUIET, CTRY } from '../state.ts';
 import { priceResponse } from '../../engine2/brain/price-response.ts';
 import { answerRival, styles } from './first-rival.ts';
 import { ASKS } from '../people.ts';
+import { truce } from './rivalry.ts';
 import { INFLATION } from '../economy.ts';
 import { roundCash } from '../story-words.ts';
 import {
@@ -297,6 +298,7 @@ export function rivalBrain__() {
     g = h.length > 1 && h[h.length - 2] > 0 ? h[h.length - 1] / h[h.length - 2] - 1 : 0;
   if (
     r.p === 'cutter' &&
+    !truce() &&
     g > 0.06 &&
     mi - (r.cut || 0) >= 6 &&
     rng() < 0.4 &&
@@ -325,7 +327,7 @@ export function rivalBrain__() {
     );
   }
   // twice a year or so the rival studies how you play and counters your strongest habit
-  if (mi >= 8 && mi - (r.learnAt ?? -99) >= 6 && !S.pendingEv && rng() < 0.35) {
+  if (!truce() && mi >= 8 && mi - (r.learnAt ?? -99) >= 6 && !S.pendingEv && rng() < 0.35) {
     const c = rivalCounter(r, mi);
     if (c) {
       r.learnAt = mi;

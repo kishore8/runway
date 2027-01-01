@@ -1,3 +1,4 @@
+import {YARDS,emptyDesk,yard,type Yard} from './trade-ground.ts'
 // Temporary common space. Plot ownership, hit testing and construction stay in the game.
 const districts:Record<string,[string,number,number]>={
  Bengaluru:['FILTER COFFEE',0xf2a553,0xe888a3], Hyderabad:['IRANI CHAI',0x42b7c7,0xc994ed],
@@ -27,7 +28,8 @@ export function projects(buildings:{t:string,lvl:number}[],budget:number,showcas
  if(active('cafe')||active('gym')||active('acad'))out.push('club')
  return out
 }
-export function commonSpaces(lots:Lot[],occupied:Set<number>,city:string,active:Project[]=[]){
+/** `sector`: the industry, whose own ground is nearest headquarters (trade-ground.ts). `desks`: where somebody left and nobody came. */
+export function commonSpaces(lots:Lot[],occupied:Set<number>,city:string,active:Project[]=[],sector='',desks:{x:number,z:number}[]=[]){
  const style=districtStyle(city)
  const free=lots.filter(p=>!occupied.has(p.k))
  const outer=free.slice().sort((a,b)=>b.x+b.z-a.x-a.z||a.k-b.k)
@@ -38,12 +40,20 @@ export function commonSpaces(lots:Lot[],occupied:Set<number>,city:string,active:
  }))
  // Assign a layout before removing occupied lots. Construction must not reshuffle nearby parks.
  const seed=Array.from(city).reduce((a,c)=>(31*a+c.charCodeAt(0))>>>0,17)
+ const own:Yard[]=YARDS[sector]||[]
  const styles=['pool','pergola','court','orchard','stage','chess','sculpture','cafe','beds','reading']
  const layout=new Map(lots.filter(p=>(p.k*37+city.length*5)%11<4)
   .sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z)||a.k-b.k)
   .map((p,i)=>[p.k,i<styles.length?styles[(i+seed%styles.length)%styles.length]:'grove-'+p.k]))
+ // Each yard of the trade has plots of its own to choose from, nearest headquarters first, and takes the first one still
+ // open. Building on one moves that yard and no other.
+ const near=lots.slice().sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z)||a.k-b.k)
+ own.forEach((kind,i)=>{
+  const at=near.find((p,n)=>n%own.length===i&&!occupied.has(p.k)&&p!==stall&&!sites.some(s=>s.lot===p))
+  if(at)layout.set(at.k,'yard-'+kind)
+ })
  const gardens=free.filter(p=>p!==stall&&!sites.some(s=>s.lot===p)&&layout.has(p.k))
- return {style,stall,gardens,sites,layout}
+ return {style,stall,gardens,sites,layout,desks}
 }
 
 export function planting(T:any,plan:ReturnType<typeof commonSpaces>){
@@ -56,6 +66,10 @@ export function planting(T:any,plan:ReturnType<typeof commonSpaces>){
    b(u,.3+h*.34,v,.09,h*.68,.09,wood)
    leaves.push([x+u,.29+h*.78,z+v,h*.38,h*.42,h*.38,c],
     [x+u-.12,.29+h*.98,z+v+.08,h*.23,h*.29,h*.22,c])
+  }
+  if(kind?.startsWith('yard-')){
+   yard(kind.slice(5) as Yard,b,(u,y,v,w,h,d,c)=>leaves.push([x+u,y,z+v,w,h,d,c]),awning,bloom)
+   continue
   }
   // Beyond the ten feature plots, vary the canopy, path, colour and seating by parcel.
   if(kind?.startsWith('grove-')){
@@ -187,6 +201,7 @@ export function planting(T:any,plan:ReturnType<typeof commonSpaces>){
    for(const dz of [-.85,.85])b(0,.5,dz,1.45,.29,.18,paint)
   }
  }
+ for(const {x,z} of plan.desks)emptyDesk((u,y,v,w,h,d,c)=>blocks.push([x+u,y,z+v,w,h,d,c]),(u,y,v,w,h,d,c)=>leaves.push([x+u,y,z+v,w,h,d,c]))
  for(const parts of [blocks,leaves]){
   if(!parts.length)continue
   const geo=parts===blocks?new T.BoxGeometry():new T.IcosahedronGeometry(1,0)
