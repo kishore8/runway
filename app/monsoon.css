@@ -917,4 +917,5 @@ body.stage #below .referral-actions [data-act=next]{position:static;box-shadow:0
 .pb-prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
 .pb-prices .btn{display:grid;gap:4px;height:auto;min-height:56px;white-space:normal;padding:10px 8px}
 .pb-prices small{display:block}
-@media(max-width:520px){.pb-prices{grid-template-columns:minmax(0,1fr)}}
+.pb-prices .btn:not(.alt),.pb-prices .btn:not(.alt) b,#sheet .pb-prices .btn:not(.alt) b,.pb-prices .btn:not(.alt) small{color:#1a1206}
+@media(max-width:520px){.pb-prices{gap:6px}.pb-prices .btn{padding:8px 6px;font-size:13px}}

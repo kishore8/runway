@@ -42,3 +42,6 @@ test('a whole roadshow: three rooms, a book, a price, and a listing', () => {
   assert.ok(send(s, { type: 'term', p: 10, v: 4 }).error); assert.equal(send(s, { type: 'walk' }).state.pending, null);
   assert.deepEqual(send(s, { type: 'term', p: 10 }).state.pop, mid.pop, 'an older page that sends no price lists at the middle');
 });
+test('the rooms talk to each other: a second promise is worth less, and something bold that lands travels further', () => {
+  assert.ok(R.moved('promise', 12, 0) > R.moved('promise', 12, 1) && R.moved('promise', 12, 1) > R.moved('promise', 12, 2)); assert.ok(R.moved('bold', 18, 0) > 18); assert.equal(R.moved('bold', -13, 0), -13); assert.equal(R.moved('plan', 9, 2), 9);
+});

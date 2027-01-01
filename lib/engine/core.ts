@@ -11846,6 +11846,12 @@ function pitchAns__(i: any) {
       S.morale = clamp(S.morale + o.morale);
       extra = `, ${o.morale} morale`;
     }
+    if (q.room) {
+      const before = d,
+        vows = (M.vows || []).length;
+      d = Road.moved(a[2], d, vows);
+      if (d < before) extra += ', they have heard what you promised the others';
+    }
     if (a[2] === 'promise') (M.vows = M.vows || []).push({ key: q.k, l: a[0] });
   } else if (a[2] === 'team') d = judge('team');
   else if (a[2] === 'hype') d = S.clim ? judge('growth') : Math.round(S.hype / 4) - 5;
@@ -11855,7 +11861,7 @@ function pitchAns__(i: any) {
     d = clears(a[2] + (pitchStrength(q) - 0.5) * 0.5) ? a[3] : a[4];
   }
   M.conf = clamp(M.conf + d);
-  if (q.room) (M.heard = M.heard || []).push({ room: q.room, d, ...(a[2] === 'bold' ? { said: 1 } : {}) });
+  if (q.room) (M.heard = M.heard || []).push({ room: q.room, d, ...(a[2] === 'bold' && d > 0 ? { said: 1 } : {}) });
   M.notes.push(`${d >= 0 ? '+' : ''}${d} confidence${extra}`);
   M.step++;
   if (M.step >= M.qs.length && M.inv) return partnerDone();
