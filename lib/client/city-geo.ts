@@ -353,7 +353,19 @@ const STEP: Record<Style, number> = { old: 3.5, mid: 4.1, green: 4.4, hill: 4.9,
 export const WIDE = 1.9;
 /** Everything that stands between a campus whose street is `R` out and the edge of town. The same house is always the same,
     so a campus that grows only takes the ones in its way. `keep` are plots left empty. */
-export function houses(L: Layout, R: number, keep: [number, number, number][] = []): { homes: House[]; trees: Tree[] } {
+/** The streets round the campus that belong to its own district: a square with soft corners, a little way out past the wall on
+    every side, so the campus stands inside the district and not between eight of them. */
+export function lot(R: number, more = 0): P2[] {
+  const h = Math.min(R + LOT, NEAR - 11) + more;
+  return Array.from({ length: 48 }, (_, i): P2 => {
+    const t = (i / 48) * TAU, x = Math.cos(t), z = Math.sin(t), r = h / Math.pow(Math.abs(x) ** 8 + Math.abs(z) ** 8, 1 / 8);
+    return [x * r, z * r];
+  });
+}
+const LOT = 11;
+/** `home`: the district the campus stands in, or -1. Houses on its streets round the campus are built as the rest of it is. */
+export function houses(L: Layout, R: number, keep: [number, number, number][] = [], home = -1): { homes: House[]; trees: Tree[] } {
+  const mine = home >= 0 ? lot(R) : null;
   const homes: House[] = [],
     trees: Tree[] = [];
   L.sites.forEach((s, i) => {
@@ -383,12 +395,15 @@ export function houses(L: Layout, R: number, keep: [number, number, number][] = 
           trees.push({ x, z, s: 0.8 + tall * 0.6, k });
           continue;
         }
-        const own = L.hoods.find((o) => o.i === i && o.style && Math.hypot(o.x - x, o.z - z) < 7),
-          style = own?.style || s.style;
+        const at = mine && inside(mine, x, z) ? home : i;
+        /* the lane round the home streets is left clear */
+        if (mine && Math.abs(nearLine(mine, x, z, true)) < w / 2 + 0.5 && i !== home) continue;
+        const own = L.hoods.find((o) => o.i === at && o.style && Math.hypot(o.x - x, o.z - z) < 7),
+          style = own?.style || L.sites[at].style;
         /* towers stand back from the campus, so nothing hides what the player built */
         const back = 1 + Math.floor((square - R) / 4.5),
           floors = style === 'glass' ? (tall < 0.45 ? 4 + Math.floor(tall * 15) : 1 + Math.floor(tall * 2.4)) : style === 'old' ? 1 + Math.floor(tall * 1.7) : style === 'mid' ? 1 + Math.floor(tall * 3.6) : 1 + Math.floor(tall * 2);
-        homes.push({ x, z, w, d: step * (0.62 + (k % 10) * 0.012), floors: Math.min(floors, back), i, style, t, k });
+        homes.push({ x, z, w, d: step * (0.62 + (k % 10) * 0.012), floors: Math.min(floors, back), i: at, style, t, k });
       }
   });
   return { homes, trees };

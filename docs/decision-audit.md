@@ -50,6 +50,8 @@ Who is free for a seat at the leadership table (`seatDraw`, 1 January 2027) is d
 
 The order the answers are shown in at an investor's question (`mixAnswers`) is drawn from the month, so the same kind of answer is not always first. It changes nothing else.
 
+Which three parts of the city a new company may begin in (`areasNow`) is drawn from the company, before anything is chosen. All three are shown, and no two want the same thing.
+
 Three things the script reports are not chance at all: `ctxFx` uses a local function called `rnd` that rounds, `sector-profile.ts` defines its own `hash`, and `launchOdds` reads a figure named `rnd` that is the company's research strength.
 
 ## 2. Does a choice ignore a prior commitment?

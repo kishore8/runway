@@ -10,7 +10,8 @@ const weight = (n:number) => Math.round(n*exposure(S.sector)*100)/100;
 import { M, S, setM } from '../state.ts';
 import * as R from '../race.ts';
 import * as Home from '../home-ground.ts';
-import { CITIES, MOVES, PLAYS, districtOf, has, receipt, type Play } from '../turf.ts';
+import { CITIES, MOVES, PLAYS, districtOf, has, order, receipt, type Play } from '../turf.ts';
+import { hash } from './cast.ts';
 import { GOALS, OUT, U, burn, clamp, emit, log, mQual, mom, money, mrr, news, opsNow, rng, snd, stat, toast } from '../core.ts';
 import { celebrate } from './cast.ts';
 
@@ -51,7 +52,7 @@ function streets() {
   if (!has(S.city)) return;
   if (!S.home) {
     /* a garage that is already in its race when this arrives begins level with the rival, not behind it */
-    S.home = Home.open(CITIES[S.city][0].id);
+    S.home = Home.open((S.homeAt = campusAt(S.city)!.id));
     if (S.race) Home.met(S.home);
   }
   if (!S.race) {
@@ -65,10 +66,39 @@ function streets() {
 /** What the month's answer did to the streets, once the race has worked it out. */
 function contest(won: boolean | null) {
   if (!S.home) return;
-  Home.fought(S.home, won, CITIES[S.city].map((d) => d.id));
+  Home.fought(S.home, won, order(S.city, campusIn(S.city)).map((d) => d.id));
   const l = S.home.last;
   if (l?.to) log(l.to === 'you' ? `${nowYours(l.id)}.${l.opened ? ` ${S.rival.n} is already in ${named(l.opened)}.` : ''}` : l.to === 'rival' ? nowTheirs(l.id) : nobodys(l.id), l.to === 'you' ? 'good' : 'bad');
   if (l?.to === 'you') celebrate('turf', nowYours(l.id), `+${weight(Home.PAYS)}% ${U().toLowerCase()} every month you ${online(S.sector) ? 'lead there' : 'hold it'}.`);
+}
+/** The district the campus stands in: the one the founder began in, and in a branch city the first on its list. A company from
+    before this was kept began in the first as well. Null in a city with no districts of its own. */
+export function campusAt(c: string) {
+  const l = has(c) ? CITIES[c] : null;
+  return l ? ((c === S.city && l.find((d) => d.id === (S.homeAt || S.home?.l[0]?.id))) || l[0]) : null;
+}
+export const campusIn = (c: string) => (has(c) ? CITIES[c].indexOf(campusAt(c)!) : -1);
+/** Three places to begin, no two wanting the same thing, before the first door opens. Another company in the same city is
+    offered others. Null in a city without districts of its own. */
+export function areasNow(): { id: string; n: string; at: string; line: string }[] | null {
+  if (!has(S.city)) return null;
+  const l = CITIES[S.city], h = hash([S.seed, S.city, 'area'].join('|')), wants = ['price', 'service', 'product', 'name'] as const, out = wants.filter((_, i) => i !== h % 4);
+  return out
+    .map((f, i) => { const two = l.filter((d) => d.f === f); return two[(h >>> (4 + i)) % two.length]; })
+    .sort((a, b) => l.indexOf(a) - l.indexOf(b))
+    .map((d) => ({ id: d.id, n: named(d.id), at: d.n, line: online(S.sector) ? GROUP[d.f] : d.why }));
+}
+/** What a group of customers is like, for a business that has no streets. */
+const GROUP = {
+  price: 'They have a spreadsheet of what everybody charges, and you are a row in it.',
+  service: 'Somebody let them down last year. They can tell you the date.',
+  product: 'They will find the one thing that does not work, in the first five minutes.',
+  name: 'They use what the people they look up to use.',
+};
+export function areaAct(a: any) {
+  const l = areasNow();
+  if (!l || S.homeAt || S.home || !S.workplace || S.workplace.site != null || !Number.isInteger(a.i) || !l[a.i]) return 'not now';
+  S.homeAt = l[a.i].id;
 }
 /** For the page and the map: the same shape as a district in the fight later on. Null in a city without one. */
 export function homeView() {

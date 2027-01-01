@@ -3241,9 +3241,11 @@ function realCity(c: string, R: number) {
       you: TURF_PAINT.you,
       rival: TURF_PAINT.rival,
       co: S.co || '',
+      home: c === S.city,
     },
     landmarkSpots().map((s) => spotAt(s.a, R)),
     CLEAR,
+    E.campusIn(c),
   );
   W.realWater = W.geoW.slice(n);
   W.wild.add(W.real.g);
@@ -10813,7 +10815,13 @@ function settingUp() {
   return info && !info.opened ? info : null;
 }
 function workplacePanel(info: any) {
-  const { sites, site } = info;
+  const { sites, site, areas } = info;
+  /* the part of the city first; what it is like is said, never which one suits (systems/race.ts) */
+  if (areas)
+    return `<section class="panel decision-card rw-deal">
+  <small>${esc(S.city)} · Day one</small><h2>${areas[0].n === areas[0].at ? `Where in ${esc(S.city)}?` : `Who will ${esc(S.co)} start with?`}</h2>
+  <p>This is home: the city opens up from here as you grow.</p>
+  <div class="choices">${areas.map((x: any, i: number) => `<button type="button" class="btn alt" data-act="area" data-v="${i}"><span>${esc(x.n)}<small>${esc(x.line)}${x.n === x.at ? '' : ` Your desk is in ${esc(x.at)}.`}</small></span></button>`).join('')}</div></section>`;
   const kind = goods() ? 'workshop' : 'studio';
   const start = sitePreview?.company === S.co ? sitePreview.i : null;
   const selected = sites[start];
@@ -14409,7 +14417,7 @@ function render() {
         : '';
     setHTML(
       $('#sh'),
-      `<h2>${esc(S.co)} ${isBranch() ? 'branch' : 'HQ'}, ${esc(vcity())}</h2><span class="muted">${esc(sec().name)}, since ${esc(dstr(0))}</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`,
+      `<h2>${esc(S.co)} ${isBranch() ? 'branch' : 'HQ'}, ${esc(E.campusAt(vcity())?.n || vcity())}</h2><span class="muted">${E.campusAt(vcity()) ? esc(vcity()) + ' · ' : ''}${esc(sec().name)}, since ${esc(dstr(0))}</span><button class="btn alt sm" data-act="cityinfo">City profile</button>`,
     );
     setHTML(
       $('#hud2'),
@@ -18454,6 +18462,7 @@ const A: any = {
     showNext('[data-act=workplace]');
   },
   workplace: (v: any) => send({ type: 'workplace', i: +v }),
+  area: (v: any) => send({ type: 'area', i: +v }),
   doors: () => send({ type: 'doors' }),
   firstHire: (v: string) => {
     const [i, promise, t] = v.split('|');
