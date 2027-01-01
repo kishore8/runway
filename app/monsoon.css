@@ -589,6 +589,21 @@ button.rw-chain:hover,button.rw-chain:focus-visible{border-color:#ffce88;outline
 .incharge summary{cursor:pointer;min-height:40px;display:flex;align-items:center;color:#ffcd8b}
 .incharge details[open]>summary{margin-bottom:8px}
 .incharge details>:not(summary)+*{margin-top:8px}
+/* what the company is for, at headquarters (lib/client/aim-here.ts) */
+.aim{border:1px solid #415675;border-radius:14px;padding:12px 14px;margin:10px 0;background:#10223a;color:#eaf2ff;display:grid;gap:8px}
+.aim>small{color:#ffc466}
+.aim h3,.aim p{margin:0}
+.aim details{border-top:1px solid #41567566}
+.aim summary{min-height:44px;display:grid;align-content:center;gap:2px;padding:8px 0;cursor:pointer}
+.aim summary span{color:#c6d7ed;font-size:var(--t1)}
+.aim dl{margin:0 0 8px;display:grid;gap:6px}
+.aim dt{font-size:var(--t1);opacity:.75}
+.aim dd{margin:0}
+.aim .btn{justify-self:start;min-height:44px;margin:8px 0 12px}
+.aim-short{color:#ffcd8b}
+.aim-bar{position:relative;height:10px;border-radius:5px;background:#0a1727;overflow:hidden}
+.aim-bar i{position:absolute;inset:0 auto 0 0;background:#ffcd8b}
+.aim-bar b{position:absolute;top:0;bottom:0;width:2px;background:#eaf2ff99}
 /* customers you can look at (lib/client/customers-here.ts) */
 .cust details{border-top:1px solid #41567566}
 .cust summary{min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:8px 0;cursor:pointer;margin:0}
