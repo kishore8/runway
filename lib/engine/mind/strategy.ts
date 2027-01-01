@@ -66,7 +66,7 @@ export function review(p: Plan, x: { co: string }) {
       { l: 'Change the plan: the company has changed', fx: { morale: ok ? -4 : -1 }, pro: ['you can pick what fits today'], mind: { a: 'replan' }, t: 'You wipe the wall clean. What goes up next has to be true.' },
       // the second year it is no longer news: what is asked is how far to take it
       y > 1 ? (ok ? { l: 'Keep it, and pay people by it', fx: { hype: 5, morale: -4 }, mind: { a: 'plan', k: p.k }, t: 'It is in everybody’s bonus by spring. So is the arguing about what counts.' }
-        : { l: 'Let the team write the next one', fx: { morale: 5, hype: -4 }, mind: { a: 'noplan' }, t: 'They take the pen and the wall. It will be a while, and they will mean it.' })
+        : { l: 'Let the team write the next one', fx: { morale: 2, hype: -4 }, mind: { a: 'noplan' }, t: 'They take the pen and the wall. It will be a while, and they will mean it.' })
       : { l: 'Drop it and judge each case on its own', fx: { hype: -2 }, pro: ['nothing goes against a plan you do not have'], mind: { a: 'noplan' }, t: 'Every decision comes to your desk again.' },
     ],
   };
