@@ -216,7 +216,7 @@ export const RARE = [
       title: 'An overnight rule change',
       text: `A new state rule, announced with almost no notice, bans a core part of how you operate in ${x && x.cities >= 2 ? 'two of your biggest markets' : 'your home state'}.`,
       c: [
-        { l: 'Comply now and rebuild around it', fx: { usersPct: -15, cashPct: -5, morale: -4 }, t: 'Painful, but you are first to adapt and regulators notice.' },
+        { l: 'Close that part today and rebuild without it', fx: { usersPct: -15, cashPct: -5, morale: -4 }, t: 'Painful, but you are first to adapt and regulators notice.' },
         { l: 'Challenge it in court', odds: 0.4, win: { fx: { hype: 12, cashPct: -3 }, t: 'The court pauses the rule. You are the industry hero for a month.' }, lose: { fx: { usersPct: -25, cashPct: -10, hype: -6 }, t: 'You lose, pay the lawyers, and still have to comply.' } },
       ],
     }),
@@ -226,8 +226,8 @@ export const RARE = [
       title: 'Money is missing',
       text: 'Your bank flagged months of payments to a vendor that does not exist. Someone senior set it up, and nobody was checking.',
       c: [
-        { l: 'Report it, tell your investors and fix the controls', fx: { cashPct: -8, hype: -4, morale: 4, boardConf: 6 }, t: 'Embarrassing, but investors trust you more for telling them first.' },
-        { l: 'Recover what you can quietly', fx: { cashPct: -6, morale: -4 }, t: 'You recover a little. The rumours inside the company do not stop.' },
+        { l: 'Report it to the police and your investors', fx: { cashPct: -8, hype: -6, morale: -3, boardConf: 6 }, t: 'Weeks of questions, for you and for people who did nothing wrong. Your investors trust you more for hearing it from you.' },
+        { l: 'Let them resign and pay it back in instalments', fx: { cashPct: -3, morale: -4, boardConf: -4 }, t: 'Most of it comes back. The rumours do not stop, and one of them reaches the board.' },
       ],
     }),
   },

@@ -64,7 +64,7 @@ export function hardCard(id: CardId, w: W): Hard {
       ]);
     case 'outage':
       return mk('You have grown past what you built', `At 8:14 this evening everything stopped, for everybody. The part that broke was written in a week, for two hundred ${users}, by you.`, [
-        { l: `Rebuild it properly (${m(1.1)})`, fx: { ...spend(1.1), morale: -6 }, pro: ['it does not happen again'], t: 'Ten weeks of work that no customer will ever notice, which is the point.' },
+        { l: `Stop new work for ten weeks and rebuild it (${m(1.1)})`, fx: { ...spend(1.1), morale: -6 }, pro: ['it does not happen again'], t: 'Ten weeks of work that no customer will ever notice, which is the point.' },
         { l: 'Patch it, and watch it like a pan of milk', odds: 0.5, win: { fx: { morale: -5 }, t: 'It holds. Nobody breathes near it.' }, lose: { fx: { usersPct: -pc(9), hype: -9 }, t: 'It goes again on the busiest day of the year.' }, pro: ['no money'] },
         { l: `Stop taking new ${users} until it is safe`, fx: { usersPct: -pc(3), hype: -pc(8) }, pro: ['the ones you have are safe, and nobody works a weekend'], t: 'There is a waiting list. Your rival offers to help with it.' },
       ]);

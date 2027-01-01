@@ -149,7 +149,7 @@ const SG: Local = {
       { l: 'Apply through an approved partner', odds: .5, win: { fx: { cash: 1200000, hype: 4 }, t: 'Approved. Matched money and a mentor.' }, lose: { fx: { morale: -2 }, t: 'Not this round.' } },
       { l: 'Skip it', fx: { users: 100 }, t: 'You stay focused on customers.' }] },
     { id: 'sg_cpf', title: 'CPF for your first hires', text: 'Your first local hires are on payroll. You must pay employer CPF contributions on top of their salaries.', c: [
-      { l: 'Set up payroll properly', fx: { cash: -150000, morale: 5 }, t: 'Payslips, CPF and leave, all automatic.' },
+      { l: 'Pay for a payroll service', fx: { cash: -150000, morale: 5 }, t: 'Payslips, CPF and leave, all automatic.' },
       { l: 'Pay them as freelancers', odds: .5, win: { fx: {}, t: 'For now, nobody asks.' }, lose: { fx: { cash: -500000, hype: -4 }, t: 'An employee complains. You owe back contributions and a fine.' } }] },
     { id: 'sg_hawker', grp: 'goods', title: 'The hawker centre test', text: 'A hawker stall owner offers to sell your product at his stall for a month.', c: [
       { l: 'Try it', fx: { users: 300, hype: 4, cash: -200000, morale: -2 }, t: 'Aunties and office workers become your first fans.' },
@@ -247,7 +247,7 @@ const NG: Local = {
   stall: 'SUYA',
   cards: [
     { id: 'ng_cac', title: 'Register with the CAC', text: 'Investors and banks need you registered as a limited company with the Corporate Affairs Commission.', c: [
-      { l: 'Register properly with a lawyer', fx: { cash: -150000, hype: 4 }, t: 'Your certificate arrives. Banks take you seriously.' },
+      { l: 'Register it through a lawyer', fx: { cash: -150000, hype: 4 }, t: 'Your certificate arrives. Banks take you seriously.' },
       { l: 'Stay a business name for now', fx: { hype: -3 }, t: 'Cheaper, but investors want a limited company.' }] },
     { id: 'ng_power', title: 'Another power cut', text: 'The grid is down again. Your office and servers need power all day.', c: [
       { l: 'Buy solar panels and an inverter', fx: { cash: -900000, morale: 6 }, t: 'Quiet, clean power. No more fuel runs.' },

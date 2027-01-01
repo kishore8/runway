@@ -313,7 +313,7 @@ function ask(S: any, api: any, a: any, kind: any) {
   return api.inboxAdd({ acct: a.id, from: a.n, title: `${a.n} wants to do more with you`, learn: 'Selling more to happy customers is the cheapest growth there is. Ask them for introductions and a case study.', exp: mi + 2,
     text: `${who}, is one of your happiest customers (satisfaction ${a.sat}). They want to roll you out to more teams and can introduce you to two companies like them.`,
     c: [
-      { l: 'Say yes and staff it properly', fx: { usersPct: 4, morale: -2 }, acct: { id: a.id, share: 0.25 }, t: 'More business from a customer who already trusts you, and two warm introductions.' },
+      { l: 'Say yes, and move two people onto them', fx: { usersPct: 4, morale: -2 }, acct: { id: a.id, share: 0.25 }, t: 'More business from a customer who already trusts you, and two warm introductions.' },
       { l: 'Ask for a case study and the introductions', fx: { hype: 4, usersPct: 2 }, t: 'A case study with their logo on it. Sales calls get easier.' },
     ] });
 }

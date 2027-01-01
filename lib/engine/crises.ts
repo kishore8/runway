@@ -40,9 +40,9 @@ export const CRISES = [
    to:{fx:{hype:-10,usersPct:-5,cashPct:-4},t:'No call was made while the site stayed down. By the time you acted, the customers were gone.'}},
 
   {title:'A researcher says your data is exposed',cty:'in',tl:45,text:'A security researcher emails: your database is open to the internet, with 20,000 user phone numbers and emails visible. He has told no one else yet. Under Indian rules, serious incidents must be reported to CERT-In within 6 hours.',
-   c:[{l:'Fix it now and report to CERT-In and users',fx:{cash:-200000,hype:-4,morale:3},t:'A rough day, then respect. The researcher posts a thank-you instead of a warning.'},
+   c:[{l:'Report it to CERT-In and tell every user tonight',fx:{cash:-200000,hype:-6,usersPct:-3,morale:2},t:'A rough week. Some users leave the same night. The researcher posts a thank-you instead of a warning.'},
     {l:'Quietly patch it and tell nobody',odds:.5,win:{fx:{},t:'Nothing comes out. This time.'},lose:{fx:{hype:-18,cashPct:-12,usersPct:-6},t:'He publishes anyway. The penalty, the headlines and the coverup are worse than the leak.'}},
-    {l:'Hire a security firm first (₹6L)',fx:{cash:-600000,morale:2},t:'Proper audit, proper report. It takes a week, but you have a paper trail.'}],
+    {l:'Hire a security firm first (₹6L)',fx:{cash:-600000,hype:-3},t:'Proper audit, proper report. It takes a week, but you have a paper trail.'}],
    to:{fx:{hype:-15,cashPct:-10},t:'The six hours passed in silence. The researcher went public.'}},
 
   {title:'An investor offers a term sheet, but lower',tl:60,min:1,need:(X: any)=>X.runway<8&&X.burn>0,dyn:(X: any,e: any)=>{const a=L(X.burn*12),b=L(X.burn*14);return{...e,text:`A fund offers ${X.money(a)} at 35% below the valuation you hoped for, with a 1x liquidation preference. It expires tonight. Your runway is ${monthsOf(X.runway)}, and no other term sheet is in sight.`,c:[{...e.c[0],fx:{...e.c[0].fx,cash:a}},{...e.c[1],win:{...e.c[1].win,fx:{...e.c[1].win.fx,cash:b}}},e.c[2]]}},text:'A fund offers a term sheet at 35% below the valuation you hoped for, with a 1x liquidation preference. It expires tonight. Your runway is 5 months, and no other term sheet is in sight.',

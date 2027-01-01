@@ -26,8 +26,8 @@ export const G_MORE = [
    {l:'Accept: the logo is worth it',fx:{cash:-150000,hype:10,users:200},t:'Their logo goes on your deck. Their money arrives four months later.'},
    {l:'Ask for 50% up front',odds:.4,win:{fx:{cash:200000,hype:6},t:'They agree. A founder-friendly manager pushed it through.'},lose:{fx:{morale:-3},t:'Procurement says no. The pilot goes to a bigger vendor.'}}]},
   {id:'x_tds',cty:'in',title:'TDS was deducted',text:'Your first client paid you ₹90,000 instead of ₹1 lakh. They deducted 10% TDS and say you can claim it when you file your tax return.',c:[
-   {l:'File properly and claim it next year',fx:{cash:-5000,morale:1},t:'An accountant sets up your books. Cash is tight for now, but the money is not lost.'},
-   {l:'Argue with the client',fx:{morale:-4,users:-30},t:'They were right. The relationship cools.'}]},
+   {l:'Pay an accountant and claim it back next year',fx:{cash:-5000,morale:-1},t:'Two evenings of receipts, and your books are set up. The money is not lost, only a year late.'},
+   {l:'Ask the client to pay the missing ₹10,000 now',odds:.4,win:{fx:{cash:10000},t:'They pay it, and will take it off a later invoice. You needed it this month.'},lose:{fx:{morale:-3,users:-30},t:'They were right to deduct it. The relationship cools.'}}]},
   {id:'x_poach',when:(S: any)=>(S.team||0)>=2,/* a co-founder is not an intern: there has to be a hire */title:'A rival poaches your intern',text:'Your star intern got an offer from a funded rival at twice the stipend.',c:[
    {l:'Match it and offer a full-time role',fx:{cash:-60000,morale:6},t:'She stays, and tells her college friends about you.'},
    {l:'Wish her well',fx:{morale:-3},t:'She leaves with a good recommendation from you. You might hire her back one day.'}]},
@@ -44,7 +44,7 @@ export const G_MORE = [
    {l:'Give 2% on a vesting schedule tied to intros',fx:{own:-2,hype:4},t:'You sign an advisor agreement with vesting. If the intros never come, neither does the equity.'},
    {l:'Decline politely',fx:{},t:'Good mentors rarely ask for equity on the first call.'}]},
   {id:'x_dengue',cty:['in','sg'],title:'You are sick for two weeks',text:'Dengue season. You are in bed for two weeks while the business needs you.',c:[
-   {l:'Rest properly and let things slip',fx:{users:-50,morale:4},t:'You recover fully. A few customers churned; the business survived.'},
+   {l:'Stay in bed for two weeks and answer nobody',fx:{users:-50,morale:4},t:'You recover fully. A few customers churned; the business survived.'},
    {l:'Work from the hospital bed',fx:{morale:-12},t:'The work gets done, badly. Recovery takes twice as long.'}]},
 
   // ---- sector-specific ----
