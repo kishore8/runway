@@ -919,3 +919,4 @@ body.stage #below .referral-actions [data-act=next]{position:static;box-shadow:0
 .pb-prices small{display:block}
 .pb-prices .btn:not(.alt),.pb-prices .btn:not(.alt) b,#sheet .pb-prices .btn:not(.alt) b,.pb-prices .btn:not(.alt) small{color:#1a1206}
 @media(max-width:520px){.pb-prices{gap:6px}.pb-prices .btn{padding:8px 6px;font-size:13px}}
+.big-bar{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:center;font-size:var(--t1)}

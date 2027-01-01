@@ -21,6 +21,7 @@ import { biddingRoom, roomKey } from './bidding-room';
 import { priceBook } from './roadshow-screen';
 import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
 import { aimHere, aimLine } from './aim-here';
+import { bigHere, bigLine } from './big-here';
 import { betweenHere } from './between-here';
 import { priorityHere } from './priority-here';
 import { facts as milestoneFacts, scene as milestoneScene, tune, type Note } from './milestone-score';
@@ -9933,7 +9934,7 @@ function buildingsHTML(M: any) {
   /* what the company is for, under the first headquarters (aim-here.ts) */
   const aimRow = () => {
     const at = mine.find(aimHome),
-      line = at ? aimLine(aimNow()) : '';
+      line = at ? bigLine(bigNow()) || aimLine(aimNow()) : '';
     return line
       ? `<button type="button" class="btn alt sm fh-go" data-act="tile" data-v="${at.i}">${esc(line)} →</button>`
       : '';
@@ -14798,9 +14799,16 @@ function aimNow(): any {
     return null;
   }
 }
+function bigNow(): any {
+  try {
+    return (E as any).bigInfo();
+  } catch {
+    return null;
+  }
+}
 const aimHome = (b: any) => b.t === 'hq' && b.lvl > 0 && cityOf(b.i) === (S.cities || [S.city])[0];
 function aimAt(b: any) {
-  return aimHome(b) ? aimHere(aimNow(), { esc }) : '';
+  return aimHome(b) ? bigHere(bigNow(), { esc, money }) + aimHere(aimNow(), { esc }) : '';
 }
 /* What this department works for first (priority-here.ts): in the academy and in marketing, and the finance people at
    the first headquarters. */
@@ -19626,6 +19634,7 @@ const A: any = {
   inCharge: (v: string) => send({ type: 'inCharge', ...(v ? { id: v } : {}) }),
   /* the same for the head of the sales office or of marketing: which office, then who (office-heads.ts) */
   /* choose what the company is for, or with nothing named give it up (ambition.ts) */
+  bigStop: () => send({ type: 'bigStop' }),
   ambition: (v: string) => send({ type: 'ambition', ...(v ? { id: v } : {}) }),
   /* tell a department what comes first: 'mkt:own', or 'mkt:' for a bit of everything (priority.ts) */
   prio: (v: string) => {

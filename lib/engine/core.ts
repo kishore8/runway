@@ -3195,7 +3195,8 @@ export function cityTeams(state?: any) {
     };
   });
 }
-const salCut = () => (S.salCut && (S.mi || 0) < S.salCut.until ? 1 - S.salCut.p : 1) * aimWorth('pay');
+const salCut = () =>
+  (S.salCut && (S.mi || 0) < S.salCut.until ? 1 - S.salCut.p : 1) * aimWorth('pay') * bigWorth('pay');
 const payroll = () =>
   Math.round(
     (Object.keys(ROLES).reduce((a, r) => a + st(r) * roleSal(r), 0) * cityMul('sal') + staffCost() + execPay()) *
@@ -4254,6 +4255,7 @@ const prod = (b: any): any => {
         bw('mkt') *
         headMakes('mkt') *
         aimWorth('leads') *
+        bigWorth('leads') *
         pactWorth('leads') *
         prioWorth('leads')) /
       120;
@@ -4687,6 +4689,7 @@ const gstR = () => ((GSTR as any)[S.sector] || [18])[0] / 100;
 const opsCut = () =>
   Math.max(0.55, 1 - 0.03 * st('ops') * rw('ops') - 0.02 * sum('wh') * bw('wh')) *
   aimWorth('costs') *
+  bigWorth('costs') *
   pactWorth('costs') *
   prioWorth('costs');
 /* Direct costs follow the business type's gross margin, plus about 6% overheads (rent, tools, admin). */
@@ -10751,6 +10754,8 @@ function evChoose1(i: any) {
       const x = S.fr.inv.find((y: any) => y.id === fr.id);
       if (x) x.bonus = (x.bonus || 0) + fr.d;
     }
+    /* what the key customers make of it: inbox answers always did this, and the same answer on a card did nothing */
+    if (c.acctAll) for (const x of S.accts || []) x.sat = clamp((x.sat ?? 60) + c.acctAll);
     if (c.board) S.boardConf = clamp((S.boardConf || 0) + c.board, -30, 30);
     if (r.cofGoes || c.cofGoes) cofGoes();
     /* a promise made in words comes due in a known month (owed.ts) */
@@ -12947,7 +12952,9 @@ const mQual = () =>
     supportCover: supCov(),
     morale: S.morale,
     users: UB(),
-  }) * aimWorth('quality');
+  }) *
+  aimWorth('quality') *
+  bigWorth('quality');
 /* what sets where morale and hype settle (pulse.ts) */
 const workplaceNow = (): Pulse.Workplace => ({
   people: heads() + staffN(),
@@ -12993,6 +13000,7 @@ const churnM = () => {
     // a problem the founder has left weighs on retention every month (lib/engine/fortnight-lasting.ts)
     fortnightChurn() *
     aimWorth('churn') *
+    bigWorth('churn') *
     pactWorth('churn') *
     prioWorth('churn')
   );
@@ -17092,6 +17100,8 @@ export function founderTimeInfo() {
 export { customerTrouble, fortnightInfo };
 export { headInfo } from './systems/office-heads.ts';
 export { aimInfo } from './systems/ambition.ts';
+export { bigInfo } from './systems/big-thing.ts';
+export const _big = { month: () => bigMonth() };
 export { betweenInfo } from './systems/rivalry.ts';
 export { prioInfo } from './systems/priority.ts';
 /* buying a rival: its customers move over across months, and how many stay depends on the company (merger.ts) */
@@ -18306,6 +18316,7 @@ const turfMonth = () => inStream('turf', turfMonth__),
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
 import { headMakes, headsMonth, officeHead } from './systems/office-heads.ts';
 import { aimAct, aimMonth, aimWorth } from './systems/ambition.ts';
+import { bigAnswer, bigMonth, bigStop, bigWorth } from './systems/big-thing.ts';
 import { answered, cameBack } from './systems/came-back.ts';
 import { learns, prioAct, prioMonth, prioWorth } from './systems/priority.ts';
 import { pactAct, pactMonth, pactWorth, rivalEar, rivalPrice } from './systems/rivalry.ts';
@@ -18503,6 +18514,7 @@ function climStep() {
   prioMonth();
   succMonth();
   tableMonth();
+  bigMonth();
   towerStep();
   standingBudget();
   standingStep();
@@ -18691,6 +18703,7 @@ function endlessChoice(c: any) {
     S.supportShift = { until: S.mi + 2, extra: c.x === 'coverShift' ? 2000 : 4000 };
     return;
   }
+  if (c.x?.startsWith?.('big:')) return bigAnswer(c.x);
   if (c.x?.startsWith?.('air:')) return recordAir(S, c, cap());
   if (c.x === 'seat') S.boardSeats = (S.boardSeats || 0) + 1;
   else if (c.x === 'lose') S.boardSeats = (S.boardSeats || 0) + 2;
@@ -19528,6 +19541,7 @@ const ACTIONS = {
   inCharge,
   officeHead,
   ambition: (a: any) => aimAct(a),
+  bigStop: () => bigStop(),
   pact: (a: any) => pactAct(a),
   prio: (a: any) => prioAct(a),
   seat,
