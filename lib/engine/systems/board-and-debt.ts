@@ -4,6 +4,7 @@
  * A part of the engine that used to be a section of core.ts. It reads the shared state from ../state.ts and calls the
  * rest of the engine through ../core.ts; core.ts imports what it needs back. Nothing here runs when the file loads.
  */
+import { cameBack } from './came-back.ts';
 import { S, setM, M } from '../state.ts';
 import * as BD from '../board.ts';
 import * as Bail from '../bailout.ts';
@@ -115,6 +116,7 @@ export function boardMeeting() {
         ({ bills: 'unpaid bills', promise: 'a broken promise', cash: 'cash', stall: 'growth' } as any)[why],
       text: `${said}This quarter: revenue ${q >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(q * 100))}%, runway ${burnV && run >= 99 ? 'over 8 years' : runwayPhrase(run)}${burnV && bm != null && bm > 0 ? `, burn multiple ${bm}` : ''}. ${who}: "${S.ap >= 1 ? `We still owe ${money(S.ap)} in overdue salaries and bills. Clear that before anything else.` : good ? 'This is the kind of quarter that makes the next round easy.' : bad ? (run < 4 && q >= 0.1 ? `Growth is strong, but we have ${Math.max(1, Math.round(run))} month${Math.round(run) > 1 ? 's' : ''} of cash. Either we raise now or the burn comes down, this month.` : run < 4 ? 'We are running out of cash and growth has stalled. I need a plan this month.' : 'I need a plan. Either growth comes back or the burn comes down.') : 'Solid. Now show us the next gear.'}"`,
       c: boardChoices(q, run, good, bad, brokeP, who),
+      ...(why === 'stall' ? cameBack('stall') : {}),
     },
   });
 }

@@ -16,6 +16,33 @@ export const TRAITS = {
 };
 export const TRAIT_KEYS = Object.keys(TRAITS);
 
+/* The same argument with a co-founder, the second time and after. What was said last time is in what they remember, and it
+   is not the same conversation. Null the first time. */
+const ARGUED = ['backed my plan over yours', 'overruled me on focus', 'agreed we would review the plan together', 'let me decide about cities', 'asked somebody else to listen to us both'];
+export function differed(p: any, x: { why?: string } = {}) {
+  const before = (p.mem || []).filter((e: any) => ARGUED.includes(e.m)), last = before[before.length - 1];
+  if (!last) return null;
+  const then = last.m.replace(/\bmy\b/g, 'their').replace(/\bme\b/g, 'them').replace(/\bI\b/g, 'they').replace('over yours', 'over your own'), why = x.why ? x.why + ' ' : '';
+  const focus = { partnerPlan: 'focus', m: 'let me decide about cities', fx: { morale: 2, hype: -3 }, trust: 13 }, grow = { partnerPlan: 'grow', m: 'overruled me on focus', fx: { hype: 4 }, trust: -14 };
+  if (before.length % 2) return {
+    title: `${p.n} has stopped arguing about cities`,
+    text: `${why}Last time you ${then}. Since then ${p.n} says “your call” in every meeting, and means something else by it.`,
+    c: [
+      { l: 'Say that cities are their decision for six months', ...focus, t: `${p.n} says no to the first one within the week. Launching one yourself before then costs 20 trust.` },
+      { l: 'Say it is your call, and say what you are aiming for', ...grow, t: `10% more sales and 50 or more morale in six months. ${p.n} writes both down, and the date.` },
+      { l: 'Ask what they would say if they were not being polite', m: 'asked somebody else to listen to us both', fx: { morale: -3 }, trust: 8, t: 'It takes two hours and the door is not as thick as you thought.' },
+    ],
+  };
+  return {
+    title: `${p.n} said it in front of everyone`,
+    text: `${why}“We have had this argument before, and last time you ${then}.” The whole team heard it. They are looking at their screens now.`,
+    c: [
+      { l: 'Agree, out loud, and stop opening cities for six months', ...focus, t: `Somebody claps, and then wishes they had not. Launching one before then costs 20 trust.` },
+      { l: 'Disagree, out loud, and name the target', ...grow, t: `10% more sales and 50 or more morale in six months. Everybody in the room now knows the number.` },
+      { l: 'Take it outside, and bring somebody you both trust', m: 'asked somebody else to listen to us both', fx: { hype: -3 }, trust: 7, t: 'You come back an hour later with one sentence you both signed. It is a short sentence.' },
+    ],
+  };
+}
 export const ASKS = {
   ambitious: (p: any, x: any) => ({
     title: `${p.n} wants to talk about pay`,
@@ -60,7 +87,7 @@ export const ASKS = {
       { l: 'Say thanks in private', fx: {}, trust: 12, con: ['nobody else learns what you value'], t: `${p.n} appreciates that you noticed, and that you did it quietly.` },
     ],
   }),
-  cofounder: (p: any, x: { why?: string } = {}) => ({
+  cofounder: (p: any, x: { why?: string } = {}) => differed(p, x) || ({
     title: `${p.n} disagrees with your plan`,
     text: `${x.why ? x.why + ' ' : ''}${p.n} thinks you are spreading the company too thin and wants to pause new city launches for six months. You can make the case for growth instead.`,
     c: [

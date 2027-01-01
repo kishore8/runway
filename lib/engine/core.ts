@@ -5010,6 +5010,7 @@ function shockStep__() {
             t: 'The rule does not touch what you no longer sell. The customers who came for it have gone too.',
           },
         ],
+        ...cameBack('reg'),
       },
     });
     return;
@@ -5029,6 +5030,7 @@ function shockStep__() {
           },
           { l: 'Hold your price', fx: { usersPct: -5 }, t: 'Price-hunters leave. The loyal ones stay.' },
         ],
+        ...cameBack('rival'),
       },
     });
     return;
@@ -5043,6 +5045,7 @@ function shockStep__() {
         { l: 'Cut costs now', fx: { opsPct: -5, morale: -6 }, t: 'Leaner. The team feels it.' },
         { l: 'Ride it out', fx: { morale: 2 }, t: 'You keep the team whole and wait.' },
       ],
+      ...cameBack('slump'),
     },
   });
 }
@@ -10596,6 +10599,7 @@ export function contextRead(fx: any) {
 function evChoose(i: any) {
   const pp = S.prep,
     hit = pp && !pp.used && pp.k !== 'none' && (S.mi || 0) >= pp.at && M && M.e && evKind(M.e) === pp.ev;
+  answered(M?.e, M?.e?.c?.[i]);
   const r = evChoose0(i);
   if (hit) {
     pp.used = 1;
@@ -18149,6 +18153,7 @@ const turfMonth = () => inStream('turf', turfMonth__),
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
 import { headMakes, headsMonth, officeHead } from './systems/office-heads.ts';
 import { aimAct, aimMonth, aimWorth } from './systems/ambition.ts';
+import { answered, cameBack } from './systems/came-back.ts';
 import { learns, prioAct, prioMonth, prioWorth } from './systems/priority.ts';
 import { pactAct, pactMonth, pactWorth, rivalEar, rivalPrice } from './systems/rivalry.ts';
 import { succMonth, succOpts, takeOver } from './systems/succession.ts';
