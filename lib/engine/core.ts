@@ -3218,7 +3218,7 @@ export function payrollInfo(state?: any) {
     people: heads() + sn,
   };
 }
-const finM = () => (st('cfo') ? 1.2 : 1) * (1 + 0.025 * st('fin')) * clim().fm;
+const finM = () => (st('cfo') ? 1.2 : 1) * (1 + 0.025 * st('fin')) * clim().fm * prioWorth('raise');
 const hireCost = (r: any, extra = 0) =>
   Math.round(
     roleSal(r) *
@@ -3228,7 +3228,7 @@ const hireCost = (r: any, extra = 0) =>
       (1 + 0.15 * (st(r) + (S.pend || []).filter((p: any) => p.r === r).length + extra)) *
       (perk(5) ? 0.9 : 1) *
       (1 - Math.min(0.3, extra ? 0 : S.hireDisc || 0)) *
-      (1 - Math.min(0.24, 0.04 * sum('acad'))) *
+      (1 - Math.min(0.24, 0.04 * sum('acad')) * prioWorth('hire')) *
       (S.cap && S.cap.some((x: any) => x.kind === 'esop' && x.p >= 10) ? 0.9 : 1),
   );
 /* Low-margin businesses charge more per sale (their direct costs are higher), so the same customers bring more gross revenue. */
@@ -4243,7 +4243,8 @@ const prod = (b: any): any => {
         bw('mkt') *
         headMakes('mkt') *
         aimWorth('leads') *
-        pactWorth('leads')) /
+        pactWorth('leads') *
+        prioWorth('leads')) /
       120;
     return { r, c: r * 120, u: 'users' };
   }
@@ -4675,7 +4676,8 @@ const gstR = () => ((GSTR as any)[S.sector] || [18])[0] / 100;
 const opsCut = () =>
   Math.max(0.55, 1 - 0.03 * st('ops') * rw('ops') - 0.02 * sum('wh') * bw('wh')) *
   aimWorth('costs') *
-  pactWorth('costs');
+  pactWorth('costs') *
+  prioWorth('costs');
 /* Direct costs follow the business type's gross margin, plus about 6% overheads (rent, tools, admin). */
 const rMult = (g: any) => (ROUND_MULT[Math.max(0, GOALS.indexOf(g))] || g.mult) * VM();
 const GMR = () => ECON[ARCH()].gm,
@@ -12827,7 +12829,8 @@ const churnM = () => {
     // a problem the founder has left weighs on retention every month (lib/engine/fortnight-lasting.ts)
     fortnightChurn() *
     aimWorth('churn') *
-    pactWorth('churn')
+    pactWorth('churn') *
+    prioWorth('churn')
   );
 };
 /* Customer groups: your price and quality decide who you win. Budget customers leave when someone is
@@ -16926,6 +16929,7 @@ export { customerTrouble, fortnightInfo };
 export { headInfo } from './systems/office-heads.ts';
 export { aimInfo } from './systems/ambition.ts';
 export { betweenInfo } from './systems/rivalry.ts';
+export { prioInfo } from './systems/priority.ts';
 /* buying a rival: its customers move over across months, and how many stay depends on the company (merger.ts) */
 export { mergerInfo };
 export { cap as roomNow, fmt as fmtN };
@@ -17835,7 +17839,7 @@ function crewMonth(ppl: any) {
   teamBonds(ppl, mi);
   for (const p of ppl) {
     const l0 = lvlOf(p.xp || 0);
-    p.xp = (p.xp || 0) + monthXP(p.trust ?? 50);
+    p.xp = (p.xp || 0) + learns(monthXP(p.trust ?? 50));
     const l1 = lvlOf(p.xp);
     if (l1 > l0) {
       const A = ABIL[p.role];
@@ -18137,6 +18141,7 @@ const turfMonth = () => inStream('turf', turfMonth__),
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
 import { headMakes, headsMonth, officeHead } from './systems/office-heads.ts';
 import { aimAct, aimMonth, aimWorth } from './systems/ambition.ts';
+import { learns, prioAct, prioMonth, prioWorth } from './systems/priority.ts';
 import { pactAct, pactMonth, pactWorth, rivalEar, rivalPrice } from './systems/rivalry.ts';
 import { succMonth, succOpts, takeOver } from './systems/succession.ts';
 import {
@@ -18327,6 +18332,7 @@ function climStep() {
   headsMonth();
   aimMonth();
   pactMonth();
+  prioMonth();
   succMonth();
   towerStep();
   standingBudget();
@@ -19354,6 +19360,7 @@ const ACTIONS = {
   officeHead,
   ambition: (a: any) => aimAct(a),
   pact: (a: any) => pactAct(a),
+  prio: (a: any) => prioAct(a),
   financeRule,
   orders: setOrders,
   delegate,

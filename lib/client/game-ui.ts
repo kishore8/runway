@@ -19,6 +19,7 @@ import { chargeHere, headJob } from './in-charge-here';
 import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
 import { aimHere, aimLine } from './aim-here';
 import { betweenHere } from './between-here';
+import { priorityHere } from './priority-here';
 import { customersHere, troubleHere } from './customers-here';
 import { didAt, fortnightDone, fortnightHere, homeOf as fnHomeOf, waiting, workAt } from './fortnight-here';
 import { raceRoad, streetLine, streetSays } from './race-screen';
@@ -14772,6 +14773,17 @@ const aimHome = (b: any) => b.t === 'hq' && b.lvl > 0 && cityOf(b.i) === (S.citi
 function aimAt(b: any) {
   return aimHome(b) ? aimHere(aimNow(), { esc }) : '';
 }
+/* What this department works for first (priority-here.ts): in the academy and in marketing, and the finance people at
+   the first headquarters. */
+function prioAt(b: any) {
+  if (!b.lvl) return '';
+  const t = b.t === 'acad' || b.t === 'mkt' ? b.t : aimHome(b) ? 'fin' : '';
+  try {
+    return t ? priorityHere((E as any).prioInfo(t), { esc }) : '';
+  } catch {
+    return '';
+  }
+}
 /* The customers who have a problem now, in the building where the calls to them are made (customers-here.ts). */
 function troubleAt(b: any) {
   try {
@@ -16985,7 +16997,7 @@ function renderModal() {
       c = cost(b.t, n),
       p = b.lvl && !b.up ? prod(b) : null,
       mx = n > maxL(b.t, bc);
-    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${aimAt(b)}${whoHere(b)}${chargeAt(b)}${headAt(b)}${troubleAt(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
+    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${aimAt(b)}${prioAt(b)}${whoHere(b)}${chargeAt(b)}${headAt(b)}${troubleAt(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
   ${b.lvl ? campusLink(Campus.projects.some((p) => p.site.includes(b.t)) ? b.t : '') : ''}
   ${b.t === 'hq' && !br ? referralCard() : ''}
   ${b.queued ? queuePanel() : !b.up && !mx && busy() >= S.builders ? '<p class="muted">Pay now to queue. Work starts with the next free crew.</p>' : ''}
@@ -19545,6 +19557,11 @@ const A: any = {
   /* the same for the head of the sales office or of marketing: which office, then who (office-heads.ts) */
   /* choose what the company is for, or with nothing named give it up (ambition.ts) */
   ambition: (v: string) => send({ type: 'ambition', ...(v ? { id: v } : {}) }),
+  /* tell a department what comes first: 'mkt:own', or 'mkt:' for a bit of everything (priority.ts) */
+  prio: (v: string) => {
+    const [t, id] = v.split(':');
+    send({ type: 'prio', t, ...(id ? { id } : {}) });
+  },
   /* ask the rival for an agreement, or with nothing named end the one running (rivalry.ts) */
   pact: (v: string) => send({ type: 'pact', ...(v ? { id: v } : {}) }),
   officeHead: (v: string) => {
