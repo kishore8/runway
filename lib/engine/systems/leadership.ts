@@ -12,9 +12,9 @@ type Post = { pid: string; key: L.Seat; from: number; name: string; budget?: num
 type Table = { q: Record<string, number>; told?: Record<string, 1>; u?: number; did?: number; last?: string };
 const table = (): Table => S.table || { q: {} };
 const person = (id: string) => (S.ppl || []).find((p: any) => p.id === id && !p.gone);
-const own = (...x: any[]) => hash([S.name, S.co, ...x].join('|'));
-export const wants = (p: any): L.Want => p.want || L.wantOf(p.role, own('want', p.id));
-const said = (w: L.Want, id: string) => L.SAID[w][own('said', id) % L.SAID[w].length];
+const seatDraw = (...x: any[]) => hash([S.name, S.co, ...x].join('|'));
+export const wants = (p: any): L.Want => p.want || L.wantOf(p.role, seatDraw('want', p.id));
+const said = (w: L.Want, id: string) => L.SAID[w][seatDraw('said', id) % L.SAID[w].length];
 const posts = (): Record<string, Post> => S.mandates || (S.mandate ? { [S.mandate.key]: S.mandate } : {});
 /** Everyone at work in a seat in this month, who still trusts the founder enough to do the job. */
 function sitting(month: number): (L.Sitting & { p: any; post: Post })[] {
@@ -120,9 +120,9 @@ const PAST = ['a listed company', 'a company that was sold', 'a company that clo
 /** Two people who would take the seat this quarter. The same two for everybody looking at this company. */
 function candidates(r: L.SeatRule) {
   const q = Math.floor((S.mi || 0) / 3), rate = Math.max(roleSal('cfo'), mrr() * 0.01) * r.pay;
-  const first = own('seat', r.key, q);
+  const first = seatDraw('seat', r.key, q);
   return [0, 1].map((i) => {
-    const h = own('seat', r.key, q, i), P = POOL[Object.keys(POOL)[h % Object.keys(POOL).length]], g = (h >>> 3) % 2 ? 'f' : 'm';
+    const h = seatDraw('seat', r.key, q, i), P = POOL[Object.keys(POOL)[h % Object.keys(POOL).length]], g = (h >>> 3) % 2 ? 'f' : 'm';
     /* never two who want the same: there is always a choice to make */
     const w0 = L.wantOf(r.as, first), want = i ? L.WANTS[(L.WANTS.indexOf(w0) + 1 + ((h >>> 6) % 3)) % 4] : w0;
     const pay = Math.round((rate * (0.9 + ((h >>> 9) % 5) * 0.06)) / 1000) * 1000;
