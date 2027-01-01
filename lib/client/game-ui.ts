@@ -45,6 +45,9 @@ import { workProgress, deliveryPace, districtRain, shower, stepRain, wetBoulevar
 import { expressionArt } from './cast-motion';
 import { commonSpaces, planting, projects } from './plazas';
 import { emptyPlaces, wrapped } from './trade-ground';
+import { busy as busyFronts, peopleIn, strangers } from './busy-campus';
+import { pose as shotPose, shotOf, type Shot } from './milestone-shot';
+import { mood, music } from './music';
 import { senderOf } from './sender';
 import { roomWindows } from './window-rooms';
 import { lightFor, fadeLight } from './daylight';
@@ -6523,6 +6526,7 @@ function focus(x: any, z: any) {
       W.turn = 0.56;
     }
     W.spotlight = 0;
+    W.shot = null;
     W.goal = { x, z };
   }
 }
@@ -7125,6 +7129,26 @@ function desksLeft(): { x: number; z: number }[] {
       })
   );
 }
+/* What stands in front of each building in the city on screen: it follows how many work there (busy-campus.ts). */
+function outsideNow() {
+  const here = S.b.filter((b: any) => b.lvl > 0 && !b.up && cityOf(b.i) === vcity());
+  let works: any = null,
+    full = 0;
+  try {
+    works = E.worksInfo();
+    full = (S.users || 0) / Math.max(1, E.roomNow());
+  } catch {}
+  const staff = (S.place && vcity() !== S.city ? S.place[vcity()] : S.staff) || {};
+  return busyFronts(
+    here,
+    peopleIn(staff, here, (r) => workplaceOf(r, here, works?.i)),
+    full,
+    works?.i,
+  ).map((x) => {
+    const [px, pz] = tilePos(x.i);
+    return { ...x, x: px, z: pz };
+  });
+}
 function syncCommons(campus: boolean) {
   const local = campus ? S.b.filter((b: any) => Math.floor(b.i / PLOT) === vci()) : [];
   const slots = local.map((b: any) => b.i);
@@ -7132,7 +7156,8 @@ function syncCommons(campus: boolean) {
   const active = projects(local, S.lev?.budget || 0, showcase);
   const upcoming = campus && S.phase === 'hq' ? E.upcomingSites()[0] : null;
   const partner = campus && S.phase === 'hq' && S.sharedUnit && E.capacityPlan().held ? E.capacityPlan().target : '';
-  const desks = campus && S.phase === 'hq' ? desksLeft() : [];
+  const desks = campus && S.phase === 'hq' ? desksLeft() : [],
+    outside = campus && S.phase === 'hq' ? outsideNow() : [];
   const key = [
     W.tkey,
     partner,
@@ -7143,6 +7168,7 @@ function syncCommons(campus: boolean) {
     upcoming?.left,
     S.sector,
     desks.map((d) => d.x + ',' + d.z).join(';'),
+    outside.map((o) => o.i + '.' + o.rides + '.' + o.boxes).join(';'),
   ].join('|');
   if (W.commonsKey === key) return;
   W.commonsKey = key;
@@ -7168,7 +7194,7 @@ function syncCommons(campus: boolean) {
   const ghost = upcoming && free.filter((p: any) => !used.has(p.k)).sort((a: any, b: any) => a.z - b.z || a.x - b.x)[0];
   if (ghost) used.add(ghost.k);
   const plan = commonSpaces(free, used, vcity(), active, S.sector, desks);
-  const g = planting(THREE, plan);
+  const g = planting(THREE, plan, outside);
   const hosts: any[] = [];
   for (const {
     lot: { x, z },
@@ -7723,7 +7749,8 @@ function sync3D() {
     for (let i = 0; i < Math.min(LOWQ ? 2 : 5, localTier); i++)
       ro.push(({ saas: 'eng', upi: 'sec', edtech: 'des' } as Record<string, string>)[S.sector] || 'ops');
   const onAirHere = ph === 'hq' && S.broadcast?.city === vcity() && S.broadcast.stage === 'live';
-  if (ph === 'hq') for (let i = 0; i < (LOWQ ? 2 : 5) + (onAirHere ? (LOWQ ? 1 : 4) : 0); i++) ro.push('visitor');
+  if (ph === 'hq')
+    for (let i = 0; i < strangers(S.users || 0, LOWQ) + (onAirHere ? (LOWQ ? 1 : 4) : 0); i++) ro.push('visitor');
   ro = crowd(ro, LOWQ, !!W.capped);
   // A scheduled partner takes one visitor slot, including on lower-end phones.
   const visit =
@@ -8367,11 +8394,20 @@ function loop3D(t: any) {
     }
   }
   const sh = W.shake > 0 ? ((W.shake = Math.max(0, W.shake - dt * 1.4)), (Math.random() - 0.5) * W.shake) : 0;
-  const range = W.dist * (1 - (W.spotlight > 0 ? 0.19 * Math.sin((Math.PI * W.spotlight) / 2.5) ** 2 : 0));
+  /* a milestone's own shot (milestone-shot.ts), or the small push the other moments have; it ends where it began */
+  const look =
+      W.spotlight > 0
+        ? W.shot
+          ? shotPose(W.shot, W.spotlight)
+          : { near: 0.19 * Math.sin((Math.PI * W.spotlight) / 2.5) ** 2, round: 0, tilt: 0 }
+        : { near: 0, round: 0, tilt: 0 },
+    range = W.dist * (1 - look.near),
+    yaw = W.yaw + look.round,
+    pitch = Math.max(0.16, Math.min(1.45, W.pitch + look.tilt));
   W.cam.position.set(
-    W.tgt.x + range * Math.cos(W.pitch) * Math.sin(W.yaw) + sh,
-    W.tgt.y + range * Math.sin(W.pitch),
-    W.tgt.z + range * Math.cos(W.pitch) * Math.cos(W.yaw) + sh,
+    W.tgt.x + range * Math.cos(pitch) * Math.sin(yaw) + sh,
+    W.tgt.y + range * Math.sin(pitch),
+    W.tgt.z + range * Math.cos(pitch) * Math.cos(yaw) + sh,
   );
   W.cam.lookAt(W.tgt.x, W.tgt.y, W.tgt.z);
   if (W.wide) {
@@ -8435,6 +8471,23 @@ const SND: any = { on: true, ctx: null };
 try {
   SND.on = localStorage.getItem('pinkslip-sound') !== 'off';
 } catch (e) {}
+const MUS = { on: false };
+try {
+  MUS.on = localStorage.getItem('runway-music') === 'on';
+} catch (e) {}
+const MUSIC = music(
+  () => (SND.ctx = SND.ctx || new (window.AudioContext || window.webkitAudioContext)()),
+  () => {
+    const h = S?.hist || [],
+      a = h[h.length - 4] || 0;
+    let runway = 99;
+    try {
+      runway = E.runwayM();
+    } catch {}
+    return mood({ runway, cash: S?.cash || 0, growth: a > 0 ? Math.pow(h[h.length - 1] / a, 1 / 3) - 1 : 0 });
+  },
+  () => MUS.on && !!S,
+);
 /* Notes that can sound together, for a milestone (milestone-score.ts). */
 function playNotes(notes: Note[]) {
   if (!SND.on) return;
@@ -9206,6 +9259,7 @@ function renderBar() {
     G.set += M1('aitoggle', '🤖', `AI game master: ${S.aiOn ? 'on' : 'off'}`, `aria-pressed="${!!S.aiOn}"`);
   G.set +=
     M1('mute', SND.on ? '🔊' : '🔇', `Sound: ${SND.on ? 'on' : 'off'}`, `aria-pressed="${SND.on}"`) +
+    M1('music', '🎵', `Music: ${MUS.on ? 'on' : 'off'}`, `aria-pressed="${MUS.on}"`) +
     `<a role="menuitem" href="/account">${svgI('👤')}<span>Account</span></a>`;
   /* phones keep the city clear: these sit on the map on wider screens, and here on a phone (class "phone", theme-v4.css) */
   if (ph === 'garage' || ph === 'hq') {
@@ -17698,11 +17752,15 @@ function showMilestone() {
   el.querySelector('.skip-celeb').onclick = finish;
   awardTimer = setTimeout(finish, 5200);
   if (W.on && !RM && !W.drag && S.phase === 'hq') {
-    const anchor = S.b.find((b: any) => b.t === 'hq' && Math.floor(b.i / PLOT) === vci());
+    const shot: Shot = shotOf(e.k),
+      near = S.b.filter((b: any) => b.lvl > 0 && Math.floor(b.i / PLOT) === vci()),
+      anchor =
+        shot.at.map((t) => near.find((b: any) => b.t === t)).find(Boolean) || near.find((b: any) => b.t === 'hq');
     if (anchor) {
       const [x, z] = tilePos(anchor.i);
       focus(x, z);
-      W.spotlight = 2.5;
+      W.shot = shot;
+      W.spotlight = shot.secs;
       if (['goal', 'acq', 'merge', 'exit', 'unicorn', 'listed', 'round'].includes(e.k)) skyShow(x, z);
     }
   }
@@ -18960,6 +19018,16 @@ const A: any = {
   capacityList: () => {
     LM = { k: 'blist', capacity: true };
     renderModal();
+  },
+  /* quiet music, off until it is turned on (music.ts) */
+  music: () => {
+    MUS.on = !MUS.on;
+    try {
+      localStorage.setItem('runway-music', MUS.on ? 'on' : 'off');
+    } catch (e) {}
+    if (MUS.on) MUSIC.start();
+    else MUSIC.stop();
+    renderBar();
   },
   mute: () => {
     SND.on = !SND.on;
@@ -20227,10 +20295,18 @@ export function mountGame(root: any, opts: any = {}) {
   }, 1000);
   const vis = () => {
     fnSave();
-    if (document.visibilityState === 'visible') sync();
-    else flushNow();
+    if (document.visibilityState === 'visible') {
+      sync();
+      MUSIC.start();
+    } else {
+      flushNow();
+      MUSIC.stop();
+    }
   };
   document.addEventListener('visibilitychange', vis);
+  // a browser plays nothing before the first touch, so music left on last time begins with it
+  const wake = () => MUSIC.start();
+  document.addEventListener('pointerdown', wake);
   window.addEventListener('pagehide', flushNow);
   return () => {
     MOUNTED = false;
@@ -20246,6 +20322,8 @@ export function mountGame(root: any, opts: any = {}) {
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('input', onInput);
     document.removeEventListener('visibilitychange', vis);
+    document.removeEventListener('pointerdown', wake);
+    MUSIC.stop();
     window.removeEventListener('pagehide', flushNow);
     flushNow();
     if (unsub)
