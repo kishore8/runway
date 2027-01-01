@@ -41,7 +41,11 @@ export function handedOver(
 
 export const inProfit = (h: Handed) => h.margin != null && h.margin > 0 && h.profitable * 2 >= h.months;
 const n = (x: number, one: string) => `${x} ${one}${x === 1 ? '' : 's'}`;
-const pct = (m: number | null) => `${Math.floor((m || 0) * 100 + 1e-6)}%`;
+/* rounded as the finance pages round it, but 11.8% is never written as the 12% it missed */
+const pct = (m: number | null) => {
+  const x = (m || 0) * 100;
+  return `${x < 12 && Math.round(x) >= 12 ? Math.min(11.9, Math.round(x * 10) / 10) : Math.round(x)}%`;
+};
 const madeMoney = (h: Handed) =>
   h.months === h.profitable
     ? `a profit in every one of its last ${n(h.months, 'month')}`

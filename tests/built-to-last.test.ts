@@ -61,6 +61,7 @@ test('a company its founder steps down from goes on: it is never said to shut do
   assert.equal(grade.n, 'A profitable handover');
   assert.match(grade.d, /11 of its last 12 months/);
   assert.match(grade.d, /12%/);
+  assert.match(shortHandover({ ...s.handed, margin: 0.118 }).d, /kept 11\.8% /);
   const [first] = E.epilogue();
   assert.doesNotMatch(first, /shuts down|notebook/);
   assert.match(first, /11 of its last 12 months/);
