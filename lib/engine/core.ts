@@ -17,7 +17,14 @@ import * as Track from './track-record.ts';
 import { opponent, settleField } from './field-work.ts';
 import * as Campus from './campus.ts';
 import { calendar, spendTime, homecoming, downtime, bookTime, finishTime } from './founder-time.ts';
-import { fortnightAct, fortnightChurn, fortnightInfo, fortnightMonth, fortnightTick } from './systems/fortnight.ts';
+import {
+  customerTrouble,
+  fortnightAct,
+  fortnightChurn,
+  fortnightInfo,
+  fortnightMonth,
+  fortnightTick,
+} from './systems/fortnight.ts';
 import { mergerBegin, mergerInfo, mergerMonth, mergerPlan } from './systems/merger.ts';
 import * as Breath from './breathing.ts';
 import * as SaveFormat from './save-format.ts';
@@ -36,6 +43,7 @@ import { LIVE as LIVEDEC, LIVE_KINDS } from './live.ts';
 import { liveOn as calOn } from './calendar.ts';
 import {
   accountsStep,
+  accountsView,
   accountApply,
   accountWord,
   launchInfo as launchInfo0,
@@ -8669,14 +8677,7 @@ export function launchInfo(): any {
 }
 export function accountsInfo() {
   if (!S || !S.clim || S.phase !== 'hq') return null;
-  const m = mrr();
-  return (S.accts || []).map((a: any) => ({
-    n: a.n,
-    sat: a.sat,
-    rev: Math.round(m * a.share),
-    why: a.why || '',
-    want: a.want || '',
-  }));
+  return accountsView(S, ARCH(), S.sector, mrr());
 }
 /* ---------- the team's advice: what a founder would do next, with one tap ----------
    Every suggestion comes from the company's numbers and the calendar, says who is suggesting it and
@@ -16871,7 +16872,7 @@ export function founderTimeInfo() {
   return calendar(S);
 }
 /* ---------- the founder's fortnight: half-days, booked teams, work that finishes on a day (rules in fortnight.ts, the company's side in systems/fortnight.ts) ---------- */
-export { fortnightInfo };
+export { customerTrouble, fortnightInfo };
 /* buying a rival: its customers move over across months, and how many stay depends on the company (merger.ts) */
 export { mergerInfo };
 export { cap as roomNow, fmt as fmtN };

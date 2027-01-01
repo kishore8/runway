@@ -17,7 +17,8 @@ import { storeLive } from './store-screen';
 import { peopleAt, peopleHere } from './people-here';
 import { chargeHere } from './in-charge-here';
 import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
-import { didAt, fortnightDone, fortnightHere, waiting, workAt } from './fortnight-here';
+import { customersHere, troubleHere } from './customers-here';
+import { didAt, fortnightDone, fortnightHere, homeOf as fnHomeOf, waiting, workAt } from './fortnight-here';
 import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
@@ -14668,9 +14669,18 @@ function dealTag(sh: any) {
 }
 /* Key customers and what to build next: both come from the business type and how the company is doing. */
 function accountsHTML() {
-  const A = E.accountsInfo();
-  if (!A || !A.length) return '';
-  return `<section class="trail"><b>Key customers</b><p class="muted">The accounts that matter most. Satisfaction follows what you deliver: product, support, operations and price.</p><ul>${A.map((a: any) => `<li><b>${esc(a.n)}</b> · ${esc(money(a.rev))}/month · <span class="${a.sat < 40 ? 'bad' : a.sat > 75 ? 'good' : ''}">satisfaction ${a.sat}</span>${a.why && a.sat < 70 ? `<br><span class="muted">${esc(a.sat < 45 ? 'Unhappy because ' : 'Not fully happy: ')}${esc(a.why)}</span>` : ''}</li>`).join('')}</ul></section>`;
+  return customersHere(E.accountsInfo(), { esc, money });
+}
+/* The customers who have a problem now, in the building where the calls to them are made (customers-here.ts). */
+function troubleAt(b: any) {
+  try {
+    const here = S.b.filter((x: any) => x.lvl > 0 && cityOf(x.i) === cityOf(b.i));
+    return fnHomeOf('call-customers', here, E.worksInfo()?.i)?.i === b.i
+      ? troubleHere((E as any).customerTrouble(), { esc, money })
+      : '';
+  } catch {
+    return '';
+  }
 }
 /* The product roadmap: what your engineers are building, what each next product would change, and what shipped. */
 function launchHTML(full?: any) {
@@ -16844,7 +16854,7 @@ function renderModal() {
       c = cost(b.t, n),
       p = b.lvl && !b.up ? prod(b) : null,
       mx = n > maxL(b.t, bc);
-    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${whoHere(b)}${chargeAt(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
+    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${whoHere(b)}${chargeAt(b)}${troubleAt(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
   ${b.lvl ? campusLink(Campus.projects.some((p) => p.site.includes(b.t)) ? b.t : '') : ''}
   ${b.t === 'hq' && !br ? referralCard() : ''}
   ${b.queued ? queuePanel() : !b.up && !mx && busy() >= S.builders ? '<p class="muted">Pay now to queue. Work starts with the next free crew.</p>' : ''}

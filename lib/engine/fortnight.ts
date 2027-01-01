@@ -571,6 +571,8 @@ export type Scenario = {
     found: (fact: string, w: Record<string, string>) => { from: string; text: string };
     evidence: (id: string, w: Record<string, string>) => string;
     cases: (w: Record<string, string>) => string;
+    /** the people who have the problem, and how it looks from outside before anybody has asked them about it */
+    trouble: (w: Record<string, string>) => { who: string; symptom: string };
     opening: (sit: Situation) => { lines: { from: string; text: string }[]; notes: string[] };
     receipt: (f: Fortnight) => string;
     carry: (f: Fortnight) => string[];

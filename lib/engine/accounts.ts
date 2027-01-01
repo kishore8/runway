@@ -157,6 +157,23 @@ function newAccount(S: any, api: any, n: any) {
   return { id: 'a' + n, n: name, share: 0.04 + ((h >>> 3) % 5) / 100, sat: 62, since: S.mi || 0, asked: -99, warn: 0, want: null, care: CARES[(h >>> 7) % CARES.length] };
 }
 
+/* One key customer as the founder can look at them: what they are worth, how they feel and why, what they care about
+   most, what they have asked for, and where their contract stands. Read only. */
+export function accountsView(S: any, arch: any, sector: any, mrr: number) {
+  const mi = S.mi || 0;
+  return (S.accts || []).map((a: any) => {
+    const wanted = a.want && launchesFor(arch, sector).find((x: any) => x.id === a.want), with_ = Math.max(0, mi - (a.since ?? mi));
+    // the contract comes up on its anniversary, unless a longer term was signed and is still running (accountsStep)
+    let due = 12 - (with_ % 12);
+    while ((a.until || 0) > mi + due) due += 12;
+    return {
+      id: a.id, n: a.n, kind: accountWord(arch, sector), sat: a.sat, rev: Math.round(mrr * a.share), share: Math.round(a.share * 100),
+      why: a.why || '', want: a.want || '', asks: wanted ? wanted.ask : '', care: a.care || '', months: with_, due, fixed: (a.until || 0) > mi && !!a.px,
+      deals: a.deals || 0, last: a.last || '', notices: a.notices || 0,
+    };
+  });
+}
+
 /* what the company delivers, 0-100: the level satisfaction drifts toward */
 function delivered(api: any, care: any, held?: number) {
   // an account inside a signed term pays the price it signed at: a later change to the list price is not its price

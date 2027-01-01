@@ -589,6 +589,18 @@ button.rw-chain:hover,button.rw-chain:focus-visible{border-color:#ffce88;outline
 .incharge summary{cursor:pointer;min-height:40px;display:flex;align-items:center;color:#ffcd8b}
 .incharge details[open]>summary{margin-bottom:8px}
 .incharge details>:not(summary)+*{margin-top:8px}
+/* customers you can look at (lib/client/customers-here.ts) */
+.cust details{border-top:1px solid #41567566}
+.cust summary{min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:8px 0;cursor:pointer;margin:0}
+.cust summary b{flex:1 0 100%;display:flex;justify-content:space-between}
+.cust summary b::after{content:'+';color:#ffcd8b;font-weight:600}
+.cust details[open] summary b::after{content:'\2212'}
+.cust summary span{font-size:var(--t1)}
+.cust dl{margin:0 0 12px;display:grid;gap:6px}
+.cust dt{font-size:var(--t1);opacity:.75}
+.cust dd{margin:0}
+.trouble blockquote{margin:0;padding-left:10px;border-left:3px solid #ffcd8b}
+.trouble blockquote small{display:block;color:#c6d7ed}
 /* the fortnight's work in the building it is done in (lib/client/fortnight-here.ts) */
 .fh{border:1px solid #415675;border-radius:14px;padding:12px 14px;margin:10px 0;background:#10223a;color:#eaf2ff;display:grid;gap:8px}
 .fh>small{color:#ffc466}
