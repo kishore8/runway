@@ -21,6 +21,7 @@ import { biddingRoom, roomKey } from './bidding-room';
 import { priceBook } from './roadshow-screen';
 import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
 import { aimHere, aimLine } from './aim-here';
+import { bigHere, bigLine } from './big-here';
 import { betweenHere } from './between-here';
 import { rivalFileHere } from './rival-file-here';
 import { priorityHere } from './priority-here';
@@ -9988,7 +9989,7 @@ function buildingsHTML(M: any) {
   /* what the company is for, under the first headquarters (aim-here.ts) */
   const aimRow = () => {
     const at = mine.find(aimHome),
-      line = at ? aimLine(aimNow()) : '';
+      line = at ? bigLine(bigNow()) || aimLine(aimNow()) : '';
     return line
       ? `<button type="button" class="btn alt sm fh-go" data-act="tile" data-v="${at.i}">${esc(line)} →</button>`
       : '';
@@ -14853,9 +14854,16 @@ function aimNow(): any {
     return null;
   }
 }
+function bigNow(): any {
+  try {
+    return (E as any).bigInfo();
+  } catch {
+    return null;
+  }
+}
 const aimHome = (b: any) => b.t === 'hq' && b.lvl > 0 && cityOf(b.i) === (S.cities || [S.city])[0];
 function aimAt(b: any) {
-  return aimHome(b) ? aimHere(aimNow(), { esc }) : '';
+  return aimHome(b) ? bigHere(bigNow(), { esc, money }) + aimHere(aimNow(), { esc }) : '';
 }
 /* What this department works for first (priority-here.ts): in the academy and in marketing, and the finance people at
    the first headquarters. */
@@ -17024,7 +17032,7 @@ function renderModal() {
       ? `<span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(MV)}"</p><div class="dots"><i></i><i></i><i></i></div>`
       : decide(
           M.e.title + '|' + ((S && S.mi) || 0),
-          `<span class="muted">${esc(today())}</span>${M.e.live ? ' <span class="tag live">Live this week</span>' : M.e.ai ? ' <span class="tag pend">Written for your company</span>' : M.e.y ? ' <span class="tag">Real event</span>' : ''}${M.e.live && M.e.headline ? `<p class="muted">In the news: ${esc(M.e.headline)}</p>` : ''}<h2>${esc(M.e.title)}</h2>${M.e.why ? `<p class="why">${esc(M.e.why)}</p>` : ''}${M.dl ? cdHTML(M) : ''}${arcHTML(M.e)}<p class="dc-text" style="font-size:17px">${esc(M.e.text)}</p>`,
+          `<span class="muted">${esc(today())}</span>${M.e.live ? ' <span class="tag live">Live this week</span>' : M.e.ai ? ' <span class="tag pend">Written for your company</span>' : M.e.y ? ' <span class="tag">Real event</span>' : ''}${M.e.live && M.e.headline ? `<p class="muted">In the news: ${esc(M.e.headline)}</p>` : ''}<h2>${esc(M.e.title)}</h2>${M.e.why ? `<p class="why">${esc(M.e.why)}</p>` : ''}${M.dl ? cdHTML(M) : ''}${arcHTML(M.e)}<p class="dc-text${M.e.say ? ' dc-say' : ''}" style="font-size:17px">${esc(M.e.text)}</p>`,
           `<div class="choices">${shuf(M.e.c, M.e.title + '|' + ((S && S.mi) || 0))
             .map(
               ([c, i]: any) =>
@@ -19696,6 +19704,7 @@ const A: any = {
   inCharge: (v: string) => send({ type: 'inCharge', ...(v ? { id: v } : {}) }),
   /* the same for the head of the sales office or of marketing: which office, then who (office-heads.ts) */
   /* choose what the company is for, or with nothing named give it up (ambition.ts) */
+  bigStop: () => send({ type: 'bigStop' }),
   ambition: (v: string) => send({ type: 'ambition', ...(v ? { id: v } : {}) }),
   /* tell a department what comes first: 'mkt:own', or 'mkt:' for a bit of everything (priority.ts) */
   prio: (v: string) => {
