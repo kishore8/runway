@@ -84,5 +84,5 @@ test('the panel sits in the works building, after the list of who works there, a
   assert.ok(ui.includes('${whoHere(b)}${chargeAt(b)}'));
   assert.match(ui, /return works && works\.i === b\.i \? chargeHere\(\(E as any\)\.chargeInfo\(\), S\.mi, \{ esc \}\) : '';/);
   assert.match(ui, /inCharge: \(v: string\) => send\(\{ type: 'inCharge', \.\.\.\(v \? \{ id: v \} : \{\}\) \}\),/);
-  assert.match(ui, /what: minder \? 'Minding the shelves' : 'In charge here'/);
+  assert.match(ui, /what: minder \? 'Minding the shelves' : chief \? 'At its head' : 'In charge here'/);
 });
