@@ -9,9 +9,9 @@ BASE, OUT = sys.argv[1].rstrip('/'), sys.argv[2] if len(sys.argv) > 2 else ''
 # a tall phone, the same phone with the browser's own bars showing, and two common Android sizes
 SIZES = ((390, 844), (390, 664), (360, 640), (412, 732))
 LOOK = """()=>{const m=document.querySelector('#modal.on'),root=m||document,t=document.querySelector('#tabbar'),lim=t&&getComputedStyle(t).display!=='none'?t.getBoundingClientRect().top:innerHeight;
- return [...root.querySelectorAll('[data-act=sitePreview],[data-act=workplace],[data-act=firstOrder],[data-act=choose],[data-act=bidPreview],[data-act=next]')].map(e=>[e.dataset.act,(e.innerText||'').split('\\n')[0],e.getBoundingClientRect()]).filter(x=>x[2].width&&x[2].bottom>lim).map(x=>x[0]+' "'+x[1]+'" ends '+Math.round(x[2].bottom-lim)+'px under the edge')}"""
+ return [...root.querySelectorAll('[data-act=area],[data-act=sitePreview],[data-act=workplace],[data-act=firstOrder],[data-act=choose],[data-act=bidPreview],[data-act=next]')].map(e=>[e.dataset.act,(e.innerText||'').split('\\n')[0],e.getBoundingClientRect()]).filter(x=>x[2].width&&x[2].bottom>lim).map(x=>x[0]+' "'+x[1]+'" ends '+Math.round(x[2].bottom-lim)+'px under the edge')}"""
 TAP = """()=>{const m=document.querySelector('#modal.on')||document,f=s=>[...m.querySelectorAll(s)].find(e=>e.getBoundingClientRect().width);
- for(const s of ['.skip-celeb','#celeb.on button','[data-act=dismiss]','[data-act=close]','[data-act=workplace]','[data-act=doors]','[data-act=firstOrder]','[data-act=choose]','[data-act=next]','[data-act=sitePreview]','[data-act=bidPreview]']){const e=f(s);if(e){e.click();return s}}return ''}"""
+ for(const s of ['.skip-celeb','#celeb.on button','[data-act=dismiss]','[data-act=close]','[data-act=area]','[data-act=workplace]','[data-act=doors]','[data-act=firstOrder]','[data-act=choose]','[data-act=next]','[data-act=sitePreview]','[data-act=bidPreview]']){const e=f(s);if(e){e.click();return s}}return ''}"""
 async def main():
     bad = []
     async with async_playwright() as p:

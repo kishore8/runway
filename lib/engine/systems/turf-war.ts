@@ -18,6 +18,7 @@ import { cameBack } from './came-back.ts';
 import * as Link from '../link.ts';
 import * as Turf from '../turf.ts';
 import * as Home from '../home-ground.ts';
+import { campusIn } from './race.ts';
 import * as Ans from '../answers.ts';
 import * as Foes from '../foes.ts';
 import { BUY_AT, CHEST, FM, PEACE, buyPrice, leverage, trick, type FounderMove, type TrickId } from '../founder-moves.ts';
@@ -208,7 +209,7 @@ function begin(c: string, n0 = 8) {
     n = Math.max(n0, had.length);
   const x: Foes.Foe = home ? S.rival : newFoe(c, 0.3 + rng() * 0.2);
   const who = home ? S.rival.n : x.n,
-    t = Turf.open(c, turfStrength(c), (d) => Foes.mightAt({ ...x, str: x.str || 0.3 }, d), mi, () => .5, x.real?.moves, home ? n : 8, Object.fromEntries(had.map((s) => [s.id, Home.carry(s)])));
+    t = Turf.open(c, turfStrength(c), (d) => Foes.mightAt({ ...x, str: x.str || 0.3 }, d), mi, () => .5, x.real?.moves, home ? n : 8, Object.fromEntries(had.map((s) => [s.id, Home.carry(s)])), home ? Math.max(0, campusIn(c)) : 0);
   if (home) {
     S.turf = t;
     delete S.home;
@@ -617,7 +618,7 @@ export function fightSides(c: any, m?: any): { pro: string[]; con: string[] } {
 /** For the buildings list: the districts the next headquarters level brings in. */
 export function turfOpens(lvl: number): string[] {
   const t = home();
-  return t ? Turf.CITIES[S.city].slice(t.n ?? 8, Turf.OPENS[lvl] || 0).map((x) => marketName(S.city,x.id)) : [];
+  return t ? Turf.order(S.city, t.o).slice(t.n ?? 8, Turf.OPENS[lvl] || 0).map((x) => marketName(S.city,x.id)) : [];
 }
 
 /* ---- copies of other players' companies ---- */
@@ -712,7 +713,7 @@ export function turfView(city?: string) {
       ...d,
       n: nameOf(f,d.id),
       /* the headquarters level that brings this one into play; 0 when it already is */
-      locked: t.held[d.id] ? 0 : Turf.opensAt(i),
+      locked: t.held[d.id] ? 0 : Turf.opensAt((i - (t.o || 0) + 8) % 8),
       share: Math.round(t.d[d.id] ?? 0),
       side: t.held[d.id] || 'none',
       wants: market().focus[d.f],

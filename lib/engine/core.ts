@@ -18308,6 +18308,7 @@ import {
 } from './systems/turf-war.ts';
 export { turfOpens, turfStrength, turfView } from './systems/turf-war.ts';
 export { campusAt, campusIn, homeView, raceView } from './systems/race.ts';
+import { areaAct, areasNow, campusAt as campusAtNow } from './systems/race.ts';
 export { becomeView } from './systems/become.ts';
 export { marketView } from './systems/the-market.ts';
 const turfMonth = () => inStream('turf', turfMonth__),
@@ -18833,7 +18834,9 @@ export function workplaceInfo(s: GameState) {
     /* read out: the note once the sign is up, and how the first buyer heard of you */
     cost: x.units * unit,
   }));
-  return { sites, site: s.workplace.site, opened: s.workplace.opened };
+  /* the part of the city comes before the room in it (systems/race.ts) */
+  const areas = S.seed === s.seed && !S.homeAt && s.workplace.site == null ? areasNow() : null;
+  return { sites, site: s.workplace.site, opened: s.workplace.opened, areas };
 }
 const lcFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 function workplaceAct(a: any) {
@@ -18849,7 +18852,8 @@ function workplaceAct(a: any) {
   S.morale = clamp(S.morale + site.morale);
   S.hype = clamp(S.hype + site.hype);
   if (site.users) S.users += site.users;
-  const line = `I put up the first ${S.co} sign in ${S.city}. The address: ${lcFirst(site.name)}.`;
+  const area = S.homeAt ? campusAtNow(S.city)?.n : '',
+    line = `I put up the first ${S.co} sign in ${area ? area + ', ' : ''}${S.city}. The address: ${lcFirst(site.name)}.`;
   recordPage('workplace', 'Our first workplace', line);
   log(line, 'good');
 }
@@ -19205,6 +19209,7 @@ const ACTIONS = {
   firstHire: firstHireAct,
   firstOrder: firstOrderAct,
   workplace: workplaceAct,
+  area: (a: any) => areaAct(a),
   startReferral,
   doors: () => {
     const info = workplaceInfo(S);
