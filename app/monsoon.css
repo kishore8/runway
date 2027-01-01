@@ -574,6 +574,21 @@ button.rw-chain:hover,button.rw-chain:focus-visible{border-color:#ffce88;outline
 .ph li em{font-style:normal;font-size:var(--t1);color:#ffcd8b}
 .ph li.ph-on{border-left:3px solid #ffcd8b;padding-left:9px}
 .ph p{margin:8px 0 0}
+/* who is in charge of the works, inside that building (lib/client/in-charge-here.ts) */
+.incharge{border:1px solid #415675;border-radius:14px;padding:12px 14px;margin:10px 0;background:#10223a;color:#eaf2ff;display:grid;gap:8px}
+.incharge>small{color:#ffc466}
+.incharge p{margin:0}
+.incharge ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.incharge li,.incharge-on{display:grid;gap:3px}
+.incharge-on{border-left:3px solid #ffcd8b;padding-left:9px}
+.incharge :is(li,.incharge-on)>span{font-size:var(--t1);color:#ffcd8b}
+.incharge i{font-style:normal;font-weight:700;color:#c6d7ed}
+.incharge .incharge-how{opacity:.8;font-size:var(--t1)}
+.incharge .btn{justify-self:start;min-height:40px;margin-top:4px;white-space:normal;text-align:left}
+.incharge details{display:grid;gap:8px}
+.incharge summary{cursor:pointer;min-height:40px;display:flex;align-items:center;color:#ffcd8b}
+.incharge details[open]>summary{margin-bottom:8px}
+.incharge details>:not(summary)+*{margin-top:8px}
 /* the fortnight's work in the building it is done in (lib/client/fortnight-here.ts) */
 .fh{border:1px solid #415675;border-radius:14px;padding:12px 14px;margin:10px 0;background:#10223a;color:#eaf2ff;display:grid;gap:8px}
 .fh>small{color:#ffc466}

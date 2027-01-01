@@ -15,6 +15,7 @@ import { workplaceOf, stepToWork } from './workplace';
 import { fortnightPage, fortnightStrip } from './fortnight-screen';
 import { storeLive } from './store-screen';
 import { peopleAt, peopleHere } from './people-here';
+import { chargeHere } from './in-charge-here';
 import { fortnightHere, waiting, workAt } from './fortnight-here';
 import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
@@ -16360,12 +16361,37 @@ function whoHere(b: any) {
   } catch {}
   const here = S.b.filter((x: any) => x.lvl > 0 && cityOf(x.i) === cityOf(b.i)),
     list = peopleAt(S.ppl, here, works?.i, b.i),
-    m = works && works.i === b.i && S.sector === 'qcom' ? storeMinderNow() : null;
+    minder = works && works.i === b.i && S.sector === 'qcom' ? storeMinderNow() : null,
+    /* whoever is in charge of the works is shown at the works too, whatever their own job is (in-charge-here.ts) */
+    head = !minder && works && works.i === b.i ? chargeNow() : null,
+    m = minder || head;
   if (m && !list.some((p) => p.id === m.pid)) {
     const p = (S.ppl || []).find((x: any) => x.id === m.pid && !x.gone);
     if (p) list.unshift({ id: p.id, n: p.n, role: p.role, trust: Math.round(p.trust ?? 50), tr: p.tr || '' });
   }
-  return peopleHere(list, { esc, job: rn }, m ? { pid: m.pid, what: 'Minding the shelves', note: m.note } : null);
+  return peopleHere(
+    list,
+    { esc, job: rn },
+    m ? { pid: m.pid, what: minder ? 'Minding the shelves' : 'In charge here', note: m.note } : null,
+  );
+}
+/* Who is in charge of the works (lib/engine/in-charge.ts): inside that building, who holds the job, what each named
+   person would give and cost there, and the way to put someone in or take them off (in-charge-here.ts). */
+function chargeNow(): { pid: string; name: string; note: string } | null {
+  try {
+    const h: any = (E as any).chargeInfo()?.holder;
+    return h && h.started ? { pid: String(h.pid), name: h.name || '', note: h.n || '' } : null;
+  } catch {
+    return null;
+  }
+}
+function chargeAt(b: any) {
+  try {
+    const works: any = E.worksInfo();
+    return works && works.i === b.i ? chargeHere((E as any).chargeInfo(), S.mi, { esc }) : '';
+  } catch {
+    return '';
+  }
 }
 /* The fortnight's work that is done in this building (fortnight-here.ts), with a way to start it from here. */
 function fortnightAt(b: any) {
@@ -16752,7 +16778,7 @@ function renderModal() {
       c = cost(b.t, n),
       p = b.lvl && !b.up ? prod(b) : null,
       mx = n > maxL(b.t, bc);
-    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${whoHere(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
+    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${whoHere(b)}${chargeAt(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
   ${b.lvl ? campusLink(Campus.projects.some((p) => p.site.includes(b.t)) ? b.t : '') : ''}
   ${b.t === 'hq' && !br ? referralCard() : ''}
   ${b.queued ? queuePanel() : !b.up && !mx && busy() >= S.builders ? '<p class="muted">Pay now to queue. Work starts with the next free crew.</p>' : ''}
@@ -19302,6 +19328,8 @@ const A: any = {
     const [id, month, fee, district] = v.split('|');
     send({ type: 'operate', id, i: +month, budget: +fee, k: +district });
   },
+  /* put a named person in charge of the works, or with no one named take whoever is there off it (operations.ts) */
+  inCharge: (v: string) => send({ type: 'inCharge', ...(v ? { id: v } : {}) }),
   /* let the acting COO mind the dark store during the month, or stop them (operations.ts, storeMind) */
   storeMinder: (v: string) => send({ type: 'storeMinder', on: v === '1' }),
   /* a move in the dark store in the middle of its month (lib/engine/live-store.ts) */
