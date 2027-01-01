@@ -17,6 +17,7 @@ import { storeLive } from './store-screen';
 import { peopleAt, peopleHere } from './people-here';
 import { chargeHere, headJob } from './in-charge-here';
 import { leadershipTable } from './leadership-screen';
+import { biddingRoom, roomKey } from './bidding-room';
 import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
 import { customersHere, troubleHere } from './customers-here';
 import { didAt, fortnightDone, fortnightHere, homeOf as fnHomeOf, waiting, workAt } from './fortnight-here';
@@ -12208,7 +12209,7 @@ function raiseHTML() {
       ];
     return `<ol class="stepper" aria-label="Round progress">${L.map((l, i) => `<li class="${i + 1 < cur ? 'done' : i + 1 === cur ? 'cur' : ''}" ${i + 1 === cur ? 'aria-current="step"' : ''}><i>${i + 1 < cur ? '✓' : i + 1}</i>${l}</li>`).join('')}</ol><p class="muted step-now">Step ${cur} of 5: ${nx[cur - 1]}.</p>`;
   })()}
-  ${terms}${founderRecordHTML()}<h3 style="margin-top:14px">Investors</h3><div class="blist">${f.inv.map(invRow).join('')}</div>
+  ${biddingRoom(E.bidInfo(), { esc, money })}${terms}${founderRecordHTML()}<h3 style="margin-top:14px">Investors</h3><div class="blist">${f.inv.map(invRow).join('')}</div>
   <details class="gloss"><summary>What do these terms mean?</summary><dl class="reg">
   <dt>Liquidation preference</dt><dd>If the company is sold, this investor gets their money back first (1x), or double (2x). "Participating" means they also share in what's left. Harsh preferences can leave founders with little from a modest sale.</dd>
   <dt>Anti-dilution</dt><dd>Protects the investor if a later round is priced lower (a down round). Full ratchet re-prices their shares completely, at your expense. Broad-based weighted average is the founder-friendly standard.</dd>
@@ -14227,7 +14228,7 @@ function render() {
     <small>Last 12 months, excluding one-off costs.</small></div>`
       : '';
     const nextStep = S.fr
-      ? `<button class="btn" data-act="raise">Fundraise · ${S.fr.dd ? 'Due diligence' : S.fr.sheets.length ? S.fr.sheets.length + ' term sheet' + (S.fr.sheets.length > 1 ? 's' : '') : 'In progress'}</button>`
+      ? `<button class="btn" data-act="raise">Fundraise · ${S.fr.dd ? 'Due diligence' : S.fr.bid ? S.fr.sheets.length + ' offers, and they know it' : S.fr.sheets.length ? S.fr.sheets.length + ' term sheet' + (S.fr.sheets.length > 1 ? 's' : '') : 'In progress'}</button>`
       : m < target || needHQ
         ? ''
         : record && !record.ready
@@ -15031,6 +15032,7 @@ function builtLine(types: string[]) {
 let COTAB: 'now' | 'depts' = 'now';
 /* which page of the Company sheet is open (lib/client/company-pages.ts) */
 let COPAGE = 'depts';
+let BIDKEY = '';
 /* the sheet's tabs. On a phone "Overview" (how it is going, the panel a wide screen keeps at its side) comes first. */
 function coTabs(pages: Page[], on: string, phone: boolean, weak = 0) {
   const tab = (act: string, k: string, label: string, n = 0) =>
@@ -19401,6 +19403,12 @@ const A: any = {
     send({ type: 'founderYear', id, t, r, i: +i, v: +level, budget: +fee });
   },
   /* the leadership table (leadership-screen.ts). Letting somebody go asks twice. */
+  /* the contest for a round (bidding-room.ts) */
+  bid: async (v: string) => {
+    const [t, k, i] = v.split('|');
+    await send({ type: 'bid', t, k: +k, ...(i ? { i: +i } : {}) });
+    renderModal();
+  },
   seatIn: async (v: string) => {
     const [t, id] = v.split('|');
     await send({ type: 'seat', t, id });
@@ -19994,6 +20002,17 @@ export function mountGame(root: any, opts: any = {}) {
           FNKEY = key;
           renderModal();
         }
+      }
+      /* the bidding room moves while it is open: a new move draws the page again, a day passing only the room itself */
+      if (LM?.k === 'raise') {
+        const v = E.bidInfo(),
+          key = roomKey(v),
+          el = document.querySelector('#modal .bidroom');
+        if (key !== BIDKEY) {
+          BIDKEY = key;
+          renderModal();
+        } else if (v && el && el.querySelector('header span')?.textContent !== v.today)
+          el.outerHTML = biddingRoom(v, { esc, money });
       }
       /* an open dark store follows the days as they pass (store-screen.ts): its panel alone is redrawn, in place, so
          the sheet does not jump; when the month ends the sheet is drawn again for the new one */

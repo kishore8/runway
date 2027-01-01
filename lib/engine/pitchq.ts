@@ -11,7 +11,7 @@
 import type { Stance } from './pitch-stance.ts';
 import { monthsOf } from './story-words.ts';
 /** s: how strong the company really is on this question, 0..1. The answers' effects come from pitch-stance.ts. */
-export type PQ = { k: string; s: number; q: string; a: [string, number, Stance][]; w: number };
+export type PQ = { k: string; s: number; q: string; /** the fourth: how strong what is shown is on this question, when it is something the company can show (evidence.ts) */ a: [string, number, Stance, number?][]; w: number };
 export type PitchCtx = {
   money: (n: number) => string; U: string; co: string;
   rw: number; profitable: boolean; burnMult: number; growth: number; growthPrev: number | null; seasonLow: boolean;
