@@ -6,7 +6,8 @@
    remembers it, and a different decision.
 
    Only the cards measured to come back most. What the card does on the day (customers gone, costs up) is not here and is
-   the same every time. Words, options and sizes only; core.ts, the board and the rival's tricks ask for them. */
+   the same every time. An answer costs about what the first card's answers cost: a card that comes again is not a present
+   (the first sizes were kinder, and 1,020 paired games showed it). Words, options and sizes only; core.ts, the board and the rival's tricks ask for them. */
 
 export type Kind = 'reg' | 'rival' | 'slump' | 'story' | 'stall';
 /** What was answered last time: how many times it has come, the month, and the words on the button. */
@@ -48,17 +49,17 @@ const V: Record<Kind, ((w: Words, said: string) => Again)[]> = {
       c: [
         {
           l: 'Go and help write it',
-          fx: { cash: -w.spend(0.3), morale: -4, hype: 3, opsPct: -4 },
+          fx: { cash: -w.spend(0.6), morale: -4, usersPct: -2, opsPct: -4 },
           t: 'Six meetings in a room with one window. Two of the forms turn out to be the same form.',
         },
         {
           l: 'Share a compliance team with two smaller companies',
-          fx: { opsPct: -6, hype: -5 },
+          fx: { opsPct: -6, hype: -5, usersPct: -3 },
           t: 'It costs a third each. It also means two other companies know what you were missing.',
         },
         {
           l: 'Pay for the whole thing now and be done',
-          fx: { cash: -w.spend(1.1), usersPct: 2 },
+          fx: { cash: -w.spend(1.6), usersPct: 1 },
           t: 'It is finished in May. Everybody else is still asking what it means.',
         },
       ],
@@ -69,19 +70,19 @@ const V: Record<Kind, ((w: Words, said: string) => Again)[]> = {
       c: [
         {
           l: 'Hand over everything, gaps included',
-          fx: { cash: -w.spend(0.7), morale: 2 },
+          fx: { cash: -w.spend(1.1), morale: 1 },
           t: 'She finds three things. She writes down that you showed her where they were.',
         },
         {
           l: 'Ask for a month, and use it',
-          fx: { usersPct: -4, morale: -3, opsPct: -3 },
+          fx: { cash: -w.spend(0.3), usersPct: -4, morale: -3, opsPct: -3 },
           t: 'Nothing new ships. The file is handed over in a box with a label on it.',
         },
         {
           l: 'Send the lawyer with what is ready',
           odds: 0.5,
           win: { fx: { hype: 2 }, t: 'The lawyer is back before lunch. Nobody asks for page nine.' },
-          lose: { fx: { cash: -w.spend(1.8), hype: -5 }, t: 'They ask for page nine.' },
+          lose: { fx: { cash: -w.spend(2.5), hype: -8 }, t: 'They ask for page nine.' },
         },
       ],
     }),
@@ -93,17 +94,17 @@ const V: Record<Kind, ((w: Words, said: string) => Again)[]> = {
       c: [
         {
           l: 'Hire the five who know the customers',
-          fx: { cash: -w.spend(0.8), usersPct: 5, morale: -3 },
+          fx: { cash: -w.spend(1.5), usersPct: 5, morale: -3 },
           t: 'They arrive with a list of names. Your own people notice what they are paid.',
         },
         {
           l: 'Write to every customer it is about to let down',
-          fx: { usersPct: 3, hype: -4 },
+          fx: { usersPct: 1, hype: -6 },
           t: 'Some come. A reporter asks whether you wrote to them before or after the rumour.',
         },
         {
           l: 'Leave them to it, and keep your own house in order',
-          fx: { morale: 4, usersPct: -3 },
+          fx: { morale: 2, usersPct: -5 },
           t: 'You say no to all five CVs yourself. Their customers go to whoever rang first.',
         },
       ],
@@ -114,17 +115,17 @@ const V: Record<Kind, ((w: Words, said: string) => Again)[]> = {
       c: [
         {
           l: 'Give your longest customers two years at today’s price',
-          fx: { usersPct: 6, cash: -w.spend(1) },
+          fx: { usersPct: 5, cash: -w.spend(1.6) },
           t: 'They sign in a week. You have sold two years of price rises to keep them.',
         },
         {
           l: 'Tell people what half price leaves out',
-          fx: { hype: 5, usersPct: -4 },
+          fx: { hype: 2, usersPct: -5 },
           t: 'It is the most read thing you have ever written. It is mostly read by people who stay anyway.',
         },
         {
           l: 'Make a smaller, cheaper one of your own',
-          fx: { usersPct: 3, morale: -5 },
+          fx: { usersPct: 2, morale: -6 },
           t: 'It takes the team five weeks. Some of your own customers move down to it.',
         },
       ],
@@ -137,17 +138,17 @@ const V: Record<Kind, ((w: Words, said: string) => Again)[]> = {
       c: [
         {
           l: 'Let them pay quarterly instead of up front',
-          fx: { cash: -w.spend(1.2), usersPct: 5 },
+          fx: { cash: -w.spend(1.2), usersPct: 3 },
           t: 'Nobody leaves. The bank account looks as though somebody did.',
         },
         {
           l: 'Keep the terms, and lend them your people',
-          fx: { morale: -6, usersPct: 3 },
+          fx: { morale: -7, usersPct: 2 },
           t: 'Two of your team spend a month in other people’s offices. It is noticed on both sides.',
         },
         {
           l: 'Say no, and help them buy less',
-          fx: { usersPct: -4, hype: 4 },
+          fx: { usersPct: -4, hype: 2 },
           t: 'They buy less. One of them tells a conference that you were the only one who said so.',
         },
       ],
@@ -158,17 +159,17 @@ const V: Record<Kind, ((w: Words, said: string) => Again)[]> = {
       c: [
         {
           l: 'Four-day weeks for everyone until it turns',
-          fx: { opsPct: -6, morale: -4, usersPct: -2 },
+          fx: { opsPct: -5, morale: -5, usersPct: -2 },
           t: 'Fridays are quiet. Somebody in accounts learns to sail.',
         },
         {
           l: 'Say that nobody goes, and stop hiring',
-          fx: { morale: 6, hype: -4 },
+          fx: { morale: 3, hype: -4 },
           t: 'You say it standing on a chair. The plan for next year gets shorter that evening.',
         },
         {
           l: 'Spend while the others are not',
-          fx: { cash: -w.spend(1), hype: 6 },
+          fx: { cash: -w.spend(1.2), hype: 4 },
           t: 'Advertising is cheap when nobody is buying it. So, it turns out, are customers.',
         },
       ],
@@ -248,21 +249,21 @@ const V: Record<Kind, ((w: Words, said: string) => Again)[]> = {
         {
           l: 'Give them a date, and your name next to it',
           fx: { morale: -5, hype: 3 },
-          board: 5,
+          board: 2,
           bp: 'growth',
           t: 'It goes in the minutes in bold. The sales team hears the date before you have told them.',
         },
         {
           l: 'Go through the costs with them line by line',
-          fx: { opsPct: -5, morale: -4 },
+          fx: { opsPct: -5, morale: -4, usersPct: -2 },
           board: 3,
           bp: 'profit',
           t: 'Four hours. A director asks what the plants cost, and then whether they are real.',
         },
         {
           l: 'Tell them this may be the right size for it',
-          fx: { morale: 6, hype: -3 },
-          board: -7,
+          fx: { morale: 4, hype: -3 },
+          board: -5,
           t: 'Nobody speaks. Then somebody asks what it earns at this size, which is a different meeting.',
         },
       ],
@@ -280,14 +281,14 @@ const V: Record<Kind, ((w: Words, said: string) => Again)[]> = {
         },
         {
           l: 'Put everything into the part that is still growing',
-          fx: { usersPct: -4, opsPct: -7 },
-          board: 4,
+          fx: { usersPct: -4, opsPct: -6 },
+          board: 3,
           t: 'Two products are switched off by the end of the month. One of them had a fan club.',
         },
         {
           l: 'Ask them to put in more, or to stop asking',
           odds: 0.45,
-          win: { fx: { hype: 7 }, t: 'They look at each other. Then one of them asks how much.' },
+          win: { fx: { hype: 5 }, t: 'They look at each other. Then one of them asks how much.' },
           lose: {
             fx: { hype: -4, morale: -3 },
             t: 'They look at each other. The next meeting is moved forward a month.',
