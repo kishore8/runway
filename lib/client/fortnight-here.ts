@@ -50,7 +50,14 @@ export const whenOf = (slot: number) => {
 
 type Kit = { esc: (s: any) => string; money: (n: number) => string };
 /** The fortnight as the engine reports it (E.fortnightInfo()): its state and the work on offer. */
-export type Fortnight = { st: string; cur: null | { actions: any[]; hold?: any } };
+export type Fortnight = {
+  st: string;
+  cur: null | { actions: any[]; hold?: any };
+  /** the fortnight that last ended: its one-line receipt and the pieces of work that were on its plan */
+  last?: null | { line?: string; did?: { id: string; n: string; done: boolean; by?: string }[] };
+  /** true in the month it ended */
+  fresh?: boolean;
+};
 
 /** The fortnight's work that belongs to building `i`. */
 export function workAt(
@@ -93,7 +100,37 @@ export function fortnightHere(fn: Fortnight | null | undefined, list: any[], kit
     }
     return `<li><b>${esc(a.n)}</b>${cost ? `<span>${esc(cost)}</span>` : ''}${state}</li>`;
   };
-  return `<section class="fh" aria-label="This fortnight, here"><small>${fn.st === 'plan' ? 'This fortnight, here · not begun yet' : 'This fortnight, here'}</small><ul>${list.map(row).join('')}</ul><button type="button" class="btn alt sm" data-act="fortnightOpen">The whole fortnight</button></section>`;
+  /* It can be begun from any building that has its work, once something is on the plan: the count is of the whole
+     company's plan, so the founder knows what beginning sets going. */
+  const planned = fn.cur.actions.filter((a: any) => a.item).length,
+    begin =
+      fn.st === 'plan' && planned && !waiting
+        ? `<div class="fh-begin"><button type="button" class="btn sm" data-act="fnBegin">Begin the fortnight</button><span class="muted">${planned} ${planned === 1 ? 'thing is' : 'things are'} on the plan across the company. Once it begins the days run.</span></div>`
+        : '';
+  return `<section class="fh" aria-label="This fortnight, here"><small>${fn.st === 'plan' ? 'This fortnight, here · not begun yet' : 'This fortnight, here'}</small><ul>${list.map(row).join('')}</ul>${begin}<button type="button" class="btn alt sm" data-act="fortnightOpen">The whole fortnight</button></section>`;
+}
+
+/* ---- afterwards: what the fortnight that just ended did in this building ---- */
+/** The pieces of the last fortnight's plan that belonged to building `i`. Empty unless it ended this month and no new one is on. */
+export function didAt(
+  fn: Fortnight | null | undefined,
+  here: Built[],
+  works: number | null | undefined,
+  i: number,
+): { id: string; n: string; done: boolean; by?: string }[] {
+  if (!fn?.fresh || !fn.last?.did || fn.st === 'plan' || fn.st === 'run') return [];
+  return fn.last.did.filter((d) => homeOf(d.id, here, works)?.i === i);
+}
+export function fortnightDone(
+  fn: Fortnight | null | undefined,
+  list: { id: string; n: string; done: boolean; by?: string }[],
+  kit: Kit,
+): string {
+  if (!fn?.last || !list.length) return '';
+  const { esc } = kit;
+  const row = (d: { n: string; done: boolean; by?: string }) =>
+    `<li><b>${esc(d.n)}</b><em>${d.done ? 'Done' : 'Not finished'}${d.by ? ' · ' + esc(d.by) + ' had it' : ''}</em></li>`;
+  return `<section class="fh" aria-label="The fortnight that just ended, here"><small>The fortnight that just ended, here</small><ul>${list.map(row).join('')}</ul>${fn.last.line ? `<p>${esc(fn.last.line)}</p>` : ''}<button type="button" class="btn alt sm" data-act="fortnightOpen">What it came to</button></section>`;
 }
 
 /* ---- from outside: which buildings have fortnight work still to place ---- */

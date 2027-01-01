@@ -508,6 +508,12 @@ export function fortnightInfo() {
     units: fn.last.units,
     numbers: receiptRows(sc, fn.last.f),
     people: fn.last.people || [],
+    /* the pieces of work that were on the plan, for showing each in the building it was done in: which were
+       finished, and who had them when a lead did */
+    did: (fn.last.f.plan || []).filter((i: F.Item) => i.st !== 'void' && sc.words.action[i.a]).map((i: F.Item) => ({
+      id: i.a, n: sc.words.action[i.a](fn.last.f.sit.w).n, done: i.st === 'done',
+      by: i.by ? fn.last.f.sit.teams.find((t: F.Team) => t.id === i.by)?.lead || '' : '',
+    })),
   };
   const what = fn.follow && ((fn.last && sc.words.evidence(fn.follow.what, fn.last.f.sit.w)) || fn.follow.what);
   return {
