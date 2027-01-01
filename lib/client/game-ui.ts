@@ -12023,8 +12023,8 @@ function empireHTML(tab: any) {
     b = `<p>${esc(I.name)} is <b>${I.age}</b>${I.gen > 1 ? `, the ${['', '', 'second', 'third', 'fourth', 'fifth', 'sixth'][I.gen] || I.gen + 'th'} person to run ${esc(S.co)}` : ''}.</p>
    <div class="stat2"><div><span class="muted">Legacy score</span><b>${fmt(L.score)}</b></div><div><span class="muted">Net worth</span><b>${money(L.worth)}</b></div><div><span class="muted">Jobs created</span><b>${fmt(L.jobs)}</b></div><div><span class="muted">Countries</span><b>${L.countries}</b></div><div><span class="muted">Years</span><b>${L.years}</b></div><div><span class="muted">Generations</span><b>${L.gens}</b></div></div>
    ${I.gens.length ? `<h3 class="pbh">Who ran ${esc(S.co)}</h3><ul class="muted">${I.gens.map((g: any) => `<li>${esc(g.name)}: ${esc(g.from)} to ${esc(g.to)}, handed over at ${money(g.value)}</li>`).join('')}<li>${esc(I.name)}: now</li></ul>` : ''}
-   <h3 class="pbh">Hand over the company</h3><p class="muted">Pick a successor and keep playing as them: your child, your partner in the business, or an outside chief executive. Opens at 45 or after ten years. At 60 the board starts asking.</p>${(() => {
-     const yrs = Math.max(0, Math.min(45 - I.age, 10 - Math.floor((S.mi || 0) / 12)));
+   <h3 class="pbh">Hand over the company</h3><p class="muted">Pick a successor and keep playing as them: your child, your partner in the business, an outside chief executive, or one of the people who built it. Opens at 45 or after five years. At 60 the board starts asking.</p>${(() => {
+     const yrs = Math.max(0, Math.min(45 - I.age, 5 - Math.floor((S.mi || 0) / 12)));
      return yrs > 0
        ? `<button class="btn alt sm" disabled>Choose a successor</button><p class="muted">Opens in ${yrs} year${yrs === 1 ? '' : 's'}.</p>`
        : '<button class="btn alt sm" data-act="e_succ">Choose a successor</button>';
@@ -12036,7 +12036,7 @@ function empireHTML(tab: any) {
   return `<h2>Empire${I.macro ? ` <span class="tag">${esc(I.year)}</span>` : ''}</h2><div class="row tabrow" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${tabs.map(([k, t]) => `<button class="btn ${k === tab ? '' : 'alt'} sm" data-act="e_tab" data-v="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div><div class="emp-body">${b}</div><button class="btn alt" data-act="close" style="margin-top:12px">Close</button>`;
 }
 function succHTML(M: any) {
-  return `<h2>${M.forced ? 'Time to hand over' : 'Choose a successor'}</h2><p class="muted">${M.forced ? `<!--nolt-->${esc(S.name)}<!--/nolt--> is past 70. The board needs a successor now.` : 'Whoever you pick runs the company from now on, and you play as them.'}</p><div class="choices">${M.opts.map((o: any) => `<button class="btn alt" data-act="succeed" data-v="${o.k}"><b>${esc(o.name)}</b>, ${o.age}<small>${esc(o.role)}. ${esc(o.d)}</small></button>`).join('')}</div>${M.forced ? '' : '<button class="btn alt" data-act="close" style="margin-top:8px">Not now</button>'}`;
+  return `<h2>${M.forced ? 'Time to hand over' : 'Choose a successor'}</h2><p class="muted">${M.forced ? `<!--nolt-->${esc(S.name)}<!--/nolt--> is past 70. The board needs a successor now.` : 'Whoever you pick runs the company from now on, and you play as them.'}</p><div class="choices">${M.opts.map((o: any) => `<button class="btn alt" data-act="succeed" data-v="${o.k}"><b>${esc(o.name)}, ${o.age}</b><small>${esc(o.role)}. ${esc(o.d)}</small></button>`).join('')}</div>${M.forced ? '' : '<button class="btn alt" data-act="close" style="margin-top:8px">Not now</button>'}`;
 }
 function lineHTML([w, t]: any) {
   if (!t) return '';

@@ -11331,7 +11331,7 @@ export function detachPerson(p: any) {
       delete m.ans;
     }
 }
-function removeStaff(r: any, city?: string, person?: any) {
+export function removeStaff(r: any, city?: string, person?: any) {
   if (person) detachPerson(person);
   if (!st(r)) return;
   delete S.deskHint;
@@ -14625,7 +14625,7 @@ const GOALS_M = [
     p: (b: any) => Math.min(1, S.hype / 70),
   },
 ];
-const hh = (a: any, b: any = 0) => hash(`${S.name}|${S.co}|${a}|${b}`);
+export const hh = (a: any, b: any = 0) => hash(`${S.name}|${S.co}|${a}|${b}`);
 function monthGoal() {
   if (S.phase !== 'hq') return;
   const w = S.wg;
@@ -16116,13 +16116,13 @@ const endQ = (e: any) => {
   (S.endQ = S.endQ || []).push(e);
   if (S.endQ.length > 4) S.endQ.shift();
 };
-const pickName = (g: any, tag: any, month = S.mi) => {
+export const pickName = (g: any, tag: any, month = S.mi) => {
   const ks = Object.keys(POOL),
     h = hh(tag, month),
     P = POOL[ks[h % ks.length]];
   return `${P[g][(h >>> 4) % P[g].length]} ${P.l[(h >>> 8) % P.l.length]}`;
 };
-const surname = () =>
+export const surname = () =>
   String(S.name || '')
     .trim()
     .split(/\s+/)
@@ -18133,6 +18133,7 @@ const turfMonth = () => inStream('turf', turfMonth__),
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
 import { headMakes, headsMonth, officeHead } from './systems/office-heads.ts';
 import { aimAct, aimMonth, aimWorth } from './systems/ambition.ts';
+import { succMonth, succOpts, takeOver } from './systems/succession.ts';
 import { execPay, execs, seat, tableMonth } from './systems/leadership.ts';
 export { tableInfo } from './systems/leadership.ts';
 import {
@@ -18322,6 +18323,7 @@ function climStep() {
   paidMonth();
   headsMonth();
   aimMonth();
+  succMonth();
   tableMonth();
   towerStep();
   standingBudget();
@@ -18396,39 +18398,9 @@ function futureMonth() {
 }
 
 /* --- founder age, succession and retirement --- */
-function succOpts() {
-  const age = founderAge(),
-    cf = S.flags && S.flags.priya === 'cofounder' && S.cast ? S.cast.priya : pickName('f', 'coo');
-  return [
-    {
-      k: 0,
-      who: 'child',
-      name: `${pickName(hh('kidg') % 2 ? 'm' : 'f', 'kid').split(' ')[0]} ${surname()}`,
-      role: 'Your child',
-      age: 27 + (hh('kida') % 6),
-      d: 'Keeps it in the family. The team is wary of a young boss.',
-    },
-    {
-      k: 1,
-      who: 'partner',
-      name: cf,
-      role: S.flags && S.flags.priya === 'cofounder' ? 'Your co-founder' : 'Your chief operating officer',
-      age: Math.max(35, age - 4),
-      d: 'Knows the company inside out. Nothing changes overnight.',
-    },
-    {
-      k: 2,
-      who: 'outside',
-      name: pickName('m', 'ceo'),
-      role: 'An outside chief executive',
-      age: 49 + (hh('ceoa') % 6),
-      d: 'Investors love a seasoned operator. Old-timers may leave.',
-    },
-  ];
-}
 function succeed(k: any) {
   if (S.phase !== 'hq') return 'not now';
-  const o = succOpts()[k];
+  const o = succOpts().find((x) => x.k === k);
   if (!o) return 'bad choice';
   (S.gens = S.gens || []).push({ name: S.name, from: dstr(S.genAt || 0), to: today(), value: empireValue() });
   const prev = S.name;
@@ -18437,19 +18409,8 @@ function succeed(k: any) {
   S.genAt = S.mi;
   S.gen = (S.gen || 1) + 1;
   S.succAsk = 0;
-  if (o.who === 'child') {
-    S.morale = clamp(S.morale - 4);
-    S.hype = clamp(S.hype + 4);
-    S.family = (S.family || 0) + 1;
-  }
-  if (o.who === 'outside') {
-    S.hype = clamp(S.hype + 6);
-    S.morale = clamp(S.morale - 8);
-    if (S.listed) {
-      S.px = Math.round(S.px * 1.06 * 100) / 100;
-      S.mcap = mcapNow();
-    }
-  }
+  if (o.who === 'child') S.family = (S.family || 0) + 1;
+  takeOver(o);
   log(
     `Chapter ${S.gen}: ${prev} hands ${S.co} to ${o.name}, ${o.role.toLowerCase()}. ${prev} stays on as chairman.`,
     'good',
@@ -19324,13 +19285,13 @@ const ACTIONS = {
   },
   succMenu: () => {
     if (S.phase !== 'hq' || M) return 'not now';
-    if (founderAge() < 45 && (S.mi || 0) < 120)
-      return no('Succession opens once you are 45 or have run the company for ten years');
+    if (founderAge() < 45 && (S.mi || 0) < 60)
+      return no('Succession opens once you are 45 or have run the company for five years');
     setM({ k: 'succ', opts: succOpts() });
   },
   succeed: (a: any) => {
     if (!M || M.k !== 'succ') return 'not now';
-    const k = int(a.k, 0, 2);
+    const k = int(a.k, 0, 3);
     if (k == null) return 'bad choice';
     return succeed(k);
   },
