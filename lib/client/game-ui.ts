@@ -16617,8 +16617,15 @@ function campusPage(t?: string) {
 /* ---------- modals: every pop-up, by kind (the server's in S.pending, local ones in LM) ---------- */
 let pendingShow = 0;
 /* Inbox, Company and Finances stay open to you while a decision is waiting (they used to do nothing) */
-const LOOKABLE = new Set(['inbox', 'depts', 'fin']);
+const LOOKABLE = new Set(['inbox', 'depts', 'fin', 'team']);
 let CHECKING = false;
+/* A decision that arrives by itself while you are on one of those pages waits behind it, with the way to it at the top:
+   it used to take the page away in the middle of a hire. One your own move brought up still opens at once.
+   SHOWN: what the sheet last drew. OWNMOVE: a move of yours that may bring a decision is being answered. */
+let SHOWN: any = null,
+  OWNMOVE = false;
+const waitsBehind = () =>
+  !CHECKING && !OWNMOVE && !!LM && SHOWN === LM && LOOKABLE.has(LM.k) && S?.pending?.k === 'event';
 const lookFirst = () => {
   CHECKING = !!(S && S.pending);
 };
@@ -16670,9 +16677,11 @@ function renderModal() {
   const md = $('#modal'),
     sh = $('#sheet'),
     /* your own pages can be opened over a decision, to check the numbers before answering it */
-    looking = !!(CHECKING && S && S.pending && LM && LOOKABLE.has(LM.k)),
+    arrived = waitsBehind(),
+    looking = !!((CHECKING ||= arrived) && S && S.pending && LM && LOOKABLE.has(LM.k)),
     M = looking ? LM : (S && S.pending) || LM;
   if (!md || !sh || !MOUNTED) return;
+  SHOWN = M;
   if (M) fnSheet(M.k);
   const wasOpen = md.classList.contains('on');
   if (!M) {
@@ -17925,6 +17934,7 @@ async function send(a: any) {
     for (let w = 0; inflight && w < 240; w++) await new Promise((r) => setTimeout(r, 50));
     if (inflight) return toast('Your last move is still saving. Tap again in a moment.');
     inflight = true;
+    OWNMOVE = !QOK.has(a.type);
     document.body.classList.add('busy');
     let out = null;
     try {
@@ -17936,6 +17946,7 @@ async function send(a: any) {
     }
     if (!out) await sync();
   } finally {
+    OWNMOVE = false;
     WAITK.delete(wk);
   }
 }

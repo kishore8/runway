@@ -19,11 +19,14 @@ test('the Company tab opens how it is going and the departments; the Overview st
 });
 
 test('Inbox, Company and Finances open over a decision, with a way back to it', () => {
-  assert.ok(ui.includes("constLOOKABLE=newSet(['inbox','depts','fin'])"));
+  assert.ok(ui.includes("constLOOKABLE=newSet(['inbox','depts','fin','team'])"));
   assert.ok(ui.includes("inbox:(id?:string)=>{lookFirst();LM={k:'inbox',focusId:id};"), 'inbox preserves the requested message');
   assert.ok(ui.includes('fin:()=>{lookFirst();'), 'fin');
   assert.ok(ui.includes('depts:(page?:string)=>{lookFirst();'), 'depts, on the page it was asked for');
   assert.ok(ui.includes('if(looking)h=backToDecision()+h;'));
+  /* a decision that arrives by itself waits behind the page that is open; one your own move brought up does not */
+  assert.ok(ui.includes("!CHECKING&&!OWNMOVE&&!!LM&&SHOWN===LM&&LOOKABLE.has(LM.k)&&S?.pending?.k==='event'"));
+  assert.ok(ui.includes('OWNMOVE=!QOK.has(a.type);') && ui.includes('finally{OWNMOVE=false;'));
   const close = ui.slice(ui.indexOf('close:()=>{constP=S&&S.pending;'), ui.indexOf('close:()=>{constP=S&&S.pending;') + 260);
   assert.ok(close.indexOf('CHECKING=false;LM=null;renderModal();return;') > 0, 'closing the page goes back to the decision, and never dismisses it');
 });
