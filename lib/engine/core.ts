@@ -17240,8 +17240,9 @@ function laterStep() {
 export function inboxAdd(m0: any) {
   if (!S.clim) return;
   /* a problem whose cause was fixed stays away; one that keeps coming back says so (systems/mind.ts) */
-  const m = mindBefore(m0);
-  if (!m) return;
+  const m1 = mindBefore(m0);
+  if (!m1) return;
+  const m = letterAgain(m1);
   const box = (S.inbox = S.inbox || []);
   const x: any = { ...m, id: 'm' + (S.inN = (S.inN || 0) + 1), mi: S.mi || 0, read: 0 };
   /* every decision has a deadline (3 months unless it set its own), so the inbox cannot pile up */ if (
@@ -17276,6 +17277,8 @@ function focusSaid(s: number) {
   return !n ? '' : s > 0 ? `This worked on what matters most: ${n}.` : `This went past what matters most: ${n}.`;
 }
 function msgResolve(m: any, i: any, late: any) {
+  letterAnswered(m, m.c[i], late);
+  const asked = written(m);
   const c = m.c[i],
     quoted = priceNow(c.fx, c),
     r = pick(c);
@@ -17286,11 +17289,11 @@ function msgResolve(m: any, i: any, late: any) {
   const effects = { ...(r.fx || {}) };
   if (hiring) delete effects.cash;
   /* a rule answers without you, so it says nothing about how you read the company */
-  const point = m.byRule == null ? focusChose(c, m.c, m.title) : 0,
-    street = feedFight(c, r, m.title, m.text, m.pid);
-  if (m.byRule == null && !late) usualNote(m.title, c, m);
-  const cx = cxFx(effects, c, m.title, quoted);
-  ap(cx.fx, m.title);
+  const point = m.byRule == null ? focusChose(c, m.c, asked.title) : 0,
+    street = feedFight(c, r, asked.title, asked.text, m.pid);
+  if (m.byRule == null && !late) usualNote(asked.title, c, m);
+  const cx = cxFx(effects, c, asked.title, quoted);
+  ap(cx.fx, asked.title);
   mindChose(c, m, !!late);
   {
     const ac = r.acct || c.acct;
@@ -18319,6 +18322,7 @@ import { headMakes, headsMonth, officeHead } from './systems/office-heads.ts';
 import { aimAct, aimMonth, aimWorth } from './systems/ambition.ts';
 import { bigAnswer, bigBetter, bigMonth, bigStop, bigWorth } from './systems/big-thing.ts';
 import { answered, cameBack } from './systems/came-back.ts';
+import { letterAgain, letterAnswered, written } from './systems/letters-again.ts';
 import { learns, prioAct, prioMonth, prioWorth } from './systems/priority.ts';
 import { pactAct, pactMonth, pactWorth, rivalEar, rivalPrice } from './systems/rivalry.ts';
 import { succMonth, succOpts, takeOver } from './systems/succession.ts';
