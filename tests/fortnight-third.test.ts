@@ -13,6 +13,8 @@ const facts = (more: Partial<F.Facts> = {}, sector = 'upi'): F.Facts => ({
   people: { ops: 'Ananya Rao', tech: 'Kabir Shah', fin: 'Meera Iyer' }, standing: { ops: true, tech: true, fin: true }, rival: { n: 'A rival', strength: 0.5 }, investor: { id: 'i', n: 'the fund' }, founder: { tired: 0, leaders: 0 }, ...more,
 });
 const read = (more?: Partial<F.Facts>, sector?: string) => U.read(facts(more, sector))!;
+// with no operations lead who can run a late shift yet, the extra hours are the founder's own weekend
+const alone1: Partial<F.Facts> = { standing: { ops: false, tech: true, fin: true } };
 type Step = [string, number];
 function play(sit: F.Situation, steps: Step[]) {
   const f = F.open(U.ID, sit);
@@ -22,7 +24,7 @@ function play(sit: F.Situation, steps: Step[]) {
 }
 
 test('a weekend worked is one more half-day now, on the one day it can go', () => {
-  const sit = read();
+  const sit = read(alone1);
   const f = F.open(U.ID, sit), go = (a: string, s: number) => F.schedule(f, U.actions(f), { a, s, rev: f.rev }, sit.cash);
   assert.equal(F.founderHas(f, U.actions(f)), 4);
   assert.deepEqual(go('work-weekend', 3), { ok: false, why: 'fixed' }, 'the weekend falls after Friday of week one');
@@ -43,7 +45,7 @@ test('a weekend worked is one more half-day now, on the one day it can go', () =
 });
 
 test('it is paid for in the next fortnight, unless enough leads can carry work without the founder', () => {
-  const alone = play(read(), [['work-weekend', U.WEEKEND]]), staffed = play(read({ founder: { tired: 0, leaders: 2 } }), [['work-weekend', U.WEEKEND]]);
+  const alone = play(read(alone1), [['work-weekend', U.WEEKEND]]), staffed = play(read({ ...alone1, founder: { tired: 0, leaders: 2 } }), [['work-weekend', U.WEEKEND]]);
   assert.deepEqual([U.outcome(alone).tired, U.outcome(alone).morale], [1, -2]);
   assert.equal(U.outcome(staffed).tired, 0, 'a staffed leadership team changes what the founder can sustain');
   assert.match(U.carryLines(alone).join(' '), /You worked the weekend\. You start the next fortnight with a half-day less\./);
@@ -57,6 +59,31 @@ test('it is paid for in the next fortnight, unless enough leads can carry work w
   assert.match(U.carryLines(play(read({ founder: { tired: 1, leaders: 0 } }), [])).join(' '), /You are rested\./);
   // an untouched fortnight has no weekend in it, so leaving it alone never tires anybody
   assert.equal(U.outcome(F.untouched(U.SCENARIO, read())).morale, 0);
+});
+
+test('once an operations lead can run a late shift, the extra hours are the support team’s and not the founder’s weekend', () => {
+  const ids = (sit: F.Situation) => U.actions(F.open(U.ID, sit)).map((a) => a.id);
+  assert.ok(ids(read()).includes('overtime') && !ids(read()).includes('work-weekend'));
+  for (const more of [alone1, { people: { tech: 'Kabir Shah' } }, { staff: { eng: 4, sup: 0, rep: 3, ops: 1 } }] as Partial<F.Facts>[]) assert.ok(ids(read(more)).includes('work-weekend') && !ids(read(more)).includes('overtime'), JSON.stringify(more));
+  // a fortnight that was on the calendar before this existed has no late team in it, and keeps its weekend
+  const old = read(); old.teams = old.teams.filter((t) => t.id !== 'late'); delete old.n.lateCloses; delete old.n.lateCost;
+  assert.ok(ids(old).includes('work-weekend') && !ids(old).includes('overtime'));
+});
+
+test('overtime closes more that week, takes none of the founder’s time, and costs money and the team’s mood', () => {
+  const sit = read({ health: 30 }), none = play(sit, []), late = play(read({ health: 30 }), [['overtime', 0]]), d = U.actions(F.open(U.ID, sit)).find((a) => a.id === 'overtime')!;
+  assert.equal(none.open - late.open, sit.n.lateCloses); assert.ok(sit.n.lateCloses > 0);
+  assert.equal(late.spent, sit.n.lateCost); assert.equal(sit.n.lateCost, 120000, 'three in a hundred of a month’s costs');
+  assert.equal(F.founderUsed(late, U.actions(late)), 0); assert.equal(F.founderHas(late, U.actions(late)), 4, 'and it gives the founder none');
+  assert.deepEqual([U.outcome(none).morale, U.outcome(late).morale], [0, -2]); assert.equal(U.outcome(late).tired, 0);
+  assert.match(U.carryLines(late).join(' '), /The support team worked late for a week, and it shows in their mood\./);
+  // one week, any week that fits; not a second time; and only with the money for it
+  const f = F.open(U.ID, sit), ok = (s: number, cash = sit.cash) => F.check(f, U.actions(f), 'overtime', s, cash);
+  assert.deepEqual([ok(0).ok, ok(10).ok, ok(12)], [true, true, { ok: false, why: 'late' }]); assert.deepEqual(ok(0, d.cash! - 1), { ok: false, why: 'cash' });
+  assert.equal(F.schedule(f, U.actions(f), { a: 'overtime', s: 0, rev: f.rev }, sit.cash).ok, true); assert.deepEqual(ok(10), { ok: false, why: 'duplicate' });
+  // in a company that closes everything anyway, it buys nothing
+  const well = { health: 100, before: { open: 0, built: ['fix'], owed: { what: 'fix', who: 'the fund', id: 'i' } } };
+  const quiet = read(well); if (quiet) assert.equal(play(quiet, [['overtime', 0]]).open, play(read(well)!, []).open);
 });
 
 test('a funding winter is the same weather for the rival and the investor as for the company', () => {
@@ -150,4 +177,17 @@ test('in a real company: the game’s own funding climate is the fortnight’s, 
   const notes = g.info().cur.opening.notes.join(' ');
   assert.match(notes, /Money is tight/);
   assert.doesNotMatch(notes, /has turned/);
+});
+
+test('in a real company with an operations lead who can run it: overtime is offered, paid from the bank, felt by the team and remembered by the lead', () => {
+  const g = company(); Object.assign(g.s.ppl.find((p: any) => p.role === 'ops'), { mi: g.s.mi - 6, trust: 75 }); delete g.s.fn; g.next();
+  const opt = g.info().cur.actions.find((a: any) => a.id === 'overtime');
+  assert.ok(opt, 'offered'); assert.ok(!g.info().cur.actions.some((a: any) => a.id === 'work-weekend'));
+  assert.deepEqual([opt.halfDays, opt.gives, opt.with], [0, 0, ['Support team for one week']]); assert.ok(opt.cash > 0);
+  assert.equal(g.act({ do: 'add', a: 'overtime', s: 0 }), undefined); assert.equal(g.act({ do: 'begin' }), undefined);
+  assert.deepEqual(g.info().cur.teams.find((t: any) => t.id === 'late').booked, [{ n: opt.n, from: 1, to: 5 }]);
+  g.wait(F.SLOTS * SLOT + 3);
+  assert.equal(g.s.fn.last.f.spent, opt.cash); assert.equal(g.s.fn.before.tired, undefined, 'the founder is not the one who is tired');
+  assert.match(g.info().last.carry.join(' '), /The support team worked late for a week/);
+  assert.deepEqual(g.info().last.people.map((p: any) => [p.m, p.d]), [['kept the team late for a week because you asked', -2]]);
 });

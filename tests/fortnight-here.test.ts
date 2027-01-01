@@ -17,7 +17,7 @@ test('each kind of fortnight work has a building, and falls back to headquarters
   assert.equal(homeOf('call-customers', here, 2)!.i, 1, 'the hub is not finished: the sales office');
   assert.equal(homeOf('call-customers', [...here.slice(0, 4), { i: 4, t: 'hub', lvl: 1 }], 2)!.i, 4);
   assert.equal(homeOf('promotion', here, 2)!.i, 1); assert.equal(homeOf('big-account', here, 2)!.i, 1);
-  assert.equal(homeOf('prepare-review', here, 2)!.i, 0); assert.equal(homeOf('work-weekend', here, 2)!.i, 0);
+  assert.equal(homeOf('prepare-review', here, 2)!.i, 0); assert.equal(homeOf('work-weekend', here, 2)!.i, 0); assert.equal(homeOf('overtime', here, 2)!.i, homeOf('lend-support', here, 2)!.i, 'overtime is worked where customers are looked after');
   const noLab = here.filter((b) => b.t !== 'lab');
   assert.equal(homeOf('full-fix', noLab, 2)!.i, 2, 'no lab: the fix is built at the works');
   assert.equal(homeOf('full-fix', noLab, null)!.i, 0, 'and with no works of its own, at headquarters');

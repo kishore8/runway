@@ -27,6 +27,7 @@ export const HOME: Record<string, string[]> = {
   'narrow-fix': ['lab', 'works'],
   'prepare-review': ['hq'],
   'work-weekend': ['hq'],
+  overtime: ['hub', 'sales'],
 };
 
 /** The building a piece of fortnight work is done in, out of the finished buildings of this city. */
@@ -76,7 +77,7 @@ export function fortnightHere(fn: Fortnight | null | undefined, list: any[], kit
     waiting = !!fn.cur.hold;
   const row = (a: any) => {
     const cost = [
-      a.halfDays ? `${a.halfDays} half-day${a.halfDays === 1 ? '' : 's'} of your time` : '',
+      a.halfDays ? `${a.halfDays} half-day${a.halfDays === 1 ? '' : 's'} of your time` : a.gives ? '' : 'None of your time',
       a.cash ? money(a.cash) : '',
       ...(a.with || []),
     ]
@@ -84,11 +85,11 @@ export function fortnightHere(fn: Fortnight | null | undefined, list: any[], kit
       .join(' · ');
     let state = '';
     if (a.item)
-      state = `<em>${a.item.st === 'done' ? 'Done' : a.item.st === 'on' ? 'Under way' : 'Planned'}${a.halfDays && a.item.st !== 'done' ? ' · from ' + whenOf(a.item.s) : ''}${a.item.by ? ' · ' + esc(a.item.by) + ' has it' : ''}</em>`;
+      state = `<em>${a.item.st === 'done' ? 'Done' : a.item.st === 'on' ? 'Under way' : 'Planned'}${!a.gives && a.item.st !== 'done' ? ' · from ' + whenOf(a.item.s) : ''}${a.item.by ? ' · ' + esc(a.item.by) + ' has it' : ''}</em>`;
     else if (waiting) state = '<span class="muted">Read what you found on the calls first.</span>';
     else {
       const mine = a.slots?.length
-          ? `<button type="button" class="btn alt sm" data-act="fnHere" data-v="${esc(a.id)}|${a.slots[0]}">${a.halfDays ? 'Do it from ' + whenOf(a.slots[0]) : 'Plan it'}</button>`
+          ? `<button type="button" class="btn alt sm" data-act="fnHere" data-v="${esc(a.id)}|${a.slots[0]}">${a.halfDays ? 'Do it from ' + whenOf(a.slots[0]) : a.gives ? 'Plan it' : 'Start it on ' + whenOf(a.slots[0])}</button>`
           : '',
         theirs = a.hand?.slots?.length
           ? `<button type="button" class="btn alt sm" data-act="fnHere" data-v="${esc(a.id)}|${a.hand.slots[0]}|1">Hand it to ${esc(a.hand.to)} from ${whenOf(a.hand.slots[0])}</button>`

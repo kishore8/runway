@@ -306,7 +306,7 @@ function close(sc: F.Scenario) {
   // what people say about the company: again only what the founder's choices changed
   const hype = Math.round(out.hype - base.hype);
   if (hype) apply({ hype });
-  // what the fortnight cost the people in it (a weekend worked), again against the same two weeks left alone
+  // what the fortnight cost the people in it (a weekend worked, a week of overtime), again against the same two weeks left alone
   const morale = Math.round((out.morale || 0) - (base.morale || 0));
   if (morale) apply({ morale });
   if (out.trial.n) fn.trial = { n: out.trial.n, kept: Math.max(0, Math.round(out.trial.kept)), at: (S.mi || 0) + 1 };
@@ -369,6 +369,7 @@ function close(sc: F.Scenario) {
 const MEMORY: { who: 'ops' | 'tech' | 'fin'; m: string; d: number; say: [string, string]; when: (did: (a: string) => F.Item | undefined, f: F.Fortnight) => boolean }[] = [
   { who: 'ops', m: 'was trusted to make the customer calls alone', d: 4, say: ['I made the calls myself last time.', 'I have made the calls myself twice now.'], when: (did) => did('call-customers')?.by === 'ops-lead' },
   { who: 'ops', m: 'sat beside you on the customer calls', d: 2, say: ['We made those calls together last time.', 'We have made those calls together twice now.'], when: (did) => !!did('call-customers') && !did('call-customers')!.by },
+  { who: 'ops', m: 'kept the team late for a week because you asked', d: -2, say: ['We worked late for you last time.', 'We have worked late for you twice now.'], when: (did) => !!did('overtime') },
   { who: 'ops', m: 'was left with the queue while you chased growth', d: -4, say: ['Last time the queue was left to us.', 'Twice now the queue has been left to us.'], when: (did, f) => !did('lend-support') && !did('full-fix') && !did('narrow-fix') && (!!did('promotion') || !!did('big-account')) && f.open > f.sit.cases.open },
   { who: 'tech', m: 'ran the fix without you looking over it', d: 5, say: ['The last fix was ours to run.', 'The last two fixes were ours to run.'], when: (did) => did('full-fix')?.by === 'core' || did('narrow-fix')?.by === 'core' },
   { who: 'tech', m: 'got two weeks to fix it properly', d: 4, say: ['Last time we got the two weeks.', 'Twice now we have had the two weeks.'], when: (did) => !!did('full-fix') && !did('full-fix')!.by },
