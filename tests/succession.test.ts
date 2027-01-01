@@ -33,10 +33,10 @@ function company(edit: (s: any) => void = () => {}) {
   s.fin = s.fin || {}; s.fin.months = Array.from({ length: 24 }, () => ({ rev: 1e6, net: 2e5 }));
   s.ppl = [
     { id: 'p1', n: 'Asha Iyer', role: 'eng', tr: 'loyal', trust: 80, mi: 10, xp: 5 },
-    { id: 'p2', n: 'Ravi Menon', role: 'sales', tr: 'ambitious', trust: 70, mi: 12, xp: 5 },
+    { id: 'p2', n: 'Ravi Menon', role: 'rep', tr: 'ambitious', trust: 70, mi: 12, xp: 5 },
     { id: 'p3', n: 'New Person', role: 'eng', tr: 'loyal', trust: 95, mi: 65, xp: 1 },
   ];
-  s.staff = { ...s.staff, eng: 3, sales: 2 };
+  s.staff = { ...s.staff, eng: 3, rep: 2 };
   edit(s); return s;
 }
 const act = (s: any, a: any) => X.act(s, a, T0);
