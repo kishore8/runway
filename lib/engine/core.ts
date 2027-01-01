@@ -18084,6 +18084,7 @@ const turfMonth = () => inStream('turf', turfMonth__),
 import {
   delegate,
   delegateMonth,
+  inCharge,
   industryClose,
   operate,
   opsCfg,
@@ -18093,7 +18094,7 @@ import {
   yearAct,
   yearStep,
 } from './systems/operations.ts';
-export { industryInfo, mandateInfo, storeInfo, worksInfo, yearInfo } from './systems/operations.ts';
+export { chargeInfo, industryInfo, mandateInfo, storeInfo, worksInfo, yearInfo } from './systems/operations.ts';
 /* ---------- campus service and shift cover ---------- */
 import * as Service from './service-recovery.ts';
 export function serviceInfo() {
@@ -19322,6 +19323,7 @@ const ACTIONS = {
   operate,
   storeMove,
   storeMinder,
+  inCharge,
   financeRule,
   orders: setOrders,
   delegate,
