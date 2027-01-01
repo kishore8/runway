@@ -22,7 +22,7 @@ const READ: Record<string, 'roll' | 'world' | 'nothing' | 'not chance'> = {
   offers: 'world', targets: 'world', dealFlow: 'world', 'ACTIONS.attackMenu0': 'world', climH: 'world', accountsStep: 'world', challenger: 'world', shortlist: 'world', exitOpen__: 'world',
   // names, faces, the order of questions, and how long a message takes
   firstBuyer: 'nothing', albumAdd: 'nothing', cbNote: 'nothing', cameo: 'nothing', towerInfo: 'nothing', mergeEq: 'nothing', succOpts: 'nothing', surname: 'nothing', pickQs: 'nothing', ownQs: 'nothing', reach: 'nothing', 'ACTIONS.msg': 'nothing',
-  raiseDeck__: 'nothing', partnerPitch__: 'nothing', RIV: 'nothing', qualTxt: 'nothing', tick: 'nothing', tickRun: 'nothing', ageMonth: 'nothing', pressStep: 'nothing',
+  raiseDeck__: 'nothing', partnerPitch__: 'nothing', RIV: 'nothing', qualTxt: 'nothing', tick: 'nothing', tickRun: 'nothing', ageMonth: 'nothing', pressStep: 'nothing', seatDraw: 'nothing',
   // not chance at all: a local function called rnd that rounds, a file's own definition of hash, and a figure misnamed rnd
   ctxFx: 'not chance', profileOf: 'not chance', launchOdds: 'not chance',
 };
