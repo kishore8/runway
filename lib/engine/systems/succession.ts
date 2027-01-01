@@ -23,12 +23,16 @@ const live = () => (S.ppl || []).filter((p: any) => !p.gone && p.role !== 'cofou
 const cofounder = () => (S.ppl || []).find((p: any) => !p.gone && p.role === 'cofounder');
 /** The named person who could take the company: here two years, trusting the founder, longest trusted first. */
 function insider() {
-  return live()
-    .filter((p: any) => (S.mi || 0) - (p.mi || 0) >= Succ.INSIDE.months && (p.trust ?? 50) >= Succ.INSIDE.trust)
-    .sort(
-      (a: any, b: any) =>
-        (b.trust ?? 50) - (a.trust ?? 50) || (a.mi || 0) - (b.mi || 0) || String(a.id).localeCompare(String(b.id)),
-    )[0];
+  return (
+    live()
+      // an executive brought in from outside did not come up through the company (leadership.ts)
+      .filter((p: any) => !p.exec)
+      .filter((p: any) => (S.mi || 0) - (p.mi || 0) >= Succ.INSIDE.months && (p.trust ?? 50) >= Succ.INSIDE.trust)
+      .sort(
+        (a: any, b: any) =>
+          (b.trust ?? 50) - (a.trust ?? 50) || (a.mi || 0) - (b.mi || 0) || String(a.id).localeCompare(String(b.id)),
+      )[0]
+  );
 }
 const books = () => S.fin?.months || [];
 function given(who: Succ.Who, pid?: string): Succ.Given {
@@ -91,6 +95,8 @@ export function takeOver(o: { who: Succ.Who; name: string; pid?: string }) {
     const p = (S.ppl || []).find((p: any) => p.id === o.pid);
     if (p) removeStaff(p.role, undefined, p);
     for (const t in S.heads || {}) if (S.heads[t]?.pid === o.pid) delete S.heads[t];
+    for (const k in S.mandates || {}) if (S.mandates[k]?.pid === o.pid) delete S.mandates[k];
+    if (S.mandate?.pid === o.pid) delete S.mandate;
     if (S.industry?.charge?.pid === o.pid) delete S.industry.charge;
     if (S.aim?.who) S.aim.who = S.aim.who.filter((id: string) => id !== o.pid);
   }
