@@ -281,7 +281,7 @@ const round = (n: number) => { const s = Math.pow(10, Math.max(3, Math.floor(Mat
 /** How much of a month's work gets done in a month: 1 is what was planned. `trust` is the trust of whoever runs it. */
 export function pace(k: Kind, f: Facts, trust: number): number {
   const [a, b] = BIG[k].rests;
-  return cl(0.5 + 0.35 * (cl(f[a]) + cl(f[b])) + (trust >= 60 ? 0.08 : trust < 40 ? -0.15 : 0), 0.3, 1.25);
+  return cl(0.25 + 0.38 * (cl(f[a]) + cl(f[b])) + (trust >= 60 ? 0.08 : trust < 40 ? -0.15 : 0), 0.3, 1.25);
 }
 export const begin = (k: Kind, mi: number, p: { id: string; n: string }, month: number): Big => ({ k, at: mi, pid: p.id, who: p.n, pay: round(month * BIG[k].cost), months: BIG[k].months, gone: 0, done: 0, asked: 0 });
 /** One month closed. Returns it as it now stands, the question it stops to ask (1 or 2), and whether its time is up. */
