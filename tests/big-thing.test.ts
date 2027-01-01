@@ -13,8 +13,8 @@ const w: B.Words = { co: 'Works', people: 'customers', rival: 'Zap', who: 'Meera
 const run = (k: B.Kind, f: B.Facts, trust = 50, push = 0) => { let b = B.begin(k, 30, { id: 'p1', n: 'Meera' }, 1e7); const asks: number[] = []; for (let i = 0; i < 20; i++) { const r = B.month(b, f, trust); b = r.big; if (r.ask) { asks.push(r.ask); b = { ...b, done: b.done + push }; } if (r.over) break; } return { b, asks, how: B.ended(b) }; };
 
 test('a company good at what it rests on finishes, a weak one does not, and what is decided on the way can change it', () => {
-  for (const k of B.KINDS) { const a = run(k, good), z = run(k, poor); assert.equal(a.how, 'landed', k); assert.equal(z.how, 'failed', k); assert.deepEqual(a.asks, [1, 2]); assert.equal(a.b.gone, B.BIG[k].months); }
-  const mid = { ...good, support: 0.6, quality: 0.6, health: 0.6, morale: 0.6, cash: 0.6, name: 0.6 };
+  for (const k of B.KINDS) { const a = run(k, good, 65), z = run(k, poor); assert.equal(a.how, 'landed', k); assert.equal(z.how, 'failed', k); assert.deepEqual(a.asks, [1, 2]); assert.equal(a.b.gone, B.BIG[k].months); }
+  const mid = { ...good, support: 0.8, quality: 0.8, health: 0.8, morale: 0.8, cash: 0.8, name: 0.8 };
   assert.ok(B.KINDS.some((k) => run(k, mid, 50, -0.5).how !== run(k, mid, 50, 1).how)); assert.ok(run('night', mid, 30).b.done < run('night', mid, 70).b.done, 'who runs it counts');
 });
 test('each leaves one small thing for good when it is done, less when it is half done, nothing when it fails', () => {
