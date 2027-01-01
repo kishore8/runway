@@ -8,7 +8,7 @@
  * Pure rules: core.ts reads the company, asks the question and applies the result.
  */
 export type Kind = 'growth' | 'profit' | 'team' | 'customers';
-export type Plan = { k: Kind; at: number; fit: number; against: number; last?: string };
+export type Plan = { k: Kind; at: number; fit: number; against: number; last?: string; /** which year of the same plan this is, from the second on */ y?: number };
 type Fx = Record<string, any>;
 
 export const PLANS: Record<Kind, { n: string; l: string; pro: string; con: string; t: string; fits: string; hurts: string }> = {
@@ -54,9 +54,9 @@ export function ask(x: { co: string; first: boolean; plan?: Plan | null; why: st
 /** How the year went: kept when at least twice as many choices fitted the plan as went against it. */
 export const kept = (p: Plan) => p.fit >= 2 && p.fit >= p.against * 2;
 export function review(p: Plan, x: { co: string }) {
-  const q = PLANS[p.k], ok = kept(p), many = (v: number) => (v === 1 ? 'once' : v === 2 ? 'twice' : `${v} times`);
+  const q = PLANS[p.k], ok = kept(p), y = p.y || 1, nth = ['', '', 'second', 'third', 'fourth', 'fifth', 'sixth'][y] || 'another', many = (v: number) => (v === 1 ? 'once' : v === 2 ? 'twice' : `${v} times`);
   return {
-    title: ok ? `A year of “${q.n}”` : `You said “${q.n}”`,
+    title: y > 1 ? (ok ? `${nth === 'another' ? 'Another' : 'A ' + nth} year of “${q.n}”` : `“${q.n}”, said for the ${nth === 'another' ? 'umpteenth' : nth} time`) : ok ? `A year of “${q.n}”` : `You said “${q.n}”`,
     why: 'Why now: it is a year since you chose the plan.',
     text: `You said ${x.co} would put ${p.k === 'team' ? 'its people' : p.k} first. This year you chose to ${q.fits} ${p.fit ? many(p.fit) : 'not even once'}, and ${p.against ? `${q.hurts} ${many(p.against)}${p.last ? ` (most recently: “${p.last}”)` : ''}` : 'never went against it'}. ${ok ? 'People can now guess your answer before they ask.' : 'People have stopped using the plan to decide things.'}`,
     learn: 'What a company stands for is the pattern in its decisions, not the sentence on the wall.',
@@ -64,7 +64,10 @@ export function review(p: Plan, x: { co: string }) {
       ok ? { l: 'Hold the line for another year', fx: { morale: 5, hype: 2 }, con: ['the same choices stay expensive'], mind: { a: 'plan', k: p.k }, t: 'Nobody is surprised. That is the point.' }
         : { l: `Mean it this time: ${q.n.toLowerCase()}`, fx: { morale: -3 }, pro: ['the plan starts to count again'], mind: { a: 'plan', k: p.k }, t: 'You read the list of exceptions aloud, and then you cross it out.' },
       { l: 'Change the plan: the company has changed', fx: { morale: ok ? -4 : -1 }, pro: ['you can pick what fits today'], mind: { a: 'replan' }, t: 'You wipe the wall clean. What goes up next has to be true.' },
-      { l: 'Drop it and judge each case on its own', fx: { hype: -2 }, pro: ['nothing goes against a plan you do not have'], mind: { a: 'noplan' }, t: 'Every decision comes to your desk again.' },
+      // the second year it is no longer news: what is asked is how far to take it
+      y > 1 ? (ok ? { l: 'Keep it, and pay people by it', fx: { hype: 5, morale: -4 }, mind: { a: 'plan', k: p.k }, t: 'It is in everybody’s bonus by spring. So is the arguing about what counts.' }
+        : { l: 'Let the team write the next one', fx: { morale: 5, hype: -4 }, mind: { a: 'noplan' }, t: 'They take the pen and the wall. It will be a while, and they will mean it.' })
+      : { l: 'Drop it and judge each case on its own', fx: { hype: -2 }, pro: ['nothing goes against a plan you do not have'], mind: { a: 'noplan' }, t: 'Every decision comes to your desk again.' },
     ],
   };
 }

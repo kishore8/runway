@@ -442,7 +442,8 @@ export function mindChose(c: any, m?: any, late = false) {
   const x = c.mind;
   if (!x) return;
   if (x.a === 'plan' && Plan.isKind(x.k)) {
-    S.strat = { k: x.k, at: mi, fit: 0, against: 0 };
+    const y = S.strat?.k === x.k ? (S.strat.y || 1) + 1 : 1;
+    S.strat = { k: x.k, at: mi, fit: 0, against: 0, ...(y > 1 ? { y } : {}) };
     S.stratN = (S.stratN || 0) + 1;
     log(`${Plan.PLANS[x.k as Plan.Kind].n}: that is what ${S.co} stands for now.`, 'good');
   }
