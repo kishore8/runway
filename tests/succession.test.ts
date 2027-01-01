@@ -46,13 +46,14 @@ test('the one from inside is somebody who has been here two years and trusts the
   const s = open(company()), o = s.pending.opts;
   assert.equal(o.length, 4); assert.equal(o[3].name, 'Asha Iyer', 'not the newcomer with more trust');
   assert.equal(open(company((c) => { c.ppl = c.ppl.filter((p: any) => p.id === 'p3'); })).pending.opts.length, 3);
+  assert.equal(open(company((c) => { c.ppl[0].exec = 1; })).pending.opts[3].name, 'Ravi Menon', 'an executive from outside did not come up through the company');
   const r = act(open(company((c) => { c.ppl = []; })), { type: 'succeed', k: 3 }); assert.ok(r.error, 'a fourth that was not offered is refused');
 });
 test('what happened is told once it has, and the one chosen leaves their old desk', () => {
-  const s0 = open(company((c) => { c.leads = { Pune: 'p1' }; c.morale = 50; })), m0 = s0.morale, desks = s0.staff.eng, t0 = s0.ppl.find((p: any) => p.id === 'p2').trust;
+  const s0 = open(company((c) => { c.leads = { Pune: 'p1' }; c.mandates = { cto: { pid: 'p1', key: 'cto', from: 20, name: 'Asha Iyer' } }; c.morale = 50; })), m0 = s0.morale, desks = s0.staff.eng, t0 = s0.ppl.find((p: any) => p.id === 'p2').trust;
   const r = act(s0, { type: 'succeed', k: 3 }), s = r.state ?? r; assert.equal(r.error, undefined);
   assert.equal(s.name, 'Asha Iyer'); assert.equal(s.morale - m0, 5); const told = JSON.stringify(s.log); assert.match(told, /morale \+5/); assert.match(told, /−12 from the ambitious/); assert.doesNotMatch(JSON.stringify(s0.pending), /morale|hype/);
-  assert.equal(s.ppl.find((p: any) => p.id === 'p2').trust, t0 - 12); assert.ok(!s.ppl.some((p: any) => p.id === 'p1')); assert.equal(s.staff.eng, desks - 1); assert.ok(!Object.values(s.leads || {}).includes('p1'));
+  assert.equal(s.ppl.find((p: any) => p.id === 'p2').trust, t0 - 12); assert.ok(!s.ppl.some((p: any) => p.id === 'p1')); assert.equal(s.staff.eng, desks - 1); assert.ok(!Object.values(s.leads || {}).includes('p1')); assert.ok(!Object.values(s.mandates || {}).some((m: any) => m.pid === 'p1'), 'and their seat at the table');
 });
 test('an outsider sets the aim back to its last stage, and nobody else does', () => {
   for (const [k, want] of [[2, 6], [1, 12]] as const) { const r = act(open(company((c) => { c.aim = { k: 'own', at: 40, n: 12, stage: 1, bad: 0 }; })), { type: 'succeed', k }), s = r.state ?? r; assert.equal(s.aim.n, want); }
