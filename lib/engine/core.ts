@@ -5536,6 +5536,7 @@ function handoverStep() {
   if (h.stage === 'lost') inboxAdd({ title, from: 'Sales', text: line + ' ' + handoverNote(S, h) });
 }
 import { priceResponse, rememberPrice } from '../engine2/brain/price-response.ts';
+import * as RivalBooks from './rival-books.ts';
 function rivalStep__() {
   if (S.phase !== 'hq') return;
   if (!S.rival) S.rival = { ...rivalS(), n: RIV() };
@@ -5545,6 +5546,12 @@ function rivalStep__() {
     g: any = h.length > 1 && h[h.length - 2] > 0 ? h[h.length - 1] / h[h.length - 2] - 1 : 0,
     pe = lev().price * (1 - lev().disc / 100);
   let mv: any = MK.rivalMonth(r, pe, g, mVal(), rng());
+  /* what it can afford of that, from its own money (rival-books.ts: switched off) */
+  if (RivalBooks.on(S) && !r.fr && !friendHere()) {
+    mv = RivalBooks.month(r, mv, S.clim?.k === 'boom' || S.clim?.k === 'winter' ? S.clim.k : 'normal');
+    const line = RivalBooks.says(mv.said, r.n, r.books);
+    if (line) log(line);
+  }
   /* friends as rivals: their real price and size replace the made-up rival's; a real price cut is news */
   {
     const f = friendHere();
