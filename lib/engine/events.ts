@@ -69,8 +69,8 @@ export const H_MORE: HqEvent[] = [
    {l:'Cooperate fully, CA and lawyer present',fx:{cash:-1500000,morale:-4},t:'Two days of questions. Your paperwork holds up.'},
    {l:'Delay and ask for more time',odds:.4,win:{fx:{cash:-500000},t:'They accept your documents later.'},lose:{fx:{cash:-6000000,hype:-6},t:'A demand notice arrives. Appeals take years.'}}]},
   {title:'Labour inspection',arch:['marketplace','food','health','brand','hardware'],text:'A labour inspector visits your warehouse to check contract workers\' PF, ESI and overtime records.',when:s=>s.users>2000,c:[
-   {l:'Fix the gaps and pay arrears',fx:{cash:-3500000,morale:6},t:'Workers notice you paid what they were owed.'},
-   {l:'Blame the staffing agency',fx:{cash:-1000000,morale:-6,hype:-3},t:'The law says the principal employer is responsible too.'}]},
+   {l:'Pay the arrears to every contract worker',fx:{cash:-3500000,morale:6},t:'Workers notice you paid what they were owed.'},
+   {l:'Say the staffing agency is responsible',fx:{cash:-1000000,morale:-6,hype:-3},t:'The law says the principal employer is responsible too.'}]},
   {title:'Data localisation rule',cty:'in',text:'A new rule says certain user data must be stored only in India. Your analytics run on a US server.',grp:'tech',c:[
    {l:'Move everything to Mumbai region (₹1.2Cr)',fx:{cash:-12000000,hype:3},t:'Compliant ahead of the deadline.'},
    {l:'Move only the required data',fx:{cash:-4000000},t:'Enough. For now.'}]},
@@ -78,10 +78,10 @@ export const H_MORE: HqEvent[] = [
    {l:'Update systems and pass on any cut to customers',fx:{cash:-1500000,hype:6},t:'Customers and the anti-profiteering rules are both happy.'},
    {l:'Update systems, keep the benefit',fx:{cash:1000000,hype:-5},t:'More margin. Some angry tweets.'}]},
   {title:'Consumer court notice',fix:1,text:'A customer took you to consumer court over a refund of ₹4,999. A lawyer would charge more than that.',c:[
-   {l:'Settle and fix the refund process',fx:{cash:-200000,hype:2},t:'Fixed for thousands of others too.'},
+   {l:'Pay, and open refunds to everyone who asks',fx:{cash:-400000,hype:2},t:'The case closes. Forty more people ask in the same week, and you pay them too.'},
    {l:'Fight on principle',odds:.5,win:{fx:{cash:-300000,hype:1},t:'You win quickly, and fewer customers file claims they cannot back up.'},lose:{fx:{cash:-600000,hype:-4},t:'You win after two years. The story online was about you bullying a customer.'}}]},
   {title:'Dark patterns guidelines',cty:'in',text:'The consumer affairs ministry lists "dark patterns" like fake countdowns and hidden charges. Your checkout has two of them.',c:[
-   {l:'Remove them now',fx:{usersPct:-3,hype:5},t:'Conversion dips a little. Trust goes up.'},
+   {l:'Take both out of the checkout',fx:{usersPct:-3,hype:5},t:'Conversion dips a little. Trust goes up.'},
    {l:'Wait for enforcement',odds:.5,win:{fx:{},t:'Nothing happens this year.'},lose:{fx:{cash:-5000000,hype:-10},t:'You are named in an official notice.'}}]},
 
   // ---- money and investors ----
@@ -95,8 +95,8 @@ export const H_MORE: HqEvent[] = [
    {l:'Restate the numbers to the board',fx:{hype:-5,morale:4},t:'Uncomfortable. The board trusts you more after.'},
    {l:'Argue the accounting',odds:.3,win:{fx:{},t:'The auditor lets it go, this year.'},lose:{fx:{hype:-18,cashPct:-5},t:'A qualified audit report. Investors ask hard questions.'}}]},
   {title:'Foreign investor paperwork',text:'Your foreign investor\'s money arrived, but the bank needs the FC-GPR filing within 30 days or you pay late fees.',min:1,c:[
-   {l:'File it properly with a CA',fx:{cash:-300000},t:'Clean FEMA paperwork. Due diligence for the next round will be easy.'},
-   {l:'File it later',fx:{hype:-1},t:'You save the CA fee for now. The forms wait in a folder.'}]},
+   {l:'Pay a CA, and give them three days of your time',fx:{cash:-300000,usersPct:-1},t:'Clean FEMA paperwork. Two customer meetings moved to next month, and one of them moved on.'},
+   {l:'Keep selling, and file when it is quiet',odds:.6,win:{fx:{usersPct:1},t:'You win the week. The bank accepts the forms on the last day.'},lose:{fx:{cash:-1200000},t:'It is never quiet. Late fees, and a letter from the bank.'}}]},
   {title:'Fake GST invoices from a vendor',text:'Your vendor\'s GST registration was cancelled for fake invoices. Your input tax credit of ₹70 lakh is blocked.',c:[
    {l:'Reverse the credit and change vendors',fx:{cash:-7000000,morale:-3},t:'Painful but clean.'},
    {l:'Fight it in appeal',odds:.5,win:{fx:{cash:-1000000},t:'You prove you paid genuinely. Most credit restored.'},lose:{fx:{cash:-9000000},t:'Credit blocked plus interest.'}}]},

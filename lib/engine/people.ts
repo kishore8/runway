@@ -159,7 +159,7 @@ export const AWAY = [
     title: 'Something broke overnight',
     text: 'A release last night broke payments for some customers. The on-call engineer has a fix, but it has not been tested properly.',
     c: [
-      { l: 'Roll back now and fix it properly', fx: { usersPct: -1, morale: 1 }, t: 'A few hours of an older version. Nothing else breaks.' },
+      { l: 'Roll back, and hold the release for two weeks', fx: { usersPct: -1, hype: -3, morale: 1 }, t: 'Nothing else breaks. The feature you had announced is two weeks late, and people ask where it is.' },
       { l: 'Ship the quick fix', odds: 0.65, win: { fx: { hype: 1 }, t: 'It works. Customers barely noticed.' }, lose: { fx: { usersPct: -4, hype: -5 }, t: 'The quick fix breaks something else. It is a long day.' } },
     ],
   }) },

@@ -3893,7 +3893,11 @@ function chainStep() {
         why: `Why now: you chose ${chQ(t.n)} for ${st.t.toLowerCase()}, and they are right about ${Math.round(t.r * 100)} months in 100.`,
         text: `${Bad}. You chose ${chQ(t.n)} ${ago} month${ago === 1 ? '' : 's'} ago${asked ? ', knowing they sometimes slip' : ', without asking how often they let customers down'}.${c.fails > 1 ? ` This is the ${c.fails === 2 ? 'second' : 'third or more'} time.` : ''}`,
         c: [
-          { l: `Pay to fix it now (${money(fix)})`, fx: { cash: -fix }, t: 'Expensive, but customers barely notice.' },
+          {
+            l: `Pay somebody else to finish the job (${money(fix)})`,
+            fx: { cash: -fix },
+            t: 'Expensive, but customers barely notice.',
+          },
           {
             l: 'Absorb it and apologise to customers',
             fx: { usersPct: -1.5, morale: -2 },
@@ -4969,12 +4973,27 @@ function shockStep__() {
         title: 'A new rule for your sector',
         text: 'The government adds a compliance requirement for companies like yours. Running costs go up for good.',
         c: [
-          { l: 'Comply properly', fx: { cash: R(1) }, t: 'Lawyers, audits and a new process. Done right.' },
           {
-            l: 'Do the minimum',
+            l: 'Stop new work for a month and rebuild the process',
+            fx: { cash: R(0.6), usersPct: -4, morale: -3 },
+            t: 'Lawyers, audits and long evenings. Nothing new shipped for a month, and some customers went to a company that did ship.',
+          },
+          {
+            l: 'Hire a consultant to sign it off, and keep selling',
             odds: 0.5,
-            win: { fx: {}, t: 'Nobody checks this year.' },
-            lose: { fx: { cash: R(3), hype: -8 }, t: 'An inspection finds gaps. A fine, and a story in the papers.' },
+            win: {
+              fx: { cash: R(0.3), usersPct: 2 },
+              t: 'The file is in order and you never stopped selling. Nobody opens it this year.',
+            },
+            lose: {
+              fx: { cash: R(2.5), hype: -8 },
+              t: 'An inspector opens the file and finds the gaps. A fine, and a story in the papers.',
+            },
+          },
+          {
+            l: 'Drop the part of the business it covers',
+            fx: { usersPct: -7, opsPct: -8 },
+            t: 'The rule does not touch what you no longer sell. The customers who came for it have gone too.',
           },
         ],
       },
@@ -16669,7 +16688,11 @@ const FUT = [
     mo: 8,
     c: [
       { l: 'Go carbon-neutral and tell everyone', fx: { hype: 10 }, x: 'spend', t: 'Customers and big buyers notice.' },
-      { l: 'Do the minimum', fx: { hype: -3 }, t: 'Compliant, and invisible.' },
+      {
+        l: 'Publish what the law asks for, and nothing else',
+        fx: { hype: -3, morale: 1 },
+        t: 'Four pages and a signature. Nobody writes about it, and the team loses no time to it.',
+      },
     ],
   },
   {

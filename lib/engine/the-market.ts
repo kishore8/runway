@@ -90,7 +90,7 @@ export function warning(e: MarketEvent & Pick<InMarket, 'read' | 'because'>, sid
   if (side === 'down') {
     const c = third(0.8);
     return { ...base, c: [
-      { l: `Prepare for it properly (${w.money(c)})`, mkt: 'half', fx: { cash: -c }, pro: [`it lands at half strength: ${at('half')}`], t: 'You buy ahead, sign early and fill the store room. Now you wait.' },
+      { l: `Buy ahead and fill the store room (${w.money(c)})`, mkt: 'half', fx: { cash: -c }, pro: [`it lands at half strength: ${at('half')}`], t: 'The store room is full and the money is in it. Now you wait.' },
       { l: 'Change how you work before it comes', mkt: 'turn', fx: { morale: -9 }, pro: [`you keep nearly all your ${w.users}: ${at('turn')}`], con: ['the team works through two weekends for something that has not happened yet'], t: 'Half the routines you had are gone. Some of them were good ones.' },
       { l: 'Carry on, and spend it on growing instead', mkt: 'ride', fx: { usersPct: 3 }, pro: ['the money goes into customers today'], con: [`it lands in full: ${at('ride')}`], t: 'Everyone else is filling sandbags. You are putting up posters.' },
     ] };

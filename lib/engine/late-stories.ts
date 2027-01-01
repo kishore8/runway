@@ -145,7 +145,7 @@ export function lateArcs(G: any) {
       title: 'You have started counting the days',
       lines: [['hr', 'You asked me how much holiday you have left. It is all of it. Since the beginning.']],
       build: () => ({ text: `Nobody has done anything wrong. You drive to ${S().co}, sit in the car for a few minutes, and then go in. It has been like that since the rains.` }),
-      c: [{ l: 'Take two months off, properly', fx: { morale: 11, usersPct: -5, hype: -2 }, t: 'By the third week you dream about something else. On the first morning back you do not sit in the car.' },
+      c: [{ l: 'Take two months off', fx: { morale: 11, usersPct: -5, hype: -2 }, t: 'By the third week you dream about something else. On the first morning back you do not sit in the car.' },
         { l: 'Change your job, not your company', fx: { morale: 7, opsPct: 2 }, t: 'You go back to talking to customers all day. Somebody else has your calendar, and is welcome to it.' },
         { l: 'Say nothing. It will pass', fx: { usersPct: 2, morale: -5 }, t: 'You are very efficient that quarter. People stop bringing you ideas.' }] },
   ];

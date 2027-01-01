@@ -47,7 +47,7 @@ export function moreTrick(id: MoreId, w: Side): { title: string; text: string; n
     default:
       return card(`${w.rival} has copied what you launch next month`, `Same idea, same promise, three weeks early. ${w.person ? w.person + ' has gone very quiet.' : 'Somebody in your building has gone very quiet.'}`, [
         { l: 'Launch now, unfinished', odds: 0.5, win: { fx: { usersPct: 5, morale: -4 }, turf: { f: 'product', v: 5 }, t: 'It creaks, and it is first.' }, lose: { fx: { hype: -7, morale: -5 }, turf: { f: 'product', v: -5 }, t: 'It is first, and it falls over in front of everybody.' }, pro: ['you could still be first'], con: ['the team will not sleep, and it may not hold'] },
-        { l: 'Finish it properly, and be second', fx: { usersPct: -2, morale: 3 }, turf: { f: 'product', v: 4 }, pro: ['it works on the first day'], t: 'Theirs breaks in the second week. Yours arrives in the fourth.' },
+        { l: 'Take the extra month, and be second', fx: { usersPct: -2, morale: 3 }, turf: { f: 'product', v: 4 }, pro: ['it works on the first day'], t: 'Theirs breaks in the second week. Yours arrives in the fourth.' },
         { l: 'Drop it, and spend the month on the customers you have', fx: { morale: -4 }, turf: { f: 'service', v: 7 }, pro: ['the ones you have feel it'], con: ['half a year of somebody’s work goes in a drawer'], t: 'The drawer is labelled. Nobody opens it for a while.' },
       ]);
   }

@@ -385,7 +385,7 @@ export function scaleArcs(G: any) {
         return fl('scCity') === 'thin' ? { title: `Somebody else has a queue in ${c}`, text: `One of your own customers there got tired of waiting for an answer from ${S().city}, and started the same thing from a room above a pharmacy. People in ${c} ask them whether they are “the new ${S().co}”.`, c: [
               { l: 'Buy them, at the price they have earned', fx: { cashPct: -7, usersPct: 7 }, t: 'They make you sit through the whole presentation first. It is your own, with the mistakes taken out.' },
               { l: 'Ask them what you got wrong, and read the answer out at head office', fx: { usersPct: 3, morale: -4 }, t: 'It runs to four pages. Nobody enjoys the reading. Two other cities change how they work that month.' },
-              { l: `Open properly in ${c}, and compete`, odds: 0.4, win: { fx: { usersPct: 6 }, t: 'The city turns out to be big enough for two. It took both of you to prove it.' }, lose: { fx: { cashPct: -5, hype: -4 }, t: 'They know every customer by name. You know them by number.' } }] }
+              { l: `Open in ${c}, and compete`, odds: 0.4, win: { fx: { usersPct: 6 }, t: 'The city turns out to be big enough for two. It took both of you to prove it.' }, lose: { fx: { cashPct: -5, hype: -4 }, t: 'They know every customer by name. You know them by number.' } }] }
           : { title: `${c} has caught up, and it does nothing your way`, text: 'The person you hired there has turned it around. They would like to know why the other cities are still sent the rules they threw away.', c: [
               { l: 'Make their way the rule everywhere', odds: 0.5, win: { fx: { usersPct: 6, morale: 3 }, t: 'Most of it travels. The colour of the door does not.' }, lose: { fx: { morale: -6, usersPct: -2 }, t: 'What worked because they chose it does not work because you sent it.' } },
               { l: 'Bring them to head office to run every city', fx: { usersPct: 5, morale: -4 }, t: `${c} sags the month they leave. Three people at head office find they now report to somebody new.` },
@@ -438,7 +438,7 @@ export function scaleArcs(G: any) {
       lines: [['hr', 'She joined in the spring. I am told she was mortified. I am also told she is not the only one who would not know you.']],
       build: () => ({ text: `There are ${people()} people at ${S().co} now${towns().length > 1 ? `, in ${towns().length} cities` : ''}. More than half of them joined after the last time you spoke to everyone at once.` }),
       c: [{ l: 'Have lunch with every new joiner, every month', fx: { morale: 8, usersPct: -3 }, t: 'You learn forty names a month and what is wrong with the onboarding. Your diary loses a day a week.' },
-        { l: 'Record a welcome film, once, properly', fx: { morale: 2, hype: 3, opsPct: -1 }, t: 'It is a good film. New people can now recognise you, which is not the same as knowing you.' },
+        { l: 'Record a welcome film, once', fx: { morale: 2, hype: 3, opsPct: -1 }, t: 'It is a good film. New people can now recognise you, which is not the same as knowing you.' },
         { l: 'Let their managers be the company to them', fx: { opsPct: 3, morale: -4 }, t: 'It is how every large company works. You notice the day it became true of yours.' }],
       learn: 'Past a few hundred people a founder is a story the company tells, not a person it knows. Decide who tells it.' },
     { id: 'sc_keeper', arc: ['The only one', 1, 1], when: () => big(78, 40),

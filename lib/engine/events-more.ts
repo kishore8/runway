@@ -160,7 +160,7 @@ export const H_EXTRA: HqEvent[] = [
       { l: 'Put engineers on the tickets for a month', fx: { morale: -6, usersPct: 6 }, t: 'Customers are happier. Your engineers are not, and nothing ships.' }] },
   { title: 'A refund request goes viral', when: (S) => (S.users || 0) > 5000,
     text: 'A customer posted a thread about chasing a refund for six weeks. It has two lakh likes.', c: [
-      { l: 'Refund them publicly and fix the process', fx: { cashPct: -1, hype: 4 }, t: 'People notice when a company owns a mistake.' },
+      { l: 'Refund them, and everyone else who is waiting', fx: { cashPct: -3, hype: 4 }, t: 'It costs far more than one refund. People notice when a company owns a mistake.' },
       { l: 'Handle it privately', odds: 0.5, win: { t: 'It fades by the weekend.' }, lose: { fx: { hype: -8, usersPct: -2 }, t: 'More people post their own refund stories.' } }] },
 
   // ---------------- what your sector runs into ----------------
@@ -198,7 +198,7 @@ export const H_EXTRA: HqEvent[] = [
       { l: 'Move pickups to the main road', fx: { opsPct: 2, hype: 3 }, t: 'Slower by a minute. The street is calm again.' },
       { l: 'Ignore it', fx: { hype: -6 }, t: 'The local paper runs a photo of a near accident.' }] },
   { title: 'Your sizes run small', sec: 'shoes', text: 'Returns are up 40%. Customers say your shoes run half a size small.', c: [
-      { l: 'Fix the moulds and add a size guide', fx: { cashPct: -3, usersPct: 2 }, t: 'Returns fall back within two months.' },
+      { l: 'Stop the line and recut the moulds', fx: { cashPct: -3, usersPct: -2, hype: 3 }, t: 'Three weeks without stock in the popular sizes. After that, returns fall back.' },
       { l: 'Add a note: "order one size up"', fx: { hype: -3 }, t: 'It works, mostly. It looks a bit amateur.' }] },
   { title: 'Blade supplies are stuck at the port', sec: 'razor', text: 'Your blades come from one factory abroad. A customs dispute has held the shipment for a month.', c: [
       { l: 'Fly in emergency stock', fx: { cashPct: -4 }, t: 'Shelves stay full.' },

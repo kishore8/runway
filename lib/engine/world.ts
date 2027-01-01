@@ -70,8 +70,8 @@ export const WORLD = [
     title: 'This week: a new data protection rule',
     text: 'The government published new rules on how companies store personal data. You have a few months to comply.',
     c: [
-      { l: 'Comply early, and say so', fx: { cashPct: -1, hype: 2 }, t: 'Bigger customers like it. It becomes a sales point.' },
-      { l: 'Do the minimum, later', odds: 0.7, win: { fx: {}, t: 'Nobody checks. This time.' }, lose: { fx: { cashPct: -3, hype: -3 }, t: 'An audit finds gaps. A fine and a bad headline.' } },
+      { l: 'Do it this quarter, and delay what the team was building', fx: { cashPct: -1, usersPct: -2, hype: 3 }, t: 'The next release slips by six weeks. Bigger customers like that you went first.' },
+      { l: 'Leave it until the deadline, and ship first', odds: 0.7, win: { fx: { usersPct: 1, morale: -2 }, t: 'The release goes out. The last week before the deadline is a long one.' }, lose: { fx: { cashPct: -3, hype: -3 }, t: 'An audit finds gaps. A fine and a bad headline.' } },
     ],
   }) },
   { id: 'winter', n: 'A funding winter', make: (x: any) => ({
