@@ -3191,7 +3191,7 @@ export function cityTeams(state?: any) {
     };
   });
 }
-const salCut = () => (S.salCut && (S.mi || 0) < S.salCut.until ? 1 - S.salCut.p : 1);
+const salCut = () => (S.salCut && (S.mi || 0) < S.salCut.until ? 1 - S.salCut.p : 1) * aimWorth('pay');
 const payroll = () =>
   Math.round(
     (Object.keys(ROLES).reduce((a, r) => a + st(r) * roleSal(r), 0) * cityMul('sal') + staffCost()) *
@@ -4241,7 +4241,8 @@ const prod = (b: any): any => {
         l *
         (1 + 0.1 * st('mkt') * rw('mkt') + 0.05 * st('des') * rw('des')) *
         bw('mkt') *
-        headMakes('mkt')) /
+        headMakes('mkt') *
+        aimWorth('leads')) /
       120;
     return { r, c: r * 120, u: 'users' };
   }
@@ -4670,7 +4671,7 @@ function trailPush(t: any, k: any, dc: any, du: any, dm: any) {
   if (tr.length > 120) for (let j = 0; j < tr.length - 120; j++) delete tr[j].alt;
 }
 const gstR = () => ((GSTR as any)[S.sector] || [18])[0] / 100;
-const opsCut = () => Math.max(0.55, 1 - 0.03 * st('ops') * rw('ops') - 0.02 * sum('wh') * bw('wh'));
+const opsCut = () => Math.max(0.55, 1 - 0.03 * st('ops') * rw('ops') - 0.02 * sum('wh') * bw('wh')) * aimWorth('costs');
 /* Direct costs follow the business type's gross margin, plus about 6% overheads (rent, tools, admin). */
 const rMult = (g: any) => (ROUND_MULT[Math.max(0, GOALS.indexOf(g))] || g.mult) * VM();
 const GMR = () => ECON[ARCH()].gm,
@@ -12776,7 +12777,7 @@ const mQual = () =>
     supportCover: supCov(),
     morale: S.morale,
     users: UB(),
-  });
+  }) * aimWorth('quality');
 /* what sets where morale and hype settle (pulse.ts) */
 const workplaceNow = (): Pulse.Workplace => ({
   people: heads() + staffN(),
@@ -12820,7 +12821,8 @@ const churnM = () => {
     formKeep() *
     segChurn() *
     // a problem the founder has left weighs on retention every month (lib/engine/fortnight-lasting.ts)
-    fortnightChurn()
+    fortnightChurn() *
+    aimWorth('churn')
   );
 };
 /* Customer groups: your price and quality decide who you win. Budget customers leave when someone is
@@ -16911,6 +16913,7 @@ export function founderTimeInfo() {
 /* ---------- the founder's fortnight: half-days, booked teams, work that finishes on a day (rules in fortnight.ts, the company's side in systems/fortnight.ts) ---------- */
 export { customerTrouble, fortnightInfo };
 export { headInfo } from './systems/office-heads.ts';
+export { aimInfo } from './systems/ambition.ts';
 /* buying a rival: its customers move over across months, and how many stay depends on the company (merger.ts) */
 export { mergerInfo };
 export { cap as roomNow, fmt as fmtN };
@@ -18121,6 +18124,7 @@ const turfMonth = () => inStream('turf', turfMonth__),
   founderMove = (a: any) => inStream('turf', () => founderMove__(a));
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
 import { headMakes, headsMonth, officeHead } from './systems/office-heads.ts';
+import { aimAct, aimMonth, aimWorth } from './systems/ambition.ts';
 import {
   delegate,
   delegateMonth,
@@ -18307,6 +18311,7 @@ function opsApply(c: any, r: any, late: any) {
 function climStep() {
   paidMonth();
   headsMonth();
+  aimMonth();
   towerStep();
   standingBudget();
   standingStep();
@@ -19372,6 +19377,7 @@ const ACTIONS = {
   storeMinder,
   inCharge,
   officeHead,
+  ambition: (a: any) => aimAct(a),
   financeRule,
   orders: setOrders,
   delegate,

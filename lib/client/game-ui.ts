@@ -17,6 +17,7 @@ import { storeLive } from './store-screen';
 import { peopleAt, peopleHere } from './people-here';
 import { chargeHere, headJob } from './in-charge-here';
 import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
+import { aimHere, aimLine } from './aim-here';
 import { customersHere, troubleHere } from './customers-here';
 import { didAt, fortnightDone, fortnightHere, homeOf as fnHomeOf, waiting, workAt } from './fortnight-here';
 import { raceRoad, streetLine, streetSays } from './race-screen';
@@ -7477,6 +7478,11 @@ function sync3D() {
     if (campus && ph === 'hq')
       for (const f of fortnightWaiting(vcity()))
         W.pins.push({ i: f.i, act: 'works', say: f.label, why: f.why, label: f.label, calm: 1 }); // work to do, not a fault
+    /* an aim can be chosen and has not been: one calm sign over the first headquarters, when nothing else is there */
+    const aim = campus && ph === 'hq' ? aimNow() : null,
+      home = aim && !aim.now && aim.open.length ? S.b.find((b: any) => aimHome(b) && cityOf(b.i) === vcity()) : null;
+    if (home && !W.pins.some((p: any) => p.i === home.i))
+      W.pins.push({ i: home.i, act: 'works', say: aimLine(aim), why: '', label: aimLine(aim), calm: 1 });
   }
   const service = ph === 'hq' && campus ? E.serviceInfo() : null;
   const seen: any = {};
@@ -9824,7 +9830,15 @@ function buildingsHTML(M: any) {
           (f) =>
             `<button type="button" class="btn alt sm fh-go" data-act="tile" data-v="${f.i}">${esc(f.label)} →</button>`,
         )
-        .join('');
+        .join('') + (t === 'hq' ? aimRow() : '');
+  /* what the company is for, under the first headquarters (aim-here.ts) */
+  const aimRow = () => {
+    const at = mine.find(aimHome),
+      line = at ? aimLine(aimNow()) : '';
+    return line
+      ? `<button type="button" class="btn alt sm fh-go" data-act="tile" data-v="${at.i}">${esc(line)} →</button>`
+      : '';
+  };
   const row = (t: string) => {
     const l = mine.filter((b: any) => b.t === t).sort((a: any, b: any) => a.lvl - b.lvl || a.i - b.i),
       n = l.length,
@@ -14677,6 +14691,18 @@ function dealTag(sh: any) {
 function accountsHTML() {
   return customersHere(E.accountsInfo(), { esc, money });
 }
+/* What the company is for, at the first headquarters (lib/engine/ambition.ts, aim-here.ts). */
+function aimNow(): any {
+  try {
+    return (E as any).aimInfo();
+  } catch {
+    return null;
+  }
+}
+const aimHome = (b: any) => b.t === 'hq' && b.lvl > 0 && cityOf(b.i) === (S.cities || [S.city])[0];
+function aimAt(b: any) {
+  return aimHome(b) ? aimHere(aimNow(), { esc }) : '';
+}
 /* The customers who have a problem now, in the building where the calls to them are made (customers-here.ts). */
 function troubleAt(b: any) {
   try {
@@ -16890,7 +16916,7 @@ function renderModal() {
       c = cost(b.t, n),
       p = b.lvl && !b.up ? prod(b) : null,
       mx = n > maxL(b.t, bc);
-    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${whoHere(b)}${chargeAt(b)}${headAt(b)}${troubleAt(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
+    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${aimAt(b)}${worksPanel(b)}${whoHere(b)}${chargeAt(b)}${headAt(b)}${troubleAt(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
   ${b.lvl ? campusLink(Campus.projects.some((p) => p.site.includes(b.t)) ? b.t : '') : ''}
   ${b.t === 'hq' && !br ? referralCard() : ''}
   ${b.queued ? queuePanel() : !b.up && !mx && busy() >= S.builders ? '<p class="muted">Pay now to queue. Work starts with the next free crew.</p>' : ''}
@@ -19447,6 +19473,8 @@ const A: any = {
   /* put a named person in charge of the works, or with no one named take whoever is there off it (operations.ts) */
   inCharge: (v: string) => send({ type: 'inCharge', ...(v ? { id: v } : {}) }),
   /* the same for the head of the sales office or of marketing: which office, then who (office-heads.ts) */
+  /* choose what the company is for, or with nothing named give it up (ambition.ts) */
+  ambition: (v: string) => send({ type: 'ambition', ...(v ? { id: v } : {}) }),
   officeHead: (v: string) => {
     const [t, id] = v.split('|');
     return send({ type: 'officeHead', t, ...(id ? { id } : {}) });
