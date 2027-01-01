@@ -16,6 +16,7 @@ import { fortnightPage, fortnightStrip } from './fortnight-screen';
 import { storeLive } from './store-screen';
 import { peopleAt, peopleHere } from './people-here';
 import { chargeHere, headJob } from './in-charge-here';
+import { leadershipTable } from './leadership-screen';
 import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
 import { aimHere, aimLine } from './aim-here';
 import { betweenHere } from './between-here';
@@ -15113,6 +15114,7 @@ function companyPages(): { pages: Page[]; weak: number } {
       { k: 'depts', html: deptsBlock },
       { k: 'investor', html: brain },
       { k: 'customers', html: accountsHTML() },
+      { k: 'table', html: leadershipTable(E.tableInfo(), { esc, money, armed }, minderSwitch) },
       { k: 'people', html: peopleHTML() },
       { k: 'skills', html: skillsHTML() },
       { k: 'habits', html: folded('How the game reads you', habitsHTML()) },
@@ -15190,28 +15192,18 @@ function yearHTML() {
   }
   return h + '<button class="btn alt" data-act="bldList">Buildings</button>';
 }
-function operatingMandate(data: any) {
-  const roles = E.mandateInfo();
-  if (!roles.length) return '';
-  const on = roles.filter((m: any) => m.active);
-  const fees = data.active ? [data.active.order.fee] : data.options.map((x: any) => x.fee);
-  const ceiling = Math.min(1e9, Math.max(...fees, 1));
-  return `<details class="rw-mandate"><summary>${on.length ? on.map((m: any) => esc(m.name || '?') + ' · ' + m.title).join(', ') + ' on duty' : 'Delegate monthly operations'}</summary>
- <p>A CTO, a COO and a CPO can act at the same time, starting next month. Each month they agree on one citywide plan: each backs the plans that fit their goal and their own limit, and the plan with the most support is booked. The CFO’s cash reserve always comes first. Each lead needs 6 XP and 60 trust, and one person can hold one seat.</p>
- ${roles
-   .map(
-     (m: any) => `<div><strong>${m.title} · ${m.goal}</strong><br>
- ${
-   m.active
-     ? `<p>${esc(m.name || 'Lead unavailable')} · up to ${money(m.budget || 0)}/mo. ${esc(m.note || 'Starts next month.')}</p><button class="btn alt sm" data-act="delegate" data-v="off|${m.key}">Stop ${m.title} bookings</button>${m.canMind ? ` <button class="btn alt sm" data-act="storeMinder" data-v="${m.minds ? 0 : 1}" aria-pressed="${m.minds ? 'true' : 'false'}">${m.minds ? `Stop ${esc(m.name || 'them')} buying stock mid-month` : `Let ${esc(m.name || 'them')} buy stock when the shelves run low`}</button><br><small>${m.minds ? 'They look once a month, when the store’s sign goes up, and buy only if they judge it pays, within their limit and the cash reserve.' : 'Off: the dark store is yours to watch during the month.'}</small>` : ''}`
-     : m.pid
-       ? `<button class="btn alt sm" data-act="delegate" data-v="${m.key}|${m.pid}|${ceiling}|${S.mi}">Assign ${esc(m.name)} · up to ${money(ceiling)}/mo</button>`
-       : `<small>Needs ${esc(m.roles || 'a qualified teammate')} who is not already in another seat.</small>`
- }</div>`,
-   )
-   .join('')}
- ${on.length > 1 ? '<button class="btn alt sm" data-act="delegate" data-v="off">Stop all delegated bookings</button>' : ''}
- <p>Booked work stays in place when you stop a seat.</p></details>`;
+/* who decides the month's plan when the founder does not: the leadership table, which has a page of its own */
+function operatingMandate() {
+  const on = E.mandateInfo().filter((m: any) => m.active && m.votes),
+    note = on.map((m: any) => m.note).find(Boolean);
+  return `<div class="rw-mandate"><strong>${on.length ? on.map((m: any) => esc(m.name || '?') + ' · ' + m.title).join(', ') + ' choose this plan together' : 'You choose this plan yourself'}</strong>${note ? `<p>${esc(note)}</p>` : ''}<button class="btn alt sm" data-act="depts" data-v="people">Your leadership team</button></div>`;
+}
+/* the acting COO of a quick-commerce company can be left to mind the dark store (operations.ts, storeMind) */
+function minderSwitch(key: string) {
+  const m: any = key === 'coo' && E.mandateInfo().find((x: any) => x.key === 'coo');
+  return m && m.active && m.canMind
+    ? `<button class="btn alt sm" data-act="storeMinder" data-v="${m.minds ? 0 : 1}" aria-pressed="${m.minds ? 'true' : 'false'}">${m.minds ? `Stop ${esc(m.name || 'them')} buying stock mid-month` : `Let ${esc(m.name || 'them')} buy stock when the shelves run low`}</button><p class="muted">${m.minds ? 'They look once a month, when the store’s sign goes up, and buy only if they judge it pays, within the cash reserve.' : 'The dark store is yours to watch during the month.'}</p>`
+    : '';
 }
 function industryHTML() {
   const district = LM?.district || 0;
@@ -15247,7 +15239,7 @@ function industryHTML() {
    ${data.districts.map((d) => `<button class="btn alt sm" data-act="marketFocus" data-v="${d.k}" aria-pressed="${d.k === district}">${esc(d.name)}</button>`).join('')}
    <p aria-live="polite">${data.districts[district].repeated ? 'You targeted this group last month.' : ''}</p></fieldset>`
   }
-  ${operatingMandate(data)}
+  ${operatingMandate()}
   ${data.active?.result.lesson || (!data.active && last?.lesson) ? `<p class="hire-tip"><b>${data.active ? 'Forecast' : 'Last result'}</b> · ${esc(data.active?.result.lesson || last.lesson)}</p>` : ''}
   ${last ? `<details class="fold"><summary>Last result · ${esc(last.label)}</summary>${outcome(last, last.fee)}</details>` : ''}
   ${data.active ? '' : '<p>Choose up to one plan this month. Pay once now. Forecasts change with your team and capacity until month-end.</p>'}
@@ -19435,6 +19427,33 @@ const A: any = {
   yearPick: (v: string) => {
     const [id, i, level, fee, t, r] = v.split('|');
     send({ type: 'founderYear', id, t, r, i: +i, v: +level, budget: +fee });
+  },
+  /* the leadership table (leadership-screen.ts). Letting somebody go asks twice. */
+  seatIn: async (v: string) => {
+    const [t, id] = v.split('|');
+    await send({ type: 'seat', t, id });
+    renderModal();
+  },
+  seatOut: async (v: string) => {
+    const [t, i, k] = v.split('|');
+    if (!sure('seat:' + v, true)) return;
+    await send({ type: 'seat', t, i: +i, k: +k });
+    renderModal();
+  },
+  seatEmpty: async (v: string) => {
+    if (!sure('unseat:' + v, true)) return;
+    await send({ type: 'seat', t: v });
+    renderModal();
+  },
+  seatBack: async (v: string) => {
+    const [t, r] = v.split('|');
+    await send({ type: 'seat', t, r });
+    renderModal();
+  },
+  seatTalk: async (v: string) => {
+    const [t, r] = v.split('|');
+    await send({ type: 'seat', t, r, on: true });
+    renderModal();
   },
   delegate: async (v: string) => {
     const [id, t, budget, i] = v.split('|');

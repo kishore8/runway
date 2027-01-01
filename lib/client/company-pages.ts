@@ -10,7 +10,7 @@ export type Page = { k: string; label: string; short: string; sections: Section[
 /* There is no page of advice: the figures are there, and what to do about them is the game (docs/hard-choices.md). */
 export const PAGES = [
   { k: 'depts', label: 'Departments', short: 'Depts', has: ['depts', 'investor', 'customers'] },
-  { k: 'people', label: 'People', short: 'People', has: ['people', 'skills', 'habits'] },
+  { k: 'people', label: 'People', short: 'People', has: ['table', 'people', 'skills', 'habits'] },
   { k: 'record', label: 'Track record', short: 'Record', has: ['trail', 'review', 'report'] },
 ] as const;
 
