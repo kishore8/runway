@@ -8,6 +8,7 @@
  * Randomness comes from climH, so nothing here moves another system's dice.
  */
 import { S, QUIET } from '../state.ts';
+import { truce } from './rivalry.ts';
 import * as Plan from '../mind/strategy.ts';
 import * as Tension from '../mind/tension.ts';
 import * as Repeat from '../mind/habitual.ts';
@@ -225,6 +226,7 @@ function plotStep() {
     return;
   }
   if (age() < 6 || mi - (p?.at ?? -99) < (age() > 40 ? 16 : 9) || (S.inbox || []).filter((m: any) => m.c && !m.res).length > 6) return;
+  if (truce()) return;
   const w = weakness(),
     k = Plot.choose(w, p?.k || null, (climH('plot', mi) % 100) / 100);
   S.plot = { k, at: mi };
