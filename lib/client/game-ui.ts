@@ -16,7 +16,7 @@ import { fortnightPage, fortnightStrip } from './fortnight-screen';
 import { storeLive } from './store-screen';
 import { peopleAt, peopleHere } from './people-here';
 import { chargeHere } from './in-charge-here';
-import { fortnightHere, waiting, workAt } from './fortnight-here';
+import { didAt, fortnightDone, fortnightHere, waiting, workAt } from './fortnight-here';
 import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
@@ -16402,7 +16402,10 @@ function fortnightAt(b: any) {
     fn = fortnightSeen();
   } catch {}
   const here = S.b.filter((x: any) => x.lvl > 0 && cityOf(x.i) === cityOf(b.i));
-  return fortnightHere(fn, workAt(fn, here, works?.i, b.i), { esc, money });
+  return (
+    fortnightHere(fn, workAt(fn, here, works?.i, b.i), { esc, money }) +
+    fortnightDone(fn, didAt(fn, here, works?.i, b.i), { esc, money })
+  );
 }
 /** The buildings of a city with fortnight work nobody has placed yet (fortnight-here.ts). */
 function fortnightWaiting(city: any) {

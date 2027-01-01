@@ -6,7 +6,7 @@ import * as E from '../lib/engine/core.ts';
 import '../lib/engine/content.ts';
 import { play } from './sim.ts';
 import { Action } from '../lib/game/action-schema.ts';
-import { HOME, fortnightHere, homeOf, waiting, whenOf, workAt } from '../lib/client/fortnight-here.ts';
+import { HOME, didAt, fortnightDone, fortnightHere, homeOf, waiting, whenOf, workAt } from '../lib/client/fortnight-here.ts';
 const X = E as any;
 
 const here = [{ i: 0, t: 'hq', lvl: 2 }, { i: 1, t: 'sales', lvl: 1 }, { i: 2, t: 'farm', lvl: 1 }, { i: 3, t: 'lab', lvl: 1 }, { i: 4, t: 'hub', lvl: 0 }];
@@ -115,4 +115,54 @@ test('no sign with no fortnight on, while there is something to read first, or f
   assert.deepEqual(waiting({ st: 'plan', cur: { actions: [one({ item: { s: 2, st: 'set' } })] } }, b, null), [], 'already placed');
   assert.deepEqual(waiting({ st: 'done', cur: { actions: [one({})] } }, b, null), []);
   assert.equal(waiting({ st: 'run', cur: { actions: [one({ slots: [], hand: { to: 'Kabir', slots: [4] } })] } }, b, null).length, 1, 'work only the lead could still take counts');
+});
+
+/* ---- beginning it from a building, and reading what it did there afterwards ---- */
+const fsend = (s: any, a: any) => E.act(s, Action.parse({ type: 'fortnight', rev: info(s).cur.rev, ...a }), s.ts + 10);
+const panels = (s: any) => { const f = info(s), b = built(s), works = (X.worksInfo() || {}).i; return b.map((x: any) => fortnightHere(f, workAt(f, b, works, x.i), kit)).filter(Boolean); };
+
+test('with nothing on the plan there is nothing to begin; once something is placed, every building with its work offers to begin it', () => {
+  const before = panels(real);
+  assert.ok(before.length, 'buildings with fortnight work'); for (const h of before) assert.ok(!h.includes('data-act="fnBegin"'));
+  const f = info(real), a = f.cur.actions.find((x: any) => x.slots?.length);
+  const r = fsend(real, { do: 'add', a: a.id, s: a.slots[0] }); assert.equal(r.error, undefined);
+  const after = panels(r.state);
+  assert.ok(after.length);
+  for (const h of after) assert.ok(h.includes('<button type="button" class="btn sm" data-act="fnBegin">Begin the fortnight</button><span class="muted">1 thing is on the plan across the company. Once it begins the days run.</span>'), h.slice(0, 200));
+});
+test('the begin button sends the move the calendar page sends, the fortnight runs, and the button is gone', () => {
+  const f = info(real), a = f.cur.actions.find((x: any) => x.slots?.length);
+  let s = fsend(real, { do: 'add', a: a.id, s: a.slots[0] }).state;
+  const r = fsend(s, { do: 'begin' }); assert.equal(r.error, undefined); s = r.state;
+  assert.equal(info(s).st, 'run');
+  for (const h of panels(s)) { assert.ok(!h.includes('fnBegin')); assert.ok(h.includes('<small>This fortnight, here</small>')); }
+});
+test('in the month it ends, each building says what was done there and who had it, with the receipt’s line', () => {
+  const f = info(real), a = f.cur.actions.find((x: any) => x.slots?.length);
+  let s = fsend(fsend(real, { do: 'add', a: a.id, s: a.slots[0] }).state, { do: 'begin' }).state;
+  for (let k = 0; k < 600 && info(s).st === 'run'; k++) {
+    s = (E as any).advance({ ...s, pending: null, pendingEv: null }, s.ts + 3000, 'live').state;
+    if (info(s).st === 'run' && info(s).cur.hold) s = fsend(s, { do: 'go' }).state; // read what was found, and carry on
+  }
+  const after = info(s);
+  assert.notEqual(after.st, 'run', 'the fortnight ran to its end'); assert.ok(after.last && after.fresh, 'and ended this month');
+  assert.ok(after.last.did.some((d: any) => d.id === a.id), 'the piece that was planned is in what it did');
+  for (const d of after.last.did) { assert.equal(typeof d.n, 'string'); assert.equal(typeof d.done, 'boolean'); assert.ok(HOME[d.id]); }
+  const b = built(s), works = (X.worksInfo() || {}).i;
+  const shown = b.flatMap((x: any) => didAt(after, b, works, x.i).map((d: any) => d.id)).sort();
+  assert.deepEqual(shown, after.last.did.map((d: any) => d.id).sort(), 'each piece in exactly one building');
+  const home = homeOf(a.id, b, works)!, h = fortnightDone(after, didAt(after, b, works, home.i), kit);
+  assert.match(h, /^<section class="fh" aria-label="The fortnight that just ended, here"><small>The fortnight that just ended, here<\/small><ul><li><b>/);
+  assert.ok(h.includes(`<b>${kit.esc(a.n)}</b><em>`)); assert.match(h, /<em>(Done|Not finished)( · .+ had it)?<\/em>/);
+  assert.ok(h.includes(`<p>${kit.esc(after.last.line)}</p>`)); assert.ok(h.includes('data-act="fortnightOpen">What it came to</button>'));
+  assert.equal(fortnightDone(after, [], kit), '', 'a building with none of it shows nothing');
+});
+test('the list of what it did is for the month it ended only, and never beside a new fortnight', () => {
+  const did = [{ id: 'full-fix', n: 'Fix it', done: true, by: 'Sreya' }], last = { line: 'x', did };
+  assert.equal(didAt({ st: 'none', cur: null, last, fresh: true }, here, 2, 3).length, 1);
+  assert.deepEqual(didAt({ st: 'none', cur: null, last, fresh: false }, here, 2, 3), []);
+  assert.deepEqual(didAt({ st: 'plan', cur: { actions: [] }, last, fresh: true }, here, 2, 3), []);
+  assert.deepEqual(didAt({ st: 'none', cur: null, last: null, fresh: true }, here, 2, 3), []);
+  assert.ok(fortnightDone({ st: 'none', cur: null, last, fresh: true }, did, kit).includes('<b>Fix it</b><em>Done · Sreya had it</em>'));
+  assert.ok(fortnightDone({ st: 'none', cur: null, last, fresh: true }, [{ id: 'x', n: 'A <b>', done: false }], kit).includes('<b>A &lt;b></b><em>Not finished</em>'));
 });
