@@ -14,6 +14,7 @@ const rivalAction = (mv: Turf.Move) => rivalMove(S.sector,mv,Turf.MOVES[mv]);
  * picks from them, and says in an event who was fought and who won, so the server can tell the other founder.
  */
 import { M, QUIET, S, setM } from '../state.ts';
+import { cameBack } from './came-back.ts';
 import * as Link from '../link.ts';
 import * as Turf from '../turf.ts';
 import * as Home from '../home-ground.ts';
@@ -495,7 +496,7 @@ function tricks() {
   S.trickSeen = [...seen, id].slice(-16);
   const pay = Math.max(50000, Math.round((Math.max(mrr(), S.cash * 0.12) * 0.06) / 1000) * 1000);
   const w = { rival: S.rival.n, person: who?.n || '', users: U().toLowerCase(), money, pay };
-  (S.endQ = S.endQ || []).push({ ...(MORE.includes(id as MoreId) ? moreTrick(id as MoreId, w) : trick(id as TrickId, w)), trick: 1 });
+  (S.endQ = S.endQ || []).push({ ...(MORE.includes(id as MoreId) ? moreTrick(id as MoreId, w) : trick(id as TrickId, w)), ...(id === 'story' ? cameBack('story') : {}), trick: 1 });
 }
 /** Every few months the rival answers what this founder has been deciding (answers.ts). */
 function answerBack() {
