@@ -17590,6 +17590,8 @@ function play(evs: any) {
       const won = E.endWin(S);
       snd(won ? 'win' : e.kind === 'acq' || e.kind === 'retire' ? 'ok' : 'bad');
       if (won) confetti(0, 0, 200);
+      /* the reputation this ending paid: the last screen showed the figure from when the page was opened */
+      if (ME) loadMe();
     }
   });
 }
