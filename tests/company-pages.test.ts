@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PAGES, pagesOf, pick } from '../lib/client/company-pages.ts';
 
 const S = (k: string, html = '<p>x</p>') => ({ k, html });
-const ALL = ['investor', 'habits', 'customers', 'skills', 'people', 'trail', 'review', 'report', 'depts'];
+const ALL = ['investor', 'habits', 'customers', 'skills', 'people', 'table', 'trail', 'review', 'report', 'depts'];
 
 test('every section has exactly one page', () => {
   const placed = PAGES.flatMap((p) => [...p.has]);
@@ -17,7 +17,7 @@ test('a grown company has three pages, with the sections in page order whatever 
     pages.map((p) => [p.k, p.sections.map((s) => s.k)]),
     [
       ['depts', ['depts', 'investor', 'customers']],
-      ['people', ['people', 'skills', 'habits']],
+      ['people', ['table', 'people', 'skills', 'habits']],
       ['record', ['trail', 'review', 'report']],
     ],
   );

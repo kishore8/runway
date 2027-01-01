@@ -10,6 +10,8 @@ import * as Industry from '../industry.ts';
 import * as Works from '../works.ts';
 import * as Live from '../live-store.ts';
 import * as Charge from '../in-charge.ts';
+import { SEATS } from '../leadership.ts';
+import { cfoLimit } from './leadership.ts';
 import { OPS } from '../ops.ts';
 import {
   bname,
@@ -65,31 +67,9 @@ export function yearStep() {
     else toast(note);
   }
 }
-// Acting executives: a CTO, a COO and a CPO can each hold a seat at once. They share one monthly plan,
+// The leadership table (leadership.ts): six seats. Those with a say share one monthly plan,
 // chosen by all of them together, and never spend into the CFO's cash reserve. The player can stop any seat.
-const mandates = [
-  {
-    key: 'cto',
-    title: 'CTO',
-    goal: 'Protect reliability',
-    roles: ['eng', 'sec'],
-    score: (r: any) => -r.debt * 20 + r.quality * 3 + r.users * 0.01,
-  },
-  {
-    key: 'coo',
-    title: 'COO',
-    goal: 'Maximise net receipts',
-    roles: ['ops', 'sup', 'rep'],
-    score: (r: any) => r.sales - r.fee,
-  },
-  {
-    key: 'cpo',
-    title: 'CPO',
-    goal: 'Grow the customer base',
-    roles: ['des', 'mkt', 'eng'],
-    score: (r: any) => r.users,
-  },
-];
+const mandates = SEATS;
 /* the seats held now; games saved with the older single seat (S.mandate) read as one seat */
 const heldSeats = (): Record<string, any> => S.mandates || (S.mandate ? { [S.mandate.key]: S.mandate } : {});
 function seatsForWrite() {
@@ -100,7 +80,9 @@ function seatsForWrite() {
   return S.mandates;
 }
 const qualified = (p: any, m: any) =>
-  m.roles.includes(p.role) && st(p.role) > 0 && p.trust >= 60 && p.xp >= 6 && !p.gone;
+  p.exec
+    ? p.exec === m.title && p.trust >= 40 && !p.gone
+    : m.roles.includes(p.role) && st(p.role) > 0 && p.trust >= 60 && p.xp >= 6 && !p.gone;
 /** Is this person at the head of the sales office or of marketing (office-heads.ts)? */
 export const headsOffice = (id: string) => Object.values(S.heads || {}).some((h: any) => h?.pid === id);
 export function mandateInfo() {
@@ -123,6 +105,7 @@ export function mandateInfo() {
       key: m.key,
       title: m.title,
       goal: m.goal,
+      votes: m.votes,
       active,
       pid: lead?.id,
       name: lead?.n,
@@ -159,7 +142,9 @@ export function delegate(a: any) {
 export function delegateMonth() {
   const held = S.mandates || (S.mandate ? seatsForWrite() : null);
   if (!held || S.phase !== 'hq') return;
-  const due = Object.values(held).filter((d: any) => S.mi >= d.from && d.checked !== S.mi);
+  const due = Object.values(held).filter(
+    (d: any) => S.mi >= d.from && d.checked !== S.mi && mandates.find((m) => m.key === d.key)?.votes,
+  );
   if (!due.length || S.industry?.order) return;
   const info = mandateInfo();
   const leads: any[] = [];
@@ -176,7 +161,10 @@ export function delegateMonth() {
   if (!leads.length) return;
   const floor = Math.max(0, burn(), st('cfo') && S.financeFloor ? netBurn() * S.financeFloor : 0);
   const reserve = S.cash - floor;
-  const options = (industryInfo()?.options || []).filter((p: any) => !p.lock && p.fee <= reserve);
+  const strict = cfoLimit(reserve);
+  const options = (industryInfo()?.options || []).filter(
+    (p: any) => !p.lock && p.fee <= (strict ? Math.min(reserve, strict.max) : reserve),
+  );
   // each lead ranks the plans within their own limit; the plan with the most support wins, the cheaper one on a tie
   const votes = new Map<string, { plan: any; points: number; backers: string[] }>();
   for (const { d, m } of leads) {

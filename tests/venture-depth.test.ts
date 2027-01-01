@@ -95,7 +95,7 @@ test('a CTO, a COO and a CPO hold seats at once, agree on one plan and stay insi
  assert.deepEqual(Object.keys(s.mandates).sort(),['coo','cpo','cto'],'assigning one seat no longer replaces another');
  assert.equal(E.act(s,Action.parse(seat('cpo','p1')),now).error,'already leading','one person holds one seat');
  E.bindView(s);
- assert.ok(E.mandateInfo().every((m:any)=>m.active));
+ assert.ok(E.mandateInfo().filter((m:any)=>['cto','coo','cpo'].includes(m.key)).every((m:any)=>m.active));
  const next:any=E.advance(s,now+1500).state;
  const order=next.industry?.order;
  assert.ok(order,JSON.stringify(Object.values(next.mandates).map((d:any)=>d.note)));
