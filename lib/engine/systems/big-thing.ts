@@ -22,7 +22,8 @@ function facts(): Big.Facts {
 }
 const shape = () => ({ cities: (S.cities || []).length, listed: !!S.listed, accounts: (S.accts || []).length, heads: heads() + staffN() });
 const words = (who: string): Big.Words => ({ co: S.co, people: U().toLowerCase(), rival: S.rival?.n || 'Your rival', who, month: monthCosts(), money });
-const ask = (c: any) => void (S.endQ = S.endQ || []).push(c);
+/** `say`: the page keeps each speaker on a line of their own. */
+const ask = (c: any) => void (S.endQ = S.endQ || []).push({ ...c, say: 1 });
 /** What the finished ones do to one of the company's figures: 1 with none. */
 export const bigWorth = (what: Parameters<typeof Big.lasting>[0]): number => (S.bigs ? Big.lasting(what, S.bigs) : 1);
 /** Whoever does the job nearest to it, and otherwise whoever has been here longest. */

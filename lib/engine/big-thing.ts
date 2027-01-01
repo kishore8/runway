@@ -94,7 +94,7 @@ export const BIG: Record<Kind, Def> = {
     ],
   },
   inside: {
-    n: 'Doing ourselves what we pay others for', want: 'profit', months: 8, cost: 0.06, rests: ['cash', 'health'], lasts: 'costs', worth: -0.035, roles: ['fin', 'cfo', 'ops'],
+    n: 'Doing ourselves what we pay others for', want: 'profit', months: 8, cost: 0.06, rests: ['quality', 'health'], lasts: 'costs', worth: -0.035, roles: ['fin', 'cfo', 'ops'],
     pitch: 'Our biggest bill goes to somebody who does one thing for us. I have watched them do it for two years. We can do it.',
     ends: ['The last invoice came in with a line through it.', 'You do most of it. They still do the hard part, and charge more for it.', 'They took you back. The new contract is for three years.'],
     ask: (w, pay) => [

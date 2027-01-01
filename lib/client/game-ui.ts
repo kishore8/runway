@@ -16977,7 +16977,7 @@ function renderModal() {
       ? `<span class="tag pend">Your move</span><h2 style="margin-top:6px">Playing it out…</h2><p>"${esc(MV)}"</p><div class="dots"><i></i><i></i><i></i></div>`
       : decide(
           M.e.title + '|' + ((S && S.mi) || 0),
-          `<span class="muted">${esc(today())}</span>${M.e.live ? ' <span class="tag live">Live this week</span>' : M.e.ai ? ' <span class="tag pend">Written for your company</span>' : M.e.y ? ' <span class="tag">Real event</span>' : ''}${M.e.live && M.e.headline ? `<p class="muted">In the news: ${esc(M.e.headline)}</p>` : ''}<h2>${esc(M.e.title)}</h2>${M.e.why ? `<p class="why">${esc(M.e.why)}</p>` : ''}${M.dl ? cdHTML(M) : ''}${arcHTML(M.e)}<p class="dc-text" style="font-size:17px">${esc(M.e.text)}</p>`,
+          `<span class="muted">${esc(today())}</span>${M.e.live ? ' <span class="tag live">Live this week</span>' : M.e.ai ? ' <span class="tag pend">Written for your company</span>' : M.e.y ? ' <span class="tag">Real event</span>' : ''}${M.e.live && M.e.headline ? `<p class="muted">In the news: ${esc(M.e.headline)}</p>` : ''}<h2>${esc(M.e.title)}</h2>${M.e.why ? `<p class="why">${esc(M.e.why)}</p>` : ''}${M.dl ? cdHTML(M) : ''}${arcHTML(M.e)}<p class="dc-text${M.e.say ? ' dc-say' : ''}" style="font-size:17px">${esc(M.e.text)}</p>`,
           `<div class="choices">${shuf(M.e.c, M.e.title + '|' + ((S && S.mi) || 0))
             .map(
               ([c, i]: any) =>
