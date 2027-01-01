@@ -22,6 +22,7 @@ import { priceBook } from './roadshow-screen';
 import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
 import { aimHere, aimLine } from './aim-here';
 import { betweenHere } from './between-here';
+import { rivalFileHere } from './rival-file-here';
 import { priorityHere } from './priority-here';
 import { facts as milestoneFacts, scene as milestoneScene, tune, type Note } from './milestone-score';
 import { customersHere, troubleHere } from './customers-here';
@@ -11543,7 +11544,7 @@ function rivalKnowsHTML() {
   const c = E.climateInfo();
   if (!c || !c.rivalName) return '';
   const k = c.rivalKnows || [];
-  return `<div class="rvknow">${handoverHTML()}${rivalSpeaker(false)}<h3>What ${esc(c.rivalName)} knows about you</h3>${c.rivalType ? `<p class="muted">${esc(c.rivalName)} is a ${esc(c.rivalType)}. ${esc(c.rivalTypeText)}</p>` : ''}${k.length ? `<ul>${k.map((x: any) => `<li>${esc(x.t)} <span class="muted">(learned in month ${x.mi + 1})</span></li>`).join('')}</ul><p class="muted">Rivals study your habits about twice a year. Change the habit and the counter stops working.</p>` : `<p class="muted">Nothing yet. About twice a year they study how you play and plan around your strongest habit.</p>`}</div>${betweenHere(E.betweenInfo && E.betweenInfo(), { esc })}${buyRivalHTML()}`;
+  return `<div class="rvknow">${handoverHTML()}${rivalSpeaker(false)}<h3>What ${esc(c.rivalName)} knows about you</h3>${c.rivalType ? `<p class="muted">${esc(c.rivalName)} is a ${esc(c.rivalType)}. ${esc(c.rivalTypeText)}</p>` : ''}${k.length ? `<ul>${k.map((x: any) => `<li>${esc(x.t)} <span class="muted">(learned in month ${x.mi + 1})</span></li>`).join('')}</ul><p class="muted">Rivals study your habits about twice a year. Change the habit and the counter stops working.</p>` : `<p class="muted">Nothing yet. About twice a year they study how you play and plan around your strongest habit.</p>`}</div>${betweenHere(E.betweenInfo && E.betweenInfo(), { esc })}${rivalFileHere(E.fileInfo && E.fileInfo(), { esc })}${buyRivalHTML()}`;
 }
 function buyRivalHTML() {
   const b = E.buyRivalInfo && E.buyRivalInfo();
@@ -17234,6 +17235,7 @@ function renderModal() {
           // the map is where every founder meets the rival, so it is where the offer to buy them is made. (It was only
           // under More → Challenges and extras → Compete with friends, which a guest cannot open.)
           betweenHere(E.betweenInfo && E.betweenInfo(), { esc }) +
+          rivalFileHere(E.fileInfo && E.fileInfo(), { esc }) +
           buyRivalHTML()
         : turfBattleHTML();
   else if (M.k === 'become')
