@@ -450,5 +450,5 @@ export const SCENARIO: Scenario = {
   outcome,
   built: (f) => f.evid.map((e) => e.id),
   causes: causesIn,
-  words: { action: WORDS, team: TEAM, found: FOUND, evidence: EVIDENCE, cases: (w) => trade(w).cases, opening, receipt: receiptLine, carry: carryLines },
+  words: { action: WORDS, team: TEAM, found: FOUND, evidence: EVIDENCE, cases: (w) => trade(w).cases, trouble: (w) => ({ who: trade(w).who, symptom: trade(w).symptom }), opening, receipt: receiptLine, carry: carryLines },
 };

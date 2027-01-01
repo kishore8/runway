@@ -532,6 +532,26 @@ export function fortnightInfo() {
     trial: fn.trial ? { n: fn.trial.n, at: fn.trial.at } : null,
   };
 }
+/**
+ * The customers who have a problem now, for the building where customers are looked after: how many are waiting, what
+ * support hears, and, once somebody has asked them, what they said. Null when there is no such problem, or when one has
+ * begun that nobody has been told about yet: this never says anything the founder has not been shown.
+ */
+export function customerTrouble() {
+  const fn = S.fn;
+  if (!fn || S.phase !== 'hq') return null;
+  const cur = fn.cur, b = fn.before, sc = scenario(cur?.id || fn.last?.f.id);
+  if (!sc) return null;
+  if (cur ? !cur.sit.cases.arrive.defect : !b?.seen || (b.built || []).includes('fix')) return null;
+  const w = cur ? cur.sit.w : fn.last?.f.sit.w, known: string[] = (cur ? cur.known : b.known) || [], built: string[] = [...(b?.built || []), ...(cur ? sc.built(cur) : [])];
+  // what was just found is read on the calendar page first
+  const heard = known.includes('cause') && !cur?.hold;
+  return {
+    open: Math.round(cur ? cur.open : b.open || 0), cases: sc.words.cases(w), ...sc.words.trouble(w),
+    from: w.ops || 'Support', heard: heard ? sc.words.found('cause', w) : null,
+    pilot: built.includes('pilot') && !built.includes('fix'), fixed: built.includes('fix'), times: b?.seen || 0,
+  };
+}
 /** The receipt, opened: each number with the days that made it. */
 function receiptRows(sc: F.Scenario, f: F.Fortnight) {
   const r = F.receipt(f), days = (list: F.Ev[]) => {
