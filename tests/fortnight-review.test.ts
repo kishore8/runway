@@ -165,7 +165,7 @@ test('the narrow fix is offered only while there is something left for it to fix
   assert.deepEqual(g.s.fn.before.known, ['cause']);
   g.s.accts = [{ id: 'a1', n: 'Ratna Stores', share: 0.2, sat: 60, want: 'api', since: 0 }];
   g.next();
-  assert.deepEqual(g.info().cur.actions.map((a: any) => a.id), ['call-customers', 'promotion', 'big-account', 'lend-support', 'work-weekend']);
+  assert.deepEqual(g.info().cur.actions.map((a: any) => a.id), ['call-customers', 'promotion', 'big-account', 'lend-support', 'overtime']);
 });
 
 test('a scooter maker is promised to pilot results, can keep that promise, and is not chased for it once the redesign is done', () => {

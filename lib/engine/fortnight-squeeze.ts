@@ -84,9 +84,21 @@ export function actions(f: Pick<Fortnight, 'sit' | 'known'> & { plan?: Fortnight
       hand: { team: 'ops-lead', close: n.handCloses || 0 },
       effects: [{ k: 'close', n: n.lendCloses || 0, days: 5 }, { k: 'metric', key: 'less', n: -(n.lendLess || 0) }],
     });
-  // the founder's own weekend: one more half-day now, paid for in the fortnight after (see `tired` in read and outcome)
-  // (a company read from the game carries the founder's state; the brief's fixture does not, and has no weekend)
-  if ('tired' in n) out.push({ id: 'work-weekend', halfDays: 0, at: WEEKEND, gives: 1, effects: [{ k: 'metric', key: 'weekend', n: 1 }] });
+  // overtime: once there is an operations lead who can run a late shift, the extra hours are the support team's, asked
+  // for and paid, and not the founder's weekend. It takes none of the founder's time; it costs money and the team's mood
+  if (team('late'))
+    out.push({
+      id: 'overtime',
+      halfDays: 0,
+      cash: n.lateCost || 0,
+      book: [{ team: 'late', days: 5 }],
+      takes: 5,
+      effects: [{ k: 'close', n: n.lateCloses || 0, days: 5 }, { k: 'metric', key: 'overtime', n: 1 }],
+    });
+  // until then, the founder's own weekend: one more half-day now, paid for in the fortnight after (see `tired` in read
+  // and outcome). A fortnight that was already on the calendar when overtime came in has no `late` team and keeps its
+  // weekend (a company read from the game carries the founder's state; the brief's fixture does not, and has neither)
+  else if ('tired' in n) out.push({ id: 'work-weekend', halfDays: 0, at: WEEKEND, gives: 1, effects: [{ k: 'metric', key: 'weekend', n: 1 }] });
   // a narrower fix, offered only once the founder has heard the cause from the customers who have it
   // and only while there is still something for it to fix: not once the cause is gone, nor beside the full fix
   const fixing = (f.plan || []).some((i) => i.a === 'full-fix' && i.st !== 'void');
@@ -164,6 +176,10 @@ export const READ = {
   /** two people lent to support for a week sign this share fewer new customers (what they close is the kind's) */
   lendLess: 0.01,
   handCloses: 0.1,
+  /** a week of the support team staying late: what it closes, as a share of a fortnight's closing, and what the hours
+      cost, as a share of a month's costs. First guesses, not tuned */
+  lateCloses: 0.2,
+  lateCost: 0.03,
   /**
    * people: a lead who trusts the founder this much covers their own queue while away (half the complaints left open)
    * and runs handed work as fast as with the founder; one who trusts this little does the job and no more
@@ -192,7 +208,7 @@ export const WEEKEND = 9;
  *   - a funding winter or boom is the same weather for everybody: the rival has less or more to spend on its offer,
  *     customers come to an offer less or more readily, and an investor forgives a missing promise less or more
  */
-export const LIFE = { halfDays: 4, floor: 2, weekendMorale: -2, leadersToRest: 2 };
+export const LIFE = { halfDays: 4, floor: 2, weekendMorale: -2, overtimeMorale: -2, leadersToRest: 2 };
 export const CLIMATE: Record<string, { money: number; demand: number; miss: number; kept: number }> = {
   boom: { money: 1.3, demand: 1.1, miss: -6, kept: 5 },
   normal: { money: 1, demand: 1, miss: -8, kept: 6 },
@@ -235,6 +251,9 @@ export function read(x: Facts): Situation | null {
   if (x.people.ops) teams.push({ id: 'ops-lead', n: x.roles?.ops || 'Operations lead', lead: x.people.ops, standing: !!x.standing?.ops });
   if (x.people.fin) teams.push({ id: 'fin-lead', n: 'Finance lead', lead: x.people.fin, standing: !!x.standing?.fin });
   if ((x.staff.rep || 0) >= 2) teams.push({ id: 'lend', n: cap(t.lend) });
+  // somebody who can run a late shift, and people to work it
+  const late = !!x.people.ops && !!x.standing?.ops && (x.staff.sup || 0) + (x.staff.ops || 0) >= 2;
+  if (late) teams.push({ id: 'late', n: 'Support team' });
   const share = x.account ? Math.min(0.6, x.account.share) : 0;
   const count = x.account ? Math.max(2, round(customers * share * K.grows)) : 0;
   return {
@@ -255,6 +274,7 @@ export function read(x: Facts): Situation | null {
       lendLess: Math.max(1, round(customers * READ.lendLess)),
       handCloses: round(close * READ.handCloses * (trusts('ops') ? 0.5 : 1)),
       handSlower: trusts('tech') ? 0 : 1,
+      ...(late ? { lateCloses: Math.max(1, round(close * READ.lateCloses)), lateCost: Math.max(20000, round((x.costs * READ.lateCost) / 10000) * 10000) } : {}),
       // the founder and the market
       tired, leaders: x.founder?.leaders || 0, fundMiss: C.miss, fundKept: C.kept,
       slowTeam: doubts('tech') ? 1 : 0,
@@ -309,7 +329,7 @@ export function outcome(f: Fortnight): Outcome & { parts: Record<string, number>
     fund: f.meet ? (f.meet.kept === false ? (n.fundMiss ?? -8) : f.meet.kept ? (n.fundKept ?? 6) : 0) + (f.meet.prepared ? 3 : -2) + (f.meet.cold ? -3 : 0) : 0,
     // a weekend worked is felt now, and in the founder's time next fortnight unless enough leads can carry work alone:
     // rest takes one fortnight off the tiredness, and a staffed team another
-    morale: m.weekend ? m.weekend * LIFE.weekendMorale : 0,
+    morale: (m.weekend || 0) * LIFE.weekendMorale + (m.overtime || 0) * LIFE.overtimeMorale + 0,
     tired: Math.max(0, Math.min(LIFE.halfDays - LIFE.floor, (n.tired || 0) + (m.weekend || 0) - (m.weekend ? 0 : 1) - ((n.leaders || 0) >= LIFE.leadersToRest ? 1 : 0))),
     account: asked ? served : null,
     open: f.open,
@@ -334,11 +354,12 @@ export const WORDS: Record<string, (w: Record<string, string>) => Words> = {
   'lend-support': (w) => ((t) => ({ n: `Lend two ${t.lend} to support`, s: 'Support', t: `For one week they answer ${t.cases}${w.lendWeak ? ', as far as people from sales can' : ''}.` }))(trade(w)),
   'narrow-fix': (w) => ((t) => ({ n: t.narrow.n, s: t.narrow.s, t: t.narrow.t }))(trade(w)),
   'work-weekend': () => ({ n: 'Work through the weekend', s: 'Weekend', t: 'One more half-day of your own time this fortnight.' }),
+  overtime: (w) => ({ n: 'Ask the support team for a week of overtime', s: 'Overtime', t: `For one week they stay late and answer ${trade(w).cases}. They are paid for the hours.` }),
 };
 const EVIDENCE = (id: string, w: Record<string, string>) => (id === 'fix' ? trade(w).owed : id === 'pilot' ? 'pilot results' : id);
 /** What an investor is owed, by its name; the short name where a sentence already says whose it is. */
 const owedName = (id: string, w: Record<string, string>, long = false) => (id === 'fix' && !long ? short(trade(w)) : EVIDENCE(id, w));
-const TEAM = (id: string, w: Record<string, string>) => (({ core: trade(w).team, 'ops-lead': cap(w.opsRole || 'operations lead'), 'fin-lead': 'Finance lead', lend: `Two ${trade(w).lend}` }) as Record<string, string>)[id] || id;
+const TEAM = (id: string, w: Record<string, string>) => (({ core: trade(w).team, 'ops-lead': cap(w.opsRole || 'operations lead'), 'fin-lead': 'Finance lead', lend: `Two ${trade(w).lend}`, late: 'Support team' }) as Record<string, string>)[id] || id;
 const FOUND = (fact: string, w: Record<string, string>) => ({ from: `One of the ${trade(w).who} you called`, text: fact === 'cause' ? trade(w).found : '' });
 
 /** The opening: who is saying what on Monday morning. Built from the situation's own figures and names. */
@@ -399,6 +420,7 @@ export function carryLines(f: Fortnight) {
   const next = outcome(f).tired || 0, was = f.sit.n.tired || 0;
   if (m.weekend) out.push(next > was ? 'You worked the weekend. You start the next fortnight with a half-day less.' : 'You worked the weekend. Your leads carried enough that it does not follow you.');
   else if (was && next < was) out.push(next ? 'You are less tired than you were.' : 'You are rested.');
+  if (m.overtime) out.push('The support team worked late for a week, and it shows in their mood.');
   if (m.account) out.push(`Added ${m.account} ${t.account.unit}.`);
   if (m.trial) out.push(`${m.trial} ${t.trial} came for the offer: they count if they come back.`);
   if (f.spent) out.push(`Spent ₹${(f.spent / 100000).toFixed(f.spent % 100000 ? 1 : 0)} lakh.`);
