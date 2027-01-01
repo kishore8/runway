@@ -58,6 +58,20 @@ Status words: **done** (merged, with evidence) · **in review** (pull request op
 | Shorter checks | done | #253 (the owner's to merge: it changes CI). A pull request's checks took 10 to 11 minutes without the city pictures and 23 to 39 with them; server-only files no longer take pictures, and a branch is checked once, through its pull request. Merged 31 December. |
 | Who merges | done | #252, merged. Claude merges its own pull requests in a session the owner is directing, under the conditions in `AGENTS.md`. |
 
+### From the playtest of 1 January 2027
+
+One software company played to retirement: 61 months, rated 6.5/10 overall, 8 to 9 in the first year and 5 in the fourth and fifth. The tester had no WebGL, so the 3D campus was not judged.
+
+| Item | Status | Evidence, or what is left |
+|---|---|---|
+| Retiring from a profitable company said it shut down | done | #298, merged 1 January 2027. `retire` had no closing line and fell through to the closure one. The line and the grade now follow the record handed over; the win rule is unchanged. The last screen also reads the founder's reputation again once the ending is paid. **Not checked**: the reputation figure against the live database. |
+| A rented first address treated as a free room | done | #299, merged 1 January 2027. Two cards. `npm run sim` and `npm run parity` unchanged. **Left**: the card can still come after the company has a headquarters. |
+| Hiring and finance pages interrupted by decisions | done | #300, merged 1 January 2027. The decision waits behind the page with a button to it. Checked on the test page at 390 and 1280 wide. |
+| The podcast promised 129 of 12,075 free slots and delivered 27 | in review | #301. Reproduced. **On the owner**: the card would show, before the choice, how many bookings the team can take on. |
+| A software company fights for districts, then for customer groups | pending | Cause found, not fixed: the campus names markets by customer group (`cohorts`, `lib/engine/systems/turf-war.ts`) while the garage names the same markets by real district (`named`, `lib/engine/systems/race.ts`). Five businesses are affected: software, AI, gaming, edtech, insurance. |
+| Later years become answer, close the month, repeat | pending | Not measured. Count decisions a month, and repeated cards, by year of the company before changing how often they come. |
+| Retirement and succession built on the company's real condition | pending | #298 fixes the words only. |
+
 ## Priority 1: architecture
 
 | # | Item | Status | Evidence, or what is left |
