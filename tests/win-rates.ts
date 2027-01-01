@@ -20,6 +20,7 @@ import { spawn } from 'node:child_process';
 import * as E from '../lib/engine/core.ts';
 import { play, type Picker } from './sim.ts';
 import { growthBot, randomBot, readerBot } from './fortnight-bots.ts';
+import { user, type Use } from './uses.ts';
 
 export const PLAYERS = ['random', 'average', 'skilled'] as const;
 export type Player = (typeof PLAYERS)[number];
@@ -39,12 +40,16 @@ export function game(seed: number, sector: string, who: Player, maxMi = 150) {
   // It reads the accounts, not the card: no label says whether a handover would win (tests/no-win-labels.test.ts)
   const builtToLast = (s: any) => { const r = (E as any).listingRecord(s?.fin?.months || []); return (s?.mi || 0) >= 60 && r.months === 12 && r.profitable >= 9 && r.recent === 3 && r.marginMet; };
   const takeWin: Picker = (cs, allowed, s) => (builtToLast(s) ? (allowed.find((j) => cs[j]?.retire) ?? -1) : -1);
+  // WIN_RATES_USES=aim,pact,prio,heir: the average and the skilled player also use these (tests/uses.ts)
+  const uses = (process.env.WIN_RATES_USES || '').split(',').filter(Boolean) as Use[];
+  const extra = uses.length && who !== 'random' ? user(who, uses, rnd(seed * 97 + 3)) : null;
   const seen = { fortnights: 0, last: 0, at36: 0, at60: 0 };
   const r = play(seed, who === 'random' ? 'lazy' : 'diligent', sector, 'Hyderabad', 2026, 'in', undefined, {
     fortnight: who === 'random' ? randomBot(rnd(seed * 31 + 7), read) : who === 'average' ? growthBot(read) : readerBot(read),
     ...(who === 'average' ? { pick: toss } : who === 'skilled' ? { pick: takeWin } : {}),
     maxMi,
     onStep(state: any) {
+      extra?.step(state);
       if ((state.mi || 0) === 36) seen.at36 = Math.round(state.users || 0);
       if ((state.mi || 0) === 60) seen.at60 = Math.round(state.users || 0);
       if (state.fn?.last && state.fn.n !== seen.last) { seen.last = state.fn.n; seen.fortnights++; }
@@ -53,7 +58,7 @@ export function game(seed: number, sector: string, who: Player, maxMi = 150) {
   const s: any = r.state;
   return {
     seed, sector, who, end: r.end as string, win: !!(E as any).endWin(s), months: r.gameMonths as number, campus: (r.ms.campus as number) || 0, errors: r.errors as number, log: r.log as string[],
-    users: Math.round(s.users || 0), cash: Math.round(s.cash || 0), morale: Math.round(s.morale || 0), hype: Math.round(s.hype || 0), ...seen,
+    users: Math.round(s.users || 0), cash: Math.round(s.cash || 0), morale: Math.round(s.morale || 0), hype: Math.round(s.hype || 0), ...seen, ...(extra ? { did: extra.did } : {}),
   };
 }
 export type Row = ReturnType<typeof game>;

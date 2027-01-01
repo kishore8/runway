@@ -17104,6 +17104,7 @@ export { bigInfo } from './systems/big-thing.ts';
 /** For tests and the simulated players. */
 export const _big = { month: () => bigMonth(), better: (c: any[]) => bigBetter(c) };
 export { betweenInfo } from './systems/rivalry.ts';
+export { fileInfo } from './systems/rival-file.ts';
 export { prioInfo } from './systems/priority.ts';
 /* buying a rival: its customers move over across months, and how many stay depends on the company (merger.ts) */
 export { mergerInfo };
@@ -18325,6 +18326,7 @@ import { bigAnswer, bigBetter, bigMonth, bigStop, bigWorth } from './systems/big
 import { answered, cameBack } from './systems/came-back.ts';
 import { letterAgain, letterAnswered, written } from './systems/letters-again.ts';
 import { learns, prioAct, prioMonth, prioWorth } from './systems/priority.ts';
+import { fileMonth } from './systems/rival-file.ts';
 import { pactAct, pactMonth, pactWorth, rivalEar, rivalPrice } from './systems/rivalry.ts';
 import { succMonth, succOpts, takeOver } from './systems/succession.ts';
 import { execPay, execs, seat, tableMonth } from './systems/leadership.ts';
@@ -18517,6 +18519,7 @@ function climStep() {
   headsMonth();
   aimMonth();
   pactMonth();
+  fileMonth();
   prioMonth();
   succMonth();
   tableMonth();
