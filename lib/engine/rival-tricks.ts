@@ -18,7 +18,7 @@ export function nextTrick<T extends string>(all: T[], seen: string[], u: number)
 }
 
 export function moreTrick(id: MoreId, w: Side): { title: string; text: string; nomore: 1; why: string; c: any[] } {
-  const card = (title: string, text: string, c: any[]) => ({ title, text, c, nomore: 1 as const, why: `Why now: ${w.rival} comes for one of your districts soon, and this is how it begins.` });
+  const card = (title: string, text: string, c: any[]) => ({ title, text, c, nomore: 1 as const, why: `Why now: ${w.rival} comes for one of your markets soon, and this is how it begins.` });
   switch (id) {
     case 'free':
       return card(`${w.rival} is giving it away for three months`, `No catch, says the poster. Your ${w.users} have started asking why you charge. Nobody can afford this for long, and that includes ${w.rival}.`, [
@@ -27,7 +27,7 @@ export function moreTrick(id: MoreId, w: Side): { title: string; text: string; n
         { l: 'Wait for the bill to reach them', odds: 0.5, win: { fx: { usersPct: 4 }, t: 'In the seventh week the poster comes down, at night.' }, lose: { fx: { usersPct: -5 }, turf: { f: 'price', v: -7 }, t: 'Somebody has lent them the money to go on.' }, pro: ['nothing spent'], con: ['if they can afford it, you find out last'] },
       ]);
     case 'plan':
-      return card(`Somebody has sent you ${w.rival}’s plan`, 'It came with no name on it. Forty pages, this month’s date, and every district marked in red. It could be real. It could be what they want you to read.', [
+      return card(`Somebody has sent you ${w.rival}’s plan`, 'It came with no name on it. Forty pages, this month’s date, and every market marked in red. It could be real. It could be what they want you to read.', [
         { l: 'Read it, and move your people tonight', odds: 0.55, win: { fx: { morale: -3 }, turf: { f: 'product', v: 9 }, t: 'It was real. They arrive to find you already there.' }, lose: { fx: { morale: -6 }, turf: { f: 'service', v: -8 }, t: 'It was written for you. Everyone is in the wrong place on Monday.' }, pro: ['you could be a month ahead'], con: ['you could be exactly where they want you'] },
         { l: 'Send it back, unread', fx: { morale: 6 }, turf: { f: 'product', v: -3 }, pro: ['your people see it'], con: ['you go in blind'], t: `The founder of ${w.rival} rings, and for once has nothing prepared to say.` },
         { l: 'Find out who sent it', fx: { hype: -3, usersPct: -1 }, turf: { f: 'name', v: 5 }, pro: ['you learn who is talking'], con: ['it takes weeks you do not have'], t: 'It was somebody they had just let go. You hire a lawyer, and then you hire him.' },

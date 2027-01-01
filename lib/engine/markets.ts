@@ -1,4 +1,5 @@
 import type { Focus, Move, Play, Strength } from './turf.ts';
+import { CITIES } from './turf-cities.ts';
 
 // Simulation tuning. Exposure is the share of the district effect that reaches company-wide results.
 // The remaining demand comes from outside this local network.
@@ -45,6 +46,23 @@ const markets: Record<string, Market> = {
     ['pass prices','player support','game stability','streamer coverage'],
     ['Bundle season passes','Staff player support','Patch the live servers','Host a creator tournament']),
 };
+/* Online businesses compete for groups of customers, not for parts of the city: from the first month in the garage
+   (systems/race.ts) to the last one on the campus (systems/turf-war.ts). One group stands for one district, in the same
+   order, so the ids in every save and every rule stay as they are. */
+const groups: Record<string, string[]> = {
+  saas:['Startups','Agencies','Retail teams','Finance','Health teams','Logistics','Enterprise','Education'],
+  aiglobal:['US boutiques','US chains','Agencies','Apparel','Home goods','Electronics','Beauty','Wholesale'],
+  gaming:['Casual','Competitive','Creators','Guilds','Streamers','Collectors','Speedrunners','Social'],
+  edtech:['Schools','Colleges','Test prep','Career switch','Languages','Certification','Tutoring','Corporate'],
+  insure:['Families','Employees','First policy','Self-employed','Retirees','Small firms','Renewals','Savers'],
+};
+/** Does this business compete for customer groups instead of districts? */
+export const online = (sector: string) => Object.hasOwn(groups, sector);
+/** What the market with this id is called for this business: a customer group, or the district itself. */
+export function marketNamed(sector: string, city: string, id: string): string {
+  const i = CITIES[city]?.findIndex((x) => x.id === id) ?? -1;
+  return (online(sector) && groups[sector][i]) || CITIES[city]?.[i]?.n || id;
+}
 export const marketFor = (sector: string): Market => markets[sector] || local;
 export const exposure = (sector: string) => marketFor(sector).exposure;
 export function tactic(sector: string, p: Play, fallback: {n:string;t:string}) {

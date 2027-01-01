@@ -3150,11 +3150,12 @@ function bandMat() {
 function realCity(c: string, R: number) {
   const v = S.phase === 'hq' ? turfNow() : null,
     home = homeNow(),
-    /* in the garage the streets are the first few districts, and part of each still belongs to nobody */
+    /* in the garage the streets are the first few districts, and part of each still belongs to nobody. An online business
+       fights over groups of customers: its city is drawn as a city, with nobody's colours on it */
     list =
-      home && home.city === c
+      home && !home.online && home.city === c
         ? home.list.map((d: any) => ({ ...d, share: d.mine, them: d.theirs, locked: d.in ? 0 : -1 }))
-        : v && v.city === c
+        : v && !v.remote && v.city === c
           ? v.list
           : null;
   /* the water of the last drawing is gone: its ripples are not moved any more */
@@ -16254,7 +16255,7 @@ function homeNow(): any {
    turns the camera keeps it. */
 let STREETSEEN = '';
 function watchStreets() {
-  const on = !!(S && S.phase === 'garage' && S.out && homeNow() && W.on && W.real),
+  const on = !!(S && S.phase === 'garage' && S.out && homeNow() && !homeNow().online && W.on && W.real),
     key = on ? S.co + S.mi : '',
     was = STREETSEEN;
   if (key === was) return;
@@ -16268,7 +16269,7 @@ function dockFight(md: any, on: boolean) {
   const v = on ? turfNow() : null,
     b = v?.battle,
     i = b && v.city === vcity() ? v.list.findIndex((d: any) => d.n === b.at) : -1,
-    s = i >= 0 && W.on && W.real ? layout(v.city)?.sites[i] : null;
+    s = i >= 0 && !v.remote && W.on && W.real ? layout(v.city)?.sites[i] : null;
   md.classList.toggle('tf-dock', !!s);
   const key = s ? v.city + b.at + (S.turf?.at ?? '') : '';
   if (key === TURFCAM) return;
@@ -16383,7 +16384,7 @@ const TURF_PAINT: Record<string, number> = { you: 0xffb52e, rival: 0x6b3fe0, ope
 /* which side holds the ground at a point of the city on screen, or null when nobody is fighting over it */
 function turfSides(): string[] | null {
   const v = S.phase === 'hq' ? turfNow() : null;
-  return v && v.city === vcity() ? v.list.map((d: any) => d.side) : null;
+  return v && !v.remote && v.city === vcity() ? v.list.map((d: any) => d.side) : null;
 }
 /* a tall flag in every district: a square one is yours, a swallow-tail is theirs, half-mast is contested */
 function turfFlags(R: number) {
