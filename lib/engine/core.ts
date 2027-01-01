@@ -16688,7 +16688,11 @@ const FUT = [
     mo: 8,
     c: [
       { l: 'Go carbon-neutral and tell everyone', fx: { hype: 10 }, x: 'spend', t: 'Customers and big buyers notice.' },
-      { l: 'Publish what the law asks for, and nothing else', fx: { hype: -3, morale: 1 }, t: 'Four pages and a signature. Nobody writes about it, and the team loses no time to it.' },
+      {
+        l: 'Publish what the law asks for, and nothing else',
+        fx: { hype: -3, morale: 1 },
+        t: 'Four pages and a signature. Nobody writes about it, and the team loses no time to it.',
+      },
     ],
   },
   {
