@@ -4242,7 +4242,8 @@ const prod = (b: any): any => {
         (1 + 0.1 * st('mkt') * rw('mkt') + 0.05 * st('des') * rw('des')) *
         bw('mkt') *
         headMakes('mkt') *
-        aimWorth('leads')) /
+        aimWorth('leads') *
+        pactWorth('leads')) /
       120;
     return { r, c: r * 120, u: 'users' };
   }
@@ -4671,7 +4672,10 @@ function trailPush(t: any, k: any, dc: any, du: any, dm: any) {
   if (tr.length > 120) for (let j = 0; j < tr.length - 120; j++) delete tr[j].alt;
 }
 const gstR = () => ((GSTR as any)[S.sector] || [18])[0] / 100;
-const opsCut = () => Math.max(0.55, 1 - 0.03 * st('ops') * rw('ops') - 0.02 * sum('wh') * bw('wh')) * aimWorth('costs');
+const opsCut = () =>
+  Math.max(0.55, 1 - 0.03 * st('ops') * rw('ops') - 0.02 * sum('wh') * bw('wh')) *
+  aimWorth('costs') *
+  pactWorth('costs');
 /* Direct costs follow the business type's gross margin, plus about 6% overheads (rent, tools, admin). */
 const rMult = (g: any) => (ROUND_MULT[Math.max(0, GOALS.indexOf(g))] || g.mult) * VM();
 const GMR = () => ECON[ARCH()].gm,
@@ -12822,7 +12826,8 @@ const churnM = () => {
     segChurn() *
     // a problem the founder has left weighs on retention every month (lib/engine/fortnight-lasting.ts)
     fortnightChurn() *
-    aimWorth('churn')
+    aimWorth('churn') *
+    pactWorth('churn')
   );
 };
 /* Customer groups: your price and quality decide who you win. Budget customers leave when someone is
@@ -15095,12 +15100,18 @@ export function buyRivalInfo() {
   const r = S.rival,
     str = r.str || 0.3,
     yr = Math.max(mrr(), 1e5) * 12;
-  const ask = Math.round((yr * (1.5 + 5 * str)) / 1e5) * 1e5,
+  // years of agreements kept with them make them easier to buy, and ones the founder broke make them harder
+  const ask = Math.round((yr * (1.5 + 5 * str) * rivalPrice()) / 1e5) * 1e5,
     ch = Math.max(
       0.15,
       Math.min(
         0.8,
-        0.25 + (0.6 - str) * 0.8 + S.hype / 400 + Math.min(0.1, (S.cash / ask - 1) * 0.05) + (S.goal || 0) * 0.02,
+        0.25 +
+          rivalEar() +
+          (0.6 - str) * 0.8 +
+          S.hype / 400 +
+          Math.min(0.1, (S.cash / ask - 1) * 0.05) +
+          (S.goal || 0) * 0.02,
       ),
     ),
     gain = Math.round(Math.min(40, 8 + 30 * str));
@@ -16914,6 +16925,7 @@ export function founderTimeInfo() {
 export { customerTrouble, fortnightInfo };
 export { headInfo } from './systems/office-heads.ts';
 export { aimInfo } from './systems/ambition.ts';
+export { betweenInfo } from './systems/rivalry.ts';
 /* buying a rival: its customers move over across months, and how many stay depends on the company (merger.ts) */
 export { mergerInfo };
 export { cap as roomNow, fmt as fmtN };
@@ -18125,6 +18137,7 @@ const turfMonth = () => inStream('turf', turfMonth__),
 /* ---------- operations: the department that keeps your promise to customers: now in systems/operations.ts ---------- */
 import { headMakes, headsMonth, officeHead } from './systems/office-heads.ts';
 import { aimAct, aimMonth, aimWorth } from './systems/ambition.ts';
+import { pactAct, pactMonth, pactWorth, rivalEar, rivalPrice } from './systems/rivalry.ts';
 import { succMonth, succOpts, takeOver } from './systems/succession.ts';
 import {
   delegate,
@@ -18313,6 +18326,7 @@ function climStep() {
   paidMonth();
   headsMonth();
   aimMonth();
+  pactMonth();
   succMonth();
   towerStep();
   standingBudget();
@@ -19339,6 +19353,7 @@ const ACTIONS = {
   inCharge,
   officeHead,
   ambition: (a: any) => aimAct(a),
+  pact: (a: any) => pactAct(a),
   financeRule,
   orders: setOrders,
   delegate,

@@ -18,6 +18,7 @@ import { peopleAt, peopleHere } from './people-here';
 import { chargeHere, headJob } from './in-charge-here';
 import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
 import { aimHere, aimLine } from './aim-here';
+import { betweenHere } from './between-here';
 import { customersHere, troubleHere } from './customers-here';
 import { didAt, fortnightDone, fortnightHere, homeOf as fnHomeOf, waiting, workAt } from './fortnight-here';
 import { raceRoad, streetLine, streetSays } from './race-screen';
@@ -11390,7 +11391,7 @@ function rivalKnowsHTML() {
   const c = E.climateInfo();
   if (!c || !c.rivalName) return '';
   const k = c.rivalKnows || [];
-  return `<div class="rvknow">${handoverHTML()}${rivalSpeaker(false)}<h3>What ${esc(c.rivalName)} knows about you</h3>${c.rivalType ? `<p class="muted">${esc(c.rivalName)} is a ${esc(c.rivalType)}. ${esc(c.rivalTypeText)}</p>` : ''}${k.length ? `<ul>${k.map((x: any) => `<li>${esc(x.t)} <span class="muted">(learned in month ${x.mi + 1})</span></li>`).join('')}</ul><p class="muted">Rivals study your habits about twice a year. Change the habit and the counter stops working.</p>` : `<p class="muted">Nothing yet. About twice a year they study how you play and plan around your strongest habit.</p>`}</div>${buyRivalHTML()}`;
+  return `<div class="rvknow">${handoverHTML()}${rivalSpeaker(false)}<h3>What ${esc(c.rivalName)} knows about you</h3>${c.rivalType ? `<p class="muted">${esc(c.rivalName)} is a ${esc(c.rivalType)}. ${esc(c.rivalTypeText)}</p>` : ''}${k.length ? `<ul>${k.map((x: any) => `<li>${esc(x.t)} <span class="muted">(learned in month ${x.mi + 1})</span></li>`).join('')}</ul><p class="muted">Rivals study your habits about twice a year. Change the habit and the counter stops working.</p>` : `<p class="muted">Nothing yet. About twice a year they study how you play and plan around your strongest habit.</p>`}</div>${betweenHere(E.betweenInfo && E.betweenInfo(), { esc })}${buyRivalHTML()}`;
 }
 function buyRivalHTML() {
   const b = E.buyRivalInfo && E.buyRivalInfo();
@@ -17076,6 +17077,7 @@ function renderModal() {
           ) +
           // the map is where every founder meets the rival, so it is where the offer to buy them is made. (It was only
           // under More → Challenges and extras → Compete with friends, which a guest cannot open.)
+          betweenHere(E.betweenInfo && E.betweenInfo(), { esc }) +
           buyRivalHTML()
         : turfBattleHTML();
   else if (M.k === 'become')
@@ -19475,6 +19477,8 @@ const A: any = {
   /* the same for the head of the sales office or of marketing: which office, then who (office-heads.ts) */
   /* choose what the company is for, or with nothing named give it up (ambition.ts) */
   ambition: (v: string) => send({ type: 'ambition', ...(v ? { id: v } : {}) }),
+  /* ask the rival for an agreement, or with nothing named end the one running (rivalry.ts) */
+  pact: (v: string) => send({ type: 'pact', ...(v ? { id: v } : {}) }),
   officeHead: (v: string) => {
     const [t, id] = v.split('|');
     return send({ type: 'officeHead', t, ...(id ? { id } : {}) });
