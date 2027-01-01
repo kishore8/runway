@@ -19313,9 +19313,13 @@ const ACTIONS = {
     }
     const p = (S.ppl || []).find((x: any) => x.id === a.id);
     if (!p) return 'bad person';
+    /* Being trusted with a city lifts their trust in the founder once, the first time. It used to lift it every
+       time, so making and unmaking a lead over and over bought trust for nothing. */
+    const first = p.led == null && !Object.values(L).includes(p.id);
     for (const k in L) if (L[k] === p.id) delete L[k];
     L[c] = p.id;
-    p.trust = Math.min(100, (p.trust ?? 50) + 5);
+    if (p.led == null) p.led = S.mi;
+    if (first) p.trust = Math.min(100, (p.trust ?? 50) + 5);
     log(`${p.n} now leads ${c}.`, 'good');
     return null;
   },
