@@ -1,4 +1,5 @@
 import {YARDS,emptyDesk,yard,type Yard} from './trade-ground.ts'
+import {front,type Busy} from './busy-campus.ts'
 // Temporary common space. Plot ownership, hit testing and construction stay in the game.
 const districts:Record<string,[string,number,number]>={
  Bengaluru:['FILTER COFFEE',0xf2a553,0xe888a3], Hyderabad:['IRANI CHAI',0x42b7c7,0xc994ed],
@@ -56,7 +57,8 @@ export function commonSpaces(lots:Lot[],occupied:Set<number>,city:string,active:
  return {style,stall,gardens,sites,layout,desks}
 }
 
-export function planting(T:any,plan:ReturnType<typeof commonSpaces>){
+/** `outside`: what stands in front of each building (busy-campus.ts), with the middle of its plot. */
+export function planting(T:any,plan:ReturnType<typeof commonSpaces>,outside:(Busy&{x:number,z:number})[]=[]){
  const g=new T.Group(),blocks:number[][]=[],leaves:number[][]=[]
  const {awning,bloom}=plan.style,wood=0xb6784c,ink=0x334962,stone=0xe6ceb1
  for(const {x,z,k} of plan.gardens){
@@ -201,6 +203,7 @@ export function planting(T:any,plan:ReturnType<typeof commonSpaces>){
    for(const dz of [-.85,.85])b(0,.5,dz,1.45,.29,.18,paint)
   }
  }
+ for(const o of outside)front((u,y,v,w,h,d,c)=>blocks.push([o.x+u,y,o.z+v,w,h,d,c]),o)
  for(const {x,z} of plan.desks)emptyDesk((u,y,v,w,h,d,c)=>blocks.push([x+u,y,z+v,w,h,d,c]),(u,y,v,w,h,d,c)=>leaves.push([x+u,y,z+v,w,h,d,c]))
  for(const parts of [blocks,leaves]){
   if(!parts.length)continue
