@@ -21,6 +21,7 @@ import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figu
 import { aimHere, aimLine } from './aim-here';
 import { betweenHere } from './between-here';
 import { priorityHere } from './priority-here';
+import { facts as milestoneFacts, scene as milestoneScene, tune, type Note } from './milestone-score';
 import { customersHere, troubleHere } from './customers-here';
 import { didAt, fortnightDone, fortnightHere, homeOf as fnHomeOf, waiting, workAt } from './fortnight-here';
 import { raceRoad, streetLine, streetSays } from './race-screen';
@@ -8429,6 +8430,31 @@ const SND: any = { on: true, ctx: null };
 try {
   SND.on = localStorage.getItem('pinkslip-sound') !== 'off';
 } catch (e) {}
+/* Notes that can sound together, for a milestone (milestone-score.ts). */
+function playNotes(notes: Note[]) {
+  if (!SND.on) return;
+  try {
+    SND.ctx = SND.ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const c: any = SND.ctx;
+    let t = c.currentTime + 0.02;
+    for (const [pitches, d] of notes) {
+      for (const f of pitches) {
+        const o = c.createOscillator(),
+          g = c.createGain();
+        o.type = 'triangle';
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.12 / Math.sqrt(pitches.length), t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d * 1.25);
+        o.connect(g);
+        g.connect(c.destination);
+        o.start(t);
+        o.stop(t + d * 1.25 + 0.02);
+      }
+      t += d * 0.9;
+    }
+  } catch (e) {}
+}
 function snd(kind: any) {
   if (!SND.on) return;
   try {
@@ -17635,8 +17661,9 @@ function showMilestone() {
   el.classList.toggle('rw-loss', !!e.loss);
   const seal =
     e.k === 'round' ? milestoneSeal('funding') : e.k === 'acq' || e.k === 'merge' ? milestoneSeal('acquisition') : '';
-  el.innerHTML = `<div class="cbn"><div role="status">${feature ? `<div class="rw-award-city" aria-hidden="true">${cityArt(S.city, 2, Math.max(1, S.b?.find((b: any) => b.t === 'hq')?.lvl || 1), false, []).replaceAll('rw-', 'award-city-')}${launchLights(2)}</div>` : ''}${firstSale ? '<div class="rw-paid-mark">Paid · 001</div>' : seal || awardArt(e.k)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub || '')}</div>${feature ? awardTrail() : ''}${firstSale ? '<div class="rw-buyer-quote">“' + esc(S.firstOrder.reply) + '”</div>' : feature && chapterMemory() ? '<div class="rw-buyer-quote">' + esc(chapterMemory()) + '</div>' : ''}</div><button class="skip-celeb" type="button">Continue</button></div>`;
+  el.innerHTML = `<div class="cbn"><div role="status">${feature ? `<div class="rw-award-city" aria-hidden="true">${cityArt(S.city, 2, Math.max(1, S.b?.find((b: any) => b.t === 'hq')?.lvl || 1), false, []).replaceAll('rw-', 'award-city-')}${launchLights(2)}</div>` : ''}${firstSale ? '<div class="rw-paid-mark">Paid · 001</div>' : seal || awardArt(e.k)}${milestoneScene(e.k, milestoneFacts(S), esc)}<div class="cbt">${esc(e.title)}</div><div class="cbs">${esc(e.sub || '')}</div>${feature ? awardTrail() : ''}${firstSale ? '<div class="rw-buyer-quote">“' + esc(S.firstOrder.reply) + '”</div>' : feature && chapterMemory() ? '<div class="rw-buyer-quote">' + esc(chapterMemory()) + '</div>' : ''}</div><button class="skip-celeb" type="button">Continue</button></div>`;
   el.classList.add('on');
+  playNotes(tune(e.k));
   /* It sits over the page, often over the answers. As it goes, its place takes no taps for a moment, so a tap meant for
      Continue never lands on the choice behind it. */
   const finish = () => {
@@ -17675,7 +17702,14 @@ function celebrate(e: Milestone) {
   showMilestone();
 }
 function play(evs: any) {
+  /* a milestone's own tune plays when its banner comes up (milestone-score.ts), so the sound sent with it is dropped */
+  let scored = false;
   awardBatch(evs || []).forEach((e: any) => {
+    if (e.t === 'snd' && scored && (e.k === 'win' || e.k === 'bad')) {
+      scored = false;
+      return;
+    }
+    if (e.t === 'celebrate') scored = true;
     if (e.t === 'toast') toast(e.m);
     else if (e.t === 'snd') snd(e.k);
     else if (e.t === 'confetti') {
