@@ -2,11 +2,11 @@
    words are in ../priority.ts. A department that has not been told anything changes nothing. */
 import { S } from '../state.ts';
 import * as P from '../priority.ts';
-import { bname, clamp, log, no, st } from '../core.ts';
+import { bname, clamp, log, moneyLead, no, st } from '../core.ts';
 
 const building = (t: string) => (S.b || []).some((b: any) => b.t === t && b.lvl > 0);
 /** There is somebody to tell: the academy or the marketing building stands, or there is a finance person. */
-const open = (t: P.Dept): boolean => S.phase === 'hq' && (t === 'fin' ? st('cfo') + st('fin') > 0 : building(t));
+const open = (t: P.Dept): boolean => S.phase === 'hq' && (t === 'fin' ? st('fin') > 0 || moneyLead() : building(t));
 export const prioWorth = (what: P.What): number => (S.prio ? P.worth(what, S.prio, S.mi || 0, open) : 1);
 
 /** What somebody learns in a month, in whole points: half a point comes every other month. */

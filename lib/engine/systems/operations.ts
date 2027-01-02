@@ -37,6 +37,7 @@ import {
   st,
   sum,
   toast,
+  moneyLead,
 } from '../core.ts';
 
 /*
@@ -159,7 +160,7 @@ export function delegateMonth() {
     leads.push({ d, m });
   }
   if (!leads.length) return;
-  const floor = Math.max(0, burn(), st('cfo') && S.financeFloor ? netBurn() * S.financeFloor : 0);
+  const floor = Math.max(0, burn(), moneyLead() && S.financeFloor ? netBurn() * S.financeFloor : 0);
   const reserve = S.cash - floor;
   const strict = cfoLimit(reserve);
   const options = (industryInfo()?.options || []).filter(

@@ -147,7 +147,7 @@ test('nobody you have not hired talks to you: money advice comes from your accou
   E.bindView(s);
   assert.match(E.advisor(), /CA|accountant/);
   s.staff.fin = 1; assert.equal(E.advisor(), 'Your finance lead');
-  s.staff.cfo = 1; assert.equal(E.advisor(), 'Your CFO');
+  s.staff.cfo = 1; assert.equal(E.advisor(), 'Your finance head');
   // a forecast without finance staff only shows your current course
   s.staff = { ...s.staff, cfo: 0, fin: 0 };
   const f = E.forecast(E.publicState(s), { months: 6, runs: 2, plans: false });

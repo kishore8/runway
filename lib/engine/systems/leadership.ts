@@ -23,6 +23,13 @@ function sitting(month: number): (L.Sitting & { p: any; post: Post })[] {
     return p && month >= post.from && (p.trust ?? 50) >= 40 ? [{ key: r.key, want: wants(p), trust: p.trust ?? 50, months: Math.max(0, month - post.from), p, post }] : [];
   });
 }
+/** Somebody is at work as CFO: what investors pay more for (finM), and who the founder hears about money from. */
+export const cfoAtWork = (): any => (S?.phase === 'hq' && S.ppl && (S.mandates?.cfo || S.mandate?.key === 'cfo') ? sitting(S.mi || 0).find((x) => x.key === 'cfo')?.p || null : null);
+/** The title somebody goes by: the seat they are at work in, the one they take next month beside their job, or ''. */
+export function seatTitle(p: any, job: string): string {
+  const post = p && Object.values(posts()).find((x) => x.pid === p.id), r = post && L.seatRule(post.key);
+  return !r ? '' : S.mi >= post.from ? r.title : p.exec ? `${r.title} from next month` : `${job}, ${r.title} from next month`;
+}
 /** Pay of the people brought in from outside, a month. In payroll() (core.ts). */
 export const execPay = () => (S.ppl || []).reduce((n: number, p: any) => n + (p.exec && !p.gone ? p.pay || 0 : 0), 0);
 export const execs = () => (S.ppl || []).filter((p: any) => p.exec && !p.gone).length;
@@ -39,6 +46,8 @@ function lineOf(x: L.Part, rev: number): string {
 
 /** Once a month, for the month that has just closed. */
 export function tableMonth() {
+  /* the CFO of the older rules has gone: the next finance head is one under the rules of today (save-format.ts, 2) */
+  if (S.cfoWas && !(S.staff?.cfo > 0) && !(S.pend || []).some((p: any) => p.r === 'cfo')) delete S.cfoWas;
   if (S.phase !== 'hq' || !Object.keys(posts()).length) return;
   S.mandates = posts();
   delete S.mandate;
@@ -147,6 +156,9 @@ export function tableInfo() {
           ? { pid: p.id, n: p.n, out: !!p.exec, pay: p.exec ? p.pay || 0 : 0, trust: Math.round(p.trust ?? 50), started: S.mi >= post.from, months, said: said(wants(p), p.id), want: months >= L.KNOWN ? L.PLAIN[wants(p)] : '', note: post.note || '', did: post.did || '', works: (p.trust ?? 50) >= 40, budget: post.budget }
           : null,
         inside: p || !open ? [] : (S.ppl || []).filter((x: any) => fits(x, r)).map((x: any) => ({ pid: x.id, n: x.n, role: rn(x.role), trust: Math.round(x.trust ?? 50), said: said(wants(x), x.id), lock: jobLock(x) })),
+        /* the right job and not ready yet: said, so an empty seat is never a riddle */
+        soon: p ? [] : (S.ppl || []).filter((x: any) => mayGrow(x, r) && (!open || !fits(x, r))).map((x: any) => ({ n: x.n, role: rn(x.role), trust: Math.round(x.trust ?? 50), xp: x.xp || 0 })),
+        was: !p && r.key === 'cfo' && !!S.cfoWas && S.staff?.cfo > 0,
         outside: p || !open ? [] : candidates(r).map(({ want, ...c }) => ({ ...c, ok: S.cash - c.fee >= Math.max(0, netBurn()) })),
       };
     }),
@@ -157,7 +169,8 @@ export function tableInfo() {
     same: t.length >= 2 && t.every((s) => s.want === t[0].want && s.months >= L.KNOWN),
   };
 }
-const fits = (p: any, r: L.SeatRule) => !p.gone && !p.exec && p.role !== 'cofounder' && r.roles.includes(p.role) && (p.trust ?? 50) >= 60 && (p.xp || 0) >= 6;
+const mayGrow = (p: any, r: L.SeatRule) => !p.gone && !p.exec && p.role !== 'cofounder' && r.roles.includes(p.role);
+const fits = (p: any, r: L.SeatRule) => mayGrow(p, r) && (p.trust ?? 50) >= L.READY.trust && (p.xp || 0) >= L.READY.xp;
 
 /** One move at the table.
     { t: seat, id: person } promotes, { t: seat, i: 0 or 1, k: quarter } hires from outside, { t: seat } empties it,

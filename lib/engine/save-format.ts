@@ -32,6 +32,13 @@ export const MIGRATIONS: Migration[] = [
       if ('mrrPct' in s) delete s.mrrPct;
     },
   },
+  {
+    to: 2,
+    what: 'A company that had already hired (or was waiting for) the CFO of the older rules keeps what it was hired for, +20% on its valuation, for as long as that person stays. Since then the job is called finance head and the +20% belongs to whoever sits in the CFO seat.',
+    up(s) {
+      if (s.staff?.cfo > 0 || (Array.isArray(s.pend) && s.pend.some((p: any) => p?.r === 'cfo'))) s.cfoWas = 1;
+    },
+  },
 ];
 
 /** The format this code writes. */

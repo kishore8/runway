@@ -1794,7 +1794,12 @@ const ROLES: any = {
   mkt: { n: 'Marketer', sal: 80000, d: '+25% leads and +8 attack power each' },
   sup: { n: 'Support agent', sal: 35000, d: 'Each one keeps about 4,000 customers from leaving' },
   law: { n: 'Lawyer', sal: 160000, d: '+12 defence each' },
-  cfo: { n: 'CFO', sal: 350000, d: '+20% valuation in every pitch. One per company', max: 1 },
+  cfo: {
+    n: 'Finance head',
+    sal: 350000,
+    d: 'Runs a two-year forecast, keeps marketing inside a cash target and brings one more investor to each round. Can be promoted to CFO. One per company',
+    max: 1,
+  },
   pm: { n: 'Product manager', sal: 150000, d: 'Product strength +6% each. Up to 3', max: 3 },
   des: { n: 'Designer', sal: 95000, d: '+12% marketing output each. Up to 3', max: 3 },
   ops: { n: 'Operations lead', sal: 90000, d: 'Cuts running costs by 3% each. Up to 4', max: 4 },
@@ -2709,7 +2714,7 @@ function needs() {
       why: 'Regulators decide whether you exist, and nobody here can answer their letters.',
       w: 5,
     });
-  if (heads() >= 15 && !st('fin') && !st('cfo'))
+  if (heads() >= 15 && !st('fin') && !moneyLead())
     out.push({
       k: 'r',
       t: 'fin',
@@ -3230,7 +3235,11 @@ export function payrollInfo(state?: any) {
     people: heads() + execs() + sn,
   };
 }
-const finM = () => (st('cfo') ? 1.2 : 1) * (1 + 0.025 * st('fin')) * clim().fm * prioWorth('raise');
+/* somebody runs the money: a finance head on the payroll, or a CFO in the seat */
+export const moneyLead = () => st('cfo') > 0 || !!cfoAtWork();
+/* investors pay more for a company with a CFO: whoever sits in the seat, or the CFO hired under the older rules */
+const finM = () =>
+  (cfoAtWork() || (S.cfoWas && st('cfo')) ? 1.2 : 1) * (1 + 0.025 * st('fin')) * clim().fm * prioWorth('raise');
 const hireCost = (r: any, extra = 0) =>
   Math.round(
     roleSal(r) *
@@ -10485,7 +10494,7 @@ export function companyNow() {
     revenue: T(() => Math.round(mrr()), 0),
     burn: T(() => Math.round(netBurn()), 0),
     cities: (S.cities || []).length,
-    finance: st('fin') + st('cfo'),
+    finance: st('fin') + st('cfo') + (cfoAtWork()?.exec ? 1 : 0),
   };
 }
 function cxNow(): any {
@@ -12254,7 +12263,7 @@ function fitScore(x: any) {
     (S.boardConf || 0) / 2 -
     crowd() * 10 +
     (x.warm ? 15 : 0) +
-    (st('cfo') ? 5 : 0) +
+    (moneyLead() ? 5 : 0) +
     (perk(8) ? 6 : 0) +
     (x.bonus || 0);
   if (bm != null) s -= Math.max(0, Math.min(15, (bm - 2) * 5));
@@ -12350,7 +12359,7 @@ function raiseDeck__(i: any) {
     lead: LEADS[i][0],
     story: story?.s || 0,
     slide: story?.l || LEADS[i][1],
-    intros: 1 + Math.floor(S.hype / 35) + (S.flags.meera === 'investor' ? 1 : 0) + (st('cfo') ? 1 : 0),
+    intros: 1 + Math.floor(S.hype / 35) + (S.flags.meera === 'investor' ? 1 : 0) + (moneyLead() ? 1 : 0),
     inv: ids.map((id) => ({ id, st: 'new', at: 0, warm: 0 })),
     sheets: [],
     dd: null,
@@ -13057,15 +13066,16 @@ export function financeOrder() {
   const months = S.financeFloor || 0,
     budget = lev().budget;
   const room = months ? Math.floor((S.cash / months - (netBurn() - budget)) / 1000) * 1000 : budget;
-  return { months, budget, limit: Math.max(0, Math.min(budget, room)), active: st('cfo') > 0, short: room < 0 };
+  return { months, budget, limit: Math.max(0, Math.min(budget, room)), active: moneyLead(), short: room < 0 };
 }
 function reviewFinanceOrder() {
-  if (!S.financeFloor || !st('cfo') || S.phase !== 'hq') return;
+  if (!S.financeFloor || !moneyLead() || S.phase !== 'hq') return;
   const o = financeOrder();
   if (o.limit >= o.budget) return;
   lev().budget = o.limit;
   S.financeNote =
-    'CFO reduced monthly marketing from ' +
+    advisor() +
+    ' reduced monthly marketing from ' +
     money(o.budget) +
     ' to ' +
     money(o.limit) +
@@ -13076,11 +13086,11 @@ function reviewFinanceOrder() {
   log(S.financeNote);
 }
 function financeRule(a: any) {
-  if (S.phase !== 'hq' || ![0, 6, 12, 18].includes(a.p) || (!st('cfo') && a.p !== 0)) return 'unavailable';
+  if (S.phase !== 'hq' || ![0, 6, 12, 18].includes(a.p) || (!moneyLead() && a.p !== 0)) return 'unavailable';
   S.financeFloor = a.p;
   delete S.financeNote;
   reviewFinanceOrder();
-  toast(S.financeNote || (a.p ? 'CFO runway target updated.' : 'Manual spending restored.'));
+  toast(S.financeNote || (a.p ? 'Runway target updated.' : 'Manual spending restored.'));
 }
 function setLevers(a: any) {
   if (S.adMonth) S.adMonth.refresh = 0;
@@ -16955,7 +16965,15 @@ export function hireLabel(r: any) {
     : `Hire a${/^[aeiou]/i.test(n) && n !== n0.toUpperCase() ? 'n' : ''} ${n}`;
 }
 const advisor = () =>
-  st('cfo') ? 'Your CFO' : st('fin') ? 'Your finance lead' : CTRY === 'in' ? 'Your CA' : 'Your accountant';
+  cfoAtWork()
+    ? 'Your CFO'
+    : st('cfo')
+      ? 'Your finance head'
+      : st('fin')
+        ? 'Your finance lead'
+        : CTRY === 'in'
+          ? 'Your CA'
+          : 'Your accountant';
 const LESSON_FOR = { broke: 'cash', burnout: 'rest', ousted: 'board' };
 const les = (k: any) => !!(S.les && S.les.includes(k));
 /** Words that depend on how the founder started, filled in when an event or outcome is shown. */
@@ -17201,7 +17219,7 @@ function laterStep() {
         share: mShare(),
         mi: S.mi || 0,
         heads: heads(),
-        finLead: st('fin') + st('cfo') > 0,
+        finLead: st('fin') > 0 || moneyLead(),
         cash: S.cash,
         rivalStr: S.rival ? S.rival.str : 0.5,
         winter: !!(S.clim && S.clim.k === 'winter'),
@@ -17867,7 +17885,7 @@ export function sayGoodbye(p: any) {
     left = S.lastDefection && S.lastDefection.n === p.n && S.lastDefection.mi === mi ? S.lastDefection.rival : null;
   const f = Farewell.farewell({
     name: p.n,
-    roleName: p.role === 'cofounder' ? 'Co-founder' : p.exec || rn(p.role),
+    roleName: personTitle(p),
     company: S.co,
     joinedMi: p.mi ?? mi,
     nowMi: mi,
@@ -18126,7 +18144,7 @@ export function peopleInfo(state?: any) {
       id: p.id,
       n: p.n,
       role: p.role,
-      roleName: p.role === 'cofounder' ? 'Co-founder' : p.exec || rn(p.role),
+      roleName: personTitle(p),
       bond: p.role === 'cofounder' ? Bond.LINE[Bond.stance(p.trust ?? 60)] : '',
       tr: p.tr,
       trust: Math.round(p.trust ?? 50),
@@ -18329,7 +18347,7 @@ import { learns, prioAct, prioMonth, prioWorth } from './systems/priority.ts';
 import { fileMonth } from './systems/rival-file.ts';
 import { pactAct, pactMonth, pactWorth, rivalEar, rivalPrice } from './systems/rivalry.ts';
 import { succMonth, succOpts, takeOver } from './systems/succession.ts';
-import { execPay, execs, seat, tableMonth } from './systems/leadership.ts';
+import { cfoAtWork, execPay, execs, seat, seatTitle, tableMonth } from './systems/leadership.ts';
 export { tableInfo } from './systems/leadership.ts';
 import {
   delegate,
@@ -21225,6 +21243,9 @@ export const nm = (t: string) => {
   const o = nameMap(t);
   return S && S.cofG && S.cofG !== 'f' && typeof o === 'string' ? cofLines(o, S.cofG) : o;
 };
+/** What an employee is called on every screen: the seat they hold, or their job. */
+export const personTitle = (p: any): string =>
+  p.role === 'cofounder' ? 'Co-founder' : seatTitle(p, rn(p.role)) || p.exec || rn(p.role);
 /** What someone is to you, as a label under their name. The co-founder-to-be depends on how your story starts (a classmate, a colleague...). */
 export function castRole(state: any, id: any) {
   if (id === 'priya' && state) {
@@ -22068,6 +22089,7 @@ export {
 };
 applyPack('in');
 export const _test = {
+  finM,
   // the two cards that offer the founder a way out, for tests/no-win-labels.test.ts
   longStep,
   plateauEvent,

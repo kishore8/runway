@@ -6,6 +6,8 @@
  * cost and what they say. What they want is not written beside them (docs/hard-choices.md): it is for the founder to
  * hear, and it becomes plain after three months. Words and layout only. Styles: `.ltable` in app/monsoon.css.
  */
+import { READY } from '../engine/leadership.ts';
+
 type Kit = { esc: (s: any) => string; money: (n: number) => string; /** this button has been pressed once and waits for the second press */ armed: (k: string) => boolean };
 const months = (n: number) => `${n} month${n === 1 ? '' : 's'}`;
 
@@ -19,10 +21,13 @@ function holder(s: any, { esc, money, armed }: Kit, extra: string): string {
   ${h.did ? `<p>Last month: ${esc(h.did)}</p>` : ''}${h.note ? `<p class="muted">${esc(h.note)}</p>` : ''}${extra}
   <button type="button" class="btn alt sm" data-act="seatEmpty" data-v="${s.key}">${armed('unseat:' + s.key) ? 'Press again to confirm' : h.out ? `Let ${esc(h.n)} go · ${money(h.pay)}` : `Take ${esc(h.n)} out of the seat`}</button>`;
 }
+/** Why somebody with the right job cannot take the seat yet. */
+export const notReady = (p: any): string => `${p.n}, ${String(p.role).toLowerCase()}, is not ready for it: trust ${p.trust} of ${READY.trust}, ${p.xp} of ${READY.xp} XP.`;
 function empty(s: any, { esc, money, armed }: Kit): string {
   const inside = s.inside.map((p: any) => `<div class="lt-cand"><p class="lt-who"><b>${esc(p.n)}</b> <span>${esc(p.role)} · trust ${p.trust}</span></p><p class="lt-said">“${esc(p.said)}”</p>${p.lock ? `<small class="muted">${esc(p.lock)}</small>` : `<button type="button" class="btn alt sm" data-act="seatIn" data-v="${s.key}|${esc(p.pid)}">Promote ${esc(p.n)}</button>`}</div>`).join('');
   const outside = s.outside.map((c: any) => `<div class="lt-cand"><p class="lt-who"><b>${esc(c.n)}</b> <span>last at ${esc(c.past)}</span></p><p class="lt-said">“${esc(c.said)}”</p><button type="button" class="btn alt sm" data-act="seatOut" data-v="${s.key}|${c.i}|${c.q % 100}" ${c.ok ? '' : 'disabled'}>${armed(`seat:${s.key}|${c.i}|${c.q % 100}`) ? 'Press again to confirm' : `Bring in ${esc(c.n)} · ${money(c.fee)}, then ${money(c.pay)} a month`}</button></div>`).join('');
-  return `<details class="lt-fill" data-lesson="seat-${s.key}"><summary>Nobody. You cover it yourself. <u>See who could take it</u></summary>${inside}${outside}</details>`;
+  const soon = (s.soon || []).map((p: any) => `<p class="muted">${esc(notReady(p))}</p>`).join('');
+  return `<details class="lt-fill" data-lesson="seat-${s.key}"><summary>Nobody. You cover it yourself. <u>See who could take it</u></summary>${s.was ? '<p class="muted">Investors count your finance head as your CFO, as they did when you hired them.</p>' : ''}${inside}${soon}${outside}</details>`;
 }
 /** The quarrels: who, how far it has gone, and the two things a founder can do about it once a month. */
 function rows(v: any, { esc }: Kit): string {
@@ -40,5 +45,5 @@ export function leadershipTable(v: any, k: Kit, extra: (key: string) => string =
   return `<section class="ltable"><h3>Your leadership team</h3><p class="muted">${sat ? `${sat} of ${open.length} open seats filled.` : 'Nobody yet.'} Everyone who sits here believes the company is for something, and judges you by what it does.</p>
   ${rows(v, k)}${v.same ? '<p class="lt-same">Your meetings are short. Everybody agrees with everybody.</p>' : ''}
   ${open.map((s: any) => `<article class="lt-seat"><header><b>${esc(s.title)}</b><span>${esc(s.name)}</span></header>${s.holder ? holder(s, k, extra(s.key)) : empty(s, k)}</article>`).join('')}
-  ${later.length ? `<p class="muted">${later.map((s: any) => `${esc(s.title)} opens with level ${s.opens} of your headquarters`).join('. ')}.</p>` : ''}</section>`;
+  ${later.length ? `<p class="muted">${later.map((s: any) => `${esc(s.title)} opens with level ${s.opens} of your headquarters${s.key === 'cfo' && s.soon?.length ? `. Until then ${esc(s.soon[0].n)} looks after the money as ${esc(String(s.soon[0].role).toLowerCase())}` : ''}`).join('. ')}.</p>` : ''}</section>`;
 }
