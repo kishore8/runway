@@ -27,8 +27,8 @@ export type Player = (typeof PLAYERS)[number];
 /** Where the owner wants each to land: wins in a hundred games. */
 export const TARGET: Record<Player, [number, number]> = { random: [3, 5], average: [10, 15], skilled: [25, 35] };
 const DIR = process.env.WIN_RATES_DIR || '/tmp/win-rates';
-// WIN_RATES_ENERGY=1: the founder's energy and the team's morale as two numbers (lib/engine/energy.ts, docs/energy-and-morale.md)
-if (process.env.WIN_RATES_ENERGY === '1') (E as any).setEnergyOn(true);
+// WIN_RATES_ENERGY=0: one number for the founder's energy and the team's morale, as before 2 January 2027 (lib/engine/energy.ts, docs/energy-and-morale.md)
+if (process.env.WIN_RATES_ENERGY === '0') (E as any).setEnergyOn(false);
 function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /** One whole game. */

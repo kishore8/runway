@@ -14730,7 +14730,11 @@ function partnerTermsHTML(p: any) {
           Math.round(S.morale) +
           ' / 50 or higher.'
       : a.stage === 'earned'
-        ? 'Through ' + esc(dstr(a.until)) + ' · At 55+ trust, will cover one shift if morale drops to 25 or below.'
+        ? 'Through ' +
+          esc(dstr(a.until)) +
+          ' · At 55+ trust, will cover one shift if ' +
+          (E.energyInfo()?.two ? 'your energy' : 'morale') +
+          ' drops to 25 or below.'
         : a.stage === 'expired'
           ? 'The year passed without using the extra shift.'
           : esc(a.line || '');
@@ -16286,6 +16290,7 @@ const GLIVE: any = {
   equity: () => `You own ${S.own}% of ${S.co}.`,
   dilution: () => `You own ${S.own}% today.`,
   hype: () => `Your hype is ${Math.round(S.hype)} out of 100.`,
+  energy: () => `Yours is ${Math.round(E.energyInfo()?.you ?? S.morale)} out of 100.`,
   morale: () => `Your team morale is ${Math.round(S.morale)} out of 100.`,
   users: () => `You have ${fmt(S.users)}.`,
   mom: () => `Yours is ${pctS(mom()) || 'not available yet'}.`,
@@ -16524,7 +16529,7 @@ function referralCard(compact = false) {
       ? `<small>${esc(q.name)} leads · ${q.good}/${q.months} good months · Next review at close</small>`
       : `<div class="rw-chain-actions">
   ${lead ? `<button class="btn sm" data-act="referralStart" data-v="${esc(key + lead.id)}" ${lead.trust < 55 ? 'disabled' : ''}>${esc(lead.name)} · ${lead.trust < 55 ? 'Needs 55 trust (' + lead.trust + '/55)' : 'Leads it'}</button>` : ''}
-  <button class="btn alt sm" data-act="referralStart" data-v="${key}founder" ${S.morale <= 5 ? 'disabled' : ''}>Lead it yourself</button></div>`;
+  <button class="btn alt sm" data-act="referralStart" data-v="${key}founder" ${(E.energyInfo()?.you ?? S.morale) <= 5 ? 'disabled' : ''}>Lead it yourself</button></div>`;
   return `<section class="rw-chain">${heading}<b>${esc(title)} · ${fmt(q.target)} new customers</b>
   <p>Keep service at ${q.minHealth}+ for ${q.months} monthly closes and leave ${fmt(q.target)} places free. Miss a month and progress pauses.</p>
   <p>Service ${q.health}/100 · ${fmt(q.free)} places free · Banner ${q.stage + 1} of 3</p>

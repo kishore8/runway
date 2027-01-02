@@ -45,8 +45,8 @@ export let SHOCK_P = 16;
 export let INV_YEARS = 6;
 /** A switch for balance runs and tests: off, caution and lost bets cost nothing extra. */
 export let NERVE_ON = true;
-/** The founder's energy and the team's morale as two numbers (energy.ts). Off: a measurement, not yet in the game. */
-export let ENERGY_ON = false;
+/** The founder's energy and the team's morale as two numbers (energy.ts), on since 2 January 2027. Off: one number for both, as before. */
+export let ENERGY_ON = true;
 export const setENERGY_ON = (v: boolean) => (ENERGY_ON = v);
 /** The option being carried out, in words: whose morale it moves. */
 export let DEED: [string, string] | null = null;

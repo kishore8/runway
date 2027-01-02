@@ -1,6 +1,6 @@
 # Your energy and the team's morale: plan and measurement
 
-2 January 2027. Status: **built, engine and screens, switched off.** Nothing in the game has changed. The owner decides after seeing the numbers below.
+2 January 2027. Status: **on since 2 January 2027**, on the owner's word after seeing the numbers and the screens. `ENERGY_ON` in `lib/engine/state.ts` turns it off again.
 
 ## The problem
 
@@ -46,13 +46,14 @@ The kinds of choice that moved morale most in 30 whole games were read one by on
 
 ## The screens
 
-`lib/client/energy-screen.ts`. To see them: the test page with `?energy=1` (`tests/ui/build.sh`).
+`lib/client/energy-screen.ts`. To see them: the test page (`tests/ui/build.sh`).
 
 - Main screen: a slim strip, one bar in the garage, two on the campus. At the bottom it turns red and counts the months left. Tapping it goes to the bars on the Company page.
 - Company page: each bar with where it is heading, what holds it down, and last month cause by cause.
 - Above a decision: both numbers. After it: whose number moved. Before it nothing is said, as with every option.
 
-## If yes
+## When it was switched on
 
-1. Glossary entries for the two, and the help text.
-2. Turn the switch on (`ENERGY_ON` in `lib/engine/state.ts`). A saved company starts both numbers at today's morale by itself.
+- What the founder does to rest (an evening off, life outside work, the co-founder's extra shift, leading the referrals) was written for the one number. It now runs on the founder's own energy. Time off at the office, going home for dinner and working the weekend move both.
+- The glossary explains "Your energy".
+- A saved company starts both numbers at its morale. Nothing else in the save changes, and if the switch is turned off the extra number is dropped.

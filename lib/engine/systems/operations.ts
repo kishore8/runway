@@ -38,6 +38,7 @@ import {
   sum,
   toast,
   moneyLead,
+  youToo,
 } from '../core.ts';
 
 /*
@@ -50,6 +51,7 @@ export function yearInfo() {
 }
 export function yearAct(a: any) {
   if (S.phase !== 'hq' || !S.clim) return 'challenge unavailable';
+  const before = S.morale;
   const err = Year.choose(S, a, mrr(), (fee) => {
     if (fee > S.cash || !cashKeep(fee)) return false;
     S.cash -= OUT(fee, 'op', 'Local showcase');
@@ -57,6 +59,7 @@ export function yearAct(a: any) {
     return true;
   });
   if (err) return no(err);
+  youToo(S.morale - before, a.id === 'rush' ? 'A weekend worked' : 'Home for dinner');
   log(S.founderYear.last);
 }
 export function yearStep() {

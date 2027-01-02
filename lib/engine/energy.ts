@@ -12,7 +12,7 @@
  * `shareOf` decides whose a change is: a list made by hand for the choices that matter most, and the words of the option
  * for the rest (docs/energy-and-morale.md).
  *
- * Pure: no state, no dice. OFF by default: ENERGY_ON in state.ts.
+ * Pure: no state, no dice. The switch is ENERGY_ON in state.ts.
  */
 export type Share = 'you' | 'team' | 'both';
 /** What the founder does with their own hands, nights and weekends. */
