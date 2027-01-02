@@ -11,7 +11,7 @@ import { M, S, setM } from '../state.ts';
 import * as R from '../race.ts';
 import * as Home from '../home-ground.ts';
 import { CITIES, MOVES, PLAYS, districtOf, has, order, receipt, type Play } from '../turf.ts';
-import { GOALS, OUT, U, burn, clamp, climH, emit, log, mQual, mom, money, mrr, news, opsNow, rng, snd, stat, toast } from '../core.ts';
+import { GOALS, OUT, U, burn, clamp, climH, emit, log, mQual, mom, money, mood, mrr, news, opsNow, rng, snd, stat, toast } from '../core.ts';
 import { celebrate } from './cast.ts';
 
 export const racing = () => !!S.race && S.phase === 'garage' && !!S.out && S.cash >= 0 && S.morale > 0;
@@ -161,7 +161,7 @@ export function raceAnswer(id: any) {
   const o = R.answer(r, p, won, rng);
   const told = (S.race as R.Race).last;
   if (told) told.why = (p === 'hold' ? 'You rested.' : receipt(score, mv, false, openingMove(mv).n)) + (street ? ' ' + street + '.' : '');
-  S.morale = clamp(S.morale + g.morale);
+  mood(g.morale, g.n);
   S.hype = clamp(S.hype + (p === 'loud' ? (won ? g.hype : -g.hype) : 0));
   if (o.users) S.users = Math.max(1, Math.round(S.users * (1 + o.users / 100)));
   contest(p === 'hold' ? null : won);
