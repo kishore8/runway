@@ -4921,6 +4921,12 @@ function moraleStep() {
   if (!S.clim || S.phase !== 'hq') return;
   energyMonth();
   if (twoOfUs() && S.lowE >= Energy.MONTHS) return end('burnout');
+  if (twoOfUs() && S.lowE === Energy.WARN)
+    inboxAdd({
+      title: 'You are running on empty',
+      from: S.flags && S.flags.priya === 'cofounder' ? 'Your co-founder' : 'Your closest colleague',
+      text: 'Three months now. You are not sleeping, and you read the same email four times. The company can spare you for a week. It cannot spare you for good.',
+    });
   if (S.morale > 12) {
     S.lowM = 0;
     return;
@@ -4932,7 +4938,7 @@ function moraleStep() {
     inboxAdd({
       title: 'People are quitting',
       from: 'Your team',
-      text: 'Morale has been at rock bottom for three months. About one in eight people resigned this month, and the rest are updating their CVs. Rest, raises, an HR lead or a break room would help.',
+      text: `Morale has been at rock bottom for three months. About one in eight people resigned this month, and the rest are updating their CVs. ${twoOfUs() ? 'Raises' : 'Rest, raises'}, an HR lead or a break room would help.`,
     });
     log('Morale at rock bottom: about one in eight people resigned.', 'bad');
   } else if (twoOfUs()) {

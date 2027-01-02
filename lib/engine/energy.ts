@@ -1,16 +1,16 @@
 /*
  * Two people can be tired in a company: the founder, and the team.
  *
- * Until now one number, morale, was both. Alone in the garage that is right: there is only the founder, and the number is
- * their own energy. From the first person who joins, the founder's energy is a number of its own (`en` in the save) and
- * morale is the team's. They start equal and go their own ways.
+ * Until now one number, morale, was both. In the garage that is right: one room, one mood, and the number is the
+ * founder's own energy. From the first day on the campus the founder's energy is a number of its own (`en` in the save)
+ * and morale is the team's. They start equal and go their own ways.
  *
  *   energy   falls when the founder does it themselves, when cash is short and when calls go wrong; comes back with rest and
  *            with people who carry part of the company. Empty: the founder burns out, and the game ends.
  *   morale   the team's. At the bottom people leave; the founder is still standing.
  *
- * `shareOf` decides whose a change is, from the words of the option. It is a rule for the first measurement, not the last
- * word on 1,300 options (docs/energy-and-morale.md).
+ * `shareOf` decides whose a change is: a list made by hand for the choices that matter most, and the words of the option
+ * for the rest (docs/energy-and-morale.md).
  *
  * Pure: no state, no dice. OFF by default: ENERGY_ON in state.ts.
  */
@@ -57,10 +57,10 @@ export function divide(by: number, s: Share): { you: number; team: number } {
 
 /** Where energy settles if nothing else happens, 0 to 100. `stress` is the game's own reading of the founder (stressNow). */
 export type Load = { stress: number; cofounder: boolean; /** people who carry a part: seats, city leads, somebody in charge */ carried: number; cities: number };
-export const energyRest = (l: Load) => Math.max(5, Math.min(85, 64 - 0.5 * l.stress + (l.cofounder ? 5 : 0) + Math.min(15, 4 * l.carried) - Math.min(12, 4 * Math.max(0, l.cities - 1))));
+export const energyRest = (l: Load) => Math.max(5, Math.min(85, 62 - 0.5 * l.stress + (l.cofounder ? 5 : 0) + Math.min(15, 4 * l.carried) - Math.min(14, 4 * Math.max(0, l.cities - 1))));
 /** A month on the campus: a fifth of the way to where it settles, as morale does. */
 export const energyMonth = (now: number, l: Load) => now + (energyRest(l) - now) * 0.18;
 /** A worn-out founder decides slowly: no difference from 45 up, an eighth slower at nothing. */
 export const pace = (en: number) => (en >= 45 ? 1 : 0.875 + (0.125 * Math.max(0, en)) / 45);
-/** Energy at which a founder is at the bottom, and how many months there end the game. */
-export const BOTTOM = 12, MONTHS = 9;
+/** Energy at which a founder is at the bottom, how many months there end the game, and after how many somebody says so. */
+export const BOTTOM = 15, MONTHS = 7, WARN = 3;
