@@ -19,7 +19,30 @@ export type Share = 'you' | 'team' | 'both';
 const YOU = /\byourself\b|\bpersonally\b|\bin person\b|\byou (work|stay up|stay late|drive|ride|fly|write|sleep|answer|call|visit|deliver|cook|pack|spend|sit|stand|teach|rest|go home|take (a|the) (breath|day|week|call|night))\b|\b(your|all) (weekend|night|evening|sunday|holiday|sleep)s?\b|\bsleepless\b|\bpast midnight\b|\bat four in the morning\b|\btime off\b|\badvising\b|\bfirst order\b|\binterview alone\b|\bget on a plane\b|\bvisit them\b|\btake the meeting\b/i;
 /** What lands on the people who work here. */
 const TEAM = /\bteams?\b|\bstaff\b|\bemployees?\b|\bpeople\b|\bengineers?\b|\brider|\bsalar(y|ies)\b|\braise\b|\bbonus|\blay ?off|\bhir(e|ed|ing)\b|\bfire[ds]?\b|\bovertime\b|\bdesks?\b|\bESOP\b|\bappraisal|\bcrew\b|\bworkers?\b|\bhandover\b|\bpoaching\b|\bresigns?\b|\bburns? out\b|\bweeks off\b/i;
+/**
+ * Sorted by hand, 2 January 2027: the kinds of choice that moved morale most in thirty whole games, read one by one, where
+ * the words alone gave the wrong answer. Tested on "title | option"; the first that fits decides.
+ *   you    the founder's own hours, money, name and friendships, and everything a board or an investor does to them
+ *   team   what people who work here live with: their jobs, their nights, their rules, what was promised to them
+ *   both   the company's fortunes, and things done to people by the founder's own hand
+ */
+const HAND: [RegExp, Share][] = [
+  /* both hands in it */
+  [/Founders skip salary|Let a third of the team go|^You snapped at someone|cover for her|every new joiner|counter-offer to keep|^Bills and salaries paid late/, 'both'],
+  /* boards, investors and the cap table: nobody else is in that room */
+  [/^(Quarterly board meeting|The board wants)[^|]*\| *(?!.*(hiring|overdue))/, 'you'],
+  [/bridge from your investors|^Runway check[^|]*\| *Ask an angel|^An early investor offers|^Your first investment offer|^An angel network|^Your mentor offers|proxy battle|^Hard talks with an investor|^What you promised investors|^A quarter below what was promised/, 'you'],
+  /* the founder's own life, money and name */
+  [/^(The co-founder question|Running on fumes|Take a breath|The bank balance is red|The offer comes through|Your anniversary|Your uncle needs|You are sick|The loan payment|The college fees|A freelance lifeline|The big-client demo|The Big Pitch|Laptop stolen|Your old teammate launches|You've barely paid yourself|Your doctor|A collections agent|Your plan with your co-founder)/, 'you'],
+  [/Send it back. unread|small cheque as their first investor|Chase the unpaid bills|They have always paid before|^You read \S+ right|^So that was |^A filing you got right|you dismissed is in court/, 'you'],
+  /* what people who work here live with */
+  [/made .+ an offer|You promised me|[“"]Growth first[”"]|Hold the line for another year|Mean it this time|Everybody has Friday|wants you on the fifth day|Stop half the meetings|Give it the nights|Let them talk|Buy the cheap one again|stop managing|stopped speaking|Somebody always answers|POSH|Robots in every warehouse|all hands on support|Launch now|Drop it. and spend the month|next release forward|Adopt their plan: cut costs|fixed something nobody noticed|is running on empty/, 'team'],
+  [/^(Run|Add|Open|Patch|Release|Introduce|Launch|Assign|Ship|Staff) [^|]*$/, 'team'],
+];
+/** Whose a change is: the hand-made list first, then the words of the option, then of what came of it. */
 export function shareOf(option: string, outcome = '', title = ''): Share {
+  const all = title && title !== option ? `${title} | ${option}` : option, hand = HAND.find(([r]) => r.test(all));
+  if (hand) return hand[1];
   if (YOU.test(option)) return TEAM.test(option) ? 'both' : 'you';
   if (TEAM.test(option)) return 'team';
   const you = YOU.test(outcome), team = TEAM.test(outcome);
