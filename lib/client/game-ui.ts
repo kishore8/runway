@@ -33,11 +33,13 @@ import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
 import { cityMap } from './city-map';
-import { VIEW, hasMap, layout, standBack } from './city-geo';
+import { VIEW, hasMap, layout, standBack, town } from './city-geo';
 import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
 import { facility, siteName } from './facilities';
+import { LINE, PITCH, plotAt, ringEdge } from '../engine/campus-grid';
+import { ASPHALT, aside, streets } from './streets';
 import { moralePage } from './morale-screen';
 import { returned, seen } from './visits';
 import { markSVG } from '../brand-mark';
@@ -407,13 +409,14 @@ const quietToast = (m: any) => {
 const now = () => Date.now() + skew;
 
 /* ---------- 3D world (three.js) ---------- */
-const SP = 2.6,
+/* plots stand in blocks of four with a street round each; SP is from one line of the grid to the next (campus-grid.ts) */
+const SP = LINE,
   OFS = ((GW - 10) / 2) * SP,
   VIEWD0 = (24 + OFS * 1.15) * 1.3,
   VIEWP0 = 0.83,
   tilePos = (i: any) => {
     const l = ((i % PLOT) + PLOT) % PLOT;
-    return [((l % GW) - CEN) * SP, (Math.floor(l / GW) - CEN) * SP];
+    return [plotAt(l % GW, GW), plotAt(Math.floor(l / GW), GW)];
   };
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LOWQ = matchMedia('(max-width: 700px)').matches;
@@ -2936,7 +2939,7 @@ function mkHome() {
     x,
     z,
   ] = tilePos(E.HQI);
-  g.position.set(x + 1.3, 0.22, z + 1.3);
+  g.position.set(x + PITCH / 2, 0.22, z + PITCH / 2);
   g.scale.setScalar(1.5);
   g.userData.land = 'home';
   return g;
@@ -3051,7 +3054,7 @@ function district(c: string, ring: number) {
     return;
   }
   const stone = 0xaaa9ac,
-    asphalt = 0x303949,
+    asphalt = ASPHALT,
     cream = 0xffe6bb,
     ink = 0x253751;
   /* once the city is fought over, every roof and awning wears the colour of whoever holds that district (turf.ts) */
@@ -3195,6 +3198,47 @@ function district(c: string, ring: number) {
     W.wild.add(batch);
   }
 }
+/* the streets between the blocks of the campus, and on into the town (streets.ts), in two batches */
+function layStreets(c: string, owned: number) {
+  const T = THREE,
+    R = W.roadRadius,
+    real = hasMap(c),
+    { boxes, lamps, leaves } = streets({
+      lawn: mixc(lawnOf(c), 0x8d7f5c, 0.09),
+      R,
+      owned,
+      out: real ? town(R) : 0,
+      keep: [[0, -R - 5, 7.5], ...landmarkSpots().map((s) => [...spotAt(s.a, R), CLEAR] as [number, number, number])],
+    });
+  /* warm light on the four corners round headquarters */
+  if (owned >= 1)
+    for (const x of [-LINE, LINE])
+      for (const z of [-LINE, LINE]) {
+        const pool = lampPool(x, z, 1.7);
+        pool.position.y = 0.245;
+        W.wild.add(pool);
+      }
+  for (const list of [boxes, lamps, leaves]) {
+    if (!list.length) continue;
+    const batch = new T.InstancedMesh(
+        list === leaves ? new T.IcosahedronGeometry(1, 0) : new T.BoxGeometry(),
+        list === lamps ? bandMat() : new T.MeshStandardMaterial({ roughness: 0.9 }),
+        list.length,
+      ),
+      m = new T.Matrix4(),
+      col = new T.Color();
+    list.forEach(([x, y, z, w, h, d, k], i) => {
+      batch.setMatrixAt(i, m.makeScale(w, h, d).setPosition(x, y, z));
+      batch.setColorAt(i, col.set(k));
+    });
+    batch.castShadow = list === leaves;
+    batch.receiveShadow = true;
+    W.wild.add(batch);
+  }
+}
+/** Land nobody has built on: rough grass in the city's own tone. */
+const lawnOf = (c: any) =>
+  mixc(W.skin === 'classic' || !W.skin ? 0x7f9762 : (W.skinP || SKIN.classic).ground, CTHF(c).t[0], 0.3);
 function bandMat() {
   if (!W.tex.bandMat) {
     W.tex.bandMat = new THREE.MeshStandardMaterial({ roughness: 0.85, emissive: 0x8f5d24, emissiveIntensity: 0 });
@@ -3290,8 +3334,7 @@ function setWide(on: boolean) {
   W.sun.shadow.normalBias = on ? 0.5 : 0.02;
   W.sun.shadow.bias = on ? -0.002 : -0.0004;
   /* the ground is a few thin sheets on top of each other: from far away they only stay in order when nothing is drawn right in front of the camera */
-  W.nearClip ||= W.cam.near;
-  W.cam.near = on ? 40 : W.nearClip;
+  W.cam.near = on ? 40 : Math.max(0.1, W.dist * 0.06);
   W.cam.far = on ? 1000 : 600;
   W.cam.updateProjectionMatrix();
   W.ground.scale.setScalar(on ? 4 : 1);
@@ -5543,7 +5586,10 @@ function mkWalker(c: any, skin?: string, hair?: string) {
   const span = W.walkSpan || 2,
     xi = GW / 2 - span + rnd(2 * span + 1),
     zi = GW / 2 - span + rnd(2 * span + 1);
-  g.userData = { ...g.userData, xi, zi, nx: xi, nz: zi, t: 1, spd: 0.7 + Math.random() * 0.6 };
+  /* which side of a street they keep to */
+  const px = Math.random() < 0.5 ? -1 : 1,
+    pz = Math.random() < 0.5 ? -1 : 1;
+  g.userData = { ...g.userData, xi, zi, nx: xi, nz: zi, px, pz, t: 1, spd: 0.7 + Math.random() * 0.6 };
   g.position.set(XG[xi], 0.22, ZG[zi]);
   return g;
 }
@@ -5754,7 +5800,7 @@ function stepWalker(w: any, dt: number) {
   u.oz = (u.oz || 0) + ((standing ? u.sz : 0) - (u.oz || 0)) * ease;
   if (u.pause > 0 || u.arrived) {
     u.pause = Math.max(0, u.pause - dt);
-    w.position.set(XG[u.xi] + u.ox, 0.25, ZG[u.zi] + u.oz);
+    w.position.set(XG[u.xi] + aside(u.xi - GW / 2, u.px) + u.ox, 0.25, ZG[u.zi] + aside(u.zi - GW / 2, u.pz) + u.oz);
     w.rotation.y = u.look;
     for (let i = 0; i < 2; i++) {
       u.legs.children[i].rotation.x = u.legs.children[i].children[1].rotation.x = 0;
@@ -5784,10 +5830,10 @@ function stepWalker(w: any, dt: number) {
     u.nz = u.zi + dz;
   }
 
-  const x0 = XG[u.xi],
-    z0 = ZG[u.zi],
-    x1 = XG[u.nx],
-    z1 = ZG[u.nz];
+  const x0 = XG[u.xi] + aside(u.xi - GW / 2, u.px),
+    z0 = ZG[u.zi] + aside(u.zi - GW / 2, u.pz),
+    x1 = XG[u.nx] + aside(u.nx - GW / 2, u.px),
+    z1 = ZG[u.nz] + aside(u.nz - GW / 2, u.pz);
   w.position.x = x0 + (x1 - x0) * u.t + u.ox;
   w.position.z = z0 + (z1 - z0) * u.t + u.oz;
   if (x1 !== x0 || z1 !== z0) w.rotation.y = Math.atan2(x1 - x0, z1 - z0);
@@ -6927,7 +6973,7 @@ function syncKeeps() {
   W.keeps = null;
   if (!list.length) return;
   const g = (W.keeps = new THREE.Group()),
-    edge = (ring + 0.5) * SP - 0.16,
+    edge = ringEdge(ring) - 0.01,
     room = Math.max(4, Math.floor((edge * 2) / 0.95)),
     all: any[] = [];
   /* one of each kind first, then the rest of the trees, cases and stones while there is room */
@@ -7010,6 +7056,7 @@ function syncLand(campus: any) {
     district(c, 0);
     neighbourhood(c, W.roadRadius);
   }
+  if ((campus && has) || S.phase === 'garage') layStreets(c, campus && has ? visR - 1 : 1);
   W.tiles.forEach((t: any) => {
     const k = t.userData.k,
       i = vci() * PLOT + k,
@@ -7057,11 +7104,7 @@ function syncLand(campus: any) {
             : P.t2
         : /* land you do not own yet is open ground (rough grass in the city's own tone), not paving: a slate slab
              round a young campus read as a car park */
-          mixc(
-            mixc(W.skin === 'classic' || !W.skin ? 0x7f9762 : P.ground, CTHF(c).t[0], 0.3),
-            0x8d7f5c,
-            ((k * 7) % 3) * 0.09,
-          ),
+          mixc(lawnOf(c), 0x8d7f5c, 0.06 + ((k * 7) % 3) * 0.03),
     );
     t.position.y = open ? 0.2 : 0.17;
     if (!open) t.scale.set(1.14, 1, 1.14);
@@ -8430,6 +8473,15 @@ function loop3D(t: any) {
     W.tgt.z + range * Math.cos(pitch) * Math.cos(yaw) + sh,
   );
   W.cam.lookAt(W.tgt.x, W.tgt.y, W.tgt.z);
+  /* the ground is thin sheets a few millimetres apart: drawn from far back with the nearest thing allowed a hand's width
+     from the lens, a phone cannot tell which is on top, and they break up into black stripes */
+  if (!W.wide) {
+    const near = Math.max(0.1, range * 0.06);
+    if (Math.abs(W.cam.near - near) > near * 0.05) {
+      W.cam.near = near;
+      W.cam.updateProjectionMatrix();
+    }
+  }
   if (W.wide) {
     W.sky.position.copy(W.cam.position);
     /* from this far the whole board has to stay clear: the haze begins behind its last house */

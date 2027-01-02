@@ -7,6 +7,8 @@
  *
  * The roofs are the score: as many wear your colour as your share of that street.
  */
+import { LINE } from '../engine/campus-grid.ts';
+import { ASPHALT, HALF } from './streets.ts';
 import { WIDE, around, houses, layout, lot, inside, nearLine, VIEW, settle, wob, type Name, type P2 } from './city-geo.ts';
 type Kit = {
   T: any; low: boolean; still: boolean;
@@ -19,7 +21,7 @@ type Kit = {
 };
 export type Street = { side: 'you' | 'rival' | 'open'; share: number; /** the rival's part, where some of the street belongs to nobody yet (the garage) */ them?: number; /** not in play: the headquarters level that opens it, or -1 */ locked: number; next: boolean; n: string };
 export type Look = { ground: number; wall: number; you: number; rival: number; co: string; /** the founder's own city, where the campus's district is called home */ home?: boolean };
-const GLASS = [0x6fb3cc, 0x5a9dbb, 0x8cc3d3], CREAM = [0xf1e3c6, 0xe6cfa8, 0xdcbf9b, 0xf6eedd], INK = 0x253751, /** a district nobody fights over yet */ DIM = 0x6f7a86, ROOF = 0xd5ccbb;
+const GLASS = [0x6fb3cc, 0x5a9dbb, 0x8cc3d3], CREAM = [0xf1e3c6, 0xe6cfa8, 0xdcbf9b, 0xf6eedd], INK = 0x253751, /** a district nobody fights over yet */ DIM = 0x6f7a86, ROOF = 0xd5ccbb, ROOFS = [ROOF, 0xc9c2b6, 0xdcd3c0, 0xc4b8a6];
 
 export function cityMap(k: Kit, city: string, R: number, streets: Street[] | null, look: Look, plots: P2[], clear: number, home = -1) {
   const L = layout(city)!, { T } = k, g = new T.Group(), far = new T.Group(), pads: any[] = [];
@@ -43,7 +45,7 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
       return [x + wob(x, z) * w, z + wob(z + 9, x - 5) * w];
     });
   });
-  const avenue = k.mat(0x4a5260, {});
+  const avenue = k.mat(ASPHALT, {});
   for (const p of around(L.rim, hole)) {
     const o = flat(p, 0.186, avenue);
     /* a finger that lands on a road meant the city */
@@ -53,12 +55,18 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
   }
   /* a district not in play yet is in shade, and lights up when it opens; the one the campus stands in never is */
   const shade = (i: number) => !!streets?.[i]?.locked && i !== home,
-    earth = (i: number) => {
+    earth = (i: number, much: number) => {
       const s = streets?.[i], held = s && !s.locked && s.side !== 'open' ? look[s.side === 'you' ? 'you' : 'rival'] : 0;
-      return held ? k.mix(look.ground, held, 0.42) : shade(i) ? k.mix(look.ground, DIM, 0.5) : look.ground;
+      return held ? k.mix(look.ground, held, much) : shade(i) ? k.mix(look.ground, DIM, 0.5) : look.ground;
     };
+  /* from above the ground is the score; from the campus it is ground, with a breath of that colour */
+  const paint: [any, any, any][] = [], soil = (i: number) => {
+    const near = new T.Color(earth(i, 0.1)), wide = new T.Color(earth(i, 0.42)), m = k.mat(near.getHex(), {});
+    paint.push([m, near, wide]);
+    return m;
+  };
   L.cells.forEach((cell, i) => {
-    const m = k.mat(earth(i), {});
+    const m = soil(i);
     for (const p of around(cell, hole)) {
       const o = flat(rough(p), 0.198, m);
       o.userData.turf = i;
@@ -68,7 +76,7 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
   });
   /* the campus's own district comes all the way round it, with a lane where the next ones begin */
   if (home >= 0) {
-    const m = k.mat(earth(home), {});
+    const m = soil(home);
     for (const [p, y, o] of [[lot(R, 0.8), 0.2, avenue], [lot(R), 0.2025, m]] as [P2[], number, any][])
       for (const q of around(p, hole)) {
         const f = flat(q, y, o);
@@ -109,12 +117,15 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
   }
   /* ---- houses and trees, in a handful of batches: near ones have every window, far ones are simple ---- */
   const gate: [number, number, number] = [0, -R - 5, 7.5],
-    { homes, trees } = houses(L, R, [...plots.map(([x, z]): [number, number, number] => [x, z, clear]), gate], home);
+    { homes, trees, paved } = houses(L, R, [...plots.map(([x, z]): [number, number, number] => [x, z, clear]), gate], home);
   type Part = [number, number, number, number, number, number, number];
-  const near: Part[] = [], away: Part[] = [], lit: Part[] = [], leaves: Part[] = [];
+  const near: Part[] = [], away: Part[] = [], lit: Part[] = [], leaves: Part[] = [], /** what wears a holder's colour: softly from the campus, in full from above */ calm: Part[] = [], bold: Part[] = [];
+  /* each block of the town's grid stands on its own pavement, up to the kerb of the streets round it (streets.ts) */
+  const slab = LINE - HALF;
+  for (const [x, z, a, b] of paved) near.push([x + (a * slab) / 2, 0.205, z + (b * slab) / 2, slab, 0.05, slab, 0xc9c3b8]);
   for (const h of homes) {
-    const close = Math.max(Math.abs(h.x), Math.abs(h.z)) - R < (k.low ? 9 : 24), to = close ? near : away, s = streets?.[h.i], fought = !!s && !s.locked,
-      whose = !fought ? 0 : h.t * 100 < s!.share ? look.you : s!.them == null || h.t * 100 >= 100 - s!.them ? look.rival : 0, dim = shade(h.i), roof = whose ? k.mix(whose, ROOF, 0.18) : dim ? k.mix(ROOF, DIM, 0.5) : ROOF, tall = h.style === 'glass' && h.floors > 2, H = 0.74 * h.floors,
+    const close = Math.max(Math.abs(h.x), Math.abs(h.z)) - R < (k.low ? 12 : 24), to = close ? near : away, s = streets?.[h.i], fought = !!s && !s.locked,
+      whose = !fought ? 0 : h.t * 100 < s!.share ? look.you : s!.them == null || h.t * 100 >= 100 - s!.them ? look.rival : 0, dim = shade(h.i), roof = dim ? k.mix(ROOF, DIM, 0.5) : ROOFS[h.k % 4], tall = h.style === 'glass' && h.floors > 2, H = 0.74 * h.floors,
       wall0 = tall ? GLASS[h.k % 3] : h.style === 'hill' ? 0xf4ede0 : k.mix(h.style === 'mid' ? [0xb4604b, 0x7d8fab, 0xe2b684, 0xa9a2ab][h.k % 4] : CREAM[h.k % 4], look.wall, 0.25),
       wall = dim ? k.mix(wall0, DIM, 0.5) : wall0;
     to.push([h.x, 0.2 + H / 2, h.z, h.w, H, h.d, wall]);
@@ -123,11 +134,18 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
       const p: Part = [h.x, 0.56 + n * 0.74, h.z, h.w + 0.04, tall ? 0.2 : 0.36, h.d + 0.04, tall ? 0xe8f2f4 : INK];
       ((h.k + n * 3) % 5 < 2 && !tall ? lit : to).push(p);
     }
-    to.push([h.x, 0.27 + H, h.z, h.w * 1.07, 0.15, h.d * 1.07, roof]);
+    /* a roof, or an awning: as it is, or in the colour of whoever this customer buys from */
+    const worn = (x: number, y: number, z: number, w: number, t: number, d: number, was: number, some: number) => {
+      if (!whose) return void to.push([x, y, z, w, t, d, was]);
+      calm.push([x, y, z, w, t, d, k.mix(was, whose, some)]);
+      bold.push([x, y, z, w, t, d, k.mix(whose, ROOF, 0.18)]);
+    };
+    worn(h.x, 0.27 + H, h.z, h.w * 1.07, 0.15, h.d * 1.07, roof, 0.07);
     if (h.style === 'hill' || (h.style !== 'glass' && h.k % 3 === 0)) {
-      to.push([h.x, 0.46 + H, h.z, h.w * 0.86, 0.24, h.d * 0.8, whose ? roof : 0xb0563f], [h.x, 0.68 + H, h.z, h.w * 0.8, 0.22, h.d * 0.46, whose ? roof : 0xa34e39]);
-    } else if (close) to.push([h.x + h.w * 0.18, 0.5 + H, h.z - h.d * 0.12, h.w * 0.3, 0.36, h.d * 0.3, h.k % 2 ? 0x758194 : 0x2b3038]);
-    if (close && h.floors < 4) to.push([h.x, 0.92, h.z + h.d / 2 + 0.2, h.w * 0.74, 0.09, 0.5, whose ? roof : h.k % 2 ? 0xdb865b : 0xfac460]);
+      worn(h.x, 0.46 + H, h.z, h.w * 0.86, 0.24, h.d * 0.8, 0xb5705a, 0.07);
+      worn(h.x, 0.68 + H, h.z, h.w * 0.8, 0.22, h.d * 0.46, 0xa8644f, 0.07);
+    } else if (close) to.push([h.x + h.w * 0.18, 0.5 + H, h.z - h.d * 0.12, h.w * 0.3, 0.36, h.d * 0.3, h.k % 2 ? 0xa9b0b6 : 0x8b939b]);
+    if (close && h.floors < 4) worn(h.x, 0.92, h.z + h.d / 2 + 0.2, h.w * 0.74, 0.09, 0.5, h.k % 2 ? 0xdb865b : 0xfac460, 0.85);
   }
   for (const t of trees) {
     near.push([t.x, 0.65, t.z, 0.16, 0.95, 0.16, 0x634841]);
@@ -150,6 +168,8 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
   const plain = () => new T.MeshStandardMaterial({ roughness: 0.85 });
   batch(near, new T.BoxGeometry(), plain(), !k.low);
   batch(lit, new T.BoxGeometry(), k.lit, false);
+  const soft = batch(calm, new T.BoxGeometry(), plain(), false), full = batch(bold, new T.BoxGeometry(), plain(), false);
+  if (full) full.visible = false;
   /* the far side of town throws shadows only when you stand back and look at it */
   const cast = [batch(away, new T.BoxGeometry(), plain(), false), batch(leaves, new T.IcosahedronGeometry(1, 0), plain(), !k.low)].filter(Boolean);
 
@@ -219,7 +239,10 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
   }
   return {
     g, pads, lm: L.lm,
-    wide(on: boolean) { far.visible = on; for (const o of cast) o.castShadow = on && !k.low; },
+    wide(on: boolean) {
+      if (soft && full) { soft.visible = !on; full.visible = on; }
+      for (const [m, near, full] of paint) m.color.copy(on ? full : near);
+      far.visible = on; for (const o of cast) o.castShadow = on && !k.low; },
     step(t: number) { if (!k.still && far.visible) step(t); },
   };
 }

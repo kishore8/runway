@@ -63,6 +63,7 @@ import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { clears, counterResult, verdict } from './decision.ts';
 import { standout } from './standout.ts';
+import { plotAt } from './campus-grid.ts';
 import * as MoraleBook from './morale-book.ts';
 import * as Energy from './energy.ts';
 import { inOne, withFullPrice } from './full-price.ts';
@@ -246,7 +247,7 @@ const GW = 24,
   HQI = (GW / 2 - 1) * GW + (GW / 2 - 1);
 const tilePos = (i: any) => {
   const l = ((i % PLOT) + PLOT) % PLOT;
-  return [((l % GW) - CEN) * 2.6, (Math.floor(l / GW) - CEN) * 2.6];
+  return [plotAt(l % GW, GW), plotAt(Math.floor(l / GW), GW)];
 };
 /* While a system is running, its draws come from its own stream: story cards, the rival, fundraising and exits, and the
    month's market and fines each have one. A new draw inside one of them no longer shifts the luck of the others. inStream
