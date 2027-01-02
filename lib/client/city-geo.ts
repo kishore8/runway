@@ -8,6 +8,7 @@
  *
  * To add a city: its campus, then its districts in the order of lib/engine/turf-cities.ts (clockwise from the east).
  */
+import { LINE, PITCH, TILE } from '../engine/campus-grid.ts';
 export type Style = 'mid' | 'old' | 'glass' | 'hill' | 'green';
 type LatLon = [number, number];
 /** A neighbourhood inside a district: a name at its own place, sometimes built differently from the streets round it. */
@@ -150,7 +151,7 @@ export type Spot = { n: string; x: number; z: number; i: number; style?: Style }
 export type Lake = { n: string; x: number; z: number; r: number; p: P2[] };
 export type Layout = { sites: Site[]; hoods: Spot[]; /** each district's ground, before the campus is cut out */ cells: P2[][]; rim: P2[]; lakes: Lake[]; river: P2[]; /** the water beyond the coast, out past the edge of the picture */ sea: P2[]; lm: P2 };
 /** The nearest a district's landmark comes to the campus: outside the corner of the largest one. */
-export const NEAR = 50;
+export const NEAR = 55;
 const FAR = 22,
   APART = (34 * Math.PI) / 180;
 const TAU = Math.PI * 2;
@@ -234,7 +235,7 @@ export function layout(city: string): Layout | null {
         }
       }
       const h = Math.max(Math.abs(x), Math.abs(z)),
-        least = 38 + r;
+        least = NEAR - 12 + r;
       if (h < least) {
         x *= least / h;
         z *= least / h;
@@ -264,7 +265,7 @@ export function layout(city: string): Layout | null {
         for (const l of [11, 13, 15, 17, 19, 9]) {
           const w = t + ((e % 2 ? 1 : -1) * Math.ceil(e / 2) * TAU) / 40,
             q = { n, i, style, x: s.x + Math.cos(w) * l, z: s.z + Math.sin(w) * l };
-          if (!inside(cells[i], q.x, q.z) || nearLine(cells[i], q.x, q.z, true) < 2.4 || Math.max(Math.abs(q.x), Math.abs(q.z)) < 38 || dry(q.x, q.z) < 2 || (river.length && nearLine(river, q.x, q.z) < 3.4)) continue;
+          if (!inside(cells[i], q.x, q.z) || nearLine(cells[i], q.x, q.z, true) < 2.4 || Math.max(Math.abs(q.x), Math.abs(q.z)) < NEAR - 12 || dry(q.x, q.z) < 2 || (river.length && nearLine(river, q.x, q.z) < 3.4)) continue;
           const crowd = [...hoods, ...lakes.map((k) => ({ x: k.x, z: k.z }))].reduce((m, o) => m + Math.max(0, 9 - Math.hypot(o.x - q.x, o.z - q.z)), 0),
             c = Math.ceil(e / 2) + crowd * 3 + Math.abs(l - 14) * 0.2;
           if (c < score) [best, score] = [q, c];
@@ -346,7 +347,7 @@ export function districtAt(L: Layout, x: number, z: number): number {
 }
 
 /* ---- houses ---- */
-export type House = { x: number; z: number; w: number; d: number; floors: number; i: number; style: Style; /** 0 to 1: the roof is yours when this is under your share */ t: number; k: number };
+export type House = { x: number; z: number; w: number; d: number; floors: number; i: number; style: Style; /** 0 to 1: the roof is yours when this is under your share */ t: number; k: number; /** over the avenue from the campus, where a loud roof would be all you see */ by?: boolean };
 export type Tree = { x: number; z: number; s: number; k: number };
 const STEP: Record<Style, number> = { old: 3.5, mid: 4.1, green: 4.4, hill: 4.9, glass: 5.3 },
   LEAF: Record<Style, number> = { old: 0.06, mid: 0.17, green: 0.4, hill: 0.42, glass: 0.3 };
@@ -356,15 +357,17 @@ export const WIDE = 1.9;
 /** The streets round the campus that belong to its own district: a square with soft corners, a little way out past the wall on
     every side, so the campus stands inside the district and not between eight of them. */
 export function lot(R: number, more = 0): P2[] {
-  const h = Math.min(R + LOT, NEAR - 11) + more;
+  const h = R + town(R) + more;
   return Array.from({ length: 48 }, (_, i): P2 => {
     const t = (i / 48) * TAU, x = Math.cos(t), z = Math.sin(t), r = h / Math.pow(Math.abs(x) ** 8 + Math.abs(z) ** 8, 1 / 8);
     return [x * r, z * r];
   });
 }
 const LOT = 11;
+/** How far the town's own street grid goes on past the avenue of a campus whose avenue is `R` out. */
+export const town = (R: number) => Math.min(LOT, NEAR - 11 - R);
 /** `home`: the district the campus stands in, or -1. Houses on its streets round the campus are built as the rest of it is. */
-export function houses(L: Layout, R: number, keep: [number, number, number][] = [], home = -1): { homes: House[]; trees: Tree[] } {
+export function houses(L: Layout, R: number, keep: [number, number, number][] = [], home = -1): { homes: House[]; trees: Tree[]; /** the middle of each plot of the street grid that is built on, from the middle of its block */ paved: [number, number, number, number][] } {
   const mine = home >= 0 ? lot(R) : null;
   const homes: House[] = [],
     trees: Tree[] = [];
@@ -385,6 +388,8 @@ export function houses(L: Layout, R: number, keep: [number, number, number][] = 
           k = Math.floor(rnd() * 1000),
           square = Math.max(Math.abs(x), Math.abs(z)),
           w = step * 0.72;
+        /* round the campus the town stands in blocks, below */
+        if (mine && inside(mine, x, z)) continue;
         if (square < R + 2.6 + w / 2 || !inside(cell, x, z) || nearLine(cell, x, z, true) < w / 2 + 0.5) continue;
         if (Math.hypot(x - s.x, z - s.z) < 7.4 || Math.hypot(x - L.lm[0], z - L.lm[1]) < 7.6) continue;
         if (keep.some(([a, b, c]) => Math.hypot(x - a, z - b) < c)) continue;
@@ -406,7 +411,27 @@ export function houses(L: Layout, R: number, keep: [number, number, number][] = 
         homes.push({ x, z, w, d: step * (0.62 + (k % 10) * 0.012), floors: Math.min(floors, back), i: at, style, t, k });
       }
   });
-  return { homes, trees };
+  const paved: [number, number, number, number][] = [];
+  if (mine) {
+    /* the same grid of streets as the campus, and the same four plots to a block: one house on each, or a little park */
+    const style = L.sites[home].style, n = Math.ceil((R + LOT) / LINE) + 1, wet = (x: number, z: number, r: number) => L.lakes.some((l) => inside(l.p, x, z) || nearLine(l.p, x, z, true) < r) || (L.sea.length > 0 && (inside(L.sea, x, z) || nearLine(L.sea, x, z, true) < r + 0.6)) || (L.river.length > 0 && nearLine(L.river, x, z) < WIDE + r);
+    for (let bx = -n; bx <= n; bx++) for (let bz = -n; bz <= n; bz++) {
+      if (bx % 2 || bz % 2) continue;
+      let h = (bx * 7349 + bz * 9151 + home * 131 + 100003) % 233280;
+      const rnd = () => (h = (h * 9301 + 49297) % 233280) / 233280, park = rnd() < 0.16;
+      for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
+        const x = bx * LINE + (dx * PITCH) / 2, z = bz * LINE + (dz * PITCH) / 2, t = rnd(), tall = rnd(), k = Math.floor(rnd() * 1000), square = Math.max(Math.abs(x), Math.abs(z)), w = TILE - 0.12;
+        if (square < R + 1.7 + w / 2 || !inside(mine, x, z) || nearLine(mine, x, z, true) < w / 2 + 0.2 || keep.some(([a, b, c]) => Math.hypot(x - a, z - b) < c) || wet(x, z, w / 2 + 1)) continue;
+        if (Math.hypot(x - L.sites[home].x, z - L.sites[home].z) < 7.4 || Math.hypot(x - L.lm[0], z - L.lm[1]) < 7.6) continue;
+        paved.push([bx * LINE, bz * LINE, dx, dz]);
+        if (park || (style === 'green' && tall < 0.25)) { trees.push({ x, z, s: 0.75 + tall * 0.5, k }); continue; }
+        /* low beside the avenue, taller a street further back, so nothing hides what the player built */
+        const back = square < R + 5 ? 1 + Math.round(tall) : 2 + Math.floor((square - R - 5) / 3), floors = 1 + Math.floor(tall * (style === 'glass' ? 6 : style === 'old' || style === 'hill' ? 2.4 : 4));
+        homes.push({ x, z, w, d: TILE - 0.12 - (k % 10) * 0.03, floors: Math.min(floors, back), i: home, style, t, k, by: true });
+      }
+    }
+  }
+  return { homes, trees, paved };
 }
 
 /** The view from far away: how the board is turned and tilted when it opens. */

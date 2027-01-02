@@ -7,6 +7,8 @@
  *
  * The roofs are the score: as many wear your colour as your share of that street.
  */
+import { LINE } from '../engine/campus-grid.ts';
+import { HALF } from './streets.ts';
 import { WIDE, around, houses, layout, lot, inside, nearLine, VIEW, settle, wob, type Name, type P2 } from './city-geo.ts';
 type Kit = {
   T: any; low: boolean; still: boolean;
@@ -109,12 +111,15 @@ export function cityMap(k: Kit, city: string, R: number, streets: Street[] | nul
   }
   /* ---- houses and trees, in a handful of batches: near ones have every window, far ones are simple ---- */
   const gate: [number, number, number] = [0, -R - 5, 7.5],
-    { homes, trees } = houses(L, R, [...plots.map(([x, z]): [number, number, number] => [x, z, clear]), gate], home);
+    { homes, trees, paved } = houses(L, R, [...plots.map(([x, z]): [number, number, number] => [x, z, clear]), gate], home);
   type Part = [number, number, number, number, number, number, number];
   const near: Part[] = [], away: Part[] = [], lit: Part[] = [], leaves: Part[] = [];
+  /* each block of the town's grid stands on its own pavement, up to the kerb of the streets round it (streets.ts) */
+  const slab = LINE - HALF;
+  for (const [x, z, a, b] of paved) near.push([x + (a * slab) / 2, 0.205, z + (b * slab) / 2, slab, 0.05, slab, 0xc9c3b8]);
   for (const h of homes) {
     const close = Math.max(Math.abs(h.x), Math.abs(h.z)) - R < (k.low ? 9 : 24), to = close ? near : away, s = streets?.[h.i], fought = !!s && !s.locked,
-      whose = !fought ? 0 : h.t * 100 < s!.share ? look.you : s!.them == null || h.t * 100 >= 100 - s!.them ? look.rival : 0, dim = shade(h.i), roof = whose ? k.mix(whose, ROOF, 0.18) : dim ? k.mix(ROOF, DIM, 0.5) : ROOF, tall = h.style === 'glass' && h.floors > 2, H = 0.74 * h.floors,
+      whose = !fought ? 0 : h.t * 100 < s!.share ? look.you : s!.them == null || h.t * 100 >= 100 - s!.them ? look.rival : 0, dim = shade(h.i), roof = whose ? k.mix(whose, ROOF, h.by ? 0.52 : 0.18) : dim ? k.mix(ROOF, DIM, 0.5) : ROOF, tall = h.style === 'glass' && h.floors > 2, H = 0.74 * h.floors,
       wall0 = tall ? GLASS[h.k % 3] : h.style === 'hill' ? 0xf4ede0 : k.mix(h.style === 'mid' ? [0xb4604b, 0x7d8fab, 0xe2b684, 0xa9a2ab][h.k % 4] : CREAM[h.k % 4], look.wall, 0.25),
       wall = dim ? k.mix(wall0, DIM, 0.5) : wall0;
     to.push([h.x, 0.2 + H / 2, h.z, h.w, H, h.d, wall]);
