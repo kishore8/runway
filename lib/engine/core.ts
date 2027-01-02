@@ -8557,7 +8557,11 @@ export function brainInfo() {
   const r = brainRead(),
     br = S.br || {};
   const next: any = {
-    money: 'money trouble: suppliers chasing payment, payroll scares',
+    /* bills go unpaid when the cash is nearly gone; before that, short cash is a question about the next raise */
+    money:
+      r.runway < 6
+        ? 'money trouble: suppliers chasing payment, payroll scares'
+        : 'hard questions about cash when you next raise money',
     support: 'complaints, refunds and customers leaving',
     outage: 'outages when traffic peaks',
     security: 'a data breach',
@@ -21782,7 +21786,9 @@ export function deptInfo() {
         ? 'You earn more than you spend, but the bank holds less than one month of costs.'
         : rw >= 99
           ? 'You earn more than you spend.'
-          : 'Enough cash for now.',
+          : rw < 12
+            ? `You have ${runwayLabel(rw)} of cash at this rate. The bills are covered. A raise takes 3 to 6 months of it.`
+            : 'Enough cash for the next year at this rate.',
     ['open', 'fin'],
   );
   add(
