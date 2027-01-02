@@ -117,6 +117,8 @@ export type Person = {
   led?: number;
   /** brought in from outside for a seat at the leadership table: the seat's title, what they want first, and their pay */
   exec?: string;
+  /** the city office they were hired into; none for headquarters (who-where.ts) */
+  c?: string;
   want?: string;
   pay?: number;
 };
@@ -174,6 +176,7 @@ export const KEYS = {
     'exec',
     'want',
     'pay',
+    'c',
   ],
 } as const satisfies {
   b: readonly (keyof Building)[];

@@ -55,7 +55,7 @@ test('the tag is the first name, cut if very long; the look and the key are the 
 test('the campus uses it: tags on the named figures, and standing work decides where they walk', () => {
   const ui = readFileSync(new URL('../lib/client/game-ui.ts', import.meta.url), 'utf8');
   assert.match(ui, /import \{ cast as castFigures, castKey, look, TAGS, TAGS_LOW \} from '\.\/named-figures';/);
-  assert.match(ui, /const who = castFigures\(S\.ppl, ro, standingNow\(\), LOWQ \? TAGS_LOW : TAGS\)/);
+  assert.match(ui, /const who = castFigures\(namedIn\(S, vcity\(\)\), ro, standingNow\(\), LOWQ \? TAGS_LOW : TAGS\)/);
   assert.match(ui, /ro\.join\(','\) \+ '\|' \+ castKey\(who\)/);
   assert.match(ui, /const goal = plotGoal\(u\.plot\) \|\| workplace\(u\.role\);/);
 });

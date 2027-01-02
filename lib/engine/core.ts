@@ -7604,6 +7604,8 @@ function tickRun(dt: any, mode: any) {
     const mentor = mentorJoin(p.r);
     const newbie = personJoin(p.r, p.alum);
     passedOver(newbie);
+    /* their city, for the street and the building they work in (who-where.ts) */
+    if (newbie && p.c && S.cities.includes(p.c)) newbie.c = p.c;
     if (mentor && newbie) newbie.xp = (newbie.xp || 0) + 1;
     if (!p.c || p.c === S.city) turfDid(Link.joins(p.r), `New: ${rn(p.r)}`);
     log(`Your new ${rn(p.r).toLowerCase()} finished their notice period and joined.`, 'good');
