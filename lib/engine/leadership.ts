@@ -33,13 +33,15 @@ export type SeatRule = {
   score: (r: any) => number;
 };
 export const SEATS: SeatRule[] = [
-  { key: 'cfo', title: 'CFO', name: 'Money', goal: 'Keep the company safe', roles: ['fin', 'cfo'], as: 'fin', opens: 2, pay: 1, votes: true, score: (r) => r.sales - r.fee * 2 },
+  { key: 'cfo', title: 'CFO', name: 'Money', goal: 'Keep the company safe', roles: ['cfo', 'fin'], as: 'fin', opens: 2, pay: 1, votes: true, score: (r) => r.sales - r.fee * 2 },
   { key: 'cto', title: 'CTO', name: 'Product and technology', goal: 'Protect reliability', roles: ['eng', 'sec'], as: 'eng', opens: 1, pay: 1, votes: true, score: (r) => -r.debt * 20 + r.quality * 3 + r.users * 0.01 },
   { key: 'coo', title: 'COO', name: 'Operations', goal: 'Maximise net receipts', roles: ['ops', 'sup', 'rep'], as: 'ops', opens: 1, pay: 0.9, votes: true, score: (r) => r.sales - r.fee },
   { key: 'cpo', title: 'CPO', name: 'Customers and product', goal: 'Grow the customer base', roles: ['des', 'mkt', 'eng', 'pm'], as: 'pm', opens: 1, pay: 0.9, votes: true, score: (r) => r.users },
   { key: 'cro', title: 'CRO', name: 'Sales and marketing', goal: 'Bring in more sales', roles: ['rep', 'mkt'], as: 'rep', opens: 3, pay: 0.9, votes: true, score: (r) => r.sales },
   { key: 'chro', title: 'CHRO', name: 'People', goal: 'Keep the team together', roles: ['hr', 'sup'], as: 'hr', opens: 4, pay: 0.7, votes: false, score: () => 0 },
 ];
+/** What somebody inside needs before they can be promoted into a seat. */
+export const READY = { trust: 60, xp: 6 };
 export const seatRule = (key: any) => SEATS.find((s) => s.key === key);
 
 /* What somebody in this line of work tends to believe. The first is twice as likely as it would be by chance. */

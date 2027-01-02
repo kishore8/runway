@@ -12915,10 +12915,10 @@ function groupsHTML() {
 let FC: any = null,
   FCBUSY = false;
 /* how good the forecast is depends on who you have: an accountant gives a rough 6-month look at your current course;
-   a finance lead compares plans over 12 months; a CFO looks 24 months ahead with more runs */
+   a finance lead compares plans over 12 months; a finance head or a CFO looks 24 months ahead with more runs */
 const fcDepth = () =>
-  S.staff && S.staff.cfo
-    ? { months: 24, runs: 8, plans: true, who: 'Your CFO' }
+  E.financeOrder().active
+    ? { months: 24, runs: 8, plans: true, who: E.advisor() }
     : S.staff && S.staff.fin
       ? { months: 12, runs: 6, plans: true, who: 'Your finance lead' }
       : { months: 6, runs: 3, plans: false, who: E.advisor() };
@@ -12943,7 +12943,7 @@ function forecastHTML() {
   const f = FC && FC.at === S.mi ? FC : null;
   const D = fcDepth();
   if (!f)
-    return `<section class="cfo-sec fc"><h3>The next ${D.months} months</h3><p class="muted">${esc(D.who)} runs ${esc(S.co)} forward ${D.runs} times${D.plans ? ' on each of a few plans' : ' on your current course'} and shows how often it runs out of cash. Story events are left out, so this is where your current course leads.${D.plans ? '' : ' Hire a finance lead to compare plans over a full year; a CFO looks two years ahead.'}</p><button class="btn sm" data-act="forecast" ${FCBUSY ? 'disabled' : ''}>${FCBUSY ? 'Running the numbers…' : 'Run the forecast'}</button></section>`;
+    return `<section class="cfo-sec fc"><h3>The next ${D.months} months</h3><p class="muted">${esc(D.who)} runs ${esc(S.co)} forward ${D.runs} times${D.plans ? ' on each of a few plans' : ' on your current course'} and shows how often it runs out of cash. Story events are left out, so this is where your current course leads.${D.plans ? '' : ' Hire a finance lead to compare plans over a full year; a finance head looks two years ahead.'}</p><button class="btn sm" data-act="forecast" ${FCBUSY ? 'disabled' : ''}>${FCBUSY ? 'Running the numbers…' : 'Run the forecast'}</button></section>`;
   if (f.err)
     return `<section class="cfo-sec fc"><h3>The next ${D.months} months</h3><p class="muted">The forecast could not run this time.</p><button class="btn sm alt" data-act="forecast">Try again</button></section>`;
   const now = f.r[0];
@@ -13573,13 +13573,13 @@ function standingOrders() {
   const rule = E.financeOrder(),
     own = S.clim ? ownOrders() : '';
   if (!rule.active && !rule.months)
-    return own + '<p class="fn-note">Hire a CFO to delegate monthly marketing limits.</p>';
+    return own + '<p class="fn-note">Hire a finance head to delegate monthly marketing limits.</p>';
   return (
     own +
     fnCard(
-      'CFO standing order',
+      'Standing order on marketing',
       `
-  <p class="fn-note">${rule.active ? 'Trim marketing now, on plan changes and each month if projected runway falls below your target. The CFO never increases spending.' : 'Paused until a CFO joins.'} Switching off leaves the current budget in place.</p>
+  <p class="fn-note">${rule.active ? 'Trim marketing now, on plan changes and each month if projected runway falls below your target. Spending is never increased.' : 'Paused until a finance head or a CFO is at work.'} Switching off leaves the current budget in place.</p>
   <div class="fn-actions" style="flex-wrap:wrap">${[0, 6, 12, 18].map((n) => `<button class="btn sm ${n === rule.months ? '' : 'alt'}" data-act="financeRule" data-v="${n}" aria-pressed="${rule.months === n}" ${n && !rule.active ? 'disabled' : ''}>${n ? n + ' months' : 'Off'}</button>`).join('')}</div>
   ${rule.active && rule.short ? '<p class="red">Even zero marketing spend cannot meet this target.</p>' : ''}
   ${S.financeNote ? `<p class="fn-note">${esc(S.financeNote)}</p>` : ''}`,
@@ -15643,7 +15643,7 @@ function inboxHTML() {
       ? `<details class="fold ppl-fold"${PHONE() ? '' : ' open'}><summary><b>Your people</b><span>${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}: trust, promises and what they remember</span></summary><div class="ppl">${ppl
           .map(
             (p: any) =>
-              `<span class="person" title="${esc((E.TRAITS as any)[p.tr] || 'Your co-founder')}">${personFace(p.n, p.role === 'cofounder', 30)}<b>${esc(p.n)}</b><small>${esc(p.role === 'cofounder' ? 'Co-founder' : rn(p.role))}${p.tr === 'cofounder' && p.role === 'cofounder' ? '' : ' · ' + esc(p.tr === 'cofounder' ? 'co-founder' : p.tr)} · trust ${Math.round(p.trust)}</small>${p.pr ? `<small class="p-promise">You promised ${esc(p.pr.what)} by ${esc(E.monthLabel(p.pr.due))}</small>` : ''}${
+              `<span class="person" title="${esc((E.TRAITS as any)[p.tr] || 'Your co-founder')}">${personFace(p.n, p.role === 'cofounder', 30)}<b>${esc(p.n)}</b><small>${esc(E.personTitle(p))}${p.tr === 'cofounder' && p.role === 'cofounder' ? '' : ' · ' + esc(p.tr === 'cofounder' ? 'co-founder' : p.tr)} · trust ${Math.round(p.trust)}</small>${p.pr ? `<small class="p-promise">You promised ${esc(p.pr.what)} by ${esc(E.monthLabel(p.pr.due))}</small>` : ''}${
                 (p.mem || []).length
                   ? `<small class="p-mem">Remembers: you ${esc(
                       p.mem[p.mem.length - 1].m
