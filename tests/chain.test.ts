@@ -68,7 +68,7 @@ test('signing a partner costs what it says, moves margin and growth, and an unre
   assert.equal(s1.chain[st.id].o, i);
   const ctl = act(JSON.parse(JSON.stringify(s0)), { type: 'chainAsk', id: st.id, i: 0, k: 0 }), paid = act(JSON.parse(JSON.stringify(s0)), { type: 'chainSign', id: st.id, i: 0 });
   assert.ok(st.o[0].cost > 0 && ctl.cash - paid.cash >= st.o[0].cost * .9, `the set-up cost is paid (${ctl.cash - paid.cash} of ${st.o[0].cost})`);
-  const t = truth(CHAINS.coffee[0], i, s1.seed);
+  const t = truth(CHAINS.coffee[0], i, (E as any).supplierKey(s1));
   assert.ok(Math.abs(s1.chx.m - t.m) < .0011 && Math.abs(s1.chx.g - (1 + t.g)) < .011, 'the true terms now apply every month');
   const c1: any = E.chainInfo(s1);
   assert.deepEqual(c1.stages[0].o[i].real, { m: Math.round(t.m * 1000) / 10, g: Math.round(t.g * 100) });
@@ -168,4 +168,23 @@ test('signing a partner the company cannot pay for is refused for money, like an
   // and the simulator counts neither as a fault: every refusal for money in the engine has the one name
   const core = fs.readFileSync(new URL('../lib/engine/core.ts', import.meta.url), 'utf8');
   assert.ok(!core.includes("'no cash'"));
+});
+
+/* Found after Codex's review of 2 January 2027: 4,708 of 8,472 answers about reliability on the page were not the server's. */
+test('what a supplier answers on the page is what the server holds, and a supplier stays who they are', () => {
+  let checked = 0, later = 0; const kinds = new Set<string>();
+  for (const [seed, sector] of [[701, 'qcom'], [702, 'saas'], [703, 'coffee'], [704, 'fintech']] as [number, string][]) {
+    let first = '', at = -1;
+    play(seed, 'diligent', sector, 'Bengaluru', 2026, 'in', undefined, { hold: true, site: 0, maxMi: 20, onStep: (s: any) => {
+      if (s.mi === at || s.mi % 4) return; at = s.mi;
+      const q = JSON.parse(JSON.stringify(s)), asked: any = {}; for (const i of [0, 1, 2]) for (let k = 0; k < QUESTIONS.length; k++) asked[`${i}${k}`] = 1;
+      (E as any).bindView(q); const L: any = E.chainInfo(q); if (!L) return (E as any).bindView(s);
+      q.chain = q.chain || {}; for (const st of L.stages) q.chain[st.id] = { ...(q.chain[st.id] || { o: null, at: 0, fails: 0 }), n: 5, asked };
+      const said = (x: any) => JSON.stringify((E.chainInfo(x) as any).stages.map((st: any) => st.o.map((o: any) => [o.n, o.known, o.real])));
+      const server = said(q), page = said(JSON.parse(JSON.stringify((E as any).publicState(q)))); assert.equal(page, server, `${sector} ${s.mi}`); checked++;
+      const known = JSON.stringify((E.chainInfo(q) as any).stages.map((st: any) => st.o.map((o: any) => o.known))); kinds.add(known); if (first) { assert.equal(known, first, `${sector} changed by month ${s.mi}`); later++; } else first = known;
+      (E as any).bindView(s);
+    } } as any);
+  }
+  assert.ok(checked > 12 && later > 8, `${checked} ${later}`); assert.equal(kinds.size, 4, 'no two games have the same suppliers');
 });

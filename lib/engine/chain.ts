@@ -659,8 +659,8 @@ export function chainFor(sector: string, base?: string): Stage[] | null { const 
 
 export const MARGIN_X = .5, CONTRACT_M = .008;
 const h32 = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; };
-/** What a partner is really like in this game: the listed traits, moved a little by the game's seed so no two games match. */
-export function truth(st: Stage, i: number, seed: number) {
+/** What a partner is really like in this game: the listed traits, moved a little by the game's own key (supplierKey in core.ts) so no two games match. */
+export function truth(st: Stage, i: number, seed: number | string) {
   const o = st.o[i], a = h32(`${seed}|${st.id}|${i}|r`), b = h32(`${seed}|${st.id}|${i}|m`);
   // Balance (Dec 2026, 30 careful bot games): the listed margins at full size made any signed chain a net loss, because extra
   // growth is capped by capacity and market size while margin bites every month. So a partner's margin counts at half its

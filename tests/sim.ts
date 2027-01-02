@@ -289,7 +289,7 @@ export function play(seed: number, style: Style, sector: string, city: string, y
         const ci: any = (E as any).chainInfo(state), L = ci && chainFor(state.sector, ((E as any).SECTORS.find((x: any) => x.id === state.sector) || {}).base);
         const st = ci && L && ci.stages.find((x: any) => x.signed == null);
         if (st) {
-          const def = L.find((x: any) => x.id === st.id), T = [0, 1, 2].map((i) => truth(def, i, state.seed));
+          const def = L.find((x: any) => x.id === st.id), T = [0, 1, 2].map((i) => truth(def, i, (E as any).supplierKey(state)));
           const pol = process.env.CH_POLICY || '';
           const score = (t: any) => (pol === 'r' ? t.r : pol === 'g' ? t.g : pol === 'm' ? t.m : style === 'diligent' ? t.m * 4 + t.g * 1.5 + (t.r - .8) * 1.5 - t.setup * .05 : t.g);
           const i = [0, 1, 2].sort((x, y) => score(T[y]) - score(T[x]))[0];

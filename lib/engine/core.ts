@@ -3794,6 +3794,10 @@ function chStages() {
     ? CH.chainFor(S.sector, baseOf(S.sector))
     : null;
 }
+/** What a supplier's character is drawn from: the same for the whole game, and known to the page as well as the server.
+    It was the seed, which the page never gets (publicState) and which moves with every draw, so the answers on screen were
+    not the server's and a supplier became somebody else during the contract. */
+export const supplierKey = (s: GameState): string => s.climKey || `${s.name}|${s.co}`;
 function chFx() {
   const L = chStages(),
     C = S.chain || {};
@@ -3803,7 +3807,7 @@ function chFx() {
     for (const st of L) {
       const c = C[st.id];
       if (c && c.o != null) {
-        const t = CH.truth(st, c.o, S.seed);
+        const t = CH.truth(st, c.o, supplierKey(S));
         m += t.m + (c.dm || 0) - (c.bk ? CH.BACKUP_M : 0);
         g += t.g;
       }
@@ -3814,7 +3818,7 @@ function chFx() {
   };
 }
 const chBase = () => Math.max(50000, Math.round((burn() || 0) * 0.5));
-const chLk = (st: any, c: any) => (c.lk != null ? c.lk : CH.truth(st, c.o, S.seed).lock);
+const chLk = (st: any, c: any) => (c.lk != null ? c.lk : CH.truth(st, c.o, supplierKey(S)).lock);
 function chLock(st: any, c: any) {
   if (!c || c.o == null || c.out) return 0;
   return Math.max(0, chLk(st, c) - ((S.mi || 0) - c.at));
@@ -3851,12 +3855,12 @@ function chainAct(a: any) {
   }
   if (c.o === i) return 'done';
   const D = CH.DEALS[int(a.k, 0, CH.DEALS.length - 1) ?? 0],
-    t = CH.truth(st, i, S.seed),
+    t = CH.truth(st, i, supplierKey(S)),
     brk = c.o != null && chLock(st, c) > 0 ? Math.round(chBase() * 0.5) : 0,
     cost = Math.round(chBase() * t.setup) + brk;
   // refused for money, like every other action that costs money: 'cash'
   if (S.cash < cost) return toast(`You need ${money(cost)} to sign this.`) || 'cash';
-  const was = c.o != null ? CH.truth(st, c.o, S.seed).n : '';
+  const was = c.o != null ? CH.truth(st, c.o, supplierKey(S)).n : '';
   if (cost) S.cash -= OUT(cost, 'event', `${st.t}: signed ${t.n}${brk ? ' (and broke the old contract)' : ''}`);
   c.o = i;
   c.at = S.mi || 0;
@@ -3877,6 +3881,8 @@ function chainAct(a: any) {
 function chainStep() {
   const L = chStages();
   if (!L) return;
+  /* a contract signed under the older draw is brought to what the screen says */
+  if (S.chx) chFx();
   const C = S.chain || {},
     mi = S.mi || 0,
     hq = S.phase === 'hq',
@@ -3886,7 +3892,7 @@ function chainStep() {
       const st = L[k],
         c = C[st.id];
       if (!c || c.o == null || mi - c.at < 2) continue;
-      const t = CH.truth(st, c.o, S.seed);
+      const t = CH.truth(st, c.o, supplierKey(S));
       if ((hh('chf', mi * 31 + k * 7 + (S.seed % 997)) % 1000) / 1000 >= (1 - t.r) * 0.08) continue;
       c.fails = (c.fails || 0) + 1;
       S.chFailAt = mi;
@@ -3946,7 +3952,7 @@ function chainStep() {
     const lk = chLk(st, c);
     if (lk < 6 || mi - c.at < Math.max(12, lk)) continue;
     c.ren = 1;
-    const t = CH.truth(st, c.o, S.seed);
+    const t = CH.truth(st, c.o, supplierKey(S));
     S.pendingEv = {
       title: `${st.t}: time to renew`,
       why: `Why now: the contract you signed ${mi - c.at} months ago has run out.`,
@@ -4107,7 +4113,7 @@ export function chainInfo(state: GameState) {
       saved: c.saved || 0,
       brk: c.o != null && chLock(st, c) > 0 ? Math.round(base * 0.5) : 0,
       o: st.o.map((o, i) => {
-        const t = CH.truth(st, i, S.seed),
+        const t = CH.truth(st, i, supplierKey(S)),
           known: any = {};
         CH.QUESTIONS.forEach((_, q) => {
           if (c.asked[`${i}${q}`]) known[q] = CH.answer(t, q);
@@ -11512,7 +11518,7 @@ function pitchCtx() {
       for (const st of L) {
         const c = C[st.id];
         if (c && c.o != null && (c.fails || 0) > 0 && (!weak || c.fails > weak.fails))
-          weak = { t: st.t, n: CH.truth(st, c.o, S.seed).n, fails: c.fails };
+          weak = { t: st.t, n: CH.truth(st, c.o, supplierKey(S)).n, fails: c.fails };
       }
       return {
         unset: L.filter((st) => !C[st.id] || C[st.id].o == null).map((st) => st.t),
