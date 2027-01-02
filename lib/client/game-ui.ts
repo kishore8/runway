@@ -345,8 +345,12 @@ const vcity = () => (S && S.cities && S.cities.includes(VC) ? VC : S.city);
 const vci = () => Math.max(0, (S.cities || []).indexOf(vcity()));
 const isBranch = () => S.phase === 'hq' && vcity() !== S.city;
 const stageName = (l: number) => (S.sector === 'qcom' ? Campus.stages[l - 1] : siteName(S.sector, l));
-const bn = (b: any) =>
-  b.t === 'farm' && b.lvl ? stageName(b.lvl) || bname(b.t) : b.t === 'hq' && b.i >= PLOT ? 'Branch office' : bname(b.t);
+/* A building keeps one name, the one advice uses ("upgrade a Dark Store"). What it has grown into is said beside it. */
+const bn = (b: any) => (b.t === 'hq' && b.i >= PLOT ? 'Branch office' : bname(b.t));
+const grownInto = (b: any) => {
+  const n = b && b.t === 'farm' && b.lvl ? stageName(b.lvl) : '';
+  return n && n.toLowerCase() !== String(bname(b.t)).toLowerCase() ? n : '';
+};
 const wcLeft = () => (ME && ME.wallet ? ME.wallet.wildcards.left : 0);
 const GEO = {
   Bengaluru: [12.97, 77.59],
@@ -9961,11 +9965,11 @@ function buildingsHTML(M: any) {
     office = c === S.city ? 'HQ' : 'office',
     crews = Math.max(0, S.builders - busy());
   const kinds = Object.keys(B).filter((t) => t === 'hq' || E.bOK(t)),
-    order = (t: string) => (t === 'hq' ? -4 : 0) + (M.capacity && ['farm', 'wh'].includes(t) ? -2 : 0),
+    order = (t: string) =>
+      (t === M.first ? -9 : t === 'hq' ? -4 : 0) + (M.capacity && ['farm', 'wh'].includes(t) ? -2 : 0),
     have = kinds.filter((t) => mine.some((b: any) => b.t === t)).sort((a, b) => order(a) - order(b)),
-    lack = kinds.filter((t) => t !== 'hq' && !mine.some((b: any) => b.t === t));
+    lack = kinds.filter((t) => t !== 'hq' && !mine.some((b: any) => b.t === t)).sort((a, b) => order(a) - order(b));
   const lvlWord = (b: any) => (b.lvl ? 'L' + b.lvl : 'New');
-  /* the name on the building itself: a capacity building is called by the stage it has reached */
   const nameOf = (t: string, b?: any) => bn(b && b.lvl ? b : { t, lvl: 1, i: ci * PLOT });
   /* how far the bank is from a spend: not enough cash, or enough but it would eat the month of costs the game keeps */
   let reserve = -1;
@@ -10050,7 +10054,7 @@ function buildingsHTML(M: any) {
               '',
             )}${l.some((b: any) => b.lvl < cap) ? `<span class="muted">can go to L${cap}</span>` : ''}${capNote}${map}</div>`
         : `<div class="bk-lvl"><span class="bk-bar" aria-hidden="true"><i style="width:${Math.round((Math.min(top.lvl, cap) / Math.max(1, cap)) * 100)}%"></i></span><span>${top.lvl ? `Level ${top.lvl} of ${cap}` : 'Being built'}</span>${capNote}${map}</div>`;
-    return `<div class="bk"><button class="bk-main" data-act="tile" data-v="${(next || top).i}" aria-label="Open ${esc(nameOf(t, top))}">${sprite(t, top.lvl)}<span class="bk-txt"><b>${esc(nameOf(t, top))}${n > 1 ? ` <span class="bk-n">×${n}</span>` : ''}</b><span class="muted">${esc(bldShort(t))}</span></span></button>${lv}${step || held ? `<div class="bk-foot">${step || ''}${held ? `<span class="muted bk-held">${esc(held)}</span>` : ''}</div>` : ''}${fnRows(t)}</div>`;
+    return `<div class="bk"><button class="bk-main" data-act="tile" data-v="${(next || top).i}" aria-label="Open ${esc(nameOf(t, top))}">${sprite(t, top.lvl)}<span class="bk-txt"><b>${esc(nameOf(t, top))}${n > 1 ? ` <span class="bk-n">×${n}</span>` : ''}${grownInto(top) ? ` <span class="bk-n">· ${esc(grownInto(top))}</span>` : ''}</b><span class="muted">${esc(bldShort(t))}</span></span></button>${lv}${step || held ? `<div class="bk-foot">${step || ''}${held ? `<span class="muted bk-held">${esc(held)}</span>` : ''}</div>` : ''}${fnRows(t)}</div>`;
   };
   const todo = (t: string) => {
     const need = B[t].need || 0,
@@ -10822,7 +10826,6 @@ function workplacePanel(info: any) {
   <small>${esc(S.city)} · Day one</small><h2>${areas[0].n === areas[0].at ? `Where in ${esc(S.city)}?` : `Who will ${esc(S.co)} start with?`}</h2>
   <p>This is home: the city opens up from here as you grow.</p>
   <div class="choices">${areas.map((x: any, i: number) => `<button type="button" class="btn alt" data-act="area" data-v="${i}"><span>${esc(x.n)}<small>${esc(x.line)}${x.n === x.at ? '' : ` Your desk is in ${esc(x.at)}.`}</small></span></button>`).join('')}</div></section>`;
-  const kind = goods() ? 'workshop' : 'studio';
   const start = sitePreview?.company === S.co ? sitePreview.i : null;
   const selected = sites[start];
   const price = (s: any) => (s.cost ? money(s.cost) : 'Free');
@@ -10836,7 +10839,7 @@ function workplacePanel(info: any) {
   <button class="btn" data-act="doors">Open the doors</button></div></section>`;
   return `<section class="panel decision-card rw-deal">
   <small>${esc(S.city)} · Day one</small><h2>Where will ${esc(S.co)} start?</h2>
-  <p aria-live="polite">${selected ? selected.detail : 'Choose a spot for your first ' + kind + '. Setup is a one-time cost.'}</p>
+  <p aria-live="polite">${selected ? selected.detail : 'Choose your first location. Setup is a one-time cost.'}</p>
   <div class="rw-bids">${sites.map((s: any, i: number) => `<button type="button" data-act="sitePreview" data-v="${i}" aria-pressed="${start === i}"><b>${s.name}</b><span>${price(s)}</span></button>`).join('')}</div>
   ${
     selected
@@ -15262,7 +15265,8 @@ function companyPages(): { pages: Page[]; weak: number } {
     if (!f || (!di.hq && f[0] !== 'open')) return '';
     /* the figures say what is wrong; what to do about it is not on the button */
     if (f[0] === 'hire') return '<button class="btn sm alt" data-act="team">Open hiring</button>';
-    if (f[0] === 'build') return '<button class="btn sm alt" data-act="bldList">Open buildings</button>';
+    if (f[0] === 'build')
+      return `<button class="btn sm alt" data-act="bldList" data-v="${f[1]}">Open buildings</button>`;
     if (f[1] === 'roadmap') return '';
     return `<button class="btn sm alt" data-act="deptFix" data-v="open:${f[1]}">Open ${{ fin: 'Finances', ops: 'Operations', playbook: 'Playbook', team: 'Team', roadmap: 'Product roadmap' }[f[1] as 'fin'] || ''}</button>`;
   };
@@ -17090,10 +17094,11 @@ function renderModal() {
       c = cost(b.t, n),
       p = b.lvl && !b.up ? prod(b) : null,
       mx = n > maxL(b.t, bc);
-    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${aimAt(b)}${prioAt(b)}${whoHere(b)}${chargeAt(b)}${headAt(b)}${troubleAt(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
+    h = `<div class="bitem" style="border:0;padding:0">${sprite(b.t, b.lvl)}<div><h2>${bn(b)}</h2><span class="muted">${esc(bc)} · level ${b.lvl} of ${maxL(b.t, bc)}${grownInto(b) ? ' · ' + esc(grownInto(b)) : ''}</span></div><span></span></div>${servicePanel(b.i)}${worksPanel(b)}${aimAt(b)}${prioAt(b)}${whoHere(b)}${chargeAt(b)}${headAt(b)}${troubleAt(b)}${fortnightAt(b)}${roomPanel(b)}${needsHereHTML(b.i)}<p>${br ? 'Your office in ' + esc(bc) + '. Upgrade it to build more here. It can never be bigger than your main HQ.' : bdesc(b.t)}</p>
   ${b.lvl ? campusLink(Campus.projects.some((p) => p.site.includes(b.t)) ? b.t : '') : ''}
   ${b.t === 'hq' && !br ? referralCard() : ''}
   ${b.queued ? queuePanel() : !b.up && !mx && busy() >= S.builders ? '<p class="muted">Pay now to queue. Work starts with the next free crew.</p>' : ''}
+  ${b.t === 'farm' && b.lvl === 1 && E.beganIn(b.i) ? `<p class="muted">Where you began: ${esc(E.beganIn(b.i))}. The customers and the name it brought you came along. It does not count as one of these levels.</p>` : ''}
   ${b.t === 'farm' && !mx && stageName(n) ? '<p>Next · ' + stageName(n) + '</p>' : ''}
   ${p ? `<p class="muted">Holding ${p.u === '₹' ? money(b.s) : fmt(b.s) + ' leads'} of ${p.u === '₹' ? money(p.c) : fmt(p.c)} · ${p.u === '₹' ? money(p.r * 60) + '/min' : fmt(p.r * 60) + ' leads/min'}</p>` : ''}
   ${b.up ? `<p><b>${b.lvl ? 'Upgrading' : 'Building'}…</b> ready ${esc(clkLeft(b.up - S.clock))}</p>` : ''}
@@ -18702,7 +18707,7 @@ const A: any = {
     if (!S.cities.includes(v)) return;
     const keep = LM && LM.k === 'blist' ? LM : { k: 'blist' };
     if (v !== vcity()) A.goCity(v);
-    LM = { k: 'blist', capacity: keep.capacity };
+    LM = { k: 'blist', capacity: keep.capacity, first: keep.first };
     renderModal();
   },
   /* "Show in city": close the sheet and bring the camera to that building */
@@ -18724,8 +18729,9 @@ const A: any = {
     LM = { k: 'land', c: vcity(), p: String(v) };
     renderModal();
   },
-  bldList: () => {
-    LM = { k: 'blist' };
+  /* from a department that needs room, the kind of building it needs is the first row */
+  bldList: (v?: any) => {
+    LM = { k: 'blist', ...(v && B[v] ? { first: String(v) } : {}) };
     renderModal();
   },
   /* "Build: Payments Lab" on a need opens the build menu on a free plot with that building on top, one tap from
