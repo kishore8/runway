@@ -45,7 +45,7 @@ test('what the card shows is what the player pays', () => {
   const c = { l: 'Turn it down', fx: { morale: 6 }, t: 'Done.' };
   const s = campus({ pending: { k: 'event', e: { title: 'An offer', text: '', c: [c, { l: 'Take it', fx: { cash: 1e5, morale: -5 }, t: '' }] } } });
   const p = E.choicePreview(c);
-  assert.ok(p.ups.some((x: string) => /^morale/.test(x)) && p.downs.some((x: string) => /^hype/.test(x)) && p.price);
+  assert.ok(p.ups.some((x: string) => /^team morale/.test(x)) && p.downs.some((x: string) => /^hype/.test(x)) && p.price);
   const r = E.act(s, { type: 'ev', i: 0 }, NOW).state;
   /* the result's own numbers: badges unlocked by the same tap add hype of their own */
   assert.ok(r.pending.r.fx.morale > 0 && r.pending.r.fx.hype < 0, JSON.stringify(r.pending.r.fx));

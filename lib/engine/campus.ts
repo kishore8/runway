@@ -59,7 +59,7 @@ export const trainee=(s:any)=>(s.ppl||[]).filter((p:any)=>p.role!=='cofounder'&&
 /** `revenue` is a month of sales: what a public challenge costs to book follows it. */
 export function projectOptions(s:any,revenue=0){
   const c=s.campus||{}, jobs:any[]=c.jobs||[]
-  return projects.filter(p=>p.id==='field'?s.rival?.n:p.id==='rest'?s.morale<=25:true).filter(p=>p.id!=='podcast'||(s.broadcast && canBook(s))).map(p=>{
+  return projects.filter(p=>p.id==='field'?s.rival?.n:p.id==='rest'?Math.min(s.morale,s.en??100)<=25:true).filter(p=>p.id!=='podcast'||(s.broadcast && canBook(s))).map(p=>{
     const role=p.id.startsWith('bot')?p.id.slice(3):''
     const level=s.b.reduce((n:number,b:any)=>p.site.includes(b.t)&&!b.up&&!b.queued?Math.max(n,b.lvl):n,0)
     const rank=c[p.id]||0

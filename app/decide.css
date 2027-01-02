@@ -115,3 +115,27 @@
  .rw-deal .rw-bids button{padding:6px 12px}
  .rw-deal .rw-bids button small{line-height:1.3}
 }
+/* your energy and the team's morale (lib/client/energy-screen.ts) */
+.en-two{display:grid;gap:14px;padding:12px 0;border-block:1px solid rgba(255,255,255,.1)}
+.en-row{display:grid;gap:6px}
+.reading .en-top{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}
+.reading .en-n{font-size:20px;font-variant-numeric:tabular-nums}
+.en-bar{height:10px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}
+.en-bar i{display:block;height:100%;border-radius:5px;background:#ffb52e;transition:width .4s}
+.en-row.team .en-bar i{background:#5fc9b4}
+.en-row.low .en-bar i{background:#ff7a6b}
+.reading :is(.en-warn,.en-why){display:block}
+.reading .en-warn{padding:10px 12px;border-radius:10px;background:#4a1f25;color:#ffd9d3}
+.en-strip{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;width:100%;margin:0 0 10px;padding:9px 14px 11px;border:1px solid #33486b;border-left:4px solid #ffb52e;border-radius:12px;background:#13223a;color:#dce6f7;font:500 13px/1.3 var(--fb);text-align:left}
+.en-strip.one{grid-template-columns:1fr;margin:10px 0}
+button.en-strip{cursor:pointer}
+button.en-strip:hover{background:#1a2d4b}
+button.en-strip:focus-visible{outline:2px solid #ffb52e;outline-offset:2px}
+.en-s{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:baseline}
+.en-s b{color:#fff6e8;font-size:15px;font-variant-numeric:tabular-nums}
+.en-s .en-bar{grid-column:1/-1;height:6px;display:block}
+.en-s.team .en-bar i{background:#5fc9b4}
+.en-s.low .en-bar i{background:#ff7a6b}
+.en-strip.hot{border-color:#8a3a40;border-left-color:#ff7a6b;background:#3a1b24}
+.en-left{grid-column:1/-1;color:#ffd0c8;font-weight:600}
+@media(prefers-reduced-motion:reduce){.en-bar i{transition:none}}

@@ -65,6 +65,7 @@ import { clears, counterResult, verdict } from './decision.ts';
 import { standout } from './standout.ts';
 import { plotAt } from './campus-grid.ts';
 import * as MoraleBook from './morale-book.ts';
+import * as Energy from './energy.ts';
 import { inOne, withFullPrice } from './full-price.ts';
 import * as Pulse from './pulse.ts';
 import { hypeNext } from './word-of-mouth.ts';
@@ -180,6 +181,8 @@ import {
   TRALT,
   SHOCK_P,
   INV_YEARS,
+  DEED,
+  ENERGY_ON,
   NERVE_ON,
   HOLD_GO,
   STORY,
@@ -203,6 +206,8 @@ import {
   setTRALT,
   setSHOCK_P,
   setINV_YEARS,
+  setDEED,
+  setENERGY_ON,
   setNERVE_ON,
   setHOLD_GO,
   setSTORY,
@@ -4433,10 +4438,90 @@ function pipeStep() {
     S.pipeU = 0;
   }
 }
+/* ---- the founder's energy beside the team's morale (energy.ts); only with ENERGY_ON ---- */
+export const setEnergyOn = (v: boolean) => setENERGY_ON(v);
+/** Two numbers from the first day on the campus. In the garage it is one room and one mood, and the number is the founder's. */
+const twoOfUs = () => ENERGY_ON && S.phase === 'hq';
+/** Take the founder's part of a change and give back the team's. */
+function yours(by: number, why: string, deed: [string, string] | null = null): number {
+  if (!by || !twoOfUs()) return by;
+  S.en ??= S.morale;
+  const d = Energy.divide(by, Energy.shareOf(deed?.[0] || why, deed?.[1] || '', why)),
+    was = S.en;
+  S.en = clamp(was + d.you);
+  S.eb = MoraleBook.write(S.eb, was, S.en, why);
+  return d.team;
+}
+/** The founder's own evenings, rest and night shifts are written for the one number. With two, they run on the founder's. */
+function asMine<T>(why: string, run: () => T): T {
+  if (!twoOfUs()) return run();
+  const team = S.morale,
+    was = (S.en ??= team);
+  S.morale = was;
+  try {
+    const out = run();
+    S.en = clamp(S.morale);
+    S.eb = MoraleBook.write(S.eb, was, S.en, why);
+    return (typeof out === 'string' ? ownWords(out) : out) as T;
+  } finally {
+    S.morale = team;
+  }
+}
+/** What was written for the one number and is true of both: a founder who goes home, and a team that follows. */
+export function youToo(by: number, why: string) {
+  if (!twoOfUs() || !by) return;
+  const was = (S.en ??= S.morale);
+  S.en = clamp(was + by);
+  S.eb = MoraleBook.write(S.eb, was, S.en, why);
+}
+/** "Morale +8" in a note about the founder's own evening. */
+const ownWords = (t: string) => t.replace(/\bMorale (\+|was|full)/g, 'Your energy $1').replace(/\bmorale\b/g, 'energy');
+/** The team at nothing is not the end of the founder: one point is left, and people leave (moraleStep). */
+const floorTeam = () => {
+  if (twoOfUs() && S.morale < 1) S.morale = 1;
+};
+/** What the founder carries: trouble, cities, and the people who take a part of it. */
+const founderLoad = (): Energy.Load => ({
+  stress: stressNow(),
+  cofounder: S.flags?.priya === 'cofounder' && !S.cofLeft,
+  carried: Object.keys(S.mandates || {}).length + Object.keys(S.leads || {}).length + (S.industry?.charge ? 1 : 0),
+  cities: (S.cities || []).length,
+});
+/** For the page: whose number is whose. Null while the game has only one (the switch is off). In the garage there is one
+    bar, the founder's own; on the campus two. `left`: months at the bottom before it ends, once somebody has said so. */
+export function energyInfo() {
+  if (!ENERGY_ON || !S || (S.phase !== 'garage' && S.phase !== 'hq')) return null;
+  const two = twoOfUs(),
+    you = two ? (S.en ?? S.morale) : S.morale,
+    l = founderLoad(),
+    low = two && you <= Energy.BOTTOM ? S.lowE || 0 : 0;
+  return {
+    two,
+    you: you as number,
+    team: two ? (S.morale as number) : null,
+    rest: two ? Energy.energyRest(l) : you,
+    why: two ? Energy.energyWhy(l, runwayM() < 6) : '',
+    left: low >= Energy.WARN ? Math.max(1, Energy.MONTHS - low) : 0,
+    page: two ? ((S.eb?.last as MoraleBook.Page) ?? null) : null,
+  };
+}
+function energyMonth() {
+  if (!twoOfUs()) {
+    /* switched off again: the old number is not picked up months later */
+    delete S.en;
+    return;
+  }
+  S.en = Energy.energyMonth((S.en ??= S.morale), founderLoad());
+  S.eb = MoraleBook.close(S.eb, S.en, 'Day to day', Energy.energyWhy(founderLoad(), runwayM() < 6));
+  S.lowE = S.en <= Energy.BOTTOM ? (S.lowE || 0) + 1 : 0;
+}
+const enPace = () => (twoOfUs() && S.en != null ? Energy.pace(S.en) : 1);
 /** Morale moves, and the month's page says why (morale-book.ts). */
 export function mood(by: number, why: string) {
+  by = yours(by, why);
   const was = S.morale;
   S.morale = clamp(was + by);
+  floorTeam();
   S.mb = MoraleBook.write(S.mb, was, S.morale, why);
 }
 /** Last month's page, and whose morale it is: a founder alone has only their own. */
@@ -4453,8 +4538,12 @@ function ap(fx: any, why: any) {
     u0 = S.users,
     m0 = S.morale;
   fx = inOne(realFx(fx), S.cash);
+  const you0 = S.en ?? S.morale,
+    team = fx?.morale ? yours(fx.morale, why || '', DEED) : 0;
+  if (DEED) setDEED(null);
   try {
-    apply(fx);
+    apply(fx?.morale && team !== fx.morale ? { ...fx, morale: team } : fx);
+    floorTeam();
   } finally {
     setWHY(w);
     S.mb = MoraleBook.write(S.mb, m0, S.morale, why || '');
@@ -4465,6 +4554,8 @@ function ap(fx: any, why: any) {
       TRAP.dm += S.morale - m0;
     }
   }
+  /* the outcome screen shows whose it was */
+  if (fx?.morale && twoOfUs()) return { ...fx, morale: Math.round(team), you: Math.round((S.en ?? you0) - you0) };
   return fx;
 }
 /* ---------- the founder's trail: every decision, what it did to cash, customers and morale ---------- */
@@ -4862,7 +4953,7 @@ function partnerMoment(p: any, kind: string, line: string) {
       : kind === 'broken'
         ? 'Trust −20.'
         : kind === 'earned'
-          ? 'At 55+ trust I can cover one shift if morale falls to 25 or less in the next year.'
+          ? `At 55+ trust I can cover one shift if ${twoOfUs() ? 'your energy' : 'morale'} falls to 25 or less in the next year.`
           : '';
   recordPage('partner-' + p.plan.review + '-' + kind, title, line, 'priya', p.n);
   log(p.n + ' · ' + line + ' ' + note, kind === 'broken' || kind === 'missed' ? 'bad' : 'good');
@@ -4871,13 +4962,22 @@ function partnerMoment(p: any, kind: string, line: string) {
 function partnerMonth() {
   const p = partnerNow();
   if (!p?.plan) return;
-  const result = reviewPlan(p, S.mi, mrr(), S.morale);
+  /* the extra shift is for a founder who is worn out; whether growth was worth it is about the team */
+  const result = reviewPlan(p, S.mi, mrr(), twoOfUs() && p.plan.stage === 'earned' ? (S.en ?? S.morale) : S.morale);
   if (!result) return;
   mood(result.morale, 'Your plan with your co-founder');
   partnerMoment(p, result.kind, result.line);
 }
 function moraleStep() {
   if (!S.clim || S.phase !== 'hq') return;
+  energyMonth();
+  if (twoOfUs() && S.lowE >= Energy.MONTHS) return end('burnout');
+  if (twoOfUs() && S.lowE === Energy.WARN)
+    inboxAdd({
+      title: 'You are running on empty',
+      from: S.flags && S.flags.priya === 'cofounder' ? 'Your co-founder' : 'Your closest colleague',
+      text: 'Three months now. You are not sleeping, and you read the same email four times. The company can spare you for a week. It cannot spare you for good.',
+    });
   if (S.morale > 12) {
     S.lowM = 0;
     return;
@@ -4889,9 +4989,12 @@ function moraleStep() {
     inboxAdd({
       title: 'People are quitting',
       from: 'Your team',
-      text: 'Morale has been at rock bottom for three months. About one in eight people resigned this month, and the rest are updating their CVs. Rest, raises, an HR lead or a break room would help.',
+      text: `Morale has been at rock bottom for three months. About one in eight people resigned this month, and the rest are updating their CVs. ${twoOfUs() ? 'Raises' : 'Rest, raises'}, an HR lead or a break room would help.`,
     });
     log('Morale at rock bottom: about one in eight people resigned.', 'bad');
+  } else if (twoOfUs()) {
+    /* the team's own bottom: people go on leaving, a few every third month, and the founder is still there */
+    if (S.lowM % 3 === 0) layoff(12);
   } else if (S.lowM === 6 && !teamChance())
     inboxAdd({
       title: 'You are running on empty',
@@ -6405,6 +6508,7 @@ function choose(i: any) {
   const ch = card.c[i];
   if (ch.need && !done(ch.need)) return toast(`First complete: ${RG(ch.need).name}`);
   S.notes = [];
+  setDEED([ch.l || '', ch.t || '']);
   const label = choiceLabel(ch),
     price = priceNow(ch.fx, ch);
   let r = pick(ch);
@@ -7392,8 +7496,13 @@ function campusStep(credit: number, offline: boolean) {
     if (j.at > S.clock) return true;
     let result = '';
     /* ---------- HQ field projects ---------- */
-    if (j.id === 'field' || j.id === 'rest') result = settleField(S, j, cap());
-    else if (j.role) {
+    if (j.id === 'field' || j.id === 'rest') {
+      result = settleField(S, j, cap());
+      if (j.id === 'rest' && twoOfUs()) {
+        youToo(15, 'Time off');
+        result = 'Everybody took time off, you too. Your energy and the team’s morale rose by 15, up to 100.';
+      }
+    } else if (j.role) {
       c[j.id] = 1;
       c.off = c.off || {};
       c.off[j.role] = true;
@@ -7650,7 +7759,7 @@ function tickRun(dt: any, mode: any) {
         dt,
   );
   const c = cap(),
-    mf = Pulse.workRate(S.morale) * formPace(),
+    mf = Pulse.workRate(S.morale) * formPace() * enPace(),
     cg =
       1 +
       S.cities.reduce((a: any, c: any) => {
@@ -10143,6 +10252,15 @@ export function decisionAdvice(c: any) {
 }
 /** What a choice shows before it is taken: spend, cash after bills, what it is for, and what could go wrong. Rule in preview.ts. */
 export function choicePreview(c: any, m?: any) {
+  const p: any = previewOf(c, m);
+  if (!p || !twoOfUs()) return p;
+  /* with two numbers, a cost or a gain in morale carries the name of whoever it is for */
+  const share = Energy.shareOf(c.l || '', c.t || '', m?.e?.title || m?.title || ''),
+    who = share === 'you' ? 'your energy' : 'team morale',
+    name = (l: any) => (Array.isArray(l) ? l.map((x) => (typeof x === 'string' ? x.replace(/^morale\b/, who) : x)) : l);
+  return { ...p, ups: name(p.ups), downs: name(p.downs), either: name(p.either) };
+}
+function previewOf(c: any, m?: any) {
   if (!S || !c || SPECIAL.some((k) => c[k]) || c.act === 'hire') return null;
   const W = { money, users: U() },
     hq = !!S.clim && S.phase === 'hq',
@@ -10776,6 +10894,7 @@ function evChoose1(i: any) {
     fair = nerveFair(M.e.c, c),
     cash0 = S.cash;
   let r = pick(c);
+  setDEED([c.l || '', r.t || c.t || '']);
   const point = M.e.byTeam ? 0 : focusChose(c, M.e.c, M.e.title),
     street = feedFight(c, r, M.e.title, M.e.text);
   if (!M.e.byTeam) usualNote(M.e.title, c);
@@ -14703,6 +14822,7 @@ function sceneChoose(i: any) {
   const quoted = priceNow(c.fx, c),
     point = focusChose(c, M.choices, M.title),
     street = feedFight(c, null, M.title);
+  setDEED([c.l || '', c.t || '']);
   const cx = cxFx(c.fx || {}, c, M.title, quoted),
     fx2 = ap(cx.fx, M.title || 'Story');
   Object.assign(S.flags, c.flag || {});
@@ -17155,11 +17275,14 @@ function cbStep__() {
   inboxAdd({ cb: 1, title: e.title, text: e.text, learn: e.learn, from: 'Because you…', exp: mi + 2, c: e.c });
 }
 export function downtimeInfo() {
-  return downtime(S);
+  const d = asMine('', () => downtime(S));
+  return d && twoOfUs()
+    ? { ...d, options: d.options.map((o: any) => ({ ...o, detail: ownWords(o.detail), lock: ownWords(o.lock) })) }
+    : d;
 }
 function planTime(a: any) {
   if (M || S.mv || S.cash < 0 || S.morale <= 0) return 'not now';
-  return bookTime(S, a, NOWRT);
+  return asMine('', () => bookTime(S, a, NOWRT));
 }
 export function founderTimeInfo() {
   return calendar(S);
@@ -17184,7 +17307,8 @@ function fortnight(a: any) {
 function founderTime(a: any) {
   const info = calendar(S);
   if (!info?.scene || M || S.mv || S.morale <= 0 || S.cash < 0) return 'not now';
-  const error = spendTime(S, a);
+  /* a founder's own evening is paid for with their own energy, and gives back to it */
+  const error = asMine('Your own time', () => spendTime(S, a));
   if (error) return error;
   const choice = info.scene.choices[a.k];
   if (info.person && choice.trust)
@@ -17213,7 +17337,9 @@ function founderTime(a: any) {
 }
 function laterStep() {
   if (!S.clim || S.phase === 'over' || QUIET) return;
-  const note = homecoming(S);
+  const note = asMine('Your own time', () => homecoming(S));
+  if (note && twoOfUs() && S.personalTime.closing) S.personalTime.closing = ownWords(S.personalTime.closing);
+  if (note && twoOfUs() && S.personalTime.legacy) S.personalTime.legacy = ownWords(S.personalTime.legacy);
   if (note) {
     const year = !!S.personalTime.legacy,
       title = year ? 'One year later' : 'Six months later';
@@ -17362,6 +17488,7 @@ function msgResolve(m: any, i: any, late: any) {
   const point = m.byRule == null ? focusChose(c, m.c, asked.title) : 0,
     street = feedFight(c, r, asked.title, asked.text, m.pid);
   if (m.byRule == null && !late) usualNote(asked.title, c, m);
+  setDEED([c.l || '', r.t || c.t || '']);
   const cx = cxFx(effects, c, asked.title, quoted);
   ap(cx.fx, asked.title);
   mindChose(c, m, !!late);
@@ -19179,7 +19306,14 @@ export function referralInfo() {
 }
 function startReferral(a: any) {
   const q = referralInfo();
-  if (!q || q.done || a.t !== String(S.mi) || a.k !== q.stage || a.budget !== q.target || !Referrals.assign(S, q, a.id))
+  if (
+    !q ||
+    q.done ||
+    a.t !== String(S.mi) ||
+    a.k !== q.stage ||
+    a.budget !== q.target ||
+    !asMine('Led the referrals yourself', () => Referrals.assign(S, q, a.id))
+  )
     return no('The referral plan changed. Check HQ for the current terms.');
   log(S.referrals.name + ' is looking after ' + q.buyer + ' for ' + q.title + '.', 'good');
   toast('Introductions started · first review at month close');
@@ -19795,8 +19929,9 @@ function advanceNow(now: any, mode: any) {
     S.ts = now;
     return;
   }
-  const completed = mode === 'predict' ? undefined : finishTime(S, now);
+  const completed = mode === 'predict' ? undefined : asMine('Your own time', () => finishTime(S, now));
   if (completed) {
+    if (S.lastTimePlan) S.lastTimePlan.note = completed;
     log(completed);
     inboxAdd({ title: 'Time well spent', from: 'Your notebook', text: completed });
   }
@@ -21522,7 +21657,10 @@ export function postMortem() {
   if (end === 'burnout' || S.morale < 30)
     c.push({
       w: end === 'burnout' ? 8 : 2,
-      t: `Morale ended at ${Math.round(S.morale)} out of 100. Tired teams stop shipping and start leaving.`,
+      t:
+        end === 'burnout' && S.en != null
+          ? `You ended with ${Math.round(S.en)} out of 100 in you. A company can outlast a bad month; its founder has to last too.`
+          : `Morale ended at ${Math.round(S.morale)} out of 100. Tired teams stop shipping and start leaving.`,
     });
   if (end === 'ousted') c.push({ w: 8, t: 'The board lost confidence after weak results and voted you out.' });
   if ((S.ap || 0) > 0) c.push({ w: 2, t: `You still owed suppliers ${money(S.ap)} in unpaid bills.` });

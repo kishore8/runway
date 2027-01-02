@@ -67,6 +67,7 @@ export const GLOSS: Term[] = [
   { k: 'posh', m: ['POSH'], t: 'POSH Act', d: 'The law against sexual harassment at work. Companies with 10+ employees must have an Internal Committee to handle complaints.', x: '' },
   { k: 'upi', m: ['UPI', 'payment gateway'], t: 'UPI and payment gateways', d: 'UPI is India\'s instant bank-to-bank payment system. A payment gateway collects customer payments for you and settles the money to your account after a delay.', x: '' },
   { k: 'hype', m: [], t: 'Hype', d: 'How much people are talking about you. High hype makes customers, hires and investors easier to win. It fades if you stay quiet or have a bad week.', x: '' },
+  { k: 'energy', m: [], t: 'Your energy', d: 'How much you have left in you. Trouble, short cash, board pressure and many cities wear it down. Time for yourself, a co-founder and people in charge bring it back. Seven months at the bottom is burnout, and the end of the game. In the garage it is the only number; on the campus the team has its own.', x: '' },
   { k: 'morale', m: [], t: 'Morale', d: 'How motivated your team is. Low morale means mistakes and resignations. It drops with late salaries, layoffs and mixed signals.', x: '' },
   { k: 'mom', m: [], t: 'MoM growth', d: 'Month-on-month growth: how much bigger you are than last month. 10% a month doubles you in about 7 months.', x: '' },
   { k: 'users', m: [], t: 'Users / customers', d: 'People actively using or buying your product. More users is good only if they stay and pay.', x: '' },

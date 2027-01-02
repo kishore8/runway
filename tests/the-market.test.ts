@@ -159,9 +159,9 @@ test('it takes half a year of being ahead, one comes, and then it waits; a compa
   const turn = (n: number, cash: number) => { const s = co(); s.cash = cash; s.fin.months.at(-1).net = 1; s.ahead = { n, at: 0, seen: [] }; const r = month(s); return { r, hard: [r.pending?.e, ...(r.endQ || [])].filter((e: any) => e?.ahead) }; };
   /* the first month end settles the cash that was put in. After it the balance is left alone, because the books count any
      change they did not see as a loss. A month with a real one-off bill can still end in a loss, so it may take a few */
-  let r = turn(Ahead.AFTER, 5e10).r, hard: any[] = [];
-  for (let k = 0; k < 4 && !hard.length; k++) {
-    const s = quietly(r); s.ahead = { n: Ahead.AFTER, at: 0, seen: [] }; for (const x in s.staff) s.staff[x] = 0; if (s.lev) s.lev.budget = 0; /* in profit, whatever the bot did with it */ if (s.turf) { s.turf.at = s.mi + 9; delete s.turf.due; }
+  let r = turn(Ahead.AFTER, 5e10).r, hard: any[] = []; const size = r.users;
+  for (let k = 0; k < 8 && !hard.length; k++) {
+    const s = quietly(r); s.ahead = { n: Ahead.AFTER, at: 0, seen: [] }; for (const x in s.staff) s.staff[x] = 0; if (s.lev) s.lev.budget = 0; s.users = size; /* in profit, whatever the bot did with it, and not shrinking while another card has the month */ if (s.turf) { s.turf.at = s.mi + 9; delete s.turf.due; }
     r = month(s); hard = [r.pending?.e, ...(r.endQ || [])].filter((e: any) => e?.ahead);
   }
   assert.equal(hard.length, 1, JSON.stringify(r.ahead)); assert.equal(r.ahead.at, r.mi);

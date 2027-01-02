@@ -41,6 +41,7 @@ import { facility, siteName } from './facilities';
 import { LINE, PITCH, plotAt, ringEdge } from '../engine/campus-grid';
 import { ASPHALT, aside, streets } from './streets';
 import { moralePage } from './morale-screen';
+import * as En from './energy-screen';
 import { returned, seen } from './visits';
 import { markSVG } from '../brand-mark';
 import { buildingIcon, mix } from './building-icon';
@@ -8668,6 +8669,12 @@ function snd(kind: any) {
 
 function fxChips(fx: any, side?: any) {
   fx = fx || {};
+  /* whose morale it was, once the founder's energy is a number of its own */
+  const own = En.whose(fx, E.energyInfo());
+  if (own) {
+    fx = { ...fx, morale: undefined, you: undefined };
+    side = [...own, ...(side || [])];
+  }
   const L: any = {
     cash: (v: any) => (v > 0 ? '+' : '') + money(v),
     users: (v: any) => sgn(fmt(v)) + ' ' + U(),
@@ -8691,7 +8698,7 @@ function fxChips(fx: any, side?: any) {
   return (
     '<div class="fx">' +
     Object.keys(fx)
-      .filter((k) => L[k])
+      .filter((k) => L[k] && fx[k] !== undefined)
       .map(
         (k) =>
           `<span class="${(fx[k] < 0 && !/Pct$/.test(k)) || k === 'layoff' || (k === 'usersPct' && fx[k] < 0) ? 'neg' : ''}">${L[k](fx[k])}</span>`,
@@ -9011,6 +9018,7 @@ const SVGI: any = {
   '🚀': '<path d="M7 17L17 7M9 7h8v8"/>',
   '🛒': '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M3 4h2.2l2.3 11h11l2-8H6.3"/>',
   '👥': '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0112 0"/><path d="M16 4.8a3.2 3.2 0 010 6.4M21 20a6 6 0 00-3.5-5.4"/>',
+  '⚡': '<path d="M13 2L4 14h6l-1 8 9-12h-6z"/>',
   '❤️': '<path d="M12 20s-7.5-4.6-9.3-9.4A4.6 4.6 0 0112 7.3a4.6 4.6 0 019.3 3.3C19.5 15.4 12 20 12 20z"/>',
   '🔥': '<path d="M12 3c1 3 5 5 5 10a5 5 0 01-10 0c0-2.2 1.1-3.8 2.3-4.8.1 1.9 1 3 2.2 3.3C11 8.8 10.8 6 12 3z"/>',
   '🧾': '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
@@ -9075,6 +9083,17 @@ function fitBar(bar: any) {
 }
 const meterRes = (ic: any, k: any, v: any) =>
   `<span class="chip res" data-key="${k}" title="${k} ${Math.round(v)}%"><i class="ic" aria-hidden="true">${svgI(ic)}</i><span class="lbl"><small>${k}</small><span class="meter ${v < 30 ? 'low' : ''}"><i style="width:${Math.round(v)}%"></i></span></span></span>`;
+const energyStrip = () => {
+  const e = E.energyInfo();
+  return e ? En.strip(e) : '';
+};
+/** One bar in the garage, two on the campus; one called Morale while the switch is off. */
+const moraleMeters = () => {
+  const e = E.energyInfo();
+  return !e
+    ? meterRes('❤️', 'Morale', S.morale)
+    : meterRes('⚡', En.YOU, e.you) + (e.two ? meterRes('❤️', En.TEAM, e.team) : '');
+};
 /* Big changes in cash count up or down with a short flash, so a payment or a round feels like it landed.
    Small ticks (money coming in second by second) just update. */
 /* Rolling numbers: when a top-bar number changes, only the digits that changed roll to their new value, upward when it
@@ -9256,7 +9275,7 @@ function renderBar() {
               : '';
           })()
         : ''
-    }${res('📈', 'ARR', money(arr()))}${res('🚀', 'MoM', pctS(mo), mo == null ? '' : mo >= 0 ? 'up' : 'down')}${res(goods() ? '🛒' : '👥', goods() ? 'Customers' : 'Users', fmt(S.users) + (ph === 'hq' ? '<small> / ' + fmt(cap()) + '</small>' : ''))}${meterRes('❤️', 'Morale', S.morale)}${meterRes('🔥', 'Hype', S.hype)}${
+    }${res('📈', 'ARR', money(arr()))}${res('🚀', 'MoM', pctS(mo), mo == null ? '' : mo >= 0 ? 'up' : 'down')}${res(goods() ? '🛒' : '👥', goods() ? 'Customers' : 'Users', fmt(S.users) + (ph === 'hq' ? '<small> / ' + fmt(cap()) + '</small>' : ''))}${moraleMeters()}${meterRes('🔥', 'Hype', S.hype)}${
       lr
         ? (() => {
             /* cash, not accounting profit, is what keeps you alive: buildings, land and loan repayments use cash but are not costs in profit */ const ms =
@@ -9274,7 +9293,7 @@ function renderBar() {
   if (goal && !fullOpeningStats) {
     h = res('💰', 'Cash', money(S.cash), S.cash < 0 ? 'down' : '') + res('🎯', 'Next', goal);
     if (S.firstOrder) h += res('👥', goods() ? 'Customers' : 'Users', fmt(S.users));
-    if (S.mi > 0 || S.morale <= 30) h += meterRes('❤️', 'Morale', S.morale);
+    if (S.mi > 0 || S.morale <= 30) h += moraleMeters();
     if (S.firstHireId || S.mi > 1 || S.cash < 0) {
       const ri = E.runwayInfo();
       h += res(
@@ -10182,7 +10201,7 @@ function campusFocus() {
   try {
     first = E.needSpots()?.[0];
   } catch {}
-  return founderFocus(S, E.runwayM(), first);
+  return founderFocus(S, E.runwayM(), first, E.energyInfo());
 }
 function nowHTML() {
   if (!S || S.phase !== 'hq') return '';
@@ -10772,11 +10791,11 @@ function monthResult(o: any, action: string) {
   if (race)
     return `<div class="panel decision-card rc-panel">${decide(
       'race' + S.mi,
-      `<div class="result-kicker muted">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div><h2>${esc(o.t)}</h2>${o.luck ? `<p class="story-copy">${esc(o.luck)}</p>` : ''}${streetLine(homeNow(), turfKit)}${raceRoad(race, S.co, turfKit, !!homeNow())}<p class="rc-facts">Revenue ${money(o.rep.rev)} · cash ${delta == null ? '—' : (delta > 0 ? '+' : delta < 0 ? '−' : '') + money(Math.abs(delta))} this month</p>`,
+      `<div class="result-kicker muted">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div><h2>${esc(o.t)}</h2>${o.luck ? `<p class="story-copy">${esc(o.luck)}</p>` : ''}${streetLine(homeNow(), turfKit)}${raceRoad(race, S.co, turfKit, !!homeNow())}<p class="rc-facts">Revenue ${money(o.rep.rev)} · cash ${delta == null ? '—' : (delta > 0 ? '+' : delta < 0 ? '−' : '') + money(Math.abs(delta))} this month</p>${energyStrip()}`,
       `<p class="rc-facts">${esc(race.review)}</p>${action}`,
     )}${inspectionNotice()}${o.rep.pen?.length ? `<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p: any) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
     ${filing}
-    <details class="lesson rc-more" data-lesson="race-${S.mi}"><summary>More about this month</summary>${moralePage(E.moraleBook(), esc, false)}${o.read ? `<section class="signs ${o.read.ok ? 'ok' : 'miss'}"><b>${esc(o.read.title)}</b><p>${esc(o.read.text)}</p>${fxChips(o.read.fx)}</section>` : ''}${fxChips(o.fx)}<p>${fmt(o.rep.nu)} new ${esc(U().toLowerCase())} · ${fmt(o.rep.churn || 0)} lost. Net profit ${r ? money(r.net) : '—'}.</p>${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}${garageTeam()}${cashLesson(r)}</details>
+    <details class="lesson rc-more" data-lesson="race-${S.mi}"><summary>More about this month</summary>${moralePage(E.moraleBook(), esc, false, E.energyInfo() ? En.YOU : '')}${o.read ? `<section class="signs ${o.read.ok ? 'ok' : 'miss'}"><b>${esc(o.read.title)}</b><p>${esc(o.read.text)}</p>${fxChips(o.read.fx)}</section>` : ''}${fxChips(o.fx)}<p>${fmt(o.rep.nu)} new ${esc(U().toLowerCase())} · ${fmt(o.rep.churn || 0)} lost. Net profit ${r ? money(r.net) : '—'}.</p>${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}${garageTeam()}${cashLesson(r)}</details>
   </div>`;
   return `<div class="panel month-result">
   <div class="result-kicker">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div>
@@ -10790,6 +10809,7 @@ function monthResult(o: any, action: string) {
    <div>Net profit<b class="${r?.net < 0 ? 'neg' : ''}">${r ? money(r.net) : '—'}</b></div>
    <div>Cash change<b class="${delta != null && delta < 0 ? 'neg' : ''}">${delta == null ? '—' : (delta > 0 ? '+' : '') + money(delta)}</b></div>
   </div>
+  ${energyStrip()}
   ${o.rep.pay ? `<p class="muted small">Includes your ${money(o.rep.pay)} salary. You had only the evenings, so growth was slower.</p>` : ''}
   ${fxNote(r) ? `<p class="muted small">${esc(fxNote(r))}</p>` : ''}
   ${o.rep.pen?.length ? `<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p: any) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
@@ -10800,7 +10820,7 @@ function monthResult(o: any, action: string) {
   ${S.mi !== 1 ? `<div class="result-next">${action}</div>` : ''}
   ${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}
   ${cashLesson(r)}
-  ${moralePage(E.moraleBook(), esc)}
+  ${moralePage(E.moraleBook(), esc, true, E.energyInfo() ? En.YOU : '')}
   <details class="lesson" data-lesson="growth-${S.mi}"><summary>Growth and decision effects</summary>
    ${fxChips(o.fx)}<p>${fmt(o.rep.nu)} new ${esc(U().toLowerCase())} · ${fmt(o.rep.churn || 0)} lost · ${n > 0 ? '+' : ''}${fmt(n)} net from monthly activity</p>
    <p>Monthly growth ${pctS(mom())}${yoy() != null ? ' · Annual growth ' + growS(yoy()) : ''}</p>
@@ -12163,8 +12183,10 @@ function calendarHTML() {
  ${scene.choices
    .map((c, k) => {
      const reason =
-       S.morale + c.energy <= 0
-         ? 'Needs more morale'
+       (E.energyInfo()?.you ?? S.morale) + c.energy <= 0
+         ? E.energyInfo()
+           ? 'You are too tired for this'
+           : 'Needs more morale'
          : S.hype + c.buzz < 0
            ? 'Needs more hype'
            : S.cash < 0
@@ -14441,7 +14463,7 @@ function render() {
     );
     setHTML(
       $('#below'),
-      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${marketStrip(marketSeen(), turfKit)}${fortnightStrip(fortnightSeen(), turfKit)}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
+      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${energyStrip()}${marketStrip(marketSeen(), turfKit)}${fortnightStrip(fortnightSeen(), turfKit)}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
     );
     setHTML(
       $('#side'),
@@ -14504,7 +14526,7 @@ function render() {
     );
     setHTML(
       $('#below'),
-      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${marketStrip(marketSeen(), turfKit)}${fortnightStrip(fortnightSeen(), turfKit)}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${load >= 0.98 && SIDEOFF ? `<button class="btn sm capacity-link" data-act="capacityList">${load >= 1 ? 'At capacity' : 'Almost full'} · Expand</button>` : ''}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
+      `${offerBarHTML()}${tradeHTML()}${calHTML()}${threatHTML()}${energyStrip()}${marketStrip(marketSeen(), turfKit)}${fortnightStrip(fortnightSeen(), turfKit)}${turfHTML()}${closedHTML()}${servicePrompt() || nowHTML()}<div class="city-dock">${load >= 0.98 && SIDEOFF ? `<button class="btn sm capacity-link" data-act="capacityList">${load >= 1 ? 'At capacity' : 'Almost full'} · Expand</button>` : ''}${cityTabs()}<div class="cities"><span class="muted">Live in ${S.cities.length} ${S.cities.length === 1 ? 'city' : 'cities'}</span><span class="grow"></span>${ready ? `<button class="btn sm" data-act="collectAll">Collect all · ${ready}</button>` : ''}<button class="btn alt sm" data-act="bldList">Buildings</button><button class="btn alt sm" data-act="team">Hire team</button></div></div>`,
     );
     setHTML(
       $('#side'),
@@ -14708,7 +14730,11 @@ function partnerTermsHTML(p: any) {
           Math.round(S.morale) +
           ' / 50 or higher.'
       : a.stage === 'earned'
-        ? 'Through ' + esc(dstr(a.until)) + ' · At 55+ trust, will cover one shift if morale drops to 25 or below.'
+        ? 'Through ' +
+          esc(dstr(a.until)) +
+          ' · At 55+ trust, will cover one shift if ' +
+          (E.energyInfo()?.two ? 'your energy' : 'morale') +
+          ' drops to 25 or below.'
         : a.stage === 'expired'
           ? 'The year passed without using the extra shift.'
           : esc(a.line || '');
@@ -14882,7 +14908,8 @@ function gist(c: any, all?: any[]): string {
 /* the Company page: how well the last answers fitted what mattered, and where morale and hype are heading (lib/engine/pulse.ts) */
 function readingHTML() {
   const f = E.focusInfo(),
-    p = E.pulseInfo();
+    p = E.pulseInfo(),
+    en = E.energyInfo();
   if (!f || !p) return '';
   const pc = Math.round((E.formPace() - 1) * 100),
     to = (now: number, rest: number) => (Math.abs(rest - now) < 4 ? 'steady' : rest > now ? 'rising' : 'falling');
@@ -14898,14 +14925,19 @@ function readingHTML() {
            )}</span><span>Your last ${f.last.length === 1 ? 'answer' : f.last.length + ' answers'}: <b>${esc(f.word)}</b>${pc ? `. The company grows ${Math.abs(pc)}% ${pc > 0 ? 'faster' : 'slower'} for it` : ''}.</span></div><p class="rd-was"><span>Last time it was about <b>${esc(E.focusName(f.last[0].k))}</b>, and your answer ${f.last[0].s > 0 ? 'worked on it' : 'went past it'}. It may be something else now.</span></p>`
        : '<p class="muted">One thing always matters most: cash, the team, support, room, your name or growth. Answers that work on it make the whole company faster. Answers that go past it slow it down.</p>'
    }
-   <p class="rd-line"><b>Morale ${Math.round(p.morale)}</b><span>${to(p.morale, p.rest)} towards ${Math.round(p.rest)}${p.why ? `: ${esc(p.why)}` : ''}</span></p>
-   ${moralePage(E.moraleBook(), esc)}
+   ${
+     en?.two
+       ? En.twoBars(en, { rest: p.rest, why: p.why, page: E.moraleBook() }, esc)
+       : `<p class="rd-line"><b>Morale ${Math.round(p.morale)}</b><span>${to(p.morale, p.rest)} towards ${Math.round(p.rest)}${p.why ? `: ${esc(p.why)}` : ''}</span></p>
+   ${moralePage(E.moraleBook(), esc)}`
+   }
    <p class="rd-line"><b>Hype ${Math.round(p.hype)}</b><span>your product has earned ${Math.round(p.earned)}${p.over > 8 ? '. The rest brings people who expect more, and they leave' : p.hype < p.earned - 15 ? '. You could be better known than this' : ''}</span></p>
   </section>`;
 }
 /* a decision in two parts: the story, and the options, all on screen at once (lib/client/decide-fit.ts) */
 function decisionBrief() {
-  const list = [`Cash ${money(S.cash)}`, `Morale ${Math.round(S.morale)}/100`];
+  const en = E.energyInfo(),
+    list = [`Cash ${money(S.cash)}`, ...(en ? En.inLine(en) : [`Morale ${Math.round(S.morale)}/100`])];
   if (S.phase === 'hq') {
     const limit = cap();
     if (S.ap > 0) list.push(`Overdue ${money(S.ap)}`);
@@ -16258,6 +16290,7 @@ const GLIVE: any = {
   equity: () => `You own ${S.own}% of ${S.co}.`,
   dilution: () => `You own ${S.own}% today.`,
   hype: () => `Your hype is ${Math.round(S.hype)} out of 100.`,
+  energy: () => `Yours is ${Math.round(E.energyInfo()?.you ?? S.morale)} out of 100.`,
   morale: () => `Your team morale is ${Math.round(S.morale)} out of 100.`,
   users: () => `You have ${fmt(S.users)}.`,
   mom: () => `Yours is ${pctS(mom()) || 'not available yet'}.`,
@@ -16496,7 +16529,7 @@ function referralCard(compact = false) {
       ? `<small>${esc(q.name)} leads · ${q.good}/${q.months} good months · Next review at close</small>`
       : `<div class="rw-chain-actions">
   ${lead ? `<button class="btn sm" data-act="referralStart" data-v="${esc(key + lead.id)}" ${lead.trust < 55 ? 'disabled' : ''}>${esc(lead.name)} · ${lead.trust < 55 ? 'Needs 55 trust (' + lead.trust + '/55)' : 'Leads it'}</button>` : ''}
-  <button class="btn alt sm" data-act="referralStart" data-v="${key}founder" ${S.morale <= 5 ? 'disabled' : ''}>Lead it yourself</button></div>`;
+  <button class="btn alt sm" data-act="referralStart" data-v="${key}founder" ${(E.energyInfo()?.you ?? S.morale) <= 5 ? 'disabled' : ''}>Lead it yourself</button></div>`;
   return `<section class="rw-chain">${heading}<b>${esc(title)} · ${fmt(q.target)} new customers</b>
   <p>Keep service at ${q.minHealth}+ for ${q.months} monthly closes and leave ${fmt(q.target)} places free. Miss a month and progress pauses.</p>
   <p>Service ${q.health}/100 · ${fmt(q.free)} places free · Banner ${q.stage + 1} of 3</p>
@@ -19860,6 +19893,14 @@ const A: any = {
   ops: () => {
     LM = { k: 'ops' };
     renderModal();
+  },
+  /* from the strip on the main screen: to the two bars, on the Company page of a phone or in the panel beside a wide screen */
+  energy: () => {
+    if (PHONE() || SIDEOFF) A.sideTog();
+    setTimeout(() => {
+      const bars = [...document.querySelectorAll<HTMLElement>('.en-two')].find((x) => x.offsetParent);
+      bars?.scrollIntoView({ block: 'center' });
+    }, 80);
   },
   depts: (page?: string) => {
     lookFirst();

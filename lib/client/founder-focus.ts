@@ -17,8 +17,9 @@ type Focus = {
   link: string;
 };
 
-export function founderFocus(s: FocusState, runway: number, need?: { say: string; why: string }): Focus | null {
-  const low = s.clim && s.morale <= 12 ? s.lowM || 0 : 0;
+export function founderFocus(s: FocusState, runway: number, need?: { say: string; why: string }, energy?: { two: boolean; you: number; left: number } | null): Focus | null {
+  /* with two numbers it is the founder's own that ends the run */
+  const low = s.clim && s.morale <= 12 && !energy?.two ? s.lowM || 0 : 0;
   const cash: Focus = {
     title: runway < 1 ? 'Less than a month of cash' : 'Under 3 months of cash',
     detail: runway < 1 ? 'The bank holds less than one month of costs.' : 'At this pace the account is empty before the next quarter ends.',
@@ -26,6 +27,14 @@ export function founderFocus(s: FocusState, runway: number, need?: { say: string
     link: 'Review finances',
   };
   if (runway < 1) return cash;
+  if (energy?.two && energy.left)
+    return {
+      title: 'Your energy at ' + Math.floor(energy.you) + '/100',
+      detail: energy.left + ' more ' + (energy.left === 1 ? 'month' : 'months') + ' at the bottom and you burn out.',
+      action: 'depts',
+      page: 'depts',
+      link: 'See what wears you down',
+    };
   if (low > 0) {
     const left = Math.max(1, 9 - low);
     return {
