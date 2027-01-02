@@ -33,11 +33,13 @@ import { raceRoad, streetLine, streetSays } from './race-screen';
 import { becomeChoice, becomeLine, becomePage } from './become-screens';
 import { CLEAR, landmarkMesh, spotAt, type Spot } from './landmarks';
 import { cityMap } from './city-map';
-import { VIEW, hasMap, layout, standBack } from './city-geo';
+import { VIEW, hasMap, layout, standBack, town } from './city-geo';
 import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
 import { facility, siteName } from './facilities';
+import { LINE, PITCH, plotAt, ringEdge } from '../engine/campus-grid';
+import { aside, roundTheBlock, rounds, streets } from './streets';
 import { moralePage } from './morale-screen';
 import { returned, seen } from './visits';
 import { markSVG } from '../brand-mark';
@@ -407,13 +409,14 @@ const quietToast = (m: any) => {
 const now = () => Date.now() + skew;
 
 /* ---------- 3D world (three.js) ---------- */
-const SP = 2.6,
+/* plots stand in blocks of four with a street round each; SP is from one line of the grid to the next (campus-grid.ts) */
+const SP = LINE,
   OFS = ((GW - 10) / 2) * SP,
   VIEWD0 = (24 + OFS * 1.15) * 1.3,
   VIEWP0 = 0.83,
   tilePos = (i: any) => {
     const l = ((i % PLOT) + PLOT) % PLOT;
-    return [((l % GW) - CEN) * SP, (Math.floor(l / GW) - CEN) * SP];
+    return [plotAt(l % GW, GW), plotAt(Math.floor(l / GW), GW)];
   };
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LOWQ = matchMedia('(max-width: 700px)').matches;
@@ -2936,7 +2939,7 @@ function mkHome() {
     x,
     z,
   ] = tilePos(E.HQI);
-  g.position.set(x + 1.3, 0.22, z + 1.3);
+  g.position.set(x + PITCH / 2, 0.22, z + PITCH / 2);
   g.scale.setScalar(1.5);
   g.userData.land = 'home';
   return g;
@@ -3191,6 +3194,42 @@ function district(c: string, ring: number) {
       batch.setColorAt(i, new T.Color(col));
     });
     batch.castShadow = !LOWQ;
+    batch.receiveShadow = true;
+    W.wild.add(batch);
+  }
+}
+/* the streets between the blocks of the campus, and on into the town (streets.ts), in two batches */
+function layStreets(c: string, owned: number) {
+  const T = THREE,
+    R = W.roadRadius,
+    real = hasMap(c),
+    { boxes, lamps } = streets({
+      R,
+      owned,
+      out: real ? town(R) : 0,
+      keep: [[0, -R - 5, 7.5], ...landmarkSpots().map((s) => [...spotAt(s.a, R), CLEAR] as [number, number, number])],
+    });
+  /* warm light on the four corners round headquarters */
+  if (owned >= 1)
+    for (const x of [-LINE, LINE])
+      for (const z of [-LINE, LINE]) {
+        const pool = lampPool(x, z, 2);
+        pool.position.y = 0.245;
+        W.wild.add(pool);
+      }
+  for (const list of [boxes, lamps]) {
+    if (!list.length) continue;
+    const batch = new T.InstancedMesh(
+        new T.BoxGeometry(),
+        list === lamps ? bandMat() : new T.MeshStandardMaterial({ roughness: 0.9 }),
+        list.length,
+      ),
+      m = new T.Matrix4(),
+      col = new T.Color();
+    list.forEach(([x, y, z, w, h, d, k], i) => {
+      batch.setMatrixAt(i, m.makeScale(w, h, d).setPosition(x, y, z));
+      batch.setColorAt(i, col.set(k));
+    });
     batch.receiveShadow = true;
     W.wild.add(batch);
   }
@@ -5543,7 +5582,10 @@ function mkWalker(c: any, skin?: string, hair?: string) {
   const span = W.walkSpan || 2,
     xi = GW / 2 - span + rnd(2 * span + 1),
     zi = GW / 2 - span + rnd(2 * span + 1);
-  g.userData = { ...g.userData, xi, zi, nx: xi, nz: zi, t: 1, spd: 0.7 + Math.random() * 0.6 };
+  /* which side of a street they keep to */
+  const px = Math.random() < 0.5 ? -1 : 1,
+    pz = Math.random() < 0.5 ? -1 : 1;
+  g.userData = { ...g.userData, xi, zi, nx: xi, nz: zi, px, pz, t: 1, spd: 0.7 + Math.random() * 0.6 };
   g.position.set(XG[xi], 0.22, ZG[zi]);
   return g;
 }
@@ -5754,7 +5796,7 @@ function stepWalker(w: any, dt: number) {
   u.oz = (u.oz || 0) + ((standing ? u.sz : 0) - (u.oz || 0)) * ease;
   if (u.pause > 0 || u.arrived) {
     u.pause = Math.max(0, u.pause - dt);
-    w.position.set(XG[u.xi] + u.ox, 0.25, ZG[u.zi] + u.oz);
+    w.position.set(XG[u.xi] + aside(u.xi - GW / 2, u.px) + u.ox, 0.25, ZG[u.zi] + aside(u.zi - GW / 2, u.pz) + u.oz);
     w.rotation.y = u.look;
     for (let i = 0; i < 2; i++) {
       u.legs.children[i].rotation.x = u.legs.children[i].children[1].rotation.x = 0;
@@ -5784,10 +5826,10 @@ function stepWalker(w: any, dt: number) {
     u.nz = u.zi + dz;
   }
 
-  const x0 = XG[u.xi],
-    z0 = ZG[u.zi],
-    x1 = XG[u.nx],
-    z1 = ZG[u.nz];
+  const x0 = XG[u.xi] + aside(u.xi - GW / 2, u.px),
+    z0 = ZG[u.zi] + aside(u.zi - GW / 2, u.pz),
+    x1 = XG[u.nx] + aside(u.nx - GW / 2, u.px),
+    z1 = ZG[u.nz] + aside(u.nz - GW / 2, u.pz);
   w.position.x = x0 + (x1 - x0) * u.t + u.ox;
   w.position.z = z0 + (z1 - z0) * u.t + u.oz;
   if (x1 !== x0 || z1 !== z0) w.rotation.y = Math.atan2(x1 - x0, z1 - z0);
@@ -6927,7 +6969,7 @@ function syncKeeps() {
   W.keeps = null;
   if (!list.length) return;
   const g = (W.keeps = new THREE.Group()),
-    edge = (ring + 0.5) * SP - 0.16,
+    edge = ringEdge(ring) - 0.01,
     room = Math.max(4, Math.floor((edge * 2) / 0.95)),
     all: any[] = [];
   /* one of each kind first, then the rest of the trees, cases and stones while there is room */
@@ -7010,6 +7052,7 @@ function syncLand(campus: any) {
     district(c, 0);
     neighbourhood(c, W.roadRadius);
   }
+  if ((campus && has) || S.phase === 'garage') layStreets(c, campus && has ? visR - 1 : 1);
   W.tiles.forEach((t: any) => {
     const k = t.userData.k,
       i = vci() * PLOT + k,
@@ -7890,6 +7933,25 @@ function sync3D() {
       c.rotation.y = angle;
     }
   }
+  /* a few vehicles on the company's own streets, going round the block */
+  const blocks = ph === 'hq' ? rounds(landRing(vcity())) : [],
+    inner = blocks.length ? (LOWQ || W.capped ? 2 : Math.min(5, 2 + Math.floor(S.b.length / 6))) : 0,
+    innerKey = fleet + '|' + inner + '|' + blocks.length;
+  if (W.innerKey !== innerKey) {
+    W.innerKey = innerKey;
+    for (const o of W.inner || []) drop(W.sc, o);
+    W.inner = [];
+    for (let i = 0; i < inner; i++) {
+      const o = mkCar([0, 1, 4, 3, 6][i]);
+      o.scale.setScalar(0.8);
+      Object.assign(o.userData, { h: blocks[i % blocks.length], p: (i * 0.37 + 0.12) % 1, v: 0.5 + (i % 3) * 0.12 });
+      const [x, z, an] = roundTheBlock(o.userData.p, o.userData.h);
+      o.position.set(x, 0.23, z);
+      o.rotation.y = an;
+      W.sc.add(o);
+      W.inner.push(o);
+    }
+  }
   const g: any = GOALS[S.goal];
   const mk: any = {
     gov: (ph === 'garage' || ph === 'hq') && dueList().length > 0,
@@ -8329,6 +8391,17 @@ function loop3D(t: any) {
     W.walkers.forEach((w: any) => stepWalker(w, dt * (W.weather ? 1.19 : 1)));
     driveLane(W.lane || [], W.roadRadius || 14.9 + OFS, dt, !!W.weather, W.dispatch);
     platformMotion(dt);
+    for (const o of W.inner || []) {
+      const u = o.userData;
+      /* slow where somebody is crossing in front of it */
+      const [ax, az] = roundTheBlock(u.p + 0.35 / u.h, u.h),
+        busy = W.walkers.some((w: any) => Math.hypot(w.position.x - ax, w.position.z - az) < 0.5);
+      u.go = (u.go ?? 1) + ((busy ? 0 : 1) - (u.go ?? 1)) * Math.min(1, dt * 4);
+      u.p = (u.p + (dt * u.v * u.go) / (8 * u.h)) % 1;
+      const [x, z, an] = roundTheBlock(u.p, u.h);
+      o.position.set(x, 0.23, z);
+      o.rotation.y = an;
+    }
     W.cars.forEach((c: any) => {
       if (!c.visible) return;
       const [x, z, an] = roadPt(c.userData.p);
