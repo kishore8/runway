@@ -63,6 +63,7 @@ import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { clears, counterResult, verdict } from './decision.ts';
 import { standout } from './standout.ts';
+import { inOne, withFullPrice } from './full-price.ts';
 import * as Pulse from './pulse.ts';
 import { hypeNext } from './word-of-mouth.ts';
 import * as Spend from './spend.ts';
@@ -4421,7 +4422,7 @@ function ap(fx: any, why: any) {
   const c0 = S.cash,
     u0 = S.users,
     m0 = S.morale;
-  fx = realFx(fx);
+  fx = inOne(realFx(fx), S.cash);
   try {
     apply(fx);
   } finally {
@@ -6364,7 +6365,8 @@ function choose(i: any) {
   const ch = card.c[i];
   if (ch.need && !done(ch.need)) return toast(`First complete: ${RG(ch.need).name}`);
   S.notes = [];
-  const price = priceNow(ch.fx, ch);
+  const label = choiceLabel(ch),
+    price = priceNow(ch.fx, ch);
   let r = pick(ch);
   {
     if (price) r = { ...r, fx: { ...r.fx, ...price.fx }, t: `${r.t} It had a price: ${price.why}.` };
@@ -6383,7 +6385,7 @@ function choose(i: any) {
   tradeHit(card.title, r.shock || ch.shock);
   feedFight(ch, r, card.title, card.text);
   marketPrep(ch.mkt);
-  finishMonth(card, ch.l, r);
+  finishMonth(card, label, r);
 }
 function finishMonth(card: any, pickL: any, r: any) {
   if (card.pilotStep === 1 && !S.flags.pilot) S.flags.pilotClosed = 'custom';
@@ -10104,7 +10106,8 @@ export function choicePreview(c: any, m?: any) {
     burn = hq ? Math.max(0, netBurn() + debtLoad()) : 0;
   } catch (e) {}
   /* a share of the cash is taken from the whole balance, overdue bills or not (apply), so it is shown in money from there */
-  const inMoney = (fx: any) => {
+  const inMoney = (fx0: any) => {
+    const fx = inOne(fx0, S.cash);
     if (!(fx.cashPct < 0) || !(S.ap > 0) || !hq) return fx;
     const { cashPct, ...rest } = fx;
     return { ...rest, cash: (fx.cash || 0) + Math.round((S.cash * cashPct) / 100) };
@@ -10169,6 +10172,16 @@ export function choicePreview(c: any, m?: any) {
         text: PV.line(p, W),
       }
     : null;
+}
+/** The whole of what an option with a price in money takes from the bank; 0 for one with none. */
+export function choiceSpend(c: any, m?: any): number {
+  if (!S || !(c?.fx?.cash < 0) || c.odds) return 0;
+  return orElse(() => choicePreview(c, m)?.spend, 0) || -c.fx.cash;
+}
+/** An option's label as the button shows it: the price in it is the whole price, the one that is charged (full-price.ts). */
+export function choiceLabel(c: any, m?: any): string {
+  if (!S || !(c?.fx?.cash < 0) || c.odds) return c?.l || '';
+  return withFullPrice(c.l, -c.fx.cash, choiceSpend(c, m), money);
 }
 /** The pro or con an option's own card leaves out, read from the other options beside it (rules in opportunity.ts). */
 export function choiceSides(c: any, all: any[] | null | undefined, m?: any): { pro: string; con: string } {
@@ -17281,6 +17294,7 @@ function msgResolve(m: any, i: any, late: any) {
   letterAnswered(m, m.c[i], late);
   const asked = written(m);
   const c = m.c[i],
+    label = choiceLabel(c, m),
     quoted = priceNow(c.fx, c),
     r = pick(c);
   if (m.pid || m.rt || m.c.length > 1) hbNudge('reply', late ? 0 : 1, late ? 0.3 : 0.12);
@@ -17392,7 +17406,7 @@ function msgResolve(m: any, i: any, late: any) {
     (street ? ' ' + street : '');
   if (m.world && !late) emit({ t: 'feed', k: 'world', m: `${worldOfWeek(m.world).n}: chose "${c.l}"` });
   if (late) m.late = 1;
-  m.pick = c.l;
+  m.pick = label;
   m.read = 1;
   log(`${m.title}: ${m.res}`, late ? 'bad' : '');
   if (S.nextMsg) {
