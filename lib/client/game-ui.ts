@@ -37,6 +37,7 @@ import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
 import { facility, siteName } from './facilities';
+import { moralePage } from './morale-screen';
 import { markSVG } from '../brand-mark';
 import { buildingIcon, mix } from './building-icon';
 import { locateDist } from './locate-zoom';
@@ -10705,7 +10706,7 @@ function monthResult(o: any, action: string) {
       `<p class="rc-facts">${esc(race.review)}</p>${action}`,
     )}${inspectionNotice()}${o.rep.pen?.length ? `<div class="story warn"><b>Compliance costs</b>${o.rep.pen.map((p: any) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
     ${filing}
-    <details class="lesson rc-more" data-lesson="race-${S.mi}"><summary>More about this month</summary>${o.read ? `<section class="signs ${o.read.ok ? 'ok' : 'miss'}"><b>${esc(o.read.title)}</b><p>${esc(o.read.text)}</p>${fxChips(o.read.fx)}</section>` : ''}${fxChips(o.fx)}<p>${fmt(o.rep.nu)} new ${esc(U().toLowerCase())} · ${fmt(o.rep.churn || 0)} lost. Net profit ${r ? money(r.net) : '—'}.</p>${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}${garageTeam()}${cashLesson(r)}</details>
+    <details class="lesson rc-more" data-lesson="race-${S.mi}"><summary>More about this month</summary>${moralePage(E.moraleBook(), esc, false)}${o.read ? `<section class="signs ${o.read.ok ? 'ok' : 'miss'}"><b>${esc(o.read.title)}</b><p>${esc(o.read.text)}</p>${fxChips(o.read.fx)}</section>` : ''}${fxChips(o.fx)}<p>${fmt(o.rep.nu)} new ${esc(U().toLowerCase())} · ${fmt(o.rep.churn || 0)} lost. Net profit ${r ? money(r.net) : '—'}.</p>${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}${garageTeam()}${cashLesson(r)}</details>
   </div>`;
   return `<div class="panel month-result">
   <div class="result-kicker">${esc(dstr(S.mi - 1))} · ${esc(o.pick)}</div>
@@ -10729,6 +10730,7 @@ function monthResult(o: any, action: string) {
   ${S.mi !== 1 ? `<div class="result-next">${action}</div>` : ''}
   ${o.learn ? `<p class="takeaway">${esc(o.learn)}</p>` : ''}
   ${cashLesson(r)}
+  ${moralePage(E.moraleBook(), esc)}
   <details class="lesson" data-lesson="growth-${S.mi}"><summary>Growth and decision effects</summary>
    ${fxChips(o.fx)}<p>${fmt(o.rep.nu)} new ${esc(U().toLowerCase())} · ${fmt(o.rep.churn || 0)} lost · ${n > 0 ? '+' : ''}${fmt(n)} net from monthly activity</p>
    <p>Monthly growth ${pctS(mom())}${yoy() != null ? ' · Annual growth ' + growS(yoy()) : ''}</p>
@@ -14820,6 +14822,7 @@ function readingHTML() {
        : '<p class="muted">One thing always matters most: cash, the team, support, room, your name or growth. Answers that work on it make the whole company faster. Answers that go past it slow it down.</p>'
    }
    <p class="rd-line"><b>Morale ${Math.round(p.morale)}</b><span>${to(p.morale, p.rest)} towards ${Math.round(p.rest)}${p.why ? `: ${esc(p.why)}` : ''}</span></p>
+   ${moralePage(E.moraleBook(), esc)}
    <p class="rd-line"><b>Hype ${Math.round(p.hype)}</b><span>your product has earned ${Math.round(p.earned)}${p.over > 8 ? '. The rest brings people who expect more, and they leave' : p.hype < p.earned - 15 ? '. You could be better known than this' : ''}</span></p>
   </section>`;
 }

@@ -63,6 +63,7 @@ import { season, INFLATION, LOAN_RATE } from './economy.ts';
 import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { clears, counterResult, verdict } from './decision.ts';
 import { standout } from './standout.ts';
+import * as MoraleBook from './morale-book.ts';
 import * as Pulse from './pulse.ts';
 import { hypeNext } from './word-of-mouth.ts';
 import * as Spend from './spend.ts';
@@ -4046,7 +4047,7 @@ function aiAct(a: any) {
     for (let k = 0; k < n; k++) removeStaff(r);
     const sev = 2 * n * roleSal(r);
     S.cash -= OUT(Math.min(sev, Math.max(0, S.cash)), 'salary', `Severance: ${rn(r)} roles taken over by AI agents`);
-    S.morale = clamp(S.morale - Math.min(14, 5 + 2 * n));
+    mood(-Math.min(14, 5 + 2 * n), 'Roles replaced by AI agents');
     hbNudge('automate', 1, 0.4);
     hbNudge('care', 0, 0.2);
     (S.agents = S.agents || {})[r] = (S.agents[r] || 0) + n;
@@ -4065,7 +4066,7 @@ function aiAct(a: any) {
     if (S.cash < cost) return toast(`Training costs ${money(cost)}.`) || 'cash';
     S.cash -= OUT(cost, 'event', `Training ${rn(r)} to work with AI tools`);
     (S.aiTools = S.aiTools || {})[r] = 1;
-    S.morale = clamp(S.morale + 2);
+    mood(2, 'Training on AI tools');
     hbNudge('automate', 0.4, 0.2);
     hbNudge('care', 1, 0.15);
     if (r === 'sup') S.aiSup = (S.aiSup || 0) + Math.round(st(r) * 1000 * q);
@@ -4273,7 +4274,7 @@ function layoff(pct = 10) {
   const f = pct / 100;
   if (S.phase === 'garage') {
     S.team = Math.max(0, Math.round((S.team || 0) * (1 - f)));
-    S.morale = clamp(S.morale - 10);
+    mood(-10, 'People let go');
     return;
   }
   const w0 = staffN();
@@ -4288,7 +4289,7 @@ function layoff(pct = 10) {
     const r = Object.keys(ROLES).sort((a, b) => st(b) - st(a))[0];
     if (st(r)) removeStaff(r);
   }
-  S.morale = clamp(S.morale - 10);
+  mood(-10, 'People let go');
 }
 /* ---------- money ledger ----------
    Every change to cash is written here with what caused it and the balance after, so players and tests can trace
@@ -4415,6 +4416,19 @@ function pipeStep() {
     S.pipeU = 0;
   }
 }
+/** Morale moves, and the month's page says why (morale-book.ts). */
+export function mood(by: number, why: string) {
+  const was = S.morale;
+  S.morale = clamp(was + by);
+  S.mb = MoraleBook.write(S.mb, was, S.morale, why);
+}
+/** Last month's page, and whose morale it is: a founder alone has only their own. */
+export function moraleBook(): (MoraleBook.Page & { alone: boolean }) | null {
+  const p = S?.mb?.last;
+  return p
+    ? { ...p, alone: S.phase === 'garage' && !(S.team > 0) && !(S.ppl || []).length && S.flags?.priya !== 'cofounder' }
+    : null;
+}
 function ap(fx: any, why: any) {
   const w = WHY;
   setWHY(why || '');
@@ -4426,6 +4440,7 @@ function ap(fx: any, why: any) {
     apply(fx);
   } finally {
     setWHY(w);
+    S.mb = MoraleBook.write(S.mb, m0, S.morale, why || '');
     if (TRAP) {
       TRAP.n++;
       TRAP.dc += S.cash - c0;
@@ -4780,7 +4795,7 @@ function apStep() {
   settleBills();
   if (!(S.ap > 0)) return;
   S.apM = (S.apM || 0) + 1;
-  S.morale = clamp(S.morale - 4 * S.apM);
+  mood(-(4 * S.apM), 'Bills and salaries paid late');
   const ds = mDist();
   if (ds.insolvent && S.phase === 'hq') {
     if (!S.ultAt) {
@@ -4841,7 +4856,7 @@ function partnerMonth() {
   if (!p?.plan) return;
   const result = reviewPlan(p, S.mi, mrr(), S.morale);
   if (!result) return;
-  S.morale = clamp(S.morale + result.morale);
+  mood(result.morale, 'Your plan with your co-founder');
   partnerMoment(p, result.kind, result.line);
 }
 function moraleStep() {
@@ -5559,7 +5574,7 @@ function handoverStep() {
     S.users += gain;
     if (gain < users) h.line = String(gain) + ' customers came back. You had no spare capacity for the rest.';
   }
-  S.morale = clamp(S.morale + morale);
+  mood(morale, 'The customers ' + h.rival + ' went after');
   if (lead) {
     const p = lead as any;
     p.xp = (p.xp || 0) + 2;
@@ -5864,6 +5879,15 @@ function closeMonth(rev: any, sal: any, ops: any) {
   rec.net = rec.pbt - rec.tax;
   rec.end = Math.round(S.cash);
   f.months.push(rec);
+  {
+    const hq = S.phase === 'hq';
+    S.mb = MoraleBook.close(
+      S.mb,
+      S.morale,
+      hq ? 'Day to day at work' : 'Everything else',
+      hq ? Pulse.moraleWhy(workplaceNow()) : '',
+    );
+  }
   if (S.phase === 'hq' && rec.net > 0 && f.months.length >= 3 && f.months.slice(-3).every((m: any) => m.net > 0)) {
     recordPage(
       'profit',
@@ -6305,7 +6329,7 @@ function resolveMonth__() {
   const pay = jobSalary(S);
   S.cash += IN(pay, 'bonus', 'Salary from your day job');
   S.hype = Math.round(S.hype * 0.88 + 3);
-  S.morale = clamp(S.morale - 3);
+  mood(-3, 'Another month of long hours');
   S.month++;
   stat('month');
   S.mi = S.month - 1;
@@ -7363,7 +7387,7 @@ function campusStep(credit: number, offline: boolean) {
         p.trust = clamp((p.trust ?? 50) + 3);
         result = p.n + ' earned 6 XP and 3 trust.';
       } else {
-        S.morale = clamp(S.morale + 2);
+        mood(2, 'Time at the academy');
         result = 'No trainee remained. Team morale rose instead.';
       }
     } else if (j.id === 'podcast') {
@@ -7383,7 +7407,7 @@ function campusStep(credit: number, offline: boolean) {
       S.hype = clamp(S.hype + 2);
       result = n ? fmt(n) + ' new customers.' : 'No room for more customers. Increase capacity first.';
     } else if (j.id === 'break') {
-      S.morale = clamp(S.morale + 6);
+      mood(6, 'An afternoon off together');
       for (const p of S.ppl || []) p.trust = clamp((p.trust ?? 50) + 2);
       result = 'The team returned refreshed.';
     } else {
@@ -7586,7 +7610,7 @@ function tickRun(dt: any, mode: any) {
     ledInit().acc.un += -S.cash;
     S.ap = (S.ap || 0) - S.cash;
     S.cash = 0;
-    S.morale = clamp(S.morale - 0.5 * dt);
+    mood(-(0.5 * dt), 'Bills and salaries paid late');
     if (!offline && rng() < dt / 20) toast('Salaries are late: morale is dropping');
   }
   const mv = mVal(),
@@ -7705,7 +7729,7 @@ function tickRun(dt: any, mode: any) {
     ].forEach(([id, a, m]: any) => {
       if (isDue(RG(id)) && !pend(id)) {
         S.cash = SETC(Math.max(0, S.cash - a), 'fine', m);
-        S.morale = clamp(S.morale - 4);
+        mood(-4, 'Fined by an inspection');
         log(`${m} (−${money(a)}).`, 'bad');
         toast(m);
       }
@@ -7803,7 +7827,7 @@ function raid__() {
       lu = Math.round(S.users * (br ? 0.01 : done('tm') ? 0.012 : 0.02));
     S.cash -= OUT(lc, 'raid', 'Cashback to win back customers a rival poached');
     S.users -= lu;
-    S.morale = clamp(S.morale - 5);
+    mood(-5, 'A rival took customers');
     S.trophies = Math.max(0, S.trophies - 5);
     log(
       `${r} raided${where || ' you'} with a cashback war: power ${p} vs defence ${d}. Lost ${money(lc)} and ${fmt(lu)} ${U()}.`,
@@ -9945,7 +9969,7 @@ function exitOpen__() {
     });
   if (!offers.length) return no('No buyers yet. Get some revenue first.');
   S.exit = { at: S.mi, offers };
-  S.morale = clamp(S.morale - 4);
+  mood(-4, 'Rumours of a sale');
   log(
     `Bankers took ${S.co} to buyers. ${offers.length} offer${offers.length > 1 ? 's' : ''} came in. The team heard rumours.`,
   );
@@ -11131,7 +11155,7 @@ function attack(k: any) {
     log(`Your campaign against ${r.n} won ${fmt(gain)} users and ${tr} trophies.`, 'good');
     setM({ k: 'evout', r: { t: `You beat ${r.n}! +${fmt(gain)} users, +${tr} trophies. ${plan.report}`, fx: {} } });
   } else {
-    S.morale = clamp(S.morale - 6);
+    mood(-6, 'A campaign that flopped');
     log(`Your campaign against ${r.n} flopped.`, 'bad');
     setM({ k: 'evout', r: { t: `${r.n} out-marketed you. ${plan.report}`, fx: {} } });
   }
@@ -11215,7 +11239,7 @@ function expand(k: any) {
       },
     });
   } else {
-    S.morale = clamp(S.morale - 6);
+    mood(-6, 'A launch that flopped');
     log(`The ${r.n} launch flopped. Local rivals were stronger.`, 'bad');
     setM({
       k: 'evout',
@@ -11368,7 +11392,7 @@ export function removeStaff(r: any, city?: string, person?: any) {
 function fire(r: any, cx: any) {
   if (!st(r)) return;
   removeStaff(r, cx);
-  S.morale = clamp(S.morale - 6);
+  mood(-6, 'Somebody let go');
   hbNudge('care', 0, 0.2);
   log(`Let ${aRn(r)} go. The team is shaken.`, 'bad');
   save();
@@ -11848,7 +11872,7 @@ function pitchAns__(i: any) {
       extra = `, ${o.cut}% off the price`;
     }
     if (o.morale) {
-      S.morale = clamp(S.morale + o.morale);
+      mood(o.morale, 'Hard talks with an investor');
       extra = `, ${o.morale} morale`;
     }
     if (q.room) {
@@ -11971,7 +11995,7 @@ function quarter() {
   } else {
     S.beats = 0;
     S.hype = clamp(S.hype - 6);
-    S.morale = clamp(S.morale - 3);
+    mood(-3, 'A quarter below what was promised');
   }
   S.weak = S.px < S.ipoPx * WEAK_AT ? (S.weak || 0) + 1 : 0;
   S.qtrBase = mrr();
@@ -12040,7 +12064,7 @@ function takeTerm(p: any, at: Road.Price = 1) {
       S.ipoPulledAt = S.mi || 0;
       setM(null);
       S.hype = clamp(S.hype - 15);
-      S.morale = clamp(S.morale - 10);
+      mood(-10, 'The listing called off');
       log(
         `IPO pulled: on the day there were orders for only ${cov.toFixed(2)} times the shares${bk.cov >= 1 ? `. ${book.some((y) => y.said) ? 'Some who had said yes never signed' : 'At that price some of them stayed away'}` : bk.why.length ? ', because ' + bk.why.slice(0, 2).join(' and ') : ''}. ${money(fee)} in fees gone, and the bankers want 18 months before trying again.`,
         'bad',
@@ -12064,7 +12088,7 @@ function takeTerm(p: any, at: Road.Price = 1) {
     /* the first day follows from how many were left wanting shares; only the last few points are the market's own */
     S.pop = Road.firstDay(cov, dice('listing') * 2 - 1);
     S.hype = clamp(S.hype + Math.round(S.pop / 5));
-    if (S.pop < 0) S.morale = clamp(S.morale - 6);
+    if (S.pop < 0) mood(-6, 'A weak first day on the market');
     log(
       `On the day there were orders for ${cov.toFixed(1)} times the shares on offer, at ${Road.PRICES[at].n.toLowerCase()}.`,
       'good',
@@ -13657,7 +13681,7 @@ function answer(i: any) {
   if (ok) {
     S.quiz[0]++;
     S.hype = clamp(S.hype + 3);
-    S.morale = clamp(S.morale + 4);
+    mood(4, 'A filing you got right');
   }
   snd(ok ? 'ok' : 'bad');
   setM({ k: 'qres', id: M.id, ok, pick: i });
@@ -15158,7 +15182,7 @@ function mergeDiv(a: any) {
   const add = Math.min(cap() - S.users, Math.round(d.users * 0.75 * RCH()));
   S.users += Math.max(0, add);
   S.hype = clamp(S.hype + 4);
-  S.morale = clamp(S.morale - 4);
+  mood(-4, 'A business merged in');
   S.divs = S.divs.filter((x: any) => x !== d);
   stat('merge');
   log(`${d.name} merged into ${S.co}. +${fmt(Math.max(0, add))} ${U()} after integration.`, 'good');
@@ -15226,7 +15250,7 @@ function closeDiv(a: any) {
   if (!d) return 'no unit';
   S.divs = S.divs.filter((x: any) => x !== d);
   if (S.sharedUnit?.id === d.id) delete S.sharedUnit;
-  S.morale = clamp(S.morale - 2);
+  mood(-2, 'A business closed');
   log(`You shut down ${d.name}.`, 'bad');
   toast(`${d.name} closed`);
 }
@@ -15323,7 +15347,7 @@ function buyRival__() {
     // how many stay (lib/engine/merger.ts)
     const mv = mergerBegin(b.name, b.gain);
     S.hype = clamp(S.hype + 8);
-    S.morale = clamp(S.morale - 4);
+    mood(-4, 'A company bought');
     stat('hostile');
     log(
       `You bought ${b.name} for ${money(b.ask)}. ${fmt(mv.pool)} ${U()} who are new to you move over across the next ${MERGE.months} months.`,
@@ -15377,7 +15401,7 @@ function hostile__(a: any) {
     d.lvl = 1;
     stat('hostile');
     S.hype = clamp(S.hype + 10);
-    S.morale = clamp(S.morale - 6);
+    mood(-6, 'A takeover');
     log(`Hostile takeover of ${o.name} succeeded for ${money(o.ask)}. +${fmt(o.users)} ${U()}.`, 'good');
     celebrate('acq', 'Takeover!', `${o.name} fell to your bid`, 'raise');
     addAlbum('hos' + o.id, `Took over ${o.name}`);
@@ -15434,7 +15458,7 @@ function defend(kind: any) {
     const c = Math.min(S.cash, 800000);
     S.cash -= OUT(c, 'legal', 'Poison pill defence');
     S.hype = clamp(S.hype + 6);
-    S.morale = clamp(S.morale + 4);
+    mood(4, 'A raider sent away');
     log(`Poison pill adopted (${money(c)} in legal fees). The raider backed off.`, 'good');
   }
 }
@@ -16662,7 +16686,7 @@ function advise(i: any) {
   if (S.mi - p.adv < 6) return no('You advised them recently. Give them time.');
   p.adv = S.mi;
   p.q = Math.min(0.95, p.q + 0.05);
-  S.morale = clamp(S.morale - 1);
+  mood(-1, 'A day spent advising');
   p.note = 'You spent a day with the founders.';
   log(`You spent a day advising ${p.n}.`);
   save();
@@ -18856,7 +18880,7 @@ function workplaceAct(a: any) {
     S.fin.cur.ops += site.cost;
   }
   S.workplace.site = a.i;
-  S.morale = clamp(S.morale + site.morale);
+  mood(site.morale, 'Your first workplace');
   S.hype = clamp(S.hype + site.hype);
   if (site.users) S.users += site.users;
   const area = S.homeAt ? campusAtNow(S.city)?.n : '',
@@ -19080,7 +19104,7 @@ function firstOrderAct(a: any) {
   if (personal && S.priorChoice !== 'bootstrap' && S.morale <= 3) return 'not enough energy';
   const { buyer, unit } = offer;
   const paid = sell(1, 'Receipt #001 · ' + buyer);
-  if (personal && S.priorChoice !== 'bootstrap') S.morale = clamp(S.morale - 3);
+  if (personal && S.priorChoice !== 'bootstrap') mood(-3, 'Delivered the first order yourself');
   if (S.priorChoice === 'bootstrap' && personal) {
     log('You kept the delivery routine from ' + S.prevCo + '. The first order cost no morale.', 'good');
   }
@@ -19340,7 +19364,7 @@ const ACTIONS = {
     /* a keepsake goes up: no money, a small lift for the people who were there (keepsakes.ts) */
     const k = putUp(S, String(a.id), keepsNow());
     if (!k) return 'nothing to put up';
-    S.morale = clamp(S.morale + 1);
+    mood(1, 'A keepsake put up');
     log(`${k.n}: ${k.why}`, 'good');
     toast(`${k.n}: it is up.`);
     snd('ok');
@@ -20460,7 +20484,7 @@ export function demoWin(state: GameState, rank: number, now: number) {
   const r = Math.max(1, Math.min(3, Math.floor(rank) || 3)),
     hy = [0, 15, 10, 6][r];
   S.hype = clamp(S.hype + hy);
-  S.morale = clamp(S.morale + 5);
+  mood(5, 'Demo day');
   if (S.phase === 'hq') S.boardConf = Math.min(30, (S.boardConf || 0) + [0, 6, 4, 2][r]);
   log(
     `Demo day: ${S.co} came ${['', 'first', 'second', 'third'][r]} with the founders who backed it. Buzz +${hy}, the team is proud${S.phase === 'hq' ? ', and investors noticed' : ''}.`,
@@ -20475,7 +20499,7 @@ export function grantDaily(state: GameState, n: number, now: number) {
   S.streak = n;
   const mo = Math.min(8, 2 + n),
     hy = Math.min(6, 1 + n);
-  S.morale = clamp(S.morale + mo);
+  mood(mo, 'The daily stand-up');
   S.hype = clamp(S.hype + hy);
   log(`Daily stand-up, day ${n}: the team is aligned. Morale +${mo}, hype +${hy}.`, 'good');
   if (!M) setM({ k: 'daily', n, bonus: 0, mo, hy });
@@ -21138,7 +21162,7 @@ function attackPlayer__(state: GameState, t: { name: string; co: string; defense
     snd('win');
     setM({ k: 'evout', r: { t: `You beat ${nm}! +${money(loot)}, +${tr} trophies.`, fx: {} } });
   } else {
-    S.morale = clamp(S.morale - 5);
+    mood(-5, 'A raid that failed');
     S.trophies = Math.max(0, S.trophies - 4);
     log(`${nm} held their ground. Your raid cost ${money(cost)}.`, 'bad');
     snd('bad');
