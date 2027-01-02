@@ -10920,10 +10920,12 @@ function cardPanel() {
                   first = card.c.findIndex((x: any) => !(x.need && !done(x.need)));
                 return lock
                   ? `<button class="btn locked" data-act="reg" data-v="${esc(firstMissing(c.need))}">🔒 ${esc(c.l)}<small>Locked: needs ${esc(RG(c.need).name)}. Tap to see how to get it, or pick another option.</small></button>`
-                  : `<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(c.l)}${S.card === 'cofounder' ? `<small>${partnerTerms(c.fx?.own < 0)}</small>` : ''}</span>${gist(c, card.c)}${lock ? '' : choiceTag(c, undefined, card.c)}${(() => {
+                  : `<button class="btn alt" data-act="choose" data-v="${i}"><span>${esc(E.choiceLabel(c))}${S.card === 'cofounder' ? `<small>${partnerTerms(c.fx?.own < 0)}</small>` : ''}</span>${gist(c, card.c)}${lock ? '' : choiceTag(c, undefined, card.c)}${(() => {
                       /* the surest cost of this choice against the bank balance */ const fs =
                           c.odds && c.win && c.lose ? [c.win.fx, c.lose.fx] : [c.fx],
-                        cost = Math.min(...fs.map((f: any) => (f && f.cash < 0 ? -f.cash : 0))),
+                        cost = c.odds
+                          ? Math.min(...fs.map((f: any) => (f && f.cash < 0 ? -f.cash : 0)))
+                          : E.choiceSpend(c),
                         short = cost - Math.max(0, S.cash);
                       return cost > 0 && short > 0
                         ? `<small class="ev-short">More than you have in the bank: this would leave you ${money(short)} short.</small>`
@@ -15442,7 +15444,7 @@ function opsHTML() {
               .filter(([c]: any) => validRivalChoice(S, c))
               .map(
                 ([c, i]: any) =>
-                  `<button class="btn alt sm" data-act="msg" data-v="${m.id}|${i}"><span>${esc(c.l)}</span>${choiceTag(c, m)}</button>`,
+                  `<button class="btn alt sm" data-act="msg" data-v="${m.id}|${i}"><span>${esc(E.choiceLabel(c, m))}</span>${choiceTag(c, m)}</button>`,
               )
               .join(
                 '',
@@ -15613,7 +15615,7 @@ function inboxHTML() {
           .filter(([c]: any) => validRivalChoice(S, c))
           .map(
             ([c, i]: any) =>
-              `<button class="btn alt sm" data-act="msg" data-v="${m.id}|${i}"><span>${esc(c.l)}</span>${choiceTag(c, m)}</button>`,
+              `<button class="btn alt sm" data-act="msg" data-v="${m.id}|${i}"><span>${esc(E.choiceLabel(c, m))}</span>${choiceTag(c, m)}</button>`,
           )
           .join(
             '',
@@ -17044,7 +17046,7 @@ function renderModal() {
           `<div class="choices">${shuf(M.e.c, M.e.title + '|' + ((S && S.mi) || 0))
             .map(
               ([c, i]: any) =>
-                `<button class="btn alt" data-act="ev" data-v="${i}"><span>${esc(c.l)}</span>${gist(c, M.e.c)}${choiceTag(c, undefined, M.e.c)}${c.fx && c.fx.cash < 0 && -c.fx.cash > Math.max(0, S.cash) ? `<small class="ev-short">More than you have in the bank: this would put you ${money(-c.fx.cash - Math.max(0, S.cash))} into overdraft.</small>` : ''}</button>`,
+                `<button class="btn alt" data-act="ev" data-v="${i}"><span>${esc(E.choiceLabel(c))}</span>${gist(c, M.e.c)}${choiceTag(c, undefined, M.e.c)}${E.choiceSpend(c) > Math.max(0, S.cash) ? `<small class="ev-short">More than you have in the bank: this would put you ${money(E.choiceSpend(c) - Math.max(0, S.cash))} into overdraft.</small>` : ''}</button>`,
             )
             .join(
               '',
@@ -17224,7 +17226,7 @@ function renderModal() {
       ? decide(
           (M.title || '') + '|' + ((S && S.mi) || 0),
           talk,
-          `<div class="choices">${M.choices.map((c: any, i: any) => `<button class="btn alt" data-act="scene" data-v="${i}"><span>${esc(c.l)}</span>${gist(c, M.choices)}${choiceTag(c, undefined, M.choices)}</button>`).join('')}</div>`,
+          `<div class="choices">${M.choices.map((c: any, i: any) => `<button class="btn alt" data-act="scene" data-v="${i}"><span>${esc(E.choiceLabel(c))}</span>${gist(c, M.choices)}${choiceTag(c, undefined, M.choices)}</button>`).join('')}</div>`,
         )
       : `${talk}<button class="btn" data-act="close">Continue</button>`;
   } else if (M.k === 'land') h = landHTML();
