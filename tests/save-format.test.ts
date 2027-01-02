@@ -132,7 +132,7 @@ test('format 1 repairs the two faults it is for, and nothing else', () => {
   assert.ok(!('mrrPct' in s));
   assert.equal(s.cash, 5);
   assert.equal(s.users, 10);
-  assert.equal(s.fmt, 1);
+  assert.equal(s.fmt, FORMAT);
   assert.deepEqual(broken({ ...s, morale: 50, hype: 50, mi: 1 }), []);
 });
 

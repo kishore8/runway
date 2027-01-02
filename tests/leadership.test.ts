@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as E from '../lib/engine/core.ts';
 import '../lib/engine/content.ts';
 import * as L from '../lib/engine/leadership.ts';
+import { upgrade } from '../lib/engine/save-format.ts';
 import { Action } from '../lib/game/action-schema.ts';
 import { leadershipTable } from '../lib/client/leadership-screen.ts';
 const X = E as any, T0 = 1_800_000_000_000;
@@ -86,3 +87,28 @@ test('the page says what they cost and what they say, and never what they want b
   assert.ok(draw(s).includes(L.PLAIN.profit)); assert.match(draw(s), /Last month: /); assert.doesNotMatch(draw(s), /undefined|NaN/);
 });
 test('with nobody at the table nothing changes', () => { const s = month(company()); assert.equal(s.table, undefined); });
+
+/* One CFO (Codex's review of 2 January 2027): hiring "a CFO" and filling the CFO seat were two people with one title. */
+const finance = (o: any = {}) => { const s = company(); s.staff = { ...s.staff, fin: 0, cfo: 1 }; s.ppl = [{ id: 'p1', tr: 'steady', n: 'Meena', role: 'cfo', trust: 50, xp: 0, mi: 0, ...o }]; return s; };
+const worth = (s: any) => (X.bindView(s), X._test.finM());
+const title = (s: any, id = 'p1') => (X.bindView(s), X.personTitle(s.ppl.find((p: any) => p.id === id)));
+test('the finance hire is a finance head, and the screen says why they cannot take the seat yet', () => {
+  const s = finance(), c = seat(s, 'cfo'); assert.equal(title(s), 'Finance head'); assert.equal(c.holder, null); assert.deepEqual(c.inside, []); assert.deepEqual(c.soon, [{ n: 'Meena', role: 'Finance head', trust: 50, xp: 0 }]);
+  const html = leadershipTable(info(s), { esc: String, money: String, armed: () => false }); assert.match(html, /Meena, finance head, is not ready for it: trust 50 of 60, 0 of 6 XP/);
+  const low = finance(); low.b.find((b: any) => b.t === 'hq').lvl = 1; assert.match(leadershipTable(info(low), { esc: String, money: String, armed: () => false }), /CFO opens with level 2 of your headquarters\. Until then Meena looks after the money as finance head/);
+});
+test('the 20% goes with the seat: promoted, brought in from outside, taken out again, and after a reload', () => {
+  const none = finance({ trust: 80, xp: 9 }), base = worth(none); assert.equal(X.advisor(), 'Your finance head');
+  const at = act(none, { type: 'seat', t: 'cfo', id: 'p1' }); assert.equal(worth(at), base, 'not before they start'); assert.equal(title(at), 'Finance head, CFO from next month');
+  const on = month(at); assert.ok(Math.abs(worth(on) / base - 1.2) < 0.001); assert.equal(title(on), 'CFO'); assert.equal(X.advisor(), 'Your CFO'); assert.equal(worth(JSON.parse(JSON.stringify(on))), worth(on));
+  assert.ok(Math.abs(worth(act(on, { type: 'seat', t: 'cfo' })) - base) < 0.001);
+  const out = month(bring(finance(), 'cfo', 'profit')), x = out.ppl.at(-1); assert.ok(Math.abs(worth(out) / base - 1.2) < 0.001); assert.equal(title(out, x.id), 'CFO'); assert.equal(title(out), 'Finance head'); assert.equal(X.advisor(), 'Your CFO');
+  X.bindView(out); assert.equal(X.payrollInfo().rows.filter((r: any) => r.n === 'CFO').length, 0); assert.equal(X.financeOrder().active, true);
+  const alone = month(bring(company(), 'cfo', 'profit')); alone.staff.fin = 0; X.bindView(alone); assert.equal(X.financeOrder().active, true, 'a CFO from outside can run the standing order');
+  out.ppl.at(-1).trust = 20; assert.ok(Math.abs(worth(out) - base) < 0.001, 'nor for one who has stopped doing the job');
+});
+test('a CFO hired before the change keeps what they were hired for, until they leave', () => {
+  const s = finance(); delete s.fmt; upgrade(s); assert.equal(s.cfoWas, 1); const on = month(s); assert.ok(Math.abs(worth(on) / worth({ ...finance(), mi: on.mi }) - 1.2) < 0.03); assert.equal(seat(on, 'cfo').was, true);
+  on.staff.cfo = 0; on.ppl = []; const gone = month(on); assert.equal(gone.cfoWas, undefined);
+  const fresh = finance(); assert.equal(fresh.cfoWas, undefined); const n: any = company(); delete n.fmt; upgrade(n); assert.equal(n.cfoWas, undefined);
+});

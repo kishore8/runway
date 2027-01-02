@@ -35,6 +35,7 @@ import {
   st,
   stat,
   toast,
+  moneyLead,
 } from '../core.ts';
 
 /*
@@ -228,7 +229,7 @@ export function boardStep__() {
       ? 'profit'
       : g < 0.04 && rw > 18
         ? 'growth'
-        : !st('fin') && !st('cfo')
+        : !st('fin') && !moneyLead()
           ? 'cfo'
           : S.cities.length < 2
             ? 'expand'
@@ -256,7 +257,7 @@ export function boardStep__() {
           : A.yes;
   const instruction =
     k === 'cfo'
-      ? ' Hire a finance analyst or CFO in Team to meet this target.'
+      ? ' Hire a finance analyst or a finance head in Team, or fill the CFO seat, to meet this target.'
       : k === 'expand'
         ? ' Open a new city before the final two months.'
         : '';
