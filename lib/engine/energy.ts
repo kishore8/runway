@@ -64,3 +64,13 @@ export const energyMonth = (now: number, l: Load) => now + (energyRest(l) - now)
 export const pace = (en: number) => (en >= 45 ? 1 : 0.875 + (0.125 * Math.max(0, en)) / 45);
 /** Energy at which a founder is at the bottom, how many months there end the game, and after how many somebody says so. */
 export const BOTTOM = 15, MONTHS = 7, WARN = 3;
+/** What holds energy down, strongest first, in words for the Company page. `thin`: months of cash are short. */
+export function energyWhy(l: Load, thin: boolean): string {
+  const out: [number, string][] = [
+    [0.5 * l.stress, thin ? 'cash is short' : 'the last months went badly'],
+    [Math.min(14, 4 * Math.max(0, l.cities - 1)), `${l.cities} cities, and you answer for all of them`],
+    [l.carried || l.cities < 2 ? 0 : 6, 'nobody else is in charge of anything'],
+  ];
+  const top = out.sort((a, b) => b[0] - a[0])[0];
+  return top[0] >= 4 ? top[1] : '';
+}

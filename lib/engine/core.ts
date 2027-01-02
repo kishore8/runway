@@ -4446,26 +4446,45 @@ const twoOfUs = () => ENERGY_ON && S.phase === 'hq';
 function yours(by: number, why: string, deed: [string, string] | null = null): number {
   if (!by || !twoOfUs()) return by;
   S.en ??= S.morale;
-  const d = Energy.divide(by, Energy.shareOf(deed?.[0] || why, deed?.[1] || '', why));
-  S.en = clamp(S.en + d.you);
+  const d = Energy.divide(by, Energy.shareOf(deed?.[0] || why, deed?.[1] || '', why)),
+    was = S.en;
+  S.en = clamp(was + d.you);
+  S.eb = MoraleBook.write(S.eb, was, S.en, why);
   return d.team;
 }
 /** The team at nothing is not the end of the founder: one point is left, and people leave (moraleStep). */
 const floorTeam = () => {
   if (twoOfUs() && S.morale < 1) S.morale = 1;
 };
+/** What the founder carries: trouble, cities, and the people who take a part of it. */
+const founderLoad = (): Energy.Load => ({
+  stress: stressNow(),
+  cofounder: S.flags?.priya === 'cofounder' && !S.cofLeft,
+  carried: Object.keys(S.mandates || {}).length + Object.keys(S.leads || {}).length + (S.industry?.charge ? 1 : 0),
+  cities: (S.cities || []).length,
+});
+/** For the page: whose number is whose. Null while the game has only one (the switch is off). In the garage there is one
+    bar, the founder's own; on the campus two. `left`: months at the bottom before it ends, once somebody has said so. */
+export function energyInfo() {
+  if (!ENERGY_ON || !S || (S.phase !== 'garage' && S.phase !== 'hq')) return null;
+  const two = twoOfUs(),
+    you = two ? (S.en ?? S.morale) : S.morale,
+    l = founderLoad(),
+    low = two && you <= Energy.BOTTOM ? S.lowE || 0 : 0;
+  return {
+    two,
+    you: you as number,
+    team: two ? (S.morale as number) : null,
+    rest: two ? Energy.energyRest(l) : you,
+    why: two ? Energy.energyWhy(l, runwayM() < 6) : '',
+    left: low >= Energy.WARN ? Math.max(1, Energy.MONTHS - low) : 0,
+    page: two ? ((S.eb?.last as MoraleBook.Page) ?? null) : null,
+  };
+}
 function energyMonth() {
   if (!twoOfUs()) return;
-  S.en ??= S.morale;
-  const seats = Object.keys(S.mandates || {}).length + Object.keys(S.leads || {}).length + (S.charge ? 1 : 0);
-  S.en = clamp(
-    Energy.energyMonth(S.en, {
-      stress: stressNow(),
-      cofounder: S.flags?.priya === 'cofounder' && !S.cofLeft,
-      carried: seats,
-      cities: (S.cities || []).length,
-    }),
-  );
+  S.en = Energy.energyMonth((S.en ??= S.morale), founderLoad());
+  S.eb = MoraleBook.close(S.eb, S.en, 'Day to day', Energy.energyWhy(founderLoad(), runwayM() < 6));
   S.lowE = S.en <= Energy.BOTTOM ? (S.lowE || 0) + 1 : 0;
 }
 const enPace = () => (twoOfUs() && S.en != null ? Energy.pace(S.en) : 1);
@@ -4491,7 +4510,8 @@ function ap(fx: any, why: any) {
     u0 = S.users,
     m0 = S.morale;
   fx = inOne(realFx(fx), S.cash);
-  const team = fx?.morale ? yours(fx.morale, why || '', DEED) : 0;
+  const you0 = S.en ?? S.morale,
+    team = fx?.morale ? yours(fx.morale, why || '', DEED) : 0;
   if (DEED) setDEED(null);
   try {
     apply(fx?.morale && team !== fx.morale ? { ...fx, morale: team } : fx);
@@ -4506,6 +4526,8 @@ function ap(fx: any, why: any) {
       TRAP.dm += S.morale - m0;
     }
   }
+  /* the outcome screen shows whose it was */
+  if (fx?.morale && twoOfUs()) return { ...fx, morale: Math.round(team), you: Math.round((S.en ?? you0) - you0) };
   return fx;
 }
 /* ---------- the founder's trail: every decision, what it did to cash, customers and morale ---------- */
@@ -17239,13 +17261,20 @@ function fortnight(a: any) {
 function founderTime(a: any) {
   const info = calendar(S);
   if (!info?.scene || M || S.mv || S.morale <= 0 || S.cash < 0) return 'not now';
-  const own0 = S.morale,
-    error = spendTime(S, a);
-  if (error) return error;
+  /* a founder's own evening is paid for with their own energy, and gives back to it */
+  const team = S.morale,
+    mine = twoOfUs() ? (S.en ??= team) : team;
+  S.morale = mine;
+  const error = spendTime(S, a),
+    now = S.morale;
   if (twoOfUs()) {
-    S.en = clamp((S.en ??= own0) + S.morale - own0);
-    S.morale = own0;
+    S.morale = team;
+    if (!error) {
+      S.en = now;
+      S.eb = MoraleBook.write(S.eb, mine, now, 'Your own time');
+    }
   }
+  if (error) return error;
   const choice = info.scene.choices[a.k];
   if (info.person && choice.trust)
     personRemember(

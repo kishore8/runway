@@ -49,6 +49,8 @@ window.fetch = (async (url: any, o: any = {}) => {
   return json({ rows: [], ok: true });
 }) as any;
 (async () => {
+  // ?energy=1: the founder's energy and the team's morale as two numbers (lib/engine/energy.ts), which is off in the game
+  if (new URLSearchParams(location.search).get('energy')) (E as any).setEnergyOn(true);
   const q = new URLSearchParams(location.search).get('state');
   if (q) SV = await (await real(q)).json();
   mountGame(document.getElementById('root'), { adsMode: 'off' });

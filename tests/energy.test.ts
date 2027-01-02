@@ -30,3 +30,21 @@ test('with the switch on: one number in the garage, two on the campus, and the t
   } finally { (E as any).setEnergyOn(false); }
   assert.ok(garage > 0 && campus > 20 && apart > 0, `${garage} ${campus} ${apart}`);
 });
+import * as Screen from '../lib/client/energy-screen.ts';
+import { founderFocus } from '../lib/client/founder-focus.ts';
+const esc = (s: any) => String(s), info = (o: any = {}) => ({ two: true, you: 56, team: 75, rest: 40, why: 'cash is short', left: 0, page: null, ...o });
+test('the screen: nothing while the switch is off, one bar in the garage, two on the campus, and the warning counts the months', () => {
+  play(5002, 'diligent', 'saas', 'Hyderabad', 2026, 'in', undefined, { maxMi: 16, onStep: () => assert.equal((E as any).energyInfo(), null) } as any);
+  const garage = Screen.strip(info({ two: false, team: null }) as any), campus = Screen.strip(info() as any), end = Screen.strip(info({ you: 3, left: 1 }) as any);
+  assert.ok(garage.includes('Your energy') && !garage.includes('Team morale') && !garage.includes('<button')); assert.ok(campus.includes('Your energy') && campus.includes('Team morale') && !campus.includes('burned out')); assert.ok(end.includes('1 more month like this') && end.includes(' hot'));
+  const page = Screen.twoBars(info({ left: 2 }) as any, { rest: 75, why: '', page: { from: 70, to: 75, l: [['A raise', 5]] } }, esc);
+  assert.ok(page.includes('Falling towards 40') && page.includes('Wearing you down: cash is short') && page.includes('Last month: 70 → 75') && page.includes('2 more months'));
+});
+test('what a choice did says whose it was, and only after it is made', () => {
+  assert.equal(Screen.whose({ morale: -4 }, null), null);
+  assert.deepEqual(Screen.whose({ morale: -4, you: -2 }, info() as any), [['−2 your energy', true], ['−4 team morale', true]]); assert.deepEqual(Screen.whose({ morale: 0, you: 5 }, info() as any), [['+5 your energy', false]]); assert.deepEqual(Screen.whose({ morale: 3 }, info({ two: false }) as any), [['+3 energy', false]]);
+});
+test('the advice on the campus warns about the founder, not about the team, once there are two numbers', () => {
+  const s: any = { mi: 20, morale: 5, clim: 1, lowM: 4 };
+  assert.match(founderFocus(s, 9)!.title, /^Morale at 5/); assert.equal(founderFocus(s, 9, undefined, info() as any), null); assert.match(founderFocus(s, 9, undefined, info({ you: 8, left: 3 }) as any)!.detail, /^3 more months/);
+});

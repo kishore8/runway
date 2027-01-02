@@ -1,6 +1,6 @@
 # Your energy and the team's morale: plan and measurement
 
-2 January 2027. Status: **built in the engine, switched off.** Nothing in the game has changed. The owner decides after seeing the numbers below.
+2 January 2027. Status: **built, engine and screens, switched off.** Nothing in the game has changed. The owner decides after seeing the numbers below.
 
 ## The problem
 
@@ -42,10 +42,17 @@ The kinds of choice that moved morale most in 30 whole games were read one by on
 ## Not measured
 
 - The simulated players do not read energy: they never rest because of it, and never hand work to leaders, which would raise it. A person can do both.
-- No screen has been built, so nobody has judged whether two bars are clearer than one, or more fun.
+- Nobody has played with the two bars yet, so whether they are clearer than one, or more fun, is open.
+
+## The screens
+
+`lib/client/energy-screen.ts`. To see them: the test page with `?energy=1` (`tests/ui/build.sh`).
+
+- Main screen: a slim strip, one bar in the garage, two on the campus. At the bottom it turns red and counts the months left. Tapping it goes to the bars on the Company page.
+- Company page: each bar with where it is heading, what holds it down, and last month cause by cause.
+- Above a decision: both numbers. After it: whose number moved. Before it nothing is said, as with every option.
 
 ## If yes
 
-1. The screen: one bar in the garage, two on the campus, and the month's page for morale split the same way.
-2. The save: both numbers start at today's morale.
-3. Pictures and a version to try, then the switch.
+1. Glossary entries for the two, and the help text.
+2. Turn the switch on (`ENERGY_ON` in `lib/engine/state.ts`). A saved company starts both numbers at today's morale by itself.
