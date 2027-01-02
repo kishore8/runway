@@ -37,6 +37,7 @@ import { arrangeLane, driveLane, platformStep } from './street-traffic.ts';
 import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
 import { facility, siteName } from './facilities';
+import { returned, seen } from './visits';
 import { markSVG } from '../brand-mark';
 import { buildingIcon, mix } from './building-icon';
 import { locateDist } from './locate-zoom';
@@ -15769,14 +15770,20 @@ function gsAsk(k: any) {
   renderModal();
   return true;
 }
+/* asked once, before this visit leaves a mark of its own (visits.ts) */
+let CAME_BACK: boolean | null = null;
 function guestNudge() {
+  if (typeof localStorage !== 'undefined') {
+    CAME_BACK ??= returned(localStorage, Date.now());
+    seen(localStorage, Date.now());
+  }
   if (!ME || !ME.guest || LM || (S && S.pending)) return;
   if (S.phase === 'over' && E.postMortem()) return void gsAsk('end');
   const m = E.monthsInfo(now());
   if (m.on && !m.free && !m.ok) return void gsAsk('free');
   /* two months after moving into the campus (a month is 120 seconds of campus clock): the company is now worth losing */
   if (S.phase === 'hq' && (S.clock || 0) >= 240 && gsAsk('campus')) return;
-  if (ME.wallet && ME.wallet.streak >= 2) gsAsk('back');
+  if (CAME_BACK) gsAsk('back');
 }
 function guestSaveHTML(k: any) {
   const g = GS[k] || GS.back;
