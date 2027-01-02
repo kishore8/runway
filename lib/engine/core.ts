@@ -4440,10 +4440,8 @@ function pipeStep() {
 }
 /* ---- the founder's energy beside the team's morale (energy.ts); only with ENERGY_ON ---- */
 export const setEnergyOn = (v: boolean) => setENERGY_ON(v);
-/** Two numbers from the first person who joins; alone, the one number is the founder's. */
-const twoOfUs = () =>
-  ENERGY_ON &&
-  (S.phase === 'hq' || S.team > 0 || S.flags?.priya === 'cofounder' || (S.ppl || []).some((p: any) => !p.gone));
+/** Two numbers from the first day on the campus. In the garage it is one room and one mood, and the number is the founder's. */
+const twoOfUs = () => ENERGY_ON && S.phase === 'hq';
 /** Take the founder's part of a change and give back the team's. */
 function yours(by: number, why: string, deed: [string, string] | null = null): number {
   if (!by || !twoOfUs()) return by;
@@ -6380,7 +6378,6 @@ function resolveMonth__() {
     i.g *
     (1 + aff()) *
     (S.morale < 30 ? 0.4 : 1) *
-    enPace() *
     (1 - 0.2 * crowd()) *
     growthMul() *
     eveningsOnly(S) *
@@ -6395,10 +6392,7 @@ function resolveMonth__() {
   const pay = jobSalary(S);
   S.cash += IN(pay, 'bonus', 'Salary from your day job');
   S.hype = Math.round(S.hype * 0.88 + 3);
-  if (twoOfUs()) {
-    S.en = clamp((S.en ??= S.morale) - 3);
-    S.morale = Math.max(1, S.morale - 1);
-  } else mood(-3, 'Another month of long hours');
+  mood(-3, 'Another month of long hours');
   S.month++;
   stat('month');
   S.mi = S.month - 1;
@@ -6746,7 +6740,7 @@ function nextMonth0() {
     return drawCard();
   }
   if (S.cash < 0) return end('broke');
-  if (twoOfUs() ? (S.en ??= S.morale) <= 0 : S.morale <= 0) return end('burnout');
+  if (S.morale <= 0) return end('burnout');
   if (mrr() >= GOALS[0].at) {
     const n = unlockNeeds();
     if (!n.length) return unlockHQ();
