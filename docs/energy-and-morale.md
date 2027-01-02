@@ -1,6 +1,6 @@
-# Your energy and the team's morale: plan and first measurement
+# Your energy and the team's morale: plan and measurement
 
-2 January 2027. Status: **a proposal. The switch is off and nothing in the game has changed.** The owner decides after seeing the win rates below.
+2 January 2027. Status: **built in the engine, switched off.** Nothing in the game has changed. The owner decides after seeing the numbers below.
 
 ## The problem
 
@@ -10,58 +10,42 @@ Morale is one number doing two jobs: how worn out the founder is, and how the te
 
 | | Your energy | The team's morale |
 |---|---|---|
-| From | day one | the first person who joins, co-founder included |
-| Falls when | you do it yourself, cash is short, you run several cities | layoffs, pay, overtime, broken promises |
+| From | the garage, where it is the only number | the first day on the campus |
+| Falls when | you do it yourself, boards and investors press you, cash is short, you run several cities | layoffs, pay, nights, broken promises |
 | Comes back with | rest, a co-founder, people in charge | the things that raise morale today |
-| When it is low | you work slower (up to an eighth) and the founder has less time | people leave, as today |
-| At the bottom | nine months there: burnout, the game ends | people leave; the founder is still standing |
+| When it is low | growth slows, by up to an eighth | people leave, as today |
+| At the bottom | a warning after three months, burnout after seven | people go on leaving; the founder is still standing |
 
-- Alone in the garage there is one number, called "Your energy".
-- Saved companies start with both at today's morale. Nobody loses a company to the change.
+- In the garage nothing changes: one room, one mood, one number. A first version split it there too, and burnout in the garage went from about a fifth of careless games to half.
+- On the first day of the campus both start at today's morale. Saved companies do the same, so nobody loses one to the change.
 - No option says which of the two it will move (no pros and cons shown).
 
 ## Sorting the options
 
-There are 1,339 morale values in `lib/engine`. For this measurement a rule reads the words of each option (`shareOf` in `lib/engine/energy.ts`). Of 2,588 different options met in 40 simulated games it gave 1,255 to both, 1,215 to the team and 118 to the founder alone. Two or three small word additions were made after that count.
+The kinds of choice that moved morale most in 30 whole games were read one by one, about 400 of them, 78% of what choices do to morale. Where the words alone gave the wrong answer they are in a list made by hand (`HAND` in `lib/engine/energy.ts`). The rest follow the words of the option. Of what choices do to morale, 18% now lands on the founder alone, 56% on the team and 26% on both.
 
-That is too many in "both". Before shipping, the common options need sorting by hand. This is most of the remaining work.
+## Results
 
-## Win rates
+`tests/win-rates.ts 10`: 10 seeds x 20 sectors x 3 players, 600 games each way, the same seeds. The burnout numbers were chosen on three other seeds.
 
-`tests/win-rates.ts`: 6 seeds x 20 sectors x 3 players, 360 games each way, the same seeds. With the switch off the simulator matches `main` exactly.
+| Player | Target | Wins today | Wins, split | Burnout today | Burnout, split |
+|---|---|---|---|---|---|
+| Random | 3-5% | 3 of 200 (1.5%) | 1 of 200 (0.5%) | 100 (50%) | 132 (66%) |
+| Average | 10-15% | 61 of 200 (30.5%) | 63 of 200 (31.5%) | 14 (7%) | 17 (8.5%) |
+| Skilled | 25-35% | 107 of 200 (53.5%) | 105 of 200 (52.5%) | 3 (1.5%) | 4 (2%) |
 
-| Player | Target | Today | Split | Today's 95% range |
-|---|---|---|---|---|
-| Random | 3-5% | 2 of 120 (1.7%) | 1 of 120 (0.8%) | 0.5-5.9% |
-| Average | 10-15% | 33 of 120 (27.5%) | 32 of 120 (26.7%) | 20.3-36.1% |
-| Skilled | 25-35% | 64 of 120 (53.3%) | 61 of 120 (50.8%) | 44.4-62.0% |
-
-The differences are well inside chance. Average and skilled players already win about twice as often as the targets; the split neither causes nor fixes that.
-
-What does change is how companies end:
-
-| Player | Burnout, today to split | Out of cash, today to split |
-|---|---|---|
-| Random | 63 to 21 | 50 to 92 |
-| Average | 8 to 0 | 16 to 24 |
-| Skilled | 1 to 0 | 2 to 1 |
-
-At the end of a game the two numbers were on average 25 points apart for the random player, 17 for the average and 9 for the skilled.
-
-## What this says
-
-- It is safe for difficulty as far as 360 games can tell.
-- Burnout becomes too rare: no average or skilled player burned out. If burnout should stay a real danger, energy has to fall faster or the nine months be shorter. That needs another measurement.
+- Wins: no difference that is not chance. Games that share a seed go alike, so the honest range is wide: average between 7 points fewer and 8 more, skilled between 8 fewer and 6 more.
+- Somebody who taps at random now burns out more and goes broke less (91 to 60 games). Most of those companies were failing either way, around their second or third year.
+- Average and skilled players win about twice as often as the targets, with or without the split. It is a separate question.
+- At the end of a campus game the two numbers are 13 points apart for the average player and 10 for the skilled, 5 for the random one.
 
 ## Not measured
 
-- The simulated players do not look at energy, so they never choose to rest. People will.
-- No screen has been built, so nobody has judged whether two bars are clearer than one.
-- Whether it is more fun.
+- The simulated players do not read energy: they never rest because of it, and never hand work to leaders, which would raise it. A person can do both.
+- No screen has been built, so nobody has judged whether two bars are clearer than one, or more fun.
 
 ## If yes
 
-1. Sort the common options by hand, retune burnout, measure again.
-2. The screen: one bar in the garage, two after the first hire, and the morale breakdown split the same way.
-3. Save format, with both numbers starting at today's morale.
-4. Turn the switch on.
+1. The screen: one bar in the garage, two on the campus, and the month's page for morale split the same way.
+2. The save: both numbers start at today's morale.
+3. Pictures and a version to try, then the switch.
