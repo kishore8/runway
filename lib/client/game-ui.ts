@@ -20,6 +20,7 @@ import { leadershipTable } from './leadership-screen';
 import { biddingRoom, roomKey } from './bidding-room';
 import { priceBook } from './roadshow-screen';
 import { cast as castFigures, castKey, look, TAGS, TAGS_LOW } from './named-figures';
+import { peopleIn as namedIn, staffIn, whoWhere } from '../engine/who-where';
 import { aimHere, aimLine } from './aim-here';
 import { bigHere, bigLine } from './big-here';
 import { betweenHere } from './between-here';
@@ -6759,11 +6760,21 @@ function landAct(k: any) {
 
   if (k === 'rail') return A.cityMenu();
 }
+/* people passing by: each city has its own, and they look the same when you come back to it */
+const COATS = [0xba795c, 0x7f9a8a, 0xc9a15a, 0x8d7fa8, 0xa85f5f, 0x6f8fae, 0xb9a58c];
+function stranger(i: number) {
+  const h = look(vcity() + '|stranger|' + i),
+    l = LOOK[CC()] || LOOK.in;
+  return mkWalker(COATS[h % COATS.length], l.sk[(h >>> 4) % l.sk.length], l.hr[(h >>> 9) % l.hr.length]);
+}
 function roster() {
-  const r = ['founder'];
-  if (S.phase === 'hq' || (S.phase === 'over' && S.b.length)) {
+  const campus = S.phase === 'hq' || (S.phase === 'over' && S.b.length);
+  /* each city draws its own people: the founder is at headquarters, and an office has who works there (who-where.ts) */
+  const r = !campus || vcity() === S.city ? ['founder'] : [];
+  if (campus) {
+    const here = staffIn(S, vcity());
     Object.keys(ROLES).forEach((k) => {
-      for (let i = 0; i < st(k); i++) r.push(k);
+      for (let i = 0; i < (here[k] || 0); i++) r.push(k);
     });
   } else for (let i = 0; i < S.team; i++) r.push('eng');
   return r.slice(0, 28);
@@ -7145,7 +7156,7 @@ function outsideNow() {
     works = E.worksInfo();
     full = (S.users || 0) / Math.max(1, E.roomNow());
   } catch {}
-  const staff = (S.place && vcity() !== S.city ? S.place[vcity()] : S.staff) || {};
+  const staff = staffIn(S, vcity());
   return busyFronts(
     here,
     peopleIn(staff, here, (r) => workplaceOf(r, here, works?.i)),
@@ -7768,7 +7779,7 @@ function sync3D() {
     S.fr?.inv?.find((x: any) => ['meeting', 'partner'].includes(x.st) && partner(x.id));
   if (visit && ro.includes('visitor')) ro[ro.indexOf('visitor')] = 'partner-' + visit.id;
   /* which of these figures are the company's named people (lib/client/named-figures.ts) */
-  const who = castFigures(S.ppl, ro, standingNow(), LOWQ ? TAGS_LOW : TAGS);
+  const who = castFigures(namedIn(S, vcity()), ro, standingNow(), LOWQ ? TAGS_LOW : TAGS);
   const rk = vcity() + '|' + W.walkSpan + '|' + !!W.weather + '|' + ro.join(',') + '|' + castKey(who);
   if (rk !== W.wkey) {
     const same = W.previousCity === vcity() && W.prevSpan === W.walkSpan && W.hadRain === !!W.weather;
@@ -7796,7 +7807,9 @@ function sync3D() {
         ? mkWalker(partnerLook(visit.id, key, hair).coat, skin, hair)
         : me
           ? mkWalker((ROLECOL as any)[role], looks.sk[mine % looks.sk.length], looks.hr[(mine >>> 4) % looks.hr.length])
-          : mkWalker(role === 'visitor' ? 0xba795c : (ROLECOL as any)[role]);
+          : role === 'visitor'
+            ? stranger(idxInGroup)
+            : mkWalker((ROLECOL as any)[role]);
       if (me) {
         w.add(nameTag(me.name, me.standing, who.slice(0, idxInGroup).filter(Boolean).length));
         w.userData.pid = me.id;
@@ -16661,11 +16674,15 @@ function whoHere(b: any) {
     works = E.worksInfo();
   } catch {}
   const here = S.b.filter((x: any) => x.lvl > 0 && cityOf(x.i) === cityOf(b.i)),
-    list = peopleAt(S.ppl, here, works?.i, b.i),
+    city = cityOf(b.i) || S.city,
+    list = peopleAt(namedIn(S, city), here, works?.i, b.i),
     minder = works && works.i === b.i && S.sector === 'qcom' ? storeMinderNow() : null,
     /* whoever is in charge of the works is shown at the works too, whatever their own job is (in-charge-here.ts) */
     head = !minder && works && works.i === b.i ? chargeNow() : null,
-    chief = b.lvl > 0 && !minder && !head ? headNow(b.t) : null,
+    top = b.lvl > 0 && !minder && !head ? headNow(b.t) : null,
+    /* the head of the sales office or of marketing is at the one in their own city, when it has one */
+    at = top ? whoWhere(S)[top.pid] : '',
+    chief = top && (at === city || !S.b.some((x: any) => x.t === b.t && x.lvl > 0 && cityOf(x.i) === at)) ? top : null,
     m = minder || head || chief;
   if (m && !list.some((p) => p.id === m.pid)) {
     const p = (S.ppl || []).find((x: any) => x.id === m.pid && !x.gone);
