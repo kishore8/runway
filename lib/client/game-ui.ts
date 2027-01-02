@@ -12976,6 +12976,12 @@ function cfoTips() {
       'Less than 6 months of cash',
       `You lose about ${money(net)} a month. Most rounds take 3 to 6 months to close.`,
     ]);
+  else if (rw < 12 && !S.listed)
+    seen.push([
+      '',
+      'The bills are covered; the next raise is the question',
+      `Cash lasts about ${runwayLabel(rw)} at this rate. Most rounds take 3 to 6 months to close, and investors ask about it first.`,
+    ]);
   if (rw < 12 && mo < 0.02 && m > 0 && !S.listed)
     seen.push([
       'warn',
