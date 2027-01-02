@@ -11,8 +11,7 @@ import { M, S, setM } from '../state.ts';
 import * as R from '../race.ts';
 import * as Home from '../home-ground.ts';
 import { CITIES, MOVES, PLAYS, districtOf, has, order, receipt, type Play } from '../turf.ts';
-import { hash } from './cast.ts';
-import { GOALS, OUT, U, burn, clamp, emit, log, mQual, mom, money, mood, mrr, news, opsNow, rng, snd, stat, toast } from '../core.ts';
+import { GOALS, OUT, U, burn, clamp, climH, emit, log, mQual, mom, money, mood, mrr, news, opsNow, rng, snd, stat, toast } from '../core.ts';
 import { celebrate } from './cast.ts';
 
 export const racing = () => !!S.race && S.phase === 'garage' && !!S.out && S.cash >= 0 && S.morale > 0;
@@ -79,10 +78,11 @@ export function campusAt(c: string) {
 }
 export const campusIn = (c: string) => (has(c) ? CITIES[c].indexOf(campusAt(c)!) : -1);
 /** Three places to begin, no two wanting the same thing, before the first door opens. Another company in the same city is
-    offered others. Null in a city without districts of its own. */
+    offered others. Null in a city without districts of its own. Drawn from climH, which the page and the server both have:
+    the page never gets the seed (publicState), so drawing from the seed showed one list and saved from another. */
 export function areasNow(): { id: string; n: string; at: string; line: string }[] | null {
   if (!has(S.city)) return null;
-  const l = CITIES[S.city], h = hash([S.seed, S.city, 'area'].join('|')), wants = ['price', 'service', 'product', 'name'] as const, out = wants.filter((_, i) => i !== h % 4);
+  const l = CITIES[S.city], h = climH('area|' + S.city), wants = ['price', 'service', 'product', 'name'] as const, out = wants.filter((_, i) => i !== h % 4);
   return out
     .map((f, i) => { const two = l.filter((d) => d.f === f); return two[(h >>> (4 + i)) % two.length]; })
     .sort((a, b) => l.indexOf(a) - l.indexOf(b))

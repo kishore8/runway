@@ -20,6 +20,23 @@ test('the one chosen is home: on the sign, on the map, and the first to be won',
   const s = born(7); X.bindView(s); const want = X.workplaceInfo(s).areas[2], t: any = act(s, { type: 'area', i: 2 }).state; assert.equal(t.homeAt, want.id); X.bindView(t); assert.equal(X.campusAt('Hyderabad').id, want.id); assert.equal(X.workplaceInfo(t).areas, null);
   assert.ok(act(t, { type: 'area', i: 0 }).error, 'once'); assert.ok(act(s, { type: 'area', i: 3 }).error); const u: any = act(t, { type: 'workplace', i: 0 }).state; assert.equal(u.workplace.site, 0); assert.ok(JSON.stringify(u.log || u.pages || u).includes(want.at + ', Hyderabad'));
 });
+test('the page shows the list the server chooses from: what you tap is what you get', () => {
+  for (const [city, sector] of [['Bengaluru', 'qcom'], ['Hyderabad', 'coffee'], ['Mumbai', 'saas']]) for (let seed = 1; seed < 60; seed++) {
+    const s = born(seed * 7919, sector, city), page = JSON.parse(JSON.stringify(X.publicState(s)));
+    assert.equal(page.seed, undefined); X.bindView(page); const shown = X.workplaceInfo(page).areas;
+    for (let i = 0; i < 3; i++) assert.equal((act(structuredClone(s), { type: 'area', i }).state as any).homeAt, shown[i].id, `${city} ${seed * 7919} ${i}`);
+  }
+});
+test('the home chosen is still home in the first months, after a save and a reload', () => {
+  for (const i of [0, 1, 2]) {
+    let s = born(4242, 'qcom', 'Bengaluru'), now = T0 + 10;
+    const go = (a: any) => { now += 1500; const r: any = E.act(s, a, now); if (!r.error) s = JSON.parse(JSON.stringify(r.state)); return r; };
+    go({ type: 'area', i }); const home = s.homeAt; assert.ok(home); go({ type: 'workplace', i: 0 }); go({ type: 'doors' });
+    X.bindView(s); const o = X.firstOrderInfo(); if (o) go({ type: 'firstOrder', i: 0, t: String(o.price) });
+    for (let g = 0; g < 30 && !(s.home && s.mi >= 2); g++) { if (s.pending) { go({ type: 'dismiss', t: String(s.pending.k).slice(0, 10) }); if (s.pending) go({ type: 'ev', i: 0 }); } else if (s.out) go({ type: 'next' }); else if (go({ type: 'choose', i: 1 }).error) go({ type: 'choose', i: 0 }); }
+    assert.equal(s.homeAt, home); assert.equal(s.home.l[0].id, home); X.bindView(s); assert.equal(X.homeView().at, Turf.districtOf('Bengaluru', home)!.n); assert.equal(X.campusAt('Bengaluru').id, home);
+  }
+});
 test('an online business begins with a group of customers, and still has an address', () => {
   const s = born(7, 'saas'); X.bindView(s); for (const a of X.workplaceInfo(s).areas) { assert.notEqual(a.n, a.at); assert.ok(a.line); }
 });
