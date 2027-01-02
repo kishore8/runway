@@ -16,7 +16,7 @@ Morale is one number doing two jobs: how worn out the founder is, and how the te
 | When it is low | growth slows, by up to an eighth | people leave, as today |
 | At the bottom | a warning after three months, burnout after seven | people go on leaving; the founder is still standing |
 
-- In the garage nothing changes: one room, one mood, one number. A first version split it there too, and burnout in the garage went from about a fifth of careless games to half.
+- In the garage nothing changes: one room, one mood, one number. A first version split it there too; one number is simpler to read, and there is hardly a team yet to have a mood of its own. Measured on the same seeds, the garage burns out about as often either way.
 - On the first day of the campus both start at today's morale. Saved companies do the same, so nobody loses one to the change.
 - No option says which of the two it will move (no pros and cons shown).
 
