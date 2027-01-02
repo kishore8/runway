@@ -18860,6 +18860,12 @@ export function workplaceInfo(s: GameState) {
   return { sites, site: s.workplace.site, opened: s.workplace.opened, areas };
 }
 const lcFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+/** Where the founder began, for the first capacity building at home: what was paid for on day one is not one of its levels. */
+export function beganIn(i: number): string {
+  const site = S?.phase === 'hq' && S.b.find((b: any) => b.t === 'farm')?.i === i ? S.workplace?.site : null;
+  if (site == null || Math.floor(i / PLOT) !== 0) return '';
+  return lcFirst(placesFor(String(S.sector), archFor(String(S.sector), sec()?.base), !PK)[site]?.name || '');
+}
 function workplaceAct(a: any) {
   const info = workplaceInfo(S);
   if (!info || info.site != null || !Number.isInteger(a.i) || !info.sites[a.i]) return 'not now';
