@@ -27,6 +27,8 @@ export type Player = (typeof PLAYERS)[number];
 /** Where the owner wants each to land: wins in a hundred games. */
 export const TARGET: Record<Player, [number, number]> = { random: [3, 5], average: [10, 15], skilled: [25, 35] };
 const DIR = process.env.WIN_RATES_DIR || '/tmp/win-rates';
+// WIN_RATES_ENERGY=1: the founder's energy and the team's morale as two numbers (lib/engine/energy.ts, docs/energy-and-morale.md)
+if (process.env.WIN_RATES_ENERGY === '1') (E as any).setEnergyOn(true);
 function rnd(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /** One whole game. */
@@ -58,7 +60,7 @@ export function game(seed: number, sector: string, who: Player, maxMi = 150) {
   const s: any = r.state;
   return {
     seed, sector, who, end: r.end as string, win: !!(E as any).endWin(s), months: r.gameMonths as number, campus: (r.ms.campus as number) || 0, errors: r.errors as number, log: r.log as string[],
-    users: Math.round(s.users || 0), cash: Math.round(s.cash || 0), morale: Math.round(s.morale || 0), hype: Math.round(s.hype || 0), ...seen, ...(extra ? { did: extra.did } : {}),
+    users: Math.round(s.users || 0), cash: Math.round(s.cash || 0), morale: Math.round(s.morale || 0), energy: s.en == null ? null : Math.round(s.en), hype: Math.round(s.hype || 0), ...seen, ...(extra ? { did: extra.did } : {}),
   };
 }
 export type Row = ReturnType<typeof game>;

@@ -45,6 +45,12 @@ export let SHOCK_P = 16;
 export let INV_YEARS = 6;
 /** A switch for balance runs and tests: off, caution and lost bets cost nothing extra. */
 export let NERVE_ON = true;
+/** The founder's energy and the team's morale as two numbers (energy.ts). Off: a measurement, not yet in the game. */
+export let ENERGY_ON = false;
+export const setENERGY_ON = (v: boolean) => (ENERGY_ON = v);
+/** The option being carried out, in words: whose morale it moves. */
+export let DEED: [string, string] | null = null;
+export const setDEED = (v: typeof DEED) => (DEED = v);
 /** True only while the endMonth action lets a held month close. */
 export let HOLD_GO = false;
 /** Story arcs registered by the server (content.ts). */

@@ -64,6 +64,7 @@ import { OPS, OPS_PROBLEMS } from './ops.ts';
 import { clears, counterResult, verdict } from './decision.ts';
 import { standout } from './standout.ts';
 import * as MoraleBook from './morale-book.ts';
+import * as Energy from './energy.ts';
 import { inOne, withFullPrice } from './full-price.ts';
 import * as Pulse from './pulse.ts';
 import { hypeNext } from './word-of-mouth.ts';
@@ -179,6 +180,8 @@ import {
   TRALT,
   SHOCK_P,
   INV_YEARS,
+  DEED,
+  ENERGY_ON,
   NERVE_ON,
   HOLD_GO,
   STORY,
@@ -202,6 +205,8 @@ import {
   setTRALT,
   setSHOCK_P,
   setINV_YEARS,
+  setDEED,
+  setENERGY_ON,
   setNERVE_ON,
   setHOLD_GO,
   setSTORY,
@@ -4432,10 +4437,45 @@ function pipeStep() {
     S.pipeU = 0;
   }
 }
+/* ---- the founder's energy beside the team's morale (energy.ts); only with ENERGY_ON ---- */
+export const setEnergyOn = (v: boolean) => setENERGY_ON(v);
+/** Two numbers from the first person who joins; alone, the one number is the founder's. */
+const twoOfUs = () =>
+  ENERGY_ON &&
+  (S.phase === 'hq' || S.team > 0 || S.flags?.priya === 'cofounder' || (S.ppl || []).some((p: any) => !p.gone));
+/** Take the founder's part of a change and give back the team's. */
+function yours(by: number, why: string, deed: [string, string] | null = null): number {
+  if (!by || !twoOfUs()) return by;
+  S.en ??= S.morale;
+  const d = Energy.divide(by, Energy.shareOf(deed?.[0] || why, deed?.[1] || '', why));
+  S.en = clamp(S.en + d.you);
+  return d.team;
+}
+/** The team at nothing is not the end of the founder: one point is left, and people leave (moraleStep). */
+const floorTeam = () => {
+  if (twoOfUs() && S.morale < 1) S.morale = 1;
+};
+function energyMonth() {
+  if (!twoOfUs()) return;
+  S.en ??= S.morale;
+  const seats = Object.keys(S.mandates || {}).length + Object.keys(S.leads || {}).length + (S.charge ? 1 : 0);
+  S.en = clamp(
+    Energy.energyMonth(S.en, {
+      stress: stressNow(),
+      cofounder: S.flags?.priya === 'cofounder' && !S.cofLeft,
+      carried: seats,
+      cities: (S.cities || []).length,
+    }),
+  );
+  S.lowE = S.en <= Energy.BOTTOM ? (S.lowE || 0) + 1 : 0;
+}
+const enPace = () => (twoOfUs() && S.en != null ? Energy.pace(S.en) : 1);
 /** Morale moves, and the month's page says why (morale-book.ts). */
 export function mood(by: number, why: string) {
+  by = yours(by, why);
   const was = S.morale;
   S.morale = clamp(was + by);
+  floorTeam();
   S.mb = MoraleBook.write(S.mb, was, S.morale, why);
 }
 /** Last month's page, and whose morale it is: a founder alone has only their own. */
@@ -4452,8 +4492,11 @@ function ap(fx: any, why: any) {
     u0 = S.users,
     m0 = S.morale;
   fx = inOne(realFx(fx), S.cash);
+  const team = fx?.morale ? yours(fx.morale, why || '', DEED) : 0;
+  if (DEED) setDEED(null);
   try {
-    apply(fx);
+    apply(fx?.morale && team !== fx.morale ? { ...fx, morale: team } : fx);
+    floorTeam();
   } finally {
     setWHY(w);
     S.mb = MoraleBook.write(S.mb, m0, S.morale, why || '');
@@ -4877,6 +4920,8 @@ function partnerMonth() {
 }
 function moraleStep() {
   if (!S.clim || S.phase !== 'hq') return;
+  energyMonth();
+  if (twoOfUs() && S.lowE >= Energy.MONTHS) return end('burnout');
   if (S.morale > 12) {
     S.lowM = 0;
     return;
@@ -4891,6 +4936,9 @@ function moraleStep() {
       text: 'Morale has been at rock bottom for three months. About one in eight people resigned this month, and the rest are updating their CVs. Rest, raises, an HR lead or a break room would help.',
     });
     log('Morale at rock bottom: about one in eight people resigned.', 'bad');
+  } else if (twoOfUs()) {
+    /* the team's own bottom: people go on leaving, a few every third month, and the founder is still there */
+    if (S.lowM % 3 === 0) layoff(12);
   } else if (S.lowM === 6 && !teamChance())
     inboxAdd({
       title: 'You are running on empty',
@@ -6331,6 +6379,7 @@ function resolveMonth__() {
     i.g *
     (1 + aff()) *
     (S.morale < 30 ? 0.4 : 1) *
+    enPace() *
     (1 - 0.2 * crowd()) *
     growthMul() *
     eveningsOnly(S) *
@@ -6345,7 +6394,10 @@ function resolveMonth__() {
   const pay = jobSalary(S);
   S.cash += IN(pay, 'bonus', 'Salary from your day job');
   S.hype = Math.round(S.hype * 0.88 + 3);
-  mood(-3, 'Another month of long hours');
+  if (twoOfUs()) {
+    S.en = clamp((S.en ??= S.morale) - 3);
+    S.morale = Math.max(1, S.morale - 1);
+  } else mood(-3, 'Another month of long hours');
   S.month++;
   stat('month');
   S.mi = S.month - 1;
@@ -6404,6 +6456,7 @@ function choose(i: any) {
   const ch = card.c[i];
   if (ch.need && !done(ch.need)) return toast(`First complete: ${RG(ch.need).name}`);
   S.notes = [];
+  setDEED([ch.l || '', ch.t || '']);
   const label = choiceLabel(ch),
     price = priceNow(ch.fx, ch);
   let r = pick(ch);
@@ -6692,7 +6745,7 @@ function nextMonth0() {
     return drawCard();
   }
   if (S.cash < 0) return end('broke');
-  if (S.morale <= 0) return end('burnout');
+  if (twoOfUs() ? (S.en ??= S.morale) <= 0 : S.morale <= 0) return end('burnout');
   if (mrr() >= GOALS[0].at) {
     const n = unlockNeeds();
     if (!n.length) return unlockHQ();
@@ -7649,7 +7702,7 @@ function tickRun(dt: any, mode: any) {
         dt,
   );
   const c = cap(),
-    mf = Pulse.workRate(S.morale) * formPace(),
+    mf = Pulse.workRate(S.morale) * formPace() * enPace(),
     cg =
       1 +
       S.cities.reduce((a: any, c: any) => {
@@ -10775,6 +10828,7 @@ function evChoose1(i: any) {
     fair = nerveFair(M.e.c, c),
     cash0 = S.cash;
   let r = pick(c);
+  setDEED([c.l || '', r.t || c.t || '']);
   const point = M.e.byTeam ? 0 : focusChose(c, M.e.c, M.e.title),
     street = feedFight(c, r, M.e.title, M.e.text);
   if (!M.e.byTeam) usualNote(M.e.title, c);
@@ -14702,6 +14756,7 @@ function sceneChoose(i: any) {
   const quoted = priceNow(c.fx, c),
     point = focusChose(c, M.choices, M.title),
     street = feedFight(c, null, M.title);
+  setDEED([c.l || '', c.t || '']);
   const cx = cxFx(c.fx || {}, c, M.title, quoted),
     fx2 = ap(cx.fx, M.title || 'Story');
   Object.assign(S.flags, c.flag || {});
@@ -17183,8 +17238,13 @@ function fortnight(a: any) {
 function founderTime(a: any) {
   const info = calendar(S);
   if (!info?.scene || M || S.mv || S.morale <= 0 || S.cash < 0) return 'not now';
-  const error = spendTime(S, a);
+  const own0 = S.morale,
+    error = spendTime(S, a);
   if (error) return error;
+  if (twoOfUs()) {
+    S.en = clamp((S.en ??= own0) + S.morale - own0);
+    S.morale = own0;
+  }
   const choice = info.scene.choices[a.k];
   if (info.person && choice.trust)
     personRemember(
@@ -17361,6 +17421,7 @@ function msgResolve(m: any, i: any, late: any) {
   const point = m.byRule == null ? focusChose(c, m.c, asked.title) : 0,
     street = feedFight(c, r, asked.title, asked.text, m.pid);
   if (m.byRule == null && !late) usualNote(asked.title, c, m);
+  setDEED([c.l || '', r.t || c.t || '']);
   const cx = cxFx(effects, c, asked.title, quoted);
   ap(cx.fx, asked.title);
   mindChose(c, m, !!late);
