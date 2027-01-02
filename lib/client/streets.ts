@@ -31,8 +31,6 @@ export function streets(p: Plan): { boxes: Box[]; lamps: Box[]; leaves: Box[] } 
   /* along: the strip runs along x when `across` is false */
   const put = (list: Box[], across: boolean, a: number, y: number, s: number, l: number, h: number, w: number, c: number) => list.push(across ? [s, y, a, w, h, l, c] : [a, y, s, l, h, w, c]);
   const blocked = (across: boolean, a: number, s: number, r: number) => (p.keep || []).some(([x, z, d]) => Math.hypot((across ? s : a) - x, (across ? a : s) - z) < d + r);
-  /* the land that is not built on yet is one meadow, not a tray of squares */
-  if (p.lawn !== undefined) boxes.push([0, 0.188, 0, 2 * edge, 0.03, 2 * edge, p.lawn], [0, 0.198, 0, 2 * own, 0.03, 2 * own, PAVING]);
   const inner = at.filter((q) => Math.abs(q) < own).sort((x, y) => x - y);
   for (const across of [false, true]) {
     /* One of the two directions lies a hair lower, so a crossing does not flicker */
@@ -76,6 +74,9 @@ export function streets(p: Plan): { boxes: Box[]; lamps: Box[]; leaves: Box[] } 
     boxes.push([u, 0.72, v, 0.045, 0.95, 0.045, 0x354258], [u - Math.sign(x) * 0.13, 1.2, v, 0.3, 0.035, 0.05, 0x354258]);
     lamps.push([u - Math.sign(x) * 0.25, 1.17, v, 0.15, 0.035, 0.09, 0xfff0c8]);
   }
+  /* the land that is not built on yet is one meadow, not a tray of squares. Last in the batch: what lies on it is already
+     there, so a phone does not paint the ground first and then paint over it */
+  if (p.lawn !== undefined) boxes.push([0, 0.198, 0, 2 * own, 0.03, 2 * own, PAVING], [0, 0.188, 0, 2 * edge, 0.03, 2 * edge, p.lawn]);
   return { boxes, lamps, leaves };
 }
 /** To one side of a path, past the trees: people keep to the side they are on, and walk down the middle between two buildings. */
