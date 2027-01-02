@@ -39,7 +39,7 @@ import { campusKeys } from './campus-keys.ts';
 import { originalRival, validRivalChoice } from '../engine/systems/first-rival.ts';
 import { facility, siteName } from './facilities';
 import { LINE, PITCH, plotAt, ringEdge } from '../engine/campus-grid';
-import { aside, roundTheBlock, rounds, streets } from './streets';
+import { ASPHALT, aside, streets } from './streets';
 import { moralePage } from './morale-screen';
 import { returned, seen } from './visits';
 import { markSVG } from '../brand-mark';
@@ -3054,7 +3054,7 @@ function district(c: string, ring: number) {
     return;
   }
   const stone = 0xaaa9ac,
-    asphalt = 0x303949,
+    asphalt = ASPHALT,
     cream = 0xffe6bb,
     ink = 0x253751;
   /* once the city is fought over, every roof and awning wears the colour of whoever holds that district (turf.ts) */
@@ -3203,7 +3203,8 @@ function layStreets(c: string, owned: number) {
   const T = THREE,
     R = W.roadRadius,
     real = hasMap(c),
-    { boxes, lamps } = streets({
+    { boxes, lamps, leaves } = streets({
+      lawn: mixc(lawnOf(c), 0x8d7f5c, 0.09),
       R,
       owned,
       out: real ? town(R) : 0,
@@ -3213,14 +3214,14 @@ function layStreets(c: string, owned: number) {
   if (owned >= 1)
     for (const x of [-LINE, LINE])
       for (const z of [-LINE, LINE]) {
-        const pool = lampPool(x, z, 2);
+        const pool = lampPool(x, z, 1.7);
         pool.position.y = 0.245;
         W.wild.add(pool);
       }
-  for (const list of [boxes, lamps]) {
+  for (const list of [boxes, lamps, leaves]) {
     if (!list.length) continue;
     const batch = new T.InstancedMesh(
-        new T.BoxGeometry(),
+        list === leaves ? new T.IcosahedronGeometry(1, 0) : new T.BoxGeometry(),
         list === lamps ? bandMat() : new T.MeshStandardMaterial({ roughness: 0.9 }),
         list.length,
       ),
@@ -3230,10 +3231,14 @@ function layStreets(c: string, owned: number) {
       batch.setMatrixAt(i, m.makeScale(w, h, d).setPosition(x, y, z));
       batch.setColorAt(i, col.set(k));
     });
+    batch.castShadow = list === leaves;
     batch.receiveShadow = true;
     W.wild.add(batch);
   }
 }
+/** Land nobody has built on: rough grass in the city's own tone. */
+const lawnOf = (c: any) =>
+  mixc(W.skin === 'classic' || !W.skin ? 0x7f9762 : (W.skinP || SKIN.classic).ground, CTHF(c).t[0], 0.3);
 function bandMat() {
   if (!W.tex.bandMat) {
     W.tex.bandMat = new THREE.MeshStandardMaterial({ roughness: 0.85, emissive: 0x8f5d24, emissiveIntensity: 0 });
@@ -3329,8 +3334,7 @@ function setWide(on: boolean) {
   W.sun.shadow.normalBias = on ? 0.5 : 0.02;
   W.sun.shadow.bias = on ? -0.002 : -0.0004;
   /* the ground is a few thin sheets on top of each other: from far away they only stay in order when nothing is drawn right in front of the camera */
-  W.nearClip ||= W.cam.near;
-  W.cam.near = on ? 40 : W.nearClip;
+  W.cam.near = on ? 40 : Math.max(0.1, W.dist * 0.06);
   W.cam.far = on ? 1000 : 600;
   W.cam.updateProjectionMatrix();
   W.ground.scale.setScalar(on ? 4 : 1);
@@ -7100,11 +7104,7 @@ function syncLand(campus: any) {
             : P.t2
         : /* land you do not own yet is open ground (rough grass in the city's own tone), not paving: a slate slab
              round a young campus read as a car park */
-          mixc(
-            mixc(W.skin === 'classic' || !W.skin ? 0x7f9762 : P.ground, CTHF(c).t[0], 0.3),
-            0x8d7f5c,
-            ((k * 7) % 3) * 0.09,
-          ),
+          mixc(lawnOf(c), 0x8d7f5c, 0.06 + ((k * 7) % 3) * 0.03),
     );
     t.position.y = open ? 0.2 : 0.17;
     if (!open) t.scale.set(1.14, 1, 1.14);
@@ -7933,25 +7933,6 @@ function sync3D() {
       c.rotation.y = angle;
     }
   }
-  /* a few vehicles on the company's own streets, going round the block */
-  const blocks = ph === 'hq' ? rounds(landRing(vcity())) : [],
-    inner = blocks.length ? (LOWQ || W.capped ? 2 : Math.min(5, 2 + Math.floor(S.b.length / 6))) : 0,
-    innerKey = fleet + '|' + inner + '|' + blocks.length;
-  if (W.innerKey !== innerKey) {
-    W.innerKey = innerKey;
-    for (const o of W.inner || []) drop(W.sc, o);
-    W.inner = [];
-    for (let i = 0; i < inner; i++) {
-      const o = mkCar([0, 1, 4, 3, 6][i]);
-      o.scale.setScalar(0.8);
-      Object.assign(o.userData, { h: blocks[i % blocks.length], p: (i * 0.37 + 0.12) % 1, v: 0.5 + (i % 3) * 0.12 });
-      const [x, z, an] = roundTheBlock(o.userData.p, o.userData.h);
-      o.position.set(x, 0.23, z);
-      o.rotation.y = an;
-      W.sc.add(o);
-      W.inner.push(o);
-    }
-  }
   const g: any = GOALS[S.goal];
   const mk: any = {
     gov: (ph === 'garage' || ph === 'hq') && dueList().length > 0,
@@ -8391,17 +8372,6 @@ function loop3D(t: any) {
     W.walkers.forEach((w: any) => stepWalker(w, dt * (W.weather ? 1.19 : 1)));
     driveLane(W.lane || [], W.roadRadius || 14.9 + OFS, dt, !!W.weather, W.dispatch);
     platformMotion(dt);
-    for (const o of W.inner || []) {
-      const u = o.userData;
-      /* slow where somebody is crossing in front of it */
-      const [ax, az] = roundTheBlock(u.p + 0.35 / u.h, u.h),
-        busy = W.walkers.some((w: any) => Math.hypot(w.position.x - ax, w.position.z - az) < 0.5);
-      u.go = (u.go ?? 1) + ((busy ? 0 : 1) - (u.go ?? 1)) * Math.min(1, dt * 4);
-      u.p = (u.p + (dt * u.v * u.go) / (8 * u.h)) % 1;
-      const [x, z, an] = roundTheBlock(u.p, u.h);
-      o.position.set(x, 0.23, z);
-      o.rotation.y = an;
-    }
     W.cars.forEach((c: any) => {
       if (!c.visible) return;
       const [x, z, an] = roadPt(c.userData.p);
@@ -8503,6 +8473,15 @@ function loop3D(t: any) {
     W.tgt.z + range * Math.cos(pitch) * Math.cos(yaw) + sh,
   );
   W.cam.lookAt(W.tgt.x, W.tgt.y, W.tgt.z);
+  /* the ground is thin sheets a few millimetres apart: drawn from far back with the nearest thing allowed a hand's width
+     from the lens, a phone cannot tell which is on top, and they break up into black stripes */
+  if (!W.wide) {
+    const near = Math.max(0.1, range * 0.06);
+    if (Math.abs(W.cam.near - near) > near * 0.05) {
+      W.cam.near = near;
+      W.cam.updateProjectionMatrix();
+    }
+  }
   if (W.wide) {
     W.sky.position.copy(W.cam.position);
     /* from this far the whole board has to stay clear: the haze begins behind its last house */
