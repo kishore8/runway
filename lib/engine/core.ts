@@ -10252,6 +10252,15 @@ export function decisionAdvice(c: any) {
 }
 /** What a choice shows before it is taken: spend, cash after bills, what it is for, and what could go wrong. Rule in preview.ts. */
 export function choicePreview(c: any, m?: any) {
+  const p: any = previewOf(c, m);
+  if (!p || !twoOfUs()) return p;
+  /* with two numbers, a cost or a gain in morale carries the name of whoever it is for */
+  const share = Energy.shareOf(c.l || '', c.t || '', m?.e?.title || m?.title || ''),
+    who = share === 'you' ? 'your energy' : 'team morale',
+    name = (l: any) => (Array.isArray(l) ? l.map((x) => (typeof x === 'string' ? x.replace(/^morale\b/, who) : x)) : l);
+  return { ...p, ups: name(p.ups), downs: name(p.downs), either: name(p.either) };
+}
+function previewOf(c: any, m?: any) {
   if (!S || !c || SPECIAL.some((k) => c[k]) || c.act === 'hire') return null;
   const W = { money, users: U() },
     hq = !!S.clim && S.phase === 'hq',

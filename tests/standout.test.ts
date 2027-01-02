@@ -58,7 +58,9 @@ test('played for real: the rule fires, the card names the cost, and it is what g
           assert.ok(Math.abs(charged - p.spend) <= Math.max(2, p.spend * 0.03), `${m.e.title}: shows ${p.spend}, charged ${charged}`);
           if (reward && after.ap > 1) assert.ok(after.cash < 1, 'the goal reward covers overdue bills first');
         }
-        for (const k of ['morale', 'hype']) if (p.downs.some((d: string) => d.startsWith(k + ' ↓'))) assert.ok(after[k] < s[k], `${m.e.title}: ${k} was ${s[k]}, now ${after[k]}`);
+        /* the founder's energy and the team's morale are two numbers on the campus: the card names the one that pays (energy.ts) */
+        for (const [name, k] of [['team morale', 'morale'], ['your energy', 'en'], ['hype', 'hype']]) if (p.downs.some((d: string) => d.startsWith(name + ' ↓'))) assert.ok(after[k] < (s[k] ?? s.morale), `${m.e.title}: ${name} was ${s[k]}, now ${after[k]}`);
+        assert.ok(!p.downs.some((d: string) => d.startsWith('morale')), 'and never leaves it open whose it is');
         (E as any).bindView(s);
       });
     } } as any);

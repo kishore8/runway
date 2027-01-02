@@ -55,5 +55,6 @@ The kinds of choice that moved morale most in 30 whole games were read one by on
 ## When it was switched on
 
 - What the founder does to rest (an evening off, life outside work, the co-founder's extra shift, leading the referrals) was written for the one number. It now runs on the founder's own energy. Time off at the office, going home for dinner and working the weekend move both.
+- Measured once more on the version that was switched on, the same 600 games: wins 1, 62 and 109 of 200 (random, average, skilled), burnout 131, 14 and 5.
 - The glossary explains "Your energy".
 - A saved company starts both numbers at its morale. Nothing else in the save changes, and if the switch is turned off the extra number is dropped.
