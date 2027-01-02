@@ -13,7 +13,7 @@ const at = (months: number) => {
 };
 test('under six months every screen says it is short', () => { const x = at(5.9); assert.match(x.dept, /runs out soon/); assert.match(x.next!, /payroll/); });
 test('from six to twelve the bills are covered and the raise is the question, on every screen', () => {
-  for (const m of [6.1, 6.6, 11.8]) { const x = at(m); assert.match(x.dept, /bills are covered\. A raise takes 3 to 6 months/); assert.doesNotMatch(x.dept, /Enough/); assert.match(x.next!, /next raise/); assert.doesNotMatch(x.next!, /payroll|supplier/); }
+  for (const m of [6.1, 6.6, 11.8]) { const x = at(m); assert.match(x.dept, /bills are covered\. A raise takes 3 to 6 months/); assert.doesNotMatch(x.dept, /Enough/); assert.match(x.next!, /when you next raise/); assert.doesNotMatch(x.next!, /payroll|supplier/); }
 });
 test('past twelve there is enough, and nobody warns of a cash problem', () => { const x = at(12.5); assert.match(x.dept, /Enough cash for the next year/); assert.equal(x.next, undefined); });
 test('Finances does not call six to twelve months healthy', () => {

@@ -8550,7 +8550,7 @@ export function brainInfo() {
     money:
       r.runway < 6
         ? 'money trouble: suppliers chasing payment, payroll scares'
-        : 'hard questions about cash in your next raise, which takes 3 to 6 months',
+        : 'hard questions about cash when you next raise money',
     support: 'complaints, refunds and customers leaving',
     outage: 'outages when traffic peaks',
     security: 'a data breach',
